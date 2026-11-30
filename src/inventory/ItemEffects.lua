@@ -599,6 +599,8 @@ function ItemEffects.needsTarget(id, itemDef)
       or id == "MAX_ETHER" or id == "ELIXER" or id == "MAX_ELIXER"
       or id == "MYSTERYBERRY"
       or VITAMINS[id] or id == "PP_UP"
+      -- Polished Crystal's sixth vitamin (Gen2PolishedStats)
+      or (id == "ZINC" and require("src.pokemon.Gen2PolishedStats").active())
 end
 
 local function monName(data, mon)
@@ -1276,7 +1278,7 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
                                     target.evs, target.nature)
     else
       target.stats = Stats.calc(speciesDef, target.level, target.dvs,
-                                target.statExp)
+                                target.statExp, nil, target.pcNature)
     end
     target.hp = math.min(target.stats.hp, target.hp + (target.stats.hp - old.hp))
     -- PIKAHAPPY_LEVELUP on a candy level (item_effects.asm:1540)
@@ -1339,6 +1341,33 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
 
   -- vitamins: +2560 stat exp, refused at 25600+ (ItemUseVitamin,
   -- engine/items/item_effects.asm)
+  -- POLISHED CRYSTAL: VitaminEffect -- +10 EVs (what CheckEVCap leaves) to
+  -- the stat the item's param names, ZINC's Sp.Def included
+  -- (Gen2PolishedStats); every other cartridge takes the branch below
+  if (VITAMINS[itemId] or itemId == "ZINC")
+     and require("src.pokemon.Gen2PolishedStats").active(data) then
+    local PS = require("src.pokemon.Gen2PolishedStats")
+    if not target or require("src.pokemon.Party").isEgg(target) then
+      return "failed", { Strings("It won't have\nany effect.") }
+    end
+    for _, m in ipairs(save and save.party or {}) do
+      if type(m) == "table" and m ~= target and type(m.statExp) == "table" and m.statExp.spdef ~= nil
+         and PS.total(m.statExp) > 510 and PS.modern(data) then
+        PS.fixEVs(m.statExp, data) PS.recalc(m, data)
+      end
+    end
+    local param = itemDef and itemDef.heldParam
+    local added = PS.vitamin(data, target, param, 10)
+    if added == 0 then
+      return "failed", { Strings("It won't have\nany effect.") }
+    end
+    gen2Friendship.change(target, "VITAMIN")
+    -- GetStatString's names, as the ROM spells them (StatStrings)
+    local labels = (PS.tables(data) or {}).statNames or {}
+    local c = (tonumber(param) or 0) + 1
+    return "consumed", { Strings("%s's %s\nrose!", monName(data, target),
+      labels[c] or tostring(PS.KEYS[c] or "?"):upper()) }
+  end
   local vitaminStat = VITAMINS[itemId]
   if vitaminStat then
     if not target then return "failed", { Strings("It won't have\nany effect.") } end
@@ -1350,7 +1379,7 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
     target.statExp[vitaminStat] = math.min(65535, cur + 2560)
     local Stats = require("src.pokemon.Stats")
     target.stats = Stats.calc(data.pokemon[target.species], target.level,
-                              target.dvs, target.statExp)
+                              target.dvs, target.statExp, nil, target.pcNature)
     target.hp = math.min(target.hp, target.stats.hp)
     gen2Friendship.change(target,"VITAMIN")
     return "consumed", { Strings("%s's %s\nrose!", monName(data, target),

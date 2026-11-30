@@ -269,7 +269,9 @@ local GEN2_GROWTH_RATES = {
   [0] = "MEDIUM_FAST", [1] = "SLIGHTLY_FAST", [2] = "SLIGHTLY_SLOW",
   [3] = "MEDIUM_SLOW", [4] = "FAST", [5] = "SLOW",
 }
-local GEN2_BASE_PIC_DIMS = 18       -- 1-based: dn frontpic width, height
+-- read by Gen2PolishedForms for the variant base records
+RomExtractorGen2.GEN2_GROWTH_RATES = GEN2_GROWTH_RATES
+local GEN2_BASE_PIC_DIMS = 18      -- 1-based: dn frontpic width, height
 -- ChrisPicAndTrainerCardGFX (09:$547F) is a raw 2bpp sheet, not an LZ3 pic.
 -- The label is literal: Chris's 5x7 tile (40x56) trainer-card portrait comes
 -- first, ROW-major, then 6 tiles of card furniture.  The whole blob is only
@@ -901,8 +903,11 @@ function RomExtractorGen2:gen2AsmName(bank, address)
       if type(location) == "table" then
         local b, a = tonumber(location[1]), tonumber(location[2])
         -- prefer the top-level label over its `.local` children
-        if b and a and not (names[b * 65536 + a] or name:find(".", 1, true)) then
-          names[b * 65536 + a] = name
+        -- (alphabetical among equals: pairs() order varies run to run)
+        local k = b and a and b * 65536 + a
+        if k and not name:find(".", 1, true)
+           and (names[k] == nil or name < names[k]) then
+          names[k] = name
         end
       end
     end
@@ -1023,6 +1028,16 @@ function RomExtractorGen2:constants()
     self._constants.regionalOrder = self:gen2RegionalDexOrder()
     self._regionalDexTried = self.rom ~= nil
   end
+  -- Name lists the scaffold no longer ships (game text): read off the ROM
+  -- once it is open.  See src/import/Gen2RomNames.lua.
+  if not self._romNamesDone then
+    local RomNames = require("src.import.Gen2RomNames")
+    if RomNames.wanted(self) then
+      self._romNamesDone = RomNames.fill(self, self._constants)
+    else
+      self._romNamesDone = true
+    end
+  end
   return self._constants
 end
 
@@ -1052,6 +1067,15 @@ function RomExtractorGen2:gen2RegionalDexOrder()
 end
 
 function RomExtractorGen2:readSourceTable(name)
+  -- THE CHARMAP IS THE MANIFEST'S (round 118): it is read from the
+  -- cartridge's own macros/charmap.asm, and the scaffold copies are either
+  -- identical to it (Gold, Silver, Crystal, Polished) or Crystal's (Prism,
+  -- 41 codes wrong -- the ellipsis, the battle HUD tiles), which the save
+  -- codec's name encoding read through data/generated/charmap.lua
+  if name == "charmap" and self.manifest and type(self.manifest.charmap) == "table"
+     and next(self.manifest.charmap) then
+    return self.manifest.charmap
+  end
   -- Priority: Python setup output (version-subdir) → scaffold → shared generated (last resort)
   local candidates = {
     self.version .. "/data/generated/" .. name .. ".lua",
@@ -2454,8 +2478,10 @@ function RomExtractorGen2:extractScaffoldCore()
           -- ItemEffects can run the learn flow (GetTMHMMove)
           local kind, number = tostring(entry.key):match("^([TH]M)_(%d+)$")
           if kind then
+            local counts = require("src.import.Gen2MachineCounts").get(self)
             local slot = tonumber(number)
-              + (kind == "HM" and self:layout("tmCount", GEN2_TM_COUNT) or 0)
+              + (kind == "HM" and (counts and counts.tm
+                                   or self:layout("tmCount", GEN2_TM_COUNT)) or 0)
             entry.machine = self:gen2Machines()[slot]
             hasMachineItems = true
           end
@@ -2478,7 +2504,9 @@ function RomExtractorGen2:extractScaffoldCore()
       if not hasMachineItems and self.rom then
         for slot, machine in pairs(self:gen2Machines()) do
           local id = string.format("%s_%02d", machine.kind, machine.number)
-          if not data[id] then
+          -- a move tutor slot is not a pocket item: the pocket stops at the
+          -- last HM (TMHM_DisplayPocketItems' `cp total + 1`)
+          if not data[id] and machine.kind ~= "TUTOR" then
             data[id] = {
               id = id,
               -- NO `index`.  A synthesised machine is numbered in the
@@ -2497,6 +2525,10 @@ function RomExtractorGen2:extractScaffoldCore()
               key = id,
               machine = machine,
               source = string.format("ROM:TMHMMoves[%d]", slot),
+              -- the pack's box: what TMHM_ShowTMMoveDescription prints for
+              -- the hovered machine, its move's description (round 116;
+              -- Gen2MoveDescriptions), not the money line
+              description = require("src.import.Gen2MoveDescriptions").get(self, machine.move),
             }
           end
         end
@@ -2509,11 +2541,29 @@ function RomExtractorGen2:extractScaffoldCore()
           if id==255 then break end
           count=math.max(count,id)
         end end
-        for index,label in ipairs(self:varNames('KeyItemNames',count))do
-          local id=string.format('KEY_ITEM_%03d',index)
-          data[id]={id=id,key=gen2ItemKey(label),name=label,keyItem=true,
-            keyItemIndex=index,pocket='KEY_ITEM',price=0,cantToss=true,
-            source='ROM:KeyItemNames['..index..']'}
+        -- KeyItemNames opens with NO_KEY_ITEM's own string ("Cancel"), so
+        -- the ROM's key item n (BICYCLE = 1, APRICORN_BOX = 7 -- what
+        -- `givekeyitem n` / `checkkeyitem n` name) is string n + 1.  Reading
+        -- string n named every key item after the one before it and dropped
+        -- the last.
+        local keyAttr
+        for index,label in ipairs(self:varNames('KeyItemNames',count+1))do
+          local n=index-1
+          if n>=1 then
+            local id=string.format('KEY_ITEM_%03d',n)
+            data[id]={id=id,key=gen2ItemKey(label),name=label,keyItem=true,
+              keyItemIndex=n,pocket='KEY_ITEM',price=0,cantToss=true,
+              source='ROM:KeyItemNames['..index..']'}
+            -- KeyItemAttributes (round 114): which may go on SELECT, and the
+            -- context / menu nibbles (src/import/Gen2PolishedSave.lua)
+            keyAttr=keyAttr or require('src.import.Gen2PolishedSave').keyItemAttrs(self) or false
+            local a=keyAttr and keyAttr(n)
+            if a then
+              data[id].registerable=a.registerable or nil
+              data[id].keyItemContext=a.context
+              data[id].keyItemMenu=a.menu
+            end
+          end
         end
       end
     elseif name == "moves" and self.rom then
@@ -2953,6 +3003,9 @@ function RomExtractorGen2:gen2Learnsets(count)
             evo = { method = POLISHED_EVO_METHODS[method], level = 1,
                     species = target }
           end
+          -- the target's form (CheckHowToEvolve.proceed): 0 keeps the old
+          -- form, anything else replaces it (Galarian Meowth -> Perrserker)
+          if form % 0x20 > 0 then evo.form = form % 0x20 end
           evolutions[#evolutions + 1] = evo
           address = address + 1 + params + 2
         end
@@ -3434,6 +3487,12 @@ function RomExtractorGen2:gen2PolishedTrainerParties(bank, startAddress, endAddr
         bad = true
         break
       end
+      -- THE FORM BYTE IS A BIT FIELD (GetSpeciesAndFormIndexFromHL masks
+      -- it `and $3f`): bit 5 adds 256 to the species, the low five bits are
+      -- the form and bit 7 the gender.  Taken whole, every extended species
+      -- (Weavile, Mismagius, ...) fought as species byte - 256.
+      local female
+      species, form, female = require("src.import.Gen2PolishedBattle").speciesForm(self, species, form)
       local slot = {
         -- the port has no badge scaler yet: a scaled mon fights at a
         -- mid-game stand-in biased by its own offset, and the offset is
@@ -3441,6 +3500,7 @@ function RomExtractorGen2:gen2PolishedTrainerParties(bank, startAddress, endAddr
         level = scaled and math.max(2, math.min(99, 50 + offset)) or level,
         species = string.format("SPECIES_%03d", species),
         form = form ~= 0 and form or nil,
+        pcFemale = female or nil,
       }
       if scaled then
         slot.scaledLevel = true
@@ -3452,9 +3512,13 @@ function RomExtractorGen2:gen2PolishedTrainerParties(bank, startAddress, endAddr
         if item > 0 then slot.item = string.format("ITEM_%03d", item) end
       end
       if math.floor(kind / 8) % 2 == 1 then          -- bit 3: DV spread
+        -- the DVSpreads row itself (Gen2PolishedStats builds the mon on it)
+        slot.pcDvs = require("src.import.Gen2PolishedStatTables")
+          .dvSpread(self, self.rom:byte(bank, at))
         at = at + 1
       end
       if math.floor(kind / 16) % 2 == 1 then         -- bit 4: personality
+        slot.pcPersonality = self.rom:byte(bank, at)
         at = at + 1
       end
       if math.floor(kind / 32) % 2 == 1 then         -- bit 5: nickname
@@ -3470,6 +3534,8 @@ function RomExtractorGen2:gen2PolishedTrainerParties(bank, startAddress, endAddr
         end
       end
       if math.floor(kind / 4) % 2 == 1 then          -- bit 2: EV spread
+        slot.pcEvs = require("src.import.Gen2PolishedStatTables")
+          .evSpread(self, self.rom:byte(bank, at))
         at = at + 1
       end
       if math.floor(kind / 64) % 2 == 1 then         -- bit 6: moves
@@ -3836,11 +3902,46 @@ function RomExtractorGen2:gen2Trainers()
         if bankAt == nil and at >= lowest then break end
         local bank = bankAt and self.rom:byte(sym.bank, at) or sym.bank
         local p = self.rom:word(sym.bank, at + (bankAt and 1 or 0))
-        if p < 0x4000 or p >= 0x8000 or bank == 0 then break end
+        -- A ZERO ROW IS AN UNUSED CLASS, NOT THE END.  Prism's table has
+        -- holes (`dw 0`) between its last classes -- the Johto / Kanto gym
+        -- leaders sit past them -- and stopping at the first one dropped
+        -- every class after it: Bugsy, Whitney, Sabrina, the Southerly
+        -- leader and Brown all failed "unknown trainer class".  Only the
+        -- one-bank layout is bounded by `lowest`, so only it can skip.
+        if p == 0 and bankAt == nil and at < lowest then
+          ptrs[#ptrs + 1] = false
+          banks[#banks + 1] = sym.bank
+          goto continue_row
+        end
+        if p < 0x4000 or p >= 0x8000 or bank == 0 then
+          -- ...AND IN THE `dba` LAYOUT A ROW THAT IS NOT AN ADDRESS CAN BE A
+          -- HOLE TOO.  Polished Crystal's class $7A row reads 07:$C6BB, and
+          -- the 25 classes after it (Cheryl .. Rei: the Battle Factory /
+          -- Tower bosses and every post-game cameo) are ordinary `dba`
+          -- rows.  Stopping there made each of them "unknown trainer
+          -- class".  A hole only when the NEXT row is a real one; two bad
+          -- rows in a row are the table's end.
+          local nextAt = at + rowBytes
+          local nb = bankAt and self.rom:byte(sym.bank, nextAt) or 0
+          local np = bankAt and self.rom:word(sym.bank, nextAt + 1) or 0
+          if bankAt and nb ~= 0 and np >= 0x4000 and np < 0x8000
+             and not (nb == sym.bank and nextAt >= lowest) then
+            ptrs[#ptrs + 1] = false
+            banks[#banks + 1] = sym.bank
+            goto continue_row
+          end
+          break
+        end
         if bankAt and bank == sym.bank and at >= lowest then break end
         ptrs[#ptrs + 1] = p
         banks[#banks + 1] = bank
         if bank == sym.bank and p < lowest then lowest = p end
+        ::continue_row::
+      end
+      -- trailing holes are not classes
+      while #ptrs > 0 and ptrs[#ptrs] == false do
+        ptrs[#ptrs] = nil
+        banks[#banks] = nil
       end
       local count = #ptrs
       -- A GROUP ENDS AT THE NEXT POINTER ABOVE IT *IN ITS OWN BANK*.
@@ -3849,9 +3950,11 @@ function RomExtractorGen2:gen2Trainers()
       -- group to nothing.
       local sortedByBank = {}
       for i, p in ipairs(ptrs) do
-        local list = sortedByBank[banks[i]]
-        if not list then list = {}; sortedByBank[banks[i]] = list end
-        list[#list + 1] = p
+        if p then
+          local list = sortedByBank[banks[i]]
+          if not list then list = {}; sortedByBank[banks[i]] = list end
+          list[#list + 1] = p
+        end
       end
       for _, list in pairs(sortedByBank) do table.sort(list) end
       local function groupEnd(bank, start)
@@ -3869,6 +3972,7 @@ function RomExtractorGen2:gen2Trainers()
       end
       for group = 1, count do
         local startAddress = ptrs[group]
+        if startAddress then
         local groupBank = banks[group] or sym.bank
         local endAddress = groupEnd(groupBank, startAddress)
         local parties, names = self:gen2TrainerParties(
@@ -3898,6 +4002,12 @@ function RomExtractorGen2:gen2Trainers()
           partyNames = names,
         }
         byGroup[group] = id
+        end
+      end
+      -- POLISHED CRYSTAL: a class whose `dba` row points into WRAM has its
+      -- party built there by a routine (Psychic Inver, Gen2PolishedBattle)
+      if self.version == "polishedcrystal" then
+        require("src.import.Gen2PolishedBattle").ramClasses(self, byClass, byGroup, classNames)
       end
     end)
   end
@@ -3934,10 +4044,15 @@ function RomExtractorGen2:gen2Machines()
   local sym = self.rom and self:symbol("TMHMMoves")
   if sym then
     local byIndex = self:gen2MoveIdsByIndex()
-    local tmCount = self:layout("tmCount", GEN2_TM_COUNT)
-    local hmCount = self:layout("hmCount", GEN2_HM_COUNT)
+    -- the counts come from the cartridge's own pocket code first
+    -- (src/import/Gen2MachineCounts.lua); the layout / defaults only when
+    -- that code is not the shape it reads
+    local counts = require("src.import.Gen2MachineCounts").get(self)
+    local tmCount = counts and counts.tm or self:layout("tmCount", GEN2_TM_COUNT)
+    local hmCount = counts and counts.hm or self:layout("hmCount", GEN2_HM_COUNT)
     local total = tmCount + hmCount
-      + self:layout("tutorCount", RomExtractorGen2.GEN2_TUTOR_COUNT)
+      + (counts and counts.tutor
+         or self:layout("tutorCount", RomExtractorGen2.GEN2_TUTOR_COUNT))
     local ok, bytes = pcall(function()
       return self.rom:bytes(sym.bank, sym.address, total)
     end)
@@ -4533,6 +4648,10 @@ function RomExtractorGen2:extractPokemon()
       icon = "assets/generated/icons/placeholder.png",
     }
   end
+  -- Polished Crystal's regional / cosmetic forms (src/import/Gen2PolishedForms.lua)
+  if self.version == "polishedcrystal" then
+    require("src.import.Gen2PolishedForms").attach(self, out)
+  end
   Logger.info("Gen2 Pokemon: %d sprites extracted", spritesWritten)
   do
     -- Crystal only; a Gold or Silver import prints 0 here and that is right.
@@ -4638,7 +4757,7 @@ function RomExtractorGen2:gen2DexEntries(pokemon)
   --     stepping over the page it measures.
   local prism = self:layout("prismCharmap", 0) ~= 0
                 and self:gen2PrismTextTables() ~= nil
-  for _, def in pairs(pokemon) do
+  local function one(def)
     local dex = tonumber(def.dex)
     if dex and dex >= 1 then
       local ok = pcall(function()
@@ -4741,6 +4860,22 @@ function RomExtractorGen2:gen2DexEntries(pokemon)
       if not ok then def.dexEntry = nil end
     end
   end
+  for _, def in pairs(pokemon) do one(def) end
+  -- POLISHED CRYSTAL'S REGIONAL FORMS have entries of their own: the dex
+  -- screen indexes PokedexDataPointerTable and PokemonBodyData with
+  -- GetSpeciesAndFormIndex, which for a variant form is the variant index
+  -- Gen2PolishedForms stamped (paletteIndex - 1)
+  if ptrBytes == 3 and self.version == "polishedcrystal" then
+    for _, def in pairs(pokemon) do
+      for f, rec in pairs(type(def.forms) == "table" and def.forms or {}) do
+        if type(rec) == "table" and rec.variant and tonumber(rec.paletteIndex) then
+          local view = { dex = rec.paletteIndex, id = tostring(def.id) .. "_F" .. tostring(f) }
+          one(view)
+          rec.dexEntry = view.dexEntry
+        end
+      end
+    end
+  end
   Logger.info("Gen2 Pokemon: %d dex entries", written)
   -- extractTextFromRom already wrote text.lua; the descriptions have to go
   -- back through it because DexEntryMenu looks them up by label
@@ -4835,6 +4970,9 @@ function RomExtractorGen2:extractPalettes()
     local name = gen2MonPalName(id) .. "_SHINY"
     palettes[name] = colors
     order[#order + 1] = name
+  end
+  if self.version == "polishedcrystal" then
+    require("src.import.Gen2PolishedForms").palettes(self, palettes, order, gen2Rgb5)
   end
   table.sort(order)
 
@@ -5046,6 +5184,18 @@ function RomExtractorGen2:extractIcons()
     end
   end
 
+  -- Polished Crystal: the forms' own icons (Gen2PolishedForms.icons)
+  if self.version == "polishedcrystal" and self.rom and next(bySpecies) then
+    local nForms = require("src.import.Gen2PolishedForms").icons(self, bySpecies, monPalettes, gen2Rgb5,
+      function(bank, address, colors, relPath)
+        return (pcall(function()
+          local raw = self:gen2LzAt(bank, address, GEN2_ICON_BYTES)
+            or self.rom:bytes(bank, address, GEN2_ICON_BYTES)
+          self:saveImage(gen2IconImage(gen2SplitTiles(raw), colors), relPath)
+        end))
+      end)
+    Logger.info("Gen2 icons: %d Polished form icons written", nForms)
+  end
   local count = 0
   for _ in pairs(bySpecies) do count = count + 1 end
   Logger.info("Gen2 icons: %d species icons written", count)
@@ -5104,6 +5254,15 @@ function RomExtractorGen2:gen2WildSlots(bank, address, count)
       -- a field that means nothing is one somebody will read.
       form = stride >= 3 and raw[at + 3] or nil,
     } or nil
+    -- POLISHED CRYSTAL'S `dp species`: the form byte's bit 5 is the extended
+    -- species bit (species + 256), the low five bits the form
+    -- (Gen2PolishedBattle.speciesForm); read whole, every extended-species row
+    -- came out as species - 256 carrying "form 32"
+    if slots[i] and stride >= 3 and self.version == "polishedcrystal" then
+      local id, form = require("src.import.Gen2PolishedBattle").speciesForm(self, raw[at + 2], raw[at + 3])
+      slots[i].species = string.format("SPECIES_%03d", id)
+      slots[i].form = form
+    end
   end
   -- THE SLOT LIST IS INDEXED BY A PROBABILITY BUCKET, so it cannot simply be
   -- shortened: bucket i belongs to slot i, and packing the list down would
@@ -5451,7 +5610,11 @@ function RomExtractorGen2:gen2MapIndex()
     local label = type(name) == "string" and name:match("^(.+)_MapAttributes$")
     if label and type(location) == "table" then
       local bank, address = tonumber(location[1]), tonumber(location[2])
-      if bank and address then attrLabel[bank * 0x10000 + address] = label end
+      local key = bank and address and bank * 0x10000 + address
+      -- alphabetical among aliases, so the walk is reproducible
+      if key and (attrLabel[key] == nil or label < attrLabel[key]) then
+        attrLabel[key] = label
+      end
     end
   end
 
@@ -5720,7 +5883,13 @@ function RomExtractorGen2:gen2OverworldSprites()
     local base = type(name) == "string" and name:match("^(.+)SpriteGFX$")
     if base and type(location) == "table" then
       local bank, address = tonumber(location[1]), tonumber(location[2])
-      if bank and address then gfxLabel[bank * 0x10000 + address] = base end
+      -- Two labels can share one sheet (Polished Crystal's Engineer and
+      -- Soldier); keep the alphabetical one so the result does not follow
+      -- pairs() order, which changes from run to run.
+      local key = bank and address and bank * 0x10000 + address
+      if key and (gfxLabel[key] == nil or base < gfxLabel[key]) then
+        gfxLabel[key] = base
+      end
     end
   end
 
@@ -6192,6 +6361,10 @@ function RomExtractorGen2:gen2InitialEvents()
       for name in pairs(SKIP) do
         if opOf[name] then skip[opOf[name]] = true end
       end
+      local bare = {}
+      for _, name in ipairs({ "wildoff", "wildon" }) do
+        if opOf[name] then bare[opOf[name]] = true end
+      end
       local address = sym.address
       while address < 0x8000 do
         local op = self.rom:byte(sym.bank, address)
@@ -6200,6 +6373,11 @@ function RomExtractorGen2:gen2InitialEvents()
           address = address + 3
         elseif skip[op] then
           address = address + 3
+        elseif bare[op] then
+          -- Prism's opens on `wildoff` (no operand); stopping there read
+          -- NOTHING -- no object started hidden and wVariableSprites stayed
+          -- empty (round 117)
+          address = address + 1
         elseif op == variablesprite then
           -- the ROM operand is the raw slot: the `variablesprite` macro
           -- subtracts SPRITE_VARS ($F0) at assembly time
@@ -6671,6 +6849,11 @@ function RomExtractorGen2:extractMapsFromRom()
               -- if the constant was pinned (e.g. SPRITE_COPYCAT at $FB).
               spriteId = (self:layout("spriteOverrides", 1) ~= 0 and GEN2_SPRITE_ID_OVERRIDES[row[1]])
                 or string.format("SPRITE_VAR_%02d", row[1] - varsBase)
+            elseif self.version == 'polishedcrystal'
+                   and row[1] == require("src.import.Gen2PolishedObjects").grottoSpriteByte(self) then
+              -- GetMonSprite's `cp $f4 / jr z, .GrottoMon`: the hidden
+              -- grotto's Pokemon, read live from the grotto's contents
+              spriteId = "SPRITE_GROTTO_MON"
             elseif row[1] == breed1 then
               spriteId = "SPRITE_MON_BREED_1"
             elseif row[1] == breed2 then
@@ -6814,6 +6997,33 @@ function RomExtractorGen2:extractMapsFromRom()
               elseif op == self:opcode("pokemart") then
                 local marts = self:gen2Marts()
                 inlineMart = marts[a2] or marts[a2 + row[12] * 256]
+              elseif self.version == 'polishedcrystal' then
+                -- `end` as the whole command: an object that does nothing
+                -- (the Pokecom Center's ice boulder); `trade <n>` is an
+                -- in-game trade NPC, linked to its script in the pool pass
+                if op == self:opcode("end") then silent = true
+                elseif op == self:opcode("trade") then
+                  -- the talk dispatch keys on the text constant, so it stays
+                  object.text = textConst
+                  silent = "far"
+                end
+              end
+            end
+            -- POLISHED CRYSTAL'S INERT OBJECTS (Gen2PolishedObjects): scenery
+            -- that answers nothing, and ObjectEvent's far line.
+            if self.version == 'polishedcrystal' then
+              local P = require("src.import.Gen2PolishedObjects")
+              local how, farBank, farAddress = P.classify(self, kind, scriptAddress)
+              if how == "silent" then silent = true
+              elseif how == "far" then
+                inlineText = nil
+                self._gen2ScriptTexts[textConst] = { bank = farBank, address = farAddress }
+                textPointers[mapId] = textPointers[mapId] or {}
+                textPointers[mapId][textConst] = textPointers[mapId][textConst] or { text = textConst }
+                object.text = textConst
+                spokenObjects = spokenObjects + 1
+                P.farObjects = (P.farObjects or 0) + 1
+                silent = "far"
               end
             end
             -- Crystal's itemball field is a POINTER to `itemball ITEM` --
@@ -7030,7 +7240,8 @@ function RomExtractorGen2:extractMapsFromRom()
             elseif silent then
               -- a ball or a counter with nothing to say: no text const at all,
               -- so it cannot fall back to the generated stub line
-              object.text = nil
+              -- ("far": Polished's ObjectEvent line, registered above)
+              if silent ~= "far" then object.text = nil end
             elseif inlineText or inlineStd or inlineMart then
               object.text = textConst
               textPointers[mapId] = textPointers[mapId] or {}
@@ -7457,7 +7668,243 @@ function RomExtractorGen2:gen2FarPointerScript(bank, address, pool)
 end
 
 RomExtractorGen2.GEN2_TEXT_FROM_HALFWORD = "<halfwordvar>"
+RomExtractorGen2.GEN2_SCRIPT_FROM_HALFWORD = "<halfwordscript>"
 RomExtractorGen2.GEN2_JUMPTABLE_MAX = 24
+
+-- A MenuHeader whose MenuData is a DYNAMIC list (flags bit 7): `db $80, 0 /
+-- dw <wram list> / dw <display routine> / dw <names>`.  The rows are built at
+-- run time -- `db count, values..., -1` at the WRAM address -- and each value
+-- picks a name out of the "@"-separated names table (PlaceMenuStrings).  The
+-- Magnet Train / minecart destination menus are this; gen2MenuItems reads only
+-- static menus and returned nil, so `loadmenudata` opened nothing.
+RomExtractorGen2.GEN2_DYNAMIC_MENU_NAMES = 12
+
+function RomExtractorGen2:gen2DynamicMenu(bank, address)
+  if type(address) ~= "number" or address < 0x4000 or address >= 0x8000 then return nil end
+  local ok, menu = pcall(function()
+    self._menuCharmap = self._menuCharmap or self:readSourceTable("charmap")
+    local data = self.rom:word(bank, address + 5)
+    if data < 0x4000 or data >= 0x8000 then return nil end
+    local flags = self.rom:byte(bank, data)
+    if flags < 0x80 then return nil end
+    local list = self.rom:word(bank, data + 2)
+    local names = self.rom:word(bank, data + 6)
+    if list < 0xC000 or names < 0x4000 or names >= 0x8000 then return nil end
+    local out = { dynamic = list, names = {}, default = self.rom:byte(bank, address + 7) }
+    local at = names
+    for i = 1, RomExtractorGen2.GEN2_DYNAMIC_MENU_NAMES do
+      local chars = {}
+      for _ = 1, 20 do
+        local byte = self.rom:byte(bank, at)
+        at = at + 1
+        if byte == 0x50 then break end
+        chars[#chars + 1] = byte
+      end
+      local text = self:gen2GlyphBytes(chars, self._menuCharmap)
+      if text == "" or #text > 20 then break end
+      out.names[i] = text
+    end
+    return #out.names > 0 and out or nil
+  end)
+  return ok and menu or nil
+end
+
+-- PRISM'S HALFWORD-ADDRESSED TABLES.
+--
+-- `writehalfword <table>` parks a ROM pointer in the halfword variable, and a
+-- shared script then reads the table through it: `loadarray -1, <size>` loads
+-- it as the current array, `readarrayhalfword <i>` pulls a field out, and the
+-- next command takes that field through an operand of -1 -- a text to print, a
+-- menu to open, a script to call or jump to, another table, a far routine.
+-- MagnetTrainOrMinecartScript is one script serving five stations and three
+-- minecart lines exactly this way, each guard handing it a different table.
+--
+-- The runtime has no ROM, so the tables are read here: every script that does
+-- `loadarray -1` is walked once to learn WHICH field feeds WHICH kind of
+-- operand, and every `writehalfword` whose script can reach it gets the table
+-- it names attached (row[3]), fields resolved to labels, menus and bytes.
+function RomExtractorGen2:gen2HalfwordSpec(rows)
+  local HW = RomExtractorGen2.GEN2_TEXT_FROM_HALFWORD
+  local HWS = RomExtractorGen2.GEN2_SCRIPT_FROM_HALFWORD
+  local root = { reads = {}, size = 0 }
+  local hw, arr, used, stack, lastByte = { root = true }, nil, false, {}, nil
+  local TEXT_OPS = { writetext = true, jumptext = true, jumptextfaceplayer = true,
+    farwritetext = true, showtext = true, loadsignpost = true }
+  local MENU_OPS = { loadmenudata = true, loadscrollingmenudata = true, loadmenu = true }
+  local function field(kind, extra)
+    if not hw.node then return nil end
+    local f = hw.node.reads[hw.off] or { kinds = {} }
+    hw.node.reads[hw.off] = f
+    f.kinds[kind] = extra or true
+    return f
+  end
+  for _, r in ipairs(rows) do
+    local op = r[1]
+    if op == "writehalfword" then
+      hw = { const = r[2] }
+    elseif op == "loadarray" and r[2] == HW then
+      local size = tonumber(r[3]) or 0
+      if hw.root then
+        root.size, used, arr = size, true, root
+      elseif hw.node then
+        local f = field("array")
+        f.child = f.child or { reads = {}, size = size }
+        arr = f.child
+      else
+        arr = nil
+      end
+    elseif op == "loadarray" then
+      arr = nil
+    elseif op == "readarrayhalfword" and arr then
+      hw = { node = arr, off = tonumber(r[2]) or 0 }
+    elseif op == "readarray" and arr then
+      lastByte = { node = arr, off = tonumber(r[2]) or 0 }
+    elseif op == "pusharray" then
+      stack[#stack + 1] = arr
+    elseif op == "poparray" then
+      arr = table.remove(stack)
+    elseif TEXT_OPS[op] and r[2] == HW then
+      field("text")
+    elseif MENU_OPS[op] and r[2] == 0xFFFF then
+      field("menu")
+    elseif r[2] == HWS then
+      field("script")
+    elseif op == "isinarray" and r[3] == HW then
+      field("bytes")
+    elseif (op == "callasm" or op == "callasmf") and r[2] == "FF:FFFF" then
+      field("farasm", { byteOffset = lastByte and lastByte.node == hw.node
+                        and lastByte.off or nil })
+    end
+  end
+  return used and root or nil
+end
+
+function RomExtractorGen2.gen2MergeSpec(into, from)
+  into.size = into.size or from.size
+  for off, f in pairs(from.reads or {}) do
+    local g = into.reads[off] or { kinds = {} }
+    into.reads[off] = g
+    for k, v in pairs(f.kinds) do g.kinds[k] = g.kinds[k] or v end
+    if f.child then
+      g.child = g.child or { reads = {}, size = f.child.size }
+      RomExtractorGen2.gen2MergeSpec(g.child, f.child)
+    end
+  end
+end
+
+function RomExtractorGen2:gen2HalfwordTable(bank, address, spec, pool, depth)
+  if depth > 3 then return nil end
+  local size = tonumber(spec.size) or 0
+  local obj = self:gen2ScriptArray(bank, address, size, false)
+  if not obj then return nil end
+  local fields = {}
+  local stride = size > 0 and size or #obj.bytes
+  local entries = size > 0 and math.floor(#obj.bytes / size) or 1
+  for off, f in pairs(spec.reads) do
+    for e = 0, entries - 1 do
+      local at = e * (size > 0 and size or 0) + off
+      local lo, hi = obj.bytes[at + 1], obj.bytes[at + 2]
+      local w = lo and hi and lo + hi * 256
+      if w and w >= 0x4000 and w < 0x8000 and at < stride * entries then
+        local out = {}
+        if f.kinds.text then out.text = self:gen2RegisterScriptText(bank, w) or nil end
+        if f.kinds.menu then
+          out.menu = self:gen2MenuItems(bank, w) or self:gen2DynamicMenu(bank, w)
+        end
+        if f.kinds.script then
+          local label = self:gen2QueueScript(bank, w, pool)
+          if label and label ~= "" then out.script = label end
+        end
+        if f.kinds.bytes or f.kinds.array then
+          out.array = self:gen2HalfwordTable(bank, w,
+            f.child or { reads = {}, size = 0 }, pool, depth + 1)
+        end
+        local far = f.kinds.farasm
+        if type(far) == "table" and far.byteOffset then
+          local b = obj.bytes[e * size + far.byteOffset + 1]
+          if b then
+            out.asm = self:gen2AsmName(b, w) or string.format("%02X:%04X", b, w)
+          end
+        end
+        if next(out) then fields[at] = out end
+      end
+    end
+  end
+  obj.fields = next(fields) and fields or nil
+  return obj
+end
+
+function RomExtractorGen2.gen2LabelBank(label)
+  local b = type(label) == "string" and label:match("^S(%x%x)_%x%x%x%x$")
+  return b and tonumber(b, 16) or nil
+end
+
+function RomExtractorGen2:gen2ResolveHalfwordData(pool)
+  if self.version ~= "prism" then return 0 end
+  local scripts = pool.scripts
+  local specs = {}
+  for label, rows in pairs(scripts) do
+    if type(rows) == "table" then
+      local spec = self:gen2HalfwordSpec(rows)
+      if spec then specs[label] = spec end
+    end
+  end
+  if not next(specs) then return 0 end
+  -- label graph: every string operand naming another script is an edge
+  local function edges(rows)
+    local out = {}
+    local function scan(v)
+      if type(v) == "string" and scripts[v] then out[#out + 1] = v
+      elseif type(v) == "table" then for _, x in pairs(v) do scan(x) end end
+    end
+    for _, r in ipairs(rows) do
+      for k = 2, #r do scan(r[k]) end
+    end
+    return out
+  end
+  local attached = 0
+  -- a snapshot of the labels, sorted: resolving a table QUEUES scripts (new
+  -- keys in pool.scripts), and adding keys during a pairs() walk is undefined
+  local labels = {}
+  for label, rows in pairs(scripts) do
+    if type(rows) == "table" then labels[#labels + 1] = label end
+  end
+  table.sort(labels)
+  for _, label in ipairs(labels) do
+    local rows = scripts[label]
+    if type(rows) == "table" then
+      for _, r in ipairs(rows) do
+        local p = r[1] == "writehalfword" and tonumber(r[2])
+          and type(r[3]) ~= "table" and tonumber(r[2])
+        if p and p >= 0x4000 and p < 0x8000 then
+          -- the consumers this script can reach, breadth first
+          local merged, consumerBank
+          local seen, queue, qi = { [label] = true }, { label }, 1
+          while qi <= #queue and qi <= 64 do
+            local cur = queue[qi]
+            qi = qi + 1
+            if specs[cur] then
+              merged = merged or { reads = {}, size = specs[cur].size }
+              RomExtractorGen2.gen2MergeSpec(merged, specs[cur])
+              consumerBank = consumerBank or RomExtractorGen2.gen2LabelBank(cur)
+            end
+            for _, nxt in ipairs(edges(scripts[cur] or {})) do
+              if not seen[nxt] then seen[nxt] = true queue[#queue + 1] = nxt end
+            end
+          end
+          if merged and consumerBank then
+            local obj = self:gen2HalfwordTable(consumerBank, p, merged, pool, 0)
+            if obj then
+              r[3] = obj
+              attached = attached + 1
+            end
+          end
+        end
+      end
+    end
+  end
+  return attached
+end
 
 function RomExtractorGen2:gen2JumpTable(bank, address, pool)
   if type(address) ~= "number" then return nil end
@@ -7639,12 +8086,20 @@ function RomExtractorGen2:gen2MenuItems(bank, address)
     -- address, no list opened, `verticalmenu` left the script variable alone
     -- and `addvar -1 / sif >, 3` took the exit -- the adoption lady said
     -- hello and goodbye and never offered anything.
+    -- Polished Crystal ends its strings with "@" = $53 (and $52 / $54), not
+    -- $50: read to $50 its five flavour rows ran together into one 40-byte
+    -- label, the next row started mid-word, and the whole menu was dropped
+    -- (Celadon Mansion's Mint Tea, among thirteen "loadmenu header was not
+    -- resolved" sites)
+    local polishedEnds = self.version == 'polishedcrystal'
+      and RomExtractorGen2.POLISHED_TEXT_ENDS or nil
     local function plainLabel(from)
       local chars, used = {}, 0
       while used < 40 do
         local byte = self.rom:byte(bank, from + used)
         used = used + 1
-        if type(byte) ~= "number" or byte == 0x50 then break end
+        if type(byte) ~= "number" or byte == 0x50
+           or (polishedEnds and polishedEnds[byte]) then break end
         chars[#chars + 1] = byte
       end
       return self:gen2GlyphBytes(chars, self._menuCharmap), used
@@ -7703,6 +8158,103 @@ function RomExtractorGen2:gen2StoneTable(bank, address, pool)
     return out
   end)
   return ok and rows and #rows > 0 and rows or nil
+end
+
+-- WHERE A SCRIPT PICKS UP AGAIN AFTER AN INLINE ASM BLOCK (Prism).
+--
+-- Script_scriptstartasm (25:$6B45) jumps into the bytes after the opcode as
+-- machine code and, when that code returns, takes HL as the new script
+-- position (HL = 0 ends the script).  The asm hands control back one of two
+-- ways: `call ScriptStopASM` (00:$296C, `pop hl / ret`), which resumes on the
+-- byte after the call, or `ld hl, <script> / ret`, which resumes THERE.
+-- Treating the opcode as the end of the script dropped everything after the
+-- block -- the Magnet Train / minecart menus (MagnetTrainOrMinecartScript),
+-- the Spurge gym's mon lines, the Gold Token exchange, the QR signs -- so
+-- every station guard said nothing at all.
+--
+-- A linear SM83 walk, lengths only: conditional branches and calls fall
+-- through, `rst $08` carries Prism's inline far pointer (3 bytes), and a
+-- forward `jr` is followed.  Answers { pc = resume } for ScriptStopASM, or
+-- { target = addr } for the `ld hl / ret` form, or nil (Reset, jp hl, ...).
+RomExtractorGen2.GEN2_ASM_LEN3 = { [0x01]=1, [0x11]=1, [0x21]=1, [0x31]=1, [0x08]=1,
+  [0xC2]=1, [0xC3]=1, [0xCA]=1, [0xD2]=1, [0xDA]=1, [0xC4]=1, [0xCC]=1,
+  [0xCD]=1, [0xD4]=1, [0xDC]=1, [0xEA]=1, [0xFA]=1 }
+RomExtractorGen2.GEN2_ASM_LEN2 = { [0x06]=1, [0x0E]=1, [0x16]=1, [0x1E]=1, [0x26]=1,
+  [0x2E]=1, [0x36]=1, [0x3E]=1, [0x18]=1, [0x20]=1, [0x28]=1, [0x30]=1,
+  [0x38]=1, [0xC6]=1, [0xCE]=1, [0xD6]=1, [0xDE]=1, [0xE6]=1, [0xEE]=1,
+  [0xF6]=1, [0xFE]=1, [0xE0]=1, [0xF0]=1, [0xE8]=1, [0xF8]=1, [0xCB]=1,
+  [0x10]=1 }
+RomExtractorGen2.GEN2_ASM_SCAN_BYTES = 256
+
+function RomExtractorGen2:gen2AsmResume(bank, address)
+  local stop = self:symbol("ScriptStopASM")
+  if not stop then return nil end
+  local limit = bank == 0 and 0x4000 or 0x8000
+  local pc, lastHl = address, nil
+  local ok, result = pcall(function()
+    while pc < limit and pc - address < RomExtractorGen2.GEN2_ASM_SCAN_BYTES do
+      local op = self.rom:byte(bank, pc)
+      local n = (op == 0xCF and 4) or (RomExtractorGen2.GEN2_ASM_LEN3[op] and 3)
+        or (RomExtractorGen2.GEN2_ASM_LEN2[op] and 2) or 1
+      if op == 0xCD and self.rom:word(bank, pc + 1) == stop.address then
+        return { pc = pc + 3 }
+      end
+      if op == 0xC9 or op == 0xD9 then
+        if lastHl then return { target = lastHl } end
+        return nil
+      end
+      if op == 0xC3 or op == 0xE9 then return nil end
+      lastHl = (op == 0x21) and self.rom:word(bank, pc + 1) or nil
+      if op == 0x18 then
+        local delta = self.rom:byte(bank, pc + 1)
+        if delta < 0x80 then pc = pc + 2 + delta else pc = pc + n end
+      else
+        pc = pc + n
+      end
+    end
+    return nil
+  end)
+  return ok and result or nil
+end
+
+-- ...AND EVERY OTHER WAY OUT OF THE SAME BLOCK (Prism, round 110).
+--
+-- A block can hand back more than once: MersonGoldTokenExchangeNPC's
+-- `ld hl, .CheckFinishedDex / ret z`, `ld hl, .AfterFillingDex / ret nc`,
+-- `ld hl, .RequirementsForMilestone / ret c` each leave for a script of
+-- their own before the `call ScriptStopASM` that carries on inline.
+-- gen2AsmResume finds only the first way out the linear walk meets; this
+-- walks the same bytes (to the ScriptStopASM, an unconditional `ret`, or the
+-- scan limit) and lists, in code order, every `ld hl, <script>` the very
+-- next byte returns with -- { label, ret } where ret is "", "z", "nz", "c"
+-- or "nc" -- with the scripts queued for decoding.  `ld hl, 0` (end the
+-- script) has label 0.
+RomExtractorGen2.GEN2_ASM_RETS = { [0xC9] = "", [0xC0] = "nz", [0xC8] = "z", [0xD0] = "nc", [0xD8] = "c" }
+function RomExtractorGen2:gen2AsmExits(bank, address, pool)
+  local stop = self:symbol("ScriptStopASM")
+  if not stop then return nil end
+  local limit = bank == 0 and 0x4000 or 0x8000
+  local out = {}
+  local ok = pcall(function()
+    local pc = address
+    while pc < limit and pc - address < RomExtractorGen2.GEN2_ASM_SCAN_BYTES do
+      local op = self.rom:byte(bank, pc)
+      local len = (op == 0xCF and 4) or (RomExtractorGen2.GEN2_ASM_LEN3[op] and 3)
+        or (RomExtractorGen2.GEN2_ASM_LEN2[op] and 2) or 1
+      if op == 0xCD and self.rom:word(bank, pc + 1) == stop.address then return end
+      local ret = op == 0x21 and RomExtractorGen2.GEN2_ASM_RETS[self.rom:byte(bank, pc + 3)] or nil
+      if ret then
+        local target = self.rom:word(bank, pc + 1)
+        local l = target == 0 and 0 or self:gen2QueueScript(bank, target, pool)
+        if l == 0 or (l and l ~= "") then out[#out + 1] = { l, ret } end
+        if ret == "" then return end
+      end
+      if op == 0xC9 or op == 0xD9 or op == 0xC3 or op == 0xE9 then return end
+      pc = pc + len
+    end
+  end)
+  if not ok or #out == 0 then return nil end
+  return out
 end
 
 function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
@@ -7779,7 +8331,16 @@ function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
         local delta = self.rom:byte(bank, pc)
         value = self:gen2QueueScript(bank, pc + 1 + delta, pool)
       elseif kind == "p" then
-        value = self:gen2QueueScript(bank, self.rom:word(bank, pc), pool)
+        local raw = self.rom:word(bank, pc)
+        -- Prism's GetScriptHalfwordOrVar again: `scall -1` / `jump -1` go to
+        -- the script the halfword variable names (MagnetTrainOrMinecartScript
+        -- reads its confirm and arrival scripts out of the station table).
+        -- Resolved per table in gen2ResolveHalfwordData.
+        if raw == 0xFFFF and self.version == "prism" then
+          value = RomExtractorGen2.GEN2_SCRIPT_FROM_HALFWORD
+        else
+          value = self:gen2QueueScript(bank, raw, pool)
+        end
       elseif kind == "f" then
         value = self:gen2QueueScript(
           self.rom:byte(bank, pc), self.rom:word(bank, pc + 1), pool)
@@ -7882,6 +8443,13 @@ function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
       end
       pc = pc + Gen2ScriptOps.ARG_BYTES[kind]
     end
+    -- Polished Crystal's writethistext / jumpthistext*: the text is inline,
+    -- right here.  See src/import/Gen2PolishedInline.lua.
+    if RomExtractorGen2.POLISHED_INLINE_TEXT[name] then
+      local resume = require("src.import.Gen2PolishedInline")
+        .apply(self, name, row, bank, pc)
+      if resume then pc = resume end
+    end
     if name == "elevator" then
       row[2] = self:gen2ElevatorFloors(bank, row[2]) or row[2]
     elseif name == "getstring" then
@@ -7890,7 +8458,19 @@ function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
       -- name, not a text script.  Resolve it here so the VM never has to
       -- reach back into the ROM: `getstring "EXPN CARD", 1` becomes a
       -- literal the `jumpstd receiveitem` after it can print.
-      row[2] = self:gen2ReadInlineString(bank, row[2]) or row[2]
+      -- Polished Crystal's operand is typed as TEXT, so the arm above has
+      -- already registered it and handed back TEXT_Sbb_aaaa -- and the
+      -- comparison inside gen2InRom raised on the string, which dropped the
+      -- whole script (all eight Route 23 badge officers, the gate to Victory
+      -- Road).  Take the address back out of the constant.
+      local raw = row[2]
+      if type(raw) == "string" then
+        local hexAddr = raw:match("^TEXT_S%x%x_(%x%x%x%x)$")
+        raw = hexAddr and tonumber(hexAddr, 16) or raw
+      end
+      if type(raw) == "number" then
+        row[2] = self:gen2ReadInlineString(bank, raw) or row[2]
+      end
     elseif name == "jumptable" then
       row[2] = self:gen2JumpTable(bank, row[2], pool) or row[2]
     elseif name == "ptcall" or name == "ptjump" then
@@ -7901,9 +8481,19 @@ function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
       arrays = arrays or {}
       arrays[#arrays + 1] = { row, row[2] }
     elseif name == "loadmenu" then
+      -- Polished Crystal's table types this operand `M`, which the arm above
+      -- read as a MOVEMENT and handed back as its M<bank>_<addr> label; the
+      -- header's address is still in it
+      if self.version == 'polishedcrystal' and type(row[2]) == "string" then
+        local hexAddr = row[2]:match("^M%x%x_(%x%x%x%x)$")
+        if hexAddr then row[2] = tonumber(hexAddr, 16) end
+      end
       row[2] = self:gen2MenuItems(bank, row[2]) or row[2]
     elseif name == "cmdwitharrayargs" then
       row[2] = self:gen2CustomArgsCommand(row[2]) or row[2]
+    elseif name == "varblocks" and self.version == 'prism' then
+      -- the flag-driven block table, read here (Gen2PrismParity.varBlocks)
+      row[2] = require("src.import.Gen2PrismParity").varBlocks(self, bank, row[2]) or row[2]
     elseif name == "isinsingulararray" then
       -- `isinsingulararray <array>` searches a plain $FF-terminated byte table
       -- in the ROM for the script variable's value.  The runtime has no ROM to
@@ -8033,10 +8623,36 @@ function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
     -- different things depending on what precedes it.  After a `sif` it opens
     -- a block; anywhere else the bytes that follow are Z80 machine code, and
     -- walking into those is what "opcode F0 after scriptstartasm" was.
-    if name == "scriptstartasm" then
-      if wasSif then
-        sifDepth = sifDepth + 1
-      else
+    local asmResumed = false
+    if name == "scriptstartasm" and wasSif then
+      sifDepth = sifDepth + 1
+    elseif name == "scriptstartasm" or name == "scriptstartasmf" then
+      -- an inline asm block: name it by its first byte (the VM's ASM table
+      -- emulates the ones it knows) and carry on where the asm hands back
+      local resume = self:gen2AsmResume(bank, pc)
+      if resume then
+        row.asm = string.format("%02X:%04X", bank, pc)
+        -- Prism: every script the block can leave for (gen2AsmExits); the
+        -- VM's port of the block picks one
+        if self.version == "prism" then
+          row.exits = self:gen2AsmExits(bank, pc, pool)
+          -- a small block the VM can run from its bytes (Gen2PrismAsmTables.blockOps)
+          row.asmOps = require("src.import.Gen2PrismAsmTables").blockOps(self, bank, pc)
+            -- round 118: the park minigame, QR signs and smelting blocks
+            or require("src.import.Gen2PrismField118").blockOps(self, bank, pc, pool)
+        end
+        if resume.pc then
+          pc = resume.pc
+          asmResumed = true
+        else
+          local target = self:gen2QueueScript(bank, resume.target, pool)
+          if target and target ~= "" then
+            rows[#rows + 1] = { "jump", target }
+            pool.instructions = pool.instructions + 1
+          end
+          break
+        end
+      elseif name == "scriptstartasm" then
         break
       end
     elseif name == "sendif" and sifDepth > 0 then
@@ -8058,7 +8674,7 @@ function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
     -- later line -- was never decoded at all, and talking to him again did
     -- nothing.  Only a terminator at depth 0 leaves the script.
     if Gen2ScriptOps.terminatorsFor(self.version)[name] and not guardsNext
-       and sifDepth == 0 then
+       and sifDepth == 0 and not asmResumed then
       break
     end
   end
@@ -8075,7 +8691,31 @@ function RomExtractorGen2:gen2DecodeScript(bank, address, label, pool)
     end
     for _, entry in ipairs(arrays) do
       local row, address = entry[1], entry[2]
-      row[2] = self:gen2ScriptArray(bank, address, row[3], wantTexts) or address
+      if address == 0xFFFF and self.version == "prism" then
+        -- `loadarray -1, <size>`: the halfword variable holds the table;
+        -- gen2ResolveHalfwordData reads it per `writehalfword` that feeds it
+        row[2] = RomExtractorGen2.GEN2_TEXT_FROM_HALFWORD
+      else
+        row[2] = self:gen2ScriptArray(bank, address, row[3], wantTexts) or address
+      end
+    end
+  end
+  -- `isinarray <wram>, <table>, <cmp len << 4 | stride>, <count>`
+  -- (Script_isinarray 25:$6DB6): the table is ROM bytes (or the halfword
+  -- variable's), and the WRAM operand the port answers by name -- the only one
+  -- the scripts use is wMapGroup, "which station am I standing in".
+  if self.version == "prism" then
+    local mapGroup = self.manifest and self.manifest.ramSymbols
+      and self.manifest.ramSymbols.wMapGroup
+    for _, r in ipairs(rows) do
+      if r[1] == "isinarray" then
+        if r[3] == 0xFFFF then
+          r[3] = RomExtractorGen2.GEN2_TEXT_FROM_HALFWORD
+        else
+          r[3] = self:gen2ScriptArray(bank, r[3], 0, false) or r[3]
+        end
+        if mapGroup and r[2] == mapGroup then r.what = "map" end
+      end
     end
   end
   pool.scripts[label] = rows
@@ -8087,7 +8727,10 @@ function RomExtractorGen2:gen2DrainScripts(pool)
     if pool.instructions >= GEN2_SCRIPT_POOL_LIMIT then
       pool.scripts[job[3]] = nil
     else
-      local ok = pcall(self.gen2DecodeScript, self, job[1], job[2], job[3], pool)
+      local ok, why = pcall(self.gen2DecodeScript, self, job[1], job[2], job[3], pool)
+      if not ok then
+        Logger.warn("gen2 script decode failed: %s (%s)", tostring(job[3]), tostring(why))
+      end
       if not ok or pool.scripts[job[3]] == false then
         pool.scripts[job[3]] = nil
         pool.failures = pool.failures + 1
@@ -8657,7 +9300,7 @@ function RomExtractorGen2:extractMapScripts()  self:beginStage("Gen2 map scripts
 
         local events = self:gen2ReadMapEvents(sym.bank, sym.address)
         if events then
-          local objects, afters = {}, {}
+          local objects, afters, objectVars = {}, {}, {}
           for i, row in ipairs(events.objects) do
             local kind = row[GEN2_OBJECT_ROW_KIND] % (GEN2_OBJECT_KIND_MASK + 1)
             local pointer = row[GEN2_OBJECT_ROW_SCRIPT]
@@ -8673,8 +9316,16 @@ function RomExtractorGen2:extractMapScripts()  self:beginStage("Gen2 map scripts
               self._gen2Stds = self._gen2Stds or self:gen2QueueStdScripts(pool)
               label = self._gen2Stds
                 and self._gen2Stds[row[GEN2_OBJECT_ROW_SCRIPT]] or nil
+              -- ...and the field's HIGH byte is the std's argument:
+              -- TryObjectEvent's type-7 arm (25:$53A3) builds `writebyte
+              -- <param> / jumpstd <std>` in wD03E and runs that, so the std
+              -- starts with the script variable set -- TradeScript's NPCTrade
+              -- index (an in-game trade NPC is this), a counter's mode
+              if label then objectVars[i] = row[GEN2_OBJECT_ROW_SCRIPT + 1] end
             elseif not self:gen2InRom(bank, pointer)
-               and kind ~= self:layout("objectCommandKind", -1) then
+               and kind ~= self:layout("objectCommandKind", -1)
+               and not (self.version == 'polishedcrystal'
+                        and kind == self:layout("objectPokemonKind", -1)) then
               label = nil
             else
               -- a pointer below $4000 lives in the always-mapped home bank
@@ -8683,6 +9334,12 @@ function RomExtractorGen2:extractMapScripts()  self:beginStage("Gen2 map scripts
                 -- an overworld Pokemon's pointer is its dialogue; the
                 -- object pass registered it as text
                 label = nil
+                -- ...unless it points at nothing (ClearText in the home
+                -- bank): then the cry is all there is
+                if self.version == 'polishedcrystal' and pointer < 0x4000 then
+                  label = require("src.import.Gen2PolishedObjects")
+                    .cryScript(self, pool, row[5], row[9])
+                end
               elseif kind == self:layout("objectCommandKind", -1) then
                 -- the object IS its own four-byte script (see the object
                 -- pass): a jumpstd links the shared script, dialogue is
@@ -8692,6 +9349,11 @@ function RomExtractorGen2:extractMapScripts()  self:beginStage("Gen2 map scripts
                   self._gen2Stds = self._gen2Stds or self:gen2QueueStdScripts(pool)
                   label = self._gen2Stds
                     and self._gen2Stds[row[GEN2_OBJECT_ROW_SCRIPT]] or nil
+                elseif self.version == 'polishedcrystal' then
+                  -- `trade <n>` as the object's whole command
+                  label = require("src.import.Gen2PolishedObjects")
+                    .commandScript(self, pool, row[GEN2_OBJECT_ROW_SCRIPT - 1],
+                                   row[GEN2_OBJECT_ROW_SCRIPT])
                 end
               elseif kind == self:layout("objectGenericTrainerKind", -1) then
                 -- POLISHED'S KIND 3 IS A GENERIC TRAINER, and its pointer is
@@ -8742,6 +9404,7 @@ function RomExtractorGen2:extractMapScripts()  self:beginStage("Gen2 map scripts
             end
           end
           if next(objects) then entry.objects = objects end
+          if next(objectVars) then entry.objectVars = objectVars end
           if next(afters) then entry.objectAfter = afters end
 
           local coords = {}
@@ -8863,6 +9526,13 @@ function RomExtractorGen2:extractMapScripts()  self:beginStage("Gen2 map scripts
               if label then
                 signs[i] = label
                 signCount = signCount + 1
+                -- ...and the HIGH byte is the `setval` in front of it: the
+                -- hidden grottoes' bg events hand TreeGrottoScript /
+                -- CaveGrottoScript their grotto number this way
+                if polishedBgKinds and kind == 8 then
+                  entry.signVars = entry.signVars or {}
+                  entry.signVars[i] = row[5]
+                end
               end
             elseif polishedBgKinds and (kind == 7 or kind >= 0x0A) then
               -- 7: the pointer is the sign's text, already linked by the
@@ -8921,6 +9591,9 @@ function RomExtractorGen2:extractMapScripts()  self:beginStage("Gen2 map scripts
   -- own `variablesprite` callback has had a chance to run
   out.varSprites = self:gen2InitialVarSprites()
   self:gen2DrainScripts(pool)
+  -- Prism's halfword-addressed tables (station / minecart data): may queue the
+  -- confirm and arrival scripts those tables name, so drain once more
+  if self:gen2ResolveHalfwordData(pool) > 0 then self:gen2DrainScripts(pool) end
   self:gen2ResolveScriptMapIds(maps, keys, pool)
   -- drop labels that were claimed but never decoded
   for label, rows in pairs(pool.scripts) do
@@ -9105,7 +9778,7 @@ function RomExtractorGen2:gen2PolishedDecompressText(bank, address)
     end
     if value == nil or value < LEAF then return out, pc end
     local char = (value >= SHIFT_AT) and (value - SHIFT_BY) or value
-    if RomExtractorGen2.POLISHED_TEXT_ENDS[char] then return out, pc end
+    if RomExtractorGen2.POLISHED_TEXT_ENDS[char] then return out, pc, char end
     out[#out + 1] = char
   end
   return out, pc
@@ -9131,6 +9804,9 @@ end
 -- text bank.
 RomExtractorGen2.POLISHED_TX_COMPRESSED = 0x5D
 RomExtractorGen2.POLISHED_TX_FAR = 0x08
+-- the operand-less commands whose text follows them inline (Gen2PolishedInline)
+RomExtractorGen2.POLISHED_INLINE_TEXT = { writethistext = true, jumpthistext = true,
+  jumpthistextfaceplayer = true, jumpthisopenedtext = true }
 
 -- Lazy reverse map: WRAM address -> symbol name, for TX_RAM targets.
 function RomExtractorGen2:gen2WramName(address)
@@ -9153,7 +9829,24 @@ function RomExtractorGen2:gen2WramName(address)
         -- shortest name wins: the same address carries both `wFoo` and
         -- `wFooBar` sub-labels
         local keep = names[address]
-        if keep == nil or #name < #keep then names[address] = name end
+        -- ...and on a tie the alphabetical one, so the answer does not
+        -- depend on the hash order pairs() happens to walk in (it varies
+        -- between runs, and so did the import).
+        -- ...EXCEPT that the buffers the runtime fills by name win outright.
+        -- Polished Crystal's union labels share their addresses with them
+        -- (wAIMoves and wBT_OTMonParty sit on string buffers, and
+        -- wStashedTextPointer on wMonOrItemNameBuffer), and a token naming
+        -- the alias is one the text box has nothing to put in.
+        local function preferred(n)
+          return (n:match("^wStringBuffer%d$") ~= nil) or n == "wMonOrItemNameBuffer"
+            or n == "wPlayerName" or n == "wRivalName"
+        end
+        if keep == nil
+           or (preferred(name) and not preferred(keep))
+           or (preferred(name) == preferred(keep)
+               and (#name < #keep or (#name == #keep and name < keep))) then
+          names[address] = name
+        end
       end
     end
     self._wramNames = names
@@ -9231,11 +9924,22 @@ function RomExtractorGen2:gen2PolishedText(bank, address, depth)
       -- -- so the expansion goes through the operand pass too, or every
       -- compressed phone line kept a bare {RAM} with its address decoding
       -- as glyphs behind it
-      local tail = self:gen2PolishedDecompressText(bank, pc + 1)
+      local tail, after, ended = self:gen2PolishedDecompressText(bank, pc + 1)
       for _, c in ipairs(self:gen2PolishedControls(tail or {})) do
         out[#out + 1] = c
       end
-      return out, pc
+      -- A RUN THAT ENDS IN `@` ($53) HANDS BACK TO THE TEXT COMMANDS.
+      -- DecompressString (00:$11fd) stops printing on $52/$54, but on $53 it
+      -- returns with hl just past the stream's last byte, and TextCommand_START
+      -- carries on from there: that is where a `text_ram` splicing a name into
+      -- the middle of a line sits, followed by the rest of the line.  Every
+      -- in-game trade offer ("Do you have <MON>? Want to trade it for my
+      -- <MON>?") stopped at the first name.
+      if ended == 0x53 and type(after) == "number" and after > pc then
+        pc = after
+      else
+        return out, pc
+      end
     elseif b == RomExtractorGen2.POLISHED_TX_FAR then
       local okF, far = pcall(function()
         return { self.rom:byte(bank, pc + 3), self.rom:word(bank, pc + 1) }
@@ -12921,6 +13625,10 @@ function RomExtractorGen2:gen2MomBank()
 end
 
 function RomExtractorGen2:gen2NpcTrades()
+  -- Polished Crystal's rows are 33 bytes with forms and a 3-byte DV block
+  if self.version == 'polishedcrystal' then
+    return require("src.import.Gen2PolishedObjects").npcTrades(self)
+  end
   local sym = self:symbol("NPCTrades")
   if not (sym and self.rom) then return nil end
   -- kept function-local: RomExtractorGen2.lua sits one slot under Lua's
@@ -13944,7 +14652,9 @@ function RomExtractorGen2:gen2SpecialNames()
       local key = tonumber(location[1]) * 0x10000 + tonumber(location[2])
       local prev = byLocation[key]
       -- several labels can share an address; prefer the shortest real name
-      if not prev or #name < #prev then byLocation[key] = name end
+      if not prev or #name < #prev or (#name == #prev and name < prev) then
+        byLocation[key] = name
+      end
     end
   end
   pcall(function()
@@ -14119,9 +14829,32 @@ function RomExtractorGen2:extractField()
     src.gen2BugContest = self:gen2BugContest() or src.gen2BugContest
     src.gen2EncounterRules = self:gen2EncounterRules() or src.gen2EncounterRules
     src.gen2Trades = self:gen2NpcTrades() or src.gen2Trades
+    -- the default box names' prefix (SetDefaultBoxNames, round 115)
+    src.gen2BoxNames = require("src.import.Gen2BoxNames").read(self) or src.gen2BoxNames
+    -- Crystal's GiveDratini movesets and move tutor moves (round 116;
+    -- Gen2CrystalSpecials -- nil on every cartridge without those routines)
+    src.gen2CrystalSpecials = require("src.import.Gen2CrystalSpecials").read(self) or src.gen2CrystalSpecials
+    -- the field / battle runtimes' small tables (round 117: Magikarp
+    -- lengths, apricorn balls, roamers, GS Ball events, the new-game event
+    -- set, givebadge, Prism crafts, Unown sets, type boosters, card flip
+    -- tiles) -- Gen2RomTables, each nil on a cartridge without its routine
+    src.gen2RomTables = require("src.import.Gen2RomTables").read(self) or src.gen2RomTables
+    -- the hacks' own field routines' tables (gym puzzles, grottoes, ...)
+    if self.version == 'polishedcrystal' then
+      src.polished = require("src.import.Gen2PolishedObjects").fieldTables(self)
+      -- four-byte tree / rock rows and the hack's own fishing (Gen2PolishedWild)
+      require("src.import.Gen2PolishedWild").patchField(self, src)
+    elseif self.version == 'prism' then
+      src.prismParity = require("src.import.Gen2PrismParity").fieldTables(self)
+    end
     src.gen2UnownWalls = self:gen2UnownWalls() or src.gen2UnownWalls
-    -- Crystal only; Gold and Silver have no OddEggs symbol at all
-    src.gen2OddEggs = self:gen2OddEggs() or src.gen2OddEggs
+    -- Crystal only; Gold and Silver have no OddEggs symbol at all.  NOT
+    -- Polished Crystal: its OddEggs are ten-byte records (field.polished.
+    -- oddEggs), and Crystal's 59-byte reader turned them into garbage rows --
+    -- level 244, species 0 (round 114)
+    if self.version ~= 'polishedcrystal' then
+      src.gen2OddEggs = self:gen2OddEggs() or src.gen2OddEggs
+    end
     src.gen2MomBank = self:gen2MomBank() or src.gen2MomBank
     src.gen2TileAnim = self:gen2TowerPillarAnim() or src.gen2TileAnim
     -- Crystal only; nil on Gold and Silver, which have no Battle Tower
@@ -14871,7 +15604,16 @@ function RomExtractorGen2:gen2AnimOps()
   local byAddress = {}
   for name, entry in pairs(self.manifest.symbols or {}) do
     local tail = name:match("^BattleAnimCmd_([%w_]+)$")
-    if tail and entry[1] == sym.bank then byAddress[entry[2]] = tail end
+    if tail and entry[1] == sym.bank then
+      -- aliases at one address: the one BY_HANDLER knows, else alphabetical,
+      -- so the table does not follow pairs() order from run to run
+      local was = byAddress[entry[2]]
+      local function rank(n) return GEN2_ANIM.BY_HANDLER[n] and 0 or 1 end
+      if was == nil or rank(tail) < rank(was)
+         or (rank(tail) == rank(was) and tail < was) then
+        byAddress[entry[2]] = tail
+      end
+    end
   end
   if not next(byAddress) then return ops end
   local changed, unknown = 0, {}
@@ -15138,7 +15880,26 @@ function RomExtractorGen2:gen2AnimFunctions()
   local byAddress = {}
   for name, entry in pairs(self.manifest.symbols or {}) do
     local prefix = name:match("^BattleAnimFunction_([%w_]+)$")
-    if prefix and entry[1] == sym.bank then byAddress[entry[2]] = prefix end
+    if prefix and entry[1] == sym.bank then
+      -- TWO NAMES, ONE ROUTINE (Polished Crystal: _Moon and
+      -- _StrengthSeismicToss).  Whichever pairs() reached last used to win,
+      -- so the same ROM imported a name the anim player knows on one run and
+      -- one it does not on the next.  Prefer the baked list's name, then the
+      -- alphabetical one.
+      local was = byAddress[entry[2]]
+      if was == nil then
+        byAddress[entry[2]] = prefix
+      else
+        local known = GEN2_ANIM.FN_KNOWN
+        if not known then
+          known = {}
+          for _, n in ipairs(GEN2_ANIM.FN_NAMES) do known[n] = true end
+          GEN2_ANIM.FN_KNOWN = known
+        end
+        local a, b = known[prefix] and 0 or 1, known[was] and 0 or 1
+        if a < b or (a == b and prefix < was) then byAddress[entry[2]] = prefix end
+      end
+    end
   end
   -- the first pointer bounds the table, the way every other dw table here is
   -- bounded; the baked list's length is the fallback
@@ -15769,13 +16530,26 @@ function RomExtractorGen2:gen2FontCharmap()
   -- no longer claims $F2 is a period -- it is read from Prism's own
   -- macros/charmap.asm now -- but a table that decides a glyph by hash order
   -- is a bug whatever is in it.)
-  local codes, byCode = {}, self:readSourceTable("charmap") or {}
+  -- THE MANIFEST'S CHARMAP WHEN IT HAS ONE.  It is read from the cartridge's
+  -- own macros/charmap.asm; the scaffold data/generated_gen2_prism/charmap.lua
+  -- is Crystal's, which put "…" on Crystal's $75 -- a tile Prism never loads
+  -- there -- so every Prism ellipsis drew blank (round 117).  Gold, Silver,
+  -- Crystal and Polished carry identical copies in both places.
+  local manifestMap = self.manifest and self.manifest.charmap
+  local codes, byCode = {}, (type(manifestMap) == "table" and next(manifestMap) and manifestMap)
+    or self:readSourceTable("charmap") or {}
   for key in pairs(byCode) do
     local code = tonumber(key)
     if code then codes[#codes + 1] = code end
   end
   table.sort(codes)
-  for _, code in ipairs(codes) do add(byCode[tostring(code)], code) end
+  for _, code in ipairs(codes) do
+    -- Prism's $60-$7F sheet is its battle HUD (it has no text FontsExtra),
+    -- so a charmap row down there ("◀" $71, "_" $76) has no glyph to draw
+    if not (self.version == "prism" and code < 0x80) then
+      add(byCode[tostring(code)], code)
+    end
+  end
   for code = 0x60, 0xFF do add(GEN2_CHARMAP[code], code, true) end
   for seq, code in pairs(GEN2_FONT_ALIASES) do add(seq, code, true) end
   -- longest sequence first so the renderer matches 'd / 's / PK greedily
@@ -15990,7 +16764,10 @@ function RomExtractorGen2:gen2SpecialMapPalettes()
     if type(name) == "string" and type(location) == "table"
         and tonumber(location[1]) == rowsSym.bank then
       local at = tonumber(location[2])
-      if at and (named[at] == nil or #name < #named[at]) then named[at] = name end
+      if at and (named[at] == nil or #name < #named[at]
+                 or (#name == #named[at] and name < named[at])) then
+        named[at] = name
+      end
     end
   end
 
@@ -16788,8 +17565,15 @@ function RomExtractorGen2:extractRuntimeScaffolds()
         local attacker = self:gen2TypeName(row[1])
         local defender = self:gen2TypeName(row[2])
         if attacker and defender then
+          -- POLISHED CRYSTAL writes its rows in units of _CheckTypeMatchup's
+          -- neutral seed ($10: SE $20, NVE $08), not tenths
+          local m = row[3]
+          if self.version == "polishedcrystal" then
+            local n = require("src.import.Gen2PolishedBattle").matchupNeutral(self)
+            if n then m = math.floor(m * 10 / n) end
+          end
           typeChart.matchups[#typeChart.matchups + 1] = {
-            attacker = attacker, defender = defender, multiplier = row[3],
+            attacker = attacker, defender = defender, multiplier = m,
           }
         end
         address = address + 3

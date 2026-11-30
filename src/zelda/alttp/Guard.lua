@@ -105,7 +105,8 @@ local function solidAt(self, a, j)
   local b = attr(self.inside, a.lower, x, y)
   if b == nil then return true end
   if (c.sprTileSolid[b + 1] or 0) == 0 then return false end
-  if b == 0x20 then return a.recoil ~= nil end   -- pits: flags & 1, sprite_F
+  -- r101: a wall unless the (pit-falling) guard recoils (GBA 0x080C7760; this was the wrong way round, Fall101.lua)
+  if b == 0x20 then return a.recoil == nil end   -- pits: flags & 1, sprite_F
   return true
 end
 

@@ -101,6 +101,19 @@ function KM:init()
   p:loadGfxGroup(f:inventory(0x08) ~= 0 and 24 or 25)
   p:loadGfxGroup(f:inventory(0x0C) ~= 0 and 28 or 27)
   p:loadPaletteGroup(11); p:loadPaletteGroup(12); p:setColor(0, 0)
+  -- round 102: the rest of sub_080A4D34 -- palette group $B5 and the
+  -- backdrop gfx group $56 + (2 at <= 8 health, 1 when 9+ eighths are
+  -- missing, else 0) on BG3 ($1E0B, no scroll); without it BG3 showed what
+  -- VRAM held (the field's tiles)
+  p:loadPaletteGroup(0xB5)
+  do
+    local s = f.save.stats
+    local v = 0
+    local hp, mx = s.health or 24, s.maxHealth or s.health or 24
+    if hp <= 8 then v = 2 elseif mx - hp >= 9 then v = 1 end
+    p:loadGfxGroup(0x56 + v)
+    p.bg[3].x, p.bg[3].y = 0, 0
+  end
   p:loadPaletteGroup(0xCB)
   p:loadGfxGroup(0x75)
   self:nameTiles(tostring(f.save.name or "Link"), 0x80)

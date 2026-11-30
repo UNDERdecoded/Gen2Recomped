@@ -78,6 +78,7 @@ local function detect3(g, pts)
   local r14, var1, last = 0, 0, 0
   for i, p in ipairs(pts) do
     local r, v, a = detect(g, p[1], p[2], 2 ^ (i - 1))
+    if i == 2 then g.wallMid110 = a end   -- r110: the middle probe's attribute (Wall110: tiledetect bit 0x20)
     r14 = bor(r14, r)
     if v then var1 = v end
     last = a
@@ -136,16 +137,18 @@ local function snapX(lk, xv) lk.x = lk.x - ((lk.x % 8) - (xv < 0 and 8 or 0)) en
 
 -- HandlePushingBonkingSnaps_Y
 local function bonkY(g, lk, r14, py, yv, orth, dirMoved)
-  if band(r14, 7) == 0 then return end
+  local P = D.push110   -- r110 (Wall110): bitmask_of_dragstate at the routine's three ends
+  if band(r14, 7) == 0 then if P then P(g, lk, "free", dirMoved) end return end
   if band(r14, 2) ~= 0 then snapY(lk, py, yv)
   else
-    if orth == 1 then return end
+    if orth == 1 then if P then P(g, lk, "side", dirMoved) end return end
     snapY(lk, py, yv)
-    if orth == 2 then return end
+    if orth == 2 then if P then P(g, lk, "side", dirMoved) end return end
   end
-  if band(r14, 5) == 5 then return end
-  if band(r14, 2) ~= 0 then return end
-  if lk.x % 8 == 0 then return end
+  if band(r14, 5) == 5 or band(r14, 2) ~= 0 or lk.x % 8 == 0 then
+    if P then P(g, lk, "push", dirMoved) end
+    return
+  end
   local r0 = band(r14, 4) ~= 0 and -1 or 1
   lk.x = lk.x + r0
   nudging(g, lk, dirMoved, r14, r0)
@@ -153,16 +156,18 @@ end
 
 -- HandlePushingBonkingSnaps_X
 local function bonkX(g, lk, r14, xv, orth, dirMoved)
-  if band(r14, 7) == 0 then return end
+  local P = D.push110   -- r110 (Wall110)
+  if band(r14, 7) == 0 then if P then P(g, lk, "free", dirMoved) end return end
   if band(r14, 7) == 7 then snapX(lk, xv)
   else
-    if orth == 2 then return end
+    if orth == 2 then if P then P(g, lk, "side", dirMoved) end return end
     snapX(lk, xv)
-    if orth == 1 then return end
+    if orth == 1 then if P then P(g, lk, "side", dirMoved) end return end
   end
-  if band(r14, 5) == 5 then return end
-  if band(r14, 2) ~= 0 then return end
-  if lk.y % 8 == 0 then return end
+  if band(r14, 5) == 5 or band(r14, 2) ~= 0 or lk.y % 8 == 0 then
+    if P then P(g, lk, "push", dirMoved) end
+    return
+  end
   local r0 = band(r14, 4) ~= 0 and -1 or 1
   lk.y = lk.y + r0
   nudging(g, lk, dirMoved, r14, r0)
@@ -317,7 +322,11 @@ function D.move(g, inp)
   if band(dir, 3) == 3 then dir = dir - 3 end
   lk.dirLast = dir
   lk.moving = dir ~= 0
-  if dir == 0 then lk.steps, lk.counter, lk.velX, lk.velY = 0, 0, 0, 0 return end
+  if dir == 0 then
+    lk.steps, lk.counter, lk.velX, lk.velY = 0, 0, 0, 0
+    if D.push110 then D.push110(g, lk, "idle") end   -- r110: no direction, bitmask_of_dragstate = 0 (0x08098252)
+    return
+  end
   -- facing: kept while one of the held directions
   local held = { [Link.UP] = band(dir, 8) ~= 0, [Link.DOWN] = band(dir, 4) ~= 0,
                  [Link.LEFT] = band(dir, 2) ~= 0, [Link.RIGHT] = band(dir, 1) ~= 0 }

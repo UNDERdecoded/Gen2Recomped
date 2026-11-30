@@ -699,6 +699,7 @@ function O.dropList(f, list)
       if not e.deleted and (e.data == dat or (e.enemy and e.id == dat.id and e.x == dat.x and e.y == dat.y and dat.kind == 3)) then
         e.deleted = true
         if e.blocked and d then d:block(e.tx, e.ty, e.layer or 1, false) end
+        if e.potTile then require("src.zelda.tmc.Pot30").restore(f, e) end -- round 100: the pot's SPECIAL_TILE_0 back (the list never loaded on the cartridge)
       end
     end
     if d then

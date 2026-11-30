@@ -764,7 +764,7 @@ end
 Assets.register(BattleState.invalidate)
 
 -- the species' SGB palette (active COLORS pack), or nil
-local function monPalette(data, species, shiny)
+local function monPalette(data, species, shiny, mon)
   -- A SINNOH PIC IS ALREADY IN COLOUR, so there is no Game Boy palette to put
   -- on it and every COLORS mode that tries makes it worse.
   --
@@ -797,9 +797,9 @@ local function monPalette(data, species, shiny)
   -- argument is for.
   if require("src.core.GameVersion").isGen4() then return nil end
   local PaletteFX = require("src.render.PaletteFX")
-  local colors = PaletteFX.monPal(data, species, nil, shiny)
+  local colors = PaletteFX.monPal(data, species, nil, shiny, mon)
   if not colors then return nil end
-  local name = PaletteFX.monPalName(data, species, nil, shiny)
+  local name = PaletteFX.monPalName(data, species, nil, shiny, mon)
   -- prefix so GBC vs RED++ cache keys don't collide on shared names
   if PaletteFX.usesGbcPack() then name = "redpp:" .. name end
   return { name = name, colors = colors }
@@ -1084,7 +1084,7 @@ local function makeBattler(data, mon, isPlayer, save)
         isPlayer and "back" or "front",
         { mon = mon, kind = "battle" })
       return getImage(path, monPalette(data, mon.species,
-        require("src.pokemon.Pokemon").isShiny(mon)), tc)
+        require("src.pokemon.Pokemon").isShiny(mon), mon), tc)
     end)(),
     -- Crystal's front-pic frame animation.  Only the FRONT pic carries
     -- animation tiles, so the player's back pic has none -- and Gold and
@@ -1456,9 +1456,10 @@ function BattleState.newWild(game, species, level, opts)
     local Encounter=require('src.world.Encounter')
     form=Encounter.gen4Form(Encounter.forMap(game.data,mapDef,mapId),species)
   end
-  if form==nil and require("src.core.GameVersion").get()=="polishedcrystal"
-     and game.data.pokemon[species] and game.data.pokemon[species].forms then
-    form=require("src.pokemon.PolishedUnown").choose(game.save)
+  -- Polished Crystal's GenerateWildForm (Unown's unlocked letters, the
+  -- Magikarp / Ekans / Arbok / Dunsparce rolls; Gen2PolishedForms)
+  if require("src.core.GameVersion").get()=="polishedcrystal" then
+    form=require("src.pokemon.Gen2PolishedForms").wildForm(game,species,form)
   end
   local wild = Pokemon.new(game.data, species, level, nil, form)
   -- SYNCHRONIZE'S NATURE AND CUTE CHARM'S GENDER, decided with the slot (see
@@ -1507,13 +1508,43 @@ function BattleState.newWild(game, species, level, opts)
   if opts and opts.roamerSeed then
     Pokemon.applySeed(game.data, wild, opts.roamerSeed)
   end
+  -- GEN 2 DVs THE SCRIPT CHOSE (round 118: Prism's park spots carry their
+  -- own, GenerateParkMinigameDVs, which LoadEnemyMon uses in the park)
+  if opts and type(opts.dvs) == "table" and type(wild.dvs) == "table" then
+    local def = require("src.pokemon.Gen4Forms").definition(game.data, wild)
+    if def then
+      wild.dvs = opts.dvs
+      wild.stats = require("src.pokemon.Stats").calc(def, wild.level or 1, wild.dvs, wild.statExp, nil, wild.pcNature)
+      wild.hp = wild.stats.hp
+    end
+  end
+  -- GEN 2 ROAMERS (round 119): the DVs the slot keeps (src/world/Gen2Roam119.lua)
+  if self.roamer and GameVersion.isGen2() then
+    -- (round 120) Polished's slot keeps personality / form / status too
+    require("src.world.Gen2Roam120").beforeBattler(game, wild, opts)
+    require("src.world.Gen2Roam119").beforeBattler(self, game, wild, opts)
+  end
   self.enemy = makeBattler(game.data, wild, false)
   require("src.battle.Gen2Wild").initialize(self, opts)
+  -- GEN 2 (round 120): each cartridge's own catch and TryEnemyFlee
+  -- (src/battle/Gen2Catch120.lua, src/battle/Gen2Flee120.lua)
+  if GameVersion.isGen2() then
+    require("src.battle.Gen2Catch120").begin(self, game, opts)
+    require("src.battle.Gen2Flee120").begin(self)
+  end
+  -- PRISM (round 119): the park's balls and TryEnemyFlee (src/battle/Gen2Prism119.lua)
+  if GameVersion.get() == "prism" then
+    local P119 = require("src.battle.Gen2Prism119")
+    P119.install()
+    if P119.rules(self) then self.g2FleeRom = true end
+  end
   if self.roamer then
     local kept = math.floor(tonumber(opts.roamerHP) or 0)
     if kept > 0 then
       self.enemy.mon.hp = math.max(1, math.min(kept, self.enemy.mon.stats.hp))
     end
+    -- (round 119) LoadEnemyMon reloads only the stored HP's low byte
+    if GameVersion.isGen2() then require("src.world.Gen2Roam119").loadHP(self, game, opts) end
     -- ...AND THE STATUS CARRIES TOO, on the cartridge that has one to carry.
     -- Gen 2's roam slot keeps HP and nothing else; Gen 3's keeps a status
     -- byte beside it (UpdateRoamerHPStatus writes both), which is what makes
@@ -1732,6 +1763,8 @@ local function buildTrainerParty(game, oppClass, partyIndex, partyDef)
       goto continue
     end
     do
+    -- Polished Crystal: a badge-scaled slot's real level (Gen2PolishedLevels)
+    slot = require("src.pokemon.Gen2PolishedLevels").trainerSlot(game.data, game.save, slot)
     local mon = Pokemon.new(game.data, slot.species, slot.level, nil, slot.form)
     -- fixed trainer DVs, recomputed stats.  A party slot that carries its OWN
     -- DVs and stat exp is a stored mon rather than a generated one -- the
@@ -1762,6 +1795,17 @@ local function buildTrainerParty(game, oppClass, partyIndex, partyDef)
       end
     end
     mon.hp = mon.stats.hp
+    -- POLISHED CRYSTAL: the class row's EVs and DVs, nature 0, and the slot's
+    -- own DV / personality / EV overrides (GetTrainerEVsDVsAndPersonality,
+    -- ReadTrainerParty -- Gen2PolishedStats).  Refuses on every other
+    -- cartridge, so their trainers keep the fixed DVs above.
+    if not slot.stats and not slot.dvs then
+      local PcStats = require("src.pokemon.Gen2PolishedStats")
+      if PcStats.active(game.data) then
+        local cls = game.data.trainers and game.data.trainers[oppClass]
+        PcStats.trainerMon(game.data, mon, cls and cls.index, slot)
+      end
+    end
     -- A TRAINER'S BALL CAPSULE: Pokemon_SetBallSeal(trmon.cbSeal) -- capsule
     -- cbSeal - 1 of pl_cb_data.narc (HeartGold / SoulSilver: /a/1/8/5), as
     -- capsule id 1 (Gen4PtCapsuleArt `trainerCapsules`)
@@ -5941,6 +5985,9 @@ function BattleState:resolveTurn(playerAction)
   -- BLACK AND WHITE: who chose what, Quick Claw / Custap, Pursuit before a
   -- switch (src/battle/Gen5MoveRules.lua)
   if self.bw then order = require("src.battle.Gen5MoveRules").arrange(self, order) end
+  -- each battler's place in this turn's order (POLISHED CRYSTAL's ANALYTIC:
+  -- wEnemyGoesFirst xor hBattleTurn -- src/battle/Gen2PolishedAbilities116)
+  for i, e in ipairs(order) do if type(e[1]) == "table" then e[1].turnSlot = i end end
   -- WHAT EACH BATTLER CHOSE, for the moves that read it before it acts
   -- (Sucker Punch, Me First -- src/battle/Gen4MoveEffects.lua)
   self.turnActions = { turn = self.turnCount }
@@ -6564,6 +6611,8 @@ function BattleState:shellBellDrain(attacker, dealt)
     require("src.battle.Gen5HoldItems").afterHit(self, attacker, dealt)
     return
   end
+  -- POLISHED CRYSTAL (round 119): EndMoveUserItems' Life Orb recoil
+  require("src.battle.Gen2PolishedHeld119").lifeOrb(self, attacker, dealt)
   if not (attacker and attacker.mon and attacker.mon.hp > 0) then return end
   if (dealt or 0) <= 0 then return end
   local share = HoldItems.shellBellShare(attacker)
@@ -8007,6 +8056,10 @@ function BattleState:executeAction(user, target, action)
   -- U-turn, Baton Pass -- src/battle/Gen4SwitchOut.lua): its chosen action
   -- left the field with it
   if user.g4Gone then return end
+  -- PRISM (round 119): TryEnemyFlee, before the wild Pokemon acts
+  if user == self.enemy and self.kind == "wild" and GameVersion.isGen2()
+     and (require("src.battle.Gen2Prism119").beforeEnemyAction(self)
+          or require("src.battle.Gen2Flee120").beforeEnemyAction(self)) then return end
   -- this battler's action is under way (Payback, Sucker Punch, Me First)
   user.actedTurn = self.turnCount
   -- A SWITCH NEEDS NO TARGET.  Everything else does, and with four on the
@@ -8579,6 +8632,9 @@ function BattleState:performMove(user, target, moveInst, isCalled, suppressAnima
     battle = self, user = user, target = target, move = move,
     isCalled = isCalled or false,
   })
+  -- POLISHED CRYSTAL (round 119): DoMove's IncreaseMetronomeCount -- the
+  -- Metronome item's count (src/battle/Gen2PolishedHeld119.lua)
+  if not isCalled then require("src.battle.Gen2PolishedHeld119").onMove(self, user, move, releasing) end
 
   -- PROTECT stops a status move too, and it is the only check that has to
   -- happen before the effect record is consulted at all.
@@ -9306,7 +9362,8 @@ function BattleState:awardExp(fallen)
       -- shares its table with the HUD; other party mons (EXP.ALL) have no bar.
       if mon == self.player.mon then self:drainNext() end
       for _, moveId in ipairs(Experience.movesLearnedAt(
-          self.data.pokemon[mon.species], lv)) do
+          require("src.pokemon.Gen2PolishedForms").def(self.data, mon,
+            self.data.pokemon[mon.species]), lv)) do
         self:learnMove(mon, moveId)
       end
     end
@@ -10154,7 +10211,10 @@ end
 -- Nothing happens once the battle is already decided: a beast that fainted,
 -- was caught, or won does not also run away.
 function BattleState:roamerFlees()
-  if not self.roamer then return end
+  -- PRISM (round 119): TryEnemyFlee read off the ROM decides instead, and
+  -- calls this to say it (src/battle/Gen2Prism119.lua)
+  if self.g2FleeRom and not self.g2FleeNow then return end
+  if not self.roamer and not self.g2FleeNow then return end
   if self.result then return end
   local enemy = self.enemy
   if not (enemy and enemy.mon and enemy.mon.hp > 0) then return end
@@ -10426,6 +10486,10 @@ function BattleState:storeCaughtMon()
     -- _ItemUseBallText06 + ShowPokedexData
     self:sayNext(Strings("New POKéDEX data\nwill be added for\n%s!", self.enemy.name))
     self:uiNext(function()
+      -- Polished Crystal: the caught form's own entry (DexEntryMenu opts.mon)
+      if self.enemy.mon.form and require("src.pokemon.Gen2PolishedForms").active() then
+        return self:buildScreen("DexEntryMenu", { species = species, mon = self.enemy.mon })
+      end
       return self:buildScreen("DexEntryMenu", species)
     end)
   end
@@ -12272,7 +12336,7 @@ function BattleState:sgbBattlePals()
   local function mon(b, placeholder)
     if placeholder or not b then return pals.MEWMON or pals.GREENBAR end
     return PaletteFX.monPal(self.data, b.mon.species, nil,
-      require("src.pokemon.Pokemon").isShiny(b.mon)) or pals.MEWMON
+      require("src.pokemon.Pokemon").isShiny(b.mon), b.mon) or pals.MEWMON
   end
   local out = {
     [0] = bar(self.player),

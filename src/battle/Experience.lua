@@ -104,6 +104,10 @@ function Experience.apply(data, mon, defeatedDef, level, isTrainer,
     -- the difference between a raised Pokemon and a wild one at every level
     -- before that.
     Experience.awardEVs(mon, defeatedDef.evYield)
+  elseif require("src.pokemon.Gen2PolishedStats").active(data) then
+    -- POLISHED CRYSTAL: GiveBattleEVs -- the defeated species' EV yield, in
+    -- full to every participant (Gen2PolishedStats); no stat exp at all
+    require("src.pokemon.Gen2PolishedStats").giveBattleEVs(data, mon, defeatedDef)
   else
     -- stat exp is divided among participants too
     -- (DivideExpDataByNumMonsGainingExp divides wEnemyMonBaseStats)
@@ -140,7 +144,8 @@ function Experience.apply(data, mon, defeatedDef, level, isTrainer,
       mon.stats = Stats.calcGen3(speciesDef, mon.level, mon.ivs, mon.evs,
                                  mon.nature)
     else
-      mon.stats = Stats.calc(speciesDef, mon.level, mon.dvs, mon.statExp)
+      mon.stats = Stats.calc(speciesDef, mon.level, mon.dvs, mon.statExp,
+                             nil, mon.pcNature)
     end
     mon.hp = math.min(mon.stats.hp, mon.hp + (mon.stats.hp - old.hp))
     table.insert(levels, mon.level)

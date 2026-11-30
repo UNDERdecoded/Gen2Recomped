@@ -10,8 +10,16 @@ local Party = require("src.pokemon.Party")
 local Stats = require("src.pokemon.Stats")
 local TextBox = require("src.render.TextBox")
 local Strings = require("src.core.Strings")
+local BoxNames = require("src.pokemon.BoxNames")
 
 local BoxMenu = {}
+
+-- "BOX n" -- or, on Gen 2, the box's own name (src/pokemon/BoxNames.lua)
+local function boxTitle(game, n, fmtNamed, fmtNumbered)
+  local named = BoxNames.name(game, n)
+  if named then return Strings(fmtNamed, named) end
+  return Strings(fmtNumbered, n)
+end
 
 local function monLabel(game, mon)
   local def = game.data.pokemon[mon.species]
@@ -106,7 +114,7 @@ local function withdraw(game)
     table.insert(items, { label = monLabel(game, mon), value = i })
   end
   game.stack:push(ListMenu.new(game,
-    Strings("BOX %d (WITHDRAW)", game.save.currentBox), items, {
+    boxTitle(game, game.save.currentBox, "%s (WITHDRAW)", "BOX %d (WITHDRAW)"), items, {
     noSound = true, -- PCMainMenu holds BIT_NO_MENU_BUTTON_SOUND (#570)
     onChoose = function(item, list)
       local mon = box[item.value]
@@ -173,7 +181,7 @@ local function deposit(game)
         end
         local active = Boxes.active(game.save)
         if #active >= Boxes.capacity() then
-          list.footer = Strings("BOX %d is full!", game.save.currentBox)
+          list.footer = boxTitle(game, game.save.currentBox, "%s is full!", "BOX %d is full!")
           return
         end
         table.remove(game.save.party, index)
@@ -207,7 +215,7 @@ local function release(game)
     table.insert(items, { label = monLabel(game, mon), value = i })
   end
   game.stack:push(ListMenu.new(game,
-    Strings("BOX %d (RELEASE)", game.save.currentBox), items, {
+    boxTitle(game, game.save.currentBox, "%s (RELEASE)", "BOX %d (RELEASE)"), items, {
     noSound = true, -- PCMainMenu holds BIT_NO_MENU_BUTTON_SOUND (#570)
     onChoose = function(_, list)
       local mon = box[list.index]
@@ -235,7 +243,8 @@ local function changeBox(game)
   for i = 1, Boxes.count() do
     local mark = i == game.save.currentBox and "*" or " "
     table.insert(items, {
-      label = Strings("%sBOX %2d", mark, i),
+      label = BoxNames.name(game, i) and (mark .. BoxNames.name(game, i))
+              or Strings("%sBOX %2d", mark, i),
       right = ("%d/%d"):format(#boxes[i], Boxes.capacity()),
       value = i,
     })
@@ -266,8 +275,15 @@ local function drawChrome(game)
   Font.draw(Strings("What?"), 8, 112)
   Font.drawBox(9, 14, 11, 4)
   love.graphics.setColor(0, 0, 0, 1)
-  Font.draw(Strings("BOX No."), 80, 128)
   local n = game.save.currentBox or 1
+  local named = BoxNames.name(game, n)
+  if named then
+    -- Gen 2: the box's name in the overlay (BillsPC_PrintBoxName)
+    Font.draw(named, 80, 128)
+    love.graphics.setColor(1, 1, 1, 1)
+    return
+  end
+  Font.draw(Strings("BOX No."), 80, 128)
   if n >= 10 then
     Font.draw(tostring(n), 136, 128)
   else

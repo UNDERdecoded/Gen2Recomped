@@ -426,6 +426,7 @@ local function hookTiles(game, a)
     elseif game.interior then
       local c = IT(game).tileAttrs[at + 1] or 0
       if c == 1 or c == 2 then wall = true end
+      if not a.pull and require("src.zelda.alttp.Hook100").stair(game, at) then wall = true end   -- r100: tiledetect_stair_tile (GBA 0x0811CE36)
     elseif O.isSolid(at) and at ~= 0x08 then wall = true end
   end
   if game.interior and require("src.zelda.alttp.Hook56").skip(a, a.ats56) then return false, false end   -- r56: over raised edges

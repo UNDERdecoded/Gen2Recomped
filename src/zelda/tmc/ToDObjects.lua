@@ -1214,7 +1214,7 @@ function M.startWarp(p)
   p.extUpdate = warpUpdate
 end
 
-local function todBg(m, on) m.bg3 = on end -- the BG3 light (not drawn: SIMPLIFIED)
+local function todBg(m, on) m.bg3 = on end -- the BG3 light (round 107: drawn by ToDBg107.lua)
 
 local function todType6Near(f, m) return f:playerInRegion(m.x, m.y, 6, 6) end -- CheckPlayerProximity(x-6, y-6, 12, 12)
 

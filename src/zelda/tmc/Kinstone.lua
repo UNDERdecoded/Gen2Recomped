@@ -161,15 +161,28 @@ function Kinstone:fusedList()
 end
 
 -- ---------------------------------------------------------------------------
--- UI: L opens it.  Next to a fuser NPC, the NPC's script gets the FUSE
--- interaction (INTERACTION_FUSE); next to a friend online, the fuse
--- handshake starts; otherwise the bag is shown.
+-- UI: L.  Next to a fuser NPC, the NPC's script gets the FUSE interaction
+-- (INTERACTION_FUSE); next to a friend online, the fuse handshake starts.
+-- Round 102: nothing else -- on the cartridge (playerUtils.c sub_080782C0)
+-- L acts only when the interactable in front offers a fusion (its
+-- kinstoneId 1-100, which GetFusionToOffer leaves at KINSTONE_NONE without
+-- the Kinstone Bag): with no pieces Ezlo says so (TEXT_EZLO $65), else the
+-- fusion window opens with the fuser's half. There is no bag window on L
+-- (the round-5 browse window was ours); the bag is the pause menu's
+-- KINSTONE screen.
 -- ---------------------------------------------------------------------------
+Kinstone.ITEM_BAG = 0x67
+
 function Kinstone:openFuse()
   local f = self.field
   local p = f.player
-  -- a friend in front of us?
+  -- a friend in front of us? (OURS, online; round 102: with the bag, as a fuser NPC needs it)
   local friend = f.game.net and f.game.net:friendInFront(p)
+  if friend and f.inventory and f:inventory(Kinstone.ITEM_BAG) == 0 then friend = nil end
+  if friend and #self:pieces() == 0 then
+    f:message(require("src.zelda.tmc.Fusers").TEXT_NO_PIECES, nil, nil, "ezlo")
+    return
+  end
   if friend then
     self.active = true
     self.ui = { mode = "offer", cursor = 1, friend = friend }
@@ -198,12 +211,7 @@ function Kinstone:openFuse()
     end
   end
   if best and require("src.zelda.tmc.Fusers").tryFuse(f, best) then return end
-  self.active = true
-  self.ui = { mode = "bag", cursor = 1 }
-  -- round 5: the fusion window with nothing on offer (browse the bag)
-  if self:useWindow() then
-    self.window = require("src.zelda.tmc.KinstoneMenu").new(f, { onDone = function() self:close() end })
-  end
+  -- round 102: no fuser offering a fusion in front: L does nothing
 end
 
 -- the window needs the real field (assets, inventory) and LÖVE; headless

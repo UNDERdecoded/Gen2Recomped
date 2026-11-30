@@ -22,22 +22,16 @@ local Gen2Daily = {}
 local ENGINE_LUCKY_NUMBER_SHOW = 77
 local GameVersion = require("src.core.GameVersion")
 
--- pret InitializeEventsScript Kanto / late-game visibility bits (EVENT_G2_%04d).
-local INITIAL_HIDDEN_EVENTS = {
-  251,  -- EVENT_FOUND_MACHINE_PART_IN_CERULEAN_GYM
-  1865, -- EVENT_GOLDENROD_TRAIN_STATION_GENTLEMAN
-  1890, -- EVENT_RED_IN_MT_SILVER
-  1900, -- EVENT_ROUTE_24_ROCKET
-  1901, -- EVENT_CERULEAN_GYM_ROCKET
-  1902, -- EVENT_ROUTE_25_MISTY_BOYFRIEND
-  1903, -- EVENT_TRAINERS_IN_CERULEAN_GYM
-  1906, -- EVENT_SAFFRON_TRAIN_STATION_POPULATION
-  1907, -- EVENT_COPYCATS_HOUSE_2F_DOLL
-  1910, -- EVENT_VIRIDIAN_GYM_BLUE
-  1911, -- EVENT_SEAFOAM_GYM_GYM_GUIDE
-  1913, -- EVENT_MT_MOON_SQUARE_CLEFAIRY
-  1915, -- EVENT_INDIGO_PLATEAU_POKECENTER_RIVAL
-}
+-- The events a new game starts with SET: the cartridge's own new-game set
+-- (InitializeEventsScript's `setevent`s, or Polished's InitialEvents table),
+-- read at import (round 117: Gen2RomTables -> field.gen2RomTables.
+-- initialEvents).  The hand list this replaces held thirteen of Gold's
+-- indices and was seeded on EVERY Gen 2 cartridge -- on Prism and Polished
+-- those numbers are other events entirely.
+local function initialHiddenEvents(game)
+  game = game or package.loaded["src.core.Game"]
+  return require("src.import.Gen2RomTables").get(game, "initialEvents")
+end
 
 local function todayKey(now)
   return os.date("%Y-%m-%d", now)
@@ -71,12 +65,17 @@ function Gen2Daily.resetLottery(save, now)
   save.g2LuckyNextFriday = nextFriday(save, now)
 end
 
-function Gen2Daily.seedInitialObjectFlags(save)
+function Gen2Daily.seedInitialObjectFlags(save, game)
   if not save then return end
   save.flags = save.flags or {}
   if save.g2InitialObjectFlagsSeeded then return end
+  local events = initialHiddenEvents(game)
+  -- no table yet (no dataset loaded): try again on the next poll
+  if not events then return end
   save.g2InitialObjectFlagsSeeded = true
-  for _, index in ipairs(INITIAL_HIDDEN_EVENTS) do
+  -- round 118: Prism's InitializeEventsScript opens on `wildoff`
+  pcall(function() require("src.script.Gen2Parity118").seedNewGame(save, game) end)
+  for _, index in ipairs(events) do
     local key = Gen2Flags.eventFlag(index)
     if save.flags[key] == nil then
       save.flags[key] = true
@@ -114,7 +113,10 @@ function Gen2Daily.onNewDay(save)
   end
   save.g2FruitTrees = {}
   -- Clefairy show is weekly in the ROM; re-hide so the event can fire again.
-  save.flags[Gen2Flags.eventFlag(1913)] = true
+  -- (Gold's / Crystal's event index; on the hacks it is another event.)
+  if version == "crystal" or version == "gold" or version == "silver" then
+    save.flags[Gen2Flags.eventFlag(1913)] = true
+  end
 end
 
 function Gen2Daily.poll(save, now)

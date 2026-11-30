@@ -42,6 +42,12 @@ function Abilities.of(battler)
   if battler.abilityOverride ~= nil then
     return battler.abilityOverride ~= false and battler.abilityOverride or nil
   end
+  -- POLISHED CRYSTAL: GetAbility and the ROM's own ability names
+  -- (src/battle/Gen2PolishedAbilityHooks.lua); nil on every other cartridge
+  do
+    local pc = require("src.battle.Gen2PolishedAbilityHooks").of(battler)
+    if pc ~= nil then return pc or nil end
+  end
   local def = battler.def
   local list = def and def.abilities
   if type(list) ~= "table" then return nil end

@@ -9444,3 +9444,2008 @@ areas (`r98/out/audit/rooms_r98.txt`, `ow_r98.txt`), cacheVersion 82.
 Run the new test:
 
     python tools/run_lua_check.py tests/zelda_alttp_r98_test.lua
+
+## Round 99 (2026-11-24)
+
+Ganon's Tower from the Moldorm rematch room 0x4D to Agahnim 2 with real
+input: Moldorm beaten without a touch, the room's hidden chest (revealed by
+the kill) used as the hookshot target over the pit gap, the push-block /
+hookshot passage to the west door, 0x4C (conveyors, ice, spikes, the spike
+block, five Mini Helmasaurs), the spiral stairs to 0x1D, the stairs to 0x0D
+and **Agahnim 2 beaten**. One port gap fixed (new `Mold99.lua`). Scratch:
+`G:/Gen2Recomped/scratch_claude/zelda/alttp/r99/` (the r98 kit with r99
+paths; `chain99.sh` legs 109-113, final run `CKPFX=r99f_` -> `ck_r99f_*`;
+`real99.sh`; `doc/round99.md`; new tokens in `harness/tok99.lua` and the
+files it loads). **cacheVersion stays 82** (Mold99 reads nothing; no
+re-import needed).
+
+- [x] 99.1 **Port: the Moldorms' history is the sprite's, not the
+  picture's (new `Mold99.lua`, EXTRA `mold99`).** Sprite_09_GiantMoldorm
+  (zelda3 0x869469, the GBA keeps the order) calls GiantMoldorm_Draw first
+  on every frame it runs: it stores the head at moldorm_x/y[subtype2 &
+  0x7F] and places segment C (0x28 back) and the tail (0x30 back), runs
+  the tail's damage check, then the AI adds 1 / 2 to subtype2 and moves.
+  The port wrote the entry in `Hera.drawGiant` (once per drawn picture):
+  headless games (harness, tests) never wrote it, so the tail -- the only
+  part that takes damage -- stayed at the spawn point; with several ticks
+  per drawn frame (ZeldaRuntime runs up to 8) entries were skipped and the
+  tail jumped to positions 128 frames old. Now the entry is written at the
+  start of the sprite's update (off screen Pause97 skips it, as
+  Sprite_PrepOamCoordOrDoubleRet does) and the tail looks 0x30 back from the
+  frame's own entry (it read one entry too new). Mini Moldorm (0x18, 32
+  entries) the same. No ROM reads.
+- [x] 99.2 **Checks against the cartridge (no change).** Giant Moldorm AI
+  (straight / meander / lunge, kGiantMoldorm_Xvel / Yvel incl. the fast
+  half below 3 hp, NextDir at walls, touch throw 0x28 for 24 frames,
+  sword on the body: recoil 48): as zelda3's Sprite_09; hp 12 from the
+  import, master sword 2 a tail hit (6 hits); touch damage class 3 = 2 hp
+  with the red mail (kPlayerDamages + link_armor, Damage68). 0x4D: pits
+  drop to 0xA6 (header hole destination, not a hurting-pit room); its NE
+  stairs go to 0xA6 too (the way back up). Hookshot: out 32 frames at 4
+  px, start y + 20 (kHookshot_Yd), pull lasts as many frames as the hook
+  flew (LinkState_Hookshotting decrements ancilla_item_to_link): pulled
+  down Link ends 4 px short of hook - 16, on the pit's edge (as zelda3).
+  0x4D's three tan blocks (0x70-0x72) are push blocks (one push each),
+  not pots. 0x4D tags 0x32 (room trigger) / 0x3F (RoomTag_RekillableBoss:
+  menu block only, not ported). Spiral stairs 0x5E / 0x30: holding up in
+  the destination walks straight back down the other room's stairs.
+- [x] 99.3 **Route facts.** 0x4D: from (150,120) hop the NW 0x28 ledge when
+  the head is > 110 px away and leaving; Moldorm in the arena (y 176-288);
+  the kill reveals a chest at (280,352) on the south platform (20 rupees):
+  stand at (272,276) facing down, hookshot (slot 3), hold down-left to leave
+  the pit edge; chest from below; stairs (248,392) down; at (240,432)
+  hookshot left onto push block 0x71 -> (210,432); push it left, drop to y
+  448, push 0x72 left, back to y 432, push 0x70 left, down to y 448, west
+  along the bottom, up at x ~45 to the west door (y 384) -> 0x4C. 0x4C:
+  down belt band 360-423 with the spike block 0x8A (x 308..452, 2 px a
+  frame) and spikes below; up belt x 360-407 rows 328-359; the x 400-431
+  up belt rows 280-327 next to spikes 0x44 at x >= 432 (keep x <= 408);
+  ice above; the centre ice lane x 376 between the side belts; 4 Mini
+  Helmasaurs up top (they pause off screen until Link comes); stairs
+  (376,40) -> 0x1D (U-shaped walk to (120,64), stairs up) -> 0x0D.
+- [x] 99.4 **Route, real input (harness from checkpoints, HPFLOOR=2):**
+  `chain99.sh` 109 from `ck_r98f_in4D` (MHOP99 + MOLD99: 9 swings, 6 hits,
+  no touch; hook, chest, stairs) -> `stair4D` (hp 20); 110 -> `in4C` (20);
+  111 (HELM99 / SWP99) -> `top4C` (16); 112 -> `inD` (16); 113 (AGA99: 40
+  swings, 28 balls returned, 7 hits) -> `agaD` (latest: room 0x0D,
+  Agahnim 2 down (ai 8, hp 0), Link at (120,472), hp 12/104, red mail,
+  big key, 0 keys, 5 arrows, 6 bombs, 77 rupees, magic 8). Health floor
+  absorbed **0**. Bot aids (harness only, no game change): the tokens in
+  `doc/round99.md`.
+- [ ] Next (port gap met): Agahnim 2's death. The port sets
+  progress.agahnim2 / game.phantomGanon at delay 1 but does not spawn
+  Sprite_C9 Phantom Ganon (rises, bat flight, leaves the screen ->
+  dung_savegame_state_bits 0x8000), RoomTag_Agahnim (tag 0x38: that bit and
+  no ow event 0x5B 0x20 -> PrepareDungeonExitFromBossFight) nor Module 0x18
+  (Ganon emerges at the pyramid, the bat's crash and the hole): Link stays
+  in 0x0D. Then the pyramid hole -> Ganon. Open: TR 34 / Mire 08 / TT 11
+  route re-tunes, 0x9B's double toggle, the 0x8B SE map chest, ancilla
+  0x43, TerminateSelectInteractives' other callers, the Hurricane Spin,
+  the hookshot on stair tiles (zelda3 stops it on tiledetect_stair_tile;
+  the port's class 3 does not -- not checked on the GBA).
+
+Real app (cache v82, widescreen ON, 1280 x 720, control mode 1):
+`real99.sh` legs 109-113 from `ck_r98real_in4D` (hp 16) -> `ck_r99real_stair4D`
+(16) -> `in4C` (16) -> `top4C` (12) -> `inD` (12) -> `agaD` (Agahnim 2
+down, hp 8), aid 0. Shots: `real/shots/real99_109_r99_moldorm_win.png`
+(Moldorm gone), `real99_110_r99_west_win.png`, `real99_111_r99_ice_win.png`
+(0x4C top), `real99_113_r99_aga2_win.png` (Agahnim 2 down).
+
+Tests: new `zelda_alttp_r99_test` (EXTRA entry / order, install guard, no
+number tables, cacheVersion, Hera's 0x30 look-back; record() for the
+head / tail / exploding / Mini Moldorm / falling / dead / other types;
+install on a stand-in Hera: headless frames fill one entry a frame, the
+tail sees the frame's own subtype2 and it is restored, also on an error;
+26 checks). All 109 test files (`zelda_alttp_*` plus `zelda_input_test` and
+`zelda_widescreen_test`) pass (`r99/out/alltests99.txt`). Audits not re-run
+(no room / map code changed), cacheVersion 82.
+
+Run the new test:
+
+    python tools/run_lua_check.py tests/zelda_alttp_r99_test.lua
+
+## Round 100 (2026-11-24)
+
+What happens after Agahnim 2 falls, ported from the GBA: Phantom Ganon
+rises out of him, becomes the bat and leaves the screen (the room's boss
+bit), RoomTag_Agahnim sends Link out through PrepareDungeonExitFromBossFight
+into module 0x18 (the bird takes him from the room, the screen fades, the
+pyramid, the bat crashes into it and makes the hole, the bird brings him
+back). Then with real input down the new hole into Ganon's room 0x00. Four
+port gaps fixed on the way (new `Ganon100.lua`, `OwPit100.lua`,
+`Hook100.lua`; anchored fixes in `Flute.lua`, `Tools.lua`). Scratch:
+`G:/Gen2Recomped/scratch_claude/zelda/alttp/r100/` (the r99 kit with r100
+paths; `chain100.sh` legs 114-115, final run `CKPFX=r100f_` -> `ck_r100f_*`;
+`real100.sh`; `doc/round100.md`; new tokens in `harness/tok100.lua`).
+**cacheVersion 82 -> 83** (Ganon100 and Hook100 read the ROM; harness store
+and real app re-imported).
+
+- [x] 100.1 **Port: Phantom Ganon (new `Ganon100.lua`, EXTRA `ganon100`).**
+  Agahnim's ai 8 at delay 1 spawns Sprite_C9 with anim_clock 1
+  (0x080DB5C4: flags2 2, ignore projectiles 2, oam flags 0; the music 0x1B
+  was already Music34's). Sprite_PhantomGanon (0x080EE7D4): ai 0 rises
+  (PhantomGanon_Draw 0x080EF050, 8 pieces of 0x08178AE0; Sprite_MoveY;
+  every 32nd frame y speed - 1; at 0xFC the GBA calls SpawnBossPoof
+  0x08100840 TWICE -- x + 16, y + 40, sound 0x29 -- where the SNES calls it
+  once and lifts it 20 px; at 0xFB the bat: delay 0xFF, y speed 0xFC). ai 1
+  the bat (GanonBat_Draw 0x080EF024): gfx 0x08178AA8[frame >> 2 & 3]; below
+  delay 0xD0 the speeds swing by 0x08178AA4 to 0x08178AAE / 0x08178AAC (sound
+  0x64 at x speed 0); the projection (speed 5) to (link_x & 0xFF00 | 0x78,
+  link_y & 0xFF00 | 0x50); at delay 0 the x speed climbs to 0x40. Paused off
+  screen (the prep's sprite_pause) it is gone and dung_savegame_state_bits
+  |= 0x8000 -- the room's boss bit (progress.bossBeaten[0x0D]; it is also
+  Sprite_ReturnIfBossFinished's bit, so Agahnim stays gone). Before this the
+  port only set progress.agahnim2 and Link stayed in 0x0D for ever.
+- [x] 100.2 **Port: RoomTag_Agahnim (tag 0x38, 0x0807B650).** With
+  save_ow_event_info[0x5B] (0x020022DB) lacking 0x20 and the boss bit set:
+  dung_hdr_tag[0] = 0 and PrepareDungeonExitFromBossFight (0x08075804:
+  SaveDungeonKeys, bit 0x8000, kDungeonExit_From / _To 0x0814DB0C /
+  0x0814DB18, 12 rooms; room 0x0D -> module 0x18, overworld_map_state 0).
+  The GBA has no Palette_RevertTranslucencySwap there.
+- [x] 100.3 **Port: module 0x18, Ganon emerges (0x0806B3D8, state table
+  0x0814C9F8 by +0xA4C).** 0: CallForDuckIndoors (Bird34's take-off drawn
+  over the room), SaveDungeonKeys, Link immobilized; 1: until the bird has
+  carried him off (submodule 0x0A) -> screen 0x5B, outdoors; 2: the GBA's
+  palette fade (0x08069F08, 4 a colour step: 8 frames); 3: the bird spot
+  `movs #9` (the GBA's 10th landing entry, area 0x5B) and the Dark World song
+  (`movs #0x0E` at 0x0806C2A6); 4: the map; 5: the fade in (0x08069FF4), then
+  Sprite_SpawnBatCrashCutscene (0x0810BB04: sprite 0x37 subtype2 1 at
+  (0x7CC, 0x632), oam flags 1), Link faces down (`movs #2`), 0x80 frames; 6:
+  the bat; 7: the 0x80 frames; 8: BirdTravel_Finish_Doit (the bird brings
+  him in). Only Sprite_Main and LinkOam_Main run outdoors (no Link_Main:
+  Link is not on the map until the bird drops him). Sprite_BatCrash
+  (0x0810B7E4): flaps (gfx + 1 & 3 every 0x0817CBB8[D] frames, sound 0x69),
+  the BG offset 0x0817CBB4[aux3 & 1] while aux3 runs; state 0 steers past
+  the waypoints 0x0817CBD0 / 0x0817CBD8 (the GBA reads the waypoint index
+  after its increment; SNES before); state 1 slows, then sound 0x2C and the
+  dive from (0x7E8, 0x5E0) at y speed 0x40 for 0x2D frames; state 2 at aux1
+  9 the debris (0x0810BBB0: 30 garnishes 0x13 from 0x0817CC00.., char 0xAC,
+  gravity 3, sounds 0x78 / 0x6D) and CreatePyramidHole (0x0808ECAC: map16
+  0xE3F-0xE47 on the 3x3 at 0x3BC, plus the GBA's two extra rows -- 0x9FA x3
+  at 0x53C, 0xA05 / 0xA06 / 0xA15 at 0x5BC; sounds 0x4A / 0x2D / 0x78;
+  0x020022DB |= 0x20 -> progress.owEvents["91"]); 0x60 frames; state 3 ends
+  it. RetreatBat_Draw: pointer / count tables 0x0817CD08 / 0x0817CD58 by
+  D * 4 + gfx. The hole is drawn again whenever area 0x5B loads with the
+  event bit. Every value is read at import from these routines (literals,
+  immediates, tables; the extract cross-checks the tag / hole event bytes,
+  the exit row of room 0x0D and the 15 hole cells).
+- [x] 100.4 **Fix: the bird's landing spot (`Flute.lua`).** The GBA's
+  loader (0x08078504) puts the 20-byte entry's word +6 in link_y (+0x16C0)
+  and word +8 in link_x (+0x16C4); words +10 / +12 are camera values
+  (+0xB8C / +0xB90). The port took +10 / +12: every flute landing was 11 px
+  right and 9-15 px low -- at the pyramid that is on the new hole's rim.
+  (`zelda_alttp_r30_test`'s landing check now reads word +8.)
+- [x] 100.5 **Fix: overworld pits by the four points (new `OwPit100.lua`,
+  EXTRA `owpit100`).** Outdoors the cartridge runs the same pit state as
+  indoors: Player_TileDetectNearby's four points (Tables74), all four on a
+  pit (0x0F) on the next frame start the fall, some pull Link towards it
+  (kFallHolePitDirs / kFallHoleDirs2; Dungeons26.pitCheck / Pit81 are the
+  indoor copy). Escape.lua fell on ONE point (x + 8, y + 16); its test now
+  only fires when the four points agree, and a partial pit pulls 1 px a
+  frame. While the bird carries Link nothing is tested.
+- [x] 100.6 **Fix: the hookshot turns on indoor stair tiles (new
+  `Hook100.lua`, EXTRA `hook100`; one line in `Tools.lua` hookTiles).**
+  Ancilla1F_Hookshot's turn test (0x0811CE24..50) ORs +0x1713
+  (tiledetect_stair_tile) with R14 / R12; the indoor TileDetect handlers of
+  0x1D / 0x1E / 0x1F (through 0x03003966 - 0x23), 0x22 and 0x30-0x37
+  (literal 0x1713) set it. The set is walked from the handler table
+  0x0816832C at import (12 attributes). r99's open question, answered on
+  the GBA: as zelda3.
+- [x] 100.7 **Checks against the cartridge (no change).** Ganon
+  (Sprite_D6 0x08108C3C): the state table 0x0817C248 has 20 states (the
+  port's ai 0-19); the phase clamps are the port's (states 1-4 / 6: health
+  <= 0xD0 -> 0xD0; 7-9: 0xA0; state 12's delay steps 0x5F / 0x47 / 0x42).
+  The GBA's Garnish 0x13 draws char 0xAC, flags (frame << 3 & 0xC0) | 0x34.
+- [x] 100.8 **Route, real input (harness from checkpoints, HPFLOOR=2):**
+  `chain100.sh` 114 from `ck_r99f_agaD` (a load brings Agahnim 2 back:
+  AGA99 again, hp 12 -> 8; Phantom Ganon, the tag, module 0x18, no input
+  from the tag to the landing) -> `pyrLand` (area 0x5B at (2030,1628), on
+  the hole's north rim); 115 (`Hd12` into the hole) -> `in00` (latest:
+  room 0x00, Ganon, Link at (376,127), hp 8/104, red mail, big key, 5
+  arrows (no silver arrows), 6 bombs, 77 rupees). Health floor absorbed
+  **0**. Ganon not fought: two hearts and no silver bow (the Pyramid
+  fairy's upgrade needs the super bomb: 100 rupees).
+- [x] 100.9 **Regression (after Hook100 / OwPit100 / the Flute fix).** GT
+  legs 75-98 (`reg98.sh W=gt`, `out/reg100_gt.txt`) reach the same rooms
+  as r98 (hp differs by fight luck); overworld chain72 01-08 (`W=ow`,
+  mirror, lake, warp rock, pegs, shovel, flute) pass; chain99 109-110 (the
+  0x4D hookshot legs) replay exactly.
+- [ ] Next: hearts and the silver bow (rupees -> the Dark World bomb shop's
+  super bomb -> the pyramid crack -> the fat fairy 0x116), then Ganon
+  (phases 1-4) and the Triforce room / credits (Ending27). Open: TR 34 /
+  Mire 08 / TT 11 re-tunes, 0x9B's double toggle, the 0x8B SE map chest,
+  ancilla 0x43, TerminateSelectInteractives' callers (0x080AB73C: 7, among
+  them 0x0807166C -- also called by the bird landing loader 0x08078504),
+  the Hurricane Spin; module 0x18's window / blend registers and the
+  bat's exact BG axis.
+
+Real app (cache v83, widescreen ON, 1280 x 720, control mode 1):
+`real100.sh` 114 from `ck_r99real_agaD` (hp 8 -> 4) -> `ck_r100real_pyrLand`
+-> 115 -> `ck_r100real_in00` (room 0x00), aid 0. Shots:
+`real/shots/real100_114_r100_phantom_win.png` (Phantom Ganon rising),
+`real100_114_r100_bird_win.png` (the bird in 0x0D),
+`real100_114_r100_land_win.png` (Link on the pyramid, the hole),
+`real100_115_r100_ganon_win.png` (Ganon's room). Harness shots
+`shots/pod49_r100_m18g.png` (the hole), `pod49_r100_land2.png`.
+
+Tests: new `zelda_alttp_r100_test` (EXTRA entries / order, install guards,
+no number tables, cacheVersion 83; Ganon100's refusal and immediate /
+literal decoders; the phantom's rise with two poofs, the bat's swing and
+climb, gone off screen with the boss bit; RoomTag_Agahnim's conditions;
+the bat crash to its end, the hole's cells and event bit; the module's
+fade, input and hidden Link; OwPit100's four points; Hook100's set;
+Flute.land's words; with the ROM: the extract, the hole list 0xE3F..0xE47,
+the stair handlers 0x1D-0x1F / 0x22 / 0x30-0x37; 59 checks).
+`zelda_alttp_r30_test`'s landing check reads word +8. All 110 test files
+(`zelda_alttp_*` plus `zelda_input_test` and `zelda_widescreen_test`) pass
+(`r100/out/alltests100.txt`). Audits not re-run (no room / map loader
+changed), cacheVersion 83.
+
+Run the new test:
+
+    python tools/run_lua_check.py tests/zelda_alttp_r100_test.lua
+
+## Round 101 (2026-11-25)
+
+User bug: "in a link to the past if knights are knocked out of bounds in the
+castle into the black they don't fall to their death and they can walk on the
+black". Traced on the GBA and fixed (new `Fall101.lua`; anchored fixes in
+`Guard.lua`, `Actors.lua`, `Palace.lua`), an audit of every room's sprites
+and 39 overworld screens, the regression replays, and the way out of Ganon's
+room before the fight (new `Continue101.lua`). Scratch:
+`G:/Gen2Recomped/scratch_claude/zelda/alttp/r101/` (the r100 kit with r101
+paths; `doc/round101.md`; new tokens in `harness/tok101.lua`; probes
+pit101 / knock101 / audit101 / owaud101 / area101 / trace101 / cont101;
+`reg101.sh`). **cacheVersion 83 -> 84** (Fall101 reads the ROM; harness
+store and real app re-imported).
+
+- [x] 101.1 **Root cause (three port gaps).** (1) Every recoiling sprite was
+  moved by `Actors.recoilStep` with Link's walking test (four corner points
+  through `inside:blocked`): pits were floor to it, and in room 0x40 (the
+  walkways over the black pits of Agahnim's tower) a knight went through the
+  wall into the black void -- in the "before" run (NOFALL101=1) the knight
+  hit at (142,319) ended at (31,412), outside the room. The cartridge
+  (Sprite_ReturnIfRecoiling 0x080C1FD0) moves the recoil only through
+  Sprite_CheckTileCollision (0x080C79D0: the sprite's own probe points by
+  kSpriteInit_Flags >> 4; a wall bit (& 0xF) zeroes that axis' recoil, <= 3
+  x else y, and the sprite does not move that frame; the bump byte +0xEA5
+  0x80 skips the test). (2) The floor probe (SingleLayer's tail 0x080C70E8:
+  no flags5 0x80, z 0, tile 0x20 at probe 0x34, kSpriteInit_Flags bit 0) ->
+  indoors sprite state 5, delay 0x5F (0x3F for 0x13 / 0x26), outdoors
+  Sprite_Func8 (state 1, delay 0x1F) existed only for Hera's beetle / Mini
+  Helmasaur (SpritePit.lua). (3) Guard.lua's pit rule was reversed (r42 fixed
+  Palace.lua's copy only): a guard walked on pits and could not be knocked
+  in. Also: SpritePrep_StandardGuard (0x080E1644) clears flags5 0x80 indoors
+  for 0x41-0x43 with subtype & 7 < 5 (`movs r1, #0x7f` at 0x080E16DA); the
+  trooper / archer preps (0x44-0x49, flags5 0x80) keep it, so on the
+  cartridge those are knocked over pits but never fall.
+- [x] 101.2 **Port (new `Fall101.lua`, EXTRA `fall101`).** A:recoilStep is the
+  cartridge routine (the sprite tile test incl. Tile86's two-layer rooms,
+  Sprite56's water rule, the pit rule 0x080C7760, the push back 1 / 3 only
+  for subtype & 7 < 5, the floor probe). SpriteModule_Fall2 (0x080C8784):
+  delay >= 0x40 the sprite stands with Sprite_DrawDistress_custom
+  (0x080EA860, while (delay + 0x14) & 0x18), an OAM-flags-5 sprite skips to
+  0x3F; below, SpriteDraw_FallingHumanoid (0x080C8998: kSpriteFall_Tab1 +
+  Tab4[D], 4 entries when q < 12 and q & 3 == 0) and the drift at recoil / 4
+  on frames where (frame & Tab3[delay >> 3]) == 0 (zeroed off the pit);
+  delay 0 -> gone, the death flag (kill memory), no prize. Outdoors
+  SpriteModule_Fall1 (0x080C8AD8, SpriteFall_Draw 0x080C8B88). The guards
+  (Guard.update) and the palace sprites (Palace's tile test, new
+  `M.afterTile101` hook) run the floor probe after their tile test; the
+  round-6 stand-in walkers (A:soldier for 0x44-0x4A, critters, the secret
+  critters) test the sprite's own probe points through `A.walkable101`
+  (one-line hook in Actors' walkable). The conveyor (Mech27.conveySprites)
+  no longer moves a sprite paused off screen or falling (on the cartridge it
+  is applied from the sprite's own tile test, which Sprite_ReturnIfInactive
+  skips). Every table address comes from the routines' literal pools at
+  import (tab1 0x08172538, tab4 0x08172588, tab3 0x08172578, X / Y / Char /
+  Flags / Ext 0x081725EC.., Fall1 chars 0x08172530, distress 0x08177D32 /
+  0x08177D3A / 0x2213); the immediates (0x3F / 0x5F / 0x1F / 0x40 / 5 /
+  guard 5 / 0x7F) are checked.
+- [x] 101.3 **Verified with real input** (room 0x40, Agahnim's tower,
+  `ck_r45_tower_40`, hp 16/48): `t.sh k101e` (GT376,336 GT376,376 GT104,376
+  KNOCK101_41: one sword swing) -> the knight is knocked west into the pit,
+  stands 32 frames with the distress marks, shrinks and is gone (falls 1,
+  gone 1, no drop). Before (NOFALL101=1): the knight passes the wall into the
+  black void (31,412) and walks there. Real app (cache v84, widescreen,
+  CKWAIT=0, INPUT89=1): the same, `real/shots/real101_k_r101_distress_win.png`,
+  `real101_k_r101_fall_win.png`. Harness shots `shots/pod49_k101fall.png`,
+  `pod49_k101before.png`.
+- [x] 101.4 **Audit (probes; aids: Link held, health refilled; sword-strength
+  knocks every 48 frames).** All 257 rooms with sprites (1441 sprites,
+  `out/aud101all.log`, `aud101all2.log`): knocked fallers fall (castle 0x72 /
+  0x82, tower 0x40 / 0xC0); the castle and tower rooms are clean. The other
+  "on a solid tile" reports are ROM behaviour: wall-dwellers and turrets
+  (Medusas / statues 0xC5 / 0xC6, laser eyes 0x95-0x97, Freezors 0xA1,
+  Pirogusu 0x94, bunny beams 0xD1 on pots, Kyameron 0x9A, Arrghi / the fairy
+  in water), spawn spots and paused off-screen sprites, the floor probe over
+  a pillar top while the edge probes are clear (guard 0x42 in 0x81), and in
+  0xBC the conveyor carrying a standing Stalfos onto a pit (a still sprite
+  tests no direction; non-fallers stay). Found and fixed: the conveyor moved
+  paused sprites onto pits. Overworld (39 screens, `out/owaud101.log`): no
+  soldier on a pit or deep water; the reports are the same probe overlap
+  (0x41 / 0x42 on 0x27 / 0x13 / 0x2F) and the Zora 0x55 in its water. Not
+  changed: archers / spear soldiers (0x44-0x49) knocked over a pit stay there
+  (cartridge: flags5 0x80); their AIs are still the round-6 stand-in (archer
+  arrows, javelins not ported).
+- [x] 101.5 **Regression (`reg101.sh`, `out/reg101.txt`).** GT 75-98 reach the
+  same rooms as r98; chain99 109-113 and chain100 114-115 pass (Agahnim 2,
+  the pyramid, room 0x00); overworld chain72 01-08 pass; TT chain65 01-10 as
+  r98 (11 fails as before). Misery Mire chain74: leg 03 drifted (a Snapdragon
+  left alive, the pot key not walked over) -> re-tuned (`GF4E,3000`,
+  `GT50,312` in `reg_chain74.sh`); 01-09 now all pass (08 failed in r98).
+  Tower replay (agah45 T from `ck_r45_tower_d0`): D0 -> C0 pass, C0 -> B0
+  fails with and without Fall101 (old bot drift).
+- [x] 101.6 **The way out of Ganon's room (new `Continue101.lua`, EXTRA
+  `continue101`).** Module05_LoadFile (zelda3 0x828136): a file saved in the
+  Dark World (not a death continue) loads through room 0x20's exit -- the
+  pyramid. The port continued every file at its starting point (the
+  sanctuary). Now G:save() in the Dark World stores room 0x20's exit spot
+  (import exit table) and no starting point. Harness (`cont101.lua` from
+  `ck_r100f_in00`): save in room 0x00 -> continue -> area 0x5B (2032,1628),
+  hp 8/104, 77 rupees. OURS: the GBA store of 0x20 not located; the save /
+  continue was driven by the probe (g:save + a new game), not the host menu.
+- [ ] Next (Part 2 not reached beyond the exit): rupees (77 -> 100), the
+  Dark World bomb shop's super bomb, the pyramid crack, the fat fairy 0x116
+  (silver arrows), hearts, Ganon, the Triforce room. Port the trooper /
+  archer AIs (0x44-0x4A), the location menu, the fall sounds (0x65 / 0x6C /
+  0x31 / 0x20); TT 11 / tower C0 bot re-tunes.
+
+Tests: new `zelda_alttp_r101_test` (EXTRA entries / order, guards, no number
+tables, cacheVersion 84, Guard.lua's rule, the hooks; refusals, lit; stand-in
+room: knocked faller falls, non-faller stops at the pit, pits are walls while
+not recoiling, walls stop a knock, bump 0x80, flags5 / the guard prep, 0x26
+-> SpritePit, outdoors Fall1, drift, the humanoid entries, stand-in walkers,
+bounds; Continue101's save; with the ROM: delays, compares, tables, the guard
+prep; 52 checks). All test files (`zelda_alttp_*` plus `zelda_input_test`
+and `zelda_widescreen_test`) pass (`r101/out/alltests101b.txt`). Audits
+304/304 rooms, 80/80 overworld areas (`r101/out/audit/rooms_r101.txt`,
+`ow_r101.txt`), cacheVersion 84.
+
+Run the new test:
+
+    python tools/run_lua_check.py tests/zelda_alttp_r101_test.lua
+
+## Round 102 (2026-11-25): start screens and file screens (front end parity)
+
+Traced by running the cartridge's own front end in FrontRun's interpreter
+(scratch kit G:/Gen2Recomped/scratch_claude/zelda/frontend102: probe/,
+probe2/, harness/alttp_*.lua). **cacheVersion 85** (re-import needed).
+
+- [x] 102.1 **Boot order fixed.** The GBA powers on to task 0 (0x0800D4F1,
+  states at 0x03000BFC): the Nintendo / Capcom logos (fade from white, 60
+  frames, fade to black), then the SHARED title (ALttP + Four Swords, (C)2002
+  Nintendo: fade from black, 120 frames, fade to white) -- its timer
+  0x0800D610 reads no key, there is no PRESS START and no attract mode -- then
+  CHOOSE A FILE, which waits for ever. The port had the ALttP castle title
+  first; that title (module 0) now comes AFTER CHOOSE A GAME -> A Link to the
+  Past, START there starts / continues the game (Game.frontFirst).
+- [x] 102.2 **Front102.lua (new) + FrontPpu.lua (new, a small GBA PPU: text
+  BGs, OBJs, alpha / brightness).** At import (FrontExtract.run) the
+  cartridge's front end is run twice and whole snapshots are drawn: the logos,
+  the shared title, CHOOSE A FILE (empty / used), ENTER A NAME (both letter
+  pages), the Now saving dialog, the Multi-Pak screen (its message box every 4
+  frames), the Four Swords title; the cursor, caret, lit buttons, heart; the
+  glyphs of both pages; the fade of every boot frame (least squares against
+  the palettes the cartridge wrote). Stored in the cache
+  (alttp_front102.lua, front102.bin, ~6.9 MB); nothing ships.
+- [x] 102.3 **ENTER A NAME by the cartridge's rules** (probed): 13 x 5 letters
+  on two pages (ABC: A-Z, accented capitals, ' - : ! ?, digits , . ; abc:
+  the small letters), the cartridge's font (its BG1 glyphs); buttons ABC / abc
+  / <- / END under columns 0-2 / 3-6 / 7-9 / 10-12 (END returns to column 10);
+  the cursor wraps through the button row; six letters, a seventh replaces the
+  sixth; B and <- delete; START puts the cursor on END; END saves (Now
+  saving... dialog) or, with no name, returns to CHOOSE A FILE with the file
+  still empty. Names are UTF-8; in-game messages fold accents (Front102.fold,
+  Game.lua's Text.open).
+- [x] 102.4 **CHOOSE A FILE, used file:** the name in the cartridge's letters
+  on the plate, the hearts (BG1 heart tiles), both Links, the Four Swords
+  counters and OPTIONS as the cartridge draws them.
+- [x] 102.5 **Four Swords alone:** CHOOSE A GAME -> Four Swords shows "This is
+  a Multi-Pak multiplayer game." with the diagram and the typed message; A
+  then goes to the Four Swords title (the cartridge: task 9); START there
+  opens the port's Four Swords (OURS: online / solo).
+- [x] 102.6 **Front-end sounds:** M4A through m4aSongNumStart 0x08134708
+  (logged): BGM 403 (files, starts as CHOOSE A FILE fades in), 400 (CHOOSE A
+  GAME), 434 (Four Swords title); effects 61 cursor, 62 open / START->END,
+  147 letter / END / choice, 148 delete, 65 typing. Played by tmc/Audio.lua's
+  M4A worker on the ALttP m4a image. Music34 no longer plays the ALttP title
+  song over the front end.
+- OURS / still different: no panel / card slides (screens switch); one file
+  (the launcher slot; files 2-3, COPY, ERASE, OPTIONS drawn, inactive); a used
+  file's hearts are its containers, all full, ten a row (the cartridge's
+  half / empty heart tiles and rows not traced); the Multi-Pak A prompt is
+  shown from the start; the Four Swords title is its last frame (no sword
+  slide); the castle title's own intro (module 0 states 3-4, the opening
+  window) is not played.
+- Tests: tests/zelda_frontend102_test.lua (name rules, the import run, boot
+  order and fades; TMC part below). Real app (main.lua, scratch identity):
+  harness/alttp_fe.lua 16/0, alttp_fs.lua 5/0, alttp_cont.lua 6/0 (boot ->
+  files -> name -> save -> game -> castle title -> start; Four Swords path;
+  relaunch -> used file -> continue in the sanctuary).
+
+## Round 102b (2026-11-25): system menu scroll, BUTTON MAPPING, CHOOSE A GAME switch
+
+Scratch kit G:/Gen2Recomped/scratch_claude/zelda/frontend102b. **cacheVersion 87**
+(re-import needed).
+
+- [x] **CHOOSE A GAME switch (user: "the text overlaps").** Traced in FrontRun:
+  any d-pad direction starts a 14-frame card shuffle (BG0 / BG1 scroll, the
+  corner OBJs move), then the chosen card's BG gets priority 0 and the other
+  is dimmed (BLDCNT $3F42 with ALttP in front, $3F41 with Four Swords);
+  presses during the shuffle are ignored. The port composed both cards at
+  ALttP's places and only swapped the dim, so the Four Swords logo was drawn
+  over the ALttP card. Now Front102 keeps both resting pictures and every
+  frame of both shuffles (PLAN3, 21 frames each, lazy images) and plays them.
+- [x] **System menu (ZeldaMenu.lua, shared with The Minish Cap):** scrolls
+  inside a window-sized panel (cursor row kept in view, arrows + bar, wheel,
+  touch / mouse drag; a tap picks), the font shrinks to fit the width; a
+  BUTTON MAPPING row opens the CONTROLS page (see PROGRESS-minishcap.md).
+- [x] bug99's note: the runtime reads generation 3's option overrides
+  (SaveData.optionsFor) and folds writes back into them.
+- Tests: tests/zelda_controls102_test.lua, zelda_frontend102_test.lua (switch
+  checks). Real app: harness/gs.lua 13/0 (3 fast rounds + slow switches,
+  mid / after shots), harness/ctl.lua 1280x720, 390x844, 844x390 all pass.
+- Tests (round 102b): zelda_alttp_* + input + widescreen + frontend102 + controls102 + input_bt_joystick 116 files, all pass except zelda_alttp_r28 (bomb hurts Link) -- not touched by this round (passed in round 102's run; the troopers agent's Actors / Escape / OwActors edits are in progress).
+
+## Round 102 (2026-11-25): troopers, archers, arrows and javelins (gameplay)
+
+User request: "finish porting these and any other elements not properly
+ported: troopers and archers still use simplified behaviour, and their arrows
+and javelins aren't in." The soldier family 0x44-0x4A and the arrow /
+javelin 0x1B ported from the GBA (new `Troop102.lua`), the rat / rope /
+keese (new `Critter102.lua`), the pit fall's sounds (new `Fall102.lua`);
+anchored one-line shadow hooks in `Escape.lua` / `OwActors.lua`. Scratch:
+`G:/Gen2Recomped/scratch_claude/zelda/alttp/r102/` (the r101 kit with r102
+paths; `doc/round102.md`; tokens in `harness/tok102.lua`; route
+`harness/ped43b.lua`; `reg102.sh`; disassembly in `dis102/`).
+**cacheVersion 87 -> 88** (the front end took 86 / 87 in parallel; Troop102,
+Critter102 and Fall102 read the ROM; harness store and real app
+re-imported).
+
+- [x] 102.1 **Port: the troopers (Troop102, EXTRA `troop102`).** Traced from
+  the sprite routine table (literal 0x080C3412): 0x44 (0x080E2BB8 ->
+  0x080E28F8) / 0x45 (0x080E2C2C) chase Link (BoltGuard_TriggerChaseTheme
+  0x080E2A2C: sound 0x51, in area 0x18 with story 2 music 0x16; the parry;
+  every 16th frame by slot the speed 0x08176E14 [slot & 3] towards Link and
+  the towards-wall tables; kFlailTrooperGfx / Guard_TickAndUpdateBody).
+  0x46 / 0x48 run SoldierThrowing_Common (0x080E3538, jump table 0x0817714C:
+  rest / walk with probes / look / noticed / agitated towards Link + the
+  offset tables at 0x18 / attack, Guard_LaunchProjectile at delay 0x0C).
+  0x47 / 0x49 Sprite_BushGuard_Main (0x080E4160: hidden, rising -- the bush
+  flies apart at 0x20 --, the throw at 0x10, sinking; no recoil). 0x4A with
+  C 0 the bomb trooper (0x080E4838, BombGuard_CreateBomb 0x080E4914: the
+  GBA's health 0xFF and sound 0x0B). SpritePrep_TrooperAndArcherSoldier's
+  two frames at the spawn. The alert flag (sprite_alert_flag) is fed from
+  the port's counters (Link's arrows on walls / sprites, the clink, tinks,
+  parries) and alerts the sword guards 0x41-0x43 too. Outdoors the lists'
+  0x44-0x4A are now loaded (OwEnemies' grid) -- before they were not loaded
+  at all.
+- [x] 102.2 **Port: the arrow / javelin 0x1B (Sprite_1B_Arrow 0x080E4FFC).**
+  Guard_LaunchProjectile (0x080E3A94: sound 0x63, the lo / hi offsets, the
+  speeds 48 / 32, flags4, A = type > 0x47, flags5 & 0xDF without a shield).
+  In flight it hurts Link on his level; the shield blocks it (Shield84's
+  facing tables) -> Sprite_ScheduleForBreakage (state 6, 0x1F) and the
+  ricochet (speeds inverted and halved, z speed 0x18, gravity 2, D spins by
+  0x08177424); an arrow sticks in a wall (A 2, 0x30 frames, sound 0x1C, the
+  wobble above 0x1F by 0x08177428 / 0x08177430); a javelin breaks (0x080C4F18:
+  sound 0x71, the tink, breakage). EnemyArrow_Draw's tables. A spawned
+  sprite runs from the next frame (higher slot). Drawing ported for all:
+  Guard_AnimateHead / Body (the archers' skips, 0x46's hidden 0x40 piece) /
+  Weapon, SpriteDraw_GuardHead, BNCBody, GuardSpear, the bow, ArcherSoldier's
+  slot offsets, BushSoldierCommon / BushJavelinSoldier, the bomb arm, the
+  shadow by kSoldier_DrawShadow[D]. 84 literals, 73 immediates, 10 calls,
+  the routine table's 8 entries and both state jump tables checked at
+  import; refused (stand-in kept) on any mismatch. Fall101's pit rule kept:
+  0x44-0x49 keep flags5 0x80 (knocked over a pit, they never fall).
+- [x] 102.3 **Port: the rat 0x6D, rope 0x6E, keese 0x6F (Critter102, EXTRA
+  `critter102`; 0x0810DAE8 / 0x0810DD44 / 0x080EAE58, preps 0x0810DCF8 /
+  0x0810E060 / 0x080EADF8).** Replaces the round-6 random walk (the castle
+  escape's sewers, the palaces): the rat's stand / walk / squeak (0x55, Light
+  World), the rope's dash at Link in his row / column (G 4), the keese's
+  wake within 0x28 px (sound 0x64), its turning flight and rest; health /
+  bump / flags5 by world; drawing by the routines' graphics / flags tables.
+- [x] 102.4 **Port: the fall sounds (Fall102, EXTRA `fall102`).**
+  SpriteModule_Fall2: the cry 0x65 every 8th frame while standing, the fall
+  0x6C at delay 0x3D; outdoors Sprite_Func8's 0x6C.
+- [x] 102.5 **Fix: the sprite bomb was a "soldier".** 0x4A is in Actors'
+  SOLDIER set: a lying bomb (the Hinox's, now also the bomb trooper's) ran
+  the round-6 stand-in and walked after Link at 1 px a frame, hurting on
+  touch. Now it lies where it lands and only its explosion hurts.
+  `zelda_alttp_r28_test`'s Hinox check relied on that walk to keep the bomb
+  on screen: the test now keeps Link (and the camera) by the bomb until it
+  goes off (justified in the test).
+- [x] 102.6 **Verified with real input** (harness and real app, CKWAIT=0,
+  INPUT89=1, cache 88). Tower 0x40 (`ck_r45_tower_40`): the archers walk,
+  probe, see Link, step 80 px below him and shoot; Link facing down blocks
+  two arrows with the shield (ricochet), one sticks in a statue. Tower 0xB0
+  (`ck_r45_tower_b0`): no probe fits (13 sprites in 16 slots: the
+  cartridge's limit), Link's arrow into the wall raises the alert, the
+  javelin troopers throw; one blocked, two break on walls. Castle courtyard
+  (r43 route stage F from `ck_r43_ped_55`): the bomb trooper (2320,1936)
+  bombs the bush gap; before: hall reached hp 36 -> 32; after (no re-tune):
+  pinned by bombs, failed; re-tuned (`ped43b.lua`: no sword swing at a lying
+  bomb, west under the fence before the door's path) -> hall, hp 36 -> 32
+  (harness), 32 -> 24 (real app). Shots `real/shots/real102_a_r102_arrow_win.png`
+  (an archer's arrow), `real102_a_r102_block_win.png` (the shield block),
+  `real102_b_r102_jav_win.png` (a javelin), `real102_f_f00b_courtyard_win.png`;
+  harness `shots/pod49_k102c_block.png`, `pod49_k102f_jav.png`.
+- [x] 102.7 **Inventory of stand-ins / approximations** (grep of this file
+  for "stand-in", "approximat", "not ported", "not drawn", "OURS", plus
+  Actors' dispatch). Done this round: the trooper / archer / bush / bomb
+  guard AIs (round 6), the arrows / javelins, the critters' random walk
+  (round 6), the fall sounds, the alert flag (r13 OURS), the bomb-as-soldier
+  bug, Shield84's "0x1B's deflection not ported". Left: the boss poof (the
+  port's death puff), the bat crash's BG axis, module 0x18's window / blend
+  registers, the location menu, the Hurricane Spin, 0x9B's double toggle
+  pegs, the 0x8B SE map chest, ancilla 0x43's crystal picture (Gt88),
+  TerminateSelectInteractives' callers, the poof overlay of a broken /
+  blocked projectile, the guard body's 0x40 piece for 0x41-0x45
+  (Sprites.drawGuard skips it; the GBA draws it with palette 2), Ending27's
+  undrawn credit sprites / crystal maiden, the repulse spark (counted, not
+  drawn), the bush guard's ignore_projectile (Link's arrows still stick in
+  a hidden one), the indoor sprite bomb (no 0x4A in any room).
+- [x] 102.8 **Regression** (`reg102.sh`, `out/reg102.txt`, `out/reg102b.txt`).
+  GT legs 75-98 reach the same rooms as r98 / r101; overworld chain72 01-08
+  pass; tower: D0 -> C0 pass, C0 -> B0 fails as in r101 (old bot drift),
+  B0 -> 40 -> 30 -> 20 pass with the ported troopers (archers in 0x40,
+  javelins / blue bolt in 0xB0), E0 pass. Castle escape (route6c-6e from
+  `ck_r38_hall`, route6e from `ck_r38_zelda` / `_sewers`): fail at the same
+  "no plan" steps with the r102 modules off (`harness/dis102.lua`) -- the
+  harness checkpoint door loss r38 noted, not this round. r101 knock probe
+  (0x40): the knight falls (falls 1, gone 1). Audits 304/304 rooms, 80/80
+  overworld areas (`out/audit/rooms_r102.txt`, `ow_r102.txt`). The r43 E
+  stage (Lost Woods -> castle) times out in the bot's woods walk with and
+  without the port.
+- [ ] Next: the items left in 102.7; Part 2 (rupees, super bomb, the fat
+  fairy, Ganon); TT 11 / tower C0 bot re-tunes; an escape replay from a new
+  game in the real app (scene_r38).
+
+Tests: new `zelda_alttp_r102_test` (EXTRA entries / order, install guards,
+no number tables, cacheVersion, the shadow hooks; refusals, lit / bl
+decoders, projectTo; on stand-ins: the archer's launch, the arrow stuck and
+its wobble, the javelin's break and ricochet, the shield block and the
+unblocked hit, the probes, the alert flag, the agitated approach, the bush
+guard's cycle, the bolt guards, the prep frames, the rat / rope / keese, the
+fall sounds; with the ROM: the three imports, sizes, types, the routine
+table; 80 checks). `zelda_alttp_r28_test` updated (102.5). All 112 test
+files (`zelda_alttp_*` plus `zelda_input_test` and
+`zelda_widescreen_test`) pass (`r102/out/alltests102b.txt`). cacheVersion 88.
+
+Run the new test:
+
+    python tools/run_lua_check.py tests/zelda_alttp_r102_test.lua
+
+## Round 103 (2026-11-25, drops agent): ZELDA RANDOMIZER item drops
+
+Scratch kit G:/Gen2Recomped/scratch_claude/zelda/rando103 (run_alttp.sh = the
+repo main.lua on identity rando_alttp; harness/scene_rando.lua,
+scene_persist.lua; rando_alttp_all.sh / rando_alttp_b.sh). No ROM reads, no
+cache bump from this work (the cache is 89 from the story round's Save103;
+the kit re-imported once).
+
+- [x] **ZELDA RANDOMIZER: ITEM DROPS** (OURS, both Zelda games, off by
+  default; shared code src/zelda/ZeldaRando.lua, menu rows in ZeldaMenu.lua):
+  system menu -> ZELDA RANDOMIZER -> ITEM DROPS OFF / SHUFFLE TABLES / CHAOS,
+  SEED (6 hex digits; A picks a digit, LEFT / RIGHT change it), NEW RANDOM
+  SEED. Stored per save in progress.rando103 = { drops, seed } (saved with
+  the file; the menu also writes it into an existing slot file at once).
+- New src/zelda/alttp/DropRando103.lua, installed from Game.lua after
+  Wide.install (one line): wraps G:terrainDrop (grass, bushes, rocks, pots,
+  dash / hammer / bomb tiles), Actors:died (the prize pack) and G:spawnDrop
+  (where the item is made). Only absorbables 0xD8-0xE3 spawned inside one of
+  those sources are replaced; keys 0xE4, enemies / critters a secret holds,
+  placed room prizes and bottle fairies are never touched. OFF calls the
+  originals with the same arguments. SHUFFLE: prize pack p -> kPrizeItems of
+  a seeded permutation of the 7 packs (same counter, same mask roll); terrain
+  items swapped by a seeded permutation of the 12 absorbables. CHAOS: any
+  pool item. Then the GBA's no-bow rule (arrows -> rupees), fairies only
+  where the source can give one (a pack holding 0xE3, a terrain fairy).
+  There is no separate ForcePrizeDrop in the port: every enemy prize goes
+  through A:died.
+- Real app (r59_lw_kak, 38 bushes cut with B, Link placed below each bush
+  as round 9's r9drops did): the cartridge rolls are identical in all three
+  modes (12 terrain rolls, 2 drops of 0xD9); OFF 0xD9 x2, SHUFFLE (seed
+  6F8198) 0xD9 x2 (that seed maps 0xD9 to itself), CHAOS 0xD8 + 0xDE;
+  enemy prizes: SHUFFLE 0xD8 -> 0xDA (pack 0), CHAOS 0xD8 -> 0xDC. SAVE
+  GAME + relaunch: the boot's save has CHAOS / seed A232E5 (scene_persist).
+- Tests: tests/zelda_droprando103_test.lua (46 checks, both games);
+  zelda_alttp_* + zelda_input / widescreen / frontend102 / controls102 all
+  pass (rando103/out/alttp_tests.txt).
+
+## Round 103 (2026-11-25, story): the end of the main story
+
+From Ganon's room (ck_r100f_in00) with real input to the Triforce room, the
+credits and THE END, harness and real app. One port gap fixed on the way
+(new `Save103.lua`, EXTRA `save103`); the rest of Part 2 (the smiths, the
+super bomb, the crack, the fat fairy, Ganon's four phases, the ending) was
+already ported and ran as the cartridge's code says. Scratch:
+`G:/Gen2Recomped/scratch_claude/zelda/alttp/r103/` (the r102 kit with r103
+paths; tokens in `harness/tok103.lua`, the Ganon bot `harness/ganon103.lua`,
+real-app scene `real/harness/scene_r103.lua` = save through the system menu
+and a relaunch through the front end; `doc/round103.md`).
+**cacheVersion 88 -> 89** (Save103 reads the ROM; harness store and real app
+re-imported).
+
+- [x] 103.1 **Port: Death_Func15's health / followers (new `Save103.lua`).**
+  The cartridge writes a file only through Death_Func15 (GBA 0x080B128C;
+  zelda3 0x09F50F): game over's continue / save and SAVE AND QUIT (module
+  0x17's states 0x080B16D8 / 0x080B1958 call it). Traced: followers 6 / 13 /
+  10 / 9 dropped (`cmp r0, #6 / #0xd / #0xa / #9` 0x080B132E.., `movs r1,
+  #0` 0x080B1344), health = kHealthAfterDeath[capacity >> 3] << 3
+  (`ldr r1, =0x0816E90F` 0x080B134A, `lsrs #3` / `lsls #3`; the GBA table
+  counts hearts, 21 entries 3 .. 10), written whatever the health was; and
+  room 0 counts as outdoors (`cmp r1, #0` on +0x9DA at 0x080B131A ->
+  player_is_indoors 0), outdoors / indoors outside a palace in the Dark
+  World -> dungeon_room_index 0x20 (the pyramid). The port's saves kept the
+  live health and follower (a save in Ganon's room continued with 8 / 104,
+  the cartridge's with 56 / 104), its game over gave min(max, 0x18) and
+  continued a death in Ganon's room in the sanctuary (0x12). Now G:save()
+  returns copies of stats / progress with Death_Func15's values (the
+  running game keeps its own), the game over's continue gives the table's
+  health and drops the same followers, and a Dark World death outdoors / in
+  room 0 / indoors outside a palace continues at room 0x20's exit
+  (Continue101.spot). Literal, compares and immediates checked at import;
+  refused (empty table, old behaviour) on a mismatch. OURS: the host's SAVE
+  GAME does not quit (the file is what the cartridge would write); the Light
+  World's outdoor death continue is unchanged.
+- [x] 103.2 **Checked against the ROM (no change).** The super bomb ware
+  needs crystals 5 and 6 AND the smiths reunited (progress.smith 0x20,
+  zelda3 sram_progress_indicator_3 & 0x20; Townsfolk30's rule): the frog
+  quest is part of the route. Ganon (0xD6) takes no damage from the Master
+  Sword's plain swing: enemy_damage_data 0x17D924 row 0xD6 is 0 for classes
+  1 / 2 and 3 for 3 / 4 / 5, kSprite_Func14_Damage 0x171FE8 = plain 1 2 3 4,
+  spin 2 3 4 5, held 1 1 2 3 -> with the Master Sword only the spin attack
+  (class 3, kEnemyDamages[3 * 8 + 3] = 4) hurts him, and a 0-damage hit sets
+  no hit timer (Sprite_GiveDamage), so it cannot turn him blue either. 0xD7
+  takes class 9 (silver arrows) only: sub 2 -> 24. In room 0 a lit torch
+  never times out (Items' timer skips room 0); only Ganon's delay_aux2 (224:
+  torch 0 at 16, torch 1 at 1, set when phase 4 starts) puts them out. The
+  lamp costs kLinkItem_MagicCosts[18] = 4 (Link has no half magic): 8 magic
+  = the two torches once. The fat fairy (0x116) swaps the bow 0x3A for 0x3B
+  in the Dark World (receipt 0x3B -> bow byte 3; zelda3's HUD rebuild later
+  makes it 4 with arrows -- the port keeps 3, BossHooks tests >= 3).
+- [x] 103.3 **Route, real input (harness from checkpoints).** ck_r100f_in00
+  -> SAVECONT103 (g:save + continue: pyramid, hp 56) -> pyramid base ->
+  east column -> hammer pegs (2832, 2808..2900) -> bomb shop yard; rupees
+  77 -> 117 from bushes (CUT103) and enemies; the frog: DW 0x69 (608,2704)
+  behind a heavy rock (big rock at (896,2776) lifted, stairs, rock at x 624
+  lifted), mirror -> dwarf -> smithy (LW entrance 100, room 0x121): reunited
+  (smith 0x20); the mirror portal back bonked on the respawned rock (as the
+  cartridge does), so the flute (spot 3) -> Link's house -> LW 0x33 pegs +
+  warp rock (r72's leg 05) -> DW 0x73; save & continue (hp 56) -> bomb shop
+  -> super bomb (100 rupees, follower 13) -> carried back through the pegs
+  -> set at (1925,2000) under the crack (owSecrets 0x86 at (1904,1984)) ->
+  9 blasts, the crack opens -> entrance 99 -> room 0x116: throw the bow ->
+  "Did you drop this?" Yes -> silver arrows (bow byte 3) -> save & continue
+  (hp 56) -> the hole -> room 0x00 (ck_r103_in00c: hp 56/104, magic 8, 5
+  arrows) -> Ganon: phase 1 trident (spins, 255 -> 208), phase 2 fire bats
+  (-> 160), phase 3 warps / falling floor (the outer ring falls; -> 96),
+  phase 4: torches out, the lamp on both (probe 0x171B0C / 0x17F280),
+  spin -> 0xD7, silver arrows 96 -> 48, spins in the hit-timer edge and
+  arrows -> 0: Ganon dies (21862 frames) -> the door -> Module19 Triforce
+  room -> 16 credit scenes -> the staff roll -> THE END (hang). Aids: health
+  floor HPFLOOR 8 in the Ganon fight (168 hp absorbed) and on parts of the
+  walk (up to 19); the bot needed save & continue three times for health
+  (cartridge behaviour). Harness probes (not route): ATTR / MAP / INFO / SEC
+  / RSPR / OWL / FLAGS dumps, LAMPDBG.
+- [x] 103.4 **Real app (cache 89, widescreen, 1280 x 720, mode 1, CKWAIT=0,
+  INPUT89=1).** ck_r100real_in00 (hp 4) -> START -> SAVE GAME -> relaunch ->
+  logos / title -> CHOOSE A FILE (used) -> CHOOSE A GAME -> castle title ->
+  START -> pyramid (2032,1628), hp 56/104 (ck_r103real_pyr). From the
+  harness checkpoints: the super bomb at the crack, the blast, room 0x116,
+  the silver arrows (bow byte 3); Ganon from ck_r103_in00c beaten in the same
+  21862 frames as the harness (HPFLOOR 8, 168 absorbed) and the ending to
+  THE END. Shots: real/shots/real103_cont_file.png,
+  real103a_boom_win.png, real103b_silver_win.png,
+  real103g_end_hold_x_win.png, real103g_end_scene_1_win.png,
+  real103g_end_hang_16_win.png; harness shots/pod49_silver.png,
+  pod49_gdead.png, pod49_end_*.png.
+- [ ] Next: Ganon without the health floor (a better bot: dodge the trident
+  / bats, spin on the stunned Ganon only; or the Tempered Sword from the
+  reunited smiths: plain swings then hurt him); the Light World's outdoor
+  death continue (the start point); Ending27's cinematics (Triforce room,
+  scene sprites / pans, the ending font) are still OURS; leftovers in
+  r102's 102.7.
+
+Tests: new `zelda_alttp_r103_test` (EXTRA order, install guard, no number
+tables, cacheVersion 89; Save103's refusal and literal decoder; health /
+followers on save and continue, the live game untouched, disabled; the Dark
+World death continue to the pyramid (room 0, outdoors, non-palace) and not
+for palaces / the Light World; with the ROM: the table 3 .. 10, 13
+containers -> 7 hearts, the dropped followers). All zelda_alttp_* plus
+zelda_input_test and zelda_widescreen_test pass (r103/out/alltests103.txt),
+and zelda_frontend102_test / zelda_controls102_test.
+
+Run the new test:
+
+    python tools/run_lua_check.py tests/zelda_alttp_r103_test.lua
+
+## Round 104 (2026-11-25, story-rando agent): ZELDA RANDOMIZER STORY ITEMS
+
+Scratch kit G:/Gen2Recomped/scratch_claude/zelda/storyrando (run_alttp.sh = the
+repo main.lua on identity story_alttp, cache copied from rando103;
+harness/scene_story.lua; alltests.sh; findseed*.lua; dump*.lua read only the
+importer's cache into scratch). No ROM reads, no cache bump (ALttP 89).
+
+- [x] **STORY ITEMS** (OURS, A Link to the Past only; off by default): system
+  menu -> ZELDA RANDOMIZER -> STORY ITEMS OFF / ON (+ help lines, WRITE
+  SPOILER LOG). Only on a fresh file (no item, no sword yet); from the first
+  item on the row shows ON/OFF (LOCKED) and the story seed is frozen (while
+  fresh it follows the SEED row). Stored in progress.rando103.story =
+  { on, seed, got }; Z.persist only writes it into a slot file that is fresh
+  on disk too. The spoiler goes to saves/alttp/<slot>_story_<SEED>.txt.
+- New src/zelda/alttp/StoryLogic.lua (pure): 107 locations (chests keyed
+  cRRR_k = room RRR's k-th chest-table entry = Interior.markChests' k-th chest;
+  9 people: Sahasrahla, old man, library, King Zora, sick kid, bottle merchant,
+  catfish, Ether / Bombos tablets). Assumed fill from the seed + forward-sweep
+  validation (Ganon and every location), reseed on failure. Rules are
+  conservative supersets (no glitches; a palace's chests need its full clear;
+  Mire / Turtle Rock need all three medallions; uncertain caves Mimic Cave and
+  room 0x124 take filler only). Progressive tokens: glove (Power Glove then
+  Titan's Mitt), mail, boomerang (blue then red).
+- Not shuffled: uncle's sword + shield, all swords / shields, the lamp in
+  Link's house (escape; the passage / cell lamp chests give the lamp if Link
+  has none, else filler), dungeon keys / big keys / maps / compasses, pendants,
+  crystals, boss hearts, shovel + flute and mushroom + powder (shared inventory
+  bytes), silver arrows (pyramid fairy), standing heart pieces, waterfall fairy.
+- New src/zelda/alttp/StoryRando.lua, installed from Game.lua after
+  DropRando103 (one line): G:escapeAct (chest item set to the resolved placed
+  item before Lamp95 / receipt, so icon + kReceiveItemMsgs text match),
+  G:getItem (a person's gift = receipt id + giving module read off the call
+  stack -> placed item, once), G:receiptMessage, G:drawItemIcon (Zora's /
+  catfish's thrown item, library book on the shelf; red boomerang via the
+  boomerang slot). Check fix-ups ("has item" = "location collected", faked only
+  during the call): Npc.talk (Sahasrahla's boots byte; his direct boots write
+  undone unless real boots; the cape byte kept out of his old boots repair),
+  OldMan.prep, DashItem.update, Townsfolk30.prep (sick kid), Catfish79.update,
+  G:escapeOwFrame only on the frame Link reads a tablet. Library / tablet gifts
+  now show their receipt text.
+- Real app (scene_story, 33/33): new file through the cartridge front end,
+  STORY ITEMS ON + seed 00011B typed + spoiler written (real keys); Link's house
+  chest = lamp, then LOCKED; Kakariko checkpoint ck_r38_kak with that story
+  state (harness aid; rooms entered by the harness): Kakariko Well chest 2 =
+  Pegasus Boots (text "Pegasus Shoes"), chest 4 = Power Glove; library: real
+  dash into the shelf, the book (drawn as the red boomerang) falls and gives
+  the Magical Boomerang (blue already owned) with its text; OFF: well chest 2 =
+  20 rupees. Shots storyrando/shots/story_*.png.
+- Tests: tests/zelda_storyrando_test.lua (56 checks; 1000 seeds planned and
+  validated in ~2 s, deterministic, no sword/shield/key item placed, pool
+  preserved; hooks on stand-ins; menu rows; TMC row hidden).
+- Gaps: no hobo / purple chest / pond items (not ported or not shuffled);
+  King Zora sells again on a second visit (port, not the rando); the receipt
+  sprite is the menu icon (items without one show text only, as in vanilla);
+  keys / big keys not shuffled within dungeons; standing heart pieces and
+  boss hearts not in the pool.
+
+Run the new test:
+
+    python tools/run_lua_check.py tests/zelda_storyrando_test.lua
+
+## Round 104: followers face and walk as on the cartridge (Follow104.lua)
+
+- [x] **User bug: "Zelda and others following look the wrong direction".**
+  Root cause: the escape's Zelda was drawn with CrystalMaiden_Draw through
+  Sprites:drawZelda, which mapped her facing with S.SNES_DIR (sprite_D order:
+  right, left, down, up). CrystalMaiden_Draw's D is the follower order (up,
+  down, left, right: kCrystalMaiden_Dma D 0 = the up picture of
+  kTagalongDmaAndFlags), so up showed her right side, down her left, left her
+  front, right her back; the prison Zelda (dir 1) faced left.
+- Traced GBA: movers by follower at 0x0817E9A4 (1, 6-10, 12, 13 ->
+  Follower_BasicMover 0x08114DC4; 2 / 4 -> Follower_OldMan; 3 / 11 ->
+  0x0811534C); BasicMover steps var2 when (var1 - 15) mod 20 == var2 while
+  Link moves (0x08114FCC), never closes in while he stands (only the old
+  man's rule does: var1 - 9 every 4th frame); the picture 0x081155A4 ->
+  Tagalong_Draw 0x0811571C: frame = facing + av, av 4 standing, (fc & 8) >> 1
+  walking (0x08115F14), fc & 4 running; right = left flipped (flags 0x44).
+- New src/zelda/alttp/Follow104.lua (EXTRA after save103, guard
+  G.follow104Installed, no ROM reads): Zelda's history is the BasicMover's,
+  drawn with Tagalong_Draw (Smiths' tables, her follower sheet, palette 4);
+  drawZelda takes the follower order (prison Zelda), Zelda_InCell faces Link
+  (head = DirectionToFaceLink ^ 3, TrackBodyToHead every 32nd frame); the
+  frog / dwarf, Kiki and super bomb trails (old man's closing rule) are
+  redone with the BasicMover step, `walk` = Link moved (maiden too:
+  Tagalong65 / Blind66 read it); a history whose room / area key changed while
+  Link only scrolled (<= 64 px in world coordinates) is carried into the new
+  coordinates (Follower_Initialize only on entrances / stairs / loads).
+  Anchored edits: Escape.lua (the follower draw call), ExtractA27.lua (EXTRA).
+- Not changed: the old man (his own mover is right; his picture is still his
+  sprite DMD, his walk step OURS); the frog / Kiki picture's run step.
+- Verified (harness, real held keys, kit scratch_claude/zelda/follow104):
+  ck_r38_zelda in the cell, four directions, before (module stubbed) / after:
+  shots/alttp_zelda_cell_before_after.png (down: back of her head -> her
+  face; up: side -> back); 14 px behind walking, no closing in standing.
+  Maiden ck_r65_tt45maid four directions: shots/alttp_maiden_before_after.png.
+- Regression: r103 legs replayed with CKPFX=f104_: frog -> mirror -> dwarf
+  (c103z) and the smithy reunion (c103aa, smith 32) pass as before; the super
+  bomb drop at the crack -> blast -> entrance 99 -> room 0x116 passes before
+  and after; bought -> sbbase and sbbase -> crack deviate identically with the
+  module stubbed (pre-existing route drift); Thieves' Town legs 14-19
+  (P=f104) and the castle escape (ck_r38_hall: fails at the ball-and-chain
+  guard fight) behave the same with and without the module.
+- Cache 89 unchanged (no ROM reads, no re-import). Test
+  tests/zelda_follow104_test.lua (both games).
+
+## Round 104 (2026-11-25, story): the Golden Sword, the ending from the cartridge, the Light World continue
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r104/` (the r103 kit with r104
+paths; `harness/tok104.lua` = POND104_<key> (the fat fairy with the pond's B /
+R throws), INV104, GANON104_<frames> (`harness/ganon104.lua`, the new Ganon
+bot), END104_<frames> (the ending with a mid-scene shot each scene),
+ENDSTART104 / ENDPROBE104_<n> (research aids: Ending27.startTriforce from
+anywhere); `chain104.sh` (the route legs), `sweep104*.sh` (Ganon bot sweeps),
+`py104/` (the Thumb interpreter runs of EndSequence_32 and friends, the font /
+roll previews); `doc/round104.md`). **cacheVersion 89 -> 90** (Ending104 /
+Death104 read the ROM; harness store and real app re-imported).
+
+- [x] 104.1 **The Tempered and Golden Swords (route, real input, no floor).**
+  ck_r103_sm4 (smiths reunited, 116 rupees) -> out, back in (entrance 100),
+  below the smith (108, 384), R: "Yes" x3, 10 rupees -> sword byte 0 (the
+  smiths' state 5) -> out, west into Kakariko (area 0x18: the area-change
+  flag), back -> R -> receipt 2, the Tempered Sword (sword 3; ck_r104_smT) ->
+  the flute (spot 3, Link's house) -> r103's legs again with r104 checkpoints
+  (dw73, pyr4 save & continue, inshop2, bought: the super bomb, sbbase,
+  fairy116, silver: the bow -> silver arrows) -> 300 frames at the pond ->
+  POND104_b: the pond's menu, B throws the sword -> "Did you drop this?" Yes
+  -> the Golden Sword (sword 4; ck_r104_golden) -> save & continue (pyr5, hp
+  56) -> the hole -> room 0x00 (ck_r104_in00: sword 4, mail 2, hp 56/104,
+  magic 8, 5 silver arrows). Every leg with HPFLOOR 0 (no aid, no deaths).
+- [x] 104.2 **Checked against the ROM.** Ganon 0xD6's damage row (r103):
+  classes 1 / 2 = 0, 3 / 4 / 5 = 3 -> with the Golden Sword the plain swing
+  (class 4) and the spin (class 5) hurt him; measured in the fight: 8 a hit
+  (255 -> 208 in six). The smiths' tempering is the r30 port (state 3 pays,
+  the area-change flag, state 6 receipt 2), the pond's sword swap the r37
+  port (Tempered -> Golden in the Dark World).
+- [ ] 104.3 **Ganon without the health floor: NOT won.** New bot
+  `harness/ganon104.lua` (r103's lamp / silver-arrow / pit code kept): a
+  danger model per frame -- the flame garnishes (Garnish_CheckPlayerCollision's
+  box), the spiral / trailing bats' flame paths, the launched bats' straight
+  flight, the circle bats turning round him (angular speed measured), the
+  trident, his body, his warp target (wx / wy), his jump / landing, the
+  spiral bat Ganon_Func1 spawns on him (delay 66) -- and the move of 9 with
+  the least danger over 22 frames; plain swings from the side of his hitbox
+  that is safe for the swing's frames (patience: more risk the longer no hit
+  lands). Sweeps (32 parameter sets, sweep104 / b / c / d / e): phases 1-2 often with no
+  hit taken (255 -> 160); the best runs reach phase 3's last floor (hp 100)
+  alive at the 30000-frame cap or die there; none won. Hits taken: his body
+  (24) when he warps / lands on Link, the launched bats (16). With 13 hearts
+  the continue gives 7 (56 hp = three hits). Aids: none in these runs (HPFLOOR
+  0); the r103 win (HPFLOOR 8) stands as the floor-aided result.
+- [x] 104.4 **Ending27 drawn from the cartridge (new `Ending104.lua`, EXTRA
+  `ending104`).** Traced in the scratch Thumb interpreter (EndSequence_32
+  0x080B8A48 run, its SWIs / DMAs logged):
+  * the ending font: TransferFontToVRAM 0x081293B0 switches on the language
+    byte (+0x98E, table 0x08129420); English (1 / 2 -- the same case as the
+    scene texts' table 0x080BB1A0 -> 0x081965D4) is 0x081294F4: two literal
+    sheets -> 0x06004000 (0x400 words) / 0x06005000 (0x200 words). The
+    credits' words are GBA BG words: capitals tiles 0x01.. over 0x11..,
+    section headers 0x87.. over 0x97.. (Ending27's letter decode was a
+    guess: 0x87.. are capitals too);
+  * the colours: Palette_Load_HUD 0x08130384 copies its literal block (128
+    colours) to BG rows 8..15 through 0x08133468 (identity at full light);
+  * the scenes' pans: the start scroll from the exit table (rooms 0x1000..)
+    or, for the dungeon scenes (sanctuary, 0x5D, 0x87), the entrance record
+    (+0x12 X / +0x14 Y); Credits_ScrollScene_*: from R16 0x40, every 2nd
+    frame by kEnding1_Yvel / Xvel to the GBA's targets; overworld scenes from
+    the view's screens, special screens 0x80 / 0x81 (grove, waterfall),
+    dungeon scenes from their rooms (Interior + View.fill);
+  * the Triforce room: special screen 0x88 (exit 0x189) with Module19's own
+    graphics -- main tile set 36, aux 81, palette mode 4, BG set 14 -- under
+    Ending27's camera; BG1 added (CGADSUB 0x32);
+  * THE END: Credits_HangForever's four 16 x 16 OAMs (0x17099C) from the
+    credits' sprite set 45 with sprite palettes 0x13 (Credits_LoadCoolBackground):
+    the cartridge's script "The End".
+  Still OURS: the scenes' people / animals (Credits_PrepAndLoadSprites,
+  Credits_SpriteDraw_*); BG1 overlays; scene 15's start (0x101A is not in the
+  exit table: the grove's exit 0x180 used); the polyhedral Triforce and the
+  credits' triangles (Ending27's drawn ones); the staff roll's background
+  (BG2 overlay of 0x5B + the HDMA wave); the mosaic; the text rows' BG offset
+  (map row - 5); the death counts of the quest history.
+- [x] 104.5 **A Light World death continues at the starting point (new
+  `Death104.lua`, EXTRA `death104`).** Module05_LoadFile's Light World branch:
+  progress < 2 or starting point 5 -> the starting point; else the location
+  menu, message 0x184 (0x185 with the mirror) and Module1B_SpawnSelect (GBA
+  0x0806BD04: which_starting_point = kLocationMenuStartPos[choice - 1], table
+  0x0814CA58 = 0 / 1 / 6 via its literal, the old point put back), drawn on
+  black (EraseTileMaps, BG3 only). Harness, real input: ck_r104_fly4 (area
+  0x2C, hp 18) standing among the soldiers, HPFLOOR 0 -> game over -> "Start
+  From Link's House / the Sanctuary / The Mountain Cave" -> down, A ->
+  the sanctuary (room 0x12), hp 56.
+- [x] 104.6 **Real app** (cache 90 re-imported, 1280 x 720, mode 1, CKWAIT=0,
+  INPUT89=1): the Light World continue from
+  ck_r104_fly4 (real input, HPFLOOR 0): game over -> the location menu on
+  black (real/shots/real104d_dd104_menu4_win.png; the first try drew the text
+  twice under the widescreen overlay -- fixed: the overlay draws it alone) ->
+  down, A -> the sanctuary (real104d_after_win.png). The ending (aid:
+  ENDSTART104 from ck_r104_in00, Ganon not beaten without the floor): the
+  Triforce room, the 16 scenes with their pans, the staff roll in the ending
+  font and "The End" (real104e_end104_*_win.png, the same frames as the
+  harness). Ganon (GANON104, no floor): the same course as the harness --
+  phases 1-2, two hits, phase 3 at his hp 100 with Link at 40 when the
+  30000-frame cap ends it (no win).
+- [ ] Next: Ganon without the floor (more health: a bottle + fairy, heart
+  pieces, or magic for the cape / Byrna; or a bot that reads Ganon's phase-3
+  warp table ahead); the ending's scene sprites (Credits_PrepAndLoadSprites
+  and the 16 draw routines: find the GBA tables by value), the staff roll's
+  background overlay, the polyhedral Triforce; r102's 102.7 leftovers (none
+  done this round).
+
+Tests: new `zelda_alttp_r104_test` (EXTRA order, install guards, no number
+tables, cacheVersion >= 90; Ending104's refusal, litOf, scene start / pan,
+Triforce room picks; Death104's refusal, progress level, menu / starting
+point, mirror message, the game-over wrapper; with the ROM: the font / HUD
+colours / roll / scene words / entrance scroll and kLocationMenuStartPos
+0 / 1 / 6). `zelda_follow104_test`'s cache pin relaxed to >= 89. All
+zelda_alttp_* plus zelda_input, widescreen, frontend102, controls102,
+droprando103, storyrando and follow104 pass (r104/out/alltests104.txt).
+
+Run the new test:
+
+    python tools/run_lua_check.py tests/zelda_alttp_r104_test.lua
+
+## Round 105 (2026-11-27, story): the fairy revival, the Bonk Fairy pile, phase 3 of Ganon
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r105/` (the r104 kit with r105
+paths; `harness/tok105.lua` = FAIRYMAP105 (research: fairy rooms and their
+doors), INV105, FAIRY105_<f> (walk into fairies until full, then the net),
+GANON105_<f> (`harness/ganon105.lua`, the r104 bot plus a phase-3 / phase-4
+branch), AIDFAIRY105 (research aid: a fairy put in the bottle);
+`sweep105.sh` + `sw105a..e.txt` (Ganon sweeps, out/sweep105*.txt);
+`py105/` (tabscan.py: Thumb pointer tables by range); ow52.lua routes
+10[12345] tokens outdoors). **cacheVersion 90 -> 91** (Revive105 reads the
+ROM; harness store re-imported).
+
+- [x] 105.1 **Port: a fairy in a bottle revives Link (new `Revive105.lua`,
+  EXTRA `revive105`).** Module 0x12 (game over), state table 0x0816E924 (16
+  entries); state 5 (0x080B0EB8) after the death spin reads the four bottle
+  bytes (literals 0x02002325 / 2B / 31 / 37 at 0x080B0F06.. = the menu's
+  bottle slots 6 / 12 / 18 / 24, inventory index = address - 0x02002300),
+  `cmp r0, #6` (the fairy); the first one is set to 2 (`movs r0, #2`
+  0x080B0F6C, through the pointer table 0x0817276C) and the module jumps to
+  state 10 (`movs r0, #0xa` 0x080B0F8E) = 0x080B1880: the revival fairy
+  (bl 0x080B054C), sound 0x1D, link_hearts_filler (0x02002352) = 0x38;
+  states 11..14 fly the fairy and give the main module back (0x080B1918:
+  +0x1AC6 -> +0x9B5) -- the room and the fight go on as they were. The port
+  had no revival at all (Escape's game over always faded and continued).
+  Now the game over's first frame takes the revival when a bottle holds the
+  fairy value: the bottle emptied, the world held 160 frames, then 0x38
+  health and the game goes on (the death not counted). All numbers read at
+  import (refused, old game over, on a mismatch). OURS: the death spin and
+  the fairy's flight (the drop's picture rising over Link), the filler given
+  at once, no sound. Verified in the fight (aid AIDFAIRY105 only, to have a
+  fairy): Link at 0 hp -> held -> 56 hp, bottle 2, Ganon's fight continues
+  (shots/pod49_revive105_4396.png, pod49_revived105_4487.png).
+- [x] 105.2 **Port: a rock pile over secret 0x84 opens the cave stairs (Dash.lua,
+  anchored edit).** The Dark World "Bonk Fairy" (entrance 113, room 0x126,
+  4 fairies; the same door in the Light World area 0x2B) sits under a big
+  rock pile (map16 0x226-0x229) whose overworld secret is 0x84; the
+  entrance's door tile is the opened pile's 0x919 (kDoorAnimTiles[41]).
+  Overworld_RevealSecret gives no tile below for 0x84, so the port's
+  SmashRockPile decided "no hole" and laid the rubble (0xDCD..) -- the cave
+  could not be entered. Now a pile over 0x84 opens as for a hole (0x918..
+  0x91B, the stairs) -- new Dash.pileSecret. Real input: dash into the pile,
+  E113, room 0x126 (ck_r105_fy6b).
+- [x] 105.3 **Route (real input, HPFLOOR 0, no aid).** ck_r104_pyr5 (pyramid,
+  hp 56) -> r104's east leg -> the pegs -> bomb shop yard (ck_r105_shopyd)
+  -> area 0x6B (ck_r105_door6b) -> dash into the pile -> room 0x126 ->
+  two fairies: hp 104/104 (ck_r105_fy6c) -> out -> the pegs -> pyramid base
+  (ck_r105_pyrb7) -> the hole -> room 0x00 with 80/104 (ck_r105_in00b;
+  enemies on the way took 24). Room 0x11E (DW door e61) holds a shop part
+  only (its fairies are in the Light World half). Link has no Bug-Catching
+  Net (inventory slot 16 empty), so no fairy could be bottled: the revival
+  is ported but not usable on this file.
+- [ ] 105.4 **Ganon without the health floor: NOT won.** New bot
+  `harness/ganon105.lua`: phase 3 -- while he warps (ai 13) / waits (14) he
+  is untouchable and touches no one, so Link stands at a side of his landing
+  hitbox (ai 13's wx / wy with the high bytes) and swings the moment ai 12
+  starts: phase 3's four hits in ~1700 frames (r104's bot never landed the
+  last one in 20000); phase 4 -- keep 80 px away while the torches are still
+  lit, the lamp walk aborts when bats / flames are near, the last torch only
+  when Ganon is within GLASTD105 of it, straight to the stunned Ganon (aux1)
+  and swing (0xD7), silver arrows held while he recoils (aux4 / ign) or the
+  0xD7 time is nearly over. Best runs (ck_r105_in00b, hp 80): Ganon 255 ->
+  48 (two silver hits, every arrow on target), Link killed by his landing
+  body with 8 hp left; phases 1-2 cost 56-72 hp (trident body touch,
+  circle / launched bats). With a fairy (aid) the revival carried the fight
+  on to Ganon 48 before a pit fall. 27 sweep runs (sweep105a-e). Aids: none
+  in the sweeps (HPFLOOR 0); AIDFAIRY105 in one research run.
+- Checked against the ROM: Ganon's ai table 0x0817C248 (20 entries); ai 13
+  (0x0810A7FC) = health 100 then the common warp (0x08109960) -- as the port;
+  ai 12 (0x08109244): the spiral bat at delay 0x42, the jump when the hit
+  timer & 0x7F == 1 (ai 15, z speed 0x18) -- as the port;
+  Ganon_SelectWarpLocation (0x081098B0) = kGanon_NextSubtype[subtype * 4 |
+  rnd & 3] -- as the port. Observed: with the port's VCOUNT stand-in
+  (Drops.rng) phase 3 cycles between two warp spots, (337,50) and
+  (398,189), with ai 12 always at the second (OURS stand-in, not changed:
+  a global RNG change would move every route leg).
+
+Tests: new `zelda_alttp_r105_test` (EXTRA order, install guard, no number
+tables, cacheVersion >= 91; Revive105's refusal (no code, wrong state entry,
+filler, bottle literal), the decoders on a synthetic ROM, the revival logic
+(first fairy bottle, emptied, held HOLD frames, 0x38 capped, the drop removed,
+the death not counted, disabled), the install wrapper; Dash.pileSecret; with
+the ROM: fairy 6 -> 2, the bottle slots, 0x38 / state 10). All 120
+zelda_alttp_* plus zelda_input, widescreen, frontend102, controls102,
+droprando103, storyrando and follow104 pass (r105/out/alltests105.txt).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r105_test.lua
+
+- [ ] Next: the Bug-Catching Net (Kakariko's sick kid, Light World) to bottle
+  a fairy in room 0x126 -> the revival in the fight; or magic for the cape;
+  phase 1-2 dodging (the trident's catch, the launched bats); the
+  pit-knockback guard in phase 4; the opened pile's persistence across a
+  reload (not checked); room 0x11E's fairies listed twice in g.drops (8 for
+  4 sprites -- check the spawn); Ending104 leftovers (scene sprites, the
+  staff roll's background, the polyhedral Triforce) and r102's 102.7 list:
+  not started this round.
+
+## Round 106 (2026-11-27, story): the Bug-Catching Net, Ganon beaten without the floor, the pile stays open, the roll's background
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r106/` (the r105 kit with r106
+paths; new `harness/tok106.lua` = INV106, DOORS106_<room>, SPR106_<room>
+(sprite list / actors / drops), PILE106 (pile areas / event bits), and two
+env switches: FALLLOG106=1 (prints the frame a pit fall starts + the room's
+pit map), GPULL106=1 (a real-input reflex: while Link is partly over a pit
+and not in recoil the frame's direction keys point away from it);
+`harness/ganon105.lua` grew GD7106 / GP4A106 / GAWAIT106 / GPATHM106 /
+GSAFEM106 / GLAMPX106 (below); `sweep106.sh` + `sw106a..j.txt`
+(out/sweep106*.txt); `py106/` (tdis.py capstone Thumb disassembler with
+literal values, blto.py bl-caller scan); `lua/` (plain-Lua extract probes).
+ow52.lua routes 10[123456] tokens outdoors. **cacheVersion 91 -> 92**
+(Pile106 / Roll106 read the ROM; harness store and real app re-imported).
+
+- [x] 106.1 **Route, real input, HPFLOOR 0, no aid: the Bug-Catching Net
+  and a bottled fairy.** ck_r105_out6b (DW 0x6B, hp 104) -> MENU23 + the
+  mirror -> LW 0x2B -> WK to Kakariko -> E64 (room 0x102, the sick kid at
+  48,384) -> walk into him (106.2) -> the perk, 0x105, the net (receipt
+  0x21, inventory 0x2F = 1) -> out -> WK back onto the mirror portal ->
+  DW 0x6B (ck_r106_dw6b, hp 80) -> dash into the pile -> E113 -> room 0x126:
+  one fairy walked into (hp 104/104), MENU16, the net on another -> "keep
+  it" -> bottle 0x25 = 6 (ck_r106_fy2) -> r105's east leg / pegs ->
+  pyramid -> the hole -> room 0x00 with hp 68/104 and a fairy in the bottle
+  (ck_r106_in00c).
+- [x] 106.2 **Port: the sick kid starts on the touch (Townsfolk30.update,
+  anchored edit).** Sprite_1F_SickKid state 0: Sprite_CheckDamageToLink_
+  same_layer and any bottle byte >= 2 -> the perk at once, no button; the
+  port only reacted to R (talk). Without a bottle 0x104 stays solicited (R).
+  Checked against the cartridge: the bottle test ((b0|b1|b2|b3) < 2), the
+  perk / 0x105 / Link_ReceiveItem(0x21) / 0x106 sequence; the fairy catch
+  (Sprite_E3_Fairy: the net's box with kCheckDamageFromPlayer_Ne, message
+  0xC9, choice 0 -> first empty bottle = 6, no bottle -> 0xCA, aux4 48;
+  touching it heals instead) -- as the port (Items27).
+- [x] 106.3 **Ganon beaten WITHOUT the health floor (harness and real app,
+  real input, HPFLOOR 0, assist 0).** From ck_r106_in00c: phases 1-3 as
+  r105 (Link killed once in phase 3 -> the bottled fairy revives him: the
+  real cartridge mechanic, Revive105), phase 4: both torches with the lamp
+  (8 magic = one lighting), the stun swing, then the silver arrows: 96 -> 72
+  -> 48 -> 24 -> 0. ganonBeaten true at frame ~4160 (harness g106j1 and the
+  real app real106g: 1280x720, mode 1, CKWAIT=0, INPUT89=1, the same
+  course). Then the ending in the harness from the real win (g106win /
+  g106roll: Triforce room, 16 scenes, the roll). Bot changes (harness only):
+  GD7106 (a shooting spot 40-88 px in line, inside the pit margin, by the
+  BFS), GP4A106 (phase 4 with the torches lit: ai 18 warps like 13, ai 17
+  is hit in its delay 40..71 window -- Ganon state 17's ignore_projectile
+  rule), GPATHM106 / GSAFEM106 / GLAMPX106 (pit margins; the lamp spot moved
+  6 px inward -- the probe stays on the torch), GPULL106. The harness's first
+  A after the item menu does not shoot (H.press quirk; the bot presses
+  again); the real app's first press shoots.
+- Checked against the ROM / zelda3: the knockback into the pits is the
+  cartridge's (Sprite_AttemptDamageToLinkPlusRecoil: 19 frames, speed 24,
+  z 12; LinkState_Recoil runs the pit test on landing) -- r106's falls were
+  all recoils ending over the 16 px pit ring (x 280-295 / 472-487, y 40-55
+  / 216-231 in phase 4); a fall goes to room 0x10 and SpritePrep_Ganon
+  starts the fight over on return (cartridge and port). No port change.
+- [x] 106.4 **Port: an opened rock pile stays open (new `Pile106.lua`,
+  EXTRA `pile106`).** GBA SmashRockPile_fromLift 0x0808CB08: after
+  Overworld_RevealSecret (0x0813386C, kTileBelow at 0x0822C824 = map16 * 4;
+  entry 2 = 0xFFFF for secrets 0x84 / 0x85) `cmp r1, #-1` ->
+  save_ow_event_info (0x02002280) [area] |= 0x20, sound 0x7B. The area's
+  event overlay (pointer table 0x153C04) redraws the opened stairs on every
+  load. The port kept the opened pile in the map patch only: after a reload
+  the Bonk Fairy cave was shut (E113 did nothing from ck_r106_dw6b). Now the
+  smash sets progress.owEvents[area] |= 0x20 (saved) and the area's overlay
+  -- run at import by a Thumb evaluator with calls / sp slots / ALU ops
+  (the pile areas call the helper 0x0808F678 with the position in r0),
+  checked against map16 0x918..0x91B at the secret's cell (14 areas incl.
+  0x2B / 0x6B) -- is laid when the area loads. Verified: dash -> event 6B=20
+  -> new process from ck_r106_pile1 -> overlay applied -> E113 enters
+  (shots/pod49_pile_reload.png). OURS: sound 0x7B not played.
+- [x] 106.5 **Room 0x11E's doubled fairies: not a port bug.** A real entry
+  (E61) lists 4 fairy drops; 8 appear only when a checkpoint saved inside
+  the room is loaded (the checkpoint's drops plus the room's spawn) --
+  harness artefact; room 0x126 shows the same from in-room checkpoints.
+- [x] 106.6 **Port: the staff roll's background (new `Roll106.lua`, EXTRA
+  `roll106`).** Credits_LoadCoolBackground 0x080B82B4: themes 0x21 / 0x3B
+  (0x080B82C4 / CC), sprite set 0x2D, area 0x5B (0x080B82E8), the BG
+  palette set kOverworldBgPalettes (literal 0x0814C8E8 + 0x5B), aux2 hi 3
+  (0x080B8306); Overworld_LoadOverlays2 picks overlay 0x96 past the escape
+  (`movs r4, #0x96` 0x08073090) = the BG2 map table's entry 0x96;
+  EndSequence_32's BG scroll -0x48 / 0x90 (0x080B8B8E / 96). The roll now
+  draws that map (sheets of themes 33 / 59, area 0x5B's palette with aux2 3,
+  black backdrop) under the text (shots/pod49_end104_roll_18000.png).
+  OURS (zelda3 rules, the GBA's not traced): the fixed-colour fade-in
+  (31/31/31 subtracted, red, green, blue, a step every 16 frames), the drift
+  (+1 every 4 frames) without the HDMA's parallax bands; the colours are the
+  port's area-palette composition (not compared with a GBA frame).
+- [ ] Not done: the ending's scene sprites (Credits_PrepAndLoadSprites and
+  the 16 draw routines), the polyhedral Triforce (Ending27's triangles stay),
+  the roll's parallax bands / GBA fade; r102's 102.7 list (not started).
+
+Tests: new `zelda_alttp_r106_test` (EXTRA order, install guards, no number
+tables, cacheVersion >= 92; Pile106's refusal, runThumb with a call / stack
+slot / ALU / ROM halfword on a synthetic ROM, opensEvent, the overlay on a
+fake game, the install wrapper; the sick kid's touch with / without a
+bottle / without a touch; Roll106's refusal, fade, drift, phases; with the
+ROM: event bit 0x20, kTileBelow entry 2, 0x2B / 0x6B overlays, themes 33 /
+59, area 0x5B, aux2 3, overlay 0x96, scroll 0x90 / -0x48).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r106_test.lua
+
+## Round 107 (2026-11-28, story): the ending's scene sprites, the polyhedral Triforce, the roll's parallax bands and the GBA fade
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r107/` (the r106 kit with r107
+paths; `py107/` = tdis.py / blto.py plus f107.py / f2.py / f3.py / dmd107.py
+(the by-value table hunts, dev time only); `harness/tok107.lua` = END107_<f>
+(the ending from the opened Ganon door with shots: the Triforce room every 90
+frames, each scene at R 0x100 / dur - 48, the roll every 1000 frames, brighten /
+stop / disperse / theend / hang; END107 / ROWS107 lines); ow52.lua routes
+10[1234567] tokens; realo.sh's default LEGS now include tok105..107;
+`g107a.sh` (the r106 j1 winning Ganon course from ck_r106_in00c, `@r107_won`
+= ck_r106_r107_won, then the ending); `lua/ext107.lua` / `exit189.lua` (plain-Lua
+extract probes). **cacheVersion 92 -> 93** (harness store REIMPORT=1 and the
+real app re-imported).
+
+- [x] 107.1 **Port: the ending scenes' sprites (new `Credits107.lua`, EXTRA
+  `credits107`).** Credits_PrepAndLoadSprites (GBA 0x080B9454): per-scene x / y
+  lists through `ldr =0x08170DEC` / `=0x08170E84` (16 pointers each) and the
+  count - 1 table `=0x08170F1C`; x = (swap16(area << 1) & 0xF00) + px, y =
+  (swap16(area >> 2) & 0xE00) + py outdoors, the room's cell indoors; sprite set
+  / palette kEnding_SpritePack / SpritePal (literals 0x080B8250 / 58).
+  Credits_SpriteDraw_Single: kEndSequence_Dmds (32 pointers, literal 0x080BD8BC)
+  to GBA 8-byte draw records. Every per-scene table (Case0..Case15,
+  Ending_Func2's delay / frame tables -- the GBA frame table differs from the
+  SNES after entry 16 --, the birds' accelerations / turn points, the
+  sparkles' delays, the squirrels' speeds, Link's DMA indices, Case15's delays
+  (GBA 0x10 where the SNES has 10)) is read through its literal pool (54
+  pools checked). Scene 15's sparkle spot is frame & 3 (GBA 0x080BAC66; the
+  SNES read a code table). The scene logic is zelda3's (the GBA's mirrors it,
+  checked for Ending_Func2). Seen in the harness and the real app: the king,
+  Zelda and the soldiers (0), the priest and Zelda (1), Sahasrahla and the
+  kids (2), the vultures (3), the bully and friend with sparkles (4), the uncle
+  (5), the witch's assistant (7), the flute boy (9), the bug-catching kid and
+  the chickens / bee (12), the old man on the bridge (13), the thief (14), Link
+  walking from the pedestal with the squirrels (15).
+  OURS: sprites the cartridge runs through their AI
+  (PreexistingSpriteDraw / ActivateAndRunSprite) are drawn only when the port
+  has a drawing for the type, still (King Zora 0x52, the witch 0x36, the
+  lumberjacks 0x2C, the fairy queen 0x72 / fairies 0xE3, the smiths 0x1A, the
+  sword 0x62, the scene-9 animals 0x9F / 0xA0 are not drawn; the smiths'
+  sparks need their AI); Link's sword / shield chars in scene 5; all sprites
+  drawn over both BG layers.
+- [x] 107.2 **Port: the polyhedral Triforce (new `Poly107.lua`, EXTRA
+  `poly107`).** The GBA keeps the polyhedral thread in software: model record
+  kPolyConfigs (`ldr =0x081806A8`; the Triforce prism has x +-46, the SNES +-40),
+  kPolySinCos (`=0x081804E8`), the rotation 0x0812541C / 0x081255B0 (products >>
+  6, f2 summed then >> 8), SWI 6 division 0x08125904, x = f0 + 32 + 1, faces
+  drawn when the cross product > 0 (0x081259B8; bit 0x80 two-sided), shade
+  ((cross << (config1 >> 13) + 1) & 0xFFFF) >> 8 clamped 1..7, 4bpp patterns
+  0x08180628, palette `=0x0818072E` (OBJ row 5), the bitmap as two 64 x 32 OBJs at
+  (x - 8, y - 0x30) (0x08126420), the third h-flipped. The Triforce room
+  (TriforceRoom_HandlePoly steps via 0x08180958, init 0x08125F14): config1
+  0xFFFF -> - 0x248 a frame -> step 1 (a + 0xDB, b + 0x16D) -> after the text
+  step 2 (config1 + 0x100 to 0x8000, then a + 0x1B6 / b + 0x2DB until aligned:
+  a = b = 0, sound 0x0F, colour 7 white 6 frames) -> subsub 11: Link walks up
+  only now (Ending27's approach is held until then). The three triangles
+  (tables 0x08180900..0x08180940: start, speeds, accelerations, contraction,
+  finals, the last y after triforce_ctr). The room's view is shifted by the
+  OBJ offsets (cam 8 / 0x30; Ending27 had 0 / 96 and showed Link above the
+  Triforce). The roll (Credits_InitializePolyhedral / AnimateTheTriangles):
+  config1 0, a + 0x92, b + 0x1B6, the dispersal's push (0x08180950 / 53, 80
+  frames). Ending27 / Ending104 ask `polyDraw` before their flat triangles.
+  OURS: the scanline fill is the SNES rule (the GBA's 0x08125A10 not compared
+  pixel by pixel); the room cam is inferred from the OBJ offsets.
+- [x] 107.3 **Port: the roll's parallax bands and the GBA fade (new
+  `Roll107.lua`, EXTRA `roll107`).** The SNES HDMA is an HBlank handler on the
+  GBA (0x08068B7C, mode 4): at VCOUNT 0x23 / 0x2D / 0x37 / 0x41 / 0x50 BG3HOFS
+  = 0xB74 (H/2 + H) / H / 0xB76 (its half) / 0xB78 (H/2) / H (compares and
+  literals read); H + 1 every 4th frame of the roll. The fade is not the
+  SNES fixed colour: every 8th frame (0x080B8CA0) BG row 5 (0x50..0x5F) steps
+  toward the loaded colours -- black while the 0x40 counter runs, then red,
+  green, blue + 1 a step, 0x1F steps each (shown = min(loaded, level);
+  darken blend). EndSequence_32 zero-fills BG row 2 of the loaded palette
+  (CpuSet 0x02000840 / 0x01000010): overlay 0x96's top band (row 2) stays
+  black (Roll106 showed it olive). Roll106's SNES fade / single-scroll drift
+  are replaced.
+- [x] 107.4 **Pile smash sound** (Pile106.afterSmash): sound 0x7B
+  (Sfx.start) after the event bit, as SmashRockPile_fromLift.
+- [x] 107.5 **r102 102.7: the guard body's 0x40 piece** (Sprites.drawGuard,
+  0x41-0x45): drawn with flags & 0xF1 | 2 as Guard_AnimateBody (it was
+  skipped).
+- [x] 107.6 **Checks.** Harness (g107e, REIMPORT=1) from ck_r106_r107_won (the
+  r106 real-input win replayed from ck_r106_in00c, HPFLOOR 0): Triforce room
+  (triangles zoom in, spread, contract to the Triforce at ~frame 2790, Link
+  under it), 16 scenes with sprites, brighten, roll 16589..29124, stop,
+  disperse, theend, hang. Real app (real107: 1280 x 720, CKWAIT=0, INPUT89=1)
+  the same course to hang. Shots: `shots/g107e_e107_*.png`,
+  `real/shots/real107_e107_*_win.png`, montages `out/mont_room_c.png`,
+  `out/mont_scenes_a.png` / `_b.png`, `out/mont_roll_e.png`,
+  `out/mont_real107.png`.
+- [ ] Not done: the AI-driven credit sprites above; the BG1 overlays
+  (mist, the waterfall's front); the GBA's own palette path for the roll's
+  other rows (none in overlay 0x96); the widescreen roll shows credit lines
+  under the 160-line screen; r102's 102.7 rest (boss poof, bat crash BG axis,
+  module 0x18's windows, the location menu, the Hurricane Spin, 0x9B's double
+  toggle, the 0x8B chest, ancilla 0x43's crystal, TerminateSelectInteractives,
+  the projectile poof, the repulse spark, the bush guard's ignore_projectile,
+  the crystal maiden in the credits).
+
+Tests: new `zelda_alttp_r107_test` (EXTRA order, install guards, no number
+tables, cacheVersion >= 93, the polyDraw / sound / guard-piece hooks;
+refusals; Poly107 projection / raster / shade / the room's steps on a
+synthetic model; Credits107 movement and positions; Roll107 bands and fade
+levels; with the ROM: the scene tables, the prism, the full room sequence to
+alignment and the final triangle spots, the band lines, the fade constants,
+the black row 2). All 115 zelda_alttp tests pass.
+
+    python tools/run_lua_check.py tests/zelda_alttp_r107_test.lua
+
+## Round 108 (2026-11-28, story): the staff roll's rows on the GBA screen, the credit scenes' own sprites, the repulse spark
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r108/` (the r107 kit with r108
+paths; `py108/td.py` = a Thumb disassembler that steps over data halfwords
+(capstone stopped at the first one); `harness/tok108.lua` = END108_<f> (END107
+plus roll shots every 200 scroll steps `e108_rs_*`), dev-only SKIP108=1 (straight
+to the roll) / SCENE108=<k> (straight to scene k, shots every 0x40 frames),
+SPARK108 (a repulse spark beside Link, a shot a frame), WIDE108_ON / _OFF (the
+real host's WIDESCREEN option), ZOOM108_<n>; t.sh / realo.sh default LEGS include
+tok108; `mont.py` montages). **cacheVersion 93 -> 94** (harness store REIMPORT=1
+and the real app re-imported, `real/reimport.sh`).
+
+- [x] 108.1 **Bug: the staff roll's lines under the 160-line screen (new
+  `Roll108.lua`, EXTRA `roll108`).** Ending104 drew credit line i at y = 8i -
+  scroll + 160 and Ending27 stopped the roll at count * 8, so the roll ended
+  with its last line (TOTAL LIVES USED, two rows) half under the screen, below
+  the cool background, in every display mode (r107 saw it in the widescreen
+  window). The GBA: the text is BG0 (VBlank default path 0x08068978: BG0VOFS =
+  +0x95A, the scroll Credits_FadeColorAndBeginAnimating moves every 4th frame);
+  Credits_AddNextAttribution (0x080BB340) writes line R = scroll >> 3 at the row
+  address +0xA02 (EndSequence_32: 0x6800, + 0x20 a line) and turns it into a GBA
+  map offset with + 0x400 (`movs r4, #0x80; lsls #3`), & 0x7FF | (& 0x800) << 1
+  (64 x 64 map at 0x06008000): line i is at BG y (8i + 256) mod 512, so it
+  enters the screen 96 steps after it is written; rows are cleared before each
+  write (also past the count), so a row shows only its last line; the roll stops
+  at count * 8 + 0xC0 (`lsls r0, r3, #3; adds r0, #0xc0` 0x080B8F2E): the last
+  line rests at y 56, the roll is 768 frames longer. Ending27 asks
+  `M.rollStop` (one anchored line); Roll108 replaces Ending104.drawRoll. Checked:
+  harness (240 x 160) and the real app at 1280 x 720 with WIDESCREEN ON (full
+  ending from the checkpoint), OFF (+ zoom level 1) and 720 x 1280 portrait
+  (roll only): no line under the picture. OURS: the scroll starts at 0 (0x95A cleared at 0x080B6D96).
+- [x] 108.2 **Port: the credit scenes' own sprites (new `Credits108.lua`, EXTRA
+  `credits108`).** A case calls the sprite's main through the sprite table
+  (0x080C33FC, `=0x08174138`): the main draws with the case's graphics and its
+  AI returns; the smithy case (0x080BA540) runs Smithy_Main (state 9, module
+  byte cleared). Drawn now: the smiths (scene 11: kSmithy_Gfx / _B hammer, the
+  hop at step 1, Smiths.lua's records; the case's spark when B == 0x0F and A ==
+  4 -> delay of slot k + 2 = 0x0F, 0x080BA66A), the lumberjacks (scene 8:
+  Lumberjacks_Draw 0x080F22AC, 11 records x graphics from `=0x081790CC`), the
+  flute boy's rabbits / birds (0x9F / 0xA0: flags & 0xBF | kFlip[D] from
+  `=0x08174B54` / `=0x08174B68`, one large OAM), King Zora (scene 6, Zora52's
+  tables), the fairy queen (scene 10, Sprites31's queen), the Master Sword in
+  the pedestal (scene 15, Grove's OAMs), Link's sword and shield in scene 5
+  (link_dma_var3 +0x1742 = 0, var4 +0x1743 = kEnding_Case5_Tab0[j], 0x080B9E94;
+  Weapon.lua's strip with the player's sword / shield). Fixed on the way:
+  Credits107 put indoor sprites of rooms 0x100.. (the smithy 0x121, the wishing
+  well) in the wrong 512 row (room / 16 % 16); Credits107 passes the slot / OAM
+  flags to drawActor and asks `linkWeapon` (anchored edits). OURS: the witch
+  (0x36, Witch_Draw 0x080D17F4 not ported), the fairies (0xE3), the Zora
+  splashes (0x55) are still not drawn; the smiths' shadow; the BG1 overlays
+  (mist, the waterfall's front) and the crystal maiden in the credits (not
+  started).
+- [x] 108.3 **r102 102.7: the repulse spark drawn (new `Spark108.lua`, EXTRA
+  `spark108`).** game.spark84 (Shield84 / Fire85 / Troop102) now starts the
+  GBA's spark (0x080BEDD0): delay (+0x15F3) down each frame, the timer (+0x15F0) - 1
+  when it turns negative (two frames a step, 5 .. 0); timer > 2 one 8 x 8 OAM char
+  0x32 (0x30 above 8), else four flipped OAMs at x / y +- 4 with
+  kRepulseSpark_Chars[timer] (`=0x081717BC`), flags by floor (`=0x081717B8`),
+  flips (`=0x081717BF`); off when x > 0xF7 / y > 0xEF. Drawn before the HUD.
+  OURS: the sword's own spark at Link (0x080C43DC, the clink on an
+  invulnerable sprite) is not started by the port.
+- [x] 108.4 **Checks.** Harness g108a (REIMPORT=1, CKWAIT=0, INPUT89=1) from
+  ck_r106_r107_won with real input: Triforce room, 16 scenes (sprites above),
+  brighten, roll 16589..29875 (count * 8 + 0xC0 steps), stop, disperse, theend,
+  hang. Real app real108 (1280 x 720, WIDESCREEN ON) the same course to hang,
+  CK PASS; real108n (WIDESCREEN OFF, zoom 1) and real108p (720 x 1280 portrait),
+  both the roll only (dev SKIP108 from the same checkpoint). Shots:
+  `shots/g108a_e108_*.png`, `real/shots/real108_e108_*_win.png`,
+  `real/shots/real108n_*_win.png`, `real/shots/real108p_*_win.png`, montages `out/mont_g108a_roll.png`,
+  `out/mont_g108a_scenes.png`, `out/mont_d108c.png` (smiths / queen / sword),
+  `out/mont_d108d.png` (scene 5's sword / shield), `out/mont_spark108.png`.
+- [ ] Not done: the witch / fairies / Zora splashes in the credits, the BG1
+  overlays (mist, the waterfall's front), the crystal maiden in the credits,
+  the quest history's death counts (Credits_AddNextAttribution's third loop:
+  kEnding_Digits `=0x08197978`, the rows of `=0x08197940`, per-dungeon death
+  counters the port does not keep); r102's 102.7 rest (boss poof, bat crash BG
+  axis, module 0x18's windows, the location menu, the Hurricane Spin, 0x9B's
+  double toggle, the 0x8B chest, ancilla 0x43's crystal,
+  TerminateSelectInteractives, the projectile poof, the bush guard's
+  ignore_projectile).
+
+Tests: new `zelda_alttp_r108_test` (EXTRA order, install guards, no number
+tables, cacheVersion >= 94, the rollStop / slot / linkWeapon / room-row hooks;
+refusals; Roll108 rows / entry / stop / one line a row / nothing under the
+screen; the smiths' hammer; Spark108's clock and OAMs; with the ROM: the row
+address and map offset, the stop, the lumberjacks' records, the animals'
+flips, the spark rule, scene 5's DMA vars, the spark's numbers);
+`zelda_alttp_r27b_f_test` now expects the GBA's stop (count * 8 + 0xC0 with
+Roll108). All 118 zelda_alttp / zelda_input / zelda_widescreen tests pass.
+
+    python tools/run_lua_check.py tests/zelda_alttp_r108_test.lua
+
+## Round 109 (2026-11-28, story): the sword's clink spark, the projectile / boss poofs, the bush guards' ignore_projectile, the death counters in the quest history, the witch and fairies in the credits
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r109/` (the r108 kit with r109
+paths; `py109/td.py` Thumb disassembler, `py109/bl.py` = the callers of a routine
+(bl scan); `harness/tok109.lua`: CLINK109_<f> (real input: walk at the nearest
+fighting sprite and swing), WALKINTO109_<f> (real input: walk into it until a game
+over and its continue), ARROW109_<f>, D109ST (print the counters), dev-only aids
+DEATHS109_<list> (preset the counters to show digits), HURT109_<n> (low health),
+POOF109 (a boss poof beside Link); t.sh / realo.sh LEGS include tok109).
+**cacheVersion 94 -> 95** (harness store REIMPORT=1 and the real app re-imported,
+`real/reimport.sh`).
+
+- [x] 109.1 **r102 102.7: the sword's clink spark at Link (new `Clink109.lua`,
+  EXTRA `clink109`).** Link_PlaceWeaponTink (0x080C43DC): only when the repulse
+  timer +0x15F0 is 0: timer 5, x = link_x_lo + player_oam_x_offset (+0x16C4 /
+  +0x16F7), y = link_y_lo + player_oam_y_offset (+0x16C0 / +0x16F6; the sword
+  pose writes them at 0x0809D3BA / 0x0809D3C6 = combat.swordOamX / Y by
+  playerOamOffs[facing / 2 * 40 + yt] + rt), floor = Link's, sound 0x71. Callers
+  (bl scan): Guard_ParrySwordAttacks 0x080C3A98 and getting_out 0x080C54A2 /
+  0x080C55A8. getting_out (0x080C555C / 0x080C4BD4) pushes Link back (speed 4,
+  set_when_damaging_enemies 16) only while that timer is 0 but tinks every call:
+  the port's Actors:tinkLink / Guard.parry now start Spark108's spark there (the
+  parry's 0x71 played; the tink's first 0x71 stays Sfx.lua's). Checked: harness
+  c109a and real app real109c from ck_r38_hall (a castle guard parries, the spark
+  at Link's sword, `real/shots/real109c_clink109_01_win.png`, `out/mont_clink109.png`).
+- [x] 109.2 **r102 102.7: the projectile poof and the boss poof (new
+  `Poof109.lua`, EXTRA `poof109`, no ROM reads).** A blocked / broken enemy
+  arrow or javelin (0x1B in state 6) now draws SpriteDeath_DrawPoof over its
+  ricochet (Effects' kPerishOverlay, i = ((delay & 0x1C) ^ 0x1C) + 3 down, small
+  sprite -4). SpawnBossPoof (0x08100840: sprite 0xCE A 1 at x + 16, y + 40, delay
+  0x2F): Phantom Ganon's two poofs (Ganon100, anchored edit) are Blind's poof
+  (kBlind_Gfx0[delay >> 3], kBlindPoof_Dmd) instead of the death puff. OURS: drawn
+  above the room's sprites; the type's name-table bit (flags3[0xCE] & 1) is left
+  out of the XOR so the poof's page-1 chars stay page 1 (with it the chars fell on
+  Link's DMA page and nothing showed -- ThievesTown's own Blind poof uses the XOR
+  and may have the same blank; not checked this round). Harness POOF109 (dev) from
+  ck_r38_hall: `out/mont_poof109d.png`. The arrow poof was not met with real
+  input this round (no archer checkpoint run).
+- [x] 109.3 **r102 102.7: the bush guards ignore projectiles (anchored edits
+  `Troop102.lua`, `Items.lua`).** 0x47 / 0x49: sprite_ignore_projectile (+0x1172)
+  = 1 every frame (0x080E417C), 0 in state 2 (0x080E3F70); Link's arrows
+  (G:arrowFrame) now pass a sprite with `ignoreProjectile` -- they no longer
+  stick in a hidden / rising / sinking bush guard.
+- [x] 109.4 **The death counters, saved, and the quest history's digits (new
+  `Deaths109.lua`, EXTRA `deaths109`).** 16 halfwords at 0x020023CE (traced):
+  0..13 per dungeon (cur_palace_index_x2 / 2), 14 the counter (0x020023EA), 15
+  the total (0x020023EC, 0xFFFF until the game is beaten). A death (game-over
+  save / continue step 0x080B1388): counter + 1 (cap 999) while the total is
+  0xFFFF; a fairy revival does not count. SaveDeathCount (0x08075AB4): entry =
+  counter, counter cleared unless palace 8 -- called (bl scan) by PrepDungeonExit
+  (pendant receipt 0x080CE8C0, crystal maiden, Agahnim, RoomTag_Agahnim) and Zelda
+  (0x080F4312 rescue, 0x080F43B4 sanctuary); the port calls it on a new prize and
+  on progress.zelda 0 -> 1 / 1 -> 2. The ending (0x080B8B08): entry 4 = 0, entry
+  13 += counter, total = 13 + 12..0 (cap 999 after each add), at
+  Ending27.startTriforce. Credits_AddNextAttribution's third loop (English
+  case): counter +0x2C36 from 0; odd, or the next line's pointer == kRows[i / 2]
+  (=0x08197940) -> hundreds / tens / ones of entry kTab[i / 2] / 2 (=0x081717A4)
+  from kEnding_Digits (=0x08197978, + 10 for the lower row) at column 0x19 (28
+  digit rows: lines 326/327 .. 390/391, the total beside TOTAL LIVES USED). Stored
+  in progress.deaths109 (a 16-entry array, saved with the file). Checked: harness
+  c109c, real input from ck_r38_hall: HURT109_1 (dev) then walking into a guard ->
+  game over -> continue: counter 1 (`D109` line); the roll with preset counters
+  (DEATHS109 dev, SKIP108) in the harness (g109a, `shots/pod49_e108_rs_2900.png`,
+  `_3100`, `_stop`: CASTLE DUNGEON 001 .. TOTAL LIVES USED 091) and the real app
+  1280 x 720 WIDESCREEN ON (`real/shots/real109_e108_rs_2900_win.png`,
+  `real109_e108_stop_win.png`), CK PASS to hang. OURS: SaveDeathCount at Agahnim /
+  RoomTag_Agahnim not called (same sums); a save made before r109 starts at zero.
+- [x] 109.5 **Credits: the witch and the fairies (new `Credits109.lua`, EXTRA
+  `credits109`, no ROM reads).** Witch_Draw (0x080D17F4: kWitch records +
+  graphics * 16, `=0x08174AAC`) is Items27's witchA / B / C tables: the credits'
+  witch (scene 7) is drawn with them at the case's graphics; the fairies (0xE3,
+  scene 10) with the absorbable's single draw at graphics & 1. Not checked in a
+  shot this round.
+- [ ] Not done: the Hurricane Spin (needs the Four Swords flag: never met in a
+  normal game); the sword's WALL clink ancilla (0x0809D1CA: AncillaAdd 0x080ABC3C(1,
+  0x1B) at the swing's end when +0x16FA & 9 -- seen every swing into a wall, the
+  next most visible gap); bat crash BG axis, module 0x18's windows, 0x9B's double
+  toggle, the 0x8B SE chest run, ancilla 0x43's crystal, TerminateSelectInteractives;
+  the Zora splashes (0x55), the smiths' shadow, mist / waterfall overlays, the
+  crystal maiden in the credits; whether ThievesTown's Blind poof is blank (the
+  N-bit XOR above). (The location menu was already Death104's, r104.)
+
+Tests: new `zelda_alttp_r109_test` (EXTRA order, install guards, no number
+tables, cacheVersion >= 95, the Ganon100 / Troop102 / Items hooks; refusals, the
+bl decoder; the clink's one-at-a-time rule; the poof OAMs / small offset / boss
+poof clock; the digit-line rule, death / SaveDeathCount / palace 8 / cap / ending
+sum / frozen total, the digit words; with the ROM: start 5 / sound 0x71, the 16
+halfwords, cap, kept palace, column, 14 history entries, 28 digit rows). All
+zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests109b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r109_test.lua
+
+## Round 110 (2026-11-28, story): the held sword taps the wall, the crystal maiden's polyhedral crystal, the smiths' shadow and the Zora splashes in the credits
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r110/` (the r109 kit with r110
+paths; `py109/lituse.py` = the code that loads a given literal, `py109/anctab.py` =
+pointer-table scan (found the ancilla table 0x081717C4); `lua/w110.lua` / `x110.lua`
+/ `c6.lua` / `ctypes.lua` = plain-Lua extract probes; `harness/tok110.lua`:
+WALL110_<dir>_<f> (real input: walk <dir> until blocked, swing, hold B and keep
+pushing; shots without an extra frame so B stays held), CRYS110_<f> (DEV AID: the
+crystal handed to Link in the boss room, skipping the fight), ST110 (counters);
+ow52.lua routes 1[01]x tokens; t.sh / realo.sh LEGS include tok110). **cacheVersion
+95 -> 96** (harness store REIMPORT=1 and the real app re-imported, `real/reimport.sh`).
+
+- [x] 110.1 **Port: the held sword's wall tap (new `Wall110.lua`, EXTRA `wall110`;
+  anchored edits `Doors.lua`, `Escape.lua`, `OwSword.lua`).** r109's "wall clink at
+  0x0809D1CA" is not on every swing: it is Player_Sword_SpinAttackJerks_HoldDown
+  (0x0809D0EC). With B held, when bitmask_of_dragstate (+0x16FA) & 0x80 is clear
+  and & 9 set (0x0809D14E), the jerk frames 10..12 run even with
+  set_when_damaging_enemies 0 (no spin charge); at each wrap (`cmp r2, #0xd`
+  0x0809D1A6), with a sword and dragstate & 9: AncillaAdd(0x1B) (0x080ABC3C: stage
+  +0xE29 = 5, timer 1, x / y = Link + s8 tables `=0x0816E0B0` / `=0x0816E0AC`
+  [facing / 2]), sound 0x71 (9 when dragstate & 8), TileDetect_MainHandler(1)
+  (outdoors OwSword.cut at the tip). Without the wall the charge path (0x0809D228)
+  puts button_b_frames back to 9 (the port's held loop now does too). Ancilla 0x1B
+  (table 0x081717C4 entry 0x1A = 0x0811C105): timer - 1, negative -> stage + 1, at 8
+  (`cmp r0, #8`) gone: drawn stages 5, 6, 6, 7, 7; 0x0811C17C draws 4 entries of
+  stage * 4 from the char / flags / y / x tables (`=0x0817F842` / `=0x0817F862` /
+  `=0x0817F882` / `=0x0817F8A2`), flags & 0xCF | the floor priority (`=0x081718D4`).
+  The dragstate (HandlePushingBonkingSnaps_Y / _X, 0x080957E8..): blocked squarely
+  (both corners / the middle / on the grid) and facing the way moved -> at once while
+  the sword is out (+0x16EA), else after the push timer +0x1803 (32): |= +0x179F
+  (1), << 3 (0x08095A6A) when tiledetect +0x1784 & 0x20 -- the middle probe on a tile
+  whose handler ORs probe << 4 (0x080A0974: attributes 0xF0-0xFF, walked from both
+  handler tables 0x0816832C / 0x0816872C at import) -> the hollow tap; a free pass on
+  floor 0 clears bits 9 (0xF6), no direction clears the byte (0x08098252).
+  Checked: harness w110g and the real app (1280 x 720) from ck_r38_hall, real input
+  (walk left into the alcove, swing, hold B + left): dragstate 1 from the swing,
+  a tap every 12 frames (11 / 12 taps in 150 frames), sound 0x71 each, spark stages
+  5, 6, 6, 7, 7, charge held at 1 (`out/mont_wall110.png`,
+  `real/shots/real110w_wall110_1_win.png`). OURS: one wall spark at a time; drawn
+  under the HUD over the sprites; the indoor TileDetect_MainHandler(1) not run; the
+  +0x1784 bit from the pass's own middle probe (the GBA re-runs the detection after
+  the snap); stage 6's char 0x79 is drawn from the port's OBJ sheet and looks like a
+  blade piece (not compared with the cartridge's VRAM). Seen: Link's sword is not
+  drawn in the jerk pose (frames 10-12) -- pre-existing, not changed here.
+- [x] 110.2 **Port: the crystal maiden's polyhedral crystal (new `Crystal110.lua`,
+  EXTRA `crystal110`; anchored edit `Ending27.lua`).** CrystalCutscene_Initialize
+  (0x081271C8) -> 0x081272B0: config1 0x9C00, model (+0x1B0C) 0 = Poly107's
+  octahedron, a 0x1000, base 0x20; kCrystalMaiden_Pal (`=0x0818096C`) to BG row 7;
+  BLDCNT `=0x3048` (BG3 over OBJ / backdrop), coefficients 0x0F. Sprite_AB (0x080FD6FC)
+  runs the thread every frame; CrystalMaiden_RunCutscene (0x080FDA84): b += 0xC0;
+  state 2 (0x080FD7BC): config1 -= 0x60 while > 0x5FF, sparkles while >= 0x4000,
+  then 0 and state 3 (the port had the SNES 156 - 3 a frame). Drawn with Poly107's
+  raster and the maiden's palette, added at 15/16 over her. Checked (DEV AID
+  CRYS110: the crystal given in Blind's room from ck_r65_cttblind, no fight): the
+  shaded octahedron grows for 400 frames, turns, the maiden fades in inside it, her
+  message shows (`out/mont_crys110.png`). OURS: the crystal BG's place (kCrystal_Tab0
+  / BG3 scroll) not traced -- centred on the maiden; the blend as an add of 15/16;
+  the sparkles counted only; the rising crystal is still the drawn diamond.
+- [x] 110.3 **Credits: the smiths' shadow and the Zora splashes (new
+  `Credits110.lua`, EXTRA `credits110`).** Smithy_Draw (0x080D37A0) ends in
+  SpriteDraw_Shadow (`bl 0x080C6230` at 0x080D37E6) = Sprite_DrawShadowEx(k, 10)
+  (0x080C6236): drawn at the smith's ground spot with Sprites:drawShadow. Scene 6's
+  0x55 slots (state 1, graphics 5 then 6) drawn by OwEnemies27's Zora_Draw. Checked
+  (dev SCENE108=6 / 11 from ck_r106_r107_won, harness): the two small Zoras beside
+  King Zora and the ripple before they rise (`out/mont_credits110.png`); the
+  smiths' shadow call runs (credits110Shadows counted) but NOT VISIBLE in the shot:
+  the shadow chars 0xCC / 0x68 are not on the credits' sprite pack in the port (the
+  same holds for Credits107's own shadows) -- left open.
+- [ ] Not done: the mist / waterfall BG overlays (Overworld_LoadOverlays2 0x08072F1C:
+  0x9D Lost Woods / Skull Woods, 0x97 the grove, 0x9C Death Mountain, 0x95 area 0x5B,
+  0x93 / 0x94 the special areas) -- the port draws NO overlay but the rain in normal
+  play either (the Lost Woods fog, the grove's mist, the DM clouds are missing in the
+  game too, not only the ending: the next most visible gap); the credits' shadow
+  chars; the crystal's BG place and the receipt crystal's picture; the Hurricane
+  Spin (Four Swords flag); bat crash BG axis, module 0x18's windows, 0x9B's double
+  toggle, the 0x8B SE chest, ancilla 0x43's crystal, TerminateSelectInteractives.
+
+Tests: new `zelda_alttp_r110_test` (EXTRA order, install guards, no number tables,
+cacheVersion >= 96, the Doors / Escape / OwSword / Ending27 hooks; refusals;
+Wall110's dragstate rules, the tap and its sounds, the ancilla clock 5,6,6,7,7, the
+OAMs; Crystal110's state 2 (402 frames, 245 sparkles); with the ROM: the immediates,
+the 16 hollow attributes, the smith's shadow 10, the crystal's setup and the
+rasterised octahedron). All zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests110b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r110_test.lua
+
+## Round 111 (2026-11-28, story): the overworld overlays (fog, mist, canopy, clouds, rain) from the cartridge; the jerk pose's sword and the credits' shadows checked
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r111/` (the r110 kit with r111
+paths; `doc/round111.md` lists the new tokens: `harness/tok111.lua` OV111_<dir>_<f>_<n>
+(real input, the overlay state every 8 frames, shots), OVCMP111_<name> (the same frame
+with / without the overlay), OVDUMP111, OVEND111, JERKW111_<dir>_<f>, CSHAD*111;
+`lua/x111.lua` plain-Lua extract probe; `py109/romscan111.py`; t.sh / realo.sh LEGS
+include tok111). **cacheVersion 96 -> 97** (harness store and the real app re-imported,
+`real/reimport.sh`).
+
+- [x] 111.1 **Port: the overworld overlays (new `Overlay111.lua`, EXTRA `overlay111`;
+  one anchored line in `Game.lua` after the BG2 pass: `drawOverlayBack`).** Before this
+  round the port drew no overlay but the rain. Overworld_LoadOverlays2 (0x08072F1C):
+  area > 0x7F (`cmp r2, #0x7f`): room 0x180 (`movs r0, #0xc0; lsls #1`) -> 0x97 unless
+  save_ow_event_info[0x80] (`=0x02002300`) & 0x40; room 0x181 (`=0x181`) -> 0x94; 0x189
+  (`adds #8`) -> 0x93; others none. Area & 0x3F == 0 -> 0x9D; in the Light World 0x9E
+  once [0x80] & 0x40 (tested with the same `movs r2, #0x40`). Areas 3 / 5 / 7 -> 0x95;
+  0x43 / 0x45 / 0x47 -> 0x9C; 0x70 -> 0x9C while [0x70] (`=0x020022F0`) != 0, else
+  0x9F; any other -> 0x9F while +0x165E <= 1, else 0x96. The map is the BG2 map of the
+  overlay number (0x08077D48: owBgMap 0x0814FCC0, LZ77, CpuFastSet 0x800 words to
+  0x0600E000 = BG3) over the area's own tiles and palette (BG3CNT char base 0). Drawn
+  set (`cmp r4` 0x08073196..0x080731B2): 0x97 / 0x94 / 0x93 / 0x9D / 0x9E / 0x9F at
+  BG3CNT `=0xFC40` (priority 0: over Link, BG1 and BG2) with BLDCNT `=0x3648` (alpha,
+  BG3 over BG1 / BG2 / OBJ / BD); 0x95 / 0x9C at `=0xFC43` (priority 3, behind BG2),
+  BLDCNT 0x3F (no blend); 0x96 off except area 0x5B (priority | 3, blend kept).
+  BLDALPHA (+0x998 / +0x999): 0x94 8 / 8 (0x08073142); else 0x08072D8C: [0x80] & 0x40 ?
+  (Dark World +0x165C 13 / 13 : 0 / 12) : (13 / 13 : 10 / 10). Scroll
+  (Overworld_OperateCameraScroll 0x080718D4): the camera step d moves BG3 by d for
+  0x97 / 0x9D (0x08071A7C), d >> 2 for 0x95 / 0x9E (`lsrs #0x12`, the low bits << 14
+  in +0xB9E / +0xB9C, sign fix `=0x2FFF`), else d >> 1 (`lsrs #0x11`, `=0x6FFF`); then
+  every frame 0x97 / 0x9D drift +0x2000 subpixel on both axes (`movs #0x80; lsls #6`,
+  1 px / 8 frames), 0x9C: V subpixel - 0x2000 (`=0xFFFFE000`), V + 1 on the borrow,
+  H = BG2's; room 0x181: V = BG2 V | 0x100, H = BG2's. An area scroll (0x08072254)
+  keeps BG3 on BG2 (not areas 0x1B / 0x5B); a new area starts it at BG2's. The rain
+  (0x9F) is now this path too: Rain72's flash levels are +0x998 / +0x999 themselves
+  (EVA = EVB = level, 31 -> 16 / 16 at the thunder). The blend: a shader pass
+  multiplies what is under the overlay's pixels by EVB / 16, an additive pass adds
+  EVA / 16 of the overlay; priority 3: the overlay over the backdrop, then BG2 again
+  with colour 0 clear. The credits: Credits_LoadScene_Overworld runs the same choice
+  (`bl` at 0x080B8272; the special rooms through 0x08078274): scenes 4 / 13 (Death
+  Mountain) get 0x95 behind, scene 14 (Lost Woods) 0x9E; scene 15's grove has none
+  (the sword's bit is set by then; the ending never clears it), scene 6 is room 0x182
+  (no overlay). Checked (harness, real input from checkpoints, on / off shots of the
+  same frame): Lost Woods canopy (ck r59_lw_woods), Skull Woods fog (r63_dw_sw_done:
+  48,163 -> 56,171 in 64 frames), the grove's mist (r43_ped_grove), Death Mountain
+  clouds behind the cliffs (r80_updm / r80_lbr), the Mire rain and its thunder flash
+  (r72_bmire1), the escape rain (r38_house_out), the Lost Woods -> area 0x10 edge;
+  credits scenes 13 / 14 (dev SCENE108 from ck_r106_r107_won). Real app 1280 x 720:
+  Skull Woods fog (WIDESCREEN off), the grove and Death Mountain (WIDESCREEN ON), scene
+  14 (`real/shots/real111f_ov111_2_win.png`, `real111g_ov111_end_win.png`,
+  `real111d_ov111_end_win.png`, `real111e_e108_sc14_120_win.png`); montages
+  `out/mont_ov_a.png`, `out/mont_ov_dm.png`, `out/mont_ov_rain.png`, `out/mont_ov_end2.png`,
+  `out/mont_tr111.png`. OURS: the blend in 8 bits; a view wider than 240 x 160 (zoom /
+  widescreen) gets the overlay only over the area; at the port's seamless edge the area
+  left keeps its overlay (clipped to it) while on the view; area 0x1B's 0x96 in
+  submodules 0x23 / 0x2C, the castle's V clamp (0x08071A46) and the overlay sound
+  (+0xA3E) not ported; the credits' overlay follows the scene scroll with the play
+  parallax (the ending's own 0x080BAEE0 keeps it in +0x950 / +0x956, not traced to the
+  registers); the Triforce room's 0x93 (Module19's blend not traced) not drawn; 0x94
+  needs room 0x181 (under the bridge), which the port does not follow; the 0x9C map
+  over the Dark World mountain's tiles is a repeated texture (not compared with the
+  cartridge's screen).
+- [x] 111.2 **r110's "the sword is not drawn in the jerk pose" checked: it is drawn.**
+  Weapon.pieces gives the sword for yt 3 (swordSel j 0 / 1 / 6 / 7 / 9 / 10, OAM
+  words at priority 2 like Link's body), and against a statue in the Eastern Palace
+  (r52_ep_in, real input: walk up, left until blocked, swing, hold B + left) the blade
+  shows in every jerk frame (`out/mont_jerk111_open.png`). r110's case was Link in the
+  hall's south doorway alcove (r38_hall): the blade at (-12, 15) / (-16, 13) lies under
+  the door frame, which is the room's high-priority map (GBA BG3, priority 1) over OBJ
+  priority 2 -- the cartridge's layering (Layers.lua), so nothing changed.
+- [x] 111.3 **r110's "the credits' shadows show nothing" checked: they are drawn.** The
+  smiths' shadow (Credits110) and Credits107's shadows use char 0xCC from the misc
+  sheet (sheet 1 outdoors, 10 for the smithy) or 0x68 from sheet 0, all with pixels
+  (16 of 32 bytes set, colour 13 of sprite palette 4 = 0x14A5); pixel dumps and on / off
+  shots of the same frame differ exactly under the smiths' and the bug-catching kid's
+  feet (`out/mont_shad_cmp11.png`). The shadow's colour equals the sprites' outline, so
+  in a small shot it reads as part of the feet. Nothing changed.
+- [ ] Not done: the Triforce room's 0x93 overlay; the ending's overlay registers
+  (+0x950 / +0x956); area 0x1B's overlay cases; the overlay ambient sound (+0xA3E); the
+  crystal's BG place and the receipt crystal's picture; the Hurricane Spin (Four
+  Swords flag); bat crash BG axis, module 0x18's windows, 0x9B's double toggle, the 0x8B
+  SE chest, ancilla 0x43's crystal, TerminateSelectInteractives.
+
+Tests: new `zelda_alttp_r111_test` (EXTRA order, install guard, no number tables,
+cacheVersion >= 97, the Game.lua hook's place; the refusal; the choice by area / room /
+events / progress, the modes / blends, the half / quarter parallax both ways, the fog
+drift, the 0x9C borrow, the waterfall room, the ending hooks; with the ROM: the lists,
+priorities, drift, rooms, the drawn set). All 121 zelda_alttp / zelda_input / zelda_widescreen tests pass (each file's last
+line `N checks, 0 failures`, `out/alltests111.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r111_test.lua
+
+## Round 112 (2026-11-28, story): the Triforce room's own picture, the credits' overlay registers, the castle's V clamp, the maiden crystal's place, ancillae ended on a quarter crossing
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r112/` (the r111 kit with r112
+paths; `doc/round112.md` lists the new tokens: `harness/tok112.lua` TRIMAP112 (the GBA
+Triforce room maps vs the old picture), TRICAM112, CRED112 (credits overlay trace),
+CRYST112, OV112, AREA112, TERM112_<dir>_<pre>_<f> (real input: walk, pick the bombs in
+the menu, lay one, walk on), DEVTERM112_<dir> (dev aid); `spot112.sh` one shot per
+checkpoint; `py109/ldrsite.py` = the code loading a given literal, `a510.py`, `a3e.py`;
+`lua/x112.lua`, `tri112.lua`, `snd112.lua`; t.sh / realo.sh LEGS include tok112).
+**cacheVersion 97 -> 98** (harness store REIMPORT=1 and the real app re-imported,
+`real/reimport.sh`).
+
+- [x] 112.1 **The Triforce room drawn from the cartridge's own maps (new `Tri112.lua`,
+  EXTRA `tri112`).** r111's "0x93 for room 0x189" is never drawn: Module19 loads three
+  32 x 32 LZ77 maps of its own (`svc #0x12` 0x08135B8C, calls 0x0806B4CC / 0x0806B59A /
+  0x0806B5A2): `=0x083C2270` to 0x0600A000 (BG1, BG1CNT `=0xF441` priority 1 as module 0x18
+  left it, 0x0806B38C / 0x08076C5C), `=0x083C1EF8` to 0x0600C000 (BG2, `=0xF842`, 0x08076C64),
+  `=0x083C20E4` to 0x0600E000 (BG3, `=0xFC41` at 0x0806B5DC); BLDCNT `=0x3C42` (0x0806B5E4:
+  alpha, BG1 the only first target), BLDALPHA 12 / 12 (`movs r1, #0xc` 0x0806B5EC), BG1 /
+  BG2 scroll (8, 0x30) (0x0806B5FA / 0x0806B608), all three BGs scrolled together (the
+  module-0x19 branch of the VBlank copy, 0x08068850) = the port's camera (8, 48). Each map
+  goes to the BG whose screen base is its VRAM destination (read at import). Drawn: the
+  backdrop, BG2 (floor, green drapes), BG3 (the dais and the carpet), BG1 (the curtains'
+  light) blended 12/16 + 12/16; Link over them. Before: overworld screen 0x88's maps with
+  Module19's tiles (a wrong picture: a blue lattice floor, a garbage wall) and BG1 added.
+  Checked: harness from ck_r106_r107_won with real input (END108: walk up, A through the
+  messages), `out/mont_tri112.png` (before / after), the three maps and the composite
+  `shots/tri112_gba_all.png`; real app 1280 x 720 WIDESCREEN ON
+  `real/shots/real112t_e108_room_0540_win.png`. OURS: Link's OBJ priority in this room not
+  traced (above the BGs, as the carpet under him requires); the blend in 8 bits.
+- [x] 112.2 **The credits' overlay registers (new `Overlay112.lua`, EXTRA `overlay112`).**
+  The VBlank copy (0x080685E0..) shows BG3 = (+0x95C, +0x95E) for the ending (module 0x1A
+  outdoors: the default branch, `=0x95C` at 0x0806899E); the ending's scroll routine
+  (0x080BAE8C, parallax 0x080BAEE0, drift / 0x9C / room 0x181 at 0x080BB048..) keeps its
+  numbers in +0x950 / +0x956 (`=0x956` at 0x080BB0BA), shown only by the DISPCNT & 4 branch
+  (0x08068626; +0x510 is the DISPCNT mirror) -- never in the credits. So a scene's overlay
+  starts at BG2's scroll (the area load 0x08130C48) and moves only by the caller's tweaks
+  (0x080B8620): R > 0x3F (`cmp r3, #0x3f`), R even, R & 3 == 2: scene room `=0x1018` (Lost
+  Woods, 0x080B86DC) V + 1 / H + 1 when BG2 moved that way this frame; `=0x1008` (Death
+  Mountain, 0x080B8750) H - 1 when BG2 moved sideways; area & 0x3F == 0x1B (0x080BB124):
+  V = 0x610. r111's play parallax / drift there are gone. Checked (dev SCENE108 from
+  ck_r106_r107_won, harness and real app): scene 14's canopy moves at half the camera's
+  rate (CRED112: BG2 463,362 -> 623,522, overlay 463,362 -> 543,442), scene 13's clouds H
+  3181 -> 3072 while BG2 3181 -> 2963 (`real/shots/real112c_e108_sc14_1e0_win.png`).
+- [x] 112.3 **The castle's vertical clamp (Overlay112).** Overworld_OperateCameraScroll
+  0x08071A46: after a vertical parallax step (overlay not 0x97 / 0x9D, the camera moved),
+  area & 0x3F == 0x1B (the castle 0x1B, the pyramid 0x5B): overlay V kept in [0x610 (`movs
+  #0xc2; lsls #3`), `=0x6BF` + 1]. Checked from ck_r103_pyrbase (real input, down / up): the
+  0x96 overlay's V 2132 -> 1728 on the first vertical step, then half parallax (OV112: 1 clamp).
+- [x] 112.4 **The maiden crystal's place (new `Crystal112.lua`, EXTRA `crystal112`).** The
+  crystal's 8 x 8 BG3 cells are written by 0x0806EEE0: the room looked up in the seven
+  maiden rooms (`=0x0814CB7C`, from the end), its kCrystal_Tab0 word (`=0x0814CDA0` at
+  0x0806EF1C) turned into the GBA map by 0x08080380 ((w & `=0x303F`) | (w & 0x40) << 5 |
+  (w & 0xF80) >> 1; call 0x0806EF4C), 8 columns x 2 x 4 rows; BG3 scrolls with BG1 (the
+  0x1900 branch 0x08068758, once CrystalCutscene_Initialize's DISPCNT & `=0xF9FF` turned
+  BG1 / BG2 off). Every maiden room: the quadrant's (96, 96) -- r110 had the model centre
+  on the maiden (one pixel left, four low). Checked: CRYS110 (DEV AID, as r110) from
+  ck_r65_cttblind, harness and real app (room 0xAC: maiden 376,380, cell 352,352).
+  Open: the room's BG1 / BG2 switched off for the cutscene are not followed.
+- [x] 112.5 **Ancilla_TerminateSelectInteractives on a quarter crossing (new
+  `Terminate112.lua`, EXTRA `terminate112`, no ROM reads).** 0x080AB73C (from 0x0807166E,
+  the intra-room transition's 0x0807166C): every ancilla slot is emptied but type 0x3E and
+  the one Link carries (+0x1791 < 0, +0x177A == slot + 1); a Somaria block (0x2C) clears the
+  block-on-a-switch byte (`=0x03002DF4`). The port now ends game.anc's entries (bombs,
+  arrows in flight / stuck, flames, powder, Byrna, the Somaria block and its bullets) when
+  an intra-room scroll starts, a carried Somaria block kept, game.somariaSwitch cleared.
+  Checked: a bomb laid with real input in ck_r93_in8C (menu -> bombs, A), then the crossing
+  started by DEV AID DEVTERM112 (no checkpoint put Link at an open quarter edge within 120
+  frames: eight tried); the bomb is gone, term112 = 1. OURS: the boomerang / hookshot (kept
+  outside game.anc) and the routine's other clears (+0x1886, +0x1780, +0x17F0, +0x1894) not
+  mirrored.
+- [x] 112.6 **Settled by tracing, nothing changed.** 0x9B's double toggle is the cartridge's:
+  Sprite_1E_CrystalSwitch (0x0810FC0C, from the sprite table 0x08174138) toggles at F 11 -> 10
+  (`cmp r0, #0xa` 0x0810FD16) behind a per-switch latch (+0xF62): state ^= 1, submodule 0x17
+  -- two switches hit in one frame toggle twice and the peg update runs once, as in the
+  port. The bat crash's BG axis: Sprite_BatCrash writes +0xA2A (0x0810B806, values
+  `=0x0817CBB4`), which module 0x18 (0x0806B3D8) adds to BG1 / BG2 V and the sprites'
+  camera V: vertical, as the port's shakeOffset sy. The overlay ambient sound: +0xA3E is an
+  ambient id (4 = the rain, written by Overworld_LoadOverlays2 at 0x08073028 / 0x0807318E;
+  0xFF = no request; the credits write 0xFF at 0x080B8278), played by 0x0812A4F8 from the
+  table `=0x08198E88` (4 -> sound 0x28, a looping sequence) on channel 0x10 + slot when it
+  changes -- not ported (how the GBA stops it indoors was not found; 5 / 6 / 7 are other
+  loops). Area 0x1B's 0x96 in submodules 0x23 / 0x2C (0x080731C6): 0x23 is module 0x10's
+  (the main table 0x0814CA5C entry 0x10 -> 0x0814C97C; 0x23 sets +0x95E = 0x610 at 0x0806C2D8,
+  the warp to the pyramid) and 0x2C is Module19's entry (0x0806B58C) -- not ported.
+- [x] 112.7 **Spot checks (harness, real input, one shot each, 58 checkpoints: castle,
+  sewers, Kakariko, grove, Zora, EP, PoD, Swamp, Skull Woods, TT, Ice, Mire, TR, GT, Dark
+  World, Death Mountain, pyramid, Trinexx, Vitreous; `out/mont_spot112_a.png`,
+  `out/mont_spot112_b.png`, `shots/spot112_*.png`).** Nothing else visibly wrong found; the
+  Triforce room (112.1) was the one.
+- [ ] Not done: the overlay ambient sound (+0xA3E, above); area 0x1B's 0x96 in module 0x10;
+  the area-edge / widescreen overlay clipping (OURS, no GBA counterpart); module 0x18's
+  window registers; the room BGs off in the maiden cutscene; the 0x8B SE map chest (a route
+  item); the Hurricane Spin (Four Swords flag).
+
+Tests: new `zelda_alttp_r112_test` (EXTRA order, install guards, no number tables,
+cacheVersion >= 98, the Ending104 / Overlay111 / Ending27 / Game hooks; refusals; the
+credits' tweak clock and rooms, the castle clamp / test; the map word decode, the screen
+bases; the crystal cell decode and search; the quarter-crossing filter and the switch
+byte; with the ROM: the clamp range, the scene rooms in the scene table, three 32 x 32
+maps, priorities 1 / 2 / 1, blend 12 / 12, scroll (8, 48), every maiden crystal at
+(96, 96), the DISPCNT mask). All 122 zelda_alttp / zelda_input / zelda_widescreen tests
+pass (each file's last line `N checks, 0 failures`, `out/alltests112b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r112_test.lua
+
+## Round 113 (2026-11-29, story): the ambient sound (+0xA3E): the rain, the castle's muffled rain, the Dark World mountain's wind, the rumbles; the hookshot state on a quarter crossing; the maiden's room BGs off; area 0x1B's 0x96 through a warp
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r113/` (the r112 kit with r113
+paths; `doc/round113.md` lists the new tokens: `harness/tok113.lua` AMB113, AMBW113_<dir>_<f>,
+ITEM113_<slot>, USE113_<dir>_<f>, QUART113_<dir>_<f>, XHOOK113, DOORS113, PRESS113_<key>_<n>;
+`spot113.sh`; `py109/a113.py` (+0xA3E writers by function); `lua/x113.lua`; t.sh / realo.sh
+LEGS include tok113). **cacheVersion 98 -> 99** (harness store REIMPORT=1 and the real app
+re-imported, `real/reimport.sh`).
+
+- [x] 113.1 **Port: the ambient sound (new `Ambient113.lua`, EXTRA `ambient113`).** +0xA3E is a
+  state (0xFF none), not a one-shot. The VBlank (0x080685C8): not 0xFF (`cmp r1, #0xff`
+  0x080685D0) and new (+0xA44) -> +0xA44 = id, slot +0xA45 ^= 1 (`eors` 0x080685E8); every frame
+  0x0812A4F8(slot, id, 0): the sound is the low half of the u32 of the table at the literal of
+  0x0812A512 [id], sfx sub-bank 0, started on channel 0x10 + slot when the slot's owner changes
+  (0x0812C73C), marked refreshed (0x0812A5B2); the sweeper 0x0812A194 (from 0x08129E7E) stops a
+  slot not refreshed in a frame (0x0812C764, driver command 2). So the loop runs for as long as
+  the byte holds its id. Eight ids (the sounds read at import; all loops but id 0's).
+  Writers (all 51 loads of the literal 0xA3E, sorted by function): Overworld_LoadOverlays2
+  writes 4 (the rain) for overlay 0x9F (`cmp r4, #0x9f` 0x08073188, `movs r1, #4` 0x08073192)
+  and for special rooms 0x182 / 0x183 (literal -0x182 at 0x0807301C, `cmp r0, #1` 0x08073024),
+  never clears; PreOverworld (table 0x0814D6C8) sub 0 0x08073C74 (the rain while the progress
+  <= 1, else 0xFF), sub 1 0x08074370 (0xFF, then LoadOverlays2): a full overworld load = "0xFF,
+  then the rain if it rains here"; the scroll (0x08073ACC) runs LoadOverlays2 alone; the edge
+  handler clears it for area 0x2A (`cmp r0, #0x2a` 0x08071FE8); the mirror / warp's finalize
+  (0x08073644, sub-submodule 4 of 0x080747B8) writes 6 (the wind, `movs r0, #6` 0x080736B2) in
+  areas 0x43 / 0x45 / 0x47; UnderworldLoad (module 6) 0xFF (0x08070112); the dungeon's frame
+  (module 7, 0x08070782) and 0x0807094C / 0x08070BDC: while the progress <= 1, 0xFF then 3 (the
+  castle's muffled rain) when the palace index +0x9DE >= 0 and the room is not 2 / 0x12
+  (0x08070540 / 0x08070544); 5 (a rumble) by the catfish (0x080F7810; 0xFF 0x080F7864), the
+  desert statues (Sprite_57, 0x080EE238; 0xFF with sound 0x7B 0x080EE354) and the moving walls
+  (0x0807AA8E; 0xFF with 0x7B at 0x0807AC6C / 0x0807AE1A / 0x0807AFFE); the death saves it (the
+  high byte of +0x1AB8, 0x080B0C30) and clears it, the fairy's revival puts it back (0x080B160C).
+  The port now keeps that state per frame and plays the loop on a stream of its own (an
+  AlttpSynth engine, playSfx on 0x10 + slot, the options' sound volume). Checked (harness, real
+  input from checkpoints): the escape rain outside Link's house (r38_house_out: id 4, one start
+  in 140 frames), the castle hall (r38_hall: id 3), the Mire (r72_bmire1: id 4), the portal to
+  the Dark World mountain walked onto (r72_t_dmw: id 6 from the first frame in area 0x43, kept).
+  Real app 1280 x 720 (cache v99): the Mire's rain stream and the wind
+  (`real/shots/real113w_wind_win.png`). OURS / not ported: the flute boy's tune (id 7, sprite 0x2E
+  subtype 0, 0x080D21AC: the Light World flute boy is not in the port), the medallion / Link-state
+  rumbles (0x0808DE04 / 0x0808E65C, 6 at 0x0808EC8E), sprite 0xD6's rumble (0x08109034), ancilla
+  0x43's id 2 (Ganon's Tower's crystals, 0x08124CD6), module 0x15's 6 (0x0806B0D6), the tagalong's
+  6 / 0xFF (0x081183E4), the bat crash / debris 0xFF; the stream of its own (the cartridge mixes it
+  in its one driver); the sweeper's stop done in the same frame. Seen in the trace: a mirror from
+  the Dark World mountain back to the Light World does not clear the wind (no writer) -- kept so.
+- [x] 113.2 **The hookshot state on a quarter crossing (new `Terminate113.lua`, EXTRA
+  `terminate113`, no ROM reads).** r112's "the boomerang / hookshot are kept outside game.anc" was
+  wrong: Tools.lua puts both in game.anc, so Terminate112 already ends them. Missing was the rest
+  of 0x080AB73C: Link's state +0x1718 == 0x13 (`cmp r0, #0x13` 0x080AB838) -> 0 (+0x16E8 &= 0xBF,
+  +0x1705 &= 0xFE): game.hookUse now ends with the hook; and a pull that carries Link out of his
+  quarter starts the intra-room transition from the item frame (state 0x13 still runs the
+  dungeon's camera test). **A real-input quarter crossing found**: ck_r93_in8C, room 0x8C's middle
+  door (door slot 1, up, at 112,288): `GT112,440 GT92,400 GT92,330 GT112,320`, then the boomerang
+  (menu slot 2, A, hold up): the crossing starts at frame 52 (120,272) and the boomerang in flight
+  is ended (term112 = 1) -- harness and real app (`real/shots/real113t_xing113_1443_win.png`). The
+  hookshot fired down through that doorway hits its frame (gone after 6 frames), so the pull's own
+  crossing is checked by the unit test only.
+- [x] 113.3 **The crystal maiden's room BGs off (new `Maiden113.lua`, EXTRA `maiden113`).**
+  CrystalCutscene_Initialize (0x081271C8): +0x50C (the layer mirror the VBlank copies; its 0x1900
+  branch 0x08068744) & `=0xF9FF` | 0x800 (0x0812720A..0x08127214): BG1 / BG2 off, BG3 (the
+  crystal) on; nothing turns them back before the exit (the maiden's last state 0x080FDBE0 only
+  toggles BG3 and calls 0x08075804). The port now draws the backdrop, the crystal, the sprites and
+  the text from the maiden's spawn to the exit (before: the whole room). Checked: CRYS110 (DEV AID,
+  as r110) from ck_r65_cttblind (`shots/crys113_crys110_20.png`).
+- [x] 113.4 **Area 0x1B's 0x96 through a warp (new `Overlay113.lua`, EXTRA `overlay113`).**
+  LoadOverlays2 for 0x96 in area 0x1B keeps +0x9B5 (overlay on) only in submodules 0x23 / 0x2C
+  (`cmp` 0x080731D0 / 0x080731D4) = the overworld's mirror / warp sequence (0x080747B8, its table
+  0x0814D678: entry 4 0x08073644, entry 0x0A 0x08073ACC runs LoadOverlays2), BG3CNT `=0xFC43`
+  (priority 3). The port now shows it after a warp into area 0x1B until the next area. Checked:
+  the mirror from the pyramid (ck_r45_pyramid, MENU23 M) -> LW 0x1B, OV112 ov 96; on / off shots of
+  the same frame are identical there (priority 3 under the castle's opaque BG2;
+  `out/mont_ov113.png`).
+- [x] 113.5 **Settled by tracing, nothing changed.** Module 0x18's "window registers" (r100's note)
+  are BG control mirrors: state 5 (0x0806B32C) writes +0x514 = BG1CNT `=0xF441` (priority 1) and
+  +0x518 = BG3CNT `=0xFC43` (priority 3), the pyramid's normal layering (Overlay111's 0x96 mode for
+  area 0x5B, priority | 3). The overworld map closes with B, L / R / A zoom (as OwMap.lua does).
+- [x] 113.6 **Spot checks (harness, real input, 24 checkpoints not in r112's 58: King Zora, the
+  Swamp front, Skull Woods inside / its fires, the Dark World 0x58, the lake shore, Kakariko's
+  square, Turtle Rock's Quake spot, Agahnim's tower, the ice rod cave, Ganon's Tower, Ice Palace;
+  `out/mont_spot113_a.png`, `out/mont_spot113_b.png`) and the map screens (the overworld map's
+  zoom, a dungeon map; `out/mont_maps113.png`).** Nothing visibly wrong found.
+- [ ] Not done: the ambient writers listed as not ported in 113.1; the hookshot pull through a
+  doorway (the port's pull tests only open quarter edges); the area-edge / widescreen overlay
+  clipping (OURS); the 0x8B SE map chest; the Hurricane Spin (Four Swords flag).
+
+Aids: HPFLOOR 16 (the harness default; 16 hp absorbed by room 0x8C's firebar on the way to the
+door), the planner walks (G / GT tokens: real input toward a spot), CRYS110 (dev aid: the crystal
+handed over without the fight) for 113.3.
+
+Tests: new `zelda_alttp_r113_test` (EXTRA order, install guards, no number tables, cacheVersion
+>= 99, the Overlay111 / Layers / Tools hooks; refusal; the ambient state on made-up ids: full
+loads / scrolls / 0x2A / the castle's rooms / houses / the death and the fairy / the warp's wind /
+special rooms / the rumbles / the escape's override; Terminate113's pull crossing and hook state;
+Maiden113's switch; with the ROM: the writers' check, eight ids, four distinct, the rain / special
+rooms / wind areas against Overlay111, the rain's sound still running after 600 frames). All 123
+zelda_alttp / zelda_input / zelda_widescreen tests pass (each file's last line `N checks, 0 failures`,
+`out/alltests113.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r113_test.lua
+
+## Round 114 (2026-11-29, story): the other ambient writers (the flute boy's tune, Link's flute and the GBA's weathervane spot, the stump kid's tune, the Mire's and Ganon's Tower's entrances, module 0x15, Ganon's landing, the Master Sword's wind, the debris); the hookshot turns at door tiles
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r114/` (the r113 kit with r114 paths; new
+`harness/tok114.lua`: AMB114, AMBW114_<dir>_<f>, KEYW114_<key>_<f>, TEXT114_<f>; `chk114a.sh` /
+`chk114b.sh` / `chk114c.sh` the in-play checks; `py109/f114a..d.py` scans; `doc/entry114.md` this
+entry). **cacheVersion 99 -> 100** (new import data, data.t.ambient114): harness store re-imported
+(REIMPORT=1) and the real app re-imported (`real/reimport.sh`).
+
+r113's "medallion / Link-state rumbles" and "the tagalong's writes" were mislabelled: 0x0808DE04 /
+0x0808E65C / 0x0808EC68 are Overworld_AnimateEntrance steps (the Mire's table 0x08153B80, Ganon's
+Tower's 0x08153BBC) and 0x081183E4 is Ancilla22_ItemReceipt. The Light World flute boy IS in the
+port (Games31, r31); only his tune was missing.
+
+- [x] 114.1 **Port: the rest of the +0xA3E writers (new `Ambient114.lua`, EXTRA `ambient114`, after
+  ambient113; it writes Ambient113's state).** Every site's literal checked (+0xA3E at 13 sites,
+  +0xA3C at 5), the ids against Ambient113's rumble / wind / none.
+  - The flute boy (FluteKid_Human 0x080D21AC): on screen (+0xF82 = +0x961 | +0x965 == 0), latch
+    +0xF72 clear, no music request (+0xA3C == 0xFFFF) -> the tune (`movs r0, #7` 0x080D2210),
+    latch 11 (0x080D2214), music lowered (0xFFF2, literal 0x080D2218). His hold's end (0x080D2314)
+    -> 0xFF (0x080D2380), sound 0x4C (0x080D2386, sprite pan), music back (0xFFF3 0x080D2390).
+  - The stump kid (0x080D23D4 / 0x080D244C): heard -> 0xFFF2 (0x080D240E), sound 0x4B (0x080D2412);
+    each dance step past the third (`cmp r0, #2` 0x080D246E) sound 0x4C (0x080D2474); the end 0xFFF3
+    (0x080D2496).
+  - **Link's flute had no sound** (LinkItem_Flute 0x080A296C): sound 0x2E (0x080A2ABE,
+    Ancilla_Sfx2_Near) unless the vane blew up on that press (r6 + 1 at 0x080A2A6A). **The
+    weathervane spot was the SNES's**: the GBA's is (y - 0x760) <= 0x58 (literal -0x760 at
+    0x080A2A34, `cmp r0, #0x58` 0x080A2A40) and 0x1CE < x <= 0x22F (0x080A2A4C / 0x080A2A54): y up
+    to 0x7B8, not 0x7DF. Flute.VANE is set from the import.
+  - The Mire's entrance (OwEvents' stages): the rumble at case 1/2's counter 0x10 (0x0808DE18 /
+    0x0808DE2A), the booms 0x29 / 0x58 at each stage (0x0808DE42 / 4A, the same at 0x0808DF42 /
+    4A, 0x0808E04E / 56), case 5's 0x80 frames (0x0808F352) then the jingle 0x7B (0x0808D78A) and
+    0xFF (0x0808F35E). OwEvents' "no sounds" for the Mire is gone.
+  - Ganon's Tower: the crystals' ancilla 0x43 starts id 2 (0x08124CD6) and 0xFF when done
+    (0x08124FAE): here the port's crystal phase. The entrance routine's own +0xA3E / +0xA3C writes
+    are recorded frame by frame at import from Gt88's run of the routine (FrontRun, sentinels
+    written before each frame): the rumble (0x0808E688), 0xFF (0x0808EBF4), the wind and music 0x0F
+    on its last frame (0x0808EC86 / 0x0808EC8E).
+  - Module 0x15 (the pyramid after Agahnim; **the port showed nothing**): message 0x38
+    (0x0806C136), 0x18 frames (0x0806C154), the wind (0x0806B0D6); the text done -> 0xFF
+    (0x0806B112), without the Moon Pearl (literal 0x0200233B = inventory 0x3B) message 0x39
+    (0x0806B11E). Started by Agahnim.exitFromBoss's warp counter, after the exit walk.
+  - Ganon (0xD6) state 16's landing (0x08109060): the rumble (0x08109084), sound 0x29 (0x0810908A),
+    0xFF when the 0x60-frame delay ends (0x081090F0); Ganon had no sounds.
+  - The item receipt (0x081183E4): message 0x73 (`cmp r2, #0x73` 0x081187E2) -> the wind
+    (0x081187EA); its end for item 1 -> 0xFF (0x081184CC), music 7 (0x081184D4) (Grove.receive).
+  - The bat crash's debris (0x0810BC40): 0xFF (0x0810BC58).
+  Checked (harness, real input from checkpoints): **the flute boy** (r72_t_lw2a: tune 7 from frame
+  4, music 0xFFF2, the hold's end at frame 177: 0xFF, sound 0x4C, 0xFFF3); **Link's flute / the
+  vane** (r72_bflute, leg 09's walk: at y 1990 the flute sounds 0x2E and the vane stays (GBA rule),
+  20 px up at y 1969 the vane blows up and no 0x2E); **the Mire** (r72_bmire1, Ether: the rain 4,
+  the rumble 5 at stage 1's counter 16, booms at the three stages, 128 frames later the jingle and
+  0xFF); **Ganon's Tower** (r88f_sbexit, OWP80=1, leg 64's walk: id 2 for the crystals, 0xFF, the
+  rumble, 0xFF with the last boom, the wind and music 0x0F at the end, sounds 0x58 / 0x29 / 0x7B).
+  Real app 1280 x 720 (cache v100): the flute boy's end (`real/shots/real114a_amb114_177_1_win.png`),
+  the tower's rumble (`real/shots/real114b_amb114_15162_5_win.png`), the same ids / requests as the
+  harness. Not reached in play: the stump kid (checkpoints have flute 3 or are in the Light World),
+  module 0x15 (AGA99 did not finish Agahnim in 7000 frames from r45_tower_20), Ganon's landing, the
+  Master Sword (R from where the walk up from r43_ped_grove stopped did not start the pull), the debris: unit tests only.
+  OURS: the off-screen test is the actor's screen spot in 0..255; the crystals' id runs for the
+  port's crystal phase; the Mire's tail counts from the port's last stage (the port has no case 0);
+  module 0x15's wind counts from the landing frame; the bat's own 0xFF (0x0810B81C) is not
+  mirrored. Kept as the code says: a scroll out of area 0x2A keeps the flute boy's tune (only
+  LoadOverlays2's rain and area 0x2A's edge write +0xA3E there).
+- [x] 114.2 **The hookshot and doorways (new `Hook114.lua`, EXTRA `hook114`, no ROM reads).** The
+  hook's tile test (Ancilla1F_Hookshot, 0x0811CE24..0x0811CE50) is (R14 +0x97C >> 4 | R14 | stairs
+  +0x1713 | R12 +0x978) & 3 while it flies out; TileDetect puts every door attribute into R14's
+  bits 4-5, so **the GBA's hook turns at door tiles**. The port used kAncilla_TileColl0 (0x1719F8:
+  0x80-0x87 / 0x8E / 0x90-0xAF class 0) and flew through most doorways. Hook100.stair (asked for
+  each probe indoors) now also answers the door attributes. So no hook catches anything across a
+  doorway, and Link (no item in a doorway) is never pulled through one: r113's open item is closed
+  by the cartridge's rule. A pull that ends on door tiles still runs HandleDoorTransitions (the
+  page tests on the hook's direction) as LinkState_Hookshotting does. Checked: ck_r93_in8C, room
+  0x8C's middle door at x 120: the hook fired down from the upper quarter turns at the door
+  (hookWalls 1; those door tiles were already walls in the class table, so the new rule did not
+  fire there); the rule itself by the unit test.
+- [ ] 114.3 **Spot checks: found, not fixed.** The Magic Powder on a cucco (GBA
+  Powder_ApplyDamageToSprites 0x0811822C): type 0x0B indoors with the room byte +0xB36 == 1 ->
+  +0x1082 = 1 and a poof (0x081183C0); Sprite_0B (0x080EA4C8 / 0x080EA6B0) then becomes 0x3D,
+  subtype + 1, delay 0x30, sound 0x15; the chicken lady (0x080F16A0) shows message 0x180 at delay 1;
+  elsewhere the powder does nothing to a cucco; 0xF3 is treated like the Buzzblob. The port's
+  powder has only the Buzzblob. No checkpoint holds the powder (an aid would be needed to check it).
+- [ ] Not done: the chicken lady (114.3); the stump kid / module 0x15 / Ganon's landing / the Master
+  Sword's wind in play; the area-edge / widescreen overlay clipping (OURS); the 0x8B SE map chest;
+  the Hurricane Spin (Four Swords flag).
+
+Aids: HPFLOOR 16 (the harness default), the planner walks (G / GT / WK tokens), OWP80=1 (the
+overworld planner for leg 64). No item / state cheats.
+
+Tests: new `zelda_alttp_r114_test` (EXTRA order, install guards, no number tables, cacheVersion >=
+100, the Flute / Gt88 / Grove / Agahnim / Ganon / Ganon100 hooks; refusal; on made-up numbers: the
+flute boy's tune / latch / end, the stump kid's tune / steps / end, the Mire's rumble / booms /
+tail, module 0x15's messages / wait / wind / pearl, Ganon's landing and end, the debris, the
+tower's crystal / entrance frames, the vane spot; Hook114's doorway / transition / door walls /
+Hook100 wrap; with the ROM: the writers' check, the tune's / crystals' sounds, the requests, the
+vane spot, the pearl byte, the Mire's counter = OwEvents', the tower's run: rumble < 0xFF < wind on
+the last frame with a music request, Gt88's frame count). All 124
+zelda_alttp / zelda_input / zelda_widescreen tests pass (each file's last line `N checks, 0 failures`,
+`out/alltests114.txt`). ROM scan of the new modules / test: no tables or strings (only incidental
+3-4 value windows across unrelated literals).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r114_test.lua
+
+## Round 115 (2026-11-29, story): the Magic Powder on a cucco (the chicken lady), the Hurricane Spin, r114's additions checked in play; module 0x15's and the Master Sword's message numbers fixed
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r115/` (the r114 kit with r115 paths; new
+`harness/tok115.lua`: ACT115, PROG115, POTS115, CHK115, KEYW115_<key>_<f>, CHASE115_<f> (walk to the
+nearest cucco, the item button when it is ahead), HOLD115_<keys>_<f>, HURR115_<dir>_<f>_<n> (hold a
+direction, B newly pressed every n frames), HUR115, WAIT115_<f>, CLR115_<f>, TXTDBG115_<f>, PED115,
+MS115, WARPS115, GW115=1 (ambient / Ganon / text watcher); dev aids POWDER115 and RIDDLE115;
+`doc/entry115.md` this entry). **cacheVersion 100 -> 101** (new import data, data.t.chicken115 /
+data.t.hurricane115): harness store re-imported (REIMPORT=1) and the real app re-imported
+(`real/reimport.sh`).
+
+- [x] 115.1 **Port: the Magic Powder on a cucco -> the chicken lady (new `Chicken115.lua`, EXTRA
+  `chicken115`).** Powder_ApplyDamageToSprites (0x0811822C): type 0x0B (`cmp r0, #0xb` 0x081182A6)
+  only indoors (+0x9B2, literal 0x081182CE) with the room's low byte (+0xB36 = a copy of the room
+  +0x9DA, literal 0x08118240, written at 0x080709FE) == 1 (`cmp r0, #1` 0x081182E0): 0x081183C0 sets
+  +0x1082 (sprite_head_dir) = 1 and Sprite_SpawnPoofGarnish (0x080CF6C0); any other cucco is left
+  alone (the GBA jumps past the damage call). Sprite_0B (0x080EA6B0): type 0x3D (0x080EA6B6),
+  LoadProperties, subtype + 1, delay 0x30 (0x080EA6D2), sound 0x15 (0x080EA6D6), in the powder's
+  frame (the ancillae run first). Sprite 0x3D with a subtype -> Sprite_ChickenLady (0x080F16A0):
+  sprite_D = 1, Lady_Draw, message 0x180 at delay 1 (0x080F16CE / 0x080F16D2; runtime id -> table
+  index 0x17D), graphics frame >> 4 & 1; no barrier, no solicited talk. The poof: garnish 10
+  (0x080CF71A, table 0x08172B78 entry 10 = 0x080CE5B4) at (x, y + 0x10), countdown 15 (0x080CF76C),
+  one 16 x 16 OAM, chars by countdown >> 3 and flags by floor | 4 (literals 0x080CE5DC / 0x080CE5EC).
+  The cucco is under a pot of room 0x101 (the right-hand door, entrance 63; secret 0x0E = cucco);
+  room 0x108's four cuccos (low byte 8) are left alone, as on the GBA.
+  Checked (harness and real app 1280 x 720, real input from ck_r106_kak1): E63, the pot lifted (R),
+  thrown (B), the powder (A) on the cucco: the lady at frame 3379 (sound 0x15), the poof drawn 14
+  frames (`out/mont_poof115.png`), the message 47 frames later ("Cluck cluck... What?! You turned me
+  into a human...", `real/shots/real115c_p08_101_win.png`). AID: POWDER115 (inventory 0x24 = 2):
+  no checkpoint holds the powder and the woods -> witch -> shop errand did not path (the planner
+  stalls in the Lost Woods from ck_r59_lw_woods).
+- [x] 115.2 **Port: the Hurricane Spin (new `Hurricane115.lua`, EXTRA `hurricane115`).** The riddle
+  carver's byte 0x020023F0 (progress.riddleFlag, Sprites31): the charge goes on past 0x40 to 0x60
+  (`cmp r3, #0x5f` / `#0x60` 0x0809D2B6 / BA), the charge sound again at 0x60 (0x0809D2BE), 0x61
+  kept; released above 0x5F (0x0809D110) +0x17A8 = 0x80. LinkState_SpinAttack (0x0809CB6C..): with
+  0x80 and B NEWLY pressed (+0x547 & 0x80: the input routine's +0x540 = new keys & 2) in steps 3..11
+  (literals -0x201 / 0x09FE0000 at 0x0809CC84 / 8A) -> | 0x40; at step 12 (0x0809CCD8) with 0x40 and
+  LinkCheckMagicCost(9) (0x0809CD1C; the GBA's index 9 points past the SNES cost table: its three
+  bytes read at import; no magic: sound 0x40, no message, `cmp r0, #9` 0x080A3BD6) -> button frames
+  0x90, step 3 / picture 0 (0x300), state 3, flag (| 1) ^ 0x40, sound 5 (0x0809CD4E). Bit 1: Link
+  walks while he spins (0x0809C6DC: the held d-pad, else his velocity's direction, the facing's push
+  at first; 0x0809C7EC: kSpeedMod[0x1A + diagonal], `adds r0, #0x1a` 0x0809C8DA), facing kept.
+  Checked (harness r52_sanct_in / r103_inshop / r106_kak1, real app r52_sanct_in): B held 110
+  frames -> charge 97, release -> hurricane, B every 6 frames with a direction held: repeats every
+  ~21 frames, 2 magic each, Link moving 2.5 px a frame (sanctuary: y 448 -> 213), the end at no
+  magic (`shots/hur115g_hurr115_198.png`, `real/shots/real115h_p04_12_win.png`). AID: RIDDLE115
+  (the riddle byte; the riddle quest needs the Four Swords flag). OURS: the charge / spin sparkle
+  ancillae (0x3C / 0x2B) are not drawn (the port draws none for the plain spin either); ice / sand
+  speed changes during the walk are left out.
+- [x] 115.3 **r114's additions in play (harness, real input from checkpoints).**
+  - The Master Sword's wind: was never set (fixed). Ambient114 compared receiptMessage (the table
+    index 0x70) with the GBA's runtime id 0x73; now Text.bmgIndex. ck_r43_ped_grove, walked round
+    the stone to the notch from above (Hu200 Hl32 Hu60 Hr18 Hd8 -- facing down is the GBA's rule;
+    r114 had pressed the item key, not R), R: the pull, the receipt, wind 6 with the message, 0xFF
+    and music 7 when it closes (`out/ped115k.log`).
+  - Module 0x15: the wrong message (fixed). Ambient114 showed the runtime ids 0x38 / 0x39 as table
+    indices (other texts); now 0x35 / 0x36. From ck_r45_tower_20 (agfight45, HPFLOOR 16 absorbed
+    104): Agahnim beaten, the warp, Sahasrahla's telepathy at the pyramid, the wind 24 frames later,
+    0xFF when the text closes (pearl held: no second message) (`out/aga115f.log`,
+    `shots/aga115d_a_pyramid.png`; checkpoint ck_r58_r115_pyrLand). The r114 test now expects the
+    table indices.
+  - Ganon's landing: ck_r106_in00c, the r107 fight bot (HPFLOOR 0, one fairy revive): four landings,
+    each the rumble 5 + sound 0x29 on the landing frame and 0xFF 95 frames later, then the win
+    (`out/gn115a.log`).
+  - The stump kid: not reached. The four flute-2 checkpoints are in the Light World; the way south
+    from the grove (area 0x32's peg / bush passage) to the south portal was not pathed by the
+    planner. Unit tests only, as r114.
+- [ ] 115.4 **GBA-only things seen on these paths, not ported:** the riddle carvings of Link's house
+  (sprite 0xF3) react to the powder (0x0811130C: +0x1082 -> +0xF62 steps 0..3, timer 0x40); the
+  Somaria block (ancilla 0x2C, 0x0811E908, called from 0x0809DA26) is pushed by Link's direction
+  instead of the d-pad while +0x17A8 is set (a block in the hurricane's walk); the charge / spin sparkles (0x3C refreshed every 8 frames past 0x60, 0x2B per
+  repeat); room 1's secret cucco subtype (SNES Sprite_SpawnSecret, not traced on the GBA).
+
+Aids: POWDER115 (dev aid: the powder in the bag), RIDDLE115 (dev aid: the riddle byte), HPFLOOR 16
+(the harness default; 104 absorbed in Agahnim's fight), the planner walks (G / GT / E tokens),
+CHASE115 (real input: a bot that walks to the cucco and presses the item button).
+
+Tests: new `zelda_alttp_r115_test` (EXTRA order, install guards, no number tables, cacheVersion >=
+101, the hooked functions, Ambient114's bmgIndex sites; refusals; on made-up numbers: the room rule
+and slot / frame test, the turn, sound, poof countdown, the delay's message as a table index, the
+text hold, no barrier / no talk; the charge past the plain cap / top sound / stop, the release mark,
+the repeat window (step 2 no, held no, new press yes), the natural end -> repeat (step 3, picture 0,
+button frames, flag, magic, sound), the walk (push, d-pad, kept velocity, speeds), facing kept, no
+magic -> error sound and end, an early end, the consumption byte; with the ROM: both extracts'
+checks and their relations). zelda_alttp_r114_test updated (module 0x15's messages as table
+indices). ROM scan of the new modules / test: no tables or strings (only incidental 3-4 value
+windows across unrelated literals, as r114). All 125 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests115.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r115_test.lua

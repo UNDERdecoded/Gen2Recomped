@@ -194,6 +194,12 @@ function M.update(actors, a)
   if (a.delay or 0) > 0 then a.delay = a.delay - 1 end
   local t = a.type
   if t == 0x1F then
+    -- r106: Sprite_1F_SickKid state 0: with a bottle the touch alone starts the perk
+    -- (Sprite_CheckDamageToLink_same_layer, no button); without one 0x104 stays solicited (talk)
+    if a.ai == 0 and not game.textBox and not game.p30Hold and bottles(game) and touching(game, a) then
+      a.ai, a.A, a.delay = 1, 0, 0
+      game.p30Hold = true
+    end
     if a.ai == 1 then
       game.p30Hold = true
       if a.delay == 0 then

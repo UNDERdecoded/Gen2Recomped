@@ -154,6 +154,11 @@ end
 -- The order is the cartridge's: the doubling first, the refusal after, so a
 -- SHIELD DUST still refuses a doubled roll.
 local function sideChance(move, fallback, user, target)
+  -- POLISHED CRYSTAL's SHEER FORCE refuses the secondary effect of a move it
+  -- boosts (CheckSheerForceNegation; src/battle/Gen2PolishedAbilities116)
+  if user and require("src.battle.Gen2PolishedAbilities116").negatesSecondary(user, move) then
+    return 0
+  end
   local own = move and tonumber(move.effectChance)
   local base = (own and own > 0) and own or fallback
   if user or target then
@@ -1034,10 +1039,20 @@ MoveEffects.full.FRUSTRATION_EFFECT = {
     return math.max(1, math.floor((255 - happy) * 2 / 5))
   end),
 }
+local crystalHiddenPower = variablePower(function(ctx)
+  return hiddenPowerPower(ctx.user.mon)
+end)
 MoveEffects.full.HIDDEN_POWER_EFFECT = {
-  chooseDamage = variablePower(function(ctx)
-    return hiddenPowerPower(ctx.user.mon)
-  end),
+  chooseDamage = function(ctx)
+    -- POLISHED CRYSTAL: SetHiddenPowerType picks the type from the six DVs
+    -- and the move keeps its own power (src/battle/Gen2PolishedBattle)
+    local pc = require("src.battle.Gen2PolishedBattle")
+      .hiddenPowerMove(ctx.battle, ctx.user, ctx.move)
+    if pc then
+      return ctx.battle:computeDamage(ctx.user, ctx.target, pc, { rng = ctx.battle.rng })
+    end
+    return crystalHiddenPower(ctx)
+  end,
 }
 -- ------------------------------------------- Sinnoh's dynamic power
 --

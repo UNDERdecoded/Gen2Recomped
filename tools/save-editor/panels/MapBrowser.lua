@@ -418,17 +418,24 @@ function MapBrowser.draw(S, Kit, x, y, w, h)
   local player = S.save.player
   local out = S.save.lastOutdoor
   local heal = S.save.lastHeal
+  -- A .sav import knows the last outdoor MAP (wLastMap) but not where on it
+  -- the player stood, so `lastOutdoor` arrives as { id = ... } with no x/y;
+  -- %d on that nil took the whole editor down on this tab.
+  local function at(mapId, x, y)
+    if tonumber(x) and tonumber(y) then
+      return ("%s (%d,%d)"):format(mapLabel(S, mapId), x, y)
+    end
+    return ("%s (-,-)"):format(mapLabel(S, mapId))
+  end
   local spawns = {
     { key = "PLAYER", color = PAL.red,
-      value = ("%s (%d,%d)"):format(mapLabel(S, player.map), player.x, player.y),
+      value = at(player.map, player.x, player.y),
       set = function() Ops.setPlayerHere(S) end },
     { key = "LAST HEAL", color = PAL.green,
-      value = heal and ("%s (%d,%d)"):format(mapLabel(S, heal.map), heal.x, heal.y)
-              or "unset",
+      value = heal and at(heal.map, heal.x, heal.y) or "unset",
       set = function() Ops.setLastHeal(S) end },
     { key = "LAST OUTDOOR", color = PAL.yellow,
-      value = out and ("%s (%d,%d)"):format(mapLabel(S, out.id), out.x, out.y)
-              or "unset",
+      value = out and at(out.id, out.x, out.y) or "unset",
       set = function() Ops.setLastOutdoor(S, map) end },
   }
   local spawnH = 62 * s

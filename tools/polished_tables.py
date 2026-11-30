@@ -672,11 +672,8 @@ def main():
     man["constants"] = {
         "source": "derived from the build's own symbols (polished_tables.py)",
         "speciesOrder": ["SPECIES_%03d" % (i + 1) for i in range(len(species))],
-        "speciesNames": species,
         "moveOrder": ["MOVE_%03d" % (i + 1) for i in range(len(moves))],
-        "moveNames": moves,
         "itemOrder": ["ITEM_%03d" % (i + 1) for i in range(len(items))],
-        "itemNames": items,
         "mapOrder": order,
         "maps": dims,
         # Still to be confirmed against THIS cartridge's record layouts.
@@ -691,6 +688,11 @@ def main():
     # of the cartridge was read correctly.
     layout = man.get("layout") or {}
     layout["huffmanText"] = 1
+    # The NAMES themselves are game text and stay on the cartridge: the import
+    # reads PokemonNames / MoveNames / ItemNames itself (src/import/
+    # Gen2RomNames.lua); the lists above are only read here to check the
+    # symbols and the charmap.
+    layout["constantNamesFromRom"] = 1
     # THREE BYTES PER WILD SLOT, not Gen 2's two: this hack carries a FORM byte
     # after the species. Read at Crystal's stride the table decodes one byte
     # further out of step with every slot -- the first two entries come back
@@ -969,11 +971,10 @@ def main():
     layout["baseTmhmBytes"] = 14
     # no `dn width, height` anywhere in the record; PokemonPicSizes carries it
     layout["basePicDimsAt"] = -1
-    # TMHMMoves (04:$539f) holds 112 moves before its terminator, exactly
-    # the 112 bits of the 14 flag bytes: TM01-TM70, HM01-HM07, 35 tutors.
-    layout["tmCount"] = 70
-    layout["hmCount"] = 7
-    layout["tutorCount"] = 35
+    # No tmCount / hmCount / tutorCount: the importer reads them from
+    # TMHM_DisplayPocketItems' compares and TMHMMoves' terminator
+    # (src/import/Gen2MachineCounts.lua).  The constants written here were
+    # wrong for this cartridge.
     # EVOS AND ATTACKS END ON $FF AND NAME SPECIES AS A WORD.
     #
     # LearnEvolutionMove.skip_evos (06:$439f) skips the evolution section by

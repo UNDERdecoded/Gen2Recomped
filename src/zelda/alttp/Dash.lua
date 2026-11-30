@@ -223,7 +223,9 @@ function M.rockPile(game, x, y)
   -- the secret at the top left (owTileChange reveals it: lastSecret)
   local s0 = game.secretsFound or 0
   game:owTileChange(ux, uy, { [0x226] = 0xDCD })
-  local hole = (game.secretsFound or 0) > s0 and game.lastSecret == 0xFF
+  -- r105: the secret 0x84 is the cave stairs a pile hides (the Bonk Fairies' piles: their entrance tile is the
+  -- opened pile's 0x919): Overworld_RevealSecret gives no tile below for it, the pile opens as for a hole
+  local hole = game.lastSecret == 0xFF and ((game.secretsFound or 0) > s0 or M.pileSecret(game, ux, uy) == 0x84)
   local base = hole and 0x918 or 0xDCD
   for k = 0, 3 do
     if hole or k > 0 then
@@ -234,6 +236,19 @@ function M.rockPile(game, x, y)
   return true
 end
 M.TREMOR = 17
+-- r105: the overworld secret's type at the 16 x 16 tile at world (x, y), or nil
+function M.pileSecret(game, x, y)
+  local O = require("src.zelda.alttp.Overworld")
+  local screen = O.screenAt(game.link.world, x, y)
+  if not (screen and game.ow) then return nil end
+  local area = game.ow:area(screen)
+  local pos = math.floor((y - area.y) / 16) * 128 + math.floor((x - area.x) / 16) * 2
+  local idx = game.data.roomIdx
+  for _, sc in ipairs(idx and idx.owSecrets and idx.owSecrets[area.parent + 1] or {}) do
+    if sc.pos == pos then return sc.type end
+  end
+  return nil
+end
 
 function M.cancel(game)
   if game.dash then game.dash = nil; game.link.speedSetting = 0 end

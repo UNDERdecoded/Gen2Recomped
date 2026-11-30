@@ -637,4 +637,21 @@ return {
   ["Carry95.SLOTS"] = { 0x081320B8, "{anim:u8,pal:u8,vram:u8,x1}", 3, base = 0, ck = 0x107C02C6 }, -- bugs95: playerItemHeldObject.c gUnk_081320B8 (a lifted tile's art by subtimer)
   ["Carry95.DEF"] = { 0x08126E40, "{x5,sprite:u8,x2}", ck = 0x02C900CE }, -- bugs95: gPlayerItemDefinitions[PLAYER_ITEM_HELD_OBJECT] (its sprite)
   ["Carry95.FX_SFX"] = { 0x0811F960, "{x2,sfx:u16}", 0x58, base = 0, ck = 0xCF071A9F }, -- bugs95: specialFx.c gUnk_0811F960 (each FX's sound)
+  ["Options102.SPEEDS"] = { 0x08107C0C, "u8", 3, base = 0, ck = 0x00160009 }, -- round 102: message.c TextDispUpdate's speeds[] (frames a letter, by msg_speed; literal at 0x08056744)
+  ["Options102.BRIGHT"] = { 0x08000F84, "u16", 288, base = 0, ck = 0x03BF491E }, -- round 102: gUnk_08000F54's tables (MakeFadeBuff256): 3 brightness levels x R / G / B x 32 component values
+  ["Rooms107.POST_ITEMS"] = { 0x080D64F8, "u16", 8, base = 0, ck = 0x14E8025C }, -- round 107: roomInit.c gUnk_080D64F8 (the Post Office's 8 items)
+  ["Rooms107.POST_FLAGS"] = { 0x080D6508, "u16", 8, base = 0, ck = 0x09600114 }, -- round 107: gUnk_080D6508 (the BILL01_TESSIN flags)
+  ["Rooms107.GORON_25"] = { 0x080D8BBC, "{s16,s16}", 15, base = 0, ck = 0xDF5508E5 }, -- round 107: gUnk_080D8BBC (sub_0807BB68 rows {type, offset} before the -1)
+  ["Rooms107.GORON_26"] = { 0x080D8BFA, "{s16,s16}", 27, base = 0, ck = 0xC7B3101D }, -- round 107: gUnk_080D8BFA
+  ["Rooms107.GORON_2F"] = { 0x080D8C68, "{s16,s16}", 39, base = 0, ck = 0xC8A6176D }, -- round 107: gUnk_080D8C68
+  ["ToDBg107.PALS"] = { 0x085A97A0, "u16", 64, base = 0, ck = 0x5600371A }, -- round 107: templeOfDropletsManager.c gUnk_085A97A0 (4 palettes cycled into BG palette 5)
+  ["ToDBg107.BLEND"] = { 0x081085B8, "u16", 16, base = 0, ck = 0x17500170 }, -- round 107: gUnk_081085B8 (BLDALPHA steps)
+  ["ToDBg107.GROUPS"] = { 0x08108648, "u16", 6, base = 0, ck = 0x07E400FF }, -- round 107: gUnk_08108648 (the BG3 gfx group by unk_23)
+  ["Vaati108.GROUPS"] = { 0x08108D74, "u8", 7, base = 0, ck = 0x08DC023E }, -- round 108: vaatiAppearingManager.c gUnk_08108D74 (the BG3 gfx group by area index)
+  ["Biggoron109.SOUNDS"] = { 0x081140CC, "u16", 4, base = 0, ck = 0x0E7002E6 }, -- round 109: bigGoron.c goronSounds (the hiding Biggoron's voices)
+  ["Biggoron109.FINGERS"] = { 0x08114100, "u8", 4, base = 0, ck = 0x00460016 }, -- round 109: bigGoron.c gUnk_08114100 (each finger's first frame - 6)
+  ["Biggoron109.PUFFS"] = { 0x08114104, "{type:s8,x:s8,y:s8,dir:u8}", 11, base = 0, ck = 0xD1200AEC }, -- round 109: bigGoron.c gUnk_08114104 (sub_0806D67C's puffs, before the -1)
+  ["NpcTalk112.FOREST_DIALOG"] = { 0x08109DC8, "{w:u32,a:u16,b:u16}", 176, base = 0, ck = 0x5BF93916 }, -- round 112: forestMinish.c gUnk_08109DC8 (Dialog[44][4], row = type2 * 4 + column)
+  ["GoronShop113.SPAWN"] = { 0x08108D5C, "{minType:u16,numTypes:u16,x:u16,y:u16}", 3, base = 0, ck = 0x1B4001F6 }, -- round 113: goronMerchantShopManager.c shopSpawnData (the three Kinstone slots)
+  ["GoronShop113.PRICES"] = { 0x08111BA0, "u16", 15, base = 0, ck = 0x5BF905C3 }, -- round 113: goronMerchant.c sKinstonePrices[restock * 3 + kinstoneType]
 }

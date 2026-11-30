@@ -27,6 +27,8 @@ local MapScripts = require("src.script.MapScripts")
 local Gen2Flags = require("src.script.Gen2Flags")
 require("src.script.Gen2Commands")
 require("src.script.Gen2Specials")
+require("src.script.Gen2PrismTables")
+require("src.script.Gen2HackParity")
 
 local Gen2ScriptVM = {}
 
@@ -102,7 +104,17 @@ end
 
 -- control flow -------------------------------------------------------------
 
+-- Prism's `jump -1` / `scall -1`: the target is whichever script the halfword
+-- variable names (Gen2PrismTables); the candidates were queued when the
+-- `writehalfword` that set it was lowered.
+local SCRIPT_FROM_HALFWORD = "<halfwordscript>"
+
 L.sjump = function(ir, s)
+  if ir[2] == SCRIPT_FROM_HALFWORD then
+    emit(s, { "g2_jump_halfword" })
+    emit(s, { "g2_return" })
+    return
+  end
   local to = branch(s, ir[2])
   if to then emit(s, { "jump", to }) end
 end
@@ -110,6 +122,15 @@ L.farsjump = L.sjump
 L.stopandsjump = L.sjump
 
 L.scall = function(ir, s)
+  if ir[2] == SCRIPT_FROM_HALFWORD then
+    local ret = s.newLabel()
+    emit(s, { "g2_call", ret })
+    emit(s, { "g2_jump_halfword" })
+    -- no script behind the variable: drop the frame just pushed
+    emit(s, { "g2_return" })
+    emit(s, { "label", ret })
+    return
+  end
   local to = branch(s, ir[2])
   if not to then return end
   local ret = s.newLabel()
@@ -170,7 +191,7 @@ L.ifless = compare("lt")
 -- Without these four the commands were unhandled: the branch simply did not
 -- happen, so the script ran on into the arm it was meant to skip. Elm's is
 -- `checkevent 121 / iffalsefwd <past the request> / scall / jumptext`, which
--- is why answering "yes" put you straight back at "Please, I need your help!"
+-- is why answering "yes" put you straight back at his request
 -- however many times you answered it.
 L.sjumpfwd = function(ir, s)
   local to = branch(s, ir[2])
@@ -194,7 +215,7 @@ L.ifequalfwd = compare("eq")
 --   delcmdqueue             the cmd queue only ever holds the stone table
 local function noop() end
 for _, name in ipairs({
-  "opentext", "closetext", "waitbutton", "promptbutton", "wildon", "wildoff",
+  "opentext", "closetext", "waitbutton", "promptbutton",
   "loademote", "encountermusic", "deactivatefacing", "writeunusedbyte",
   "delcmdqueue",
   -- fieldmovepokepic farcalls FieldMovePokepicScript (2c:$5189), which opens
@@ -211,6 +232,12 @@ for _, name in ipairs({
 }) do
   L[name] = noop
 end
+-- wildon / wildoff (round 118): wStatusFlags bit 5, honoured on a cartridge
+-- whose new-game script switches it (Prism) -- src/script/Gen2Parity118.lua;
+-- elsewhere the command row does nothing, as the no-op it replaced
+require("src.script.Gen2Parity118")
+L.wildoff = function(_, s) emit(s, { "g2_wild_switch", true }) end
+L.wildon = function(_, s) emit(s, { "g2_wild_switch", false }) end
 
 -- Script_checkjustbattled: true when the script was re-entered straight out
 -- of a won battle, which is the same flag g2_endifjustbattled reads.
@@ -365,6 +392,11 @@ local function showText(s, id)
 end
 
 L.writetext = function(ir, s)
+  -- "" is a pointer the extractor could not take as a text: below $0100,
+  -- which on Polished Crystal is `writetext ClearText` (00:$0056, an empty
+  -- text the move tutors use to wipe the box).  Nothing to print, and a bare
+  -- show_text would fall back to the object's own line.
+  if ir[2] == "" then return end
   s.lastText = ir[2]
   showText(s, ir[2])
   s.lastTextRow = #s.out
@@ -437,9 +469,20 @@ L.iftrue_jumpopenedtext = conditionalJumpText(true, false)
 L.iffalse_jumpopenedtext = conditionalJumpText(false, false)
 L.iftrue_jumptextfaceplayer = conditionalJumpText(true, true)
 L.iffalse_jumptextfaceplayer = conditionalJumpText(false, true)
--- `endtext` variants end the script after printing, which g2_return already is
-L.iftrue_endtext = conditionalJumpText(true, false)
-L.iffalse_endtext = conditionalJumpText(false, false)
+-- `endtext` variants end the script after printing, which g2_return already is.
+-- They carry NO text operand (polished's `iffalse_endtext` closes the box the
+-- script already wrote into), so there is nothing to print: a bare show_text
+-- here fell back to the object's own line downstream and repeated it.
+local function conditionalEnd(wantTrue)
+  return function(_, s)
+    local skip = s.newLabel()
+    emit(s, { wantTrue and "jump_if_false" or "jump_if_true", skip })
+    emit(s, { "g2_return" })
+    emit(s, { "label", skip })
+  end
+end
+L.iftrue_endtext = conditionalEnd(true)
+L.iffalse_endtext = conditionalEnd(false)
 
 -- yesorno reuses the box its writetext just opened, and ask() prints the
 -- prompt itself, so drop that row rather than showing the line twice.  Only
@@ -476,7 +519,11 @@ L.setevent = function(ir, s)
   if ir[2]==65535 or ir[2]==-1 then emit(s,{"g2_halfword_event","set"})
   else emit(s,{"set_flag",eventFlag(ir[2])}) end
 end
-L.clearevent = function(ir, s) emit(s, { "clear_flag", eventFlag(ir[2]) }) end
+L.clearevent = function(ir, s)
+  -- `clearevent -1`: the event the halfword variable names, as check/set do
+  if ir[2]==65535 or ir[2]==-1 then emit(s,{"g2_halfword_event","clear"})
+  else emit(s, { "clear_flag", eventFlag(ir[2]) }) end
+end
 L.checkflag = function(ir, s) emit(s, { "check_flag", engineFlag(ir[2]) }) end
 L.setflag = function(ir, s) emit(s, { "set_flag", engineFlag(ir[2]) }) end
 L.clearflag = function(ir, s) emit(s, { "clear_flag", engineFlag(ir[2]) }) end
@@ -507,6 +554,12 @@ L.giveitem = function(ir, s)
   end
 end
 L.verbosegiveitem = function(ir, s)
+  -- ITEM_FROM_MEM here too (Polished's AutoRockSmashScript hands over
+  -- whatever RockItemEncounter left in the script variable)
+  if ir[2] == 0xFF then
+    emit(s, { "g2_verbose_give_item_from_var", ir[3] })
+    return
+  end
   emit(s, { "give_item", itemId(ir[2]), ir[3] })
 end
 -- `verbosegiveitemvar item, var` ($9F -- Crystal only; Gold's command list has
@@ -693,6 +746,18 @@ L.loadtrainer = function(ir, s) emit(s, { "g2_load_trainer", ir[2], ir[3] }) end
 -- Sharing loadtrainer's lowering meant Sudowoodo and the Red Gyarados asked
 -- for trainer class 185, found nothing, and silently skipped the battle.
 L.loadwildmon = function(ir, s)
+  -- POLISHED CRYSTAL'S loadwildmon is THREE bytes (Script_loadwildmon
+  -- 25:$6a90: species, form, level -> $d234, $d467, $d115), so its level is
+  -- the third operand; reading the second made every static encounter --
+  -- Snorlax, the birds, Suicune, Lugia -- a level 1..34 mon.  The form byte
+  -- carries the extended-species bit ($20, species + 256) and the form in
+  -- its low five bits.  Crystal's two-operand rows never have an ir[4].
+  if ir[4] ~= nil then
+    local formByte = tonumber(ir[3]) or 0
+    local species = (tonumber(ir[2]) or 0) + (math.floor(formByte / 0x20) % 2 == 1 and 256 or 0)
+    emit(s, { "g2_load_wild", string.format("SPECIES_%03d", species), ir[4], formByte % 0x20 })
+    return
+  end
   emit(s, { "g2_load_wild", string.format("SPECIES_%03d", ir[2] or 0), ir[3] })
 end
 L.winlosstext = function(ir, s) emit(s, { "g2_winloss", ir[2], ir[3] }) end
@@ -770,7 +835,10 @@ end
 -- specials rework above was fixing.  Left to warn once.
 -- MUSIC_* and SFX_* are row indices into the ROM's Music and SFX pointer
 -- tables, which is exactly how the importer keyed audio.musicIndex/sfxIndex.
-L.playmusic = function(ir, s) emit(s, { "g2_music", ir[2] }) end
+L.playmusic = function(ir, s)
+  if ir[2] == 0xFFFF then emit(s, { "g2_music_halfword" }) return end
+  emit(s, { "g2_music", ir[2] })
+end
 L.playsound = function(ir, s) emit(s, { "g2_sfx", ir[2] }) end
 L.playmapmusic = function(_, s) emit(s, { "g2_mapmusic" }) end
 L.musicfadeout = function(ir, s) emit(s, { "g2_musicfade", ir[2], ir[3] }) end
@@ -797,7 +865,10 @@ L.elevator = function(ir, s) emit(s, { "g2_elevator", ir[2] }) end
 -- BELLSPROUT girl on Route 34, all seven of them -- ran a script whose only
 -- real command was skipped: no offer, no party menu, nothing said.
 L.trade = function(ir, s) emit(s, { "g2_trade", ir[2] }) end
-L.loadmenu = function(ir, s) emit(s, { "g2_loadmenu", ir[2] }) end
+L.loadmenu = function(ir, s)
+  if ir[2] == 0xFFFF then emit(s, { "g2_loadmenu_halfword" }) return end
+  emit(s, { "g2_loadmenu", ir[2] })
+end
 -- `writecmdqueue <ptr>`: the extractor has already followed the queue entry
 -- and, when it is a CMDQUEUE_STONETABLE, turned it into the table's rows.
 -- Registering them is all the map callback has to do -- the overworld fires
@@ -851,6 +922,9 @@ L.specialphonecall = function(ir, s) emit(s, { "g2_special_call", ir[2] }) end
 -- SpecialsPointers rows the port already implements, all of them nullary.
 -- Everything else stays a warn-once stub.
 local SPECIALS = {
+  -- Prism's party stash around its Pokemon-only stretches (Gen2Commands)
+  SaveParty = "g2_save_party",
+  RestoreParty = "g2_restore_party",
   -- The two phone specials.  Every trainer phone script opens with one of
   -- them: they pick the species the line is about -- one out of the CALLER'S
   -- own party, one out of the grass on the caller's route -- and leave its
@@ -1187,6 +1261,9 @@ local SPECIALS = {
 -- Fades / presentation (Route 24 Rocket uses FadeOutMusic + FadeOutToBlack +
 -- ReloadSpritesNoPalettes + FadeInFromBlack after the battle)
 local SPECIALS_NOOP = {
+  -- Prism 00:$2DCC: reloads the player's overworld sheet after a costume
+  -- change; the port draws the player from the save every frame.
+  ReplaceKrisSprite = true,
   FadeOutToWhite = true,
   FadeOutToBlack = true,
   FadeInFromWhite = true,
@@ -1317,6 +1394,13 @@ local SPECIALS_NOOP = {
 for name, cmd in pairs(require("src.script.Gen2LinkRooms").SPECIALS) do
   SPECIALS[name] = cmd
   SPECIALS_NOOP[name] = nil
+end
+-- THE HACKS' OWN SPECIALS (src/script/Gen2HackParity.lua): labels only
+-- Polished Crystal / Prism define, so no base-game key can change.
+for name, cmd in pairs(require("src.script.Gen2HackParity").SPECIALS) do
+  if SPECIALS[name] == nil and SPECIALS_NOOP[name] == nil then
+    SPECIALS[name] = cmd
+  end
 end
 
 -- Specials that print their own prompt and are immediately followed by a
@@ -1486,6 +1570,17 @@ end
 -- so leaving these unlowered is what made every boulder run its yes/no with
 -- no party check at all.
 local ASM = {
+  -- Prism's presentation-only routines a script calls between boxes: they
+  -- re-anchor or redraw the BG map / sprites, or drop the map-name sign, all
+  -- of which the port's renderer does on its own every frame.
+  -- ForceMapMusicRestart (1E:$46CD) zeroes wMapMusic so the next map load
+  -- starts its song from the top; every caller warps next, and the warp
+  -- (re)starts the destination's music in the port anyway.
+  AnchorBGMap          = { "g2_nop" },
+  BGMapAnchorTopLeft   = { "g2_nop" },
+  CancelMapSign        = { "g2_nop" },
+  EnableSpriteUpdates  = { "g2_nop" },
+  ForceMapMusicRestart = { "g2_nop" },
   HasRockSmash     = { "g2_party_move", "ROCK_SMASH", true },
   -- Prism's own name for the same test, and it really is the same test:
   -- CanUseRockSmash (engine/field_moves.asm) is `CheckEngine
@@ -1541,6 +1636,13 @@ local ASM = {
   -- the lab door, even rows the west exit; unlowered, the variable kept the
   -- whole row index and row 2 / 4 stood their guard in the wrong doorway.
   ["1D:6B27"] = { "g2_and_var", 1 },
+  -- MagnetTrainOrMinecartScript's inline block (12:$4550, after the
+  -- scriptstartasm): parks the station the player is in (the script variable,
+  -- from isinarray) and builds the destination list the menu shows.
+  ["12:4550"] = { "g2_station_menu_list" },
+  -- TradeScript (the in-game trade std): `ldh a, [hScriptVar] / ld e, a /
+  -- farcall NPCTrade` -- the trade the object's std parameter names
+  ["25:70D1"] = { "g2_trade_var" },
   ["1B:6C3A"] = { "g2_memory_reward_next" },
   -- Prism's Pachisi board.  Five routines over two flat byte tables per board
   -- -- the tile at each position and the step that leaves it -- plus the
@@ -1553,6 +1655,11 @@ local ASM = {
   PachisiGetPokemon    = { "g2_pachisi_mon" },
   GetPachisiItem       = { "g2_pachisi_item" },
 }
+-- the hacks' own routines (src/script/Gen2HackParity.lua); a label already
+-- listed above keeps its row
+for target, row in pairs(require("src.script.Gen2HackParity").ASM) do
+  if ASM[target] == nil then ASM[target] = row end
+end
 
 -- Two of those read the SCRIPT STREAM themselves: CheckOrphanPointsFromScript
 -- and TakeOrphanPointsFromScript both open with LoadCoinAmountToMem ->
@@ -1564,8 +1671,9 @@ local ASM_TAKES_HALFWORD = {
   TakeOrphanPointsFromScript = true,
 }
 
+local HackParity = require("src.script.Gen2HackParity")
 L.callasm = function(ir, s)
-  local row = ASM[ir[2]]
+  local row = ASM[ir[2]] or HackParity.asmRow(ir[2])
   if not row then return end
   local copy = {}
   for i = 1, #row do copy[i] = row[i] end
@@ -1573,6 +1681,64 @@ L.callasm = function(ir, s)
   emit(s, copy)
 end
 L.memcallasm = L.callasm
+-- `callasm -1`: the far routine the station table names (readarray gives the
+-- bank, readarrayhalfword the address) -- resolved by name by the extractor.
+do
+  local plainCallasm = L.callasm
+  L.callasm = function(ir, s)
+    if ir[2] == "FF:FFFF" then emit(s, { "g2_callasm_halfword" }) return end
+    return plainCallasm(ir, s)
+  end
+end
+
+-- PRISM'S INLINE ASM BLOCKS (`scriptstartasm` / `scriptstartasmf` outside a
+-- `sif`): the extractor names each block by its first byte ("BB:AAAA") and
+-- decodes the script that resumes after it.  A block this table knows runs
+-- its port; any other is logged once by g2_asm_block and skipped, which
+-- leaves the script around it running -- the menus and lines after the block
+-- are what the player was missing.  ASM rows are shared with callasm.
+L.scriptstartasm = function(ir, s)
+  if not ir.asm then return end
+  local row = ASM[ir.asm] or HackParity.asmRow(ir.asm)
+  -- Prism: a block the importer recognised by its bytes (ir.asmOps,
+  -- Gen2PrismAsmTables.blockOps -> Gen2PrismAsmBlocks g2_pr_asm_ops)
+  if not row and type(ir.asmOps) == "table" then row = { "g2_pr_asm_ops", ir.asmOps } end
+  if not row then emit(s, { "g2_asm_block", ir.asm }) return end
+  -- A BLOCK WITH SEVERAL WAYS OUT (Prism, the importer's `exits`: each
+  -- `ld hl, <script> / ret cc` it can leave by): the scripts are compiled in
+  -- with this one, and the block's port answers the label of the exit it
+  -- took ("end" for `ld hl, 0`) or nothing to carry on inline after its
+  -- ScriptStopASM (Gen2PrismAsmBlocks).
+  if type(ir.exits) == "table" then
+    local exits = {}
+    for i, e in ipairs(ir.exits) do
+      local label = type(e) == "table" and e[1] or nil
+      if label == 0 then exits[i] = { "end", e[2] }
+      elseif branch(s, label) then exits[i] = { label, e[2] }
+      else exits[i] = { false, e[2] } end
+    end
+    emit(s, { "g2_asm_exits", exits })
+  end
+  local copy = {}
+  for i = 1, #row do copy[i] = row[i] end
+  emit(s, copy)
+end
+L.scriptstartasmf = L.scriptstartasm
+
+-- `isinarray <wram>, <table>, <cmp<<4|stride>, <count>`: the index of the
+-- entry matching the WRAM bytes, or $FF (Gen2PrismTables).
+L.isinarray = function(ir, s)
+  emit(s, { "g2_isinarray", ir[2], ir[3], ir[4], ir[5], ir.what })
+end
+
+-- Coverage hooks for audits (tools / scratch): which callasm targets and which
+-- specials this VM lowers to something, asked the same way the lowering does.
+function Gen2ScriptVM.knowsAsm(target)
+  return ASM[target] ~= nil or HackParity.asmRow(target) ~= nil
+end
+function Gen2ScriptVM.knowsSpecial(name)
+  return type(name) == "string" and specialKnown(specialKey(name))
+end
 L.setval = function(ir, s) emit(s, { "g2_setvar", ir[2] }) end
 -- the 16-bit twin: the port's script variable is a Lua number either way
 L.setval16 = function(ir, s) emit(s, { "g2_setvar", ir[2] }) end
@@ -1730,6 +1896,9 @@ L.popvar  = function(_, s) emit(s, { "g2_popvar" }) end
 L.pullvar = function(_, s) emit(s, { "g2_peekvar" }) end
 -- Script_swapvar exchanges the top of the stack with the script variable.
 L.swapvar = function(_, s) emit(s, { "g2_swapvar" }) end
+-- Script_pusharray / poparray: the whole array state (Gen2PrismTables)
+L.pusharray = function(_, s) emit(s, { "g2_pusharray" }) end
+L.poparray = function(_, s) emit(s, { "g2_poparray" }) end
 -- Script_swapbyte is `call Script_writebyte` falling into Script_swapvar.
 L.swapbyte = function(ir, s)
   emit(s, { "g2_setvar", ir[2] })
@@ -1741,7 +1910,23 @@ end
 -- two ways and both matter: as a value (a text pointer read out of an array,
 -- handed to `jumptext -1`) and as an ADDRESS -- GetHalfwordVar returns it in
 -- hl, so copyhalfwordvartovar is an indirect read of the WRAM byte it names.
-L.writehalfword = function(ir, s) emit(s, { "g2_sethalfword", ir[2] }) end
+L.writehalfword = function(ir, s)
+  -- a ROM table read out by the extractor (gen2ResolveHalfwordData): every
+  -- script it names has to be compiled into this same row list, because the
+  -- `jump -1` / `scall -1` that reach them only learn which at run time
+  local tbl = type(ir[3]) == "table" and ir[3] or nil
+  if tbl then
+    local function want(t, depth)
+      if depth > 4 or type(t) ~= "table" then return end
+      for _, f in pairs(t.fields or {}) do
+        if type(f.script) == "string" then s.want(f.script) end
+        want(f.array, depth + 1)
+      end
+    end
+    want(tbl, 0)
+  end
+  emit(s, { "g2_sethalfword", ir[2], tbl })
+end
 L.pushhalfword = function(ir, s)
   emit(s, { "g2_sethalfword", ir[2] })
   emit(s, { "g2_pushhalfword" })
@@ -1785,22 +1970,19 @@ L.paragraphdelay = noop
 -- has no single row for.  Built as a compare-and-call chain, so an index the
 -- table does not cover falls straight through exactly as the ROM's would.
 -- `givebadge <n>` -- polished's own command where Gold and Crystal run
--- `setflag ENGINE_<X>BADGE`.  Script_givebadge (25:$73f7): an operand of
--- $10-$17 is a Kanto badge and gets `xor $18` down to bits 8-15, then the
--- engine flag is badge + $21 -- the same Johto-then-Kanto bit order the
--- flag table already names.  Unlowered, beating a gym gave NO badge, so no
--- HM ever became usable.
-local GIVEBADGE_NAMES = {
-  [0] = "ZEPHYRBADGE", "HIVEBADGE", "PLAINBADGE", "FOGBADGE",
-  "MINERALBADGE", "STORMBADGE", "GLACIERBADGE", "RISINGBADGE",
-  "BOULDERBADGE", "CASCADEBADGE", "THUNDERBADGE", "RAINBOWBADGE",
-  "SOULBADGE", "MARSHBADGE", "VOLCANOBADGE", "EARTHBADGE",
-}
+-- `setflag ENGINE_<X>BADGE`.  Script_givebadge: an operand at or above its
+-- `cp n` is a Kanto badge and gets `xor m`, then the engine flag ROW is the
+-- badge plus the `ld de, k` it adds -- all three read off the ROM (round 117,
+-- field.gen2RomTables.givebadge) and the row named by the same resolver a
+-- `setflag` takes.  Unlowered, beating a gym gave NO badge, so no HM ever
+-- became usable.
 L.givebadge = function(ir, s)
+  local field = s.data and s.data.field
+  local g = field and field.gen2RomTables and field.gen2RomTables.givebadge
+  if not g then return end
   local n = ir[2] or 0
-  if n >= 0x10 then n = n - 0x10 + 8 end
-  local name = GIVEBADGE_NAMES[n]
-  if name then emit(s, { "set_flag", name }) end
+  if n >= g.cp then n = require("bit").bxor(n, g.xor) end
+  emit(s, { "set_flag", require("src.script.Gen2Flags").scriptFlag(n + g.add) })
 end
 
 -- `showcrytext <text>, <species>`: PlayMonCry then the box.  The cry uses
@@ -1925,6 +2107,10 @@ end
 -- pointers, the labels for them come from the extractor -- the runtime has no
 -- ROM to reach into.
 L.loadarray = function(ir, s)
+  if ir[2] == TEXT_FROM_HALFWORD then
+    emit(s, { "g2_loadarray_halfword", tonumber(ir[3]) or 0 })
+    return
+  end
   local array = ir[2]
   if type(array) ~= "table" then return end
   emit(s, { "g2_loadarray", array })
@@ -1986,6 +2172,9 @@ L.fruittree = function(ir, s) emit(s, { "g2_fruittree", ir[2], ir[3] }) end
 -- handing over whichever potion happens to share the id.
 L.givetm = function(ir, s)
   if type(ir[2]) == "string" then emit(s, { "give_item", ir[2], 1 }) end
+  -- `givetm $80` (Prism): Script_giveTM's `add a, a / jr nz` -- an operand
+  -- of $00 or $80 takes the machine from hScriptVar (Gen2PrismAsmBlocks)
+  if type(ir[2]) == "number" and ir[2] % 0x80 == 0 then emit(s, { "g2_givetm_var" }) end
 end
 L.givetmnomessage = function(ir, s)
   if type(ir[2]) == "string" then emit(s, { "g2_giveitem", ir[2], 1 }) end
@@ -2371,6 +2560,16 @@ L.loadtrainerwithpal = L.loadtrainer
 -- and with no lowering they read whatever the last command left.
 L.checkegg = function(_, s) emit(s, { "g2_check_party_egg" }) end
 
+-- The hacks' own opcodes (src/script/Gen2HackParity.lua LOWER): each returns
+-- the rows to emit.  An opcode already lowered above keeps its lowering.
+for op, lower in pairs(HackParity.LOWER or {}) do
+  if L[op] == nil then
+    L[op] = function(ir, s)
+      for _, row in ipairs(lower(ir) or {}) do emit(s, row) end
+    end
+  end
+end
+
 -- Lower `entry` and every script reachable from it into one row list.
 -- Coverage hook: an unrecognised opcode lowers to nothing, so the only way to
 -- notice a gap is to ask the table directly.
@@ -2393,6 +2592,8 @@ function Gen2ScriptVM.compile(data, entry)
   local state = {
     out = out,
     stds = pool.stds,
+    -- the dataset, for lowerings that read an imported table (givebadge)
+    data = data,
     has = function(label)
       return type(label) == "string" and scripts[label] ~= nil
     end,
@@ -2456,7 +2657,7 @@ function Gen2ScriptVM.compile(data, entry)
         else
           guardLabel = after                   -- guards exactly the next row
         end
-      elseif op == THEN_OP then
+      elseif op == THEN_OP and not ir.asm then
         -- the marker itself emits nothing
       elseif op == "sendif" then
         local after = table.remove(sifStack)
@@ -2668,6 +2869,14 @@ local function contributionFor(data, mapId, entry, mapDef)
     local textConst = obj and obj.text
     if textConst then
       local rows = Gen2ScriptVM.compile(data, label)
+      -- Prism's PERSONTYPE_JUMPSTD: the std runs as `writebyte <param> /
+      -- jumpstd <std>` (TryObjectEvent), so the variable is set first
+      local param = entry.objectVars and entry.objectVars[objIndex]
+      if rows and param then
+        local withVar = { { "g2_setvar", param } }
+        for _, row in ipairs(rows) do withVar[#withVar + 1] = row end
+        rows = withVar
+      end
       if rows then talk[textConst] = rows end
     end
   end
@@ -2689,6 +2898,13 @@ local function contributionFor(data, mapId, entry, mapDef)
         }
         for _, row in ipairs(rows) do gate[#gate + 1] = row end
         rows = gate
+      end
+      -- Polished's BGEVENT_JUMPSTD: `setval <param> / jumpstd <std>`
+      local param = entry.signVars and entry.signVars[bgIndex]
+      if rows and param then
+        local withVar = { { "g2_setvar", param } }
+        for _, row in ipairs(rows) do withVar[#withVar + 1] = row end
+        rows = withVar
       end
       if rows then talk[textConst] = rows end
     end

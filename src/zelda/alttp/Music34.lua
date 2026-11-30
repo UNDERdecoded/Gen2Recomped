@@ -294,6 +294,7 @@ end
 -- the events seen once a frame (after the game's own update)
 local function eventsFrame(game, s)
   local playing = game.state == "play" or game.state == "room"
+  if game.state == "front" and game.frontFirst then s.title = nil; return end   -- round 102: the front end plays its own M4A songs (Front102)
   if game.state == "title" or game.state == "front" then
     if not s.title then s.title = true; M.music(game, "title") end
     return

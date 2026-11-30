@@ -397,8 +397,7 @@ def main():
         'moveAccuracyMax': 100,     # Crystal: 255
         'namesLengthPrefixed': 1,   # Crystal: 0 ($50-terminated)
         'moveCategoryDivisor': 64,  # Crystal: 0 (no per-move category)
-        'tmCount': 96,              # Crystal: 50
-        'hmCount': 5,               # Crystal: 7
+        # TM / HM counts: read by the importer (src/import/Gen2MachineCounts)
         'tilesetEntry': 14,         # Crystal: 15
         'tilesetCount': 57,         # Crystal: 37 (reader ceiling was 48)
         # Prism drops Crystal's sparse attacker/defender/multiplier list for a
@@ -431,9 +430,11 @@ def main():
     # with zero entries and the import ends up with no items at all.
     manifest['items'] = ['ITEM_%03d' % i for i in range(1, real_items + 1)]
     manifest['numItems'] = real_items
-    manifest['tmhmMoves'] = machines
-    manifest['tms'] = machines[:96]
-    manifest['hms'] = machines[96:]
+    # The machine -> move table is game data, and the import reads it off the
+    # cartridge itself (TMHMMoves), so the manifest does not carry a copy.
+    assert len(machines) == 101, len(machines)
+    for key in ('tmhmMoves', 'tms', 'hms'):
+        manifest.pop(key, None)
     # `stub` is a misnomer inherited from Phase 2B: build_rom_data.py gates its
     # ENTIRE Gen 2 path on `_is_gen2_stub_manifest` (stub and generation == 2),
     # so clearing it does not mean "no longer a stub" -- it drops Prism into the

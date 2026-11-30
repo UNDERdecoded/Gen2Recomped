@@ -402,7 +402,7 @@ Gen2ScriptOps.COMMANDS_POLISHED = {
   { "checkkeyitem", "b" }, { "takekeyitem", "b" }, { "verbosegivekeyitem", "b" }, -- C9
   { "keyitemnotify", "" }, { "givebp", "w" }, { "takebp", "w" }, -- CC
   { "checkbp", "w" }, { "sjumpfwd", "b" }, { "ifequalfwd", "bb" }, -- CF
-  { "iffalsefwd", "b" }, { "iftruefwd", "b" }, { "scalltable", "p" }, -- D2
+  { "iffalsefwd", "b" }, { "iftruefwd", "b" }, { "scalltable", "d" }, -- D2 (scalltable: a dw TABLE of scripts, not a script -- round 116; resolved by gen2JumpTable)
   { "setmapobjectmovedata", "bb" }, { "setmapobjectpal", "bb" }, { "givespecialitem", "b" }, -- D5
   { "givebadge", "b" }, { "setquantity", "" }, { "pluralize", "p" }, -- D8
   -- $DB loadtrainerwithpal is the LAST command.  RunScriptCommand.Jumptable
@@ -507,7 +507,7 @@ local POLISHED_WIDTH_FIXES = {
   -- 25:$6c46). Emitted as a bare number the port cannot branch on it, so the
   -- command does nothing and the script falls into the arm it meant to skip.
   -- That is the Elm loop: his script ends `checkevent 121 / iffalsefwd 32 /
-  -- scall / jumptext`, and with the skip inert the "I need your help!" branch
+  -- scall / jumptext`, and with the skip inert the request branch
   -- runs again every time you answer it.
   sjumpfwd = "j", iffalsefwd = "j", iftruefwd = "j", ifequalfwd = "bj",
   -- EVERY WIDTH BELOW WAS READ OUT OF ITS HANDLER via the jumptable at

@@ -390,7 +390,14 @@ end
 -- with a zero in it: a warp to map 0 is worse than a warp that did not happen.
 local CUSTOM_ARG_DISPATCH = {
   warp = function(ctx, a)
-    Commands.g2_warp(ctx, a[1], a[2], a[3])
+    local mapId = a[1]
+    -- a map read out of a TABLE arrives as the raw `db group, db number`
+    -- pair (the station lists); fold it to the registry key here
+    if type(mapId) == "number" then
+      mapId = require("src.script.Gen2PrismTables").mapByGroupNumber(
+        ctx, mapId % 256, math.floor(mapId / 256) % 256)
+    end
+    Commands.g2_warp(ctx, mapId, a[2], a[3])
   end,
   giveitem = function(ctx, a)
     Commands.g2_giveitem(ctx, ("ITEM_%03d"):format(a[1] % 256), a[2])
@@ -427,6 +434,7 @@ end
 function Commands.g2_halfword_event(ctx,action)
   local flag=require('src.script.Gen2Flags').eventFlag(ctx.g2HalfwordVar or 0)
   if action=='set' then Commands.set_flag(ctx,flag)
+  elseif action=='clear' then Commands.clear_flag(ctx,flag)
   else Commands.check_flag(ctx,flag);setScriptVar(ctx,ctx.lastCheck and 1 or 0) end
 end
 
@@ -477,20 +485,21 @@ end
 -- floor(4 * sqrt(level + 1)): four points for the first level, forty for the
 -- hundredth.
 --
--- The four pairs are consecutive bytes from wMiningLevel ($D4A6): level then
--- EXP, mining, smelting, ball making, jewel making.
-local CRAFT_LEVELS = 0xD4A6
+-- Each craft's level byte (EXP follows it) and its level-up line are that
+-- `loadarray`'s rows, read off the ROM (round 117: Gen2RomTables ->
+-- field.gen2RomTables.craft).  They are NOT in craft order in WRAM: craft 2
+-- (ball making) is the LAST pair and craft 3 (jeweling) the third, and the
+-- old `wMiningLevel + craft * 2` swapped those two crafts' levels.
 local CRAFT_MAX_LEVEL = 100
-local CRAFT_NAMES = { [0] = "mining", "smelting", "ball making",
-                      "jewel making" }
 
 function Commands.g2_craft_exp(ctx, craft)
   local mem = wram(ctx)
   craft = tonumber(craft)
-  if not (mem and craft and craft >= 0 and craft <= 3) then return end
-  local at = CRAFT_LEVELS + craft * 2
+  local rows = require("src.import.Gen2RomTables").get(ctx.game, "craft")
+  local row = rows and craft and rows[craft]
+  if not (mem and row and row.level) then return end
+  local at = row.level
   local amount = scriptVar(ctx)
-  local gained = 0
   -- the cartridge's own loop: every level the one gain is worth, not just one
   for _ = 1, CRAFT_MAX_LEVEL do
     local level, exp = mem[at] or 0, mem[at + 1] or 0
@@ -503,15 +512,16 @@ function Commands.g2_craft_exp(ctx, craft)
     end
     mem[at] = level + 1
     mem[at + 1] = exp - needed
-    gained = gained + 1
+    -- round 118: GiveCraftingEXPScript's loop body is `writetext <line> /
+    -- playwaitsfx 0 / ... / callasmf IncreaseCraftEXP / iftrue .loop` -- the
+    -- line (its level token holding the level just reached) and the sound
+    -- come once for EVERY level the award is worth, not once per award
+    if row.text then
+      Commands.show_text(ctx, row.text, { RAM = tostring(mem[at] or 0) })
+      if Commands.g2_sfx then pcall(Commands.g2_sfx, ctx, 0) end
+    end
     -- the loop re-enters with no further EXP, exactly as `writebyte 0` does
     amount = 0
-  end
-  if gained > 0 then
-    -- the cartridge's own line (GiveCraftingEXPScript's .mining and friends)
-    Commands.show_text(ctx, Strings("Your %s level\ngrew to %d!",
-                                    CRAFT_NAMES[craft] or "crafting",
-                                    mem[at] or 0))
   end
 end
 
@@ -636,14 +646,18 @@ local function halfword(ctx)
   return ctx.g2HalfwordStack
 end
 
-function Commands.g2_sethalfword(ctx, value)
+-- `tbl` is the ROM table the value points at, read out by the extractor
+-- (gen2ResolveHalfwordData) -- what `loadarray -1` and the other -1 operands
+-- reach through (src/script/Gen2PrismTables.lua).
+function Commands.g2_sethalfword(ctx, value, tbl)
   ctx.g2HalfwordVar = tonumber(value) or 0
   ctx.g2HalfwordText = nil
+  ctx.g2HalfwordRef = type(tbl) == "table" and tbl or nil
 end
 
 function Commands.g2_pushhalfword(ctx)
   local st = halfword(ctx)
-  st[#st + 1] = { ctx.g2HalfwordVar or 0, ctx.g2HalfwordText }
+  st[#st + 1] = { ctx.g2HalfwordVar or 0, ctx.g2HalfwordText, ctx.g2HalfwordRef }
 end
 
 function Commands.g2_pophalfword(ctx)
@@ -651,6 +665,7 @@ function Commands.g2_pophalfword(ctx)
   local top = #st > 0 and table.remove(st) or nil
   ctx.g2HalfwordVar = top and top[1] or 0
   ctx.g2HalfwordText = top and top[2] or nil
+  ctx.g2HalfwordRef = top and top[3] or nil
 end
 
 function Commands.g2_peekhalfword(ctx)
@@ -658,6 +673,7 @@ function Commands.g2_peekhalfword(ctx)
   local top = st[#st]
   ctx.g2HalfwordVar = top and top[1] or 0
   ctx.g2HalfwordText = top and top[2] or nil
+  ctx.g2HalfwordRef = top and top[3] or nil
 end
 
 -- Script_addhalfwordtovar / Script_addhalfwordvartovar: halfword = base +
@@ -732,6 +748,13 @@ function Commands.g2_readarrayhalfword(ctx, index)
   local slot = at % 2 == 0 and (at / 2) + 1 or nil
   ctx.g2HalfwordText = slot and texts and texts[slot] or nil
   if ctx.g2HalfwordText == false then ctx.g2HalfwordText = nil end
+  -- a halfword-addressed table's field: whatever the extractor resolved the
+  -- pointer to (text / menu / script / sub-table / far routine)
+  local field = array.fields and array.fields[at] or nil
+  ctx.g2HalfwordRef = field
+  if field and field.text and not ctx.g2HalfwordText then
+    ctx.g2HalfwordText = field.text
+  end
 end
 
 -- `jumptext -1` / `writetext -1`: the line is whichever one the halfword
@@ -904,6 +927,15 @@ end
 -- up as a quantity are modelled; anything else answers 1, which is what the
 -- operand would have been on a plain verbosegiveitem.
 function Gen2Commands.scriptVarValue(ctx, var)
+  -- Polished Crystal renumbered the variables: the import names the one
+  -- whose VarActionTable entry is wKurtApricornQuantity (Gen2PolishedField)
+  local f = ctx.game and ctx.game.data and ctx.game.data.field
+  local pc = f and f.polished and f.polished.field109
+  local kurt = pc and pc.apricorns and pc.apricorns.kurtVar
+  if kurt ~= nil then
+    if var == kurt then return tonumber(ctx.save.g2KurtApricorns) or 1 end
+    return 1
+  end
   if var == 0x16 then -- VAR_KURT_APRICORNS
     return tonumber(ctx.save.g2KurtApricorns) or 1
   end
@@ -1364,7 +1396,7 @@ end
 -- 0 when the player backed out, 1 when the confirmed look DIFFERS from the
 -- one they walked in with, and 2 when it is identical (StringCmp against
 -- wSavedPlayerCharacteristics).  `.giveBackMoney` falls THROUGH into `.no`,
--- which is the stylist's "That's a big disappointment" line.
+-- which is the stylist's disappointed line.
 --
 -- With the routine unlowered, callasm emitted nothing, the script variable
 -- still held whatever checkmoney had left -- 0 for anyone with more than
@@ -1382,7 +1414,7 @@ function Commands.g2_prism_salon(ctx)
   local game, runner = ctx.game, ctx.runner
   local okCust, Cust = pcall(require, "src.ui.PrismCustomization")
   -- A dataset with no customisation table has nothing to change, which is
-  -- the ROM's "you didn't change your look at all" arm -- refund and say so,
+  -- the ROM's unchanged-look arm -- refund and say so,
   -- rather than the refusal, because the player DID say yes.
   if not (okCust and Cust and game and game.stack and Cust.available
           and Cust.available(game)) then
@@ -1703,8 +1735,14 @@ function Commands.g2_load_trainer(ctx, group, id)
   ctx.g2Wild = nil
 end
 
-function Commands.g2_load_wild(ctx, species, level)
+function Commands.g2_load_wild(ctx, species, level, form)
   ctx.g2Wild = { species = species, level = level }
+  -- Polished Crystal's form byte (Gen2ScriptVM L.loadwildmon): kept only
+  -- where the species really has that form in the import (Unown's letters)
+  local def = form and form > 0 and ctx.game and ctx.game.data.pokemon[species]
+  if def and type(def.forms) == "table" and def.forms[form] then
+    ctx.g2Wild.form = form
+  end
   ctx.g2Trainer = nil
 end
 
@@ -1728,7 +1766,7 @@ function Commands.g2_start_battle(ctx)
   if wild then
     ctx.g2Wild = nil
     Commands.start_battle(ctx, "wild", wild.species, wild.level,
-      { shiny = battleType == Commands.G2_BATTLETYPE_SHINY })
+      { shiny = battleType == Commands.G2_BATTLETYPE_SHINY, form = wild.form })
   elseif trainer then
     -- winlosstext's first pointer is the beaten trainer's own line, and
     -- TrainerBattleVictory prints it ON the battle screen just before
@@ -2320,18 +2358,18 @@ function Commands.g2_bank_of_mom(ctx)
       "Should I save money for you?"))
     if ctx.lastCheck then
       save.g2MomSaving = true
-      return momSay(ctx, "startSavingMoney", "OK, I'll save your money.")
+      return momSay(ctx, "startSavingMoney", "Saving: on.")
     end
     save.g2MomSaving = false
-    return momSay(ctx, "justDoWhatYouCan", "Just do what you can.")
+    return momSay(ctx, "justDoWhatYouCan", "Saving: off.")
   end
 
   Commands.ask(ctx, momLine(ctx, "isThisAboutYourMoney",
-    "Is this about your money?"))
+    "Your savings?"))
   if not ctx.lastCheck then return end
 
   save.g2MomMoney = math.max(0, math.floor(tonumber(save.g2MomMoney) or 0))
-  momSay(ctx, "whatDoYouWantToDo", "What do you want to do?")
+  momSay(ctx, "whatDoYouWantToDo", "Savings menu.")
 
   local game, runner = ctx.game, ctx.runner
   local choice = 0
@@ -2376,9 +2414,9 @@ function Commands.g2_bank_of_mom(ctx)
       return momSay(ctx, "haventSavedThatMuch", "I haven't saved that much.")
     end
     if room <= 0 then
-      return momSay(ctx, "notEnoughRoomInWallet", "You can't carry any more.")
+      return momSay(ctx, "notEnoughRoomInWallet", "Wallet full.")
     end
-    momSay(ctx, "takeMoney", "How much do you want to take?")
+    momSay(ctx, "takeMoney", "Amount?")
     momAmount(ctx, math.min(bank, room), function(amount)
       if not amount or amount <= 0 then return end
       save.g2MomMoney = bank - amount
@@ -2389,9 +2427,9 @@ function Commands.g2_bank_of_mom(ctx)
   elseif choice == 3 then
     save.g2MomSaving = not save.g2MomSaving
     if save.g2MomSaving then
-      momSay(ctx, "startSavingMoney", "OK, I'll save your money.")
+      momSay(ctx, "startSavingMoney", "Saving: on.")
     else
-      momSay(ctx, "justDoWhatYouCan", "Just do what you can.")
+      momSay(ctx, "justDoWhatYouCan", "Saving: off.")
     end
   end
 end
@@ -2428,6 +2466,10 @@ end
 -- worth collecting at all.
 function Commands.g2_give_odd_egg(ctx)
   local data = ctx.game.data
+  -- Polished Crystal's eggs are its own ten-byte records (Gen2HackParity)
+  if data.field and data.field.polished and data.field.polished.oddEggs then
+    return require("src.script.Gen2HackParity").givePolishedEgg(ctx, "odd")
+  end
   local def = (data.field or {}).gen2OddEggs
   local eggs = def and def.eggs
   if not (eggs and eggs[1]) then return end
@@ -2979,13 +3021,13 @@ function Commands.g2_std(ctx, id)
     -- Inline PokecenterNurseScript: welcome → yes/no → heal + machine → bye.
     local t = ctx.game.data and ctx.game.data.text or {}
     local bye = t._PokemonCenterFarewellText
-      or Strings("We hope to see\nyou again!")
+      or Strings("Goodbye.")
     local hello = t._PokemonCenterWelcomeText
       or Strings("Welcome to our\nPOKéMON CENTER!")
     if not ctx.save.usedPokecenter then
       ctx.save.usedPokecenter = true
       hello = hello .. "\f"
-        .. (t._ShallWeHealYourPokemonText or Strings("Shall we heal your\nPOKéMON?"))
+        .. (t._ShallWeHealYourPokemonText or Strings("Heal the party?"))
     end
     Commands.ask(ctx, hello)
     if not ctx.lastCheck then
@@ -3025,9 +3067,9 @@ end
 -- run of `ifequal` rows that decide which ball Kurt starts on.
 -- ---------------------------------------------------------------------------
 
--- RED, BLU, BLK, WHT, PNK, GRN, YLW -- the same ids Kurt1 `checkitem`s before
--- it bothers to ask
-local APRICORNS = { 85, 89, 92, 93, 97, 99, 101 }
+-- The apricorns are FindApricornsInBag's own list (ApricornBalls, read off
+-- the ROM in round 117: Gen2RomTables -> field.gen2RomTables.apricorns), in
+-- its order.  A cartridge without that table has no apricorns to offer.
 
 function Commands.g2_select_apricorn(ctx)
   local game, runner, save = ctx.game, ctx.runner, ctx.save
@@ -3037,8 +3079,8 @@ function Commands.g2_select_apricorn(ctx)
   -- SelectApricornForKurt zeroes wKurtApricornQuantity on entry, so a
   -- cancelled pick cannot leave the previous count standing.
   save.g2KurtApricorns = 0
-  for _, id in ipairs(APRICORNS) do
-    local key = string.format("ITEM_%03d", id)
+  for _, key in ipairs(require("src.import.Gen2RomTables").get(game, "apricorns") or {}) do
+    local id = tonumber(key:match("(%d+)$"))
     local qty = save.inventory and save.inventory[key] or 0
     if qty > 0 then
       local def = game.data.items and game.data.items[key]
@@ -3061,7 +3103,7 @@ function Commands.g2_select_apricorn(ctx)
     return
   end
 
-  -- "How many should I make?" -- Kurt_SelectQuantity (engine/events/kurt.asm)
+  -- The quantity prompt -- Kurt_SelectQuantity (engine/events/kurt.asm)
   -- loads wItemQuantity with how many of that apricorn you HAVE and lets you
   -- scroll 1..that, then Kurt_GiveUpSelectedQuantityOfSelectedApricorn takes
   -- exactly that many and the count goes into wKurtApricornQuantity --
@@ -3650,6 +3692,9 @@ function Commands.g2_trade(ctx, index)
     ["RAM:wMonOrItemNameBuffer"] = giveName,
     ["RAM:D086"] = getName,
     ["RAM:wStringBuffer2"] = getName,
+    -- Polished Crystal: D050 carries a shorter alias, so its lines name the
+    -- buffer by that one
+    ["RAM:wStashedTextPointer"] = giveName,
   }
   local function line(kind)
     local rows = texts[kind]
@@ -3674,7 +3719,7 @@ function Commands.g2_trade(ctx, index)
     Commands.ask(ctx, Strings("I'll trade my %s\nfor your %s. OK?", getName, giveName), subs)
   end
   if not ctx.lastCheck then
-    return say("declined", Strings("You don't want to\ntrade? Aww…"))
+    return say("declined", Strings("No trade."))
   end
 
   local picked
@@ -3685,10 +3730,10 @@ function Commands.g2_trade(ctx, index)
   })
   runner:yield()
   if not picked then
-    return say("declined", Strings("You don't want to\ntrade? Aww…"))
+    return say("declined", Strings("No trade."))
   end
   if picked.species ~= trade.give then
-    return say("wrongMon", Strings("Huh? That's not\n%s.", giveName))
+    return say("wrongMon", Strings("Wanted:\n%s.", giveName))
   end
   -- CheckTradeGender (3F:$4C23): only DORIS the DODRIO asks, and she asks for
   -- a female DRAGONAIR.  Gender is read off the mon the same way the summary
@@ -3697,7 +3742,7 @@ function Commands.g2_trade(ctx, index)
   if want then
     local have = require("src.pokemon.DayCare").gender(data, picked)
     if have ~= want then
-      return say("wrongMon", Strings("Huh? That's not\n%s.", giveName))
+      return say("wrongMon", Strings("Wanted:\n%s.", giveName))
     end
   end
 
@@ -3739,6 +3784,14 @@ function Commands.g2_trade(ctx, index)
       newMon.hp = newMon.stats.hp
     end)
   end
+  -- POLISHED CRYSTAL: the row's three DV bytes are all six DVs
+  -- (Gen2PolishedStats); `rawDvs` exists only on that cartridge's trades
+  if type(trade.rawDvs) == "table" and require("src.pokemon.Gen2PolishedStats").active(data) then
+    local PcStats = require("src.pokemon.Gen2PolishedStats")
+    newMon.dvs = PcStats.fromBytes(trade.rawDvs[1], trade.rawDvs[2], trade.rawDvs[3])
+    newMon.stats = nil
+    PcStats.recalc(newMon, data)
+  end
   newMon.traded = true      -- boosted exp, and the Name Rater refuses it
   newMon.ot = (trade.ot ~= "" and trade.ot) or "TRAINER"
   newMon.otId = tonumber(trade.otId) or 0
@@ -3772,7 +3825,7 @@ function Commands.g2_trade(ctx, index)
   require("src.core.Sound").play(data, "Get_Key_Item")
   if texts.tradedFor then Commands.show_text(ctx, texts.tradedFor, subs) end
   require("src.core.Music").restoreMap(data)   -- RestartMapMusic
-  say("thanks", Strings("Yay! I got myself\n%s!", getName))
+  say("thanks", Strings("Traded for\n%s.", getName))
 end
 
 -- wScriptVar: 0 that isn't my mon, 1 you backed out, 2 handed back,
@@ -3880,6 +3933,33 @@ end
 
 function Commands.g2_nop() end
 
+-- Prism's `special SaveParty` / `special RestoreParty` (1E:$46EC / 1E:$46F6):
+-- FarCopyWRAM of the whole wPokemonData block ($01AC bytes from wPartyCount)
+-- out to a spare WRAM bank and back.  The Pokemon-only stretches stash the
+-- player's team, hand over a temporary one, and put the real team back after.
+-- The ROM never clears the copy, so neither does this.
+local function g2CopyValue(v, seen)
+  if type(v) ~= "table" then return v end
+  seen = seen or {}
+  if seen[v] then return seen[v] end
+  local out = {}
+  seen[v] = out
+  for k, x in pairs(v) do out[g2CopyValue(k, seen)] = g2CopyValue(x, seen) end
+  return setmetatable(out, getmetatable(v))
+end
+
+function Commands.g2_save_party(ctx)
+  local save = ctx.game and ctx.game.save
+  if not save then return end
+  save.g2SavedParty = g2CopyValue(save.party or {})
+end
+
+function Commands.g2_restore_party(ctx)
+  local save = ctx.game and ctx.game.save
+  if not (save and type(save.g2SavedParty) == "table") then return end
+  save.party = g2CopyValue(save.g2SavedParty)
+end
+
 -- ---------------------------------------------------------------------------
 -- world / bookkeeping opcodes
 -- ---------------------------------------------------------------------------
@@ -3928,7 +4008,7 @@ function Commands.g2_fruittree(ctx, tree, fallback)
   -- scenery until TryResetFruitTrees clears the flags
   if save.g2FruitTrees[tree] or not itemId then
     return Commands.show_text(ctx,
-      t._FruitBearingTreeText or Strings("It's a fruit-\nbearing tree."))
+      t._FruitBearingTreeText or Strings("A fruit tree."))
   end
   local def = game.data.items[itemId]
   local name = def and def.name or itemId
@@ -3939,14 +4019,14 @@ function Commands.g2_fruittree(ctx, tree, fallback)
   Commands.show_text(
   ctx,
   t._HeyItsFruitText and "_HeyItsFruitText"
-    or Strings("Hey! It's\n%s!", name),
+    or Strings("Found\n%s.", name),
   { RAM = name }
   )
   local quantity = require('src.core.GameVersion').get() == 'polishedcrystal' and math.random(1,3) or 1
   if not require("src.inventory.Bag").add(save, itemId, quantity, game.data) then
     -- .packisfull: the fruit stays on the tree, so the flag is NOT set
     return Commands.show_text(ctx,
-      t._FruitPackIsFullText or Strings("But the PACK is\nfull…"))
+      t._FruitPackIsFullText or Strings("No bag space."))
   end
   save.g2FruitTrees[tree] = true
   ctx.textOpts = ctx.textOpts or {}
@@ -4193,10 +4273,10 @@ function Commands.g2_name_rater(ctx)
            or mon.species
   end
 
-  Commands.ask(ctx, t._NameRaterHelloText or Strings("Would you like me\nto rate names?"))
+  Commands.ask(ctx, t._NameRaterHelloText or Strings("Rate a name?"))
   if not ctx.lastCheck then
     return Commands.show_text(ctx, t._NameRaterComeAgainText
-      or Strings("OK, then. Come\nagain sometime."))
+      or Strings("Cancelled."))
   end
 
   Commands.show_text(ctx, t._NameRaterWhichMonText
@@ -4210,11 +4290,11 @@ function Commands.g2_name_rater(ctx)
   runner:yield()
   if not picked then
     return Commands.show_text(ctx, t._NameRaterComeAgainText
-      or Strings("OK, then. Come\nagain sometime."))
+      or Strings("Cancelled."))
   end
   if Party.isEgg(picked) then
     return Commands.show_text(ctx, t._NameRaterEggText
-      or Strings("Whoa… That's just\nan EGG."))
+      or Strings("Not an EGG."))
   end
 
   setBuffer(game,1,nickOf(picked))
@@ -4224,13 +4304,13 @@ function Commands.g2_name_rater(ctx)
   local player=save.player or {}
   if (ot and ot ~= player.name) or (picked.otId~=nil and player.id~=nil and picked.otId~=player.id) then
     return Commands.show_text(ctx, t._NameRaterPerfectNameText
-      or Strings("Hm… {RAM:wStringBuffer1}?\nWhat a great name!"))
+      or Strings("{RAM:wStringBuffer1}:\nno change needed."))
   end
   Commands.ask(ctx, t._NameRaterBetterNameText
     or "Hm… {RAM:wStringBuffer1}? A better name?")
   if not ctx.lastCheck then
     return Commands.show_text(ctx, t._NameRaterComeAgainText
-      or Strings("OK, then. Come\nagain sometime."))
+      or Strings("Cancelled."))
   end
 
   Commands.show_text(ctx, t._NameRaterWhatNameText
@@ -4249,14 +4329,14 @@ function Commands.g2_name_rater(ctx)
   if not chosen or chosen == "" or chosen == nickOf(picked) then
     setBuffer(game,1,nickOf(picked))
     return Commands.show_text(ctx, t._NameRaterSameNameText
-      or Strings("It might look the\nsame as before,\fbut this new name\nis much better!"))
+      or Strings("Name kept."))
   end
   picked.nickname = chosen
   setBuffer(game,1,chosen)
   Commands.show_text(ctx, t._NameRaterNamedText
     or Strings("All right. This\nPOKéMON is now\vnamed {RAM:wStringBuffer1}."))
   Commands.show_text(ctx, t._NameRaterFinishedText
-    or Strings("That's a better\nname than before!\fWell done!"))
+    or Strings("Name changed."))
 end
 
 -- ---------------------------------------------------------------------------
@@ -4298,7 +4378,7 @@ function Gen2Commands.dayCareDeposit(ctx, which, introText, leftText)
   end
 
   Commands.show_text(ctx, t._WhatShouldIRaiseText
-    or Strings("What should I\nraise for you?"))
+    or Strings("Which one?"))
   local picked
   require("src.ui.Screens").push(game, "PartyMenu", {
     pickOnly = true,
@@ -4311,7 +4391,7 @@ function Gen2Commands.dayCareDeposit(ctx, which, introText, leftText)
   end
   if Party.isEgg(picked) then
     return Commands.show_text(ctx, t._CantAcceptEggText
-      or Strings("Sorry, but I can't\naccept an EGG."))
+      or Strings("Not an EGG."))
   end
   if picked.mail then
     return Commands.show_text(ctx, t._RemoveMailText
@@ -4363,7 +4443,7 @@ function Gen2Commands.dayCareWithdraw(ctx, which)
     Commands.ask(ctx, t._AreWeGeniusesText
       or Strings("Aren't we\ngeniuses?"), { RAM = name })
     if not ctx.lastCheck then
-      return Commands.show_text(ctx, t._OhFineThenText or "Oh, fine then.")
+      return Commands.show_text(ctx, t._OhFineThenText or "Cancelled.")
     end
     local report = t._YourMonHasGrownText
       or Strings("Your #MON grew by {NUM:LEVELS} levels.\fIt will cost ¥{NUM:FEE} to take it back.")
@@ -4381,15 +4461,15 @@ function Gen2Commands.dayCareWithdraw(ctx, which)
       { RAM = name })
   end
   if not ctx.lastCheck then
-    return Commands.show_text(ctx, t._OhFineThenText or "Oh, fine then.")
+    return Commands.show_text(ctx, t._OhFineThenText or "Cancelled.")
   end
   if (save.money or 0) < fee then
     return Commands.show_text(ctx, t._NotEnoughMoneyText
-      or Strings("You don't have\nenough money."))
+      or Strings("Not enough money."))
   end
   if #save.party >= Party.MAX then
     return Commands.show_text(ctx, t._HaveNoRoomText
-      or Strings("You have no room\nfor it."))
+      or Strings("No room."))
   end
 
   save.money = save.money - fee
@@ -4397,7 +4477,7 @@ function Gen2Commands.dayCareWithdraw(ctx, which)
   mon.exp = exp
   mon.level = newLevel
   if def then
-    mon.stats = Stats.calc(def, mon.level, mon.dvs, mon.statExp)
+    mon.stats = Stats.calc(def, mon.level, mon.dvs, mon.statExp, nil, mon.pcNature)
     -- RetrieveBreedmon heals and rounds EXP down to this level's minimum.
     mon.exp = Growth.expForLevel(def.growthRate, newLevel)
     -- WriteMonMoves with wLearningMovesFromDayCare: the levels it grew
@@ -4484,20 +4564,20 @@ function Commands.g2_daycare_outside(ctx)
     DayCare.syncFlags(save)
     ctx.g2Var = 0
     return Commands.show_text(ctx, t._IllKeepItThanksText
-      or Strings("Well then, I'll\nkeep it. Thanks!"))
+      or Strings("Kept."))
   end
   if #save.party >= Party.MAX then
     return Commands.show_text(ctx, t._NoRoomForEggText
-      or Strings("You have no room\nin your party."))
+      or Strings("Party full."))
   end
   breed.egg = nil
   breed.stepsToEgg = nil -- Accepted egg restarts DayCare_InitBreeding.
   DayCare.syncFlags(save)
   Party.add(save.party, egg)
   ctx.g2Var = 0
-  Commands.show_text(ctx, t._ReceivedEggText or Strings("{PLAYER} received\nthe EGG!"))
+  Commands.show_text(ctx, t._ReceivedEggText or Strings("{PLAYER}: EGG\nreceived."))
   Commands.show_text(ctx, t._TakeGoodCareOfEggText
-    or Strings("Take good care of\nit!"))
+    or Strings("..."))
 end
 
 -- `special DayCareMon1/2` ($44/$45) -- the two mons wandering the yard.  The
@@ -4640,6 +4720,13 @@ function Commands.g2_verticalmenu(ctx)
     onCancel = function() runner:resume() end,
   }))
   runner:yield()
+  if menu.values then
+    -- a DYNAMIC menu answers the chosen row's VALUE, and B is $FF
+    -- (Gen2PrismTables g2_loadmenu_halfword)
+    ctx.g2Var = picked ~= 0 and (menu.values[picked] or 0xFF) or 0xFF
+    ctx.lastCheck = picked ~= 0
+    return
+  end
   ctx.g2Var = picked
   ctx.lastCheck = picked ~= 0
 end
@@ -5022,79 +5109,55 @@ function Commands.g2_photo_studio(ctx)
   ctx.lastCheck = true
 end
 
--- RoamMaps adjacency from pret data/wild/roammon_maps.asm.
-local ROAM_MAPS = {
-  ROUTE_29 = { "ROUTE_30", "ROUTE_46" },
-  ROUTE_30 = { "ROUTE_29", "ROUTE_31" },
-  ROUTE_31 = { "ROUTE_30", "ROUTE_32", "ROUTE_36" },
-  ROUTE_32 = { "ROUTE_36", "ROUTE_31", "ROUTE_33" },
-  ROUTE_33 = { "ROUTE_32", "ROUTE_34" },
-  ROUTE_34 = { "ROUTE_33", "ROUTE_35" },
-  ROUTE_35 = { "ROUTE_34", "ROUTE_36" },
-  ROUTE_36 = { "ROUTE_35", "ROUTE_31", "ROUTE_32", "ROUTE_37" },
-  ROUTE_37 = { "ROUTE_36", "ROUTE_38", "ROUTE_42" },
-  ROUTE_38 = { "ROUTE_37", "ROUTE_39", "ROUTE_42" },
-  ROUTE_39 = { "ROUTE_38" },
-  ROUTE_42 = { "ROUTE_43", "ROUTE_44", "ROUTE_37", "ROUTE_38" },
-  ROUTE_43 = { "ROUTE_42", "ROUTE_44" },
-  ROUTE_44 = { "ROUTE_42", "ROUTE_43", "ROUTE_45" },
-  ROUTE_45 = { "ROUTE_44", "ROUTE_46" },
-  ROUTE_46 = { "ROUTE_45", "ROUTE_29" },
-}
-
--- InitRoamMons, read off both cartridges (crystal 0A:$62A0, gold 0A:$67D7).
--- Every roamer is level $28 = 40 and starts with 0 HP recorded.
+-- THE ROAMERS, OFF THE ROM (round 117: Gen2RomTables ->
+-- field.gen2RomTables.roam).  `slots` is what InitRoamMons writes into
+-- wRoamMon1..3 -- species, level and start map, `false` for a slot it leaves
+-- empty (Crystal's and Polished's third: their Suicune is a scripted chain,
+-- not a roamer) -- and `maps` is RoamMaps, each route and the routes it hops
+-- to, in this dataset's own map ids.
 --
--- SUICUNE ONLY ROAMS IN GOLD AND SILVER.  Crystal's InitRoamMons writes two
--- slots and stops -- its Suicune is the scripted Kimono/Tin Tower chain, not a
--- roamer -- and Crystal's FindNest correspondingly has RoamMon1 and RoamMon2
--- where Gold's has three.  Spawning it here put a third beast on the Pokegear
--- map that the cartridge never has.
-local ROAM_START = {
-  RAIKOU  = "ROUTE_42",   -- group 2, map 5
-  ENTEI   = "ROUTE_37",   -- group 10, map 4
-  SUICUNE = "ROUTE_38",   -- group 1, map 12 -- Gold/Silver only
-}
-
-local function roamsInThisVersion(name)
-  if name ~= "SUICUNE" then return true end
-  return not require("src.core.GameVersion").isCrystal()
+-- The hand-copied Gold tables this replaces named maps "ROUTE_42" where the
+-- dataset says "ROUTE42", so RoamMons.check never matched the map you stood
+-- on; and Gold's landmark ids were one off for Crystal's routes 42-46 and
+-- wrong for every Polished route.  Landmarks now come from the map headers.
+local function roamData(game)
+  game = game or package.loaded["src.core.Game"]
+  return require("src.import.Gen2RomTables").get(game, "roam")
 end
 
-local ROAM_SPECIES_ID = {
-  RAIKOU  = "SPECIES_243",
-  ENTEI   = "SPECIES_244",
-  SUICUNE = "SPECIES_245",
-}
+-- the save key of a slot: its species' own name, as the cartridge prints it
+-- (so saves made before this keep their beasts)
+local function slotKey(game, slot)
+  game = game or package.loaded["src.core.Game"]
+  local pokemon = game and game.data and game.data.pokemon
+  local def = pokemon and slot and pokemon[slot.species]
+  local name = def and def.name and tostring(def.name):upper():gsub("[^%w]", "")
+  return (name and name ~= "") and name or nil
+end
+Gen2Commands.roamSlotKey = slotKey
+Gen2Commands.roamData = roamData
 
-local LANDMARK_BY_MAP = {
-  ROUTE_29 = 0x02, ROUTE_30 = 0x04, ROUTE_31 = 0x05,
-  ROUTE_32 = 0x08, ROUTE_33 = 0x0b, ROUTE_34 = 0x0f,
-  ROUTE_35 = 0x12, ROUTE_36 = 0x14, ROUTE_37 = 0x15,
-  ROUTE_38 = 0x19, ROUTE_39 = 0x1a, ROUTE_42 = 0x21,
-  ROUTE_43 = 0x24, ROUTE_44 = 0x26, ROUTE_45 = 0x2a,
-  ROUTE_46 = 0x2c,
-}
-
-local function normalizeMapId(mapId)
+-- A map id as this dataset spells it.  Saves from before round 117 hold the
+-- old table's underscored spelling of the same id.
+local function normalizeMapId(mapId, game)
   if not mapId then return nil end
   local s = tostring(mapId)
-  if ROAM_MAPS[s] then return s end
-  -- ROUTE37 / Route37 -> ROUTE_37
-  local u = s:upper():gsub("%s+", "_")
-  if ROAM_MAPS[u] then return u end
-  local with = u:gsub("^(ROUTE)(%d+)$", "%1_%2")
-  if ROAM_MAPS[with] then return with end
+  local roam = roamData(game)
+  local maps = roam and roam.maps
+  if maps and maps[s] then return s end
+  local squash = s:upper():gsub("[^%w]", "")
+  for id in pairs(maps or {}) do
+    if tostring(id):upper():gsub("[^%w]", "") == squash then return id end
+  end
   return s
 end
 
 local function mapToLandmark(game, mapId)
-  mapId = normalizeMapId(mapId)
-  if not mapId then return nil end
-  if LANDMARK_BY_MAP[mapId] then return LANDMARK_BY_MAP[mapId] end
-  if not game then return nil end
+  mapId = normalizeMapId(mapId, game)
+  game = game or package.loaded["src.core.Game"]
+  if not (mapId and game) then return nil end
   local maps = (game.data and game.data.maps) or {}
-  local def = maps[mapId] or maps[mapId:gsub("_", "")]
+  local def = maps[mapId]
   if def and tonumber(def.landmark) then return tonumber(def.landmark) end
   return nil
 end
@@ -5102,22 +5165,33 @@ end
 -- ONLY called by special $68 (Burned Tower release).  Sets g2RoamReleased so
 -- the pokegear map shows the dogs.  Do NOT call this from daily/menu open.
 function Commands.g2_init_roam_mons(ctx)
+  local roam = roamData(ctx.game)
+  -- PRISM (round 118, roam.guarded): InitRoamMons opens on `ld a, [HP] / or
+  -- [HP+1] / ret nz` -- a roamer still carrying HP is left where it is; one
+  -- never met (HP 0) or beaten (slot cleared) is put back at its start
+  if roam and roam.guarded and ctx.save.g2RoamReleased and type(ctx.save.g2Roam) == "table" then
+    for _, info in pairs(ctx.save.g2Roam) do
+      if type(info) == "table" and info.active ~= false and (tonumber(info.hp) or 0) > 0 then return end
+    end
+  end
   ctx.save.g2RoamReleased = true
   ctx.save.g2Roam = {}
-  for name, startMap in pairs(ROAM_START) do
-    if roamsInThisVersion(name) then
+  for n, slot in ipairs(roam and roam.slots or {}) do
+    local name = slot and slot.map and slotKey(ctx.game, slot)
+    if name then
       ctx.save.g2Roam[name] = {
-        mapId = startMap,
-        speciesId = ROAM_SPECIES_ID[name],
-        landmark = mapToLandmark(ctx.game, startMap) or LANDMARK_BY_MAP[startMap],
+        mapId = slot.map,
+        speciesId = slot.species,
+        landmark = mapToLandmark(ctx.game, slot.map),
         active = true,
-        -- InitRoamMons: `ld a, 40 / ld [wRoamMon1Level], a` for every beast,
-        -- and `xor a / ld [wRoamMon1HP], a` -- 0 meaning "generate new
-        -- stats", i.e. a beast nobody has wounded yet. Both are read by
-        -- RoamMons when one actually steps out, so a slot without them is a
-        -- marker on the Pokegear and nothing more.
-        level = 40,
+        -- InitRoamMons' own level, and `xor a / ld [wRoamMon1HP], a` -- 0
+        -- meaning "generate new stats", i.e. a beast nobody has wounded
+        -- yet. Both are read by RoamMons when one actually steps out, so a
+        -- slot without them is a marker on the Pokegear and nothing more.
+        level = slot.level,
         hp = 0,
+        -- which wRoamMon slot: CheckEncounterRoamMon rolls the slot first
+        slot = n,
       }
     end
   end
@@ -5151,21 +5225,28 @@ end
 -- sets) stayed clear, so Kurt had nothing to react to either.  It also named
 -- the wrong event: EVENT_G2_0487 is a hole in Crystal's table, not the GS
 -- BALL flag, which is 832.  And nothing ever called it.
-local GS_BALL_FLAGS = {
-  beatEliteFour = "EVENT_G2_0068",  -- EVENT_BEAT_ELITE_FOUR
-  gotGsBall     = "EVENT_G2_0832",  -- ..._FROM_GOLDENROD_POKEMON_CENTER
-  canGiveToKurt = "EVENT_G2_0190",  -- EVENT_CAN_GIVE_GS_BALL_TO_KURT
-}
-Gen2Commands.GS_BALL_FLAGS = GS_BALL_FLAGS
+--
+-- The three events are read off the ROM (round 117: Gen2RomTables ->
+-- field.gen2RomTables.gsBall): the `checkevent` that opens the scene's
+-- .gsball branch (got it), the other event that branch sets (Kurt may take
+-- it), and the first `setevent` of HallOfFameEnterScript (beat the Elite
+-- Four).
+local function gsBallFlags(game)
+  game = game or package.loaded["src.core.Game"]
+  return require("src.import.Gen2RomTables").get(game, "gsBall")
+end
+Gen2Commands.gsBallFlags = gsBallFlags
 
 -- Is the GS BALL on offer right now?  On a cartridge this was the mobile /
 -- Mystery Gift distribution answering GS_BALL_AVAILABLE; here it is beating
 -- the Elite Four.  Once the receptionist has handed it over her scene must
 -- stop offering, which is the same test the ROM makes one line later -- doing
 -- it here as well keeps the answer honest for anything else that asks.
-function Gen2Commands.gsBallAvailable(save)
+function Gen2Commands.gsBallAvailable(save, game)
   if not require("src.core.GameVersion").isCrystal() then return false end
   if type(save) ~= "table" then return false end
+  local GS_BALL_FLAGS = gsBallFlags(game)
+  if not GS_BALL_FLAGS then return false end
   local flags = save.flags
   if type(flags) ~= "table" then return false end
   -- ...or the distribution itself: save.gen2MobileEvent is the byte the
@@ -5191,22 +5272,31 @@ function Commands.g2_ensure_roam_landmarks(ctx)
   end
   local roam = ctx.save.g2Roam
   if type(roam) ~= "table" then return end
+  -- the beasts this cartridge's InitRoamMons fills, by save key
+  local slots, numbers = {}, {}
+  local data = roamData(ctx.game)
+  for n, slot in ipairs(data and data.slots or {}) do
+    local key = slot and slotKey(ctx.game, slot)
+    if key then slots[key], numbers[key] = slot, n end
+  end
   for name, info in pairs(roam) do
-    -- Retire a beast this version does not roam.  A Crystal save released
+    -- Retire a beast this cartridge does not roam.  A Crystal save released
     -- before the version check existed has a Suicune slot in it, and it would
-    -- otherwise keep drawing on the Pokegear and Fly maps forever.
-    if not roamsInThisVersion(name) then
+    -- otherwise keep drawing on the Pokegear and Fly maps forever.  (Without
+    -- the import's table nothing is known, and nothing is retired.)
+    if data and data.slots and not slots[name] then
       roam[name] = nil
     elseif type(info) == "table" and info.mapId then
-      info.speciesId = info.speciesId or ROAM_SPECIES_ID[name]
+      local slot = slots[name]
+      info.speciesId = info.speciesId or (slot and slot.species)
+      info.slot = info.slot or numbers[name]
+      info.mapId = normalizeMapId(info.mapId, ctx.game)
       -- Saves released before the beasts could actually be MET have a slot
       -- with no level and no HP in it. Fill those in rather than leaving a
       -- beast that cannot be turned into an encounter.
-      info.level = tonumber(info.level) or 40
+      info.level = tonumber(info.level) or (slot and slot.level)
       info.hp = tonumber(info.hp) or 0
-      info.landmark = mapToLandmark(ctx.game, info.mapId)
-        or LANDMARK_BY_MAP[normalizeMapId(info.mapId)]
-        or info.landmark
+      info.landmark = mapToLandmark(ctx.game, info.mapId) or info.landmark
     end
   end
 end
@@ -5226,20 +5316,23 @@ function Commands.g2_update_roam_positions(ctx)
   -- Always refresh landmarks
   Commands.g2_ensure_roam_landmarks(ctx)
 
+  local data = roamData(ctx.game)
+  local maps = data and data.maps
+  if not maps then return end
+
   -- Only hop when the player moved to a different map
   if curMap and curMap == lastMap then return end
   ctx.save.g2RoamLastMap = curMap
 
-  for name, info in pairs(roam) do
+  for _, info in pairs(roam) do
     if type(info) == "table" and info.active ~= false then
-      local cur = normalizeMapId(info.mapId) or ROAM_START[name]
-      local neighbors = ROAM_MAPS[cur]
+      local cur = normalizeMapId(info.mapId, ctx.game)
+      local neighbors = cur and maps[cur]
       local dest
       if neighbors and #neighbors > 0 then
         -- pret: 1/32 chance fully random, else pick a neighbor
-        if r(0, 31) == 0 then
-          local keys = {}
-          for k in pairs(ROAM_MAPS) do keys[#keys + 1] = k end
+        local keys = data.order or {}
+        if r(0, 31) == 0 and #keys > 0 then
           dest = keys[r(1, #keys)]
         else
           dest = neighbors[r(1, #neighbors)]
@@ -5247,10 +5340,10 @@ function Commands.g2_update_roam_positions(ctx)
       end
       -- UpdateRoamMons.Update rejects the map the PLAYER just came from and
       -- rerolls, so a beast never hops onto the route behind you.
-      if dest and dest == normalizeMapId(lastMap) then dest = nil end
+      if dest and dest == normalizeMapId(lastMap, ctx.game) then dest = nil end
       if dest then
         info.mapId = dest
-        info.landmark = LANDMARK_BY_MAP[dest] or mapToLandmark(ctx.game, dest)
+        info.landmark = mapToLandmark(ctx.game, dest)
       end
     end
   end
@@ -5383,7 +5476,7 @@ function Commands.g2_contest_party_full(ctx)
   ctx.game.stringBuffer = name
   if stored and ctx.runner and ctx.game.stack then
     local prompt = ctx.game.data.text and ctx.game.data.text._CaughtAskNicknameText
-      and "_CaughtAskNicknameText" or Strings("Give a nickname to\n%s?", name)
+      and "_CaughtAskNicknameText" or Strings("Nickname\n%s?", name)
     Commands.show_text(ctx, prompt, {RAM=name}, {choice=function(yes)
       if not yes then ctx.runner:resume(); return end
       require("src.ui.Screens").push(ctx.game, "NamingScreen", {
@@ -5472,7 +5565,10 @@ function Commands.g2_rock_encounter(ctx)
     for _, row in ipairs(rows) do
       pick = pick - row.chance
       if pick < 0 then
-        ctx.g2Wild = {species = row.species, level = row.level}
+        -- Polished Crystal: badge-scaled level, the row's form (Gen2PolishedLevels)
+        local PL = require("src.pokemon.Gen2PolishedLevels")
+        ctx.g2Wild = {species = row.species, level = PL.adjust(ctx.game.data, ctx.save, row.level),
+                      form = PL.active(ctx.game.data) and row.form or nil}
         species = tonumber(row.species:match("(%d+)$")) or 0
         break
       end
@@ -5622,7 +5718,7 @@ local BATTLE_TOWER_ACTIONS = {
   -- $0b is the whole unlock: GoldenrodPokecenter1F_GSBallScene{Left,Right}
   -- take it from there, and so do Kurt and the Ilex Forest shrine.
   [0x0B] = function(ctx)
-    towerAnswer(ctx, Gen2Commands.gsBallAvailable(ctx.save)
+    towerAnswer(ctx, Gen2Commands.gsBallAvailable(ctx.save, ctx.game)
       and GS_BALL_AVAILABLE or 0)
   end,
   [0x11] = function() end,           -- mobile bookkeeping byte
@@ -5657,7 +5753,7 @@ function Commands.g2_battle_tower_action(ctx)
   -- has run -- so it must answer on a save that has never been near the
   -- tower, which is every save that has just cleared the Elite Four.
   if scriptVar(ctx) == 0x0B then
-    return towerAnswer(ctx, Gen2Commands.gsBallAvailable(ctx.save)
+    return towerAnswer(ctx, Gen2Commands.gsBallAvailable(ctx.save, ctx.game)
       and GS_BALL_AVAILABLE or 0)
   end
   if not BattleTower.available(ctx.game) then return towerAnswer(ctx, 0) end
@@ -5808,7 +5904,7 @@ function Commands.g2_battle_tower_battle(ctx)
   -- BATTLETYPE_CANLOSE.  Losing here is not a blackout: the ROM hands control
   -- straight back to Script_BattleRoom, whose `ifnotequal 0
   -- Script_FailedBattleTowerChallenge` runs `warpfacing 1, BATTLE_TOWER_1F,
-  -- 7, 7` and prints "Thanks for visiting!".  Blacking out first sent the
+  -- 7, 7` and prints its farewell line.  Blacking out first sent the
   -- player to the last POKeCENTER, and then the script's own warpfacing
   -- yanked them back to the tower a second later.
   battle.canLose = true

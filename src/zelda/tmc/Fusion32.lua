@@ -192,6 +192,7 @@ function M.start(f, id)
   if not ev or ev.subtask ~= M.SUBTASK_WORLDEVENT then return false end
   local we = data.world and data.world[ev.worldEvent]
   if not we then return false end
+  if require("src.zelda.tmc.WorldEvent110").start(f, id, ev, we, ev.worldEvent) then return true end -- round 110: the script-driven types (13 / 16 / 19 / 20 / 21 / 22) in an aux room (WorldEvent110.lua)
   local room = loadRoom(f, we)
   if not room then return false end
   local c = { we = we, ev = ev, id = id, weId = ev.worldEvent, room = room, phase = 0, t = 0, black = 16, white = 0,
@@ -208,6 +209,8 @@ function M.start(f, id)
     if BANK and BANK[we.bank or 0] then pcall(f.setFlag, f, "bank", we.flag or 0, true, BANK[we.bank]) end
   end
   if t == 5 then stateTiles(c, f, true); require("src.zelda.tmc.WorldEvent34").start(c, f) end -- round 34: WorldEvent_5_0
+  require("src.zelda.tmc.WorldEvent110").viewSpark(c, f, newEnt) -- round 110: sub_08055B70's KINSTONE_SPARK (WorldEvent110.lua)
+  if c.we5 and c.spark110 then c.we5.wait = math.huge end -- round 110: WorldEvent_5_1 waits for the spark's room flag $FF
   f.fusion32 = c
   return true
 end
@@ -355,8 +358,9 @@ function M.frame(f, input)
     if e.deleted then table.remove(c.ents, i) end
   end
   local t = c.we.type
+  if c.we5 and c.spark110 and c.we5.phase == 0 and require("src.zelda.tmc.WorldEvent110").viewReady(c) then c.we5.wait = 0 end -- round 110
   if c.phase == 0 then
-    if c.black == 0 then
+    if c.black == 0 and require("src.zelda.tmc.WorldEvent110").viewReady(c) then -- round 110: WorldEvent_n_1 waits for room flag $FF
       if t == 0 then
         f:message(TEXT_EMPTY_01)
         c.timer, c.phase = 120, 2
@@ -423,8 +427,9 @@ function M.draw(f)
     if a.prio ~= b.prio then return a.prio > b.prio end
     return a.y < b.y
   end)
-  for _, e in ipairs(list) do pcall(drawEnt, f, c, e) end
+  for _, e in ipairs(list) do if not e.overTop then pcall(drawEnt, f, c, e) end end
   pcall(r.drawLayer, r, "top", c.camX, c.camY)
+  for _, e in ipairs(list) do if e.overTop then pcall(drawEnt, f, c, e) end end -- round 110: OAM priority 1 (the spark) over BG1
   if c.we5 then pcall(require("src.zelda.tmc.WorldEvent34").draw, c, f) end -- round 34: worldEvent5's BG3
   local a = c.black / 16
   if c.phase == 5 then a = 1 - math.max(0, c.out) / 16 end

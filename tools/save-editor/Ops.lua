@@ -112,11 +112,14 @@ function Ops.partyAdd(S)
   if #S.save.party >= PartyMod.MAX then
     return Ops.say(S, ("Party is full (%d/%d)"):format(#S.save.party, PartyMod.MAX))
   end
-  local species = S.cat.species[1]
+  -- the first species Pokemon.new can actually build, made through a fence:
+  -- an add that cannot build a mon speaks in the status bar instead of
+  -- raising out of the button (src/pokemon/Gen1EditorRules.lua)
+  local Rules = require("src.pokemon.Gen1EditorRules")
+  local species = Rules.firstUsable(S.data, S.cat.species)
   if not species then return Ops.say(S,'No selectable Pokemon in this dataset') end
-  local mon = MonOps.create(S.data, species, 5)
-  mon.ot = S.save.player.name
-  mon.otId = S.save.player.id
+  local mon, why = Rules.create(S.data, S.save, species, 5)
+  if not mon then return Ops.say(S, ("Could not add %s: %s"):format(species, tostring(why))) end
   table.insert(S.save.party, mon)
   S.selectedParty = #S.save.party
   S.editingMon = mon
@@ -210,10 +213,12 @@ function Ops.setSpecies(S, mon, id)
   -- it in place, so holding the old reference is a real rollback.
   local wasSpecies, wasLevel, wasExp = mon.species, mon.level, mon.exp
   local wasStats, wasHp = mon.stats, mon.hp
+  local wasMoves, wasCatch, wasTypes = mon.moves, mon.catchRate, mon.typeBytes
   local ok, err = pcall(MonOps.setSpecies, S.data, mon, id)
   if not ok then
     mon.species, mon.level, mon.exp = wasSpecies, wasLevel, wasExp
     mon.stats, mon.hp = wasStats, wasHp
+    mon.moves, mon.catchRate, mon.typeBytes = wasMoves, wasCatch, wasTypes
     return Ops.say(S, ("Could not set %s: %s"):format(speciesName(id), tostring(err)))
   end
   return Ops.mark(S, ("Species set to %s"):format(speciesName(id)))
@@ -415,11 +420,11 @@ function Ops.boxAdd(S)
     return Ops.say(S, ("Box %d is full (%d/%d)")
       :format(S.selectedBox, BoxesMod.used(box), BoxesMod.capacity()))
   end
-  local species = S.cat.species[1]
+  local Rules = require("src.pokemon.Gen1EditorRules")
+  local species = Rules.firstUsable(S.data, S.cat.species)
   if not species then return Ops.say(S,'No selectable Pokemon in this dataset') end
-  local mon = MonOps.create(S.data, species, 5)
-  mon.ot = S.save.player.name
-  mon.otId = S.save.player.id
+  local mon, why = Rules.create(S.data, S.save, species, 5)
+  if not mon then return Ops.say(S, ("Could not add %s: %s"):format(species, tostring(why))) end
   local slot=BoxesMod.firstFree(box)
   if BoxesMod.capacity()>20 and S.selectedBoxSlot and not box[S.selectedBoxSlot] then slot=S.selectedBoxSlot end
   box[slot]=mon

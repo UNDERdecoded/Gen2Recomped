@@ -56,6 +56,21 @@ local function buildItems(game, pocket)
       })
     end
   end
+  -- GEN 2'S TM/HM POCKET IS IN MACHINE ORDER, not the order things were
+  -- picked up: TMHM_DisplayPocketItems walks the machine numbers 1..n (TMs,
+  -- then HMs), whatever the bag's own list says (round 115)
+  if pocket == "TM_HM" and require("src.core.GameVersion").isGen2() then
+    local function key(row)
+      local m = (game.data.items[row.value] or {}).machine
+      if type(m) ~= "table" then return 3000 end
+      return (m.kind == "HM" and 1000 or m.kind == "TM" and 0 or 2000) + (tonumber(m.number) or 0)
+    end
+    table.sort(items, function(a, b)
+      local ka, kb = key(a), key(b)
+      if ka ~= kb then return ka < kb end
+      return tostring(a.value) < tostring(b.value)
+    end)
+  end
   return items
 end
 
@@ -183,6 +198,9 @@ local function useOn(game, battle, id, target, list, moveIndex, picker)
       return
     end
   end
+  -- PRISM (round 118): a key item that queues a script -- the Smelter --
+  -- closes the menus and runs it (src/script/Gen2PrismField118.useItem)
+  if not battle and require("src.script.Gen2PrismField118").useItem(game, list, id) then return end
   -- HGSS: the party screen's own msg_0300 line for the item (src/ui/Gen4PartyText.lua)
   local PartyText = require("src.ui.Gen4PartyText")
   local g4Before = (not battle and target) and PartyText.snapshot(game, target) or nil
@@ -687,6 +705,9 @@ local function useOn(game, battle, id, target, list, moveIndex, picker)
         local function afterStats()
           local Experience = require("src.battle.Experience")
           local def = game.data.pokemon[target.species]
+          -- Polished Crystal: the form's own learnset (GetEvosAttacksPointer
+          -- goes through the form index); every other cart keeps `def`
+          def = require("src.pokemon.Gen2PolishedForms").def(game.data, target, def)
           local moves = Experience.movesLearnedAt(def, extra.leveledTo)
           local i = 0
           local function nextStep()
@@ -1250,7 +1271,17 @@ function BagMenu.new(game, opts)
       -- .selectable branches read, so the six key items GSC lets you put on
       -- the SELECT button (BICYCLE, ITEMFINDER, the three rods) offer it and
       -- nothing else does.
-      if gen2 and def and def.registerable then
+      local PCReg = gen2 and def and def.registerable and require("src.ui.Gen2PolishedRegister")
+      if PCReg and PCReg.active(game) then
+        -- Polished Crystal: four slots, SEL toggles (Gen2PolishedRegister)
+        options[#options + 1] = { label = Strings("SEL"), onSelect = function()
+            local r = PCReg.toggle(game, id)
+            require("src.core.Sound").play(game.data, "Press_AB")
+            showMessages(game, { (r == "registered" and Strings("Registered the\n%s.", def.name or id))
+              or (r == "unregistered" and Strings("Unregistered the\n%s.", def.name or id))
+              or Strings("There's no empty\nslot.") })
+          end }
+      elseif gen2 and def and def.registerable then
         options[#options + 1] = { label = Strings("SEL"), onSelect = function()
             game.save.registeredItem = id
             require("src.core.Sound").play(game.data, "Press_AB")
@@ -1316,6 +1347,13 @@ end
 -- registration the player no longer holds is dropped and nothing happens,
 -- which is .CheckRegisteredNo.
 function BagMenu.useRegistered(game)
+  -- Polished Crystal's four SELECT slots (src/ui/Gen2PolishedRegister.lua)
+  local PCReg = require("src.ui.Gen2PolishedRegister")
+  if PCReg.active(game) then
+    return PCReg.useSelect(game, function(pick)
+      useItem(game, nil, pick, { close = function() end, items = {}, index = 1 })
+    end)
+  end
   local id = game.save.registeredItem
   if not id then return false end
   if not BagMenu.canRegister(game, id) or not game.save.inventory[id] then

@@ -21,7 +21,7 @@ position. A command that is under-counted will sit at the top of that ranking
 far more often than chance.
 
     python3 tools/prism_desync_probe.py \\
-        --rom pokeprism.gbc --sym tools/pokeprism.sym --ops tools/prism_ops.lua
+        --rom pokeprism.gbc --sym <path to the build's pokeprism.sym> --ops tools/prism_ops.lua
 
 The static walker cannot size VARIABLE-WIDTH commands by construction, so those
 are the prior suspects: anything whose operand count depends on a byte it just

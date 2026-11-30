@@ -861,6 +861,7 @@ function M.endingUpdate(game)
     e.bright = 1
     if band(game.frame, 3) == 0 then
       local stop = (tb and tb.creditCount or 392) * 8
+      if M.rollStop then stop = M.rollStop(game, tb and tb.creditCount or 392) or stop end   -- r108: Roll108 (the GBA's count * 8 + 0xC0)
       if e.scroll >= stop then newPhase(e, "stop")
       else e.scroll = e.scroll + 1 end
     end
@@ -951,8 +952,8 @@ function M.endingDraw(game)
     if game.state == "room" and game.interior then game:drawRoom() end
     game.ending27 = saved
   elseif e.scene == nil then
-    -- the Triforce room (OURS: black, the drawn Triforce)
-    drawTriforce(120, 8, 24, 1)
+    -- the Triforce room (OURS: black, the drawn Triforce; r107: Poly107's polyhedral Triforce)
+    if not (M.polyDraw and M.polyDraw(game, "room")) then drawTriforce(120, 8, 24, 1) end
     game.cam = game.cam or { x = 0, y = 96 }
     game:drawLink(game.link)
   elseif ph == "scene" then
@@ -972,7 +973,7 @@ function M.endingDraw(game)
     end
     for _, l in ipairs(tb and tb.scenes[k] or {}) do drawLine(game.data, l, l.col * 8, (l.row - 5) * 8) end
   else
-    drawTriforce(120, 50, 30, 0.8)
+    if ph == "theend" or ph == "hang" or not (M.polyDraw and M.polyDraw(game, "roll")) then drawTriforce(120, 50, 30, 0.8) end   -- r107: Poly107
     if ph ~= "theend" and ph ~= "hang" then
       -- line i enters at the bottom when BG3 reaches i * 8; lines from
       -- the count on are not written (R18 < the count)
@@ -1095,12 +1096,15 @@ function M.install(G, D)
       local a = c.maiden
       if c.phase == "maiden" and a and not a.dead then
         local sx, sy = a.x - cam.x, a.y - cam.y
-        -- OURS: the polyhedral crystal as an outline round her
-        lg.setColor(0.6, 0.9, 1, 0.5)
-        lg.polygon("line", sx + 8, sy - 22, sx + 26, sy - 2, sx + 8, sy + 26, sx - 10, sy - 2)
-        lg.setColor(1, 1, 1, 1)
+        -- OURS: the polyhedral crystal as an outline round her (r110: Crystal110's polyhedral crystal when imported)
+        if not (M.crystalDraw and M.crystalDraw(self, a, sx, sy, "pre")) then
+          lg.setColor(0.6, 0.9, 1, 0.5)
+          lg.polygon("line", sx + 8, sy - 22, sx + 26, sy - 2, sx + 8, sy + 26, sx - 10, sy - 2)
+          lg.setColor(1, 1, 1, 1)
+        end
         local spr = self:shadowSprites()
         if spr and a.ai >= 3 then M.drawMaiden(spr, a.zelda, a.D or 1, 0, sx, sy, a.oamFl, math.min(1, a.fade / 31)) end
+        if M.crystalDraw then M.crystalDraw(self, a, sx, sy, "post") end
         local saved = self.cam
         self.cam = cam
         self:drawLink(self.link)

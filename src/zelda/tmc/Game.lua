@@ -121,6 +121,8 @@ function Game:startGame(save)
   save.flags.global = save.flags.global or {}
   save.items = save.items or {}
   save.stats = save.stats or Game.newSave().stats
+  pcall(require("src.zelda.tmc.SaveRepair103").run, self, save) -- round 103: bug98's early swords / $2D, once per save
+  pcall(require("src.zelda.tmc.SaveRepair106").run, self, save) -- round 106: the DHC bell timer's wiped flags / running timer
   self.saveData = save
   self.state = "field"
   self.field = Field.new(self, save)
@@ -255,7 +257,10 @@ function Game:viewSize(scale, wide)
 end
 
 function Game:drawOverlay()
-  if self.state == "field" and self.field then self.field:draw(self.font, "overlay") end
+  if self.state == "field" and self.field then
+    local O = require("src.zelda.tmc.Options102") -- round 102: the brightness over the HUD layer too
+    O.withBrightness(O.currentBrightness(self), self.field.draw, self.field, self.font, "overlay")
+  end
 end
 
 -- round 14: the runtime's menu rows for this game (options it keeps)
@@ -278,6 +283,15 @@ function Game:wheelmoved(_, dy)
 end
 
 function Game:draw()
+  -- round 102: gSaveHeader->brightness (Options102.lua) over the picture
+  local O = require("src.zelda.tmc.Options102")
+  local lvl = O.currentBrightness(self)
+  if lvl ~= 1 and not self._bright102 then
+    self._bright102 = true
+    O.withBrightness(lvl, self.draw, self)
+    self._bright102 = nil
+    return
+  end
   if self.state == "title" and self.title then self.title:draw()
   elseif self.state == "fileselect" and self.files then self.files:draw()
   elseif self.state == "title" then self:drawTitle()

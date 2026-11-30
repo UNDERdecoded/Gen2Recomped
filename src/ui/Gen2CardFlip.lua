@@ -27,25 +27,18 @@ local GREEN = 0x29           -- CardFlip_FillGreenBox
 local BET = 3
 local FLIP_FRAMES = 4        -- .ChooseACard toggles every four frames
 
--- CardFlip_DisplayCardBack's stamp, 5 columns by 6 rows at 38:$4BE6.  The
+-- PlaceCardFaceDown's stamp (5 columns by 6 rows) and the tiles
+-- CardFlip_BlankDiscardedCardSlot leaves behind are the import's (round 117:
+-- Gen2RomTables -> field.gen2RomTables.cardFlip, read off the ROM).  The
 -- face-up stamp lives in field.gen2CardFlip.faceUp.
-local CARD_BACK = {
-  0x08, 0x09, 0x09, 0x09, 0x0a,
-  0x0b, 0x28, 0x2b, 0x28, 0x0c,
-  0x0b, 0x2c, 0x2d, 0x2e, 0x0c,
-  0x0b, 0x2f, 0x30, 0x31, 0x0c,
-  0x0b, 0x32, 0x33, 0x34, 0x0c,
-  0x0d, 0x0e, 0x0e, 0x0e, 0x0f,
-}
+local function tiles(game)
+  return require("src.import.Gen2RomTables").get(game, "cardFlip") or {}
+end
 local CARD_AT = { { 2, 0 }, { 2, 6 } }   -- $c3a2 and $c41a
 
 -- CardFlip_BlankDiscardedCardSlot: the two numbers of a pair share one
 -- three-tile block, so which tiles a discard leaves behind depends on whether
--- its partner has gone too.
-local BLANK_UPPER = { 0x37, 0x38, 0x39 }
-local BLANK_LOWER = { 0x3b, 0x3c, 0x3c }
-local BLANK_BOTH = 0x3d
-local BLANK_TOP, BLANK_TAIL = 0x36, 0x3a
+-- its partner has gone too (tiles(game).top / upper / both / lower / tail).
 
 local function cfg(game)
   return game.data.field and game.data.field.gen2CardFlip or nil
@@ -84,7 +77,7 @@ function Gen2CardFlip.new(game)
   self.stage = "ask"
   self.yesno = 1
   self.message = (game.data.text or {})._CardFlipPlayWithThreeCoinsText
-    or Strings("Play with three\ncoins?")
+    or Strings("Play? (3 coins)")
   return self
 end
 
@@ -208,7 +201,7 @@ function Gen2CardFlip:deal()
   self.faceUpCard = nil
   self.whichCard = 0
   self.stage = "choose"
-  self.message = text(self, "_CardFlipChooseACardText", "Choose a card.")
+  self.message = text(self, "_CardFlipChooseACardText", "Pick a card.")
 end
 
 function Gen2CardFlip:update()
@@ -223,7 +216,7 @@ function Gen2CardFlip:update()
     elseif input:wasPressed("a") then
       if self.yesno ~= 1 then return self.game.stack:pop() end
       if coins(self) < BET then
-        self.message = text(self, "_CardFlipNotEnoughCoinsText", "Not enough coins…")
+        self.message = text(self, "_CardFlipNotEnoughCoinsText", "Too few coins.")
         self.stage = "broke"
         return
       end
@@ -245,7 +238,7 @@ function Gen2CardFlip:update()
     if input:wasPressed("a") then
       Sound.play(self.game.data, "Sfx_StopSlot")
       self.stage = "bet"
-      self.message = text(self, "_CardFlipPlaceYourBetText", "Place your bet.")
+      self.message = text(self, "_CardFlipPlaceYourBetText", "Bet?")
     end
     return
   end
@@ -268,13 +261,13 @@ function Gen2CardFlip:update()
         self.deck = shuffle()
         self.discarded = {}
         self.played = 0
-        self.message = text(self, "_CardFlipShuffledText", Strings.source("The cards have\nbeen shuffled."))
+        self.message = text(self, "_CardFlipShuffledText", Strings.source("Shuffled."))
         self.stage = "shuffled"
         return
       end
       self.stage = "again"
       self.yesno = 1
-      self.message = text(self, "_CardFlipPlayAgainText", Strings.source("Want to play\nagain?"))
+      self.message = text(self, "_CardFlipPlayAgainText", Strings.source("Again?"))
     end
     return
   end
@@ -283,7 +276,7 @@ function Gen2CardFlip:update()
     if input:wasPressed("a") or input:wasPressed("b") then
       self.stage = "again"
       self.yesno = 1
-      self.message = text(self, "_CardFlipPlayAgainText", Strings.source("Want to play\nagain?"))
+      self.message = text(self, "_CardFlipPlayAgainText", Strings.source("Again?"))
     end
   end
 end
@@ -351,6 +344,8 @@ function Gen2CardFlip:drawBoard()
     if row < self.played then self:tile(0xf5, BOARD_COL, row) end
   end
 
+  local t = tiles(self.game)
+  if not (t.upper and t.lower) then return end
   for mon = 0, 3 do
     local column = BOARD_COL + 4 + mon * 2
     for pair = 0, 2 do
@@ -358,12 +353,12 @@ function Gen2CardFlip:drawBoard()
       local upper = self.discarded[(pair * 2) * 4 + mon]
       local lower = self.discarded[(pair * 2 + 1) * 4 + mon]
       if upper then
-        self:tile(BLANK_TOP, column, top)
-        self:tile(lower and BLANK_BOTH or BLANK_UPPER[pair + 1], column, top + 1)
+        self:tile(t.top, column, top)
+        self:tile(lower and t.both or t.upper[pair + 1], column, top + 1)
       end
       if lower then
-        self:tile(upper and BLANK_BOTH or BLANK_LOWER[pair + 1], column, top + 1)
-        self:tile(BLANK_TAIL, column, top + 2)
+        self:tile(upper and t.both or t.lower[pair + 1], column, top + 1)
+        self:tile(t.tail, column, top + 2)
       end
     end
   end
@@ -393,7 +388,8 @@ function Gen2CardFlip:drawCards()
         end
       end
     else
-      self:stamp(CARD_BACK, 5, at[1], at[2])
+      local back = tiles(self.game).back
+      if back then self:stamp(back, 5, at[1], at[2]) end
     end
   end
   if self.stage == "choose" then

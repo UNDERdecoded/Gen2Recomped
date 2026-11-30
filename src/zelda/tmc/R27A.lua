@@ -42,6 +42,39 @@ R.MODULES = {
   "src.zelda.tmc.Jar97", -- round 97: an enemy the Gust Jar swallows dies (GenericDeath; ENEMY_50 copies deleted)
   "src.zelda.tmc.Lift98", -- bug98: a lifted bush / grass / rock / sign lands as its FX (never BreakPot's item = FX type)
   "src.zelda.tmc.Grab99", -- round 99: collision handler 15 grabs (never hurts); WALL_MASTER's timers / hitType $75 (wallMaster.c)
+  "src.zelda.tmc.Door100", -- round 100: BOSS_DOOR type2 1 shuts behind Link (bossDoor.c actions 4 / 5 / 6)
+  "src.zelda.tmc.Shield101", -- round 101: a shield block gives Link the shield's iframes (playerItemShield.c)
+  "src.zelda.tmc.Spiral101", -- round 101: the Four Sword's spiral beam from the spin (itemSword.c sub_08075738), not the swing
+  "src.zelda.tmc.Gate101", -- gate101: area warps only off door act tiles; the flag-gated room code the port skipped
+  "src.zelda.tmc.DropRando103", -- round 103: ZELDA RANDOMIZER item drops (OURS; Drops.randomDrop wrapped, off = untouched)
+  "src.zelda.tmc.Follow104", -- round 104: the Zelda follower across room changes (CreateZeldaFollower faces down; a scroll keeps her history)
+  "src.zelda.tmc.Jar103", -- round 103: a swallowed V1 dark magic dies through its OnDeath (frees its ball: unk_84 0, hitType $2B)
+  "src.zelda.tmc.Vaati103", -- round 103: Vaati Reborn's eye writes reach the body after the body's update (the cartridge's list order)
+  "src.zelda.tmc.Scrub104", -- round 104: BUSINESS_SCRUB_PROLOGUE ($5B), the shield lesson outside the castle (gate101 loads its list)
+  "src.zelda.tmc.Ceremony104", -- round 104: the garden ceremony's chest / sword type actions (cutsceneMiscObject.c types $A / $B)
+  "src.zelda.tmc.Timer105", -- round 105: the bell timer stops at the statue platform (sub_080534AC), counts at locationIndex 29
+  "src.zelda.tmc.Portal105", -- round 105: PLAYER_USEPORTAL is COLLISION_OFF (no hits on the jump / stand / shrink)
+  "src.zelda.tmc.Tennis105", -- round 105: a clone's sword is its own contactedEntity for V3's tennis balls (sub_080ACB40)
+  "src.zelda.tmc.TimeUp106", -- round 106: the bell timer's time-up: MenuFadeIn(5, 6), Zelda's statue (aux cutscene), GAME OVER
+  "src.zelda.tmc.Hurt106", -- round 106: Vaati's Wrath's parts take the swing's own hurtType (the Four Sword: 4 on the downed body)
+  "src.zelda.tmc.VaatiAppears107", -- round 107: Vaati appears outside the castle, the walls, the Moblins, Ezlo's origin story
+  "src.zelda.tmc.Aux107", -- round 107: the aux cutscene room (LoadAuxiliaryRoom: no lists / room code), frozen field under it
+  "src.zelda.tmc.Drops107", -- round 107: GiveItemWithCutscene's shells -> 50 Rupees once every figurine is had
+  "src.zelda.tmc.Rooms107", -- round 107: Hyrule Town's houses' room code (Stockwell's goods, the Post Office, the Inn, ...)
+  "src.zelda.tmc.Rooms108", -- round 108: the rest of the room-code scan (the Inn / Simon beds, Simon's Simulation, castle doors, ...)
+  "src.zelda.tmc.Vaati108", -- round 108: VAATI_APPARATE_MANAGER, the ripple when Vaati appears / vanishes (BG3 priority 0)
+  "src.zelda.tmc.Chuchu108", -- round 108: the Deepwood boss room's first entry (the ChuChu aux cutscene in the Minish Woods)
+  "src.zelda.tmc.ToDBg107", -- round 107: the Temple of Droplets' shafts of light (TEMPLE_OF_DROPLETS_MANAGER's BG3)
+  "src.zelda.tmc.Biggoron109", -- round 109: BIG_GORON (bigGoron.c), the Veil Falls top's BG1 / static BG, the Mirror Shield trade, the Biggoron timer
+  "src.zelda.tmc.Rooms109", -- round 109: SetWorldMapPos (SchoolWest, the Wind Tribe tower's entrance and roof)
+  "src.zelda.tmc.WorldEvent110", -- round 110: world event 19 (the Biggoron rises) in an aux room, the KINSTONE_SPARK
+  "src.zelda.tmc.WorldEvent111", -- round 111: world events 12 / 14 / 17 / 18 / 23 in the aux room, sub_08018C58 in Hyrule Town
+  "src.zelda.tmc.MinishTalk111", -- round 111: Minish Link talks / fuses only with INTERACTION_TALK_MINISH / FUSE entries (no townspeople)
+  "src.zelda.tmc.JumpOut112", -- round 112: jump_status $41 -- Link let go by a Rupee Like / Ghini / Enemy50 hops out and lands
+  "src.zelda.tmc.ChoiceJump112", -- round 112: a message choice's own next text ($05 hi lo), CheckMessageEqual
+  "src.zelda.tmc.NpcTalk112", -- round 112: the Forest / SmallTown / Town Minish, Wind Tribe, Gregal, Goron and Castor statue natives
+  "src.zelda.tmc.GoronShop113", -- round 113: the Goron Merchant's Kinstone shop (GORON_MERCHANT_SHOP_MANAGER $31, his four natives)
+  "src.zelda.tmc.Natives114", -- round 114: the bed rest (sub_0804E864), scripted fusers' own fusion (sub_0807F650), sub_0807FBB4, sub_080A0464
 }
 
 local loaded

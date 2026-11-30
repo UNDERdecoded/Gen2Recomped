@@ -277,6 +277,16 @@ local function hurtLink(E, e, hitType)
   local HB = require("src.zelda.tmc.Hitboxes")
   local s = E:settings(hitType or e.hitType or 0, HB.data(f) and HB.hurtType(p) or 0)
   if not s then return false end
+  -- round 101: CollisionDefault calls CalculateDamage only when the entry's damage is not 0 (the Dark Nut's
+  -- stab, hitType $53: knockback and iframes, no damage); the port took 1 health for it
+  if s.tgtDmg == 0 then
+    if s.orgKbDur > 0 and (p.invuln or 0) == 0 and (p.shieldIfr101 or 0) == 0 and p.state ~= "dead" then
+      knockLink(f, e.x, e.y, s.orgKbSpd, s.orgKbDur)
+      p.invuln = math.max(p.invuln or 0, s.orgIfr >= 128 and 0 or s.orgIfr)
+      return true
+    end
+    return false
+  end
   if s.tgtDmg > 0 or s.orgKbDur > 0 then
     if p:hurt(math.max(s.tgtDmg, 1), e.x, e.y) then
       p.invuln = math.max(s.orgIfr, 30)
@@ -704,9 +714,10 @@ local function slashTouch(E, c)
       knockLink(f, c.x, c.y, s.orgKbSpd, s.orgKbDur)
       if band(s.flags or 0, 1) ~= 0 then sparks(f, c, p) end
       if band(s.flags or 0, 4) ~= 0 then parry(E, c, 2, p.x, p.y, s) else c.contactNow = true end
+      require("src.zelda.tmc.Shield101").onBlock(p, s) -- round 101: the shield's iframes copied to Link
     end
     c.cool = 8
-  elseif (p.invuln or 0) == 0 then
+  elseif (p.invuln or 0) == 0 and (p.shieldIfr101 or 0) == 0 then
     hurtLink(E, c, c.hitType)
     c.contactNow = true
     c.cool = 0x2D -- iframes -$2D

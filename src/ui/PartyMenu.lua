@@ -178,13 +178,13 @@ local function gen2IconImage(game, mon, path)
   local P = require("src.render.PaletteFX")
   local shiny = require("src.pokemon.Pokemon").isShiny(mon)
   local key = path .. "#g2icon#"
-    .. tostring(P.monPalName(game.data, mon.species, nil, shiny))
+    .. tostring(P.monPalName(game.data, mon.species, nil, shiny, mon))
   if iconImages[key] ~= nil then return iconImages[key] or nil end
   local ok, img = pcall(function()
     if not (love.image and love.image.newImageData) then
       return love.graphics.newImage(Assets.resolve(path)) -- headless stub
     end
-    local pal = P.monPal(game.data, mon.species, nil, shiny)
+    local pal = P.monPal(game.data, mon.species, nil, shiny, mon)
     local data = Assets.imageData(path)
     if pal and pal[1] and pal[4] then
       data:mapPixel(function(_, _, r, _, _, a)
@@ -310,6 +310,10 @@ local function drawIcon(game, mon, x, y, selected, counter)
   -- change its menu icon.
   local entry = (icons.bySpecies and icons.bySpecies[mon.species])
              or (def and def.icon)
+  -- Polished Crystal: a form's own icon (Gen2PolishedForms.icons)
+  if type(entry) == "table" and type(entry.forms) == "table" and mon.form and entry.forms[mon.form] then
+    entry = entry.forms[mon.form]
+  end
   local name, path
   if type(entry) == "string" then
     name = entry
@@ -822,7 +826,9 @@ function PartyMenu:update(dt)
             if not (gate and gate.badge) then return true end
             return Badges.has(self.game.save, { id = gate.badge })
           end
-          for _, mv in ipairs(mon.moves) do
+          -- (round 119) only the rows this cartridge's MonMenuOptions has
+          -- (src/ui/Gen2MonMenu119.lua; every move elsewhere)
+          for _, mv in ipairs(require("src.ui.Gen2MonMenu119").filter(self.game, mon.moves)) do
             if mv.id == "FLY" and outside and badged("FLY") then
               table.insert(items, { label = Strings("FLY"), action = "fly" })
             -- LIGHT is carved on the Aerodactyl chamber wall, and the

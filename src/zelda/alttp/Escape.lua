@@ -373,11 +373,14 @@ function E.install(G)
           return true
         end
         local swde = self.swde or 0
-        if s.step == 9 and swde == 0 then
+        -- r110 (Wall110): pushing a wall (bitmask_of_dragstate & 9) pokes it first (0x0809D140)
+        local poke = self.wallPoke110 and self:wallPoke110()
+        if not poke and swde == 0 then
+          if s.step ~= 9 then s.step, s.delay = 9, 0 end   -- r110: 0x0809D228 (button_b_frames 9)
           lk.speedSetting = 12
           if (s.charge or 0) < 64 then s.charge = (s.charge or 0) + 1 end
           self.swordHeld = 9
-        elseif swde == 1 then
+        elseif swde == 1 and not poke then
           lk.speedSetting = 0
           self.swing, self.swordHeld = nil, 0
           self.swordPutAway = (self.swordPutAway or 0) + 1
@@ -387,7 +390,7 @@ function E.install(G)
           s.delay = s.delay - 1
           if s.delay < 0 then
             local f = s.step + 1
-            if f == 13 then f = 10 end
+            if f == 13 then f = 10; if self.wallTap110 then self:wallTap110() end end   -- r110: the wall tap (0x0809D1A6)
             s.step, s.delay = f, cb.swordDelays[f + 1] or 0
           end
         end
@@ -894,7 +897,7 @@ function E.install(G)
         if not a.dead and not (a.inv and a.inv > 0 and a.inv % 4 < 2)
            and self:inPrioPass(Layers.spritePrio(self.data, a.lower)) then
           -- round 9: the sprite's shadow under it (SpriteDraw_Shadow)
-          if spr:hasShadow(a.type) then spr:drawShadow(a.x - cx, a.y - cy, a.type) end
+          if spr:hasShadow(a.type) and not a.ownShadow102 then spr:drawShadow(a.x - cx, a.y - cy, a.type) end   -- r102: Troop102 draws its own (kSoldier_DrawShadow)
           if a.type == 0x3B then require("src.zelda.alttp.DashItem").draw(self, a, a.x - cx, a.y - cy)   -- r21
           elseif a.type == 0xBB and a.shopItem then require("src.zelda.alttp.Shop").draw(spr, a, a.x - cx, a.y - cy, self.frame, self)   -- r22
           else spr:drawActor(a, a.x - cx, a.y - cy, self.frame, self.interior.room) end
@@ -908,7 +911,10 @@ function E.install(G)
       if fo and self:inPrioPass(self:linkObjPrio()) then
         -- round 10: the follower's facing is Link's (0/2/4/6); the actor
         -- direction is 0-3 (up, down, left, right) -- facing left/right crashed
-        spr:drawZelda({ type = 0x76, dir = math.floor((fo.facing or 2) / 2), moving = fo.moving }, fo.x - cx, fo.y + 8 - cy, self.frame)
+        -- r104: Tagalong_Draw (Follow104.lua); the maiden picture only without its tables
+        if not (fo.f104 and require("src.zelda.alttp.Follow104").drawZelda(self, spr, fo.x - cx, fo.y - cy)) then
+          spr:drawZelda({ type = 0x76, dir = math.floor((fo.facing or 2) / 2), moving = fo.moving }, fo.x - cx, fo.y + 8 - cy, self.frame)
+        end
       end
       self:drawOpenedLocks(cx, cy)
       return

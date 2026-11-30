@@ -147,6 +147,7 @@ local function release(E, e) -- sub_080296D8
     p.jumping = true
     p.invuln = 0xA6
     p.kbx, p.kby, p.timer = v[1] * 0x140 / 256, v[2] * 0x140 / 256, 12
+    p.hop112 = { p.kbx, p.kby } -- round 112: the hop out at speed $140 (JumpOut112.lua)
   end
   e.action, e.subtimer = 5, 60
   e.noTouch = nil -- collisionMask |= 3

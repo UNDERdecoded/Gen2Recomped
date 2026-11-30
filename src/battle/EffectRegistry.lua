@@ -369,6 +369,8 @@ function EffectRegistry.runDamaging(battle, ctx, record)
     elseif info.typeMult < 10 then
       battle:sayNext(Strings("It's not very\neffective..."))
     end
+    -- POLISHED CRYSTAL'S INVERSE BATTLE SCORE (src/battle/Gen2PolishedBattle)
+    if battle.onEffectiveness then battle.onEffectiveness(info.typeMult, ctx) end
     if Runtime.wants("battle.damage_dealt") then
       Runtime.emit("battle.damage_dealt", {
         battle = battle, user = user, target = target, move = move,

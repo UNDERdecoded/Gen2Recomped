@@ -220,6 +220,13 @@ local function ensureData(gameVersion)
   end
 
   if codecFor(gameVersion) == Gen2Save then
+    -- WHERE this game keeps its save (Crystal and Prism differ from Gold),
+    -- re-armed on every call: the codec's layout is module-level state and
+    -- the launcher can switch games between two imports.  Restored 2026-11-29
+    -- (the call from 2ebdf2ce was lost in f5e48743).
+    Gen2Save.setLayout(gameVersion or
+      (pcall(require, "src.core.GameVersion")
+       and require("src.core.GameVersion").get()) or nil)
     -- one game's charmap is not another's, and Gen2Save keeps a single
     -- module-level one, so re-arm it whenever the game changes
     if gen2CharmapKey ~= key then

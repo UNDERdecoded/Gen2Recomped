@@ -487,7 +487,7 @@ end
 function Dungeon:tryDoor(p)
   local fx, fy = p:frontPoint(10)
   for _, e in ipairs(self.objs) do
-    if e.closed and (e.keyLock or (e.bossDoor and e.kind2 ~= 2)) and not e.deleted
+    if e.closed and (e.keyLock or (e.bossDoor and e.kind2 == 0)) and not e.deleted -- round 100: only type2 0 takes the big key (Door100)
        and math.abs(e.x - fx) < 16 and math.abs(e.y - fy) < 16 then
       local st = self:state()
       if e.keyLock and (st.keys or 0) > 0 then

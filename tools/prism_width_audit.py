@@ -15,7 +15,7 @@ consumes one byte fewer than the ROM does, and every byte after it is off --
 which is exactly the ">= 232 opcode" garbage the probe sees.
 
     python3 tools/prism_width_audit.py --rom pokeprism.gbc \\
-        --sym tools/pokeprism.sym --ops tools/prism_ops.lua
+        --sym <path to the build's pokeprism.sym> --ops tools/prism_ops.lua
 
 Reports, per command, the width the table claims versus the width the handler's
 own calls imply, and lists the disagreements. It does NOT rewrite the table:

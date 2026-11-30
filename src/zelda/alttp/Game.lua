@@ -75,6 +75,7 @@ function G.new(opts)
   self.music.game = self   -- r33: the overworld music reads the progress
   self.frame = 0
   if self.state == "fs" then self:enterFs() end
+  require("src.zelda.alttp.Front102").bootFront(self)   -- round 102: power-on = the logos, the shared title, the files (the castle title after CHOOSE A GAME)
   return self
 end
 
@@ -129,6 +130,7 @@ function G:update(dt)
       self.titleChoice = 3 - self.titleChoice
     end
     if pressed(self.input, "start") or pressed(self.input, "a") then
+      if self.frontFirst then return self:startChosen() end   -- round 102: the front end came first
       -- round 13: the cartridge's front end (FrontEnd.lua: CHOOSE A FILE,
       -- ENTER A NAME, CHOOSE A GAME) when the cache has its screens
       local FrontEnd = require("src.zelda.alttp.FrontEnd")
@@ -147,6 +149,10 @@ function G:update(dt)
     if pick then
       self.playerName = self.front:playerName() or self.playerName
       self.front = nil
+      if self.frontFirst then   -- round 102: A Link to the Past's own title comes after CHOOSE A GAME
+        require("src.zelda.alttp.Front102").stopAudio(self)
+        if pick == "alttp" then self.state = "title"; self.titleT = 0; return end
+      end
       if pick == "fs" then return self:enterFs() end
       return self:startChosen()
     end
@@ -834,6 +840,7 @@ function G:draw()
   for _, v in ipairs(vis) do
     love.graphics.draw(self.view:screen(v.s).bg2, v.x, v.y)
   end
+  if self.drawOverlayBack then self:drawOverlayBack(vis) end   -- r111: a priority-3 overlay (Overlay111.lua)
   self.online:drawPeers()
   if (self.drops and #self.drops > 0) or (self.debris and #self.debris > 0) or self.owActors
      or (self.anc and #self.anc > 0) then
@@ -904,7 +911,7 @@ function G:showMessage(n)
     local _, ry = self.interior:camera(self.link.x, self.link.y, G.W, G.H)
     cy = ry
   end
-  self.textBox = Text.open(self.data, n, { linkScreenY = self.link.y - cy, name = self.playerName })
+  self.textBox = Text.open(self.data, n, { linkScreenY = self.link.y - cy, name = require("src.zelda.alttp.Front102").fold(self.playerName) })   -- round 102: accented letters folded for this font
   return true
 end
 
@@ -1139,5 +1146,7 @@ require("src.zelda.alttp.BossHooks").install(G)   -- r26a: the items on the late
 require("src.zelda.alttp.ExtractA27").install(G)  -- r27a: grove, fairy, smiths, flute, canes, people, enemies, map, sound
 require("src.zelda.alttp.Controls").install(G)    -- input round: A-action / R-action modes, START = the system menu
 require("src.zelda.alttp.Wide").install(G)        -- widescreen: a wider play field (Wide.lua, ZeldaWide.lua)
+require("src.zelda.alttp.DropRando103").install(G) -- r103: ZELDA RANDOMIZER item drops (OURS; off = the originals, untouched)
+require("src.zelda.alttp.StoryRando").install(G)   -- r104: ZELDA RANDOMIZER story items (OURS; StoryLogic.lua; off = the originals)
 
 return G

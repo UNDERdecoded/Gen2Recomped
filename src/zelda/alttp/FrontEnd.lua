@@ -93,6 +93,7 @@ function FE.new(game)
   local sv = type(game.opts.save) == "table" and game.opts.save
   self.used = not game.newGame
   self.savedName = sv and (sv.name or (sv.alttp and sv.alttp.name)) or nil
+  require("src.zelda.alttp.Front102").feStart(self)   -- round 102: the cartridge's pictures, boot and name rules
   return self
 end
 
@@ -245,6 +246,10 @@ local function pressed(input, b) return input and input.wasPressed(b) end
 -- returns nil, or "alttp" / "fs" once a game is chosen
 function FE:update(input)
   self.t = self.t + 1
+  if self.p102 then   -- round 102 (Front102.lua)
+    local _, pick = require("src.zelda.alttp.Front102").feUpdate(self, input)
+    return pick
+  end
   if self.screen == "file" then
     if pressed(input, "a") or pressed(input, "start") then
       if self.used then self.screen = "game" else self.screen = "name"; self.row, self.col = 0, 0 end
@@ -297,6 +302,7 @@ function FE:playerName()
 end
 
 function FE:draw()
+  if self.p102 and require("src.zelda.alttp.Front102").feDraw(self) then return end   -- round 102
   if self.screen == "file" then
     local used = self.used
     self:compose("file", used and L.fileUsed or L.fileEmpty)

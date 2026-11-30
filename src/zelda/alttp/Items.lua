@@ -528,7 +528,8 @@ function IT.install(G)
     local cb = self.data.roomIdx.combat
     if acts then
       for _, s in ipairs(acts.list) do
-        if not s.dead and (s.lower or false) == (a.lower or false) and Actors.fights(s.type) then
+        if not s.dead and (s.lower or false) == (a.lower or false) and Actors.fights(s.type)
+           and not s.ignoreProjectile then   -- r109: sprite_ignore_projectile (the bush guards, Troop102)
           local bx, by, bw, bh = Actors.hitbox(cb, s)
           if overlap(hx, hy, 1, 1, bx, by - (s.z or 0), bw, bh) then
             local T76 = require("src.zelda.alttp.Tables76")   -- r76: Ancilla_CheckSpriteCollision's recoil, from the ROM

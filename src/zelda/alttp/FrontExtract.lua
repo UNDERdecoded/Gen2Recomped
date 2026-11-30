@@ -96,6 +96,9 @@ function F.run(rom, cache, tick)
   -- cartridge's own code run in FrontRun (nothing of them ships)
   info.layouts = F.layouts(rom, function(i, n) if tick then tick(2 + i / n, 3) end end)
   assert(cache:write(F.FILES.info, S.encode(info)))
+  -- round 102: the boot, the letter pages, the saving / used-file / Multi-Pak
+  -- screens, drawn from the cartridge's own run (Front102.lua)
+  require("src.zelda.alttp.Front102").extract(rom.data, cache)
   if tick then tick(3, 3) end
 end
 
@@ -133,7 +136,9 @@ function F.layouts(rom, tick)
 end
 
 function F.files()
-  return { F.FILES.file, F.FILES.game, F.FILES.info }
+  local out = { F.FILES.file, F.FILES.game, F.FILES.info }
+  for _, rel in ipairs(require("src.zelda.alttp.Front102").files()) do out[#out + 1] = rel end   -- round 102
+  return out
 end
 
 return F

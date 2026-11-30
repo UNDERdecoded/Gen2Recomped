@@ -30,7 +30,12 @@
 --   * SpecialFx with type2 $80 rolls gUnk_0811F960[type].droptable; FX_BUSH
 --     (3) and FX_GRASS_CUT ($17) first pick a variant with Random() & 3
 --     (gUnk_0811FAC8 / gUnk_0811FACC).
--- NOT PORTED: picolytes (no modifier), figurine completion (never all).
+--   * round 107: the picolyte modifier is gEnemyDroptables[picolyteType + 6]
+--     (USA; EU + 9): the drunk picolyte's bottle item $29 .. $2E reads rows
+--     47 .. 52, i.e. gUnk_0800191C[2 .. 7] (the import keeps all 8 rows of
+--     gUnk_0800191C in drops.health; rows 0 / 1 are the health tables).
+--   * round 107: the no-shells modifier follows gSave.stats.hasAllFigurines
+--     (set by FigurineDevice_LostOrFinishedMessage, Figurines.lua).
 local bit = require("bit")
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 
@@ -106,7 +111,7 @@ function Drops.table(f, n)
     base = f.areaDroptable
   elseif n == 15 then base = f.areaDroptable end
   if not base then return nil end
-  local pic = D.modifiers and D.modifiers[0] or ZERO -- picolytes are not ported
+  local pic = Drops.picolyteRow(f, D) -- round 107
   local t = {}
   for k = 0, 15 do t[k] = (base[k] or 0) + (mod[k] or 0) + (pic[k] or 0) end
   local s = f.save.stats
@@ -114,7 +119,7 @@ function Drops.table(f, n)
   if (s.bombCount or 0) == 0 then t[6] = t[6] + 3 end
   if (s.arrowCount or 0) == 0 then t[7] = t[7] + 3 end
   if (s.rupees or 0) <= 10 then t[2] = t[2] + 1 end
-  local m2 = (f.save.hasAllFigurines and D.modifiers and D.modifiers[1]) or ZERO
+  local m2 = (Drops.hasAllFigurines(f) and D.modifiers and D.modifiers[1]) or ZERO
   local m3 = (Drops.allFusions(f) and D.modifiers and D.modifiers[2]) or ZERO
   local sum = 0
   for k = 0, 15 do
@@ -124,6 +129,23 @@ function Drops.table(f, n)
     sum = sum + v
   end
   return t, sum
+end
+
+-- round 107: gEnemyDroptables[picolyteType + 6] (ZERO for no picolyte; rows past the
+-- enemy table are gUnk_0800191C's, which follows it in the ROM: row 45 = gUnk_0800191C[0])
+Drops.ENEMY_ROWS_BEFORE_191C = 45 -- (0x0800191C - 0x0800137C) / 32
+function Drops.picolyteRow(f, D)
+  local t = f.save.stats and f.save.stats.picolyteType or 0
+  if t == 0 then return D.modifiers and D.modifiers[0] or ZERO end
+  local row = t + 6
+  if row < 18 then return D.enemy and D.enemy[row] or ZERO end
+  local h = row - Drops.ENEMY_ROWS_BEFORE_191C
+  return (h >= 0 and D.health and D.health[h]) or ZERO
+end
+
+function Drops.hasAllFigurines(f)
+  local s = f.save.stats
+  return (s and s.hasAllFigurines and s.hasAllFigurines ~= 0) or (f.save.hasAllFigurines and true) or false
 end
 
 function Drops.allFusions(f)

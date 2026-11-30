@@ -67,6 +67,7 @@ end
 function Field:safeContinue()
   local d = self._dungeon
   local p = self.player
+  if self.bed104 or self.intro then return end -- round 104: a new file asleep in bed is not a continue spot
   if not d or not p or not d.unsafeAt or not d:unsafeAt(p.x, p.y, p.layer) then return end
   local s = d:respawnSpot()
   if s then p.x, p.y = s.x, s.y; if s.layer then p.layer = s.layer end; self.entry = { area = self.room.area, room = self.room.room, x = s.x, y = s.y, facing = p.animationState }; self:snapCamera() end
@@ -484,6 +485,7 @@ function Field:message(index, entity, pos, kind)
   if not bytes then return end
   local top = self.player and (self.player.y - self.camY) > 100
   self.textbox = TextBox.new(bytes, { playerName = self.save.name, top = top, assets = self.assets,
+    msgSpeed = tonumber(self.save.msgSpeed) or 1, -- round 102: the file's MESSAGE SPEED (Options102.lua)
     number = self.messageRupees, continue = function(id) return self.assets:message(id) end }) -- round 8
   self.messageRupees = nil
   self.textOwner = entity
@@ -509,6 +511,7 @@ end
 -- out of bed (script_BedInLinksRoom's walk is approximated by a hop to
 -- the floor below the bed)
 function Field:startIntro(script, x, y)
+  if require("src.zelda.tmc.Bed104").start(self, script, x, y) then return end -- round 104: sub_080751E8's bed (Bed104.lua)
   self.intro = { phase = "sleep" }
   self.player.scriptAnim = 0x73A
   self.player.x, self.player.y, self.player.animationState = x or 0x90, y or 0x38, 4
@@ -535,6 +538,7 @@ function Field:updateIntro()
 end
 
 function Field:runPlayerScript()
+  if self.bed104 and require("src.zelda.tmc.Bed104").holdScript(self) then return end -- round 104: no script while he gets up
   local ps = self.playerScript
   if not ps then return end
   local p = self.player
@@ -718,6 +722,10 @@ end
 -- manager's timer 0) or an object.  The cartridge streams them in as they
 -- come on screen; here they all appear with the room.
 function Field:delayedEntityLoad(d)
+  -- round 114: a property past 31 (Hyrule Town's $2D Goron Merchant, $2E Beedle, $2F Gorman, ...) needs the
+  -- header's words past 31 first; they were read only when the Minish-hole manager ran, after the room's lists,
+  -- so the first entry into the town in a session left those NPCs out
+  if (d.paramA or 0) > 31 then require("src.zelda.tmc.Entrance55").extendProps(self) end
   local props = self.room.maps.header.props
   local addr = props and props[d.paramA]
   if not addr then return end
@@ -1189,7 +1197,7 @@ function Field:checkExits(input)
   if require("src.zelda.tmc.SpecialWarp").update(self) then return end -- round 10
   if require("src.zelda.tmc.Edge87").airborne(self, p) then return end -- round 87: jump_status != 0: no exit
   local e = r:areaExitAt(math.floor(p.x), math.floor(p.y)) -- round 14: x.HALF.HI
-  if e then return self:startTransition(e) end
+  if e and require("src.zelda.tmc.Gate101").areaExitOk(self, p, e) then return self:startTransition(e) end -- gate101: only off a door act tile (UpdateDoorTransition)
   local d, ddir = self:doorExit(input)
   if d then return self:startTransition(d, ddir) end
   local edge = 3
@@ -1377,6 +1385,7 @@ function Field:update(input)
     return
   end
   if self.intro then self:updateIntro() end
+  if self.bed104 then require("src.zelda.tmc.Bed104").update(self) end -- round 104: PlayerSleep's wake-up (Bed104.lua)
   if self.playerScript then
     self:runPlayerScript()
     self.player:update(input)

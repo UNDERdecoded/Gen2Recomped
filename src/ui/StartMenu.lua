@@ -286,6 +286,10 @@ function StartMenu.new(game)
       love.graphics.setColor(1, 1, 1, 1)
     end
   end
+  -- PRISM (round 119): the park game's clock (src/ui/Gen2ParkTimer119.lua)
+  require("src.ui.Gen2ParkTimer119").decorate(game, menu)
+  -- PRISM (round 120): the clock box (src/ui/Gen2PrismStartBox120.lua)
+  require("src.ui.Gen2PrismStartBox120").decorate(game, menu)
   return menu
 end
 

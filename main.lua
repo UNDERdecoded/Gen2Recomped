@@ -997,6 +997,8 @@ function love.mousepressed(x, y, button, istouch)
   if Game and (mouseTouch or Game:hasPointerScreen()) and button == 1 and not istouch then
     Game:touchpressed("mouse", x, y)
   end
+  -- round 102: a host that binds mouse buttons (the Zelda runtime's CONTROLS)
+  if Game and Game.mouseButton and not istouch then pcall(Game.mouseButton, Game, button, true) end
 end
 
 function love.mousereleased(x, y, button, istouch)
@@ -1008,6 +1010,7 @@ function love.mousereleased(x, y, button, istouch)
   if editorMode and EditorApp.mousereleased then
     return EditorApp.mousereleased(x, y, button)
   end
+  if Game and Game.mouseButton and not istouch then pcall(Game.mouseButton, Game, button, false) end   -- round 102
   if mouseTouch then
     if Game and button == 1 then pcall(function() Game:touchreleased("mouse", x, y) end) end
     return

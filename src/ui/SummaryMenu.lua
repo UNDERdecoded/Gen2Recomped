@@ -95,7 +95,7 @@ function SummaryMenu:sgbPalettes(game)
       -- GetMonNormalOrShinyPalettePointer, so a shiny wears its alternate
       -- pair here just as it does in battle (and the star sits by the level)
       P.zone(P.monPal(game.data, mon.species, nil,
-                      require("src.pokemon.Pokemon").isShiny(mon)),
+                      require("src.pokemon.Pokemon").isShiny(mon), mon),
              0, 0, 19, 7),
       P.zone(pages[1], 13, 5, 14, 6),
       P.zone(pages[2], 15, 5, 16, 6),
@@ -413,6 +413,8 @@ function SummaryMenu:drawGen2PinkPage()
   local mon, game = self.mon, self.game
   local data = game.data
   local def = data.pokemon[mon.species]
+  -- Polished Crystal: the regional form's types (Gen2PolishedForms)
+  def = require("src.pokemon.Gen2PolishedForms").def(data, mon, def)
   local HudTiles = require("src.render.HudTiles")
   -- LEAVE THE FILL GREY FOR THE ZONE PASS, exactly as the exp bar below does.
   --

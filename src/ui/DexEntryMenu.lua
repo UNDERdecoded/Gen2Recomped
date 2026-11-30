@@ -26,24 +26,30 @@ function DexEntryMenu:sgbPalettes(game)
   if not base then return nil end
   local gen2 = require("src.core.GameVersion").isGen2()
   return { P.whole(base),
-           P.zone(P.monPal(game.data, self.def and self.def.id), 1, 1,
+           P.zone(P.monPal(game.data, self.def and self.def.id, nil, nil, self.formMon), 1, 1,
                   gen2 and 7 or 8, gen2 and 7 or 8) }
 end
 
 local function resolveArgs(speciesOrOpts)
   if type(speciesOrOpts) == "table" then
     return speciesOrOpts.species or speciesOrOpts[1],
-           speciesOrOpts.forceOwned and true or false
+           speciesOrOpts.forceOwned and true or false, speciesOrOpts.mon
   end
   return speciesOrOpts, false
 end
 
 function DexEntryMenu.new(game, speciesOrOpts)
-  local species, forceOwned = resolveArgs(speciesOrOpts)
+  local species, forceOwned, mon = resolveArgs(speciesOrOpts)
   local self = setmetatable({ game = game, forceOwned = forceOwned }, DexEntryMenu)
   self.def = game.data.pokemon[species]
+  -- Polished Crystal: a regional form's own entry and pic (opts.mon; only
+  -- the species and form are kept -- the dex pic is not DV-varied)
+  if type(mon) == "table" and mon.form and require("src.pokemon.Gen2PolishedForms").active() then
+    self.formMon = { species = species, form = mon.form }
+    self.def = require("src.pokemon.Gen2PolishedForms").def(game.data, self.formMon, self.def)
+  end
   local path, trueColor = require("src.pokemon.Sprites").path(
-    game.data, species, "front", { kind = "dex" })
+    game.data, species, "front", { kind = "dex", mon = self.formMon })
   -- `path and pcall(...)` truncates to one value, so img was always nil and
   -- every dex page drew without its pic (#307); the guard has to be a
   -- statement for pcall's second return to survive.

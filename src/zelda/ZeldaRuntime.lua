@@ -69,17 +69,28 @@ end
 
 -- --------------------------------------------------------------- options
 
-local function loadOptions()
+-- round 102 (bug99's note): the options a GBA game runs with are the shared
+-- ones with generation 3's overrides laid over them (SaveData.optionsFor), and
+-- a save folds a changed overridden key back into that override, as the
+-- Pokemon games do -- the Zelda runtime used to read and write only the
+-- shared table, so a per-generation CONTROLS map was ignored here.
+local function loadOptions(version)
   local ok, SaveData = pcall(require, "src.core.SaveData")
   if not ok then return {} end
-  local okO, opts = pcall(SaveData.loadOptions)
+  local okO, opts = pcall(SaveData.optionsFor or SaveData.loadOptions, version)
+  if not (okO and type(opts) == "table") then okO, opts = pcall(SaveData.loadOptions) end
   return okO and type(opts) == "table" and opts or {}
 end
 
 local function saveOptions(opts)
   local ok, SaveData = pcall(require, "src.core.SaveData")
-  if ok then pcall(SaveData.saveOptions, opts) end
+  if ok then
+    local gen = SaveData.generationOf and SaveData.generationOf(nil) or nil
+    pcall(SaveData.saveOptions, opts, nil, gen)
+  end
 end
+R._saveOptions = saveOptions
+R._loadOptions = loadOptions
 
 -- options.zelda = { scale = "integer" | "fit" }; volumes are the shared
 -- musicVol / sfxVol (0-7) every game uses.
@@ -122,13 +133,13 @@ function R.boot(version, extra)
   self.noticeT = 0
   self.chordTicks = 0
   self.extra = extra
-  self.options = loadOptions()
+  self.options = loadOptions(version)
   self.zopts = zeldaOptions(self.options)
   GameVersion.set(version)
 
   -- the same input stack the Pokemon games use
   Input:init()
-  pcall(function() Input:applyBindings(self.options.bindings) end)
+  pcall(function() Input:applyBindings(self.options.bindings, require("src.zelda.ZeldaMenu").replaceTable()) end)   -- round 102: the shown map is the map
   Input:setButtonMode(1)
   local okT, TC = pcall(require, "src.core.TouchControls")
   if okT then
@@ -783,4 +794,7 @@ function Host:nativeCanvas() return self.canvas end
 R.Host = Host
 -- bug99: the pad callbacks follow Game.lua's (raw sticks, triggers, overlay)
 pcall(function() require("src.zelda.ZeldaPad").install(R) end)
+-- round 102: the system menu scrolls; its CONTROLS page (ZeldaMenu.lua)
+do local ok, err = pcall(function() require("src.zelda.ZeldaMenu").install(R) end)
+   if not ok then logWarn("ZeldaMenu: %s", tostring(err)) end end
 return R

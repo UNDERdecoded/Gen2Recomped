@@ -28,7 +28,7 @@
 --   wrap; the GBA has a 9th spot (area 7, Turtle Rock) once
 --   save_ow_event_info[0x47] & 0x20 (the GBA's 0x020022C7); B leaves (the
 --   GBA's cancel), A / R chooses. The landing is the GBA's 20-byte entry
---   (0x150B18: screen, ..., Link y (+10), Link x (+12)) of the spot.
+--   (0x150B18: screen, ..., Link y (+6), Link x (+8); r100) of the spot.
 --   The flute boy's father (Townsfolk30, room 0x103) hears it next to him:
 --   0xA2 (Sprite_FluteDad). The stump kid (sprite 0x2E subtype 1, Dark
 --   World area 0x6A; FluteAardvark_Draw 0x174CEC, kFluteAardvark_Gfx /
@@ -255,7 +255,10 @@ function M.land(game, i)
   local e = tb.land[i + 1]
   if not e then return end
   local lk = game.link
-  lk.world, lk.x, lk.y, lk.facing = "lw", e[7], e[6], 2
+  -- r100: the GBA's loader (0x08078504) puts word +6 in link_y (+0x16C0) and
+  -- word +8 in link_x (+0x16C4); words +10 / +12 are camera values (+0xB8C /
+  -- +0xB90). The port took +10 / +12: Link landed 11-15 px off the spot.
+  lk.world, lk.x, lk.y, lk.facing = "lw", e[5], e[4], 2
   lk.z, lk.moving = 0, false
   game.state = "play"
   game.area = game.ow:area(game:screen())

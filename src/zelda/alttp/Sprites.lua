@@ -209,11 +209,11 @@ function S:drawGuard(a, x, y, frame)
   for i = 3, 0, -1 do
     local j = i + gr * 4 + 1
     local ch, big = g.d2char[j], g.d2big[j]
-    if ch ~= 0x40 then
-      local fl = bit.bor(g.d2flags[j], f)
-      if big == 0 then fl = bit.bor(band(fl, 0xF1), 8) end
-      list[#list + 1] = { bodySlot + (3 - i), x + g.d2xd[j], y + g.d2yd[j], ch, fl, big }
-    end
+    -- r107: Guard_AnimateBody (0x080E22D0) draws the 0x40 piece too, with palette 1 (flags & 0xF1 | 2)
+    local fl = bit.bor(g.d2flags[j], f)
+    if ch == 0x40 then fl = bit.bor(band(fl, 0xF1), 2)
+    elseif big == 0 then fl = bit.bor(band(fl, 0xF1), 8) end
+    list[#list + 1] = { bodySlot + (3 - i), x + g.d2xd[j], y + g.d2yd[j], ch, fl, big }
   end
   local wSlot = rshift(g.d3oam[D + 1] or 4, 2)
   for i = 1, 0, -1 do

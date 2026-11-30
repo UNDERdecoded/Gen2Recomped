@@ -74,10 +74,31 @@ function MonOps.setIv(data, mon, key, value)
 end
 
 -- Keep level; resync exp to the species growth curve (species changes).
+--
+-- A DV mon (Gen 1 / Gen 2) also gets what the cartridge would have built for
+-- the NEW species rather than keeping the old one's: the learnset moves at its
+-- level (an Abra turned Pikachu kept TELEPORT), the catch-rate byte (Gen 1's
+-- box_struct +7, which Yellow's Pikachu and Kadabra carry into Gen 2 as their
+-- held item), and no stale imported type bytes -- GenSave writes those
+-- verbatim when present, so a re-specied mon exported with its old types.  A
+-- mon at full HP stays at full HP.  See src/pokemon/Gen1EditorRules.lua.
 function MonOps.setSpecies(data, mon, species)
   assert(data.pokemon[species], "unknown species")
+  local wasFull = mon.stats and mon.hp ~= nil and mon.hp >= (mon.stats.hp or 0)
+  local oldSpecies = mon.species
   mon.species = species
   MonOps.setLevel(data, mon, mon.level)
+  if oldSpecies ~= species and type(mon.ivs) ~= "table" then
+    require("src.pokemon.Gen1EditorRules").respecies(data, mon, wasFull)
+  end
+end
+
+-- An editor-made mon owned by the save's player, exactly as stampOT does for
+-- a gift: the save's trainer id (rolled once if the save has none, as
+-- BattleState.stampOT does) and name.  An OT id of nil exported as 0 and
+-- made every added mon "traded" (boosted EXP, disobedience past the badge cap).
+function MonOps.stampOwner(save, mon)
+  return require("src.pokemon.Gen1EditorRules").stampOwner(save, mon)
 end
 
 return MonOps

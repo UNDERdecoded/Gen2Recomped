@@ -239,7 +239,7 @@ end
 local WALLBIT = { [0] = 8, 4, 2, 1 }   -- kSprite_Func7_Tab: up, down, left, right
 -- Sprite_CheckTileCollision (header collision 0: the velocity's directions;
 -- flags2 & 0x20: the single point 0x35)
-local function tileCollision(self, a)
+local function tileCollision0(self, a)
   local T = tabs(self.game)
   a.wall = 0
   local flags2 = a.flags2 or 0
@@ -267,6 +267,13 @@ local function tileCollision(self, a)
     end
   end
   return a.wall
+end
+
+-- r101: the floor probe after the tile test (Sprite_CheckTileCollision's tail, Fall101.lua)
+local function tileCollision(self, a)
+  local w = tileCollision0(self, a)
+  if M.afterTile101 then M.afterTile101(self, a) end
+  return w
 end
 
 local function touchLink(self, a, lk)

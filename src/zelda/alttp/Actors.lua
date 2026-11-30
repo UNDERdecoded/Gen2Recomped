@@ -222,6 +222,8 @@ function A:solidAt(x, y)
 end
 
 local function walkable(inside, a, nx, ny)
+  -- r101: the sprite's own probe points when the import's tables are there (Fall101.lua)
+  if A.walkable101 then local r = A.walkable101(inside, a, nx, ny); if r ~= nil then return r end end
   local saved = inside.lower
   inside.lower = a.lower
   local ok = not (inside:blocked(nx + 2, ny + 8) or inside:blocked(nx + 13, ny + 8)

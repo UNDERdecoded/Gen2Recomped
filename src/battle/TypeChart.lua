@@ -18,6 +18,19 @@ function TypeChart.load(data)
   types = data.type_chart.types
 end
 
+-- one battle fought on another chart of the same shape (Polished Crystal's
+-- inverse battle, src/battle/Gen2PolishedBattle.lua); the next load() puts
+-- the cartridge's own rows back
+function TypeChart.useMatchups(list)
+  if type(list) ~= "table" then return end
+  index = {}
+  matchups = list
+  for _, m in ipairs(matchups) do
+    index[m.attacker] = index[m.attacker] or {}
+    index[m.attacker][m.defender] = m.multiplier
+  end
+end
+
 -- the merged type record's category; falls back to the vanilla records
 -- so pure-module callers need no load
 function TypeChart.category(typeId)

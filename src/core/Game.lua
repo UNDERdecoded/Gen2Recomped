@@ -268,6 +268,9 @@ function Game:makeTitleState()
       if self.overworld then self.overworld.fadeOverlay = nil end
       -- New Game keeps the standalone options.lua preferences
       self.save = SaveData.newGame(self:bootConfig())
+      -- a Gen 2 hack starts where ITS cartridge does, even with a mod that
+      -- moves every Gen 2 new game to New Bark (src/core/Gen2StartGuard.lua)
+      require("src.core.Gen2StartGuard").newGame(self.save, self:bootConfig(), self.data)
       -- no bucket carry-over: mod state from an abandoned session must
       -- not leak into a fresh slot; mods seed via save.created instead
       self:adoptSave(self.save)
@@ -2049,6 +2052,10 @@ function Game:restoreSave(loaded, recovered)
   -- for are restored, so a story already advanced past is left alone; see
   -- SaveData.repairOpeningFlags for why that test is the whole of it.
   SaveData.repairOpeningFlags(loaded, self:bootConfig())
+  -- ...and a Gen 2 hack save a mod pointed at New Bark, a map that cartridge
+  -- does not have: only those exact fields, back to the cartridge's own
+  -- new-game values, before validate would report them as a location reset
+  require("src.core.Gen2StartGuard").repairLoaded(loaded, self:bootConfig(), self.data)
   -- Issue #103: 0.1.11 softlocks left CONTINUE in HALL_OF_FAME with
   -- lastOutdoor on Indigo.  One-shot relocate + heal before validate.
   if SaveData.needsPostGameRescue(loaded) then
@@ -2112,6 +2119,9 @@ function Game:restoreSave(loaded, recovered)
   -- and temp vars from the save and skips ON_TRANSITION (OverworldController
   -- setMap's gen4Continuing)
   if self.overworld then self.overworld.continuingSave = not specialLocation end
+  -- GEN 2: Continue's JumpRoamMons, before the map is set up (round 119,
+  -- src/world/Gen2Roam119.lua; nothing on any other cartridge)
+  pcall(function() require("src.world.Gen2Roam119").onContinue(self, loaded) end)
   self.stack:push(self.overworld, loaded.player.map,
                   loaded.player.x, loaded.player.y, loaded.player.facing)
   -- Platinum's Journal (FieldTask_LoadSavedGameMap): opened first when two

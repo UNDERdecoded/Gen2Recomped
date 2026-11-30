@@ -190,7 +190,9 @@ local function cloneSwords(f, p)
       local dx, dy = c.x - math.floor(p.x), c.y - math.floor(p.y)
       local hurt = require("src.zelda.tmc.FourSword89").cloneHurt(f, p) -- round 89: the clone's move is Link's (a spin hits as a spin, the boss parts too)
       f.swordHurt31 = hurt
+      f.swordClone105 = c -- round 105: which clone's sword this is (its own PLAYER_ITEM_SWORD: Tennis105)
       E:swordHits({ x = b.x + dx, y = b.y + dy, w = b.w, h = b.h }, hurt) -- round 84: playerClone.c: the clone's sword is Link's (field_0x68)
+      f.swordClone105 = nil
       f.swordHurt31 = nil
     end
   end

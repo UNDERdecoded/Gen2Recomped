@@ -1426,10 +1426,96 @@ local function markerFor(version)
   -- unreadable MULTICHOICE_48 (65 lists, was 48): the Direct Corner's TRADE /
   -- COLOSSEUM (50) and JOIN / LEAD (63) lists, the Seagallop ferries
   if version == "firered" then revision = "firered-trade-scene-v1:firered-multichoice-v2:" end
-  if version == "polishedcrystal" then revision = "polished-stored-unown-forms-v7:" end
+  -- polished-rom-names-v1: constants.speciesNames / moveNames / itemNames are
+  -- read off the cartridge at import (Gen2RomNames) instead of shipped in the
+  -- scaffold -- now in the ROM's own spelling ("Poké Ball", "Nidoran♀") -- and
+  -- sheet / WRAM labels that share an address resolve alphabetically, so the
+  -- cache no longer flips SPRITE_SOLDIER/ENGINEER between runs
+  -- polished-inline-text-v1: map_scripts' writethistext / jumpthistext* carry
+  -- the text that follows the opcode (Gen2PolishedInline), and writethistext
+  -- resumes after it instead of decoding the text as commands
+  -- polished-trainer-holes-v1: TrainerGroups' non-address `dba` row ($7A) is a
+  -- hole, not the end -- classes 122..146 (Cheryl .. Rei) are extracted
+  -- polished-parity108-v1: inert / ObjectEvent / cry / trade objects
+  -- (Gen2PolishedObjects), the 33-byte NPCTrades rows, Huffman runs that end
+  -- in `@` hand back to the text commands, getstring's inline name (Route
+  -- 23's officers decoded), jumpstd bg events carry their `setval` byte
+  -- (signVars), field.polished (trash cans, bridges, grottoes, maniacs, lures)
+  -- polished-parity109-v1: key items named by the ROM's own numbering
+  -- (KeyItemNames opens with NO_KEY_ITEM's "Cancel"), field.polished.field109
+  -- (rock items, apricorns + Kurt's variable, region bounds, the Rugged Road
+  -- and Snowtop Mountain callbacks, lures, the shiny Ditto, Rei, trendy
+  -- phrase -- Gen2PolishedField)
+  -- polished-parity110-v1: field.polished.stats110 (option defaults, EV
+  -- yields, LegendaryMons, trainer class DV/EV rows, EV items, stat names,
+  -- Hyper Training's menu and texts -- Gen2PolishedStatTables) and trainer
+  -- slots' DV / EV spreads and personality bytes (pcDvs / pcEvs /
+  -- pcPersonality) for the six-DV / EV stat model (Gen2PolishedStats)
+  -- polished-parity111-v1: type_chart rows rescaled from the hack's $10
+  -- units to tenths (they were read as tenths: SE hit x3.2, NVE x0.8),
+  -- trainer form bytes split into extended species / form / gender (every
+  -- species past 255 fought as species - 256), Psychic Inver's WRAM class and
+  -- pool (Gen2PolishedBattle.ramClasses), field.polished.battle111 (inverse
+  -- chart, score, Hidden Power) and judge111 (the EV / IV judge, its art)
+  -- polished-parity112-v1: regional / cosmetic forms (Gen2PolishedForms:
+  -- per-form base data, pics, palettes, evolutions, wild form rules), the
+  -- evolution target's form, wild slots' extended species bit
+  -- polished-parity113-v1: field.polished.wild113 (Gen2PolishedWild: the
+  -- badge-scaled level rule, surf bump, four-byte headbutt / rock rows with
+  -- forms, the hack's own fishing groups / items / FishMonMaps) -- the
+  -- Crystal-shaped fishGroups that misread every Polished row are dropped
+  -- polished-parity114-v1: field.polished.save114 (Gen2PolishedSave: the
+  -- battery save's runs, checksums, storage database, savemon struct, bag
+  -- lists, name glyphs -- the Polished save codec reads nothing else)
+  -- polished-parity115-v1: field.gen2BoxNames, and TM / HM / tutor counts read from the pocket code
+  -- (Gen2MachineCounts: the manifest's 70 / 7 / 35 named five TMs as HMs and
+  -- four HMs as tutors), no tutor slots synthesised as pocket items, and
+  -- field.polished.save114.machines is the machine count (was one past it)
+  -- polished-parity116-v1: synthesised TM / HM items carry their move's
+  -- description (Gen2MoveDescriptions: what TMHM_ShowTMMoveDescription
+  -- prints), `scalltable` operands decode as script TABLES (were one
+  -- script: Route34LyraIntroductionTable read as startbattle / checktmhm),
+  -- field.polished.battle116 (Gen2PolishedDamage116: contact, Sheer Force,
+  -- move effects, Mold Breaker, the pinch multiplier)
+  if version == "polishedcrystal" then revision = "polished-stored-unown-forms-v7:polished-rom-names-v1:polished-inline-text-v1:polished-trainer-holes-v1:polished-parity108-v1:polished-parity109-v1:polished-parity110-v1:polished-parity111-v1:polished-parity112-v1:polished-parity113-v1:polished-parity114-v1:polished-parity115-v1:polished-parity116-v1:polished-parity117-v1:polished-parity118-v1:" end
+  -- polished-parity118-v1: field.polished.held118 (Gen2PolishedHeld118: the
+  -- burn / crit / held-item steps on the damage product, Neutralizing Gas)
+  -- polished-parity117-v1 / prism-parity117-v1 / gen2-rom-tables117-v1:
+  -- field.gen2RomTables (Gen2RomTables: Magikarp lengths, apricorn balls,
+  -- roamers, GS Ball events, the new-game event set, givebadge, Prism crafts,
+  -- Unown sets, type boosters, card flip tiles -- read off the ROM where the
+  -- runtimes held hand copies); Prism also gains its new-game events and
+  -- variable sprites (InitializeEventsScript opens on `wildoff`)
   -- prism-coord-event-flag-v1: map_scripts coords carry the xy_trigger's
   -- event gate (`event`), which Laurel Forest's lab-door guards need
-  if version == "prism" then revision = "prism-events-art-v2:prism-coord-event-flag-v1:" end
+  -- prism-script-asm-resume-v1: map_scripts decodes past inline asm blocks
+  -- (scriptstartasm resumes after ScriptStopASM, rows carry `asm`), marks
+  -- -1 operands (loadarray / scall / jump / isinarray), and attaches the
+  -- halfword-addressed tables to `writehalfword` (Magnet Train / minecarts)
+  -- prism-trainer-class-holes-v1: trainers past TrainerGroups' `dw 0` rows
+  -- (the Johto / Kanto gym leaders, Brown) are extracted
+  -- prism-parity108-v1: `varblocks` rows carry their decoded flag/block table
+  -- (Gen2PrismParity), field.prismParity (Laurel Forest OT, respawnable
+  -- event mon flags)
+  -- prism-parity110-v1: inline asm blocks carry every `ld hl, <script> /
+  -- ret cc` way out (`exits`, gen2AsmExits) with those scripts decoded, and
+  -- field.prismParity.asm110 (Merson's flags / ordinals, the Spurge gym and
+  -- TM exchange blocks -- Gen2PrismAsmTables)
+  -- prism-parity113-v1: inline asm rows carry `asmOps` when the block is one
+  -- the VM can run from its bytes (Gen2PrismAsmTables.blockOps: a counter
+  -- bumped and cleared, a sticky 16-bit count, the dream's player-sprite
+  -- object)
+  -- prism-parity115-v1: field.gen2BoxNames (Gen2BoxNames, the default box
+  -- names' prefix)
+  -- prism-parity116-v1: field.prismParity.happinessTutor (Gen2PrismTutor:
+  -- the happiness tutor's move table, threshold and lines), synthesised TM /
+  -- HM items carry their move's description (Gen2MoveDescriptions)
+  if version == "prism" then revision = "prism-events-art-v2:prism-coord-event-flag-v1:prism-script-asm-resume-v1:prism-trainer-class-holes-v1:prism-parity108-v1:prism-parity110-v1:prism-parity113-v1:prism-parity115-v1:prism-parity116-v1:prism-parity117-v1:prism-parity118-v1:" end
+  -- prism-parity118-v1: the one roamer (field.gen2RomTables.roam.single /
+  -- roll / guarded, read off InitRoamMons and CheckEncounterRoamMon), the
+  -- new-game `wildoff` (gen2RomTables.wildOff), the park minigame / QR signs
+  -- / smelting (field.prismParity.park118 / qr118 / smelt118 and the blocks'
+  -- `asmOps`, Gen2PrismField118), and the manifest's own charmap
   -- hgss-phone-call-v1: gen4_hgss_phone_call (Gen4HgssPhoneCall), the
   -- scripted Pokegear calls' phonebook / script defs / ink
   -- hgss-emotes-v1: gen4_emotes from HGSS's own /a/1/0/3 (members 118 / 125)
@@ -1485,9 +1571,38 @@ local function markerFor(version)
   -- Include version-specific field encounters, sleep, swarm and rate tables.
   -- Only these three caches need rebuilding; other markers remain stable.
   -- v8: field.gen2TradeAnim, GSC's own trade movie art (Gen2TradeArt).
+  -- gen2-box-names-v1: field.gen2BoxNames, the default PC box names' prefix
+  -- (Gen2BoxNames, read out of SetDefaultBoxNames)
   if version == "gold" or version == "silver" or version == "crystal" then
-    revision = "gen2-field-encounters-v8:"
+    revision = "gen2-field-encounters-v8:gen2-box-names-v1:"
   end
+  -- crystal-specials116-v1: field.gen2CrystalSpecials (Gen2CrystalSpecials:
+  -- GiveDratini's movesets / species and the move tutor's moves, read off
+  -- the ROM -- they were hand-copied lists).  Crystal only: Gold and Silver
+  -- have neither routine and import the same as before.
+  if version == "crystal" then revision = revision .. "crystal-specials116-v1:" end
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-rom-tables117-v1:"
+  end
+  -- gen2-roam119-v1 / prism-parity119-v1 / polished-parity119-v1:
+  -- field.gen2RomTables.jumpRoam / roamLoad (Gen2RomTables119: Continue's
+  -- JumpRoamMons, LoadEnemyMon's kept DVs and low-byte HP) on every Gen 2
+  -- cartridge; Prism's park119 / flee119 (Gen2PrismField119); Polished
+  -- Crystal's held119 (Gen2PolishedHeld119)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-roam119-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity119-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity119-v1:" end
+  -- gen2-catch120-v1 / prism-parity120-v1 / polished-parity120-v1:
+  -- field.gen2RomTables.catch120 / flee120 / roam120 / startBox120
+  -- (Gen2Battle120: each cartridge's own catch, TryEnemyFlee's lists, which
+  -- map setups and battle ends move the roamers, Prism's START clock)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-catch120-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity120-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity120-v1:" end
   -- field.tradeArt: the cable-trade movie's tiles out of the ROM
   -- (Gen1TradeArt); without it the trade ran on drawn stand-ins.
   if version == "red" or version == "blue" or version == "yellow" then

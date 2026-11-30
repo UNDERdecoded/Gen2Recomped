@@ -103,7 +103,7 @@ function Commands.g2_link_timeout(ctx)
   if addr and ctx.save then
     ctx.save.g2Wram = ctx.save.g2Wram or {}
     -- nonzero: the friend's game is a Gen 2 one; 0 sends Trade Center and
-    -- Colosseum to "can't link to the past" and the Time Capsule in
+    -- Colosseum to the refusal line and the Time Capsule in
     local peerGen = tonumber(last.peerGen)
     ctx.save.g2Wram[addr] = (peerGen == 1) and 0 or 1
   end

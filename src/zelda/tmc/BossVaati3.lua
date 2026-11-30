@@ -1539,7 +1539,7 @@ function M.spawnManager(d, m, dat)
     if ty == 1 then return impl(f):startType1(d, m) end
     return impl(f):startType0(d, m)
   end
-  if id == V.M_BG then return true end -- Vaati3BackgroundManager: SIMPLIFIED (BG3 not drawn)
+  if id == V.M_BG then return require("src.zelda.tmc.Vaati3Bg106").spawn(d, m) end -- round 106: Vaati3BackgroundManager's BG3 (Vaati3Bg106.lua)
   return nil
 end
 

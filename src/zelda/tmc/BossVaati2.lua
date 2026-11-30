@@ -308,7 +308,9 @@ local function eyePuzzle(E, e) -- sub_080409B0
       f:shake(12, 1)
       f:sound(SFX.BOSS_HIT)
     end
-    if e.cflags == 0x8A and e.spinAttack then H.setHp(e, 0xC0) end -- (no spin attack in the port)
+    -- round 104: contactFlags == CONTACT_NOW | $0A (the Four Sword's spin, playerItemSword.c hurtType $0A) AND
+    -- gPlayerState.chargeState.action == 5 (the four Links out): the spin alone does not do it
+    if e.cflags == 0x8A and e.spinAttack and require("src.zelda.tmc.FourSword").state(f.player).action == 5 then H.setHp(e, 0xC0) end
   end
 end
 local function bodyCol(E, e, fl) -- the knockback is ours (Knockback1 above)
@@ -1219,6 +1221,10 @@ function M.spawnEnemy(E, dat, def)
     e.onCol = bodyCol
     e.keepKb = true -- (bodyCol keeps it for Knockback1)
     e.boss2 = true
+    -- round 104: LoadRoomEntity (room.c): the list's kind byte has no layer bits, so ResolveCollisionLayer
+    -- puts the body on layer 2 (the top map's ring under it) -> OAM priority 1, over BG1; nil lets
+    -- Field:spawn resolve it (H.enemy's default 1 drew the BG1 ring over Vaati and his parts)
+    if band(dat.collision or 0, 3) == 0 then e.layer = nil end
     return e
   elseif id == M.MACRO and (dat.paramA or 0) == 0 then
     local e = H.enemy(E, M, id, 0, dat.x, dat.y, nil, true)

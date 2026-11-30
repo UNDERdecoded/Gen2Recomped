@@ -137,7 +137,7 @@ local function recalc(game,mon)
   if type(mon.ivs)=="table" and Stats.calcGen3 then
     mon.stats=Stats.calcGen3(def,mon.level or 1,mon.ivs,mon.evs,mon.nature)
   else
-    mon.stats=Stats.calc(def,mon.level or 1,mon.dvs or {},mon.statExp)
+    mon.stats=Stats.calc(def,mon.level or 1,mon.dvs or {},mon.statExp,nil,mon.pcNature)
   end
   mon.hp=clamp(tonumber(mon.hp) or (mon.stats.hp or 1),0,mon.stats.hp or 1)
 end
@@ -156,9 +156,17 @@ end
 local function syncHpDv(d)
   d.hp=(d.attack%2)*8+(d.defense%2)*4+(d.speed%2)*2+(d.special%2)
 end
+-- Polished Crystal keeps six DVs, HP its own nibble (Gen2PolishedStats):
+-- no derived HP DV, and `special` stays the alias of Sp.Atk
+local function sixDVs(mon)
+  return type(mon)=="table" and type(mon.dvs)=="table" and mon.dvs.spdef~=nil
+end
 local function adjustIndividual(game,mon,key,delta)
   if type(mon.ivs)=="table" then
     mon.ivs[key]=clamp((mon.ivs[key] or 0)+delta,0,31)
+  elseif sixDVs(mon) then
+    mon.dvs[key]=clamp((mon.dvs[key] or 0)+delta,0,15)
+    mon.dvs.special=mon.dvs.spatk
   else
     mon.dvs=mon.dvs or {attack=0,defense=0,speed=0,special=0}
     mon.dvs[key]=clamp((mon.dvs[key] or 0)+delta,0,15)
@@ -191,12 +199,9 @@ local function openSpeciesPicker(mode, origin, index, box, mon)
 end
 
 local function createMon(game,id,level)
-  local ok, mon=pcall(Pokemon.new,game.data,id,level or 5)
-  if not (ok and mon) then return nil end
-  game.save.player=game.save.player or {}
-  mon.ot=game.save.player.name or game.save.playerName
-  mon.otId=game.save.player.id
-  return mon
+  -- the editor's own builder (src/pokemon/Gen1EditorRules): a usable record,
+  -- the save's OT id rolled once when it has none, never raising
+  return (require("src.pokemon.Gen1EditorRules").create(game.data,game.save,id,level or 5))
 end
 
 local function applySpecies(game, picker, id)
@@ -205,9 +210,14 @@ local function applySpecies(game, picker, id)
     local mon=picker.mon
     local def=game.data.pokemon[id]
     if not def then return end
+    local wasFull=mon.stats and mon.hp~=nil and mon.hp>=(mon.stats.hp or 0)
+    local changed=mon.species~=id
     mon.species=id
     mon.exp=Growth.expForLevel(def.growthRate,mon.level or 1)
     recalc(game,mon)
+    if changed and type(mon.ivs)~="table" then
+      require("src.pokemon.Gen1EditorRules").respecies(game.data,mon,wasFull)
+    end
     state.speciesPicker=nil
     return
   end
@@ -522,7 +532,7 @@ local function drawMonEditor(game)
   -- IV/DV editor.
   local indY=H*.42; text(type(mon.ivs)=="table" and "INDIVIDUAL VALUES" or "DETERMINANT VALUES",
                          pad,indY,"medium")
-  local keys=type(mon.ivs)=="table"
+  local keys=(type(mon.ivs)=="table" or sixDVs(mon))
       and {{"HP","hp"},{"ATK","attack"},{"DEF","defense"},{"SPD","speed"},{"SPA","spatk"},{"SDF","spdef"}}
        or {{"ATK","attack"},{"DEF","defense"},{"SPD","speed"},{"SPC","special"}}
   local iw=(W*.60-W*.02)/2; local ih=H*.075
@@ -660,6 +670,9 @@ local function hostFor(game)
   W,H=useW,useH
   return state.host
 end
+
+-- the editor's stat rules, for tests
+M._editor = { adjustIndividual = adjustIndividual, recalc = recalc, setLevel = setLevel }
 
 function M.tick(game)
   local gen=generation()

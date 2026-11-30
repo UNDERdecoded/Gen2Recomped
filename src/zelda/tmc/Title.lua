@@ -18,6 +18,19 @@
 -- alpha from sLightRaysAlphaBlends every 32); in states 2-3 the PRESS
 -- START icon (DrawDirect(511, 1) at (120, 152), _8 $E020) and, while
 -- timer & $20 is clear, DrawDirect($1FF, 0) at y $84.
+--
+-- Round 102 (title.c HandleNintendoCapcomLogos / AdvanceIntroSequence /
+-- GetAdvanceState): the power-on shows the Nintendo / Capcom logos first
+-- (DispReset: BG2 $1D02, DISPCNT $140 | BG2; gfx groups 16 and 1, palette
+-- group 2 (USA: language != 0); a white fade in at speed 8; 120 frames,
+-- counted once the fade is over; A / START skip them only after the first
+-- pass (gUnk_02000010.listenForKeyPresses)). Every change of screen is
+-- AdvanceIntroSequence: SetFade(FADE_IN_OUT | FADE_BLACK_WHITE |
+-- FADE_INSTANT, 8) -- a fade OUT to white -- before the next screen fades
+-- in. On the title, the 3600-frame timer running out (USA) returns
+-- ADVANCE_NONE: back to the logos (the cartridge has no attract demo);
+-- A / START fade out to white with SONG_VOL_FADE_OUT, then the file
+-- select.
 
 local bit = require("bit")
 local band, bor, lshift = bit.band, bit.bor, bit.lshift
@@ -34,15 +47,47 @@ local SFX_EVAPORATE, SFX_F8, SFX_TEXTBOX_SELECT = 0xF6, 0xF8, 0x6A
 
 function Title.new(game)
   local self = setmetatable({ game = game, A = game.assets }, Title)
+  self:enterLogos(false) -- round 102: the power-on starts at the logos
+  return self
+end
+
+-- round 102: the title's own state, as HandleTitlescreen state 0 starts it
+function Title:resetTitle()
   local p = Ppu.new(self.A)
   self.ppu = p
+  self.phase = "title"
   self.state, self.sub, self.counter = 0, 0, 0
   self.timer = 30
   self.objs = {}
   self.rays, self.raysAlpha = 0, 0
   self.fade = nil
   self:enter()
-  return self
+end
+
+-- round 102: HandleNintendoCapcomLogos state 0
+function Title:enterLogos(listen)
+  local p = Ppu.new(self.A)
+  self.ppu = p
+  self.phase = "logos"
+  self.listen = listen
+  p:loadGfxGroup(16)
+  p:loadGfxGroup(1)
+  p:loadPaletteGroup(2)
+  -- ResetScreenRegs: BG0 $1F0C (its cleared gBG0Buffer, DispReset(1) marks it
+  -- updated), BG1 $1C01, BG2 $1D02, BG3 $1E03; DISPCNT $140 (BG0 on) | BG2
+  p.bg[0].control, p.bg[1].control, p.bg[2].control, p.bg[3].control = 0x1F0C, 0x1C01, 0x1D02, 0x1E03
+  p.bg[0].updated = true
+  p.bg[2].updated = false
+  p.dispcnt = bor(0x140, 0x400)
+  self.objs = {}
+  self.timer = 120
+  self:fadeIn(8)
+end
+
+-- round 102: AdvanceIntroSequence's fade out to white; `after` runs when it ends
+function Title:fadeOut(speed, after)
+  self.fade = { level = 0, speed = speed, out = true }
+  self.afterFade = after
 end
 
 function Title:sound(id)
@@ -140,6 +185,16 @@ end
 function Title:updateFade()
   local f = self.fade
   if not f then return false end
+  if f.out then
+    f.level = f.level + f.speed
+    if f.level >= 256 then
+      f.level = 256
+      local after = self.afterFade
+      self.afterFade = nil
+      if after then return after() end
+    end
+    return true
+  end
   f.level = f.level - f.speed
   if f.level <= 0 then self.fade = nil end
   return true
@@ -147,6 +202,22 @@ end
 
 -- returns "files" when the player moves on
 function Title:update(input)
+  if self.fade and self.fade.out then
+    -- round 102: a screen change in progress (nothing else runs)
+    local r = self:updateFade()
+    if r == "files" then return "files" end
+    return nil
+  end
+  if self.phase == "logos" then
+    -- GetAdvanceState: nothing while fading; the timer; A / START once listening
+    if self:updateFade() then return nil end
+    self.timer = self.timer - 1
+    local key = self.listen and (input.pressed("a") or input.pressed("start"))
+    if self.timer <= 0 or key then
+      self:fadeOut(8, function() self:resetTitle(); return nil end)
+    end
+    return nil
+  end
   self.counter = self.counter + 1
   local fading = self.fade ~= nil
   self:updateFade()
@@ -195,9 +266,14 @@ function Title:update(input)
     local a = advance()
     if a == "key" then
       self:sound(SFX_TEXTBOX_SELECT)
-      return "files"
+      -- round 102: AdvanceIntroSequence(ADVANCE_KEY_PRESSED) + SONG_VOL_FADE_OUT;
+      -- ExitTitlescreen waits for the fade, then the file select
+      self:musicFadeOut()
+      self:fadeOut(8, function() return "files" end)
     elseif a == "timer" then
-      self.timer = 3600 -- the attract demo is not ported: stay on the title
+      -- round 102: USA: the timer gives ADVANCE_NONE -> back to the logos
+      self:musicFadeOut()
+      self:fadeOut(8, function() self:enterLogos(true); return nil end)
     end
   end
   -- UpdateLightRays
@@ -218,9 +294,26 @@ function Title:update(input)
   return nil
 end
 
+-- round 102: SONG_VOL_FADE_OUT (OURS: the song stops)
+function Title:musicFadeOut()
+  local au = self.game.audio
+  if au and au.stopBgm then pcall(au.stopBgm, au) end
+end
+
 function Title:draw()
   local p = self.ppu
   p:flush()
+  if self.phase == "logos" then
+    local g = love.graphics
+    g.setColor(1, 1, 1, 1)
+    g.draw(p:render(), 0, 0)
+    if self.fade then
+      g.setColor(1, 1, 1, math.min(1, self.fade.level / 256))
+      g.rectangle("fill", 0, 0, 240, 160)
+      g.setColor(1, 1, 1, 1)
+    end
+    return
+  end
   if self.state >= 2 then
     p:drawDirect(SPRITE, 1, { x = 120, y = 152, _4 = 0, _6 = 0, _8 = 0xE020 })
     if self.state == 3 and band(self.timer, 0x20) == 0 then

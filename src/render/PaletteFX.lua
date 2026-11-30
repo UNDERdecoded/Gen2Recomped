@@ -768,7 +768,20 @@ end
 -- so the Lake of Rage Gyarados is an ordinary GYARADOS wearing the second
 -- half of its own row.  Transform still wins -- DeterminePaletteID checks
 -- TRANSFORMED before it ever looks at the DVs.
-function PaletteFX.monPal(data, species, transformed, shiny)
+-- POLISHED CRYSTAL: VaryColorsByDVs nudges a mon's pic colours by its DVs
+-- wherever the cartridge calls it (battle pics, the stats screen, the party
+-- menu, evolution -- src/render/Gen2PolishedColorVary.lua, ROM option gated);
+-- every other cartridge answers monPalBase unchanged
+function PaletteFX.monPal(data, species, transformed, shiny, mon)
+  local pal = PaletteFX.monPalBase(data, species, transformed, shiny, mon)
+  if mon and not transformed and pal then
+    local V = require("src.render.Gen2PolishedColorVary")
+    if V.active(data) then return V.vary(data, pal, mon) end
+  end
+  return pal
+end
+
+function PaletteFX.monPalBase(data, species, transformed, shiny, mon)
   -- OG RED / OG BLUE: a battle mon pic is a BG tile on the Game Boy Color
   -- (drawn into the tilemap, colored by BGP), so it wears the global boot-ROM
   -- BG palette, not a per-species one -- matching the hardware capture where
@@ -788,6 +801,8 @@ function PaletteFX.monPal(data, species, transformed, shiny)
         or (data and data.palettes and data.palettes.palettes.GRAYMON)
   end
   local def = data and data.pokemon and data.pokemon[species]
+  -- Polished Crystal: a regional form's own pair (Gen2PolishedForms)
+  if mon then def = require("src.pokemon.Gen2PolishedForms").paletteDef(data, mon) or def end
   if shiny and def and def.shinyPalette then
     local pal = p.palettes[def.shinyPalette]
              or (data and data.palettes
@@ -829,10 +844,25 @@ function PaletteFX.monPal(data, species, transformed, shiny)
 end
 
 -- palette name a species currently resolves to (for image-cache keys)
-function PaletteFX.monPalName(data, species, transformed, shiny)
+function PaletteFX.monPalName(data, species, transformed, shiny, mon)
+  local name = PaletteFX.monPalNameBase(data, species, transformed, shiny, mon)
+  -- a DV-varied palette is the mon's own, so its cache key is too
+  if mon and not transformed and type(mon.dvs) == "table" then
+    local V = require("src.render.Gen2PolishedColorVary")
+    if V.active(data) then
+      local d = mon.dvs
+      name = name .. string.format("#dv%s.%s.%s.%s.%s.%s", tostring(d.hp), tostring(d.attack),
+        tostring(d.defense), tostring(d.speed), tostring(d.spatk), tostring(d.spdef))
+    end
+  end
+  return name
+end
+
+function PaletteFX.monPalNameBase(data, species, transformed, shiny, mon)
   if transformed then return "GRAYMON" end
   -- honor the per-record palette override, matching monPal
   local def = data and data.pokemon and data.pokemon[species]
+  if mon then def = require("src.pokemon.Gen2PolishedForms").paletteDef(data, mon) or def end
   local p = PaletteFX.pack(data)
   if shiny and def and def.shinyPalette
      and ((p and p.palettes[def.shinyPalette])

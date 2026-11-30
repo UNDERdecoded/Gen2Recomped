@@ -120,6 +120,7 @@ function TextBox.new(bytes, opts)
     pages = paginate(lines), page = 1, shown = 0, done = false,
     choices = choices, cursor = 1, result = 0,
     top = opts.top, speed = opts.speed or 1,
+    msgSpeed = opts.msgSpeed, typeSpeed = 0, -- round 102: TextDispUpdate's speeds[msg_speed] frames a letter
     assets = opts.assets, scale = opts.assets and 0 or 8,
   }, TextBox)
   self.pageChars = self:countChars()
@@ -145,7 +146,19 @@ function TextBox:update(press)
   if (self.scale or 8) < 8 then self.scale = self.scale + 1 return end
   if self.done then return end
   if self.shown < self.pageChars then
-    self.shown = self.shown + self.speed
+    if self.msgSpeed then
+      -- round 102 (message.c TextDispUpdate): typeSpeed -= 1 a frame; at <= 0
+      -- one letter more per speeds[msg_speed] added (Options102.SPEEDS)
+      self.typeSpeed = self.typeSpeed - 1
+      if self.typeSpeed <= 0 then
+        local per = require("src.zelda.tmc.Options102").speed(self.msgSpeed)
+        local n = 0
+        repeat n = n + 1; self.typeSpeed = self.typeSpeed + per until self.typeSpeed > 0
+        self.shown = math.min(self.pageChars, self.shown + n)
+      end
+    else
+      self.shown = self.shown + self.speed
+    end
     if press.a or press.b then self.shown = self.pageChars end
     return
   end

@@ -1966,6 +1966,15 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   -- (only after Burned Tower release sets g2RoamReleased).
   if GameVersion.isGen2() and Game and Game.save then
     pcall(function()
+      -- (round 120) only the map setups that run UpdateRoamMons /
+      -- JumpRoamMons move them (src/world/Gen2Roam120.lua)
+      local via = (opts and opts.via) or (opts and opts.seamless and "connection")
+                  or (fromMapId and "warp" or "boot")
+      if require("src.world.Gen2Roam120").onArrive(Game, Game.save, mapId,
+           { via = via, seamless = opts and opts.seamless }, self) then return end
+      -- (round 119) a Fly arrival runs JumpRoamMons instead, where the
+      -- cartridge's Fly setup script does (src/world/Gen2Roam119.lua)
+      if require("src.world.Gen2Roam119").onFly(Game, Game.save, mapId, opts) then return end
       require("src.script.Gen2Commands").g2_update_roam_positions({
         save = Game.save, game = Game,
       })
@@ -3898,6 +3907,10 @@ function OverworldState:update(dt)
   self:applyForcedBike()
   self:checkSpecialPhoneCall()
   self:checkBugContestClock()
+  -- round 118: Prism's park minigame clock and map check (ParkGameOverworldLoop)
+  if GameVersion.isGen2() and Game.save and Game.save.g2Park then
+    require("src.script.Gen2PrismField118").overworldTick(self, Game)
+  end
   -- world.tick: the per-frame seam for mods that simulate something in the
   -- overworld rather than draw it.
   --
@@ -5373,6 +5386,11 @@ function OverworldState:handleInput()
     self:interact()
     return
   end
+  -- Polished Crystal's CheckMenuOW while panning around Snowtop Mountain: B
+  -- calls the stop script, START / SELECT do nothing (Gen2HackField)
+  if GameVersion.isGen2() and require("src.script.Gen2HackField").overworldInput(self, input) then
+    return
+  end
   if input:wasPressed("start")
      or (latch and latch.start and input:isDown("start")) then
     require("src.core.Sound").play(Game.data, "Start_Menu")
@@ -6741,6 +6759,14 @@ local fishingMisses = nil
 
 local function gen2FishingRoll(data, rod, mapDef, tod, save)
   local field = data.field
+  -- Polished Crystal fishes from its own tables (src/world/Gen2PolishedFishing.lua)
+  if field and field.polished and field.polished.wild113 and field.polished.wild113.fish
+     and GameVersion.get() == "polishedcrystal" then
+    -- its rods are key items (KEY_ITEM_00n): the row's own key names the rod
+    local def = data.items and data.items[rod]
+    return require("src.world.Gen2PolishedFishing").roll(data,
+      GEN2_ROD_KEY[rod] or (def and GEN2_ROD_KEY[def.key]), mapDef, tod, save)
+  end
   local groups = field and field.fishGroups
   if not groups then
     if not warnedNoFishGroups then
@@ -6888,13 +6914,20 @@ function OverworldState:castLine(enc)
       end))
       return
     end
+    -- Polished Crystal: a hooked item (Script_GotAnItem -> verbosegiveitem)
+    if enc.item then
+      self.fishing = nil
+      self.player.fishing = nil
+      self.runner:run({ { "give_item", enc.item, 1 } })
+      return
+    end
     Game.stack:push(TextBox.new(Game, Strings("Oh!\nIt's a bite!"), function()
       -- the bite goes straight into battle, which reloads the sprite tiles
       self.fishing = nil
       self.player.fishing = nil
       local BattleState = require("src.battle.BattleState")
       local battle = BattleState.newWild(Game, enc.species, enc.level,
-        { hooked = true, nature = enc.nature, gender = enc.gender })
+        { hooked = true, nature = enc.nature, gender = enc.gender, form = enc.form })
       if self:inSafariGame() then
         battle:makeSafari(Game.save.safari)
       end
@@ -8184,8 +8217,11 @@ function OverworldState:tryHiddenObject(fx, fy)
     end
   end
 
-  -- the Vermilion Gym trash can lock puzzle
-  if self.map.id == "VERMILION_GYM" then
+  -- the Vermilion Gym trash can lock puzzle -- RED / BLUE / YELLOW's.  The
+  -- Gen 2 carts share the map id but not the puzzle: Crystal's cans are plain
+  -- bg events, and Polished Crystal's are its own scripted puzzle
+  -- (Gen2HackParity), which this used to answer before either could run.
+  if self.map.id == "VERMILION_GYM" and not GameVersion.isGen2() then
     for _, h in ipairs(extras.trashCans.cans or {}) do
       if h.x == fx and h.y == fy then
         self:trashCanSwitch(h.can)
@@ -10630,6 +10666,11 @@ function OverworldState:gen2SweetScentEncounter(deferFailure)
     eligible = not self:gen2IsIce(p.cellX, p.cellY)
       and (water or self.map:isGrassCell(p.cellX, p.cellY)
         or CAVE_ENVIRONMENTS[self.map.def.environment])
+    -- (round 119) CanEncounterWildMon / Prism's CanUseSweetScent open on
+    -- wStatusFlags bit 5: under `wildoff` the scent finds nothing
+    if GameVersion.isGen2() and require("src.script.Gen2Parity118").encountersOff(Game.save, Game) then
+      eligible = false
+    end
   end
   local encDef = Encounter.forMap(Game.data, self.map.def, self.map.id, nil, Game.save)
   local slots = encDef and Encounter.atTime(encDef.grass, self:timeOfDay())
@@ -10666,10 +10707,15 @@ function OverworldState:gen2SweetScentEncounter(deferFailure)
   if water and not contest and GameVersion.isGen2() then
     enc = require("src.world.Gen2EncounterRules").waterLevel(Game.data, enc)
   end
+  if not contest then
+    enc = require("src.pokemon.Gen2PolishedLevels").wild(Game.data, Game.save, enc, water and "water" or "grass")
+  end
   local BattleState = require("src.battle.BattleState")
   local battle = BattleState.newWild(Game, enc.species, enc.level,
     roamer and {battleType="roaming",roamer=roamer,roamerHP=enc.roamerHP,
-      roamerStatus=enc.roamerStatus,roamerSeed=enc.roamerSeed} or nil)
+      roamerStatus=enc.roamerStatus,roamerSeed=enc.roamerSeed}
+    -- Polished Crystal: the slot's form byte (GenerateWildForm keeps it)
+    or (enc.form and require("src.core.GameVersion").get() == "polishedcrystal" and { form = enc.form }) or nil)
   if contest then battle:makeBugContest() end
   if (GameVersion.isGen3() or GameVersion.isGen4()) and self:inSafariGame() then
     battle:makeSafari(Game.save.safari)
@@ -11012,8 +11058,10 @@ function OverworldState:gen2Headbutt(fx, fy)
       return
     end
     local BattleState = require("src.battle.BattleState")
-    local battle = BattleState.newWild(Game, pick.species, pick.level,
-      { tree = true, timeOfDay = self:timeOfDay() })
+    -- Polished Crystal: the row's badge-scaled level and form byte
+    local PL = require("src.pokemon.Gen2PolishedLevels")
+    local battle = BattleState.newWild(Game, pick.species, PL.adjust(Game.data, Game.save, pick.level),
+      { tree = true, timeOfDay = self:timeOfDay(), form = PL.active(Game.data) and pick.form or nil })
     battle.onFinish = function(result) self:afterBattle(result, battle) end
     self:pushBattle(battle)
   end)
@@ -13327,7 +13375,8 @@ function OverworldState:rollEncounter(encDef, terrain)
     if terrain == "water" then
       enc = require("src.world.Gen2EncounterRules").waterLevel(Game.data, enc)
     end
-    return enc
+    -- Polished Crystal: surf bump + badge-scaled level (Gen2PolishedLevels)
+    return require("src.pokemon.Gen2PolishedLevels").wild(Game.data, Game.save, enc, terrain)
   end
   local ctx = { mapId = self.map.id, terrain = terrain, rng = love.math.random,
                 rateMod = rateMod, rateOverride = rateOverride }
@@ -13338,7 +13387,7 @@ function OverworldState:rollEncounter(encDef, terrain)
   if terrain == "water" then
     enc = require("src.world.Gen2EncounterRules").waterLevel(Game.data, enc)
   end
-  return enc
+  return require("src.pokemon.Gen2PolishedLevels").wild(Game.data, Game.save, enc, terrain)
 end
 
 -- Original Gen 2 uses DoEggStep at phase $80 of a shared 256-step cycle.
@@ -14269,6 +14318,13 @@ function OverworldState:onStepComplete()
     end
   end
 
+  -- `wildoff` (round 118): RandomEncounter's CanUseSweetScent asks
+  -- wStatusFlags bit 5 before any table is rolled -- Prism's new game starts
+  -- with it set (src/script/Gen2Parity118.lua; false on every other cartridge)
+  if GameVersion.isGen2() and require("src.script.Gen2Parity118").encountersOff(Game.save, Game) then
+    return
+  end
+
   -- TryWildEncounter_BugContest (25:$7D64): while the contest is running the
   -- park rolls its OWN table (ContestMons) and ignores the map's wildmons
   -- entirely.  Guarded on the run being live, so visiting the park outside the
@@ -14518,6 +14574,8 @@ function OverworldState:onStepComplete()
                    roamerStatus = enc.roamerStatus,
                    roamerSeed = enc.roamerSeed }
       or ((enc.nature or enc.gender) and { nature = enc.nature, gender = enc.gender })
+      -- Polished Crystal: the slot's form byte (GenerateWildForm keeps it)
+      or (enc.form and require("src.core.GameVersion").get() == "polishedcrystal" and { form = enc.form })
       or nil)
     -- map.ghostBattles: unidentifiable without the named item (the
     -- Pokemon Tower's Silph Scope)
@@ -15438,6 +15496,10 @@ function OverworldState:afterBattle(result, battle)
       end
     end
   end
+  -- GEN 2 (round 120): BattleEnd_HandleRoamMons' UpdateRoamMons
+  if GameVersion.isGen2() and Game and Game.save then
+    pcall(require("src.world.Gen2Roam120").afterBattle, Game, battle, result)
+  end
   local Evolution = require("src.pokemon.Evolution")
   local function evolutions()
     -- Only mons that gained a level this battle (EXP.ALL included).
@@ -15787,7 +15849,9 @@ function OverworldState:warpToHealPoint(onDone, opts)
     end
   end
   -- (a DS whiteout lands at the Center's counter facing the nurse)
-  self:startWarpTo(map, x, y, (opts and opts.facing) or "down", finished)
+  -- (round 120: a Teleport arrival is MAPSETUP_TELEPORT -- src/world/Gen2Roam120.lua)
+  self:startWarpTo(map, x, y, (opts and opts.facing) or "down", finished,
+                   teleport and { via = "teleport" } or nil)
   -- Blackouts land at the interior heal cell, so re-point LAST_MAP exits at
   -- the remembered town door.  The teleport branch already lands ON that
   -- outdoor map, so startWarpTo remembers it on the next exit; re-pointing

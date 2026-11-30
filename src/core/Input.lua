@@ -107,7 +107,15 @@ end
 -- it. Call whenever options load or change (see Game:applyOptions and
 -- BindingsMenu:storeBinding) -- without this the menu records a choice
 -- that never actually reaches gameplay.
-function Input:applyBindings(overlay)
+--
+-- `replace` (optional, round 102 -- the Zelda runtime's CONTROLS page passes
+-- it): { [action] = { key = primary default key, pad = primary default pad } }.
+-- A rebound action then LOSES its primary default (and, for a "joyN" pad, its
+-- raw default buttons), so the shown map is the whole map: the old key or
+-- button no longer does the action. Escape always stays START (the fixed way
+-- back into every menu). Without `replace` nothing changes (the Pokemon
+-- CONTROLS screen keeps adding a way).
+function Input:applyBindings(overlay, replace)
   local keys, pads, joys = {}, {}, {}
   for key, action in pairs(DEFAULT_BINDINGS) do keys[key] = action end
   -- Resolved per call, not cached at load: GamepadMap picks the NX tables
@@ -123,6 +131,20 @@ function Input:applyBindings(overlay)
     if pads[button] == nil then pads[button] = action end
   end
   for index, action in pairs(GamepadMap.rawBindings()) do joys[index] = action end
+  if type(replace) == "table" then
+    for actionId, binding in pairs(overlay or {}) do
+      local p = replace[actionId]
+      if p then
+        local bkey = type(binding) == "table" and binding.key or (type(binding) == "string" and binding or nil)
+        local bpad = type(binding) == "table" and binding.pad or nil
+        if bkey and p.key and bkey ~= p.key and p.key ~= "escape" and keys[p.key] == actionId then keys[p.key] = nil end
+        if bpad and p.pad and bpad ~= p.pad and pads[p.pad] == actionId then pads[p.pad] = nil end
+        if bpad and bpad:match("^joy%d+$") then
+          for index, action in pairs(joys) do if action == actionId then joys[index] = nil end end
+        end
+      end
+    end
+  end
   for actionId, binding in pairs(overlay or {}) do
     if type(binding) == "table" then
       if binding.key then keys[binding.key] = actionId end
