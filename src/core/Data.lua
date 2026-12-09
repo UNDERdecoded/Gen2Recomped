@@ -968,7 +968,9 @@ end
 local GEN2_STATIC_TOKENS = {
   PKMN = "POK\195\169MON", PC = "PC", TRAINER = "TRAINER",
 }
-local GEN2_RUNTIME_TOKENS = { PLAYER = true, RIVAL = true, RAM = true }
+-- r126: NUM (Polished's TX_DECIMAL) is filled at runtime too; stripping it
+-- here cut every number slot out (src/render/Gen2NumToken126.lua)
+local GEN2_RUNTIME_TOKENS = { PLAYER = true, RIVAL = true, RAM = true, NUM = true, PLURAL = true } -- r127: Polished's <PLURAL> (src/script/Gen2NumFill127.lua)
 
 -- Strip {BYTE:xx} control tokens the GBC text engine inserts (page breaks,
 -- special chars, etc.) so extracted Gen2 strings display cleanly.
@@ -1050,27 +1052,19 @@ local function ensureGen2HomeTextFallbacks(self)
   local function ensureText(key, fallback)
     if not text[key] or text[key] == "" then text[key] = fallback end
   end
-  ensureText("PlayersHouse1FStoveText", "Mom's specialty!\nCINNABAR VOLCANO BURGER!")
-  ensureText("PlayersHouse1FSinkText", "The sink is spotless.\nMom likes it clean.")
-  ensureText("PlayersHouse1FFridgeText", "Let's see what's\nin the fridge...")
-  ensureText("PlayersHouse1FTVText", "There's a movie on TV.")
+  -- (round 122) generic stand-ins, not the cartridge's lines: the import
+  -- carries the real ones, and these only fill a dataset that has none
+  ensureText("PlayersHouse1FStoveText", "It's the stove.")
+  ensureText("PlayersHouse1FSinkText", "It's the sink.")
+  ensureText("PlayersHouse1FFridgeText", "It's the fridge.")
+  ensureText("PlayersHouse1FTVText", "It's the TV.")
   if not text.TEXT_PLAYERS_HOUSE2_F_OBJ_002 then
-    text.TEXT_PLAYERS_HOUSE2_F_OBJ_002 = "It's your PC.\nWithdraw any item you need."
+    text.TEXT_PLAYERS_HOUSE2_F_OBJ_002 = "It's the PC."
   end
-  -- Fix placeholder names for key Gen2 items that the extractor doesn't name yet
-  if type(self.items) == "table" then
-    local function fixItem(id, name, keyItem)
-      local it = self.items[id]
-      if it and (it.name == id or (it.name or ""):find("Item %d")) then
-        it.name = name
-        if keyItem then it.keyItem = true end
-      end
-    end
-    fixItem("ITEM_005", "POK\xc3\xa9GEAR", true)
-    fixItem("ITEM_006", "MAP CARD",    true)
-    fixItem("ITEM_007", "COIN CASE",   true)
-    fixItem("ITEM_008", "ITEMFINDER",  true)
-  end
+  -- (round 122) the key items' names are the ROM's (ItemNames, read by the
+  -- importer for every Gen 2 cartridge); the hand-written names that used to
+  -- patch placeholder ITEM_005..008 here did not even match the cartridges'
+  -- numbering (ITEM_005 is a ball on all five), so nothing is renamed any more
 end
 
 function Data:applyVersionedFieldData()

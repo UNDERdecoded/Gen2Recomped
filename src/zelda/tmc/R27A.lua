@@ -75,6 +75,20 @@ R.MODULES = {
   "src.zelda.tmc.NpcTalk112", -- round 112: the Forest / SmallTown / Town Minish, Wind Tribe, Gregal, Goron and Castor statue natives
   "src.zelda.tmc.GoronShop113", -- round 113: the Goron Merchant's Kinstone shop (GORON_MERCHANT_SHOP_MANAGER $31, his four natives)
   "src.zelda.tmc.Natives114", -- round 114: the bed rest (sub_0804E864), scripted fusers' own fusion (sub_0807F650), sub_0807FBB4, sub_080A0464
+  "src.zelda.tmc.Natives115", -- round 115: the intro's Zelda-leaves aux cutscene (sub_080536A8 / 368C / 3634), the element's script_PlayerGetElement
+  "src.zelda.tmc.Wallet117", -- round 117: GiveItem case $10 (walletType + 1, max 3)
+  "src.zelda.tmc.Capture121", -- round 121: a captured Link is COLLISION_OFF (sub_08017F40): no hurt while a Rupee Like / Ghini / Enemy50 holds him
+  "src.zelda.tmc.Capture122", -- round 122: the captures' PlayerCanBeMoved test (Rupee Like, Ghini)
+  "src.zelda.tmc.Charm123", -- round 123: CalculateDamage's charms (Nayru / 4, Farore / 2 on Link; Farore 3/2, Din x2 by items)
+  "src.zelda.tmc.Charm124", -- round 124: the same charms on the bosses' own sword / arrow / bomb paths
+  "src.zelda.tmc.View124", -- round 124: the wide view keeps the Cloud Tops and the ground apart
+  "src.zelda.tmc.Valley125", -- round 125: the graves' push at the cartridge's probe tile; the forest maze's AR_HAS_NO_ENEMIES (no map cursor)
+  "src.zelda.tmc.Fusion125", -- round 125: the world-event view applies Hyrule Town's region tile swap
+  "src.zelda.tmc.FuseScan126", -- round 126: the scripted-fuser scan follows the script's flow (no reading past its end)
+  "src.zelda.tmc.Slope128", -- round 128: SURFACE_SLOPE_GNDGND_V / _H slow Link by kWalkSpeedSlopeSubtractor
+  "src.zelda.tmc.Moldworm133", -- round 133: MOLDWORM ($0F, moldworm.c): rises by Link, nine parts, the mouth swallows him, out of the tail
+  "src.zelda.tmc.Fx138", -- round 138: SpecialFx_Init's own sound per effect type (unless type2 $40)
+  "src.zelda.tmc.Death138", -- round 138: EnemyCreateDeathFX's Gust Jar rows (swallowed: drop at once; fired: animation 2)
 }
 
 local loaded

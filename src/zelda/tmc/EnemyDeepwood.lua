@@ -117,6 +117,7 @@ local function solidBox(E, e, x, y, sx, sy)
   local hw, hh = math.max(2, hb.w), math.max(2, hb.h)
   local cx, cy = x + hb.x, y + hb.y
   local L = (e.layer == 2) and 2 or 1 -- round 23: the entity's own collision layer (gCollisionDataPtrs[layer]; the Cave of Flames is all top layer)
+  do local r = require("src.zelda.tmc.Sensors135").solid(function(px, py) return room:isSolid(px, py, L) end, e, x, y, sx, sy) if r ~= nil then return r end end -- round 135: the Hitbox's unk2 sensors (CalculateEntityTileCollisions)
   -- round 40: CalculateEntityTileCollisions tests the side the entity moves
   -- toward (sx / sy = the step's sign), so an entity a pushed pot's tile now
   -- overlaps can still walk away from it (it was stuck for good)
@@ -300,6 +301,7 @@ end
 
 function P.update(E, e)
   local f = E.field
+  require("src.zelda.tmc.Fx137").follow(e) -- round 137: Puffstool's EnemySetFXOffset(0, 1, -$10)
   if e.puffInit == nil then
     e.puffInit = true
     e.baseDef = e.def
@@ -313,6 +315,7 @@ function P.update(E, e)
     gravity(e, 0.125)
     if e.grabSub == nil then
       -- sub_08025180
+      require("src.zelda.tmc.Fx137").detach(e) -- round 137: sub_08025180's EnemyDetachFX
       e.grabSub = 1
       e.timer = band(R(f), 0xFF)
       e.animationState = rshift(bxor(e.gustDir or 0, 0x10), 3)
@@ -449,7 +452,7 @@ function P.update(E, e)
           P.wander(E, e)
         else
           e.action = 12
-          f:addFx(e.x, e.y - 12, SPECIAL_FX, FX_STARS)
+          require("src.zelda.tmc.Fx137").attach(E, e, FX_STARS, 16) -- round 137: EnemyCreateFX (kept on it until EnemyDetachFX; was a one-shot)
         end
         setAnim(E, e, 0)
       end
@@ -502,6 +505,7 @@ function P.update(E, e)
     e.anim:update(1)
     e.unk84 = e.unk84 - 1
     if e.unk84 == 0 then
+      require("src.zelda.tmc.Fx137").detach(e) -- round 137: sub_0802563C's EnemyDetachFX
       setPalette(E, e, PAL_SPORED)
       e.hitType = HIT_SPORED
       e.unk82 = 240
@@ -699,7 +703,7 @@ local function mDust(E, e) -- sub_080331E8
   end
   if fire then
     i = band(i, 0xE)
-    E.field:addFx(e.x + T_DUST[i + 1], e.y + T_DUST[i + 2], SPECIAL_FX, 2)
+    require("src.zelda.tmc.Fx138").quietFx(E.field, e.x + T_DUST[i + 1], e.y + T_DUST[i + 2], 2) -- round 138: mulldozer.c CreateFx(.., 2, $40)
   end
 end
 local function mStand(E, e) -- sub_08033058

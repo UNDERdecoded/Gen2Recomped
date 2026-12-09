@@ -89,39 +89,17 @@ local VAR_SLOT_NAMES = {
   SPRITE_JANINE_IMPERSONATOR = 12,
 }
 
--- Common target sprites by name → OverworldSprites index
--- (pret/pokegold constants/sprite_constants.asm)
-local SPRITE_NAME_INDEX = {
-  SPRITE_CHRIS = 1,
-  SPRITE_CHRIS_BIKE = 2,
-  SPRITE_GAMEBOY_KID = 3,
-  SPRITE_SILVER = 4,
-  SPRITE_COOLTRAINER_M = 0x23,
-  SPRITE_COOLTRAINER_F = 0x24,
-  SPRITE_BUG_CATCHER = 0x25,
-  SPRITE_TWIN = 0x26,
-  SPRITE_YOUNGSTER = 0x27,
-  SPRITE_LASS = 0x28,
-  SPRITE_TEACHER = 0x29,
-  SPRITE_BEAUTY = 0x2A,
-  SPRITE_ROCKER = 0x2C,
-  SPRITE_POKEFAN_M = 0x2D,
-  SPRITE_POKEFAN_F = 0x2E,
-  SPRITE_GRAMPS = 0x2F,
-  SPRITE_GRANNY = 0x30,
-  SPRITE_ROCKET = 0x35,
-  SPRITE_ROCKET_GIRL = 0x36,
-  SPRITE_OFFICER = 0x43,
-  SPRITE_SLOWPOKE = 0x45,
-  SPRITE_GYM_GUIDE = 0x48,
-  -- pokegold has no SPRITE_BUENA (she is Crystal-only), and $4A is BIKER.
-  -- The Gold/Silver radio host wears the generic LASS sheet.
-  SPRITE_BUENA = 0x28,
-  -- $52, not $6D.  $6D is not a sprite constant at all; storing it in
-  -- wVariableSprites is what left the revealed Sudowoodo as a placeholder.
-  SPRITE_SUDOWOODO = 0x52,
-  SPRITE_FRUIT_TREE = 0x5D,
-}
+-- A sprite NAME (scripts lowered from the ROM pass the byte; a name only
+-- reaches here from a hand-written or modded row): ROUND 122 resolves it
+-- through the imported sprite table's own index (data.sprites[name].index,
+-- the OverworldSprites row the import read), not a hand list of
+-- sprite_constants.asm values.
+local function spriteIndexByName(name)
+  local G = package.loaded["src.core.Game"]
+  local sheets = G and G.data and G.data.sprites
+  local def = type(sheets) == "table" and sheets[name]
+  return type(def) == "table" and tonumber(def.index) or nil
+end
 
 local function resolveVarSlot(slot)
   if type(slot) == "number" then
@@ -146,7 +124,8 @@ end
 local function resolveSpriteArg(sprite)
   if type(sprite) == "number" then return sprite end
   if type(sprite) == "string" then
-    if SPRITE_NAME_INDEX[sprite] then return SPRITE_NAME_INDEX[sprite] end
+    local byName = spriteIndexByName(sprite)
+    if byName then return byName end
     local n = tonumber(sprite)
     if n then return n end
     -- tonumber(nil, 16) raises; tonumber(nil) does not.  Test the match first.
@@ -1775,8 +1754,12 @@ function Commands.g2_start_battle(ctx)
     -- had already torn down.
     local won = ctx.g2WinText
     ctx.g2WinText = nil
+    -- r143: winlosstext's loss line and BATTLETYPE_CANLOSE, the way this
+    -- cartridge's LostBattle reads them (src/script/Gen2LossText143.lua)
+    local lossOpts = require("src.script.Gen2LossText143").opts(ctx, battleType, resolvedText)
     Commands.start_battle(ctx, "trainer", trainer.group, trainer.id,
-      { endBattleText = won and resolvedText(ctx, won) or nil })
+      { endBattleText = won and resolvedText(ctx, won) or nil,
+        canLose = lossOpts.canLose, lossText = lossOpts.lossText })
   else
     return
   end
@@ -1793,7 +1776,9 @@ function Commands.g2_start_battle(ctx)
   -- A loss whites the player out to a Pokemon Center, so the rest of the
   -- script -- the win text, the badge, the TM -- must never run.  Running
   -- from or catching a scripted wild mon still continues it.
-  if ctx.lastBattleResult == "lose" then return "end" end
+  -- (r143: a BATTLETYPE_CANLOSE battle returns to its script, which branches
+  -- on the result itself -- the Cherrygrove rival's `iftrue .AfterVictorious`)
+  if ctx.lastBattleResult == "lose" and not ctx.lastBattleCanLose then return "end" end
 end
 
 -- `reloadmapafterbattle` (Script_reloadmapafterbattle, 25:$70CE).  Its FIRST
@@ -1933,7 +1918,15 @@ end
 
 -- `pokemart MARTTYPE_*, MART_*`: the item list lives in map_scripts.marts,
 -- read straight out of the ROM's Marts pointer table.
-function Commands.g2_mart(ctx, index)
+function Commands.g2_mart(ctx, index, mtype)
+  -- r130: the Bargain Shop / rooftop sale read their own tables, not the Marts row (src/ui/Gen2MartSale130.lua)
+  if require("src.ui.Gen2MartSale130").open(ctx, mtype, function() ctx.runner:resume() end) then ctx.runner:yield() return end
+  -- r143: Prism's Battle Arcade prize exchange (type 6; src/ui/Gen2PrismArcadeMart143.lua)
+  if require("src.ui.Gen2PrismArcadeMart143").open(ctx, index, mtype, function() ctx.runner:resume() end) then ctx.runner:yield() return end
+  -- r131: Polished's own types 8 / 10 / 12 (src/ui/Gen2PolishedMarts131.lua)
+  if require("src.ui.Gen2PolishedMarts131").open(ctx, index, mtype, function() ctx.runner:resume() end) then ctx.runner:yield() return end
+  -- r139: Polished's TM mart (type 9; src/ui/Gen2TMMart139.lua)
+  if require("src.ui.Gen2TMMart139").open(ctx, index, mtype, function() ctx.runner:resume() end) then ctx.runner:yield() return end
   local pool = ctx.game.data.map_scripts
   local stock = pool and pool.marts and pool.marts[index]
   if type(stock) ~= "table" or #stock == 0 then
@@ -1942,6 +1935,8 @@ function Commands.g2_mart(ctx, index)
   end
   local runner = ctx.runner
   local Screens = require("src.ui.Screens")
+  -- r129: the Herb Shop / Pharmacy speak their own lines (src/ui/Gen2MartTypes129.lua)
+  if require("src.ui.Gen2MartTypes129").open(ctx, stock, mtype, function() runner:resume() end) then runner:yield() return end
   Screens.push(ctx.game, "ShopMenu", stock, function() runner:resume() end)
   runner:yield()
 end
@@ -2175,12 +2170,18 @@ end
 local GEN2_TOD_BIT = { MORNING = 1, MORN = 1, DAY = 2, NITE = 4, NIGHT = 4 }
 
 -- ReceiveCallDelays, in in-game minutes, indexed by how many calls have
--- landed already (capped at the last row).
-local GEN2_CALL_DELAYS = { 20, 10, 5, 3 }
+-- landed already (capped at the last row).  ROUND 122: read off the ROM
+-- (NextCallReceiveDelay's `cp n` cap and table -> field.gen2RomTables.
+-- callDelays122, src/import/Gen2Parity122.lua); a cache without it waits a
+-- flat generic stand-in, not the cartridge's numbers.
+local GEN2_CALL_DELAY_STANDIN = 10
 
-function Gen2Commands.phoneCallDelay(save)
+function Gen2Commands.phoneCallDelay(save, game)
+  local t = require("src.import.Gen2RomTables").get(game or package.loaded["src.core.Game"], "callDelays122")
+  local rows = t and t.delays
+  if type(rows) ~= "table" or #rows == 0 then return GEN2_CALL_DELAY_STANDIN end
   local cycles = tonumber(save and save.g2CallCycles) or 0
-  return GEN2_CALL_DELAYS[math.min(cycles, #GEN2_CALL_DELAYS - 1) + 1]
+  return rows[math.min(cycles, #rows - 1) + 1]
 end
 
 -- The sample GetAvailableCallers builds, in PHONE_* order.
@@ -2240,8 +2241,11 @@ function Gen2Commands.rollIncomingCall(data, save, mapDef, tod, minutes, entranc
   -- within a step or two of the timer coming due, which is the "they ring
   -- constantly" report.  Consume it up front and a failed flip costs a whole
   -- further delay, exactly as on hardware.
+  -- r132: the cap is the imported table's last row (GEN2_CALL_DELAYS went in
+  -- round 122 and this line still read it: a crash the first time a call came due)
+  local delayRows = (require("src.import.Gen2RomTables").get(package.loaded["src.core.Game"], "callDelays122") or {}).delays
   save.g2CallCycles = math.min((tonumber(save.g2CallCycles) or 0) + 1,
-                               #GEN2_CALL_DELAYS - 1)
+                               math.max(0, (type(delayRows) == "table" and #delayRows or 1) - 1))
   save.g2LastCallMinute = minutes
 
   -- `Random / ld b, a / and $7f / cp b` is true only when bit 7 is clear
@@ -2342,7 +2346,7 @@ local function momAmount(ctx, max, onPicked)
   local runner = ctx.runner
   local picked
   require("src.ui.Screens").push(ctx.game, "MoneyEntry", {
-    max = max,
+    max = max, digits = ctx.g2MoneyDigits123, -- r123: DigitQuantities' rows
     onDone = function(value) picked = value runner:resume() end,
   })
   runner:yield()
@@ -2392,7 +2396,7 @@ function Commands.g2_bank_of_mom(ctx)
 
   if choice == 1 then
     local wallet = math.floor(tonumber(save.money) or 0)
-    local room = GEN2_MONEY_MAX - save.g2MomMoney
+    local room = (ctx.g2MoneyMax123 or GEN2_MONEY_MAX) - save.g2MomMoney -- r123: MaxMoney from ROM
     if wallet <= 0 then
       return momSay(ctx, "insufficientFundsInWallet", "You have no money.")
     end
@@ -2409,7 +2413,7 @@ function Commands.g2_bank_of_mom(ctx)
     end)
   elseif choice == 2 then
     local bank = save.g2MomMoney
-    local room = GEN2_MONEY_MAX - math.floor(tonumber(save.money) or 0)
+    local room = (ctx.g2MoneyMax123 or GEN2_MONEY_MAX) - math.floor(tonumber(save.money) or 0)
     if bank <= 0 then
       return momSay(ctx, "haventSavedThatMuch", "I haven't saved that much.")
     end
@@ -2948,12 +2952,25 @@ function Commands.g2_clear_dst(ctx)
 end
 
 -- The ROM spins these with the d-pad on a graphical clock-set background;
--- a list menu is the port's equivalent and needs no ROM tiles.  The names
--- are engine text, not ROM strings: SetDayOfWeek.WeekdayStrings is raw
--- charmap data, and the extractor only harvests symbols matching "Text".
-local WEEKDAYS = {
-  "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY",
-}
+-- a list menu is the port's equivalent and needs no ROM tiles.  ROUND 122:
+-- the names are SetDayOfWeek.WeekdayStrings, read off the ROM at import
+-- (field.gen2RomTables.weekdays122, src/import/Gen2Parity122.lua; the
+-- cartridge pads them to centre, trimmed here); a cache without them shows
+-- the host's own day names.
+local function weekdayNames(game)
+  local t = require("src.import.Gen2RomTables").get(game, "weekdays122")
+  local out = {}
+  for i = 1, 7 do
+    local name = type(t) == "table" and t[i]
+    if type(name) == "string" then
+      out[i] = name:match("^%s*(.-)%s*$")
+    else
+      -- 4 January 1970 was a Sunday
+      out[i] = os.date("!%A", (3 + i - 1) * 86400):upper()
+    end
+  end
+  return out
+end
 
 -- `special SetDayOfWeek` ($25), the day picker in mom's clock talk.  The GB
 -- has to ask because its RTC has no idea what day it started on; here
@@ -2968,6 +2985,7 @@ function Commands.g2_set_day_of_week(ctx)
   repeat
     Commands.show_text(ctx, "SetDayOfWeek.OakTimeWhatDayIsItText")
     local items = {}
+    local WEEKDAYS = weekdayNames(game)
     for index, day in ipairs(WEEKDAYS) do
       items[index] = {
         label = Strings(day),
@@ -3138,22 +3156,25 @@ end
 -- ---------------------------------------------------------------------------
 -- Mania's SHUCKIE (GiveShuckle 01:$73E1, ReturnShuckie 01:$7452)
 --
--- Not a `givepoke`: the special stamps a fixed OT ("MANIA", ID $0206),
--- nickname and held BERRY, and ReturnShuckie recognises its own mon by
+-- Not a `givepoke`: the special stamps a fixed OT name and ID, a nickname
+-- and a held item (all read off GiveShuckle at import), and ReturnShuckie recognises its own mon by
 -- exactly that stamp -- species, OT id AND OT name all have to match or the
 -- player is told they don't have it.
 -- ---------------------------------------------------------------------------
 
-local SHUCKIE_OT, SHUCKIE_OT_ID = "MANIA", 0x0206
+-- (round 121) the species, level, item, OT, ID and nickname are read off
+-- GiveShuckle at import: src/script/Gen2Parity121.lua gift(game, "shuckle")
+local function giftOf(ctx, key)
+  return require("src.script.Gen2Parity121").gift(ctx.game, key)
+end
 
 -- ---------------------------------------------------------------------------
 -- PRISM'S NOBU'S AGGRON -- SpecialGiveNobusAggron / SpecialReturnNobusAggron
 -- (engine/specials2.asm).  Structurally Crystal's Shuckie: a trainer lends the
 -- player a mon and later asks for it back, and the return refuses unless the
--- one handed over is the very mon they gave.  The numbers are Prism's own,
--- read off the routine: AGGRON at level 40 holding a Metal Coat, OT "Nobu"
--- (female), OT ID 518, nicknamed "Aggron".
-local NOBU_OT, NOBU_OT_ID = "Nobu", 518
+-- one handed over is the very mon they gave.  The numbers are Prism's own:
+-- since round 121 read off the routine at import (species, level, held item,
+-- OT name / ID, nickname, the engine flag it sets) -- gift(game, "nobu").
 
 function Commands.g2_give_nobus_aggron(ctx)
   local Party = require("src.pokemon.Party")
@@ -3161,10 +3182,17 @@ function Commands.g2_give_nobus_aggron(ctx)
     ctx.g2Var, ctx.lastCheck = 0, false
     return
   end
-  local mon = require("src.pokemon.Pokemon").new(ctx.game.data, "SPECIES_045", 40)
-  mon.nickname = "Aggron"
-  mon.ot, mon.otId, mon.traded = NOBU_OT, NOBU_OT_ID, true
-  mon.item = "ITEM_143"  -- METAL_COAT
+  local G = giftOf(ctx, "nobu")
+  if not G then
+    ctx.g2Var, ctx.lastCheck = 0, false
+    return
+  end
+  local mon = require("src.pokemon.Pokemon").new(ctx.game.data, G.species, G.level)
+  mon.nickname = G.nickname
+  mon.ot, mon.otId, mon.traded = G.ot, G.otId, true
+  mon.item = G.item
+  -- the routine sets the same kind of engine flag GiveShuckle does
+  if G.flag then require("src.script.Flags").set(ctx.save, G.flag) end
   -- CheckForSpecialGiftMon (engine/billspc.asm) tests for an "F" byte written
   -- past the OT name's terminator -- the marker SpecialGiveNobusAggron sets on
   -- the mon it lends.  It is what stops the player depositing or handing over
@@ -3190,8 +3218,9 @@ function Commands.g2_return_nobus_aggron(ctx)
   runner:yield()
   local function result(n) ctx.g2Var, ctx.lastCheck = n, n ~= 0 end
   if not picked then return result(1) end
-  if picked.species ~= "SPECIES_045" or picked.otId ~= NOBU_OT_ID
-     or picked.ot ~= NOBU_OT then
+  local G = giftOf(ctx, "nobu")
+  if not G or picked.species ~= G.species or picked.otId ~= G.otId
+     or picked.ot ~= G.ot then
     return result(0)
   end
   local Party = require("src.pokemon.Party")
@@ -3622,14 +3651,19 @@ function Commands.g2_give_shuckle(ctx)
     ctx.g2Var, ctx.lastCheck = 0, false
     return
   end
-  local mon = require("src.pokemon.Pokemon").new(ctx.game.data, "SPECIES_213", 15)
-  mon.nickname = "SHUCKIE"
-  mon.ot, mon.otId, mon.traded = SHUCKIE_OT, SHUCKIE_OT_ID, true
-  mon.item = "ITEM_173" -- BERRY
+  local G = giftOf(ctx, "shuckle")
+  if not G then
+    ctx.g2Var, ctx.lastCheck = 0, false
+    return
+  end
+  local mon = require("src.pokemon.Pokemon").new(ctx.game.data, G.species, G.level)
+  mon.nickname = G.nickname
+  mon.ot, mon.otId, mon.traded = G.ot, G.otId, true
+  mon.item = G.item
   Party.add(ctx.save.party, mon)
-  -- $D968 bit 5, the flag ManiaScript's `checkflag 84` reads to decide
-  -- whether he is willing to ask for it back yet
-  require("src.script.Flags").set(ctx.save, "FLAG_G2_0084")
+  -- the routine's `set n, [hl]`: the EngineFlags row ManiaScript's
+  -- `checkflag` reads to decide whether he is willing to ask for it back yet
+  if G.flag then require("src.script.Flags").set(ctx.save, G.flag) end
   ctx.g2Var, ctx.lastCheck = 1, true
 end
 
@@ -3845,8 +3879,11 @@ function Commands.g2_return_shuckie(ctx)
     ctx.g2Var, ctx.lastCheck = n, n ~= 0
   end
   if not picked then return result(1) end
-  if picked.species ~= "SPECIES_213" or picked.otId ~= SHUCKIE_OT_ID
-     or picked.ot ~= SHUCKIE_OT then
+  -- ReturnShuckie's own checks (Polished gives Shuckie by givepoke, so the
+  -- return routine is all it has); GiveShuckle's stamp where it is missing
+  local G = giftOf(ctx, "shuckleReturn") or giftOf(ctx, "shuckle")
+  if not G or picked.species ~= G.species or picked.otId ~= G.otId
+     or picked.ot ~= G.ot then
     return result(0)
   end
   local Party = require("src.pokemon.Party")
@@ -3857,7 +3894,7 @@ function Commands.g2_return_shuckie(ctx)
     end
   end
   if not othersHealthy then return result(4) end
-  if (picked.happiness or 0) >= 150 then return result(3) end
+  if (picked.happiness or 0) >= (G.happy or 150) then return result(3) end
   for i, mon in ipairs(ctx.save.party) do
     if mon == picked then table.remove(ctx.save.party, i) break end
   end
@@ -4874,41 +4911,14 @@ local function inventoryHas(save, data, candidates)
 end
 
 -- `special MagnetTrain` ($23).  Officer scripts already checkitem PASS and
--- EVENT_RESTORED_POWER_TO_KANTO; this special only runs the ride.
+-- check the power-restored event; on the cartridge this special is only the
+-- ride's picture.  The warp is the script's own `warpcheck` + `newloadmap
+-- MAPSETUP_TRAIN` (round 121, src/script/Gen2Parity121.lua): the special
+-- marks the ride so warpcheck keeps the warp under the player's feet for
+-- newloadmap.  (It used to warp to station coordinates written here.)
 function Commands.g2_magnet_train(ctx)
-  local save, data = ctx.save, ctx.game and ctx.game.data
-  -- PASS = item constant $86 → ITEM_134
-  local hasPass = inventoryHas(save, data, {
-    "PASS", "ITEM_PASS", "ITEM_134", "ITEM_086",
-  })
-  if not hasPass then
-    ctx.g2Var = 0
-    ctx.lastCheck = false
-    return
-  end
   local ow = ctx.overworld
-  local mapId = tostring(ow and ow.map and ow.map.id or "")
-  -- Prefer exact station map keys from the Gen2 scaffold registry.
-  local dest
-  if mapId:find("GOLDENROD") then
-    dest = {
-      map = data and data.maps and data.maps.SAFFRON_MAGNET_TRAIN_STATION
-        and "SAFFRON_MAGNET_TRAIN_STATION"
-        or (data and data.maps and data.maps.SAFFRON_TRAIN_STATION
-          and "SAFFRON_TRAIN_STATION" or "SAFFRON_MAGNET_TRAIN_STATION"),
-      x = 6, y = 5,
-    }
-  else
-    dest = {
-      map = data and data.maps and data.maps.GOLDENROD_MAGNET_TRAIN_STATION
-        and "GOLDENROD_MAGNET_TRAIN_STATION"
-        or "GOLDENROD_MAGNET_TRAIN_STATION",
-      x = 6, y = 5,
-    }
-  end
-  Commands.g2_warp(ctx, dest.map, dest.x, dest.y, "down")
-  ctx.g2Var = 1
-  ctx.lastCheck = true
+  if ow then ow.g2Train121 = true end
 end
 
 -- `special SnorlaxAwake` ($5F).  ROM checks wMapMusic == MUSIC_POKE_FLUTE_CHANNEL.
@@ -5778,6 +5788,12 @@ end
 -- `special Reset`: the tower's "save and come back later" exit power-cycles
 -- the cartridge.  Returning "end" stops the script the way the reset does.
 function Commands.g2_soft_reset(ctx)
+  -- r144: Polished's tower keeps its state in SRAM only and saves nothing
+  -- here (src/script/Gen2PolishedResume144.lua)
+  do
+    local okR, R144 = pcall(require, "src.script.Gen2PolishedResume144")
+    if okR and R144.softReset(ctx) then return "end" end
+  end
   -- the challenge state the two actions just before this set has to survive
   -- the trip back to the title, the same way the cartridge's SRAM does
   pcall(function() ctx.game:writeSave() end)

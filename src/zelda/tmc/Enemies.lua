@@ -525,7 +525,9 @@ function Enemies:update(e)
   local f = self.field
   if e.projectile then return self:updateProjectile(e) end
   if e.dying then
+    if e.stars136 then require("src.zelda.tmc.Confuse136").detach(e) end -- round 136: the stars go with their enemy
     if e.rmIdx and not e.rmMarked then require("src.zelda.tmc.RoomMemory49").killed(f, e) end -- round 49: EnemyDisableRespawn
+    if require("src.zelda.tmc.Death137").tick(self, e) then return end -- round 137: GenericDeath's timer, the drop at DEATH_FX's end
     e.dying = e.dying - 1
     if e.dying <= 0 then
       e.deleted = true
@@ -561,6 +563,7 @@ function Enemies:update(e)
     local kx, ky = e.kbx or 0, e.kby or 0
     if kx ~= 0 and not blocked(e.x + kx, e.y, kx, 0) then e.x = e.x + kx end
     if ky ~= 0 and not blocked(e.x, e.y + ky, 0, ky) then e.y = e.y + ky end
+  elseif require("src.zelda.tmc.Confuse136").active(e) then require("src.zelda.tmc.Confuse136").tick(self, e) -- round 136: GetNextFunction's slot 4 (GenericConfused) while confusedTime runs
   elseif e.stunned and e.stunned > 0 then
     e.stunned = e.stunned - 1
   elseif e.inert then -- round 7: HangingSeed_Hang does nothing
@@ -601,8 +604,10 @@ function Enemies:update(e)
     if touch and math.abs((p.z or 0) - (e.z or 0)) > 10 then touch = false end
     if touch and (handler == 1 or handler == 2) then touch = false end
     if touch and require("src.zelda.tmc.Dive64").skips(f, e) then touch = false end -- round 64: a diving Link (collisionMask bit $10)
+    if touch and require("src.zelda.tmc.Confuse136").touch(self, e) then touch = false end -- round 136: CollisionDefault: a confused enemy only pushes Link out
     if touch and handler == 15 then require("src.zelda.tmc.Grab99").contact(self, e, HBm.hurtType(p)); touch = false end -- round 99: sub_08018168 (the grab: WALL_MASTER, WALL_MASTER_2, VAATI_PROJECTILE) never hurts
     if touch and handler == 16 then HBm.pushOut(f, e, hb); touch = false end
+    if touch and handler == 9 and require("src.zelda.tmc.Shock136").touch(self, e, HBm.hurtType(p)) then touch = false end -- round 136: sub_08017DD4 with Link as org (the shock, iframes 90)
     if touch and (handler == 11 or handler == 12) and not p:blocksFrom(e.x, e.y) and require("src.zelda.tmc.R31").contact(self, e, handler) then touch = false end -- round 31: CollisionFire / sub_08017C40 (PL_BURNING / PL_FROZEN)
     if touch then
       if p:blocksFrom(e.x, e.y) then
@@ -641,6 +646,7 @@ function Enemies:hit(e, hurtType, fromX, fromY, extraDamage)
   if e.dying or e.iframes > 0 or e.projectile or e.mask then return false end -- round 23: + the Helmasaur's mask
   if e.r26hit then local r = e.r26hit(self, e, hurtType, fromX, fromY, extraDamage) if r ~= nil then return r end end -- round 26b: per-enemy hit handlers (EnemyDHC: Dark Nut shield, slash parry, door mimic death)
   if not self:hitAllowed(e) then self.field:sound(0x118) return false end
+  do local r = require("src.zelda.tmc.EnemyHit135").hit(self, e, hurtType, fromX, fromY, extraDamage) if r ~= nil then return r end end -- round 135: the matrix's collision handlers (no-op, shock, rows) for a player item
   local s = self:settings(e.hitType, hurtType) or DEFAULT_SWORD
   -- round 23: handler 10 (collision.c sub_080180E8, the masked Helmasaur): an
   -- enemy moving within +-$C of straight at the attacker blocks (both knocked
@@ -655,6 +661,7 @@ function Enemies:hit(e, hurtType, fromX, fromY, extraDamage)
     end
     s = self:settings(0x19, hurtType) or DEFAULT_SWORD
   end
+  require("src.zelda.tmc.Confuse136").apply(self, e, s) -- round 136: CollisionDefault's tgtConfusedTime (the boomerang's stun)
   -- round 12: a spored Puffstool ($82) shrugs the sword off (no damage)
   if e.id == ID.PUFFSTOOL and e.puffInit and e.hitType == 0x82 then extraDamage = 0; require("src.zelda.tmc.EnemyDeepwood").puff.shrug(self, e) end
   local dmg = (s.orgDmg or 0) + (extraDamage or 0)
@@ -675,6 +682,7 @@ function Enemies:kill(e)
   e.dying = 18
   e.kbt = 0
   self.field.save.stats.kills = (self.field.save.stats.kills or 0) + 1
+  if require("src.zelda.tmc.Death137").kill(self, e) then return end -- round 137: DEATH_FX (EnemyCreateDeathFX / deathFx.c)
   self.field:addFx(e.x, e.y - 4, 0x0F, 2) -- SPECIAL_FX, FX_DEATH
   self.field:sound(0x1BC)
 end

@@ -365,7 +365,8 @@ D.pegSheet = pegSheet
 
 -- ------------------------------------------------------------ overlays
 -- room tags -> Dung_TagRoutine_Func2's base overlay (kDungTagroutines)
-D.OVERLAY_TAG = { [0x21] = 1, [0x23] = 3, [0x34] = 6, [0x35] = 8, [0x36] = 10, [0x37] = 12, [0x39] = 14, [0x3A] = 16 }
+-- r119: filled in place from the import (Tags119.bind: the tag routines' `movs r0, #overlay` read)
+D.OVERLAY_TAG = {}
 
 -- RoomTag_CheckForPressedSwitch on the BG2 attribute table: 0x2323 /
 -- 0x3A3A / 0x3B3B at Link's tile (or the 3 around) with the same pair

@@ -162,10 +162,10 @@ local function anim(d, e, a)
 end
 local function fflags(e)
   if not e.anim then return 0 end
-  if e.flagKey == e.anim.key then return band(e.anim.flags or 0, 0x80) end
+  if e.flagKey == e.anim.key and e.flagLoads == e.anim.loads then return band(e.anim.flags or 0, 0x80) end -- round 128: until the keyframe is loaded again
   return e.anim.flags or 0
 end
-local function take(e) e.flagKey = e.anim and e.anim.key end
+local function take(e) e.flagKey, e.flagLoads = e.anim and e.anim.key, e.anim and e.anim.loads end
 local function dress(d, e, id, form)
   local O = d.field.objects and d.field:objects()
   local def = O and O:def(id, form or 0)

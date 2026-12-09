@@ -302,7 +302,7 @@ function M.talk(game, a)
       if (g.lastChoice or 0) == 0 and (st.rupees or 0) >= FEE then
         st.rupees = st.rupees - FEE
         msg(g, ({ [0] = TM.t28a, TM.t28b, TM.t28c, TM.t28d, TM.t28d })[a.sub2] or TM.t28a)
-        g.onTextDone = function(g2) g2.stats.health = g2.stats.healthMax; g2.storyPaid = (g2.storyPaid or 0) + 1 end
+        g.onTextDone = function(g2) require("src.zelda.alttp.Refill122").fillHearts(g2); g2.storyPaid = (g2.storyPaid or 0) + 1 end   -- r122: the hearts filler
       else
         msg(g, TM.t28no)
       end
@@ -337,7 +337,7 @@ function M.talk(game, a)
         msg(g2, TM.fortuneDone)
         g2.onTextDone = function(g3)
           g3.stats.rupees = math.max(0, (g3.stats.rupees or 0) - cost)
-          g3.stats.health = g3.stats.healthMax
+          require("src.zelda.alttp.Refill122").fillHearts(g3)   -- r122: the hearts filler
           a.price = nil
           g3.fortunes = (g3.fortunes or 0) + 1
         end

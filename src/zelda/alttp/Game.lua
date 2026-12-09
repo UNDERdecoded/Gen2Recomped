@@ -978,6 +978,7 @@ end
 
 -- the cartridge HUD (Hud.lua) over the play field
 function G:drawHud()
+  if self.hudWorldOnly117 then return end   -- r117: Wide117's world pass (the hooked sprite effects only)
   if not (self.data.ui and self.view) then return end
   local Hud = require("src.zelda.alttp.Hud")
   self.hudPal = self.hudPal or Hud.palette(self.data, 0)

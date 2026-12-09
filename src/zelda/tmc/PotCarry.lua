@@ -127,7 +127,9 @@ function M.updateThrown(O, e)
     return r:isSolid(x - 3, y - 3, L) or r:isSolid(x + 3, y - 3, L) or r:isSolid(x - 3, y + 3, L) or r:isSolid(x + 3, y + 3, L)
   end
   if (e.vx ~= 0 or e.vy ~= 0) then
-    if solid(nx, ny) then e.vx, e.vy = 0, 0 else e.x, e.y = nx, ny end
+    local mk116 = require("src.zelda.tmc.Throw116").moveKind(f, e.x, e.y, e.vx or 0, e.vy or 0, L) -- round 116: over ACT_TILE_116
+    if mk116 == "edge" then e.x, e.y = nx, ny elseif mk116 == "still" then -- (COLLISION_DATA_36 / _38: no move)
+    elseif solid(nx, ny) then e.vx, e.vy = 0, 0 else e.x, e.y = nx, ny end
   end
   e.z = e.z + e.zv
   e.zv = e.zv - e.grav

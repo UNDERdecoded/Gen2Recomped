@@ -88,7 +88,7 @@ local function levelAt(battle, battler, x, y)
     Font.draw(battle:statusLabel({ status = battler.shownStatus }), x, y)
   else
     HudTiles.tile(0x6E, x, y) -- '<LV>'
-    Font.draw(tostring(battler.mon.level), x + 8, y)
+    Font.draw(tostring(battler.hudLevel139 or battler.mon.level), x + 8, y)
   end
 end
 

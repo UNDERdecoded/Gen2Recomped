@@ -87,9 +87,16 @@ local CARD_DEFS = {
   { id = "RADIO", icon = 0x42, iconX = 6, flag = "radio" },
 }
 
-local BEAST_SPECIES = {
-  RAIKOU = "SPECIES_243", ENTEI = "SPECIES_244", SUICUNE = "SPECIES_245",
-}
+-- A roamer keyed by NAME (saves released before the slots carried their
+-- speciesId): round 122 finds the species by the imported species names
+-- rather than a hand list of numbers.
+local function speciesByName(game, upper)
+  local poke = game and game.data and game.data.pokemon or {}
+  for id, def in pairs(poke) do
+    if type(def) == "table" and type(def.name) == "string" and def.name:upper() == upper then return id end
+  end
+  return nil
+end
 
 local function flagOn(flags, names)
   for _, n in ipairs(names) do
@@ -141,7 +148,7 @@ end
 local function monIconPath(game, species)
   local key = tostring(species or "")
   local upper = key:upper()
-  local speciesId = BEAST_SPECIES[upper] or upper
+  local speciesId = (not upper:match("^SPECIES_") and not tonumber(upper) and speciesByName(game, upper)) or upper
   if not speciesId:match("^SPECIES_") and tonumber(speciesId) then
     speciesId = string.format("SPECIES_%03d", tonumber(speciesId))
   end
@@ -539,8 +546,21 @@ function PokegearMenu:update(dt)
         self.phoneAction = nil
         self.callText = nil
         if entry and deleting then
-          require("src.script.Gen2Commands").phoneList(self.game.save)[entry.id] = nil
-          if self.contact > 1 then self.contact = self.contact - 1 end
+          -- r148: PokegearPhoneContactSubmenu asks PokegearAskDeleteText
+          -- with a YES/NO first (src/ui/Gen2YesNo147.lua places it)
+          local ask = require("src.core.GameVersion").isGen2() and self.game.data.text
+            and (self.game.data.text._PokegearAskDeleteText or self.game.data.text.PokegearAskDeleteText)
+          local function drop()
+            require("src.script.Gen2Commands").phoneList(self.game.save)[entry.id] = nil
+            if self.contact > 1 then self.contact = self.contact - 1 end
+          end
+          if type(ask) == "string" then
+            self.game.stack:push(require("src.render.TextBox").new(self.game, ask, nil, {
+              choice = function(yes) if yes then drop() end end,
+            }))
+          else
+            drop()
+          end
         elseif entry then
           self:startPhoneCall(entry)
         end

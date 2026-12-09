@@ -101,6 +101,8 @@ function SummaryMenu:sgbPalettes(game)
       P.zone(pages[2], 15, 5, 16, 6),
       P.zone(pages[3], 17, 5, 18, 6),
     }
+    -- PRISM: four squares, each in its own page palette (src/ui/Gen2PrismNotes133.lua)
+    out = require("src.ui.Gen2PrismNotes133").zones(game, out)
     local exp = P.pal(game.data, "EXPBAR")
     if exp then out[#out + 1] = P.zone(exp, 10, 16, 19, 16) end
     return out
@@ -240,12 +242,14 @@ function SummaryMenu:update(dt)
   if isGen2() then
     -- StatsScreen_JoypadAction: LEFT/RIGHT wrap through the three pages, A
     -- steps forward, B leaves.
-    if input:wasPressed("b") then
+    -- PRISM: four pages, A on the last closes (src/ui/Gen2PrismNotes133.lua)
+    local pages = require("src.ui.Gen2PrismNotes133").pages(self.game) or 3
+    if input:wasPressed("b") or (pages > 3 and input:wasPressed("a") and self.page == pages) then
       self.game.stack:pop()
     elseif input:wasPressed("right") or input:wasPressed("a") then
-      self.page = self.page % 3 + 1
+      self.page = self.page % pages + 1
     elseif input:wasPressed("left") then
-      self.page = (self.page + 1) % 3 + 1
+      self.page = (self.page + pages - 2) % pages + 1
     elseif input:wasPressed("up") then
       self:moveMon(-1)
     elseif input:wasPressed("down") then
@@ -533,7 +537,13 @@ function SummaryMenu:drawGen2()
   love.graphics.rectangle("fill", 0, 0, 160, 144)
   love.graphics.setColor(0, 0, 0, 1)
   self:drawGen2Header()
-  if self.page == 1 then
+  -- PRISM: the fourth square and the orange page (src/ui/Gen2PrismNotes133.lua)
+  local Notes133 = require("src.ui.Gen2PrismNotes133")
+  Notes133.drawIndicators(self)
+  love.graphics.setColor(0, 0, 0, 1)
+  if self.page == 4 and Notes133.pages(self.game) then
+    Notes133.draw(self)
+  elseif self.page == 1 then
     self:drawGen2PinkPage()
   elseif self.page == 2 then
     self:drawGen2GreenPage()

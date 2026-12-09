@@ -401,6 +401,8 @@ function EffectRegistry.runDamaging(battle, ctx, record)
   elseif moveInst.struggle then
     -- struggle recoils even when its effect id resolves to no record
     local recoil = math.max(1, math.floor(dmg / 2))
+    -- round 131: Gen 2 by its own BattleCommand_Recoil (src/battle/Gen2HackEffects131.lua)
+    recoil = require("src.battle.Gen2HackEffects131").recoil(ctx, recoil)
     battle:sayNext(Strings("%s's\nhit with recoil!", displayName(user)))
     battle:applyDamage(user, recoil)
   end
@@ -445,6 +447,12 @@ function EffectRegistry.runDamaging(battle, ctx, record)
   if totalDealt > 0 and target.mon.hp > 0 and not target.substituteHP
      and battle.abilityColorChange then
     battle:abilityColorChange(target, move, totalDealt)
+  end
+
+  -- round 135: Polished's posthiteffects pops an Air Balloon after the hit
+  -- abilities (src/battle/Gen2PolishedItems135.lua)
+  if totalDealt > 0 then
+    pcall(require("src.battle.Gen2PolishedItems135").afterHit, battle, user, target)
   end
 
   -- HELD ITEMS, in the order ItemBattleEffects runs them after a hit:

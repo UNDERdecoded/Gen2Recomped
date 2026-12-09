@@ -70,6 +70,7 @@ end
 
 local function setAnim(f, e, idx)
   e.cartAnim = idx
+  e.literalAnim, e.objAnim, e.animIndex = true, idx, idx -- round 131: else Field's NPC pass put the cart on animation (state >> 1) and stepped it every frame
   local spr = f.assets:sprite(e.sprite)
   e.anim:set(spr, idx, true)
 end

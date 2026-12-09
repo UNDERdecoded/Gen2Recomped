@@ -71,10 +71,10 @@ local function DW() return require("src.zelda.tmc.EnemyDeepwood") end
 local function R(f) local D = require("src.zelda.tmc.Drops") return D.random(D.rngOf(f)) end
 local function setAnim(E, e, i) e.animIndex = nil; E:setAnim(e, i); e.flagKey = nil end
 local function fflags(e)
-  if e.flagKey == e.anim.key then return band(e.anim.flags or 0, 0x80) end
+  if e.flagKey == e.anim.key and e.flagLoads == e.anim.loads then return band(e.anim.flags or 0, 0x80) end -- round 128: until the keyframe is loaded again
   return e.anim.flags or 0
 end
-local function take(e) e.flagKey = e.anim.key end
+local function take(e) e.flagKey, e.flagLoads = e.anim.key, e.anim.loads end
 local function done(e) return band(fflags(e), 0x80) ~= 0 or e.anim.done end
 local function target(f) return DW().target(f) end
 local function dirToLink(f, e) local t = target(f) if not t then return nil end return DW().dirTo(e.x, e.y, t.x, t.y) end

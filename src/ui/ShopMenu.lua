@@ -117,11 +117,19 @@ local function buy(game, stock)
     footer = greet,
     onChoose = function(item)
       local def = game.data.items[item.value]
-      if game.save.money < def.price then
+      -- round 139: GSC asks the quantity up to StandardMartAskPurchaseQuantity's
+      -- ceiling and checks the money after the YES (Gen2Qty138.buyMax)
+      local gscMax = require("src.ui.Gen2Qty138").buyMax(game)
+      if not gscMax and game.save.money < def.price then
         list.footer = notEnough
         return
       end
-      local affordable = math.min(99, math.floor(game.save.money / math.max(1, def.price)))
+      local affordable = gscMax or math.min(99, math.floor(game.save.money / math.max(1, def.price)))
+      -- round 138: Polished's MartAskPurchaseQuantity prints its "How many?"
+      -- (LoadBuyMenuText 0) under the box; only that dataset has the key
+      if game.data.text and game.data.text.Text_Mart_HowMany then list.footer = game.data.text.Text_Mart_HowMany end
+      -- round 139: GSC's StandardMartAskPurchaseQuantity prints MartHowManyText too
+      if require("src.ui.Gen2Qty138").gscText(game, "MartHowManyText") then list.footer = game.data.text.MartHowManyText end
       game.stack:push(QuantityBox.new(game, {
         max = affordable,
         unitPrice = def.price,
@@ -132,8 +140,10 @@ local function buy(game, stock)
           end
           local cost = qty * def.price
           -- _PokemartTellBuyPriceText + yes/no confirm
+          -- r128: Gen 2's own _MartFinalPriceText (src/ui/Gen2RomLines128.lua)
           list.footer = line(game, "buyTotal",
-                             Strings("%s?\nThat will be\n%s. OK?", def.name,
+                             require("src.ui.Gen2RomLines128").martFinal(game, def.name, qty, cost)
+                             or Strings("%s?\nThat will be\n%s. OK?", def.name,
                                      price(game, cost)),
                              { VAR1 = def.name, VAR2 = tostring(qty),
                                VAR3 = tostring(cost) })
@@ -202,6 +212,9 @@ local function sell(game)
         return
       end
       local unit = math.floor(def.price / 2)
+      if game.data.text and game.data.text.Text_Mart_SellHowMany then list.footer = game.data.text.Text_Mart_SellHowMany end
+      -- round 139: GSC's SellMenu prints MartSellHowManyText before the box
+      if require("src.ui.Gen2Qty138").gscText(game, "MartSellHowManyText") then list.footer = game.data.text.MartSellHowManyText end
       game.stack:push(QuantityBox.new(game, {
         max = game.save.inventory[item.value] or 1,
         unitPrice = unit,
@@ -211,16 +224,18 @@ local function sell(game)
             return
           end
           -- _PokemartTellSellPriceText + yes/no confirm
-          list.footer = line(game, "sellPrice",
-                             Strings("I can pay you\n%s for that.",
+          local offer129 = line(game, "sellPrice",
+                             require("src.ui.Gen2RomLines128").martSell(game, unit * qty, def.name, qty)
+                             or Strings("I can pay you\n%s for that.",
                                      price(game, unit * qty)),
                              { VAR1 = tostring(unit * qty) })
-          game.stack:push(ChoiceBox.new(game, function(yes)
+          local function answer129(yes)
             if not yes then
               list.footer = greet
               return
             end
             game.save.money = game.save.money + unit * qty
+            require("src.core.Gen2Money124").cap(game) -- r124: Gen 2 MaxMoney
             Bag.remove(game.save, item.value, qty)
             local left = game.save.inventory[item.value]
             if left then
@@ -232,7 +247,13 @@ local function sell(game)
                                txt(game, "_PokemartThankYouText", "Thank you!"),
                                { VAR1 = tostring(unit * qty),
                                  VAR2 = def.name or item.value })
-          end))
+          end
+          -- r129: a two-page offer (Gen 2's "I can pay you / ¥n." para "Is
+          -- that OK?") pages in the text box (src/ui/Gen2RomLines129.lua)
+          if not require("src.ui.Gen2RomLines129").askPaged(game, list, offer129, answer129) then
+            list.footer = offer129
+            game.stack:push(ChoiceBox.new(game, answer129))
+          end
         end,
       }))
     end,

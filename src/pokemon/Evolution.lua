@@ -89,7 +89,7 @@ Evolution.METHODS = {
       -- never evolves (CheckHowToEvolve.happiness, field.polished.evo113)
       local pe = Evolution.polishedHappiness(game, mon)
       if pe == false then return false end
-      if (mon.happiness or 0) < (pe or Evolution.HAPPINESS_TO_EVOLVE) then
+      if (mon.happiness or 0) < (pe or Evolution.romHappiness125(game) or Evolution.HAPPINESS_TO_EVOLVE) then
         return false
       end
       if not evo.timeOfDay then return true end
@@ -237,6 +237,14 @@ function Evolution.polishedHappiness(game, mon)
   return tonumber(e.happiness)
 end
 
+-- r125: a Gen 2 cartridge's own EVOLVE_HAPPINESS threshold (EvolveAfterBattle's
+-- `cp n`, field.gen2RomTables.evoHappy125, src/import/Gen2Parity125.lua)
+function Evolution.romHappiness125(game)
+  if not require("src.core.GameVersion").isGen2() then return nil end
+  local t = require("src.import.Gen2RomTables").get(game or package.loaded["src.core.Game"], "evoHappy125")
+  return t and tonumber(t.threshold) or nil
+end
+
 -- HAPPINESS_TO_EVOLVE / BASE_HAPPINESS (constants/pokemon_data_constants.asm)
 Evolution.HAPPINESS_TO_EVOLVE = 220
 Evolution.BASE_HAPPINESS = 70
@@ -280,6 +288,12 @@ function Evolution.changeHappiness(mon, reason)
   local G45 = require("src.pokemon.Gen45Friendship")
   if G45.applies() and G45.TABLE[G45.ALIAS[reason] or reason] then
     G45.update(nil, mon, reason)
+    return
+  end
+  -- r125: these rows are Gen 3's; a Gen 2 cartridge runs its own ChangeHappiness
+  -- (src/pokemon/Gen2Happiness122.lua) and never these
+  if require("src.core.GameVersion").isGen2() and require("src.pokemon.Gen2Happiness122").rules() then
+    require("src.pokemon.Gen2Happiness122").change(mon, reason)
     return
   end
   local row = HAPPINESS_CHANGES[reason]

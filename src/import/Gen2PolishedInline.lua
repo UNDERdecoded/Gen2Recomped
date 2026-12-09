@@ -52,10 +52,15 @@ function Inline.textEnd(extractor, bank, address)
     elseif b == 0x04 then pc = pc + 4
     elseif b == 0x06 then pc = pc + 2
     elseif b == compressed then
-      local okD, out, after = pcall(extractor.gen2PolishedDecompressText,
-                                    extractor, bank, pc + 1)
+      local okD, out, after, ended = pcall(extractor.gen2PolishedDecompressText,
+                                           extractor, bank, pc + 1)
       if not (okD and out and after) then return nil end
-      return after
+      -- r142: a run that ends in `@` ($53) hands back to the text commands
+      -- (the same rule gen2PolishedText follows): "<PLAYER> earned" $53, then
+      -- text_ram wStringBuffer1, " BP!", done.  Stopping at the first run
+      -- resumed the script walk inside the text, so the battle room's
+      -- .AskNextBattle decoded as a garbage farscall and the run ended there.
+      if ended == 0x53 and after > pc then pc = after else return after end
     elseif b == 0x03 or b == E.POLISHED_TX_FAR then
       return nil
     else

@@ -83,6 +83,9 @@ function StartMenu.new(game)
   -- below rather than here.
   if not inContest then
   table.insert(items, { label = Strings("SAVE"), onSelect = function()
+    -- r145: Gen 2's save box, drawn while it asks (src/ui/Gen2SaveInfo145.lua)
+    local okSI, doneSI = pcall(require("src.ui.Gen2SaveInfo145").ask, game)
+    if okSI and doneSI then return end
     local TextBox = require("src.render.TextBox")
     local badges = require("src.inventory.Badges").count(game.data, game.save)
     local owned = 0

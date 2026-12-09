@@ -29,6 +29,7 @@ local function frameZero(self)
   self.timer = k[2]
   self.flip = k[3]
   self.flags = k[4]
+  self.loads = (self.loads or 0) + 1 -- round 128: FrameZero re-reads the frame byte each load (a looped keyframe's flags come back)
   local nextKey = self.key + 1
   if band(k[4], 0x80) ~= 0 then
     self.done = true

@@ -656,7 +656,7 @@ function M.install(G)
       end
     end
     -- the hearts filler (OURS: 1 health a frame)
-    if game and (game.s31Fill or 0) > 0 and game.stats then
+    if game and (game.s31Fill or 0) > 0 and game.stats and not require("src.zelda.alttp.Refill122").takeS31(game) then   -- r122: into the hearts filler
       local st = game.stats
       if st.health < st.healthMax then st.health = st.health + 1; game.s31Fill = game.s31Fill - 1
       else game.s31Fill = 0 end

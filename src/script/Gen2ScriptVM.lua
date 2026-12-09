@@ -491,6 +491,7 @@ L.iffalse_endtext = conditionalEnd(false)
 -- what made mom's daylight saving question repeat.
 L.yesorno = function(_, s)
   local text
+  require("src.script.Gen2YesNo128").lower(s) -- r128: a writetext a few rows up stays on screen for it
   if s.lastTextRow == #s.out then
     table.remove(s.out)
     s.lastTextRow = nil
@@ -762,6 +763,11 @@ L.loadwildmon = function(ir, s)
 end
 L.winlosstext = function(ir, s) emit(s, { "g2_winloss", ir[2], ir[3] }) end
 L.startbattle = function(_, s) emit(s, { "g2_start_battle" }) end
+-- round 139: Prism's Script_startmirrorbattle -- the loaded trainer fielding
+-- a healed copy of the player's party (src/script/Gen2Mirror139.lua)
+L.startmirrorbattle = function(_, s)
+  if pcall(require, "src.script.Gen2Mirror139") then emit(s, { "g2_mirror139" }) else emit(s, { "g2_start_battle" }) end
+end
 L.reloadmapafterbattle = function(_, s) emit(s, { "g2_after_battle" }) end
 
 -- movement, warps, presentation -------------------------------------------
@@ -784,10 +790,27 @@ L.blackoutmod = function(ir, s) emit(s, { "g2_blackout_point", ir[2] }) end
 -- player walks as is their lead, which is exactly what GetPlayerSprite falls
 -- back to when wPokeonlyMainSpecies is clear.
 L.startpokeonly = function(ir, s)
+  -- round 138: the cartridge's guards (src/script/Gen2PokeOnly138.lua);
+  -- without that module, round 137's rows below
+  if pcall(require, "src.script.Gen2PokeOnly138") then
+    emit(s, { "g2_pokeonly138", "start", ir[2], ir[4] })
+    return
+  end
   emit(s, { "g2_blackout_point", ir[2] })
   emit(s, { "g2_setvar", 1 })
+  -- round 137: the engine flag LoadBattleMenu reads (Prism's GUARD menu,
+  -- src/battle/Gen2PrismParity137.lua)
+  emit(s, { "set_flag", "PRISM_POKEONLY_MODE137" })
 end
-L.endpokeonly = L.startpokeonly
+L.endpokeonly = function(ir, s)
+  if pcall(require, "src.script.Gen2PokeOnly138") then
+    emit(s, { "g2_pokeonly138", "end", ir[2], ir[4] })
+    return
+  end
+  emit(s, { "g2_blackout_point", ir[2] })
+  emit(s, { "g2_setvar", 1 })
+  emit(s, { "clear_flag", "PRISM_POKEONLY_MODE137" })
+end
 
 -- Script_halloffame (pokegold scripting.asm): induction + credits.
 -- HallOfFameEnterScript ends with: HealParty → (optional SS Ticket call) → halloffame.
@@ -854,7 +877,7 @@ L.waitsfx = function(_, s) emit(s, { "g2_nop" }) end
 
 -- `pokemart MARTTYPE_*, MART_*`: the second operand indexes the Marts pointer
 -- table the extractor stamps into map_scripts.marts.
-L.pokemart = function(ir, s) emit(s, { "g2_mart", ir[3] }) end
+L.pokemart = function(ir, s) emit(s, { "g2_mart", ir[3], ir[2] }) end -- r129: + the mart type (Gen2MartTypes129)
 -- The extractor resolves both pointers into tables at import time: `elevator`
 -- into its floor list, `loadmenu` into its MenuData labels.  `verticalmenu`
 -- runs the armed menu and drops the 1-based choice (0 = cancelled) into the
@@ -1763,6 +1786,9 @@ local READ_VARS = {
   [5] = true, [6] = true, [7] = true, [9] = true,
   [10] = true, [11] = true, [12] = true, [13] = true, [14] = true,
   [15] = true, [16] = true, [18] = true, [19] = true, [20] = true,
+  -- r127: VAR_CONTESTMINUTES (g2_readvar has handled it; it was never lowered,
+  -- so the park gate officer always said "1 minute left")
+  [17] = true,
   [23] = true,
   -- VAR_BLUECARDBALANCE ($18) and VAR_KENJI_BREAK ($1A).  RadioTower2F reads
   -- the first one three times in one script -- to cap the card, to award the
@@ -1773,7 +1799,10 @@ local READ_VARS = {
 
 L.readvar = function(ir, s)
   local id=ir[2]
-  if require('src.core.GameVersion').get()=='polishedcrystal' then
+  -- round 123: the cartridge's own VarActionTable order (var123)
+  local mapped = require("src.script.Gen2Parity123").varFor(id)
+  if mapped then id = mapped
+  elseif require('src.core.GameVersion').get()=='polishedcrystal' then
     -- Polished removed two earlier vars: its coordinate bytes are $10/$11,
     -- while the shared GSC command handler uses $12/$13.
     if id==16 then id=18 elseif id==17 then id=19 end
@@ -2348,6 +2377,11 @@ L.trainertext = function(ir, s) emit(s, { "g2_trainer_text", ir[2] }) end
 -- player's appearance, and they appear together at every site.
 L.backupsecondpokemon = function(_, s) emit(s, { "g2_backup_second_mon" }) end
 L.restoresecondpokemon = function(_, s) emit(s, { "g2_restore_second_mon" }) end
+-- round 138: both look at the Pokemon-mode flag first (src/script/Gen2PokeOnly138.lua)
+if pcall(require, "src.script.Gen2PokeOnly138") then
+  L.backupsecondpokemon = function(_, s) emit(s, { "g2_backup138" }) end
+  L.restoresecondpokemon = function(_, s) emit(s, { "g2_restore138" }) end
+end
 
 -- `checkpokemontype <type>` (25:$6A0B): open the party menu, and answer 1 when
 -- the chosen mon is that type OR knows a move of it, 0 when it is neither, and
@@ -2429,7 +2463,11 @@ end
 -- rewrote stayed invisible until the player walked out and back in.
 L.refreshmap = function(_, s) emit(s, { "g2_refreshmap" }) end
 L.reloadmap = L.refreshmap
-L.newloadmap = L.refreshmap
+-- (round 121) newloadmap keeps its MAPSETUP operand: after a Magnet Train
+-- warpcheck it enters the kept warp through that setup (src/script/
+-- Gen2Parity121.lua); otherwise it redraws, as before
+require("src.script.Gen2Parity121")
+L.newloadmap = function(ir, s) emit(s, { "g2_newloadmap121", ir[2] }) end
 L.reanchormap = L.refreshmap
 -- warpcheck re-tests the tile the player is standing on, which is how the
 -- Ruins of Alph floor opens underfoot rather than on the next step.
@@ -2578,6 +2616,14 @@ function Gen2ScriptVM.lowered(op)
 end
 
 function Gen2ScriptVM.compile(data, entry)
+  -- (round 121) the Magnet Train hooks, once the command tables are loaded
+  require("src.script.Gen2Parity121").install()
+  -- (round 122) the haircut / grooming specials (src/script/Gen2Parity122.lua)
+  require("src.script.Gen2Parity122").install()
+  -- (round 123) the Magnet Train picture, Mom's / Prism's bank limits
+  require("src.script.Gen2Parity123").install()
+  -- (round 124) MaxMoney on givemoney, Prism's ConvertMemToText buffers
+  require("src.script.Gen2Parity124").install()
   local pool = store(data)
   local scripts = pool and pool.scripts
   if not (scripts and type(entry) == "string" and scripts[entry]) then return nil end

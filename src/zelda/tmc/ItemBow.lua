@@ -119,7 +119,8 @@ local function collide(f, a)
     local hh = hb and hb.h and (hb.h + ah) or 10
     if e ~= a and e.enemy and not e.deleted and not e.dying and not e.hidden and not e.mz -- round 52: Mazaal's parts only through BossMazaal.hit
        and not e.noTouch -- round 104: COLLISION_OFF (no ENT_COLLIDE): the arrow flies on (Vaati Transfigured's eye sockets stopped every arrow)
-       and math.abs(hx - a.x) <= hw and math.abs(hy - a.y) <= hh and (e.iframes or 0) == 0 then
+       and math.abs(hx - a.x) <= hw and math.abs(hy - a.y) <= hh and (e.iframes or 0) == 0
+       and not require("src.zelda.tmc.EnemyHit135").passes(f, e, a.hurtType) then -- round 135: a no-collision entry: the arrow flies on
       f:enemies():hit(e, a.hurtType, a.x, a.y)
       a.contact = true
       return

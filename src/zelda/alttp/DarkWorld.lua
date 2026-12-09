@@ -430,7 +430,7 @@ function DW.install(G)
     if lv <= 0 then return end
     local lg = love.graphics
     lg.push("all")
-    lg.setBlendMode("lighten", "premultiplied")
+    lg.setBlendMode((DW.whiteBlend and DW.whiteBlend(w, self)) or "lighten", "premultiplied")   -- r131: White131 (additive toward white)
     lg.setColor(lv / 31, lv / 31, lv / 31, 1)
     lg.rectangle("fill", -4096, -4096, 8192, 8192)
     lg.pop()

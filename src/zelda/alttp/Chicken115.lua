@@ -195,9 +195,10 @@ function M.draw(game)
   if not (spr and spr.oam) then return end
   local cam = (game.state == "room" and game.interior and game.roomCam) or game.cam
   if not cam then return end
+  local bx0, by0, bx1, by1 = require("src.zelda.alttp.Wide117").bounds(game, 0, 0, 256, 256)   -- r117: a wide / zoomed view's own edges
   for _, p in ipairs(l) do
     local x, y = p.x - cam.x, p.y - cam.y
-    if x >= 0 and x < 256 and y >= 0 and y < 256 then
+    if x >= bx0 and x < bx1 and y >= by0 and y < by1 then
       local ch = t.chars[rshift(p.cd, 3) + 1] or t.chars[2]
       spr:oam(x, y - 16, ch, bor(t.flags[p.floor + 1] or t.flags[1], 4), 2)
       game.chickenPoofDraws115 = (game.chickenPoofDraws115 or 0) + 1

@@ -510,6 +510,11 @@ function M.install(H)
         if a < 0 or r[1] == 0xFF then answer, change = r[2], r[3] break end
       end
     end
+    -- (round 122) ChangeHappiness as the ROM runs it -- GetExtraHappiness's
+    -- held-item and ball bonuses included (src/pokemon/Gen2Happiness122.lua)
+    local H122 = require("src.pokemon.Gen2Happiness122")
+    local R122 = change and H122.rules(ctx.game)
+    if R122 then H122.byIndex(R122, mon, change, ctx.game.data) change = nil end
     local hc = f109(H, ctx, "happinessChanges")
     local deltas = change and hc and hc[change + 1]
     if deltas then

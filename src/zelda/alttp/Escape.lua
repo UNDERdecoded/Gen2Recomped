@@ -562,9 +562,9 @@ function E.install(G)
   -- under Link sends him to the entrance the cartridge's hole table names
   -- for the area (0x0808B55C).
   local O = require("src.zelda.alttp.Overworld")
-  local CUT = { [0x36] = 0xDC7, [0x72A] = 0xDC8, [0x20F] = 0xDCA, [0x239] = 0xDCA, [0x101] = 0xDC6 }
-  G.CUT_TILES = CUT
-  G.SWORD_CUT = { [0x36] = 0xDC7, [0x72A] = 0xDC8, [0x37E] = 0xDC5 }
+  -- r118: both filled in place from the import (Tiles118.bind: the lift / sword routines run at import)
+  G.CUT_TILES = {}
+  G.SWORD_CUT = {}
   function G:owTileChange(x, y, fromTo)
     local m16 = self.data.roomIdx and self.data.roomIdx.map16
     if not m16 then return false end
@@ -589,7 +589,7 @@ function E.install(G)
           -- below 0x80 it is what the tile hides, 0x80+ a hole/stairs = 0xFF)
           self.lastSecret, self.lastCutFrom = 0, from
           for _, sc in ipairs(secrets or {}) do
-            local below = ({ [0x80] = 0xDCC, [0x82] = 0x212, [0x86] = 0xDB4 })[sc.type]
+            local below = require("src.zelda.alttp.Tiles118").below(self, sc.type)   -- r118: kTileBelow from the import
             if sc.pos == pos and below and m16[below] then to = below; self.secretsFound = (self.secretsFound or 0) + 1 end
             if sc.pos == pos then self.lastSecret = sc.type < 0x80 and sc.type or 0xFF end
           end
@@ -895,17 +895,19 @@ function E.install(G)
       local Layers = require("src.zelda.alttp.Layers")
       for _, a in ipairs(self.actors.list) do
         if not a.dead and not (a.inv and a.inv > 0 and a.inv % 4 < 2)
-           and self:inPrioPass(Layers.spritePrio(self.data, a.lower)) then
+           and (self:inPrioPass((Layers.actorPrio and Layers.actorPrio(self, a)) or Layers.spritePrio(self.data, a.lower)) or (Layers.pass133 and Layers.pass133(self, a))) then   -- r131: Prio131 (a dark room's palettes 0-3 one up); r133: each entry by its own palette (Dark133)
+          local undo133 = Layers.filter133 and Layers.filter133(self, spr, a)
           -- round 9: the sprite's shadow under it (SpriteDraw_Shadow)
           if spr:hasShadow(a.type) and not a.ownShadow102 then spr:drawShadow(a.x - cx, a.y - cy, a.type) end   -- r102: Troop102 draws its own (kSoldier_DrawShadow)
           if a.type == 0x3B then require("src.zelda.alttp.DashItem").draw(self, a, a.x - cx, a.y - cy)   -- r21
           elseif a.type == 0xBB and a.shopItem then require("src.zelda.alttp.Shop").draw(spr, a, a.x - cx, a.y - cy, self.frame, self)   -- r22
           else spr:drawActor(a, a.x - cx, a.y - cy, self.frame, self.interior.room) end
+          if undo133 then undo133() end
         end
       end
       -- r21: the death puffs (Effects.lua), at the sprites' priority
       require("src.zelda.alttp.Effects").drawPuffs(self, spr, cx, cy,
-        function(p) return self:inPrioPass(Layers.spritePrio(self.data, p.lower)) end)
+        function(p) return self:inPrioPass(Layers.spritePrio(self.data, p.lower)) or (Layers.pass132 and Layers.pass132(self, p.lower)) end)   -- r132: Prio132
       local fo = self.actors.follower
       -- round 14: the follower is drawn on Link's priority (kTagalongLayerBits)
       if fo and self:inPrioPass(self:linkObjPrio()) then

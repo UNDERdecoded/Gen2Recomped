@@ -859,5 +859,23 @@ require("src.script.Gen2PolishedJudge").install(M)
 require("src.script.Gen2PolishedTutor").install(M)
 -- round 118: Prism's park minigame, QR code signs and smelting
 require("src.script.Gen2PrismField118").install(M)
+-- round 127: Lyra's next-move call, the Bug Contest placings (Gen2NumFill127)
+pcall(function() require("src.script.Gen2NumFill127").install(M) end)
+-- round 128: held yes/no boxes, Elm's evolution call (Gen2YesNo128, Gen2Elm128)
+pcall(function() require("src.script.Gen2YesNo128").install() end)
+pcall(function() require("src.script.Gen2Elm128").install(M) end)
+pcall(function() require("src.script.Gen2Contest128").install() end) -- r128: placings skip scaffold trainer rows
+-- r141: Prism's Battle Arcade callasm rows (src/script/Gen2PrismArcade141.lua)
+pcall(function()
+  for target, row in pairs(require("src.script.Gen2PrismArcade141").ASM) do
+    if M.ASM[target] == nil then M.ASM[target] = row end
+  end
+end)
+-- r142: Polished's Battle Tower / Factory specials (src/script/Gen2PolishedTower142.lua)
+pcall(function()
+  for label, cmd in pairs(require("src.script.Gen2PolishedTower142").SPECIALS) do
+    if M.SPECIALS[label] == nil then M.SPECIALS[label] = cmd end
+  end
+end)
 
 return M

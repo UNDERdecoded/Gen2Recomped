@@ -208,6 +208,7 @@ function Dungeon:spawnObject(d)
     e.element = true
     e.z = 192
     self:track(e)
+    require("src.zelda.tmc.Natives115").elementInit(self, e) -- round 115: FourElements_Init's StartPlayerScript(script_PlayerGetElement)
     return e
   elseif id == OBJ.WARP_POINT then
     -- warpPoint.c: active once its flag is set; type 2 leaves the dungeon
@@ -269,6 +270,7 @@ function Dungeon:updateSpecial(e)
     if not e.got then EFX.attach(self, e) end
     e.sfxT = (e.sfxT or 0x40) - 1
     if e.sfxT <= 0 and not e.got then e.sfxT = 0x40; f:sound(0x178) end
+    if require("src.zelda.tmc.Natives115").elementHold(self, e) then return end -- round 115: Action1 waits for the script's sync 4
     if e.z > 8 then e.z = e.z - 1 return end
     if not e.got then
       e.bob = (e.bob or 0) + 1

@@ -39,7 +39,10 @@ local M = {}
 
 M.OFF = { rupees = 0x16E525 }
 M.SITES = { r300lo = 0x080AD0F4, r300hi = 0x080AD0FC, bomb1 = 0x080ACB94, bomb3 = 0x080ACBAA, bomb10 = 0x080ACBB4 }
-M.RUPEE_IDX = { [0x34] = 0, [0x35] = 1, [0x36] = 2, [0x40] = 3, [0x41] = 4, [0x47] = 2 }
+-- r118: the receipt -> rupee amount index is read at import: the receipt's
+-- switch (0x080AD05C, item = +0xE29[slot] - 0x34, its jump table) run for
+-- every item (FrontRun) up to the amount load at 0x080AD12A (r1 = index)
+M.SWITCH, M.AMOUNT_AT, M.ITEM_VAR = 0x080AD05C, 0x080AD12A, 0x03002230 + 0xE29
 M.BOMB_ID = { [0x27] = "bomb1", [0x28] = "bomb3", [0x31] = "bomb10" }
 M.ARROW_ID = { [0x43] = true, [0x44] = true }
 
@@ -59,6 +62,21 @@ function M.extract(rom, R, check)
     t.bombs[k] = imm8(rom, at)
     ok = ok and t.bombs[k] ~= nil
   end
+  -- r118: the index per receipt item (t.idx), from the switch's own run
+  t.idx = {}
+  local nIdx = 0
+  if ok and rom.data then
+    local FR = require("src.zelda.alttp.FrontRun")
+    for item = 0, 0xFF do
+      local S = FR.new(rom.data)
+      S.iw[M.ITEM_VAR - 0x03000000] = item
+      local got
+      S.hooks[M.AMOUNT_AT] = function() got = S.r[1]; error("rcpt118", 0) end
+      pcall(S.call, M.SWITCH + 1, 100000, 0)
+      if got and got >= 0 and got < 5 then t.idx[item] = got; nIdx = nIdx + 1 end
+    end
+  end
+  ok = ok and nIdx >= 3
   check(ok and t.rupees[1] < t.rupees[2] and t.rupees[2] < t.rupees[3] and t.rupees[4] > t.rupees[5]
         and t.r300 > t.rupees[4] and t.bombs.bomb1 < t.bombs.bomb3 and t.bombs.bomb3 < t.bombs.bomb10,
         "receipt rupee amounts and bomb counts")
@@ -71,7 +89,7 @@ M.tabs = T
 -- the amount a receipt adds to the rupees (nil: not a rupee receipt)
 function M.rupeesOf(tb, id)
   if id == 0x46 then return tb.r300 end
-  local i = M.RUPEE_IDX[id]
+  local i = tb.idx and tb.idx[id]
   return i and tb.rupees[i + 1] or nil
 end
 

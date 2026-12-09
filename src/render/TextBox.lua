@@ -223,6 +223,12 @@ TextBox.TOKENS = {
   end,
 }
 
+-- r126: Polished's TX_DECIMAL slot, unfilled = "" (src/render/Gen2NumToken126.lua)
+TextBox.TOKENS.NUM = require("src.render.Gen2NumToken126").token
+-- r127: a {NUM:<symbol>} the game state knows (src/script/Gen2NumFill127.lua)
+TextBox.TOKENS.NUM = require("src.script.Gen2NumFill127").wrap(TextBox.TOKENS.NUM)
+TextBox.TOKENS.PLURAL = TextBox.TOKENS.PLURAL or require("src.script.Gen2NumFill127").pluralToken
+
 function TextBox.registerInto(registry, _, owner)
   for id, handler in pairs(TextBox.TOKENS) do
     registry:register(id, handler, owner)
@@ -561,6 +567,8 @@ function TextBox:update(dt)
   -- prints every frame like the original's held-button fast path
   local delay = (self.game.save.options and self.game.save.options.textSpeed) or 3
   if delay ~= 1 and delay ~= 3 and delay ~= 5 then delay = 3 end
+  -- r147: a line the cartridge prints at a forced speed (src/ui/Gen2Save147.lua)
+  if self.textSpeed147 then delay = self.textSpeed147 end
   if input:isDown("a") or input:isDown("b") then delay = 1 end
   self.charTimer = (self.charTimer or 0) + 1
   while self.charTimer >= delay do

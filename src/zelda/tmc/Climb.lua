@@ -100,6 +100,7 @@ local function startAuto(p)
 end
 
 local function enter(p, surf)
+  local again133 = p.climbing and (surf == "wall" or surf == "ladder") -- round 133: re-entry after a knockback (Climb133)
   p.state = "ext"
   p.climbing = true
   p.animationState = 0
@@ -108,6 +109,7 @@ local function enter(p, surf)
   p.climbAuto = nil
   p.extUpdate = function(pl, input) Climb.update(pl, input) end
   if surf == "auto" or surf == "walltop" then startAuto(p) end
+  require("src.zelda.tmc.Climb133").reenter(p, again133) -- round 133: PlayerClimb's knockback end (subAction 0, ANIM_CLIMB1_UP)
 end
 
 -- called after Link's normal walk: the surface actions

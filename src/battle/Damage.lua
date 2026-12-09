@@ -294,6 +294,17 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     if lift then bwLift = true end
     if grounded then bwLevitate = true end
   end
+  -- POLISHED CRYSTAL (round 135): CheckTypeMatchup's airborne check for a
+  -- Ground move -- Air Balloon, Flying type, Levitate; an Iron Ball grounds
+  -- (src/battle/Gen2PolishedItems135.lua)
+  if not opts.typeless then
+    local okP, pcGround, pcAbility = pcall(require("src.battle.Gen2PolishedItems135").groundCheck, attacker, defender, move, opts)
+    if okP and pcGround == "immune" then
+      return 0, { crit = false, typeMult = 0, ability = pcAbility }
+    elseif okP and pcGround == "grounded" then
+      bwLevitate = true
+    end
+  end
   if not opts.typeless and Abilities.blocks(defender, move)
      and not (bwLevitate and Abilities.of(defender) == "LEVITATE") then
     return 0, { crit = false, typeMult = 0, ability = Abilities.of(defender) }
@@ -327,6 +338,13 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   end
 
   local special = categoryOf(move) == "special"
+  -- POKEMON PRISM (round 134): its damage engine's own terms -- the move-power
+  -- fraction AbilityBasePowerBoosts / FlashFireBuff leave, the critical hit's
+  -- multiplier (x3/2, Sniper's x9/4) in place of the doubled level and its
+  -- stage rule, STAB's factor (src/battle/Gen2PrismAbilities134.lua); nil on
+  -- every other cartridge
+  local pr134 = not opts.typeless
+    and require("src.battle.Gen2PrismAbilities134").damageTerms(opts.data, attacker, defender, move, opts, crit) or nil
   -- POLISHED CRYSTAL (round 118): the burn, the critical hit and the held
   -- items are steps on the damage PRODUCT (src/battle/Gen2PolishedHeld118);
   -- false on every other cartridge
@@ -344,14 +362,18 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   -- the ROM's own crit rule (src/battle/Gen2PolishedHeld119.lua); nil on
   -- every other cartridge
   local pcStages = pc118 and require("src.battle.Gen2PolishedHeld119").stageRules(opts.data) or nil
-  if crit and ruleset.critIgnoresStages and not pcStages then
+  if crit and ruleset.critIgnoresStages and not pcStages and not pr134 then
     atk = attacker.curStats[atkStat]
     dfn = defender.curStats[defStat]
   else
+    local aStage, dStage = stageOf(attacker, atkStat), stageOf(defender, defStat)
+    -- (Prism: CheckCriticalDiscardStatBoosts drops a lowered attack and a
+    -- raised defence on a critical hit, and keeps the other two)
+    if crit and pr134 then aStage, dStage = math.max(0, aStage), math.min(0, dStage) end
     atk = Stats.applyStage(attacker.curStats[atkStat],
-                           pcStages and 0 or stageOf(attacker, atkStat))
+                           pcStages and 0 or aStage)
     dfn = Stats.applyStage(defender.curStats[defStat],
-                           pcStages and 0 or stageOf(defender, defStat))
+                           pcStages and 0 or dStage)
     -- badge boosts (x9/8), engine/battle/core.asm ApplyBadgeStatBoosts:
     -- Boulder -> attack, Thunder -> defense, Soul -> speed (TurnOrder),
     -- Volcano -> special
@@ -415,6 +437,25 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
       end
     end
   end
+  -- POKEMON PRISM (round 137): the confusion self-hit runs _GetCurrentDamage
+  -- too (HitConfusion; src/battle/Gen2PrismParity137.lua); nil elsewhere
+  if opts.typeless then
+    local okC, pc137 = pcall(require("src.battle.Gen2PrismParity137").confusion, {
+      attacker = attacker, defender = defender, move = move, opts = opts, atk = atk, dfn = dfn })
+    if okC and pc137 then return pc137, { crit = false, typeMult = 10 } end
+    if not okC then print("[prism137] " .. tostring(pc137)) end
+  end
+  -- POKEMON PRISM (round 136): _GetCurrentDamage's one fraction and one
+  -- rounded division, run from the cartridge's own code with the state the
+  -- battle commands leave (src/battle/Gen2PrismDamage136.lua); nil hands back
+  -- to the path below
+  if pr134 then
+    local okP, pd136, pinfo136 = pcall(require("src.battle.Gen2PrismDamage136").compute, {
+      ruleset = ruleset, attacker = attacker, defender = defender, move = move, opts = opts, crit = crit,
+      atk = atk, dfn = dfn, special = special, atkStat = atkStat, defStat = defStat, rng = rng })
+    if okP and pd136 then return pd136, pinfo136 end
+    if not okP then print("[prism136] " .. tostring(pd136)) end
+  end
   -- Species-specific Gen II stat items are applied to the battle stats before
   -- GetDamageVars performs its paired quartering step.
   atk, dfn = HeldItems.modifyBattleStats(opts.data, attacker, defender,
@@ -465,7 +506,7 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   -- formula; Gen 3 leaves the level alone and doubles the finished damage
   -- instead.  Those are not the same number -- doubling the level also
   -- doubles the +2 constant and re-floors -- so the two cannot share a path.
-  if crit and not ruleset.critMultiplier and not pc118 then level = level * 2 end
+  if crit and not ruleset.critMultiplier and not pc118 and not pr134 then level = level * 2 end
 
   local d = math.floor(math.floor(2 * level / 5) + 2)
   -- THE MOVE'S POWER, AS THIS TURN FINDS IT.  Most moves use the byte off
@@ -499,6 +540,10 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     end
     d = math.floor(math.floor(product / math.max(1, dfn)) / 50)
     pcStage = "after"
+  elseif pr134 then
+    -- (Prism: one exact product over one divisor -- the power fraction and
+    -- the critical multiplier ride in it)
+    d = math.floor(math.floor(d * power * atk * pr134.num / (math.max(1, dfn) * pr134.den)) / 50)
   else
   d = math.floor(math.floor(d * power * atk / math.max(1, dfn)) / 50)
   end
@@ -545,7 +590,8 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
       if t == move.type then stab = true break end
     end
     if stab and not pcOne then
-      d = math.floor(d * 3 / 2)
+      -- (Prism: Adaptability's x2, Naljo Fury's x5/2 -- pr134.stab)
+      d = math.floor(d * (pr134 and pr134.stab[1] or 3) / (pr134 and pr134.stab[2] or 2))
     end
 
     -- type effectiveness: each TypeEffects row is applied to the

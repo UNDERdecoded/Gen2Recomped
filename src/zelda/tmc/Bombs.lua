@@ -223,7 +223,9 @@ local function carryFrame(f, b)
     local nx, ny = b.x + b.vx, b.y + b.vy
     -- round 22: ProcessMovement10 = IsTileCollision(collisionType 10): pits
     -- ($20-$22), water and low collision codes do not stop a thrown bomb
-    if B.type10Solid(f, nx, ny, b.layer or 1) then b.vx, b.vy = 0, 0 else b.x, b.y = nx, ny end
+    local mk116 = require("src.zelda.tmc.Throw116").moveKind(f, b.x, b.y, b.vx, b.vy, b.layer or 1) -- round 116: over ACT_TILE_116
+    if mk116 == "edge" then b.x, b.y = nx, ny elseif mk116 == "still" then -- (COLLISION_DATA_36 / _38: no move)
+    elseif B.type10Solid(f, nx, ny, b.layer or 1) then b.vx, b.vy = 0, 0 else b.x, b.y = nx, ny end
     -- round 21: PlayerItemHeldObject_SubAction2: GravityUpdate(Q_8_8(32)) =
     -- 0.125 a frame; the first landing bounces (zVelocity 1.0, speed / 2,
     -- SFX_PLACE_OBJ), the second ends the throw

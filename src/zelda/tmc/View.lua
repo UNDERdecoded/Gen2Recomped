@@ -216,6 +216,7 @@ function V.drawLayer(f, room, name, cx, cy, vw, vh)
   local defs = f.assets.manifest.tileSwaps
   if not (defs and defs[room.area * 256 + room.room]) then return room:drawLayer(name, cx, cy) end
   local Field = require("src.zelda.tmc.Field")
+  require("src.zelda.tmc.View120").install() -- round 120: View119.pick keeps the live room's edits in every window
   local g = love.graphics
   local gx0, gx1 = math.max(0, math.floor(cx / W)), math.floor(math.min(room.width - 1, cx + vw) / W)
   local gy0, gy1 = math.max(0, math.floor(cy / H)), math.floor(math.min(room.height - 1, cy + vh) / H)
@@ -223,8 +224,7 @@ function V.drawLayer(f, room, name, cx, cy, vw, vh)
     for gx = gx0, gx1 do
       local camX = math.max(0, math.min(gx * W, room.width - W))
       local camY = math.max(0, math.min(gy * H, room.height - H))
-      local spec = Field.swapFor(f.assets, room, camX, camY, {})
-      local v = spec and variant(f.assets, room, spec) or room
+      local v = require("src.zelda.tmc.View119").pick(f, room, camX, camY) -- round 119: the live room / its tile edits
       local ax, ay = g.transformPoint(gx * W - cx, gy * H - cy)
       local bx, by = g.transformPoint((gx + 1) * W - cx, (gy + 1) * H - cy)
       g.push("all")

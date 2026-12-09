@@ -218,7 +218,7 @@ V.MISC[0x1F] = { -- Type31, the glow on the new sword
   end,
   tick = function(f, e)
     local p = f.player
-    if p.anim and band(p.anim.flags or 0, 0x10) ~= 0 and e._pk ~= p.anim.key then e._pk = p.anim.key; sound(f, SFX_1D4) end
+    if p.anim and band(p.anim.flags or 0, 0x10) ~= 0 and (e._pk ~= p.anim.key or e._pl ~= p.anim.loads) then e._pk, e._pl = p.anim.key, p.anim.loads; sound(f, SFX_1D4) end -- round 129: per keyframe load
     if p.animId ~= e.want then e.deleted = true return end
     e.frameNo = band((p.anim.frame or 0) - e.timer + e.subtimer, 0xFF)
     e.x, e.y = p.x, p.y

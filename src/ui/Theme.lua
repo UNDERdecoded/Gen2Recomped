@@ -94,6 +94,21 @@ function Theme.load(data)
       if has[0x011D] == "↓" then symbols.moreArrow = 0x011D end
     end
   end
+  -- r143: GEN 2'S ARROWS BY THEIR OWN CHARMAP.  Polished Crystal moved the
+  -- arrow block ($ED is its "▼", "▶" is $F0), so every menu drew a down
+  -- arrow for its cursor.  The font's charmap (the cartridge's) says where
+  -- "▶" / "▷" / "▼" are; Gold, Silver, Crystal and Prism map them to $ED /
+  -- $EC / $EE, i.e. exactly the defaults.
+  if type(symbols) ~= "table" and data and data.font and type(data.font.charmap) == "table"
+     and require("src.core.GameVersion").isGen2() then
+    local at = {}
+    for _, entry in ipairs(data.font.charmap) do
+      if type(entry) == "table" and entry.code and entry.seq then at[entry.seq] = entry.code end
+    end
+    if at["▶"] then
+      symbols = { cursor = at["▶"], cursorHollow = at["▷"] or 0xEC, moreArrow = at["▼"] or 0xEE }
+    end
+  end
   if type(symbols) == "table" then
     for _, key in ipairs({ "cursor", "cursorHollow", "moreArrow" }) do
       if type(symbols[key]) == "number" then Theme[key] = symbols[key] end

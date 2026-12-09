@@ -123,7 +123,7 @@ end
 local function collide(f, b)
   for _, e in ipairs(f.entities) do
     if e ~= b and not e.deleted and not e.hidden then
-      if e.enemy and not e.dying and math.abs(e.x - b.x) < 10 and math.abs(e.y - b.y) < 10 then
+      if e.enemy and not e.dying and math.abs(e.x - b.x) < 10 and math.abs(e.y - b.y) < 10 and not require("src.zelda.tmc.EnemyHit135").passes(f, e, M.HURT_TYPE) then -- round 135: no-collision entries
         local ready = (e.iframes or 0) == 0
         f:enemies():hit(e, M.HURT_TYPE, b.x, b.y)
         if ready then b.contact = true end

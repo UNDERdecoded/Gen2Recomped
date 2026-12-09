@@ -61,6 +61,7 @@ function IG.messageFor(f, item, type2, pieceCount)
   local m = meta(f, item)
   local idx = m and m.text or 0
   if idx == 0 then return 0 end
+  idx = require("src.zelda.tmc.ItemText116").textFor(f, item, m, idx) -- round 116: textId / unk6 by GiveItem's uVar4
   if item == ITEM_HEART_PIECE then idx = idx + (pieceCount or 0)
   elseif item == ITEM_SHELLS and (type2 or 0) > 1 then
     if idx == 0x577 then idx = idx - 1 else idx = idx + 1 end

@@ -139,7 +139,7 @@ end
 -- before the battler is built: the kept DVs, or the first meeting's kept
 function M.beforeBattler(battle, game, wild, opts)
   if not (isGen2() and wild and type(wild.dvs) == "table") then return end
-  local rule = tables(game, "roamLoad")
+  local rule = tables(game, "roamLoad") or tables(game, "roamLoad121") -- (121: Polished)
   if not (rule and rule.dvs) then return end
   local info = entryFor(game, opts)
   if not info then return end
@@ -162,7 +162,7 @@ end
 -- after the battler is built: the HP the slot gives back
 function M.loadHP(battle, game, opts)
   if not isGen2() then return false end
-  local rule = tables(game, "roamLoad")
+  local rule = tables(game, "roamLoad") or tables(game, "roamLoad121") -- (121: Polished)
   if not (rule and rule.lowByte) then return false end
   local mon = battle and battle.enemy and battle.enemy.mon
   local kept = math.floor(tonumber(opts and opts.roamerHP) or 0)

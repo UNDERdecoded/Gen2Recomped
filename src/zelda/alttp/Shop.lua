@@ -47,9 +47,8 @@ M.TYPE = 0xBB
 -- offsets, read from the ROM at import
 M.WHERE = require("src.zelda.alttp.RomTables").get("shop.where")
 M.ITEM_X = require("src.zelda.alttp.RomTables").get("shop.itemX")
-M.WARES = {
-  [0] = { 7, 8, 12 }, [1] = { 9, 13, 11 }, [5] = { 7, 10, 12 }, [7] = { 7, 10, 12 }, [8] = { 7, 10, 12 },
-}
+-- r120: filled in place from the import (Shop120.bind: each shop's prep routine run at import)
+M.WARES = {}
 -- r36: wares 7-12's prices are read at import from the cartridge's
 -- ShopItem code (RomTablesSpec "shop.price"); r37: the bee's (13) too: the
 -- GBA's ware 13 (0x17D034 [13] = 0x0810F3B8) calls the bottle ware
@@ -102,6 +101,7 @@ local function buy(game, actors, a)
     st.rupees = st.rupees - it.cost
     return true
   end
+  if (it.bottle or it.talk) and require("src.zelda.alttp.Shop122").buyBottle(game, actors, a, it) then return end   -- r122: bottled wares sold, ware 0x10 talks
   if it.bottle then game:showMessage(M.MSG_BOTTLE) return end
   if it.shield then
     if shieldType(game) >= it.shield then game:showMessage(M.MSG_HAVE) return end
@@ -110,7 +110,7 @@ local function buy(game, actors, a)
   elseif it.heart then
     if (st.health or 0) >= (st.healthMax or 24) then game.shopBeeps = (game.shopBeeps or 0) + 1 return end
     if not pay() then return poor() end
-    st.health = math.min(st.healthMax or 24, (st.health or 0) + 8)
+    if not require("src.zelda.alttp.Refill122").addHearts(game, it.item) then st.health = math.min(st.healthMax or 24, (st.health or 0) + 8) end   -- r122: the receipt's hearts filler
   elseif it.arrows then
     local max = (ui.maxArrows and ui.maxArrows[(st.arrowLevel or 0) + 1]) or 30
     if (st.arrows or 0) >= max then game:showMessage(M.MSG_FULL) return end

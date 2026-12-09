@@ -192,10 +192,10 @@ local function round(d) return band(d, 0x18) end            -- DirectionRound
 local function roundUp(d) return band(d + 4, 0x18) end      -- DirectionRoundUp
 local function setAnim(E, e, i) e.animIndex = nil; E:setAnim(e, i); e.flagKey = nil end
 local function fflags(e)
-  if e.flagKey == e.anim.key then return band(e.anim.flags or 0, 0x80) end
+  if e.flagKey == e.anim.key and e.flagLoads == e.anim.loads then return band(e.anim.flags or 0, 0x80) end -- round 128: until the keyframe is loaded again
   return e.anim.flags or 0
 end
-local function take(e) e.flagKey = e.anim.key end -- super->frame = 0 (the keyframe's flags consumed)
+local function take(e) e.flagKey, e.flagLoads = e.anim.key, e.anim.loads end -- super->frame = 0 (the keyframe's flags consumed)
 local function done(e) return band(fflags(e), 0x80) ~= 0 or e.anim.done == true end
 local function frame(e) e.anim:update(1) end      -- GetNextFrame
 local function draw(e, on) e.staticFrame = (not on) and 0xFF or nil end -- spriteSettings.draw
@@ -554,7 +554,7 @@ local function spearMoblin(E, e)
         end
         if band(e.timer, 7) == 0 then
           sound(E, SFX_F0)
-          fx(E, e.x, e.y, FX_DEATH)
+          require("src.zelda.tmc.Fx138").quietFx(E.field, e.x, e.y, FX_DEATH) -- round 138: spearMoblin.c CreateFx(.., $40)
         end
         e.u7b = u8(e.u7b + 1)
         if e.u7b == 0x80 then e.u7a = u8(e.u7a + 1) end

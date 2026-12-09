@@ -402,6 +402,15 @@ function RT.fresh(name) return deepcopy(RT.t(name)) end
 -- the decoded value of one table without registering it (checks / tools)
 function RT.peek(name) return source and fillInto(name, {}) or nil end
 
+-- round 137: a cached non-far table's raw bytes as a getter (byte i, from 0) and its size, or nil -- for a module
+-- reading another column of rows the cache already holds (Fx137: gUnk_0811F960's action nibble via Carry95.FX_SFX)
+function RT.raw(name)
+  local ix = source and source.idx[name]
+  if not ix then return nil end
+  local off, size, blob = ix[2], ix[3], source.blob
+  return function(i) if i < 0 or i >= size then return nil end return blob:byte(off + i + 1) end, size
+end
+
 function RT.attached() return source ~= nil end
 
 local function attachBlob(idx, blob)

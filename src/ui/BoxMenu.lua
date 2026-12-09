@@ -223,7 +223,10 @@ local function release(game)
       local name = monName(game, mon)
       game.stack:push(TextBox.new(game,
         Strings("Once released,\n%s is\ngone forever. OK?", name), nil, {
-        defaultNo = true, noSound = true,
+        -- r147: Gen 2's release asks at its own spot, cursor on YES
+        -- (YesNoMenuHeader's default row) -- src/ui/Gen2YesNo147.lua
+        defaultNo = not require("src.ui.Gen2YesNo147").tables(game), noSound = true,
+        choiceBox = require("src.ui.Gen2YesNo147").box(game, "BillsPCDepositFuncRelease"),
         choice = function(yes)
           if not yes then return end
           table.remove(box, list.index)
@@ -322,7 +325,15 @@ local function printBox(game)
     or Strings("Printer error!\n%s", tostring(err))))
 end
 
-function BoxMenu.new(game)
+-- round 148: Gold / Silver / Crystal open their own Bill's PC
+-- (src/ui/Gen2BillsPC148.lua); the box screen below stays for the rest
+function BoxMenu.new(game, ...)
+  local ok148, pc148 = pcall(function() return require("src.ui.Gen2BillsPC148").new(game) end)
+  if ok148 and pc148 then return pc148 end
+  return BoxMenu.legacy(game, ...)
+end
+
+function BoxMenu.legacy(game)
   Boxes.ensure(game.save)
   -- bills_pc.asm BillsPCMenu: TextBoxBorder at (0,0) with interior
   -- 12x10 → total 14x12.  "CHANGE BOX" / "WITHDRAW <PK><MN>" need the

@@ -745,17 +745,14 @@ function E.readRooms(rom, tick)
   idx.map16 = {}
   -- round 17: + 0xDBA-0xDBD (the opened big door, Module09_0C_OpenBigDoor's
   -- last frame; the castle gate never redrew without them)
-  for _, m in ipairs({ 0x36, 0x101, 0x20F, 0x239, 0x72A, 0xDC6, 0xDC7, 0xDC8, 0xDCA, 0xDCC, 0x212, 0xDB4,
-                       0xDBA, 0xDBB, 0xDBC, 0xDBD,
-                       -- r21: the big rock piles and what a dash leaves of them
-                       -- (SmashRockPile_fromLift: kDoorAnimTiles[20..23] / [40..43])
-                       0x226, 0x227, 0x228, 0x229, 0xDCD, 0xDCE, 0xDCF, 0xDD0,
-                       0x918, 0x919, 0x91A, 0x91B,
-                       -- r25: the big rocks (Overworld_HandleLiftableTiles: light, heavy; BigRock.lua)
-                       0x36D, 0x36E, 0x374, 0x375, 0x23B, 0x23C, 0x23D, 0x23E }) do
+  -- r118: the ids from the cartridge's own lift / sword / shovel / hammer / pile
+  -- routines run at import, kDoorAnimTiles and kTileBelow (Tiles118.map16Ids)
+  local ids118, t118 = require("src.zelda.alttp.Tiles118").map16Ids(rom, R, check)
+  for _, m in ipairs(ids118 or {}) do
     idx.map16[m] = rom:bytesU16(R.map16 + m * 8, 4)
   end
-  check(idx.map16[0x36][1] == 0x6180, "map16 table")
+  local bush = t118 and next(t118.lift)
+  check(ids118 and #ids118 >= 30 and bush and idx.map16[bush][1] ~= idx.map16[t118.lift[bush]][1], "map16 table")
   idx.owSecrets = {}
   for i = 0, R.owSecretCount - 1 do
     local p = rom:ptr(R.owSecrets + i * 4)

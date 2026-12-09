@@ -752,6 +752,7 @@ function M.decode(bytes, data, G2)
   save.playTime = u16be(bytes, off(W.gameTimeHours)) * 3600 + u8(bytes, off(W.gameTimeMins)) * 60
     + u8(bytes, off(W.gameTimeSecs)) + u8(bytes, off(W.gameTimeFrames)) / 60
 
+  pcall(function() require("src.save_convert.Gen2MomSave125").decode(save, data, "polishedcrystal", off(W.money), function(o) return u8(bytes, o) end, L.checksum.start, L.checksum.start + L.checksum.length) end) -- r125: Mom's savings
   save.warnings = warnings
   save.rawImport = bytes
   return save
@@ -784,7 +785,11 @@ function M.encode(save, data, template, G2)
   name(W.playerName, W.nameLen, W.otNameLen - 1, playerName)
   name(W.rivalName, W.nameLen, W.otNameLen - 1, player.rival or "SILVER")
   buf:set16be(off(W.playerId), player.id or 0)
-  buf:set24be(off(W.money), math.min(math.floor(tonumber(save.money) or 0), 999999))
+  -- r124: the ROM's MaxMoney (9,999,999 here; field.gen2RomTables.money123),
+  -- 999999 only as the fallback for a cache imported before it
+  local maxMoney = tonumber(((data.field or {}).gen2RomTables or {}).money123
+    and data.field.gen2RomTables.money123.max) or 999999
+  buf:set24be(off(W.money), math.max(0, math.min(math.floor(tonumber(save.money) or 0), maxMoney)))
   buf:set16be(off(W.coins), math.min(math.floor(tonumber(save.coins) or 0), 9999))
   do
     local g = off(W.gender)
@@ -1014,6 +1019,7 @@ function M.encode(save, data, template, G2)
   buf:set(off(W.gameTimeSecs), math.floor(t) % 60)
   buf:set(off(W.gameTimeFrames), math.floor((t % 1) * 60))
 
+  pcall(function() require("src.save_convert.Gen2MomSave125").encode(save, data, "polishedcrystal", off(W.money), function(o, v) buf:set(o, v) end, function(o) return buf:get(o) end, L.checksum.start, L.checksum.start + L.checksum.length) end) -- r125: Mom's savings
   -- version, save phase, check values, checksum, then the backup copy
   if L.version then
     buf:set(L.version.at, L.version.bytes[1]) buf:set(L.version.at + 1, L.version.bytes[2])
@@ -1034,5 +1040,9 @@ function M.encode(save, data, template, G2)
   if dropped > 0 then save.exportWarnings = { dropped .. " stored Pokemon did not fit the cartridge's PC" } end
   return buf:string()
 end
+
+-- r142: the struct reader for party structs the Battle Tower engine builds in
+-- the SM83 runner's WRAM (src/script/Gen2PolishedTower142.lua)
+M._decodeCore, M._decodePP, M._walks = decodeCore, decodePP, walks
 
 return M

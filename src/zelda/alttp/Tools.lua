@@ -87,10 +87,9 @@ TL.ROD_DELAYS = RT.get("tools.rodDelays")
 TL.FIRE_X, TL.FIRE_Y, TL.FIRE_V = RT.get("tools.fireX"), RT.get("tools.fireY"), 64
 TL.ICE_X, TL.ICE_Y, TL.ICE_V = RT.get("tools.iceX"), RT.get("tools.iceY"), 48
 TL.SHOVEL_DELAY, TL.SHOVEL_STEP = RT.get("tools.shovelDelay"), RT.get("tools.shovelStep")   -- r36: kShovelAnimDelay / 2 (0x1690D6)
-TL.DIGGABLE = { [0x34] = 0xDC9, [0x71] = 0xDC9, [0x35] = 0xDC9, [0x10D] = 0xDC9, [0x10F] = 0xDC9, [0xE1] = 0xDC9,
-                [0xE2] = 0xDC9, [0xDA] = 0xDC9, [0xF8] = 0xDC9, [0x10E] = 0xDC9 }
-TL.PEG = { [0x21B] = 0xDCB }
-TL.MAP16 = { 0x21B, 0xDCB, 0x34, 0x71, 0x35, 0x10D, 0x10F, 0xE1, 0xE2, 0xDA, 0xF8, 0x10E, 0xDC9 }
+-- r118: filled in place from the import (Tiles118.bind: the shovel / hammer routines run at import)
+TL.DIGGABLE = {}
+TL.PEG = {}
 TL.BOOM_TAB3 = { 8, 4, 2, 1 }
 TL.BOOM_TAB6 = RT.get("tools.boomTab6")
 TL.BOOM_TAB7 = RT.get("tools.boomTab7")
@@ -123,7 +122,8 @@ function TL.extract(rom, R, check)
     hookChar = u8(O.hookChar, 12), hookFlags = u8(O.hookFlags, 12),
     map16 = {},
   }
-  for _, m in ipairs(TL.MAP16) do t.map16[m] = rom:bytesU16(R.map16 + m * 8, 4) end
+  -- r118: the shovel / hammer tiles' words come from Tiles118's run (data.t.tiles118.map16)
+  for m, w in pairs(require("src.zelda.alttp.Tiles118").extract(rom, R, check).map16 or {}) do t.map16[m] = w end
   check(t.hammerDelays[1] == 3 and t.hammerDelays[3] == 16, "kHammerAnimDelays")
   check(t.fireChar2[1] == 0x1D and t.fireChar[1] == 0x52 and t.fireDrawX2[1] == 7, "FireShot_Draw tables (GBA chars)")
   check(t.iceSpreadCF[1] == 0x9F and t.iceSpreadXY[9] == -8, "kIceShotSpread tables")

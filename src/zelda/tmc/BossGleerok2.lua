@@ -154,10 +154,10 @@ function G:anim(pt, idx, force)
   if pt.sprite then pt.anim:set(self.A:sprite(pt.sprite), idx, true) end
 end
 local function fflags(pt)
-  if pt.flagKey == pt.anim.key then return band(pt.anim.flags or 0, 0x80) end
+  if pt.flagKey == pt.anim.key and pt.flagLoads == pt.anim.loads then return band(pt.anim.flags or 0, 0x80) end -- round 128: until the keyframe is loaded again
   return pt.anim.flags or 0
 end
-local function take(pt) pt.flagKey = pt.anim.key end
+local function take(pt) pt.flagKey, pt.flagLoads = pt.anim.key, pt.anim.loads end
 local function adone(pt) return band(fflags(pt), 0x80) ~= 0 end
 local function step(pt) if not adone(pt) then pt.anim:update(1) end end -- UpdateAnimationSingleFrame
 function G:pal(pt, id)

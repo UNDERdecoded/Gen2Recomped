@@ -104,6 +104,7 @@ function ListMenu.new(game, title, items, opts)
   -- bottom text box -- same row budget as the mart, without the money box.
   self.messageBox = opts.messageBox
   self.money = opts.money          -- () -> current money for the box
+  self.moneyDraw = opts.moneyDraw  -- r132: (self) draws the box itself (Polished Blue Card points)
   -- BIT_NO_MENU_BUTTON_SOUND (wMiscFlags): both PC sessions hold the flag
   -- for their whole run (engine/menus/pc.asm, engine/menus/players_pc.asm),
   -- so their lists opt out of the A/B beep the same way Menu's noSound does
@@ -122,6 +123,21 @@ function ListMenu.new(game, title, items, opts)
   -- entry from row 2, which is seven of them.
   self.gen2Dex = opts.gen2Dex or nil
   if self.gen2Dex then self.rows = 7 end
+  -- POLISHED (round 137): the cartridge's own BUY screen (src/ui/Gen2PolishedMart137.lua)
+  if opts.dialogue and title == "BUY" and game and game.data then
+    local okPM, errPM = pcall(require("src.ui.Gen2PolishedMart137").attach, self, opts)
+    if not okPM then print("[mart137] " .. tostring(errPM)) end
+  end
+  -- r145: GSC / Prism buy lists: CANCEL row + description box (src/ui/Gen2MartDesc145.lua)
+  if opts.dialogue and title == "BUY" and game and game.data then
+    local okMD, errMD = pcall(require("src.ui.Gen2MartDesc145").attach, self, opts)
+    if not okMD then print("[mart145] " .. tostring(errMD)) end
+  end
+  -- r147: those lists' rows where MenuHeader_Buy puts them (src/ui/Gen2BuyList147.lua)
+  if self.martDesc145 then
+    local okBL, errBL = pcall(require("src.ui.Gen2BuyList147").attach, self)
+    if not okBL then print("[buy147] " .. tostring(errBL)) end
+  end
   return self
 end
 
@@ -340,10 +356,15 @@ end
 
 function ListMenu:draw()
   if self.gen2Dex then return self:drawGen2Dex() end
+  if self.polishedMart137 then return require("src.ui.Gen2PolishedMart137").draw(self) end
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.rectangle("fill", 0, 0, 160, 144)
   love.graphics.setColor(0, 0, 0, 1)
   local listTop, listX, cursorX = 8, 16, 8
+  -- r147: a Gen 2 buy list's own rows (src/ui/Gen2BuyList147.lua)
+  if self.buyList147 then
+    listTop, listX, cursorX = self.buyList147.listTop, self.buyList147.listX, self.buyList147.cursorX
+  end
   if self.gen2Bag then
     -- pack.asm: DrawPackGFX at (0,3), DrawPocketName at (0,7),
     -- ClearPocketList at (5,2) 15x10 and the list at menu_coords 7,1.
@@ -386,7 +407,8 @@ function ListMenu:draw()
     love.graphics.polygon("fill", rx - 16, 0, rx - 10, 0, rx - 13, 6)
     love.graphics.polygon("fill", rx - 8, 6, rx - 2, 6, rx - 5, 0)
     love.graphics.setColor(0, 0, 0, 1)
-  else
+  -- r144: Prism's buy screens put a "Pack x" box there (src/ui/Gen2MartTop144.lua)
+  elseif not require("src.ui.Gen2MartTop144").draw(self) then
     Font.draw(Strings(self.title), 8, 4)
   end
   if #self.items == 0 then
@@ -415,7 +437,11 @@ function ListMenu:draw()
       -- pointer by SCREEN_WIDTH + 1 before printing, so GSC hangs the count
       -- on the row BELOW the name at the right edge.  Sharing the name's row
       -- is what let a 12-letter item run into it.
-      if self.gen2Bag then
+      if item.rightAt then
+        -- (round 136) a row that names its own cell: Polished's Blue Card
+        -- costs, a row below the name at the column PrintPointCosts reaches
+        Font.draw(item.right, (item.rightAt.col or 0) * 8, y + 8 * (item.rightAt.below or 0))
+      elseif self.gen2Bag then
         Font.draw(item.right, 160 - Font.width(item.right), y + 8)
       else
         Font.draw(item.right, 160 - 8 - Font.width(item.right), y)
@@ -432,10 +458,22 @@ function ListMenu:draw()
       Font.drawCode(Theme.cursorHollow, cursorX, y) -- ▷ marks the item being moved
     end
   end
-  if self.dialogue then
+  if self.buyList147 then pcall(require("src.ui.Gen2BuyList147").arrows, self) end
+  if self.dialogue and self.moneyDraw then
+    self.moneyDraw(self)
+  elseif self.dialogue then
     -- money box (DisplayTextBoxID MONEY_BOX, hlcoord 11,0): the amount
     -- right-aligned on its middle row
-    Font.drawBox(11, 0, 9, 3)
+    -- r124: a Gen 2 cartridge's own MoneyTopRightMenuHeader (Polished's is a
+    -- column wider, for seven digits) -- field.gen2RomTables.moneyBox124
+    local mb = require("src.core.GameVersion").isGen2() and self.game and self.game.data
+      and self.game.data.field and self.game.data.field.gen2RomTables
+      and self.game.data.field.gen2RomTables.moneyBox124 or nil
+    if mb then
+      Font.drawBox(mb.left, mb.top, mb.right - mb.left + 1, mb.bottom - mb.top + 1)
+    else
+      Font.drawBox(11, 0, 9, 3)
+    end
     love.graphics.setColor(0, 0, 0, 1)
     local sign = require("src.core.GameVersion").moneySign()
     local money = ("%s%d"):format(sign, self.money and self.money() or 0)
@@ -451,6 +489,8 @@ function ListMenu:draw()
     local okFooter, text = pcall(footer, self, self.items and self.items[self.index])
     footer = okFooter and text or nil
   end
+  -- r145: the item's description while browsing (src/ui/Gen2MartDesc145.lua)
+  if self.martDesc145 then footer = require("src.ui.Gen2MartDesc145").footer(self, footer) end
   -- the pack's description box (UpdateItemDescription) is always up
   if self.dialogue or self.gen2Bag or (self.messageBox and footer) then
     -- standard bottom text box (PrintText); long prompts wrap and keep

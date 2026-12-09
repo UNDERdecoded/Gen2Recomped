@@ -57,6 +57,7 @@ function M.extendProps(f)
     if v < 0x08000000 or v >= 0x0A000000 then break end
     props[k] = v
   end
+  require("src.zelda.tmc.Props119").fill(props, b, hdr, u32) -- round 119: past a NULL property (the town's $33)
   h._ext55 = reg.base + hdr
 end
 

@@ -114,7 +114,7 @@ local function fx(f, p, jitter)
     r = math.random(0, 7); if math.random(0, 1) == 1 then r = -r end
     x = x + r
   end
-  f:addFx(x, y, 0x0F, 0x10) -- FX_DASH
+  require("src.zelda.tmc.Fx138").quietFx(f, x, y, 0x11) -- FX_DASH with type2 $40 (itemPegasusBoots.c; round 138: was $10, FX_REFLECT, and silent effects)
 end
 
 -- the blade (sub_0801B938)

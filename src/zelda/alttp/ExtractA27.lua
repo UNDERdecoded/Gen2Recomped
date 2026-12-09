@@ -133,7 +133,59 @@ X.EXTRA = { { "people30", "Townsfolk30" }, { "spr31", "Sprites31" }, { "games31"
             { "ambient114", "Ambient114" },   -- r114: the other +0xA3E writers (flute boy / stump kid / flute, Mire, GT, module 0x15, Ganon, receipt, debris)
             { "hook114", "Hook114" },
             { "chicken115", "Chicken115" },
-            { "hurricane115", "Hurricane115" } }   -- r115: the Hurricane Spin (charge past 0x40, +0x17A8, repeats on a new B press, magic index 9, the walk at speed 0x1A: immediates / literals checked)   -- r115: the powder on a cucco in room 0x101 -> the chicken lady, the poof garnish (immediates / literals checked)   -- r114: the hook turns at door tiles (R14 >> 4), HandleDoorTransitions from a pull (no ROM reads)   -- r113: the ambient sound +0xA3E (the writers' ids / rooms / areas and the sound table via immediates / literals, checked)   -- r112: Ancilla_TerminateSelectInteractives on a quarter crossing (no ROM reads)   -- r112: where the maiden's crystal lies (the maiden rooms / kCrystal_Tab0 via their literals, the map conversion checked)   -- r112: the Triforce room's own three maps / BG priorities / blend (Module19's literals checked)   -- r111: the overworld overlays (Overworld_LoadOverlays2 selection, BG3CNT / BLDCNT / BLDALPHA, OperateCameraScroll parallax / drift: immediates / literals checked)
+            { "hurricane115", "Hurricane115" },
+            { "spark116", "Spark116" }, { "carving116", "Carving116" }, { "somaria116", "Somaria116" },
+            { "spark117", "Spark117" },
+            { "wide117", "Wide117" },
+            { "overlay117", "Overlay117" },
+            { "owev118", "OwEvents118" },
+            { "tiles118", "Tiles118" },
+            { "tiles119", "Tiles119" },
+            { "door119", "Doors119" },
+            { "solid119", "Solid119" },
+            { "mire119", "Mire119" },
+            { "tags119", "Tags119" },
+            { "rcpt120", "Receipt120" },   -- r120: the receipt holds the sprites, not the ancillae (no ROM reads)
+            { "secret120", "Secret120" },   -- r120: Overworld_RevealSecret's chime rule (immediates / literal checked)
+            { "absorb120", "Absorb120" },   -- r120: the absorbables' amounts (their routines run at import)
+            { "shop120", "Shop120" },
+            { "pegs121", "Pegs121" },
+            { "fill121", "Fill121" },
+            { "gift121", "Gift121" },
+            { "gift122", "Gift122" },        -- r122: a person's gift held up outdoors too (no ROM reads)
+            { "refill122", "Refill122" },
+            { "shop122", "Shop122" },
+            { "fairy123", "Fairy123" },      -- r123: the bottle's fairy let out (ReleaseFairy's type / spot / timer, checked)
+            { "pose123", "Pose123" },        -- r123: Link holds a gift up (link_pose_for_item's methods / rows, checked)
+            { "heal123", "Heal123" },
+            { "piece124", "Piece124" },      -- r124: the fourth piece's heart container receipt, a floor item's spot, the receipt's rise (sites / tables checked)
+            { "heal124", "Heal124" },       -- r124: the crystal maiden's heal, the potion's countdown, the bird's pose (sites checked)
+            { "gift125", "Gift125" },
+            { "shop126", "Shop126" },       -- r126: a bought ware held up through the thanks text (ShopKeeper_GiveItem / RapidTerminate, checked)
+            { "rupee126", "Rupee126" },
+            { "receipt127", "Receipt127" },
+            { "chest128", "Chest128" },
+            { "msword129", "MSword129" },
+            { "msword130", "MSword130" },
+            { "white131", "White131" },     -- r131: the mirror's white filter step (calls / reload checked); BG1 / the front overlay whitened over Link
+            { "prio131", "Prio131" },
+            { "prio132", "Prio132" },       -- r132: the dark room's step per OAM entry (drops, debris, ancillae, puffs) and lit torches (no import data)
+            { "dark133", "Dark133" },       -- r133: a dark room as the GBA draws it (the lower map as the mask, 0xB3 / 0xB0, torch levels, the lamp cone)
+            { "dark134", "Dark134" },       -- r134: Ganon's room's BLDY (fall / landing / torch steps), the header apply's own rooms (0x0D / 0x90 / Blind's)
+            { "exit135", "Exit135" },       -- r135: a palace left after its prize comes out at kDungeonExit_To's exit (Ganon100's tables; no import data)
+            { "stair135", "Stair135" },     -- r135: the spiral stairs' submodule frame by frame (step table checked, counts read at import)
+            { "hold135", "Hold135" },       -- r135: no menu while a dungeon submodule holds the room (no import data)
+            { "stair136", "Stair136" },     -- r136 (below)
+            { "stair137", "Stair137" },     -- r137 (below)
+            { "shop137", "Shop137" },       -- r137: a bought shield sets the inventory's shield byte as Link_ReceiveItem (Gear's tables; no import data)
+            { "stair138", "Stair138" },     -- r138: the stairs' room high byte, +0xB1E kept as the cartridge's writers do, the level offset's branch (sites checked)
+            { "fire138", "Fire138" },       -- r138: the outdoor fireball's shield test is Fire85's (spark, sound, sword remap; no import data)
+            { "fire139", "Fire139" },       -- r139: Sprite_SpawnFireball's sound for the spat fireballs (id / call / callers checked)
+            { "start139", "Start139" } }    -- r139: the starting points' palace / level bytes and +0xB1E from the entrance's low nibble (loader offsets checked)
+              -- r137: the spiral stairs' landing by RepositionLinkAfterSpiralStairs (index / level offset rule) and their sounds (literals / immediates / tables / calls checked)
+              -- r136: the spiral stairs' walk (Link's steps, the turn, the walk-out) and palette filter (calls / immediates / tables checked)
+                 -- r131: a dark room's OBJ priority step (0x080A452C's compare / palette bit / step, the room load's value, checked)   -- r130: the Master Sword's sparkle (ancilla 0x35) and the white filter's additive / lighten steps and ranges (checked)   -- r129: the Master Sword's receipt (white filter submodule, the receipt's count / message / palette flash: immediates / literals / calls checked)   -- r128: the chest receipt's spot (AncillaAdd_ItemReceipt method 1, the chests' tiles), the rupees' turn, the swords' colours (checked)    -- r127: the receipt's own picture (kReceiveItemGfx / TransferItemReceiptToBuffer, checked)    -- r126: the HUD shows the counted rupees (Hud_RefillLogic's shown word, checked)       -- r125: a person's gift's spot and picture size (AncillaAdd_ItemReceipt's offsets / size table, checked)   -- r123: the boss heart container's receipt and the victory heals (sites / tables checked)   -- r122: shop 13 (room byte 0x28) and wares 0x10-0x12, the clerk's rare-bee line, bottled wares sold (routines run / sites read at import)   -- r122: Hud_RefillHealth / Hud_RefillMagic run at import; potions / people / big fairy through the HUD fillers   -- r121: a person's gift held up for the receipt timer before its text; the chest's timer (AncillaAdd_ItemReceipt's immediates)   -- r121: hearts / magic through the HUD fillers over frames (Hud_RefillLogic run at import), the 5-arrow drop's own byte   -- r121: the Dark World's peg field (HandlePegPuzzles' second branch, the area's event overlay run at import)   -- r120: the shops' wares (the shopkeeper's prep routines run at import)   -- r119: the overlay tags' base overlays and the rollers' directions (tag routines / preps read at import)   -- r119: the Mire overlay's BG1 tiles (the entrance overlays run at import)   -- r119: the outdoor tile classes (each attribute's handler run at import)   -- r119: the doors' final types (each wall's dispatcher run per type at import)   -- r119: the hammer's smashed tiles and the cut kinds / sounds (the tile routines run again, the debris call's kind caught)   -- r118: the lift / sword / shovel / hammer / pile tiles from their routines' runs, kDoorAnimTiles, kTileBelow   -- r118: the Mire / Turtle Rock / Skull Woods openings from the entrance routine's own run (trigger sites checked, overlay compared)
+              -- r117: Overlay117 (no ROM reads): a wide view's neighbouring areas with the same overlay get it too.   -- r117: Wide117 (no ROM reads): the HUD-hooked sprite effects drawn in a wide / zoomed field, not cut by the HUD canvas.   -- r117: the orbiting spin sparkle 0x2B and the carvings' sparkle garnish 5 (immediates / literals / calls / garnish table checked)   -- r116: the charge sparkles 0x3C / 0x0D, the riddle carvings and the powder, the Somaria block under the hurricane (immediates / literals / calls checked)   -- r115: the Hurricane Spin (charge past 0x40, +0x17A8, repeats on a new B press, magic index 9, the walk at speed 0x1A: immediates / literals checked)   -- r115: the powder on a cucco in room 0x101 -> the chicken lady, the poof garnish (immediates / literals checked)   -- r114: the hook turns at door tiles (R14 >> 4), HandleDoorTransitions from a pull (no ROM reads)   -- r113: the ambient sound +0xA3E (the writers' ids / rooms / areas and the sound table via immediates / literals, checked)   -- r112: Ancilla_TerminateSelectInteractives on a quarter crossing (no ROM reads)   -- r112: where the maiden's crystal lies (the maiden rooms / kCrystal_Tab0 via their literals, the map conversion checked)   -- r112: the Triforce room's own three maps / BG priorities / blend (Module19's literals checked)   -- r111: the overworld overlays (Overworld_LoadOverlays2 selection, BG3CNT / BLDCNT / BLDALPHA, OperateCameraScroll parallax / drift: immediates / literals checked)
               -- r110: the held sword's wall tap (dragstate rule, AncillaAdd 0x1B and its draw tables, the hollow tile handlers: literals / immediates / tables checked)   -- r109: the witch / fairies in the credit scenes (no ROM reads)   -- r109: the death counters and the quest history's digits (literals / immediates checked)   -- r108: the repulse spark drawn (clock / chars / flags / flips via literals and immediates, checked)
               --   -- r108: the credit scenes' own sprites (smiths' hammer / spark rule, lumberjacks' records, the animals' flips: literals / immediates checked)
               --   -- r108: the staff roll's text rows / BG0 scroll / stop (row address, map offset, immediates and literals checked)

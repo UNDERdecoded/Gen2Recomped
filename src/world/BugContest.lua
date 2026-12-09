@@ -77,6 +77,11 @@ local function setTimerFlag(save, on)
   if not (ok and Gen2Flags and Gen2Flags.engineFlag) then return end
   save.flags = save.flags or {}
   local named = Gen2Flags.engineFlag(ENGINE_BUG_CONTEST_TIMER)
+  -- r127: by NAME on a cartridge that numbers its engine flags its own way --
+  -- Polished's row 16 is ENGINE_ROCKETS_IN_RADIO_TOWER, its timer is row 18
+  for _, n in pairs(Gen2Flags.engineFlagNames and Gen2Flags.engineFlagNames() or {}) do
+    if n == "ENGINE_BUG_CONTEST_TIMER" then named = n break end
+  end
   save.flags[named] = on or nil
   save.flags[string.format("FLAG_G2_%04d", ENGINE_BUG_CONTEST_TIMER)] = on or nil
 end
@@ -221,11 +226,15 @@ end
 -- 260 -- that is the cartridge's own behaviour, not an approximation.
 function BugContest.score(mon)
   if type(mon) ~= "table" then return 0 end
+  -- r128: Polished's own terms (src/world/Gen2ContestScore128.lua)
+  local own = require("src.world.Gen2ContestScore128").score(mon)
+  if own then return own end
   local function low(v) return (math.floor(tonumber(v) or 0)) % 256 end
   local stats = mon.stats or mon
   local total = 4 * low(mon.maxHp or mon.maxHP or stats.hp)
+  -- r128: the Sp.Def term reads Sp.Def (`spdef`); `special` is Sp.Atk's alias
   total = total + low(stats.attack) + low(stats.defense) + low(stats.speed)
-    + low(stats.special or stats.spAttack) + low(stats.spDefense or stats.special)
+    + low(stats.special or stats.spAttack) + low(stats.spdef or stats.spDefense or stats.special)
 
   -- DV term: c = (def & 2) << 2 ; d = ((atk & 2) << 1) + c ;
   -- then ((spd & 2) >> 1) + 2*(spc & 2) + 2*d

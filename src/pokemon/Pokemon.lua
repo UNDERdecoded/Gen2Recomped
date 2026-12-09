@@ -273,7 +273,8 @@ function Pokemon.new(data, species, level, rng, form)
                  and (def.baseFriendship or def.friendship or 70))
       or require("src.core.GameVersion").get()=="emerald" and (def.friendship or 70)
       or (require("src.core.GameVersion").isGen2()
-      and require("src.pokemon.Evolution").BASE_HAPPINESS or nil),
+      -- r126: the ROM's own store (src/pokemon/Gen2Happiness126.lua)
+      and (require("src.pokemon.Gen2Happiness126").base(data) or require("src.pokemon.Evolution").BASE_HAPPINESS) or nil),
     -- the Gen1 catch-rate byte freezes at catch time: evolution does NOT
     -- update it, so PKHeX expects a preevolution's rate on an evolved mon
     -- (#206).  Evolution.apply mutates in place and never touches this.

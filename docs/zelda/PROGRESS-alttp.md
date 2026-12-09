@@ -11449,3 +11449,2086 @@ indices). ROM scan of the new modules / test: no tables or strings (only inciden
 windows across unrelated literals, as r114). All 125 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests115.txt`).
 
     python tools/run_lua_check.py tests/zelda_alttp_r115_test.lua
+
+## Round 116 (2026-11-29, story): the stump kid and the Magic Powder from real play, the chicken lady again; the charge / spin-start sparkles (0x3C / 0x0D / 0x2A), the riddle carvings and the powder, the Somaria block under the Hurricane Spin
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r116/` (the r115 kit with r116 paths; new
+`harness/tok116.lua`: SPK116, HOLDS116_<keys>_<f>, CARV116, CARVW116_<f>, SOM116, SHOT116_<name>,
+dev aids RIDDLE116N_<n> and MAGIC116; `harness/amap116.lua` (ASCII attribute map, ledge
+directions), `py_path.py` / `py_path2.py` (grid planners with ledge hops: waypoints for G), new
+checkpoints `ck_r104_r116_mush`, `ck_r116_*` (lw10, atwitch, tookshroom, powder, kakpow, dw6a2,
+kidshovel2, lwgrove, flute2, dwflute2); `doc/entry116.md` this entry). **cacheVersion 101 -> 102**
+(new import data, data.t.spark116 / carving116 / somaria116): harness store re-imported (REIMPORT=1)
+and the real app re-imported (`real/reimport.sh`).
+
+- [x] 116.1 **The stump kid in real play (no port change needed).** Route from ck_r58_dw_69 (Dark
+  World area 0x69, no shovel, no flute): east into 0x6A, south round the trees into 0x72, the
+  purple bushes cut (B facing right, then up: the planner does not cut), north into the grove; the
+  kid (0x2E at 1256,2792): R -> "find my flute" (yes) -> the shovel (0x32 = 1); the Mirror (slot
+  23) to the Light World grove 0x2A; the shovel (slot 19) at 1170,2693 facing down digs map16 spot
+  0x492, the flute pops out and is picked up (0x2E = 2); back into the mirror portal -> the Dark
+  World; R (he asks), the flute (slot 15) played by him: sound 0x2E, music 0xFFF2, sound 0x4B, 19
+  dance steps (0x4C from the 4th), then 0xFFF3 and the stump (`shots/stump116b_amb114_*`,
+  `out/stump116r.log`). The cartridge's own way is shovel -> dig -> mirror portal back; no
+  flute-2 Dark World checkpoint is needed.
+- [x] 116.2 **The Magic Powder without aids, the chicken lady again.** r115's stall in the Lost
+  Woods was not a port bug: a blue soldier (0x41) stood in the walk at 240,297 (GF41 fight), the
+  planner gave up at the top of the hidden canopy corridor (x 496..511, y 136..300: held down by
+  hand), and the way out of the mushroom's clearing needs a bush cut at 544,368 -- from y 368 the
+  sword's tile point (+22,+16 facing right, the import's kDoSwordInteractionWithTiles) lands below
+  the bush, from y 360 it cuts, as on the cartridge. Then: the mushroom (0x24 = 1) -> out of the
+  woods south -> WW to the witch (3272,1381) -> the mushroom selected, walk into her, hold the item
+  button: Witch_AcceptShroom -> E76, the bag on the counter, R -> the powder (0x24 = 2) -> WW to
+  Kakariko -> E63 -> r115's cucco steps: the lady at frame 7279 (sound 0x15), the poof, the message
+  (`shots/pod49_chk115_7326_1.png`). No aids.
+- [x] 116.3 **The riddle / Hurricane Spin unlock: not reachable on a single cartridge.** The
+  carver (0xF7, room 0x11F, SpritePrep 0x081140B8) leaves state 0 only with the bug net AND the
+  Four Swords flag (0x03000008 & 0x0F); the port never sets progress.fsCleared (the GBA's link to
+  a finished Four Swords save is not ported) and the riddle answers (netting into the basket) are
+  not ported either. No checkpoint reaches it legitimately; RIDDLE115 stays the aid.
+- [x] 116.4 **Port: the charge sparkles (new `Spark116.lua`, EXTRA `spark116`).** The charge tail
+  (0x0809D286): counter > 5 (`cmp r0, #5` 0x0809D28E) and frame & 3 == 0 (0x0809D298) ->
+  0x080B008C (slots 9..0) -> AncillaAdd 0x3C (0x080AEF4C: timer 4, t = counter >> 2 or 0x10 above
+  0x3F, the masks / offsets at the literals of 0x080AEFAE / 0x080AEFF8 / 0x080AF086 / 0x080AF0CE,
+  one random byte); the counter reaching 0x30 (0x0809D324) and, with the riddle byte, every 8th
+  frame past 0x60 (0x0809D2D0) -> 0x081163C8: the highest 0x3C slot becomes 0x0D (0x08116428,
+  timer 6). Ancilla 0x3C (0x080C0904): 3 stages of 4 frames, char / flags tables at the literals
+  of 0x080C09A6 / 0x080C09AC. Ancilla 0x0D (0x08116010): at Link + the tables of 0x0811608A /
+  0x08116056, char `movs r4, #0xb7`, flags 2 | the floor priority (0x081160A6). The spin's start
+  (0x0809D122 -> 0x080AC344): ancilla 0x2A at Link + the tables of 0x080AC368 / 0x080AC366, delay
+  3, timer 4, stage timers from 0x080C01D2 up to stage 5 (0x080C01DE), four OAMs a stage
+  (0x080C0260: tables at 0x080C0286 / 0x080C0298 / 0x080C02AE / 0x080C02C0, 0xFF none, flags &
+  0xCF | priority). Checked (harness, real input): r52_sanct_in (plain: 24 sparkles, one 0x0D at
+  counter 48, the 0x2A on release), r106_kak1 outdoors with RIDDLE115 (4 full sparks: 0x30 and
+  three past 0x60), real app 1280 x 720 (r77_realcane: the same counts, 296 sparkle OAMs drawn).
+  `out/mont_spk116a_zoom.png`, `out/mont_spk116b.png`.
+- [x] 116.5 **Port: the riddle carvings and the powder (new `Carving116.lua`, EXTRA
+  `carving116`).** Powder_ApplyDamageToSprites' 0xF3 branch (`cmp r0, #0xf3` 0x081182C8):
+  +0x1082 == 0 -> 1 and the poof (0x081183C0, Chicken115's poof). 0xF3's main (0x0811130C): the
+  timer +0xFD2 at 1 clears +0x1082; with it set and the timer 0 the picture step +0xF62 goes up
+  while <= 2, else down (0 1 2 3 2 3 ...), timer 0x40. The draw (0x081114D0) indexes step * 36 +
+  carving * 12 of Sprites31's f3Tab: twelve entries (Sprites31 read nine); the step-3 pictures are
+  added at run time. Checked (harness and real app; AIDS RIDDLE116N_8, POWDER115, MAGIC116 from
+  r103_fly; Link's house 0x104): each powder steps the two carvings it covers 1 -> 2 -> 3 -> 2,
+  the poofs, the flag cleared 64 frames later (`out/mont_carv116.png`,
+  `real/shots/real116b_c3_win.png`).
+- [x] 116.6 **Port: the Somaria block under the hurricane (new `Somaria116.lua`, EXTRA
+  `somaria116`; anchored hook in Somaria82's pad).** SomariaBlock_HandlePlayerInteraction reads
+  +0x1727 (link_direction) instead of the keys +0x545 while +0x17A8 is set (0x0811E91A..0x0811E924).
+  Checked (harness and real app, r77_realcane, RIDDLE115 + MAGIC116): a block made in front, the
+  hurricane started walking right, then no d-pad: the walk carries Link on and the block is pushed
+  396 -> 414 (sound 0x3A); with Somaria116 disabled the block stays at 396 (`out/som116c_on.log`,
+  `out/som116c_off.log`).
+- [ ] Not done: the orbiting spin sparkle 0x2B (0x080C03F0, also each hurricane repeat's
+  0x080C19B4; 0x2A ends where it would hand over); the carvings' step-1 sparkle garnish (counted,
+  not drawn); the area-edge / widescreen overlay clipping (OURS); the 0x8B SE map chest.
+
+Aids: HPFLOOR 16 (harness default; nothing absorbed on the powder / stump routes), the planner walks
+(G / WW / GO, waypoints from py_path); RIDDLE115 / RIDDLE116N_8 / POWDER115 / MAGIC116 (dev aids)
+only for 116.4-116.6 (the carvings and the hurricane cannot be reached otherwise).
+
+Tests: new `zelda_alttp_r116_test` (EXTRA order, install guards, no number tables, cacheVersion >=
+102, the Somaria82 hook / Sprites31 draw / Hurricane115 T sources; refusals; on made-up numbers:
+the 0x3C spawn offsets per facing / cap / random masks / slots, the 0x0D turn, stage / timer steps,
+the OAMs, the charge tail's threshold / mask / full mark / long charge, 0x2A's delay / stages /
+OAMs / end; the carvings' steps, flag clear, sparkle count, picture patch, the powder pass;
+Somaria116's pad; with the ROM: the three extracts' checks and their relations to Hurricane115 /
+Sprites31). ROM scan of the new modules / test: no tables or strings (only incidental 3-4 value
+windows across unrelated literals, as r114 / r115). All 126 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests116.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r116_test.lua
+
+## Round 117 (2026-11-30, story): the orbiting spin sparkle 0x2B, the carvings' sparkle garnish, the sprite effects and overlays in a wide / zoomed view, the 0x8B SE map chest taken in play
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r117/` (the r116 kit with r117 paths; new
+`harness/tok117.lua`: ORB117, HOLDS117_<keys>_<f>, CARVW117_<f>, HURB117_<dir>_<f>_<n>, CAM117, OVP117,
+EVAL117 (env EVAL117), TXTB117, MAPPLAN117, WIDEOFF117 / OVOFF117 (switch the new modules off for
+before / after shots); `harness/rmap117.lua` (ASCII attribute map of a room); `map117.sh` (the map
+chest leg, `real` for the real app); `doc/entry117.md` this entry). **cacheVersion 102 -> 103** (new
+import data, data.t.spark117): harness store re-imported (REIMPORT=1) and the real app re-imported
+(`real/reimport.sh`).
+
+- [x] 117.1 **Port: the orbiting spin sparkle, ancilla 0x2B (new `Spark117.lua`, EXTRA `spark117`).**
+  0x2A at stage 5 (`cmp r0, #5` 0x080C01DE) with +0xE1F == 0 (the spin's AncillaAdd(0, 0x2A, 0))
+  -> 0x080C0328 in the same slot: type `movs r2, #0x2b` 0x080C0338, five angles from the table at the
+  literal of 0x080C0348 (index facing * 2, the fourth also the fifth's), +0x1844 = 2, +0xE29 = 0x4C,
+  +0x1832 = 8, +0x1837 = 3, radius 0x14 (0x080C03AC), then its frame. The Hurricane Spin's repeat
+  (0x0809CD54 -> 0x080C19B4): a 0x2B in slots 9..0 restarts in place, else the first free slot from 4
+  down. 0x2B's frame (0x080C03F0): centre Link + (8, 12), its spot Link + the tables at the literals of
+  0x080C042C / 0x080C0446; 0x080C04A4: +0x1733 = 2, +0xE29 -= 3, <= 0xC -> the closer; the sparkle count
+  from 0x41 / 0x43 / 0x46 (0x080C051A..24), +0x1844 wrap -> flags 4; each sparkle angle + 4 & 0x3F,
+  Ancilla_GetRadialProjection (0x080C06EC: Items27's four tables, checked against their literals) +
+  0x080C0790 (- 4), char from the literal of 0x080C05BC; the fifth (+0x1832 wrap, +0x1837 + 1 & 3, at 3
+  angle + 9, char from 0x080C067A, flags 4 | +0x1724). The closer 0x080C084C: +0x1844 wraps -> 1,
+  +0xE29 + 1, at 3 freed, else 0x2A's draw 0x080C0260 with group +0xE29 + 4 (`adds r0, #4`
+  0x080C08DC; the import reads 0x2A's tables further, 28 entries). Checked (harness, real input,
+  ck_r52_sanct_in, B held 110 frames, release): 0x2A hands over at frame 137, sparkle counts 1 2 3 4,
+  the fifth from the 9th frame, the closer's groups 4 / 5 / 6, gone at frame 163
+  (`out/mont_orb117a.png`); the Hurricane Spin (AIDS RIDDLE115 + MAGIC116, B every 6 frames walking
+  up): 13 repeats, each restarts the 0x2B in its slot (`out/hur117a.log`); real app 1280 x 720 (the
+  plain spin, `real/shots/real117d_onA_win.png`).
+- [x] 117.2 **Port: the riddle carvings' step-1 sparkle (Spark117).** 0x08111556..90: two random
+  bytes & 0xF (0x08111570) - 4 -> 0x080C9A58 (garnish slots from 0x1D) -> 0x080C97A8: garnish type 5,
+  x = sprite + r1, y = sprite - z + 0x10 + r2, countdown 0x1F (0x080C9838). Garnish 5 (0x08172B78 entry
+  type - 1 = 0x080CE4B8 -> 0x080CE6E4): counts down even while held (0x080CD632), char from the
+  literal of 0x080CE718 [countdown >> 3], flags (sprite flags & 0xF0) | 4. Checked (harness and real
+  app, AIDS RIDDLE116N_8 + POWDER115 + MAGIC116 from ck_r103_fly, Link's house 0x104): one powder ->
+  step 1 -> 14 garnishes in 110 frames, none after the next step (`out/mont_garn117a_zoom.png`,
+  `real/shots/real117hon_g1_win.png`).
+- [x] 117.3 **Fix: sprite effects in a wide / zoomed field (new `Wide117.lua`, EXTRA `wide117`, no
+  ROM reads; anchored edits in Game.lua's drawHud, Spark116 / Chicken115's off-screen tests).** Found:
+  Spark108 / Poof109 / Wall110 / Chicken115 / Spark116 / Spark117 draw from G:drawHud; with
+  widescreen or zoom on, ZeldaRuntime draws the HUD into the centred 240 x 160 canvas at the normal
+  scale, so these sprites were cut at the GBA screen's edges, drawn at the HUD's scale when zoomed,
+  and shifted whenever the view is held off-centre (a room with no neighbour on one side, the
+  world's edge, a special area): in Link's house at 1280 x 720 widescreen the garnishes / spin
+  sparkles sat ~24 px left of the carvings / Link. Now with the view's own canvas in use the effects
+  are drawn at the end of the field (outdoors G:draw, indoors G:drawRoom) at the view's origin with
+  Game's HUD body skipped, and the HUD pass runs without their lists; the off-screen tests use the
+  view's rectangle. Real app 1280 x 720: widescreen zoom 0 (`out/mont_wide117_house.png`: before /
+  after), widescreen zoom 1 (`out/mont_wide117_room.png`), widescreen off (`real117n_plain_win.png`,
+  unchanged).
+- [x] 117.4 **Fix: the overlay past an area's edge in a wide view (new `Overlay117.lua`, EXTRA
+  `overlay117`, no ROM reads).** Overlay111 drew the overlay only over Link's area, so in a wider
+  view the escape rain stopped dead at the area's edge (and two Death Mountain areas' clouds). The
+  neighbouring areas on the view whose own Overlay111 selection / mode is the same overlay get it
+  too from the same scroll; other areas stay clear; the seamless edge's two overlays keep
+  Overlay111's drawing. Real app 1280 x 720 widescreen zoom -2, ck_r38_house_out: the rain and its
+  tint over area 0x2B too (`out/mont_ov117_rain.png`, before / after); Death Mountain's east edge
+  (0x95 behind BG2, neighbour without it) unchanged (`out/mont_ov117_low.png`).
+- [x] 117.5 **The 0x8B SE map chest: taken in play, no port change.** It is Ganon's Tower's map
+  (item 0x33, chest slot 0 at 384,384 in 0x8B SE) with both Firebars (0x7E / 0x7F) pivoting on the
+  chest and the star tiles 0x3B / 0x3A above / below it. Nothing wrong in the port: earlier rounds'
+  "not taken" came from the harness (the firebar planner staged inside the outer ball's reach and
+  planned during the quarter scroll's sprite pause; Hu tokens are not TOK70 tokens; R is the action
+  key). From ck_r93_sw8B (hp 16): the SW / SE key door, out of reach at (296,376), FBPLAN97 (margin 3)
+  -> under the chest without a hit, R: "You got the Map!" (message 96), out by hand -- one firebar hit
+  (16 -> 8, no health floor: HPFLOOR 0) -- the dungeon map shows 1F / B1 as owned
+  (`out/mont_map117.png`; real app `real/shots/real117map_rise_win.png`, `real117map_dmap_win.png`, the
+  same hit). No hit-free exit exists: approach + exit is ~150 frames inside both bars' sweep; the
+  receipt / text hold the sprites (the port's rule, not traced on the GBA this round).
+- [ ] 117.6 **Hand-copied game data left in src/zelda/alttp (listed, not moved):** OwEvents.lua:62-75
+  (the Mire / Turtle Rock / Skull Woods entrance animations' map16 positions and tile ids),
+  Escape.lua:565-567 (CUT_TILES / SWORD_CUT map16 replacements), Tools.lua:90-93 (DIGGABLE / PEG /
+  MAP16 tile ids), Extract.lua:748 and Overworld.lua:182 (map16 id / area lists), Interior.lua:715-720
+  (FINAL attribute remaps), Dungeons26.lua:368, Receipt52.lua:42, Text.lua:51, Traps27.lua:292,
+  Weapon.lua:45-46, Shop.lua:82, Cape.lua:32, BigRock.lua:37-38, DropRando103.lua:34 (small id /
+  index maps); Front102.lua:63-90 / FrontExtract.lua:111 are frame-event schedules of the port's
+  front end; AlttpSynth / Sfx ARGS, FrontEnd SIZES, FrontPpu OBJ_SIZES are GBA hardware facts
+  (`out/sweep117.txt`).
+- [ ] Not done: the hand-copied tables above; the receipt / text sprite hold checked on the GBA; a
+  hit-free map chest exit; the 0x2B's OAM priority from 0x3003954 (Spark116's floor priority is used).
+
+Aids: HPFLOOR 16 (harness default) except the map chest legs (HPFLOOR 0: the hit taken for real);
+RIDDLE115 / MAGIC116 (hurricane), RIDDLE116N_8 / POWDER115 / MAGIC116 (carvings) -- dev aids, the
+riddle unlock is not reachable on one cartridge (r116); the planner walks (GT / FBX97 / FBPLAN97,
+real input); WIDEOFF117 / OVOFF117 only for the before shots.
+
+Tests: new `zelda_alttp_r117_test` (EXTRA order, install guards, no number tables, cacheVersion >=
+103, the Game.lua / Spark116 / Chicken115 anchors; refusal; on made-up numbers: 0x2B's start / angles
+/ count thresholds / flags / the fifth / the closer's groups and end, the hurricane restart in place /
+free slot / none, the garnish's offsets / countdown / char / off-screen and wide bounds; Wide117's
+bounds and world pass; Overlay117's shared rectangles; with the ROM: the extract's checks, the
+closer's groups after Spark116's, the first groups equal). ROM scan of the new modules / test: no
+tables or strings (only incidental 3-4 value windows across unrelated literals, as r114-r116).
+All 127 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests117.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r117_test.lua
+
+## Round 118 (2026-12-04, data): hand-copied tile data moved to import -- the sealed entrances, the cut / lift / dig / peg / rock tiles, the room index's map16 list, the receipt rupee index
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r118/` (the r117 kit with r118 paths; new
+`py118/` (seq / ldrsite / td scans), `lua/ev118b.lua` (the entrance routines run with every draw
+helper caught), `lua/x118a.lua` / `x118c.lua` / `x118d.lua` (imported values == the old literals, scratch
+only: `out/x118a.txt`, `out/x118c.txt`, `out/x118d.txt`), `lua/tiles118.lua` (the forced-tile runs),
+`lua/find118.lua` (EVAL: counters + the nearest map16 ids of interest), `mire118.sh` / `tr118.sh` /
+`sk118.sh` / `tiles118.sh` (`real` for the real app), `doc/entry118.md` this entry). **cacheVersion 103 ->
+104** (new import data): the harness / real app store re-imported (`real/reimport.sh`); a user's
+cache re-imports on its own.
+
+- [x] 118.1 **Import: the Mire / Turtle Rock / Skull Woods openings (new `OwEvents118.lua`, EXTRA
+  `owev118`; OwEvents.lua's EV.MIRE / TR / SKULL literals removed).** The trigger sites: Ether's end
+  (0x0811FE3A `cmp r0, #area`, 0x0811FE42 the event bit, 0x0811FE4E the
+  Ancilla_CheckForEntranceTrigger index, 0x0811FE5E trigger_special_entrance), Quake's the same at
+  0x0812102E / 36 / 42 / 52, the fire rod's (0x081178BE area, 0x081178CA attribute, 0x08117A58
+  trigger); each trigger's `ldr =0xB6E` store is checked. Overworld_AnimateEntrance (0x0808F148, table
+  0x08153BF0) runs frame by frame in FrontRun until the trigger is 0; every tile is caught at the
+  persistent write 0x0808B624 (r0 = id * 4) with the position last given to 0x08092568 -- the
+  Mire's last step also draws through 0x0808B9F8 / 0x0808BAC0 (Gt88's two hooks would miss those,
+  but Ganon's Tower uses neither: same finals, checked). A step = a frame with draws, its delay the
+  frames since the last; the last tiles must equal the area's event overlay on BG2 (0x153C04[area],
+  Pile106.runThumb; the Mire's inner tiles are also copied to BG1 there -- not drawn by the port).
+  Compared with the old literals (scratch): every tile, position and final equal; Skull Woods' delays
+  equal (its last step draws 0x590 twice, the last id the same); **two timings differ and the import
+  now follows the cartridge**: the Mire's first step comes 311 frames after the trigger (the port had
+  72; the cartridge spends 239 frames in its rain / shake step first), Turtle Rock's at 6 (port 8) and
+  the cartridge draws its 16 tiles again 256 frames later (Link held until then). Ambient114's Mire
+  rumble keeps its place (anchored edit: counted from the end of the lead-in). Played (harness and real
+  app 1280 x 720, real input): ck_r72_t_mire1 Ether -> st1 311 / st2 72 / st3 80, rumble, jingle, the
+  mouth open (`real/shots/real118mire_OT116_m4_win.png`, `out/mont_mire118.png`); ck_r81_trtop (walked to
+  the trigger) Quake -> the stairs (`real/shots/real118tr_OT116_t2_win.png`); ck_r62_dw_swwest fire rod
+  on 0x43 -> five steps, event bit 0x20 (`real/shots/real118sk_OT116_s3_win.png`).
+- [x] 118.2 **Import: the overworld's changing tiles (new `Tiles118.lua`, EXTRA `tiles118`;
+  Escape's CUT_TILES / SWORD_CUT, Tools' DIGGABLE / PEG / MAP16, BigRock's LIGHT / HEAVY, Extract.lua's
+  room-index id list and Escape's kTileBelow map removed).** The GBA tests a tile with 0x0808C148
+  (r0 = map16 * 4) and draws with 0x0808C1B4; the rocks / piles hand an index to 0x0808CB08. The
+  routines run at import with the test hooked: once all failing (the tiles asked, in order), then once
+  per tile answering -- what is drawn / handed on is the map. Overworld_HandleLiftableTiles (0x0808CDA8):
+  CUT_TILES and the light / heavy rocks (two runs of index 0..3); the hammer part (0x0808C340): the peg
+  is its first tile; the sword / shovel part (0x0808C57C) with +0x180C 0 / 1: SWORD_CUT / DIGGABLE; the
+  pile (0x0808CC5E); kDoorAnimTiles via the literal of 0x08072A0A ([16..23], [40..43]); kTileBelow
+  (Pile106's address). All equal to the old literals (scratch `out/x118c.txt`); the room index gains
+  0x37E / 0xDC5 (SWORD_CUT's, missing from the old list). **Found and ported**: with the sword byte
+  (0x0200233D, the literal of 0x0808C61C) 2..4 the sword also cuts signs (0x101 -> 0xDC6); the port's
+  sword never did (Tiles118 picks the sword byte's map). **Found, not ported**: the hammer also smashes
+  bushes / 0x20F / 0x72A (data.t.tiles118.hammer, unused). Played (harness and real app 1280 x 720,
+  real input; `tiles118.sh`): ck_r103_fly (Master Sword) B at the sign north of Link's house -> 0x101 cut
+  (lastCutFrom 0x101), R on a bush -> lifted (0x36 -> 0xDC7), the shovel twice -> 0x34 -> 0xDC9, the
+  bot's walk cut thick grass 0x37E; to the light rock 0x36D near Lake Hylia, R -> lifted (four tiles
+  gone); ck_r53_dw_pegs2 hammer -> peg 0x21B down (`real/shots/real118til_OT116_sign_win.png`,
+  `real118til_OT116_dig2_win.png`, `real118peg_OT116_peg_win.png`, `real118rock_OT116_rock_win.png`,
+  `out/mont_tiles118.png`).
+- [x] 118.3 **Import: the receipt rupee index (Receipt52.RUPEE_IDX removed).** The receipt switch
+  (0x080AD05C, item = +0xE29[slot] - 0x34, jump table) runs per item up to the amount load at
+  0x080AD12A (r1): data.t.rcpt52.idx, equal to the old map (`out/x118d.txt`).
+- [ ] 118.4 **Left, with reasons.** Overworld.lua's O.SOLID: the port's classification over the
+  overworld TileDetect handlers (0x0816872C: 0x01-0x03 / 0x26 / 0x43 share one handler, but 0x6C-0x6F
+  share the cartridge's no-op handler with 0x00, 0x08 / 0x0B / 0x27 / 0x42 / 0x57 / 0x63 are handlers
+  of their own): not a ROM table; importing it needs the handlers modelled. Interior.lua's FINAL door
+  remaps: the four drawers' immediates were found (0x0807E92A / 0x0807EAB4 / 0x0807EB8E / 0x0807EC34:
+  0x48 -> 0x40 / 0x44 etc.) but not their direction / the 0x36 / 0x38 / 0x1E drawers -- next round;
+  OPPOSITE (Interior.lua:1027), Hurricane115's direction bits, Floors27's loop order, TurtleRock's
+  zeroed state: engine facts. Small char / id maps (Shop DIGIT, Text BUTTON, Weapon chars, Cape slots:
+  art-derived chars; Traps27 roller D, Dungeons26 OVERLAY_TAG, DropRando103's absorbable ids): not moved
+  this round. Front102 / FrontExtract schedules: the port's front end. AlttpSynth / Sfx ARGS, FrontEnd
+  SIZES, FrontPpu OBJ_SIZES: GBA hardware facts. Dash / Pile106 / Escape's single ids (0x226, 0xDCD,
+  0x918, 0xDBA + k) still scalars in code (now also in data.t.tiles118.pile / doorAnim).
+- [ ] Secondary not done: the item receipt's sprite freeze on the GBA, 0x2B's OAM priority.
+
+Aids: HPFLOOR 16 (the harness default, never reached); the harness walker (G / Hu / Hr tokens, real
+input); no cheats, no dev aids. A tile-finder EVAL (`lua/find118.lua`) only reads the map.
+
+Tests: new `zelda_alttp_r118_test` (EXTRA order, install guards, no number tables, cacheVersion >= 104,
+the copied literals gone, refusal on an empty ROM; on made-up numbers: OwEvents118's steps / finals,
+Tiles118's mapping / ids / in-place bind / kTileBelow / the sword byte's map; with the ROM: the
+import's own checks only). Anchored test edits: r114 (the Mire's boom counter against the imported
+steps), r72 (the rain's area from data.t.owev118), r52 (its made-up receipt table gains the index
+map). ROM scan of the new modules / test: only incidental 3-4 value windows (as r114-r117).
+All 128 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests118.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r118_test.lua
+
+## Round 119 (2026-12-05, data): the hammer smashes bushes, the doors' final types / the outdoor tile classes / the overlay tags / roller directions moved to import, the opened Mire's BG1 tiles
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r119/` (the r118 kit with r119 paths; new
+`harness/tok119.lua`: HAM119 (A once, 40 frames, HAMSHOT=1 a shot 5 frames after the smash), SM119
+(smash / peg / sound state), FACE119_<d>, SHOT119_<name>; `lua/x119b.lua` / `x119c.lua` / `x119d.lua` /
+`x119e.lua` / `h119b.lua` (imported values == the old literals, scratch only: `out/x119a.txt` ..
+`out/x119e.txt`), `lua/door119a.lua` / `door119b.lua` (the door dispatchers run per wall / type / position),
+`lua/td119a.lua` (every outdoor tile handler run, `out/td119b.txt`), `lua/mire119a.lua` (the entrance
+overlays' stores), `lua/doorscan119.lua` / `slots119.lua` / `tagscan119.lua` / `attrcount119.lua` /
+`mire119off.lua` (EVAL / scans), `py118/blscan.py` (bl callers), `doc/entry119.md` this entry).
+**cacheVersion 104 -> 105** (new import data): the harness store re-imported (REIMPORT=1) and the real
+app re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 119.1 **Port: the hammer smashes bushes / 0x20F / 0x72A (new `Tiles119.lua`, EXTRA `tiles119`).**
+  The hammer part of Overworld_ToolAndTileInteraction (0x0808C340): the peg first (sound `movs r0, #0x22`
+  0x0808C374, the peg handler 0x0808D3EC, the peg-down tile), else three tiles, each with its own sound
+  (`movs r5` 0x0808C3E8 / 0x0808C3F8, played at 0x0808C440), the replacement (0x0808C45E), the kind in r6
+  stored at +0x1736 and handed to the debris (0x080C34C4) and the drop (0x08116C98). Tiles119 runs the
+  routine again at import with the draw no longer ending the run: per tile the sound asked for, the tile
+  drawn (checked equal to Tiles118's hammer map) and the kind caught at the debris call; the sword part
+  (0x0808C57C, the shovel flag 0, each sword byte) the same way for its kinds. **Drops.CUT_KIND removed**:
+  filled in place from the import -- equal to the old map (`out/x119a.txt`) plus 0x20F (the hammer's) and
+  **found**: the sign the Master Sword and better cut (r118) is kind 0x10 on the GBA, the port gave it a
+  bush's debris (kind 2). Run time: Tools.useFrame wrapped -- the hammer's hit frame (step 0 -> 1) that drove
+  no peg in smashes the tile at Tools' own point (owTileChange with the hammer map minus the peg, the drop
+  and debris of its kind, its sound); a peg driven in plays its sound before Peg81's puzzle sounds (the
+  port played none). Played (harness and real app 1280 x 720, real input): ck_r58_dw_69 hammer (MENU14),
+  the planner to 850,2962, face left, A -> 0x36 at 832,2976 -> 0xDC7, kind 2, sound 0xC, debris and a drop
+  (`shots/h8_hit_422.png`, `real/shots/real119ham_OT119_before_win.png` / `_after_win.png`); ck_r53_dw_pegs2
+  up into the pegs, A -> peg 0x21B down with sound 0x22. 0x20F was not met on a route (made-up test only).
+- [x] 119.2 **Import: the doors' final types (new `Doors119.lua`, EXTRA `door119`; Interior.lua's FINAL
+  literal removed, filled in place by doorSlots).** The room loader (0x0807FBC4) sets +0x964 / +0x968 /
+  +0x974 and calls the wall's dispatcher from the table at the literal of 0x0807FBF4; the four high-range
+  drawers (0x0807E8C0 / 0x0807EA94 / 0x0807EB24 / 0x0807EC0C, the compares r118 found at 0x0807E92A /
+  0x0807EAB4 / 0x0807EB8E / 0x0807EC34 are north / south / west / east: the wall is each drawer's
+  `movs r0, #wall` to RoomDraw_FlagDoorsAndGetFinalType 0x0807E398) and the low-range ones patch the slot's
+  low byte (+0x18B0[slot]). Doors119 runs each dispatcher at import per even type 0x00..0x4E (a closed
+  door, no mirror) and keeps the types whose final differs; a second run at position 7 checks the mirrors
+  (the north / west drawers draw their south / east mirror first through the same drawer). The 0x36 /
+  0x38 / 0x1E cases come out of the same runs (the low-range drawers). Compared (`out/x119b.txt`): the same
+  key set on all four walls, equal on north / west / east; **south 0x48 / 0x4A differ: the GBA's drawer
+  0x0807EA94 stores 0x40 and keeps it for 0x48 (0x4A -> 0x44); the old map had them the other way round**.
+  No room of the game has a south 0x48 / 0x4A door or a north one at a mirror position (scan: only 0x08 and
+  0xE3, both west at position 11), so no room changes. Played (harness + real app, real input):
+  ck_r61_sw_57door (room 0x57, the north 0x36 at the inner wall: north side 0x18, its south mirror 0x00)
+  held up from the bottom half: Link stops at the shut one-sided shutter
+  (`real/shots/real119door_shut_win.png`); FINAL after the bind printed (`out/h11.log`).
+- [x] 119.3 **Import: Overworld.lua's O.SOLID (new `Solid119.lua`, EXTRA `solid119`; the literal removed,
+  filled in place by O.new).** The outdoor tile test (0x080A05A8) reads the attribute (0x080691D8, kept at
+  +0x96C) and calls its handler from the table at the literal of 0x080A05EA; each handler ORs the probe's
+  bit (+0x974) into its class's bitmask. Solid119 runs every attribute through it at import (the probe
+  bit 1, the attribute hooked in): the classes are +0x97C & 0x0F (walls; the doorways use the high nibble),
+  +0x978 (diagonal walls), +0x17D0 (deep water), +0x1802 (the ledge-flag tiles). What stays the port's
+  (engine): O.SOLID is the union of those four -- the port's single "solid" test stands for the walk's
+  separate bitmasks (Walk80 / Doors.move, the hookshot, the lift / throw / actor tests; Swim lets the
+  swimmer into deep water); O.LEDGE (the hop directions) and the state-tested 0x0D / 0x44 handlers stay
+  the port's. Against the old list (`out/x119c.txt`): equal except 0x6C-0x6F (the plain ground handler on
+  the GBA; on no overworld map) no longer walls, 0x46 / 0x67 / 0xC0-0xCF / 0xF0-0xFF (wall handlers) now
+  walls -- only 0x46 is on a map (one 16 px tile at 296,3464 in the desert, area 0x30, on ground the planner
+  cannot reach from ck_r72_t_desert). All overworld routes of this round (planner walks) unchanged.
+- [x] 119.4 **Port: the opened Mire's BG1 tiles (new `Mire119.lua`, EXTRA `mire119`).** The entrance
+  areas' event overlays (0x153C04[area], Pile106.runThumb) run at import: the Mire's writes 28 BG1 words
+  (0x02020000, the area's BG1 map) on the cells of its own BG2 inner tiles (checked: every BG1 cell is a BG2
+  cell of the same routine); Turtle Rock's / Skull Woods' write none; the opening's animation draws no BG1
+  (its run leaves BG1 empty). At run time they go on the screen's BG1 map (data.mapPatch) when the area
+  loads with the event bit -- the moment OwEvents applies the opened tiles. Checked (harness / real app,
+  ck_r72_t_mireopen): 28 cells applied; the BG1 words equal BG2's there, so the picture is the same pixel
+  for pixel (before / after diff empty, also frame by frame walking in: Link enters the room at y 3305,
+  below the copied rows) -- the copy only shows over a sprite under those cells; a debug paint of the
+  cells shows they are drawn (`shots/h17_OT119_paint.png`, scratch only); `real/shots/real119mire_OT116_mire_win.png`.
+- [x] 119.5 **Small maps.** Moved (new `Tags119.lua`, EXTRA `tags119`): Dungeons26.OVERLAY_TAG (the tag
+  routine table at the literal of 0x0807B564: every entry of the shape `push {lr}; movs r0, #av; bl
+  0x0807B074`) -- equal to the old map plus **0x24 -> 1 on the GBA** (no room uses tag 0x24, scan
+  `tagscan119.lua`; the port's own 0x24 branch, overlay 5 once, is unreachable either way); Traps27's roller
+  directions (the prep table, literal word 0x080C38E0, entries 0x5D-0x60: `movs r2, #d` before the call of
+  the common prep, the same for all four) -- equal (`out/x119e.txt`). Anchored edits: Dungeons26.lua:368,
+  Traps27.lua:292, Drops.lua:124, Interior.lua:715 / doorSlots, Overworld.lua O.new / O.SOLID;
+  tests/zelda_alttp_r26b_test.lua line 25 (it checked the literal without the ROM; the values are now in
+  the r119 test with the ROM); tests/zelda_alttp_logic_test.lua and zelda_alttp_r80_test.lua (their synthetic
+  worlds used attribute 0x01 as a wall through the literal O.SOLID: now a made-up Solid119 wall class). **Stay** (reasons): Shop DIGIT, Weapon SWORD_CHARS / SHIELD_CHARS (OBJ char
+  numbers of the art layout, found by matching pictures, no ROM table read them); Text BUTTON (the font's
+  button glyph = message code - 0x50, the {kind 1} renderer not traced); Cape BOTTLE_SLOTS (menu slot ->
+  bottle byte pairs of the port's menu); DropRando103's absorbable ids 0xD8-0xE3 (the sprite type numbering
+  itself, as Drops.ABSORB).
+- [x] 119.6 **The 0x2B sparkles' OAM priority: same byte, no change.** 0x03003954 is +0x1724 itself (Link's
+  block 0x03002230 + 0x1724): the four sparkles' flags are +0x1733[slot] | that byte (0x080C05CA), the
+  fifth's 4 | +0x1724 (0x080C0682). +0x1724 is written by ancilla 0x0D's draw with the floor's priority
+  (the table at the literal of 0x081160A6, the value Spark116 uses) and by 0x080A3FB6 (the table at
+  0x0816B326 by +0xA10); the port's floor priority is the 0x0D writer's value.
+- [ ] Not done: whether the item receipt freezes sprites on the GBA (not traced this round); 0x20F smashed in
+  play; the hammer's own swing sound / Peg81 order checked on the GBA.
+
+Aids: HPFLOOR 16 (harness default, never reached); the planner walk (G, real input); no cheats, no dev
+aids. EVALs only read state, except `mire119off.lua` (MIRE119OFF=1 removes the BG1 cells for the before
+picture) and `mire119dbg.lua` (MIREPAINT=1 paints them: debug shot only).
+
+Tests: new `zelda_alttp_r119_test` (EXTRA order, install guards, no number tables, cacheVersion >= 105, the
+copied literals gone, refusal on an empty ROM for the five extracts; on made-up numbers: Tiles119's
+details / smash map / CUT_KIND bind / smash (point, drop, debris, sound, indoors) / the hit frame through
+Tools.useFrame (smash, peg sound once); Doors119's bind and finalType; Solid119's union bind; Mire119's
+apply (BG1 map, bit, world, area); Tags119's bind / rollerD; with the ROM: the import's own checks and
+relations only). ROM scan of the new modules / test: only incidental small-value windows (as r114-r118).
+All 129 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests119.txt`: logic / r80 failed
+first on the empty O.SOLID, rerun after the anchored edits).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r119_test.lua
+
+## Round 120 (2026-12-05, parity): the item receipt holds the sprites but not the ancillae, the secret chime and its order after the hammer, 0x20F smashed in play, the absorbables' amounts and the shops' wares moved to import
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r120/` (the r119 kit with r120 paths, checkpoints copied;
+new `harness/tok120.lua`: RC120_<n> (R once, then up to n frames, cap 600, logging per frame the receipt,
+the sprites that moved / ticked and the ancillae; logs when it gives up), BOMB120, ACT120, SHOT120_<name>
+(window shots in the real app); `py120/` (td / blscan / fstart / sites: disassembly and caller scans);
+`lua/x120.lua` (the new imports against the old literals, scratch only: `out/x120.txt`), `lua/rooms120.lua`
+(rooms with chests and fighting sprites), `lua/chests120.lua`, `lua/find120.lua` (every overworld tile of a
+map16 id), `lua/sec120.lua` / `sec120b.lua` (the outdoor secrets above 0x7F and their tiles), `lua/sfx120.lua`,
+`lua/shop120.lua` (the shop prep routines run), `doc/entry120.md` this entry). **cacheVersion 105 -> 106**
+(new import data): the harness store re-imported (REIMPORT=1) and the real app re-imported
+(`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 120.1 **Fix: the item receipt freezes the sprites, not the ancillae (new `Receipt120.lua`, EXTRA
+  `rcpt120`, no ROM reads).** Traced: Link_Main (0x0809E2FC) clears +0x1605 every frame (0x0809E31C);
+  Sprite_Main (0x080C1B40) runs Ancilla_Main (0x080C171C, slots 9..0) first, then the garnish (0x080CD4E4),
+  then the sprites (0x080C33A8); the receipt ancilla 0x22 (0x08119098) runs its logic (0x081183E4) while
+  +0x9AD is 0 / 0x2B / 0xA and the logic's first act is +0x1605 += 1 (0x081183EC). The sprites read it:
+  Sprite_TimersAndOam (0x080C1D70: timers count only while +0x9AD | +0x1605 is 0, 0x080C1DD0),
+  Sprite_ReturnIfInactive (0x080C3468: 1 while +0x1605, 0x080C3472), the garnish loop (0x080CD4FC) and its
+  countdown (0x080CD63A): while Link holds the item up every sprite stands still with its timers stopped
+  and is still drawn. The ancillae do not read it (the bomb 0x0811AC24 tests only the submodule; the
+  executor 0x080BF0C4 counts +0xE33 while the submodule is 0): a bomb's fuse, an arrow, the boomerang keep
+  going. Once the message opens the submodule is not 0 and they stop too. **Found**: the port's
+  updateReceipt held the whole room frame (sprites and ancillae). Now on the frames of the rise the
+  ancillae's frame runs (the Magic Bat, a sprite run from that pass, kept out). Played (harness and real app
+  1280 x 720, real input): ck_r98_ne3D, MENU4 (bombs), GT304,74, face up, A (a bomb), R at the chest
+  (item 0x28): 55 frames of rise with 13 sprites, 0 moved / 0 ticked each frame (the two Mini Moldorms
+  0x13 and the rest), the bomb's timer 156 -> 102 during the rise (before: stuck at 157), frozen at 102
+  while the text is up (`real/shots/real120rc_rc_30_win.png`, `real120rc_rc_53_win.png`; logs
+  `out/rcb0.log` before, `out/rcb1.log` after).
+- [x] 120.2 **0x20F smashed in play (no port change).** `lua/find120.lua`: 180 tiles of 0x20F on both worlds
+  (the skull rocks of the Dark World). ck_r58_dw_69, MENU14 (hammer), G338,2786, Hl6 (Link 336,2786 facing
+  left: the hammer point (-1, 16) inside the tile at 320,2800), A: 0x20F -> its replacement, kind 1, sound
+  0x23, debris (harness `shots/h20f2_hit_2948.png`; real app `real/shots/real120ham_OT120_before_win.png` /
+  `_after_win.png`).
+- [x] 120.3 **Sound order: the peg vs the puzzle (verified equal) and the secret chime (new `Secret120.lua`,
+  EXTRA `secret120`; anchored edit in Tiles119.smash).** The peg: the hammer part plays 0x22 (0x0808C374)
+  before the peg handler (0x0808C37A -> 0x0808D3EC), which plays 0x47 for a right peg, 0x7B instead at the
+  last one (`cmp r4, #6` 0x0808D432), 0x40 for a wrong one: the port's order (Tiles119's peg sound, then
+  Peg81) and its last-peg rule are the same. The chime: Overworld_RevealSecret (0x0813386C) plays 0x7B
+  (`movs r0, #0x7b` 0x08133940) when the tile's secret is above 0x7F (0x081338C4), not 0x84 (0x081338DC: the
+  pile stairs, which play their own), always for 0x82 (0x081338E0), else not with the area's event bit 2
+  (0x081338F0, the byte at the literal of 0x081338EA) and at the pyramid area (0x081338F8) only with follower
+  0xD (0x08133902, the super bomb). **Found**: the port never played it (owTileChange revealed the hole /
+  stairs silently). Its callers: the sword / shovel / lift / rock / pile / bomb / dash routines play nothing
+  before it (their sound is the debris'), the hammer plays its own first (0x0808C440, RevealSecret at
+  0x0808C456): Secret120 wraps owTileChange (the peg left out: its branch calls no RevealSecret) and
+  Tiles119.smash holds the chime until its own sound is out. The rule's numbers are read at import
+  (data.t.secret120). Played (harness and real app, real input): ck_r54_swp_rock (the swamp's 0x20F over
+  stairs 0x82, area 0x33), N40, Hu8, A: the log `hammer119:23 secret120:7B` on the same frame, the stairs
+  open (`real/shots/real120sec_OT120_before_win.png` / `_after_win.png`). The second peg branch (area 0x62,
+  22 pegs, 0x7B and +0xC04 / +0xC0A) is still not ported.
+- [x] 120.4 **Sweep: the absorbables' amounts (new `Absorb120.lua`, EXTRA `absorb120`; Drops.lua's literals
+  removed, Drops.AMOUNT filled in place).** The absorption (0x080CF420) plays the type's sound and calls the
+  type's routine from the table at the literal of 0x080CF45E (index type + 0x28, 0x080CF44C). Each routine
+  of 0xD8..0xE3 runs at import with the HUD fillers at 0 (hearts 0x02002352, magic 0x02002353 -- once at 1:
+  added or set --, bombs 0x02002355, arrows 0x02002356) and AddRupees (0x080AA83C) caught. Equal to the old
+  literals for all twelve (`out/x120.txt`). Noted, not ported: the 5-arrow drop gives the sprite's own byte
+  +0x1082 when it is not 0; hearts / magic go through the fillers (refilled over frames on the GBA, at once
+  in the port).
+- [x] 120.5 **Sweep: the shops' wares (new `Shop120.lua`, EXTRA `shop120`; Shop.WARES' literal removed,
+  filled in place).** The shopkeeper's prep (0x0810E1AC) finds the room's low byte in the list at the literal
+  of 0x0810E1EC (last index `cmp r4, #0xd` 0x0810E206) and calls the shop's routine from the table at the
+  literal of 0x0810E1F4; the routines lay the wares out through 0x0810E24C (r1 place, r2 ware; sprite
+  `movs r0, #0xbb` 0x0810E260). Each runs at import with that call caught, twice (the save byte at the
+  literal of 0x0810F130 at 0 and 1). Shops 0 / 5 / 7 / 8 equal; **shop 1 (room 0x110, the Dark World shop of
+  entrance 87) lays out wares 8 / 9 (the shield 50 and the red shield 500) on the cartridge; the old map had
+  9 / 13 / 11**; with the byte set 8 / 0xF / 0xE (wares the port has no routine for, left out, as shop 13's
+  0x10 / 0x11). Played (harness and real app, real input): ck_r64_dw_58, E87: the clerk and wares 8 / 9
+  (`real/shots/real120shop_shop_3516_win.png`).
+- [x] 120.6 **Sweep: verified, no change.** The damage Link takes per armour (Damage68: kPlayerDamages via
+  its literal, the armour column) and the sword / item damage classes (the combat tables from round 20) are
+  read at import; the enemy drops / prize packs (Drops' tables, data.t.drops) are read at import.
+- [ ] Not done: the area 0x62 peg field (22 pegs); the GBA's filler refill timing for hearts / magic; the
+  5-arrow drop's own amount byte; the alternate wares (save byte 0x020023F1) and wares 0xE..0x12; the
+  receipt for an NPC's gift (the port opens its text at once: everything held, as the GBA's message).
+
+Aids: HPFLOOR 16 (the harness default; it absorbed hits in ck_r98_ne3D's walk to the chest, 4); the planner
+walks (G / GT / E, real input); no cheats, no dev aids. EVALs only read state.
+
+Tests: new `zelda_alttp_r120_test` (EXTRA order, install guards, no number tables, cacheVersion >= 106, the
+copied literals gone, refusal on an empty ROM; on made-up numbers: Receipt120's rise / text / disabled /
+the bat, Secret120's rule / wrapper / the hammer's order through Tiles119.smash, Absorb120's bind and the
+pick-ups through Drops, Shop120's bind and unknown wares; with the ROM: the import's own checks and
+relations only). Anchored test edit: zelda_alttp_r49_test (made-up AMOUNT values; its expectations follow
+them). ROM scan of the new modules / test: no tables or strings.
+All 130 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests120.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r120_test.lua
+
+## Round 121 (2026-12-05, parity): the Dark World's 22-peg field, hearts / magic filled over frames, a person's gift held up before its text, the chest's receipt timer from the import
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r121/` (the r120 kit with r121 paths, checkpoints copied;
+new `harness/tok121.lua`: PEGS121_<n> (real input: the nearest peg of the area whose hammer stand -- any facing,
+OwSword.tileOffset -- the planner reaches, walk, one d-pad frame, A, 40 frames; cap 40 rounds, logs when it gives
+up), PEG121, GIFT121_<n> (R / GIFTKEY once, then up to n frames, cap 400, logging the receipt / text / hold),
+FILL121_<n> (up to n frames, cap 900, logging every health / magic / filler change and the sounds), SHOT121_<name>;
+`ow52.lua` passes `12x` tokens to TOK70 outdoors; `lua121/x121.lua` (an extract against the ROM, prints only),
+`lua121/f121*.lua` (Hud_RefillLogic runs), `lua121/map121.lua` (a symbol map of the Dark World box),
+`lua121/r31off.lua`, `doc/entry121.md` this entry). **cacheVersion 106 -> 107** (new import data): the harness
+store re-imported (REIMPORT=1) and the real app re-imported (`real/reimport.sh`); a user's cache re-imports on its
+own.
+
+- [x] 121.1 **Port: the area 0x62 peg field (new `Pegs121.lua`, EXTRA `pegs121`).** HandlePegPuzzles' second
+  branch (0x0808D494..0x0808D4D0): on the area of `cmp r0, #area` every peg driven in adds one to +0xB70 (no order,
+  no event test); at exactly `cmp r0, #n` (0x0808D4A8) the area's event byte (the literal of 0x0808D4AC =
+  0x02002280 + area) gets `movs r1, #bit`, sound `movs r0, #id` (0x0808D4B6 -> 0x0812A324), +0xC04 = `movs r0, #i`
+  (0x0808D4C2) and +0xC0A = `movs r0, #p; lsls #s` (0x0808D4CA), then 0x08074354 runs
+  Overworld_DoMapUpdate32x32 (0x080729E4: kDoorAnimTiles[i .. i + 3] via the literal of 0x08072A0A, persistent)
+  and clears +0xC04. All read at import and checked (calls, literals, the block's four consecutive ids); the area's
+  event overlay (0x153C04[area] = a 0x0808F678 call, run with Pile106.runThumb) must store exactly the map8 words
+  of that 2 x 2 block at that position (checked). Run time: the pegs counted after the peg's own sound (Tiles119 /
+  Peg81), the counter zeroed with Peg81's on the area's reload (Regrow81), the n-th sets the bit, plays the sound
+  and lays the cells that frame; the area's load with the bit lays them again. Peg81's header now points here.
+  Played (harness and real app 1280 x 720, real input): ck_r65_ttdone (hammer, Titan's Mitt), MENU14,
+  G1150,2316 (the planner through the Village of Outcasts into area 0x62), R twice (the heavy rock 0x23B.. west of
+  the field lifted / thrown), PEGS121_30: 22 rounds, 22 pegs down (stands from above / below), the 22nd at frame
+  16876: `hammer119:22` then `pegs121:7B` on the same frame, event 0x20, the stairs laid; Hd40 Hr24 Hu40: Link
+  goes down the stairs into room 0x127 (`shots/h121_OT121_after.png`, `shots/h121b_OT121_stairs.png`,
+  `real/shots/real121peg_OT121_after_win.png`, `real121peg_peg22_win.png`, `real121peg_OT121_cave_win.png`).
+- [x] 121.2 **Port: hearts / magic through the HUD fillers over frames (new `Fill121.lua`, EXTRA `fill121`;
+  anchored edit in Drops' absorb).** Hud_RefillLogic (0x080A7228) runs at import frame by frame (FrontRun, the
+  frame counter +0x996 stepped, the player 0x0812A324 caught) from made-up states: hearts one step of 8 (0x080A7420)
+  with sound 0x6F (0x080A7424), then nothing while the heart animation (+0xA56, its countdown +0xA54 = 7 then the
+  table at the literal of 0x080A79B0 run by 0x080A797C) runs -- the measured gap is 10 frames, constant; at full
+  health the filler cleared; magic one a frame, sound 0x26 when the counter & 3 is 0 (0x080A7254 / 0x080A725C),
+  a negative byte set to the cap and the filler cleared. The measured step / gap / sounds / mask are checked
+  against the immediates. The absorbables' routines (Absorb120's table) run again with the fillers at 1: hearts /
+  the fairy add, the full-magic jar sets. Drops' absorb (heart, fairy, magic jars) now fills game.heartFill /
+  game.magicFill and Fill121.step turns them into health / magic each frame (play / room, no menu, as Receipt52's
+  bombs / arrows). Played: ck_r105_fy6b (room 0x126, hp 32 / 104), Hu60 Hu30 into the fairies: the fairy (56)
+  -> 7 steps of 8, one every 10 frames, each with 0x6F (frames 214, 224, ... 274), a second fairy -> to 104
+  (harness log `out/p121g.log`; real app `real/shots/real121fill_fill_win.png`). OURS: the HUD's heart-refill
+  picture is not drawn; the potions / great fairies / old man refills (Hud_RefillHealth 0x080AA748) still at once.
+- [x] 121.3 **The 5-arrow drop's own amount byte.** The absorption routine of 0xE1 (0x080CF630) gives +0x1082[slot]
+  (sprite_head_dir) when it is not 0, else 5. Found at import (Fill121: each absorbable run with a made-up byte
+  there; only 0xE1 reads it). Run time: a drop carrying `own1082` gives that amount (Fill121.ownAmount, Drops'
+  absorb). **Found**: no port spawner keeps such a byte, and on the GBA the prize spawn (0x080C66A4 ->
+  0x080CEB84 -> 0x080CEC80) clears +0x1082 when an enemy becomes its prize, so a dying enemy's 5 arrows are 5;
+  no other writer for an 0xE1 sprite was found (scan of the `movs #0xe1` sites).
+- [x] 121.4 **Fix: a person's gift is held up before its text (new `Gift121.lua`, EXTRA `gift121`).**
+  AncillaAdd_ItemReceipt (0x080AC8AC) sets the receipt's timer (+0x1844, 0x080ACD6C): `movs r7, #0x60` for a
+  person (0x080ACCF8), the chest's `#0x38` when the method byte is not 0 (0x080ACD12), `#0x68` for the crystal /
+  pendants (compares 0x080ACD20..0x080ACD2C), `#2` for item 0x26 (0x080ACD64 / 0x080ACD68); the logic
+  (0x08118460) counts it down and opens the item's message at 0. All read at import. **Found**: the port's gifts
+  (getItem, then the receipt message on the same frame: the shop bag, the cauldrons, Sahasrahla, the old man ...)
+  opened the text at once. Now that message is held in rooms: the port's receipt (Receipt120's sprite hold) with
+  the person's timer, the item over Link's head, no rise, the caller's onTextDone kept. Escape's chest timer
+  (G.RECEIPT_FRAMES, a literal) is now bound from the import (the same value). Played (harness and real app, real
+  input): ck_r116_tookshroom, E76, Gu20 Gr28 Gu8 Gr4 HHr10, R at the powder bag: the receipt held 95 / 96 frames
+  (t 95 .. 0), the powder over Link's head, then the text (`shots/h121g_gift40.png`,
+  `real/shots/real121gift_gift40_win.png`, `real121gift_giftText_win.png`). OURS: outdoors a gift still opens its
+  text at once (the port's receipt is a room-frame thing); the item's spot (Link's x, 12 px above).
+- [ ] 121.5 **Shop alternate wares / wares 0xE..0x12: traced, not ported.** The save byte 0x020023F1 is set by
+  the shield-eating sprite when it takes shield 3 (0x08113EE8, routine 0x08113EA4), cleared when that shield is
+  picked up again (0x080CF49A) and by ware 0xE's own routine (0x0810EB1C): shop 1's alternate set (8 / 0xF / 0xE)
+  is the cartridge's way to buy the Mirror Shield back. The port has no shield-eating sprite, so the byte is never
+  set. Wares (the table at 0x0817D034): 0xD / 0x11 the bottle ware 0x0810EDB4 with index 0 / 1, 0xF the item
+  ware 0x0810E938 with 0x46, 0x10 / 0x12 their own routines; 0x10 / 0x11 are only in shop 13 (room low byte 0x28,
+  outside the port's 13-entry kShopKeeperWhere). Left for the round that ports the shield eater.
+- [x] 121.6 **Sweep.** G.RECEIPT_FRAMES (Escape) now from the import (121.4); Drops' heart / magic amounts went
+  through the fillers (121.2). Not moved this round (as r119.5): Shop DIGIT, Weapon chars, Text BUTTON, Cape slots.
+
+Aids: HPFLOOR 16 (harness default, never reached); the planner walks (G / GT, real input); the PEGS121 driver picks
+the next peg and its stand (real input for every move and swing); no cheats, no dev aids. EVALs only read state.
+An `rm` of the copied old shots in the new kit was refused by the permission check and not retried (the r120 shots
+copied into `r121/real/shots` stay; the r121 ones are named `real121*`).
+
+Tests: new `zelda_alttp_r121_test` (EXTRA order, install guards, no number tables, cacheVersion >= 107, Drops' edit,
+Peg81's pointer, refusal on an empty ROM; on made-up numbers: Pegs121's cells / counting / other area and world /
+reload / overlay, Fill121's fillers and steps / cap / set / own byte, Gift121's timers / hold / text / onTextDone /
+other frame / other message / outdoors / the chest timer; with the ROM: the import's own checks and relations
+only). Anchored test edit: zelda_alttp_r31_test (the cauldron's potion is now held up 96 frames before its text:
+the test lets it open and closes it). ROM scan of the new modules / test: no strings, only incidental small-value
+windows (opcode masks, addresses; as r114-r120). All 131 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests121.txt`; r31 failed first on the held gift, rerun after the anchored edit).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r121_test.lua
+
+## Round 122 (2026-12-06, parity): gifts held up outdoors, the refills through the HUD fillers and the heart-refill picture, shop 13 (the Dark World bee shop) and the bottled wares, the shield eater traced to the Palace of the Four Sword
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r122/` (the r121 kit with r122 paths, checkpoints and the
+harness store copied; new `harness/tok122.lua`: GIFT122_<n> (R once, then up to n frames, cap 900: each frame
+logged, a waiting text gets A, shots at GIFTSHOT and when the gift's text opens; logs when it gives up),
+DRINK122_<n> (the item key once, then up to n frames, cap 3000, logging health / magic / fillers / the refill
+hold / the heart picture / sounds), WAIT122_<n> (the same log with no input; a waiting text gets A), BUY122_<n>
+(R at a ware, each message logged with its text, cap 600), STAT122 / COST122 (shop state / ware prices),
+TXT122_<hex> / RCPT122_<hex> / DBG122 (research prints), SHOT122_<name>; `t.sh` / `realo.sh` load tok122;
+`lua122/x122.lua` (an extract against the ROM, prints only), `py120/sub15.py`, `sub0e.py`, `fill122.py` (site
+scans), `doc/entry122.md` this entry). **cacheVersion 107 -> 108** (new import data): the harness store
+re-imported (REIMPORT=1) and the real app re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 122.1 **Fix: a gift is held up outdoors too (new `Gift122.lua`, EXTRA `gift122`, no ROM reads).** Round 121
+  held a person's gift only in rooms (the port's receipt is updated by the room frame and drawn by the room's
+  sprite pass). The cartridge's receipt ancilla is the same in modules 7 and 9: its logic (0x081183E4) holds the
+  sprites (+0x1605, Sprite_ReturnIfInactive 0x080C3468) and Link, and opens the message when the person's timer
+  (`movs r7, #n` 0x080ACCF8) runs out. Now on the overworld the gift's receipt message is taken on the frame of
+  the gift (Gift121.hold: the person's timer from the import, the item over Link's head), G.updateOwActors /
+  G.updateDrops do not run while it counts, G.escapeOwFrame runs the receipt instead of Link's frame (Receipt120
+  runs the ancillae there as indoors), the item is drawn after Link; then the text, the caller's onTextDone kept.
+  Played (harness and real app 1280 x 720, real input): ck_r116_kidshovel (Dark World grove, no shovel), Hu12,
+  GIFT122_700: R -> the kid's question (A: yes) -> his answer -> the shovel held 96 frames (t 96 .. 0, the kid
+  standing still, Link held), then its text at loop frame 138 (`shots/h122g_gift80.png`, `h122g_giftText.png`,
+  `real/shots/real122gift_gift80_win.png`, `real122gift_giftText_win.png`).
+- [x] 122.2 **Port: Hud_RefillHealth / Hud_RefillMagic and the HUD's heart-refill picture (new `Refill122.lua`,
+  EXTRA `refill122`; anchored calls in OldMan, Townsfolk30, Sprites31, Shop).** Hud_RefillHealth (0x080AA748):
+  health below the capacity -> the hearts filler = `movs r0, #n` 0x080AA75A, not done; else health = capacity,
+  filler 0, done once the heart animation (+0xA56) has stopped. Hud_RefillMagic (0x080AA794): magic not negative
+  -> the magic filler = `movs r0, #n` 0x080AA7A4, not done; else done. Their callers wait on them every frame
+  with the game held: 0x08074AC8 (health), 0x08075048 (magic), 0x08075B08 (both together, then the one left:
+  submodule 8 / 4) and the menu's 0x0806AE18. The people only set the hearts filler and let the HUD count it:
+  the old man (0xAD, state 2: `movs r1, #n` 0x080DD08A), the fortune teller (0x31: 0x080D416A / 0x080D42AE), the
+  storytellers' paid rest (0x28: 0x080DE226), the fountain's big fairy (0xC8: `adds r0, #n` 0x080DDC54); the
+  receipt of the shop's heart adds `adds r0, #n` 0x081185FC to the filler (`cmp r0, #item` 0x081185F4). Both
+  routines run at import (FrontRun) from made-up states (fillers, done answers below / at the capacity, with the
+  animation running / stopped) and are checked against the immediates, the submodules' / menu's calls and the
+  people's / big fairy's immediates. Run time: a potion (Cape.drink, red / green / blue) empties the bottle and
+  starts a held refill (no sprites, no Link: module 0x0E), each frame the routine(s) then Fill121's
+  Hud_RefillLogic step, until done; the old man / fortune teller / paid rest set the filler (was: full health at
+  once); the big fairy's Sprites31 filler (OURS: one health a frame) goes into the hearts filler; the shop's heart
+  ware adds the receipt's amount to the filler (was: +8 at once). The picture (0x080A797C): each heart step sets
+  the countdown +0xA54 = `movs r0, #n` 0x080A7446 and the hearts are not redrawn; at 0 the heart just filled
+  ((health & 0xF8) / 8 - 1 in the HUD buffer at the literal of 0x080A797E; past `cmp r3, #0x13` 0x080A79A2 one
+  row down, `adds r5, #0x40`) gets the word of the table at the literal of 0x080A79C0 [i] for the delay of the
+  table at the literal of 0x080A79B0 [i], i = (i + 1) & `movs r1, #3`; read at import, drawn over the port's HUD
+  words (the heart keeps its old word until the first write). Played (harness and real app, real input):
+  ck_r67_cpotion (potion shop, magic 12, a green potion), MENU6, DRINK122_600: magic 12 -> 128 one a frame, sound
+  0x26 every 4th frame, 117 frames held (`shots/h122d_drink12240.png`, `real/shots/real122drink_drink12240_win.png`);
+  ck_r72_bmire1 (Misery Mire, hp 68 / 88), G440,3290 Hu40 (the fairy fountain, entrance 94, room 0x115; hp 60
+  after an enemy outside), Hu90, WAIT122: the big fairy's text (A), then 60 -> 68 -> 76 -> 84 -> 88, a step of 8
+  every 10 frames with 0x6F; the picture on the 8th heart: the half heart kept 6 frames, then 0xA3 / 0xA4 / 0xA3
+  / the full heart (`shots/h122p_wait122194.png`, `h122p_hud_zoom.png`, `real/shots/real122pic_wait122194_win.png`,
+  `real122fairy_wait122200_win.png`). Not played: a red / blue potion and the old man / fortune teller / paid rest
+  (no checkpoint near them with health missing and a potion or the fee); the same routines as the played paths,
+  covered by the test.
+- [ ] 122.3 **The shield eater: traced, not ported (not reachable).** Its release routine 0x08113EA4 (sound
+  0x5D, the shield kept at +0x1002[slot], 0x020023F1 set for shield 3 at 0x08113EE8) belongs to the main
+  0x08113F80, the sprite table's (0x08174138) entry for type 0xF8, a type past the SNES list. Type 0xF8 is placed
+  only in room 0xE9 (five of them), whose stairs lead only to rooms 0x78 / 0xBD / 0xFC; 0x78 is the drop target of
+  the boss rooms 0x69 / 0xAD / 0xCD / 0xDD / 0xEC (the refights of the Palace of the Four Sword, the GBA's bonus
+  dungeon); no entrance of the 0x89 names any of them. So shop 1's alternate wares (8 / 0xF / 0xE, the Mirror
+  Shield bought back) only follow that dungeon, which the port does not have; left with it.
+- [x] 122.4 **Port: shop 13 and wares 0x10-0x12; the bottled wares are sold (new `Shop122.lua`, EXTRA `shop122`;
+  anchored call in Shop.lua).** SpritePrep_Shopkeeper's room list has 14 bytes (`cmp r4, #13` 0x0810E206); the
+  14th (low byte 0x28) is room 0x128, entrance 0x88 in the Village of Outcasts (area 0x58), a room the GBA added:
+  the Dark World's bee shop. Its routine (run at import with the save byte at the literal of 0x0810F22C clear /
+  set) lays out the bee (0xD), ware 0x10 / 0x12 and ware 0x11. Ware 0x11 (0x0810F41C) is the bottle ware
+  0x0810EDB4 with index `movs r1, #i` (an empty bottle via 0x080C99F8 or its message, the s16 price of the table
+  at the literal of 0x0810EE20 or its message, the receipt of the table at the literal of 0x0810EE62, through
+  0x0810EF44: Link_ReceiveItem and the thanks of the table at the literal of 0x0810EF6C [ware - 7]): a bottled
+  fairy. Ware 0x12 (0x0810F42C): the same with its own price (`subs` 0x0810F456 = `movs` 0x0810F474) and receipt
+  (`movs r1, #n` 0x0810F488): the golden bee, kPotionList's sixth entry (bottle value 8; the port's RomTables list
+  stopped at five). Ware 0x10 (0x0810F3D8): not sold, R shows its message (`movs r5, #n; lsls #1` 0x0810F3E0),
+  the next one while the clerk's state is 2. The clerk (0x0810E38A..): in this room (0x0810F0E0) with a golden bee
+  in a bottle (0x080D1050: bit 3 of a bottle byte) and the byte clear, his greeting is the literal of 0x0810E3BE
+  instead, which sets the byte (literal of 0x0810E40A, checked equal to the wares' byte) and his state 2: the
+  golden bee goes on sale. The wares' pictures: the 25 entries of kShopKeeper_ItemWithPrice_Dmd (literal of
+  0x0810F044) after the port's 35. All read at import with the sites checked inside their routines. Also: Shop.lua
+  refused every bottled ware with the no-bottle message; now the red potion / bee / 0x11 / 0x12 check an empty
+  bottle, the price, pay, give the receipt (Gear.giveBottled) and thank (Shop122.buyBottle). Played (harness and
+  real app, real input): ck_r64_dw_58 (Village of Outcasts, 203 rupees, no bottle), G632,2200 Hu40: room 0x128,
+  the greeting, the bee (8), the golden bee and the fairy (77) laid out with the cartridge's pictures; R at the
+  golden bee: "golden bee is our pride" (BMG 0x1A1); R at the bee and at the fairy: the no-bottle message
+  (`shots/h122s_buy1A1.png`, `h122s_buy16D.png`, `real/shots/real122shop_buy1A1_win.png`,
+  `real122shop_buy16D_win.png`). Not played: a purchase with an empty bottle (the bottle checkpoints are in the
+  Light World or south Dark World, the planners find no path to the Village from them) and the golden bee
+  greeting; both in the test.
+- [x] 122.5 **Sweep.** Done "at once" before, now over frames: the potions, the old man / fortune teller / paid
+  rest, the big fairy (one health a frame, OURS), the shop's heart (+8 at once): all through the HUD fillers
+  (122.2). Still at once (known): the released bottle fairy (7 hearts; ReleaseFairy's flying fairy is not ported),
+  the heart container (Palace.takeHeart; the receipt's capacity path 0x081185C4 not ported), Agahnim's victory
+  heal. Literal tables: none new; Shop DIGIT, Weapon chars, Text BUTTON, Cape slots as r119.5.
+
+Aids: HPFLOOR 16 (harness default, never reached); the planner walks (G, real input); no cheats, no dev aids.
+EVALs only read state (DBG122 / TXT122 / RCPT122 / COST122 print research data in the scratch logs only).
+
+Tests: new `zelda_alttp_r122_test` (EXTRA order, install guards, no number tables, cacheVersion >= 108, the
+anchored calls, refusal on an empty ROM; on made-up numbers: Gift122's outdoor hold / frozen sprites / Link's
+frame / draw / text / onTextDone / later frame / disabled, Refill122's both / health / magic refills (steps,
+gap, done after the animation, the both switch), people / big fairy / receipt hearts / no-import fallbacks, the
+picture's old word / words / delays / next row, the potion drink hold and its refusal, Shop122's no bottle /
+poor / bought / golden bee value / talk ware / golden bee test / bind / the clerk's line once; with the ROM: the
+import's own checks and relations only). ROM scan of the new modules / test: no strings, only incidental
+small-value windows (opcode masks, addresses; as r114-r121). Anchored test edits (the refills / gifts now take
+frames): zelda_alttp_r25 (the old man's hearts), r26a (the red potion, twice), r30 (the paid rest; the stump
+kid's shovel held before its text), r31 (the dug flute held before its text): each waits (capped) before its
+check. All 132 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests122.txt`: r25 / r26a /
+r30 / r31 failed first, then the edits; `out/alltests122b.txt` the reruns).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r122_test.lua
+
+## Round 123 (2026-12-06, parity): the bottle's fairy flies (ReleaseFairy), Link holds a gift up, the boss heart container's receipt, the victory heals over frames, the fortune teller's refill played
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r123/` (the r122 kit with r123 paths, checkpoints and the harness
+store copied; new `harness/tok123.lua`: FAIRY123_<n> (the item key once, then up to n frames, cap 3000, logging the
+released fairy / health / filler / sounds; FCHASE=1 walks Link toward the fairy once it can be touched, one d-pad
+frame at a time; ends when it was absorbed and the filler is empty; logs when it gives up), W123_<n> / R123_<n> (no
+input / R once, then up to n frames, cap 3000, A on a waiting text, logging health / capacity / fillers / receipt /
+pose row / refill / sounds -- the sound log picked by frame, it keeps only 64), ENT123 / SPR123 (the entrances into
+given rooms, the rooms holding given sprite types, with their outdoor doors), TB123 / ST123 (state prints),
+SHOT123_<name>; `t.sh` / `realo.sh` load tok123; `real123.sh` (re-import, then the real-app plays);
+`py123/` (movscan / litref / litdec: immediate and literal site scans; bottles / ckindex: the checkpoints' bottles,
+health, rupees, places in `out/ckindex123.txt`; romscan: the ROM scan below), `doc/entry123.md` this entry).
+**cacheVersion 108 -> 109** (new import data): the harness store re-imported (REIMPORT=1) and the real app
+re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 123.1 **Port: the fairy let out of a bottle (new `Fairy123.lua`, EXTRA `fairy123`).** The bottle item
+  (0x080A2CE0, its jump table at the literal of 0x080A2D50, the fairy's entry picked by `cmp r1, #6` 0x080A2D48)
+  calls ReleaseFairy (bl 0x080A2EC0 -> 0x080CFD60) and empties the bottle (`movs r0, #2` 0x080A2ED6) only when
+  that returns a slot -- no health test. ReleaseFairy spawns sprite `movs r0, #type` (0x080CFD62) at Link + `adds
+  #dx` (0x080CFD96) / `adds #dy` (0x080CFDB2) on his floor, target B 0, and +0x10E2 = `movs r1, #n` (0x080CFDD4):
+  a timer the sprite timers count (0x080C1F00, only unpaused) and the fairy's state 0 tests first (0x080CFA3A):
+  while it runs the fairy can be neither touched nor netted; then a touch absorbs it (0x080CF418: the
+  absorbable's hearts into the filler) and until then it flies (Fairy_HandleMovement) round a random point of
+  Link's quarter; no sound, no lifetime. All read at import (the timer field's literal checked equal at the three
+  sites, the jump table's entry before the call). **Found**: the port healed 7 hearts at once (Cape.drink). Now
+  a drop of that type with the timer as its pickup delay and no lifetime; Fairy94 flies it, Drops / Fill121
+  absorb it. Played (harness and real app, real input): ck_r106_pyrb2 (the pyramid, hp 68 / 104, a fairy in
+  bottle 1), MENU6, FAIRY123: the fairy at Link + (8, 16), z 8..24, untouchable 96 frames; standing still it
+  wanders off (frames 98..500, never back to Link: `out/f123a.log`); FCHASE=1: caught at loop frame 215, sound
+  0x70, filler 56 -> 68 .. 104, a step of 8 every 10 frames with 0x6F (`out/f123b.log`,
+  `shots/r123_fairy12320.png`; real app 1280 x 720: caught at frame 214, `real/shots/real123fairy_fairy12320_win.png`,
+  `real123fairy_OT123_after_win.png`).
+- [x] 123.2 **Fix: Link holds a gift up (new `Pose123.lua`, EXTRA `pose123`).** Link_ReceiveItem (0x080A1588)
+  sets the pose byte +0x175F (literal of 0x080A160E) = `movs r1, #1` (0x080A1612), = `movs r0, #2` (0x080A1620)
+  for item `cmp r5, #n` (0x080A161C, the crystal), only for receipt method 0 (`cmp r0, #0` 0x080A15C8, a
+  person's gift) and 3 (`cmp r0, #3` 0x080A15CC, a falling prize) -- not a chest (1) nor a floor item (2); the
+  receipt ancilla clears it at its end (0x081184F2 / `adds r3, #2` 0x081184F8), after the message. LinkOam_Main
+  (literal of 0x080A4280) then draws row `movs r5, #n2` (0x080A4290) for 2 (`cmp r1, #2` 0x080A4292), else row
+  `movs r5, #n1` (0x080A4298), step 0 -- the rows go straight into the pose table (0x080A46DC), the same rows
+  Weapon.lua indexes. **Found**: the port drew Link in his walking / standing pose while he held a gift. Now
+  while a person's gift is held (Gift121's receipt) or a prize / gift is up (holdItem) Link's pose is that row; a
+  chest's receipt keeps his own pose. The Master Sword's pull poses (Grove) and the bird's pose keep theirs. Played (real
+  app, real input): ck_r116_kidshovel, Hu12, R: the kid's texts, the shovel (0x13) held 96 frames with pose row 0x1D,
+  the one-handed hold with the shovel over Link's head (`real/shots/real123kid_r12340_win.png`, `real123kid_r12390_win.png`);
+  harness: the same row for the 0x26 receipt of the first r123 build (`shots/h123b_w1231_zoom.png`).
+  Noted: Bird34's carried pose is row 0x23 ("SNES 0x1D + 6"); the GBA's LinkOam draws pose_for_item 1 as row
+  0x1D directly (the bird sets +0x175F = 1 at 0x08122B54) -- not changed this round.
+- [x] 123.3 **Fix: the boss's heart container (new `Heal123.lua`, EXTRA `heal123`).** Sprite 0xEA's routine (the
+  sprite table entry): with +0xF62 not 0 (`cmp r4, #0` 0x080F2912; the boss spawner 0x080CE8D4 sets it with `movs
+  r1, #n` 0x080CE91E) the method byte (literal of 0x080F2916) = `movs r0, #2` (0x080F291A), Link_ReceiveItem(`movs
+  r0, #n` 0x080F291E) and the room's boss bit; method 2: no pose, the chest's receipt timer (Gift121). At the
+  receipt's end that item (`cmp r0, #n` 0x08118586): capacity (literal of 0x08118592) not `cmp r0, #max`
+  (0x08118596) -> += `adds r0, #n` (0x0811859A), the hearts filler (capacity + `adds r1, #6` 0x0811859E) += `adds
+  r0, #n` (0x081185A2) -- one heart --, sound `movs r0, #id` (0x081185DA); at the cap nothing. (+0xF62 = 0: method
+  0 and item `movs r0, #n` 0x080F2976, filled to the capacity at its end `cmp r1, #n` 0x0811857C: read, checked, no
+  port sprite takes it.) The item has no receipt message in the import's table, so none opens. **Found**: the
+  port gave capacity + 8 and full health at once (Palace.takeHeart). Now the receipt (drawn with sprite 0xEA's own
+  picture over Link, rising as the port's chest receipt -- OURS), then capacity + 8 and one heart counted by the
+  HUD. Played (harness, real input, HPFLOOR 16): ck_r65_ttblind, GFCE x3 (Blind beaten), GTAEA: receipt 0x3E t 55
+  .. 1, then hp 16 / 80, filler 8, sound 0x6F, 16 -> 24 (`out/h123d.log`, `shots/h123d_w12340.png`; new
+  checkpoint ck_r123_blinddown, which does not keep the container -- a dynamic sprite); real app: the same
+  (`real/shots/real123heart_w12340_win.png`, `real123heart_w12370_win.png`). Earlier build (0x26 path,
+  held, full refill) in `out/h123b.log`.
+- [x] 123.4 **Fix: the victory heals over frames (Heal123).** The both-refill routine 0x0806AE18 (Hud_RefillMagic
+  and Hud_RefillHealth each frame with the game held; done -> Link faces `movs r0, #2` 0x0806AE62) is an entry of
+  module 0x15's table (literal of 0x0806C1AA: after the warp, the landing and its texts) and entry 0 of module
+  0x13's (literal of 0x0806C09A: a pendant's victory). (r122 called it the menu's.) **Found**: the port filled
+  health at once in Agahnim.exitFromBoss and nothing after a pendant. Now after Agahnim the held refill (Refill122
+  "both") once Link has landed on the pyramid and Ambient114's texts are closed; after a pendant's message the held
+  refill, then the prize's own end (out of the palace); Link faces down after. Played (harness, real input):
+  ck_r45_tower_20, agfight45 (AGMAX 30000: Agahnim down at frame 10472, 6 returned balls), the pyramid, the
+  telepathy text (A), then hp 16 -> 48 a step of 8 every 10 frames (0x6F), magic 100 -> 128 one a frame (0x26 every
+  4th), the filler set to 0xA0 each frame as the cartridge, 40 frames held (`out/a123d.log`,
+  `shots/a123d_w12320.png`; real app: Agahnim down at frame 7068, the same heal, `real/shots/real123aga_w12320_win.png`). The pendant heal: test only (no checkpoint before a pendant this round).
+- [x] 123.5 **Played: the fortune teller's refill (no port change).** SPR123 found the refill people: the old man
+  0xAD (rooms 0xE4 / 0xF0), the storytellers 0x28 (0x10E, 0x112, 0x114, 0x11A; entrances 105 / 106 / 88 / 90 / 92 /
+  98 / 104), the fortune teller 0x31 (room 0x122, entrances 101 LW / 102 DW). ck_r64_dw_58 (Village of Outcasts,
+  hp 24 / 72, 203 rupees), E102 (new ck_r123_fortune, hp 16 after the walk), Hu80, R: his texts (yes), the price
+  (204 -> 174 counted down with 0x73), the filler 160: 16 -> 72, a step every 10 frames with 0x6F (`out/ft123b.log`;
+  real app the same, `real/shots/real123fortune_r12345_win.png`, `real123fortune_r12380_win.png`). The paid rest: the planner finds no overworld path from the south Dark World
+  checkpoints to any storyteller door (`out/s123c_*.log`).
+- [ ] 123.6 **Not played: a red / blue potion, the bee shop's bottle purchase and the golden bee greeting.** No
+  checkpoint holds a red / blue potion; the bottle checkpoints have at most 120 rupees (the witch's red potion is
+  120 but the nearest, ck_r103_dwp2 in Kakariko, has 117; the Dark World's is 150). The walk from ck_r103_dwp2 to
+  the witch (E76) stopped at 2808,1568 (area 0x1D, `out/pw123a.log`; ck_r123_witchin, outdoors). The potion
+  paths are Refill122's played routines (r122: green potion played) and its tests. The golden bee greeting needs a
+  golden bee already in a bottle (none in any checkpoint); the bee shop stays out of the planners' reach from the
+  bottle checkpoints (r122).
+- [x] 123.7 **Sweep.** Done at once before, now over frames / as the cartridge: the bottle's fairy (123.1), the
+  heart container (123.3), Agahnim's heal and the pendant's (123.4). Still at once (known): the fourth piece of
+  heart (Gear.lua: capacity + 8, full health; the cartridge gives receipt 0x26 after the piece's -- 0x0811852C --
+  whose end fills to the capacity through the filler), the crystal maiden's victory (module 0x16 runs the same
+  heal at entry 0 of the table at the literal of 0x0806C208 -- not wired), the potion's start (the cartridge also
+  sets +0xA54 = 7 at the drink). Literal tables: none new.
+
+Aids: HPFLOOR 16 (the harness default: Blind 112, Agahnim 104, the fortune teller's walk 24); the planner walks (G /
+E, real input); the fight bots (GFCE, agfight45, real input); FCHASE (real d-pad input toward the fairy); no cheats,
+no dev aids. EVALs only read state.
+
+Tests: new `zelda_alttp_r123_test` (EXTRA order, install guards, no number tables, cacheVersion >= 109, refusal on
+an empty ROM; on made-up numbers: Fairy123's release (spot / timer / no lifetime / not outside play) and the bottle
+(full health too, emptied, kept without a slot, disabled), Pose123's rows (gift / big item / chest / held prize /
+pull poses / install / disabled), Heal123's heart end (capacity / filler / cap), take (at-once undone, receipt
+timer, no pose), the update (receipt over, victory end + facing, Agahnim waiting for texts); with the ROM: the
+import's own checks and relations only). Anchored test edits: zelda_alttp_palace (the heart
+container's capacity now comes after its receipt) and zelda_alttp_r26b (the pendant lands after the container's
+receipt): each waits, capped, closing a text if one opens. ROM scan of the new modules / test (`py123/romscan.py`): no strings, only
+incidental small-value windows (as r114-r122). All 133 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests123.txt`: palace / r26b failed first, then the edits; `out/alltests123b.txt` the reruns).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r123_test.lua
+
+## Round 124 (2026-12-06, parity): the fourth piece's heart container receipt, the crystal maiden's heal, the potion's countdown, Link under the bird, the receipt's rise
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r124/` (the r123 kit with r124 paths and its checkpoints; new
+`harness/tok124.lua`: W124_<n> / R124_<n> / D124_<n> (no input / R / the item key once, then up to n frames, cap 4000,
+A on a waiting text, logging health / capacity / fillers / receipt item, x, y, timer, speed / pieces / pose row /
+refill / maiden state / heart picture / bird; WSHOT* and RSHOTS shots), ST124, CH124 (the room's chests), OC124_<i>
+(the planner opens one chest), PIT124 (outdoor pits near a spot), GO124 (the overworld planner to near a spot, 6
+legs, logs when it gives up), ENT124 (every entrance into given rooms), OFF124 (Heal124 off, for a comparison shot);
+`real124.sh` (re-import, then the real-app plays); `py123/pieces.py` (the pieces byte of every checkpoint:
+`out/pieces124.txt`); `doc/entry124.md` this entry).
+**cacheVersion 109 -> 110** (new import data): the harness store re-imported (REIMPORT=1) and the real app
+re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 124.1 **Port: the fourth piece of heart (new `Piece124.lua`, EXTRA `piece124`).** Link_ReceiveItem's start
+  counts the pieces (0x080ACBE4 `cmp r7, #0x17`, +1 and `movs r1, #3`). The piece's message is not the item's own:
+  the table at the literal of 0x081187A6 indexed by the count (0x0811879C / the literal of 0x081187A0), 0xFFFF =
+  none (the fourth). The receipt's end (0x0811851E, the count at the literal of 0x08118522 is 0) clears the method
+  byte (0x08118510) and calls Link_ReceiveItem(`movs r0, #n` 0x0811852A): the heart container 0x26, method 0 (held up,
+  Gift121's short timer, the item-get sound `movs r1, #n` 0x080ACE82), then its message. Its end (`cmp r1, #n`
+  0x0811857C): capacity (literal of 0x081185C2) not `cmp r0, #max` (0x081185C6) -> += `adds r0, #n` (0x081185CA), the
+  hearts filler (literal of 0x081185D2) += capacity - health (literal of 0x081185B6), sound 0x081185DA: the HUD
+  fills up to the capacity. **Found**: Gear.lua gave capacity + 8 and full health at once and every piece showed
+  the item's own message. Now the count's message, no message for the fourth, the second receipt (drawn with
+  sprite 0xEA's picture, OURS as Heal123), then the capacity and the filler; outside a room (the port runs
+  receipts only in rooms) the container's end at once (OURS). Test only: no checkpoint holds a
+  single piece (`out/pieces124.txt`: 0 in all 1098), and the four nearest chest pieces were not reached in play
+  (below).
+- [x] 124.2 **Fix: the receipt's rise (Piece124).** Chest and floor receipts (methods 1 / 2, 0x081186A4): while the
+  timer is above `cmp r0, #0x17` (0x08118812) the y speed goes down to `cmp r0, #0xF7` + 1 (0x08118824) and the
+  item moves (bl 0x0811882C); at 0x17 and below it stands still. **Found**: Escape.lua's receipt kept moving at
+  -8 for the last 24 frames (12 px too high). Now it stops.
+- [x] 124.3 **Fix: a floor item's spot (Piece124).** AncillaAdd_ItemReceipt, not a chest: y = Link's y + 0xFFF2
+  (literal of 0x080ACF10) for method 0, else 0xFF00 | the byte of the table at the literal of 0x080ACF1C [item];
+  method 2 (`cmp r7, #2` 0x080ACEF0) adds `movs r0, #0xF8` (0x080ACEF4); x = Link's x + the byte of the table at the
+  literal of 0x080ACF46 [item] when the method is not 0. Heal123's heart container (method 2) now starts there (the
+  same spot as before for that item: x + 0, y - 12). Played (harness and real app, real input, HPFLOOR 16):
+  ck_r65_ttblind, GFCE x3 (Blind), GTAEA: receipt 0x3E at (419, 302) t 55, rising to y 288 at t 24, still to t 1
+  (14 px; the cartridge's 14.25), then 16 / 80 counted up (`out/m124a.log`; `real/out/real_r103_maiden.log`).
+  Method 0 (a person's gift: x + 10, or + 6 for a wide item, y - 14) is left as Gift121's spot (OURS): the port
+  draws the menu icon, not the receipt's 8 / 16 px picture.
+- [x] 124.4 **Fix: the crystal maiden's victory heal (new `Heal124.lua`, EXTRA `heal124`).**
+  PrepareDungeonExitFromBossFight: a palace above `cmp r2, #2` (0x0807591C) -> module `movs r0, #0x16`
+  (0x08075932), else 0x13 (0x08075948), at the literal of 0x08075944; module 0x16's table (literal of 0x0806C1E6)
+  starts with the both-refill routine 0x0806AE18. **Found**: the port left the palace at once after the maiden's
+  last text; and Heal123's pendant heal also caught a crystal's receipt text (it wraps Ending27's takePrize; now
+  guarded by `not game.crystal27`, one anchored line). Now the held refill (Refill122 "both"), Link faces down,
+  then the exit. Played (harness and real app): the same run as 124.3, then GTAEB: the crystal, the maiden's
+  texts (A), then hp 24 -> 80 a step of 8 every 10 frames (0x6F), magic 12 -> 128, Link faces down (2) and leaves
+  to the village (`out/m124a.log`; real app `real/shots/real124maiden_w1242360_win.png`: the heal at the maiden).
+- [x] 124.5 **Port: the potion's heart countdown at the drink (Heal124).** The red / green / blue cases of the
+  bottle routine set +0xA54 (literals of 0x080A2DC8 / 0x080A2E28 / 0x080A2E8E) = `movs r0, #n` (0x080A2DCC /
+  0x080A2E2C / 0x080A2E92, one value, equal to a heart step's start). It only matters while the HUD's heart
+  picture runs: that step restarts at n; Refill122's picture and Fill121's gap move together. Test only.
+- [x] 124.6 **Fix: Link under the bird (Heal124).** The bird sets +0x175F = `movs r1, #1` (0x08122B54 / 0x08122B58),
+  LinkOam draws Pose123's row1 (0x080A4298) at step 0. **Found**: Bird34 drew row 0x23 (its "SNES 0x1D + 6" note
+  was wrong; the GBA's rows are not shifted). Played (harness and real app, real input): ck_r103_dwp2, MENU15 (the
+  flute), D124: the bird takes Link with one arm up holding its feet (`shots/b124_zoom175.png`; the old row,
+  OFF124: Link facing front, no arm up, `shots/b124off_zoom175.png`; real app 1280 x 720
+  `real/shots/real124bird_d124175_win.png`).
+- [ ] 124.7 **Not played: the four pieces, the potions, the paid rest, the old man, the bee shop.** No checkpoint
+  holds a piece of heart. The chest pieces near checkpoints: Kakariko Well's top chest (room 0x2F chest 1, reached
+  only by the drop at 96,1744; GO124 from ck_r103_dwp2 was blocked by a soldier on the stairs, then the planner's
+  northern route fell into another hole, `out/w124e.log` / `w124f.log`), the Mire shed (no overworld path from
+  ck_r79_c01mir, `out/pc124a.log`), Aginah's cave (ck_r79_c01lw stands on the desert palace's walled plaza,
+  `out/ag124a.log`); Bonk Rock cave and Mimic cave need longer walks. Red / blue potion: ck_r67_t_witch has 105 of
+  the 120 needed. The rest as r123.
+
+Aids: HPFLOOR 16 (the harness default); the planner walks (E / GO124, real input); the fight bot (GFCE); no
+cheats, no dev aids. EVALs only read state.
+
+Tests: new `zelda_alttp_r124_test` (EXTRA order, install guards, no number tables, Heal123's crystal guard,
+cacheVersion >= 110, refusal on an empty ROM; on made-up numbers: Piece124's spot per method, the container's end
+(capacity / filler / cap), the count's messages, the install: the fourth piece's at-once capacity undone, the
+rise held below the timer floor, the second receipt held with its own timer, its end; Heal124's drink countdown,
+the bird's row, the maiden's held refill once / disabled; with the ROM: the import's own checks and relations
+only). ROM scan of the new modules / test (`py123/romscan.py`, `out/romscan124.txt`): no strings, only incidental
+small-value windows (as r114-r123). Anchored test edit: zelda_alttp_r26a (four pieces: waits, capped, closing a
+text, for the container and the filler). All 134 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests124.txt`: r26a failed first, then the edit; `out/alltests124b.txt` the reruns).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r124_test.lua
+
+## Round 125 (2026-12-06, parity): the red potion bought and drunk, the old man's refill, the bee shop's bottled fairy, a person's gift held where the cartridge holds it, the bottled gifts drawn
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r125/` (the r124 kit with r125 paths and its checkpoints, the harness
+store copied; new `harness/tok125.lua`: FARM125_<rup>,<r>,<n> (real input: the nearest bush within r px that the planner
+reaches, walk under it, face up, sword, walk over a drop; until the rupees reach rup, cap n bushes (at most 120), logs
+when it gives up or runs out of bushes), FRESET125 (forget the tried bushes after an area reload), ST125 (state line),
+LIST125 (the room's sprites), Q125 (Carry's query offsets), DBG125 (the bottled wares' receipts, the bottle lists, the
+inventory), RSPR125 (the sprite types of given rooms), SHOT125_<name>; `t.sh` / `realo.sh` load tok125;
+`py125/td125.py` (a Thumb disassembly of the ROM, prints only), `doc/entry125.md` this entry).
+**cacheVersion 110 -> 111** (new import data): the harness store re-imported (REIMPORT=1) and the real app re-imported
+(`real/reimport.sh`) twice (the second after the GBA receipts were added); a user's cache re-imports on its own.
+
+- [x] 125.1 **Played: the red potion bought at the witch's shop and drunk (no port change).** ck_r67_t_witch (outside
+  the potion shop, 105 rupees, an empty bottle, hp 72 / 80): FARM125_120,500,60 six times with G3280,1420 between
+  (the bushes grow back with the area): 52 bushes tried, 46 cut, 105 -> 120 rupees (`out/f125c.log`), then
+  G3272,1390 (new ck_r125_witchrich, 120 rupees) and E76 (new ck_r125_inwitch, room 0x109, hp 16 / 80 after the
+  bushes' enemies). LIST125: the assistant at 160,432, the cauldrons at 72 / 120 / 168,360 (red / blue / green).
+  GO109,72,384 Hu6, R at the red cauldron: 120 -> 0 rupees, the potion (0x2E) held 95 frames with pose row 0x1D,
+  then "the Medicine of Life" (new ck_r125_redpotion, bottle value 3); MENU6, D124: the refill held 80 frames, hp
+  16 -> 80 a step of 8 every 10 frames, each with 0x6F, the hearts filler held at 160 (Hud_RefillHealth) and cleared
+  at full, the bottle back to 2 (harness `out/p125b.log`, `shots/h125r_buy71.png`, `h125r_d12430.png`; real app 1280 x
+  720 the same, `real/shots/real125r_d12440_win.png`).
+- [x] 125.2 **Played: the old man's refill at home (no port change).** ck_r72_t_dm (Death Mountain, hp 72 / 88), E48
+  (room 0xE4, the old man at 96,352, hp 64 after the walk; new ck_r125_oldman), GOE4,100,376 Hu9, R facing him (the
+  query point must fall inside his box: Link's y 366 + 3): his message, then the hearts filler 160: 64 -> 88 a step of
+  8 every 10 frames with 0x6F, cleared at full (`out/o125d.log`; real app `real/shots/real125o_r1242_win.png` the
+  message, `real125o_r12416_win.png` the hearts filling).
+- [x] 125.3 **Fix: the bee shop's bottled fairy (Gift125).** ck_r103_frog (south of the Village of Outcasts, 116
+  rupees, an empty bottle): G632,2220 (new ck_r125_village; the planner finds this path from r103_frog), Hu40 into
+  room 0x128 (new ck_r125_beeshop): the bee (0xD) at 324,391, the golden bee's talk ware (0x10) at 376,391, the fairy
+  (0x11) at 428,391. GO128,428,412 Hu20, R: "Thank you very much! That is a fairy." and 116 -> 39 rupees -- **but the
+  bottle stayed empty**. **Found**: the ware's receipt is 0x51 (kPotionList's fourth entry on the GBA), past the
+  SNES's 76; the GBA's give tables (kMemoryLocationToGiveItemTo 0x16E344 / kValueToGiveItemTo 0x16E4A4) hold 88
+  entries (the address table ends where the value table starts) and Gear.lua reads 76, so Gear's getItem dropped it.
+  Now a receipt past 76 whose value byte (read at import) is negative -- a routine's, as the bottles' -- goes to
+  Gear.giveBottled (kBottleList / kPotionList from the import): the fairy in the first empty bottle (value 6).
+  Played again (harness and real app): bottle 6 after the purchase; W124 (the thanks closed), Hd16, MENU6,
+  FAIRY123 FCHASE=1: the fairy released, untouchable 96 frames, caught, hp 16 -> 72 a step of 8 every 10 frames
+  (`out/b125f.log`, `out/b125h.log`; real app `real/shots/real125b_r1241_win.png` (the thanks, the ware gone),
+  `real125b_bought_win.png`, `real125b_healed_win.png`). The golden bee (ware 0x12, receipt 0x50) keeps Shop122's
+  own path (0x50 is in neither list).
+- [x] 125.4 **Fix: a person's gift's spot from the cartridge (new `Gift125.lua`, EXTRA `gift125`).**
+  AncillaAdd_ItemReceipt's path that is not a chest's (0x080ACE88..0x080ACF68) works on scratch words in Link's block
+  that 0x080ABA78 copies into the receipt's y / x (called at 0x080ACF6E): x offset (the literal of 0x080ACE8A, +0x964)
+  = `movs r0, #n` 0x080ACE90; when the item's byte in the picture-size table (the literal of 0x080ACEA6) is not 0 it
+  is `movs r0, #n` 0x080ACED0, or `movs r4, #0` 0x080ACE8E for the item of `cmp r7, #i` 0x080ACEB2; y offset = the
+  literal of 0x080ACF10; a method that is not 0 replaces both from its tables (Piece124); then + Link's x / y. The
+  draw (0x081189A4) reads the same table (the literal of 0x08118A28, checked equal): `cmp r4, #n` 0x08118A52 -> one 16
+  x 16 OBJ, else a second 8 px OBJ 8 lines below (`adds r1, #8` 0x08118968). The palette table after it (the literal
+  of 0x081189D2) is checked at the size table + 88. So the two offsets put an 8 px and a 16 px picture's centre at the
+  same spot right of Link's x (over his raised hand, pose row 0x1D). **Found**: Gift121 held the gift at Link's x,
+  12 px above (a guess; r124 left method 0 out). Now Gift121.hold and Piece124's second receipt take the spot from
+  the import (y 14 px above); OURS: the port's 16 px menu icon is drawn 4 px left for an 8 px picture.
+  **Found too**: the bottled gifts (the cauldrons' potions; any receipt without a menu slot of its own) were not
+  drawn at all while held: now the bottle slots' menu words (Menu's bottleTab) at the value Gear.giveBottled stores.
+  Played (harness and real app, real input): ck_r125_inwitch, GO109,72,384 Hu6 R124: the red potion held at (81,
+  364) with Link at (75, 378), the bottle drawn over his raised hand (`shots/h125g_r12440_zoom.png`,
+  `real/shots/real125g_r12440_zoom.png`; before the fix nothing was drawn: `real/shots/real125r_r12440_zoom.png`).
+- [ ] 125.5 **Not played: the paid rest, the golden bee greeting.** The storytellers' doors (SPR123: rooms 0x10E
+  / 0x112 / 0x114 / 0x11A; entrances 105 / 106 / 88 / 90 / 92 / 98 / 104): from ck_r103_pyr2 the planner walks into
+  the pyramid's hole (room 0) on any northern route; ck_r67_t_dw2 is on the Ice Palace's island; ck_r53_dw_pegs2 is
+  closed in by pegs; from ck_r53_dw_in (full health) E105 stops short of the door. The golden bee greeting needs a
+  golden bee already in a bottle (the netted one in room 0x120, entrances 86 / 132 in the Light World's south-east;
+  no checkpoint near). Both stay covered by r122's tests.
+- [ ] 125.6 **The Palace of the Four Sword: scoped, not ported.** Its door keeper (0xF5, room 0x88, with six 0xCA)
+  lets Link in only with the Four Swords save flags (0x020023EC / 0x03000008, progress.fsCleared in the port, never
+  set: the link with the Four Swords save is not ported), so the palace is unreachable in a normal game. RSPR125 over
+  its known rooms: 0xE9 (0x0F, 0x08, 0x0A, two 0x93, five 0xF8: the shield eater), 0x78 (0x40, 0xA5 / 0xA6 / 0xA7,
+  0x91), 0xBD (0x1E, 0x5B, 0x23, 0x24), 0xFC (six 0x6F, 0x26), and the boss refights 0x69 (0x92), 0xAD (0x88), 0xCD
+  (0x8C / 0x8D), 0xDD (0x5D / 0x66 / 0x67), 0xEC (0xCE) -- all known types but 0xF8. What it would take: the entry
+  (a way to set the flags, e.g. an option), sprite 0xF8 (main 0x08113F80, release 0x08113EA4: the shield taken and
+  kept at +0x1002, 0x020023F1 for shield 3) and shop 1's alternate set (8 / 0xF / 0xE: the Mirror Shield bought
+  back), the refights' harder variants (their own HP / speed tables in those rooms), the palace's own rooms past
+  these and its final room. Not small: left.
+- [ ] 125.7 **The fourth piece of heart: left** (no checkpoint holds a piece; r124's routes unchanged).
+
+Aids: HPFLOOR 16 (the harness default: absorbed 60 while farming bushes near the witch's hut, 0 elsewhere); the planner
+walks (G / E / GO, real input); FARM125 (real input for every walk, swing and pick-up); FCHASE (real d-pad input
+toward the fairy); no cheats, no dev aids. EVALs only read state (DBG125 / RSPR125 / Q125 print research data in the
+scratch logs only).
+
+Tests: new `zelda_alttp_r125_test` (EXTRA order, install guard, no number tables, cacheVersion >= 111, refusal on an
+empty ROM; on made-up numbers: the spot (narrow / wide / the compared item), the draw shift, the install (once,
+Gift121.hold / Piece124's container placed, the draw shifted, a chest's receipt untouched, a GBA receipt with a
+routine's value bottled, a positive one and an SNES one not, disabled, no import); with the ROM: the import's own
+checks and relations only -- the same y default as Piece124's, tables longer than 76, a wide picture further left,
+both widths sharing their centre, some GBA receipts with a routine's value). ROM scan of the new module / test
+(`py123/romscan.py`, `out/romscan125.txt`): one incidental string ("number", Lua's type name), only incidental
+small-value windows (as r114-r124). All 135 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests125.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r125_test.lua
+
+## Round 126 (2026-12-06, parity): a bought ware held up through the thanks text, the HUD's rupees counted, the paid rest played
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r126/` (the r125 kit with r126 paths and its checkpoints, the harness
+store re-imported; new `harness/tok126.lua`: W126_<n> / R126_<n> (no input / R once, then up to n frames, cap 4000, A on a
+waiting text after TEXTHOLD frames, logging the rupee goal / shown count / the HUD's three digits as drawn, the receipt,
+the pose row, the text, sounds; WSHOT..WSHOT4), WALK126_<x>,<y>,<n> (real d-pad toward a spot, cap n <= 1500, logs when
+stuck or at the cap), ST126, DMD126 (the wares' picture entries, research print), SHOT126_<name>; `t.sh` / `realo.sh`
+load tok126; `real126.sh` (re-import, then the real-app plays); `doc/entry126.md` this entry).
+**cacheVersion 111 -> 112** (new import data): the harness store re-imported (REIMPORT=1) and the real app re-imported
+(`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 126.1 **Fix: a bought ware is held up (new `Shop126.lua`, EXTRA `shop126`).** Every ware ends in
+  ShopKeeper_GiveItem (0x0810EF44; callers: the wares, the bottle ware, the golden bee, the bomb shop): the method
+  byte (the literal of 0x0810EF50, +0x1776) = `movs r0, #n` 0x0810EF54 (0: a person's -- held up, Pose123's row),
+  Link_ReceiveItem (bl 0x0810EF5A), the thanks message through 0x080C9564 (bl 0x0810EF78, opened that frame), then
+  ShopKeeper_RapidTerminateReceiveItem (bl 0x0810EF7C -> 0x080B0214): every ancilla slot (`movs r1, #4` 0x080B0216
+  ..0) of type `cmp r0, #0x22` (0x080B0224) gets its timer (the literal pair of 0x080B0218 / 0x080B021A = +0x1844,
+  Gift121's field) = `movs r3, #n` 0x080B021E. The receipt's count (`subs r0, #1` 0x08118468) runs only while the
+  game runs (the message stops the ancillae): `cmp r0, #0` 0x08118470 -> its end without a message, `cmp r0, #1`
+  0x08118474 -> the item's message. So the ware is held over Link's raised hand for the whole thanks text and goes,
+  without its own message, on the first frame after the text closes. **Found**: the port's shop (Shop.lua / Shop122)
+  opened the thanks text with Link in his normal pose and nothing held. Now Gift121's hold (Gift125's spot, Pose123's
+  row) with the import's terminate timer, ended when it reaches 0. OURS: a ware without a menu icon (shields, the
+  heart, the arrows / bombs refills) is drawn with its own shop picture (the clerk's kShopKeeper_ItemWithPrice_Dmd
+  entries above the price row, less the shadow) in the receipt's 16-line cell. Played (harness and real app 1280 x
+  720, real input): ck_r125_beeshop, GO128,324,412 Hu20, R126: the bee (0x0E) held over the raised hand, pose row 0x1D,
+  the thanks text, the receipt gone one frame after it closed, bottle 1 = 7 (`out/s126a.log`,
+  `shots/h126a_r12615_x3.png` / `h126a_r12675_x3.png`; `real/shots/real126bee_r12615_win.png`); new ck_r126_kakshop
+  (from ck_r79_c09kak, E70: Kakariko's shop, room 0x11F, 34 rupees, hp 16 / 96), GO11F,376,412 Hu20, R126: the heart
+  (0x42) held in the raised hand through "You can recover one heart." (`out/s126t.log`, `shots/h126g_r12615_zoom.png`;
+  real app `real/shots/real126heart2_r12615_win.png`).
+  **Found too** (the same routine's other paths): the bombs / arrows wares and the Dark World bomb shop's bag (Sprite_B5,
+  whose bag also ends in ShopKeeper_GiveItem: `movs r1, #item` 0x080DE9B8, bl 0x080DE9BA) added their count at once;
+  Link_ReceiveItem puts them in the bomb / arrow fillers (Receipt52: 0x31 +10, 0x44 stores 10, 0x28 +3) and the bomb
+  shop first stores its own count there (`movs r0, #n` 0x080DE99C, RomTables "price37"). Now the count is taken back
+  and the receipt goes through G:getItem (the fillers, one a frame). And Link_ReceiveItem's item sound (0x7A, 0x080ACE82,
+  every item but 0x3E / 0x17 / the prizes) now plays for the wares that did not call G:getItem (shields, the heart).
+  Played (harness and real app): ck_r103_inshop2 (the bomb shop, room 0x11C, 120 rupees, 6 bombs), WALK126_120,396 Hu2,
+  R126: the bag held over the raised hand through "Thank you very much. So very much.", sound 0x7A, the bomb filler 30
+  held under the text, then 6 -> 10 one a frame and 120 -> 20 counted over 100 frames (`out/s126z2.log`,
+  `shots/h126k_r12615_x3.png` / `h126k_r12655_x3.png`; `real/shots/real126bomb_r12615_win.png` /
+  `real126bomb_r12655_win.png` (106 shown, 10 bombs)).
+- [x] 126.2 **Fix: the HUD's rupees count toward the total (new `Rupee126.lua`, EXTRA `rupee126`).** Hud_RefillLogic
+  (0x080A7228, called by 0x080AA6D8 from the play modules) keeps a goal (the literal of 0x080A7284, the port's
+  stats.rupees) and a shown count (the literal of 0x080A7280): one step a frame toward the goal (`adds r0, r1, #1`
+  0x080A72AC with the cap of the literal of 0x080A72B2, `subs r0, r1, #1` 0x080A72C4), sound `movs r0, #n` 0x080A72EC
+  on every `movs r0, #7` (0x080A72E4) + 1 th counted frame (the delay field, the literals of 0x080A728E / 0x080A72DA).
+  The HUD's digits read the SHOWN count (0x080A7658), the full-purse colour the GOAL (0x080A7660 against the cap at
+  0x080A7664). **Found**: the port drew stats.rupees -- the new total at once; Music34's hudFrame already ran this count,
+  but only for its sound. Now the HUD's rupee digits are that shown count while it runs (the full colour stays on the
+  goal); the step / mask / sound / cap are checked against these sites at import. Played: all of 126.1 / 126.3 (bee
+  116 -> 108 shown 115 .. 108 a frame each after the text, 0x73 on the first and every 8th: `real126bee_r12646_win.png`
+  shows 111; the rest 292 -> 272 over 20 frames, `real126rest_r126145_win.png` shows 283).
+  Hud_RefillLogic's callers (0x080AA6D8's: the play modules' frames, the refills of modules 0x13 / 0x15 / 0x16, two
+  item-menu steps of the table at the literal of 0x080B172A) do not include the message module: the count waits for a
+  text (as Music34's), and so must the bomb / arrow fillers of the same routine (0x080A72F4 / 0x080A7316). **Found**:
+  Receipt52's fillers ran under a text (the bag's bombs filled during the thanks text); now they wait (Rupee126).
+- [x] 126.3 **Played: the paid rest (no port change).** The storytellers' doors (ENT124): 88 (3504,576: from
+  ck_r88_sbdoor E88 enters room 0xF8 instead), 90 (from the pyramid every route falls into the hole), 98 (the Mire),
+  104 (no path from ck_r103_farm1), 105 / 106 (room 0x10E). ck_r53_dw_in (hp 56 / 56, 292 rupees) stands inside a ring
+  of hammer pegs below door 105: E105, Hu4 A (the hammer drives the top peg), Hu80 into room 0x10E (new
+  ck_r126_story105). Link's own bombs (MENU4, A twice, standing on them) take two hearts: hp 40 / 56. WALK126_384,120
+  then WALK126_90,118 up the cave to the storyteller (96,96), Hu2, R126: "How about it?" (Pay Rupees), the story, then
+  292 -> 272 counted down with 0x73 and the hearts filler: 40 -> 56 a step of 8 every 10 frames with 0x6F
+  (`out/s126r.log`; real app the same, `real/shots/real126rest_r12640_win.png`, `real126rest_r126145_win.png`).
+- [ ] 126.4 **Not played: the golden bee greeting.** The bug net is in a few r106 checkpoints (ck_r106_kak2: Kakariko,
+  an empty bottle, 10 rupees); the golden bee's cave (room 0x120, doors 86 / 132 at 3744 / 3664,3136) is out of the
+  planner's reach from there (E86 / waypoints: `out/s126u.log`, `out/s126v.log`). Covered by r122's tests.
+Aids: HPFLOOR 16 (the harness default; absorbed 0 in these plays); the planner walks (E / GO, real input); WALK126
+(real d-pad input); Link's own bombs for the damage before the rest (real input); no cheats, no dev aids. EVALs only
+read state (DMD126 prints research data in the scratch logs only).
+
+Tests: new `zelda_alttp_r126_test` (EXTRA order, install guards, no number tables, cacheVersion >= 112, refusal on an
+empty ROM; on made-up numbers: Shop126's purchase (held with the terminate timer, Gift121's spot, the thanks text only,
+held while the text is open, ended without the item's message after it, a timer of 2 reaching the item's message,
+another receipt left alone, the bombs ware through the fillers, disabled / no import), Rupee126's words (the shown digits, the goal's full colour), the
+shown count rules, the HUD draw wrap; with the ROM: the import's own checks and relations only -- method 0, the
+terminate timer below the person's and below the message compare, Music34's step / mask equal to the cartridge's, a
+three-digit cap). ROM scan of the new modules / test (`py123/romscan.py`, `out/romscan126.txt`): no strings, only
+incidental small-value windows (as r114-r125). Anchored test edit: zelda_alttp_r30 (the bomb
+shop's bag: waits, capped, closing the text, for the filler's first bomb). All 136 zelda_alttp / zelda_input /
+zelda_widescreen tests pass (`out/alltests126b.txt`: r30 failed first, then the edit; rerun alone: 76 checks, 0 failures).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r126_test.lua
+
+## Round 127 (2026-12-07, parity): the receipt's own picture (kReceiveItemGfx), the golden bee caught in play
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r127/` (the r126 kit with r127 paths and its checkpoints, the harness
+store re-imported; new `harness/tok127.lua`: RC127 (the receipt and Receipt127's last picture), GN127_<x>,<y>,<r> (real
+d-pad toward the walkable spot nearest (x, y) that a BFS reaches in a box of +-r px (r <= 400, 400k nodes cap), ledge hops,
+bushes optional (GNNOBUSH), deep water blocked unless GNSWIM, at most GNLEGS legs (default 4, cap 20), GNFOLLOW=1 a plain
+d-pad follower capped 1500 frames / 40 still frames; logs every leg and when it gives up), NET127_<n> (real input: walk
+toward the room's live bee, face it, A with the net selected; cap 2000 frames; logs swings, the catch, or gives up),
+MSHOT127_<name> (the item menu shot), SHOT127_<name>; `t.sh` / `realo.sh` load tok127; `real127.sh` (re-import, then the
+real-app plays); `py127/` (rg127.py: the receipt tables per item, zoom.py: crops; prints / scratch shots only),
+`doc/entry127.md` this entry). **cacheVersion 112 -> 113** (new import data): the harness store re-imported (REIMPORT=1)
+and the real app re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 127.1 **Fix: a receipt is drawn with the cartridge's own picture (new `Receipt127.lua`, EXTRA `receipt127`).**
+  AncillaAdd_ItemReceipt (0x080AC8AC) picks it once: gfx = the item's byte in the table at the literal of 0x080ACC0C
+  (`cmp r4, #0xFF` 0x080ACC1A -> `movs r4, #0` 0x080ACC1E); gfx 0x20 / 0x2D / 0x2E (`cmp r4, #n` 0x080ACC38 / 3C / 40,
+  the shields) first reload Link's shield and Palette_Shield (bl 0x080ACC48 -> 0x08133148: sprite palette 5's last four
+  colours by the shield byte just given); then TransferItemReceiptToBuffer (bl 0x080ACC4E -> 0x0812FBC4): the word at the
+  literal of 0x0812FBC8 [gfx]: sheet = word >> 11 (0x0812FBD0) + `adds r0, #n` (0x0812FBD8) in the sprite sheet table
+  (the literal of 0x0812FBD6, checked = RomMap's), offset = word & the literal of 0x0812FBD2; two tiles (`movs r2, #0x10`
+  words, 0x0812FBEE) from the offset and two from the next 16-tile row (the literals of 0x0812FBE0 / 0x0812FBF4, 0x200
+  apart). The draw (0x081189A4) puts char `movs r4, #0x44` (0x08118A1E) at the receipt's spot, 16 x 16 for Gift125's
+  big size byte, else 8 x 8 and char `movs r3, #0x64` (0x08118A6A, one OBJ row down) 8 lines below, in the palette of
+  the item's signed byte in the table at the literal of 0x081189D2 (Gift125's size table + 88; a SNES sprite palette up
+  to `cmp r3, #7` 0x081189E8). gfx 6 / 0x18 (`cmp r0, #n` 0x080ACC5A / 5E, the swords) also reload Link's sword, and the
+  rupees (`subs r0, #0x34` 0x08118912, `cmp r0, #2` 0x08118918) swap pictures through another loader (0x0812FC24).
+  **Found**: the port drew every receipt with its item-menu icon, and a ware without one (the shields, the heart, the
+  bombs / arrows refills, the bomb shop's bag) with the clerk's own shop picture (Shop126, OURS). Now a ware's receipt
+  (Shop126) and a person's gift (the receipts Gift125 places: method 0, the falling prize, Piece124's container, the
+  bottled gifts) are drawn with this picture from the imported sprite sheets, in the room's / area's sprite palette row
+  (a shield's row 5 with the given shield's colours); the spot is the picture's top left (no menu-icon shift). Left to
+  the old draw: the swords' and rupees' pictures, the palettes past the SNES's eight (a negative byte: the ancilla's
+  own; 9: a GBA-only row, receipts 0x4C-0x4F), and the chests' receipts (their spot is still the port's guess, 127.4).
+  Played (harness and real app 1280 x 720, real input): ck_r126_kakshop, GO11F,376,412 Hu20 R126: the heart (0x42: sheet
+  92, the 8 px picture, palette 1) over the raised hand through the thanks text (`out/h127h.log`,
+  `shots/h127h_r12615_x3.png`; `real/shots/real127heart_r12615_zoom.png`); ck_r103_inshop2, GO11C,120,400 Hu2 R126: the
+  bomb shop's ware (receipt 0x28: sheet 90, 16 px, palette 2) held in place of the bag picture r126 drew
+  (`out/h127k2.log`, `shots/h127k2_r12615_x3.png`, before: r126's `shots/h126k_r12615_x3.png`;
+  `real/shots/real127bomb_r12615_zoom.png`). Not played: a shield (every checkpoint near shop 1, room 0x110 / entrance
+  87, already wears a better shield or lacks the 500 rupees); the shield colours are covered by the test.
+- [x] 127.2 **Played: the golden bee caught (no port change).** Why the planner found no path from ck_r106_kak2:
+  (a) the checkpoint stands on the kid's house door, so the first planned frame walks Link back into room 0x102 and
+  every overworld plan then starts indoors ("from 120 448"); (b) E / G search a 2 px grid over a box padded 1600 x 900
+  (ow52's B.owPad): from Kakariko to door 86 that ran for minutes; (c) waypoints inside trees have no path at all; (d)
+  the land route to doors 86 / 132 is from the south-east (the stairs north of the flute's spot 7, then the corridor
+  between the cliffs at x 3968) -- not from the plateau above the caves (the flute's spot 4, a cliff edge at 3736,3016),
+  and the peninsula west of the corridor ends at water (no flippers): planner gaps, no real blocker. Route (real
+  input): ck_r106_kak2 Hd20 (off the door), MENU15 + the flute (spot 4, then 7; FLY79), up the stairs (Hu90), GN127 /
+  Hu up the corridor (new ck_r127_c1 / ck_r127_c2), GN127 to the door, E86 into room 0x120 at 376,472 (new
+  ck_r127_in120). The golden bee (0xB2 dies, 0x79 with head_dir 1) flies in the entrance corridor (a first try from ck_r127_c2
+  bombed the corridor's north wall -- a bomb wall into the statue room, not the bee's -- and the blast killed the bee).
+  MENU16 (the net), NET127: 28 swings, the bee netted at frame 1634, its message, bottle 1 = 8 (new ck_r127_goldbee;
+  `out/h127v.log`, `out/h127bee.log`, `shots/h127bee_menu_x3.png`: the bee bottle in the menu). The bee stings Link while
+  its aux4 is out: the GBA's bee state (0x080D0148) calls the damage check (bl 0x080D0302 -> 0x080C4F98, gated only by
+  +0x10E2) with no head_dir test, so the port's stings match; HPFLOOR 16 absorbed 80 hp of stings in the chase (aid).
+- [ ] 127.3 **Not played: the bee shop's golden-bee greeting.** With the bee: out of the cave, flute spot 3 (Link's
+  house), GN127 to r106's mirror portal (still at LW 1928,2754: new ck_r127_lhbee / ck_r127_dwbee in DW 0x6B), but west
+  of DW 0x6B / 0x5B the walk ends at the trees (1576,2440 and 1648,2720; new ck_r127_dwfrog): no route to the Village of
+  Outcasts' bee shop (room 0x128, near DW 632,2220) found this round. The greeting stays covered by r122's tests.
+- [ ] 127.4 **Not done: the paid rest at doors 88 / 90 / 98 / 104; the chest receipt's spot.** Door 104 (DW 3488,2032):
+  from ck_r103_farm1 the nearest spot a +-300 px BFS reaches is 2918,2136, 646 px short (the DW east is cut off there);
+  the others as r126. The chest receipt's spot is in AncillaAdd_ItemReceipt's method-1 path: y = the chest's tile row *
+  8 + the BG base + (the byte of the table at the literal of 0x080ACDDA) - 256, x = column * 8 + the base + the byte of
+  the table at the literal of 0x080ACDE6 (0x080ACD82..0x080ACF5E), from the scratch pair +0x1732 / +0x1733; which tile
+  the big chest stores there was not traced, so the port's start (4 px into the chest) and its menu icon stay.
+
+Aids: HPFLOOR 16 (the harness default; absorbed the golden bee's stings, 0 elsewhere); the planner walks (G / GO / E,
+real input); GN127 (real d-pad input along a BFS); the flute's bird (the game's own travel, real input); NET127 (real
+input); no cheats, no dev aids. EVALs only read state (the attribute / walk maps and the gear slots in scratch logs).
+
+Tests: new `zelda_alttp_r127_test` (EXTRA order, install guard, no number tables, cacheVersion >= 113, refusal on an
+empty ROM; on made-up numbers: the picture rule (sheet / offset / width / palette, negative and past-cap palettes, the
+animated rupees, the shields' flag, the swords left out, items past the table), the palette (a copy of the row, the
+given shield's four colours), the install (a ware and a person's gift at the spot's top left, a chest's receipt and a
+picture left out -> the old draw, disabled, no import); with the ROM: the import's own checks and relations only -- one
+entry per receipt (Gift125's count), Gift125's big compare, three shield pictures that are no sword's, every drawn
+picture inside its sheet, most receipts drawn with both widths). ROM scan of the new module / test (`py123/romscan.py`,
+`out/romscan127.txt`): no strings, only incidental small-value windows (as r114-r126). All 137 zelda_alttp / zelda_input
+/ zelda_widescreen tests pass (`out/alltests127.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r127_test.lua
+
+## Round 128 (2026-12-07, parity): the chest receipt's spot and picture, the rupees' turn, the swords' colours
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r128/` (the r127 kit with r128 paths and its checkpoints, the harness
+store re-imported; new `harness/tok128.lua`: RC128 (the receipt: spot, timer, the rupee turn, Chest128's last picture),
+OC128_<i> (the planner walks to chest i with real input, R opens it, then the receipt is watched frame by frame, cap 900
+frames, A on a waiting text; shots at the receipt timers in CSHOT and at the first text frame), SHOT128_<name>; `t.sh` /
+`realo.sh` load tok128; `real128.sh` (re-import, then the real-app plays); `out/ckrooms128.txt` (every checkpoint's room);
+`doc/entry128.md` this entry). **cacheVersion 113 -> 114** (new import data): the harness store re-imported (REIMPORT=1)
+and the real app re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 128.1 **Fix: a chest's receipt at the cartridge's spot, with its own picture (new `Chest128.lua`, EXTRA
+  `chest128`).** AncillaAdd_ItemReceipt (0x080AC8AC) reads the scratch pair +0x1732 / +0x1733 at its start (0x080AC8E0)
+  and for method 1 (`cmp r0, #1` 0x080ACD7E) puts the receipt at y = ((pos & (`movs r0, #0xFC` 0x080ACD9A << 5)) >> 4
+  (0x080ACDA0)) + the room's base y (+0xBAA) + (0xFF00 | the item's byte in the table at the literal of 0x080ACDDA), x =
+  ((pos & `movs r0, #0x7E` 0x080ACDC2) << 2) + the room's base x (+0xBA8, written as (room & 0xF) << 9 at 0x080701DA) +
+  the item's byte in the table at the literal of 0x080ACDE6 (0x080ACF5E): the tile's row * 8 less 2..5 px, its column *
+  8 + 0 / 4 / 5. Traced: the pair is the chest's tile. The small chest stores dung_chest_locations & 0x7FFF (the literal
+  of 0x08083F64, stored at 0x08083F72); the big chest (0x08083C08, called at 0x080846F0 with the same location) stores
+  location + `adds r0, r7, #2` (0x08083C96): one tile right of its left edge; the chest game's chest (0x0808437A) its
+  own top-left tile. **Found**: the port started a chest's receipt at its own guess (the chest's left edge, + 8 for a big
+  chest, 4 px down) and drew the item-menu icon. Now the cartridge's spot and Receipt127's picture (the spot is the
+  picture's top left). Played (harness and real app 1280 x 720, real input): ck_r55_sw_35nw, OC128_1 (Swamp 0x35's chest
+  at 184,128): the big key (0x32: sheet 91, 16 px, palette 4) from 184,124, rising to 110 at t 24, still to t 0, then
+  its text (`out/c128b.log`, `shots/c128s_t30_x4.png`; `real/shots/real128small_t40_win.png`); ck_r50_pod_1a_nook,
+  OC128_1 (0x1A's big chest at 56,248): the Magic Hammer (0x09: 8 px, palette 1) from 68,244 -- (7 + 1) * 8 + 4 --
+  rising to 230 (`out/c128d.log`, `shots/c128b_t30_x4.png`; `real/shots/real128big_t40_win.png`).
+- [x] 128.2 **Fix: the rupees turn (Chest128).** The receipt's frame routine (0x08118898) turns a rupee receipt (`subs
+  r0, #0x34` 0x08118912 / `cmp r0, #2` 0x08118918): its count (+0x1832, started at `movs r4, #9` 0x080ACC98) goes down a
+  frame; below 0 the frame index (+0x1837, `cmp r1, #3` 0x0811893C) steps, the count takes the byte of the table at the
+  literal of 0x08118946 and the picture the byte of the table at the literal of 0x0811894E, loaded by 0x0812FC24 (the
+  word less the literal of 0x0812FC2E in the sheet of the literal of 0x0812FC3A -- checked at import equal to
+  TransferItemReceiptToBuffer's own sheet / offset for those pictures). The ancillae stand still under a text. **Found**:
+  Receipt127 left the rupees to the menu icon. Now the turn, a step a receipt frame (not under a text), any receipt this
+  draw places (chest, ware, gift). Played (harness and real app, real input): ck_r53_hype_gen (Hype Cave, room 0x11E),
+  W376,320 Hu4 BOMBd60 P (the inner wall bombed, as r53), OC128_1: the red rupee (0x36) from 372,62 with pictures 0x24 ->
+  0x25 -> 0x26 -> 0x24 every 10 / 6 / 6 frames (`out/c128j.log`, `shots/c128r_turn3.png`: three frames;
+  `real/shots/real128rup_t44_win.png`, `real128rup_t38_win.png`).
+- [x] 128.3 **Fix: the swords' colours, the negative palette, the undrawn item (Chest128).** gfx 6 / 0x18 (Receipt127's
+  compares) with an item that is not 0 (0x080ACC68) reload Link's sword (bl 0x080ACC6C -> 0x0812F250, into Link's own
+  VRAM, not the receipt's) and Palette_Sword (bl 0x080ACC70 -> 0x081330EC): `movs r4, #3` + 1 colours from the colour
+  blob (the literal of 0x081330FE) at the sword palette table (the literal of 0x081330EE, RomMap's swordPal) [the sword
+  byte just given] to OBJ colour 88 (the literal of 0x08133106: row 5, col 8). A negative palette byte is the ancilla's
+  own (+0xDBB, started at `movs r1, #5` 0x080ACCF2); item `cmp r0, #0x53` (0x081189BE) is not drawn. Now the sword
+  receipts (0x00, 0x02, 0x03, 0x49, 0x54, 0x56, 0x57; the Master Sword 0x01 / 0x55 through the negative byte's 5) are drawn with their
+  picture in row 5 with the given sword's colours. Test only: no checkpoint is near a sword receipt (the smithy's
+  tempered sword, the pond's gold sword); the pedestal draws its own sword (Grove.lua).
+  Left (the old draw): palette bytes past the SNES's eight (receipts 0x4C-0x4F give the sword byte by a routine -- the
+  Four Sword, given only in the unported Palace of the Four Sword, 125.6; GBA OBJ row 9 has four loaders, 0x081304D8 /
+  0x08130520 / 0x08130558 / 0x08130590); the Master Sword's palette flash (item 1 with a method that is not 2: +0xDBB
+  from the table at the literal of 0x081188AE every 3 frames while +0xE33 > 15).
+- [ ] 128.4 **Not played: the golden bee greeting.** From ck_r127_dwbee (DW 0x6B, 1928,2754, the golden bee in bottle 1,
+  10 rupees) the BFS (GN127) finds a path west to the road south of the grove (1304,2960, 688 steps), but the d-pad
+  follower stalls at 1848..1910, 2800..2950 (something at 1896..1904,2840 hurts Link every 4 frames, HPFLOOR holds him;
+  GF12,900 found no type 0x12 to fight) and the flowers / village legs (1332,2368 / 992,2348) are outside the reached
+  region (`out/c128x.log`, `c128y.log`, `c128z.log`; the area picture `shots/owpic_dwsw_half.png`). r103's route
+  (bomb shop yard -> west, the big rock at 896,2776, the stairs) was not replayed. Covered by r122's tests.
+- [ ] 128.5 **Not done: the paid rest at doors 88 / 90 / 98 / 104, the shield receipt in play** (as r127).
+
+Aids: HPFLOOR 16 (the harness default; absorbed hits on the Dark World walk only); the planner walks (OC128 via
+B.openChest, G / GN127, real input); Link's own bomb for the Hype Cave wall (real input); no cheats, no dev aids. EVALs
+only read state.
+
+Tests: new `zelda_alttp_r128_test` (EXTRA order, install guard, no number tables, cacheVersion >= 114, refusal on an
+empty ROM; on made-up numbers: the spot (small chest, big chest one tile right, past the tables), the rupees' turn
+(count, step, wrap), the picture (own, negative palette -> the start byte, sword flag, a rupee's turn frame, past the
+cap, the undrawn item, past the table), the install (once, a chest's receipt placed and drawn at its spot, the turn
+steps with the receipt and waits under a text, a picture left -> the older draws, a receipt not placed -> the older
+draws, disabled / no import -> the port's start); with the ROM: the import's own checks and relations only -- one offset
+pair per receipt, every item just above the chest's tile and inside its width, one turn frame per rupee, the sword's
+colours inside one OBJ row). ROM scan of the new module / test (`py123/romscan.py`, `out/romscan128.txt`): no strings,
+only incidental small-value windows (as r114-r127). All 138 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests128.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r128_test.lua
+
+## Round 129 (2026-12-07, parity): the golden bee greeting played, the Master Sword's receipt (white flash, hold, palette flash)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r129/` (the r128 kit with r129 paths and its checkpoints, the harness
+store re-imported; new `harness/tok129.lua`: OWL129 (the overworld actors near Link), WATCH129_<n> (no input, cap 2000,
+a line every 4 frames: Link, blink, hp, the actors within 64 px), ATTR129_<r> (the tile attributes around Link, r <= 160),
+RW129_<n> (cap 3000: A on a waiting / finished text after TEXTHOLD frames, a line when the hold / receipt / text / pose /
+Master Sword ceremony changes, shots at the loop frames in RWSHOT), ST129 (the bee shop's greeting byte / wares), TB129
+(the text box's fields), MSG129 lines (every message opened), SHOT129_<name>; `t.sh` / `realo.sh` load tok129;
+`real129.sh` (re-import, then the real-app plays); `py125/tab129.py` (a pointer table print, prints only);
+`doc/entry129.md` this entry). **cacheVersion 114 -> 115** (new import data): the harness store re-imported (REIMPORT=1)
+and the real app re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 129.1 **Found: what hurt Link at 1896,2840 (DW 0x6B) -- no port divergence.** OWL129 / WATCH129 from
+  ck_r127_dwbee: two Moblins (0x12, 4 hp, chasing) and their spears (0x1B, 2 px a frame). r128's "every 4 frames" were
+  G:hurtLink calls during the blink (54, 50, 46 ..), which Escape's hurtLink ignores while the blink runs; the 4-frame
+  cadence is the cartridge's contact check ((k ^ frame) & 3, Actors.lua). The real hits came ~200 frames apart (blink
+  0). The walk stalled because B.owFollow's fight hook stopped on the Moblins and the plain follower is knocked back;
+  GF12 looked in the room actors, not the overworld's. Planner gaps, not the port.
+- [x] 129.2 **Played: the golden bee greeting (no port change).** From ck_r127_dwbee (golden bee in bottle 1, 10
+  rupees), real input: GNFOLLOW=1 GN127_2258,2967,400 then GN127_1360,3240,400 (past the Moblins, HPFLOOR absorbed 8;
+  new ck_r129_beesw, 1360,3240, DW 0x72), G1264,3105 (ck_r129_bee3104), Hu90 into DW 0x6A (ck_r129_bee6a), G1264,3120
+  G1112,3170 (ck_r129_bee72s) G892,2960 (DW 0x69 below the house's stairs; ck_r129_bee69stairs, ck_r129_bee69st2),
+  Hd8 G872,2950 Hu48 Hr40 Hu90 up the house's east side (ck_r129_bee69hr, 928,2760), Hd12 Hl10 R (the Titan's Mitt
+  lifts the big rock 0x56 at 896,2768), Hd2 R (thrown), Hl50 X3 Hu70 up the stairs at x 856, Hd6 X-200 (ck_r129_bee69strip),
+  G640,2712 G632,2220 (ck_r129_beevillage, the Village of Outcasts), Hu40 into room 0x128: message 0x165 (the clerk's
+  hello) became his rare-bee line, the save byte set, the wares 13,16,17 -> 13,18,17 for the next visit; R at the talk
+  ware: BMG 0x1A2 (state 2's next line). New ck_r129_beeshopgreeted. Harness `out/p129z.log`, `out/p129za.log`,
+  `shots/r129_enter.png` ("Oh, my! You have a rare bee, just like ours..."); real app 1280 x 720
+  `real/shots/real129bee_OT129_greet_win.png` (`out/real129bee.log`).
+- [x] 129.3 **Fix: the Master Sword's receipt (new `MSword129.lua`, EXTRA `msword129`).** AncillaAdd_ItemReceipt
+  (0x080AC8AC) for item `cmp r7, #1` (0x080ACC9C) with a method that is not `cmp r0, #2` (0x080ACCB2): the receipt's own
+  timer +0xE33 = `movs r1, #n` 0x080ACCC0, the overworld submodule +0x9AD = `movs r0, #n` 0x080ACCC8 (+0xCF8 = 0,
+  AncillaAdd(4, 0x35) the sword's sparkle), the flash count +0x1832 = `movs r4, #n` 0x080ACCDA, the palette byte +0xDBB
+  = `movs r1, #n` 0x080ACCF2. Module 9's table (the literal of 0x080741B0, indexed by +0x9AD) runs for that submodule
+  only a call of 0x08132ADC, the white filter: a first frame saving / filling the target with white (direction
+  `movs r0, #n` 0x08132B14), then one step a frame (0x08132A48 -> 0x08131AF0 -> the count 0x08131A50): to white until
+  `cmp r0, #0x1f` (0x08131A9E, then ^ `movs r0, #2` 0x08131AA2), back until `cmp r0, #0x42` (0x08131A6E, 0xFF), then
+  (`cmp r4, #0xff` 0x08132A56) the submodule is cleared -- nothing else runs meanwhile. Then the ancillae's executor
+  (0x080BF12A) counts +0xE33 down (`subs r0, #1` 0x080BF140) only in submodule 0; the receipt's routine for item 1
+  (0x0811840A..) ends at `cmp r0, #0` (0x08118422) and opens the item's message at `cmp r0, #0x11` (0x08118426, the
+  common path 0x081186FC); its draw part (0x08118898) puts the palette byte to the first entry of the table at the
+  literal of 0x081188AE every frame and, while +0xE33 > `cmp r0, #0xf` (0x081188C8), counts +0x1832 down: below 0 it
+  reloads `movs r0, #n` (0x081188DE), steps the index +0x1837 (wrap `cmp r1, #n` 0x081188F0) and uses that entry for
+  that frame. The end for item 1 / method 0 writes the ambient 0xFF and music 7 (0x081184C8..). **Found**: the port
+  (Grove.receive) opened the message at once with Link's hold pose and no sword drawn: no white flash, no 143-frame
+  hold, no flash, and the ambient / music at the text's close. Now the white filter (one step a frame, drawn as
+  DarkWorld's mirror filter: a lighten fill, Link on top; the HUD not whitened), then the count from its start with the
+  sword drawn over the raised hand (Gift125's spot, Chest128's picture and Palette_Sword colours) in the frame's
+  palette byte, the world standing still outside the text, the message at the compare (Ambient114's wind with it),
+  and at 0 Link freed with the ambient off and music 7 (Ambient114's writers, now at the cartridge's moment).
+  Played (harness and real app 1280 x 720, real input): ck_r43_ped_grove, Hu200 Hl32 Hu60 Hr18 Hd8 (new
+  ck_r129_msnotch), R, RW129: the pull, the receipt at frame 461 (sword 1 -> 2), the white filter 66 frames, the hold
+  from 527: palettes 5 5 1 5 5 4 5 5 5 .. (every 9 frames a 1 and a 4), the message 0x70 (table index) at frame 670 with
+  wind 6, Link freed 17 frames after the text closed, the ambient off (`out/p129ms1.log`, `out/p129ms4.log`;
+  `shots/r129_rw466.png` the white peak, `shots/r129_msflash_4frames.png` (frames t 142..139: three in row 5, the
+  fourth in row 1), `shots/r129_rw660.png` the message; real app `real/shots/real129ms_rw466_win.png`,
+  `real/shots/real129ms3_flash_pal5_pal1.png`; new ck_r129_msdone after the end). Before the fix (`out/p129ms0.log`):
+  the message 16 frames after the pull's last pose, Link held with nothing drawn. Palette_Sword checked in play: the
+  Master Sword's blade in row 5 with the import's sword colours (blue), the flash rows in their own colours.
+  OURS: the sparkle ancilla 0x35 is not drawn; the filter's skipped colour ranges (HUD rows, OBJ row 5's second half,
+  OBJ row 7) are approximated by drawing Link and the sword after the fill; the sword is not drawn during the filter.
+- [ ] 129.4 **Not played: a shield receipt / another paid rest.** The smiths' tempered sword from ck_r104_smT2 needs
+  the r104 exit-and-return legs (R only gave message 0xE2); door 90 (DW 1888,1104) sits above the cliff north of the
+  pyramid (`shots/owpic_r129pyrN.png`), door 98 in the Mire; the golden-bee lineage has 13 rupees (the rest costs 20).
+  Seen, not followed: Link drawn over the text window in room 0x128 (`real/shots/real129bee_OT129_greet_win.png`); the
+  OBJ / BG priority of the GBA's window was not checked.
+
+Aids: HPFLOOR 16 (the harness default; absorbed 8 on the Moblin walk, 0 elsewhere); the planner walks (G / GN127,
+real input); GNFOLLOW (real d-pad input along a BFS); no cheats, no dev aids. EVALs only read state.
+
+Tests: new `zelda_alttp_r129_test` (EXTRA order, install guard, no number tables, cacheVersion >= 115, refusal on an
+empty ROM; on made-up numbers: the white filter (prepare frame, turn, end, levels), the hold (message and end frames, the
+flash cadence and wrap, the threshold), the install (once, the receipt starts the ceremony, no message at once, the
+filter's frames held, the world still, the sword at the spot in the frame's palette, the message at the compare, the
+count waiting under the text, the end freeing Link, disabled / no import -> the port's receipt); with the ROM: the
+import's own checks and relations only -- the compared item is the pedestal's receipt, the palette start is Chest128's
+negative-palette start, one flash entry per index, the hold longer than the message's compare, the filter's turn / end).
+ROM scan of the new module / test (`py123/romscan.py`, `out/romscan129.txt`): no strings, only incidental small-value
+windows (as r114-r128). Anchored test edit: zelda_alttp_r29 (the grove: with the import the pull's receipt now waits
+for the ceremony's message and end, capped, before "Link is free"). All 139 zelda_alttp / zelda_input /
+zelda_widescreen tests pass (`out/alltests129.txt`: r29 failed first, then the edit; `out/alltests129b.txt` with the rerun:
+44 checks, 0 failures).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r129_test.lua
+
+## Round 130 (2026-12-07, parity): the text window over the sprites checked, the Master Sword's sparkle and white steps, the Mirror Shield's receipt played
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r130/` (the r129 kit with r130 paths and its checkpoints, the harness
+store re-imported; new `harness/tok130.lua`: RW130_<n> (cap 3000: A on a waiting text after TEXTHOLD frames, a line when
+the Master Sword ceremony / its sparkle / the white fill's level and blend change, shots at the loop frames in RWSHOT, stops
+when the ceremony is over), SP130 (the sparkle now), WARPS130 (the Light World's visible warp tiles, read only),
+SHOT130_<name>; `harness/ow52.lua` passes 13x tokens outdoors; `t.sh` / `realo.sh` load tok130; `real130.sh` (re-import,
+then the real-app play); `out/ckindex130.txt` (every checkpoint's place / health / rupees); `doc/entry130.md` this entry).
+**cacheVersion 115 -> 116** (new import data): the harness store re-imported and the real app re-imported
+(`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 130.1 **Checked: Link "over" the text window in the bee shop (room 0x128) -- no port divergence.** The window
+  lives on BG0 with the HUD: BG0CNT is the literal 0xF004 stored at 0x0806A218 / 0x0806A21A (priority 0); the VBlank copy
+  (0x08068A18..) writes BG1-3CNT / the window / blend registers only from their shadows, and no message routine
+  (0x08127000-0x0812AFFF, 0x080C9xxx) writes DISPCNT / WININ / WINOUT / BLDCNT shadows (+0x50C / +0x51A / +0x51C /
+  +0x51E: the only hits are the telepathy's setup 0x081271D6 / 0x08127204). OBJ priorities come from oamPrioMap (SNES 0-3
+  -> GBA 2, 3, 2, 1; only the 0xB3 colour math's + 1 reaches the table's fifth entry, 0): every sprite is under BG0. So
+  the window's border and letters cover Link and the clerk, and its clear inside (round 8: the blank tile 0x107F, glyphs
+  cleared to colour 0) shows them -- which is what r129's shot shows: zoomed (`shots/real129greet_border_zoom_ref.png`,
+  from r129's `real/shots/real129bee_OT129_greet_win.png`) the window's bottom border runs over Link's body. The port
+  draws the text last (Game.lua drawHud after the field; every drawHud hook draws its sprites before the HUD), so other
+  shops / talks follow the same rule. The test now checks the BG0 priority and the mapped OBJ priorities with the ROM.
+  Seen, not ported: in a dark room (CGADSUB 0xB3) a SNES-priority-3 sprite in palettes 0-3 maps to OBJ priority 0 (over
+  BG0); Layers.objPrio leaves the + 1 out (r14's note).
+- [x] 130.2 **Fix: the Master Sword's sparkle (new `MSword130.lua`, EXTRA `msword130`).** AncillaAdd_ItemReceipt's
+  Master Sword branch calls AncillaAdd_MSCutscene(4, `movs r1, #0x35` 0x080ACCD4; bl 0x080ACCD6 -> 0x080AD164): frame
+  index +0xE29 = 0, delay +0x1844 = `movs r1, #n` 0x080AD196, timer +0xE33 = `movs r1, #n` 0x080AD1A4, at Link's y `subs
+  r0, #n` (0x080AD1B0) / x `adds r0, #n` (0x080AD1C0). Its routine (the ancilla table 0x081717C4's entry -> 0x0811626C):
+  timer 0 ends it; the delay goes down a frame (`subs r0, #1` 0x081162A8, an s8 never reloaded) and while negative the
+  index steps 1, 2, 1, 2 (`cmp r0, #2` 0x081162BA); Ancilla_PrepOamCoord (0x080C177C -> 0x080BF174, the floor priority
+  table at the literal of 0x080BF17C); with an index `cmp r0, #4` (0x08116380) 8 x 8 OAMs from the y / x words and char /
+  flag bytes at the literals of 0x08116312 / 0x08116326 / 0x0811633E / 0x08116344, flags & `movs r4, #n` 0x0811634A |
+  the priority | `movs r6, #n` 0x08116354 (palette). The executor counts the timer only in submodule 0, so the sparkle
+  waits through the white filter. **Found**: the port drew no sparkle. Now it starts with the receipt, steps with the
+  receipt's own frames (not under a text), and is drawn after Link and the held sword.
+- [x] 130.3 **Fix: the white filter's steps (MSword130, anchored edit in MSword129's fill).** The filter's step
+  (0x08131AF0, direction `cmp r0, #2` 0x08131AFE): toward white (0x081318E0) every 5-bit component not yet at the
+  target's goes up one (`adds r0, #1` 0x0813193E): min(c + n, 31), an additive fill; at the turn (`cmp r0, #0x1f`
+  0x08132AAE) the saved palette goes back into the target (bl 0x08132ABA, the literals the first frame used), and back
+  (0x08131998, `subs r0, #1` 0x081319F6) every component above it goes down one: max(c, 31 - m), the lighten fill.
+  **Found**: r129 drew both halves with lighten (max), so the way up kept dark colours dark until the level passed them.
+  Now additive up, lighten back. The five stepped ranges (the immediates of the calls at 0x08131B06 .. 0x08131B32: BG
+  0, 0x21-0x7F, OBJ 0x100-0x157, 0x160-0x16F, 0x180-0x1FF) are read and checked to be the split the port draws (the HUD
+  rows and OBJ row 7 / row 5's second half -- Link and his sword / shield -- left out: the fill under the HUD, Link
+  redrawn); with another split the fill stays r129's.
+  Played (harness and real app 1280 x 720, real input): ck_r129_msnotch, R, RW130: the pull, the receipt at frame 461,
+  the fill additive 1..30 then lighten 31..0, the hold from 527, the sparkle from 530 (index 1 / 2 alternating, timer 61
+  .. 1), ending at 591 (`out/h130ms.log`; `shots/r130ms_rw470.png` (back, level 28), `shots/r130ms_rw490.png` (level 8),
+  `shots/h130ms_spark_zoom4.png` (the sparkle at the hilt, both frames); real app `real/shots/real130ms_rw450_win.png`
+  (additive, level 14), `real/shots/real130ms_rw505_win.png` (hold, sparkle), `out/real130ms.log`).
+- [x] 130.4 **Played: a shield receipt (no port change).** The rupee-rich lineage (r53, 672 rupees, Fighter's shield) is
+  far from shop 1 (the Dark World village, entrance 87; its route needs the Titan's Mitt or a portal not found this
+  round: WARPS130 finds one bare warp tile in the Light World); r84's Turtle Rock leg 38 opens room 0x24's big chest:
+  ck_r84f_ledge, E25 ; N20 MENU3 YT432 XT376 F1u A N60 F1u R126_400: the Mirror Shield (receipt 6) at the chest's spot
+  376,340 rising, in its own picture (silver rim, gold face) and Palette_Shield's colours, the new shield already on
+  Link's back, then its message (`out/h130sh3.log`, `shots/h130sh_mirror_3_20_50.png`, `shots/h130sh_mirror_zoom.png`;
+  real app `real/shots/real130sh_r12620_win.png`, `out/real130sh.log`; new ck_r130_mirror after it). Entrance 90 (DW
+  1888,1104) from ck_r64_dw_51 is shop 5's room 0x112 (the clerk's hello 0x165), not a storyteller (new ck_r130_e90room);
+  entrance 92 (room 0x114) from ck_r53_z_d: no path (the river).
+- [ ] 130.5 **Not done: the overworld fight hook for the planner (harness only); the paid rest at 98 / 104.**
+  Seen, not followed: a "?" tile in the pit of room 0x24 (harness and real app, under the receipt shots); the grove's
+  overlay is drawn over Link during the hold, while the white fill redraws Link above it (the cartridge whitens BG1's
+  overlay over him too); the Dark World mirror's filter (DarkWorld.lua) still draws its way up with lighten.
+
+Aids: HPFLOOR 16 (the harness default; absorbed 0 in these plays); the planner walks (E, real input); no cheats, no dev
+aids. EVALs only read state (WARPS130 / SP130 print data in the scratch logs only).
+
+Tests: new `zelda_alttp_r130_test` (EXTRA order, install guard, no number tables, MSword129's fill asking the blend,
+cacheVersion >= 116, refusal on an empty ROM; on made-up numbers: the sparkle (start spot, waits, index wrap, the s8
+delay, OAMs with flags / priority / palette, the lower floor, the end), the ranges / split / blend, the install (starts
+with the receipt, waits through the filter, runs with the receipt's frames, drawn after Link, not tinted, ends, the
+blend hook, disabled); with the ROM: the import's own checks and relations only -- the split, five ranges, the sparkle
+ending before the receipt's message, every char on the second OBJ page, BG0's priority 0 and the mapped OBJ priorities
+below it). ROM scan of the new module / test (`py123/romscan.py`, `out/romscan130.txt`): no strings, only incidental
+small-value windows (as r114-r129). All 140 zelda_alttp / zelda_input /
+zelda_widescreen tests pass (`out/alltests130.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r130_test.lua
+
+## Round 131 (2026-12-07, parity): the "?" in room 0x24 checked, the mirror's additive white steps, BG1 / the fog over Link in a white filter, a dark room's OBJ priority step, the planner's overworld fights, the Tempered Sword played
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r131/` (the r130 kit with r131 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); new `harness/tok131.lua`: GN131_<x>,<y>,<r> (GN127's BFS walk with real d-pad input and an
+overworld fight: a hostile overworld actor within FR131 px (default 40) -> gf61's sword fight against its type, cap 600
+frames, then a re-plan that does not use up a leg; a node circled for 90 frames is skipped 6 ahead (at most 8 a leg); at most
+4 legs / 12 fights / 1500 frames a leg; logs fights and give-ups), WH131 (the frame's white filter, its redraws, the dark-room
+steps), MW131_<n> (cap 800, no input: a line when the mirror's warp / white level / blend change, shots at RWSHOT),
+SHOT131_<name>; probes `harness/probe131a..e.lua` (read only); `py131/td2.py` (Thumb disassembly stepping over data, prints
+only), `py131/lit9d4.py` (literal-load sites, prints only); `real131.sh` (re-import, the smiths), `real131b.sh` (the white
+filters in the real app); `doc/entry131.md` this entry). **cacheVersion 116 -> 117** (new import data): the harness store and
+the real app re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 131.1 **Checked: the "?" tile in room 0x24's pit -- no port divergence.** probe131a/b from ck_r130_mirror: the cell
+  (48,51) of the upper map holds word 0x3153 (tile 0x153, palette 3), attribute 0xB6 -- the Somaria platform's transit
+  tile, the room's only track cell. Its picture is sheet slot 5's tile 0x13 (probe131c, `shots/p131c_tiles24_x4.png`: a
+  "?" beside the pipe pieces; the 0xBC transit tile 0x1A9 is the other "?"). probe131d: every transit cell in the game
+  uses these two words (rooms 0x24, 0xB4, 0xB5, 0xD6: 0x3153; 0xC6, 0xC7: 0x31A9); both words sit side by side in the
+  room-object tile table (0x08164F2E / 0x08164F30), so the cartridge's own object drawing puts them in the pre-rendered
+  map the port reads; no code writes the cell over at load. Shown as the cartridge has it.
+- [x] 131.2 **Fix: the mirror's white filter steps additive toward white (new `White131.lua`, EXTRA `white131`; anchored
+  edit in DarkWorld's fill).** MirrorWarp_RunAnimationSubmodules (bl 0x08075510 -> 0x08133594, PaletteFilter_BlindingWhite)
+  reloads its count (`movs r0, #n` 0x081335A8: a step every 2 frames, DarkWorld's own count) and calls the white filter's
+  step (bl 0x081335AC -> 0x08131AF0), the step the Master Sword's filter takes (bl 0x08132A4A): up min(c + n, 31), back
+  max(c, 31 - m), over MSword130's five ranges. **Found**: DarkWorld drew both halves with lighten. Now its fill asks
+  DW.whiteBlend: "add" in the up direction (MSword130's `cmp r0, #n` 0x08131AFE), "lighten" back -- only with the calls /
+  reload checked and the ranges the port's split. Played (harness and real app 1280 x 720, real input): ck_r64_dw_swfront
+  (DW Skull Woods front), MENU23 A (the mirror) MW131: white 7..30 add, 31..0 lighten, Link in the Lost Woods
+  (`out/h131mw.log`, `shots/h131mw_mw24.png` (add, level 19), `shots/h131mw_mw90.png` (lighten, 10); real app
+  `real/shots/real131mw_mw24_win.png`, `out/real131mw.log`: 122 redraws, no error).
+- [x] 131.3 **Fix: BG1 and the front overlay stay over Link in a white filter (White131).** The filter leaves Link's OBJ
+  row out but steps the BG rows, so BG1 (priority 1 over Link's 2) and Overworld_LoadOverlays2's front overlay
+  (priority 0, blended) stay over him, whitened. **Found**: MSword129's and DarkWorld's fills whiten the field and draw
+  Link again on top, so the grove's fog vanished from his sprite for the 66 white frames (r130's `shots/r130ms_rw490.png`).
+  Now after that redraw Link's opaque pixels get BG1 (unless he is above it) and the front overlay again, BG1 through a
+  5-bit whitening shader, the overlay through a whitened copy of its picture with Overlay111's own blend. Played (harness
+  and real app, real input): ck_r129_msnotch, R RW130_560: the fog over Link at levels 8 and 28 (`shots/h131ms_rw490.png`,
+  `shots/h131ms_rw470.png`; `shots/h131ms_link_r130_vs_r131_zoom.png`: r130 level 8 | r131 level 8 | r131 level 28);
+  real app `real/shots/real131ms_rw490_win.png`, `out/real131ms.log` (61 redraws, no error); the mirror's too (131.2).
+- [x] 131.4 **Fix: a dark room's sprites in palettes 0-3 one OBJ priority up (new `Prio131.lua`, EXTRA `prio131`; anchored
+  edit in Escape's actor pass).** 0x080A452C: while the colour math shadow (+0x484 of 0x03002780) is `cmp r0, #n`
+  (0x080A4578, 0xB3) and the palette has no `movs r0, #n` bit (0x080A457C), the oamPrioMap index goes `adds r7, #n`
+  (0x080A4586) up; the dungeon load 0x0806C544 writes that value (`movs r0, #n` 0x0806C554, the same byte checked through
+  both base / offset literals) and keeps it only while +0xCF5 is set (`cmp r4, #0` 0x0806C566: the lights-out rooms;
+  else the BG2 property's 0x20 / 0x32 / 0x62). **Found**: Layers drew every sprite at its floor's priority. Now an actor in
+  a dark room whose init palette is 0-3 takes the next entry (upper floor: in front of the high-priority map; lower: in
+  front of the upper map). Checked in the harness from ck_r77_ar92 (Mire room 0x92, dark, lamp): the crystal switches /
+  anti-fairies / statues (palette 0) at priority 1 instead of 2, the palette 4 / 6 actors at 2 (`out/h131dk.log`,
+  `shots/h131dk_dark92.png` -- no overlap with the high map in that view). OURS: the type's init palette; drops /
+  ancillae / the follower keep the floor's; a priority-0 result is still drawn under the HUD; the lit-torch rooms' later
+  colour math (0x0806D93C, rooms 0x0B / 0x6A / 0x92 / 0x93 / 0x99 / 0xBA keep 0xB3, others 0xB0) is not followed.
+- [x] 131.5 **Harness: the planner fights overworld enemies (tok131 GN131).** From ck_r127_dwbee: GN131_2258,2967,400
+  then GN131_1360,3240,400 -- six fights (0x12 Moblins x2, 0x22 x3, 0x41 x1), both walks reached their spots (r129's
+  GN127 stalled at the Moblins), no damage, no aid (`out/h131gn3.log`; new ck_r131_gnbeesw, DW 1359,3240).
+- [x] 131.6 **Played: the Tempered Sword at the smiths (no port change).** The smiths' area-change flag is set in
+  Game:update (Smiths.lua), which the harness skips, so this leg runs in the real app (1280 x 720, real input):
+  ck_r104_smT2 (state 0xE2), Hd90 ; N30 Hd16 GN131_960,2200,300 (Kakariko, area 0x18) E100 ; YT384 XT112 F2u R: message
+  0xDE, receipt 2 at 122,368 held up as a person's gift (the Tempered Sword's picture, red blade), message 0x77 "Great!
+  Your sword is stronger!" after the hold, sword level 2 -> 3 (`out/real131sm.log`, `real/shots/real131sm_t2_win.png`,
+  `real/shots/real131sm_t122_win.png`; new ck_r131real_smtempered). The harness leg gives 0xE2 again (`out/h131sm3.log`):
+  harness only. ck_r131_smback = back inside the smithy after the Kakariko walk (harness; the flag is RAM).
+- [ ] 131.7 **Not done: another paid rest (98 / 104), the fire shield (500 rupees, the village shop's route).**
+
+Aids: HPFLOOR 16 (the harness default; absorbed 0 in these plays); the planner walks (GN131, real input); no cheats, no dev
+aids. EVALs only read state (probe131a..e print data in the scratch logs only).
+
+Tests: new `zelda_alttp_r131_test` (EXTRA order, install guards, no number tables, the DarkWorld / Escape hooks,
+cacheVersion >= 117, refusal on an empty ROM; on made-up numbers: the 5-bit whitening (additive, cap, lighten), the
+mirror's blend (up / back, another reload / split / no import / disabled -> DarkWorld's own), the install (once,
+DarkWorld asks, the older crossfade runs), whiteNow (none, level, way back, not indoors); the dark room's step (palette 0-3
+/ 4-7, lit room, priority 3 -> fifth entry, lower floor, lamp, no flags, disabled, Layers asks); with the ROM: the
+imports' own checks, the shared step's split, the mirror additive up, the stepped index inside the table). ROM scan of
+the new modules / test (`py123/romscan.py`, `out/romscan131.txt`): no strings, only incidental small-value windows (as
+r114-r130). All 141 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests131.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r131_test.lua
+
+## Round 132 (2026-12-07, parity): the red shape over the rupee counter checked, the harness's RAM flags across checkpoints, a dark room's step per OAM entry and with lit torches
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r132/` (the r131 kit with r132 paths and its checkpoints; probes
+`harness/probe132a..f.lua` (read only); `py132/b00.py`, `py132/callers.py`, `py132/fnstart.py`, `py132/litsites.py` (ROM
+scans, print only); `harness/pod49.lua` / `harness/ck25.lua` keep RAM fields across checkpoints (below); `doc/entry132.md`
+this entry). **cacheVersion stays 117** (Prio132 adds no import data; no re-import needed).
+
+- [x] 132.1 **Checked: the red shape over the HUD rupee counter in the smithy (r131's `real/shots/real131sm_t2_win.png`) --
+  no port divergence.** It is the smithy furnace's fire, part of the room's BG2 map, not a sprite: probe132a/b from
+  ck_r131real_smtempered (room 0x121, camera 0,314) read the cells under it -- tiles 0x1B3 / 0x1B4 in palette 7, the
+  same pair mirrored (words 0x71B3 / 0x75B3 / 0x79B3 / 0x7DB3), the only actors are the two smiths (0x1A). The wide
+  view (1280 x 720) shows the furnace at the top of the room under the HUD, which is BG0 at priority 0 over every BG and
+  sprite (r130), so the digits sit over the flames as on the cartridge. Zooms: `shots/z132_hudred_zoom.png` (r131 real
+  shot), `shots/p132a_furnace_x12.png` (the harness view of the whole furnace, the flames inside it).
+- [x] 132.2 **Harness: Game:update runs in the harness; what it lost were RAM fields across a checkpoint.** r131's note
+  was wrong: the harness's run() calls game:update every frame, so Smiths.lua's area-change hook runs. Played in one
+  harness process from ck_r104_smT2: Hd90 ; N30 Hd16 GN131_960,2200,300 E100 ; YT384 XT112 F2u R -- smithAreaChanged true
+  in Kakariko (area 0x18), message 0xDE then 0x77, progress.smith 0xA0 -> 0x20 (`out/h132sm.log`). r131's harness leg gave
+  0xE2 because it started from ck_r131_smback, written after the walk: a checkpoint keeps the save only, and the flag
+  (flag_overworld_area_did_change) is RAM. The only RAM-only flags any G:update hook keeps are smithAreaChanged /
+  smithLastArea (grep of every G:update wrapper's self.* writes for *Changed / *LastArea / *Did* / *Visited / *Seen).
+  Now `harness/pod49.lua`'s checkpoint writes them (ram132) and `harness/ck25.lua` restores them (RAM132=0 drops them);
+  the real-app driver uses the same two files. New ck_r132_smareaflag (smithy, after the Kakariko walk, flag kept):
+  from it R gives 0xDE / 0x77 (`out/h132sm3.log`); with RAM132=0 0xE2 (`out/h132sm4.log`).
+- [x] 132.3 **Fix: a dark room's OBJ step per OAM entry and with lit torches (new `Prio132.lua`, EXTRA `prio132`;
+  anchored edits in Prio131, Drops (drops, debris), Items (ancillae), Escape / Effects (death puffs)).**
+  0x080A452C converts every SNES OAM entry, so the step is per entry by its own palette bits: the arrows (palette 2),
+  the lamp's flame (1), the bombs (by frame), the death puffs (2), the drops (their flags3 palette) go one up; a drop's
+  shadow (palette 4) stays. Each of those draws now runs in the floor's and the stepped pass with a spr:oam filter that
+  keeps only that pass's entries. Lit torches: the torch routine changes the fixed colour only; the writers of +0x9D4
+  (every `ldr rX, =0x9D4` site, `py132/litsites.py`) are the room loads, overlay / message setups, LayerEffect_Ganon (the
+  effect table 0x0816E058's eighth entry, 0x080AB674: Ganon's own torches -> 0x70) and 0x0806D93C. **Found**: Prio131
+  asked the port's darkness level, which is none from the third lit torch on, so the step vanished; now it asks the
+  room's lights-out bit. 0x0806D93C (ResetTransitionProps) traced: +0xB00 is the lamp-cone flag (set by 0x0808AB34 from
+  the header apply 0x0806D598, read by the cone orienter 0x0808ABA4); the routine is the first submodule of every
+  transition table (dispatch 0x0806D914 -> 0x0814CB98: entry 0 0x08070DC4 keeps +0xB00 around the call; 0x080709C0 /
+  0x08071000 / 0x0806E150 / 0x0806E898 the other tables' first entries) and the room load after it (0x0806D334, or
+  0x08070A24 -> 0x0806C620) runs the dark load 0x0806C544, which writes 0xB3 again in a lights-out room. So a dark room
+  is back at 0xB3 after any transition, lamp or not: nothing to port beyond the frames between the two submodules
+  (OURS: not drawn). Played (harness, real input): ck_r45_tower_c0 (Agahnim's Tower C0, dark, lamp) Hu150 -> room D0
+  (dark, 3 torches; new ck_r132_atd0dark); MENU1 F2d USEd: the arrow's entries one up (raised 1 / skipped 1 a pass,
+  `out/h132f3.log`, `shots/h132f5_arrow_x3.png`); a soldier's death puff stepped (`out/h132g1.log`,
+  `shots/h132g1_x3.png`). Real app 1280 x 720 the same leg plus a kill: 839 entries raised, no error
+  (`out/real132ar.log`, `real/shots/real132ar_ra1_win.png`, `real/shots/real132ar_ra2_win.png` (the puff)).
+- [ ] 132.4 **Not done: a torch lit in play.** D0's torches (x 72-144) are in the room's west part, walled off from the
+  door quadrant (XT stops at x 296; WI finds no path); ck_r38_sewers (room 0x41, 3 torches) starts with no magic and
+  Link held at the entrance. The lit-torch case is covered by the test only. Not followed: the follower keeps Link's
+  priority (Tagalong_Draw's palette not read); the actors keep r131's init-palette step (their shadows go up with them).
+- [ ] 132.5 **Not done: the storyteller's paid rest (98 / 104), the fire shield.**
+
+Aids: HPFLOOR 16 (the harness default); no cheats, no dev aids. EVALs / probes only read state.
+
+Tests: new `zelda_alttp_r132_test` (EXTRA order, install guard, no number tables, the Drops / Items / Escape / Effects /
+Prio131 hooks, no import data; on made-up numbers: the dark test (lights-out bit, lit room, outdoors, disabled), the
+floor / stepped priorities, an entry's priority by palette, the passes, the spr:oam filter (each pass, undo, instance /
+class oam, lit room, no pass), Prio131 stepping in a lit-torch dark room; with the ROM: relations only -- the dispatch's
+table, entry 0 calls the reset, entry 1 the dark load, another transition's reset / load order, the reset's two values
+(one the dark load's), the header apply's call, LayerEffect_Ganon's entry). ROM scan of the new module / test (`py123/romscan.py`, `out/romscan132.txt`): no strings, only incidental small-value windows (as r114-r131). All 142 zelda_alttp / zelda_input / zelda_widescreen tests pass.
+
+    python tools/run_lua_check.py tests/zelda_alttp_r132_test.lua
+
+## Round 133 (2026-12-07, parity): a dark room as the GBA draws it (the lower map is the mask, 0xB3 / 0xB0, the torch levels, the lamp cone), a torch lit in play, an actor's shadow under its stepped body
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r133/` (the r132 kit with r133 paths and its checkpoints, plus r50 / r51's
+Palace of Darkness 0x0B / 0x6A checkpoints copied in; probes `harness/probe133a..j.lua` (read only: the dark / torch rooms,
+Link / torches, the reach to each torch, attribute grids, each room layer alone, the lower-map blobs, Dark133's state, an
+actor's OAM entries); `py133/find.py`, `py133/b00sites.py` (ROM scans, print only); `doc/entry133.md` this entry).
+**cacheVersion 117 -> 118** (new import data): the harness store re-imported (REIMPORT=1) and the real app re-imported
+(`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 133.1 **Played: a torch lit in a dark room (real input).** probe133a lists the lights-out rooms and their torches;
+  Agahnim's Tower C0 / D0 keep theirs in quadrants walled off from the door, the sanctuary's way back stops at room 0x02's
+  stairs. Palace of Darkness 0x0B (dark, 4 torches): from ck_r51_pod_0b_key, Hl60 N10 Hl120 GT128,140 Hd200 (the key
+  door, the corridor, into the south-west octagon; new ck_r133_pod0b_sw), MENU13 (the lamp) Hd24 GT80,360 USEd: torch 0
+  lit (magic 44 -> 40, timer 183). Before the fix (`shots/r133_0bt1.png`): the whole room at 74 %, no cone. After:
+  harness `shots/r133_d0b_pre.png` (no torch: the cone only), `shots/r133_d0b_lit12.png` (one torch: the room at 8/16
+  outside the cone, the level stepped 0 -> 8 in 8 held frames); real app 1280 x 720 `real/shots/real133_r133d0bpre_win.png`,
+  `real/shots/real133_r133d0blit_win.png` (`real/out/real_r103.log`: 196 masks, no error).
+- [x] 133.2 **Fix: a dark room as the GBA draws it (new `Dark133.lua`, EXTRA `dark133`).** Traced (all read at import,
+  checked): the dark load 0x0806C544 writes CGADSUB 0xB3 and in a lights-out room ends at 0x0806C5C8: only rooms 0x0B /
+  0x6A / 0x92 / 0x93 / 0x99 / 0xBA (`cmp r0, #n` 0x0806C5D8..0x0806C5EC) keep it, every other dark room gets 0xB0 (`movs
+  r0, #n` 0x0806C5F0). The display setup 0x0806DF4C: both values give BLDCNT 0x3C42 (the literals of 0x0806DF6A /
+  0x0806DFB0: alpha, BG1 first target, BG2 / BG3 / OBJ / backdrop second); 0xB3 puts BG1 at priority 1 (`movs r1, #n`
+  0x0806DF78), 0xB0 at 0 with EVA 0 / EVB the torch level (0x0806DFA4 / 0x0806DFBE, bl 0x08070CC8); the VBlank writes
+  BLDALPHA from +0x999 << 8 | +0x998 (0x08068AA4) and BLDY from +0x99A. BG1 is the room's lower map (0x0201A000, our "bg3",
+  straight from the room table at 0x0807FFD0): the lamp-cone map (black with four cones, dithered edges) in most dark
+  rooms, a blank map in rooms 0x69 / 0x78 / 0x8A / 0x8F / 0xCD / 0xCF / 0xE4 / 0xEC / 0x109 / 0x10A, a solid one in
+  0x55 / 0x104. The torch level 0x0806C4EC: room 0 (Ganon's) takes BLDY from the table at the literal of 0x0806C4FC; every
+  other room EVB from the table at the literal of 0x0806C51C (rising with the lit
+  torches; one room's third value raised, 0x0806C528..0x0806C530); a room change sets it at once (0x0806D50A), a torch
+  lit / burnt out sets the target and submodule 0x0B, which runs only the cone orienter and the approach 0x0806DFFC (one
+  step a frame) until EVB reaches it. The cone (0x0808AB34): a lights-out room other than 0x90 with the lamp (the
+  literal of 0x0808AB42 = the lamp receipt's own address) and no lit torch at the load; 0x0808ABA4 then scrolls BG1 from
+  Link's spot by his direction (in a doorway by the doorway's axis and his half of the screen), five tables via their
+  literals (both branches checked equal); without it BG1 scrolls with BG2 (0x0806D36E).
+  **Found**: the port (round 7 / 14) darkened every BG layer to 25 % or a soft 40 px circle, kept the sprites lit, used
+  Ganon's room's levels in every room and drew the lower map as an ordinary layer -- and darkened the blank-map
+  rooms (the witch's potion shop 0x109, the old man's house 0xE4: `shots/r133_witch_off.png` -> `shots/r133_witch_on.png`,
+  `shots/r133_oldman_on.png`). r131 / r132's "a dark room is back at 0xB3 after any transition" missed the demotion at
+  the dark load's end: Prio131 / Prio132's step only holds in the six rooms (r132's D0 arrow is a 0xB0 room). Now, in a
+  dark room other than Ganon's / the header apply's own rooms (0x0D / 0x90): the layers drawn lit, the lower map left
+  out and applied at its priority as a multiply (1 where clear, EVB / 16 where it has a pixel; + EVA / 16 of its colour)
+  over everything drawn before it -- in a 0xB0 room every sprite is under it, in a 0xB3 room the stepped entries are
+  drawn after; the cone scroll; the level stepped a frame at a time with the room held; Prio132's dark test false in
+  0xB0 rooms. Played: harness from ck_r45_tower_c0 (0xB0) `shots/r133_c0_down.png` (the down cone), PoD 0x0B (0xB3)
+  133.1, the witch's shop / old man's house (lit).
+- [x] 133.3 **Fix: an actor's entries each by its own palette (Dark133; anchored edit in Escape.drawActors).** Prio131
+  stepped a whole actor by its init palette, so its shadow (SpriteDraw_Shadow's flags 0x08, palette 4) went up with the
+  body. Now in a 0xB3 room every actor is drawn in the floor's and the stepped pass through Prio132's entry filter:
+  a body entry in palettes 0-3 in front of the mask, the shadow under it. probe133j in 0x0B: the Terrorpin (init palette
+  5) draws shadow p4 + body p5 (both under the mask), the crystal switch 0x1E p1 (stepped) -- `shots/r133_d0b_right.png`.
+  The follower: it only meets 0xB0 rooms (the sewers with Zelda), where nothing steps; left.
+- [ ] 133.4 **Not done: a paid rest / the fire shield.** The rich lineage (ck_r53_hype_out, 672 rupees, DW 2448,3207)
+  has the Power Glove only; r129's way to the Village of Outcasts lifts the big rock 0x56 (Titan's Mitt); GN131_632,2220,400
+  from it stops at DW 1280,3200 after two fights (`out/p133gn.log`, gave up after 4 legs); doors 98 / 104 as r127.
+- [ ] 133.5 **Four Swords: scoped (no checkpoint reaches it).** Ported: the Four Swords mode's floors / collision /
+  start points / world order / the four Links' palettes (FourSwords.lua / Fs.lua / FsExtract.lua), 1-4 Links online with
+  host-authoritative rupees; ours: Link's recoloured sprite, the seeded rupee layout, a stage timer and results. Missing:
+  the mode's enemies, grass / pots, items, the keys and doors, bosses, the story and its save link. The Palace of the Four
+  Sword (r125.6): the door keeper 0xF5 waits for the Four Swords save flags (progress.fsCleared, never set), sprite 0xF8,
+  shop 1's alternate wares, the refights' variants and the palace's own rooms are not ported. Its known rooms are among
+  this round's blank-mask dark rooms (0x69 / 0x78 / 0xCD / 0xEC): drawn lit now, as the GBA's maps give.
+
+Aids: HPFLOOR 16 (the harness default; absorbed 24 on the PoD corridor to 0x0B's south-west, 0 after); the planner /
+GT / H walks (real input); no cheats, no dev aids. EVALs only read state (probe133a..j print data in the scratch logs
+only; probe133d / e / h set a room field and put it back for the print).
+
+Tests: new `zelda_alttp_r133_test` (EXTRA order, install guard, no number tables, the Escape hook, cacheVersion >= 118,
+refusal on an empty ROM; on made-up numbers: the colour math value (dark / listed / lit / Ganon / own rooms / outdoors /
+no import / disabled), the mask's priority, the level by lit torches and the one room's, sync (at once, the cone's
+conditions, a lit room), the step up / down / stop, the cone's scroll (up, right, both doorway turns, none), the install
+(once, no layer darkness, no map / Ganon -> the port's, the room held while stepping, Prio132 off in 0xB0 / on in
+0xB3), the actor pass / filter (body stepped, shadow at the floor, undo); with the ROM: the import's own checks and
+relations only). Anchored test edit: zelda_alttp_items (the lamp lights 0x99's torches: 40 frames after each
+press, the room being held while the level steps). ROM scan of the new module / test: no strings. All 143 zelda_alttp / zelda_input /
+zelda_widescreen tests pass (`out/alltests133.txt`: items failed first, then the edit; `out/alltests133b.txt` the rerun).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r133_test.lua
+
+## Round 134 (2026-12-08, parity): Ganon's room's BLDY (the torch steps hold the room), the header apply's own rooms (0x0D / 0x90 / Blind's), a 0xB3 room's EVA, dark scrolls checked
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r134/` (the r133 kit with r134 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); new `harness/tok134.lua`: DK134 / DK134_<n> (cap 3000, no input: a line when the dark state
+changes -- room, colour math, Dark133's level / target / cone, Ganon's BLDY / target / hold, lit torches; shots at DKSHOT),
+SHOT134_<name>, DKWATCH=1 (the same line every frame of any token run; DKWSHOT=<steps> shots at those BLDY step counts,
+DKSCROLLSHOT / DKGLIDESHOT=<n> a shot mid scroll / at the n-th seamless glide frame); probes `harness/probe134a..g.lua`
+(read only: the room's dark state, the lights-out headers, each room layer alone, Layers.roomBg's answer, the stair
+attributes, the storytellers' doors, overworld attributes); `py134/reach.py` (does a routine reach another through bl,
+prints only); `real134.sh` (re-import, then the real-app plays); `doc/entry134.md` this entry). **cacheVersion 118 -> 119**
+(new import data): the harness store re-imported and the real app re-imported (`real/reimport.sh`); a user's cache
+re-imports on its own.
+
+- [x] 134.1 **Fix: Ganon's room as the GBA darkens it (new `Dark134.lua`, EXTRA `dark134`).** Traced: room 0 (`cmp r0,
+  #0` 0x0806AD26 / 0x0806ADCE) never uses the 0xB3 / 0xB0 mask. Module 0x11's fall (its table's entry 0x0806ACFC) clears
+  the colour math and sets BLDCNT `movs r0, #n` 0x0806AD36 (brightness decrease, first targets BG2 / BG3) and BLDY `movs
+  r0, #n` 0x0806AD3E (black); the landing (0x0806AD68) the same BLDCNT (0x0806ADDC) and BLDY = `movs r2, #n` 0x0806ADB8
+  (none). BG1, the sprites and the backdrop are no targets. A torch lit / burnt out (0x0808A3E8 / 0x0808A600) sets the
+  target from the Ganon table (Dark133's second level table) and submodule 0x0B (0x0806E060): the approach's room-0 branch
+  (`cmp r0, #0` 0x0806E006, BLDY via the literal of 0x0806E00A) steps BLDY down when above, else up (`adds r0, r1, #1`
+  0x0806E01A, no equality test first), the submodule ending when BLDY reaches the target (0x0806E072..0x0806E082); the
+  room is held meanwhile; the PPU caps EVY at 16. **Found**: the port drew Ganon's room with round 7's darkness on every
+  layer and the SNES's levels as a share of 31 (Items.darkFactor: 0.87 from the landing on, two torches lit), the sprites'
+  layers included. Now the two upper maps (the port's bg1 / bg2) are darkened by min(BLDY, 16) / 16 (none at the
+  landing), the lower map / backdrop / sprites stay lit, and BLDY steps a frame at a time with the room held after a
+  torch changes; Prio132's OBJ step is off there (the colour math is cleared). OURS: the port has no drop-in for the
+  overworld hole (Link appears in room 0), so the fall's black is not seen (a drop, pitFall.drop, would take it).
+  Played (harness and real app 1280 x 720, real input, HPFLOOR 0): ck_r106_in00c, the r107 course GANON105_30000:
+  BLDY 0 from the landing; the torches out at 3329 / 3463: 0 -> 8 (8 held frames), 8 -> 31 (23); lit again with the
+  lamp: 31 -> 8, 8 -> 4; Ganon beaten at frame 4470 (harness, `out/h134g1.log`; `shots/h134g1_revive105_1320.png` lit,
+  `shots/h134g1_st8.png` level 8 (half), `shots/h134g1_st31.png` black maps, Link / arrow lit) and 4214 (real app,
+  `out/real134g.log`, `real/shots/real134g_start_win.png`, `real/shots/real134g_st8_win.png`,
+  `real/shots/real134g_st20_win.png`, no error). Anchored test edit: zelda_alttp_r26b_b4 (two torches lit in one frame:
+  the stun is checked after the hold).
+- [x] 134.2 **Fix: the header apply's own rooms (Dark134; Layers.roomBg wrapped by the room's header).** 0x0806D598 first
+  sets BG2's priority (`movs r2, #n` 0x0806D5AE), then: room 0x0D (Agahnim 2, not lights-out): BLDCNT `movs r0, #n`
+  0x0806D5CA (no blend), EVA / EVB 0, BG1's priority the tail's `movs r1, #n` (0x0806D7BE) -- an opaque BG1 at the back;
+  room 0x90 (Vitreous, lights-out): BLDCNT the literal of 0x0806D60C, EVA = EVB = `movs r1, #n` 0x0806D614, BG2 `movs r1,
+  #n` 0x0806D624, BG1 r8 -- the slime map half over the floor, no dark setup, no cone (0x0808AB3E); the property-2 / 7
+  path clears BG1's priority to 0 in room `cmp r0, #n` 0x0806D74A (Blind's, 0xAC) instead of `movs r1, #n` 0x0806D78E.
+  **Found**: 0x90 was dark with the lamp circle and its slime under the floor (`shots/h134_vit90.png`), 0x0D's / Blind's
+  BG1 at a property-2 room's priority 1 (0x0D's added at 14 / 16). Now 0x90 is lit with its slime at 8 / 8
+  (`shots/h134_vit90up2.png`; real app `real/shots/real134v_vit90_win.png`), 0x0D's BG1 opaque at priority 3
+  (`shots/h134_aga0dfix.png`), Blind's light over the sprites (`shots/h134_blindfix.png`; real app
+  `real/shots/real134b_blind_win.png`), Prio132's step off in 0x90 (its colour math is the dark load's 0xB0).
+- [x] 134.3 **Fix / checked: a 0xB3 room's EVA (Dark134 wraps Dark133.applyMask).** The 0xB3 display setup writes no
+  +0x998 (the only site in 0x0806DF4C is the 0xB0 branch's 0x0806DFB4), so a 0xB3 room keeps the EVA the room before left:
+  0 after a plain / 0xB0 / 0x0D room, 8 after a property-4 room or 0x90, 14 after a property-2 / 7 room. EVB is the target
+  at once in every room (the inter-room load 0x08070A24 calls 0x0806C4EC and 0x08070CC8 before the header apply), as
+  Dark133 has it. The lamp-cone map is black with a dithered grey edge (probe134c in 0x92 / 0x0B: 58292 black, 2182 grey
+  of 60474 drawn samples), so only the edge brightens. **Found**: r133 took the 0xB0 EVA (0); now the last room's.
+- [x] 134.4 **Checked: the room being left during a scroll.** The inter-room transition tables (0x0814CBD8 and the
+  others whose entries call 0x0806D7E4 / 0x0806D9FC) run the load (dark load, EVB) and the header apply (BLDCNT, BG1
+  priority, display setup) before their scroll entries, so the whole scroll is drawn with the new room's colour math and
+  lower map -- over the old room's part too (OURS: how the GBA fills the old room's half of its maps during the scroll
+  was not traced). The port draws that: Dark133's mask is tiled over the whole view
+  at the new room's scroll (Mire 0x92 -> 0x93 mid-glide, the cone over both rooms: `shots/h134m_glide1_93.png`; real app
+  `real/shots/real134m_glide1_93_win.png`); a dark room left for a lit one is drawn lit, as the cartridge's state is. No
+  change.
+- [x] 134.5 **Played: dark rooms (no further change).** Sewers 0x41 (0xB0, cone: `shots/h134s_s41.png`; Link is held at
+  the checkpoint's start as r132 found), Agahnim's Tower C0 / D0 (0xB0), Mire 0x92 / 0x93 (0xB3) both ways, PoD 0x0B
+  (0xB3); the lights-out rooms (probe134b) are 35, among them 0x00 (Ganon), 0x90 and the blank-mask rooms. Seen, not
+  followed: holding up on C0's spiral stairs (attribute 0x5E) goes C0 -> D0 -> C0 every 13 frames, much
+  faster than the cartridge's spiral-stair transition (probe134e, `out/h134e.log`; OURS since round 9).
+- [ ] 134.6 **Not done: the fire shield / a storyteller's paid rest.** The Titan's Mitt lineages (861 checkpoints) hold at
+  most 205 rupees (the shield is 500); the 672-rupee r53 lineage has the Power Glove only. Door 104 (room 0x11A, DW
+  3488,2032): from ck_r66_s5dw (mitt, DW south-east) GN131's best spot toward it is 100 px away (the way north is cut off); from
+  ck_r51_pod_dw_pod_done (PoD front, 92 rupees) Link cannot step right or down off the palace stairs (the cells under
+  his right half are solid, probe134g; left works) -- probably the Kiki overlay not re-applied on a checkpoint load (not
+  traced). Door 98 is in the Mire (flute + mitt route, no checkpoint near).
+
+Aids: HPFLOOR 0 for the Ganon plays (Link once revived by his bottled fairy, the cartridge's own rule), HPFLOOR 16 elsewhere (the harness default); the r107 Ganon bot and
+GN131 walks (real input); no cheats, no dev aids. EVALs only read state (probe134a..g print data in the scratch logs only).
+
+Tests: new `zelda_alttp_r134_test` (EXTRA order, install guard, no number tables, cacheVersion >= 119, refusal on an empty
+ROM; on made-up numbers: Ganon's room (entry at the landing's value, the fall's value while dropping, a torch change
+starts the steps, one a frame, the end at the target, the step up first when already there, the factor capped at 16,
+disabled), the header apply's rooms (0x90's priorities / blend, 0x0D's opaque BG1, Blind's priority 0 only on the
+property-2 / 7 path, others untouched), the install (once, only the target maps darkened, the backdrop lit, the room held,
+0x90 lit, other dark rooms unchanged, Prio132 off in room 0 / 0x90, Layers.roomBg by header), the EVA left by the last
+room; with the ROM: the import's own checks and relations only). Anchored test edit: zelda_alttp_r26b_b4 (above). ROM
+scan of the new module / test (`py123/romscan.py`, `out/romscan134.txt`): no strings, only incidental small-value
+windows (as r114-r133). All 144 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests134.txt`:
+r26b_b4 failed first, then the edit; `out/alltests134b.txt` its rerun).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r134_test.lua
+
+## Round 135 (2026-12-08, parity): a palace left after its prize at the entrance room's exit, the spiral stairs' submodule frame by frame, no menu while a dungeon submodule holds the room, storyteller door 104 played
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r135/` (the r134 kit with r135 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); new `harness/tok135.lua`: GW135=1 (a line whenever Ganon's dark sequence changes: text,
+lit torches, Ganon's aux2, Dark134's BLDY / target / held, Dark133's level, the menu; cap 4000 lines), SHOT135_<name>;
+`harness/hold135.lua` (HOLDDIR / HOLDN <= 1200 frames of one d-pad direction, a line on every room / spiral step change,
+HOLDSHOT shots, logs the cap); probes `harness/probe135a..h.lua` (read only; 135h only logs message numbers);
+`py135/ldrsites.py` (literal-load sites of a value, prints only); `out135/spiral_dis.txt` (the submodule's routines'
+disassembly, scratch only); `real135.sh` (re-import, the real-app plays); `doc/entry135.md` this entry).
+**cacheVersion 119 -> 120** (new import data, Stair135): the harness store and the real app re-imported
+(`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 135.1 **Fix: a palace left after its prize comes out at kDungeonExit_To's exit (new `Exit135.lua`, EXTRA
+  `exit135`).** PrepareDungeonExitFromBossFight (0x08075804) finds the boss room in kDungeonExit_From (the literal of
+  0x0807582A) and stores kDungeonExit_To's entry (the literal of 0x08075838) in the room index (+0x9DA, `strh`
+  0x08075846) before the exit; the exit reads the exit table by that room. **Found** (r134's "Kiki overlay" guess was
+  wrong: the overlay is applied on load, probe135a: event 0x20 set, 16 cells patched): G:leaveRoom asked
+  Interior.exitFor for the boss room, which has no exit row, so every pendant / crystal exit used the door fallback (the
+  door's 8 px cell + 20). probe135c: all ten palace boss rooms fell back; the Palace of Darkness put Link at 3936 (its
+  stairs are 3920..3935; the cells under his right half are the stairs' solid edge -- ck_r51_pod_dw_pod_done was written
+  there in r51), Turtle Rock at another of its doors (ck_r87f_crys7). Now a room with no row that is in kDungeonExit_From
+  takes its kDungeonExit_To room's row (Ganon100's imported tables; Agahnim 2's room maps to itself). Saves: G:save of a
+  boss room now stores the entrance room's exit too; a continue starts at the start point, so no saved file is stuck.
+  Played (harness, real input, HPFLOOR 16): ck_r65_ttblind, GFCE x3 (Blind), GTAEA / GTAEB (the crystal, the maiden's
+  heal): out at 504,1979 = the exit row + the 19 px walk (before: 512,2007; `out/h135bl0.log` / `out/h135bl1.log`; new
+  ck_r135_ttexit, `shots/pod49_135_ttexit.png`; real app `real/shots/real135tt_OT135_ttexit_win.png`). The PoD: from
+  ck_r51_pod_dw_pod_done Hl16 Hu40 (into room 0x4A) Hd40 out again at the exit row: Link on the stairs' middle, down / up
+  free (new ck_r135_podfront_exit; `shots/h135_podfront_old_ck.png` the old spot, `shots/h135_podfront_exit.png`; real
+  app `real/shots/real135pod_OT135_podfront_win.png`).
+- [x] 135.2 **Fix: the spiral stairs' submodule frame by frame (new `Stair135.lua`, EXTRA `stair135`).** The stair test
+  0x08084A40 keeps the 0x30 + n tile in +0xB0A and for 0x5E / 0x5F sets submodule `movs r4, #n` 0x08084C5E (0x0F); the
+  dispatch (literal of 0x08070758) gives 0x08071178, which runs Link's stair walk and one step of the 20-step table at
+  the literal of 0x0807118E: 0 / 1 (countdown +0xB0C = `movs` 0x0806E194 when +0xB0A & 4, else 0x0806E1BC;
+  ResetTransitionProps: the filter's counter / direction cleared, its end `movs` 0x0806D958), 2 (the palette filter
+  0x08130FF8 while the countdown is at most `cmp` 0x0806E1E2, twice while +0xCF8 is not 0; the filter's end advances),
+  3-5, 6 (the room load 0x08070A24 -> 0x0806C620: +0xCF8 = `movs` 0x0806C68A, the other direction), 7-10, 11-14 (one
+  filter step each), 15 (two a frame to the end), 16 (walk-out count `movs` 0x08071108), 17 (count down, then `movs`
+  0x0806E43A / 0x0806E44C), 18, 19. Checked at import: 20 Thumb routine pointers then none, each read site inside its step's routine. **Found**: the port
+  loaded the destination at once, so holding up on Agahnim's Tower C0 went C0 -> D0 -> C0 every 13 frames (r134). Now
+  the room and Link are held, the screen darkens over the filter's steps, the room loads at step 6 (the port's load and
+  landing), lightens, and Link is free after step 19: 210 frames C0 -> D0 (+0xB0A & 4), 206 back. Played (harness and
+  real app, real input): ck_r45_tower_c0, up held (hold135, HOLDN 450): the stair at frame 13, step 2 for 114 frames, the
+  veil from frame 114, black 129-137, D0 at 133, light again by 155, free at 223, back in C0 at 338
+  (`out/h135st1.log`; `shots/h135st_hold122.png` (fading), `shots/h135st_hold131.png` (black),
+  `shots/h135st_hold146.png` (D0 lightening); real app `real/shots/real135st_st120_win.png`, `out/real135st.log`, no
+  error). OURS: Link's own steps on the stairs (0x0809DDF4 / 0x0809E034) are not followed (he stands, then stands at
+  the port's landing); the filter's per-colour bit steps are drawn as a black veil of +0xCF8 / end over the whole
+  screen, the HUD included.
+- [x] 135.3 **Fix: no menu while a dungeon submodule holds the room (new `Hold135.lua`, EXTRA `hold135`).** The SELECT
+  test (0x0806CE54) is in dungeon submodule 0's routine (the dispatch's entry 0 = 0x0806CE1C); a torch change sets
+  submodule 0x0B in that frame's sprite code, so the menu is not tested again until the approach ends (a press in
+  between is lost). **Found** (GW135, `out/h135g2.log`): Ganon's first torch went out at frame 3329; G:update asked
+  G:menuWanted before G:updateRoom (where Dark134's hold lives), the r107 bot's lamp press opened the menu at 3330, and
+  BLDY's steps waited 110 frames behind it -- r134's "after the torch-out text" was this menu (no text is open then).
+  Now the menu / dungeon map / START menu are refused while Stair135's module, Dark134's Ganon steps (or a torch change
+  about to start them) or Dark133's level steps run. Played (harness, real input, HPFLOOR 0): ck_r106_in00c, the r107
+  course GANON105_30000: torch out at 3329, BLDY 0 -> 8 at 3330..3337, the lamp menu after; Ganon beaten at frame 4878
+  (one bottled-fairy revive, the cartridge's rule) (`out/h135g3.log`).
+- [x] 135.4 **Played: storyteller door 104 (no port change).** From ck_r135_podfront_exit, Hd40 GN131_3488,2056,400:
+  three fights won, then twelve 600-frame stalls against a type 0x22 it could not reach, a re-plan, and the door: room
+  0x11A (`out/h135gn1.log`; HPFLOOR absorbed 48; new ck_r135_sty104_in). Hu56 Hu4 R: message 0x149 (the Power of Gold
+  hint, `shots/h135s5_r126120.png`), closed with A; no price, no rest -- subtype 3 of kStoryTellerRooms is the hint
+  only (Townsfolk30), as the cartridge. The paid rest stays r126's (door 105).
+- [ ] 135.5 **Not done: the fire shield (500 rupees; no lineage holds it), door 98's paid rest (the Mire), Link's own
+  walk on the spiral stairs.**
+
+Aids: HPFLOOR 16 (the harness default; 112 absorbed in Blind's fight, 48 on the walk to door 104), HPFLOOR 0 for Ganon; the
+r107 Ganon bot, the r124 Blind tokens and GN131 walks (real input); no cheats, no dev aids. EVALs / probes only read
+state (probe135h wraps showMessage to print the numbers).
+
+Tests: new `zelda_alttp_r135_test` (EXTRA order, install guards, no number tables, cacheVersion >= 120, refusal on an
+empty ROM; on made-up numbers: Exit135's mapping (listed room -> entrance row, own row kept, self-mapped / unlisted /
+>= 0x100 rooms, no import, disabled); Stair135's length for both directions, the load frame, the veil (black around the
+load, clear at the end, starting at the threshold), the filter both ways, the install (no load at the stair, the layer
+waits for the load, one load with the stair's attribute, the room held for the whole module, free after, straight
+stairs / disabled load at once, I:staircase wrapped); Hold135 (no menu in the module, Ganon's pending / running steps,
+outdoors, disabled); with the ROM: the import's own checks and relations only). Anchored test edit: zelda_alttp_combat (the walk onto 0x01's spiral stairs waits up to 400 frames for the load). ROM scan
+(`out/romscan135.txt`): only the word "number" and incidental small-value windows (as r114-r134). All 145 zelda_alttp /
+zelda_input / zelda_widescreen tests pass (`out/alltests135.txt`: combat failed first, then the edit; `out/alltests135b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r135_test.lua
+
+## Round 136 (2026-12-08, parity): Link's own walk on the spiral stairs, the stairs' palette filter per level, door 98 played (no money)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r136/` (the r135 kit with r136 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); new `harness/hold136.lua` (HOLDDIR / HOLDN <= 1200 frames of one direction, a line per
+change with the module step, Link x / y / facing / walk step and the filter's level of 31, HOLDSHOT shots, NOFILT136=1
+leaves the filter out for a comparison, logs the cap); probes `harness/probe136a.lua` (spiral stair cells),
+`harness/probe136b.lua` (attribute grid; both read only); `py136/sim.py` (the module + walk simulated from the ROM,
+prints only), `py136/filt.py` (the filter tables' sums, prints only); `out136/` disassembly (scratch only);
+`real136.sh` (re-import, the real-app play)). **cacheVersion 120 -> 121** (new import data, Stair136): the harness store
+and the real app re-imported; a user's cache re-imports on its own.
+
+- [x] 136.1 **Fix: Link's own steps on the spiral stairs (new `Stair136.lua`, EXTRA `stair136`).** Submodule 0x0F
+  (0x08071178) runs Link's stair walk 0x0809DDF4 every frame before its step, and steps 17 / 18 (0x0806E414 /
+  0x08071144) run the walk-out 0x0809E034. The stair test's setup 0x0809DC94 (from 0x08084C5A): countdown +0x1803
+  (`movs` 0x0809DCDA), turn count +0x180A (0x0809DCE2), target x +0x170C = x - 15 (+0xB0A & 4) or + 16, sub-pixels
+  cleared. The walk: y velocity -2 (4.4 fixed point: 1/8 px a frame) while the countdown runs, then x -2 (up) or y -2 /
+  x +2 (down); the walking step +0x16D4 counts 0..5 at 4 frames a step (0x08097024's submodule-0x0F branch, the table at
+  the literal of 0x08097100, wrap `cmp` 0x0809712C); after the turn count Link faces left (up) / right (down); at the
+  target x RepositionLinkAfterSpiralStairs (0x0806E5A0, tables at the literals of 0x0806E5EE / 0x0806E604) moves him and
+  the walk-out starts: facing down after 6 frames, x -4 / y +2 (up) or x +4, then straight down 1 px a frame. All the
+  immediates / literals / calls checked at import. **Found**: r135 held Link still through the module and put him at the
+  landing at the load. Now he walks the cartridge's path (into the stairwell, the turn, the walk-out facing down); the
+  room load keeps his position (as the cartridge); the reposition goes to the table's spot plus what takes the walk-out
+  to the port's landing. Played (harness, real input): ck_r45_tower_c0 up held (`out/h136st13.log`, `out/h136st14.log`):
+  stair at frame 13, D0 at 133, Link at 396,282 facing left through the dark, reposition at 154 (416,268), walk-out
+  facing down, free at 223 on 408,306 -- **210 frames, as r135**; back down D0 -> C0: 236 -> 442 = **206, as r135**.
+  Ganon's Tower ck_g98d_foyer95 (room 0x0C -> 0x8C, up): 13 -> 223, 210 frames (`out/h136gt1.log`). The walk's own end
+  without RepositionLinkAfterSpiralStairs' level offsets vs the port's landing: C0 -> D0 409,310 / 408,306; 0x0C -> 0x8C
+  121,78 / 120,50 (a level change: the cartridge's +-0x18) -- the same (+1,+4) left over in both (OURS: kept on the
+  port's landing). Real app (W 1280 x 720): `real/shots/real136st_st120_win.png` (darkening, Link and the HUD lit),
+  `real136st_st130_win.png` (black field, Link / HUD), `real136st_st150_win.png` (D0 lightening, Link on his walk spot),
+  `out/real136st.log` no error, end on 408,306.
+- [x] 136.2 **Fix: the stairs' palette filter per colour level (Stair136; Stair135's black veil steps aside).** The
+  filter 0x08130FF8 masks by the table at the literal of 0x08131002 [+0xCF8 & 15]; 0x08130ED4 steps each component of
+  colours 0, 0x20-0x7F, 0xC0-0xC7, 0xCC-0x157, 0x160-0x16F, 0x180-0x1FF by one when the word for its original level
+  (the table at the literal of 0x08130EE2, two words a level) has no mask bit. A level so depends only on its original
+  level and the steps taken: one 32-entry table a frame, the same for r, g, b (checked with the ROM: every level reaches
+  0 over the 31 darkening steps and comes back over the 32 lightening ones). The field is drawn into a canvas and through
+  that table (shader); the HUD (BG rows 0-1) and Link (OBJ row 7) are left out, as the cartridge. **Found** on the way:
+  Seamless' crossfade started at the load from the last (filtered, black) picture and blacked the lightening out; the
+  crossfade is skipped while the module runs. Shots: `shots/h136st13_hold122.png` (C0 darkening), `h136st13_hold131.png`
+  (black, Link and HUD lit), `h136st13_hold150.png` (D0 lightening, Link facing left on his walk), `h136st13_hold200.png`
+  (walk-out facing down), `h136gt1_hold125.png` / `h136gt1_hold150.png` (Ganon's Tower).
+  OURS: the split is the field vs Link / the HUD (BG rows 8-11 hold nothing here); Link's shadow is a field sprite.
+- [x] 136.3 **Played: storyteller door 98 (no port change; no paid rest -- 7 rupees).** From ck_r72_t_mireopen (DW
+  296,3320, 7 rupees): E98 (planner walk, real input; HPFLOOR absorbed 36) into room 0x114 (new ck_r136_door98_in;
+  ck_r136_door98_out outside). The storyteller (0x28 subtype 4, kStoryTellerRooms) at 400,320: WALK126_400,342 Hu2 R:
+  message 0xFE ("... if you pay me 20 Rupees", `shots/h136d98d_r12610.png`), the choice "Pay Rupees"
+  (`h136d98d_r12640.png`), A -> 0x100 ("not interested in talking to people who don't have Rupees",
+  `h136d98g_r12680.png`), rupees unchanged -- Townsfolk30's rule. No rupee source in reach: no Mire lineage holds 20
+  (the most is 13, ck_r74_g98b3); outside door 98 the only actor is a 0x55 out of reach.
+- [ ] 136.4 **Not done: the fire shield.** From ck_r53_hype_out (672 rupees, Power Glove) E87 (the village shop, DW
+  1352,1884): the planner finds no overworld path (`out/h136fs1.log`); still no lineage with 500 rupees and the way.
+
+Aids: HPFLOOR 16 (the harness default; 36 absorbed on the walk to door 98); the planner walks (E / WALK126, real input);
+no cheats, no dev aids. Probes only read state.
+
+Tests: new `zelda_alttp_r136_test` (EXTRA order, install guard, no number tables, Stair135's veil switch, cacheVersion >=
+121, refusal on an empty ROM; on made-up numbers: the walk (countdown, sideways, turn, reposition, walk-out, facing
+down, straight down, the 0..5 step cycle, the down stair's direction), the dry run and the corrected end on a landing,
+the module's own length, the filter's levels (none / darkening / black / black after the load / lightening / none after,
+a mask bit holding a level), the install (Link walks, the camera kept, ends on the landing facing down, the walk's own
+end logged, disabled = held); with the ROM: the import's checks, every level to 0 and back, the directions / facings,
+the walk ends inside the module). Anchored test edit: zelda_alttp_walls (a walk that starts a spiral stair's module stops
+there: Link walks into the stairwell now). All 146 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests136.txt`: walls failed first, then the edit).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r136_test.lua
+
+## Round 137 (2026-12-08, parity): door 98's paid rest played (the Mire shed's 20 rupees), the fire shield bought (Kakariko portal route) and made Link's shield, the spiral stairs' landing / sounds by the cartridge
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r137/` (the r136 kit with r137 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); new `harness/tok137.lua`: CW137_<d>_<v>_<cap> (real d-pad toward a coordinate; when
+stuck 3 frames it lines up with the 16 px grid on the other axis, faces d and swings: bushes cut; cap 3000, logs when it
+gives up); `harness/hold137.lua` (hold136 + a line per spiral stair with Stair137's rule / the port's landing / the end,
+the stair sounds); probes `harness/probe137a..h.lua` (read only: an area's doors / rooms / chest items, a room's chests,
+attribute grids, overworld attributes, solid flags, tok127's BFS path, the sword's cut point and map16 match, Link's
+shield); `st137.sh` (a stair hold + steps), `real137.sh` (re-import, three real-app plays); `py137/thumbdis137.py`
+(Thumb disassembly, prints only), `out137/` disassembly (scratch only)). **cacheVersion 121 -> 122** (new import data,
+Stair137): the harness store and the real app re-imported (`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 137.1 **Played: door 98's paid rest (no port change).** No Mire lineage holds 20 rupees; the Mire shed (entrance
+  95, room 0x10D, DW 160,3264; probe137a: chests 0x17 / 0x36) holds a piece of heart and 20 rupees behind a ring of push
+  blocks. From ck_r72_t_mireopen (7 rupees): E95, PG168,200 PG168,120 PG144,120, Hd60 (block 0x74 down), Hl30 Hu10
+  RC120 (20 rupees), PG160,192 PG112,192 PG112,152, Hl60 (0x75 left) Hu60 (0x72 up) Hr60 (0x73 right) Hu10 RC120 (the
+  piece), Hd30 X8 Hd400 out, E98 (new ck_r104_r137_door98_in27). **Time as an aid: 3383 frames (56 s of play) from the
+  checkpoint to the two chests**, HPFLOOR absorbed 0 (the sparks took 8). Rest: WALK126_400,342 Hu2 R126: "How about
+  it?" (Pay Rupees, `shots/h137s3_r12640.png`), A, the story, then 27 -> 7 counted down a rupee a frame with 0x73 every
+  8 frames and the hearts filler 52 -> 88 a step of 8 every 10 frames with 0x6F (`out/h137s3.log`,
+  `shots/h137s3_r126200.png`; new ck_r104_r137_door98_paid) -- **the same steps and sounds as r126's door 105**. Real
+  app (1280 x 720): the same counts (`out/real137d98.log`, `real/shots/real137d98_r12640_win.png`,
+  `real137d98_r126200_win.png`), no error. Earlier tries: the planner's PG pushed a block under a chest
+  (`out/h137m3.log`), as the cartridge would.
+- [x] 137.2 **Fire shield: the planner gap found, the shield bought; fix: a bought shield is Link's shield (new
+  `Shop137.lua`, EXTRA `shop137`).** Why E87 had no path from ck_r53_hype_out (DW 0x74, Power Glove, hammer, mirror):
+  a real blocker plus a planner gap -- the Dark World's south reaches the Village of Outcasts only past the Titan's Mitt
+  rock (rando logic: South DW's exit "Village of Outcasts Heavy Rock"); the way with the Power Glove is the Light World's
+  Kakariko portal (r59), which the one-world planner never takes. Played (harness, real input): MENU23 M (the mirror),
+  GN131 / G / WK / GN127 legs through Kakariko and the Lost Woods (r59's legs), MENU14 HAM HAM (the pegs), the light rock,
+  the portal -> DW 0x50 (new checkpoints ck_r104_r137_lw32_672, _lw_kakariko672, _lw_n1, _lw_woods, _dw50_portal675).
+  The portal clearing's way out is a row of bushes the planners' followers could not cut (the sword's left cut point is
+  Link + (-1, 16): CW137 lines up first, probe137g); then down x 128 into 0x58 (ck_r104_r137_dw_58_678), GN127 + E87
+  (room 0x110, ck_r104_r137_shop87_in679). WALK126_120,400 Hu20 R126: 679 -> 179, the red shield held over the raised
+  hand through "Thank you very much ..." (receipt 5, pose 0x1D; `shots/h137b3_r12612.png`, the receipt picture in its
+  own colours). **Found**: Shop.lua set only progress.shield; the inventory's shield byte (+0x3E, Link_ReceiveItem's
+  kValueToGiveItemTo target) stayed 1 -- Link kept the fighter's shield picture and Fire85 / OwEnemies27's shield
+  tests (shieldLevel) still saw 1: the fire shield would not have blocked a fireball. Now a bought shield ware sets the
+  byte and shieldLevel from Gear's tables (never lowering a better one). After: INV 3E=2, Link with the red shield
+  (`shots/h137_shield_before_after.png`; new ck_r104_r137_shop87_fireshield). Real app: `out/real137shop.log`,
+  `real/shots/real137shop_r12612_win.png` (receipt), `real137shop_after_win.png` (red shield, HUD counting down), no
+  error. Aids: HPFLOOR 16 absorbed 4 on the Light World walk and 28 on one village try (0 on the kept legs to the shop).
+- [x] 137.3 **Fix: the spiral stairs' landing and sounds (new `Stair137.lua`, EXTRA `stair137`).**
+  RepositionLinkAfterSpiralStairs (0x0806E5A0): table index = 1 when +0xB32 (the stair's plane, the header loader's
+  +0xBBB.. 0x08080EF0) is 0 and +0xB3A is not 0, + 2 up; +0xB3A (0x08084B68..0x08084B8C) is 2 when Link is on the lower
+  level (+0xA10) or +0xB1E; with TM's OBJ bit (step 7 0x0806E234 stores 0x16 / 0x17, so always at the walk's end) and
+  +0xB32 != 2, +0xB3A != 2: y + `adds` 0x0806E64E (0x18) (the else branch's `subs` 0x0806E69E is never reached from a
+  stair: step 0 clears the bit only for a lower-level start, which makes +0xB3A 2). Step 19 (0x0806E4B8): +0xB1E /
+  +0xA10 from the plane tables at the literals of 0x0806E4C0 / 0x0806E4D8. Sounds (player 0x0812A324): the walk's setup
+  0x33 up / 0x31 down (`movs` 0x0809DD24 / 0x0809DD86), the walk's end 0x34 / 0x32 (0x0809E018 / 0x0809DFBE), step 7
+  0x46 (0x0806E36C). **Found**: Stair136 aimed the walk at the port's landing (the stair's last row - 6) and took
+  Link's level after the stair test had already switched it; no stair sound played. Now the walk's end is the
+  cartridge's (index + offset); the level at the test is Stair135's lowerBefore. Played (harness, real input,
+  `out/h137st5.log`, `out/h137st6.log`): Ganon's Tower ck_g98d_foyer95 up (lower level start: index 3, no offset):
+  121,56 (port landing 120,50, i.e. r136's leftover now (+1,+6)), Link walks after; Agahnim's Tower ck_r45_tower_c0 up
+  (upper level, plane 0: index 2, +0x18): 409,334 (port 408,306), Link walks down / left after; sounds 33@19 46@139
+  34@159, back down 31 / 46 / 32 (`HOLD137 sounds`). Real app: `out/real137st.log` (D0 409,334), shots
+  `real/shots/real137st_st120_win.png` .. `real137st_st230_win.png`, no error. Checked, no change: Link's shadow
+  (kLinkShadows_Chardata 0x169774, OBJ palette 4 = colours 0x140-0x14F) is in a row the filter steps, so it darkens with
+  the field as the port draws it.
+  OURS: +0xB1E is modelled as the level Link had when the room was entered (or the last stair's table value); C0's +0x18
+  rests on that (a +0xB1E of 1 would give index 3 instead). The sounds are not panned by Link's screen spot.
+- [ ] 137.4 **Not done: goal 4 (a sweep of rarely visited areas).**
+
+Aids: HPFLOOR 16 (the harness default; 0 absorbed on door 98's play, 4 / 28 on the shield route's walks); the planner walks
+(E / PG / G / GN127 / GN131 / WK, real input); CW137 and HK holds (real input); no cheats, no dev aids. Probes only read
+state.
+
+Tests: new `zelda_alttp_r137_test` (EXTRA order, install guards, no number tables, cacheVersion >= 122, refusal on an
+empty ROM; on made-up numbers: the plane from the header bytes, the rule (index / offset for up / down, upper / lower,
++0xB1E, planes 0 / 1 / 2), the install on a stub game (the cartridge's end instead of the port's landing, the three
+sounds once each, step 19's +0xB1E, disabled -> the landing and no sound); Shop137 (the shield byte set, raised, never
+lowered, another byte ignored, Shop.update's purchase); with the ROM: the import's checks, one offset both ways, plane 2
+ends lower, five different sounds, the shadow's row filtered). All 147 zelda_alttp / zelda_input / zelda_widescreen
+tests pass (`out/alltests137b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r137_test.lua
+
+## Round 138 (2026-12-08, parity): +0xB1E's writers found, the spiral stairs' level offset read again (plane 2 only), the 0x1xx rooms' stairs (Blind's cellar), a shop checkpoint's "frozen" Link explained, the fire shield against a fireball
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r138/` (the r137 kit with r138 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); new `py138/stores138.py` (Thumb stores to base 0x03002230 + an offset, straight-line
+constant tracking over the code, prints only); probes `harness/probe138a.lua` (every spiral stair of every room: its
+plane, destination, the paired stair back, the cartridge walk + reposition for +0xB1E 0 / 1 and the round trip, checked
+on the destination's solid grid), `probe138b` (attribute rows), `probe138c` (stairs of rooms 0x100-0x127),
+`probe138d` (the game's fields after a checkpoint, the open text), `probe138e` (a player's save in a room and the
+continue from it), `probe138f` / `probe138g` (overworld / room sprite lists of a type), `probe138h` (the staged
+fireball check, below); `harness/post138.lua` (d-pad / press steps after a hold, <= 600 frames each, a shot, a
+checkpoint); `bh138.sh` (ow52 steps, a hold137 hold, more legs); `real138.sh` (re-import, two real-app plays)).
+**cacheVersion 122 -> 123** (new import data, Stair138): the harness store and the real app re-imported
+(`real/reimport.sh`); a user's cache re-imports on its own.
+
+- [x] 138.1 **+0xB1E's writers (no change to the r137 model's use; kept closer, new `Stair138.lua`, EXTRA `stair138`).**
+  `py138/stores138.py B1E`: 18 stores, all `strh` to 0x03002D4E: the in-room stairs (0x0806DE22 / 0x0806DE9C,
+  0x0806E76E / 0x0806E7E8: 0 / 1 together with +0xA10 unless +0xAF0 is 2), the spiral stairs' step 19 (0x0806E4D6)
+  and the inter-room stairs (0x0806EA18) from the plane table at 0x08153538, the four doorway transitions only when
+  the door swaps the level (0x0806F5B0 / 0x0806F800 / 0x0806FAA8 / 0x0806FDAC: `+0xA11 & 1` -> +0xA10 ^= 1, +0xB1E =
+  +0xA10), the entrance / starting-point loads (0x080739C0, 0x08073FD0, 0x08078A26, 0x08078DEC, 0x0807911A), a room
+  tag (0x0808B1B2: 1), the hole to the room below (0x0809BE7E toggles it with room + 16, 0x0809E510 from the pit plane
+  table). +0xA10's 40 writers include Link's own (ledges etc., 0x08099xxx / 0x0809Fxxx) that never touch +0xB1E. So
+  +0xB1E (zelda3's link_is_on_lower_level_mirror) is the level of the last room-level event; a plain doorway and a
+  ledge drop keep it. **Real values per stair** (`out/probe138a.log`, P138S lines): no stair in the game has plane 1
+  (97 plane 0, 10 plane 2), so after a spiral stair +0xB1E = +0xA10 (0 / 0 or 1 / 1); arriving by the paired stair
+  every one of the 107 up-stairs gets +0xB1E = 0 (plane-0 pair) or 1 (plane-2 pair) -- with r138's rule (138.2) 106
+  of 107 round trips end on floor (the 107th, 0x66 -> 0x16, has one corner of Link's box on a 0x13 slope at the
+  stairwell's middle x). Agahnim's Tower C0 -> D0: Link enters C0 on the upper level (B0's plane-0 stair or a
+  doorway) -> +0xB1E 0, index 2 (+0xB1E 1 would put him at 409,289 in the wall: solid). Stair137's "the level on
+  entering the room" was right for every stair round trip; Stair138 now keeps it across plain doorways and ledge hops
+  and sets it on the in-room stairs, as the writers above do. OURS: an entrance's own +0xB1E byte is taken as the level
+  it starts on; a room change that keeps the level is taken as a plain doorway.
+- [x] 138.2 **Fix: the spiral stairs' level offset is plane 2's (Stair137.rule, anchored edit; Stair138 checks the
+  branch at import).** RepositionLinkAfterSpiralStairs (0x0806E5A0) with TM's OBJ bit: `cmp r6, #2` (0x0806E622)
+  then `bne` past the block (0x0806E624): +0xA10 = 3 and y + 0x18 (unless +0xB3A is 2) run only when +0xB32 IS 2; the
+  other branch (`cmp` / `beq` 0x0806E67C) skips plane 2. r137 read it the other way round. **Found** with probe138a:
+  r137's rule put Link in a wall after 33 of the 105 round trips (e.g. Ganon's Tower 0x8C -> 0x0C at 127,52,
+  0x1C -> 0x8C, the Palace of Darkness 0x09 -> 0x4A, 0x26 -> 0x76) and 24 px low after C0 -> D0 (409,334); the
+  corrected rule: 0. Played (harness, real input, hold137): ck_r45_tower_c0 up: D0 at 409,310 (port landing 408,306),
+  back down D0 -> C0 408,308, sounds 33 / 46 / 34 and 31 / 46 / 32 (`out/h138st1.log`); free after (`out/h138st2.log`:
+  Hd12 -> 409,324, Hr12, Hl24; `shots/h138st2_hold224.png` Link on the carpet in front of D0's stairwell). Ganon's
+  Tower ck_g98d_foyer95: 0x0C -> 0x8C up from the lower level 121,56 (index 3, no offset, as r137), then 0x8C -> 0x0C
+  (plane 2, upper start): index 0 + 0x18 -> 120,75 on the lower level (port landing 120,74; r137's rule: 120,51 inside
+  the stairwell), Link walks after (`out/h138gt1.log`, `shots/h138gt1_hold224.png` 0x8C, `shots/h138gt2_hold448.png`
+  back in 0x0C).
+- [x] 138.3 **Fix: the stairs of rooms 0x100+ stay in those rooms (Stair138).** The stair test builds the destination
+  as `(+0x9DA & 0xFF00) | travel byte` (0x08084B3C `movs r3, #0xFF`, `lsls r3, r3, #8`, `ands`, 0x08084B54 `orrs`);
+  Interior:staircase returned the byte alone. **Found** (probe138c): the only stairs in 0x100-0x127 are Blind's house
+  0x119 (entrance 97, Kakariko) <-> its cellar 0x11D (a piece of heart, four chests): the port loaded dungeon room 0x1D
+  / 0x19. Played (harness, real input): ck_r104_r137_lw_kakariko672, GN131_524,1730,400 E97 (one fight), W204,320, up
+  held: 0x119 -> 0x11D, Link at 201,311 in front of the cellar's stairwell (port landing 200,306), then Hd30 Hr30 Hl30
+  free (`out/h138bh8.log`, `shots/h138bh8_hold245.png`; new ck_r58_r138_blind_cellar). HPFLOOR absorbed 0.
+- [x] 138.4 **A checkpoint inside a shop: not a port bug (no change).** ck_r104_r137_shop87_in679 / _fireshield: Link
+  "cannot move" because a text is open (probe138d: textBox waiting for a key, message "May I help you? ..."): the
+  clerk's greeting (Shopkeeper_StandardClerk: once Link is within y + 0x60) -- the checkpoint loader rebuilds the room's
+  actors, so the clerk greets again, and the r137 drivers pressed no A. One / two A presses close it and Link walks
+  (`out/h138shop3.log`, `out/h138fz2.log`: 384 -> 405). A player cannot hit it: G:save inside the shop stores the
+  exit (DW 2032,1628, no resume), and a continue from that save (probe138e: title / file select by real presses)
+  starts on the pyramid as r101's Dark World rule, Link free (`out/h138shop4.log`, `shots/h138_shop_continue.png`).
+- [x] 138.5 **The fire shield against a fireball; fix: the outdoor fireball's shield test is Fire85's (new
+  `Fire138.lua`, EXTRA `fire138`, no import data).** No fireball source is reachable from the shield checkpoint in
+  play: the Village of Outcasts is closed without the Titan's Mitt (r137), the planners found no Light World path
+  past Kakariko's woods to Lake Hylia's Zoras (`out/h138fz4..8.log`: GN131 / CW137 gave up at 1344..1424,1848), the
+  nearest Medusas are in the Palace of Darkness (0x09) and Swamp. **Staged check (a test aid, not play):** probe138h
+  puts the Zora's fireball (OwEnemies27's spawn as Sprite_SpawnFireball) 44 px below Link outside the shop, aimed at
+  him at 0x20: with the Fire Shield facing it -> blocked, no damage; his back to it -> hit 32 -> 28
+  (`out/h138fire1.log`); the same with the fighter's shield (ck _in679) -> hit both ways (`out/h138fire2.log`).
+  **Found**: the block was silent -- OwEnemies27's outdoor copy (r27) only removed the fireball and took the facing
+  without the sword's remap; the cartridge runs one routine for both (0x080E8334: the spark `bl` 0x080C444C, the sound
+  `movs` 0x080E84C8). Now the outdoor fireball takes Fire85.test after OwEnemies27's frame: spark (Spark108 draws it)
+  and sound as indoors (`out/h138fire5.log`, `shots/h138fire1_front9_zoom.png` the fireball meeting the red shield,
+  `shots/h138fire5_front_end_zoom.png` the spark).
+- [ ] 138.6 **Not done: goal 4's sweep; a played (not staged) fireball against the fire shield.**
+
+Aids: HPFLOOR 16 (the harness default; 0 absorbed on the plays above); the planner walks (GN131 / W, real input); the
+staged fireball of 138.5 (spawned by the probe, reported as such); no cheats, no dev aids. Probes only read state.
+
+Tests: new `zelda_alttp_r138_test` (EXTRA order, install guards, no number tables, cacheVersion >= 123, refusal on an
+empty ROM; on made-up numbers: the destination's high byte, the staircase wrapper (0x1xx room, dungeon room, no
+import, disabled), +0xB1E's bookkeeping (entrance, plain doorway, ledge drop kept, level-swapping transition,
+in-room stairs, the spiral module left alone), Stair137's rule (offset only for plane 2 from the upper level), Fire138
+(the old test held off, Fire85's block with spark / sound, the first shield, behind Link, other sprites, no import);
+with the ROM: the import's checks, the plane compare shared with Stair137). Anchored test edit: zelda_alttp_r137 (the
+rule's offset checks now plane 2's). All 148 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests138.txt`).
+
+Real app (1280 x 720, re-imported, `real138.sh`): ck_r45_tower_c0 up -> D0 at 409,310, Hd10 -> 406,319
+(`out/real138st.log` no runtime error; `real/shots/real138st_st230_win.png`); ck_r58_r138_blind_cellar up -> room 0x119
+at 200,307 in front of the stairwell with Blind's 0x29 in the room, Hd16 -> 200,331 (`out/real138bh.log`,
+`real/shots/real138bh_house_win.png`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r138_test.lua
+
+## Round 139 (2026-12-08, parity): the Fire Shield against the Zoras' real fireballs (Lake Hylia), the planner's portal / bush gaps, a spat fireball's sound, the 0x66 stair's middle start, the starting points' palace / level bytes and +0xB1E from the entrance byte
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r139/` (the r138 kit with r139 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); new `t139.sh` (t.sh + tok139, CKWAIT=0, checkpoints ck_r139_*), `bh139.sh` (bh138 for the
+stair holds), `harness/tok139.lua`: GN139_<x>,<y>,<r> (GN131's walk with the mirror portal as a no-go box and a bush in the
+way cut: the sword's cut point lined up by a sideways shift <= 16 px, then a swing; caps: legs <= 20, 12 fights, 12 cuts,
+1500 frames a leg, logs when it gives up), FB139_<n> (<= 1600 frames standing: a line per Zora state change, fireball
+seen / gone, hp change, shield block / spark, sfx; FBFACE=1 a one-frame tap toward each new fireball, FBFACE=back away from
+it; FBSHOT shots; the dodge guard off), CLR139_<r> (fights foes within r px, cap 8); probes `harness/probe139a.lua`
+(overworld attribute grid), `probe139b` (live actors), `probe139c` (staged: the starting points and Game:enterStart for
+each), `probe139d` (a save + continue, as probe138e), `probe139e` (entrances' doors / level bytes); `py139/blsites.py`
+(every Thumb bl to a target), `py139/fnstart.py` (prints only); `real139.sh` (re-import, two real-app plays)).
+**cacheVersion 123 -> 124** (new import data: Fire139, Start139): the harness store and the real app re-imported; a user's
+cache re-imports on its own.
+
+- [x] 139.1 **Played: the Fire Shield against the Zoras' real fireballs (no port change for the block; harness
+  gaps found and closed).** From the shield lineage's Light World spot outside the village shop (ck_r58_r138_lw_lake,
+  LW 0x1A 1344,1848, Fire Shield, 179 rupees). Why r138's GN131 got stuck: (1) **a planner gap, not a port bug** -- its
+  path ran over the mirror portal Link had arrived by (1352,1928), and touching it is the cartridge's way back to the Dark
+  World (f1: area 0x1A -> 0x5A at 1344,1920); (2) **a planner gap** -- a bush level with Link's head (attr 0x50 at
+  1136..1151 x 1968..1983, Link at 1152,1968) stops him (Walk80's probes), and the sword's left cut point from the ROM's
+  table is Link + (-1, 16) = 1151,1984 (grass): the follower swung at nothing (`out/f3.log`, `shots/pod49_f3c.png`); from
+  y 1952 the cut point is on the bush and it is cut (`out/f7.log`, `shots/pod49_f7b.png`). GN139 closes both:
+  ck_r58_r138_lw_lake GN139_2800,3380,400 walked to Lake Hylia (2704,3379, area 0x35) in one go -- 8 bushes cut, 7
+  fights, HPFLOOR absorbed 0 (`out/f8.log`; new ck_r139_lw_lake35_fireshield), then GN139_2760,3440 to the cliff above
+  the water (2739,3451; new ck_r139_lw_lake35_shore). FB139_1500 facing the water (`out/f12.log`): the Zora surfaces at
+  home + its random offset on deep water, 127 frames up, spits at delay 48, 127 frames, 23 down, 128 under (as
+  OwEnemies27's ROM tables); **3 fireballs blocked: no damage, the repulse spark at the shield, sound 9** (Fire85 /
+  Fire138's), 1 hit: a fireball coming in diagonally (v -32,13) met Link's body box before the shield box -- the
+  cartridge's order (0x080E8334: Sprite_CheckDamageToLink, then the move, then the shield test). Back turned
+  (FBFACE=back, `out/f13.log`): 3 hits (24 -> 20 -> 16, the floor absorbed 4), no block. Shots:
+  `shots/f12_block1.png` (the spark at the red shield, the Zora in the water), `shots/f13_hit1.png` (facing away, hit).
+  Real app (1280 x 720, re-imported, `real139.sh`, no runtime error): ck_r139_lw_lake35_shore FB139 facing the water:
+the spit sound 0x59 at 271 / 676, both fireballs blocked (spark, sound 9), hp 24 kept (`out/real139fb.log`,
+`real/shots/real139fb_OT135_b1_win.png` the spark at the shield); ck_r88_lowdm E26 W120,64 up held: 0xFD -> 0xED, Link
+high in the stairwell (120,24 at the walk-out's end, `real/shots/real139sc_st228_win.png`), Hd30 -> 120,68
+(`out/real139sc.log`, `real/shots/real139sc_after_win.png`).
+
+Aids: HPFLOOR 16 (0 absorbed walking / blocking, 4 on the back-turned test); real input only.
+- [x] 139.2 **Fix: a spat fireball's sound (new `Fire139.lua`, EXTRA `fire139`).** Sprite_SpawnFireball (0x080E89E4):
+  `movs r0, #0x55`, the allocator, `blt` past it all on a full table, then `movs r1, #n` 0x080E89FC + `bl` 0x080CF140
+  (the sprite pan wrapper into the player): every fireball starts a sound. Its six callers (`py139/blsites.py`): the
+  Debirando 0x080D6DEC, the Zora's attack state 0x080E8768 (its graphics table is OwEnemies27's zoraAttackGfx), the
+  Medusa 0x080F53C6 (every 0x80 frames, Link's level), the catfish's second gift 0x080F79B2 (not ported, Catfish79),
+  Blind 0x08101660, the junction 0x0810B70E (delay 0x18). **Found** (FB139: only the block's sound and Link's hurt sound
+  in the log): the port's five spawn sites count their fireballs but start no sound. Now each new count in a frame starts
+  the import's id (`out/f14.log`: sfx 0x59 at the spit, then 9 at each block).
+  OURS: the sound starts after the frame's sprites; no pan.
+- [x] 139.3 **The 0x66 -> 0x16 spiral stair (no port change).** r138's probe started the round trip at the stairwell's
+  middle x (383) and found a corner on 0x13. In play that start is not reachable: 0x66's stairwell is Link's width
+  (x 376..391, walls at 392), Walk80's up probes at x + 15 stop him at 377..383 and the nudge slides him to 376
+  (`out/s5.log`: arriving from 0x16 Link stands at 377,55, the next trip starts from 376). Played (harness, real
+  input, ck_r57_sw_66up, up held 900): 0x66 -> 0x16 at 376,52 (index 0), back 0x16 -> 0x66 at 377,55, again 376,51 /
+  377,54; sounds 31 / 46 / 32 and 33; free after: down / left / right in 0x16's diagonal corridor slide along its
+  0x13 / 0x1B wall (`out/s6.log`, `shots/s6_hold217.png` the landing, `shots/s6_post.png` after the walk).
+- [x] 139.4 **Fix: the starting points' palace / level bytes, and +0xB1E from the entrance's level byte (new
+  `Start139.lua`, EXTRA `start139`).** The entrance loader (record 0x08150EC4 + n * 0x2C, `mov ip` 0x08078AD2) reads
+  +0x20 -> +0xAB2 (the palace) and +0x22 -> +0xA10 = byte >> 4, **+0xB1E = byte & 0xF** (0x08078DD2..0x08078DEC); the
+  starting-point loader 0x08078F64 (0x08150D24 + n * 0x2C) has a halfword at +0x20 (-> +0x9DE), the palace at +0x22
+  (0x080790EE) and the level byte at **+0x23** (0x08079100..0x0807911A). **Found**: Extract read the starting points with
+  the entrance layout (palace +0x20, level byte +0x22); staged with probe139c (`out/p1.log`): a continue at Link's house
+  started on the LOWER level with palace 0 (the HUD's key counter in the house), the Sanctuary's / prison's / throne
+  room's / mountain caves' palace bytes were off; and Stair138 took +0xB1E on an entrance / continue as the level Link
+  starts on -- the cartridge's low nibble differs for 15 of the 137 entrances (0x01: upper level, +0xB1E 1; e.g. the
+  Sanctuary 2, the castle 4, the Spiral Cave 26) and four starting points. Now the starting points' bytes come from the
+  import (patched before Game:enterStart) and a new interior's +0xB1E is the record's low nibble (`out/p2.log`: Link's
+  house upper level, palace 0xFF, no key counter; the Sanctuary's +0xB1E 1). Played (harness, real input):
+  ck_r88_lowdm E26 (the Spiral Cave, room 0xFD), W120,64, up held: +0xB3A 2 from +0xB1E 1 -> table index 1, Link at
+  120,25 in 0xED high in the stairwell (index 0 would be 120,52), then the walk-out; Hd30 / Hr20 / Hl20 / Hd20 free
+  (`out/d3.log`, `shots/d3_hold226.png`). Continue (probe139d, a save + the title / file presses): the Sanctuary, upper,
+  palace 0, +0xB1E 1 (`out/p3.log`, `shots/p3_continue.png`). Link's house staged with Start139 disabled / enabled
+  (`out/p5.log` / `out/p6.log`): lower true, palace 0, the HUD's key counter (`shots/p5_sp0.png`) -> upper, palace 0xFF,
+  no key counter (`shots/p6_sp0.png`; the field is still black at frame 90 in both).
+  OURS: the starting point's +0x9DE halfword is not used.
+- [ ] 139.5 **Goal 3's sweep (areas with no r120-r138 visits):** Lake Hylia (above), the Swamp Palace's 0x66 / 0x16
+  (above), the Tower of Hera's entrance room 0x77 (ck_r80_hera E51: the Mini Moldorm / Kodongos off screen stay paused,
+  Pause97; the crystal switch blocks keep the bot below -- not played further), the Eastern Palace's entrance hall 0xC9
+  (ck_r52_ep_in W248,140: the three Popos fought, nothing amiss). Open: the Zora's surfacing tile (its tile check
+  0x080C79F8 -> 0x080C6F48 -> 0x080C7014 not traced; OwEnemies27 tests the attribute under its middle).
+
+Real app (1280 x 720, re-imported, `real139.sh`, no runtime error): ck_r139_lw_lake35_shore FB139 facing the water:
+the spit sound 0x59 at 271 / 676, both fireballs blocked (spark, sound 9), hp 24 kept (`out/real139fb.log`,
+`real/shots/real139fb_OT135_b1_win.png` the spark at the shield); ck_r88_lowdm E26 W120,64 up held: 0xFD -> 0xED, Link
+high in the stairwell (120,24 at the walk-out's end, `real/shots/real139sc_st228_win.png`), Hd30 -> 120,68
+(`out/real139sc.log`, `real/shots/real139sc_after_win.png`).
+
+Aids: HPFLOOR 16 (0 absorbed except 4 on the back-turned test); GN139 / W / hold walks (real input); probe139c (staged
+enterStart, reported as such); no cheats, no dev aids. Probes otherwise only read state.
+
+Tests: new `zelda_alttp_r139_test` (EXTRA order, install guards, no number tables, cacheVersion >= 124, refusals on an
+empty ROM; on made-up numbers: Fire139's counts / one sound per new fireball / counter reset / no import / disabled /
+the install on a stub; Start139's nibbles, the starting points patched once, no import, the install (enterStart sees the
+cartridge byte, Stair138's +0xB1E on a new interior, a plain doorway keeps it, no import / disabled); with the ROM: the
+import's checks, every caller, the spit's id is not the block's and is in the id table, every starting point read and on
+the upper level). All 149 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests139b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r139_test.lua

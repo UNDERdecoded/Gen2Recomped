@@ -83,6 +83,7 @@ local function solidBox(E, e, x, y, ctype)
   local hw, hh = math.max(2, hb.w), math.max(2, hb.h)
   local cx, cy = x + hb.x, y + hb.y
   local L = (e.layer == 2) and 2 or 1
+  do local r = require("src.zelda.tmc.Sensors135").solid(function(px, py) return M.isSolid(room, px, py, L, ctype) end, e, x, y) if r ~= nil then return r end end -- round 135: the Hitbox's unk2 sensors (CalculateEntityTileCollisions)
   return M.isSolid(room, cx - hw, cy - hh, L, ctype) or M.isSolid(room, cx + hw - 1, cy - hh, L, ctype)
       or M.isSolid(room, cx - hw, cy + hh - 1, L, ctype) or M.isSolid(room, cx + hw - 1, cy + hh - 1, L, ctype)
 end

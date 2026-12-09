@@ -23,6 +23,13 @@ function ChoiceBox.new(game, onChoose, opts)
   -- however far the letterbox sits from the edge.
   self.anchor = opts and opts.anchor or nil
   local box = Theme.choiceBox
+  -- r147: a Gen 2 cartridge's own YES/NO spot (src/ui/Gen2YesNo147.lua)
+  do
+    local okY, Y = pcall(require, "src.ui.Gen2YesNo147")
+    local okP, b = false, nil
+    if okY then okP, b = pcall(Y.place, game, opts) end
+    if okP and type(b) == "table" then box = b end
+  end
   self.tx = (opts and opts.tx) or box.tx
   self.ty = (opts and opts.ty) or box.ty
   self.tw = (opts and opts.tw) or box.tw
@@ -76,8 +83,17 @@ function ChoiceBox:draw()
   end
   Font.drawBox(tx, ty, tw, th)
   love.graphics.setColor(0, 0, 0, 1)
-  Font.draw(Strings("YES"), (tx + 2) * 8, (ty + 1) * 8)
-  Font.draw(Strings("NO"), (tx + 2) * 8, (ty + 3) * 8)
+  -- r145: a Gen 2 cartridge's own labels ("Yes" / "No" on Prism and
+  -- Polished) -- field.gen2RomTables.yesNo145 (src/import/Gen2Parity145.lua)
+  local yesLabel, noLabel = Strings("YES"), Strings("NO")
+  do
+    local okV, GV = pcall(require, "src.core.GameVersion")
+    local f = okV and GV.isGen2 and GV.isGen2() and self.game and self.game.data and self.game.data.field
+    local yn = f and f.gen2RomTables and f.gen2RomTables.yesNo145
+    if type(yn) == "table" and type(yn.yes) == "string" and type(yn.no) == "string" then yesLabel, noLabel = yn.yes, yn.no end
+  end
+  Font.draw(yesLabel, (tx + 2) * 8, (ty + 1) * 8)
+  Font.draw(noLabel, (tx + 2) * 8, (ty + 3) * 8)
   Font.drawCode(Theme.cursor, (tx + 1) * 8,
                 (ty + (self.index == 1 and 1 or 3)) * 8)
   love.graphics.setColor(1, 1, 1, 1)

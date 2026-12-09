@@ -498,6 +498,8 @@ function M.begin(battle, game, opts)
   local R = rulesOf(battle and battle.data)
   if not R then return false end
   M.install()
+  -- round 121: Polished's form-aware Heavy / Moon, Prism's per-ball streams
+  pcall(function() require("src.battle.Gen2Catch121").install() end)
   battle.g2c120 = true
   battle.g2Turns120 = 0
   battle.g2c120Fish = (opts and opts.hooked) and true or false

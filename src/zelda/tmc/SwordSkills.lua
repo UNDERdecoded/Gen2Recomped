@@ -134,7 +134,7 @@ local function tileCut(f, filter, x, y, layer)
   elseif entry.obj ~= 0xFF then
     f:addFx(cx, cy, entry.obj, entry.objType)
   end
-  f:sound(0x14C)
+  if not require("src.zelda.tmc.Fx138").on() then f:sound(0x14C) end -- round 138: the effect's own sound (Fx138)
   return true
 end
 S.tileCut = tileCut

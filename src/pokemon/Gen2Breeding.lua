@@ -41,10 +41,9 @@ function Breeding.hatch(game, mon)
   game.save.pokedex=dex
   dex.seen,dex.owned=dex.seen or {},dex.owned or {}
   dex.seen[mon.species],dex.owned[mon.species]=true,true
-  if mon.species=="SPECIES_175" then
-    game.save.flags=game.save.flags or {}
-    game.save.flags[require("src.script.Gen2Flags").eventFlag(0x54)]=true
-  end
+  -- HatchEggs' Togepi test, its species and event read off the ROM (round
+  -- 122: src/script/Gen2Parity122.lua, field.gen2RomTables.togepi122)
+  require("src.script.Gen2Parity122").hatched(game, mon)
 end
 
 function Breeding.advanceEggs(save)

@@ -310,7 +310,7 @@ function OM.talk(game, a)
   local tb = T(game)
   local j = (game:storyProgress() >= 3) and 2 or (hasItem(game, 0x1F) and 1 or 0)   -- 0x1F: the Moon Pearl
   game:showMessage(bmg(tb.msgs[j + 1]))
-  game.onTextDone = function(g) g.stats.health = g.stats.healthMax end   -- link_hearts_filler 160
+  game.onTextDone = function(g) require("src.zelda.alttp.Refill122").fillHearts(g) end   -- link_hearts_filler 160 (r122: the filler, counted by the HUD)
   game.omTalks = (game.omTalks or 0) + 1
   return true
 end

@@ -289,7 +289,7 @@ function M.prep(self, a)
     a.untouchable, a.noTouch = true, true
   elseif t >= 0x5D and t <= 0x60 then
     -- SpritePrep_Roller_*
-    local D0 = ({ [0x5D] = 2, [0x5E] = 3, [0x5F] = 0, [0x60] = 1 })[t]
+    local D0 = require("src.zelda.alttp.Tags119").rollerD(self.game.data, t) or 0   -- r119: the preps' `movs r2, #d` read at import
     if t == 0x5D or t == 0x5E then a.ai = rshift(band(a.y, 16), 4)
     else a.ai = rshift(band(bit.bnot(a.x), 16), 4) end
     if a.ai ~= 0 and cb then a.hitIdx = band(cb.flags4[t + 1] or 0, 0x1F) + 1 end

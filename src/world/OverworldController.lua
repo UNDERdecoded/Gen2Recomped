@@ -2165,6 +2165,8 @@ function OverworldState:updateMapNameSign(opts, fromHeader)
   end
   if GameVersion.isGen3() then return self:updateMapNameSignGen3() end
   if not GameVersion.isGen2() then return end
+  -- r131: Gold / Silver have no map-name sign (src/world/Gen2MapSign131.lua)
+  if require("src.world.Gen2MapSign131").none(Game.data) then self.mapNameSign = nil return end
   local def = self.map and self.map.def
   local landmark = def and def.landmark
   -- .CheckNationalParkGate / the GATE environment test: a gate inherits no
@@ -11697,6 +11699,11 @@ function OverworldState:talkTo(npc)
   if entry then
     if entry.mart then
       npc:facePlayer(self.player)
+      -- round 139: an inline `pokemart <type>, n` of a type with its own
+      -- counter (Polished's TM mart, Bazaar / Blue Card / Exp. Candy)
+      -- r143: Prism's Battle Arcade prize exchange (type 6; src/ui/Gen2PrismArcadeMart143.lua)
+      if entry.martType and require("src.ui.Gen2PrismArcadeMart143").openInline(Game, entry, unfreeze) then return end
+      if entry.martType and require("src.ui.Gen2TMMart139").openInline(Game, entry, unfreeze) then return end
       Game.stack:push(TextBox.new(Game, Strings("Hi there!\nMay I help you?"), function()
         Screens.push(Game, "ShopMenu", entry.mart)
         unfreeze()
@@ -13465,6 +13472,7 @@ function OverworldState:hatchEgg(hatched)
   hatched.eggCycles = nil
   hatched.nickname = nil
   hatched.happiness = 120  -- BaseHappiness after HatchEggs
+  hatched.happiness = require("src.pokemon.Gen2Happiness126").hatch(Game.data) or hatched.happiness -- r126: HatchEggs' own byte
   -- THE MEMO'S "hatched at".  Emerald writes met level ZERO on a hatch and
   -- the map section the egg cracked open in; zero is not "unknown", it is the
   -- flag the summary screen reads to choose the hatched template over the
@@ -13486,9 +13494,9 @@ function OverworldState:hatchEgg(hatched)
   -- ElmPhoneCalleeScript tests (`checkevent $2D / iffalse .next / checkevent
   -- $54 / iftrue .egghatched`), so without it ringing Elm after the EGG
   -- hatched could never reach ElmPhoneEggHatchedText.
-  if GameVersion.isGen2() and hatched.species == "SPECIES_175" and Game.save.flags then
-    Game.save.flags[require("src.script.Gen2Flags").eventFlag(0x54)] = true
-  end
+  -- (round 122) the species and the event are the ROM's own (togepi122);
+  -- Polished and Prism have no such test and set nothing
+  if GameVersion.isGen2() then require("src.script.Gen2Parity122").hatched(Game, hatched) end
   local name = def and def.name or hatched.species
   local function finished()
     Runtime.emit("pokemon.egg_hatched", { mon = hatched })
@@ -13924,6 +13932,10 @@ function OverworldState:onStepComplete()
     pcall(require("src.pokemon.Gen45Pokerus").poll, Game.save)
     -- Shaymin's Sky Forme ends at 20:00 / 04:00 and in a box (Gen45FormData)
     pcall(require("src.pokemon.Gen45FormData").poll, Game)
+  elseif require("src.pokemon.Gen2Happiness122").walked(Game.save) then
+    -- round 122: a Gen 2 cartridge with imported rules steps its own
+    -- StepHappiness (src/pokemon/Gen2Happiness122.lua); the 128-step
+    -- WALKING row below is Gen 3's and only stands in for an old cache
   elseif not require("src.pokemon.Gen2Friendship").isVanilla() and self.todSteps % 128 == 0 then
     local Evolution = require("src.pokemon.Evolution")
     for _, mon in ipairs(Game.save.party or {}) do
@@ -15603,6 +15615,7 @@ function OverworldState:healPoint(whiteout)
     if row then return { map = row.map, x = row.x, y = row.y } end
   end
   local boot = (Game.data.field or {}).boot or {}
+  pcall(function() require("src.world.Gen2Whiteout125").heal(Game) end) -- r125: GetWhiteoutSpawn's spawn 0
   return Game.save.lastHeal or boot.lastHeal
     or { map = boot.startMap, x = boot.startX, y = boot.startY }
 end
@@ -19433,6 +19446,7 @@ function OverworldState:drawUI()
   -- poison flash below.  PlaceMapNameFrame draws the frame at hlcoord 0, 0
   -- with two interior rows, and PlaceMapNameCenterAlign centres the name on
   -- the second of them (hlcoord 0, 2 + (SCREEN_WIDTH - len) / 2).
+  if self.mapNameSign then pcall(function() require("src.world.Gen2SignEvent130").check(self, Game) end) end -- r130: Polished's PlayerEvents drops it
   if self.mapNameSign and self.mapNameSign.gen4 then
     require("src.world.Gen4AreaPopup").draw(Game, self.mapNameSign)
   elseif self.mapNameSign and self.mapNameSign.emerald then

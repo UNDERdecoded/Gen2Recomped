@@ -109,7 +109,7 @@ function Pacci.updateBolt(f, b)
         e.vx, e.vy, e.z, e.zv, e.grav = 0, 0, 0, 2.625, 0.125
         e.form = e.form or 0
         return boltEnd(f, b)
-      elseif e.enemy and not e.dying then
+      elseif e.enemy and not e.dying and not require("src.zelda.tmc.EnemyHit135").passes(f, e, 0x1D) then -- round 135: a no-collision entry: the bolt flies on
         f:enemies():hit(e, 0x1D, b.x, b.y)
         if e.onPacci then e.onPacci(e, f) end
         return boltEnd(f, b)

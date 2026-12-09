@@ -29,7 +29,7 @@
 -- (DarkWorld.start "tile": the white filter and the wave) where the
 -- cartridge runs submodule 0x2F's own fade / mosaic steps (0x0814D678:
 -- 0x08073594 ..., not stepped); the second branch (screen 0x62, 22 pegs ->
--- the Village of Outcasts' peg field tile at +0xC04 / +0xC0A) is not ported.
+-- the Village of Outcasts' peg field tile at +0xC04 / +0xC0A) is Pegs121 (r121).
 
 local bit = require("bit")
 local band, bor, bnot = bit.band, bit.bor, bit.bnot

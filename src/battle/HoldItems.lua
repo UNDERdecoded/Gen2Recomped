@@ -330,7 +330,10 @@ function HoldItems.trigger(battler, when)
 
   -- ORAN / SITRUS / BERRY JUICE: a flat number of HP at half health or less
   if effect == "RESTORE_HP" then
-    if mon.hp * 2 > max then return nil end
+    -- r125: Polished's Figy waits for a quarter (src/inventory/Gen2Berries125.lua)
+    local wait125 = require("src.inventory.Gen2Berries125").waitFor(battler) or 2
+    wait125 = require("src.battle.Gen2Gluttony126").divisor(battler, wait125) -- r126: Polished's Gluttony
+    if mon.hp * wait125 > max then return nil end
     if mon.hp >= max then return nil end
     return { kind = "heal", effect = effect, amount = math.max(1, param),
              consume = true }
@@ -393,6 +396,7 @@ function HoldItems.trigger(battler, when)
   -- the pinch berries, at a quarter of maximum HP or less
   local pinchStat = PINCH_STAT[effect]
   local divisor = (param and param > 0) and param or 4
+  divisor = require("src.battle.Gen2Gluttony126").divisor(battler, divisor) -- r126: Polished's Gluttony
   if pinchStat then
     if mon.hp * divisor > max then return nil end
     return { kind = "statUp", effect = effect, stat = pinchStat, delta = 1,

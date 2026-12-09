@@ -733,7 +733,8 @@ function IT.install(G)
     local T = tabs(self)
     local Layers = require("src.zelda.alttp.Layers")
     for _, a in ipairs(l) do
-      if not (self.inPrioPass and self.interior and not self:inPrioPass(Layers.spritePrio(self.data, a.lower))) then
+      if not (self.inPrioPass and self.interior and not self:inPrioPass(Layers.spritePrio(self.data, a.lower))) or (Layers.pass132 and Layers.pass132(self, a.lower)) then   -- r132: Prio132 (a dark room's step per OAM entry)
+        local undo132 = Layers.filter132 and Layers.filter132(self, spr, a.lower)
         local x, y = a.x - cx, a.y - cy
         if a.kind == "arrow" or a.kind == "stuck" then
           -- Arrow_Draw
@@ -775,6 +776,7 @@ function IT.install(G)
             j = j + 1
           until band(j, 3) == 0
         end
+        if undo132 then undo132() end
       end
     end
   end

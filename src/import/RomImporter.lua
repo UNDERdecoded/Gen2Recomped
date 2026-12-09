@@ -1603,6 +1603,228 @@ local function markerFor(version)
   end
   if version == "prism" then revision = revision .. "prism-parity120-v1:" end
   if version == "polishedcrystal" then revision = revision .. "polished-parity120-v1:" end
+  -- gen2-parity121-v1 / prism-parity121-v1 / polished-parity121-v1:
+  -- field.gen2RomTables.loadMap121 (newloadmap's MAPSETUP, all Gen 2),
+  -- catchForms121 (Polished's form-aware Heavy / Moon Ball), ballRng121 and
+  -- clockOption121 (Prism's per-ball StableRandom, its Time Format row) --
+  -- src/import/Gen2Parity121.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity121-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity121-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity121-v1:" end
+  -- gen2-parity122-v1 / prism-parity122-v1 / polished-parity122-v1:
+  -- field.gen2RomTables.happiness122 (ChangeHappiness / StepHappiness /
+  -- haircuts, src/import/Gen2Happiness122.lua) and callDelays122,
+  -- weekdays122, monChecks122, togepi122, dayCare122, relearner122, bank122
+  -- (src/import/Gen2Parity122.lua) -- all five Gen 2 cartridges
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity122-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity122-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity122-v1:" end
+  -- gen2-parity123-v1 / prism-parity123-v1 / polished-parity123-v1:
+  -- field.gen2RomTables.train123 (the Magnet Train ride picture), items123
+  -- (HP / herb item effects and heal amounts), money123 (MaxMoney, digit boxes)
+  -- -- src/import/Gen2Parity123.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity123-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity123-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity123-v1:" end
+  -- gen2-parity124-v1 / prism-parity124-v1 / polished-parity124-v1:
+  -- field.gen2RomTables.sprite124 (the Magnet Train rider's frames), yen124
+  -- (PrintNum's money sign), evBerry124 (Polished's LowerEVBerry), prismBuf124
+  -- (Prism's ConvertMemToText buffers) -- src/import/Gen2Parity124.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity124-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity124-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity124-v1:" end
+  -- gen2-parity125-v1 / prism-parity125-v1 / polished-parity125-v1:
+  -- field.gen2RomTables.mom125 (WinTrainerBattle's split of the prize to Mom /
+  -- Prism's bank), berries125 (Polished's held berries) -- src/import/Gen2Parity125.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity125-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity125-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity125-v1:" end
+  -- gen2-parity126-v1 / prism-parity126-v1 / polished-parity126-v1:
+  -- field.gen2RomTables.happy126 (new / hatched / traded / trainer happiness),
+  -- gluttony126 (Polished's QuarterPinchOrGluttony) -- src/import/Gen2Parity126.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity126-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity126-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity126-v1:" end
+  -- polished-parity127-v1: Polished's text decodes its money sign as "¥"
+  -- (src/import/Gen2YenText127.lua) and TX_DECIMAL as {NUM:<symbol>}
+  -- (src/import/Gen2NumText127.lua); field.gen2RomTables.plural127 (the
+  -- <PLURAL> rules, src/import/Gen2Parity127.lua)
+  if version == "polishedcrystal" then revision = revision .. "polished-parity127-v1:" end
+  -- gen2-parity128-v1 / polished-parity128-v1 (src/import/Gen2Parity128.lua; Prism's output is unchanged):
+  -- a text_start run's `@` hands back to the text commands (the GSC contest's
+  -- first-place line), HRAM text operands ({RAM:hMoneyTemp}), jump tables past
+  -- 24 rows; Polished: field.gen2RomTables.elm128, gen2BugContest.score128
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity128-v1:"
+  end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity128-v1:" end
+  -- prism-parity129-v1 / polished-parity129-v1: the move-effect bytes that fell
+  -- to NO_ADDITIONAL_EFFECT now name the Crystal handlers they share (Protect,
+  -- Perish Song, Baton Pass, Rain Dance ... -- tools/prism_symbols.py,
+  -- tools/polished_tables.py); Prism's accuracy 0 (no CheckHit) reads as 100
+  if version == "prism" then revision = revision .. "prism-parity129-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity129-v1:" end
+  -- gen2-parity130-v1 / prism-parity130-v1 / polished-parity130-v1:
+  -- field.gen2RomTables.bargain130 / rooftop130 (the Bargain Shop's and the
+  -- rooftop sale's own tables and lines, src/import/Gen2Marts130.lua), all
+  -- five; effects130 (the hacks' move-effect scripts, src/import/Gen2Effects130.lua)
+  -- with the remapped moveEffects (tools/polished_tables.py, tools/prism_symbols.py);
+  -- signEvent130 (Crystal's / Polished's PlayerEvents drop the map-name sign, src/import/Gen2Parity130.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity130-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity130-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity130-v1:" end
+  -- gen2-parity131-v1 / prism-parity131-v1 / polished-parity131-v1:
+  -- field.gen2RomTables.recoil131 (BattleCommand_Recoil: divisor, thirds, the
+  -- hacks' Struggle off GetQuarterMaxHP) on all five, and the hacks' last
+  -- effects (src/import/Gen2Effects131.lua) with the remapped moveEffects;
+  -- texts read to their bank's last byte (src/import/Gen2TextBank131.lua);
+  -- mapSign131 (Gold / Silver have no sign, src/import/Gen2Parity131.lua);
+  -- polishedMarts131 (Polished mart types 8 / 10 / 12, src/import/Gen2PolishedMarts131.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity131-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity131-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity131-v1:" end
+  -- gen2-parity132-v1 / prism-parity132-v1 / polished-parity132-v1:
+  -- field.gen2RomTables.spikes132 (layers, divisors, lines; all five),
+  -- trickRoomEnd132 / blueCardBox132 / candyJar132 (Polished; src/import/Gen2Parity132.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity132-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity132-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity132-v1:" end
+  -- prism-parity133-v1 / polished-parity133-v1: field.gen2RomTables.
+  -- prismAbilities133 / prismNotes133 (Prism) and polishedBanner133
+  -- (Polished; src/import/Gen2Parity133.lua).  GSC unchanged.
+  if version == "prism" then revision = revision .. "prism-parity133-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity133-v1:" end
+  -- prism-parity134-v1: field.gen2RomTables.prismAbilities134 (Prism's
+  -- residual / weather / Moody / stat / crit / STAB / matchup abilities and
+  -- AbilityBasePowerBoosts kept as code; src/import/Gen2Parity134.lua)
+  if version == "prism" then revision = revision .. "prism-parity134-v1:" end
+  -- polished-parity134-v1: field.gen2RomTables.polishedBanner134 (the ability
+  -- banner's sound effect row; src/import/Gen2Parity134.lua)
+  if version == "polishedcrystal" then revision = revision .. "polished-parity134-v1:" end
+  -- polished-parity135-v1: field.gen2RomTables.polishedItems135 (Air Balloon,
+  -- Iron Ball, Heavy-Duty Boots, GetSpeed's item / paralysis arms;
+  -- src/import/Gen2Parity135.lua)
+  if version == "polishedcrystal" then revision = revision .. "polished-parity135-v1:" end
+  -- prism-parity135-v1: field.gen2RomTables.prismAbilities135 (Mold Breaker
+  -- list, Klutz, Unburden, Inner Focus, Pickup, CheckHit's hit chance;
+  -- src/import/Gen2Parity135.lua)
+  if version == "prism" then revision = revision .. "prism-parity135-v1:" end
+  -- prism-parity136-v1 / polished-parity136-v1: field.gen2RomTables.prism136
+  -- (_GetCurrentDamage kept as code, GetSpeed's arms) and polished136 (GetSpeed's
+  -- Quick Powder / ability arms, the Blue Card cost column; src/import/Gen2Parity136.lua)
+  if version == "prism" then revision = revision .. "prism-parity136-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity136-v1:" end
+  -- prism-parity137-v1 / polished-parity137-v1: field.gen2RomTables.prism137
+  -- (GUARD, DoBadgeTypeBoosts, HitSelfInConfusion) and polished137 (the candy
+  -- menu, PrintStatDifferences, the mart screen; src/import/Gen2Parity137.lua)
+  if version == "prism" then revision = revision .. "prism-parity137-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity137-v1:" end
+  -- prism-parity138-v1 / polished-parity138-v1: field.gen2RomTables.polished138
+  -- (shop art, item / candy icons and palettes, Exp. Candy descriptions),
+  -- qty138 (the quantity box) and prism138 (Pokemon-mode guards, tower bit;
+  -- src/import/Gen2Parity138.lua)
+  if version == "prism" then revision = revision .. "prism-parity138-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity138-v1:" end
+  -- gen2-parity139-v1 / prism-parity139-v1 / polished-parity139-v1:
+  -- field.gen2RomTables.statBox139 (the battle level-up stats box, GSC +
+  -- Prism), qty139 (GSC's quantity box) and polished139 (src/import/Gen2Parity139.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity139-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity139-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity139-v1:" end
+  -- gen2-parity140-v1 / prism-parity140-v1 / polished-parity140-v1:
+  -- field.gen2RomTables.hud140 (the battle HUD's gender / level / status
+  -- cells; Polished's own HUD sheet, bars, icons and borders --
+  -- src/import/Gen2Parity140.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity140-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity140-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity140-v1:" end
+  -- gen2-parity141-v1 / prism-parity141-v1 / polished-parity141-v1:
+  -- field.gen2RomTables.hud141 (caught ball, DrawPlayerHUD's fixed tiles,
+  -- Polished's attribute map), polishedBT141 (BT quantity box) and
+  -- prismArcade141 (the Battle Arcade engine -- src/import/Gen2Parity141.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity141-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity141-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity141-v1:" end
+  -- polished-parity142-v1: field.gen2RomTables.polishedTower142 (the Battle
+  -- Tower / Factory engine -- src/import/Gen2Parity142.lua) and the inline
+  -- writethistext walk past a name spliced mid-line (Gen2PolishedInline)
+  if version == "polishedcrystal" then revision = revision .. "polished-parity142-v1:" end
+  -- prism-parity142-v1: field.gen2RomTables.prismArcade142 (the arcade score
+  -- screens' tile glyphs and _PrintFormattedStopwatchValue -- Gen2Parity142)
+  if version == "prism" then revision = revision .. "prism-parity142-v1:" end
+  -- gen2-parity143-v1 / prism-parity143-v1 / polished-parity143-v1:
+  -- field.gen2RomTables.party143 (the party menu's cells, slash, quality
+  -- lists), polishedBT143 (BT_PartySelect's menus) and glyphs143 + the text
+  -- decoder naming Polished's PK / MN / slash codes (src/import/Gen2Parity143.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity143-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity143-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity143-v1:" end
+  -- prism-parity144-v1: command characters read off TextControlCodeJumptable
+  -- ($54 prints "Poké"), the PO / KE ligature tiles out of the font charmap,
+  -- field.gen2RomTables.prismMart144 (src/import/Gen2Parity144.lua)
+  if version == "prism" then revision = revision .. "prism-parity144-v1:" end
+  -- polished-parity144-v1: lossRule143 reads Polished's `cp CANLOSE / ret z`
+  if version == "polishedcrystal" then revision = revision .. "polished-parity144-v1:" end
+  -- gen2-parity145-v1 / prism-parity145-v1 / polished-parity145-v1:
+  -- field.gen2RomTables.martDesc145 (MenuHeader_Buy's description function and
+  -- the CANCEL string), partyText145 (PartyMenuStrings), saveInfo145 (the save
+  -- box) -- src/import/Gen2Parity145.lua; Prism names spell $54 "Poke"
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity145-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity145-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity145-v1:" end
+  -- gen2-parity146-v1 / prism-parity146-v1 / polished-parity146-v1:
+  -- field.gen2RomTables.saveAsk146 (SaveMenu's question, the YES/NO box's
+  -- spot and the lines / waits after a YES) -- src/import/Gen2Parity146.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity146-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity146-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity146-v1:" end
+  -- gen2-parity147-v1 / prism-parity147-v1 / polished-parity147-v1:
+  -- field.gen2RomTables.yesNo147 (the YES/NO box and each caller's own spot),
+  -- buyList147 (MenuHeader_Buy's rows, the up-arrow tile), saveSpeed147 (the save lines' forced
+  -- text speed) -- src/import/Gen2Parity147.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity147-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity147-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity147-v1:" end
+  -- gen2-parity148-v1 / prism-parity148-v1 / polished-parity148-v1:
+  -- field.gen2RomTables.enemy148 (how PlaceEnemysName spells <ENEMY>, the
+  -- battle lines that use it) -- src/import/Gen2Parity148.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity148-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity148-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity148-v1:" end
   -- field.tradeArt: the cable-trade movie's tiles out of the ROM
   -- (Gen1TradeArt); without it the trade ran on drawn stand-ins.
   if version == "red" or version == "blue" or version == "yellow" then

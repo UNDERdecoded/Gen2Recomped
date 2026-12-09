@@ -655,7 +655,7 @@ local function bAnim(E, e, shift) -- sub_08038C84 / sub_080AA3E0
   local idx = bor(e.animationState, lshift(e.u82 or 0, 3))
   if shift then idx = rshift(idx, 1) end
   if e.mand then
-    e.animIndex = idx
+    e.animIndex, e.objAnim = idx, idx -- round 130: objAnim too, or Field's literalAnim pass re-sets the jaws to animation 0 every frame
     if e.sprite then e.anim:set(E.A:sprite(e.sprite), idx, true) end
   else
     e.animIndex = nil
@@ -786,7 +786,7 @@ function T.jaws(E, m)
     jawTouch(E, m)
   elseif m.action == 2 then
     m.anim:update(1)
-    if band(m.anim.flags or 0, 0x40) ~= 0 and m.sfxKey ~= m.anim.key then m.sfxKey = m.anim.key; f:sound(SFX.S15D) end
+    if band(m.anim.flags or 0, 0x40) ~= 0 and (m.sfxKey ~= m.anim.key or m.sfxLoads ~= m.anim.loads) then m.sfxKey, m.sfxLoads = m.anim.key, m.anim.loads; f:sound(SFX.S15D) end -- round 129: per keyframe load
     jawTouch(E, m)
   elseif m.action == 3 then
     local body = m.child

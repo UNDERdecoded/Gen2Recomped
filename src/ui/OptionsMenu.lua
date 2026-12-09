@@ -790,6 +790,15 @@ local function buildRows(game)
     if okRow and row then rows[#rows + 1] = row end
   end
 
+  -- PRISM (round 121): the cartridge's own Time Format row, read off its
+  -- OPTIONS menu (src/ui/Gen2PrismClock121.lua; no row on any other game)
+  do
+    local okC, row = pcall(function()
+      return require("src.ui.Gen2PrismClock121").optionRow(game, Strings)
+    end)
+    if okC and row then rows[#rows + 1] = row end
+  end
+
   -- TV / CAST: what a second display -- the Thor's lower panel, or a TV the
   -- phone is casting to -- is for: MIRROR, BOTTOM or TOP (src/ui/CastDisplay
   -- .lua).  Every generation, because a cast carries the whole app; only

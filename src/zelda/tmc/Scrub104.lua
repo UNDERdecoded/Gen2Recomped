@@ -268,11 +268,11 @@ end
 -- sub_08046078
 local N = require("src.zelda.tmc.Native").N
 N[0x08046078] = function(f, e)
-  for _, q in ipairs(M.DEATH_FX) do f:addFx(q[1], q[2], 0x0F, FX_DEATH) end
+  for _, q in ipairs(M.DEATH_FX) do require("src.zelda.tmc.Fx138").quietFx(f, q[1], q[2], FX_DEATH) end -- round 138: businessScrubPrologue.c CreateFx(.., $40)
   f:sound(SFX_16E)
   local saved = f.room and f.room.scrub104
   if saved then for _, x in ipairs(M.TILES) do if saved[x] then f.room:setTile(1, x, 30, saved[x]) end end end
-  f:addFx(e.x, e.y, 0x0F, FX_BIG_EXPLOSION2)
+  require("src.zelda.tmc.Fx138").quietFx(f, e.x, e.y, FX_BIG_EXPLOSION2) -- round 138: businessScrubPrologue.c CreateFx(.., $40)
   f:sound(SFX_184)
 end
 

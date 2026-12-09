@@ -1041,7 +1041,7 @@ function V:eye(e, ey)
       ey.action, ey.timer = 8, 60
       ey.collide = false
       self:show(ey, false)
-      self:fx(ey.x, ey.y + (ey.z or 0), FX_REFLECT2)
+      require("src.zelda.tmc.Fx138").quietFx(self.field, ey.x, ey.y + (ey.z or 0), FX_REFLECT2) -- round 138: vaatiWrathEye.c CreateFx(.., $40)
       par.unk7b = bor(par.unk7b, lshift(0x10, ey.type))
     else
       ey.timer = ey.timer - 1
@@ -1155,7 +1155,7 @@ function V:tennisTick(s)
     local ey = s.parent -- sub_080ACB90
     if ey and hx(s.x) == hx(ey.x) and hx(s.y) <= hx(ey.y) then
       ey.subtimer = 1
-      self:fx(s.x, s.y + (s.z or 0), FX_REFLECT2)
+      require("src.zelda.tmc.Fx138").quietFx(self.field, s.x, s.y + (s.z or 0), FX_REFLECT2) -- round 138: v3TennisBallProjectile.c CreateFx(.., $40)
       self:sfx(SFX.GLOVES)
       self:kill(s)
       return

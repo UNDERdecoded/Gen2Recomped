@@ -53,26 +53,9 @@ EV.OFF = {
 EV.SLOT = { [9] = "bombos", [10] = "ether", [11] = "quake" }
 EV.DAMAGE = { ether = 0x18, bombos = 0x19, quake = 0x1C }    -- kAncilla_Damage index
 EV.SPELL_FRAMES = 96                                         -- OURS
--- the entrances' final tiles (area-relative map16 byte positions, ids)
-local function seq(list, first)
-  local out, j = {}, first
-  for _, p in ipairs(list) do out[#out + 1] = { p, j }; j = j + 1 end
-  return out
-end
-EV.MIRE = { area = 0x70, trigger = 2,
-            stages = { { at = 72, tiles = seq({ 0x622, 0x624, 0x626, 0x628, 0x6A2, 0x6A4, 0x6A6, 0x6A8, 0x722, 0x724, 0x726, 0x728 }, 0xE48) },
-                       { at = 72, tiles = seq({ 0x5A2, 0x5A4, 0x5A6, 0x5A8, 0x622, 0x624, 0x626, 0x628, 0x6A2, 0x6A4, 0x6A6, 0x6A8, 0x722, 0x724, 0x726, 0x728 }, 0xE54) },
-                       { at = 80, tiles = seq({ 0x522, 0x524, 0x526, 0x528, 0x5A2, 0x5A4, 0x5A6, 0x5A8, 0x622, 0x624, 0x626, 0x628, 0x6A2, 0x6A4, 0x6A6, 0x6A8, 0x722, 0x724, 0x726, 0x728 }, 0xE64) } } }
-EV.TR = { area = 0x47, trigger = 3,
-          stages = { { at = 8, tiles = seq({ 0x99E, 0x9A0, 0x9A2, 0x9A4, 0xA1E, 0xA20, 0xA22, 0xA24, 0xA9E, 0xAA0, 0xAA2, 0xAA4, 0xB1E, 0xB20, 0xB22, 0xB24 }, 0xE78) } } }
-EV.SKULL = { area = 0x40,
-             stages = { { at = 4, tiles = { { 0x409 * 2, 0xE06 }, { 0x40A * 2, 0xE06 } } },
-                        { at = 12, tiles = { { 0x3C8 * 2, 0xE07 }, { 0x3C9 * 2, 0xE08 }, { 0x3CA * 2, 0xE09 }, { 0x3CB * 2, 0xE0A } } },
-                        { at = 12, tiles = { { 0x388 * 2, 0xE07 }, { 0x389 * 2, 0xE08 }, { 0x38A * 2, 0xE09 }, { 0x38B * 2, 0xE0A } } },
-                        { at = 12, tiles = { { 0x2C8 * 2, 0xE11 }, { 0x2CB * 2, 0xE12 }, { 0x308 * 2, 0xE0D }, { 0x309 * 2, 0xE0E },
-                                             { 0x30A * 2, 0xE0F }, { 0x30B * 2, 0xE10 }, { 0x349 * 2, 0xE0B }, { 0x34A * 2, 0xE0C } } },
-                        { at = 12, tiles = { { 0x2C8 * 2, 0xE13 }, { 0x2CB * 2, 0xE14 }, { 0x308 * 2, 0xE15 }, { 0x309 * 2, 0xE16 },
-                                             { 0x30A * 2, 0xE17 }, { 0x30B * 2, 0xE18 }, { 0x349 * 2, 0xE19 }, { 0x34A * 2, 0xE1A } } } } }
+-- the entrances (r118: areas, trigger checks, steps and tiles read at import,
+-- OwEvents118 / data.t.owev118); filled in place by bindSpecs
+EV.MIRE, EV.TR, EV.SKULL = { key = "mire" }, { key = "tr" }, { key = "skull" }
 EV.TABLET = 0xF2
 -- r37: the tablets' messages, read at import (RomTablesSpec "msg.tablets")
 require("src.zelda.alttp.RomTables").onBind(function()
@@ -88,21 +71,35 @@ function EV.extract(rom, R, check)
               quakeStates = u8(O.quakeStates, 12), quakeDelays = u8(O.quakeDelays, 12),
               trigY = rom:bytesU16(O.trigY, 4), trigX = rom:bytesU16(O.trigX, 4),
               trigSY = rom:bytesU16(O.trigSY, 4), trigSX = rom:bytesU16(O.trigSX, 4), map16 = {} }
-  for m = 0xE06, 0xE1A do t.map16[m] = rom:bytesU16(R.map16 + m * 8, 4) end
-  for m = 0xE48, 0xE87 do t.map16[m] = rom:bytesU16(R.map16 + m * 8, 4) end
+  -- r118: the entrances' map16 words come with OwEvents118 (data.t.owev118.map16)
   check(t.etherDelays[9] == 7 and t.bombosDelays[20] == 13 and t.quakeDelays[12] == 19 and t.quakeStates[9] == 18,
         "kEther / kBombos / kQuakeAnim tables")
   check(t.trigY[3] == 0xCFC and t.trigX[3] == 0x130 and t.trigSY[2] == 32, "kEntranceTrigger tables")
   return t
 end
 
-local function T(game) return game.data.t and game.data.t.events end
+local function T(game)
+  local t = game.data.t
+  return t and t.events and t.owev118 and t.owev118.mire and t.events
+end
+
+-- r118: the imported entrances into EV.MIRE / TR / SKULL (once per data table)
+local function bindSpecs(game)
+  local o = game.data.t and game.data.t.owev118
+  if not (o and o.mire) or EV.bound118 == o then return end
+  EV.bound118 = o
+  for _, spec in ipairs({ EV.MIRE, EV.TR, EV.SKULL }) do
+    local e = o[spec.key]
+    spec.area, spec.trigger, spec.bit, spec.attr, spec.stages = e.area, e.what, e.bit, e.attr, e.stages
+  end
+end
 
 local function mergeMap16(game)
   local tb, idx = T(game), game.data.roomIdx
   if not (tb and idx and idx.map16) or game.eventsMap16 then return end
   game.eventsMap16 = true
   for k, v in pairs(tb.map16) do if not idx.map16[k] then idx.map16[k] = v end end
+  for k, v in pairs(game.data.t.owev118.map16 or {}) do if not idx.map16[k] then idx.map16[k] = v end end
 end
 
 -- Overworld_DrawMap16_Persist at an area-relative byte position
@@ -116,7 +113,7 @@ local function events(game)
   game.progress.owEvents = game.progress.owEvents or {}
   return game.progress.owEvents
 end
-local function done(game, area) return band(events(game)[tostring(area)] or 0, 0x20) ~= 0 end
+local function done(game, spec) return band(events(game)[tostring(spec.area)] or 0, spec.bit) ~= 0 end
 
 -- Ancilla_CheckForEntranceTrigger
 function EV.trigger(game, what)
@@ -131,7 +128,7 @@ function EV.open(game, spec)
   mergeMap16(game)
   game.owEntrance = { spec = spec, stage = 1, ctr = 0 }
   local e = events(game)
-  e[tostring(spec.area)] = bor(e[tostring(spec.area)] or 0, 0x20)
+  e[tostring(spec.area)] = bor(e[tostring(spec.area)] or 0, spec.bit)
   game.entrancesOpened = (game.entrancesOpened or 0) + 1
 end
 
@@ -152,8 +149,9 @@ local function applyOpened(game)
   local key = game.area.parent
   if game.eventsApplied == key then return end
   game.eventsApplied = key
+  bindSpecs(game)
   for _, spec in ipairs({ EV.MIRE, EV.TR, EV.SKULL }) do
-    if spec.area == key and done(game, key) then
+    if spec.area == key and done(game, spec) then
       mergeMap16(game)
       local last = {}
       for _, st in ipairs(spec.stages) do for _, t in ipairs(st.tiles) do last[t[1]] = t[2] end end
@@ -205,9 +203,10 @@ local function spellFrame(game)
       game.spell = nil
       game.link.z = 0
       if not game.interior then
-        if kind == "ether" and game.area.parent == EV.MIRE.area and not done(game, EV.MIRE.area) and EV.trigger(game, EV.MIRE.trigger) then
+        bindSpecs(game)
+        if kind == "ether" and game.area.parent == EV.MIRE.area and not done(game, EV.MIRE) and EV.trigger(game, EV.MIRE.trigger) then
           EV.open(game, EV.MIRE)
-        elseif kind == "quake" and game.area.parent == EV.TR.area and not done(game, EV.TR.area) and EV.trigger(game, EV.TR.trigger) then
+        elseif kind == "quake" and game.area.parent == EV.TR.area and not done(game, EV.TR) and EV.trigger(game, EV.TR.trigger) then
           EV.open(game, EV.TR)
         end
       end
@@ -366,13 +365,15 @@ function EV.install(G)
     local before = {}
     for _, a in ipairs(self.anc or {}) do if a.kind == "fire" and a.step == 0 then before[a] = true end end
     updAnc0(self)
-    if self.interior or not T(self) or self.link.world ~= "dw" or not self.area or self.area.parent ~= EV.SKULL.area then return end
-    if done(self, EV.SKULL.area) then return end
+    if self.interior or not T(self) or self.link.world ~= "dw" or not self.area then return end
+    bindSpecs(self)
+    if self.area.parent ~= EV.SKULL.area then return end
+    if done(self, EV.SKULL) then return end
     for _, a in ipairs(self.anc or {}) do
       if before[a] and a.step == 1 then
         local IT = Items.tabs(self)
         for _, j in ipairs({ a.dir + 8, a.dir + 12 }) do
-          if self.ow:attrAt("dw", a.x + IT.collX[j + 1], a.y + IT.collY[j + 1]) == 0x43 then
+          if self.ow:attrAt("dw", a.x + IT.collX[j + 1], a.y + IT.collY[j + 1]) == EV.SKULL.attr then
             EV.open(self, EV.SKULL)
             return
           end

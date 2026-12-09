@@ -1138,7 +1138,7 @@ local function keatonSees(E, e) -- sub_080325E8
 end
 local function keatonDash(E, e) -- sub_08032794
   local s = (e.animState or 0) * 2
-  fx(E.field, e.x + M.KEATON_DASH[s], e.y + M.KEATON_DASH[s + 1], FX_DASH)
+  require("src.zelda.tmc.Fx138").quietFx(E.field, e.x + M.KEATON_DASH[s], e.y + M.KEATON_DASH[s + 1], FX_DASH) -- round 138: keaton.c CreateFx(.., $40)
 end
 
 -- StealRupees (takkuri.c)

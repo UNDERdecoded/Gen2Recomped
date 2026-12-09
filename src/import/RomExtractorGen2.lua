@@ -493,6 +493,8 @@ local function gen2DecodeString(bytes, maxLen)
     local b = bytes[i]
     if b == 0x50 or (ends and ends[b]) then break end
     local c = GEN2_CHARMAP[b]
+    -- r145: Prism's $54 prints "Poke" in ordinary letters (Gen2Parity144.commandText)
+    if RomExtractorGen2.NAME_COMMAND then c = RomExtractorGen2.NAME_COMMAND(b) or c end
     if c then out[#out + 1] = c end
   end
   local s = table.concat(out)
@@ -1117,12 +1119,18 @@ function RomExtractorGen2:textGlyph(charmap, value)
   if self:layout("prismCharmap", 0) ~= 0 then
     local prism = RomExtractorGen2.PRISM_GLYPHS[value]
     if prism then return prism end
+    -- r144: a command character that prints a fixed string ($54 "Poké")
+    local cmd = value >= 0x44 and value <= 0x5F and require("src.import.Gen2Parity144").commandText(self, value)
+    if cmd then return cmd end
   end
   local glyph = charmap and charmap[tostring(value)] or nil
   -- the scaffold charmap spells unknown codes back as their own "{BYTE:xx}"
   -- placeholder; fall back to the real Gen2 encoding for those
   if type(glyph) ~= "string" or glyph:match("^{BYTE:") then
-    glyph = GEN2_CHARMAP[value]
+    -- r127: an unnamed code that is PrintNum's money sign (src/import/Gen2YenText127.lua)
+    -- r143: PK / MN / "/" where Polished's own code names them (src/import/Gen2Parity143.lua)
+    glyph = require("src.import.Gen2YenText127").glyph(self, value)
+      or require("src.import.Gen2Parity143").glyph(self, value) or GEN2_CHARMAP[value]
   end
   if type(glyph) ~= "string" then
     return ("{BYTE:%02X}"):format(value)
@@ -1441,6 +1449,8 @@ function RomExtractorGen2:gen2RamName(address)
     end
   end
 end
+    -- r128: HRAM operands (hMoneyTemp) too (src/import/Gen2Parity128.lua)
+    pcall(function() require("src.import.Gen2Parity128").hramNames(self, names) end)
     self._ramNames = names
   end
   return names[address]
@@ -1569,6 +1579,31 @@ function RomExtractorGen2:textTables()
   -- gen2DecodeString has no `self`, and every fixed-width name table on the
   -- cartridge is padded with one of these.
   RomExtractorGen2.NAME_ENDS = ends
+  -- r145: a Prism command character that prints a fixed string ($54 "Poke"),
+  -- for the names gen2DecodeString glyphs without a `self`
+  RomExtractorGen2.NAME_COMMAND = nil
+  if self:layout("prismCharmap", 0) ~= 0 then
+    RomExtractorGen2.NAME_COMMAND = function(b)
+      if b < 0x44 or b > 0x5F then return nil end
+      local P144 = require("src.import.Gen2Parity144")
+      local s = P144.commandText(self, b)
+      if s then return s end
+      -- a tile run the font still draws ($4B <PKMN>: the PK / MN tiles, so
+      -- "<PKMN> Trainer" is not " Trainer"); not one whose tiles are only
+      -- the ligature's (POKE)
+      local raw = P144._commands and P144._commands(self)
+      raw = raw and raw[b]
+      if not raw then return nil end
+      local parts = {}
+      for _, c in ipairs(raw) do
+        if P144.ligatureCode(self, c) then return nil end
+        local g = self:textGlyph(nil, c)
+        if type(g) ~= "string" or g:find("{", 1, true) then return nil end
+        parts[#parts + 1] = g
+      end
+      return #parts > 0 and table.concat(parts) or nil
+    end
+  end
   -- and a name is glyphed the same way a line of dialogue is, n-grams and
   -- all, on a cartridge that has them
   if next(self:textNgrams()) ~= nil then
@@ -1693,7 +1728,7 @@ function RomExtractorGen2:gen2PrismDecodeTextAt(bank, address, charmap, depth)
   end
 
   for _ = 1, GEN2_TEXT_MAX_BYTES do
-    if finished or pc >= limit - 3 then break end
+    if finished or pc >= limit - (self._textBank131 and 0 or 3) then break end
     local value = self.rom:byte(bank, pc)
     if value == 0x50 then
       -- "@" at COMMAND level ends the whole text
@@ -1821,12 +1856,19 @@ function RomExtractorGen2:gen2PrismDecodeTextAt(bank, address, charmap, depth)
 end
 
 function RomExtractorGen2:decodeGen2TextAt(bank, address, charmap, script, depth)
+  -- r131: a text can end on its bank's last byte; read the whole window
+  -- (src/import/Gen2TextBank131.lua), the short read below if that raises
+  if not self._textBank131 then
+    local ok131, t131, u131 = require("src.import.Gen2TextBank131").full(self,
+      RomExtractorGen2.decodeGen2TextAt, bank, address, charmap, script, depth)
+    if ok131 then return t131, u131 end
+  end
   local out = {}
   local offset = 0
   -- keep the three-byte lookaheads ($50 peek, TX_FAR pointer) inside the
   -- window too, so running off the end returns what was read instead of
   -- asserting in Rom.offset
-  local limit = (bank == 0 and 0x4000 or 0x8000) - address - 3
+  local limit = (bank == 0 and 0x4000 or 0x8000) - address - (self._textBank131 and 0 or 3)
   -- A Gen2 text is TWO interleaved encodings, and the same byte means
   -- different things in each.  At command level DoTextUntilTerminator (00:$13F6)
   -- indexes TextCommands, so $14 is TX_STRINGBUFFER with an index operand and
@@ -1909,9 +1951,17 @@ function RomExtractorGen2:decodeGen2TextAt(bank, address, charmap, script, depth
   while offset < GEN2_TEXT_MAX_BYTES and offset < limit do
     local value = self.rom:byte(bank, address + offset)
     local splice = script and RomExtractorGen2.GEN2_TEXT_SPLICE[value]
-    if value == 0x50 then
+    if value == 0x50 and not inString and not prismFarBias and offset > 0 then
+      -- r128: `@` at command level is text_end; only a run's own `@` hands back
+      return table.concat(out), offset + 1
+    elseif value == 0x50 then
       if not (script and RomExtractorGen2.GEN2_TEXT_SPLICE[
-                self.rom:byte(bank, address + offset + 1)]) then
+                self.rom:byte(bank, address + offset + 1)])
+         -- r128: a run text_start opened hands back to the commands
+         -- (src/import/Gen2Parity128.lua textContinues)
+         and not (script and inString == "start" and not prismFarBias
+                  and require("src.import.Gen2Parity128").textContinues(
+                        self.rom:byte(bank, address + offset + 1))) then
         return table.concat(out), offset + 1
       end
       inString = false
@@ -1967,6 +2017,8 @@ function RomExtractorGen2:decodeGen2TextAt(bank, address, charmap, script, depth
       offset = offset + 4  -- TX_BOX: dw, db, db
     elseif value == 0x08 then
       return table.concat(out), offset + 1  -- TX_START_ASM: not followable
+    elseif value == 0x05 and not inString and not prismFarBias then
+      out[#out + 1] = "\n" -- r128: TX_LOW, the second line (now reached past a run's `@`)
     elseif value == 0x05 or value == 0x06 or value == 0x07 or value == 0x0A
            or value == 0x0D or value == 0x15
            or (value >= 0x0E and value <= 0x13) or value == 0x0B then
@@ -1980,7 +2032,7 @@ function RomExtractorGen2:decodeGen2TextAt(bank, address, charmap, script, depth
       -- TX_START: opens another literal run, prints nothing itself.  From here
       -- to the next $50 the bytes are PlaceString's dictionary, not the
       -- command table.
-      inString = true
+      inString = "start" -- r128: opened by TX_START (truthy as before)
     elseif value == 0x4E or value == 0x4F then
       out[#out + 1] = "\n"
     elseif value == 0x51 then
@@ -2901,7 +2953,9 @@ function RomExtractorGen2:extractMoves()
       -- byte means by "100%".
       -- capped: polished writes $FF for a sure-hit, which is 255% on the
       -- plain-percent scale and would otherwise leak past every miss roll
-      accuracy = math.min(100,
+      -- r129: Prism writes 0 where its effect script never runs CheckHit
+      -- (Protect, Agility, Baton Pass ...); read as 0% every one missed
+      accuracy = (row[5] == 0 and self:layout("moveAccuracyMax", 255) == 100) and 100 or math.min(100,
         math.floor(row[5] * 100 / self:layout("moveAccuracyMax", 255) + 0.5)),
       pp = row[6],
       effectChance = row[7],
@@ -6963,6 +7017,9 @@ function RomExtractorGen2:extractMapsFromRom()
             -- jumptext(faceplayer) NPCs whose dialogue nothing ever read, the
             -- jumpstd bookshelves, the berry trees, the mart clerks.
             local inlineText, inlineStd, inlineMart, silent, machineItem
+            -- round 139: the inline `pokemart <type>, <index>` operands, kept
+            -- with the entry (a TM mart's row is not an item list)
+            local inlineMartType139, inlineMartIndex139
             -- THE SHARED PLACEHOLDER OBJECT.  Forty-nine of Prism's objects
             -- point their script at ObjectEvent (00:$1AD1), the home-bank stub
             -- whose whole body is `jumptextfaceplayer ObjectEventText`
@@ -6997,6 +7054,8 @@ function RomExtractorGen2:extractMapsFromRom()
               elseif op == self:opcode("pokemart") then
                 local marts = self:gen2Marts()
                 inlineMart = marts[a2] or marts[a2 + row[12] * 256]
+                inlineMartType139 = a1
+                inlineMartIndex139 = marts[a2] and a2 or (a2 + row[12] * 256)
               elseif self.version == 'polishedcrystal' then
                 -- `end` as the whole command: an object that does nothing
                 -- (the Pokecom Center's ice boulder); `trade <n>` is an
@@ -7072,6 +7131,7 @@ function RomExtractorGen2:extractMapsFromRom()
               -- the command's second operand takes is simply row[11]
               local marts = self:gen2Marts()
               inlineMart = marts[row[11]]
+              inlineMartType139, inlineMartIndex139 = row[10], row[11]
               silent = inlineMart == nil
             elseif script and kind == GEN2_OBJECT_KIND_ITEMBALL then
               item = self.rom:byte(bank, scriptAddress)
@@ -7252,6 +7312,7 @@ function RomExtractorGen2:extractMapsFromRom()
                 spokenObjects = spokenObjects + 1
               elseif inlineMart then
                 entry.mart = inlineMart
+                entry.martType, entry.martIndex = inlineMartType139, inlineMartIndex139
                 serviceObjects = serviceObjects + 1
               elseif inlineStd == GEN2_STD_POKECENTER_NURSE then
                 entry.nurse = true
@@ -7669,7 +7730,9 @@ end
 
 RomExtractorGen2.GEN2_TEXT_FROM_HALFWORD = "<halfwordvar>"
 RomExtractorGen2.GEN2_SCRIPT_FROM_HALFWORD = "<halfwordscript>"
-RomExtractorGen2.GEN2_JUMPTABLE_MAX = 24
+-- r128: 64 -- the table still ends at its first case; 24 cut Polished's Elm
+-- evolution table (27 rows: Ursaring, Stantler, Dunsparce) short
+RomExtractorGen2.GEN2_JUMPTABLE_MAX = 64
 
 -- A MenuHeader whose MenuData is a DYNAMIC list (flags bit 7): `db $80, 0 /
 -- dw <wram list> / dw <display routine> / dw <names>`.  The rows are built at
@@ -9874,7 +9937,8 @@ function RomExtractorGen2:gen2PolishedControls(list)
     elseif b == 0x03 then
       break
     elseif b == 0x04 then
-      out[#out + 1] = "{NUM}"
+      -- r127: {NUM:<source symbol>} (src/import/Gen2NumText127.lua)
+      out[#out + 1] = require("src.import.Gen2NumText127").token(self, list[i + 1], list[i + 2])
       i = i + 4
     elseif b == 0x06 then
       i = i + 2
@@ -9896,7 +9960,7 @@ function RomExtractorGen2:gen2PolishedText(bank, address, depth)
   local out = {}
   local limit = (bank == 0 and 0x4000 or 0x8000)
   local pc = address
-  while pc < limit - 3 do
+  while pc < limit - (self._textBank131 and 0 or 3) do
     local okB, b = pcall(self.rom.byte, self.rom, bank, pc)
     if not okB then return out, pc end
     if RomExtractorGen2.POLISHED_TEXT_ENDS[b] then return out, pc end
@@ -9914,7 +9978,9 @@ function RomExtractorGen2:gen2PolishedText(bank, address, depth)
     elseif b == 0x03 then                      -- TX_ASM: machine code follows
       return out, pc
     elseif b == 0x04 then                      -- TX_DECIMAL: dw value, db size
-      out[#out + 1] = "{NUM}"
+      -- r127: {NUM:<source symbol>} (src/import/Gen2NumText127.lua)
+      local okD, lo, hi = pcall(function() return self.rom:byte(bank, pc + 1), self.rom:byte(bank, pc + 2) end)
+      out[#out + 1] = require("src.import.Gen2NumText127").token(self, okD and lo, okD and hi)
       pc = pc + 4
     elseif b == 0x06 then                      -- TX_SOUND: db sfx id
       pc = pc + 2
@@ -10065,6 +10131,18 @@ function RomExtractorGen2:gen2Lz(symbolName)
   if not sym or not self.rom then return nil end
   local ok, raw = pcall(function()
     return self.rom:bytes(sym.bank, sym.address, 0x8000 - sym.address)
+  end)
+  if not ok or type(raw) ~= "table" then return nil end
+  local out = decompressLz3(raw, self:lzOptions())
+  return #out > 0 and out or nil
+end
+
+-- round 138: the same, for a blob a `dba` table or an `ld hl, n` operand
+-- points at (src/import/Gen2Parity138.lua)
+function RomExtractorGen2:gen2LzAt(bank, address)
+  if not (self.rom and bank and address) or address < 0x4000 or address >= 0x8000 then return nil end
+  local ok, raw = pcall(function()
+    return self.rom:bytes(bank, address, 0x8000 - address)
   end)
   if not ok or type(raw) ~= "table" then return nil end
   local out = decompressLz3(raw, self:lzOptions())
@@ -13815,6 +13893,11 @@ function RomExtractorGen2:gen2BugContest()
     -- never show up" -- harder to notice than none of them showing up.
     if okFlags and #flags == 10 then out.contestantFlags = flags end
   end
+  -- r127: the pick stride ComputeAIContestantScores uses (Polished: 4 bytes,
+  -- a form byte after the species) and BugContestJudging's prizes
+  pcall(function() require("src.import.Gen2Parity127").bugContest(self, out) end)
+  -- r128: Polished's ContestScore terms (src/import/Gen2Parity128.lua)
+  pcall(function() require("src.import.Gen2Parity128").bugContest(self, out) end)
 
   return out
 end
@@ -16155,14 +16238,23 @@ local GEN2_HUD_MAP = {
 
 -- Blit one 8x8 tile of a decoded 2bpp block into a sheet, ink where either
 -- plane is set, transparent elsewhere.
-function RomExtractorGen2:gen2BlitBlockTile(sheet, raw, tile, dstX, dstY)
+--
+-- round 140: `shaded` keeps the tile's own shade as the DMG grey (1, 2/3,
+-- 1/3, 0), which is what HudTiles' bar repaint keys on.  Ink-only, Polished's
+-- whole HP bar -- fill, frame and "HP" box alike -- came out one black slab
+-- (white over a world backdrop), the fill never taking the bar colour.
+-- (the grey table lives in the function: this file is at Lua's 200-local cap)
+function RomExtractorGen2:gen2BlitBlockTile(sheet, raw, tile, dstX, dstY, shaded)
+  local GEN2_BLIT_GREY = { 2 / 3, 1 / 3, 0 }
   for y = 0, 7 do
     local lo = raw[tile * 16 + y * 2 + 1] or 0
     local hi = raw[tile * 16 + y * 2 + 2] or 0
     for x = 0, 7 do
       local bit = 2 ^ (7 - x)
-      if math.floor(lo / bit) % 2 == 1 or math.floor(hi / bit) % 2 == 1 then
-        sheet:setPixel(dstX + x, dstY + y, 0, 0, 0, 1)
+      local s = math.floor(lo / bit) % 2 + (math.floor(hi / bit) % 2) * 2
+      if s ~= 0 then
+        local v = shaded and GEN2_BLIT_GREY[s] or 0
+        sheet:setPixel(dstX + x, dstY + y, v, v, v, 1)
       end
     end
   end
@@ -16204,7 +16296,7 @@ function RomExtractorGen2:gen2HudFromBattleExtras(cfg)
     if into ~= sheet then x, y = slot * 8, 0 end
     local tile = map[code]
     if tile then
-      self:gen2BlitBlockTile(into, raw, tile, x, y)
+      self:gen2BlitBlockTile(into, raw, tile, x, y, true) -- round 140: shades
       return true
     end
     -- the "Lv" glyph comes from the MAIN font
@@ -16248,7 +16340,7 @@ function RomExtractorGen2:gen2HudFromBattleExtras(cfg)
   if type(expTiles) == "table" and #expTiles > 0 then
     local exp = ImageWriter.blank(#expTiles * 8, 8, 0, 0, 0, 0)
     for i, tile in ipairs(expTiles) do
-      self:gen2BlitBlockTile(exp, raw, tile, (i - 1) * 8, 0)
+      self:gen2BlitBlockTile(exp, raw, tile, (i - 1) * 8, 0, true) -- round 140
     end
     self:saveImage(exp, "battle/exp_bar.png")
   end
@@ -16509,6 +16601,8 @@ function RomExtractorGen2:gen2FontCharmap()
     -- cartridge has named a code, no constant may reuse it.
     if fallback and claimed[code] then return end
     if seq:match("^<.*>$") or seq:match("^{BYTE:") then return end
+    -- r144: not a tile only a ligature string prints (Prism's PO / KE)
+    if require("src.import.Gen2Parity144").ligatureCode(self, code) then return end
     seen[seq] = true
     if not fallback then claimed[code] = true end
     entries[#entries + 1] = { seq = seq, code = code }

@@ -503,7 +503,7 @@ function Objects:cut(x, y, layer)
     elseif entry.obj ~= 0xFF then
       self.field:addFx(cx, cy, entry.obj, entry.objType)
     end
-    self.field:sound(0x14C) -- SFX_14C: the cut
+    if not require("src.zelda.tmc.Fx138").on() then self.field:sound(0x14C) end -- round 138: DoTileInteraction plays nothing; the cut's sound is the effect's own (Fx138)
     return true
   end
   return false

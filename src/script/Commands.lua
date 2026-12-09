@@ -315,6 +315,8 @@ function Commands.show_text(ctx, textId, subs, extraOpts)
   if text:find("{RAM:", 1, true) then
     text = text:gsub("{RAM:([%w_]*)}", function(name)
       if name=='hScriptVar' then return tostring(ctx.g2Var or 0) end
+      -- r129: hMoneyTemp from the script context on every Gen 2 cartridge (Gen2MartTypes129 / the maniacs leave it there)
+      if name=='hMoneyTemp' and ctx.g2MoneyTemp ~= nil then return tostring(ctx.g2MoneyTemp) end
       local slot = tonumber(name:match("^wStringBuffer(%d)$") or "")
       if slot then
         local slots = ctx.game.stringBuffers
@@ -342,6 +344,8 @@ function Commands.show_text(ctx, textId, subs, extraOpts)
       return nil
     end)
   end
+  -- r127: Polished's {NUM:<symbol>} slots from game state (src/script/Gen2NumFill127.lua)
+  text = require("src.script.Gen2NumFill127").fill(ctx, text)
   local runner = ctx.runner
   if literal then text=TextBox.fromProse(text) end
   local opts
@@ -684,6 +688,8 @@ function Commands.start_battle(ctx, kind, a, b, opts)
     -- the beaten trainer's own line, printed on the battle screen before
     -- MoneyForWinningText rather than by the script afterwards
     battle.endBattleText = opts and opts.endBattleText or nil
+    -- r143: the trainer's loss line (Gen 2 winlosstext; src/script/Gen2LossText143.lua)
+    if opts and opts.lossText then battle.lossText = opts.lossText end
     -- IS THIS A DOUBLE BATTLE.
     --
     -- On the cartridge this is a bit in gBattleTypeFlags, and it arrives

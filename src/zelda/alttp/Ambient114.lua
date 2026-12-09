@@ -278,7 +278,10 @@ function M.frame(game)
   local EV = require("src.zelda.alttp.OwEvents")
   local mire = e and e.spec == EV.MIRE
   if mire then
-    if e.stage == 1 and e.ctr == t.mire.rumAt then M.set(game, t.rumble) end
+    -- r118: stage 1 now holds the cartridge's whole lead-in (OwEvents118); the rumble is t.mire.at before its end + rumAt
+    local st1 = e.spec.stages and e.spec.stages[1]
+    local lead = st1 and math.max(0, st1.at - t.mire.at) or 0
+    if e.stage == 1 and e.ctr == lead + t.mire.rumAt then M.set(game, t.rumble) end
     if s.mStage and e.stage ~= s.mStage then for _, id in ipairs(t.mire.boom) do sfx(game, id, "mire114") end end
     s.mStage = e.stage
   elseif s.mStage then

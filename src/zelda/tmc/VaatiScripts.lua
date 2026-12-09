@@ -603,6 +603,7 @@ function M.spawnSpiral(f, p)
   b.palette = f.assets:objPalette(0)
   local spr = f.assets:sprite(175)
   if spr then b.anim:set(spr, rshift(s, 1) + 0xC, true) end
+  b.literalAnim, b.objAnim, b.animIndex = true, rshift(s, 1) + 0xC, rshift(s, 1) + 0xC -- round 131: else Field's NPC pass put the beam on animation (state >> 1) and stepped it twice a frame
   b.drawGhost = function(me, field, camX, camY)
     me.frameNo = me.anim.frame
     me.flipFrame = me.anim:hflip()

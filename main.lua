@@ -759,7 +759,15 @@ function love.draw()
 
   if not Game then return drawSecondPanel() end
   local cast = okCast and CastTop.begin(Game)
+  -- a driver's capture frame is drawn offscreen (a minimized window reads
+  -- back black): src/render/FrameCapture129.lua
+  local capTok = Game.capturePath and not cast and require("src.render.FrameCapture129").begin() or nil
   Game:draw()
+  if capTok then
+    local path = Game.capturePath
+    Game.capturePath = nil
+    require("src.render.FrameCapture129").finish(capTok, path)
+  end
   if cast then CastTop.finish(Game, cast) end
   -- frame capture requested by a driver
   if Game.capturePath then

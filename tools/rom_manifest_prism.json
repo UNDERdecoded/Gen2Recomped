@@ -4645,49 +4645,49 @@
     "0": "NO_ADDITIONAL_EFFECT",
     "1": "SLEEP_EFFECT",
     "10": "ATTACK_UP1_EFFECT",
-    "101": "NO_ADDITIONAL_EFFECT",
+    "101": "THIEF_EFFECT",
     "102": "MEAN_LOOK_EFFECT",
     "103": "NIGHTMARE_EFFECT",
     "104": "BURN_SIDE_EFFECT1",
     "105": "CURSE_EFFECT",
-    "106": "NO_ADDITIONAL_EFFECT",
-    "107": "NO_ADDITIONAL_EFFECT",
-    "108": "NO_ADDITIONAL_EFFECT",
-    "109": "NO_ADDITIONAL_EFFECT",
+    "106": "WILL_O_WISP_EFFECT",
+    "107": "PROTECT_EFFECT",
+    "108": "SPIKES_EFFECT",
+    "109": "FORESIGHT_EFFECT",
     "11": "DEFENSE_UP1_EFFECT",
-    "110": "NO_ADDITIONAL_EFFECT",
-    "111": "NO_ADDITIONAL_EFFECT",
-    "112": "NO_ADDITIONAL_EFFECT",
-    "113": "NO_ADDITIONAL_EFFECT",
+    "110": "PERISH_SONG_EFFECT",
+    "111": "SANDSTORM_EFFECT",
+    "112": "ENDURE_EFFECT",
+    "113": "ROLLOUT_EFFECT",
     "114": "SWAGGER_EFFECT",
-    "115": "NO_ADDITIONAL_EFFECT",
-    "116": "NO_ADDITIONAL_EFFECT",
+    "115": "FURY_CUTTER_EFFECT",
+    "116": "ATTRACT_EFFECT",
     "117": "RETURN_EFFECT",
     "119": "FRUSTRATION_EFFECT",
     "12": "SPEED_UP1_EFFECT",
-    "120": "NO_ADDITIONAL_EFFECT",
+    "120": "SAFEGUARD_EFFECT",
     "121": "BURN_SIDE_EFFECT2",
     "122": "MAGNITUDE_EFFECT",
-    "123": "NO_ADDITIONAL_EFFECT",
-    "124": "NO_ADDITIONAL_EFFECT",
-    "125": "NO_ADDITIONAL_EFFECT",
-    "126": "SPECIAL_UP1_EFFECT",
-    "127": "ATTACK_UP1_EFFECT",
+    "123": "BATON_PASS_EFFECT",
+    "124": "PURSUIT_EFFECT",
+    "125": "RAPID_SPIN_EFFECT",
+    "126": "ROM_STATS130_EFFECT",
+    "127": "ROM_STATS130_EFFECT",
     "128": "HEAL_EFFECT",
     "129": "HEAL_EFFECT",
     "13": "SP_ATK_UP1_EFFECT",
     "130": "HEAL_EFFECT",
     "131": "HIDDEN_POWER_EFFECT",
-    "132": "NO_ADDITIONAL_EFFECT",
-    "133": "NO_ADDITIONAL_EFFECT",
-    "134": "NO_ADDITIONAL_EFFECT",
-    "135": "NO_ADDITIONAL_EFFECT",
-    "136": "NO_ADDITIONAL_EFFECT",
+    "132": "RAIN_DANCE_EFFECT",
+    "133": "SUNNY_DAY_EFFECT",
+    "134": "DEFENSE_UP_HIT_EFFECT",
+    "135": "ATTACK_UP_HIT_EFFECT",
+    "136": "ALL_UP_HIT_EFFECT",
     "14": "SP_DEF_UP1_EFFECT",
     "140": "FLINCH_SIDE_EFFECT1",
-    "141": "NO_ADDITIONAL_EFFECT",
-    "142": "NO_ADDITIONAL_EFFECT",
-    "143": "NO_ADDITIONAL_EFFECT",
+    "141": "EARTHQUAKE_EFFECT",
+    "142": "FUTURE_SIGHT_EFFECT",
+    "143": "GUST_EFFECT",
     "144": "FLINCH_SIDE_EFFECT1",
     "145": "CHARGE_EFFECT",
     "146": "PARALYZE_SIDE_EFFECT1",
@@ -4695,23 +4695,23 @@
     "148": "FLY_EFFECT",
     "149": "DEFENSE_UP1_EFFECT",
     "15": "ACCURACY_UP1_EFFECT",
-    "150": "DEFENSE_UP1_EFFECT",
-    "151": "NO_ADDITIONAL_EFFECT",
-    "152": "NO_ADDITIONAL_EFFECT",
-    "153": "NO_ADDITIONAL_EFFECT",
-    "154": "NO_ADDITIONAL_EFFECT",
-    "155": "NO_ADDITIONAL_EFFECT",
-    "156": "NO_ADDITIONAL_EFFECT",
-    "157": "NO_ADDITIONAL_EFFECT",
-    "158": "NO_ADDITIONAL_EFFECT",
-    "159": "NO_ADDITIONAL_EFFECT",
+    "150": "ROM_STATS130_EFFECT",
+    "151": "HAIL_EFFECT",
+    "152": "FINAL_CHANCE131_EFFECT",
+    "153": "CHANGE_TYPE130_EFFECT",
+    "154": "CHANGE_TYPE130_EFFECT",
+    "155": "PRISM_SPRAY131_EFFECT",
+    "156": "LEECH_HIT130_EFFECT",
+    "157": "LAVA_POOL131_EFFECT",
+    "158": "FREEZE_BURN130_EFFECT",
+    "159": "NATURE_POWER131_EFFECT",
     "16": "EVASION_UP1_EFFECT",
     "160": "RECOIL_EFFECT",
-    "161": "NO_ADDITIONAL_EFFECT",
+    "161": "PAIN_SPLIT_EFFECT",
     "162": "BELLY_DRUM_EFFECT",
-    "163": "ATTACK_UP1_EFFECT",
-    "164": "SP_ATK_UP1_EFFECT",
-    "165": "NO_ADDITIONAL_EFFECT",
+    "163": "ROM_STATS130_EFFECT",
+    "164": "ROM_STATS130_EFFECT",
+    "165": "ROM_STATS_HIT130_EFFECT",
     "17": "SWIFT_EFFECT",
     "18": "ATTACK_DOWN1_EFFECT",
     "19": "DEFENSE_DOWN1_EFFECT",
@@ -4732,7 +4732,7 @@
     "32": "POISON_EFFECT",
     "33": "PARALYZE_SIDE_EFFECT1",
     "34": "LIGHT_SCREEN_EFFECT",
-    "35": "NO_ADDITIONAL_EFFECT",
+    "35": "TRI_ATTACK_EFFECT",
     "36": "CONFUSION_SIDE_EFFECT",
     "37": "PARALYZE_SIDE_EFFECT1",
     "38": "CHARGE_EFFECT",
@@ -4777,7 +4777,7 @@
     "74": "CHARGE_EFFECT",
     "75": "CONFUSION_SIDE_EFFECT",
     "76": "TWINEEDLE_EFFECT",
-    "77": "NO_ADDITIONAL_EFFECT",
+    "77": "ATTACK_UP_HIT_EFFECT",
     "78": "SUBSTITUTE_EFFECT",
     "79": "HYPER_BEAM_EFFECT",
     "8": "DREAM_EATER_EFFECT",
@@ -4788,17 +4788,17 @@
     "84": "DISABLE_EFFECT",
     "85": "SPECIAL_DAMAGE_EFFECT",
     "86": "SPECIAL_DAMAGE_EFFECT",
-    "87": "SPECIAL_DAMAGE_EFFECT",
-    "88": "NO_ADDITIONAL_EFFECT",
+    "87": "COUNTER_EFFECT",
+    "88": "ENCORE_EFFECT",
     "9": "MIRROR_MOVE_EFFECT",
     "90": "CONVERSION_EFFECT",
-    "91": "NO_ADDITIONAL_EFFECT",
-    "93": "NO_ADDITIONAL_EFFECT",
-    "94": "NO_ADDITIONAL_EFFECT",
+    "91": "LOCK_ON_EFFECT",
+    "93": "SLEEP_TALK_EFFECT",
+    "94": "DESTINY_BOND_EFFECT",
     "95": "REVERSAL_EFFECT",
     "96": "SPITE_EFFECT",
     "97": "FALSE_SWIPE_EFFECT",
-    "98": "NO_ADDITIONAL_EFFECT",
+    "98": "HEAL_BELL_EFFECT",
     "99": "NO_ADDITIONAL_EFFECT"
   },
   "notes": "Prism is a CRYSTAL hack (measured: of 4001 routines whose code differs between Gold and Crystal, Prism matches Crystal 77 times and Gold 0). Data tables located by structural search, not by inheriting Crystal addresses -- see tools/prism_tables.py. Record ENCODINGS differ from Crystal in five measured ways, all carried in `layout`: 24-byte BaseData entries, percent accuracy, length-prefixed name tables, a Gen 4 physical/special/status category packed into the move type byte's top two bits, and 96 TMs + 5 HMs. STILL UNRESOLVED: TypeMatchups (Prism does not use Crystal's attacker/defender/multiplier triple list -- no sparse list, paired list or dense matrix matches anywhere in the ROM, so type effectiveness falls back to the engine defaults), plus Tilesets, SpecialsPointers and OverworldSprites, which gate map import.",
@@ -20676,6 +20676,10 @@
       56,
       17088
     ],
+    "CardFlip_DisplayCardFaceUp.FaceUpCardTilemap": [
+      56,
+      17162
+    ],
     "CardFlip_FillBox": [
       56,
       17326
@@ -20687,6 +20691,10 @@
     "CardFlip_InitAttrPals": [
       56,
       18812
+    ],
+    "CardFlip_InitAttrPals.palettes": [
+      56,
+      18896
     ],
     "CardFlip_InitTilemap": [
       56,
@@ -20711,6 +20719,34 @@
     "CardFlip_UpdateCursorOAM": [
       56,
       18096
+    ],
+    "CardFlip_UpdateCursorOAM.Impossible": [
+      56,
+      18795
+    ],
+    "CardFlip_UpdateCursorOAM.NumGroup": [
+      56,
+      18440
+    ],
+    "CardFlip_UpdateCursorOAM.NumGroupPair": [
+      56,
+      18521
+    ],
+    "CardFlip_UpdateCursorOAM.OAMData": [
+      56,
+      18118
+    ],
+    "CardFlip_UpdateCursorOAM.PokeGroup": [
+      56,
+      18335
+    ],
+    "CardFlip_UpdateCursorOAM.PokeGroupPair": [
+      56,
+      18642
+    ],
+    "CardFlip_UpdateCursorOAM.SingleTile": [
+      56,
+      18310
     ],
     "CardGFX": [
       9,
@@ -32271,6 +32307,10 @@
     "GameCornerMemoryGame": [
       27,
       27676
+    ],
+    "GameCornerMemoryGame.items": [
+      27,
+      27740
     ],
     "GameCornerMonExchange_GetMon": [
       27,
@@ -46296,6 +46336,10 @@
       56,
       24333
     ],
+    "MemoryGame_GetDistributionOfTiles.distributions": [
+      56,
+      24348
+    ],
     "MemoryGame_InitBoard": [
       56,
       24233
@@ -56507,6 +56551,46 @@
     "NameRater": [
       39,
       31094
+    ],
+    "NameRater.after_renaming_text": [
+      39,
+      31469
+    ],
+    "NameRater.ask_new_name_text": [
+      39,
+      31412
+    ],
+    "NameRater.cancel_text": [
+      39,
+      31613
+    ],
+    "NameRater.confirm_new_name_text": [
+      39,
+      31442
+    ],
+    "NameRater.egg_text": [
+      39,
+      31548
+    ],
+    "NameRater.intro_text": [
+      39,
+      31245
+    ],
+    "NameRater.offer_name_change_text": [
+      39,
+      31337
+    ],
+    "NameRater.same_name_text": [
+      39,
+      31498
+    ],
+    "NameRater.select_mon_text": [
+      39,
+      31305
+    ],
+    "NameRater.traded_text": [
+      39,
+      31567
     ],
     "NameRaterCopyPartyPokemonToTemp": [
       39,
@@ -92743,90 +92827,6 @@
     "_hl_": [
       0,
       5347
-    ],
-    "GameCornerMemoryGame.items": [
-      27,
-      27740
-    ],
-    "NameRater.intro_text": [
-      39,
-      31245
-    ],
-    "NameRater.select_mon_text": [
-      39,
-      31305
-    ],
-    "NameRater.offer_name_change_text": [
-      39,
-      31337
-    ],
-    "NameRater.ask_new_name_text": [
-      39,
-      31412
-    ],
-    "NameRater.confirm_new_name_text": [
-      39,
-      31442
-    ],
-    "NameRater.after_renaming_text": [
-      39,
-      31469
-    ],
-    "NameRater.same_name_text": [
-      39,
-      31498
-    ],
-    "NameRater.egg_text": [
-      39,
-      31548
-    ],
-    "NameRater.traded_text": [
-      39,
-      31567
-    ],
-    "NameRater.cancel_text": [
-      39,
-      31613
-    ],
-    "MemoryGame_GetDistributionOfTiles.distributions": [
-      56,
-      24348
-    ],
-    "CardFlip_DisplayCardFaceUp.FaceUpCardTilemap": [
-      56,
-      17162
-    ],
-    "CardFlip_UpdateCursorOAM.OAMData": [
-      56,
-      18118
-    ],
-    "CardFlip_UpdateCursorOAM.SingleTile": [
-      56,
-      18310
-    ],
-    "CardFlip_UpdateCursorOAM.PokeGroup": [
-      56,
-      18335
-    ],
-    "CardFlip_UpdateCursorOAM.NumGroup": [
-      56,
-      18440
-    ],
-    "CardFlip_UpdateCursorOAM.NumGroupPair": [
-      56,
-      18521
-    ],
-    "CardFlip_UpdateCursorOAM.PokeGroupPair": [
-      56,
-      18642
-    ],
-    "CardFlip_UpdateCursorOAM.Impossible": [
-      56,
-      18795
-    ],
-    "CardFlip_InitAttrPals.palettes": [
-      56,
-      18896
     ]
   },
   "text": {},

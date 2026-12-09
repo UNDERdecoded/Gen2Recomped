@@ -1253,6 +1253,7 @@ function Gen2Save.decode(bytes, data, gameVersion)
                 + u8(bytes, O.gameTimeSecs)
                 + u8(bytes, O.gameTimeFrames) / 60
 
+  pcall(function() require("src.save_convert.Gen2MomSave125").decode(save, data, gameVersion or require("src.core.GameVersion").get(), O.money, function(o) return u8(bytes, o) end, O.checksumStart, O.checksumEnd) end) -- r125: Mom's savings
   save.warnings = warnings
   save.rawImport = bytes -- template for a later encode(); see the file header
   return save
@@ -1286,7 +1287,11 @@ function Gen2Save.encode(save, data, template, gameVersion)
   encodeName(buf, O.rivalName, NAME_LENGTH, player.rival or "SILVER")
   if player.mom then encodeName(buf, O.momName, NAME_LENGTH, player.mom) end
   setU16be(buf, O.playerId, player.id or 0)
-  setU24be(buf, O.money, math.min(math.floor(save.money or 0), 999999))
+  -- r124: the ROM's MaxMoney (Prism 9,999,999; field.gen2RomTables.money123),
+  -- 999999 only as the fallback for a cache imported before it
+  local maxMoney = tonumber(data and data.field and data.field.gen2RomTables
+    and data.field.gen2RomTables.money123 and data.field.gen2RomTables.money123.max) or 999999
+  setU24be(buf, O.money, math.max(0, math.min(math.floor(save.money or 0), maxMoney)))
   setU16be(buf, O.coins, math.min(math.floor(save.coins or 0), 9999))
   -- wPlayerGender: only bit 0 is the gender, so keep whatever else the
   -- template byte carried rather than zeroing the rest of it.  buf is a table
@@ -1468,6 +1473,7 @@ function Gen2Save.encode(save, data, template, gameVersion)
   setByte(buf, O.gameTimeSecs, math.floor(t) % 60)
   setByte(buf, O.gameTimeFrames, math.floor((t % 1) * 60))
 
+  pcall(function() require("src.save_convert.Gen2MomSave125").encode(save, data, gameVersion or require("src.core.GameVersion").get(), O.money, function(o, v) setByte(buf, o, v) end, function(o) return (buf[o + 1] or "\0"):byte() end, O.checksumStart, O.checksumEnd) end) -- r125: Mom's savings
   -- check values then the checksum, in that order: the checksum covers
   -- sCheckValue1 but stops before sCheckValue2
   setByte(buf, O.checkValue1, CHECK_VALUE_1)

@@ -139,6 +139,8 @@ end
 local function consume(holder)
   local mon = monOf(holder)
   if not mon then return end
+  -- round 135: Prism's Unburden notes the item going (src/battle/Gen2PrismAbilities135.lua)
+  if HeldItems.onConsume135 then pcall(HeldItems.onConsume135, holder) end
   mon.item, mon.heldItem = nil, nil
 end
 HeldItems.consume = consume

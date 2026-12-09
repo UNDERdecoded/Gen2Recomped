@@ -194,7 +194,11 @@ function E.drawPuffs(game, spr, cx, cy, inPass)
     if inPass == nil or inPass(p) then
       local a = p.a
       -- the sprite itself while delay >= 10 (SpriteActive_Main draws it)
-      if p.delay >= 10 and spr.drawActor then
+      -- r132: Prio132 -- the body at the actor's own priority, the puff's entries each by its palette
+      local L132 = require("src.zelda.alttp.Layers")
+      local bodyOk = not (L132.pass132 and L132.pass132(game, p.lower))
+        or game:inPrioPass((L132.actorPrio and L132.actorPrio(game, p.a)) or L132.spritePrio(game.data, p.lower))
+      if p.delay >= 10 and spr.drawActor and bodyOk then
         local ok = pcall(spr.drawActor, spr, a, a.x - cx, a.y - cy, game.frame, game.interior and game.interior.room)
         if not ok then p.noBody = true end
       end
@@ -202,6 +206,7 @@ function E.drawPuffs(game, spr, cx, cy, inPass)
       local r12 = band(f3, 0x20) ~= 0 and 4 or 0
       local ox, oy = a.x - cx - r12, a.y - (p.z or 0) - cy - r12
       local i = bxor(band(p.delay, 0x1C), 0x1C) + 3
+      local undo132 = L132.filter132 and L132.filter132(game, spr, p.lower)
       for n = 3, 0, -1 do
         local k = i + 1
         local ch = T.perishChar[k] or 0
@@ -211,6 +216,7 @@ function E.drawPuffs(game, spr, cx, cy, inPass)
         i = i - 1
         if n == 0 then break end
       end
+      if undo132 then undo132() end
     end
   end
 end

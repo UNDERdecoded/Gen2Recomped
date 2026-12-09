@@ -654,4 +654,7 @@ return {
   ["NpcTalk112.FOREST_DIALOG"] = { 0x08109DC8, "{w:u32,a:u16,b:u16}", 176, base = 0, ck = 0x5BF93916 }, -- round 112: forestMinish.c gUnk_08109DC8 (Dialog[44][4], row = type2 * 4 + column)
   ["GoronShop113.SPAWN"] = { 0x08108D5C, "{minType:u16,numTypes:u16,x:u16,y:u16}", 3, base = 0, ck = 0x1B4001F6 }, -- round 113: goronMerchantShopManager.c shopSpawnData (the three Kinstone slots)
   ["GoronShop113.PRICES"] = { 0x08111BA0, "u16", 15, base = 0, ck = 0x5BF905C3 }, -- round 113: goronMerchant.c sKinstonePrices[restock * 3 + kinstoneType]
+  ["Moldworm133.RISE"] = { 0x080CBC70, "s8", 32, base = 0, ck = 0xDE800E00 }, -- round 133: moldworm.c gUnk_080CBC70 (x, y pairs round Link: where the head may rise)
+  ["Moldworm133.HOLD_Y"] = { 0x080CBC90, "s8", 8, base = 0, ck = 0x10040302 }, -- round 133: moldworm.c gUnk_080CBC90 (the held Link's y offset by facing)
+  ["Moldworm133.MOUTH"] = { 0x080CBCB8, "s8", 16, base = 0, ck = 0x2A400600 }, -- round 133: moldworm.c gUnk_080CBCB8 (the mouth's point by facing, x, y)
 }

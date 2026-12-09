@@ -17,8 +17,9 @@
 --
 -- Where each goes, the names and letters are field.gen2RomTables.startBox120
 -- (src/import/Gen2Battle120.lua); nothing here holds cartridge data.  The
--- 12 / 24-hour choice is the time-set screen's (wOptions2 bit 3, zero on a new
--- game: 24 hours); the port has no such screen, so save.prismClock12 holds it.
+-- 12 / 24-hour choice is wOptions2 bit 3 (zero on a new game: 24 hours), set
+-- by OPTIONS' Time Format row (round 121, src/ui/Gen2PrismClock121.lua);
+-- save.prismClock12 holds it.
 --
 -- THE MENU takes the cartridge's columns (StartMenu's menu header, 10..19)
 -- when its rows fit them -- the app's own START box is a column wider and hid

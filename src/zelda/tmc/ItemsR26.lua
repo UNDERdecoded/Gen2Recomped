@@ -16,6 +16,8 @@
 local M = {}
 
 M.MODULES = {
+  "src.zelda.tmc.EnemyHit135", -- round 135: Link shocked by an electrified enemy's handler 9 (sub_08079D84 -> sub_0807204C)
+  "src.zelda.tmc.RemoteBombs118", -- round 118: PlayerItemBomb_Action1's remote button for a plain bomb lying on the ground
   "src.zelda.tmc.ItemBoomerang", -- ITEM_BOOMERANG $0B / MAGIC $0C (playerItemBoomerang.c)
   "src.zelda.tmc.ItemBow",       -- ITEM_BOW $09 / LIGHT_ARROW $0A (itemBow.c, playerItemBow.c)
   "src.zelda.tmc.ItemCape",      -- ITEM_ROCS_CAPE $14 (itemRocsCape.c, player.c DoJump)
@@ -26,6 +28,7 @@ M.MODULES = {
   "src.zelda.tmc.Swim",          -- ITEM_FLIPPERS $46: PlayerSwimming
   "src.zelda.tmc.FourSword",     -- the split charge and the Link clones (before SwordSkills: it reads p.ss, never consumes)
   "src.zelda.tmc.SwordSkills",   -- the sword's charge, spin and the scroll techniques
+  "src.zelda.tmc.RemoteBombs117", -- round 117: ITEM_REMOTE_BOMBS $08 (itemBomb.c / playerItemBomb.c), GiveItem case 7
 }
 
 local loaded

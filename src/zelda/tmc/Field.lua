@@ -129,6 +129,7 @@ function Field:stat(name) return self.save.stats[name] or 0 end
 function Field:modStat(name, delta)
   local s = self.save.stats
   if name == "rupees" then
+    require("src.zelda.tmc.Wallet117").sync(s) -- round 117: ModRupees caps at gWalletSizes[walletType]
     s.rupees = math.max(0, math.min(s.maxRupees or 999, (s.rupees or 0) + delta))
   elseif name == "health" then
     s.health = math.max(0, math.min(s.maxHealth, (s.health or 0) + delta))
@@ -184,6 +185,8 @@ function Field:addFx(x, y, obj, objType)
               field82 = 0, interactType = 0, anim = Anim.new() }
   self._objects:dress(e, d, objType == nil and 0 or objType)
   e.objAnim = 0
+  e.objAnim = require("src.zelda.tmc.Fx136").anim(obj, objType) -- round 136: SpecialFx_Init's InitializeAnimation(type)
+  require("src.zelda.tmc.Fx137").init(self, e, obj, objType) -- round 137: SpecialFx_Init's random variant + SpecialFx_Action1's action by type
   self.entities[#self.entities + 1] = e
 end
 
@@ -295,6 +298,7 @@ local EQUIP_SLOT = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true,
 function Field:giveItem(item, param, delay)
   local s = self.save.stats
   local pieces0 = s.heartPieces or 0 -- round 22: the piece-of-heart message counts the pieces before this one
+  require("src.zelda.tmc.ItemText116").note(self, item, delay) -- round 116: GiveItem's message by the value before the give
   local bottled = require("src.zelda.tmc.CrenelPath").giveItem(self, item) -- round 8: bottles
   require("src.zelda.tmc.ItemsR26").giveItem(self, item, param) -- round 26A: GiveItem's item/stat cases (boomerangs, quiver, arrows, wallet)
   local r27 = require("src.zelda.tmc.R27A").giveItem(self, item, param) -- round 27A: figurines, side-quest items (R27A.lua)
@@ -576,6 +580,7 @@ function Field:enterRoom(area, room, x, y, facing)
   -- (gRoomTransition.player_status.start_pos_x = pixel_width >> 1)
   if area == 0x02 and room == 0x00 then
     self:updateProgress()
+    require("src.zelda.tmc.Tatekake119").onEnter(self) -- round 119: sub_unk3_HyruleTown_0's TATEKAKE_TOCHU / _HOUSE
     if (self.save.progress or 1) == 1 then
       self:setFlag("global", 0x1C, true)
       area = 0x15
@@ -1414,7 +1419,7 @@ function Field:update(input)
     local e = self.entities[i]
     if e.fusing then require("src.zelda.tmc.Fusers").update(self, e) -- round 6: the NPC's fuse action
     elseif e.follower then require("src.zelda.tmc.ZeldaFollower").update(self, e) -- round 6
-    elseif e.script and not e.script.stopped then
+    elseif e.script and not e.script.stopped and not require("src.zelda.tmc.Prio118").blocked(self, e) then -- round 118: an orchestrator waits under a message
       local ok, err = pcall(e.script.run, e.script, e, self)
       if not ok then e.script.stopped = true; self.game:log("script: " .. tostring(err)) end
       e.script:postActions(e)
@@ -1434,8 +1439,10 @@ function Field:update(input)
     elseif e.thrown then
       if not e.deleted and require("src.zelda.tmc.ObjErrors49").call(self, "thrown", e, self._objects.updateThrown, self._objects, e) then e.anim:update(1) end -- round 55: guarded
     elseif e.fx then
+      if not require("src.zelda.tmc.Fx137").tick(self, e) then -- round 137: SpecialFx_Action1's per-type action (and DEATH_FX)
       e.anim:update(1)
       if e.anim.done then e.deleted = true end
+      end
     end
     if e.deleted then if e.potTile then require("src.zelda.tmc.Pot30").restore(self, e) end; table.remove(self.entities, i) -- round 30: the pot's tile back
     elseif e.literalAnim then
@@ -1482,7 +1489,7 @@ end
 function Field:drawEntities(top)
   local list = {}
   for _, e in ipairs(self.entities) do
-    if e.sprite and not e.hidden and not e.unplaced and not e.dying then list[#list + 1] = e end
+    if e.sprite and not e.hidden and not e.unplaced and (not e.dying or e.deathShow137) then list[#list + 1] = e end -- round 137: a dying enemy stays drawn (EnemyCreateDeathFX timer)
   end
   if not self.intro then list[#list + 1] = self.player end
   for _, g in pairs(self.ghosts) do

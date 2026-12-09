@@ -148,6 +148,8 @@ function Experience.apply(data, mon, defeatedDef, level, isTrainer,
                              nil, mon.pcNature)
     end
     mon.hp = math.min(mon.stats.hp, mon.hp + (mon.stats.hp - old.hp))
+    -- round 137: Polished's level-up window shows this level's difference
+    pcall(function() require("src.ui.Gen2StatDiff137").note(mon, mon.level, old, mon.stats) end)
     table.insert(levels, mon.level)
     if Runtime.wants("pokemon.level_up") then
       Runtime.emit("pokemon.level_up", {

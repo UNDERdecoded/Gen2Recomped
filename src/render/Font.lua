@@ -190,9 +190,16 @@ function Font.load(data)
   for plain, curly in pairs(FOLD) do
     if not seqCode(plain) then
       local code = seqCode(curly)
+      -- r129: Polished Crystal's font has neither form, only the prime it
+      -- prints feet with ("SOMEONE'S PC" drew "SOMEONE S PC")
+      if not code and plain == "'" then code = seqCode("\226\128\178") end
       if code then bucket({ seq = plain, code = code }) end
     end
   end
+  -- r124: Gen 2's money sign is the glyph PrintNum writes (src/render/Gen2YenSign124.lua)
+  pcall(function() require("src.render.Gen2YenSign124").fill(data, state.byFirstByte, bucket) end)
+  -- r143: Polished's PK / MN / slash codes, named off its own code (src/render/Gen2Glyphs143.lua)
+  pcall(function() require("src.render.Gen2Glyphs143").fill(data, state.byFirstByte, bucket) end)
 
   for _, entries in pairs(state.byFirstByte) do
     table.sort(entries, function(a, b) return #a.seq > #b.seq end)

@@ -137,10 +137,10 @@ local function setAnim(E, e, i) e.animIndex = nil; E:setAnim(e, i); e.flagKey = 
 -- the keyframe's frame byte; take() clears the bits the cartridge writes back
 local function fflags(e)
   if not e.anim then return 0 end
-  if e.flagKey == e.anim.key then return band(e.anim.flags or 0, 0x80) end
+  if e.flagKey == e.anim.key and e.flagLoads == e.anim.loads then return band(e.anim.flags or 0, 0x80) end -- round 128: until the keyframe is loaded again
   return e.anim.flags or 0
 end
-local function take(e) e.flagKey = e.anim and e.anim.key end
+local function take(e) e.flagKey, e.flagLoads = e.anim and e.anim.key, e.anim and e.anim.loads end
 local function done(e) return band(fflags(e), 0x80) ~= 0 or (e.anim and e.anim.done) end
 local function target(f) return DW().target(f) end
 local function dirTo(ax, ay, bx, by) return DW().dirTo(ax, ay, bx, by) end
@@ -315,7 +315,9 @@ local function crowPull(E, e) -- sub_08032914: swallowed -> GenericDeath
   if d <= sp then e.x, e.y = mx, my else e.x, e.y = e.x + dx / d * sp, e.y + dy / d * sp end
   if math.abs(e.x - mx) < 4 and math.abs(e.y - my) < 4 then
     f:sound(SFX_EF)
+    e.jarSwallow138 = true -- round 138: EnemyCreateDeathFX's Gust Jar row (gustJarFlags 1: the drop at once, Death138)
     E:kill(e)
+    e.jarSwallow138 = nil
   end
   return true
 end

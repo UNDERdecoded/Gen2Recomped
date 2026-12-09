@@ -488,7 +488,7 @@ function M.darkNutCollision(E, e, cf) -- DarkNut_OnCollision
     e.hitType = 81
     group(E, e, 8, toState(bxor(e.kbDir or 0, 0x10)))
     dropChild(e)
-    fx(f, e.x, e.y - 22, FX_STARS)
+    require("src.zelda.tmc.Fx137").attach(E, e, FX_STARS, 22) -- round 137: EnemyCreateFX (kept on it until EnemyDetachFX; was a one-shot)
   elseif k == 0x4B then
     local a = e.action
     if a ~= 13 and a ~= 15 and a ~= 19 and a ~= 18 then
@@ -506,7 +506,7 @@ function M.darkNutCollision(E, e, cf) -- DarkNut_OnCollision
       if (e.childContact or 0xFF) == 2 then recoil(E, e, M.DN_PARRY[ty] or 0) else recoil(E, e, 0) end
     end
   else
-    if e.health ~= e.u78 then dropChild(e); retreat(E, e) end
+    if e.health ~= e.u78 then dropChild(e); retreat(E, e); require("src.zelda.tmc.Fx137").detach(e) end -- round 137: + EnemyDetachFX
   end
   e.u78 = e.health
 end
@@ -544,6 +544,7 @@ end
 
 function M.darkNut(E, e)
   local f = E.field
+  require("src.zelda.tmc.Fx137").follow(e) -- round 137: DarkNut's EnemySetFXOffset(0, 1, -22)
   e.onCollision = M.darkNutCollision
   e.r26hit = M.darkNutHit
   if e.child and (e.child.deleted or e.child.parent ~= e) then e.child = nil end
@@ -617,7 +618,7 @@ function M.darkNut(E, e)
   elseif a == 11 then -- sub_08020FE4
     step(e)
     e.timer = band((e.timer or 1) - 1, 0xFF)
-    if e.timer == 0 then e.action = 12; group(E, e, 9, e.animationState) end
+    if e.timer == 0 then e.action = 12; group(E, e, 9, e.animationState); require("src.zelda.tmc.Fx137").detach(e) end -- round 137: + EnemyDetachFX
   elseif a == 12 then -- sub_08021010
     step(e); if done(e) then e.hitType = 0x56; draw(E, e) end
   elseif a == 13 then -- sub_08021038

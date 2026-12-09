@@ -123,6 +123,8 @@ function Game:startGame(save)
   save.stats = save.stats or Game.newSave().stats
   pcall(require("src.zelda.tmc.SaveRepair103").run, self, save) -- round 103: bug98's early swords / $2D, once per save
   pcall(require("src.zelda.tmc.SaveRepair106").run, self, save) -- round 106: the DHC bell timer's wiped flags / running timer
+  pcall(require("src.zelda.tmc.SaveRepair115").run, self, save) -- round 115: START for files that left Link's house before HOUSE_DOOR_INT
+  pcall(require("src.zelda.tmc.Load122").run, self, save) -- round 122: GameTask_Transition's ResetTmpFlags; CONTINUE kept during the ending
   self.saveData = save
   self.state = "field"
   self.field = Field.new(self, save)

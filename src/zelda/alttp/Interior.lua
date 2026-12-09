@@ -712,12 +712,9 @@ local LOCKED = { [0x1C] = "key", [0x1E] = "bigkey", [0x44] = "shutter", [0x42] =
   -- attributes come back when it opens (DrawCompletelyOpenDoor)
   [0x20] = "key", [0x22] = "key", [0x24] = "key", [0x26] = "key" }
 I.LOCKED = LOCKED
-local FINAL = {
-  [0] = { [0x36] = 0x18, [0x38] = 0x00, [0x48] = 0x40, [0x4A] = 0x44 },
-  [1] = { [0x1E] = 0x00, [0x36] = 0x00, [0x38] = 0x18, [0x48] = 0x44, [0x4A] = 0x40 },
-  [2] = { [0x36] = 0x18, [0x38] = 0x00, [0x48] = 0x44, [0x4A] = 0x40 },
-  [3] = { [0x36] = 0x00, [0x38] = 0x18, [0x48] = 0x40, [0x4A] = 0x44 },
-}
+-- r119: filled in place from the import (Doors119.bind: each wall's drawers run per type)
+local FINAL = { [0] = {}, {}, {}, {} }
+I.FINAL = FINAL
 function I.finalType(dir, t)
   local f = FINAL[dir] and FINAL[dir][band(t, 0xFE)]
   return f or t
@@ -733,6 +730,7 @@ local NODRAW = {
 
 -- the slots of this room's door list
 function I:doorSlots()
+  require("src.zelda.alttp.Doors119").bind(self.data)   -- r119: FINAL from the import
   local idx = self.data.roomIdx
   local list = idx.doors and idx.doors[self.room + 1] or {}
   local slots, cur = {}, 0

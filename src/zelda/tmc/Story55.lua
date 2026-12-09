@@ -54,10 +54,10 @@ end
 -- the current keyframe's frame flags; `take` clears them until the next keyframe
 local function fflags(e)
   if not e.anim then return 0 end
-  if e.flagKey == e.anim.key then return band(e.anim.flags or 0, 0x80) end
+  if e.flagKey == e.anim.key and e.flagLoads == e.anim.loads then return band(e.anim.flags or 0, 0x80) end -- round 128: until the keyframe is loaded again
   return e.anim.flags or 0
 end
-local function take(e) e.flagKey = e.anim and e.anim.key end
+local function take(e) e.flagKey, e.flagLoads = e.anim and e.anim.key, e.anim and e.anim.loads end
 
 function M.setTiles(f, e)
   local r = f.room

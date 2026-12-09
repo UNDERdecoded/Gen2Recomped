@@ -89,12 +89,12 @@ end
 local function frameByte(e)
   if not e.anim then return 0 end
   local v = e.anim.flags or 0
-  if e.clrKey == e.anim.key then v = band(v, bnot(e.clr or 0)) end
+  if e.clrKey == e.anim.key and e.clrLoads == e.anim.loads then v = band(v, bnot(e.clr or 0)) end -- round 129: until the keyframe is loaded again
   return v
 end
 local function clear(e, bits)
   if not e.anim then return end
-  if e.clrKey ~= e.anim.key then e.clrKey, e.clr = e.anim.key, 0 end
+  if e.clrKey ~= e.anim.key or e.clrLoads ~= e.anim.loads then e.clrKey, e.clrLoads, e.clr = e.anim.key, e.anim.loads, 0 end -- round 129
   e.clr = bor(e.clr, bits)
 end
 local function toggle(e, bits) -- frame ^= bits (only bits that are set are toggled off here)

@@ -2122,6 +2122,9 @@ function Game:restoreSave(loaded, recovered)
   -- GEN 2: Continue's JumpRoamMons, before the map is set up (round 119,
   -- src/world/Gen2Roam119.lua; nothing on any other cartridge)
   pcall(function() require("src.world.Gen2Roam119").onContinue(self, loaded) end)
+  -- POLISHED: the Battle Tower / Factory SRAM block over the save (round 144,
+  -- src/script/Gen2PolishedResume144.lua; nothing on any other cartridge)
+  pcall(function() require("src.script.Gen2PolishedResume144").onContinue(self, loaded) end)
   self.stack:push(self.overworld, loaded.player.map,
                   loaded.player.x, loaded.player.y, loaded.player.facing)
   -- Platinum's Journal (FieldTask_LoadSavedGameMap): opened first when two

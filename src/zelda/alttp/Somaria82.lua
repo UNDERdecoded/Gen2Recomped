@@ -197,6 +197,7 @@ end
 
 -- the d-pad as the cartridge's low nibble (right 1, left 2, down 4, up 8)
 local function pad(game)
+  if M.padHook then local v = M.padHook(game); if v then return v end end   -- r116: Somaria116 (the hurricane's +0x1727)
   local i = game.input
   local function d(k) return i and i.isDown and i.isDown(k) end
   return (d("right") and 1 or 0) + (d("left") and 2 or 0) + (d("down") and 4 or 0) + (d("up") and 8 or 0)

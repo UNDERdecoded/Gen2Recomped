@@ -468,7 +468,72 @@ MOVE_EFFECT_LABELS = {
     "BodySlam": "PARALYZE_SIDE_EFFECT1",
     "Stomp": "FLINCH_SIDE_EFFECT1",
     "FlareBlitz": "RECOIL_EFFECT",
+    # r129: the Crystal handlers these effects share (they had fallen to
+    # NO_ADDITIONAL_EFFECT, so Protect, Perish Song, Baton Pass ... did nothing)
+    "AttackUpHit": "ATTACK_UP_HIT_EFFECT",
+    "DefenseUpHit": "DEFENSE_UP_HIT_EFFECT",
+    "AllUpHit": "ALL_UP_HIT_EFFECT",
+    "Safeguard": "SAFEGUARD_EFFECT",
+    "TriAttack": "TRI_ATTACK_EFFECT",
+    "Counter": "COUNTER_EFFECT",
+    "Encore": "ENCORE_EFFECT",
+    "PainSplit": "PAIN_SPLIT_EFFECT",
+    "Sketch": "SKETCH_EFFECT",
+    "SleepTalk": "SLEEP_TALK_EFFECT",
+    "DestinyBond": "DESTINY_BOND_EFFECT",
+    "HealBell": "HEAL_BELL_EFFECT",
+    "Thief": "THIEF_EFFECT",
+    "Protect": "PROTECT_EFFECT",
+    "Spikes": "SPIKES_EFFECT",
+    "Foresight": "FORESIGHT_EFFECT",
+    "PerishSong": "PERISH_SONG_EFFECT",
+    "Sandstorm": "SANDSTORM_EFFECT",
+    "Endure": "ENDURE_EFFECT",
+    "Rollout": "ROLLOUT_EFFECT",
+    "Swagger": "SWAGGER_EFFECT",
+    "Attract": "ATTRACT_EFFECT",
+    "BatonPass": "BATON_PASS_EFFECT",
+    "Pursuit": "PURSUIT_EFFECT",
+    "RapidSpin": "RAPID_SPIN_EFFECT",
+    "RainDance": "RAIN_DANCE_EFFECT",
+    "SunnyDay": "SUNNY_DAY_EFFECT",
+    "Earthquake": "EARTHQUAKE_EFFECT",
+    "FutureSight": "FUTURE_SIGHT_EFFECT",
+    "Gust": "GUST_EFFECT",
+    # r130: the rest, onto a shared handler where one has the behaviour, or
+    # onto src/battle/Gen2HackEffects130.lua, which runs the stat rows the
+    # effect script itself carries (src/import/Gen2Effects130.lua)
+    "DoBurn": "WILL_O_WISP_EFFECT",
+    "DoFreeze": "FREEZE130_EFFECT",
+    "SleepHit": "SLEEP_SIDE130_EFFECT",
+    "Hail": "HAIL_EFFECT",
+    "Trick": "TRICK_EFFECT",
+    "SkillSwap": "SKILL_SWAP_EFFECT",
+    "BrickBreak": "BRICK_BREAK_EFFECT",
+    "KnockOff": "KNOCK_OFF130_EFFECT",
+    "BulkUp": "ROM_STATS130_EFFECT",
+    "CalmMind": "ROM_STATS130_EFFECT",
+    "DragonDance": "ROM_STATS130_EFFECT",
+    "HoneClaws": "ROM_STATS130_EFFECT",
+    "ShellSmash": "ROM_STATS130_EFFECT",
+    "SpeedUpHit": "ROM_STATS_HIT130_EFFECT",
+    "CloseCombat": "ROM_STATS_HIT130_EFFECT",
 }
+# r130: these had a one-stage handler, but the script raises more
+# (Minimize `forceraisestat $16` is +2 evasion; Growth is Attack + Sp.Atk)
+MOVE_EFFECT_LABELS["Minimize"] = "ROM_STATS130_EFFECT"
+MOVE_EFFECT_LABELS["Growth"] = "ROM_STATS130_EFFECT"
+# r131: src/battle/Gen2HackEffects131.lua (rules read by src/import/Gen2Effects131.lua)
+MOVE_EFFECT_LABELS.update({
+    "ConditionalBoostHit": "CONDITIONAL_BOOST131_EFFECT",
+    "SwitchHit": "SWITCH_HIT131_EFFECT",
+    "SuckerPunch": "SUCKER_PUNCH131_EFFECT",
+    "ToxicSpikes": "TOXIC_SPIKES131_EFFECT",
+    "BugBite": "BUG_BITE131_EFFECT",
+    "GyroBall": "GYRO_BALL131_EFFECT",
+    "LowKick": "LOW_KICK131_EFFECT",
+    "TrickRoom": "TRICK_ROOM131_EFFECT",
+})
 
 
 def move_effects(rom, syms):
