@@ -1084,9 +1084,23 @@ jobs:
           }
           & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 
+      # Git for Windows ships no unzip, and build_xbox_uwp.sh plus
+      # switch/verify_payload.sh need it (version check, payload listing).
+      # Chocolatey is preinstalled on the hosted image; its shim directory is
+      # already on PATH, so Git Bash picks unzip.exe up in the next step.
+      - name: Install unzip for Git Bash
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "choco install unzip failed ($LASTEXITCODE)" }
+          }
+          unzip -v | Select-Object -First 1
+
       # scripts/build_xbox_uwp.sh refuses to run anywhere but Git Bash, which
       # is exactly what `shell: bash` is on a Windows runner (uname reports
-      # MINGW64_NT, and cygpath / powershell.exe / unzip are all on PATH).
+      # MINGW64_NT; cygpath and powershell.exe are on PATH, unzip comes from
+      # the step above).
       # Xbox Device Portal refuses an unsigned MSIX.  With the signing secret
       # set, the package is signed with that PFX (a stable certificate across
       # releases); without it, build_xbox_uwp.sh signs with a throwaway
