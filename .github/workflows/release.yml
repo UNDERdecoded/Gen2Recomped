@@ -1284,7 +1284,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             clang-18 lld-18 clang cmake ninja-build make autoconf automake libtool \
-            pkg-config python3 curl git zip unzip patch build-essential
+            pkg-config python3 curl git zip unzip patch build-essential ccache
+          # The boilerplate's payload-SDK setup (libc.prx step) stops with
+          # "Install ccache or set USE_CCACHE=0" when ccache is missing.
 
       - uses: actions/cache@v4
         with:

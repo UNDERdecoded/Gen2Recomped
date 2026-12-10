@@ -12,7 +12,7 @@ On Linux or in WSL (Ubuntu 26.04 tested):
 
 ```sh
 sudo apt install clang-18 lld-18 clang cmake ninja-build make autoconf automake libtool \
-    pkg-config python3 curl git zip unzip patch
+    pkg-config python3 curl git zip unzip patch ccache
 scripts/build_ps5.sh                         # title folder in ~/.cache/gen2recomp-ps5/out/title/PPSA42002
 scripts/build_ps5.sh --deploy 10.0.0.101     # ... and upload it, then ask ShadowMountPlus to scan
 scripts/build_ps5.sh --test-game             # the runtime bring-up game instead of Gen2Recomped
