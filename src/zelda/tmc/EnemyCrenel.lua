@@ -96,7 +96,7 @@ function C.handles(e) return HANDLED[e.id] == true or require("src.zelda.tmc.Ene
 -- ===========================================================================
 -- TEKTITE
 -- ===========================================================================
-local TEK_T = { [0] = 0x18, 0x28, 0x38, 0x48 } -- gUnk_080CDEF8
+local TEK_T = require("src.zelda.tmc.RomTables").t("EnemyCrenel.TEK_T") -- gUnk_080CDEF8
 
 local function tekAim(E, e)
   local f = E.field
@@ -154,6 +154,7 @@ function C.tektite(E, e)
       if hx then d = 0x20 - d end
       if hy then d = 0x10 - d end
       e.dir = band(d, 0x1F)
+    elseif require("src.zelda.tmc.Tektite132").reverses(E, e) then e.dir = require("src.zelda.tmc.Tektite132").turn(e.dir) -- round 132: tektite.c's ACT_TILE_80..95 turn
     end
     e.timer = e.timer - 1
     if e.timer == 0 then
@@ -179,9 +180,9 @@ end
 -- ===========================================================================
 -- FALLING_BOULDER
 -- ===========================================================================
-local FB_SPEED = { [0] = 0x80, 0x100, 0x180, 0x200, 0x80, 0x100, 0x180, 0x200, 0x100, 0x200, 0x300, 0x400 } -- gUnk_080CD568
-local FB_DIR = { [0] = 10, 14, 18, 22, 10, 14, 18, 22, 10, 14, 18, 22 }                                     -- gUnk_080CD580
-local FB_GRAV = { [0] = 0x1800, 0x2000, 0x2800, 0x3000, 0x1800, 0x2000, 0x2800, 0x3000, 0x1800, 0x2000, 0x2800, 0x3000 } -- gUnk_080CD58C
+local FB_SPEED = require("src.zelda.tmc.RomTables").t("EnemyCrenel.FB_SPEED") -- gUnk_080CD568
+local FB_DIR = require("src.zelda.tmc.RomTables").t("EnemyCrenel.FB_DIR")                                     -- gUnk_080CD580
+local FB_GRAV = require("src.zelda.tmc.RomTables").t("EnemyCrenel.FB_GRAV") -- gUnk_080CD58C
 local SFX_14C, FX_ROCK2 = 0x14C, 0x15
 local FX_STARS_C = 0x1C -- FX_STARS
 
@@ -321,7 +322,7 @@ end
 --   C.peahatCollision) the sliced propeller's PeahatPropeller child is a puff;
 --   sub_0800442E (holes / water under it) is not run; ProcessMovement2 is
 --   ProcessMovement0 (EnemyDeepwood.move0).
-local PH_HEIGHTS = { [0] = 5, 6, 7, 6 }   -- gPeahatFlightHeights (negated)
+local PH_HEIGHTS = require("src.zelda.tmc.RomTables").t("EnemyCrenel.PH_HEIGHTS")   -- gPeahatFlightHeights (z, up negative)
 
 local function phFace(e, tx, ty) return dirTo(e.x, e.y, tx, ty) end
 local function phEndCharge(e) e.action, e.timer = 4, 60 end
@@ -354,6 +355,7 @@ function C.propeller(E, e)
   local pe = { kind = 6, id = 0x100, x = e.x, y = e.y, z = (e.z or 0) + 8, sprite = e.sprite, palette = e.palette, gfx = e.gfx,
                anim = Anim.new(), literalAnim = true, field82 = 0, interactType = 0, timer = 240, subtimer = 40,
                dir = band(rnd(), 0x10) + 8, propeller = true, layer = e.layer }
+  pe.objAnim, pe.animIndex = 3, 3 -- round 130: else Field's literalAnim pass re-sets it to animation 0 on its first frame
   pe.anim:set(f.assets:sprite(e.sprite), 3, true)
   pe.extUpdate = function(d, me)
     me.anim:update(1)
@@ -401,6 +403,7 @@ end
 
 function C.peahat(E, e)
   local f = E.field
+  require("src.zelda.tmc.Fx137").follow(e) -- round 137: Peahat's EnemySetFXOffset(0, 1, -$10) (the stars ride on it)
   local tgt = require("src.zelda.tmc.EnemyDeepwood").target(f)
   local function homeHas(t) return t and inHome(e, t.x, t.y) end
   if e.action == 0 then
@@ -491,10 +494,11 @@ function C.peahat(E, e)
   elseif e.action == 6 then
     if e.subtimer ~= 0 then
       e.subtimer = e.subtimer - 1
-      if e.subtimer == 0 then f:addFx(e.x, e.y - 12, 0x0F, FX_STARS_C) end
+      if e.subtimer == 0 then require("src.zelda.tmc.Fx137").attach(E, e, FX_STARS_C, 16) end -- round 137: EnemyCreateFX (kept on it, was a one-shot)
     end
     e.timer = e.timer - 1
     if e.timer == 0 then
+      require("src.zelda.tmc.Fx137").detach(e) -- round 137: Peahat_RepairPropeller's EnemyDetachFX
       e.action = 9
       e.czv = 0x18000
       e.dir = band(R(f), 0x1F)
@@ -505,10 +509,10 @@ function C.peahat(E, e)
     -- round 21: Recover (after the sliced propeller): 150 frames, stars after 10, then Hop
     if e.subtimer ~= 0 then
       e.subtimer = e.subtimer - 1
-      if e.subtimer == 0 then f:addFx(e.x, e.y - 12, 0x0F, FX_STARS_C) end
+      if e.subtimer == 0 then require("src.zelda.tmc.Fx137").attach(E, e, FX_STARS_C, 16) end -- round 137: EnemyCreateFX (kept on it, was a one-shot)
     end
     e.timer = e.timer - 1
-    if e.timer == 0 then e.action, e.timer, e.dir = 8, 240, band(R(f), 0x1F) end
+    if e.timer == 0 then e.action, e.timer, e.dir = 8, 240, band(R(f), 0x1F); require("src.zelda.tmc.Fx137").detach(e) end -- round 137: Peahat_Recover's EnemyDetachFX
   elseif e.action == 8 then
     -- round 21: Hop: hops about (frame flag 2 = a new direction, flag 1 = on the spot) for 240 frames, then a new propeller
     e.anim:update(1)
@@ -536,7 +540,7 @@ function C.peahat(E, e)
     end
   end
   if e.bob then
-    e.cz = -PH_HEIGHTS[rshift(band(e.subtimer, 0x30), 4)] * 65536
+    e.cz = PH_HEIGHTS[rshift(band(e.subtimer, 0x30), 4)] * 65536
     e.subtimer = band(e.subtimer + 1, 0xFF)
   end
   syncZ(e)

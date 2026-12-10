@@ -164,7 +164,7 @@ function Gen2Slots:settle()
   self.payout = won
   if won > 0 then
     self.game.save.coins = math.min(9999, coins(self) + won)
-    self.message = (t._SlotsLinedUpText or Strings("lined up!\nWon {RAM:wStringBuffer2} coins!"))
+    self.message = (t._SlotsLinedUpText or Strings("+{RAM:wStringBuffer2} coins."))
       :gsub("{RAM:wStringBuffer2}", tostring(won))
     Sound.play(self.game.data, "Sfx_GetCoinFromSlots")
   else
@@ -189,7 +189,7 @@ function Gen2Slots:update()
     if input:wasPressed("a") then
       self.bet = 3 - self.betIndex
       if coins(self) < self.bet then
-        self.message = t._SlotsNotEnoughCoinsText or Strings("Not enough\ncoins.")
+        self.message = t._SlotsNotEnoughCoinsText or Strings("Too few coins.")
         self.stage = "result"
         self.payout = 0
         return
@@ -228,7 +228,7 @@ function Gen2Slots:update()
     if input:wasPressed("a") or input:wasPressed("b") then
       if coins(self) == 0 then
         self.message = t._SlotsRanOutOfCoinsText
-          or Strings("Darn… Ran out of\ncoins…")
+          or Strings("No coins left.")
         self.stage = "broke"
         return
       end
@@ -327,7 +327,7 @@ function Gen2Slots:drawBottom()
   local t = self.game.data.text or {}
   local text
   if self.stage == "bet" then
-    text = t._SlotsBetHowManyCoinsText or Strings("Bet how many\ncoins?")
+    text = t._SlotsBetHowManyCoinsText or Strings("Bet?")
   elseif self.stage == "spin" then
     text = t._SlotsStartText or Strings("Start!")
   elseif self.stage == "again" then
@@ -352,6 +352,13 @@ function Gen2Slots:drawBottom()
     Font.draw("2", 17 * 8, 14 * 8)
     Font.draw("1", 17 * 8, 15 * 8)
     Font.drawCode(0xED, 16 * 8, (13 + self.betIndex) * 8)
+  elseif self.stage == "again" and require("src.ui.Gen2YesNo147").box(self.game, "Slots_AskPlayAgain") then
+    -- r147: Slots_AskPlayAgain's own PlaceYesNoBox spot, drawn as the shared
+    -- YES/NO box draws (src/ui/Gen2YesNo147.lua)
+    local b = require("src.ui.Gen2YesNo147").box(self.game, "Slots_AskPlayAgain")
+    local cb = require("src.ui.ChoiceBox").new(self.game, function() end, b)
+    cb.index = self.yesno == 1 and 1 or 2
+    cb:draw()
   elseif self.stage == "again" then
     Font.drawBox(14, 12, 6, 4)
     love.graphics.setColor(0, 0, 0, 1)

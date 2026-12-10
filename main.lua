@@ -759,7 +759,15 @@ function love.draw()
 
   if not Game then return drawSecondPanel() end
   local cast = okCast and CastTop.begin(Game)
+  -- a driver's capture frame is drawn offscreen (a minimized window reads
+  -- back black): src/render/FrameCapture129.lua
+  local capTok = Game.capturePath and not cast and require("src.render.FrameCapture129").begin() or nil
   Game:draw()
+  if capTok then
+    local path = Game.capturePath
+    Game.capturePath = nil
+    require("src.render.FrameCapture129").finish(capTok, path)
+  end
   if cast then CastTop.finish(Game, cast) end
   -- frame capture requested by a driver
   if Game.capturePath then
@@ -1003,6 +1011,8 @@ function love.mousepressed(x, y, button, istouch)
   if Game and (mouseTouch or Game:hasPointerScreen()) and button == 1 and not istouch then
     Game:touchpressed("mouse", x, y)
   end
+  -- round 102: a host that binds mouse buttons (the Zelda runtime's CONTROLS)
+  if Game and Game.mouseButton and not istouch then pcall(Game.mouseButton, Game, button, true) end
 end
 
 function love.mousereleased(x, y, button, istouch)
@@ -1014,6 +1024,7 @@ function love.mousereleased(x, y, button, istouch)
   if editorMode and EditorApp.mousereleased then
     return EditorApp.mousereleased(x, y, button)
   end
+  if Game and Game.mouseButton and not istouch then pcall(Game.mouseButton, Game, button, false) end   -- round 102
   if mouseTouch then
     if Game and button == 1 then pcall(function() Game:touchreleased("mouse", x, y) end) end
     return

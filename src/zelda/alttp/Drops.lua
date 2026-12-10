@@ -118,9 +118,11 @@ function D.terrain(tabs, st)
 end
 
 -- kLink_Lift_tab: the terrain kind of a lifted tile by its attribute
-D.LIFT_KIND = { [0x54] = 0, [0x52] = 1, [0x50] = 2, [0x51] = 4, [0x53] = 5, [0x55] = 6, [0x56] = 7, [0x57] = 8 }
--- what the sword cuts (Overworld_ToolAndTileInteraction): map16 -> kind
-D.CUT_KIND = { [0x36] = 2, [0x72A] = 4, [0x37E] = 3 }
+-- (r35: read from the ROM at import, inverted: attribute -> index)
+D.LIFT_KIND = require("src.zelda.alttp.RomTables").get("drops.liftKind")
+-- what the sword / hammer cuts (Overworld_ToolAndTileInteraction): map16 -> kind
+-- r119: filled in place from the import (Tiles119.bind: the kind handed to the debris call)
+D.CUT_KIND = {}
 
 -- the absorbables (sprite types 0xD8-0xE6, zelda3 Sprite_HandleAbsorptionByPlayer)
 D.ABSORB = {
@@ -131,6 +133,10 @@ D.ABSORB = {
 }
 D.LIFETIME = 255
 D.BLINK = 0x28
+-- r120: what each absorbable gives (by type and by kind), filled in place from the
+-- import (Absorb120.bind: the absorption routines run at import): { hearts, rupees,
+-- bombs, arrows, magicAdd, magicSet }
+D.AMOUNT = {}
 
 -- ------------------------------------------------------------- in the game
 function D.install(G)
@@ -232,18 +238,34 @@ function D.install(G)
   local function absorb(self, d)
     local s, p = self.stats, self.progress
     local k = d.kind
-    if k == "heart" then s.health = math.min(s.healthMax, s.health + 8)
-    elseif k == "rupee1" then s.rupees = math.min(999, s.rupees + 1)
-    elseif k == "rupee5" then s.rupees = math.min(999, s.rupees + 5)
-    elseif k == "rupee20" then s.rupees = math.min(999, s.rupees + 20)
-    elseif k == "bomb1" then s.bombs = s.bombs + 1
-    elseif k == "bomb4" then s.bombs = s.bombs + 4
-    elseif k == "bomb8" then s.bombs = s.bombs + 8
-    elseif k == "magic" then s.magic = math.min(0x80, s.magic + 0x10)
-    elseif k == "magicFull" then s.magic = 0x80
-    elseif k == "arrow5" then s.arrows = s.arrows + 5
-    elseif k == "arrow10" then s.arrows = s.arrows + 10
-    elseif k == "fairy" then s.health = math.min(s.healthMax, s.health + 56)
+    -- r49: the GBA's absorb (0x080CF5C8) adds to the bomb filler
+    -- (0x02002355; arrows 0x02002356) and the HUD's refill (0x080A72F4) turns
+    -- it into bombs one a frame, stopping at kMaxBombs[upgrade] (0x16B588;
+    -- arrows 0x16B598): a pick-up never goes past the bag's size
+    local ui = self.data and self.data.ui or {}
+    local mb = (ui.maxBombs and ui.maxBombs[(s.bombLevel or 0) + 1]) or 10
+    local ma = (ui.maxArrows and ui.maxArrows[(s.arrowLevel or 0) + 1]) or 30
+    -- r120: the amounts are the cartridge's (Absorb120: each absorption routine run at import)
+    pcall(function() require("src.zelda.alttp.Absorb120").bind(self) end)
+    local am = D.AMOUNT[k] or D.AMOUNT[d.type] or {}
+    local bombs, arrows = k == "bomb1" or k == "bomb4" or k == "bomb8", k == "arrow5" or k == "arrow10"
+    -- r121: the 5-arrow drop's own amount byte (+0x1082) when not 0; hearts / magic into the HUD fillers (Fill121)
+    local F121 = require("src.zelda.alttp.Fill121")
+    am = F121.ownAmount(self, d, am)
+    if F121.absorb(self, k, am, d.type) then -- (refilled over frames by Fill121.step)
+    elseif k == "heart" or k == "fairy" then s.health = math.min(s.healthMax, s.health + (am.hearts or 0))
+    elseif k == "rupee1" or k == "rupee5" or k == "rupee20" then s.rupees = math.min(999, s.rupees + (am.rupees or 0))
+    -- r54: into the fillers (0x080CF5C8: +kBombsAbsorption [type - 0xDC] at
+    -- 0x02002355; 0x080CF66C: the arrows at 0x02002356), turned into bombs /
+    -- arrows one a frame by Receipt52.refill (Hud_RefillLogic 0x080A72F4)
+    elseif bombs and self.data and self.data.t and self.data.t.rcpt52 then
+      self.bombFill = bit.band((self.bombFill or 0) + (am.bombs or 0), 0xFF)
+    elseif arrows and self.data and self.data.t and self.data.t.rcpt52 then
+      self.arrowFill = bit.band((self.arrowFill or 0) + (am.arrows or 0), 0xFF)
+    elseif bombs then s.bombs = math.max(s.bombs, math.min(mb, s.bombs + (am.bombs or 0)))
+    elseif k == "magic" or k == "magicFull" then
+      if am.magicSet then s.magic = am.magicSet else s.magic = math.min(0x80, s.magic + (am.magicAdd or 0)) end
+    elseif arrows then s.arrows = math.max(s.arrows, math.min(ma, s.arrows + (am.arrows or 0)))
     elseif k == "key" then self:getItem(0x24)
     end
     self.absorbed = (self.absorbed or 0) + 1
@@ -341,7 +363,8 @@ function D.install(G)
     if not (tabs and tabs.debrisX and spr and self.debris) then return end
     local Layers = require("src.zelda.alttp.Layers")
     for _, e in ipairs(self.debris) do
-      if not (self.inPrioPass and not self:inPrioPass(Layers.spritePrio(self.data, e.lower))) then
+      if not (self.inPrioPass and not self:inPrioPass(Layers.spritePrio(self.data, e.lower))) or (Layers.pass132 and Layers.pass132(self, e.lower)) then   -- r132: Prio132 (a dark room's step per OAM entry)
+      local undo132 = Layers.filter132 and Layers.filter132(self, spr, e.lower)
       local base = bit.lshift(bit.bxor(rshift(e.cd, 2), 7), 2)
       if e.what == 4 or (e.what == 2 and e.outdoor) then base = base + 0x20
       elseif e.what == 0x10 then base = base + 0x40 end
@@ -352,6 +375,7 @@ function D.install(G)
         spr:oam(e.x - cx + tabs.debrisX[j + 1], e.y - cy + tabs.debrisY[j + 1], ch,
                 bor(tabs.debrisFlags[j + 1] or 0, kf), 0)
       end
+      if undo132 then undo132() end
       end
     end
   end
@@ -365,7 +389,8 @@ function D.install(G)
     for _, d in ipairs(list) do
       -- round 14: one GBA OBJ priority per pass (Layers.lua)
       local hidden = d.life and d.life < D.BLINK and band(d.life, 1) == 0
-      if self.inPrioPass and not self:inPrioPass(Layers.spritePrio(self.data, d.lower)) then hidden = true end
+      if self.inPrioPass and not self:inPrioPass(Layers.spritePrio(self.data, d.lower)) and not (Layers.pass132 and Layers.pass132(self, d.lower)) then hidden = true end   -- r132: Prio132
+      local undo132 = not hidden and Layers.filter132 and Layers.filter132(self, spr, d.lower)
       if not hidden then
         -- round 10: the small shadow too (SingleSmall draws it at y + 2 + 1)
         if spr:hasShadow(d.type) then
@@ -374,6 +399,7 @@ function D.install(G)
         end
         spr:drawAbsorbable(d, d.x - cx, d.y - d.z - cy, self.frame)
       end
+      if undo132 then undo132() end
     end
     self:drawDebris(cx, cy, spr)
   end

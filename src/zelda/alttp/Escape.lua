@@ -163,7 +163,9 @@ function E.install(G)
   -- camera speed and jumped by 256 px every 4 frames (kDrawBadWeather X/Y).
   -- OURS: the GBA's own blend registers for it are not read; LOVE's 50 %
   -- alpha is the SNES half-add, the flash an additive draw.
-  local RAIN_X, RAIN_Y = { [0] = 1, 0, 1, 0 }, { [0] = 0, 17, 0, 17 }
+  -- (r35: the GBA keeps them << 8 as words; read at import)
+  local RT = require("src.zelda.alttp.RomTables")
+  local RAIN_X, RAIN_Y = RT.get("escape.rainX"), RT.get("escape.rainY")
   function G:raining()
     if self.progress.escaped or self.link.world ~= "lw" then return false end
     local sc = self.area and self.area.parent or 0
@@ -292,6 +294,7 @@ function E.install(G)
       local mx = (r.sx >= 0) and math.floor(r.sx / 16) or -math.floor(-r.sx / 16)
       local my = (r.sy >= 0) and math.floor(r.sy / 16) or -math.floor(-r.sy / 16)
       r.sx, r.sy = r.sx - mx * 16, r.sy - my * 16
+      if (mx ~= 0 or my ~= 0) and require("src.zelda.alttp.Recoil77").step(self, inside, lk, mx, my, stairAt) then mx, my = 0, 0 end   -- r77: the walking collision (0x0809407C)
       if mx ~= 0 and free(lk.x + mx, lk.y) then lk.x = lk.x + mx end
       if my ~= 0 and free(lk.x, lk.y + my) then lk.y = lk.y + my end
       -- r20: the hop (Sprite_ApplyRecoilToLink: z speed = speed >> 1;
@@ -305,6 +308,7 @@ function E.install(G)
         if not (r.vz < 0 and (lk.z or 0) == 0) then r.vz = r.vz - 2 end
         if r.t <= 0 and not ((lk.z or 0) <= 0 and r.vz < 0) then r.t = 1 end
       end
+      if self.recoilSwing87 then self:recoilSwing87() end   -- r87: the swing goes on while Link recoils (Sword87.lua)
       if r.t <= 0 then self.recoil = nil; lk.z = 0 end
       return true
     end
@@ -369,11 +373,14 @@ function E.install(G)
           return true
         end
         local swde = self.swde or 0
-        if s.step == 9 and swde == 0 then
+        -- r110 (Wall110): pushing a wall (bitmask_of_dragstate & 9) pokes it first (0x0809D140)
+        local poke = self.wallPoke110 and self:wallPoke110()
+        if not poke and swde == 0 then
+          if s.step ~= 9 then s.step, s.delay = 9, 0 end   -- r110: 0x0809D228 (button_b_frames 9)
           lk.speedSetting = 12
           if (s.charge or 0) < 64 then s.charge = (s.charge or 0) + 1 end
           self.swordHeld = 9
-        elseif swde == 1 then
+        elseif swde == 1 and not poke then
           lk.speedSetting = 0
           self.swing, self.swordHeld = nil, 0
           self.swordPutAway = (self.swordPutAway or 0) + 1
@@ -383,7 +390,7 @@ function E.install(G)
           s.delay = s.delay - 1
           if s.delay < 0 then
             local f = s.step + 1
-            if f == 13 then f = 10 end
+            if f == 13 then f = 10; if self.wallTap110 then self:wallTap110() end end   -- r110: the wall tap (0x0809D1A6)
             s.step, s.delay = f, cb.swordDelays[f + 1] or 0
           end
         end
@@ -448,7 +455,7 @@ function E.install(G)
         local bigOk = l.kind == "bigkey" and self.hasBigKey and self:hasBigKey()
         if l.kind == "bigkey" and not l.open and not bigOk then
           for _, c in ipairs(l.cells) do
-            if c == cell and not self.bigKeyMsg then self.bigKeyMsg = true; self:showMessage(122) end
+            if c == cell and not self.bigKeyMsg then self.bigKeyMsg = true; self:showMessage(require("src.zelda.alttp.Items").MSG_BIG_KEY) end
           end
         end
         if ((l.kind == "key" and (self.progress.keys or 0) > 0) or bigOk) and not l.open then
@@ -522,7 +529,14 @@ function E.install(G)
     elseif a.type == Actors.UNCLE and inside.room == 0x12 then
       if self.progress.zelda == 1 then
         self:showMessage(Actors.MSG_PRIEST)
-        self.onTextDone = function(g) g.progress.zelda = 2; g.progress.escaped = true; g.progress.startPoint = 1 end   -- r12: the sanctuary
+        self.onTextDone = function(g) g.progress.zelda = 2; g.progress.escaped = true; g.progress.startPoint = 1
+          -- r43: the GBA's priest (0x080F2F30, Zelda following): sram_progress_flags
+          -- |= 4 and save_ow_event_info[0x1B] |= 0x20 (0x0200229B) -- the castle
+          -- area's event bit (its overlay, the open front gate, is not ported yet)
+          local ev = g.progress.owEvents or {}
+          g.progress.owEvents = ev
+          ev[tostring(0x1B)] = bit.bor(ev[tostring(0x1B)] or 0, 0x20)
+        end   -- r12: the sanctuary
       end
     elseif a.type == Actors.ZELDA then
       local cellOpen = true
@@ -548,9 +562,9 @@ function E.install(G)
   -- under Link sends him to the entrance the cartridge's hole table names
   -- for the area (0x0808B55C).
   local O = require("src.zelda.alttp.Overworld")
-  local CUT = { [0x36] = 0xDC7, [0x72A] = 0xDC8, [0x20F] = 0xDCA, [0x239] = 0xDCA, [0x101] = 0xDC6 }
-  G.CUT_TILES = CUT
-  G.SWORD_CUT = { [0x36] = 0xDC7, [0x72A] = 0xDC8, [0x37E] = 0xDC5 }
+  -- r118: both filled in place from the import (Tiles118.bind: the lift / sword routines run at import)
+  G.CUT_TILES = {}
+  G.SWORD_CUT = {}
   function G:owTileChange(x, y, fromTo)
     local m16 = self.data.roomIdx and self.data.roomIdx.map16
     if not m16 then return false end
@@ -575,7 +589,7 @@ function E.install(G)
           -- below 0x80 it is what the tile hides, 0x80+ a hole/stairs = 0xFF)
           self.lastSecret, self.lastCutFrom = 0, from
           for _, sc in ipairs(secrets or {}) do
-            local below = ({ [0x80] = 0xDCC, [0x82] = 0x212, [0x86] = 0xDB4 })[sc.type]
+            local below = require("src.zelda.alttp.Tiles118").below(self, sc.type)   -- r118: kTileBelow from the import
             if sc.pos == pos and below and m16[below] then to = below; self.secretsFound = (self.secretsFound or 0) + 1 end
             if sc.pos == pos then self.lastSecret = sc.type < 0x80 and sc.type or 0xFF end
           end
@@ -735,7 +749,7 @@ function E.install(G)
     if a == 0x20 then
       local area = self.ow:area(self:screen()).parent
       for _, hole in ipairs(self.data.roomIdx.holes or {}) do
-        if hole.area == area and hole.keys[1] == 0xFFF0 then
+        if hole.area == area and (hole.keys[1] == 0xFFF0 or require("src.zelda.alttp.Hole60").match(self, hole)) then   -- r60
           self.fellFrom = { world = lk.world, x = lk.x, y = lk.y }
           self:enterRoom(hole.ent)
           return true
@@ -881,23 +895,28 @@ function E.install(G)
       local Layers = require("src.zelda.alttp.Layers")
       for _, a in ipairs(self.actors.list) do
         if not a.dead and not (a.inv and a.inv > 0 and a.inv % 4 < 2)
-           and self:inPrioPass(Layers.spritePrio(self.data, a.lower)) then
+           and (self:inPrioPass((Layers.actorPrio and Layers.actorPrio(self, a)) or Layers.spritePrio(self.data, a.lower)) or (Layers.pass133 and Layers.pass133(self, a))) then   -- r131: Prio131 (a dark room's palettes 0-3 one up); r133: each entry by its own palette (Dark133)
+          local undo133 = Layers.filter133 and Layers.filter133(self, spr, a)
           -- round 9: the sprite's shadow under it (SpriteDraw_Shadow)
-          if spr:hasShadow(a.type) then spr:drawShadow(a.x - cx, a.y - cy, a.type) end
+          if spr:hasShadow(a.type) and not a.ownShadow102 then spr:drawShadow(a.x - cx, a.y - cy, a.type) end   -- r102: Troop102 draws its own (kSoldier_DrawShadow)
           if a.type == 0x3B then require("src.zelda.alttp.DashItem").draw(self, a, a.x - cx, a.y - cy)   -- r21
           elseif a.type == 0xBB and a.shopItem then require("src.zelda.alttp.Shop").draw(spr, a, a.x - cx, a.y - cy, self.frame, self)   -- r22
           else spr:drawActor(a, a.x - cx, a.y - cy, self.frame, self.interior.room) end
+          if undo133 then undo133() end
         end
       end
       -- r21: the death puffs (Effects.lua), at the sprites' priority
       require("src.zelda.alttp.Effects").drawPuffs(self, spr, cx, cy,
-        function(p) return self:inPrioPass(Layers.spritePrio(self.data, p.lower)) end)
+        function(p) return self:inPrioPass(Layers.spritePrio(self.data, p.lower)) or (Layers.pass132 and Layers.pass132(self, p.lower)) end)   -- r132: Prio132
       local fo = self.actors.follower
       -- round 14: the follower is drawn on Link's priority (kTagalongLayerBits)
       if fo and self:inPrioPass(self:linkObjPrio()) then
         -- round 10: the follower's facing is Link's (0/2/4/6); the actor
         -- direction is 0-3 (up, down, left, right) -- facing left/right crashed
-        spr:drawZelda({ type = 0x76, dir = math.floor((fo.facing or 2) / 2), moving = fo.moving }, fo.x - cx, fo.y + 8 - cy, self.frame)
+        -- r104: Tagalong_Draw (Follow104.lua); the maiden picture only without its tables
+        if not (fo.f104 and require("src.zelda.alttp.Follow104").drawZelda(self, spr, fo.x - cx, fo.y - cy)) then
+          spr:drawZelda({ type = 0x76, dir = math.floor((fo.facing or 2) / 2), moving = fo.moving }, fo.x - cx, fo.y + 8 - cy, self.frame)
+        end
       end
       self:drawOpenedLocks(cx, cy)
       return

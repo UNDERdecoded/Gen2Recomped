@@ -56,6 +56,21 @@ local function buildItems(game, pocket)
       })
     end
   end
+  -- GEN 2'S TM/HM POCKET IS IN MACHINE ORDER, not the order things were
+  -- picked up: TMHM_DisplayPocketItems walks the machine numbers 1..n (TMs,
+  -- then HMs), whatever the bag's own list says (round 115)
+  if pocket == "TM_HM" and require("src.core.GameVersion").isGen2() then
+    local function key(row)
+      local m = (game.data.items[row.value] or {}).machine
+      if type(m) ~= "table" then return 3000 end
+      return (m.kind == "HM" and 1000 or m.kind == "TM" and 0 or 2000) + (tonumber(m.number) or 0)
+    end
+    table.sort(items, function(a, b)
+      local ka, kb = key(a), key(b)
+      if ka ~= kb then return ka < kb end
+      return tostring(a.value) < tostring(b.value)
+    end)
+  end
   return items
 end
 
@@ -183,6 +198,11 @@ local function useOn(game, battle, id, target, list, moveIndex, picker)
       return
     end
   end
+  -- PRISM (round 118): a key item that queues a script -- the Smelter --
+  -- closes the menus and runs it (src/script/Gen2PrismField118.useItem)
+  if not battle and require("src.script.Gen2PrismField118").useItem(game, list, id) then return end
+  -- POLISHED (round 132): the Candy Jar's own flow (src/ui/Gen2CandyJar132.lua)
+  if not battle and require("src.ui.Gen2CandyJar132").use(game, battle, id, target, list, picker) then return end
   -- HGSS: the party screen's own msg_0300 line for the item (src/ui/Gen4PartyText.lua)
   local PartyText = require("src.ui.Gen4PartyText")
   local g4Before = (not battle and target) and PartyText.snapshot(game, target) or nil
@@ -687,6 +707,9 @@ local function useOn(game, battle, id, target, list, moveIndex, picker)
         local function afterStats()
           local Experience = require("src.battle.Experience")
           local def = game.data.pokemon[target.species]
+          -- Polished Crystal: the form's own learnset (GetEvosAttacksPointer
+          -- goes through the form index); every other cart keeps `def`
+          def = require("src.pokemon.Gen2PolishedForms").def(game.data, target, def)
           local moves = Experience.movesLearnedAt(def, extra.leveledTo)
           local i = 0
           local function nextStep()
@@ -724,7 +747,7 @@ local function useOn(game, battle, id, target, list, moveIndex, picker)
                                                extra.afterStats, afterStats))
         else
           local StatBox = require("src.battle.BattleState").StatBox
-          game.stack:push(StatBox.new(game, target, afterStats))
+          game.stack:push(StatBox.new(game, target, afterStats, nil, extra.beforeStats))
         end
       end)
       return
@@ -779,12 +802,16 @@ local function pickTargetAndUse(game, battle, id, list)
   local wantsMove = key == "ETHER" or key == "MAX_ETHER" or key == "PP_UP"
   local opts = {
     pickOnly = true,
+    -- r145: UseItem's party line, PARTYMENUACTION_HEALING_ITEM (Gen2PartyText145)
+    partyText145 = 1,
     -- HP medicine animates its bar with the picker still up (#252).  Only
     -- out of battle: the in-battle tail closes the bag list underneath
     -- first, which needs the picker already gone.
     keepOpen = (not battle) and (ItemEffects.healsHP(id)
       or (id == "RARE_CANDY"
-          and require("src.core.GameVersion").get() == "firered")),
+          and require("src.core.GameVersion").get() == "firered")
+      -- round 137: Polished's Candy Jar loops on the party menu
+      or require("src.ui.Gen2CandyJar137").keepOpen(game, id)),
     onSwitch = function(mon, picker)
       if not wantsMove then
         useOn(game, battle, id, mon, list, nil, picker)
@@ -1055,6 +1082,8 @@ BagMenu.handOver = handOver
 local function giveItem(game, id, onChanged)
   require("src.ui.Screens").push(game, "PartyMenu", {
     pickOnly = true,
+    -- r145: GiveItem's party line, PARTYMENUACTION_GIVE_ITEM (Gen2PartyText145)
+    partyText145 = 8,
     onSwitch = function(mon) handOver(game, mon, id, onChanged) end,
   })
 end
@@ -1176,6 +1205,9 @@ function BagMenu.new(game, opts)
         refresh(list)
         return
       end
+      -- r127: a script's item pick (Polished's Special_ChooseItem -- the
+      -- maniacs): A hands the item back instead of opening USE / TOSS
+      if opts.pick and opts.onPick then list:close() opts.onPick(id) return end
       if opts.giveTo then
         -- opened from MonMenu's ITEM -> GIVE: the pick hands straight over
         list:close()
@@ -1231,17 +1263,26 @@ function BagMenu.new(game, opts)
               return
             end
             local QuantityBox = require("src.ui.QuantityBox")
+            -- round 139: GSC's TossMenu prints AskThrowAwayText in the
+            -- description box while the quantity is asked
+            local tossFooter139 = list.footer
+            local okT139, ask139 = pcall(require("src.ui.Gen2Qty138").gscText, game, "AskThrowAwayText")
+            if okT139 and ask139 then list.footer = ask139 end
             game.stack:push(QuantityBox.new(game, {
               max = game.save.inventory[id] or 1,
               onDone = function(qty)
+                list.footer = tossFooter139
                 if not qty then return end
-                local ChoiceBox = require("src.ui.ChoiceBox")
-                game.stack:push(ChoiceBox.new(game, function(yes)
+                -- r128: Gen 2's own toss lines over the YES/NO (src/ui/Gen2RomLines128.lua)
+                local R128 = require("src.ui.Gen2RomLines128")
+                local itemName = def and def.name or id
+                R128.choice(game, R128.tossAsk(game, itemName, qty), function(yes)
                   if not yes then return end
                   Bag.remove(game.save, id, qty)
                   refresh(list)
-                  showMessages(game, { Strings("Threw away\n%s.", def and def.name or id) })
-                end))
+                  showMessages(game, { R128.threwAway(game, itemName, qty)
+                    or Strings("Threw away\n%s.", itemName) })
+                end)
               end,
             }))
           end }
@@ -1250,7 +1291,17 @@ function BagMenu.new(game, opts)
       -- .selectable branches read, so the six key items GSC lets you put on
       -- the SELECT button (BICYCLE, ITEMFINDER, the three rods) offer it and
       -- nothing else does.
-      if gen2 and def and def.registerable then
+      local PCReg = gen2 and def and def.registerable and require("src.ui.Gen2PolishedRegister")
+      if PCReg and PCReg.active(game) then
+        -- Polished Crystal: four slots, SEL toggles (Gen2PolishedRegister)
+        options[#options + 1] = { label = Strings("SEL"), onSelect = function()
+            local r = PCReg.toggle(game, id)
+            require("src.core.Sound").play(game.data, "Press_AB")
+            showMessages(game, { (r == "registered" and Strings("Registered the\n%s.", def.name or id))
+              or (r == "unregistered" and Strings("Unregistered the\n%s.", def.name or id))
+              or Strings("There's no empty\nslot.") })
+          end }
+      elseif gen2 and def and def.registerable then
         options[#options + 1] = { label = Strings("SEL"), onSelect = function()
             game.save.registeredItem = id
             require("src.core.Sound").play(game.data, "Press_AB")
@@ -1316,6 +1367,13 @@ end
 -- registration the player no longer holds is dropped and nothing happens,
 -- which is .CheckRegisteredNo.
 function BagMenu.useRegistered(game)
+  -- Polished Crystal's four SELECT slots (src/ui/Gen2PolishedRegister.lua)
+  local PCReg = require("src.ui.Gen2PolishedRegister")
+  if PCReg.active(game) then
+    return PCReg.useSelect(game, function(pick)
+      useItem(game, nil, pick, { close = function() end, items = {}, index = 1 })
+    end)
+  end
   local id = game.save.registeredItem
   if not id then return false end
   if not BagMenu.canRegister(game, id) or not game.save.inventory[id] then

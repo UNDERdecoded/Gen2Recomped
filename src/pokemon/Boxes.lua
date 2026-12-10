@@ -30,6 +30,11 @@ function Boxes.load(data)
   local storage = layout and layout.fields and layout.fields.storage
   local count = storage and tonumber(storage.boxCount)
   local capacity = storage and tonumber(storage.boxCapacity)
+  -- Polished Crystal: twenty boxes of twenty, as its storage table says
+  -- (field.polished.save114.boxes, read off the ROM at import)
+  local pc = not storage and data and data.field and type(data.field.polished) == "table"
+    and type(data.field.polished.save114) == "table" and data.field.polished.save114.boxes
+  if type(pc) == "table" then count, capacity = tonumber(pc.count), tonumber(pc.slots) end
   if count and capacity and count > 0 and capacity > 0 then
     shape = { count = count, capacity = capacity }
   else

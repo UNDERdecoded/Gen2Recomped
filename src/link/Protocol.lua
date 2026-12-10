@@ -508,6 +508,7 @@ function TradeSession:apply(game)
   local received = self.theirParty[self.theirPick]
   local sent = self.party[self.myPick]
   received.traded = true -- boosted exp (different OT)
+  require("src.pokemon.Gen2Happiness126").onTraded(game, received) -- r126: AddTempmonToParty's reset (Gen 2)
   -- a mod validates its own extra namespace here, before the mon is filed
   Runtime.emit("pokemon.received",
                { mon = received, from = "link", peerName = self.peerName })

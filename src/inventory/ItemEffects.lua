@@ -593,6 +593,12 @@ function ItemEffects.needsTarget(id, itemDef)
     local Data = package.loaded["src.core.Game"] and package.loaded["src.core.Game"].data
     local g4 = require("src.inventory.Gen4ItemUse").needsTarget(id, itemDef, Data)
     if g4 ~= nil then return g4 end
+    -- round 123: a Gen 2 HP medicine / herb by the ROM's item effect table
+    local g2 = require("src.inventory.Gen2Herbs123").needsTarget(id, itemDef)
+    if g2 ~= nil then return g2 end
+    -- round 132: Polished's Candy Jar picks a party member first (src/ui/Gen2CandyJar132.lua)
+    local cj = require("src.ui.Gen2CandyJar132").needsTarget(id, itemDef)
+    if cj ~= nil then return cj end
   end
   -- HOENN ASKS FIRST, and this is what opens the party picker.
   --
@@ -621,6 +627,8 @@ function ItemEffects.needsTarget(id, itemDef)
       or id == "MAX_ETHER" or id == "ELIXER" or id == "MAX_ELIXER"
       or id == "MYSTERYBERRY"
       or VITAMINS[id] or id == "PP_UP"
+      -- Polished Crystal's sixth vitamin (Gen2PolishedStats)
+      or (id == "ZINC" and require("src.pokemon.Gen2PolishedStats").active())
 end
 
 local function monName(data, mon)
@@ -1012,6 +1020,15 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
               [68] = "BLACK_FLUTE", [69] = "WHITE_FLUTE" })[numericRaw] or itemId
     end
   end
+  -- round 123: Gen 2 HP medicines and bitter herbs by the ROM's own item
+  -- effect table and heal amounts (src/inventory/Gen2Herbs123.lua)
+  do
+    local k, m, e = require("src.inventory.Gen2Herbs123").use(data, save, rawItemId, itemDef, target, battle, ItemEffects)
+    if k then return k, m, e end
+    -- round 124: Polished's EV berries by LowerEVBerry (src/inventory/Gen2EvBerry124.lua)
+    k, m, e = require("src.inventory.Gen2EvBerry124").use(data, save, rawItemId, itemDef, target)
+    if k then return k, m, e end
+  end
   local gen2Friendship = require("src.pokemon.Gen2Friendship")
   if gen2Friendship.isVanilla() and target and require("src.pokemon.Party").isEgg(target) then
     return "failed", { Strings("It won't have\nany effect.") }
@@ -1257,11 +1274,14 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
   end
 
   local cures = STATUS_HEAL[itemId]
+  -- r124: a Gen 2 cartridge's own mask (src/inventory/Gen2Cures124.lua)
+  local romCures, romConfusion = require("src.inventory.Gen2Cures124").cures(data, itemDef)
+  if romCures then cures = romCures end
   if cures then
     -- BITTER BERRY / MIRACLEBERRY / FULL HEAL also clear the confusion
     -- volatile, which lives on the battler rather than the party mon.
     local confused = nil
-    if battle and CURES_CONFUSION[itemId] then
+    if battle and (romConfusion or (not romCures and CURES_CONFUSION[itemId])) then
       for _, b in ipairs({ battle.player, battle.enemy }) do
         if b and b.mon == target and b.confusedTurns then confused = b end
       end
@@ -1311,7 +1331,7 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
                                     target.evs, target.nature)
     else
       target.stats = Stats.calc(speciesDef, target.level, target.dvs,
-                                target.statExp)
+                                target.statExp, nil, target.pcNature)
     end
     target.hp = math.min(target.stats.hp, target.hp + (target.stats.hp - old.hp))
     -- PIKAHAPPY_LEVELUP on a candy level (item_effects.asm:1540)
@@ -1374,18 +1394,49 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
 
   -- vitamins: +2560 stat exp, refused at 25600+ (ItemUseVitamin,
   -- engine/items/item_effects.asm)
+  -- POLISHED CRYSTAL: VitaminEffect -- +10 EVs (what CheckEVCap leaves) to
+  -- the stat the item's param names, ZINC's Sp.Def included
+  -- (Gen2PolishedStats); every other cartridge takes the branch below
+  if (VITAMINS[itemId] or itemId == "ZINC")
+     and require("src.pokemon.Gen2PolishedStats").active(data) then
+    local PS = require("src.pokemon.Gen2PolishedStats")
+    if not target or require("src.pokemon.Party").isEgg(target) then
+      return "failed", { Strings("It won't have\nany effect.") }
+    end
+    for _, m in ipairs(save and save.party or {}) do
+      if type(m) == "table" and m ~= target and type(m.statExp) == "table" and m.statExp.spdef ~= nil
+         and PS.total(m.statExp) > 510 and PS.modern(data) then
+        PS.fixEVs(m.statExp, data) PS.recalc(m, data)
+      end
+    end
+    local param = itemDef and itemDef.heldParam
+    local added = PS.vitamin(data, target, param, 10)
+    if added == 0 then
+      return "failed", { Strings("It won't have\nany effect.") }
+    end
+    gen2Friendship.change(target, "VITAMIN")
+    -- GetStatString's names, as the ROM spells them (StatStrings)
+    local labels = (PS.tables(data) or {}).statNames or {}
+    local c = (tonumber(param) or 0) + 1
+    return "consumed", { Strings("%s's %s\nrose!", monName(data, target),
+      labels[c] or tostring(PS.KEYS[c] or "?"):upper()) }
+  end
   local vitaminStat = VITAMINS[itemId]
   if vitaminStat then
     if not target then return "failed", { Strings("It won't have\nany effect.") } end
     target.statExp = target.statExp or {}
     local cur = target.statExp[vitaminStat] or 0
-    if cur >= 25600 then
+    -- r124: a Gen 2 cartridge's own ceiling / gain (field.gen2RomTables.vitamin124);
+    -- 25600 / 2560 stay as the Gen 1 path and the pre-import fallback
+    local vit = require("src.core.GameVersion").isGen2() and (data.field or {}).gen2RomTables
+      and data.field.gen2RomTables.vitamin124 or nil
+    if cur >= ((vit and tonumber(vit.cap)) or 25600) then
       return "failed", { Strings("It won't have\nany effect.") }
     end
-    target.statExp[vitaminStat] = math.min(65535, cur + 2560)
+    target.statExp[vitaminStat] = math.min(65535, cur + ((vit and tonumber(vit.add)) or 2560))
     local Stats = require("src.pokemon.Stats")
     target.stats = Stats.calc(data.pokemon[target.species], target.level,
-                              target.dvs, target.statExp)
+                              target.dvs, target.statExp, nil, target.pcNature)
     target.hp = math.min(target.hp, target.stats.hp)
     gen2Friendship.change(target,"VITAMIN")
     return "consumed", { Strings("%s's %s\nrose!", monName(data, target),

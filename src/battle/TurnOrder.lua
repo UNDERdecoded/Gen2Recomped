@@ -37,7 +37,12 @@ local function effectiveSpeed(battler, battle)
   local record = Status.recordFor(battler.statuses, battler.mon.status)
   local penalty = record and record.statPenalty
   if penalty and penalty.stat == "speed" and not battler.hazeStatReset then
-    spd = math.max(1, math.floor(spd / penalty.div))
+    -- round 135: Polished's GetSpeed halves, and not under Quick Feet
+    -- (src/battle/Gen2PolishedItems135.lua parDiv)
+    local div = penalty.div
+    local okP, pdiv = pcall(require("src.battle.Gen2PolishedItems135").parDiv, battler, div)
+    if okP then div = pdiv end
+    if div then spd = math.max(1, math.floor(spd / div)) end
   end
   -- ...and last, the weather abilities.  The cartridge applies them after
   -- the paralysis quarter (BattleScript's speed calc reads the already
@@ -59,6 +64,10 @@ local function effectiveSpeed(battler, battle)
   if battler.items or battler.bwBattle then
     spd = require("src.battle.Gen5HoldItems").speed(battler, spd)
   end
+  -- round 135: Polished's GetSpeed item arm -- Iron Ball, Choice Scarf
+  -- (src/battle/Gen2PolishedItems135.lua)
+  local okS, pspd = pcall(require("src.battle.Gen2PolishedItems135").speed, battler, battle, spd)
+  if okS and tonumber(pspd) then spd = pspd end
   return spd
 end
 

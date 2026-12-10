@@ -47,8 +47,8 @@ local band = bit.band
 
 local GJ = {}
 
-local MOUTH = { [0] = { 0, -32 }, [2] = { 22, -6 }, [4] = { 0, 12 }, [6] = { -22, -6 } } -- gUnk_08126EE4
-local SEG_DIST = { [0] = 0, 12, 16, 16 }                                               -- gUnk_0812AAE8
+local MOUTH = require("src.zelda.tmc.RomTables").t("GustJar.MOUTH") -- gUnk_08126EE4
+local SEG_DIST = require("src.zelda.tmc.RomTables").t("GustJar.SEG_DIST")                                               -- gUnk_0812AAE8
 local SEG_HALF = { [0] = 4, 9, 9, 14 }                                                 -- sHitboxes
 local GUST_HURT, GRAB_HANDLER = 0x13, 4
 local SFX_14B, SFX_ED, SFX_EF, SFX_WIND1 = 0x14B, 0xED, 0xEF, 0xE7
@@ -220,6 +220,7 @@ function GJ.grabbedUpdate(E, e)
   if e.jarSub == 0 then
     e.jarSub = 1
     if e.onGrabbed then e.onGrabbed(E, e) end -- round 20: the enemy's OnGrabbed subaction 0 (peahat.c)
+    if require("src.zelda.tmc.Jar138").direct(e) then e.jarSub, e.jarKb = 2, 0 end -- round 138: keese.c / wisp.c / beetle.c subaction 0 -> 2
   elseif e.jarSub == 1 then
     e.spriteOX = ({ [0] = 2, 0, -2, 0 })[band(e.jarTol, 3)] -- sub_0806F4E8
   elseif e.jarSub == 2 then
@@ -233,7 +234,7 @@ function GJ.grabbedUpdate(E, e)
     local sp = e.jarKb / 256
     if d <= sp then e.x, e.y = mx, my else e.x, e.y = e.x + dx / d * sp, e.y + dy / d * sp end
     if math.abs(e.x - mx) < 4 and math.abs(e.y - my) < 4 then
-      if CATCH[e.id] then
+      if require("src.zelda.tmc.Jar138").catch(e, CATCH) then -- round 138: the Keese is swallowed (gustJarFlags 1)
         e.jarSub = 3
         e.hidden = true
         j.held = e
@@ -396,9 +397,11 @@ function GJ.tick(f)
               if not sh.child then o.impl:blow(o, sh) end
             elseif o.enemy and o ~= sh.child and not o.dying and not o.deleted and not o.hidden then
               local x, y, w, h = hb(o)
-              if math.abs(x - sh.x) < w + sh.half and math.abs(y - sh.y) < h + sh.half then
+              if math.abs(x - sh.x) < w + sh.half and math.abs(y - sh.y) < h + sh.half and not require("src.zelda.tmc.EnemyHit135").passes(f, o, sh.hurt) then -- round 135: no-collision entries
+                if require("src.zelda.tmc.Moldworm134").shotHit(f, o, sh) then if sh.done then break end else -- round 134: handler 8 (the Moldworm's mouth)
                 E:hit(o, sh.hurt, sh.x - sh.ux * 8, sh.y - sh.uy * 8)
                 if sh.child then endShot(f, sh) break end
+                end
               end
             end
           end

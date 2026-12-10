@@ -226,6 +226,19 @@ end
 -- (GetMonSprite.BreedMon1/2), so the Day-Care's yard object wears whatever is
 -- boarded there.  With the pen empty the routine returns sprite id 1.
 local function resolveBreedSprite(sprites, spriteId)
+  -- Polished Crystal's sprite byte $F4 (GetMonSprite.GrottoMon): whatever the
+  -- current hidden grotto holds (Gen2HackParity keeps wHiddenGrottoContents)
+  if spriteId == "SPRITE_GROTTO_MON" then
+    local save = require("src.core.Game").save
+    local g = save and save.g2Grotto
+    local have = g and g.contents and g.contents[tonumber(g.cur) or -1]
+    local species = have and have[1] == 1 and tonumber(have[2])
+    if species and math.floor((tonumber(have[3]) or 0) / 0x20) % 2 == 1 then
+      species = species + 256
+    end
+    return (species and sprites[string.format("SPRITE_MON_%03d", species)])
+      or spriteByIndex(sprites, 1)
+  end
   local slot = spriteId:match("^SPRITE_MON_BREED_(%d)$")
   if not slot then return nil end
   local save = require("src.core.Game").save
@@ -401,6 +414,13 @@ local function resolveSpriteDef(data, spriteId)
   if isVariableSpriteId(spriteId) then
     local fromSlot = resolveVariableSprite(data, sprites, spriteId)
     if fromSlot and fromSlot.image then return fromSlot end
+  end
+  -- Polished's grotto Pokemon ($F4) is read live, and BEFORE the direct
+  -- lookup: the extractor gives every id a map object names a sheet entry,
+  -- and this one's is the placeholder -- which won, and drew as a thin bar
+  if spriteId == "SPRITE_GROTTO_MON" then
+    local grotto = resolveBreedSprite(sprites, spriteId)
+    if grotto and grotto.image then return grotto end
   end
   local spriteDef = type(spriteId) == "string" and sprites[spriteId] or nil
   if spriteDef and spriteDef.image then return spriteDef end

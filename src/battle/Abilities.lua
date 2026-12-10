@@ -42,6 +42,12 @@ function Abilities.of(battler)
   if battler.abilityOverride ~= nil then
     return battler.abilityOverride ~= false and battler.abilityOverride or nil
   end
+  -- POLISHED CRYSTAL: GetAbility and the ROM's own ability names
+  -- (src/battle/Gen2PolishedAbilityHooks.lua); nil on every other cartridge
+  do
+    local pc = require("src.battle.Gen2PolishedAbilityHooks").of(battler)
+    if pc ~= nil then return pc or nil end
+  end
   local def = battler.def
   local list = def and def.abilities
   if type(list) ~= "table" then return nil end
@@ -644,6 +650,10 @@ function Abilities.trapsSwitch(trapper, victim)
     return ability
   end
   if ability == "ARENA_TRAP" then
+    -- round 135: Polished's CheckAirborne (Air Balloon floats, Iron Ball
+    -- grounds; src/battle/Gen2PolishedItems135.lua)
+    local okP, pcG = pcall(require("src.battle.Gen2PolishedItems135").grounded, nil, victim)
+    if okP and pcG ~= nil then return pcG and ability or nil end
     if Abilities.of(victim) == "LEVITATE" then return nil end
     for _, t in ipairs(types) do
       if normalizeType(t) == "FLYING" then return nil end
@@ -690,5 +700,7 @@ Abilities.FORECAST_TYPE = FORECAST_TYPE
 -- around the questions above and gated on the cartridge's generation
 -- (src/battle/Gen45Abilities.lua)
 require("src.battle.Gen45Abilities").install(Abilities)
+-- round 132: Polished's contact-ability odds by the ROM (src/battle/Gen2PolishedContact132.lua)
+pcall(function() require("src.battle.Gen2PolishedContact132").install(Abilities) end)
 
 return Abilities

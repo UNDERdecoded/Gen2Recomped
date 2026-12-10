@@ -468,7 +468,72 @@ MOVE_EFFECT_LABELS = {
     "BodySlam": "PARALYZE_SIDE_EFFECT1",
     "Stomp": "FLINCH_SIDE_EFFECT1",
     "FlareBlitz": "RECOIL_EFFECT",
+    # r129: the Crystal handlers these effects share (they had fallen to
+    # NO_ADDITIONAL_EFFECT, so Protect, Perish Song, Baton Pass ... did nothing)
+    "AttackUpHit": "ATTACK_UP_HIT_EFFECT",
+    "DefenseUpHit": "DEFENSE_UP_HIT_EFFECT",
+    "AllUpHit": "ALL_UP_HIT_EFFECT",
+    "Safeguard": "SAFEGUARD_EFFECT",
+    "TriAttack": "TRI_ATTACK_EFFECT",
+    "Counter": "COUNTER_EFFECT",
+    "Encore": "ENCORE_EFFECT",
+    "PainSplit": "PAIN_SPLIT_EFFECT",
+    "Sketch": "SKETCH_EFFECT",
+    "SleepTalk": "SLEEP_TALK_EFFECT",
+    "DestinyBond": "DESTINY_BOND_EFFECT",
+    "HealBell": "HEAL_BELL_EFFECT",
+    "Thief": "THIEF_EFFECT",
+    "Protect": "PROTECT_EFFECT",
+    "Spikes": "SPIKES_EFFECT",
+    "Foresight": "FORESIGHT_EFFECT",
+    "PerishSong": "PERISH_SONG_EFFECT",
+    "Sandstorm": "SANDSTORM_EFFECT",
+    "Endure": "ENDURE_EFFECT",
+    "Rollout": "ROLLOUT_EFFECT",
+    "Swagger": "SWAGGER_EFFECT",
+    "Attract": "ATTRACT_EFFECT",
+    "BatonPass": "BATON_PASS_EFFECT",
+    "Pursuit": "PURSUIT_EFFECT",
+    "RapidSpin": "RAPID_SPIN_EFFECT",
+    "RainDance": "RAIN_DANCE_EFFECT",
+    "SunnyDay": "SUNNY_DAY_EFFECT",
+    "Earthquake": "EARTHQUAKE_EFFECT",
+    "FutureSight": "FUTURE_SIGHT_EFFECT",
+    "Gust": "GUST_EFFECT",
+    # r130: the rest, onto a shared handler where one has the behaviour, or
+    # onto src/battle/Gen2HackEffects130.lua, which runs the stat rows the
+    # effect script itself carries (src/import/Gen2Effects130.lua)
+    "DoBurn": "WILL_O_WISP_EFFECT",
+    "DoFreeze": "FREEZE130_EFFECT",
+    "SleepHit": "SLEEP_SIDE130_EFFECT",
+    "Hail": "HAIL_EFFECT",
+    "Trick": "TRICK_EFFECT",
+    "SkillSwap": "SKILL_SWAP_EFFECT",
+    "BrickBreak": "BRICK_BREAK_EFFECT",
+    "KnockOff": "KNOCK_OFF130_EFFECT",
+    "BulkUp": "ROM_STATS130_EFFECT",
+    "CalmMind": "ROM_STATS130_EFFECT",
+    "DragonDance": "ROM_STATS130_EFFECT",
+    "HoneClaws": "ROM_STATS130_EFFECT",
+    "ShellSmash": "ROM_STATS130_EFFECT",
+    "SpeedUpHit": "ROM_STATS_HIT130_EFFECT",
+    "CloseCombat": "ROM_STATS_HIT130_EFFECT",
 }
+# r130: these had a one-stage handler, but the script raises more
+# (Minimize `forceraisestat $16` is +2 evasion; Growth is Attack + Sp.Atk)
+MOVE_EFFECT_LABELS["Minimize"] = "ROM_STATS130_EFFECT"
+MOVE_EFFECT_LABELS["Growth"] = "ROM_STATS130_EFFECT"
+# r131: src/battle/Gen2HackEffects131.lua (rules read by src/import/Gen2Effects131.lua)
+MOVE_EFFECT_LABELS.update({
+    "ConditionalBoostHit": "CONDITIONAL_BOOST131_EFFECT",
+    "SwitchHit": "SWITCH_HIT131_EFFECT",
+    "SuckerPunch": "SUCKER_PUNCH131_EFFECT",
+    "ToxicSpikes": "TOXIC_SPIKES131_EFFECT",
+    "BugBite": "BUG_BITE131_EFFECT",
+    "GyroBall": "GYRO_BALL131_EFFECT",
+    "LowKick": "LOW_KICK131_EFFECT",
+    "TrickRoom": "TRICK_ROOM131_EFFECT",
+})
 
 
 def move_effects(rom, syms):
@@ -672,11 +737,8 @@ def main():
     man["constants"] = {
         "source": "derived from the build's own symbols (polished_tables.py)",
         "speciesOrder": ["SPECIES_%03d" % (i + 1) for i in range(len(species))],
-        "speciesNames": species,
         "moveOrder": ["MOVE_%03d" % (i + 1) for i in range(len(moves))],
-        "moveNames": moves,
         "itemOrder": ["ITEM_%03d" % (i + 1) for i in range(len(items))],
-        "itemNames": items,
         "mapOrder": order,
         "maps": dims,
         # Still to be confirmed against THIS cartridge's record layouts.
@@ -691,6 +753,11 @@ def main():
     # of the cartridge was read correctly.
     layout = man.get("layout") or {}
     layout["huffmanText"] = 1
+    # The NAMES themselves are game text and stay on the cartridge: the import
+    # reads PokemonNames / MoveNames / ItemNames itself (src/import/
+    # Gen2RomNames.lua); the lists above are only read here to check the
+    # symbols and the charmap.
+    layout["constantNamesFromRom"] = 1
     # THREE BYTES PER WILD SLOT, not Gen 2's two: this hack carries a FORM byte
     # after the species. Read at Crystal's stride the table decodes one byte
     # further out of step with every slot -- the first two entries come back
@@ -969,11 +1036,10 @@ def main():
     layout["baseTmhmBytes"] = 14
     # no `dn width, height` anywhere in the record; PokemonPicSizes carries it
     layout["basePicDimsAt"] = -1
-    # TMHMMoves (04:$539f) holds 112 moves before its terminator, exactly
-    # the 112 bits of the 14 flag bytes: TM01-TM70, HM01-HM07, 35 tutors.
-    layout["tmCount"] = 70
-    layout["hmCount"] = 7
-    layout["tutorCount"] = 35
+    # No tmCount / hmCount / tutorCount: the importer reads them from
+    # TMHM_DisplayPocketItems' compares and TMHMMoves' terminator
+    # (src/import/Gen2MachineCounts.lua).  The constants written here were
+    # wrong for this cartridge.
     # EVOS AND ATTACKS END ON $FF AND NAME SPECIES AS A WORD.
     #
     # LearnEvolutionMove.skip_evos (06:$439f) skips the evolution section by

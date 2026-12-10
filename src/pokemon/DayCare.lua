@@ -225,7 +225,20 @@ end
 -- a shared egg group, and NO_EGGS / genderless mons never breed.
 -- ---------------------------------------------------------------------------
 
-local DITTO = "SPECIES_132"
+-- ROUND 122: Gen 2 reads its Ditto off the ROM (CheckBreedmonCompatibility's
+-- `cp n` -> field.gen2RomTables.dayCare122, src/import/Gen2Parity122.lua);
+-- the literal stands for the other generations' Ditto and an old cache
+local DITTO_STANDIN = "SPECIES_132"
+local function dayCareRom()
+  local G = package.loaded["src.core.Game"]
+  if not require("src.core.GameVersion").isGen2() then return nil end
+  return require("src.import.Gen2RomTables").get(G, "dayCare122")
+end
+local function dittoKey()
+  local t = dayCareRom()
+  if t and t.ditto then return string.format("SPECIES_%03d", t.ditto) end
+  return DITTO_STANDIN
+end
 
 -- GetGender (03:$50C6).  The base_stats byte is the threshold the attack DV
 -- is compared against, scaled by 16: below it the mon is female.
@@ -279,6 +292,7 @@ function DayCare.pair(data, save)
   local a, b = DayCare.mon(save, DayCare.MAN), DayCare.mon(save, DayCare.LADY)
   if not (a and b) then return nil end
   if a.isEgg or b.isEgg then return nil end
+  local DITTO = dittoKey()
   local ditto = (a.species == DITTO and 1 or 0) + (b.species == DITTO and 1 or 0)
   if ditto == 2 then return nil end              -- .ditto_and_ditto
   local ga, gb = eggGroupsOf(data, a), eggGroupsOf(data, b)
@@ -342,7 +356,7 @@ end
 
 local function isDitto(data, mon)
   if not mon then return false end
-  if mon.species == DITTO or mon.species == "DITTO" then return true end
+  if mon.species == dittoKey() or mon.species == "DITTO" then return true end
   local def = data and data.pokemon and data.pokemon[mon.species]
   return mon.species == 132 or mon.species == "SPECIES_132"
     or (def and type(def.translationSourceName or def.name) == "string"
@@ -404,6 +418,7 @@ function DayCare.eggSpecies(data, save)
   local a, b = DayCare.pair(data, save)
   if not a then return nil end
   local mother = b
+  local DITTO = dittoKey()
   if b.species == DITTO then
     mother = a
   elseif a.species ~= DITTO then
@@ -413,9 +428,19 @@ function DayCare.eggSpecies(data, save)
   if require("src.core.GameVersion").get()=="emerald" then
     species=require("src.pokemon.Gen3Breeding").species(species,a,b)
   end
-  if species == "SPECIES_029" and require("src.pokemon.Gen2Breeding").isVanilla() then
-    -- InitBreeding: random byte < 128 gives Nidoran F, otherwise Nidoran M.
-    return math.random(0,255) < 128 and species or "SPECIES_032"
+  -- ROUND 122: the Nidoran split as each cartridge has it, read off the ROM
+  -- (dayCare122.nidoran): Gold / Silver / Crystal roll only for the female,
+  -- Polished and Prism for either parent's line; Random below `below` gives
+  -- `low`, otherwise `high`.  No import, no split.
+  local rom = dayCareRom()
+  local nido = rom and rom.nidoran
+  if nido and type(nido.from) == "table" then
+    for _, n in ipairs(nido.from) do
+      if species == string.format("SPECIES_%03d", n) then
+        local pick = math.random(0, 255) < (tonumber(nido.below) or 128) and nido.low or nido.high
+        return string.format("SPECIES_%03d", pick)
+      end
+    end
   end
   return species
 end
@@ -453,6 +478,7 @@ function DayCare.parents(data, save)
     if DayCare.gender(data, other) == "female" then return other, ditto end
     return ditto, other
   end
+  local DITTO = dittoKey()
   if a.species == DITTO then return withDitto(b, a) end
   if b.species == DITTO then return withDitto(a, b) end
   if DayCare.gender(data, a) == "female" then return a, b end

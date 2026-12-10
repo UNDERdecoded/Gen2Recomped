@@ -84,7 +84,7 @@ function M.install(G)
     if not (oa and spr) then return end
     for _, a in ipairs(oa.list) do
       if not a.dead and not (a.inv and a.inv > 0 and a.inv % 4 < 2) then
-        if spr:hasShadow(a.type) then spr:drawShadow(a.x - cx, a.y - cy, a.type) end
+        if spr:hasShadow(a.type) and not a.ownShadow102 then spr:drawShadow(a.x - cx, a.y - cy, a.type) end   -- r102: Troop102 draws its own
         spr:drawActor(a, a.x - cx, a.y - (a.z or 0) - cy, self.frame, -1)
       end
     end

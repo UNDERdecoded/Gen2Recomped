@@ -133,11 +133,14 @@ function M.frame(game)
   -- (no sprites outdoors: Actors:update is not there to count it down)
   if not game.owActors and (game.swde or 0) > 0 then game.swde = game.swde - 1 end
   local swde = game.swde or 0
-  if s.step == 9 and swde == 0 then
+  -- r110 (Wall110): pushing a wall (bitmask_of_dragstate & 9) pokes it first (0x0809D140)
+  local poke = game.wallPoke110 and game:wallPoke110()
+  if not poke and swde == 0 then
+    if s.step ~= 9 then s.step, s.delay = 9, 0 end   -- r110: 0x0809D228 (button_b_frames 9)
     lk.speedSetting = 12
     if (s.charge or 0) < 64 then s.charge = (s.charge or 0) + 1 end
     game.swordHeld = 9
-  elseif swde == 1 then
+  elseif swde == 1 and not poke then
     lk.speedSetting = 0
     game.swing, game.swordHeld = nil, 0
     return true
@@ -146,7 +149,7 @@ function M.frame(game)
     s.delay = s.delay - 1
     if s.delay < 0 then
       local f = s.step + 1
-      if f == 13 then f = 10 end
+      if f == 13 then f = 10; if game.wallTap110 then game:wallTap110() end end   -- r110: the wall tap (0x0809D1A6)
       s.step, s.delay = f, cb.swordDelays[f + 1] or 0
     end
   end

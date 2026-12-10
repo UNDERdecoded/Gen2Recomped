@@ -209,17 +209,29 @@ function Pokemon.new(data, species, level, rng, form)
   -- season's Deerling) for the picture (gen5_form_sprites, Sprites.path)
   if nativeForm==nil and (data.constants or {}).gen==5 and tonumber(form) and form>0 then nativeForm=form end
   local speciesDef=(data.pokemon or {})[species]
-  if require("src.core.GameVersion").get()=="polishedcrystal" and speciesDef and speciesDef.forms then
-    nativeForm=form or require("src.pokemon.PolishedUnown").choose(nil,rng)
+  -- Polished Crystal: Unown's letter, or the asked-for regional / cosmetic
+  -- form (Gen2PolishedForms; a species with `forms` used to draw a random
+  -- Unown letter as its form)
+  if require("src.core.GameVersion").get()=="polishedcrystal" and speciesDef then
+    nativeForm=require("src.pokemon.Gen2PolishedForms").newForm(speciesDef,form,rng)
   end
   local def = require('src.pokemon.Gen4Forms').definition(data,
     {species=species,form=nativeForm})
   assert(def, "unknown species " .. tostring(species))
   local dvs = Stats.randomDVs(rng)
   local seed = Stats.isGen3(def) and gen3Seed(data, def, rng) or nil
+  -- Polished Crystal: TryAddMonToParty's RandomRange(25) nature (nil on
+  -- every other cartridge, so nothing else draws an extra number)
+  local PcNature = require("src.pokemon.Gen2PolishedNature")
+  local pcNature = (not seed and PcNature.active()) and PcNature.roll(rng) or nil
+  -- ...and its three DV bytes and empty EV block (Gen2PolishedStats; nil
+  -- on every other cartridge and on a Polished cache imported before it)
+  local PcStats = require("src.pokemon.Gen2PolishedStats")
+  local pcStats = not seed and PcStats.active(data)
+  if pcStats then dvs = PcStats.randomDVs(rng, def, data) end
   local stats = seed
     and Stats.calc(def, level, seed.ivs, nil, seed.evs, seed.nature)
-    or Stats.calc(def, level, dvs)
+    or Stats.calc(def, level, dvs, nil, nil, pcNature)
   local moves = {}
   for _, id in ipairs(Pokemon.movesAtLevel(def, level)) do
     local mdef = data.moves[id]
@@ -237,6 +249,7 @@ function Pokemon.new(data, species, level, rng, form)
     ivs = seed and seed.ivs or nil,
     evs = seed and seed.evs or nil,
     nature = seed and seed.nature or nil,
+    pcNature = pcNature,
     abilitySlot = seed and seed.abilitySlot or nil,
     -- THE FIVE NUMBERS THAT HAVE NOTHING TO DO WITH FIGHTING.  Gen 3 stores
     -- them in the same save substruct as the EVs, six bytes right behind
@@ -245,7 +258,8 @@ function Pokemon.new(data, species, level, rng, form)
     -- that could never become a MILOTIC.  Absent on the older generations
     -- for the same reason `ivs` and `nature` are.
     contest = seed and require("src.pokemon.Contest").blank() or nil,
-    statExp = { hp = 0, attack = 0, defense = 0, speed = 0, special = 0 },
+    statExp = pcStats and PcStats.blankEVs()
+      or { hp = 0, attack = 0, defense = 0, speed = 0, special = 0 },
     stats = stats,
     hp = stats.hp,
     -- Emerald seeds friendship from the species record. Gen2 uses its
@@ -259,7 +273,8 @@ function Pokemon.new(data, species, level, rng, form)
                  and (def.baseFriendship or def.friendship or 70))
       or require("src.core.GameVersion").get()=="emerald" and (def.friendship or 70)
       or (require("src.core.GameVersion").isGen2()
-      and require("src.pokemon.Evolution").BASE_HAPPINESS or nil),
+      -- r126: the ROM's own store (src/pokemon/Gen2Happiness126.lua)
+      and (require("src.pokemon.Gen2Happiness126").base(data) or require("src.pokemon.Evolution").BASE_HAPPINESS) or nil),
     -- the Gen1 catch-rate byte freezes at catch time: evolution does NOT
     -- update it, so PKHeX expects a preevolution's rate on an evolved mon
     -- (#206).  Evolution.apply mutates in place and never touches this.
@@ -337,7 +352,7 @@ function Pokemon.forceShiny(data, mon, rng, otId)
   local def = require('src.pokemon.Gen4Forms').definition(data,mon)
   if def then
     local full = mon.stats and mon.stats.hp
-    mon.stats = Stats.calc(def, mon.level or 1, dvs, mon.statExp)
+    mon.stats = Stats.calc(def, mon.level or 1, dvs, mon.statExp, nil, mon.pcNature)
     -- the mon is being built for a battle, so it comes in at full health
     -- unless it was already damaged (nothing in the ROM path does that)
     mon.hp = (full and mon.hp and mon.hp < full) and math.min(mon.hp, mon.stats.hp)
@@ -427,6 +442,17 @@ function Pokemon.isShiny(mon)
     -- a save editor's flag still counts, and so does a mon marked shiny
     -- before its OT was stamped
     return mon.shiny == true
+  end
+  -- POLISHED CRYSTAL keeps shininess in its personality byte (CheckShininess
+  -- `and MASK`, field.polished.save114.masks), not in the DVs
+  if mon.pcPersonality ~= nil then
+    local D = package.loaded["src.core.Data"]
+    local f = type(D) == "table" and D.field
+    local s = type(f) == "table" and type(f.polished) == "table" and f.polished.save114
+    local mask = type(s) == "table" and type(s.masks) == "table" and tonumber(s.masks.shiny)
+    if mask and mask > 0 then
+      return math.floor((tonumber(mon.pcPersonality) or 0) / mask) % 2 == 1 or mon.shiny == true
+    end
   end
   if type(mon.dvs) == "table" then return Stats.isShiny(mon.dvs) end
   return mon.shiny == true

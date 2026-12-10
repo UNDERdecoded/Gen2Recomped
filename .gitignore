@@ -30,6 +30,14 @@ mods/example_mew_starter/assets/
 # that into the committed tools/rom_manifest_*.json.
 tools/vendor/
 
+# Hack builds' rgblink symbol files are TOOL inputs (tools/prism_symbols.py,
+# tools/polished_symbols.py --sym <path>); their addresses are already baked
+# into tools/rom_manifest_{prism,polishedcrystal}.json and nothing at runtime
+# reads them, so they are not tracked.  tools/prism_symbols.json was an
+# orphaned intermediate of the same kind.
+/tools/*.sym
+/tools/prism_symbols.json
+
 # NOTE: data/generated_gen2_{gold,silver}/ are deliberately COMMITTED. They
 # are cart-free scaffolds -- ids, ordering and pret labels only, with text as
 # {GEN2_TEXT:bank:addr:label} refs -- and RomExtractorGen2 decodes the actual

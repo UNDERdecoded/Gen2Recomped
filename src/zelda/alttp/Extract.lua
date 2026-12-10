@@ -46,6 +46,7 @@ E.FILES = {
   mapsIdx = "data/generated/alttp_maps.lua",
   music   = "assets/generated/audio/m4a.bin",
   songs   = "data/generated/alttp_songs.lua",
+  snd     = "assets/generated/alttp/snd.bin",   -- r33: the ALttP driver's bank (AlttpSynth)
   rooms   = "assets/generated/alttp/rooms.bin",
   roomsIdx = "data/generated/alttp_rooms.lua",
 }
@@ -249,6 +250,8 @@ function E.readTables(rom)
   require("src.zelda.alttp.ExtractA26").extract(t, rom, R, check)   -- r26a: Dark World, gear, items (team A)
   t.d26 = require("src.zelda.alttp.Dungeons26").extract(rom, R, check)   -- r26b: the later palaces (team B)
   require("src.zelda.alttp.ExtractA27").extract(t, rom, R, check)   -- r27a: world, items, people, sound (team A)
+  t.rt35 = require("src.zelda.alttp.RomTables").extract(rom, R, check)   -- r35: the modules' small tables
+  t.strip36 = require("src.zelda.alttp.FrontRun").stripTable(rom, check)   -- r36: the item strip, from the cartridge's loader
   return t
 end
 
@@ -742,17 +745,14 @@ function E.readRooms(rom, tick)
   idx.map16 = {}
   -- round 17: + 0xDBA-0xDBD (the opened big door, Module09_0C_OpenBigDoor's
   -- last frame; the castle gate never redrew without them)
-  for _, m in ipairs({ 0x36, 0x101, 0x20F, 0x239, 0x72A, 0xDC6, 0xDC7, 0xDC8, 0xDCA, 0xDCC, 0x212, 0xDB4,
-                       0xDBA, 0xDBB, 0xDBC, 0xDBD,
-                       -- r21: the big rock piles and what a dash leaves of them
-                       -- (SmashRockPile_fromLift: kDoorAnimTiles[20..23] / [40..43])
-                       0x226, 0x227, 0x228, 0x229, 0xDCD, 0xDCE, 0xDCF, 0xDD0,
-                       0x918, 0x919, 0x91A, 0x91B,
-                       -- r25: the big rocks (Overworld_HandleLiftableTiles: light, heavy; BigRock.lua)
-                       0x36D, 0x36E, 0x374, 0x375, 0x23B, 0x23C, 0x23D, 0x23E }) do
+  -- r118: the ids from the cartridge's own lift / sword / shovel / hammer / pile
+  -- routines run at import, kDoorAnimTiles and kTileBelow (Tiles118.map16Ids)
+  local ids118, t118 = require("src.zelda.alttp.Tiles118").map16Ids(rom, R, check)
+  for _, m in ipairs(ids118 or {}) do
     idx.map16[m] = rom:bytesU16(R.map16 + m * 8, 4)
   end
-  check(idx.map16[0x36][1] == 0x6180, "map16 table")
+  local bush = t118 and next(t118.lift)
+  check(ids118 and #ids118 >= 30 and bush and idx.map16[bush][1] ~= idx.map16[t118.lift[bush]][1], "map16 table")
   idx.owSecrets = {}
   for i = 0, R.owSecretCount - 1 do
     local p = rom:ptr(R.owSecrets + i * 4)
@@ -899,6 +899,10 @@ function E.run(bytes, cache, progress, opts)
     local image, info = E.readMusic(rom)
     assert(cache:write(E.FILES.music, image))
     assert(cache:write(E.FILES.songs, S.encode(info)))
+    -- r33: the ALttP half's own sound bank (sound effects + songs)
+    local snd, err = require("src.zelda.alttp.AlttpSynth").image(rom)
+    check(snd, "ALttP sound bank: %s", tostring(err))
+    assert(cache:write(E.FILES.snd, snd))
   end)
   stage("fs", "Reading Four Swords", function(tick)
     require("src.zelda.alttp.FsExtract").run(rom, cache, tick)

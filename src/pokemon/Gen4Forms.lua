@@ -151,4 +151,11 @@ do
     return require('src.pokemon.Gen45FormData').definition(data, mon, plain)
   end
 end
+-- Polished Crystal's regional forms (variant base data; src/pokemon/Gen2PolishedForms.lua)
+do
+  local prior = Forms.definition
+  function Forms.definition(data, mon)
+    return require('src.pokemon.Gen2PolishedForms').definition(data, mon, prior)
+  end
+end
 return Forms

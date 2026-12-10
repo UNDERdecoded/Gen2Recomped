@@ -35,7 +35,7 @@ local ITEM_BOW, ITEM_GRIP_RING, ITEM_BOTTLE1, ITEM_KINSTONE, ITEM_BOMBS10, ITEM_
 local AKINDO_BOTTLE_SELL = 0x5A -- flags.h (global)
 local SFX_HIT, SFX_SEED, SFX_BOUNCE, SFX_86 = 0x1BB, 0x18D, 0x118, 0x86
 local FX_BUSH, FX_STARS = 3, 0x1C
-local DIRV = { [0] = { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } }
+local DIRV = require("src.zelda.tmc.RomTables").t("BusinessScrub.DIRV")
 
 local function tables(f)
   f._scrubT = f._scrubT or require("src.zelda.tmc.Ppu").table({ A = f.assets }, "scrubTables") or false
@@ -254,6 +254,7 @@ function S:talk(e)
   local f = self.field
   local o = e.offer
   e.interactType = 0
+  require("src.zelda.tmc.Fx137").detach(e) -- round 137: sub_08028F0C's EnemyDetachFX
   self:face(e)
   self:anim(e, 3)
   e.talked, e.timer, e.subtimer = true, 32, 0
@@ -329,7 +330,7 @@ function S:update(e)
     elseif e.anim.done then
       e.action, e.subAction, e.timer, e.subtimer = 4, 0, 30, 5
       self:anim(e, 0)
-      f:addFx(e.x, e.y - 12, 0x0F, FX_STARS)
+      require("src.zelda.tmc.Fx137").attach(self, e, FX_STARS, 12, 0) -- round 137: EnemyCreateFX + z -12 (kept until EnemyDetachFX; was a one-shot)
       if e.flag ~= 0 then f:setFlag("local", e.flag, true) end
       e.talkable = true
     end
@@ -338,7 +339,7 @@ function S:update(e)
     e.timer = e.timer - 1
     if e.timer <= 0 then
       e.timer = 48
-      if e.subtimer > 0 then e.subtimer = e.subtimer - 1
+      if e.subtimer > 0 then e.subtimer = e.subtimer - 1; if e.subtimer == 0 then require("src.zelda.tmc.Fx137").detach(e) end -- round 137: Action4's EnemyDetachFX
       elseif self:face(e) or e.talked then e.talked = nil; self:anim(e, 0) end
     end
     e.anim:update(1)

@@ -121,6 +121,10 @@ function Game:startGame(save)
   save.flags.global = save.flags.global or {}
   save.items = save.items or {}
   save.stats = save.stats or Game.newSave().stats
+  pcall(require("src.zelda.tmc.SaveRepair103").run, self, save) -- round 103: bug98's early swords / $2D, once per save
+  pcall(require("src.zelda.tmc.SaveRepair106").run, self, save) -- round 106: the DHC bell timer's wiped flags / running timer
+  pcall(require("src.zelda.tmc.SaveRepair115").run, self, save) -- round 115: START for files that left Link's house before HOUSE_DOOR_INT
+  pcall(require("src.zelda.tmc.Load122").run, self, save) -- round 122: GameTask_Transition's ResetTmpFlags; CONTINUE kept during the ending
   self.saveData = save
   self.state = "field"
   self.field = Field.new(self, save)
@@ -238,17 +242,27 @@ end
 -- game pixels (240x160 = the cartridge picture); a bigger / smaller field
 -- is drawn by draw() into its own canvas, then drawOverlay() draws the
 -- HUD, text and fades into the normal 240x160 canvas at the normal scale
-function Game:viewSize()
+-- widescreen (ZeldaWide.lua, View.lua): `wide` is the field width the
+-- window wants; the third value tells the runtime the field spans it
+Game.wideScreen = true
+function Game:viewSize(scale, wide)
   local z = 1
-  if self.state == "field" and self.field then z = require("src.zelda.tmc.View").factor(self) end
-  self._zoomed = z ~= 1
+  local V = require("src.zelda.tmc.View")
+  if self.state == "field" and self.field then z = V.factor(self) end
+  wide = math.floor(tonumber(wide) or 240)
+  if wide <= 240 or not (self.state == "field" and self.field and V.wideOk(self.field)) then wide = 240 end
+  self._wideW = wide > 240 and wide or nil
+  self._zoomed = z ~= 1 or self._wideW ~= nil
   self.windowHook = true
-  if z == 1 then return 240, 160 end
-  return math.floor(240 / z + 0.5), math.floor(160 / z + 0.5)
+  if not self._zoomed then return 240, 160 end
+  return math.floor(wide / z + 0.5), math.floor(160 / z + 0.5), self._wideW
 end
 
 function Game:drawOverlay()
-  if self.state == "field" and self.field then self.field:draw(self.font, "overlay") end
+  if self.state == "field" and self.field then
+    local O = require("src.zelda.tmc.Options102") -- round 102: the brightness over the HUD layer too
+    O.withBrightness(O.currentBrightness(self), self.field.draw, self.field, self.font, "overlay")
+  end
 end
 
 -- round 14: the runtime's menu rows for this game (options it keeps)
@@ -271,6 +285,15 @@ function Game:wheelmoved(_, dy)
 end
 
 function Game:draw()
+  -- round 102: gSaveHeader->brightness (Options102.lua) over the picture
+  local O = require("src.zelda.tmc.Options102")
+  local lvl = O.currentBrightness(self)
+  if lvl ~= 1 and not self._bright102 then
+    self._bright102 = true
+    O.withBrightness(lvl, self.draw, self)
+    self._bright102 = nil
+    return
+  end
   if self.state == "title" and self.title then self.title:draw()
   elseif self.state == "fileselect" and self.files then self.files:draw()
   elseif self.state == "title" then self:drawTitle()
@@ -283,10 +306,8 @@ end
 -- ---------------------------------------------------------------------------
 function Game:save()
   if not self.saveData then return nil end
-  if self.field then
-    local p, st = self.field.player, self.saveData.status
-    st.x, st.y, st.facing = math.floor(p.x), math.floor(p.y), p.animationState
-  end
+  -- round 38: the status is gSave.saved_status (Field:enterRoom keeps it),
+  -- not Link's current place: the cartridge never saves that
   return self.saveData
 end
 

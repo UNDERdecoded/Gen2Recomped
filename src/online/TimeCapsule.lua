@@ -165,7 +165,7 @@ function TimeCapsule.convert(data, packed, fromGen, toGen)
       end
     end
     out.catchRate = def and tonumber(def.catchRate) or nil
-    out.happiness = require("src.pokemon.Evolution").BASE_HAPPINESS
+    out.happiness = require("src.pokemon.Gen2Happiness126").traded(data) or require("src.pokemon.Evolution").BASE_HAPPINESS -- r126
   end
   return out
 end

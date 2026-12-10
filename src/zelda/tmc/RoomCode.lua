@@ -92,6 +92,7 @@ local MHOUSE04_DANRO, MHOUSE06_DANRO, MACHI_07_BELL, ROCS_CAPE = 132, 133, 0xD0,
 local function hyruleTown(f)
   local g = function(i) return f:flag("global", i) end
   if (f.save.progress or 1) == 1 then return end
+  require("src.zelda.tmc.WorldEvent111").houseTiles(f, 0xDB4) -- round 111: sub_08018C58($DB4) (the cucco pen's fence, TILE_TYPE_608 .. 613)
   if not f:flag("bank", MHOUSE04_DANRO, FLAG_BANK_2) then f:loadEntityList(0x080EEB6C) end
   if not f:flag("bank", MHOUSE06_DANRO, FLAG_BANK_2) then f:loadEntityList(0x080EEB8C) end
   if f:inventory(KINSTONE_BAG) == 0 and g(LV1_CLEAR) then f:loadEntityList(0x080EE88C) end
@@ -121,7 +122,7 @@ local function hyruleTown(f)
 end
 -- round 15: sub_StateChange_HyruleTown_0 also sets TILE_TYPE_374 at
 -- (43, 25) on the bottom layer (USA builds); the festival room has no such line
-reg(0x02, 0x00, function(f) hyruleTown(f); stt(f, 374, 43, 25, 1) end)
+reg(0x02, 0x00, function(f) hyruleTown(f); f:objects():setTileType(1, 43, 25, 374) end) -- round 114: `stt` is a local defined further down (nil here): the USA SetTileType never ran
 reg(0x15, 0x00, hyruleTown)
 
 -- round 9: sub_StateChange_CastleGarden_Main (src/roomInit.c).  The

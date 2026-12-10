@@ -38,13 +38,14 @@ end
 -- DisplayChooseQuantityMenu) capped at the stack count.  Key items and
 -- HMs always move one, with no prompt (IsKeyItem in players_pc.asm).
 -- cb(qty) runs only on confirm.
-local function askQuantity(game, list, count, id, cb)
+local function askQuantity(game, list, count, id, cb, role)
   local def = game.data.items[id]
   if (def and def.keyItem) or id:find("^HM_") then
     cb(1)
     return
   end
-  list.footer = "How many?"
+  -- r129: Gen 2's own "How many do you want to ...?" (src/ui/Gen2RomLines129.lua)
+  list.footer = (role and require("src.ui.Gen2RomLines129").pc(game, role)) or "How many?"
   local QuantityBox = require("src.ui.QuantityBox")
   game.stack:push(QuantityBox.new(game, {
     max = count,
@@ -78,15 +79,17 @@ local function withdraw(game)
       askQuantity(game, list, pc[item.value] or 1, item.value, function(qty)
         local Bag = require("src.inventory.Bag")
         if not Bag.add(game.save, item.value, qty, game.data) then
-          list.footer = Strings("You can't carry\nany more items.")
+          list.footer = require("src.ui.Gen2RomLines129").pc(game, "noRoomWithdraw")
+            or Strings("You can't carry\nany more items.")
           return
         end
         pc[item.value] = pc[item.value] - qty
         if pc[item.value] <= 0 then pc[item.value] = nil end
         refreshRow(list, pc, item.value)
         Sound.play(game.data, "Withdraw_Deposit")
-        list.footer = Strings("Withdrew\n%s.", itemName(game, item.value))
-      end)
+        list.footer = require("src.ui.Gen2RomLines129").pc(game, "withdrew", itemName(game, item.value), qty)
+          or Strings("Withdrew\n%s.", itemName(game, item.value))
+      end, "withdrawAsk")
     end,
   }))
 end
@@ -115,15 +118,17 @@ local function deposit(game)
     onChoose = function(item, list)
       askQuantity(game, list, inv[item.value] or 1, item.value, function(qty)
         if pcFull(game, pc, item.value) then
-          list.footer = Strings("No room left to\nstore items.")
+          list.footer = require("src.ui.Gen2RomLines129").pc(game, "noRoomDeposit")
+            or Strings("No room left to\nstore items.")
           return
         end
         require("src.inventory.Bag").remove(game.save, item.value, qty)
         pc[item.value] = (pc[item.value] or 0) + qty
         refreshRow(list, inv, item.value)
         Sound.play(game.data, "Withdraw_Deposit")
-        list.footer = Strings("%s was\nstored via PC.", itemName(game, item.value))
-      end)
+        list.footer = require("src.ui.Gen2RomLines129").pc(game, "deposited", itemName(game, item.value), qty)
+          or Strings("%s was\nstored via PC.", itemName(game, item.value))
+      end, "depositAsk")
     end,
   }))
 end

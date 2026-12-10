@@ -37,7 +37,8 @@ M.SPEED = 16           -- link_speed_setting while running (kSpeedMod[16] = 64)
 M.REBOUND = 24         -- kDashTab6X/Y, 1/16 px a frame
 M.REBOUND_FRAMES = 24  -- link_incapacitated_timer
 -- kPlayerActionBoxRun_X/Y by facing >> 1 (up, down, left, right)
-M.RUN_BOX = { [0] = { 0, -8 }, [1] = { 0, 16 }, [2] = { -8, 8 }, [3] = { 8, 8 } }
+-- (r35: kPlayerActionBoxRun_XLo / YLo read from the ROM at import)
+M.RUN_BOX = require("src.zelda.alttp.RomTables").get("dash.runBox")
 local DIR = { [0] = { 0, -1 }, [2] = { 0, 1 }, [4] = { -1, 0 }, [6] = { 1, 0 } }
 local KEY = { [0] = "up", [2] = "down", [4] = "left", [6] = "right" }
 
@@ -222,7 +223,9 @@ function M.rockPile(game, x, y)
   -- the secret at the top left (owTileChange reveals it: lastSecret)
   local s0 = game.secretsFound or 0
   game:owTileChange(ux, uy, { [0x226] = 0xDCD })
-  local hole = (game.secretsFound or 0) > s0 and game.lastSecret == 0xFF
+  -- r105: the secret 0x84 is the cave stairs a pile hides (the Bonk Fairies' piles: their entrance tile is the
+  -- opened pile's 0x919): Overworld_RevealSecret gives no tile below for it, the pile opens as for a hole
+  local hole = game.lastSecret == 0xFF and ((game.secretsFound or 0) > s0 or M.pileSecret(game, ux, uy) == 0x84)
   local base = hole and 0x918 or 0xDCD
   for k = 0, 3 do
     if hole or k > 0 then
@@ -233,6 +236,19 @@ function M.rockPile(game, x, y)
   return true
 end
 M.TREMOR = 17
+-- r105: the overworld secret's type at the 16 x 16 tile at world (x, y), or nil
+function M.pileSecret(game, x, y)
+  local O = require("src.zelda.alttp.Overworld")
+  local screen = O.screenAt(game.link.world, x, y)
+  if not (screen and game.ow) then return nil end
+  local area = game.ow:area(screen)
+  local pos = math.floor((y - area.y) / 16) * 128 + math.floor((x - area.x) / 16) * 2
+  local idx = game.data.roomIdx
+  for _, sc in ipairs(idx and idx.owSecrets and idx.owSecrets[area.parent + 1] or {}) do
+    if sc.pos == pos then return sc.type end
+  end
+  return nil
+end
 
 function M.cancel(game)
   if game.dash then game.dash = nil; game.link.speedSetting = 0 end

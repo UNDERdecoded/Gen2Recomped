@@ -139,6 +139,7 @@ function Kinstone:applyWorldEvents()
           f:objects():setTileType(1, tx - 1, ty, TILE_TYPE_140)
           f:objects():setTileType(1, tx, ty, TILE_TYPE_142)
         end
+      elseif t == 11 and fused then require("src.zelda.tmc.Objects37").lilyEvent(f, we) -- round 37: lily pads on gLilypadRails
       elseif t == 24 and fused then f:loadEntityList(0x080FEE18)
       elseif t == 15 then
         local l = f:entityListAt(fused and 0x080FEE58 or 0x080FEE48)
@@ -147,6 +148,7 @@ function Kinstone:applyWorldEvents()
         f:setFlag("bank", 0x79, true, 0x100) -- SOUGEN_05_BOMB_00 (round 9: USA id)
         f:loadEntityList(0x080FEE38)
       end
+      require("src.zelda.tmc.Fusion33").apply(f, ev.worldEvent, we, fused) -- round 33: chests (type 2), types 4 / 5 / 6 / 7 ($80) tiles
     end
   end
 end
@@ -159,15 +161,28 @@ function Kinstone:fusedList()
 end
 
 -- ---------------------------------------------------------------------------
--- UI: L opens it.  Next to a fuser NPC, the NPC's script gets the FUSE
--- interaction (INTERACTION_FUSE); next to a friend online, the fuse
--- handshake starts; otherwise the bag is shown.
+-- UI: L.  Next to a fuser NPC, the NPC's script gets the FUSE interaction
+-- (INTERACTION_FUSE); next to a friend online, the fuse handshake starts.
+-- Round 102: nothing else -- on the cartridge (playerUtils.c sub_080782C0)
+-- L acts only when the interactable in front offers a fusion (its
+-- kinstoneId 1-100, which GetFusionToOffer leaves at KINSTONE_NONE without
+-- the Kinstone Bag): with no pieces Ezlo says so (TEXT_EZLO $65), else the
+-- fusion window opens with the fuser's half. There is no bag window on L
+-- (the round-5 browse window was ours); the bag is the pause menu's
+-- KINSTONE screen.
 -- ---------------------------------------------------------------------------
+Kinstone.ITEM_BAG = 0x67
+
 function Kinstone:openFuse()
   local f = self.field
   local p = f.player
-  -- a friend in front of us?
+  -- a friend in front of us? (OURS, online; round 102: with the bag, as a fuser NPC needs it)
   local friend = f.game.net and f.game.net:friendInFront(p)
+  if friend and f.inventory and f:inventory(Kinstone.ITEM_BAG) == 0 then friend = nil end
+  if friend and #self:pieces() == 0 then
+    f:message(require("src.zelda.tmc.Fusers").TEXT_NO_PIECES, nil, nil, "ezlo")
+    return
+  end
   if friend then
     self.active = true
     self.ui = { mode = "offer", cursor = 1, friend = friend }
@@ -189,18 +204,14 @@ function Kinstone:openFuse()
   local fx, fy = p:frontPoint(10)
   local best, bestD
   for _, e in ipairs(f.entities) do
-    if e.talkable and not e.hidden and not e.deleted then
+    if e.talkable and (not e.hidden or e.interactBox or e.fuser) and not e.deleted then -- round 75: a fuser with its sprite off (the Mysterious Clouds: DoPostScriptAction 8) still fuses; the interactable list ignores draw
       local d = math.abs(e.x - fx) + math.abs(e.y - fy)
+      if e.interactBox and e.fuser and require("src.zelda.tmc.Hitboxes").interactHit(f, p, e) then d = 0 end -- round 75: SetInteractableObjectCollision's box (the Mysterious Clouds: NPC4E_ChangeInteractableHitbox)
       if d < 18 and (not bestD or d < bestD) then best, bestD = e, d end
     end
   end
   if best and require("src.zelda.tmc.Fusers").tryFuse(f, best) then return end
-  self.active = true
-  self.ui = { mode = "bag", cursor = 1 }
-  -- round 5: the fusion window with nothing on offer (browse the bag)
-  if self:useWindow() then
-    self.window = require("src.zelda.tmc.KinstoneMenu").new(f, { onDone = function() self:close() end })
-  end
+  -- round 102: no fuser offering a fusion in front: L does nothing
 end
 
 -- the window needs the real field (assets, inventory) and LÖVE; headless

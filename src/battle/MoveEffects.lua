@@ -93,13 +93,15 @@ MoveEffects.changeStage = changeStage
 
 local function statUp(stat, delta)
   return function(battle, user, target)
-    return changeStage(battle, user, stat, delta, false)
+    -- (round 134) through the module field, so a cartridge's own stat rule
+    -- (Prism's Simple / Contrary / Competitive) can wrap it
+    return MoveEffects.changeStage(battle, user, stat, delta, false)
   end
 end
 
 local function statDown(stat, delta)
   return function(battle, user, target)
-    return changeStage(battle, target, stat, -delta, true)
+    return MoveEffects.changeStage(battle, target, stat, -delta, true)
   end
 end
 
@@ -154,6 +156,11 @@ end
 -- The order is the cartridge's: the doubling first, the refusal after, so a
 -- SHIELD DUST still refuses a doubled roll.
 local function sideChance(move, fallback, user, target)
+  -- POLISHED CRYSTAL's SHEER FORCE refuses the secondary effect of a move it
+  -- boosts (CheckSheerForceNegation; src/battle/Gen2PolishedAbilities116)
+  if user and require("src.battle.Gen2PolishedAbilities116").negatesSecondary(user, move) then
+    return 0
+  end
   local own = move and tonumber(move.effectChance)
   local base = (own and own > 0) and own or fallback
   if user or target then
@@ -191,7 +198,13 @@ local function statDownSide(stat)
     end
     -- StatModifierDownEffect's side-effect branch never runs MoveHitTest,
     -- so the drop pierces MIST (only primary stat-lowering moves check it)
-    return changeStage(battle, target, stat, -1, false)
+    -- (round 135: through the module field, marked as the foe's doing, so
+    -- Prism's Simple / Contrary / Competitive see it -- Gen2PrismAbilities135)
+    MoveEffects.foeCaused135 = true
+    local okSD, outSD = pcall(MoveEffects.changeStage, battle, target, stat, -1, false)
+    MoveEffects.foeCaused135 = nil
+    if not okSD then error(outSD, 0) end
+    return outSD
   end
 end
 
@@ -645,6 +658,8 @@ MoveEffects.full = {
       -- removed): overkill and substitute hits recoil at full strength
       local recoil = math.max(1, math.floor(ctx.rawDamage
                                             / (ctx.moveInst.struggle and 2 or 4)))
+      -- round 131: Gen 2 by its own BattleCommand_Recoil (src/battle/Gen2HackEffects131.lua)
+      recoil = require("src.battle.Gen2HackEffects131").recoil(ctx, recoil)
       ctx.say(Strings("%s's\nhit with recoil!", displayName(ctx.user)))
       ctx.battle:applyDamage(ctx.user, recoil)
     end,
@@ -1034,10 +1049,20 @@ MoveEffects.full.FRUSTRATION_EFFECT = {
     return math.max(1, math.floor((255 - happy) * 2 / 5))
   end),
 }
+local crystalHiddenPower = variablePower(function(ctx)
+  return hiddenPowerPower(ctx.user.mon)
+end)
 MoveEffects.full.HIDDEN_POWER_EFFECT = {
-  chooseDamage = variablePower(function(ctx)
-    return hiddenPowerPower(ctx.user.mon)
-  end),
+  chooseDamage = function(ctx)
+    -- POLISHED CRYSTAL: SetHiddenPowerType picks the type from the six DVs
+    -- and the move keeps its own power (src/battle/Gen2PolishedBattle)
+    local pc = require("src.battle.Gen2PolishedBattle")
+      .hiddenPowerMove(ctx.battle, ctx.user, ctx.move)
+    if pc then
+      return ctx.battle:computeDamage(ctx.user, ctx.target, pc, { rng = ctx.battle.rng })
+    end
+    return crystalHiddenPower(ctx)
+  end,
 }
 -- ------------------------------------------- Sinnoh's dynamic power
 --
@@ -1154,7 +1179,9 @@ MoveEffects.full.MAGNITUDE_EFFECT = {
         break
       end
     end
-    ctx.say(Strings("Magnitude %d!", magnitude))
+    -- r129: the cartridge's MagnitudeText (src/ui/Gen2RomLines129.lua)
+    ctx.say(require("src.ui.Gen2RomLines129").magnitude(ctx.battle, magnitude)
+            or Strings("Magnitude %d!", magnitude))
     return ctx.battle:computeDamage(ctx.user, ctx.target,
       withPower(ctx.move, power), { rng = ctx.battle.rng })
   end,

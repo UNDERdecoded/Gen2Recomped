@@ -235,7 +235,8 @@ local function toLink(a, lk)
   local dx = wrap8(lk.x - a.x)
   local dy = wrap8(lk.y + 8 + (a.z or 0) - a.y)
   local d
-  if math.abs(dx) >= math.abs(dy) then d = (dx < 0) and 1 or 0 else d = ((dy < 0) and 1 or 0) + 2 end
+  -- r98: the side from the 16-bit difference, the magnitudes from the low bytes (GBA 0x080C2FA8, see Palace.faceLink)
+  if math.abs(dx) >= math.abs(dy) then d = ((lk.x - a.x) < 0) and 1 or 0 else d = (((lk.y + 8 + (a.z or 0) - a.y) < 0) and 1 or 0) + 2 end
   return d, dx, dy
 end
 M.toLink = toLink
@@ -288,7 +289,7 @@ function M.prep(self, a)
     a.untouchable, a.noTouch = true, true
   elseif t >= 0x5D and t <= 0x60 then
     -- SpritePrep_Roller_*
-    local D0 = ({ [0x5D] = 2, [0x5E] = 3, [0x5F] = 0, [0x60] = 1 })[t]
+    local D0 = require("src.zelda.alttp.Tags119").rollerD(self.game.data, t) or 0   -- r119: the preps' `movs r2, #d` read at import
     if t == 0x5D or t == 0x5E then a.ai = rshift(band(a.y, 16), 4)
     else a.ai = rshift(band(bit.bnot(a.x), 16), 4) end
     if a.ai ~= 0 and cb then a.hitIdx = band(cb.flags4[t + 1] or 0, 0x1F) + 1 end
@@ -661,7 +662,7 @@ local function statue(self, a, lk)
        and lk.facing == tb.stDir[j + 1] and not game.dash then
       a.A = 1
       game.t27near = a
-      local grab = held(game, M.A_KEY)
+      local grab = held(game, game.actionKey and game:actionKey() or M.A_KEY)
       game.statueGrab = grab and a or nil
       local dirKey = ({ [1] = "right", [2] = "left", [4] = "down", [8] = "up" })[tb.stJoy[j + 1]]
       if not grab or not held(game, dirKey) or not lk.moving then return end
@@ -688,7 +689,7 @@ local function pullSwitch(self, a, lk)
     game.dashStop = true
     local y = band(lk.y - a.y, 0xFF)
     if not sign8(band(y - 2, 0xFF)) then
-      if held(game, M.A_KEY) and not held(game, "left") and not held(game, "right") then
+      if held(game, game.actionKey and game:actionKey() or M.A_KEY) and not held(game, "left") and not held(game, "right") then
         if held(game, "down") and a.pullG == 0 then a.pullG, a.delay = 1, 12 end
       end
       lk.y = a.y + 9

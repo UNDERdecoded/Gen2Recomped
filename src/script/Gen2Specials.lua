@@ -215,11 +215,34 @@ end
 
 -- BeastsCheck: Raikou, Entei AND Suicune, all three, same ownership rule.
 -- (Eusine in Celadon.)
+--
+-- ROUND 122: which species (BeastsCheck's three `ld a, species` loads) or,
+-- on Polished, which caught bits (the EngineFlags rows on the byte the
+-- special reads) come from the import -- field.gen2RomTables.monChecks122
+-- (src/import/Gen2Parity122.lua).  With no import the answer is "no".
+local function monCheck(ctx, key)
+  local t = require("src.import.Gen2RomTables").get(ctx.game, "monChecks122")
+  local rule = t and t[key]
+  if not rule then
+    Logger.warn("g2 %s check: no imported rule (re-import the ROM)", key)
+    return answer(ctx, 0)
+  end
+  if rule.species then
+    for _, n in ipairs(rule.species) do
+      if not ownsAnywhere(ctx, speciesKey(n)) then return answer(ctx, 0) end
+    end
+    return answer(ctx, 1)
+  end
+  local Flags = require("src.script.Gen2Flags")
+  for _, idx in ipairs(rule.engineFlags or {}) do
+    Commands.check_flag(ctx, Flags.scriptFlag(idx))
+    if not ctx.lastCheck then return answer(ctx, 0) end
+  end
+  return answer(ctx, 1)
+end
+
 function Commands.g2_beasts_check(ctx)
-  local all = ownsAnywhere(ctx, "SPECIES_243")
-    and ownsAnywhere(ctx, "SPECIES_244")
-    and ownsAnywhere(ctx, "SPECIES_245")
-  answer(ctx, all and 1 or 0)
+  return monCheck(ctx, "beasts")
 end
 
 -- ...AND ITS TWO SIBLINGS, which Polished Crystal adds beside it.
@@ -240,17 +263,16 @@ end
 -- Answered the same way g2_beasts_check answers: by ownership of the species
 -- themselves, which is the question the bitfield exists to record and the one
 -- this port can actually see.
+--
+-- ROUND 122: Polished's own question is the caught BITS, which its scripts
+-- set with `setflag` once the mon is caught -- read as those EngineFlags rows
+-- (monCheck above), not as ownership of hand-listed species.
 function Commands.g2_birds_check(ctx)
-  local all = ownsAnywhere(ctx, "SPECIES_144")   -- Articuno
-    and ownsAnywhere(ctx, "SPECIES_145")         -- Zapdos
-    and ownsAnywhere(ctx, "SPECIES_146")         -- Moltres
-  answer(ctx, all and 1 or 0)
+  return monCheck(ctx, "birds")
 end
 
 function Commands.g2_duo_check(ctx)
-  local both = ownsAnywhere(ctx, "SPECIES_249")  -- Lugia
-    and ownsAnywhere(ctx, "SPECIES_250")         -- Ho-Oh
-  answer(ctx, both and 1 or 0)
+  return monCheck(ctx, "duo")
 end
 
 -- CheckBattleCaughtResult (12:$44B1): `ld a,[wBattleResult] / and $40 / rlca /
@@ -426,18 +448,22 @@ end
 -- matters because the script gives the mon first and calls this after.
 -- ---------------------------------------------------------------------------
 
-local DRATINI_MOVESETS = {
-  [0] = { "WRAP", "THUNDER_WAVE", "TWISTER", "EXTREMESPEED" },
-  [1] = { "WRAP", "THUNDER_WAVE", "TWISTER", "DRAGON_RAGE" },
-}
+-- The movesets and the species are read off the player's ROM at import
+-- (src/import/Gen2CrystalSpecials -> field.gen2CrystalSpecials.dratini).
+local function crystalSpecials(ctx)
+  local f = ctx.game and ctx.game.data and ctx.game.data.field
+  return f and f.gen2CrystalSpecials or nil
+end
 
 function Commands.g2_give_dratini(ctx)
-  local set = DRATINI_MOVESETS[ctx.g2Var or 0]
+  local cs = crystalSpecials(ctx)
+  local d = cs and cs.dratini
+  local set = d and d.sets and d.sets[ctx.g2Var or 0]
   if not set then return end
   local moves = ctx.game.data.moves or {}
   for index = #(ctx.save.party or {}), 1, -1 do
     local mon = ctx.save.party[index]
-    if mon and speciesNumber(mon) == 147 then -- DRATINI
+    if mon and speciesNumber(mon) == d.species then
       mon.moves = {}
       for _, id in ipairs(set) do
         local def = moves[id]
@@ -465,11 +491,14 @@ end
 -- never prints, and the record the player is chasing is the cartridge's.
 -- ---------------------------------------------------------------------------
 
-local MAGIKARP_LENGTHS = {
-  { 110, 1 }, { 310, 2 }, { 710, 4 }, { 2710, 20 }, { 7710, 50 },
-  { 17710, 100 }, { 32710, 150 }, { 47710, 150 }, { 57710, 100 },
-  { 62710, 50 }, { 64710, 20 }, { 65210, 5 }, { 65410, 2 }, { 65510, 1 },
-}
+-- MagikarpLengths (`dw threshold, db divisor`), the loop's first index and
+-- which .BCLessThanDE the cartridge has come off the ROM (round 117:
+-- Gen2RomTables -> field.gen2RomTables.magikarp).  Polished Crystal's
+-- comparison is `cp d / ret c / ld a, c / cp e`: a high byte that is NOT
+-- smaller still loses to a smaller low byte.
+local function magikarpTable(game)
+  return require("src.import.Gen2RomTables").get(game, "magikarp")
+end
 
 local function rotateRight(byte, count)
   byte = math.floor(byte or 0) % 256
@@ -479,7 +508,9 @@ local function rotateRight(byte, count)
   return byte
 end
 
-local function magikarpLength(mon, otId)
+local function magikarpLength(mon, otId, tbl)
+  local rows = tbl and tbl.rows
+  if not (rows and rows[1]) then return nil end
   local dvs = mon.dvs or {}
   local dv0 = (dvs.attack or 0) * 16 + (dvs.defense or 0)
   local dv1 = (dvs.speed or 0) * 16 + (dvs.special or 0)
@@ -493,18 +524,21 @@ local function magikarpLength(mon, otId)
   if b == 0 and c < 10 then
     mm = bc + 190
   else
-    local index = 2
-    for _, row in ipairs(MAGIKARP_LENGTHS) do
+    local index = tbl.start or 2
+    for _, row in ipairs(rows) do
       local threshold, divisor = row[1], row[2]
-      -- the bug: only the high bytes are compared
-      if b < math.floor(threshold / 256) then
+      -- the bug: only the high bytes are compared (Polished: then the low)
+      local hi, lo = math.floor(threshold / 256), threshold % 256
+      local less = b < hi
+      if not less and tbl.less == "low" then less = c < lo end
+      if less then
         mm = 100 * index + math.floor((bc - threshold) % 65536 / divisor)
         break
       end
       index = index + 1
     end
     if not mm then
-      mm = (bc - MAGIKARP_LENGTHS[#MAGIKARP_LENGTHS][1]) % 65536 + 1600
+      mm = (bc - rows[#rows][1]) % 65536 + 100 * index
     end
   end
   -- mm -> inches -> feet + inches, by the ROM's own repeated subtraction
@@ -527,11 +561,14 @@ function Commands.g2_magikarp_length(ctx)
   if not picked then return answer(ctx, 1) end
   if speciesNumber(picked) ~= 129 then return answer(ctx, 0) end
   local feet, inches = magikarpLength(picked,
-    picked.otId or (ctx.save.player and ctx.save.player.id) or 0)
+    picked.otId or (ctx.save.player and ctx.save.player.id) or 0,
+    magikarpTable(ctx.game))
+  -- no MagikarpLengths on this cartridge: nothing to measure against
+  if not feet then return answer(ctx, 2) end
   local shown = lengthText(feet, inches)
+  -- the line itself is the ROM's (the label); the fallback only says the size
   sayRam(ctx, "CheckMagikarpLength.MagikarpGuruMeasureText",
-      Strings("Let me measure\nthat MAGIKARP.\f…Hm, it measures\n%s.", shown),
-      { shown })
+      Strings("%s", shown), { shown })
   local record = magikarpRecord(ctx.save)
   if feet * 12 + inches <= record.feet * 12 + record.inches then
     return answer(ctx, 2)
@@ -546,8 +583,7 @@ function Commands.g2_magikarp_sign(ctx)
   local record = magikarpRecord(ctx.save)
   local shown = lengthText(record.feet, record.inches)
   sayRam(ctx, "MagikarpHouseSign.KarpGuruRecordText",
-      Strings("CURRENT RECORD\f%s caught by\n%s", shown,
-              record.ot ~= "" and record.ot or "-"),
+      Strings("%s\n%s", shown, record.ot ~= "" and record.ot or "-"),
       { shown, record.ot ~= "" and record.ot or "-" })
 end
 
@@ -565,14 +601,14 @@ end
 -- a day, the prize list and its costs -- is real.
 -- ---------------------------------------------------------------------------
 
-local BUENA_PRIZES = {
-  -- BuenaPrizes (data/events/buena_prizes.asm): item, cost in points
-  { item = "ITEM_105", cost = 1 },  -- ULTRA_BALL
-  { item = "ITEM_053", cost = 2 },  -- FULL_RESTORE
-  { item = "ITEM_073", cost = 3 },  -- NUGGET
-  { item = "ITEM_051", cost = 4 },  -- RARE_CANDY
-  { item = "ITEM_045", cost = 5 },  -- PROTEIN
-}
+-- BuenaPrizeItems through Buena_PrizeMenu's own list (item, cost in
+-- points), read off the player's ROM at import (src/import/
+-- Gen2CrystalSpecials -> field.gen2CrystalSpecials.buena).
+local function buenaPrizes(ctx)
+  local f = ctx.game and ctx.game.data and ctx.game.data.field
+  local cs = f and f.gen2CrystalSpecials
+  return cs and cs.buena or {}
+end
 
 -- wBlueCardBalance.  The script awards the point itself -- RadioTower2F does
 -- `readvar VAR_BLUECARDBALANCE / addval 1 / writevar` -- so this reads the
@@ -597,10 +633,10 @@ function Commands.g2_buena_prize(ctx)
   local save = ctx.save
   local points = blueCard(save)
   say(ctx, "BuenaPrize.BuenaAskWhichPrizeText",
-      Strings("Which prize would\nyou like?"))
+      Strings("Which prize?"))
   local game = ctx.game
   local rows = {}
-  for _, prize in ipairs(BUENA_PRIZES) do
+  for _, prize in ipairs(buenaPrizes(ctx)) do
     local def = (game.data.items or {})[prize.item]
     if def then
       rows[#rows + 1] = { label = def.name or prize.item,
@@ -611,18 +647,18 @@ function Commands.g2_buena_prize(ctx)
   local pick = menuPick(ctx, rows, { tx = 8, ty = 0, tw = 12 })
   if not pick then
     return say(ctx, "BuenaPrize.BuenaComeAgainText",
-               Strings("Oh. Please come\nback again!"))
+               Strings("Cancelled."))
   end
   if points < pick.cost then
     return say(ctx, "BuenaPrize.BuenaNotEnoughPointsText",
-               Strings("You don't have\nenough points.\f"))
+               Strings("Not enough points.\f"))
   end
   if not require("src.inventory.Bag").add(save, pick.item, 1, game.data) then
     return say(ctx, "BuenaPrize.BuenaNoRoomText",
-               Strings("You have no room\nfor it.\f"))
+               Strings("No room.\f"))
   end
   save.g2BlueCard = points - pick.cost
-  say(ctx, "BuenaPrize.BuenaHereYouGoText", Strings("Here you go!\f"))
+  say(ctx, "BuenaPrize.BuenaHereYouGoText", Strings("Received.\f"))
 end
 
 -- ---------------------------------------------------------------------------
@@ -639,21 +675,19 @@ end
 -- ---------------------------------------------------------------------------
 
 function Commands.g2_poke_seer(ctx)
-  say(ctx, "PokeSeer.SeerIntroText",
-      Strings("I can tell you\nwhere a #MON\nwas caught.\fShall I take a\nlook?"))
+  -- (round 122) the lines are the ROM's (PokeSeer.*Text); the literals are
+  -- generic stand-ins for a dataset without them, not the cartridge's words
+  say(ctx, "PokeSeer.SeerIntroText", Strings("Let me see a\n#MON."))
   local picked = pickMon(ctx)
   if not picked then
-    return say(ctx, "PokeSeer.SeerCancelText",
-               Strings("Come see me\nanytime."))
+    return say(ctx, "PokeSeer.SeerCancelText", Strings("Goodbye."))
   end
   local Party = require("src.pokemon.Party")
   ctx.game.stringBuffer = monName(ctx, picked)
   if Party.isEgg(picked) then
-    return say(ctx, "PokeSeer.SeerEggText",
-               Strings("An EGG? I can't\ntell a thing about\nit."))
+    return say(ctx, "PokeSeer.SeerEggText", Strings("That is an EGG."))
   end
-  say(ctx, "PokeSeer.SeerCantTellText",
-      Strings("Hm… I can't tell\nanything about\nthis #MON."))
+  say(ctx, "PokeSeer.SeerCantTellText", Strings("No record found."))
 end
 
 -- ---------------------------------------------------------------------------
@@ -771,6 +805,14 @@ local function teachMove(ctx, mon, id)
   local game, runner = ctx.game, ctx.runner
   local def = (game.data.moves or {})[id]
   if not def then return false end
+  -- (round 116: the free-slot half was described here but never done --
+  -- MoveLearnMenu always asks which move to forget)
+  mon.moves = mon.moves or {}
+  if #mon.moves < 4 then
+    table.insert(mon.moves, { id = id, pp = def.pp or 0, ppUps = 0 })
+    say(ctx, nil, Strings("%s: new move\n%s.", monName(ctx, mon), def.name or id))
+    return true
+  end
   local learned = false
   require("src.ui.Screens").push(game, "MoveLearnMenu", mon, id, function(ok)
     learned = ok and true or false
@@ -784,11 +826,14 @@ end
 -- MOVETUTOR_FLAMETHROWER / _THUNDERBOLT / _ICE_BEAM (1/2/3) and leaves as
 -- FALSE when the move was taught, or -1 ($FF) when the player backed out --
 -- which is why the Goldenrod script refunds the coins on $FF and not on 0.
-local MOVE_TUTOR_MOVES = { [1] = "FLAMETHROWER", [2] = "THUNDERBOLT", [3] = "ICE_BEAM" }
-
+-- The moves are read off the player's ROM at import (GetMoveTutorMove's
+-- `cp n / jr z` arms and its fall-through -- src/import/Gen2CrystalSpecials
+-- -> field.gen2CrystalSpecials.tutor).
 function Commands.g2_move_tutor(ctx)
-  local id = moveKey(ctx.game.data, MOVE_TUTOR_MOVES[ctx.g2Var or 0] or "ICE_BEAM")
-  if not id then return answer(ctx, 0xFF) end
+  local cs = crystalSpecials(ctx)
+  local t = cs and cs.tutor
+  local id = t and ((t.moves or {})[ctx.g2Var or 0] or t.default)
+  if not (id and (ctx.game.data.moves or {})[id]) then return answer(ctx, 0xFF) end
   ctx.game.stringBuffer = (ctx.game.data.moves[id] or {}).name or id
   while true do
     local picked = pickMon(ctx)
@@ -799,113 +844,106 @@ function Commands.g2_move_tutor(ctx)
     elseif knowsMove(picked, id) then
       say(ctx, nil, Strings("%s already\nknows that move.", monName(ctx, picked)))
     else
-      teachMove(ctx, picked, id)
+      -- (round 122) CheckCanLearnMoveTutorMove's ChangeHappiness on a learn,
+      -- its reason read off the ROM (Gen2Happiness122 TUTOR)
+      if teachMove(ctx, picked, id) then
+        require("src.pokemon.Gen2Happiness122").change(picked, "TUTOR", ctx.game)
+      end
       return answer(ctx, 0)
     end
   end
 end
 
--- Special_GoldenrodHappinessMoveTutor (Prism, event/happiness_tutor.asm): one
--- move per species, from a 256-entry table, gated on happiness >= 200.  The
--- table is data rather than code and carries no symbol the importer can reach,
--- so it is transcribed here from the disassembly, indexed by species number.
-local HAPPINESS_MOVES = {
-  "BURNING_MIST", "BURNING_MIST", "BURNING_MIST", "MORNING_SUN", "MORNING_SUN", "MORNING_SUN",
-  "POWER_GEM", "POWER_GEM", "POWER_GEM", "X_SCISSOR", "X_SCISSOR", "X_SCISSOR",
-  "METEOR_MASH", "METEOR_MASH", "MIASMA", "DRILL_PECK", "DRILL_PECK", "DRILL_PECK",
-  "POWER_BALLAD", "POWER_BALLAD", "HAZE", "HAZE", "PAIN_SPLIT", "PAIN_SPLIT",
-  "FLY", "METEOR_MASH", "EXTREMESPEED", "EXTREMESPEED", "EXTREMESPEED", "FIRE_BLAST",
-  "FIRE_BLAST", "PERISH_SONG", "PERISH_SONG", "PERISH_SONG", "MOONBLAST", "MOONBLAST",
-  "FUTURE_SIGHT", "FUTURE_SIGHT", "MOONLIGHT", "MOONLIGHT", "OUTRAGE", "OUTRAGE",
-  "THUNDER_FANG", "THUNDER_FANG", "THUNDER_FANG", "CONFUSE_RAY", "CONFUSE_RAY", "MOONBLAST",
-  "MOONBLAST", "STORM_FRONT", "STORM_FRONT", "FOCUS_ENERGY", "FOCUS_ENERGY", "DRAIN_PUNCH",
-  "DRAIN_PUNCH", "ROLLOUT", "ROLLOUT", "DRAGON_DANCE", "DRAGON_DANCE", "SPITE",
-  "SPITE", "SPITE", "AMNESIA", "AMNESIA", "AMNESIA", "DRAIN_PUNCH",
-  "DRAIN_PUNCH", "SWORDS_DANCE", "MIASMA", "MIASMA", "MIASMA", "VAPORIZE",
-  "VAPORIZE", "METEOR_MASH", "METEOR_MASH", "METEOR_MASH", "NASTY_PLOT", "NASTY_PLOT",
-  "GROWTH", "GROWTH", "BASS_TREMOR", "BASS_TREMOR", "BASS_TREMOR", "FLAMETHROWER",
-  "FLAMETHROWER", "DRAGON_PULSE", "DRAGON_PULSE", "POWER_BALLAD", "POWER_BALLAD", "PERISH_SONG",
-  "PERISH_SONG", "MOONBLAST", "MOONBLAST", "MOONBLAST", "RAPID_SPIN", "METEOR_MASH",
-  "METEOR_MASH", "DRAGON_DANCE", "DRAGON_DANCE", "SPIKES", "SPIKES", "SOFTBOILED",
-  "SOFTBOILED", "EARTH_POWER", "EARTH_POWER", "DESTINY_BOND", "GHOST_HAMMER", "DRAGON_DANCE",
-  "CRUNCH", "CRUNCH", "DRAGON_DANCE", "DRAGON_DANCE", "HAZE", "BARRIER",
-  "HEAD_SMASH", "BARRIER", "HEAD_SMASH", "AQUA_JET", "AQUA_JET", "AQUA_JET",
-  "AQUA_JET", "AQUA_JET", "CRUNCH", "BASS_TREMOR", "BULLET_PUNCH", "BUBBLEBEAM",
-  "BULLET_PUNCH", "BUBBLEBEAM", "VAPORIZE", "VAPORIZE", "WILD_CHARGE", "DISABLE",
-  "EARTH_POWER", "AQUA_JET", "BASS_TREMOR", "WILD_CHARGE", "METALLURGY", "PAIN_SPLIT",
-  "RAPID_SPIN", "RAPID_SPIN", "HEAD_SMASH", "HEAD_SMASH", "MINIMIZE", "AEROBLAST",
-  "SHOCK_SMOG", "SACRED_FIRE", "AURA_SPHERE", "AURA_SPHERE", "AURA_SPHERE", "GROWTH",
-  "GROWTH", "GROWTH", "GROWTH", "GROWTH", "FEINT_ATTACK", "FEINT_ATTACK",
-  "FEINT_ATTACK", "FOCUS_ENERGY", "FOCUS_ENERGY", "FOCUS_ENERGY", "RECOVER", "RECOVER",
-  "AURA_SPHERE", "AURA_SPHERE", "AURA_SPHERE", "AURA_SPHERE", "POISON_GAS", "POISON_GAS",
-  "OUTRAGE", "AQUA_JET", "AQUA_JET", "SWEET_SCENT", "PERISH_SONG", "MOONLIGHT",
-  "AGILITY", "AGILITY", "MOONBLAST", "MOONBLAST", "PURSUIT", "PURSUIT",
-  "PURSUIT", "AGILITY", "FOCUS_ENERGY", "FOCUS_ENERGY", "MIASMA", "MIASMA",
-  "AQUA_JET", "AQUA_JET", "DRAGON_DANCE", "DRAGON_DANCE", "CROSS_CHOP", "CROSS_CHOP",
-  "DRAGON_DANCE", "DRAGON_DANCE", "SPRING_BUDS", "AURA_SPHERE", "AURA_SPHERE", "HYDRO_PUMP",
-  "GROWTH", "SLUDGE_BOMB", "SLUDGE_BOMB", "MIASMA", "MIASMA", "SMOKESCREEN",
-  "SMOKESCREEN", "DRAGON_DANCE", "SPIKES", "RAPID_SPIN", "SPIKES", "AQUA_JET",
-  "AQUA_JET", "METALLURGY", "MACH_PUNCH", "MACH_PUNCH", "CRUNCH", "QUICK_ATTACK",
-  "QUICK_ATTACK", "ACID_ARMOR", "ACID_ARMOR", "HEAD_SMASH", "HEAD_SMASH", "NIGHT_SLASH",
-  "NIGHT_SLASH", "NIGHT_SLASH", "NIGHT_SLASH", "NIGHT_SLASH", "NIGHT_SLASH", "MIASMA",
-  "MIASMA", "HEAD_SMASH", "METALLURGY", "METALLURGY", "METALLURGY", "METALLURGY",
-  "CRUNCH", "DRAIN_PUNCH", "DRAIN_PUNCH", "BASS_TREMOR", "BULLET_PUNCH", "BUBBLEBEAM",
-  "SWEET_KISS", "HAZE", "FLARE_BLITZ", "AQUA_JET", "AEROBLAST", "CROSS_CHOP",
-  "CROSS_CHOP", "CROSS_CHOP", "AURA_SPHERE", "LAVA_POOL", "GROWTH", "BULLET_PUNCH",
-  "TACKLE", "MIASMA", "TACKLE", "TACKLE",
-}
-
-function Commands.g2_happiness_tutor(ctx)
-  if not confirm(ctx, nil, Strings(
-      "I can teach a move\nto a #MON that\nreally likes you.\fWould you like me\nto take a look?")) then
-    return say(ctx, nil, Strings("Oh… Come back\nany time."))
-  end
-  local picked = pickMon(ctx)
-  if not picked then return say(ctx, nil, Strings("Oh… Come back\nany time.")) end
-  local Party = require("src.pokemon.Party")
-  ctx.game.stringBuffer = monName(ctx, picked)
-  if Party.isEgg(picked) then
-    return say(ctx, nil, Strings("An EGG can't\nlearn anything!"))
-  end
-  if (picked.happiness or 0) < 200 then
-    return say(ctx, nil, Strings("%s doesn't\nlike you enough\nyet.", monName(ctx, picked)))
-  end
-  local name = HAPPINESS_MOVES[speciesNumber(picked)]
-  local id = name and moveKey(ctx.game.data, name)
-  if not id then
-    return say(ctx, nil, Strings("There's nothing I\ncan teach it."))
-  end
-  if knowsMove(picked, id) then
-    return say(ctx, nil, Strings("It already knows\nthat move!"))
-  end
-  local moveName = (ctx.game.data.moves[id] or {}).name or id
-  if not confirm(ctx, nil, Strings("I could teach it\n%s.\fWould you like me\nto do that?", moveName)) then
-    return say(ctx, nil, Strings("Oh… Come back\nany time."))
-  end
-  teachMove(ctx, picked, id)
+-- Special_GoldenrodHappinessMoveTutor (Prism): one move per species, gated
+-- on happiness.  The move table (indexed by species - 1), the threshold, the
+-- egg id and every line the routine prints are read off the player's ROM at
+-- import (src/import/Gen2PrismTutor -> field.prismParity.happinessTutor);
+-- nothing of the cartridge's is held here.  The flow is the routine's:
+-- intro + yes/no, pick a mon, egg / not-a-mon / not happy enough lines, a
+-- move it already knows gets the "loves you" line and nothing is taught,
+-- otherwise the offer + yes/no, LearnMove, and the closing line either way.
+local function happinessTutor(ctx)
+  local f = ctx.game and ctx.game.data and ctx.game.data.field
+  local p = f and f.prismParity
+  return p and p.happinessTutor or nil
 end
 
--- MoveRelearner (Prism, event/move_relearner.asm): one HEART SCALE per move,
--- and the list is the mon's own learnset up to its current level minus what it
--- already knows.  The scale is taken only when a move is actually learnt.
-local HEART_SCALE = "ITEM_093"
+function Commands.g2_happiness_tutor(ctx)
+  local t = happinessTutor(ctx)
+  if not (t and t.moves and t.texts) then
+    -- a cache imported before round 116 carries no table: nothing to teach
+    return say(ctx, nil, Strings("There's nothing I\ncan teach it."))
+  end
+  local tx = t.texts
+  local G = require("src.script.Gen2Commands")
+  local function show(key)
+    if tx[key] then return say(ctx, nil, tx[key]) end
+  end
+  if not confirm(ctx, nil, tx.intro or "") then return show("declined") end
+  show("which")
+  local picked = pickMon(ctx)
+  if not picked then return show("declined") end
+  local Party = require("src.pokemon.Party")
+  if Party.isEgg(picked) then return show("egg") end
+  local n = speciesNumber(picked)
+  if n % 256 == 0 or n % 256 == 0xFF then return show("invalid") end
+  G.setStringBuffer(ctx.game, 3, monName(ctx, picked))
+  if (picked.happiness or 0) < (t.threshold or 256) then return show("unhappy") end
+  -- `dec a / ld c, a / ld b, 0 / add hl, bc`: a byte index, species 0 wraps
+  local number = t.moves[((n - 1) % 256) + 1]
+  local data = ctx.game.data
+  local order = data.constants and data.constants.moveOrder or {}
+  local id = number and number > 0 and (order[number] or string.format("MOVE_%03d", number))
+  if not (id and data.moves and data.moves[id]) then return show("invalid") end
+  if knowsMove(picked, id) then return show("known") end
+  G.setStringBuffer(ctx.game, 2, (data.moves[id] or {}).name or id)
+  if not confirm(ctx, nil, tx.offer or "") then return show("declined") end
+  teachMove(ctx, picked, id)
+  return show("after")
+end
+
+-- MoveRelearner (Prism, event/move_relearner.asm): one item per move, and the
+-- list is the mon's own learnset up to its current level minus what it
+-- already knows.  The item is taken only when a move is actually learnt.
+--
+-- ROUND 122: the item and every line are the ROM's -- field.gen2RomTables.
+-- relearner122 (src/import/Gen2Parity122.lua: `ld a, item / ld [wCurItem],
+-- a` and the texts in the order the routine loads them).  The port used to
+-- ask for ITEM_093, which on Prism is the Green Apricorn, not the scale the
+-- routine checks for, and spoke lines of its own.  The flow is the
+-- routine's: no item -> the farewell alone; intro + yes/no; "which mon";
+-- party pick; egg / nothing-to-remember lines; then "which move" and the
+-- move list until one is learnt (the item tossed, the thanks line) or B.
+local RELEARN_ROLES = { "intro", "whichMon", "egg", "invalid", "none", "whichMove", "farewell", "thanks" }
+
+local function relearner(ctx)
+  local t = require("src.import.Gen2RomTables").get(ctx.game, "relearner122")
+  if not (t and t.item and type(t.texts) == "table" and #t.texts == #RELEARN_ROLES) then return nil end
+  local out = { item = string.format("ITEM_%03d", t.item), lines = {} }
+  for i, role in ipairs(RELEARN_ROLES) do out.lines[role] = t.texts[i].text end
+  return out
+end
 
 function Commands.g2_move_relearner(ctx)
   local save, data = ctx.save, ctx.game.data
-  local scale = (data.items or {})[HEART_SCALE] and HEART_SCALE
-  if not (scale and (save.inventory or {})[scale]) then
-    return say(ctx, nil, Strings("Bring me a HEART\nSCALE and I'll\nteach a move."))
+  local R = relearner(ctx)
+  if not R then
+    -- a cache imported before round 122: no item to ask for, nothing taught
+    Logger.warn("g2_move_relearner: no imported relearner (re-import the ROM)")
+    return say(ctx, nil, Strings("Not available."))
   end
-  if not confirm(ctx, nil, Strings(
-      "I can make a #MON\nremember a move,\nfor one HEART\nSCALE.\fInterested?")) then
-    return say(ctx, nil, Strings("Come again!"))
+  local L = R.lines
+  local scale = (data.items or {})[R.item] and R.item
+  if not (scale and ((save.inventory or {})[scale] or 0) > 0) then
+    return say(ctx, nil, L.farewell)
   end
+  if not confirm(ctx, nil, L.intro) then return say(ctx, nil, L.farewell) end
+  say(ctx, nil, L.whichMon)
   local picked = pickMon(ctx)
-  if not picked then return say(ctx, nil, Strings("Come again!")) end
+  if not picked then return say(ctx, nil, L.farewell) end
   local Party = require("src.pokemon.Party")
-  if Party.isEgg(picked) then
-    return say(ctx, nil, Strings("An EGG can't\nremember anything!"))
-  end
+  ctx.game.stringBuffer = monName(ctx, picked)
+  if Party.isEgg(picked) then return say(ctx, nil, L.egg) end
   local def = (data.pokemon or {})[picked.species]
   local rows = {}
   for _, entry in ipairs((def and def.learnset) or {}) do
@@ -919,21 +957,23 @@ function Commands.g2_move_relearner(ctx)
   end
   -- RUN MODES: MOVE RELEARNER (src/runmodes/RunHooks.lua relearnable)
   rows = require("src.runmodes.RunHooks").relearnable(picked, rows, ctx.game)
-  if #rows == 0 then
-    return say(ctx, nil, Strings("%s has no\nmoves to remember.", monName(ctx, picked)))
+  if #rows == 0 then return say(ctx, nil, L.none) end
+  for _ = 1, 64 do
+    say(ctx, nil, L.whichMove)
+    local menu = {}
+    for _, moveId in ipairs(rows) do
+      menu[#menu + 1] = { label = (data.moves[moveId] or {}).name or moveId, value = moveId }
+    end
+    local id = menuPick(ctx, menu, { tx = 8, ty = 0, tw = 12, maxVisible = 4 })
+    if not id then return say(ctx, nil, L.farewell) end
+    require("src.script.Gen2Commands").setStringBuffer(ctx.game, 2, (data.moves[id] or {}).name or id)
+    if teachMove(ctx, picked, id) then
+      require("src.inventory.Bag").remove(save, scale, 1)
+      say(ctx, nil, L.thanks)
+      return say(ctx, nil, L.farewell)
+    end
   end
-  local menu = {}
-  for _, moveId in ipairs(rows) do
-    menu[#menu + 1] = { label = (data.moves[moveId] or {}).name or moveId,
-                        value = moveId }
-  end
-  menu[#menu + 1] = { label = Strings("CANCEL") }
-  local id = menuPick(ctx, menu, { tx = 8, ty = 0, tw = 12, maxVisible = 4 })
-  if not id then return say(ctx, nil, Strings("Come again!")) end
-  if teachMove(ctx, picked, id) then
-    require("src.inventory.Bag").remove(save, scale, 1)
-    say(ctx, nil, Strings("Thanks! I'll take\nthat HEART SCALE."))
-  end
+  return say(ctx, nil, L.farewell)
 end
 
 -- ---------------------------------------------------------------------------
@@ -983,40 +1023,65 @@ local function bankState(save)
 end
 Gen2Specials.bankState = bankState
 
+-- ROUND 122: every line the ATM speaks is the ROM's -- field.gen2RomTables.
+-- bank122 (src/import/Gen2Parity122.lua: Special_SpurgeMartBank's texts in
+-- code order, and EnableOrDisableDirectDepositing's two status words).  The
+-- port's menu rows stand in for the cartridge's own pseudo-menu interface.
+local BANK_ROLES = { "welcome", "loggingOut", "offer", "created", "whatToDo", "askDirect",
+  "cancelled", "completed", "overLimit", "short", "directStatus", "directInfo" }
+
+local function bankLines(ctx)
+  local t = require("src.import.Gen2RomTables").get(ctx.game, "bank122")
+  if not (t and type(t.texts) == "table" and #t.texts == #BANK_ROLES) then return nil end
+  local L = { on = t.on, off = t.off }
+  for i, role in ipairs(BANK_ROLES) do L[role] = t.texts[i].text end
+  return L
+end
+
 function Commands.g2_spurge_bank(ctx)
   local save, game, runner = ctx.save, ctx.game, ctx.runner
   local bank = bankState(save)
-  say(ctx, nil, Strings("Welcome to the\nSpurge Bank ATM."))
+  local L = bankLines(ctx)
+  if not L then
+    -- a cache imported before round 122: no lines to speak
+    Logger.warn("g2_spurge_bank: no imported ATM lines (re-import the ROM)")
+    return
+  end
+  -- EnableOrDisableDirectDepositing: YES sets it (and explains), NO clears it
+  local function setDirect(on)
+    bank.direct = on
+    require("src.script.Gen2Commands").setStringBuffer(game, 2, on and (L.on or "") or (L.off or ""))
+    say(ctx, nil, L.directStatus)
+    if on then say(ctx, nil, L.directInfo) end
+  end
+  say(ctx, nil, L.welcome)
   if not bank.opened then
     bank.opened = true
-    bank.direct = confirm(ctx, nil, Strings(
-      "We offer direct\ndeposit of battle\nwinnings.\fUp to 25 percent\nof what you win\nis sent here.\fEnable it?"))
-    say(ctx, nil, Strings("Your account has\nbeen created."))
+    setDirect(confirm(ctx, nil, L.offer) and true or false)
+    say(ctx, nil, L.created)
   end
-  while true do
+  for _ = 1, 64 do
+    say(ctx, nil, L.whatToDo)
     local choice = menuPick(ctx, {
       { label = Strings("DEPOSIT"), value = "in" },
       { label = Strings("WITHDRAW"), value = "out" },
       { label = Strings("BALANCE"), value = "bal" },
-      { label = bank.direct and Strings("DD: ON") or Strings("DD: OFF"),
-        value = "dd" },
+      { label = Strings("DIRECT"), value = "dd" },
       { label = Strings("EXIT") },
     }, { tx = 9, ty = 0, tw = 11 })
     if not choice then break end
     if choice == "bal" then
-      say(ctx, nil, Strings("Your balance is\n$%d.", bank.balance))
+      say(ctx, nil, Strings("$%d", bank.balance))
     elseif choice == "dd" then
-      bank.direct = not bank.direct
-      say(ctx, nil, bank.direct and Strings("Direct deposit is\nnow ON.")
-                                or Strings("Direct deposit is\nnow OFF."))
+      setDirect(confirm(ctx, nil, L.askDirect) and true or false)
     else
-      local cap = choice == "in" and (save.money or 0) or bank.balance
+      local cap = require("src.script.Gen2Parity123").bankCap(ctx, choice, save, bank) -- r123: the ROM's ceiling
       if cap <= 0 then
-        say(ctx, nil, Strings("There's nothing\nto move."))
+        say(ctx, nil, choice == "in" and L.cancelled or L.short)
       else
         local amount
         require("src.ui.Screens").push(game, "MoneyEntry", {
-          max = cap,
+          max = cap, digits = require("src.script.Gen2Parity123").bankDigits(ctx),
           onDone = function(value) amount = value runner:resume() end,
         })
         runner:yield()
@@ -1029,12 +1094,14 @@ function Commands.g2_spurge_bank(ctx)
             save.money = (save.money or 0) + amount
             bank.balance = bank.balance - amount
           end
-          say(ctx, nil, Strings("Your balance is\n$%d.", bank.balance))
+          say(ctx, nil, L.completed)
+        else
+          say(ctx, nil, L.cancelled)
         end
       end
     end
   end
-  say(ctx, nil, Strings("Logging out…"))
+  say(ctx, nil, L.loggingOut)
 end
 
 return Gen2Specials

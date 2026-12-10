@@ -43,6 +43,9 @@ PartyMenu.isOpaque = true
 --     port's bar starts at tile 5 where party_menu.asm:71-76 starts it at
 --     4; the span is the same "left cap + six fill tiles".
 function PartyMenu:sgbPalettes(game)
+  -- r143: Gen 2's own rows (src/ui/Gen2PartyLayout143.lua)
+  local z143 = require("src.ui.Gen2PartyLayout143").zones(self, game)
+  if z143 then return z143 end
   local P = require("src.render.PaletteFX")
   local base = P.pal(game.data, "GREENBAR")
   if not base then return nil end
@@ -178,13 +181,13 @@ local function gen2IconImage(game, mon, path)
   local P = require("src.render.PaletteFX")
   local shiny = require("src.pokemon.Pokemon").isShiny(mon)
   local key = path .. "#g2icon#"
-    .. tostring(P.monPalName(game.data, mon.species, nil, shiny))
+    .. tostring(P.monPalName(game.data, mon.species, nil, shiny, mon))
   if iconImages[key] ~= nil then return iconImages[key] or nil end
   local ok, img = pcall(function()
     if not (love.image and love.image.newImageData) then
       return love.graphics.newImage(Assets.resolve(path)) -- headless stub
     end
-    local pal = P.monPal(game.data, mon.species, nil, shiny)
+    local pal = P.monPal(game.data, mon.species, nil, shiny, mon)
     local data = Assets.imageData(path)
     if pal and pal[1] and pal[4] then
       data:mapPixel(function(_, _, r, _, _, a)
@@ -310,6 +313,10 @@ local function drawIcon(game, mon, x, y, selected, counter)
   -- change its menu icon.
   local entry = (icons.bySpecies and icons.bySpecies[mon.species])
              or (def and def.icon)
+  -- Polished Crystal: a form's own icon (Gen2PolishedForms.icons)
+  if type(entry) == "table" and type(entry.forms) == "table" and mon.form and entry.forms[mon.form] then
+    entry = entry.forms[mon.form]
+  end
   local name, path
   if type(entry) == "string" then
     name = entry
@@ -381,6 +388,8 @@ local function drawIcon(game, mon, x, y, selected, counter)
   end
 end
 
+PartyMenu._drawIcon = drawIcon -- r143: Gen2PartyLayout143 draws the rows
+
 -- MonMenu's ITEM row: GSC opens a second GIVE/TAKE list over the party
 -- (engine/items/pack.asm GiveTakeItem).  GIVE hands off to the pack so the
 -- player picks what to hand over; TAKE moves the held item back.
@@ -427,6 +436,14 @@ function PartyMenu.new(game, opts)
   self.onSwitch = opts.onSwitch
   self.onCancel = opts.onCancel
   self.pickOnly = opts.pickOnly
+  -- r142: a picker's own bottom line (BT_PartySelect's Choose3MonString)
+  self.pickPrompt = opts.pickPrompt
+  -- r143: the BT picker's per-mon state (Able / Banned / First ...) and a
+  -- picker's own menu drawn over the rows (src/ui/Gen2PartyLayout143.lua)
+  self.btState = opts.btState
+  self.overlay = opts.overlay
+  -- r145: the caller's wPartyMenuActionText (src/ui/Gen2PartyText145.lua)
+  self.partyText145 = opts.partyText145
   -- Medicine keeps the picker on screen: item_effects.asm .doneHealing
   -- animates the party HP bar and then prints the message through
   -- RedrawPartyMenu with the menu STILL up, so BagMenu asks for keepOpen and
@@ -822,7 +839,9 @@ function PartyMenu:update(dt)
             if not (gate and gate.badge) then return true end
             return Badges.has(self.game.save, { id = gate.badge })
           end
-          for _, mv in ipairs(mon.moves) do
+          -- (round 119) only the rows this cartridge's MonMenuOptions has
+          -- (src/ui/Gen2MonMenu119.lua; every move elsewhere)
+          for _, mv in ipairs(require("src.ui.Gen2MonMenu119").filter(self.game, mon.moves)) do
             if mv.id == "FLY" and outside and badged("FLY") then
               table.insert(items, { label = Strings("FLY"), action = "fly" })
             -- LIGHT is carved on the Aerodactyl chamber wall, and the
@@ -911,7 +930,9 @@ function PartyMenu:bottomMessage()
   if self.swapFrom then
     return "Move to where?"
   elseif self.softboiledFrom or self.pickOnly then
-    return "Use on which one?"
+    local p = self.pickOnly and self.pickPrompt
+    if type(p) == "table" then return p.plain or p.text end
+    return p or "Use on which one?"
   elseif self.tmhm then
     return self.game.data.text._PartyMenuUseTMText
       or Strings("Use TM on which\nPOKéMON?")
@@ -933,6 +954,8 @@ function PartyMenu.entryY(i)
 end
 
 function PartyMenu:draw()
+  -- r143: Gen 2 rows where WritePartyMenuTilemap puts them (src/ui/Gen2PartyLayout143.lua)
+  if require("src.ui.Gen2PartyLayout143").draw(self, drawIcon) then return end
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.rectangle("fill", 0, 0, 160, 144)
   love.graphics.setColor(0, 0, 0, 1)
@@ -1046,7 +1069,15 @@ function PartyMenu:draw()
       ly = ly + 16
     end
   elseif self.pickOnly then
-    Font.draw(Strings("Use on which one?"), 8, 136)
+    local p = self.pickPrompt
+    if type(p) == "table" then
+      -- text, then tile codes after it (a two-tile ligature such as PkMn)
+      Font.draw(p.text or "", 8, 136)
+      local w = #Font.split(p.text or "") * 8
+      for i, c in ipairs(p.codes or {}) do Font.drawCode(c, 8 + w + (i - 1) * 8, 136) end
+    else
+      Font.draw(p or Strings("Use on which one?"), 8, 136)
+    end
   else
     -- default field party menu (StartMenu) and the battle voluntary-switch
     -- (BattleState:openParty): Gen1 prints PartyMenuNormalText / PartyMenuBattleText

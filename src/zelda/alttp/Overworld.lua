@@ -31,6 +31,7 @@ local sbyte = string.byte
 
 function O.new(data)
   local self = setmetatable({ data = data, vram = {}, attrCache = {} }, O)
+  require("src.zelda.alttp.Solid119").bind(data)   -- r119: O.SOLID from the import
   return self
 end
 
@@ -178,15 +179,9 @@ function O:attrAt(world, x, y)
 end
 
 -- What a tile attribute does to Link walking into it (TileDetect_ExecuteInner).
+-- r119: filled in place from the import (Solid119.bind: each attribute's
+-- outdoor handler run, the walls / diagonals / deep water / ledge-flag classes)
 O.SOLID = {}
-for _, a in ipairs({ 0x01, 0x02, 0x03, 0x26, 0x43, 0x6C, 0x6D, 0x6E, 0x6F, 0x27,
-                     0x42, 0x4C, 0x4D, 0x4E, 0x4F, 0x57, 0x58, 0x59, 0x5A, 0x5B,
-                     0x5C, 0x5D, 0x63, 0x08, 0x0B,
-                     0x10, 0x11, 0x12, 0x13, 0x18, 0x19, 0x1A, 0x1B }) do
-  O.SOLID[a] = true
-end
-for a = 0x50, 0x56 do O.SOLID[a] = true end   -- liftables (bushes, rocks, signs)
-for a = 0x70, 0x7F do O.SOLID[a] = true end   -- manipulable (pegs, stakes)
 -- ledges: Link hops off them in this direction (TileBehavior_Ledge_*);
 -- 0x2A/0x2B are the east/west pair, 0x2C-0x2F the diagonals (treated as their
 -- north/south component here -- diagonal hops are not ported yet)

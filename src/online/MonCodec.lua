@@ -111,6 +111,11 @@ end
 
 local STAT6 = { "hp", "attack", "defense", "speed", "spatk", "spdef" }
 local STAT5 = { "hp", "attack", "defense", "speed", "special" }
+-- Polished Crystal's six DVs and its EV block (with the hyper-training bits)
+-- ride in the same two fields (src/pokemon/Gen2PolishedStats.lua); a Gen 2
+-- cartridge's own mons never carry the extra keys
+local DV_KEYS = { "hp", "attack", "defense", "speed", "special", "spatk", "spdef" }
+local EXP_KEYS = { "hp", "attack", "defense", "speed", "special", "spatk", "spdef", "hyper" }
 local CONTEST = { "cool", "beauty", "cute", "smart", "tough", "sheen" }
 local STATUSES = { SLP = true, PSN = true, BRN = true, FRZ = true, PAR = true,
                    TOX = true }
@@ -242,8 +247,10 @@ local FIELDS = {
   item       = { from = 1, check = function(v, data) return itemExists(data, v) end },
   heldItem   = { from = 1, check = function(v, data) return itemExists(data, v) end },
   ot         = { from = 1, check = name(12) },
-  dvs        = { from = 1, check = statBlock(STAT5, 0, 15) },
-  statExp    = { from = 1, check = statBlock(STAT5, 0, 65535) },
+  dvs        = { from = 1, check = statBlock(DV_KEYS, 0, 15) },
+  statExp    = { from = 1, check = statBlock(EXP_KEYS, 0, 65535) },
+  -- Polished Crystal's nature (Gen2PolishedNature): MON_NATURE's five bits
+  pcNature   = { from = 2, to = 2, check = int(0, 24) },
   catchRate  = { from = 1, check = int(0, 255) },
   isEgg      = { from = 2, check = bool },
   eggSteps   = { from = 2, check = int(0, 65535) },
@@ -540,7 +547,7 @@ function MonCodec.unpack(data, packed, opts)
   else
     mon.dvs = mon.dvs or { hp = 0, attack = 0, defense = 0, speed = 0, special = 0 }
     mon.statExp = mon.statExp or { hp = 0, attack = 0, defense = 0, speed = 0, special = 0 }
-    mon.stats = Stats.calc(fdef, level, mon.dvs, mon.statExp)
+    mon.stats = Stats.calc(fdef, level, mon.dvs, mon.statExp, nil, mon.pcNature)
   end
 
   -- current HP: whole, never above the rebuilt maximum

@@ -517,8 +517,9 @@ function TownMap:drawGen2()
         if px and py then
           local region = (lm and lm >= 0x2F) and "kanto" or "johto"
           if region == self.region then
+            -- (Gen2Commands.g2_ensure_roam_landmarks fills speciesId from the
+            -- import's InitRoamMons slots)
             local speciesId = (type(info) == "table" and (info.speciesId or info.species))
-              or ({ RAIKOU = "SPECIES_243", ENTEI = "SPECIES_244", SUICUNE = "SPECIES_245" })[tostring(species):upper()]
               or tostring(species)
             if not tostring(speciesId):match("^SPECIES_") and tonumber(speciesId) then
               speciesId = string.format("SPECIES_%03d", tonumber(speciesId))

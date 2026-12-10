@@ -56,6 +56,7 @@ local NAME_LENGTH = 11        -- NAME_LENGTH / MON_NAME_LENGTH (10 + $50)
 local PARTY_LENGTH = 6
 local MONS_PER_BOX = 20
 local NUM_BOXES = 14
+local BOX_NAME_LENGTH = 9   -- BOX_NAME_LENGTH, terminator included
 local BOX_STRUCT_SIZE = 32    -- box_struct, confirmed by wBreedMon1 ($DC57)
                               -- + 32 = wBreedMon1BoxEnd/wDayCareLady ($DC77)
 local PARTY_STRUCT_SIZE = 48  -- box_struct + Status,Unused,HP,MaxHP,Atk,Def,
@@ -83,7 +84,7 @@ local BOX_SLOT_STRIDE = 0x450 -- sBox2 - sBox1 (1102 rounded up by 2 pad bytes)
 --
 -- PROVENANCE.  Every Prism number comes from the rgbds symbol table of a
 -- build verified 3-byte-identical to the released cartridge
--- (tools/pokeprism.sym, the same table tools/prism_symbols.py folds into the
+-- (pokeprism.sym from that build -- a tool input, not shipped -- the same table tools/prism_symbols.py folds into the
 -- manifest).  The four things a symbol table cannot say were read out of the
 -- handlers it names:
 --
@@ -120,7 +121,10 @@ local LAYOUT_GEN2 = {
   options = 0x2000, checkValue1 = 0x2008, gameData = 0x2009,
   checksum = 0x2D69, checkValue2 = 0x2D6B, curBoxData = 0x2D6C,
   checksumStart = 0x2009, checksumEnd = 0x2D69,
-  checkValues = { 0x99, 0x27 },
+  -- SAVE_CHECK_VALUE_1/2 = 99/127 decimal, as Gold/Silver's own
+  -- CheckPrimarySaveFile compares (was {0x99, 0x27}, which the cartridge
+  -- rejected; fixed 2026-11-29)
+  checkValues = { 0x63, 0x7F },
   maxItems = 20, maxKeyItems = 25, maxBalls = 12, maxPCItems = 50,
   numTms = 50, numHms = 7,
   -- TM01/HM01 are ordinary items here, so the shelf is 57 quantity bytes and
@@ -142,6 +146,9 @@ local LAYOUT_GEN2 = {
     numPCItems = 0xD616, pcItems = 0xD617,
     pokegearFlags = 0xD67C,
     eventFlags = 0xD7B7, curBox = 0xD8BC, visitedSpawns = 0xD9EE,
+    -- wBoxNames: NUM_BOXES x BOX_NAME_LENGTH, right after wCurBox's pair
+    -- (SetDefaultBoxNames' `ld hl`)
+    boxNames = 0xD8BF,
     mapGroup = 0xDA00, mapNumber = 0xDA01, yCoord = 0xDA02, xCoord = 0xDA03,
     partyCount = 0xDA22, partySpecies = 0xDA23, partyMons = 0xDA2A,
     partyMonOT = 0xDB4A, partyMonNicks = 0xDB8C,
@@ -193,6 +200,7 @@ local LAYOUT_PRISM = {
     -- opens the sixty (id, qty) slots.
     numPCItems = 0xD920, pcItems = 0xD921,
     eventFlags = 0xDA72, curBox = 0xDB72, visitedSpawns = 0xDEDC,
+    boxNames = 0xDB75,
     mapGroup = 0xDCB5, mapNumber = 0xDCB6, yCoord = 0xDCB7, xCoord = 0xDCB8,
     partyCount = 0xDCD7, partySpecies = 0xDCD8, partyMons = 0xDCDF,
     partyMonOT = 0xDDFF, partyMonNicks = 0xDE41,
@@ -269,6 +277,7 @@ local LAYOUT_CRYSTAL = {
     numPCItems = 0xD8F1, pcItems = 0xD8F2,
     pokegearFlags = 0xD957,
     eventFlags = 0xDA72, curBox = 0xDB72, visitedSpawns = 0xDCA5,
+    boxNames = 0xDB75,
     mapGroup = 0xDCB5, mapNumber = 0xDCB6, yCoord = 0xDCB7, xCoord = 0xDCB8,
     partyCount = 0xDCD7, partySpecies = 0xDCD8, partyMons = 0xDCDF,
     -- wPartyMonOT and the three day-care nicknames are unnamed in the symbol
@@ -580,6 +589,8 @@ local KANTO_BADGE_BY_BIT = {
   [0] = "BOULDERBADGE", [1] = "CASCADEBADGE", [2] = "THUNDERBADGE", [3] = "RAINBOWBADGE",
   [4] = "SOULBADGE", [5] = "MARSHBADGE", [6] = "VOLCANOBADGE", [7] = "EARTHBADGE",
 }
+-- the same two tables for src/save_convert/Gen2PolishedSave.lua
+Gen2Save.BADGE_BITS = { johto = JOHTO_BADGE_BY_BIT, kanto = KANTO_BADGE_BY_BIT }
 
 -- The other EngineFlags rows this port gives a real name to (the rest fall
 -- through to the generic FLAG_G2_nnnn ids): rows $00/$01/$04 are
@@ -1024,7 +1035,17 @@ end
 -- decode: raw 32768-byte SRAM string -> save.lua-shaped table
 -- ------------------------------------------------------------------
 
-function Gen2Save.decode(bytes, data)
+function Gen2Save.decode(bytes, data, gameVersion)
+  -- POLISHED CRYSTAL keeps its party and boxes in a database of its own
+  -- (sBoxMons1B... slots with per-mon personality / form bytes): its own
+  -- codec reads it off the layout the import took from the ROM
+  -- (src/save_convert/Gen2PolishedSave.lua).  An import made before that
+  -- layout existed still stops and says so (SaveConvert's `incomplete`).
+  if gameVersion == "polishedcrystal" then
+    local PS = require("src.save_convert.Gen2PolishedSave")
+    if #bytes == Gen2Save.SAVE_SIZE and PS.layout(data) then return PS.decode(bytes, data, Gen2Save) end
+    return { incomplete = { "Polished Crystal's save layout (party, boxes, forms) -- re-import the ROM" }, warnings = {} }
+  end
   assert(#bytes == Gen2Save.SAVE_SIZE, "expected a 32768-byte save")
   assert(charmap, "Gen2Save.setCharmap must be called before decode")
   local cw = Gen2Save.crosswalks(data)
@@ -1089,6 +1110,10 @@ function Gen2Save.decode(bytes, data)
   for n = 0, NUM_EVENT_FLAGS - 1 do
     if bitGet(bytes, O.eventFlags, n) then save.flags[eventFlagName(n)] = true end
   end
+  -- ...and that IS the whole event state: a cartridge save's new-game events
+  -- were set (and later cleared) by the cartridge, so Gen2Daily must not seed
+  -- them again over the cleared ones (round 117)
+  save.g2InitialObjectFlagsSeeded = true
 
   -- Per-map scene ids (MapScenes).  These are a SEPARATE store from the event
   -- flags and nothing used to read them, so an imported save came up with
@@ -1166,6 +1191,15 @@ function Gen2Save.decode(bytes, data)
     end
   end
   save.currentBox = curBox
+  -- the boxes' names (round 115: the PC showed "BOX n" whatever the
+  -- cartridge called them)
+  if O.boxNames then
+    save.boxNames = {}
+    for n = 1, NUM_BOXES do
+      local nm = decodeName(bytes, O.boxNames + (n - 1) * BOX_NAME_LENGTH, BOX_NAME_LENGTH)
+      if nm ~= "" and not nm:find("?", 1, true) then save.boxNames[n] = nm end
+    end
+  end
 
   -- day care
   local manByte, ladyByte = u8(bytes, O.dayCareMan), u8(bytes, O.dayCareLady)
@@ -1219,6 +1253,7 @@ function Gen2Save.decode(bytes, data)
                 + u8(bytes, O.gameTimeSecs)
                 + u8(bytes, O.gameTimeFrames) / 60
 
+  pcall(function() require("src.save_convert.Gen2MomSave125").decode(save, data, gameVersion or require("src.core.GameVersion").get(), O.money, function(o) return u8(bytes, o) end, O.checksumStart, O.checksumEnd) end) -- r125: Mom's savings
   save.warnings = warnings
   save.rawImport = bytes -- template for a later encode(); see the file header
   return save
@@ -1228,7 +1263,13 @@ end
 -- encode: save.lua-shaped table -> raw 32768-byte SRAM string
 -- ------------------------------------------------------------------
 
-function Gen2Save.encode(save, data, template)
+function Gen2Save.encode(save, data, template, gameVersion)
+  -- Polished Crystal: its own layout, never Gold's (see decode)
+  if gameVersion == "polishedcrystal" then
+    local PS = require("src.save_convert.Gen2PolishedSave")
+    assert(PS.layout(data), "this Polished Crystal import has no save layout -- re-import the ROM")
+    return PS.encode(save, data, template, Gen2Save)
+  end
   assert(charmap, "Gen2Save.setCharmap must be called before encode")
   local cw = Gen2Save.crosswalks(data)
   local src = template or save.rawImport
@@ -1246,7 +1287,11 @@ function Gen2Save.encode(save, data, template)
   encodeName(buf, O.rivalName, NAME_LENGTH, player.rival or "SILVER")
   if player.mom then encodeName(buf, O.momName, NAME_LENGTH, player.mom) end
   setU16be(buf, O.playerId, player.id or 0)
-  setU24be(buf, O.money, math.min(math.floor(save.money or 0), 999999))
+  -- r124: the ROM's MaxMoney (Prism 9,999,999; field.gen2RomTables.money123),
+  -- 999999 only as the fallback for a cache imported before it
+  local maxMoney = tonumber(data and data.field and data.field.gen2RomTables
+    and data.field.gen2RomTables.money123 and data.field.gen2RomTables.money123.max) or 999999
+  setU24be(buf, O.money, math.max(0, math.min(math.floor(save.money or 0), maxMoney)))
   setU16be(buf, O.coins, math.min(math.floor(save.coins or 0), 9999))
   -- wPlayerGender: only bit 0 is the gender, so keep whatever else the
   -- template byte carried rather than zeroing the rest of it.  buf is a table
@@ -1376,6 +1421,22 @@ function Gen2Save.encode(save, data, template)
     encodeBoxRegion(buf, boxSlotOffset(n), mons, cw, playerName)
     if n == curBox then encodeBoxRegion(buf, O.curBoxData, mons, cw, playerName) end
   end
+  -- box names: the save's own, else (no template to keep them from) what
+  -- SetDefaultBoxNames writes -- the cartridge's prefix and the number
+  if O.boxNames then
+    local names = save.boxNames or {}
+    local field = data and data.field
+    local prefix = field and field.gen2BoxNames and field.gen2BoxNames.prefix
+    for n = 1, NUM_BOXES do
+      local nm = names[n]
+      if type(nm) ~= "string" or nm == "" then
+        nm = (not (src and #src == Gen2Save.SAVE_SIZE)) and ((prefix or "BOX") .. n) or nil
+      end
+      if nm then
+        encodeName(buf, O.boxNames + (n - 1) * BOX_NAME_LENGTH, BOX_NAME_LENGTH, nm)
+      end
+    end
+  end
 
   -- day care
   local breed = (save.daycare and save.daycare.breed) or {}
@@ -1412,6 +1473,7 @@ function Gen2Save.encode(save, data, template)
   setByte(buf, O.gameTimeSecs, math.floor(t) % 60)
   setByte(buf, O.gameTimeFrames, math.floor((t % 1) * 60))
 
+  pcall(function() require("src.save_convert.Gen2MomSave125").encode(save, data, gameVersion or require("src.core.GameVersion").get(), O.money, function(o, v) setByte(buf, o, v) end, function(o) return (buf[o + 1] or "\0"):byte() end, O.checksumStart, O.checksumEnd) end) -- r125: Mom's savings
   -- check values then the checksum, in that order: the checksum covers
   -- sCheckValue1 but stops before sCheckValue2
   setByte(buf, O.checkValue1, CHECK_VALUE_1)

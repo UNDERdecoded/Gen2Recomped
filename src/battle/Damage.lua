@@ -244,6 +244,20 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   if move.power == 0 or move.category == "status" or move.class == "status" then
     return 0, { crit = false, typeMult = 10 }
   end
+  -- POLISHED CRYSTAL'S MOLD BREAKER (round 116): a target ability on the
+  -- cartridge's suppressed list counts as none for this whole damage
+  -- (src/battle/Gen2PolishedAbilities116; nil on every other cartridge)
+  if not opts._pcMoldBreaker then
+    local undo = require("src.battle.Gen2PolishedAbilities116").moldBreaker(opts.data, attacker, defender)
+    if undo then
+      opts._pcMoldBreaker = true
+      local ok, r1, r2 = pcall(Damage.compute, ruleset, attacker, defender, move, opts)
+      opts._pcMoldBreaker = nil
+      undo()
+      if not ok then error(r1, 0) end
+      return r1, r2
+    end
+  end
   -- PLATINUM / HGSS: the cartridge's own formula, in its own order
   -- (src/battle/Gen4Damage.lua; GEN4_OLD_DAMAGE=1 keeps the shared one)
   if ruleset and ruleset.name == "gen4_platinum" and not Damage.gen4OldDamage then
@@ -280,6 +294,17 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     if lift then bwLift = true end
     if grounded then bwLevitate = true end
   end
+  -- POLISHED CRYSTAL (round 135): CheckTypeMatchup's airborne check for a
+  -- Ground move -- Air Balloon, Flying type, Levitate; an Iron Ball grounds
+  -- (src/battle/Gen2PolishedItems135.lua)
+  if not opts.typeless then
+    local okP, pcGround, pcAbility = pcall(require("src.battle.Gen2PolishedItems135").groundCheck, attacker, defender, move, opts)
+    if okP and pcGround == "immune" then
+      return 0, { crit = false, typeMult = 0, ability = pcAbility }
+    elseif okP and pcGround == "grounded" then
+      bwLevitate = true
+    end
+  end
   if not opts.typeless and Abilities.blocks(defender, move)
      and not (bwLevitate and Abilities.of(defender) == "LEVITATE") then
     return 0, { crit = false, typeMult = 0, ability = Abilities.of(defender) }
@@ -313,6 +338,18 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   end
 
   local special = categoryOf(move) == "special"
+  -- POKEMON PRISM (round 134): its damage engine's own terms -- the move-power
+  -- fraction AbilityBasePowerBoosts / FlashFireBuff leave, the critical hit's
+  -- multiplier (x3/2, Sniper's x9/4) in place of the doubled level and its
+  -- stage rule, STAB's factor (src/battle/Gen2PrismAbilities134.lua); nil on
+  -- every other cartridge
+  local pr134 = not opts.typeless
+    and require("src.battle.Gen2PrismAbilities134").damageTerms(opts.data, attacker, defender, move, opts, crit) or nil
+  -- POLISHED CRYSTAL (round 118): the burn, the critical hit and the held
+  -- items are steps on the damage PRODUCT (src/battle/Gen2PolishedHeld118);
+  -- false on every other cartridge
+  local pc118 = not opts.typeless and require("src.battle.Gen2PolishedHeld118").active(opts.data)
+  local pcBurned = false
   -- Gen 2 kept the same type-based physical/special split but gave the
   -- attacker Sp.Atk and the defender Sp.Def.  A Gen 1 stat block has
   -- neither key, so it stays on the single `special`.
@@ -321,14 +358,22 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   local defStat = special and (split and "spdef" or "special") or "defense"
 
   local atk, dfn
-  if crit and ruleset.critIgnoresStages then
+  -- POLISHED CRYSTAL (round 119): the stages go on the product instead, with
+  -- the ROM's own crit rule (src/battle/Gen2PolishedHeld119.lua); nil on
+  -- every other cartridge
+  local pcStages = pc118 and require("src.battle.Gen2PolishedHeld119").stageRules(opts.data) or nil
+  if crit and ruleset.critIgnoresStages and not pcStages and not pr134 then
     atk = attacker.curStats[atkStat]
     dfn = defender.curStats[defStat]
   else
+    local aStage, dStage = stageOf(attacker, atkStat), stageOf(defender, defStat)
+    -- (Prism: CheckCriticalDiscardStatBoosts drops a lowered attack and a
+    -- raised defence on a critical hit, and keeps the other two)
+    if crit and pr134 then aStage, dStage = math.max(0, aStage), math.min(0, dStage) end
     atk = Stats.applyStage(attacker.curStats[atkStat],
-                           stageOf(attacker, atkStat))
+                           pcStages and 0 or aStage)
     dfn = Stats.applyStage(defender.curStats[defStat],
-                           stageOf(defender, defStat))
+                           pcStages and 0 or dStage)
     -- badge boosts (x9/8), engine/battle/core.asm ApplyBadgeStatBoosts:
     -- Boulder -> attack, Thunder -> defense, Soul -> speed (TurnOrder),
     -- Volcano -> special
@@ -349,7 +394,9 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     local penalty = record and record.statPenalty
     -- ...unless the attacker's ability is GUTS, which turns the burn from a
     -- penalty into a bonus: it ignores the drop AND hits half again as hard
-    if penalty and penalty.stat == atkStat and not attacker.hazeStatReset
+    if pc118 then
+      pcBurned = (penalty and penalty.stat == atkStat and not attacker.hazeStatReset) and true or false
+    elseif penalty and penalty.stat == atkStat and not attacker.hazeStatReset
        and not Abilities.ignoresBurnDrop(attacker) then
       atk = math.max(1, math.floor(atk / penalty.div))
     end
@@ -390,6 +437,25 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
       end
     end
   end
+  -- POKEMON PRISM (round 137): the confusion self-hit runs _GetCurrentDamage
+  -- too (HitConfusion; src/battle/Gen2PrismParity137.lua); nil elsewhere
+  if opts.typeless then
+    local okC, pc137 = pcall(require("src.battle.Gen2PrismParity137").confusion, {
+      attacker = attacker, defender = defender, move = move, opts = opts, atk = atk, dfn = dfn })
+    if okC and pc137 then return pc137, { crit = false, typeMult = 10 } end
+    if not okC then print("[prism137] " .. tostring(pc137)) end
+  end
+  -- POKEMON PRISM (round 136): _GetCurrentDamage's one fraction and one
+  -- rounded division, run from the cartridge's own code with the state the
+  -- battle commands leave (src/battle/Gen2PrismDamage136.lua); nil hands back
+  -- to the path below
+  if pr134 then
+    local okP, pd136, pinfo136 = pcall(require("src.battle.Gen2PrismDamage136").compute, {
+      ruleset = ruleset, attacker = attacker, defender = defender, move = move, opts = opts, crit = crit,
+      atk = atk, dfn = dfn, special = special, atkStat = atkStat, defStat = defStat, rng = rng })
+    if okP and pd136 then return pd136, pinfo136 end
+    if not okP then print("[prism136] " .. tostring(pd136)) end
+  end
   -- Species-specific Gen II stat items are applied to the battle stats before
   -- GetDamageVars performs its paired quartering step.
   atk, dfn = HeldItems.modifyBattleStats(opts.data, attacker, defender,
@@ -400,10 +466,15 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   -- the defence and THICK FAT halves what a FIRE or ICE move gets to work
   -- with.  A Gen 1 or Gen 2 Pokemon has no ability at all and every one of
   -- these answers 1/1, so nothing below this line changes for them.
+  -- (POLISHED CRYSTAL applies the ones in its damage-hook tables to the
+  -- product instead -- Gen2PolishedAbilities116.handles / beforeDivision)
+  local PcAb116 = require("src.battle.Gen2PolishedAbilities116")
   do
     local an, ad = Abilities.attackMultiplier(attacker, move, special)
+    if PcAb116.handles(opts.data, attacker) then an, ad = 1, 1 end
     if an ~= 1 or ad ~= 1 then atk = math.max(1, math.floor(atk * an / ad)) end
     local dn, dd = Abilities.defenceMultiplier(defender, move, special)
+    if PcAb116.handles(opts.data, defender) then dn, dd = 1, 1 end
     if dn ~= 1 or dd ~= 1 then dfn = math.max(1, math.floor(dfn * dn / dd)) end
   end
   -- HELD ITEMS, on the same two stats and applied after the abilities the
@@ -419,7 +490,10 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   end
   -- GetDamageVars .scaleStats: when either stat no longer fits a byte,
   -- BOTH are quartered (losing low bits), each bumped to at least 1
-  if atk > 255 or dfn > 255 then
+  if pcStages and pcStages.halve then
+    -- (Polished Crystal's TruncateHL_BC halves both until they fit)
+    atk, dfn = require("src.battle.Gen2PolishedHeld119").truncate(pcStages, atk, dfn)
+  elseif atk > 255 or dfn > 255 then
     atk = math.max(1, math.floor(atk / 4))
     dfn = math.max(1, math.floor(dfn / 4))
   end
@@ -432,7 +506,7 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   -- formula; Gen 3 leaves the level alone and doubles the finished damage
   -- instead.  Those are not the same number -- doubling the level also
   -- doubles the +2 constant and re-floors -- so the two cannot share a path.
-  if crit and not ruleset.critMultiplier then level = level * 2 end
+  if crit and not ruleset.critMultiplier and not pc118 and not pr134 then level = level * 2 end
 
   local d = math.floor(math.floor(2 * level / 5) + 2)
   -- THE MOVE'S POWER, AS THIS TURN FINDS IT.  Most moves use the byte off
@@ -446,7 +520,33 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   if opts.powerMultiplier and opts.powerMultiplier ~= 1 then
     power = math.max(1, math.floor(power * opts.powerMultiplier))
   end
+  -- POLISHED CRYSTAL: ApplyDamageAbilities multiplies the level x power x
+  -- attack PRODUCT before DamagePass3 divides it (and AteAbilities retypes
+  -- the move there) -- Gen2PolishedAbilities116.beforeDivision; nil stage
+  -- and the plain formula on every other cartridge
+  local pcStage
+  if PcAb116.tables(opts.data or package.loaded["src.core.Data"]) and not opts.typeless then
+    local product = d * power * atk
+    -- (round 119) ApplyAttackBoosts / ApplyDefenseBoosts come first
+    if pcStages then
+      product = require("src.battle.Gen2PolishedHeld119").stageProduct(opts.data, attacker, defender, product,
+        { atkStage = stageOf(attacker, atkStat), defStage = stageOf(defender, defStat), crit = crit })
+    end
+    product, move = PcAb116.beforeDivision(attacker, defender, move, product,
+      { data = opts.data, special = special, weather = opts.weather })
+    if pc118 then
+      product = require("src.battle.Gen2PolishedHeld118").product(opts.data, attacker, defender, move, product,
+        { special = special, crit = crit, burned = pcBurned })
+    end
+    d = math.floor(math.floor(product / math.max(1, dfn)) / 50)
+    pcStage = "after"
+  elseif pr134 then
+    -- (Prism: one exact product over one divisor -- the power fraction and
+    -- the critical multiplier ride in it)
+    d = math.floor(math.floor(d * power * atk * pr134.num / (math.max(1, dfn) * pr134.den)) / 50)
+  else
   d = math.floor(math.floor(d * power * atk / math.max(1, dfn)) / 50)
+  end
 
   -- A MOVE THAT HITS BOTH OF THEM DOES HALF TO EACH.
   --
@@ -475,7 +575,10 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   -- as damage * modifier / 10.  The confusion self-hit reaches
   -- CalculateDamage directly and never runs `stab`, so the typeless path
   -- skips weather along with STAB and the type chart.
-  if not opts.typeless and opts.weather then
+  -- (Polished Crystal folds it into the matchup instead: pcOne below)
+  local PcBattle = require("src.battle.Gen2PolishedBattle")
+  local pcOne = not opts.typeless and PcBattle.matchupDamage(opts.data, 1, nil) ~= nil
+  if not opts.typeless and opts.weather and not pcOne then
     d = Weather.applyModifier(d, opts.weather, move.type, move.effect)
   end
 
@@ -486,8 +589,9 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     for _, t in ipairs(attacker.curTypes) do
       if t == move.type then stab = true break end
     end
-    if stab then
-      d = math.floor(d * 3 / 2)
+    if stab and not pcOne then
+      -- (Prism: Adaptability's x2, Naljo Fury's x5/2 -- pr134.stab)
+      d = math.floor(d * (pr134 and pr134.stab[1] or 3) / (pr134 and pr134.stab[2] or 2))
     end
 
     -- type effectiveness: each TypeEffects row is applied to the
@@ -523,10 +627,18 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
       return 0, { crit = false, typeMult = 0,
                   ability = Abilities.of(defender) }
     end
+    if pcOne then
+      -- POLISHED CRYSTAL: STAB, weather and the chart in one matchup byte,
+      -- one multiply and one divide (Gen2PolishedBattle.matchupDamage)
+      d = PcBattle.matchupDamage(opts.data, d, TypeChart.rows(move.type, defender.curTypes),
+        stab, opts.weather and Weather.modifier(opts.weather, move.type, move.effect), foresight,
+        { attacker = attacker })
+    else
     for _, m in ipairs(TypeChart.rows(move.type, defender.curTypes)) do
       -- the identified GHOST's zero row is the one skipped; every other
       -- row a dual-typed Pokemon carries still applies
       if not (foresight and m == 0) then d = math.floor(d * m / 10) end
+    end
     end
     if d == 0 then
       -- a 2-3 damage hit at 0.25x floors to zero: the original flags
@@ -538,11 +650,19 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     -- the cartridge applies it to the finished damage rather than the stat,
     -- which is not the same number once the floors are counted.
     local pn, pd = Abilities.damageMultiplier(attacker, move)
+    if pcStage and PcAb116.handles(opts.data, attacker) then pn, pd = 1, 1 end
     if pn ~= 1 or pd ~= 1 then d = math.floor(d * pn / pd) end
+    -- POLISHED CRYSTAL's damage-hook abilities newer than Gen 3 (Technician,
+    -- Tinted Lens, Filter, Multiscale ... -- Gen2PolishedAbilityHooks.damage;
+    -- d unchanged on every other cartridge)
+    d = require("src.battle.Gen2PolishedAbilityHooks").damage(attacker, defender, move, d,
+      { data = opts.data, mult = mult, special = special, weather = opts.weather, stage = pcStage })
     -- FLASH FIRE, once something has lit it: every FIRE move this Pokemon
     -- makes is half again as strong for the rest of the battle.  The flag
     -- rides the battler, so it leaves when the Pokemon does.
     local fn, fd = Abilities.flashFireBoost(attacker, move)
+    -- (Polished Crystal applies it on the product: Gen2PolishedHeld119)
+    if pc118 and require("src.battle.Gen2PolishedHeld119").flashFireOnProduct(opts.data) then fn, fd = 1, 1 end
     if fn ~= 1 or fd ~= 1 then d = math.floor(d * fn / fd) end
     -- ...and the sixteen type trinkets, each by its own parameter: 10
     -- percent for a CHARCOAL or a MAGNET, 5 for the two INCENSEs.  Reading

@@ -50,14 +50,22 @@
 
 local RoamMons = {}
 
--- wRoamMon1/2/3, in the cartridge's order. Gold and Silver fill all three;
--- Crystal fills the first two.
-local SLOTS = { "RAIKOU", "ENTEI", "SUICUNE" }
-RoamMons.SLOTS = SLOTS
-
--- InitRoamMons: `ld a, 40 / ld [wRoamMon1Level], a` -- every beast, every
--- version.
-RoamMons.LEVEL = 40
+-- wRoamMon1/2/3, in the cartridge's order, are the import's (round 117:
+-- field.gen2RomTables.roam.slots, InitRoamMons read off the ROM).  Gold and
+-- Silver fill all three; Crystal fills the first two.  A beast's save entry
+-- carries its slot number; an older entry is matched to its slot by the
+-- species' save key (Gen2Commands.roamSlotKey).
+local function slotName(save, n)
+  local roam = save and save.g2Roam
+  for name, info in pairs(type(roam) == "table" and roam or {}) do
+    if type(info) == "table" and tonumber(info.slot) == n then return name end
+  end
+  local G2 = require("src.script.Gen2Commands")
+  local data = G2.roamData and G2.roamData()
+  local slot = data and data.slots and data.slots[n]
+  return slot and G2.roamSlotKey(nil, slot) or nil
+end
+RoamMons.slotName = slotName
 
 -- `cp 100` -- a is 0..255, so this passes 100 times in 256.
 local ROAM_ROLL = 100
@@ -93,10 +101,22 @@ function RoamMons.check(save, mapId, onWater, rng)
   rng = rng or (love and love.math and love.math.random) or math.random
 
   local a = rng(0, 255)
+  -- PRISM'S ONE ROAMER (round 118, field.gen2RomTables.roam.single): its
+  -- CheckEncounterRoamMon goes from `cp n / jr nc` straight to the map
+  -- compare -- no `and 3` slot pick, so every roll under n is the roamer
+  local G2 = require("src.script.Gen2Commands")
+  local data = G2.roamData and G2.roamData()
+  if data and data.single then
+    if a >= (tonumber(data.roll) or ROAM_ROLL) then return nil end
+    local name = slotName(save, 1)
+    local info = name and roam[name]
+    if type(info) ~= "table" or info.active == false or info.mapId ~= mapId then return nil end
+    return name, info
+  end
   if a >= ROAM_ROLL then return nil end     -- cp 100 / jr nc
   a = a % 4                                 -- and %00000011
   if a == 0 then return nil end             -- jr z
-  local name = SLOTS[a]                     -- dec a, then index the slot
+  local name = slotName(save, a)            -- dec a, then index the slot
 
   local info = name and roam[name]
   if type(info) ~= "table" or info.active == false then return nil end
@@ -114,7 +134,7 @@ function RoamMons.encounterFor(name, info)
   if type(info) ~= "table" then return nil end
   return {
     species = info.speciesId,
-    level = tonumber(info.level) or RoamMons.LEVEL,
+    level = tonumber(info.level),
     roamer = name,
     roamerHP = tonumber(info.hp) or 0,
   }

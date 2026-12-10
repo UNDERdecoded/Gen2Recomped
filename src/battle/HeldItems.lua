@@ -51,13 +51,17 @@ HeldItems.EFFECT = {
   FOCUS_BAND = 79,
 }
 
-local TYPE_BY_EFFECT = {
-  [50] = "NORMAL", [51] = "FIGHTING", [52] = "FLYING",
-  [53] = "POISON", [54] = "GROUND", [55] = "ROCK", [56] = "BUG",
-  [57] = "GHOST", [58] = "FIRE", [59] = "WATER", [60] = "GRASS",
-  [61] = "ELECTRIC", [62] = "PSYCHIC", [63] = "ICE", [64] = "DRAGON",
-  [65] = "DARK", [66] = "STEEL",
-}
+-- Which held effect boosts which type is the cartridge's TypeBoostItems
+-- (`db effect, type` to $FF), read at import (round 117: Gen2RomTables ->
+-- data.field.gen2RomTables.typeBoost).  Prism's ends on its own types (no
+-- Steel row; Bird, Gas and Sound ones), and Polished Crystal has no such
+-- table at all -- its numbers 50-66 are Light Clay, Focus Sash, Wide Lens and
+-- the like, which the old Gold copy turned into type boosters.
+local function typeByEffect(data)
+  local field = data and data.field
+  local t = field and field.gen2RomTables
+  return t and t.typeBoost or nil
+end
 
 local STATUS_BY_EFFECT = {
   [HeldItems.EFFECT.HEAL_POISON] = "PSN",
@@ -135,6 +139,8 @@ end
 local function consume(holder)
   local mon = monOf(holder)
   if not mon then return end
+  -- round 135: Prism's Unburden notes the item going (src/battle/Gen2PrismAbilities135.lua)
+  if HeldItems.onConsume135 then pcall(HeldItems.onConsume135, holder) end
   mon.item, mon.heldItem = nil, nil
 end
 HeldItems.consume = consume
@@ -223,7 +229,8 @@ end
 
 function HeldItems.applyTypeBoost(data, attacker, moveType, damage)
   local effect, param = HeldItems.effect(data, attacker)
-  if TYPE_BY_EFFECT[effect] ~= moveType then return damage end
+  local types = typeByEffect(data)
+  if not (types and types[effect] ~= nil and types[effect] == moveType) then return damage end
   -- ItemAttributes stores 10 for the retail type boosters: x1.10, with the
   -- floor occurring here inside the damage pipeline.
   return math.max(1, math.floor(damage * (100 + param) / 100))

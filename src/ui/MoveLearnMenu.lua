@@ -24,10 +24,30 @@ local HM_MOVES = {
   WHIRLPOOL = true, WATERFALL = true,
 }
 
+-- GEN 2 has no constants.machines: its machines are ITEMS carrying
+-- machine = { kind, move } (RomExtractorGen2, counted from the cartridge's
+-- own TM pocket code -- Gen2MachineCounts).  Prism's HMs include ROCK SMASH
+-- and not FLASH, Polished Crystal's leave FLASH a TM, so the fixed list above
+-- protected the wrong moves on both (round 115).
+local function gen2ItemHMs(game)
+  if not require("src.core.GameVersion").isGen2() then return nil end
+  local out, any = {}, false
+  for _, def in pairs((game.data and game.data.items) or {}) do
+    local m = type(def) == "table" and def.machine
+    if type(m) == "table" and m.kind == "HM" and m.move then
+      out[m.move] = true
+      any = true
+    end
+  end
+  return any and out or nil
+end
+
 local function hmMoves(game)
   local machines = game and game.data and game.data.constants
                    and game.data.constants.machines
-  if type(machines) ~= "table" then return HM_MOVES end
+  if type(machines) ~= "table" then
+    return (game and game.data and gen2ItemHMs(game)) or HM_MOVES
+  end
   local out, any = {}, false
   for _, entry in pairs(machines) do
     if type(entry) == "table" and entry.kind == "HM" and entry.move then

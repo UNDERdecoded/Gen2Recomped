@@ -269,12 +269,15 @@ P.PERISH_SONG_EFFECT = function(battle, user, target)
   local set = false
   for _, b in ipairs({ user, target }) do
     if b and b.mon and b.mon.hp > 0 and not b.perishTurns then
-      b.perishTurns = 3
+      -- r129: Gen 2 starts the count at 4 (BattleCommand_PerishSong), so it
+      -- prints 3, 2, 1, 0 (src/ui/Gen2RomLines129.lua)
+      b.perishTurns = require("src.ui.Gen2RomLines129").perishStart(battle) or 3
       set = true
     end
   end
   if not set then return { Strings("But, it failed!") } end
-  return { Strings("All POKéMON that\nhear the song will\nfaint in three turns!") }
+  return { require("src.ui.Gen2RomLines129").startPerish(battle)
+           or Strings("All POKéMON that\nhear the song will\nfaint in three turns!") }
 end
 
 -- ---------------------------------------------------------------------
@@ -364,6 +367,8 @@ P.SPIKES_EFFECT = function(battle, user, target)
   -- eighth, a sixth, a quarter (BattleState:abilitySwitchIn).  Gen 2 has
   -- the one layer (pokecrystal SpikesEffect) and keeps `true`.
   local GameVersion = require("src.core.GameVersion")
+  -- round 132: a Gen 2 cartridge's own layer limit and line (src/battle/Gen2Battle132.lua)
+  do local r132 = GameVersion.isGen2() and require("src.battle.Gen2Battle132").set(battle, user, target) if r132 then return r132 end end
   if GameVersion.isGen3() or GameVersion.isGen4() then
     local layers = (side.spikes == true) and 1 or (tonumber(side.spikes) or 0)
     if layers >= 3 then return { Strings("But, it failed!") } end
@@ -1141,5 +1146,11 @@ F.TRIPLE_KICK_EFFECT = {
 -- unimplemented, and carries nothing -- adding stage callbacks here would
 -- fight the special case rather than replace it.
 F.COUNTER_EFFECT = {}
+
+-- round 130: the Gen 2 hacks' own effects, run off their ROM scripts
+-- (src/battle/Gen2HackEffects130.lua); merged the same non-destructive way
+pcall(function() require("src.battle.Gen2HackEffects130").mergeInto(Gen3MoveEffects) end)
+-- round 131: the rest of them (src/battle/Gen2HackEffects131.lua)
+pcall(function() require("src.battle.Gen2HackEffects131").mergeInto(Gen3MoveEffects) end)
 
 return Gen3MoveEffects

@@ -212,7 +212,7 @@ end
 -- ---------------------------------------------------------------------------
 -- states (gUI.state): list 0, new 1, view 4, copy 5, erase 6, start 7
 -- ---------------------------------------------------------------------------
-local STATE_NUM = { list = 0, new = 1, view = 4, copy = 5, erase = 6, start = 7 }
+local STATE_NUM = { list = 0, new = 1, options = 3, view = 4, copy = 5, erase = 6, start = 7 } -- round 102: options (Options102.lua)
 
 function FileSelect:update(input)
   self.counter = self.counter + 1
@@ -245,11 +245,13 @@ function FileSelect:update(input)
   elseif st == "view" then return self:updateView(input)
   elseif st == "copy" then return self:updateCopy(input)
   elseif st == "erase" then return self:updateErase(input)
-  elseif st == "new" then return self:updateNew(input) end
+  elseif st == "new" then return self:updateNew(input)
+  elseif st == "options" then return require("src.zelda.tmc.Options102").update(self, input) end -- round 102
 end
 
 -- sub_08050940
 function FileSelect:updateList(input)
+  if require("src.zelda.tmc.FileSelect102").update(self, input) then return end -- round 102: L + a direction / B turns the Link preview
   local row = self.row
   if input.pressed("up") and row > 0 then row = row - 1
   elseif input.pressed("down") and row < 2 then row = row + 1 end
@@ -727,9 +729,13 @@ function FileSelect:draw()
     local e = o[t]
     if e then obj(e.frame, e.x, e.y, e.pal, e.prio) end
   end
+  local F102 = require("src.zelda.tmc.FileSelect102") -- round 102: types 23-25 (Link, sword, staff-roll mark)
+  F102.drawPpu(self)
+  require("src.zelda.tmc.Options102").draw(self) -- round 102: the OPTIONS screen's objects
   local g = love.graphics
   g.setColor(1, 1, 1, 1)
   g.draw(p:render(), 0, 0)
+  F102.drawLink(self)
   if self.fade then
     local lv = self.fade.level
     g.setColor(0, 0, 0, math.max(0, math.min(1, lv / 256)))

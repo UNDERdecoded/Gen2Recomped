@@ -15,7 +15,7 @@ script is thirty lines of parsing rather than tools/prism_symbols.py's search.
         --rom polishedcrystal/polishedcrystal-3.2.3.gbc \\
         --charmap polishedcrystal/constants/charmap.asm \\
         --out tools/rom_manifest_polishedcrystal.json \\
-        --sym-out tools/pokepolished.sym
+        --sym-out <scratch>/pokepolished.sym   (optional; never under tools/)
 
 THE BUILD IS REPRODUCIBLE, which is the whole reason the hash below can be
 trusted. `COPYRIGHT = @$(shell date '+%Y')` in the Makefile looks like it stamps
@@ -145,7 +145,7 @@ def main():
                     help="reuse the charmap from an existing manifest JSON "
                          "when the source tree is not to hand")
     ap.add_argument("--out", required=True, help="manifest JSON to write")
-    ap.add_argument("--sym-out", help="also copy the .sym here (tools/pokepolished.sym)")
+    ap.add_argument("--sym-out", help="also copy the .sym here (scratch only: the .sym is not tracked or shipped)")
     ap.add_argument("--version", default="3.2.3")
     args = ap.parse_args()
 

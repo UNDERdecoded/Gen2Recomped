@@ -129,6 +129,15 @@ function Stats.calc(speciesDef, level, dvs, statExp, evs, nature)
     -- ~40 existing call sites pass, so accept them in those positions too
     return Stats.calcGen3(speciesDef, level, dvs, evs or statExp, nature)
   end
+  -- POLISHED CRYSTAL ONLY: a six-key DV block (one carrying `spdef`) is the
+  -- hack's three DV bytes, and its statExp is the EV block that replaced stat
+  -- exp (src/pokemon/Gen2PolishedStats.lua, CalcPkmnStatC).  No Gold, Silver,
+  -- Crystal or Prism mon carries `spdef` in its DVs, and the module refuses
+  -- on any other cartridge, so the classic path below is theirs unchanged.
+  if type(dvs) == "table" and dvs.spdef ~= nil then
+    local PS = require("src.pokemon.Gen2PolishedStats")
+    if PS.active() then return PS.calc(speciesDef, level, dvs, statExp, nature) end
+  end
   statExp = statExp or {}
   local base = speciesDef.baseStats
   local out = {}
@@ -146,6 +155,13 @@ function Stats.calc(speciesDef, level, dvs, statExp, evs, nature)
     out.spdef = calcOne(base.spdef, dvs.special or 0,
                         statExp.special, level, false)
     out.special = out.spatk
+  end
+  -- POLISHED CRYSTAL ONLY: a numeric `nature` is the hack's MON_NATURE
+  -- (mon.pcNature, 0..24); CalcPkmnStatC scales every stat but HP by it.
+  -- Crystal / Gold / Silver mons carry none and pass nil, so nothing changes
+  -- for them, and the module refuses on any other cartridge.
+  if type(nature) == "number" then
+    require("src.pokemon.Gen2PolishedNature").apply(out, nature)
   end
   return out
 end
@@ -179,7 +195,7 @@ function Stats.ensure(speciesDef, mon)
     end
     if base.spatk and base.spdef and not mon.stats.spatk then
       local full = Stats.calc(speciesDef, mon.level or 1, mon.dvs or {},
-                              mon.statExp)
+                              mon.statExp, nil, mon.pcNature)
       mon.stats.spatk, mon.stats.spdef = full.spatk, full.spdef
     end
     return mon
@@ -188,7 +204,8 @@ function Stats.ensure(speciesDef, mon)
     mon.stats = Stats.calcGen3(speciesDef, mon.level or 1, mon.ivs, mon.evs,
                                mon.nature)
   else
-    mon.stats = Stats.calc(speciesDef, mon.level or 1, mon.dvs or {}, mon.statExp)
+    mon.stats = Stats.calc(speciesDef, mon.level or 1, mon.dvs or {}, mon.statExp,
+                           nil, mon.pcNature)
   end
   mon.hp = math.max(0, math.min(tonumber(mon.hp) or mon.stats.hp, mon.stats.hp))
   return mon

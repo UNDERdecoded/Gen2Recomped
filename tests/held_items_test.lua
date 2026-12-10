@@ -16,6 +16,11 @@ end
 
 local data = {
   constants = { generation = 2 },
+  -- which held effect boosts which type is the import's (TypeBoostItems)
+  field = { gen2RomTables = { typeBoost = {
+    [HeldItems.EFFECT.WATER_BOOST] = "WATER",
+    [HeldItems.EFFECT.DRAGON_BOOST] = "DRAGON",
+  } } },
   items = {
     QUICK_CLAW = item("QUICK_CLAW", 74, 60),
     BRIGHTPOWDER = item("BRIGHTPOWDER", 77, 20),

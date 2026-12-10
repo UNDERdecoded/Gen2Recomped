@@ -764,7 +764,7 @@ end
 Assets.register(BattleState.invalidate)
 
 -- the species' SGB palette (active COLORS pack), or nil
-local function monPalette(data, species, shiny)
+local function monPalette(data, species, shiny, mon)
   -- A SINNOH PIC IS ALREADY IN COLOUR, so there is no Game Boy palette to put
   -- on it and every COLORS mode that tries makes it worse.
   --
@@ -797,9 +797,9 @@ local function monPalette(data, species, shiny)
   -- argument is for.
   if require("src.core.GameVersion").isGen4() then return nil end
   local PaletteFX = require("src.render.PaletteFX")
-  local colors = PaletteFX.monPal(data, species, nil, shiny)
+  local colors = PaletteFX.monPal(data, species, nil, shiny, mon)
   if not colors then return nil end
-  local name = PaletteFX.monPalName(data, species, nil, shiny)
+  local name = PaletteFX.monPalName(data, species, nil, shiny, mon)
   -- prefix so GBC vs RED++ cache keys don't collide on shared names
   if PaletteFX.usesGbcPack() then name = "redpp:" .. name end
   return { name = name, colors = colors }
@@ -983,7 +983,15 @@ end
 local StatBox = {}
 StatBox.__index = StatBox
 
-function StatBox.new(game, mon, onDone)
+function StatBox.new(game, mon, onDone, level, before)
+  -- POLISHED (round 137): PrintStatDifferences' two pages in place of this
+  -- box when the stats before are known (src/ui/Gen2StatDiff137.lua)
+  local okSD, sd137 = pcall(require("src.ui.Gen2StatDiff137").forStatBox, game, mon, onDone, level, before)
+  if okSD and sd137 then return sd137 end
+  -- round 139: GSC / Prism print the box at GiveExperiencePoints' own cells
+  -- (src/ui/Gen2StatBox139.lua)
+  local okB, box139 = pcall(require("src.ui.Gen2StatBox139").forStatBox, game, mon, onDone)
+  if okB and box139 then return box139 end
   return setmetatable({ game = game, mon = mon, onDone = onDone }, StatBox)
 end
 
@@ -1084,7 +1092,7 @@ local function makeBattler(data, mon, isPlayer, save)
         isPlayer and "back" or "front",
         { mon = mon, kind = "battle" })
       return getImage(path, monPalette(data, mon.species,
-        require("src.pokemon.Pokemon").isShiny(mon)), tc)
+        require("src.pokemon.Pokemon").isShiny(mon), mon), tc)
     end)(),
     -- Crystal's front-pic frame animation.  Only the FRONT pic carries
     -- animation tiles, so the player's back pic has none -- and Gold and
@@ -1460,9 +1468,10 @@ function BattleState.newWild(game, species, level, opts)
     local Encounter=require('src.world.Encounter')
     form=Encounter.gen4Form(Encounter.forMap(game.data,mapDef,mapId),species)
   end
-  if form==nil and require("src.core.GameVersion").get()=="polishedcrystal"
-     and game.data.pokemon[species] and game.data.pokemon[species].forms then
-    form=require("src.pokemon.PolishedUnown").choose(game.save)
+  -- Polished Crystal's GenerateWildForm (Unown's unlocked letters, the
+  -- Magikarp / Ekans / Arbok / Dunsparce rolls; Gen2PolishedForms)
+  if require("src.core.GameVersion").get()=="polishedcrystal" then
+    form=require("src.pokemon.Gen2PolishedForms").wildForm(game,species,form)
   end
   local wild = Pokemon.new(game.data, species, level, nil, form)
   -- SYNCHRONIZE'S NATURE AND CUTE CHARM'S GENDER, decided with the slot (see
@@ -1511,13 +1520,43 @@ function BattleState.newWild(game, species, level, opts)
   if opts and opts.roamerSeed then
     Pokemon.applySeed(game.data, wild, opts.roamerSeed)
   end
+  -- GEN 2 DVs THE SCRIPT CHOSE (round 118: Prism's park spots carry their
+  -- own, GenerateParkMinigameDVs, which LoadEnemyMon uses in the park)
+  if opts and type(opts.dvs) == "table" and type(wild.dvs) == "table" then
+    local def = require("src.pokemon.Gen4Forms").definition(game.data, wild)
+    if def then
+      wild.dvs = opts.dvs
+      wild.stats = require("src.pokemon.Stats").calc(def, wild.level or 1, wild.dvs, wild.statExp, nil, wild.pcNature)
+      wild.hp = wild.stats.hp
+    end
+  end
+  -- GEN 2 ROAMERS (round 119): the DVs the slot keeps (src/world/Gen2Roam119.lua)
+  if self.roamer and GameVersion.isGen2() then
+    -- (round 120) Polished's slot keeps personality / form / status too
+    require("src.world.Gen2Roam120").beforeBattler(game, wild, opts)
+    require("src.world.Gen2Roam119").beforeBattler(self, game, wild, opts)
+  end
   self.enemy = makeBattler(game.data, wild, false)
   require("src.battle.Gen2Wild").initialize(self, opts)
+  -- GEN 2 (round 120): each cartridge's own catch and TryEnemyFlee
+  -- (src/battle/Gen2Catch120.lua, src/battle/Gen2Flee120.lua)
+  if GameVersion.isGen2() then
+    require("src.battle.Gen2Catch120").begin(self, game, opts)
+    require("src.battle.Gen2Flee120").begin(self)
+  end
+  -- PRISM (round 119): the park's balls and TryEnemyFlee (src/battle/Gen2Prism119.lua)
+  if GameVersion.get() == "prism" then
+    local P119 = require("src.battle.Gen2Prism119")
+    P119.install()
+    if P119.rules(self) then self.g2FleeRom = true end
+  end
   if self.roamer then
     local kept = math.floor(tonumber(opts.roamerHP) or 0)
     if kept > 0 then
       self.enemy.mon.hp = math.max(1, math.min(kept, self.enemy.mon.stats.hp))
     end
+    -- (round 119) LoadEnemyMon reloads only the stored HP's low byte
+    if GameVersion.isGen2() then require("src.world.Gen2Roam119").loadHP(self, game, opts) end
     -- ...AND THE STATUS CARRIES TOO, on the cartridge that has one to carry.
     -- Gen 2's roam slot keeps HP and nothing else; Gen 3's keeps a status
     -- byte beside it (UpdateRoamerHPStatus writes both), which is what makes
@@ -1736,6 +1775,8 @@ local function buildTrainerParty(game, oppClass, partyIndex, partyDef)
       goto continue
     end
     do
+    -- Polished Crystal: a badge-scaled slot's real level (Gen2PolishedLevels)
+    slot = require("src.pokemon.Gen2PolishedLevels").trainerSlot(game.data, game.save, slot)
     local mon = Pokemon.new(game.data, slot.species, slot.level, nil, slot.form)
     -- fixed trainer DVs, recomputed stats.  A party slot that carries its OWN
     -- DVs and stat exp is a stored mon rather than a generated one -- the
@@ -1750,6 +1791,7 @@ local function buildTrainerParty(game, oppClass, partyIndex, partyDef)
     local cartridgePid = require("src.battle.Gen4TrainerPersonality").apply(
       game, game.data.trainers and game.data.trainers[oppClass], slot, mon)
     if slot.statExp then mon.statExp = slot.statExp end
+    mon.happiness = require("src.pokemon.Gen2Happiness126").trainer(game.data) or mon.happiness -- r126: Polished's trainer arm
     if slot.happiness then mon.happiness = slot.happiness end
     if slot.stats then
       -- a stored stat block wins outright: the Battle Tower's opponents carry
@@ -1770,6 +1812,17 @@ local function buildTrainerParty(game, oppClass, partyIndex, partyDef)
       end
     end
     mon.hp = mon.stats.hp
+    -- POLISHED CRYSTAL: the class row's EVs and DVs, nature 0, and the slot's
+    -- own DV / personality / EV overrides (GetTrainerEVsDVsAndPersonality,
+    -- ReadTrainerParty -- Gen2PolishedStats).  Refuses on every other
+    -- cartridge, so their trainers keep the fixed DVs above.
+    if not slot.stats and not slot.dvs then
+      local PcStats = require("src.pokemon.Gen2PolishedStats")
+      if PcStats.active(game.data) then
+        local cls = game.data.trainers and game.data.trainers[oppClass]
+        PcStats.trainerMon(game.data, mon, cls and cls.index, slot)
+      end
+    end
     -- A TRAINER'S BALL CAPSULE: Pokemon_SetBallSeal(trmon.cbSeal) -- capsule
     -- cbSeal - 1 of pl_cb_data.narc (HeartGold / SoulSilver: /a/1/8/5), as
     -- capsule id 1 (Gen4PtCapsuleArt `trainerCapsules`)
@@ -1804,6 +1857,12 @@ end
 BattleState.buildTrainerParty = buildTrainerParty
 
 function BattleState:trainerLabel_()
+  -- round 148: a Gen 2 cartridge's <ENEMY> is the class and the name
+  -- (src/battle/Gen2Enemy148.lua)
+  if not self.trainerLabel and self.kind == "trainer" and GameVersion.isGen2() then
+    local ok148, l148 = pcall(require("src.battle.Gen2Enemy148").label, self)
+    if ok148 and l148 then return l148 end
+  end
   return self.trainerLabel or (self.trainer and self.trainer.name) or "?"
 end
 
@@ -2630,6 +2689,15 @@ function BattleState:stepExpBar()
   if not (self.player and self.expShown) then return false end
   local HudTiles = require("src.render.HudTiles")
   local target = HudTiles.expBarPixels(self.data, self.player.mon)
+  -- round 139: AnimateExpBar.LoopLevels runs the bar to its end once per
+  -- level and holds it there for "grew to level" (src/battle/Gen2LevelUp139.lua)
+  if self.expTarget139 then
+    if self.expShown >= self.expTarget139 then
+      self.expShown, self.expTarget139 = self.expTarget139, nil
+      return false
+    end
+    target = self.expTarget139
+  end
   if self.expShown == target then
     self.expShown = nil
     return false
@@ -4723,6 +4791,9 @@ function BattleState:update(dt)
     end
     if input:wasPressed("a") then
       local choice = self:menuActions()[self.menuIndex]
+      -- PRISM (round 137): GUARD stands where PACK does in Pokemon-only mode;
+      -- it sets the bit and goes on to FIGHT (BattleMenu_Guard)
+      if choice == "item" and require("src.battle.Gen2PrismParity137").chooseGuard(self) then choice = "fight" end
       -- BattleMenu_Pack `.contest` (core.asm:4990): `ld a, PARK_BALL /
       -- ld [wCurItem], a / call DoItemEffect`.  No pack, no submenu -- the
       -- third slot IS the ball, so the item action becomes the throw.
@@ -5565,6 +5636,8 @@ function BattleState:computeDamage(user, target, move, opts)
   if self.data and self.data.constants and self.data.constants.generation == 2 then
     opts = opts or {}
     opts.data = opts.data or self.data
+    -- round 137: Prism's badge type boosts read the player's save
+    opts.battle137 = opts.battle137 or self
   end
   -- DoWeatherModifiers reads wBattleWeather inside the damage calc; the port
   -- keeps it on the field, so it rides in on opts rather than widening
@@ -5904,6 +5977,12 @@ function BattleState:resolveTurn(playerAction)
     pFirst = TurnOrder.firstMover(self.player, pMove, self.enemy, eMove,
                                   self.rng, self.linkInvertTie, self, self.data)
   end
+  -- PRISM (round 137): DetermineMoveOrder puts a guarding player first,
+  -- ahead of the Quick Claw check (src/battle/Gen2PrismParity137.lua)
+  if self.player and self.player.prismGuard137 and not self:isDouble()
+     and require("src.battle.Gen2PrismParity137").guardFirst(self) then
+    pFirst, pClaw, eClaw = true, nil, nil
+  end
   if pClaw or eClaw then
     local holder = pClaw and self.player or self.enemy
     self:say(Strings("%s's QUICK CLAW\nactivated!", displayName(holder)))
@@ -5977,6 +6056,9 @@ function BattleState:resolveTurn(playerAction)
   -- BLACK AND WHITE: who chose what, Quick Claw / Custap, Pursuit before a
   -- switch (src/battle/Gen5MoveRules.lua)
   if self.bw then order = require("src.battle.Gen5MoveRules").arrange(self, order) end
+  -- each battler's place in this turn's order (POLISHED CRYSTAL's ANALYTIC:
+  -- wEnemyGoesFirst xor hBattleTurn -- src/battle/Gen2PolishedAbilities116)
+  for i, e in ipairs(order) do if type(e[1]) == "table" then e[1].turnSlot = i end end
   -- WHAT EACH BATTLER CHOSE, for the moves that read it before it acts
   -- (Sucker Punch, Me First -- src/battle/Gen4MoveEffects.lua)
   self.turnActions = { turn = self.turnCount }
@@ -6215,11 +6297,18 @@ function BattleState:abilitySwitchIn(battler)
     require("src.battle.Gen4MoveEffects").onSwitchIn(self, battler, "pre")
     if not (battler.mon and battler.mon.hp > 0) then return end
   end
+  -- round 131: Polished's Toxic Spikes, Prism's Lava Pool (src/battle/Gen2HackEffects131.lua)
+  if GameVersion.isGen2() then
+    -- round 132: Spikes layers / lines / hazard order by the ROM (src/battle/Gen2Battle132.lua)
+    local okS, done = pcall(require("src.battle.Gen2Battle132").onSwitchIn, self, battler)
+    if not (okS and done) then pcall(require("src.battle.Gen2HackEffects131").onSwitchIn, self, battler) end
+    if not (battler.mon and battler.mon.hp > 0) then return end
+  end
   -- SPIKES first: the hazard is paid on arrival, before the ability speaks.
   -- An eighth of maximum HP, and a FLYING or LEVITATing Pokemon never lands
   -- on them at all.
   local side = self.sideOf and self:sideOf(battler)
-  if side and side.spikes then
+  if side and side.spikes and not (GameVersion.isGen2() and require("src.battle.Gen2Battle132").owns(self)) then
     local grounded = Abilities.of(battler) ~= "LEVITATE"
     for _, t in ipairs(battler.curTypes or {}) do
       if t == "FLYING" then grounded = false end
@@ -6600,6 +6689,8 @@ function BattleState:shellBellDrain(attacker, dealt)
     require("src.battle.Gen5HoldItems").afterHit(self, attacker, dealt)
     return
   end
+  -- POLISHED CRYSTAL (round 119): EndMoveUserItems' Life Orb recoil
+  require("src.battle.Gen2PolishedHeld119").lifeOrb(self, attacker, dealt)
   if not (attacker and attacker.mon and attacker.mon.hp > 0) then return end
   if (dealt or 0) <= 0 then return end
   local share = HoldItems.shellBellShare(attacker)
@@ -6716,6 +6807,8 @@ function BattleState:holdItemTrigger(battler, when)
 end
 
 function BattleState:endOfTurn()
+  -- PRISM (round 137): the guard bit goes after the enemy's turn
+  if self.player and self.player.prismGuard137 then self.player.prismGuard137 = nil end
   -- the same ret: a decided battle never reaches HandlePoisonBurnLeechSeed
   -- or CheckNumAttacksLeft (core.asm:417-421, 456-460), so the residual
   -- sweep and the trapping-counter release are skipped on the turn a
@@ -6790,7 +6883,7 @@ function BattleState:endOfTurn()
   if self.field and (self.field.trickRoom or 0) > 0 then
     self.field.trickRoom = self.field.trickRoom - 1
     if self.field.trickRoom == 0 then
-      self:say(Strings("The twisted dimensions\nreturned to normal!"))
+      self:say(require("src.battle.Gen2Battle132").trickRoomEnded(self) or Strings("The twisted dimensions\nreturned to normal!"))
     end
   end
   -- Gen II HandleBetweenTurnEffects reaches held items only after weather and
@@ -6972,12 +7065,15 @@ function BattleState:gen3CountersTick()
       b.perishTurns = b.perishTurns - 1
       if b.perishTurns <= 0 then
         b.perishTurns = nil
-        self:sayNext(Strings("%s's PERISH count\nfell to 0!", displayName(b)))
+        -- r129: HandlePerishSong prints PerishCountText at 0 too (src/ui/Gen2RomLines129.lua)
+        self:sayNext(require("src.ui.Gen2RomLines129").perishCount(self, b, 0)
+                     or Strings("%s's PERISH count\nfell to 0!", displayName(b)))
         b.mon.hp = 0
         self:drainNext(b, 0)
         self:onFaint(b)
       else
-        self:sayNext(Strings("%s's PERISH count\nfell to %d!",
+        self:sayNext(require("src.ui.Gen2RomLines129").perishCount(self, b, b.perishTurns)
+                     or Strings("%s's PERISH count\nfell to %d!",
                              displayName(b), b.perishTurns))
       end
     end
@@ -7728,7 +7824,19 @@ function BattleState:gen3BackStrip(backPath)
   if type(form) ~= "table" then return nil end
   -- the strip has to belong to the pic actually being drawn, or a hooked
   -- replacement back would be animated out of somebody else's sheet
-  if backPath ~= form.back then return nil end
+  if backPath ~= form.back then
+    -- ...a back chosen on MY LOOK (src/online/BattleBacks.lua) brings its
+    -- own row of gTrainerBackPicTable: its own strip and its own anim
+    if not self.ownLook or not self.ownLook.b or type(record.images) ~= "table" then return nil end
+    for k, img in pairs(record.images) do
+      if type(img) == "table" and img.pic == backPath and type(img.strip) == "string" then
+        local anim = record.anims[k] or { rest = img.rest, throw = img.throw }
+        if type(anim) ~= "table" or type(anim.throw) ~= "table" then return nil end
+        return img.strip, anim, tonumber(img.frames)
+      end
+    end
+    return nil
+  end
   local index = tonumber(form.backIndex)
   local anim = index and record.anims[index]
   if type(anim) ~= "table" or type(anim.throw) ~= "table" then return nil end
@@ -8044,6 +8152,10 @@ function BattleState:executeAction(user, target, action)
   -- U-turn, Baton Pass -- src/battle/Gen4SwitchOut.lua): its chosen action
   -- left the field with it
   if user.g4Gone then return end
+  -- PRISM (round 119): TryEnemyFlee, before the wild Pokemon acts
+  if user == self.enemy and self.kind == "wild" and GameVersion.isGen2()
+     and (require("src.battle.Gen2Prism119").beforeEnemyAction(self)
+          or require("src.battle.Gen2Flee120").beforeEnemyAction(self)) then return end
   -- this battler's action is under way (Payback, Sucker Punch, Me First)
   user.actedTurn = self.turnCount
   -- A SWITCH NEEDS NO TARGET.  Everything else does, and with four on the
@@ -8343,6 +8455,10 @@ function BattleState:preRechargeChecks(user, target)
     -- player recharges, so the flinch eats the recharge turn and the
     -- flag survives (the Hyper Beam flinch glitch)
     user.flinched = false
+    -- round 135: Prism's Inner Focus prints its line and the move goes
+    -- ahead (src/battle/Gen2PrismAbilities135.lua)
+    local okIF, innerIF = pcall(require("src.battle.Gen2PrismAbilities135").innerFocus, self, user)
+    if okIF and innerIF then return false end
     self:sayNext(self:romText("_FlinchedText", "%s\nflinched!", displayName(user)))
     require("src.battle.Gen45Abilities").onFlinch(self, user)
     return true
@@ -8394,6 +8510,10 @@ function BattleState:statusInterrupt(user, target)
     end
     return true
   end
+  -- PRISM (round 137): a guarding Pokemon only braces itself (CheckPlayerTurn,
+  -- src/battle/Gen2PrismParity137.lua)
+  if user == self.player and user.prismGuard137
+     and require("src.battle.Gen2PrismParity137").guardTurn(self, user) then return true end
   -- UPROAR wakes everybody and keeps them awake: a Pokemon cannot be asleep
   -- while one is going on, on either side.
   if (self.player and self.player.uproarTurns)
@@ -8632,6 +8752,9 @@ function BattleState:performMove(user, target, moveInst, isCalled, suppressAnima
     battle = self, user = user, target = target, move = move,
     isCalled = isCalled or false,
   })
+  -- POLISHED CRYSTAL (round 119): DoMove's IncreaseMetronomeCount -- the
+  -- Metronome item's count (src/battle/Gen2PolishedHeld119.lua)
+  if not isCalled then require("src.battle.Gen2PolishedHeld119").onMove(self, user, move, releasing) end
 
   -- PROTECT stops a status move too, and it is the only check that has to
   -- happen before the effect record is consulted at all.
@@ -9314,6 +9437,8 @@ function BattleState:awardExp(fallen)
     -- from here and creeps to the new length
     local expBefore = self.player and mon == self.player.mon
       and HudTiles.expBarPixels(self.data, mon) or nil
+    -- round 139: the HUD's level / HP before the gain (src/battle/Gen2LevelUp139.lua)
+    local okPre, pre139 = pcall(require("src.battle.Gen2LevelUp139").capture, mon)
     local levels, gained = Experience.apply(self.data, mon, foe.def,
                                             foe.mon.level, self.kind == "trainer",
                                             split, mon.traded)
@@ -9347,13 +9472,25 @@ function BattleState:awardExp(fallen)
     end
     -- AnimateExpBar runs after the gained-EXP box and before the first
     -- GrewLevelText, so a level-up is the bar reaching the end and wrapping.
-    if expBefore and expBefore ~= HudTiles.expBarPixels(self.data, mon) then
+    -- round 139: Gen 2 runs AnimateExpBar's per-level loop, one stats box and
+    -- the move checks (src/battle/Gen2LevelUp139.lua); false leaves the rest
+    local ok139, done139 = pcall(require("src.battle.Gen2LevelUp139").run, self, mon, name,
+                                 levels, expBefore, okPre and pre139 or nil)
+    if not ok139 then Logger.error("Gen2LevelUp139: %s", tostring(done139)) end
+    done139 = ok139 and done139
+    if not done139 and expBefore and expBefore ~= HudTiles.expBarPixels(self.data, mon) then
       self:expBarNext(expBefore)
     end
     -- per level: GrewLevelText -> the stats window (PrintStatsBox) ->
     -- the move-learn checks (experience.asm:245-256)
     local game = self.game
-    for _, lv in ipairs(levels) do
+    -- round 138: Polished prints one stat window for the whole gain
+    -- (src/battle/Gen2LevelUp138.lua); nil / false leaves the loop below
+    local okL138, run138 = true, true
+    if not done139 then
+      okL138, run138 = pcall(require("src.battle.Gen2LevelUp138").run, self, mon, name, levels)
+    end
+    for _, lv in ipairs((okL138 and run138) and {} or levels) do
       -- experience.asm:248 fires per grew-level text
       require("src.world.PikachuFollower")
         .modifyHappiness(game.save, "LEVELUP", mon)
@@ -9362,10 +9499,12 @@ function BattleState:awardExp(fallen)
       if not require("src.pokemon.Gen2Friendship").levelUp(game.data,game.save,mon) then
         require("src.pokemon.Evolution").changeHappiness(mon, "LEVELUP")
       end
-      self:sayNext(Strings("%s grew\nto level %d!", name, lv))
+      -- r128: the cartridge's GrewToLevelText on Gen 2 (src/ui/Gen2RomLines128.lua)
+      self:sayNext(require("src.ui.Gen2RomLines128").grewToLevel(game, name, lv)
+        or Strings("%s grew\nto level %d!", name, lv))
       self:uiNext(function()
         require("src.core.Sound").play(game.data, "Level_Up")
-        return StatBox.new(game, mon)
+        return StatBox.new(game, mon, nil, lv)
       end)
       -- After PrintStatsBox, experience.asm reloads the active battler's
       -- wBattleMon and runs DrawHUDsAndHPBars, so its HP bar reflects the
@@ -9385,7 +9524,8 @@ function BattleState:awardExp(fallen)
       end
       if onField then self:drainNext() end
       for _, moveId in ipairs(Experience.movesLearnedAt(
-          self.data.pokemon[mon.species], lv)) do
+          require("src.pokemon.Gen2PolishedForms").def(self.data, mon,
+            self.data.pokemon[mon.species]), lv)) do
         self:learnMove(mon, moveId)
       end
     end
@@ -9529,9 +9669,12 @@ function BattleState:enemyMonFainted()
         -- "X is" off so "about to use" stays above the name, instead of the
         -- page ending on a bare nick (#565).  Then para "Will PLAYER" /
         -- "change POKéMON?" with YES/NO.
-        self:say(Strings("%s is\nabout to use\v%s!", self:trainerLabel_(), nextName))
+        -- r147: a Gen 2 cartridge's own OfferSwitch line (src/battle/Gen2Switch147.lua)
+        local okSw, sw1, sw2 = pcall(require("src.battle.Gen2Switch147").lines, self, nextName)
+        if not okSw then sw1, sw2 = nil, nil end
+        self:say(sw1 or Strings("%s is\nabout to use\v%s!", self:trainerLabel_(), nextName))
         self:sayChoice(
-          Strings("Will %s\nchange POKéMON?", self.game.save.player.name),
+          sw2 or Strings("Will %s\nchange POKéMON?", self.game.save.player.name),
           function(yes)
             if not yes then return end
             local game = self.game
@@ -9685,7 +9828,8 @@ function BattleState:enemyMonFainted()
       prize = P.prize(self.data, self.trainer, opts)
       if self.trainerB then prize = prize + P.prize(self.data, self.trainerB, opts) end
     end
-    self.game.save.money = self.game.save.money + prize
+    local mom125 = require("src.battle.Gen2MomSave125").apply(self, prize) -- r125: WinTrainerBattle's split
+    if not mom125 then self.game.save.money = self.game.save.money + prize end
     -- Prism's Spurge Bank ATM (event/bank.asm) offers DIRECT DEPOSIT: with it
     -- enabled, a quarter of what you win in battle is routed to the account
     -- instead of the wallet.  The switch lives in the ATM special
@@ -9693,11 +9837,12 @@ function BattleState:enemyMonFainted()
     -- so a save that turned it on and never saw a deduction was the switch
     -- doing nothing at all.
     local bank = self.game.save.g2Bank
-    if bank and bank.direct then
+    if bank and bank.direct and not mom125 then
       local cut = math.floor(prize / 4)
       self.game.save.money = self.game.save.money - cut
       bank.balance = (bank.balance or 0) + cut
     end
+    require("src.core.Gen2Money124").cap(self.game) -- r124: Gen 2 MaxMoney
     -- TrainerBattleVictory (core.asm:915-949) in order: EndLowHealthAlarm
     -- and the victory theme, TrainerDefeatedText, ScrollTrainerPicAfterBattle
     -- (the beaten trainer scrolls back in from the right, one column every 4
@@ -9747,14 +9892,24 @@ function BattleState:enemyMonFainted()
     -- only reached when the dataset has no `_MoneyForWinningText` of its own,
     -- which is every Gen 3 and Gen 4 cartridge.
     -- HGSS with Mom saving: msg_0197_01275 (src/world/HgssMomSavings.lua)
+    -- round 136: WinTrainerBattle runs CheckPickup after the trainer's loss
+    -- line and before the prize line (src/battle/Gen2PrismAbilities135.lua)
+    if not self.prismPickup136 then
+      self.prismPickup136 = true
+      pcall(require("src.battle.Gen2PrismAbilities135").pickup, self)
+    end
     local momLine = nil
     pcall(function() momLine = require("src.world.HgssMomSavings").prizeLine(self, prize) end)
+    momLine = momLine or (mom125 and mom125.line) -- r125: "Sent some to MOM!"
     if momLine then self:sayNext(momLine) else
     self:sayNext(self:romText("_MoneyForWinningText",
       "%s got " .. require("src.core.GameVersion").moneySign() .. "%d\nfor winning!",
       self.game.save.player.name, prize))
     end
   end
+  -- round 135: Prism's CheckPickup after a won battle (src/battle/Gen2PrismAbilities135.lua)
+  -- (round 136: a trainer win already ran it ahead of the prize line)
+  if not self.prismPickup136 then pcall(require("src.battle.Gen2PrismAbilities135").pickup, self) end
   self.result = "win"
   -- PLATINUM / HGSS: the last foe going down in the same breath as the last
   -- of the player's own Pokemon (recoil, Explosion, a sandstorm tick) is a
@@ -9873,7 +10028,34 @@ function BattleState:playerMonFainted()
     end
     -- Oak's Lab starter rival: Rival1WinText only (no blackout lines).
     -- Any other wipe, including Route 22 RIVAL1, still blacks out.
-    if not BattleState.isOaksLabStarterRival(self) then
+    -- r142: a CANLOSE trainer battle that carries a loss line (the Prism
+    -- arcade, the Polished Battle Tower).  HandlePlayerBlackOut: with
+    -- wLossTextPointer set the trainer slides back in and says it, and
+    -- BATTLETYPE_CANLOSE returns before the blackout lines.
+    if self.canLose and self.lossText and self.kind == "trainer"
+       and require("src.core.GameVersion").isGen2() then
+      self:actNext(function()
+        self.showEnemyTrainer = self.trainerPic ~= nil
+        if self.showEnemyTrainer then self:slidePic("foe", 64, 16, 2) end
+      end)
+      for page in (self.lossText .. "\f"):gmatch("(.-)\f") do
+        if page ~= "" then self:sayNext(page) end
+      end
+    elseif not BattleState.isOaksLabStarterRival(self) then
+      -- r143: Polished's LostBattle says the trainer's loss line in ANY
+      -- trainer battle that set one, then blacks out (src/script/Gen2LossText143.lua)
+      local lossPages143 = self.lossText and self.kind == "trainer"
+        and require("src.core.GameVersion").isGen2() and not self.lossSaid143
+      if lossPages143 then
+        self.lossSaid143 = true
+        self:actNext(function()
+          self.showEnemyTrainer = self.trainerPic ~= nil
+          if self.showEnemyTrainer then self:slidePic("foe", 64, 16, 2) end
+        end)
+        for page in (self.lossText .. ""):gmatch("(.-)") do
+          if page ~= "" then self:sayNext(page) end
+        end
+      end
       -- HandlePlayerBlackOut (core.asm:1150-1159): SET_PAL_BATTLE_BLACK runs
       -- BEFORE PlayerBlackedOutText2, so the enemy pic and both HP bars are
       -- already dark under the blackout lines (#292).  The Oak's Lab starter
@@ -9883,6 +10065,11 @@ function BattleState:playerMonFainted()
       -- command sits.  (The Route 22 RIVAL1 wipe darkens one box early, over
       -- Rival1WinText, which pokered prints just before the same command.)
       self.blackedOut = true
+      -- r143: the loss line is said before SET_PAL_BATTLE_BLACK
+      if lossPages143 then
+        self.blackedOut = false
+        self:actNext(function() self.blackedOut = true end)
+      end
       if require("src.core.GameVersion").isNds() and self.data.text then
         -- PLATINUM'S subscript_battle_lost: the money goes IN BATTLE
         -- (BtlCmd_PayPrizeMoney -> BattleSystem_CalcMoneyPenalty), with the line
@@ -9935,6 +10122,26 @@ function BattleState:playerMonFainted()
   -- battles go straight to the party menu (the menu-phase guard).
   if self.kind ~= "wild" then return end
   local game = self.game
+  -- r147: Gen 2 asks over the still-typed line (AskUseNextPokemon: the text
+  -- ends in `done`, then PlaceYesNoBox at its own spot) -- src/ui/Gen2YesNo147.lua
+  if require("src.ui.Gen2YesNo147").tables(game) then
+    -- (Gen 2 names the line BattleText_UseNextMon; _UseNextMonText is pokered's)
+    local ask = self.data.text.BattleText_UseNextMon or self.data.text._UseNextMonText or Strings("Use next POKéMON?")
+    self:sayChoice(ask, function(yes)
+      if yes then return end -- the menu-phase guard opens the party menu
+      local pSpd = (game.save.party[1].stats or { speed = 0 }).speed or 0
+      if self:runRoll(pSpd, TurnOrder.effectiveSpeed(self.enemy)) then
+        require("src.core.Sound").play(self.data, "Run")
+        self:say(self:romText("_GotAwayText", "Got away safely!"))
+        self.result = "run"
+        self.afterQueue = "finish"
+      else
+        self:say(self:romText("_CantEscapeText", "Can't escape!"))
+      end
+    end)
+    self.queue[#self.queue].yesNo147 = "AskUseNextPokemon"
+    return
+  end
   self:say(self.data.text._UseNextMonText or Strings("Use next POKéMON?"))
   self:ui(function()
     local ChoiceBox = require("src.ui.ChoiceBox")
@@ -10240,7 +10447,10 @@ end
 -- Nothing happens once the battle is already decided: a beast that fainted,
 -- was caught, or won does not also run away.
 function BattleState:roamerFlees()
-  if not self.roamer then return end
+  -- PRISM (round 119): TryEnemyFlee read off the ROM decides instead, and
+  -- calls this to say it (src/battle/Gen2Prism119.lua)
+  if self.g2FleeRom and not self.g2FleeNow then return end
+  if not self.roamer and not self.g2FleeNow then return end
   if self.result then return end
   local enemy = self.enemy
   if not (enemy and enemy.mon and enemy.mon.hp > 0) then return end
@@ -10523,6 +10733,10 @@ function BattleState:storeCaughtMon()
     -- _ItemUseBallText06 + ShowPokedexData
     self:sayNext(Strings("New POKéDEX data\nwill be added for\n%s!", self.enemy.name))
     self:uiNext(function()
+      -- Polished Crystal: the caught form's own entry (DexEntryMenu opts.mon)
+      if self.enemy.mon.form and require("src.pokemon.Gen2PolishedForms").active() then
+        return self:buildScreen("DexEntryMenu", { species = species, mon = self.enemy.mon })
+      end
       return self:buildScreen("DexEntryMenu", species)
     end)
   end
@@ -11280,6 +11494,7 @@ function BattleState:finish()
   self:restorePokedudeParty()
   if self.payDay and self.result == "win" then
     self.game.save.money = self.game.save.money + self.payDay
+    require("src.core.Gen2Money124").cap(self.game) -- r124: Gen 2 MaxMoney
     self:say(self:romText("_PickUpPayDayMoneyText",
       "%s picked up\n" .. require("src.core.GameVersion").moneySign() .. "%d!",
       self.game.save.player.name, self.payDay))
@@ -12312,6 +12527,9 @@ local BATTLE_ZONES = {
 -- attribute 4), so a fixed right edge left its last tile wearing the player's
 -- HP-bar colour.
 local function gen2ExpZone()
+  -- round 140: Polished's exp row sits at its own column (Gen2Hud140.zones)
+  local z140 = require("src.battle.Gen2Hud140").zones()
+  if z140 then return z140[1] end
   local tiles = require("src.render.HudTiles").geometry().expBarTiles
   return { pal = 4, 10, 11, 9 + tiles, 11 }
 end
@@ -12369,7 +12587,7 @@ function BattleState:sgbBattlePals()
   local function mon(b, placeholder)
     if placeholder or not b then return pals.MEWMON or pals.GREENBAR end
     return PaletteFX.monPal(self.data, b.mon.species, nil,
-      require("src.pokemon.Pokemon").isShiny(b.mon)) or pals.MEWMON
+      require("src.pokemon.Pokemon").isShiny(b.mon), b.mon) or pals.MEWMON
   end
   local out = {
     [0] = bar(self.player),
@@ -12473,6 +12691,9 @@ function BattleState:drawZonePass(src, sx, sy)
     zones = {}
     for i, z in ipairs(BATTLE_ZONES) do zones[i] = z end
     zones[#zones + 1] = gen2ExpZone()
+    -- round 140: the gender / caught cells sharing that palette on Polished
+    local z140 = require("src.battle.Gen2Hud140").zones()
+    for i = 2, z140 and #z140 or 0 do zones[#zones + 1] = z140[i] end
   end
   for _, z in ipairs(zones) do
     -- ...and a zone whose palette the pack does not name falls back to the
@@ -12986,6 +13207,11 @@ function BattleState:drawHUDs(slide)
       love.graphics.translate(hudShake, 0)
     end
     love.graphics.setColor(0, 0, 0, 1)
+    -- round 140: Polished's own HUD, and the name / level / gender cells
+    -- DrawEnemyHUD writes on the other Gen 2 cartridges (Gen2Hud140)
+    local Hud140 = require("src.battle.Gen2Hud140")
+    if not Hud140.enemy(self, grayFill) then
+    if not Hud140.enemyText(self) then
     Font.draw(self.enemy.name, nameX(1, self.enemy.name), 0)
     if self.enemy.shownStatus then
       Font.draw(self:statusLabel({ status = self.enemy.shownStatus }), 40, 8)
@@ -12993,6 +13219,9 @@ function BattleState:drawHUDs(slide)
       hudTile(0x6E, 32, 8) -- <LV>
       Font.draw(tostring(self.enemy.mon.level), 40, 8)
     end
+    end
+    -- round 140: Prism's bar at DrawEnemyHUD's own cell (lead bracket, no rules)
+    if not Hud140.enemyBar(self, barData, grayFill) then
     hudTile(0x73, 8, 16)
     drawHPBar(barData, 2, 2,
               { hp = shownHP(self.enemy), stats = self.enemy.mon.stats },
@@ -13000,6 +13229,10 @@ function BattleState:drawHUDs(slide)
     hudTile(0x74, 8, 24)
     for i = 2, 9 do hudTile(0x76, i * 8, 24) end
     hudTile(0x78, 80, 24)
+    end
+    end
+    -- round 141: DrawEnemyHUD's caught-before ball (Gen2Hud141)
+    pcall(require("src.battle.Gen2Hud141").enemyCaught, self)
     if hudShake ~= 0 then
       love.graphics.pop()
     end
@@ -13016,10 +13249,12 @@ function BattleState:drawHUDs(slide)
   -- enemy faint.  wBaseCoordX $48 / wBaseCoordY $20 stepping -8 is screen
   -- (64,16) leftward, the same row the intro draws.
   if self.showEnemyBalls and self.enemyParty and slide == 0 then
+    if not require("src.battle.Gen2Hud140").border(self, "enemy") then -- round 140
     hudTile(0x73, 8, 16)
     hudTile(0x74, 8, 24)
     for i = 2, 9 do hudTile(0x76, i * 8, 24) end
     hudTile(0x78, 80, 24)
+    end
     love.graphics.setColor(1, 1, 1, 1)
     self:drawBallRow(self.enemyParty, 64, 16, -8)
   end
@@ -13045,19 +13280,23 @@ function BattleState:drawHUDs(slide)
     if self.enemyParty and (self.kind == "trainer" or self.kind == "link") then
       -- PlaceEnemyHUDTiles (hlcoord 1,2): $73, then $74 + 8x $76 + $78
       -- rightward along row 3 (draw_hud_pokeball_gfx.asm:133-165)
+      if not require("src.battle.Gen2Hud140").border(self, "enemy") then -- round 140
       hudTile(0x73, 8, 16)
       hudTile(0x74, 8, 24)
       for i = 2, 9 do hudTile(0x76, i * 8, 24) end
       hudTile(0x78, 80, 24)
+      end
       love.graphics.setColor(1, 1, 1, 1)
       self:drawBallRow(self.enemyParty, 64, 16, -8)
     end
     -- PlacePlayerHUDTiles (hlcoord 18,10): $73, then $77 + 8x $76 + $6F
     -- LEFTWARD along row 11 (draw_hud_pokeball_gfx.asm:119-131)
+    if not require("src.battle.Gen2Hud140").border(self, "player") then -- round 140
     hudTile(0x73, 144, 80)
     hudTile(0x77, 144, 88)
     for i = 10, 17 do hudTile(0x76, i * 8, 88) end
     hudTile(0x6F, 72, 88)
+    end
     love.graphics.setColor(1, 1, 1, 1)
     self:drawBallRow(self.playerParty or self.game.save.party, 88, 80, 8)
   end
@@ -13068,17 +13307,28 @@ function BattleState:drawHUDs(slide)
     -- (14,8), HP bar (10,9), HP numbers row 10, underline row 11 with
     -- the tick at (18,10) and the triangle at (9,11)
     love.graphics.setColor(0, 0, 0, 1)
+    -- round 140: Polished's own HUD; elsewhere the name uncentred at
+    -- PrintPlayerHUD's cell and the gender glyph (Gen2Hud140)
+    local Hud140 = require("src.battle.Gen2Hud140")
+    if not Hud140.player(self, grayFill) then
+    if not Hud140.playerName(self) then
     Font.draw(self.player.name, nameX(10, self.player.name), 56)
+    end
+    if not Hud140.playerLevel(self) then
     if self.player.shownStatus then
       Font.draw(self:statusLabel({ status = self.player.shownStatus }), 120, 64)
     else
       hudTile(0x6E, 112, 64) -- <LV>
-      Font.draw(tostring(self.player.mon.level), 120, 64)
+      -- round 139: hudLevel139 / hudStats139 hold the level and max HP
+      -- AnimateExpBar's PrintPlayerHUD shows mid level-up (Gen2LevelUp139)
+      Font.draw(tostring(self.player.hudLevel139 or self.player.mon.level), 120, 64)
     end
+    end
+    local hudStats = self.player.hudStats139 or self.player.mon.stats
     drawHPBar(barData, 10, 9,
-              { hp = shownHP(self.player), stats = self.player.mon.stats },
+              { hp = shownHP(self.player), stats = hudStats },
               1, grayFill) -- wHPBarType 1: the $6D cap
-    Font.draw(("%3d/%3d"):format(shownHP(self.player), self.player.mon.stats.hp), 88, 80)
+    Font.draw(("%3d/%3d"):format(shownHP(self.player), hudStats.hp), 88, 80)
     -- The block's right edge follows the HP bar: two label tiles from column
     -- 10, then the segments, then the cap -- column 18 with Crystal's
     -- six-segment bar and 19 with Prism's seven, which is where Prism's own
@@ -13102,7 +13352,11 @@ function BattleState:drawHUDs(slide)
       hudTile(0x77, edge, 88)
       for i = 10, 17 do hudTile(0x76, i * 8, 88) end
     end
-    hudTile(0x6F, 72, 88)
+    -- round 141: DrawPlayerHUD's own fixed tiles (Prism's $74 corner) (Gen2Hud141)
+    local Hud141 = require("src.battle.Gen2Hud141")
+    if not Hud141.covers(self, 9, 11) then hudTile(0x6F, 72, 88) end
+    Hud141.playerFixed(self)
+    end
   end
 end
 
@@ -13219,6 +13473,9 @@ function BattleState:drawTextAreaInner()
       -- cells right after the 'x' of the label.
       Font.draw(("%02d"):format(self:bugContestBalls()), 104, 128)
       Font.drawCode(0xED, (col == 0 and 24 or 120), 112 + row * 16)
+    elseif require("src.battle.Gen2PrismParity137").guardMode(self) then
+      -- PRISM (round 137): PokemonOnlyModeBattleMenuHeader (Fight / Team / Guard / Run)
+      require("src.battle.Gen2PrismParity137").drawMenu(self, col, row)
     else
       -- BATTLE_MENU_TEMPLATE: box (8,12)-(19,17), "FIGHT <PK><MN> /
       -- ITEM  RUN" from (10,14); cursor columns 9 / 15
@@ -13379,6 +13636,8 @@ function BattleState:drawClassic()
     end
     g.pop()
     self:drawZonePass(self:applyWavy(self.bgCanvas), sx, sy)
+    -- round 140: Polished's status icons keep their own CGB colour
+    pcall(require("src.battle.Gen2Hud140").afterZone, self, sx, sy)
     if balls and balls[1] then
       -- they ride the window shake with the HUD chrome they sit in
       local shifted = sx ~= 0 or sy ~= 0
@@ -13437,5 +13696,13 @@ end
 -- Meloetta's Relic Song, BW Shaymin's freeze, Burmy's cloak
 -- (src/battle/Gen45FormBattle.lua)
 require("src.battle.Gen45FormBattle").install(BattleState)
+-- round 133: Prism's abilities, Polished's ability banner (src/battle/Gen2Abilities133.lua)
+pcall(function() require("src.battle.Gen2Abilities133").install(BattleState) end)
+-- round 134: the rest of Prism's abilities, its crit and power terms (src/battle/Gen2PrismAbilities134.lua)
+pcall(function() require("src.battle.Gen2PrismAbilities134").install(BattleState) end)
+-- round 135: Prism's Mold Breaker list, Klutz, Unburden, Inner Focus, Pickup, hit chance (src/battle/Gen2PrismAbilities135.lua)
+pcall(function() require("src.battle.Gen2PrismAbilities135").install(BattleState) end)
+-- round 136: GetSpeed's arms in Prism and Polished (src/battle/Gen2Speed136.lua)
+pcall(function() require("src.battle.Gen2Speed136").install() end)
 
 return BattleState

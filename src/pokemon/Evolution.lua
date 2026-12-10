@@ -85,7 +85,11 @@ Evolution.METHODS = {
     check = function(game, mon, evo, trigger)
       if trigger.kind ~= "levelup" then return false end
       if Evolution.holdsEverstone(game, mon) then return false end
-      if (mon.happiness or 0) < Evolution.HAPPINESS_TO_EVOLVE then
+      -- Polished Crystal: its own threshold and the spiky-eared Pichu that
+      -- never evolves (CheckHowToEvolve.happiness, field.polished.evo113)
+      local pe = Evolution.polishedHappiness(game, mon)
+      if pe == false then return false end
+      if (mon.happiness or 0) < (pe or Evolution.romHappiness125(game) or Evolution.HAPPINESS_TO_EVOLVE) then
         return false
       end
       if not evo.timeOfDay then return true end
@@ -218,6 +222,29 @@ function Evolution.holdsEverstone(game, mon)
   return require("src.battle.HoldItems").preventsEvolution(mon, items)
 end
 
+-- Polished Crystal's happiness rule, read off its ROM (Gen2PolishedWild.evolution):
+-- false = this mon never evolves by happiness, a number = the threshold, nil =
+-- not that cartridge (the threshold below stands)
+function Evolution.polishedHappiness(game, mon)
+  local data = game and game.data
+  local f = data and data.field and data.field.polished
+  local e = f and f.evo113
+  if not (e and require("src.core.GameVersion").get() == "polishedcrystal") then return nil end
+  local no = e.noHappinessEvo
+  if no and mon and mon.species == no.species and (tonumber(mon.form) or 0) == (tonumber(no.form) or -1) then
+    return false
+  end
+  return tonumber(e.happiness)
+end
+
+-- r125: a Gen 2 cartridge's own EVOLVE_HAPPINESS threshold (EvolveAfterBattle's
+-- `cp n`, field.gen2RomTables.evoHappy125, src/import/Gen2Parity125.lua)
+function Evolution.romHappiness125(game)
+  if not require("src.core.GameVersion").isGen2() then return nil end
+  local t = require("src.import.Gen2RomTables").get(game or package.loaded["src.core.Game"], "evoHappy125")
+  return t and tonumber(t.threshold) or nil
+end
+
 -- HAPPINESS_TO_EVOLVE / BASE_HAPPINESS (constants/pokemon_data_constants.asm)
 Evolution.HAPPINESS_TO_EVOLVE = 220
 Evolution.BASE_HAPPINESS = 70
@@ -263,6 +290,12 @@ function Evolution.changeHappiness(mon, reason)
     G45.update(nil, mon, reason)
     return
   end
+  -- r125: these rows are Gen 3's; a Gen 2 cartridge runs its own ChangeHappiness
+  -- (src/pokemon/Gen2Happiness122.lua) and never these
+  if require("src.core.GameVersion").isGen2() and require("src.pokemon.Gen2Happiness122").rules() then
+    require("src.pokemon.Gen2Happiness122").change(mon, reason)
+    return
+  end
   local row = HAPPINESS_CHANGES[reason]
   if not row then return end
   local h = mon.happiness
@@ -288,6 +321,8 @@ function Evolution.pendingFor(game, mon, trigger)
   trigger = trigger or { kind = "manual" }
   local data = game.data
   local def = data.pokemon[mon.species]
+  -- Polished Crystal: a regional form's own evolutions (Gen2PolishedForms)
+  def = require("src.pokemon.Gen2PolishedForms").def(data, mon, def)
   local methods = data.evolution_methods or Evolution.METHODS
   for _, evo in ipairs(def.evolutions or {}) do
     local method = methods[evo.method]
@@ -316,6 +351,7 @@ end
 -- check; game-holding callers use pendingFor.
 function Evolution.pendingLevelEvo(data, mon)
   local def = data.pokemon[mon.species]
+  def = require("src.pokemon.Gen2PolishedForms").def(data, mon, def)
   for _, evo in ipairs(def.evolutions) do
     if evo.method == "LEVEL" and mon.level >= evo.level then
       return evo.species
@@ -393,7 +429,9 @@ function Evolution.apply(game, mon, newSpecies, via, evo)
     mon.stats = Stats.calcGen3(newDef, mon.level, mon.ivs, mon.evs, mon.nature)
     shedinjaPending[mon] = fromSpecies
   else
-    mon.stats = Stats.calc(newDef, mon.level, mon.dvs, mon.statExp)
+    -- Polished Crystal: the target's form (Gen2PolishedForms.evolve)
+    newDef = require("src.pokemon.Gen2PolishedForms").evolve(game.data, mon, evo) or newDef
+    mon.stats = Stats.calc(newDef, mon.level, mon.dvs, mon.statExp, nil, mon.pcNature)
   end
   mon.hp = math.max(1, mon.stats.hp - hpLost)
   if game.save.pokedex then
@@ -426,6 +464,7 @@ function Evolution.learnEvolutionMoves(game, mon, onDone)
   if require("src.core.GameVersion").isNds() then
     def = require("src.pokemon.Gen4Forms").definition(game.data, mon) or def
   end
+  def = require("src.pokemon.Gen2PolishedForms").def(game.data, mon, def)
   -- movesLearnedAt uses entry.level == level (exact Gen1 rule); do NOT use
   -- Pokemon.movesAtLevel (<= level), which would over-grant older moves.
   local moves = Experience.movesLearnedAt(def, mon.level)
