@@ -1,7 +1,8 @@
 -- Single source of every compatibility-relevant number: engine release,
 -- mod API major, link protocol, save format and ROM cache generation.  Zero
 -- requires so it loads during love.conf and under plain Lua for tools and
--- tests.
+-- tests.  The same packed game.love (and so these numbers) ships on every
+-- platform the release workflow builds, the Xbox UWP and PS5 jobs included.
 
 local Version = {
   engine = "0.7.6",       -- game/engine release (semver).  CI restamps this in
