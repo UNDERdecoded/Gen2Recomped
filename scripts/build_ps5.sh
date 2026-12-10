@@ -3,7 +3,7 @@
 # on a console). One command:
 #
 #   scripts/build_ps5.sh [--deploy HOST] [--test-game] [--version X.Y.Z]
-#                        [--out DIR] [--clean]
+#                        [--game-love FILE] [--out DIR] [--clean]
 #
 #   --deploy HOST   upload the folder to HOST's /data/homebrew/<TITLE_ID> over
 #                   FTP (ftpsrv, port $PS5_FTP_PORT or 2121) and ask
@@ -13,6 +13,9 @@
 #                   shaders, pad, audio, save dir, JIT/FFI) instead of the game
 #   --version       stamp this release into the packed game.love
 #                   (scripts/pack_love.sh --version)
+#   --game-love F   use this already packed game.love (CI: the payload job's
+#                   archive) instead of packing one; checked with
+#                   scripts/switch/verify_payload.sh
 #   --out DIR       where the title folder goes (default
 #                   $G2R_PS5_WORK/out/title; the folder is DIR/<TITLE_ID>)
 #   --clean         rebuild the runtime from scratch
@@ -39,15 +42,17 @@ deploy=""
 test_game=0
 version=""
 out=""
+game_love=""
 runtime_args=()
 while [ $# -gt 0 ]; do
     case $1 in
         --deploy) [ $# -ge 2 ] || ps5_die "--deploy needs a host"; deploy=$2; shift 2 ;;
         --test-game) test_game=1; shift ;;
         --version) [ $# -ge 2 ] || ps5_die "--version needs X.Y.Z"; version=$2; shift 2 ;;
+        --game-love) [ $# -ge 2 ] || ps5_die "--game-love needs a file"; game_love=$2; shift 2 ;;
         --out) [ $# -ge 2 ] || ps5_die "--out needs a directory"; out=$2; shift 2 ;;
         --clean) runtime_args+=(--clean); shift ;;
-        -h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) ps5_die "unknown argument: $1" ;;
     esac
 done
@@ -67,7 +72,13 @@ stage=$G2R_PS5_WORK/out
 mkdir -p "$stage"
 love="$stage/game.love"
 rm -f "$love"
-if [ $test_game = 1 ]; then
+if [ -n "$game_love" ]; then
+    [ $test_game = 0 ] || ps5_die "--game-love and --test-game exclude each other"
+    [ -f "$game_love" ] || ps5_die "missing game.love: $game_love"
+    bash "$repo/scripts/switch/verify_payload.sh" "$game_love"
+    ps5_say "using $game_love"
+    cp "$game_love" "$love"
+elif [ $test_game = 1 ]; then
     ps5_say "packing ports/ps5/testgame"
     (cd "$repo/ports/ps5/testgame" && zip -q -r -X "$love" . -x '.*')
 else

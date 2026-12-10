@@ -24,6 +24,7 @@ name: Release
 #   xbox      Xbox Dev Mode UWP package
 #   arm64     ARM64 AppImage for ARM handhelds/SBCs
 #   switch    fused NRO + OTA launcher + SD zip
+#   ps5       native PS5 homebrew title folder (PPSA#####) as a zip
 #   publish   stages everything that arrived, checksums it, cuts the release
 #
 # Every script is invoked as `bash scripts/...` rather than `scripts/...`.
@@ -1256,10 +1257,72 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # -------------------------------------------------------------------- ps5
+  # Native PS5 title folder (ports/ps5/BUILD.md): LOVE 11.5 + SDL2 +
+  # ps5-opengl + LuaJIT built by scripts/ps5/build_runtime.sh from the pins in
+  # scripts/ps5/deps.sh, plus the payload job's game.love.  The runtime build
+  # takes several minutes and ~1 GB, so its work tree is cached on the pins
+  # and patches; a cache hit only relinks and repacks.
+  ps5:
+    name: PS5 (homebrew title)
+    needs: [version, payload]
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    env:
+      G2R_PS5_WORK: ${{ github.workspace }}/.ps5-work
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: game-love
+          path: .bazinga/work
+
+      - name: Install host tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-18 lld-18 clang cmake ninja-build make autoconf automake libtool \
+            pkg-config python3 curl git zip unzip patch build-essential
+
+      - uses: actions/cache@v4
+        with:
+          path: .ps5-work
+          key: ps5-runtime-${{ runner.os }}-${{ hashFiles('scripts/ps5/**', 'ports/ps5/love/**', 'ports/ps5/sdl/**', 'ports/ps5/launcher/**') }}
+
+      - name: Build the PS5 title folder
+        run: |
+          set -euo pipefail
+          bash scripts/build_ps5.sh \
+            --version "${{ needs.version.outputs.version }}" \
+            --game-love .bazinga/work/game.love \
+            --out dist/ps5
+
+      # One zip holding the PPSA##### folder, ready to copy to
+      # /data/homebrew on the console.
+      - name: Pack the title zip
+        run: |
+          set -euo pipefail
+          v="${{ needs.version.outputs.version }}"
+          title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' ports/ps5/sce_sys/param.json)
+          [ -f "dist/ps5/$title_id/eboot.bin" ] || { echo "::error::no eboot.bin in dist/ps5/$title_id"; exit 1; }
+          mkdir -p staged
+          (cd dist/ps5 && zip -q -r -X "../../staged/Gen2Recomped-${v}-ps5.zip" "$title_id")
+          unzip -l "staged/Gen2Recomped-${v}-ps5.zip"
+          ls -lh staged
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-ps5
+          path: staged/
+          if-no-files-found: error
+          retention-days: 1
+
   # ---------------------------------------------------------------- publish
   publish:
     name: Publish GitHub Release
-    needs: [version, payload, macos, windows, linux, ios, android, rg34xxsp, msix, xbox, arm64, switch]
+    needs: [version, payload, macos, windows, linux, ios, android, rg34xxsp, msix, xbox, arm64, switch, ps5]
     # Windows + Linux are the floor: without those two there is no release
     # worth cutting. Everything else -- macOS included -- is continue-on-error,
     # so `always()` here publishes whatever did arrive rather than losing the
@@ -1309,7 +1372,7 @@ jobs:
 
           # Report anything a job failed to produce, so a green run that
           # quietly shipped four platforms instead of eight is still obvious.
-          for want in macos windows linux ios.ipa android rg34xxsp switch xbox-uwp linux-arm64 windows.msix; do
+          for want in macos windows linux ios.ipa android rg34xxsp switch xbox-uwp linux-arm64 windows.msix ps5; do
             ls "$outdir" | grep -q -- "$want" \
               || echo "::warning::no $want asset in this release (its job failed or was skipped)"
           done
