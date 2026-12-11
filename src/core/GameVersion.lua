@@ -1104,6 +1104,9 @@ GameVersion.VERSIONS = {
     -- the patched Rev 1 cartridge, trimmed (104,922,516 bytes); its header
     -- still says CPUE revision 1
     sha1 = "381f9eef44564602a5f6469ee8c390fbb8ebac3a",
+    -- v1.3.0's RenegadePlatinum4997.xdelta over Platinum (USA) Rev 1
+    -- (104,923,028 bytes): the same hack, 512 bytes longer
+    sha1Alt = { "d4ee068b7e0a19a848436369f145e3154afe13ca" },
     gameCode = "CPUE",
     manifest = "tools/rom_manifest_renegadeplatinum.json",
     cachePrefix = "renegadeplatinum/",

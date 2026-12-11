@@ -86,6 +86,8 @@ RomRevisions.ACCEPTED = {
   renegadeplatinum = {
     { sha1 = "381f9eef44564602a5f6469ee8c390fbb8ebac3a", code = "CPUE", release = true,
       label = "Renegade Platinum (over Pokemon Platinum (USA) (Rev 1))" },
+    { sha1 = "d4ee068b7e0a19a848436369f145e3154afe13ca", code = "CPUE", release = true,
+      label = "Renegade Platinum v1.3.0 (4997 base patch over Platinum (USA) (Rev 1))" },
   },
   firered = {
     { sha1 = "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc", code = "BPRE", revision = 0,
@@ -380,14 +382,26 @@ function RomRevisions.describe(bytes, sha1)
     end
     if row.code == h.code and row.revision == h.revision
        and (row.region == nil or row.region == h.region) then
+      local message = ("The header says %s, which is supported, but the file "
+        .. "does not match the clean dump (%s). It may be patched, "
+        .. "incomplete, overdumped or \"fixed\" (tagged [b] or [BF]); use "
+        .. "an unmodified dump. Padding-only trimming is supported "
+        .. "for HeartGold, SoulSilver, Black and White when all game "
+        .. "data matches exactly."):format(label, row.label)
+      -- Renegade Platinum keeps Platinum Rev 1's header, so a different
+      -- build of the hack lands here: name the one build that imports.
+      local rp = RomRevisions.ACCEPTED.renegadeplatinum
+      if h.game == "platinum" and rp and rp[1] and rp[1].code == h.code then
+        message = message .. (" If this is Renegade Platinum: only one build "
+          .. "of the hack imports (SHA-1 %s); other versions of the hack, or "
+          .. "the patch applied to a different base, have other hashes."):format(rp[1].sha1)
+      end
+      if sha1 then
+        message = message .. (" This file's SHA-1: %s."):format(sha1)
+      end
       return { game = h.game, label = label, known = false,
                short = label .. " - modified or bad dump",
-               message = ("The header says %s, which is supported, but the file "
-                 .. "does not match the clean dump (%s). It may be patched, "
-                 .. "incomplete, overdumped or \"fixed\" (tagged [b] or [BF]); use "
-                 .. "an unmodified dump. Padding-only trimming is supported "
-                 .. "for HeartGold, SoulSilver, Black and White when all game "
-                 .. "data matches exactly."):format(label, row.label) }
+               message = message }
     end
   end
   return { game = h.game, label = label, known = false,
