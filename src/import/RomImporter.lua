@@ -3984,6 +3984,41 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     coroutine.yield()
 
     local zeldaImport = GameVersion.isZelda and GameVersion.isZelda(version)
+    -- DS EXTRACTORS OPEN THE CARTRIDGE BY PATH (NdsRom.open), but the Android
+    -- file picker hands over bytes with no disk path, and a save-directory
+    -- scan gives a love.filesystem name io.open cannot see.  Resolve the
+    -- name to a real path, or stage the verified bytes as a file in the save
+    -- directory (removed when the import ends) -- the worker never gets nil.
+    local stagedRom
+    if not zeldaImport and (info.generation or 0) >= 4 then
+      local function opens(p)
+        local f = type(p) == "string" and p ~= "" and io.open(p, "rb")
+        if f then f:close(); return true end
+        return false
+      end
+      if not opens(self.romPath) then
+        local real = type(self.romPath) == "string" and self.romPath ~= ""
+          and love.filesystem.getRealDirectory(self.romPath)
+        if real and opens(real .. "/" .. self.romPath) then
+          self.romPath = real .. "/" .. self.romPath
+        elseif self.romData then
+          stagedRom = "import-staging.nds"
+          love.filesystem.remove(stagedRom)
+          local okWrite, writeErr = love.filesystem.write(stagedRom, self.romData)
+          local stagedPath = love.filesystem.getSaveDirectory() .. "/" .. stagedRom
+          if not okWrite or not opens(stagedPath) then
+            love.filesystem.remove(stagedRom)
+            error(("could not stage %s for import: %s"):format(
+              info.displayName or tostring(version), tostring(writeErr or "file not readable")))
+          end
+          self.romPath = stagedPath
+          BootTrace.mark("import " .. tostring(version) .. ": staged picked ROM at " .. stagedPath)
+        end
+      end
+    end
+    local function dropStagedRom()
+      if stagedRom then love.filesystem.remove(stagedRom); stagedRom = nil end
+    end
     local manifest = zeldaImport and { zelda = true, romPath = self.romPath }
       or decodeManifest(version)
     local blocked = blockedImportReason(version, manifest)
@@ -4028,7 +4063,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
       while not complete do
         local message=task:poll()
         while message do
-          if message.kind=='error' then CacheFs.releasePack(info.cachePrefix);error(message.error) end
+          if message.kind=='error' then CacheFs.releasePack(info.cachePrefix);dropStagedRom();error(message.error) end
           if message.kind=='complete' then complete=true end
           if message.kind=='log' then
             local Logger=require('src.core.Logger')
@@ -4044,6 +4079,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
         end
         if not complete then coroutine.yield("background") end
       end
+      dropStagedRom()
       CacheFs.prefix=info.cachePrefix
       -- The worker replaced (or removed) this version's pack in another Lua
       -- state: drop what this one indexed, and show the new one under its
@@ -4171,6 +4207,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
       extractor:run()
     end
     if extractor.close then extractor:close() end
+    dropStagedRom()
     if packing then
       local finished, stats = CacheFs.finishPack()
       if not finished then error("could not finish the packed game data: " .. tostring(stats)) end

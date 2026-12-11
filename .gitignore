@@ -14,6 +14,17 @@ assets/generated/
 # so a Platinum dump sat in the working tree UNIGNORED -- untracked, but one
 # `git add -A` away from putting a copyrighted cartridge in a public repo.
 *.nds
+# GameCube disc images (Pokemon Colosseum and the like), in every container a
+# dump tool or download site uses, plus the folder the Colosseum dump unpacks to.
+*.iso
+*.gcm
+*.ciso
+*.gcz
+*.rvz
+*.wia
+*.nkit.iso
+*.dol
+/Pokemon Colosseum*/
 
 # Inverted Mew sprites the example mod ships: tools/generate_example_mod_sprite.py
 # derives them from an imported cache, so they are ROM content. mod.card already
