@@ -37,7 +37,9 @@ function Menu.new(game, items, opts)
       end
     end
     local needed = widest + 3
-    if not self.gbaWindow and needed > self.tw then self.tw = needed end
+    -- r152 noGrow152: a cartridge box whose columns are the ROM's own
+    -- (the Gen 2 START menu) keeps them; its longest row may run onto the frame
+    if not self.gbaWindow and not opts.noGrow152 and needed > self.tw then self.tw = needed end
     -- ...ON THE SCREEN THAT IS ACTUALLY THERE.  Twenty tiles is the Game Boy's
     -- width and was written in here as a constant; Hoenn's screen is thirty,
     -- so a box the cartridge places near the right-hand side was shoved left
@@ -70,6 +72,7 @@ function Menu.new(game, items, opts)
   -- classic centred letterbox
   self.anchor = opts.anchor
   self.onCancel = opts.onCancel
+  self.topRow154 = opts.topRow154
   -- BIT_NO_MENU_BUTTON_SOUND (wMiscFlags): the PC session runs its
   -- menus silent (home/window.asm HandleMenuInput_)
   self.noSound = opts.noSound or false
@@ -224,12 +227,17 @@ function Menu:draw()
     if not item then break end
     -- `labelX`: a menu that knows its cartridge's text column (HGSS's field
     -- list: the ‣ at the window's x 0, the text at x 12)
-    Font.draw(item.label, self.labelX or (self.tx + 2) * 8,
-      (self.ty + self.th - 2 - (visible - row) * self.rowStep) * 8 - lift)
+    -- r154 topRow154: a cartridge list that starts that many rows under
+    -- its top edge whatever its length (Gen 2's PlayersPCMenuData and
+    -- MailboxPC boxes, src/ui/Gen2PlayerPC154.lua)
+    local ry = self.topRow154 and (self.ty + self.topRow154 + (row - 1) * self.rowStep) * 8
+      or (self.ty + self.th - 2 - (visible - row) * self.rowStep) * 8 - lift
+    Font.draw(item.label, self.labelX or (self.tx + 2) * 8, ry)
   end
   local cursorRow = self.index - self.scroll
   Font.drawCode(Theme.cursor, (self.tx + 1) * 8,
-    (self.ty + self.th - 2 - (visible - cursorRow) * self.rowStep) * 8 - lift)
+    self.topRow154 and (self.ty + self.topRow154 + (cursorRow - 1) * self.rowStep) * 8
+    or (self.ty + self.th - 2 - (visible - cursorRow) * self.rowStep) * 8 - lift)
   -- moreArrow ($EE): the same "more below" glyph OptionRows/ManagerState
   -- use, sat on the bottom border like TextBox's page-advance cursor.  It
   -- has to be the border row, not ty + th - 2: that is the last interior

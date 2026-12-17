@@ -85,7 +85,9 @@ function M.draw(game)
     local hc, row = x1 + tm.dx, y1 + tm.dy
     local digits = tonumber(tm.digits) or 3
     num(math.floor(t / 3600), hc, row, digits)
-    Font.draw(tm.sep or ":", (hc + digits) * 8, row * 8)
+    -- r158: the cartridge's own separator glyph (src/ui/Gen2Save158.lua)
+    local okS, drew = pcall(require("src.ui.Gen2Save158").drawSep, game, (hc + digits) * 8, row * 8)
+    if not (okS and drew) then Font.draw(tm.sep or ":", (hc + digits) * 8, row * 8) end
     num(math.floor(t / 60) % 60, hc + digits + 1, row, tm.minDigits or 2, true)
   end
   love.graphics.setColor(1, 1, 1, 1)

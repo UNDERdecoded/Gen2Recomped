@@ -417,6 +417,7 @@ end
 function MonCodec.unpack(data, packed, opts)
   opts = opts or {}
   if type(packed) ~= "table" then return nil, "not a POKéMON" end
+  if packed.coloWire ~= nil then local okC, r, w = pcall(function() return require("src.colosseum.online.ColoGen3").resolve(data, packed) end) if not (okC and r) then return nil, okC and w or "bad Colosseum packet" end packed = r end -- online: a Colosseum mon in numbers -> this port's keys (ColoGen3)
   if not isInt(packed.wire, 3, 99) then return nil, "old wire format" end
   local gen = MonCodec.genOf(data)
   local senderGen = packed.gen

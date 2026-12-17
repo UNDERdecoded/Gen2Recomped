@@ -234,4 +234,6 @@ function CompatRules.canReceive(packed, localHello, remoteHello)
   return CompatRules.canSend(packed, remoteHello, localHello)
 end
 
+pcall(function() require("src.colosseum.online.ColoGen3").registerCompat(CompatRules) end) -- online: Pokemon Colosseum <-> R/S/E, FR/LG trades (ColoGen3)
+
 return CompatRules

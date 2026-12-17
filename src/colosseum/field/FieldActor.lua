@@ -1,0 +1,179 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially.
+
+-- A CHARACTER IN THE FIELD (round 4): the player or an NPC.
+--
+-- A cached skinned model (.cmdl v2 + .canm) shared by every actor that uses
+-- it (FieldActor.model caches one CmdlMesh per file); each actor keeps its
+-- own position, facing, clip and frame and poses the shared mesh right
+-- before it draws (GPU: the palette goes out with the draw; CPU fallback:
+-- the vertex upload happens per actor).
+--
+-- CLIP ROLES come from the character table (CharTable): slot 1 idle,
+-- slot 2 walk, slot 3 run, as 0-based clip numbers of the model. The
+-- player's table row is row 1.
+--
+-- Facing: degrees as the REL stores them; forward = (sin f, cos f) in XZ
+-- (0 = +z, 90 = +x).
+
+local CmdlMesh = require("src.colosseum.render.CmdlMesh")
+local Canm = require("src.colosseum.CanmFormat")
+local MM = require("src.colosseum.render.ModelMesh")
+
+local A = {}
+A.__index = A
+
+A.FPS = 60
+A.ROLES = { idle = 1, walk = 2, run = 3 }
+A.DEFAULT_SPEED = { walk = 30, run = 70 }
+
+-- one shared model per cached file: { mesh, anims, clips = {[i] = decoded}, rec }
+function A.model(field, rec)
+  field.models = field.models or {}
+  local m = field.models[rec.file]
+  if m then return m end
+  local mesh, err = CmdlMesh.load(field.cache, rec.file, field.texCache)
+  m = { rec = rec, mesh = mesh, err = err, clips = {}, speeds = {} }
+  if mesh and rec.anim and mesh.skin then
+    local bytes, aerr = Canm.decompress(field.cache:read(rec.anim))
+    local parsed
+    if bytes then parsed, aerr = Canm.parse(bytes) end
+    m.anims, m.animErr = parsed, aerr
+  end
+  field.models[rec.file] = m
+  return m
+end
+
+function A.clip(m, i)
+  if not (m.anims and i and i >= 1 and i <= #m.anims.clips) then return nil end
+  local c = m.clips[i]
+  if c == nil then
+    local ok, d = pcall(Canm.decodeClip, m.anims, i)
+    c = ok and d or false
+    m.clips[i] = c
+  end
+  return c or nil
+end
+
+-- The clip number (1-based) for a role from the table row's slots
+-- (0-based clip numbers, -1 = none); a model without a row (or a slot past
+-- its clips) falls back to its first clip of 30+ frames for idle.
+function A.roleClip(m, row, role)
+  local n = m.anims and #m.anims.clips or 0
+  if n == 0 then return nil end
+  local slot = A.ROLES[role] or 1
+  local v = row and row.slots and row.slots[slot]
+  if v and v >= 0 and v + 1 <= n then return v + 1 end
+  if role ~= "idle" then return A.roleClip(m, row, "idle") end
+  for i, c in ipairs(m.anims.clips) do if (c.frames or 0) >= 30 then return i end end
+  return 1
+end
+
+-- Ground speed a walk/run clip implies (units per second), from the feet:
+-- a planted foot moves back at the body's speed in an in-place cycle. The
+-- feet are the IK targets (SkeletonIK chains) or, without IK, the two
+-- lowest joints that move; their z speed is averaged over the samples
+-- where they are within a small height of their lowest point. nil when no
+-- foot moves (the default speed is used then).
+function A.clipSpeed(m, ci)
+  if m.speeds[ci] ~= nil then return m.speeds[ci] or nil end
+  local clip = A.clip(m, ci)
+  local sk = m.mesh and m.mesh.skin and m.mesh.skin.skeleton
+  if not (clip and sk) then m.speeds[ci] = false; return nil end
+  local frames = math.max(2, clip.frames)
+  local N = 60
+  local feet = {}
+  for _, ch in ipairs(sk.ik or {}) do feet[#feet + 1] = ch.target end
+  local track = {}
+  for k = 0, N do
+    sk:pose(clip, frames * k / N)
+    for j = 1, sk.n do
+      local w = sk.world[j]
+      local t = track[j] or {}
+      track[j] = t
+      t[k] = { w[8], w[12] }
+    end
+  end
+  sk:pose(nil, 0)
+  if #feet == 0 then
+    -- the two lowest joints (mean height) whose z sweeps at all
+    local cand = {}
+    for j = 1, sk.n do
+      local lo, hi, ys = math.huge, -math.huge, 0
+      for k = 0, N do local z = track[j][k][2]; lo, hi = math.min(lo, z), math.max(hi, z); ys = ys + track[j][k][1] end
+      if hi - lo > 0.5 then cand[#cand + 1] = { j = j, y = ys / (N + 1) } end
+    end
+    table.sort(cand, function(a, b) return a.y < b.y end)
+    for i = 1, math.min(2, #cand) do feet[i] = cand[i].j end
+  end
+  local sum, n = 0, 0
+  local dt = frames / N / A.FPS
+  for _, j in ipairs(feet) do
+    local t = track[j]
+    local minY = math.huge
+    for k = 0, N do minY = math.min(minY, t[k][1]) end
+    for k = 0, N - 1 do
+      if t[k][1] < minY + 0.3 and t[k + 1][1] < minY + 0.3 then
+        sum = sum + math.abs(t[k + 1][2] - t[k][2]) / dt
+        n = n + 1
+      end
+    end
+  end
+  local v = n > 0 and sum / n or 0
+  if v < 5 or v > 400 then m.speeds[ci] = false; return nil end
+  m.speeds[ci] = v
+  return v
+end
+
+function A.new(m, row, x, y, z, facing)
+  local self = setmetatable({ m = m, row = row, crow = row, x = x, y = y, z = z, facing = facing or 0,
+    frame = 0, role = nil, rate = 1 }, A) -- crow: the table row (Field.placeNpcs reuses .row for the REL row)
+  self.radius = (row and row.radius and row.radius > 0) and row.radius or 4
+  self.height = 17
+  local rec = m.rec
+  if rec.bmax and rec.bmin then self.height = math.max(8, rec.bmax[2] - rec.bmin[2]) end
+  self:setRole("idle")
+  return self
+end
+
+function A:setRole(role)
+  if role == self.role then return end
+  self.role = role
+  self.clipIx = A.roleClip(self.m, type(self.crow) == "table" and self.crow or nil, role)
+  self.clip = A.clip(self.m, self.clipIx) or false -- fx r3: nil fell through to A.clip (the function) and the pose crashed (Skeleton:173) for a skinned model with no clip
+  self.frame = 0
+end
+
+function A:update(dt)
+  if self.clip then
+    local len = math.max(1, self.clip.frames)
+    self.frame = (self.frame + dt * A.FPS * (self.rate or 1)) % len
+  end
+end
+
+-- row-major model matrix: T(x, y, z) * Ry(facing)
+function A:world()
+  local r = math.rad(self.facing)
+  local c, s = math.cos(r), math.sin(r)
+  return { c, 0, s, self.x,  0, 1, 0, self.y,  -s, 0, c, self.z,  0, 0, 0, 1 }
+end
+
+-- vp, view: the camera's row-major matrices; opts as CmdlMesh:draw.
+function A:draw(vp, view, opts)
+  local mesh = self.m.mesh
+  if not mesh then return 0 end
+  local t0 = love.timer.getTime()
+  if mesh.skin then mesh:setPose(self.clip, self.frame) end
+  self.poseMs = (love.timer.getTime() - t0) * 1000
+  local w = self:world()
+  local o = {}
+  for k, v in pairs(opts or {}) do o[k] = v end
+  o.view = MM.mul4(view, w)
+  o.lights = self.m.rec.lights
+  o.noSort = true
+  return mesh:draw(MM.mul4(vp, w), o)
+end
+
+return A

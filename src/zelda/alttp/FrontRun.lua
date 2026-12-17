@@ -173,6 +173,7 @@ function M.new(rom)
     if not b then return end
     v = v % 256
     local hi = floor(a / 0x1000000)
+    if b == vram and o < 0x10000 then S.bgDirty = true end   -- r145: FrontFast145's BG cache
     if hi >= 5 and hi <= 7 then o = o - o % 2; b[o] = v; b[o + 1] = v; return end
     b[o] = v
   end
@@ -180,6 +181,7 @@ function M.new(rom)
     a = a - a % 2
     local b, o = reg(a)
     if not b then return end
+    if b == vram and o < 0x10000 then S.bgDirty = true end
     v = v % 65536
     b[o] = v % 256; b[o + 1] = floor(v / 256)
     if b == io then ioWrite(o) end
@@ -188,6 +190,7 @@ function M.new(rom)
     a = a - a % 4
     local b, o = reg(a)
     if not b then return end
+    if b == vram and o < 0x10000 then S.bgDirty = true end
     v = v % TWO32
     b[o] = v % 256; b[o + 1] = floor(v / 256) % 256; b[o + 2] = floor(v / 65536) % 256; b[o + 3] = floor(v / 16777216)
     if b == io then ioWrite(o); ioWrite(o + 2) end

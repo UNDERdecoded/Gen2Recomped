@@ -376,6 +376,14 @@ function Boot.run(args)
   end
   -- The chainloaded love.load calls Boot.run again; the flag makes it a no-op.
   if _G.POKEPORT_PAYLOAD_MOUNTED then return false end
+  -- RecompLauncher installs and updates this copy itself (RECOMPLAUNCHER=1 is
+  -- set for every game it starts), so a payload downloaded before the player
+  -- moved to it must not run over the release it installed.
+  if os.getenv("RECOMPLAUNCHER") == "1" then
+    print("update: RECOMPLAUNCHER=1 -- RecompLauncher keeps this copy up to "
+      .. "date, so no downloaded payload is mounted")
+    return false
+  end
 
   local ok, result = pcall(runInner, args)
   if not ok then

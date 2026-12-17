@@ -357,6 +357,11 @@ cp -R "$jit_share/jit" "$APPDIR/share/$LUAJIT_SHARE_DIR/"
 
 # --------------------------------------------------------------- branding
 cp "$IN/game.love" "$APPDIR/game.love"
+# /recomplauncher.json at the AppDir root, where RecompLauncher reads it
+if [ -f "$IN/recomplauncher.json" ]; then
+  cp "$IN/recomplauncher.json" "$APPDIR/recomplauncher.json"
+  chmod 0644 "$APPDIR/recomplauncher.json"
+fi
 if [ -f "$IN/translation/rom-translate" ]; then
   mkdir -p "$APPDIR/translation"
   cp "$IN/translation/rom-translate" "$APPDIR/translation/"

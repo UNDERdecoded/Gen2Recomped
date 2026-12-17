@@ -63,6 +63,15 @@ say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarn:\033[0m %s\n' "$*" >&2; }
 fail() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
+# RecompLauncher reads recomplauncher.json from the top of a release zip, next
+# to the program (and from the root of an AppImage), never from the repo, so
+# every desktop archive carries the repo-root copy.  $1: a zip to add it to.
+RECOMPLAUNCHER_JSON="$ROOT/recomplauncher.json"
+add_recomplauncher_json() {
+  [ -f "$RECOMPLAUNCHER_JSON" ] || fail "recomplauncher.json missing at the repo root"
+  (cd "$ROOT" && zip -q -j "$1" "$RECOMPLAUNCHER_JSON")
+}
+
 while [ $# -gt 0 ]; do
   case "$1" in
     mac|win|linux|android|ios|all) TARGET="$1" ;;
@@ -255,6 +264,7 @@ build_mac() {
   local zip_out="$DIST/mac/$APP_NAME-macos.zip"
   rm -f "$zip_out"
   (cd "$WORK" && ditto -c -k --sequesterRsrc --keepParent "$APP_NAME.app" "$zip_out")
+  add_recomplauncher_json "$zip_out"
   say "macOS build: $zip_out"
 }
 
@@ -350,6 +360,9 @@ build_win() {
     mkdir -p "$out_dir/translation"
     cp "$ROOT/translation/rom-translate.exe" "$out_dir/translation/"
   fi
+  # beside Gen2Recomped.exe; the zip's one top folder is unwrapped on install
+  [ -f "$RECOMPLAUNCHER_JSON" ] || fail "recomplauncher.json missing at the repo root"
+  cp "$RECOMPLAUNCHER_JSON" "$out_dir/"
 
   local zip_out="$DIST/win/$APP_NAME-win64.zip"
   rm -f "$zip_out"
@@ -422,6 +435,9 @@ build_linux() {
     mkdir -p "$appdir/translation"
     cp "$ROOT/translation/rom-translate" "$appdir/translation/"
   fi
+  # /recomplauncher.json inside the AppImage (RecompLauncher reads it there)
+  [ -f "$RECOMPLAUNCHER_JSON" ] || fail "recomplauncher.json missing at the repo root"
+  cp "$RECOMPLAUNCHER_JSON" "$appdir/recomplauncher.json"
   # `sed -i` takes a MANDATORY backup suffix on BSD and forbids one on GNU, so
   # no single spelling works on both -- and `sed -i ''` on Linux silently ate
   # the next argument as the script, which is why this step could only ever run
@@ -460,6 +476,7 @@ build_linux() {
   local zip_out="$DIST/linux/$APP_NAME-linux.zip"
   rm -f "$zip_out"
   (cd "$WORK" && zip -q -9 -j "$zip_out" "$(basename "$out_bin")")
+  add_recomplauncher_json "$zip_out"
   say "Linux build: $app_out"
   say "Linux build: $zip_out"
 }

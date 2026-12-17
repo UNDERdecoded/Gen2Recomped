@@ -2636,8 +2636,10 @@ function BattleState:stepHPDrain()
         -- enemy HUD several free steps can land in the same frame
         while b.shownHP ~= goal and cost < 1 do
           local nextHP = b.shownHP + ((b.shownHP > goal) and -1 or 1)
-          cost = cost + Timing.hpDrainStepFrames(b.shownHP, nextHP,
-                                                 maxHP, playerSide)
+          -- r152: Gold / Silver / Crystal's per-pixel drain (src/battle/Gen2HPBar152.lua)
+          local g152 = require("src.battle.Gen2HPBar152").stepFrames(self.game, b.shownHP, nextHP, maxHP)
+          cost = cost + (g152 or Timing.hpDrainStepFrames(b.shownHP, nextHP,
+                                                 maxHP, playerSide))
           b.shownHP = nextHP
         end
         b.drainHold = math.max(0, cost - 1)
@@ -2647,7 +2649,8 @@ function BattleState:stepHPDrain()
         -- .animateHPBarDone's final number print, one more pixel step and
         -- Delay3 (hp_bar.asm:132-135); this frame is the first of them
         b.draining = nil
-        b.drainHold = Timing.hpDrainClosingFrames(b.isPlayer == true) - 1
+        b.drainHold = (require("src.battle.Gen2HPBar152").closingFrames(self.game, b.mon.stats and b.mon.stats.hp)
+          or Timing.hpDrainClosingFrames(b.isPlayer == true)) - 1
         busy = true
       end
     end
@@ -2700,6 +2703,7 @@ function BattleState:stepExpBar()
   end
   if self.expShown == target then
     self.expShown = nil
+    self.expLast152 = nil -- r152: the next fill is a new AnimateExpBar run
     return false
   end
   if (self.expHold or 0) > 0 then
@@ -2714,7 +2718,9 @@ function BattleState:stepExpBar()
   -- fill wrapped to empty and set off again, forever.
   if shown > HudTiles.geometry().expBarTiles * 8 then shown = 0 end
   self.expShown = shown
-  self.expHold = BattleState.EXP_BAR_STEP_FRAMES - 1
+  -- r152: AnimateExpBar's 3, 3, 2, 2, 1 ... frames a pixel (src/battle/Gen2HPBar152.lua)
+  local hold152 = require("src.battle.Gen2HPBar152").expStepFrames(self, shown)
+  self.expHold = (hold152 or BattleState.EXP_BAR_STEP_FRAMES) - 1
   return true
 end
 
@@ -5848,6 +5854,9 @@ function BattleState:vanillaEnemyAction(battler)
     return TrainerAI.chooseMove(battler, self.rng, self)
   end
   if battler == self.enemy then
+    -- round 150: a Gen 2 trainer's two items (AI_TryItem, src/battle/Gen2TrainerItems150.lua)
+    local okI, g2 = pcall(function() return require("src.battle.Gen2TrainerItems150").action(self) end)
+    if okI and g2 then return g2 end
     local classAct = TrainerAI.classAction(self)
     if classAct then return classAct end
   end
@@ -8215,6 +8224,15 @@ function BattleState:executeAction(user, target, action)
       return
     end
     -- trainer class AI actions (engine/battle/trainer_ai.asm)
+    if action.special == "aiItem" and action.gen2item150 then
+      -- the cartridge's line names the mon by its nickname (text_ram, no "Enemy")
+      for _, m in ipairs(require("src.battle.Gen2TrainerItems150").apply(self, action)) do
+        self:sayNext(m)
+      end
+      self:drainNext()
+      require("src.core.Sound").play(self.data, "Heal_Ailment")
+      return
+    end
     if action.special == "aiItem" then
       self.aiUses = (self.aiUses or 1) - 1
       -- a Gen 3 trainer spends a SLOT, not a per-Pokemon allowance: the
@@ -13479,10 +13497,14 @@ function BattleState:drawTextAreaInner()
     else
       -- BATTLE_MENU_TEMPLATE: box (8,12)-(19,17), "FIGHT <PK><MN> /
       -- ITEM  RUN" from (10,14); cursor columns 9 / 15
+      -- GEN 2 (round 151): the cartridge's own strings, PACK not ITEM
+      -- (field.gen2RomTables.battleMenu151, src/ui/Gen2Pack151.lua)
+      local P151 = require("src.ui.Gen2Pack151")
       Font.drawBox(8, 12, 12, 6)
-      Font.draw(Strings("FIGHT"), 80, 112)
+      Font.draw(P151.battleLabel(self.game, "fight") or Strings("FIGHT"), 80, 112)
       self:drawMenuMonLabel(128, 112)
-      Font.draw(Strings("ITEM"), 80, 128); Font.draw(Strings("RUN"), 128, 128)
+      Font.draw(P151.battleLabel(self.game, "pack") or Strings("ITEM"), 80, 128)
+      Font.draw(P151.battleLabel(self.game, "run") or Strings("RUN"), 128, 128)
       Font.drawCode(0xED, (col == 0 and 72 or 120), 112 + row * 16)
     end
   elseif self.phase == "moveSelect" then

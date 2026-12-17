@@ -200,6 +200,8 @@ function Font.load(data)
   pcall(function() require("src.render.Gen2YenSign124").fill(data, state.byFirstByte, bucket) end)
   -- r143: Polished's PK / MN / slash codes, named off its own code (src/render/Gen2Glyphs143.lua)
   pcall(function() require("src.render.Gen2Glyphs143").fill(data, state.byFirstByte, bucket) end)
+  -- r149: Polished's "&", quotes, note, heart ... (src/render/Gen2Glyphs149.lua)
+  pcall(function() require("src.render.Gen2Glyphs149").fill(data, state.byFirstByte, bucket) end)
 
   for _, entries in pairs(state.byFirstByte) do
     table.sort(entries, function(a, b) return #a.seq > #b.seq end)

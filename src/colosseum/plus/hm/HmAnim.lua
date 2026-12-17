@@ -1,0 +1,182 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ round 7: the FIELD-MOVE ANIMATION (COLOSSEUM_PLUS.md 16.1 G4).
+--
+-- The party POKeMON that uses the move steps out beside Wes: its own disc
+-- model BY REFERENCE (the summary's archive for its species, as Relic46
+-- places a POKeMON in the field), facing the obstacle, playing its own
+-- motion row (ATTACK = 2 for ROCK SMASH / STRENGTH, SPECIAL = 4 for FLASH,
+-- BattleApp.MOTION) while it grows in, then shrinks away. On the hit an
+-- ORIGINAL effect plays: rock chips + a dust ring (smash), a scrape of dust
+-- (push), a white light pulse (flash). Nothing waits on this module: the
+-- obstacle script waits a fixed time (M.DURATION) and the effect is drawn
+-- while it runs. Without the model (an old cache, a test) only the effect
+-- plays.
+
+local M = {}
+M.DURATION = 1.5     -- s the POKeMON is out
+M.HIT_AT = 0.7       -- s: the effect starts
+M.MOTION = { smash = 2, push = 2, flash = 4, climb = 2, fog = 4 }
+M.cur = nil
+M.stats = { started = 0, withModel = 0 }
+
+local sin, cos = math.sin, math.cos
+
+-- start: f = field, member = the party POKeMON (or nil), at = { x, y, z } the effect's spot, kind
+function M.start(f, member, at, kind)
+  M.stats.started = M.stats.started + 1
+  local a = { f = f, t = 0, kind = kind or "smash", at = at, parts = {}, member = member }
+  local p = f and f.player
+  -- the POKeMON's model beside Wes (his right side), facing the spot
+  if p and member and member.species then
+    local ok, actor = pcall(function()
+      local BA = require("src.colosseum.battle.BattleApp")
+      local FA = require("src.colosseum.field.FieldActor")
+      local S17 = require("src.colosseum.field.FieldSummary17")
+      local d = BA.data(f)
+      local archive = S17.archiveFor(d and d.pkx, member.species, member.pid or 0)
+      local rec = archive and BA.findRec(f, archive)
+      if not rec then return nil end
+      local m = FA.model(f, rec)
+      if not (m and m.mesh) then return nil end
+      local fr = math.rad(p.facing or 0)
+      local rx, rz = cos(fr), -sin(fr)
+      local x, z = p.x - rx * 16, p.z - rz * 16
+      local yaw = at and math.deg(math.atan2(at[1] - x, at[3] - z)) or p.facing
+      local act = FA.new(m, nil, x, p.y, z, yaw)
+      act.info = d and d.pkx and d.pkx.models and d.pkx.models[archive]
+      local idx = BA.motionClip(act.info, M.MOTION[a.kind] or 2)
+      local clip = idx and FA.clip(m, idx)
+      if clip then act.clip, act.clipIx, act.frame = clip, idx, 0 end
+      act.radius = 0
+      act.hmAnim = true
+      return act
+    end)
+    if ok and actor then
+      a.actor = actor
+      f.npcs[#f.npcs + 1] = actor
+      M.stats.withModel = M.stats.withModel + 1
+    end
+  end
+  M.cur = a
+  return a
+end
+
+local function spawnParts(a)
+  local P = {}
+  local at = a.at or { 0, 0, 0 }
+  if a.kind == "smash" then
+    for i = 1, 26 do
+      local ang = i * 2.399
+      local sp = 30 + (i * 37 % 40)
+      P[#P + 1] = { x = at[1], y = at[2] + 6 + (i % 4) * 2, z = at[3], vx = cos(ang) * sp, vy = 40 + (i * 13 % 50), vz = sin(ang) * sp,
+        s = 2.4 + (i % 3), c = (i % 3 == 0) and { 0.91, 0.79, 0.63 } or { 0.70, 0.38, 0.24 }, life = 1.1 }
+    end
+    for i = 1, 14 do
+      local ang = i / 14 * 2 * math.pi
+      P[#P + 1] = { x = at[1], y = at[2] + 2, z = at[3], vx = cos(ang) * 38, vy = 6, vz = sin(ang) * 38, s = 4, c = { 0.85, 0.75, 0.6 }, life = 0.9, dust = true }
+    end
+  elseif a.kind == "push" then
+    for i = 1, 10 do
+      local ang = i * 0.7
+      P[#P + 1] = { x = at[1] + cos(ang) * 8, y = at[2] + 1, z = at[3] + sin(ang) * 8, vx = cos(ang) * 14, vy = 8, vz = sin(ang) * 14, s = 6, c = { 0.82, 0.72, 0.58 }, life = 0.8, dust = true }
+    end
+  end
+  a.parts = P
+end
+
+function M.update(dt)
+  local a = M.cur
+  if not a then return end
+  a.t = a.t + dt
+  if a.actor then
+    local u = a.t / M.DURATION
+    a.actor.hidden = u > 1 -- gone once its turn is over
+    pcall(a.actor.update, a.actor, dt)
+  end
+  if not a.hit and a.t >= M.HIT_AT then a.hit = true; spawnParts(a) end
+  for _, p in ipairs(a.parts) do
+    p.x, p.y, p.z = p.x + p.vx * dt, p.y + p.vy * dt, p.z + p.vz * dt
+    if not p.dust then p.vy = p.vy - 160 * dt; if p.y < (a.at and a.at[2] or 0) then p.y = (a.at and a.at[2] or 0); p.vy = 0; p.vx, p.vz = p.vx * 0.6, p.vz * 0.6 end
+    else p.vx, p.vz = p.vx * (1 - dt * 2), p.vz * (1 - dt * 2) end
+    p.life = p.life - dt
+  end
+  if a.t >= (a.short and (M.HIT_AT + 0.7) or (M.DURATION + 0.4)) then M.stop() end
+end
+
+function M.stop()
+  local a = M.cur
+  if not a then return end
+  if a.actor and a.f and a.f.npcs then
+    for i = #a.f.npcs, 1, -1 do if a.f.npcs[i] == a.actor then table.remove(a.f.npcs, i) end end
+  end
+  M.cur = nil
+end
+
+function M.busy() return M.cur ~= nil end
+
+-- project a world point with a row-major view-projection into a w x h target
+local function proj(vp, x, y, z, w, h)
+  local cx = vp[1] * x + vp[2] * y + vp[3] * z + vp[4]
+  local cy = vp[5] * x + vp[6] * y + vp[7] * z + vp[8]
+  local cw = vp[13] * x + vp[14] * y + vp[15] * z + vp[16]
+  if cw <= 0.01 then return nil end
+  return (cx / cw * 0.5 + 0.5) * w, (0.5 - cy / cw * 0.5) * h, cw
+end
+M.project = proj
+
+-- the effect, in screen space of a target of w x h (ox, oy its top-left); scale k = px per unit at depth 1
+local function drawParts(a, vp, w, h, ox, oy)
+  local g = love.graphics
+  local focal = vp[6] ~= 0 and math.abs(vp[6]) or 1
+  for _, p in ipairs(a.parts) do
+    if p.life > 0 then
+      local sx, sy, cw = proj(vp, p.x, p.y, p.z, w, h)
+      if sx then
+        local r = p.s * focal / cw * h * 0.5
+        local al = math.min(1, p.life * 2) * (p.dust and 0.28 or 1)
+        g.setColor(p.c[1], p.c[2], p.c[3], al)
+        if p.dust then g.circle("fill", ox + sx, oy + sy, r) else g.rectangle("fill", ox + sx - r / 2, oy + sy - r / 2, r, r) end
+      end
+    end
+  end
+  -- FLASH: a white pulse from the spot
+  if a.kind == "flash" and a.t >= M.HIT_AT then
+    local u = (a.t - M.HIT_AT) / (M.DURATION + 0.4 - M.HIT_AT)
+    local sx, sy = proj(vp, a.at[1], a.at[2] + 10, a.at[3], w, h)
+    if sx then
+      for i = 4, 1, -1 do
+        g.setColor(1, 1, 0.92, (1 - u) * 0.18 * i)
+        g.circle("fill", ox + sx, oy + sy, (40 + u * 900) / i)
+      end
+    end
+  end
+  g.setColor(1, 1, 1, 1)
+end
+
+-- inside an original room's 3D canvas (HmGround.draw3d)
+function M.draw3d(f, vp, view, vw, vh)
+  local a = M.cur
+  if not (a and a.f == f) then return end
+  local g = love.graphics
+  g.push("all")
+  g.setDepthMode("always", false)
+  g.origin()
+  drawParts(a, vp, vw, vh, 0, 0)
+  g.pop()
+  a.drawn3d = true
+end
+
+-- over a disc room (PlusField:draw): the same effect through f.viewProj into L.view
+function M.draw2d(f, L)
+  local a = M.cur
+  if not (a and a.f == f) or a.drawn3d or not (f.viewProj and L and L.view) then return end
+  local v = L.view
+  drawParts(a, f.viewProj, v.w, v.h, v.x, v.y)
+end
+
+return M

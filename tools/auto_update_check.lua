@@ -415,6 +415,7 @@ local function fakeFs(writable, fused, saveDir)
   }
 end
 
+local realGetenv = os.getenv
 local function stubHost(osName, opts)
   opts = opts or {}
   popenCalls = 0
@@ -440,6 +441,11 @@ local function stubHost(osName, opts)
              encode = function() return "" end },
   }
   _G.POKEPORT_NOTIFY_ONLY_UPDATES = opts.suppress or nil
+  -- RECOMPLAUNCHER=1 is what RecompLauncher sets for every game it starts
+  os.getenv = function(name)
+    if name == "RECOMPLAUNCHER" then return opts.recomplauncher and "1" or nil end
+    return realGetenv(name)
+  end
   require("src.core.Platform")._resetForTests()
   require("src.update.Check")._resetCapabilityForTests()
 end
@@ -475,6 +481,11 @@ local CASES = {
                                                                      "notify-only" },
   { "explicitly suppressed",   "Linux",   { curl = true, suppress = true },
                                                                      "suppressed" },
+  -- started by RecompLauncher: it installs the releases, so never update here
+  { "RecompLauncher, Windows with curl", "Windows", { curl = true, recomplauncher = true },
+                                                                     "managed" },
+  { "RecompLauncher, Linux with curl", "Linux", { curl = true, recomplauncher = true },
+                                                                     "managed" },
 }
 
 -- WHAT THE PLAYER IS TOLD TO DO, per host.  The wording lives in the launcher;
@@ -563,6 +574,29 @@ for _, case in ipairs(ADVICE_CASES) do
   ok(Check.ADVICE[got] == true,
      "%s: advice %q is not in Check.ADVICE, so the launcher's join assertion "
      .. "cannot cover it", name, tostring(got))
+end
+
+-- RecompLauncher (RECOMPLAUNCHER=1): Check.start fetches nothing and leaves
+-- the notify row, which the launcher words as "RecompLauncher keeps this up
+-- to date", on a host that could otherwise update itself.
+do
+  stubHost("Windows", { curl = true, recomplauncher = true,
+    saveDir = "C:\\Users\\p\\AppData\\Roaming\\Gen2Recomp" })
+  local before = popenCalls
+  pcall(Check.start)
+  local st = Check.state()
+  ok(st.status == "notify" and st.advice == "recomplauncher",
+     "RecompLauncher: Check.start left status %q advice %q, expected notify / "
+     .. "recomplauncher", tostring(st.status), tostring(st.advice))
+  ok(not Check.canSelfUpdate(), "RecompLauncher: canSelfUpdate() is true")
+  pcall(Check.download)
+  ok(Check.state().status ~= "downloading",
+     "RecompLauncher: Check.download started a download")
+  ok(popenCalls - before <= 1,
+     "RecompLauncher: Check.start ran %d commands (a check reached the network?)",
+     popenCalls - before)
+  stubHost("Windows", { curl = true })
+  Check._setStateForTests({ status = "idle" })
 end
 
 -- And the measurement the two container cases rest on, on its own, both ways.

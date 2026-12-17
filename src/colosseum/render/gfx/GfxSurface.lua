@@ -1,0 +1,596 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially.
+
+-- SURFACE MAPS IN THE NEXT-GEN MODE (graphics round 5).
+--
+-- Round 4 let the texture agent's baked maps (src/colosseum/tex: normal +
+-- height, AO / roughness / metal) into the next-gen shader through their own
+-- text patch. On the brick walls and floors of Phenac they barely showed.
+-- What this round found (docs/colosseum/GRAPHICS.md, round 5):
+--   * the maps were sampled with the default CLAMP wrap while the albedo
+--     repeats: on tiled surfaces every repeat past the first read the map's
+--     edge texels (a flat, constant normal);
+--   * the cotangent frame in their patch is not divided by the sign of the
+--     screen-space determinant: drawn into a canvas the determinant is
+--     negative, so both tangents point the wrong way (relief lit from the
+--     opposite side) - see the FRAME debug view;
+--   * most town surfaces are BAKED (vertex-lit, no GX light channel): the
+--     next-gen path only re-lit them by 0.5 x N.L, so a tilted normal moved
+--     the colour by a few percent;
+--   * the height is brightness, and the disc's mortar is lighter than the
+--     bricks: the mortar came out raised.
+--
+-- This module (no file of the texture agent's is edited):
+--   * PATCH: a text patch of the variant AFTER the texture agent's
+--     (Gfx.variant -> GfxSurface.patch): parallax occlusion mapping with
+--     self-shadowing and contact AO from the height, a surface-gradient
+--     normal through a correct frame, relief on baked surfaces against the
+--     key light / sun, the AO maps combined by min (+ multi-bounce) with SSAO
+--     instead of multiplied, debug views. Every anchor is optional: a missing
+--     one turns its feature off and is reported in GfxSurface.status.
+--   * BINDER: a Mesh:setTexture wrapper (chained with the texture agent's)
+--     that binds, for room / stage / prop draws, either the enhanced store's
+--     normal + height map or the run-time groove-aware map (GfxHeight), and
+--     copies the albedo's wrap mode onto the maps.
+--
+-- Parallax occlusion mapping and the self-shadow are ray marches in the
+-- HEIGHT MAP (texture space) - not ray tracing of the scene, and they cannot
+-- change silhouettes.
+
+local Surf = {}
+
+Surf.status = {}
+Surf.stats = { binds = 0, env = 0, store = 0, runtime = 0, te = 0, wrapFix = 0, frame = 0 }
+Surf.lastStats = {}
+Surf.DEPTH_TEXELS = 2.0 -- full height = this many ORIGINAL texels deep at SURFACE DEPTH 100 %
+
+-- ---- the shader text ---------------------------------------------------------------------------
+Surf.DECL = [[
+// ---- graphics round 5 (GfxSurface): surface maps, parallax occlusion, self-shadow ----
+uniform float ngSurfOn;
+uniform Image ngSurfMap;
+uniform vec2 ngSurfSize;
+uniform float ngSurfEnc;
+uniform float ngSurfDt;
+uniform float ngSurfNrmK;
+uniform float ngPomOn;
+uniform float ngPomSteps;
+uniform float ngPomShSteps;
+uniform float ngSurfRel;
+uniform float ngSurfCavK;
+uniform float ngAoMode;
+uniform float ngSurfTeAo;
+uniform float ngSurfFix;
+uniform float ngSurfDbg;
+// graphics round 6: per-draw gates (x parallax, y baked relief, z normal, w contact AO),
+// the relief light (x elevation cap as a slope, y gain exponent, z / w clamp; sun: xyz, w = use),
+// the projection's z / w rows (parallax depth)
+uniform vec4 ngSurfGate;
+uniform vec4 ngRelMode;
+uniform vec4 ngRelSun;
+uniform vec4 ngProjZ;
+uniform vec4 ngProjW;
+uniform float ngSurfZK;
+float ngSurfDz = 0.0;
+vec2 ngSurfUV = vec2(0.0);
+vec3 ngSurfGU = vec3(1.0, 0.0, 0.0);
+vec3 ngSurfGV = vec3(0.0, 1.0, 0.0);
+vec3 ngSurfNg = vec3(0.0, 0.0, 1.0);
+vec3 ngSurfV = vec3(0.0, 0.0, 1.0);
+float ngSurfShadow = 1.0;
+float ngSurfCav = 1.0;
+float ngSurfOff = 0.0;
+float ngSurfFade = 0.0;
+float ngSurfDet = 1.0;
+float ngAoMat = 1.0;
+
+// the slope (height per map texel along +u, +v) at uv
+vec2 ngSurfSlope(vec2 uv)
+{
+    vec4 s = Texel(ngSurfMap, uv);
+    if (ngSurfEnc > 0.5) { return (s.xy * 2.0 - 1.0) * 0.25; }
+    // a baked normal map: its own tilt, expressed per depth texel
+    vec3 tn = s.xyz * 2.0 - 1.0;
+    return -tn.xy / max(tn.z, 0.25) / max(ngSurfDt, 1e-3);
+}
+
+// Jimenez et al. 2016: multi-bounce from the visibility and the albedo
+vec3 ngMB(float v, vec3 a)
+{
+    vec3 A = 2.0404 * a - 0.3324;
+    vec3 B = -4.7951 * a + 0.6417;
+    vec3 C = 2.7552 * a + 0.6903;
+    return max(vec3(v), ((v * A + B) * v + C) * v);
+}
+
+// material AO: multiplied (round 4) or kept for the min with SSAO
+vec3 ngSurfAoApply(vec3 col, float ao)
+{
+    if (ngAoMode < 0.5) { return col * ao; }
+    ngAoMat = min(ngAoMat, ao);
+    return col;
+}
+
+// the light the relief and the self-shadow use (round 6): the key light, or
+// the room's sun; its elevation over the surface held at the RELIEF LIGHT cap
+vec3 ngRelLight(vec3 Ng, vec3 V)
+{
+    vec3 K = ngRelSun.w > 0.5 ? ngRelSun.xyz : ngKeyDir;
+    float kn = max(dot(K, Ng), 0.0);
+    vec3 kt = K - Ng * dot(K, Ng);
+    if (length(kt) < 0.15) { kt = -(V - Ng * dot(V, Ng)); }
+    return normalize(normalize(kt + vec3(1e-5)) + Ng * min(kn, ngRelMode.x));
+}
+
+// the frame of the surface (gradients of u, v in view space), the parallax
+// occlusion march, the self-shadow along the key light and the contact AO;
+// returns the displaced uv. Called with derivatives taken in uniform flow.
+vec2 ngSurfPrep(vec2 uv, vec3 P, vec3 dp1, vec3 dp2, vec2 du1, vec2 du2)
+{
+    vec3 V = normalize(-P);
+    ngSurfV = V;
+    vec3 Nf = cross(dp1, dp2);
+    float nfl = length(Nf);
+    if (nfl < 1e-12) { return uv; }
+    Nf /= nfl;
+    if (dot(Nf, V) < 0.0) { Nf = -Nf; }
+    vec3 r1 = cross(dp2, Nf);
+    vec3 r2 = cross(Nf, dp1);
+    float det = dot(dp1, r1);
+    if (abs(det) < 1e-24) { return uv; }
+    ngSurfDet = sign(det);
+    vec3 gu = (r1 * du1.x + r2 * du2.x) / det;
+    vec3 gv = (r1 * du1.y + r2 * du2.y) / det;
+    float tpw = 0.5 * (length(gu) * ngSurfSize.x + length(gv) * ngSurfSize.y);
+    if (tpw < 1e-8) { return uv; }
+    ngSurfGU = gu * ngSurfSize.x / tpw;
+    ngSurfGV = gv * ngSurfSize.y / tpw;
+    // level of detail: screen pixels per map texel, and the distance
+    float ppt = 1.0 / max(max(length(du1 * ngSurfSize), length(du2 * ngSurfSize)), 1e-4);
+    ngSurfFade = smoothstep(0.12, 0.45, ppt) * (1.0 - smoothstep(1200.0, 2200.0, -P.z));
+    vec2 huv = uv;
+    float hitT = 0.0;
+    if (ngPomOn > 0.5 && ngSurfGate.x > 0.5) {
+        float NdV = max(dot(Nf, V), 0.0);
+        // uv at the full depth along the view ray; faded at grazing angles
+        float Dw = ngSurfDt * ngSurfFade * smoothstep(0.05, 0.3, NdV) / tpw;
+        vec2 dUV = -vec2(dot(gu, V), dot(gv, V)) / max(NdV, 0.2) * Dw;
+        float lenT = length(dUV * ngSurfSize);
+        float cf = min(1.0, 3.0 * ngSurfDt / max(lenT, 1e-4));
+        dUV *= cf;
+        float n = max(ngPomSteps, 1.0);
+        float stp = 1.0 / n;
+        float prevD = 1.0 - Texel(ngSurfMap, uv).a;
+        float found = prevD <= 0.0 ? 1.0 : 0.0;
+        for (int i = 1; i <= 32; i++) {
+            if (float(i) > n) { break; }
+            float t = float(i) * stp;
+            float d = (1.0 - Texel(ngSurfMap, uv + dUV * t).a) - t;
+            if (found < 0.5 && d <= 0.0) {
+                hitT = (float(i) - 1.0 + prevD / max(prevD - d, 1e-5)) * stp;
+                found = 1.0;
+            }
+            if (found < 0.5) { prevD = d; }
+        }
+        if (found < 0.5) { hitT = 1.0; }
+        huv = uv + dUV * hitT;
+        ngSurfOff = length(dUV * hitT * ngSurfSize);
+#ifdef NG_POMZ
+        // round 6: the depth of the hit point (along the view ray) into the depth buffer
+        {
+            float dv = hitT * Dw * cf;
+            vec3 P2 = P - V * (dv / max(NdV, 0.2));
+            float z0 = dot(ngProjZ, vec4(P, 1.0)) / dot(ngProjW, vec4(P, 1.0));
+            float z1 = dot(ngProjZ, vec4(P2, 1.0)) / dot(ngProjW, vec4(P2, 1.0));
+            ngSurfDz = 0.5 * (z1 - z0) * ngSurfZK;
+        }
+#endif
+        // self-shadow: from the hit point up towards the key light
+        if (ngPomOn > 1.5) {
+            vec3 L = ngRelMode.x < 0.99 ? ngRelLight(Nf, V) : (ngRelSun.w > 0.5 ? ngRelSun.xyz : ngKeyDir);
+            float NdL = dot(Nf, L);
+            vec2 lUV = vec2(dot(gu, L), dot(gv, L)) / max(NdL, 0.2) * (ngSurfDt * ngSurfFade / tpw);
+            float lenL = length(lUV * ngSurfSize);
+            lUV *= min(1.0, 3.0 * ngSurfDt / max(lenL, 1e-4));
+            float m = max(ngPomShSteps, 1.0);
+            float occ = 0.0;
+            for (int j = 1; j <= 16; j++) {
+                if (float(j) > m) { break; }
+                float s = hitT * float(j) / m;
+                float above = (hitT - s) - (1.0 - Texel(ngSurfMap, huv + lUV * s).a);
+                occ = max(occ, above);
+            }
+            float k = clamp(occ * 5.0, 0.0, 1.0) * smoothstep(0.0, 0.12, NdL);
+            ngSurfShadow = 1.0 - 0.8 * k;
+        }
+    }
+    // contact AO: the height below its own neighbourhood (a blurred mip)
+    float hb = Texel(ngSurfMap, huv, 3.0).a;
+    float hh = Texel(ngSurfMap, huv).a;
+    ngSurfCav = clamp(1.0 - max(hb - hh, 0.0) * 2.2 * ngSurfCavK * ngSurfGate.w, 0.4, 1.0);
+    return huv;
+}
+
+// baked (vertex-lit) surfaces: the game's colour re-lit by the normal map
+// against the key light / sun, relative to the flat surface (mean kept)
+float ngSurfReliefK(vec3 Nm)
+{
+    if (ngSurfOn < 0.5 || ngSurfRel <= 0.0 || ngSurfGate.y <= 0.0) { return 1.0; }
+    // the key light's (or the room sun's) direction over this surface, its
+    // elevation held at 45 degrees or lower (RELIEF LIGHT STRONG: 30; a sun
+    // near the zenith shows no relief at all); straight overhead it comes
+    // from the far side of the view
+    vec3 Ng = ngSurfNg;
+    vec3 L = ngRelLight(Ng, normalize(ngSurfV));
+    float num = 0.45 + 0.55 * max(dot(Nm, L), 0.0) * ngSurfShadow;
+    float den = 0.45 + 0.55 * max(dot(Ng, L), 0.0);
+    float r = pow(max(num / den, 1e-3), ngRelMode.y);
+    return mix(1.0, clamp(r, ngRelMode.z, ngRelMode.w), ngSurfRel * ngSurfGate.y);
+}
+
+// debug views (SURFACE DEBUG row; uniform branches)
+vec3 ngSurfDebugCol(vec3 N, vec3 col)
+{
+    float m = ngSurfDbg;
+    float te = 0.0;
+    vec4 orm = vec4(1.0, -1.0, 0.0, 1.0);
+#ifdef NG_TEXPBR
+    te = texMapOn;
+    if (texMapOn > 0.5) { orm = texORM; }
+#endif
+    if (m < 1.5) { return N * 0.5 + 0.5; }
+    if (m < 2.5) { return ngSurfOn > 0.5 ? vec3(Texel(ngSurfMap, ngSurfUV).a) : vec3(0.35, 0.0, 0.35); }
+    if (m < 3.5) { return vec3(ngAoMat * ngSurfCav); }
+    if (m < 4.5) { return orm.g >= 0.0 ? vec3(orm.g) : vec3(0.0, 0.0, 0.5); }
+    if (m < 5.5) { return vec3(te, ngSurfOn, ngRoomLit * 0.6); }
+    if (m < 6.5) { return vec3(clamp(ngSurfOff / 8.0, 0.0, 1.0), ngSurfFade, 0.0); }
+    if (m < 7.5) { return vec3(ngSurfShadow); }
+    if (m < 8.5) { return vec3(ngSurfReliefK(N) * 0.5); }
+    if (m < 9.5) {
+        vec2 s = ngSurfOn > 0.5 ? ngSurfSlope(ngSurfUV) * ngSurfDt : vec2(0.0);
+        return vec3(0.5 + 0.5 * clamp(s, -1.0, 1.0), 0.5);
+    }
+    return ngSurfDet > 0.0 ? vec3(0.0, 0.8, 0.0) : vec3(0.8, 0.0, 0.0);
+}
+]]
+
+-- in baseEffect, before the albedo is read: the parallax displaces buv
+Surf.PARALLAX = [[
+    {
+        vec4 sp4 = ngInvProj * vClip;
+        vec3 sP = sp4.xyz / sp4.w;
+        vec3 sdp1 = dFdx(sP);
+        vec3 sdp2 = dFdy(sP);
+        vec2 sdu1 = dFdx(buv);
+        vec2 sdu2 = dFdy(buv);
+        ngSurfDet = sign(dot(sdp1, cross(sdp2, normalize(-sP))));
+        if (ngSurfOn > 0.5 && ngOn > 0.5 && sphereBase < 0.5) {
+            buv = ngSurfPrep(buv, sP, sdp1, sdp2, sdu1, sdu2);
+        }
+    }
+    ngSurfUV = buv;
+]]
+
+-- in ngShade, before the shadow lookup: the surface-gradient normal
+Surf.NORMAL = [[
+    ngSurfNg = N;
+    if (ngSurfOn > 0.5 && ngOn > 0.5 && nearK > 0.0) {
+        vec2 sg = ngSurfSlope(ngSurfUV);
+        vec3 stu = ngSurfGU - N * dot(ngSurfGU, N);
+        vec3 stv = ngSurfGV - N * dot(ngSurfGV, N);
+        vec3 sNm = normalize(N - ngSurfDt * ngSurfNrmK * ngSurfGate.z * (sg.x * stu + sg.y * stv));
+        N = normalize(mix(N, sNm, nearK));
+]]
+Surf.NORMAL_ORM = [[
+        if (texMapOn > 0.5) { texORM = Texel(texOrm, ngSurfUV); }
+]]
+Surf.NORMAL_END = [[
+    }
+]]
+
+Surf.FINAL = [[
+    col = ngSurfAoApply(col, ngSurfCav);
+    if (ngAoMode > 1.5) { col *= ngMB(ngAoMat, clamp(c.rgb, 0.0, 1.0)); }
+    ngAux = vec4(ngAoMat, ngAoMat, ngAoMat, c.a);
+    if (ngSurfDbg > 0.5) { col = ngSurfDebugCol(N, col); refl = 0.0; }
+]]
+
+local function esc(s) return (s:gsub("%%", "%%%%")) end
+local function lit(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
+
+-- the variant source (after the texture agent's patch) -> patched source, status table
+function Surf.patch(src)
+  local status = {}
+  Surf.status = status
+  if type(src) ~= "string" then status.core = "no source"; return src, status end
+  if src:find("ngSurfOn", 1, true) then status.core = "already"; return src, status end
+  local p = src
+  local n
+  local function sub(name, pat, rep)
+    local q, k = p:gsub(pat, rep, 1)
+    if k == 1 then p = q; status[name] = "ok"; return true end
+    status[name] = "missing"
+    return false
+  end
+  -- core anchors: declarations, the parallax, the normal, the final lines
+  local pDecl = lit("vec4 ngShade(vec4 c, vec3 vn, float l, float isLit)")
+  local pTexel = "(\n%s*vec4 texel = useTexture > 0%.5 %? Texel%(tex, buv%) : vec4%(1%.0%);)"
+  local pSh = "(\n%s*float sh = ngShadowOn > 0%.5 %? ngShadow%(N%) : 1%.0;)"
+  local pG = "(\n%s*ngG = vec4%(N%.xy %* 0%.5 %+ 0%.5, refl, c%.a%);)"
+  for _, a in ipairs({ pDecl, pTexel, pSh, pG }) do
+    if not p:find(a) then status.core = "missing anchor " .. a; return src, status end
+  end
+  if not src:find("vec4 ngAux", 1, true) then status.core = "no ngAux (GfxShaders older than round 5)"; return src, status end
+  local hasTe = p:find("uniform float texMapOn", 1, true) ~= nil
+  sub("decl", pDecl, esc(Surf.DECL) .. "%0")
+  local par = Surf.PARALLAX
+  if hasTe and p:find("texUV = buv;", 1, true) then par = par .. "    texUV = buv;\n" end
+  sub("parallax", pTexel, "\n" .. esc(par) .. "%1")
+  -- the texture agent's normal block steps aside where a surface map is bound;
+  -- their cotangent frame gets the determinant's sign (ngSurfFix, not in ROUND 4)
+  if hasTe then
+    sub("teBlock", lit("if (texMapOn > 0.5 && ngOn > 0.5 && nearK > 0.0) {"),
+      "if (texMapOn > 0.5 && ngOn > 0.5 && nearK > 0.0 && ngSurfOn < 0.5) {")
+    sub("teFrame", lit("tim = inversesqrt(tim);"), "tim = inversesqrt(tim) * mix(1.0, sign(dot(tdp1, tp2)), ngSurfFix);")
+    sub("teAo", lit("col *= mix(1.0, texORM.r, texAoStrength);"), "col = ngSurfAoApply(col, mix(1.0, texORM.r, texAoStrength * ngSurfTeAo));")
+  end
+  if not sub("bump", lit("if (ngBump > 0.0 && texMapOn < 0.5) {"), "if (ngBump > 0.0 && texMapOn < 0.5 && ngSurfOn < 0.5) {") then
+    sub("bump", lit("if (ngBump > 0.0) {"), "if (ngBump > 0.0 && ngSurfOn < 0.5) {")
+  end
+  local nrm = Surf.NORMAL .. ((hasTe and p:find("uniform Image texOrm", 1, true)) and Surf.NORMAL_ORM or "") .. Surf.NORMAL_END
+  sub("normal", pSh, "\n" .. esc(nrm) .. "%1")
+  -- the self-shadow on the key light (room-lit and baked surfaces, highlights)
+  sub("roomKey", lit("ngRoomLight(P, N, mix(1.0, 0.45 + 0.55 * sh, ngShadowOn)"), "ngRoomLight(P, N, mix(1.0, 0.45 + 0.55 * sh, ngShadowOn) * ngSurfShadow")
+  sub("keySpec", lit("ngLobe(N, ngKeyDir, V, spow) * ngSpec * sh"), "ngLobe(N, ngKeyDir, V, spow) * ngSpec * sh * ngSurfShadow")
+  sub("relief", "(col %*= mix%(1%.0, lt, max%(ngLight, ngShadowOn%)%) %* mix%(vec3%(1%.0%), ngKeyCol, 0%.35 %* ndl %* sh %* ngLight%);)",
+    "%1\n        col *= ngSurfReliefK(N);")
+  sub("final", pG, "\n" .. esc(Surf.FINAL) .. "%1")
+  status.core = "ok"
+  return p, status
+end
+
+-- ---- settings -> uniforms -------------------------------------------------------------------------
+Surf.DEBUG = { off = 0, normal = 1, height = 2, ao = 3, rough = 4, maps = 5, parallax = 6, shadow = 7, relief = 8, slope = 9, frame = 10,
+  class = 11, vote = 12, depth = 13, atlas = 14, probe = 15, water = 16 }
+
+-- round 6: RELIEF LIGHT -> ngRelMode (elevation cap as a slope, gain exponent, clamp low / high)
+Surf.REL_MODE = {
+  key = { 1.0, 1.0, 0.45, 1.6 },      -- round 5: elevation <= 45 degrees
+  strong = { 0.58, 1.7, 0.3, 2.0 },   -- elevation <= 30 degrees, the ratio raised to 1.7
+  sun = { 0.58, 1.7, 0.3, 2.0 },      -- the same, lit by the room's own sun when it has one
+}
+
+-- the per-frame state (Gfx._bind): what this frame binds and how
+function Surf.frameState(st, eff, caps)
+  local mode = eff.ngSurfMaps or "runtime"
+  local on = st.ng and mode ~= "off" and mode ~= "r4"
+  local s = { mode = mode, on = on and true or false }
+  s.pom = (eff.ngParallax == "shadow" and 2) or (eff.ngParallax == "parallax" and 1) or 0
+  s.depth = eff.ngSurfDepth or 1.0
+  s.steps = eff.ngPomSteps or 12
+  s.relief = eff.ngRelief ~= false
+  s.aoMin = eff.ngAoMix ~= "stack" and on
+  s.dbg = Surf.DEBUG[eff.ngSurfDebug or "off"] or 0
+  -- round 6
+  s.relMode = Surf.REL_MODE[eff.ngReliefLight or "sun"] or Surf.REL_MODE.key
+  s.sun = (eff.ngReliefLight or "sun") == "sun"
+  s.pomz = (s.on and s.pom > 0 and eff.ngPomDepth ~= false) and true or false
+  s.mat = st.ng and eff.ngMaterials ~= false
+  s.water = st.ng and (eff.ngWater or "ssr") or "off"
+  s.char = st.ng and (eff.ngCharDetail or "sheen") or "off"
+  return s
+end
+
+local GATE_ALL = { 1, 1, 1, 1 }
+
+function Surf.sendFrame(sh, st)
+  local s = st.surf or {}
+  local function send(name, ...) if sh:hasUniform(name) then sh:send(name, ...) end end
+  send("ngPomOn", s.on and s.pom or 0)
+  send("ngPomSteps", s.steps or 12)
+  send("ngPomShSteps", (s.steps or 12) >= 16 and 8 or 6)
+  send("ngSurfNrmK", 1.0)
+  send("ngSurfRel", (s.on and s.relief) and 1 or 0)
+  send("ngSurfCavK", s.on and 1.0 or 0)
+  -- 0 multiply (round 4), 1 min into the aux target (SSAO composite), 2 min + multi-bounce here
+  send("ngAoMode", not s.aoMin and 0 or (st.aux and 1 or 2))
+  send("ngSurfTeAo", s.on and 0.5 or 1.0)
+  send("ngSurfFix", s.on and 1 or 0)
+  send("ngSurfDbg", st.ng and (s.dbg or 0) or 0)
+  send("ngSurfOn", 0)
+  -- round 6
+  send("ngSurfGate", GATE_ALL)
+  -- round 7: RELIEF BOOST raises the relief light's gain (GfxLook7)
+  local okL7, L7 = pcall(require, "src.colosseum.render.gfx.GfxLook7")
+  send("ngRelMode", (okL7 and L7.relMode(s.relMode or Surf.REL_MODE.key, st)) or s.relMode or Surf.REL_MODE.key)
+  send("ngRelSun", (s.sun and st.sunView) and { st.sunView[1], st.sunView[2], st.sunView[3], 1 } or { 0, 1, 0, 0 })
+  local pr = st.proj
+  send("ngProjZ", pr and { pr[9], pr[10], pr[11], pr[12] } or { 0, 0, -1, 0 })
+  send("ngProjW", pr and { pr[13], pr[14], pr[15], pr[16] } or { 0, 0, -1, 0 })
+  local okP, P6 = pcall(require, "src.colosseum.render.gfx.GfxPbr6")
+  if okP then P6.sendFrame(sh, st) end
+  if okL7 then L7.sendFrame(sh, st) end
+end
+
+-- ---- the binder (Mesh:setTexture) ------------------------------------------------------------------
+local hasU = setmetatable({}, { __mode = "k" })
+local lastOn = setmetatable({}, { __mode = "k" })
+local function teMod() return package.loaded["src.colosseum.tex.TexEnhance"] end
+
+local lastBd = setmetatable({}, { __mode = "k" })
+Surf.BACKDROP_H = 900
+function Surf.isBackdrop(model)
+  if type(model) ~= "table" then return false end
+  local b = model._gfxBackdrop
+  if b == nil then
+    local info = model.info
+    local mn, mx = info and info.bmin, info and info.bmax
+    b = (mn and mx and (mx[2] - mn[2]) > Surf.BACKDROP_H) and true or false
+    model._gfxBackdrop = b
+  end
+  return b
+end
+
+function Surf.bind(sh, img)
+  local has = hasU[sh]
+  if has == nil then
+    local ok, v = pcall(sh.hasUniform, sh, "ngSurfOn")
+    has = ok and v or false
+    hasU[sh] = has
+  end
+  if not has then return end
+  local okG, Gfx = pcall(require, "src.colosseum.render.gfx.Gfx")
+  local st = okG and Gfx.frame
+  local s = st and st.surf
+  local on = 0
+  local stats = Surf.stats
+  stats.binds = stats.binds + 1
+  local TE = teMod()
+  local m = img and TE and TE.maps and TE.maps[img]
+  if m then stats.te = stats.te + 1 end
+  -- round 6: the part being drawn and its material kind
+  local MC = require("src.colosseum.render.gfx.GfxMatClass")
+  local part = st and st.drawModel and MC.partFor(st, img) or nil
+  -- round 8: sky / backdrop models are drawn in the game's colour (GfxShaders ngShade's first line)
+  local bd = (st and st.ng and Surf.isBackdrop(st.drawModel)) and 1 or 0
+  if lastBd[sh] ~= bd then lastBd[sh] = bd; pcall(sh.send, sh, "ngBackdrop", bd) end
+  local kind = "stone"
+  if s and st.ng and st.drawModel then kind = MC.kindOf(st, part, img) end
+  local P, Q, R = MC.uniforms(kind, st and st.eff)
+  local gate = { Q[3], Q[4], Q[2], 1 }
+  local charDraw = kind == "person" or kind == "pokemon"
+  local vote
+  if s and st.ng and img then
+    -- the texture agent's maps follow the albedo's wrap (they were left on clamp)
+    if s.on and m and m.nrm then
+      local ws, wt = img:getWrap()
+      pcall(m.nrm.setWrap, m.nrm, ws, wt)
+      if m.orm then pcall(m.orm.setWrap, m.orm, ws, wt) end
+      stats.wrapFix = stats.wrapFix + 1
+    end
+    local wantMap = s.on and ((st.drawEnv and Q[2] > 0) or (charDraw and s.char ~= "off" and Q[2] > 0))
+    -- round 8: a SKY / backdrop model (taller than 900 units: Phenac's sky dome is 1,670) gets no surface
+    -- map: the run-time relief of its cloud segments lit each panel differently (bright vertical seams)
+    if wantMap and Surf.isBackdrop(st.drawModel) then wantMap = false; gate = { 0, 0, 0, 1 }; stats.backdrop = (stats.backdrop or 0) + 1 end
+    if not s.mat and charDraw then wantMap = false end
+    if wantMap then
+      stats.env = stats.env + 1
+      local map, enc, mw, mh, origW
+      origW = m and m.entry and m.entry.w or img:getWidth()
+      if s.mode == "store" and not charDraw then
+        local mm = m and TE.active ~= false and TE.mapsFor(img)
+        if mm and mm.nrm then map, enc = mm.nrm, 0; mw, mh = mm.nrm:getDimensions(); stats.store = stats.store + 1 end
+      else
+        local H = require("src.colosseum.render.gfx.GfxHeight")
+        -- round 7: battle stage floors get the STAGE map (wider, softer grooves; more fine detail)
+        local hk = charDraw and "detail" or ((st.look and st.look.stage and st.kind == "battle") and "stage" or "groove")
+        local rec = H.get(img, origW, hk, st.owner)
+        if rec then
+          map, enc, mw, mh = rec.map, 1, rec.w, rec.h
+          local ws, wt = img:getWrap()
+          pcall(map.setWrap, map, ws, wt)
+          stats.runtime = stats.runtime + 1
+          if rec.vote then vote = { rec.vote.light and 1 or 0, rec.vote.tiled and 1 or 0, rec.vote.dark and 1 or 0 } end
+          -- not a tiled surface (signs, painted props): a flatter face
+          if rec.vote and rec.vote.tiled == false and not charDraw then gate[3] = gate[3] * 0.5; gate[1] = 0 end
+        end
+      end
+      if map then
+        on = 1
+        pcall(sh.send, sh, "ngSurfMap", map)
+        pcall(sh.send, sh, "ngSurfSize", { mw, mh })
+        pcall(sh.send, sh, "ngSurfEnc", enc)
+        local L7 = require("src.colosseum.render.gfx.GfxLook7")
+        pcall(sh.send, sh, "ngSurfDt", Surf.DEPTH_TEXELS * (s.depth or 1) * L7.depthK(st, kind) * mw / math.max(origW or mw, 1))
+      end
+    elseif kind == "water" then
+      -- water: no height map; the ripples need the texture's size (texel space)
+      pcall(sh.send, sh, "ngSurfSize", { img:getDimensions() })
+    end
+    -- water writes depth (screen-space reflections start on its surface)
+    -- round 7: the opaque depth under the water, copied before the first water draw (GfxLook7)
+    if kind == "water" and s.mat and st.look and st.look.copy and not st.look.copied then
+      require("src.colosseum.render.gfx.GfxLook7").copyDepth(st)
+    end
+    if kind == "water" and s.water == "ssr" and s.mat then love.graphics.setDepthMode("lequal", true) end
+  end
+  if img and math.min(img:getDimensions()) < 32 then gate[1] = 0 end -- strips / trims: no parallax
+  if not s or not s.mat then gate = GATE_ALL end
+  if lastOn[sh] ~= on or on == 1 or s then
+    pcall(sh.send, sh, "ngSurfOn", on)
+    pcall(sh.send, sh, "ngSurfGate", gate)
+    -- see-through parts (overlays, decals) keep their surface depth: pushed in
+    -- by their own relief they would fail the depth test against the floor below
+    -- (and so do strips: textures under 32 texels across are trims / lines laid over a floor)
+    local zk = (part and part.translucent) and 0 or 1
+    if img and math.min(img:getDimensions()) < 32 then zk = 0 end
+    pcall(sh.send, sh, "ngSurfZK", zk)
+    local P6 = require("src.colosseum.render.gfx.GfxPbr6")
+    P6.sendDraw(sh, P, Q, R, vote or { 0, 0, 0 })
+  end
+  lastOn[sh] = on
+  if s then Surf.stats.kinds = Surf.stats.kinds or {}; Surf.stats.kinds[kind] = (Surf.stats.kinds[kind] or 0) + 1 end
+end
+
+-- ---- frame start: queued run-time maps are built here (Gfx._bind) ----------------------------------
+function Surf.frameStart(st)
+  local s = st.surf
+  Surf.lastStats = {}
+  for k, v in pairs(Surf.stats) do Surf.lastStats[k] = v; Surf.stats[k] = (type(v) == "number") and 0 or nil end
+  if s and st.ng then
+    local t0 = love.timer.getTime()
+    local MC = require("src.colosseum.render.gfx.GfxMatClass")
+    if s.mat then MC.update(2) end
+    if s.on and (s.mode == "runtime" or s.char ~= "off") then
+      local H = require("src.colosseum.render.gfx.GfxHeight")
+      local eff = st.eff or {}
+      H.opts.vote = eff.ngMapVote ~= false
+      H.opts.denoise = eff.ngMapDenoise ~= false
+      H.opts.cache = (eff.ngMapCache or "on") ~= "off"
+      H.opts.localVote = eff.ngLocalVote ~= false -- round 7
+      H.opts.paint = eff.ngPaintGuard ~= false -- round 8
+      H.update(H.BUDGET_MS, H.CAP)
+    end
+    Surf.buildMs = (love.timer.getTime() - t0) * 1000
+  end
+end
+
+-- ---- install (Gfx.install) -------------------------------------------------------------------------
+function Surf.install()
+  if Surf.installed then return true end
+  Surf.installed = true
+  local okM, mesh = pcall(love.graphics.newMesh, 3)
+  if okM and mesh then
+    local mt = getmetatable(mesh)
+    local idx = mt and (type(mt.__index) == "table" and mt.__index or mt)
+    if idx and type(idx.setTexture) == "function" then
+      local oSet = idx.setTexture
+      idx.setTexture = function(me, img, ...)
+        local r = oSet(me, img, ...)
+        local sh = love.graphics.getShader()
+        if sh then
+          local ok, e = pcall(Surf.bind, sh, img)
+          if not ok then Surf.lastError = tostring(e) end
+        end
+        return r
+      end
+      Surf.meshHook = true
+    end
+    mesh:release()
+  end
+  -- the run-time maps go with their texture cache
+  local okT, TC = pcall(require, "src.colosseum.render.TexCache")
+  if okT and TC and TC.release then
+    local oRel = TC.release
+    TC.release = function(self, ...)
+      local H = package.loaded["src.colosseum.render.gfx.GfxHeight"]
+      if H then for _, img in pairs(self.images or {}) do if img then H.release(img) end end end
+      return oRel(self, ...)
+    end
+  end
+  return true
+end
+
+return Surf

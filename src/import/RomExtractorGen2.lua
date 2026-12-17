@@ -1130,7 +1130,9 @@ function RomExtractorGen2:textGlyph(charmap, value)
     -- r127: an unnamed code that is PrintNum's money sign (src/import/Gen2YenText127.lua)
     -- r143: PK / MN / "/" where Polished's own code names them (src/import/Gen2Parity143.lua)
     glyph = require("src.import.Gen2YenText127").glyph(self, value)
-      or require("src.import.Gen2Parity143").glyph(self, value) or GEN2_CHARMAP[value]
+      or require("src.import.Gen2Parity143").glyph(self, value)
+      -- r149: "&", quotes, note, heart ... (Polished, src/import/Gen2Parity149.lua)
+      or require("src.import.Gen2Parity149").glyph(self, value) or GEN2_CHARMAP[value]
   end
   if type(glyph) ~= "string" then
     return ("{BYTE:%02X}"):format(value)
@@ -1504,7 +1506,7 @@ RomExtractorGen2.GEN2_TEXT_ENDS = {
 --   $4a  Crystal <PKMN>   Prism <BMON>   (the player's mon)
 --   $4b  --               Prism <PKMN>
 --   $4d  --               Prism <POKE>
---   $5b  Crystal <PC>     Prism <MINB>   (the minimised box marker)
+--   $5b  Crystal <PC>     Prism <MINB>   (wMonOrItemNameBuffer -- r155)
 --   $5c  Crystal TM       Prism <......>
 --
 -- The buffer codes all resolve to the one stringBuffer the port keeps, the
@@ -1519,7 +1521,11 @@ RomExtractorGen2.PRISM_GLYPHS = {
   [0x4A] = "{RAM:wStringBuffer1}",   -- <BMON>, the player's mon
   [0x4B] = "PK\xc3\xa9MN",           -- <PKMN>
   [0x4D] = "POK\xc3\xa9",            -- <POKE>
-  [0x5B] = "BOX",                    -- <MINB>
+  -- <MINB>: r155 -- TextControlCodeJumptable's $5B entry is `push de / ld de,
+  -- wMonOrItemNameBuffer / jp PlaceCommandCharacter` (the mon's or item's
+  -- name), not a box marker; read as "BOX" it printed "BOX isn't holding
+  -- anything." where the mon's name belongs
+  [0x5B] = "{RAM:wMonOrItemNameBuffer}",
   [0x5C] = "\xe2\x80\xa6\xe2\x80\xa6", -- <......>
   [0x5D] = "{RAM:wStringBuffer1}",   -- <TRNER>
   [0x5E] = "ROCKET",                 -- <ROCKET>
@@ -14408,7 +14414,9 @@ function RomExtractorGen2:gen2Egg()
   local colors = { GEN2_PAL_WHITE, { 247, 214, 90 }, { 189, 132, 0 }, GEN2_PAL_BLACK }
   if palSym then
     pcall(function()
-      local base = palSym.address + 252 * GEN2_MON_PAL_BYTES
+      -- r154: Polished's row is read off its code (src/import/Gen2Egg154.lua)
+      local row = require("src.import.Gen2Egg154").palRow(self) or 252
+      local base = palSym.address + row * GEN2_MON_PAL_BYTES
       colors = {
         GEN2_PAL_WHITE,
         gen2Rgb5(self.rom:word(palSym.bank, base)),
@@ -14417,12 +14425,21 @@ function RomExtractorGen2:gen2Egg()
       }
     end)
   end
+  -- r154: Prism's EggPalette (Gen2Egg154)
+  do
+    local w1, w2 = require("src.import.Gen2Egg154").palWords(self)
+    if w1 then colors = { GEN2_PAL_WHITE, gen2Rgb5(w1), gen2Rgb5(w2), GEN2_PAL_BLACK } end
+  end
   out.palette = colors
 
-  local iconSym = self:symbol("EggIcon")
+  -- r154: Polished's EggIcon is LZ-packed, Prism's is MonIconPointers' EGG
+  -- entry (Gen2Egg154)
+  local iconBank, iconAddr, iconLz = require("src.import.Gen2Egg154").icon(self)
+  local iconSym = iconBank and { bank = iconBank, address = iconAddr } or nil
   if iconSym then
     local ok = pcall(function()
-      local raw = self.rom:bytes(iconSym.bank, iconSym.address, 8 * 16)
+      local raw = (iconLz and self:gen2LzAt(iconSym.bank, iconSym.address, 8 * 16))
+        or self.rom:bytes(iconSym.bank, iconSym.address, 8 * 16)
       local tiles = gen2SplitTiles(raw)
       local pal = {}
       for n = 1, 4 do

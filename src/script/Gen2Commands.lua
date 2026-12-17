@@ -2799,13 +2799,40 @@ local function phoneListCount(save)
   return n
 end
 
+-- (r158) wPhoneList's SLOTS: AddPhoneNumber puts a number in the first empty
+-- slot, DelCellNum zeroes its slot, and the PHONE card lists the slots in
+-- order with a hole shown as dashes (checked on the cartridge with the frame
+-- runner).  save.g2Phone stays the set every caller reads; g2PhoneSlots is
+-- the order, kept in step here (a number in the set without a slot -- an
+-- older save -- takes the first hole, lowest id first).
+local function phoneSlots(save)
+  local set = phoneList(save)
+  local slots = save.g2PhoneSlots
+  if type(slots) ~= "table" then slots = {} save.g2PhoneSlots = slots end
+  local seen = {}
+  for i = 1, GEN2_PHONE_SLOTS do
+    local id = slots[i]
+    if type(id) ~= "number" or id == 0 or not set[id] or seen[id] then slots[i] = 0 else seen[id] = true end
+  end
+  local missing = {}
+  for id, on in pairs(set) do if on and type(id) == "number" and not seen[id] then missing[#missing + 1] = id end end
+  table.sort(missing)
+  for _, id in ipairs(missing) do
+    for i = 1, GEN2_PHONE_SLOTS do if slots[i] == 0 then slots[i] = id break end end
+  end
+  return slots
+end
+Gen2Commands.phoneSlots = phoneSlots
+
 -- AddPhoneNumber (36:$4000): carry means "not added" -- either the id is
 -- already in the list or there is no free slot.
 local function addPhoneNumber(save, id)
   local list = phoneList(save)
   if list[id] then return false end
   if phoneListCount(save) >= GEN2_PHONE_SLOTS then return false end
+  phoneSlots(save)
   list[id] = true
+  phoneSlots(save)
   return true
 end
 

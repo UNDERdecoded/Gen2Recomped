@@ -178,16 +178,36 @@ function PicAnim:update(dt)
       if not self.steps[self.index] then
         -- `play` hands over to `idle`; after `idle` the pic settles on the
         -- still and stays there until something restarts it
-        if self.which ~= "play" then
+        if self.which == "lead155" then
+          self:restart("play")
+          if not self.steps then return end
+          self.left = (self.steps[self.index].dur or 1) + 1
+          goto continue155
+        end
+        if self.which ~= "play" and self.which ~= "gap155" then
           self.steps = nil
           return
         end
-        self:restart("idle")
+        -- r155: a menu's PokeAnims script holds the still between the two
+        -- (SetWait / Wait, then Extra): `gap` frames, set by the caller
+        if self.which == "play" and (self.gap or 0) > 0 then
+          self.which, self.steps, self.index = "gap155", { { frame = 0, dur = self.gap } }, 1
+        else
+          self:restart("idle")
+        end
         if not self.steps then return end
       end
       self.left = self.steps[self.index].dur or 1
     end
+    ::continue155::
   end
+end
+
+-- r155: hold the still for `n` frames before `play` starts (a menu script's
+-- CryNoWait / Setup frames, src/ui/Gen2Stats155.lua)
+function PicAnim:lead(n)
+  if (n or 0) <= 0 or self.paused then return end
+  self.which, self.steps, self.index, self.left, self.clock = "lead155", { { frame = 0, dur = n } }, 1, n, 0
 end
 
 -- 0 = the untouched front pic.

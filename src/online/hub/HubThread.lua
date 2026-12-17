@@ -50,6 +50,7 @@ local Util = require("src.online.net.Util")
 local Config = require("src.online.hub.Config")
 local Log = require("src.online.hub.Log")
 local Hub = require("src.online.hub.Hub")
+pcall(function() require("love.thread"); require("src.online.hub.HubIo10").install(Hub) end) -- online: status.json + log lines written off the hub loop
 
 local okCfg, overrides = pcall(Json.decode, args.config or "{}")
 if not okCfg or type(overrides) ~= "table" then

@@ -1418,7 +1418,8 @@ function Commands.record_hall_of_fame(ctx)
   ctx.save.hallOfFame = ctx.save.hallOfFame or {}
   local entry = {}
   for _, mon in ipairs(ctx.save.party) do
-    table.insert(entry, { species = mon.species, level = mon.level,
+    -- (r158: the OT ID, DVs and gender the Gen 2 induction prints)
+    table.insert(entry, { species = mon.species, level = mon.level, otId = mon.otId, dvs = mon.dvs, gender = mon.gender,
                           nickname = mon.nickname })
   end
   table.insert(ctx.save.hallOfFame, entry)

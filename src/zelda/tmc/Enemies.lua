@@ -612,7 +612,8 @@ function Enemies:update(e)
     if touch then
       if p:blocksFrom(e.x, e.y) then
         f:sound(0x118)
-        self:knock(e, p.x, p.y, 24, 8)
+        local S145 = require("src.zelda.tmc.Shield145") -- round 145: the shield row's knockbacks (enemy and Link)
+        if S145.OFF then self:knock(e, p.x, p.y, 24, 8) else S145.block(self, e, p) end
         if e.id == ID.MULLDOZER then e.mullShield = true end -- round 12: Mulldozer_OnCollision case 2/3
         if e.onCollision and require("src.zelda.tmc.EnemyCoF").handles(e) then e.onCollision(self, e, 0x80 + 2) end -- round 23: the shield's contact (hurtType 2): Spiked Beetle flip, Helmasaur recoil
       else

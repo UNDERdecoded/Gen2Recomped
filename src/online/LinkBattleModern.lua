@@ -536,6 +536,7 @@ function M.new(game, net, opts)
   local function endWith(s, result, text)
     if s.linkEnded then return end
     s.result = result
+    if mode == "host" and role == "host" and type(opts.peerHello) == "table" and opts.peerHello.family == "colosseum" then pcall(function() send({ type = "final", result = result, turn = s.turnCount, snap = snapshot(s) }) end) end -- online: a Colosseum guest's last word (ColoGen3Battle)
     s.afterQueue = "finish"
     s.phase = "messages"
     s.linkBlocked = nil

@@ -4,6 +4,9 @@
 
 <p align="center"><img src="./assets/logo/UD.png" width="220"></p>
 <a href="https://discord.gg/VswK7HpYab">Gen2Recomp Discord!</a>  
+
+<a href="https://recomplauncher.com/game/gen2recomped"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 <p align="center"><b>by UNDERdecodedHD</b><br>
 a fork of <a href="https://github.com/bryanthaboi/gen1recomp">Gen1Recomp</a> by
 <a href="https://github.com/bryanthaboi">bryanthaboi</a> and

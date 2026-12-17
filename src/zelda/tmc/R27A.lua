@@ -89,6 +89,28 @@ R.MODULES = {
   "src.zelda.tmc.Moldworm133", -- round 133: MOLDWORM ($0F, moldworm.c): rises by Link, nine parts, the mouth swallows him, out of the tail
   "src.zelda.tmc.Fx138", -- round 138: SpecialFx_Init's own sound per effect type (unless type2 $40)
   "src.zelda.tmc.Death138", -- round 138: EnemyCreateDeathFX's Gust Jar rows (swallowed: drop at once; fired: animation 2)
+  "src.zelda.tmc.FusionNpc139", -- round 139: the fuser's own _Fusion animation in the Kinstone window (Tingle's confetti)
+  "src.zelda.tmc.FusionNpc140", -- round 140: the window's fuser for the part NPCs (body + head) and the Blade Brothers' splash
+  "src.zelda.tmc.Seed141", -- round 141: the Deku seed against the shield's own hitbox, the cardinal bounce, its scrub hit by IsColliding
+  "src.zelda.tmc.GentariCurtain142", -- round 142: GENTARI_CURTAIN ($58): SPECIAL_TILE_34 until M_ELDER_TALK2ND, then drawn back
+  "src.zelda.tmc.TreeThorns142", -- round 142: TREE_THORNS ($9E): SPECIAL_TILE_101 / 102, the type-1 top, the contact (until fused)
+  "src.zelda.tmc.Furniture142", -- round 142: FurnitureInit's case $80 frameIndex 0 (the barrel's LADDER showed frame type2)
+  "src.zelda.tmc.Climb142", -- round 142: SurfaceAction_Ladder's spriteRendering.b3 = 1 (Link over a ladder object while climbing)
+  "src.zelda.tmc.Menu143", -- round 143: pause / fusion window fades, BGM $80, bottles, SAVE cursor, menuScrollKeys, sleep, the window's spark
+  "src.zelda.tmc.Message143", -- round 143: the message window's sounds, B-held typing, choice keys, the closing shrink
+  "src.zelda.tmc.Menu144", -- round 144: Subtask_Die's frozen field while the pause menu's fade-in runs
+  "src.zelda.tmc.Figurine144", -- round 144: the figurine gallery's MenuFadeIn / 32-frame fade-in / Subtask_Exit fades
+  "src.zelda.tmc.Shield145", -- round 145: the shield's row knockback copied to Link (PlayerItemShield_Action1, sub_080792D8)
+  "src.zelda.tmc.Rock145", -- round 145: RockProjectile's actions: the hop off the shield / a wall, the bounce after 48 frames
+  "src.zelda.tmc.Ladder146", -- round 146: LADDER_UP's second tile is the one above it (COORD_TO_TILE_OFFSET(this, 0, 16))
+  "src.zelda.tmc.Boom146", -- round 146: the flying boomerang drawn (Field:drawEntities gathered no sprite-less boomerang)
+  "src.zelda.tmc.Rock146", -- round 146: the Octorok rock off the room's edge (IsProjectileOffScreen) and into water / a pit (sub_0800442E)
+  "src.zelda.tmc.Golden147", -- round 147: TEKTITE_GOLDEN's code, the golden enemies' flag (init / OnDeath) and 100 / 200 Rupee drop
+  "src.zelda.tmc.Golden148", -- round 148: OCTOROK_GOLDEN / ROPE_GOLDEN's own actions; the Golden Tektite's boomerang reset, confused gravity, priority
+  "src.zelda.tmc.Effect149", -- round 149: the Wisp's curse counted down (effectTimer) and read (PL_DRUGGED: no A / B item)
+  "src.zelda.tmc.Steam150", -- round 150: the Cave of Flames' steam overlay over the whole widescreen field
+  "src.zelda.tmc.Effect150", -- round 150: the Wisp's curse: the aura every 64th frame, no R / A action while drugged
+  "src.zelda.tmc.ZoomFix151", -- zoom fix: a zoomed view centred on Link, kept in the room / the rooms drawn around it (View.viewRect)
 }
 
 local loaded

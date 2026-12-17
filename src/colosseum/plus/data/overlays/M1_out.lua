@@ -1,0 +1,23 @@
+-- COLOSSEUM+ overlay on the disc room M1_out (Phenac City), by reference.
+-- Positions are room units; char = a row of the game's character table.
+return {
+  kind = "overlay",
+  room = "M1_out",
+  npcs = {
+    { id = "tamsin", char = 25, x = -62, y = 0, z = 92, f = 270, talk = "test_ledger.talk_tamsin", name = "test_ledger.tamsin_name" },
+    -- TEST (round 2): a + trainer, a real battle on talk or when he sees Wes
+    { id = "corwin", char = 7, x = -40, y = 0, z = 120, f = 180, trainer = "test_ledger.corwin", sight = 30,
+      name = "test_ledger.corwin_name" },
+    -- TEST (round 3): a + trainer whose loss is a real whiteout; talk only (no sight)
+    { id = "brask", char = 7, x = -90, y = 0, z = 100, f = 90, trainer = "test_ledger.brask", name = "test_ledger.brask_name" },
+  },
+  zones = {
+    -- TEST (round 2): wild encounters while walking here
+    { id = "sand_patch", x = -80, y = 0, z = 128, w = 8, d = 8, table = "test_ledger.sand", rate = 0.25 },
+  },
+  doors = {
+    -- TEST: a + door into the + room "plus:test_annex" (opens once Tamsin was helped)
+    { id = "annex_door", x = -78, y = 0, z = 66, r = 5, to = { room = "plus:test_annex", entry = 1 },
+      when = { flag = "test_ledger.helped" } },
+  },
+}

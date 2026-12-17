@@ -51,6 +51,8 @@ Sidebar.CONSOLES = {
   { id = "gbc", name = "Game Boy Color",    short = "GBC" },
   { id = "gba", name = "Game Boy Advance",  short = "GBA" },
   { id = "nds", name = "Nintendo DS",       short = "DS" },
+  -- Pokemon Colosseum's disc (GameVersion `console = "gc"`)
+  { id = "gc",  name = "GameCube",          short = "GC" },
 }
 
 -- The game TYPE a version belongs to. Every registered game is a Pokemon game;
@@ -852,22 +854,30 @@ function Sidebar.install(RI)
     g.setFont(self.labelFont or self.hintFont)
     col(P.warning)
     g.print(Strings("CONTINUE"), x + 18 * s, y + 12 * s)
+    -- the button first: on a narrow (portrait) card "Play <long name>" does
+    -- not fit in its 45%, so it says just "Play" and the name to its left
+    -- gets the room that is left (it overflowed into the button at 540 px)
+    local pf = self.playFont or self.gameNameFont
+    local label = Strings("Play %s", nameOf(v))
+    local btnName = nameOf(v)
+    local maxBw = w * 0.45
+    if pf:getWidth(label) + 64 * s > maxBw then btnName = "" end
+    local bw = math.min(pf:getWidth("Play " .. btnName) + 64 * s, maxBw)
+    local textW = math.max(40 * s, w - bw - 18 * s * 3)
     g.setFont(self.gameNameFont)
     col(P.ink)
-    printB(ellipsize(self.gameNameFont, nameOf(v), w * 0.6), x + 18 * s, y + 30 * s)
+    printB(ellipsize(self.gameNameFont, nameOf(v), math.min(w * 0.6, textW)), x + 18 * s, y + 30 * s)
     local row = activeSlotRow(v)
     if row then
       g.setFont(self.hintFont)
       col(P.detail)
       local line = tostring(row.label or row.name or "") .. (row.meta and ("  ·  " .. metaText(row.meta)) or "")
-      g.print(ellipsize(self.hintFont, line, w * 0.6), x + 18 * s, y + h - self.hintFont:getHeight() - 12 * s)
+      g.print(ellipsize(self.hintFont, line, math.min(w * 0.6, textW)), x + 18 * s, y + h - self.hintFont:getHeight() - 12 * s)
     end
-    local label = Strings("Play %s", nameOf(v))
-    local bw = math.min((self.playFont or self.gameNameFont):getWidth(label) + 64 * s, w * 0.45)
     local bh = 46 * s
     -- _playButton files its rect as playButtonRect (the game page's Play);
     -- taken off there so that handler cannot fire for this one
-    self:_playButton(x + w - bw - 18 * s, y + (h - bh) / 2, bw, bh, nameOf(v), true, false)
+    self:_playButton(x + w - bw - 18 * s, y + (h - bh) / 2, bw, bh, btnName, true, false)
     self._sb.continue, self.playButtonRect = self.playButtonRect, nil
     if self._sb.continue then self._sb.continue.version = v end
     return h + 16 * s
@@ -1006,7 +1016,7 @@ function Sidebar.install(RI)
     local info = GameVersion.info(version)
     if not info then return false, "unknown game" end
     -- Pokemon tools on a Zelda cartridge: there is nothing for them to open
-    if info.engine == "zelda" and (tool.id == "map" or tool.id == "save" or tool.id == "translate"
+    if (info.engine == "zelda" or info.engine == "colosseum") and (tool.id == "map" or tool.id == "save" or tool.id == "translate"
         or tool.id == "saveImport" or tool.id == "saveExport") then
       return false, Strings("not for this game")
     end
@@ -1275,7 +1285,7 @@ function Sidebar.install(RI)
           g.setFont(self.stateFont or self.detailFont); col(P.ink, okUse and 1 or 0.55)
           g.print(ellipsize(g.getFont(), nameOf(v), cw - 28 * s), cx + 14 * s, cy + 12 * s)
           g.setFont(self.hintFont); col(okUse and P.detail or P.disabledInk)
-          g.print(okUse and Strings(Sidebar.CONSOLES[({gb=1,gbc=2,gba=3,nds=4})[Sidebar.consoleOf(v)]].name) or tostring(why),
+          g.print(okUse and Strings(Sidebar.CONSOLES[({gb=1,gbc=2,gba=3,nds=4,gc=5})[Sidebar.consoleOf(v)]].name) or tostring(why),
                   cx + 14 * s, cy + ch - self.hintFont:getHeight() - 12 * s)
           self._sb.toolGames[#self._sb.toolGames + 1] = r
         end
@@ -1648,17 +1658,19 @@ function Sidebar.install(RI)
     if mode == "off" then return nil end
     if mode == "video" then return "video" end
     -- the backdrop boots a POKEMON game's main menu; a Zelda one has none
-    if GameVersion.isZelda(mode) then return nil end
+    -- (nor Colosseum's viewer)
+    local notCart = function(v) return GameVersion.isZelda(v) or (GameVersion.isColosseum and GameVersion.isColosseum(v)) end
+    if notCart(mode) then return nil end
     if GameVersion.VERSIONS[mode] then return self.ready[mode] and mode or nil end
     if mode == "game" and self.section == "games" and self.gamesView == "game"
-       and self.ready[self.tab] and not GameVersion.isZelda(self.tab) then
+       and self.ready[self.tab] and not notCart(self.tab) then
       return self.tab
     end
     for _, r in ipairs(Sidebar.recent(opts)) do
-      if self.ready[r.v] and not GameVersion.isZelda(r.v) then return r.v end
+      if self.ready[r.v] and not notCart(r.v) then return r.v end
     end
     local last = self:_sbLastSaved()
-    if last and GameVersion.isZelda(last) then return nil end
+    if last and notCart(last) then return nil end
     return last
   end
 

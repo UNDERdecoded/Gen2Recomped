@@ -82,6 +82,11 @@ function SummaryMenu:sgbPalettes(game)
   end
   local bar = P.pal(game.data, P.barPalName(mon.hp, mon.stats.hp))
   if not bar then return nil end
+  -- r155: the cartridge-run page carries its own colours
+  if isGen2() and require("src.ui.Gen2Stats155").tables(game)
+     and require("src.ui.Gen2Stats155").pageCount(game) >= (self.page or 1) then
+    return { P.zone(P.monPal(game.data, mon.species, nil, require("src.pokemon.Pokemon").isShiny(mon), mon), 0, 0, 6, 6) }
+  end
   if isGen2() then
     -- _CGB_StatsScreenHPPals: WipeAttrmap leaves the HP palette over the
     -- whole screen, the mon's palette takes the whole upper half (8 rows x
@@ -530,6 +535,11 @@ function SummaryMenu:drawGen2BluePage()
 end
 
 function SummaryMenu:drawGen2()
+  -- r155: the page as the cartridge's own run draws it (src/ui/Gen2Stats155.lua)
+  do
+    local ok, drew = pcall(require("src.ui.Gen2Stats155").draw, self)
+    if ok and drew then return end
+  end
   -- The stats pages are white on hardware: _CGB_StatsScreenHPPals wipes the
   -- attrmap to the HP palette and only the three page squares get a colour.
   -- There is no page title either -- the squares are the whole indicator.

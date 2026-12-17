@@ -199,6 +199,17 @@ function StartMenu.new(game)
     Logger.error("ui.start_menu.items returned %s; keeping the vanilla items",
                  type(hooked))
   end
+  -- GEN 2 (round 151): the cartridge's own rows, order and EXIT
+  -- (src/ui/Gen2StartMenu151.lua)
+  do
+    local okR, rows151 = pcall(require("src.ui.Gen2StartMenu151").rows, game, items, inContest)
+    if okR and type(rows151) == "table" then items = rows151 end
+  end
+  -- PRISM (round 152): its own builder's rows, Map, order (src/ui/Gen2PrismStart152.lua)
+  if not inContest then
+    local okP, rows152 = pcall(require("src.ui.Gen2PrismStart152").rows, game, items)
+    if okP and type(rows152) == "table" then items = rows152 end
+  end
 
   -- the start menu's mask is PAD_DOWN | PAD_UP | PAD_START | PAD_B | PAD_A
   -- (engine/menus/draw_start_menu.asm), so START closes it back to the
@@ -211,13 +222,27 @@ function StartMenu.new(game)
   -- with Menu's moreArrow showing while there's more below.
   local rowStep = 2
   local maxVisible = math.floor((Renderer.HEIGHT / 8 - (inContest and 4 or 2)) / rowStep)
+  -- r152: the cartridge's own box columns (StartMenu.MenuHeader's
+  -- menu_coords, field.gen2RomTables.startMenu151.columns): Gold / Silver /
+  -- Crystal's is 10..19, a column narrower than the app's 9..19
+  local cols152
+  do
+    local okR, R = pcall(require("src.ui.Gen2StartMenu151").rules, game)
+    local c = okR and R and R.columns
+    if type(c) ~= "table" then
+      local okP, P = pcall(require("src.ui.Gen2PrismStart152").rules, game)
+      c = okP and P and P.columns or nil
+    end
+    if type(c) == "table" and tonumber(c[1]) and tonumber(c[2]) and c[2] == 19 then cols152 = c end
+  end
   local menu = Menu.new(game, items,
     -- the START menu hugs the top-right corner of the SCREEN, not of a
     -- centred letterbox: at 9,0 x 11 it is already flush with the top and
     -- right of the 20x18 grid, so the anchor keeps it flush when the view
     -- is zoomed out and the letterbox no longer fills the window
-    { tx = inContest and 10 or 9, ty = inContest and 2 or 0,
-      tw = inContest and 10 or 11, maxVisible = maxVisible, startCloses = true,
+    { tx = cols152 and cols152[1] or (inContest and 10 or 9), ty = inContest and 2 or 0,
+      tw = cols152 and (cols152[2] - cols152[1] + 1) or (inContest and 10 or 11), maxVisible = maxVisible, startCloses = true,
+      noGrow152 = cols152 and true or nil,
       anchor = not inContest and "topright" or nil })
   -- the cursor position survives closing the menu
   -- (wBattleAndStartSavedMenuItem, home/start_menu.asm)
@@ -293,6 +318,8 @@ function StartMenu.new(game)
   require("src.ui.Gen2ParkTimer119").decorate(game, menu)
   -- PRISM (round 120): the clock box (src/ui/Gen2PrismStartBox120.lua)
   require("src.ui.Gen2PrismStartBox120").decorate(game, menu)
+  -- GEN 2 (round 151): MENU ACCOUNT (src/ui/Gen2StartMenu151.lua)
+  pcall(require("src.ui.Gen2StartMenu151").decorate, game, menu)
   return menu
 end
 

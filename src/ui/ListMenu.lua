@@ -173,6 +173,11 @@ end
 
 -- edge press or key-repeat tick for a held direction
 local function navPressed(self, dir)
+  -- r156: the Gen 2 dex listing's own cursor rules (src/ui/Gen2DexList156.lua)
+  if self.gen2Dex then
+    local okN, moved = pcall(require("src.ui.Gen2DexList156").nav, self, dir)
+    if okN and moved ~= nil then return moved end
+  end
   if dir == "up" then
     moveIndex(self, -1)
   elseif dir == "down" then
@@ -278,6 +283,10 @@ end
 -- in the Johto mode a new game starts in, which is why these rows carry a
 -- caught ball and a name but no dex number.
 function ListMenu:drawGen2Dex()
+  -- r156: the cartridge's own main screen (src/ui/Gen2DexList156.lua)
+  local ok156, drew156 = pcall(require("src.ui.Gen2DexList156").draw, self)
+  if ok156 and drew156 then return end
+  if not ok156 then print("[dexlist156] " .. tostring(drew156)) end
   local Sprites = require("src.pokemon.Sprites")
   local P = require("src.render.PaletteFX")
   local shade2 = 0.33
@@ -365,7 +374,11 @@ function ListMenu:draw()
   if self.buyList147 then
     listTop, listX, cursorX = self.buyList147.listTop, self.buyList147.listX, self.buyList147.cursorX
   end
-  if self.gen2Bag then
+  -- r152: the cartridge's own PACK screen (src/ui/Gen2PackScreen152.lua)
+  local pack152 = self.gen2Bag and select(2, pcall(function() return require("src.ui.Gen2PackScreen152").drawChrome(self) end)) == true
+  if pack152 then
+    listTop, listX, cursorX = 0, 64, 56
+  elseif self.gen2Bag then
     -- pack.asm: DrawPackGFX at (0,3), DrawPocketName at (0,7),
     -- ClearPocketList at (5,2) 15x10 and the list at menu_coords 7,1.
     -- Everything the tilemap does not blank sits on shade 2, which is
@@ -375,7 +388,9 @@ function ListMenu:draw()
     love.graphics.rectangle("fill", 0, 0, 160, 144)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.rectangle("fill", 40, 16, 120, 80)
-    local pack = gen2Pack(self.pocketIndex)
+    -- GEN 2 (round 151): Kris's pack, Prism's packs (src/ui/Gen2Pack151.lua)
+    local okP151, pack151 = pcall(require("src.ui.Gen2Pack151").packImage, self.game, self.pocketIndex)
+    local pack = (okP151 and pack151) or gen2Pack(self.pocketIndex)
     -- the pack is plain 2bpp art in GSC: it takes its box's palette
     -- rather than opting out of the shade remap
     if pack then love.graphics.draw(pack, 0, 24) end
@@ -411,15 +426,17 @@ function ListMenu:draw()
   elseif not require("src.ui.Gen2MartTop144").draw(self) then
     Font.draw(Strings(self.title), 8, 4)
   end
-  if #self.items == 0 then
+  if #self.items == 0 and not pack152 then
     Font.draw(Strings("Nothing here."), listX, 64)
   end
-  for row = 1, self.rows do
+  for row = 1, (pack152 and self.blankList152) and 0 or self.rows do
     local i = self.scroll + row
     local item = self.items[i]
     if not item then break end
     local y = listTop + row * 16
-    Font.draw(item.label, listX, y)
+    -- labelX151 / cursorX151: a row that names its own columns (round 151:
+    -- the TM/HM pocket, src/ui/Gen2Pack151.lua)
+    Font.draw(item.label, item.labelX151 or listX, y)
     if item.ball then -- the Pokédex owned-ball marker tile
       -- one blank glyph after the name, measured in glyph advances rather
       -- than bytes: NIDORAN♂/♀ carry a multi-byte charmap entry, so
@@ -441,6 +458,8 @@ function ListMenu:draw()
         -- (round 136) a row that names its own cell: Polished's Blue Card
         -- costs, a row below the name at the column PrintPointCosts reaches
         Font.draw(item.right, (item.rightAt.col or 0) * 8, y + 8 * (item.rightAt.below or 0))
+      elseif pack152 and select(2, pcall(require("src.ui.Gen2PackScreen152").drawQuantity, self, item, y)) == true then
+        -- r152: PlaceMenuItemQuantity's cell and glyph (src/ui/Gen2PackScreen152.lua)
       elseif self.gen2Bag then
         Font.draw(item.right, 160 - Font.width(item.right), y + 8)
       else
@@ -452,7 +471,7 @@ function ListMenu:draw()
       -- pokered's PlaceUnfilledArrowMenuCursor (the old man demo's
       -- auto A-press, home/list_menu.asm:89-91)
       Font.drawCode((self.swapIndex == i or self.hollowIndex == i)
-                    and Theme.cursorHollow or Theme.cursor, cursorX, y)
+                    and Theme.cursorHollow or Theme.cursor, item.cursorX151 or cursorX, y)
     end
     if self.swapIndex == i and i ~= self.index then
       Font.drawCode(Theme.cursorHollow, cursorX, y) -- ▷ marks the item being moved

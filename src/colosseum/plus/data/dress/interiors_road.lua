@@ -1,0 +1,32 @@
+-- COLOSSEUM+ INTERIORS round 1: the ROAD round's outpost and Driftwood Isle interiors dressed with the interior kit
+-- (assets/Furnish styles per the outpost's town look). The rooms stay in the ROAD round's files (rooms/road_*.lua,
+-- rooms/driftwood_town.lua); this file only re-sizes and furnishes them (assets/Dress). Plain data.
+return {
+  kind = "dress_list",
+  list = {
+    { kind = "dress", room = "plus:driftwood_pc", furnish = "pc_agate" },
+    { kind = "dress", room = "plus:driftwood_mart", furnish = "mart_wood" },
+    { kind = "dress", room = "plus:driftwood_elder", furnish = "agate_home" },
+    { kind = "dress", room = "plus:sable_ranch_rest", furnish = "pc_agate" },
+    { kind = "dress", room = "plus:sable_ranch_mart", furnish = "mart_scrap" },
+    { kind = "dress", room = "plus:sable_ranch_house", furnish = "agate_home" },
+    { kind = "dress", room = "plus:rustgate_rest", furnish = "pc" },
+    { kind = "dress", room = "plus:rustgate_mart", furnish = "mart_scrap" },
+    { kind = "dress", room = "plus:rustgate_house", furnish = "pyrite_home" },
+    { kind = "dress", room = "plus:riverbend_rest", furnish = "pc_agate" },
+    { kind = "dress", room = "plus:riverbend_mart", furnish = "mart_wood" },
+    { kind = "dress", room = "plus:riverbend_house", furnish = "agate_home" },
+    { kind = "dress", room = "plus:research_rest", furnish = "pc" },
+    { kind = "dress", room = "plus:research_mart", furnish = "mart" },
+    { kind = "dress", room = "plus:research_house", furnish = "phenac_home" },
+    { kind = "dress", room = "plus:busstop_rest", furnish = "pc" },
+    { kind = "dress", room = "plus:busstop_mart", furnish = "mart" },
+    { kind = "dress", room = "plus:busstop_house", furnish = "phenac_home" },
+    { kind = "dress", room = "plus:wash_depot_barracks", furnish = "scrap_room" },
+    { kind = "dress", room = "plus:wash_depot_hq", furnish = "boss_office" },
+    { kind = "dress", room = "plus:wash_depot_store", furnish = "mart_scrap" },
+    { kind = "dress", room = "plus:scrapyard_barracks", furnish = "scrap_room" },
+    { kind = "dress", room = "plus:scrapyard_hq", furnish = "boss_office" },
+    { kind = "dress", room = "plus:scrapyard_store", furnish = "mart_scrap" },
+  },
+}

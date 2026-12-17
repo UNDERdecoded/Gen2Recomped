@@ -1,0 +1,32 @@
+-- COLOSSEUM+ asset library (assets round 2): ORIGINAL models in Colosseum's style (COLOSSEUM_PLUS.md 17.5 / 17.11),
+-- made headless in Blender by tools/colosseum_plus/assets/make_library_models2.py (seeded; no disc data). Harbour,
+-- market and gym-facade pieces the new towns need, and round 1's two fixes (climb face v2, short palm v2).
+-- PlusModelImport converts each .glb (disc guard) at run time; assets/catalog/original2.lua lists them.
+return {
+  kind = "models",
+  list = {
+    { id = "lib_gym_emblem", file = "models/lib_gym_emblem.glb", title = "LIB2: Gym emblem (facade)" },
+    { id = "lib_stone_bench", file = "models/lib_stone_bench.glb", title = "LIB2: Stone bench" },
+    { id = "lib_market_stall", file = "models/lib_market_stall.glb", title = "LIB2: Market stall" },
+    { id = "lib_scrap_pile", file = "models/lib_scrap_pile.glb", title = "LIB2: Scrap pile" },
+    { id = "lib_scrap_fence", file = "models/lib_scrap_fence.glb", title = "LIB2: Scrap fence run" },
+    { id = "lib_lamp_post", file = "models/lib_lamp_post.glb", title = "LIB2: Lamp post" },
+    { id = "lib_fish_crates", file = "models/lib_fish_crates.glb", title = "LIB2: Fish crates" },
+    { id = "lib_net_rack", file = "models/lib_net_rack.glb", title = "LIB2: Net drying rack" },
+    { id = "lib_rope_coil", file = "models/lib_rope_coil.glb", title = "LIB2: Rope coil" },
+    { id = "lib_rowboat", file = "models/lib_rowboat.glb", title = "LIB2: Rowboat" },
+    { id = "lib_bollard", file = "models/lib_bollard.glb", title = "LIB2: Mooring bollard" },
+    { id = "lib_buoy", file = "models/lib_buoy.glb", title = "LIB2: Buoy" },
+    { id = "lib_anchor", file = "models/lib_anchor.glb", title = "LIB2: Anchor" },
+    { id = "lib_produce_crates", file = "models/lib_produce_crates.glb", title = "LIB2: Produce crates" },
+    { id = "lib_canvas_awning", file = "models/lib_canvas_awning.glb", title = "LIB2: Striped canvas awning" },
+    { id = "lib_roof_tank", file = "models/lib_roof_tank.glb", title = "LIB2: Rooftop water tank" },
+    { id = "lib_neon_frame", file = "models/lib_neon_frame.glb", title = "LIB2: Neon sign frame" },
+    { id = "lib_mailbox_post", file = "models/lib_mailbox_post.glb", title = "LIB2: Mailbox signpost" },
+    { id = "lib_climb_face_v2", file = "models/lib_climb_face_v2.glb", title = "LIB2: Climb face v2 (ROCK CLIMB, calmer strata)" },
+    { id = "lib_palm_short_v2", file = "models/lib_palm_short_v2.glb", title = "LIB2: Short palm v2 (lighter)" },
+    { id = "lib_coast_cliff", file = "models/lib_coast_cliff.glb", title = "LIB2: coastal cliff segment" },
+    { id = "lib_dune_skirt", file = "models/lib_dune_skirt.glb", title = "LIB2: dune skirt (edge of the world)" },
+    { id = "lib_pier", file = "models/lib_pier.glb", title = "LIB2: wooden pier" },
+  },
+}

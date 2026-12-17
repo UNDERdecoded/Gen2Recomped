@@ -1,0 +1,341 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially.
+
+-- A CACHED MODEL (.cmdl) AS ONE LÖVE MESH: one vertex buffer, one index
+-- buffer, one draw call per material (setDrawRange). The bytes go to the GPU
+-- through ByteData views -- no Lua table per vertex (the point of the cache
+-- format, docs/colosseum/PLAN.md "Android budget").
+--
+-- Bind pose as baked by the importer; a v2 model with a skin stream is
+-- posed by render/CmdlSkin (setPose). The uber-shader is the
+-- round-1 subset: texture x vertex colour x material diffuse, alpha test,
+-- optional lambert, texture-matrix scale.
+
+local Cmdl = require("src.colosseum.CmdlFormat")
+
+local CM = {}
+CM.__index = CM
+
+CM.FORMAT = {
+  { "VertexPosition", "float", 3 },
+  { "VertexTexCoord", "float", 2 },
+  { "VertexColor", "byte", 4 },
+  { "VertexNormal", "byte", 4 },
+}
+
+-- the vertex stage (static); render/CmdlSkin has the skinned one, both
+-- share CM.PIXEL
+CM.VERTEX = [[
+varying vec3 vNormal;
+#ifdef VERTEX
+uniform mat4 viewProj;
+uniform float flipY;
+attribute vec4 VertexNormal;
+vec4 position(mat4 transform_projection, vec4 vertex_position)
+{
+    vNormal = VertexNormal.xyz * 2.0 - 1.0;
+    vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);
+    p.y *= flipY;
+    return p;
+}
+#endif
+]]
+CM.PIXEL = [[
+#ifdef PIXEL
+uniform vec4 diffuse;
+uniform vec2 uvScale;
+uniform vec2 uvOffset;
+uniform vec3 lightDir;
+uniform float useTexture;
+uniform float lambert;
+uniform float alphaCut;
+uniform float rgbMask;
+// round 3: sphere-mapped reflection maps (HSD TObj coord REFLECTION)
+uniform mat3 viewRot;
+uniform float sphereBase;
+uniform float envOp;
+uniform Image envTex;
+// round 3: the model's own lights (scene_data LObjs) on DIFFUSE materials
+uniform float lit;
+uniform vec3 ambLight;
+uniform vec3 lightDir0;
+uniform vec3 lightDir1;
+uniform vec3 lightDir2;
+uniform vec3 lightCol0;
+uniform vec3 lightCol1;
+uniform vec3 lightCol2;
+vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
+{
+    vec3 n = normalize(vNormal);
+    vec3 vn = normalize(viewRot * n);
+    vec2 suv = vec2(vn.x * 0.5 + 0.5, 0.5 - vn.y * 0.5);
+    vec2 buv = sphereBase > 0.5 ? suv : uv * uvScale + uvOffset;
+    vec4 texel = useTexture > 0.5 ? Texel(tex, buv) : vec4(1.0);
+    vec4 c = texel * colour * diffuse;
+    if (rgbMask > 0.5) { c = vec4(texel.rgb, max(texel.r, max(texel.g, texel.b)) * colour.a); }
+    if (envOp > 0.5) {
+        vec3 e = Texel(envTex, suv).rgb;
+        if (envOp > 6.5) { c.rgb += e; }
+        else if (envOp > 3.5 && envOp < 4.5) { c.rgb *= e; }
+        else { c.rgb = mix(c.rgb, e, 0.5); }
+    }
+    if (c.a < alphaCut) { discard; }
+    if (lit > 0.5) {
+        vec3 li = ambLight + lightCol0 * max(dot(n, lightDir0), 0.0)
+            + lightCol1 * max(dot(n, lightDir1), 0.0) + lightCol2 * max(dot(n, lightDir2), 0.0);
+        c.rgb *= min(li, vec3(1.0));
+    }
+    float l = mix(1.0, 0.45 + 0.55 * max(dot(n, -lightDir), 0.0), lambert);
+    return vec4(c.rgb * l, c.a);
+}
+#endif
+]]
+local SHADER = CM.VERTEX .. CM.PIXEL
+
+local shader
+function CM.shader()
+  if shader == nil then
+    local src = require("src.render.ClipSpaceCompat").shader(SHADER)
+    local ok, made = pcall(love.graphics.newShader, src)
+    shader = ok and made or false
+    if not ok then print("colosseum shader: " .. tostring(made)) end
+  end
+  return shader or nil
+end
+
+local WRAP = { [0] = "clamp", [1] = "repeat", [2] = "mirroredrepeat" }
+
+-- GX blend factors: 0 zero, 1 one, 2 src colour, 3 1 - src colour, 4 src alpha, 5 1 - src alpha,
+-- 6 dst alpha, 7 1 - dst alpha -> a LÖVE blend mode (nil: the default)
+function CM.blendOf(pe)
+  if not pe or pe.type ~= 1 then return nil end
+  if pe.dst == 1 and (pe.src == 1 or pe.src == 4) then return "add" end
+  if (pe.src == 0 and pe.dst == 2) or (pe.src == 2 and pe.dst == 0) then return "multiply" end
+  return nil
+end
+
+-- bytes: an uncompressed .cmdl (CmdlFormat.decompress first).
+-- texCache: render/TexCache (or nil: untextured).
+function CM.fromBytes(bytes, texCache)
+  local m, err = Cmdl.parse(bytes)
+  if not m then return nil, err end
+  local self = setmetatable({ info = m, parts = {}, vertices = m.vertexCount, triangles = m.indexCount / 3 }, CM)
+  if m.vertexCount == 0 or m.indexCount == 0 then return self end
+  local all = love.data.newByteData(bytes)
+  local vdata = love.data.newDataView(all, m.vertexOffset, m.vertexCount * Cmdl.STRIDE)
+  local idata = love.data.newDataView(all, m.indexOffset, m.indexCount * m.indexSize)
+  local mesh = love.graphics.newMesh(CM.FORMAT, m.vertexCount, "triangles", "static")
+  mesh:setVertices(vdata)
+  mesh:setVertexMap(idata, m.indexSize == 2 and "uint16" or "uint32")
+  self.mesh = mesh
+  -- version 2 skin stream: skeleton, palette, GPU/CPU skinning (CmdlSkin)
+  if m.skin then
+    local ok, skin = pcall(require("src.colosseum.render.CmdlSkin").new, self, all, m)
+    if ok then self.skin = skin else self.skinError = skin end
+  end
+  all:release()
+  for _, mat in ipairs(m.materials) do
+    local img = mat.texture and texCache and texCache:get(m.textures[mat.texture + 1]) or nil
+    local env = mat.env and texCache and texCache:get(m.textures[mat.env + 1]) or nil
+    local off = mat.uvOffset or { 0, 0 }
+    self.parts[#self.parts + 1] = {
+      first = mat.first + 1, count = mat.count, image = img,
+      wrapS = WRAP[mat.wrapS] or "repeat", wrapT = WRAP[mat.wrapT] or "repeat",
+      diffuse = { mat.diffuse[1] / 255, mat.diffuse[2] / 255, mat.diffuse[3] / 255, mat.diffuse[4] / 255 },
+      uvScale = mat.uvScale, translucent = mat.translucent,
+      -- HSD texture matrix S * (uv - translate) (unverified order: U toggle)
+      uvOffset = { -off[1] * mat.uvScale[1], -off[2] * mat.uvScale[2] },
+      sphere = mat.sphere and 1 or 0, env = env, envOp = env and (mat.envOp > 0 and mat.envOp or 7) or 0,
+      noZUpdate = math.floor(mat.renderMode / 2 ^ 29) % 2 == 1,
+      diffuseLit = math.floor(mat.renderMode / 4) % 2 == 1,
+      cull = mat.cull or 0, -- round 4: GX cull bits (1 front, 2 back)
+    }
+    -- round 18: the PEDesc's blend (GX_BM_BLEND = 1): additive / multiply parts the render mode
+    -- does not mark XLU are blended too (CM.blendOf)
+    local part = self.parts[#self.parts]
+    part.blend = CM.blendOf(mat.pe)
+    if part.blend then part.translucent = true end
+    -- the base map's colour op RGB_MASK (2): the texel's colour is drawn with its brightness as
+    -- the coverage (black = see-through)
+    part.mask = mat.pe and mat.pe.colormap == 2 and img ~= nil or false
+    if part.mask then part.translucent = true end
+  end
+  self:_centroids(bytes, m)
+  table.sort(self.parts, function(a, b)
+    if a.translucent ~= b.translucent then return not a.translucent end
+    return a.first < b.first
+  end)
+  return self
+end
+
+-- Translucent parts: the centroid of their vertices (a sample), for the
+-- back-to-front sort in draw (round 3).
+function CM:_centroids(bytes, m)
+  local ok, ffi = pcall(require, "ffi")
+  if not ok then return end
+  local base = ffi.cast("const uint8_t*", bytes)
+  local vf = ffi.cast("const float*", base + m.vertexOffset)
+  local i16 = ffi.cast("const uint16_t*", base + m.indexOffset)
+  local i32 = ffi.cast("const uint32_t*", base + m.indexOffset)
+  for _, p in ipairs(self.parts) do
+    if p.translucent then
+      local step = math.max(1, math.floor(p.count / 64))
+      local sx, sy, sz, n = 0, 0, 0, 0
+      for k = p.first - 1, p.first - 2 + p.count, step do
+        local v = m.indexSize == 2 and i16[k] or i32[k]
+        if v < m.vertexCount then
+          sx, sy, sz, n = sx + vf[v * 7], sy + vf[v * 7 + 1], sz + vf[v * 7 + 2], n + 1
+        end
+      end
+      if n > 0 then p.centroid = { sx / n, sy / n, sz / n } end
+    end
+  end
+end
+
+-- Read + build from the cache. Returns obj or nil, err.
+function CM.load(cache, file, texCache)
+  local stored = cache:read(file)
+  if not stored then return nil, "missing " .. tostring(file) end
+  local bytes, err = Cmdl.decompress(stored)
+  if not bytes then return nil, err end
+  return CM.fromBytes(bytes, texCache)
+end
+
+-- viewProj: 16 numbers row-major; opts: flipY, lightDir, lambert (0/1),
+-- texMatrix (bool: apply the material uv scale)
+function CM:draw(viewProj, opts)
+  opts = opts or {}
+  local skin = self.skin
+  local sh = skin and skin:shader() or CM.shader()
+  if not (sh and self.mesh) then return 0 end
+  local g = love.graphics
+  g.setShader(sh)
+  if skin then skin:send(sh) end
+  local vp = viewProj
+  sh:send("viewProj", "row", { { vp[1], vp[2], vp[3], vp[4] }, { vp[5], vp[6], vp[7], vp[8] },
+    { vp[9], vp[10], vp[11], vp[12] }, { vp[13], vp[14], vp[15], vp[16] } })
+  sh:send("flipY", opts.flipY or 1)
+  sh:send("lightDir", opts.lightDir or { -0.4, -0.8, -0.45 })
+  sh:send("lambert", opts.lambert or 0)
+  local view = opts.view
+  if view then
+    sh:send("viewRot", "row", { { view[1], view[2], view[3] }, { view[5], view[6], view[7] }, { view[9], view[10], view[11] } })
+  else
+    sh:send("viewRot", "row", { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } })
+  end
+  -- lights: opts.lights = { amb = {r,g,b}, inf = { {dx,dy,dz,r,g,b} x<=3 } }
+  local lights = opts.lights
+  if lights then
+    sh:send("ambLight", lights.amb or { 0.3, 0.3, 0.3 })
+    for i = 0, 2 do
+      local l = lights.inf and lights.inf[i + 1]
+      sh:send("lightDir" .. i, l and { l[1], l[2], l[3] } or { 0, 1, 0 })
+      sh:send("lightCol" .. i, l and { l[4], l[5], l[6] } or { 0, 0, 0 })
+    end
+  end
+  local calls = 0
+  local mesh = self.mesh
+  -- translucent parts back to front (view depth of their centroid)
+  if view and not opts.noSort then
+    local list = self.sorted or {}
+    self.sorted = list
+    local n = 0
+    for _, p in ipairs(self.parts) do
+      n = n + 1
+      list[n] = p
+      local c = p.centroid
+      p.depth = c and (view[9] * c[1] + view[10] * c[2] + view[11] * c[3] + view[12]) or 0
+    end
+    for k = n + 1, #list do list[k] = nil end
+    table.sort(list, function(a, b)
+      if a.translucent ~= b.translucent then return not a.translucent end
+      if a.translucent and a.depth ~= b.depth then return a.depth < b.depth end
+      return a.first < b.first
+    end)
+  end
+  local parts = (view and not opts.noSort) and self.sorted or self.parts
+  -- MATERIAL SUBSET (round 2): opaque parts first with an alpha test (cut-
+  -- outs), depth written; then translucent parts (MObj render mode bit 30
+  -- XLU, or material alpha < 1) alpha-blended with the depth test on and
+  -- depth writes off, in material order; render mode bit 29 (no z update)
+  -- also keeps the depth buffer. No per-part sort by distance yet.
+  local lastXlu = nil
+  for _, p in ipairs(parts) do
+    local xlu = p.translucent and not opts.noBlend
+    if xlu ~= lastXlu then
+      lastXlu = xlu
+      sh:send("alphaCut", xlu and 0.02 or 0.3)
+    end
+    g.setDepthMode("lequal", not xlu and not p.noZUpdate)
+    if p.blend and not opts.noBlend then g.setBlendMode(p.blend, p.blend == "multiply" and "premultiplied" or "alphamultiply")
+    else g.setBlendMode("alpha") end
+    -- round 4: the PObjs' GX cull mode. GX's front faces wind the other
+    -- way round from GL's (as Dolphin maps it): drawn into a canvas with
+    -- flipY -1, GX "back" is LÖVE "front" -- checked on the disc: with the
+    -- opposite mapping characters render inside-out and room floors
+    -- vanish; flipY 1 mirrors it. CM.cullSwap flips it (debugging).
+    local cm = "none"
+    if p.cull ~= 0 and not opts.noCull then
+      local back = p.cull == 2
+      if p.cull == 3 then cm = "none" -- cull all: not drawn by GX; keep visible
+      else
+        if CM.cullSwap then back = not back end
+        if (opts.flipY or 1) == -1 then cm = back and "front" or "back"
+        else cm = back and "back" or "front" end
+      end
+    end
+    g.setMeshCullMode(cm)
+    sh:send("diffuse", p.diffuse)
+    sh:send("rgbMask", p.mask and 1 or 0)
+    if CM.partHook then CM.partHook(sh, p) end -- gfx: per-part uniforms (render/gfx/GfxTev: the TObj TEV colour stage)
+    if p.image then
+      pcall(p.image.setWrap, p.image, p.wrapS, p.wrapT)
+      mesh:setTexture(p.image)
+      sh:send("useTexture", 1)
+    else
+      mesh:setTexture()
+      sh:send("useTexture", 0)
+    end
+    if opts.texMatrix then
+      sh:send("uvScale", p.uvScale); sh:send("uvOffset", p.uvOffset)
+    else
+      sh:send("uvScale", { 1, 1 }); sh:send("uvOffset", { 0, 0 })
+    end
+    sh:send("sphereBase", opts.noEnv and 0 or p.sphere)
+    sh:send("lit", (lights and p.diffuseLit) and 1 or 0)
+    if p.env and not opts.noEnv then
+      pcall(p.env.setWrap, p.env, "clamp", "clamp")
+      sh:send("envTex", p.env)
+      sh:send("envOp", p.envOp)
+    else
+      sh:send("envOp", 0)
+    end
+    mesh:setDrawRange(p.first, p.count)
+    g.draw(mesh)
+    calls = calls + 1
+  end
+  g.setDepthMode()
+  g.setBlendMode("alpha")
+  g.setMeshCullMode("none")
+  g.setShader()
+  return calls
+end
+
+-- Pose a skinned model: clip = CanmFormat.decodeClip(...) or nil (rest).
+-- Returns false for a static model.
+function CM:setPose(clip, frame)
+  if not self.skin then return false end
+  self.skin:pose(clip, frame)
+  return true
+end
+
+function CM:release()
+  if self.skin then self.skin:release(); self.skin = nil end
+  if self.mesh then self.mesh:release(); self.mesh = nil end
+end
+
+pcall(function() require("src.colosseum.models.MatAnim").install(CM) end) -- models: material animation (models/MatAnim: blinks, face swaps, scrolling textures)
+
+return CM

@@ -85,6 +85,27 @@ local function listing(game, mode)
     if #out > 0 then return out end
     mode = PokedexMenu.MODE_NEW
   end
+  -- r156: the listing the cartridge's own Pokedex_OrderMonsByMode builds
+  -- (field.gen2RomTables.dexList156.orders; Prism's Naljo order, which the
+  -- regional-order reader does not find)
+  do
+    local R = game.data.field and game.data.field.gen2RomTables
+    local O = R and R.dexList156 and R.dexList156.orders
+    local h = O and (O[mode] or O[tostring(mode)])
+    if type(h) == "string" and #h >= 2 then
+      local byIndex = {}
+      for id, def in pairs(game.data.pokemon) do
+        local n = tonumber(def.index)
+        if n and not byIndex[n] then byIndex[n] = id end
+      end
+      local out = {}
+      for i = 1, #h / 2 do
+        local id = byIndex[tonumber(h:sub(i * 2 - 1, i * 2), 16)]
+        if id then out[#out + 1] = id end
+      end
+      if #out > 0 then return out end
+    end
+  end
   if mode ~= PokedexMenu.MODE_OLD then
     local regional = constants.regionalOrder
     if type(regional) == "table" and #regional > 0 then return regional end
@@ -109,6 +130,20 @@ local function openOptionScreen(game, dexList, opts)
     dexList:close()
     require("src.ui.Screens").push(game, "PokedexMenu", opts)
   end
+  -- r156: the cartridge's own option screen (src/ui/Gen2DexOption156.lua)
+  local okO, scr = pcall(require("src.ui.Gen2DexOption156").new, game, {
+    unown = unownModeUnlocked(game),
+    onPick = function(row)
+      if row <= 2 then switchTo(row)
+      else require("src.ui.Screens").push(game, "PokedexUnownMode") end
+    end })
+  if okO and scr then game.stack:push(scr) return end
+  -- (a cartridge whose main screen the import ran but which has no option
+  -- screen -- Prism: its Pokedex_UpdateMainScreen reads no SELECT, and the
+  -- screen prints no SELECT > OPTION -- does nothing)
+  local okL, hasList = pcall(function() return require("src.ui.Gen2DexList156").tables(game) ~= nil end)
+  local okT, hasOpt = pcall(function() return require("src.ui.Gen2DexOption156").tables(game) ~= nil end)
+  if okL and hasList and okT and not hasOpt then return end
   local entries = {
     { label = Strings("NEW MODE"),
       onSelect = function() switchTo(PokedexMenu.MODE_NEW) end },
@@ -171,6 +206,11 @@ function PokedexMenu.new(game, opts)
         value = (dex.owned[def.id] or dex.seen[def.id]) and def.id or nil,
       })
     end
+  end
+  -- Pokedex_OrderMonsByMode's .FindLastSeen: the NEW / OLD listings end at
+  -- the last entry the player has seen (wDexListingEnd), not the order's end
+  if gen2 and mode ~= PokedexMenu.MODE_ABC then
+    while #items > 1 and not items[#items].value do items[#items] = nil end
   end
   local list = ListMenu.new(game, "POKéDEX", items, {
     footer = Strings("SEEN %d  OWNED %d", seen, owned),

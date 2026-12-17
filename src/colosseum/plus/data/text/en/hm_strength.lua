@@ -1,0 +1,36 @@
+-- COLOSSEUM+ round 9: original lines of the main quest "Off the Rails" (ns "hm_strength").
+return {
+  kind = "text", lang = "en", ns = "hm_strength",
+  lines = {
+    where = "OUTSKIRT STAND (by the freight cars)",
+    offer_hint = "Opens once Wes is back at Outskirt Stand after reaching Mt. Battle. OLD HENNICK waits by the freight cars.",
+    hennick_name = "OLD HENNICK",
+    step_ask = "Talk to OLD HENNICK by the Stand's freight cars",
+    step_bolts = "Find three track bolts in the crates around the Stand",
+    step_thief = "Deal with the scrap thief who wants them",
+    step_back = "Bring the bolts back to OLD HENNICK",
+    hennick_ask = {
+      "Hm? You've got the look of a trainer who doesn't mind getting his hands dirty.",
+      "Name's HENNICK. Kept every engine in this yard running for forty years. My old handcar jumped the rails in the last sandstorm, and I'm three track bolts short of putting her back.",
+      "I left a crate of parts at each end of the Stand - by the west road, out on the plaza, and by the old generator. Fetch me a bolt from each, would you?",
+    },
+    hennick_waiting = "That's {n} of the three bolts. The crates are by the west road, out on the plaza and by the old generator.",
+    hennick_thief = "Saw a fellow sniffing round my crates. If he's after those bolts, don't let him have them!",
+    hennick_thanks = "All three! And you saw off that scrap thief too? Hah! Hold the lamp, I'll have her back on the rails in no time.",
+    hennick_rerail = "...There. Listen to that - she rolls like the day she was built. You've earned this.",
+    hennick_explain = {
+      "That HM teaches STRENGTH. We used it to shove derailed cars back in line. With the RIVET BADGE from HOLLIS's yard, a POKeMON that knows it can shift boulders out in the field.",
+      "The machine never wears out. Use it as often as you like.",
+    },
+    hennick_bag = "It's in your BAG with the TMs: HM02. Teach it to a strong POKeMON.",
+    hennick_after = "She runs sweet now. Come round for a ride some time.",
+    hennick_rest_ask = "You look worn out. Sit a spell in my shed and let your POKeMON rest?",
+    hennick_rested = "Your POKeMON had a good rest in OLD HENNICK's shed. They're full of energy!",
+    bolt_found = "There's a crate of rusty parts here... Wes found a TRACK BOLT!",
+    bolts_all = "That makes three TRACK BOLTS. Time to take them back to OLD HENNICK.",
+    thief_name = "SCRAP THIEF DUNMORE",
+    thief_intro = "Those bolts are good scrap, and scrap's money! Hand 'em over!",
+    thief_beaten = "Agh! Fine, keep your rusty junk!",
+    thief_after = "There's plenty more scrap out in the desert anyway...",
+  },
+}

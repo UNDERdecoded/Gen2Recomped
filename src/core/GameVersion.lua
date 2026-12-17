@@ -1173,6 +1173,50 @@ GameVersion.VERSIONS = {
     experimentalLabel = "PRE-ALPHA",
     onlinePlayers = { min = 2, max = 4 },
   },
+
+  -- -------------------------------------------------------------------------
+  -- POKEMON COLOSSEUM (GameCube, USA): a Pokemon game on a different engine
+  -- entirely -- a 3D disc game, not a cartridge -- so `engine = "colosseum"`
+  -- keeps every Pokemon-only path (isPokemon) and every Zelda path (isZelda)
+  -- away from it. src/colosseum/ reads the disc in place (CISO or ISO);
+  -- docs/colosseum/PLAN.md is the road to playable.
+  --
+  -- Round 2: importable (src/colosseum/ColosseumImport.lua writes a cache;
+  -- Play opens a viewer of it, src/colosseum/ColosseumRuntime.lua), in ORDER
+  -- after the Zelda cartridges, under its own GameCube console in the
+  -- launcher. PRE-ALPHA: there is no game yet, only the viewer.
+  --
+  -- `sha1` is the Redump hash of the full 1,459,978,240-byte plain image.
+  -- A scrubbed CISO hashes to it once its junk padding is regenerated
+  -- (src/colosseum/DiscIdentity.redumpSha1). `fstSha1` is the SHA-1 of the
+  -- disc's file system table: the instant identity for any rip of this disc.
+  -- `generation = 3` is the mechanics generation (Gen 3 rules), not a
+  -- cartridge; nothing that asks a cartridge question should reach this id
+  -- without checking `engine` first.
+  colosseum = {
+    id = "colosseum",
+    generation = 3,
+    engine = "colosseum",
+    series = "pokemon",
+    console = "gc",
+    module = "colosseum",          -- src/colosseum/init.lua
+    label = "Colosseum",
+    displayName = "Pokemon Colosseum",
+    launcherName = "Pokemon Colosseum",
+    sha1 = "96b2b686d202a13dd15261fb7cffbcb2f08c0a77",   -- Redump, GC6E01
+    fstSha1 = "6aa69dacb4cb5655205d8f7044c367d1f339b26f",
+    -- MD5 of the per-archive MD5s of the disc's 1,852 .fsys files, in FST
+    -- order: what the import checks the bytes it reads against (see
+    -- ColosseumImport "IDENTITY")
+    fsysMd5 = "49af478e60aa40559837f82241778eca",
+    gameCode = "GC6E",
+    cachePrefix = "colosseum/",
+    saveSuffix = "_colosseum",
+    importable = true,
+    experimental = true,
+    experimentalLabel = "PRE-ALPHA",
+    disc = true,                   -- a disc image (.iso/.gcm/.ciso), read in place
+  },
 }
 
 -- Launcher column order: the CARTRIDGES in generation order, then the ROM
@@ -1183,7 +1227,7 @@ GameVersion.VERSIONS = {
 GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal",
                       "firered", "emerald", "platinum",
                       "heartgold", "soulsilver", "black", "white",
-                      "alttp", "minishcap",
+                      "alttp", "minishcap", "colosseum",
                       "prism", "polishedcrystal", "renegadeplatinum" }
 
 GameVersion.current = "red"
@@ -1256,6 +1300,12 @@ end
 function GameVersion.isZelda(id)
   local info = GameVersion.info(id)
   return (info and info.engine) == "zelda"
+end
+
+-- Pokemon Colosseum's own engine (src/colosseum), see the VERSIONS entry.
+function GameVersion.isColosseum(id)
+  local info = GameVersion.info(id)
+  return (info and info.engine) == "colosseum"
 end
 
 function GameVersion.isPokemon(id)

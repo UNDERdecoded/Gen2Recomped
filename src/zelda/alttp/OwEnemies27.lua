@@ -527,8 +527,9 @@ local function zora(self, a, lk)
     if a.delay == 0 then
       a.x = a.homeX + tb.zoraSurfXY[band(rnd(game), 7) + 1]
       a.y = a.homeY + tb.zoraSurfXY[band(rnd(game), 7) + 1]
-      local at = game.ow:attrAt(game.link.world, a.x + 8, a.y + 8)
-      if at == 8 then
+      local Z140 = require("src.zelda.alttp.Zora140")   -- r140: the cartridge's point (Sprite_CheckTileCollision, flags2 0x20)
+      local at = Z140.attr(game, a)
+      if at == Z140.deep(game) then
         a.delay, a.ai = 127, 1
       end
     end

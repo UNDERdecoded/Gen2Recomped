@@ -297,12 +297,14 @@ local function touchLink(E, s)
   if not p or p.state == "dead" or (p.invuln or 0) > 0 or (s.z or 0) > 12 then return nil end
   local HBm = require("src.zelda.tmc.Hitboxes")
   local hb = s.hitbox or { x = 0, y = 0, w = 4, h = 4 }
+  local sh146 = require("src.zelda.tmc.Shield146").meets(f, p, s.x, s.y, hb, s.hitType, s.z, s.layer) -- round 146: the shield's own box first
+  if sh146 then snd(f, SFX.SHIELD) return "shield" end
   local t = HBm.touches and HBm.data and HBm.data(f) and HBm.touches(f, p, s)
   if t == nil then
     t = math.abs((s.x + (hb.x or 0)) - p.x) < (hb.w or 4) + 5 and math.abs((s.y + (hb.y or 0)) - (p.y - 3)) < (hb.h or 4) + 6
   end
   if not t then return nil end
-  if p.blocksFrom and p:blocksFrom(s.x, s.y) then snd(f, SFX.SHIELD) return "shield" end
+  if sh146 == nil and p.blocksFrom and p:blocksFrom(s.x, s.y) then snd(f, SFX.SHIELD) return "shield" end -- (round 146: the cone only when Shield146 is OFF)
   local ht = (HBm.data and HBm.data(f) and HBm.hurtType(p)) or 0
   local st = E.settings and E:settings(s.hitType or 0, ht) or nil
   st = st or { tgtDmg = 2, orgIfr = 30, orgKbDur = 8, orgKbSpd = 24 }
@@ -363,7 +365,7 @@ local function offScreen(f, s) return not onScreen(f, s.x, s.y) end
 local function pmove3(E, s, dir, spd)
   local vx, vy = dirVec(dir)
   local nx, ny = s.x + vx * spd / 256, s.y + vy * spd / 256
-  if E.field.room:isSolid(nx, ny, L(s)) then return false end
+  if require("src.zelda.tmc.Proj147").solid3(E.field.room, nx, ny, L(s)) then return false end -- round 147: collisionType 3
   s.x, s.y = nx, ny
   return true
 end

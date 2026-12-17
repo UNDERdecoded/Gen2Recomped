@@ -1,0 +1,26 @@
+-- COLOSSEUM+ asset library (assets round 1): ORIGINAL models in Colosseum's style (COLOSSEUM_PLUS.md 17.5),
+-- made headless in Blender by tools/colosseum_plus/assets/make_library_models.py (seeded; no disc data:
+-- every shape and the few 64 x 64 painted textures are generated there; light and AO baked into vertex
+-- colours like the disc's rooms). PlusModelImport converts each .glb (disc guard) at run time; the
+-- asset catalog (assets/catalog/original.lua) lists them beside the disc pieces.
+return {
+  kind = "models",
+  list = {
+    { id = "lib_reeds", file = "models/lib_reeds.glb", title = "LIB: oasis reeds" },
+    { id = "lib_desert_shrub", file = "models/lib_desert_shrub.glb", title = "LIB: desert shrub" },
+    { id = "lib_seaweed", file = "models/lib_seaweed.glb", title = "LIB: seaweed fronds" },
+    { id = "lib_coral_rock", file = "models/lib_coral_rock.glb", title = "LIB: coral-like rock" },
+    { id = "lib_climb_face", file = "models/lib_climb_face.glb", title = "LIB: stepped climb face" },
+    { id = "lib_cracked_rock", file = "models/lib_cracked_rock.glb", title = "LIB: cracked rock (ROCK SMASH)" },
+    { id = "lib_boulder", file = "models/lib_boulder.glb", title = "LIB: boulder (STRENGTH)" },
+    { id = "lib_fog_vent", file = "models/lib_fog_vent.glb", title = "LIB: fog vent" },
+    { id = "lib_gym_sign", file = "models/lib_gym_sign.glb", title = "LIB: gym sign" },
+    { id = "lib_badge_plinth", file = "models/lib_badge_plinth.glb", title = "LIB: badge plinth" },
+    { id = "lib_road_gate_post", file = "models/lib_road_gate_post.glb", title = "LIB: road gate post" },
+    { id = "lib_road_barrier", file = "models/lib_road_barrier.glb", title = "LIB: road barrier" },
+    { id = "lib_camp_tent", file = "models/lib_camp_tent.glb", title = "LIB: camp tent" },
+    { id = "lib_campfire", file = "models/lib_campfire.glb", title = "LIB: campfire" },
+    { id = "lib_lily_pads", file = "models/lib_lily_pads.glb", title = "LIB: lily pads" },
+    { id = "lib_palm_short", file = "models/lib_palm_short.glb", title = "LIB: short palm" },
+  },
+}

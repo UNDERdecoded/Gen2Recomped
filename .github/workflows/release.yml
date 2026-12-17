@@ -416,6 +416,8 @@ jobs:
           # Re-zip the now-stapled app (same format build.sh uses).
           rm -f "$zip"
           ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
+          # beside the .app, as scripts/build.sh packs it (RecompLauncher)
+          zip -q -j "$zip" recomplauncher.json
           echo "Notarized + stapled ✓"
 
       - name: Stage the macOS archive
@@ -542,6 +544,8 @@ jobs:
           listing="$(unzip -l dist/win/Gen2Recomped-win64.zip)"
           grep -q "translation/rom-translate.exe" <<<"$listing" \
             || { echo "::error::rom-translate.exe is missing from the Windows zip"; exit 1; }
+          grep -q "Gen2Recomped-win64/recomplauncher.json" <<<"$listing" \
+            || { echo "::error::recomplauncher.json is missing from the Windows zip"; exit 1; }
 
       - name: Stage the Windows archive
         run: |
@@ -961,6 +965,8 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive -Path dist/win/Gen2Recomped-win64.zip -DestinationPath dist/win -Force
+          # RecompLauncher's file is for the zip; the MSIX ships as before
+          Remove-Item dist/win/Gen2Recomped-win64/recomplauncher.json -ErrorAction SilentlyContinue
           Get-ChildItem dist/win
 
       - name: Build MSIX

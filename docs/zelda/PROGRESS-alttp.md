@@ -13532,3 +13532,1103 @@ import's checks, every caller, the spit's id is not the block's and is in the id
 the upper level). All 149 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests139b.txt`).
 
     python tools/run_lua_check.py tests/zelda_alttp_r139_test.lua
+
+## Round 140 (2026-12-10, parity): a file saved before the sword continues in Link's house, the file load's location menu ("Start From Saved Place"), the spat fireball's pan / volume, the Zora's water test point, Hera's entrance switch
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r140/` (the r139 kit with r140 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); `t140.sh` (t139.sh, checkpoints ck_r140_*); `waitfree.sh` now waits only for this kit's
+LOVE processes (command line under scratch_claude/zelda/alttp; the user's / other agents' windows are not waited for);
+probes `harness/probe140n.lua` (a new file from power-on by real presses, made the route's game), `probe140a` (A on a
+waiting text, cap 3000), `probe140k` (a checkpoint of a probe-made game), `probe140d` (probe139d + P140WAIT / P140DUMP),
+`probe140c` (save, continue, the location menu by real presses: P140DOWN downs + A), `probe140s` (a line + a shot),
+`probe140g` / `probe140t` (game / text fields), `probe140m` (message texts 0x180-0x192), `probe140x` / `probe140y`
+(Dark133's import, room 0x104's lower map image), `probe140f` (panned sound log), `probe140z` / `probe140q` (the Zora's
+flags, its 64 surfacing spots old / new point), `probe140r` (live room attribute rows); `py140/msgargs.py` (every bl to a
+target with its r0, prints only); `real/harness/scene_r140house.lua` + `scene_r140cont.lua` (a new file, the host's SAVE,
+a second boot that continues it; runreal.sh KEEPSAVE=1 keeps the save between the two boots); `real140.sh`).
+**cacheVersion 124 -> 125** (new import data: Start140, Pan140, Zora140): the harness store and the real app re-imported;
+a user's cache re-imports on its own.
+
+- [x] 140.1 **Fix: a file saved before the sword continues in Link's house (new `Start140.lua`, EXTRA `start140`).** The
+  save routine 0x080BE220 (the copy into the save block): `ldrb` +0x165E (progress) / +0x1661 (which_starting_point),
+  `orrs`, `cmp r0, #0` 0x080BE2BC -> progress = `movs r0, #1` 0x080BE2C0, which_starting_point = `movs r1, #7`
+  0x080BE2C4 (+0x16AC = 1). Record 7 of the starting points (0x08150D24 + 7 * 0x2C) is Link's house (room 0x104) like
+  record 0; the loader 0x08078F64 knows it (`cmp r0, #7` 0x080791CC with progress `cmp r0, #1` 0x080791C2: music byte 3);
+  the port read only seven records. Module05_LoadFile (0x0806A474): progress `cmp r1, #1` `bls` 0x0806A53C -> the
+  starting point. **Found**: the port's startPoint is nil until the uncle, so G:save wrote no resume and a pre-sword file
+  continued outdoors at the house's exit. Now G:save sets which_starting_point 7 + the resume (game and file, as the
+  cartridge writes WRAM before the copy) and record 7 is added from the import (Start139's palace / level bytes).
+  **Played** (no pre-sword checkpoint was usable: ck_r38_house_out has Link inside the house's roof at 2232,2792, attr
+  0x01 all round, `out/b7.log`): a new file from power-on by real presses (probe140n, name "A"), the opening's texts
+  (probe140a), Hd150 out of the house (Link hops the yard's ledge to 2232,2936; new ck_r140_newfile_out, startPoint 7
+  from its own save), then the save + continue (probe140d, title / file presses): room 0x104 at 376,400 (record 7), upper
+  level, palace 0xFF (no key counter), +0xB1E 0, startedAt 7 (`out/n7.log`). Real app (1280 x 720, re-imported,
+  `real140.sh`): a new file "AA" (front end by presses), the opening, out of the house (2232,2811), the host's SAVE
+  (sp 7), a second boot, CONTINUE -> room 0x104 at 376,400, startedAt 7, palace 255, +0xB1E 0, no runtime error; held
+  down -> out of the house (`out/real140h.log`, `out/real140c.log`; `real/shots/r140c_continue.png`,
+  `real/shots/r140c_walked.png`).
+- [x] 140.2 **Fix: the file load's location menu is the GBA's "Start From Saved Place" (Start140).** Module05: progress
+  `cmp r1, #1` (no menu at 0 / 1), which_starting_point `cmp r0, #5` 0x0806A546 (the old man: no menu), else message
+  0x18E (`movs r2, #0xC7` / `lsls #1` 0x0806A514) or, with progress > 2 (`cmp r1, #2` 0x0806A54A) and +0x165C set (the
+  Dark World), 0x18F (the literal at 0x0806A558); module 0x1B. The ids are the GBA's (BMG index = id - 3, Text.bmgIndex;
+  checked on the other callers of 0x080AF4FC: 0x189 -> "Continue Game / Save / Sleep", 0x18B after the save routine ->
+  "The game has been saved"): BMG 0x18B "Start From Saved Place / LINK's House / the Sanctuary", 0x18C "Start From
+  Saved Place / Start On Pyramid". Module1B (0x0806B960): choice +0x1AE2 0 (`cmp r0, #0` 0x0806B98A) -> the saved place
+  (0x080BDE8C records it on area entries / entrances / starting-point changes: an overworld spot, or a palace's
+  entrance); otherwise the follower is dropped, Dark World + progress > 2 (`cmp r0, #2` 0x0806BC36) -> room 0x20 (`movs
+  r0, #0x20` 0x0806BC62: the pyramid), Light World -> kLocationMenuStartPos[choice - 1] (0 / 1), the old point put back.
+  **Found**: the port's file load went straight to the starting point (Light World) or the pyramid (Dark World,
+  Continue101), no menu. Now the menu is shown on black (Death104's drawing) and the choice run; the saved place is
+  G:save's spot (`place140`, kept before Continue101 moves a Dark World file). **Played** (harness, real presses,
+  probe140c): ck_r139_lw_lake35_shore (progress 3, sp 1): the menu (`shots/lm1_menu.png`); A -> the saved place
+  2739,3451 (`out/lm0.log`); down, A -> room 0x104 at 376,400 (`out/lm1.log`); down x2, A -> the Sanctuary 0x12 at
+  248,162, palace 0, +0xB1E 1 (`out/lm2.log`, `shots/lm2_s1.png`). ck_f104_sbbase (Dark World): BMG 0x18C; A -> the saved
+  place 2440,2138 (`shots/dm0_s1.png`), down, A -> the pyramid 2032,1628 (`out/dm0.log`, `out/dm1.log`). The Mountain
+  Cave is not on the GBA's menu (no GBA code passes 0x187 / 0x188 = BMG 0x184 / 0x185, the SNES menus); with starting
+  point 5 there is no menu (no checkpoint with sp 5 found).
+  OURS: the saved place is the port's saved spot (outdoors: Link's spot; in a room: the room's exit spot; the GBA
+  re-enters a palace's entrance); the progress byte the save bumps to 1 is not kept; the house's music byte 3 is not used.
+  NOT changed: Death104's game-over menu still shows the SNES message 0x184 / 0x185 (the GBA's death continue runs the
+  same Module05 -> 0x18B with a saved place the port does not track).
+- [x] 140.3 **Fix: the spat fireball's sound is panned and faded by the spitter's screen spot (new `Pan140.lua`, EXTRA
+  `pan140`).** The sprite pan wrapper 0x080CF140 passes { x - BG2HOFS, y - BG2VOFS } to the player 0x0812A324: with the
+  id's flag bit 24 (`lsls #0x11` 0x0812A418) the pan 0x0812A258 (none 0x40, x < 0 -> 0, x > 0xF0 -> 0x7F, else (int)(x /
+  240.0 * 127.0), the doubles via the literals of 0x0812A27C / 0x0812A282) as command 0x101 (0x0812C8DC: track 0's +0x4B,
+  the byte the sequence's C3 sets) and the x volume 0x0812A2AC (0x80 on screen, fading over 0x80 px each side), times
+  the y volume 0x0812A2E8 >> 7 with bit 29 (on screen 0..0xA0, to 0x120), as command 0x102 (track 0's +0x4E). The
+  fireball's id 0x59 has both bits. **Found**: the port's sounds had no spot (centred, full volume). Now Sfx.start takes
+  a screen spot (4th argument); with the flags the sound is rendered with track 0's pan / volume set after the start (a
+  cache of 96 renders) and the type-0x55 spawns (Palace._h.spawn, OwEnemies.prep) keep their spitter's spot for Fire139.
+  **Played** (harness, ck_r139_lw_lake35_shore FB139_700 then FB139_1500 facing the water): the four spits on the right half
+  (the first at screen x ~236: Zora 2864, camera 2628) -> pan 125 / 108 / 95 / 120, volume 128 (`out/fb1.log`, `out/fb2.log`). Real app (re-imported):
+  pan 125 / 108, both blocked, no error (`out/real140fb.log`).
+  OURS: the spitter's z is not known at the spawn; the other ~310 positional call sites (sprite wrappers 0x080CF018 (9) /
+  0x080CF0AC (138) / 0x080CF140 (103) / 0x080CF1D4 (7), ancillae 0x080C19F8 (40), Link 0x080C1A8C (14)) still start
+  their sounds without a spot -- they need their spawn sites to pass Sfx.start a spot.
+- [x] 140.4 **Fix: the Zora tests the water at the cartridge's point (new `Zora140.lua`, EXTRA `zora140`; anchored edit
+  in OwEnemies27's Zora state 0).** The Zora's state 0 (0x080E85D0) `bl` 0x080C79F8 (0x080E8668) and surfaces when the
+  halfword +0x15E2 (sprite_tiletype) is `cmp r0, #8` (0x080E8672). 0x080C79F8 -> 0x080C6F48 (Sprite_CheckTileCollision)
+  -> 0x080C7014 (one layer outdoors): flags2 bit 0x20 (`movs r0, #0x20` 0x080C7024) -> ONE point, index 0x6A (the
+  literals of 0x080C702C - 0x080C702E), 0x080C7490 storing the point's attribute in +0x15E2 (X table via the literal of
+  0x080C74FC, Y via 0x080C74BE); without the bit the last check is the centre index 0x68 (0x080C70E8). The Zora's flags2
+  is 0x21 (live, probe140z) -> (x + 3, y + 4); the port tested (x + 8, y + 8). Lake Hylia's Zora (home 2840,3440):
+  9 of its 64 surfacing spots disagree (51 deep by the old point, 50 by the cartridge's; `out/q1.log`). Played
+  (FB139_1500): surfacing at 2864,3456 / 2832,3464 / 2808,3432 / 2856,3408, four fireballs, two blocked, one hit
+  (diagonal, as r139) (`out/fb2.log`).
+  OURS: 0x080C7490's special map16 ids are not looked at (the port's attribute at the point).
+- [x] 140.5 **Tower of Hera's entrance room 0x77: a planner gap, not a port bug.** ck_r80_hera E51: Link lands on the
+  sunken floor at 248,433; the lower attributes ring it with 0x67 blocks (peg state 0) and the crystal switch sits at the
+  ring's top (`out/h3.log`). Hu60 -> 248,392 against it; B (one swing up) -> the peg state 0 -> 1, the orb blue, Hl40 Hu40
+  -> out at 188,332 (`out/h4.log`, `shots/h4_s1.png`; new ck_r140_hera77_switched). The r139 walker never swings at a
+  switch in its way.
+- [ ] 140.6 **Found, not fixed: Link's house is drawn black (room 0x104).** Its header has the lights-out bit, Dark133's
+  0xB0 path applies, its lower map is solid (r133: 0x55 / 0x104 are the two solid ones; probe140y: 100 % opaque,
+  `shots/y1_y_bg3.png`) and the level for 0 lit torches is 0 (the levels table; 0x0806D50A) -> the field is black at the
+  opening and on a continue in the house, the real app too (`real/shots/r140h_bed.png`, `real/shots/r140c_continue.png`).
+  Not resolved: what the GBA's opening / house load does instead (a BLDCNT / EVB / torch override for 0x104 or 0x55) --
+  needs a trace of the opening module and the uncle's passage before a change.
+- [ ] 140.7 **Not done: goal 4's sweep** (only Hera's 0x77 above); Death104's game-over menu (140.2); positional sounds
+  beyond the fireball (140.3).
+
+Aids: HPFLOOR 16 (0 absorbed except 4 on the diagonal fireball); real presses / holds only; the new file was started
+from power-on by presses (the earliest state; no usable pre-sword checkpoint). Probes only read state, except probe140n /
+probe140d / probe140c which make a new game from a save the way the host does.
+
+Tests: new `zelda_alttp_r140_test` (EXTRA order, install guards, no number tables, cacheVersion >= 125, refusals on an
+empty ROM; on made-up numbers: the save's rule (set once, kept, not with the sword / Dark World / no import / disabled),
+record 7 added once, Module05's menu (progress 1 / 2 / old man / Dark World 2 and 3), Module1B's picks (saved place,
+table points, follower, the Dark World's saved place / pyramid), the install on a stub; Pan140's pan / volumes / mix
+rules; Zora140's points and fallback; with the ROM: the imports' checks, record 7 = record 0's room / spot, the save's
+progress = the menu's bound, Module1B's first entry, the pan relations, the fireball id's pan flag, the Zora's two points
+differ). All 150 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests140.txt`;
+the 118 that touch the changed modules re-run after the last edits, r140 at 62 checks: `out/alltests140b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r140_test.lua
+
+## Round 141 (2026-12-11, parity): Link's house as the GBA lights it (the opening's tint and brightening, lit on a continue), the lit-torch room object (the uncle's passage 0x55), the game over's "Start From Saved Place" menu, the hit / bomb / chest sound spots, the house continue's music
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r141/` (the r140 kit with r141 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); `t141.sh` (t140.sh, checkpoints ck_r141_*); `py141/tdis.py` (thumb disassembly with literals),
+`py141/litsites.py` / `blto.py` / `const104.py` / `or10.py` / `objs.py` / `sndsites.py` (ROM scans, print only); probes
+`harness/probe141a` (a room's lower map words / colour indices), `probe141d` (the dark / opening state), `probe141o` (the
+opening by real presses, cap 3000), `probe141m` (the game over's menu by real presses, P141DOWN), `probe141s` (each sfx
+event's id flags), `probe141p` (the panned sound log), `probe141c` / `probe141u` (a continue made the route game / its
+music log), `probe141x` (an A/B aid: the new modules off); `real/harness/scene_r141house.lua` + `scene_r141cont.lua`;
+`real141.sh`; `doc/entry141.md` this entry). **cacheVersion 125 -> 126** (new import data: Dark141, Death141, Pan141,
+Music141): the harness store and the real app re-imported; a user's cache re-imports on its own.
+
+- [x] 141.1 **Fix: Link's house (room 0x104) as the GBA lights it (new `Dark141.lua`, EXTRA `dark141`).** Traced: the
+  entrance load 0x080700F8 clears the room's lights-out byte +0xCF5 for room `movs r0, #0x82` / `lsls #0x11` (0x0807020A,
+  = 0x104) when sram_progress_flags +0x165F has bit `movs r0, #0x10` (0x08070218; set by the uncle's last state when he
+  walks out, 0x080F38CC). Later in the same load, with progress `cmp r0, #0` (0x08070386) and that bit clear -- the
+  opening -- it writes BLDCNT the literal of 0x080703A0 (alpha, BG1 over BG2 / BG3 / OBJ / backdrop), EVA `movs r0, #n`
+  0x080703A8, EVB `movs r0, #n` 0x080703AC, BG1's priority `movs r3, #n` 0x080703BA, the shown BG colour at the literal
+  of 0x080703C0 (index (addr - 0x02000C00) / 2, palette 12 colour 1) = the literal of 0x080703C2, the fixed colour +0x9D6
+  `movs r0, #n` 0x080703D2, and clears +0xCF5 again (0x080703E6). The house's lower map is that one colour index in
+  every cell (probe141a: 4096 cells, one word, every pixel index 0xC1) -- the night tint over the whole room. The uncle at
+  home (state table via the literal of 0x080F37E6): state 0 Zelda's telepathy (`movs r1, #0x22` 0x080F3830 = BMG 31),
+  state 1 0x080F3080 brightens -- on frames with +0x996 & `movs r0, #3` clear: +0x9D6 at `cmp r0, #n` 0x080F309C -> the
+  next state, else +0x9D6 - 1, EVA - 1 unless `cmp r0, #0` 0x080F3110, EVB + 1 unless `cmp r0, #0x1F` 0x080F311E --,
+  state 2 the uncle's "I'm going out" (`movs r1, #0x10` 0x080F386C = BMG 13). **Found**: the port drew 0x104 as a
+  lights-out 0xB0 room (Dark133: solid mask, level 0) -> black at the opening and on a continue in the house (r140.6).
+  Now 0x104's header is taken with the lights-out bit cleared at its load (Interior.loadRoom wrapped); at the opening
+  the tint (the colour * EVA / 16 + the room * EVB / 16 where the lower map has a pixel, at BG1's priority) is drawn from
+  the start, the telepathy's end starts the brightening (16 steps, one a 4th frame, EVA 11 -> 0, EVB 10 -> 26) and its
+  end the uncle's text (the opening's onTextDone chain held meanwhile). **Played**: harness, a new file from power-on by
+  real presses (probe140n, from ck_r38_house_out only as the probe's host), the opening by A presses (probe141o, `out/o1.log`):
+  telepathy 1-1020, brightening 1021-1084, uncle's text, out (`shots/o1_strip.png`: telepathy (BG off, round 8), steps 6 /
+  12, done, over). Continue in the house (probe140d from ck_r140_newfile_out, `out/c1.log`): lit (`shots/c1_continue.png`).
+  Real app 1280 x 720 (re-imported, `real141.sh`, `out/real141h.log` / `out/real141c.log`): new file "AA", the opening
+  (telepathy 1-880, brightening 881-943, uncle 944-1020), SAVE (sp 7), second boot, CONTINUE -> room 0x104 lit at
+  376,400, no error (`real/shots/r141h_tel.png`, `r141h_tint0.png`, `r141h_tint8.png`, `r141h_uncle.png`,
+  `r141c_continue.png`; strip `shots/real141_strip.png`). OURS: the port has no progress byte 0 / flag 0x10 pair, so 0x104
+  is always lit outside the opening (the GBA keeps it dark only with progress > 0 and the flag clear, which no game
+  reaches); the telepathy keeps round 8's BG-off screen; Link stands beside the bed (the in-bed pose is not ported).
+- [x] 141.2 **Fix: the room object that counts as a lit torch (Dark141).** The room loader runs every object of the stream
+  (0x0807FD84 x 3 layers; the table at the literal of 0x0807FEB6); a subtype-2 object (first byte & `movs r1, #0xFC`
+  0x0807FC36) goes to the table at the literal of 0x0807FD52 by its third byte & `movs r0, #0x3F` (0x0807FD42). One of its
+  routines only adds 1 to +0xB02 (the lit-torch count the dark load and the torch level read; found by its code: the
+  base / 0xB02 literals, `adds r0, #1`, `bx lr`). Rooms with it (import): 0x00 (Ganon's, 1), 0x55 (2), 0xE4 / 0x109 /
+  0x10A (2, blank-mask dark rooms), and lit rooms. The torch level's one-room rule (level 12 -> 14 in room 0x55,
+  0x0806C528..0x0806C530) is only reachable with these two objects (checked in the test). The cone needs +0xB02 == 0 at
+  the load (0x0808AB60). **Found**: the uncle's passage 0x55 was black (level 0, cone over a solid mask):
+  `shots/u0_u0pre.png`; now level 14, no cone: `shots/u1_u1fix.png` (ck_r38_sword). Ganon's room: Dark134's BLDY targets
+  now count the object (+1: two torches out -> level 8, not 31) -- **not played** (the r105 Ganon bot no longer hits
+  Ganon from ck_r106_in00c: 30000 frames, hp 200, `out/g1.log`; the same with the r141 modules off, `out/g2off.log`, so
+  it predates this round). Dark rooms re-checked unchanged: PoD 0x0B (0xB3, cone), Agahnim's Tower C0, sewers 0x41
+  (`shots/dk_strip.png`; ck_r133_pod0b_sw, ck_r45_tower_c0, ck_r38_sewers).
+- [x] 141.3 **Fix: the game over's continue menu (new `Death141.lua`, EXTRA `death141`).** Death_Func15 adds 1 to +0xA18
+  (0x080B13AA) and in a palace (+0xAB2 not `cmp r0, #0xFF` 0x080B13E0) without Zelda (`cmp r0, #1` 0x080B13D6) clears
+  +0xB52 (0x080B13E4); Module05 then shows no menu when +0xA18 is set and +0xB52 clear (0x0806A522 / 0x0806A52C), else
+  Start140's rule: BMG 0x18B (Light World) / 0x18C (Dark World past progress 2). The saved place is what 0x080BDE8C copies
+  (Link's spot, room, area, indoors flag), called by the save (0x080BE204), a starting-point change (0x080BE9AA) and the
+  overworld modules' area / entrance ends via 0x080BE9C8. **Found**: Death104 showed the SNES menus 0x184 / 0x185 (with
+  the Mountain Cave), a Dark World death went straight to the pyramid. Now Death104.continueAt shows BMG 0x18B (choice 0 ->
+  the recorded place, 1 / 2 -> kLocationMenuStartPos[choice - 1], which_starting_point put back), and after Save103's
+  pyramid continue a Dark World death shows BMG 0x18C (0 -> the recorded place, 1 -> the pyramid). **Played** (harness,
+  real presses; aid HURT109_1 = health set to 1, then real hits): ck_r139_lw_lake35_shore, a fireball death: the menu
+  (`shots/m0_strip.png`), choice 0 -> 2739,3451 (`out/m0.log`), down + A -> room 0x104 (`out/m1.log`), down x2 + A -> the
+  Sanctuary 0x12 (`out/m2.log`, `shots/m2_m_after.png`); ck_f104_sbbase (Dark World), WALKINTO109: BMG 0x18C
+  (`shots/dw0_m_menu.png`), choice 0 -> back at 2440,2138 (`out/dw0.log`). Real app: the lake death, the menu, choice 0,
+  no error (`out/real141m.log`, `real/shots/real141m_m_menu.png` -- the probe's canvas, white behind the window).
+  OURS: the place is recorded when Link enters an overworld area (scroll / exit end: his spot) or an interior from
+  outdoors (its entrance); a file's first place is its save's (place140); the area-0x5B / room-0 exception is not taken.
+- [x] 141.4 **Fix: the enemy hit's, the bomb's and the chest's sounds from their spots (new `Pan141.lua`, EXTRA
+  `pan141`).** The sprite damage routine 0x080C4208 starts the hit (`movs r1, #0x53` 0x080C429A) through the sprite pan
+  wrapper (`bl` 0x080CF140: the sprite's x / y - BG2HOFS / BG2VOFS); the bomb ancilla 0x0811AC24 the explosion (`movs r1,
+  #0x29` 0x0811B106) through the ancilla wrapper (`bl` 0x080C19F8: the ancilla's x / y - the scroll); the chest's three
+  starts (0x08083D0A / 0x08083F54 / 0x0808469E) call the player with r1 = &+0x504 after storing Link's x - BG2HOFS there
+  and his y - BG2VOFS at +0x506. The three ids have the pan / y-volume flags (probe141s). **Found**: all three centred at
+  full volume. Now the struck actor's / the bomb's / Link's screen spot goes with the start (Pan140's mix). Played:
+  ck_r139_lw_lake35_shore, a bomb (ITEM113_4 BOMB120) -> explode pan 89 vol 128 (`out/b0.log`); ck_r38_hall CLINK109 ->
+  two hits pan 78 / 82 (`out/h0.log`); ck_r55_sw_35nw OC128_1 (Swamp 0x35's chest, Link at x 182) -> chest pan 59 vol
+  128 (`out/ch0.log`). OURS: the other wrapper callers (lift / throw /
+  tink / debris / splash ...) still start without a spot.
+- [x] 141.5 **Fix: a continue's music at the house record (new `Music141.lua`, EXTRA `music141`).** The starting-point
+  loader 0x08078F64: the request +0xA46 from the record's byte (`adds r0, #0x2A` 0x08079152), none at progress 0, `movs
+  r0, #3` (0x080791D4) at progress 1 with which_starting_point 7. **Found**: G:enterStart started no music. Now record 7
+  at the port's level <= 1 plays it: the house continue's music log 1 -> 3 (`out/c2.log`). OURS: the progress byte the save
+  bumps to 1 is still not kept (progress.sramProgress would freeze the port's level); Music141 takes record 7 as progress 1.
+- [ ] 141.6 **Not done**: the Ganon play above; a sweep of rarely visited areas.
+
+Aids: HPFLOOR 16 (the harness default), 0 for the deaths; HURT109_1 (health set to 1 before real hits) for the game-over
+plays; probe140n / probe140d make a new game from power-on / a save the way the host does; probe141x turns the round's
+modules off (A/B only). EVALs otherwise only read state.
+
+Tests: new `zelda_alttp_r141_test` (EXTRA order, install guards, no number tables, cacheVersion >= 126, refusals on an
+empty ROM; on made-up numbers: the stream walk (layers, 0xFFF0, cap), the house header, the opening state, the
+brightening (mask, floor, cap, steps), objCount, the install (Dark133's level 12 -> 14 / no cone with two objects, the
+opening's phases and the uncle's text after the steps, the tint gone with the room), Death141's menus (LW / DW / old man
+/ progress 1), the recorder (area, scroll, entrance, the save's place), the continue (choice 0 / 2, no menu, disabled),
+Pan141's spot and pending-spot rules, Music141's request / enterStart; with the ROM: the imports' checks, the house = the
+first starting point's room, the one-room rule's room holds the objects that reach its level, the brightening ends lit,
+Music141's record / progress = Start140's, the three sound ids = the port's events and carry the pan flag).
+Anchored test edits: none. ROM scan of the new modules / test (`py123/romscan.py`, `out/romscan141.txt`): no strings; only
+incidental small-value windows and, in Pan141's header comment, the wrappers' RAM-offset literals (as r114-r140). All 151
+zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests141.txt`, r141 at 73 checks before Music141); the
+r141 / r140 / r133 / r134 / items / r26b_b4 tests re-run after the last edits (`out/alltests141b.txt`, r141 at 84 checks).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r141_test.lua
+
+## Round 142 (2026-12-11, parity): Ganon's darkness levels fixed (Dark141's object count lost in a nested call) and played, Link in bed at the opening, more panned sounds (near-Link, deaths, shatters, arrow stops, key doors), the saved place's recording rule
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r142/` (the r141 kit with r142 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); `t142.sh` (t141.sh + `tok142.lua`, checkpoints ck_r142_*); `harness/ow52.lua` routes
+`14x` tokens outdoors; `harness/ganon105.lua`: selectItem waits out Ganon's BLDY hold (Hold135 refuses the menu then)
+and closes a menu left open (cap 3); new `harness/tok142.lua` (BUSH142_<n>: walk to the nearest sword-cut tile and
+swing, cap 12 rounds; SND142: the new sound starts with pan / volume; SNDW142=1: a line per start of the round's events);
+probes `harness/probe142o.lua` (the opening by real presses with Link in bed, then one key press, the hop, a walk;
+caps 3000 / 60); `real/harness/scene_r142bed.lua` + `real142.sh` (real app: new file, the opening in bed, get up);
+`py142/sitecall.py` (each sound site's next `bl` and wrapper, prints only); `doc/entry142.md` this entry).
+**cacheVersion 126 -> 127** (new import data: Bed142, Pan142, Place142): the harness store and the real app re-imported;
+a user's cache re-imports on its own.
+
+- [x] 142.1 **The Ganon bot was not broken; Dark141's object count was lost (fix in `Dark141.lua`, anchored edit).**
+  r141's g1 / g2off runs were started with `t141.sh` alone (HPFLOOR 16, no tuning): the r106 j1 course needs
+  `g107a.sh`'s env (GSP104 / GD7106 / GP4A106 / ... and HPFLOOR 0). With it, from ck_r106_in00c, Ganon is beaten at frame
+  4878 (`out/g0.log`, r141 modules on). Then the darkness: DKWATCH showed both torches out -> target 31, one out -> 8 --
+  the r134 values, not r141's. **Found**: Dark141 wraps Dark134's ganonSync and ganonStep to add the lit-torch object
+  (+1); ganonStep calls the wrapped ganonSync first, whose wrapper reset the shared count to 0 on return, so ganonStep's
+  own targets missed the object. Now each wrapper puts back the count it found. **Played** (harness, real input, HPFLOOR 0,
+  one fairy revive -- the cartridge's own rule): ck_r106_in00c, `g107a.sh` GANON105_12000 with DKWATCH: lit 2 -> BLDY 0;
+  one torch out at 3329 -> 4 (4 held frames), both out at 3348 -> 8 (4 frames); the lamp: one lit at 3698 -> 4, both
+  at 3822 -> 0; Ganon beaten at frame 4228 (`out/g3.log`; `shots/g3_revive105_1320.png` lit, `shots/g3_st8.png` both out =
+  level 8 (half dark, not black), `shots/g3_st12.png` one relit = level 4). Real app 1280 x 720 (re-imported,
+  `real142g.sh`, `out/real142g.log`): the same steps 0 -> 4 -> 8 -> 4 -> 0, Ganon beaten at 4216, no error; the floor's
+  mean colour 134 lit -> 67 at level 8 -> 100 at level 4 (`real/shots/real142g_start_win.png`, `real142g_st8_win.png`,
+  `real142g_st12_win.png`). Bot fix (harness only): the first g2 run
+  stuck with the item menu open -- its SELECT came during the 4-frame hold (Hold135 refuses the menu; the second SELECT
+  opened it) -> selectItem waits for the hold to end.
+- [x] 142.2 **Fix: Link in bed at the opening (new `Bed142.lua`, EXTRA `bed142`).** Traced: the entrance load's opening
+  branch ends with `bl` 0x0809B7E4 (0x080703EC) = Link_TuckIntoBed: y the literal of 0x0809B7F0, x `movs` / `lsls`
+  0x0809B7F8 / 0x0809B7FA, handler state `movs` 0x0809B802 (AsleepInBed), bed state / pose 0, countdown `movs` 0x0809B816,
+  AncillaAdd_Blanket (`movs` 0x0809B81A, `bl` 0x080AD294: y the literal of 0x080AD2E0, x the literal of 0x080AD2E4 `subs`
+  0x080AD2E8). The bedspread's draw: eight char words / flag bytes (the literals of 0x0811959C / 0x081195A2) ORed with
+  `movs` 0x081195AC, pose 0 (`cmp` 0x0811954A) entries 0-3 in OAM region B (behind Link), else from `movs` 0x0811957C in
+  region A. The bed state table (the literal of 0x0809E8DA): 0x0809E8B0 snores (frame & `movs` 0x0809E8BA clear ->
+  AncillaAdd_Snoring 0x21); 0x0809B83C waits for no submodule and the countdown, then a newly pressed key (the GBA's
+  +0x547 / +0x546 bytes, masks `movs` 0x0809B862 / 0x0809B882) -> pose + 1, facing `movs` 0x0809B898, countdown
+  0x0809B8A6; 0x0809B8D0: the recoil (vel y / x / z 0x0809B8E8 / 0x0809B8F0 / 0x0809B8F8, timer 0x0809B906, state
+  `movs` 0x0809B916 = RecoilOther, whose frames skip the wall collision). The uncle's state-1 end (Dark141's brightening)
+  adds 1 to the pose / bed state and sets link y (`movs` 0x080F30C6 / 0x080F30CE). LinkOam: state `cmp` 0x080A405C, pose
+  `cmp` 0x080A4068 -> pose row `movs` 0x080A4060, no shadow. The snore (0x080AD320 / its draw 0x08119640): rises with a
+  swinging x speed, three frames of the item strip (the literal of 0x081196F2), one OAM word (the literal of
+  0x08119718), gone 24 px above Link. **Found**: the port's opening had Link standing beside the bed at starting point 0's
+  spot, free to walk while the uncle spoke. Now: tucked in at the bed, the sleeping pose (LinkOam row) with the bedspread
+  behind him and the snores, sitting up (pose 1, the spread in front) at the brightening's end, held through the uncle's
+  text and the countdown, then a key -> pose 2 facing right, the countdown, the hop out (no walls, z by the cartridge's
+  speed, down after 23 frames at 350,348). **Played**: harness, a new file from power-on by real presses (probe140n on the
+  host ck_r38_house_out) + probe142o (`out/o2.log`): telepathy, the brightening with one snore, sitting at 1085, the
+  uncle's text, A -> up -> hop 1676-1699 -> landed, walk right to 408 (`shots/o2_bed_strip.png`: asleep with the Zzz /
+  sitting in the text / sitting / up / hop / landed). Real app 1280 x 720 (re-imported, `real142.sh`,
+  `out/real142b.log`): new file "AA", the opening in bed (brightening 881-943, uncle 944-1021), z -> hop -> 350,348, a walk
+  right, no error (`real/shots/r142b_asleep.png`, `r142b_sit_text.png`, `r142b_sitting.png`, `r142b_hop.png`,
+  `r142b_landed.png`; strip `real/shots/r142b_strip.png`). New checkpoint ck_r142_r142_house_gotup (a new file after the
+  opening, Link out of bed in the house at 408,347). OURS: the item menu's SELECT check comes before the bed's key test;
+  the uncle's walk out is still not ported.
+- [x] 142.3 **Fix: more sounds from their screen spots, two sounds started at all (new `Pan142.lua`, EXTRA `pan142`).**
+  `py142/sitecall.py` over the port's sound sites: the "near Link" wrapper 0x0809E43C (Link's x / y - BG2HOFS / BG2VOFS;
+  id `cmp r3, #n` 0x0809E444 = no spot) is called by the arrow shot 0x080A1E4A, the sword's tink 0x0809D1D8, the ledge
+  hop / landing 0x080946DC / 0x0809969A, the pit fall 0x0809AC3E, the swim stroke 0x0809B62E, and the no-arrow sound
+  0x080A1EB0 (= the no-spot id); a sprite's death 0x080C2320 goes through the sprite wrapper 0x080CF140; the key door
+  0x08085DE0 passes Link's spot (+0x504 / +0x506 as the chest); the shutters (0x08081158 / 0x080811B4) pass r1 = 0
+  (centred, as the port). ThrowableScenery_TransmuteToDebris (0x080C515C..0x080C5192: indoors (+0x9B2) index 0, else the
+  kind (+0xF82), the table at the literal of 0x080C518A = the port's debris table, sprite wrapper 0x080CF0AC) and the
+  arrow's stop (0x08119A2E, ancilla wrapper 0x080C19F8; not for the arrow-catching type, `cmp` 0x08119A28). **Found**:
+  these started centred at full volume; the shatter (cut bush / broken pot / thrown thing) and the arrow's stop were never
+  started. Now: Link's spot for the near-Link ids, the dying actor's for the death, Link's for a key door, the shatter at
+  the debris' spot (not the hammer's smash, which Tiles119 sounds; not a thrown thing that drowns), the arrow's stop at
+  the arrow. **Played** (harness): ck_r104_r137_lw_kakariko672 BUSH142_3 (`out/p3_r104_r137_lw_kakariko672.log`): two
+  bushes cut -> shatter id 0x72 pan 50 / 58 vol 128; ck_r106_kak1 (`out/p3_r106_kak1.log`): pan 58 / 59; the Ganon run with
+  SNDW142 (`out/g4.log`): tinks pan 59 -> 21 as Link moves left, arrow shots pan 82 / 85 / 41 / 48, arrow stops on Ganon
+  pan 84 / 72 / 43 / 50, a death pan 51. OURS: a wall stop skips the type test (the cartridge reads the type at the tile
+  class's index); the bomb's landing (0x0811B092, an extra condition) and the hookshot are still not started.
+- [x] 142.4 **Fix: the saved place is recorded only where the cartridge records it (new `Place142.lua`, EXTRA
+  `place142`).** 0x080BDE8C's callers: the save (0x080BE204), the starting-point setter (0x080BE9AA, called by story
+  sprites) and 0x080BE9C8, whose callers are overworld module ends only (0x08073490 / 0x08073496 / 0x08073572 /
+  0x080736EE / 0x08073C5A / 0x080B33A6); it skips the copy with room (+0x9DA) `cmp r0, #0` 0x080BE9D2 and area `cmp r0,
+  #n` 0x080BE9DC. **Found**: r141's recorder also took an interior's entrance when Link walked in (OURS there) and did
+  not skip that area. Now going indoors keeps the last outdoor place and the skip is taken. Checked (harness, real input):
+  ck_r106_kak1 E64 -> room 0x102: the place stays the area's 640,2204 (`out/pl1.log`). Not played: a death in a house
+  with the menu (no enemy indoors on hand).
+- [ ] 142.5 **Not done**: a sweep of rarely visited areas; the uncle's walk out; the bomb's landing / hookshot sounds.
+
+Aids: HPFLOOR 0 for the Ganon plays (one bottled-fairy revive, the cartridge's rule), HPFLOOR 16 elsewhere; probe140n
+makes a new game from power-on the way the host does; EVAL117 only read state. Real presses / holds otherwise.
+
+Tests: new `zelda_alttp_r142_test` (EXTRA order, install guards, no number tables, cacheVersion >= 127, refusals on an
+empty ROM; on made-up numbers: the bed states (snore, awaken, countdown, key mask, up, hop), the snore's motion, the
+bedspread's entries, the install on a stub (tuck, pose rows, sitting at Dark141's count, key -> up -> the hop with no
+walls and its frames, the spread kept and dropped with the room, disabled), Dark134's nested ganonStep keeping the
+object (4 / 8), Pan142's spot rules (near-Link / no-spot id / key door / the death once / debris index), Place142's rule
+on Death141.track (indoors kept, exit end, the skipped area, disabled); with the ROM: the imports' checks and relations
+(the bed's spots / countdowns / hop, the pan ids = Music34's / Sfx's, the pan flags, the recorder)).
+Anchored edits: Dark141.lua (the nested-call count), ExtractA27.lua (EXTRA), init.lua (cacheVersion). ROM scan of the new
+modules / test (`py123/romscan.py`, `out/romscan142.txt`): one string ("select", a key name), otherwise incidental
+small-value windows (key masks), as r114-r141. All 152 zelda_alttp / zelda_input / zelda_widescreen tests pass
+(`out/alltests142.txt`, r142 at 86 checks); r142 / r141 / r140 / r134 / r133 / r26b_b4 / items re-run after the last edits
+(`out/alltests142b.txt`).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r142_test.lua
+
+## Round 143 (2026-12-11, parity): the menus audit -- the text box's keys / waits / sounds, the item menu's and world map's sounds, START = the cartridge's continue / save / sleep dialogue, the uncle walking out of the house
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r143/` (the r142 kit with r143 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1); `t143.sh` (t142.sh, checkpoints ck_r143_*, `harness/tok143.lua` empty); `py143/blscan.py`
+(the `bl` calls to a target with the preceding `movs r0`), `py143/findword.py`, `py143/lituse.py` (ROM scans, print only);
+probes `harness/probe143m` (the START messages' tokens), `probe143i` (this round's imports), `probe143s` (the START
+dialogue by real presses: save / sleep / wake / B / quit, caps), `probe143t` (item menu / world map sounds, a three-page
+message and a choice by real presses; the two messages opened by g:showMessage -- an aid), `probe143u` / `probe143v` (the
+house's actors / list during the opening, read only), `probe143w` (the opening by real presses, the uncle's legs);
+`real/harness/scene_r143start.lua` + `real143.sh` (real app: new file, the uncle, SELECT, START save / sleep / quit);
+`doc/entry143.md` this entry). **cacheVersion 127 -> 128** (new import data: Text143, Menu143, Start143, Uncle143): the
+harness store and the real app re-imported; a user's cache re-imports on its own.
+
+Menu audit (code read against the GBA's routines; "now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| item menu (SELECT) | cartridge map / words / grid / cursor / slide 8 px a frame (r8), the CLOSING id 0x080AA522 played at open, no close sound | open = state 0's id (0x080AABE8), close = state 4 / 5's (0x080AA522 / 0x080A9FAE), cursor as before | none found in the states; bottles are four slots (GBA layout, no SNES bottle submenu) |
+| world map (L outdoors) | map / zoom / scroll from the cartridge, no sound | open / zoom / close sounds (0x080B1D6A / 0x080B2016 / 0x080B2276) | marker = Link's head cell (0x080B23F8 not ported), no fade in / out, zoom keys port's (L / R / A; the GBA's +0x546 & 0x70) |
+| dungeon map (L in a palace) | cartridge art (r40), floors, markers | unchanged | BG scroll offsets / floor list text / markers are the port's (DungeonMap OURS) |
+| START | the runtime's system menu | the cartridge's continue / save / sleep message, its states, sounds, save, sleep (SELECT+L+R), quit fade | quit = the game booted again (module 0x17 not traced); sleep = black screen; HUD not faded in a wide / zoomed view; system menu now = START held (as before) / guide / SELECT+START |
+| text boxes | A or B for everything, SNES 28-frame pause before a choice only, no sounds | GBA countdown +0x1AE3 (16, carried across messages) with its chime, wait keys A/B/L/R/d-pad, choice keys A/R/START, B cancels only a 0x70 message's choice, cursor / confirm / cancel / letter / sound-command sounds | letters a frame (speed 0 = the whole page at once in the port; the GBA's loop 0x08127C6A..0x08127D1C stops at its column boundaries) and the scroll animation not re-traced; the 0x70 flag taken at the message's opening |
+| game over menu | Death141 (BMG 0x18B / 0x18C) | now with the text box's sounds / keys | none new |
+| shop / buy prompts | Shop120..137 wares, the clerk's lines | prompts get the text box's sounds / keys | no beep for a full / refused ware (Shop.lua OURS) |
+| file select / name entry / copy / erase | Front102's import (cartridge run), sounds 61 / 62 / 147 / 148 / 65 | unchanged (not re-audited) | Front102 OURS: no panel slides, files 2-3 / COPY / ERASE inactive |
+| Four Swords entry | Front102 (Multi-Pak screen, FS title) | unchanged | FS title's sword slide not played |
+
+- [x] 143.1 **Fix: the text box's keys, waits and sounds (new `Text143.lua`, EXTRA `text143`).** The message commands'
+  table 0x08180B5C (0x67 + n): the choices 0x68 / 0x6F / 0x71 / 0x72, 0x70 (0x08129AC8: +0x1B04 = 1, a "system" message),
+  0x79 the sound command (arg 0 -> `movs` 0x08128F82, else 0x08128F98), 0x7E / 0x7F (0x0812904C / 0x08129C10). Both waits
+  first run the countdown 0x08129578 (+0x1AE3: 0 = ready; else - 1, the chime `movs` 0x081295B4 when it reaches `cmp`
+  0x0812959C, not in a 0x70 message) and on a new key set it to `movs` 0x08129080 / 0x08129C3A; nothing else sets it, so it
+  carries into the next message. Wait keys +0x547 & 0xCF | +0x546 & 0xC0 (B, Y, d-pad, A, X); a choice confirms with
+  +0x546 & 0x6080 (A, Y, the SNES SELECT = GBA START; sound 0x08129D9E unless 0x70), cancels only in a 0x70 message with B
+  (0x08129DCE, choice 0xFF), moves with `movs` 0x08128490 (and its three twins), and runs the countdown each frame
+  (0x081284FA). A drawn letter that is not a space starts `movs` 0x08127E1C (0x08127E18). **Found**: B confirmed choices,
+  the 16-frame countdown / chime were the SNES' 28-frame pause before a choice only, no sound at all. **Played** (harness,
+  real presses after an aided g:showMessage): `out/t2.log` -- three pages: chime 15 frames into each wait, letter ticks,
+  the choice: B nothing, down = move sound, A = confirm (choice 1).
+- [x] 143.2 **Fix: the item menu's and the world map's sounds (new `Menu143.lua`, EXTRA `menu143`).** The item menu's
+  state table (the literal of 0x080AA816): state 0 0x080AABC0 starts `movs` 0x080AABE8 (the opening), state 4 / 5 start
+  0x080A9FAE / 0x080AA522 when they close. **Found**: Sfx r33's "menuOpen" site 0x080AA522 is the closing id (played at the
+  opening), and the closing was silent; the world map made no sound. Now opening / closing ids, the map's open / zoom /
+  close. **Played**: harness `out/t1.log` (menu 0x43 / 0x44, map 0x42 / 0x46 / 0x42); real app `out/real143s.log`
+  (menuOpen 0x43, menuClose 0x44).
+- [x] 143.3 **Fix: START is the cartridge's dialogue (new `Start143.lua`, EXTRA `start143`).** 0x0806CEDC: +0x547 & 0x20
+  (the GBA START) with +0x165F & 0x10 -> message the literal of 0x0806CF0C (GBA index, BMG = -3), submodule 0x0B, sound
+  0x0806CF2E. Submodule 0x0B (0x080753A0) runs the message and then the state table (the literal of 0x080753CC) by +0x9E8:
+  0 menu (continue / save / sleep), 1 save question (yes -> the saving message, music held (0x08129EAC), state 5; no ->
+  menu), 2 saved (continue / quit -> 0x49, state 6), 3 sleep question, 4 asleep (+0x986) then the menu, 5 count past `cmp`
+  0x080752F0 -> the save 0x080BE220, the saved message, 6 the fade step 0x08069F08 every 4th frame (channels - 4, eight steps)
+  then module 0x17. Sounds 0x75 / 0x76 / 0x77 / 0x49 from their `movs`. Controls.startWanted (called at run time) now opens
+  it; START held still opens the system menu (ZeldaControls), and the guide / SELECT+START / touch MENU too. **Played**:
+  harness `out/s1.log` + `shots/s0_strip.png` (menu, save, saving, saved, sleep, asleep, woke, quit fade); real app
+  1280 x 720 (re-imported, `real143.sh`, `out/real143s.log`): new file "AA", SELECT, START -> save (the runtime's save,
+  "Saved."), sleep -> black -> SELECT+L+R -> menu -> B; quit -> fade -> a new game at the logos, no error
+  (`real/shots/r143_start_menu.png`, `r143_save_q.png`, `r143_saving.png`, `r143_saved.png`, `r143_sleep_text.png`,
+  `r143_asleep.png`, `r143_woke_menu.png`, `r143_fade.png`, `r143_after_quit.png`; strip `real/shots/r143_strip.png`).
+  OURS: module 0x17 not traced (the port boots the file again); sleep = black screen; the sleep message's R glyph follows
+  Controls' A / R swap (shows "A" in the A-action mode).
+- [x] 143.4 **Fix: the uncle stands through the opening and walks out (new `Uncle143.lua`, EXTRA `uncle143`).** Sprite
+  0x73 (0x080F3794): subtype 0 = 0x080F37D8, which moves (`bl` 0x080C3568) and runs the at-home states (the literal of
+  0x080F37E6): 2 his message, 3 0x080F3138 the walk -- at timer 0: on the first leg y - `subs #n` 0x080F3162, the leg's timer
+  / direction (literals of 0x080F3166 / 0x080F3176), x / y speeds by direction (0x080F3186 / 0x080F3196), past `cmp` 0x080F31AA
+  the next state, frame >> 3 & 1 --, 4 0x080F38AC: +0x165F | 0x10, the sprite gone. **Found**: the port's room frame (which
+  spawns a room's sprites) never ran in the opening and the uncle was dropped once it ended: the house was empty. Now the
+  house's uncle is spawned at the opening (the GBA's 0xF3 left out: its prep kills itself), stands through the telepathy and
+  his text, then walks left 48 px and down 168 px (0.75 px a frame) and leaves. Uncle_Draw indexes its table by the
+  direction byte itself (the port's drawUncle maps a.dir through x -> 3 - x, put back). **Played**: harness, a new file
+  from power-on (probe140n on ck_r38_house_out as host) + probe143w (`out/w1.log`, `shots/w1_uncle_strip.png`): 416,368 ->
+  368,366 at the turn -> 368,534 -> gone at frame 2049; real app (`out/real143s.log`, `real/shots/r143_uncle_leg1.png`,
+  `r143_uncle_leg2.png`): gone 167 frames after getting up, no error.
+- [ ] 143.5 **Not done**: bomb landing / hookshot pans, the arrow-stop type test, the rare-area sweep; the text's
+  letters-a-frame loop, the world map's own marker / fade, module 0x17.
+
+Aids: probe143t opens two messages with g:showMessage (the keys after are real presses); probe140n makes a new game from
+power-on; EVALs only read state. HPFLOOR 16 (harness default).
+
+Tests: new `zelda_alttp_r143_test` (EXTRA order, install guards, no number tables, cacheVersion >= 128, refusals on an
+empty ROM; made-up numbers: the countdown / chime, wait keys, choice keys / cancel / move / confirm sounds, the sound
+command and letter tick, the START states (save / no / saved / sleep / wake / B / quit fade), the uncle's legs, Menu143 on a
+stub; with the ROM: the imports' checks and relations (cursor id = Sfx menuMove, r33's site = the closing id, cancel = the
+dialogue's back, fade reaches 0, ids in the sound table, legs left then down)). Text143 takes Game.updateText's own A / B /
+up / down reading when the input answers a press only once (some tests' stubs), as A. Anchored edits: ExtractA27.lua
+(EXTRA), init.lua (cacheVersion); no test edits. ROM scan (`py123/romscan.py`, `out/romscan143.txt`): one string ("select",
+a key name), incidental small-value windows; two message texts quoted in comments and two state-table pointer lists were
+removed after the first scan. All 153 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests143.txt`, r143 at 86 checks).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r143_test.lua
+
+## Round 144 (2026-12-12, parity): the front end run live by the cartridge's own code -- CHOOSE A FILE with its slides, three files on the launcher's slots, COPY / ERASE, ENTER A NAME, CHOOSE A GAME, the Four Swords title's sword; the sleep message's R; no "Saved." toast over the cartridge's save text
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r144/` (the r143 kit with r144 paths and its checkpoints, the harness
+store re-imported (REIMPORT=1)); `fe144/` + `fe.sh <plan>` (a LOVE app: FrontRun on the full ROM with a key plan, PNGs,
+song / EEPROM / call hooks; plans `fe144/plans/p1..p13` = the exploration: slides, the file record, the EEPROM layout,
+COPY / ERASE / Multi-Pak / Four Swords, the chosen file's byte, the name letters); `live144/` + `live.sh <plan>` (the new
+module's import (page recording) and a runtime-like run on the sparse ROM; NOIMPORT=1 = the full ROM, FASTCMP=1 compares
+FrontFast144 with FrontPpu every 5th frame, PROFILE=1 times them); `harness/fe144.lua` (the harness game from power-on by
+real presses through the live front end into the opening, caps); `real/harness/scene_r144front.lua` + `real144.sh` (real
+app with the launcher's slots); `py144/sheet.py` (contact sheets); `doc/entry144.md` this entry.
+**cacheVersion 128 -> 129** (new import data: FrontLive144's ROM blocks and fresh-file record, data.t.frontlive144): the
+harness store and the real app re-imported; a user's cache re-imports on its own.
+
+Menu audit (front end; "now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| boot (logos, shared title) | Front102 pictures + fade levels | the cartridge's own run, frame by frame | none found |
+| CHOOSE A FILE | one still per state, no panel slides, the cursor drawn by the port, files 2 / 3 / COPY / ERASE / OPTIONS dead | the cartridge's run: the panels' slides and fly-in, the open panel, the cursor / fairy, all three files, sounds | OPTIONS untested (the cartridge's own; reached by the same code) |
+| ENTER A NAME | Front102: the port's cursor / rules over pictures | the cartridge's: both pages, ABC / abc / <- / END, B, START, the saving box, the slide back | none found |
+| COPY | inactive | the cartridge's: source / destination / copying box; the slot's save copied | none |
+| ERASE | inactive | the cartridge's: the file / confirm / erasing box; the slot deleted (kept in the launcher's deleted/ folder) and an empty slot in its place | none |
+| CHOOSE A GAME | the two shuffles as pictures | the cartridge's run | none |
+| Multi-Pak screen | pictures + typed box every 4 frames, B back (OURS) | the cartridge's run (no B: the cartridge has none) | -- |
+| Four Swords title | last frame only, no sword slide | the cartridge's: the intro walk, the sword slide, PRESS START | START hands over to the port's Four Swords (the cartridge would start its link wait) |
+| sleep message | R glyph shown as A in the A-action mode | the cartridge's glyphs | none |
+| START save | runtime "Saved." toast over the cartridge's text | toast left out (errors still toast) | none |
+
+- [x] 144.1 **Fix: the front end is the cartridge's, run live (new `FrontLive144.lua`, `FrontFast144.lua`, EXTRA
+  `frontlive144`; anchored edits FrontExtract.lua (the page import, the files list), ExtractA27.lua (EXTRA), init.lua
+  (cacheVersion)).** Traced (scratch FrontRun runs with call hooks): the EEPROM entries through 0x08067BBC (entry table
+  0x08068014: {size, checksum blocks, data blocks}; checksum 0x080679B0("S4FT") + 0x080679B0(data), stored with its
+  negation) and 0x08067CBC; entries 0-2 = A Link to the Past's data (0x480 bytes, the WRAM image at 0x02002000; saved by
+  0x080679F0), 4-6 = the shared file records (64 bytes at 0x0200B250 + 0x40 * file: +8 the name in cp1252, +4..+7 the
+  Four Swords counters; saved by 0x08067A18); per file at boot 0x08011344 loads both, and 0x08068260 makes the file
+  screen's summary (0x0202A6F0 + 16 * file) from +0x3EC (deaths' total), +0x34D / +0x34C (health / capacity, cap 0xA0),
+  +0x33D / +0x33E / +0x33F (sword / shield / mail), +0x3F0, +0x32F; COPY = 0x08011228(src, dst), ERASE = 0x080112B8(file);
+  task 0x03006D10 = 13 hands over to A Link to the Past with the file at 0x03000004, task 9 is the Four Swords half.
+  **Found**: FrontRun runs the front end at well under 2 ms a frame, so the cartridge itself can run it while the player
+  is in it. **Now**: the import runs the front end through a key script over every screen (a used file injected; a
+  second file named on both pages; COPY 1 -> 3; ERASE 3 with its confirm; COPY / QUIT, ERASE / B; file 1 -> the sword-beam
+  message -> CHOOSE A GAME both ways -> Multi-Pak -> the Four Swords title -> START; a second run to A Link to the Past)
+  with a private FrontRun whose string.byte records the ROM pages read, and keeps those 4 KB blocks (147 blocks, 588 KB,
+  in the player's cache; nothing ships). At power-on the runtime builds the interpreter's ROM from them (a block never
+  read = 0xDE00, an undefined op: a missed path stops the run and Front102 takes over), puts the port's files into the
+  EEPROM with the cartridge's own save routines (name, health, gear, deaths), runs one cartridge frame per game frame with
+  the pad as the GBA keys, plays the songs it starts (M4A player 0 = music), and maps its actions to the launcher's first
+  three slots (a named file -> a save with the name, COPY -> the save copied, ERASE -> the slot moved to deleted/ and an
+  empty one in its place, a used file's record (its Four Swords flags) kept with the save). Choosing a file makes its slot
+  the active one; another slot than the running game's starts a new game object on its save at the castle title.
+  FrontFast144 draws FrontPpu's picture straight from the machine's tables (3.9 ms a frame here against 8.5 ms;
+  identical pixels on 1001 compared frames). **Checked**: the sparse-ROM run of the script = the full-ROM run (501 shots,
+  0 different, `out/live_l1.log`). **Played** (harness, real presses, Game:update, `harness/fe144.lua`, `out/fe144.log`):
+  power-on -> name file 1 "A" -> COPY 1 -> 2 -> ERASE 2 -> file 1 -> CHOOSE A GAME -> A Link to the Past (handed over at
+  frame 2199) -> the castle title -> START -> the opening (telepathy); events name 1 / copy 1 2 / erase 2, 40 songs
+  (`shots/fe144h_sheet.png`). Real app 1280 x 720 (re-imported, `real144.sh`, `out/real144f.log`): name file 1 -> slot 1
+  {A}; COPY 1 -> 2 -> slot 2; file 2 -> slot 2 active, the opening, START save (no toast), Quit -> the live front end again
+  with both files; ERASE file 1 -> slot1 deleted, slot3 (empty) first in the list (`real/shots/r144_strip.png`).
+- [x] 144.2 **Fix: the sleep message's R and the save toast (new `Fix144.lua`, EXTRA `fix144`).** The sleep message
+  (Start143's msgSleepTxt) is parsed with the cartridge's glyphs (Text.BUTTON 0x5B R / 0x5E A) whatever Controls' mode;
+  Start143.save leaves out the runtime's "Saved." toast (a failed save still toasts). **Played**: real app above
+  (`R144 saved: notice nil quiet 1`, `real/shots/r144_saved_game.png`: the cartridge's own saved text alone).
+- [ ] 144.3 **Not done**: the text's letters per frame / scroll animation (0x08127C5C's column loop read, not ported),
+  the world map's marker routine 0x080B23F8 and fade, module 0x17 (Quit still boots the game again -- now into the live
+  front end), the bomb landing / hookshot pans, the arrow-stop type test, the rare-area sweep.
+
+OURS: the Four Swords half stops at its title's START (the port's Four Swords then); without a host (tests / harness)
+file 1 is the game's own save; a file's Four Swords record is the cartridge's fresh one until the cartridge saves one.
+Costs: the recorded script runs take ~3.6 s at import here (the first version took ~19 s: the page set was a hash table;
+now an array, the same 147 blocks); the real app's whole import 7.2 s (r143) -> 14.1 s (measured with the test suite
+running beside it); the front end costs ~1.4 ms (interpreter) + ~3.9 ms (picture) a frame here.
+
+Aids: none in the plays (real presses / taps); the scratch plans inject a made-up file.
+
+Tests: new `zelda_alttp_r144_test` (54 checks: EXTRA order, FrontExtract hooks, install guards, no number tables,
+cacheVersion >= 129, refusal on an empty ROM; made-up: cp1252 names, the data fields, the bridge without a host and on a
+stub host / slots (copy, name, erase with the list order, the record kept), the hand-over rules, the key mask,
+FrontFast144 = FrontPpu on random machine memory (alpha / brighten / darken / forced blank), Fix144's glyphs and toast;
+with the ROM: the routines' prologues, a live run with an injected file (its record, the cartridge's summary of its
+data, files 2 / 3 empty, naming file 2 seen)). ROM scan of the new modules / test (`py123/romscan.py`,
+`out/romscan144.txt`): one string ("string", a Lua type name), incidental small-value windows (key masks); the
+screens' texts quoted in a comment were removed after the first scan.
+
+All 154 zelda_alttp / zelda_input / zelda_widescreen tests run (`out/alltests144.txt`): 153 pass, r22's one shop check
+fails as in r143's run (`bombs: 50 rupees...`, not touched here); r144 at 54 checks.
+
+    python tools/run_lua_check.py tests/zelda_alttp_r144_test.lua
+
+## Round 145 (2026-12-12, parity): the text box prints by the file's MESSAGE SPEED (letters per frame, the scroll animation, the speed-up key) traced on the cartridge's own message code; the r22 shop test fixed; the live front end's picture made phone-fast; OPTIONS checked
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r145/` (the r144 kit with r145 paths, checkpoints copied; the harness
+store and the real app re-imported); `harness/textrun.lua` (the cartridge's message routines -- the language switch
+0x081295F4, the message init 0x08127334, the module 0x08129838 -- run in FrontRun's Thumb interpreter on the full ROM,
+one call a frame, with IWRAM +6 set by `OPT6`; logs the read position, delay, scroll offset and drawn pixels per frame:
+`out/tr44*.txt` (SNES message 44 at each speed), `out/tr393_o0.txt` (the START message)); `harness/t145a.lua` (the
+port's box frame by frame at speeds 0 / 1 / 2 on the same message); `fe145/` + `fe.sh` and `live145/` + `live.sh`
+(r144's apps: OPTIONS plans `o1`..`o4`, JITOFF=1 / FAST145=1 / NOCMP=1 timing and pixel compares); `harness/prof145.lua`
+(FrontFast145's parts with the JIT off), `harness/dirty145.lua` (how often the front end writes VRAM / palette / OAM / IO);
+`harness/r22diag.lua`, `r26bdiag*.lua` (test diagnoses); `real/harness/scene_r145text.lua` + `real145.sh` (real app);
+`py145/` (tdis, u32, rets.py: the text commands' returns, io6.py: IWRAM +6 / +7 users, sheet.py); `doc/entry145.md`.
+**cacheVersion 129 -> 130** (new import data: data.t.text145, data.t.front145): the harness store and the real app
+re-imported; a user's cache re-imports on its own.
+
+Menu audit ("now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| text box: letters | the whole page at once (Text.lua speed 0), the speed command as the SNES' | by the file's MESSAGE SPEED: SLOW a letter every 4 frames, NORMAL a letter a frame, FAST up to the next command a frame; every command its own frame; R (the SNES Y) speeds up; the speed command's SLOW / FAST rules; two opening frames | the choice cursor messages print at once; the print loop's column bounds (+0x1AD6) not kept |
+| text box: scroll | lines moved up at once | the lines slide up (step + 1) px a frame until 16 px: 8 frames (SLOW / NORMAL), 6 (FAST) | none found |
+| text box: wait countdown | carried across messages (r143) | set to 16 at every message's opening (the init's copy) | none |
+| OPTIONS (CHOOSE A FILE, beside a used file) | never pressed | the cartridge's own panel (MESSAGE SPEED, ADJUST BRIGHTNESS), live; the speed reaches the game (IWRAM +6 at the hand-over, the record's +0x24 kept with the save) | ADJUST BRIGHTNESS is not applied in the game (the palette curves 0x08130DA8 not ported) |
+| live front end picture | 26 ms a frame with the JIT off (phones) | ~6 ms (13.8 -> 6.4 on the file screen here), every other frame drawn when over 7 ms | the skipped frames on a slow device (the cartridge still runs every frame) |
+| world map markers / fade | Link's head cell, no fade | unchanged | 0x080B23F8 (Link / pendants / crystals / bird) and the fade not ported |
+
+- [x] 145.1 **Fix: the text box prints as the GBA does (new `Text145.lua`, EXTRA `text145`).** Traced by running the
+  cartridge's message code frame by frame (scratch `textrun.lua`): the init 0x08127334 copies 32 defaults (the literal
+  0x0812733C; +0x1ACD the delay, +0x1AE3 the wait countdown 16, +0x1AE4 the scroll step) and by IWRAM +6 (the file's
+  MESSAGE SPEED: 0 SLOW, 1 NORMAL, 2 FAST, from its record +0x24 via 0x080681D0) sets SLOW's delay (`movs r0, #n`
+  0x08127382), NORMAL's 1 or FAST's scroll step 2; the print state 0x08127C5C dispatches a byte at a time; every command
+  handler returns 0 (the frame ends); a letter goes to 0x08127D40: the delay table 0x08180BC0 (0 draw and go on, 1 draw and
+  stop, 2+ count down); a drawn letter reloads the delay; the SNES Y (+0x547 & 0x40, GBA R) makes SLOW NORMAL and the
+  others instant for the rest of the message; the speed command 0x08128FBC (0xFF restores, SLOW maps 1..3 to SLOW's delay,
+  FAST any non-0 to 1); the scroll 0x08128B4C moves (step + 1) px a frame up to a 16-px line (`movs r2, #0xf`
+  0x08128C6A). **Found**: the port printed a page at once and moved lines up at once; r143's countdown was carried across
+  messages (the init sets it again). **Checked**: the port's box (`t145a.lua`) = the cartridge's trace frame for frame at
+  all three speeds on SNES message 44 (first letter, the line command's frame, the wait, the scroll 120..127 / 40..45, the
+  next letter); the START message's two speed-0 commands print it a line a frame at every speed, on both. **Played** (real
+  app 1280 x 720, re-imported, `real145.sh`, `out/real145t.log`): power-on -> name file 1 -> OPTIONS (RIGHT) -> SLOW -> A
+  (record +0x24 = 0) -> file 1 -> the opening: the telepathy and the uncle at 4 frames a letter with the scroll animation
+  (`real/shots/r145_slow_open_printing.png`, `r145_slow_open_scroll.png`, `r145_slow_open2_printing.png`,
+  `r145_slow_open2_scroll.png`, `r145_slow_open2_page.png`; strip `real/shots/r145_text_strip.png`) -> START (a line a
+  frame) -> save -> quit -> OPTIONS FAST (record +0x24 = 2, `r145_options_fast.png`) -> the file again, speed 2 at the
+  hand-over -> START -> B; no error.
+- [x] 145.2 **Fix: the r22 shop test ("bombs: 50 rupees, 10 bombs, 0x16A").** Not r143 / r144: it has failed since r126
+  (`r126/out/alltests126b.txt`; r142's run listed it PASS from the exit code only). Shop126 gives the ten bombs through
+  Receipt52's bomb filler, one a frame (Hud_RefillLogic), as the cartridge does; the test read the count in the purchase
+  frame. The test now runs the filler's frames (anchored edit, a 30-frame cap).
+- [x] 145.3 **Front end: OPTIONS checked, phone speed (new `FrontFast145.lua`, EXTRA `front145`; anchored edit
+  FrontRun.lua: BG VRAM writes set `S.bgDirty`).** OPTIONS is the cartridge's own panel beside a used file (MESSAGE SPEED,
+  ADJUST BRIGHTNESS; brightness previewed live at IWRAM +7, both saved in the record on A); the sparse ROM runs it the
+  same as the full ROM (49 shots, 0 different). With the JIT off (phones) the live front end cost 26.3 ms (picture) + 3.5
+  ms (interpreter) a frame here; FrontFast145 draws the same pixels (4721 frames of r144's import script, 945 compared,
+  0 different; JIT on 1.3 ms against 4.1) with tile-row BG decoding, cached BG layers (BG VRAM changes on 32 of 2600
+  front-end frames), packed colours, short no-OBJ / no-effect line loops and stamped OBJs: 6.4 ms on the file screen
+  with the JIT off; over a 7 ms running average it draws every other frame (5.4 ms a frame over the whole script).
+  Module 0x17 not looked at.
+- [ ] 145.4 **Not done**: the world map's marker routine 0x080B23F8 and its fade; ADJUST BRIGHTNESS in the game; bomb
+  landing / hookshot pans, the arrow-stop type test, the rare-area sweep; module 0x17.
+
+Tests: new `zelda_alttp_r145_test` (41 checks: EXTRA order, install guards, no number tables, FrontRun's mark,
+cacheVersion >= 130, refusal on an empty ROM; made-up: the open states, the speed command, the speed's sources, a stub
+box at SLOW / NORMAL / FAST, the speed-up key, the scroll, a speed command, waits left to Text.lua, FrontFast145 =
+FrontFast144 on random machine memory (alpha / brighten / darken + forced blank / no effect) and its layer cache; with
+the ROM: the import's checks and relations). Test edits (anchored): r22 (the bomb filler's frames), r26b (Agahnim's
+fight cap 6000 -> 12000: his opening message now prints over frames, which moves the fight's phase; he dies at frame
+7042 in the diagnosis), r27b_f (the maiden's message loop 60 -> 400 frames). All 155 zelda_alttp / zelda_input / zelda_widescreen tests pass (`out/alltests145.txt`; r22's
+shop check included). ROM scan (`py123/romscan.py`,
+`out/romscan145.txt`): one string ("number", a Lua type name), incidental small-value windows.
+
+    python tools/run_lua_check.py tests/zelda_alttp_r145_test.lua
+
+## Round 146 (2026-12-12, parity): the text scroll's clip checked on the cartridge, the world map's markers and fades from the cartridge's code, a choice's cursor message printed by the text speed, ADJUST BRIGHTNESS in the game
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r146/` (the r145 kit with r146 paths and its four checkpoints; the harness
+store and the real app re-imported); `harness/textmap146.lua` (the message window's VRAM upload list), `harness/textbuf146.lua`
+(the text buffer 0x02003080 as pictures through a scroll), `harness/tcmp146.lua` (the cartridge's buffer against the port's cut
+text, frame by frame), `harness/mk146.lua` (OwMap146.marks against the marker routine 0x080B23F8 run in FrontRun on random
+made-up states), `harness/textchoice146.lua` + `harness/tchoice146.lua` (a choice message and its cursor message: the
+cartridge's code / the port's box), `harness/sym146.lua` (messages with a symbol), `harness/probe146m.lua` (the world map by
+real presses: fades, markers, zoom, closes), `t146.sh`, `fe145/plans/b1.lua` (OPTIONS' brightness row in FrontRun), `py146/marks.py`
+(prints the marker tables), `real/harness/scene_r146map.lua` + `real146.sh` (real app), `doc/entry146.md` this entry.
+**cacheVersion 130 -> 131** (new import data: data.t.owmap146, data.t.text146, data.t.bright146): the harness store and the real
+app re-imported; a user's cache re-imports on its own.
+
+Menu audit ("now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| text box: scroll clip | (r145 report: the top line over the border) | checked: the cartridge does the same -- see 146.1; no change | none |
+| world map: markers | Link's body cell at a guessed spot, blinking | the cartridge's 0x080B23F8: Link's head (his DMA'd top tiles), the indicator's markers (the castle's red / white X, pendants, crystals, Agahnim's tower...), their blink / 0xC4 sparkle / colour cycle, the projection (single floats), the pendant / crystal / hole / world rules, slots | the sprite-slot-15 marker (char 0xCA) not drawn |
+| world map: open / close | at once | fade out 8 frames (- 4 a channel), 3 black load frames, brighten 8 (+ 4 up to the colour), control; close: fade out 8, a black frame, the field brightens 8 before Link moves; the sounds on the cartridge's frames | none found |
+| world map: keys | L / R / A switch the zoom, B closes | L / R switch, A nothing, L on the far map closes, B closes; a switch / close frame skips the markers; a switch waits 8 frames | none found |
+| choice cursor message | printed all at once | loaded on the press frame, then printed by the delay in force (every command a frame) over the old lines; a speed-0 command before every arrow (the message copy's) | the two-tile symbols' speed pair not added |
+| ADJUST BRIGHTNESS | the port drew the raw colours (= DARK) whatever the file chose | the game's picture through the file's curve (DARK identity, NORMAL = a fresh file, BRIGHT) | other fades inside the picture take the curve after their step |
+
+- [x] 146.1 **Checked: the text scroll's clip is the cartridge's (no change).** r145's strip (`r145/real/shots/r145_text_strip.png`,
+  bottom middle) shows the scrolling top line cut right under the border's dark inner line. Traced: the window's VRAM upload list
+  (0x02000400, `harness/textmap146.lua`) puts the border's top row at map row 12 (entry 0x8308, 24 words) and the text tiles
+  (0x1180..) at row 13, column 5 -- the row under the border, on the same BG map (one layer: no priority question); the text
+  routines write no window register (round 8). The scroll 0x08128B4C moves the pixels up inside the 21 x 6-tile buffer 0x02003080
+  (each tile row's row 7 from the tile row below, the last row cleared), so the cartridge cuts the top line at the text area's
+  top, the border tile's two clear rows above it. The cartridge's buffer through the scroll of SNES message 44 = the port's cut
+  text, 8 steps, 0 different pixels (`harness/tcmp146.lua`; `shots/r146_scroll_cart_vs_port.png`). The port draws the same
+  picture: nothing to fix.
+- [x] 146.2 **Fix: the world map's markers and fades from the cartridge (new `OwMap146.lua`, EXTRA `owmap146`).** Read: module
+  0x0E submodule 7's states (the literal of 0x080B33CA): 0 fade (0x08069F08: each channel `subs #4` 0x08069F46, reset after `cmp
+  #7` 0x08069FC4 once black: 8 frames) then the setup + opening sound on that frame, 1 / 2 / 3 a frame each (state 3 0x080B34CC:
+  +0xCA2 = `movs` 0x080B34DE, 0x0812FA28 -> the sheet at the literal of 0x0812FAEC [n - 1] into OBJ rows 6-7), 4 brighten
+  (0x08069FF4: `adds #4` 0x0806A038 up to the target, `cmp #8` 0x0806A096), 5 control (0x080B1EFC), 6 fade out, 7 (0x080B21CC) the
+  closing sound + the overworld's submodule 0x20 (0x08074788: 8 frames of brightening). The control: a pending zoom (+0xBB3 &
+  0x80) next frame; zoomed in B closes, zoomed out GBA L (+0x546 & 0x40: the joypad routine 0x0806995C makes GBA L the SNES X
+  and L, GBA R the SNES R) or B closes, else with no wait (+0x9EA) L / R switch (+0x546 & 0x70); a switch / close frame skips the
+  scroll and the markers. The markers 0x080B23F8: Link's head (+0x979 char 0 = his own DMA'd top tiles, flags `movs` 0x080B243E,
+  16 x 16, frame_counter & 0x10, y over `cmp` 0x080B242E -> 0), then unless the hole is open (the literal of 0x080B24F8 + `movs`
+  0x080B24FC) and on the indicator's world (`subs #6` 0x080B2512 against +0x164C), seven markers by the map indicator (+0x1660)
+  from three u16 tables each (literals at 0x080B2542.. / 0x080B266A.. ...; char << 8 | flags), left out when the pendant
+  (0x080B3418) or crystal (0x080B3454) is had or x has bit 15; icons blink with frame & 0x10 unless their char is `cmp` 0x080B2E90
+  (0xC4), which alternates with the 8 x 8 char from the literal of 0x080B2E94; flags-0 markers are the 8 x 8 char cycled every 8
+  frames (the literal of 0x080B2628). The projection 0x080B2C34 is libgcc single-float code with seven literal constants; the OAM
+  writer 0x080C6368 hides y past 0xBF; the map's OBJ palette target clears rows 3 / 5. **Found**: the port opened / closed at
+  once, drew Link's body cell, had no pendant / crystal / castle marker, A switched, L never closed. **Checked**: OwMap146.marks =
+  the cartridge's routine (run in FrontRun) on 3000 random made-up states: 48000 slots, 1989 entries, 0 different
+  (`harness/mk146.lua`). **Played** (harness, real presses, ck_r140_newfile_out, `out/m1.log`): L -> 8 fade frames -> black 3 ->
+  brighten 8 -> the control with Link's head and the castle's X (red / white), A nothing, R far, L closes the far map (fade 8, black,
+  the field brightens 8), reopen, B closes the near map; sounds open 0x42 at the fade's end, zoom 0x46, close 0x42 after the fade
+  (`shots/m1_open_sheet.png`, `shots/m1_ctl_zoom.png`, `shots/m1_farclose_sheet.png`). Real app 1280 x 720 (re-imported,
+  `real146.sh`, `out/real146m.log`): out of the house, L -> the fade / brighten / Link's head and the X, R, L close, B close, no error
+  (`real/shots/r146_map_fadeout.png`, `r146_map_marks.png`, `r146_map_far.png`, `r146_after_map.png`). OURS: the sprite-slot-15
+  marker (0x080B2482, char 0xCA) is not drawn.
+- [x] 146.3 **Fix: a choice's cursor message prints by the text speed (new `Text146.lua`, EXTRA `text146`).** Traced (SNES message
+  388 in FrontRun, `harness/textchoice146.lua`): a cursor move loads the cursor message on that frame (nothing drawn), then the
+  print state runs it -- every command a frame, the letters by the delay in force (not reset) -- over the old lines; and the
+  message copy (0x08127670 `cmp r4, #0x44`) puts a speed command with argument 0 (`movs` 0x08127680 / 0x0812768A) before every
+  choice arrow (the BMG has none there: e.g. "13 00 1F 17" in the buffer where the port had one arrow token). **Found**: the port
+  printed the cursor message at once and missed that speed command (the arrow's line kept the old delay). **Checked**: the port's
+  box (`harness/tchoice146.lua`) reaches the choice 5 frames after the move at SLOW and NORMAL, as the cartridge (read positions
+  0 / 2 / 3 / 10 / 16 / 18). **Played** (real app): START -> DOWN: loaded, printed over 6 frames, the arrow on Save
+  (`out/real146m.log` "R146 cursor print"; `real/shots/r146_start_menu.png`, `r146_cursor_f1.png`, `r146_cursor_f3.png`,
+  `r146_cursor_done.png`). OURS: the two-tile symbols' speed 0 / restore pair is not added.
+- [x] 146.4 **Fix: ADJUST BRIGHTNESS applied in the game (new `Bright146.lua`, EXTRA `bright146`).** The palette converter
+  0x08130D9C and the colour filter 0x08133468 both index one table (literals 0x08130DAE / 0x08133476) of three 32-entry curves by
+  IWRAM +7 * 64. FrontRun on OPTIONS (`fe145/plans/b1.lua`, `out/fe_b1.log`, `shots/b1_options_strip.png`): DARK = 0 (the
+  identity), NORMAL = 1 (a fresh file), BRIGHT = 2. **Found**: the port always drew the raw colours (= DARK). Now the game's picture
+  goes through the file's curve (a canvas and a 32-entry lookup per channel, as Stair136); the live front end converts its own
+  colours (left alone); OwMap146's fades are drawn after the curve. **Played** (real app): file 1 at DARK -> the house as before
+  (`real/shots/r146_house_dark.png`), Quit -> OPTIONS BRIGHT (record +0x25 = 2) -> the file continued -> the house through curve 2
+  (`real/shots/r146_house_bright.png`; floor 107,74,49 -> 181,115,66), the map at BRIGHT (`r146_map_marks.png`), no error.
+  OURS: other fades drawn inside the picture (Start143's quit, dark rooms) take the curve after their step.
+- [ ] 146.5 **Not done**: module 0x17 after Quit, the bomb landing / hookshot pans (the bomb's sound is 0x0811B092's id 0x0D
+  through the ancilla wrapper when the bounce routine's result is 1 -- the result not traced), the arrow-stop type test, the
+  rare-area sweep; the map's sprite-slot-15 marker.
+
+Aids: none in the plays (real presses / taps); the FrontRun scratch runs set made-up RAM states; textrun-style harnesses press
+A / d-pad in the cartridge's key bytes.
+
+Tests: new `zelda_alttp_r146_test` (68 checks: EXTRA order (bright146 last), install guards, no number tables, cacheVersion >= 131,
+refusals on an empty ROM; made-up tables: the projection's centre column / clip, Link's head and its blink, the sparkle cycle,
+an icon's char / flags / blink, the 0xC4 alternation, pendant / crystal / world / hole rules, fade steps, the map's states on a
+stub (fade-out stub, load 3, brighten 8, no markers on the last, A nothing, R switch + wait, L zoom out / L close far, fade 8,
+exit, the field's 8), the arrow's speed command, brightness levels / curve / post overlays; with the ROM: the imports' checks and
+relations, and the markers = the cartridge's routine on 250 made-up states).
+Anchored edits: ExtractA27.lua (EXTRA), init.lua (cacheVersion); no test edits. ROM scan of the new modules / test
+(`py123/romscan.py`, `out/romscan146.txt`): one string ("number", a Lua type name), incidental small-value windows (masks,
+shader numbers, the state-3 sheet's RAM / VRAM address literals as code constants). All 155 earlier zelda_alttp / zelda_input /
+zelda_widescreen tests pass (`out/alltests146a.txt`) and the new r146 test (68 checks): 156.
+
+    python tools/run_lua_check.py tests/zelda_alttp_r146_test.lua
+
+## Round 147 (2026-12-13, parity): module 0x17 after Quit, the messages' symbols as the cartridge's copy writes them, the world map's portal marker, the brightness curve before the fades / dark-room blends, a thrown bomb's landings, the hookshot's chain sound
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r147/` (the r146 kit with r147 paths and its four checkpoints; the harness
+store and the real app re-imported); `t147.sh`; `harness/probe147.lua` (PARTS MSG / MAP / QUIT / DARK: symbol messages by
+g:showMessage (aid), the map with a portal spot (aid) by real presses, START -> Save -> Quit by real presses with module 0x17
+logged per frame), `harness/probe147b.lua` (a bomb placed / lifted / thrown by A / R / R, the hookshot by A; curItem set: aid),
+`harness/dark147.lua` (Order147 on / off / DARK shots in lights-out rooms loaded from ck_r106_in00c: aid), `harness/mk147.lua`
+(OwMap146.marks + Map147 against the marker routine 0x080B23F8 run in FrontRun on random made-up states), `harness/textsym147.lua`
+(the message init 0x08127334 run in FrontRun, the English buffer 0x02005480 dumped), `harness/sym147.lua` / `glyph147.lua` (the
+BMG's symbol commands, the port's glyphs as pictures), `real/harness/scene_r147.lua` + `real147.sh` (real app), `doc/entry147.md`
+this entry. **cacheVersion 131 -> 132** (new import data: data.t.sym147, quit147, map147, bomb147, hook147; order147 no ROM
+reads): the harness store and the real app re-imported; a user's cache re-imports on its own.
+
+Menu audit ("now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| START -> Save -> Quit: after the fade | the boot on the fade's last frame, the music stopped at once, the HUD drawn | module 0x17: 15 black frames (HUD too), the music faded over 8 frames from its first, then the boot (the cartridge's SoftReset = the port's restart) | none found |
+| START quit fade with ADJUST BRIGHTNESS | the fade subtracted raw colours (before the curve) | after the curve (the cartridge's fade steps converted colours) | none found |
+| text box: symbols | byte 4 alone as the glyph: signpost arrows drew "M N O P", heart pieces / the WANTED face / the tablets' notes wrong glyphs, the arrow tile 0x00, no speed pair | the copy's tables (byte 3 << 8 / byte 4): the cartridge's tile(s), two-tile symbols with speed 0 / restore, the arrow's own tile | none found (checked against the copy on 12 messages) |
+| world map: portal marker | not drawn (r146 OURS) | slot 15 from the portal's spot: char / size / flag cycle / projection as 0x080B23F8 | none found |
+| item menu equip / select animation | r143: states compared (sounds), cursor / selection words from the cartridge (r8) | not compared frame by frame this round | open |
+| bottle menu | GBA layout: four bottle slots in the grid (no SNES submenu) | unchanged | none known |
+| game-over menu fades | Death104 / Death141 (BMG 0x18B / 0x18C menus) | not compared this round (module 0x12's fade steps not traced) | open |
+| file select: Four Swords entry | r144: the cartridge's own CHOOSE A GAME -> Multi-Pak -> the FS title live; START hands over to the port's Four Swords | unchanged (report only) | the cartridge would start its link wait at START |
+
+START routing and the default brightness are unchanged (open questions for the user): a START press in play opens the
+cartridge's continue / save / sleep dialogue (Start143); START held, the guide button, SELECT + START and the touch MENU open the
+runtime's system menu; a fresh file is NORMAL (curve 1), a file's OPTIONS choice (record +0x25) wins, DARK = the identity.
+
+- [x] 147.1 **Fix: module 0x17 after Quit (new `Quit147.lua`, EXTRA `quit147`).** Traced: Start143's state 6 sets module `movs r0,
+  #0x17` 0x08075360 (submodule 1). The module table entry 0x17 (0x080B17AD) runs its submodule from the literal of 0x080B17AE
+  (1 = 0x080B16D8, 2 = 0x080B1958); both call the fade 0x08068F38 and, when +0x9A4 moves, 0x080B128C(1). 0x08068F38: a two-frame
+  clock (+0x99E reloaded with `movs r0, #1` 0x08068F54), each channel `subs r0, r1, #4` (0x08068F86), on the first step the sound
+  driver's fade `movs r0, #8` 0x08068FF4 -> 0x0812A0A0 (the music to 0 over 8 frames, then stopped), after `cmp r0, #8` 0x08069004
+  steps +0x9A4 moves: the 8th step on the module's 15th frame. 0x080B128C with +0x9E8 = 1 skips the save and ends with `movs r0,
+  #0xff` 0x080B14F2, `bl` 0x08135B98: IME off, RegisterRamReset(0xFF) (svc 1), SoftReset (svc 0) -- the cartridge boots again,
+  which is what the port's restart does. **Found**: the port booted on the fade's last frame with the music cut and (r147 real
+  app) the HUD visible. **Now**: 15 black frames (field and HUD), the 8-frame music fade, then the boot. **Played**: harness
+  (`out/p2.log`, ck_r140_newfile_out, real presses): START -> Save -> Yes -> Quit -> fade 27 frames -> q147 1..14 with the music
+  7/8..1/8 then stopped -> boot at the 15th; real app 1280 x 720 (`out/real147.log`, re-imported): new file -> opening -> START
+  save -> Quit -> 15 frames held, music faded over 8, a new game at the live front end (`real/shots/r147_quit_hold.png`, black).
+- [x] 147.2 **Fix: the messages' symbols (new `Sym147.lua`, EXTRA `sym147`).** Traced by running the message init 0x08127334 in
+  FrontRun (SNES messages 38 / 62 / 71 / 173 / 176 / 185 / 347; scratch `textsym147.lua`): the English copy 0x081277F8 reads a
+  symbol command's bytes 3 / 4 as one code; up to the literal of 0x081277F8 it takes the table at the literal of 0x08127814 at code
+  - `subs #n` 0x08127818, above it the literal of 0x081277FE at code + the literal of 0x08127800 (the signpost arrows have byte 3 =
+  1). A word with a high byte is two tiles: speed `movs r1, #0` 0x08127864, the low tile, the high tile, speed `movs r1, #0xff`
+  0x0812789A (restore); else one tile (font tile = the port's glyph number: R 0x0B ... A 0x0E agree). **Found**: the port's parser
+  used byte 4 as the glyph: signposts showed "This way M N", the heart pieces / Heart Container / the WANTED poster's face / the
+  Ether and Bombos tablets' notes wrong glyphs (`shots/glyph147.png`), the arrow tile 0x00 instead of the cartridge's, and the
+  two-tile symbols had no speed pair (r146 OURS). **Now**: Text.parse takes the cartridge's words (Controls' A / R swap and Fix144
+  kept through Text.BUTTON; the arrow's tile put in Text.BUTTON for Text146). **Checked**: the r147 test runs the copy for 12
+  messages with symbols: the tiles and speed pairs equal the port's tokens. **Played** (aid: g:showMessage): harness `out/p1.log`
+  + `shots/r147_msgs_sheet2.png` (arrows, quarter heart, Link's face, the tablet glyphs; printed by the speed); real app
+  `real/shots/r147_msg68.png`, `r147_msg341.png`.
+- [x] 147.3 **Fix: the world map's slot-15 marker (new `Map147.lua`, EXTRA `map147`).** 0x080B23F8 after Link's head: area +0x9C6
+  under `cmp r0, #0x3f` + 1 and the spot at index `movs r2, #0xf` of the byte arrays at the literals of 0x080B246A / 0x080B2472 /
+  0x080B247A (+0x10 apart: the SNES bird_travel_x / y [15], the mirror portal's spot = DarkWorld's game.portalPos) not 0 ->
+  projection 0x080B2C34 -> OAM slot 15, char `movs r0, #0xca`, size 2, flags the table at the literal of 0x080B24DE [(frame >> 1) &
+  3], through 0x080B2E5C (spot - 4), before the hole / indicator test. **Checked**: `harness/mk147.lua` 3000 random states, 1320
+  slot-15 entries, 0 different (`out/mk147.txt`); the test repeats it on 200. **Played** (aid: portalPos): harness `out/p1.log`
+  (s15 at 129,57, flags cycling B4/34/74/F4), `shots/r147_map_portal_sheet.png`; real app `real/shots/r147_map_portal.png`.
+- [x] 147.4 **Fix: the brightness curve before the fades and the dark rooms' blends (new `Order147.lua`, EXTRA `order147`;
+  anchored edits Start143.lua (the quit fade through Bright146.post), Bright146.lua (marked pixels pass the final pass; M.D)).**
+  The converter 0x08130D9C fills 0x02030000 once and every palette loader (0x0813004A .. 0x08130790) reads that copy, so the
+  working palettes already hold curved colours; the fades (0x08069F08 / 0x08068F38) and the LCD's blends act on them. **Found**:
+  the port blended (Dark133's mask, Dark141's tint) and faded before the curve: curve(x * k) instead of curve(x) * k. **Now**: before
+  the mask / tint the picture is curved in place and marked (alpha 0.5); the blend works on curved colours. **Checked** (aid:
+  lights-out rooms loaded, `harness/dark147.lua`, `out/d1.log`): room 0x55 (EVB 14): DARK 22,22,36 (raw 3/5 * 14/16), old order
+  41,41,49 = curve(raw * k), now 36,36,51 = curve(raw) * k (`shots/d1_dark055_on.png` / `_off` / `_lv0`); EVB-0 rooms unchanged;
+  real app: 473 pre-curve passes through the opening's tinted house, no error.
+- [x] 147.5 **Fix: a thrown bomb's landings (new `Bomb147.lua`, EXTRA `bomb147`).** 0x0811AC24 keeps 0x0811A234's result (`mov sb,
+  r0` 0x0811ACCA) and on 1 (`cmp r1, #1` 0x0811B08C) starts `movs r1, #n` 0x0811B092 through the ancilla pan wrapper. 0x0811A234's
+  throw state: z speed - `subs #2` a frame; below the floor the landing count +0x1818 goes up; at `cmp #3` 0x0811A662 the bomb stops,
+  else both speeds keep their sign with half their size (`lsrs #1`) and the z speed is the table at the literal of 0x0811A6BC; every
+  landing returns 1. **Found**: the port's bomb landed once, silently. **Now**: three landings with the sound at the bomb's spot, two
+  bounces on the cartridge's gravity. **Played** (Hera ck_r140_hera77_switched, A / R / R; aid curItem 4): `out/b1.log`: landings at
+  frames 43 / 58 / 73 (0x0D each), 3.5 px bounces (`shots/b1_bomb_*.png`). OURS: the first arc is Carry.lua's.
+- [x] 147.6 **Fix: the hookshot's chain sound (new `Hook147.lua`, EXTRA `hook147`).** The executor 0x080BF12A counts +0xE33 down
+  before an ancilla's routine in submodule 0; the hook with it at 0 sets `movs r0, #7` and starts `movs r1, #n` 0x0811CBCE via the
+  pan wrapper: every 7 frames while it is out. **Found**: never started. **Played** (ck_r106_in00c, A; aid curItem 3): `out/b2.log`:
+  0x28 at frames 10 / 17 / 24 / 31 / 38 / 45. OURS: the hook's starting timer taken as 0 (the add's write not found); the wall
+  hit's spark sounds (0x0811CEA2 9 / 0x0811CECE, by R14 & 0x30) not started.
+- [ ] 147.7 **Traced, not ported**: the arrow's stop on a wall: the type test at 0x08119A1C reads sprite slot (direction & 3) * 2's
+  type (the stack byte is overwritten with that index on the wall path, 0x0811986E) against 0x1B -- the port has no sprite slots.
+  **Not done**: the item menu's equip animation and the game-over fades frame by frame, the rare-area sweep (only the dark rooms
+  above, Hera and Ganon's room were visited), Ganon's room's per-layer BLDY before the curve, the mask's EVA add before the curve,
+  blends not floored to 5 bits.
+
+Aids: g:showMessage for the symbol messages, game.portalPos for the map marker, curItem for the bomb / hookshot, lights-out rooms
+loaded by Interior:loadRoom for the Order147 shots; every other key a real press / tap.
+
+Tests: new `zelda_alttp_r147_test` (71 checks: EXTRA order, install guards, no number tables, the Start143 / Bright146 edits,
+cacheVersion >= 132, refusals on an empty ROM; made-up: the symbol tokens, module 0x17's frames / music / deferred boot, the
+marker's rules, the bounces and their sounds, the chain sound's period, Order147 without a canvas; with the ROM: the imports'
+checks and relations (Sfx ids, the module's frames), the slot-15 marker = the cartridge's routine on 200 made-up states, the
+symbols = the cartridge's message copy on 12 messages). ROM scan (`py123/romscan.py`, `out/romscan147.txt`): one string ("number",
+a Lua type name), incidental small-value windows and RAM offsets as code constants. Anchored test edit: r22's choice-cursor
+check counts the arrow by Text.BUTTON[0x44] (the cartridge's tile now) instead of tile 0x00. All 157 zelda_alttp / zelda_input /
+zelda_widescreen tests run (`out/alltests147.txt`): 156 pass; r22 keeps 2 failures ("Not at all" / "Yes": Mrs Sahasrahla's
+answers) that r146's run already had (`r146/out/alltests146a.txt` lists r22 with 2 failures under rc=0; r146's entry read the
+exit codes only) -- not touched here.
+
+    python tools/run_lua_check.py tests/zelda_alttp_r147_test.lua
+
+## Round 148 (2026-12-13, parity): Mrs Sahasrahla's answers (the test was wrong, a 1-frame key lag was the port's), the item menu and the game over's fades frame by frame against the cartridge's own code, a thrown bomb's first arc / landing count / sounds
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r148/` (the r147 kit with r148 paths and its checkpoints plus
+ck_r139_lw_lake35_shore from r141; the harness store and the real app re-imported); `t148.sh`; `harness/textchoice148.lua`
+(r146's FrontRun message trace with A presses / AUTOA: `out/tc388*.txt`, `out/tc44*.txt`), `lua148/r22wife.lua` (the r22
+wife answers frame by frame), `lua148/tchoice148.lua` + `lua148/twait148.lua` (the port's box: A at a given frame after a
+wait / choice arrival / cursor move), `lua148/menu148.lua` (module 0x0E submodule 1 run in FrontRun next to Menu.lua: state,
+slide, cursor, blink, sounds, the upload list's writes, equip; scripts full / b / empty: `out/menu148_*.txt`),
+`lua148/go148.lua` (module 0x12 in FrontRun on a grey-ramp machine: states, palette probes, sounds; PALAT / BRIGHT),
+`lua148/d148.lua` (Death148's import run per level), `harness/probe148g.lua` (a game over by a real hit: HURT109_1 +
+FB139), `harness/probe148b.lua` (bomb A / R / R: lift, throw, landings), `real/harness/scene_r148.lua` + `real148.sh` (real
+app), `sumtests.sh` (an all-tests summary: exit codes AND failure counts / FAIL lines), `doc/entry148.md` this entry.
+**cacheVersion 132 -> 133** (new import data: data.t.text148, menu148, death148 (module 0x12 run at import), bomb148): the
+harness store and the real app re-imported; a user's cache re-imports on its own.
+
+Menu audit ("now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| text box: wait / end / choice | the handler (countdown, keys) ran from the frame after the print reached the command: every key a frame late; an A on the frame a cursor message finished was dropped | the handler runs on the arrival frame (Text148): wait key at arrival + 16, choice A at arrival + 16, the A on the frame the choice comes back taken; an A while the cursor message prints is dropped (as the cartridge) | none found (message 388 at NORMAL) |
+| item menu: slide / states / sounds / cursor / blink | r143 states and sounds | compared frame for frame (3 scripts, 0 different frames): states, slide, cursor jumps, blink counter, sounds 0x43 / 0x45 / 0x44 | none found |
+| item menu: brackets | drawn from the first choose frame | on from state 2: through the slide down and the state-4 frame (0x080A9FCC's queue) | none |
+| item menu: equip | the chosen item taken when the slide up ended | on state 6's own frame (+0x178C) | the HUD's own layer during the slides not compared (the port draws the menu in its place) |
+| game over: fades | a 58-frame fade of the whole picture (HUD too) to black, continue at frame 96 | module 0x12's own run: 32 frames held, 16 BG dim steps, the BG red (curve(24)) with the sprites over it as they are, 64 held, the red down to black, sound 8, the continue at the letters' frame (227); HUD untouched | Link's spin poses, the GAME OVER letters and the save / continue menu (states 7..) not ported |
+| START dialogue (choice) | as r147 | its keys on the arrival frame (Text148) | none new |
+
+START routing and the default brightness are unchanged (open user questions).
+
+- [x] 148.1 **Fix: Mrs Sahasrahla's answers -- the TEST was wrong; a 1-frame key lag was the port's (new `Text148.lua`,
+  EXTRA `text148`; anchored test edit r22).** Traced in FrontRun (SNES message 388 at NORMAL, `harness/textchoice148.lua`):
+  the wait 0x0812904C / end 0x08129C10 / choice handlers run on the frame the print reaches the command (+0x1AE3 16 -> 15
+  there: the wait at read position 81, last letter frame 82, 15 on frame 83, a key taken on frame 99 not 98; the choice: the
+  arrow's line and 15 on frame 147, A taken on 163 not 162); after a move (frame 170) the cursor message prints over five
+  frames (read positions 0 / 2 / 3 / 10 / 16 / 18) and an A on frame 171 is dropped, an A on frame 175 (the choice back) is
+  taken. **Found**: r22's answer() pressed A one frame after DOWN, while the cursor message prints (since r146) -- the
+  cartridge drops that A, so the box stayed and the next answer confirmed "Not at all" (the 2 failures, since r146; r147's
+  all-tests logs list r22 with 5 under rc=0); and the port ran every handler one frame late (A at arrival + 17). **Now**: the
+  test waits for the choice to come back (a 60-frame cap) and exits non-zero on a failure; Text148 runs the box once more on
+  the arrival frame with the frame's keys kept (Text143.keys read once). **Checked**: the port's box = the trace (wait
+  arrival 83 cd 15, A at 99; choice A at arrival + 16; cursor A at move + 5). **Played**: real app (`out/real148.log`):
+  START -> DOWN -> A on the next frame: box kept, choice 1 (`real/shots/r148_start_choice1.png`, arrow on Save), back after
+  6 frames, UP, A closes.
+- [x] 148.2 **Fix: the item menu frame by frame (new `Menu148.lua`, EXTRA `menu148`).** Module 0x0E submodule 1
+  (0x080AA808; state +0xA4C via the literal of 0x080AA816, slide +0x95A, cursor +0xA4E, blink +0xA53) run in FrontRun next to
+  Menu.lua on made-up inventories with the same keys (`lua148/menu148.lua`; the upload list 0x02000400 decoded: dest -
+  0x8000 = the port's map spot). **Found**: the chosen-item routine 0x080A9FCC (state 2 `bl` 0x080A9EE6 and every move)
+  queues the brackets ON (literals of 0x080AA0DC / 0x080AA0E6 / 0x080AA0FE / 0x080AA108) after clearing the old ones: on
+  screen through the slide down -- the port drew none until state 5 (24 frames); state 6 (0x080AA921) stores the chosen item
+  (+0x178C, the literal of 0x080AA942) and rebuilds the HUD on its own frame -- the port took it after the slide up. **Now**:
+  both. **Checked**: 3 scripts (moves / B close / empty), every frame's state, slide, cursor, blink, sounds and final map
+  words equal (`out/menu148_full.txt`: 0 different frames; the chosen icon's copy left out: the scratch VRAM holds no grid).
+  **Played**: real app: SELECT -> the brackets during the slide (`real/shots/r148_menu_slide.png`), RIGHT
+  (`r148_menu_moved.png`), A -> curItem 3 on the next frame (state 6, slide at -184), closed 25 frames later.
+- [x] 148.3 **Fix: the game over's fades (new `Death148.lua`, EXTRA `death148`).** Module 0x12 (0x080B1728, the table at
+  the literal of 0x080B172A) run in FrontRun (`lua148/go148.lua`): states 0-2 at once, +0xA02 = 32 held; state 3
+  (0x080B0D78) steps the BG colours 0x20-0x7F one a channel a frame for 16 frames (the HUD's 0x00-0x1F and the sprites'
+  0x80-0xFF untouched), then fills them and the backdrop with the colour filter 0x08133468 of `movs r0, #0x18` (0x080B0DA2:
+  24 at DARK, 29 NORMAL, 30 BRIGHT), sound 8, Link's spin (0x080AF204 / 0x080AF310: 80 frames); state 5 holds 64 (the fairy,
+  Revive105), the red one curve step a frame to black; state 6 at 225, the letters (state 7) at 226. **Found**: the port faded
+  everything (HUD too) to black in 58 frames and continued at 96. **Now**: the import runs the module per brightness level and
+  keeps per frame the dim step / red level / sounds; the game over draws them -- the field through the curve and the dim
+  step (or all red), then the field's sprites again over it (a sprites-only pass), the HUD as it is; G.GAMEOVER_FRAMES = the
+  letters' frame + 1. **Played**: harness (ck_r139_lw_lake35_shore, aid HURT109_1, a real fireball hit, `out/g1.log`,
+  `shots/g1_sheet.png`: held / dim 8 / dim 16 / red / red fade / the location menu), sound 8 at t 49, continue after 226;
+  real app (aid: health 0 and the game over started as a hit does, `real/shots/r148_go_sheet.png`: hold, dim 8, dim 16, red,
+  red fade, after the continue), 193 field passes, no error.
+- [x] 148.4 **Fix: a thrown bomb (new `Bomb148.lua`, EXTRA `bomb148`).** 0x0811A234's throw (0x0811A51C): direction =
+  +0x16D5 >> 1, z speed `movs r1, #0x18` (0x0811A538), y / x speeds from the tables at the literals of 0x0811A542 /
+  0x0811A550 (2 px a frame), landing count +0x1818 = `movs r1, #1` (0x0811A566), sound `movs r1, #0xb` (0x0811A58A, pan
+  wrapper); the lift's altitude `movs r1, #0x11` (0x0811A4C2) and its sound `movs r1, #0xa` (0x0811A45C) the frame after the
+  lift (`cmp r0, #0x10`); the landing test is z < 0 (`blt` 0x0811A644). **Found**: Carry.lua's pot arc (4 px, z 14, no
+  rise, gravity 0.25); Bomb147 counted landings from 0 (three; the cartridge: a bounce and the stop); a bounce landing at
+  exactly 0 one frame early; the sprites' lift / throw sounds (0x6C / 0x6E) instead of the bomb's. **Now**: all four.
+  **Played** (Hera ck_r140_hera77_switched, A / R / R, aid curItem 4, `out/b1.log`): lift 0x0A at frame 12, throw 0x0B at
+  32, the arc up to z 25.25, landings 0x0D at 64 and 80 (16-frame bounce), stop (`shots/b1_bomb_04_zoom.png`: the bomb high
+  over Link).
+- [x] 148.5 **Checked (no change): the hookshot's starting aux timer.** AncillaAdd_Hookshot stores the allocator's result
+  (0 on success: `cmp r2, #0` / `bne` 0x080ADBFA) at +0xE33 (`strb r2` 0x080ADC72): Hook147's timer 0 is the cartridge's.
+- [ ] 148.6 **Not done**: the hook's wall-hit spark sounds (0x0811CEA2 id 9 / 0x0811CECE id 0x71 by R14 & 0x30 -- the
+  port's tile test has no R14 bits; not guessed); Ganon's room per-layer BLDY / mask add after the curve and 5-bit floors;
+  the rare-area sweep; the game over's spin poses, GAME OVER letters and save menu.
+
+Aids: HURT109_1 (health 1 before a real hit) for the harness game over; in the real app the game over started by health 0 +
+g.gameOver (as Escape's hit sets it) and grid items given for the item menu; curItem 4 for the bomb; FrontRun scratch runs
+use made-up machines. Every other key a real press / tap.
+
+Tests: new `zelda_alttp_r148_test` (55 checks: EXTRA order, install guards, no number tables, cacheVersion >= 133, the r22
+edit, refusals on an empty ROM; made-up: Death148's entry / effect, Bomb148's flight; with the ROM: the imports, the
+hookshot add's store, Text148 on message 388 (wait / choice / cursor frames), Menu148's brackets and equip, Death148's runs
+per level and the continue frame, Bomb148's speeds / count / arc). Anchored test edits: r22 (the answer waits for the
+choice; non-zero exit on a failure). Anchored source edits: ExtractA27.lua (EXTRA), init.lua (cacheVersion). ROM scan
+(`py123/romscan.py`, `out/romscan148.txt`): one string ("screen", a Lua field name), incidental small-value windows.
+All 158 zelda_alttp / zelda_input / zelda_widescreen tests (157 + r148) run (`out/alltests148.txt`, `sumtests.sh`): every exit
+code 0 AND no test log with a FAIL line or a non-zero failure count (r22 at 47 checks, 0 failures).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r148_test.lua
+
+## Round 149 (2026-12-13, parity): the game over's rest -- Link's death spin, the GAME OVER letters and the save / continue menu from module 0x12's own code; the hookshot's wall-hit sounds by R14; a first rare-area sweep; the Four Swords link wait looked at
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r149/` (the r148 kit with r149 paths, its checkpoints plus 18 older ones
+from r144's store for the sweep; the harness store and the real app re-imported); `t149.sh`; `lua149/go149.lua` (module 0x12
+in FrontRun past the fades: state / +0xE15 / message / cursor per frame, OAM, VRAM / palette / upload-list dumps, keys),
+`lua149/d149.lua` / `lua149/h149.lua` (Death149's / Hook149's import alone), `harness/probe149g.lua` (a game over by a real
+hit, the menu by real presses, CHOICE 0 / 1 / 2), `harness/probe149m.lua` (the menu messages in the port's box: aid
+g:showMessage), `harness/probe149o.lua` (draw order), `harness/probe149h.lua` (the hookshot at a wall), `harness/sweep149.lua`
++ `sweep149.sh` (the sweep), `harness/probe149a.lua` (a room's actors against the camera), `live145/plans/fs149.lua` (the
+cartridge's front end to the Four Swords link wait), `real/harness/scene_r149.lua` + `real149.sh` (real app),
+`doc/entry149.md` this entry. **cacheVersion 133 -> 134** (new import data: data.t.death149, data.t.hook149): the harness
+store and the real app re-imported; a user's cache re-imports on its own.
+
+Menu audit ("now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| game over: Link's spin | Link kept his last picture through the fades | the death init's facing (down) and LinkOam's death row 0x1B with +0x1793 per frame from the module's own run: four turns, the fall, lying (frames 49..125) | the step-13 extra OBJ (char 0x5A at Link, 3 frames) not drawn |
+| game over: GAME OVER letters | none (the continue followed the red fade) | state 6's OBJ tiles (VRAM after 0x0812FA28) and palettes (OBJ 1-4 and 6's upper half as state 6 loads them), the eight letters' OBJ per frame from the module's run: flown in one by one to a pile, sound 0x2C, spread to GAME OVER (frames 227..317) | none found |
+| game over: save / continue menu | none (Death141's location menu at once) | message 3 at the code's window (row 12 / column 8, no border, printed on its first frame), the fairy cursor (slot 0x14, x 0x2D, the y / char tables, flags 0x78, 16 x 16, 8-frame flap), SELECT / held d-pad with the 12-frame repeat, sound 0x45; A / B / START sound 0x0F: Save And Continue (message 0x190 for 40 frames, the save, the continue), Save And Quit (the same, the save, the restart = SoftReset), Continue Without Saving (the continue at once) | the saving box opens two frames after the choice (the port's box prints it) |
+| game over: location menu after it | Death141 (BMG 0x18B / 0x18C) | unchanged, now after the menu's continue | none new |
+| hookshot at a wall | silent turn (r147 / r148 OURS) | sound 0x71 (or 9 for the +0x1784 0x30 class, attributes 0xF0-0xFF) at the hook's spot on the turn frame | the wall-hit spark ancilla (type 6) not drawn |
+
+START routing and the default brightness are unchanged (open user questions).
+
+- [x] 149.1 **Fix: the game over's rest (new `Death149.lua`, EXTRA `death149`).** Traced (module 0x12 a frame at a time in
+  FrontRun, `lua149/go149.lua`; table at the literal of 0x080B172A): the death init 0x080AF204 sets +0x16D5 = `movs r0, #2`
+  (0x080AF20E, down) and +0x17FD = 1; 0x080AF310 steps +0x1796 when +0x1794 runs out and puts the step's pose in +0x1793
+  (tables at the literals of 0x080AF34A / 0x080AF356); LinkOam with +0x17FD & 1 (0x080A42A4 / 0x080A42AA) takes row `movs r5,
+  #0x1b` (0x080A42BE) and steps +0x1793 (0x080A42B2). State 6 (0x080B0FAC) loads the letters' OBJ tiles (0x0812FA28 with
+  +0xCA2 = 0xF) and OBJ palettes 1-4 and palette 6's colours 8-15 (from the converted copy 0x02030000: seen by marking the
+  OBJ half of 0x02000C00 before the run); state 7 (0x080B1841) runs the letters' routine from the table at the literal of
+  0x080B1868 by +0xE15 (fly in, pile, sound 0x2C at frame 301, spread; 16 8 x 8 OBJ); state 8 (0x080B1020) sets +0xA02 =
+  `movs r1, #2` and the message mode 2 (0x081296D8: message `movs r0, #3`, window word at the literal of 0x081296F4 = row 12
+  / column 8 -- the upload list shows the glyph rows at row 13 / column 9 and no border words --, five message steps: all
+  three lines on one frame); state 9 (0x080B10E0): the fairy 0x080B165C before the keys, SELECT (`movs r3, #4`), the held
+  d-pad (+0x545 & `movs r0, #0xc`) once +0xA02 is down to 1, repeat `movs r1, #0xc`, sound `movs r0, #0x45`; A / B / START
+  (1 | 2 | 8) sound `movs r0, #0xf`; cursor <= `cmp r0, #1` (0x080B1228): the map cleared, message 0xC8 << 1, +0x9EC counts
+  to `cmp r0, #0x28` (0x080B1130), then Death_Func15 (0x080B128C): cursor `cmp r0, #1` (0x080B13BE) saves (`bl` 0x080BE220 at
+  0x080B14EE) and SoftResets; cursor 0 saves (`bl` 0x080BE220 at 0x080B148C) and goes to module 5; cursor 2 goes to module 5
+  at once. **Found**: the port drew Link's last picture, no letters and no menu (r148 OURS); every continue was unsaved and a
+  death could not quit. **Now**: the import runs the module to two frames past the menu and keeps Link's poses, the
+  letters' OBJ / tiles / sound, the loaded OBJ colours and the menu's numbers; the game over draws the pose
+  (G:linkPose), the letters and the fairy over the field (the HUD and the text as they are), opens the menu box in the
+  cartridge's window, runs its keys / sounds / waits and ends by Start143.save / the runtime's restart (Quit147's
+  restart0: no module 0x17 frames, the cartridge resets at once) / the old continue. **Played** (harness,
+  ck_r139_lw_lake35_shore, aid HURT109_1, a real Zora fireball): `out/g1.log` (CHOICE 2), `out/g149c0.log` (CHOICE 0: saved
+  once, 39 frames, continue), `out/g149c1.log` (CHOICE 1: saved, restart asked -- no runtime in the harness, so the
+  continue); shots `shots/g1_sheet.png` (spin, fall, lying, letters, pile, spread, menu by cursor, the location menu after),
+  `shots/g1_sheet2.png`, `shots/g149c0_saving.png`; real app (`out/real149.log`, re-imported, aid: health 0 and the game
+  over started as a hit does): Save And Continue (saved, health 24, the house), then Save And Quit (saved, a new game at the
+  boot: `real/shots/r149_after_quit.png`); `real/shots/r149_real_sheet.png`.
+- [x] 149.2 **Fix: the hookshot's wall-hit sounds (new `Hook149.lua`, EXTRA `hook149`).** 0x0811CE7E..0x0811CED0: after the
+  turn, +0x1784 & `movs r2, #3` clear -> the spark ancilla (0x080AC1E0, 6) and +0x1784 & `movs r0, #0x30` -> `movs r1, #9`,
+  else `movs r1, #0x71`, both through the ancilla pan wrapper 0x080C19F8. +0x1784 is ORed by the TileDetect handlers (the
+  indoor table at the literal of 0x080A04F2, the outdoor test 0x080A05A8): every attribute's handler run at import with
+  point bits 1 and 2 -- hookable bits for 0x27, 0x50-0x5D, 0x63, 0x67, 0x70-0x7F, 0xC0-0xCF, the 0x30 class for 0xF0-0xFF
+  (indoor 0x60 sets 0x1000). **Found**: the port's turn was silent (r147 / r148 OURS). **Now**: at a wall turn the hook's
+  two points' attributes give R14 and the sound starts at the hook's spot. **Played** (ck_r106_in00c, aid curItem 3, A up
+  into the wall): `out/h1.log`: the turn at frame 27 with 0x71 (attributes 1 / 1, R14 0), the chain sound 0x28 continuing.
+  OURS: the spark not drawn.
+- [x] 149.3 **Sweep (rare areas, real input from checkpoints, `sweep149.sh`, `out/sweep149.txt`):**
+
+| area | checkpoint | seen | findings |
+| --- | --- | --- | --- |
+| Dark World bee shop area (6B) | ck_r128_dwbeeshop | walk, R | no error; nothing to fix found |
+| Dark World shop room 0x11C | ck_r104_inshop2 | walk, R at the counter | clerk / potion / bombs drawn; no error |
+| Dark World shield shop room 0x110 | ck_r104_r137_shop87_in679 | walk, R | greeting 357 printed (shot after printing); the clerk stands at y 336, above the camera (352) -- as the Kakariko shop's clerk (screen y 0, under the HUD): camera clamp, not proven different |
+| Village of Outcasts shop room 0x128 | ck_r125_beefairy | walk | clerk and wares drawn, greeting |
+| fairy pond room 0x116 | ck_r104_fairy116 | walk up | "Mysterious Pond" message, letter ticks / chime |
+| Dark World fairy spot (6B) | ck_r103_fairyRoom | walk | blocked north (map), no error |
+| Misery Mire entrance room 0x98 | ck_r72_bmirein | walk | no error |
+| Turtle Rock entrance room 0xD6, top (47) | ck_r81_trin, ck_r81_trtop | walk, a ledge hop (jump / land sounds) | no error |
+| Ice Palace room 0x4C | ck_r99_ice4C | walk on ice | slides, no error |
+| Ice rod cave room 0x120 | ck_r86_icerod | walk | no error |
+| Pyramid top (5B) | ck_r103_pyr | walk | the hole drawn, no error |
+| Agahnim room 0x20 / Ganon room 0 | ck_r123_pyramid / ck_r106_pyrtop2 | messages 319 / 367 | printed, chimes; no error |
+| Village of Outcasts (73) | ck_r128_dwvil | walk, sword | hits / sounds, no error |
+
+  No difference against the cartridge was proven in the sweep (no fix); the shops' clerks under the HUD are the one open
+  look (the interior camera is the port's port of the cartridge's; not traced this round).
+- [x] 149.4 **Report: Four Swords.** The port's Four Swords (FourSwords.lua) runs from the cartridge's own FS title (r144:
+  START hands over): its floors / collision / start points / palettes from the ROM, seeded rupees, its own timer and
+  results, online play through the hub. The cartridge at START on the FS title (`live145/plans/fs149.lua`,
+  `shots/fs149_sheet.png`, frames 4700 / 4740 / 4980): task 9 shows "Linking with other systems... Please wait a moment."
+  in a window and PLEASE WAIT in the title's place, and stays there (no link partner in the run).
+- [ ] 149.5 **Not done**: Ganon's room per-layer BLDY / mask add after the curve and the 5-bit blend floors (r147 / r148
+  leftover, not started); the hook's wall-hit spark; the spin's step-13 extra OBJ.
+
+Aids: HURT109_1 (health 1 before a real hit) for the harness game overs; in the real app the game over started by health
+0 + g.gameOver (as a hit sets it); curItem 3 for the hookshot; g:showMessage for the message survey. Every other key a real
+press / tap.
+
+## Round 150 (2026-12-13, parity): r149's "flaky" extract test explained (a run racing its own edit), the hookshot's wall-hit spark, the death spin's step-13 OBJ, the saving box checked frame by frame, only Link's OBJ in the game over (the blanket over the red), the dungeon camera as the cartridge moves it (bounds, triggers, the entrance's first screen; the clerk under the HUD), Ganon's room's BLDY on the curved colours
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/alttp/r150/` (the r149 kit with r150 paths and its checkpoints plus older ones
+for the sweep; the harness store and the real app re-imported); `t150.sh`; `lua150/sv150.lua` (the port's game over menu ->
+Save And Continue, per frame: the box, glyphs, wait countdown, sounds), `lua150/go150.lua` (r149's module 0x12 FrontRun
+trace with the OAM cleared each frame, keys, +0x9AC / +0x9EC), `lua150/go150t.lua` (the same with Death_Func15's branches
+logged), `lua150/anc150.lua` (module 0x12's calls of LinkOam / Sprite_Main / Ancilla_Main counted per state),
+`lua150/imp150.lua` (the new imports' numbers), `lua150/extract_nodis.lua` (the extract test without r149's line 340),
+`py150_ent.py` / `py150_bounds.py` / `py150_trig.py` (the entrance records' camera words), `py150_scan.py` /
+`py150_scan2.py` (the dungeon camera found by its 0x1FF mask), `harness/cam150.lua` (the shop: out of the door, back in,
+up to the counter), `harness/camwalk150.lua` (a walk with the camera logged), `harness/probe150h.lua` (the hookshot at a
+wall), `harness/go150.lua` (a game over with shots), `harness/gan150.lua` (Ganon's room's BLDY on / off), `sweep150.sh`,
+`real/harness/scene_r150.lua` + `real150.sh` (real app), `doc/entry150.md` this entry. **cacheVersion 134 -> 135** (new
+import data: data.t.spark150, spin150 (module 0x12 run to state 5 at import), cam150, go150, ganon150): the harness store
+and the real app re-imported; a user's cache re-imports on its own.
+
+Menu audit ("now" = after this round):
+
+| menu | was | now | still differs |
+| --- | --- | --- | --- |
+| game over: Link's spin | r149: poses from the module's run; the step-13 OBJ not drawn | the step-13 OBJ (char 0x5A, 16 x 16, at Link + 7 / + 16, the level's flags) on calls 125..128 (4 frames, not 3), under Link | Link's "hidden" state (+0x1700 = 0x0C) not tested |
+| game over: what is drawn | the room's actors, drops, carried / thrown objects, the chest receipt and the bed's blanket stayed, and Death148's sprites-only pass drew them again over the red | Link alone (and the module's letters / fairy / step-13 OBJ): the main loop clears the OAM buffer each frame and module 0x12 runs only LinkOam | the runtime's online peers stay drawn (not cartridge OBJ) |
+| game over: saving box | r149 "opens two frames after the choice (the port's box prints it)" | checked against module 0x12 run with A on the menu: first letters, fully printed, chime 0x46, continue: the same calls (334 / 336 / 350 / 370 for a choice at 330) -- no change needed | none found |
+| shops / dungeon rooms: the screen | Link centred (y + 12 at row 80, x + 8 at column 120) every frame, clamped to the whole quadrant (the last 16 rows and the outer 8 columns shown); an entrance's first screen centred (a shop at y 352, the clerk 16 rows above the screen) | the entrance's (or starting point's) record scroll / triggers / bounds; the camera moves only past a trigger (y + 12 at row 87..89, x + 8 at 119..121 for most entrances), stops at the cartridge's bounds (a quadrant: top .. top + 0x50, x fixed at left + 8; full: 0 .. 0x150 / 8 .. 0x108); the shop shows the clerk at row 0 | the cartridge's own transitions' trigger resets (0x080722F0) are not ported (a new room / quadrant starts with Link just inside the common triggers); Link's z not subtracted |
+| hookshot at a wall | sound only (r149), the spark not drawn | ancilla 6: stage 0 on the turn's frame, stages 1..4 two frames each (Wall110's shared draw), at the hook + the direction's offsets | drawn over the sprites under the HUD (as Wall110) |
+| Ganon's room darkness | curve(raw * (16 - EVY) / 16) | curve(raw) - floor(curve(raw) * EVY / 16) per 5-bit channel (the LCD's brightness decrease on palette RAM's curved colours) | the 0xB3 rooms' mask EVA add still before the curve |
+
+START routing and the default brightness are unchanged (open user questions).
+
+- [x] 150.1 **The "flaky" zelda_alttp_extract_test: no order dependence -- r149's full run raced r149's own test edit.**
+  Every test runs in its own process (`runtests.sh`: one `run_lua_check.py` each), and the extract test keeps its cache in
+  memory: nothing is shared between tests. The timestamps: r149's extract log was written during the full run (between
+  the drops test at 14:14:35 and the front test at 14:15:00), while `tests/zelda_alttp_extract_test.lua` was saved at
+  14:15:49 -- the edit that added line 340 (`Death149.disabled = true`: the continue checks without the new game over
+  menu). The test without that line (`lua150/extract_nodis.lua`) fails exactly the r149 way: 2 failures, "continue: at
+  starting point 3" and "continue with Zelda following: in the prison" (`out/ex_nodis.log`; the all-tests summary shows
+  only the last two lines, hence one FAIL there). The current test alone: 8 runs, 275 checks, 0 failures each
+  (`out/ex_l1..8.log`). No code change; the two clean full runs are below.
+- [x] 150.2 **Fix: the hookshot's wall-hit spark (new `Spark150.lua`, EXTRA `spark150`).** The turn (0x0811CE8C) adds
+  ancilla 6 through 0x080AC1E0 (`movs r1, #6` 0x080AC1F6): stage +0xE29 = 0, timer +0x1832 = `movs r1, #1` (0x080AC21C),
+  spot = the hook's + the u16 tables at the literals of 0x080AC238 (y) / 0x080AC256 (x) by +0xE3D. Its handler (table
+  0x081717C4 entry 5 = 0x0811BEB1) counts the timer down, steps the stage when it turns negative, ends at `cmp r0, #5`
+  (0x0811BEE6) and draws through 0x0811C17C (Wall110's routine: stage * 4 entries of its char / flags / y / x tables).
+  The executor runs slots 9..0 (0x080C172C) and the allocator gives the highest free slot of 4..0, so the spark runs on
+  the frame it is added. **Found**: not drawn (r149 OURS). **Played** (ck_r106_in00c, aid curItem 3, A facing left into
+  the wall, `out/h150l.log`, `out/h150m.log`): the turn at frame 28 with 0x71, the spark at 269,160: stage 0 on 28, 1 on
+  29-30, 2 on 31-32, 3 on 33-34, 4 on 35-36, gone at 37 (`shots/h150l_spark_sheet.png`: frames 28 / 29 / 31 / 33 / 35).
+- [x] 150.3 **Fix: the death spin's step-13 OBJ (new `Spin150.lua`, EXTRA `spin150`).** 0x080AF310 with the step +0x1796
+  `cmp r0, #0xd` (0x080AF364) and +0x1700 not `cmp r0, #0xc` puts slot `movs r0, #0x74` through 0x080C6368: y = link y -
+  (BG2VOFS - `subs #0x10`), x = link x - (BG2HOFS - `subs #7`), char `movs r0, #0x5a`, flags the table at the literal of
+  0x080AF3AE [+0xA10] | `movs r3, #2`, 16 x 16. Run at import (module 0x12 to state 5, OAM cleared each call): calls
+  125..128 (4 frames; r149 said 3), offsets 7 / 16, a 16 x 16 square -- checked against the immediates. **Now**: drawn
+  under Link on those calls. **Played**: harness (`out/go150h.log`, `shots/go150h_c126_zoom.png` the sparkle under the
+  lying Link, `shots/go150h_c150_zoom.png` gone); real app (`real/shots/r150_go_glint2.png`).
+- [x] 150.4 **Checked (no change): the saving box.** Module 0x12 in FrontRun with A on the menu's 12th call
+  (`lua150/go150.lua`, `out/go150_save0b.txt`; +0x165E = 2: with the story byte 0 Death_Func15 neither saves nor leaves,
+  `lua150/go150t.lua`): the message state +0x1ACC 0 / 2 / 3 on calls 331-333, the read position 2 / 16 / 42 on 334-336
+  (letter sounds on 335 / 336), the wait countdown 15 on 336, the chime 0x46 on 350, +0x9EC past 0x28 and module 5 on
+  370. The port's box (`lua150/sv150.lua`): window open 331-333, letters 335 / 336, printed 336, chime 350, continue 370
+  -- the same calls; r149's "two frames" line described the cartridge. The r150 test repeats the comparison.
+- [x] 150.5 **Fix: only Link's OBJ during the game over (new `Go150.lua`, EXTRA `go150`).** The main loop's normal path
+  (0x08068310..) calls 0x080692D4 (`bl` 0x0806837E: the OAM buffer 0x03002780 refilled with the hidden entry) before the
+  task; module 0x12 (0x080B1728) runs its state and then LinkOam (`bl` 0x080A3EE0 at 0x080B1744) only: 330 frames in
+  FrontRun (`lua150/anc150.lua`) reach LinkOam 318 times and never Sprite_Main (0x080C1B40) or Ancilla_Main (0x080C171C /
+  0x080C172C). **Found**: the port drew the actors, drops, carried / thrown objects, the chest receipt and the bed's
+  blanket (ancilla slot 0, Bed142) through the game over, and Death148's sprites-only pass put them over the red.
+  **Now**: none of them while a game over runs (not the fairy's revival). **Played**: harness (ck_r104_r137_shop87_in679,
+  aid: health 0 and the game over started as a hit does, `out/go150s.log`, `shots/go150s_sheet.png`: the clerk / wares /
+  prices before, gone on call 2, the red with Link alone); real app (a new file, the opening, Link out of bed, the same aid
+  in the house: `real/shots/r150_go_red_new_vs_old.png` -- the red with Go150 and, one frame later with it off, the
+  bedspread over the red as before; `real/shots/r150_house_go_sheet.png`).
+- [x] 150.6 **Fix: the dungeon camera (new `Cam150.lua`, EXTRA `cam150`).** Found by its 9-bit mask (`py150_scan2.py`):
+  0x0806CAC8.. computes y12 = ((link y - z) & `0x1FF`) + `#0xc`, then a step per pixel of Link's speed: up while +0xB8C >=
+  y12, down while y12 >= +0xB8E (`adds r2, #4`), toward the bound +0xB74[quadrant_fullsize_y / 2] / +0xB78[..] (the
+  literal of 0x0806CBB0; equal: no step, past it: set to it), each step moving +0xB8C with it and +0xB8E = +0xB8C +
+  `#2` (0x0806CC4C); x the same (x8 = (link x & 0x1FF) + 8, +0xB90 / +0xB92, the bounds +0xB7C / +0xB80). The entrance
+  loader (0x08078AC8) sets the scroll (+0x14 / +0x12), the triggers (+0x1A plus `#0x20` / `#0x30` for a `cmp` chain and
+  0x5C..0x5E / 0x63 / 0x71 / `#0x40` for 0x59 / `- 0x10` at scroll 0x2000; +0x1C) and the bound words (+2..+0x10); the
+  starting-point loader (0x08078F7A) the same without the trigger adjustment, and the opening's scroll (story byte 0) from
+  the literal of 0x08078FDC. All 137 entrance records (`py150_bounds.py`): a quadrant scrolls top .. top + 0x50, a full
+  room 0 .. 0x150; x held at the quadrant's left + 8 / 8 .. 0x108 (Link's house: its top at 0x130); the triggers sit at
+  y12 row 87 (91 records) / 103 (31) and x8 column 119 (all). **Found**: the port centred Link every frame and clamped to
+  the whole quadrant: 16 more rows at the bottom and 8 columns at each side, Link 8 rows higher, an entrance's first screen
+  centred (the Dark World shield shop: camera 352 instead of the record's 336, the clerk 16 rows above the screen; the
+  house's opening at 270 instead of 328, its top bound 256 instead of 304). **Now**: the records' first screen and
+  bounds, the trigger-driven follow; a new room / quadrant / a jump of more than 24 px starts the state with Link just
+  inside the common triggers and the records' rule for its area. **Played**: harness (ck_r104_r137_shop87_in679 by real
+  presses, `out/cam150b.log`: out of the door and back in: camera 8,336 (old rule 8,352), triggers 439 / 127 from the
+  record, held while Link walks up to the counter at 430 (y12 442 never reaches 439); `shots/cam150a_in_top_zoom.png`:
+  the clerk at row 0); walks in Hera (`out/cw_hera.log`, `out/cw_hera2.log`: x stops at 8 where the old rule went to 0,
+  Link's y12 at row 88), Mire / Turtle Rock / Ice / Ganon's Tower (`out/cw_*.log`: the stairs' hold, room changes, no
+  error); real app (`out/real150.log`): the opening's camera 264,328 with trigger 432 from entrance 0's record.
+- [x] 150.7 **Fix: Ganon's room's BLDY on the curved colours with the 5-bit steps (new `Ganon150.lua`, EXTRA `ganon150`).**
+  Palette RAM holds curved colours (Bright146 / Order147); the LCD's brightness decrease on Dark134's two target maps is
+  I - ((I * EVY) >> 4) per 5-bit channel. **Found**: the port multiplied raw colours by (16 - EVY) / 16 and curved the
+  result. **Now**: a target map is drawn through a shader that curves each channel with Bright146's lookup, subtracts
+  the floored decrease and marks the pixel as curved (alpha 0.5, Order147's mark); without a curve or off the capture
+  canvas only the 5-bit step. **Checked** (ck_r106_in00c, aid: BLDY level 8 for the shot, `out/gan150b.log`, NORMAL): a
+  floor pixel lit (181,140,74) = 5-bit 22 / 17 / 9; now (90,74,41) = 11 / 9 / 5 (22 - 11, 17 - 8, 9 - 4); old rule
+  (107,66,49) = curve(raw / 2) (`shots/gan150a_sheet.png` on / off).
+- [x] 150.8 **Sweep (castle sewers, sanctuary, Eastern, Desert, Hera, Kakariko; `sweep150.sh`, `out/sw150_*.log`):**
+
+| area | checkpoint | seen | findings |
+| --- | --- | --- | --- |
+| castle sewers room 0x02 | ck_r133_sewer02 | walk up / left / right / down | camera at the quadrant top 256 (old 256..261), y12 row 88; no error |
+| sanctuary room 0x12 | ck_r38_sanct | walk | no error |
+| Eastern Palace entrance 0xC9, room 0xB9 | ck_r52_ep_in, ck_r52_ep_b9in | walk | camera bottom 336 (old 352); no error (B9: the checkpoint's own r52 leg check fails, not the walk) |
+| Desert Palace entrance 0x84, room 0x73 | ck_r39_dp_in, ck_r40_dp_key | walk | bottom 336 (old 352), y12 row 88; no error |
+| Tower of Hera 0x77 | ck_r40_hera_in, ck_r140_hera77_switched | walk | x stops at 8 (old 0); no error |
+| Kakariko (area 0x18), shop room 0x11F | ck_r106_kak1, ck_r126_kakshop | walk | the shop's x held at 264 (old 264..272), bottom 336; no error |
+
+  Beyond the camera (150.6) no other difference was proven from cartridge code in these areas.
+- [ ] 150.9 **Not done**: the transitions' / stairs' own trigger resets (0x080722F0 and the stair code) and Link's z in
+  y12; the 0xB3 rooms' mask EVA add before the curve; Link's hidden state for the step-13 OBJ.
+
+Aids: curItem 3 for the hookshot; health 0 + g.gameOver (as a hit sets it) for the game overs (harness and real app);
+BLDY level 8 set for Ganon's room's shot; FrontRun scratch runs use made-up machines (+0x165E = 2 for the saving run).
+Every other key a real press / tap.
+
+Tests: new `zelda_alttp_r150_test` (73 checks: EXTRA order, install guards, no number tables, cacheVersion >= 135,
+refusals on an empty ROM; made-up: Cam150's trigger / bound steps and bounds rule, Spark150's stages, Ganon150's channel
+math, Spin150's flags, Go150's switch; with the ROM: the imports, Spark150's stages within the shared draw, Spin150's
+calls inside the spin, the entrance records' common span, a shop entrance's first screen = its record and the first scroll
+at the trigger, the opening's scroll and the house's top bound, the starting point's record, and module 0x12 run with A on
+the menu: the port's saving box letters / printed / continue on the cartridge's calls). ROM scan (`py123/romscan.py`,
+`out/romscan150.txt`): no strings, incidental small-value windows. All 160 zelda_alttp / zelda_input / zelda_widescreen
+tests (159 + r150) run twice in a row (`out/alltests150b.txt`, `out/alltests150c.txt`, `sumtests.sh`): both runs every exit code 0 AND no test log with a FAIL line or a non-zero failure count (zelda_alttp_extract 275 / 0 in both,
+r150 73 / 0).
+
+    python tools/run_lua_check.py tests/zelda_alttp_r150_test.lua
+
+## Zoom fix (after round 150)
+
+User report: zoomed out in some rooms (the castle) Link was not kept centred, zoomed in he could leave the view.
+- Cause: Zoom.lua's viewOrigin centred every zoomed view on the cartridge's 240 x 160 camera. That camera does not centre Link (Cam150: x held at a quadrant's left + 8, y moved only past the triggers, the entrance's record scroll; outdoors the area's edges), so zoomed out Link sat off centre by the cartridge's own offset and zoomed in (a smaller view around the window's centre) he walked out of it (e.g. entrance 36 / room 0xE0, entrance 3 / room 0x60, the Eastern Palace entrance: Link off view at levels +1 / +2).
+- Fix: src/zelda/alttp/ZoomFix151.lua (ExtractA27 EXTRA "zf151", install guard, no ROM reads, extract returns nil: import output and cache unchanged). Only when the zoom level is not 0: per axis the view is centred on Link (x + 8, y + 12); zoomed in it stays inside the cartridge window; zoomed out inside the region the zoom draws (indoors the room's 512 px map plus the connected rooms in Link's row / column, outdoors the 8 x 8 world, a special area its own rectangle), a region shorter than the view centred. The offset from the cartridge camera eases after jumps (room / quadrant changes); Link is always kept 12 px inside the view. Level 0 (the cartridge picture, also the widescreen field at level 0) is untouched. Overlay111's onView uses the zoomed view's own spot.
+- Checked by real presses from checkpoints (scratch zoomfix1/alttp, before = ZFOFF=1): castle rooms 0x61 / 0x60 (door crossing 0x61 -> 0x60), Agahnim's Tower entrance room 0xE0, Eastern Palace entrance 0xC9, Kakariko shop 0x11F, outdoors (Link's house area) at levels 0 / -1 / -2 / +1 / +2 (window scale 3): Link on view every frame, centred where the room allows.
+- Test: tests/zelda_alttp_zoomfix151_test.lua (both games, hand-made rooms).

@@ -282,7 +282,8 @@ local function firstHl(seq, from)
 end
 
 local function billsPC148(x)
-  if x.version ~= "gold" and x.version ~= "silver" and x.version ~= "crystal" then return nil end
+  -- r149: Prism's Bill's PC is read through a label map (src/import/Gen2Parity149.lua)
+  if x.version ~= "gold" and x.version ~= "silver" and x.version ~= "crystal" and not x.prismPC149 then return nil end
   local out = { strings = {} }
   -- the top menu
   local mh = sym(x, "_BillsPC.MenuHeader")
@@ -435,7 +436,9 @@ local function billsPC148(x)
     local src, dst, len
     for _, o in ipairs(H.decode(x, ig.bank, ig.address, 30)) do
       if o.op == 0x21 then src = o.w elseif o.op == 0x11 then dst = o.w elseif o.op == 0x01 then len = o.w
-      elseif o.op == 0xCD and o.w == cpb.address and src and dst and len and dst >= 0x9000 and dst < 0x9800 then
+      -- (r149: Prism's CopyBytes is `rst $30`)
+      elseif ((o.op == 0xCD and o.w == cpb.address) or (o.op == 0xF7 and cpb.address == 0x30))
+             and src and dst and len and dst >= 0x9000 and dst < 0x9800 then
         local tiles = {}
         for k = 0, math.floor(len / 16) - 1 do
           local one = {}

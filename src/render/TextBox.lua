@@ -216,6 +216,9 @@ TextBox.TOKENS = {
       if value ~= nil then return value end
       return game.stringBuffer
     end
+    -- r155: Prism's <MINB> ($5B) is the mon's or item's name buffer; the
+    -- writers that know it set game.monOrItemName, else the shared buffer
+    if arg == "wMonOrItemNameBuffer" then return game.monOrItemName or game.stringBuffer end
     if arg == "wBoxNumString" then return game.boxNumString end
     -- SendNewMonToBox / _SentToBoxText reads the deposited nick here
     if arg == "wBoxMonNicks" then return game.boxMonNicks end

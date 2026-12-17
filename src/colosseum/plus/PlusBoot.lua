@@ -1,0 +1,259 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ BOOT: the one seam in the runtime.
+--
+-- ColosseumRuntime.boot calls M.preBoot(host) ("-- plus" line) BEFORE the
+-- field opens. With no launch request from the COLOSSEUM+ button it returns
+-- at once and changes nothing (vanilla Colosseum). With one it:
+--   1. points the port's save files at the chosen slot (PlusSave.activate);
+--      a NEW GAME slot is empty, so the field starts a new game exactly as the
+--      vanilla NEW GAME does; CONTINUE finds that slot's files;
+--   2. opens the + state (flags / vars / quests) and the content (validated;
+--      hot-reloaded in development);
+--   3. wraps the host's update / draw / input for the + layer (PlusField and
+--      the room editor) and its quit (save, then vanilla paths back).
+
+local Mode = require("src.colosseum.plus.PlusMode")
+local Save = require("src.colosseum.plus.PlusSave")
+local Content = require("src.colosseum.plus.PlusContent")
+local Script = require("src.colosseum.plus.PlusScript")
+
+local M = {}
+M.stats = { boots = 0 }
+M.active = nil -- the running session (tests / harnesses read it)
+
+local S = {}
+S.__index = S
+M.Session = S
+
+function S:toast(text, secs)
+  self.toastText, self.toastT = tostring(text), secs or 3
+  pcall(function() require("src.core.Logger").info("colosseum+ %s", tostring(text)) end)
+end
+
+-- req = { slot, newGame }; opts = { fs, contentOpts } (tests)
+function M.newSession(host, req, opts)
+  opts = opts or {}
+  local self = setmetatable({ host = host, slot = req.slot, newGame = req.newGame, time = 0 }, S)
+  local dir = Mode.slotDir(req.slot)
+  if req.newGame and not opts.keepFiles then Mode.clearSlot(req.slot) end
+  self.store = Save.open(Mode.statePath(req.slot), opts.io)
+  if req.newGame then self.store.doc.start = req.start or "normal"; self.store.dirty = true end
+  self.editorOn = Mode.editorEnabled()
+  local copts = opts.contentOpts or {}
+  if self.editorOn and copts.devDir == nil then copts.devDir = Mode.DEV_DIR .. "/overlays" end
+  self.watcher = Content.watcher(copts, function() if self.field then self.field.dirty = true end; self:toast("COLOSSEUM+ data reloaded", 2) end)
+  local c = self.watcher.content
+  if #c.errors > 0 then self:toast(("COLOSSEUM+ data: %d error(s): %s"):format(#c.errors, c.errors[1]), 8) end
+  self.field = require("src.colosseum.plus.PlusField").new(self)
+  self.runner = Script.newRunner(c, self.store, self.field:hostApi())
+  if self.editorOn then self.editor = require("src.colosseum.plus.PlusEditor").new(self) end
+  -- round 2: the P*DA's JOURNAL entry, the + save rules, the NEW GAME start option
+  pcall(function() require("src.colosseum.plus.PlusJournal").installRows() end)
+  self.startOpt = req.start
+  -- round 8 (user feedback): the game's title / top menu first, a "+" beside the logo (plus/PlusFront)
+  do local okF, PF = pcall(require, "src.colosseum.plus.PlusFront"); if okF then self.front = PF.wants(req); pcall(PF.install, self) end end
+  self.saveRules = require("src.colosseum.plus.PlusSaveRules").new(self)
+  -- round 3: + mails on the P*DA, quest markers on the world map, where the + people are
+  pcall(function() require("src.colosseum.plus.PlusMail").install() end)
+  pcall(function() require("src.colosseum.plus.PlusMap").install() end)
+  -- round 8: badge obedience in battle (D-G4; does nothing outside a live + session)
+  pcall(function() require("src.colosseum.plus.PlusObey").install() end)
+  -- round 8 (user feedback): field moves from the POKeMON menu (hm/HmPartyMenu; nothing outside a + run)
+  pcall(function() require("src.colosseum.plus.hm.HmPartyMenu").install() end)
+  -- round 8 (user feedback): HM01..HM08 as items in the bag's TMs pocket (hm/HmItems)
+  pcall(function() require("src.colosseum.plus.hm.HmItems").install() end)
+  pcall(function() require("src.colosseum.plus.items.PlusItems").install(self) end) -- items: + rows (LINK CORD, rods), REPELs / flutes / ESCAPE ROPE, fishing, + evolutions, placement (plus/items)
+  pcall(function() require("src.colosseum.plus.weather.Weather").install(self) end) -- weather: wind-blown sand, dust bunnies, area sandstorms (plus/weather)
+  pcall(function() require("src.colosseum.plus.desert.DesertStorm").install(self) end) -- desert: the deep desert's storm wall, the DUST GOGGLES (plus/desert)
+  pcall(function() require("src.colosseum.plus.ice.IceRegion").install(self) end) -- ice: THE NORTHREACH - the road north from Agate, snow, ice, blizzards, aurora (plus/ice)
+  pcall(function() require("src.colosseum.plus.lights.NightLights").install(self) end) -- lights1: windows, lamps, lanterns, fires, neon, screens give light at night (plus/lights)
+  if req.newGame then
+    local okT, line = pcall(function() return Content.text(c, "plus", "first_notice", "en") end)
+    if okT and type(line) == "string" then self.firstNotice = line end
+  end
+  -- last: from here on the port's save files are this slot's
+  if not opts.noRedirect then Save.activate(dir) end
+  return self
+end
+
+function S:update(dt)
+  self.time = self.time + dt
+  self.store.doc.time = (self.store.doc.time or 0) + dt
+  if self.editorOn and not (self.editor and self.editor.active) then
+    local ok, changed = pcall(self.watcher.poll, self.watcher, dt)
+    if ok and changed then self.runner.content = self.watcher.content end
+  end
+  if self.editor and self.editor.active then
+    self.editor:update(dt)
+    self.field.editing = true -- the overlays follow the edits; triggers / doors / scripts wait
+    self.field:update(dt)
+    return
+  end
+  self.field.editing = false
+  local f = self.field:field()
+  if f then
+    pcall(require("src.colosseum.plus.PlusJournal").attach, self, f)
+    if self.startOpt and not self.startDone then
+      local okS, errS = pcall(require("src.colosseum.plus.PlusStart").apply, self, f, self.startOpt)
+      if not okS then self.startDone = true; self:toast("COLOSSEUM+ start: " .. tostring(errS), 8) end
+    end
+  end
+  self.runner:update(dt)
+  self.field:update(dt)
+  -- round 4: the open-road test patch (a + room with `road =`: road/RoadPatch swaps terrain, collision, sky, the bike)
+  do local okR, eR = pcall(require("src.colosseum.plus.road.RoadPatch").tick, self, f, dt); if not okR then self.roadError = tostring(eR) end end
+  -- round 7: original-geometry rooms (`ground =`, hm/HmGround: gym halls, the HM test canyon / cave)
+  do local okG, eG = pcall(require("src.colosseum.plus.hm.HmGround").tick, self, f, dt); if not okG then self.groundError = tostring(eG) end end
+  do local okD, eD = pcall(require("src.colosseum.plus.daycare.DayCarePlus").tick, self, f, dt); if not okD then self.daycareError = tostring(eD) end end -- dex2: the Agate Day-Care (steps, eggs, hatch, yard)
+  pcall(require("src.colosseum.plus.items.PlusItems").tick, self, f, dt) -- items: late wraps (gifts, marts, finds, steps)
+  -- round 9: the + moves' rows in this field's battle data (ROCK CLIMB / DEFOG, 16.6; + runs only)
+  if f and not (f._battle18 and f._battle18.battle and f._battle18.battle.moves and f._battle18.battle.moves._plusMoves) then
+    pcall(require("src.colosseum.plus.PlusMoves").install, f, self.watcher.content)
+  end
+  -- round 3: + mails arrive at rest; the NEW GAME's notice once the field is up
+  if f and self.field:idle(f) then
+    pcall(require("src.colosseum.plus.PlusMail").update, self, f, dt)
+    if self.firstNotice and not (f.events and f.events.phase) then self:toast(self.firstNotice, 8); self.firstNotice = nil end
+  end
+  self.saveRules:update(dt, f)
+  if self.toastT then self.toastT = self.toastT - dt; if self.toastT <= 0 then self.toastT, self.toastText = nil, nil end end
+end
+
+function S:draw()
+  self.field:draw()
+  do
+    local f = self.field:field()
+    if f then pcall(require("src.colosseum.plus.PlusJournal").draw, self, f, f:layout()) end
+  end
+  do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; local f = self.field:field(); if RP and RP.state and f and RP.state.f == f then pcall(RP.drawHud, RP.state, f) end end -- round 4
+  do local RG = package.loaded["src.colosseum.plus.road.RoadGate"]; if RG and RG.handoff then pcall(RG.draw, self.field:field()) end end -- round 6: road -> town dissolve
+  do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene then pcall(DC.draw, self) end end -- dex2: the hatch scene
+  if self.editor then self.editor:draw() end
+  if self.toastText then
+    local g = love.graphics
+    local w, h = g.getDimensions()
+    local f = g.getFont()
+    local tw = math.min(w - 40, f:getWidth(self.toastText) + 24)
+    g.setColor(0, 0, 0, 0.75)
+    g.rectangle("fill", (w - tw) / 2, h - 90, tw, f:getHeight() * 2 + 12, 6, 6)
+    g.setColor(1, 0.85, 0.4, 1)
+    g.printf(self.toastText, (w - tw) / 2 + 12, h - 84, tw - 24, "center")
+    g.setColor(1, 1, 1, 1)
+  end
+end
+
+-- input: true = taken by the + layer
+function S:keypressed(key)
+  do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene and DC.keypressed(key) then return true end end -- dex2: the hatch scene takes the keys
+  if self.editor and self.editor:keypressed(key) then return true end
+  return self.field:keypressed(key)
+end
+function S:gamepadpressed(b)
+  do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene and DC.gamepadpressed(b) then return true end end -- dex2
+  if self.editor and self.editor:gamepadpressed(b) then return true end
+  return self.field:gamepadpressed(b)
+end
+function S:touchpressed(id, x, y)
+  if self.editor and self.editor:touchpressed(id, x, y) then return true end
+  return self.field:touchpressed(x, y)
+end
+
+function S:quit()
+  pcall(function() self.saveRules:quit() end)
+  Save.deactivate()
+  if M.active == self then M.active = nil end
+end
+
+-- ---- the seam ------------------------------------------------------------------------
+function M.preBoot(host)
+  local req = Mode.take()
+  if not req then return nil end
+  M.stats.boots = M.stats.boots + 1
+  local okS, session = pcall(M.newSession, host, req)
+  if not okS then
+    -- never fall back to a vanilla boot (it would write the vanilla save): the
+    -- runtime shows this on its error screen instead of opening the field
+    Save.deactivate()
+    local why = tostring(session)
+    if host.extra then host.extra.module = { isReady = function() return true end,
+      newGame = function() error("COLOSSEUM+ could not start: " .. why, 0) end } end
+    return nil
+  end
+  M.active = session
+  host.plus = session
+  local function wrap(name, fn)
+    local orig = host[name]
+    host[name] = function(h, ...) return fn(orig, h, ...) end
+  end
+  wrap("update", function(orig, h, dt)
+    if h.plus and h.plus.editor and h.plus.editor.active then
+      pcall(h.plus.update, h.plus, dt)
+      -- the field still animates but does not move the player
+      return orig(h, dt)
+    end
+    local r = orig(h, dt)
+    if h.plus and not h.error then
+      local ok, err = pcall(h.plus.update, h.plus, dt)
+      if not ok then h.plus:toast("COLOSSEUM+ error: " .. tostring(err), 8) end
+    end
+    return r
+  end)
+  wrap("draw", function(orig, h)
+    local r = orig(h)
+    if h.plus and not h.error then pcall(h.plus.draw, h.plus) end
+    return r
+  end)
+  wrap("keypressed", function(orig, h, key, ...)
+    if h.plus and not h.error then
+      local ok, used = pcall(h.plus.keypressed, h.plus, key)
+      if ok and used then return end
+    end
+    return orig(h, key, ...)
+  end)
+  wrap("gamepadpressed", function(orig, h, j, b, ...)
+    if h.plus and not h.error then
+      local ok, used = pcall(h.plus.gamepadpressed, h.plus, b)
+      if ok and used then return end
+    end
+    return orig(h, j, b, ...)
+  end)
+  wrap("touchpressed", function(orig, h, id, x, y, ...)
+    if h.plus and not h.error then
+      local ok, used = pcall(h.plus.touchpressed, h.plus, id, x, y)
+      if ok and used then return end
+    end
+    return orig(h, id, x, y, ...)
+  end)
+  for _, name in ipairs({ "touchmoved", "touchreleased", "wheelmoved", "keyreleased" }) do
+    wrap(name, function(orig, h, ...)
+      local ed = h.plus and h.plus.editor
+      if ed and ed.active and ed[name] then
+        local ok, used = pcall(ed[name], ed, ...)
+        if ok and used then return end
+      end
+      return orig(h, ...)
+    end)
+  end
+  wrap("quit", function(orig, h, ...)
+    local plus = h.plus
+    if plus and not h.quitting then
+      -- the field's own quit saves (and flushes the queued writer) while the
+      -- slot paths are still on; then the vanilla paths come back. (round 2: the
+      -- session is held in a local - the field's quit can come back here)
+      h.plus = nil
+      local g = h.game
+      h.game = nil
+      if g and g.quit then pcall(g.quit, g) end
+      pcall(plus.quit, plus)
+    end
+    return orig(h, ...)
+  end)
+  return session
+end
+
+return M

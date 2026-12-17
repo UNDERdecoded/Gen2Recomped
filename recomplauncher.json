@@ -1,0 +1,571 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Gen2Recomped",
+  "repo": "UNDERdecoded/Gen2Recomped",
+  "inputs": [
+    {
+      "id": "red",
+      "label": "Your Pokémon Red ROM (.gb)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blue",
+      "label": "Your Pokémon Blue ROM (.gb)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yellow",
+      "label": "Your Pokémon Yellow ROM (.gb/.gbc)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gold",
+      "label": "Your Pokémon Gold ROM (.gbc)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "silver",
+      "label": "Your Pokémon Silver ROM (.gbc)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crystal",
+      "label": "Your Pokémon Crystal ROM (.gbc)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "firered",
+      "label": "Your Pokémon FireRed ROM (.gba)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gba"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "emerald",
+      "label": "Your Pokémon Emerald ROM (.gba)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gba"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "platinum",
+      "label": "Your Pokémon Platinum ROM (.nds)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "nds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heartgold",
+      "label": "Your Pokémon HeartGold ROM (.nds), USA",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "nds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "soulsilver",
+      "label": "Your Pokémon SoulSilver ROM (.nds), USA",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "nds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "black",
+      "label": "Your Pokémon Black ROM (.nds)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "nds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "white",
+      "label": "Your Pokémon White ROM (.nds)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "nds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alttp",
+      "label": "Your A Link to the Past & Four Swords ROM (.gba), USA",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gba"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "minishcap",
+      "label": "Your The Minish Cap ROM (.gba), USA",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gba"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "colosseum",
+      "label": "Your Pokémon Colosseum disc image (.iso, .gcm or .ciso), USA",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso",
+            "gcm",
+            "ciso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prism",
+      "label": "Your Pokémon Prism ROM (.gbc)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polishedcrystal",
+      "label": "Your Pokémon Polished Crystal ROM (.gbc)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gb",
+            "gbc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "renegadeplatinum",
+      "label": "Your Pokémon Renegade Platinum ROM (.nds), patched from Platinum USA",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "nds"
+          ]
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "Gen2Recomped.exe",
+      "Gen2Recomped.app",
+      "Gen2Recomped-x86_64.AppImage",
+      "Gen2Recomped-linux-arm64.AppImage"
+    ]
+  },
+  "games": [
+    {
+      "id": "red",
+      "name": "Pokémon Red",
+      "args": [
+        "--play=red",
+        "--rom={input:red}"
+      ],
+      "inputs": [
+        "red"
+      ]
+    },
+    {
+      "id": "blue",
+      "name": "Pokémon Blue",
+      "args": [
+        "--play=blue",
+        "--rom={input:blue}"
+      ],
+      "inputs": [
+        "blue"
+      ]
+    },
+    {
+      "id": "yellow",
+      "name": "Pokémon Yellow",
+      "args": [
+        "--play=yellow",
+        "--rom={input:yellow}"
+      ],
+      "inputs": [
+        "yellow"
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "Pokémon Gold",
+      "args": [
+        "--play=gold",
+        "--rom={input:gold}"
+      ],
+      "inputs": [
+        "gold"
+      ]
+    },
+    {
+      "id": "silver",
+      "name": "Pokémon Silver",
+      "args": [
+        "--play=silver",
+        "--rom={input:silver}"
+      ],
+      "inputs": [
+        "silver"
+      ]
+    },
+    {
+      "id": "crystal",
+      "name": "Pokémon Crystal",
+      "args": [
+        "--play=crystal",
+        "--rom={input:crystal}"
+      ],
+      "inputs": [
+        "crystal"
+      ]
+    },
+    {
+      "id": "firered",
+      "name": "Pokémon FireRed",
+      "args": [
+        "--play=firered",
+        "--rom={input:firered}"
+      ],
+      "inputs": [
+        "firered"
+      ]
+    },
+    {
+      "id": "emerald",
+      "name": "Pokémon Emerald",
+      "args": [
+        "--play=emerald",
+        "--rom={input:emerald}"
+      ],
+      "inputs": [
+        "emerald"
+      ]
+    },
+    {
+      "id": "platinum",
+      "name": "Pokémon Platinum",
+      "args": [
+        "--play=platinum",
+        "--rom={input:platinum}"
+      ],
+      "inputs": [
+        "platinum"
+      ]
+    },
+    {
+      "id": "heartgold",
+      "name": "Pokémon HeartGold",
+      "args": [
+        "--play=heartgold",
+        "--rom={input:heartgold}"
+      ],
+      "inputs": [
+        "heartgold"
+      ]
+    },
+    {
+      "id": "soulsilver",
+      "name": "Pokémon SoulSilver",
+      "args": [
+        "--play=soulsilver",
+        "--rom={input:soulsilver}"
+      ],
+      "inputs": [
+        "soulsilver"
+      ]
+    },
+    {
+      "id": "black",
+      "name": "Pokémon Black",
+      "args": [
+        "--play=black",
+        "--rom={input:black}"
+      ],
+      "inputs": [
+        "black"
+      ]
+    },
+    {
+      "id": "white",
+      "name": "Pokémon White",
+      "args": [
+        "--play=white",
+        "--rom={input:white}"
+      ],
+      "inputs": [
+        "white"
+      ]
+    },
+    {
+      "id": "alttp",
+      "name": "The Legend of Zelda: A Link to the Past & Four Swords",
+      "args": [
+        "--play=alttp",
+        "--rom={input:alttp}"
+      ],
+      "inputs": [
+        "alttp"
+      ]
+    },
+    {
+      "id": "minishcap",
+      "name": "The Legend of Zelda: The Minish Cap",
+      "args": [
+        "--play=minishcap",
+        "--rom={input:minishcap}"
+      ],
+      "inputs": [
+        "minishcap"
+      ]
+    },
+    {
+      "id": "colosseum",
+      "name": "Pokémon Colosseum",
+      "args": [
+        "--play=colosseum",
+        "--rom={input:colosseum}"
+      ],
+      "inputs": [
+        "colosseum"
+      ]
+    },
+    {
+      "id": "prism",
+      "name": "Pokémon Prism",
+      "args": [
+        "--play=prism",
+        "--rom={input:prism}"
+      ],
+      "inputs": [
+        "prism"
+      ]
+    },
+    {
+      "id": "polishedcrystal",
+      "name": "Pokémon Polished Crystal",
+      "args": [
+        "--play=polishedcrystal",
+        "--rom={input:polishedcrystal}"
+      ],
+      "inputs": [
+        "polishedcrystal"
+      ]
+    },
+    {
+      "id": "renegadeplatinum",
+      "name": "Pokémon Renegade Platinum",
+      "args": [
+        "--play=renegadeplatinum",
+        "--rom={input:renegadeplatinum}"
+      ],
+      "inputs": [
+        "renegadeplatinum"
+      ]
+    }
+  ],
+  "saves": [
+    "{appdata}/Gen2Recomp/saves",
+    "{appdata}/Gen2Recomp/save*.lua",
+    "{appdata}/Gen2Recomp/options.lua",
+    "{appdata}/Gen2Recomp/pokewalker.lua"
+  ],
+  "folders": {
+    "saves": [
+      {
+        "path": "{install}/saves",
+        "if": "{install}/portable.txt"
+      },
+      {
+        "path": "{appdata}/Gen2Recomp/saves"
+      }
+    ],
+    "mods": [
+      {
+        "path": "{install}/mods",
+        "if": "{install}/portable.txt"
+      },
+      {
+        "path": "{appdata}/Gen2Recomp/mods"
+      }
+    ],
+    "data": [
+      {
+        "path": "{appdata}/Gen2Recomp"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "id": "speed",
+      "label": "Game Speed",
+      "in": "args",
+      "help": "Fast-forward for the Pokémon games. Anything but the game's option overrides the in-game GAME SPEED for the session; link play stays at normal speed.",
+      "choices": [
+        {
+          "label": "Game's option",
+          "args": []
+        },
+        {
+          "label": "Normal",
+          "args": [
+            "--speed",
+            "1"
+          ]
+        },
+        {
+          "label": "2X",
+          "args": [
+            "--speed",
+            "2"
+          ]
+        },
+        {
+          "label": "4X",
+          "args": [
+            "--speed",
+            "4"
+          ]
+        }
+      ]
+    }
+  ],
+  "looks": {
+    "graphics": "opengl"
+  },
+  "actions": [
+    {
+      "id": "mods",
+      "label": "Open Mods Folder",
+      "open": "mods"
+    },
+    {
+      "id": "saves",
+      "label": "Open Saves Folder",
+      "open": "saves"
+    },
+    {
+      "id": "data",
+      "label": "Open Data Folder",
+      "help": "Saves, options.lua, log.txt and the game data imported from your copies.",
+      "open": "data"
+    }
+  ]
+}

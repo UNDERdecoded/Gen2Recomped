@@ -1,0 +1,279 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ ASSET LIBRARY (assets round 1): the PIECE CATALOG (COLOSSEUM_PLUS.md 17).
+--
+-- One data file per theme in assets/catalog/<theme>.lua (plain Lua data, no code):
+--
+--   return {
+--     kind = "pieces", theme = "phenac", title = "Phenac City",
+--     room = "M1_out",                      -- the default source room (a disc room NAME: by reference)
+--     list = {
+--       { id = "palm_a", title = "Palm (tall)", tags = { "palm", "plant", "tree" },
+--         box = { x0, y0, z0, x1, y1, z1 },  -- room units: the islands inside it are the piece
+--         pick = "islands" | "tris", mats = { n, ... }?, drop = { box, ... }?, tol = u?,
+--         room = "<other room>"?, pivot = "base" | "center" | { x, y, z }, yaw = deg?, scale = s?,
+--         coll = "auto" | "none" | { "cyl", r = u } | { "box", w = u, d = u } },
+--       -- an ORIGINAL model (Blender .glb, PlusModelImport) in the same library:
+--       { id = "reed_a", model = "plus:reed_a", tags = { ... }, coll = ... },
+--     },
+--   }
+--
+-- A + room places one as a prop: props = { { id, piece = "<theme>.<id>", x, y, z, f, scale?, coll? } }
+-- (PlusField -> Pieces.fieldModel / PlusModelImport.fieldModel). Pieces are found by
+-- "<theme>.<id>"; Catalog.search finds them by words in the id, title, tags and theme.
+
+local C = {}
+C.DIR = "src/colosseum/plus/assets/catalog/"
+-- the themes (file names; also the order of the editor's browser)
+C.THEMES = { "phenac", "pyrite", "agate", "relic_forest", "under", "outskirt", "snagem", "mt_battle", "realgam",
+  "cipher_lab", "interiors", "signage", "lights", "desert", "original", "picked",
+  -- assets round 2: the BUILDING KIT, one theme per town style (assets/BuildKit: original geometry wearing that
+  -- town's own atlas sub-textures by reference) + round 2's original models
+  "bk_phenac", "bk_pyrite", "bk_agate", "bk_under", "bk_outskirt", "bk_realgam", "bk_snagem", "bk_gateon", "original2" }
+C.THEMES[#C.THEMES + 1] = "furnish" -- interiors1: the interior dressing kit (camera-normalised furniture, assets/Furnish.lua)
+C.THEMES[#C.THEMES + 1] = "original3" -- road3: the road biomes' / desert's / seabed's original models (tools/colosseum_plus/assets/make_library_models3.py)
+C.THEMES[#C.THEMES + 1] = "bk_coast" -- polish2: the coast / island towns' building kit (weathered planks, whitewash, tin roofs)
+C.THEMES[#C.THEMES + 1] = "legends" -- legends r4: the freight line's rail pieces (Stand boxcars, the Under's subway train / sleepers)
+C.THEMES[#C.THEMES + 1] = "realgam2" -- dischunt1: Realgam's glass tubes / hub / entrance plaza, the tower hall's pedestal / capsule / pillars, the lab pod
+C.KIT_PREFIX = "bk_"
+-- "picked": pieces made in the editor from the KIT picker's island (PropsBrowser hand-off), exported there
+C.ID = "^[%a_][%w_]*$"
+
+C.state = { loaded = false, themes = {}, byRef = {}, list = {}, errors = {}, mtimes = {} }
+
+local function readFile(path)
+  local lf = love and love.filesystem
+  if lf and lf.read then
+    local ok, s = pcall(lf.read, path)
+    if ok and type(s) == "string" then return s end
+  end
+  local f = io.open(path, "rb")
+  if not f then return nil end
+  local s = f:read("*a")
+  f:close()
+  return s
+end
+C.readFile = readFile
+
+local function isNum(v) return type(v) == "number" and v == v and v > -1e6 and v < 1e6 end
+
+-- assets round 4 (DISC FIRST, COLOSSEUM_PLUS.md 17.16): an ORIGINAL entry may name the disc's own equivalent,
+--   disc = { ref = "<theme>.<id>", scale = s?, yaw = deg?, coll = ...? }    -- another catalog cut, re-used
+--   disc = { room = "<disc room>", box = { ... }, pick?, mats?, drop?, pivot?, yaw?, scale?, coll? }  -- an inline cut
+-- The field then cuts the DISC model (by reference, at run time) under the original's id, so every room / road placing
+-- it upgrades; the original .glb (`model`) stays as the fallback when the cut cannot be made.
+function C.validateDisc(d)
+  local errs = {}
+  if type(d) == "string" then d = { ref = d } end
+  if type(d) ~= "table" then return { "a table { ref = \"theme.id\" } or an inline cut" } end
+  if d.ref ~= nil then
+    if type(d.ref) ~= "string" or not d.ref:match("^[%a_][%w_]*%.[%a_][%w_]*$") then errs[#errs + 1] = "ref: \"theme.id\"" end
+    if d.box ~= nil then errs[#errs + 1] = "a ref OR an inline box, not both" end
+  else
+    if type(d.room) ~= "string" then errs[#errs + 1] = "room: a disc room name (or a ref)" end
+    if type(d.box) ~= "table" or #d.box ~= 6 then errs[#errs + 1] = "box: { x0, y0, z0, x1, y1, z1 }" else
+      for k = 1, 6 do if not isNum(d.box[k]) then errs[#errs + 1] = "box: six numbers"; break end end
+    end
+  end
+  if d.scale ~= nil and not (isNum(d.scale) and d.scale > 0.01 and d.scale < 100) then errs[#errs + 1] = "scale: 0.01..100" end
+  if d.yaw ~= nil and not isNum(d.yaw) then errs[#errs + 1] = "yaw: degrees" end
+  return errs
+end
+
+-- the cut definition the field makes for an entry with `disc` -> def (a plain cut def: room, box, ...), theme | nil, why
+function C.discDef(def)
+  local d = def and def.disc
+  if d == nil then return nil, "no disc equivalent" end
+  if type(d) == "string" then d = { ref = d } end
+  local out = {}
+  if d.ref then
+    local t, th = C.get(d.ref)
+    if not t then return nil, "disc ref " .. tostring(d.ref) .. " is not in the catalog" end
+    if t.model or t.kit or t.disc then return nil, "disc ref " .. d.ref .. " is not a disc cut" end
+    for k, v in pairs(t) do out[k] = v end
+    out.room = t.room or th.room
+    out.yaw = (t.yaw or 0) + (d.yaw or 0)
+    out.scale = (t.scale or 1) * (d.scale or 1)
+  else
+    for k, v in pairs(d) do out[k] = v end
+  end
+  out.id, out.title, out.tags = def.id, def.title, def.tags
+  out.coll = d.coll or def.coll
+  out.model, out.disc, out.ref = nil, nil, nil
+  return out, d
+end
+
+-- validate one theme record -> list of error strings
+function C.validate(rec, file)
+  local errs = {}
+  local function err(p, s) errs[#errs + 1] = ("%s: %s: %s"):format(file or "?", p, s) end
+  if type(rec) ~= "table" then return { (file or "?") .. ": not a table" } end
+  if rec.kind ~= "pieces" then err("kind", "must be \"pieces\"") end
+  if type(rec.theme) ~= "string" or not rec.theme:match(C.ID) then err("theme", "a theme name") end
+  if rec.room ~= nil and type(rec.room) ~= "string" then err("room", "a disc room name") end
+  if type(rec.list) ~= "table" then err("list", "a list of pieces"); return errs end
+  if rec.style ~= nil then for _, e in ipairs(require("src.colosseum.plus.assets.BuildKit").validateStyle(rec.style)) do err("style", e) end end
+  if rec.disc ~= nil and type(rec.disc) ~= "table" then err("disc", "a list of \"theme.id\" reference pieces") end
+  local seen = {}
+  for i, p in ipairs(rec.list) do
+    local at = ("list[%d]"):format(i)
+    if type(p) ~= "table" then err(at, "a table") else
+      if type(p.id) ~= "string" or not p.id:match(C.ID) then err(at .. ".id", "an id") elseif seen[p.id] then err(at .. ".id", "duplicate " .. p.id) end
+      if type(p.id) == "string" then seen[p.id] = true; at = at .. " " .. p.id end
+      if type(p.tags) ~= "table" or #p.tags == 0 then err(at .. ".tags", "at least one tag") end
+      if p.kit ~= nil then -- assets round 2: a BUILDING KIT piece (assets/BuildKit), the theme's style dresses it
+        for _, e in ipairs(require("src.colosseum.plus.assets.BuildKit").validate(p.kit)) do err(at, e) end
+        if p.box ~= nil or p.model ~= nil then err(at, "a kit piece has no box / model") end
+        if type(rec.style) ~= "table" then err(at, "a kit piece needs its theme's style") end
+      elseif p.model ~= nil then
+        if type(p.model) ~= "string" or not p.model:match("^plus:[%a_][%w_]*$") then err(at .. ".model", "\"plus:<id>\" (an original model)") end
+        if p.box ~= nil then err(at, "a piece is a cut (box) OR an original model, not both") end
+        if p.disc ~= nil then for _, e in ipairs(C.validateDisc(p.disc)) do err(at .. ".disc", e) end end -- assets4: DISC FIRST
+      else
+        if type(p.box) ~= "table" or #p.box ~= 6 then err(at .. ".box", "{ x0, y0, z0, x1, y1, z1 }") else
+          for k = 1, 6 do if not isNum(p.box[k]) then err(at .. ".box", "six numbers") break end end
+          if isNum(p.box[1]) and isNum(p.box[4]) and (p.box[1] > p.box[4] or p.box[2] > p.box[5] or p.box[3] > p.box[6]) then err(at .. ".box", "min before max") end
+        end
+        if not (p.room or rec.room) then err(at .. ".room", "a source room (or the theme's room)") end
+        if p.room ~= nil and type(p.room) ~= "string" then err(at .. ".room", "a disc room name") end
+        if p.pick ~= nil and p.pick ~= "islands" and p.pick ~= "tris" then err(at .. ".pick", "islands or tris") end
+        for _, k in ipairs({ "mats", "dropMats" }) do
+          if p[k] ~= nil then
+            if type(p[k]) ~= "table" then err(at .. "." .. k, "a list of material numbers") else
+              for _, v in ipairs(p[k]) do if type(v) ~= "number" or v < 1 or v % 1 ~= 0 then err(at .. "." .. k, "material numbers (1-based)") break end end
+            end
+          end
+        end
+        if p.drop ~= nil then
+          if type(p.drop) ~= "table" then err(at .. ".drop", "a list of boxes") else
+            for _, d in ipairs(p.drop) do if type(d) ~= "table" or #d ~= 6 then err(at .. ".drop", "boxes of six numbers") break end end
+          end
+        end
+        local pv = p.pivot
+        if pv ~= nil and pv ~= "base" and pv ~= "center" and not (type(pv) == "table" and #pv == 3) then err(at .. ".pivot", "base, center or { x, y, z }") end
+      end
+      if p.scale ~= nil and not (isNum(p.scale) and p.scale > 0.01 and p.scale < 100) then err(at .. ".scale", "0.01..100") end
+      if p.yaw ~= nil and not isNum(p.yaw) then err(at .. ".yaw", "degrees") end
+      local c = p.coll
+      if c ~= nil and c ~= "auto" and c ~= "none" and not (type(c) == "table" and (c[1] == "cyl" or c[1] == "box" or c[1] == "boxes")) then -- polish3: "boxes" (a bridge's rails)
+        err(at .. ".coll", "auto, none, { \"cyl\", r }, { \"box\", w, d } or { \"boxes\", { x0, z0, x1, z1 }, ... }")
+      end
+      if p.title ~= nil and type(p.title) ~= "string" then err(at .. ".title", "text") end
+    end
+  end
+  return errs
+end
+
+-- (re)load every theme file. read(path) -> source (default: love.filesystem, else io)
+function C.load(read, dir)
+  read = read or readFile
+  dir = dir or C.DIR
+  local st = { loaded = true, themes = {}, byRef = {}, list = {}, errors = {}, mtimes = {} }
+  for _, th in ipairs(C.THEMES) do
+    local path = dir .. th .. ".lua"
+    local src = read(path)
+    if src then
+      local fn, lerr = load(src, "=" .. path, "t", {})
+      local ok, rec = false, lerr
+      if fn then ok, rec = pcall(fn) end
+      if not ok then st.errors[#st.errors + 1] = path .. ": " .. tostring(rec) else
+        local errs = C.validate(rec, path)
+        for _, e in ipairs(errs) do st.errors[#st.errors + 1] = e end
+        if type(rec) == "table" and type(rec.list) == "table" then
+          if rec.theme ~= th then st.errors[#st.errors + 1] = path .. ": theme must be \"" .. th .. "\"" end
+          st.themes[#st.themes + 1] = rec
+          for _, p in ipairs(rec.list) do
+            if type(p) == "table" and type(p.id) == "string" then
+              local ref = th .. "." .. p.id
+              if not st.byRef[ref] then
+                st.byRef[ref] = { def = p, theme = rec, ref = ref }
+                st.list[#st.list + 1] = st.byRef[ref]
+              end
+            end
+          end
+        end
+      end
+      if love and love.filesystem and love.filesystem.getInfo then
+        local okI, fi = pcall(love.filesystem.getInfo, path)
+        st.mtimes[path] = okI and fi and fi.modtime or nil
+      end
+    end
+  end
+  -- assets4: every DISC FIRST ref names a disc cut of the catalog
+  for _, e in ipairs(st.list) do
+    local d = e.def.disc
+    local ref = type(d) == "string" and d or (type(d) == "table" and d.ref)
+    if ref then
+      local t = st.byRef[ref]
+      if not t then st.errors[#st.errors + 1] = e.ref .. ".disc: no piece " .. tostring(ref)
+      elseif t.def.model or t.def.kit or t.def.disc then st.errors[#st.errors + 1] = e.ref .. ".disc: " .. ref .. " is not a disc cut" end
+    end
+  end
+  C.state = st
+  return st
+end
+
+local function ensure() if not C.state.loaded then C.load() end return C.state end
+
+-- "theme.id" -> def, theme record
+function C.get(ref)
+  local e = ensure().byRef[ref]
+  if not e then return nil end
+  return e.def, e.theme
+end
+
+function C.all() return ensure().list end
+function C.count() return #ensure().list end
+
+-- per theme: { [theme] = count }
+function C.counts()
+  local out = {}
+  for _, e in ipairs(ensure().list) do out[e.theme.theme] = (out[e.theme.theme] or 0) + 1 end
+  return out
+end
+
+-- words (space separated, all must match) against "theme id title tags" -> list of entries
+function C.search(q, theme)
+  local out = {}
+  local words = {}
+  for w in tostring(q or ""):lower():gmatch("%S+") do words[#words + 1] = w end
+  for _, e in ipairs(ensure().list) do
+    if not theme or e.theme.theme == theme then
+      local hay = e.ref:lower() .. " " .. tostring(e.def.title or ""):lower() .. " " .. table.concat(e.def.tags or {}, " "):lower()
+      local ok = true
+      for _, w in ipairs(words) do if not hay:find(w, 1, true) then ok = false; break end end
+      if ok then out[#out + 1] = e end
+    end
+  end
+  return out
+end
+
+-- a piece made live (the editor's KIT hand-off): joins the "picked" theme until the next load
+function C.addLive(def, room)
+  local st = ensure()
+  local th
+  for _, t in ipairs(st.themes) do if t.theme == "picked" then th = t end end
+  if not th then th = { kind = "pieces", theme = "picked", title = "Picked in the editor", room = room, list = {} }; st.themes[#st.themes + 1] = th end
+  def.room = def.room or room
+  th.list[#th.list + 1] = def
+  local ref = "picked." .. def.id
+  st.byRef[ref] = { def = def, theme = th, ref = ref }
+  st.list[#st.list + 1] = st.byRef[ref]
+  return ref
+end
+
+-- hot reload: did a theme file change on disk (love.filesystem modtime)?
+function C.changed()
+  if not (love and love.filesystem and love.filesystem.getInfo) then return false end
+  for path, mt in pairs(C.state.mtimes or {}) do
+    local okI, fi = pcall(love.filesystem.getInfo, path)
+    if okI and fi and fi.modtime ~= mt then return true end
+  end
+  return false
+end
+
+return C

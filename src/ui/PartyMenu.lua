@@ -914,6 +914,12 @@ function PartyMenu:update(dt)
         Logger.error("ui.party.submenu returned %s; keeping the vanilla list",
                      type(hooked))
       end
+      -- GEN 2 (round 151): the cartridge's own option names (src/ui/Gen2StartMenu151.lua)
+      if not self.battle then pcall(require("src.ui.Gen2StartMenu151").monRows, self.game, items) end
+      -- GEN 2 (round 153): GetMonSubmenuItems' MOVE / MAIL rows (src/ui/Gen2MoveScreen153.lua)
+      if not self.battle then pcall(require("src.ui.Gen2MoveScreen153").rows, self.game, items, mon, self) end
+      -- GEN 2 (round 154): Prism's other ITEM row (src/ui/Gen2AltItem154.lua)
+      if not self.battle then pcall(require("src.ui.Gen2AltItem154").rows, self.game, items, mon, self) end
       self.subItems = items
     end
   end

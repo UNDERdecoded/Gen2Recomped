@@ -290,6 +290,8 @@ local function linkContact(E, e, hb, hitType)
   if not p or p.state == "dead" or (p.invuln or 0) ~= 0 then return nil end
   local HBm = require("src.zelda.tmc.Hitboxes")
   hb = hb or e.hitbox or { x = 0, y = 0, w = 4, h = 4 }
+  local sh146 = require("src.zelda.tmc.Shield146").meets(f, p, e.x, e.y, hb, hitType, e.z, e.layer) -- round 146: the shield's own box first
+  if sh146 then sound(E, SFX_SHIELD) return "block" end
   local probe = { x = e.x, y = e.y, hitbox = hb }
   local touch = HBm.touches(f, p, probe)
   if touch == nil then
@@ -299,7 +301,7 @@ local function linkContact(E, e, hb, hitType)
   local hurtType = HBm.hurtType(p)
   local handler = HBm.data(f) and E.mtx and E.mtx ~= "" and HBm.handler(E.mtx, hitType or 0, hurtType)
   if handler == 1 or handler == 2 or handler == 16 then return nil end
-  if p.blocksFrom and p:blocksFrom(e.x, e.y) then sound(E, SFX_SHIELD) return "block" end
+  if sh146 == nil and p.blocksFrom and p:blocksFrom(e.x, e.y) then sound(E, SFX_SHIELD) return "block" end -- (round 146: the cone only when Shield146 is OFF)
   local s = (E.settings and E:settings(hitType or 0, HBm.data(f) and hurtType or 0)) or DEFAULT_TOUCH
   if (s.tgtDmg or 0) > 0 or (s.orgKbDur or 0) > 0 then
     if p.hurt and p:hurt(math.max(s.tgtDmg or 0, 1), e.x, e.y) then
@@ -776,7 +778,7 @@ local function arrow(E, c)
       c.timer = c.timer - 1
       if c.timer == 0 then c.deleted = true return end
     end
-    move0(E, c, c.dir, c.spd ~= 0 and c.spd or 0x300) -- ProcessMovement3
+    require("src.zelda.tmc.Proj147").with3(f.room, move0, E, c, c.dir, c.spd ~= 0 and c.spd or 0x300) -- ProcessMovement3 (round 147: collisionType 3)
     if c.action == 2 and c.collideF then
       local r = linkContact(E, c, c.hitbox, c.hitType ~= 0 and c.hitType or 0x1A)
       if r == "hit" then c.deleted = true
@@ -1163,7 +1165,7 @@ local function bolt(E, b)
     return
   end
   frame(b)
-  move0(E, b, b.dir, b.spd ~= 0 and b.spd or 0x80) -- ProcessMovement3
+  require("src.zelda.tmc.Proj147").with3(f.room, move0, E, b, b.dir, b.spd ~= 0 and b.spd or 0x80) -- ProcessMovement3 (round 147: collisionType 3)
   b.timer = b.timer - 1
   if b.colX or b.colY or b.timer == 0 then
     fx(E, b.x, b.y, FX_BLUE_EFC)

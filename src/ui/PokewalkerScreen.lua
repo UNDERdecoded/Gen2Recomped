@@ -1063,6 +1063,7 @@ function P:pickGame(x, y, w, h, f)
     -- the Watt Shop (pickFor): only games with a save to deliver to
     -- (a Zelda cartridge has no Pokemon to send on a walk)
     if self.host and self.host.ready and self.host.ready[v] and not GameVersion.isZelda(v)
+       and GameVersion.engine(v) ~= "colosseum"
        and (not self.pickFor or self:hasSaves(v)) then list[#list + 1] = v end
   end
   local cols = math.max(1, math.floor(w / 260))
@@ -1086,6 +1087,10 @@ function P:pickGame(x, y, w, h, f)
     local vv = v
     self:rect(cx, cy, cw, ch, function() self.pickVersion, self.panel = vv, "pickSlot" end)
   end
+  -- the height actually drawn, so the launcher scrolls to the last row
+  -- (a long list ran under the footer and could not be reached)
+  local rowsDrawn = math.ceil(#list / cols)
+  return (yy - y) + rowsDrawn * (ch + 14) + 16
 end
 
 function P:pickSlot(x, y, w, h, f)
@@ -1118,6 +1123,7 @@ function P:pickSlot(x, y, w, h, f)
       yy = yy + ch + 10
     end
   end
+  return yy - y + 16
 end
 
 function P:pickCourse(x, y, w, h, f)
@@ -1129,12 +1135,15 @@ function P:pickCourse(x, y, w, h, f)
   local cw = (w - (cols - 1) * 12) / cols
   local ch = 112
   local n = 0
+  local lastBottom = yy
   for id = 0, 26 do
     local c = self.courses[id]
     if c and (open[id] or not c.event) then
       n = n + 1
       local cx, cy = x + ((n - 1) % cols) * (cw + 12), yy + math.floor((n - 1) / cols) * (ch + 12)
-      if cy + ch > y + h then break end
+      -- every course is drawn and the height reported (below), so the
+      -- launcher scrolls to them; this used to stop at the panel's height
+      lastBottom = cy + ch
       g.stencil(function() g.rectangle("fill", cx, cy, cw, ch, 14, 14) end, "replace", 1)
       g.setStencilTest("greater", 0)
       self:scene(cx, cy, cw, ch, c.name, 0)
@@ -1153,6 +1162,7 @@ function P:pickCourse(x, y, w, h, f)
       end
     end
   end
+  return lastBottom - y + 16
 end
 
 function P:pickMon(x, y, w, h, f)
@@ -1208,7 +1218,10 @@ function P:draw(x, y, w, h, fonts)
   local f = fonts
   if self.panel then
     local fn = ({ pickGame = P.pickGame, pickSlot = P.pickSlot, pickCourse = P.pickCourse, pickMon = P.pickMon })[self.panel]
-    if fn then fn(self, x, y, w, h, f) end
+    -- a panel returns the height it drew (the game, save and course lists
+    -- can run past `h`); report it so the launcher can scroll to the end
+    local used = fn and fn(self, x, y, w, h, f)
+    bottom = math.max(bottom, y + (tonumber(used) or 0))
   else
     local heroH = math.max(180, math.min(h * 0.38, 320))
     self:drawHero(x, y, w, heroH, f)

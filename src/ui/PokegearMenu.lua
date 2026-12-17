@@ -301,6 +301,11 @@ end
 function PokegearMenu:drawModeArrow()
   local card = self.cards[self.index]
   if not card then return end
+  -- r157: the cartridge's card pointer (src/ui/Gen2Gear157.lua)
+  do
+    local ok, drew = pcall(require("src.ui.Gen2Gear157").drawArrow, self)
+    if ok and drew then return end
+  end
   local sprites = loadImage((self.gfx and self.gfx.sprites)
     or "assets/generated/ui/pokegear_sprites.png")
   local iconX = card.iconX * 8
@@ -463,6 +468,17 @@ function PokegearMenu:update(dt)
     return
   end
   local input = self.game.input
+  -- r157: the cartridge's own cards (src/ui/Gen2Gear157.lua); an open phone
+  -- submenu owns B / LEFT / RIGHT
+  local Gear157 = require("src.ui.Gen2Gear157")
+  do
+    local c0 = self:current()
+    if c0 and c0.id == "PHONE" and self.g157phone and self.g157phone.sub then
+      pcall(Gear157.update, self, "PHONE", input)
+      return
+    end
+  end
+  local index0 = self.index
   if input:wasPressed("b") then
     Sound.play(self.game.data, "Press_AB")
     self.game.stack:pop()
@@ -480,6 +496,15 @@ function PokegearMenu:update(dt)
   end
   local card = self:current()
   if not card then return end
+  -- r157: a card change starts the map's walk cycle / the phone list afresh
+  -- (PokegearMap_Init / PokegearPhone_Init); the knob stays (wRadioTuningKnob)
+  if self.index ~= index0 then self.g157map, self.g157phone = nil, nil end
+  do
+    local ok, handled = pcall(Gear157.update, self, card.id, input)
+    if ok and handled ~= nil and Gear157.tables(self.game) and (card.id == "MAP" or card.id == "PHONE" or card.id == "RADIO") then
+      return
+    end
+  end
   -- The MAP card had no update branch at all, so up/down/A did nothing and
   -- the crosshair could never leave the player's own town.  src/ui/TownMap
   -- is the real region map and already implements the cursor (moveGrid /
@@ -714,6 +739,11 @@ function PokegearMenu:drawClock()
   local hour = math.floor(t / 3600) % 24
   local minute = math.floor(t / 60) % 60
   local day = DAYS[(math.floor(t / 86400) % 7) + 1]
+  -- r155: the card as the cartridge's own run draws it (src/ui/Gen2GearClock155.lua)
+  do
+    local ok, drew = pcall(require("src.ui.Gen2GearClock155").draw, self, hour, minute, day)
+    if ok and drew then self:drawModeArrow() return end
+  end
   local display = hour % 12
   if display == 0 then display = 12 end
   self:text(day, 6, 6)
@@ -931,6 +961,11 @@ function PokegearMenu:draw()
     love.graphics.setColor(0, 0, 0, 1)
     love.graphics.rectangle("fill", 0, 0, 160, 144)
     return
+  end
+  -- r157: MAP / PHONE / RADIO as the cartridge's own run draws them
+  do
+    local ok, drew = pcall(require("src.ui.Gen2Gear157").draw, self, card.id)
+    if ok and drew then love.graphics.setColor(1, 1, 1, 1) return end
   end
   if card.id == "MAP" then
     self:drawMap()

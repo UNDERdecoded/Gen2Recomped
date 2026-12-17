@@ -281,6 +281,7 @@ end
 
 -- why this hello may not join, or nil
 function WorldHost:admission(member, msg)
+  local okX, crossWhy = pcall(function() return require("src.colosseum.online.ColoCross8").admit(self, member, msg) end); if okX and crossWhy ~= nil then return crossWhy or nil end -- online (Colosseum r8): Colosseum <-> Gen 3 players in one world (ColoCross8)
   local h = msg.hello
   if type(h) ~= "table" then return "version" end
   local mine = self.hello

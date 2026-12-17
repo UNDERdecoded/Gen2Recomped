@@ -35,6 +35,14 @@ local driverCo  -- optional frame-driver (POKEPORT_DRIVER=file.lua): a
 -- bot or screenshot run is not at the mercy of the player's last choice.
 local speedOverride = tonumber(os.getenv("POKEPORT_SPEED"))
 
+-- --play=<game> / --rom=<path>: start a game from the player's own copy, for
+-- launchers and shortcuts (RecompLauncher's Easy Setup passes both, see
+-- recomplauncher.json).  The launcher still comes up underneath: a game that
+-- is already imported is played straight away, as if Play were pressed, and
+-- one that is not is imported from --rom first, exactly like a dropped file.
+-- Nil -- and nothing below changes -- when neither argument is given.
+local launchRequest
+
 -- POKEPORT_TOUCH=1 forces the mobile on-screen controls on and lets the
 -- mouse stand in for a finger, so the overlay can be exercised on desktop
 -- (see src/core/TouchControls.lua).
@@ -274,6 +282,20 @@ local function bootGame(version)
     BootTrace.booted()
     return
   end
+  -- POKEMON COLOSSEUM (engine "colosseum", a GameCube disc): its own runtime
+  -- reads the imported cache through ColosseumCache; same teardown as Zelda.
+  if GameVersion.isColosseum and GameVersion.isColosseum(GameVersion.get()) then
+    local cv = GameVersion.get()
+    if bootedVersion then
+      pcall(function() require("src.import.CacheFs").unmountVersion(bootedVersion) end)
+      bootedVersion = nil
+    end
+    pcall(function() require("src.core.Data"):unloadGenerated() end)
+    pcall(function() require("src.render.Assets").invalidate() end)
+    Game = require("src.colosseum.ColosseumRuntime").boot(cv)
+    BootTrace.booted()
+    return
+  end
 
   -- ONE PROCESS CAN BOOT TWO GAMES, AND `require` REMEMBERS THE FIRST.
   --
@@ -413,6 +435,35 @@ local function openLauncher(forceImport)
     onEditMaps = openMapEditor,
     onEditTouchControls = openTouchControlsEditor,
   })
+end
+
+-- --play / --rom, once per frame until it is done (see launchRequest).  Waits
+-- out whatever the launcher is busy with, plays the game when it is imported,
+-- otherwise imports --rom through the same path a dropped file takes and plays
+-- the result.  Anything else -- no copy, a refused dump, another game's ROM --
+-- just leaves the player on the launcher with its own message.
+local function serviceLaunchRequest()
+  local req = launchRequest
+  if not (req and Importer and Importer.launcher) then return end
+  if Importer.workState == "working" then return end
+  local version = req.version
+  if version and Importer.ready[version] then
+    launchRequest = nil
+    Importer:play(version)
+    return
+  end
+  if req.rom and not req.started then
+    req.started = true
+    Importer:startPath(req.rom)
+    return
+  end
+  if req.started and not version and Importer.workState == "complete"
+      and Importer.completeVersion and Importer.ready[Importer.completeVersion] then
+    launchRequest = nil
+    Importer:play(Importer.completeVersion)
+    return
+  end
+  launchRequest = nil
 end
 
 -- ...AND THE WAY BACK TO IT FROM A RUNNING GAME.
@@ -574,7 +625,7 @@ function realLoad(args)
   end
   BootTrace.mark("boot shell")
 
-  local savePath
+  local savePath, request
   for i, a in ipairs(args or {}) do
     if a == "--editor" then
       editorMode = true
@@ -584,6 +635,14 @@ function realLoad(args)
       savePath = args[i + 1]
     elseif a == "--speed" and tonumber(args[i + 1]) then
       speedOverride = tonumber(args[i + 1])
+    -- one argument each (`--rom=<path>`, never `--rom <path>`), so a path
+    -- with spaces stays whole
+    elseif a:sub(1, 7) == "--play=" and a:sub(8) ~= "" then
+      request = request or {}
+      request.version = a:sub(8)
+    elseif a:sub(1, 6) == "--rom=" and a:sub(7) ~= "" then
+      request = request or {}
+      request.rom = a:sub(7)
     end
   end
   love.graphics.setDefaultFilter("nearest", "nearest")
@@ -643,6 +702,8 @@ function realLoad(args)
   -- save row opens the bundled editor on that slot (openEditor).
   BootTrace.mark("launcher: constructing")
   openLauncher(forceImport)
+  -- only the interactive launcher takes --play / --rom (see serviceLaunchRequest)
+  launchRequest = request
   BootTrace.mark("launcher: ready")
   BootTrace.booted()
 end
@@ -676,6 +737,7 @@ function love.update(dt)
   walkerTick("tick", dt)
   if editorMode then return EditorApp.update(dt) end
   if TouchEditor then return TouchEditor.update(dt) end
+  if launchRequest then serviceLaunchRequest() end
   if Importer then return Importer:update(dt) end
 
   -- Scripted runs (autopilot / POKEPORT_DRIVER) observe and act exactly
@@ -1174,6 +1236,8 @@ function love.errorhandler(msg)
   -- Also into the boot trace, so the breadcrumb file ends with the reason and
   -- not merely with the last stage that succeeded.
   pcall(function() BootTrace.mark("ERROR " .. tostring(msg)) end)
+  -- Colosseum (story56): queued save writes are complete copies - they land before the process can end
+  if package.loaded["src.colosseum.field.QuitFlush56"] then pcall(package.loaded["src.colosseum.field.QuitFlush56"].crashFlush) end -- story56
 
   -- ...and DRAIN THE LOG, which this handler has been documented as doing
   -- since the logger was written and has never actually done.  Logger buffers
@@ -1221,6 +1285,9 @@ function love.quit()
     return EditorApp.quit() -- return true to abort quit
   end
   walkerTick("quit")
+  -- Colosseum (story56): the running game's own quit (its saves), then every queued save write waited for and the
+  -- writer threads joined - LOVE does not wait for a running thread at exit, so queued saves were cut (a lost slot)
+  if package.loaded["src.colosseum.field.QuitFlush56"] then pcall(package.loaded["src.colosseum.field.QuitFlush56"].processQuit) end -- story56
   -- let go of the "save open in a running game" markers (SaveData.closeOpen),
   -- so the launcher's Pokewalker in a later run is not told to wait
   pcall(function()

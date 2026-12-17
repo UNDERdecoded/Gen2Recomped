@@ -1,0 +1,125 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ SAVES FOLLOW THE PORT'S SAVE RULES (foundation round 2).
+--
+-- The story round 43 made the port's autosave wait until the room is AT REST
+-- (field/SaveRules43: no scene, menu, blocked or talking thread, no unfinished
+-- script sequence); the PC's SAVE and native 223 always save. A COLOSSEUM+ run
+-- keeps those rules and adds its own sequence: a + script (a talk, a trigger,
+-- a + battle) is a sequence too. So, in a + run only:
+--   * the port's AUTOMATIC save (shop.save, outermost wrapper on the field's
+--     shop) is HELD while a + script or a + battle runs, and made as soon as
+--     both are over (it then still passes SaveRules43's own test);
+--   * the + state (plus_state.lua: + flags, vars, quests) is written only at
+--     the same moments: when the disc save is made, or - when only + state
+--     changed - once the room is at rest by both rules;
+--   * the game's own saves (the PC's SAVE, native 223) always save, + state too;
+--   * quitting in the middle of a sequence keeps the last save of both (as
+--     the game does: there is no save point in the middle of a sequence).
+-- Every write still goes through PlusSave's path map: the slot's folder.
+
+local M = {}
+M.PLUS_EVERY = 1.0 -- seconds between two at-rest checks for + state alone
+M.stats = { held = 0, flushed = 0, passed = 0, explicit = 0, plusWrites = 0, dropped = 0 }
+
+local R = {}
+R.__index = R
+
+function M.new(session)
+  return setmetatable({ s = session, pending = false, t = 0 }, R)
+end
+
+local function SR43()
+  local ok, m = pcall(require, "src.colosseum.field.SaveRules43")
+  return ok and m or nil
+end
+
+-- a + sequence runs (a + script that takes the player, or a + battle)
+function R:plusBusy(f)
+  if self.s.runner and self.s.runner:busy() then return true end
+  -- round 5 (open road, 15.7): no save while the bike moves (stopped on the bike or on foot: allowed)
+  do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; if RP and RP.busy and RP.busy() then return true end end
+  if f and f.battle and f.battle.plusSpec then return true end
+  return false
+end
+
+-- is the room at rest by both rules?
+function R:atRest(f)
+  if self:plusBusy(f) then return false end
+  local sr = SR43()
+  local sc = f and f.scripts
+  if sr and sc and sr.reason(sc) then return false end
+  if f and f.battle then return false end
+  return true
+end
+
+function R:writePlus()
+  local ok = self.s.store:save()
+  if ok then M.stats.plusWrites = M.stats.plusWrites + 1 end
+  return ok
+end
+
+-- wrap the field's shop.save (outermost; once per shop)
+function R:attach(f)
+  local shop = f and f.scripts and f.scripts.shop
+  if not shop or rawget(shop, "_plusSave") then return end
+  rawset(shop, "_plusSave", true)
+  local me = self
+  local orig = shop.save
+  shop.save = function(sh, ...)
+    local sr = SR43()
+    local explicit = (sr and (sr.explicitDepth or 0) > 0) or (sh.ui and sh.ui.kind == "pc")
+    if explicit then
+      M.stats.explicit = M.stats.explicit + 1
+      me.pending = false
+      local r = { orig(sh, ...) }
+      me:writePlus()
+      return unpack(r)
+    end
+    if me:plusBusy(f) then
+      me.pending = true
+      M.stats.held = M.stats.held + 1
+      return true
+    end
+    M.stats.passed = M.stats.passed + 1
+    local r = { orig(sh, ...) }
+    -- the port's own rule may still have held it; + state goes with a real save only
+    local held = sr and sr.state and f.scripts and sr.state(f.scripts).pending
+    if not held then local okA, A = pcall(require, "src.colosseum.plus.PlusSaveAsync"); if okA and A.save(me.s.store) then M.stats.plusWrites = M.stats.plusWrites + 1 else me:writePlus() end end -- road4: the + half of an autosave off the main thread (plus/PlusSaveAsync)
+    return unpack(r)
+  end
+  self.shop = shop
+end
+
+function R:update(dt, f)
+  if not f then return end
+  self:attach(f)
+  self.lastRest = self:atRest(f)
+  self.t = self.t + (dt or 0)
+  if self.pending and not self:plusBusy(f) then
+    self.pending = false
+    M.stats.flushed = M.stats.flushed + 1
+    pcall(self.shop.save, self.shop) -- through SaveRules43 again (it holds it if the room is busy)
+  end
+  if self.s.store.dirty and self.t >= M.PLUS_EVERY then
+    self.t = 0
+    if self:atRest(f) then -- road4: the at-rest write goes to a writer thread (plus/PlusSaveAsync: synced writes took 0.3-19 s)
+      local okA, A = pcall(require, "src.colosseum.plus.PlusSaveAsync")
+      if okA and A.save(self.s.store) then M.stats.plusWrites = M.stats.plusWrites + 1 else self:writePlus() end
+    end
+  end
+end
+
+-- the run ends: + state only when at rest (else the last save stays)
+function R:quit()
+  if not (self.s.store.dirty or self.s.store.softDirty) then do local A = package.loaded["src.colosseum.plus.PlusSaveAsync"]; if A and A.flush then pcall(A.flush) end end; return end -- (road5: queued writes land first) -- road4: soft changes (the road spot, Day-Care steps) are kept for the quit
+  if self.lastRest ~= false then self:writePlus() else M.stats.dropped = M.stats.dropped + 1 end
+  do local A = package.loaded["src.colosseum.plus.PlusSaveAsync"]; if A and A.flush then pcall(A.flush) end end -- road5: the quit waits for the + writer thread (explicit saves are queued too)
+end
+
+M.Rules = R
+return M

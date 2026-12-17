@@ -226,6 +226,7 @@ function LH.installedGames()
       end
     end
   end
+  pcall(function() require("src.colosseum.online.ColoHubWorld").addInstalled(out, root) end) -- online
   return out
 end
 

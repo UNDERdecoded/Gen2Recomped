@@ -130,6 +130,7 @@ function Main.main(args, platform, hubDir)
                         keepDays = cfg.log.keepDays, addresses = cfg.log.addresses })
   log:info("config: %s", path or "(built-in defaults)")
   local Hub = require("src.online.hub.Hub")
+  pcall(function() require("src.online.hub.HubIo10").install(Hub) end) -- online: status.json written off the hub loop (a slow disk froze ENet for every player)
   local hub = Hub.new(cfg, { log = log, noListen = o.check })
   if o.check then
     -- load the game data and check the stores without opening any port

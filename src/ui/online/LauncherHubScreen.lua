@@ -760,7 +760,8 @@ function S:readyGames(filterGame)
   end
   for _, v in ipairs(GameVersion.ORDER) do
     local info = GameVersion.VERSIONS[v]
-    if info and ready[v] then
+    -- Pokemon Colosseum: worlds only so far (src/colosseum/online) -- online
+    if info and ready[v] and (info.engine ~= "colosseum" or require("src.colosseum.online.ColoHubWorld").launcherOffers()) then
       if not fams or fams[GameVersion.family(v)] then list[#list + 1] = v end
     end
   end
@@ -1244,4 +1245,5 @@ function S:update(dt)
   end
 end
 
+pcall(function() require("src.ui.online.HubKeys7").install(S) end) -- online (Colosseum r7): keyboard focus ring + pad keyboard (HubKeys7)
 return S

@@ -1,0 +1,407 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ JOURNAL (foundation round 2): a JOURNAL entry on the P*DA, in a
+-- COLOSSEUM+ run only (docs/colosseum/COLOSSEUM_PLUS.md section 5).
+--
+-- The entry: FieldPdaScreen.rows is wrapped (as the online layer does for
+-- LINK) - JOURNAL goes in before Cancel, in the disc's entry layout, with its
+-- label and description through the field's GameWindows label table. A on it
+-- opens the journal page, drawn over the P*DA in the P*DA's own look: its
+-- backdrop and scan lines, its title bar (window 0x71) titled JOURNAL, the
+-- game's font. COLOSSEUM+'s own layout: tabs MAIN / SIDE / BOARD, the quests
+-- on the left (state mark), the chosen quest on the right (giver, place, the
+-- steps ticked from + flags, the hint).
+--
+-- Input: up / down choose, left / right (or Q / E, LB / RB via the pad map)
+-- change tab, A tracks the quest (one tracked quest; + var plus.tracked), B /
+-- Esc back to the P*DA. Touch: a tap on a row chooses it.
+
+local Content = require("src.colosseum.plus.PlusContent")
+
+local M = {}
+M.ROW_M, M.DESC_M = 990101, 990102 -- the entry's label / description ids (not disc message ids)
+M.TABS = { "MAIN", "SIDE", "BOARD", "LIGHT", "ERAS", "LORE", "BADGES" } -- round 7: BADGES (16.1 G8)
+M.TAB_TYPE = { MAIN = "main", SIDE = "side", BOARD = "board" }
+-- round 3: tabs for systems that come after the base story (placeholders: a line, no entries)
+M.PLACEHOLDER = { LIGHT = "tab_light", ERAS = "tab_eras", LORE = "tab_lore" }
+M.stats = { opened = 0, tracked = 0, rowsAdded = 0 }
+M.PANEL_BOTTOM = 428 -- the right panel's last line (640 x 480 layout; the key legend is at 440)
+
+-- ---- the entries (pure: tests) ------------------------------------------------------------------
+local function line(c, ns, key)
+  if not key then return nil end
+  local s = Content.text(c, ns, key, "en")
+  if type(s) == "table" then s = table.concat(s, " ") end
+  return s
+end
+
+-- round 3: the + people of a quest (overlay / + room NPCs whose script or trainer is the quest's)
+function M.people(c, qid)
+  local out = {}
+  local function scan(room, set)
+    for _, e in ipairs(set and set.npcs or {}) do
+      local ns = (e.talk or e.trainer or ""):match("^([^%.]+)%.")
+      if ns == qid then out[#out + 1] = { id = e.id, room = room, e = e, name = e.name and line(c, nil, e.name) or e.id } end
+    end
+  end
+  local rooms = {}
+  for room in pairs(c.overlays or {}) do rooms[#rooms + 1] = room end
+  for room in pairs(c.rooms or {}) do rooms[#rooms + 1] = room end
+  table.sort(rooms)
+  for _, room in ipairs(rooms) do scan(room, (c.overlays or {})[room] or (c.rooms or {})[room]) end
+  return out
+end
+
+-- the quests on tab `tab` that the player knows of (a state set), sorted: active first, then by title.
+-- round 3: ctx (the app; optional in tests) = { cond = fn(cond) -> bool, why = fn(cond) -> text|nil,
+-- status = fn(person) -> text }: a quest with `offer` is listed before it starts (state "offered",
+-- or "locked" with the reason), and each quest lists its people and where / why they are absent
+function M.entries(c, store, tab, ctx)
+  local want = M.TAB_TYPE[tab]
+  local out = {}
+  if not want then return out end
+  local tracked = store:var("plus.tracked")
+  for id, q in pairs(c.quests or {}) do
+    local qtype = q.type or "side"
+    local st = store:quest(id)
+    if not st and q.offer then
+      if ctx and ctx.cond then st = ctx.cond(q.offer) and "offered" or "locked" else st = "offered" end
+    end
+    if qtype == want and st then
+      local steps = {}
+      for _, s in ipairs(q.steps or {}) do
+        local done = s.flag and store:flag(id .. "." .. s.flag) or false
+        if st == "done" then done = true end
+        steps[#steps + 1] = { text = line(c, id, s.text) or s.id, title = line(c, id, s.title), done = done }
+      end
+      local giver
+      local sp = q.giver and q.speakers and q.speakers[q.giver]
+      if sp and sp.name then giver = line(c, id, sp.name) end
+      local hintKey = st == "done" and (q.doneHint or "quest_done") or ((st == "offered" or st == "locked") and q.offerHint) or q.hint
+      local people = {}
+      for _, pp in ipairs(M.people(c, id)) do
+        people[#people + 1] = { id = pp.id, name = pp.name, room = pp.room, status = ctx and ctx.status and ctx.status(pp) or nil }
+      end
+      out[#out + 1] = { id = id, title = q.title or id, state = st, steps = steps, giver = giver or q.giver,
+        place = (q.where and q.where.label and line(c, id, q.where.label)) or q.place, hint = line(c, id, hintKey), tracked = tracked == id,
+        people = people, locked = st == "locked" and ctx and ctx.why and ctx.why(q.offer) or nil, where = q.where }
+    end
+  end
+  table.sort(out, function(a, b)
+    if (a.state == "done") ~= (b.state == "done") then return a.state ~= "done" end
+    return a.title < b.title
+  end)
+  return out
+end
+
+-- round 3: the app's context for entries(): conditions through PlusField, people's status
+function M.ctx(session, f)
+  local pf = session and session.field
+  if not pf then return nil end
+  f = f or pf:field()
+  local c = session.watcher.content
+  local function roomName(room)
+    for _, q in pairs(c.quests or {}) do
+      if q.where and q.where.room == room and q.where.label then return line(c, q.id, q.where.label) end
+    end
+    return room
+  end
+  return {
+    cond = function(cnd) return pf:cond(cnd, f) end,
+    why = function(cnd) return pf:condWhy(cnd, f) end,
+    status = function(pp)
+      local here = f and f.rec and f.rec.name == pp.room
+      if here then
+        local w = pf.why and pf.why[pp.id]
+        if w == "shown" then return "here" end
+        return w or "here (not placed yet)"
+      end
+      local why = pf:condWhy(pp.e.when, f)
+      if why then return "absent: " .. why end
+      local tr = pp.e.trainer and c.trainers[pp.e.trainer]
+      local ns = pp.e.trainer and pp.e.trainer:match("^([^%.]+)")
+      if tr and ns and session.store:flag(ns .. ".beat_" .. tr.id) then return "beaten - in " .. tostring(roomName(pp.room)) end
+      return "in " .. tostring(roomName(pp.room))
+    end,
+  }
+end
+
+-- ---- the P*DA entry -------------------------------------------------------------------------------
+local function active()
+  local B = package.loaded["src.colosseum.plus.PlusBoot"]
+  return B and B.active
+end
+
+function M.installRows()
+  local okP, PdaS = pcall(require, "src.colosseum.field.FieldPdaScreen")
+  if not okP or type(PdaS) ~= "table" or PdaS._plusJournal then return end
+  local orig = PdaS.rows
+  if type(orig) ~= "function" then return end
+  PdaS._plusJournal = orig
+  PdaS.DESC = PdaS.DESC or {}
+  PdaS.DESC[M.ROW_M] = M.DESC_M
+  PdaS.rows = function(W, flags, ...)
+    local out = orig(W, flags, ...)
+    if active() then pcall(M.addRow, out, PdaS) end
+    return out
+  end
+end
+
+function M.addRow(out, PdaS)
+  if type(out) ~= "table" or #out == 0 then return end
+  for _, r in ipairs(out) do if r.m == M.ROW_M then return end end
+  local cancelIx = #out
+  for i, r in ipairs(out) do if r.m == PdaS.CANCEL then cancelIx = i end end
+  local gap = 56
+  if #out >= 2 then gap = math.max(20, (out[#out].base or 0) - (out[#out - 1].base or 0)) end
+  local cancel = out[cancelIx]
+  table.insert(out, cancelIx, { el = cancel.el, m = M.ROW_M, plusJournal = true })
+  for k = cancelIx, #out do
+    local r = out[k]
+    r.base = (k == cancelIx) and cancel.base or (out[k - 1].base + gap)
+    r.y = r.base - (PdaS.LIFT or 6)
+    r.slot = k
+  end
+  M.stats.rowsAdded = M.stats.rowsAdded + 1
+end
+
+-- the field's labels for the two ids, and the bag's keys (per field)
+function M.attach(session, f)
+  if not f or session.journalField == f then return end
+  local okW, GW = pcall(require, "src.colosseum.field.GameWindows")
+  local W = okW and GW.get(f) or nil
+  local c = function() return session.watcher.content end
+  if W and not W._plusJournal then
+    W._plusJournal = true
+    local orig = W.label
+    W.label = function(w, id, ...)
+      if id == M.ROW_M then return line(c(), "plus", "journal") or "JOURNAL" end
+      if id == M.DESC_M then return line(c(), "plus", "journal_desc") or "COLOSSEUM+ quests." end
+      return orig(w, id, ...)
+    end
+  end
+  local bag = f.bag
+  if bag and not bag._plusJournal then
+    bag._plusJournal = true
+    local origKey = bag.keypressed
+    bag.keypressed = function(b, key, ...)
+      local u = b.ui
+      local ps = u and u.kind == "pda" and u.pda
+      if ps and u.plusJournal then return M.key(session, u, key) end
+      if ps and ps.phase == "page" and not u.page and (key == "return" or key == "space" or key == "z" or key == "kpenter") then
+        local sel = u.sel or ps.sel
+        local r = ps.rows and ps.rows[sel or 0]
+        if r and r.m == M.ROW_M then
+          ps.sel = sel
+          local tab = 1
+          for i, name in ipairs(M.TABS) do if #M.entries(c(), session.store, name) > 0 then tab = i; break end end
+          u.plusJournal = { tab = tab, sel = 1, t0 = love.timer.getTime() }
+          M.stats.opened = M.stats.opened + 1
+          return true
+        end
+      end
+      return origKey(b, key, ...)
+    end
+  end
+  if W and W._plusJournal and bag and bag._plusJournal then session.journalField = f end
+  pcall(function() require("src.colosseum.front.PlusMenu11").ensurePda() end) -- front r11: the P*DA's rows closed up to fit above its text line (JOURNAL + LINK)
+end
+
+function M.key(session, u, key)
+  local j = u.plusJournal
+  local c, store = session.watcher.content, session.store
+  local list = M.entries(c, store, M.TABS[j.tab], M.ctx(session))
+  if key == "escape" or key == "backspace" or key == "x" then u.plusJournal = nil
+  elseif key == "up" or key == "w" then if #list > 0 then j.sel = (j.sel - 2) % #list + 1 end
+  elseif key == "down" or key == "s" then if #list > 0 then j.sel = j.sel % #list + 1 end
+  elseif key == "left" or key == "a" or key == "q" or key == "pageup" or key == "leftshoulder" then j.tab = (j.tab - 2) % #M.TABS + 1; j.sel = 1
+  elseif key == "right" or key == "d" or key == "e" or key == "pagedown" or key == "tab" or key == "rightshoulder" then j.tab = j.tab % #M.TABS + 1; j.sel = 1
+  elseif key == "return" or key == "space" or key == "z" or key == "kpenter" then
+    local q = list[j.sel]
+    if q and q.state ~= "locked" then
+      store:setVar("plus.tracked", (store:var("plus.tracked") ~= q.id) and q.id or nil)
+      M.stats.tracked = M.stats.tracked + 1
+    end
+  end
+  return true
+end
+
+-- round 7: the BADGES tab's lines (pure: tests) - { { text, kind = "badge" | "hm" | "note", on } }
+function M.badgeLines(session, party)
+  local c, store = session.watcher.content, session.store
+  local Core = require("src.colosseum.plus.hm.HmCore")
+  local st = Core.status(store, c, party)
+  local out = {}
+  local names = {}
+  for _, g in pairs(c.gyms or {}) do names[g.order] = { badge = g.badge and line(c, nil, g.badge.name), gym = g.title, type = g.type } end
+  for n = 1, Core.BADGES do
+    local b = st.badges[n]
+    local nm = names[n]
+    local label = nm and nm.badge or ("BADGE " .. n)
+    out[#out + 1] = { kind = "badge", on = b.got, text = ("%d  %s"):format(n, nm and label or "?"), gymType = nm and nm.type }
+  end
+  for _, h in ipairs(st.hms) do
+    local title = line(c, "hm", h.def.title) or h.id
+    local note = not h.owned and "not yet" or (h.usable and tostring(h.who) or (h.badge and "teach it" or ("needs badge " .. h.def.badge)))
+    out[#out + 1] = { kind = "hm", on = h.owned, text = ("%s  %s"):format(title, note) }
+  end
+  if Core.badgeCount(store) == 0 then out[#out + 1] = { kind = "note", text = line(c, "hm", "badges_none") or "" } end
+  return out
+end
+
+function M.drawBadges(session, f, ui, a, th)
+  local shop = f and f.scripts and f.scripts.shop
+  local party = shop and shop.st and shop.st.party or {}
+  local lines = M.badgeLines(session, party)
+  local GREEN, WHITE, DIM, GOLD = { 0.12, 0.94, 0, a }, { 1, 1, 1, a }, { 0.65, 0.75, 0.68, a }, { 1, 0.86, 0.35, a }
+  local y, x = 150, 42
+  local col2 = false
+  -- round 8: the HM column wraps inside its own width (round 7's "ROCK SMASH: field use: <name>" ran
+  -- past the P*DA panel); a second line is indented under the first, the badge column keeps its rows
+  local COL2_X, COL2_W = 300, 300
+  local bottom = 150
+  for _, l in ipairs(lines) do
+    if l.kind == "hm" and not col2 then col2 = true; x, y = COL2_X, 150 end
+    if l.kind == "note" then
+      local yy = math.max(392, bottom + 6)
+      for _, s in ipairs(ui:wrap(1, l.text, 560) or { l.text }) do ui:text(1, s, 42, yy, { color = DIM }); yy = yy + th + 2 end
+    elseif l.kind == "hm" then
+      local col = l.on and GREEN or DIM
+      local parts = ui:wrap(1, (l.on and "* " or "- ") .. l.text, COL2_W) or { l.text }
+      for i, s in ipairs(parts) do ui:text(1, (i > 1 and "   " or "") .. s, x, y, { color = col }); y = y + th + (i < #parts and 1 or 5) end
+      bottom = math.max(bottom, y)
+    else
+      ui:text(1, (l.on and "* " or "- ") .. l.text, x, y, { color = l.on and GOLD or DIM })
+      y = y + th + 8
+      bottom = math.max(bottom, y)
+    end
+  end
+end
+
+-- ---- drawing (after the field: over the P*DA) ---------------------------------------------------------
+function M.draw(session, f, L)
+  local u = f and f.bag and f.bag.ui
+  local j = u and u.kind == "pda" and u.plusJournal
+  if not j then return end
+  local g = love.graphics
+  local okU, GameUi = pcall(require, "src.colosseum.field.GameUi")
+  local ui = okU and GameUi.get(f)
+  local W = require("src.colosseum.field.GameWindows").get(f)
+  local PdaS = require("src.colosseum.field.FieldPdaScreen")
+  local c, store = session.watcher.content, session.store
+  local list = M.entries(c, store, M.TABS[j.tab], M.ctx(session, f))
+  if j.sel > #list then j.sel = math.max(1, #list) end
+  local a = math.min(1, (love.timer.getTime() - (j.t0 or 0)) / 0.15)
+  g.push("all")
+  g.origin()
+  local v = L.view
+  local bd = PdaS.BACKDROP
+  g.setColor(bd[1], bd[2], bd[3], 1)
+  g.rectangle("fill", v.x, v.y, v.w, v.h)
+  g.pop()
+  if not (ui and W) then
+    -- no game art (an old cache): plain text
+    local fnt = f:font(16 * L.u)
+    g.setFont(fnt)
+    g.setColor(0.2, 1, 0.2, 1); g.print("JOURNAL  " .. M.TABS[j.tab], v.x + 20, v.y + 20)
+    for i, q in ipairs(list) do g.setColor(1, 1, 1, i == j.sel and 1 or 0.7); g.print(q.title, v.x + 20, v.y + 40 + i * fnt:getHeight()) end
+    g.setColor(1, 1, 1, 1)
+    return
+  end
+  ui:begin(L)
+  -- scan lines (the P*DA's)
+  g.setColor(0, 0, 0, PdaS.SCAN * 4 * a)
+  for y = 0, 479, 4 do g.rectangle("fill", -2000, y, 4640, 1) end
+  -- the title bar (window 0x71), titled JOURNAL
+  local o = { skip = {}, els = {}, win = require("src.colosseum.field.GameWindows").newObj(0, 0) }
+  o.win.a = 255 * a
+  for kk in pairs(PdaS.HIDE_TOP or {}) do o.skip[kk] = true end -- (X / Search: as on the P*DA's main page)
+  for _, el in ipairs(W:elements(PdaS.TOP)) do
+    if el.e.s and el.e.s > 0 then
+      local s = PdaS.fitSprite(W, ui, PdaS.TOP, el.e.s)
+      if s ~= el.e.s then local ob = require("src.colosseum.field.GameWindows").newObj(el.e.x, el.e.y); ob.sprite = s; o.els[el.i] = ob end
+    end
+  end
+  local title = line(c, "plus", "journal") or "JOURNAL"
+  o.label = function(el)
+    if el.e.m == 0 and el.e.s == 0 and el.e.h > 0 and el.e.h < 40 then return title, PdaS.TITLE_COLOR, 1, "left" end
+    if el.e.m and el.e.m > 0 and not o.skip[el.i] then return W:label(el.e.m, ui, PdaS.FONT_LABEL), PdaS.WHITE, PdaS.FONT_LABEL, "left" end -- front r11: the skipped X / "Search" stay hidden (as the P*DA's main page: the journal has no search)
+  end
+  pcall(W.drawWindow, W, ui, PdaS.TOP, o)
+  local GREEN, WHITE, DIM, GOLD = { 0.12, 0.94, 0, a }, { 1, 1, 1, a }, { 0.65, 0.75, 0.68, a }, { 1, 0.86, 0.35, a }
+  local th = ui:lineHeight(1)
+  -- tabs
+  local tx = 42
+  for i, name in ipairs(M.TABS) do
+    local col = i == j.tab and GREEN or DIM
+    ui:text(1, name, tx, 112, { color = col })
+    if i == j.tab then g.setColor(0.12, 0.94, 0, a); g.rectangle("fill", tx, 112 + th + 2, ui:textWidth(1, name), 2) end
+    tx = tx + ui:textWidth(1, name) + 22
+  end
+  -- round 7: the BADGES tab (the badge case + the HMs: owned, badge, who knows the move)
+  if M.TABS[j.tab] == "BADGES" then
+    pcall(M.drawBadges, session, f, ui, a, th)
+    ui:text(1, "Left/Right tab   B back", 42, 440, { color = DIM })
+    g.setColor(1, 1, 1, 1)
+    ui:finish()
+    return
+  end
+  -- the list
+  local y = 150
+  local ph = M.PLACEHOLDER[M.TABS[j.tab]]
+  if ph then
+    for _, l in ipairs(ui:wrap(1, line(c, "plus", ph) or "Nothing here yet.", 560) or {}) do ui:text(1, l, 42, y, { color = DIM }); y = y + th + 2 end
+  elseif #list == 0 then ui:text(1, "No entries yet.", 42, y, { color = DIM }) end
+  for i, q in ipairs(list) do
+    local mark = q.state == "done" and "+" or (q.state == "locked" and "x" or (q.state == "offered" and "!" or (q.tracked and ">" or "-")))
+    local col = i == j.sel and GREEN or WHITE
+    local t = mark .. " " .. q.title
+    while #t > 4 and ui:textWidth(1, t) > 255 do t = t:sub(1, -5) .. ".." end -- round 3: keep clear of the panel
+    ui:text(1, t, 42, y, { color = col })
+    y = y + th + 8
+  end
+  -- the chosen quest
+  local q = list[j.sel]
+  if q then
+    local x, w = 310, 306
+    local yy = 150
+    local cut = false
+    local function para(s, col)
+      for _, l in ipairs(ui:wrap(1, s, w) or { s }) do
+        -- round 3: the panel stops above the key legend (a long quest shows "...")
+        if yy + th > M.PANEL_BOTTOM then
+          if not cut then ui:text(1, "...", x, yy - th - 2 + th, { color = DIM }) end
+          cut = true
+          return
+        end
+        ui:text(1, l, x, yy, { color = col }); yy = yy + th + 2
+      end
+    end
+    para(q.title, GOLD)
+    yy = yy + 4
+    if q.giver then para("FROM  " .. tostring(q.giver), DIM) end
+    if q.place then para("WHERE " .. tostring(q.place), DIM) end
+    local stTxt = q.state == "done" and "DONE" or (q.state == "locked" and "NOT YET" or (q.state == "offered" and "NEW" or (q.tracked and "TRACKED" or "ACTIVE")))
+    para(stTxt, q.state == "done" and GREEN or WHITE)
+    if q.locked then para("(" .. q.locked .. ")", DIM) end
+    -- round 3: who belongs to the quest and where they are (or why they are absent), first
+    if q.people and #q.people > 0 and q.state ~= "locked" then
+      yy = yy + 4
+      for _, pp in ipairs(q.people) do para(tostring(pp.name) .. ": " .. tostring(pp.status or pp.room), DIM) end
+    end
+    yy = yy + 6
+    if q.state ~= "locked" and q.state ~= "offered" then
+      for k, s in ipairs(q.steps) do para((s.done and "[x] " or "[ ] ") .. (s.title or ("STEP %d"):format(k)), s.done and GREEN or WHITE) end
+    end
+    if q.hint then yy = yy + 6; para(q.hint, WHITE) end
+  end
+  ui:text(1, "Up/Down choose   Left/Right tab   A track   B back", 42, 440, { color = DIM })
+  g.setColor(1, 1, 1, 1)
+  ui:finish()
+end
+
+return M

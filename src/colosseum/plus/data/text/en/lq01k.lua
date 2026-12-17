@@ -1,0 +1,42 @@
+-- COLOSSEUM+ LEGENDS round 5: original lines of the KEY QUEST "A Pass in the Ice" (ns "lq01k"; LQ01's area key, the
+-- WEATHER PASS). All writing is ours; no line comes from the disc.
+return {
+  kind = "text", lang = "en", ns = "lq01k",
+  lines = {
+    title = "A Pass in the Ice",
+    where = "MT. BATTLE (the west lawn, by the old trail's chained gate)",
+    offer_hint = "Opens with FROSTVEIN HOLLOW: once DAKIM has been beaten at Mt. Battle and Wes holds two circuit badges. A ranger waits at the old west trail's gate.",
+    done_hint = "The WEATHER PASS opens the old west trail's chain lock.",
+    calla_name = "RANGER CALLA",
+    courier_name = "WEATHER UNIT COURIER",
+    step_ask = "Ask RANGER CALLA why the old west trail is chained shut",
+    step_courier = "Stop the WEATHER UNIT COURIER who carries the unit's pass cards",
+    step_thaw = "Thaw the courier's frozen cold case (a FIRE-type POKeMON can melt it)",
+    step_key = "Bring the pass card to RANGER CALLA",
+    calla_ask = {
+      "Careful there. This trail's closed - and not by us. I'm CALLA, I ride patrol for the ORRE RANGERS on the mountain.",
+      "Last night a crew in white coats came down the old west trail and ran a chain across it. Card lock. Their own.",
+      "They call themselves the WEATHER UNIT. One of them, a courier, still runs their pass cards up and down the lawn.",
+      "Get his card and I can read the lock. I'd go myself, but somebody has to watch this gate.",
+    },
+    calla_wait = "The courier keeps to the lawn's south side, by the rocks. White coat, can't miss him.",
+    calla_case = "He froze it? Their kit runs cold enough to freeze a card into its case. Anything that burns would loosen it.",
+    calla_card = {
+      "Let me see... There. Frost codes on the strip - it's keyed to that chain. Funny how a lock that hates the heat loves a warm card.",
+      "Take it. It's your pass now.",
+    },
+    got_key = "{player} received the WEATHER PASS! It went into the KEY ITEMS pocket.",
+    calla_go = "Old TOBIN keeps watch further up the lawn. If the springs are freezing, that trail is where it starts.",
+    calla_after = "The chain answers to your pass now. Be careful up there - that cold isn't natural.",
+    courier_intro = "A RANGER sent you? My cards don't go to rangers. They don't go to anybody!",
+    courier_after = "Fine! But you'll never get the card out - my case keeps everything at minus forty!",
+    courier_beaten = "The card's in my cold case. Good luck - it's frozen solid.",
+    case_look = "The courier's cold case, frozen shut in a block of ice. A pass card shows through the frost.",
+    case_hint = "A FIRE-type POKeMON could melt it.",
+    case_done = "The case lies open in a puddle. The pass card came free.",
+    gate_chained = "A chain runs across the old trail's gate. Its lock is a grey box with a card slot, stamped with a snowflake.",
+    gate_not_yet = "Nobody seems to be watching it yet. (NOT YET: DAKIM of Mt. Battle and two circuit badges.)",
+    gate_ask_calla = "A RANGER stands guard beside it.",
+    gate_need_pass = "It needs the WEATHER UNIT's own pass card.",
+  },
+}

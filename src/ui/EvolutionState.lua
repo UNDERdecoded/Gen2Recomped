@@ -52,7 +52,7 @@ local function frontSprite(game, species, mon)
     game.data, species, "front", { mon = mon, kind = "evolution" })
   if not path then return nil, false end
   local ok, img = pcall(love.graphics.newImage, path)
-  return ok and img or nil, ok and trueColor or false
+  return ok and img or nil, ok and trueColor or false, path
 end
 
 function EvolutionState.new(game, mon, newSpecies, onDone, via, evo)
@@ -75,8 +75,8 @@ function EvolutionState.new(game, mon, newSpecies, onDone, via, evo)
     self.cancelable = false
   end
   self.oldName = mon.nickname or game.data.pokemon[mon.species].name
-  self.oldSprite, self.oldSpriteTrueColor = frontSprite(game, mon.species, mon)
-  self.newSprite, self.newSpriteTrueColor = frontSprite(game, newSpecies, mon)
+  self.oldSprite, self.oldSpriteTrueColor, self.oldPath = frontSprite(game, mon.species, mon)
+  self.newSprite, self.newSpriteTrueColor, self.newPath = frontSprite(game, newSpecies, mon)
   self.t = 0
   self.done = false
   self.canceled = false
@@ -105,7 +105,14 @@ function EvolutionState:update(dt)
       end))
     return
   end
-  if self.t >= FLASH_FRAMES then
+  -- r157: Gen 2 runs EvolutionAnimation's own length (src/ui/Gen2Evo157.lua)
+  local length = FLASH_FRAMES
+  do
+    local G157 = require("src.ui.Gen2Evo157")
+    local T157 = G157.tables(game)
+    if T157 then length = G157.length(T157) end
+  end
+  if self.t >= length then
     self.done = true
     local Evolution = require("src.pokemon.Evolution")
     Evolution.apply(game, self.mon, self.newSpecies, self.via, self.evo)
@@ -129,6 +136,11 @@ function EvolutionState:update(dt)
 end
 
 function EvolutionState:draw()
+  -- r157: Gen 2 plays the cartridge's own timeline (src/ui/Gen2Evo157.lua)
+  do
+    local ok, drew = pcall(require("src.ui.Gen2Evo157").draw, self)
+    if ok and drew then return end
+  end
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.rectangle("fill", 0, 0, 160, 144)
 

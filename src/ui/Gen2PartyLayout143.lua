@@ -149,7 +149,12 @@ function M.draw(menu, drawIcon)
       local c = cells[k]
       local x, y = c.col * 8, (c.row + dy) * 8
       if k == "names" then
-        Font.draw(mon.nickname or def.name or "", x, y)
+        -- r154: an egg is never shown by its species (the cartridge names
+        -- every egg "EGG"; one placed without a nickname used to read
+        -- TOTODILE)
+        local nm = mon.nickname
+        if egg and not nm then nm = ((data.field or {}).egg or {}).name or "EGG" end
+        Font.draw(nm or def.name or "", x, y)
       elseif egg then -- PartyMenuCheckEgg: an EGG shows its name only
       elseif k == "hpbar" then
         local shown = mon
@@ -216,10 +221,23 @@ function M.draw(menu, drawIcon)
   end
   if menu.submenu then
     local n = #menu.subItems
+    -- r154: MonSubmenu's own box (monMenuBox154: columns 6-19 on all five
+    -- cartridges, labels two in / two down, rows two apart)
+    local B = data.field and data.field.gen2RomTables and data.field.gen2RomTables.monMenuBox154
+    if type(B) == "table" and tonumber(B.left) and tonumber(B.right) then
+      local bottom, step = tonumber(B.bottom) or 17, tonumber(B.step) or 2
+      local top = bottom - step * (n + 1) + 1
+      local dx, dy = tonumber(B.labelDx) or 2, tonumber(B.labelDy) or 2
+      Font.drawBox(B.left, top, B.right - B.left + 1, bottom - top + 1)
+      local y0 = (top + dy) * 8
+      for si, entry in ipairs(menu.subItems) do Font.draw(entry.label, (B.left + dx) * 8, y0 + (si - 1) * step * 8) end
+      Font.drawCode(Theme.cursor, (B.left + dx - 1) * 8, y0 + (menu.subIndex - 1) * step * 8)
+    else
     Font.drawBox(9, 17 - n * 2 - 1, 11, n * 2 + 1)
     local y0 = (17 - n * 2) * 8
     for si, entry in ipairs(menu.subItems) do Font.draw(entry.label, 88, y0 + (si - 1) * 16) end
     Font.drawCode(Theme.cursor, 80, y0 + (menu.subIndex - 1) * 16)
+    end
   end
   if menu.overlay then pcall(menu.overlay, menu) end
   love.graphics.setColor(1, 1, 1, 1)

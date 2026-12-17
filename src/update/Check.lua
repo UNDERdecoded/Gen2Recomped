@@ -180,7 +180,11 @@ function Check.capability()
   }
   local suppressed = _G.POKEPORT_NOTIFY_ONLY_UPDATES
     or os.getenv("POKEPORT_NOTIFY_ONLY_UPDATES") == "1"
-  if suppressed then
+  if os.getenv("RECOMPLAUNCHER") == "1" then
+    -- Started by RecompLauncher, which installs every release itself: no
+    -- check, no download, and Boot.run mounts no payload (src/update/Boot.lua).
+    cap.mode, cap.reason = "managed", "RecompLauncher keeps this copy up to date"
+  elseif suppressed then
     cap.mode, cap.reason = "suppressed", "POKEPORT_NOTIFY_ONLY_UPDATES is set"
   elseif host == "PS5" then
     -- A homebrew title is installed by the player (ShadowMountPlus mounts the
@@ -211,8 +215,11 @@ function Check.capability()
   --   "package"   a packaged container (UWP/MSIX) -- install a newer package
   --   "homebrew"  PS5 homebrew -- copy the new release over FTP
   --   "releases"  no transport, but a desktop that can open a page
+  --   "recomplauncher"  RecompLauncher updates it -- a note, no button
   if cap.mode == "self-update" then
     cap.advice = "download"
+  elseif cap.mode == "managed" then
+    cap.advice = "recomplauncher"
   elseif host == "NX" then
     cap.advice = "ota"
   elseif host == "PS5" then
@@ -237,7 +244,8 @@ end
 -- The launcher turns this into a sentence and decides whether to draw a button;
 -- tools/auto_update_check.lua asserts the launcher handles every value this can
 -- return, so a fifth one cannot be added here and ignored there.
-Check.ADVICE = { download = true, ota = true, package = true, homebrew = true, releases = true }
+Check.ADVICE = { download = true, ota = true, package = true, homebrew = true, releases = true,
+                 recomplauncher = true }
 
 function Check.advice()
   return Check.capability().advice or "releases"
@@ -420,6 +428,13 @@ function Check.start()
   -- by Check.download, which on a host that never draws an Update button is
   -- never called -- so the Switch and Xbox produced no diagnostic at all.
   local cap = Check.capability()
+  if cap.mode == "managed" then
+    -- RecompLauncher's copy: nothing is fetched, and the banner's notify row
+    -- says who keeps it up to date instead of offering an update.
+    drain()
+    cache = { status = "notify", error = cap.reason }
+    return
+  end
   if not cap.transport then
     -- No HTTPS client reachable from Lua (the Switch, an Xbox UWP container, a
     -- desktop with no curl).  Spinning up the worker only to have it time out

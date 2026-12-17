@@ -292,6 +292,7 @@ local function onView(game, r)
   if not r then return false end
   local w, h = game.viewW or 240, game.viewH or 160
   local cx, cy = game.cam.x - (w - 240) / 2, game.cam.y - (h - 160) / 2
+  if game.zoomView151 then cx, cy = game.zoomView151.x, game.zoomView151.y end   -- zoom fix: the zoomed view's own spot (ZoomFix151)
   return r.x < cx + w and r.x + r.w > cx and r.y < cy + h and r.y + r.h > cy
 end
 

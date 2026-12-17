@@ -121,11 +121,11 @@ local ok,err=xpcall(function()
   end
  end
  local lastStage,lastAt=nil,0
- local function progress(value,total,stage,current,stageTotal)
+ local function progress(value,total,stage,current,stageTotal,detail) -- speed: optional detail line (Colosseum: archive count + ETA)
   local now=love.timer.getTime()
   if stage~=lastStage or now-lastAt>=0.05 or current==stageTotal then
    if stage~=lastStage then Recovery.stage(stage) end
-   channel:push({kind='progress',progress=value/total,stage=stage,current=current,total=stageTotal})
+   channel:push({kind='progress',progress=value/total,stage=stage,current=current,total=stageTotal,detail=detail})
    lastStage,lastAt=stage,now
   end
  end

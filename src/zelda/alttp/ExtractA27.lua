@@ -181,7 +181,50 @@ X.EXTRA = { { "people30", "Townsfolk30" }, { "spr31", "Sprites31" }, { "games31"
             { "stair138", "Stair138" },     -- r138: the stairs' room high byte, +0xB1E kept as the cartridge's writers do, the level offset's branch (sites checked)
             { "fire138", "Fire138" },       -- r138: the outdoor fireball's shield test is Fire85's (spark, sound, sword remap; no import data)
             { "fire139", "Fire139" },       -- r139: Sprite_SpawnFireball's sound for the spat fireballs (id / call / callers checked)
-            { "start139", "Start139" } }    -- r139: the starting points' palace / level bytes and +0xB1E from the entrance's low nibble (loader offsets checked)
+            { "start139", "Start139" },    -- r139: the starting points' palace / level bytes and +0xB1E from the entrance's low nibble (loader offsets checked)
+            { "start140", "Start140" },    -- r140: the save's starting point 7 before the sword, record 7, Module05's location menu (immediates / literals checked)
+            { "pan140", "Pan140" },    -- r140: a sound's pan / volume from the sprite's screen spot (the player's flags / bounds / doubles / commands checked), the spat fireball's spot
+            { "zora140", "Zora140" },    -- r140: the Zora's water test point (Sprite_CheckTileCollision's flags2 0x20 point, its tables via literals, the deep compare)
+            { "death141", "Death141" },    -- r141: the game over's continue menu (Module05's BMG 0x18B / 0x18C, the saved place; Death_Func15 / Module05 / the recorder's callers checked)
+            { "pan141", "Pan141" },    -- r141: the enemy hit's / bomb's / chest's sound spots (the wrappers' calls / literals, the chest's inline spot checked)
+            { "music141", "Music141" },    -- r141: a continue's music request at a starting point (the house's byte before the sword; compares / literals checked)
+            { "dark141", "Dark141" },    -- r141: Link's house's lights-out clear / the opening's tint and brightening, the lit-torch room object (immediates / literals / routine checked)
+            { "bed142", "Bed142" },    -- r142: Link in bed at the opening (the tuck / bedspread / snore / getting-up states, LinkOam's bed row; immediates / literals / tables checked)
+            { "pan142", "Pan142" },    -- r142: the near-Link / death / shatter / arrow-stop / key-door sound spots (wrapper calls / literals / the shatter table checked)
+            { "place142", "Place142" },    -- r142: the saved place recorded only by the cartridge's callers (no interior entrance; the compared area with room 0 skipped; literal / compares / calls checked)
+            { "text143", "Text143" },    -- r143: the text box's keys / wait countdown / chime / choice and command sounds (table entries / literal / immediates / calls checked)
+            { "menu143", "Menu143" },    -- r143: the item menu's opening / closing and the world map's sounds (immediates / calls / state table checked)
+            { "start143", "Start143" },    -- r143: START = the cartridge's Continue / Save / Sleep dialogue (masks / messages / sounds / state table / save and fade calls checked)
+            { "uncle143", "Uncle143" },    -- r143: the uncle stands through the opening and walks out (sub / state tables, leg / speed tables via literals, immediates checked)
+            { "frontlive144", "FrontLive144" },    -- r144: the front end run live by the cartridge's own code (save / copy / erase / record routines' prologues checked; ROM blocks in front144.bin)
+            { "fix144", "Fix144" },
+            { "text145", "Text145" },
+            { "front145", "FrontFast145" },
+            { "owmap146", "OwMap146" },
+            { "text146", "Text146" },
+            { "bright146", "Bright146" },
+            { "sym147", "Sym147" },      -- r147: the messages' symbols as the copy writes them (both tables via their literals, the speed pair, the arrow's compare checked)
+            { "quit147", "Quit147" },    -- r147: module 0x17 after Quit (sub table via its literal, the fade's clock / steps / music call, the soft reset checked)
+            { "map147", "Map147" },      -- r147: the world map's slot-15 (mirror portal) marker (area compare, spot arrays / flag table via literals, calls checked)
+            { "order147", "Order147" },
+            { "bomb147", "Bomb147" },
+            { "hook147", "Hook147" },
+            { "text148", "Text148" },    -- r148: a wait / end / choice handler runs on the frame the print reaches it (the wait / end countdown calls checked)
+            { "menu148", "Menu148" },    -- r148: the item menu's brackets from state 2 and state 6's equip (call / literals / table entry checked)
+            { "death148", "Death148" },  -- r148: the game over's fades from module 0x12's own run at import (table / states / red immediate checked)
+            { "bomb148", "Bomb148" },   -- r148: a thrown bomb's first arc, landing count and lift / throw sounds (immediates, speed tables via literals, pan calls checked)
+            { "death149", "Death149" },   -- r149: the game over's spin poses, GAME OVER letters and save / continue menu from module 0x12's own run at import (immediates / literals checked)
+            { "hook149", "Hook149" },   -- r149: the hookshot's wall-hit sounds by +0x1784 (R14) from every TileDetect handler run at import (literal / masks / ids / calls checked)
+            { "spark150", "Spark150" },   -- r150: the hookshot's wall-hit spark (ancilla 6: type / timer / stage end / spot tables, handler / draw calls checked)
+            { "spin150", "Spin150" },   -- r150: the death spin's step-13 OBJ (immediates checked, module 0x12 run to state 5 at import)
+            { "cam150", "Cam150" },   -- r150: the dungeon camera's bounds / triggers / the entrance's first screen (loader fields / adjustments, camera immediates checked)
+            { "go150", "Go150" },   -- r150: only Link's OBJ during the game over (the main loop's OAM clear, module 0x12's LinkOam call checked)
+            { "ganon150", "Ganon150" },   -- r150: Ganon's room's BLDY on the curved colours with the 5-bit steps (no ROM reads)
+            { "zf151", "ZoomFix151" } }   -- zoom fix: a zoomed view centred on Link, kept in the room / world (no ROM reads, nothing stored)
+              -- r147: the hookshot's chain sound (executor step / reload / id checked); a thrown bomb's landings (sound / bounces / stop from 0x0811A234, checked); the brightness curve before the fades / dark-room blends (no ROM reads)
+              -- r146: a choice's cursor message printed by the text speed (no ROM reads); ADJUST BRIGHTNESS applied in the game (the curves via both converters' literal, IWRAM +7 loads checked)
+              -- r146: the world map's markers (0x080B23F8: tables via literals, slots, the projection's constants) and its fades (state table / steps checked)
+              -- r145: the live front end's picture for phones (JIT off: tile rows, cached BG layers, packed colours; every other frame when over budget; no ROM reads)   -- r145: the text box prints by the file's MESSAGE SPEED (letters per frame, the scroll animation, the speed-up key, the speed command; literal / immediates / tables checked)   -- r144: the sleep message keeps the cartridge's R / A glyphs; no "Saved." toast over the cartridge's save text (no ROM reads)    -- r144: the front end run live by the cartridge's own code (save / copy / erase / record routines' prologues checked; ROM blocks in front144.bin)
               -- r137: the spiral stairs' landing by RepositionLinkAfterSpiralStairs (index / level offset rule) and their sounds (literals / immediates / tables / calls checked)
               -- r136: the spiral stairs' walk (Link's steps, the turn, the walk-out) and palette filter (calls / immediates / tables checked)
                  -- r131: a dark room's OBJ priority step (0x080A452C's compare / palette bit / step, the room load's value, checked)   -- r130: the Master Sword's sparkle (ancilla 0x35) and the white filter's additive / lighten steps and ranges (checked)   -- r129: the Master Sword's receipt (white filter submodule, the receipt's count / message / palette flash: immediates / literals / calls checked)   -- r128: the chest receipt's spot (AncillaAdd_ItemReceipt method 1, the chests' tiles), the rupees' turn, the swords' colours (checked)    -- r127: the receipt's own picture (kReceiveItemGfx / TransferItemReceiptToBuffer, checked)    -- r126: the HUD shows the counted rupees (Hud_RefillLogic's shown word, checked)       -- r125: a person's gift's spot and picture size (AncillaAdd_ItemReceipt's offsets / size table, checked)   -- r123: the boss heart container's receipt and the victory heals (sites / tables checked)   -- r122: shop 13 (room byte 0x28) and wares 0x10-0x12, the clerk's rare-bee line, bottled wares sold (routines run / sites read at import)   -- r122: Hud_RefillHealth / Hud_RefillMagic run at import; potions / people / big fairy through the HUD fillers   -- r121: a person's gift held up for the receipt timer before its text; the chest's timer (AncillaAdd_ItemReceipt's immediates)   -- r121: hearts / magic through the HUD fillers over frames (Hud_RefillLogic run at import), the 5-arrow drop's own byte   -- r121: the Dark World's peg field (HandlePegPuzzles' second branch, the area's event overlay run at import)   -- r120: the shops' wares (the shopkeeper's prep routines run at import)   -- r119: the overlay tags' base overlays and the rollers' directions (tag routines / preps read at import)   -- r119: the Mire overlay's BG1 tiles (the entrance overlays run at import)   -- r119: the outdoor tile classes (each attribute's handler run at import)   -- r119: the doors' final types (each wall's dispatcher run per type at import)   -- r119: the hammer's smashed tiles and the cut kinds / sounds (the tile routines run again, the debris call's kind caught)   -- r118: the lift / sword / shovel / hammer / pile tiles from their routines' runs, kDoorAnimTiles, kTileBelow   -- r118: the Mire / Turtle Rock / Skull Woods openings from the entrance routine's own run (trigger sites checked, overlay compared)

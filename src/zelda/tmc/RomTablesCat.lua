@@ -657,4 +657,5 @@ return {
   ["Moldworm133.RISE"] = { 0x080CBC70, "s8", 32, base = 0, ck = 0xDE800E00 }, -- round 133: moldworm.c gUnk_080CBC70 (x, y pairs round Link: where the head may rise)
   ["Moldworm133.HOLD_Y"] = { 0x080CBC90, "s8", 8, base = 0, ck = 0x10040302 }, -- round 133: moldworm.c gUnk_080CBC90 (the held Link's y offset by facing)
   ["Moldworm133.MOUTH"] = { 0x080CBCB8, "s8", 16, base = 0, ck = 0x2A400600 }, -- round 133: moldworm.c gUnk_080CBCB8 (the mouth's point by facing, x, y)
+  ["Seed141.SHIELD_HB"] = { 0x08127250, "{x:s8,y:s8,x4,w:u8,h:u8}", 4, base = 0, ck = 0x46A70423 }, -- round 141: playerItemShield.c gUnk_08127250 .. 68 (the shield's hitbox by animationState >> 1)
 }

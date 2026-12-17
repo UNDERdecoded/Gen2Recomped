@@ -65,7 +65,15 @@ local function dexRatingKey(owned)
   return ("_DexRatingText_Own%dTo%d"):format(lo, lo + 9)
 end
 
-function HallOfFame.new(game, onDone)
+function HallOfFame.new(game, onDone, mode)
+  -- r158: Gen 2 plays the cartridge's own Hall of Fame (src/ui/Gen2HallOfFame158.lua)
+  do
+    local okG, G158 = pcall(require, "src.ui.Gen2HallOfFame158")
+    if okG then
+      local okN, inst = pcall(G158.new, game, onDone, mode)
+      if okN and inst then return inst end
+    end
+  end
   local self = setmetatable({}, HallOfFame)
   self.game = game
   self.onDone = onDone

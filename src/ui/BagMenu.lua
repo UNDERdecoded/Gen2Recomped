@@ -48,7 +48,9 @@ local function buildItems(game, pocket)
   local items = {}
   for _, id in ipairs(Bag.order(game.save)) do
     local def = game.data.items[id]
-    if not pocket or pocketOf(def, id) == pocket then
+    -- r152: Polished's six pockets (src/ui/Gen2PackScreen152.lua)
+    local p152 = pocket and select(2, pcall(require("src.ui.Gen2PackScreen152").pocketKey, game, def)) or nil
+    if not pocket or (type(p152) == "string" and p152 or pocketOf(def, id)) == pocket then
       table.insert(items, {
         value = id,
         label = def and def.name or id,
@@ -59,6 +61,9 @@ local function buildItems(game, pocket)
   -- GEN 2'S TM/HM POCKET IS IN MACHINE ORDER, not the order things were
   -- picked up: TMHM_DisplayPocketItems walks the machine numbers 1..n (TMs,
   -- then HMs), whatever the bag's own list says (round 115)
+  -- GEN 2 (round 151): the machine rows as TMHM_DisplayPocketItems prints
+  -- them (src/ui/Gen2Pack151.lua)
+  if pocket == "TM_HM" then pcall(require("src.ui.Gen2Pack151").machineRows, game, items) end
   if pocket == "TM_HM" and require("src.core.GameVersion").isGen2() then
     local function key(row)
       local m = (game.data.items[row.value] or {}).machine
@@ -71,6 +76,8 @@ local function buildItems(game, pocket)
       return tostring(a.value) < tostring(b.value)
     end)
   end
+  -- r152: the scrolling menu's CANCEL row (src/ui/Gen2PackScreen152.lua)
+  if pocket then pcall(require("src.ui.Gen2PackScreen152").addCancel, game, items) end
   return items
 end
 
@@ -1138,6 +1145,9 @@ function BagMenu.new(game, opts)
   local list
   -- Gen2 pages the pack; Gen1's bag is one flat list (pocket = nil)
   local gen2 = require("src.core.GameVersion").isGen2()
+  -- r152: Polished's six pockets in its own order (src/ui/Gen2PackScreen152.lua)
+  local POCKETS = gen2 and select(2, pcall(require("src.ui.Gen2PackScreen152").pocketList, game)) or nil
+  if type(POCKETS) ~= "table" then POCKETS = BagMenu.POCKETS end
   local pocketIndex = gen2 and (opts.pocketIndex or 1) or nil
   local function pocketKey()
     return pocketIndex and POCKETS[pocketIndex].key or nil
@@ -1152,6 +1162,7 @@ function BagMenu.new(game, opts)
     kind = "bag",
     pocketIndex = pocketIndex and (pocketIndex - 1) or 0,
     onPocketSwitch = pocketIndex and function(l, delta)
+      pcall(require("src.ui.Gen2PackScreen152").onSwitch, l, pocketIndex - 1)
       pocketIndex = ((pocketIndex - 1 + delta) % #POCKETS) + 1
       l.pocketIndex = pocketIndex - 1
       l.title = POCKETS[pocketIndex].title
@@ -1176,8 +1187,15 @@ function BagMenu.new(game, opts)
     -- until now, so every cache imported before this carries none and would
     -- otherwise show an empty box on every row.  Re-importing fills them in.
     footer = gen2 and function(_, row)
+      if row and row.cancel152 then return nil end -- UpdateItemDescription: CANCEL clears the box
       local def = row and row.value and game.data.items[row.value]
       local text = def and def.description
+      -- GEN 2 (round 151): a machine shows its move's description
+      -- (TMHM_ShowTMMoveDescription; src/ui/Gen2Pack151.lua)
+      do
+        local okM, mt = pcall(require("src.ui.Gen2Pack151").machineDesc, game, def)
+        if okM and mt then text = mt end
+      end
       if type(text) == "string" and text ~= "" then return text end
       return moneyLine(game)
     end or moneyLine(game),
@@ -1187,7 +1205,7 @@ function BagMenu.new(game, opts)
     -- pocket page is a filtered view of Bag.order, so the swap is done by
     -- item id rather than by row number.
     onSelectKey = function(item, l)
-      if not item then return end
+      if not item or item.cancel152 then return end
       if not l.swapIndex then
         l.swapIndex = l.index
         return
@@ -1197,6 +1215,12 @@ function BagMenu.new(game, opts)
       refresh(l)
     end,
     onChoose = function(item)
+      -- r152: CANCEL closes the pack like B
+      if item and item.cancel152 and not list.swapIndex then
+        game.stack:pop()
+        if opts.onCancel then opts.onCancel() end
+        return
+      end
       local id = item.value
       local def = game.data.items[id]
       if list.swapIndex then -- A also completes a pending swap
@@ -1318,7 +1342,13 @@ function BagMenu.new(game, opts)
         or { tx = 13, ty = 10, tw = 7, th = th }))
     end,
   })
-  if gen2 then list.sgbPalettes = packPalettes end
+  if gen2 then
+    -- r152: the cartridge's own attribute map (src/ui/Gen2PackScreen152.lua)
+    list.sgbPalettes = function(l)
+      local okZ, z = pcall(require("src.ui.Gen2PackScreen152").zones, l or list)
+      return okZ and z or packPalettes()
+    end
+  end
   return list
 end
 

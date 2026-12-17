@@ -119,7 +119,9 @@ function Room:setTile(layer, tx, ty, metatile)
   local v
   if metatile >= 0x4000 then v = self.assets.specialCollision[metatile - 0x4000] or 0
   else v = self.assets.typeCollision[t[metatile] or 0] or 0 end
-  self.coll[layer][i] = v
+  -- round 149: GetLayerByIndex -- any layer but LAYER_TOP (2) is gMapBottom; Link on layer 3 (both, a bridge's
+  -- end) cutting grass crashed here (coll[3] is nil; object error in Castor Wilds)
+  self.coll[layer == 2 and 2 or 1][i] = v
   self.dirty = true
 end
 

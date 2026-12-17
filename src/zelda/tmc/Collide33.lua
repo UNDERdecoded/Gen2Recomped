@@ -42,7 +42,13 @@ function M.isSolid(room, x, y, layer, ctype)
   ctype = ctype or 0
   if ctype == 0 then return room:isSolid(x, y, layer) end
   x, y = math.floor(x), math.floor(y)
-  if x < 0 or y < 0 or x >= room.width or y >= room.height then return true end
+  if x < 0 or y < 0 or x >= room.width or y >= room.height then
+    -- round 149: CreateCollisionDataBorderAroundRoom (playerUtils.c) writes $FF in the column / row just past the
+    -- room on both layers (x / y -1 wrap to column / row $3F), and $FF is free for type 3: an Octorok's rock flies
+    -- over the edge and IsProjectileOffScreen deletes it (Rock146; the port hopped it back off the edge)
+    if x >= -16 and y >= -16 and x < room.width + 16 and y < room.height + 16 then return (FULL[ctype] or ALL) ~= NONE end
+    return true
+  end
   local c = room.coll[layer or 1] or room.coll[1]
   local v = c[rshift(y, 4) * room.tw + rshift(x, 4)] or 0
   if v == 0 then return ctype == 4 end

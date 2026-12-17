@@ -1,0 +1,63 @@
+-- COLOSSEUM+ asset library: BUILDING KIT, style "coast" (POLISH round 2, COLOSSEUM_PLUS.md 17.18): the island / cove towns.
+-- The disc has no port town; this style takes Orre's own weathered pieces BY REFERENCE: Outskirt Stand's peeling painted
+-- planks and its whitewashed, salt-stained plaster (S1_out), the riveted grey tin of Pyrite's sheds (M2_out) for the
+-- roofs, Agate's planks for decks and trim (M3_out), Agate's wooden door panel. Kit pieces are ORIGINAL shapes
+-- (assets/BuildKit); plain data.
+return {
+  kind = "pieces", theme = "bk_coast", title = "Building kit: Coast (weathered planks, whitewash, tin roofs)",
+  style = {
+    surfaces = {
+      wall = { room = "S1_out", mat = 1, px = { 118, 854, 134, 156 }, tile = 30 },
+      band = { room = "S1_out", mat = 1, px = { 600, 560, 248, 56 }, tile = 40, h = 6 },
+      trim = { room = "S1_out", mat = 1, px = { 4, 772, 86, 120 }, tile = 14 },
+      roof = { room = "M2_out", mat = 7, px = { 912, 562, 110, 76 }, tile = 26 },
+      floor = { room = "M3_out", mat = 1, px = { 514, 458, 124, 308 }, tile = 22 },
+      door = { room = "S1_out", mat = 1, px = { 418, 402, 44, 108 }, tile = 14 },
+      window = { room = "M1_out", mat = 1, px = { 450, 225, 76, 190 }, tile = 10 },
+      sign = { room = "M3_out", mat = 1, px = { 540, 254, 200, 100 }, tile = 24 },
+      accent = { room = "S1_out", mat = 1, px = { 4, 772, 86, 120 }, tile = 16 },
+      wall2 = { room = "S1_out", mat = 1, px = { 600, 482, 248, 134 }, tile = 46 },
+      wall3 = { room = "S1_out", mat = 1, px = { 260, 862, 146, 156 }, tile = 30 },
+    },
+    door = { room = "M3_out", set = 1, f0 = 0, w = 13, h = 22 },
+    roof = "gable",
+  },
+  disc = { "outskirt.crate_weathered_a", "outskirt.drums_green_trio", "pyrite.barrel", "agate.deck_a", "agate.plank_strip" },
+  list = {
+    { id = "wall_s", title = "Wall 32", tags = { "wall", "coast", "kit" }, kit = { shape = "wall", w = 32, h = 28 } },
+    { id = "wall_m", title = "Wall 48", tags = { "wall", "coast", "kit" }, kit = { shape = "wall", w = 48, h = 28 } },
+    { id = "wall_l", title = "Wall 64", tags = { "wall", "coast", "kit" }, kit = { shape = "wall", w = 64, h = 28 } },
+    { id = "wall_tall", title = "Wall 48, two storeys", tags = { "wall", "coast", "kit" }, kit = { shape = "wall", w = 48, h = 56 } },
+    { id = "wall_door", title = "Wall with a doorway", tags = { "wall", "door", "coast", "kit" }, kit = { shape = "wall_door", w = 48, h = 28 } },
+    { id = "wall_window", title = "Wall with two windows", tags = { "wall", "window", "coast", "kit" }, kit = { shape = "wall_window", w = 48, h = 28, n = 2 } },
+    { id = "corner", title = "Corner pillar", tags = { "corner", "pillar", "coast", "kit" }, kit = { shape = "corner", h = 28 } },
+    { id = "foundation", title = "Foundation plinth", tags = { "foundation", "floor", "edge", "south_edge", "coast", "kit" }, kit = { shape = "foundation", w = 64, d = 48, h = 3 } },
+    { id = "roof_flat", title = "Flat roof + parapet", tags = { "roof", "coast", "kit" }, kit = { shape = "roof_flat", w = 64, d = 48 } },
+    { id = "roof_gable", title = "Gable roof", tags = { "roof", "coast", "kit" }, kit = { shape = "roof_gable", w = 64, d = 48, rise = 14 } },
+    { id = "roof_shed", title = "Shed roof", tags = { "roof", "coast", "kit" }, kit = { shape = "roof_shed", w = 64, d = 48, rise = 8 } },
+    { id = "awning", title = "Awning on posts", tags = { "awning", "canopy", "coast", "kit" }, kit = { shape = "awning", w = 40, d = 14, y = 20 } },
+    { id = "door_frame", title = "Door frame + leaf", tags = { "door", "frame", "coast", "kit" }, kit = { shape = "door_frame" } },
+    { id = "window", title = "Window", tags = { "window", "coast", "kit" }, kit = { shape = "window" } },
+    { id = "stairs", title = "Stairs (6 steps)", tags = { "stairs", "steps", "coast", "kit" }, kit = { shape = "stairs", w = 20, n = 6 } },
+    { id = "balcony", title = "Balcony", tags = { "balcony", "rail", "coast", "kit" }, kit = { shape = "balcony", w = 30, d = 10, y = 28 } },
+    { id = "chimney", title = "Chimney stack", tags = { "chimney", "coast", "kit" }, kit = { shape = "chimney", h = 14 } },
+    { id = "pipe", title = "Pipe (vertical)", tags = { "pipe", "coast", "kit" }, kit = { shape = "pipe", r = 2.4, len = 30 } },
+    { id = "sign", title = "Sign board on posts", tags = { "sign", "signage", "coast", "kit" }, kit = { shape = "sign", w = 24, h = 8, y = 14 } },
+    { id = "arch", title = "Gate arch", tags = { "gate", "arch", "entrance", "coast", "kit" }, kit = { shape = "arch", w = 36, h = 30 } },
+    { id = "fence", title = "Fence run 40", tags = { "fence", "rail", "edge", "south_edge", "coast", "kit" }, kit = { shape = "fence", w = 40, h = 9 } },
+    { id = "shell_hut", title = "Building: hut", tags = { "building", "shell", "small", "coast", "kit" }, kit = { shape = "shell", w = 40, d = 32, floors = 1, roof = "gable", windows = 1 } },
+    { id = "shell_house", title = "Building: house (chimney)", tags = { "building", "shell", "house", "coast", "kit" }, kit = { shape = "shell", w = 64, d = 48, floors = 1, roof = "gable", chimney = { 16, -10 } } },
+    { id = "shell_house2", title = "Building: two-storey house, front terrace", tags = { "building", "shell", "house", "coast", "kit" }, kit = { shape = "shell", w = 64, d = 48, floors = 2, roof = "gable", terrace = 8 } },
+    { id = "shell_lhouse", title = "Building: L-shaped house (wing)", tags = { "building", "shell", "house", "lshape", "coast", "kit" }, kit = { shape = "shell", w = 52, d = 44, floors = 2, roof = "gable", wing = { side = "e", w = 30, d = 30, floors = 1 } } },
+    { id = "shell_shop", title = "Building: shop (overhang, awning, signs)", tags = { "building", "shell", "shop", "mart", "coast", "kit" }, kit = { shape = "shell", w = 72, d = 48, floors = 2, roof = "gable", overhang = 6, awning = true, sign = true, blade = "left" } },
+    { id = "shell_tower", title = "Building: tower (setbacks)", tags = { "building", "shell", "tower", "coast", "kit" }, kit = { shape = "shell", w = 40, d = 40, floors = 3, roof = "flat", setback = 3 } },
+    { id = "shell_hall", title = "Building: hall (gym-size, side wing)", tags = { "building", "shell", "hall", "gym", "coast", "kit" }, kit = { shape = "shell", w = 112, d = 72, floors = 2, roof = "flat", windows = 4, sign = { w = 44, h = 9, y = 34 }, wing = { side = "w", w = 36, d = 48, floors = 1 } } },
+    { id = "shell_terrace", title = "Building: stepped terrace block", tags = { "building", "shell", "terrace", "coast", "kit" }, kit = { shape = "shell", w = 80, d = 52, floors = 3, roof = "flat", setback = 5 } },
+    { id = "shell_warehouse", title = "Building: warehouse (tall shed)", tags = { "building", "shell", "warehouse", "shed", "coast", "kit" }, kit = { shape = "shell", w = 88, d = 56, floors = 1, fh = 34, roof = "gable", panel = 22, windows = 3 } },
+    -- polish2: the coast's own shells - a fisher's shack, a boathouse / net loft on stilts, a porch cottage, a whitewashed store
+    { id = "shell_shack", title = "Building: fisher's shack (porch)", tags = { "building", "shell", "small", "coast", "kit" }, kit = { shape = "shell", w = 40, d = 30, floors = 1, fh = 24, roof = "gable", rise = 11, windows = 1, porch = 10, porchW = 24 } },
+    { id = "shell_boathouse", title = "Building: boathouse on stilts", tags = { "building", "shell", "shed", "coast", "kit" }, kit = { shape = "shell", w = 60, d = 44, floors = 1, fh = 26, roof = "gable", rise = 14, windows = 2, panel = 20, stilts = 7, door = false } },
+    { id = "shell_netloft", title = "Building: net loft on stilts (two storeys)", tags = { "building", "shell", "shed", "coast", "kit" }, kit = { shape = "shell", w = 44, d = 34, floors = 2, fh = 22, roof = "gable", rise = 12, windows = 1, stilts = 6, door = false, terrace = 6 } },
+    { id = "shell_cottage", title = "Building: porch cottage (chimney)", tags = { "building", "shell", "house", "coast", "kit" }, kit = { shape = "shell", w = 52, d = 40, floors = 1, roof = "gable", rise = 15, chimney = { 14, -8 }, porch = 12, porchW = 30 } },
+  },
+}

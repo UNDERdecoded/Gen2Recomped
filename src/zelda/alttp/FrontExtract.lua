@@ -99,6 +99,7 @@ function F.run(rom, cache, tick)
   -- round 102: the boot, the letter pages, the saving / used-file / Multi-Pak
   -- screens, drawn from the cartridge's own run (Front102.lua)
   require("src.zelda.alttp.Front102").extract(rom.data, cache)
+  require("src.zelda.alttp.FrontLive144").importPages(rom.data, cache)   -- round 144: the ROM blocks the live front end runs on
   if tick then tick(3, 3) end
 end
 
@@ -138,6 +139,7 @@ end
 function F.files()
   local out = { F.FILES.file, F.FILES.game, F.FILES.info }
   for _, rel in ipairs(require("src.zelda.alttp.Front102").files()) do out[#out + 1] = rel end   -- round 102
+  for _, rel in ipairs(require("src.zelda.alttp.FrontLive144").files()) do out[#out + 1] = rel end   -- round 144
   return out
 end
 

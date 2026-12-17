@@ -41,6 +41,7 @@ function WorldEmbed.new(opts)
   local cfg, log = opts.cfg, opts.log
   local game = cfg.game
   local data, why = opts.data, nil
+  if not data and game == "colosseum" then data = require("src.colosseum.online.ColoHubWorld").data() end -- online
   if not data then data, why = GameData.load(cfg.data, game, "full") end
   if not data then return nil, "world: " .. tostring(why) end
   if not MapSet.of(data) then return nil, "world: the game data has no maps" end
@@ -91,6 +92,7 @@ function WorldEmbed.new(opts)
   -- RUN MODES: Soul Link partners can pair through the hub's world too
   local okS, SoulLinkService = pcall(require, "src.online.SoulLinkService")
   if okS then host:registerService(SoulLinkService.NAME, SoulLinkService.new()) end
+  pcall(function() require("src.colosseum.online.CoopService").register(host) end) -- online r11: co-op teams (any member leads their own)
   if cfg.gts and opts.gts then
     host:registerService("gts", opts.gts:worldService())
     log:info("world: the hub GTS is open to members")

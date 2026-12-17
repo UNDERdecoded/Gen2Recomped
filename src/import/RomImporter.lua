@@ -1262,6 +1262,10 @@ local function markerFor(version)
   if GameVersion.isZelda and GameVersion.isZelda(version) then
     return require("src.zelda.ZeldaImport").markerLine(version)
   end
+  -- Pokemon Colosseum (engine "colosseum", a disc): its module's cacheVersion
+  if GameVersion.isColosseum and GameVersion.isColosseum(version) then
+    return require("src.colosseum.ColosseumLauncher").markerLine(version)
+  end
   -- platinum-field-fx-v1: gen4_pt_field_fx (Gen4PtFieldFx), the Cut / Rock
   -- Smash obstacle animations and the HM cut-in's art
   -- platinum-effect-pal-v1: move-effect palettes loaded sequentially (Gen4Graphics.palette
@@ -1825,6 +1829,89 @@ local function markerFor(version)
   end
   if version == "prism" then revision = revision .. "prism-parity148-v1:" end
   if version == "polishedcrystal" then revision = revision .. "polished-parity148-v1:" end
+  -- gen2-parity149-v1 / prism-parity149-v1 / polished-parity149-v1:
+  -- field.gen2RomTables.billsPC149 (Bill's PC palettes + MOVE PKMN W/O MAIL),
+  -- prismPC149 (Prism's Bill's PC), polishedPC149 (Polished's box grid),
+  -- glyphs149 (Polished's "&", quotes, note, heart ... in every decoded
+  -- name and line) -- src/import/Gen2Parity149.lua
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity149-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity149-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity149-v1:" end
+  -- polished-parity150-v1: field.gen2RomTables.polishedPC150 (the Bill's PC
+  -- screen's tiles, cells, themes, cursor sprites, storage minis, theme /
+  -- change-box menus) -- src/import/Gen2Parity150.lua
+  if version == "polishedcrystal" then revision = revision .. "polished-parity150-v1:" end
+  -- gen2-parity150-v1 / prism-parity150-v1: field.gen2RomTables.trainerItems150
+  -- (TrainerClassAttributes' items + AI flag byte, AI_Items' rows and handler
+  -- operands -- src/import/Gen2Parity150.lua); Polished's rides on the tag above
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity150-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity150-v1:" end
+  -- gen2-parity151-v1 / polished-parity151-v1: field.gen2RomTables.startMenu151
+  -- (the START menu's rows, their order and the MENU ACCOUNT lines --
+  -- src/import/Gen2Parity151.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity151-v1:"
+  end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity151-v1:" end
+  -- gen2-parity152-v1 / prism-parity152-v1 / polished-parity152-v1:
+  -- field.gen2RomTables.packScreen152 / packList152 / packPockets152 (the
+  -- PACK screen run from the cartridge -- src/import/Gen2Parity152.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity152-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity152-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity152-v1:" end
+  -- gen2-parity153-v1 / prism-parity153-v1 / polished-parity153-v1:
+  -- field.gen2RomTables.monSubmenu153 / mailItems153 / moveScreen153 (the
+  -- party menu's MOVE / MAIL rows and the MOVE screen -- src/import/Gen2Parity153.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity153-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity153-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity153-v1:" end
+  -- gen2-parity154-v1 / prism-parity154-v1 / polished-parity154-v1:
+  -- field.gen2RomTables.monMenuBox154 (MonSubmenu's box -- src/import/
+  -- Gen2Parity154.lua); Polished + Prism also field.egg's icon / colours
+  -- (src/import/Gen2Egg154.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity154-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity154-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity154-v1:" end
+  -- gen2-parity155-v1 / prism-parity155-v1 / polished-parity155-v1:
+  -- field.gen2RomTables.stats155 ... (screens run from the cartridge --
+  -- src/import/Gen2Screens155.lua)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity155-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity155-v1:" end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity155-v1:" end
+  -- gen2-parity156-v1 / prism-parity156-v1: field.gen2RomTables.dexList156,
+  -- dexOption156, dexArea156, statsPic156, stats155.glyphs.cured (screens run
+  -- frame by frame from the cartridge -- src/import/Gen2Screens156.lua);
+  -- Polished's output is unchanged (its readers return nothing)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity156-v1:"
+  end
+  if version == "prism" then revision = revision .. "prism-parity156-v1:" end
+  -- gen2-parity157-v1 / polished-parity157-v1: field.gen2RomTables.
+  -- gearCards157 (the Pokegear's MAP / PHONE / RADIO cards run frame by frame)
+  -- and evoAnim157 (EvolutionAnimation's timeline) -- src/import/
+  -- Gen2Screens157.lua; Polished gets evoAnim157 only; Prism unchanged
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity157-v1:"
+  end
+  if version == "polishedcrystal" then revision = revision .. "polished-parity157-v1:" end
+  -- gen2-parity158-v1: field.gen2RomTables.hof158 / hofPC158 (the Hall of
+  -- Fame run frame by frame -- src/import/Gen2Screens158.lua); Prism's and
+  -- Polished's output is unchanged (those readers return nothing there)
+  if version == "gold" or version == "silver" or version == "crystal" then
+    revision = revision .. "gen2-parity158-v1:"
+  end
   -- field.tradeArt: the cable-trade movie's tiles out of the ROM
   -- (Gen1TradeArt); without it the trade ran on drawn stand-ins.
   if version == "red" or version == "blue" or version == "yellow" then
@@ -2178,6 +2265,7 @@ local REQUIRED_FILES_GEN4 = {
 local function requiredFiles(version)
   -- a Zelda cache is judged by its module's isReady (readyReport), not a list
   if GameVersion.isZelda and GameVersion.isZelda(version) then return {} end
+  if GameVersion.isColosseum and GameVersion.isColosseum(version) then return {} end
   local gen = GameVersion.generation(version)
   if gen == 4 then
     -- HeartGold / SoulSilver open with HgssOakIntro (gen4_hgss_oak_art); their
@@ -2532,6 +2620,10 @@ function RomImporter.readyReport(version)
   if GameVersion.isZelda and GameVersion.isZelda(version) then
     local zok, zwhy = require("src.zelda.ZeldaImport").moduleReady(version)
     if not zok then return { ok = false, missing = {}, why = zwhy } end
+  end
+  if GameVersion.isColosseum and GameVersion.isColosseum(version) then
+    local cok, cwhy = require("src.colosseum.ColosseumLauncher").moduleReady(version)
+    if not cok then return { ok = false, missing = {}, why = cwhy } end
   end
   return { ok = true, missing = {}, gaps = gaps }
 end
@@ -3984,6 +4076,8 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     coroutine.yield()
 
     local zeldaImport = GameVersion.isZelda and GameVersion.isZelda(version)
+    -- Pokemon Colosseum: a disc read in place by its own extractor
+    local colosseumImport = GameVersion.isColosseum and GameVersion.isColosseum(version)
     -- DS EXTRACTORS OPEN THE CARTRIDGE BY PATH (NdsRom.open), but the Android
     -- file picker hands over bytes with no disk path, and a save-directory
     -- scan gives a love.filesystem name io.open cannot see.  Resolve the
@@ -4019,7 +4113,8 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     local function dropStagedRom()
       if stagedRom then love.filesystem.remove(stagedRom); stagedRom = nil end
     end
-    local manifest = zeldaImport and { zelda = true, romPath = self.romPath }
+    local manifest = colosseumImport and require("src.colosseum.ColosseumLauncher").manifest(self.romPath)
+      or zeldaImport and { zelda = true, romPath = self.romPath }
       or decodeManifest(version)
     local blocked = blockedImportReason(version, manifest)
     if blocked then
@@ -4054,7 +4149,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     -- Red's cache is never packed (see CacheFs "THE PACKED CACHE").
     local packed=CacheFs.packedMode() and info.cachePrefix~=''
     local task=require('src.import.RomImportTask').new({action='extract',version=version,
-      generation=info.generation,module=zeldaImport and 'src.zelda.ZeldaImport' or modules[info.generation],manifest=manifest,
+      generation=info.generation,module=colosseumImport and 'src.colosseum.ColosseumImport' or zeldaImport and 'src.zelda.ZeldaImport' or modules[info.generation],manifest=manifest,
       prefix=info.cachePrefix,root=CacheFs.root(),path=self.romPath,bytes=info.generation<4 and self.romData or nil,clear=true,recovery=self.importRecovery,
       packed=packed})
     if task then
@@ -4074,6 +4169,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
           if message.kind=='progress' then
             self.status=message.stage;self.progress=message.progress
             self.stageCurrent=message.current;self.stageTotal=message.total
+            if type(message.detail)=='string' then self.detail=message.detail end -- speed: the import's own detail line (Colosseum: archives, ETA, movies)
           end
           message=task:poll()
         end
@@ -4138,6 +4234,9 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     local choice = EXTRACTORS[info.generation]
     if zeldaImport then
       choice = { module = "src.zelda.ZeldaImport", takesVersion = true }
+    end
+    if colosseumImport then
+      choice = { module = "src.colosseum.ColosseumImport", takesVersion = true }
     end
     if not choice then
       error(("no extractor for %s (generation %s)")
@@ -4255,7 +4354,8 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     -- Android: drop the consumed save-dir .gb/.gbc (picked_rom.gb or a USB copy)
     -- so the next Choose / focus cannot treat it as a fresh pending ROM.
     if self.android and type(displayName) == "string"
-        and not displayName:find("[/\\]") then
+        and not displayName:find("[/\\]")
+        and not (GameVersion.isColosseum and GameVersion.isColosseum(version)) then
       love.filesystem.remove(displayName)
     end
     self.importing = nil
@@ -4302,6 +4402,8 @@ end
 
 function RomImporter:startPath(path)
   if not path or self.workState=='working' then return end
+  -- a GameCube disc (1.4 GB) never takes the read-it-whole cartridge path
+  if require('src.colosseum.ColosseumLauncher').tryStartPath(self,path) then return end
   if self:_beginRomProbe(nil,path,path:match('[^/\\]+$') or path) then return end
   local data, readError = readExternalPath(path)
   if not data then
@@ -5245,6 +5347,7 @@ end
 function RomImporter:chooseSaveImport(version)
   if self.workState == "working" then return end
   if GameVersion.isZelda(version) then return end
+  if GameVersion.isColosseum and GameVersion.isColosseum(version) then return end
   if self.ios and love.system.getPickedFile then
     self.iosPendingKind = "sav"
     self.iosPendingVersion = version
@@ -5343,6 +5446,7 @@ end
 function RomImporter:exportSave(version)
   if self.workState == "working" then return end
   if GameVersion.isZelda(version) then return end
+  if GameVersion.isColosseum and GameVersion.isColosseum(version) then return end
   local ok, res = require("src.import.SaveFileIO").exportActiveSlot(version)
   if not ok then
     self.saveNotice[version] = { ok = false, text = tostring(res) }
@@ -5411,6 +5515,11 @@ function RomImporter:choose(version)
   if self.workState == "working" then return end
   self:_acknowledgeInterruptedImport()
   self.chooseVersion = version or "red"
+  -- Pokemon Colosseum: a disc picker / the imports/ inbox (ColosseumLauncher)
+  if GameVersion.isColosseum and GameVersion.isColosseum(self.chooseVersion) then
+    require("src.colosseum.ColosseumLauncher").choose(self)
+    return
+  end
   if self.ios and love.system.getPickedFile then
     self.iosPendingKind = "rom"
     if not pickFile("rom") then
@@ -5792,6 +5901,7 @@ function RomImporter:gamepadpressed(_, button)
   -- button labelled B -- which is why a Switch player saw the cursor move
   -- (sticks and dpad are position-independent) and click on nothing.
   local action = GamepadMap.mapGamepadButton(button)
+  do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").gamepadpressed(self, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ modal / Y opens it
   if action == "a" then
     -- Instant click at the virtual pointer (same path as a mouse/touch tap).
     self:mousepressed(self._padCursor.x, self._padCursor.y, 1)
@@ -6820,6 +6930,10 @@ function RomImporter:draw()
         label = Strings("Install the newer package to update")
       elseif upAdvice == "homebrew" then
         label = Strings("Copy the new release to your PS5 to update")
+      elseif upAdvice == "recomplauncher" then
+        -- started by RecompLauncher (RECOMPLAUNCHER=1), which installs every
+        -- release itself: a note, and no button to update around it
+        label = Strings("RecompLauncher keeps this up to date")
       elseif upCannotCheck then
         label = Strings("Cannot check for updates on this build")
         action = "openurl"
@@ -7407,6 +7521,7 @@ function RomImporter:draw()
     end
   end
 
+  pcall(function() require("src.ui.colosseum.plus.PlusLauncher").draw(self) end) -- plus: the COLOSSEUM+ slot modal
   -- Gamepad virtual cursor (drawn last so it sits above the CRT overlay).
   self:_drawPadCursor()
 end
@@ -7486,6 +7601,7 @@ function RomImporter:touchreleased(id,x,y)
 end
 
 function RomImporter:mousepressed(x, y, button)
+  do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").mousepressed(self, x, y, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ button / modal
   if self._rename then return end -- the rename modal swallows all clicks
   -- The add-index prompt swallows clicks too, except its PASTE button: a
   -- touch screen has no ctrl+V, so the button is the only paste path (#578).
@@ -8042,6 +8158,9 @@ function RomImporter:keypressed(key)
     return
   end
   if self.workState == "working" then return end
+  do local okK, usedK = pcall(function() return require("src.ui.colosseum.GfxLauncherKeys").keypressed(self, key) end); if okK and usedK then return end end -- gfx: keyboard on the Colosseum graphics rows
+  do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").keypressed(self, key) end); if okP and usedP then return end end -- plus: COLOSSEUM+ modal / P opens it
+  do local okO, usedO = pcall(function() return require("src.ui.online.LauncherKeys10").keypressed(self, key) end); if okO and usedO then return end end -- online: PgUp / PgDn (Ctrl+Tab) change the sidebar section (keyboard reaches the Online Hub)
   if key == "return" or key == "space" or key == "kpenter" then
     -- Enter acts on the visible game tab: Play if its ROM is ready, otherwise
     -- open its picker.  The mods tab has no keyboard action.
@@ -8207,6 +8326,8 @@ function RomImporter:_playButton(x, y, w, h, gameName, ready, locked)
     love.graphics.rectangle("line", x, y, w, h, r, r)
     col(PAL.disabledInk)
     local label = locked and "Coming soon" or Strings("Import a ROM to play")
+    -- a disc game (panelVersion: the page being drawn, _drawGamePanel)
+    if not locked and (GameVersion.info(self.panelVersion or "") or {}).disc then label = Strings("Import the disc to play") end
     printfB(label, x, y + (h - self.playFont:getHeight()) / 2, w, "center")
     self.playButtonRect = nil
   end
@@ -8491,6 +8612,10 @@ function RomImporter:_drawTabBar(x, y, w, h, chip)
     { id = "minishcap", letter = "MC", top = PAL.chipEmeraldTop,
       bot = PAL.chipEmeraldBot, under = PAL.chipEmeraldTop,
       label = Strings("MINISH CAP"), ink = PAL.chipInkSilver },
+    -- Pokemon Colosseum (engine "colosseum", a GameCube disc), as in ORDER
+    { id = "colosseum", letter = "CO", top = PAL.chipPlatinumTop,
+      bot = PAL.chipPlatinumBot, under = PAL.chipPlatinumTop,
+      label = Strings("COLOSSEUM"), ink = PAL.chipInkSilver },
     -- Prism sits after Crystal: it is a Crystal romhack, so it belongs at the
     -- end of the Gen 2 run rather than beside the official carts.
     { id = "prism", letter = "P", top = PAL.chipPrismTop, bot = PAL.chipPrismBot,
@@ -8718,8 +8843,9 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   -- ZELDA: Pokemon-only tools (map editor, save editor, translate, .sav
   -- import/export) stay off its page, and a build with no game module for it
   -- says COMING SOON here rather than after the player picks a ROM
-  local zelda = info ~= nil and info.engine == "zelda"
-  if zelda and not withheld and not self.ready[version] then
+  -- (Pokemon Colosseum's viewer has no Pokemon tools either: same page)
+  local zelda = info ~= nil and (info.engine == "zelda" or info.engine == "colosseum")
+  if zelda and info.engine == "zelda" and not withheld and not self.ready[version] then
     withheld = not require("src.zelda.ZeldaRegistry").supported(version)
   end
   local locked = info == nil or withheld
@@ -8786,6 +8912,10 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   -- costs someone an hour.
   local dropHint = self.android and "Copy the .gb/.gbc/.gba/.nds via USB."
     or Strings("Or drop the .gb/.gbc/.gba/.nds file here.")
+  if info and info.disc then
+    dropHint = self.android and "Copy the .iso/.gcm/.ciso into imports/ via USB."
+      or "Or drop the .iso/.gcm/.ciso file here."
+  end
   local accent = PAL.blue
   if version == "red" then accent = PAL.red
   elseif version == "yellow" then accent = PAL.gold
@@ -8804,6 +8934,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   -- reads as a rendering bug rather than a missing case.
   elseif version == "polishedcrystal" then accent = PAL.chipPolishedTop
   elseif version == "renegadeplatinum" then accent = PAL.chipRenegadeTop
+  elseif version == "colosseum" then accent = PAL.chipPlatinumTop
   end
   local romState, romDetail, romBtnLabel, romBtnEnabled, romProgress
   if locked then
@@ -8863,6 +8994,13 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
         or "The ROM is verified before any files are created. ") .. dropHint
       romBtnLabel, romBtnEnabled = "Import ROM", true
     end
+  end
+  -- a disc game (Pokemon Colosseum): the same card, worded for a disc image
+  if info and info.disc and type(romBtnLabel) == "string" and type(romState) == "string" and type(romDetail) == "string" then
+    romBtnLabel = (romBtnLabel:gsub("ROM", "disc"))
+    romState = (romState:gsub("No ROM imported", "No disc imported"):gsub("ROM imported", "Disc imported"))
+    romDetail = (romDetail:gsub("this cartridge's tables all read and the world they build loads, but it is still being played through and fixed%. The ROM is verified before any files are created%.",
+      "the disc's models convert and open in a viewer; there is no game yet. The disc (.iso / .gcm / .ciso) is read in place and checked before any files are created."):gsub("ROM verified%. The world it builds is", "Disc verified. The viewer it opens is"))
   end
 
   -- card metrics
@@ -9050,6 +9188,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   if zelda then tools={} end
   if self.onEditTouchControls then table.insert(tools,1,{rect="touchControlsRect",label="Touch Controls",enabled=true})end
   if showMapBtn then table.insert(tools,#tools,{rect="mapEditorRect",label=MAP_EDITOR_LABEL,enabled=canMapEdit})end
+  pcall(function() require("src.ui.colosseum.plus.PlusLauncher").tools(self, version, tools, ready) end) -- plus: COLOSSEUM+ button on the Colosseum card
   local toolW=(colW-(#tools-1)*10*s)/#tools
   for i,tool in ipairs(tools)do
     self[tool.rect]=self:_glassyButton(leftX+(i-1)*(toolW+10*s),touchY,toolW,touchBtnH,
@@ -9420,6 +9559,9 @@ function RomImporter:_settingsRows()
       end
     end
   end
+  pcall(function() require("src.ui.colosseum.GfxOptions").launcherRows(self, add) end) -- gfx: Colosseum graphics rows
+  pcall(function() require("src.ui.colosseum.TexEnhanceScreen").launcherRows(self, add) end) -- tex: ENHANCE TEXTURES
+  pcall(function() require("src.ui.colosseum.front.FrontLauncher").launcherRows(self, add) end) -- front: Colosseum TITLE SCREEN on / skip
   return rows
 end
 
@@ -9846,6 +9988,8 @@ function RomImporter:_settingChoices(entry)
 end
 
 function RomImporter:_entryLabel(entry)
+  if entry.scope == "coloGfx" then return require("src.ui.colosseum.GfxOptions").launcherLabel(self, entry) end -- gfx
+  if entry.scope == "coloFront" then return require("src.ui.colosseum.front.FrontLauncher").launcherLabel(self, entry) end -- front
   local row = entry.row
   local v = self:_settingValue(entry)
   if row.type == "number" then return tostring(tonumber(v) or row.default or 0) end
@@ -9882,6 +10026,8 @@ end
 -- nasty surprise through headphones. A value list wraps, because it is a
 -- cycle with no ends.
 function RomImporter:_stepSetting(entry, dir)
+  if entry.scope == "coloGfx" then return require("src.ui.colosseum.GfxOptions").launcherStep(self, entry, dir) end -- gfx
+  if entry.scope == "coloFront" then return require("src.ui.colosseum.front.FrontLauncher").launcherStep(self, entry, dir) end -- front
   -- Callers used to pass a bare SETTINGS_ROWS row. Both shapes arrive now (the
   -- rects carry entries), so a bare row is wrapped rather than rejected: this
   -- is reached from a mouse handler, and a wrong type here is a crash on a
@@ -9982,6 +10128,8 @@ end
 function RomImporter:_settingsAction(entry)
   local action = entry and entry.action
   if not action or action == "none" then return end
+  if action == "coloGfx" then return require("src.ui.colosseum.GfxOptions").launcherAction(self, entry) end -- gfx
+  if action == "coloTex" then return require("src.ui.colosseum.TexEnhanceScreen").launcherOpen(self, entry) end -- tex
   if action=="translateAll" then
     require("src.translation.Service").enqueueAll(self:_settings())
   elseif action=="translateGame" then
@@ -10537,7 +10685,8 @@ function RomImporter:_drawSaveSlotPanel(version, x, y, w, h, paged)
         -- this slot's file. Only when the host supplied onEditSave and the
         -- slot actually holds a save.
         local erect = nil
-        if self.onEditSave and slot.exists and not GameVersion.isZelda(version) then
+        if self.onEditSave and slot.exists and not GameVersion.isZelda(version)
+            and not (GameVersion.isColosseum and GameVersion.isColosseum(version)) then
           local edW = self.hintFont:getWidth("Edit") + 24 * s
           local edX = delX - btnGap - edW
           erect = self:_chipButton(edX, delY, "Edit", {

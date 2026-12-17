@@ -1,0 +1,141 @@
+-- COLOSSEUM+ OPEN ROAD, ROAD round 2 (COLOSSEUM_PLUS.md 15.15): R1's roadside cave: a winding sand hollow under the dunes (items).
+-- A NEW layout assembled from the asset library / disc textures BY REFERENCE (ORRE LOOK); original data only.
+local room = { -- (ROAD round 6: named so the round-6 block below can add to it)
+  kind = "room",
+  id = "plus:r1_hollow",
+  base = "M1_houseA_1F",
+  title = "SABLE HOLLOW",
+  entries = { { 0, 0, 205, 180 } },
+  ground = {
+    kind = "cave",
+    x0 = -180,
+    z0 = -240,
+    x1 = 180,
+    z1 = 240,
+    wallH = 60,
+    south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
+    dress = {
+      floor = { room = "M1_out", mat = 1, px = { 746, 42, 84, 84 }, tile = 40 },
+      wall = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 56 },
+      trim = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 56 },
+    },
+    walls = { { -180, 90, 70, 104 }, { -70, -20, 180, -6 }, { -180, -130, 70, -116 }, { 110, 130, 180, 240 }, { -180, 150, -110, 240 } },
+  },
+  doors = { { id = "cave_out", x = 0, y = 0, z = 262, r = 10, to = { room = "plus:road_r1", entry = 8 } } },
+  zones = { { id = "r1_hollow_wild", x = 0, y = 0, z = 0, w = 170, d = 230, h = 40, table = "roads2.r1_hollow", rate = 0.1 } },
+  obstacles = {
+    { id = "r1_hollow_mound", kind = "type", thing = "sand_mound", x = -125, y = 0, z = -13, f = 0, w = 110, d = 24, h = 22, item = 23, n = 1 }, -- plus14: the TYPE PUZZLE kit's proof (GROUND digs through the drift-choked bend; COLOSSEUM_PLUS.md 16.19)
+  },
+  props = {
+    { id = "r1_hollow_box1", piece = "outskirt.crate_weathered_b", x = -130, y = 0, z = -190, f = 0 },
+    { id = "r1_hollow_d1", piece = "desert.rock_trio", x = 120, y = 0, z = -60, f = 0 },
+    { id = "r1_hollow_d2", piece = "desert.boulder_d", x = -120, y = 0, z = 40, f = 40 },
+  },
+  finds = { { id = "r1_hollow_f1", x = -130, z = -190, item = 22, n = 2 }, { id = "r1_hollow_f2", x = 140, z = 200, item = 26, n = 1, hidden = true } },
+  npcs = {  },
+}
+-- ROAD round 6 (COLOSSEUM_PLUS.md 15.20): sand drifted in on every wall, warm sandstone skins, a fallen column and bleached bones from the desert above.
+-- Rock skins / relief / soft patches (polish/PolishTerrain, polish/PolishRelief), the room's light and the colour past
+-- the walls (hm/HmGround), library props square to the camera (pieces by reference), the framing camera (road/RoadCave).
+-- The cave's HM / type puzzles and finds are unchanged (flat pads under them).
+do
+  local g = room.ground
+  g.wallH = 78
+  g.clear = { 0.07, 0.05, 0.035 }
+  g.light = { amb = { 0.47, 0.42, 0.36 }, inf = { { 0.2, 0.9, 0.3, 0.36, 0.31, 0.26 } }, pts = { { -86, 14, 222, 1, 0.62, 0.3, k = { 1, 0.008, 0.0003 } }, { 150, 14, -204, 1, 0.62, 0.3, k = { 1, 0.008, 0.0003 } } } }
+  g.terrain = {
+    surfaces = { gravel = { room = "M1_out", mat = 1, px = { 900, 204, 120, 120 }, tile = 20 }, dirt = { room = "M2_out", mat = 7, px = { 532, 498, 244, 116 }, tile = 56 }, rock = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 28 } },
+    lumps = { { x = 150, z = 110, r = 7, h = 4, s = "rock" }, { x = -160, z = -40, r = 8, h = 5, s = "rock" }, { x = 20, z = -220, r = 9, h = 5, s = "rock" } },
+  }
+  g.polish = {
+    faces = { inset = 5, peaks = 24, tint = { 222, 192, 156 } }, scree = { n = 3, r = 7, h = 6 },
+    relief = {
+      seed = 61,
+      noise = { amp = 1.4, scale = 42 },
+      mounds = { { -160, 60, 26, 22, 7 }, { 160, 40, 26, 30, 7 }, { -150, -80, 24, 22, 6 }, { 160, -200, 26, 26, 7 }, { -30, 225, 30, 12, 3 }, { 40, 150, 22, 14, 2.5 } },
+      flat = { { -125, -13, 66 }, { -130, -190, 22 } },
+    },
+    patches = {
+      { x = -40, z = 160, r = 40, s = "dirt", tint = { 214, 196, 170 } },
+      { x = 120, z = 30, r = 34, s = "dirt", tint = { 196, 168, 140 } },
+      { x = -20, z = -70, r = 44, s = "dirt", tint = { 214, 196, 170 } },
+      { x = 60, z = -190, r = 40, s = "dirt", tint = { 196, 168, 140 } },
+      { x = -150, z = 30, r = 26, s = "dirt", tint = { 190, 170, 150 } },
+    },
+  }
+  room.props = room.props or {}
+  room.props[#room.props + 1] = { id = "r1h6_bones", piece = "original3.bones", x = -64, y = 0, z = 176, f = 0 }
+  room.props[#room.props + 1] = { id = "r1h6_column", piece = "original3.ruin_column", x = -152, y = 0, z = 62, f = 0 }
+  room.props[#room.props + 1] = { id = "r1h6_grass_a", piece = "original3.dry_grass", x = 128, y = 0, z = 44, f = 0, coll = "none" }
+  room.props[#room.props + 1] = { id = "r1h6_grass_b", piece = "original3.dry_grass", x = -40, y = 0, z = -84, f = 0, coll = "none" }
+  room.props[#room.props + 1] = { id = "r1h6_rocks", piece = "desert.rock_pair_low", x = -92, y = 0, z = 128, f = 0 }
+  room.props[#room.props + 1] = { id = "r1h6_boulder", piece = "desert.boulder_b", x = 152, y = 0, z = -60, f = 0 }
+  room.props[#room.props + 1] = { id = "r1h6_shards", piece = "desert.rock_shards", x = -40, y = 0, z = -204, f = 0 }
+  room.props[#room.props + 1] = { id = "r1h6_bones_b", piece = "original3.bones", x = 40, y = 0, z = -214, f = 0, scale = 0.8 }
+  room.props[#room.props + 1] = { id = "r1h6_lamp_a", piece = "lights.barrel_lantern", x = -86, y = 0, z = 222, f = 0 }
+  room.props[#room.props + 1] = { id = "r1h6_lamp_b", piece = "lights.barrel_lantern", x = 150, y = 0, z = -204, f = 0 }
+  room.roadCam = { pitch = 0.62, dist = 120, yaw = 0 } -- (road/RoadCave: framed from the south looking north, as the disc's caves)
+end
+-- ROAD round 7 EXITS BEGIN (COLOSSEUM_PLUS.md 15.21): the way out reads as a way out - a lantern post either side of every
+-- door of this cave (library original3.lantern_post), a barrel lantern by it; the posts stand clear of the trigger.
+do
+  room.props = room.props or {}
+  for i, d in ipairs(room.doors or {}) do
+    local y = d.y or 0
+    local south = (d.z or 0) > 0 -- (a door on the camera side: the posts just inside it)
+    local dz = south and -16 or 16
+    room.props[#room.props + 1] = { id = "r7_exit_lamp_a" .. i, piece = "original3.lantern_post", x = (d.x or 0) - 30, y = y, z = (d.z or 0) + dz, f = south and 180 or 0, solid = false }
+    room.props[#room.props + 1] = { id = "r7_exit_lamp_b" .. i, piece = "original3.lantern_post", x = (d.x or 0) + 30, y = y, z = (d.z or 0) + dz, f = south and 180 or 0, solid = false }
+    room.props[#room.props + 1] = { id = "r7_exit_barrel" .. i, piece = "lights.barrel_lantern", x = (d.x or 0) + 46, y = y, z = (d.z or 0) + dz * 2, f = 0, solid = false }
+  end
+end
+-- ROAD round 7 EXITS END
+-- ROAD round 8 FLOORS BEGIN (COLOSSEUM_PLUS.md 15.23): the floor no longer reads as a board - a stronger rolling relief,
+-- rock ribs heaped along the side and back walls, rock-skin / wet patches between them (polish/PolishRelief +
+-- PolishTerrain records, plain data); flat pads stay under every door, find, obstacle and puzzle (their ground level).
+do
+  local g = room.ground
+  local P = g and g.polish
+  local R = P and P.relief
+  if R then
+    R.noise = { amp = 3.4, scale = 26 }
+    R.mounds = R.mounds or {}
+    local x0, x1, z0, z1 = g.x0 or -180, g.x1 or 180, g.z0 or -240, g.z1 or 240
+    local k = (R.seed or 1) * 7
+    local function rnd() k = (k * 1103515245 + 12345) % 2147483648; return k / 2147483648 end
+    for z = z0 + 50, z1 - 90, 64 do
+      R.mounds[#R.mounds + 1] = { x0 + 14 + rnd() * 8, z + rnd() * 20, 16 + rnd() * 8, 26 + rnd() * 14, 7 + rnd() * 6, rnd() * 30 - 15 }
+      R.mounds[#R.mounds + 1] = { x1 - 14 - rnd() * 8, z + rnd() * 20, 16 + rnd() * 8, 26 + rnd() * 14, 7 + rnd() * 6, rnd() * 30 - 15 }
+    end
+    for x = x0 + 60, x1 - 60, 70 do
+      R.mounds[#R.mounds + 1] = { x + rnd() * 16, z0 + 16 + rnd() * 6, 28 + rnd() * 10, 14 + rnd() * 6, 8 + rnd() * 6, 90 }
+    end
+    R.flat = R.flat or {}
+    for _, f in ipairs(room.finds or {}) do R.flat[#R.flat + 1] = { f.x or 0, f.z or 0, 18 } end
+    for _, o in ipairs(room.obstacles or {}) do R.flat[#R.flat + 1] = { o.x or 0, o.z or 0, (o.r or 18) + 14 } end
+    for _, d in ipairs(room.doors or {}) do R.flat[#R.flat + 1] = { d.x or 0, (d.z or 0) - 20, 30 } end
+    for _, e in ipairs(room.entries or {}) do R.flat[#R.flat + 1] = { e[1] or 0, e[3] or 0, 26 } end
+    -- a STRENGTH boulder's path to its switch stays level
+    local bould, sw
+    for _, o in ipairs(room.obstacles or {}) do if o.kind == "boulder" then bould = o elseif o.kind == "switch" then sw = o end end
+    if bould and sw then
+      local n = 6
+      for i = 0, n do R.flat[#R.flat + 1] = { bould.x + (sw.x - bould.x) * i / n, bould.z + (sw.z - bould.z) * i / n, 30 } end
+    end
+  end
+  if P then
+    P.patches = P.patches or {}
+    local T = g.terrain and g.terrain.surfaces or {}
+    local rockS = T.rock and "rock" or nil
+    local wetS = T.wet and "wet" or nil
+    local x0, x1, z0, z1 = g.x0 or -180, g.x1 or 180, g.z0 or -240, g.z1 or 240
+    if rockS then
+      P.patches[#P.patches + 1] = { x = x0 + 40, z = (z0 + z1) * 0.5 - 60, r = 34, s = rockS, tint = { 150, 146, 138 } }
+      P.patches[#P.patches + 1] = { x = x1 - 40, z = (z0 + z1) * 0.5 + 50, r = 34, s = rockS, tint = { 150, 146, 138 } }
+      P.patches[#P.patches + 1] = { x = (x0 + x1) * 0.5 + 30, z = z0 + 40, r = 40, s = rockS, tint = { 140, 136, 128 } }
+    end
+    if wetS then P.patches[#P.patches + 1] = { x = (x0 + x1) * 0.5 - 50, z = (z0 + z1) * 0.5 + 20, r = 30, s = wetS, tint = { 128, 130, 122 } } end
+  end
+end
+-- ROAD round 8 FLOORS END
+return room

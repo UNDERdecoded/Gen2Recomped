@@ -35,6 +35,9 @@ function M.tables(game)
   if not (okV and GV.isGen2 and GV.isGen2()) then return nil end
   local f = game and game.data and game.data.field
   local T = f and f.gen2RomTables and f.gen2RomTables.billsPC148
+  -- r149: Prism's Bill's PC, read through a label map (src/import/Gen2Parity149.lua)
+  local P9 = f and f.gen2RomTables and f.gen2RomTables.prismPC149
+  if type(T) ~= "table" and type(P9) == "table" then T = P9.pc end
   if type(T) ~= "table" or type(T.top) ~= "table" or type(T.list) ~= "table" then return nil end
   return T
 end
@@ -203,8 +206,10 @@ function M:updateTop()
     elseif i == 2 then self:openList("deposit")
     elseif i == 3 then self:openChange()
     elseif i == 4 and #items >= 5 then
-      -- MOVE PKMN W/O MAIL: not ported, the old box screen
-      self.game.stack:push(require("src.ui.BoxMenu").legacy(self.game))
+      -- MOVE PKMN W/O MAIL: the cartridge's mover (r149, src/ui/Gen2BillsPCMove149.lua);
+      -- the old box screen only when the ROM's tables are missing
+      local okM, started = pcall(require("src.ui.Gen2BillsPCMove149").start, self)
+      if not (okM and started) then self.game.stack:push(require("src.ui.BoxMenu").legacy(self.game)) end
     else self:close() end
   end
 end
@@ -247,7 +252,7 @@ function M:mayLeave(e)
   local others = 0
   for i, m in ipairs(party) do if i ~= e.index and (m.hp or 0) > 0 and not isEgg(m) then others = others + 1 end end
   if others == 0 then return no(T.strings.NoMoreUsablePKMN) end
-  if hasMail(self.game, e.mon) then return no(T.strings.RemoveMail) end
+  if T.strings.RemoveMail and hasMail(self.game, e.mon) then return no(T.strings.RemoveMail) end
   return true
 end
 
@@ -385,7 +390,7 @@ function M:switchBox(i)
   if i == game.save.currentBox then return end
   local TextBox = require("src.render.TextBox")
   local t = game.data.text or {}
-  local q = t._ChangeBoxSaveText or t.ChangeBoxSaveText or "When you change a\nPOKéMON BOX, data\nwill be saved. OK?"
+  local q = (self.T.change and self.T.change.question) or t._ChangeBoxSaveText or t.ChangeBoxSaveText or "When you change a\nPOKéMON BOX, data\nwill be saved. OK?"
   local YN = require("src.ui.Gen2YesNo147")
   local cb = YN.box(game, nil)
   game.stack:push(TextBox.new(game, q, nil, {
@@ -451,6 +456,43 @@ function M:drawTop()
   love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- PCMonInfo: the pic in its well, species name, level, gender, item mark
+-- (round 149: shared with MOVE PKMN W/O MAIL, src/ui/Gen2BillsPCMove149.lua)
+local function monInfo(self, T, mon)
+  local game = self.game
+  local e = { mon = mon }
+  local I = T.info
+  if self.pic and I.pic then
+    local pw, ph = self.pic:getDimensions()
+    local x, y = I.pic.x * 8 + (I.pic.w * 8 - pw) / 2, I.pic.y * 8 + (I.pic.h * 8 - ph) / 2
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(self.pic, x, y)
+    if self.picTrue then require("src.render.PaletteFX").markTrueColor(x, y, pw, ph) end
+    love.graphics.setColor(0, 0, 0, 1)
+  end
+  if not isEgg(e.mon) then
+    local def = game.data.pokemon[e.mon.species]
+    if I.name then txt(def and def.name or "", I.name.x, I.name.y) end
+    if I.level then
+      local x = I.level.x * 8
+      if (e.mon.level or 0) < 100 then require("src.render.HudTiles").statusTile(0x6E, x, I.level.y * 8) x = x + 8 end
+      love.graphics.setColor(0, 0, 0, 1)
+      Font.draw(tostring(e.mon.level or ""), x, I.level.y * 8)
+    end
+    if I.gender then
+      local okG, g = pcall(require("src.pokemon.DayCare").gender, game.data, e.mon)
+      if okG and (g == "male" or g == "female") then
+        Font.drawCode(g == "male" and I.gender.male or I.gender.female, I.gender.x * 8, I.gender.y * 8)
+      end
+    end
+    if I.item and e.mon.item and T.tiles then
+      local code = hasMail(game, e.mon) and I.item.mail or I.item.item
+      local t = T.tiles[tostring(code)]
+      if t then love.graphics.setColor(1, 1, 1, 1) love.graphics.draw(tileImage(T, t), I.item.x * 8, I.item.y * 8) love.graphics.setColor(0, 0, 0, 1) end
+    end
+  end
+end
+
 function M:drawList()
   local T, game = self.T, self.game
   local list = self:entries()
@@ -475,38 +517,7 @@ function M:drawList()
   end
   -- the mon on the left (PCMonInfo)
   local e = list[self.scroll + self.cursor + 1]
-  local I = T.info
-  if e and e.mon and not self.blankInfo then
-    if self.pic and I.pic then
-      local pw, ph = self.pic:getDimensions()
-      local x, y = I.pic.x * 8 + (I.pic.w * 8 - pw) / 2, I.pic.y * 8 + (I.pic.h * 8 - ph) / 2
-      love.graphics.setColor(1, 1, 1, 1)
-      love.graphics.draw(self.pic, x, y)
-      if self.picTrue then require("src.render.PaletteFX").markTrueColor(x, y, pw, ph) end
-      love.graphics.setColor(0, 0, 0, 1)
-    end
-    if not isEgg(e.mon) then
-      local def = game.data.pokemon[e.mon.species]
-      if I.name then txt(def and def.name or "", I.name.x, I.name.y) end
-      if I.level then
-        local x = I.level.x * 8
-        if (e.mon.level or 0) < 100 then require("src.render.HudTiles").statusTile(0x6E, x, I.level.y * 8) x = x + 8 end
-        love.graphics.setColor(0, 0, 0, 1)
-        Font.draw(tostring(e.mon.level or ""), x, I.level.y * 8)
-      end
-      if I.gender then
-        local okG, g = pcall(require("src.pokemon.DayCare").gender, game.data, e.mon)
-        if okG and (g == "male" or g == "female") then
-          Font.drawCode(g == "male" and I.gender.male or I.gender.female, I.gender.x * 8, I.gender.y * 8)
-        end
-      end
-      if I.item and e.mon.item and T.tiles then
-        local code = hasMail(game, e.mon) and I.item.mail or I.item.item
-        local t = T.tiles[tostring(code)]
-        if t then love.graphics.setColor(1, 1, 1, 1) love.graphics.draw(tileImage(T, t), I.item.x * 8, I.item.y * 8) love.graphics.setColor(0, 0, 0, 1) end
-      end
-    end
-  end
+  if e and e.mon and not self.blankInfo then monInfo(self, T, e.mon) end
   -- the bracket cursor (BillsPC_UpdateSelectionCursor's OAM, 16 px a row)
   if T.cursor and T.cursor.tiles and #list > 1 and not self.sub then
     love.graphics.setColor(1, 1, 1, 1)
@@ -563,5 +574,15 @@ function M:drawChange()
   if self.cSub and C.sub then drawMenu(C.sub, self.cSub.items, self.cSub.index) end
   love.graphics.setColor(1, 1, 1, 1)
 end
+
+-- r149: _CGB_BillsPC's colours on the list screens (src/ui/Gen2BillsPCMove149.lua)
+function M:sgbPalettes(game)
+  local ok, z = pcall(require("src.ui.Gen2BillsPCMove149").pcPalettes, self, game)
+  return ok and z or nil
+end
+
+-- r149: the drawing helpers MOVE PKMN W/O MAIL shares
+M._h = { txt = txt, box = box, white = white, tileImage = tileImage, drawMenu = drawMenu,
+  monName = monName, hasMail = hasMail, monInfo = monInfo }
 
 return M

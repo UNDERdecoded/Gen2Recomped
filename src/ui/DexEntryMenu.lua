@@ -90,8 +90,12 @@ function DexEntryMenu:update(dt)
     if self.cursor == 1 then
       self.page = self.page == 1 and 2 or 1
     elseif self.cursor == 2 then
+      -- r156: the cartridge's own AREA screen (src/ui/Gen2DexArea156.lua)
+      local okA, area = pcall(require("src.ui.Gen2DexArea156").new, self.game, self.def and self.def.id)
+      if okA and area then self.game.stack:push(area) else
       require("src.ui.Screens").push(self.game, "TownMap",
         { nestSpecies = self.def and self.def.id })
+      end
     elseif self.cursor == 3 then
       Sound.playCry(self.game.data, self.def and self.def.id)
     else
@@ -134,6 +138,11 @@ local function gen2Lines(text)
 end
 
 local function renderGen2(game, def, sprite, forceOwned, trueColor, state)
+  -- r155: the page as the cartridge's own run draws it (src/ui/Gen2DexEntry155.lua)
+  do
+    local ok, drew = pcall(require("src.ui.Gen2DexEntry155").draw, game, def, sprite, forceOwned, trueColor, state)
+    if ok and drew then return end
+  end
   local page = (state and state.page) or 1
   local shade2, black, white = 0.33, 0, 1
   love.graphics.setColor(shade2, shade2, shade2, 1)

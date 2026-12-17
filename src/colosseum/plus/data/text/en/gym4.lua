@@ -1,0 +1,57 @@
+-- COLOSSEUM+ round 9: original lines of GYM 4, the Phenac Pump Hall (ns "gym4").
+return {
+  kind = "text", lang = "en", ns = "gym4",
+  lines = {
+    -- plus14 (16.19): the reservoir - water levels, floating crates, the current, the generator (an ELECTRIC-type puzzle)
+    pump_look = "A pump console wired to the reservoir: LOW, MIDDLE or HIGH water.",
+    pump_dead = "The console's lamps are dark. The pumps have no power - the generator down in the reservoir is dead.",
+    raft_look = "A flat raft tied to the landing. At the right water level the current takes it east.",
+    step_generator = "Charge the generator at the bottom of the drained reservoir (an ELECTRIC-type POKeMON can do it)",
+    step_tide = "Raise and lower the water to cross on the floating crates and ride the current east",
+    where = "PHENAC PUMP HALL",
+    badge_name = "CURRENT BADGE",
+    -- round 10 (user): the locked door's lines (gate: badge 3 + THE UNDER's lab chain done, disc flag 1101)
+    closed_badge = { "The PHENAC PUMP HALL is locked.", "A notice on the door: \"Power to challengers only once you hold the LANTERN BADGE from THE UNDER. - ILKA\"" },
+    closed = { "The PHENAC PUMP HALL is locked.", "A notice on the door: \"Pumps shut down until the business in THE UNDER is settled for good. - ILKA\"" },
+    step_hand1 = "Beat the first technician",
+    step_hand2 = "Beat the second technician",
+    step_hand3 = "Beat the third technician",
+    step_ilka = "Beat ILKA, the engineer",
+    hall_sign = { "PHENAC PUMP HALL - ORRE GYM CIRCUIT, GYM 4", "LEADER: ILKA, the Waterworks engineer. Power the pumps, set the water level, ride the current." }, -- plus14
+    sluice_look = "A sluice gate. The pumps behind it open and shut it when the power is routed their way.",
+    box_look = "A junction box. Its big switch routes the current to a different set of pumps.",
+    box_ask = "Throw the junction box's switch?",
+    box2_look = "A junction box marked LIFT. Its switch is down - no power.",
+    lift_look = "A service lift up to the pump gantry.",
+    lift_dead = "The lift is dead. Somebody cut its power at a junction box.",
+    leader_gate = "A steel barrier with a warning light. It opens when the hall's three technicians are beaten.",
+    hand1_name = "TECHNICIAN ARNO",
+    hand1_intro = "You'll need more than a spark to get past me!",
+    hand1_beaten = "Short-circuited...",
+    hand1_after = "Low water, you walk the floor. High water, the crates float up into a bridge. Watch the level.", -- plus14
+    hand2_name = "TECHNICIAN SOREN",
+    hand2_intro = "Full voltage! Let's go!",
+    hand2_beaten = "Tripped the breaker...",
+    hand2_after = "At middle water the current runs east. The raft rides it all the way to the far landing.", -- plus14
+    hand3_name = "TECHNICIAN WILLA",
+    hand3_intro = "Last line before the engineer. I'm fully charged!",
+    hand3_beaten = "Drained...",
+    hand3_after = "ILKA's barrier is down. Go on.",
+    ilka_name = "ILKA",
+    ilka_intro = {
+      "You again! You helped Phenac when the Waterworks went haywire. I'm ILKA - I keep these pumps humming.",
+      "My POKeMON power the whole hall. Let's see if you can handle the current!",
+    },
+    ilka_again = "Back for another jolt?",
+    ilka_ready = "Ready?",
+    ilka_later = "The pumps won't stop for you, but I'll wait.",
+    ilka_go = "Switching on!",
+    ilka_beaten = "Wow... you blew every fuse in the place!",
+    ilka_badge = "That's the CURRENT BADGE. With it, a POKeMON can SURF across water out in the field.",
+    ilka_brother = "My brother JOSS has an old ferry machine down at the reservoir dock. He'd teach it to someone who helps him.",
+    ilka_after = "The pumps are running smoothly. Thanks for the workout!",
+    ilka_rematch_ask = "All eight badges! Want to see how much current I've stored up?",
+    ilka_rematch = "Maximum voltage!",
+    ilka_rematch_after = "You're a natural conductor.",
+  },
+}

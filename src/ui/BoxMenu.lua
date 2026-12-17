@@ -330,6 +330,9 @@ end
 function BoxMenu.new(game, ...)
   local ok148, pc148 = pcall(function() return require("src.ui.Gen2BillsPC148").new(game) end)
   if ok148 and pc148 then return pc148 end
+  -- round 149: Polished Crystal's own storage system (src/ui/Gen2PolishedPC149.lua)
+  local okP, pp = pcall(function() return require("src.ui.Gen2PolishedPC149").new(game) end)
+  if okP and pp then return pp end
   return BoxMenu.legacy(game, ...)
 end
 

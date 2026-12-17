@@ -1,0 +1,130 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ round 8: THE GAME'S OWN DOOR on a + door (user decision G10, COLOSSEUM_PLUS.md 16.2:
+-- "gyms are real walk-in buildings ... the disc's door animation, sound and room change").
+--
+-- A + door (overlay or + room `doors` entry) may carry `look = { room = "<disc room>", set = n, x, y, z, f }`:
+-- the door model of that disc room's prop set n (one of the room's animated door panels, BY REFERENCE: the
+-- player's cache file) is stood at (x, y, z) turned by f degrees, and it behaves as the game's doors do
+-- (field/Door23 + models/PropAnim, read from start.dol): Wes coming near plays its open clip and the
+-- door sound 0x44 (PropAnim's id for a kind-1 door row), walking away plays the close clip and the
+-- same sound; stepping onto the door's warp circle runs the field's own room change (PlusField:warp:
+-- the events fade, the next room's entry). Nothing of the disc's door TABLE or flags is touched.
+--
+-- The model's joints carry its own room placement, so the actor is put at T = target - Ry(f) * c (c =
+-- the prop's centre in its own room): the panel turns about its own centre.
+
+local M = {}
+M.OPEN_R, M.CLOSE_R = 26, 34   -- the game's come-near plane is the doorway itself; round 8's radius (RECONSTRUCTED)
+M.SOUND = 0x44
+M.stats = { made = 0, opened = 0, closed = 0, sounds = 0, missing = 0 }
+
+-- the prop record (index) of a disc room's set
+function M.propRec(f, room, set)
+  for _, r in ipairs(f.rooms or {}) do
+    if r.name == room and not r.plusRoom then
+      for _, p in ipairs(r.props or {}) do if p.set == set and p.file and p.anim then return p end end
+    end
+  end
+  return nil
+end
+
+-- pure: the actor origin for a prop centred at c to stand at t turned by deg
+function M.origin(c, t, deg)
+  local r = math.rad(deg or 0)
+  local cs, sn = math.cos(r), math.sin(r)
+  return t[1] - (cs * c[1] + sn * c[3]), t[2] - c[2], t[3] - (-sn * c[1] + cs * c[3])
+end
+
+local function sound(f)
+  M.stats.sounds = M.stats.sounds + 1
+  pcall(function() require("src.colosseum.ColosseumAudio").play(M.SOUND, f and f.cache) end)
+end
+
+-- (re)build the door actors of this room: st = { rec, list = { { a, def } } }
+function M.build(session, f, doors)
+  local P = f.props
+  if not P then return nil end
+  local Actor = require("src.colosseum.field.FieldActor")
+  local st = { rec = f.rec, list = {}, P = P, listRef = P.list }
+  for _, d in ipairs(doors or {}) do
+    local lk = d.look
+    if type(lk) == "table" and lk.room and lk.set then
+      local pr = M.propRec(f, lk.room, lk.set)
+      if pr then
+        local m = Actor.model(f, pr)
+        if m and m.mesh then
+          local c = pr.center or { 0, 0, 0 }
+          if pr.bmin and pr.bmax then c = { (pr.bmin[1] + pr.bmax[1]) / 2, pr.bmin[2], (pr.bmin[3] + pr.bmax[3]) / 2 } end
+          local x, y, z = M.origin(c, { lk.x or d.x, lk.y or d.y or 0, lk.z or d.z }, lk.f or 0)
+          local a = Actor.new(m, nil, x, y, z, lk.f or 0)
+          -- a door whose condition does not hold is not drawn (FieldProps draws every actor of its list)
+          local draw = a.draw
+          a.draw = function(self, ...) if self.hidden then return 0 end return draw(self, ...) end
+          a.clip, a.clipIx, a.frame, a.role = false, nil, 0, "prop"
+          a.prop, a.state, a.plusDoor = pr, "closed", d.id
+          P.list[#P.list + 1] = a
+          st.list[#st.list + 1] = { a = a, def = d, px = lk.x or d.x, py = lk.y or d.y or 0, pz = lk.z or d.z }
+          M.stats.made = M.stats.made + 1
+        end
+      else M.stats.missing = M.stats.missing + 1 end
+    end
+  end
+  return st
+end
+
+function M.remove(st)
+  if not (st and st.P) then return end
+  local keep = {}
+  for _, a in ipairs(st.P.list) do if not a.plusDoor then keep[#keep + 1] = a end end
+  for i = #st.P.list, 1, -1 do st.P.list[i] = nil end
+  for i, a in ipairs(keep) do st.P.list[i] = a end
+end
+
+-- per frame (PlusField): build on a room change, open / close by Wes's distance
+M.state = nil
+function M.update(session, f, set, cond)
+  local st = M.state
+  -- (a new room, or the prop list replaced - an assembled room clears its base room's props: build again)
+  if st and (not f or st.rec ~= f.rec or st.P ~= f.props or (f.props and f.props.list ~= st.listRef)) then M.remove(st); M.state = nil; st = nil end
+  if not (f and f.player and f.props) then return end
+  if not st then
+    local any = false
+    for _, d in ipairs(set and set.doors or {}) do if d.look then any = true end end
+    if not any then return end
+    st = M.build(session, f, set.doors)
+    M.state = st
+    if not st then return end
+  end
+  local p = f.player
+  local P = f.props
+  for _, e in ipairs(st.list) do
+    local a, d = e.a, e.def
+    local shown = (cond == nil) or cond(d.when)
+    -- round 10: a building's door (an asset-library building, `_bld`) stays on its wall while locked - shut, it
+    -- never opens (PlusField says why: the locked gym's lines); other doors still appear with their condition
+    a.hidden = not shown and not d._bld
+    if not shown and d._bld and (a.state == "open" or a.state == "opening") then a.state = "closing"; P:play(a, 2, "closed"); M.stats.closed = M.stats.closed + 1 end
+    if shown then
+      local dx, dz = p.x - e.px, p.z - e.pz
+      local dist = math.sqrt(dx * dx + dz * dz)
+      if dist <= M.OPEN_R and math.abs(p.y - e.py) < 30 and a.state ~= "open" and a.state ~= "opening" then
+        a.state = "opening"
+        P:play(a, 1, "open")
+        sound(f)
+        M.stats.opened = M.stats.opened + 1
+      elseif dist > M.CLOSE_R and (a.state == "open" or a.state == "opening") then
+        a.state = "closing"
+        P:play(a, 2, "closed")
+        sound(f)
+        M.stats.closed = M.stats.closed + 1
+      end
+    end
+  end
+end
+
+return M

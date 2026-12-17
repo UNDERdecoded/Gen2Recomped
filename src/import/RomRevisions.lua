@@ -134,6 +134,12 @@ RomRevisions.ACCEPTED = {
     { sha1 = "b4bd50e4131b027c334547b4524e2dbbd4227130", code = "BZME", revision = 0,
       label = "The Legend of Zelda: The Minish Cap (USA)" },
   },
+  -- Pokemon Colosseum (engine "colosseum", GameCube disc): the Redump hash of
+  -- the plain image; a scrubbed CISO matches it once its junk is regenerated
+  colosseum = {
+    { sha1 = "96b2b686d202a13dd15261fb7cffbcb2f08c0a77", code = "GC6E", revision = 0,
+      label = "Pokemon Colosseum (USA)" },
+  },
 }
 
 -- ---------------------------------------------------------------------------
@@ -201,6 +207,7 @@ local GAME_NAMES = {
   black2 = "Pokemon Black 2", white2 = "Pokemon White 2",
   alttp = "The Legend of Zelda: A Link to the Past & Four Swords",
   minishcap = "The Legend of Zelda: The Minish Cap",
+  colosseum = "Pokemon Colosseum",
 }
 RomRevisions.GAME_NAMES = GAME_NAMES
 

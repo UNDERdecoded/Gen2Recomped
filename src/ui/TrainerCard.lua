@@ -144,6 +144,11 @@ end
 
 function TrainerCard:update(dt)
   local input = self.game.input
+  -- GEN 2 (round 151): the cartridge's page joypad (src/ui/Gen2TrainerCard151.lua)
+  do
+    local okC, done = pcall(require("src.ui.Gen2TrainerCard151").update, self)
+    if okC and done then return end
+  end
   -- Gen2 pages the whole card, not just the badge grid: page 1 is the dex
   -- and play-time half (TrainerCard_Page1_PrintDexCaught_GameTime), pages 2
   -- and 3 the Johto and Kanto badges

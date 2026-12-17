@@ -174,8 +174,19 @@ PlayerPC.withdraw = withdraw
 PlayerPC.deposit = deposit
 PlayerPC.toss = toss
 
-function PlayerPC.new(game)
+function PlayerPC.new(game, pcOpts)
   game.save.pcItems = game.save.pcItems or {}
+  -- GEN 2 (round 154): the cartridge's own rows, box and MAIL BOX (src/ui/Gen2PlayerPC154.lua)
+  -- (r155: pcOpts.house = the bedroom PC's row set)
+  do
+    local house = type(pcOpts) == "table" and pcOpts.house or nil
+    local ok, items, opts = pcall(require("src.ui.Gen2PlayerPC154").rows, game, {
+      withdraw = function() withdraw(game) end,
+      deposit = function() deposit(game) end,
+      toss = function() toss(game) end,
+    }, house)
+    if ok and items then return Menu.new(game, items, opts) end
+  end
   return Menu.new(game, {
     -- keepOpen so B in the item lists returns here instead of dropping the
     -- whole PC session (players_pc.asm re-shows the PC menu); same pattern

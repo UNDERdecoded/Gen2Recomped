@@ -100,6 +100,9 @@ then
   cp "$ICON_SRC" "$IN_DIR/icon.png"
 fi
 cp "$GAME_LOVE" "$IN_DIR/game.love"
+# RecompLauncher reads /recomplauncher.json from inside the AppImage
+[ -f "$ROOT/recomplauncher.json" ] || fail "recomplauncher.json missing at the repo root"
+cp "$ROOT/recomplauncher.json" "$IN_DIR/recomplauncher.json"
 # The offline translator, when one for this architecture was built: the game
 # looks for it at <dir of game.love>/translation/rom-translate.
 rm -rf "$IN_DIR/translation"

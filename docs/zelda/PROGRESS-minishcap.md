@@ -12605,3 +12605,1061 @@ Carry95.FX_SFX.
 - **Not done / next:** a Keese swallowed in play (find a Keese on dry ground); a real-app run of the effect sounds; Tingle's fenced corner in
   South Hyrule Field (the way in) and TINGLE_TALK1ST; a second piece 117 for the Magic Boomerang; the guard's FX_DASH in Story27Town (no
   decomp caller traced: it keeps its sound).
+
+## Round 139 (**Tingle's fenced corner in South Hyrule Field reached: no port divergence -- a planner gap** (the ROM's tile types make the corner a plateau whose only edges are one-way ledges (west TILE_TYPE $1AF / ACT_TILE_45, south $1AC / ACT_TILE_42); the way in is the Cane of Pacci's hole below the south ledge (ACT_TILE_25 at (952, 392)): the charged hole springs Link north over the ledge (sub_0807A2F8(1) = 3, zVelocity 2.75, 44 px) onto (952, 350); the harness planner does not model ledges or Pacci springs) -- **talked to Tingle: TEXT $3F01, TINGLE_TALK1ST set** (harness and real app); **Knuckle fused at Lon Lon Ranch: Kinstone $40 with piece 115** (his pen is reached only from cave $32:0C: from Lake Hylia's west border into the ranch's east part, the cave, its 2 x 2 heavy block pushed north by Link and one Blue Sword clone, the ladder up) -- the first of the four Magic Boomerang trees; **port gap fixed: the Kinstone window showed the fuser's field pose** (FusionNpc139: KinstoneMenu_080A4528's copy runs the NPC's own _Fusion function -- 19 NPCs' fusion animations, and Tingle's dance with FX_CONFETTI / flipped / FX_CONFETTI_LARGE from the frame byte's nibble; harness before / after and real app); **a Keese swallowed in play** (Cave of Flames $50:06 from r25_cartwest, harness and real app) and **the r138 effect sounds run in the real app** (SFX_123 x 16, SFX_164, no $14C); **the town guard's FX_DASH traced: CreateDashFx = CreateFx(this, FX_DASH, 0) -- type2 0, so the sound plays; the port matches**; no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r139/` (r138's kit renamed ...139: `go.sh`, `scene139.sh`, `run139.sh`, `pre139.lua` (reads r139/ck,
+then r138/ck, r137/ck ...), `run139rt.sh` + `s139rt.lua` + `rt/` (real app, tmc_bugs1, TMC_DEV_ROM)); new segments `seg_grid139.lua` (text dump of
+the planner's cells, the bottom / top collision, act tiles, tile types, entities and exits of a window), `seg_crop139.lua` (x4 pictures of a
+window: bottom, top, both, 16-px grid), `seg_reach139.lua` (the planner's reach over the room picture, x2), `seg_exits139.lua` (every room exit
+into a given room, from the import's headers), `seg_pacci139.lua` (waypoints, the cane's bolt into a hole, up into it, the spring logged per 10
+frames), `seg_hopoff139.lua` (off Tingle's plateau by the west ledge), `seg_equip139.lua`, `seg_idle139.lua` (close a textbox on load),
+`seg_cave139.lua` (walk into exit #EXN of the room), `seg_push139.lua`, `seg_heavy139.lua` (round 45's clone push, north: three clone tiles,
+Link and one clone on the block), `seg_lakeoff139.lua` (round 59's way off the Lake Hylia crest), `seg_fusewin139.lua` (open the Kinstone
+window with a Tingle sibling, log the copy / confetti / SFX, shots, B out; OLD=1 = FusionNpc139.OFF); probe `probe/confetti139.lua` (which keys
+of the sibling's animations carry a frame nibble -- read at runtime, printed only); tool `tools/fusionfn139.py` (the decomp's _Fusion
+functions, which are one InitAnimationForceUpdate + UpdateAnimationSingleFrame); shots in `r139/shots`, outputs in `r139/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): data/map/entity_headers.s (South Hyrule Field's lists: gUnk_080F7088 = Tingle at ($3B8, $118);
+Lon Lon Ranch's gUnk_additional_12 (Knuckle), Lake Hylia's gUnk_080F3C44 (Ankle), Trilby's gUnk_080F806C (David Jr.); Caves_LonLonRanch),
+src/roomInit.c (TINGLE_TALK1ST lists), src/data/transitions.c (South Hyrule Field / Mt Crenel / Trilby exits), src/collision.c +
+src/playerItem/playerItemBow.c (gMapTileTypeToActTile / gMapTileTypeToCollisionData for $1AB / $1AC / $1AF / $3C9: the port's import agrees),
+include/tiles.h, src/data/mapActTileToSurfaceType.c, src/playerUtils.c (gUnk_0811C1D8 / gUnk_0811C1E8 ledge lists, sub_0807A2F8),
+src/beanstalkSubtask.c (ACT_TILE_114: the clone count), src/object/ladderUp.c, src/npc/tingleSiblings.c (sub_08064F28, sub_08064DE4,
+sub_08064EE8, TingleSiblings_Fusion), data/scripts/npc/script_TingleSiblings.inc, src/script.c (FacePlayerAndCheckDist),
+src/menu/kinstoneMenu.c (KinstoneMenu_080A4528), src/npc/fusionMenuNPC.c, src/npcFunctions.c and every src/npc/*.c _Fusion function,
+include/npc.h, include/effects.h (FX_CONFETTI $29, _LARGE $2A), src/npc/guardWithSpear.c (sub_08064198 / sub_080642B8), src/objectUtils.c
+(CreateDashFx).
+**Cache version: 64 (unchanged)** -- no import change, no re-import.
+
+- [x] **Goal 1: Tingle's fenced corner -- a planner gap, not a port bug; Tingle reached and talked to; one sibling fused.**
+  - **The ROM's map there** (`seg_grid139`, `out/gr1.txt` .. `gr3.txt`; `shots/tg_bottom.png` / `tg_top.png` / `tg_both.png`): the corner
+    (x 928 .. 975, y 256 .. 351) is closed by tree tiles ($1AB, collision $0F) north and east, the west column $1AF (ACT_TILE_45 -> jump
+    WEST only: gUnk_0811C1E8[3]) and the south rows $1AC (ACT_TILE_42 -> jump SOUTH only); no exit, no exit region and no tile entity leads
+    in (`seg_exits139`, `out/ex1.txt`: the seven exits into $03:01 are the doors' and borders').  The port's collision and act tiles for
+    those types agree with the decomp's two tables.  **Below the south ledge: an ACT_TILE_25 hole at (952, 392)**.
+  - **Played (real keys, `seg_pacci139` from rr103_r139_a_shf_door64)**: the Blue Sword on B (the lineage had bombs on B -- the harness's
+    sword key pressed B: Link bombed himself to death on the first two tries, `out/pc3.txt` / `pc4.txt`, practice), out round the north of
+    the house, down the east road, the Cane's bolt into the hole (5 frames), up into it: 40 frames in the hole, then **the spring north
+    over the two ledge rows: max z 28.9, landed at (952, 350)** -- sub_0807A2F8(1): both rows are ledge faces (ACT_TILE_42 is in
+    gUnk_0811C1D8[0]), the loop ends at 2, the next row is open: 3 -> zVelocity 2.75, speed 1 -> 44 px (`out/pc6.txt`,
+    `shots/232649_pc139_air.png` -- Link above the ledge, the hole's spring under him, Tingle's posts beside --, `shots/232649_pc139_landed.png`).
+    **Tingle** (`seg_tingle138`, `out/tg1.txt`): **TEXT $3F01** (TingleSiblings_MessageIndices[0][0]: room flag clear, fuser progress 0,
+    no Magic Boomerang), **TINGLE_TALK1ST set**.  Real app (`out/rt_pacci.txt`): the same spring frames and text, objErrors 0.
+  - **The siblings now load** (gUnk_080F78A0 / gUnk_080F3C44 / gUnk_080F806C): Knuckle (type 1, $40) at Lon Lon Ranch ($B8, $108) -- round
+    138 had David Jr. and Ankle swapped: **Ankle (type 3, $5A) is at Lake Hylia ($148, $108), David Jr. (type 2, $4D) in Trilby Highlands
+    ($B8, $78)**.  **Knuckle** stands in a rock pen with a ladder down to cave $32:0C (Caves_LonLonRanch): the Ocarina to Lake Hylia ->
+    round 59's way off the crest -> the west border -> the ranch's east part (712, 445) -> the cave mouth (232, 436) -> **the 2 x 2 heavy
+    block (ACT_TILE_114, corner $36A: north only) pushed north twice by Link and one clone** (Blue Sword: three clone tiles, Link at
+    (184, 168) beside the clone at (168, 168); `out/hb2.txt`, `shots/233938_hb139_pushed1.png`) -> LADDER_UP ($56, 28: ladderUp.c's
+    (y & ~$F) + $C, as the port) -> the pen (184, 279) -> **fused: Kinstone $40 with piece 115** (TEXT $0D95, $0702, $0D97; `out/fu2.txt`)
+    -> the NE Magic Boomerang tree's event.  David Jr. ($4D, piece 116 in the bag): Trilby's upper part was not reached this round (the
+    lineage's crests are Mt Crenel, $0A and Lake Hylia; the planner found no way from either; round 45's cave block is one-way).  Ankle
+    offers $5A (needs piece 117: none in the bag); she stands off the crest plateau's reach.  Tingle's $59 needs 117 too.
+- [x] **Goal 1b: port gap fixed -- the Kinstone window's fuser.**  KinstoneMenu_080A4528 makes a copy of the fuser (CreateNPC, id ->
+  FUSION_MENU_NPC, subtimer = the NPC id, at ($CC, $60)) and FusionMenuNPC runs gNPCFunctions[id][2] each frame: most _Fusion functions
+  play one animation (InitAnimationForceUpdate, then UpdateAnimationSingleFrame); TingleSiblings_Fusion plays 10 (Tingle) / 6 and
+  sub_08064EE8 reads the frame byte's nibble: 1 FX_CONFETTI, 2 flipped, 3 FX_CONFETTI_LARGE.  The port drew the field entity's frame (the
+  standing pose).  **New `src/zelda/tmc/FusionNpc139.lua`** (wraps KinstoneMenu.update / .draw at require time; R27A.MODULES, one anchored
+  line): the copy for 19 NPCs (animation numbers are code constants of the decomp's _Fusion functions: Gentari 10, Postman 2, Brocco /
+  Pina 2 (y - 4), Din / Nayru / Farore 6, Malon $C, Ghost Brothers 2, King Daltus 6, Potho 6, Cat 5, Goron 2, Librari 9, Dampe 2, Gina 2,
+  Gregal 6, Mayor Hagen 8, Cucco 1) and the Tingle siblings with the confetti (through the field's SPECIAL_FX defs, Fx136 / Fx137 / Fx138);
+  the ones that load extra sprite data or run heads keep the old picture.  **Played** (`seg_fusewin139` from rr103_r139_c_tingle_talked,
+  the window opened with Tingle): after -- animation 10, confetti at keys with nibbles 1 / 2 (`out/fw2.txt`; `shots/235137_fw_new_t030.png`
+  Tingle's pose with confetti on his left, `shots/235137_fw_new_t100.png` facing right with flipped confetti); before (OLD=1, `out/fw1o.txt`)
+  -- the standing pose, no confetti (`shots/235210_fw_old_t030.png`).  The confetti rows have no sound in the ROM (Fx138.sfx = 0).
+  **Real app** (`out/rt_fw.txt`, `shots/235431_rt_fw_fwrt_new_t100.png`): the same frames, objErrors 0.
+- [x] **Goal 2: a Keese swallowed in play; the effect sounds in the real app.**  Cave of Flames $50:06 from **r25_cartwest** (Gust Jar on A,
+  `seg_idle139` + round 138's `seg_keese138`, CHASE=1): **a Keese at (555, 206) swallowed** -- Death138's swallowed row: no DEATH_FX, SFX_EF,
+  gone at once (`out/ks2.txt`, `shots/234255_ks139_new_t01.png`); before (OLD=1, `out/ks2o.txt`): caught, held, fired, killed ("other",
+  SFX_FE / FF).  Real app (`out/rt_keese.txt`): swallowed, objErrors 0.  **Effect sounds, real app** (`out/rt_sfx.txt`, rr103_r120_a_woods,
+  12 tiles): SFX_123 x 16 (FX_BUSH_CUT variants), SFX_164 (FX_SIGN), no $14C.
+- [x] **Goal 3: the guard's FX_DASH -- traced, no divergence.**  guardWithSpear.c sub_08064198 / sub_080642B8: CreateDashFx (objectUtils.c)
+  = CreateFx(this, FX_DASH, 0): type2 0, so SpecialFx_Init plays the row's sound -- the port's Story27Town guardFollow calls f:addFx (not
+  quietFx), the same.  The two triggers match (gPlayerEntity.speed > $140 every 6th frame of a moving guard = p.dash; the guard's z
+  copied from Link and the landing puff).
+- [~] **Goal 4 (rooms seen for the first time this round):** South Hyrule Field's plateau, Lon Lon Ranch's pen, cave $32:0C (LADDER_UP's
+  y, the heavy block, the bombable wall tile entity at ($D8, $68) and the small chest tile (8, 5) all as in the decomp's lists); the
+  fusion window (fixed above).
+- Tests: **`tests/zelda_tmc_r139_test.lua`** (33 checks; invented sprites / keyframes / sounds: the animation per NPC, the nibble -> effect,
+  the copy's first keyframe, confetti 1 / 2 / 3, the nibble read once, the effect's own sound, an effect's end, a sibling, an NPC not
+  covered, the draw (no entity / proxy under the fade), OFF, the wiring, no ROM addresses).  r51 tests.sh: **all 178 `tests/zelda_tmc_*_test.lua` files pass** (`r139/out/tests139.txt`).
+  No ROM bytes, tables or paths in the new files (code constants only: NPC ids, animation numbers, FX $0F / $29 / $2A, ($CC, $60)).
+- Aids: none in the game (real keys from checkpoints).  Harness only: OLD=1 (before / after), TMC_DEV_ROM in the real-app runs, waypoints
+  for the planner (it does not know ledges or Pacci springs), read-only probes and scratch tools.  Practice, not kept: two deaths in South
+  Hyrule Field with bombs on the harness's sword key (`out/pc3.txt`, `pc4.txt`).
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (a little up: the fusion window's fusers).
+- **Not done / next:** David Jr. ($4D, piece 116 held) in Trilby's upper part -- a route from this lineage (Royal Valley's south border,
+  r128's way, or Hyrule Town's west border + round 45's cave from the other side); the NE Boomerang tree's interior after Knuckle's fusion;
+  the _Fusion functions with extra sprite data / heads (Smith, Farmers, Blade Brothers, Townsperson, Kid, the Minish, ...); a second piece
+  117 for Tingle / Ankle.
+
+New checkpoints (r139/ck): rr103_r139_a_shf_door64 (South Hyrule Field outside Link's door, 64 health), rr103_r139_b_tingle_plateau (on
+Tingle's plateau after the spring, before the talk), **rr103_r139_c_tingle_talked** (TINGLE_TALK1ST), rr103_r139_d_lonlon_talk1st (Lon Lon
+Ranch's west road, Knuckle loaded), rr103_r139_e_lake (Lake Hylia's crest), rr103_r139_f_ranch_east (the ranch's east part),
+rr103_r139_g_cave320c (cave $32:0C, block not pushed), rr103_r139_h_knuckle_pen (Knuckle's pen), **rr103_r139_i_knuckle_fused40**
+(Kinstone $40 fused, bag 110 112 113 114 116).
+
+## Round 140 (**the NE Magic Boomerang tree played from Knuckle's fusion: the tree's interior, Caves_Boomerang's top-right button sets local flag $A (SOUGEN_DOUKUTU_00_SW1), its torch lights 30 frames later with one FLAME (LIGHT_LEVEL_SET_MANAGER type 0), the corner chest gives Kinstone $6F** -- harness and real app, all as the decomp's lists; **David Jr.'s plateau traced: a ledge plateau entered only from Trilby's top strip (Royal Valley's south border); the way to Royal Valley from this lineage needs one bomb (North Hyrule Field's TILE_TYPE_375 rock in front of Caves_ToGraveyard) and the lineage holds 0 bombs / 3 Rupees** -- no port divergence found, not fused; **port gap fixed: the Kinstone window's fuser for the NPCs drawn from parts** (FusionNpc140: LoadExtraSpriteData + the NPC's _Head on the window's copy -- 17 NPCs, and the Blade Brothers' splash) -- **played with the town Dog (Growler, $35)**: before, only the body without the head; after, the sitting dog with its head (harness and real app); no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r140/` (r139's kit renamed ...140: `go.sh`, `scene140.sh`, `run140.sh`, `pre140.lua` (reads r140/ck,
+then r139/ck, r138/ck ...), `run140rt.sh` + `s140rt.lua` + `rt/` (real app, tmc_bugs1, TMC_DEV_ROM)); new segments `seg_hops140.lua` (H.exitTo
+through a room list, off ladders, settled, capped), `seg_walkout140.lua` (goTo + hold a key until the room changes, 240-frame cap),
+`seg_way140.lua` (waypoints / held keys), `seg_hold140.lua`, `seg_pushw140.lua` (the ranch's PUSHABLE_ROCK west), `seg_button140.lua` (onto a
+corner button: local flags 9 .. $C, the torch tile, FLAMEs per 10 frames, shots), `seg_chest140.lua` (a small chest from below: flag, bag,
+texts), `seg_bombrock140.lua` (bombs on a TILE_TYPE_375 rock, 3 tries), `seg_grassbomb140.lua` (round 136's grass cutter stopping on bombs,
+reach-filtered), `seg_fusers140.lua` (the room's NPCs, offers, FusionNpc140 coverage), `seg_fusewin140.lua` (open the Kinstone window with
+NPC NID, log the copy's parts / frames / splash / SFX, shots, B out; OLD=1 = FusionNpc140.OFF), `seg_ents140.lua`, `seg_myexits140.lua`,
+`seg_exitsall140.lua`, `seg_roomexits140.lua`, `seg_area140.lua`, `seg_crests140.lua`, `seg_reach140.lua` (reach picture at scale SC),
+`seg_ck140.lua`, `seg_shot140.lua`; shots in `r140/shots`, outputs in `r140/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/kinstone.c (sub_0801876C WORLD_EVENT_TYPE_7, sub_080189EC), src/gameData.c (the tree
+events), include/flags.h (SOUGEN_DOUKUTU_00_T0 .. T4 / SW0 .. SW3 = local 4 .. $C), data/map/entity_headers.s (Caves_Boomerang's list and
+tile entities, TreeInteriors_Boomerang*, HouseInteriors4_RanchHouseWest), src/roomInit.c (Caves_Boomerang's state change: SOUGEN_06_HASHIGO,
+local 8; RanchHouseWest / East and INLOCK), src/manager/lightLevelSetManager.c, src/room.c (LoadRoomEntity: a manager's type = paramA,
+type2 = paramB & $FF, timer = paramB >> 8), src/object/button.c, src/object/houseDoorInterior.c, include/manager.h / object.h / effects.h /
+tiles.h (TILE_TYPE_375, ACT_TILE_38 = SURFACE_SLOPE_GNDGND_V), src/npc/fusionMenuNPC.c, every _Fusion function of smith.c, farmers.c,
+townsperson.c, kid.c, forestMinish.c, townMinish.c, mountainMinish.c, talon.c, carpenter.c, mutoh.c, sturgeon.c, melari.c, percy.c, mama.c,
+teachers.c, windTribespeople.c, hurdyGurdyMan.c, bladeBrothers.c (sub_08068BEC), dog.c (sub_08069EF0, Dog_Head), castorWildsStatue.c,
+sittingPerson.c, npc4E.c.
+**Cache version: 64 (unchanged)** -- no import change, no re-import.
+
+- [x] **Goal 1: the NE Boomerang tree -- played; matches the decomp.**
+  - **The way there (real keys, from rr103_r139_i_knuckle_fused40):** Knuckle's pen is a dead end once the cave's heavy block was pushed
+    north (ACT_TILE_114, north only: the ladder down lands above it, `out/rc1.txt`, `shots/cave0c.png`) -> the Ocarina to Lake Hylia, round
+    59's way off the crest, the west border into the ranch's east part (`rr103_r140_b_ranch_east`) -> **the ranch's PUSHABLE_ROCK at
+    (184, 200) pushed west into the hole beside it** (the planner did not know the push; `out/pw1.txt`) -> the west road -> North Hyrule
+    Field's east border (`rr103_r140_c_nhf`, `out/pw2.txt`) -> the open tree (exit #3 at (576, 296), `shots/netree_both.png`: the NE tree's
+    doorway open, the NW tree beside it still closed -- WORLD_EVENT_TYPE_7 entity_idx $80 re-closes only unfused trees) -> the tree's
+    stairs -> **Caves_Boomerang (264, 154)** (`rr103_r140_d_netree_in`, `rr103_r140_e_bcave_ne`, `out/bc1.txt`).
+  - **The cave, as the decomp's lists:** four LADDER_UPs at y $78 -> 124 (ladderUp.c's (y & ~$F) + $C), the big chest's CHEST_SPAWNER at
+    (168, 120), four BUTTONs (flags 9 .. $C), four LIGHT_LEVEL_SET_MANAGERs (type 0 from paramA, type2 1, timer 0), FLAG_AND_OPERATOR
+    ($C094057: flags 9 .. $C -> SOUGEN_06_HASHIGO), and with HASHIGO clear the CAMERA_TARGET + ENTITY_SPAWN pair.
+  - **Played (`seg_button140` + `seg_chest140`, `out/bt3.txt`):** Link walks up onto the top-right button (232, 56): **local flag $A set,
+    the button tile -> $7A (TILE_TYPE_122)**; **30 frames later the torch at (232, 40) goes $75 -> $76 with one FLAME** (type 0:
+    subtimer 30 -> sub_0805BEC4 + sub_0805BE94, the manager deleted -- one flame, no repeats) -- `shots/142328_bt140_below.png` (unlit torch,
+    raised button) / `shots/142328_bt140_after.png` (torch lit, button pressed); **the NE corner chest (tile entity paramA 5, paramB $6F5C)
+    -> Kinstone $6F, TEXT $055C, local 5 set** (`shots/142328_ch140_text.png`, Link holding the red piece).  The other three buttons,
+    HASHIGO, the ladder and the Magic Boomerang need the other three trees.  **Real app** (`out/rt_bcave.txt`): the same frames and items,
+    objErrors 0.
+- [x] **Goal 2: David Jr. -- the route traced, not reached (the lineage has no bombs); no port divergence.**
+  - **His plateau** (Trilby (184, 120), `out/gr6.txt`, `shots/trilby_in.png`): closed by the fence at x 208 (collision $0A), the cliff
+    below and the ACT_TILE_42 ledges above (jump south only); its only exit is the dig cave $13:03 (whose other exit is the dead-end cave
+    $32:12).  So the way in is a ledge jump from Trilby's top strip, which is reached from Royal Valley's south border (round 74's way).
+  - **Trilby from this lineage:** North Hyrule Field's west border at y 576 .. 639, up the slope tiles (ACT_TILE_38) at x 64
+    (`seg_way140`, `out/tb4.txt`, `rr103_r140_g_trilby_east`): David Jr. loads (type 2, fuser 61, offer $4D), but Trilby's east part does
+    not reach the plateau or the north border (`out/rv1.txt`).
+  - **Royal Valley from this lineage:** North Hyrule Field's top-left plateau (the valley's east border) is reached only through
+    Caves_ToGraveyard $32:01 (clone tiles on its east side); both its east doors (the hole (280, 244), the mouth (264, 312)) lie on a
+    fenced plateau whose one gap is a **TILE_TYPE_375 rock (21, 16)** -- bombs only (round 74 bombed two of them).  **The lineage holds 0
+    bombs and 3 Rupees** (`out/br1.txt`); 54 grass cuts gave no bomb (`out/gb2.txt`, `gb3.txt`; Drops.table adds the cartridge's +3 bomb
+    weight with no bombs -- a random roll, not a bug).  Not fused this round.
+  - Seen on the way: the ranch house's corridor door (28:02, tile $7F, collision $5F) does not let Link pass with INLOCK set -- the
+    HOUSE_DOOR_INT objects load only while INLOCK is clear (roomInit.c); not traced further (not on the route).
+- [x] **Goal 3: port gap fixed -- the window's fuser for the part NPCs.**  The _Fusion functions FusionNpc139 left out load extra sprite
+  data (LoadExtraSpriteData) and FusionMenuNPC_Head runs the NPC's own _Head on the copy each frame; the port's window drew the copy's
+  body frame alone (a body without a head).  **New `src/zelda/tmc/FusionNpc140.lua`** (wraps FusionNpc139.start / .tick and
+  KinstoneMenu.draw at require time; R27A.MODULES after FusionNpc139, one anchored line): the copy's parts from the NPC's own list
+  (NpcParts.SPEC[id].load, the same list the field loads), the _Head each frame (NpcParts.SPEC[id].head, the Townsperson's held keyframe),
+  drawn by NpcParts.draw at ($CC, $60 + offset), the white fade over it too -- **Smith 6, Farmers 3, Townsperson 6, Kid 6 / $16 (y - 8),
+  Forest / Town / Mountain Minish 6, Talon 6, Carpenter type * 8 + 2, Mutoh 2, Sturgeon 6, Melari 6, Percy 2, Mama 2 (y - 4), Teachers 2,
+  Wind Tribespeople 6, Hurdy-Gurdy Man 10, Dog $23** (code constants of the decomp's functions); **Blade Brothers**: animation 4 and a frame
+  byte with bit 0 -> FX_WHITE_SPLASH 16 px above + SFX_FA.  Not covered: Sitting Person (sub_08096208 is asm), the Castor Wilds statue
+  (palette $17B), NPC 4E, Gorman.
+  - **Played** (`seg_fusewin140` from **rr103_r121_t_town2**, Hyrule Town's dog Growler ($35 type 2, offer 54)): after -- animation $23,
+    head part $11 at (-4, -10) over the body frames 3 .. 6 (`out/fw1.txt`; `shots/144402_fwdog_new_t020.png`: the sitting dog with its
+    head); before (OLD=1, `out/fw1o.txt`, `shots/144427_fwdog_old_t020.png`): the body alone, no head.  **Real app** (`out/rt_fwdog.txt`,
+    `shots/144500_rt_fwdog_fwdogrt_new_t060.png`): the same parts and frames, objErrors 0.
+- [~] **Goal 4 (rooms seen for the first time):** the NE tree's interior $24:16, Caves_Boomerang $32:00 (above), the ranch house's corridor
+  (28:03 -> 28:02), Lon Lon Ranch's PUSHABLE_ROCK lane, North Hyrule Field's west slope to Trilby.
+- Tests: **`tests/zelda_tmc_r140_test.lua`** (33 checks; invented sprites / part lists / keyframes / sounds, NpcParts stubbed: the copy's
+  parts from the NPC's list, the head on the first and every frame, per-NPC animation / offsets (Farmers by type, Kid / Kid 6, Carpenter,
+  Mama), not covered (Sitting Person, unknown, no ROM reader), the Townsperson's hold, the draw (no window picture, state put back, parts
+  at ($CC, $60), the fade), the Blade Brothers' splash once + both sounds, Tingle still round 139's, OFF, the wiring, no ROM addresses).
+  r51 tests.sh: **all 179 `tests/zelda_tmc_*_test.lua` files pass** (`r140/out/tests140.txt`).  No ROM bytes, tables or paths in the new
+  files (code constants only: NPC ids, animation numbers, FX $0F / $44, SFX $FA, ($CC, $60)).
+- Aids: none in the game (real keys from checkpoints).  Harness only: OLD=1 (before / after), TMC_DEV_ROM in the real-app runs, waypoints
+  and a held key where the planner does not know pushes and slopes, read-only probes.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (a little up: the fusion window's part NPCs).
+- **Not done / next:** one bomb for the TILE_TYPE_375 rock (21, 16) in North Hyrule Field (bomb drops, or Rupees for Stockwell's) ->
+  Caves_ToGraveyard with clones -> Royal Valley -> Trilby's top strip -> David Jr. ($4D, piece 116) and the SW tree; the ranch house's
+  corridor door with INLOCK (cartridge or not); Sitting Person / Castor Wilds statue / NPC 4E in the fusion window; a second piece 117.
+
+New checkpoints (r140/ck): rr103_r140_a_cave0c_top (cave $32:0C below Knuckle's ladder, block above), rr103_r140_b_ranch_east (Lon Lon
+Ranch's east part from Lake Hylia), **rr103_r140_c_nhf** (North Hyrule Field's east edge via the pushed rock), rr103_r140_d_netree_in (the
+NE tree's interior), **rr103_r140_e_bcave_ne** (Caves_Boomerang by the NE ladder, nothing pressed), **rr103_r140_f_bcave_sw1_chest6f**
+(button $A pressed, chest $6F opened), **rr103_r140_g_trilby_east** (Trilby's east part from North Hyrule Field, David Jr. loaded).
+
+## Round 142 (user bugs: **port gap fixed: GENTARI_CURTAIN ($58) had no code** -- Link walked through the elder's curtain in Minish Village and it never changed (GentariCurtain142: SPECIAL_TILE_34 on two tiles until M_ELDER_TALK2ND, then animation 0 to its end, the tiles back, the archway behind raised, animation 1); **port gap fixed: TREE_THORNS ($9E) was only a picture** -- Link walked through the vines into the Minish Woods tree (TreeThorns142: SPECIAL_TILE_102 / 101, the type-1 top on layer 2, the matrix contact); **port gap fixed: the Minish Village barrel's LADDER showed frame type2** (Furniture142: FurnitureInit case $80 frameIndex 0) **and Link climbed behind it** (Climb142: SurfaceAction_Ladder's spriteRendering.b3 = 1); harness and real app; no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r142/` (r140's kit renamed ...142: `go.sh` (its LOVE-by-name wait dropped, the r27b
+mkdir lock kept), `scene142.sh`, `run142.sh`, `pre142.lua` (reads r142/ck, then r141/ck, r140/ck ...), `run142rt.sh` + `s142rt.lua` + `rt/`);
+new segments `seg_curtain142.lua` (the curtain / archway / tiles, walk / sword / roll into it, SETF2 = the flag set in the room), `seg_flag142.lua`,
+`seg_thorns142.lua` (the thorns, their tiles, the matrix rows, walk / sword / roll into them), `seg_walkshots142.lua`, `seg_ladder142.lua`,
+`seg_ladin142.lua` (in the barrel from the village, up the ladder with shots), `seg_ladprobe142.lua`, `seg_old142.lua` (OLD=1: the four modules
+OFF), `seg_grid142.lua`, `seg_actscan142.lua`, `seg_mv142.lua`, `seg_err142.lua`; shots in `r142/shots`, outputs in `r142/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/object/gentariCurtain.c, src/object/minishSizedArchway.c, src/object/treeThorns.c,
+src/kinstone.c (sub_0801876C WORLD_EVENT_TYPE_7), src/worldEvent/worldEvent7.c, src/gameData.c (the Minish Woods tree event),
+src/object/furniture.c (FurnitureInit / FurnitureUpdate / sub_08090DC4), src/player.c (SurfaceAction_Ladder / _AutoLadder / _ClimbWall),
+src/flags.c (CheckFlags), include/flags.h (M_ELDER_TALK2ND), include/object.h, include/tiles.h, include/roomid.h,
+data/map/entity_headers.s (MinishHouseInteriors_GentariMain, _BarrelMinish, MinishVillage_Main's lists).
+**Cache version: unchanged by this round** (round 141 moved it 64 -> 65 for its own table; nothing of round 142 is imported).
+
+- [x] **Bug 1 (the curtain in Gentari's house, `curtain_room_1/2.jpg`): fixed.**
+  - **Cause:** the room's list 0 holds GENTARI_CURTAIN ($58) at (24, 80) with paramC >> 16 = $83 (M_ELDER_TALK2ND, local).  No module
+    claimed $58: Field's plain-object path played its animation as an NPC's, put no tile down (Link walked through to GentariExit $20:01
+    whatever the flag, `out/cu_old.txt`) and drew the MINISH_SIZED_ARCHWAY type 2 behind it on top (round 7's overLink) -- the brown
+    doorway over the red cloth in the user's photos.  On the cartridge: x + 2; flag clear -> SPECIAL_TILE_34 at (x, y - 8) and (x, y + 8)
+    (solid), layer 1 / b0 6, animation 0 held, the archway layer 1 / b0 7 behind it; Action1 waits for the flag (nothing else: the
+    curtain has no collision, so a sword, a roll or a push do nothing); Action2 steps animation 0 to its last key, puts the two tiles back,
+    archway layer 2 / b0 4, curtain layer 2 / b0 3, animation 1 (drawn back).  Flag set at load: drawn back at once.
+  - **Fix:** new `src/zelda/tmc/GentariCurtain142.lua` (R27A spawnObject; one anchored line in R27A.MODULES).
+  - **Played (harness, from r11's `i_end`, Minish Village before Deepwood, flag clear):** before (`out/cu_old.txt`,
+    `shots/150957_cu142_old_near.png`: the archway over the curtain) Link walks through to $20:01; after (`out/cu_new.txt`,
+    `shots/151011_cu142_new_walk.png`) the closed red curtain stops him at x 36, the sword and a roll change nothing
+    (`shots/151011_cu142_new_roll.png`).  The opening (`out/cu_new2.txt`): **harness aid SETF2 -- local $83 set while Link stands in the
+    room** (what script_Gentari does; no checkpoint holds the Gust Jar with the flag clear inside reach: r17_village's south way is shut by
+    the gUnk_080DC470 furniture until the talk, cartridge behaviour) -> animation 0's four keys, action 3 at frame 48, the tiles back
+    ($0F -> $68 / $69), `shots/151253_cu142_new2_open14.png` / `151253_cu142_new2_opened.png` (drawn back, the doorway open), then Link
+    walks through to $20:01.  Flag already set (r17_elder, `out/cu2.txt`, `shots/150521_cu142_open_near.png`): drawn back at load,
+    passable -- before this round the closed picture stood in an open doorway there too.  **Real app** (`out/rt_cu.txt`): the same,
+    objErrors 0 (`shots/153537_rt_cu_cu142_rt_walk.png`, `153537_rt_cu_cu142_rt_opened.png`).
+- [x] **Bug 2 (the vines on the Minish Woods tree): fixed.**
+  - **Cause:** the vines are TREE_THORNS type 0 at (528, 456) loaded by sub_0801876C while the Minish Woods' WORLD_EVENT_TYPE_7 Kinstone is
+    not fused.  The port drew frame 1 only (ObjStatic): no SPECIAL_TILE_102 / 101 on the door tiles (32, 28) / (33, 28), no type-1 top
+    (frame 0, layer 2), no contact -- Link walked into $24:1D (`out/th2.txt`, `shots/151440_th142_old_near.png`, half the vines).  On the
+    cartridge only the fusion removes them (WorldEvent_7_2 deletes them and their child); touching them is gCollisionMtx[$7A][Link]
+    (2 damage, knockback 8, from the import).
+  - **Fix:** new `src/zelda/tmc/TreeThorns142.lua` (R27A spawnObject: tiles, child, hitbox = gHitbox_1 through the Wisp's imported
+    definition, the contact).  SIMPLIFIED: the shield is not a separate contact.
+  - **Played (from rr103_r121_n2_woods, not fused):** after (`out/th3.txt`, `shots/151621_th142_new_near.png` full vines,
+    `151621_th142_new_up.png`): Link stops at y 463, 2 damage a touch (34 -> 28 holding up), the sword and a roll do nothing, the thorns
+    stay.  **Real app** (`out/rt_th.txt`, `shots/153512_rt_th_th142_rt_near.png`): the same, objErrors 0.
+- [x] **Bug 3 (the ladder in the barrel, "the shrunken town" = Minish Village): fixed.**
+  - **Cause:** MinishHouseInteriors_BarrelMinish ($20:09) list 1's FURNITURE $4D type $B (LADDER) type2 1 at (88, 248): cfg flags $8000
+    -> the type2 table (flags $80).  sub_08090DC4 sets frameIndex = type2, then FurnitureInit's case $80 sets frameIndex 0; ObjStatic kept
+    frame 1 (a broken ladder piece over the dark square).  Second gap seen on the same ladder: SurfaceAction_Ladder / _AutoLadder set
+    spriteRendering.b3 = 1 (layer 3) while climbing; the port kept priority 2, so the ladder object (rendering 2, larger y) hid Link.
+  - **Fix:** new `src/zelda/tmc/Furniture142.lua` (wraps ObjStatic.FRAME[$4D]) and `src/zelda/tmc/Climb142.lua` (wraps Priority.oam:
+    p.climbing -> 1).
+  - **Played (from r38's `j_end` in the barrel, out to the village and back in -- Link lands at the ladder's foot -- then up it):** before
+    (`out/ladin_old.txt`, `shots/153145_lad142_old_up24.png`), after (`out/ladin_new2.txt`, `shots/153324_lad142_new2_in.png`,
+    `153324_lad142_new2_up24.png`: the ladder, Link climbing over it); **real app** (`out/rt_ld.txt`, `shots/153630_rt_ld_lad142_rt_up12.png`).
+- **Incident:** Furniture142's first draft exported a helper named `frame`, which R27A calls as its per-frame hook -- it returned true and
+  stopped Field:update every frame (Link could not move anywhere) for about six minutes (~15:23 .. 15:29) of this session; renamed to
+  ladderFrame, and the test checks the four modules export no stray R27A hook.  Harness runs of other sessions in that window may show a
+  frozen Link.
+- Tests: **`tests/zelda_tmc_r142_test.lua`** (62 checks; invented sprites / keyframes / tiles / collision / matrix rows, stand-in
+  Priority / ObjStatic / Hitboxes).  r51 tests.sh: **all 181 `tests/zelda_tmc_*_test.lua` files pass** (`r142/out/tests142.txt`).  No ROM
+  bytes, tables or addresses in the new files (code constants only: object ids, SPECIAL_TILE_34 / 101 / 102, hit / hurt types, offsets).
+- Aids: SETF2 (bug 1's opening, reported above); OLD=1 before / after; TMC_DEV_ROM in the real-app runs.
+- **Not done / next:** the opening played from Gentari's own script (a Gust Jar checkpoint inside the village's north part); the
+  world-event view's "before" thorns (Fusion32 draws its own copy); a planner gap: H.goTo does not cross the village's south clover gate.
+
+New checkpoints (r142/ck, copies for the kit): i_end (r11), j_end (r38), k_end (r10), r17_elder, r17_elder_done, r18_village.
+
+## Round 141 (user report "the nuts aren't being shot back when using a shield": **port gap fixed: the Deku seed met Link's shield only inside a 6 px box round his centre, then Player:blocksFrom's cone** -- on the cartridge the shield is its own entity (PLAYER_ITEM_SHIELD) with a hitbox in front of Link per facing, tested before his body; a nut 6 .. 8 px off Link's line flew past him, and a nut from the side up to 9 px off his centre hurt him instead of bouncing (**Seed141**: the shield box from the ROM, arm_CalcCollisionDirection's cardinal bounce, OnCollision on the next update, the reflected seed's IsColliding with its scrub (no ENT_COLLIDE test, both hitboxes, z), the scrub's 12-frame knockback hold, SFX_18E on a burst, **hitType $68 before TABIDACHI: the prologue nut knocks Link back without damage** (it took 2 a nut)); played before / after on the Mt. Crenel hint scrub ($26:0F) and the prologue lesson (North Hyrule Field $03:06), harness and real app; Octorok rocks still only blocked; **CACHE_VERSION 64 -> 65** (re-import))
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r141/` (r140's kit renamed ...141: `go.sh`, `scene141.sh`, `run141.sh`, `pre141.lua` (reads r141/ck,
+then r140/ck ...), `run141rt.sh` + `s141rt.lua` + `rt/` (real app, tmc_bugs1, TMC_DEV_ROM), `top141.sh` (a top-level script, no checkpoint));
+new segments `seg_scrub141.lua` (the room's Business Scrub: SIDE / SD / OX / OY place Link, the shield EQ on SLOT held, fine placement with the
+shield up, the scrub + seeds logged each frame, shots TAG_reflected / _hit / _pacified / _past / _hurt; OLD=1 = Seed141.OFF; GIVE=1 = harness-only
+item aid; CAP), `seg_bombwall141.lua` (bombs on a cave wall, 3 tries), `seg_pro141.lua` (the prologue lesson from r10 a_end, NOBELL=1 from the
+checkpoint copy r141/ck/r10_a_end, OX, HOLD=0, OLD=1), `seg_rock141.lua` (Octorok rocks against the held shield, Link kept aligned, RD);
+probes `probe/scrubs141.lua` (every room's scrub from the imported headers), `probe/scrubstate141.lua` (teleport scan, read only),
+`probe/seeddef141.lua`, `probe/scrubhb141.lua`; shots in `r141/shots`, outputs in `r141/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/projectile/dekuSeedProjectile.c, rockProjectile.c, dirtBallProjectile.c,
+mandiblesProjectile.c, projectile5.c, src/enemy/businessScrub.c, businessScrubPrologue.c, src/playerItem/playerItemShield.c, src/collision.c
+(IsColliding, CollisionDefault, sub_080176E4 / RegisterPlayerHitbox), asm/src/intr.s (arm_CollideAll, arm_CalcCollision, the BBOX_SOLID
+helpers, arm_CalcCollisionDirection), asm/src/code_080043E8.s (gUnk_0800464E), asm/src/code_08001A7C.s (GetNextFunction), asm/src/enemy.s
+(EnemyFunctionHandler, GenericKnockback), include/entity.h (DirectionRoundUp, Direction8ToAnimationState), src/playerUtils.c (sub_08079BD8).
+**Cache version: 64 -> 65** -- r35.bin gains `Seed141.SHIELD_HB` (playerItemShield.c gUnk_08127250 .. 68); the harness and the real app
+re-imported on their own.
+
+- [x] **Goal 1: reproduced.**  The unpacified scrubs of the late lineages (`probe/scrubs141`, `scrubstate141`): $26:0F (the Mt. Crenel hint
+  scrub, through 06:04's bomb wall at (952, 360)), $2A:01 (Lake Hylia's north caves), $32:17 (from the tree interior $24:1D).  From
+  **rr103_r123_j_crenel** (7 bombs): the wall bombed, into $26:0F, the scrub at (120, 40).
+  - Straight below it, still, A or B: the old port already reflected (`out/a1.txt`, `v_slotb.txt`) -- the report is about the other places
+    Link stands.
+  - **Link 8 px off the line, shield up** (`out/b_ox8old.txt`): the nut flies past his side (`shots/152211_ox8old_past.png`), scrub never hit.
+  - **Link beside it, facing it, 9 px below its line** (`out/b_sideold.txt`): Link is hurt 38 -> 36 (`shots/152152_sideold_hurt.png`).
+  - **The prologue lesson, Link 7 px right of the scrub** (`out/p_proold2.txt`): the nut passes him (`shots/153825_proold2_past.png`), the
+    lesson never ends (500 frames); without the shield each nut took 2 health (`out/p_touchold.txt`).
+- [x] **Goal 2: the divergences found and fixed -- new `src/zelda/tmc/Seed141.lua`** (R27A.MODULES after FusionNpc140, one anchored line;
+  wraps BusinessScrub.seed / updateSeed / update and Scrub104.Impl.update at require time):
+  - **(d) the shield**: the shield's box gUnk_08127240[animationState >> 1] at Link's position (read from the ROM), tested before his body
+    (sub_080176E4 puts the shield at the head of the collision list); |d| <= wA + wB, |dz| <= 5 + 5; CollisionDefault's rule that the shield's
+    back does not count.  Held = state "shield" (A or B, standing or walking; the Mirror Shield takes the same path).
+  - **The bounce direction**: DirectionRoundUp of arm_CalcCollisionDirection from Link to the seed (BBOX_SOLID on the shield) -- the major
+    axis, a near-diagonal (8 * min >= 7 * max) turned clockwise -- not simply "back"; a nut caught near the shield's corner goes off sideways
+    (`out/n_r10.txt`: up into the wall).
+  - **OnCollision on the next update**: $82 / $83 -> sub_080A8680 (action 2, collision off, 3 frames, subtimer 1, SFX $118); CONTACT_NOW
+    (Link's body) -> gone, SFX_86 for hitType $68; others (Minish Link $81) -> burst.  **Link's body** only when neither side has iframes
+    (the old seed vanished on an invulnerable Link); the matrix row: CollisionNoOp passes, tgtDamage 0 = knockback only.
+  - **hitType $68 until TABIDACHI** (DekuSeedProjectile_Init): the prologue nut knocks Link back without damage (`out/p_touchnew.txt`).
+  - **(a) / (b) the scrub hit**: IsColliding(seed, parent) with the seed's and the scrub's hitboxes and z, while the parent exists -- no
+    ENT_COLLIDE test, so a scrub that went back under the ground is hit too; OnCollision's hitType 1 test; then the parent's 12 frames of
+    GenericKnockback (speed 0) before its action 3.
+  - **(c) the wall test**: no fault -- the scrub's tile is not solid to the seed; a burst now plays SFX_18E (sub_080A86A0).
+  - **(e) pacified**: BusinessScrub's / Scrub104's own OnCollision as before: action 3, FX_BUSH, SFX $1BB, then the stars and SetFlag
+    (talkable) / the lesson's script.
+  - **After, harness:** Link 8 px off (`out/b_ox8new.txt`): `shots/152220_ox8new_reflected.png` (the nut flying back), `152220_ox8new_hit.png`,
+    `152220_ox8new_pacified.png` (the stars), flag $6F set, talkable; beside it (`out/b_sidenew.txt`): reflected, pacified, no damage
+    (`shots/152202_sidenew_*`); 9 px off: the nut misses both boxes on the cartridge too (`out/n_ox9.txt`); the Mirror Shield on B
+    (harness-only item aid, `out/b_mirror.txt`): pacified; the prologue 7 px off (`out/p_pronew2.txt`): reflected (hitType $68), the scrub hit
+    at t57, the lesson goes on, SOUGEN_06_AKINDO set (`shots/153845_pronew2_reflected.png`, `_hit`, `_done`).
+  - **After, real app:** the Crenel scrub 8 px off (`out/rt_ox8.txt`): `shots/153725_rt_ox8_rtox8_reflected.png`, `_hit`,
+    `153725_rt_ox8_rtox8_pacified.png`, flag set, objErrors 0; the prologue 7 px off (`out/rt_pro.txt`): `shots/153757_rt_pro_rtpro_reflected.png`,
+    `_hit`, `_done`, AKINDO set, objErrors 0.
+- [x] **Goal 3: the other projectiles.**  In the decomp only DekuSeedProjectile_OnCollision bounces on $82 / $83; RockProjectile goes to
+  sub_080A8178 (a short hop and gone), the dirt ball / Mandibles / projectile 5 do not reflect.  **Octorok rock blocked, not reflected**
+  (South Hyrule Field from rr103_rr103_r136_f_shf_boom, `seg_rock141`): harness `out/rk4.txt` (2 blocked, no damage), real app
+  `out/rt_rock2.txt` (2 blocked, objErrors 0; `shots/153935_rt_rock2_rk141_contact.png` shows Link shielding toward the Octorok -- the rock
+  itself is hidden by the shield).
+- Tests: **`tests/zelda_tmc_r141_test.lua`** (47 checks; invented boxes / settings / stand-in modules: the cardinal rule and its diagonal,
+  the inclusive box and z test, shield first, the shield's back, tgtDamage 0 knockback, iframes, Minish $81, layers, OnCollision $82 / $83 /
+  $80 / burst, the wall, the hidden scrub hit, hitType 1 test, deleted parent, the 12-frame hold on both scrubs, hitType $68 before
+  TABIDACHI, OFF, the wiring, no box values in the source, cache >= 65).  r51 tests.sh: **all 181 `tests/zelda_tmc_*_test.lua` files pass**
+  (`r141/out/tests141.txt`; 179 + r141 + r142).
+- Harness note: the 2-step jump the logs show right after a reflection shot is the screenshot's frame time (the next tick catches up), not the
+  game.  The r104 a_end walk is fine after round 142's Furniture142 fix (outputs from 15:23 .. 15:29 were frozen by it and were re-run).
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (the shield and the scrubs' nuts).
+- **Not done / next:** the rock's sub_080A8178 hop on a block (the port deletes it at once); the seed's drop (action 4) keeps the one-bounce
+  fall without movement or collision; the shield's own knockback on Link (PlayerItemShield_Action1) and the scrub's hurt palette during its 16
+  iframes are not drawn; other projectiles still use Player:blocksFrom's cone, not the shield box; the shields' hurtType (2 for both here).
+
+New checkpoint copy (r141/ck): r10_a_end (= r10/ck/a_end, for go.sh).
+
+## Round 143 (user request "menus exactly as the ROM": **every menu audited against the decomp** -- the pictures were already the cartridge's own (Ppu screens of rounds 1 .. 102: art, layouts, palettes, cursor blink, page tabs' slide, the 2/16 page fade); **the gaps were how the menus open, close, repeat, sound and animate**: **port gap fixed: the pause menu opened / closed at once with SFX_TEXTBOX_OPEN / _CLOSE** (InitPauseMenu's MenuFadeIn: 8 frames to black, no sound, SetBgmVolume($80); Variant0 / 1: the page fades in from black and reads no keys; START: SFX_TEXTBOX_OPEN, SetBgmVolume($100), Subtask_Exit + SetFadeInverted); **bottles showed the bottle, not their contents**; **the SAVE cursor was the Japanese entry** (language 1 -> MENU_SLOT_SAVE_BUTTON_JP's type 5); **no menuScrollKeys repeat** on the item / quest pages and the Kinstone wheel; the quest page moves by gUnk_08128C14; **the save prompt's NO played SFX_MENU_CANCEL twice**; **Sleep Mode was a 60-frame white flash** (now: white over 8 frames, SetSleepMode's silent white blank until L + R + SELECT, back from white over 32 frames); **the Kinstone window had no black fades in / out and no KINSTONE_SPARK** (played with Gina's real fusion) (Menu143); **port gap fixed: the message window was silent, A skipped the typing, UP / DOWN / B worked a choice and it closed at once** (message.c: OPEN / SWAP / CHOICE / SELECT / CLOSE sounds, B held = 8x typing, LEFT / RIGHT wrap, MsgClose's 8-frame shrink) -- the item-get box, shop prompts, signs and NPCs (Message143); harness and real app; David Jr. not reached (no bomb source in this lineage's grass); no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r143/` (r142's kit renamed ...143: `go.sh`, `scene143.sh`, `run143.sh`, `pre143.lua` (reads r143/ck,
+then r142/ck, r141/ck ...), `run143rt.sh` + `s143rt.lua` + `rt/`); new segments `seg_menu143.lua` (the pause tour: open strip, item page
+blink pair, a bottle, SAVE, held RIGHT, R page change strip, Kinstone bag / skills / save NO / sleep NO pages, the map, close strip; cursor moves
+by a BFS over the page's own table; OLD=1 = Menu143.OFF), `seg_fusewin143.lua` (runs r125's seg_fuse125 and logs / shoots the Kinstone window
+frame by frame: black fade, white fade, wheel, fit, the spark, the exit), `seg_msg143.lua` (a talk: opening, A while typing, B held, page
+turns, choice keys, the shrink; OLD=1 = Message143.OFF), `seg_sleep143.lua` (a bottle, the sleep prompt YES, the white sleep, L + R + SELECT),
+`seg_grassbomb143.lua`, `seg_ck143.lua`; probes `probe/spark143.lua` (KINSTONE_SPARK's two forms), `probe/drophook143.lua`,
+`probe/droptab143.lua`; shots in `r143/shots`, outputs in `r143/out` (`sheet_*.png` are contact sheets of the cited shots).
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/menu/pauseMenu.c, src/menu/figurineMenu.c (sub_080A4D34, InitPauseMenu, sub_080A4DB8),
+src/menu/kinstoneMenu.c, src/menu/pauseMenuScreen6.c, src/subtask.c (MenuFadeIn, Subtask_FadeIn / _Init / _Exit / _FadeOut / _Die),
+src/player.c (CheckInitPauseMenu), src/common.c (StoreKeyInput, Fuse_Action1), src/main.c (SetSleepMode), src/fade.c (SetFade),
+src/message.c (MsgOpen / MsgClose / TextDispUpdate / TextDispWait / TextDispEnquiry / ChangeWindowSize), src/object/kinstoneSpark.c,
+src/object/specialFx.c, src/itemUtils.c (CreateRandomItemDrop), asm/src/player.s (DoTileInteraction), src/fileselect.c (sub_08050940),
+include/itemMetaData.h, include/main.h (LANGUAGE_EN), include/object.h, include/fade.h, include/sound.h.
+**Cache version: unchanged (65)** -- every table read is already in the import (pauseData covers gUnk_08128C14; KINSTONE_SPARK's object
+definition and sprite are in the cache).
+
+- [x] **Goal 1: the menu audit.**
+
+  | menu | was (ROM-faithful already) | port-drawn / static / wrong before | now | still differs |
+  |---|---|---|---|---|
+  | pause: item page | art, layout, palettes, item icons + ammo digits, cursor blink (ticks & $10), A/B equip markers, descriptions, tabs, 2/16 page fade | opened / closed instantly; open sound $65, close $66; bottle = bottle; SAVE cursor type 3; no key repeat; no BGM drop | MenuFadeIn black 8 f in / out, no open sound, close $65, BGM $80; bottle contents icon + text; type 5 SAVE cursor; menuScrollKeys | the field under the closing fade-in still takes input (Subtask_Die runs it with pad 0); cursor ticks are the menu's, not gMain.ticks |
+  | pause: quest status | art, slots, counts, shells digits, cursor | moved by gUnk_08128C94 (draw table); no repeat | moves by gUnk_08128C14; repeat | - |
+  | pause: Kinstone bag page | sub_080A6044 pieces + counts, slot recycling | - | (no change needed) | - |
+  | pause: sword skills | sub_080A617C scrolls, cursor ($20 blink), BG1 description | - | (no change needed) | - |
+  | pause: world / dungeon maps | MapMenu (round 5 / 75): windcrests, Link blink, hint markers, palette rotation | - | (no change needed) | - |
+  | save prompt (10 / 11) | popup + dialog 8 | NO played SFX_MENU_CANCEL twice; after OK a cancel sound | one cancel sound, silent return (transitionTimer 255) | HandleSave's busy time is the port's 40 frames |
+  | sleep prompt (9) | popup type 2 | YES = a 60-frame white flash, then a page change | white in 8 f, white silent blank until L + R + SELECT, back from white over 32 f to the quest page | the PC does not sleep (the game waits on a white screen, music muted) |
+  | Kinstone fusion window | Type0 .. 5 (round 5), the wheel, slide, WIN0 brightening, fuser copy (139 / 140) | no MenuFadeIn black before, no Subtask_Exit black after, no KINSTONE_SPARK, no wheel repeat | black 8 f in / out, the spark (animation 0, OBJ bank of the Kinstone, fixed VRAM $2A0, SFX_136, 2.5 px up), repeat | MessageAtHeight's height for $0702 |
+  | message window (item get box, shops / buy prompts, NPCs, signs) | round 1's cartDraw: border tiles, canvas, grow-open, page cursor blink, colours, MESSAGE SPEED | silent; A or B finished the page; UP / DOWN moved a choice (clamped), B picked the last; vanished at once | SFX_TEXTBOX_OPEN / SWAP / CHOICE / SELECT / CLOSE; B held = 8x, A nothing while typing; A / B / R / d-pad turn pages; LEFT / RIGHT wrap; 8-frame shrink with the text cleared | START does not pick a choice (the Field gives the box no START); windows not opened by Field:message (SideQuests27) unchanged |
+  | file select (incl. copy / erase / options) | round 5 / 102: list (sub_08050940: up / down / A / START, R -> options on a valid file, L + d-pad Link preview), view, copy, erase, new name keyboard, options, sparkle palettes, 8-speed black fade | - | (checked, no change) | - |
+  | figurine gallery | round 32: Menu32 with its 8-frame fade | SetBgmVolume($80) asked for but Field:bgmVolume did not exist | Field:bgmVolume now exists (Menu143): the gallery halves the music as on the cartridge | its fade is round 32's SIMPLIFIED 8-frame black |
+
+  - **Played (harness, real keys, from rr103_r140_f_bcave_sw1_chest6f):** before (`out/mn_old.txt`: open / close with no fade, sfx `065 ... 066`,
+    held RIGHT moves once, NO -> `06C@682 06C@683`; `shots/200953_mnA_old_items_save.png` the small SAVE cursor, `200953_mnA_old_items_bottle.png`),
+    after (`out/mn_new.txt`: fieldFade 0.13 .. 0.88 then the page fading in (`out/sheet_open_new.png` = `shots/201509_mnA_new_open_t01 .. t16`),
+    close through black (`shots/201509_mnA_new_close_t04 / t07 / t13.png`), BGM scale 0.5 while open, held RIGHT moves at 1 21 25 29 33 37,
+    one `06C`, `shots/201509_mnA_new_items_save.png` the wide SAVE cursor, `201509_mnA_new_map.png`).  **Bottle contents** from
+    rr103_r129_dc_r90_e_h_garden (Din's Charm bottled): before text $41C (`out/sl_old.txt`), after the charm's icon and "Din's Charm" $431
+    (`shots/202755_slA_new_bottle12.png`).  **Sleep** (`out/sl_new.txt`): white 0.375 .. 1 in 8 frames, volume 0 while asleep, L + R + SELECT ->
+    the quest page from white over 32 frames (`out/sheet_sl.png`: `shots/202755_slA_new_white4.png`, `_asleep.png`, `_wake06.png`, `_wake20.png`);
+    before (`out/sl_old.txt`) the old flash and no wait.
+  - **Kinstone window (from rr103_r125_o_gina, Gina's real fusion with piece 115 -> Kinstone 66):** `out/kw_new2.txt`: pre 0 .. 9 (black over
+    the field, `shots/201834_kwB_new_pre4.png`), the white fade, the wheel, the slide, the brightening, Type5, **the spark: action 1 at
+    ($78, $50), frame byte $40 at keyframe 17 -> SFX_136, then 2.5 px a frame up** (`out/sheet_kw_new2.png` = `shots/201834_kwB_new_spark_t01
+    .. t59.png`, `201834_kwB_new_post4.png` the exit's black); the world-event view follows as before (Fusion32).
+  - **Message window (Gina's talk, 3 pages):** before (`out/ms_old.txt`): sfx none, A at once showed 62/62; after (`out/ms_new.txt`): `065`
+    open, A while typing 3/62, B held 6 frames +16 .. +22 letters, `068` x 2 page turns, `066` and the shrink (`out/sheet_ms.png`:
+    `shots/202652_msA_new_open3.png`, `_typing.png`, `_close4.png` against `shots/202704_msA_old_*`).
+  - **Real app (TMC_DEV_ROM, tmc_bugs1):** the tour (`out/rt_mn.txt`, objErrors 0, `shots/203203_rt_mn_rtmn_new_*`), Gina's fusion with the spark
+    (`out/rt_kw.txt`, `shots/203230_rt_kw_rtkw_new_spark_t09.png`), the talk (`out/rt_ms.txt`, sfx `065 068 068 066`).
+  - **Fix:** new `src/zelda/tmc/Menu143.lua` and `src/zelda/tmc/Message143.lua` (R27A.MODULES, two anchored lines after Climb142; they wrap
+    Menu / SaveMenu / KinstoneMenu / TextBox / Field.message / Audio at require time and export no R27A hook names).
+- [ ] **Goal 2: David Jr. -- not reached.**  rr103_r140_c_nhf (0 bombs, 3 Rupees): 45 more grass cuts in North Hyrule Field, no drop
+  (`out/gb1.txt`); every cut rolls CreateRandomItemDrop (`out/gb2.txt`: tables 16 / 17 called, all 0) -- the summed tables
+  (`out/dt.txt`): grass 996 with 920 "none" and **bomb weight 0** (the object modifier cancels the +3), bushes 4 / 1014; no port fault
+  (the sums match itemUtils.c).  A bomb needs 30 Rupees at Stockwell's or an enemy table with bombs.
+- [ ] Goal 3 (the rock's hop, the shield knockback): not started.  Goal 4: not started.
+- Tests: **`tests/zelda_tmc_r143_test.lua`** (90 checks; invented tables / sprites / keyframes / texts, stand-in Menu / SaveMenu /
+  KinstoneMenu / Field / Audio, the real TextBox).  r51 tests.sh: **all 183 `tests/zelda_tmc_*_test.lua` files pass** (`r143/out/tests143.txt`).
+  No ROM bytes, tables or links in the new files (code constants: sound / object ids, speeds, slots, gUnk_08128C14's address).
+- Aids: none in the game.  Harness only: OLD=1 before / after; TMC_DEV_ROM in the real-app runs.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (menus and messages now behave as the cartridge's).
+- **Not done / next:** a bomb for David Jr.; the message box's START on a choice; Subtask_Die's no-input field under the closing fade; the
+  figurine gallery's own fade timing; MessageAtHeight; r141's rock hop and shield knockback.
+
+## Round 144 (**the Trilby Tingle sibling fused and the second Magic Boomerang tree played, all with real keys from rr103_r140_c_nhf**: 3 -> 32 Rupees (Link's house smith-room chest $56 (20), then the smith room's two pots re-entered until 32), **10 bombs bought at Stockwell's (30 Rupees)**, North Hyrule Field's TILE_TYPE_375 rock bombed, Caves_ToGraveyard's 3 x 3 heavy block pushed west by Link and two Blue Sword clones, the Royal Valley, the valley's slope (ACT_TILE_38) down to its south border, Trilby's riverbank soft wall dug with the Mole Mitts into dig cave $13:03, through its dirt to the ladder (**sub_0807B600: digging a dirt tile opens the TILE_TYPE_754 lip above it**), **the plateau, the fusion (Kinstone $4D with piece $74)**, the river, the broken bridge crossed with Roc's Cape, **the SW tree ($24:17) -> Caves_Boomerang's SW button (local $B, torch lit) and corner chest (Kinstone $70)** -- harness and real app; **naming fixed: the ROM's fuser names say Lon Lon Ranch's sibling (type 1) is Ankle, Trilby's (type 2, offer $4D) is Knuckle and David Jr. is Lake Hylia's (type 3)** -- rounds 139 / 140 had them swapped; **port gap fixed: the field ran (Link walked) during the 8-frame fade-in after the pause menu** (Subtask_Die: PRIO_HIGHEST, gMain.pad 0) and **the fusion window's $0702 sat at row 12, not MessageAtHeight's $E** (Menu144); **port gap fixed: the figurine gallery opened and closed at once** (MenuFadeIn black 8 frames, SetFade(FADE_INSTANT, 8) = 32 frames, Subtask_Exit, the frozen fade-in) (Figurine144); START on a message choice checked: it already picks (round 143); no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r144/` (r143's kit renamed ...144: `go.sh`, `scene144.sh`, `run144.sh`, `pre144.lua` (reads r144/ck,
+then r143/ck, r142/ck ...), `run144rt.sh` + `s144rt.lua` + `rt/` (real app, tmc_bugs1, TMC_DEV_ROM)); new segments `seg_trav144.lua`,
+`seg_dig144.lua` (buried items, Link 13 px below), `seg_farm144.lua` / `seg_farmrooms144.lua` (fights per room, stop on Rupees or bombs),
+`seg_chest144.lua` (CHX = the chest's centre, CKE), `seg_door144.lua` (PREK = keys held off a doorway first), `seg_shop144.lua`,
+`seg_town144.lua`, `seg_digfarm144.lua` (dirt with the mitts -- dropped: SHF's dirt entry has no clod), `seg_potfarm144.lua` (pots lifted
+and thrown, the room left and re-entered, capped), `seg_bombrock144.lua`, `seg_heavy144.lua` (two clones on the 3 x 3 block, west),
+`seg_maze144.lua`, `seg_way144.lua` / `seg_way2_144.lua` (waypoints / held keys), `seg_cape144.lua` (Roc's Cape jump with logs),
+`seg_softwall144.lua` (the mitts into a soft wall), `seg_digpath144.lua` (BFS over a dig cave: open / dirt / southward ledges / the 754 lip,
+each step walked or dug), `seg_fusewin144.lua` (r143's window logger around r125's fuse segment), `seg_warp144.lua`, `seg_button144.lua`
+(FROM = above / below, TDY = the torch row), `seg_pausefade144.lua`, `seg_startchoice144.lua`; probes `probe/drops144.lua` (every drop table
+summed), `emap144.lua` (enemy -> table), `chests144.lua` (every Rupee / bomb chest and its flag in the save), `digents144.lua` /
+`digfx144.lua` (filter $0D entries, the clod path), `charmap144.lua` (a room as characters), `grid144.lua`, `roomgrid144.lua`,
+`half144.lua`, `coll144.lua`, `reach144.lua`, `roomexits144.lua`, `rooms144.lua`, `look144.lua`, `names144.lua` (fuser names from the
+ROM's list), `msgshot144.lua`, `figfade144.lua`, `off144.lua`, `shot144.lua`; shots in `r144/shots`, outputs in `r144/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/itemUtils.c (via Drops.lua), include/enemy.h, data/map/entity_headers.s (South Hyrule
+Field's buried Rupees, Link's house, Trilby's lists, gUnk_additional_8 / 9_HyruleField_TrilbyHighlands, the Moblin lists), src/roomInit.c
+(sub_StateChange_HyruleField_TrilbyHighlands), src/beanstalkSubtask.c (ACT_TILE_40, ACT_TILE_114's clone count), src/playerUtils.c
+(sub_0807B5B0 / sub_0807B600), src/playerItem/playerItemBow.c (the collision table: TILE_TYPE_112 15, 754 3, 993 10), src/collision.c (act
+tiles), include/tiles.h, src/kinstone.c (sub_08018A58), src/gameData.c (Trilby's world events), include/kinstone.h, src/npc/tingleSiblings.c,
+src/subtask.c (MenuFadeIn, Subtask_FadeIn / _Init / _Exit / _FadeOut / _Die, sub_080A74F4), src/entity.c (SetInitializationPriority),
+src/message.c (TextDispEnquiry, MessageAtHeight / MessageAtPos / MessageRequest), src/menu/kinstoneMenu.c (Type5_Overlay0,
+KinstoneMenu_080A4494), src/menu/figurineMenu.c (FigurineMenu_080A4608, _ExitMenu, Type1 / ViewAllFigurines), src/playerItem/playerItemShield.c,
+src/player.c (PlayerNormal's knockback test).
+**Cache version: unchanged (65)** -- nothing new is imported.
+
+- [x] **Goal 1: the Trilby sibling (offer $4D) fused and the second Boomerang tree played -- real keys, no aids in the game.**
+  - **Rupees (3 -> 32).**  The drop tables summed for this save (`probe/drops144`, `out/dr1.txt`): grass 4.3 % Rupees, enemy table 6 (most
+    enemies) 25 / 108 one-Rupee and 4 / 108 bombs; tables 8 / 10 (Moblins, Rupee Likes / Rock Chuchus, Bomb Peahats, Bobombs) rarer foes.
+    Two Spear Moblins in Western Woods North gave nothing and cost 48 health (`out/fa2.txt`, dropped).  South Hyrule Field's six buried red
+    Rupees (kind 7): only one sits on dirt (taken by round 136's lineage); the other five lie under the house wall / the doormat (tiles 427 /
+    160 / 1004 have no filter-$0D entry; `out/dg1.txt`, `out/dt1.txt`, `shots/234309_dig144_area.png`) -- cartridge layout, no fault.  The
+    chest scan (`probe/chests144`, `out/ch1.txt`) found **Link's house smith room ($22:11) chest $56, flag $16, unopened** -> 23
+    (`out/lh2.txt`, `rr103_r144_d_linkhouse_chest23`); digging SHF's dirt gives nothing (the entry's object is $FF: `out/dx2.txt`); **the smith
+    room's two pots (FX_POT_SHATTER -> table 19 = area + objmod 3, Rupee-heavy), the room left and re-entered 8 times -> 32**
+    (`out/pf4.txt`, `rr103_r144_f_linkhouse_r30`).
+  - **Bombs:** Stockwell's "Only 30 Rupees for 10 bombs" -> 32 -> 2, 10 bombs (`out/sh7.txt`, `rr103_r144_g_bombs_bought`).
+  - **The way (all real keys):** North Hyrule Field's rock (21, 16) gone with one bomb (`out/br1.txt`, `shots/000113_br144_after.png`) ->
+    Caves_ToGraveyard $32:01 through the hole (`rr103_r144_i_cave_tograveyard`) -> **the 3 x 3 heavy block (ACT_TILE_114: size 3 needs two
+    clones on its face) pushed west 3 tiles by Link and two Blue Sword clones** (clone tiles (13, 6) and (13, 5), Link on (13, 4);
+    `out/hv1.txt`, `shots/000508_hv144_pushed1.png` -- the three Links at the block) -> the west ladder -> North Hyrule Field's top-left
+    plateau -> the Royal Valley's fenced east ledge (`rr103_r144_k_royal_valley`) -> the slope at (328, 650) (ACT_TILE_38; the planner does
+    not know slopes) -> the lower valley (a Takkuri stole the last 2 Rupees -- cartridge behaviour) -> Trilby's top strip
+    (`rr103_r144_m_trilby_top`).
+  - **The plateau is not reached from the top strip:** a row of TILE_TYPE_112 rocks (collision 15) closes it, the Roc's Cape does not clear
+    them (`out/cp1.txt`); the east side is TILE_TYPE_993 (collision 10: the left half solid, an invisible wall; `out/co1.txt`); the
+    mushroom door (ACT_TILE_40) is the Minish house $20:22's exit region (gUnk_additional_8 / 9), entered from the vine below; the west and
+    south edges are one-way ledges.  **The cartridge's way in is from below:** the riverbank soft wall (ACT_TILE_86, (5, 13)) dug with the
+    Mole Mitts -> dig cave $13:03 (`out/sw2.txt`, `rr103_r144_p_digcave_1303`), its dirt dug east and up (`out/dp3.txt`): **digging (12, 10)
+    turns the TILE_TYPE_754 lip above it (collision 3, bottom half) into 756** (sub_0807B600's "collision data 3 above"), the corridor up to
+    the ladder -> exit #1 -> **the plateau (136, 120)** (`rr103_r144_r_knuckle_plateau_trilby`).  Round 140's note ("a ledge jump from the
+    top strip") was wrong.
+  - **The fusion** (`seg_fusewin144`, FID 61, `out/fu1.txt`): MSG $0D98, the window, piece $74 fits, Kinstone 77 ($4D), fusedCount 13 -> 14,
+    **the SW tree of North Hyrule Field opens** (`shots/002123_fuse_change.png`: the tree's doorway sparkling; `002123_fuse_hint.png`: the map
+    hint) -- `rr103_r144_s_knuckle_fused_4d`.  **Real app** (`out/rt_dj.txt`): the same pick, Kinstone 77, objErrors 0
+    (`shots/003126_rt_dj_rtdj_new_wheel60.png`: the window, the fuser's name plate "Knuckle").
+  - **Names:** the window's plate said "Knuckle".  `probe/names144` (`out/nm1.txt`) reads GetFuserId's list from the ROM: TINGLE_SIBLINGS
+    type 0 Tingle (fuser 59), **type 1 Ankle (60) -- Lon Lon Ranch**, **type 2 Knuckle (61) -- Trilby**, **type 3 David Jr. (62) -- Lake
+    Hylia** (gUnk_080F3C44, paramA 3).  The port is right; rounds 139 / 140 named them wrong (round 139's "Knuckle fused at Lon Lon Ranch" was
+    Ankle).  So the Trilby fusion is Knuckle's; David Jr. (Lake Hylia) is still open.
+  - **The SW tree:** off the plateau into the river (Flippers), out on the south bank by keys (`out/tv5.txt`, `rr103_r144_w_nhf_after_fuse`)
+    -> North Hyrule Field's west -> **the broken bridge's gap crossed with Roc's Cape** (swimming, Link cannot climb onto the planks;
+    `out/cp3.txt`, `shots/002834_s144_nhf_swim.png`) -> the SW tree $24:17 (`rr103_r144_x_sw_tree_in`) -> Caves_Boomerang by the SW ladder
+    (`rr103_r144_y_bcave_sw`) -> **the SW button (104, 280) from below: local $B set, the torch below it lit with one FLAME**
+    (`out/bt4.txt`, `shots/003102_bt144_after.png`: torch lit, button pressed) -> **the SW chest (32, 272): Kinstone $70, TEXT $055C, local 6**
+    (`shots/003102_ch144_text.png`, Link holding the green piece) -- `rr103_r144_z_bcave_sw2_chest`.  Two of four buttons now ($A, $B).
+    **Real app** (`out/rt_sw.txt`, `out/rt_dig.txt`): the same flags, items and the dig path, objErrors 0.
+- [x] **Goal 2: the round-143 menu leftovers.**
+  - **Port gap fixed: the field ran during the fade-in after the pause menu.**  Subtask_FadeOut's SetFadeInverted($20), then Subtask_Die:
+    sub_080A74F4 (SetInitializationPriority = PRIO_HIGHEST: no entity updates; gMain.pad 0) until the fade is done.  The port let Link walk
+    (and enemies move) for those 8 frames.  **New `src/zelda/tmc/Menu144.lua`** (R27A.MODULES after Message143, one anchored line; wraps
+    Field.update / Field.message / Menu.update at require time, exports no hook names): the closing frame sets pauseFadeIn144 and
+    Field:update only steps the fade until it is 0.  Played (harness, RIGHT held from the close): before `out/pf_old.txt` -- x 8 -> 18 during
+    the fade-in; after `out/pf_new.txt` -- x 8.0 for the 8 frames, walking from the first frame after; **real app** `out/rt_pf.txt` the same,
+    objErrors 0.
+  - **Port gap fixed: MessageAtHeight($0702, $E).**  The "fused" line of KinstoneMenu_Type5_Overlay0 sits at window row $E (MessageRequest's
+    default is 12); the port used Field:message's top / bottom rule (row 12 here).  Menu144 sets the box's row for $0702 while the fusion
+    window is up.  Played with Gina's real fusion (rr103_r125_o_gina): before `shots/003810_m0702_old.png` (above the name plates), after
+    `shots/003756_m0702_new.png` (16 px lower, over the plates).
+  - **Port gap fixed: the figurine gallery's fades.**  MenuFadeIn (the frozen field black over 8 frames), FigurineMenu_080A4608's
+    SetFade(FADE_INSTANT, 8) (the gallery from black over 32 frames, FigurineMenu0_Type1 / ViewAllFigurines wait for the fade: no keys, no
+    capsule), FigurineMenu_ExitMenu (BGM, SFX_MENU_CANCEL, room flag 2 at once) then Subtask_Exit (black over 8 frames) and the field's frozen
+    fade-in; round 32 opened at once with an 8-frame black and closed at once.  **New `src/zelda/tmc/Figurine144.lua`** (R27A.MODULES after
+    Menu144; wraps Figurines.openMenu / .frame and Menu32 update / render / exit).  Played with a **harness aid** (`probe/figfade144`:
+    Figurines.openMenu(f, $FF) called directly -- no checkpoint holds a figurine for Carlov's shelf), B closes it with a real key: after
+    `out/fg_new.txt` (black 7 frames, the gallery from black over 32 frames, `shots/004047_fg144_new_open4.png` / `_open24.png`, 8 frames of
+    black, the frozen fade-in), before `out/fg_old.txt`; **real app** `out/rt_fg.txt` the same, objErrors 0.
+  - **START on a message choice: checked, no change.**  TextDispEnquiry's `case START_BUTTON: case A_BUTTON:`; Message143 already picks the
+    choice on START (it reads the game's pad).  Played at Stockwell's Buy / Don't buy (`seg_startchoice144`): harness `out/sc_new.txt` /
+    `out/sc_old.txt` and real app `out/rt_sc.txt` / `out/rt_sc1.txt`: SFX_TEXTBOX_SELECT, SFX_TEXTBOX_CLOSE, the 8-frame shrink, result 0.
+    Round 143's "START does not pick a choice" was wrong.
+- [ ] Goal 3 (the rock's hop, the shield's knockback on Link): read only -- PlayerItemShield_Action1 copies the shield's iframes /
+  knockbackDirection / knockbackDuration to Link when he has none, and PlayerNormal then skips walking while knockbackDuration runs (Link keeps
+  the shield up); the port's Player has no knockback inside the shield state, so it needs a Player change -- not done this round.
+- [~] Goal 4 (rooms seen for the first time): Link's house smith room's chest, Caves_ToGraveyard's west half, dig cave $13:03 (lower and
+  upper parts), the Trilby plateau, North Hyrule Field's broken bridge, the SW tree $24:17, Caves_Boomerang's SW quarter.
+- Tests: **`tests/zelda_tmc_r144_test.lua`** (59 checks; stand-in Field / Menu / Figurines, invented values: the 8-frame freeze, no pad /
+  no field update during it, OFF, a menu reopened, Menu143.OFF, $0702's row only in the window, the gallery's black first, 32-frame fade with
+  the keys waiting, the render's single black, Subtask_Exit's 8 frames then the frozen fade-in, OFF paths, the wiring and load order, no R27A
+  hook names, ASCII, no byte strings or ROM addresses).  r51 tests.sh: **all 183 `tests/zelda_tmc_*_test.lua` files pass** (`r144/out/tests144.txt`).  No ROM bytes, tables or addresses in the new files (code
+  constants only: fade speeds, $0702, row $E).
+- Aids: in the game none (real keys from checkpoints; health not restored; the Takkuri's theft kept).  Harness only: the figurine gallery
+  opened by a direct call (above); OLD=1 / off144 before / after; TMC_DEV_ROM in the real-app runs.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (the pause / gallery fades; Kinstone side content: 14 fusions, 2 of 4
+  boomerang buttons).
+- **Not done / next:** the NW and SE trees (Lake Hylia's David Jr., type 3, fuser 62, and the fourth fuser), then HASHIGO, the ladder and the
+  Magic Boomerang; Link's shield knockback (PlayerItemShield_Action1 -> PlayerNormal's knockback with the shield up) and the rock's
+  sub_080A8178 hop; North Hyrule Field's grass shows a light square pattern in the shots (cloud overlay?) -- not checked.
+
+New checkpoints (r144/ck): rr103_rr103_r144_d_linkhouse_chest23, _f_linkhouse_r30, **_g_bombs_bought** (in Stockwell's shop, 10 bombs, 2
+Rupees), _h_nhf_rock_bombed, _i_cave_tograveyard, _j_nhf_plateau, _k_royal_valley (the valley's fenced east ledge), _m_trilby_top,
+_n_trilby_pocket, _o_trilby_softwall, **_p_digcave_1303**, **_r_knuckle_plateau_trilby**, **_s_knuckle_fused_4d**,
+_v_trilby_river_swim_west / _v2_trilby_river_swim_south (in the water: a load puts Link on the bank -- do not use), **_w_nhf_after_fuse**
+(North Hyrule Field's west edge), _x_sw_tree_in, _y_bcave_sw (on the ladder), **_z_bcave_sw2_chest** (button $B, chest $70).
+
+## Round 145 (**David Jr. (Lake Hylia, TINGLE_SIBLINGS type 3, fuser 62) fused and the third Magic Boomerang tree played, real keys from rr103_rr103_r144_z_bcave_sw2_chest**: David Jr. offers Kinstone $5A, which needs piece 117 -- none in the bag (`out/fu2.txt`: "no fitting piece") -> **piece 117 from a Spear Moblin's drop at Lake Hylia** (drop table 8, about 4.5 % a kill; the first kill dropped it) -> the fusion (fusedCount 14 -> 15) -> **the SE tree of North Hyrule Field opens** -> Caves_Boomerang's SE button (local $C, torch lit) and chest (200 Shells), then the NE button (local $A -- this lineage had not pressed it) and chest (Kinstone $6F): **3 of 4 buttons**; harness and real app; **port gap fixed: the shield's knockback on Link** (Shield145: PlayerItemShield_Action1 copies the shield's matrix-row knockback to Link, sub_080792D8 slides him 2.5 px a frame with the shield up, no walking keys; the attacker's knockback from the same row) and **port gap fixed: RockProjectile's actions** (Rock145: the short hop off the shield or a wall, the wall mirror, the bounce after 48 frames -- the port deleted the rock in all three cases); **the North Hyrule Field checker pattern is the room's own bottom background (the ROM's tiles), not the cloud overlay -- no change**; no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r145/` (r144's kit renamed ...145: `go.sh`, `scene145.sh`, `run145.sh`, `pre145.lua` (reads r145/ck,
+then r144/ck, r143/ck ...), `run145rt.sh` + `s145rt.lua` + `rt/` (real app, tmc_bugs1, TMC_DEV_ROM)); new segments `seg_kfarm145.lua` (fight the
+drop-table 7 / 8 / 11 enemies of the room, pick up the drops, leave to AWAY and come back; stops on piece KT, NCYC cycles, HPMIN),
+`seg_near145.lua`, `seg_rock145.lua` (Octorok rocks against the held shield: each rock's action / z, Link's slide, shots TAG_hop / _slide /
+_bounce; OLD=1 = both modules OFF), `seg_shbody145.lua` (the shield walked into an enemy); probes `probe/look145.lua`, `reach145.lua`,
+`chests145.lua` (every Kinstone chest and its flag in the save), `kdrop145.lua` (the chance a drop table gives piece KT with this save),
+`erooms145.lua` (rooms with drop-table 7 / 8 / 11 enemies), `trees145.lua` (the four Boomerang trees' doorways, the fused list),
+`shrow145.lua` (each enemy definition's matrix row against the shield and Link), `kbtrace145.lua` (Link's slide per frame; S145OLD=1),
+`trace145.lua`, `layers145.lua` (the room's bottom / top layers alone as PNGs); shots in `r145/shots`, outputs in `r145/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): data/map/entity_headers.s (gUnk_080F3C44: David Jr. at ($148, $108), Caves_Boomerang's
+buttons and tile entities, the $755C chests, CLOUD_OVERLAY_MANAGER's rooms), src/roomInit.c (sub_StateChange_LakeHylia_Main), src/common.c
+(GetFusionToOffer, GetRandomSharedFusion), src/itemUtils.c (the Kinstone drops), src/enemy/businessScrub.c, src/npc/pita.c,
+src/manager/goronMerchantShopManager.c (other piece sources), src/code_08049CD4.c via RoomMemory49 (the room tracker),
+src/playerItem/playerItemShield.c, src/collision.c (CollisionDefault, the shield's back), asm/src/intr.s (arm_CollideAll: the iframes test,
+the knockbackDirection stores), src/playerUtils.c (sub_080792D8), src/player.c (PlayerNormal's knockback branch), src/movement.c,
+src/projectile/rockProjectile.c, asm/src/code_08003FC4.s (GravityUpdate, sub_0800417E), asm/src/code_080043E8.s (BounceUpdate),
+src/manager/cloudOverlayManager.c (via Cloud34).
+**Cache version: unchanged (65)** -- nothing new is imported.
+
+- [x] **Goal 1: David Jr. fused and the SE Boomerang tree played -- real keys, no aids in the game.**
+  - **The way (`out/lk4.txt`):** Caves_Boomerang's SW ladder -> the SW tree $24:17 -> North Hyrule Field -> the Ocarina to Lake Hylia
+    (`rr103_r145_a_lake_warp`) -> round 59's way off the crest (r139's `seg_lakeoff139`) -> David Jr.'s ledge below the north cliff
+    (`rr103_r145_b_lake_by_davidjr`).  He loads (TINGLE_TALK1ST set, progress > 3) at ($148, $108) as the decomp's list says.
+  - **The offer is Kinstone $5A and the bag holds 110, 112, 113, 114, 116** -- no piece 117 (`out/fu2.txt`: "no fitting piece for 5A",
+    the window closed with B; `shots/094007_dj145_new_wheel60.png`).  Rounds 139 / 144 had noted it.
+  - **Piece 117 in this lineage:** `probe/chests145` (`out/ch1.txt`): only two chests hold $755C -- the Cave of Flames boss-door room
+    ($50:17, flag $37, unopened) and the Wind Tribe Tower's 2F ($30:01, flag 7, unopened); `probe/kdrop145` (`out/kd1.txt`): piece 117 is
+    only in the green Kinstone row (21 / 64), so drop tables 7 (2.4 %), 8 (4.5 %) and 11 (3.3 %) a kill, grass 0.1 .. 0.7 %;
+    `probe/erooms145` (`out/er1.txt`): Lake Hylia itself has one Spear Moblin (table 8) at (216, 728).  **`seg_kfarm145`: the first
+    kill dropped Kinstone piece $75** (`out/kf2.txt`, 46 -> 40 health; `rr103_r145_c_piece117_moblin`).  Back to David Jr. by waypoints
+    over the water (the planner's own path led through the Peahats and the water Octoroks: 40 -> 6 health -- that run was dropped;
+    `out/w2.txt`, 40 -> 32; `rr103_r145_d_davidjr_piece117`).
+  - **The fusion** (`seg_fusewin144`, FID 62, `out/fu4.txt`): MSG $0D9B, the window (`shots/094706_dj145_new_wheel60.png`: "David Jr."
+    on the plate, Link's green half), piece 117 picked, $0702, $0D9D, the spark, fusedCount 14 -> 15 (`shots/094706_fuse_change.png`: a
+    tree's doorway sparkling; `094706_fuse_hint.png`: the map hint over North Hyrule Field) -- `rr103_r145_e_davidjr_fused_5a`.  **Real
+    app** (`out/rt_dj.txt`): the same pick, Kinstone 90, objErrors 0 (`shots/100323_rt_dj_fuse_change.png`).
+  - **Which tree** (`probe/trees145`, `out/tr1.txt`): from Lake Hylia's west border -> $03:05 -> North Hyrule Field
+    (`rr103_r145_f_nhf_from_lake`): the NE (24:16), SW (24:17) and **SE (24:18)** doorways are open, the NW (24:15) still closed
+    (fused: ... $40, $4D, $5A).
+  - **The SE corner** (`out/tv5.txt`, `rr103_r145_g_bcave_se`): the SE tree -> Caves_Boomerang by the SE ladder -> **the SE button
+    (232, 280) from below: local $C set at once, the torch above it $75 -> $76 with one FLAME (lit by the 20th frame)** (`out/bt1.txt`;
+    `shots/095002_bt144_after.png`: torch lit, button pressed) -> **the SE chest (288, 272): tile entity $C83F -> 200 Shells (52 -> 252),
+    local 7** (`shots/095002_ch144_text.png`: Link holding the Shells) -- `rr103_r145_h_bcave_se_chest`.  Real app (`out/rt_se.txt`):
+    the same flags, torch and Shells, objErrors 0.
+  - **The NE corner again:** this lineage branched from rr103_r140_c_nhf before round 140 pressed the NE button, so local $A was clear.
+    The SE ladder -> $24:18 -> North Hyrule Field -> the NE tree -> the NE ladder (`rr103_r145_i_bcave_ne`) -> **the NE button: local $A,
+    torch lit with one FLAME** -> **the NE chest: Kinstone $6F** (`out/bt2.txt`) -- `rr103_r145_j_bcave_ne_chest`: **local 9 .. $C =
+    0 1 1 1**, HASHIGO clear.
+  - **The fourth tree (NW, Tingle's $59) -- not reached; no port divergence, a resource gap:** Tingle's $59 needs piece 117 too and the
+    bag has none again.  The Lake's Moblin does not come back: RoomMemory49 (UpdateRoomTracker's eight rooms) keeps its kill until eight
+    other rooms are entered (`out/kf4.txt`, the Lake reached again after 5 rooms: no Moblin), cartridge behaviour.  The deterministic
+    sources are the two $755C chests above (the Cave of Flames' boss-door room behind its lava platforms, round 43's route; the Wind Tribe
+    Tower's 2F); random ones are the table 7 / 8 / 11 enemies (Keatons / Spear Moblins in Trilby and Western Woods, Bow Moblins, Armos,
+    Darknuts) at 2 .. 5 % a kill.  So HASHIGO, the ladder and the Magic Boomerang stay out of reach this round.
+- [x] **Goal 2: round 141's leftovers -- both port gaps fixed.**
+  - **The shield's knockback on Link.**  CollisionDefault with the shield as org gives the SHIELD the row's orgKnockbackDuration /
+    orgIframes (0 -> -1) and the attacker tgtKnockbackSpeed / Duration; Link's iframes -> $80.  PlayerItemShield_Action1 (Link's iframes 0
+    or $81) copies the shield's iframes, knockbackDirection (away from the attacker) and duration to Link.  sub_080792D8 counts the duration
+    down first and then moves Link LinearMoveDirectionOLD($280) -- 2.5 px a frame, whatever the row's speed; ResetActiveItems + ANIM_BOUNCE
+    only with iframes > 0.  The rows (`probe/shrow145`, `out/sr1.txt`) give the shield s8 iframes -10 and 4 .. 8 frames, so **Link keeps
+    the shield up and slides back**; PlayerNormal reads no walking keys meanwhile.  The port only blocked (a fixed 24 / 8 push on the enemy).
+    **New `src/zelda/tmc/Shield145.lua`** (R27A.MODULES after Figurine144, one anchored line; one anchored edit in Enemies.lua's block
+    branch; wraps Player.update / Player.draw and Seed141.touchLink at require time, exports no hook names): the copy (dir8 = the collision
+    direction's major axis or diagonal), the slide (no walking keys, no new item, the rest of Player:update runs), the early ends (roll,
+    jump, swim, fall, carry ...), the bounce for iframes > 0, the attacker's row knockback and its iframes (no second contact meanwhile);
+    negative iframes are drawn without Player:draw's blink.
+    - **Played, harness:** the prologue nut 7 px off (r141's `seg_pro141` from r10_a_end): after (`out/pr2.txt`) **Link 547.5 -> 565.0
+    in 7 frames with the shield up**, the nut reflected, the lesson done (AKINDO set); before (S145OLD=1, `out/pr1o.txt`) he stands still.
+    Octorok rocks (`seg_rock145`, rr103_rr103_r136_f_shf_boom, `out/rk5.txt`): 3 frames of 2.5 px a rock; an Octorok walked into the
+    shield (`seg_shbody145`, `out/sb1.txt`): Link slid back 7 steps (duration 8), the Octorok knocked away (8 frames).
+    - **Real app:** `out/rt_pro2.txt` (the same 8 slide frames, AKINDO, objErrors 0), `out/rt_rock3.txt` (slides of 4 and 8 frames,
+    objErrors 0; `shots/100915_rt_rk3_rkrt3_new_slide.png`: Link mid-slide with the shield up, the rock in the air in front of it).
+  - **The rock's hop (and the rest of RockProjectile).**  OnCollision: CONTACT_NOW (Link's body) -> gone; the shield ($82) -> direction =
+    knockbackDirection and sub_080A8178 (action 2, collision off, speed $40, zVelocity 1.25, GravityUpdate 24/256 -> gone on landing).  A
+    wall in action 1: sub_0800417E mirrors the direction, then the same hop.  After 48 frames action 3: BounceUpdate(40/256), the next
+    velocity 5/8 * |zVelocity - 40/256| while >= 0.75 (collision off, speed $120, blinking), else gone.  The port deleted the rock on the
+    shield, on a wall and after 48 frames.  **New `src/zelda/tmc/Rock145.lua`** (R27A.MODULES after Shield145; wraps
+    Enemies.updateProjectile for hit type 26): the three actions, Seed141.touchLink's shield box / body test for the contact.
+    - **Played:** harness `out/rk5.txt` (rocks off the shield hop away and land, wall hops, bounces; `shots/100639_rk145_new_hop.png`:
+    the rock in the air below Link's shield); real app `out/rt_rock3.txt` (`shots/100915_rt_rk3_rkrt3_new_hop.png`), objErrors 0.
+    SIMPLIFIED: IsProjectileOffScreen and sub_0800442E (a bounce into water / a pit) are not modelled.
+- [x] **Goal 3: the light checker pattern on North Hyrule Field's grass -- the ROM's background tiles, not the cloud overlay; no change.**
+  `probe/layers145` draws the room's layers alone (`shots/layers145_bottom.png`: the pale squares are in the bottom background's own tiles;
+  `layers145_top.png`: the top layer holds only the treetops; `layers145_both.png`).  The cloud overlay is a separate BG3 picture (Cloud34:
+  CLOUD_OVERLAY_MANAGER, which the decomp lists for Outside Castle = $03:06 too) drawn over the field as soft drifting blobs
+  (`shots/100915_rt_rk3_rkrt3_new_slide.png` shows them in South Hyrule Field); it does not make squares.  The squares are the flagstone
+  pattern of the castle approach drawn by the room's tilemap (the same import path as every room).
+- [~] Goal 4 (rooms seen for the first time): Lake Hylia's David Jr. ledge, the SE Boomerang tree $24:18 and Caves_Boomerang's SE quarter.
+- Tests: **`tests/zelda_tmc_r145_test.lua`** (70 checks; stand-in Player / Seed141 / Enemies / room, invented rows: dir8's axes and
+  diagonals, the 2.5 px step, the duration counted down first, no walking keys, the release, roll / air ends, the bounce, no duration, no
+  row, the attacker's iframes, the no-blink draw, OFF; the rock's mirror, BounceUpdate's rule, the shield hop and landing, CONTACT_NOW, the
+  wall hop, the 48 frames and the bounces, OFF / other hit types; the wiring, no hook names, ASCII, no byte strings or ROM addresses).
+  r51 tests.sh: **all 184 `tests/zelda_tmc_*_test.lua` files pass** (`r145/out/tests145.txt`).  No ROM bytes, tables or addresses in the
+  new files (code constants only: $280, $40, 1.25, 24/256, 40/256, $120, 0.75, 48, hit type 26, hurtType 2).
+- Aids: in the game none (real keys from checkpoints; health not restored).  Harness only: waypoints where the planner's path walked
+  through enemies, TMC_DEV_ROM in the real-app runs, read-only probes, OLD / S145OLD before / after.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (the shield knockback and the rock; Kinstone side content: 15 fusions,
+  3 of 4 boomerang buttons).
+- **Not done / next:** a second piece 117 for Tingle's $59 (the Cave of Flames boss-door chest $50:17 flag $37, the Wind Tribe Tower 2F
+  chest, or table 7 / 8 / 11 kills in rooms not in the room tracker) -> the NW tree, local 9, HASHIGO, the ladder and the Magic Boomerang;
+  the rock's IsProjectileOffScreen / water bounce; other projectiles still use Player:blocksFrom's cone.
+
+New checkpoints (r145/ck): rr103_r145_a_lake_warp (Lake Hylia's crest), _b_lake_by_davidjr, **_c_piece117_moblin** (piece 117 in the
+bag, by the Moblin's spot), **_d_davidjr_piece117** (below David Jr., 32 health), **_e_davidjr_fused_5a**, _f_nhf_from_lake (North
+Hyrule Field's east edge), _g_bcave_se (on the SE ladder), _h_bcave_se_chest, _i_bcave_ne (on the NE ladder), **_j_bcave_ne_chest**
+(buttons $A / $B / $C, chests 5 / 6 / 7), _k0_lake_by_davidjr2 (Lake Hylia after _j; the Moblin still in the room tracker); r10_a_end
+(copy, for go.sh).
+
+## Round 146 (**the fourth Magic Boomerang tree played and the Magic Boomerang taken, real keys from rr103_r145_j_bcave_ne_chest**: piece 117 from the **Wind Tribe Tower 2F chest ($30:01, flag 7)** -- the Ocarina to the Veil Falls crest, round 74's caves to Veil Falls top, the BIG_VORTEX, Cloud Tops' great whirlwind, the tower, its stairs, the bedroom chest -- then the Ocarina to Lake Hylia, the Eastern Hills, South Hyrule Field, the Pacci spring onto Tingle's plateau, **Tingle fused (Kinstone $59, fusedCount 15 -> 16)**, the NW tree $24:15, **the NW button (local 9) -> HASHIGO**, the NW corner chest (Kinstone $6E), the centre hole from North Hyrule Field, **the big chest: the Magic Boomerang** (harness and real app); **port bug fixed: LADDER_UP's second tile was below the ladder** (Ladder146: COORD_TO_TILE_OFFSET(this, 0, 16) is the tile ABOVE; the port's SIMPLIFIED top exit sent Link from the centre ladder straight back to the field and the big chest could not be reached); **port bug fixed: the flying boomerang was never drawn** (Boom146); **the shield's own box for the arrows / spears / bolts / bones** (Shield146) and **the Octorok rock off the room's edge and into water / pits** (Rock146); no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r146/` (r145's kit renamed ...146: `go.sh`, `scene146.sh`, `run146.sh`, `pre146.lua` (reads r146/ck,
+then r145/ck, r144/ck ...), `run146rt.sh` + `s146rt.lua` + `rt/` (real app, tmc_bugs1, TMC_DEV_ROM)); new segments `seg_way146.lua` (waypoints,
+held keys, waits), `seg_vtop146.lua` (round 74's M .. Q legs from the Veil Falls crest to Cloud Tops), `seg_wtower146.lua` (round 77's G / H / I:
+the great whirlwind, the tower door, floor 2), `seg_chest146.lua`, `seg_towerout146.lua`, `seg_pacci146.lua` (r139's spring, PWAY),
+`seg_ck146.lua` (a checkpoint only when Link is where the name says), `seg_ladtop146.lua`, `seg_bigchest146.lua`, `seg_mboom146.lua` (the Magic
+Boomerang thrown at the nearest foe and steered with the d-pad while B is held); probes `probe/exits146.lua`, `rooms146.lua` (map rectangles),
+`foes146.lua`, `etab146.lua` (drop table per enemy id), `reach146.lua`, `look146.lua`, `ents146.lua`, `npcs146.lua`, `hashigo146.lua`,
+`above146.lua` (the tiles above each LADDER_UP), `ladscan146.lua` (every LADDER_UP of the import and its exit), `ladtrace146.lua`, `spact146.lua`,
+`exitfull146.lua`, `hurtrace146.lua`, `mbshot146.lua`, `mbdbg146.lua`, `rockstats146.lua`; shots in `r146/shots`, outputs in `r146/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/object/ladderUp.c, include/entity.h (COORD_TO_TILE_OFFSET), src/scroll.c
+(UpdateDoorTransition, DoApplicableTransition, IsPosInTransitionRect), src/data/transitions.c (gExitList_Caves_Boomerang), src/roomInit.c
+(sub_StateChange_Caves_Boomerang), data/map/entity_headers.s (Caves_Boomerang's lists, WindTribeTower_Floor2's chest), src/code_08049CD4.c
+(UpdateRoomTracker's eight-room LRU), include/windcrest.h, src/playerItem/playerItemBoomerang.c, src/item/itemBoomerang.c,
+src/projectile/arrowProjectile.c, src/projectile/rockProjectile.c, src/projectileUtils.c (IsProjectileOffScreen), asm/src/code_080043E8.s
+(sub_0800442E / GetTileHazardType), asm/src/code_08003FC4.s (CreateDrownFx ...).
+**Cache version: unchanged (65)** -- nothing new is imported.
+
+- [x] **Goal 1: piece 117, Tingle, the NW tree, HASHIGO, the ladder and the Magic Boomerang -- real keys, no aids in the game.**
+  - **Which source:** the drop farm was tried first (`probe/etab146`: Keatons / Moldorms / Stalfos / Scissors Beetles table 7, Spear and Bow
+    Moblins / Rupee Likes / Wall Masters table 8, Darknuts / Armos table 11) -- Trilby's reachable half holds one Keaton (one kill, a
+    Rupee), its other enemies are below one-way ledges; the Veil Falls Rupee Likes stand on plateaus the planner cannot reach; and
+    RoomMemory49 needs eight other rooms between visits.  The deterministic chest was quicker: **the Wind Tribe Tower 2F ($30:01)**.
+  - **The way:** `rr103_r145_j_bcave_ne_chest` -> the NE ladder up into the tree (`rr103_r146_a_nhf_ne_tree`) -> **the Ocarina to the
+    Veil Falls crest** (windcrests $1301FFFF: Mt. Crenel, Veil Falls, Lake Hylia; `rr103_r146_g_vf_crest`) -> round 74's legs M .. Q
+    (`seg_vtop146`: $33:01, the upper-left plateau, $33:00, the top-right ledge, the climb, Veil Falls top, the BIG_VORTEX; three Keese
+    hits 32 -> 24) -> Cloud Tops $08:02 (`rr103_r146_v_q_cloud`) -> round 77's G / H / I (`seg_wtower146`: the great whirlwind (488, 440),
+    the top tier, the tower door, the stairs; `rr103_r146_w_i_f2`) -> the corridor to the bedroom -> **the chest (64, 32): Kinstone piece
+    $75** (`out/ch1.txt`: bag 110 .. 116 -> 110 .. 117; `shots/144942_ch146_text.png`: Link holding the piece by the beds;
+    `rr103_r146_x_wt_f2_chest`).
+  - **To Tingle:** the stairs down, the door (`rr103_r146_y_ct_top_out`) -> **the Ocarina to Lake Hylia** (`rr103_r146_z_lake`) -> r139's
+    way off the crest -> $03:05 -> the Eastern Hills' farm steps (285, 160) (`rr103_r146_z1_ehills_n`) -> **South Hyrule Field's east
+    edge** (`rr103_r146_z2_shf_east`) -> r139's Pacci spring (the first try: an Octorok rock knocked Link off the hole; the second with a
+    90-frame wait: landed on (952, 350), `rr103_r146_z3_tingle_plateau`, 22 health).
+  - **The fusion** (`seg_fusewin144`, FID 59, `out/fu1.txt`): MSG $0D4A, the window ("Tingle" on the plate,
+    `shots/145727_tingle146_new_spark_t24.png`), piece 117 picked, $0702, $0D4C, the spark, **fusedCount 15 -> 16** (`fuse_change`:
+    the NW tree's doorway sparkling) -- `rr103_r146_z4_tingle_fused_59`.
+  - **The NW corner:** r139's west ledge off the plateau, the town, North Hyrule Field (`rr103_r146_z5_nhf`) -> $24:15 -> Caves_Boomerang
+    by the NW ladder (`_z6_bcave_nw`, `_z7_bcave_nw_floor`) -> **the NW button (104, 56): local 9 set, its torch lit with one FLAME,
+    HASHIGO set** (`out/bt2.txt`, local 9 .. C = 1 1 1 1; `shots/150012_hashigo146_after.png`) -> **the NW chest: Kinstone $6E**
+    (`_z9_bcave_nw_chest`).
+  - **The centre:** HASHIGO loads gUnk_080F85D8 (LADDER_UP at (168, 200)); the room's exit list has North Hyrule Field's (504, 340) ->
+    (168, 216) facing down and the way back (168, 184).  Up the NW ladder into $24:15, out, into the centre hole (`_z11_bcave_center`)
+    -> **port bug, see below** -> after the fix: round the ladder to the big chest -> **"You got the Magic Boomerang"** (item $0B -> $0C,
+    local 8; `shots/151218_bc146_text.png`) -- `rr103_r146_z12_magic_boomerang`.  The ladder then took Link back up to North Hyrule
+    Field (`_z13_nhf_magic_boomerang`), and the corner ladders still lead into their trees (`out/tv14.txt`).  **Real app**
+    (`out/rt_mb.txt`): the same big chest from `_z11`, objErrors 0 (`shots/151838_rt_mb_bc146_text.png`).
+  - **The Magic Boomerang played** (`seg_mboom146`, Trilby from `_z14_trilby_mboom`, `out/mb3.txt`): B held, the d-pad steering (+-$40 a
+    frame toward the held direction, speed $280, 60 frames, the 30-frame hover) -- **two throws curved onto the Keaton: confused 180
+    frames each** (the boomerang stuns; `shots/151619_mb146_t2_contact.png`); only one flies at a time (FindPlayerItemForItem).  Real
+    app: thrown down the centre (`shots/151838_rt_mb_mbshot146_f16.png`, the red boomerang over the ladder).
+- [x] **Port bug fixed: LADDER_UP's second tile.**  ladderUp.c action 3 sets SPECIAL_TILE_23 on its tile and, on
+  COORD_TO_TILE_OFFSET(this, 0, 16) = TILE(x, y - 16), SPECIAL_TILE_23 (type 0) / SPECIAL_TILE_20 (type 1) -- the tile ABOVE; Link above
+  and off the ladder -> SPECIAL_TILE_35 and the tile above restored.  SPECIAL_TILE_20's act tile is ACT_TILE_241, an UpdateDoorTransition
+  door act, so the exit rectangle above every such ladder fires while Link climbs through that tile (`probe/ladscan146`, `out/ls1.txt`:
+  all 24 LADDER_UPs of the import with an exit have its 12 x 12 rectangle on the tile above).  The port (round 18) wrote the tile BELOW
+  and made up for it with a SIMPLIFIED "Link pushing up at the top -> the exit above": in the centre of Caves_Boomerang the arrival
+  (168, 216) stood on a ladder tile with the room's wall under it, any key grabbed the ladder, and climbing it left the room at
+  y 192 (`out/ld1.txt`) -- the Magic Boomerang could not be taken.  **New `src/zelda/tmc/Ladder146.lua`** (R27A.MODULES, one anchored
+  line; wraps LadderUp.update at require time; the room's top-edge ladders (y <= $30) keep the old update and its north-border exit).
+- [x] **Port bug fixed: the flying boomerang was invisible.**  ItemBoomerang's flight has a drawGhost but no `sprite`, and
+  Field:drawEntities gathers only entities with a sprite: both boomerangs flew unseen (`shots/151643_mbshot146_f16.png` before: Link
+  throwing, nothing in the air; `shots/151816_mbshot146_f16.png` after: the red Magic Boomerang left of Link).  **New
+  `src/zelda/tmc/Boom146.lua`** (wraps Field.drawEntities: Link's boomerang in flight (action 2 / 3) carries the fly sprite's id only
+  while the list is gathered, so it is y-sorted with the other sprites and drawn by its own drawGhost).
+- [x] **Goal 2: the other projectiles on the shield's own box.**  **New `src/zelda/tmc/Shield146.lua`**: Seed141's shield box
+  (gUnk_08127240 per facing, from the ROM) tested BEFORE Link's body, the back of the shield, CollisionNoOp, z / layer, and the shield
+  row's slide on Link (Shield145.linkKnock); one anchored line each in EnemyField2.linkContact (the Bow Moblin's arrow, the Spear
+  Moblin's spear, the bolts, the clouds) and EnemyFoW.touchLink (the Stalfos bone, the orbs); Player:blocksFrom's cone is asked only
+  when Shield146 is OFF.  **New `src/zelda/tmc/Rock146.lua`**: RockProjectile_Action1's IsProjectileOffScreen (off the ROOM's edge,
+  unsigned) and Action3's sub_0800442E on BOUNCE_INIT_NEXT (pit / water / lava / swamp -> FX_FALL_DOWN / FX_WATER_SPLASH /
+  FX_LAVA_SPLASH / FX_GREEN_SPLASH and gone; Bomb96's hazard table).  Played: round 145's Octorok scene again (`out/rk1.txt`: 3 shield
+  hops, 6 bounces, no error; no rock left the room or landed in water there).  NOT PLAYED: an arrow on the shield (no Bow Moblin room
+  was reached by the planner this round: the Western Woods from Trilby / the town failed).
+- [~] Goal 3 (rooms seen for the first time in this lineage): the Wind Tribe tower's bedroom, Caves_Boomerang's NW quarter and centre.
+- Found, not changed: in Veil Falls the planner walked Link into a Rock ChuChu while stuck at a cliff edge (16 hits, 32 -> 0 in a
+  practice run, not kept) -- harness (H.goTo has no answer to a Rock ChuChu); a rock on Trilby's stairs (344, 650) holds Link in "ext".
+- Tests: **`tests/zelda_tmc_r146_test.lua`** (98 checks; stand-in LadderUp / Field / ItemBoomerang / Seed141 / Hitboxes / Shield145 /
+  Rock145 / Bomb96, invented tiles, boxes and rows); `tests/zelda_tmc_r26a_enemies2_test.lua` sets Shield146.OFF (it tests the round-26
+  cone with a stub blocksFrom).  r51 tests.sh: **all 185 `tests/zelda_tmc_*_test.lua` files pass** (`r146/out/tests146.txt` + the
+  re-run of r26a_enemies2 and r146).  No ROM bytes, tables or addresses in the new files (code constants: the special tile ids,
+  $30, the hazard FX ids, hurtType 2).
+- Aids: in the game none (real keys from checkpoints; health not restored: 32 -> 22).  Harness only: waypoints / held keys where the
+  planner has no ladder / ledge / stair model, TMC_DEV_ROM in the real-app run, read-only probes.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (ladders, the boomerang's picture; Kinstone side content: 16 fusions,
+  4 of 4 boomerang buttons, the Magic Boomerang).
+- **Not done / next:** an arrow / bone on the shield in play; a rock into water in play; the Cave of Flames boss-door chest ($50:17 flag
+  $37) still closed; the Western Woods from Trilby (the planner).
+
+New checkpoints (r146/ck): rr103_r146_a_nhf_ne_tree, _g_vf_crest (Veil Falls crest), _v_q_cloud (Cloud Tops), _w_i_f2 (the tower's floor 2),
+**_x_wt_f2_chest** (piece 117 in the bag), _y_ct_top_out, _z_lake, _z2_shf_east, _z3_tingle_plateau, **_z4_tingle_fused_59**, _z5_nhf,
+_z8_bcave_hashigo, _z9_bcave_nw_chest, _z11_bcave_center, **_z12_magic_boomerang**, **_z13_nhf_magic_boomerang**, _z14_trilby_mboom; older
+side ones: _b_trilby, _d_veilfalls (west bridge), _v_m_room1 .. _v_p_top, _w_g_top, _w_h_tower, _z1_ehills_n, _z6/_z7/_z10 (Caves_Boomerang NW).
+
+## Round 147 (**port gap fixed: the enemy projectiles moved by Link's tile rule** -- ProcessMovement3 is IsTileCollision(.., 3): quarter tiles 1 .. $E and $FF are free for it, $10 .. $6F use type 3's own shape row; water ($30 in the fields) is solid for Link but free for type 3, so on the cartridge an Octorok's rock flies over water and splashes in it; in the port every rock fired over a river or the lake hopped back off the bank (Lake Hylia, 1500 frames: 36 wall hops, 0 splashes -> 20 hops, **12 splashes**; Proj147 for the rock, the Stalfos bone, the arrow, Lakitu's bolt and the Deku nut); **the arrow (Bow Moblin, Western Woods) and the Stalfos bone (Dark Hyrule Castle) played on the shield** (Shield146's box: the arrow knocked off with the cartridge's ModHealth(-2), the bone knocked back); **the Magic Boomerang's unlocks played: Tingle's and David Jr.'s second fusions** (tingleSiblings.c: no offer after the first fusion until the Magic Boomerang is in the bag) -- **Tingle: Kinstone $0D -> world event 7, the Golden Tektite of Mt. Crenel; David Jr.: Kinstone $45 -> world event 17 (a chest in the Crenel Minish paths)** (fusedCount 16 -> 18); **port gap fixed: the golden enemies had no code** (Golden147: TEKTITE_GOLDEN's actions, the type2 global flag on death and at load, the 100 / 200 Rupee drop) -- **the Golden Tektite beaten with the Magic Boomerang's stun and the sword: 200 Rupees** (harness and real app); the Magic Boomerang in the item menu and on A / B checked (no fault); no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r147/` (r146's kit renamed ...147: `go.sh`, `scene147.sh`, `run147.sh`, `pre147.lua` (reads r147/ck,
+then r146/ck, r145/ck ...), `run147rt.sh` + `s147rt.lua` + `rt/` (real app, tmc_bugs1, TMC_DEV_ROM)); new segments `seg_way147.lua` (waypoints,
+held keys, waits), `seg_rockwatch147.lua` (Link stands, every rock's spawn / end, splash shots; OLD=1 = Proj147.OFF), `seg_shfoe147.lua` (the
+shield held toward the nearest foe FOE, its projectiles logged, Shield146 meets / shots), `seg_goldfight147.lua` (the Magic Boomerang to stun
+the golden foe, the sword while it is confused, the drop picked up), `seg_climb147.lua` (round 90's climb down the face at x 88, no
+checkpoint), `seg_golden147.lua` (first try, H.fight only), `seg_mbmenu147.lua` (the item page, the boomerang slot, B = equip), `seg_ck147.lua`;
+probes `probe/escan147.lua` (every Bow Moblin / Stalfos / Octorok of the import's lists), `rocksim147.lua` (a rock run through Rock145 /
+Rock146's own step from each Octorok in 4 directions, SIMPTS extra spots), `coll147.lua` (collision value, act tile, type 0 / type 3, hazard
+at PTS), `west147.lua`, `edges147.lua`, `reach147.lua`, `foes147.lua`, `exits147.lua`, `rooms147.lua`, `fuserlist147.lua` (the fuser
+lists, offers and fitting pieces); shots in `r147/shots`, outputs in `r147/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/movement.c (ProcessMovement3, CalculateEntityTileCollisions, IsTileCollision's
+collisionLookup / collisionFunctionLookup), src/projectile/rockProjectile.c, arrowProjectile.c (OnCollision's ModHealth(-2)),
+src/enemy/octorok.c (Octorok_ShootNut: z -3), asm/src/code_080043E8.s (BounceUpdate), src/enemy/tektiteGolden.c, octorokGolden.c,
+ropeGolden.c, src/npc/tingleSiblings.c, src/common.c (gKinstoneWorldEvents), src/gameData.c (gWorldEvents), src/roomInit.c
+(the MAGIC_BOOMERANG tests), src/gameUtils.c (LoadItemGfx, ModHealth), src/itemUtils.c (GiveItem case $12), src/menu/pauseMenu.c (the item
+page), src/ui.c (ItemUIElement), include/item.h, include/roomid.h, include/enemy.h.
+**Cache version: unchanged (65)** -- nothing new is imported.
+
+- [x] **Port gap fixed: ProcessMovement3's tile rule.**  `probe/coll147` on South Hyrule Field's river: collision value $30, act 16 (water),
+  type 0 solid, type 3 free; `probe/rocksim147` (Rock145 / Rock146's own step): rocks fired across the river stopped at the bank.  On the
+  cartridge every projectile that moves with ProcessMovement3 tests IsTileCollision(.., 3): values 1 .. $E (collisionLookup[6] =
+  FilledNone) and $FF (collisionFunctionLookup[3] = FilledNone) are free, $F is full, $10 .. $6F take type 3's row of the shape lookup.
+  **New `src/zelda/tmc/Proj147.lua`** (solid3 = Collide33.isSolid(.., 3); with3 runs a mover with the room's test switched to type 3 for
+  that call; a room with its own isSolid (DHC92) keeps it; OFF = the old test) and one anchored line each in Rock145 (the rock's wall test),
+  EnemyFoW's pmove3 (the bone and the other Forest-of-Wind projectiles), EnemyField2's ARROW_PROJECTILE and LAKITU_LIGHTNING moves and
+  Seed141's DEKU_SEED step.  Played at Lake Hylia from `rr103_r146_z_lake` (Link stands on the crest, the water Octoroks spit):
+  `out/rw0.txt` (OLD) 36 wall hops, 0 splashes; `out/rw1.txt` 20 hops, **12 splashes** (`shots/224323_rw147_splash_b0.png`, zoom
+  `shots/rw147_splash_b0_zoom.png`: FX_WATER_SPLASH at the lake's edge); **real app** `out/rt_rw.txt`: 11 splashes, objErrors 0
+  (`shots/231153_rt_rw_rw147_splash_b0.png`: the splash beside a water Octorok).
+- [x] **Goal 1: the arrow and the bone on the shield, the rock into water -- real keys.**
+  - **Bow Moblins** (`probe/escan147`: Western Woods South $03:00 and Centre $03:09, Palace of Winds $70:0F, Dark Hyrule Castle): the
+    planner needed no extension -- from `rr103_r146_z2_shf_east` South Hyrule Field's top path west (12, 108) + left held -> Western Woods
+    North (the other Western Woods rooms were never entered from the field's middle) -> its south edge (280, 628) + down ->
+    **`rr103_r147_a_ww_center`** (two Bow Moblins).  `seg_shfoe147` (shield on A): `out/sh2.txt` three arrows met the shield at close range,
+    `out/sh3.txt` (Link standing back) three arrows shot across at him, each met the shield's box (`shots/224656_bm147b_fly5.png`: the arrow
+    leaving the bow, Link facing it with the shield; `shots/224656_bm147b_after1.png`: the arrow knocked back off the shield); each block
+    costs 2 health -- the cartridge's ArrowProjectile_OnCollision (contactFlags & $3F != 0 -> ModHealth(-2)), not a port fault.  Real app
+    `out/rt_bm.txt`: the same three meets, objErrors 0.
+  - **The Stalfos bone**: bone-throwing Stalfos (type 1) are only in the Palace of Winds ($70:06 / $15 / $26 / $32) and Dark Hyrule Castle
+    ($88:08); in this lineage (progress 8) the castle is not open and the palace's type-1 rooms lie past $70:03's cloud-and-hole room (a cape
+    jump, round 131).  Played from round 98's `r98_z_08` ($88:08, four type-1 Stalfos; another lineage): `out/sh4.txt` the bone (id 2, dir
+    15) met the shield, action 4 (knocked back), no damage (`shots/224941_st147_meet1.png`, `shots/224941_st147_after1.png`).
+  - **The rock into water**: Lake Hylia above (South Hyrule Field's Octoroks stand away from its river; `probe/rocksim147` found no line).
+    No rock left a room in play (IsProjectileOffScreen stays unplayed).
+- [x] **Goal 2: what the Magic Boomerang opens.**  The decomp's tests of ITEM_MAGIC_BOOMERANG: tingleSiblings.c (Tingle (type 0) after
+  Kinstone $59 and David Jr. (type 3) after $5A offer nothing until the Magic Boomerang is held; sub_08064F28's talk index 2), LoadItemGfx
+  (gfx group 28: the red boomerang's sprites), GiveItem case $12 (the other boomerang taken away), Caves_Boomerang's local 8, Stockwell's
+  bomb-bag list (any boomerang).  `probe/fuserlist147` (`out/fl1.txt`): Tingle (fuser 59) next offers $0D, piece 110 fits; David Jr.
+  (fuser 62) next offers $45, piece 116 fits.
+  - **Tingle**: `rr103_r146_z13_nhf_magic_boomerang` -> H.travel through the town to South Hyrule Field (`rr103_r147_b_shf`) -> round 139's
+    Pacci spring onto the plateau (`rr103_r147_c_tingle_plateau`) -> the fusion (FID 59, `out/fu1.txt`: $0D4A, the window, piece 110,
+    $0D4C, the spark, **fusedCount 16 -> 17**; `shots/225251_fuse_change.png`: the Golden Tektite appearing on Mt. Crenel;
+    `shots/225251_fuse_hint.png`: the map hint) -- `rr103_r147_d_tingle_fused_0d`.
+  - **The Golden Tektite**: the Ocarina to Mt. Crenel's crest (`rr103_r147_e_crenel_crest`, $06:02) -> round 71's ledge (40, 326) and round
+    90's climbing face down to the lower slope -> **port gap, see below** -> after the fix `seg_goldfight147` (`out/go11.txt`): the Magic
+    Boomerang stuns it (confused 60 frames; `shots/230628_gf147_confused.png`), the sword while it is confused, three throws -> dead ->
+    **ITEM_RUPEE200 dropped, picked up: 0 -> 200 Rupees** (`shots/230628_gf147_drop.png`), its global flag set --
+    `rr103_r147_f_golden_tektite_rupees`.  Real app (`out/rt_gold.txt`): the same fight, 200 Rupees, objErrors 0
+    (`shots/231213_rt_gold_gf147_drop.png`).  Link's health 22 -> 10 (two practice runs died; not kept).
+  - **David Jr.**: the Ocarina to Lake Hylia (`rr103_r147_g_lake_warp`) -> r139's `seg_lakeoff139` -> his ledge
+    (`rr103_r147_h_lake_by_davidjr`) -> the fusion (FID 62, `out/fu2.txt`: $0D9D, piece 116, **fusedCount 17 -> 18**;
+    `shots/230959_fuse_hint.png`: the chest marked on Mt. Crenel) -- `rr103_r147_i_davidjr_fused_45`.  Its chest (world event 17,
+    KAKERA_TAKARA_H, Crenel Minish paths by Melari's mine) is not opened yet.
+  - The Cave of Flames boss-door chest ($50:17, flag $37) needs no boomerang (a piece-117 source); not reached.
+- [x] **Port gap fixed: the golden enemies had no code.**  TEKTITE_GOLDEN $3D, OCTOROK_GOLDEN $3C and ROPE_GOLDEN $3E were claimed by no
+  dispatcher: they ran Enemies:generic, dropped the room's random drop and came back on the next load (first try `out/go3.txt`: the tektite
+  walked as a generic enemy).  **New `src/zelda/tmc/Golden147.lua`** (R27A.MODULES, one anchored line): tektiteGolden.c's four actions
+  (hops at zVelocity 3.5 with BounceUpdate(48.0), the aim of sub_08038168, the never-ending hops: unk_80 is never raised on the cartridge);
+  for all three the init's CheckGlobalFlag(type2) (R27A spawnEnemy -> not made) and OnDeath (SetGlobalFlag(type2) unless swallowed,
+  EnemyCreateDeathFX's item: ITEM_RUPEE100, ITEM_RUPEE200 for a type != 0 Golden Tektite) through a wrap of Enemies.kill.  SIMPLIFIED:
+  OCTOROK_GOLDEN / ROPE_GOLDEN keep the generic walk; TektiteGolden_OnCollision's $14 reset, the confused gravity and the priority swap.
+- [x] **Goal 3: the Magic Boomerang in the menus** (`seg_mbmenu147`, `out/mm1.txt`): the item page's boomerang slot (3) shows the red
+  boomerang (sprite 322's frame for item $0C) and the name box "Magical Boomerang" (TEXT_ITEMS + $0C, the ROM's text;
+  `shots/230851_mm147_mboom_slot.png`); B on it puts it on B and the sword moves to A; the HUD shows both
+  (`shots/230851_mm147_hud_after.png`).  The port's item page is the decomp's loop (items 1 .. $1F with value 1, the lamp case); no fault.
+- [ ] Goal 4 (least-visited rooms) not reached this round; rooms seen for the first time in this lineage: Western Woods North / Centre,
+  Mt. Crenel's lower slope with the Golden Tektite.
+- Tests: **`tests/zelda_tmc_r147_test.lua`** (62 checks; invented collision values and an invented 13-row shape lookup, stand-in
+  Enemies / EnemyCrenel / EnemyDeepwood / Tektite132 / Drops / Shield145 / Seed141).  r51 tests.sh: **all 186 `tests/zelda_tmc_*_test.lua`
+  files pass** (`r147/out/tests147.txt`; r49's "boom" line is that test's own expected warning).  No ROM bytes, tables or addresses in the
+  new files (code constants: collisionType 3, the enemy ids $3C .. $3E, item ids $58 / $59, the decomp's timers and speeds).
+- Aids: in the game none (real keys from checkpoints; health not restored: 22 -> 10 in the main lineage).  Harness only: waypoints / held
+  keys where the planner has no ledge / edge model, round 90's climb segment, TMC_DEV_ROM in the real-app runs, read-only probes; the bone
+  scene from an older lineage's checkpoint (`r98_z_08`).
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (projectile tile rule, golden enemies; 18 fusions).
+- **Not done / next:** David Jr.'s chest (world event 17, minish path by Melari's mine); a rock leaving a room in play; OCTOROK_GOLDEN /
+  ROPE_GOLDEN's own walks (golden Octoroks / Ropes of world events 1 .. 6, 8, 9); the Cave of Flames chest $50:17; the least-visited room sweep.
+
+New checkpoints (r147/ck): rr103_r147_a_ww_center (Western Woods Centre, two Bow Moblins), _b_shf, _c_tingle_plateau,
+**_d_tingle_fused_0d**, _e_crenel_crest (Golden Tektite in the room), **_f_golden_tektite_rupees** (beaten, 200 Rupees), _g_lake_warp,
+_h_lake_by_davidjr, **_i_davidjr_fused_45** (18 fusions, latest).
+
+## Round 148 (**world event 17's chest opened with real keys: David Jr.'s Kinstone chest in the Crenel Minish Paths by Melari's mine gives 200 Mysterious Shells** (from rr103_r147_i_davidjr_fused_45: the Ocarina to Mt. Crenel's crest, round 44's west portal (Minish) and west door into Melari's mines $10:00, the mines' stairs and corridors to the top-left doorway (120, 56) -> **CrenelMinishPaths_Melari $12:03** -> the chest at (344, 104): TEXT $053F, shells 252 -> 452, local flag $AB; harness and real app, objErrors 0); every fused world event of the main lineage is now done (18 fusions; the only golden-foe fusion the bag fits is the Wind Tribesperson's Kinstone $49); **port gap fixed: OCTOROK_GOLDEN ($3C) and ROPE_GOLDEN ($3E) walked as Enemies:generic** (Golden148: octorokGolden.c's aim / wall look-ahead, the lined-up volley with the frame byte's bit-0 toggle and SFX_124, ropeGolden.c's walk, charge and side steps) and **the Golden Tektite's three SIMPLIFIED parts** (the boomerang reset, the confused gravity, the z -12 priority); **Kinstone $49 fused with the Wind Tribesperson on the tower's floor 3** (a side branch from round 146's piece-117 checkpoint) -> **world event 3: the Golden Rope in Castor Wilds**, reached Castor Wilds and seen running Golden148 on the ROM's entity, **not fought** (its plateau is beyond the deep swamp for the planner); no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r148/` (r147's kit renamed ...148: `go.sh`, `scene148.sh`, `run148.sh`, `pre148.lua` (reads r148/ck,
+then r147/ck, r146/ck ... -- the r147 path is a literal in the list: a new local broke Lua's 60-upvalue limit), `run148rt.sh` + `s148rt.lua` +
+`rt/`); new segments `seg_mines148.lua` (round 44's A leg), `seg_chest148.lua`, `seg_out148.lua` / `seg_border148.lua` / `seg_grow148.lua` (the
+paths' east border into $06:02 as Minish, the east portal stone), `seg_vtop148.lua` / `seg_wtower148.lua` (round 146's, checkpoints renamed),
+`seg_f3_148.lua` (floor 2 -> 3), `seg_fusewin148.lua`, `seg_towerout148.lua` (floor 3 -> out), `seg_multi148.lua` (legs: T travel / W waypoints
+/ S segment / C checkpoint), `seg_trav148.lua`; probes `probe/bag148.lua` (bag counts, shells), `wev148.lua` (each fused Kinstone's world event,
+chest flags per bank), `fusers148.lua` (every fuser's next offer, the fitting pieces, its world event), `gold148.lua` (the Kinstones of world
+events 1 .. 9 and their fusers), `fwho148.lua` (fuser -> NPC id / type, the golden entity per event), `inv148.lua`, `hurtw148.lua`,
+`goldwatch148.lua`; shots in `r148/shots`, outputs in `r148/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/gameData.c (gWorldEvents), src/data/transitions.c (Melari's mine, the Crenel Minish
+Paths, Castor Wilds), data/map/entity_headers.s (the paths' room, the Wind Tribe tower's people), src/roomInit.c, src/enemy/octorokGolden.c,
+ropeGolden.c, tektiteGolden.c, src/code_08049DF4.c (sub_0804A044), src/enemyUtils.c (sub_0804A720), src/physics.c (EntityWithinDistance),
+src/movement.c (ProcessMovement0), asm/src/enemy.s (GenericConfused), asm/src/code_08003FC4.s (GravityUpdate, UpdateAnimationVariableFrames),
+include/entity.h, include/item.h, include/npc.h.
+**Cache version: unchanged (65)** -- nothing new is imported.
+
+- [x] **Goal 1: world event 17's chest -- real keys.**  `rr103_r147_i_davidjr_fused_45` (Lake Hylia) -> `seg_warp144` WARPAREA 6 ->
+  **`rr103_r148_a_crenel_crest`** -> `seg_mines148` (round 44: Minish at the west portal (56, 261), the west door's region (192, 312)) ->
+  **`rr103_r148_b_melari_mines`** -> waypoints (the stairs down at (150, 404), the bottom corridor, the east corridor, the stairs up at
+  (584, 190), the top corridor, the doorway (120, 56)) -> **`rr103_r148_c_crenel_paths_melari`** ($12:03, eight Mulldozers) -> the chest
+  (344, 104) from below (`out/ch1.txt`: MSG $053F, Link holding the shell; `shots/033126_ch148_text.png`; `out/bg1.txt` / `bg2.txt`: shells 252
+  -> 452, the bag unchanged) -> **`rr103_r148_d_melari_paths_chest`** (`out/wev3.txt`: KAKERA_TAKARA_H's flag $AB set in its bank).  Two
+  Mulldozer hits on the way: 10 -> 6.  **Real app** (`out/rt_chest.txt`, from `_c`): the same chest, shells 452, objErrors 0
+  (`shots/035548_rt_chest_ch148_text.png`).
+  - `probe/wev148` (`out/wev1.txt`): the main lineage's 9 world-event fusions are all done now (world event 16's chest already
+    open in this save; 17 now; 7 the Golden Tektite; 51 .. 54 the boomerang trees; 58 and 88 earlier).  `probe/fusers148` (`out/fu1.txt`): 47 fusers
+    have a next offer; `probe/gold148` (`out/gd1.txt`): the golden-foe Kinstones are $3B / $3C / $3D / $54 / $55 / $56 (no fitting piece in
+    this bag) and **$49 (world event 3, ROPE_GOLDEN in Castor Wilds) / $4A (world event 6, a Golden Tektite in Veil Falls), both offered by
+    WIND_TRIBESPEOPLE (fusers 53 / 51), both fitting piece 116 -- one of them**.
+- [x] **Port gap fixed: OCTOROK_GOLDEN / ROPE_GOLDEN ran Enemies:generic.**  **New `src/zelda/tmc/Golden148.lua`** (R27A.MODULES, one anchored
+  line after Golden147): handles $3C / $3E.  OCTOROK_GOLDEN: sub_08037E14 (timer 8, Link's rounded direction unless the tile 12 px that way is
+  solid -> Random() & $18), action 1 (the subtimer, sub_0804A044(8) -> action 2 timer 3, the double-speed animation, ProcessMovement0 blocked
+  or timer out -> re-aim), action 2 (the cartridge's frame byte kept per keyframe load: bit 0 -> frame ^= 2, bit 1 -> ROCK_PROJECTILE at
+  gUnk_080CF490's offset (code constants), z -3, SFX_124 -- a held bit-0 keyframe fires every other frame; ANIM_DONE -> --timer: 0 -> action 1,
+  subtimer 60, else face Link and restart).  ROPE_GOLDEN: sub_080383AC (action 1, timer 8, $100), action 1 (lined up within 8 or within $24 ->
+  sub_080383E4: action 2, timer 8, $280, its line), action 2 (8 frames), action 3 (every 10 frames on the line a side step +-8, flipped after two
+  on one side; off the line back onto it; blocked on the line -> subtimer 90 (USA) and the walk).  **The Golden Tektite** (wrapping Golden147.update
+  and Confuse136.tick): TektiteGolden_OnCollision's CONTACT_NOW | $14 reset (action 1, timer 20, zVelocity >> 2 in the air), OnConfused's
+  GravityUpdate($1800) + GravityUpdate(48.0) on its own z / zVelocity (Confuse136 moved only the drawn z, which jumped back after the stun), the
+  action-2 priority (z above -12: b3 1, else 2 = oamPrio).  SIMPLIFIED: sub_0804A044 through EnemyBeetle.linedUp (gEnemyTarget: no shot at a
+  Minish / busy Link); spriteOrientation.flipY.
+- [~] **Goal 2 played in part.**  Fuser 53 is the Wind Tribesperson on the tower's floor 3.  The main lineage could not get back there this
+  round: at 6 health the Mulldozers killed Link leaving the paths (`out/ou1.txt`), and with a health aid (below) the round-74 cave leg from the
+  Veil Falls crest failed ("N74a", Link stuck at (56, 246) in $33:01, then killed by the cave's Keese, `out/vf1.txt`).  **Side branch:** round
+  146's `rr103_r146_x_wt_f2_chest` (floor 2, pieces 110 .. 117, 24 health) -> `seg_f3_148` -> **`rr103_r148_i_b146_wt_f3`** -> the fusion
+  (FID 53, `out/fz1.txt`: MSG $0D62, piece 116, $0702, $0D64, the spark; `shots/034904_fuse_change.png`: Castor Wilds' top plateau with the
+  arrival puff; fusedCount 15 -> 16) -> **`rr103_r148_j_b146_wtf3_fused_49`** -> down and out (`rr103_r148_k_b146_cloudtops_out`; this lineage
+  has no Cloud Tops crest: $1301FFFF) -> the Ocarina to Lake Hylia, round 139's way off the crest, the Eastern Hills, **South Hyrule Field**
+  (`rr103_r148_m_b146_shf_east`), **Western Woods North** (`rr103_r148_n_b146_ww_north`), the west border -> **Castor Wilds**
+  (**`rr103_r148_o_b146_castor`**, 20 health; one try lost Link to a Spear Moblin, below).  `probe/goldwatch148` (`out/gw1.txt`): the Golden Rope
+  ($3E, 64 health, Golden148's update) at (600, 207) walks at $100 toward Link and stands at its plateau's edge (600, 237), re-aiming every
+  8 frames, as sub_080383AC does against a cliff.  **Not fought:** its plateau is reached by the bridges from the middle plateaus, and between Link
+  and them lies deep swamp: Link sank twice (4 each, respawned at (904, 552), `out/wc4.txt`); the planner has no swamp / bridge model.
+- [ ] Goal 3 not reached this round (the Octorok rock off a room, the Bow Moblin arrow in the real app, $50:17).  Goal 4 not reached.
+- Found, not changed: a Spear Moblin in Western Woods North took 24 -> 0 in three hits of 8 (`out/mu1.txt`); the next try (`out/hw1.txt`) hit
+  for 2 with the same hitType ($8A / $8B) -- not traced.
+- Tests: **`tests/zelda_tmc_r148_test.lua`** (50 checks; stand-in field / room / Enemies / EnemyDeepwood / EnemyBeetle / Drops / Confuse136,
+  invented positions, flags and random values).  r51 tests.sh: **all 187 `tests/zelda_tmc_*_test.lua` files pass** (`r148/out/tests148.txt`; r49's "boom" is its own expected warning).  No ROM bytes, tables or addresses in the new file
+  (code constants: enemy ids, speeds, timers, the rock / look-ahead offsets and SFX_124 from the decomp source).
+- Aids: **one health refill (FULLHP, 6 -> 64) in the main lineage** for the leg out of the Minish paths (`rr103_r148_e_crenel_border_minish_hpaid`,
+  `_f_crenel_grown_hpaid`, `_g_vf_crest` carry it); none in the chest leg or the side branch.  Harness only: waypoints / held keys, the side
+  branch from round 146, TMC_DEV_ROM in the real-app run, read-only probes.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (golden Octoroks / Ropes; 18 fusions in the main lineage).
+- **Not done / next:** fight the Golden Rope (Castor Wilds' bridges past the deep swamp from `rr103_r148_o_b146_castor`); a golden Octorok
+  (Kinstones $3C / $3D / $54 / $56 need other pieces); the rock leaving a room; the arrow on the shield in the real app; $50:17; the room sweep.
+
+New checkpoints (r148/ck): **rr103_r148_a_crenel_crest**, _b_melari_mines, _c_crenel_paths_melari, **_d_melari_paths_chest** (main lineage,
+latest without aid), _e_crenel_border_minish_hpaid, _f_crenel_grown_hpaid, _g_vf_crest (health aid); side branch from r146: _i_b146_wt_f3,
+**_j_b146_wtf3_fused_49**, _k_b146_cloudtops_out, _m_b146_shf_east, _n_b146_ww_north, **_o_b146_castor** (Golden Rope in the room).
+
+## Round 149 (**the Golden Rope of Castor Wilds beaten with real keys: 100 Rupees** (world event 3, from rr103_r148_o_b146_castor: round 48's marsh planner (`H.go48`: dry ground, cut grass, Pegasus Boots dashes over the swamp) takes Link over the bridges to the top plateau's south-west bridge; the boomerang's stun (60 frames) and the sword (3 a hit, 64 health); ITEM_RUPEE100 picked up, Rupees 0 -> 100; harness and real app, objErrors 0); **port bug fixed: Link cutting grass on layer 3 crashed Room:setTile** (an object error in the fight: coll[3] is nil; GetLayerByIndex: anything but LAYER_TOP is the bottom map); **port bug fixed: the enemy projectiles stopped at the room's edge** (CreateCollisionDataBorderAroundRoom's $FF border is free for collisionType 3: **an Octorok rock now leaves the room and IsProjectileOffScreen deletes it** -- played in South Hyrule Field, harness and real app; the port hopped every rock back off the edge, so Rock146's off-room delete could never run); **port gap fixed: the Wisp's curse was never counted down nor read** (Effect149: effectTimer 600 -> 0, PL_DRUGGED blocks the A / B items meanwhile -- every save since the Dark Hyrule Castle Wisp carried effect 1 / timer 600 for good); the Bow Moblin arrow on the shield played again in the real app; the Spear Moblin damage traced: no port fault (matrix rows: body $8A 2, spear $8B 8); no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r149/` (r148's kit renamed ...149: `go.sh`, `scene149.sh`, `run149.sh`, `pre149.lua` (reads r149/ck,
+then r148/ck, r147/ck ...), `run149rt.sh` + `s149rt.lua` + `rt/`); new segments `seg_plan149.lua` (inventory, foes, `H.plan48` dry / marsh,
+reach pictures), `seg_go149.lua` (`H.go48` to TX, TY), `seg_equip149.lua` (an item on A; checkpoint only at TX, TY with NEEDAT),
+`seg_waitcurse149.lua` (stand until the curse is over), `seg_rope149.lua` (the boomerang / sword fight, turret mode at GX, GY),
+`seg_rfight149.lua` / `seg_goldfight149.lua` (first tries), `seg_hpfarm149.lua` (cut grass for hearts over dry ground; unused),
+`seg_rockoff149.lua` (Link off an Octorok's line by the room's edge, off-room deletes counted), `seg_shfoe149.lua` (r147's shield watch),
+`seg_wisp149.lua`, `seg_trav149.lua`, `seg_cofgo149.lua`; probes `probe/octs149.lua` (Octoroks and their edge distances),
+`probe/reach149.lua`, `probe/col149.lua` (type 0 / 3 solidity grid), `probe/smdmg149.lua` (the Spear Moblin's matrix rows),
+`probe/hurtsrc149.lua` (every Player:hurt with its caller), `probe/inv149.lua`; shots in `r149/shots`, outputs in `r149/out`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): src/enemy/ropeGolden.c, src/enemy/octorok.c, src/projectile/rockProjectile.c,
+src/projectileUtils.c, src/playerUtils.c (CreateCollisionDataBorderAroundRoom, LoadRoomGfx, IsAbleToUseItem), src/scroll.c (GetLayerByIndex),
+src/collision.c (CalculateDamage, CollisionDefault), src/interrupts.c (PlayerUpdate, HandlePlayerLife), src/enemy/wisp.c, src/script.c
+(sub_0807FBFC), src/data/transitions.c (Mt. Crenel / Cave of Flames), include/enemy.h, include/roomid.h.
+**Cache version: unchanged (65)** -- nothing new is imported.
+
+- [x] **Goal 1: the Golden Rope -- real keys, no aid.**  The planner had the model already: round 48's `H.plan48` / `H.go48` (act tile $13 =
+  marsh, crossed by boots dashes, bushes cut; the diagonal bridges are dry ground for bfs47).  `seg_plan149` (`out/pl1.txt`): dry NOPATH,
+  marsh plan 298 cells (dash west over 204 px of swamp at y 578, south 52, the middle plateau, the bridge north-west, the bridge north-east to
+  the top plateau); the bag has the Pegasus Boots ($15), the boomerang ($0B, not the Magic Boomerang: this branch left round 146 before it),
+  the blue sword, 20 / 64 health.  The top plateau's foes: the Golden Rope ($3E, 64 health) and a Rope ($2C).
+  - First tries: walking onto the plateau cost 8 to the Rope and the fight (Golden Rope 64 health, 3 a sword hit) killed Link
+    (`out/go3.txt`, `out/gf1.txt`, `out/rp1.txt`: H.goDry47's own fight stops traded 10 hits for 19 and left it at 7).
+  - **The way that works:** `seg_waitcurse149` (560 frames, see the curse below) -> `seg_go149` to the south-west bridge (502, 270) ->
+    `seg_equip149` (the boomerang on A) -> **`rr103_r149_b_castor_bridge_boomerang`** (20 health) -> `seg_rope149` (turret at the bridge's
+    top (544, 232): a throw whenever it is within 70 px, steered at it; stunned (60 frames, the boomerang's row): swings every 10 frames)
+    (`out/rp8.txt`): **18 throws, 7 stuns, 24 swings, Link 20 -> 10; the Rope dies at (600, 208); ITEM_RUPEE100 ($58) drops; Rupees 1 -> 101**
+    (the first Rupee was picked up earlier in the fight) -> **`rr103_r149_c_castor_gold_rope_beaten`**.  Shots `shots/105545_rp149_kill.png` (the dying Rope),
+    `shots/105545_rp149_drop.png` (the blue 100-Rupee by Link), `shots/105545_rp149_taken.png` (counter 101).  **Real app**
+    (`out/rt_rope2.txt`, from `_b`): 14 throws, 9 stuns, 26 swings, Rupees 0 -> 100, objErrors 0
+    (`shots/111148_rt_rope2_rp149_drop.png`).
+- [x] **Port bug fixed: Room:setTile on layer 3.**  The first won fight logged an object error (`out/rp5.txt`): Link on layer 3 (both: the
+  bridge's end) cut grass, Objects:cut -> tileInteraction -> setTile(3, ..) -> `self.coll[3]` is nil.  GetLayerByIndex (src/scroll.c) gives
+  gMapTop for LAYER_TOP only, gMapBottom for everything else.  **`src/zelda/tmc/Room.lua`**: one anchored line (`coll[layer == 2 and 2 or 1]`,
+  as setTypeOnly already did).  Rerun `out/rp6.txt`: no object error.
+- [x] **Goal 2: the Octorok rock leaving a room -- port bug fixed.**  `probe/octs149` found Octoroks near edges in South Hyrule Field
+  (`rr103_r148_m_b146_shf_east`, Link at its east exit); `probe/col149` (`out/cl1.txt`): the field is open to the east edge at y 96 .. 140.
+  `seg_rockoff149` (Link at (984, 70), off the Octoroks' line): before the fix every rock fired east **hopped back at x 998 .. 999**
+  (`out/ro4.txt`, `out/ro5.txt`: act 2 = Rock145's wall hop) -- Collide33.isSolid called every point outside the room solid.  On the
+  cartridge **CreateCollisionDataBorderAroundRoom** (src/playerUtils.c) writes $FF into the column and row just past the room on both layers
+  (x / y -1 wrap to column / row $3F), and $FF is free for type 3 (collisionFunctionLookup[3] = FilledNone): the rock flies on and
+  IsProjectileOffScreen deletes it.  **`src/zelda/tmc/Collide33.lua`**: one anchored branch (within 16 px outside: FULL[ctype], so free for
+  type 3, full for the others; past that: solid as before).  After (`out/ro6.txt`): **3 rocks left the room** (frame 24: from (948, 136) to
+  x 1008.3, deleted in action 1), `shots/110457_ro149_edge1.png` (the rock at the right edge) / `shots/110457_ro149_gone1.png` (gone).  **Real
+  app** (`out/rt_rock2.txt`): the same 3, objErrors 0 (`shots/111220_rt_rock2_ro149_edge0.png`, `..._gone0.png`).
+- [x] **Goal 2: the Bow Moblin arrow on the shield in the real app** (round 147 had one run already; again with this round's code):
+  `out/rt_bm2.txt` from `rr103_r147_a_ww_center`: 3 meets, 2 health each (ArrowProjectile_OnCollision), objErrors 0
+  (`shots/111207_rt_bm2_bm149_meet1.png`: the arrow at the shield; `..._after1.png`).
+- [ ] **Goal 2: the Cave of Flames chest $50:17 (flag $37) -- not reached.**  From `rr103_r148_a_crenel_crest` (main lineage, 10 health):
+  the curse wait, the climb to Mt. Crenel's Cave of Flames warp (104, 114) -> **`rr103_r149_d_cof_entrance`** ($50:03, no aid).  The way on
+  (main cart, the lower floor $50:10 .. $50:17) was not played this round.
+- [x] **Goal 3: the Spear Moblin's damage -- no port fault.**  `probe/smdmg149` (`out/sm1.txt`): the matrix rows read from the import give
+  **body $8A -> Link: tgtDmg 2, spear $8B -> Link: tgtDmg 8** (hurtType 0 and 1 alike, knockback 24 / 8, iframes 30); no charm in either save.
+  `probe/hurtsrc149` (`out/hs1.txt`, round 148's Western Woods North walk): both hurts of 2 come from Enemies:update's body contact
+  (Enemies.lua:623, the moblin at d 17).  So round 148's 8-a-hit run met the spear (EnemyField2's linkContact, hitType $8B) and the 2-a-hit
+  run the body -- CalculateDamage takes the row's tgtDmg as it is (only Nayru's / Farore's Charm divide it).
+- [x] **Port gap fixed: the Wisp's curse.**  Every checkpoint since the Dark Hyrule Castle Wisp held `effect 1, effectTimer 600`
+  (main lineage and side branch alike): EnemyDHC recorded the touch, nothing counted it down or read it.  Cartridge: PlayerUpdate sets
+  PL_DRUGGED while effect != 0; HandlePlayerLife counts effectTimer down to 0 and clears effect (aura FX every 64th frame);
+  IsAbleToUseItem is FALSE while PL_DRUGGED (no A / B item, the sword included).  **New `src/zelda/tmc/Effect149.lua`** (R27A.MODULES, one
+  anchored line after Golden148): wraps SideQuests27.statTimers (the port's charm / picolyte timers) and Player.useItem.  `seg_wisp149`
+  (`out/ws1.txt`): B at load -> no swing (blocked 1); 523 frames later effect 0; B -> the sword.  Consequence for the kits: a checkpoint
+  saved before this round blocks items for its first ~560 frames (`seg_waitcurse149` waits it out; the first post-fix go48 run without
+  the wait dashed into nothing and sank, `out/go6.txt`).  SIMPLIFIED: the aura FX and the R-action block.
+- [ ] Goal 4 (room sweep, menus of new items) not reached; nothing new was obtained but Rupees.
+- Tests: **`tests/zelda_tmc_r149_test.lua`** (49 checks; stand-in rooms / field / Player / SideQuests27, invented values): setTile on
+  layers 1 / 2 / 3, Collide33's border for types 0 / 1 / 2 / 3 / 4 / 9 and past it, Effect149's count down / end / item block / OFF,
+  the listing, ASCII and no-ROM rules.  **`tests/zelda_tmc_r147_test.lua`**: its "outside the room: solid" check for type 3 was the port's
+  old rule -- now the border ($FF, free for type 3) and solid past it (anchored edit, 63 checks).  r51 tests.sh: **all 188
+  `tests/zelda_tmc_*_test.lua` files pass** (`r149/out/tests149b.txt`; r49's "boom" is its own expected warning).  No ROM bytes, tables or
+  addresses in the new files (code constants: 600 / $3F / the 16-px border / layer numbers from the decomp source).
+- Aids: none.  Harness only: waypoints / held keys, the side branch from round 146 (as round 148), TMC_DEV_ROM in the real-app runs,
+  read-only probes.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (projectiles at the room's edge, the Wisp's curse, layer-3 tile writes).
+- **Not done / next:** the Cave of Flames chest $50:17 (flag $37) from `rr103_r149_d_cof_entrance`; a golden Octorok (Kinstones $3C / $3D /
+  $54 / $56 need other pieces); the room sweep; the curse's aura FX and R-action block.
+
+New checkpoints (r149/ck): rr103_r149_a_castor_gold_plateau (an early try, Link on the top plateau at 12 health, saved before Effect149),
+**rr103_r149_b_castor_bridge_boomerang** (south-west bridge, boomerang on A, 20 health, curse over), **_c_castor_gold_rope_beaten**
+(Golden Rope beaten, 101 Rupees, 10 health), **_d_cof_entrance** (main lineage, Cave of Flames $50:03, 10 health, no aid).
+
+## Round 150 (**the Cave of Flames chest $50:17 (flag $37) opened with real keys on the main lineage: "You got a Kinstone piece!" -- piece 117** (from rr103_r149_d_cof_entrance: the entrance's blue warp -> $50:00 -> the stairs to $50:10 -> the lever, the Minish crossing past the blade traps, the maze past the Chasers, cart 2 into $50:11, the stairs, the lower floor, $50:17, the Roc's Cape over the burning floor, platforms 1 / 3 / 2, **the Cape into the whirlwind (168, 328) and the glide onto the south-west chest ledge**; 10 health in, 10 out, harness and real app, objErrors 0); **port gap fixed: the steam overlay covered only a 240 x 160 box in the widescreen app** (Steam150); **port gap fixed: the Wisp's curse aura and the R / A action block** (Effect150); **Kinstone $56 fused with Lolly (Inn 1F) on the side branch** -> world event 8 (the golden enemy of the Minish Woods), not reached; no cache change)
+
+Scratch: `G:/Gen2Recomped/scratch_claude/zelda/tmc/r150/` (r149's kit renamed ...150: `go.sh`, `scene150.sh`, `run150.sh`, `pre150.lua` (reads r150/ck,
+then r149/ck, r148/ck ...; loads `lib150.lua`), `run150rt.sh` + `s150rt.lua` + `rt/`); `lib150.lua` (`H.reach150` room picture with the
+reachable cells and a 64-px grid, `H.goRoom150`, `H.sk150` the sword's key, `H.drops150`); segments `seg_warp150` (the entrance warp),
+`seg_to10_150`, `seg_lever150`, `seg_l1_150` / `seg_cross150` / `seg_lwest150` (portal, blade-trap crossing, the maze to the west portal),
+`seg_maze150` (the Chaser baits), `seg_cart150a` / `seg_ride150`, `seg_rs150`, `seg_a150`, `seg_to17_150`, `seg_e150` (Cape hop, platforms),
+`seg_cape150` (the Cape into the whirlwind, the glide), `seg_chest150`, `seg_curse150` / `seg_aura150`, `seg_warp150b`, `seg_inn150`,
+`seg_innout150`, `seg_down150`, `seg_g25_150`; probes `probe/flags150.lua`, `probe/ents150.lua`, `probe/cells150.lua`, `probe/cmap150.lua`
+(collision map), `probe/shape150.lua` (Link's per-state shape of a collision value), `probe/blades150.lua`, `probe/plats150.lua`,
+`probe/hot150.lua` (burning cells), `probe/gold150.lua` (the golden fusions' shapes / fitting pieces / offers), `probe/fusers150.lua`
+(which NPC is a fuser id, its list); shots in `r150/shots`, outputs in `r150/out`, room pictures `r150/re_*.png`.
+Decomp read (zeldaret/tmc, `zelda_refs/tmc`): data/map/entity_headers.s (CoF rooms $10 / $17, Inn 1F), src/object/railtrack.c,
+src/object/hittableLever.c, src/object/whirlwind.c, src/enemy/chaser.c, src/enemy/bladeTrap.c, src/code_08049DF4.c (sub_0804A044),
+asm/src/player.s (sub_080085CC's tables), src/manager/steamOverlayManager.c (via Steam31), src/interrupts.c (PlayerUpdate,
+HandlePlayerLife), src/playerUtils.c (IsAbleToUseItem, DetermineRButtonInteraction, sub_080782C0), src/beanstalkSubtask.c (ACT_TILE_26),
+src/common.c (GetFusionToOffer), src/gameData.c (gWorldEvents), src/roomInit.c (Inn 1F), include/effects.h, include/area.h, include/roomid.h.
+**Cache version: unchanged (65)** -- nothing new is imported.
+
+- [x] **Goal 1: the Cave of Flames chest $50:17 (flag $37) -- real keys, no aid, main lineage.**  `probe/flags150` (`out/fl1.txt`): the
+  main lineage had beaten the dungeon (every flag but $20 / $27 / $2D / $35 / $37 / $3C ...); `TileEntities_CaveOfFlames_BossDoor`'s
+  type-2 chest with flag $37 is at tile $684 = (72, 424), bottom layer, the south-west ledge of the lava room.  The way:
+  - **$50:03 -> $50:00** by the entrance's type-0 WARP_POINT (104, 120) (the type-1 one to $50:17 needs flag $35: off)
+    (`rr103_r150_a_cof_warp_00`), the open small-key door and the stairs -> $50:10 (424, 56) (`rr103_r150_b_cof_10`).
+  - **Minish Link cannot cross a rail on the cartridge** (`probe/shape150`: collision $28, the rails, is shape 0 in gUnk_080082DC and
+    shape 15 (full) in the Minish table gUnk_0800833C -- the port reads both right); the portal (584, 152) and the crack (376, 152) lie on
+    two sides of the x 536 rail.  RAILTRACK $13 at (536, 104) (type 3, flag $2B) is the way: **the lever (568, 104) hit back to $2B off
+    turns it horizontal and opens the column above and below it** (`out/lv2.txt`: 33,5 / 33,7 $28 -> 0) (`rr103_r150_d_cof_10_lever_off`;
+    the first try pressed the B slot through the old `H.swordKey`, which played the Ocarina -- not saved).
+  - Minish at the portal (`rr103_r150_e_cof_10_minish_leveroff`) -> `seg_cross150`: west along y 152 through the four blade-trap columns
+    (x 472 / 448 / 424 / 400, 124-frame cycle, `probe/blades150`), waiting in each gap until the next blade rests at an end or moves
+    away; **no hit** (the round-42 route took 3 x 2) -> the crack -> the maze to the west portal, full size (`rr103_r150_g_cof_10_west_full`).
+  - `seg_maze150`: the two lane Chasers baited (chaser.c / sub_0804A044: lined up within +-6 px with a clear line it rolls the lane to a
+    wall, then rests 30 frames): Link shows himself at the row-8 lane's east end and drops into the pocket (168, 152), runs west behind it,
+    shows himself to the row-11 one and steps back up while it rolls west past -> cart 2 (232, 120), **10 health kept** (the plain
+    round-42 waypoints cost 8) (`rr103_r150_h_cof_10_by_cart`) -> the Cane flips cart 2, the ride east, **the lever set again**
+    (`rr103_r150_i_cof_10_lever_on`) -> the ride west and down the turned rail into $50:11 (`rr103_r150_j_cof_11_cart_end`) -> round 42's
+    R / S: the stairs, north into $50:10's south-west part (`rr103_r150_k_cof_10_sw`) -> round 43's A: the ledge to the lower floor
+    (`rr103_r150_l_cof_10_low`) -> east between the torches into $50:17 (16, 107) (`rr103_r150_m_cof_17_west`, 10 health).
+  - `seg_e150`: **the Roc's Cape hop over the burning floor** (cols 3-4, rows 6-9 by the entrance: `probe/hot150`; walking it cost 4
+    health in the first try) -> round 43's E1-E3: the Cane flips platform 3, platform 1 -> 3, down, the Cane flips platform 2, onto it.
+  - `seg_cape150`: from platform 2 (143, 265) the Cape (B held: the spread to z 48) steered by a look-ahead on Link's air velocity ->
+    **the whirlwind (168, 328) catches him at z ~ 50** (whirlwind.c: not parachuting, z <= -16) -> H.glideTo43 south-west -> **landed on
+    the ledge (52, 401)** (`out/cp2.txt`, `shots/153419_cp150_land.png`) (`rr103_r150_o_cof_17_chest_ledge`).  The first try steered to
+    the target's position and overshot the whirlwind into the lava (`out/cp1.txt`).
+  - `seg_chest150`: south of the chest facing north, A: MSG $055C, **piece 117: 0 -> 1, flag $37 set**, 10 health
+    (`out/ch1.txt`, `shots/153526_ch150_text.png` -- the line fully printed) (**`rr103_r150_p_cof_17_chest37_opened`**).  **Real app**
+    (`out/rt_chest2.txt`, from `_m`): the same, objErrors 0 (`shots/153744_rt_chest2_ch150_text.png`).
+- [x] **Port gap fixed: the Cave of Flames steam over the widescreen field.**  The first real-app run (`shots/153606_rt_chest_ch150_text.png`)
+  showed a hard edge: Steam31.draw drew the cartridge's 240 x 160 lines only, so in the 1280 x 720 app the steam (BG3, a 256 x 256
+  wrapping map over the whole screen) covered the field's top-left box and nothing else.  **New `src/zelda/tmc/Steam150.lua`**
+  (R27A.MODULES, one anchored line after Effect149): wraps Steam31.draw; for View.screen's field (w, h, dx, dy) field line i is the
+  cartridge's line i + dy, source row (line + yOffset) & $FF, x = Steam31.lineX(line) + dx; the 240 x 160 screen keeps Steam31's own draw.
+  OURS: lines outside the cartridge's 160 use sub_0805A114's formula as if the HBlank table went on.  After: `shots/153744_rt_chest2_ch150_text.png`.
+- [x] **Goal 2: the Wisp's curse -- the aura and the R / A block (port gap fixed).**  **New `src/zelda/tmc/Effect150.lua`** (R27A.MODULES):
+  HandlePlayerLife's `(effectTimer & $3F) == 0 -> CreateFx(player, (FX_RED_AURA - 1) + effect, 0)` after Effect149's count (FX $56 for the
+  red Wisp: SpecialFx action 13 keeps it on Link, Fx138 plays its row's sound); PL_DRUGGED's R / A side: DetermineRButtonInteraction leaves
+  R_ACTION_NONE (no roll / lift / throw / talk / open), sub_080782C0 returns FALSE, ACT_TILE_26 is not opened -> the port's
+  Field:tryInteractA / Field:tryAction report the press taken while cursed (so R's roll is not started either).  Played from
+  `rr103_r148_d_melari_paths_chest` (a pre-r149 save: effect 1, timer 600) (`out/cu1.txt`): **R with RIGHT held while cursed: no roll
+  (blockedR 1); 9 auras at timers 576, 512 .. 64; the curse over after ~550 frames; R then rolls**.  Real app `out/rt_curse1.txt`: the same,
+  objErrors 0 (one Spiny Beetle hit after the post-curse roll, the test walk's).  Shots: `shots/154042_au150_zoom3.png` (the red aura's
+  flames at Link's sides, +2 / +8 / +16 frames; one aura lasts 45 frames).  SIMPLIFIED: the HUD's R icon is not drawn by the port.
+- [ ] **Goal 3: a golden Octorok -- fusion done, the fight not reached.**  `probe/gold150` (`out/go1.txt`): $3C / $3D are shape 16 (piece
+  $73, none in any bag), **$54 / $56 are shape 18: piece $75 (117)** -- worldEvent 1 (the Ruins below the Fortress) and 8 (the Minish
+  Woods); `probe/fusers150` (`out/fu1.txt`): $56 is the random shared offer of fusers 13 Harrison, 14 Erik (30 %), **30 Lolly (100 %, Inn
+  1F when global_progress > 7)**; $54 is Librari's (fuser 100) own.  The main lineage's new piece 117 sits in the Cave of Flames; the side
+  branch holds one too, so: `rr103_r148_m_b146_shf_east` (24 health; the curse waited out) -> north into Hyrule Town
+  (`rr103_r150_q_b146_town`) -> the Inn's door (904, 600) -> **Lolly: MSG $0D29, piece 117 picked, $0702, $0D2B -- fusedCount 16 -> 17,
+  $56 fused** (`out/in5.txt`, **`rr103_r150_r_b146_lolly_fused_56`**, side branch).  The way to the Minish Woods was not found this
+  round: H.travel knows no 03:01 -> 03:02 border; from Lake Hylia (the Ocarina, r139's way off the crest) H.go48 found no plan and H.go25 /
+  H.goTo crossed the lake into its foes (one run died: `out/tv7.txt`; `out/tv8.txt` 24 -> 16 health) -- harness planner gaps, not port faults.
+- [ ] Goal 4 (room sweep, menu check of piece 117) not reached.
+- Looked at, no port fault: Minish Link and the rails (above); the blade traps' and Chasers' rules; the whirlwind catch rule.
+- Tests: **`tests/zelda_tmc_r150_test.lua`** (56 checks; stand-in Steam31 / View / love.graphics / Effect149 / Field, invented values):
+  Steam150's rows and its wide / 240 x 160 / EVA 0 / OFF draws, Effect150's aura timing and type, the R / A blocks, OFF, no R27A hook
+  names, the listing, ASCII, no ROM bytes or addresses.  r51 tests.sh: **all 189 `tests/zelda_tmc_*_test.lua` files pass**
+  (`r150/out/tests150.txt`; r49's "boom" is its own expected warning).  Code constants only ($3F, $55, $0F, 240 / 160 / 256).
+- Aids: none.  Harness only: waypoints / held keys, checkpoints, the side branch for goal 3, TMC_DEV_ROM in the real-app runs, read-only probes.
+- Estimates: the main story ~99.99% (unchanged); the port ~99.98% (widescreen steam, the curse's aura / R block).
+- **Not done / next:** the Minish Woods golden enemy (world event 8) from `rr103_r150_r_b146_lolly_fused_56` (needs a way from Hyrule
+  Town / Lake Hylia to the Minish Woods for the planner: Eastern Hills South's east border or Lake Hylia's south-west border); Kinstone
+  chest 2 of $50:10 (flag $2D) is still shut on the main lineage; the room sweep; the main lineage still has to leave the Cave of Flames
+  (the button (248, 104) / flag $35 opens the $50:17 -> $50:03 warp).
+
+New checkpoints (r150/ck): main lineage `rr103_r150_a_cof_warp_00`, `_b_cof_10`, `_d_cof_10_lever_off`, `_e_cof_10_minish_leveroff`,
+`_f_cof_10_crack_west`, `_g_cof_10_west_full`, `_h_cof_10_by_cart`, `_i_cof_10_lever_on`, `_j_cof_11_cart_end`, `_k_cof_10_sw`,
+`_l_cof_10_low`, `_m_cof_17_west` (all 10 health), `_o_cof_17_chest_ledge`, **`_p_cof_17_chest37_opened`** (piece 117, 10 health, no aid);
+`_c_cof_10_minish` (lever still on: the crossing is shut -- do not use); side branch `rr103_r150_q_b146_town`, **`_r_b146_lolly_fused_56`**
+(Inn 1F, 24 health, $56 fused).
+
+## Zoom fix (after round 150)
+
+User report: zoomed out in some areas (the castle's round room) the camera did not keep Link centred, and not zoomed out far enough he was not on the view at all.
+- Cause: View.viewRect (round 14) drew a zoomed-out room with no rooms around it (View.candidates empty: houses, caves, Hyrule Castle's rooms, which are on no dungeon floor list) centred on the ROOM wherever Link stood; in a room bigger than the view (Hyrule Castle area $80 room $03, 560 x 736) Link was off the view at 0.75x and 0.5x. Zoomed in, the clamp used the 240 px half width, not the widescreen view's.
+- Fix: src/zelda/tmc/ZoomFix151.lua (R27A.MODULES, wraps View.viewRect, no hook-named exports, no ROM reads, no cache change). Zoom 1 (Field:snapCamera / Seamless) untouched. Zoomed in: centred on the camera target inside the room (a shorter room centred). Zoomed out: centred on the target inside the region the zoom draws (the room plus View.candidates' rooms: the overworld areas / the dungeon floor), a shorter region centred as snapCamera centres a small room.
+- Checked in the real runtime by real key events (scratch zoomfix1/tmc, before = ZFOFF=1): castle room $80:$03 (before: Link off the view on all 330 walk frames at 0.75x; after: 0), Hyrule Town, the Inn ($21:$04), Cave of Flames $50:$10, Dark Hyrule Castle $88:$37 at 0.75x / 0.5x / 1.5x.
+- Test: tests/zelda_alttp_zoomfix151_test.lua (both games).

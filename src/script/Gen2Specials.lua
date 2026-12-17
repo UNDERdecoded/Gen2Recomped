@@ -722,9 +722,12 @@ local function pcRows(ctx, finish)
     rows[#rows + 1] = { label = Strings("PROF.OAK's PC"), keepOpen = true,
       onSelect = function() Commands.g2_oaks_pc(ctx) end }
   end
-  if (save.hallOfFame or 0) > 0 or (save.hallOfFameCount or 0) > 0 then
+  -- (r158: save.hallOfFame is the list of teams -- comparing it with 0 raised;
+  -- the row opens the PC's viewer, src/ui/Gen2HallOfFame158.lua)
+  local hofN = type(save.hallOfFame) == "table" and #save.hallOfFame or tonumber(save.hallOfFame) or 0
+  if hofN > 0 or (tonumber(save.hallOfFameCount) or 0) > 0 then
     rows[#rows + 1] = { label = Strings("HALL OF FAME"), keepOpen = true,
-      onSelect = function() require("src.ui.Screens").push(game, "HallOfFame") end }
+      onSelect = function() require("src.ui.Screens").push(game, "HallOfFame", nil, "pc") end }
   end
   -- TURN OFF is the only row without keepOpen, so it is the one that pops the
   -- menu -- and Menu:update does not call onCancel on that path, which is why
@@ -754,7 +757,8 @@ end
 -- Neither reaches this script, so there is nothing to wait on: push it and
 -- answer, exactly as g2_card_flip does.
 function Commands.g2_players_house_pc(ctx)
-  require("src.ui.Screens").push(ctx.game, "PlayerPC")
+  -- r155: the bedroom set of rows (src/ui/Gen2PlayerPC154.lua)
+  require("src.ui.Screens").push(ctx.game, "PlayerPC", { house = true })
   answer(ctx, 0)
 end
 
