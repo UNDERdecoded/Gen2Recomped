@@ -216,7 +216,7 @@ function Runner:run(batch, settings, yieldFn)
   for _, b in ipairs(batch) do
     local inDir = inRoot .. "/" .. b.sub
     local w, h = b.plan.w, b.plan.h
-    local c = love.graphics.newCanvas(w + 2 * M, h + 2 * M, { format = "rgba8" })
+    local c = love.graphics.newCanvas(w + 2 * M, h + 2 * M, { format = "rgba8", dpiscale = 1 }) -- texture round 6
     local g = love.graphics
     g.push("all"); g.reset()
     g.setCanvas(c)
@@ -267,7 +267,7 @@ function Runner:run(batch, settings, yieldFn)
     if s and #s > 0 then
       local ok, img = pcall(function() return love.graphics.newImage(love.image.newImageData(love.filesystem.newFileData(s, "o.png"))) end)
       if ok and img and img:getWidth() == (w + 2 * M) * 4 then
-        local c4 = love.graphics.newCanvas(w * 4, h * 4, { format = "rgba16f" })
+        local c4 = love.graphics.newCanvas(w * 4, h * 4, { format = "rgba16f", dpiscale = 1 })
         local g = love.graphics
         g.push("all"); g.reset()
         g.setCanvas(c4)

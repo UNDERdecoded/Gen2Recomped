@@ -42,6 +42,8 @@ S.SCHEMA = {
   { section = "SOUND", id = "sfxVol", label = "SOUND EFFECTS", values = { 0, 0.25, 0.5, 0.75, 1.0 }, works = true },
   { section = "SOUND", id = "cryVol", label = "POKEMON CRIES", values = { 0, 0.25, 0.5, 0.75, 1.0 }, works = true,
     note = "The POKeMON's cries on their own volume (the sound ids the species table names as cries)." },
+  { section = "SOUND", id = "ambVol", label = "AMBIENCE", values = { 0, 0.25, 0.5, 0.75, 1.0 }, works = true, -- audio1
+    note = "The looping background sounds (fountains, wind, machines, lava, crowds). 100% = the game's own mix." }, -- audio1
   { section = "SOUND", id = "soundMode", label = "SOUND", values = { "stereo", "mono" },
     labels = { stereo = "STEREO", mono = "MONO" }, gameText = { stereo = 6400, mono = 6401 },
     works = true, note = "The game's own option. MONO folds the music to one channel (the effects are mono already)." },
@@ -66,6 +68,7 @@ for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 S.DEFAULTS = { musicVol = 1.0, sfxVol = 1.0, cryVol = 1.0, soundMode = "stereo", textSpeed = 60, moveFx = true,
   vibration = true, camSpeed = 1.0, camInvertX = false, camInvertY = false }
 S.DEFAULTS.camWalls = "off" -- front: CAMERA WALLS (field/CamWalls: the game's camera has no wall pull-in)
+S.DEFAULTS.ambVol = 1.0 -- audio1: AMBIENCE (ColoAmbience)
 
 local function valid(e, v)
   for _, x in ipairs(e.values) do if x == v then return true end end
@@ -121,6 +124,7 @@ function S.label(id, v)
     if w and w ~= "" then return w end
   end
   if e and e.labels and e.labels[v] ~= nil then return e.labels[v] end
+  if type(v) == "number" and id == "ambVol" then return ("%d%%"):format(math.floor(v * 100 + 0.5)) end -- audio1
   if type(v) == "number" and (id == "musicVol" or id == "sfxVol" or id == "cryVol" or id == "camSpeed") then
     return ("%d%%"):format(math.floor(v * 100 + 0.5))
   end
@@ -222,6 +226,7 @@ function S.apply(id)
   if want("moveFx") then S.installMoveFx() end
   -- round 3: the cry bus + mono (ColoAudioMix) and the rumble (ColoRumble)
   pcall(function() require("src.colosseum.ColoAudioMix").install() end)
+  pcall(function() local B = require("src.colosseum.ColoAmbience"); B.install(); B.refresh() end) -- audio1: the ambience bus (AMBIENCE at once)
   pcall(function() require("src.colosseum.ColoRumble").install() end)
   if id == "vibration" and S.get(doc, "vibration") then
     -- 0x80020618: switching VIBRATION on rumbles once (strength 255, 30 frames)

@@ -520,10 +520,11 @@ function F:gamepadpressed(_, b)
   if self.scripts and self.scripts.shop and self.scripts.shop:gamepadpressed(b) then return end -- round 7
   if self.bag and self.bag:gamepadpressed(b) then return end -- round 8: START opens the menu
   if self.events and self.events:gamepadpressed(b) then return end
-  if b == "leftshoulder" then self:action("prevroom")
-  elseif b == "rightshoulder" then self:action("nextroom")
-  elseif b == "x" then self:action("hud")
-  elseif b == "y" then self:action("collision")
+  -- coordinator 2026-12-17 (user): the debug shortcuts (room skip, HUD, collision) only while the dev bar is open
+  if b == "leftshoulder" and F.barShown then self:action("prevroom")
+  elseif b == "rightshoulder" and F.barShown then self:action("nextroom")
+  elseif b == "x" and F.barShown then self:action("hud")
+  elseif b == "y" and F.barShown then self:action("collision")
   elseif b == "back" then F.toggleBar() -- bar: was the viewer (VIEWER button / V key still open it)
   elseif b == "start" and self.bag then self:action("menu") -- bar: START opens the menu, B never quits the game from the field
   elseif b == "start" then self:back()

@@ -130,6 +130,8 @@ TT._data = {}
 function TT.imageData(k)
   local d = TT._data[k]
   if d then return d end
+  d = TT.prewarmTake(k) -- road9: built on a thread at the + session's start
+  if d then TT._data[k] = d; return d end
   local t0 = love.timer.getTime()
   local N = TT.SIZE
   d = love.image.newImageData(N, N)
@@ -177,6 +179,70 @@ function TT.cache()
     return ok and img or nil
   end }
   return cacheObj
+end
+
+-- ---- road9 (the DRIVE freeze: these four maps cost 0.4 s with JIT on - several s with JIT off - on the first road
+-- frame). TT.prewarm() builds them on a love.thread as soon as a + session runs (RoadPatch.tick); TT.imageData takes
+-- the thread's ImageData (waiting for the one it needs if the thread is still at it - never building it twice).
+TT.PREWARM_CODE = [[
+local out, ppath = ...
+package.path = ppath or package.path
+require("love.image")
+require("love.filesystem")
+pcall(require, "love.timer")
+local ok, err = pcall(function()
+  local TT = require("src.colosseum.plus.road.TerrainTex")
+  for k = 1, 4 do out:push({ k = k, data = TT.imageData(k) }) end
+  local okB, BF = pcall(require, "src.colosseum.plus.road.RoadBiomeFx")
+  if okB and BF.decalData then out:push({ k = "decal", data = BF.decalData() }) end
+  if okB and BF.noiseData then out:push({ k = "noise", data = BF.noiseData() }) end
+  out:push({ k = "done" })
+end)
+if not ok then out:push({ k = -1, err = tostring(err) }) end
+]]
+TT.prewarmStats = { started = 0, taken = 0, waited = 0, failed = 0 }
+function TT.prewarm()
+  if TT._pw or TT._data[1] then return false end
+  if not (love and love.thread and love.thread.newThread and love.image) then return false end
+  local ok, th = pcall(love.thread.newThread, TT.PREWARM_CODE)
+  if not ok or not th then TT.prewarmStats.failed = TT.prewarmStats.failed + 1; return false end
+  local ch = love.thread.newChannel()
+  local okS = pcall(th.start, th, ch, package.path)
+  if not okS then TT.prewarmStats.failed = TT.prewarmStats.failed + 1; return false end
+  TT._pw = { th = th, ch = ch, got = {} }
+  TT.prewarmStats.started = TT.prewarmStats.started + 1
+  return true
+end
+local function pwDrain(pw, wait)
+  while true do
+    local m
+    if wait then m = pw.ch:demand(wait) else m = pw.ch:pop() end
+    if not m then return end
+    if m.k == -1 then pw.dead = m.err; return end
+    if m.k == "done" then pw.finished = true; if wait then return end end
+    pw.got[m.k] = m.data
+    if wait then return end
+  end
+end
+-- the thread's ImageData for k (nil: no thread / it failed -> build here)
+function TT.prewarmTake(k)
+  local pw = TT._pw
+  if not pw or pw.dead then return nil end
+  pwDrain(pw)
+  local t0 = love.timer.getTime()
+  while not pw.got[k] and not pw.dead and not pw.finished do
+    if pw.th:getError() then pw.dead = pw.th:getError(); break end
+    if not pw.th:isRunning() and pw.ch:getCount() == 0 then pw.dead = "stopped"; break end
+    pwDrain(pw, 0.5)
+    if love.timer.getTime() - t0 > 20 then pw.dead = "timeout"; break end
+  end
+  local d = pw.got[k]
+  if d then
+    pw.got[k] = nil
+    TT.prewarmStats.taken = TT.prewarmStats.taken + 1
+    TT.prewarmStats.waitMs = (TT.prewarmStats.waitMs or 0) + (love.timer.getTime() - t0) * 1000
+  else TT.prewarmStats.failed = TT.prewarmStats.failed + 1 end
+  return d
 end
 
 return TT

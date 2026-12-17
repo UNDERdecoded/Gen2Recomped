@@ -335,6 +335,11 @@ uniform float texNrmStrength;
 uniform float texAoStrength;
 uniform float texDetailOn;
 uniform float texFrameFix;
+#ifdef GL_ES
+#define TEXHP highp
+#else
+#define TEXHP
+#endif
 vec2 texUV = vec2(0.0);
 vec4 texORM = vec4(1.0, 0.6, 0.0, 1.0);
 ]]
@@ -348,15 +353,17 @@ S.VARIANT_NORMAL = [[
             vec3 dn = Texel(texDetail, texUV * 6.0).xyz * 2.0 - 1.0;
             tn = vec3(tn.xy + dn.xy * 0.25, tn.z);
         }
-        vec3 tdp1 = dFdx(P);
-        vec3 tdp2 = dFdy(P);
-        vec2 tduv1 = dFdx(texUV);
-        vec2 tduv2 = dFdy(texUV);
-        vec3 tp2 = cross(tdp2, N);
-        vec3 tp1 = cross(N, tdp1);
-        vec3 TT = tp2 * tduv1.x + tp1 * tduv2.x;
-        vec3 TB = tp2 * tduv1.y + tp1 * tduv2.y;
-        float tim = max(dot(TT, TT), dot(TB, TB));
+        // texture round 6: highp on GLES (TEXHP; empty on desktop) - in mediump (fp16) the frame's
+        // squared length (~1e-6) flushed to 0 and phones never showed the baked normal map
+        TEXHP vec3 tdp1 = dFdx(P);
+        TEXHP vec3 tdp2 = dFdy(P);
+        TEXHP vec2 tduv1 = dFdx(texUV);
+        TEXHP vec2 tduv2 = dFdy(texUV);
+        TEXHP vec3 tp2 = cross(tdp2, N);
+        TEXHP vec3 tp1 = cross(N, tdp1);
+        TEXHP vec3 TT = tp2 * tduv1.x + tp1 * tduv2.x;
+        TEXHP vec3 TB = tp2 * tduv1.y + tp1 * tduv2.y;
+        TEXHP float tim = max(dot(TT, TT), dot(TB, TB));
         if (tim > 1e-20) {
             tim = inversesqrt(tim);
             tim *= mix(1.0, sign(dot(tdp1, tp2)), texFrameFix);

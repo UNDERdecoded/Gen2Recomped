@@ -79,7 +79,7 @@ function M.trainerSpec(ref, t, nameText)
   local mons = {}
   for _, m in ipairs(t.mons or {}) do mons[#mons + 1] = { species = m.species, level = m.level, moves = m.moves, nature = m.nature, gender = m.gender, item = m.item, shadow = m.shadow } end -- r11: + Shadow (PlusShadow)
   return { kind = "trainer", ref = ref, ns = ns, id = id, name = nameText or id, mons = mons, model = t.model, ai = t.ai,
-    stage = t.stage, double = t.double, prize = t.prize, lose = t.lose }
+    stage = t.stage, double = t.double, prize = t.prize, lose = t.lose, music = t.music, transition = t.transition } -- r15: own song / transition row
 end
 
 -- round 3: a rematch's spec: the rematch's own party, else the first party + `levels`
@@ -113,7 +113,7 @@ function M.wildSpec(ref, tbl, mon, speciesName)
   for _, m in ipairs(tbl.mons or {}) do if type(m.catch) == "number" then catch[m.species] = m.catch end end
   return { kind = "wild", ref = ref, ns = ns, id = id, name = speciesName or ("#" .. tostring(mon.species)), mons = { mon },
     stage = tbl.stage, double = tbl.double == true, lose = tbl.lose, flee = tbl.flee ~= false, catch = catch,
-    catchable = tbl.catchable ~= false }
+    catchable = tbl.catchable ~= false, music = tbl.music, transition = tbl.transition } -- r15: own song / transition row
 end
 
 -- the index of a stage archive in battle18's field table / of a trainer model in its model table
@@ -154,7 +154,10 @@ function M.inject(d, spec, opts)
   local field = M.fieldIndex(d.b18, spec.stage) or M.defaultStage(d.b18, opts.room)
   local double = spec.double
   if double == nil then double = spec.kind ~= "wild" end
-  put(d.b18.battles, pid, { field = field, style = double and 1 or 0, kind = 2, sides = { 1, tid, 0, 0 }, ctl = { 1, 0, 0, 0 }, raw0c = 0, plus = spec.ref })
+  -- r15: the battle row's song (+0x0C; Colo48 / Round49Import.songFor read it first) - 0 left a + battle silent
+  local song = opts.song
+  if song == nil then local okS, sg = pcall(require("src.colosseum.plus.PlusBattleFx15").songFor, spec, opts.content); song = okS and sg or 0 end
+  put(d.b18.battles, pid, { field = field, style = double and 1 or 0, kind = 2, sides = { 1, tid, 0, 0 }, ctl = { 1, 0, 0, 0 }, raw0c = song or 0, plus = spec.ref })
   put(T.battles, pid, { sides = { 1, tid, 0, 0 }, plus = spec.ref })
   put(T.trainers, tid, { n = nameKey, first = base, t = {}, plus = spec.ref })
   put(d.common, nameKey, spec.name)
@@ -192,7 +195,11 @@ function M.wildIntro(b)
   local BA = require("src.colosseum.battle.BattleApp")
   local out = {}
   for _, e in ipairs(b.queue) do
-    if e.t == "msg" and e.id == BA.TEXT.WANTS then out[#out + 1] = { t = "msg", id = "plus_wild", plusWild = true }
+    if e.t == "msg" and e.id == BA.TEXT.WANTS then
+      -- r15: first the wild POKeMON alone in the shot (its cry, ~1 s while the transition's reveal ends), then the line
+      local m1 = b.b and b.b.sides[2] and b.b.sides[2].active[1]
+      if m1 and not M.WILD_NO_PRE then out[#out + 1] = { t = "motion", mon = m1, motion = "idle", plusWildPre = true } end
+      out[#out + 1] = { t = "msg", id = "plus_wild", plusWild = true }
     elseif e.t == "msg" and (e.id == BA.TEXT.SENT1 or e.id == BA.TEXT.SENT2) then -- (a trainer's "sent out": none)
     elseif e.t == "appear" and e.side == 2 then -- (the foe is already out)
     else out[#out + 1] = e end
@@ -210,24 +217,27 @@ function M.wildIntro(b)
   b.next = function(self, ...)
     local r = oNext(self, ...)
     local e = self.cur
-    if e and e.plusWild and not e.cried then
-      e.cried = true
-      -- the camera on the wild POKeMON while the line shows: the shot the send-out's OUT sequence uses
-      -- (Cam37's ball pair, by reference), without the ball itself
-      if not M.WILD_NO_CAM then pcall(function()
-        local a = foe[1] and self.actors[foe[1]]
-        local D = require("src.colosseum.battle.BattleCam36").data(self.f)
-        local C36 = require("src.colosseum.battle.Cam36Battle")
-        if a and D and D.seqs and not C36.OFF then
-          local _, outSeq = require("src.colosseum.battle.Cam37Battle").ballSeqs(D, "monsterball")
-          C36.start(self, a, 2, outSeq, "idle")
-          M.wildStats.cams = (M.wildStats.cams or 0) + 1
-        end
-      end) end
+    if e and (e.plusWildPre or e.plusWild) and not self.plusCried then
+      self.plusCried = true
+      -- the camera on the wild POKeMON (round 10: the send-out's OUT shot without the ball - r15: that shot is
+      -- placed for the ball's landing spot and looked at the floor beside the POKeMON; now the game's battler shot,
+      -- PlusBattleFx15.wildCam), started after this update has put the actors on their places (b.update below)
+      if not M.WILD_NO_CAM then self.plusWildCam = foe[1] and self.actors[foe[1]] or nil end
       for _, m in ipairs(foe) do
         local ok, n = pcall(function() return require("src.colosseum.field.Evo31").cry(self.f, m.species) end)
         if ok and (n or 0) > 0 then M.wildStats.cries = M.wildStats.cries + 1 end
       end
+    end
+    return r
+  end
+  local oUpd = b.update
+  b.update = function(self, ...)
+    local r = oUpd(self, ...)
+    local a = self.plusWildCam
+    if a then
+      self.plusWildCam = nil
+      local ok, took = pcall(require("src.colosseum.plus.PlusBattleFx15").wildCam, self, a)
+      if ok and took then M.wildStats.cams = (M.wildStats.cams or 0) + 1 end
     end
     return r
   end
@@ -316,7 +326,7 @@ function M.start(f, spec, done, deps)
   -- round 11: + Shadow POKeMON (PlusShadow): the + rows in the battle tables, the trainer's Shadow ids
   local d19
   do local PS = require("src.colosseum.plus.PlusShadow"); if PS.install(f) then d19 = require("src.colosseum.battle.Battle19").data(f) end end
-  local pid, _, restore = M.inject(d, spec, { room = f.rec and (f.rec.plusBase or f.rec.archive), movesAt = movesAt, d19 = d19, store = deps.store })
+  local pid, _, restore = M.inject(d, spec, { room = f.rec and (f.rec.plusBase or f.rec.archive), movesAt = movesAt, d19 = d19, store = deps.store, content = deps.content })
   local B18 = require("src.colosseum.field.FieldBattle18")
   local ok, b, err = pcall(BA.new, f, pid, { party = party, onDone = function(result, battle)
     f.battle = nil
@@ -342,6 +352,7 @@ function M.start(f, spec, done, deps)
   else M.stats.trainers = M.stats.trainers + 1 end
   pcall(function() require("src.colosseum.plus.legends.LegendPhase").attach(b, spec, deps.content) end) -- legends: boss phase rules (hail / rain / sun)
   B18.hookField(f)
+  pcall(function() local X = require("src.colosseum.plus.PlusBattleFx15"); if X.transition(f, b, pid, X.transFor(spec, deps.content)) then X.outFade(b) end end) -- r15: the field -> battle transition (fx/Trans7) and the end's fade to black
   f.battle = b
   M.stats.started = M.stats.started + 1
   M.last = { ref = spec.ref, kind = spec.kind, battle = pid }
@@ -385,6 +396,7 @@ function M.finish(f, spec, result, battle, done, deps)
     result = "caught"
   end
   M.last = { ref = spec.ref, kind = spec.kind, result = result, turns = battle and battle.stats and battle.stats.turns, rematch = spec.rematch }
+  pcall(require("src.colosseum.plus.PlusBattleFx15").fadeBack, f, result) -- r15: the field back from black after fled / caught too
   if done then done(result) end
 end
 

@@ -2572,6 +2572,70 @@ through the round-5 refine (3 textures, 0 failed; no grain - its input is not de
 5. Speed is now bound by PNG encoding / disk; a faster encoder (or fewer map files) is the next step.
 6. Round 5 leftovers of round 4: a real phone run; the preview's blink images.
 
+## Texture round 6: Android black textures (2026-12-17)
+
+USER BUG: "ENHANCING TEXTURES on ANDROID turns EVERYTHING BLACK." Desktop works.
+
+**Cause.** Phones run LOVE highdpi (conf.lua: Android always does; iOS sets it), and a canvas made
+without `dpiscale` takes the screen's DPI scale (2 - 3.5 on a phone, 1 on a desktop window). The
+enhancer's own canvases named none - TexEnhance's pass canvases (pre-process, alpha, COMBINE), the
+network's two activation arrays + input tile + output, the 2x halving, the 8-bit readback canvas, the
+detail map. Each was DPI times bigger in pixels than in units; the shaders mix pixel coordinates
+(`love_PixelCoord`, `screen`) with sizes sent in units, and the readback returns the full pixel size.
+Every stored albedo came out DPI times too big with the real picture in its top-left 1 / DPI^2 and the
+rest (0, 0, 0, 1): ~97 % black. Reproduced on the desktop with the phone emulation below: at DPI 2.75
+a 128 px texture's albedo was 704 x 704 (planned 256), mean 1.8 / 255; the PC room, the summary's Espeon
+and the battle went black (`shots/tex6_old_*_enh.png`). TexEdge / TexEdge5 / the bake already used
+`dpiscale = 1` (as the rest of the port does), so only the albedo path broke.
+
+**Fix** (`src/colosseum/tex/TexCaps.lua`, new; anchored edits in the tex files only):
+* `dpiscale = 1` on every enhancer canvas (TexEnhance, TexEnhanceNet, TexEnhanceExternal).
+* A store entry whose albedo / maps are not the planned size (`w x scale`, maps `w x mapScale`) is never
+  loaded (`TexCaps.entryOk`; the decoded PNG's size is checked too) and a run / room preview makes it
+  again - stores the old code wrote on a phone heal themselves. The ENHANCE TEXTURES screen counts them
+  ("MADE WRONG BY AN OLDER VERSION").
+* SELF-TEST before every job / room preview (`TexCaps.selfTest`, cached per session and settings): a
+  32 x 32 invented texture through the very path the run uses (pre-process, network, TexEdge5, bake);
+  result size, mean colour (+-0.08), near-black share (< 2 %), maps' size and normal z are judged. On a
+  fail - and when the static check fails (GLSL 3 / GLES 3, array textures, rgba16f render targets,
+  rgba32f images, 4 draw buffers, texture size) - ENHANCED TEXTURES switches itself off, the settings
+  keep `unsupported = "<TexCaps.VERSION>|why"`, the originals stay, and OPTIONS / the screen / the
+  preview corner say "NOT AVAILABLE ON THIS DEVICE: why". START tests again; a newer TexCaps.VERSION
+  re-tests a device marked by an older one. 36 ms on the RTX 3060 (0.1 s in the GLES context).
+* GLES precision: LOVE's GLES pixel header is `precision mediump float` (fp16 on Mali / Adreno) with
+  lowp samplers. Every enhancer shader is built through `TexCaps.glsl3`: on GLES only, highp defaults
+  after the pragma, and `effect()` keeps LOVE's prototype precisions (mediump / lowp) but reads uv and
+  screen again in highp (`VaryingTexCoord.st`, `love_PixelCoord`). Desktop GL: the source is byte-for-
+  byte round 5's. The scene patch's cotangent frame uses `TEXHP` (highp on GLES, empty on desktop):
+  in fp16 its squared length (~1e-6) flushed to 0 and phones never showed the baked normal map.
+* GLES has no rgba32f render targets (NVIDIA's GLES context neither): TexEdge5's statistics canvas is
+  rgba16f there (`TexCaps.statsFormat`) - before, the whole texture-aware path failed on phones and
+  quietly fell back to the plain network.
+
+**Phone emulation** (scratch `tex6/fh/esshim.lua`, harness only): NVIDIA's GLES 3.2 context
+(`LOVE_GRAPHICS_USE_OPENGLES=1`), JIT off, getOS = Android, plus: canvases without dpiscale get DPI
+2.75 (SHIMDPI); texture lookups and the pixel coordinate rounded to fp16 (11-bit mantissa, range,
+flushed subnormals); a phone's format answers (no DXT / BC, no 32-bit float canvases, 4 draw buffers,
+4096 px); mode `nohalf` also drops rgba16f canvases. Arithmetic between lookups is not rounded (the
+shim is a lower bound of fp16 loss). Note: NVIDIA's GLES driver does compute some mediump maths in
+fp16 (a divide by 6e-8 gave inf in the shim's first version).
+
+**Results** (kit `tex6`): phone path before | after - PC room `tex6_old_field_enh.png` (black) |
+`tex6_new_field_enh.png`; summary `tex6_old_summary_enh.png` (black Espeon) | `tex6_new_summary_enh.png`;
+battle `tex6_old_battle_enh.png` | `tex6_new_battle_enh.png`; no-rgba16f device: original textures +
+"NOT AVAILABLE ON THIS DEVICE: NO 16-BIT FLOAT RENDER TARGETS" (`tex6_pv_nohalf_after.png`); an old
+black store loads as the originals and the preview remakes it (`tex6_s_heal_load.png`,
+`tex6_pv_heal_after.png`). Desktop GL: the room preview's 60 store PNGs are pixel-identical before /
+after; scene shots differ only at the run-to-run noise level. Tests: `tests/colosseum_tex6_test.lua`.
+
+## Texture round 7: what remains
+
+1. A real phone run (Mali, Adreno, PowerVR): the fp16 arithmetic the shim does not round, lowp
+   samplers on PowerVR, the self-test's one-frame hitch (estimated 0.5 - 2 s), driver shader compile
+   of the highp sources.
+2. iOS (Metal-backed GLES, Retina DPI): same fix by construction, never run.
+3. Round 6's list (banner worms at 4x, stepped arcs, faces, grain into the bake, encoder speed).
+
 ## Graphics round 11: the multi-texture TObj chain, ALPHAMAP NONE, HIGH's grade (2026-12-15)
 
 ### TEXTURE LAYERS (user bug: Spinda's eyes)

@@ -327,6 +327,7 @@ function M.draw(f, L)
       else drawEl(W, ui, x.e, 1, bgTex) end
     end
   end
+  if e.drawModel then pcall(e.drawModel) end -- story60: the player's / partner's character (front/Name60, element 3385)
   -- the member (RECONSTRUCTED: the summary picture's model in element 3386's box)
   local me = el(M.EL.MODEL)
   if me and e.m then

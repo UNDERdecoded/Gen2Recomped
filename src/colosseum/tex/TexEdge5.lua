@@ -211,7 +211,7 @@ local function shader(name)
   local s = shaders[name]
   if s == nil then
     local src = require("src.colosseum.tex.TexEdge5Shaders")[name]
-    if not src:find("#pragma language", 1, true) then src = "#pragma language glsl3\n" .. src end
+    src = require("src.colosseum.tex.TexCaps").glsl3(src) -- texture round 6: GLES = highp
     local ok, made = pcall(love.graphics.newShader, src)
     if not ok then E5.lastError = name .. ": " .. tostring(made); print("TexEdge5 shader " .. E5.lastError) end
     s = ok and made or false
@@ -371,7 +371,8 @@ function E5.refine(up, pre, p)
     -- works on the DENOISED source; step G puts the removed residual back exactly (per texel)
     local src = (p.grain and a.netIn) or pre
     src:setFilter("nearest", "nearest"); src:setWrap(p.wrapS or "clamp", p.wrapT or "clamp")
-    local stats = canvas(10, 1, p, false, "rgba32f")
+    -- texture round 6: GLES has no rgba32f render targets: rgba16f there (TexCaps.statsFormat)
+    local stats = canvas(10, 1, p, false, require("src.colosseum.tex.TexCaps").statsFormat())
     made[#made + 1] = stats
     love.graphics.push("all"); love.graphics.setCanvas(stats); love.graphics.clear(0, 0, 0, 0); love.graphics.pop()
     stat(stats, E5.STATS.prior, prior)

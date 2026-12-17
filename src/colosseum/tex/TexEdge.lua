@@ -271,7 +271,7 @@ local function shader(name)
   local s = shaders[name]
   if s == nil then
     local src = require("src.colosseum.tex.TexEdgeShaders")[name]
-    if not src:find("#pragma language", 1, true) then src = "#pragma language glsl3\n" .. src end
+    src = require("src.colosseum.tex.TexCaps").glsl3(src) -- texture round 6: GLES = highp
     local ok, made = pcall(love.graphics.newShader, src)
     if not ok then E.lastError = name .. ": " .. tostring(made); print("TexEdge shader " .. E.lastError) end
     s = ok and made or false

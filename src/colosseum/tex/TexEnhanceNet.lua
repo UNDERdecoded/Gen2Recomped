@@ -244,6 +244,9 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
 }
 ]]
 
+-- texture round 6: the sources, for the GLES source checks (tests/colosseum_tex6_test.lua)
+Net.SRC = { CONV = CONV, SHUFFLE = SHUFFLE, TOLAYER = TOLAYER, HALVE = HALVE }
+
 local gpu = nil
 
 -- the K output writes, one constant index each
@@ -256,9 +259,10 @@ end
 -- texture round 2: every pass is GLSL 3 (array textures, MRT, array
 -- constructors). Without the pragma LOVE compiles GLSL ES 1.00 on a GLES
 -- context (phones, LOVE_GRAPHICS_USE_OPENGLES) and the conv pass fails.
+-- texture round 6: TexCaps.glsl3 = the pragma + highp on GLES (the weight columns and texel
+-- addresses are index maths; LOVE's GLES pixel stage defaults to mediump = fp16 on phones)
 local function glsl3Shader(src)
-  if not src:find("#pragma language", 1, true) then src = "#pragma language glsl3\n" .. src end
-  return love.graphics.newShader(src)
+  return love.graphics.newShader(require("src.colosseum.tex.TexCaps").glsl3(src))
 end
 
 function Net.supported()
@@ -453,9 +457,10 @@ local function arrays(w, h)
     if n >= 3 then
       for k, v in pairs(gpu.arrays) do pcall(v[1].release, v[1]); pcall(v[2].release, v[2]); gpu.arrays[k] = nil end
     end
-    local o = { type = "array", format = "rgba16f" }
+    -- texture round 6: dpiscale = 1 on every canvas (a phone's highdpi window: TexCaps)
+    local o = { type = "array", format = "rgba16f", dpiscale = 1 }
     a = { love.graphics.newCanvas(w, h, Net.BLOCKS, o), love.graphics.newCanvas(w, h, Net.BLOCKS, o),
-          love.graphics.newCanvas(w, h, { format = "rgba16f" }) }
+          love.graphics.newCanvas(w, h, { format = "rgba16f", dpiscale = 1 }) }
     for i = 1, 3 do a[i]:setFilter("nearest", "nearest") end
     gpu.arrays[key] = a
   end
@@ -516,7 +521,7 @@ function Net.upscale4(src, w, h, opts)
   local G, why = Net.init()
   if not G then return nil, why end
   local g = love.graphics
-  local out = love.graphics.newCanvas(w * 4, h * 4, { format = "rgba16f" })
+  local out = love.graphics.newCanvas(w * 4, h * 4, { format = "rgba16f", dpiscale = 1 })
   local M = Net.MARGIN
   local okFilter = pcall(src.setFilter, src, "nearest", "nearest")
   local tile = opts.tile or Net.TILE
@@ -589,7 +594,7 @@ function Net.halve(canvas)
   if not G then return nil, why end
   local g = love.graphics
   local w, h = canvas:getDimensions()
-  local out = love.graphics.newCanvas(math.max(1, math.floor(w / 2)), math.max(1, math.floor(h / 2)), { format = "rgba16f" })
+  local out = love.graphics.newCanvas(math.max(1, math.floor(w / 2)), math.max(1, math.floor(h / 2)), { format = "rgba16f", dpiscale = 1 })
   canvas:setFilter("nearest", "nearest")
   g.push("all")
   g.reset()
@@ -619,7 +624,7 @@ end
 function Net.toImageData8(canvas)
   local g = love.graphics
   local w, h = canvas:getDimensions()
-  local c8 = love.graphics.newCanvas(w, h, { format = "rgba8" })
+  local c8 = love.graphics.newCanvas(w, h, { format = "rgba8", dpiscale = 1 })
   g.push("all")
   g.reset()
   g.setCanvas(c8)

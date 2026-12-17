@@ -152,6 +152,14 @@ local function vn(x, y, s) return require("src.colosseum.plus.road.RoadBiome").v
 -- a tileable value noise (128 x 128)
 local function noiseImage()
   if imgs.noise then return imgs.noise end
+  local im = love.graphics.newImage(require("src.colosseum.plus.road.TerrainTex").prewarmTake("noise") or M.noiseData()) -- road9: the prewarm thread's
+  im:setWrap("repeat", "repeat")
+  im:setFilter("linear", "linear")
+  imgs.noise = im
+  return im
+end
+-- road9: the noise's pixels (thread-safe)
+function M.noiseData()
   local N = 128
   local d = love.image.newImageData(N, N)
   local B = require("src.colosseum.plus.road.RoadBiome")
@@ -170,11 +178,7 @@ local function noiseImage()
     local v = tile(x, y, 32, 3) * 0.55 + tile(x, y, 16, 5) * 0.3 + tile(x, y, 8, 7) * 0.15
     return v, v, v, 1
   end)
-  local im = love.graphics.newImage(d)
-  im:setWrap("repeat", "repeat")
-  im:setFilter("linear", "linear")
-  imgs.noise = im
-  return im
+  return d
 end
 -- a soft round puff (smoke, glow)
 local function puffImage()
@@ -194,6 +198,14 @@ end
 M.DECAL_CELL = { crack = 0, tyre = 1, stones = 2, ripple = 3, leaves = 4, ash = 5, shells = 6 }
 local function decalAtlas()
   if imgs.decal then return imgs.decal end
+  local pre = require("src.colosseum.plus.road.TerrainTex").prewarmTake("decal") -- road9: built on the prewarm thread (this cost the first road frame 0.3-1.4 s)
+  local im = love.graphics.newImage(pre or M.decalData())
+  im:setFilter("linear", "linear")
+  imgs.decal = im
+  return im
+end
+-- road9: the atlas's pixels (thread-safe: no love.graphics) - decalAtlas / the prewarm thread
+function M.decalData()
   local CW = 128
   local d = love.image.newImageData(CW * 4, CW * 2)
   local B = require("src.colosseum.plus.road.RoadBiome")
@@ -267,10 +279,7 @@ local function decalAtlas()
     end
     return 0.95, 0.88, 0.8, a * 0.85
   end)
-  local im = love.graphics.newImage(d)
-  im:setFilter("linear", "linear")
-  imgs.decal = im
-  return im
+  return d
 end
 -- a fish silhouette (side view, facing +u), 64 x 32, two tints in the rows of a 64 x 64 atlas
 local function fishImage()

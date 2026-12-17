@@ -127,7 +127,7 @@ function I.install(co)
     local free = not self:top() and self:fieldFree(self:field())
     if down and not self[key] and free then
       if a == "triggerleft" and CW().isIn() then self:push(Screens().quick())
-      elseif a == "triggerright" then self:openLink("pad") end
+      end -- coordinator 2026-12-17 (user): RT only zooms (PadInput41.camera); LINK is the right-stick click
     end
     self[key] = down
   end

@@ -48,6 +48,7 @@ end
 -- height, normal, surface kind (the edge of the patch keeps the last chunk's border height)
 function TC:sample(x, z)
   self.queries = self.queries + 1
+  if self.stream and TC.FAST and not self:gridResident(x, z) then return self:fastSample(x, z) end -- road9: no grid built on the main thread for a point
   local ch = self:chunkAt(x, z)
   if not ch then
     -- outside the resident chunks: the nearest resident chunk (never fall through)
@@ -183,6 +184,64 @@ function TC:triggerList() return {} end
 function TC:nearestFloor(x, z)
   local y = self:sample(x, z)
   return { x, y, z }
+end
+
+-- ---- road9 (the DRIVE freeze: placing ~600 roadside pieces built 18 chunk grids, 1.3 s, on the main thread) --------------
+-- A point's height without its chunk's grid: Terrain.grid stores h = seg.height(node) and Terrain.sample interpolates the
+-- cell's four nodes, so four height calls (and the nearest node's kind by the grid's own rock rule) give the SAME
+-- answer bit for bit. Used while the chunk's grid is not resident; the worker's grids (RoadWorker) fill those in.
+TC.FAST = true
+TC.fastStats = { n = 0 }
+function TC:clampedChunk(x, z)
+  local s = self.stream.seg
+  local cx, cz = math.floor(x / Terrain.CHUNK), math.floor(z / Terrain.CHUNK)
+  cx = math.max(s.cx0, math.min(s.cx1, cx))
+  cz = math.max(s.cz0, math.min(s.cz1, cz))
+  return cx, cz
+end
+function TC:gridResident(x, z)
+  local cx, cz = self:clampedChunk(x, z)
+  return self.stream.grids[cx .. "," .. cz] ~= nil
+end
+-- the grid's kind at node (i, j) of the chunk at x0, z0 (Terrain.grid's rule: steep non-road land is rock)
+local function nodeKind(s, x0, z0, i, j)
+  local N, S, K = Terrain.N, Terrain.STEP, Terrain.KIND
+  local k = s.kindAt(x0 + i * S, z0 + j * S)
+  if k ~= K.road and k < K.water then
+    local function H(a, b) return s.height(x0 + a * S, z0 + b * S) end
+    local nx, ny, nz = H(i - 1, j) - H(i + 1, j), 2 * S, H(i, j - 1) - H(i, j + 1)
+    if ny / math.sqrt(nx * nx + ny * ny + nz * nz) < Terrain.ROCK_NY then k = K.rock end
+  end
+  return k
+end
+TC.nodeKind = nodeKind
+function TC:fastSample(x, z)
+  TC.fastStats.n = TC.fastStats.n + 1
+  local s = self.stream.seg
+  local seg = s
+  local N, S = Terrain.N, Terrain.STEP
+  local cx, cz = self:clampedChunk(x, z)
+  local x0, z0 = cx * Terrain.CHUNK, cz * Terrain.CHUNK
+  local fx, fz = (x - x0) / S, (z - z0) / S
+  local i, j = math.floor(fx), math.floor(fz)
+  if i < 0 then i = 0 elseif i > N - 2 then i = N - 2 end
+  if j < 0 then j = 0 elseif j > N - 2 then j = N - 2 end
+  local tx, tz = math.max(0, math.min(1, fx - i)), math.max(0, math.min(1, fz - j))
+  local hx0, hx1, hz0, hz1 = x0 + i * S, x0 + (i + 1) * S, z0 + j * S, z0 + (j + 1) * S
+  local a, b = s.height(hx0, hz0), s.height(hx1, hz0)
+  local c, d = s.height(hx0, hz1), s.height(hx1, hz1)
+  local y = (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz
+  local dx = ((b - a) * (1 - tz) + (d - c) * tz) / S
+  local dz = ((c - a) * (1 - tx) + (d - b) * tx) / S
+  local l = math.sqrt(dx * dx + 1 + dz * dz)
+  local idx = math.floor(fz + 0.5) * N + math.floor(fx + 0.5) -- (0-based; Terrain.sample's index, wrap and all)
+  local k = Terrain.KIND.sand
+  if idx >= 0 and idx < N * N then k = nodeKind(s, x0, z0, idx % N, math.floor(idx / N)) end
+  if seg.deckAt then
+    local dy = seg.deckAt(x, z)
+    if dy and dy >= y - 2 then self.deckHits = (self.deckHits or 0) + 1; return dy, 0, 1, 0, Terrain.KIND.road end
+  end
+  return y, -dx / l, 1 / l, -dz / l, k
 end
 
 return TC

@@ -112,8 +112,18 @@ function Scr:rebuild()
   local rows = {}
   local function add(r) rows[#rows + 1] = r end
   add({ section = "ENHANCED TEXTURES" })
-  add({ id = "enabled", label = "ENHANCED TEXTURES", value = onOff(s.enabled),
-    note = "Use the enhanced textures in game (the graphics preset LOW keeps the originals). Applies at the next room." })
+  -- texture round 6: a device the enhancer's self-test failed on says so (TexCaps); START tests again
+  local Caps = require("src.colosseum.tex.TexCaps")
+  local un = Caps.unsupportedNow(s.unsupported)
+  if un then
+    add({ info = true, label = "NOT AVAILABLE ON THIS DEVICE", value = un })
+  else
+    local okC, whyC = Caps.check()
+    if not okC then add({ info = true, label = "NOT AVAILABLE ON THIS DEVICE", value = tostring(whyC) }) end
+  end
+  add({ id = "enabled", label = "ENHANCED TEXTURES", value = un and "OFF (NOT AVAILABLE)" or onOff(s.enabled),
+    note = un and ("This device's test of the enhancer failed (" .. un .. "); the original textures are used. START tests again.")
+      or "Use the enhanced textures in game (the graphics preset LOW keeps the originals). Applies at the next room." })
   add({ id = "scale", label = "SCALE", value = s.scale .. "x", note = "2x: 4 times the pixels. 4x: 16 times (sides capped at 2048)." })
   local extOk = self.exe ~= nil
   add({ id = "quality", label = "QUALITY", value = ({ external = "EXTERNAL", auto = "AUTO" })[s.quality] or "BUILT-IN",
@@ -157,6 +167,9 @@ function Scr:rebuild()
   local cur = self.current
   add({ info = true, label = "ON DISK NOW", value = cur and ("%d TEXTURES AT %dx, %s (%s)"):format(cur.count or 0, cur.scale or 2,
     Store.mb(cur.bytes), tostring(cur.method):upper()) or "NONE" })
+  -- texture round 6: entries an older version made the wrong size (black on phones) are not used; START redoes them
+  local bad = cur and require("src.colosseum.tex.TexCaps").badEntries(cur) or 0
+  if bad > 0 then add({ info = true, label = "MADE WRONG BY AN OLDER VERSION", value = ("%d - NOT USED, START REDOES THEM"):format(bad) }) end
   add({ section = "EXTERNAL TOOL" })
   add({ id = "toolPath", label = "TOOL PATH", value = s.toolPath ~= "" and s.toolPath or (self.exe and "(THE DOWNLOADED COPY)" or "(ENTER TO TYPE)"),
     edit = true, note = "The realesrgan-ncnn-vulkan executable you installed yourself (its models/ folder next to it)." })

@@ -129,6 +129,7 @@ end
 
 -- place one piece (road units) -> actor | nil, why
 local function place(st, f, content, ref, x, z, fdeg, scale, collide)
+  do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; if RP and RP._entering then RP.yieldPoint() end end -- road9: a staged enter gives the frame back here
   local Pieces = require("src.colosseum.plus.assets.Pieces")
   local Actor = require("src.colosseum.field.FieldActor")
   local ok, m, why = pcall(Pieces.fieldModel, f, ref, scale or 1, content)

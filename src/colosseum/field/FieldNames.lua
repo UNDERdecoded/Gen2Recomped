@@ -51,6 +51,7 @@ function N.get(field)
   local ok, t = pcall(field.cache.loadLua, field.cache, N.PATH)
   local p, q = N.defaults(ok and t or nil)
   if p then names.player, names.partner, names.fromDisc = p, q, true end
+  pcall(function() local sv = require("src.colosseum.front.Name60").load(); if sv then names.player = sv.player or names.player; names.partner = sv.partner or names.partner; names.typed = true end end) -- story60: the names typed in the name entry (colosseum_names60.lua)
   field.names = names
   return names
 end

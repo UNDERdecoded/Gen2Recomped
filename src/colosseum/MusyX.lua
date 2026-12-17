@@ -352,10 +352,12 @@ function M.render(bank, tl, getPcm, outRate)
         return lastV
       end
       local g = (v.vol or 1) * M.GAIN
+      local VL = M.volumeLaw -- audio1: the game's squared volume table (ColoAmbience sets it), nil = round 14's linear
       local hasEnv = #env > 0
       local e = 1
+      local ge = VL and VL(v.vol or 1) * M.GAIN or g -- audio1
       for i = i0, i1 do
-        if hasEnv and (i - i0) % 64 == 0 then e = envAt((i - 1) / msToS) end
+        if hasEnv and (i - i0) % 64 == 0 then e = envAt((i - 1) / msToS); if VL then ge = VL((v.vol or 1) * e) * M.GAIN end end -- audio1: the law on volume x envelope
         local ip = floor(pos)
         if ip >= lend - 1 then
           if (r.ll or 0) > 0 then pos = pos - (lend - lstart); ip = floor(pos) else break end
@@ -363,7 +365,7 @@ function M.render(bank, tl, getPcm, outRate)
         local a = pcm[ip + 1] or 0
         local b = pcm[ip + 2] or a
         local x = a + (b - a) * (pos - ip)
-        mix[i] = mix[i] + x * g * e
+        mix[i] = mix[i] + x * (VL and ge or g * e) -- audio1: was x * g * e
         pos = pos + step
       end
     end

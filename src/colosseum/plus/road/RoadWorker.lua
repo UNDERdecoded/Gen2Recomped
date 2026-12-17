@@ -36,6 +36,7 @@ local ok, err = pcall(function()
   local def = assert(loadstring(defSrc))()
   local seg = Terrain.segment(def, RF.new(dir, ox, oz))
   res:push({ kind = "ready" })
+  local sent = {} -- road9: each chunk's grid goes back once (the main thread's collision uses it: no grid built there)
   while true do
     local job = req:demand()
     if job == "quit" then break end
@@ -43,9 +44,13 @@ local ok, err = pcall(function()
     cx, cz, step, gen = tonumber(cx), tonumber(cz), tonumber(step), tonumber(gen)
     if cx then
       local t0 = love.timer and love.timer.getTime() or os.clock()
-      local okB, bytes = pcall(function() return (Terrain.mesh(Terrain.grid(seg, cx, cz), step)) end)
+      local grid
+      local okB, bytes = pcall(function() grid = Terrain.grid(seg, cx, cz); return (Terrain.mesh(grid, step)) end)
       local ms = ((love.timer and love.timer.getTime() or os.clock()) - t0) * 1000
-      if okB then res:push({ kind = "mesh", cx = cx, cz = cz, step = step, gen = gen, bytes = bytes, ms = ms })
+      local gk = cx .. "," .. cz
+      local g -- road9: the grid as plain data (no seg)
+      if okB and grid and not sent[gk] then sent[gk] = true; g = { h = grid.h, kind = grid.kind, zone = grid.zone, under = grid.under } end
+      if okB then res:push({ kind = "mesh", cx = cx, cz = cz, step = step, gen = gen, bytes = bytes, ms = ms, grid = g })
       else res:push({ kind = "error", cx = cx, cz = cz, step = step, gen = gen, err = tostring(bytes) }) end
     end
   end

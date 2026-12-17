@@ -284,7 +284,7 @@ function R.enterSegment(session, f, def)
   local t0 = love.timer.getTime()
   -- round 6: where the enter's main-thread time goes (logged; the harness reads st.prof)
   local prof, tl = {}, t0
-  local function mark(name) local t = love.timer.getTime(); prof[#prof + 1] = ("%s %.0f"):format(name, (t - tl) * 1000); tl = t end
+  local function mark(name) local t = love.timer.getTime(); prof[#prof + 1] = ("%s %.0f"):format(name, (t - tl) * 1000); tl = t; R.yieldPoint(name); tl = love.timer.getTime() end -- road9: a staged enter may go on next frame here
   local RS = require("src.colosseum.plus.road.RoadStream")
   local Net = require("src.colosseum.plus.road.RoadNet")
   local Fx = require("src.colosseum.plus.road.RideFx")
@@ -296,6 +296,7 @@ function R.enterSegment(session, f, def)
     boostT = 3, chunks = stream.grids, meshes = {}, actors = {}, edge = false, grace = 0, isSegment = true,
     seg = seg, segDef = def.segment, stream = stream, pitch = 0, roll = 0, spotT = 0 }
   st.frame = frame
+  if R._entering and R._entering.f == f then R._entering.st = st end -- road9 (a staged enter cut short releases what it made)
   st.bounds = { seg.lx0 + 40, seg.lz0 + 60, seg.lx1 - 40, seg.lz1 - 60, frame = frame }
   st.coll = TColl.newStream(stream, st.bounds)
   st.coll.floorMin, st.coll.floorMax = { seg.x0, 0, seg.z0 }, { seg.x1, 0, seg.z1 }
@@ -352,6 +353,7 @@ function R.enterSegment(session, f, def)
   st.decor = {}
   local Decor = require("src.colosseum.plus.road.RoadDecor")
   do local okV, eV = pcall(require("src.colosseum.plus.road.RoadVista").build, st, f, session); if not okV then st.vistaErr = tostring(eV) end end -- ROAD round 2: the real destination rooms
+  R.yieldPoint("vista") -- road9
   local okD, pieceEnds = pcall(Decor.build, st, f, session)
   if not okD then st.decorErr = tostring(pieceEnds); pieceEnds = nil end
   for k in pairs(st.vista or {}) do pieceEnds = pieceEnds or {}; pieceEnds[k] = true end -- ROAD round 2: no box impostor where the real place stands
@@ -410,6 +412,7 @@ function R.enterSegment(session, f, def)
     end,
     parts = {},
   }
+  f.room._st = st -- road9 (R.abortEnter: this room's release frees the state's meshes)
   f.occ = nil
   f.coll = st.coll
   f.triggerList = {}
@@ -1030,6 +1033,7 @@ end
 
 -- the session's per-frame entry (PlusBoot): enter when a road room is up, leave when it is gone
 function R.tick(session, f, dt)
+  if not R._ttPre then R._ttPre = true; pcall(require("src.colosseum.plus.road.TerrainTex").prewarm); pcall(require("src.colosseum.plus.road.RoadLoad9").install) end -- road9: the terrain's detail maps built on a thread before any DRIVE; piece cuts kept / selected by island (road/RoadLoad9)
   -- round 5: the travel seam (DRIVE / FAST TRAVEL) and the visited places (road/RoadNet)
   if f then
     local Net = require("src.colosseum.plus.road.RoadNet")
@@ -1054,8 +1058,11 @@ function R.tick(session, f, dt)
   -- gate meshes with released images. A new TexCache is a new room load: leave and enter again.
   if st and f and st.texCache and f.texCache ~= st.texCache and f.rec == st.rec then R.stats.sameRoomReloads = (R.stats.sameRoomReloads or 0) + 1; R.exit(st); st = nil end
   if st and (f ~= st.f or not f or f.rec ~= st.rec) then R.exit(st); st = nil end
+  if R._entering and (R._entering.f ~= f or not f or f.rec ~= R._entering.rec or f.texCache ~= R._entering.tc) then R.abortEnter() end -- road9: the room changed mid-enter
   if not st and f and f.player and f.rec and f.rec.plusRoom and f.rec.plusRoom.road then
-    local ok, made = pcall(R.enter, session, f)
+    local ok, made
+    if R.STAGED and type(f.rec.plusRoom.segment) == "table" then ok, made = R.stagedEnter(session, f) else ok, made = pcall(R.enter, session, f) end -- road9: a road segment is entered over several frames
+    if ok == "wait" then return end -- road9: (the fade is held black meanwhile; a progress bar is drawn)
     if ok and made then made.texCache = f.texCache end -- ROAD round 2: the TexCache this state's meshes use
     if ok then st = made else
       R.lastError = tostring(made)
@@ -1064,6 +1071,138 @@ function R.tick(session, f, dt)
     end
   end
   if st then R.update(st, dt) end
+end
+
+-- ---- road9: THE STAGED ENTER (user bug 2026-12-17: "freezes and long waits going from OUTSKIRT STAND to PHENAC by
+-- choosing DRIVE"). A road segment used to be built in ONE frame (0.5-2.5 s frozen, JIT on / off). Now R.enter runs in a
+-- coroutine resumed once a frame for about R.STEP_BUDGET_MS: it yields at the enter's stage marks and inside the
+-- roadside pieces' placement (RoadDecor's place), the field's fade is held black meanwhile and R.drawLoading draws a
+-- progress bar over it. A room change while it builds abandons it (R.abortEnter releases what it made).
+R.STAGED = true
+R.STEP_BUDGET_MS = 45
+R._entering = nil
+R.STAGES = 10 -- (the progress bar: about this many marks + yields to a finished enter)
+
+-- called by the enter (and RoadDecor's place): give the frame back once the budget is spent. Safe anywhere: outside a
+-- staged enter, or where a yield cannot cross (a C call), it does nothing.
+function R.yieldPoint(stage)
+  local E = R._entering
+  if not E or not E.co or coroutine.running() ~= E.co then return false end
+  if stage then E.stage = stage; E.marks = (E.marks or 0) + 1 end
+  if (love.timer.getTime() - (E.t0 or 0)) * 1000 < R.STEP_BUDGET_MS then return false end
+  local ok = pcall(coroutine.yield)
+  if ok then E.yields = (E.yields or 0) + 1 end
+  return ok
+end
+
+local function holdFade(f)
+  local ev = f and f.events
+  if not ev then return end
+  if not ev.phase then ev.phase = "in" end
+  if ev.phase == "in" then ev.fade = 1 end
+end
+
+-- -> "wait" (going on next frame) | true, st (entered) | false, err
+function R.stagedEnter(session, f)
+  local E = R._entering
+  local now = love.timer.getTime()
+  if not E then
+    E = { f = f, rec = f.rec, tc = f.texCache, session = session, t00 = now, frames = 0, yields = 0, marks = 0, maxMs = 0, stage = "start" }
+    E.co = coroutine.create(function() return R.enter(session, f) end)
+    R._entering = E
+    R.stats.stagedEnters = (R.stats.stagedEnters or 0) + 1
+    R.installLoadingDraw(session)
+    holdFade(f)
+    return "wait" -- (the room's own load already spent this frame)
+  end
+  E.t0 = now
+  E.frames = E.frames + 1
+  local okR, res = coroutine.resume(E.co)
+  local ms = (love.timer.getTime() - now) * 1000
+  if ms > E.maxMs then E.maxMs = ms end
+  if not okR then R._entering = nil; R.lastStaged = { err = tostring(res) }; return false, res end
+  if coroutine.status(E.co) == "dead" then
+    R._entering = nil
+    R.lastStaged = { frames = E.frames, yields = E.yields, maxStepMs = E.maxMs, wallMs = (love.timer.getTime() - E.t00) * 1000 }
+    if type(res) == "table" then res.staged = R.lastStaged; res.loadT = 0 end
+    return true, res
+  end
+  holdFade(f)
+  return "wait"
+end
+
+-- a room change mid-enter: what the half-built state made is released (once the terrain room is the field's room,
+-- the next room load releases it through f.room as usual)
+function R.abortEnter()
+  local E = R._entering
+  R._entering = nil
+  if not E then return end
+  R.stats.stagedAborts = (R.stats.stagedAborts or 0) + 1
+  local st = E.st
+  if not st then return end
+  local f = E.f
+  if f and f.room and f.room.terrain and f.room._st == st then return end
+  pcall(function() st.stream:release() end)
+  pcall(require("src.colosseum.plus.road.RoadVista").release, st)
+  pcall(require("src.colosseum.plus.road.RoadBiomeFx").release, st)
+  pcall(require("src.colosseum.plus.road.RoadMerge").release, st)
+  pcall(require("src.colosseum.plus.road.RoadFalls").release, st)
+  for _, gm in ipairs(st.gates or {}) do pcall(gm.mesh.release, gm.mesh) end
+end
+
+-- the progress bar over the held black (the session's draw, wrapped once)
+function R.installLoadingDraw(session)
+  if type(session) ~= "table" or session._road9draw then return end
+  session._road9draw = true
+  local od = session.draw
+  if type(od) ~= "function" then return end
+  session.draw = function(self, ...)
+    local r = od(self, ...)
+    pcall(R.drawLoading, self)
+    return r
+  end
+end
+
+function R.loadingProgress()
+  local E = R._entering
+  if E then return math.min(0.85, ((E.marks or 0) + (E.yields or 0) * 0.5) / (R.STAGES + 4) * 0.85), E end
+  local st = R.state
+  if st and st.holdT and st.stream then
+    local want, have = 0, 0
+    local fcx, fcz = math.floor(st.x / Terrain.CHUNK), math.floor(st.z / Terrain.CHUNK)
+    for cz = fcz - 1, fcz + 1 do for cx = fcx - 1, fcx + 1 do
+      if st.stream:inside(cx, cz) then want = want + 1; if st.stream.meshes[cx .. "," .. cz] then have = have + 1 end end
+    end end
+    return 0.85 + 0.15 * (want > 0 and have / want or 1), nil
+  end
+  return nil
+end
+
+function R.drawLoading(session)
+  local p, E = R.loadingProgress()
+  if not p then return end
+  local f = E and E.f or (R.state and R.state.f)
+  local ev = f and f.events
+  if not (ev and ev.phase == "in" and (ev.fade or 0) > 0.6) then return end -- (only over the black)
+  local g = love.graphics
+  local w, h = g.getDimensions()
+  local u = math.max(1, math.min(w, h) / 720)
+  local bw, bh = math.floor(math.min(w * 0.5, 420 * u)), math.max(4, math.floor(6 * u))
+  local x, y = math.floor((w - bw) / 2), math.floor(h * 0.62)
+  g.push("all")
+  g.setColor(1, 1, 1, 0.18)
+  g.rectangle("fill", x, y, bw, bh, bh / 2, bh / 2)
+  g.setColor(1, 0.86, 0.45, 0.9)
+  g.rectangle("fill", x, y, math.max(bh, bw * p), bh, bh / 2, bh / 2)
+  local title = E and E.rec and E.rec.plusRoom and E.rec.plusRoom.segment and E.rec.plusRoom.segment.title
+  if not title and R.state and R.state.segDef then title = R.state.segDef.title end
+  if title and f.font then
+    local fnt = f:font(16 * u)
+    g.setFont(fnt)
+    g.setColor(1, 0.95, 0.85, 0.85)
+    g.printf(tostring(title):upper(), 0, y - fnt:getHeight() - 10 * u, w, "center")
+  end
+  g.pop()
 end
 
 return R

@@ -48,6 +48,7 @@ function S15.install(scripts, t)
       return 0
     end
     S15.lastAmbient = id
+    pcall(function() require("src.colosseum.ColoAmbience").noteAmbient(id, vol, f) end) -- audio1: the raw volume (0x7F mask) + the field for the duck
     if not Audio.isPlaying(id) then pcall(Audio.play, id, cache) end
     if vol then Audio.setVolume(id, math.min(127, vol) / 127) end
     return 0

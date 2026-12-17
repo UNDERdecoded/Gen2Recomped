@@ -863,4 +863,5 @@ function FE:quit()
 end
 
 pcall(function() require("src.colosseum.runmodes.ColoRun").installFront(FE) end) -- nuz: NEW GAME -> RUN MODES (Nuzlocke / randomizer)
+pcall(function() require("src.colosseum.front.Name60").installFront(FE) end) -- story60: NEW GAME's name entry (0x80029760(0, 0)) before the opening
 return FE

@@ -125,6 +125,7 @@ end
 
 -- round 6: the worker's finished chunks -> GPU meshes (at most n a frame)
 RS.UPLOADS_PER_FRAME = 2
+RS.WORKER_GRIDS = true -- road9
 function S:collect(n)
   local w = self.worker
   if not w then return 0 end
@@ -134,6 +135,11 @@ function S:collect(n)
   for _, m in ipairs(got) do
     local t0 = love.timer.getTime()
     local k = key(m.cx, m.cz)
+    if m.grid and not self.grids[k] and RS.WORKER_GRIDS then -- road9: the worker's grid (the collision no longer builds it here)
+      local g = m.grid
+      self.grids[k] = { cx = m.cx, cz = m.cz, x0 = m.cx * Terrain.CHUNK, z0 = m.cz * Terrain.CHUNK, h = g.h, kind = g.kind, zone = g.zone, seed = self.seg.seed, seg = self.seg, under = g.under or {} }
+      self.workerGrids = (self.workerGrids or 0) + 1
+    end
     local have = self.lod[k]
     if not have or have > m.step then
       local ok, mesh = pcall(CmdlMesh.fromBytes, m.bytes, TT.cache())

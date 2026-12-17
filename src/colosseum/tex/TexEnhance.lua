@@ -32,6 +32,7 @@
 -- missing the variant is left exactly as the graphics code made it.
 
 local Store = require("src.colosseum.tex.TexEnhanceStore")
+local function Caps() return require("src.colosseum.tex.TexCaps") end -- texture round 6
 
 local TE = {}
 
@@ -328,8 +329,7 @@ local function shader(name)
   local s = shaders[name]
   if s == nil then
     local S = require("src.colosseum.tex.TexEnhanceShaders")
-    local src = S[name]
-    if not src:find("#pragma language", 1, true) then src = "#pragma language glsl3\n" .. src end
+    local src = Caps().glsl3(S[name]) -- texture round 6: GLES = highp (TexCaps)
     local ok, made = pcall(love.graphics.newShader, src)
     if not ok then TE.lastError = name .. ": " .. tostring(made); print("TexEnhance shader " .. TE.lastError) end
     s = ok and made or false
@@ -340,7 +340,8 @@ end
 TE.shader = shader
 
 local function newCanvas(w, h, fmt, mips)
-  local c = love.graphics.newCanvas(w, h, { format = fmt or "rgba16f", mipmaps = mips and "manual" or "none" })
+  -- texture round 6: dpiscale = 1 - a phone's highdpi window gave every canvas its DPI scale (TexCaps)
+  local c = love.graphics.newCanvas(w, h, { format = fmt or "rgba16f", mipmaps = mips and "manual" or "none", dpiscale = 1 })
   c:setFilter("nearest", "nearest")
   return c
 end
@@ -742,7 +743,7 @@ end
 
 function TE.ensureDetail(backend)
   if backend:read(Store.DIR .. "detail.png") then return true end
-  local c = love.graphics.newCanvas(256, 256, { format = "rgba8" })
+  local c = love.graphics.newCanvas(256, 256, { format = "rgba8", dpiscale = 1 })
   local dummy = newCanvas(1, 1)
   pass(c, "DETAIL", dummy, { period = 256 })
   local s = c:newImageData():encode("png"):getString()
@@ -1008,7 +1009,8 @@ function Job:run()
   end
   local list = {}
   for hash, rec in pairs(o.index.textures or {}) do
-    if (not o.only or o.only[hash]) and not idx.entries[hash] then list[#list + 1] = hash end
+    -- texture round 6: an entry of the wrong size (the old phone bug) is made again
+    if (not o.only or o.only[hash]) and not Caps().entryOk(idx.entries[hash]) then list[#list + 1] = hash end
   end
   table.sort(list)
   if (settings.quality == "external" or settings.quality == "auto") and o.external then
@@ -1046,6 +1048,22 @@ function Job:run()
       self.preparing = false
       self.prepareSeconds = love.timer.getTime() - t0
     end
+  end
+  -- texture round 6: one invented texture through this very path first; a device whose result is
+  -- wrong (black, wrong size, broken maps) gets ENHANCED TEXTURES switched off, originals kept
+  if settings.quality ~= "external" and not o.skipSelfTest then
+    local C = Caps()
+    local okT, why, m = C.selfTest(settings, { tile = o.tile or budget.tile })
+    self.selfTest = { ok = okT, why = why, seconds = m and m.seconds }
+    if not okT then
+      why = C.markUnsupported(why)
+      self.unsupported = why
+      self.state, self.error = "error", "NOT AVAILABLE ON THIS DEVICE: " .. why .. ". THE ORIGINAL TEXTURES STAY."
+      self.log("tex job: self-test failed: " .. why)
+      enc:stop()
+      return
+    end
+    C.clearUnsupported()
   end
   if budget.yieldLayers then
     -- a light budget also yields between the network's layers. The CPU time
@@ -1296,6 +1314,7 @@ end
 function TE.wanted(tc)
   local s = Store.settings()
   if not s.enabled then return false end
+  if s.unsupported and Caps().unsupportedNow(s.unsupported) then return false end -- texture round 6
   if tc and tc.quality == "half" then return false end
   local ok, GS = pcall(require, "src.colosseum.GfxSettings")
   if ok and GS and GS.doc then
@@ -1310,11 +1329,12 @@ function TE.loadEnhanced(tc, hash)
   local b = TE.backendFor(tc.cache)
   local idx = b:index()
   local e = idx and idx.entries[hash]
-  if not e then return nil end
+  if not e or not Caps().entryOk(e) then return nil end -- texture round 6: never a wrong-size (black) store entry
   local s = b:read(Store.files(hash).a)
   if not s then return nil end
   local ok, id = pcall(love.image.newImageData, love.filesystem.newFileData(s, hash .. ".png"))
   if not ok then return nil end
+  if e.ow and (id:getWidth() ~= e.ow or id:getHeight() ~= e.oh) then id:release(); return nil end
   local img = love.graphics.newImage(id, { mipmaps = true })
   id:release()
   if e.maps or e.mat then TE.maps[img] = { backend = b, hash = hash, entry = e } end
@@ -1445,10 +1465,12 @@ end
 
 -- the enhanced image for a stored entry (for the swap), or nil
 function TE.imageFor(backend, hash, entry)
+  if not Caps().entryOk(entry) then return nil end -- texture round 6
   local s = backend:read(Store.files(hash).a)
   if not s then return nil end
   local ok, id = pcall(love.image.newImageData, love.filesystem.newFileData(s, hash .. ".png"))
   if not ok then return nil end
+  if entry.ow and (id:getWidth() ~= entry.ow or id:getHeight() ~= entry.oh) then id:release(); return nil end
   local img = love.graphics.newImage(id, { mipmaps = true })
   id:release()
   img:setFilter("linear", "linear")
@@ -1513,6 +1535,7 @@ function TE.tick()
   if st == "done" or st == "cancelled" or st == "error" then
     pv.seconds = love.timer.getTime() - pv.startedAt
     pv.skipped, pv.failed, pv.error = pv.job.skipped, pv.job.failed, pv.job.error
+    pv.unsupported = pv.job.unsupported -- texture round 6
     pv.job = nil
   end
 end
@@ -1526,6 +1549,7 @@ function TE.previewText()
     if j.preparing then return "PREPARING THE NETWORK..." end
     return (j.state == "scan" and "READING MATERIALS %d / %d" or "ENHANCING %d / %d"):format(j.done, j.total)
   end
+  if pv.unsupported then return "NOT AVAILABLE ON THIS DEVICE: " .. pv.unsupported end -- texture round 6
   return ("%s: %d SHOWN (%d KEPT) IN %.0f S"):format(tostring(pv.state):upper(), pv.swapped, pv.skipped or 0, pv.seconds or 0)
 end
 
@@ -1666,6 +1690,7 @@ function TE.rowValue(r)
   if r and r.texId == "preview" then return "<  " .. (TE.previewText() or "START") .. "  >" end
   local s = Store.settings()
   local v = s.enabled and "ON" or "OFF"
+  if s.unsupported and Caps().unsupportedNow(s.unsupported) then return "<  OFF (NOT AVAILABLE ON THIS DEVICE)  >" end -- texture round 6
   local idx
   for _, b in pairs(backends) do
     local okI, i = pcall(b.index, b)

@@ -212,7 +212,7 @@ local shader
 local function getShader()
   if shader == nil then
     local src = M.SRC
-    if not src:find("#pragma language", 1, true) then src = "#pragma language glsl3\n" .. src end
+    src = require("src.colosseum.tex.TexCaps").glsl3(src) -- texture round 6: GLES = highp
     local ok, made = pcall(love.graphics.newShader, src)
     if not ok then M.lastError = tostring(made); print("TexMatId shader " .. M.lastError) end
     shader = ok and made or false

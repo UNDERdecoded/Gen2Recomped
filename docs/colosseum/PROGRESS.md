@@ -3936,6 +3936,38 @@ Tests: `colosseum_round52_test` 17 checks; colosseum suite 138 / 141 (plus11 = C
       notes". Not changed.
 - Tests: `tests/colosseum_fx11_test.lua` (33 checks); colosseum suite 144 / 144.
 
+## Audio round 1 (2026-12-17) - the looping background sounds at the game's level (user bug: "sounds overwhelmed by looping background effects")
+
+Cause (measured in the real app, scratch kit audio1): a looping effect (native 105's room loops; RoadFalls' water) was mixed
+by round 14's MusyX.render with a LINEAR volume (one-shots go through the synth's squared table) and played at
+ColosseumAudio.VOLUME 0.8 with render gain 0.9 - about 1.6x the music's scale (MASTER 0.75 x synth gain 0.6) - and native
+105's volume lost its 0x7F mask (227 played as 127). Before: Phenac's fountain -17.8 dBFS over its music -33.4 (+15.6 dB),
+Mt. Battle's lava -8.8 over -25.7 (+17 dB), Agate's wind -19.4 over -29.1, Pyrite's windmill -17.1 over -26.9, Phenac
+stadium -14.6 (music silent), Agate shrine -24.7 over -33.3.
+
+The game's rules (start.dol, read): an effect starts with its runtime record's volume byte as the velocity and CC 7
+(0x8016758C -> sndFXStartEx 0x8014D7FC / sndFXCtrl 0x8014D75C; the table velocity only for 0xFF, never passed); the
+records start at 127 (0x80167AF0); the sound start (0x80166E88) puts every effect record and the effects' fader at 100,
+music at 127; native 105 writes its volume AND 0x7F into the record (0x80167408). Every effect macro selects CC 7 (op 0x40),
+the faders multiply into the voice volume (0x8014B948), then the squared table. So against the music: a plain effect
+0.238 (-12.5 dB), a 105 loop at 127 0.620 (-4.2 dB), at V ((V/127)^2 x 100/127)^2. RECONSTRUCTED: faders before the table.
+
+Now (`src/colosseum/ColoAmbience.lua`, the ambience bus): loops (and anything native 105 starts) play at
+musicScale x gameLevel(V) x AMBIENCE x duck; round 14's mixer through the squared law (MusyX.render "-- audio1" block);
+105's raw volume noted (FieldSound15 "-- audio1" line). After: Phenac fountain -35.8 under music -33.4, lava -27.3 vs -25.7,
+Agate -34.8 vs -29.1, windmill -28.4 vs -26.9, stadium -30.1, shrine -39.0 vs -33.3 (= the game's ratios).
+COLOSSEUM+ (original defaults): at most 3 loops (loudest = nearest first), ducking x0.6 under dialogue / menus and x0.3 in
+battles (ramped), the storms' wind song (an atmos-bank song requested as music) x0.5, the storms' gust (1136, outside
+battles) on the bus; RoadFalls' distance law kept (200 u: -19.3 -> -33.5 dBFS; music -24). OPTIONS > SOUND > AMBIENCE
+(default 100% = the game's mix).
+
+Not changed (findings): plain one-shots stay at the port's level (by the game's rule they would sit ~12 dB lower against
+the music: lower SOUND EFFECTS if wanted); native 105 with an atmos SONG row (Outskirt Stand / Snagem / Mt. Battle /
+Realgam wind, the Under's me_undertime) is still not played (a second sequence; one song at a time); native 109's music
+volume stays linear (the game's seq volume likely goes through the squared table too - not traced).
+
+Tests: `colosseum_audio1_test` (49 checks).
+
 ## Move FX round 12 (2026-12-17) - the POKeMON models' own particles (user bug: MOLTRES's head flames)
 
 - [x] **The models' particle banks + tracks** (`battle/fx/Ptcl12Import.lua`, cache piece - needs a cacheVersion bump;

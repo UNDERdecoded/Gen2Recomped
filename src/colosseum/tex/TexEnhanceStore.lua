@@ -104,6 +104,8 @@ function Store.sanitize(t)
   if type(t.toolPath) == "string" and #t.toolPath < 1024 then d.toolPath = t.toolPath end
   if t.location == "cache" or t.location == "folder" then d.location = t.location end
   if type(t.folder) == "string" and #t.folder < 1024 then d.folder = t.folder end
+  -- texture round 6: "<TexCaps.VERSION>|why" when this device failed the enhancer's self-test
+  if type(t.unsupported) == "string" and #t.unsupported < 200 then d.unsupported = t.unsupported end
   return d
 end
 
