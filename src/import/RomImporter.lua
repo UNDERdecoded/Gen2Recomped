@@ -3800,6 +3800,10 @@ function RomImporter:focus(f)
     if type(picked)=='string' and self.failedRoms and not self.interruptedImport then self.failedRoms[picked]=nil end
   end
   if not (f and self.android and self.workState ~= "working") then return end
+  -- a GameCube disc picked for Colosseum lands as picked_rom.gb too: route it to
+  -- the disc importer before any cartridge scan reads the whole file
+  local okDisc, tookDisc = pcall(function() return require("src.colosseum.ColosseumLauncher").consumePickedDisc(self) end)
+  if okDisc and tookDisc then return end
   -- SAF create-document finished: GameActivity wrote export_done.flag.
   if love.filesystem.getInfo("export_done.flag", "file") then
     love.filesystem.remove("export_done.flag")

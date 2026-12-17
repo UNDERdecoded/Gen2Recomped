@@ -218,6 +218,41 @@ local function realPath(rel)
   return rel
 end
 
+-- ANDROID PICKER (user report 2026-12-17: "Import disc doesn't open the file
+-- picker like my other games do"). The native bridge (love.system.pickFile,
+-- System.cpp) copies ANY pick to the fixed basename picked_rom.gb, so a disc
+-- image arrives under that name; it is recognised by its content (L.isDisc),
+-- never read whole like a cartridge.
+L.PICKED = "picked_rom.gb"
+
+-- RomImporter:focus hook: a picked disc waiting under picked_rom.gb -> start
+-- it here and answer true; anything else -> false (the cartridge path runs).
+function L.consumePickedDisc(importer)
+  if not (love and love.filesystem and love.filesystem.getInfo(L.PICKED, "file")) then return false end
+  if importer.failedRoms and importer.failedRoms[L.PICKED] then return false end
+  local p = realPath(L.PICKED)
+  if not L.isDisc(p) then return false end
+  importer.pickPending = nil
+  importer.chooseVersion = L.VERSION
+  return L.tryStartPath(importer, p, L.PICKED)
+end
+
+local function openAndroidPicker(importer)
+  local fn = love.system and love.system.pickFile
+  if type(fn) ~= "function" then return false end
+  -- the same release the cartridge pickers do (RomImporter releaseForPicker)
+  pcall(function()
+    local B = package.loaded["src.import.LauncherBackdrop"]
+    if B and B.holdForPicker then B.holdForPicker() end
+  end)
+  collectgarbage("collect")
+  local ok, opened = pcall(fn)
+  if not (ok and opened) then return false end
+  importer.pickPending = true
+  importer.pickTimer = 0
+  return true
+end
+
 -- RomImporter:choose hook for the Colosseum tab. Returns true (handled).
 function L.choose(importer)
   local os_ = love.system.getOS()
@@ -240,6 +275,9 @@ function L.choose(importer)
     end
   end
   if desktop then return true end -- the dialog was cancelled
+  -- Android: a disc picked earlier and still waiting, else open the picker
+  if L.consumePickedDisc(importer) then return true end
+  if os_ == "Android" and not importer.forceInbox and openAndroidPicker(importer) then return true end
   local saveDir = love.filesystem.getSaveDirectory()
   pcall(function() importer:ensureImportsDir() end)
   importer.notice = {
