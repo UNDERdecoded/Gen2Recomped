@@ -501,6 +501,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
     key = key .. "|c" .. tostring(cull or 0) .. "|p" .. pe
     if mobj then key = key .. "|x" .. tostring(math.floor(dat:u32(mobj + 4) / 2 ^ 29) % 4) end -- models r3: XLU / no-z-update parts never share an opaque material (S1_out's train window)
     if mobj then key = key .. require("src.colosseum.models.TevImport").key(dat, mobj) end -- models r4: MObjs whose active TObj TEV differs never share a material (.ctev)
+    if mobj then key = key .. require("src.colosseum.models.ZMode14").key(dat, mobj) end -- models r14: MObjs whose z mode / alpha test differ never share a material
     if curTag then key = key .. "|g" .. tostring(curTag) end -- models
     if gxl then key = key .. gxl.key end -- gfx: MObjs whose extra layers differ never share a material
     local m = meshByKey[key]
@@ -508,6 +509,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
       m = { texture = tex, env = env, diffuse = diffuse, verts = {}, count = 0, renderMode = mobj and dat:u32(mobj + 4) or 0,
         skin = skel and {} or nil, cull = cull or 0, pe = pe }
       m.tag = curTag -- models
+      m.zFlags = mobj and require("src.colosseum.models.ZMode14").encode(dat, mobj) or nil -- models r14: the game's z mode + alpha test (material flags addend, bits 14+)
       if gxl then m.layers, m.uvx = gxl.list, {} end -- gfx: extra layers + their per-vertex UVs (GfxLayersImport)
       m.translucent = diffuse[4] < 250 or (mobj and (dat:u32(mobj + 4) / 2 ^ 30) % 2 >= 1) or false
       meshByKey[key] = m

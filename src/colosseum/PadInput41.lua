@@ -49,6 +49,7 @@ function M.hatButtons(dir) return HAT[dir] or {} end
 -- ---- the host's adapter: raw events -> gamepad events; sticks -> D-pad ------------------------------
 -- host: an object with gamepadpressed(j, b) / gamepadreleased(j, b)
 function M.new(host)
+  pcall(function() require("src.colosseum.ColoInput9").install(host) end) -- road9: the input mode (touch controls hide on a pad / key, back on a touch)
   return setmetatable({ host = host, hats = {}, dirs = {} }, { __index = M })
 end
 
@@ -167,8 +168,10 @@ function M.camera(sticks)
   if not list then ok, list = pcall(love.joystick.getJoysticks) end
   local yaw, pitch, zoom = 0, 0, 0
   if not ok then return 0, 0, 0 end
+  local owned = M.triggersOwned and M.triggersOwned() -- road9: the triggers are the bike's throttle / brake while riding (RideInput9)
   for _, j in ipairs(list) do
-    if isPad(j) then
+    if isPad(j) and owned then -- road9
+    elseif isPad(j) then
       local lt, rt = j:getGamepadAxis("triggerleft"), j:getGamepadAxis("triggerright")
       if lt > 0.2 then zoom = zoom + lt end
       if rt > 0.2 then zoom = zoom - rt end

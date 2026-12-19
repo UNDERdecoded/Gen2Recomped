@@ -69,6 +69,11 @@ function Gfx.eff()
   if not effCache then
     effCache = GS.eff()
     for k, v in pairs(Gfx.override or {}) do effCache[k] = v end
+    pcall(function() -- tex r7: limited to what this GPU / driver has (GfxCaps7: shadow size, MSAA, render size, NEXT-GEN, depth write)
+      local C7 = require("src.colosseum.render.gfx.GfxCaps7")
+      local out, ch = C7.clamp(effCache, C7.probe(), love.graphics.getDimensions())
+      if #ch > 0 then effCache = out; Gfx.capped = table.concat(ch, ",") end
+    end)
   end
   return effCache
 end
@@ -194,7 +199,7 @@ function Gfx.variantOpts(mrt, st)
     -- round 5: the material AO target (AO MIX = MIN: combined with SSAO in the composite)
     aux = (mrt and st and st.aux) and true or false,
     -- round 6: parallax depth written to the depth buffer (gl_FragDepth)
-    pomz = (mrt and st and st.surf and st.surf.pomz) and true or false }
+    pomz = (mrt and st and st.surf and st.surf.pomz and require("src.colosseum.render.gfx.GfxCaps7").probe().fragDepth ~= false) and true or false } -- tex r7: no gl_FragDepth on GLSL ES 1 (GfxCaps7)
 end
 function Gfx.variant(bucket, mrt, st)
   local o = Gfx.variantOpts(mrt, st)

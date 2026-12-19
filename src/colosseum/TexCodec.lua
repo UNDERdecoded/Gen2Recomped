@@ -201,7 +201,7 @@ function T.decodeDxt1(data, w, h, off)
         pal[13], pal[14], pal[15], pal[16] = floor((r0 + 2 * r1) / 3), floor((g0 + 2 * g1) / 3), floor((b0 + 2 * b1) / 3), 255
       else
         pal[9], pal[10], pal[11], pal[12] = floor((r0 + r1) / 2), floor((g0 + g1) / 2), floor((b0 + b1) / 2), 255
-        pal[13], pal[14], pal[15], pal[16] = 0, 0, 0, 0
+        if T.CMPR_CLEAR_BLACK then pal[13], pal[14], pal[15] = 0, 0, 0 else pal[13], pal[14], pal[15] = pal[9], pal[10], pal[11] end; pal[16] = 0 -- models r14: GX CMPR's transparent texel keeps the two colours' average with alpha 0 (as Dolphin decodes it, unlike DXT1's transparent black): black gave dark fringes on cut-out edges (palm fronds). T.CMPR_CLEAR_BLACK = true: the old black
       end
       for y = 0, 3 do
         local py = by * 4 + y

@@ -7898,7 +7898,7 @@ function RomImporter:mousepressed(x, y, button)
     return
   end
   if inside(self.touchControlsRect, x, y) then
-    if self.onEditTouchControls then self.onEditTouchControls() end
+    if self.onEditTouchControls then self.onEditTouchControls(self.panelVersion) end -- front r13: the card's game (Colosseum has its own layout)
     return
   end
   if inside(self.translateGameRect, x, y) then
@@ -12647,5 +12647,6 @@ require("src.import.AndroidStorage").install(RomImporter)
 require("src.import.LauncherRestore").install(RomImporter)
 -- the controller in the sidebar launcher: B = back, START = play / GAMES (src/import/LauncherPad.lua)
 require("src.import.LauncherPad").install(RomImporter)
+pcall(function() require("src.ui.colosseum.plus.PlusPage").install(RomImporter) end) -- launcher1: GameCube > Pokemon ROM hacks > COLOSSEUM+ (src/ui/colosseum/plus/PlusPage.lua)
 
 return RomImporter

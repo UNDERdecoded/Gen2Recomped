@@ -18,7 +18,8 @@
 local A = {}
 
 A.SYSTEMS = { gb = "Nintendo_-_Game_Boy", gbc = "Nintendo_-_Game_Boy_Color",
-              gba = "Nintendo_-_Game_Boy_Advance", nds = "Nintendo_-_Nintendo_DS" }
+              gba = "Nintendo_-_Game_Boy_Advance", nds = "Nintendo_-_Nintendo_DS",
+              gc = "Nintendo_-_GameCube" } -- launcher1: Pokemon Colosseum's disc (console "gc") had no system, so no box art
 
 A.TITLES = {
   red = { "Pokemon - Red Version (USA, Europe) (SGB Enhanced)" },
@@ -38,6 +39,8 @@ A.TITLES = {
   alttp = { "Legend of Zelda, The - A Link to the Past & Four Swords (USA)",
             "Legend of Zelda, The - A Link to the Past & Four Swords (USA, Australia)" },
   minishcap = { "Legend of Zelda, The - The Minish Cap (USA)" },
+  -- launcher1: the Redump title of GC6E01 (the disc's own file name is tried first, as for cartridges)
+  colosseum = { "Pokemon Colosseum (USA)", system = "gc" },
 }
 
 A.WIKI = {
@@ -49,6 +52,7 @@ A.WIKI = {
   white = "Pokémon_Black_and_White",
   alttp = "The_Legend_of_Zelda:_A_Link_to_the_Past_and_Four_Swords",
   minishcap = "The_Legend_of_Zelda:_The_Minish_Cap",
+  colosseum = "Pokémon_Colosseum", -- launcher1
 }
 
 local function urlencode(s)

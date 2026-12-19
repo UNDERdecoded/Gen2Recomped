@@ -70,7 +70,8 @@ function M.rows(m)
     out[#out + 1] = { id = "back", label = "BACK" }
   elseif m.state == "start" then
     out[#out + 1] = { id = "start_normal", label = "THE OPENING", detail = "the game's own opening, as a new game" }
-    out[#out + 1] = { id = "start_phenac", label = "DEV: START AT PHENAC", detail = "test start (developers): Phenac City, story at the arrival" }
+    if Mode().editorEnabled() then out[#out + 1] = { id = "start_phenac", label = "DEV: START AT PHENAC", detail = "test start (developers): Phenac City, story at the arrival" } end -- plus17: (the dev start only with the editor's gate)
+    out[#out + 1] = { id = "start_prologue", label = "PROLOGUE: LAST JOB", detail = "play Wes's last days in Team Snagem first, then the game's own opening" } -- plus17
     out[#out + 1] = { id = "back", label = "BACK" }
   elseif m.state == "confirm" then
     out[#out + 1] = { id = "yes", label = "YES, START OVER", detail = ("slot %d's COLOSSEUM+ progress is erased"):format(m.slot) }
@@ -106,6 +107,7 @@ function M.choose(imp, row)
   if row.id == "continue" then return M.launch(imp, m.slot, false) end
   -- round 2: NEW GAME's start choice (the dev start only with the editor's gate)
   local function newGame()
+    m.state, m.sel = "start", 1; do return end -- plus17: always the start choice (THE OPENING / PROLOGUE: LAST JOB; the dev start only with the editor's gate)
     if Mode().editorEnabled() then m.state, m.sel = "start", 1; return end
     return M.launch(imp, m.slot, true, "normal")
   end
@@ -116,6 +118,7 @@ function M.choose(imp, row)
   if row.id == "yes" then return newGame() end
   if row.id == "start_normal" then return M.launch(imp, m.slot, true, "normal") end
   if row.id == "start_phenac" then return M.launch(imp, m.slot, true, "phenac") end
+  if row.id == "start_prologue" then return M.launch(imp, m.slot, true, "prologue") end -- plus17
 end
 
 function M.move(imp, d)

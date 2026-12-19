@@ -40,6 +40,7 @@ return {
       { 120, -70, 240, -60, 5 },                          -- (the tower's footing, east)
     },
     polish = {
+      edge = { h = 5, s = "floor", cap = "plate", face = "wall", drop = 14, clear = { 0 }, posts = { every = 48, w = 3, h = 16, s = "plate", cap = false }, apron = { s = "ballast", tint = { 150, 140, 132 }, hold = 0.5 } }, -- polish8 (sweep: the 70 u south wall across the lower frame zoomed out): a concrete curb with fence posts, the yard's ballast beyond (polish/PolishEdge)
       faces = { inset = 5, peaks = 24, tint = { 150, 120, 112 }, minH = 10 }, scree = { n = 4, r = 8, h = 6 },
       surfaces = { ballast = DUST, stain = CONCRETE },
       trails = {
@@ -49,9 +50,8 @@ return {
         { pts = { { -240, -214 }, { 240, -214 } }, w = 30, s = "ballast", tint = { 110, 92, 84 } },
       },
       patches = {
-        { x = -40, z = 170, r = 26, s = "stain", tint = { 96, 90, 86 } }, { x = 90, z = 80, r = 20, s = "stain", tint = { 92, 86, 82 } },
-        { x = -150, z = 0, r = 24, s = "stain", tint = { 96, 90, 86 } }, { x = 170, z = -10, r = 22, s = "stain", tint = { 92, 86, 82 } },
-        { x = 40, z = -180, r = 40, s = "stain", tint = { 70, 54, 48 } }, { x = -120, z = -150, r = 26, s = "stain", tint = { 90, 80, 76 } },
+        -- polish5: the oil-stain patches removed
+        -- (all removed: under the night light even pale stains read as black holes; the ballast trails and the rails carry the yard)
       },
     },
     clear = { 0.03, 0.035, 0.07 },
@@ -61,6 +61,85 @@ return {
               { 150, 60, -20, 0.95, 0.85, 0.6 }, { 40, 20, -190, 1.0, 0.42, 0.18, k = { 1, 0.006, 0.0002 } }, { -150, 40, -150, 0.9, 0.7, 0.45 } } },
   },
   look = {
+    decals = { -- l11gen: ground wear (legends/LegendLife)
+      { -132, -189, 10, 10, 188, kind = "blot", c = { 44, 36, 30 }, a = 0.68 },
+      { 201, 42, 18, 14, 346, kind = "blot", c = { 44, 36, 30 }, a = 0.51 },
+      { 190, 153, 21, 14, 212, kind = "blot", c = { 44, 36, 30 }, a = 0.48 },
+      { -142, 269, 24, 15, 287, kind = "blot", c = { 44, 36, 30 }, a = 0.66 },
+      { -22, -66, 22, 14, 284, kind = "blot", c = { 44, 36, 30 }, a = 0.62 },
+      { 18, -214, 9, 6, 33, kind = "pebbles", c = { 44, 36, 30 }, a = 0.46 },
+      { 172, -228, 15, 10, 115, kind = "pebbles", c = { 44, 36, 30 }, a = 0.57 },
+      { -3, -38, 11, 7, 283, kind = "pebbles", c = { 44, 36, 30 }, a = 0.69 },
+      { -163, 297, 15, 9, 7, kind = "pebbles", c = { 44, 36, 30 }, a = 0.48 },
+      { -2, -210, 13, 9, 125, kind = "pebbles", c = { 44, 36, 30 }, a = 0.48 },
+      { 8, -98, 25, 21, 20, kind = "blot", c = { 44, 36, 30 }, a = 0.69 },
+      { -21, -1, 15, 15, 4, kind = "pebbles", c = { 44, 36, 30 }, a = 0.59 },
+      { -189, 33, 27, 22, 87, kind = "blot", c = { 44, 36, 30 }, a = 0.70 },
+      { 67, 276, 12, 8, 142, kind = "pebbles", c = { 44, 36, 30 }, a = 0.57 },
+      { -103, 12, 16, 14, 256, kind = "cracks", c = { 44, 36, 30 }, a = 0.29 },
+      { 123, 22, 25, 16, 37, kind = "blot", c = { 44, 36, 30 }, a = 0.58 },
+      { -53, -195, 23, 15, 225, kind = "blot", c = { 44, 36, 30 }, a = 0.67 },
+      { -152, -263, 13, 10, 107, kind = "blot", c = { 44, 36, 30 }, a = 0.51 },
+      { 27, -197, 12, 8, 39, kind = "pebbles", c = { 44, 36, 30 }, a = 0.45 },
+      { -159, 225, 13, 8, 141, kind = "pebbles", c = { 44, 36, 30 }, a = 0.53 },
+      { -56, -174, 13, 9, 106, kind = "pebbles", c = { 44, 36, 30 }, a = 0.60 },
+      { -131, 198, 27, 22, 91, kind = "blot", c = { 44, 36, 30 }, a = 0.59 },
+      { 18, -3, 27, 26, 53, kind = "blot", c = { 44, 36, 30 }, a = 0.49 },
+      { 27, 144, 25, 19, 250, kind = "cracks", c = { 44, 36, 30 }, a = 0.23 },
+      { 219, -240, 18, 15, 48, kind = "blot", c = { 44, 36, 30 }, a = 0.56 },
+      { -187, 8, 14, 8, 1, kind = "pebbles", c = { 44, 36, 30 }, a = 0.50 },
+      { -50, -241, 10, 6, 64, kind = "blot", c = { 44, 36, 30 }, a = 0.65 },
+      { 110, 149, 11, 10, 34, kind = "pebbles", c = { 44, 36, 30 }, a = 0.54 },
+      { 193, 88, 11, 8, 206, kind = "cracks", c = { 44, 36, 30 }, a = 0.21 },
+      { 199, -222, 12, 7, 229, kind = "pebbles", c = { 44, 36, 30 }, a = 0.66 },
+      { 22, -175, 23, 16, 203, kind = "blot", c = { 44, 36, 30 }, a = 0.57 },
+      { -107, 223, 19, 17, 101, kind = "blot", c = { 44, 36, 30 }, a = 0.49 },
+      { 46, -218, 11, 8, 17, kind = "blot", c = { 44, 36, 30 }, a = 0.59 },
+      { -19, -130, 30, 25, 103, kind = "blot", c = { 44, 36, 30 }, a = 0.62 },
+      { 71, 299, 12, 11, 47, kind = "blot", c = { 44, 36, 30 }, a = 0.47 },
+      { 204, 249, 22, 20, 81, kind = "blot", c = { 44, 36, 30 }, a = 0.47 },
+      { -70, -129, 14, 9, 244, kind = "pebbles", c = { 44, 36, 30 }, a = 0.54 },
+      { -37, 194, 23, 17, 177, kind = "blot", c = { 44, 36, 30 }, a = 0.46 },
+      { 30, -107, 11, 7, 199, kind = "blot", c = { 44, 36, 30 }, a = 0.49 },
+      { -116, -198, 18, 18, 121, kind = "blot", c = { 44, 36, 30 }, a = 0.56 },
+      { 210, 291, 11, 10, 314, kind = "pebbles", c = { 44, 36, 30 }, a = 0.61 },
+      { 14, -90, 28, 21, 201, kind = "blot", c = { 44, 36, 30 }, a = 0.57 },
+      { -175, 155, 23, 22, 184, kind = "cracks", c = { 44, 36, 30 }, a = 0.30 },
+      { 41, 4, 12, 8, 255, kind = "blot", c = { 44, 36, 30 }, a = 0.60 },
+      { -163, 155, 10, 9, 51, kind = "pebbles", c = { 44, 36, 30 }, a = 0.51 },
+      { -51, -46, 12, 11, 304, kind = "pebbles", c = { 44, 36, 30 }, a = 0.48 },
+      { 118, 8, 15, 13, 318, kind = "blot", c = { 44, 36, 30 }, a = 0.48 },
+      { 3, -160, 21, 15, 148, kind = "cracks", c = { 44, 36, 30 }, a = 0.27 },
+      { -76, 158, 9, 6, 107, kind = "pebbles", c = { 44, 36, 30 }, a = 0.47 },
+      { -159, -270, 14, 9, 40, kind = "blot", c = { 44, 36, 30 }, a = 0.48 },
+      { 135, 68, 15, 13, 98, kind = "cracks", c = { 44, 36, 30 }, a = 0.26 },
+      { -78, 217, 12, 8, 318, kind = "blot", c = { 44, 36, 30 }, a = 0.55 },
+      { 173, 196, 21, 17, 237, kind = "cracks", c = { 44, 36, 30 }, a = 0.22 },
+      { 72, -17, 17, 13, 139, kind = "cracks", c = { 44, 36, 30 }, a = 0.21 },
+      { -184, -118, 19, 18, 23, kind = "blot", c = { 44, 36, 30 }, a = 0.60 },
+      { 194, -80, 13, 11, 260, kind = "pebbles", c = { 44, 36, 30 }, a = 0.46 },
+      { 169, 207, 12, 9, 305, kind = "pebbles", c = { 44, 36, 30 }, a = 0.70 },
+      { -210, -66, 14, 12, 58, kind = "pebbles", c = { 44, 36, 30 }, a = 0.47 },
+      { -120, 163, 12, 8, 329, kind = "pebbles", c = { 44, 36, 30 }, a = 0.63 },
+      { 206, 125, 10, 10, 1, kind = "cracks", c = { 44, 36, 30 }, a = 0.25 },
+      { -65, 73, 13, 12, 306, kind = "blot", c = { 44, 36, 30 }, a = 0.47 },
+      { 196, -241, 11, 8, 120, kind = "pebbles", c = { 44, 36, 30 }, a = 0.49 },
+      { -203, 93, 16, 11, 51, kind = "pebbles", c = { 44, 36, 30 }, a = 0.55 },
+      { 58, -230, 13, 12, 16, kind = "pebbles", c = { 44, 36, 30 }, a = 0.69 },
+      { -21, -253, 13, 9, 252, kind = "pebbles", c = { 44, 36, 30 }, a = 0.54 },
+      { 42, -131, 10, 8, 35, kind = "pebbles", c = { 44, 36, 30 }, a = 0.66 },
+      { -116, 278, 12, 11, 356, kind = "pebbles", c = { 44, 36, 30 }, a = 0.61 },
+      { -15, 258, 18, 12, 343, kind = "cracks", c = { 44, 36, 30 }, a = 0.26 },
+      { -218, 270, 16, 16, 40, kind = "pebbles", c = { 44, 36, 30 }, a = 0.63 },
+      { 139, -58, 29, 22, 337, kind = "blot", c = { 44, 36, 30 }, a = 0.48 },
+      { -0, 205, 15, 11, 286, kind = "blot", c = { 44, 36, 30 }, a = 0.64 },
+      { -39, -89, 22, 15, 157, kind = "blot", c = { 44, 36, 30 }, a = 0.57 },
+      { 0, 120, 14, 240, -90, kind = "ruts", c = { 70, 50, 34 }, a = 0.5 },
+      { 0, 40, 14, 240, -90, kind = "ruts", c = { 70, 50, 34 }, a = 0.5 },
+      { 0, -36, 14, 240, -90, kind = "ruts", c = { 70, 50, 34 }, a = 0.5 },
+      { 0, -214, 14, 240, -90, kind = "ruts", c = { 70, 50, 34 }, a = 0.5 } },
+    pools = { { 222, 2, 26, c = { 1.0, 0.3, 0.25 }, a = 0.30 }, { -110, 180, 40, c = { 1.0, 0.8, 0.5 }, a = 0.30 }, { 110, 180, 40, c = { 1.0, 0.8, 0.5 }, a = 0.30 }, { -40, 4, 40, c = { 1.0, 0.8, 0.5 }, a = 0.30 }, { -92, 204, 26, c = { 1.0, 0.8, 0.5 }, a = 0.30 }, { -150, -146, 40, c = { 1.0, 0.8, 0.5 }, a = 0.30 }, { -110, 176, 34, c = { 1.00, 0.82, 0.52 }, a = 0.22 }, { 110, 176, 34, c = { 1.00, 0.82, 0.52 }, a = 0.22 }, { -40, 0, 34, c = { 0.95, 0.80, 0.55 }, a = 0.22 }, { 150, -20, 34, c = { 0.95, 0.85, 0.60 }, a = 0.22 }, { 40, -190, 34, c = { 1.00, 0.42, 0.18 }, a = 0.22 }, { -150, -150, 34, c = { 0.90, 0.70, 0.45 }, a = 0.22 } }, -- l11gen: lamp light on the ground
+    dust = { rate = 14, x0 = -240, z0 = -300, x1 = 240, z1 = 330, h = 34, c = { 0.9, 0.85, 0.7 }, a = 0.50, wind = 7 }, -- l11gen: motes in the air
     rails = {
       { -240, 120, 240, 120 }, { -240, 40, 240, 40 }, { -240, -36, 240, -36 }, { -240, -214, 240, -214 },
     },
@@ -126,6 +205,42 @@ return {
       when = { all = { { flag = "lq03.moltres_ko" }, { flag = "lq03.revisit" }, { flag = "lq03.resnag_done", is = false } } } },
   },
   props = {
+    { id = "l11_1", piece = "desert.stone_a", x = -205, y = 0, z = 141, f = 272, scale = 0.81, solid = false }, -- l11gen
+    { id = "l11_2", piece = "desert.stone_a", x = -205, y = 0, z = 100, f = 93, scale = 0.65, solid = false }, -- l11gen
+    { id = "l11_3", piece = "original3.dry_grass", x = -179, y = 0, z = 141, f = 356, scale = 0.89, solid = false }, -- l11gen
+    { id = "l11_4", piece = "desert.stone_a", x = -179, y = 0, z = 97, f = 348, scale = 0.62, solid = false }, -- l11gen
+    { id = "l11_5", piece = "original3.dry_grass", x = -156, y = 0, z = 140, f = 8, scale = 0.62, solid = false }, -- l11gen
+    { id = "l11_6", piece = "under.metal_box", x = -133, y = 0, z = 97, f = 97, scale = 0.69, solid = false }, -- l11gen
+    { id = "l11_7", piece = "desert.stone_a", x = -109, y = 0, z = 145, f = 219, scale = 0.85, solid = false }, -- l11gen
+    { id = "l11_8", piece = "under.metal_box", x = -109, y = 0, z = 98, f = 76, scale = 0.77, solid = false }, -- l11gen
+    { id = "l11_9", piece = "desert.stone_a", x = -90, y = 0, z = 139, f = 271, scale = 0.67, solid = false }, -- l11gen
+    { id = "l11_10", piece = "desert.stone_a", x = -71, y = 0, z = 138, f = 305, scale = 0.69, solid = false }, -- l11gen
+    { id = "l11_11", piece = "original3.dry_grass", x = -71, y = 0, z = 98, f = 174, scale = 0.60, solid = false }, -- l11gen
+    { id = "l11_12", piece = "original3.dry_grass", x = -46, y = 0, z = 94, f = 258, scale = 0.67, solid = false }, -- l11gen
+    { id = "l11_13", piece = "original3.dry_grass", x = -21, y = 0, z = 145, f = 291, scale = 0.80, solid = false }, -- l11gen
+    { id = "l11_14", piece = "original3.dry_grass", x = -21, y = 0, z = 102, f = 17, scale = 0.69, solid = false }, -- l11gen
+    { id = "l11_15", piece = "desert.stone_a", x = 9, y = 0, z = 138, f = 232, scale = 0.60, solid = false }, -- l11gen
+    { id = "l11_16", piece = "original3.dry_grass", x = 9, y = 0, z = 100, f = 270, scale = 0.89, solid = false }, -- l11gen
+    { id = "l11_17", piece = "original3.dry_grass", x = 28, y = 0, z = 98, f = 60, scale = 0.88, solid = false }, -- l11gen
+    { id = "l11_18", piece = "desert.stone_a", x = 54, y = 0, z = 138, f = 207, scale = 0.73, solid = false }, -- l11gen
+    { id = "l11_19", piece = "under.metal_box", x = 54, y = 0, z = 94, f = 134, scale = 0.62, solid = false }, -- l11gen
+    { id = "l11_20", piece = "under.metal_box", x = 80, y = 0, z = 140, f = 120, scale = 0.76, solid = false }, -- l11gen
+    { id = "l11_21", piece = "under.metal_box", x = 80, y = 0, z = 101, f = 78, scale = 0.79, solid = false }, -- l11gen
+    { id = "l11_22", piece = "original3.dry_grass", x = 100, y = 0, z = 142, f = 351, scale = 0.79, solid = false }, -- l11gen
+    { id = "l11_23", piece = "original3.dry_grass", x = 100, y = 0, z = 95, f = 41, scale = 0.77, solid = false }, -- l11gen
+    { id = "l11_24", piece = "desert.stone_a", x = 128, y = 0, z = 140, f = 324, scale = 0.61, solid = false }, -- l11gen
+    { id = "l11_25", piece = "original3.dry_grass", x = 148, y = 0, z = 101, f = 160, scale = 1.00, solid = false }, -- l11gen
+    { id = "l11_26", piece = "original3.dry_grass", x = 172, y = 0, z = 143, f = 175, scale = 0.98, solid = false }, -- l11gen
+    { id = "l11_27", piece = "under.metal_box", x = 172, y = 0, z = 97, f = 61, scale = 0.95, solid = false }, -- l11gen
+    { id = "l11_28", piece = "original3.dry_grass", x = 85, y = 0, z = 223, f = 16, scale = 0.73, solid = false }, -- l11gen
+    { id = "l11_29", piece = "pyrite.barrel_lying", x = 94, y = 0, z = 219, f = 347, scale = 0.80, solid = false }, -- l11gen
+    { id = "l11_30", piece = "outskirt.rust_block", x = -222, y = 0, z = -269, f = 301, scale = 0.60, solid = false }, -- l11gen
+    { id = "l11_31", piece = "original2.scrap_pile", x = -206, y = 0, z = 224, f = 335, scale = 0.96 }, -- l11gen
+    { id = "l11_32", piece = "pyrite.barrel_lying", x = -205, y = 0, z = 209, f = 32, scale = 1.04 }, -- l11gen
+    { id = "l11_33", piece = "pyrite.barrel_lying", x = -189, y = 0, z = 221, f = 273, scale = 0.87 }, -- l11gen
+    { id = "l11_34", piece = "outskirt.wagon_wheel", x = -194, y = 0, z = 238, f = 105, scale = 0.77 }, -- l11gen
+    { id = "l11_35", piece = "pyrite.crate_stack_a", x = 202, y = 0, z = 234, f = 191, scale = 0.78 }, -- l11gen
+    { id = "l11_36", piece = "outskirt.drum_green", x = 213, y = 0, z = 231, f = 350, scale = 0.96 }, -- l11gen
     -- the track beds: the Under subway's sleepers, 160 u a section, end to end (LegendLook draws the rails on them)
     { id = "ties_1a", piece = "legends.track_ties", x = -160, y = 0, z = 120, f = 0, solid = false },
     { id = "ties_1b", piece = "legends.track_ties", x = 0, y = 0, z = 120, f = 0, solid = false },
@@ -165,7 +280,7 @@ return {
     { id = "crates_1", piece = "pyrite.crate_stack_a", x = 160, y = 0, z = 204, f = 15 },
     { id = "crates_2", piece = "pyrite.crates_red_teal", x = 40, y = 0, z = 82, f = 0 },
     { id = "barrels_2", piece = "pyrite.barrel_group", x = -10, y = 0, z = 6, f = 0 },
-    { id = "crates_3", piece = "under.crates_barrels", x = 100, y = 0, z = 0, f = 0 },
+    { id = "crates_3", piece = "pyrite.crate_stack_a", x = 100, y = 0, z = 0, f = 20 }, -- polish5: was under.crates_barrels (the Under's light is baked dark into it: a black silhouette here)
     { id = "rust_3", piece = "outskirt.rust_block", x = -200, y = 0, z = 0, f = 0, solid = false },
     { id = "cyl_3", piece = "cipher_lab.steel_cylinders", x = 60, y = 0, z = -6, f = 0, solid = false },
     -- the kiln yard's slatted fence on its curb (seen through: the hot car behind it)
@@ -184,7 +299,7 @@ return {
     { id = "water_tower", piece = "pyrite.water_tank", x = 128, y = 0, z = -232, f = 0 },
     { id = "kiln_shed_w", piece = "pyrite.furnace_shed", x = -130, y = 0, z = -262, f = 0 },
     { id = "kiln_pipes", piece = "pyrite.pipe_u", x = -40, y = 0, z = -270, f = 0, solid = false },
-    { id = "kiln_crates", piece = "under.crate_stack", x = 196, y = 0, z = -170, f = 0 },
+    { id = "kiln_crates", piece = "pyrite.crate_stack_a", x = 196, y = 0, z = -170, f = 90 }, -- polish5: was under.crate_stack ("dark": baked black; a lit stack of the same size)
     { id = "kiln_drums", piece = "outskirt.drums_green_pair", x = -60, y = 0, z = -150, f = 0 },
     { id = "kiln_lamp", piece = "lights.street_lamp", x = -150, y = 0, z = -150, f = 0, solid = false },
     { id = "kiln_hut", piece = "bk_under.wall_door", x = -232, y = 0, z = -150, f = 90 },

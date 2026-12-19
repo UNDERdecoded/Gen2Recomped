@@ -218,6 +218,17 @@ function M.installBag()
     if not ok then error(r, 0) end
     return r
   end
+  -- plus16: a tap on the list counts its rows with the + rows lent too (a tap on GOOD / SUPER ROD fell past the list)
+  local oTouch = B.touchpressed
+  function B:touchpressed(L, x, y)
+    local s = M.session()
+    if not (s and self.ui and oTouch) then return oTouch and oTouch(self, L, x, y) end
+    local lent, shop = lend(self, s)
+    local ok, r = pcall(oTouch, self, L, x, y)
+    if lent then unlend(lent, shop) end
+    if not ok then error(r, 0) end
+    return r
+  end
   return true
 end
 
@@ -391,26 +402,28 @@ function M.waterArea(s, f)
   return nil
 end
 
+-- plus16: the rod's use is the FISHING sequence (plus/fishing/Fishing: Wes's pose, rod, line, bobber, the bite's mark,
+-- the hook window); FishSpots finds the water (+ pools, the canal's channels, road water, the ice hole) and its table
+-- (the area's fish table, else the room's / a fallback) - the old rule answered "no water" at the canal (user bug)
 function M.fish(s, f, rod)
   local c = s.watcher.content
-  local area = M.waterArea(s, f)
-  local ref, tbl = M.fishTable(c, area)
   M.stats.casts = M.stats.casts + 1
-  if not tbl then say(s, "fish_no_water"); return false end
-  local rodName = text(s, ({ "old_rod", "good_rod", "super_rod" })[rod] .. "_name")
+  local Fi = require("src.colosseum.plus.fishing.Fishing") -- plus16
+  if Fi.cur then return false end -- plus16: already fishing
+  local ok, seq = Fi.start(s, f, rod) -- plus16
+  if not ok then say(s, seq == "ride" and "fish_ride" or "fish_no_water"); return false end -- plus16: on the bike: get off first
+  local ref, tbl, area = seq.spot.ref, seq.spot.tbl, seq.spot.area -- plus16
   local sub = M.rodTable(tbl, rod)
   local key = ("items.fish_%d_%s"):format(rod, tostring(ref))
+  sub.runtime = true -- plus16: FishSpots never takes a rod's share for the area's own table
   c.encounters[key] = sub -- run-time only (the + content in memory; never saved)
-  s.runner:start("items.fish", { interactive = true, fn = function(p)
-    p.say("items.fish_cast", { rod = rodName })
-    p.wait(0.8 + math.random() * 1.2)
-    if math.random() >= M.BITE[rod] then p.say("items.fish_none"); return end
-    p.say("items.fish_bite")
+  M.lastFish = { rod = rod, ref = ref, area = area, key = key, why = seq.spot.why } -- plus16
+  s.runner:start("items.fish", { interactive = true, fn = Fi.script(seq, function() -- plus16
     M.stats.bites = M.stats.bites + 1
     M.fishing = true
     pcall(s.field.startWild, s.field, key, "fish_" .. tostring(area), tbl.stage)
     M.fishing = false
-  end })
+  end) })
   return true
 end
 
@@ -716,6 +729,7 @@ end
 
 -- PlusBoot.update ("-- items" line): late wraps (a runner instance's own start)
 function M.tick(session, f, dt)
+  pcall(function() require("src.colosseum.plus.fishing.Fishing").install(session) end) -- plus16: the fishing sequence's per-session hooks (+ the ice hole)
   pcall(M.installScript, session)
   pcall(M.installMarts)
   pcall(M.installFinds)

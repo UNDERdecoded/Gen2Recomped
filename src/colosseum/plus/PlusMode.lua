@@ -50,7 +50,7 @@ M.DEV_STARTS = { phenac = true }
 
 -- what the launcher hands over: { slot = n, newGame = bool, start = "normal" | "phenac" }
 function M.request(slot, newGame, start)
-  if start ~= nil and start ~= "normal" and start ~= "phenac" then error("unknown COLOSSEUM+ start " .. tostring(start), 2) end
+  if start ~= nil and start ~= "normal" and start ~= "phenac" and start ~= "prologue" then error("unknown COLOSSEUM+ start " .. tostring(start), 2) end
   if not newGame then start = nil end
   M.pending = { slot = math.floor(tonumber(slot) or 1), newGame = newGame and true or false, start = start }
   M.slotDir(M.pending.slot) -- range check

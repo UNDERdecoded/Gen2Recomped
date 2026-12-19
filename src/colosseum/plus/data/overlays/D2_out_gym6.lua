@@ -11,12 +11,12 @@ return {
   kind = "overlay",
   room = "D2_out",
   buildings = {
-    { id = "gym6", style = "agate", kit = "shell_hall", wing = false, x = 64, y = 0, z = 124, f = 0, w = 44, d = 28, floors = 2, windows = 2,
+    { id = "gym6", style = "agate", kit = "shell_hall", wing = false, x = 64, y = 0, z = 124, f = 0, w = 44, d = 28, floors = 1, windows = 2, -- polish9: one storey (two = 65 u, as high as the default camera: walking the plaza north of it the camera stood inside the hall and the plaza behind was hidden; LEGENDS r9 note)
       sign = false, -- (the Agate kit's sign board is the village PC's lettering: the gym sign stands at the door instead)
       door = { at = 15, to = { room = "plus:gym6_wind", entry = 1 }, when = GYM_OPEN },
       parts = {
         { piece = "original.gym_sign", x = -10, z = 24, f = 0 },
-        { piece = "original2.gym_emblem", x = 0, y = 50, z = 14.6, f = 0 },
+        { piece = "original2.gym_emblem", x = 0, y = 29.5, z = 14.6, f = 0 }, -- polish9: on the one-storey front's parapet (was y 50)
         { piece = "lights.street_lamp", x = 25, z = 20, f = 0 },
         { piece = "lights.street_lamp", x = 5, z = 20, f = 0 },
         { piece = "original.badge_plinth", x = -20, z = 24, f = 0 },

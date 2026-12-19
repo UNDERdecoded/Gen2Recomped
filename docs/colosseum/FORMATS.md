@@ -3081,6 +3081,26 @@ PowerPC code.
 * Round 57, THE WORLD MAP'S PYRITE MARKER: the place rows (mail27 places) show Pyrite (floor 15) by flag 1016, set
   only by D4_out fn 2 (floor 102, whose own marker flag 2649 comes from M1_out fn 26): the way from Phenac is
   Phenac -> D4_out -> Pyrite. Saves made with rounds 22-24's list map (before the world map screen) can lack 1016.
+* Round 60, THE NAME ENTRY'S CALLERS (start.dol): the top menu loop 0x800210F0 state 5 (NEW GAME YES) closes 0xAA /
+  0x7A / 0x7F, fades the music (0x80165A20), runs 0x80029760(0, 0), copies the record's name (0x80029638) to the
+  player (0x80128E38(0, name)), then scene 0x3A0. Native 22 = 0x80029760 (table 0x802E1CF0, 12 bytes per native); the
+  scripts' only use is one room's (kind 1). Kind rows 0x80266DD8 (title, longest, list pointer, count); default lists
+  0x80266DC0 (3 + 3 message ids); characters 0x80266E48 (0x00F70400 / 0x00F30400). Window table 0x802E2DB8 (0x1C bytes:
+  flags, first element << 16, -, input callback, element callback, per-frame callback); window 0x70: input 0x80028534
+  (A without B held -> decided), element callback 0x80028588 (focus animations 0x56 / 0x5A); element rows (0x1C bytes,
+  callback LAST): 1065 / 1066 / 1067 <- list[2] / [1] / [0] (0x80028444 / 0x80028494 / 0x800284E4 through var 0x37 and
+  message 0xCF), 1068 = NEW NAME; returns the row (0 = NEW NAME) or -1. Native 23 places the character at element 3385
+  (kinds 0 / 1 / 3) or 3386 (kind 2). The keyboard 0x800281F4's last argument: 0 -> one question, returns YES (1) / NO (0).
+* Round 60, NATIVE 31 (0x8012EBD4): the player's update 0x8012E7B8 (trail, pad: 0x8012E388 -> 0x8018805C + 0x80188214)
+  and the partner's 0x8012DE94 (0x8012D7F0 steering, step 1.0 x the frame count -0x5DA0(r13)+0x54; 0x8012CA84: stick =
+  distance / frames capped at 1.0, angle and stick on the character (+0x40 / +0x44), mover 0x801887D8 returns the
+  normalised speed from walk +0x34 / run +0x38 (>= run -> 2.0)). Both run only when a room loop calls 31.
+* Round 60, NATIVE 131 (0x80181EB0): 0x801CBA0C makes a temporary character from model id 0x0F850400, 0x801845E4
+  attaches it to (s, id) by the model's attach byte (+0x09, 0x8018F698), 0x801CB834(obj, 0, 0, 0) plays its clip, sound
+  0x47.
+* Round 60, NATIVE 182's wait (0x801CA1F0..0x801CA244): t += frames (0x800D3088) / the video rate (0x800D37CC) until
+  t >= 3.0 (sdata2), after the channel pick.
+
 * Round 58, THE WALLS' SIDE (0x8010E53C, the static-object case of 0x8010EFE4 over each collision object's slot-2
   part; 0x8010EB28 the moving-object case): per triangle (0x34 bytes: vertices, unit normal +0x24, attribute +0x30)
   the plane distance n . (p - v0) (0x8010C77C) must be >= 0 (sda2 r2 - 0x67A0 = 0.0) - nothing behind a triangle is
@@ -3994,6 +4014,16 @@ layer UV are not merged. MatAnim (.cman): a TexAnim on extra layer k has layer b
   partner (0x8012BCA4) and wait for the clip.
 * A HOUSE DOOR's come-near row (method 2, common fn 5) and the WARP row (method 1, fn 4) name the SAME trigger
   plane: both scripts start on the touch, so the door opens while the warp fades.
+  **Round 66: the second half is WRONG** - native 31 (0x8012EBD4) hands its touched-plane lists to 0x80116D30
+  (method, plane) in the order press A (3, list +0x1D0 / count +0x410), come near (2, +0x370 / +0x418), walk into
+  (1, +0x2A0 / +0x414); 0x80116D30 matches the interaction rows (0x1C bytes, r13 - 0x795C: method byte, room +0x02 =
+  0x800FF56C, plane +0x04) and calls 0x800F7434 (function, 4, the four parameters), which runs the script AT ONCE
+  (op loop 0x800F74C8 until the script's state byte is done). Common fn 5 = native 92, native 96 (room, door, 0):
+  the animated open waits inside the pass (0x800F0308 ticks until 0x800EC960), so the room loop - the pad, Rui, the
+  passes - is held for the door's clip; only then does fn 4 run (native 125 = 0x8011388C: next room / entry / sound
+  flag kept at 0x80407378, sound 0x3F9). Dolphin e10 (Phenac house C): contact, 22 captured frames of door, 3 of
+  walking on, a 15-frame fade (the captures are the field's 30-a-second frames: the door's 20-frame clip at 0.5 a
+  1/60 s tick spans them). field/DoorHold66.
 * THE CHARACTER MOTION KIND (+0x90): 0x80185B90 (char, speed) - only called by the player-control update
   (0x80181850, the pad: speed = stick tilt against the walk / run strides +0x34 / +0x38), and only when the
   character's flag 8 is set: kind 1 below 0.4, 2 below 1.5, else 3; a change plays the character-table clip
@@ -4876,3 +4906,202 @@ FieldImport (collect + write) and plus/legends/LegendField).
   clip change does not end them; 0x800E3BC0 (the handler's end, menus) and 0x800E4C60 kill the bank; 0x800E4014
   (shown / hidden) hides / shows it (0x80118C20).
 * **Not this**: 0x801DE190's species 0x134 call (0x80140190) is SPINDA's spot pattern, not an effect.
+
+### The z mode and alpha test per material, CMPR's transparent texel (start.dol) - read (models round 14)
+
+* **PE setup 0x801B29E4** (r3 = the MObj's PEDesc or NULL, r4 = its render mode; every GX call cached in r13 state):
+  * **no PEDesc**: colour update on, alpha update off, no dst alpha; blend = render mode bit 30 (RENDER_XLU) ?
+    GX_BM_BLEND(SRCALPHA, INVSRCALPHA) : NONE; z = (compare ON, rm & 0x08000000 ? ALWAYS : LEQUAL, UPDATE =
+    !(rm & 0x20000000 RENDER_NO_ZUPDATE)). Then, when NO_ZUPDATE is clear and XLU is set: z compare after texturing
+    + alpha compare (GREATER 0) AND (GREATER 0) - a cut-out that is blended AND writes depth; otherwise z before
+    texturing + alpha compare ALWAYS (no alpha test: an opaque material never discards).
+  * **a PEDesc** (MObjDesc +0x14, 12 bytes): +0 flags (bit 0 colour update, 1 alpha update, 2 dst alpha (+3 its
+    value), 3 z compare BEFORE texturing, 4 z COMPARE, 5 z UPDATE, 6 dither), +1 / +2 alpha refs 0 / 1, +4 blend type,
+    +5 src, +6 dst, +7 logic op, +8 z func, +9 alpha compare 0, +0xA alpha op, +0xB alpha compare 1.
+* **On the disc** (scratch models14 lua/zcensus14.lua, 1,761 model DATs, MObjs counted once per DAT): 22,610 opaque
+  no-PEDesc; 2,698 XLU + NO_ZUPDATE no-PEDesc (glass, decals); **1,981 XLU without NO_ZUPDATE and no PEDesc** (depth
+  written, alpha > 0: Phenac's palm fronds M1_out / M1_out_bf rm 0x40004012, cull none); 2,214 + 37 + 19 PEDescs
+  without z update (all with NO_ZUPDATE set too); **338 XLU PEDescs WITH z update and an alpha test**: alpha > 127
+  (231: people's hair and skirts - obasan_b1 the Outskirt Stand woman, ippan_m_b1, sensei_b1, baba_a_b1, jiji_a_b1),
+  > 252 AND <= 255 (92: POKeMON fins / fur - absol, koiking), > 0 (15); 72 non-XLU PEDesc blends with z update;
+  9 PEDescs say update while the render mode says NO_ZUPDATE (the news screen, boss999, powalen: the PEDesc wins);
+  10 menu backgrounds compare off.
+* **Port** (models/ZMode14): HsdScene meshFor encodes it per MObj into the .cmdl material flags from bit 14 (bit 0
+  recorded, 1 z update, 2 z compare, 3 alpha ALWAYS, 4-11 ref T (pass when alpha * 255 > T), 12 not a plain
+  "greater", 13 z func ALWAYS; part of the material key); CmdlFormat parses it as mat.zmode (flags >> 14).
+  CmdlMesh: depth mode and the translucent alpha cut per part from it; caches without it use the rule "XLU by
+  render mode or a PEDesc blend writes depth unless NO_ZUPDATE, cut 0.5 with a PEDesc, ~0 without". Before:
+  no translucent part ever wrote depth (palm fronds drawn under characters and painted over by the sky; the
+  far side of hair / double-sided skirts showing through the near side).
+* Not ported: the game's pass order (every object's opaque parts, then the translucent ones: characters are drawn
+  BEFORE the room's XLU parts; the port draws the room first, so a character behind glass / water that does not
+  write depth is drawn over it unblended).
+* **GX CMPR transparent texel**: in the three-colour mode (c0 <= c1) index 3 is transparent with the average of the
+  two colours (as Dolphin decodes it; DXT1 makes it transparent BLACK). TexCodec.decodeDxt1 / TexFast now keep the
+  average (T.CMPR_CLEAR_BLACK = true: the old black): black gave cut-out edges a dark fringe under filtering.
+
+### Door open flags are temporary: the flag table's areas, the floor start - read (models round 15)
+
+`src/colosseum/models/DoorArea15.lua`, `models/DoorPose15.lua`, `Door23Import.lua` (row `farea`).
+
+* **THE FLAG TABLE's AREA** (common_rel r13 - 0x7884, 8-byte rows by flag id): row byte 0 bits 6-7 = the area
+  (round 30 read "bits 3-4"), bits 0-5 the width. Test / set / clear (0x801902E0 / 0x80190528 / 0x801903B0) read
+  the area table r13 - 0x7934 (8 bytes per area: +0 the word count, +4 the words), filled by 0x801909A8 at boot for
+  areas 1 / 2 / 3. USA disc: 40 flags in area 1, 207 in area 2, 3,346 in area 3 (the saved ones).
+* **0x801908D4 (area)** zeroes an area. Callers: **0x801129CC, the floor start** - unless the floor comes back from
+  the floor stack (floor entry +0x0B, 0x800FF548), +0x0A is set (0x800FF554) or r13 - 0x5B5C is set (0x800FF52C) -
+  clears **AREA 1 on every floor change** and **AREA 2 when the new floor's AREA BYTE (floor row +0x01, 0x80115B90)
+  differs from the previous floor's** (the two floor ids at 0x80407378 / +4; a floor row with byte 0 bits 5-7 = 2 -
+  the 34 battle floors: the _bf stages and the colosseum rooms - skips the area-2 test). 0x80129094 (new game)
+  clears areas 1, 2 and 3.
+* **Door rows**: 146 of the 152 flagged rows keep their open flag in area 2, 5 in area 1 (the Phenac stadium's two,
+  the Pyrite police's three inner doors), 1 in area 3 (door 180, M2_building_1F, flag 2485). So a town door opened by
+  the come-near touch stays open while Wes is in that town and its houses (one area byte per town: Phenac 2, Pyrite
+  3, Agate 4, the Under 5, the lab 6, Mt. Battle 7, Realgam 8, Snagem 10, the Outskirt Stand 1) and is SHUT at the
+  next floor load (native 96 state 3) after he has been to another area (the world map is area 9). Nothing closes a
+  door while Wes stands in the room (no close-on-leave rule for the come-near doors).
+* **The port before round 15** kept every door flag in the save for good (StoryFlags): after the first visit every
+  touched town door stood open on every later visit and after a reload (user bug "doors sit open"; saves carry e.g.
+  flags 2 / 6 = Phenac doors 0 / 4). Now DoorArea15.floorChange (at FieldProps:load, before the setup's floor load)
+  clears every door row's area-1 flag, and its area-2 flag on an area change; a reload of the same room
+  clears nothing; a room without a floor row (COLOSSEUM+) counts as an area of its own; the first room after a start
+  / continue counts as a change (the game comes from the title floor, area 9). Only DOOR flags: the other area-1 /
+  area-2 flags (40 + 207, some inside the story milestone range 986-1165: 1020, 1053, 1104, 1134-1140, 1151, 1156,
+  1158-1160, 1162, 1165, and 2454 .. 2502 ones) are STORY's to clear. Needs `farea` in the cache (cacheVersion bump).
+* **A door set's closed pose** is the row's closed clip (+0x03) or its CLOSE clip held at its end (every USA row:
+  -1), never the bind pose. COLOSSEUM+'s disc door panels (hm/HmDoor: BuildKit buildings, + doors with `look`) now
+  start / end there (DoorPose15, the panel's own door row by PropAnim.setOf) and take their open / close clips from
+  that row; DiscSets "near" sets start shut (close clip at its end) instead of playing the close from the open pose.
+
+### All temporary flags, the floor stack, the music call with an effect row - read (story round 62)
+
+`src/colosseum/field/FlagArea62.lua` (+1 line each in DoorArea15, StoryFlags, FieldImport), `ColosseumMusic.lua` /
+`field/FieldSound14.lua` (story62 lines).
+
+* **Every area-1 / area-2 flag** is zeroed by 0x801908D4 at the floor start (0x801129CC), not only the door rows'.
+  The skip conditions: r13 - 0x5B5C (0x800FF52C) is the FLOOR STACK DEPTH (0x800FF828 sets it 0, a push stores
+  depth + 1 and the new 0x14-byte entry at r13 - 0x5B58), and the entry's +0x0A / +0x0B bytes (0x800FF548 /
+  0x800FF554) mark a floor coming back from the stack (0x8010000C stores +0x0A = 1 after 0x80112780). So nothing is
+  cleared while a floor (a battle) is pushed or when the pushed floor returns. The battle-floor test reads the NEW
+  floor's row byte 0 bits 5-7 (= 2: skip the area-2 compare). Import: `colosseum_flagarea62.lua` = { areas = { [1]
+  = ids, [2] = ids }, battleFloors = { [floor id] = true }, counts } (USA: 40 / 207 flags of 3,593; 34 battle floors).
+* **Script users of the temporary flags** (constant ids with natives 78 / 79 / 80 / 81 / 82): each is set and tested
+  within one room or one area - the Pyrite police (1020, 2479), Phenac gym (1053, 1162, 1165, 2259, 2453), the
+  subway train (1104), the Realgam colosseum rounds (1135 .. 1140, 2497, 2502, 2554), Phenac house A (1151, 2486),
+  the Phenac stadium challenge (2487, 2838), the colosseum entrances (2805, 2829, 2841), the battle-won flag 2480
+  (0x9B0, set after a field battle, tested by the rooms' fn 0 / 1), M2_out's touch events (2862 .. 2867), the Pyrite
+  cave and building puzzles (2881 .. 2902), S2 / M4 rooms. 169 of the 247 have no constant script use (door rows,
+  computed ids).
+* **StoryFlags.storyPoint** (debug story point, COLOSSEUM+'s story gate) skips the temporary milestones (1020, 1053,
+  1104, 1134 .. 1140, 1151, 1156, 1158 .. 1160, 1162, 1165): the game zeroes them, they are not progress.
+* **0x80165A44 (natives 104 / 105) with an EFFECT row** (sound row byte 0 bit 0x40): r6 = 1 (native 104) only plays
+  the effect (0x80166A50) - the music and its slot are untouched; r6 = 0 (native 105) fades the previous ambient
+  (r13 - 0x5778, 0x80166670(id, 0x32, 0) + 0x80166B18) and stores the new id there first. 51 native-104 calls on the
+  USA disc name an effect (0x44 in the Realgam domes, 0x44A after FOLLY in M1_out / D4_tower_1F_1, 0x5A / 0x488 in
+  S1_out, 0x3CC at the Mt. Battle rest stops ...). The port stopped the song for each (and kept the effect id as
+  the "last music", so the battle-end restore could replay it).
+* **M2_enter_1F's walk-in (fn 9)**: N61 Wes to (0.83, -3.17), N96(37, 0) door 37 opens, N61 to (0.83, -20.25),
+  N96(37, 2), N96(36, 0), N61 to -30.25, N96(36, 2). Door 37's row has NO collision object (+0x0A = -1: 0x801CAA08
+  returns at once); door 36's is object 1 (the gate box z -26.2 .. -24.2). What holds Wes in the port is .ccd
+  OBJECT 0: a 12-triangle box (x -5.15 .. 5.0, z -8.03 .. -7.18, the closed small door) whose +z face is 4.01 in
+  front of the mark (radius 4); no native 96 / 118 / 122 of M2_enter_1F touches it and the floor load enables every
+  object (0x8010CD6C: +0x24 = 0). The wall pass (0x8010EFE4 over every enabled object's +0x28 part, one-sided:
+  0x8010C77C d >= 0, face / edge / corner, push to r + 0.0001, the test point at the feet + 8.5, sda2 -0x5E10; the
+  radius = the character row's +0x18 through 0x8018F6F4 / 0x8018F5E4, else 3.0) would hold Wes there too - how the
+  game passes is NOT found (open: object +0x3C bit 0 "moving" objects, 0x8010EB28 with the run-time matrix
+  0x8010CA30 / 0x8010C8D0; a Dolphin check needs a save at Pyrite).
+* **Round 63, A HELD SCRIPTED WALK (0x801858C4, the native-61 walk's frame)**: 0x80181850 copies each character's
+  position into +0x9C (0x8018FBDC) before it moves; for entry +0x54 = 1 it calls 0x801858C4: 0x80185AAC steps the
+  walker (0x80188214 -> the character step 0x8018E9B4; when the distance to the target after the step is LARGER than
+  before, the walker is put on the target and the walk ends), then the held test: |pos - +0x9C| < 1e-4 (sda2 -0x5E78,
+  double) on all three axes -> +0x97 += 1, else +0x97 = 0; +0x97 > 0x3C -> put on the target (0x8018FC74 /
+  0x8018FBDC), +0x54 = 0. So a walker a wall holds stands (idle clip: 0x80185B90 follows the distance moved) for 61
+  frames and is then placed. Paths (+0x54 = 2 / 3, 0x8018524C) have no such counter.
+* **Round 63, the walk's own state**: native 61 = 0x80185EE8 -> 0x8018AACC (scope, id, mode, vec): +0x54 = 1, target
+  +0x5C, speed +0x58 = 1.0, +0x97 = 0, word |= 0x8, the character's heading +0x40 (atan2 of the target, kept in the
+  current turn count) and +0x44 = 1.0, turn flag +0x22 = 1; MODE 0 clears +0x22 (the body keeps its facing, no turn).
+  The heading is set once: 0x80188214 moves along +0x40 every frame (no re-aim). All 80 constant-argument native-61
+  calls on Wes / Rui on the USA disc use mode 1.
+* **Round 63, collision objects on / off**: the state rows (0x80404C68 + 4 + bank x 0xDC0 + i x 0x28; +0x00..+0x20
+  the file row's pos / rot / scale, +0x24 bit 0 = OFF) are cleared by the floor load (0x8010CD6C) and changed only by
+  0x8010C844 (i, on): from native 96 (a door row's +0x0A), 118 = 0x801CAA08 (object, on) and 122 = 0x801CA9BC (on: the
+  RUNNING EVENT's id, set by the pass / touch / check / menu event runner 0x80116D30 through 0x801CA9F8). Native 119 =
+  0x801CAAC8 -> 0x80115E6C(4, id, on) (events, not collision). 0x8010C7BC reads the bit for the wall / floor / camera
+  passes. The "moving object" branch of 0x8010EFE4 (file row +0x3C bit 0) builds its matrix only for rows with bit 0
+  set, i.e. never for an object the pass tests; no .ccd row sets +0x3C. The step's first test (0x800F9318(0, 2) +1
+  and pad 1 held & 0x200 -> no collision) is a debug switch.
+* **Round 63, M2_enter_1F / M4_enter_1F walk-ins**: both colosseum entrances open a barrier door whose row has NO
+  collision object (M2: door 37; M4: door 78) and walk Wes through a .ccd object that stays on (M2 object 0, a closed
+  box at z -8.03 .. -7.18; M4 object 0, a one-sided quad at z -31.0 facing +z, the walk-in side). By the code above
+  the game holds Wes there and places him on the target after 61 frames; the walk-outs (M2 fn 10 from behind the box,
+  M4 fn 14 from behind the quad) - M2's box holds from both sides, M4's quad lets him through. Not seen in Dolphin.
+
+### Doors take Wes's and Rui's collision away while they move; the walk's heading; a clip's end frame (start.dol) - read (story round 64)
+
+`src/colosseum/field/DoorWalk64.lua` (+1 line Door23), `field/Heading64.lua` (+1 line Bits53, story64 lines
+FieldCutscene), `models/PropAnim.lua` (END64, story64 lines).
+
+* **Native 96's animated states (0 open, 2 close)**, 0x80116958 after the clip is started (0x80116C9C .. 0x80116D0C):
+  saved0 / saved1 = the flag words (+0x24) of characters 100 (Wes) and 101 (Rui) (0x8018C558(0, id); the ids are sda2
+  -0x6670 / -0x666C); 0x8012BCA4: for each of the two controlled slots in use (0x80426BD0 + k x 0x20, +0x04 bit 0):
+  0x8012C660(0.0, k), word |= 0x80000008 (0x8018C7C8), word &= ~0x100 and &= ~0x400 (0x8018C69C), 0x8018CA20(.., 0)
+  (native 151's routine: out of the field object list); then the native waits a tick at a time (0x800F0308) while the
+  door's object plays (0x800EC960 = its flag 0x20, set by 0x800EC990); 0x8012BBA8: 0x8018CA20(.., 1), |= 0x700,
+  &= ~0x80000008; 0x8018C8F4(0, 100, saved0) / (0, 101, saved1) write the saved words back. So while a door moves,
+  Wes and Rui have no wall and no character collision - a walk started just before the door goes through walls:
+  M2_enter_1F fn 9 (walk to -20.25, then N96(37, 2): past .ccd object 0) and fn 10 (walk to -12.23, then N96(36, 2):
+  out through the closing gate, whose object 1 is on at once, 0x80116A60 -> 0x801CAA08(+0x0A, 1)). Round 63's holds
+  were the port's (walls the game had off).
+* **Natives 32 / 33 = 0x8012BCA4 / 0x8012BBA8** (the script native table 0x802E1D00, 12-byte entries, native n at
+  entry n - 2, word 2): a scene's 32 does the same as above for Wes / Rui (no saved words), 33 sets 0x700 and clears
+  0x80000008. The Under's walk-in / walk-out (M4_enter_1F fn 13 / 14) cross .ccd object 0 between 32 and 33.
+* **The wall part of the step 0x8018E9B4** (flag 0x100): 0x8010F320(from, to, out, radius) splits the move into
+  sub-steps of at most the radius (0x800A3C00 distance, t += radius / distance), runs 0x8010EFE4 on each (the push-out,
+  up to 10 rounds over every enabled object) and returns the first sub-step's pushed point; the step then takes it
+  (0x8018EB8C). A walker against a slanted face therefore slides along it - the port's push does the same.
+* **The walk's move** 0x80188214: RotY(+0x40) x (0, 0, speed) (0x800E0718 / 0x800E01F4 / 0x800DFEEC), added to the
+  position, then 0x8018E9B4; 0x80185AAC compares the distance to +0x5C before and after (0x80185B2C: after > before ->
+  0x8018FC74 on the target, 0x8018E9B4 once there, the walk ends). +0x40 is written once by the start (0x8018AE84:
+  atan2 of target - position, 0x800CE2D8) - no re-aim. Native 165 (0x80187A60) also writes +0x40 (not modelled).
+* **A play-once clip ends at its end frame**: the room sets' doors play at 0.5 a tick in loop mode 0 (0x800ECB74(obj,
+  0) -> 0x801C028C over the joints' AObjs) and hold the END frame; states 1 / 3 start at end - 1.0 (0x80116B54) and
+  play on. M2_enter_1F set 1 (the gate): two leaves turned about pivots 185 units behind (joints 2 / 3, ry +-0.07
+  rad open, 0 closed), the close clip's keys end at frame 19 = the clip length. The port held frame 18 (ry 0.004):
+  the gate stayed 1.6 units ajar and showed what stood behind it (round 63's "Wes in the seam").
+
+### The floor task's room change and its black; the come-near list on every moving frame (start.dol) - read (story round 67)
+
+`src/colosseum/field/Black67.lua` (+2 lines FieldEvents.updateFade, 1 line Field.update), `field/Near67.lua` (1 line
+DoorHold66).
+
+* **The floor task** 0x800FF970 is a coroutine (0x800F0308 = wait a frame) with a mode word r13 - 0x5B48: 0 idle,
+  1 LOAD (0x801123D4 waits for the floor kind's shared archives 0x9A / 0x0C / 0x0B, then the floor's own archive -
+  0x80115A38 = floor row +4 - through the archive slots 0x8017B3E4 (request) / 0x8017B2CC (0 loaded = slot +0x48 ==
+  1000, 1 loading, -1 none), a frame at a time; then 2 more frames), 2 RUN (0x80100B24: the floor's phases 1..3 and,
+  setting phase 4, 0x801127BC = the arrival function at transition record +0x28), 3 CHANGE (the tasks torn down,
+  0x80112380 / 0x8011274C ..., the old archive released by 0x8017B1CC: slot +0x60 count - 1, freed at 0), 4 PUSH
+  (0x800FF730: a floor on the stack - battles, menus, the world map), 5 POP (0x800FF660). Mode 2 returns into the
+  mode asked for by r13 - 0x5B44.
+* **Every room change of the field** - native 125 (0x8011388C), native 95 (0x80113828), 0x80113FE8 (the restart
+  place), 0x800210F0 (the world map's destination) and the menus / scenes' 43 other callers - goes through
+  0x800FF58C: record +0x28 = 0x05960008 (common fn 8: native 28 kind 2, 0.5 s FROM black), +0x2C = 0x05960009 (fn 9:
+  native 28 kind 3, 0.5 s TO black), next mode 3. Mode 2 runs +0x2C (0x80112780 -> 0x800F7434) before it hands
+  over. So a door, a plane exit, a world-map arrival, a lift and a scripted 125 / 95 all fade 0.5 s each way, and the
+  black between is the LOAD: not a constant in the code. The floor's main starts at phase 4, with the fade in.
+* **Measured** (Dolphin, dolphin1 frames/e10, 30 captured frames a second): M1_out -> M1_houseC_1F fade out 15, black
+  69, fade in 15; M1_houseC_1F -> M1_out fade out 15, black 83, fade in 15. A pushed / popped floor (a battle) has
+  no load (dolphin2 b4: 3 black frames). The port's hold: Black67 (RECONSTRUCTED size rule, below).
+* **The come-near list is built on every moving frame**: the character mover's trigger step 0x8018E9B4 (from the pad
+  mover 0x801885C4, the native-61 walk 0x80185AAC, 0x8018524C, 0x80188214) calls 0x8011163C (old, new position,
+  radius): a sweep of the segment in steps keeping up to 4 planes within the radius; a segment of length <= 0.0
+  (r2 - 0x6748) returns none. 0x8012BAF0 (method, list, n) stores the lists at 0x80426BD0 (+0x1A0 / count +0x410 =
+  press A, +0x270 / +0x414 = walk into, +0x340 / +0x418 = come near); native 31 runs and zeroes them. A come-near row
+  therefore runs on every pass frame Wes has moved near its plane, never while he stands still (r2 base 0x804836A0).
+  Scripted walks ending near a come-near door plane (scan of every literal native-61 target on Wes / Rui against the
+  rooms' come-near planes): D2_pc_1F fn 18 / 25 (door 97), M2_enter_1F fn 9 (doors 36 / 37), M4_enter_1F fn 13 / 14
+  (door 77), M4_enter_B1 fn 11 / 12 (door 79) - each opens / closes its door with its own native 96; only D2_pc_1F fn
+  25's end (0, -65.0) lies near (12 units) a plane its scene does not open.
+* **Native 96's wait ends inside the native** (0x80116958 restores the saved words before its script goes on): the
+  port's DoorWalk64 judged "the door's wait is over" by the thread leaving "wait" or waiting LONGER; D4_dome_2 fn 4
+  (N96 door 4 state 2, then its main loop's `wait 1`) never looked over, so Wes kept 0x80000000 and native 31's pass
+  never tested a plane in the dome (from d41d_s03). Round 67: a thread waiting at another pc has left the door's wait.

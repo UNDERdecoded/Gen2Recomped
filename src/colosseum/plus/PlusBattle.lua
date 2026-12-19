@@ -79,7 +79,8 @@ function M.trainerSpec(ref, t, nameText)
   local mons = {}
   for _, m in ipairs(t.mons or {}) do mons[#mons + 1] = { species = m.species, level = m.level, moves = m.moves, nature = m.nature, gender = m.gender, item = m.item, shadow = m.shadow } end -- r11: + Shadow (PlusShadow)
   return { kind = "trainer", ref = ref, ns = ns, id = id, name = nameText or id, mons = mons, model = t.model, ai = t.ai,
-    stage = t.stage, double = t.double, prize = t.prize, lose = t.lose, music = t.music, transition = t.transition } -- r15: own song / transition row
+    stage = t.stage, double = t.double, prize = t.prize, lose = t.lose, music = t.music, transition = t.transition, -- r15: own song / transition row
+    reissue = t.reissue } -- legends r7: a 3.7 re-issue holder (PlusShadow.reissueExpand)
 end
 
 -- round 3: a rematch's spec: the rematch's own party, else the first party + `levels`
@@ -308,6 +309,7 @@ end
 function M.start(f, spec, done, deps)
   deps = deps or {}
   local BA = require("src.colosseum.battle.BattleApp")
+  if f.battle then return false, "a battle is already running" end -- r15: never a second battle over a running one
   local d = BA.data(f)
   if not d then return false, "battle data missing (re-import the disc)" end
   local shop = f.scripts and f.scripts.shop
@@ -326,6 +328,7 @@ function M.start(f, spec, done, deps)
   -- round 11: + Shadow POKeMON (PlusShadow): the + rows in the battle tables, the trainer's Shadow ids
   local d19
   do local PS = require("src.colosseum.plus.PlusShadow"); if PS.install(f) then d19 = require("src.colosseum.battle.Battle19").data(f) end end
+  pcall(require("src.colosseum.plus.PlusShadow").reissueExpand, spec, deps.store) -- legends r7: 3.7 knocked-out + Shadows return once
   local pid, _, restore = M.inject(d, spec, { room = f.rec and (f.rec.plusBase or f.rec.archive), movesAt = movesAt, d19 = d19, store = deps.store, content = deps.content })
   local B18 = require("src.colosseum.field.FieldBattle18")
   local ok, b, err = pcall(BA.new, f, pid, { party = party, onDone = function(result, battle)
@@ -351,6 +354,7 @@ function M.start(f, spec, done, deps)
     pcall(function() require("src.colosseum.runmodes.Shiny1").wild(b) end) -- shiny: SHINY ODDS roll for the wild POKeMON
   else M.stats.trainers = M.stats.trainers + 1 end
   pcall(function() require("src.colosseum.plus.legends.LegendPhase").attach(b, spec, deps.content) end) -- legends: boss phase rules (hail / rain / sun)
+  pcall(function() require("src.colosseum.plus.umbral.UmbralPhase").attach(b, spec, deps.content) end) -- umbral3: E17's director - vents / boosts / phase lines (plus/umbral)
   B18.hookField(f)
   pcall(function() local X = require("src.colosseum.plus.PlusBattleFx15"); if X.transition(f, b, pid, X.transFor(spec, deps.content)) then X.outFade(b) end end) -- r15: the field -> battle transition (fx/Trans7) and the end's fade to black
   f.battle = b
@@ -384,7 +388,7 @@ function M.finish(f, spec, result, battle, done, deps)
       result = "whiteout"
     end
   end
-  if battle and store then pcall(require("src.colosseum.plus.PlusShadow").afterBattle, battle, store) end -- r11: + Shadows snagged
+  if battle and store then pcall(require("src.colosseum.plus.PlusShadow").afterBattle, battle, store, spec, result) end -- r11: + Shadows snagged -- legends r7: + spec / result (3.7 re-issue)
   -- round 3: a + wild POKeMON caught (PlusCatch): the + record
   if spec.kind == "wild" and battle and battle.plusCaught and store then
     local m = battle.plusCaught

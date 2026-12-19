@@ -72,6 +72,7 @@ function R:attach(f)
   local orig = shop.save
   shop.save = function(sh, ...)
     local sr = SR43()
+    do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR and PR.dropSave() then return true end end -- plus17: no save while the prologue runs (its field is thrown away at the hand-off)
     local explicit = (sr and (sr.explicitDepth or 0) > 0) or (sh.ui and sh.ui.kind == "pc")
     if explicit then
       M.stats.explicit = M.stats.explicit + 1

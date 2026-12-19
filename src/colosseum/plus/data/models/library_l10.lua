@@ -1,0 +1,17 @@
+-- COLOSSEUM+ asset library (LEGENDS round 10): ORIGINAL models for the legends rooms' look pass (mountain / sandstone
+-- CLIFF segments and buttresses that turn a room's flat box walls into cliffs with depth, the rangers' trail box) and
+-- chapter I6 "Signal at the Mesa" (the relay dish, the signals rack), made headless in Blender by
+-- tools/colosseum_plus/assets/make_library_models_l10.py (seeded; no disc data). PlusModelImport converts each .glb
+-- (disc guard) at run time; assets/catalog/legends.lua lists them as library pieces (theme "legends").
+return {
+  kind = "models",
+  list = {
+    { id = "lib_crag_wall", file = "models/lib_crag_wall.glb", title = "LIB-L10: Mountain cliff segment (granite)" },
+    { id = "lib_crag_spur", file = "models/lib_crag_spur.glb", title = "LIB-L10: Mountain buttress (granite)" },
+    { id = "lib_mesa_wall", file = "models/lib_mesa_wall.glb", title = "LIB-L10: Sandstone cliff segment" },
+    { id = "lib_mesa_spur", file = "models/lib_mesa_spur.glb", title = "LIB-L10: Sandstone buttress" },
+    { id = "lib_trail_box", file = "models/lib_trail_box.glb", title = "LIB-L10: Rangers' trail box" },
+    { id = "lib_relay_dish", file = "models/lib_relay_dish.glb", title = "LIB-L10: Relay dish on a lattice stand" },
+    { id = "lib_relay_rack", file = "models/lib_relay_rack.glb", title = "LIB-L10: Signals equipment rack" },
+  },
+}

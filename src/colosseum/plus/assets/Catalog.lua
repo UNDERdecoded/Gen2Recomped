@@ -39,6 +39,7 @@ C.THEMES[#C.THEMES + 1] = "original3" -- road3: the road biomes' / desert's / se
 C.THEMES[#C.THEMES + 1] = "bk_coast" -- polish2: the coast / island towns' building kit (weathered planks, whitewash, tin roofs)
 C.THEMES[#C.THEMES + 1] = "legends" -- legends r4: the freight line's rail pieces (Stand boxcars, the Under's subway train / sleepers)
 C.THEMES[#C.THEMES + 1] = "realgam2" -- dischunt1: Realgam's glass tubes / hub / entrance plaza, the tower hall's pedestal / capsule / pillars, the lab pod
+C.THEMES[#C.THEMES + 1] = "bk_north" -- polish5: the Northreach outpost's building kit (timber, stone foot, steep tin roofs under snow)
 C.KIT_PREFIX = "bk_"
 -- "picked": pieces made in the editor from the KIT picker's island (PropsBrowser hand-off), exported there
 C.ID = "^[%a_][%w_]*$"

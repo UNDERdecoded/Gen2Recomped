@@ -123,7 +123,7 @@ function Scr:rebuild()
   end
   add({ id = "enabled", label = "ENHANCED TEXTURES", value = un and "OFF (NOT AVAILABLE)" or onOff(s.enabled),
     note = un and ("This device's test of the enhancer failed (" .. un .. "); the original textures are used. START tests again.")
-      or "Use the enhanced textures in game (the graphics preset LOW keeps the originals). Applies at the next room." })
+      or "Use the enhanced textures in game (every graphics preset; TEXTURE SIZE HALF shows them at half size). Applies at the next room." })
   add({ id = "scale", label = "SCALE", value = s.scale .. "x", note = "2x: 4 times the pixels. 4x: 16 times (sides capped at 2048)." })
   local extOk = self.exe ~= nil
   add({ id = "quality", label = "QUALITY", value = ({ external = "EXTERNAL", auto = "AUTO" })[s.quality] or "BUILT-IN",

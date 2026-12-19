@@ -59,7 +59,7 @@ end
 function P:cond(c, f)
   if not c then return true end
   -- round 8 (D-G1 / D-G6): compound and place conditions (plus/PlusCond)
-  if c.all or c.any or c.credits ~= nil or c.visited or c.badges or c.discFlag then
+  if c.all or c.any or c.credits ~= nil or c.visited or c.badges or c.discFlag or c.dev ~= nil then
     return require("src.colosseum.plus.PlusCond").test(c, self:condCtx(f))
   end
   if c.flag then
@@ -85,13 +85,14 @@ function P:condCtx(f)
         or (f and f.rec and f.rec.name == room) or false
     end,
     badges = function() return require("src.colosseum.plus.hm.HmCore").badgeCount(me.s.store) end,
+    dev = function() local okM, PM = pcall(require, "src.colosseum.plus.PlusMode"); return okM and PM.editorEnabled() or false end, -- polish6
   }
 end
 
 -- round 3: a condition in words (the editor's status list, the journal): nil when it holds
 function P:condWhy(c, f)
   if not c or self:cond(c, f) then return nil end
-  if c.all or c.any or c.credits ~= nil or c.visited or c.badges or c.discFlag then
+  if c.all or c.any or c.credits ~= nil or c.visited or c.badges or c.discFlag or c.dev ~= nil then
     return require("src.colosseum.plus.PlusCond").why(c, self:condCtx(f))
   end
   if c.flag then return ("needs + flag %s %s"):format(c.flag, c.is == false and "unset" or "set") end
@@ -663,15 +664,18 @@ function P:hostApi()
     local f = F()
     local shop = f and f.scripts and f.scripts.shop
     local party = shop and shop.st and shop.st.party
-    if not party or #party >= 6 then return false end
+    if not party then return false end
     local m = require("src.colosseum.field.FieldParty").member(f, species, level)
     if not m then return false end
     pcall(function() require("src.colosseum.field.Gift26").fill(f, m) end)
     pcall(function() require("src.colosseum.runmodes.Shiny1").plusGift(f, m) end) -- shiny: SHINY ODDS roll for a + gift
+    if #party >= 6 then shop.st.box19 = shop.st.box19 or {}; shop.st.box19[#shop.st.box19 + 1] = m; shop:save(); return "pc" end -- legends r6: six along -> the PC (as a snag: Battle19 box19 -> field/Pc33)
     party[#party + 1] = m
     shop:save()
     return true
   end
+  pcall(function() require("src.colosseum.plus.legends.LegendEgg").host(h, F) end) -- legends r8: h.giveEgg / h.giveCoupons (I1's gift eggs, SQ09's coupons)
+  pcall(function() require("src.colosseum.plus.umbral.UmbralScript").host(h, F) end) -- umbral1: the party / PC for the Light checks (read only)
   function h.battle(id, done)
     local f = F()
     local shop = f and f.scripts and f.scripts.shop

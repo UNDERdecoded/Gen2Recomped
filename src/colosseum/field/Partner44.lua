@@ -55,6 +55,8 @@ M.STUCK_TIME = 300 / 60 -- 0x12C frames
 M.CLEAR_TRAIL = true  -- r49: newest trail point she can walk to straight (models r9's proposal)
 M.WALK_ONLY = true    -- r49: from code (the stick cap 1.0): walk, never run
 M.MIN_GAP = 6         -- RECONSTRUCTED: she steps back when closer than this (the code's -0x65F4 minimum)
+M.CODE60 = true       -- story60: 1.0 unit a frame (0x8012D7F0's step), the clip by the distance moved (0x801887D8)
+M.STEP60 = 1.0
 
 local function hyp(x, z) return math.sqrt(x * x + z * z) end
 
@@ -91,9 +93,52 @@ function M.segmentClear(f, pa, t)
   end
   return true
 end
+M.REACHED65 = 2.0 -- story65: she stands on the picked point -> the next newer one (Wes walked that leg)
+-- story66 (REACHED65 still stalled her in the app: t66a D4_tower_2F 14.0,99.0, c66a / c65a M1_stadium_1F 12.9,50.5 -
+-- she flipped between the clear point she stood on and the next one, or pushed into the post for good). FROM CODE
+-- (0x8012D7F0, 0x8012D8B0..0x8012D8E8): T is the trail's NEWEST point - entry (head +0x44 - 1) mod 20, the head being
+-- the next write (0x8012EB60..0x8012EB88) - with no reachability test. M.HYBRID66: steer to T as the game does; only
+-- while she is held by a wall (a move that went < 20% of its length, within the last M.BLK66 s) she takes Wes's own
+-- path instead: the trail point after the one nearest to her (RECONSTRUCTED: the port's mover slides less than
+-- 0x8010EFE4's 10 push-outs, and the game's 100-unit / 300-frame warp only helps far away).
+M.HYBRID66 = true
+M.BLK66 = 0.5
+function M.crumb66(pa, trail)
+  local j, bd = #trail, math.huge
+  for q, t in ipairs(trail) do
+    local d = (t.x - pa.x) ^ 2 + (t.z - pa.z) ^ 2
+    if d < bd then j, bd = q, d end
+  end
+  return trail[math.min(j + 1, #trail)]
+end
+-- story67 (y67c, Agate M3_out: crumb66 stalled her ~4 s at a corner, -146.8,-14.8, and off-line at -102,32.6 against
+-- a slope's wall - the point after the nearest lay round the corner too). RECONSTRUCTED: while a wall holds her, the
+-- NEWEST trail point from the nearest one on that she can walk to straight (M.segmentClear); none clear -> crumb66.
+M.CRUMB67 = false -- off: y67l (on) stalled the same as y67c; kept for the next round's probe
+function M.crumb67(f, pa, trail)
+  local j, bd = #trail, math.huge
+  for q, t in ipairs(trail) do
+    local d = (t.x - pa.x) ^ 2 + (t.z - pa.z) ^ 2
+    if d < bd then j, bd = q, d end
+  end
+  for q = #trail, j + 1, -1 do
+    if M.segmentClear(f, pa, trail[q]) then M.stats.crumb67 = (M.stats.crumb67 or 0) + 1; return trail[q] end
+  end
+  return trail[math.min(j + 1, #trail)]
+end
 function M.pickTrail(f, pa, trail)
   for i = #trail, 1, -1 do
-    if M.segmentClear(f, pa, trail[i]) then M.stats.pickAge = #trail - i; return trail[i] end
+    if M.segmentClear(f, pa, trail[i]) then
+      M.stats.pickAge = #trail - i
+      -- story65 (D4_tower_2F: Rui stood at the stair's newel post while Wes went up): the game steers to the newest
+      -- point (0x8012D7F0, no clear test; the mover slides her along the walls). RECONSTRUCTED: r49's clear test stopped her for
+      -- good on the newest CLEAR point once the newer ones lay round a post; from there she takes Wes's own next leg.
+      if M.REACHED65 and i < #trail and hyp(trail[i].x - pa.x, trail[i].z - pa.z) <= M.REACHED65 then
+        M.stats.nextLeg65 = (M.stats.nextLeg65 or 0) + 1
+        return trail[i + 1]
+      end
+      return trail[i]
+    end
   end
   return trail[#trail]
 end
@@ -237,8 +282,15 @@ function M.follow(cut, pa, dt)
     local ci = Actor.roleClip(pa.m, pa.crow, role)
     speed = (ci and Actor.clipSpeed(pa.m, ci)) or Actor.DEFAULT_SPEED[role] or 30
   end
+  -- story60 (user bug: she walked and fell far behind): 0x8012D7F0's step is 1.0 unit x the frame count
+  -- (-0x5DA0(r13)+0x54) - she moves up to 1.0 unit a frame; 0x8012CA84 hands that distance to the mover
+  -- 0x801887D8, whose normalised speed (walk +0x34 / run +0x38 of her object) picks the clip: idle < 0.4, walk
+  -- < 1.5, else RUN (Path44's rule). The stick cap of 1.0 is this 1.0 unit, not "walk only" (round 49's reading).
+  if M.CODE60 and w and r then speed = M.STEP60 * 60 end
   local tp = st.trail[#st.trail]
-  if M.CLEAR_TRAIL and tp then tp = M.pickTrail(f, pa, st.trail) end -- r49
+  if M.HYBRID66 then -- story66
+    if tp and (st.blk66 or 0) > 0 then tp = M.CRUMB67 and M.crumb67(f, pa, st.trail) or M.crumb66(pa, st.trail); M.stats.crumb66 = (M.stats.crumb66 or 0) + 1 end -- story66 (story67: crumb67)
+  elseif M.CLEAR_TRAIL and tp then tp = M.pickTrail(f, pa, st.trail) end -- r49
   local mx, mz, how = M.steer(pa, p, tp, D, speed * dt)
   local len = hyp(mx, mz)
   if len < 0.02 then
@@ -251,10 +303,13 @@ function M.follow(cut, pa, dt)
   else
     pa.facing = math.deg(math.atan2(mx, mz))
   end
+  if M.CODE60 and w and r and dt > 0 then role = P44.role(P44.normalised(len / (dt * 60), w, r)) end -- story60: the clip from the distance moved this frame
   if pa.role ~= role then pa:setRole(role) end
   local x0, z0 = pa.x, pa.z
   if not M.tryMove(f, pa, mx, mz) then M.stats.blocked = M.stats.blocked + 1 end
-  if hyp(pa.x - x0, pa.z - z0) < len * 0.2 then M.stats.blocked = M.stats.blocked + 1 end
+  if hyp(pa.x - x0, pa.z - z0) < len * 0.2 then M.stats.blocked = M.stats.blocked + 1
+    if M.HYBRID66 then st.blk66 = M.BLK66 end -- story66
+  elseif M.HYBRID66 and (st.blk66 or 0) > 0 then st.blk66 = math.max(0, st.blk66 - (dt or 0)) end -- story66
   M.stats.steps = M.stats.steps + 1
 end
 

@@ -215,11 +215,22 @@ end
 local touchEditorHost
 local closeTouchControlsEditor  -- forward declaration
 
-local function openTouchControlsEditor()
-  touchEditorHost = Importer
+local function openTouchControlsEditor(version)
+  touchEditorHost = touchEditorHost or Importer
   Importer = nil
+  do -- front r13: Pokemon Colosseum / COLOSSEUM+ have their own GameCube layout (ui/colosseum/front/TouchEditor13); the editors switch to each other
+    local okV, GV = pcall(require, "src.core.GameVersion")
+    local info = okV and version and GV.info(version) or nil
+    if version == "colosseum" or (info and info.engine == "colosseum") then
+      TouchEditor = require("src.ui.colosseum.front.TouchEditor13")
+      TouchEditor.load({ onClose = function() closeTouchControlsEditor() end,
+        onSwitch = function() TouchEditor = nil; openTouchControlsEditor(nil) end })
+      return
+    end
+  end
   TouchEditor = require("src.ui.TouchControlsEditor")
-  TouchEditor.load({ onClose = function() closeTouchControlsEditor() end })
+  TouchEditor.load({ onClose = function() closeTouchControlsEditor() end,
+    onColosseum = function() TouchEditor = nil; openTouchControlsEditor("colosseum") end }) -- front r13
 end
 
 function closeTouchControlsEditor()

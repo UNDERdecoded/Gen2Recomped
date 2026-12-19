@@ -57,6 +57,7 @@ function M.newSession(host, req, opts)
   self.startOpt = req.start
   -- round 8 (user feedback): the game's title / top menu first, a "+" beside the logo (plus/PlusFront)
   do local okF, PF = pcall(require, "src.colosseum.plus.PlusFront"); if okF then self.front = PF.wants(req); pcall(PF.install, self) end end
+  pcall(function() require("src.colosseum.plus.prologue.Prologue").install(self, req) end) -- plus17: the PROLOGUE P1 (opt-in start "prologue"; plus/prologue)
   self.saveRules = require("src.colosseum.plus.PlusSaveRules").new(self)
   -- round 3: + mails on the P*DA, quest markers on the world map, where the + people are
   pcall(function() require("src.colosseum.plus.PlusMail").install() end)
@@ -72,6 +73,7 @@ function M.newSession(host, req, opts)
   pcall(function() require("src.colosseum.plus.desert.DesertStorm").install(self) end) -- desert: the deep desert's storm wall, the DUST GOGGLES (plus/desert)
   pcall(function() require("src.colosseum.plus.ice.IceRegion").install(self) end) -- ice: THE NORTHREACH - the road north from Agate, snow, ice, blizzards, aurora (plus/ice)
   pcall(function() require("src.colosseum.plus.lights.NightLights").install(self) end) -- lights1: windows, lamps, lanterns, fires, neon, screens give light at night (plus/lights)
+  pcall(function() require("src.colosseum.plus.light.LightField").install(self) end) -- light1: Glow, LIGHT / RADIANT POKeMON, Light moves + Burst, the ritual (plus/light)
   if req.newGame then
     local okT, line = pcall(function() return Content.text(c, "plus", "first_notice", "en") end)
     if okT and type(line) == "string" then self.firstNotice = line end
@@ -104,6 +106,7 @@ function S:update(dt)
     end
   end
   self.runner:update(dt)
+  do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR then pcall(PR.tick, self, f, dt) end end -- plus17: the prologue's first scene, card and hand-off to the opening
   self.field:update(dt)
   -- round 4: the open-road test patch (a + room with `road =`: road/RoadPatch swaps terrain, collision, sky, the bike)
   do local okR, eR = pcall(require("src.colosseum.plus.road.RoadPatch").tick, self, f, dt); if not okR then self.roadError = tostring(eR) end end
@@ -111,6 +114,7 @@ function S:update(dt)
   do local okG, eG = pcall(require("src.colosseum.plus.hm.HmGround").tick, self, f, dt); if not okG then self.groundError = tostring(eG) end end
   do local okD, eD = pcall(require("src.colosseum.plus.daycare.DayCarePlus").tick, self, f, dt); if not okD then self.daycareError = tostring(eD) end end -- dex2: the Agate Day-Care (steps, eggs, hatch, yard)
   pcall(require("src.colosseum.plus.items.PlusItems").tick, self, f, dt) -- items: late wraps (gifts, marts, finds, steps)
+  do local okL, eL = pcall(require("src.colosseum.plus.light.LightField").tick, self, f, dt); if not okL then self.lightError = tostring(eL) end end -- light1: Glow sources, tiers, seals (plus/light)
   -- round 9: the + moves' rows in this field's battle data (ROCK CLIMB / DEFOG, 16.6; + runs only)
   if f and not (f._battle18 and f._battle18.battle and f._battle18.battle.moves and f._battle18.battle.moves._plusMoves) then
     pcall(require("src.colosseum.plus.PlusMoves").install, f, self.watcher.content)
@@ -133,6 +137,8 @@ function S:draw()
   do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; local f = self.field:field(); if RP and RP.state and f and RP.state.f == f then pcall(RP.drawHud, RP.state, f) end end -- round 4
   do local RG = package.loaded["src.colosseum.plus.road.RoadGate"]; if RG and RG.handoff then pcall(RG.draw, self.field:field()) end end -- round 6: road -> town dissolve
   do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene then pcall(DC.draw, self) end end -- dex2: the hatch scene
+  do local LF = package.loaded["src.colosseum.plus.light.LightField"]; if LF and LF.scene then pcall(LF.draw, self) end end -- light1: the tier-up bloom
+  do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR and PR.cardState then pcall(PR.draw, self) end end -- plus17: the prologue's chapter card
   if self.editor then self.editor:draw() end
   if self.toastText then
     local g = love.graphics

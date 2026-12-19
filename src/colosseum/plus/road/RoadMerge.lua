@@ -327,6 +327,7 @@ function M.bakeCross(order)
       local chunk, nv = {}, 0
       local function flush()
         if #chunk >= M.MIN then
+          do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; if RP and RP._entering then RP.yieldPoint() end end -- road9: a staged enter gives the frame back between bakes
           local ok, obj, box = pcall(M.bakeMulti, chunk)
           if ok and obj then
             groups[#groups + 1] = { obj = obj, box = box, m = chunk[1].m, far = g.far, n = #chunk, members = chunk }

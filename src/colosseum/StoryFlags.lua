@@ -57,7 +57,7 @@ end
 function S:storyPoint()
   local p = S.STORY_FIRST - 1
   for id = S.STORY_FIRST, S.STORY_LAST do
-    if self:test(id) then p = id else break end
+    if self:test(id) then p = id elseif not (S.TEMP62 and S.TEMP62[id]) then break end -- story62: a temporary (area 1 / 2) milestone is zeroed by the game's floor start, not progress (field/FlagArea62)
   end
   return p
 end

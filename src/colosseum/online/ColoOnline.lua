@@ -1100,8 +1100,9 @@ function CO:drawStatus(ctx, c)
   local dev = self.lastDevice
   if dev == "pad" or dev == "key" then
     for _, it in ipairs(items) do
-      if it.text == "CHAT" then it.text = dev == "pad" and "LT CHAT" or "Y CHAT"
-      elseif it.text == "LINK" then it.text = dev == "pad" and "RT LINK" or "L LINK" end
+      -- coordinator 2026-12-18 (user): triggers only zoom; quick chat is L3, LINK is R3
+      if it.text == "CHAT" then it.text = dev == "pad" and "L3 CHAT" or "Y CHAT"
+      elseif it.text == "LINK" then it.text = dev == "pad" and "R3 LINK" or "L LINK" end
     end
   end
   if self:top() then return end

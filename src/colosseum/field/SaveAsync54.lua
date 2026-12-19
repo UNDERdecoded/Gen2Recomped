@@ -72,34 +72,45 @@ end
 function M.hookReads()
   if hooked or not (love and love.filesystem and love.filesystem.read) then return end
   local fs = love.filesystem
-  hooked = { read = fs.read, getInfo = fs.getInfo, remove = fs.remove }
+  -- story60 (FRONT r13: a quit crash "attempt to index upvalue 'hooked'"): each hook's wrappers close over their
+  -- OWN originals (o) and an inert flag, never the module upvalue - a wrapper that other wrappers sit on top of
+  -- stays in their chain after unhookReads and must keep passing calls through
+  local o = { read = fs.read, getInfo = fs.getInfo, remove = fs.remove, inert = false }
+  hooked = o
   local w = {}
   w.read = function(a, b, ...)
-    if a == "string" or a == "data" then guard(b); return hooked.read(a, b, ...) end
+    if o.inert then return o.read(a, b, ...) end
+    if a == "string" or a == "data" then guard(b); return o.read(a, b, ...) end
     local data = b == nil and queuedBytes(a)
     if data then M.stats.queuedReads = (M.stats.queuedReads or 0) + 1; return data, #data end
     guard(a) -- (a size limit with queued bytes: wait for the write)
-    return hooked.read(a, b, ...)
+    return o.read(a, b, ...)
   end
-  if hooked.getInfo then w.getInfo = function(name, ...)
-    local info = hooked.getInfo(name, ...)
+  if o.getInfo then w.getInfo = function(name, ...)
+    local info = o.getInfo(name, ...)
+    if o.inert then return info end
     if info == nil and queuedBytes(name) and select("#", ...) == 0 then return { type = "file", size = #queuedBytes(name), modtime = os.time() } end
     return info
   end end
-  if hooked.remove then w.remove = function(name, ...) guard(name); return hooked.remove(name, ...) end end
-  hooked.w = w
+  if o.remove then w.remove = function(name, ...) if not o.inert then guard(name) end; return o.remove(name, ...) end end
+  o.w = w
   fs.read = w.read
   if w.getInfo then fs.getInfo = w.getInfo end
   if w.remove then fs.remove = w.remove end
 end
 
--- out again (only where this hook is still the outermost)
+-- out again: restored where this hook is still the outermost; a wrapper buried under later ones turns inert
+-- (passes straight through) instead of losing what it closes over
 function M.unhookReads()
-  if not hooked then return end
-  local fs, w = love.filesystem, hooked.w
-  if fs.read == w.read then fs.read = hooked.read end
-  if w.getInfo and fs.getInfo == w.getInfo then fs.getInfo = hooked.getInfo end
-  if w.remove and fs.remove == w.remove then fs.remove = hooked.remove end
+  local o = hooked
+  if not o then return end
+  local fs, w = love and love.filesystem, o.w
+  o.inert = true
+  if fs and w then
+    if fs.read == w.read then fs.read = o.read end
+    if w.getInfo and fs.getInfo == w.getInfo then fs.getInfo = o.getInfo end
+    if w.remove and fs.remove == w.remove then fs.remove = o.remove end
+  end
   hooked = nil
 end
 

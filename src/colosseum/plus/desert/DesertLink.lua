@@ -96,7 +96,8 @@ function M.regions(zone)
   return out
 end
 
-local function entryFor(road, back)
+local function entryFor(road, back, key)
+  do local okE, LE = pcall(require, "src.colosseum.plus.legends.LegendEntries"); if okE and key and road.id then return LE.add(road, road.id, key, { back[1], 0, back[2], back[3] or 0 }) end end -- legends r9: a fixed number per key (legends/LegendEntries), not the load order
   road.entries = road.entries or {}
   road.entries[#road.entries + 1] = { back[1], 0, back[2], back[3] or 0 }
   return #road.entries
@@ -115,7 +116,7 @@ local function addDoors(c, road, doors, tag)
       road.doors[#road.doors + 1] = d
       M.stats.doors = M.stats.doors + 1
       if type(back) == "table" then
-        local ix = entryFor(road, back)
+        local ix = entryFor(road, back, "desert:" .. tostring(d.id)) -- legends r9: keyed
         d._backEntry = ix
         local target = backFor and c.rooms[backFor.room]
         local _, od = find(target and target.doors, backFor and backFor.door)

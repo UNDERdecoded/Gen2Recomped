@@ -43,6 +43,7 @@ end
 function Editor.load(opts)
   opts = opts or {}
   Editor.onClose = opts.onClose
+  Editor.onColosseum = opts.onColosseum -- front r13: a COLOSSEUM button opens the GameCube layout's editor
   Editor.drag = nil
   Editor.rects = {}
   Editor.fonts = {
@@ -196,6 +197,7 @@ function Editor.draw()
   end
   chromeBtn(reset, "Reset", { 60, 70, 110 })
   chromeBtn(done, "Done", PAL.green)
+  if Editor.onColosseum then Editor.rects.colosseum = { x = reset.x - 10 * s - btnW * 1.2, y = reset.y, w = btnW * 1.2, h = btnH }; chromeBtn(Editor.rects.colosseum, "Colosseum", { 40, 60, 120 }) end -- front r13
 
   -- enable toggle card
   local cardY = oy + barH + pad + 14 * s
@@ -281,6 +283,7 @@ end
 local function beginDrag(id, x, y)
   -- chrome takes priority over controls
   if inside(Editor.rects.done, x, y) then close(); return end
+  if Editor.onColosseum and inside(Editor.rects.colosseum, x, y) then local cb = Editor.onColosseum; persist(); Editor.unload(); Editor.onColosseum = nil; cb(); return end -- front r13
   if inside(Editor.rects.reset, x, y) then resetLayout(); return end
   if inside(Editor.rects.toggle, x, y) then toggleEnabled(); return end
   if inside(Editor.rects.sizeDown, x, y) then

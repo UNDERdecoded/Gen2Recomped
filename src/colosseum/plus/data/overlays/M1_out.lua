@@ -17,7 +17,9 @@ return {
   },
   doors = {
     -- TEST: a + door into the + room "plus:test_annex" (opens once Tamsin was helped)
+    -- polish6 (user 2026-12-18: "the TEST annex_door: hide it from players or give it an entrance"): a bare door spot with
+    -- no building, so it is a DEVELOPER-only door now (PlusCond { dev = true }: colosseum_plus/dev/editor.txt)
     { id = "annex_door", x = -78, y = 0, z = 66, r = 5, to = { room = "plus:test_annex", entry = 1 },
-      when = { flag = "test_ledger.helped" } },
+      when = { all = { { flag = "test_ledger.helped" }, { dev = true } } } },
   },
 }

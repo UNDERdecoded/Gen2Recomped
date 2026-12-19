@@ -33,7 +33,7 @@ Store.FILE = "colosseum_tex.lua"
 Store.DIR = "enhanced/"
 
 Store.DEFAULTS = {
-  enabled = true,       -- ENHANCED TEXTURES (graphics switch; LOW keeps originals)
+  enabled = true,       -- ENHANCED TEXTURES (graphics switch; every preset since texture round 7)
   scale = 2,            -- 2 / 4
   quality = "builtin",  -- builtin / external / auto (texture round 3: the tool for stone / brick, the network elsewhere)
   model = "realesr-animevideov3", -- external model

@@ -212,11 +212,11 @@ function M.build(f, def)
       end
     end
   else
-    M.box(wb, S, x0 - P, z1, x1 + P, z1 + P, 0, h)
+    M.box(wb, S, x0 - P, z1, x1 + P, z1 + P, 0, def.southH or h) -- polish7: a lower camera-side wall (HmGround `southH`)
   end
   M.box(wb, S, x0 - P, z0, x0, z1, 0, h)
   M.box(wb, S, x1, z0, x1 + P, z1, 0, h)
-  for _, w in ipairs(def.walls or {}) do M.box(wb, S, w[1], w[2], w[3], w[4], 0, w[5] or h) end
+  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def)) do M.box(wb, S, w[1], w[2], w[3], w[4], 0, w[5] or h) end -- polish8: drawn through the camera cut (polish/PolishEdge.drawWalls)
   -- round 9 (verticality): RAMPS drawn as flights of STAIRS (one step per ~8 u; the collision is the smooth ramp)
   for _, r in ipairs(def.ramps or {}) do
     local axis = r.axis or "z"

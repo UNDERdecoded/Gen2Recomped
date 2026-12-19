@@ -26,6 +26,7 @@ return {
     -- polish1: Pyrite's canyon walls as rock skins with a broken top line (the disc's town sits in a red canyon), worn
     -- concrete and gravel, oil-dark ground under the stalls, a trail to each door (polish/PolishTerrain, town/TownTerrain)
     polish = {
+      edge = { h = 6, s = "wall", cap = "plate", face = "wall", drop = 16, clear = { 0 }, posts = { every = 56, w = 6, h = 13, s = "wall", cap = "plate" }, apron = { s = "floor", tint = { 206, 178, 140 }, hold = 0.55 } }, -- polish8 (sweep: the 64 u south wall filled the frame): a low rock parapet, the slope below (polish/PolishEdge)
       patches = {
         { x = -50, z = 20, r = 40, s = "gray" }, { x = 30, z = 30, r = 44, s = "gray" }, { x = 70, z = -30, r = 30, s = "gray" },
         { x = -60, z = -40, r = 30, s = "gray" }, { x = 0, z = 100, r = 34, s = "gray" }, { x = -10, z = 60, r = 28, s = "gray", tint = { 170, 166, 160 } },

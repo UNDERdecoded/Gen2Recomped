@@ -7,6 +7,7 @@ return {
   title = "GULL ROCK CAVE",
   entries = { { 0, 0, 205, 180 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave",
     x0 = -180,
     z0 = -240,

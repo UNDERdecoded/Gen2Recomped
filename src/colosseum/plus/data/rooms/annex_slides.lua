@@ -14,7 +14,7 @@ local WALL = { room = "D4_tower_2F", mat = 15, px = { 0, 0, 256, 256 }, tile = 6
 local MARBLE = { room = "D4_tower_2F", mat = 2, px = { 0, 0, 256, 256 }, tile = 40 }
 local BAND = { room = "D4_tower_2F", mat = 4, px = { 0, 0, 256, 64 }, tile = 48, h = 8 }
 local CARPET = { room = "D4_tower_2F", mat = 119, px = { 0, 0, 256, 256 }, tile = 60 }
-return {
+local room = {
   kind = "room",
   id = "plus:annex_slides",
   base = "M1_houseA_1F",
@@ -22,6 +22,7 @@ return {
   -- 1 = in from the landing (south doorway); 2 = out of the tube lift (the north landing)
   entries = { { 0, 0, 200, 180 }, { 0, 0, -150, 180 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -160, z0 = -220, x1 = 160, z1 = 220,
     wallH = 110,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
@@ -87,3 +88,42 @@ return {
     { id = "rail_n", piece = "realgam.curved_rail", x = 100, y = 0, z = -110, f = 0, scale = 0.5, solid = false },
   },
 }
+
+-- polish5 (COLOSSEUM_PLUS.md 17.22): the SLIDER HALL dressed as Realgam Tower's halls BY REFERENCE (D4_tower_2F's marble and
+-- frieze, D4_out_2's carved pier band, glass panels and landing target): marble piers with bases and capitals round the walls,
+-- a string course and a deep cornice, a tall glass wall behind the tube lift framed as the hall's end, glass-panelled piers
+-- at the slider band's ends, a target medallion in the lobby, the walls' tops carried out (no void), contact shade.
+-- Visual only: the sliders, the generator puzzle and the collision are unchanged.
+do
+  local D4 = function(mat, px, tile) return { room = "D4_out_2", mat = mat, px = px, tile = tile } end
+  local g = room.ground
+  g.polish = {
+    hall = {
+      surfaces = { pier = D4(16, { 0, 0, 512, 256 }, 44), glass = D4(51, { 0, 128, 256, 128 }, 56), target = D4(44, { 0, 0, 128, 128 }, 40),
+        frieze = D4(10, { 0, 0, 256, 128 }, 36) },
+      pilasters = { every = 64, w = 12, d = 5, s = "trim", base = { h = 10, d = 2, s = "band" }, cap = { h = 8, d = 3, s = "frieze" } },
+      skirting = { h = 6, d = 2, s = "band" },
+      ledges = { { y = 62, h = 5, d = 3, s = "frieze" } },
+      cornice = { h = 9, d = 7, s = "frieze" },
+      backdrop = { x = 0, z = -219, y = 0, w = 70, h = 96, s = "pier", frame = "trim", tint = { 236, 236, 240 } },
+      posts = {
+        { x = -142, z = 102, y = 24, w = 8, h = 40, s = "glass", base = "trim", cap = "frieze" }, { x = 142, z = 102, y = 24, w = 8, h = 40, s = "glass", base = "trim", cap = "frieze" },
+        { x = -150, z = -200, w = 10, h = 70, s = "pier", base = "trim", cap = "frieze" }, { x = 150, z = -200, w = 10, h = 70, s = "pier", base = "trim", cap = "frieze" },
+      },
+      floor = {
+        medallions = { { 0, 168, 16, y = 0.6, s = "target", ring = { w = 2.5, h = 0.9, s = "trim" } } },
+        nosing = { s = "trim", h = 1.6, d = 2 },
+        ao = { w = 16, a = 0.45 },
+      },
+      rim = { w = 120, s = "trim", tint = { 200, 196, 192 } },
+      apron = { depth = 140, s = "floor", tint = { 170, 166, 162 } },
+    },
+  }
+  g.light = { amb = { 0.56, 0.56, 0.6 }, inf = { { 0.3, 0.85, 0.4, 0.66, 0.66, 0.64 } },
+    pts = { { 0, 80, -200, 0.8, 0.9, 1.0 }, { -100, 60, 150, 1.0, 0.86, 0.66 }, { 100, 60, 150, 1.0, 0.86, 0.66 }, { -100, 50, -40, 0.7, 0.8, 1.0 } } }
+  room.look = { glows = {
+    { 0, 60, -214, 40, c = { 0.75, 0.88, 1.0 }, a = 0.22 },
+    { -142, 66, 102, 5, c = { 0.6, 0.85, 1.0 }, a = 0.5, pulse = 4 }, { 142, 66, 102, 5, c = { 0.6, 0.85, 1.0 }, a = 0.5, pulse = 4 },
+  } }
+end
+return room

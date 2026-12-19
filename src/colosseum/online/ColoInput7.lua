@@ -63,6 +63,14 @@ function I.install(co)
   co._input7 = true
   co.pad = PI().new()
   co.lastDevice = co.lastDevice or "key"
+  do -- road9: riding the bike (COLOSSEUM+ road), the field is not free for the online shortcuts: LT / L3 / R3 / A / L / T / Y
+    local oFree = co.fieldFree -- are the bike's brake, horn, recentre, boost and camera keys (RideInput9)
+    function co:fieldFree(f, ...)
+      local RI = package.loaded["src.colosseum.plus.road.RideInput9"]
+      if RI and f and RI.riding(f) then return false end
+      return oFree(self, f, ...)
+    end
+  end
   local h, me = co.host, co
 
   -- the one way to start talking to a player (A facing, a click / tap on them)
@@ -124,11 +132,8 @@ function I.install(co)
     if a ~= "triggerleft" and a ~= "triggerright" then return end
     local down = (v or 0) > PI().TRIGGER
     local key = a == "triggerleft" and "ltDown" or "rtDown"
-    local free = not self:top() and self:fieldFree(self:field())
-    if down and not self[key] and free then
-      if a == "triggerleft" and CW().isIn() then self:push(Screens().quick())
-      end -- coordinator 2026-12-17 (user): RT only zooms (PadInput41.camera); LINK is the right-stick click
-    end
+    -- coordinator 2026-12-17/18 (user): both triggers ONLY zoom (PadInput41.camera);
+    -- quick chat is the left-stick click (L3), LINK the right-stick click (R3) - see onButton above
     self[key] = down
   end
 

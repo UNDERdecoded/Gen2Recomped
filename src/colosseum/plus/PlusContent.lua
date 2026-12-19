@@ -136,7 +136,9 @@ function V:cond(c, path)
     self:str(c, "flag", path, false, REF)
     if c.is ~= nil and type(c.is) ~= "boolean" then self:err(path .. ".is", "true or false") end
   elseif c.story ~= nil then self:num(c, "story", path)
-  else self:err(path, "a condition needs flag, story, all, any, credits, visited, badges or discFlag") end
+  elseif c.dev ~= nil then -- polish6: developer-only content (PlusCond)
+    if type(c.dev) ~= "boolean" then self:err(path .. ".dev", "true or false") end
+  else self:err(path, "a condition needs flag, story, all, any, credits, visited, badges, discFlag or dev") end
 end
 
 -- round 3: a place { room = "<disc room | plus:id>", x, z, label = "text key"? }
@@ -491,6 +493,7 @@ function M.load(opts)
     elseif k == "room" and fromDev then c.devRooms[rec.id] = rec
     elseif k == "room" then
       if c.rooms[rec.id] then addErr(file .. ": room " .. rec.id .. " defined twice") else c.rooms[rec.id] = rec end
+      pcall(function() require("src.colosseum.plus.polish.PolishEdge").apply(rec) end) -- polish8: a camera-side edge record (polish/PolishEdge) -> southH, parapet, apron
     elseif k == "trainers" then for _, t in ipairs(rec.list or {}) do c.trainers[rec.ns .. "." .. t.id] = t end
     elseif k == "encounters" then for _, t in ipairs(rec.tables or {}) do c.encounters[rec.ns .. "." .. t.id] = t end
     elseif k == "moves" then -- round 9
@@ -550,7 +553,10 @@ function M.load(opts)
   end
   do local okD, Dr = pcall(require, "src.colosseum.plus.assets.Dress"); if okD then local okA, eA = pcall(Dr.apply, c, fs, base, M); if not okA then c.errors[#c.errors + 1] = "dress: " .. tostring(eA) end end end -- interiors1: DRESS files (data/dress) over + rooms
   do local okT, T = pcall(require, "src.colosseum.plus.town.TownLink"); if okT then local okA, eA = pcall(T.apply, c); if not okA then c.errors[#c.errors + 1] = "town link: " .. tostring(eA) end end end -- plus12: CINDERSTEP's turn-off on R5 (town/TownLink)
+  do local okLv, LvL = pcall(require, "src.colosseum.plus.lava.LavaLink"); if okLv then local okA, eA = pcall(LvL.apply, c); if not okA then c.errors[#c.errors + 1] = "lava link: " .. tostring(eA) end end end -- groudon1: LQ04's way down from the INNER VOLCANO (lava/LavaLink)
   do local okL, LR = pcall(require, "src.colosseum.plus.legends.LegendRoad"); if okL then local okA, eA = pcall(LR.apply, c); if not okA then c.errors[#c.errors + 1] = "legend road: " .. tostring(eA) end end end -- legends r3: trail markers / chapter gates at the road doors (legends/LegendRoad)
+  do local okP2, P2 = pcall(require, "src.colosseum.plus.prologue.P2Road"); if okP2 then local okA, eA = pcall(P2.apply, c); if not okA then c.errors[#c.errors + 1] = "p2 road: " .. tostring(eA) end end end -- plus17: chapter P2 THE LONG ROAD placed on R1 (prologue/P2Road)
+  do local okCK, CK = pcall(require, "src.colosseum.plus.postgame.CellKit"); if okCK then local okA, eA = pcall(CK.apply, c); if not okA then c.errors[#c.errors + 1] = "cell kit: " .. tostring(eA) end end end -- postgame1: E2's recovery cells dressed (postgame/CellKit)
   do local okDL, DL = pcall(require, "src.colosseum.plus.desert.DesertLink"); if okDL then local okA, eA = pcall(DL.apply, c); if not okA then c.errors[#c.errors + 1] = "desert link: " .. tostring(eA) end end end -- desert: the deep desert zones joined to their road rooms (desert/DesertLink)
   M.crossCheck(c)
   return c

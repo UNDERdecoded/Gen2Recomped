@@ -764,7 +764,7 @@ function TE.budgetName(settings, osName)
   local b = (settings or {}).budget or "auto"
   if b == "full" or b == "light" then return b end
   osName = osName or (love and love.system and love.system.getOS()) or ""
-  return (osName == "Android" or osName == "iOS") and "light" or "full"
+  return (osName == "Android" or osName == "iOS" or osName == "NX") and "light" or "full" -- texture round 7: the Switch too
 end
 function TE.budget(settings, osName) return TE.BUDGETS[TE.budgetName(settings, osName)] end
 -- texture round 5: PNG encoding was a bottleneck of whole runs (the job waited on the 3 encoder
@@ -1315,12 +1315,8 @@ function TE.wanted(tc)
   local s = Store.settings()
   if not s.enabled then return false end
   if s.unsupported and Caps().unsupportedNow(s.unsupported) then return false end -- texture round 6
-  if tc and tc.quality == "half" then return false end
-  local ok, GS = pcall(require, "src.colosseum.GfxSettings")
-  if ok and GS and GS.doc then
-    local okD, d = pcall(GS.doc)
-    if okD and type(d) == "table" and d.preset == "low" then return false end
-  end
+  -- texture round 7: LOW / TEXTURE SIZE HALF no longer refuse them (a phone starts on LOW, so the
+  -- phones never showed a built store); HALF shows them at half the store's size (TexFit7)
   return true
 end
 
@@ -1335,11 +1331,12 @@ function TE.loadEnhanced(tc, hash)
   local ok, id = pcall(love.image.newImageData, love.filesystem.newFileData(s, hash .. ".png"))
   if not ok then return nil end
   if e.ow and (id:getWidth() ~= e.ow or id:getHeight() ~= e.oh) then id:release(); return nil end
-  local img = love.graphics.newImage(id, { mipmaps = true })
+  local img, bytes = require("src.colosseum.tex.TexFit7").texture(id, tc.quality) -- texture round 7: HALF = half the store's size
   id:release()
   if e.maps or e.mat then TE.maps[img] = { backend = b, hash = hash, entry = e } end
   TE.loaded = (TE.loaded or 0) + 1
-  return img, (e.ow or 0) * (e.oh or 0) * 4 * 4 / 3
+  TE.loadedBytes = (TE.loadedBytes or 0) + bytes
+  return img, bytes
 end
 
 local detailImg
@@ -1464,14 +1461,14 @@ function TE.roomHashes(tc)
 end
 
 -- the enhanced image for a stored entry (for the swap), or nil
-function TE.imageFor(backend, hash, entry)
+function TE.imageFor(backend, hash, entry, quality)
   if not Caps().entryOk(entry) then return nil end -- texture round 6
   local s = backend:read(Store.files(hash).a)
   if not s then return nil end
   local ok, id = pcall(love.image.newImageData, love.filesystem.newFileData(s, hash .. ".png"))
   if not ok then return nil end
   if entry.ow and (id:getWidth() ~= entry.ow or id:getHeight() ~= entry.oh) then id:release(); return nil end
-  local img = love.graphics.newImage(id, { mipmaps = true })
+  local img = require("src.colosseum.tex.TexFit7").texture(id, quality) -- texture round 7
   id:release()
   img:setFilter("linear", "linear")
   pcall(img.setMipmapFilter, img, "linear")
@@ -1498,7 +1495,7 @@ function TE.startPreview(opts)
     onAlbedo = function(hash, id)
       local orig = tc.images and tc.images[hash]
       if orig and not TE.swap[orig] then
-        local ok, img = pcall(love.graphics.newImage, id, { mipmaps = true })
+        local ok, img = pcall(require("src.colosseum.tex.TexFit7").texture, id, tc.quality) -- texture round 7: HALF on phones
         if ok and img then
           img:setFilter("linear", "linear")
           pcall(img.setMipmapFilter, img, "linear")
@@ -1516,7 +1513,7 @@ function TE.startPreview(opts)
         local img = pv.ready[hash]
         pv.ready[hash] = nil
         if img and (entry.maps or entry.mat) then TE.maps[img] = { backend = backend, hash = hash, entry = entry } end
-        img = img or TE.imageFor(backend, hash, entry)
+        img = img or TE.imageFor(backend, hash, entry, tc.quality)
         if img then TE.swap[orig] = img; pv.swapped = pv.swapped + 1 end
       end
     end })
@@ -1659,7 +1656,7 @@ function TE.optionRows(rows, O)
   pcall(TE.prewarm) -- texture round 3: the network is ready before PREVIEW is pressed
   rows[#rows + 1] = { section = "ENHANCED TEXTURES" }
   rows[#rows + 1] = { action = "tex", texId = "enabled", label = "ENHANCED TEXTURES",
-    note = "Textures enhanced on this machine (launcher > settings > ENHANCE TEXTURES). LOW keeps the originals. Next room." }
+    note = "Textures enhanced on this machine (launcher > settings > ENHANCE TEXTURES). Every preset; TEXTURE SIZE HALF shows them at half the enhanced size. Next room." }
   rows[#rows + 1] = { action = "tex", texId = "preview", label = "PREVIEW: ENHANCE THIS ROOM",
     note = "Enhance only this room's textures now, in the background (a few seconds to a minute). They replace the originals on screen as they finish. Again = pause / go on." }
   if O and not O._texWrapped then

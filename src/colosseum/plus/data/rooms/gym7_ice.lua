@@ -21,6 +21,7 @@ return {
   title = "SALTWIND ICE HOUSE",
   entries = { { 0, 0, 236, 180 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -150, z0 = -250, x1 = 150, z1 = 250,
     wallH = 110, -- plus14
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

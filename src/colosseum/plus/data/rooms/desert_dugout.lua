@@ -10,6 +10,7 @@ local room = {
   title = "ROSKA'S DUGOUT",
   entries = { { 0, 0, 92, 180 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave",
     x0 = -130,
     z0 = -110,
@@ -55,8 +56,11 @@ do
   }
   g.polish = {
     faces = { inset = 5, peaks = 18, tint = { 222, 192, 156 } }, scree = { n = 2, r = 6, h = 5 },
-    relief = { seed = 71, noise = { amp = 1.0, scale = 40 }, mounds = { { -110, 70, 22, 18, 5 }, { 110, 80, 22, 20, 5 } }, flat = { { 70, -70, 30 }, { -46, -40, 24 } } },
-    patches = { { x = -20, z = 20, r = 40, s = "dirt", tint = { 214, 196, 170 } }, { x = 60, z = -40, r = 30, s = "dirt", tint = { 196, 168, 140 } } },
+    relief = { seed = 71, noise = { amp = 2.0, scale = 30 }, -- (polish11: amp 1.0 -> 2.0, scale 40 -> 30: the sand floor read as one flat sheet)
+      mounds = { { -110, 70, 22, 18, 5 }, { 110, 80, 22, 20, 5 } }, flat = { { 70, -70, 30 }, { -46, -40, 24 } } },
+    -- polish10: the two dark-earth patches read as black mud blots on the sand from every camera: gone (the floor's wear
+    -- is LegendLife decals now, polish/PolishPatch)
+    patches = {},
   }
   room.roadCam = { pitch = 0.62, dist = 110, yaw = 0 }
 end

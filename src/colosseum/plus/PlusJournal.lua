@@ -342,6 +342,7 @@ function M.draw(session, f, L)
     if i == j.tab then g.setColor(0.12, 0.94, 0, a); g.rectangle("fill", tx, 112 + th + 2, ui:textWidth(1, name), 2) end
     tx = tx + ui:textWidth(1, name) + 22
   end
+  if M.TABS[j.tab] == "LIGHT" then local okL, doneL = pcall(require("src.colosseum.plus.light.LightUi").drawJournal, session, f, ui, a, th); if okL and doneL then g.setColor(1, 1, 1, 1); ui:finish(); return end end -- light1: the LIGHT tab (plus/light/LightUi)
   -- round 7: the BADGES tab (the badge case + the HMs: owned, badge, who knows the move)
   if M.TABS[j.tab] == "BADGES" then
     pcall(M.drawBadges, session, f, ui, a, th)
@@ -356,14 +357,24 @@ function M.draw(session, f, L)
   if ph then
     for _, l in ipairs(ui:wrap(1, line(c, "plus", ph) or "Nothing here yet.", 560) or {}) do ui:text(1, l, 42, y, { color = DIM }); y = y + th + 2 end
   elseif #list == 0 then ui:text(1, "No entries yet.", 42, y, { color = DIM }) end
-  for i, q in ipairs(list) do
+  -- coordinator 2026-12-18 (user): the list scrolls with the cursor (rows that fit above the key legend at y 430)
+  local rowH = th + 8
+  local rows = math.max(1, math.floor((430 - y) / rowH))
+  j.top = j.top or 1
+  if j.sel < j.top then j.top = j.sel end
+  if j.sel > j.top + rows - 1 then j.top = j.sel - rows + 1 end
+  j.top = math.max(1, math.min(j.top, math.max(1, #list - rows + 1)))
+  if j.top > 1 then ui:text(1, "^", 30, y - rowH + 4, { color = DIM }) end
+  for i = j.top, math.min(#list, j.top + rows - 1) do
+    local q = list[i]
     local mark = q.state == "done" and "+" or (q.state == "locked" and "x" or (q.state == "offered" and "!" or (q.tracked and ">" or "-")))
     local col = i == j.sel and GREEN or WHITE
     local t = mark .. " " .. q.title
     while #t > 4 and ui:textWidth(1, t) > 255 do t = t:sub(1, -5) .. ".." end -- round 3: keep clear of the panel
     ui:text(1, t, 42, y, { color = col })
-    y = y + th + 8
+    y = y + rowH
   end
+  if j.top + rows - 1 < #list then ui:text(1, "v", 30, y - 4, { color = DIM }) end
   -- the chosen quest
   local q = list[j.sel]
   if q then

@@ -15,7 +15,9 @@ return {
   title = "The Lineworkers' Key",
   type = "main",
   legendKeyOf = "lq02",
-  offer = { all = { GATE, KEPT } },
+  -- legends r10: LQ02 depends on chapter I6 (the relay station on the mesa's foot) - the key quest is offered once I6 is done;
+  -- a save that already asked it (or holds the key / is on the mesa: KEPT) keeps it
+  offer = { all = { GATE, KEPT, { any = { { flag = "i6.done" }, { flag = "lq02k.asked" }, { flag = "lq02k.key" } } } } },
   offerHint = "offer_hint",
   doneHint = "done_hint",
   where = { room = "plus:road_r3", x = 330, z = 11490, label = "lq02k.where" },
@@ -53,6 +55,7 @@ return {
       p.speaker("teo")
       if p.flag("key") then p.say("teo_after"); return end
       if not p.flag("asked") then
+        if not p.flag("i6.done") then p.say("teo_i6"); return end -- legends r10: chapter I6 first (the relay station)
         p.say("teo_ask")
         p.setFlag("asked")
         p.setQuest("active")

@@ -212,8 +212,10 @@ function T.segment(def, frame)
   local RELIEF = tonumber(TP.relief) or 1
   local DUNES = tonumber(TP.dunes) or 1
   local HARD_T = tonumber(TP.hardpan) or 0.6 -- lower = more hardpan (a salt pan)
+  local SANDS = type(def.legendSands) == "table" and def.legendSands or {} -- legends r9: { { x, z, r } } road units: sand only (kindL)
   s.tint = type(TP.tint) == "table" and TP.tint or nil
   s.roadColour = type(TP.road) == "table" and TP.road or nil
+  s.texk = type(TP.texk) == "table" and TP.texk or nil -- polish5: per-segment detail maps per kind (the Northreach wears SNOW, road/TerrainTex kind 5)
   local CANYONS = type(def.canyons) == "table" and def.canyons or {}
   local fr = frame or require("src.colosseum.plus.road.RoadFrame").new(0)
   s.frame = fr
@@ -394,6 +396,7 @@ function T.segment(def, frame)
     if d < s.roadHalf then return T.KIND.road end
     if s.outcropL(x, z) > 0.5 then return T.KIND.rock end
     if s.plaza(x, z) > 0.6 then return T.KIND.hardpan end
+    for _, sp in ipairs(SANDS) do local dx, dz, r = x - (sp[1] or sp.x or 0), z - (sp[2] or sp.z or 0), sp[3] or sp.r or 120; if dx * dx + dz * dz < r * r then return T.KIND.sand end end -- legends r9: a trail mouth's drifted sand (def.legendSands, legends/LegendRoad roadMark `sand`): no crust patch's hard texture edge through its view
     local wx, wz = fr:toWorld(x, z)
     if vnoise(wx, wz, 340, seed + 7) > HARD_T then return T.KIND.hardpan end
     return T.KIND.sand
@@ -556,8 +559,9 @@ function T.mesh(ch, step)
   -- road4 (draw calls): kinds that wear the same detail map share ONE part (their palettes are in the vertex colours):
   -- at most 4 draws a chunk instead of up to 11
   local byTex = {}
+  local function texOf(k) return (seg and seg.texk and seg.texk[k]) or T.TEXK[k] or k end -- polish5: the segment's own maps first
   for k = 1, T.KINDS do
-    local tk = T.TEXK[k] or k
+    local tk = texOf(k) -- polish5 (was T.TEXK[k] or k)
     if not byTex[tk] or T.SPLIT_KINDS then byTex[tk] = { verts = {}, n = 0, k = k } end
     parts[k] = byTex[tk]
   end
@@ -566,7 +570,7 @@ function T.mesh(ch, step)
   local function put(P, i, j, yOff)
     local v, n = P.verts, P.n
     local x, z = x0 + i * S, z0 + j * S
-    local U = UK[T.TEXK[P.k] or P.k] or TT.UV_UNITS
+    local U = UK[texOf(P.k)] or TT.UV_UNITS -- polish5 (was T.TEXK[P.k] or P.k)
     local ux, uz = x, z
     if fr then ux, uz = fr:toLocal(x, z) end -- round 6: UVs in road units
     local y = H(i, j) + (yOff or 0)
@@ -615,7 +619,7 @@ function T.mesh(ch, step)
     if P.n > 0 and not done[P] then
       done[P] = true -- road4: a shared part once
       meshes[#meshes + 1] = { verts = P.verts, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0,
-        texture = { name = TT.NAMES[T.TEXK[k] or k], wrapS = 1, wrapT = 1 } }
+        texture = { name = TT.NAMES[texOf(k)], wrapS = 1, wrapT = 1 } } -- polish5 (was T.TEXK[k] or k)
     end
   end
   local bytes, info = Cmdl.build({ meshes = meshes }, function(tex) return tex.name end)

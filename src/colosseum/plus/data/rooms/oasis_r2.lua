@@ -14,6 +14,7 @@ return {
   title = "WASH-BEND OASIS",
   entries = { { 0, 0, 250, 180 }, { -30, 0, 0, 180 }, { 50, 0, 60, 180 } }, -- 2 / 3: on the deep patches (back up from below, riding)
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "canyon", x0 = -220, z0 = -220, x1 = 220, z1 = 340, -- polish1: z1 280 -> 340 (the camera stood inside the south wall at the way in)
     wallH = 60,
     dress = {
@@ -32,6 +33,7 @@ return {
     -- polish1: the basin's flat walls -> Pyrite-rock skins with a broken top line; a trail from the road; a green
     -- ring round the pool, sand and gravel patches, rim stones, curb rocks (polish/PolishTerrain + town/TownTerrain)
     polish = {
+      edge = { h = 3, s = "wall", cap = false, face = "wall", drop = 12, apron = { s = "floor", tint = { 226, 202, 162 }, hold = 0.6 } }, -- polish8 (sweep: the 58 u south wall filled the frame): the dunes run on past a low rock lip (polish/PolishEdge)
       patches = {
         { x = -20, z = 132, r = 34, s = "sand" }, { x = -120, z = 196, r = 40, s = "sand" }, { x = 76, z = 118, r = 26, s = "sand" },
         { x = -132, z = 70, r = 30, s = "grass", tint = { 196, 208, 176 } }, { x = -138, z = -6, r = 28, s = "dark", tint = { 196, 208, 176 } }, { x = -116, z = -82, r = 30, s = "grass", tint = { 196, 208, 176 } },

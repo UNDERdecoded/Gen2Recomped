@@ -753,6 +753,7 @@ function M.build(st, f)
         s = m[3] * (0.35 + math.random() * 0.25), ph = math.random() * 6, cx = m[1], cz = m[2], r = m[3], src = m, rise = m.rise } -- legends r4: src (its `when` / colour `c`)
     end
   end
+  pcall(require("src.colosseum.plus.legends.LegendLife").build, lk, look, M.U) -- legends r11: room life (decals, light pools, birds, dust, flags)
   st.legendLook = lk
   M.stats.builds = M.stats.builds + 1
   M.stats.tris = lk.tris
@@ -762,6 +763,7 @@ end
 function M.release(st)
   local lk = st and st.legendLook
   if not lk then return end
+  pcall(require("src.colosseum.plus.legends.LegendLife").release, lk) -- legends r11
   for _, k in ipairs({ "ice", "frost", "solid", "clear", "chains", "stream" }) do if lk[k] and lk[k].release then pcall(lk[k].release, lk[k]) end; lk[k] = nil end
   st.legendLook = nil
 end
@@ -848,7 +850,7 @@ function M.update(st, f, dt)
     lk.whenT = 0.5
     lk.off = {}
     local ses = st.session
-    for _, list in ipairs({ look.glows or {}, look.embers and { look.embers } or {}, look.mist or {} }) do
+    for _, list in ipairs({ look.glows or {}, look.embers and { look.embers } or {}, look.mist or {}, look.pools or {} }) do -- legends r11: + pools
       for _, e in ipairs(list) do
         if e.when then
           local ok, on = pcall(function() return ses and ses.field and ses.field:cond(e.when, f) end)
@@ -905,6 +907,7 @@ function M.update(st, f, dt)
     end
     for i = #lk.glints, 1, -1 do local g = lk.glints[i]; g.age = g.age + dt; if g.age > g.life then table.remove(lk.glints, i) end end
   end
+  if lk.life then pcall(require("src.colosseum.plus.legends.LegendLife").update, lk, look, f, dt, M.U) end -- legends r11: dust
   -- mist drifts slowly round its bank
   for _, m in ipairs(lk.mist) do
     m.x = m.x + sin(lk.t * 0.13 + m.ph) * 3 * dt
@@ -982,6 +985,12 @@ function M.draw3d(st, f, vp, view, vw, vh)
     g.setDepthMode("lequal", false); g.setBlendMode("alpha")
     lk.frost:setTexture(frostImage())
     g.draw(lk.frost)
+  end
+  -- legends r11: room life (ground wear, light pools, flags, birds, dust) - its own blend / depth modes
+  if lk.life and tex then
+    g.setShader(tex); sendVP(tex, vp)
+    pcall(require("src.colosseum.plus.legends.LegendLife").draw, lk, look, M.U, tex, view, amb, sun)
+    g.setColor(1, 1, 1, 1)
   end
   -- the ice sheets
   local shI = shader("ice", SH_ICE)
@@ -1122,5 +1131,8 @@ function M.drawScreen(st, f, vw, vh)
   g.pop()
   g.setColor(1, 1, 1, 1)
 end
+
+-- legends r11: the helpers legends/LegendLife draws with (looked up at call time)
+M.U = { mesh = mesh, gy = function(x, z) return gy(x, z) end, stream = drawStream, puff = puffImage }
 
 return M

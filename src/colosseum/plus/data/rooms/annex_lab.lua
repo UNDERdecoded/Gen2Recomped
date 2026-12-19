@@ -9,7 +9,7 @@ local WALL = { room = "D1_labo_B1", mat = 17, px = { 0, 0, 128, 256 }, tile = 34
 local BAND = { room = "D1_labo_B1", mat = 17, px = { 768, 640, 256, 64 }, tile = 60 }
 local PLATE = { room = "D1_labo_B1", mat = 17, px = { 768, 256, 128, 128 }, tile = 40 }
 local RIG_ON = { flag = "dh1.done", is = false }
-return {
+local room = {
   kind = "room",
   id = "plus:annex_lab",
   base = "M1_houseA_1F",
@@ -70,3 +70,42 @@ return {
     { id = "tubes_r", piece = "lights.tube_light", x = 60, y = 40, z = -176, f = 0, solid = false },
   },
 }
+
+-- polish5 (COLOSSEUM_PLUS.md 17.22): the ANNEX LAB in the Cipher lab's own look BY REFERENCE (D1_labo_B1: its circuit wall
+-- panels, red-striped machine columns, vents, the blue port): machine columns round the walls, a circuit-panel bulkhead
+-- framing the calibration rig, a pipe ledge and a deep cornice, vent grates and a framed rig floor, cold strip light,
+-- the walls' tops carried out (no void). Visual only: the rig, the tube lift and the collision are unchanged.
+do
+  local LB = function(px, tile) return { room = "D1_labo_B1", mat = 17, px = px, tile = tile } end
+  local g = room.ground
+  g.polish = {
+    hall = {
+      surfaces = { column = LB({ 768, 384, 64, 128 }, 22), circuit = LB({ 128, 0, 384, 256 }, 70), vent = LB({ 512, 256, 64, 128 }, 14),
+        port = LB({ 128, 512, 128, 128 }, 30), white = LB({ 640, 128, 128, 128 }, 30) },
+      pilasters = { every = 60, w = 10, d = 6, s = "column", base = { h = 6, d = 2, s = "trim" }, cap = { h = 6, d = 3, s = "trim" } },
+      skirting = { h = 5, d = 2, s = "trim" },
+      ledges = { { y = 54, h = 5, d = 5, s = "white" } },
+      cornice = { h = 8, d = 8, s = "trim" },
+      backdrop = { x = 0, z = -179, y = 0, w = 150, h = 80, s = "circuit", frame = "trim", tint = { 220, 228, 236 } },
+      boxes = { { -150, 70, -120, -140, 94, -80, "white" }, { 140, 70, -120, 150, 94, -80, "white" } },
+      floor = {
+        grates = { { -40, -20, -10, 20, s = "trim", axis = "x", every = 4 }, { 10, -20, 40, 20, s = "trim", axis = "x", every = 4 } },
+        medallions = { { -100, 104, 14, y = 0.6, s = "port", ring = { w = 2.5, h = 0.9, s = "trim" } } },
+        nosing = { s = "trim", h = 1.6, d = 2 },
+        ao = { w = 16, a = 0.5 },
+      },
+      rim = { w = 110, s = "trim", tint = { 170, 176, 184 } },
+      apron = { depth = 120, s = "floor", tint = { 150, 156, 164 } },
+    },
+  }
+  g.light = { amb = { 0.5, 0.56, 0.62 }, inf = { { 0.3, 0.85, 0.4, 0.6, 0.66, 0.74 } },
+    pts = { { 0, 50, -130, 0.55, 0.85, 1.0 }, { -100, 50, 100, 0.85, 0.92, 1.0 }, { 100, 50, 60, 0.85, 0.92, 1.0 }, { 0, 40, 0, 0.7, 0.8, 0.95 } } }
+  room.look = { glows = {
+    { 0, 30, -150, 30, c = { 0.45, 0.8, 1.0 }, a = 0.25, pulse = 3, when = { flag = "dh1.done", is = false } },
+    { -60, 40, -176, 6, c = { 0.7, 0.9, 1.0 }, a = 0.5 }, { 60, 40, -176, 6, c = { 0.7, 0.9, 1.0 }, a = 0.5 },
+  } }
+  local P = room.props
+  P[#P + 1] = { id = "p5_pipes_e", piece = "cipher_lab.machine_pipes", x = 132, y = 0, z = -160, f = 270 }
+  P[#P + 1] = { id = "p5_crates", piece = "cipher_lab.metal_crates", x = -128, y = 0, z = 150, f = 0 }
+end
+return room

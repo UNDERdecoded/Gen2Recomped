@@ -126,6 +126,7 @@ local function matFlags(m)
   if tex and tex.sphere then f = f + 32 end
   if m.env then f = f + ((m.env.colorOp or 7) % 16) * 256 end
   if m.cull then f = f + (m.cull % 4) * 4096 end
+  if m.zFlags then f = f + m.zFlags end -- models r14: bits 14+ the z mode + alpha test (models/ZMode14)
   return f
 end
 
@@ -401,6 +402,7 @@ function F.parse(bytes)
       uvScale = { f32at(bytes, o + 20), f32at(bytes, o + 24) }, renderMode = u32at(bytes, o + 28),
       sphere = floor(flags / 32) % 2 == 1, envOp = floor(flags / 256) % 16,
       cull = floor(flags / 4096) % 4,
+      zmode = floor(flags / 16384), -- models r14: models/ZMode14 (0 = not recorded)
     }
     if msize >= 48 then
       local es = u32at(bytes, o + 32)

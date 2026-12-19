@@ -161,6 +161,7 @@ function CM.fromBytes(bytes, texCache)
     -- the coverage (black = see-through)
     part.mask = mat.pe and mat.pe.colormap == 2 and img ~= nil or false
     if part.mask then part.translucent = true end
+    pcall(require("src.colosseum.models.ZMode14").apply, part, mat) -- models r14: the game's z mode + alpha test (0x801B29E4)
   end
   self:_centroids(bytes, m)
   table.sort(self.parts, function(a, b)
@@ -261,14 +262,17 @@ function CM:draw(viewProj, opts)
   -- XLU, or material alpha < 1) alpha-blended with the depth test on and
   -- depth writes off, in material order; render mode bit 29 (no z update)
   -- also keeps the depth buffer. No per-part sort by distance yet.
-  local lastXlu = nil
+  local lastCut = nil
   for _, p in ipairs(parts) do
     local xlu = p.translucent and not opts.noBlend
-    if xlu ~= lastXlu then
-      lastXlu = xlu
-      sh:send("alphaCut", xlu and 0.02 or 0.3)
+    local z14 = CM.Z14 ~= false -- models r14 (CM.Z14 = false: the old rule, for comparisons)
+    local cut = xlu and ((z14 and p.alphaCut) or 0.02) or 0.3
+    if cut ~= lastCut then
+      lastCut = cut
+      sh:send("alphaCut", cut)
     end
-    g.setDepthMode("lequal", not xlu and not p.noZUpdate)
+    if z14 and p.zRec then g.setDepthMode(p.zFunc, p.zWrite) -- models r14: palm fronds / hair / cloth (XLU that still updates z) write depth as on the disc (models/ZMode14)
+    else g.setDepthMode("lequal", (not xlu or (z14 and p.xluZ == true)) and not p.noZUpdate) end
     if p.blend and not opts.noBlend then g.setBlendMode(p.blend, p.blend == "multiply" and "premultiplied" or "alphamultiply")
     else g.setBlendMode("alpha") end
     -- round 4: the PObjs' GX cull mode. GX's front faces wind the other

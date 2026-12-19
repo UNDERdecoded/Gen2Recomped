@@ -70,7 +70,11 @@ end
 
 local function roomId(f) return f and f.rec and f.rec.field and f.rec.field.rid end
 
-local function clipFrames(c) return c and math.max(0, (c.frames or 1) - 1) or 0 end
+-- story64: a play-once clip ends AT its end frame (HSD's end frame = c.frames, the last key's frame): loop mode 0
+-- holds that frame. Round 5 stopped one frame short (frames - 1): Pyrite's gate (M2_enter_1F set 1, two leaves
+-- turned 0.07 rad about a pivot 185 units away) stayed 1.6 units ajar and showed what stood behind it.
+M.END64 = true
+local function clipFrames(c) return c and math.max(0, (c.frames or 1) - (M.END64 and 0 or 1)) or 0 end
 
 -- play clip k (0-based, the disc's numbering) once and hold; atEnd = start at its last frame
 function M.hold(a, k, atEnd)
@@ -78,7 +82,7 @@ function M.hold(a, k, atEnd)
   local c = k and k >= 0 and Actor.clip(a.m, k + 1) or nil
   if not c then return nil end
   a.loop = nil
-  a.clip, a.clipIx, a.frame = c, k + 1, atEnd and clipFrames(c) or 0
+  a.clip, a.clipIx, a.frame = c, k + 1, atEnd and math.max(0, clipFrames(c) - (M.END64 and 1 or 0)) or 0 -- story64: "at its end" = end - 1.0 (0x80116B54), played on to the end
   a.hold = true
   if a.ambSet then a.paHeld = true; if a.matFrame then a.matFrame = nil end end -- a big set: models/Ambient stops looping it
   M.stats.held = M.stats.held + 1
@@ -141,7 +145,7 @@ function M.step(P, dt)
     if c then
       local last = clipFrames(c)
       if a.loop then
-        a.frame = (a.frame + dt * M.RATE) % math.max(1, last + 1)
+        a.frame = (a.frame + dt * M.RATE) % math.max(1, last + (M.END64 and 0 or 1)) -- story64: the loop period stays c.frames
       else
         a.frame = math.min(last, a.frame + dt * M.RATE)
         if a.frame >= last and not a.hold then
@@ -239,6 +243,7 @@ function M.install(P)
   local oLoad, oUpdate, oNat, oPlay = P.load, P.update, P.natives, P.play
   P.load = function(self, rec, ...)
     local r = oLoad(self, rec, ...)
+    pcall(function() require("src.colosseum.models.DoorArea15").floorChange(self.f) end) -- r15: the floor start clears area-1 / area-2 door flags (models/DoorArea15), before the setup's floor load
     local ok, e = pcall(M.load, self)
     if not ok then M.stats.lastError = e end
     return r

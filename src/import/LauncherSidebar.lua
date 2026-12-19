@@ -84,6 +84,23 @@ function Sidebar.seriesOf(version)
   return Sidebar.HACKS[version] and "hacks" or "pokemon"
 end
 
+-- launcher1: EXTRA ENTRIES -- launcher games that are not GameVersions (no ROM, no
+-- import, no cache of their own), e.g. COLOSSEUM+ (src/ui/colosseum/plus/PlusPage.lua).
+-- Each row: { id, name, console, series }; listed after ORDER's games, counted, can be
+-- a favourite / recent. Their module draws their tile and page and keeps self.ready[id].
+Sidebar.EXTRAS = Sidebar.EXTRAS or {} -- launcher1
+function Sidebar.extra(id) -- launcher1
+  for _, e in ipairs(Sidebar.EXTRAS) do if e.id == id then return e end end -- launcher1
+  return nil -- launcher1
+end -- launcher1
+function Sidebar.isGame(id) return GameVersion.VERSIONS[id] ~= nil or Sidebar.extra(id) ~= nil end -- launcher1
+function Sidebar.allGames() -- launcher1: ORDER, then the extra entries
+  local out = {} -- launcher1
+  for _, v in ipairs(GameVersion.ORDER) do if GameVersion.VERSIONS[v] then out[#out + 1] = v end end -- launcher1
+  for _, e in ipairs(Sidebar.EXTRAS) do out[#out + 1] = e.id end -- launcher1
+  return out -- launcher1
+end -- launcher1
+
 function Sidebar.gamesFor(console, series)
   local out = {}
   for _, v in ipairs(GameVersion.ORDER) do
@@ -92,6 +109,9 @@ function Sidebar.gamesFor(console, series)
       out[#out + 1] = v
     end
   end
+  for _, e in ipairs(Sidebar.EXTRAS) do -- launcher1
+    if (console == nil or e.console == console) and (series == nil or e.series == series) then out[#out + 1] = e.id end -- launcher1
+  end -- launcher1
   return out
 end
 
@@ -105,6 +125,7 @@ Sidebar.metaText = metaText
 
 local function nameOf(v)
   local info = GameVersion.info(v)
+  if not info and Sidebar.extra(v) then return Sidebar.extra(v).name end -- launcher1
   return info and (info.displayName or info.launcherName) or tostring(v)
 end
 Sidebar.nameOf = nameOf
@@ -120,7 +141,7 @@ end
 function Sidebar.recent(opts)
   local out = {}
   for _, r in ipairs((opts and opts.launcherRecent) or {}) do
-    if type(r) == "table" and GameVersion.VERSIONS[r.v] then out[#out + 1] = r end
+    if type(r) == "table" and Sidebar.isGame(r.v) then out[#out + 1] = r end -- launcher1: extras too (was GameVersion.VERSIONS[r.v])
   end
   return out
 end
@@ -569,6 +590,7 @@ function Sidebar.install(RI)
       for _, v in ipairs(GameVersion.ORDER) do
         if GameVersion.VERSIONS[v] then total = total + 1; if self.ready[v] then n = n + 1 end end
       end
+      for _, e in ipairs(Sidebar.EXTRAS) do total = total + 1; if self.ready[e.id] then n = n + 1 end end -- launcher1: extra entries count
       g.setFont(self.readyFont or self.hintFont)
       col(P.warning, 0.8)
       g.printf(Strings("%d of %d games ready", n, total), x + 10 * s,
@@ -725,7 +747,7 @@ function Sidebar.install(RI)
         icon(on and "speaker" or "speakerOff", self._sb.music.x + 17 * s,
              self._sb.music.y + self._sb.music.height / 2, 7 * s, s)
       end
-      if self.gamesView == "game" and GameVersion.VERSIONS[self.tab] then
+      if self.gamesView == "game" and Sidebar.isGame(self.tab) then -- launcher1: extras too
         local fav = Sidebar.isFavorite(options(self), self.tab)
         self._sb.fav = chip(fav and "     FAVORITE" or "     FAVORITE", fav and "accent" or "neutral")
         if self._sb.fav then
@@ -918,7 +940,7 @@ function Sidebar.install(RI)
     if self.gamesView == "consoles" then
       y = y + self:_sbContinueCard(x, y, w)
       local favs = {}
-      for _, v in ipairs(GameVersion.ORDER) do
+      for _, v in ipairs(Sidebar.allGames()) do -- launcher1: extras too (was GameVersion.ORDER)
         if Sidebar.isFavorite(options(self), v) then favs[#favs + 1] = v end
       end
       y = y + self:_sbChipRow("FAVORITES", favs, x, y, w)
@@ -1659,7 +1681,7 @@ function Sidebar.install(RI)
     if mode == "video" then return "video" end
     -- the backdrop boots a POKEMON game's main menu; a Zelda one has none
     -- (nor Colosseum's viewer)
-    local notCart = function(v) return GameVersion.isZelda(v) or (GameVersion.isColosseum and GameVersion.isColosseum(v)) end
+    local notCart = function(v) return GameVersion.isZelda(v) or (GameVersion.isColosseum and GameVersion.isColosseum(v)) or Sidebar.extra(v) ~= nil end -- launcher1: an extra entry boots no cartridge menu
     if notCart(mode) then return nil end
     if GameVersion.VERSIONS[mode] then return self.ready[mode] and mode or nil end
     if mode == "game" and self.section == "games" and self.gamesView == "game"

@@ -4003,6 +4003,123 @@ Tests: `colosseum_audio1_test` (49 checks).
 Tests: `colosseum_round53_test` 20 checks; colosseum suite 138 / 140 (front7 = FRONT r9's Front1Import v10 in
 progress, interiors1 = another agent's dress files).
 
+## Round 67 (2026-12-18) - the black between rooms, a come-near plane after a scene, a dome's stuck word, Rui at corners
+
+- [x] **The black between rooms** (`field/Black67`, 2 lines FieldEvents.updateFade, 1 line Field.update): every room
+      change of the field goes through the floor task's 0x800FF58C (common fns 9 / 8 = 0.5 s to / from black, the same
+      for a door, a plane exit, the world map, a lift and a scripted 125 / 95); between them the game stays black for
+      the LOAD (modes 3 -> 1 -> 2: release, disc read a frame at a time, 2 frames, the floor's phases; its main starts
+      with the fade in). Dolphin e10 (30 captured frames a second): walk-in black 69, walk-out black 83, fades 15 each.
+      The port faded straight back in (~1 frame of black, d67a). Now a hold of BASE + PER_KB x the target archive's
+      model kB (two-point fit, RECONSTRUCTED) with the scripts held until the fade in. Real app d67c (Phenac house C,
+      SPEED 1, viewed): hold 2.299 s (69.0 captured frames) in, 2.766 s (83.0) out; the 0.5 s fades unchanged.
+- [x] **Round 66 risk (a)** (`field/Near67`, 1 line DoorHold66): the come-near list is built on every MOVING frame
+      (0x8011163C returns no plane for a zero segment), not on the plane's enter. A plane entered during a scene now
+      opens its (flagged) door on Wes's first step after it. Scan of every literal scripted walk end of Wes / Rui: the
+      scenes that end on a come-near door plane open / close that door themselves (D2_pc_1F 18, M2_enter_1F 9,
+      M4_enter_1F 13 / 14, M4_enter_B1 11 / 12); only D2_pc_1F fn 25 ends 12 units from one.
+- [x] **Realgam's domes had no working plane from d41d_s03** (`field/DoorWalk64` story67): D4_dome_2 fn 4 closes door 4
+      (native 96 state 2) and goes on into its main loop's "wait 1"; DoorWalk64 waited for a LONGER wait to call the
+      door's wait over, so Wes kept 0x80000000 (Trig65: no plane) for good. Now a wait at another pc ends it too. y67i
+      (before): 120 s at the dome door, no warp; y67m (after, SPEED 1): dome_2 -> walkway -> dome_1 -> dome_3.
+- [x] **Round 66 risk (b), HYBRID66 replays** (SPEED 1 walking, battles 8): Pyrite y67g (windmill, police: max gap
+      13.7), Agate slopes y67h (16.0), Realgam domes y67m (16.0) - fine; Agate M3_out -> M3_pc_1F (y67c / y67l): Rui
+      stalls ~3 s at the house corner (-146.6, -14.4) while Wes runs north (gap up to 212); `Partner44` CRUMB67 (the
+      newest clear trail point after the nearest, RECONSTRUCTED) did not change it (y67l): left OFF. Probe
+      (lua/stall67.lua): no trail point in straight sight round the corner, west moves slide 0.2-0.5 - open.
+- [ ] **Deep Colosseum** (M4_enter_B1): no checkpoint on D: reaches it; M4_enter_B1 is entered only from
+      M4_bottom_1F, which only M4_out fn 26 (a come-near script, native 95 to room 62, gated by its locals from fns 34
+      / 36) leads to. Not reached.
+- [x] **Checkpoints played forward** (SPEED 4 travel, SPEED 1 at doors): Realgam domes y67m_s03 (D4_dome_1), y67m_s06
+      (D4_dome_3); Mt. Battle y67n_s03 (D2_out, by the world map from the Under's M4_out_2), y67n_s06 (D2_pc_1F).
+- [ ] **Mt. Battle rounds**: not started - at story 1002 the base's counter row 6 is not shown and row 7 (fn 27)
+      ends without a box (y67s); the valley's gate (door 97, opened only by D2_pc_1F fns 18 / 25) stays shut. The
+      Under's map exit after the lift opened once in three runs (y67o yes, y67p / y67q no: Wes overshot the plane
+      at SPEED 4 and stood on it un-armed) - the port's "armed" rule, not looked into.
+- [ ] DOLPHIN r2's second door type: no hand-off in dolphin2/ during the round (skipped); the Realgam dome door (come
+      near door 120 + common fn 12) is a second door type the port now plays (y67m).
+
+Tests: `colosseum_round67_test` (invented data); 28 checks; colosseum suite 212 / 212.
+
+## Round 66 (2026-12-18) - a house door's walk-in in the game's order, Rui's follow, a hidden Rui's walks
+
+- [x] **Suite first**: 201 tests, 15 red - all COLOSSEUM+ / LEGENDS / LIGHT content being edited by another agent at
+      that minute (sq25 / sq29 / lboard scripts not defined, i5_vista dress, lq02k); every story test green.
+- [x] **House door walk-in** (DOLPHIN r1 hand-off a; `field/DoorHold66`): native 31's order (come near before walk
+      into, scripts run inside the pass, native 96 holds the loop for the clip), Rui idle during the hold, fade 0.5 s
+      each way. d66d (Phenac house C, SPEED 1, viewed): 25 frames contact -> fade, 40 -> black; Dolphin e10: 26 / 40.
+- [x] **Rui's POKe BALLS line + the 0x80000000 bit** (hand-off b): no stuck bit - fn 35's own 32 / 33 around its line;
+      the gate is the game's (999 without 2462). d66c: the line twice, the bit cleared at each close.
+- [x] **REACHED65 replayed**: t66a still stalled (D4_tower_2F); `Partner44` HYBRID66 (newest trail point from code,
+      Wes's own path only while a wall holds her). t66b max gap 14.3 (was 108), c66b 17.9, 4 rounds won.
+- [x] **M2_out fn 24** played (f66a, r65f from v57b_s25: colosseum 169-172 won, the scene, battle 101 won); the scene
+      stood ~860 frames waiting for a hidden Rui's walk -> FieldCutscene HIDDEN_WALK66 (native 50 only hides the model).
+- [x] **M3_houseC_1F fn 9** played (h66b from d26c_s26 via houseB -> M3_out -> houseC: the SMALL TABLET scene).
+- [ ] Deep Colosseum walk-out, Realgam domes / Mt. Battle rounds: no checkpoints there on D:.
+
+Tests: `colosseum_round66_test` 23 checks (invented data); colosseum suite 206 / 206 at the end of the round.
+
+## Round 65 (2026-12-18) - trigger planes only from native 31's pass, Rui running in place at Pyrite
+
+- [x] **"Room M4_cylinder_colo is not in the cache."** after The Under's rounds (`field/Trig65`, 1 line FieldEvents,
+      DoorWalk64 sets / clears 0x80000008): native 31 (0x8012EBD4) tests no plane while the controlled character's
+      word has 0x80000000 or while a scene holds the room loop; fn 14 stopped Wes on M4_enter_1F trigger 3 (a warp to
+      the collision-less battle stage). Real app w65a (The Under, 4 rounds won, no note), w65b / w65e (Pyrite), c65a
+      (Phenac stadium) - no note.
+- [x] **Rui ran in place at Pyrite** (`field/Turn53` LOOP65): no follow step while the loop is held; w65e: Rui idle.
+- [ ] **Rui stopped behind a post** (`field/Partner44` REACHED65, RECONSTRUCTED): not re-played in round 65 (round 66
+      found it still stalls on the D4_tower_2F stair - see round 66).
+- [ ] M2_out fn 24 / M3_houseC_1F fn 9 runs (f65b / h65b) stopped at the coordinator's handback.
+
+Tests: `colosseum_round65_test` 17 checks; colosseum suite not re-run at the end of the round (round 66 did).
+
+## Round 63 (2026-12-18) - a held scripted walk by the game's own rule, native 61's mode, the sack route
+
+- [x] **Pyrite walk-in (M2_enter_1F fn 9)** read to the end: nothing turns .ccd object 0 off (0x8010C844 only from
+      natives 96 / 118 / 122; door 37 has no object), the walk's mode and the word bits do not touch the walls, and the
+      native-61 walk's frame 0x801858C4 has its own held rule: 61 still frames -> placed at the target. The port now
+      runs that rule (`field/Stall63`, idle clip while held) instead of round 8's 1.0 s rule. M4_enter_1F (The Under's
+      colosseum) has the same layout (door 78 without an object, a one-sided quad). Not seen in Dolphin (no save there).
+- [x] **Native 61's mode** (0 = no turn, +0x22) read and ported (FieldCutscene KEEP_FACING63); every constant call on
+      Wes / Rui uses mode 1, so no scene changes.
+- [x] **Sack route** (boxtalk 1/-1/318/7/328: a reachable spot north of the sack, talks to the rope man) - f63a: the sack
+      scene, the name entry, "RUI became a partner!", out to the world map; **FlagArea62's area 9** seen in the app (the
+      world map opened: area 9 from 2, flag 2480 cleared, worldmap2 song).
+- [x] Pyrite walk-out (fn 10) played (w63b, 4 rounds won at BATTLESPEED 8): held at the re-closed gate, slides into
+      its seam, placed by the 61-frame rule (matches the code; doubt noted - Dolphin needed).
+- [ ] More scenes (M3_houseC_1F, M4_enter_1F / B1, M2_out fn 24): no checkpoints there; see PLAN.
+
+Tests: `colosseum_round63_test` 24 checks; colosseum suite 190 / 191 (legends7: LEGENDS r8's Pyrite lamp house work in
+progress, not this round's files).
+
+## Round 62 (2026-12-18) - every temporary flag cleared at the floor start, native 104's effect rows; cache 74
+
+* Cache 74 (models r15 `farea` + FlagArea62), shared_cache74 published.
+- [x] **Temporary flags** (`field/FlagArea62.lua`): areas 1 / 2 of the flag table at each floor change / area change /
+      the world map; story point skips them. Played: w62d (continue + Pyrite colosseum walk-in + 3 battles), f62b
+      (Phenac from the arrival to the world map; the world-map hook unit-tested only).
+- [x] **Native 104 + an effect row** keeps the music (0x80165A44 r6 = 1): FOLLY's 0x44A, the Realgam domes' 0x44.
+- [ ] **M2_enter_1F walk-in**: the blocker is .ccd object 0 (not door 37: no collision object); how the game passes
+      is not found.
+
+Tests: `colosseum_round62_test` 29 checks; colosseum suite 186 / 186.
+
+## Round 60 (2026-12-18) - NEW GAME name entry, the room loop's pad / follower, Rui runs, the surprise mark; cache 73
+
+* Name entry (user bug 1): front/Name60 from 0x800210F0 / 0x80029760 / 0x80028FBC / 0x800281F4 (kind 0 at NEW GAME);
+  real app n60a (SPEED 1, typed name, the question, the opening after it; saved name read back).
+* Scenes (user bugs A / B): Phenac's bridge scene after the stadium (M1_out fn 4, no 32) - Wes could move, Rui froze
+  after it; native 31 now gates the pad and steps the follower (b60e before / b60f after, 40 stick tests 0.00 moved).
+  No crash on leaving the map in either run (the world map exit is held by M1_out fn 35's line until 2462, as in code).
+* Rui runs (user bug 3): Partner44 CODE60 (b60f). The "follows late after the sack": the follower waited for her scene
+  clip role to clear - now the room loop's 31 moves her.
+* Spotted mark (user bug D): field/Spot60 (b60f: the model over Rui during fn 4; first frames drawn dark -> unlit).
+* TV (user bug 6): the 3.0 s wait is the game's (t60c). Truck (user bug 2): trigger object 10 rule found, no port
+  difference proven (t60a / t60e). Bugs 4 / 5 and C: not reached this round.
+* Coordinator items: Trans7 end fades (BattleApp DEFER_END60), SaveAsync54 unhook (test with a wrapper on top), cache 73.
+  Not done: field music after CONTINUE in M1_out.
+* Tests: tests/colosseum_round60_test.lua (34 checks); colosseum list 173 files, 0 failures (round59 test now accepts 73).
+
 ## Round 59 (2026-12-17) - Agate walk clip, the double battle's A fell through, Walls58 coverage; cache 72
 
 - [x] Cache 72 (fx r12 Ptcl12Import), launcher import in place, shared_cache72 published.

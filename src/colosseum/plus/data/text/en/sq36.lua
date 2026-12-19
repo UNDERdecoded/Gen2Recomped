@@ -1,0 +1,30 @@
+-- COLOSSEUM+ LEGENDS round 10: side quest SQ36 "Sable's Bargain" (ns "sq36"). Original wording.
+return {
+  kind = "text", lang = "en", ns = "sq36",
+  lines = {
+    title = "Sable's Bargain",
+    where = "R3 THE DUST ROAD - the relay station's service road",
+    offer_hint = "The signals officer SABLE waits by the station's service road. Cipher won't take him back.",
+    done_hint = "SABLE traded what he knows for his signal log.",
+    sable_name = "SABLE",
+    step_ask = "Hear SABLE out by the service road",
+    step_log = "Fetch SABLE's SIGNAL LOG from the locker in the CABLE VAULT",
+    step_back = "Bring the signal log to SABLE",
+    sable_ask = { "So. The kid who silenced my station.", "Cipher's cleaners will be here by morning to burn everything with my name on it - including my SIGNAL LOG in the vault's locker.", "Bring me that log and I'll tell you things your rangers would trade a year of patrols for." },
+    sable_will = "Fetch SABLE's signal log?",
+    sable_later = "Suit yourself. The cleaners won't wait.",
+    sable_go = "The locker by the vault's west wall. Combination's my old badge number - you'll find it scratched on the door. I always forget it.",
+    sable_wait = "The locker by the vault's west wall. Hurry.",
+    sable_intel = {
+      "My log. Every order I was ever sent... Thank you. Now - my side.",
+      "The station's power runs up the mesa to a mast on the top. The WEATHER UNIT keeps a POKeMON caged up there - a bird of storms. ZAPDOS.",
+      "The mesa trail is locked. The key ring was signed out by a lineworker crew. TEO, by the trail mouth, knows who has it.",
+      "And this - a NUGGET. The last of my pay. I won't be needing a Cipher wage.",
+    },
+    sable_intel2 = "Me? I'll walk to Gateon and take the boat. Somewhere the static doesn't reach.",
+    sable_after = "Go on. The storm on the mesa won't wait either.",
+    locker_shut = "A steel locker with a combination lock. Someone has scratched numbers on its door.",
+    locker_empty = "The locker is empty.",
+    got_log = { "A steel locker, numbers scratched on its door. Wes dials them - it opens.", "Inside: a thick SIGNAL LOG, SABLE written on its spine. Every order he was sent is in it." },
+  },
+}

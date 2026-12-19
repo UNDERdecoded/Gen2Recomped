@@ -318,7 +318,8 @@ end
 
 -- the preset a player without a saved file starts on
 function S.defaultPreset(os_)
-  return S.isPhone(os_) and "low" or "medium"
+  -- tex r7: the Switch (love-nx, "NX") starts on LOW too: a Tegra X1 under a homebrew heap (GfxCaps7.DEFAULTS)
+  return (S.isPhone(os_) or os_ == "NX") and "low" or "medium"
 end
 
 local function valid(e, v)

@@ -10,6 +10,7 @@ return {
   -- 1 = from the SMELT HOLLOW (the porch); 2 = back out of the INNER VOLCANO (on the shelf, before the tunnel)
   entries = { { 0, 0, 245, 180 }, { 0, 30, -236, 0 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -180, z0 = -260, x1 = 180, z1 = 260,
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

@@ -1,0 +1,41 @@
+-- COLOSSEUM+ UMBRAL round 3: side quest SQ62 "Going Home" (ns "sq62"). Original wording.
+return {
+  kind = "text", lang = "en", ns = "sq62",
+  lines = {
+    title = "Going Home",
+    where = "THE CIPHER LAB'S MESA - by the WATER BOARD PUMP HOUSE",
+    offer_hint = "The Umbral Works' last captives are waiting at the pump house. Somebody must be missing them.",
+    done_hint = "VULPIX, MARILL and SNUBBULL are home.",
+    florist_name = "FLORIST IONE",
+    miner_name = "MINE HAND BRODER",
+    weaver_name = "WEAVER ELSA",
+    step_florist = "Find FLORIST IONE's POKeMON among the three at the pump house",
+    step_miner = "Find MINE HAND BRODER's POKeMON",
+    step_weaver = "Find WEAVER ELSA's POKeMON",
+    which = "Which one will you bring out?",
+    wrong = "{mon} comes out, looks up at the stranger - and shakes its head. It trots back to TAMSIN.",
+    right = "{mon} comes out - and runs straight into the stranger's arms!",
+    all_home = "All three of the Works' last captives have gone home.",
+    florist_ask = {
+      "I came all the way from PHENAC when I heard. They took my little one from the canal steps a month ago.",
+      "Round, and blue, and it bounces when it's happy. It loves the fountains. Is it... is it here?",
+    },
+    florist_wrong = "No... that's not mine. Mine's round and blue - a water baby.",
+    florist_thanks = "It's you! Oh, it's really you! ...Thank you. Please, take this - it's all I have on me.",
+    florist_after = "We're going home to the fountains.",
+    miner_ask = {
+      "Up from PYRITE. My dog-faced little rascal was taken out of the mine office. Pink, all bark and teeth, scared of nothing.",
+      "Tell me it's here.",
+    },
+    miner_wrong = "Nah, that's not my rascal. Mine's pink. Barks at everything, wouldn't hurt a fly.",
+    miner_thanks = "There's my rascal! Ha! Here - the lads in the mine swear by these. Take it.",
+    miner_after = "Off back down the mine, the two of us.",
+    weaver_ask = {
+      "I walked from AGATE. The elders said the Works had fallen, and I didn't dare hope.",
+      "Mine is a little fox, red as an ember, with six curled tails. It used to sleep by my loom.",
+    },
+    weaver_wrong = "That one is sweet, but it's not mine. Mine is a red fox with six tails.",
+    weaver_thanks = "My ember... you're warm again. Thank you, young man. This was my grandmother's - I want you to have it.",
+    weaver_after = "The loom will be warm again tonight.",
+  },
+}

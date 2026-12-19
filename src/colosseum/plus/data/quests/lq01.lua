@@ -15,13 +15,16 @@ local function pipesCount(p)
   if n >= 3 then p.setFlag("pipes"); p.say("pipes_all") else p.say("pipes_left", { n = tostring(n) }) end
 end
 local GATE = { all = { { discFlag = 2678 }, { badges = 2 } } }
+-- legends r9: TOBIN asks for LQ01 once his valley trail (chapter I5, quests/i5.lua) is walked - one Tobin, one ask at a time;
+-- a save that already asked LQ01 keeps it (the any's second half)
+local OFFER_L = { all = { GATE, { any = { { flag = "i5.done" }, { flag = "lq01.asked" } } } } }
 return {
   kind = "quest",
   id = "lq01",
   title = "Frostvein Hollow",
   type = "main",
   legend = "LQ01",
-  offer = GATE,
+  offer = OFFER_L, -- legends r9 (was GATE)
   offerHint = "offer_hint",
   doneHint = "done_hint",
   where = { room = "D2_out", label = "lq01.where" },
@@ -38,7 +41,7 @@ return {
   speakers = { tobin = { name = "tobin_name", npc = "lq01_tobin" }, halvard = { name = "halvard_name", npc = "lq01_halvard" },
     tech = { name = "tech_name", npc = "lq01_tech" } },
   mails = {
-    { id = "springs", from = "tobin_name", subject = "mail_springs_subject", body = "mail_springs_body", when = GATE },
+    { id = "springs", from = "tobin_name", subject = "mail_springs_subject", body = "mail_springs_body", when = OFFER_L }, -- legends r9 (was GATE)
   },
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "D2_out" } },

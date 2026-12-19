@@ -51,6 +51,7 @@ function R.boot(version, extra)
   pcall(function() require("src.colosseum.render.gfx.Gfx").install(self) end) -- gfx: graphics settings (frame cap, overlay, GFX screen)
   pcall(function() require("src.colosseum.tex.TexEnhance").install(self) end) -- tex: enhanced textures + baked maps
   pcall(function() require("src.colosseum.video").install(self) end) -- tv: the rooms' TV screens (live broadcast render) + native 171
+  pcall(function() require("src.colosseum.front.Input13").install(self) end) -- front r13: button mapping + GameCube touch controls (installed LAST: the outermost input wrap)
   return self
 end
 

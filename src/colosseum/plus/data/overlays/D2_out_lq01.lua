@@ -8,6 +8,10 @@
 --     on the east side is the post-credits one).
 local GATE = { all = { { discFlag = 2678 }, { badges = 2 } } }
 local TOBIN_HERE = { all = { GATE, { any = { { credits = false }, { all = { { flag = "lq01.asked" }, { flag = "lq01.done", is = false } } } } } } }
+-- legends r9: TOBIN is ONE man - he first asks Wes to walk the old valley trail (chapter I5, overlays/D2_out_i5.lua: he
+-- stands at its mouth in the north-east corner) and comes to this lookout once that is done; a save that already asked
+-- LQ01 keeps him here while LQ01 runs
+TOBIN_HERE = { all = { TOBIN_HERE, { any = { { flag = "i5.done" }, { all = { { flag = "lq01.asked" }, { flag = "lq01.done", is = false } } } } } } }
 return {
   kind = "overlay",
   room = "D2_out",

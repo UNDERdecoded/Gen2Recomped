@@ -134,6 +134,7 @@ return {
     "trainers/roads3.lua", -- road3
     "text/en/roads3.lua", -- road3
     "models/library3.lua", -- road3
+    "models/library_l10.lua", -- legends r10: cliff segments / buttresses, the trail box, I6's relay dish + signals rack (make_library_models_l10.py)
     -- ROAD round 4: R3 The Dust Road (Outskirt Stand <-> Pyrite), its cave, scripts, lines, trainers
     "rooms/road_r3.lua", "rooms/r3_hollow.lua", "quests/roads4.lua", "text/en/roads4.lua", "trainers/roads4.lua", -- road4
     "encounters/roads7.lua", -- road7: the waterfalls' pools, streams, the lake, R6's meadow (road/RoadFalls)
@@ -151,7 +152,7 @@ return {
     "encounters/cinder_cave.lua", "trainers/cinder_cave.lua", "text/en/cinder_cave.lua", -- plus13
     -- LEGENDS round 1: LQ01 "Frostvein Hollow" (ARTICUNO, I5) - the Mt. Battle side trail, the Hollow's three ice caverns,
     -- the cold-plant chamber; LQ02 / LQ03 foundations (COLOSSEUM_PLUS.md 8 / 19)
-    "text/en/lq01.lua", "quests/lq01.lua", "trainers/lq01.lua", "overlays/D2_out_lq01.lua", -- legends
+    "text/en/lq01.lua", "quests/lq01.lua", "trainers/lq01.lua", "overlays/D2_out_lq01.lua", "overlays/D2_out_polish6.lua", -- legends (+ polish6: the trailhead's rock arch)
     "rooms/lq01_trail.lua", "rooms/lq01_ice1.lua", "rooms/lq01_ice2.lua", "rooms/lq01_ice3.lua", "rooms/lq01_chamber.lua", -- legends
     "text/en/lq02.lua", "quests/lq02.lua", "trainers/lq02.lua", "rooms/lq02_mesa.lua", -- legends (LQ02 foundation)
     "text/en/lq03.lua", "quests/lq03.lua", "trainers/lq03.lua", "rooms/lq03_depot.lua", "rooms/lq03_b4.lua", -- legends (LQ03 foundation)
@@ -162,5 +163,26 @@ return {
     "quests/desert.lua", "text/en/desert.lua", "text/en/desert_items.lua", "encounters/desert.lua", "trainers/desert.lua", "rooms/desert_dugout.lua", "rooms/desert_ruin.lua", -- desert: the DEEP DESERT zones + the DUST GOGGLES quest (plus/desert, COLOSSEUM_PLUS.md 15.22)
     "quests/dh1.lua", "text/en/dh1.lua", "text/en/dh1_items.lua", "trainers/dh1.lua", "overlays/M4_out_dischunt1.lua", "rooms/annex_dock.lua", "rooms/annex_slides.lua", "rooms/annex_lab.lua", -- dischunt1: THE GLASS ANNEX + "The Annex Line" (plus/dischunt, COLOSSEUM_PLUS.md 9 #33)
     "quests/ice.lua", "quests/ice_key.lua", "text/en/ice.lua", "text/en/ice_key.lua", "text/en/ice_items.lua", "encounters/ice.lua", "trainers/ice.lua", "trainers/ice_key.lua", "overlays/M3_out_ice.lua", "rooms/ice_road.lua", "rooms/ice_cave1.lua", "rooms/ice_cave2.lua", -- ice: THE NORTHREACH north of Agate (plus/ice, COLOSSEUM_PLUS.md 15.23)
+    "text/en/i2.lua", "quests/i2.lua", "trainers/i2.lua", "overlays/M1_out_i2.lua", "rooms/i2_intake.lua", "rooms/i2_tunnels.lua", "rooms/i2_cistern.lua", "rooms/i2_oldpump.lua", "rooms/i2_transfer.lua", -- legends r6: chapter I2 THE OLD WATERWORKS (COLOSSEUM_PLUS.md 3 / 9 #4)
+    "text/en/sq12.lua", "quests/sq12.lua", "text/en/i2_items.lua", "text/en/sq14.lua", "quests/sq14.lua", "text/en/sq16.lua", "quests/sq16.lua", -- legends r6: I2's side quests SQ12 / SQ14 / SQ16
+    "text/en/i3.lua", "quests/i3.lua", "trainers/i3.lua", "overlays/M2_out_i3.lua", "rooms/i3_adit.lua", "rooms/i3_haulage.lua", "rooms/i3_gallery.lua", "rooms/i3_cells.lua", "rooms/i3_lab.lua", -- legends r7: chapter I3 RUSTGATE (COLOSSEUM_PLUS.md 3 / 9 #5)
+    "text/en/sq19.lua", "quests/sq19.lua", "text/en/sq20.lua", "quests/sq20.lua", "text/en/sq21.lua", "quests/sq21.lua", "text/en/i3_items.lua", "text/en/sq23.lua", "quests/sq23.lua", -- legends r7: I3's side quests SQ19 / SQ20 / SQ21 / SQ23
+    "text/en/i1.lua", "quests/i1.lua", "trainers/i1.lua", "overlays/M1_out_i1.lua", "rooms/i1_trail.lua", "rooms/i1_camp.lua", -- legends r8: chapter I1 DUST TRAIL (COLOSSEUM_PLUS.md 3 / 9 #3)
+    "text/en/sq07.lua", "quests/sq07.lua", "text/en/sq08.lua", "quests/sq08.lua", "text/en/sq09.lua", "quests/sq09.lua", "text/en/sq10.lua", "quests/sq10.lua", "trainers/sq10.lua", "text/en/sq11.lua", "quests/sq11.lua", -- legends r8: I1's side quests SQ07-SQ11
+    "text/en/i5.lua", "quests/i5.lua", "trainers/i5.lua", "encounters/i5.lua", "overlays/D2_out_i5.lua", "rooms/i5_ridge.lua", "rooms/i5_vista.lua", -- legends r9: chapter I5 VALLEY ECHOES (COLOSSEUM_PLUS.md 3 / 9 #8)
+    "text/en/sq30.lua", "quests/sq30.lua", "text/en/sq31.lua", "quests/sq31.lua", "trainers/sq31.lua", "text/en/sq32.lua", "quests/sq32.lua", "text/en/sq33.lua", "quests/sq33.lua", "overlays/M3_out_sq33.lua", -- legends r9: I5's side quests SQ30-SQ33
+    "text/en/i6.lua", "text/en/i6_items.lua", "quests/i6.lua", "trainers/i6.lua", "rooms/i6_yard.lua", "rooms/i6_hall.lua", "rooms/i6_vault.lua", "rooms/i6_tower.lua", "rooms/i6_roof.lua", -- legends r10: chapter I6 SIGNAL AT THE MESA (the Watchtower relay station; COLOSSEUM_PLUS.md 3 / 9 #9)
+    "text/en/sq34.lua", "quests/sq34.lua", "text/en/sq35.lua", "quests/sq35.lua", "text/en/sq36.lua", "quests/sq36.lua", "text/en/sq37.lua", "quests/sq37.lua", -- legends r10: I6's side quests SQ34-SQ37
+    "text/en/i7.lua", "text/en/i7_items.lua", "quests/i7.lua", "trainers/i7.lua", "rooms/i7_platform.lua", "rooms/i7_box.lua", "rooms/i7_shed.lua", "rooms/i7_b4.lua", "rooms/i7_cars.lua", -- legends r11: chapter I7 FREIGHT LINE (the Ironhollow freight platform; COLOSSEUM_PLUS.md 3 / 9 #10)
+    "text/en/sq38.lua", "quests/sq38.lua", "text/en/sq39.lua", "quests/sq39.lua", "text/en/sq40.lua", "quests/sq40.lua", "text/en/sq41.lua", "quests/sq41.lua", -- legends r11: I7's side quests SQ38-SQ41
+    "text/en/i4.lua", "quests/i4.lua", "trainers/i4.lua", "encounters/i4.lua", "overlays/M3_shrine_1F_i4.lua", "overlays/M3_out_i4.lua", "rooms/i4_stair.lua", "rooms/i4_roots.lua", "rooms/i4_echo.lua", "rooms/relic_circle.lua", "text/en/sq24.lua", "quests/sq24.lua", "text/en/sq26.lua", "quests/sq26.lua", "text/en/sq27.lua", "quests/sq27.lua", "text/en/sq28.lua", "quests/sq28.lua", "text/en/sq57.lua", "quests/sq57.lua", -- light2: chapter I4 THE FIRST GLOW (Relic Hollow + the Relic Circle; COLOSSEUM_PLUS.md 3 / 7 / 9 #7) and SQ24 / SQ26 / SQ27 / SQ28 / SQ57
+    "text/en/sq25.lua", "text/en/sq25_daycare.lua", "quests/sq25.lua", "text/en/sq29.lua", "text/en/sq29_items.lua", "quests/sq29.lua", "text/en/lboard.lua", "quests/lboard.lua", -- light3: I4's SQ25 / SQ29 and the elders' board's LIGHT REQUESTS (COLOSSEUM_PLUS.md 4 / 6 / 7)
+    "text/en/e9.lua", "quests/e9.lua", "trainers/e9.lua", "overlays/M3_shrine_1F_e9.lua", "rooms/e9_well.lua", "rooms/e9_beams.lua", "rooms/e9_shift.lua", -- light4: chapter E9 RELIC DEPTHS, the upper Depths (COLOSSEUM_PLUS.md 3.5 / 7.12)
+    "text/en/e17.lua", "quests/e17.lua", "trainers/e17.lua", "overlays/D1_out_e17.lua", "rooms/e17_intake.lua", "rooms/e17_tanks.lua", "rooms/e17_pumps.lua", -- umbral1: chapter E17 THE UMBRAL WORKS, floor B1 (COLOSSEUM_PLUS.md 21, plus/umbral)
+    "text/en/e17_items.lua", "rooms/e17_ward.lua", "rooms/e17_galleries.lua", "rooms/e17_control.lua", -- umbral2: E17 floor B2 (tube ward, settling galleries, control room) + the UMBRAL LENS
+    "rooms/e17_core.lua", "rooms/e17_chamber.lua", "text/en/sq61.lua", "quests/sq61.lua", "text/en/sq62.lua", "quests/sq62.lua", "text/en/sq63.lua", "quests/sq63.lua", "overlays/M3_shrine_1F_e17.lua", -- umbral3: E17 floor B3 (containment core, director's chamber) + SQ61-SQ63
+    "text/en/p1.lua", "quests/p1.lua", "trainers/p1.lua", "rooms/p1_bunks.lua", "rooms/p1_lounge.lua", "rooms/p1_yard.lua", "rooms/p1_canyon.lua", "text/en/sq01.lua", "quests/sq01.lua", "text/en/sq02.lua", "quests/sq02.lua", -- plus17: the PROLOGUE P1 LAST JOB (the Snagem hideout before the opening; COLOSSEUM_PLUS.md 3.4 / 9 #1) + SQ01 / SQ02
+    "text/en/e1.lua", "quests/e1.lua", "text/en/e2.lua", "quests/e2.lua", "trainers/e2.lua", "overlays/S1_out_e2.lua", "overlays/M2_out_e2.lua", "overlays/M2_out_e2c5.lua", "overlays/D1_out_e2.lua", "rooms/e2_cellar.lua", "rooms/e2_coldstore.lua", "rooms/e2_rootcellar.lua", "rooms/e2_quarry.lua", "rooms/e2_pumproom.lua", "rooms/e2_depot.lua", "rooms/e2_shack.lua", "rooms/e2_pit.lua", -- postgame1: chapters E1 AFTER THE TOWER + E2 RECOVERY SQUAD (COLOSSEUM_PLUS.md 3.5, plus/postgame)
+    "text/en/p2.lua", "quests/p2.lua", "trainers/p2.lua", "encounters/p2.lua", "overlays/S1_out_p2.lua", "text/en/sq03.lua", "quests/sq03.lua", "text/en/sq04.lua", "quests/sq04.lua", "text/en/sq05.lua", "quests/sq05.lua", "text/en/sq06.lua", "quests/sq06.lua", -- plus17: chapter P2 THE LONG ROAD (R1: the Sable Drift, the relay hut, Sable Ranch; prologue/P2Road) + SQ03-SQ06
   },
 }

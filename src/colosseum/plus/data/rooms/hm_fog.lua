@@ -13,6 +13,7 @@ return {
   entries = { { 0, 0, 240, 180 } },
   fog = { radius = 30, density = 0.97 },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "canyon", x0 = -200, z0 = -260, x1 = 200, z1 = 320, -- polish1: z1 260 -> 320 (the camera stood inside the south wall)
     wallH = 50,
     dress = {
@@ -21,6 +22,7 @@ return {
       trim = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 48 },
     },
     polish = { -- polish1
+      edge = { h = 4, s = "wall", cap = false, face = "wall", drop = 18, apron = { s = "floor", tint = { 184, 178, 170 }, hold = 0.5 } }, -- polish8 (sweep: the 50 u south wall filled the frame): a rock lip, the flats beyond in the fog (polish/PolishEdge)
       faces = { inset = 4, peaks = 26, tint = { 220, 206, 194 } }, scree = { n = 2.4, r = 7, h = 5 },
       patches = { { x = -120, z = 200, r = 34, s = "gravel", tint = { 200, 184, 166 } }, { x = 120, z = 90, r = 30, s = "gray" }, { x = -80, z = -30, r = 34, s = "gravel", tint = { 200, 184, 166 } },
         { x = 140, z = -160, r = 30, s = "gravel", tint = { 200, 184, 166 } }, { x = -140, z = -200, r = 30, s = "gray" } }, -- polish1: SOFT patches (polish/PolishTerrain: smooth outlines, not 6 u steps)

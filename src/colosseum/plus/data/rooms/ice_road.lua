@@ -25,7 +25,8 @@ local room = {
     { 0, 0, 1150, 0 },          -- 1 from Agate Village (the a end: riding north)
     { 0, 0, 16200, 180 },       -- 2 (unused: no b end - kept so no door ever asks for the far end)
     { 1110, 0, 12240, 90 },     -- 3 FLY / FAST TRAVEL: RIMEHOLD, on the road side looking in
-    { -640, 0, 16380, 90 },     -- 4 back out of the RIMEGLASS CAVERN (the glacier mouth)
+    { -500, 0, 16380, 90 },     -- 4 back out of the RIMEGLASS CAVERN (the glacier mouth); polish6: 200 u out of the mouth (was -640: the
+                                --   arrival camera, 95 u behind Wes, sat inside the glacier's face - a black screen)
     { 1352, 0, 12090, 90 },     -- 5 back from the rest house
     { 1352, 0, 12240, 90 },     -- 6 back from the supply store
     { 1352, 0, 12390, 90 },     -- 7 back from the warden's lodge
@@ -53,7 +54,8 @@ local room = {
     -- the rock blue-grey; the road a pale packed-snow gravel
     terrain = { relief = 1.75, dunes = 0.3, outcrop = 0.6, outcropH = 230, hardpan = 0.93,
       tint = { [1] = { 236, 240, 248 }, [2] = { 214, 222, 234 }, [4] = { 132, 142, 158 }, [7] = { 204, 212, 224 }, [8] = { 196, 214, 206 } },
-      road = { 198, 200, 206 } },
+      road = { 198, 200, 206 },
+      texk = { [1] = 5, [2] = 5, [7] = 5, [8] = 5 } }, -- polish5: the snow kinds wear SNOW (road/TerrainTex kind 5), not the desert's cracked crust
     regions = {
       -- Agate's pine forest the road climbs out of (its palette greens the snow kinds; the forest decor kit)
       { id = "ice_forest", kind = "forest", z0 = 0, z1 = GATE_SNOW - 1400, blend = 1400,
@@ -178,7 +180,7 @@ local room = {
   },
   buildings = {
     {
-      id = "rimehold_rest", style = "realgam", kit = "shell_shop", x = 1420, y = 0, z = 12090, f = 270,
+      id = "rimehold_rest", style = "north", kit = "shell_shop", x = 1420, y = 0, z = 12090, f = 270,
       door = { at = 0, to = { room = "plus:rimehold_rest", entry = 1 }, back = 5, r = 22 },
       interior = {
         room = "plus:rimehold_rest", title = "RIMEHOLD REST HOUSE", w = 140, d = 100, dress = "pc",
@@ -190,7 +192,7 @@ local room = {
       },
     },
     {
-      id = "rimehold_mart", style = "realgam", kit = "shell_shop", x = 1440, y = 0, z = 12240, f = 270,
+      id = "rimehold_mart", style = "north", kit = "shell_shop", x = 1440, y = 0, z = 12240, f = 270,
       door = { at = 0, to = { room = "plus:rimehold_mart", entry = 1 }, back = 6, r = 22 },
       interior = {
         room = "plus:rimehold_mart", title = "RIMEHOLD SUPPLY", w = 140, d = 100, dress = "mart",
@@ -203,7 +205,7 @@ local room = {
       },
     },
     {
-      id = "rimehold_lodge", style = "realgam", kit = "shell_house", x = 1420, y = 0, z = 12390, f = 270,
+      id = "rimehold_lodge", style = "north", kit = "shell_house", x = 1420, y = 0, z = 12390, f = 270,
       door = { at = 0, to = { room = "plus:rimehold_lodge", entry = 1 }, back = 7, r = 22 },
       interior = {
         room = "plus:rimehold_lodge", title = "THE WARDEN'S LODGE", w = 140, d = 100, dress = "home_phenac",
@@ -214,10 +216,10 @@ local room = {
         npcs = { { id = "rimehold_elder", char = 14, x = 20, y = 0, z = -26, f = 180, talk = "ice_key.talk_vidar", name = "ice_key.vidar_name" } },
       },
     },
-    { id = "rimehold_side1", style = "realgam", kit = "shell_tower", x = 1560, y = 0, z = 12170, f = 270, door = false },
-    { id = "rimehold_side2", style = "realgam", kit = "shell_house2", x = 1560, y = 0, z = 12330, f = 270, door = false },
-    { id = "rimehold_side3", style = "realgam", kit = "shell_hut", x = 1300, y = 0, z = 11980, f = 270, door = false },
-    { id = "rimehold_side4", style = "realgam", kit = "shell_hut", x = 1300, y = 0, z = 12510, f = 270, door = false },
+    { id = "rimehold_side1", style = "north", kit = "shell_tower", x = 1560, y = 0, z = 12170, f = 270, door = false },
+    { id = "rimehold_side2", style = "north", kit = "shell_house2", x = 1560, y = 0, z = 12330, f = 270, door = false },
+    { id = "rimehold_side3", style = "north", kit = "shell_hut", x = 1300, y = 0, z = 11980, f = 270, door = false },
+    { id = "rimehold_side4", style = "north", kit = "shell_hut", x = 1300, y = 0, z = 12510, f = 270, door = false },
   },
 }
 
@@ -225,6 +227,30 @@ local room = {
 -- convention: Buildings.expandRecord moves each door / exit with its building), the side houses at angles; the outpost's
 -- dressing: lantern posts, a stone bench, a woodpile (fallen logs), a sledge of crates, the village sign, a workbench
 do
+  -- polish5: RIMEHOLD in the NORTH style (assets/catalog/bk_north: timber, stone foot, steep tin roofs) - every roof a steep
+  -- gable for the snow (plus/ice/IceRegion lays the snow caps, icicles and wall-foot banks on them); the side houses vary
+  local NORTH = { rimehold_rest = { rise = 22 }, rimehold_mart = { rise = 22 }, rimehold_lodge = { rise = 24, kit = "shell_cottage", porch = 12 },
+    rimehold_side1 = { roof = "gable", rise = 20, setback = 2 }, rimehold_side2 = { rise = 24 }, rimehold_side3 = { rise = 16, kit = "shell_cottage" }, rimehold_side4 = { rise = 16 } }
+  for _, b in ipairs(room.buildings) do for k, v in pairs(NORTH[b.id] or {}) do b[k] = v end end
+  -- polish5: drifts wind-piled round the outpost's edges and between its houses (plus/polish/PolishSnow; the ways to the
+  -- doors, the arrival spot and the people's walks stay clear): { x, z, rx, rz, h, axis deg, seed }
+  room.ice.snowDrifts = {
+    { 1240, 11935, 56, 22, 9, 0, 1 }, { 1190, 12560, 64, 24, 10, 8, 2 }, { 1370, 11905, 44, 18, 8, 20, 3 }, { 1640, 12440, 54, 22, 11, 80, 4 },
+    { 1070, 11990, 40, 18, 7, -20, 5 }, { 1060, 12500, 46, 18, 7, 15, 6 }, { 1500, 12575, 40, 16, 8, 0, 7 }, { 1650, 12080, 48, 20, 10, 95, 8 },
+  }
+  -- polish5: the outpost's rooms inside in warm timber (Agate's own house BY REFERENCE, M3_houseA_1F: the parquet floor,
+  -- the bark-log walls, the woven band, the planed boards) instead of the desert town's sandstone presets; a lantern each
+  local AH = function(mat, px, tile, extra) local r = { room = "M3_houseA_1F", mat = mat, px = px, tile = tile }; for k, v in pairs(extra or {}) do r[k] = v end; return r end
+  local NORTH_IN = { floor = AH(1, { 2, 2, 124, 124 }, 30), wall = AH(1, { 322, 386, 60, 124 }, 18), band = AH(1, { 2, 290, 252, 56 }, 40, { h = 7 }),
+    trim = AH(3, { 2, 130, 124, 124 }, 30), plate = AH(1, { 386, 194, 124, 124 }, 34) }
+  for _, b in ipairs(room.buildings) do
+    local it = b.interior
+    if it then
+      it.dress = NORTH_IN
+      it.props = it.props or {}
+      it.props[#it.props + 1] = { id = "p5_lantern", piece = "lights.barrel_lantern", x = 56, y = 0, z = -40, f = 0, solid = false }
+    end
+  end
   local turn = { rimehold_rest = 16, rimehold_lodge = -16, rimehold_side1 = 26, rimehold_side2 = -20, rimehold_side3 = 32, rimehold_side4 = -24 }
   for _, b in ipairs(room.buildings) do local t = turn[b.id]; if t then b.f = (b.f + t) % 360 end end
   local P = room.props

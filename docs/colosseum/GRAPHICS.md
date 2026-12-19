@@ -2636,6 +2636,64 @@ after; scene shots differ only at the run-to-run noise level. Tests: `tests/colo
 2. iOS (Metal-backed GLES, Retina DPI): same fix by construction, never run.
 3. Round 6's list (banner worms at 4x, stepped arcs, faces, grain into the bake, encoder speed).
 
+## Texture + platform round 7: phones show the store, the import thread, the Switch (2026-12-18)
+
+USER REPORTS: (1) "ENHANCED TEXTURES on ANDROID: it builds, but the game looks like nothing changed";
+(2) Android 17: "module 'src.colosseum' not found" from the import worker thread; (3) make the
+renderer and texture options work within the Switch's GPU / driver limits.
+
+**1. Cause.** `TexEnhance.wanted()` refused every texture cache on TEXTURE SIZE HALF and every frame on
+the LOW preset ("LOW keeps the originals"). A phone starts on LOW (`GfxSettings.defaultPreset`) and
+LOW is TEXTURE SIZE HALF, so on Android / iOS the store was built and counted, and no room, battle or
+summary ever loaded an enhanced texture; the in-game PREVIEW's swaps were refused by the same check
+("DONE: 0 SHOWN"). Round 6 proved its fix on MEDIUM and never met it. **Fix** (`src/colosseum/tex/
+TexFit7.lua`, new; anchored edits in TexEnhance): ENHANCED TEXTURES ON shows them on every preset.
+On HALF the enhanced albedo is drawn once into a canvas of half its size (GPU 2x2 box, GPU mips;
+dpiscale 1) - a 2x store shows at the original's full size, a quarter of the memory (PC room: 8.8 MB
+instead of 35.1 MB). At LOW's 540-line render the halved and the full-size store look the same
+(crop mean difference 0.01). Notes on the OPTIONS row and the ENHANCE TEXTURES screen updated.
+
+**2.** The coordinator's change (cacheVersion in `ColosseumLauncher.manifest`, fallback require of
+`src.colosseum.init`) verified. Proof (kit `tex7/imp`): the real `rom_import_worker.lua` (loaded from
+its source, every require logged) in a love.thread with `love.filesystem.setRequirePath("?.lua")` and
+`package.path = "?.lua"`, graphics module off: the probe `require("src.colosseum")` fails with the
+Android message; the full import of the USA disc COMPLETES (117 src modules, 126 requires, none
+failed; 68 s; 13,676 files = shared_cache72 minus the launcher's marker; done stamp cacheVersion 72).
+Without the manifest value the fallback loads `src.colosseum.init` and also completes. No module on
+the import path requires a package by its directory (`tests/colosseum_tex7_test.lua` scans them).
+Also: iOS opens its picker bridge for a disc (it copies any file to picked_rom.gb, as Android's);
+the Switch imports with the phones' memory caps (`import/Speed`).
+
+**3. Switch / GLES renderer** (`src/colosseum/render/gfx/GfxCaps7.lua`, new): the device is asked once
+(compile / create the smallest thing per feature) and `Gfx.eff()` is limited to it (shadow map and
+render size under the texture limit, MSAA / anisotropy within the device, NEXT-GEN only with readable
+depth + 2 draw buffers, room probes only with cube canvases, PARALLAX DEPTH only where a GLSL 1 pixel
+shader may write `gl_FragDepth`). On every GLES context the "|z" next-gen variants failed to compile
+("'gl_FragDepth' : undeclared identifier": the variants are GLSL ES 1.00 sources) and the models fell
+back to the classic shader; now the variants compile and next-gen draws (`tex7_ng_es_phone_*`).
+Desktop GL: nothing clamped (`capped nil`). The round-6 HIGH + NEXT-GEN black frame (mean 1.1) does not
+reproduce on today's tree (mean 59.7 before the fix, 53.2 after). The Switch (`getOS() == "NX"`) starts
+on LOW and builds enhanced textures with the LIGHT budget, as a phone.
+
+**Emulation** (kit `tex7`, SPEED 1, judged shots): phone = NVIDIA GLES 3.2 + tex6 esshim fp16 + DPI 2.75 +
+getOS Android + JIT off + the cache in the save folder; graphics settings NOT forced (fresh file = LOW).
+Before: PREVIEW "DONE: 0 SHOWN", the room loaded again with 0 enhanced (`wanted false`). After: field
+18 shown, reload 18 loaded (8.8 MB, 34 halved), summary 7, battle 40; crops `crop_fit_table.png`,
+`crop_field_floor.png`. Switch (getOS NX, desktop GL, JIT off): LOW, 18 / 7 / 40 shown, self-test ok.
+
+## Texture round 8: what remains
+
+1. Real devices: an Android phone (the store showing on LOW; the halving canvas on Mali / Adreno /
+   PowerVR), an iOS device (picker bridge with a 1.4 GB disc copy), a Switch (which context love-nx
+   gives - desktop GL or GLES -, the probe answers, LOW's frame rate, the homebrew heap during import),
+   the PS5 runtime (ps5-opengl).
+2. NEXT-GEN on fp16 phones: the shim shows banded walls / speckled floors (mediump maths + lowp
+   samplers in the variants); highp defaults for the variants on GLES, as TexCaps.glsl3 does for the
+   enhancer.
+3. Linux without zenity / kdialog: IMPORT DISC opens nothing (cancel and "no dialog" look the same, as
+   for cartridges); dropping the file on the window works.
+4. Round 7's list above (round 6 leftovers).
+
 ## Graphics round 11: the multi-texture TObj chain, ALPHAMAP NONE, HIGH's grade (2026-12-15)
 
 ### TEXTURE LAYERS (user bug: Spinda's eyes)

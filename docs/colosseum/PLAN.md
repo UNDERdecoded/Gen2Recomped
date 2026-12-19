@@ -152,6 +152,338 @@ Doors work and NPCs talk; `PROGRESS.md` has the numbers.
 * **Text box is ours for now** (the game's window art is a later polish
   item, phase 5).
 
+## Where round 67 left it (2026-12-18)
+
+**No cache change (74).** Suite 212 / 212 at the end (the first run had 3 reds in COLOSSEUM+ / LEGENDS files another
+agent was editing at that minute; green on the re-run).
+
+**The black between rooms** (`field/Black67`, 2 lines FieldEvents.updateFade, 1 line Field.update; FORMATS "The floor
+task's room change and its black"): every field room change goes through 0x800FF58C - common fn 9 (0.5 s to black),
+the floor task's modes 3 / 1 / 2 (tear down, release the archive, read the next one a frame at a time, 2 frames, the
+floor's phases), common fn 8 (0.5 s from black) with the floor's main. The same order and fades for a door, a plane
+exit, the world map's destination, a lift and a scripted 125 / 95 - so the 0.5 s fade of round 66 is right for every
+kind; the black between is the disc load (Dolphin e10: 69 captured frames in, 83 out). The port loads in one frame: it
+now holds black for BASE 62.9 + 0.0197 x the target archive's model kB captured frames (RECONSTRUCTED two-point fit;
+M1_houseC_1F 69.0, M1_out 83.0 in d67c), scripts held until the fade in; COLOSSEUM+ rooms get no hold. A pushed /
+popped floor (a battle) is not a load (no hold; the port's battles do not use the room fade).
+**Come near = every moving frame** (`field/Near67`): 0x8011163C sweeps the move's segment (none for a zero move), so a
+door plane entered during a scene opens on Wes's first step after it (round 66 needed a re-entry). The scenes whose
+walks end on a come-near door plane open / close the door themselves; only D2_pc_1F fn 25 ends near one (12 units).
+**The domes' stuck word** (`field/DoorWalk64` story67): a door's wait followed by a "wait 1" loop never counted as over
+- Wes kept 0x80000000 from d41d_s03 on (no plane in D4_dome_2); fixed (pc test). y67m: dome_2 -> walkway -> dome_1 ->
+dome_3 at SPEED 1, the dome doors (come near door 120 + common fn 12 = the second door type) held and walked as the
+house door.
+**Rui** (HYBRID66 replays, SPEED 1): Pyrite stairs y67g 13.7, Agate slopes y67h 16.0, domes y67m 16.0; Agate M3_out
+house corner (-146.6, -14.4) -> the ramp down at x -157 (y 80 -> 40): she stalls ~3 s, gap up to 212 (y67c / y67l).
+Probe (lua/stall67.lua): no trail point is in straight sight (the 12-unit spacing cuts the corner), moves west / north-
+west slide 0.2-0.5 of their length - the port's wall push slides less than 0x8010EFE4's 10 push-outs.
+`Partner44` CRUMB67 (newest clear point after the nearest) did not help: left OFF.
+**Checkpoints**: none on D: reach the Deep Colosseum (M4_bottom_1F only from M4_out fn 26's native 95, gated by fns 34
+/ 36). Realgam domes from d41d_s03 (y67m). Mt. Battle: the base reached by the world map from M4_out_2
+(y67n_s03 D2_out, y67n_s06 D2_pc_1F); its rounds not started (counter row 6 hidden at story 1002, row 7 = fn 27 ends at
+once; the valley gate = door 97, opened only by D2_pc_1F fns 18 / 25). Seen, not ours: the M4_out_2 map plane after the
+lift fired in 1 of 3 runs (the port's "armed" rule; Wes stood on the plane after overshooting it).
+
+**Next**: the wall slide (0x8010EFE4) for Rui's corner; Deep Colosseum story route; DOLPHIN r2's capture vs DoorHold66
+and a Dolphin black count for a third room (the size rule has two points).
+
+| Piece | File | State |
+|---|---|---|
+| black hold | `field/Black67.lua` (+2 lines FieldEvents, 1 Field) | on |
+| come near | `field/Near67.lua` (+1 line DoorHold66) | on |
+| door wait end | `field/DoorWalk64.lua` story67 (pc) | on |
+| follow | `field/Partner44.lua` CRUMB67 | off |
+| tests | `tests/colosseum_round67_test.lua` | invented data |
+
+## Where round 66 left it (2026-12-18)
+
+**No cache change (74).** Colosseum suite run first (15 red = COLOSSEUM+ / LEGENDS / LIGHT content another agent was
+editing at that minute: sq25 / sq29 / lboard scripts, i5_vista, lq02k - not story files); story tests all green; 206 / 206 at the end.
+
+**A house door's walk-in in the game's order** (`field/DoorHold66`, 3 lines FieldEvents, 1 line Door23, 1 line
+FieldCutscene; FORMATS "A HOUSE DOOR's come-near row" corrected): native 31 hands its touched planes to 0x80116D30 by
+method - press A, COME NEAR, then WALK INTO - and 0x800F7434 runs each row's script at once, inside the pass. Common
+fn 5's native 96 waits for the door's clip right there, so the room loop is held (Wes stands, Rui stands - 0x8012BCA4
+calls the partner mover 0x8012C660 with speed 0 -, no plane pass, 0x80000008 on both words); only then fn 4's native
+125 asks for the warp. The port opens the door on the plane's enter, holds for the clip's ticks, lets Wes walk on
+0.1 s, then warps; the fade is 0.5 s each way (E.FADE, was 0.3). Time base: Dolphin's captures are the field's
+30-a-second frames (the door's 40-tick clip spans 22 of them). Real app d66d (Phenac house C, SPEED 1): contact ->
+door fully open -> walk on -> fade, 25 frames to the fade's start and 40 to black (Dolphin e10: 26 / 40); Rui idle
+during the hold (round 65 left her running in place). DOLPHIN r2's second door type not compared yet.
+**Rui's "go shopping for POKe BALLS" line at Phenac's exits is the game's own gate, nothing stuck**: M1_out fn 2 turns
+collision objects 42-44 (walls + trigger planes 12-14 at the three exits, come-near fn 35) on while flag 999 is set
+and 2462 is not; 999 = fn 4's scene (the line 20240 "we should go shopping"), 2462 = M1_shop_1F fn 8 / M1_shop_2F
+fn 6. fn 35 = 32, the line 21804, 55, 33: the 0x80000000 bit lasts exactly as long as the line (d66c: set at the
+box, cleared at its close, again on re-entry). The models15 save has 998 / 999 without 2462; Dolphin's e11 save had
+no 999 (fn 4 not seen yet), so no line there.
+**Rui behind posts** (`field/Partner44` HYBRID66): REACHED65 still stalled her (t66a: D4_tower_2F 14.0,99.0 for the
+whole climb, running in place; replayed off-line on t66a's / c65a's Wes paths: she flipped between the clear point
+she stood on and the next). From code (0x8012D7F0): T = the trail's NEWEST point, no reachability test. HYBRID66
+steers to it; only while a wall holds her (a move < 20% of its length within 0.5 s) she takes the trail point after
+the one nearest to her (RECONSTRUCTED). t66b: max Wes-Rui 14.3 (was 108), c66b (Phenac stadium, 4 rounds won): 17.9.
+**A hidden Rui still walks** (FieldCutscene HIDDEN_WALK66): native 50 (0x8018C1E8) only writes +0x21 and the model's
+draw flag; M2_out fn 30 hides her, fn 24 then walks 101 and waits (N62) - the port did not step a hidden partner, so
+the scene stood ~860 frames before its safety net (f66a).
+**Played**: f66a (r65f from v57b_s25, SPEED 6 / battles 8): Pyrite colosseum 169-172 won, **M2_out fn 24** (the
+superb-trainer peon, door, walk-in), the building battle 101 won; **M3_houseC_1F fn 9** (h66b from d26c_s26: the
+SMALL TABLET scene, the e-mail); t66b, c66b; d66a-d (Phenac). No "not in the cache" note in any run.
+
+**Next**: DOLPHIN r2's second door type vs DoorHold66; Deep Colosseum (M4_enter_B1) walk-out, Realgam domes and Mt.
+Battle rounds (no checkpoints there on D:); the fade's black between rooms (Dolphin: ~70 captured frames of black
+while loading).
+
+| Piece | File | State |
+|---|---|---|
+| door walk-in | `field/DoorHold66.lua` (+3 lines FieldEvents, 1 Door23, 1 FieldCutscene) | on |
+| follow | `field/Partner44.lua` HYBRID66 | on |
+| hidden partner | `field/FieldCutscene.lua` HIDDEN_WALK66 | on |
+| tests | `tests/colosseum_round66_test.lua` | invented data |
+
+## Where round 65 left it (2026-12-18)
+
+**No cache change (74).** Round cut short by the coordinator's handback call (two runs were stopped by the agent: h65b, f65b).
+
+**Trigger planes only from native 31** (`field/Trig65`, 1 line FieldEvents.afterMove, DoorWalk64 sets / clears 0x80000008):
+0x8012EBD4 (native 31, the room loop's per-frame pass) returns before testing any plane when the controlled character's
+word has 0x80000000 (0x8012EC8C -> 0x8018C424 -> 0x8018FB94); native 32 (0x8012BCA4) ORs 0x80000008, 33 clears it,
+native 96's door states save / restore the word around it. A scene that holds the loop also means no pass. The "Room
+M4_cylinder_colo is not in the cache." note came from M4_enter_1F trigger 3 (z -49.5, method-1 warp to floor 63, a battle
+stage without collision) touched while fn 14 stopped Wes at z -44.68. Only two links on the disc point at collision-less
+rooms (M4_enter_1F t3 -> M4_cylinder_colo, M4_enter_B1 t0 -> M4_bottom_colo); both are now never tested during the
+walk scenes. Real app w65a (The Under, 4 rounds won, no note), w65b / w65e (Pyrite), c65a (Phenac stadium) - no note.
+**Rui ran in place at Pyrite** (`field/Turn53` LOOP65): Turn53 ran a follow step on any turn armed for Rui; M2_enter_1F
+fn 9 (N61 Rui to 0,9, N68 180) left her in the run clip for the whole challenge. Now no follow step while the loop is
+held (the follower only steps from native 31). w65e: Rui idle at 0,9.
+**Rui stopped behind a post** (`field/Partner44` REACHED65, RECONSTRUCTED): r49's clear-line trail pick froze her on the
+newest clear point (D4_tower_2F stair 11.9,97.6; Phenac stadium 12.9,60.5); on that point she now takes Wes's next leg.
+Not yet re-played in the app (t65a / c65a ran before the change).
+
+**Next**: re-run t65a / c65a for REACHED65; h65b (M3_houseC_1F fn 9 from r26's d26c_s27 with walkto -10/20;-27/8 - fn 4 fires
+fn 9 inside N170's area) and f65b (ROUTESET r65f from r57's v57b_s25: 2522 from the guild, no 2504 -> windmill, D4_out,
+item 532, Pyrite colosseum -> M2_out fn 24) were stopped before their scenes.
+
+## Where round 64 left it (2026-12-18)
+
+**No cache change (74).** No Dolphin save at Pyrite existed in dolphin1/states at the start (m2_after_willie,
+m3_phenac_free, t0, t3) - the answer came from the code.
+
+**Doors take Wes's and Rui's collision away while they move** (`field/DoorWalk64`, 1 line Door23): native 96's
+animated states (0 open / 2 close) save the words of characters 100 / 101, clear 0x100 (walls) and 0x400 (characters)
+and take both out of the object list (0x8012BCA4), wait for the door's clip, then put 0x700 / the list back and write
+the saved words (0x8012BBA8, 0x8018C8F4). M2_enter_1F fn 9 starts the walk to -20.25 and then closes door 37; fn 10
+starts the walk to -12.23 and then closes the gate (door 36, object 1 on at once): Wes walks through while the doors
+move. Round 63's holds (object 0 in, the gate out, 70 / 225 frames, then placed) and the slide into the gate's seam
+were walls the game had off. Real app w64a / w64b (p57a_s01, SHOT60, battles at 8, field at 1): the walk-out goes
+-30.3 -> -12.2 -> 0.24 with no hold and the gate closes behind him.
+**Natives 32 / 33 are the same two routines** (native table 0x802E1D00, entry n - 2: 30 = 0x8012BCA4, 31 = 0x8012BBA8):
+a scene's 32 takes walls / characters / the list away from Wes and Rui, 33 sets 0x700 back (DoorWalk64 wraps both; a
+door's restore pending from the same tick runs first, else it would undo a 32 that follows the door - found in w64h).
+The Under (M4_enter_1F fn 13 / 14) walks Wes between 32 and 33 through .ccd object 0 (the quad at z -31): w64e (before)
+held him at -27 and placed him; w64i (after, h50a_s01, 4 rounds won 349 - 352) walks -23.4 -> -36.2 -> -44.7 ->
+-64.9 and back with no hold.
+**The gate's seam** (`models/PropAnim` END64): a play-once room clip holds its END frame (HSD end = the clip length);
+round 5 held frames - 1. Pyrite's gate (two leaves turned 0.07 rad about pivots 185 u behind) stayed 1.64 u ajar,
+which is what showed Wes "inside" it in w63b_s60_0130; now it closes fully (w64a_s60_0103). States 1 / 3 start at
+end - 1.0 (0x80116B54) as the code does. Waits per door are 2 ticks longer (38 for a 19-frame clip).
+**The heading** (`field/Heading64`, 1 line Bits53, story64 lines FieldCutscene): a native-61 walk steps along the yaw
+set at its start (0x8018AE84) and is placed on its target when a step leaves it farther away (0x80185B2C); a turn armed
+before the walk is dropped. A 165 during a walk (which writes +0x40 in the game) is not modelled.
+**Checkpoints**: the M4 receptionist is row 0 (info_b1, fn 5: flag 3533, Wes in x -13.32 .. -5.26, z -28.5 ..
+-22.62): `M4_enter_1F:boxtalk:0/-13.32/-28.5/-5.26/-22.62` from h50a_s01 (w64e). M2_out fn 24 needs 1033 and NOT 2504
+(Wes wins the colosseum without having seen M2_building_1F fn 5) - every save on D: sets 2504 first (the challenge
+opens with 1032, M2_windmill_1F fn 15, after 2744 / 2743 from M2_out fn 30); not reached. M3_houseC_1F fn 9 needs 1066
+(M3_houseB_1F fn 6) without 1067: every Agate save already has both; not reached.
+
+**Regressions** (real app): t64a (d42g_s10, D4_tower_2F fn 4 as r53's w53c: Rui ends at -48.8, 18.9 facing 202.8,
+same frame-cap stop); f64a (d22c_s05, f63a's sack route: sack scene, RUI partner, world map area 9, 1 battle won; one
+row walker placed by the distance rule inside the arrival scene, no visible jump); w64f (Pyrite walk-in + walk-out
+continuous). Suite 196 / 196. Seen, not ours: after the Under rounds a "Room M4_cylinder_colo is not in the cache."
+notice shows over the walk-out (also in w64e before the 32 / 33 change).
+
+**Next**: Dolphin at Pyrite / The Under to confirm the door and scene rules visually; M2_out fn 24 / M3_houseC_1F fn 9 need a replay from
+c55b_s11 (Pyrite before the building) / before Agate.
+
+| Piece | File | State |
+|---|---|---|
+| doors + scenes | `field/DoorWalk64.lua` (+1 line Door23): native 96 animated states, natives 32 / 33 | on |
+| end frame | `models/PropAnim.lua` END64 (+ models5 / models6 / round8 test numbers) | on |
+| heading | `field/Heading64.lua` (+1 line Bits53, story64 lines FieldCutscene) | on |
+| tests | `tests/colosseum_round64_test.lua` | invented data |
+
+## Where round 63 left it (2026-12-18)
+
+**No cache change (74).**
+
+**A held scripted walk = the game's own rule** (`field/Stall63`, 1 line Bits53, story63 lines FieldCutscene): the
+native-61 walk's frame 0x801858C4 counts frames the walker moved < 1e-4 on every axis (+0x97) and, past 60, puts it
+on its target and ends the walk; while held the clip is idle (0x80185B90 follows the distance moved). It replaces
+round 8's "1.0 s without progress" for native-61 walks (paths keep round 8's rule: 0x8018524C has no counter); a
+RECONSTRUCTED 3 s no-progress safety net stays so a native-62 wait can never hang on the port's push differences.
+**Pyrite walk-in / walk-out, read to the end**: a collision object is turned off only by 0x8010C844 (natives 96 /
+118 / 122); door 37 (the counter barrier) has no object and fn 9 / fn 10 close door 36's gate (object 1) right after
+starting the walk, so by the code Wes is held by object 0 (in) and by the gate (out: he slides along its slanted
+face into the seam, then 61 still frames) and placed - w63a (in: idle ~70 frames at z -3.2, placed at -20.25),
+w63b (4 rounds won, out: held ~225 frames at the gate, placed at -12.2, then held behind the barrier and placed at
+0.24). M4_enter_1F (The Under) has the same layout (door 78 without an object). **Doubt**: a visible hold of
+several seconds at every colosseum exit is odd for a shipped game - a Dolphin capture at Pyrite (DOLPHIN round)
+should confirm or show what the code read misses (word bits of the PLAYER character, a step path not read).
+**Native 61's mode** (0x8018AACC): 0 clears the turn flag +0x22 (walk without turning); ported (KEEP_FACING63); all
+80 constant calls on Wes / Rui use mode 1. The heading +0x40 is set once (no re-aim; the port still re-aims).
+**Sack route** (kit, no port change): `M1_out:boxtalk:1/-1/318/7/328` (a reachable spot north of the sack; the talk
+lands on the rope man, row 8) - f63a: sack scene, name entry, partner, world map; FlagArea62 area 9 seen in the app.
+
+**Next**: Dolphin at Pyrite (the holds above); the fixed walk heading (no re-aim) if Dolphin agrees; M4_enter_1F's
+walk-in in the app (receptionist row unknown in the harness); more scenes (M3_houseC_1F fn 9 / 10, M4_enter_B1,
+M2_out fn 24) need checkpoints there.
+
+| Piece | File | State |
+|---|---|---|
+| held walk | `field/Stall63.lua` (+1 line Bits53, story63 lines FieldCutscene) | on |
+| N61 mode | `FieldCutscene.lua` KEEP_FACING63 | on (no scene uses 0) |
+| tests | `tests/colosseum_round63_test.lua` | invented data |
+
+## Where round 62 left it (2026-12-18)
+
+**Cache 74** (models r15 Door23Import `farea` + story r62 `field/FlagArea62` colosseum_flagarea62.lua): bumped 73 -> 74,
+full launcher import from the disc in place under IMPORT_LOCK, published as scratch_claude/colosseum/shared_cache74
+(READY.txt; 151 + 1 door rows carry `farea`: 5 area 1, 146 area 2, 1 area 3).
+
+**All temporary flags** (`field/FlagArea62`, 1 line each DoorArea15 / StoryFlags / FieldImport / WorldMapScreen): the
+floor start 0x801129CC zeroes the flag table's AREA 1 (40 flags) on every floor change and AREA 2 (207) when the area
+byte changes, not while a floor is pushed (r13 - 0x5B5C = the floor stack depth) or comes back from the stack (entry
++0x0A / +0x0B), the new floor a battle floor (34, byte 0 bits 5-7 = 2) skipping the area-2 test. DoorArea15 hands its
+floor change to FlagArea62 (all flags, doors included; the old door-only rule stays for a cache without the file).
+The world map counts as a floor of its own (area 9, RECONSTRUCTED: no floor row in the port). StoryFlags.storyPoint
+skips the temporary milestones. Script users (scan r62/lua/tflag62.lua): every temporary flag is set and tested within
+one room / area (Pyrite police, Phenac gym, the Realgam rounds, the stadium challenge 2487, the won flag 2480, the
+Pyrite cave puzzle ...); no Lua code keeps one across rooms (Field22's 2480 / 3589 are set and read in one room).
+Played (real app): w62d (p57a_s01 continue: 77 stale temporary flags of the old save cleared, M2_out -> M2_enter_1F,
+the Pyrite colosseum walk-in and battles 177 -> 178 -> 179 in order), f62b (Phenac from the arrival: FOLLY, the sack
+scene + name entry, "RUI became a partner!", out to the world map - before the world-map hook; the hook is unit-tested
+only: the retries f62d / f62f lost the harness's sack walk, nondeterministic, no port change).
+
+**Native 104 with an effect row** (ColosseumMusic / FieldSound14, story62 lines; coordinator item): 0x80165A44 with
+r6 = 1 only plays the effect (0x80166A50) - the music is not stopped and the effect is not "the last music". 51 such
+calls on the disc (the Realgam domes' 0x44, FOLLY's 0x44A, the Stand truck's 0x5A ...). f62b: after FOLLY the
+script's own null_bgm (104(1) in fn 2) comes back, watercity starts with the partner scene (fn 6 104(3)).
+
+**Pyrite colosseum walk-in (M2_enter_1F fn 9) - NOT fixed, cause found**: door 37's row has no collision object
+(+0x0A = -1); what holds Wes is .ccd OBJECT 0, a box across the counter gap (z -8.03 .. -7.18) whose front face is
+4.01 in front of his mark (radius 4); nothing in the room's scripts (no 96 / 118 / 122 on it) or the floor load
+disables it, and the game's one-sided wall pass would hold him too by the code read so far (FORMATS "All temporary
+flags ..."). r61's reading ("door 37's collision comes back at N96(37, 2)") was wrong. Rui now stands (no walk in
+place) in w62c. Next: Dolphin at Pyrite (no save on D:), the moving-object path (+0x3C bit 0, 0x8010EB28).
+
+**Next**: the walk-in above; Wes's scripted moves in more scenes; Dolphin saves past the opening for the truck / TV /
+opaque-alpha / walk-in questions.
+
+| Piece | File | State |
+|---|---|---|
+| temporary flags | `field/FlagArea62.lua` (+1 line DoorArea15, StoryFlags, FieldImport, WorldMapScreen) | on (cache 74) |
+| 104 + effect row | `ColosseumMusic.lua`, `field/FieldSound14.lua` (story62 lines) | music kept |
+| cache | `init.lua` cacheVersion 74 | farea + flagarea62 |
+| tests | `tests/colosseum_round62_test.lua` | invented data |
+
+## Where round 61 left it (2026-12-18)
+
+**Rui's name entry** (`field/Name61`, 1 line FieldScripts): script native 22 is 0x80029760 itself (kinds 0 / 1 any
+slot, 2 a party slot with a POKeMON, 3 slots 0..2; else 0). M1_out fn 6 calls N106(44, 0) N22(1, 0) N105(44, 0, 110).
+The port opens front/Name60's entry over the field (the partner's three names, NEW NAME -> field/Name31's keyboard,
+"Is M OK?" 0x2EF6 in the field's own box + YES / NO), blocks the thread, stores the name (colosseum_names60.lua,
+partner), clears field.names (FieldNames reads it again) and resumes with 1. Native 23 with +0x28 set: no fade in
+at the start (the screen cuts to the entry), fade to black 0.5 s at the end, then 0x800FF660 hands the scene back.
+RECONSTRUCTED: the field fades back in over 0.5 s. Real app c61j (SPEED 1, from d22c_s05 through the arrival and the
+rope talk): defaults RUI / ANCA / YUKI, typed MIRA, "My name's MIRA.", "MIRA: ...", "MIRA became a partner!".
+The sack scene is reached by talking to row 8 (the man at -8, 320) from x 0..18, z 313..340 (fn 11 -> fn 33 sets
+global 7; the main loop fn 7 calls fn 6 with 992 set, 996 clear, Wes in -8..10 / 314..340); from x < 0 he says
+"Can you give this rope a tug from the other side?". A save between the arrival and the sack does not exist in the
+game (fn 2 calls fn 21 with 992 + 993 set: the bag and the guards hidden) - old d22c_s06 is such a port save.
+
+**Phenac PC basement glitchiness** (`models/MatAnim`, story61 lines): the room's main MObj (M1_pc_B1 material 3,
+3612 indices, opaque: render mode 0x2012, no XLU) has an alpha track 0.2..1 (an irregular flicker) in its looping
+material clip; the port made any part with alpha < 0.98 translucent, so the whole room went see-through to black and
+back several times a second (measured: wall brightness 25..179 between pictures 6 frames apart; MatAnim off, or
+kind-1 targets dropped: flat 179). Now in a room / static model (MA.ambient) an opaque part keeps its rest alpha
+(HSD's opaque pass: no blend); the colour tracks and translucent parts are unchanged; posed models keep round 2's
+rule. After: 175..179 (the strip pulses only). The same opaque alpha flicker exists in 9 more rooms (D1_garage_1F,
+D1_garage_B2_2(+ev_2), D1_labo_B1 / B2 / B3, M4_subway_B3(+ev_1 / ev_2)). RECONSTRUCTED (not seen in Dolphin):
+the opaque pass ignoring the MObj alpha; `MatAnim.OPAQUE_ALPHA61 = false` restores the old look.
+
+**Checked, no port change**: Rui follows at once after the sack scene (c61m: she runs with Wes from the first push);
+field music after CONTINUE in M1_out (front end -> CONTINUE -> YES, c61n): watercity (0x3) plays, playing true -
+not reproduced; the only silent M1_out states are the script's own (991..995 and 999 + 1000 without 1001 ask
+song 1 = null_bgm; after the FOLLY battle the music slot holds effect 0x44A, which Colo48.after restores - unverified);
+Phenac stadium left door (state 999): planes 2 / 3 show 15259, rows 1 / 2 talk (20002 / 20004 ...), the receptionist
+only welcomes (the challenge 2487 not open) - the user's "no text" not reproduced; the room without a native-31 loop
+is S2_out_1 (no main at all, no warp leads in).
+**Pyrite colosseum walk-in** (M2_enter_1F fn 9, c61p SPEED 1): Wes walks to (0.83, -3.17), door 37 opens, the walk
+to -20.25 starts and N96(37, 2) closes the door at once - its collision object comes back (0x80116A78 ->
+0x801CAA08(obj, 1) before the clip, so in the game too) and holds Wes for STALL = 1 s, then the port places him at
+the target (a 17-unit jump). Rui, after her own walk, walks in place at (0.2, 8.8) while the loop is held. Not fixed:
+how the game's character step (0x8010F320 -> 0x8010EFE4) lets Wes through the closing door is not read yet.
+
+**Next**: the door-37 walk (above); Dolphin checks (truck after WILLIE, the S1_out truck, the TV wait, the
+opaque-alpha rule) need a Dolphin save past the opening - none exists on D:.
+
+| Piece | File | State |
+|---|---|---|
+| native 22 | `field/Name61.lua` (+1 line FieldScripts) | kinds 0 / 1 from scripts |
+| opaque alpha | `models/MatAnim.lua` (story61 lines) | rooms only |
+| tests | `tests/colosseum_round61_test.lua` | invented data |
+| cache | none (73) | |
+
+## Where round 60 left it (2026-12-18)
+
+**Cache 73** (models r14 ZMode14: the per-material z mode / alpha test encoded at import): bumped 72 -> 73, full launcher
+import from the disc in place under IMPORT_LOCK published as scratch_claude/colosseum/shared_cache73 (READY.txt).
+
+**NEW GAME names Wes** (`front/Name60`, 1 line FrontEnd, 1 line Name31, 1 line FieldNames): the top menu's NEW GAME
+(0x800210F0 state 5) runs 0x80029760(0, 0) after YES and before scene 0x3A0: window 0x6F (tiles, "Your name?", Wes's
+character 0x00F70400 in element 3385), window 0x70 (NEW NAME over the kind's three defaults; a default -> sound 0x440 +
+0x2EF6 YES / NO; NEW NAME -> sound 0x24 + the keyboard, NO there -> back to the list), fade out 0.5 s. The name is kept in
+colosseum_names60.lua (a run file) and FieldNames.get reads it first, so every name code / summary / battle uses it.
+Port additions: letters typed on a keyboard, Enter after typing = DONE, touch on rows / keys. Real app n60a (SPEED 1).
+Not done: the partner's naming (M1_out fn 6 calls native 22 with kind 1 - the same screen, field side).
+
+**The room loop's native 31 drives the pad and the follower** (FieldCutscene 3 places, Field 1 line): 0x8012EBD4 runs
+the player's pad update (0x8012E7B8 -> 0x8012E388) and the partner (0x8012DE94); a scene the loop runs - with or without
+32 / 33 - holds the loop, so Wes cannot move and Rui does not follow. The port moved Wes whenever no lock / talk was
+open (Phenac's bridge scene M1_out fn 4 has no 32) and Rui followed only once her scene clip role was cleared (she froze
+after fn 4 until a room change). Now: C:padOpen (the loop polled within 3 frames), the follower steps on 31.
+Real app b60e (before: Rui frozen at -8,-235 after the scene) / b60f (after: she follows; 40 stick pushes while the
+loop was held moved Wes 0.00).
+
+**Rui runs** (Partner44 CODE60): 0x8012D7F0's step is 1.0 unit x frames; 0x8012CA84 passes that distance to the mover
+0x801887D8, whose normalised speed (walk +0x34 / run +0x38) picks idle / walk / run (Path44's rule) - round 49's
+"never runs" misread the 1.0 cap. b60f: she runs behind Wes across the stadium and Phenac.
+
+**Native 131's mark** (`field/Spot60`, 1 line FieldCutscene, 1 line Field): 0x80181EB0 makes model 0x0F850400 (the
+cache's bikkuri00), attaches it to the character, plays its clip and sound 0x47 - the port's white disc with "!" is gone.
+RECONSTRUCTED: the attach point (over the head), drawn unlit, 1.2 s.
+
+**Battle end one update later** (BattleApp DEFER_END60): "finish" and onDone no longer happen in one update, so Trans7's
+1.0 s fade to black (0x801EFF4C) and the 0.5 s fade back run. **SaveAsync54 unhook** is safe with wrappers stacked on top.
+
+**Checked, no port change**: the Stand TV (native 182 waits 3.0 s after the channel pick - 0x801CA200 loop, sdata2 3.0 /
+the video rate; the port's wait is that, t60c: press -> TV on the same frame, the line after 3 s with the news on the
+set); the Stand truck (S1_out collision object 10, x -43.6..1.5 z 36..62, runs fn 8: the grunts board and it drives
+off, flag 986; Wes's spot after WILLIE (18, 35) is outside it, as in the code - not compared in Dolphin).
+
+**Next**: the partner's name entry (native 22 kind 1, field side); Wes's scripted moves (goal C) and the Phenac PC
+basement / stadium left door (user bugs 4 / 5) were not reached; field music after CONTINUE in M1_out (coordinator);
+Dolphin comparisons for the truck and the TV.
+
+| Piece | File | State |
+|---|---|---|
+| name entry | `front/Name60.lua` (+1 line FrontEnd, Name31, FieldNames) | kind 0 at NEW GAME |
+| pad / follow on 31 | `field/FieldCutscene.lua` (story60 lines), `field/Field.lua` (1 line) | on |
+| Rui speed | `field/Partner44.lua` (CODE60) | 1.0 / frame, clip by distance |
+| mark | `field/Spot60.lua` | bikkuri00 + 0x47 |
+| battle end | `battle/BattleApp.lua` (DEFER_END60) | Trans7 fades run |
+| quit | `field/SaveAsync54.lua` | inert wrapper |
+| cache | `init.lua` cacheVersion 73 | ZMode14 |
+| tests | `tests/colosseum_round60_test.lua` | invented data |
+
 ## Where round 59 left it (2026-12-17)
 
 **Cache 72** (fx r12 `Ptcl12Import`: colosseum_ptcl12.lua + 15 .gpt1 banks): full launcher import from the disc in place
@@ -3630,6 +3962,26 @@ colour lists dim / tint the STAGE, 107 the battler, 12 (the balls' down-in) the 
   not drawn - needs per-vertex tangent / binormal in .cmdl + a TEV bump stage (GRAPHICS; FORMATS has the recipe).
 * ROAD r4: FORMATS "Drawing instanced sets cheaply" (import-time bake into the material's mesh: no extra draw calls).
 * Test colosseum_models13 (27 checks); colosseum_models12 keeps round 12's rule under Instance12.SKINNED = false.
+
+## Models audit round 14 (side track)
+
+* USER BUGS (vanilla + COLOSSEUM+): palm trees - seen from above, Wes / NPCs drawn ON the fronds; seen from below
+  the fronds were gone. The Outskirt Stand woman (obasan_b1, S1_shop_1F; the same file in 6 rooms) had a
+  see-through dress / hair. ONE ROOT CAUSE: CmdlMesh never wrote depth for translucent parts, but the game's PE
+  setup 0x801B29E4 writes z for XLU materials unless NO_ZUPDATE (no PEDesc: alpha > 0) or per the PEDesc's own
+  z-update flag + alpha compare (FORMATS "The z mode and alpha test per material"). The fronds (XLU, cull none)
+  were overdrawn by characters drawn after the room and by the sky; hair / double-sided skirts drew their far
+  side over the near side. FIX: models/ZMode14 + "-- models r14" lines in HsdScene (key + encode), CmdlFormat
+  (flags bits 14+), CmdlMesh (apply + depth mode / alpha cut per part), TexAlpha (keeps the part's cut). Every
+  cut-out material class is covered (1,981 no-PEDesc XLU, 338 PEDesc hair / skirt / fur, 72 PEDesc blends).
+* IMPORT CHANGE: needs a cacheVersion bump (STORY owns it). Caches without the record use the rule (same depth
+  writes, approximate alpha cut: 0.5 for PEDesc parts, so the 92 "> 252" ones are softer until the bump).
+  Own appdata patched under IMPORT_LOCK (4 models: M1_out, M1_out_bf, S1_shop_1F, obasan_b1; scratch
+  models14/out/reimp14.txt). COLOSSEUM+ "phenac.palm" pieces copy the material records (checked: recorded z mode,
+  depth written).
+* Also: GX CMPR's transparent texel keeps the average colour (TexCodec / TexFast), not black - less dark fringe on
+  every cut-out edge. Not done: the game's opaque-then-translucent pass order across objects; Dolphin side by side
+  (no savestates on D:). Test colosseum_models14.
 
 ## Move FX round 10 notes (for STORY / FRONT)
 

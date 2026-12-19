@@ -453,8 +453,10 @@ end
 function BA:touchpressed() return self:keypressed("return") end
 
 -- ---- update -----------------------------------------------------------------------------------
+BA.DEFER_END60 = true -- story60
 function BA:update(dt)
   dt = math.min(dt, 1 / 20)
+  local wasDone = self.phase == "done" -- story60: the end is handled one update after "finish" (Trans7's 1.0 s fade to black, 0x801EFF4C, sees "done" first)
   self.t = self.t + dt
   for _, a in pairs(self.actors) do
     if a then self:stepActor(a, dt) end
@@ -470,7 +472,7 @@ function BA:update(dt)
       if self:eventDone(e, dt) then self.cur = nil; dt = 0 else break end
     end
   end
-  if self.phase == "done" and not self.finished then
+  if self.phase == "done" and not self.finished and (wasDone or not BA.DEFER_END60) then
     self.finished = true
     self:writeBack()
     if self.opts.onDone then self.opts.onDone(self.result or "won", self) end

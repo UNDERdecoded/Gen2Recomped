@@ -32,6 +32,8 @@
 --       grates     = { { x0, z0, x1, z1, s, y?, axis = "x" | "z"?, every?, bar?, h?, well = { r, g, b }?, frame? } }?,
 --                                              -- a dark well under raised bars in a frame (drains, vents, pit covers)
 --       medallions = { { x, z, r, s, y?, tint?, ring = { w, h, s, tint? }? } }?,  -- round inlays with a raised ring
+--                                              -- (polish7: `disc = false` = the ring alone; ring.inner = its inner face
+--                                              -- too, ring.y0 = its foot: a BASIN's curb with the water sunk inside)
 --       nosing     = { s, h?, d?, tint?, skip = { box }? }?,  -- a moulded lip along every level's exposed edge (tiers,
 --                                              -- daises): the edge reads as a step with depth, not a cut
 --       ao         = { w?, a?, walls?, levels? }?, -- contact shade: dark falloff strips at the wall feet and at the foot
@@ -315,6 +317,7 @@ function M.extend(f, def, parts)
       local yv = (k.y or H) + 0.2
       local base = k.tint or { 200, 196, 190 }
       local function fade(dist) local t = min(1, max(0, dist / W)); return { lerp(base[1], cl[1], t), lerp(base[2], cl[2], t), lerp(base[3], cl[3], t), 255 * (1 - t * t) } end
+      if k.solid then fade = function(dist) local t = min(1, max(0, dist / W)) * 0.3; return { base[1] * (1 - t), base[2] * (1 - t), base[3] * (1 - t), 255 } end end -- polish9: real land to the frame edge (no fade into the clear colour: zoomed out it read as a pale void)
       local x0, z0, x1, z1 = def.x0, def.z0, def.x1, def.z1
       -- north band (x0-W .. x1+W, z0-W .. z0), west / east bands (z0 .. z1)
       tris = tris + face(B, Sf, { x0 - W, yv, z0 - W }, { 1, 0, 0 }, { 0, 0, 1 }, x1 - x0 + 2 * W, W, { 0, 1, 0 }, function(a, b)
@@ -327,8 +330,9 @@ function M.extend(f, def, parts)
       -- the outer walls' south end faces (the side walls carried out, seen past the open south side)
       local Bw, Sw = buf(k.face or "wall", true)
       if Bw then
+        local yb = k.solid and P.apron and min(0, P.apron.y or 0) or 0 -- polish9: down to the land below (no gap under the cliff end)
         local function endFace(xa, xb, far)
-          return face(Bw, Sw, { xa, 0, z1 }, { 1, 0, 0 }, { 0, 1, 0 }, xb - xa, yv, { 0, 0, 1 }, function(a)
+          return face(Bw, Sw, { xa, yb, z1 }, { 1, 0, 0 }, { 0, 1, 0 }, xb - xa, yv - yb, { 0, 0, 1 }, function(a)
             local dist = far and (xb - xa - a) or a
             local c = fade(dist)
             return { c[1] * 0.8, c[2] * 0.8, c[3] * 0.8, c[4] }
@@ -354,6 +358,7 @@ function M.extend(f, def, parts)
         local t = max(0, min(1, (b / Dp - hold) / max(0.05, 1 - hold)))
         local side = max(0, (def.x0 - (x0 + a)) / W, ((x0 + a) - def.x1) / W)
         t = min(1, max(t, side * 0.85))
+        if k.solid then t = t * 0.3; return { base[1] * (1 - t), base[2] * (1 - t), base[3] * (1 - t), 255 } end -- polish9: solid land, a little darker far off
         return { lerp(base[1], cl[1], t), lerp(base[2], cl[2], t), lerp(base[3], cl[3], t), 255 * (1 - t) ^ 1.5 }
       end)
     end
@@ -415,6 +420,7 @@ function M.floorParts(def, F, buf, box)
   end
   for _, k in ipairs(F.medallions or {}) do
     local B, Sf = buf(k[4] or k.s or "plate")
+    if k.disc == false then B = nil end -- polish7: the ring alone (a basin's curb / coping)
     local x, z, r = k[1] or k.x, k[2] or k.z, k[3] or k.r or 20
     local y = (k.y or M.groundAt(def, x, z)) + 0.16
     local n = max(12, floor(r * 1.2))
@@ -453,7 +459,9 @@ function M.floorParts(def, F, buf, box)
           Br.n = m + 12
         end
         local yb, yt = y - 0.16, y - 0.16 + h
+        if ring.y0 then yb = ring.y0 end -- polish7: a basin's curb stands from its own foot
         local cs = shade(c, 0.8)
+        local ci = shade(c, 0.62) -- polish7: the inner face in the curb's own shade
         for i = 0, n - 1 do
           local a0, a1 = i / n * 2 * math.pi, (i + 1) / n * 2 * math.pi
           local c0, s0, c1, s1 = math.cos(a0), math.sin(a0), math.cos(a1), math.sin(a1)
@@ -466,6 +474,11 @@ function M.floorParts(def, F, buf, box)
           local o = { { x + c0 * ro, yb, z + s0 * ro, u0, rc[4] }, { x + c1 * ro, yb, z + s1 * ro, u1, rc[4] }, { x + c1 * ro, yt, z + s1 * ro, u1, rc[3] }, { x + c0 * ro, yt, z + s0 * ro, u0, rc[3] } }
           for _, t in ipairs({ 1, 2, 3, 1, 3, 4 }) do local e = o[t]; put(e[1], e[2], e[3], e[4], e[5], cs, c0, 0, s0) end
           tris = tris + 4
+          if ring.inner then -- polish7: the inner face (bottom -> top), facing the basin's middle
+            local q2 = { { x + c0 * ri, yb, z + s0 * ri, u0, rc[4] }, { x + c1 * ri, yb, z + s1 * ri, u1, rc[4] }, { x + c1 * ri, yt, z + s1 * ri, u1, rc[3] }, { x + c0 * ri, yt, z + s0 * ri, u0, rc[3] } }
+            for _, t in ipairs({ 1, 3, 2, 1, 4, 3 }) do local e = q2[t]; put(e[1], e[2], e[3], e[4], e[5], ci, -c0, 0, -s0) end
+            tris = tris + 2
+          end
         end
       end
     end

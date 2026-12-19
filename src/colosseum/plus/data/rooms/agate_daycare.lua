@@ -40,6 +40,7 @@ return {
     -- polish1: the trodden paths are TRAILS now (Agate's own dirt path texture along winding lines, ragged edges -
     -- polish/PolishTerrain) instead of square plates with tile seams; the yard's floor a worn patch
     polish = {
+      edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 18, tint = { 206, 212, 196 }, clear = { 0 }, apron = { s = "floor", tint = { 150, 172, 128 }, hold = 0.5 } }, -- polish8 (sweep: the 60 u south wall filled the frame): the meadow ends at a low dry-stone wall and falls away (polish/PolishEdge)
       patches = {
         { x = -150, z = 150, r = 40, s = "dark", tint = { 176, 196, 160 } }, { x = 140, z = 150, r = 44, s = "dark", tint = { 176, 196, 160 } }, { x = -60, z = -30, r = 34, s = "dark", tint = { 176, 196, 160 } },
         { x = 110, z = 60, r = 30, s = "dark", tint = { 176, 196, 160 } }, { x = -160, z = -150, r = 36, s = "dark", tint = { 176, 196, 160 } }, { x = 70, z = 120, r = 26, s = "dark", tint = { 176, 196, 160 } },
@@ -279,6 +280,6 @@ return {
     { id = "meadow_zigzagoon", char = 77, x = 60, y = 0, z = 130, f = 20, talk = "daycare.talk_zigzagoon", name = "daycare.zigzagoon_name" },
   },
   doors = {
-    { id = "to_agate", x = 0, y = 0, z = 192, r = 12, to = { room = "M3_out", entry = 1, at = { 48, 128, 0 } } },
+    { id = "to_agate", x = 0, y = 0, z = 192, r = 12, to = { room = "M3_out", entry = 1, at = { -66, 81, 0 } } }, -- polish6: the gatehouse moved off the PC lane (overlays/M3_out_dex2.lua; was 48, 128)
   },
 }

@@ -104,7 +104,8 @@ function M.decodeDxt1Table(data, w, h, off)
         v = g0 + g1; pg[2] = (v - v % 2) / 2
         v = b0 + b1; pb[2] = (v - v % 2) / 2
         pa[2] = 255
-        pr[3], pg[3], pb[3], pa[3] = 0, 0, 0, 0
+        local TC = package.loaded["src.colosseum.TexCodec"]
+        if TC and TC.CMPR_CLEAR_BLACK then pr[3], pg[3], pb[3] = 0, 0, 0 else pr[3], pg[3], pb[3] = pr[2], pg[2], pb[2] end; pa[3] = 0 -- models r14: as TexCodec.decodeDxt1 (GX CMPR's transparent texel = the average, alpha 0)
       end
       local rows = { k0, k1, k2, k3 }
       for y = 0, 3 do

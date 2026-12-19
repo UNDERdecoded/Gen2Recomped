@@ -20,6 +20,7 @@
 
 local M = {}
 M.ON = true
+M.LOOP65 = true -- story65: no follow step while the room loop does not poll native 31 (FieldCutscene.padOpen)
 M.stats = { dropped = 0, kept = 0 }
 
 function M.install()
@@ -30,7 +31,8 @@ function M.install()
   function C:moveActor(a, dt)
     local f = self.f
     if M.ON and a and f and a == f.partner and a.turnTo and not a.move and not a.path and a.role ~= "script"
-        and self.follow and self.partnerShown and self:partnerShown() then
+        and self.follow and self.partnerShown and self:partnerShown()
+        and not (M.LOOP65 and C.N31_FOLLOW and self.padOpen and not self:padOpen()) then -- story65: the follower only steps from native 31 (0x8012EBD4 -> 0x8012DE94); a scene holding the loop (M2_enter_1F fn 9: N61 Rui, N68 180) left her running in place
       local keep = a.turnTo
       a.turnTo = nil
       local x0, z0 = a.x, a.z

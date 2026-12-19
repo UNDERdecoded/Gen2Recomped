@@ -10,6 +10,7 @@ return {
   -- 1 = from the MOUTH (the porch); 2 = back up from the BASALT STEPS (before the north tunnel)
   entries = { { 0, 0, 245, 180 }, { 0, 0, -236, 0 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -180, z0 = -260, x1 = 180, z1 = 260,
     wallH = 80,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

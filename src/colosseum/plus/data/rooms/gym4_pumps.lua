@@ -24,6 +24,7 @@ return {
   title = "PHENAC PUMP HALL",
   entries = { { 0, 0, 226, 180 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -150, z0 = -240, x1 = 150, z1 = 240,
     wallH = 110, -- plus14
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
@@ -135,6 +136,6 @@ return {
     { id = "pipe_w", piece = "cipher_lab.pipe_post_a", x = -146, y = 24, z = 40, f = 90, solid = false },
   },
   doors = {
-    { id = "hall_out", x = 0, y = 0, z = 262, r = 10, to = { room = "M1_out", entry = 1, building = "gym4", at = { -66, 307, 30 } } }, -- out of the pump house (assets r2)
+    { id = "hall_out", x = 0, y = 0, z = 262, r = 10, to = { room = "M1_out", entry = 1, building = "gym4", at = { -61.3, 303.8, 30 } } }, -- out of the pump house (assets r2) -- polish7: the hall moved off the ring walk (overlays/M1_out_assets2.lua; was -66, 307)
   },
 }

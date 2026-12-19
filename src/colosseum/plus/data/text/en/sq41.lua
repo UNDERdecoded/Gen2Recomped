@@ -1,0 +1,25 @@
+-- COLOSSEUM+ LEGENDS round 11: side quest SQ41 "B4 Lights" (ns "sq41"). Original wording.
+return {
+  kind = "text", lang = "en", ns = "sq41",
+  lines = {
+    title = "B4 Lights",
+    where = "UNDER B4 - THE SIDING",
+    offer_hint = "A digger from the Under is lost at the dark end of the B4 siding. Three of the siding's lamps are dead.",
+    done_hint = "The B4 siding's lamps are lit, and OSSIE gave Wes his CHINCHOU.",
+    ossie_name = "DIGGER OSSIE",
+    step_l1 = "Reset the B4 siding's west lamp",
+    step_l2 = "Reset the B4 siding's middle lamp",
+    step_l3 = "Reset the B4 siding's east lamp",
+    step_back = "Tell DIGGER OSSIE the lamps are lit",
+    ossie_ask = { "Is - is somebody there? I came down after scrap and the lamps went out one by one.", "There's a breaker on every lamp. Could you reset them? My little friend's light only goes so far." },
+    lit_l1 = "Wes resets the lamp's breaker. CLACK - warm light floods the west end of the siding.",
+    lit_l2 = "Wes resets the lamp's breaker. The middle of the siding lights up.",
+    lit_l3 = "Wes resets the lamp's breaker. The east end glows, right up to the buffer stop.",
+    lamp_on = "The lamp is burning steadily.",
+    ossie_thanks = { "Light! Real light! I thought I'd be down here till the next century.", "This CHINCHOU found me in the dark and kept its lamps on for me the whole time. It likes you - I can tell. Take it with you." },
+    got_chinchou = "Wes received the CHINCHOU!",
+    got_chinchou_pc = "The CHINCHOU was sent to the PC.",
+    ossie_bye = "I'm going UP. Daylight. Lots of it.",
+    ossie_after = "Up and out, that's me. Thanks again!",
+  },
+}

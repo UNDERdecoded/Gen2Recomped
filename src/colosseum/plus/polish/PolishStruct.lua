@@ -1,0 +1,231 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ POLISH round 11: STRUCTURE PASSES applied to a room record at content load (from PolishEdge.apply, right
+-- after polish/PolishPatch), keyed by room id. Round 10's fullness pass dressed the rooms with small things and they
+-- still read empty (big flat floors, Wes alone in the middle); this pass is STRUCTURAL, measured against the disc's own
+-- areas (COLOSSEUM_PLUS.md "density standard"): the oversized floors pulled in (banks / galleries / ledges on the room's
+-- own edges, with their collision), mid-ground structures (outcrops, terraces with steps, machine plinths, sheds),
+-- layered relief (raised levels and ramps), dressing clustered at every structure, a landmark per room.
+--   M.ROOMS["plus:<id>"] = {
+--     own = true,                    -- POLISH's own room file: ground records may be appended (false = another agent's
+--                                    -- generated room: props / look only, PolishPatch's rule)
+--     walls = { { x0, z0, x1, z1, h? } }, levels = { { x0, z0, x1, z1, h } }, ramps = { { x0, z0, x1, z1, h0, h1, axis } },
+--     move = { ["<prop id>"] = { x?, z?, y?, f?, scale? } }, drop = { "<prop id>", ... },
+--     add = { prop records }, look = { arrays appended to the room's look },
+--   }
+-- Never doors, triggers, obstacles, people or zones; the puzzles' own walls and floors stay (the appended records stand
+-- outside every puzzle's area - tests/colosseum_polish11_test checks the reach). Pure Lua (no love.*).
+
+local M = {}
+M.stats = { rooms = 0, walls = 0, levels = 0, ramps = 0, moved = 0, dropped = 0, added = 0, missing = 0 }
+M.ROOMS = {}
+
+local function P(id, piece, x, z, f, extra) local e = { id = id, piece = piece, x = x, y = 0, z = z, f = f or 0 }; for k, v in pairs(extra or {}) do e[k] = v end; return e end
+M.P = P
+
+local WARM, COOL = { 1.0, 0.72, 0.4 }, { 0.6, 0.85, 1.0 }
+
+-- ---- ROSKA'S DUGOUT (cave; before: zoom flat 0.64-0.75, Wes 34-51 u from anything) -----------------------------------
+-- the dug banks pulled in either side (26 u of rock each, full height: they stand on the room's own north edge), her
+-- stores' LOFT raised on the east (12 u, a ramp up from the floor), the north face framed by a sandstone arch (the
+-- landmark over her bench and kiln), the stores clustered at the bank feet and on the loft
+M.ROOMS["plus:desert_dugout"] = {
+  own = true,
+  walls = { { -130, -110, -104, 40, 64 }, { 104, -110, 130, 50, 64 } },
+  -- (8 u: at 12 the loft hid Wes in the strip between it and the kiln); her bench on a dug WORK DAIS (8 u) in the NW
+  levels = { { 58, -36, 104, 50, 8 }, { -104, -110, -64, -62, 8 } },
+  ramps = { { 38, -16, 58, 16, 0, 8, axis = "x" } },
+  move = {
+    dg_crates = { x = -90, z = 10 }, dg_crates_b = { x = -90, z = -22 }, dg_drum = { x = 92, z = 24 }, dg_rocks = { x = 90, z = -98 },
+    p10_dg1 = { x = -92, z = -56 }, p10_dg2 = { x = -94, z = -38 }, p10_dg4 = { x = 94, z = -24 }, p10_dg6 = { x = -92, z = 30 },
+    p10_dg9 = { x = 92, z = 42 }, p10_dg13 = { x = 70, z = 40 }, p10_dg15 = { x = 84, z = 4 },
+  },
+  drop = { "p10_dg5" },
+  add = {
+    P("s11_dg_arch", "desert.rock_arch", -6, -100, 0, { scale = 0.85, solid = false }),
+    P("s11_dg_rk1", "desert.rock_pair_tall", -100, -92, 0, { scale = 0.9 }), P("s11_dg_rk2", "desert.rock_pair_tall", 98, -46, 90, { scale = 0.8 }),
+    P("s11_dg_l1", "pyrite.crate_pair", 80, 36, 0), P("s11_dg_l2", "outskirt.drums_green_pair", 96, 8, 90), P("s11_dg_l3", "lights.barrel_lantern", 66, 26),
+    P("s11_dg_w1", "desert.stone_b", -98, 52, 20, { scale = 0.7 }), P("s11_dg_w2", "original3.dry_grass", -96, -10, 0, { solid = false }),
+    -- the dugout's SHORING: a timbered stone pillar holding the roof up in the middle of the floor, stores at its foot
+    P("s11_dg_col", "original3.ruin_column", -4, -6, 0, { scale = 1.1 }), P("s11_dg_c1", "pyrite.crates_low", 16, -4, 0), P("s11_dg_c2", "pyrite.barrel", -20, 8),
+  },
+  look = { pools = { { 70, 20, 30, c = WARM, a = 0.26 }, { -6, -96, 36, c = WARM, a = 0.2 } } },
+}
+
+-- ---- THE SUNKEN SHRINE (cave; before: zoom flat 0.34-0.60, Wes 35-65 u from anything) --------------------------------
+-- the colonnade's columns on STYLOBATES (8 u plinths), broken stylobate walls flanking the court's way in, the vault
+-- seal raised on a DAIS (12 u) with a flight of steps up its south face, fitted blocks at the dais corners; the carved
+-- shoulders / glyph panels / sconces and the tablet as round 10 left them
+M.ROOMS["plus:desert_ruin"] = {
+  own = true,
+  -- (the broken stylobate walls are 10 u LEVELS - a wall to Wes, too high to step: the shrine's ground.walls stay its four)
+  -- + the court's fallen ALTAR (8 u) in its middle, sand drifted into the entrance hall's corners (8 u)
+  levels = { { -70, -236, 70, -150, 12 }, { -136, 24, -104, 136, 8 }, { 104, 24, 136, 136, 8 }, { -112, -100, -100, -30, 10 }, { 100, -100, 112, -30, 10 },
+    { -36, -80, 36, -30, 8 }, { -52, 170, -30, 266, 8 }, { 30, 170, 52, 266, 8 } },
+  ramps = { { -30, -150, 30, -126, 12, 0, axis = "z" } },
+  add = {
+    P("s11_sr_bl1", "desert.rock_blocks", -86, -216, 0, { scale = 0.9 }), P("s11_sr_bl2", "desert.rock_blocks", 86, -216, 0, { scale = 0.9 }),
+    P("s11_sr_d1", "desert.rock_shards", -106, -24, 0, { scale = 0.7 }), P("s11_sr_d2", "desert.stone_c", 106, -110, 40, { scale = 0.6 }),
+    P("s11_sr_al1", "desert.rock_blocks", -14, -58, 0, { scale = 0.6 }), P("s11_sr_al2", "desert.rock_shards", 20, -50, 30, { scale = 0.8 }), P("s11_sr_al3", "original3.bones", 0, -40, 0, { scale = 0.7 }),
+    P("s11_sr_h1", "desert.stone_a", -48, 230, 0, { scale = 0.7 }), P("s11_sr_h2", "original3.dry_grass", 48, 200, 0, { solid = false }),
+    -- drums of fallen columns beside the processional way
+    P("s11_sr_fd1", "desert.stone_a", -46, 10, 30, { scale = 0.7 }), P("s11_sr_fd2", "desert.stone_c", 46, 30, 200, { scale = 0.7 }),
+    P("s11_sr_fd3", "desert.stone_b", -46, 100, 0, { scale = 0.6 }), P("s11_sr_fd4", "desert.stone_a", 46, 110, 90, { scale = 0.6 }),
+    P("s11_sr_d3", "original3.dry_grass", -50, -144, 0, { solid = false }), P("s11_sr_d4", "original3.dry_grass", 48, -142, 70, { solid = false }),
+  },
+  look = { pools = { { 0, -190, 50, c = { 1.0, 0.62, 0.3 }, a = 0.2 } } },
+}
+
+-- ---- THE RIMEGLASS CAVERN (cave; the slide puzzle's ice and rocks untouched) -----------------------------------------
+-- frozen rock LEDGES (16 u) either side of the porch, the old heat-spring works' gear standing on them
+M.ROOMS["plus:ice_cave1"] = {
+  own = true,
+  levels = { { -140, 100, -100, 190, 16 }, { 100, 100, 140, 190, 16 } }, -- (run on from the ice's side walls: no strip north of them)
+  move = { p10_ic1 = { x = -116, z = 132 }, p10_ic2 = { x = 114, z = 130 } },
+  add = { P("s11_ic_gen", "cipher_lab.generator", 116, 166, 270), P("s11_ic_cr", "outskirt.crate_weathered_a", -118, 170, 10), P("s11_ic_rk", "desert.rock_pair_low", -84, 116, 0, { scale = 0.8 }),
+    P("s11_ic_rk2", "desert.rock_pair_low", 84, 118, 180, { scale = 0.8 }) },
+  look = { crystals = { { -120, 150, 10, y = 16 }, { 124, 140, 9, n = 3, y = 16 } }, pools = { { 112, 140, 26, c = WARM, a = 0.2 } } },
+}
+
+-- ---- THE DEEP RIME (cave; the slick floor and its walkways untouched) -------------------------------------------------
+-- porch ledges as the cavern's, and two frozen rock OUTCROPS pulling the walkways in at the hall's waist (40 u: their
+-- north faces drawn as shelves by the camera cut)
+M.ROOMS["plus:ice_cave2"] = {
+  own = true,
+  walls = { { -160, -60, -118, 40, 40 }, { 118, -60, 160, 40, 40 } },
+  levels = { { -160, 130, -104, 190, 8 }, { 104, 130, 160, 190, 8 } }, -- (8 u: the walkways run on north of them)
+  add = { P("s11_id_cr1", "outskirt.crate_weathered_a", -130, 160, 20), P("s11_id_cr2", "lights.barrel_lantern", 128, 150), P("s11_id_dr", "outskirt.drums_green_pair", 132, 172, 90),
+    P("s11_id_rk1", "desert.rock_pair_low", -110, 50, 0, { scale = 0.8 }), P("s11_id_rk2", "desert.rock_pair_low", 112, -70, 180, { scale = 0.8 }) },
+  look = { pools = { { 128, 150, 26, c = WARM, a = 0.22 } } },
+}
+
+-- ---- THE ANNEX LANDING (outdoor; before: Wes 36-40 u from anything, 0.67-0.99 of the frame open floor) ----------------
+-- raised marble TERRACES (12 u) along both sides of the plaza (stairs down to the carpet walk), the statue fountains and
+-- the tank / column standing on them, planter walls lining the walk, a service kiosk on each terrace
+M.ROOMS["plus:annex_dock"] = {
+  own = true,
+  -- + raised PLANTER BEDS (10 u) lining the carpet walk between the lamp piers (a crossing gap at z 20..40)
+  levels = { { -260, -230, -128, -10, 12 }, { 128, -230, 260, -10, 12 }, { -48, -40, -32, 20, 10 }, { 32, -40, 48, 20, 10 }, { -48, 40, -32, 104, 10 }, { 32, 40, 48, 104, 10 } },
+  ramps = { { -128, -130, -108, -80, 12, 0, axis = "x" }, { 108, -130, 128, -80, 0, 12, axis = "x" } },
+  add = {
+    P("s11_ad_k1", "bk_realgam.shell_hut", -214, -176, 0), P("s11_ad_k2", "bk_realgam.shell_hut", 214, -110, 0),
+    P("s11_ad_pw1", "realgam.planter_wall", -84, 20, 90), P("s11_ad_pw2", "realgam.planter_wall", 84, 20, 90),
+    P("s11_ad_b1", "mt_battle.hedge_row_a", -40, -10, 0, { scale = 0.35 }), P("s11_ad_b2", "mt_battle.hedge_row_a", 40, -10, 0, { scale = 0.35 }),
+    P("s11_ad_b3", "mt_battle.hedge_row_a", -40, 72, 0, { scale = 0.35 }), P("s11_ad_b4", "mt_battle.hedge_row_a", 40, 72, 0, { scale = 0.35 }),
+    P("s11_ad_pb1", "realgam.planter_box", -90, 120, 0), P("s11_ad_pb2", "realgam.planter_box", 90, 120, 0),
+    -- urn lamps pairing the walk: at the dome's door and between the beds
+    P("s11_ad_u1", "realgam2.urn_lamp", -24, -112, 0), P("s11_ad_u2", "realgam2.urn_lamp", 24, -112, 0),
+    P("s11_ad_u3", "realgam2.urn_lamp", -18, -60, 0), P("s11_ad_u4", "realgam2.urn_lamp", 18, -60, 0),
+    P("s11_ad_u5", "realgam2.urn_lamp", -18, 60, 0), P("s11_ad_u6", "realgam2.urn_lamp", 18, 60, 0),
+    P("s11_ad_c1", "cipher_lab.metal_crate", -150, -30, 0), P("s11_ad_c2", "cipher_lab.steel_cylinder", 150, -30, 0),
+  },
+}
+
+-- ---- THE SLIDER HALL (interior; the sliders and their dividers untouched) --------------------------------------------
+-- raised GALLERIES (14 u) in the lobby's and the landing's outer corners, the pods / crates / pipes on them
+M.ROOMS["plus:annex_slides"] = {
+  own = true,
+  levels = { { -160, 100, -124, 220, 14 }, { 116, 100, 160, 220, 14 }, { -160, -220, -100, -160, 14 }, { -160, -160, -124, -100, 14 }, { 100, -220, 160, -100, 14 } }, -- (the landing's run on to the dividers: pod_1 moved onto it no longer seals the strip north of the divider; the lobby's run on from the dividers)
+  move = { pod_2 = { x = -134, z = -196 }, pod_1 = { x = 132, z = -186 } },
+  add = { P("s11_as_c1", "cipher_lab.metal_crates", -140, 200, 0), P("s11_as_c2", "cipher_lab.machine_pipes", 140, 170, 270),
+    P("s11_as_c3", "cipher_lab.steel_cylinders", -116, -176, 0), P("s11_as_c4", "cipher_lab.duct_block", 116, -206, 90),
+    P("s11_as_u1", "realgam2.urn_lamp", -20, 176, 0), P("s11_as_u2", "realgam2.urn_lamp", 20, 176, 0),
+    P("s11_as_p1", "realgam.planter_box", -58, 150, 0), P("s11_as_p2", "realgam.planter_box", 58, 150, 0), P("s11_as_p3", "realgam.planter_box", -58, -186, 0), P("s11_as_p4", "realgam.planter_box", 58, -186, 0) },
+}
+
+-- ---- THE ANNEX LAB (interior; the rig, the tube lift and the partitions untouched) ------------------------------------
+-- the east wall's pods raised on an instrument GALLERY (14 u), a machine PLINTH (8 u) in the middle of the floor with
+-- the lab's capsule on it, a low west service gallery under the cylinders
+M.ROOMS["plus:annex_lab"] = {
+  own = true,
+  levels = { { 96, 0, 150, 180, 8 }, { -26, 28, 26, 72, 8 }, { -150, -54, -128, 50, 14 } },
+  move = { p10_al4 = { z = 100 } }, -- (the floor clamp off the new plinth)
+  add = { P("s11_al_core", "realgam2.capsule_pedestal", 0, 50, 0), P("s11_al_cap", "realgam2.tower_capsule", 0, 50, 0, { y = 25, solid = false }),
+    P("s11_al_p1", "cipher_lab.pipe_post_a", -20, 32, 0), P("s11_al_p2", "cipher_lab.pipe_post_b", 20, 68, 0),
+    P("s11_al_c1", "cipher_lab.metal_crates", 112, 160, 0), P("s11_al_c2", "cipher_lab.duct_block", 120, -20, 90),
+    P("s11_al_k4", "cipher_lab.pipe_post_a", -24, -12, 0), P("s11_al_k5", "cipher_lab.pipe_post_b", 24, -12, 0),
+    P("s11_al_k6", "cipher_lab.steel_cylinder", -136, 96, 0), P("s11_al_k7", "cipher_lab.metal_crate", -64, 112, 0),
+    P("s11_al_k1", "cipher_lab.duct_block", -64, -24, 90), P("s11_al_k2", "cipher_lab.metal_crates", 64, -34, 0), P("s11_al_k3", "cipher_lab.steel_cylinder", -40, 120) },
+  look = { pools = { { 0, 50, 30, c = COOL, a = 0.24 } } },
+}
+
+-- ---- RIMEHOLD's three interiors (interior; before: Wes 30-36 u from anything at the room's middle) --------------------
+-- a furniture group either side of the walk from the door to the counter; round 10's wall pieces pushed to the walls
+-- (they left 12 u lanes behind them)
+M.ROOMS["plus:rimehold_rest"] = { move = { p10_rr3 = { x = 64 } }, add = { P("s11_rr1", "interiors.low_table_rug", 24, 12, 0), P("s11_rr2", "furnish.potted_plant", 46, 26) } }
+M.ROOMS["plus:rimehold_mart"] = { move = { p10_rm1 = { x = 64 }, p10_rm2 = { x = -64 } }, add = { P("s11_rm1", "furnish.mart_stand_wood", 24, 10, 0), P("s11_rm2", "interiors.crate_stack_small", -22, 14), P("s11_rm3", "furnish.potted_plant", -22, 38), P("s11_rm4", "furnish.potted_plant", 22, 38) } }
+M.ROOMS["plus:rimehold_lodge"] = { add = { P("s11_rl1", "interiors.armchair", 34, 14, 270), P("s11_rl2", "interiors.side_table", 46, 0), P("s11_rl3", "furnish.potted_plant", -22, 38), P("s11_rl4", "interiors.crate_pair_dark", 22, 36) } }
+
+-- ---- the IRONHOLLOW RAIL DEPOT and its underworks (LEGENDS' generated rooms: props only) -----------------------------
+M.ROOMS["plus:lq03_depot"] = {
+  add = { P("s11_dp_hut", "bk_pyrite.shell_hut", 168, 196, 0), P("s11_dp_l1", "pyrite.crates_low", 132, 184, 0), P("s11_dp_l2", "lights.barrel_lantern", 140, 212),
+    P("s11_dp_w1", "pyrite.barrel_group", -132, 196, 0), P("s11_dp_w2", "legends.trail_box", -110, 214, 0),
+    P("s11_dp_s1", "pyrite.crate_pair", -34, 214, 0), P("s11_dp_s2", "outskirt.drums_green_pair", 30, 226, 0),
+    P("s11_dp_m1", "pyrite.crate_pair", -40, 80, 0), P("s11_dp_m2", "pyrite.crates_low", 40, 76, 0) },
+}
+M.ROOMS["plus:lq03_b4"] = {
+  add = { P("s11_b4_car", "legends.boxcar_a", 60, -170, 90), P("s11_b4_tw", "under.girder_tower", -140, 70, 0, { scale = 0.5 }),
+    P("s11_b4_c1", "pyrite.crate_pair", 30, -186, 0), P("s11_b4_c2", "pyrite.barrel_group", 92, -186, 0) },
+}
+
+local SET = { x = true, y = true, z = true, f = true, scale = true }
+
+function M.apply(rec)
+  local p = rec and rec.id and M.ROOMS[rec.id]
+  if not p or rec._struct11 then return false end
+  rec._struct11 = true
+  local g = rec.ground
+  if p.own and type(g) == "table" then
+    for _, key in ipairs({ "walls", "levels", "ramps" }) do
+      if p[key] then
+        g[key] = g[key] or {}
+        for _, w in ipairs(p[key]) do
+          local c = {}; for k, v in pairs(w) do c[k] = v end
+          c.s11 = true
+          g[key][#g[key] + 1] = c
+          M.stats[key] = M.stats[key] + 1
+        end
+      end
+    end
+  end
+  rec.props = rec.props or {}
+  local byId = {}
+  for _, pr in ipairs(rec.props) do if pr.id then byId[pr.id] = pr end end
+  if p.drop then
+    local dropSet = {}
+    for _, id in ipairs(p.drop) do dropSet[id] = true end
+    local keep = {}
+    for _, pr in ipairs(rec.props) do if pr.id and dropSet[pr.id] then M.stats.dropped = M.stats.dropped + 1; byId[pr.id] = nil else keep[#keep + 1] = pr end end
+    rec.props = keep
+  end
+  for id, set in pairs(p.move or {}) do
+    local pr = byId[id]
+    if pr then for k, v in pairs(set) do if SET[k] then pr[k] = v end end; M.stats.moved = M.stats.moved + 1
+    else M.stats.missing = M.stats.missing + 1 end
+  end
+  for _, a in ipairs(p.add or {}) do
+    if not byId[a.id] then
+      local c = {}; for k, v in pairs(a) do c[k] = v end
+      rec.props[#rec.props + 1] = c; byId[a.id] = c
+      M.stats.added = M.stats.added + 1
+    end
+  end
+  if p.look then
+    rec.look = rec.look or {}
+    for k, v in pairs(p.look) do
+      local cur = rec.look[k]
+      if type(v) == "table" and v[1] ~= nil and type(v[1]) == "table" then
+        if type(cur) ~= "table" then cur = {}; rec.look[k] = cur end
+        for _, e in ipairs(v) do cur[#cur + 1] = e end
+      elseif cur == nil then rec.look[k] = v end
+    end
+  end
+  M.stats.rooms = M.stats.rooms + 1
+  return true
+end
+
+return M

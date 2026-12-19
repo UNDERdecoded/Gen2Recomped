@@ -67,6 +67,7 @@ function M.build(session, f, doors)
           a.draw = function(self, ...) if self.hidden then return 0 end return draw(self, ...) end
           a.clip, a.clipIx, a.frame, a.role = false, nil, 0, "prop"
           a.prop, a.state, a.plusDoor = pr, "closed", d.id
+          pcall(function() local DP = require("src.colosseum.models.DoorPose15"); DP.close(a, DP.rowFor(f, lk.room, lk.set)) end) -- models r15: shut in the game's closed pose (its door row's close clip held at its end), not the bind pose
           P.list[#P.list + 1] = a
           st.list[#st.list + 1] = { a = a, def = d, px = lk.x or d.x, py = lk.y or d.y or 0, pz = lk.z or d.z }
           M.stats.made = M.stats.made + 1
@@ -108,18 +109,20 @@ function M.update(session, f, set, cond)
     -- round 10: a building's door (an asset-library building, `_bld`) stays on its wall while locked - shut, it
     -- never opens (PlusField says why: the locked gym's lines); other doors still appear with their condition
     a.hidden = not shown and not d._bld
-    if not shown and d._bld and (a.state == "open" or a.state == "opening") then a.state = "closing"; P:play(a, 2, "closed"); M.stats.closed = M.stats.closed + 1 end
+    local ciOpen, ciClose = 1, 2
+    if a.doorRow then local DP = require("src.colosseum.models.DoorPose15"); ciOpen, ciClose = DP.clipIx(a.doorRow, "open"), DP.clipIx(a.doorRow, "close") end -- models r15: the row's own clips
+    if not shown and d._bld and (a.state == "open" or a.state == "opening") then a.state = "closing"; P:play(a, ciClose, "closed"); M.stats.closed = M.stats.closed + 1 end
     if shown then
       local dx, dz = p.x - e.px, p.z - e.pz
       local dist = math.sqrt(dx * dx + dz * dz)
       if dist <= M.OPEN_R and math.abs(p.y - e.py) < 30 and a.state ~= "open" and a.state ~= "opening" then
         a.state = "opening"
-        P:play(a, 1, "open")
+        P:play(a, ciOpen, "open")
         sound(f)
         M.stats.opened = M.stats.opened + 1
       elseif dist > M.CLOSE_R and (a.state == "open" or a.state == "opening") then
         a.state = "closing"
-        P:play(a, 2, "closed")
+        P:play(a, ciClose, "closed")
         sound(f)
         M.stats.closed = M.stats.closed + 1
       end

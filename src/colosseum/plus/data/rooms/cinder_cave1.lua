@@ -16,6 +16,7 @@ return {
   -- 1 = from CINDERSTEP (the porch); 2 = back up from the SMELT HOLLOW (before the north tunnel)
   entries = { { 0, 0, 205, 180 }, { 0, 0, -196, 0 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -170, z0 = -220, x1 = 170, z1 = 220,
     wallH = 80,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

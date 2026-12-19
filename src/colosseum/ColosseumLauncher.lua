@@ -140,7 +140,9 @@ function L.manifest(path)
   return { colosseum = true, discPath = path,
     -- phones: no DXT1 mip chain at import (most of their GPUs decode DXT1 to
     -- RGBA at load anyway, and build mips on the GPU); 5x faster import
-    options = { mips = not phone } }
+    options = { mips = not phone,
+      -- read here on the main thread: the worker's require of the package can fail on some Androids
+      cacheVersion = require("src.colosseum").cacheVersion } }
 end
 
 -- ---- picking ----------------------------------------------------------------------------
@@ -277,7 +279,8 @@ function L.choose(importer)
   if desktop then return true end -- the dialog was cancelled
   -- Android: a disc picked earlier and still waiting, else open the picker
   if L.consumePickedDisc(importer) then return true end
-  if os_ == "Android" and not importer.forceInbox and openAndroidPicker(importer) then return true end
+  -- tex r7: iOS builds carry the same picker bridge (mobile/ios GRPickerBridge: any file -> picked_rom.gb)
+  if (os_ == "Android" or os_ == "iOS") and not importer.forceInbox and openAndroidPicker(importer) then return true end
   local saveDir = love.filesystem.getSaveDirectory()
   pcall(function() importer:ensureImportsDir() end)
   importer.notice = {

@@ -53,16 +53,16 @@ function M.segments(def, opts)
   local function add(sg) if sg.h >= minH and sg.a1 - sg.a0 >= 6 then out[#out + 1] = sg end end
   -- the perimeter (inner faces)
   add({ axis = "z", c = z0, a0 = x0, a1 = x1, h = h, out = 1, perim = "n" })
-  if opts.south and not G.south(def) then add({ axis = "z", c = z1, a0 = x0, a1 = x1, h = h, out = -1, perim = "s" }) end
+  if opts.south and not G.south(def) then add({ axis = "z", c = z1, a0 = x0, a1 = x1, h = def.southH or h, out = -1, perim = "s" }) end -- polish7: southH
   add({ axis = "x", c = x0, a0 = z0, a1 = z1, h = h, out = 1, perim = "w" })
   add({ axis = "x", c = x1, a0 = z0, a1 = z1, h = h, out = -1, perim = "e" })
   -- the inner walls: every side that faces the room (not a side flush with the perimeter)
-  for _, w in ipairs(def.walls or {}) do
+  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def)) do -- polish8: the camera cut (polish/PolishEdge)
     local wh = w[5] or h
-    if w[2] > z0 + EPS then add({ axis = "z", c = w[2], a0 = max(x0, w[1]), a1 = min(x1, w[3]), h = wh, out = -1 }) end
-    if w[4] < z1 - EPS and (opts.south or w[4] < z1 - 30) then add({ axis = "z", c = w[4], a0 = max(x0, w[1]), a1 = min(x1, w[3]), h = wh, out = 1 }) end
-    if w[1] > x0 + EPS then add({ axis = "x", c = w[1], a0 = max(z0, w[2]), a1 = min(z1, w[4]), h = wh, out = -1 }) end
-    if w[3] < x1 - EPS then add({ axis = "x", c = w[3], a0 = max(z0, w[2]), a1 = min(z1, w[4]), h = wh, out = 1 }) end
+    if w[2] > z0 + EPS then add({ axis = "z", c = w[2], a0 = max(x0, w[1]), a1 = min(x1, w[3]), h = wh, out = -1, low = w.cut8 }) end
+    if w[4] < z1 - EPS and (opts.south or w[4] < z1 - 30) then add({ axis = "z", c = w[4], a0 = max(x0, w[1]), a1 = min(x1, w[3]), h = wh, out = 1, low = w.cut8 }) end
+    if w[1] > x0 + EPS then add({ axis = "x", c = w[1], a0 = max(z0, w[2]), a1 = min(z1, w[4]), h = wh, out = -1, low = w.cut8 }) end
+    if w[3] < x1 - EPS then add({ axis = "x", c = w[3], a0 = max(z0, w[2]), a1 = min(z1, w[4]), h = wh, out = 1, low = w.cut8 }) end
   end
   -- spans left flat (doors, mouths): cut out of the segments
   if opts.skip and #opts.skip > 0 then
@@ -133,11 +133,20 @@ local function skin(B, S, sg, seed, o)
   local as, bs = cuts(L, max(3, tu / 4), tu), cuts(H, max(3, min(tv / 3, H / 2)), tv)
   local base = o.tint or { 214, 206, 198 }
   local pts, col = {}, {}
+  -- polish9: a face running TOWARD the camera (axis x: the side walls, seen edge-on from the field camera) or a camera-cut
+  -- shelf stands right beside / in front of Wes's walk - a skin bulging 10-16 u off it crossed him as a thin sliver (the
+  -- coordinator's pairs8 critique). Its relief there is scaled to keep within `sideOut` (default 2.5 u) of the collision face.
+  local kOut = 1
+  if sg.axis == "x" or sg.low then
+    local inset = o.inset or 3
+    kOut = min(1, (o.sideOut or 2.5) / (inset * 1.85 + 1.3 + 3.5))
+  end
   for i = 1, #as do
     pts[i], col[i] = {}, {}
     for j = 1, #bs do
       local a, b = as[i], bs[j]
-      local d, dy = M.displace(sg.a0 + a, b, L, H, seed, o.inset or 3, o.peaks or 14)
+      local d, dy = M.displace(sg.a0 + a, b, L, H, seed, o.inset or 3, sg.low and min(o.peaks or 14, H * 0.3) or o.peaks or 14) -- polish8: a camera-cut shelf keeps a low broken top
+      d = d * kOut -- polish9
       -- a tucked end must meet the flat face exactly
       local y = b + dy
       if sg.axis == "z" then pts[i][j] = { sg.a0 + a, y, sg.c + sg.out * d } else pts[i][j] = { sg.c + sg.out * d, y, sg.a0 + a } end
@@ -201,13 +210,13 @@ local function rock(B, S, k, seed)
   for i = 0, N - 1 do
     local a = i / N * math.pi * 2
     local rr = r * (0.7 + 0.5 * hash2(i, seed, 3))
-    ring[i] = { k.x + cos(a) * rr, -0.3, k.z + sin(a) * rr }
+    ring[i] = { k.x + cos(a) * rr, (k.y or 0) - 0.3, k.z + sin(a) * rr } -- (polish9: k.y = a rock on a shelf top)
     local tr = rr * (0.4 + 0.3 * hash2(i, seed, 5))
-    top[i] = { k.x + cos(a + 0.4) * tr, h * (0.6 + 0.4 * hash2(i, seed, 7)), k.z + sin(a + 0.4) * tr }
+    top[i] = { k.x + cos(a + 0.4) * tr, (k.y or 0) + h * (0.6 + 0.4 * hash2(i, seed, 7)), k.z + sin(a + 0.4) * tr }
   end
-  local apex = { k.x, h, k.z }
+  local apex = { k.x, (k.y or 0) + h, k.z }
   local rect = S.rect
-  local function uv(p) return ruv(rect, max(0, min(1, (p[1] - k.x) / (2.4 * r) + 0.5)), max(0, min(1, p[2] / (h * 1.5) * 0.5 + (p[3] - k.z) / (4.8 * r) + 0.25))) end
+  local function uv(p) return ruv(rect, max(0, min(1, (p[1] - k.x) / (2.4 * r) + 0.5)), max(0, min(1, (p[2] - (k.y or 0)) / (h * 1.5) * 0.5 + (p[3] - k.z) / (4.8 * r) + 0.25))) end
   local c = k.tint or { 186, 178, 170 }
   local ct = { min(255, c[1] + 22), min(255, c[2] + 22), min(255, c[3] + 22) }
   local n = 0
@@ -241,6 +250,51 @@ function M.screeList(segs, sc)
       local r = (sc.r or 5) * (0.6 + 0.8 * hash2(si, i, 3))
       local h = (sc.h or 4) * (0.6 + 0.8 * hash2(si, i, 4))
       if sg.axis == "z" then out[#out + 1] = { a, sg.c + sg.out * d, r, h } else out[#out + 1] = { sg.c + sg.out * d, a, r, h } end
+    end
+  end
+  return out
+end
+
+-- polish9: RUBBLE on the camera-cut shelves (polish/PolishEdge.cutWalls): a block dropped to a low shelf read as a box
+-- sawn off with a ruler (the coordinator's pairs8 critique). The disc cuts a camera-side wall as broken rock: loose
+-- stones on the shelf top (small near its open north edge, where Wes's line of sight passes) and a fall of bigger
+-- blocks against the step where the kept tall part rises. Pure, seeded: { x, z, r, h, y }.
+function M.rubbleList(def, opts)
+  opts = opts or {}
+  local okE, E = pcall(require, "src.colosseum.plus.polish.PolishEdge")
+  if not okE or type(def.camCut) ~= "table" then return {} end
+  local want = def.camCut.rubble
+  if want == nil then want = def.kind == "cave" or def.kind == "canyon" end -- (a built hall gets a coping instead: PolishEdge.apply)
+  if not want then return {} end
+  local hash2 = TT().hash2
+  local list = E.drawWalls(def)
+  local out = {}
+  local tall = {}
+  for _, w in ipairs(list) do if not w.cut8 then tall[#tall + 1] = w end end
+  for wi, w in ipairs(list) do
+    if w.cut8 then
+      local x0, z0, x1, z1, h = w[1], w[2], w[3], w[4], w[5] or 12
+      local L, Dd = x1 - x0, z1 - z0
+      -- loose stones on the top: small in the north third, larger to the south
+      local n = math.max(1, floor(L / 16))
+      for i = 1, n do
+        local a = x0 + L * (i - 0.5) / n + (hash2(wi, i, 31) - 0.5) * 10
+        local t = 0.3 + 0.65 * hash2(wi, i, 32)
+        local r = (2.5 + 3 * t) * (0.8 + 0.4 * hash2(wi, i, 33))
+        out[#out + 1] = { max(x0 + r, min(x1 - r, a)), z0 + Dd * t, r, (1.5 + 3 * t) * (0.7 + 0.5 * hash2(wi, i, 34)), h }
+      end
+      -- the fall against the step (a tall part starting at this shelf's south edge)
+      for _, b in ipairs(tall) do
+        if math.abs(b[2] - z1) < 0.5 and b[1] < x1 and b[3] > x0 then
+          local a0, a1 = max(x0, b[1]), min(x1, b[3])
+          local m = math.max(1, floor((a1 - a0) / 12))
+          for i = 1, m do
+            local a = a0 + (a1 - a0) * (i - 0.5) / m + (hash2(wi, i, 41) - 0.5) * 6
+            local r = 5 + 3 * hash2(wi, i, 42)
+            out[#out + 1] = { max(a0 + 3, min(a1 - 3, a)), z1 - r * 0.6, r, 6 + 5 * hash2(wi, i, 43), h }
+          end
+        end
+      end
     end
   end
   return out
@@ -462,6 +516,10 @@ function M.extend(f, def, parts)
       tris = tris + rock(B, S, { x = k[1], z = k[2], r = k[3], h = k[4], tint = o.tint }, i * 11)
       M.stats.scree = M.stats.scree + 1
     end
+  end
+  for i, k in ipairs(M.rubbleList(def)) do -- polish9: rubble on the camera-cut shelves
+    tris = tris + rock(B, S, { x = k[1], z = k[2], r = k[3], h = k[4], y = k[5], tint = o.tint }, i * 13 + 5)
+    M.stats.rubble = (M.stats.rubble or 0) + 1
   end
   if B.n > 0 then parts[#parts + 1] = { verts = B.v, tex = S.tex, surface = "polish_rock" } end
   M.stats.builds = M.stats.builds + 1

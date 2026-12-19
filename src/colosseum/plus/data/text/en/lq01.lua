@@ -5,7 +5,7 @@ return {
   lines = {
     title = "Frostvein Hollow",
     where = "MT. BATTLE (the old trail from the west lawn)",
-    offer_hint = "Opens once DAKIM has been beaten at Mt. Battle and Wes holds two circuit badges (the RIVET BADGE allows STRENGTH). OLD TOBIN keeps watch by the west lawn.",
+    offer_hint = "Opens once DAKIM has been beaten at Mt. Battle and Wes holds two circuit badges (the RIVET BADGE allows STRENGTH), after OLD TOBIN's old valley trail is walked (chapter I5). He then keeps watch by the west lawn.",
     done_hint = "The valley springs run warm again. ARTICUNO's story is in your hands now.",
     tobin_name = "OLD TOBIN",
     mail_springs_subject = "The springs are freezing",

@@ -145,6 +145,7 @@ function L:sendParty()
       if Light.ENABLED then src, lx = Light.wireMember(m) end
       local p = Codec.pack(src, { ot = self.name, tid = self.opts.tid, sid = self.opts.sid }) -- round 5: the OT's ids
       if p and lx then p.lx = lx end
+      if p then pcall(function() require("src.colosseum.plus.light.LightLink").onSend(m) end) end -- light1: the sender's Light ledger row (7.8)
       if p then
         mons[#mons + 1] = p
         self.mine[#self.mine + 1] = { index = i, member = m, packet = p }
@@ -469,6 +470,7 @@ function L:startBattle()
     { name = hostName, party = srcs(hostList) },
     { name = guestName, party = srcs(guestList) },
   }, { seed = self.rules.seed, double = self.rules.format == "double" })
+  pcall(function() require("src.colosseum.plus.light.LightLink").onBattle(self) end) -- light1: the Light layer when both sides run it (7.8 / R7)
   self.me = self.role == "host" and 1 or 2
   self.turn = 1
   self.phase = "battle"

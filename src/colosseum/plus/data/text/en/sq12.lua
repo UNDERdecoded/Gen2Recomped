@@ -1,0 +1,37 @@
+-- COLOSSEUM+ LEGENDS round 6: original lines of side quest SQ12 "Pump Codes" (ns "sq12", chapter I2). Our own writing.
+return {
+  kind = "text", lang = "en", ns = "sq12",
+  lines = {
+    title = "Pump Codes",
+    where = "the PHENAC WATERWORKS (intake, tunnels, cistern)",
+    offer_hint = "Opens once ILKA has asked Wes into the Waterworks. OLD MOSS, the night keeper, sits in the intake hall.",
+    done_hint = "The VALVE CLOSET is open and the PUMP KEY is Wes's.",
+    moss_name = "OLD MOSS",
+    step_ask = "Hear OLD MOSS out about the valve closet",
+    step_code1 = "Find the first code plate (the intake hall)",
+    step_code2 = "Find the second code plate (the service tunnels)",
+    step_code3 = "Find the third code plate (the great cistern)",
+    step_open = "Punch the code into the VALVE CLOSET's lock in the tunnels' north wall",
+    step_back = "Tell OLD MOSS the closet is open",
+    moss_ask = {
+      "Forty years I walked these halls at night. Now I can't remember the code to my own valve closet. I'm MOSS.",
+      "I wrote it on three brass plates and hung them where the crews would see them. Pump house, tunnels, cistern... somewhere.",
+      "The closet's in the tunnels' north wall. If you find the plates, there's something in there I'd like you to have.",
+    },
+    moss_wait = "Three plates. Brass, about so big. I hung them at eye level, I think.",
+    moss_keep = {
+      "You opened it! Then you've got the old master key. It fits every pump in this city - and a few older locks besides.",
+      "Keep it. I'll only lose it again. And mind the PP UP - that's my thanks.",
+    },
+    moss_after = "Old pumps and old keepers. We both still work if you know where to kick.",
+    plate1 = "A brass plate on the machine housing: CODE 1 OF 3 - \"7\". (Wes notes it down.)",
+    plate2 = "A brass plate on the bore wall: CODE 2 OF 3 - \"1\". (Wes notes it down.)",
+    plate3 = "A brass plate on the gantry rail: CODE 3 OF 3 - \"4\". (Wes notes it down.)",
+    keypad_look = "The VALVE CLOSET's lock: three brass dials.",
+    keypad_missing = "Wes knows {have} of the three numbers. The dials won't turn without all three.",
+    keypad_enter = "Wes turns the dials to 7 - 1 - 4. Something clunks inside the door... the VALVE CLOSET swings open!",
+    closet_look = "A steel door in the north wall. VALVE CLOSET - KEEPER ONLY.",
+    closet_in = "Inside the closet, on a hook marked MASTER, hangs a heavy old key.",
+    got_key = "WES received the PUMP KEY!",
+  },
+}

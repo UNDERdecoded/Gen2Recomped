@@ -28,6 +28,7 @@ return {
   title = "PYRITE ORE HALL",
   entries = { { 0, 0, 256, 180 }, { 130, 48, -236, 0 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -150, z0 = -270, x1 = 150, z1 = 270,
     wallH = 120, -- plus14: quarry walls past anything the camera sees (no void above)
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

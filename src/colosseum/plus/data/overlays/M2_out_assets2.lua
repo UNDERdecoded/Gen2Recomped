@@ -33,11 +33,13 @@ return {
         { piece = "pyrite.barrel_group", x = 25, z = 6, f = 0 },
       } },
     -- the market gate (east cliff, south entrance): a Pyrite arch with the town's door panel
-    { id = "market_gate", style = "pyrite", kit = "arch", x = 68, y = 0, z = 166, f = 345, w = 36, d = 8,
+    -- polish5 (user 2026-12-18, the Phenac report: a + door standing alone without a building): the arch becomes a
+    -- GATEHOUSE in Pyrite's riveted iron and plank (bk_pyrite), 8 u further back so its door keeps the arch's spot
+    { id = "market_gate", style = "pyrite", kit = "shell_hut", x = 70.1, y = 0, z = 158.3, f = 345, w = 40, d = 24, windows = 1,
       door = { at = 0, to = { room = "plus:pyrite_market", entry = 1 } },
       parts = {
-        { piece = "bk_pyrite.sign", x = -30, z = 8, f = 0, kit = { w = 22, h = 7, y = 16 } },
-        { piece = "lights.barrel_lantern", x = 24, z = 8, f = 0 },
+        { piece = "bk_pyrite.sign", x = -30, z = 16, f = 0, kit = { w = 22, h = 7, y = 16 } },
+        { piece = "lights.barrel_lantern", x = 24, z = 16, f = 0 },
       } },
   },
 }

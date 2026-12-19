@@ -134,6 +134,7 @@ function R.installGfx()
 end
 
 -- ---- input ---------------------------------------------------------------------------
+R.INPUT9 = true -- road9
 local function pads()
   local ok, sticks = pcall(love.joystick.getJoysticks)
   local out = {}
@@ -141,7 +142,15 @@ local function pads()
   return out
 end
 
-function R.readRide()
+function R.readRide(f)
+  if R.INPUT9 then -- road9: every device (pads known or not, keyboard, touch stick + buttons): road/RideInput9
+    local okI, s1, t1, b1, bo1, a1 = pcall(require("src.colosseum.plus.road.RideInput9").read, f)
+    if okI then
+      local inj = R.inject
+      if inj then s1, t1, b1, bo1, a1 = inj.steer or s1, inj.throttle or t1, inj.brake or b1, inj.boost or bo1, inj.act or a1 end
+      return s1, t1, b1, bo1, a1
+    end
+  end
   local k = love.keyboard.isDown
   local steer, throttle, brake, boost, act = 0, 0, 0, false, false
   if k("a") or k("left") then steer = steer - 1 end
@@ -631,7 +640,7 @@ function R.update(st, dt)
   if not p then return end
   dt = math.min(dt, 1 / 20)
   st.light = R.lightAt((R.clockMinutes()))
-  local steer, throttle, brake, boost, act = R.readRide()
+  local steer, throttle, brake, boost, act = R.readRide(f) -- road9: (the field: its touch stick)
   if st.forceStop then steer, throttle, brake, boost, act = 0, 0, 1, false, false end -- round 6: a road event stops the bike (RoadEvents)
   local pressed = act and not st.edge
   st.edge = act
@@ -688,8 +697,10 @@ function R.update(st, dt)
     -- Wes (hidden) rides along: the field's camera follows him
     p.x, p.y, p.z, p.facing = st.x, st.y, st.z, math.deg(st.heading)
     local u = 1 - math.exp(-dt * 3.5)
-    f.camYaw = angLerp(f.camYaw, st.heading + math.pi, u)
-    f.camPitch = f.camPitch + (0.3 - f.camPitch) * u
+    local oy, op, back = 0, 0, false
+    if R.INPUT9 then local okC, a1, a2, a3 = pcall(require("src.colosseum.plus.road.RideInput9").camera, st, dt); if okC then oy, op, back = a1, a2, a3 end end -- road9: orbit / recentre / look back
+    f.camYaw = angLerp(f.camYaw, st.heading + math.pi + oy, back and 1 or u)
+    f.camPitch = f.camPitch + (0.3 + op - f.camPitch) * u
     f.camDist = f.camDist + ((95 + math.abs(v) * 0.14) - f.camDist) * u
     if st.isSegment then
       -- round 5: the camera keeps clear of the terrain behind the bike (a dune behind)
@@ -721,6 +732,7 @@ function R.update(st, dt)
     a.x, a.y, a.z, a.facing = st.x, st.y, st.z, math.deg(st.heading) + R.RIDER_YAW
     a.rate = st.mode == "ride" and math.max(0.15, math.min(2, math.abs(st.v) / 150)) or 0
   end
+  pcall(require("src.colosseum.plus.legends.LegendRoad").nearBike, st, f) -- legends r9: the parked bike is not drawn when the foot camera stands on it (it filled the foreground)
   if st.isSegment then R.updateSegment(st, dt) end
 end
 
@@ -902,6 +914,7 @@ function R.draw3d(self, L)
     if st then pcall(require("src.colosseum.plus.road.RoadFalls").draw3d, st, self, vp, view) end -- road7: the waterfalls' streaks, foam, spray, mist
     if st then pcall(require("src.colosseum.plus.road.RoadDustCurtain").draw3d, st, self, vp, view) end -- road8: the deep desert's dust curtain seen from outside (road/RoadDustCurtain)
     if st then pcall(require("src.colosseum.plus.road.RoadBiomeFx").draw3d, st, self, vp, view, vw, vh) end -- road3: lava, decals, fish, light rays, plume (road/RoadBiomeFx) -- weather: sand streaks, dust bunnies, the storm's haze (plus/weather)
+    do local FI = package.loaded["src.colosseum.plus.fishing.Fishing"]; if FI then pcall(FI.draw3d, self, vp, view, st and st.light) end end -- plus16: the fishing gear + the bite's mark + the ice hole (plus/fishing)
     local after = g.getStats()
     self.stats3d = { drawcalls = after.drawcalls - before.drawcalls }
     Gfx.finish(self, vp, view)
@@ -990,6 +1003,7 @@ function R.drawHud(st, f)
     g.setColor(1, 0.92, 0.7, 1)
     for i, s in ipairs(lines) do g.print(s, 12 * u, y0 + (i - 1) * lh) end
   end
+  pcall(require("src.colosseum.plus.road.RideInput9").draw, st, f) -- road9: the bike's touch buttons (touch input only: ColoInput9)
   -- road3: the player-facing location toast on entering a road (its title), a few seconds
   local tb = st.titleBanner
   if tb and tb.t > 0 and not st.banner then
@@ -1033,6 +1047,7 @@ end
 
 -- the session's per-frame entry (PlusBoot): enter when a road room is up, leave when it is gone
 function R.tick(session, f, dt)
+  if R.INPUT9 and not R._in9 then R._in9 = true; pcall(function() local RI = require("src.colosseum.plus.road.RideInput9"); RI.installSession(session); require("src.colosseum.PadInput41").triggersOwned = RI.triggersOwned end) end -- road9: the bike's buttons kept from the field / online shortcuts; RT / LT not zooming while riding
   if not R._ttPre then R._ttPre = true; pcall(require("src.colosseum.plus.road.TerrainTex").prewarm); pcall(require("src.colosseum.plus.road.RoadLoad9").install) end -- road9: the terrain's detail maps built on a thread before any DRIVE; piece cuts kept / selected by island (road/RoadLoad9)
   -- round 5: the travel seam (DRIVE / FAST TRAVEL) and the visited places (road/RoadNet)
   if f then

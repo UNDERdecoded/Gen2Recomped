@@ -144,4 +144,8 @@ do
   end
 end
 -- ROAD round 8 FLOORS END
+-- polish9 (the road caves' camera-side partitions: the polish8 audit found Wes hidden behind 70-90 u blocks from the cave's own
+-- framing camera, roadCam pitch 0.62): each inner block south of a walk is drawn as a low rock shelf with rubble along its
+-- north side, deep enough for that camera (polish/PolishEdge.cutWalls; collision and layout unchanged)
+room.ground.camCut = { h = 9, south = "split", pitch = 0.62 } -- (h 9 = the porch walls' height)
 return room

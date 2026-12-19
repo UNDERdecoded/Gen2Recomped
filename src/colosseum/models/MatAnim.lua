@@ -168,8 +168,14 @@ local function applyTarget(ma, t, frame, stamp)
     for _, m in ipairs(t.mats) do
       local p = ma.partOf[m]
       if p then
-        setDiffuse(p, r, g, b, a) -- the part's colour is the material colour (CmdlMesh: diffuse / 255)
-        p.translucent = p._maRest.translucent or a < 0.98
+        -- story61: in a ROOM / static model (MA.ambient) an OPAQUE material (no XLU render mode bit, no PE blend:
+        -- rest not translucent) is drawn with blending off, so its alpha track changes nothing (Phenac PC basement:
+        -- the room's main MObj has a 0.2..1 alpha flicker - the walls went see-through to black). RECONSTRUCTED:
+        -- HSD's opaque pass (no blend, alpha compare always) - not checked in Dolphin; characters keep the old rule
+        local pa = a
+        if ma.static61 and MA.OPAQUE_ALPHA61 ~= false and not p._maRest.translucent then pa = (p._maRest.diffuse and p._maRest.diffuse[4]) or 1 end
+        setDiffuse(p, r, g, b, pa) -- the part's colour is the material colour (CmdlMesh: diffuse / 255)
+        p.translucent = p._maRest.translucent or pa < 0.98
         p._maStamp = stamp
       end
     end
@@ -345,6 +351,7 @@ end
 function MA.ambient(cm)
   local ma = cm.matAnim
   if not ma or MA.OFF then return end
+  ma.static61 = true -- story61: the opaque-alpha rule (applyTarget)
   local list = ma.ambientList
   if not list then
     list = {}

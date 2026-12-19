@@ -582,7 +582,14 @@ function Import:run()
   self.stats.totalBytes = self.stats.texBytes + self.stats.modelBytes
   local doc = {
     format = "colosseum-index",
-    cacheVersion = require("src.colosseum").cacheVersion,
+    -- coordinator 2026-12-18: some Android builds/versions fail the "?/init.lua" require in the import
+    -- worker thread ("module 'src.colosseum' not found" on Android 17); take the version from the manifest
+    -- (ColosseumLauncher.manifest, main thread), else load the package's init file by its own name
+    cacheVersion = (type(self.opts) == "table" and self.opts.cacheVersion) or (function()
+      local ok, m = pcall(require, "src.colosseum")
+      if ok and type(m) == "table" then return m.cacheVersion end
+      return require("src.colosseum.init").cacheVersion
+    end)(),
     identity = { gameId = ident.gameId, fstSha1 = ident.fstSha1, contentMd5 = contentMd5,
       discNumber = ident.discNumber, version = ident.version, complete = complete },
     rooms = index.rooms, models = index.models, pokemon = index.pokemon, trainers = index.trainers,

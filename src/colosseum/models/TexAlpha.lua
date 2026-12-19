@@ -49,7 +49,8 @@ local function hook(sh, p)
     pcall(sh.send, sh, "alphaCut", -1)
     love.graphics.setBlendMode("replace", "premultiplied")
   else
-    pcall(sh.send, sh, "alphaCut", p.translucent and 0.02 or 0.3)
+    local CMz = package.loaded["src.colosseum.render.CmdlMesh"]
+    pcall(sh.send, sh, "alphaCut", p.translucent and ((not (CMz and CMz.Z14 == false) and p.alphaCut) or 0.02) or 0.3) -- models r14: a translucent part's own alpha test (models/ZMode14)
   end
 end
 

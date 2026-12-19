@@ -25,7 +25,7 @@ local Msg = require("src.colosseum.MsgTable")
 local E = {}
 E.__index = E
 
-E.FADE = 0.3          -- seconds out / in
+E.FADE = 0.5          -- seconds out / in (story66: 15 captured frames at 30 a second each way, Dolphin e10 f5037-5051 / f5120-5134; was 0.3)
 E.CPS = 60            -- characters per second
 E.TALK_REACH = 14     -- beyond the two bodies' radii
 E.TALK_ANGLE = 75     -- degrees either side of the facing
@@ -39,6 +39,7 @@ end
 function E:busy()
   return self.phase ~= nil or self.box ~= nil or self.choiceBox ~= nil or self.map ~= nil
     or (self.f.scripts ~= nil and self.f.scripts:busy())
+    or require("src.colosseum.field.DoorHold66").holding(self) -- story66: native 96 inside native 31 holds the room loop
 end
 function E:blocksMove() return self:busy() end
 
@@ -76,8 +77,10 @@ function E:afterMove(dt)
   if self.noteT > 0 then self.noteT = self.noteT - dt; if self.noteT <= 0 then self.note = nil end end
   if self.box then self:updateBox(dt) end
   if self.phase then return self:updateFade(dt) end
+  if require("src.colosseum.field.DoorHold66").step(self, dt) then return end -- story66: a come-near door holds the pass for its clip, then the walk-into row (native 31 order)
   local cut = self.f.scripts and self.f.scripts.cut
   if cut and cut:drivesPlayer() then return end -- round 7: no doors during a scene / a scripted walk
+  if require("src.colosseum.field.Trig65").held(self) then return end -- story65: planes are tested only by native 31 (loop polling, word without 0x80000000)
   local touching = self.f.touching or {}
   if #touching == 0 then self.armed = true; return end
   if not self.armed then return end
@@ -128,8 +131,10 @@ function E:updateFade(dt)
       self.lastWarp = { from = t.from, to = self.f.rec.archive, entry = t.entry, trig = t.trig, ms = self.f.loadMs }
       self.armed = false -- step off the arrival plane first
       self.phase = "in"
+      require("src.colosseum.field.Black67").start(self, self.f.rec and self.f.rec.archive) -- story67: black while the floor loads (floor task modes 3 / 1)
     end
   elseif self.phase == "in" then
+    if require("src.colosseum.field.Black67").holding(self, dt) then return end -- story67
     self.fade = math.max(0, self.fade - dt / E.FADE)
     if self.fade <= 0 then self.phase = nil end
   end
@@ -287,6 +292,7 @@ end
 
 -- the touch A button (bottom right of the view)
 function E:aButton(L)
+  do local I = package.loaded["src.colosseum.front.Input13"]; if I and I.overlayShown() then return { x = -9999, y = -9999, w = 0, h = 0, r = 0 } end end -- front r13: the GameCube touch overlay has its own A (this one off screen)
   local r = math.floor(46 * L.u)
   return { x = L.view.x + L.view.w - r * 2.6, y = L.view.y + L.view.h - r * 2.6, w = r * 2, h = r * 2, r = r }
 end
@@ -304,7 +310,8 @@ function E:draw(L)
   local g = love.graphics
   local f = self.f
   -- touch A button (phones, or once the screen was touched)
-  if love.touch and (#love.touch.getTouches() > 0 or f.stick or (love.system.getOS() == "Android" or love.system.getOS() == "iOS")) then
+  if love.touch and (#love.touch.getTouches() > 0 or f.stick or (love.system.getOS() == "Android" or love.system.getOS() == "iOS"))
+    and (f.stick or require("src.colosseum.ColoInput9").touchUi()) then -- road9: hidden while a pad / the keyboard is in use (ColoInput9)
     local b = self:aButton(L)
     g.setColor(1, 1, 1, 0.16)
     g.circle("fill", b.x + b.r, b.y + b.r, b.r)

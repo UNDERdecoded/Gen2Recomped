@@ -15,6 +15,7 @@
 --   { visited = "<room>" }      Wes has been in that town (the road's visited list, 15.7)
 --   { badges = n }              at least n circuit badges
 --   { discFlag = id }           a disc story flag is set (READ ONLY)
+--   { dev = true }              a developer install (polish6: TEST content hidden from players)
 --
 -- Pure: the caller hands a context { flag(k), story(), discFlag(id), visited(room), badges() }.
 
@@ -40,7 +41,7 @@ function M.test(c, ctx)
     return not done
   end
   if c.visited then return ctx.visited and ctx.visited(c.visited) or false end
-  if c.badges then return (ctx.badges and ctx.badges() or 0) >= c.badges end
+  if c.badges then local has = (ctx.badges and ctx.badges() or 0) >= c.badges; if c.is == false then return not has end return has end -- legends r9: { badges = n, is = false } = fewer than n
   if c.discFlag then return ctx.discFlag and ctx.discFlag(c.discFlag) or false end
   if c.flag then
     local v = ctx.flag and ctx.flag(c.flag) or false
@@ -48,6 +49,9 @@ function M.test(c, ctx)
     return v and true or false
   end
   if c.story then return (ctx.story and ctx.story() or 0) >= c.story end
+  -- polish6: { dev = true } holds only on a developer's install (PlusMode.editorEnabled: colosseum_plus/dev/editor.txt);
+  -- TEST content (the Phenac test storeroom's door) stays out of players' games
+  if c.dev ~= nil then local v = ctx.dev and ctx.dev() or false; if c.dev then return v and true or false end return not v end
   return true
 end
 
@@ -65,10 +69,12 @@ function M.why(c, ctx)
   end
   if c.credits ~= nil then return c.credits and "after the credits" or "before the credits" end
   if c.visited then return "needs a visit to " .. tostring(c.visited) end
+  if c.badges and c.is == false then return ("needs fewer than %d badges"):format(c.badges) end -- legends r9
   if c.badges then return ("needs %d badge%s (has %d)"):format(c.badges, c.badges == 1 and "" or "s", ctx.badges and ctx.badges() or 0) end
   if c.discFlag then return ("needs story flag %d"):format(c.discFlag) end
   if c.flag then return ("needs + flag %s %s"):format(c.flag, c.is == false and "unset" or "set") end
   if c.story then return ("needs story point %d (now %d)"):format(c.story, ctx.story and ctx.story() or 0) end
+  if c.dev ~= nil then return c.dev and "developer installs only" or "not on a developer install" end
   return "condition not met"
 end
 

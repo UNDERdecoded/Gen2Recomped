@@ -278,6 +278,10 @@ local function api(self, th)
   end
   function p.itemCount(id) return host.itemCount(id) or 0 end
   function p.givePokemon(species, level) return host.givePokemon(species, level) end
+  pcall(function() require("src.colosseum.plus.legends.LegendEgg").script(p, host) end) -- legends r8: p.giveEgg / p.giveCoupons
+  pcall(function() require("src.colosseum.plus.prologue.PrologueScript").script(p, self) end) -- plus17: p.prologueCard / p.prologueEnd (plus/prologue)
+  pcall(function() require("src.colosseum.plus.umbral.UmbralScript").script(p, host) end) -- umbral1: p.light / p.lightOwned / p.lightGate / p.sound (plus/umbral)
+  pcall(function() require("src.colosseum.plus.postgame.PostScript").script(p, host) end) -- postgame1: p.pgMissing / p.pgSnagged (plus/postgame)
   function p.battle(id)
     block()
     local ok, err = host.battle(id, function(result) th.result = result; th.blocked = false end)

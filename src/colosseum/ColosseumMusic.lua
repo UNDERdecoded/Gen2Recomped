@@ -34,6 +34,7 @@ M.PRINT_CAP = 200
 M.ENABLED = true
 M.THREADED = true
 M.MAIN_BUDGET_MS = 4     -- the fallback's render budget per frame
+M.FX_STOPS_MUSIC = false -- story62: an effect row asked for as music never stopped the song in the game (true = the old port rule)
 
 M.stats = { requests = 0, plays = 0, same = 0, fx = 0, failed = 0, chunks = 0, renderMs = 0, maxChunkMs = 0, underruns = 0, queued = 0, prepMs = nil }
 M.log = {}
@@ -141,7 +142,7 @@ function M.request(id, fadeMs, v, cache)
   local target = (type(v) == "number" and v > 0) and math.min(1, v / 127) or 1
   if row.fx then
     M.stats.fx = M.stats.fx + 1
-    M.stop()
+    if M.FX_STOPS_MUSIC then M.stop() end -- story62: 0x80165A44 with an effect row (byte 0 bit 0x40) and r6 = 1 (native 104) only plays it (0x80166A50): the music and its slot are left alone (native 105 replaces the ambient slot r13 - 0x5778 instead)
     say(("0x%x: an effect row (fx 0x%x) in the music's place"):format(id, row.id or 0))
     pcall(require("src.colosseum.ColosseumAudio").play, id, cacheRef)
     return true, "fx"

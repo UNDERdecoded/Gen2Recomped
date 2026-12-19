@@ -20,6 +20,8 @@
 --     trigger = { id, x, z, w, d, script },           -- walking into the trail mouth runs the quest's line (closed:
 --                                                     -- why, open: nothing)
 --     stop = { id, title },                           -- the road's stop name (the HUD's place line) - optional
+--     newDoor = { x, y, z, r, to }?, newEntry = { at = { x, y, z, f }, backDoor = { room, door } }?, -- legends r8: a mouth the road has no
+--                                                     -- door for: the quest adds the door and its way-back entry
 --     signs = { { id, piece, scale?, f? } },          -- legends r4: the road's own sign obstacles at the turn-off wear a
 --                                                     -- library board instead of the plain box board (lit + stood on the
 --                                                     -- land by legends/LegendField.roadPieces, as the gate)
@@ -49,6 +51,17 @@ function M.applyOne(c, q)
   local road = c.rooms and c.rooms[mk.room]
   if not road then return false, "road room " .. tostring(mk.room) .. " not loaded" end
   local _, door = find(road.doors, mk.door)
+  if not door and type(mk.newDoor) == "table" then -- legends r8: a trail mouth the road has no door for (I1 on R1): the quest brings it, and its way back (an appended entry, set on the far room's door)
+    door = copy(mk.newDoor); door.id = mk.door
+    road.doors = road.doors or {}; road.doors[#road.doors + 1] = door
+    if type(mk.newEntry) == "table" and type(mk.newEntry.at) == "table" then -- appended (as DesertLink / TownLink); the far room's way-back door gets its number
+      local ix = require("src.colosseum.plus.legends.LegendEntries").add(road, mk.room, q.id .. ":" .. tostring(mk.door), mk.newEntry.at) -- legends r9: a fixed number per key, not the load order (r8 appended it before DesertLink's two)
+      local bd = mk.newEntry.backDoor
+      local far = bd and c.rooms[bd.room]
+      local _, d2 = find(far and far.doors, bd and bd.door)
+      if d2 and d2.to then d2.to.entry = ix end
+    end
+  end
   if not door then return false, "no door " .. tostring(mk.door) end
   if door._legendMark then return true, "already" end
   door._legendMark = q.id
@@ -58,6 +71,10 @@ function M.applyOne(c, q)
     seg.decor = seg.decor or {}
     seg.decor.place = seg.decor.place or {}
     for _, p in ipairs(mk.decor) do seg.decor.place[#seg.decor.place + 1] = copy(p) end
+  end
+  if type(seg) == "table" and type(mk.sand) == "table" then -- legends r9: the mouth's ground is the dunes' sand, no crust patch (road/Terrain kindL)
+    seg.legendSands = seg.legendSands or {}
+    for _, sp in ipairs(mk.sand) do seg.legendSands[#seg.legendSands + 1] = copy(sp) end
   end
   if type(mk.gate) == "table" then
     local g = copy(mk.gate)
@@ -87,6 +104,44 @@ function M.applyOne(c, q)
     for _, s in ipairs(seg.stops or {}) do if s.id == mk.stop.id and mk.stop.title then s.title = mk.stop.title end end
   end
   return true
+end
+
+-- legends r9 (coordinator, l8_a01b_r1_mouth_facing.png: "bike / vehicle parts stick into the foreground"): on foot, the
+-- PARKED BIKE is not drawn while the camera's eye stands within NEAR_BIKE u of it (Wes walked away from it toward a trail
+-- mouth and the camera came to rest over it) - the near-plane rule of the disc's own field camera, which never draws a
+-- model the eye is inside. Riding, or anywhere else, it draws as before. Called from road/RoadPatch's update ("-- legends r9").
+M.NEAR_BIKE = 46
+M.statsNear = { hidden = 0 }
+function M.nearBike(st, f)
+  local a = st and st.rider
+  if not (a and f) then return end
+  if not a._legendNearDraw then
+    a._legendNearDraw = a.draw
+    a.draw = function(self, ...) if self._nearHide then return 0 end return self._legendNearDraw(self, ...) end
+  end
+  local hide = false
+  if st.mode == "foot" and f.camTarget and a.x and a.z then
+    local c = f.camTarget
+    local pitch, yaw = f.camPitch or 0.3, f.camYaw or 0
+    local d = f.camDistEff or f.camDist or 95
+    local ex = c[1] + math.sin(yaw) * math.cos(pitch) * d
+    local ez = c[3] + math.cos(yaw) * math.cos(pitch) * d
+    local dx, dz = a.x - ex, a.z - ez
+    hide = dx * dx + dz * dz < M.NEAR_BIKE * M.NEAR_BIKE
+    -- or standing in the near half of the view between the eye and Wes (the foreground)
+    local p = f.player
+    if not hide and p and p.x then
+      local vx, vz = p.x - ex, p.z - ez
+      local len = math.sqrt(vx * vx + vz * vz)
+      if len > 1 then
+        local along = (dx * vx + dz * vz) / len
+        local perp = math.abs(dx * vz - dz * vx) / len
+        hide = along > -8 and along < len * 0.7 and perp < 38
+      end
+    end
+  end
+  if hide and not a._nearHide then M.statsNear.hidden = M.statsNear.hidden + 1 end
+  a._nearHide = hide
 end
 
 function M.apply(c)

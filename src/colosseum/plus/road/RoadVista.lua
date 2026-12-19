@@ -87,6 +87,7 @@ function M.build(st, f, session)
       local m, t = M.matrix(ent, px, py, pz, h)
       st.vista[which] = { mesh = mesh, M = m, place = e.place, entry = ent, px = px, pz = pz, yaw = t, file = rec.file }
       do local okC, nC = pcall(M.clipFloaters, st.vista[which], f, seg, which, zg); if okC and nC and nC > 0 then M.stats.clipped = (M.stats.clipped or 0) + nC end; if not okC then M.stats.clipErr = tostring(nC) end end -- road6: no town floor over the road
+      do local okB, nB = pcall(M.clipBorder, st.vista[which], f, seg, which, zg); if okB and nB and nB > 0 then M.stats.borderTris = (M.stats.borderTris or 0) + nB end; if not okB then M.stats.borderErr = tostring(nB) end end -- road9: the room's border sand cut where the road's land is the ground
       pcall(M.buildLod, st.vista[which], f) -- road5: the far LOD (only the big parts past LOD_NEAR)
     end)
     local ms = (love.timer.getTime() - t0) * 1000
@@ -191,6 +192,119 @@ function M.clipFloaters(v, f, seg, which, zg)
   c2.parts, c2.sorted = keep, nil
   v.mesh = setmetatable(c2, getmetatable(cm))
   return #out
+end
+
+-- road9 (user bug 2026-12-17: "on the drivable route outside PHENAC, when I get close there's still SAND from the map's
+-- BORDER poking through the ground"): a disc town's room carries a BORDER - a sand floor and rock skirt ~3,500 u wide
+-- around the town (Phenac's M1_out: two parts 3,400-3,700 u across, reaching 1,500 u back over the road's land) - and
+-- clipFloaters keeps it (not flat: its dunes span 30 u; mostly on the town's side of the gate). Where the road's own
+-- terrain rises and dips around that floor's level its triangles poke through the ground in patches (and beside the
+-- town the border's flat, lined sand stood over the road's dunes). Per TRIANGLE now (the part's index range rewritten:
+-- kept triangles first, the part's count cut), for the room's WIDE parts only (BORDER_SPAN across: the town's own
+-- buildings / plaza are far narrower): only the triangles over the TOWN itself stay - inside the box of the room's
+-- other (narrow) parts grown by BORDER_MARGIN, on the town's side of the gate; everywhere else the road's own land is the
+-- ground. Returns the triangles cut.
+M.BORDER = true
+M.BORDER_SPAN, M.BORDER_MARGIN = 2000, 60
+function M.clipBorder(v, f, seg, which, zg)
+  if not M.BORDER then return 0 end
+  local cm = v.mesh
+  local lm = cm and cm.mesh
+  if not (cm and cm.parts and lm and f and f.cache and v.file and seg and seg.height and seg.frame) then return 0 end
+  local Cmdl = require("src.colosseum.CmdlFormat")
+  local stored = f.cache:read(v.file)
+  local bytes = stored and Cmdl.decompress(stored)
+  local m = bytes and Cmdl.parse(bytes)
+  if not m or m.vertexCount == 0 or m.indexCount == 0 then return 0 end
+  local ffi = require("ffi")
+  local base = ffi.cast("const uint8_t*", bytes)
+  local vf = ffi.cast("const float*", base + m.vertexOffset)
+  local isz = m.indexSize
+  local src = isz == 2 and ffi.cast("const uint16_t*", base + m.indexOffset) or ffi.cast("const uint32_t*", base + m.indexOffset)
+  local fr, M4 = seg.frame, v.M
+  local sgn = which == "a" and -1 or 1 -- (+1: the town lies at larger road z than the gate)
+  local function world(vi) return M.apply(M4, vf[vi * 7], vf[vi * 7 + 1], vf[vi * 7 + 2]) end
+  -- the wide parts (sampled extent, road units)
+  local byFirst = {}
+  for _, p in ipairs(cm.parts) do byFirst[p.first] = p end
+  local wide = {}
+  for _, mat in ipairs(m.materials) do
+    local p = byFirst[mat.first + 1]
+    if p and mat.count >= 3 and not p.translucent then -- (water stays: a port's sea)
+      local step = math.max(1, math.floor(mat.count / 400))
+      local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+      for k = mat.first, mat.first + mat.count - 1, step do
+        local vi = src[k]
+        if vi < m.vertexCount then
+          local x, _, z = world(vi)
+          local lx, lz = fr:toLocal(x, z)
+          if lx < x0 then x0 = lx end; if lx > x1 then x1 = lx end
+          if lz < z0 then z0 = lz end; if lz > z1 then z1 = lz end
+        end
+      end
+      if math.max(x1 - x0, z1 - z0) >= M.BORDER_SPAN then wide[#wide + 1] = { mat = mat, p = p } end
+    end
+  end
+  if #wide == 0 then return 0 end
+  -- the town's footprint: the narrow parts' extent (road units)
+  local wideSet = {}
+  for _, w in ipairs(wide) do wideSet[w.mat] = true end
+  local tx0, tx1, tz0, tz1 = math.huge, -math.huge, math.huge, -math.huge
+  for _, mat in ipairs(m.materials) do
+    if not wideSet[mat] and byFirst[mat.first + 1] and mat.count >= 3 then
+      local step = math.max(1, math.floor(mat.count / 200))
+      for k = mat.first, mat.first + mat.count - 1, step do
+        local vi = src[k]
+        if vi < m.vertexCount then
+          local x, _, z = world(vi)
+          local lx, lz = fr:toLocal(x, z)
+          if lx < tx0 then tx0 = lx end; if lx > tx1 then tx1 = lx end
+          if lz < tz0 then tz0 = lz end; if lz > tz1 then tz1 = lz end
+        end
+      end
+    end
+  end
+  local mg = M.BORDER_MARGIN
+  tx0, tx1, tz0, tz1 = tx0 - mg, tx1 + mg, tz0 - mg, tz1 + mg
+  v.townBox = { tx0, tz0, tx1, tz1 }
+  local data = love.data.newByteData(m.indexCount * isz)
+  local dst = isz == 2 and ffi.cast("uint16_t*", data:getFFIPointer()) or ffi.cast("uint32_t*", data:getFFIPointer())
+  ffi.copy(dst, src, m.indexCount * isz)
+  local cut = 0
+  for _, w in ipairs(wide) do
+    local mat = w.mat
+    local o = mat.first
+    local keptTris = 0
+    for t = mat.first, mat.first + mat.count - 3, 3 do
+      local a, b, c = src[t], src[t + 1], src[t + 2]
+      local keep = true
+      if a < m.vertexCount and b < m.vertexCount and c < m.vertexCount then
+        local ax, ay, az = world(a)
+        local bx, by, bz = world(b)
+        local cx, cy, cz = world(c)
+        local mx, mz = (ax + bx + cx) / 3, (az + bz + cz) / 3
+        local lx, lz = fr:toLocal(mx, mz)
+        if (lz - zg) * sgn < 0 then keep = false -- the road's side of the gate
+        elseif lx < tx0 or lx > tx1 or lz < tz0 or lz > tz1 then keep = false end -- beside / beyond the town: the road's land
+      end
+      if keep then
+        dst[o], dst[o + 1], dst[o + 2] = a, b, c
+        o = o + 3
+        keptTris = keptTris + 1
+      end
+    end
+    local total = math.floor(mat.count / 3)
+    cut = cut + (total - keptTris)
+    w.p.count = keptTris * 3
+    w.p.border9 = { kept = keptTris, of = total }
+  end
+  if cut > 0 then lm:setVertexMap(data, isz == 2 and "uint16" or "uint32") end
+  data:release()
+  local keep = {}
+  for _, p in ipairs(cm.parts) do if p.count > 0 then keep[#keep + 1] = p end end -- (a part wholly cut is not drawn)
+  if #keep < #cm.parts then cm.parts, cm.sorted = keep, nil end
+  v.borderCut = cut
+  return cut
 end
 
 function M.buildLod(v, f)

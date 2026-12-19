@@ -26,6 +26,12 @@
 --     near = { r = u, open = clip, close = clip }?, -- mode "near"
 --     when = cond?,                                 -- shown only while it holds (PlusCond)
 --     inRoom = "<room>"?                            -- (in a QUEST's discSets list: the room it stands in)
+--     row = n?,                                     -- polish6: instead of `set`, the disc room's CHARACTER ROW n (its REL
+--                                                   --   npc n: the Under's UFO saucer is M4_out row 16), its model + clips
+--     own = true?,                                  -- polish6 (with `row`, in that disc room itself): no copy - the room's
+--                                                   --   own actor rides; idle, the disc's script keeps it (clip, place)
+--     ride.idleLoop = true?                         -- polish6: a copy's rest clip loops while idle (the saucer's hover)
+--     ride.depart.sound / ride.arrive.sound = id?   -- polish6: a disc sound id played as the ride starts
 --     ride = {                                      -- mode "ride": the set CARRIES WES (models/Ride9's rule: rider
 --       var = "ns.name",                            --   world = carrier world x carrier joint x local)
 --       joint = k, deck = u?,                       --   the rider joint (0-based) and Wes's height over the anchor
@@ -135,7 +141,8 @@ function M.validate(list)
     if type(e) ~= "table" then errs[#errs + 1] = p .. ": a table" else
       if type(e.id) ~= "string" then errs[#errs + 1] = p .. ": id" end
       if type(e.room) ~= "string" then errs[#errs + 1] = p .. ": room (a disc room name)" end
-      if type(e.set) ~= "number" then errs[#errs + 1] = p .. ": set (a number)" end
+      if type(e.set) ~= "number" and type(e.row) ~= "number" then errs[#errs + 1] = p .. ": set (a number) or row (a character row)" end
+      if e.own and type(e.row) ~= "number" then errs[#errs + 1] = p .. ": own needs row" end
       for _, k in ipairs({ "x", "z" }) do if type(e[k]) ~= "number" then errs[#errs + 1] = p .. ": " .. k end end
       local mode = e.mode or "loop"
       if mode ~= "loop" and mode ~= "still" and mode ~= "near" and mode ~= "ride" then errs[#errs + 1] = p .. ": mode" end
@@ -164,6 +171,25 @@ local function propRec(f, room, set)
   end
 end
 M.propRec = propRec
+
+-- polish6: a disc room's CHARACTER ROW model (its REL npc `row`: the room record's field.npcs[row].id -> the character
+-- table's model name -> the room archive's model record), and the actor standing for it when that room is shown
+local function rowRec(f, room, row)
+  for _, r in ipairs(f.rooms or {}) do
+    if r.name == room and not r.plusRoom then
+      local n = r.field and r.field.npcs and r.field.npcs[row]
+      local ch = n and f.character and f:character(n.id)
+      local rec = ch and f.modelRec and f:modelRec(ch.name, r.archive)
+      if rec and rec.anim then return rec end
+    end
+  end
+end
+M.rowRec = rowRec
+local function rowActor(f, room, row)
+  if not (f.rec and f.rec.name == room) then return nil end
+  for _, a in ipairs(f.npcs or {}) do if a.row == row and not a.plus then return a end end
+end
+M.rowActor = rowActor
 
 local function clipLens(m)
   local lens = {}
@@ -205,9 +231,23 @@ function M.build(session, f)
   pcall(function() require("src.colosseum.models.Ride9").install() end)
   local Actor = require("src.colosseum.field.FieldActor")
   for _, d in ipairs(list) do
-    local pr = propRec(f, d.room, d.set)
-    local m = pr and Actor.model(f, pr)
-    if m and m.mesh and m.mesh.skin and m.anims then
+    local pr, m
+    local own = d.own and d.row and rowActor(f, d.room, d.row) or nil -- polish6
+    if own then m = own.m
+    elseif d.row then local rr = rowRec(f, d.room, d.row); m = rr and Actor.model(f, rr) -- polish6
+    else pr = propRec(f, d.room, d.set); m = pr and Actor.model(f, pr) end
+    if own and m and m.mesh and m.mesh.skin and m.anims then
+      -- polish6: the room's own actor (the Under's saucer): nothing new in the list; idle, the disc's script drives it
+      local it = { a = own, d = d, m = m, own = true, t = 0, lens = clipLens(m), r = { phase = "idle", t = 0 } }
+      it.ox, it.oy, it.oz = own.x or 0, own.y or 0, own.z or 0
+      local draw = own.draw
+      own.draw = function(self, ...)
+        if it.active then self.clip = self.dhClip or self.clip; self.frame = self.dhFrame or self.frame end
+        return draw(self, ...)
+      end
+      st.items[#st.items + 1] = it
+      M.stats.placed = M.stats.placed + 1
+    elseif m and m.mesh and m.mesh.skin and m.anims then
       local a = Actor.new(m, nil, 0, 0, 0, d.f or 0)
       a.clip, a.clipIx, a.frame, a.role = false, nil, 0, "prop"
       a.prop, a.state, a.after, a.discSet = pr, "dh", "dh", d.id
@@ -217,7 +257,7 @@ function M.build(session, f)
         local rd = d.ride
         local rc = rd.rest and rd.rest[1] or (rd.depart and rd.depart.clip) or (rd.arrive and rd.arrive.clip)
         local J = jointRest(m, rc, rd.rest and rd.rest[2] or 0, rd.joint)
-        anc = { J[1], anc[2], J[3] }
+        anc = { J[1], d.row and J[2] or anc[2], J[3] } -- (polish6: a character row's deck joint stands AT the spot)
         it.jrest = J
       end
       it.anchor = anc
@@ -249,6 +289,11 @@ end
 local function board(it, actor, dx, dz)
   local R = require("src.colosseum.models.Ride9")
   if not R.attach(nil, actor, it.a, it.d.ride.joint) then return false end
+  if it.own then -- polish6: as the disc's own ride (native 70 + 59): Wes at the joint, the partner behind him
+    actor.ride9.x, actor.ride9.y, actor.ride9.z = 0, it.d.ride.deck or 0, dz and dz < 0 and dz or 0
+    actor.ride9.f = (actor.facing or 0)
+    return true
+  end
   local J = it.jrest or { 0, 0, 0 }
   local anc = it.anchor
   actor.ride9.x = anc[1] - J[1] + (dx or 0)
@@ -282,7 +327,7 @@ end
 function M.update(st, session, f, dt)
   for _, it in ipairs(st.items) do
     local d, a = it.d, it.a
-    a.dhHidden = not condOk(session, f, d.when)
+    if not it.own then a.dhHidden = not condOk(session, f, d.when) end
     local mode = d.mode or "loop"
     if mode == "loop" then
       it.t = it.t + dt
@@ -301,7 +346,10 @@ function M.update(st, session, f, dt)
         local dx, dz = p.x - d.x, p.z - d.z
         if dx * dx + dz * dz <= (nr.r or 30) ^ 2 then want = "open" end
       end
-      if want ~= it.want then it.want = want; it.t = 0; M.stats.nears = M.stats.nears + 1 end
+      if want ~= it.want then
+        it.t = (it.want == nil and want == "closed") and 1e6 or 0 -- models r15: a door set starts SHUT (its close clip held at the end, as the floor load's native 96 state 3), not playing its close from the open pose
+        it.want = want; M.stats.nears = M.stats.nears + 1
+      end
       it.t = it.t + dt
       local ci = want == "open" and (nr.open or 1) or (nr.close or 2)
       a.dhClip = require("src.colosseum.field.FieldActor").clip(it.m, ci)
@@ -312,18 +360,36 @@ function M.update(st, session, f, dt)
       if r.phase == "idle" and v ~= nil and v ~= 0 then
         if rd.depart and v == rd.depart.value then
           r.phase, r.t = "lift", 0
+          if rd.depart.sound then pcall(function() require("src.colosseum.ColosseumAudio").play(rd.depart.sound, f.cache) end) end -- polish6
           M.stats.departs = M.stats.departs + 1
           note("depart " .. d.id)
         elseif rd.arrive and v == rd.arrive.value and M.settled(f) then
           r.phase, r.t = "approach", 0
+          if rd.arrive.sound then pcall(function() require("src.colosseum.ColosseumAudio").play(rd.arrive.sound, f.cache) end) end -- polish6
           M.stats.arrivals = M.stats.arrivals + 1
           note("arrive " .. d.id)
         end
       end
       local pose = M.rideStep(r, d, dt, it.lens)
-      a.dhClip = pose.clip and require("src.colosseum.field.FieldActor").clip(it.m, pose.clip) or false
-      a.dhFrame = pose.frame or 0
-      a.x, a.y, a.z = it.ox + pose.off[1], it.oy + pose.off[2], it.oz + pose.off[3]
+      if it.own then
+        -- polish6: the room's own actor is ours only while a ride runs; idle it stays the disc's (its script, its clip)
+        it.active = r.phase ~= "idle"
+        if it.active then
+          a.dhClip = pose.clip and require("src.colosseum.field.FieldActor").clip(it.m, pose.clip) or false
+          a.dhFrame = pose.frame or 0
+          a.clip, a.frame = a.dhClip or a.clip, a.dhFrame
+          a.x, a.y, a.z = it.ox + pose.off[1], it.oy + pose.off[2], it.oz + pose.off[3]
+        elseif it.wasActive then a.x, a.y, a.z = it.ox, it.oy, it.oz end
+        it.wasActive = it.active
+      else
+        if r.phase == "idle" and rd.idleLoop and pose.clip then -- polish6: the rest clip loops (the saucer's hover)
+          it.t = it.t + dt
+          pose.frame = M.frameAt(it.lens[pose.clip], it.t, d.rate, true)
+        end
+        a.dhClip = pose.clip and require("src.colosseum.field.FieldActor").clip(it.m, pose.clip) or false
+        a.dhFrame = pose.frame or 0
+        a.x, a.y, a.z = it.ox + pose.off[1], it.oy + pose.off[2], it.oz + pose.off[3]
+      end
       local p, pa = f.player, partnerOf(f)
       if pose.attached then
         if p and not p.ride9 then board(it, p, 0, 3); a.dhHidden = false; note(("board %s Wes %.0f %.0f %.0f phase %s"):format(d.id, p.x, p.y, p.z, tostring(r.phase))) end
@@ -351,6 +417,7 @@ end
 -- per frame (hm/HmGround.tick): (re)build for the room shown, then step
 function M.tick(session, f, dt)
   if M.OFF or not f then return end
+  pcall(function() require("src.colosseum.plus.dischunt.DiskUfo").tick(session, f, dt) end) -- polish6: the A-DISK at the Under's UFO
   local st = M.state
   local P = f.props
   if st and (st.rec ~= f.rec or not P or st.listRef ~= P.list) then

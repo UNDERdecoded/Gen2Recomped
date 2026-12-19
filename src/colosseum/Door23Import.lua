@@ -49,6 +49,7 @@ function D.build(rel)
   if not off or not n or n <= 0 or n > 4096 or off + n * D.ROW > #rel then return doc end
   for i = 0, n - 1 do doc.doors[i] = D.row(rel, off + i * D.ROW) end
   doc.count = n
+  pcall(function() require("src.colosseum.models.DoorArea15").annotate(doc, rel, m, tabs) end) -- models r15: each row's open-flag AREA (the flag table's bits 6-7; models/DoorArea15)
   return doc
 end
 

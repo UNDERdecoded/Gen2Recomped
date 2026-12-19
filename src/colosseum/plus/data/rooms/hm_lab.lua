@@ -12,6 +12,7 @@ return {
   title = "QUARRY TRAIL", -- polish1: players reach it through gym 1's quarry passage (was "TEST: Field-move canyon")
   entries = { { 0, 0, 250, 180 }, { 0, 0, -250, 0 }, { 120, 0, -160, 180 }, { -160, 30, -270, 90 } }, -- 4: back from the fog flats (on the ledge)
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "canyon", x0 = -200, z0 = -300, x1 = 200, z1 = 360, -- polish1: z1 300 -> 360 (the camera stood inside the south wall)
     -- polish1: dressed as a Pyrite quarry canyon (M2_out's own dirt / canyon rock / Phenac cobbles, by reference) - it
     -- drew untextured original strata before (hm/HmGround's plain buffer)
@@ -22,6 +23,7 @@ return {
       plate = { room = "M1_out", mat = 1, px = { 196, 132, 250, 120 }, tile = 30 },
     },
     polish = {
+      edge = { h = 4, s = "wall", cap = false, face = "wall", drop = 22, apron = { s = "floor", tint = { 200, 166, 126 }, hold = 0.5 } }, -- polish8 (sweep: the 70 u south wall filled the frame): the quarry floor ends at a rock lip (polish/PolishEdge)
       -- polish4 (user 2026-12-17: cave doors must read as ways INTO the rock): framed cave MOUTHS with a dark tunnel at the
       -- three rock doors - the drift (on a rock outcrop raised round its door, wall below), the fog flats (on the ledge) and
       -- the Ore Hall's quarry passage (polish/PolishExit; visual, the doors' triggers unchanged)
@@ -44,7 +46,10 @@ return {
         noise = { amp = 1.1, scale = 45 },
         trails = 1.4,
         mounds = { { 160, 300, 30, 24, 7 }, { -160, 300, 30, 26, 7 }, { 170, 130, 22, 40, 6 }, { -170, 40, 22, 44, 6 }, { 160, -60, 22, 30, 5 } },
-        flat = { { 120, 0, 36 }, { 96, 0, 20 }, { 120, -150, 30 }, { -150, 220, 40 }, { 150, 220, 38 }, { -60, -215, 26 } },
+        flat = { { 120, 0, 36 }, { 96, 0, 20 }, { 120, -150, 30 }, { -60, -215, 26 } }, -- polish8: the pools' flat pads -> shores (below)
+        -- polish8 (sweep: the DIVE pool's flat disc lay 0.8 u UNDER its pad - invisible - and the SURF pool's floated 1.2 u over
+        -- its pad with no bank): real banks, the bed falling under the water, a wandering waterline (polish/PolishRelief shores)
+        shore = { { water = "lab_pool", band = 16, rise = 0.6, depth = 6, wav = 4, slope = 0.5, edge = 1 }, { water = "lab_deep", band = 16, rise = 0.6, depth = 9, wav = 4, slope = 0.5, edge = 1 } },
         shade = { k = 0.3 },
       },
       surfaces = { trail = { room = "M1_out", mat = 1, px = { 746, 42, 84, 84 }, tile = 20 } }, -- a pale sandy track (Agate's grassy path read wrong in the desert)

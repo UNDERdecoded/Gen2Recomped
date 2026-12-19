@@ -10,6 +10,7 @@ return {
   entries = { { 0, 0, 205, 180 } },
   dark = { radius = 22, flash = 320 },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -160, z0 = -220, x1 = 160, z1 = 220,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 }, -- round 9: the game's interiors (16.4a)
     exitMark = true, -- polish4: the way out framed and lit from outside (polish/PolishExit; user 2026-12-17)

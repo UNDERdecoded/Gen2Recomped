@@ -695,9 +695,11 @@ local function rideStep(st, dt)
   st.g14.rideY = y + seat + lift
   p.x, p.z, p.y, p.facing = x, z, y + seat + lift, h
   f.camTarget = { p.x, p.y + 9, p.z }
+  if d.cam then pcall(require("src.colosseum.plus.legends.LegendRide").step, f, d, h, r, dt) end -- legends r7: the ride camera
   if f.partner then f.partner.x, f.partner.z, f.partner.y = x - sin(rad(h)) * 6, z - cos(rad(h)) * 6, y + seat + lift end
   if r.s >= r.len then
     st.g14.ride = nil
+    if d.cam then pcall(require("src.colosseum.plus.legends.LegendRide").finish, f, r) end -- legends r7: the room's camera back
     o.at = (r.dir > 0) and #d.path or 1
     -- step off beside the vehicle (the exits), or stay where the path ends
     local ex = d.exits and d.exits[o.at == 1 and 1 or 2]

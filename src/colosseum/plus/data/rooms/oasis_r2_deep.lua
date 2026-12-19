@@ -13,6 +13,7 @@ return {
   underwater = true,
   entries = { { -30, 0, 0, 180 }, { 50, 0, 60, 180 } }, -- under the two DIVE spots
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -220, z0 = -220, x1 = 220, z1 = 220,
     wallH = 70,
     dress = {
@@ -29,6 +30,7 @@ return {
     },
     -- polish1: the basin's flat walls -> rock skins with a broken top line, scree, gravel and silt drifts
     polish = {
+      edge = { h = 4, s = "wall", cap = false, face = "wall", drop = 30, apron = { s = "floor", tint = { 160, 166, 160 }, hold = 0.35 } }, -- polish8 (sweep: the 70 u south cliff filled the frame): the spring's floor ends at a rock lip over the deeper bed (polish/PolishEdge)
       faces = { inset = 5, peaks = 16, tint = { 190, 196, 200 } }, scree = { n = 3, r = 8, h = 6 },
       patches = {
         { x = -160, z = 60, r = 36, s = "gravel", tint = { 200, 184, 166 } }, { x = 150, z = -60, r = 40, s = "gravel", tint = { 200, 184, 166 } }, { x = 40, z = 170, r = 32, s = "gravel", tint = { 200, 184, 166 } },

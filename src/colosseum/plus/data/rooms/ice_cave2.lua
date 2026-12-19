@@ -15,11 +15,14 @@ return {
   title = "THE DEEP RIME",
   entries = { { 0, 0, 176, 180 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -160, z0 = -240, x1 = 160, z1 = 190,
     wallH = 100,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     dress = { floor = ROCK, wall = ROCKWALL, trim = ROCKWALL, plate = PLATE },
-    polish = { faces = { inset = 4, peaks = 12, minH = 20, tint = { 170, 186, 214 } }, scree = { n = 4, r = 6, h = 5 } },
+    polish = { faces = { inset = 4, peaks = 12, minH = 20, tint = { 170, 186, 214 } }, scree = { n = 4, r = 6, h = 5 },
+      -- polish5: no black void past the cut south wall and the wall tops: the cave floor runs on into the dark, the rock tops carried out
+      hall = { apron = { depth = 140, s = "floor", tint = { 120, 134, 156 } }, rim = { w = 110, s = "trim", tint = { 96, 108, 128 } } } },
     walls = {
       { -30, -20, -14, -4, 14 }, { 20, 30, 36, 46, 14 },                  -- two rocks on the slick floor
       { -160, -240, -120, -170, 60 }, { 120, -240, 160, -170, 60 },       -- the seal's flanking buttresses

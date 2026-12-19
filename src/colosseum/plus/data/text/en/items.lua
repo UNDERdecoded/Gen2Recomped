@@ -23,6 +23,8 @@ return {
     fish_cast = "{player} cast the {rod} into the water...",
     fish_none = "Not even a nibble...",
     fish_bite = "Oh! A bite!",
+    fish_hooked = "Got it! Something's on the hook!", -- plus16
+    fish_ride = "{player} can't fish from the bike. Get off first.", -- plus16
     fish_no_water = "There's no water to fish in here.",
     gift_repel = { "That road's long and the sand is full of POKeMON.", "Take a few REPELs. Weak ones won't bother you." },
     gift_old_rod = { "You like the water? Most folk in Orre never see this much of it.", "Here, take my old rod. Try it on the canal - or any water you find." },

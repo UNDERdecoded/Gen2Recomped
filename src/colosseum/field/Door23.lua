@@ -21,6 +21,8 @@
 --     common script's function 5 = native 96 (room, door, 0) when the player
 --     touches its plane. Nothing in start.dol closes a door by itself: an
 --     opened door stays open (its flag is kept in the save).
+--     -- models r15: WRONG - the open flags live in the flag table's temporary areas 1 / 2, cleared by the floor
+--     start (0x801129CC); models/DoorArea15 clears the door flags at each room load.
 -- Round 8's doors (FieldProps) opened within 30 units and closed past 40 and
 -- never touched the collision: a door with a collision object (the Pyrite
 -- police's inner doors) stayed a wall. Round 8 also read state 1 as "locked".
@@ -129,6 +131,7 @@ end
 
 -- the room's "come near" door rows: touching the plane opens the door (common function 5)
 function M.touch(f)
+  do local DH = package.loaded["src.colosseum.field.DoorHold66"]; if DH and DH.ON then return end end -- story66: come-near rows run in the plane pass (FieldEvents -> DoorHold66)
   local touching = f.touching
   if not (touching and #touching > 0 and f.rec and f.rec.field) then return end
   local ev = f.events
@@ -158,6 +161,7 @@ function M.install(scripts, t)
     return r
   end
   H[M.N.DOOR] = true
+  pcall(function() require("src.colosseum.field.DoorWalk64").install(scripts, t) end) -- story64: no walls / characters for Wes + Rui while a door moves (0x8012BCA4)
   pcall(function() require("src.colosseum.field.Link23").install() end) -- items used on a spot (method 4)
   pcall(function() require("src.colosseum.field.Talk23").install() end) -- one message window, one talk at a time
   -- the floor load (natives are made before the room's setup functions run)

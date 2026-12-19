@@ -117,7 +117,7 @@ function M.injectRows(d19, base, spec, put, store)
 end
 
 -- after a battle: the + Shadows that were snagged get their + flag
-function M.afterBattle(battle, store)
+function M.afterBattle(battle, store, spec, result) -- legends r7: + spec / result (the 3.7 re-issue)
   if not (battle and store) then return 0 end
   local n = 0
   for _, mem in ipairs(battle.snaggedList or {}) do
@@ -131,6 +131,106 @@ function M.afterBattle(battle, store)
       log("snagged + Shadow " .. key .. " (id " .. tostring(mem.shadow) .. ")")
     end
   end
+  -- legends r7: the 3.7 RE-ISSUE bookkeeping (a won trainer battle: its + Shadows that were not snagged were knocked out)
+  pcall(M.afterReissue, store, spec, result)
+  return n
+end
+
+-- ---- legends r7: the 3.7 RE-ISSUE rule (COLOSSEUM_PLUS.md 3.7) ------------------------------------------------------------
+-- "A Shadow POKeMON knocked out instead of snagged returns ONCE in a later interlude cell, about 5 levels higher. Anything
+-- still missing at the credits joins E2." For the + Shadows (the roster's rows; the disc's own 48 keep the disc's rules and
+-- the legendaries their quests' own re-snag scripts):
+--   * a WON trainer battle sets "shadow.ko_<key>" for each of its + Shadows that was not snagged (knocked out);
+--   * a later holder - a + trainer row with `reissue = { slots = n, chapter = "I3", levels = 5 }` - fields up to n of them
+--     in front of its own team: knocked out, never snagged, not yet re-issued, from a chapter BEFORE its own (so a Shadow
+--     never comes back in the chapter it was lost in), the roster's order, `levels` (default 5) above the roster level;
+--   * once that battle is won the re-issue is spent: "shadow.reissued_<key>", and if knocked out again "shadow.gone_<key>"
+--     (E2's recovery cells take it from there); a lost or fled battle spends nothing (the holder fields it again).
+-- Pure data on the + store's flags: nothing of the disc is read or written.
+M.CHAPTERS = { "P1", "P2", "I1", "I2", "I3", "I4", "I5", "I6", "I6b", "I7", "I8", "E1", "E2", "E3", "E4", "E5", "E6", "E7",
+  "E8", "E9", "E10", "E11", "E12", "E13", "E14", "E15", "E16" }
+table.insert(M.CHAPTERS, 20, "E17") -- umbral1: E17 THE UMBRAL WORKS plays after E8, before E9 / E13 (COLOSSEUM_PLUS.md 21.1)
+function M.chapterRank(ch)
+  for i, c in ipairs(M.CHAPTERS) do if c == ch then return i end end
+  return nil
+end
+
+-- the + Shadows a holder of chapter `ch` may field again (roster entries, in the roster's order)
+function M.owed(store, ch, roster)
+  roster = roster or M.roster()
+  local out = {}
+  local limit = M.chapterRank(ch)
+  if not (store and store.flag and roster and limit) then return out end
+  for _, e in ipairs(roster.list or {}) do
+    local rk = M.chapterRank(e.chapter)
+    if not e.legend and rk and rk < limit and store:flag("shadow.ko_" .. e.id) and not store:flag("shadow.snag_" .. e.id)
+      and not store:flag("shadow.reissued_" .. e.id) then
+      out[#out + 1] = e
+    end
+  end
+  return out
+end
+
+-- legends r9: ONE SHADOW, ONE POKeMON (COLOSSEUM_PLUS.md 3.7, "Shared rows"). A roster row may stand in more than one
+-- holder's team (sh01 HOUNDOUR / sh02 TRAPINCH: DACE at I1's camp AND ROAD's Wash Depot on R2). Whichever battle is fought
+-- first decides: SNAGGED there, it is in Wes's hands; KNOCKED OUT there (a won battle, "shadow.ko_<key>"), it is owed to the
+-- 3.7 re-issue - so every OTHER ordinary holder leaves it out of his team from then on (it used to stay a Shadow in the
+-- second place, and a snagged one came back as a plain POKeMON). A 3.7 re-issue holder's own owed rows are put in after
+-- this; a team never goes empty (the last one stays, as a plain POKeMON). Returns the count left out.
+function M.dropShared(spec, store)
+  if not (spec and spec.kind == "trainer" and type(spec.mons) == "table" and store and store.flag) or spec.sharedDone then return 0 end
+  spec.sharedDone = true
+  local keep, out = {}, 0
+  for _, m in ipairs(spec.mons) do
+    local k = m.shadow and not m.reissued and tostring(m.shadow)
+    local e
+    if k then local okR, ro = pcall(M.roster); for _, r in ipairs(okR and ro and ro.list or {}) do if r.id == k then e = r end end end
+    local gone = k and not (e and e.legend) and (store:flag("shadow.snag_" .. k) or store:flag("shadow.ko_" .. k) or store:flag("shadow.gone_" .. k))
+    if gone then out = out + 1 else keep[#keep + 1] = m end
+  end
+  if out == 0 then return 0 end
+  if #keep == 0 then local last = spec.mons[#spec.mons]; keep[1] = { species = last.species, level = last.level, moves = last.moves } end
+  spec.mons = keep
+  spec.sharedOut = out
+  log(("shared rows: %s leaves out %d (snagged / knocked out elsewhere)"):format(tostring(spec.ref), out))
+  return out
+end
+
+-- a trainer spec with `reissue`: the owed Shadows put in front of its own POKeMON (at most six in all); returns the count
+function M.reissueExpand(spec, store, roster)
+  pcall(M.dropShared, spec, store) -- legends r9: one Shadow, one POKeMON (rows shared by two holders)
+  if not (spec and spec.kind == "trainer" and type(spec.reissue) == "table") or spec.reissued then return 0 end
+  local r = spec.reissue
+  local owed = M.owed(store, r.chapter, roster)
+  pcall(function() owed = require("src.colosseum.plus.postgame.Recovery").extend(owed, store, r, roster or M.roster()) end) -- postgame1: E2's recovery cells also field the GONE rows (plus/postgame/Recovery)
+  local add = {}
+  for i = 1, math.min(r.slots or 1, #owed) do
+    local e = owed[i]
+    add[#add + 1] = { species = e.species, level = math.min(100, (e.level or 30) + (r.levels or 5)), shadow = e.id, reissued = e.id }
+  end
+  spec.reissued = {}
+  for _, m in ipairs(add) do spec.reissued[#spec.reissued + 1] = m.reissued end
+  if #add == 0 then return 0 end
+  local mons = {}
+  for _, m in ipairs(add) do mons[#mons + 1] = m end
+  for _, m in ipairs(spec.mons or {}) do if #mons < 6 then mons[#mons + 1] = m end end
+  spec.mons = mons
+  log(("re-issue: %s fields %s"):format(tostring(spec.ref), table.concat(spec.reissued, ",")))
+  return #add
+end
+
+-- after a battle (PlusBattle.finish): knocked out / re-issue spent
+function M.afterReissue(store, spec, result)
+  if not (store and store.setFlag and spec and spec.kind == "trainer" and result == "won") then return 0 end
+  local n = 0
+  for _, m in ipairs(spec.mons or {}) do
+    if m.shadow and not store:flag("shadow.snag_" .. tostring(m.shadow)) then
+      store:setFlag(m.reissued and ("shadow.gone_" .. m.shadow) or ("shadow.ko_" .. m.shadow), true)
+      n = n + 1
+    end
+    if m.reissued then store:setFlag("shadow.reissued_" .. m.reissued, true) end
+  end
+  if n > 0 then store.dirty = true; log(("%s: %d + Shadow(s) knocked out"):format(tostring(spec.ref), n)) end
   return n
 end
 

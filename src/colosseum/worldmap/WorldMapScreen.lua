@@ -105,6 +105,7 @@ function S.open(E, here)
     self.prevSong = Mu.currentId
     Mu.request(WM.MUSIC, 0, 127, f.cache)
   end)
+  pcall(function() require("src.colosseum.field.FlagArea62").worldMap(f) end) -- story62: the world map is a floor of its own: the temporary flags' floor start (field/FlagArea62)
   S.stats.opened = S.stats.opened + 1
   return self
 end
@@ -216,6 +217,7 @@ function S:finish()
   if r.journey and r.floor then E:say({ "This place is not in the cache." }) end
   if not r.cancel then S.stats.sameFloor = S.stats.sameFloor + 1 end
   E._wmapLast = { floor = r.floor, journey = false, cancel = r.cancel }
+  pcall(function() require("src.colosseum.models.DoorArea15").worldMapBack(self.f) end) -- dolphin1: the disc reloads the town's floor here (doors shut, area flags)
   -- back to the floor Wes came from: the field fades back in (the port does not reload it)
   E.phase, E.fade = "in", 1
   E.armed = false

@@ -35,10 +35,12 @@ function S14.install(scripts, t)
   local prev = t[S14.MUSIC]
   h(S14.MUSIC, function(vm, th, a)
     S14.counts.music = S14.counts.music + 1
-    S14.lastMusic = num(a[2])
-    if S14.lastMusic then pcall(Audio.song, S14.lastMusic, f and f.cache) end
+    local id62 = num(a[2]) -- story62: an effect row asked for by 104 (FOLLY's 0x44A, the Realgam domes' 0x44) is not the room's music: lastMusic keeps the song (Colo48.after's restore, 104 again)
+    local okR, isFx = pcall(function() local d = require("src.colosseum.ColosseumMusic").index(); local r = d and d.rows and d.rows[id62]; return r and r.fx and true or false end)
+    if not (okR and isFx) then S14.lastMusic = id62 end
+    if id62 then pcall(Audio.song, id62, f and f.cache) end
     -- round 15: played (id, fade-in ms, volume)
-    if S14.lastMusic then pcall(require("src.colosseum.ColosseumMusic").request, S14.lastMusic, num(a[3]), num(a[4]), f and f.cache) end
+    if id62 then pcall(require("src.colosseum.ColosseumMusic").request, id62, num(a[3]), num(a[4]), f and f.cache) end
     if prev then return prev(vm, th, a) end
     return 0
   end)

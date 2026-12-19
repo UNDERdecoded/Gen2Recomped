@@ -147,6 +147,7 @@ end
 -- the keyboard said DONE: the name (empty = the old one), sound 0x440, the question
 function E:keysDone()
   local name = self.keys:result()
+  self.keys.phase = "ask" -- the next key's preview is drawn only while typing
   self.sound(M.SND.PICK)
   local me = self
   self:ask(name, function()

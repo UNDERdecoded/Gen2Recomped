@@ -27,6 +27,10 @@ TT.UV_UNITS = 128 -- one tile covers 128 u (2 texels per unit, 15.9.2 near-road 
 -- repeat is not read as a grid; UVs are in ROAD units (the road's grain runs along it on a turned segment)
 TT.UV_UNITS_K = { [1] = 128, [2] = 352, [3] = 128, [4] = 192 }
 TT.UV_UNITS_K[2] = 480 -- road7: the crust's plates larger again (its cracks are patchy now: no grid read)
+-- polish5: kind 5 SNOW (the Northreach, COLOSSEUM_PLUS.md 15.23): a segment maps its sand / hardpan kinds to it
+-- (terrain.texk, road/Terrain) - wind-smoothed snow with soft sastrugi, fine grain and a sparkle, no cracks
+TT.NAMES[5] = "plusroadtex_snow"
+TT.UV_UNITS_K[5] = 224
 TT.stats = { builds = 0, ms = 0 }
 
 local floor, sin, sqrt, abs, pi = math.floor, math.sin, math.sqrt, math.abs, math.pi
@@ -116,6 +120,14 @@ function TT.texel(k, u, v)
     local s = hash(floor(u * 256) % 256, floor(v * 256) % 256, 51)
     local l = 0.84 + 0.07 * (P(u, v, 24, 52) - 0.5) + 0.05 * (P(u, v, 3, 54) - 0.5) + (s > 0.95 and 0.08 or (s < 0.05 and -0.1 or 0))
     return l, 0.99, 0.99, 1.0
+  elseif k == 5 then -- polish5: SNOW - broad soft undulation, wind sastrugi (bent, patchy), fine grain, a sparkle; cool white
+    local warp = P(u, v, 3, 71) * 2.0 + P(u, v, 7, 72) * 0.5
+    local sas = sin(2 * pi * (v * 7 + u * 1.6 + warp))
+    local patch = sstep01(0.35, 0.8, P(u, v, 3, 73))
+    local l = 0.9 + 0.05 * (P(u, v, 2, 74) - 0.5) + 0.017 * sas * patch + 0.02 * (P(u, v, 20, 75) - 0.5) + 0.012 * (P(u, v, 48, 76) - 0.5)
+    local s1 = hash(floor(u * 256) % 256, floor(v * 256) % 256, 77)
+    if s1 > 0.992 then l = l + 0.07 elseif s1 < 0.004 then l = l - 0.03 end
+    return l, 0.98, 0.99, 1.0
   else -- rock: strata bands, speckle, cracks
     local band = sin(2 * pi * (v * 5 + P(u, v, 3, 61) * 1.4))
     local l = 0.85 + 0.06 * band + 0.06 * (P(u, v, 16, 62) - 0.5) + 0.04 * (hash(floor(u * 256) % 256, floor(v * 256) % 256, 63) - 0.5)
@@ -192,7 +204,7 @@ require("love.filesystem")
 pcall(require, "love.timer")
 local ok, err = pcall(function()
   local TT = require("src.colosseum.plus.road.TerrainTex")
-  for k = 1, 4 do out:push({ k = k, data = TT.imageData(k) }) end
+  for k = 1, 5 do out:push({ k = k, data = TT.imageData(k) }) end -- polish5: + kind 5 snow
   local okB, BF = pcall(require, "src.colosseum.plus.road.RoadBiomeFx")
   if okB and BF.decalData then out:push({ k = "decal", data = BF.decalData() }) end
   if okB and BF.noiseData then out:push({ k = "noise", data = BF.noiseData() }) end

@@ -3,6 +3,8 @@
 return {
   kind = "text", lang = "en", ns = "lq02k",
   lines = {
+    -- legends r10: before chapter I6 is done (the relay station first)
+    teo_i6 = { "Hey - the mesa trail's locked, and I'm not handing out keys to the first face up the road.", "There's a relay station back down the road that's been pumping Cipher's static over the whole desert. Shut that up first and we'll talk." },
     title = "The Lineworkers' Key",
     where = "R3 THE DUST ROAD (the WATCHTOWER MESA trail mouth)",
     offer_hint = "Opens with THE STORM MAST: once the trouble in the Under is settled and Wes holds three circuit badges. A young lineworker waits at the mesa trail's fence.",

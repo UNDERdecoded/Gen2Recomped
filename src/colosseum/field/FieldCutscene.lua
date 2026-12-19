@@ -62,7 +62,9 @@ C.__index = C
 
 C.GLOBAL, C.PLAYER_ID, C.PARTNER_ID = 0, 100, 101
 C.PARTNER_ROW = 2           -- the character table's row for the partner
+C.N31_FOLLOW = true        -- story60: the follower steps on the room loop's native 31 (0x8012EBD4)
 C.PARTNER_FROM = 996        -- debug default: the partner is shown from this story milestone
+C.HIDDEN_WALK66 = true     -- story66: scripted walks of a hidden partner still run (see C:update)
 C.TURN_DEG = 540            -- scripted turns, degrees a second
 C.WAIT_CAP = 60 * 20        -- a blocked wait gives up after 20 s (logged)
 C.LONG_WAIT = 240           -- waits longer than this are logged
@@ -387,6 +389,8 @@ function C:natives(t)
     if who then
       who.path = nil
       who.move = { x = num(a[5]), y = num(a[6]), z = num(a[7]) }
+      if C.KEEP_FACING63 and num(a[4]) == 0 then who.move.keepFacing63 = true end -- story63: mode 0 clears the turn flag +0x22 (0x8018AE94): the body keeps its facing
+      if C.heading64 then C.heading64.start(who) end -- story64: the walk's yaw +0x40 is set once (0x8018AE84, field/Heading64)
     end
     return 0
   end)
@@ -446,8 +450,10 @@ function C:natives(t)
     return 0
   end)
   h(N.FOLLOW, function(_, _, a) selfRef.follow = num(a[3]) ~= 0; return 0 end)
+  h(31, function() selfRef.n31 = (selfRef.n31 or 0) + 1; selfRef.n31Clock = selfRef.clock60 or 0; return 0 end) -- story60: the room loop's per-frame poll runs the player's pad (0x8012E7B8) and the follower (0x8012DE94): 0x8012EBD4
   h(N.EMOTE, function(_, _, a)
     local who = selfRef:who(a[2], a[3])
+    if who and select(2, pcall(require("src.colosseum.field.Spot60").add, selfRef, who)) == true then return 0 end -- story60: the game's 3D surprise model (field/Spot60)
     if who then selfRef.emotes[#selfRef.emotes + 1] = { a = who, t = 1.2 } end
     return 0
   end)
@@ -531,7 +537,8 @@ function C:moveActor(a, dt)
   local code44 = C.speed44 and C.speed44(a, k) -- round 44: speed + clip from the game's code (field/Path44)
   if code44 then role = code44.role end
   if a.role ~= "script" or not a.oneShot then
-    if a.role ~= role then a.role = nil; a:setRole(role) end
+    local shown = C.stallRole63 and C.stallRole63(a, role) or role -- story63: a held walker shows the idle clip (field/Stall63)
+    if a.role ~= shown then a.role = nil; a:setRole(shown) end
   end
   local speed = (a.clipIx and Actor.clipSpeed(a.m, a.clipIx) or Actor.DEFAULT_SPEED[role] or 30)
   if role == "walk" then speed = speed * k end
@@ -539,9 +546,11 @@ function C:moveActor(a, dt)
   local dx, dz = tgt.x - a.x, tgt.z - a.z
   local d = math.sqrt(dx * dx + dz * dz)
   local stepLen = speed * dt
+  local h64x, h64z, h64w -- story64: a native-61 walk steps along its start yaw (field/Heading64)
+  if C.heading64 and a.move then h64x, h64z, h64w = C.heading64.dir(a) end
   if d > 1e-3 then
-    local want = math.deg(math.atan2(dx, dz))
-    if not a.turnTo then
+    local want = h64w or math.deg(math.atan2(dx, dz)) -- story64: + the walk's yaw
+    if not a.turnTo and not (a.move and a.move.keepFacing63) then -- story63: + a native-61 mode-0 walk does not turn
       local dd = angDiff(a.facing, want)
       local turn = C.TURN_DEG * dt
       a.facing = (math.abs(dd) <= turn) and want or (a.facing + (dd > 0 and turn or -turn))
@@ -557,7 +566,9 @@ function C:moveActor(a, dt)
     end
     if not a.move and not a.path then a.role = nil; a:setRole("idle") end
   else
+    local ox63, oy63, oz63 = a.x, a.y, a.z -- story63: the position before the step (field/Stall63)
     local nx, nz = a.x + dx / d * stepLen, a.z + dz / d * stepLen
+    if h64x then nx, nz = a.x + h64x * stepLen, a.z + h64z * stepLen end -- story64: along +0x40 (0x80188214)
     -- round 8: the room's walls stop a scripted walk (as the player's) unless
     -- native 151 turned them off for this character; a walk a wall holds
     -- for STALL seconds is placed at its target (logged)
@@ -566,7 +577,7 @@ function C:moveActor(a, dt)
     if coll and not a.noWalls and not a.noWalls53 and C.WALK_WALLS then -- r53: + bit 0x100 clear = no walls
       local px, pz = coll:pushWalls(nx, a.y, nz, a.radius or 4, a.height or 17)
       local ex, ez = tgt.x - px, tgt.z - pz
-      if math.sqrt(ex * ex + ez * ez) > d - stepLen * 0.25 then
+      if not (C.stall63 and a.move) and math.sqrt(ex * ex + ez * ez) > d - stepLen * 0.25 then -- story63: a native-61 walk (a.move) takes the game's rule instead (paths: no counter in 0x8018524C)
         a.stallT = (a.stallT or 0) + dt
         if a.stallT > C.STALL then
           px, pz = tgt.x, tgt.z
@@ -579,9 +590,17 @@ function C:moveActor(a, dt)
     end
     a.x, a.z = nx, nz
     if not a.noFloor53 then a.y = self:floorY(a.x, a.y, a.z) end -- r53: bit 0x200 clear = no floor step
+    if h64x and C.heading64.after(self, a, tgt, d) then -- story64: farther than before the step -> on the target, the walk ends (0x80185B2C)
+      a.move = nil
+      if not a.path then a.role = nil; a:setRole("idle") end
+    elseif C.stall63 and a.move and C.stall63(self, a, ox63, oy63, oz63, tgt, dt) then -- story63: held > 60 frames -> placed at the target, the walk ends (0x801858C4)
+      if a.move then a.move = nil elseif a.path then a.pathIx = a.pathIx + 1; if a.pathIx > #a.path then a.path = nil end end
+      if not a.move and not a.path then a.role = nil; a:setRole("idle") end
+    end
   end
 end
 C.WALK_WALLS = true -- round 8
+C.KEEP_FACING63 = true -- story63: native 61's mode argument (0 = walk without turning, 0x8018AACC)
 C.STALL = 1.0
 
 -- the partner trails the player
@@ -610,8 +629,22 @@ function C:followPartner(pa, dt)
   end
 end
 
+-- story60 (user bugs: Wes walks during scenes / between a scene's actors): the player's pad moves Wes only from
+-- native 31 (0x8012EBD4 -> 0x8012E7B8 -> 0x8012E388), which the room loop calls once a frame; a scene the loop
+-- runs (inline or by waiting on it) holds the loop, so the pad does nothing until the loop polls again - with or
+-- without the scene lock 32. The port lets the pad move Wes only while the loop polled within the last frames.
+C.PAD_GATE = true
+C.PAD_SLACK = 3 / 60
+function C:padOpen()
+  if not C.PAD_GATE then return true end
+  local th = self.mainTh
+  if not th or th.state == "done" or self.n31Clock == nil then return true end -- a room with no loop / before its first poll
+  return (self.clock60 or 0) - self.n31Clock <= C.PAD_SLACK + 1e-6
+end
+
 function C:update(dt)
   local f = self.f
+  self.clock60 = (self.clock60 or 0) + (dt or 0) -- story60
   -- camera tweens
   if self.evcam then require("src.colosseum.field.FieldEventCam").update(self, dt) end -- round 8: an event camera
   local c = self.cam
@@ -636,6 +669,8 @@ function C:update(dt)
   if pa and self:partnerShown() then
     list[#list + 1] = pa
     pa:update(dt)
+  elseif pa and C.HIDDEN_WALK66 and (pa.move or pa.path or pa.turnTo) then -- story66: native 50 (0x8018C1E8) only writes +0x21 and the model's draw flag (0x8018FB60 -> 0x800E4014): a hidden Rui still walks (M2_out fn 24: N50 by fn 30, then N61 / N62 on 101 held the scene)
+    list[#list + 1] = pa
   end
   for _, a in ipairs(list) do
     if a.move or a.path or a.turnTo then self:moveActor(a, dt) end
@@ -646,12 +681,22 @@ function C:update(dt)
       else a.frame = math.min(len - 1, a.oneShotT) end
     end
   end
-  if pa and self:partnerShown() and self.follow and not (pa.move or pa.path or pa.turnTo or pa.role == "script") then
+  -- story60 (user bug: Rui stood after the sack / after a scene until a room change): in the game the follower moves
+  -- when the room loop runs native 31 (0x8012EBD4 -> 0x8012DE94) - not while a scene holds that loop - and its
+  -- mover sets her walk / run clip over a scene's last clip; the port waited for the clip role to be cleared
+  local n31 = C.N31_FOLLOW and self.n31 ~= nil and self.n31 ~= self._n31seen
+  do local DH = package.loaded["src.colosseum.field.DoorHold66"]; if n31 and DH and DH.holding(f.events) then n31 = false end end -- story66: native 31 is held inside a door's native 96
+  self._n31seen = self.n31
+  if n31 and pa and self:partnerShown() and self.follow and not (pa.move or pa.path or pa.turnTo) and not (pa.oneShot and not pa.oneShotDone) then
+    if pa.role == "script" then pa.oneShot = nil; pa:setRole("idle") end
+    self:followPartner(pa, dt)
+  elseif not C.N31_FOLLOW and pa and self:partnerShown() and self.follow and not (pa.move or pa.path or pa.turnTo or pa.role == "script") then
     self:followPartner(pa, dt)
   end
   -- emotes
   local keep = {}
   for _, e in ipairs(self.emotes) do e.t = e.t - dt; if e.t > 0 then keep[#keep + 1] = e end end
+  if self.spot60 then pcall(require("src.colosseum.field.Spot60").update, self, dt) end -- story60
   self.emotes = keep
 end
 

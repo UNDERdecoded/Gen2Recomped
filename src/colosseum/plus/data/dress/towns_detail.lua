@@ -11,10 +11,10 @@ return {
       props = {
         { id = "dt_canal_pl1", piece = "phenac.planter_round", x = -30, y = 0, z = -92, f = 0 },
         { id = "dt_canal_pl2", piece = "phenac.planter_round", x = 30, y = 0, z = -92, f = 0 },
-        { id = "dt_canal_pl3", piece = "phenac.planter_round", x = -150, y = 0, z = 150, f = 0 },
-        { id = "dt_canal_pl4", piece = "phenac.planter_round", x = 150, y = 0, z = 150, f = 0 },
-        { id = "dt_canal_palm1", piece = "phenac.palm_planter", x = -150, y = 0, z = -40, f = 0, scale = 0.8 },
-        { id = "dt_canal_palm2", piece = "phenac.palm_planter", x = 150, y = 0, z = -60, f = 0, scale = 0.8 },
+        { id = "dt_canal_pl3", piece = "phenac.palm_planter", x = -150, y = 0, z = 150, f = 0, scale = 0.8 }, -- polish6: a palm in it (user: "the EAST room is MISSING the PALM TREES"; Phenac's planters carry palms)
+        { id = "dt_canal_pl4", piece = "phenac.palm_planter", x = 150, y = 0, z = 150, f = 0, scale = 0.8 }, -- polish6: a palm in it (user: "the EAST room is MISSING the PALM TREES"; Phenac's planters carry palms)
+        { id = "dt_canal_palm1", piece = "phenac.palm_planter", x = -110, y = 0, z = 90, f = 0, scale = 0.8 }, -- polish6: was (-150, -40), hidden behind the tower
+        { id = "dt_canal_palm2", piece = "phenac.palm_planter", x = 110, y = 0, z = 90, f = 0, scale = 0.8 }, -- polish6: was (150, -60), hidden behind the villa
         { id = "dt_canal_lamp1", piece = "lights.glass_lamp", x = -34, y = 0, z = -10, f = 0 },
         { id = "dt_canal_lamp2", piece = "lights.glass_lamp", x = 34, y = 0, z = -10, f = 0 },
         { id = "dt_canal_lamp3", piece = "lights.glass_lamp", x = -70, y = 0, z = -80, f = 0 },
@@ -25,8 +25,8 @@ return {
         { id = "dt_canal_wall2", piece = "phenac.wall_block", x = 80, y = 0, z = 140, f = 0 },
         { id = "dt_canal_vase1", piece = "interiors.vase_red", x = -74, y = 0, z = -96, f = 0, coll = "none" },
         { id = "dt_canal_vase2", piece = "interiors.vase_green", x = 134, y = 0, z = -96, f = 0, coll = "none" },
-        { id = "dt_canal_pl5", piece = "phenac.planter_round", x = -40, y = 0, z = 130, f = 0 },
-        { id = "dt_canal_pl6", piece = "phenac.planter_round", x = 40, y = 0, z = 130, f = 0 },
+        { id = "dt_canal_pl5", piece = "phenac.palm_planter", x = -40, y = 0, z = 130, f = 0, scale = 0.8 }, -- polish6: a palm in it (user: "the EAST room is MISSING the PALM TREES"; Phenac's planters carry palms)
+        { id = "dt_canal_pl6", piece = "phenac.palm_planter", x = 40, y = 0, z = 130, f = 0, scale = 0.8 }, -- polish6: a palm in it (user: "the EAST room is MISSING the PALM TREES"; Phenac's planters carry palms)
         { id = "dt_canal_lamp5", piece = "lights.glass_lamp", x = -40, y = 0, z = 76, f = 0 },
         { id = "dt_canal_lamp6", piece = "lights.glass_lamp", x = 40, y = 0, z = 76, f = 0 },
       },

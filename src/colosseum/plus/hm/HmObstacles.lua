@@ -114,6 +114,7 @@ local function makeActor(st, o)
   if o.kind == "sign" then arg = o.def.color end
   if o.kind == "ice" then arg = require("src.colosseum.plus.hm.HmGym11").actorArg(o) end -- round 11
   do local a14 = require("src.colosseum.plus.puzzle.Puzzle14").actorArg(o); if a14 then arg = a14 end end -- plus14
+  if o.def.model == false then return end -- polish7: drawn by the room itself (a fountain piece's own pool): no flat disc on top
   local m = Models.model(f, modelKind(o), arg)
   if o.kind == "sign" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1, st.session and st.session.watcher and st.session.watcher.content); if pm and pm.mesh then m = pm end end) end -- polish1: a sign may wear a disc signpost / board piece (the plain box board stays the fallback) -- polish2: + content passed (an ORIGINAL library model needs the models data)
   if o.kind == "boulder" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1); if pm and pm.mesh then m = pm end end) end -- legends: a STRENGTH boulder may wear a disc rock piece (lq01 trail)

@@ -18,5 +18,15 @@ return {
       coll = { "box", w = 60, d = 28 }, box = { -111, -14, -26, -50, 26, 6 } }, -- (the lead car: body, bogies, the front coupler)
     { id = "track_ties", title = "Track sleepers (8 ties, 160 u)", tags = { "rail", "track", "sleeper", "tie", "under" }, room = "M4_subway_B3",
       coll = "none", mats = { 28 }, box = { -105, -17.5, -21, 49, -15.5, 1 } },
+    -- legends r10: ORIGINAL models (data/models/library_l10.lua, tools/colosseum_plus/assets/make_library_models_l10.py).
+    -- The cliff segments are 100 u wide, ~56 u tall, their crest running 26 u back (+z of the piece = away from the camera
+    -- at f 0): set one along a room's box wall, face out, and the wall reads as a cliff; the buttresses break its line.
+    { id = "crag_wall", model = "plus:lib_crag_wall", title = "Mountain cliff segment (granite)", tags = { "cliff", "rock", "mountain", "wall", "edge" }, coll = "none" },
+    { id = "crag_spur", model = "plus:lib_crag_spur", title = "Mountain buttress (granite)", tags = { "cliff", "rock", "mountain", "spur" }, coll = { "cyl", r = 16 } },
+    { id = "mesa_wall", model = "plus:lib_mesa_wall", title = "Sandstone cliff segment", tags = { "cliff", "rock", "desert", "sandstone", "wall", "edge" }, coll = "none" },
+    { id = "mesa_spur", model = "plus:lib_mesa_spur", title = "Sandstone buttress", tags = { "cliff", "rock", "desert", "sandstone", "spur" }, coll = { "cyl", r = 16 } },
+    { id = "trail_box", model = "plus:lib_trail_box", title = "Rangers' trail box", tags = { "box", "chest", "ranger", "rest" }, coll = { "box", w = 17, d = 10 } },
+    { id = "relay_dish", model = "plus:lib_relay_dish", title = "Relay dish on a lattice stand", tags = { "dish", "antenna", "relay", "signal", "mast" }, coll = { "box", w = 12, d = 12 } },
+    { id = "relay_rack", model = "plus:lib_relay_rack", title = "Signals equipment rack", tags = { "rack", "radio", "signal", "machine", "screen" }, coll = { "box", w = 15, d = 9 } },
   },
 }

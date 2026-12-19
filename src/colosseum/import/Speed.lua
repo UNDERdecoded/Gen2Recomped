@@ -54,7 +54,7 @@ end
 
 local function mobile()
   local ok, os_ = pcall(function() return love.system.getOS() end)
-  return ok and (os_ == "Android" or os_ == "iOS")
+  return ok and (os_ == "Android" or os_ == "iOS" or os_ == "NX") -- tex r7: the Switch's homebrew heap is a phone's or less
 end
 
 -- ---- the memo ----------------------------------------------------------------

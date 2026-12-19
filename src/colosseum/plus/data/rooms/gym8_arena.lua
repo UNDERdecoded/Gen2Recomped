@@ -23,6 +23,7 @@ return {
   entries = { { 0, 0, 236, 180 } },
   fog = { radius = 34, density = 0.96 },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -150, z0 = -260, x1 = 150, z1 = 250,
     wallH = 140, -- plus14
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

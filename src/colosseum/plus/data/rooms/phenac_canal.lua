@@ -16,6 +16,7 @@ return {
   entries = { { 0, 0, 168, 180 } },
   ground = {
     kind = "canyon", x0 = -170, z0 = -185, x1 = 170, z1 = 262, wallH = 56, -- polish1: z1 200 -> 262 (the camera stood inside the south wall at the way in)
+    southH = 1, -- polish7 (user 2026-12-18: a giant flat wall filled the lower third zoomed out): the camera-side wall is a low parapet
     dress = {
       floor = { room = "M1_out", mat = 1, px = { 193, 256, 253, 160 }, tile = 48 },
       wall = { room = "M1_out", mat = 1, px = { 0, 384, 192, 200 }, tile = 48 },
@@ -50,22 +51,53 @@ return {
       -- banks, fed from the north basin, two stone bridges where the walks cross to the doors (low parapets), bollard posts
       -- at the bridge ends; the water is the canal obstacle below (the disc's pool water, by reference; it blocks Wes)
       hall = {
-        surfaces = { stone = { room = "M1_out", mat = 1, px = { 193, 416, 253, 144 }, tile = 24 }, cap = { room = "M1_out", mat = 1, px = { 193, 0, 333, 33 }, tile = 40 } },
+        surfaces = { stone = { room = "M1_out", mat = 1, px = { 193, 416, 253, 144 }, tile = 24 }, cap = { room = "M1_out", mat = 1, px = { 193, 0, 333, 33 }, tile = 40 },
+          rim = { room = "M1_out", mat = 1, px = { 196, 432, 250, 124 }, tile = 26 }, bed = { room = "M1_out", mat = 1, px = { 193, 256, 253, 160 }, tile = 40 } }, -- polish7
+        -- polish7 (user 2026-12-18: "the POOL of water to the NORTH is GLITCHY" - its flat water disc lay at the paving's height,
+        -- half hidden by the canal curbs and flickering against the cobbles): THE NORTH BASIN is a real basin now, centred on
+        -- the canal (it feeds both arms): a sandstone curb ring with the glyph-band coping, a pale stone bed, and the disc's
+        -- own animated pool water (basin_n, y 1.2: the water at 2.0) sunk 2.6 u below the coping; the canal curbs run into it
+        floor = {
+          medallions = {
+            { x = 0, z = -58, r = 22, s = "bed", y = 1.64, tint = { 128, 178, 204 } },
+            { x = 0, z = -58, r = 22, disc = false, y = 0, ring = { w = 4, h = 4.0, s = "rim", inner = true, y0 = -0.3, tint = { 232, 222, 204 } } },
+            { x = 0, z = -58, r = 21.6, disc = false, y = 4.0, ring = { w = 4.9, h = 0.6, s = "cap", inner = true, y0 = 3.84 } },
+            -- polish7: the FOUNTAIN's raised surround - the piece's pool water runs on under the disc plaza's cobbles (sunk
+            -- there); here it lay over the low paving as a glittering ring past the pool: a cobbled surround at the disc's
+            -- plaza height with a sandstone kerb covers it, the pool sunk inside as in Phenac's own plaza
+            { x = 0, z = 30, r = 22.5, disc = false, y = 0.16, ring = { w = 9, h = 1.9, s = "cobble", inner = true, y0 = 0.3, tint = { 236, 228, 216 } } },
+            { x = 0, z = 30, r = 31.3, disc = false, y = 0.16, ring = { w = 1.8, h = 2.3, s = "rim", y0 = 0.2, tint = { 236, 226, 208 } } },
+          },
+        },
+        -- polish7: the desert sand below the south parapet (no void past the low wall), fading into the haze
+        apron = { depth = 420, s = "sand", y = -16, tint = { 222, 198, 158 }, hold = 0.55 },
         boxes = {
           -- the banks' curbs (west and east of the basin), broken at the bridges
-          { -170, 0, -71, -115, 3.2, -66, "stone" }, { -95, 0, -71, -27, 3.2, -66, "stone" }, { 27, 0, -71, 95, 3.2, -66, "stone" }, { 115, 0, -71, 170, 3.2, -66, "stone" },
-          { -170, 0, -54, -115, 3.2, -49, "stone" }, { -95, 0, -54, -27, 3.2, -49, "stone" }, { 27, 0, -54, 95, 3.2, -49, "stone" }, { 115, 0, -54, 170, 3.2, -49, "stone" },
+          { -170, 0, -71, -115, 3.2, -66, "stone" }, { -95, 0, -71, -22.5, 3.2, -66, "stone" }, { 22.5, 0, -71, 95, 3.2, -66, "stone" }, { 115, 0, -71, 170, 3.2, -66, "stone" },
+          { -170, 0, -54, -115, 3.2, -49, "stone" }, { -95, 0, -54, -22.5, 3.2, -49, "stone" }, { 22.5, 0, -54, 95, 3.2, -49, "stone" }, { 115, 0, -54, 170, 3.2, -49, "stone" },
           -- coping strips on the curbs (the blue glyph band)
-          { -170, 3.2, -70.4, -115, 3.8, -66.6, "cap" }, { -95, 3.2, -70.4, -27, 3.8, -66.6, "cap" }, { 27, 3.2, -70.4, 95, 3.8, -66.6, "cap" }, { 115, 3.2, -70.4, 170, 3.8, -66.6, "cap" },
-          { -170, 3.2, -53.4, -115, 3.8, -49.6, "cap" }, { -95, 3.2, -53.4, -27, 3.8, -49.6, "cap" }, { 27, 3.2, -53.4, 95, 3.8, -49.6, "cap" }, { 115, 3.2, -53.4, 170, 3.8, -49.6, "cap" },
+          { -170, 3.2, -70.4, -115, 3.8, -66.6, "cap" }, { -95, 3.2, -70.4, -22.5, 3.8, -66.6, "cap" }, { 22.5, 3.2, -70.4, 95, 3.8, -66.6, "cap" }, { 115, 3.2, -70.4, 170, 3.8, -66.6, "cap" },
+          { -170, 3.2, -53.4, -115, 3.8, -49.6, "cap" }, { -95, 3.2, -53.4, -22.5, 3.8, -49.6, "cap" }, { 22.5, 3.2, -53.4, 95, 3.8, -49.6, "cap" }, { 115, 3.2, -53.4, 170, 3.8, -49.6, "cap" },
           -- the bridges: a stone deck over the water, low parapets along both sides
           { -115, 0.9, -72, -95, 1.4, -48, "stone" }, { 95, 0.9, -72, 115, 1.4, -48, "stone" },
           { -116.5, 0.9, -72, -114, 4.6, -48, "stone" }, { -96, 0.9, -72, -93.5, 4.6, -48, "stone" },
           { 93.5, 0.9, -72, 96, 4.6, -48, "stone" }, { 114, 0.9, -72, 116.5, 4.6, -48, "stone" },
           -- the canal's bed seen through the water (darker stone)
-          { -170, -0.2, -66, -27, 0.1, -54, "stone", tint = { 120, 120, 128 } }, { 27, -0.2, -66, 170, 0.1, -54, "stone", tint = { 120, 120, 128 } },
+          { -170, -0.2, -66, -22.5, 0.1, -54, "bed", tint = { 112, 160, 186 } }, { 22.5, -0.2, -66, 170, 0.1, -54, "bed", tint = { 112, 160, 186 } }, -- polish7: to the basin's curb; the basin's pale tiled bed (one water look: was dark stone)
+          -- polish7: THE SOUTH PARAPET (the user's zoomed-out view: a 56 u slab of wall filled the lower third) - the wall is the
+          -- terrace's edge now (ground.southH 1) with a low sandstone parapet along its outer side, a coping, posts in the city's rhythm, and below it the terrace's
+          -- retaining face dropping to the desert sand (the apron below)
+          { -194, 0, 279, 194, 7, 286, "stone" },
+          { -194, 7, 278.4, 194, 8.2, 286.8, "rim", tint = { 236, 226, 208 } },
+          { -194, -16, 285.6, 194, 0.2, 287.2, "wall", tint = { 214, 204, 188 } },
+          { -194, -16, 287.2, 194, -13.6, 290, "stone", tint = { 200, 186, 160 } },
         },
         posts = {
+          -- polish7: the south parapet's posts (stone piers with the glyph-band cap), clear of the way in at x 0
+          { x = -168, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" }, { x = -120, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" },
+          { x = -72, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" }, { x = -24, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" },
+          { x = 24, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" }, { x = 72, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" },
+          { x = 120, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" }, { x = 168, z = 282.5, w = 6, h = 13, s = "stone", cap = "cap" },
           { x = -117, z = -74, w = 3, h = 7, s = "stone", cap = "cap" }, { x = -93, z = -74, w = 3, h = 7, s = "stone", cap = "cap" },
           { x = -117, z = -46, w = 3, h = 7, s = "stone", cap = "cap" }, { x = -93, z = -46, w = 3, h = 7, s = "stone", cap = "cap" },
           { x = 93, z = -74, w = 3, h = 7, s = "stone", cap = "cap" }, { x = 117, z = -74, w = 3, h = 7, s = "stone", cap = "cap" },
@@ -87,13 +119,13 @@ return {
   },
   obstacles = {
     -- the two canal basins (water blocks Wes unless he SURFS)
-    { id = "basin_n", kind = "water", x = 0, y = 0, z = -45, r = 28 },
-    { id = "basin_s", kind = "water", x = 0, y = 0, z = 30, r = 22 },
+    { id = "basin_n", kind = "water", x = 0, y = 1.2, z = -58, r = 22 }, -- polish7: was z -45 r 28 at y 0 (a flat disc half under the canal curbs); the basin's water now (ground.polish.hall.floor)
+    { id = "basin_s", kind = "water", x = 0, y = 0, z = 30, r = 24, model = false }, -- polish7: the fountain piece draws its own pool (the flat disc flickered over it)
     -- polish3: THE CANAL's water (the disc's pool water, by reference): blocks Wes everywhere but the two bridges
-    { id = "canal_w", kind = "tide", x = -98.5, y = 0, z = -60, x0 = -170, z0 = -66, x1 = -27, z1 = -54, levels = { 1.0 }, level = 1,
-      wade = { { -170, -71, -117, -49, above = 0 }, { -93, -71, -27, -49, above = 0 } } },
-    { id = "canal_e", kind = "tide", x = 98.5, y = 0, z = -60, x0 = 27, z0 = -66, x1 = 170, z1 = -54, levels = { 1.0 }, level = 1,
-      wade = { { 27, -71, 93, -49, above = 0 }, { 117, -71, 170, -49, above = 0 } } },
+    { id = "canal_w", kind = "tide", x = -96.25, y = 0, z = -60, x0 = -170, z0 = -66, x1 = -22.5, z1 = -54, levels = { 1.0 }, level = 1, -- polish7: inner ends 27 -> 22.5 (into the basin's curb)
+      wade = { { -170, -71, -117, -49, above = 0 }, { -93, -71, -22.5, -49, above = 0 } } },
+    { id = "canal_e", kind = "tide", x = 96.25, y = 0, z = -60, x0 = 22.5, z0 = -66, x1 = 170, z1 = -54, levels = { 1.0 }, level = 1,
+      wade = { { 22.5, -71, 93, -49, above = 0 }, { 117, -71, 170, -49, above = 0 } } },
     { id = "terrace_sign", kind = "sign", x = 30, y = 0, z = 165, f = 0, look = "towns2.canal_sign", piece = "original3.village_sign" }, -- polish1: the disc's signpost -- polish2: the board-on-posts village sign (lib_village_sign)
   },
   buildings = {
@@ -129,8 +161,8 @@ return {
     { id = "fountain", piece = "phenac.fountain", x = 0, y = 0, z = 30, f = 0, scale = 0.7, coll = "none" },
     { id = "palm_a", piece = "phenac.palm", x = -64, y = 0, z = 104, f = 0 },
     { id = "palm_b", piece = "phenac.palm", x = 66, y = 0, z = 108, f = 0, scale = 0.9 },
-    { id = "planter_a", piece = "phenac.planter_round", x = -58, y = 0, z = -40, f = 0, scale = 0.8 },
-    { id = "planter_b", piece = "phenac.planter_round", x = 58, y = 0, z = -40, f = 0, scale = 0.8 },
+    { id = "planter_a", piece = "phenac.palm_planter", x = -58, y = 0, z = -34, f = 0, scale = 0.8 }, -- polish6: palms in the basin planters (user: the canal terrace was missing its palms) -- polish7: z -40 -> -34 (a walk between it and the canal curb)
+    { id = "planter_b", piece = "phenac.palm_planter", x = 58, y = 0, z = -34, f = 0, scale = 0.8 }, -- polish6: palms in the basin planters (user: the canal terrace was missing its palms) -- polish7: z -40 -> -34 (a walk between it and the canal curb)
     { id = "wall_a", piece = "phenac.wall_block", x = -110, y = 0, z = 140, f = 0 },
     { id = "wall_b", piece = "phenac.wall_block", x = 110, y = 0, z = 140, f = 0 },
     { id = "lamp_a", piece = "lights.glass_lamp", x = -34, y = 0, z = 86, f = 0 },
@@ -138,6 +170,16 @@ return {
     { id = "stairs", piece = "phenac.stairs", x = 150, y = 0, z = -150, f = 0, scale = 0.6 },
     { id = "bench_a", piece = "original2.stone_bench", x = -40, y = 0, z = 50, f = 0 },
     { id = "bench_b", piece = "original2.stone_bench", x = 40, y = 0, z = 50, f = 0 },
+    -- polish7: the terrace's south walk dressed (the user's zoomed-out view: a bare strip before the parapet) - palms in
+    -- the city's planters, the glass lamps at the parapet, benches looking north over the plaza
+    { id = "p7_palm_w", piece = "phenac.palm_planter", x = -76, y = 0, z = 236, f = 0, scale = 0.8 },
+    { id = "p7_palm_e", piece = "phenac.palm_planter", x = 76, y = 0, z = 236, f = 0, scale = 0.8 },
+    { id = "p7_lamp_w", piece = "lights.glass_lamp", x = -52, y = 0, z = 268, f = 0 },
+    { id = "p7_lamp_e", piece = "lights.glass_lamp", x = 52, y = 0, z = 268, f = 0 },
+    { id = "p7_bench_w", piece = "original2.stone_bench", x = -38, y = 0, z = 252, f = 0 },
+    { id = "p7_palm_w2", piece = "phenac.palm_planter", x = -136, y = 0, z = 240, f = 0, scale = 0.8 },
+    { id = "p7_palm_e2", piece = "phenac.palm_planter", x = 136, y = 0, z = 240, f = 0, scale = 0.8 },
+    { id = "p7_bench_e", piece = "original2.stone_bench", x = 38, y = 0, z = 252, f = 0 },
   },
   npcs = {
     { id = "canal_keeper", char = 11, x = 40, y = 0, z = -46, f = 0, talk = "towns2.talk_canal_keeper", name = "towns2.canal_keeper_name" },

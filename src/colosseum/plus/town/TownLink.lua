@@ -43,6 +43,7 @@ function M.apply(c)
   else
     road.entries[#road.entries + 1] = { M.OUT.x, 0, M.OUT.z, M.OUT.f }
     entry = #road.entries
+    do local okE, LE = pcall(require, "src.colosseum.plus.legends.LegendEntries"); if okE then road.entries[#road.entries] = nil; entry = LE.add(road, M.ROAD, "plus12:" .. M.DOOR_ID, { M.OUT.x, 0, M.OUT.z, M.OUT.f }) end end -- legends r9: a fixed number per key (legends/LegendEntries)
     road.doors = road.doors or {}
     road.doors[#road.doors + 1] = { id = M.DOOR_ID, x = M.SPOT.x, y = 0, z = M.SPOT.z, r = 16, h = 4000,
       to = { room = M.TOWN, entry = 1 }, when = M.OPEN, _townEntry = entry, _plus12 = true }

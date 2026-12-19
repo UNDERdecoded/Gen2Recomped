@@ -21,6 +21,7 @@ return {
   entries = { { 0, 0, 176, 180 }, { -72, 0, -180, 0 } },
   ground = {
     kind = "cave", x0 = -140, z0 = -210, x1 = 140, z1 = 190,
+    camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 80,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     dress = { floor = ROCK, wall = ROCKWALL, trim = ROCKWALL, plate = PLATE },
@@ -53,6 +54,39 @@ return {
   -- legends r2: the COLD LOOK (legends/LegendLook): a glossy ice sheet with soft rims in place of the flat box, frost
   -- decals, drifts in the corners, icicles under the ice wall and the roof, crystal clusters, mist, glints, a cold grade
   look = {
+    decals = { -- l11gen: ground wear (legends/LegendLife)
+      { -30, -46, 9, 9, 313, kind = "pebbles", c = { 150, 170, 196 }, a = 0.30 },
+      { -18, -89, 15, 11, 355, kind = "pebbles", c = { 150, 170, 196 }, a = 0.35 },
+      { -53, 107, 10, 8, 71, kind = "pebbles", c = { 150, 170, 196 }, a = 0.29 },
+      { 85, 131, 14, 14, 135, kind = "pebbles", c = { 150, 170, 196 }, a = 0.37 },
+      { -37, -9, 12, 10, 131, kind = "pebbles", c = { 150, 170, 196 }, a = 0.40 },
+      { 76, -76, 8, 6, 337, kind = "blot", c = { 150, 170, 196 }, a = 0.34 },
+      { 70, 101, 13, 9, 38, kind = "blot", c = { 150, 170, 196 }, a = 0.38 },
+      { 105, 5, 9, 6, 0, kind = "blot", c = { 150, 170, 196 }, a = 0.40 },
+      { 108, -156, 9, 8, 313, kind = "pebbles", c = { 150, 170, 196 }, a = 0.32 },
+      { 61, 9, 16, 10, 38, kind = "blot", c = { 150, 170, 196 }, a = 0.31 },
+      { -48, 101, 10, 7, 135, kind = "pebbles", c = { 150, 170, 196 }, a = 0.39 },
+      { 49, -175, 8, 7, 356, kind = "pebbles", c = { 150, 170, 196 }, a = 0.28 },
+      { 115, 138, 16, 11, 229, kind = "pebbles", c = { 150, 170, 196 }, a = 0.42 },
+      { 7, 30, 11, 8, 332, kind = "pebbles", c = { 150, 170, 196 }, a = 0.42 },
+      { -103, 158, 14, 11, 239, kind = "blot", c = { 150, 170, 196 }, a = 0.31 },
+      { 41, 36, 13, 11, 278, kind = "pebbles", c = { 150, 170, 196 }, a = 0.28 },
+      { 118, -28, 12, 11, 236, kind = "pebbles", c = { 150, 170, 196 }, a = 0.29 },
+      { 55, -30, 12, 9, 9, kind = "blot", c = { 150, 170, 196 }, a = 0.31 },
+      { -89, 113, 7, 6, 27, kind = "blot", c = { 150, 170, 196 }, a = 0.29 },
+      { -87, -144, 10, 8, 53, kind = "pebbles", c = { 150, 170, 196 }, a = 0.40 },
+      { 25, -145, 10, 8, 325, kind = "blot", c = { 150, 170, 196 }, a = 0.38 },
+      { 56, 51, 10, 9, 185, kind = "pebbles", c = { 150, 170, 196 }, a = 0.29 },
+      { 89, 27, 13, 9, 154, kind = "blot", c = { 150, 170, 196 }, a = 0.35 },
+      { 71, -128, 8, 5, 289, kind = "blot", c = { 150, 170, 196 }, a = 0.34 },
+      { -37, 165, 14, 9, 172, kind = "blot", c = { 150, 170, 196 }, a = 0.38 },
+      { 83, -8, 11, 10, 160, kind = "pebbles", c = { 150, 170, 196 }, a = 0.40 },
+      { -103, 60, 8, 8, 283, kind = "pebbles", c = { 150, 170, 196 }, a = 0.39 },
+      { 112, -128, 16, 11, 26, kind = "pebbles", c = { 150, 170, 196 }, a = 0.29 },
+      { -86, -144, 18, 15, 201, kind = "blot", c = { 150, 170, 196 }, a = 0.37 },
+      { 45, -126, 10, 10, 348, kind = "pebbles", c = { 150, 170, 196 }, a = 0.41 },
+      { -25, 5, 8, 6, 81, kind = "pebbles", c = { 150, 170, 196 }, a = 0.36 } },
+    pools = { { -100, -186, 26, c = { 1.0, 0.8, 0.5 }, a = 0.30 }, { 0, 0, 34, c = { 0.50, 0.70, 1.00 }, a = 0.22 }, { -72, -170, 34, c = { 0.80, 0.80, 0.90 }, a = 0.22 } }, -- l11gen: lamp light on the ground
     rocks = { { 0, -30, 16.1, 19, snow = true }, { -59, -93, 10.6, 19, snow = true }, { 64, 40, 16.1, 19, snow = true }, { -38, 68, 13.3, 19, snow = true }, { -69, 0, 15.6, 19, snow = true }, { 26, -72, 18.1, 19, snow = true }, { -126, 128, 16, 34, lean = 0.2 }, { 128, 118, 14, 30, lean = -0.2 }, { -128, -194, 18, 40 }, { 130, -198, 17, 38 }, { -132, 40, 9, 16, snow = true }, { 132, 10, 8, 14, snow = true }, { -118, -132, 7, 9 }, { 110, -186, 6, 8 } }, -- the stoppers and the cavern's formations in its own rock
     hideIce = true,
     ice = { { -100, -100, 100, 100, r = 26, soft = 7 } },
@@ -85,6 +119,19 @@ return {
     { id = "lq01_grunt", char = 30, x = -20, y = 0, z = -150, f = 270, trainer = "lq01.grunt", sight = 50, name = "lq01.grunt_name" },
   },
   props = {
+    { id = "l11_1", piece = "desert.rock_shards", x = 59, y = 0, z = -171, f = 15, scale = 0.64 }, -- l11gen
+    { id = "l11_2", piece = "mt_battle.bush_c", x = 45, y = 0, z = -178, f = 342, scale = 0.80 }, -- l11gen
+    { id = "l11_3", piece = "desert.rock_cluster", x = 110, y = 0, z = -134, f = 147, scale = 0.60 }, -- l11gen
+    { id = "l11_4", piece = "mt_battle.bush_c", x = 119, y = 0, z = -152, f = 149, scale = 0.79 }, -- l11gen
+    { id = "l11_5", piece = "desert.stone_c", x = 88, y = 0, z = -136, f = 16, scale = 0.74, solid = false }, -- l11gen
+    { id = "l11_6", piece = "desert.boulder_b", x = 9, y = 0, z = -185, f = 172, scale = 0.98 }, -- l11gen
+    { id = "l11_7", piece = "desert.stone_c", x = 13, y = 0, z = -192, f = 188, scale = 0.70, solid = false }, -- l11gen
+    { id = "l11_8", piece = "mt_battle.bush_b", x = 98, y = 0, z = -182, f = 249, scale = 0.79 }, -- l11gen
+    { id = "l11_9", piece = "desert.rock_shards", x = 77, y = 0, z = -184, f = 263, scale = 0.91 }, -- l11gen
+    { id = "l11_10", piece = "desert.stone_a", x = -103, y = 0, z = 167, f = 118, scale = 0.96, solid = false }, -- l11gen
+    { id = "l11_11", piece = "desert.stone_a", x = -60, y = 0, z = 171, f = 49, scale = 1.10 }, -- l11gen
+    { id = "l11_12", piece = "desert.stone_c", x = 35, y = 0, z = 171, f = 330, scale = 0.91, solid = false }, -- l11gen
+    { id = "l11_13", piece = "desert.stone_c", x = 93, y = 0, z = 170, f = 233, scale = 0.83, solid = false }, -- l11gen
     { id = "i2_pipes", piece = "cipher_lab.machine_pipes", x = -120, y = 0, z = -160, f = 90 },
     { id = "i2_post", piece = "cipher_lab.pipe_post_b", x = -40, y = 0, z = -190, f = 0 },
     { id = "i2_cyl", piece = "cipher_lab.steel_cylinders", x = 110, y = 0, z = -170, f = 0 },

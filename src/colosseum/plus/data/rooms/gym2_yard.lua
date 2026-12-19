@@ -27,6 +27,7 @@ return {
   title = "STAND RAIL YARD",
   entries = { { 0, 0, 226, 180 } },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -150, z0 = -240, x1 = 150, z1 = 240,
     wallH = 110, -- plus14: the depot's walls past anything the camera sees
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

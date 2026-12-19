@@ -13,22 +13,32 @@ return {
   kind = "overlay",
   room = "M1_out",
   buildings = {
-    { id = "gym4", style = "phenac", kit = "shell_hall", wing = false, x = -82, y = 0, z = 280, f = 30, w = 40, d = 26, floors = 2, windows = 1,
-      sign = { w = 30, h = 8, y = 32 },
+    -- polish7 (r6's pathfinder found no path to the door; hand-checked on M1_out's collision): the pump hall stood across
+    -- the whole paved ring between the two canals, so its door (facing down the ring toward the south road, where the
+    -- ring is walled off) was in a pocket nobody could reach. Narrowed 40 -> 30 and set 6 u toward the inner canal: a
+    -- 13 u walk now runs past its outer side from the west bridge to the door; the standing gym sign moved to the
+    -- door's inner side (it blocked that walk), the planter dropped. The hall's exit: at = { -61.3, 303.8, 30 }.
+    { id = "gym4", style = "phenac", kit = "shell_hall", wing = false, x = -76.8, y = 0, z = 277, f = 30, w = 30, d = 26, floors = 2, windows = 1,
+      sign = { w = 24, h = 8, y = 32 },
       door = { at = 0, to = { room = "plus:gym4_pumps", entry = 1 }, when = GYM_OPEN },
       parts = {
-        { piece = "original.gym_sign", x = -20, z = 22, f = 0 },
+        { piece = "original.gym_sign", x = 19, z = 22, f = 0 }, -- polish7: was x -20 (in the new walk)
         { piece = "original2.gym_emblem", x = 0, y = 44, z = 13.6, f = 0 },
-        { piece = "lights.glass_lamp", x = -11, z = 18, f = 0 },
-        { piece = "lights.glass_lamp", x = 11, z = 18, f = 0 },
-        { piece = "phenac.planter_round", x = 22, z = 20, f = 0, scale = 0.6 },
+        { piece = "lights.glass_lamp", x = -10, z = 18, f = 0 },
+        { piece = "lights.glass_lamp", x = 10, z = 18, f = 0 },
       } },
     -- the Canal Terrace gate (the south plaza's west rim, facing the fountain): a Phenac arch with the city's door panel
-    { id = "canal_gate", style = "phenac", kit = "arch", x = 90, y = 0, z = 72, f = 0, w = 36, d = 8,
+    -- polish5 (user 2026-12-18: "just a lone door with no building around the entrance"): the arch's free-standing door
+    -- panel becomes a GATEHOUSE built into the terrace's foot - a Phenac hut of the city's own plaster, sandstone and blue
+    -- glyph panels (bk_phenac), its lit door to the camera, glass lamps either side; the door's spot (z 80) is unchanged
+    { id = "canal_gate", style = "phenac", kit = "shell_hut", x = 90, y = 0, z = 64, f = 0, w = 44, d = 24, windows = 1,
+      sign = { w = 26, h = 7, y = 20 },
       door = { at = 0, to = { room = "plus:phenac_canal", entry = 1 } },
       parts = {
-        { piece = "phenac.palm_planter", x = -30, z = 10, f = 0, scale = 0.8 },
-        { piece = "phenac.palm_planter", x = 30, z = 10, f = 0, scale = 0.8 },
+        { piece = "phenac.palm_planter", x = -30, z = 18, f = 0, scale = 0.8 },
+        { piece = "phenac.palm_planter", x = 30, z = 18, f = 0, scale = 0.8 },
+        { piece = "lights.glass_lamp", x = -13, z = 15, f = 0 },
+        { piece = "lights.glass_lamp", x = 13, z = 15, f = 0 },
       } },
   },
 }

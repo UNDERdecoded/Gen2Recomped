@@ -37,6 +37,7 @@ return {
     },
   },
   ground = {
+    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -150, z0 = -240, x1 = 150, z1 = 240,
     wallH = 110, -- plus14: the terminus' walls past anything the camera sees
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
@@ -134,6 +135,6 @@ return {
     { id = "box_w", piece = "under.metal_box", x = -60, y = 0, z = 120, f = 0 },
   },
   doors = {
-    { id = "hall_out", x = 0, y = 0, z = 262, r = 10, to = { room = "M4_out", entry = 5, building = "gym3", at = { 12, -44, 0 } } }, -- out of the terminus building (assets r2; street level, entry 5, assets r3)
+    { id = "hall_out", x = 0, y = 0, z = 262, r = 10, to = { room = "M4_out", entry = 5, building = "gym3", at = { 22, -78, 0 } } }, -- out of the terminus building (assets r2; street level, entry 5, assets r3; polish6: the hall moved into the plaza's north-east niche)
   },
 }

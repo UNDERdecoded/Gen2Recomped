@@ -19,11 +19,14 @@ return {
   -- 1 = from the glacier (the porch); 2 = back up from THE DEEP RIME (north of the channel)
   entries = { { 0, 0, 176, 180 }, { 90, 0, -176, 0 } },
   ground = {
+    camCut = { h = 12, pitch = 0.62 }, -- polish11: cut as deep as a 0.62 camera would need (the audit saw the ice's 50 u side walls over Wes on the landing north of the ice wall from the zoomed-out camera); polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -140, z0 = -250, x1 = 140, z1 = 190,
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     dress = { floor = ROCK, wall = ROCKWALL, trim = ROCKWALL, plate = PLATE },
-    polish = { faces = { inset = 4, peaks = 12, minH = 20, tint = { 176, 190, 214 } }, scree = { n = 3, r = 6, h = 5 } },
+    polish = { faces = { inset = 4, peaks = 12, minH = 20, tint = { 176, 190, 214 } }, scree = { n = 3, r = 6, h = 5 },
+      -- polish5: no black void past the cut south wall and the wall tops: the cave floor runs on into the dark, the rock tops carried out
+      hall = { apron = { depth = 140, s = "floor", tint = { 120, 134, 156 } }, rim = { w = 110, s = "trim", tint = { 96, 108, 128 } } } },
     walls = {
       { -140, -100, -100, 100, 50 }, { 100, -100, 140, 100, 50 },          -- the ice's sides
       { -140, -110, 60, -100, 50 }, { 84, -110, 140, -100, 50 },           -- the ice wall north, one gap (x 60..84)

@@ -389,6 +389,7 @@ function F:update(dt)
   -- movement, camera-relative
   local ix, iy, mag, walk = self:readMove()
   if self.events and self.events:blocksMove() then mag = 0 end
+  if mag > 0 and self.scripts and self.scripts.cut and self.scripts.cut.padOpen and not self.scripts.cut:padOpen() then mag = 0 end -- story60: the pad moves Wes only from the room loop's native 31
   if mag > 0.15 then
     local fx, fz = -math.sin(self.camYaw), -math.cos(self.camYaw)
     local rx, rz = math.cos(self.camYaw), -math.sin(self.camYaw)
@@ -423,7 +424,7 @@ function F:update(dt)
   -- triggers touched (round 5: doors / exits)
   self.touching = self.coll:triggers(p.x, p.y, p.z, p.radius + 1, p.height)
   if self.events then self.events:afterMove(dt) end
-  if self.scripts then self.scripts:update(dt) end
+  if self.scripts and not (self.events and self.events.black67) then self.scripts:update(dt) end -- story67: the floor's main starts with the fade in (0x80100B24 state 4)
   if self.props then self.props:update(dt) end -- round 8
   p = self.player -- a door may have loaded another room
   -- camera follow (smoothed)
@@ -458,7 +459,7 @@ function F:layout()
   local bw = math.floor(78 * u)
   local by = F.barShown and 0 or -barH - 8 -- bar: hidden buttons sit above the window (no taps reach them)
   L.buttons = { { id = "back", label = "< BACK", x = 0, y = by, w = bw, h = barH } } -- bar
-  if not F.barShown and isPhone() then L.barTab = { x = math.floor(w / 2 - 32 * u), y = 0, w = math.floor(64 * u), h = math.floor(18 * u) } end -- bar
+  if not F.barShown and isPhone() and require("src.colosseum.ColoInput9").touchUi() then L.barTab = { x = math.floor(w / 2 - 32 * u), y = 0, w = math.floor(64 * u), h = math.floor(18 * u) } end -- bar
   local x = w
   for _, b in ipairs({ { id = "menu", label = "MENU" }, { id = "hud", label = "HUD" }, { id = "collision", label = "COLL" },
                        { id = "nextroom", label = "ROOM >" }, { id = "prevroom", label = "< ROOM" },
@@ -635,6 +636,7 @@ function F:draw3d(L)
   -- round 7: the partner (FieldCutscene)
   local pa = self.partner
   if pa and self.scripts and self.scripts.cut and self.scripts.cut:partnerShown() then pa:draw(vp, view, opts) end
+  if self.scripts and self.scripts.cut and self.scripts.cut.spot60 then pcall(require("src.colosseum.field.Spot60").draw3d, self, vp, view, opts) end -- story60: native 131's surprise model
   self.poseMs = tp
   if self.overlay then self.overlay:draw(vp, { flipY = -1 }) end
   local after = g.getStats()
@@ -723,6 +725,8 @@ function F:drawStick(L)
   local cx, cy, r
   if st then cx, cy, r = st.cx, st.cy, st.r
   elseif love.touch and #love.touch.getTouches() == 0 and not isPhone() then return
+  elseif (function() local I = package.loaded["src.colosseum.front.Input13"]; return I and I.overlayShown() end)() then return -- front r13: the GameCube overlay draws its own stick (the floating one still works)
+  elseif not require("src.colosseum.ColoInput9").touchUi() then return -- road9: a pad / the keyboard in use: no touch stick until the next touch
   else r = L.stickR; cx, cy = L.view.x + r * 1.6, L.view.y + L.view.h - r * 1.6 end
   g.setColor(1, 1, 1, st and 0.22 or 0.12)
   g.circle("fill", cx, cy, r)

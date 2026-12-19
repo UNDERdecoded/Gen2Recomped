@@ -140,6 +140,8 @@ function M.install(scripts, t)
   C.bits53 = M.refresh
   C.chars53 = M.pushChars
   pcall(function() require("src.colosseum.field.Turn53").install() end) -- r53: a walking partner's step re-aims a 165 turn
+  pcall(function() require("src.colosseum.field.Stall63").install(C) end) -- story63: a held native-61 walk is placed after 61 frames (0x801858C4)
+  pcall(function() require("src.colosseum.field.Heading64").install(C) end) -- story64: a native-61 walk keeps its start yaw + the overshoot test (0x8018AACC / 0x80185AAC)
   local o63, o64, o151 = t[63], t[64], t[151]
   local function wrap(orig, set)
     return function(vm, th, a, recv)

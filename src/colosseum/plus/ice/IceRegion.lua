@@ -552,6 +552,7 @@ function M.buildVerts(st, ice, low)
   for _, s in ipairs(cut(M.scatter(ice, st.segDef, ice.crystals, seg.roadX))) do M.crystalVerts(solid, seg, fr, s) end
   for _, s in ipairs(cut(M.scatter(ice, st.segDef, ice.drifts, seg.roadX))) do M.driftVerts(solid, seg, fr, s) end
   for _, s in ipairs(cut(M.scatter(ice, st.segDef, ice.rocks, seg.roadX))) do M.rockVerts(solid, seg, fr, s) end
+  if ice.roofSnow ~= false then pcall(require("src.colosseum.plus.polish.PolishSnow").roadVerts, solid, st.rec and st.rec.plusRoom, fr, function(x, z) return landY(seg, x, z) end) end -- polish5: snow caps, icicles and banks on Rimehold's buildings (polish/PolishSnow)
   return solid, lakes
 end
 

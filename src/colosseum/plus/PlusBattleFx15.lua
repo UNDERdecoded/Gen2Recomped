@@ -134,10 +134,11 @@ function M.outFade(b)
   return true
 end
 
--- after a + battle that did not end "won" (fled / caught / lost and went on): Trans7 brings the field back from
--- black only after a won battle (0x8020DD18); a + battle ends on black too, so the field fades back the same way
+-- after a + battle (won / fled / caught / lost and went on; not a whiteout - its warp fades): the field back from
+-- black over 0.5 s (0x8020DD18). Trans7.hookBattle sets this only inside the same never-reached "done" branch as its
+-- fade out (above), so a + battle sets it here for every result
 function M.fadeBack(f, result)
-  if not (f and f._trans7hooked) or f.battle or f._trans7back or result == "won" or result == "whiteout" then return false end
+  if not (f and f._trans7hooked) or f.battle or f._trans7back or result == "whiteout" then return false end
   f._trans7back = { t = 0 }
   M.stats.backs = M.stats.backs + 1
   return true
