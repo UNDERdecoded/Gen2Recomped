@@ -2421,8 +2421,10 @@ installSeams = function()
   function BattleState:draw()
     local shot = OverworldBattle.shot()
     -- AskName blanks the field on purpose (the nickname prompt is meant to
-    -- sit on nothing); leave that one alone.
-    if not shot or self.blankForAskName then
+    -- sit on nothing); leave that one alone. A battle drawn in another game's
+    -- style (OPTIONS -> BATTLE UI, src/battle/BattleStyle.lua) is that game's
+    -- screen, field included: no arena under it either.
+    if not shot or self.blankForAskName or self.battleStyle then
       -- nil, not false: the class default is inherited again, so a battle
       -- that loses its arena mid-fight goes back to white voids
       self.letterboxWhite = nil

@@ -13726,5 +13726,7 @@ pcall(function() require("src.battle.Gen2PrismAbilities134").install(BattleState
 pcall(function() require("src.battle.Gen2PrismAbilities135").install(BattleState) end)
 -- round 136: GetSpeed's arms in Prism and Polished (src/battle/Gen2Speed136.lua)
 pcall(function() require("src.battle.Gen2Speed136").install() end)
+-- BATTLE STYLE: another imported game's battle screen over this game's battle (src/battle/BattleStyle.lua)
+pcall(function() require("src.battle.BattleStyle").install(BattleState) end)
 
 return BattleState

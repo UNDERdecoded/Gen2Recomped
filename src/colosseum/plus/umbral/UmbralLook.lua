@@ -1461,4 +1461,5 @@ function M.tick(session, f, dt)
   if u then M.update(session, f, dt) end
 end
 
+pcall(function() require("src.colosseum.plus.modelsplus.MpUmbral").install(M) end) -- modelsplus1: the rebuilt pod / tube fittings / valve wheel / film frame (plus/modelsplus)
 return M

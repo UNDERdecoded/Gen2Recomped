@@ -21,6 +21,7 @@ return {
   -- 1 = in from Phenac's rock gate (south); 2 = back from DACE's camp (the dune gap, north)
   entries = { { 0, 0, 200, 180 }, { 0, 0, -262, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -220, z0 = -320, x1 = 220, z1 = 330,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     blocks = { { -220, 244, 220, 330 } },                 -- (behind the camera, not walked)

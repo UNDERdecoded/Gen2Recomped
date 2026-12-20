@@ -30,6 +30,7 @@ return {
   title = "AGATE HILLSIDE",
   entries = { { 0, 0, 168, 180 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -200, z0 = -206, x1 = 200, z1 = 260, wallH = 60,
     dress = {
       floor = { room = "M3_out", mat = 1, px = { 520, 8, 236, 112 }, tile = 64 },

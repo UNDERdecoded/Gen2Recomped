@@ -16,7 +16,7 @@ return {
     merrit_paid = { "He paid? All of it? Well. Somebody finally put the fear of the market into him.", "The stallholders will want to thank you. Here - with this card, every stall in the back streets knows you're a friend." },
     got_card = "Wes received the MARKET CARD!",
     merrit_bye = "And take this too. Merchants always keep a little gold in the till.",
-    merrit_after = "Show the MARKET CARD in the back streets. They'll know you.",
+    merrit_after = "Show the MARKET CARD in the back streets. They'll know you - every mart down here knocks a tenth off for a friend of the market.",
     fenn_shoo = "Shh! I'm not here! I'm cargo!",
     fenn_caught = { "Oh no. MERRIT sent you, didn't he? He always finds out.", "...Fine. FINE. Here. It's everything I owe. Tell them I'm sorry about the noodle cart." },
     fenn_pays = "FENN handed over a fat roll of notes for the market.",

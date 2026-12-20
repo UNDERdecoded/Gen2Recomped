@@ -235,7 +235,7 @@ function M.install(BA)
     if stage then love.graphics.setColor(1, 1, 1, 1) end
     local td = love.timer.getTime()
     if #list > 0 then
-      local ui = require("src.colosseum.field.GameUi").get(self.f)
+      local ui = require("src.colosseum.field.GameUi").get(self.f) or (self.xd17 and self.xd17.ui) -- xd17: XD has no Colosseum UI document (screen units)
       local g = love.graphics
       if ui and self.vp then
         g.push("all")

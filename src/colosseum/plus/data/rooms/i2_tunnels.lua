@@ -24,6 +24,7 @@ return {
   -- 1 = down the service stair from the intake (south-west); 2 = back up the stair from the cistern (south-east)
   entries = { { -130, 0, 184, 180 }, { 130, 0, 184, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -160, z0 = -220, x1 = 160, z1 = 200,
     wallH = 64,
     south = { h = 9, gaps = { { -146, -114 }, { 114, 146 } }, porch = 28 },

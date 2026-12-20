@@ -244,8 +244,11 @@ function M.extend(f, def, parts)
     return BUF[key], S[name]
   end
   local tris = 0
+  local nBox = 0
   local function box(s, x0, y0, z0, x1, y1, z1, tint, o)
     local B, Sf = buf(s)
+    nBox = nBox + 1
+    do local g = require("src.colosseum.plus.zfight.ZGeom").grow(nBox); x0, y0, z0, x1, y1, z1 = min(x0, x1) - g, min(y0, y1) - g, min(z0, z1) - g, max(x0, x1) + g, max(y0, y1) + g, max(z0, z1) + g end -- zfight1: boxes sharing a face (bands at a corner, a base on the skirting) stand a step apart (plus/zfight/ZGeom)
     if B then tris = tris + M.box(B, Sf, x0, y0, z0, x1, y1, z1, tint, o) end
   end
   local G = require("src.colosseum.plus.hm.HmGround")

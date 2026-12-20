@@ -140,6 +140,7 @@ RomRevisions.ACCEPTED = {
     { sha1 = "96b2b686d202a13dd15261fb7cffbcb2f08c0a77", code = "GC6E", revision = 0,
       label = "Pokemon Colosseum (USA)" },
   },
+  xd = {}, -- xd1: Pokemon XD keeps no disc hash; the disc is recognised by its header + file system (src/xd/XdLauncher)
 }
 
 -- ---------------------------------------------------------------------------
@@ -208,6 +209,7 @@ local GAME_NAMES = {
   alttp = "The Legend of Zelda: A Link to the Past & Four Swords",
   minishcap = "The Legend of Zelda: The Minish Cap",
   colosseum = "Pokemon Colosseum",
+  xd = "Pokemon XD: Gale of Darkness", -- xd1
 }
 RomRevisions.GAME_NAMES = GAME_NAMES
 

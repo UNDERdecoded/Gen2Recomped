@@ -40,17 +40,17 @@ M.NPCS = {
   { id = "p2_hale", char = 24, x = -14, y = DRIFT_Y, z = 2506, f = 90, talk = "p2.talk_hale", name = "p2.hale_name", when = ASKED },
   { id = "sq03_ness", char = 25, x = 86, y = DRIFT_Y, z = 2470, f = 270, talk = "sq03.talk_ness", name = "sq03.ness_name", when = ASKED },
   { id = "sq03_tomas", char = 12, x = -52, y = DRIFT_Y, z = 2566, f = 0, talk = "sq03.talk_tomas", name = "sq03.tomas_name", when = ASKED },
-  { id = "p2_rider", char = 21, x = 104, y = DRIFT_Y, z = 2600, f = 270, trainer = "p2.rider", sight = 50, name = "p2.rider_name", talk = "p2.rider_line" },
+  { id = "p2_rider", char = 21, x = 104, y = DRIFT_Y, z = 2600, f = 270, trainer = "p2.rider", sight = 50, name = "p2.rider_name" }, -- plus18: (no talk: the trainer flow speaks; its talk line hid the battle)
   -- the relay hut
   { id = "p2_corra", char = 18, x = 420, y = RELAY_Y, z = 8958, f = 270, talk = "p2.talk_corra", name = "p2.corra_name" },
-  { id = "p2_hiker", char = 20, x = 392, y = RELAY_Y, z = 9086, f = 270, trainer = "p2.hiker", sight = 40, name = "p2.hiker_name", talk = "p2.hiker_line" },
+  { id = "p2_hiker", char = 20, x = 392, y = RELAY_Y, z = 9086, f = 270, trainer = "p2.hiker", sight = 40, name = "p2.hiker_name" }, -- plus18: (no talk: the trainer flow speaks)
   -- the ranch
   { id = "sq05_brigg", char = 11, x = 560, y = RANCH_Y, z = 15250, f = 270, talk = "sq05.talk_brigg", name = "sq05.brigg_name" },
 }
 M.PROPS = {
   -- THE SABLE DRIFT: the convoy and its drifts
-  { id = "p2_truck_hale", model = "truck_b1", x = 0, y = DRIFT_Y, z = 2470, f = 20 },
-  { id = "p2_van_ness", model = "truck_b1", x = 66, y = DRIFT_Y, z = 2440, f = 340, scale = 0.85 },
+  { id = "p2_truck_hale", piece = "cipher_lab.cipher_truck", x = 0, y = DRIFT_Y, z = 2470, f = 20, scale = 0.9 },
+  { id = "p2_van_ness", piece = "cipher_lab.cipher_truck", x = 66, y = DRIFT_Y, z = 2440, f = 340, scale = 0.7 },
   { id = "p2_cart_tomas", piece = "outskirt.crate_wheel", x = -40, y = DRIFT_Y, z = 2596, f = 10, scale = 1.1 },
   { id = "p2_cart_barrel", piece = "pyrite.barrel_lying", x = -26, y = DRIFT_Y, z = 2600, f = 80, scale = 0.9 },
   { id = "p2_drift_hale", piece = "original2.dune_skirt", x = 18, y = DRIFT_Y, z = 2474, f = 90, scale = 0.6, solid = false, when = NOT_DUG },
@@ -77,8 +77,8 @@ M.PROPS = {
   { id = "p2_grass_r", piece = "original3.dry_grass", x = 560, y = RELAY_Y, z = 9050, f = 0, solid = false },
   { id = "p2_shrub_r", piece = "original.desert_shrub", x = 576, y = RELAY_Y, z = 9030, f = 0, solid = false },
   -- SABLE RANCH: the three blown-off fence posts
-  { id = "sq05_post1", piece = "original.road_gate_post", x = 470, y = RANCH_Y, z = 15820, f = 70, scale = 0.6, when = { flag = "sq05.post1", is = false } },
-  { id = "sq05_post2", piece = "original.road_gate_post", x = 700, y = RANCH_Y, z = 15300, f = 20, scale = 0.6, when = { flag = "sq05.post2", is = false } },
+  { id = "sq05_post1", piece = "original.road_gate_post", x = 430, y = RANCH_Y, z = 15760, f = 70, scale = 0.6, when = { flag = "sq05.post1", is = false } },
+  { id = "sq05_post2", piece = "original.road_gate_post", x = 360, y = RANCH_Y, z = 15330, f = 20, scale = 0.6, when = { flag = "sq05.post2", is = false } },
   { id = "sq05_post3", piece = "original.road_gate_post", x = 330, y = RANCH_Y, z = 15640, f = 120, scale = 0.6, when = { flag = "sq05.post3", is = false } },
   -- the old drivers' cairns (SQ06)
   { id = "sq06_cairn1", piece = "desert.rock_stack", x = 752, y = 1, z = 5200, f = 0, scale = 0.55 },
@@ -97,10 +97,10 @@ M.TRIGGERS = {
   { id = "p2_relay_t", x = 404, y = RELAY_Y, z = 9000, w = 30, d = 60, script = "p2.relay", when = { flag = "p2.relay", is = false } },
   { id = "sq04_gen", x = 442, y = RELAY_Y, z = 9012, w = 7, d = 8, script = "sq04.generator" },
   { id = "p2_trail_t", x = 562, y = RELAY_Y, z = 9040, w = 14, d = 16, script = "p2.trail", when = { all = { { flag = "p2.met_corra" }, { flag = "p2.trail", is = false } } } },
-  { id = "sq05_post1_t", x = 470, y = RANCH_Y, z = 15810, w = 9, d = 9, script = "sq05.post1", when = { all = { { flag = "sq05.asked" }, { flag = "sq05.post1", is = false } } } },
-  { id = "sq05_post2_t", x = 690, y = RANCH_Y, z = 15300, w = 9, d = 9, script = "sq05.post2", when = { all = { { flag = "sq05.asked" }, { flag = "sq05.post2", is = false } } } },
+  { id = "sq05_post1_t", x = 430, y = RANCH_Y, z = 15750, w = 9, d = 9, script = "sq05.post1", when = { all = { { flag = "sq05.asked" }, { flag = "sq05.post1", is = false } } } },
+  { id = "sq05_post2_t", x = 370, y = RANCH_Y, z = 15330, w = 9, d = 9, script = "sq05.post2", when = { all = { { flag = "sq05.asked" }, { flag = "sq05.post2", is = false } } } },
   { id = "sq05_post3_t", x = 340, y = RANCH_Y, z = 15640, w = 9, d = 9, script = "sq05.post3", when = { all = { { flag = "sq05.asked" }, { flag = "sq05.post3", is = false } } } },
-  { id = "sq06_cairn1_t", x = 738, y = 4, z = 5200, w = 9, d = 9, script = "sq06.cairn1" },
+  { id = "sq06_cairn1_t", x = 766, y = 1, z = 5200, w = 9, d = 9, script = "sq06.cairn1" },
   { id = "sq06_cairn2_t", x = 837, y = -29, z = 7000, w = 9, d = 9, script = "sq06.cairn2" },
   { id = "sq06_cairn3_t", x = -874, y = 79, z = 11400, w = 9, d = 9, script = "sq06.cairn3" },
 }

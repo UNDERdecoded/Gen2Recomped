@@ -78,6 +78,7 @@ function M.trainerSpec(ref, t, nameText)
   local ns, id = tostring(ref):match("^([^%.]+)%.(.+)$")
   local mons = {}
   for _, m in ipairs(t.mons or {}) do mons[#mons + 1] = { species = m.species, level = m.level, moves = m.moves, nature = m.nature, gender = m.gender, item = m.item, shadow = m.shadow } end -- r11: + Shadow (PlusShadow)
+  for i, m in ipairs(t.mons or {}) do if m.reissued and mons[i] then mons[i].reissued = m.reissued end end -- kyogre3: a row's own re-issue (VASK's knocked-out MILOTIC: PlusShadow keeps it, then marks it spent)
   return { kind = "trainer", ref = ref, ns = ns, id = id, name = nameText or id, mons = mons, model = t.model, ai = t.ai,
     stage = t.stage, double = t.double, prize = t.prize, lose = t.lose, music = t.music, transition = t.transition, -- r15: own song / transition row
     reissue = t.reissue } -- legends r7: a 3.7 re-issue holder (PlusShadow.reissueExpand)
@@ -355,6 +356,7 @@ function M.start(f, spec, done, deps)
   else M.stats.trainers = M.stats.trainers + 1 end
   pcall(function() require("src.colosseum.plus.legends.LegendPhase").attach(b, spec, deps.content) end) -- legends: boss phase rules (hail / rain / sun)
   pcall(function() require("src.colosseum.plus.umbral.UmbralPhase").attach(b, spec, deps.content) end) -- umbral3: E17's director - vents / boosts / phase lines (plus/umbral)
+  pcall(function() require("src.colosseum.plus.space.DeoxysPhase").attach(b, spec, deps.content) end) -- deoxys2: SHADOW DEOXYS's form phases (plus/space)
   B18.hookField(f)
   pcall(function() local X = require("src.colosseum.plus.PlusBattleFx15"); if X.transition(f, b, pid, X.transFor(spec, deps.content)) then X.outFade(b) end end) -- r15: the field -> battle transition (fx/Trans7) and the end's fade to black
   f.battle = b

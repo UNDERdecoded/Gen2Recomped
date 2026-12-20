@@ -74,6 +74,7 @@ end
 -- ---- doors -----------------------------------------------------------------------
 -- called by Field:update after the move (self.f.touching is fresh)
 function E:afterMove(dt)
+  require("src.colosseum.field.Cross69").frame(self) -- story69: the move's segment this frame (walk-into rows: 0x801101B4)
   if self.noteT > 0 then self.noteT = self.noteT - dt; if self.noteT <= 0 then self.note = nil end end
   if self.box then self:updateBox(dt) end
   if self.phase then return self:updateFade(dt) end
@@ -82,12 +83,14 @@ function E:afterMove(dt)
   if cut and cut:drivesPlayer() then return end -- round 7: no doors during a scene / a scripted walk
   if require("src.colosseum.field.Trig65").held(self) then return end -- story65: planes are tested only by native 31 (loop polling, word without 0x80000000)
   local touching = self.f.touching or {}
+  local C69 = require("src.colosseum.field.Cross69")
+  if C69.pass(self) then return end -- story69: a walk-into row runs when Wes's move crosses its plane (no arm rule in the game)
   if #touching == 0 then self.armed = true; return end
   if not self.armed then return end
   local links = self:links(self.f.rec)
   for _, t in ipairs(touching) do
     for _, k in ipairs(links) do
-      if k.t == t.id and k.m == 1 then
+      if k.t == t.id and k.m == 1 and not C69.owns(self, k) then -- story69: Cross69.KEEP_ARM keeps this touch rule as a fallback
         if k.k == "warp" and k.to then return self:startWarp(k) end
         if k.k == "map" then self.armed = false; return self:openMap() end
         if k.k == "warp" then
@@ -97,7 +100,7 @@ function E:afterMove(dt)
         end
       end
       -- round 6: lifts carry Wes to the matched room; room functions run
-      if k.t == t.id and (k.m == 1 or k.m == 2) then
+      if k.t == t.id and ((k.m == 1 and not C69.owns(self, k)) or k.m == 2) then -- story69 (see Cross69.KEEP_ARM)
         if k.k == "lift" then
           self.armed = false
           if k.to then return self:startWarp(k) end
@@ -170,6 +173,7 @@ function E:openText(id, speaker, onClose)
     end
     s = self.common and self.common[id]
   end
+  if not s then s = require("src.colosseum.field.FightText72").lookup(self, id) end -- story72: fight_common's tables (Mt. Battle's rest lines)
   if not s then self:say({ ("Message %d is not in this room's text."):format(id or -1) }); return false end
   -- round 8: names (the player's, the partner's, the speaker's: FieldNames)
   -- and the values native 132 set for this message

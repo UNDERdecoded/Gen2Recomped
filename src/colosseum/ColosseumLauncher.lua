@@ -115,6 +115,7 @@ function L.tryStartPath(importer, path, displayName)
   local isDisc = L.isDiscName(path)
   local sniffed, _, kind = L.isDisc(path)
   if not (isDisc or sniffed) then return false end
+  if sniffed and require("src.xd.XdLauncher").claims(path) then return require("src.xd.XdLauncher").tryStartPath(importer, path, displayName) end -- xd1: a Pokemon XD disc (GXX..) imports as XD
   if not sniffed and isDisc then
     importer:setError("The selected file is not a GameCube disc image.", L.VERSION)
     return true

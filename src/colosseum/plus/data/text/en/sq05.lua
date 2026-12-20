@@ -9,14 +9,14 @@ return {
     brigg_name = "RANCHER BRIGG",
     step_ask = "Talk to BRIGG at SABLE RANCH",
     step_post1 = "Find the fence post blown south of the ranch",
-    step_post2 = "Find the fence post blown east of the ranch",
+    step_post2 = "Find the fence post blown north-west of the ranch",
     step_post3 = "Find the fence post blown west of the ranch",
     step_back = "Bring the posts back to BRIGG",
     brigg_ask = {
       "Storm took three of my fence posts clean out of the ground. Three! They're out on the flats somewhere.",
-      "Without them the Ponyta'll be in Phenac by morning. Find them for me? South, east and west - that's how the wind blew.",
+      "Without them the Ponyta'll be in Phenac by morning. Find them for me? South and west - that's how the wind blew.",
     },
-    brigg_wait = "Three posts. South, east, west. I'll be here, holding the fence up with my bare hands.",
+    brigg_wait = "Three posts, out on the flats south and west. I'll be here, holding the fence up with my bare hands.",
     found_post = "A fence post, half buried in the sand. Wes pulled it out and carried it back to the fence line.",
     brigg_thanks = {
       "All three! The fence stands. You know, a ranch owes a debt like that.",

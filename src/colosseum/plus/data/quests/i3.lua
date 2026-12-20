@@ -13,6 +13,25 @@
 -- HARD STONE (and the POKeMON). Side quests (section 4): SQ19 Ore Samples, SQ20 Missing Officer, SQ21 Duking's Ledger,
 -- SQ23 Quill's Lamp (quests/sq19..sq23); SQ17 (a trade), SQ18 (the cart time trial) and SQ22 (the alley rumble) wait.
 local OFFER = { discFlag = 1033 }
+-- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
+-- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
+-- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if
+-- the script ends early). shots = { { eye = {x,y,z}, at = {x,y,z}, secs = glide, hold = seconds, alert = id, say = key, who = speaker } }
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if p.flag(flag) then return false end
+  p.setFlag(flag)
+  p.lock(); p.wait(0.2); p.sceneBars(true) -- (a beat fired on arrival: let the new room's first frames run, the scene camera binds to that room)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, secs = (i == 1) and 0 or (s.secs or 1.6) })
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
+
 return {
   kind = "quest",
   id = "i3",
@@ -24,7 +43,7 @@ return {
   doneHint = "done_hint",
   where = { room = "M2_out", x = -14, z = 196, label = "i3.where" },
   giver = "whit",
-  flags = { "asked", "rubble", "points", "span", "down", "tailings", "crates", "gallery", "beat_gravel", "numel", "beat_brask", "done",
+  flags = { "scene_adit", "asked", "rubble", "points", "span", "down", "tailings", "crates", "gallery", "beat_gravel", "numel", "beat_brask", "done",
     "seen_adit", "seen_haulage", "seen_cells", "seen_lab" },
   speakers = {
     whit = { name = "whit_name", npc = "i3_whit" },
@@ -76,7 +95,14 @@ return {
     -- the lamp house door before WHIT has asked
     gate_closed = function(p) if not p.flag("asked") then p.speaker(nil); p.say("gate_locked") end end,
     -- first steps into the rooms
-    adit = function(p) if not p.flag("seen_adit") then p.setFlag("seen_adit"); p.speaker(nil); p.say("adit_first") end end,
+    adit = function(p)
+      if p.flag("seen_adit") then return end
+      p.setFlag("seen_adit")
+      -- legends12 SCENE: into RUSTGATE - the camera runs up the track, the timbers and the drift into the dark
+      if not scene(p, "scene_adit", { { eye = { 0, 40, 200 }, at = { 0, 12, 100 }, hold = 0.5 },
+          { eye = { 30, 56, 70 }, at = { 0, 14, -80 }, secs = 2.6, hold = 0.3 },
+          { eye = { -10, 60, -60 }, at = { 0, 10, -240 }, secs = 2.2, say = "adit_first" } }) then p.speaker(nil); p.say("adit_first") end
+    end,
     haulage = function(p) if not p.flag("seen_haulage") then p.setFlag("seen_haulage"); p.speaker(nil); p.say("haulage_first") end end,
     cells = function(p) if not p.flag("seen_cells") then p.setFlag("seen_cells"); p.speaker(nil); p.say("cells_first") end end,
     lab = function(p) if not p.flag("seen_lab") then p.setFlag("seen_lab"); p.speaker(nil); p.say("lab_first") end end,

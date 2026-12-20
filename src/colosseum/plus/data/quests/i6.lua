@@ -18,6 +18,25 @@
 -- KEY, + key item 0x7E68, used in E8).
 local OFFER = { discFlag = 1101 }
 local ASKED = { flag = "i6.asked" }
+-- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
+-- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
+-- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if
+-- the script ends early). shots = { { eye = {x,y,z}, at = {x,y,z}, secs = glide, hold = seconds, alert = id, say = key, who = speaker } }
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if p.flag(flag) then return false end
+  p.setFlag(flag)
+  p.lock(); p.wait(0.2); p.sceneBars(true) -- (a beat fired on arrival: let the new room's first frames run, the scene camera binds to that room)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, secs = (i == 1) and 0 or (s.secs or 1.6) })
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
+
 return {
   kind = "quest",
   id = "i6",
@@ -29,7 +48,7 @@ return {
   doneHint = "done_hint",
   where = { room = "plus:road_r3", x = 260, z = 11150, label = "i6.where" },
   giver = "juno",
-  flags = { "asked", "seen_yard", "seen_hall", "lift_dead", "cage", "power", "plate", "beat_holt", "beat_rowe", "beat_vance", "beat_sable", "cut", "rewarded", "done" },
+  flags = { "scene_sable", "asked", "seen_yard", "seen_hall", "lift_dead", "cage", "power", "plate", "beat_holt", "beat_rowe", "beat_vance", "beat_sable", "cut", "rewarded", "done" },
   speakers = {
     juno = { name = "juno_name", npc = "i6_juno" },
     sable = { name = "sable_name", npc = "i6_sable" },
@@ -57,7 +76,7 @@ return {
   -- z along R3 from the Stand; the mesa trail (LQ02) leaves 320 u further on at z 11440. Disc pieces BY REFERENCE stood on
   -- the land: the Cipher lab's truck and pipe posts, a road gate post and barrier (originals), lamps, a neon arrow.
   roadMark = {
-    room = "plus:road_r3", door = "to_i6_yard", open = ASKED,
+    room = "plus:road_r3", door = "to_i6_yard", open = { any = { ASKED, { flag = "e8.asked" } } }, -- legends14: E8 STAR WATCH opens it too (the observatory's switchback starts in the yard)
     newDoor = { x = 340, y = 0, z = 11120, r = 14, h = 4000, to = { room = "plus:i6_yard", entry = 1 } },
     newEntry = { at = { 250, 0, 11120, 270 }, backDoor = { room = "plus:i6_yard", door = "yard_out" } },
     decor = {
@@ -110,7 +129,7 @@ return {
       if p.flag("beat_sable") then p.say("juno_cut"); return end
       p.say("juno_wait")
     end,
-    gate_closed = function(p) if not p.flag("asked") then p.speaker(nil); p.say("gate_locked") end end,
+    gate_closed = function(p) if not (p.flag("asked") or p.flag("e8.asked")) then p.speaker(nil); p.say("gate_locked") end end, -- legends14: E8 opens it too
     yard = function(p) if p.flag("asked") and not p.flag("seen_yard") then p.setFlag("seen_yard"); p.speaker(nil); p.say("yard_first") end end,
     hall = function(p) if p.flag("asked") and not p.flag("seen_hall") then p.setFlag("seen_hall"); p.speaker(nil); p.say("hall_first") end end,
     -- the mast lift's door in the hall: dead until the junctions are thrown
@@ -131,6 +150,11 @@ return {
         if p.flag("cut") then p.say("sable_left"); return end
         p.say("sable_beaten"); return
       end
+      -- legends12 SCENE: the relay ROOF - SABLE at the coded transmitter under the mast, the signal crackling
+      scene(p, "scene_sable", { { eye = { 0, 40, 60 }, at = { 30, 20, -80 }, hold = 0.5 },
+        { eye = { -70, 70, -40 }, at = { 60, 50, -150 }, secs = 2.6, hold = 0.4 },
+        { eye = { -20, 30, -30 }, at = { 30, 20, -80 }, secs = 1.8, alert = "i6_sable" } })
+      p.speaker("sable")
       p.say("sable_intro")
       local r = p.trainer("sable")
       if r ~= "won" then return end

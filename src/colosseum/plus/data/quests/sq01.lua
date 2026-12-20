@@ -11,15 +11,15 @@ return {
   offer = { flag = "p1.intro" },
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "plus:p1_bunks", x = -80, z = 50, label = "sq01.where" },
+  where = { room = "plus:p1_hall", x = 34, z = -122, label = "sq01.where" },
   flags = { "asked", "cap", "tag", "deck", "done" },
   speakers = { jory = { name = "jory_name", npc = "p1_jory" } },
   steps = {
-    { id = "ask", text = "step_ask", flag = "asked", where = { room = "plus:p1_bunks", x = -80, z = 50 } },
-    { id = "cap", text = "step_cap", flag = "cap", where = { room = "plus:p1_bunks", x = 40, z = -56 } },
+    { id = "ask", text = "step_ask", flag = "asked", where = { room = "plus:p1_hall", x = 34, z = -122 } },
+    { id = "cap", text = "step_cap", flag = "cap", where = { room = "plus:p1_hall", x = 52, z = -62 } },
     { id = "tag", text = "step_tag", flag = "tag", where = { room = "plus:p1_yard", x = 60, z = 260 } },
-    { id = "deck", text = "step_deck", flag = "deck", where = { room = "plus:p1_lounge", x = 100, z = 22 } },
-    { id = "locker", text = "step_locker", flag = "done", where = { room = "plus:p1_bunks", x = -80, z = 50 } },
+    { id = "deck", text = "step_deck", flag = "deck", where = { room = "plus:p1_lounge", x = -12, z = -4 } },
+    { id = "locker", text = "step_locker", flag = "done", where = { room = "plus:p1_hall", x = 34, z = -122 } },
   },
   scripts = {
     -- JORY's locker in the barracks: the ask, then the hand-in

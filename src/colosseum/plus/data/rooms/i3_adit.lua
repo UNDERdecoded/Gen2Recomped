@@ -23,6 +23,7 @@ return {
   -- 1 = in from the lamp house (south doorway); 2 = back from the haulage shaft (the drift's north end)
   entries = { { 0, 0, 186, 180 }, { 0, 0, -214, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -250, x1 = 150, z1 = 210,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 110,

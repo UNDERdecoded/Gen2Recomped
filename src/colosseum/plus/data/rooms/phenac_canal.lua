@@ -15,6 +15,7 @@ return {
   title = "CANAL TERRACE",
   entries = { { 0, 0, 168, 180 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -170, z0 = -185, x1 = 170, z1 = 262, wallH = 56, -- polish1: z1 200 -> 262 (the camera stood inside the south wall at the way in)
     southH = 1, -- polish7 (user 2026-12-18: a giant flat wall filled the lower third zoomed out): the camera-side wall is a low parapet
     dress = {

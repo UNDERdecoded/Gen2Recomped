@@ -208,7 +208,7 @@ function M.draw(sys, project, groups, image, opts)
       local q = mir > 0 and M.mirrorQuad and M.mirrorQuad(img, mir)
       if q then
         local qw, qh = (mir % 2 == 1) and 2 * w or w, (mir >= 2) and 2 * h or h
-        g.draw(img, q, e.sx, e.sy, rot, fs * sz / qw, ft * sz / qh, qw / 2, qh / 2)
+        g.draw(img, q, e.sx, e.sy, rot, fs * sz * (p.ax or 1) / qw, ft * sz * (p.ay or 1) / qh, qw / 2, qh / 2) -- xd18: p.ax / p.ay = an XD billboard's width / height share
         M.stats.mirrorQuads = (M.stats.mirrorQuads or 0) + 1
       else
         for _, c in ipairs(copies) do
@@ -218,7 +218,7 @@ function M.draw(sys, project, groups, image, opts)
           local ox, oy = c[1] * sz * k, c[2] * sz * k
           if M.OLD_OFFSETS then ox, oy = c[1] * sz, c[2] * sz end
           local cx, cy = e.sx + ox * cr - oy * sr, e.sy + ox * sr + oy * cr
-          g.draw(img, cx, cy, rot, fs * c[3] * sz * k / w, ft * c[4] * sz * k / h, w / 2, h / 2)
+          g.draw(img, cx, cy, rot, fs * c[3] * sz * k * (p.ax or 1) / w, ft * c[4] * sz * k * (p.ay or 1) / h, w / 2, h / 2) -- xd18: p.ax / p.ay (XD billboards)
         end
       end
       if mir > 0 and q then img:setWrap("clamp", "clamp") end

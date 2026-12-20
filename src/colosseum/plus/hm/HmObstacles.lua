@@ -95,6 +95,7 @@ end
 local function setCollider(st, o)
   if not st.coll then return end
   local blocking = o.alive and not (o.kind == "gate" and o.open) and (M.R[o.kind] or 0) >= 0
+  if o.fixed or o.sunk then blocking = false end -- strength34: a wedged step / a boulder in a crevice is floor (hm/Strength34)
   if o.kind == "switch" then blocking = false end
   st.coll:setDyn("hm_" .. o.id, blocking and shapeOf(o) or nil)
 end
@@ -111,6 +112,7 @@ end
 local function makeActor(st, o)
   local f = st.f
   local arg = (o.kind == "lift" and { o.def.w or 30, o.def.d or 30 }) or (o.kind == "gate" or o.kind == "turn") and (o.def.w or nil) or (o.kind == "climb" and (o.def.h and { o.def.w or 48, o.def.h } or o.def.w)) or ((o.kind == "deep" or o.kind == "water" or o.kind == "shaft") and o.def.r or nil)
+  if (o.kind == "deep" or o.kind == "water") then pcall(function() local PW = require("src.colosseum.plus.polish.PolishWater"); if PW.shaped(o.def) then arg = { o.def.r or 24, PW.sig(o.def) } end end) end -- polish12: an irregular shore (polish/PolishWater)
   if o.kind == "sign" then arg = o.def.color end
   if o.kind == "ice" then arg = require("src.colosseum.plus.hm.HmGym11").actorArg(o) end -- round 11
   do local a14 = require("src.colosseum.plus.puzzle.Puzzle14").actorArg(o); if a14 then arg = a14 end end -- plus14
@@ -219,6 +221,7 @@ function M.build(session, f)
   for _, o in ipairs(st.list) do if o.kind == "switch" and o.def.step then st.hasPlates = true end end
   pcall(require("src.colosseum.plus.hm.HmGym11").build, st, session, f) -- round 11: fans / vents
   do local ok14, e14 = pcall(require("src.colosseum.plus.puzzle.Puzzle14").build, st, session, f); if not ok14 then M.p14Error = tostring(e14) end end -- plus14
+  do local ok34, e34 = pcall(require("src.colosseum.plus.hm.Strength34").build, st, session, f); if not ok34 then M.s34Error = tostring(e34) end end -- strength34: crevices, broken-stair steps, boulder marks (hm/Strength34)
   pcall(M.kitDoors, st, set)
   -- plus14 (played): the same room built again (after a battle / a double load) kept the OLD build's actors in the
   -- field's list - a solved crate / snow pile drew its old model over the new one. Drop actors of obstacles not in this build.
@@ -314,7 +317,7 @@ end
 function M.canUse(session, f, hmId)
   return Core.canUse(session.store, session.watcher.content, party(f), hmId, { fainted = M.FAINTED_OK })
 end
-M.FAINTED_OK = false -- the Nuzlocke "HM friend" allowance (16.8) sets this per run
+M.FAINTED_OK = nil -- kyogre2: nil = Gen 3's rule (a fainted POKeMON uses its field move); a run that forbids it sets false
 
 -- an HM's title in + text
 local function hmTitleOf(content, hm)
@@ -380,7 +383,7 @@ function M.update(session, f, dt)
       local e = u * u * (3 - 2 * u)
       o.x, o.z = mv.fx + (mv.tx - mv.fx) * e, mv.fz + (mv.tz - mv.fz) * e
       if o.actor then o.actor.x, o.actor.z = o.x, o.z; o.actor.facing = (o.actor.facing or 0) + dt * 260 * mv.spin end
-      if u >= 1 then o.move = nil; M.checkSwitches(st) end
+      if u >= 1 then local mv34 = o.move; o.move = nil; pcall(require("src.colosseum.plus.hm.Strength34").landed, st, o, mv34); M.checkSwitches(st) end -- strength34: drops / wedges
     end
     if o.kind == "lift" then M.updateLift(st, o, dt) end
     -- round 9: a turntable turning its quarter turn
@@ -433,6 +436,7 @@ function M.update(session, f, dt)
   if st.climb then M.updateClimb(st, f, dt) end
   do local ok11, e11 = pcall(require("src.colosseum.plus.hm.HmGym11").update, session, f, st, dt); if not ok11 then M.gym11Error = tostring(e11) end end -- round 11: ice / fans / vents
   do local ok14, e14 = pcall(require("src.colosseum.plus.puzzle.Puzzle14").update, session, f, st, dt); if not ok14 then M.p14Error = tostring(e14) end end -- plus14
+  do local ok34, e34 = pcall(require("src.colosseum.plus.hm.Strength34").update, session, f, st, dt); if not ok34 then M.s34Error = tostring(e34) end end -- strength34
   -- round 9: a fog room: DEFOG rolls the fog away; it is offered once the room is up
   local fg = st.fog
   if fg then
@@ -468,7 +472,7 @@ end
 function M.facing(st, p, kinds, extra)
   local best, bd
   for _, o in ipairs(st.list) do
-    if o.alive and (not kinds or kinds[o.kind]) and o.kind ~= "dark" and o.kind ~= "ice" and not (o.kind == "gate" and o.open) then -- (round 11: an ice sheet is floor; plus14: an OPEN gate is walked through - played: gym 8's open trial gate took A from the climb face behind it)
+    if o.alive and not o.fixed and (not kinds or kinds[o.kind]) and o.kind ~= "dark" and o.kind ~= "ice" and not (o.kind == "gate" and o.open) then -- (round 11: an ice sheet is floor; plus14: an OPEN gate is walked through - played: gym 8's open trial gate took A from the climb face behind it)
       local dx, dz, dist
       if o.kind == "gate" or o.kind == "climb" or o.kind == "turn" or o.p14box then -- plus14: our kinds' footprints
         local s = o.p14box or shapeOf(o) or { o.x - 20, o.z - 4, o.x + 20, o.z + 4 }
@@ -480,6 +484,13 @@ function M.facing(st, p, kinds, extra)
         dx, dz = o.x - p.x, o.z - p.z
         local rr = (o.kind == "water" or o.kind == "deep" or o.kind == "shaft") and (o.def.r or 24) or (M.R[o.kind] or 8)
         dist = sqrt(dx * dx + dz * dz) - rr
+        if o.def.poly and (o.kind == "water" or o.kind == "deep") then -- kyogre2: an outline pool / patch: the water just ahead of Wes
+          local HS = require("src.colosseum.plus.hm.HmSurf")
+          local fr = math.rad(p.facing or 0)
+          dx, dz = math.sin(fr), math.cos(fr)
+          dist = HS.distTo(o.def, p.x, p.z, true) -- kyogre8: an island's shore counts (holes)
+          if dist > 0 and not HS.inShape(o.def, p.x + dx * (dist + 2), p.z + dz * (dist + 2)) then dist = 1e9 end
+        end
       end
       local reach = (extra and (p.radius or 4) + extra) or M.REACH
       if dist <= reach then
@@ -508,6 +519,7 @@ function M.push(st, o, facing)
   local a = math.floor(((facing or 0) % 360 + 45) / 90) % 4 * 90
   local dx, dz = math.floor(sin(rad(a)) + 0.5), math.floor(cos(rad(a)) + 0.5)
   local tx, tz = o.x + dx * M.CELL, o.z + dz * M.CELL
+  do local ok34, r34 = pcall(require("src.colosseum.plus.hm.Strength34").push, st, o, tx, tz, dx, dz); if ok34 and r34 ~= nil then return r34 end end -- strength34: into a crevice / a fixed boulder
   local ok = true
   if st.coll then ok = st.coll:clear(tx, tz, M.R.boulder, "hm_" .. o.id, o.y)
   else
@@ -528,6 +540,7 @@ function M.push(st, o, facing)
   setCollider(st, o)
   o.x, o.z = o.move.fx, o.move.fz
   M.stats.pushes = M.stats.pushes + 1
+  pcall(require("src.colosseum.plus.hm.Strength34").pushFx, st, o, dx, dz) -- strength34: grind, lean, shake
   if not Anim.busy() then
     pcall(function()
       local a2 = Anim.start(st.f, nil, { o.move.fx, o.y, o.move.fz }, "push")
@@ -614,7 +627,7 @@ function M.pressA(session)
   if o and (o.kind == "deep" or o.kind == "shaft") then o = nil end -- (a deep patch is reached on the water only)
   if o then
     if o.kind == "boulder" and st.strength then
-      if not o.move then M.push(st, o, p.facing) end
+      if not o.move and not M.push(st, o, p.facing) then pcall(require("src.colosseum.plus.hm.Strength34").stuck, session, f, st, o) end -- strength34: a stuck boulder offers the reset
       return true
     end
     M.stats.prompts = M.stats.prompts + 1

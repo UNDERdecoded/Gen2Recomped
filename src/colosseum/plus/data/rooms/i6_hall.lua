@@ -20,6 +20,7 @@ return {
   -- 1 = in from the yard (south doorway); 2 = up the stair from the vault (north-west); 3 = out of the mast lift (north-east)
   entries = { { 0, 0, 120, 180 }, { -110, 0, -112, 0 }, { 110, 0, -112, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -150, x1 = 150, z1 = 150,
     camCut = { h = 12 },
     wallH = 90,

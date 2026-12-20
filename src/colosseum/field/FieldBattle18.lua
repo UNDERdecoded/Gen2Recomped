@@ -96,6 +96,7 @@ function M.start(scripts, vm, th, id, kind)
       pcall(battle.release, battle)
       M.last = { id = id, result = result, turns = battle.stats.turns, log = battle.log }
       if result == "won" then M.stats.won = M.stats.won + 1 else M.stats.lost = M.stats.lost + 1 end
+      if result == "won" then pcall(require("src.colosseum.field.BattleWin77").onWon, f, id, scripts.flags) end -- story77: the battle's win flag (0x8020DAD0)
       scripts.lastBattle = result
       -- round 25: native 152 runs the same after-battle code (0x8020DAD0) as 102: its losses white out too (the row's byte +2)
       if (kind == 102 or kind == 152) and result ~= "won" and M.onLost and M.onLost(scripts, vm, th, id) then return end -- round 22: Field22

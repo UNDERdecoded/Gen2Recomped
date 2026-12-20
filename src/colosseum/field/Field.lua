@@ -111,7 +111,7 @@ function F.new(opts)
   self.flags = opts.flags or self.flags
   self.props = require("src.colosseum.field.FieldProps").new(self) -- round 8: doors, props
   self.bag = require("src.colosseum.field.FieldBag").new(self) -- round 8: the field menu, bag, party
-  self.scripts = require("src.colosseum.field.FieldScripts").new(self)
+  self.scripts = (self.index and self.index.game == "xd" and require("src.xd.XdFieldScripts") or require("src.colosseum.field.FieldScripts")).new(self) -- xd3: XD's room scripts run live (src/xd/XdFieldScripts)
   self:loadRoom(start, entry)
   -- round 5: doors / exits and talk (FieldEvents)
   self.events = require("src.colosseum.field.FieldEvents").new(self)
@@ -177,6 +177,7 @@ function F:loadRoom(i, entryIx)
   self.ccdBytes = bytes
   if bytes then self.coll, cerr = FC.new(bytes) end
   if self.coll and rec.plusRoom then self.coll.walls58 = false end -- story58: + rooms keep two-sided walls (field/Walls58)
+  if self.coll and not rec.plusRoom and not rec.xd then self.coll.anySlope72 = true end -- story72: no slope limit on a disc floor (field/Floor72)
   if not self.coll then self.loadError = "collision: " .. tostring(cerr); error(self.loadError, 0) end
   self.triggerList = self.coll:triggerList()
   if self.props then self.props:load(rec) end -- round 8: the room's props / doors (before the setup: native 96)
@@ -240,6 +241,7 @@ function F:placeNpcs()
     local origin = not (pl and pl.x) and n[1] == 0 and n[2] == 0 and n[3] == 0 and (n.s or 0) == 0
     local pick
     if scripted then pick = self.scripts:visible(i) else pick = not talker[key] or talker[key] == n end
+    if n.xdHide and not scripted then pick = false end -- xd2 (xd3: unless the live scripts decide): an XD row hidden at the load (XdImport.fieldRecord: row flag / the setup's native 35.16)
     if rec and not taken[key] and not origin and pick and live[i] and live[i].m.rec == rec then
       taken[key] = true
       self.npcs[#self.npcs + 1] = live[i]
@@ -340,7 +342,7 @@ function F:tryMove(mx, mz)
     local dx, dz = nx - n.x, nz - n.z
     local rr = p.radius + n.radius
     local d2 = dx * dx + dz * dz
-    if d2 < rr * rr and math.abs(n.y - p.y) < p.height then
+    if d2 < rr * rr and math.abs(n.y - p.y) < p.height and (n.radius or 0) > 0 then -- legends18: a radius-0 actor (a walk-through prop: fern, grass, shrub, canopy; a captive / legendShow) no longer pushes Wes by his own radius - the ranch's (29,135) stick was a dry shrub
       local d = math.sqrt(d2)
       if d < 1e-4 then dx, dz, d = 1, 0, 1 end
       nx, nz = n.x + dx / d * rr, n.z + dz / d * rr
@@ -363,6 +365,7 @@ function F:update(dt)
   pcall(require("src.colosseum.ColosseumAudio").update) -- round 14: looping effects
   local p = self.player
   if not p then return end
+  pcall(require("src.colosseum.field.HoOh73").tick, self, dt) -- story73: the disc's HO-OH gift after a CONTINUE (0x800886D0)
   -- camera turn / zoom (keyboard, right stick)
   local k = love.keyboard.isDown
   if k("q") then self.camYaw = self.camYaw - dt * 1.8 end
@@ -427,6 +430,7 @@ function F:update(dt)
   if self.scripts and not (self.events and self.events.black67) then self.scripts:update(dt) end -- story67: the floor's main starts with the fade in (0x80100B24 state 4)
   if self.props then self.props:update(dt) end -- round 8
   p = self.player -- a door may have loaded another room
+  do local okW, FW = pcall(require, "src.colosseum.follow.Follow"); if okW then pcall(FW.tick, self, dt) end end -- follow1: the lead POKeMON follows Wes (follow/Follow)
   -- camera follow (smoothed)
   local tx, ty, tz = p.x, p.y + F.FIRST_CAMERA.height, p.z
   local c = self.camTarget
@@ -443,6 +447,7 @@ function F:update(dt)
     self.occluded = t ~= nil
     if t then want = math.max(10, t * want - 3) end
   end
+  do local okG, w2 = pcall(function() return require("src.colosseum.plus.polish.PolishCamGuard").field(self, c, want) end); if okG and type(w2) == "number" then want = w2 end end -- polish12: a + room's eye kept out of its walls / rock (polish/PolishCamGuard)
   local cur = self.camDistEff or want
   local rate = want < cur and 20 or 3
   self.camDistEff = cur + (want - cur) * (1 - math.exp(-dt * rate))
@@ -618,6 +623,7 @@ function F:draw3d(L)
     self.canvas = love.graphics.newCanvas(vw, vh, { dpiscale = 1 })
   end
   local g = love.graphics
+  local dg0 = require("src.colosseum.render.DrawGuard").depth() -- kyogre2: the stack depth before this draw (the DIVE crash: render/DrawGuard)
   g.push("all")
   g.setCanvas({ self.canvas, depth = true })
   require("src.colosseum.render.gfx.Gfx").bind(self, "field") -- gfx: graphics settings target (MSAA / HDR / depth texture)
@@ -627,7 +633,7 @@ function F:draw3d(L)
   self.viewProj, self.viewMat = vp, view
   local opts = { flipY = -1, texMatrix = true }
   if self.room then
-    self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = self.noCull })
+    self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = self.noCull, pass = require("src.colosseum.render.XluPass77").first(self) }) -- story77: opaque parts now, translucent after the actors (render/XluPass77)
   end
   if self.props then self.props:draw(vp, view, opts) end -- round 8: doors / props
   local tp = 0
@@ -636,14 +642,18 @@ function F:draw3d(L)
   -- round 7: the partner (FieldCutscene)
   local pa = self.partner
   if pa and self.scripts and self.scripts.cut and self.scripts.cut:partnerShown() then pa:draw(vp, view, opts) end
+  do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW then pcall(FW.draw3d, self, vp, view, opts) end end -- follow1: the walking POKeMON (follow/Follow)
   if self.scripts and self.scripts.cut and self.scripts.cut.spot60 then pcall(require("src.colosseum.field.Spot60").draw3d, self, vp, view, opts) end -- story60: native 131's surprise model
+  pcall(require("src.colosseum.render.XluPass77").last, self, vp, view) -- story77: the room's translucent parts after everything opaque (render/XluPass77)
   self.poseMs = tp
   if self.overlay then self.overlay:draw(vp, { flipY = -1 }) end
   local after = g.getStats()
   self.stats3d = { drawcalls = after.drawcalls - before.drawcalls }
+  do local QM = package.loaded["src.colosseum.plus.ux.QuestMarkers"]; if QM then pcall(QM.draw3d, self, vp, view) end end -- plusux1: side-quest markers over + people (plus/ux/QuestMarkers)
   require("src.colosseum.render.gfx.Gfx").finish(self, vp, view) -- gfx: shadows / post-processing
   g.setCanvas()
   g.pop()
+  require("src.colosseum.render.DrawGuard").unwind(dg0) -- kyogre2: a pass that errored between its push and pop left the canvas bound ("Cannot render a Canvas to itself")
   g.setColor(1, 1, 1)
   self.canvas:setFilter("linear", "linear")
   g.draw(self.canvas, L.view.x, L.view.y, 0, L.view.w / vw, L.view.h / vh)
@@ -747,6 +757,7 @@ function F:draw()
   if self.showHud then self:drawHud(L) end
   self:drawStick(L)
   if self.scripts and self.scripts.cut then self.scripts.cut:drawOverlay(L) end -- round 7: fades, emotes
+  pcall(require("src.colosseum.field.HoOh73").draw, self, L) -- story74: the HO-OH gift scene (0x80265F94)
   if self.events then self.events:draw(L) end
   if self.scripts and self.scripts.shop then self.scripts.shop:draw(L) end -- round 7: mart / PC / heal
   if self.bag then self.bag:draw(L) end -- round 8: the field menu

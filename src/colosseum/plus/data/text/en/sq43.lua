@@ -1,0 +1,25 @@
+-- COLOSSEUM+ LEGENDS round 13: side quest SQ43 "Corra's Last Run" (ns "sq43"). Original wording.
+return {
+  kind = "text", lang = "en", ns = "sq43",
+  lines = {
+    title = "Corra's Last Run",
+    where = "PHENAC CITY - CORRA's parcel crate by the south plaza",
+    offer_hint = "Opens once Realgam Tower's doors stand open.",
+    done_hint = "CORRA's last parcel reached the Day-Care. She'll carry the Day-Care's news to you from now on.",
+    corra_name = "CORRA", pip_name = "PIP",
+    step_ask = "Ask CORRA about her last parcel (her crate in PHENAC CITY)",
+    step_deliver = "Take the parcel to PIP, the Day-Care's runner, in AGATE VILLAGE",
+    step_back = "Tell CORRA the parcel arrived",
+    corra_ask = { "Wes! Perfect timing. One last parcel, and then I hang up the satchel for good.", "It's for the Agate Day-Care - feed, blankets, an egg-warmer. Their runner, PIP, meets the couriers in the village.", "Only... my bike's in pieces and the tower's got every road jammed tonight." },
+    corra_will = "Carry CORRA's last parcel to Agate?",
+    corra_go = "You're a lifesaver. PIP will be by the village paths - small, fast, can't miss her.",
+    corra_later = "No rush. Well. A little rush.",
+    corra_wait = "PIP's in Agate, by the village paths. The parcel's heavier than it looks, sorry!",
+    corra_thanks = { "It got there? Then that's my last run, done right.", "Here - a courier's lucky stone. Kept me steady on a lot of bad roads.", "And listen: the Day-Care folk still write to me. Anything they want you to know, I'll bring it. Old habits." },
+    link_line = "The DAY-CARE COURIER LINK: CORRA will bring the Day-Care's news to Wes.",
+    corra_after = "Retired! Me! ...I give it a week.",
+    pip_idle = "I'm waiting on CORRA's parcel. She's never late. Well. Almost never.",
+    pip_take = { "Oh! CORRA's parcel - you brought it? Thank you thank you!", "Feed, blankets, the egg-warmer... the keepers will be so glad. Tell CORRA it all arrived safe!" },
+    pip_after = "The egg-warmer works! Tell CORRA!",
+  },
+}

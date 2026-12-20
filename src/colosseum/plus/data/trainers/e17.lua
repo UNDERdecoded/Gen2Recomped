@@ -2,7 +2,7 @@
 -- characters of the Cipher remnant - the Collector's people). Post-game levels (10.4: E2-E9 Shadows 55-72; the Works sit
 -- after E2 and before E13): FULL teams with held items and hand-picked movesets, the disc's trainer AI by reference
 -- (`ai` = a disc trainer row whose AI profile switches and uses items: PlusBattle -> Battle24AI / Battle25AI).
--- Species by the disc's index (Gen 1-2 = their dex numbers). Shadows = the roster's E17 rows sh47-sh53 (moves: SHADOW RUSH
+-- Species by the disc's index (Gen 1-2 = their dex numbers). Shadows = the roster's E17 rows sh47-sh53 (roster r1: one Shadow per species - the rows that were the disc's own Shadows now PERSIAN / SWELLOW / SANDSLASH / OCTILLERY / HARIYAMA / GIRAFARIG / GOLEM, sh54 JYNX, sh58 KECLEON, sh67 ARCANINE) (moves: SHADOW RUSH
 -- + the level-up moves, hidden until purified, as the disc does). Item rows: 142 SITRUS, 141 LUM, 183 QUICK CLAW,
 -- 198 SCOPE LENS, 200 LEFTOVERS, 208 MAGNET, 211 POISON BARB, 213 SPELL TAG, 215 CHARCOAL.
 -- UMBRAL round 2: every E17 battle is on the CIPHER LAB's own interior battle floor (D1_labo_B1_bf: the coordinator's pick
@@ -20,14 +20,14 @@ return {
     { id = "ivo", name = "ivo_name", model = "pkx_agent_m_a1", stage = "D1_labo_B1_bf", prize = 4600, lose = "whiteout", ai = AI,
       intro = "ivo_intro", after = "ivo_after", beaten = "ivo_beaten",
       mons = {
-        { species = 215, level = 60, shadow = "sh47" },
+        { species = 53, level = 60, shadow = "sh47" },
         { species = 229, level = 61, moves = { 53, 242, 261, 46 }, item = 215 },     -- Houndoom (Flamethrower, Crunch, Will-O-Wisp, Roar; Charcoal)
         { species = 24, level = 60, moves = { 188, 89, 137, 242 }, item = 211 },     -- Arbok (Sludge Bomb, Earthquake, Glare, Crunch; Poison Barb)
       } },
     { id = "petra", name = "petra_name", model = "pkx_agent_f_a1", stage = "D1_labo_B1_bf", prize = 4600, lose = "whiteout", ai = AI,
       intro = "petra_intro", after = "petra_after", beaten = "petra_beaten",
       mons = {
-        { species = 198, level = 60, shadow = "sh48" },
+        { species = 305, level = 60, shadow = "sh48" },
         { species = 110, level = 61, moves = { 188, 261, 114, 85 }, item = 200 },    -- Weezing (Sludge Bomb, Will-O-Wisp, Haze, Thunderbolt; Leftovers)
         { species = 230, level = 61, moves = { 57, 58, 225, 97 }, item = 142 },      -- Kingdra (Surf, Ice Beam, DragonBreath, Agility; Sitrus)
       } },
@@ -35,14 +35,14 @@ return {
     { id = "orsk", name = "orsk_name", model = "pkx_kenkyuin_a1", stage = "D1_labo_B1_bf", prize = 4900, lose = "whiteout", ai = AI,
       intro = "orsk_intro", after = "orsk_after", beaten = "orsk_beaten",
       mons = {
-        { species = 207, level = 61, shadow = "sh49" },
+        { species = 28, level = 61, shadow = "sh49" },
         { species = 89, level = 62, moves = { 188, 7, 8, 153 }, item = 183 },        -- Muk (Sludge Bomb, Fire Punch, Ice Punch, Explosion; Quick Claw)
         { species = 82, level = 62, moves = { 85, 86, 103, 129 }, item = 208 },      -- Magneton (Thunderbolt, Thunder Wave, Screech, Swift; Magnet)
       } },
     { id = "wenna", name = "wenna_name", model = "pkx_kenkyuin_a1", stage = "D1_labo_B1_bf", prize = 4900, lose = "whiteout", ai = AI,
       intro = "wenna_intro", after = "wenna_after", beaten = "wenna_beaten",
       mons = {
-        { species = 211, level = 61, shadow = "sh50" },
+        { species = 224, level = 61, shadow = "sh50" },
         { species = 73, level = 62, moves = { 57, 188, 92, 58 }, item = 200 },       -- Tentacruel (Surf, Sludge Bomb, Toxic, Ice Beam; Leftovers)
         { species = 97, level = 62, moves = { 94, 95, 138, 9 }, item = 141 },        -- Hypno (Psychic, Hypnosis, Dream Eater, ThunderPunch; Lum)
       } },
@@ -50,15 +50,15 @@ return {
     { id = "drey", name = "drey_name", model = "pkx_agent_m_a2", stage = "D1_labo_B1_bf", prize = 5200, lose = "whiteout", ai = AI,
       intro = "drey_intro", after = "drey_after", beaten = "drey_beaten",
       mons = {
-        { species = 210, level = 62, shadow = "sh51" },
+        { species = 336, level = 62, shadow = "sh51" },
         { species = 169, level = 63, moves = { 332, 242, 109, 92 }, item = 198 },    -- Crobat (Aerial Ace, Crunch, Confuse Ray, Toxic; Scope Lens)
         { species = 208, level = 62, moves = { 89, 231, 157, 103 }, item = 142 },    -- Steelix (Earthquake, Iron Tail, Rock Slide, Screech; Sitrus)
       } },
     { id = "harrow", name = "harrow_name", model = "pkx_agent_m_a4", stage = "D1_labo_B1_bf", prize = 9800, lose = "whiteout", ai = AI, double = true,
       after = "harrow_after",
       mons = {
-        { species = 234, level = 64, shadow = "sh52" },
-        { species = 227, level = 64, shadow = "sh53" },
+        { species = 203, level = 64, shadow = "sh52" },
+        { species = 76, level = 64, shadow = "sh53" },
         { species = 94, level = 65, moves = { 247, 85, 95, 261 }, item = 213 },      -- Gengar (Shadow Ball, Thunderbolt, Hypnosis, Will-O-Wisp; Spell Tag)
         { species = 217, level = 65, moves = { 216, 89, 242, 14 }, item = 183 },     -- Ursaring (Return, Earthquake, Crunch, Swords Dance; Quick Claw)
       } },
@@ -67,7 +67,7 @@ return {
     { id = "merrit", name = "merrit_name", model = "pkx_kenkyuin_a1", stage = "D1_labo_B1_bf", prize = 5400, lose = "whiteout", ai = AI,
       intro = "merrit_intro", after = "merrit_after", beaten = "merrit_beaten",
       mons = {
-        { species = 200, level = 63, shadow = "sh54" },
+        { species = 124, level = 63, shadow = "sh54" },
         { species = 65, level = 64, moves = { 94, 247, 105, 86 }, item = 141 },       -- Alakazam (Psychic, Shadow Ball, Recover, Thunder Wave; Lum)
         { species = 101, level = 63, moves = { 85, 153, 113, 86 }, item = 208 },     -- Electrode (Thunderbolt, Explosion, Light Screen, Thunder Wave; Magnet)
         { species = 205, level = 64, moves = { 191, 229, 89, 153 }, item = 200 },    -- Forretress (Spikes, Rapid Spin, Earthquake, Explosion; Leftovers)
@@ -102,7 +102,7 @@ return {
       stage = "D1_labo_B1_bf", prize = 12000, lose = "whiteout", ai = AI, double = true,
       after = "lisette_after",
       mons = {
-        { species = 322, level = 65, shadow = "sh58" },
+        { species = 317, level = 65, shadow = "sh58" },
         { species = 379, level = 65, shadow = "sh59" },
         { species = 380, level = 65, shadow = "sh60" },
         { species = 378, level = 66, shadow = "sh61" },
@@ -122,7 +122,7 @@ return {
     { id = "corvin", name = "corvin_name", model = "pkx_agent_m_a2", stage = "D1_labo_B1_bf", prize = 6400, lose = "whiteout", ai = AI,
       intro = "corvin_intro", after = "corvin_after", beaten = "corvin_beaten",
       mons = {
-        { species = 229, level = 67, shadow = "sh67" },
+        { species = 59, level = 67, shadow = "sh67" },
         { species = 112, level = 67, moves = { 89, 157, 224, 14 }, item = 183 },     -- Rhydon (Earthquake, Rock Slide, Megahorn, Swords Dance; Quick Claw)
         { species = 103, level = 67, moves = { 94, 202, 79, 153 }, item = 142 },     -- Exeggutor (Psychic, Giga Drain, Sleep Powder, Explosion; Sitrus)
         { species = 71, level = 66, moves = { 75, 188, 79, 14 }, item = 211 },       -- Victreebel (Razor Leaf, Sludge Bomb, Sleep Powder, Swords Dance; Poison Barb)

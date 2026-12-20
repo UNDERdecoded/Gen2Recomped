@@ -29,7 +29,7 @@
 local Cmdl = require("src.colosseum.CmdlFormat")
 
 local P = {}
-P.VERSION = 1             -- bump when the cut changes (the in-memory key carries it)
+P.VERSION = 2             -- bump when the cut changes (the in-memory key carries it) -- polish12: `also` selections (2)
 P.TOL = 0.3               -- default box tolerance (u) for islands
 P.MAX_ROOMS = 6           -- parsed rooms kept (each ~2-8 MB of arrays while kept)
 P.stats = { cuts = 0, rooms = 0, cutMs = 0, roomMs = 0, misses = 0 }
@@ -205,6 +205,17 @@ function P.select(g, def)
         for _, d in ipairs(drop) do if inBox(d, cx, cy, cz, 0) then ok = false; break end end
       end
       if ok then out[#out + 1] = t end
+    end
+  end
+  -- polish12 (user bug: borrowed sanctuary pines had no leaves): `also = { { box = { ... }, mats = { ... }, pick? } }` adds
+  -- further selections to the same cut at their own positions - a pine's LEAF SPRAYS (separate 5-triangle islands of the
+  -- foliage material hanging off its boughs, outside the trunk's box) travel with it
+  if type(def.also) == "table" and not def._also then
+    local have = {}
+    for _, t in ipairs(out) do have[t] = true end
+    for _, a2 in ipairs(def.also) do
+      local sub = { box = a2.box, mats = a2.mats, dropMats = a2.dropMats, pick = a2.pick, tol = a2.tol or def.tol, minTris = a2.minTris, _also = true }
+      for _, t in ipairs(P.select(g, sub) or {}) do if not have[t] then have[t] = true; out[#out + 1] = t end end
     end
   end
   table.sort(out, function(p, q) local mp, mq = g.triMat[p], g.triMat[q]; if mp ~= mq then return mp < mq end return p < q end)
@@ -522,6 +533,8 @@ function P.cutModel(field, ref, def, theme, scale)
   local CmdlMesh = require("src.colosseum.render.CmdlMesh")
   local mesh, merr = CmdlMesh.fromBytes(bytes, field.texCache)
   if mesh then attachTev(field.cache, g.rec, mesh, info.matMap) end
+  if mesh then pcall(function() require("src.colosseum.models.TexAlpha").attach(mesh) end) end -- polish12 (user bug: the sanctuary pines lost their needles elsewhere): the base maps' ALPHAMAP rule, as CmdlMesh.load gives the home room (models/TexAlpha) - without it an opaque part was cut below texel alpha 0.3
+  if mesh then pcall(function() require("src.colosseum.plus.zfight.ZBias").piece(mesh, info.bmax[2] - info.bmin[2]) end) end -- zfight1: a flat piece (rug, mat, grate) lies ON the floor: it wins the depth tie (plus/zfight/ZBias)
   local rec = { file = key, name = key, archive = "piece", piece = ref, bmin = info.bmin, bmax = info.bmax }
   local m = { rec = rec, mesh = mesh, err = merr, clips = {}, speeds = {}, tc = field.texCache, piece = { def = def, info = info, coll = P.collision(def, info, scale) } }
   field.models[key] = m

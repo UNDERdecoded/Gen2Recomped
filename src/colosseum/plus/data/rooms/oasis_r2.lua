@@ -14,6 +14,7 @@ return {
   title = "WASH-BEND OASIS",
   entries = { { 0, 0, 250, 180 }, { -30, 0, 0, 180 }, { 50, 0, 60, 180 } }, -- 2 / 3: on the deep patches (back up from below, riding)
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "canyon", x0 = -220, z0 = -220, x1 = 220, z1 = 340, -- polish1: z1 280 -> 340 (the camera stood inside the south wall at the way in)
     wallH = 60,

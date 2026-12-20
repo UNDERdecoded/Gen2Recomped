@@ -70,10 +70,17 @@ M.segDist = segDist
 local function waterOf(room, w)
   if type(w) == "table" then return { x = w.x or w[1], z = w.z or w[2], r = w.r or w[3] } end
   for _, o in ipairs((room and room.obstacles) or {}) do
-    if o.id == w and o.r then return { x = o.x or 0, z = o.z or 0, r = o.r } end
+    if o.id == w and o.r then return { x = o.x or 0, z = o.z or 0, r = o.r, def = o } end -- (polish12: def = a shaped pool's outline)
   end
   return nil
 end
+
+-- polish12: the shore's radius at bearing a - a shaped pool's own outline (polish/PolishWater), else its circle
+local function rad(s, a)
+  if s.def and s.def.shape then local okW, W = pcall(require, "src.colosseum.plus.polish.PolishWater"); if okW and W.shaped(s.def) then return W.radiusAt(s.def, a) end end
+  return s.r
+end
+M.shoreR = rad
 
 -- the waterline's distance into the water from the collision edge at angle a of a circle (never < 1)
 function M.wander(sh, a, seed)
@@ -127,7 +134,7 @@ function M.raw(R, x, z)
   for _, s in ipairs(R.shores) do
     local dx, dz = x - s.x, z - s.z
     local dist = sqrt(dx * dx + dz * dz)
-    local dd = s.r - dist
+    local dd = rad(s, atan2(dz, dx)) - dist
     local reach = (s.band or 40) + 2
     if dd <= -reach then h = h + (s.rise or 3)
     else
@@ -254,7 +261,7 @@ function M.bind(room)
     if c then
       local rec = {}
       for k, v in pairs(s) do rec[k] = v end
-      rec.x, rec.z, rec.r, rec.seed = c.x, c.z, c.r, (s.seed or (R.seed + i * 13))
+      rec.x, rec.z, rec.r, rec.seed, rec.def = c.x, c.z, c.r, (s.seed or (R.seed + i * 13)), c.def
       R.shores[#R.shores + 1] = rec
     end
   end
@@ -285,10 +292,61 @@ function M.bind(room)
     grid[j] = row
   end
   R.grid, R.gx0, R.gz0, R.gnx, R.gnz = grid, x0, z0, nx, nz
+  -- polish14: relief.sun = { x, y, z } (toward the light; default M.SUN) and relief.cast = { k = 0.55, reach = 60 }:
+  -- the relief's own CAST SHADOWS (crater bowls, rims, dunes) baked per grid point by a march toward the sun
+  R.sun = M.sunOf(rl)
+  if type(rl.cast) == "table" then R.cast = M.castGrid(R, rl.cast) end
   def._relief = R
   M.stats.binds = M.stats.binds + 1
   M.stats.gridMs = ((love and love.timer and love.timer.getTime() or os.clock()) - t0) * 1000
   return R
+end
+
+-- polish14: the relief's light direction (unit, toward the sun)
+function M.sunOf(rl)
+  local S = type(rl) == "table" and type(rl.sun) == "table" and rl.sun or M.SUN
+  local l = sqrt(S[1] * S[1] + S[2] * S[2] + S[3] * S[3])
+  return { S[1] / l, S[2] / l, S[3] / l }
+end
+-- polish14: the cast-shadow grid (0 lit .. 1 shadowed) over the relief grid: from every grid point a march toward the
+-- sun; shadowed where the ground ahead rises over the sun's ray (soft over `soft` u)
+function M.castGrid(R, c)
+  local S = R.sun or M.SUN
+  local hl = sqrt(S[1] * S[1] + S[3] * S[3])
+  if hl < 1e-4 then return nil end
+  local dx, dz, tanE = S[1] / hl, S[3] / hl, c.rise or (S[2] / hl) -- (c.rise: the shadows' own slope - a lower sun than the shading)
+  local G = M.GRID
+  local reach, soft = c.reach or 60, c.soft or 2.5
+  local out = {}
+  for j = 0, R.gnz - 1 do
+    local row = {}
+    local z = R.gz0 + j * G
+    for i = 0, R.gnx - 1 do
+      local x = R.gx0 + i * G
+      local h0 = R.grid[j][i]
+      local sh = 0
+      local t = G * 0.8
+      while t <= reach do
+        local over = M.gridH(R, x + dx * t, z + dz * t) - h0 - t * tanE
+        if over > 0 then sh = max(sh, smooth(over / soft)); if sh >= 1 then break end end
+        t = t + G * 0.8
+      end
+      row[i] = sh
+    end
+    out[j] = row
+  end
+  return out
+end
+function M.castAt(R, x, z)
+  local Cg = R.cast
+  if not Cg then return 0 end
+  local G = M.GRID
+  local fx, fz = (x - R.gx0) / G, (z - R.gz0) / G
+  local i, j = floor(fx), floor(fz)
+  if i < 0 or j < 0 or i >= R.gnx - 1 or j >= R.gnz - 1 then return 0 end
+  local tx, tz = fx - i, fz - j
+  local a, b, c, d = Cg[j][i], Cg[j][i + 1], Cg[j + 1][i], Cg[j + 1][i + 1]
+  return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz
 end
 
 -- the grid's (smooth) height at (x, z): bilinear
@@ -320,7 +378,7 @@ function M.paint(R, x, z, h)
   local r, g, b = 1, 1, 1
   for _, s in ipairs(R.shores) do
     local dx, dz = x - s.x, z - s.z
-    local dd = s.r - sqrt(dx * dx + dz * dz)
+    local dd = rad(s, atan2(dz, dx)) - sqrt(dx * dx + dz * dz)
     if dd > -14 then
       local c = M.wander(s, atan2(dz, dx), s.seed)
       if dd < c then
@@ -415,10 +473,11 @@ local function displace(R, q, isGround, lift)
       q[10], q[11], q[12] = nx / l, ny / l, nz / l
       -- BAKED SLOPE LIGHT (the disc's ground carries its light in the vertex colours): sun-facing slopes brighter,
       -- the far sides darker, exaggerated so a few units of relief read from the high field camera
-      local S = M.SUN
+      local S = R.sun or M.SUN
       local d = (q[10] * S[1] + q[11] * S[2] + q[12] * S[3]) - S[2]
-      slope = max(0.55, min(1.25, 1 + d * (R.relief.relight or 2.2)))
+      slope = max(R.relief.slopeMin or 0.55, min(R.relief.slopeMax or 1.25, 1 + d * (R.relief.relight or 2.2)))
     end
+    if R.cast then slope = slope * (1 - (R.relief.cast.k or 0.55) * M.castAt(R, x, z)) end -- polish14: the relief's cast shadows
     local r, g, b = M.paint(R, x, z, h)
     r, g, b = r * slope, g * slope, b * slope
     q[6], q[7], q[8] = min(255, q[6] * r), min(255, q[7] * g), min(255, q[8] * b)
@@ -596,7 +655,8 @@ function M.waterline(R, s, a)
   local c = M.wander(s, a, s.seed)
   -- search outward from deep water: find the dist where height rises above the water
   local function hAt(d) return M.gridH(R, s.x + cos(a) * d, s.z + sin(a) * d) - M.WATER_Y - 0.08 end
-  local d0, d1 = s.r - c - 8, s.r + 2
+  local ra = rad(s, a)
+  local d0, d1 = ra - c - 8, ra + 2
   if hAt(d0) > 0 or hAt(d1) < 0 then return nil end
   for _ = 1, 18 do
     local m = (d0 + d1) / 2

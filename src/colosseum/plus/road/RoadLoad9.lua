@@ -111,6 +111,15 @@ function M.installSelect()
         end
       end
     end
+    if type(def.also) == "table" and not def._also then -- polish12: the piece's `also` selections (a borrowed pine's leaf sprays: assets/Pieces.select)
+      local have = {}
+      for _, t in ipairs(out) do have[t] = true end
+      for _, a2 in ipairs(def.also) do
+        for _, t in ipairs(P.select(g, { box = a2.box, mats = a2.mats, dropMats = a2.dropMats, pick = a2.pick, tol = a2.tol or def.tol, minTris = a2.minTris, _also = true }) or {}) do
+          if not have[t] then have[t] = true; out[#out + 1] = t end
+        end
+      end
+    end
     table.sort(out, function(p, q) local mp, mq = g.triMat[p], g.triMat[q]; if mp ~= mq then return mp < mq end return p < q end)
     M.stats.fastSelects = (M.stats.fastSelects or 0) + 1
     return out

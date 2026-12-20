@@ -33,10 +33,11 @@ return {
   offer = OPT,
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "plus:p1_bunks", x = -66, z = 74, label = "p1.where" },
+  where = { room = "plus:p1_hall", x = 34, z = -100, label = "p1.where" },
   giver = "jory",
   flags = { "optin", "intro", "asked", "met_brisk", "canyon", "homestead", "hid", "beat_brisk", "reported", "whisper", "machine", "done",
-    "spar1", "spar2", "spar3", "lore_board", "lore_ledger", "lore_photo" },
+    "spar1", "spar2", "spar3", "lore_board", "lore_ledger", "lore_photo",
+    "lounge_seen", "yard_seen", "night_seen", "charge", "blown", "breach_seen" }, -- (round 18)
   vars = { "state", "paint" },
   speakers = {
     jory = { name = "jory_name", npc = "p1_jory" },
@@ -48,12 +49,14 @@ return {
     cook = { name = "cook_name", npc = "p1_cook" },
   },
   steps = {
-    { id = "boss", text = "step_boss", flag = "asked", where = { room = "plus:p1_lounge", x = 96, z = -26 } },
-    { id = "yard", text = "step_yard", flag = "canyon", where = { room = "plus:p1_yard", x = -36, z = 240 } },
+    { id = "boss", text = "step_boss", flag = "asked", where = { room = "plus:p1_lounge", x = 26, z = 46 } },
+    { id = "yard", text = "step_yard", flag = "canyon", where = { room = "plus:p1_yard", x = -100, z = 540 } },
     { id = "home", text = "step_home", flag = "homestead", where = { room = "plus:p1_canyon", x = 0, z = -220 } },
     { id = "brisk", text = "step_brisk", flag = "beat_brisk", where = { room = "plus:p1_canyon", x = 0, z = -150 } },
-    { id = "report", text = "step_report", flag = "reported", where = { room = "plus:p1_lounge", x = 96, z = -26 } },
-    { id = "machine", text = "step_machine", flag = "machine", where = { room = "plus:p1_lounge", x = 96, z = -18 } },
+    { id = "report", text = "step_report", flag = "reported", where = { room = "plus:p1_lounge", x = 0, z = 44 } },
+    { id = "jory", text = "step_jory", flag = "whisper", where = { room = "plus:p1_hall", x = 34, z = -100 } },
+    { id = "vault", text = "step_vault", flag = "blown", where = { room = "plus:p1_hall", x = 59, z = -58 } },
+    { id = "machine", text = "step_machine", flag = "machine", where = { room = "plus:p1_snag", x = 2, z = 24 } },
   },
   scripts = {
     -- the chapter's first scene (plus/prologue/Prologue starts it on the first frame in the bunk room)
@@ -63,14 +66,24 @@ return {
       p.wait(3.4)
       p.setFlag("intro")
       p.setQuest("active")
-      p.speaker("jory")
+      -- SCENE (round 18): the hideout, the night before the job - the camera comes down the north hall into the bunk room
+      p.proCam({ x = 2, z = -60, yaw = 200, pitch = 58, dist = 210, secs = 0.01 })
+      p.wait(0.2)
+      p.proCam({ x = 30, z = -100, yaw = 150, pitch = 40, dist = 120, secs = 3.2 })
+      p.wait(3.3)
+      p.proCam({ x = 40, y = -4, z = -106, yaw = 20, pitch = 56, dist = 84, secs = 1.4 })
+      p.walk("p1_jory", 38, -106)
       p.face("p1_jory", "player")
+      p.proAlert("p1_jory")
+      p.wait(0.6)
+      p.speaker("jory")
       p.say("jory_wake")
       p.speaker("player")
       p.say("wes_wake")
       p.speaker("jory")
       p.say("jory_boss")
       p.speaker(nil)
+      p.proCamEnd(0.9)
       p.unlock()
     end,
     talk_jory = function(p)
@@ -78,32 +91,148 @@ return {
       p.face("p1_jory", "player")
       if p.flag("reported") then
         if not p.flag("whisper") then
+          -- SCENE: the whisper - the bunk room's lights low, JORY close, the charge passed over
+          p.lock()
+          p.proCam({ x = 38, y = -4, z = -106, yaw = 20, pitch = 56, dist = 84, secs = 1.0 })
+          p.wait(1.0)
           p.say("jory_whisper")
+          p.speaker(nil); p.say("charge_get")
+          p.setFlag("charge")
           p.setFlag("whisper")
+          p.speaker("jory"); p.say("jory_night")
+          p.proCamEnd(0.8)
+          p.speaker(nil)
+          p.unlock()
         else p.say("jory_whisper_again") end
         return
       end
       if p.flag("asked") then p.say("jory_job"); return end
       p.say("jory_boss_again")
     end,
-    -- GONZAP in the lounge: the job, then the report
+    -- the lounge on first sight (SCENE: the length of the room, to the boss at his desk)
+    lounge_first = function(p)
+      if p.flag("lounge_seen") then return end
+      p.setFlag("lounge_seen")
+      p.lock()
+      p.proCam({ x = 0, y = 0, z = -40, yaw = 0, pitch = 58, dist = 150, secs = 0.01 })
+      p.wait(0.2)
+      p.proCam({ x = 0, y = -4, z = 30, yaw = 340, pitch = 56, dist = 110, secs = 3.0 })
+      p.speaker(nil); p.say("lounge_look")
+      p.proCamEnd(1.0)
+      p.unlock()
+    end,
+    -- the yard on first sight (SCENE: the hideout's front in the cliff, as the opening movie first shows it)
+    yard_first = function(p)
+      if p.flag("yard_seen") then return end
+      p.setFlag("yard_seen")
+      p.lock()
+      p.proCam({ x = 4, z = 40, yaw = 10, pitch = 14, dist = 230, secs = 0.01 })
+      p.wait(0.2)
+      p.proCam({ x = 4, z = 60, yaw = 350, pitch = 22, dist = 150, secs = 3.2 })
+      p.speaker(nil); p.say("yard_look")
+      p.proCam({ x = -60, z = 470, yaw = 20, pitch = 30, dist = 200, secs = 2.2 })
+      p.wait(2.2)
+      p.say("yard_road")
+      p.proCamEnd(1.2)
+      p.unlock()
+    end,
+    -- GONZAP at his desk: the briefing (SCENE), then the report
     talk_gonzap = function(p)
       p.speaker("gonzap")
       p.face("p1_gonzap", "player")
       if p.flag("reported") then p.say("gonzap_after"); return end
       if p.flag("beat_brisk") then
+        p.lock()
+        p.proCam({ x = 22, y = -4, z = 44, yaw = 250, pitch = 56, dist = 84, secs = 1.0 })
         p.say("gonzap_report")
         p.speaker("player"); p.say("wes_report")
         p.speaker("gonzap"); p.say("gonzap_dismiss")
+        p.proShake(1.2, 0.4)
+        p.say("gonzap_machine")
         p.setFlag("reported")
         p.speaker(nil); p.say("report_after")
+        p.proCamEnd(0.8)
+        p.unlock()
         return
       end
       if p.flag("asked") then p.say("gonzap_go"); return end
+      p.lock()
+      p.proCam({ x = 24, y = -4, z = 46, yaw = 250, pitch = 56, dist = 84, secs = 1.2 })
+      p.wait(1.2)
       p.say("gonzap_job")
+      p.proCam({ x = 18, y = -4, z = 44, yaw = 250, pitch = 56, dist = 84, secs = 1.0 })
       p.speaker("player"); p.say("wes_job")
+      p.proCam({ x = 24, y = -2, z = 46, yaw = 250, pitch = 56, dist = 84, secs = 0.8 })
       p.speaker("gonzap"); p.say("gonzap_brisk")
       p.setFlag("asked")
+      p.speaker(nil)
+      p.proCamEnd(0.8)
+      p.unlock()
+    end,
+    -- the night shift, first sight (SCENE: down the halls to each guard's post)
+    night = function(p)
+      if p.flag("night_seen") then return end
+      p.setFlag("night_seen")
+      p.lock()
+      p.proCam({ x = 2, y = -2, z = -112, yaw = 20, pitch = 56, dist = 90, secs = 1.4 })
+      p.wait(1.0)
+      p.proAlert("p1_guard_n")
+      p.speaker(nil); p.say("night_n")
+      p.proCam({ x = 8, y = -2, z = -14, yaw = 20, pitch = 56, dist = 100, secs = 1.6 })
+      p.wait(1.6)
+      p.say("night_w")
+      p.proCam({ x = 52, y = -2, z = -58, yaw = 330, pitch = 56, dist = 110, secs = 1.8 })
+      p.wait(1.8)
+      p.say("night_v")
+      p.proCamEnd(1.0)
+      p.say("night_hint")
+      p.unlock()
+    end,
+    -- the hall's way out at night: not now
+    no_leave = function(p) p.speaker(nil); p.say("night_stay") end,
+    -- the vault's door by day
+    vault_shut = function(p) p.speaker("grunt"); p.say("vault_day") end,
+    -- the vault door at night: the charge (SCENE: set, back off, the blast) -> through the breach
+    vault = function(p)
+      if p.flag("blown") then return end
+      if not p.flag("charge") then p.speaker(nil); p.say("vault_locked"); return end
+      p.speaker(nil)
+      if not p.yesno("vault_ask") then return end
+      p.lock()
+      p.proFace(90)
+      p.proCam({ x = 56, y = -2, z = -58, yaw = 270, pitch = 56, dist = 84, secs = 0.8 })
+      p.say("vault_set")
+      p.proWalk(36, -58, 4)
+      p.proFace(90)
+      p.proCam({ x = 50, y = -2, z = -58, yaw = 270, pitch = 56, dist = 90, secs = 0.8 })
+      p.wait(1.0)
+      p.proSfx(0x47)
+      p.proShake(4, 1.2)
+      p.fade("out", 0.15)
+      p.setFlag("blown")
+      p.wait(0.6)
+      p.say("vault_boom")
+      p.warp("plus:p1_snag", 1)
+      p.fade("in", 0.8) -- (the blast's white-out lifts on the vault side of the wall)
+    end,
+    -- the vault through the breach (SCENE: the smoke, the cage, the machine's red light)
+    breach = function(p)
+      if p.flag("breach_seen") then return end
+      p.setFlag("breach_seen")
+      p.lock()
+      p.proCam({ x = 0, z = 46, yaw = 0, pitch = 56, dist = 84, secs = 0.01 })
+      p.wait(0.3)
+      p.proShake(1.5, 0.8)
+      p.proCam({ x = -10, z = 26, yaw = 120, pitch = 56, dist = 84, secs = 2.6 })
+      p.wait(1.4)
+      p.proAlert("player")
+      p.speaker(nil); p.say("breach_look")
+      p.proCam({ x = -12, z = 24, yaw = 90, pitch = 56, dist = 84, secs = 1.4 })
+      p.wait(1.4)
+      p.say("machine_look")
+      p.proCamEnd(1.0)
+      p.say("breach_hint")
+      p.unlock()
     end,
     -- the lounge's door line before the job (the boss is busy until Wes has been called)
     lounge_in = function(p)
@@ -134,7 +263,7 @@ return {
     homestead = function(p)
       if p.flag("homestead") then return end
       p.lock()
-      p.camera({ yaw = 0, pitch = 42, dist = 150 })
+      if not (p.easeShot and p.easeShot(nil, { yaw = 0, pitch = 22, dist = 150 }, 0.01, { "p1_mira", "p1_osker", "p1_zig" })) then p.camera({ yaw = 0, pitch = 42, dist = 150 }) end -- scenes2: the family at their homestead framed (a subject shot, not an orbit round Wes; p.cameraReset below ends it)
       p.speaker("mira"); p.say("mira_hello")
       p.speaker("osker"); p.say("osker_hello")
       p.speaker("brisk"); p.say("brisk_take")
@@ -191,22 +320,31 @@ return {
     ledger = function(p) p.speaker(nil); p.say("ledger_look"); p.setFlag("lore_ledger") end,
     photo = function(p) p.speaker(nil); p.say("photo_look"); p.setFlag("lore_photo") end,
     bunk = function(p) p.speaker(nil); p.say("bunk_look") end,
-    -- the crate under the banner (the report's night): the SNAG MACHINE. The last beat - the disc's opening follows.
+    -- the cage in the vault: THE THEFT (SCENE) - the chapter's last beat; the opening movie picks up at its 22nd second
+    -- (the machine on Wes's arm, the smoke) and plays the escape and the explosion (p.prologueEnd -> Prologue.seekOpening)
     machine = function(p)
-      if not p.flag("whisper") then p.speaker(nil); p.say("machine_locked"); return end
+      if not p.flag("blown") then return end
       p.lock()
-      p.speaker(nil)
-      p.say("machine_look")
       p.speaker("player")
       p.say("wes_machine")
       p.speaker(nil)
       if not p.yesno("machine_ask") then p.say("machine_not_yet"); p.unlock(); return end
+      p.proWalk(4, 24, 3)
+      p.proFace(270)
+      p.proCam({ x = -6, z = 24, yaw = 60, pitch = 56, dist = 84, secs = 1.0 })
+      p.wait(0.6)
+      p.say("machine_reach")
+      -- the opening's own Wes (ken_c1, the machine room's own model) reaching through the bars: his clip 7 (by reference)
+      p.proClip("ken_c1", 7, "S2_snatchroom_1", 1.6)
       p.setFlag("machine")
       p.setFlag("done")
       p.setVar("paint", "snagem_red")
       p.setQuest("done")
-      p.say("machine_reach")
-      p.fade("out", 1.2)
+      p.proCam({ x = -4, z = 24, yaw = 60, pitch = 48, dist = 70, secs = 0.8 })
+      p.say("machine_got")
+      p.proShake(2.5, 1.0)
+      p.say("machine_alarm")
+      p.fade("out", 0.6)
       p.prologueEnd()
     end,
     -- (kept: a hand's line)

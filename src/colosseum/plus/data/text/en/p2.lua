@@ -26,6 +26,8 @@ return {
     tess_wait = "The convoy's at the SABLE DRIFT, off the road a short ride out. Bring them home.",
     tess_open = "HALE's truck made it back! The road's open again. The relay hut's still quiet, though - out past the dry wash.",
     tess_after = "Road's open, radio's back, convoy's home. Not bad for a day's ride.",
+    drift_hint = "The lead truck sits deepest, sand to its windows. Somebody is still inside the cab.",
+    relay_corra = "Someone in a courier's dust coat leans in the hut's doorway, watching the road.",
     drift_first = "The sand was still moving. Past the road's edge, a truck, a van and a water cart sat buried to the axles.",
     hale_help = {
       "You came out in this? You're out of your mind. Thank you.",

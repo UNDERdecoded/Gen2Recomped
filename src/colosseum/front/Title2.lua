@@ -65,6 +65,7 @@ end
 
 -- one frame of 0x8001EF78's loop (dt in seconds)
 function T.stepSlides(s, dt)
+  if type(s) ~= "table" then return s end -- story r68: never pairs(nil) (see FrontEnd.update's title loop)
   for k, pos in pairs(s) do
     if pos ~= 0 then
       local step = T.STEP_K * (0 - pos) * dt

@@ -234,7 +234,9 @@ function M.draw(lk, look, U, tex, view, amb, sun)
   -- flags, birds (alpha, depth tested; double sided - the caller turned culling off)
   v = {}
   local wt = { 1, 1, 1 }
+  local MPB = package.loaded["src.colosseum.plus.modelsplus.MpBuild3"] -- modelsplus3: the rebuilt flags / birds (plus/modelsplus/MpBuild3)
   for _, fl in ipairs(look.flags or {}) do
+    if not (MPB and MPB.flag(v, fl, t, M.flagPoint)) then -- modelsplus3
     local fx, fy, fz = fl[1], fl[2] or 30, fl[3]
     local fa = math.rad(fl.f or fl[6] or 0)
     local ca, sa = cos(fa), sin(fa)
@@ -251,6 +253,7 @@ function M.draw(lk, look, U, tex, view, amb, sun)
       end
     end
     for j = 0, ROWS - 1 do for i = 0, COLS - 1 do q(P[j][i], P[j][i + 1], P[j + 1][i + 1], P[j + 1][i]) end end
+    end -- modelsplus3
   end
   local nb = 0
   for _, b in ipairs(look.birds or {}) do
@@ -267,8 +270,10 @@ function M.draw(lk, look, U, tex, view, amb, sun)
       local tail = { x - fx * s * 0.7, y, z - fz * s * 0.7, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1 }
       local wl = { x + sx * s * 1.3 - fx * s * 0.2, y + lift, z + sz * s * 1.3 - fz * s * 0.2, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1 }
       local wr = { x - sx * s * 1.3 - fx * s * 0.2, y + lift, z - sz * s * 1.3 - fz * s * 0.2, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1 }
+      if not (MPB and MPB.bird(v, x, y, z, head, flap, s, col)) then -- modelsplus3
       v[#v + 1] = body; v[#v + 1] = tail; v[#v + 1] = wl
       v[#v + 1] = body; v[#v + 1] = wr; v[#v + 1] = tail
+      end -- modelsplus3
       nb = nb + 1
     end
   end

@@ -401,7 +401,9 @@ function P:update(dt)
     end
     if not any then self.armedDoors = true end
     self:updateZones(dt, f, set)
-    self:updateSight(f, set)
+    -- kyogre9 (PLUSUX's SPEED 6 report, played: LQ06's yard): a trigger that started a scene THIS frame holds the sight check -
+    -- COLE's sight fired in the same frame as the yard's reveal and his thread hung blocked forever (runner busy for good)
+    if not self.s.runner:busy() then self:updateSight(f, set) end
   end
 end
 

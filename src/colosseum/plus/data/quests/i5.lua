@@ -17,6 +17,25 @@
 -- Side quests (section 4): SQ30 Tobin's Trails (his three logbook pages), SQ31 Zone Breaker (CASS), SQ32 Lost Climber (a
 -- rope flown across the gully: TYPE PUZZLE FLYING), SQ33 Valley Mail (Tobin's letter to Agate).
 local OFFER = { discFlag = 2678 }
+-- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
+-- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
+-- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if
+-- the script ends early). shots = { { eye = {x,y,z}, at = {x,y,z}, secs = glide, hold = seconds, alert = id, say = key, who = speaker } }
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if p.flag(flag) then return false end
+  p.setFlag(flag)
+  p.lock(); p.wait(0.2); p.sceneBars(true) -- (a beat fired on arrival: let the new room's first frames run, the scene camera binds to that room)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, secs = (i == 1) and 0 or (s.secs or 1.6) })
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
+
 return {
   kind = "quest",
   id = "i5",
@@ -28,7 +47,7 @@ return {
   doneHint = "done_hint",
   where = { room = "D2_out", x = 66, z = -116, label = "i5.where" },
   giver = "tobin",
-  flags = { "asked", "seen_trail", "cairn1", "cairn2", "cairn3", "rubble", "seen_vista", "beat_kett", "phanpy_seen", "phanpy", "phanpy_rest", "rewarded", "done" },
+  flags = { "scene_vista", "asked", "seen_trail", "cairn1", "cairn2", "cairn3", "rubble", "seen_vista", "beat_kett", "phanpy_seen", "phanpy", "phanpy_rest", "rewarded", "done" },
   speakers = {
     tobin = { name = "tobin_name", npc = "i5_tobin" },
     kett = { name = "kett_name", npc = "i5_kett" },
@@ -103,7 +122,15 @@ return {
       p.say("vista_view")
     end,
     -- the overlook (first look)
-    vista = function(p) if not p.flag("seen_vista") then p.setFlag("seen_vista"); p.speaker(nil); p.say("vista_first") end end,
+    vista = function(p)
+      if p.flag("seen_vista") then return end
+      p.setFlag("seen_vista")
+      -- legends12 SCENE: THE OVERLOOK - up the saddle, over the shelf and out past the lip to the far country below
+      if not scene(p, "scene_vista", { { eye = { 0, 40, 220 }, at = { 0, 30, 80 }, hold = 0.5 },
+          { eye = { 0, 80, 20 }, at = { 0, 20, -200 }, secs = 2.6, hold = 0.3 },
+          { eye = { 20, 60, -150 }, at = { -10, 30, -246 }, secs = 3.0, hold = 0.6, say = "vista_first" }, -- scenes1: the lip and its cairn (the old target, 350 u past the room, framed nothing)
+          { eye = { -60, 50, -80 }, at = { -40, 14, -60 }, secs = 1.8, alert = "i5_kett" } }) then p.speaker(nil); p.say("vista_first") end
+    end,
     -- the CIPHER SURVEYOR at the overlook (a talk, or his line across the path)
     talk_kett = function(p)
       if p.flag("beat_kett") then return end

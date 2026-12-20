@@ -2,7 +2,9 @@
 -- Under who followed the old siding down looking for scrap, is lost in B4's dark end: three of the siding's lamps are dead
 -- (their breakers tripped). Wes resets the three (triggers by the lamps; each one lights its glow and pool); OSSIE, who had
 -- a CHINCHOU keeping him company down there with its lights, gives it to Wes in thanks (a gift: party or PC). The plan's
--- "Light CHINCHOU (wild, bonded)" is LIGHT's system (section 7); this gift is an ordinary CHINCHOU, noted for LIGHT.
+-- "Light CHINCHOU (wild, bonded)" is LIGHT's system (section 7). legends12: the gift IS a Light POKeMON - once the Glow has
+-- started (light.unlocked) and it is in the party, legends/LegendField turns it LIGHT (tier 1) through LIGHT's public calls
+-- (flag sq41.lit).
 local function lamp(n)
   return function(p)
     if p.flag("l" .. n) then p.speaker(nil); p.say("lamp_on"); return end
@@ -21,7 +23,7 @@ return {
   doneHint = "done_hint",
   where = { room = "plus:i7_b4", x = 90, z = 90, label = "sq41.where" },
   giver = "ossie",
-  flags = { "asked", "l1", "l2", "l3", "done" },
+  flags = { "asked", "l1", "l2", "l3", "done", "lit" }, -- (lit: legends12, the CHINCHOU turned LIGHT)
   speakers = { ossie = { name = "ossie_name", npc = "sq41_ossie" } },
   steps = {
     { id = "l1", text = "step_l1", flag = "l1", where = { room = "plus:i7_b4", x = -120, z = 128 } },

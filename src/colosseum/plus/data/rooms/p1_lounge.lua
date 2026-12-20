@@ -1,44 +1,41 @@
--- COLOSSEUM+ round 17 room "plus:p1_lounge": the SNAGEM HIDEOUT, GONZAP's LOUNGE, BEFORE THE OPENING (COLOSSEUM_PLUS.md 9 #1,
--- chapter P1 "Last Job"). The disc's own second floor (S2_building_2F_2) BY REFERENCE, without its NPC rows, links or
--- script; `discDoors` (its swing doors stand open). Only the floor's LOUNGE is walked (the round 17 reach maps: the long
--- orange room with the sofa, the long table, the gang's banner on its north wall and its own stair from the ground floor):
--- the stairs from the ground floor arrive on its landing (entry 3). The "before" layer: GONZAP under the gang's banner on the north wall, the cook HABB
--- by the north wall with his crate of berries (a rest; SQ02's ORAN BERRY), a hand by the stair, the ledger on a crate by the
--- banner, JORY's DECK under the table (SQ01) and - after the report - the gang's new SNAG MACHINE in its crate under the
--- banner (the chapter's LAST BEAT: p.prologueEnd -> the disc's opening).
+-- COLOSSEUM+ round 17 / 18 room "plus:p1_lounge": GONZAP's LOUNGE, BEFORE THE OPENING (COLOSSEUM_PLUS.md 3.4 P1, chapter P1
+-- "Last Job"). Round 18: the disc's own lounge from the opening (S2_bossroom_1: the long orange room the movie's grunts
+-- drink in, the sofa, the long table, the bar, the boss's desk) BY REFERENCE - the INTACT room (round 17 stood on the
+-- second floor of the blown-up hideout, S2_building_2F_2). It has no collision on the disc: built from its own render
+-- triangles (`discColl`). The stairwell in its east side goes down to the halls. The "before" layer: GONZAP at his desk,
+-- the cook HABB by the bar with his crate of berries (a rest; SQ02's ORAN BERRY), a hand on the sofa, the ledger on the
+-- desk, JORY's DECK under the long table (SQ01).
+--   entries: 1 at the head of the stairwell (from the halls).
 local REPORTED = { flag = "p1.reported" }
 local NOT_REPORTED = { flag = "p1.reported", is = false }
 return {
   kind = "room",
   id = "plus:p1_lounge",
-  base = "S2_building_2F_2",
-  backdrop = { kind = "dark", x0 = -118, z0 = -157, x1 = 149, z1 = 120 }, -- plus17: the ground round the building (prologue/P1Backdrop)
-  discDoors = true,
+  base = "S2_building_1F_2",
+  visual = "S2_bossroom_1",
+  discColl = { ceiling = 20, translucentFloors = true }, -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him)
   title = "SNAGEM HIDEOUT LOUNGE",
-  entries = { { base = 1 }, { base = 2 }, { base = 3 }, { base = 4 }, { base = 5 }, { base = 6 } },
+  -- (the user's bug "the upstairs floor is see through": the lounge's stairwell is a hole in the disc model with nothing
+  -- drawn under it - the cutscene room never needed the flight below - so the camera looked through the floor into the
+  -- clear colour; prologue/P1Backdrop's `well` builds the shaft, its landing and the steps down under the hole)
+  backdrop = { kind = "well", x0 = 16, z0 = -42, x1 = 40, z1 = -16, top = 0, depth = 30, steps = 7, axis = "x" , around = "auto" }, -- polish13: + the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
+  entries = { { 8, 0, -40, 180 } },
+  arrive = "p1.lounge_first", -- round 18: the room's first-sight scene (prologue/Prologue.tick starts it once the fade is in)
   doors = {
-    -- the lounge's own stair down to the ground floor (the foot of the main hall's north stairs)
-    { id = "down_e", x = 116.8, y = 0, z = 5.4, r = 8, to = { room = "plus:p1_bunks", entry = 3 } },
+    { id = "down_e", x = 28, y = -15, z = -29, r = 13, h = 32, -- plus18: the whole stairwell (a step into it is the way down)
+      to = { room = "plus:p1_hall", entry = 3 } },
   },
   npcs = {
-    { id = "p1_gonzap", char = 79, x = 96, y = 0, z = -26, f = 0, talk = "p1.talk_gonzap", name = "p1.gonzap_name", when = NOT_REPORTED },
-    { id = "p1_cook", char = 26, x = 66, y = 0, z = -18, f = 90, talk = "p1.talk_cook", name = "p1.cook_name" },
-    { id = "p1_lounger", char = 108, x = 120, y = 0, z = -26, f = 270, name = "p1.grunt_name", talk = "p1.lounge_in", when = NOT_REPORTED },
+    { id = "p1_gonzap", char = 79, x = 26, y = 0, z = 46, f = 270, talk = "p1.talk_gonzap", name = "p1.gonzap_name", when = NOT_REPORTED },
+    { id = "p1_cook", char = 26, x = 24, y = 0, z = 8, f = 270, talk = "p1.talk_cook", name = "p1.cook_name" },
+    { id = "p1_lounger", char = 108, x = -12, y = 0, z = -40, f = 90, name = "p1.grunt_name", talk = "p1.lounge_in", when = NOT_REPORTED },
   },
   props = {
-    { id = "p1_berries", piece = "original2.produce_crates", x = 62, y = 0, z = -28, f = 90, scale = 0.6 },
-    { id = "p1_lamp_a", piece = "lights.barrel_lantern", x = 64, y = 0, z = 88, f = 0 },
-    -- the SNAG MACHINE's crate under the banner (the report's night)
-    { id = "p1_machine_crate", piece = "cipher_lab.metal_crate", x = 96, y = 0, z = -30, f = 0, scale = 0.45, when = REPORTED },
-    { id = "p1_machine", piece = "cipher_lab.machine_pipes", x = 96, y = 9, z = -30, f = 0, scale = 0.16, solid = false, when = REPORTED },
+    { id = "p1_berries", piece = "original2.produce_crates", x = 28, y = 0, z = 22, f = 270, scale = 0.5 },
   },
   triggers = {
-    { id = "p1_ledger", x = 104, y = 0, z = -6, w = 6, d = 4, script = "p1.ledger" },
-    { id = "sq02_berry", x = 70, y = 0, z = -26, w = 8, d = 6, script = "sq02.berry", when = { flag = "sq02.fed", is = false } },
-    { id = "sq01_deck", x = 88, y = 0, z = -12, w = 6, d = 8, script = "sq01.deck", when = { all = { { flag = "sq01.asked" }, { flag = "sq01.deck", is = false } } } },
-    { id = "p1_machine_t", x = 96, y = 0, z = -18, w = 8, d = 5, script = "p1.machine", when = { all = { REPORTED, { flag = "p1.whisper" }, { flag = "p1.machine", is = false } } } },
-  },
-  look = {
-    glows = { { 96, 14, -30, 9, c = { 1.0, 0.2, 0.15 }, a = 0.5, pulse = 3, when = REPORTED } },
+    { id = "p1_ledger", x = 8, y = 0, z = 38, w = 6, d = 6, script = "p1.ledger" },
+    { id = "sq02_berry", x = 19, y = 0, z = 16, w = 8, d = 6, script = "sq02.berry", when = { flag = "sq02.fed", is = false } },
+    { id = "sq01_deck", x = -12, y = 0, z = -4, w = 6, d = 8, script = "sq01.deck", when = { all = { { flag = "sq01.asked" }, { flag = "sq01.deck", is = false } } } },
   },
 }

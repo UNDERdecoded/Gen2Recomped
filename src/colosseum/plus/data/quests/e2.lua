@@ -5,7 +5,7 @@
 -- are still making - for sale. SABLE knows the first; every cell's LEDGER names the next (and SABLE's mail confirms it):
 --   1 THE FUEL CELLAR      under the Outskirt Stand's old fuel tanks (S1_out)      LIDA / RUSK (Shadow SCYTHER sh72)
 --   2 THE COLD STORE       Pyrite's ice house (M2_out)                             NOLA / VOSS (Shadow DRATINI sh20)
---   3 THE ROOT CELLAR      off R5 just out of Agate (a root arch; road mouth)      FERN / HOLLE (Shadow HERACROSS sh73)
+--   3 THE ROOT CELLAR      off R5 just out of Agate (a root arch; road mouth)      FERN / HOLLE (Shadow PARASECT sh78)
 --   4 THE QUARRY HUT       off R5 below Mt. Battle (a rock-arch adit; road mouth)  TOBE / GARNET (Shadow BAGON sh21)
 --      -> E2 PART 1 (`e2.part1`: E3 SNAGEM REGROUPS may open from here - the cell's ledger names the gang's rebuilt hideout)
 --   5 THE PUMP ROOM        Pyrite's old sump house (M2_out)                           IRA / MOTT (Shadow SHELGON sh74; two
@@ -25,6 +25,27 @@
 -- pump house on this same mesa that draws power at night (E17 THE UMBRAL WORKS: TAMSIN), the Snagem hideout lit again (E3),
 -- wells running dry in the south (E4 THE DRY SEASON). E3 / E4 / E17 are NOT built here; they only read e2.part1 / e2.done.
 local OFFER = { flag = "e1.done" }
+-- postgame2 (the user's cutscene rule, 2026-12-18): a short field scene in the game's style - the scene lock, letterbox
+-- bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!" over a person, lines;
+-- once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if the script ends early).
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if flag then
+    if p.flag(flag) then return false end
+    p.setFlag(flag)
+  end
+  p.lock(); p.wait(0.2); p.sceneBars(true)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, on = s.on, frame = s.frame, from = s.from, elev = s.elev, dist = s.dist, secs = (i == 1) and 0 or (s.secs or 1.6) }) -- postgame3: a shot may name its subject (plus/scene/SceneCam)
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.shake and p.sceneShake then p.sceneShake(s.shake, 0.8); p.wait(0.8) end
+    if s.walk then p.walk(s.walk[1], s.walk[2], s.walk[3]) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
 -- the cells: room, the entrance (outdoor room + spot), the cell boss
 local CELLS = {
   { room = "plus:e2_cellar", out = "S1_out" },
@@ -45,6 +66,10 @@ local CODE = { 4, 7, 2 }
 local DIGITS = { "2", "4", "7", "9" }
 local function digitIx(d) for i, s in ipairs(DIGITS) do if tonumber(s) == d then return i end end return 1 end
 
+-- postgame2: BRASK's escape - BRASK (the subject), then the floor hatch by the cage block he drops through
+-- postgame3: by SUBJECT (SceneCam) - the eye / at pairs framed the pit's floor beside him, BRASK half out of frame
+local BRASK_SHOTS = { { on = "e2_brask", frame = "medium", from = 20, hold = 0.4, alert = "e2_brask" },
+  { on = { "e2_brask", "cage_2" }, frame = "two", from = 35, secs = 1.4, hold = 0.4, shake = 1.0, say = "brask_escape" } }
 local function boss(p, n)
   local id = BOSS[n]
   p.speaker(id)
@@ -53,12 +78,16 @@ local function boss(p, n)
   p.say(id .. "_intro")
   local r = p.trainer(id)
   if r ~= "won" then return end
-  p.setFlag("beat_" .. id)
   p.speaker(id); p.say(id .. "_beaten")
   if n == 8 then
-    p.speaker(nil); p.say("brask_escape")
+    -- postgame2: BRASK's escape as a scene - he backs off to the floor hatch by the cage block, the lights shake, gone
+    scene(p, "scene_brask", BRASK_SHOTS)
+    p.setFlag("beat_" .. id)
+    if not p.sceneCam then p.speaker(nil); p.say("brask_escape") end
     p.speaker("rui"); p.say("rui_brask")
+    return
   end
+  p.setFlag("beat_" .. id)
 end
 -- the cage + the ledger: the captive goes home, the ledger names the next cell, the reward
 local function ledger(p, n)
@@ -86,7 +115,7 @@ return {
   giver = "sable",
   flags = { "asked", "seen1", "seen2", "seen3", "seen4", "seen5", "seen6", "seen7", "seen8",
     "beat_rusk", "beat_voss", "beat_holle", "beat_garnet", "beat_mott", "beat_esker", "beat_dace", "beat_brask",
-    "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "part1", "drained", "code", "egg", "egg_waiting", "done" },
+    "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "part1", "drained", "code", "egg", "egg_waiting", "done", "scene_brask", "scene_end" },
   cells = CELLS, captives = CAPTIVE,
   speakers = {
     sable = { name = "sable_name", npc = "e2_sable" },
@@ -120,8 +149,8 @@ return {
     { id = "c5", text = "step_c5", flag = "c5", where = { room = "M2_out", x = -100, z = -220 } },
     { id = "c6", text = "step_c6", flag = "c6", where = { room = "plus:road_r2", x = 304, z = 24900 } },
     { id = "c7", text = "step_c7", flag = "c7", where = { room = "plus:road_r1", x = 330, z = 18560 } },
-    { id = "c8", text = "step_c8", flag = "c8", where = { room = "D1_out", x = -150, z = -84 } },
-    { id = "end", text = "step_end", flag = "done", where = { room = "D1_out", x = -110, z = -66 } },
+    { id = "c8", text = "step_c8", flag = "c8", where = { room = "D1_out", x = -150, z = -64 } },
+    { id = "end", text = "step_end", flag = "done", where = { room = "D1_out", x = -106, z = -46 } },
   },
   -- the cells reached FROM A ROAD (plus/postgame/CellKit.applyMarks: legends/LegendRoad's roadMark + newDoor per cell, its
   -- way-back entry reserved by key): road units - x across (+x = the rider's left), z along from the road's first place.
@@ -131,7 +160,7 @@ return {
       newDoor = { x = 300, y = 0, z = 1800, r = 14, h = 4000, to = { room = "plus:e2_rootcellar", entry = 1 } },
       newEntry = { at = { 236, 0, 1800, 270 }, backDoor = { room = "plus:e2_rootcellar", door = "to_out" } },
       decor = {
-        { "agate.root_arch", 300, 1800, 270, 0.9 }, { "relic_forest.root_curl", 306, 1752, 0, 0.8 }, { "relic_forest.root_snake", 306, 1850, 180, 0.8 },
+        { "agate.root_arch", 318, 1800, 270, 0.9 } --[[ postgame2: behind the door (it stood ON the door spot) ]], { "relic_forest.root_curl", 306, 1752, 0, 0.8 }, { "relic_forest.root_snake", 306, 1850, 180, 0.8 },
         { "agate.stump", 280, 1730, 0, 0.7 }, { "pyrite.barrel", 270, 1866, 0, 1.0 }, { "interiors.barrel_crate", 284, 1876, 30, 0.9 },
         { "lights.barrel_lantern", 262, 1772, 0, 1.0 }, { "lights.barrel_lantern", 262, 1828, 0, 1.0 }, { "original3.signpost_old", 240, 1860, 300, 1.1 },
         { "mt_battle.bush_a", 330, 1710, 0, 1.0 }, { "mt_battle.fern_cluster_a", 320, 1890, 0, 1.0 }, { "relic_forest.rock_moss_a", 340, 1780, 0, 0.8 },
@@ -249,6 +278,7 @@ return {
       local got = p.giveEgg(175)
       if got and got ~= "full" then p.setFlag("egg"); p.setFlag("egg_waiting", false); p.say("got_egg") else p.say("egg_full") end
     end,
+    look_brask = function(p) scene(p, nil, BRASK_SHOTS) end, -- (look runs: the scene alone)
     ledger1 = function(p) ledger(p, 1) end,
     ledger2 = function(p) ledger(p, 2) end,
     ledger3 = function(p) ledger(p, 3) end,
@@ -317,7 +347,12 @@ return {
     talk_sable_end = function(p)
       p.speaker("sable_end")
       if p.flag("done") then p.say("sable_end_after"); return end
-      p.say("sable_end")
+      -- postgame2: THE END as a scene - the pit's mouth, the mesa east to the WATER BOARD pump house (E17), SABLE
+      scene(p, "scene_end", {
+        { eye = { 20, 90, 120 }, at = { 140, 20, 250 }, hold = 0.8 }, -- the WATER BOARD pump house east of the gate (E17)
+        { eye = { -106, 32, 4 }, at = { -106, 14, -46 }, secs = 1.8, hold = 0.3 }, -- SABLE
+      })
+      p.speaker("sable_end"); p.say("sable_end")
       local n, names = p.pgMissing()
       if n > 0 then p.say("sable_end_left", { n = n, names = names }) end
       p.say("sable_leads")

@@ -6,6 +6,7 @@ return {
   list = {
     { id = "fountain", title = "Fountain (round pool)", tags = { "fountain", "water", "plaza", "stone" }, box = { -43.7, -5.2, 137.8, 43.7, 27.2, 224.2 } },
     { id = "mart_tower", title = "Mart tower", tags = { "building", "shop", "tower" }, coll = { "box" }, box = { -154, -0.7, 8, -82.9, 87.8, 93.3 } },
+    { id = "pokecenter", title = "POKeMON CENTER (Phenac's)", tags = { "building", "pokecenter", "pc" }, coll = { "box" }, box = { -196, -1, 112, -98, 82, 190 } }, -- kyogre5: Phenac's POKeMON CENTER (its door at -147, 181), for HOLLOWMERE
     { id = "house_a", title = "Sandstone house (two storey)", tags = { "building", "house", "sandstone" }, coll = { "box" }, box = { -165.2, 32.3, -133.2, -88.8, 90.2, -61.8 } },
     { id = "house_waterfall", title = "House with roof cascade", tags = { "building", "house", "water", "sandstone" }, coll = { "box" }, box = { 89.8, -7.2, 126.8, 170.2, 31.2, 220.2 } },
     { id = "house_b", title = "Sandstone house (flat roof)", tags = { "building", "house", "sandstone" }, coll = { "box" }, box = { 70.8, 26.3, -131.2, 172.2, 64.2, -47.8 } },

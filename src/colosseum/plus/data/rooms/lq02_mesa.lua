@@ -26,6 +26,7 @@ return {
   title = "WATCHTOWER MESA",
   entries = { { 0, 0, 200, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -200, z0 = -300, x1 = 200, z1 = 330,
     blocks = { { -200, 244, 200, 330 } },                 -- (behind the camera, not walked)
     dress = { floor = SAND, wall = REDROCK, trim = REDROCK, plate = HEX },

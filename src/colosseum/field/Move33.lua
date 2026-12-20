@@ -40,7 +40,9 @@ function M.tryMove(self, mx, mz)
   M.stats.steps = M.stats.steps + 1
   local nx, nz = p.x + mx, p.z + mz
   local pushed = false
-  for _, n in ipairs(self.npcs or {}) do
+  local list = self.npcs or {}
+  do local okP, P74 = pcall(require, "src.colosseum.field.Partner74"); if okP then list = P74.others(self, list) end end -- story74: Rui is in the push list (native 151's 101)
+  for _, n in ipairs(list) do
     local dx, dz = nx - n.x, nz - n.z
     local rr = p.radius + (n.radius or 0)
     local d2 = dx * dx + dz * dz
@@ -53,8 +55,8 @@ function M.tryMove(self, mx, mz)
   end
   nx, nz = coll:pushWalls(nx, p.y, nz, p.radius, p.height)
   if pushed then M.stats.wallsAfter = M.stats.wallsAfter + 1 end
-  local y, t = coll:floorAt(nx, nz, p.y, FC.STEP)
-  if not y or not FC.walkable(t) then return false end
+  local y, t = require("src.colosseum.field.Floor72").floor(coll, nx, nz, p.y) -- story73: the step limit 18.5 on disc floors (was FC.STEP)
+  if not y or not require("src.colosseum.field.Floor72").ok(coll, t) then return false end -- story72: no slope limit on disc floors (was FC.walkable)
   p.x, p.z, p.y = nx, nz, y
   p.floorAttr = t.attr
   return true

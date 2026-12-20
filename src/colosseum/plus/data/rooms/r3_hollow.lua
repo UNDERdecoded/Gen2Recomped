@@ -9,6 +9,7 @@ local room = { -- (ROAD round 6: named so the round-6 block below can add to it)
   title = "DUST HOLLOW",
   entries = { { 0, 0, 205, 180 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "cave",
     x0 = -200,
     z0 = -250,

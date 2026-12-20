@@ -326,7 +326,7 @@ function M.installMap()
     for _, pl in ipairs(doc.places or {}) do if pl.flag and pl.flag ~= 0 then placeOfFlag[pl.flag] = pl.floor end end
     local hereName = p.here
     local pred = function(fl)
-      if not WM.isSet(flags, fl) then return false end
+      if not WM.isSet(flags, fl) and not (function() local okP, PM = pcall(require, "src.colosseum.plus.postgame.PostMap"); return okP and PM.open(s, f, placeOfFlag[fl]) end)() then return false end -- postgame2: the hideout once E3 is open (plus/postgame/PostMap; no disc flag set)
       local floor = placeOfFlag[fl]
       if not floor then return true end
       local nm = M.floorName(f, floor)

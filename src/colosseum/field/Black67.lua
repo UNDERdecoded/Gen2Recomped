@@ -30,18 +30,64 @@
 -- scripted native 125 / 95, a lift) goes through the same floor task, so the same rule holds for all of them; the
 -- 0.5 s fade each way stays (common fns 8 / 9). The port's own load runs inside the black (the first black frame),
 -- and the room's set-up has run before the fade in starts, as in the game.
--- No game data here (the two measured counts are frame counts of a capture).
+-- No game data here (the measured counts are frame counts of a capture). The switch: M.ON (false = round 66's one-frame black).
 
 local M = {}
 M.ON = true
 M.FPS = 30          -- the field's captured frames a second (DoorHold66's time base)
-M.BASE = 62.9       -- frames (fit of the two e10 points)
-M.PER_KB = 0.0197   -- frames per kB of the target archive's model records
+-- story68: REFIT on three rooms (DOLPHIN r2's w_shop_run: M1_out -> M1_shop_1F black 31 frames - the model-kB rule of
+-- round 67 said 68; w_hc_run: M1_out -> M1_houseC_1F 67, e10 69): the textures the archive's models name count too
+-- (index `textures` w / h / mips / format at the GameCube's bits a texel = the bytes the floor reads in). Three
+-- points, three constants, an exact fit (M1_out 1020 / 1434 kB -> 83, M1_houseC_1F 309 / 2183 -> 68 (69 / 67),
+-- M1_shop_1F 242 / 808 -> 31). Checked on a FOURTH room not used in the fit: dolphin2 c54, M1_out -> M1_houseA_1F
+-- (the mayor's house, Miror B.'s scene) black 77, the rule 76.2. RECONSTRUCTED.
+M.BASE = -0.27      -- frames
+M.PER_KB = 0.04703  -- frames per kB of the target archive's model records (the index's `bytes`)
+M.PER_TEX_KB = 0.024617 -- frames per kB of those models' textures (GameCube sizes, every mip)
+M.UNKNOWN = 61      -- frames for an archive without records in the index (the mean of the measured blacks)
+M.BPP = { CMPR = 4, I4 = 4, C4 = 4, I8 = 8, IA4 = 8, C8 = 8, IA8 = 16, RGB565 = 16, RGB5A3 = 16, C14X2 = 16, RGBA8 = 32 }
 M.MIN = 3           -- 2 frames after the load + the first set-up phase
 M.MAX = 120
 M.stats = { holds = 0, frames = 0, last = nil }
 
 local sizeCache = setmetatable({}, { __mode = "k" })
+local texCache = setmetatable({}, { __mode = "k" })
+
+-- story68: the GameCube bytes of one texture record (w, h, mips, format)
+function M.texBytes(d)
+  if type(d) ~= "table" then return 0 end
+  local bpp, t = M.BPP[d.f] or 16, 0
+  for k = 0, math.max(1, d.mips or 1) - 1 do
+    t = t + math.max(1, math.floor((d.w or 0) / 2 ^ k)) * math.max(1, math.floor((d.h or 0) / 2 ^ k)) * bpp / 8
+  end
+  return t
+end
+
+-- story68: the kilobytes of the textures the target archive's models name (each once); 0 when the index has none
+function M.texKb(f, archive)
+  local idx = f and f.index
+  if not (archive and type(idx) == "table" and type(idx.textures) == "table") then return 0 end
+  local per = texCache[idx]
+  if not per then
+    per = {}
+    local seen = {}
+    for _, list in pairs(idx) do
+      if type(list) == "table" and list ~= idx.textures then
+        for _, r in ipairs(list) do
+          if type(r) == "table" and type(r.archive) == "string" and type(r.tex) == "table" then
+            local a = r.archive
+            seen[a] = seen[a] or {}
+            for _, h in ipairs(r.tex) do
+              if not seen[a][h] then seen[a][h] = true; per[a] = (per[a] or 0) + M.texBytes(idx.textures[h]) end
+            end
+          end
+        end
+      end
+    end
+    texCache[idx] = per
+  end
+  return (per[archive] or 0) / 1000
+end
 
 -- the target archive's model kilobytes (sum of the index records' `bytes`), nil when unknown
 function M.kb(f, archive)
@@ -71,6 +117,7 @@ function M.seconds(f, archive)
   if not M.ON then return 0 end
   local kb = M.kb(f, archive)
   local frames = M.BASE + M.PER_KB * (kb or 0)
+  if kb then frames = frames + M.PER_TEX_KB * M.texKb(f, archive) else frames = M.UNKNOWN end -- story68
   frames = math.max(M.MIN, math.min(M.MAX, frames))
   return frames / M.FPS
 end

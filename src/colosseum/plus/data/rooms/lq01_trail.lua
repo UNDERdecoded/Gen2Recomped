@@ -23,6 +23,7 @@ return {
   -- 1 = from Mt. Battle's west lawn (south end); 2 = back out of the Hollow (before the cave mouth)
   entries = { { 0, 0, 196, 180 }, { 90, 0, -250, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -150, z0 = -300, x1 = 150, z1 = 330,   -- (z 244..330: the trail behind the camera, not walked)
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     dress = { floor = GRASS, wall = ROCK, trim = ROCK, plate = ROCK },

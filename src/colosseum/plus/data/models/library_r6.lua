@@ -1,0 +1,30 @@
+-- COLOSSEUM+ RAYQUAZA round 6: ORIGINAL models for chapter E13 - THE SAND-CRAWLER outside (pieces moved together by
+-- plus/spire/CrawlerField) and its decks inside, made headless in Blender by tools/colosseum_plus/assets/make_library_models_r6.py
+-- (seeded; no disc data; light / AO baked into vertex colours; each packed by pack_glb.py under 64 KB). Catalog theme "crawler".
+return {
+  kind = "models",
+  list = {
+    { id = "lib_cr_bridge", file = "models/lib_cr_bridge.glb", title = "LIB-R6: crawler bridge cab, searchlights, mast" },
+    { id = "lib_cr_bridge_wall", file = "models/lib_cr_bridge_wall.glb", title = "LIB-R6: bridge house rear wall" },
+    { id = "lib_cr_cable", file = "models/lib_cr_cable.glb", title = "LIB-R6: cable reel" },
+    { id = "lib_cr_case", file = "models/lib_cr_case.glb", title = "LIB-R6: collector's display case" },
+    { id = "lib_cr_catwalk", file = "models/lib_cr_catwalk.glb", title = "LIB-R6: catwalk truss (64 u)" },
+    { id = "lib_cr_crane", file = "models/lib_cr_crane.glb", title = "LIB-R6: crawler roof crane" },
+    { id = "lib_cr_deck_crane", file = "models/lib_cr_deck_crane.glb", title = "LIB-R6: deck crane" },
+    { id = "lib_cr_deck_rail", file = "models/lib_cr_deck_rail.glb", title = "LIB-R6: deck railing section" },
+    { id = "lib_cr_gauge_panel", file = "models/lib_cr_gauge_panel.glb", title = "LIB-R6: gauge panel" },
+    { id = "lib_cr_hatch", file = "models/lib_cr_hatch.glb", title = "LIB-R6: raised deck hatch" },
+    { id = "lib_cr_hull_bow", file = "models/lib_cr_hull_bow.glb", title = "LIB-R6: crawler bow: glacis, dozer blade, insignia" },
+    { id = "lib_cr_hull_section", file = "models/lib_cr_hull_section.glb", title = "LIB-R6: crawler hull section (35 u)" },
+    { id = "lib_cr_hull_stern", file = "models/lib_cr_hull_stern.glb", title = "LIB-R6: crawler stern: ramp bay, ladders" },
+    { id = "lib_cr_pipe_run", file = "models/lib_cr_pipe_run.glb", title = "LIB-R6: wall pipe run with valves + gauges" },
+    { id = "lib_cr_piston", file = "models/lib_cr_piston.glb", title = "LIB-R6: V engine block" },
+    { id = "lib_cr_racks", file = "models/lib_cr_racks.glb", title = "LIB-R6: crawler flank cargo racks + ladder" },
+    { id = "lib_cr_stack", file = "models/lib_cr_stack.glb", title = "LIB-R6: crawler exhaust stack" },
+    { id = "lib_cr_track_band", file = "models/lib_cr_track_band.glb", title = "LIB-R6: crawler track band + skirt" },
+    { id = "lib_cr_track_wheels", file = "models/lib_cr_track_wheels.glb", title = "LIB-R6: crawler track running gear" },
+    { id = "lib_cr_vault_ring", file = "models/lib_cr_vault_ring.glb", title = "LIB-R6: vault door ring" },
+    { id = "lib_cr_vent", file = "models/lib_cr_vent.glb", title = "LIB-R6: mushroom vents" },
+    { id = "lib_cr_windsock", file = "models/lib_cr_windsock.glb", title = "LIB-R6: wind sock" },
+  },
+}

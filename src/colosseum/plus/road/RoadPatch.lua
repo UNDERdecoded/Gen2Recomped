@@ -645,6 +645,7 @@ function R.update(st, dt)
   local pressed = act and not st.edge
   st.edge = act
   if (f.events and f.events.blocksMove and f.events:blocksMove()) or (f.bag and f.bag.ui) then pressed = false; throttle, brake, steer = 0, 0, 0 end
+  do local SC = package.loaded["src.colosseum.plus.scene.SceneCam"]; if SC and SC.holds(f) then pressed = false; throttle, brake, steer, boost = 0, (st.v or 0) > 1 and 1 or 0, 0, false; if math.abs(st.v or 0) <= 1 then st.v = 0 end end end -- scenes1: a scene holds the bike (it brakes to a stop, never reverses); its camera has the view (plus/scene/SceneCam)
   if st.mode == "ride" then
     local y, nx, ny, nz, kind = st.coll:sample(st.x, st.z)
     st.steer = steer
@@ -760,6 +761,7 @@ function R.updateSegment(st, dt)
     if not b or (lx >= b[1] and lx <= b[3] and lz >= b[2] and lz <= b[4]) then st.lastOnRoad = { lx, lz } end
   end
   local ox, oz = foot and p.x or st.x, foot and p.z or st.z
+  do local SC = package.loaded["src.colosseum.plus.scene.SceneCam"]; local fo = SC and SC.streamFocus and SC.streamFocus(f); if fo then ox, oz = fo[1], fo[2] end end -- scenes2: a road flyover streams its next highlight's ground in first (plus/scene/SceneTour)
   local t0 = love.timer.getTime()
   st.stream:update(ox, oz, foot and 0 or fx * st.v, foot and 0 or fz * st.v)
   st.streamMs = (love.timer.getTime() - t0) * 1000
@@ -843,6 +845,7 @@ function R.draw3d(self, L)
     self.canvas = love.graphics.newCanvas(vw, vh, { dpiscale = 1 })
   end
   local g = love.graphics
+  local dg0 = require("src.colosseum.render.DrawGuard").depth() -- kyogre2: the stack depth before this draw (the DIVE crash: render/DrawGuard)
   g.push("all")
   g.setCanvas({ self.canvas, depth = true })
   local Gfx = require("src.colosseum.render.gfx.Gfx")
@@ -908,6 +911,7 @@ function R.draw3d(self, L)
       local cut = self.scripts and self.scripts.cut
       if pa and not pa.hidden and cut and cut.partnerShown and cut:partnerShown() then pa:draw(vp, view, opts) end
     end
+    do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW then pcall(FW.draw3d, self, vp, view, opts) end end -- follow1: the walking POKeMON (follow/Follow)
     self.poseMs = tp
     if st and st.dust then pcall(st.dust.draw, st.dust, vp, view, opts) end -- round 5: the journey's dust behind the bike
     do local WX = package.loaded["src.colosseum.plus.weather.Weather"]; if WX and st then pcall(WX.draw3d, st, self, vp, view, vw, vh) end end
@@ -915,14 +919,17 @@ function R.draw3d(self, L)
     if st then pcall(require("src.colosseum.plus.road.RoadDustCurtain").draw3d, st, self, vp, view) end -- road8: the deep desert's dust curtain seen from outside (road/RoadDustCurtain)
     if st then pcall(require("src.colosseum.plus.road.RoadBiomeFx").draw3d, st, self, vp, view, vw, vh) end -- road3: lava, decals, fish, light rays, plume (road/RoadBiomeFx) -- weather: sand streaks, dust bunnies, the storm's haze (plus/weather)
     do local FI = package.loaded["src.colosseum.plus.fishing.Fishing"]; if FI then pcall(FI.draw3d, self, vp, view, st and st.light) end end -- plus16: the fishing gear + the bite's mark + the ice hole (plus/fishing)
+    pcall(require("src.colosseum.plus.ocean.DiveMarks").draw3d, self, vp, view) -- kyogre2: the sea's / the seabed's DIVE and SURFACE spots drawn where they can be seen (ocean/DiveMarks)
     local after = g.getStats()
     self.stats3d = { drawcalls = after.drawcalls - before.drawcalls }
+    do local QM = package.loaded["src.colosseum.plus.ux.QuestMarkers"]; if QM then pcall(QM.draw3d, self, vp, view) end end -- plusux1: side-quest markers over + people (plus/ux/QuestMarkers)
     Gfx.finish(self, vp, view)
   end)
   if st then pcall(require("src.colosseum.plus.road.RoadBiomeFx").drawScreen, st, self, vw, vh) end -- road3: the underwater pass on the seabed map (hm/HmUnderwater)
   if not okDraw then R.drawError = tostring(drawErr); R.stats.drawErrors = (R.stats.drawErrors or 0) + 1; pcall(function() require("src.core.Logger").info("colosseum+ road draw error: %s", tostring(drawErr)) end) end
   g.setCanvas()
   g.pop()
+  require("src.colosseum.render.DrawGuard").unwind(dg0) -- kyogre2: a pass that errored between its push and pop left the canvas bound ("Cannot render a Canvas to itself")
   g.setColor(1, 1, 1)
   self.canvas:setFilter("linear", "linear")
   g.draw(self.canvas, L.view.x, L.view.y, 0, L.view.w / vw, L.view.h / vh)

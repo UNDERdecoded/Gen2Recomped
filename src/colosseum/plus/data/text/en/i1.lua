@@ -19,6 +19,12 @@ return {
     step_crate = "Find CORRA's egg crate",
     step_back = "Bring the egg back to CORRA",
     -- CORRA
+    corra_ask_met = { -- legends12: CORRA already met Wes on R1 (P2)
+      "You! The rider from the relay hut on the Long Road - I said I'd see you at the gate. Didn't think it would be like this.",
+      "I came in an hour ago with a crate of POKeMON EGGS for a breeder. Three of them, packed in straw.",
+      "I turned my back to sign the gate book, and the crate was gone. A man in a Cipher suit dragged it off - out of the gate and onto the old trail.",
+      "I can't leave the rest of my cart. Would you go after him? Take the Long Road out of the south gate - the old trail turns off by a rock gate right beside the road, just outside the city.",
+    },
     corra_ask = {
       "You two look like you can handle yourselves. I'm CORRA - I run parcels between the Outskirt Stand, Phenac and Pyrite.",
       "I came in through the gate an hour ago with a crate of POKeMON EGGS for a breeder. Three of them, packed in straw.",

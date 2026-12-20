@@ -6,7 +6,7 @@
 -- (D2_out), the Stand's freight cars and locomotive, the Under subway's sleepers and steel awning, Pyrite's crates and drums,
 -- the building kit's Pyrite / Outskirt shells; original: the layout, the rails (legends/LegendLook), the room life
 -- (legends/LegendLife: wear, lamp pools, birds, dust, a pennant) - built to the round-11 density bar from the start.
--- The way: in from R4's turn-off (south) -> the loaders' yard -> the loader DREW (Shadow GRIMER) at the platform steps -> on
+-- The way: in from R4's turn-off (south) -> the loaders' yard -> the loader DREW (Shadow SWALOT) at the platform steps -> on
 -- the platform VESK swings aboard and the train pulls out (i7.departed) -> the SIGNAL BOX door (east) / the ENGINE SHED
 -- door (west). SQ38's MERRIT by the hut, SQ39's first manifest page in the yard's crates, SQ40's coupling pin on the
 -- platform; SQ40's restored SHUNTER waits on the track once it runs (the freight line's fast travel).
@@ -27,6 +27,7 @@ return {
   -- handcar (beside the shed)
   entries = { { 0, 0, 214, 180 }, { -150, 0, 16, 0 }, { 150, 0, 14, 0 }, { -110, 0, 22, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -200, z0 = -260, x1 = 200, z1 = 250,
     camCut = { h = 12 },
     blocks = { { -200, 236, 200, 250 }, { -200, -260, 200, -104 } },   -- (behind the camera; the track bed and the cut behind the platform)

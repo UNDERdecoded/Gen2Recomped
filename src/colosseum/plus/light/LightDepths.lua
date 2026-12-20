@@ -41,7 +41,9 @@ end
 
 -- ---- the gate (pure over a store + a party) -------------------------------------------------------------------
 function M.isOpened(m, sp)
-  return type(m) == "table" and m.species == sp and not m.egg and not Rules.isShadow(m) and (m.plusUnsealed or m.purified) and true or false
+  -- registeel1: a SEALED heart counts once it is OPENED (the Light ritual's unseal: plusUnsealed), Shadow or not - as LQ04 /
+  -- LQ12 set their flags at the unseal; a purified one (no Shadow id) still counts
+  return type(m) == "table" and m.species == sp and not m.egg and (m.plusUnsealed or (not Rules.isShadow(m) and m.purified)) and true or false
 end
 function M.sealedCount(store)
   local n = 0

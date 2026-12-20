@@ -504,24 +504,64 @@ end
 -- close animations come from WinAnim7 (0x22 / 0x2A). B9.MSG_OFF = true: the old help-box text.
 B9.MSG_WIN, B9.MSG_TEXT_EL, B9.MSG_BOXES = 0x10, 129, { 117 }
 B9.MSG_LINE = 32
-function B9.msgWindow(fe, text)
+-- story r70: 0x80106D3C's kind picks the window (its jump table at 0x8035B3C8: 0 0x40, 1 0x0F, 2 0x10, 3 0x40, 4 0x50,
+-- 5 0x51, 6 0x10C, 7 0xE6, 8 0xE8, 9 0x107); the top menu's CONTINUE question is kind 1 = window 0x0F (the lower,
+-- shorter box Dolphin shows), the save / no-save lines kind 2 = 0x10. Element order: box (callback), the two Poke Ball
+-- marks (sprite 189, callback elements), a second box element (callback), then the frame. Dolphin (r70 dol/c4): the
+-- marks show only inside the box and darken it (34, 56, 65 -> 22, 33, 38: black at about 0.4), with the window
+-- system's white lines every 4 px over box and marks; the port filled once and drew the marks solid black past it.
+-- RECONSTRUCTED (the callbacks are not read): the second box element = the white lines (BattleMode6.drawScanBox's
+-- rule, alpha 0x38), the marks' alpha 0.4 and their clip to the first box's rectangle.
+B9.MSG_LAYOUT = { [0x10] = { text = 129, box1 = 117, marks = { 118, 119 }, box2 = 120 },
+  [0x0F] = { text = 116, box1 = 104, marks = { 105, 106 }, box2 = 107 } }
+B9.MARKS70 = true -- false: one fill under every element (the old drawing)
+B9.MARK_ALPHA, B9.SCAN_STEP, B9.SCAN_ALPHA = 0.4, 4, 0x38
+-- story r71: the marks' sprite row 189 carries alpha 128 (GameWindows.SPRITE_ALPHA71, from code), so the
+-- RECONSTRUCTED part of the 0.4 measured in Dolphin is 0.4 / (128 / 255) = 0.8
+do local okG, GW = pcall(require, "src.colosseum.field.GameWindows"); if okG and type(GW) == "table" and GW.SPRITE_ALPHA71 then B9.MARK_ALPHA = 0.4 * 255 / 128 end end
+function B9.msgWindow(fe, text, win)
+  win = win or B9.MSG_WIN
   local W, ui = fe.W, fe.ui
-  if B9.MSG_OFF or not (W and ui and W:window(B9.MSG_WIN)) then return false end
+  if B9.MSG_OFF or not (W and ui and W:window(win)) then return false end
+  local lay = B9.MSG_LAYOUT[win] or B9.MSG_LAYOUT[B9.MSG_WIN]
   local fill = fe.doc and fe.doc.battleMode5 and fe.doc.battleMode5.boxFill
   local E = W.doc.elements
   local A7 = require("src.colosseum.front.WinAnim7")
-  local s = A7.st and A7.st["w" .. tostring(B9.MSG_WIN)]
+  local s = A7.st and A7.st["w" .. tostring(win)]
   local dx, dy = 0, 0
   if s and not s.dead then dx, dy = A7.offset(s) end
   local a = s and not s.dead and A7.alpha(s) or 1
-  if fill then
-    for _, i in ipairs(B9.MSG_BOXES) do
-      local b = E[i]
-      if b then fe.gradientBox(b.x + dx, b.y + dy, b.w, b.h, fill[1], fill[2], (b.a or 255) / 255 * a) end
-    end
+  local g = love.graphics
+  local function box(i)
+    local b = fill and E[i]
+    if b then fe.gradientBox(b.x + dx, b.y + dy, b.w, b.h, fill[1], fill[2], (b.a or 255) / 255 * a) end
   end
-  W:drawWindow(ui, B9.MSG_WIN, {})
-  local te = E[B9.MSG_TEXT_EL]
+  local b1 = E[lay.box1]
+  if B9.MARKS70 and fill and b1 then
+    box(lay.box1)
+    local onlyMarks, noMarks = {}, {}
+    for _, el in ipairs(W:elements(win)) do onlyMarks[el.i] = true end
+    for _, i in ipairs(lay.marks) do onlyMarks[i] = nil; noMarks[i] = true end
+    local okS, x0, y0, x1, y1 = false
+    if g.transformPoint then
+      okS, x0, y0 = pcall(g.transformPoint, b1.x + dx, b1.y + dy)
+      if okS then okS, x1, y1 = pcall(g.transformPoint, b1.x + dx + b1.w, b1.y + dy + b1.h) end
+    end
+    if okS then g.push("all"); g.intersectScissor(math.min(x0, x1), math.min(y0, y1), math.abs(x1 - x0), math.abs(y1 - y0)) end
+    local w = W:window(win)
+    W:drawWindow(ui, win, { skip = onlyMarks, win = { x = w.x, y = w.y, hx = w.x, hy = w.y, r = 255, g = 255, b = 255, a = 255 * B9.MARK_ALPHA * a } })
+    if okS then g.pop() end
+    local b2 = E[lay.box2] or b1
+    g.setColor(1, 1, 1, B9.SCAN_ALPHA / 255 * (b2.a or 255) / 255 * a)
+    g.setLineWidth(1)
+    for y = 0, b2.h - 1, B9.SCAN_STEP do g.line(b2.x + dx, b2.y + dy + y + 0.5, b2.x + dx + b2.w, b2.y + dy + y + 0.5) end
+    g.setColor(1, 1, 1, 1)
+    W:drawWindow(ui, win, { skip = noMarks })
+  else
+    box(lay.box1)
+    W:drawWindow(ui, win, {})
+  end
+  local te = E[lay.text]
   if te and text and text ~= "" then
     local y = te.y + dy
     for part in (text .. "\n"):gmatch("([^\n]*)\n") do

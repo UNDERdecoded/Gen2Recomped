@@ -801,6 +801,17 @@ local function buildRows(game)
     if okRow and row then rows[#rows + 1] = row end
   end
 
+  -- BATTLE UI: this game's battles drawn with ANOTHER imported game's
+  -- battle screen (Emerald with Platinum's, Crystal with Emerald's, ...), per
+  -- game (options.battleUi[<version>]); OWN by default. Every generation;
+  -- no row with no other Pokemon game imported (src/battle/BattleStyle.lua).
+  do
+    local okBS, BattleStyle = pcall(require, "src.battle.BattleStyle")
+    local okRow, row = false, nil
+    if okBS then okRow, row = pcall(BattleStyle.optionRow, game, Strings) end
+    if okRow and row then rows[#rows + 1] = row end
+  end
+
   -- PRISM (round 121): the cartridge's own Time Format row, read off its
   -- OPTIONS menu (src/ui/Gen2PrismClock121.lua; no row on any other game)
   do

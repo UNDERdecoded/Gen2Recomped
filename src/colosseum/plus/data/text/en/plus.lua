@@ -15,5 +15,6 @@ return {
     first_notice = "COLOSSEUM+: see the P*DA JOURNAL for where + people wait (Phenac City, after the arrival).",
     journal = "JOURNAL",
     journal_desc = "COLOSSEUM+ quests: where they stand and what comes next.",
+    npc_fallback = "...Sorry, I've lost my train of thought. Come back a little later?", -- plusux1: a + person whose talk script is missing (plus/ux/ContentSafety)
   },
 }

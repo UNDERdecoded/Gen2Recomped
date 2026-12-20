@@ -54,7 +54,7 @@ M.STUCK_DIST = 100    -- -0x65F0
 M.STUCK_TIME = 300 / 60 -- 0x12C frames
 M.CLEAR_TRAIL = true  -- r49: newest trail point she can walk to straight (models r9's proposal)
 M.WALK_ONLY = true    -- r49: from code (the stick cap 1.0): walk, never run
-M.MIN_GAP = 6         -- RECONSTRUCTED: she steps back when closer than this (the code's -0x65F4 minimum)
+M.MIN_GAP = 9.0       -- story70 FROM CODE (was 6, RECONSTRUCTED): 0x8012DB94 - closer than sda2 -0x65F4 = 9.0 she steps back by min(9 - d, step) / 9.0 of the vector
 M.CODE60 = true       -- story60: 1.0 unit a frame (0x8012D7F0's step), the clip by the distance moved (0x801887D8)
 M.STEP60 = 1.0
 
@@ -209,8 +209,8 @@ function M.tryMove(f, pa, mx, mz)
     -- the characters' push may have put her into a wall again: walls win
     nx, nz = coll:pushWalls(nx, pa.y, nz, r, h)
     local FC = require("src.colosseum.field.FieldCollision")
-    local y, t = coll:floorAt(nx, nz, pa.y, FC.STEP or 6)
-    if not y or (FC.walkable and t and not FC.walkable(t)) then return false end
+    local y, t = require("src.colosseum.field.Floor72").floor(coll, nx, nz, pa.y) -- story73 (field/Floor72; was FC.STEP or 6)
+    if not y or (FC.walkable and t and not require("src.colosseum.field.Floor72").ok(coll, t)) then return false end -- story72 (field/Floor72)
     pa.y = y
   end
   pa.x, pa.z = nx, nz

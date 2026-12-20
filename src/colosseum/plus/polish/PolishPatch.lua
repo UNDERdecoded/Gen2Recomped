@@ -193,9 +193,78 @@ M.ROOMS["plus:annex_dock"] = {
   },
 }
 
+-- ---- polish12: THE UMBRAL WORKS (E17; UMBRAL's rooms - its owner idle this round; props / look only, logged) --------
+-- The round's measure (kit polish12 PART REF11 vs COLOSSEUM_PLUS.md 22, interior pass lines: near <= 10, zoom walk <=
+-- 0.51, >= 2 landmarks): the four worst halls (chamber / control / core / intake) read as 340 x 470 u empty purple floors,
+-- Wes 56-132 u from anything at the reach's middle. Each gets a MACHINE AISLE on the walk from its door to its north
+-- works: paired machines 22 u either side of the axis (pumps, generators, cylinder racks, crate stacks, a glass pillar at
+-- each end), lab pods framing the way in, a generator on the flanks, cold light pooled on the aisle. Clear of every
+-- door, entry, trigger, person and sign (tests/colosseum_polish12_test.lua checks the distances).
+local UMB, UMBC = { 0.62, 0.42, 1.0 }, { 0.5, 0.85, 1.0 }
+local function aisle(pre, rows, extra)
+  local out = {}
+  for i, r in ipairs(rows) do -- { piece, |x|, z, f (east one; the west one mirrored) , scale? }
+    local x, z, f = r[2], r[3], r[4] or 0
+    local ex = r[5] and { scale = r[5] } or nil
+    out[#out + 1] = P(pre .. i .. "w", r[1], -x, z, (360 - f) % 360, ex)
+    out[#out + 1] = P(pre .. i .. "e", r[1], x, z, f, ex)
+  end
+  for _, e in ipairs(extra or {}) do out[#out + 1] = e end
+  return out
+end
+M.aisle12 = aisle
+M.ROOMS["plus:e17_chamber"] = {
+  add = aisle("p12_ch", { { "realgam2.lab_pod", 28, 172 }, { "realgam2.glass_pillar", 22, 110 }, { "cipher_lab.machine_pipes", 22, 60, 270 }, { "cipher_lab.generator", 26, 20 },
+      { "cipher_lab.steel_cylinders", 22, -24 }, { "cipher_lab.metal_crates", 32, -64 }, { "realgam2.glass_pillar", 22, -104 }, { "cipher_lab.generator", 116, 0 },
+      { "realgam2.lab_pod", 100, 110 } }),
+  look = { pools = { { 0, 20, 44, c = UMB, a = 0.2 }, { 0, -60, 40, c = UMBC, a = 0.16 }, { -116, 0, 34, c = UMB, a = 0.16 }, { 116, 0, 34, c = UMB, a = 0.16 } } },
+}
+M.ROOMS["plus:e17_control"] = {
+  add = aisle("p12_co", { { "realgam2.lab_pod", 28, 176 }, { "realgam2.glass_pillar", 22, 126 }, { "cipher_lab.machine_pipes", 22, 50, 270 }, { "cipher_lab.generator", 26, 10 },
+      { "cipher_lab.steel_cylinders", 22, -30 }, { "cipher_lab.metal_crates", 32, -70 } },
+    { P("p12_co_en", "cipher_lab.generator", 96, -96, 0), P("p12_co_pd", "realgam2.lab_pod", -90, 150) }),
+  look = { pools = { { 0, 10, 44, c = UMB, a = 0.2 }, { 0, -70, 36, c = UMBC, a = 0.16 }, { 96, -96, 34, c = UMB, a = 0.16 } } },
+}
+M.ROOMS["plus:e17_core"] = {
+  add = aisle("p12_cr", { { "realgam2.glass_pillar", 26, 150 }, { "realgam2.lab_pod", 22, 100 }, { "cipher_lab.generator", 26, 40 }, { "cipher_lab.steel_cylinders", 22, 0 },
+      { "cipher_lab.machine_pipes", 22, -40, 270 }, { "cipher_lab.metal_crates", 32, -90 } },
+    { P("p12_cr_enw", "cipher_lab.generator", -150, -40, 0), P("p12_cr_ene", "cipher_lab.generator", 150, 10, 0) }),
+  look = { pools = { { 0, 40, 46, c = UMB, a = 0.2 }, { 0, -60, 40, c = UMBC, a = 0.16 }, { -150, -40, 34, c = UMB, a = 0.16 }, { 150, 10, 34, c = UMB, a = 0.16 } } },
+}
+M.ROOMS["plus:e17_intake"] = {
+  add = aisle("p12_in", { { "realgam2.lab_pod", 30, 176 }, { "realgam2.glass_pillar", 22, 120 }, { "cipher_lab.machine_pipes", 22, 70, 270 }, { "cipher_lab.generator", 26, 20 },
+      { "cipher_lab.steel_cylinders", 22, -30 }, { "cipher_lab.metal_crates", 32, -80 } }),
+  look = { pools = { { 0, 20, 44, c = UMB, a = 0.2 }, { 0, -80, 36, c = UMBC, a = 0.16 } } },
+}
+
 local SET = { x = true, y = true, z = true, f = true, scale = true }
 
+-- polish14: the POSTGAME dig (POSTGAME idle; the polish13 audit's c SOUTH HIGH x3: the sculpted wall south of the
+-- dig's west walk, -102,8, rose into the default frame's foot - 31 % of the screen): the sculpt's frame rule `over`
+-- 10 -> -4 for this room (a look knob: the collision boxes are unchanged)
+M.ROOMS["plus:e3_dig"] = { tweak = function(rec)
+  local g = rec.ground
+  if type(g) ~= "table" then return end
+  local s = {}
+  if type(g.sculpt) == "table" then for k, v in pairs(g.sculpt) do s[k] = v end end
+  s.over = -4
+  g.sculpt = s
+end }
+
+-- polish15: ECHO RIDGE (LEGENDS' room; the coordinator's ask): the polish14 audit's camera-side shelf (c SOUTH MED x20,
+-- 18-21 % of the default frame at -44,192, 12 u over Wes - just over the 18 % line): the sculpt's cut floor there 12 -> 10 u
+-- (ground.sculpt.camH, a look knob: the collision boxes and camCut itself are unchanged)
+M.ROOMS["plus:i5_ridge"] = { tweak = function(rec)
+  local g = rec.ground
+  if type(g) ~= "table" then return end
+  local s = {}
+  if type(g.sculpt) == "table" then for k, v in pairs(g.sculpt) do s[k] = v end end
+  s.camH = 10
+  g.sculpt = s
+end }
+
 function M.apply(rec)
+  pcall(function() require("src.colosseum.plus.polish.PolishSculpt").tag(rec) end) -- polish14: the room id on its ground (the sculpted rock's cover by room)
   local p = rec and rec.id and M.ROOMS[rec.id]
   if not p or rec._patch10 then return false end
   rec._patch10 = true
@@ -228,8 +297,16 @@ function M.apply(rec)
       elseif cur == nil then rec.look[k] = v end
     end
   end
+  -- polish13: a room's LOOK tweak (a function over the record: surface tints, edge / apron, the moon's sky and terrain
+  -- dressing - never doors, triggers, obstacles, people, zones or the walls' collision)
+  if type(p.tweak) == "function" then
+    local ok = pcall(p.tweak, rec)
+    M.stats.tweaks = (M.stats.tweaks or 0) + (ok and 1 or 0)
+  end
   M.stats.rooms = M.stats.rooms + 1
   return true
 end
+
+pcall(function() require("src.colosseum.plus.polish.PolishDeoxys13").install(M) end) -- polish13: the Deoxys pass (lq14 rooms)
 
 return M

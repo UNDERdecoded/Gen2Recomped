@@ -25,6 +25,7 @@ assets/generated/
 *.nkit.iso
 *.dol
 /Pokemon Colosseum*/
+/Pokemon XD*/
 
 # Inverted Mew sprites the example mod ships: tools/generate_example_mod_sprite.py
 # derives them from an imported cache, so they are ROM content. mod.card already

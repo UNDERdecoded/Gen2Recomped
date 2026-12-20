@@ -3182,6 +3182,148 @@ PowerPC code.
 * **The balls' rows** (0x80367AF0, 0x30 bytes, by ball index): in, open, out, down-in,
   throw, snag attack, ball land, miss, poke out, shake, snatched (kind-4 event numbers).
 
+### The boot jingle, the CONTINUE screen, Rui's arrival spot (start.dol) - read (story round 70)
+
+* **The Genius Sonority jingle**: scene 0x39A's init 0x800364C8 starts movie/gs_logo.thp (0x801E189C)
+  and then calls 0x80165A20(0x4D1, 0, 0x7F) - the MUSIC request (0x80165A44 with r6 = 1, native
+  104's call), not the effect player 0x80166A28. Sound row 0x4D1 is a song row (song 75,
+  gs_logo_song). The Nintendo logo (window 0x85, task 0x800366A8) plays nothing; tpc.thp has its
+  own THP audio.
+* **CONTINUE** (0x800210F0, the branch at 0x800213D4): 0x80102568(0xAA, 0, 1) and (0x7F, 0, 1)
+  close the top menu and its help box first, the member viewer gets character 0x00F70400, then
+  0x8010264C(0x16, 0) opens the summary and 0x80106D3C(1, 0x3C22, 0, 1) asks with YES / NO at
+  (0x3C, 0xD6). 0x80106D3C's first argument picks the message window from a jump table at
+  0x8035B3C8: 0 0x40, 1 0x0F, 2 0x10, 3 0x40, 4 0x50, 5 0x51, 6 0x10C, 7 0xE6, 8 0xE8, 9 0x107.
+  Window 0x0F: box element 104 (callback), Poke Ball marks 105 / 106 (sprite 189), element 107
+  (callback), frame pieces 108-115, text element 116 at (53, 343). Window 0x16: element 709
+  (640 x 480, no sprite), 710 / 711 the two halves of menu_016's disc (row byte 0 = 0x10: drawn
+  MULTIPLIED), 712 (add), 713 the band, labels 714-717 (messages 6031-6034, colour code 0x08),
+  values 718-721, 722 the viewer's picture (-10, -80, 320 x 640).
+* **menu_bg00** (topmenu.fsys, the top menu's 3D backdrop): material 1 = the 640 x 480 Poke Ball
+  picture, materials 2 / 3 = two ribbon layers (64 x 64 stripe texture, a TEV colour stage with
+  konst (127, 178, 229), no alpha stage, material alpha 0.302 from the material clip). Dolphin shows
+  the picture with faint ribbons (the material alpha reaches them).
+* **The follower's spot at a room's start** (0x8012F610, run by 0x8012FCD4 from the room set-up
+  0x80113B84 after the leader is put at the entry): for every slot of the follow table 0x80426BD0
+  that is on and not the leader, in slot order: the leader's position (0x800E3D98) and y rotation
+  (0x800E3D6C); the spot x - sin(ry) D, z - cos(ry) D (sin 0x800CE148, cos 0x800CDBE0), D = 9.0
+  (sda2 -0x65F4) then D += 9.0; its height from the floor hits under the spot (0x8010E138): the
+  highest below the leader's y + 10.0 (sda2 -0x6624), else the highest, no hit = the leader's y;
+  0x8018C0A8 places it, 0x800E4170 copies the leader's rotation. No wall test. Then the trail is
+  emptied (+0x44 / +0x48 = 0).
+* **The follow's step back** (0x8012D7F0, direct mode): farther than D + 0.01: toward the leader by
+  min(d - D, step) / d of the vector; closer than 9.0 (sda2 -0x65F4): back by min(9 - d, step) / 9.0
+  of it; between: no move.
+* **common_rel +0x1386D4** (round 69's "2683 / 2684 rows"): species table rows (0x121A04 in the
+  REL's data section, 0x11C bytes, pointer at r13 - 0x7890) - row 306 +0x10C..+0x11B; the words are
+  0x0A7B1200 / 0x0A7C1200 = PC icon resources (+0x110 / +0x118: file 0x0A7B << 16 | 0x1200), not
+  flags. The data-driven flag setters (callers of 0x80190528 without a literal): the e-mail read
+  flag (0x801D228C), a row +6 at 0x80116164, the debug list at 0x80008C40 (r13 - 0x7884), and the
+  battle-win table r13 - 0x789C (common_rel data +0x1A34, 8 rows: u16 flag, u32 battle key - flags
+  2910-2916). None holds 2683.
+
+### Dome 9's slots, trainer +0x04, the field's OPA / XLU order - read (story round 77)
+
+* **Dome 9's four wall slots**: method-4 rows on planes 0 / 1 / 3 / 2 run fns 12-15, which register items 533-536
+  through native 17 (-> fns 8 / 9 / 10 / 11). Each takes its item (native 219) and sets 2763 / 2532 / 2533 / 2534;
+  when all four are set, fn 7 sets 2764 and door 130 opens. The press-A rows (method 3, fns 16 / 18-20) only show the
+  slot's text and native 208 while their flag is clear. Round 76's "setter not found" was these item functions.
+* **Trainer rows' +0x04** (rows of 0x34, r13 - 0x78FC): the trainer POKeMON table index (rows of 0x50, r13 - 0x790C;
+  getter 0x801FCC3C -> 0x801FCA2C). Not a flag.
+* **Draw order**: an XLU MObj (render mode bit 30, usually bit 29 no z update too) writes no depth, so opaque models
+  drawn after it cover it. The port now draws the room's XLU parts after the props and actors (`render/XluPass77`).
+  A scan of the cache (scratch r77 lua77/xluscan77.lua) lists small XLU room parts that overlap a prop's bounds in
+  ~30 rooms (dome 9's balls, D1_labo doors' glass, D2 Mt. Battle area doors, M1_carde_1, M2_windmill_1F, M2_guild_1F_1,
+  M4_out); the fix covers them all, only dome 9 was filmed.
+* **Ball meshes**: the slot balls are room materials 2-5 (XLU, cull back) plus four 3-joint props (sets 2-5: an opaque
+  plate + two XLU parts, clips 1-3 move joint 2's X). Winding, cull bits and joint scales match the disc (no mirrored
+  joint in D4_dome_9 or D4_tower_1F_1).
+
+### Realgam's tower door, the battle-win flag table, box tables left raw (start.dol / scripts) - read (story round 76)
+
+* **Dome 9 -> the tower (door row 130, plane 7, needed flag 2764)**: D4_dome_9 fn 8 (a press-A panel: native 219
+  takes item 533, sound 1215) sets 2763; it sets local 5 = 1 when 2763, 2532, 2533 and 2534 are ALL set. The main
+  function fn 4 then calls fn 7, which (with 2764 clear) plays the door's opening (native 115 / 117 on model
+  0x590F08, sounds 1215 / 1096) and sets 2764 (door 130 opens by its needed flag) and clears 2651. fn 1 lights one
+  panel model per set flag (2764 / 2532 / 2763 / 2533). fn 4's box (x -10..8, z -35..-23) calls fn 5 (row 0's line
+  21579, flag 2651, battle 559 or 417 by flag 2162) only once 2764 is set and 2651 is clear. **Who sets 2532, 2533
+  and 2534 is not found**: no script push (literal or computed), no start.dol literal, no mail / box / door / Shadow
+  row; 2534 equals trainer row 208's +0x04 word (trainer rows' +0x04 step by 7 from 2506: 2527, 2534, 2541 ... -
+  meaning unread). The flag table's +0x06 words chain flags for the debug menu only (2531 -> 2763, 2532 -> 2533,
+  2534 -> 2764, 2682 -> 2683): not a "set together" rule.
+* **The battle-win flag table** (common_rel r13 - 0x789C, count r13 - 0x78A0 = 607 rows of 8 bytes: u16 flag,
+  u16 0, u32 a battle's name id = battle row +0x08): when a battle is won, 0x8020DBB0 looks the battle's name id up
+  (0x80261388) and sets the row's flag (flags 2910-3585, 606 rows); the trainer talk (0x8018A21C) sets message variable
+  0x59 to the row's name id once its flag is set (else message 0xFA3). Scripts test only six of them. **Not imported**
+  (needs an import piece and a cache bump).
+* **Box tables left raw**: two rooms' 0x18-row tables are followed by bytes no pointer bounds - M1_out 14 rows + 40,
+  M2_enter_1F_2 3 rows + 16 - so `RoomRel.tables` keeps them raw (not `boxes` / `marks`). Nothing in the port reads
+  `marks`; fold the fix into the next cache bump that is needed for real (coordinator, round 76).
+
+### The HO-OH gift, Mt. Battle's after-100, the step height, the partner's collision bit (start.dol) - read (story round 73)
+
+* **The HO-OH gift is code, not a script**: native 217 is used once on the disc (M2_guild_1F_1 fn 13). 0x800886D0 runs
+  on the game-start path (0x80063060 <- 0x80062948, from the front end's state machine 0x8007581C and the top menu
+  0x80059BDC): a CONTINUEd save. Conditions in order: 0x8006A76C() = 0 (0x801D04E8: a front-end object's byte +0x41
+  set - **unverified** meaning), 0x8006AE18() = 0 (value 2222 = 0, else a save record's u16 type must be 1 -
+  **unverified**), 0x801EE398() (all 48 Shadow ids of the u16 list at 0x80375240 have their row's +0x14 PURIFIED flag;
+  the 48 ids are exactly the Shadow rows with a snag flag), flag 1144 set (0x80035F64 sets it after the ending: floor
+  0x76 with flag 1142), flag 2813 clear. Then 0x801CADA8(4) = gift row 4 (HO-OH Lv70): -1 PC, -2 no room (the party
+  and the PC copied back from a 0x1DFD0-byte backup), else the party; scene 0x80265F94 (song 0xFA, message 17594,
+  then 17596 party / 17595 PC / 17593 no room); flag 2813 set; the save question 0x3C37; value 2222 := 0; saved.
+* **Mt. Battle after 100**: the counter (D2_pc_1F fn 19) asks "cleared up to AREA n - from which AREA?" from value 2629
+  (each area's Post fn 3 sets 2629 = the area when value 2222 is 0); a new challenge (fn 26) clears 2673 and flags
+  2611 / 2613-2627 / 2720 / 2876. The rest-stop clerk's AREA prize (POKe COUPONS) as played: 200, 400, 600, 800, 800,
+  900, 900, 1000 for areas 2-9; the crater's SOMEK (battle 319) 1200.
+* **The step height**: 0x8018E9B4 keeps the highest floor below the raised point + 10.0 (= the feet + 18.5); with
+  none, the highest of all; with no floor at all, y 0.
+* **The character push list** (0x8010FDF8): field object +0xA00, 0x14-byte entries by the character's +0x50 index;
+  bit 0 of +0x10 = present, bit 1 = not solid. 0x8010FFC4(index, on) sets bit 1 from the character's +0x23 byte
+  (0x8018FB2C, called by script class methods 0x8018C1E8 / 0x8018CA20 / 0x801821B8 when the character's +0x21 is
+  set). The partner's default +0x23 at creation (0x8018F87C) is **not read**.
+
+### The character step's walls: one sphere at the raised point; field text in fight_common (start.dol) - read (story round 72)
+
+* **The walls of a character step** (0x8018E9B4, flag 0x100): 0x8010F320 (radius, from, to, out) with both ends
+  raised 8.5 (sda2 -0x5E10) - ONE sphere at the body's middle, not a stack. The radius is the character row's
+  +0x18 (0x8018F6F4 finds the 0x2C-byte row whose +0x0C word is the model's id, 0x8018F5E4 reads +0x18; 3.0 at
+  sda2 -0x5EB4 without a row) - the same field `CharTable` reads as `radius` (4.0 for Wes). 0x8010F320 steps along
+  the move in parts of radius / length (capped at 1) and pushes at each; its end point is what 0x801101B4 tests for
+  the walk-into crossing. So a doorway's full-height frame stops Wes 4 from its face in the game too: a plane is
+  crossed by walking ACROSS the doorway, not by pressing toward a point inside the frame's radius band.
+* **No slope limit**: the floor collector 0x8010E138 lists every slot-1 triangle whose XZ outline holds the point
+  (0x8010DEF0: bounding box, then three edge signs) with its height; no normal test. The step (0x8018E9B4 flag
+  0x200) keeps the highest floor below the raised point + 10.0 (sda2 -0x5EA0), else the highest, else y 0.
+* **A shut door on a plane**: Pyrite's building door (door row 15, needed flag 1034 - set by M2_out fn 24) is the
+  collision object 7 standing on the warp plane 5; while native 96 refuses to open it, no move can cross the plane.
+* **Field text in fight_common**: 85 room-script message pushes resolve only in fight_common's "tool_fight" table
+  (every Mt. Battle rest stop's fns 8 / 11 - the AREA lines and the counter POKeMON's line -, the valley / magma /
+  cloud areas' fns 43 / 44, the crater's fns 5 / 14); M2_enter_1F_2 (no text in the index) uses M2_enter_1F's.
+  Which tables the game's message lookup searches, and in what order, is **not read**.
+
+### The CONTINUE summary's purified row, element alpha, flag 2683 on the whole disc (start.dol) - read (story round 71)
+
+* **The PURIFIED row**: window 0x16's element callback 0x80020F54 (switch on the element id at +0x06) runs for
+  0x2CD (717, the label) and 0x2D1 (721, the value): it calls 0x801EF214 and, when that returns 0, clears bit 1 of
+  the element's +0x04 (not shown). 0x801EF214 counts the Shadow table rows 1 .. n-1 (count r13 - 0x78B8) whose +0x14
+  PURIFIED flag is set (0x801EEC74 -> the flag test 0x801902E0). Element 0x2D2 (722) is the member viewer's picture.
+* **An element's alpha** at creation (0x80104A94): +0x67 = the element row's alpha (+0x01, 0x80104B3C) x the sprite
+  row's alpha (getter row +0x07, 0x80104BD8) / 255 (the mulhw by the 1/255 magic). 18 sprite rows are below 255:
+  158 (menu_016, the CONTINUE disc's band) 51, 189 (the message boxes' Poke Ball marks) 128, 190 40, 223 51,
+  192 (menu_010) 204, 421 / 65 / 437-440 / 127-129 204, 334 166, 483 128, 655 176.
+* **Flag 2683 is no literal anywhere on the disc**: every file (start.dol, every .fsys entry decompressed - scripts
+  type 0x0E, RELs 0x1C, texts, models, songs) searched for the u16 0x0A7B: the even-offset hits in data are the
+  common script's test (common_rel +0x8C60A = common.scd 0x10BE, fn 21's 81(2683)), the flag table's chain word
+  (+0x118A26: row 2682's NEXT), species row 306's icon word (+0x1386D8) and image / song / message bytes; start.dol
+  0x80009A6C is the debug menu's id switch. The computed setters of 0x80190528 / 0x8019075C: the debug list
+  (0x80008C40 / 0x800093D0, no callers), box rows (r13 - 0x7964, +6), door rows (r13 - 0x7954, +0x0E), the e-mail read
+  flag (+0x20), the battle-win table (r13 - 0x789C), the Shadow table's +0x0C / +0x1C / +0x24 + 2k words (0x801EE67C,
+  0x801EE894; data in common_rel), 0x8011CF44 / 0x8011CF70 (species row 0's +0x28 / +0x24 for 0x801254B4 fields
+  0x62 / 0x63 from the snag 0x80123368 - zeroes on the disc), and native 209 = "run a common script function"
+  (0x801CB4A8 -> 0x800F7434). The scripts' computed flag arguments (native 78 / 80 with a non-literal) are only
+  Mt. Battle's (D2_*: 2673 / 2905 counters, D2_valley_1 fn 24's zone flags). So nothing in the USA game's data or
+  code names 2683; who sets it needs a post-game run in Dolphin with a write watch.
+
 ### Front end round 2: sprite rows, the title, the bag's battle lists, OPTIONS, the snag order (start.dol) - read
 
 `src/colosseum/front/Title2.lua`, `Options2.lua`, `battle/Bag2.lua`, `front/Snag1.lua`, `UiSprites.texAfter`.
@@ -4024,6 +4166,23 @@ layer UV are not merged. MatAnim (.cman): a TexAnim on extra layer k has layer b
   flag kept at 0x80407378, sound 0x3F9). Dolphin e10 (Phenac house C): contact, 22 captured frames of door, 3 of
   walking on, a 15-frame fade (the captures are the field's 30-a-second frames: the door's 20-frame clip at 0.5 a
   1/60 s tick spans them). field/DoorHold66.
+* **THE THREE TOUCHED-PLANE LISTS come from the character mover** (story round 68): 0x8018E9B4 (char, from, to) fills
+  them on every move through 0x8012BAF0 (method, list, count -> 0x80426BD0 +0x1A0 / +0x270 / +0x340): COME NEAR
+  (method 2, char flag 0x800) = 0x8011163C, the body's sphere (radius from the model, 3.0 without one) swept along
+  the move; WALK INTO (method 1, flag 0x800) = 0x801101B4 (from, to): the move's SEGMENT with both ends raised 8.5
+  (sda2 -0x5E10), a trigger triangle listed only when the segment crosses it (0x8010F4B8, t in [0, 1]; inside,
+  0x8010F71C) against its normal (the record's +0x24 normal . (to - from) < 0, 0x800A3B7C). The end point is the one
+  after the characters (flag 0x400, 0x8010FDF8) and the walls (flag 0x100, 0x8010F320: the move cut into steps of
+  one radius, each step pushed out by 0x8010EFE4 - up to 10 passes, per group one triangle a pass, faces before
+  edges before corners, the centre put radius + eps from the contact - and the first step that touched ends the
+  move at its pushed point). So a door's warp row runs on the frame Wes's waist crosses the plane after the door
+  opened (the shut door's collision stops the segment short): DOLPHIN r2's 3-4 frame walk-on (straight) / 7 (a
+  turn first). field/Walk68. The partner's slide against one wall face is the same as the port's FC:pushWalls
+  (y67l corner replay: identical to 0.01 unit) - Rui's Agate corner stall is her steering, not the slide.
+* **Native 96's animated open starts the clip at once** (0x80116C3C clip, 0x800EC9DC rate 0.5 a tick, sound, then
+  0x800EC960 tested BEFORE each 0x800F0308 tick): no wait before the slide. The 2-3 "still" captured frames after
+  Wes stops are the clip's own ease-in (frames 0-2 move < 2 % of the travel; dolphin2 w_hc_run's dark-pixel count
+  fits clip frame 0 at the contact frame or the next).
 * THE CHARACTER MOTION KIND (+0x90): 0x80185B90 (char, speed) - only called by the player-control update
   (0x80181850, the pad: speed = stick tilt against the walk / run strides +0x34 / +0x38), and only when the
   character's flag 8 is set: kind 1 below 0.4, 2 below 1.5, else 3; a change plays the character-table clip
@@ -5091,6 +5250,11 @@ DoorHold66).
 * **Measured** (Dolphin, dolphin1 frames/e10, 30 captured frames a second): M1_out -> M1_houseC_1F fade out 15, black
   69, fade in 15; M1_houseC_1F -> M1_out fade out 15, black 83, fade in 15. A pushed / popped floor (a battle) has
   no load (dolphin2 b4: 3 black frames). The port's hold: Black67 (RECONSTRUCTED size rule, below).
+  Story round 68 (DOLPHIN r2 dumps): M1_out -> M1_shop_1F black 31 (w_shop_run), M1_out -> M1_houseC_1F 67
+  (w_hc_run; e10 69). The model-kB rule said 68 for the shop: refit on three rooms with the archive's textures too
+  (GameCube bytes from the index's w / h / mips / format): BASE -0.27 + 0.04703 x model kB + 0.024617 x texture kB
+  (exact on the three points, RECONSTRUCTED). Checked on a fourth room left out of the fit: dolphin2 c54, M1_out ->
+  M1_houseA_1F (the mayor's house, before Miror B.'s scene) black 77, the rule 76.2 (its fade in is the scene's 60).
 * **The come-near list is built on every moving frame**: the character mover's trigger step 0x8018E9B4 (from the pad
   mover 0x801885C4, the native-61 walk 0x80185AAC, 0x8018524C, 0x80188214) calls 0x8011163C (old, new position,
   radius): a sweep of the segment in steps keeping up to 4 planes within the radius; a segment of length <= 0.0

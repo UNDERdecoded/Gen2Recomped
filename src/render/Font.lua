@@ -1222,4 +1222,20 @@ function Font.drawStandardBox(tx, ty, tw, th)
   end
 end
 
+-- BATTLE STYLE (src/battle/BattleStyle.lua): a battle drawn in another
+-- imported game's style draws its text in THAT game's font. The loaded face
+-- set is one module-level state, so the style keeps two snapshots -- the
+-- game's own and the donor's -- and swaps them around the donor's draw.
+-- Nothing else calls these; with no style in force nothing changes.
+function Font.captureState()
+  return { state = state, loadedFrom = loadedFrom, border = Font.BORDER,
+           fbEnabled = FALLBACK.enabled, fbFont = FALLBACK.font }
+end
+
+function Font.restoreState(s)
+  if type(s) ~= "table" then return end
+  state, loadedFrom, Font.BORDER = s.state, s.loadedFrom, s.border
+  FALLBACK.enabled, FALLBACK.font = s.fbEnabled, s.fbFont
+end
+
 return Font

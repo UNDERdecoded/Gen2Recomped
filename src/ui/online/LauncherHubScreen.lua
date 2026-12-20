@@ -761,7 +761,7 @@ function S:readyGames(filterGame)
   for _, v in ipairs(GameVersion.ORDER) do
     local info = GameVersion.VERSIONS[v]
     -- Pokemon Colosseum: worlds only so far (src/colosseum/online) -- online
-    if info and ready[v] and (info.engine ~= "colosseum" or require("src.colosseum.online.ColoHubWorld").launcherOffers()) then
+    if info and ready[v] and info.engine ~= "xd" and (info.engine ~= "colosseum" or require("src.colosseum.online.ColoHubWorld").launcherOffers()) then -- xd1: XD has no online yet
       if not fams or fams[GameVersion.family(v)] then list[#list + 1] = v end
     end
   end

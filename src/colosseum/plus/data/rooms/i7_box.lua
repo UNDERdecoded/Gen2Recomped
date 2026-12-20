@@ -21,6 +21,7 @@ return {
   title = "SIGNAL BOX",
   entries = { { 0, 0, 100, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -130, z0 = -130, x1 = 130, z1 = 130,
     camCut = { h = 12 },
     wallH = 70,

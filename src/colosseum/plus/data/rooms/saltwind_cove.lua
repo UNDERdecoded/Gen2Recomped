@@ -238,17 +238,21 @@ return {
   },
   npcs = {
     { id = "old_fisher", char = 14, x = 76, y = 1.2, z = -94, f = 0, talk = "towns2.talk_old_fisher", name = "towns2.fisher_name" },
+    { id = "sq47_della", char = 25, x = -40, y = 0, z = -90, f = 0, talk = "sq47.talk_della", name = "sq47.della_name", when = { flag = "e2.asked" } }, -- postgame2: SQ47 Cove Nets (quests/sq47.lua)
     { id = "dock_worker", char = 43, x = 10, y = 0, z = -70, f = 180, talk = "towns2.talk_dock_worker", name = "towns2.worker_name" },
     { id = "cove_boy", char = 48, x = -20, y = 0, z = 40, f = 20, talk = "towns2.talk_cove_boy", name = "towns2.kid_name" },
     { id = "cove_lady", char = 25, x = 120, y = 0, z = 80, f = 340, talk = "towns2.talk_cove_lady", name = "towns2.lady_name" },
     -- plus11: HM07 "The Sunken Net" (16.16): CORA the diver on the boardwalk, the NET THIEF by the boats (after the credits)
     { id = "cora", char = 98, x = -60, y = 0, z = -76, f = 0, talk = "hm_dive.talk_cora", name = "hm_dive.cora_name", when = { credits = true } }, -- plus11
     { id = "net_thief", char = 92, x = -170, y = 0, z = -70, f = 90, trainer = "hm_dive.thief", sight = 50, name = "hm_dive.thief_name", when = { flag = "hm_dive.asked" } }, -- plus11
+    { id = "e5_wade", char = 43, x = 150, y = 0, z = -40, f = 300, talk = "e5.talk_wade", name = "e5.wade_name", when = { all = { { credits = true }, { flag = "e4.done" } } } }, -- kyogre6: E5 SALTWIND's harbourmaster
+    { id = "e5_skate", char = 27, x = 110, y = 0, z = -76, f = 0, talk = "e5.raid", name = "e5.skate_name", when = { all = { { flag = "e5.asked" }, { flag = "e5.skate_gone", is = false } } } }, -- kyogre6: E5's raider at the jetty
   },
   triggers = { -- plus11: Cora's three net pieces
     { id = "net1", x = 150, y = 0, z = -70, w = 16, d = 12, script = "hm_dive.net1", when = { flag = "hm_dive.asked" } },
     { id = "net2", x = -90, y = 0, z = 100, w = 16, d = 12, script = "hm_dive.net2", when = { flag = "hm_dive.asked" } },
     { id = "net3", x = 60, y = 0, z = 180, w = 16, d = 12, script = "hm_dive.net3", when = { flag = "hm_dive.asked" } },
+    { id = "e5_raid", x = 100, y = 0, z = -58, w = 30, d = 12, script = "e5.raid", when = { all = { { flag = "e5.asked" }, { flag = "e5.raid", is = false } } } }, -- kyogre6: E5 - the raid at the jetty
   },
   doors = {
     -- the SEA ROUTE (round 2b): out on the open water, reached surfing (ROAD agent: point it at the sea route)

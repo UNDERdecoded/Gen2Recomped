@@ -500,6 +500,7 @@ function C:camera(vw, vh, far)
   local pitch, yaw = r[1], r[2]
   local cp = math.cos(pitch)
   local fx, fy, fz = -math.sin(yaw) * cp, math.sin(pitch), -math.cos(yaw) * cp
+  do local okG, p2 = pcall(function() return require("src.colosseum.plus.polish.PolishCamGuard").scene(self.f, p, fx, fy, fz) end); if okG and type(p2) == "table" then p = p2 end end -- polish12: a scene camera inside a + room's rock moved out along its view (polish/PolishCamGuard)
   local view = MM.lookAt(p[1], p[2], p[3], p[1] + fx * 100, p[2] + fy * 100, p[3] + fz * 100)
   local vp = MM.mul4(MM.perspective(c.fov or C.FOV, vw / vh, 2, far or 4000), view) -- round 8: c.fov (event cameras)
   return vp, view

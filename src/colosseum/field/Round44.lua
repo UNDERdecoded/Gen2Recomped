@@ -25,6 +25,7 @@ function M.install(scripts, t)
   pcall(function() require("src.colosseum.field.Path44").install() end)
   pcall(function() require("src.colosseum.field.Idle44").install(scripts, t) end) -- the rows' own movement types (wander / look round)
   pcall(function() require("src.colosseum.field.Partner44").install() end) -- Rui's follow: trail + steering from the code, the player's collision
+  pcall(function() require("src.colosseum.field.Place70").install() end) -- story70: her arrival spot 9.0 behind Wes (0x8012F610), after Partner44's
   pcall(function() require("src.colosseum.field.Heart44").install() end) -- the heart gauge's change / level / steps exactly as the code
   pcall(function() require("src.colosseum.battle.Cure44").install() end) -- the player's status-cure items in battle (the effect rows' cure bits)
   local C = require("src.colosseum.field.FieldCutscene")

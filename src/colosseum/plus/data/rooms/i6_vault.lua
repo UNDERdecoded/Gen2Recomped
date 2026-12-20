@@ -20,6 +20,7 @@ return {
   title = "CABLE VAULT",
   entries = { { 0, 0, 120, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -150, x1 = 150, z1 = 150,
     camCut = { h = 12 },
     wallH = 80,

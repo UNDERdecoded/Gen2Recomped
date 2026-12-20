@@ -120,6 +120,8 @@ function M.api(p, session)
     return "wrong"
   end)
   pcall(function() require("src.colosseum.plus.lava.LavaField").api(p, session) end) -- groudon1: LQ04's lava calls (p.lava*)
+  pcall(function() require("src.colosseum.plus.deeplab.DeepField").api(p, session) end) -- registeel1: LQ12's deep lab calls (p.deep*)
+  pcall(function() require("src.colosseum.plus.spire.SpireField").api(p, session) end) -- rayquaza1: LQ09's spire calls (p.spire*)
   return p
 end
 

@@ -292,7 +292,7 @@ return {
       name = "roads2.scrap_boss_name",
       model = "pkx_thief_m_a1",
       prize = 1800,
-      mons = { { species = 112, level = 44 }, { species = 248, level = 45 }, { species = 355, level = 42, shadow = "sh19" } },
+      mons = { { species = 112, level = 44 }, { species = 248, level = 45 }, { species = 22, level = 42, shadow = "sh19" } },
       lose = "continue",
     },
     {

@@ -25,6 +25,7 @@ return {
   -- 1 = in from the ore gallery (south doorway); 2 = back from the deep lab (north)
   entries = { { 0, 0, 170, 180 }, { 0, 0, -176, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -210, x1 = 150, z1 = 200,
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

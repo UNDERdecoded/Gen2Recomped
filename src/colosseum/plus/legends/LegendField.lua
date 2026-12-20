@@ -182,7 +182,50 @@ function M.roadBlocks(f)
   end
 end
 
+-- legends12: SQ41's CHINCHOU is a LIGHT POKeMON (its lights kept OSSIE company in B4). Through the LIGHT system's public
+-- calls only (LightField.unlocked / partyOf, LightRules.tier / promote): once the Glow has started (light.unlocked) and the
+-- gift is in the party, the first CHINCHOU without a tier there turns LIGHT (tier 1), once per save (+ flag sq41.lit).
+M.SQ41 = { done = "sq41.done", lit = "sq41.lit", species = 170 }
+function M.sq41Light(session, f)
+  local store = session and session.store
+  if not (store and store.flag) or not store:flag(M.SQ41.done) or store:flag(M.SQ41.lit) then return false end
+  local LF = require("src.colosseum.plus.light.LightField")
+  if not LF.unlocked(store) then return false end
+  local Rules = require("src.colosseum.plus.light.LightRules")
+  for _, m in ipairs(LF.partyOf(f) or {}) do
+    if type(m) == "table" and m.species == M.SQ41.species and Rules.eligible(m) and Rules.tier(m) == 0 then
+      Rules.promote(m, 1)
+      store:setFlag(M.SQ41.lit, true)
+      M.stats = M.stats or {}; M.stats.sq41 = (M.stats.sq41 or 0) + 1
+      return true
+    end
+  end
+  return false
+end
+
+-- legends16: E10 ECHOES OF ORRE opens from the PURIFIED CELEBI (3.6 / 8 LQ15). Through the LIGHT system's public calls only
+-- (LightField.partyOf, LightRules.isShadow): a CELEBI in the party that was a Shadow once and is purified now sets the + flag
+-- lq15.purified (kept), once LQ15 is done.
+M.E10 = { done = "lq15.done", flag = "lq15.purified", species = 251 }
+function M.celebiPurified(session, f)
+  local store = session and session.store
+  if not (store and store.flag) or not store:flag(M.E10.done) or store:flag(M.E10.flag) then return false end
+  local LF = require("src.colosseum.plus.light.LightField")
+  local Rules = require("src.colosseum.plus.light.LightRules")
+  for _, m in ipairs(LF.partyOf(f) or {}) do
+    if type(m) == "table" and m.species == M.E10.species and not m.egg and m.purified and not Rules.isShadow(m) then
+      store:setFlag(M.E10.flag, true)
+      return true
+    end
+  end
+  return false
+end
+
 function M.tick(session, f, dt)
+  pcall(M.celebiPurified, session, f) -- legends16: E10's gate (the purified CELEBI)
+  pcall(function() require("src.colosseum.plus.legends.LegendGround").tick(session, f) end) -- legends17: captives seated on their idle's lowest point (legends/LegendGround)
+  pcall(function() require("src.colosseum.plus.legends.CanopyFade").tick(session, f, dt) end) -- legends17: canopies / trees between the camera and Wes fade (legends/CanopyFade)
+  pcall(M.sq41Light, session, f) -- legends12: SQ41's CHINCHOU turns LIGHT (LIGHT's public calls)
   pcall(M.roadBlocks, f) -- legends r5
   pcall(M.hides, session, f) -- legends r4
   pcall(M.skins, session, f) -- legends r4
@@ -206,7 +249,8 @@ function M.tick(session, f, dt)
   if not on then return end
   if cur then
     cur.lgT = (cur.lgT or 0) + (dt or 1 / 60)
-    cur.y = (def.y or 0) + math.sin(cur.lgT * 1.3) * (def.bob or 0)
+    local okY, y = pcall(require("src.colosseum.plus.legends.LegendGround").showY, f, cur, def, math.sin(cur.lgT * 1.3) * (def.bob or 0)) -- legends17: the idle's lowest point on the floor + def.y (was the model origin at def.y)
+    cur.y = okY and y or ((def.y or 0) + math.sin(cur.lgT * 1.3) * (def.bob or 0))
     return
   end
   if f._legendMiss == f.rec then return end

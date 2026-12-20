@@ -836,9 +836,13 @@ function M.update(st, f, dt)
   local sm = look.storm
   if sm then
     lk.nextBolt = lk.nextBolt or (2 + math.random() * (sm.every or 7))
-    lk.bolt = max(0, (lk.bolt or 0) - dt * 2.6)
+    -- polish15: a STRIKE, not a fog - the flash dies in ~0.15 s with one flicker after it (round 2's 0.4 s alpha fade, caught
+    -- by any still frame, read as a white haze over the whole view: the coordinator's lq02_mesa critique)
+    lk.bolt = max(0, (lk.bolt or 0) - dt * (sm.decay or 7))
+    if lk.flick and lk.t >= lk.flick then lk.bolt = max(lk.bolt, 0.6); lk.flick = nil end
     if lk.t >= lk.nextBolt then
       lk.bolt = 1
+      lk.flick = lk.t + 0.09 + 0.06 * math.random()
       lk.nextBolt = lk.t + (sm.every or 7) * (0.5 + math.random())
       lk.boltSeed = math.random(1000)
       pcall(function() require("src.colosseum.ColosseumAudio").play(sm.sound or 0x44, f.cache) end)
@@ -1109,6 +1113,9 @@ local function vignetteImage()
   return vignette
 end
 function M.drawScreen(st, f, vw, vh)
+  -- legends12: the cutscene letterbox (plus/space/SpaceScene's bars) in the legends rooms (SpaceLook draws them only in its own)
+  do local SS, SL = package.loaded["src.colosseum.plus.space.SpaceScene"], package.loaded["src.colosseum.plus.space.SpaceLook"]
+    if SS and SS.drawScreen and not (SL and SL.state) then pcall(SS.drawScreen, nil, f, vw, vh) end end
   local lk = st and st.legendLook
   local gr = lk and lk.def.grade
   if M.OFF or not gr then return end
@@ -1120,8 +1127,13 @@ function M.drawScreen(st, f, vw, vh)
   g.setColor(gr[1], gr[2], gr[3], gr[4] or 0.08)
   g.rectangle("fill", 0, 0, vw, vh)
   if (lk.bolt or 0) > 0.02 then
-    g.setColor(0.85, 0.9, 1.0, 0.55 * lk.bolt * lk.bolt)
+    -- polish15: the strike LIGHTS the scene (additive, the sky side brightest) instead of an alpha whitewash that flattened
+    -- every contrast into a pale haze
+    local b = lk.bolt * lk.bolt
+    g.setBlendMode("add")
+    g.setColor(0.26 * b, 0.28 * b, 0.34 * b, 1)
     g.rectangle("fill", 0, 0, vw, vh)
+    g.setBlendMode("alpha")
   end
   if gr.vignette and gr.vignette > 0 then
     local im = vignetteImage()

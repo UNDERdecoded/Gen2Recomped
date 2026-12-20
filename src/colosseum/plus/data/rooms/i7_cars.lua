@@ -21,6 +21,7 @@ return {
   title = "THE FREIGHT CARS",
   entries = { { 0, 0, 96, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -50, z0 = -380, x1 = 50, z1 = 120,
     camCut = { h = 12 },
     wallH = 46,

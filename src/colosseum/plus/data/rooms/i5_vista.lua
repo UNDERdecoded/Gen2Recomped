@@ -20,6 +20,7 @@ return {
   title = "HIGHMESA OVERLOOK",
   entries = { { 0, 0, 200, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -200, z0 = -260, x1 = 200, z1 = 300,
     wallH = 8,                                            -- a low rocky lip all round (collision stays): the sky and the far country show
                                                           -- (round 9 play: 24 u read as a wall across the view north)

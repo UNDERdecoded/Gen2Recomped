@@ -22,6 +22,7 @@ return {
   -- 1 = in from the haulage shaft's bottom station (south doorway); 2 = back from the holding cells (the head, north)
   entries = { { 0, 0, 200, 180 }, { 0, 0, -206, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -160, z0 = -240, x1 = 160, z1 = 230,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 110,

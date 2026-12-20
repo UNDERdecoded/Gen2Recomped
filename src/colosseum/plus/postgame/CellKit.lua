@@ -111,12 +111,14 @@ function M.dress(room)
   local southLimit = g.z1 - (ck.southClear or 70) -- the camera's side stays clear
   local n, lamps = 0, 0
   local placed = {}
-  for ri, run in ipairs(M.runs(g)) do
+  local runs = type(ck.runs) == "table" and ck.runs or M.runs(g) -- an irregular room hands its own rock foot line (axis runs, inward normals)
+  for ri, run in ipairs(runs) do
     local ax, az, bx, bz, nx, nz = run[1], run[2], run[3], run[4], run[5], run[6]
     local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
     local steps = math.floor(len / every)
-    for s = 1, steps - 1 do
-      local t = (s + (R() - 0.5) * 0.4) / steps
+    local short = steps < 2 -- a short run of an irregular foot line: one cluster at its middle
+    for s = 1, short and 1 or (steps - 1) do
+      local t = short and (0.5 + (R() - 0.5) * 0.2) or ((s + (R() - 0.5) * 0.4) / steps)
       local wx, wz = ax + (bx - ax) * t, az + (bz - az) * t
       local x, z = wx + nx * depth, wz + nz * depth
       if z < southLimit and free(x, z, boxes, 16) and free(x, z, placed, 10) then
@@ -156,17 +158,32 @@ function M.dress(room)
   room.look.pools = room.look.pools or {}
   local lights = g.light and g.light.pts
   local lampEvery = ck.lamps or 90
-  for _, side in ipairs({ { g.x0 + 2, 90 }, { g.x1 - 2, 270 } }) do
-    local z = g.z0 + 50
-    while z < g.z1 - 60 do
-      if free(side[1], z, boxes, 6) then
+  local lampAt = {}
+  if type(ck.runs) == "table" then
+    -- an irregular room: lamps on its side runs (x = the rock foot), every `lamps` u along z
+    for ri2, r in ipairs(ck.runs) do
+      if r[5] ~= 0 and r[1] == r[3] and ri2 % 4 < 2 then -- every other strip on each side
+        local za, zb = math.min(r[2], r[4]), math.max(r[2], r[4])
+        local z = za + 20
+        while z < zb - 10 do lampAt[#lampAt + 1] = { r[1] - r[5] * 2, z, r[5] > 0 and 90 or 270 }; z = z + lampEvery end
+      end
+    end
+  else
+    for _, side in ipairs({ { g.x0 + 2, 90 }, { g.x1 - 2, 270 } }) do
+      local z = g.z0 + 50
+      while z < g.z1 - 60 do lampAt[#lampAt + 1] = { side[1], z, side[2] }; z = z + lampEvery end
+    end
+  end
+  for _, side0 in ipairs(lampAt) do
+    local side, z = { side0[1], side0[3] }, side0[2]
+    do
+      if z < g.z1 - 60 and free(side[1], z, boxes, 6) then
         lamps = lamps + 1
         room.props[#room.props + 1] = { id = ("ck_lamp_%d"):format(lamps), piece = M.LAMP.wall, x = side[1], y = 48, z = z, f = side[2], solid = false, _cellKit = true }
         local px = side[1] + (side[2] == 90 and 22 or -22)
         room.look.pools[#room.look.pools + 1] = { px, z, 30, c = { 1.0, 0.82, 0.55 }, a = 0.26 }
         if lights and #lights < 10 then lights[#lights + 1] = { px, 40, z, M.WARM[1], M.WARM[2], M.WARM[3] } end
       end
-      z = z + lampEvery
     end
   end
   -- ground wear + dust (only if the room brought none)
@@ -223,8 +240,10 @@ end
 
 function M.apply(c)
   local n = 0
+  pcall(function() require("src.colosseum.plus.postgame.E3Shape").apply(c) end) -- postgame2: E3's organic wings first (pgShape)
   for _, r in pairs(c and c.rooms or {}) do if type(r) == "table" and r.cellKit then n = n + M.dress(r) end end
   pcall(M.applyMarks, c)
+  for _, m in ipairs({ "PgEdge3", "E4Link", "E12Link", "E15Link" }) do local ok, e = pcall(function() return require("src.colosseum.plus.umbral." .. m).apply(c) end); if not ok and c and c.errors then c.errors[#c.errors + 1] = "postgame3 " .. m .. ": " .. tostring(e) end end -- postgame3: the dug rooms' ground (umbral/PgEdge3), E4's caldera joined (umbral/E4Link)
   return n
 end
 

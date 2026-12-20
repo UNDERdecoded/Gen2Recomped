@@ -55,7 +55,8 @@ return {
     sign_shift = { "Cut into the floor: \"Three times the way, or back to the start.", "The bright one walks it seeing; the lit one walks it warm; the rest walk it guessing.\"" },
     grove_door = { "A great door of pale stone, carved with a single leaf inside a ring of numbers.", "From the other side: the rustle of leaves, and birdsong. Deep underground." },
     grove_wait = { "The door will not open. Not yet.", "Rui: \"Something's waiting on the other side. I can feel it watching us...\"" },
-    grove_end = "(The TIME GROVE lies beyond: chapter E10.)",
+    grove_end = "(The TIME GROVE lies beyond: LQ15 The Grove Hunt.)", -- legends15 (was: chapter E10)
+    grove_keeper = "The door's ring of hours has a keyhole shaped like a leaf. A woman in green waits beside it - KEEPER LIORA.", -- legends15
     -- the trainers
     iskar_name = "REMNANT DELVER ISKAR",
     iskar_intro = "The Collector pays for anything that glows down here. Beat it, kid.",

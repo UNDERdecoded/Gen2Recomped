@@ -6,6 +6,8 @@
 
 -- COLOSSEUM+ round 17: the prologue's two script calls (PlusScript's api, one "-- plus17" line):
 --   p.prologueCard({ "text key", ... })  the chapter card (black, three lines; Prologue.draw) - the keys are the quest's own
+--   p.proCam / p.proCamEnd / p.proShake / p.proAlert / p.proWalk / p.proFace / p.proClip / p.proSfx   round 18: the
+--                                        prologue's in-engine scenes (prologue/PrologueScene)
 --   p.prologueEnd()                      the last beat: hand over to the game's opening (Prologue.handoff, once the
 --                                        script has ended) - only while the prologue runs; anywhere else it does nothing
 
@@ -23,6 +25,8 @@ function M.script(p, runner)
     Prologue.card(lines)
   end
   function p.prologueEnd() return Prologue.requestHandoff() end
+  -- round 18: the scene calls (prologue/PrologueScene: camera glides, shake, "!", Wes's walk / clips, sounds)
+  pcall(function() require("src.colosseum.plus.prologue.PrologueScene").script(p) end)
 end
 
 return M

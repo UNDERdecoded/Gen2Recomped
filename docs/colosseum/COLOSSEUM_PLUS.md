@@ -270,7 +270,7 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   a vanilla new game's (proved by a state dump against a + NEW GAME with THE OPENING, 16.22). Quitting in the middle
   plays the prologue again from its start next time (it is short and keeps nothing).
   Rooms: the disc's hideout BY REFERENCE (`plus:p1_bunks` = S2_building_1F_2, `plus:p1_lounge` = S2_building_2F_2 - its
-  lounge, `plus:p1_yard` = S2_out_2) with the "before" layer (the gang living there: JORY, GONZAP at his desk, the cook,
+  lounge, `plus:p1_yard` = S2_out_2) with the "before" layer (the gang living there: JORY, GONZAP under the gang's banner, the cook,
   hands, CASK and the caged MARILL, BRISK at the gate, bunks, locker, lamps, the truck; the floor's own swing doors stand
   open - `discDoors`, the game's door rows / props / collision objects by reference) plus ONE new room, `plus:p1_canyon`
   THE CANYON ROAD (Pyrite's red rock, worn dirt road, two spurs, OSKER's homestead: hut, pen, water tank, the old well,
@@ -278,10 +278,28 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   and cannot be walked: not used. Story beats: JORY wakes Wes -> GONZAP's "collection" (the homestead's water-finding
   ZIGZAGOON) -> BRISK rides along -> the homestead: MIRA, OLD OSKER, the choice (reach for it / don't - either way Wes
   sends it down the old well) -> BRISK does not buy it (a battle; lost or won, the story goes on) -> GONZAP sends Wes away
-  -> JORY's whisper: the new portable SNAG MACHINE in a crate behind the boss's desk -> Wes reaches for it -> the opening.
+  -> JORY's whisper: the new portable SNAG MACHINE in a crate under the banner -> Wes reaches for it -> the opening.
   No first snag (3.4 asks none). Trainers: three gang hands (optional sparring, Lv 18-21), BRISK (22-23). SQ01 / SQ02
   built. The BIKE PAINT unlock is recorded (+ var `p1.paint` = "snagem_red"); drawing it on the journey bike is not built
   (the disc rider model has no tint path yet).
+* *As built (PLUS r18, 2026-12-18; 16.23)* - the user's request: "the prologue should cover him stealing the snag machine
+  from the location its in in the cutscene ... ask if they want to play the prologue first ... make it not look like its
+  blown up". P1 now stands on the OPENING's own rooms, the hideout before the explosion: `plus:p1_hall` = S2_hallway_1
+  (the halls: the bunk room, the north stair, the cross, the south-east store with the VAULT door), `plus:p1_lounge` =
+  S2_bossroom_1 (GONZAP's lounge: the bar the movie's grunts drink at, the banner, the desk), `plus:p1_yard` = S2_out_1
+  (the hideout's front in the cliff as the movie's first shots show it), `plus:p1_snag` = S2_snatchroom_1 (the room the
+  movie keeps the SNAG MACHINE in: its cage, its green walls, the breach in its south wall). None of them has collision
+  on the disc: it is built from each room's own render triangles (prologue/DiscColl). The two blown-up "_2" floors and
+  the yard after the explosion (S2_building_1F_2 / 2F_2, S2_out_2 - collapsed plates, scrap, holes) are no longer used;
+  the hallway's one loose crumpled plate is left out of its model (DiscColl.hide). The story's last third: GONZAP boasts
+  of the new SNAG MACHINE locked in the vault -> JORY slips Wes a demolition charge -> at night the night shift stands
+  guard (three sight trainers: walk behind them or fight them) -> the charge on the vault's wall -> through the breach
+  (the movie's own way in) -> the cage -> Wes takes it (the opening's own Wes model, ken_c1, its reaching clip) -> the
+  opening movie picks up at its 22nd second (the machine on Wes's arm, the smoke) with its music from the same second,
+  and plays the escape and the explosion. In-engine scenes (the user's cutscene request): the hideout intro, the lounge
+  and the yard on first sight, GONZAP's briefing and the report, JORY's whisper, the night shift, the charge, the
+  breach, the theft. NEW GAME asks "Play the prologue first?" (YES / NO) on the launcher's + page and in the game's own
+  menu (its own YES / NO window); vanilla and CONTINUE never ask.
 
 **P2 The Long Road**
 * **Main quest**: a sandstorm closes the road to Phenac. Wes digs out the
@@ -390,7 +408,7 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
 * **Side**: SQ34-SQ37.
 * **Areas**: Watchtower Mesa (4 rooms + roof).
 * **Characters**: Sable, who becomes an informant afterwards.
-* **Rewards / POKeMON**: Shadow Porygon, Voltorb, Absol; the observatory key
+* **Rewards / POKeMON**: Shadow Porygon, Voltorb, Arbok (ROSTER r1: Absol is the disc's own Shadow); the observatory key
   (used in E8).
 
 **I7 Freight Line**
@@ -411,6 +429,15 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   dome battle starts.
 * **Side**: SQ42-SQ43.
 * **Rewards / POKeMON**: Rare Candy x2; a Light trail hint.
+* *As built (LEGENDS r13, 19.33)*: a real main quest `i8` on top of the farewells. SABLE (I6's informant) by the Rustgate mine
+  head in Pyrite: VESK (I7's officer, escaped down the old tunnel) is loading the LAST FREIGHT of Shadow POKeMON for the
+  tower's domes at the forgotten RAILHEAD of the old ore line under Rustgate. The adit's west drift's BULKHEAD ->
+  THE OLD ORE LINE (`plus:i8_oreline`: LOADER GRUSK - Shadow MANECTRIC sh110; the collapsed stretch: GHOST `ghost_path`; NIBB;
+  a miner's tin) -> THE RAILHEAD VAULT (`plus:i8_vault`: VESK - Shadow MACHAMP sh111, a 3.7 re-issue holder; DEPUTY RHEA of
+  the Pyrite police takes him; the RELEASE LEVER opens the cages) -> SABLE: RARE CANDY x2, the Light trail hint, the eve
+  scene. SQ42 Farewells: OSSIE (Phenac), DEPUTY RHEA (Pyrite), OLD TOBIN (Agate), MERRIT (the Under) - a farewell scene
+  each, RARE CANDY. SQ43 Corra's Last Run: CORRA's parcel (Phenac) -> PIP, the Day-Care's runner (Agate) -> EVERSTONE + the
+  Day-Care courier link (flag `sq43.link`). Gate 1117; stays open afterwards like I1-I7.
 
 ### 3.5 Post-game
 
@@ -423,7 +450,7 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   informant, char 113; his lines never assume I6 was played). Beats: SABLE's MAIL "Not all of it fell" arrives after the credits
   (PlusMail); at the OUTSKIRT STAND the diner RADIO (a walk-in trigger, `e1.radio`) and RUI's reaction; SABLE by the new pump shed:
   the RECOVERY SQUAD, BRASK, his real count of Wes's missing + Shadows (`p.pgMissing`, plus/postgame/Recovery), ULTRA BALL x5,
-  `e1.done`. Not built: SQ44, the Day-Care's second pen as an E1 reward (the pen exists through LIGHT r3's SQ25), a separate
+  `e1.done`. POSTGAME r2: scenes at the radio and at SABLE's first sight; SQ44 built (section 4). Not built: the Day-Care's second pen as an E1 reward (the pen exists through LIGHT r3's SQ25), a separate
   journal tab (the journal's MAIN tab carries E1 / E2).
 
 **E2 Recovery Squad**
@@ -433,7 +460,7 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
 * **Side**: SQ45-SQ47.
 * **Areas**: 8 small cells (disc kits).
 * **Rewards / POKeMON**: missed Shadows; post-game Shadows (Dratini, Bagon,
-  Beldum lines, Scyther, Heracross, Pinsir).
+  Beldum lines, Scyther, Heracross, Pinsir; ROSTER r1: Heracross is the disc's own Shadow - cell 3 fields PARASECT).
 * *As built (POSTGAME r1, 2026-12-18)*: quest `e2` (MAIN, gate `e1.done`, giver SABLE; 10 steps: the ask, eight cells, the end).
   BRASK's eight CELLS (4 town buildings + 4 road mouths: R5 x2, R2, R1), each a compact hall (`plus:e2_*`, disc materials and pieces by reference, dressed dense by
   plus/postgame/CellKit: wall clusters, floor islands, wall lamps + light pools, wear, dust) with ONE layout - the door + the
@@ -461,7 +488,7 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   PlusShadow.reissueExpand). The disc's own 48 Shadows (and the three beasts' set pieces) are NOT fielded here: the + battle path
   only carries + roster ids (an open item: a disc-Shadow re-issue needs the disc's met / snagged state through Shadow22Import).
   Road mouths: plus/postgame/CellKit.applyMarks (legends/LegendRoad's roadMark per cell, on the road's +x side) with their way-back
-  entries RESERVED at the end of R1's / R5's lists (one hook line in legends/LegendEntries). Not built: SQ45-SQ47.
+  entries RESERVED at the end of R1's / R5's lists (one hook line in legends/LegendEntries). POSTGAME r2: SQ45-SQ47 built (section 4); the cells' floors dug (earth / packed dirt by reference, a worn sunken path door -> rail -> boss -> ledger, rock ledges for the mezzanine / bank, a trodden landing, rock under the camera - no tiled sheet left); scenes at BRASK's escape (cell 8) and THE END on the mesa; cell 3's R5 mouth cleared (the root arch stood on the door spot: moved behind it).
 
 **E3 Snagem Regroups**
 * *Lore*: in XD the gang is active again, so COLOSSEUM+ must leave it alive.
@@ -471,6 +498,27 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
 * **Side**: SQ48-SQ49.
 * **Areas**: Snagem hideout, rebuilt state (5 rooms).
 * **Rewards / POKeMON**: the gang's ledger (leads to E7); Shadow Larvitar.
+* *As built (POSTGAME r2, 2026-12-19)*: quest `e3` (MAIN, gate `e2.part1`, giver JORY; 8 steps). SABLE's mail adds that JORY
+  (P1, who slipped Wes the charge) wants out. The way in: **R9 THE CANYON ROAD** from the Outskirt Stand (ROAD r1) - the
+  hideout's world-map place never shows after the opening (its disc place flag is never set), so in a + run with `e2.part1`
+  the DRIVE / FAST TRAVEL screens count it as shown (plus/postgame/PostMap, one "-- postgame2" line in road/RoadNet's place
+  predicate; no disc flag set or faked). The yard is the disc's own wrecked yard S2_out_2 (overlays/S2_out_2_e3: the Snagem
+  building kit's fence across the blown doors as the NEW GATE, its door frame, stairs and balcony up the fronts as the
+  rebuild, work lamps, new plate in crates; the gate's wicket = the + door; before `e2.part1` nothing shows). The rooms:
+  | Room | What | Puzzle / people |
+  |---|---|---|
+  | `plus:e3_hall` | the HALLS rebuilt: the opening's intact hallway S2_hallway_1 by reference (DiscColl collision, the wreck piece hidden) | P1 crates nailed shut up the north stair (FIGHTING heavy_crate), HAND NOCK, HAND BURL (Shadow MACHOKE sh101), the crew's FIRST-AID crate, the vault door (PEN KEY), the west dig door (JORY) |
+  | `plus:e3_office` | GONZAP's lounge, FOREMAN DRAYCE's now (S2_bossroom_1 by reference, the stairwell's shaft) | DRAYCE (Shadow HITMONCHAN sh104 + KANGASKHAN sh105; the chapter's 3.7 re-issue holder) -> the PEN KEY |
+  | `plus:e3_vault` | the VAULT, a holding pen (S2_snatchroom_1 by reference; the breach's smoke sheet hidden) | WARDEN SLATE (Shadow WEEZING sh103), JORY in the machine's old cage, a side pen (MEOWTH tagged SOLD: freed, MAX REVIVE) |
+  | `plus:e3_dig` | the NEW DIG: an organic tunnel cut west into the canyon wall (postgame/E3Shape -> PolishShape.cave, sculpted rock) | DIGGER PIKE (Shadow DONPHAN sh102), the scaffold on a raised ledge (SQ49), P3 the spoil heap (GROUND sand_mound), the crew's first-aid crate |
+  | `plus:e3_chute` | the SPOIL CHUTE: a winding dug passage to the HOIST (PolishShape.cave) | P4 THE HOIST: BRAKE A, BRAKE B, the COUNTERWEIGHT, the lever; a reset wheel; JORY repeats the rule |
+  THE END: the hoist cage up to the canyon ledge over the yard - GONZAP's truck comes home (a scene: the truck, the "!" over
+  GONZAP, his lines), JORY's "not tonight", **`e3.done`** (PP MAX, MAX REVIVE); the gang rebuilds (the wicket stays open: SQ48 / SQ49 never lock out); JORY hides out at
+  the Outskirt Stand. Scenes (the user's cutscene rule): the yard's first sight, DRAYCE at the desk, JORY's cage, the dig's
+  first sight, the end. Side: **SQ48 Jory's Way Out** (his go-bag in his old P1 locker: the gang's LEDGER - three VAULT -
+  SEALED - LATER entries, E7's lead; a NUGGET) and **SQ49 Scaffold Sabotage** (three pins, the scaffold down, RIGGER MOSS
+  with the plan's Shadow LARVITAR sh24). Shadows: sh101-sh105 appended after sh100 (one per species: MACHOKE, DONPHAN,
+  WEEZING, HITMONCHAN, KANGASKHAN) + sh24.
 
 **E4 The Dry Season**
 * **Main quest**: wells fail across Orre. A remnant engineer, **Dr.
@@ -480,7 +528,31 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   **Shadow Groudon**. Its heart is **sealed** (7.7).
 * **Side**: SQ50-SQ52.
 * **Areas**: Sunscar Caldera (6 rooms).
-* **Rewards / POKeMON**: Shadow Groudon; Shadow Torkoal, Slugma.
+* **Rewards / POKeMON**: Shadow Groudon; Shadow Torkoal, Magcargo (ROSTER r1: Slugma is the disc's own Shadow).
+* *As built (POSTGAME r3, 2026-12-19)*: quest `e4` (MAIN, gate credits + `e2.done`, SABLE's mail "The wells"; 7 steps). E4 is the
+  SURFACE half of the chapter; its underground half is GROUDON's LQ04 (section 26: KESSIT, Shadow GROUDON, the sealed heart,
+  SQ50-SQ52). Beats: the THREE TOWN WELLS (overlays `M1_out_e4` / `M2_out_e4` / `M3_out_e4`: CANAL WARDEN OSSA in PHENAC,
+  PUMPMAN GRET in PYRITE, WELL-KEEPER ELDRA in AGATE - each well has KESSIT DRILLING's new LINE sunk beside it, stamped with a
+  LINE letter and a DRAW number: A 3, B 1, C 2; any order; a short scene on the well) -> `e4.wells` opens the EMBER STATION's
+  SURVEY TRAIL on CINDERSTEP's top tier (plus/umbral/E4Link: a framed trail mouth - lantern posts, the station's sign, rocks,
+  KESSIT DRILLING's rope until the wells are read; its own way-back entry, key `postgame3:e4_trail`) -> the SUNSCAR CALDERA's
+  surface (section 9 #13), three outdoor rooms in the ORRE LOOK (D2_magma_1 rock / ash / banks by reference, Mt. Battle's
+  spires and magma rocks, desert rocks; the organic shapes, sculpted rock and lava light of plus/lava - LavaShape / LavaRock /
+  LavaGlow; prologue/P1Backdrop ground past the edges, a registered `ash` kind):
+
+  | Room | What | Puzzle / people |
+  |---|---|---|
+  | `plus:e4_rim` THE RIM TRAIL | the outer flank in three tiers: the trailhead landing with the station's survey camp (SURVEYOR ODELL's fire = the rest), the west stair, the VENT ROW tier, the east stair, the rim with its lookout and the notch | P1 THE VENT ROW (three steam vents on their own beats across a squeezed ledge; hm/HmGym11 vents); P2 THE STRENGTH CAP (a vent beside the east stair's foot that rests 0.25 s in 2 s - push the station's boulder two cells onto it); DRILL HAND TASK; LIEUTENANT PYRA (Shadow MAROWAK sh120); the vista scene |
+  | `plus:e4_flats` THE ASH FLATS | the caldera floor: magma pools, THE FLOW (a lava river) with an island of old rock, HALE's dropped satchel (lore), the north bank's loose vents | P3 THE CRUST LOBES (five lobes of cooling crust hardening in a WAVE south -> north, 8 s beat; a lobe melting under Wes = back to the bank, 6 % HP - plus/lava crusts); DRILL HAND BRIX (Shadow DUGTRIO sh121); LIEUTENANT SOREN (Shadow SOLROCK sh122) |
+  | `plus:e4_head` THE DRAIN HEAD | KESSIT DRILLING's derrick on a steel deck over the caldera's THROAT; the three lines (A west / B south-west / C east) into its manifold, one fat line on DOWN the throat; the crew's water barrels (the rest) | P4 THE FLARE (WATER fire_wall across the gangway; the RANGERS' loan); P5 THE LINES (the board: shut the DEEPEST DRAW first - A, C, B; a wrong valve HAMMERS and every line opens again; a bleed wheel resets); DRILL BOSS CARRAN (Shadow RAPIDASH sh123; E4's 3.7 re-issue holder) |
+
+  THE END: the third valve stops the pump (scene: the derrick, down the throat; EMBER STATION's radio: HALE went down
+  through EMBER CAVE to the INNER VOLCANO this morning) -> walking up to HALE at the INNER VOLCANO (a trigger joined by
+  E4Link) ends E4: **`e4.done`** (FULL RESTORE x2; LightData's Relic Stone ritual reads it), and HALE's own talk then offers
+  **LQ04's key quest `lq04k`** (its gate stays credits + `e2.done` - the flags E2 sets; E4 only leads into it). A save
+  already below (lq04k asked / LQ04 done) closes E4 at the drain head. Rewards on the way: NUGGET (the crew's strongbox),
+  hidden / open items in each room. Scenes (SceneCam): each well, the rim's arrival and vista, the flats, the drain head and
+  CARRAN, the pump stopping. Shadows sh120-sh123 appended after sh119 (one per species). SQ50-SQ52 are LQ04's (26.5).
 
 **E5 Saltwind**
 * **Main quest**: off Orre's west coast, a great Light presence stirs in
@@ -504,6 +576,12 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
 * **Characters**: the **Three Elders of the Wind**.
 * **Rewards / POKeMON**: Light Rayquaza; Altaria line, Tropius; the Ice
   Vault entry.
+* *As built (RAYQUAZA r2, 2026-12-19; details in 31.6)*: quest `e6` "The Elders' Trials" (MAIN, gate credits + `lq05.snagged` +
+  `choir.lead_lq09`, giver ELDER ORWIN by the HIGHMESA TRAIL on the Cipher Lab's mesa). The NOMADS' WAY (a second gap in the lab
+  fence) climbs to the WINDWARD CAMP (`plus:e6_camp`); the three trials: the GALE (ELDER HALDIS, a double battle), the LIGHT
+  (ELDER IVRA's three WIND-LANTERNS, lit only by a LIGHT POKeMON's glow and burning together), the WIND (ORWIN's WIND ORGAN in
+  THE SINGING CAVE, `plus:e6_cave`); the sky crew's PIP / RENK / NELL with + Shadows sh127-sh129; THE COUNCIL -> `e6.done`
+  (+ `e6.icevault`, the ICE VAULT lead; SWABLU from IVRA, TROPIUS from HERDER CORRA). LQ09's key quest now reads `e6.done`.
 
 **E7 The Golem Vaults**
 * **Main quest**: the gang's ledger records three vaults the gang once
@@ -514,6 +592,12 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
 * **Areas**: Rock Vault (3), Ice Vault (3), Rustgate Deep Lab (4).
 * **Rewards / POKeMON**: Regirock, Regice (normal battles); Shadow
   Registeel.
+* *As built (RAYQUAZA r3, 2026-12-19; details in 31.10)*: quest `e7` "The Golem Vaults" (MAIN, gate the credits + `e6.icevault` -
+  E6's council; giver ELDER ORWIN on the WINDWARD CAMP's north rise). Steps: the ICE VAULT (`lq11.done`), the ROCK VAULT
+  (`lq10.done` - RAYQUAZA r4 built LQ10's rooms, 31.12), the steel golem (`lq12.done`, REGISTEEL r1), ORWIN closes E7 (`e7.done`).
+  **LQ11 THE ICE VAULT built + played**: the COLD CAVES (cleft behind the north rise; also the DEEP RIME's seal - ICE r1's RIME
+  KEY), THE GLYPH SEAL (an original six-glyph script, three carved tablets, the diggers' wrong crib), THE RIME FLOOR (an ice-slide
+  floor, 7 slides, no dead end), THE ICE VAULT (the FROST BRAND takeover with a LIGHT POKeMON, RIME + Shadow REGICE sh35).
 
 **E8 Star Watch**
 * **Main quest**: the Mesa observatory tracks a meteor shower. On an event
@@ -523,6 +607,18 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   stand in the way: Sable's former commander, then Vesk.
 * **Areas**: Mesa Observatory (2), Starfall Basin (3).
 * **Rewards / POKeMON**: Light Jirachi, Shadow Deoxys; Lunatone, Solrock.
+* *As built (LEGENDS r14, 2026-12-19; section 19.37)*: quest `e8` (MAIN, gate the credits + E6 part 1 = RAYQUAZA r2's first elder trial
+  `e6.beat_haldis` / `e6.part1` / `e6.done` / LQ09 done; **LQ13's KEY QUEST**: it hands over the STAR CHART, + key item row 0x7E3D,
+  `e8.key`). Giver ASTRONOMER IDA QUELL on R3 by the I6 relay station's service road (its gate opens for E8 too). The relay
+  yard's old SWITCHBACK -> `plus:e8_grounds` THE MESA OBSERVATORY (the dome = ORIGINAL model, IDA's camp, SIGNALS HAND KADE with
+  Shadow STARMIE sh130, the dome's barred door, the CARETAKER'S CHEST that SQ37's OBSERVATORY KEY opens) -> `plus:e8_trail` THE
+  STAR TRAIL (the ROCKSLIDE = TYPE PUZZLE ROCK; SIGNALS HAND DOV, Shadow MR. MIME sh131; the scree shelf) -> `plus:e8_basin`
+  STARFALL BASIN (SURVEYOR GAUL; THE SIGHTING STONES puzzle - three ring sights set to the bearings on IDA's chart page:
+  WEST -> NORTH-EAST, EAST -> NORTH-WEST, NORTH -> NORTH; their light parts the dust over the neck; the FISSURE = TYPE PUZZLE
+  PSYCHIC) -> `plus:e8_scar` THE SCAR (the old impact pit, empty - the log says what fell there LEFT Orre's sky: LQ14's lead;
+  LIEUTENANT SOLENNE, Shadow CLEFAIRY sh132, E8's 3.7 re-issue holder; the stolen CHART PAGES) -> IDA: the STAR CHART, STAR PIECE
+  x2, MOON STONE, RARE CANDY x2, `e8.done`. Side: SQ66 The Lost Lenses (OREN), SQ67 Skyfall Hunter (METEOR HUNTER DUSTIN).
+  Then LQ13 (section 8). Not built: R13 as a ROAD segment (the STAR TRAIL is a walked room off the mesa's back instead).
 
 **E9 Relic Depths**
 * **Main quest**: once the three sealed hearts (Groudon, Registeel, Deoxys)
@@ -537,7 +633,7 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   STAIR (the hearts' carvings, the keepers' warning), the BEAM HALL (mirror
   stones that turn only for a LIGHT lead, a prism for an IRIDESCENT one), the
   SHIFTING HALL (a RADIANT lead sees the way) - reached down the RELIC
-  CIRCLE's opened drum; the Time Grove's door closes the chapter for now.
+  CIRCLE's opened drum; the Time Grove's door closes the chapter for now. *(LEGENDS r15: the door now opens with LQ15's HOURS KEY - 19.38.)*
 
 **E10 Echoes of Orre** (the Celebi time journey; section 3.6)
 * **Main quest**: Celebi carries Wes and Rui to the Green Age, to the
@@ -555,6 +651,16 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   the Light archive (7.1).
 * **Areas**: Relic Depths lower (3).
 * **Rewards / POKeMON**: Light Mew.
+* *As built (LEGENDS r18, 2026-12-19; 19.41)*: Mew is no longer here (8: the Collector's ace, E13). Quest `e11` (MAIN, gate
+  E10 done). The GROVE'S HEART's east bay opens a ROOT STAIR after E10 -> `plus:e11_stair` THE ROOT STAIR (three landings 60 /
+  40 / 20 u round a shaft whose floor lies far below; each flight's ROOT CURTAIN draws back when the landing's GLOW-MOSS is
+  woken by a LIGHT lead; REMNANT DELVER KESS, Shadow ALAKAZAM sh146) -> `plus:e11_archive` THE LIGHT ARCHIVE (the keepers'
+  record tablets; the three RECORD STONES before the inner seal take light only from a RADIANT lead, in the lintel's order SUN,
+  LEAF, STAR - a wrong stone drinks the others back; the PRISM ALCOVE answers an IRIDESCENT lead: PP MAX; BINDER OSK, Shadow
+  GENGAR sh147) -> `plus:e11_deep` THE DEEPEST LIGHT (terraces 30 / 15 falling to the LIGHT WELL; ARCHIVIST VORN's drain rig;
+  the boss, Shadow GARDEVOIR sh148) -> SEFA and the keepers come down; a RADIANT lead gives the light back to the well and the
+  keepers SEAL THE ARCHIVE. Rewards RARE CANDY x3, MAX REVIVE, 1,500 Glow. Wild: `dex_post.depths_low_floor`.
+* **Rewards / POKeMON** (as built): the three Shadows' snags; no Light Mew (E13).
 
 **E12 Summit and Cups**
 * **Main quest**: tournament tiers through the post-game: Mt. Battle Summit
@@ -563,6 +669,32 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
 * **Areas**: Mt. Battle Summit (3).
 * **Rewards / POKeMON**: prizes (Aerodactyl, Lapras, Eevee); the Fossil
   Reviver.
+* *As built (POSTGAME r4, 2026-12-19)*: quest `e12` (MAIN, gate the credits; giver CUP STEWARD LINNEA at REALGAM,
+  overlays/D4_out_e12). **The REALGAM CUPS**: three podiums - BRONZE (MASTERS BRINE, CASS, TOLLY; Lv 63-64), SILVER (VANE,
+  MARROW, ELSIN; 66-67), GOLD (KESTREL, AMBROSE; 68-69) - each a bracket fought in a row with a rest before every match (a
+  lost match: out of the cup, the bracket starts over); prizes EEVEE / LAPRAS / AERODACTYL. The GOLD cup opens **MT.
+  BATTLE's SUMMIT TRAIL** (overlays/D2_out_e12: an arch in the plaza's north-west corner) - three outdoor rooms of
+  sculpted mountain rock (plus/lava/LavaShape + LavaRock, the valley's rock and Mt. Battle's dust by reference):
+  `plus:e12_trail` (three tiers; the west stair; a ROCK CLIMB face, HM05), `plus:e12_ridge` (P2 THE GALES: two gusts
+  blowing down the path - hm/HmGym11 fans - each cut by its WINDBREAK lever in a nook before it), `plus:e12_crown` (P3 the
+  ROCKFALL on the crown stair, TypePuzzle `rubble` ROCK; SUMMIT MASTER ORLA, the ninth master, Lv 72-73: the SUMMIT MATCH
+  -> RARE CANDY x3, PP MAX, **`e12.done`**). Scenes (SceneCam): the trail, the ridge, the crown. The NINE MASTERS = the
+  eight cup masters + ORLA. E12's later tiers: none defined (the chapter table's "tiers unlock later" = the three cups
+  opening in turn).
+* *As built (POSTGAME r5, 2026-12-19; 19.48)*: **the summit as a MOUNTAIN TOP** - the three rooms' own rock kept low
+  (shape.tall 12-30, was 76-90), the floor boxes tightened, and `backdrop = { kind = "summit" }` (umbral/E12Summit, drawn under
+  the room by prologue/P1Backdrop - registered, not edited): the FLANK falling away past every edge in three stepped
+  TERRACES with scree and wind-bent KRUMMHOLZ, the VALLEY far below, a RANGE of jagged snow-capped peaks all round; in the
+  rooms PENNANT LINES (prayer-flag-like cloth in five colours on sagging cords), stone CAIRNS, and on the crown's north edge
+  the SUMMIT SHRINE (plinth, posts, heavy lintel, tablet, offerings; its block in ground.blocks). The density pass: boulders /
+  outcrops over the open floor off the passages' centre lines (kit lua5/scatter.lua), the crown's outcrops (shape.pillars).
+  **The bracket after a whiteout**: a whiteout mid-cup ends the script inside p.trainer (the "lost" branch never ran) - every
+  entry now starts the bracket over. **The FOSSIL REVIVER**: DR. FENWICK and his machine east of the cup board
+  (overlays/D4_out_e12); four FOSSIL SITES (umbral/E12Link adds, by id, a rubble mark + walk-in trigger a few steps in from an
+  entry, the rooms' files not edited): HELIX in THE ROCK VAULT (`plus:lq10_vault`), DOME in RUSTGATE's HAULAGE SHAFT bottom
+  (`plus:i3_haulage`), ROOT in STARFALL BASIN (`plus:e8_basin`), CLAW in the SUNSCAR caldera's ASH FLATS (`plus:e4_flats`,
+  while the Glass Flats are unbuilt); flags `e12.fos_<k>`; FENWICK's choice lists the fossils held -> OMANYTE / KABUTO /
+  LILEEP / ANORITH Lv 20 (`e12.rev_<k>`; a full party keeps the fossil).
 
 **E13 The Collector**
 * **Gate** (UMBRAL r3): E2-E8 major beats **+ E17 done** - DIRECTOR THANE escaped the Umbral Works down its shipping
@@ -587,7 +719,7 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
   team** is hunting it: three bosses, a tracker, a psychic and their
   captain. At the centre, Mewtwo trusts no one. Only a trainer who brings a
   **Radiant POKeMON** is given a fair battle; then Mewtwo is caught
-  normally. It is never a Shadow.
+  normally. It is never a Shadow. **(SUPERSEDED: LQ18 makes Mewtwo a Shadow; R6 moved to its purification - section 8.)**
 * **Side**: SQ55, SQ56.
 * **Areas**: Glass Labyrinth (5).
 * **Rewards / POKeMON**: Mewtwo (normal).
@@ -596,6 +728,13 @@ Each chapter lists: **Main quest**, **Side quests** (ids from section 4),
 * **Main quest**: a short epilogue at the Saltwind lighthouse: a storm at
   sea and rumours of a Shadow "that cannot be opened". There is nothing to
   fight or catch, and no XD event is shown.
+* *As built (POSTGAME r5, 2026-12-19; 19.48)*: quest `e15` (MAIN, gate the credits + `e13.done`). KEEPER BRAM's mail
+  ("A storm that stays") -> the ISLES LIGHTHOUSE (`plus:saltwind_light`, KYOGRE's room, NOT edited - umbral/E15Link joins
+  everything at content load by id): NESSA, Gateon Port's radio keeper, by the keeper's room's east wall with her RADIO SET
+  -> the LAMP ROOM's field TELESCOPE by the seaward window (uxHint clue): the STORM scene (SceneCam on the telescope and the
+  window; lightning flickers out past the window while the quest runs - the room's ocean.glows) - a ship standing still at
+  the storm's foot -> back to NESSA: the radio log ("...it is a Shadow, but it cannot be opened...") -> STAR PIECE,
+  `e15.done`. No battle, no catch, no XD event shown.
 
 **E16 Orre Survey**
 * **Main quest**: the Phenac historian **Linde** runs an open-ended survey
@@ -695,6 +834,28 @@ main quest"; full design in **section 21**)
 * This hints at XD without showing or changing it.
 * *Rooms*: one new ridge room (terrain + skybox).
 
+*As built so far (LEGENDS r16, 2026-12-19; 19.39)*: quest `e10` (MAIN; gate LQ15 done + CELEBI purified - `lq15.purified`, set by
+legends/LegendField when the party holds it purified). The departure at the GROVE'S HEART's dais needs a LIGHT POKeMON in the party
+(CELEBI cannot see Wes otherwise); the green flash -> `plus:e10_valley` THE GREEN AGE (Era 1): CELEBI's glade (the way home), the
+river along the west bank (real water), the forest (leafy pines in the walk), the CARETAKERS' root-house village (ELDER ANWE,
+KIO; era battles TOLAN / MIRI, no Shadows), the DROWNED GROVE with the grieving VENUSAUR, and THE THREE RISES: walk them with the
+brightest POKeMON leading - only the north rise over the drowned grove makes its glow swell (the stone's place). NEXT: the stone
+cut and raised there (the first purification, SQ58), SQ60, the Founding era, the glimpse ahead.
+*As built (LEGENDS r17, 2026-12-19; 19.40)*: E10 finished. THE STONE: ANWE sends Wes to the QUARRY under the east cliff
+(strike the pale seam - the face / the foot only chip it), the haul and the raising on the north rise (scenes). SQ58 THE
+CARETAKERS' REQUEST: KIO asks for the VENUSAUR's surviving little one, hiding in the river reeds; THE FIRST PURIFICATION at the
+stone needs a LIGHT lead and the little one beside its parent (a RADIANT lead gets its own line; Glow awarded): the grief
+lifts, the flower opens - the Relic Stone's beginning; the BULBASAUR then chooses to come (the era bond). SQ60 SEEDS FOR
+TOMORROW: three seeds CELEBI chooses (the opened VENUSAUR's, the east slope's tallest tree, the river bend), planted in the
+ring of stones by the glade -> the TIME GROVE's three oldest trees (the GROVE'S HEART shows the ring afterwards); MIRACLE SEED.
+The glade then SLIPS FORWARD: `plus:e10_ranch` THE FOUNDING (Era 2: the oasis, PHENAC's dig, the ranch, PYRITE's first shaft;
+a brass sky and sepia grade) - ORVAL (ILKA's grandfather) and PHENAC's FIRST PUMP: three valves in the chalk board's order
+(a wrong turn blows them all shut); SQ59 PUMP SIGNATURE: Wes cuts the hourglass in a ring of leaves on the maker's plate
+(I2's unexplained mark; LEFTOVERS); era trainers HANK / LUPE / mine boss GAGE. CELEBI's flash slips once more: `plus:e10_ridge`
+(Era 3: a night ridge, the coast's new lights, the storm over the sea; nobody met, nothing named) -> "not yet" -> the GROVE'S
+HEART a moment after they left: E10 DONE (RARE CANDY x2, Glow). Revisits: the dais takes Wes back to the GREEN AGE after E10
+(the daily revisit rule and era encounters' daily reset are not built).
+
 **Return**
 * Celebi brings Wes and Rui back to the Time Grove a moment after they
   left, then offers its bond (a bond encounter, 7.4). Light Celebi joins.
@@ -731,6 +892,18 @@ main quest"; full design in **section 21**)
   there, it is Wes's; knocked out there, it is owed to the re-issue above - every OTHER ordinary holder leaves it out of
   his team from then on (`PlusShadow.dropShared`; a team never goes empty, legendary rows keep their quests' scripts,
   re-issued rows are not dropped). Tests: `colosseum_legends9_test`.
+* **One Shadow per species; any species may be a Shadow (ROSTER r1, the user's rule of 2026-12-18:** "make sure theres no
+  duplicates of any shadow pokemon able to be captured no pokemon are off limits of being shadow from trainers"**).**
+  In a COLOSSEUM+ run every SPECIES can be snagged as a Shadow **at most once** in the whole game, across the disc's own
+  Shadow rows, the + roster (10.6), the legendary quests (section 8), MQH's starters (10.6a) and any later source. The same
+  row fielded again is the same individual, not a duplicate (shared rows above, the 3.7 re-issue, E2's recovery cells);
+  co-op's `copies = per_player` is one per player. **No species is off limits**: legendaries, starters, babies, evolved
+  forms and gift species may all be a trainer's Shadow (a wild Light POKeMON, 7.4, is never a Shadow - that is about that
+  wild individual, not its species). **For every agent:** before appending a roster row or giving a trainer a Shadow, check
+  the species is not a Shadow anywhere yet (the disc's list is in your kit's cache: colosseum_battle19 `shadow`; never copy
+  it into the repo). Enforced by `plus/dex/ShadowUnique` (PlusContent.load: every duplicate species, and every trainer
+  Shadow mon whose species is not its row's, is a content error - logged, toast in the developer view; the disc's rows
+  are read from the player's cache at run time) and `tests/colosseum_roster1_test.lua` (the repo's sources).
 * New Shadow rows (ids above the disc's 48) and re-issue rows (pointing at
   a disc Shadow id) use flags in the + namespace.
 
@@ -787,12 +960,12 @@ trainer challenge, **COL** collection, **PUR** purification request,
 | SQ41 | B4 Lights | RES | I7 | Under B4 | Light Chinchou (wild, bonded) |
 | SQ42 | Farewells | NPC | I8 | all towns | Rare Candy |
 | SQ43 | Corra's Last Run | DEL | I8 | all towns | Day-Care courier link |
-| SQ44 | Rebuilding Phenac | DEL | E1 | Phenac / Pyrite | money |
-| SQ45 | Tournament Ladder | TRN | E2 / E12 | Realgam | prizes |
-| SQ46 | Master Rematches | TRN | E12 | all towns | items |
-| SQ47 | Cove Nets / Feebas | COL | E2 / E5 | Saltwind Cove | Feebas -> Milotic route |
-| SQ48 | Jory's Way Out | NPC | E3 | hideout | ledger |
-| SQ49 | Scaffold Sabotage | INV | E3 | hideout | Shadow Larvitar |
+| SQ44 | Rebuilding Phenac | DEL | E1 | Phenac / Pyrite | money (built POSTGAME r2: BEMAN in Pyrite -> ODA in Phenac; NUGGET x2) |
+| SQ45 | Tournament Ladder | TRN | E2 / E12 | Realgam | prizes (built POSTGAME r2: the LADDER CLERK, three rungs in a row, a fall sends Wes back to the bottom) |
+| SQ46 | Master Rematches | TRN | E12 | all towns | items (built POSTGAME r2 as an E2 tail: SABLE's board at the Stand, RUSK / VOSS / ESKER rematched in three towns; E12 builds on it) |
+| SQ47 | Cove Nets / Feebas | COL | E2 / E5 | Saltwind Cove | Feebas -> Milotic route (built POSTGAME r2: DELLA's floats from DACE's shack, FEEBAS Lv 25) |
+| SQ48 | Jory's Way Out | NPC | E3 | hideout | ledger (built POSTGAME r2: JORY's go-bag in his P1 locker - the gang's LEDGER, E7's lead; NUGGET) |
+| SQ49 | Scaffold Sabotage | INV | E3 | hideout | Shadow Larvitar (built POSTGAME r2: three pins in the new dig, RIGGER MOSS with sh24) |
 | SQ50 | Dry Wells | DEL | E4 | three towns | money |
 | SQ51 | Heat Shimmer | INV | E4 | Caldera | Groudon path |
 | SQ52 | Kessit's Notes | COL | E4 | Caldera | sealed-heart lore |
@@ -804,6 +977,8 @@ trainer challenge, **COL** collection, **PUR** purification request,
 | SQ58 | The Caretakers' Request | PUR | E10 | Green Age | era bond; lore |
 | SQ59 | Pump Signature | DEL | E10 | Founding Phenac | closes the I2 loop; a rare item |
 | SQ60 | Seeds for Tomorrow | COL | E10 | Green Age -> Time Grove | Time Grove blooms; era revisits |
+| SQ66 | The Lost Lenses | COL | E8 | Mesa Observatory, Star Trail, Starfall Basin | Scope Lens (built LEGENDS r14: OREN's three LENS ELEMENTS) |
+| SQ67 | Skyfall Hunter | COL | E8 | Starfall Basin, the Scar | Moon Stone, Star Piece (built LEGENDS r14: METEOR HUNTER DUSTIN's three meteorite chips) |
 
 **The purification-request board** (repeating): the Agate elders' board.
 It has at least 20 requests in rotation, such as "purify a Shadow of type
@@ -1050,7 +1225,9 @@ roughly 600 Glow per hour.
   like any other.
 * **The Light legendaries** (Kyogre, Latias, Latios, Rayquaza, Jirachi,
   Celebi, Mew) are naturally Light beings found this way at the end of
-  their journeys. **None of them is, or ever was, a Shadow.**
+  their journeys. **None of them is, or ever was, a Shadow.** **(SUPERSEDED: section 8 / DEX r1 made every legendary a
+  Shadow quest; ROSTER r1: no species is off limits - the 'never Shadow' of wild Light POKeMON is about those wild
+  individuals, not their species, 3.7.)**
 
 ### 7.5 Battle mechanics
 
@@ -1409,7 +1586,7 @@ LightHollow, LightField, LightScript, LightLink extended (the signatures UMBRAL 
 | LQ11 | **Regice** (Lv 66) | Rime, Crag's sister (new) | Ice Vault in Highmesa's cold caves (section 9 #17, off R12) | E7 The Golem Vaults; E3 done + STRENGTH | Rime: Shadow Regice Lv 66 + Walrein / Glalie / Jynx | normal heart; large gauge | after |
 | LQ12 | **Registeel** (Lv 68) | Vossler, remnant engineer (new) | Rustgate Deep Lab (section 9 #5) | E7 The Golem Vaults; E3 done + STRENGTH + FLASH | Vossler: Shadow Registeel Lv 68 + Magneton / Metang / Forretress / Aggron | SEALED heart (7.7) | after |
 | LQ13 | **Jirachi** (Lv 66) | Vesk, the remnant's signals chief | Mesa Observatory (section 9 #9) | E8 Star Watch; E6 part 1; an event night | Vesk: Shadow Jirachi Lv 66 + Porygon2 / Magneton / Claydol / Lunatone | normal heart; very large gauge | after |
-| LQ14 | **Deoxys** (Lv 70) | Marrick, Sable's former commander | Starfall Basin (section 9 #18) | E8 Star Watch; Jirachi snagged | Marrick: Shadow Deoxys Lv 70 + Solrock / Metang / Absol / Tyranitar | SEALED heart (7.7) | after |
+| LQ14 | **Deoxys** (Lv 70) | Marrick, Sable's former commander | **REDESIGNED (DEOXYS r1, user 2026-12-18; section 24)**: the STARFALL RANGE launch site off R3 (section 9 #38) -> the HALO PLATFORM in orbit (#39) -> the MOON: MARE ORRIS + the SELENE DEEP LAB (#40) | E8 Star Watch; Jirachi snagged (`lq13.snagged` / `lq13.done`) + the LAUNCH KEY (key quest lq14k "Retake the Range") | Marrick (the lab's deepest level): Shadow Deoxys Lv 70 (FORM PHASES: Normal -> Attack -> Defense -> Speed) + Solrock / Metang / Absol / Tyranitar | SEALED heart (7.7) | after |
 | LQ15 | **Celebi** (Lv 68) | Fenn, the Collector's tracker (new) | Time Grove (section 9 #19) | E9 Relic Depths; 3 sealed hearts opened | Fenn: Shadow Celebi Lv 68 + Shiftry / Breloom / Ninjask | normal heart; very large gauge (E10 needs it purified) | after |
 | LQ16 | **Ho-Oh** (Lv 72) | Cinder of the Collector's crew (new) | Mt. Battle Summit (section 9 #23) | E12 Summit and Cups; + saves: the moment the disc's Ho-Oh gift would come (all 48 disc Shadows purified) | Cinder: Shadow Ho-Oh Lv 72 + Houndoom / Camerupt / Ninetales / Magmar | normal heart; very large gauge. VANILLA saves keep the disc's gift unchanged | after |
 | LQ17 | **Mew** (Lv 74) | the Collector (remnant leader) | the Collector's sand-crawler (section 9 #23), its vault | E13 The Collector; E2-E8 major beats | the Collector: Shadow Mew Lv 74 + Gengar / Metagross / Salamence / Tyranitar / Kangaskhan; he escapes after the battle (as E13) | SEALED heart (7.7) | after |
@@ -1422,21 +1599,21 @@ LightHollow, LightField, LightScript, LightLink extended (the signatures UMBRAL 
 
 * **LQ01 Frostvein Hollow** (Articuno): Tobin's lookout reports the valley springs freezing in summer; follow the frost line up the side trails; a Weather Unit scout (Shadow Snorunt) guards the boulder; inside: three ice-slide rooms, each with a frozen cooling pipe the unit laid into the rock; Halvard's chamber: the bird is chained to a cold-plant that pumps its chill into the valley.
 * **LQ02 The Storm Mast** (Zapdos): the mast is the I6 relay: it is powered by a caged Shadow Zapdos; climb the mesa's three tiers; cut the mast's power junctions in order (gym 4 style power routing); a signals tech (Shadow Voltorb, Shadow Porygon) at each junction; the storm platform at the top.
-* **LQ03 The Kiln Car** (Moltres): the freight line's night train carries a car that is hot to the touch; search the depot yard; Kilner's smugglers (Shadow Absol) hold the switch tower; B4's dark tunnels (FLASH) lead under the kiln yard; the kiln car: Moltres is its furnace.
-* **LQ04 The Dry Season** (Groudon): as E4: the wells fail; vents and lava timing over six rooms; three lieutenants (Shadow Torkoal, Shadow Slugma); Kessit's pump hall over the magma.
+* **LQ03 The Kiln Car** (Moltres): the freight line's night train carries a car that is hot to the touch; search the depot yard; Kilner's smugglers (Shadow Arbok) hold the switch tower; B4's dark tunnels (FLASH) lead under the kiln yard; the kiln car: Moltres is its furnace.
+* **LQ04 The Dry Season** (Groudon): as E4: the wells fail; vents and lava timing over six rooms; three lieutenants (Shadow Torkoal, Shadow Magcargo); Kessit's pump hall over the magma.
 * **LQ05 The Tide Cave** (Kyogre): the divers' pack (Shadow Sharpedo) raids the Cove's nets; tide-timing over 5 rooms (DIVE patches open at low tide); the drowned chamber: Kyogre held by a pressure cage.
 * **LQ06 Nets over the Isles** (Latias): the lighthouse keeper's light shows a red shape caught in the poachers' nets; island hopping by SURF; Hask's crew on each isle; the netting yard on the last isle.
 * **LQ07 The Wreck Reef** (Latios): purified-or-not, Latias calls to its partner across the reef; a chase over 3 rooms of the tilted wreck (the old 'chase' becomes boarding the ship); Rell's cabin.
 * **LQ08 Silver in the Storm** (Lugia): the lighthouse storm (former E15 hint) is real: a ship sits inside the shoals' whirlpools; SURF between whirlpools; DIVE into the grotto under the ship; the ship's hold.
-* **LQ09 Tethered Sky** (Rayquaza): the elders' three trials (as E6) open the Spire; 6 floors of wind currents; Collector scouts as minibosses; the roof: Rayquaza tethered to the crew's airship anchor.
+* **LQ09 Tethered Sky** (Rayquaza): the elders' three trials (as E6) open the Spire; 6 floors of wind currents; Collector scouts as minibosses; the roof: Rayquaza tethered to the crew's airship anchor. **BUILT (RAYQUAZA r1, 2026-12-19; section 31)**: the SKY CHART key quest at the WIND ARENA (ELDER ORWIN, the FLYING sand drift, SKY SCOUT VEY, the GALE KEY 0x7E39), HIGHMESA, the SPIRE in six floors (the root hall's relay, the UPDRAFT WELL's dampers, the GALE BRIDGES' gusts, the VEILED STAIR's cloud slabs, the SKY DOCK's drain, the CROWN), SKELL + Shadow RAYQUAZA with phases, the takeover in three steps, the sealed heart (3 RADIANT) -> `light.sealed_rayquaza`.
 * **LQ10 The Rock Vault** (Regirock): the gang's ledger (E3) names the vault; glyph puzzle (original script) + boulder rooms; Crag has already woken it with a Shadow brand.
 * **LQ11 The Ice Vault** (Regice): glyph puzzle + ice-slide floors; Rime's camp in the vault.
   *(ICE r1, 2026-12-17, PROPOSED: the vault lies under THE NORTHREACH's glacier north of Agate - its sealed entrance is
   built in THE DEEP RIME with the RIME KEY (row 0x7E3B) from the key quest "The Rime Seal"; see 15.23. R12 / Highmesa are not built.)*
-* **LQ12 The Deep Lab** (Registeel): security puzzles (as E7); Brask's guard (E2's leader) in the lab's upper floor; Vossler's test chamber.
-* **LQ13 The Wishing Night** (Jirachi): the astronomers' star chart (as E8); on the event night Vesk's team (Shadow Porygon2) traps the falling star in the dome; the dome's catwalks.
-* **LQ14 The Fallen Star** (Deoxys): the crater approach over 3 rooms (as E8); Vesk again at the rim; Marrick at the impact site.
-* **LQ15 The Grove Hunt** (Celebi): the Relic Depths' upper rooms (as E9); Fenn has tracked Celebi to the grove and branded it; snag it; once purified Celebi carries Wes and Rui to the past (E10 is unchanged after that).
+* **LQ12 The Deep Lab** (Registeel): security puzzles (as E7); Brask's guard (E2's leader) in the lab's upper floor; Vossler's test chamber. **BUILT (REGISTEEL r1, 2026-12-19; section 28)**: the WINDING KEY quest at Pyrite's OLD SHAFT, RUSTGATE's LEVEL FOUR in five rooms (shutters, magnet plates, laser curtains, the balance vault, VOSSLER's test chamber), the takeover in three steps, the sealed heart -> `light.sealed_registeel`.
+* **LQ13 The Wishing Night** (Jirachi): the astronomers' star chart (as E8); on the event night Vesk's team (Shadow Porygon2) traps the falling star in the dome; the dome's catwalks. **BUILT (LEGENDS r14, 2026-12-19; 19.37)**: the STAR CHART key quest = E8 itself (row 0x7E3D, `e8.key`); the WISHING NIGHT watch with IDA (the real clock's night, or the watch kept until dark in a fade - no clock changed) -> the star falls into the slit; `plus:lq13_dome` THE GREAT DOME (ORIGINAL telescope; SIGNALS TECH NOLL with sh37 PORYGON2; the DOME MOTOR = TYPE PUZZLE ELECTRIC; THE SWING BRIDGES - the catwalk's two bridges turn with the dome: CRANKS turn it a quarter, bridge A meets the ring under the HUNTER (south), bridge B under the KILN (north); SIGNALS HAND LORN with Shadow HOOTHOOT sh133) -> VESK on the EYEPIECE PLATFORM: Shadow JIRACHI Lv 66 (sh38, normal heart) + PORYGON2 / MAGNETON / CLAYDOL / LUNATONE, the STAR NET flares at half HP; snag -> `lq13.snagged`; knocked out -> the net re-fields it once (3.7); IDA's end beat -> `lq13.done` (LQ14's gate, opened by play).
+* **LQ14 The Fallen Star** (Deoxys) - **REDESIGNED by DEOXYS r1 (user 2026-12-18, section 24)**: MARRICK's crew have TAKEN OVER the STARFALL RANGE (a small Orre launch site across R3 from Watchtower Mesa); Wes RETAKES it (key quest lq14k: a station takeover dungeon that needs LIGHT and RADIANT POKeMON) -> the SKYLARK II's LAUNCH (countdown, cabin, liftoff, ascent, orbit, docking) -> the HALO PLATFORM, a derelict orbital waystation (zero-g, airlocks, hull breaches, O2 pressure that never soft-locks) -> the lander to the MOON (MARE ORRIS: craters, regolith, Earth in the black sky) -> the SELENE DEEP LAB found on the surface, three levels down under the regolith -> MARRICK with SHADOW DEOXYS (form changes as phases; the sealed heart) -> home. (The crater-approach / Vesk-at-the-rim draft is retired: Starfall Basin keeps the fall's crater as R13's landmark.)
+* **LQ15 The Grove Hunt** (Celebi): the Relic Depths' upper rooms (as E9); Fenn has tracked Celebi to the grove and branded it; snag it; once purified Celebi carries Wes and Rui to the past (E10 is unchanged after that). **BUILT (LEGENDS r15, 2026-12-19; 19.38)**: the key quest lq15k "The Ring of Hours" at E9's great door (KEEPER LIORA; the THORN-ROOTS = TYPE PUZZLE FIRE; TRACKER RUSH with Shadow TANGELA sh134) -> the HOURS KEY (row 0x7E3F); `plus:lq15_grove` THE TIME GROVE (an organic forest under the earth: TRACKER SAPLA with Shadow VILEPLUME sh135, the BROOK = TYPE PUZZLE GRASS `vine_bridge`, THE HOUR STONES - four carved stones woken in the grove's BACKWARD order NIGHT, DUSK, NOON, DAWN, a wrong one puts the ring to sleep; the ROOT WALL; TRACKER HOLM with Shadow BEEDRILL sh136) -> `plus:lq15_heart` THE GROVE'S HEART: FENN, Shadow CELEBI Lv 68 (sh40) in his BRAND on the root dais + SHIFTRY / BRELOOM / NINJASK (the brand pulls at half HP); snag -> `lq15.snagged`; knocked out -> the brand re-fields it once (3.7); KEEPER LIORA -> `lq15.done`.
 * **LQ16 Ashes on the Summit** (Ho-Oh): in a + save the summit's rainbow draws the Collector's crew first; climb the summit's 3 rooms; tournament masters help hold the stairs; Cinder's brand on the summit.
 * **LQ17 The Collector's Prize** (Mew): board the crawler where it parks (R10 / R13 / R14); 6 rooms; the vault keepers (trainer POKeMON - the Hoenn starters moved to their own main quest MQH, D-DEX4 / 10.6a); the Collector's ace is a Shadow Mew from an overseas deal.
 * **LQ18 The Glass Labyrinth** (Mewtwo): the labyrinth's mirror rooms (as E14); tracker -> psychic -> captain; the Collector's Shadow process did hold: Vane has recaptured it.
@@ -1512,18 +1689,21 @@ copied. "New" means original assets in the + data (repo / packages).
 | 9 | Watchtower Mesa + Observatory | I6, E8 | 5 + 2 | world map | lab / garage kit; new mast and dome |
 | 10 | Ironhollow Rail Depot, Under B4 | I7 | 4 + 1 | train; world map | subway / train / garage kit |
 | 11 | Recovery cells (8) (POSTGAME r1: built, `plus:e2_*`, 3.5 E2 as built) | E2 | 8 | 4 town buildings (S1, M2 x2, D1) + 4 road mouths (R1, R2, R5 x2); map pins per step | disc kits by reference + postgame/CellKit's dressing |
-| 12 | Snagem hideout, rebuilt | E3 | 5 | world map | disc kit + new scaffolding |
-| 13 | Sunscar Caldera | E4 | 6 | world map | crater stage kit + Mt. Battle rocks; new lava |
+| 12 | Snagem hideout, rebuilt (POSTGAME r2: built, `plus:e3_*` + overlays/S2_out_2_e3, 3.5 E3 as built) | E3 | 5 | R9 / the world map (the + map shows the hideout with `e2.part1`) | the opening's intact rooms by reference (halls, lounge, vault) + two organic wings (dig, chute) |
+| 13 | Sunscar Caldera | E4 | 3 built (POSTGAME r3: rim trail, ash flats, drain head) + LQ04's 7 below | CINDERSTEP's top tier (the survey trail) | D2_magma_1 rock / ash by reference + Mt. Battle rocks; plus/lava shapes, sculpted rock and lava |
 | 14 | Saltwind Cove + Isles | E5 | 6 | world map; boat ride | mostly new; disc water material |
 | 15 | Saltwind Deep | E5 | 5 | isles | new sea cave + disc cave kit |
 | 16 | Highmesa plateau + Spire | E6 | 3 + 6 | world map | new terrain; Realgam / shrine pieces |
 | 17 | Golem Vaults (Rock, Ice) | E7 | 6 | Sable Flats; Highmesa | cave kit + new glyph walls |
 | 18 | Starfall Basin | E8 | 3 | world map | new crater terrain |
+| 38 | **The Starfall Range** (DEOXYS r1, LQ14 key quest; section 24) | LQ14 (E8) | yard + 3 (lobby, propellant hall, mission control) + the SKYLARK II's cabin | R3 turn-off (road units x -340, z 12000: the rider's right, across from Watchtower Mesa) | desert / Pyrite pieces + mesa cliff segments outdoors, the Cipher lab's panels indoors (by reference); ORIGINAL rocket, gantry, propellant tanks, consoles, tracking screen (plus/space/SpaceLook) |
+| 39 | **The Halo Platform** (DEOXYS r1; section 24) | LQ14 | docking ring, drift bay (+ r2: spine, reactor, lander bay) | the SKYLARK II docks | the Cipher lab's panels (by reference); ORIGINAL starfield, Earth, windows, breaches, crates, the zero-g bay (SpaceLook) |
+| 40 | **Mare Orris + the Selene Deep Lab** (DEOXYS r1 design; section 24) | LQ14 | the lunar surface + the lab: dome (surface) and three levels down (B1-B3) + MARRICK's chamber | the Halo's lander | ORIGINAL crater / regolith terrain (PolishShape-style organic plan), the lab's panels by reference, Earth / starfield (SpaceLook) |
 | 19 | Relic Depths (upper + lower) + Time Grove | E9, E11 | 6 + 2 | below Relic Hollow | shrine kit + new grove |
 | 20 | **Green Age valley** (past) | E10 | 2 (layer: Agate + Relic Stone) + 2 new forest | Celebi (Time Grove) | disc Agate rooms + "Green Age" layer (village hidden, river / forest terrain, green tint, era NPCs, sky) |
 | 21 | **Founding-era Phenac and Pyrite** (past) | E10 | 2 (layer) + 1 new ranch | Celebi | disc Phenac outdoor and Pyrite cave entry + "Founding" layer (unbuilt plazas, scaffolding, old signs) |
 | 22 | **The future ridge** | E10 | 1 | Celebi (once) | new terrain + sky |
-| 23 | Mt. Battle Summit; the Collector's sand-crawler | E12, E13 | 3; 6 | above zone 3; moving pin | valley kit; new crawler + lab kit |
+| 23 | Mt. Battle Summit; the Collector's sand-crawler | E12, E13 | 3 (built, POSTGAME r4); 6 | Mt. Battle's plaza, north-west arch; moving pin | valley rock + Mt. Battle dust, LavaShape / LavaRock; new crawler + lab kit |
 | 24 | **Glass Labyrinth** | E14 | 5 | world map (after E13) | new glass terrain; disc crystal / lab props; mirror-room portals |
 | 25 | **Frostvein Hollow** (DEX r1, LQ01 Articuno) | I5 | 4 | a STRENGTH boulder at the end of the Mt. Battle side trails | Mt. Battle cave / valley kit; ice-slide floors; the Weather Unit's cold-plant pipes |
 | 26 | **Wreck Reef** (DEX r1, LQ07 Latios) | E5 | 3 | SURF from the Saltwind Isles | a tilted, half-sunk ship (lab / garage kit + Phenac water material) |
@@ -1584,6 +1764,8 @@ or edit layers and 40% new.
    Scizor, Politoed, Slowking, Kingdra, Porygon2, Huntail, Gorebyss) are each wild or Shadow somewhere.
 6. **Legendaries are all Shadow** (section 8).
 7. Off the bike only (OR3): road tables roll on foot, by the biome zone under Wes (15.4) and the clock's phase.
+8. **One Shadow per species; any species may be a Shadow** (user, 2026-12-18; ROSTER r1): no species is a Shadow twice
+   (the disc's 48 included), and no species is excluded from being one (3.7).
 
 ### 10.3 Methods and counts
 
@@ -1687,7 +1869,13 @@ The starter lines, the fossil lines, the Eevee stones and Shedinja stay evolutio
 | **Dragonspine Rift** (`dragonspine`) | after E14 | 68-74 | planned | `floor` (walk, any): Shelgon 30%, Metang 30%, Gardevoir 20%, Salamence 10%, Dragonite 10% |
 ### 10.6 The + Shadow roster
 
-New Shadow POKeMON (the disc's 48 are unchanged). Holders are new characters (3.2). Moves: SHADOW RUSH + the
+New Shadow POKeMON (the disc's 48 are unchanged). **One Shadow per species; any species may be a Shadow** (3.7, ROSTER r1):
+a + row never repeats a species of the disc's 48 or of another row - check before appending (`plus/dex/ShadowUnique`,
+`tests/colosseum_roster1_test`). ROSTER r1 swapped 15 rows in place (ids unchanged): sh16 ABSOL -> ARBOK, sh19 MAWILE ->
+FEAROW, sh26 SLUGMA -> MAGCARGO, sh47 SNEASEL -> PERSIAN, sh48 MURKROW -> SWELLOW, sh49 GLIGAR -> SANDSLASH, sh50 QWILFISH
+-> OCTILLERY, sh51 GRANBULL -> HARIYAMA, sh52 STANTLER -> GIRAFARIG, sh53 SKARMORY -> GOLEM, sh54 MISDREAVUS -> JYNX, sh58
+SABLEYE -> KECLEON, sh67 HOUNDOOM -> ARCANINE, sh74 GRIMER -> SWALOT, sh78 HERACROSS -> PARASECT (DEOXYS r2 / KYOGRE r1 fixed
+sh84, sh87, sh91 the same day). Holders are new characters (3.2). Moves: SHADOW RUSH + the
 level-up moves at that level; purification `relic` = heart gauge + Relic Stone, `sealed` = 7.7 first. Co-op:
 one copy per player; Nuzlocke: the snag uses the area named.
 
@@ -1708,21 +1896,23 @@ one copy per player; Nuzlocke: the snag uses the area named.
 | Voltorb | 41 | Signals tech | mesa | I6; the Under's lab chain + badge 3 | relic |
 | Porygon | 42 | Signals tech | mesa | I6; the Under's lab chain + badge 3 | relic |
 | **Zapdos** | 46 | Liesel (Weather Unit storm lead) | mesa | I6; the Under's lab chain + badge 3 | relic |
-| Absol | 44 | Kilner's smugglers | ironhollow | I7; the subway ride + badge 3 | relic |
+| Arbok (sh16; was Absol, ROSTER r1) | 44 | Kilner's smugglers | ironhollow | I7; the subway ride + badge 3 | relic |
 | **Moltres** | 48 | Kilner (Snagem smuggler boss) | ironhollow | I7; the subway ride + badge 3 | relic |
 | Pinsir | 44 | Checkpoint #3 patrol | r8 | I8; Realgam's marker | relic |
-| Mawile | 42 | the gang's old lookout | r9 | I8; the hideout's marker | relic |
+| Fearow (sh19; was Mawile, ROSTER r1) | 42 | the gang's old lookout | r9 | I8; the hideout's marker | relic |
+| Manectric (sh110, LEGENDS r13) | 44 | Loader Grusk, the old ore line | rustgate | I8 (1117) | relic |
+| Machamp (sh111, LEGENDS r13) | 47 | Cipher officer Vesk, the railhead vault | rustgate | I8 (1117); a 3.7 re-issue holder | relic |
 | Dratini | 55 | Brask's cell 2 | cells | E2; E1 | relic |
 | Bagon | 55 | Brask's cell 4 | cells | E2; E1 | relic |
 | Beldum | 55 | Brask's cell 6 | cells | E2; E1 | relic |
 | Scizor | 58 | Brask | cells | E2; E1 (cell 8) | relic |
 | Scyther | 54 | Cell boss Rusk (cell 1, the Outskirt Stand's fuel cellar; sh77, POSTGAME r1) | cells | E2; E1 | relic |
-| Heracross | 55 | Cell boss Holle (cell 3, the root cellar off R5; sh78) | cells | E2; E1 | relic |
+| Parasect (was Heracross, ROSTER r1) | 55 | Cell boss Holle (cell 3, the root cellar off R5; sh78) | cells | E2; E1 | relic |
 | Shelgon | 56 | Squad clerk Mott (cell 5, the Under's pump room; sh79) | cells | E2; E1 | relic |
 | Metang | 57 | Dace (cell 7, his scrap shack off R1; sh80) | cells | E2; E1 | relic |
-| Larvitar | 55 | the rebuilt hideout's guard | hideout2 | E3; E2 part 1 | relic |
+| Larvitar | 55 | Rigger Moss (SQ49, the rebuilt hideout's new dig; sh24, POSTGAME r2) | hideout2 | E3; E2 part 1 | relic |
 | Torkoal | 58 | Kessit's lieutenant | caldera | E4; E2 done | relic |
-| Slugma | 56 | Kessit's lieutenant | caldera | E4; E2 done | relic |
+| Magcargo (sh26; was Slugma, ROSTER r1) | 56 | Kessit's lieutenant | caldera | E4; E2 done | relic |
 | **Groudon** | 65 | Dr. Kessit | caldera | E4; E2 done | sealed |
 | Sharpedo | 58 | Ondra's divers | deep | E5; E4 part 1 + DIVE | relic |
 | **Kyogre** | 66 | Captain Ondra (remnant divers) | deep | E5; Groudon snagged + DIVE | sealed |
@@ -1743,30 +1933,34 @@ one copy per player; Nuzlocke: the snag uses the area named.
 | Mudkip | 38 | Admin Thessaly, Cipher Brood Unit (MQH) | broodworks | I5; Dakim beaten + the Day-Care open | relic |
 | **Mew** | 74 | the Collector | crawler | E13; E2-E8 major beats | sealed |
 | **Mewtwo** | 78 | Captain Vane (the retrieval team) | glasslab | E14; E13 done | sealed_radiant |
-| Sneasel | 60 | Works hand Ivo (intake bay) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
-| Murkrow | 60 | Works hand Petra (intake bay) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
-| Gligar | 61 | Distiller Orsk (tank farm) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
-| Qwilfish | 61 | Distiller Wenna (tank farm) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
-| Granbull | 62 | Pump hand Drey (pump hall) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
-| Stantler | 64 | Admin Harrow (pump hall) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
-| Skarmory | 64 | Admin Harrow (pump hall) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
-| Misdreavus | 63 | Dosing tech Merrit (tube ward, B2; sh54, UMBRAL r2) | umbral | E17 | relic |
+| Persian (sh47; was Sneasel, ROSTER r1) | 60 | Works hand Ivo (intake bay) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
+| Swellow (sh48; was Murkrow, ROSTER r1) | 60 | Works hand Petra (intake bay) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
+| Sandslash (sh49; was Gligar, ROSTER r1) | 61 | Distiller Orsk (tank farm) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
+| Octillery (sh50; was Qwilfish, ROSTER r1) | 61 | Distiller Wenna (tank farm) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
+| Hariyama (sh51; was Granbull, ROSTER r1) | 62 | Pump hand Drey (pump hall) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
+| Girafarig (sh52; was Stantler, ROSTER r1) | 64 | Admin Harrow (pump hall) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
+| Golem (sh53; was Skarmory, ROSTER r1) | 64 | Admin Harrow (pump hall) | umbral | E17; credits + E2 done + 1 RADIANT and 2 more LIGHT | relic |
+| Jynx (was Misdreavus, ROSTER r1) | 63 | Dosing tech Merrit (tube ward, B2; sh54, UMBRAL r2) | umbral | E17 | relic |
 | Golbat | 63 | Distiller Keste (settling galleries, B2; sh55) | umbral | E17 | relic |
 | Haunter | 64 | Distiller Bram (settling galleries, B2; sh56) | umbral | E17 | relic |
 | Medicham | 65 | Warden Ossian (control room, B2; sh57; also a 3.7 re-issue holder, `reissue = { slots = 2, chapter = "E17" }`) | umbral | E17 | relic |
-| Sableye, Seviper, Zangoose | 65 | Admin Lisette Graye (control room, B2; sh58-sh60) | umbral | E17 | relic |
+| Kecleon (was Sableye, ROSTER r1), Seviper, Zangoose | 65 | Admin Lisette Graye (control room, B2; sh58-sh60) | umbral | E17 | relic |
 | Banette, Mightyena, Crawdaunt | 66 | Admin Lisette Graye (control room, B2; sh61-sh63; a double, six Shadows) | umbral | E17 | relic |
 | Dusclops | 66 | Core tech Vale (containment core, B3; sh66, UMBRAL r3) | umbral | E17 | relic |
-| Houndoom | 67 | Core tech Corvin (containment core, B3; sh67) | umbral | E17 | relic |
+| Arcanine (was Houndoom, ROSTER r1) | 67 | Core tech Corvin (containment core, B3; sh67) | umbral | E17 | relic |
 | Cacturne, Aggron | 68 | Director Moriko Thane (director's chamber, B3; sh68 / sh69 - phase 1, a double with the vents rule) | umbral | E17 | relic |
 | Shiftry 69, **Aerodactyl** 70 | 69-70 | Director Moriko Thane (his reserve, the second phase; sh70 / sh71 - appended after LEGENDS r10's sh64 / sh65) | umbral | E17 | relic |
 | Mareep | 38 | Signals tech Holt (the relay station yard; sh64, LEGENDS r10) | mesa | I6; the Under's lab chain (1101) | relic |
 | Elekid | 41 | Signals officer Sable (the relay station roof; sh65, LEGENDS r10; SABLE is also a 3.7 re-issue holder, `reissue = { slots = 2, chapter = "I6" }`) | mesa | I6; the Under's lab chain (1101) | relic |
 | Xatu | 63 | Remnant delver Iskar (the Relic Depths' sealed stair; sh72, LIGHT r4) | depths_up | E9; the three sealed hearts opened | relic |
 | Wobbuffet | 64 | Remnant delver Brenn (the Relic Depths' beam hall; sh73, LIGHT r4) | depths_up | E9; the three sealed hearts opened | relic |
-| Grimer | 36 | Loader Drew (the Ironhollow freight platform; sh74, LEGENDS r11) | ironhollow | I7; the Under's lab chain (1101) | relic |
+| Swalot (was Grimer, ROSTER r1) | 36 | Loader Drew (the Ironhollow freight platform; sh74, LEGENDS r11) | ironhollow | I7; the Under's lab chain (1101) | relic |
 | Sableye | 38 | Signalwoman Tess (the Ironhollow signal box; sh75, LEGENDS r11) | ironhollow | I7; the Under's lab chain (1101) | relic |
 | Mawile | 40 | Cipher officer Vesk (the freight cars; sh76, LEGENDS r11; VESK is also a 3.7 re-issue holder, `reissue = { slots = 1, chapter = "I7" }`) | ironhollow | I7; the Under's lab chain (1101) | relic |
+| Machoke | 56 | Hand Burl (the rebuilt hideout's halls; sh101, POSTGAME r2) | hideout2 | E3; E2 part 1 | relic |
+| Donphan | 57 | Digger Pike (the hideout's new dig; sh102, POSTGAME r2) | hideout2 | E3; E2 part 1 | relic |
+| Weezing | 57 | Warden Slate (the hideout's vault pens; sh103, POSTGAME r2) | hideout2 | E3; E2 part 1 | relic |
+| Hitmonchan, Kangaskhan | 59-60 | Foreman Drayce (the hideout's lounge; sh104 / sh105, POSTGAME r2; DRAYCE is also a 3.7 re-issue holder, `reissue = { slots = 1, chapter = "E3" }`) | hideout2 | E3; E2 part 1 | relic |
 
 Areas not in 10.5: `umbral` (E17's Umbral Works, section 21; UMBRAL r1), `cells` (E2's eight recovery cells), `hideout2` (E3's rebuilt hideout), `observatory` (E8's
 dome), `crawler` (E13's sand-crawler), `reef_wreck` (LQ07) - Shadow-only places with no wild tables.
@@ -1851,13 +2045,13 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 19 | Rattata | W | wreck walk/day; waterworks walk; founding walk/night |
 | 20 | Raticate | W | ru walk/night; r7 walk/day; ironhollow walk |
 | 21 | Spearow | W | r3 walk/day |
-| 22 | Fearow | W | r9 walk/day; spire walk |
+| 22 | Fearow | W | r9 walk/day; spire walk; also + Shadow (the gang's old lookout, I8; sh19) |
 | 23 | Ekans | W | r3 walk/day; r6 walk/day |
-| 24 | Arbok | W | r8 walk/day; r13 walk/day |
+| 24 | Arbok | W | r8 walk/day; r13 walk/day; also + Shadow (Kilner's smuggler, I7; sh16) |
 | 25 | Pikachu | W | mesa walk/day |
 | 26 | Raichu | V | evolves from Pikachu; also wild: Ember Steppe (DEX r2) |
 | 27 | Sandshrew | W | r1 walk/day; r1 walk/night; r2 walk/day; r3 walk/day; r4 walk/day |
-| 28 | Sandslash | W | r8 walk/day; r9 walk/day; r13 walk/day; r14 walk/day |
+| 28 | Sandslash | W | r8 walk/day; r9 walk/day; r13 walk/day; r14 walk/day; also + Shadow (Distiller Orsk, E17; sh49) |
 | 29 | Nidoran F | W | r5 walk/day |
 | 30 | Nidorina | W | mtb_trails walk/night |
 | 31 | Nidoqueen | V | evolves from Nidorina; also wild: Ember Steppe (DEX r2) |
@@ -1876,19 +2070,19 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 44 | Gloom | W | greenage walk/day |
 | 45 | Vileplume | V | evolves from Gloom; also wild: Bloomvale Basin (DEX r2) |
 | 46 | Paras | W | oldwell_cave walk |
-| 47 | Parasect | W | depths_up walk |
+| 47 | Parasect | W | depths_up walk; also + Shadow (Cell boss Holle, E2; sh78) |
 | 48 | Venonat | W | greenage walk/night |
 | 49 | Venomoth | W | timegrove walk/night |
 | 50 | Diglett | W | r1 walk/day; r2 walk/day; ru walk/day |
 | 51 | Dugtrio | W | rustgate walk; slot_cave walk |
 | 52 | Meowth | W | ru walk/day; ironhollow walk; founding walk/night |
-| 53 | Persian | W | r8 walk/night |
+| 53 | Persian | W | r8 walk/night; also + Shadow (Works hand Ivo, E17; sh47) |
 | 54 | Psyduck | W | r1 surf; r2 surf; oasis_r2 surf; waterworks surf; r5 walk/day; greenage surf |
 | 55 | Golduck | W | r11 surf; isles walk/night |
 | 56 | Mankey | W | r5 walk/day |
 | 57 | Primeape | W | mtb_trails walk/day; r12 walk; summit walk |
 | 58 | Growlithe | W | r2 walk/day |
-| 59 | Arcanine | V | evolves from Growlithe; also wild: Ember Steppe (DEX r2) |
+| 59 | Arcanine | V | evolves from Growlithe; also wild: Ember Steppe (DEX r2); also + Shadow (Core tech Corvin, E17; sh67) |
 | 60 | Poliwag | W | oasis_r2_deep dive; r4 surf; r4 fish; greenage walk/day |
 | 61 | Poliwhirl | W | r5 surf; greenage surf |
 | 62 | Poliwrath | V | evolves from Poliwhirl; also wild: Ember Steppe (DEX r2) |
@@ -1905,7 +2099,7 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 73 | Tentacruel | W | isles surf; whirl surf |
 | 74 | Geodude | W | r1 walk; r2 walk; r3 walk; ru walk; r4 walk; oldwell_cave walk; quarry walk; quarry smash; rustgate walk; rustgate smash; r5 walk; r6 walk |
 | 75 | Graveler | W | rustgate walk; rustgate smash; r5 walk; mesa walk; r7 walk; r8 walk; r9 walk; r10 walk; rockvault smash; starfall walk/day |
-| 76 | Golem | W | caldera walk; caldera smash; rockvault smash |
+| 76 | Golem | W | caldera walk; caldera smash; rockvault smash; also + Shadow (Admin Harrow, E17; sh53) |
 | 77 | Ponyta | W | r4 walk/day; founding walk/day |
 | 78 | Rapidash | W | founding walk/day |
 | 79 | Slowpoke | W | r5 walk/day |
@@ -1953,7 +2147,7 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 121 | Starmie | V | evolves from Staryu; also wild: Tidewrack Atoll (DEX r2) |
 | 122 | Mr. Mime | W | glasslab walk |
 | 123 | Scyther | W | greenage walk/day |
-| 124 | Jynx | W | frostvein walk; icevault walk |
+| 124 | Jynx | W | frostvein walk; icevault walk; also + Shadow (Dosing tech Merrit, E17; sh54) |
 | 125 | Electabuzz | W | mesa walk/night; mesa walk |
 | 126 | Magmar | W | caldera walk |
 | 127 | Pinsir | S+ | Checkpoint #3 patrol, r8, I8, Lv 44 |
@@ -2032,7 +2226,7 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 200 | Misdreavus | W | relic_hollow walk/night; r5 walk/night; mtb_trails walk/night; r9 walk/night; also disc Shadow |
 | 201 | Unown | W | relic_hollow walk/day; relic_hollow walk/night; depths_up walk |
 | 202 | Wobbuffet | W | depths_up walk; depths_low walk |
-| 203 | Girafarig | W | r5 walk/day |
+| 203 | Girafarig | W | r5 walk/day; also + Shadow (Admin Harrow, E17; sh52) |
 | 204 | Pineco | W | greenage walk/day |
 | 205 | Forretress | S | the disc's Shadow (main story) |
 | 206 | Dunsparce | S | the disc's Shadow (main story) |
@@ -2047,13 +2241,13 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 215 | Sneasel | W | frostvein walk; icevault walk; also disc Shadow |
 | 216 | Teddiursa | W | r5 walk/day |
 | 217 | Ursaring | S | the disc's Shadow (main story) |
-| 218 | Slugma | W | r10 walk; also disc Shadow, + Shadow (Kessit's lieutenant, E4) |
-| 219 | Magcargo | W | caldera walk; caldera smash |
+| 218 | Slugma | W | r10 walk; also disc Shadow |
+| 219 | Magcargo | W | caldera walk; caldera smash; also + Shadow (Kessit's lieutenant VARGA, E4; sh26) |
 | 220 | Swinub | W | frostvein walk |
 | 221 | Piloswine | W | icevault walk; also disc Shadow |
 | 222 | Corsola | W | cove surf; sea1 dive |
 | 223 | Remoraid | W | cove fish; sea1 fish; also disc Shadow |
-| 224 | Octillery | W | isles fish; whirl dive |
+| 224 | Octillery | W | isles fish; whirl dive; also + Shadow (Distiller Wenna, E17; sh50) |
 | 225 | Delibird | S | the disc's Shadow (main story) |
 | 226 | Mantine | W | sea1 surf; isles surf; whirl surf; also disc Shadow |
 | 227 | Skarmory | W | r5 walk; r12 walk; also disc Shadow |
@@ -2106,7 +2300,7 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 274 | Nuzleaf | W | greenage walk/day |
 | 275 | Shiftry | V | evolves from Nuzleaf; also wild: Bloomvale Basin (DEX r2) |
 | 276 | Taillow | W | r1 walk/day |
-| 277 | Swellow | W | r12 walk |
+| 277 | Swellow | W | r12 walk; also + Shadow (Works hand Petra, E17; sh48) |
 | 278 | Wingull | W | cove walk/day; cove walk/night; cove surf; isle1 walk/day |
 | 279 | Pelipper | W | sea1 surf; isles surf |
 | 280 | Ralts | W | relic_hollow walk/day |
@@ -2126,13 +2320,13 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 294 | Loudred | W | rustgate walk; r7 walk; ironhollow walk |
 | 295 | Exploud | V | evolves from Loudred; also wild: Ember Steppe (DEX r2) |
 | 296 | Makuhita | S | the disc's Shadow (main story) |
-| 297 | Hariyama | W | summit walk |
+| 297 | Hariyama | W | summit walk; also + Shadow (Pump hand Drey, E17; sh51) |
 | 298 | Azurill | E | egg from Marill |
 | 299 | Nosepass | W | quarry walk; quarry smash; rockvault walk |
 | 300 | Skitty | W | founding walk/day |
 | 301 | Delcatty | V | evolves from Skitty; also wild: Tidewrack Atoll (DEX r2) |
-| 302 | Sableye | W | rustgate walk; slot_cave walk |
-| 303 | Mawile | W | slot_cave walk; also + Shadow (the gang's old lookout, I8) |
+| 302 | Sableye | W | rustgate walk; slot_cave walk; also + Shadow (Signalwoman Tess, I7; sh75) |
+| 303 | Mawile | W | slot_cave walk; also + Shadow (Cipher officer Vesk, I7; sh76) |
 | 304 | Aron | W | rustgate walk |
 | 305 | Lairon | W | r8 walk; slot_cave walk; rockvault walk |
 | 306 | Aggron | W | deeplab walk |
@@ -2146,7 +2340,7 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 314 | Illumise | W | r11 walk/night |
 | 315 | Roselia | W | r5 surf |
 | 316 | Gulpin | W | waterworks walk |
-| 317 | Swalot | W | ironhollow walk |
+| 317 | Swalot | W | ironhollow walk; also + Shadow (Loader Drew, I7; sh74) |
 | 318 | Carvanha | W | sea1 surf |
 | 319 | Sharpedo | W | isles fish; whirl surf; also + Shadow (Ondra's divers, E5) |
 | 320 | Wailmer | W | sea1 surf |
@@ -2181,14 +2375,14 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 | 349 | Feebas | W | r5 fish |
 | 350 | Milotic | W | deep surf |
 | 351 | Castform | W | r11 walk/day |
-| 352 | Kecleon | W | timegrove walk/day |
+| 352 | Kecleon | W | timegrove walk/day; also + Shadow (Admin Lisette Graye, E17; sh58) |
 | 353 | Shuppet | W | wreck walk/night |
 | 354 | Banette | W | depths_up walk; depths_low walk; r14 walk/night |
 | 355 | Duskull | W | wreck walk/night |
 | 356 | Dusclops | W | depths_up walk; depths_low walk |
 | 357 | Tropius | W | highmesa walk/day; also disc Shadow |
 | 358 | Chimecho | W | spire walk |
-| 359 | Absol | W | r12 walk/night; also disc Shadow, + Shadow (Kilner's smugglers, I7) |
+| 359 | Absol | W | r12 walk/night; also disc Shadow |
 | 360 | Wynaut | E | egg from Wobbuffet |
 | 361 | Snorunt | W | frostvein walk; also + Shadow (Weather Unit scout, I5) |
 | 362 | Glalie | W | icevault walk |
@@ -4850,7 +5044,7 @@ every name and line is original.
 | HM | Badge | Field use | Opens (roads 15.3, areas section 9, chapters 3.3) |
 |---|---|---|---|
 | **ROCK SMASH** (move 249) | 1 | breaks a **small cracked rock** (knee high); it may drop an item or start a wild battle; the rock is back on the next room load | gym 1's back passage to the quarry trail; R1's Rock Vault approach (E7); R4's Rustgate side tunnel (I3 revisit, a hidden cell); R9's canyon slot cave; item rocks in every cave |
-| **STRENGTH** (move 70) | 2 | pushes a **boulder** one cell (24 u) per push; boulders block, fill holes and press **switches**; positions reset on room reload unless the puzzle is solved | R3's train wreck third car; the Rustgate Deep Lab doors (E7, Registeel); the Golem Vaults' glyph rooms (E7); gym 5 |
+| **STRENGTH** (move 70) | 2 | pushes a **boulder** one cell (24 u) per push; boulders block, fill **crevices** (a filled cell is floor for good) and wedge into **broken stairs** (a step up to a ledge), and press **switches**; unsolved positions reset on room reload (or A on a stuck boulder: "roll them back?"), solved fills / steps are saved (STRENGTH r1, section 34) | **STRENGTH r1 sites (34.3)**: I8's caved-in ORE LINE (the chapter's way on), I7's SIDING platform (the multi-boulder room), I6's relay-yard cable dock, the I8 railhead vault's store, the QUARRY TRAIL's spoil pocket, the side caves of R1 / R2 / R3 / R4; earlier: gym 2's tool corner, LQ01's trail cleft, the Cinder cave plate, gym 5, R3's train wreck third car; the Rustgate Deep Lab doors (E7, Registeel); the Golem Vaults' glyph rooms (E7) |
 | **FLASH** (move 148) | 3 | a **pitch-black cave** shows only a small circle around Wes; FLASH widens it to the whole room until he leaves | R4's Old Well cave (lower floor); the Rock Vault (E7); Rustgate's dark shafts; R9's slot cave back rooms |
 | **SURF** (move 57) | 4 | ride a POKeMON on **water** (the obstacle kind `water`), with water encounters (shore and lake tables) | R4's Old Well oasis lake and its island stop; the Waterworks reservoir (I2 revisit); R11's lagoon; Saltwind Isles (E5); the Under's flooded B4 (I7 revisit) |
 | **ROCK CLIMB** (+ move) | 5 | climb a **stepped rock face** (light ledges over dark risers, handholds) up or down | Sunscar Caldera's inner walls (E4); R12 Highmesa Climb shortcuts; R5's climbers' hut ledge; Mt. Battle's side-trail vista (I5 revisit); Watchtower Mesa's summit (E8) |
@@ -4858,11 +5052,15 @@ every name and line is original.
 | **DIVE** (move 291) | 7 | dives in **darker-blue deep water** (the kind `deep`) to an underwater + room; surfacing returns to the same patch | Saltwind Deep (E5); the Old Well's deep spring (R4, a Light trail hint); the Waterworks' flooded B3; Saltwind Isles' kelp beds |
 | **FLY** (move 19) | 8 | opens the world map **from anywhere outdoors** (towns' outdoor rooms, road segments on foot, + outdoor areas) and flies to **visited** places (RoadNet's visited list, 15.7) | every visited town; road stops with a camp (a later step); never into a cave or an interior |
 
+* **The HM 1-4 rule (user, 2026-12-19; STRENGTH r1, 34.4)**: ROCK SMASH, STRENGTH, FLASH and SURF are enough to reach
+  and finish every pre-credits area; nothing before the credits needs ROCK CLIMB / DEFOG / DIVE / FLY. A chapter's
+  own way on needs an HM only from the stage where that HM is obtainable (STRENGTH: from Mt. Battle, 1071, on);
+  checked by `tests/colosseum_strength1_test.lua` (hm/StrengthReach34's audit).
 * Before the circuit (the main story and the interludes) these obstacles
   already stand in + areas as **visible promises**: a cracked rock in front
   of a cave in R4, a black side tunnel in Rustgate. The player comes back
   later, as in the other games. No main-story path and no interlude main
-  quest ever needs an HM.
+  quest ever needs an HM. (STRENGTH r1, 34: the disc's own story still never does; an interlude's way on may, but only once that HM is obtainable - I8's ore line needs STRENGTH, the HM 1-4 rule above.)
 * **Road stops**: the 15.3 POI table gains an `hm` column in the data
   (`stops[i].needs = "rock_smash"` etc.): a stop whose way in is gated shows
   its obstacle from the bike and its banner names the field move.
@@ -6828,6 +7026,122 @@ SUPER; bite, none, miss; keyboard), the PHENAC CANAL (OLD ROD, channel + pad A),
 by TOUCH, hooked by a tap; a miss), R4's OLD WELL pool (SUPER; hooked; early A), the NORTHREACH ice hole (SUPER; hooked).
 Tests: `tests/colosseum_plus16_test.lua` (82 checks).
 
+### 16.22 Round 17 (2026-12-18): THE PROLOGUE - P1 LAST JOB and P2 THE LONG ROAD
+
+Coordinator's pick from 19.1: the + prologue was empty (P1 "not started", P2 "partial: road / ranch / relay hut, no chapter
+script"). Kit `scratch_claude/colosseum/plus17` (D:; cache 74 = shared_cache74, no import, no IMPORT_LOCK).
+
+**P1 LAST JOB** (3.4 P1 *As built*): `plus/prologue/Prologue.lua` - the opt-in start "prologue" (PlusMode / PlusLauncher:
+NEW GAME now always asks THE OPENING / PROLOGUE: LAST JOB; the developers' START AT PHENAC row only with the editor's
+gate), the start-room redirect (Field21.beforeStart wrapped: only a fresh new game's start ROOM changes), the front end's
+opening movie held back while the prologue is due (FrontEnd.go wrapped after the name entry / run-mode panels), saves
+dropped while it runs, the chapter card, the HAND-OFF (+ state written, the prologue field closed without a save, the
+slot's run files cleared, the front end's own opening movie, then its NEW GAME = a fresh field), the RESUME rule (quit
+mid-prologue -> played again from its start), `discDoors` (the disc floor's own swing doors opened with the game's door
+call, Door23.set state 1, in a + room that leaves the disc links out). Every hook checks `PlusBoot.active` is the running
++ session: a vanilla run in the same process after a + run never sees them. `plus/prologue/P1Backdrop.lua` - the ground
+and rock round the hideout rooms (POLISH r10's audit: 20 HIGH class e VOID in p1_bunks / p1_lounge / p1_yard -> 0; the
+free / zoomed-out camera no longer sees the clear colour past the disc floors). `plus/prologue/PrologueScript.lua` -
+p.prologueCard / p.prologueEnd. Data: quests p1 / sq01 / sq02, text, trainers p1 (lose = "continue"), rooms p1_bunks,
+p1_lounge, p1_yard (the disc hideout by reference) and p1_canyon (new).
+
+**P2 THE LONG ROAD** (3.4 P2 *As built*): `plus/prologue/P2Road.lua` - a content pass over the loaded R1 room (the
+TownLink / LegendRoad way) placing the SABLE DRIFT convoy, the relay hut's building / yard / CORRA / the old wild trail,
+RANCHER BRIGG and his fence posts at the ranch, three roadside cairns, two trainers, two flats; its tick drives the
+WEATHER system's sandstorm over the drift while the road is closed (Weather.force, its own key only). Data: quests p2 /
+sq03-sq06, text, trainers p2, encounters p2 (the trail: ZIGZAGOON / SANDSHREW 14-16), `overlays/S1_out_p2` (TESS).
+
+**Hooks** (single "-- plus17" lines): PlusBoot (install / tick / draw), PlusSaveRules (no save during the prologue),
+PlusScript (the two calls), PlusContent (P2Road.apply), PlusMode (the start value), PlusLauncher (three lines: the rows,
+NEW GAME -> the start choice), manifest (two lines); tests colosseum_plus1 / plus2 (one line each: NEW GAME now asks).
+
+**Played in the real app** (SPEED 6-8 travel, SPEED 1 frames; FIXTURES logged):
+* P1 from a fresh + NEW GAME (slot 2, START = prologue) to the hand-off: the card, JORY, SQ01 (cap / tag / deck), the
+  yard, a sparring hand (won), GONZAP's job, the canyon road, the homestead choice ("Don't"), BRISK (won), the report,
+  JORY's whisper, SQ02 (berry, feed, latch, MARILL out), the SNAG MACHINE -> the opening movie -> the game's own first
+  room S1_shop_1F (shots r17_play_*). No fixture in P1.
+* Vanilla untouched: the field state after the hand-off (room, position, story point, every story flag, party, bag,
+  money, restart place) equals a + NEW GAME with THE OPENING after 300 frames (out/dump_prologue_t300 == dump_normal_t300);
+  the vanilla save root's SHA-1 is unchanged (out/vanilla_sha1_round17_start / _after).
+* P2 on a real save: slot 2 after P1's hand-off + STORY r22's checkpoint d22c_s04 (the Stand after WILLIE, story 991)
+  copied in (FIXTURE). FIXTURES in the run: a long REPEL for the harness's walks; R1 entered by warp to its Stand entry
+  (the harness's route-map cursor did not reach Phenac). Played to DONE: TESS -> R1 (the drift's sandstorm on as the bike nears it, off once the lead truck is out) -> the convoy: HALE's truck dug out, SQ03 (van + cart -> POTION x3), the DRIFT RIDER (won) -> the relay hut: CORRA, the old wild trail (a ZIGZAGOON / SANDSHREW battle), 2 POKe BALLS -> SQ04 (generator, back to the drift for HALE's fuel can, the radio back, NUGGET) -> SQ06's cairns (the ROAD's Snagem biker patrol on the way: won) -> Sable Ranch: SQ05 (BRIGG, three posts -> ZIGZAGOON Lv 15 joined the party) -> the last cairn -> the TRAIL MAP. p2 / sq03 / sq04 / sq05 / sq06 = done (out/slot2_end_p2_r17). The harness's walks took several runs (prop / NPC blockers, roadblocks); the last cairn was finished in a second run from the saved slot (P2END).
+* POLISH r10 audit (its PART AUDIT copied into the kit): POLISH r10 listed 20 HIGH (e VOID x20: p1_bunks 9, p1_yard 6, p1_lounge 5) and 7 MED (p1_canyon c SOUTH x2, d LANE x3; p1_lounge e VOID x2). After: p1_bunks / p1_lounge / p1_yard / p1_canyon / road_r1 = 0 HIGH, 0 MED, 2 LOW (the hut and a boulder near a lane in the canyon) - out/audit8_a17f.tsv. Fixes: P1Backdrop (the VOID rows), the canyon's notch walls removed, two tall rocks that hid Wes swapped for low flat rocks, the tank / oak moved.
+
+**Not built / left**: drawing the BIKE PAINT on the journey bike (no tint path in the disc rider model); the disc's own
+opening event rooms (S2_hallway_1 / snatchroom_1 / bossroom_1 / out_1 / out_3) have no collision and are not walked;
+CORRA introduces herself again in I1 (LEGENDS' text) after meeting Wes in P2; no first snag (3.4 asks none).
+
+### 16.23 Round 18 (2026-12-18/19): THE PROLOGUE round 2 - the SNAG MACHINE's theft, the hideout intact, NEW GAME asks, scenes
+
+The user's request: P1 ends with Wes stealing the SNAG MACHINE where the game's opening movie shows it; the hideout must
+not look blown up; NEW GAME in Colosseum+ asks "Play the prologue first?" from the launcher's + page and from the game's
+own menu. Added on the way: in-engine cutscenes (the user's cutscene rule), the "see-through upstairs floor" bug, POLISH
+r11's last canyon HIGH / MED, P2's road trainers. Kit `scratch_claude/colosseum/plus18` (D:; cache 74, no import).
+
+**The opening's rooms walkable** (`plus/prologue/DiscColl.lua`): the opening movie's rooms (S2_out_1 / S2_out_3 /
+S2_hallway_1 / S2_snatchroom_1 / S2_bossroom_1) are render models only - no .ccd. A + room with `visual = "<room>"` draws
+that room's model and door props by reference over a `base` (only to enter the room list); `discColl = { ... }` builds a
+FieldCollision from the visual model's own triangles at load (up faces = floors, steep ones = walls; translucent glows,
+glass and light cones left out; `ceiling` cuts the roof slab; risers lower than a step are no walls - the stairs are
+climbed; `translucentFloors` keeps the alpha-cut grates walkable; `clip` limits a terrain room's grid to the walked
+rectangle). Wrapped from Prologue (no shared edit): PlusField.roomIndex, FieldCollision.new, Field.loadRoom.
+**Not blown up**: the round-17 rooms S2_building_1F_2 / 2F_2 / S2_out_2 are the hideout AFTER the explosion (collapsed
+ceiling plates, scrap, holes). P1 now stands on the movie's intact "_1" rooms (movie frames 0-22 s compared: the
+cliff-front exterior = S2_out_1, the bar / banner lounge = S2_bossroom_1, the green machine room with the cage =
+S2_snatchroom_1; S2_out_3 is the yard after the escape, with scrap). The one loose wreck in S2_hallway_1 (a crumpled
+wall plate and bent pipes in the south-east store) is collapsed out of the model copy the room loads (`hide`,
+DiscColl.hide: the disc's own triangles, nothing added). p1_bunks is gone; P1 = `plus:p1_hall` (start), `plus:p1_lounge`,
+`plus:p1_yard`, `plus:p1_snag`, `plus:p1_canyon`.
+**The theft and the hand-off**: GONZAP's report boasts of the machine in the vault; JORY slips Wes a charge; the night
+shift (three sight trainers, lose = "continue"; a lost fight also ends that guard's watch - Prologue.tick) guards the
+halls; the charge on the vault wall (scene: set, back off, shake, the blast) -> `plus:p1_snag` through the movie's own
+breach (scene: the smoke, the cage, the machine's red light) -> the cage (scene: Wes reaches through the bars with the
+opening's own Wes model ken_c1, its clip 7, by reference) -> p.prologueEnd. The front end's opening movie then starts at
+its 22nd second (Prologue.seekOpening: 659 THP frames stepped over without decoding, the clock and the cue cursor moved;
+the opening music's first 22 s rendered and dropped in the synth thread - MusicEngine "skip", one "-- plus18" line; the
+picture holds its first frame until the music's first chunk is queued) and plays the escape and the explosion; then the
+game's own NEW GAME (state = a vanilla new game's: dump compare).
+**NEW GAME asks**: the launcher's + page (PlusLauncher, "-- plus18" lines): NEW GAME -> "Play the prologue first?" YES
+(PROLOGUE: LAST JOB) / NO (THE OPENING), opening on NO as the game's YES / NO does; the game's own top menu (FrontEnd.go
+wrapped by Prologue for a + run only): NEW GAME's movie waits for the same question in the game's own YES / NO window
+(FE:ask: its message window, YES / NO labels, pointer); YES enables the prologue (Prologue.enable), NO plays the opening.
+Asked once per launch (a launcher NEW GAME already answered it); vanilla and CONTINUE never ask.
+**Scenes** (`plus/prologue/PrologueScene.lua`, names `p.pro*` - DEOXYS' plus/space/SpaceScene owns p.sceneCam / p.alert):
+p.proCam (eased glide of a scene camera: target, yaw, pitch, dist; road units with `road`), p.proCamEnd, p.proShake,
+p.proAlert (the game's "!", field/Spot60), p.proWalk (Wes walks by the field's own move, time-capped), p.proFace, p.proClip
+(a disc Wes model's clip), p.proSfx; the camera keeps the field camera's wall rule (field/CamWalls); every wait is capped;
+each scene holds the scene lock. Arrival scenes: a room's `arrive = "ns.script"` (Prologue.tick, once the fade is in).
+Beats with a scene: P1 - the hideout intro, the lounge on first sight, GONZAP's briefing, the yard on first sight, the
+report, JORY's whisper, the night shift, the charge, the breach, the theft (-> the movie); P2 - the convoy on first sight,
+the lead truck dug out, the relay hut on first sight (played on r17's P2 checkpoint: the lines, lock and shake run, but
+on R1 the ROAD's own chase camera keeps the view - the scene camera's glides only show off the road: left for a ROAD
+camera seam). No skip is offered (each plays once per prologue).
+**Also fixed**: a NEW GAME from the game's own menu in a + CONTINUE launch kept the + continue place (PlusContinue's
+once-per-launch restore put the new game back in the last + room): the question's answer clears it (both answers).
+**The user's bug "the upstairs floor is see through"**: the hideout's lounge stairwell is a hole in the cutscene model
+with nothing drawn under it, so the field camera looked through the floor into the clear colour (r17's S2_building_2F_2
+and r18's S2_bossroom_1 alike). P1Backdrop `well` now builds the flight down under it (a shaft, its landing, steps);
+the interior rooms also walk their real floor at 0 (the roof slab at 26 cut: `ceiling` 20) - before/after shots
+r18_see_p1_lounge_before / after2 (default and zoomed-out cameras).
+**Also**: POLISH r11's p1_canyon HIGH (wall#22) and MED (wall#17): the east nook filled, the basin's east flank stepped to
+a low shoulder -> 0 HIGH / 0 MED (kit audit a18c1). P2's DRIFT RIDER / relay HIKER lost their talk lines (the content
+warning "talk runs, the trainer flow does not"): the trainer flow speaks. The prologue has no Shadows (the user's
+no-duplicate Shadow rule does not touch it).
+**Played in the real app** (kit plus18; SPEED 4 travel, SPEED 1 scene frames): P1 from a launcher NEW GAME (YES) to the
+hand-off - intro, the halls / lounge / yard / canyon / homestead, SQ01 + SQ02 done, the report, the whisper, the night
+shift (the vault guard fought: lost once -> the watch ended, as designed), the charge, the breach, the theft, the movie
+from frame 681 (22.7 s) with its music, then S1_shop_1F; the field state after it equals a + NEW GAME with THE OPENING
+after 300 frames (out/dump_prologue18_t300 == dump_normal_t300); the vanilla save root's SHA-1 unchanged
+(out/vanilla_sha1_round18_start / _after). The game's own menu: a + CONTINUE launch -> NEW GAME -> "Play the prologue
+first?" YES -> p1_hall (the prologue), NO -> the opening movie -> S1_shop_1F. A quit mid-prologue replayed it from its
+start on the next launch (resumes 1, cleared 3). FIXTURES: the harness shows the game's front end for the menu runs (the
+kit's launcher option skips it; colosseum_front.lua not touched); the scene re-shots set the beat's flags directly
+(SCENE18); P2's scenes on r17's checkpoint with R1 entered by warp.
+**Tests**: tests/colosseum_plus18_test.lua (DiscColl on a hand-made model: floors, walls, ceiling cut, clip, risers,
+grates, hide boxes / rubble; the movie seek and the music skip; MusicEngine "skip"; the launcher's and the front end's
+question, YES / NO / once / vanilla; the data; the scene camera and walk); colosseum_plus17 / plus2 updated (one line each).
+
 ### 17.22 POLISH round 5 (2026-12-18): the Northreach's snow, Rimehold, the Glass Annex, the Sunken Shrine, the LQ03 depot, the towns' + gates
 
 Coordinator critique: Rimehold = plain white boxes, no snow on roofs, the desert's hex-crack texture on the snow; the Annex =
@@ -7052,8 +7366,8 @@ Round numbers name the round that last changed the row.
 
 | # | Chapter | Status | Notes |
 |---|---|---|---|
-| P1 | Last Job | not started | |
-| P2 | The Long Road | partial | R1 road, Sable Ranch outpost, relay hut (ROAD r1-r4); no chapter script |
+| P1 | Last Job | **built + played** (PLUS r17 16.22, r18 16.23) | NEW GAME asks "Play the prologue first?" (launcher + page and the game's own menu); the opening movie's intact rooms made walkable (hall, lounge, yard, the vault) + the CANYON ROAD; JORY, GONZAP, BRISK, MIRA / OLD OSKER / the ZIGZAGOON; SQ01 / SQ02; the night shift, the charge, the breach, the SNAG MACHINE's theft -> the opening movie from its 22nd second (picture + music) -> the game's own NEW GAME (state = a vanilla new game's, dump compare); in-engine scenes; no save during it; resume rule |
+| P2 | The Long Road | **built + played** (PLUS r17, 16.22) | main quest `p2` (TESS at the Stand -> the SABLE DRIFT convoy under the drift's sandstorm -> the relay hut -> CORRA VELL -> the old wild trail -> 2 POKe BALLS); SQ03-SQ06; the relay hut's building + yard, the drift's convoy, BRIGG and his posts, three cairns (prologue/P2Road); played to DONE on a real save (16.22) |
 | I1 | Dust Trail | **built + played** (LEGENDS r8, 19.20) | main quest `i1` (CORRA VELL, 7 steps): CORRA inside Phenac's south gate, the TRAIL MOUTH beside R1 just outside the city (LegendRoad roadMark + newDoor), the 2-room PHENAC OUTSKIRTS (`plus:i1_trail` dunes + `plus:i1_camp`), TYPE PUZZLES FLYING / FIRE / GROUND, DACE (Shadow HOUNDOUR sh01 + Shadow TRAPINCH sh02, the roster's holder) - knocked out -> owed by 3.7; the AZURILL EGG (LegendEgg gift eggs); side quests SQ07-SQ11 all built (SQ10 Dace Again after the chapter, SQ11 the PICHU EGG) |
 | I2 | The Old Waterworks | **built + played** (LEGENDS r6, 19.15) | main quest `i2` (ILKA, 8 steps), the 5-room PHENAC WATERWORKS, three pumps by TYPE PUZZLE (ELECTRIC / WATER / FIRE) + the cistern's water levels, PEON SLUICE twice (Shadow GRIMER / KOFFING / MAGNEMITE rows sh04-sh06), PSYDUCK rescued, the maker's mark (E10 hook), WATER STONE; side quests SQ12 / SQ14 / SQ16 built; SQ13 (trade) / SQ15 (stadium wing) wait; ILKA's tag-partner double not built (PlusBattle has no partner side) |
 | I3 | Rustgate | **built + played** (LEGENDS r7, 19.17) | main quest `i3` (WHIT, Duking's runner; 9 steps), the RUSTGATE MINE HEAD in Pyrite's south canyon, 5 of the mine's 7 rooms (adit, haulage shaft, No. 3 ore gallery, holding cells, deep lab), TYPE PUZZLES ROCK / STEEL / GROUND / FIGHTING, the POINTS lever + the MINE-CART RIDE (down line / up line, ride camera), a collapsing floor, GRAVEL (Shadow NUMEL / BALTOY sh07 / sh08) and BRASK (Shadow ONIX sh09; escapes), NUMEL rescued, HARD STONE; side quests SQ19 / SQ20 / SQ21 / SQ23 built + played; SQ17 (trade) / SQ18 (cart time trial) / SQ22 (alley rumble) wait; Rustgate outpost on R4 (ROAD r2) |
@@ -7062,11 +7376,14 @@ Round numbers name the round that last changed the row.
 | I6 | Signal at the Mesa | **built + played** (LEGENDS r10, 19.23) | main quest `i6` (JUNO, 8 steps): the relay station's SERVICE ROAD off R3 (LegendRoad newDoor, R3 reserved entry `i6:to_i6_yard`) -> `plus:i6_yard` (HOLT, Shadow MAREEP sh64), `i6_hall` (ROWE, the dead mast lift), `i6_vault` (the POWER-JUNCTION TRIAL in the wiring board's order, POISON `rusted_lock`), `i6_tower` (STEEL `metal_plate`, VANCE), `i6_roof` (SABLE, Shadow ELEKID sh65, a 3.7 re-issue holder; the coded TRANSMITTER cut); UP-GRADE + PP UP x2; SQ34-SQ37 all built + played (SWABLU gift, the OBSERVATORY KEY 0x7E68); LQ02's key quest lq02k now waits for I6 (migration kept). **LQ02 The Storm Mast** (LEGENDS r3/r5) as before |
 | I6b | The Annex Line (proposed, DISC HUNT r1) | **built + played** | side quest `dh1` at the 1101 + 3-badge point: TALLO, the COURIER, the ANNEX DISK (key item), the freight UFO to THE GLASS ANNEX, the slider hall (ELECTRIC generator), the tube lift, DIRECTOR ORMAND (17.21) |
 | I7 | Freight Line | **built + played** (LEGENDS r11, 19.26) | main quest `i7` (OLD HENNICK, 7 steps): the freight platform's TURN-OFF west of R4 across from the depot spur (LegendRoad newDoor, R4 reserved entry `i7:to_i7_platform`) -> `plus:i7_platform` (dusk; DREW, Shadow GRIMER sh74; VESK boards, the train pulls out) -> `i7_box` (the ELECTRIC interlock `generator` opens the lever gallery; the LEVER FRAME trial in the route board's order 3-1-4-2 sets the points for B4; TESS, Shadow SABLEYE sh75) -> `i7_shed` (FIGHTING `heavy_crate` off the handcar's rails; COLT; the HANDCAR) -> `i7_b4` (the dead-end SIDING, the stopped freight) -> `i7_cars` (PIKE; VESK, Shadow MAWILE sh76, a 3.7 re-issue holder - he escapes down the old tunnel; the BRAKE); TM46 THIEF + MAX REVIVE; SQ38-SQ41 built + played (the MARKET CARD 0x7E6C, RARE CANDY, the FREIGHT LINE fast travel, CHINCHOU). **LQ03 The Kiln Car** (LEGENDS r4/r5) as before |
-| I8 | Eve of the Tower | not started | |
+| I8 | Eve of the Tower | **built + played** (LEGENDS r13, 19.33) | main quest `i8` (SABLE; the old ore line + the railhead vault; VESK caught), SQ42 Farewells, SQ43 Corra's Last Run, sh110 MANECTRIC / sh111 MACHAMP |
 | E1 | After the Tower | **built + played** (POSTGAME r1, 19.25) | main quest `e1` (SABLE; mail, the Stand's radio, SABLE's count of the missing Shadows, ULTRA BALL x5); gyms 5-8 + HM05-08 after the credits (PLUS r11-r13); SQ44 not built |
 | E2 | Recovery Squad | **built + played** (POSTGAME r1, 19.25; 3.5 as built) | main quest `e2` (SABLE, 10 steps): BRASK's eight cells (4 town buildings + 4 road mouths), 8 puzzles, 16 trainers, the RECOVERY rule (owed + gone + Shadows return with every cell boss), sh20-sh23 + sh77-sh80, the third egg (TOGEPI), `e2.part1` (E3) and `e2.done` (E4 / E17); SQ45-SQ47 not built |
 | E9 | Relic Depths | **upper Depths built + played** (LIGHT r4, 7.12 / 19.25) | the gate (three sealed hearts), the Relic Stone's beat, the Circle's opened drum, SEALED STAIR / BEAM HALL / SHIFTING HALL, ISKAR / BRENN (sh72 / sh73) / OMA; the Time Grove's door = the end hook (E10) |
-| E3-E16 | the post-game chapters (E9's upper Depths: row above) | not started | Cinderstep + Ember Cave (PLUS r12/r13) stand where E4's caldera route will pass |
+| E3 | Snagem Regroups | **built + played** (POSTGAME r2, 19.33; 3.5 as built) | main quest `e3` (JORY, 8 steps): R9 to the hideout (the + map shows it with `e2.part1`), the rebuilt yard, halls, lounge, vault pens, the new dig and the spoil chute's HOIST; 4 puzzles; 7 trainers; Shadows sh101-sh105 + sh24 (SQ49); SQ48 / SQ49; 5 scenes |
+| E4 | The Dry Season | **built + played** (POSTGAME r3, 19.37; 3.5 as built) | main quest `e4` (SABLE's mail, 7 steps): the three town wells, CINDERSTEP's survey trail, the SUNSCAR CALDERA's surface (rim trail, ash flats, drain head), 5 puzzles, 5 trainers, Shadows sh120-sh123, the end at HALE (`e4.done`) -> LQ04's key quest |
+| E12 / E15 | Summit and Cups / Foreshadow | **built** (POSTGAME r4-r5, 19.38 / 19.48; 3.5 as built) | E12: the cups, the summit (a mountain top since r5), ORLA, the FOSSIL REVIVER; E15: the lighthouse hint (`e15`) |
+| E4-E16 | the post-game chapters (E9's upper Depths: row above) | not started | Cinderstep + Ember Cave (PLUS r12/r13) stand where E4's caldera route will pass |
 | E17 | The Umbral Works (UMBRAL r1-r3, section 21) | **DONE: all three floors built + played to the chapter's end** (19.19, 19.19b, 19.19c) | main quest `e17` (TAMSIN; 19 steps): the WATER BOARD pump house, B1 (P1 SEAL, P2 VALVES, P3 PURGE, HARROW, the B1 TAKEOVER), B2 (P4 JUNCTIONS, P5 DARK MAZE, the guarded cot, LISETTE, the UMBRAL LENS, the B2 TAKEOVER), B3 (the lens-read stair seal, the CONTAINMENT CORE: vents, VALE / CORVIN, P6 FINAL OVERRIDE; DIRECTOR THANE: phase rule + second phase; THE FINAL TAKEOVER; THANE escapes with the LEDGER -> E13); SQ61-SQ63 built + played; 23 + Shadows sh47-sh63, sh66-sh71 |
 
 ### 19.2 Legendary quests (section 8)
@@ -7076,7 +7393,13 @@ Round numbers name the round that last changed the row.
 | LQ01 | Articuno | **built** (LEGENDS r1; look LEGENDS r2) | gate, giver, mail, journal steps + map places, trail + clues, scout (Shadow Snorunt), STRENGTH boulder, 3 ice caverns + pipes, chamber, Halvard double + HAIL phase, snag, 3.7 re-snag (tests), reward; purification = the disc systems (gauge 80). r2: the cold look (glossy ice, frost, rocks, roof, icicles, snow, mist, grade, framing camera, ARTICUNO on chains + aura), type puzzles FIRE (pipe 2's ice block) / ICE (spring walkway) wired. **r5: the KEY - the trail chained until the WEATHER PASS (key quest lq01k "A Pass in the Ice": RANGER CALLA, the WEATHER UNIT COURIER, the FIRE cold case), played on the Dakim-point save; migration keeps older saves in** |
 | LQ02 | Zapdos | **built** (LEGENDS r3: played end to end) | quest, giver, steps, trainers (techs, LIESEL + RAIN start rule, liesel2 rematch, the engineer's 3.7 re-snag Lv 51), Shadow rows; the mesa with the power-ROUTING junctions, GROUND / ELECTRIC type puzzles, the storm look, ZAPDOS caged at the mast. r3: R3 trail mouth (disc arch / ledges / lanterns + a fence gate, shut with a line until 1101 + 3 badges), lift fixed (it stopped short of T3), LIESEL's support team 41-42 -> 38-39, T0 relief + disc rock dressing; PLAYED on the d32b save: road -> mesa -> 3 tiers routed -> LIESEL (rain) -> snag -> lost -> rematch (liesel2) won -> MARTA's MAGNET -> heart gauge on the summary. Not played: the 3.7 engineer re-snag (tests only). **r5: the KEY - R3 trail gate shut until the MAST KEY (key quest lq02k "The Lineworkers' Key": LINEWORKER TEO, the ELECTRIC relay box, the SIGNAL RUNNER), played on the 1101 save; the shut road gate now holds Wes (it did not before)** |
 | LQ03 | Moltres | **built** (LEGENDS r4: played on the real save) | quest, giver, 8 journal steps, trainers (smuggler + Shadow ABSOL, KILNER + SUN start rule 38-39 support, kilner2 rematch, the 3.7 STOKER Lv 53), the depot (rails on the Under's sleepers, the Stand's container cars / locomotive, the Under's subway train, switch tower, night light, kiln yard), B4 (dark, FLASH, laid-up train, red emergency lamps), the KILN CAR (a sealed subway car: heat glow, embers, smoke; MOLTRES in its doorway once open), WATER type puzzle `fire_wall` + the water-tower VALVE (legendDouse), CHARCOAL; played: spur -> HENNICK -> fence -> smuggler -> B4 (FLASH) -> kiln yard -> valve -> doors -> KILNER (whiteout, then won with MOLTRES knocked out) -> 3.7 revisit -> the STOKER (see 19.9 for the snag outcome). **r5: the KEY - R4 spur gate shut until the YARD KEY (key quest lq03k "The Yard Key": SWITCHWOMAN DORRIT, the FIGHTING key-box crate, the SNAGEM LOOKOUT), played on the LQ02-done save (its MAST KEY came by migration)** |
-| LQ04-LQ18 | the post-game legendaries | not started | roster rows + quest metadata only (`shadow/roster.lua`, `shadow/legendaries.lua`) |
+| LQ04-LQ18 | the post-game legendaries | LQ16 HO-OH **built + played** (POSTGAME r4, 19.38); the rest per their own rows | roster rows + quest metadata only (`shadow/roster.lua`, `shadow/legendaries.lua`) |
+| LQ05 | Kyogre | **built + played to DONE** (KYOGRE r1-r2, section 27; opens on E5 done - KYOGRE r6, 27.15) | the Tide Cave, the TIDE KEY quest, the PRESSURE DOME, ONDRA + Shadow KYOGRE, the sealed heart |
+| LQ06 | Latias | **built + played to DONE** (KYOGRE r7, 27.16) | giver KEEPER BRAM, gate E5 done (+ SURF), the outer isles (GANNET ISLE, THE SKERRY, THE NETTING YARD) on `plus:saltwind_isles`, HASK's crew (DORRY / PRUE / COLE), the NET PULLEYS puzzle, the net-reveal scene, HASK + Shadow LATIAS Lv 64 (sh30) + PELIPPER / SHARPEDO / CRAWDAUNT, hask2 rematch, LATIAS snagged in play |
+| LQ07 | Latios | **built + played to DONE** (KYOGRE r8, 27.17) | gate LATIAS snagged, the call scene, THE WRECK REEF (deck / flooded hold / cabin), the chase, TACK / BRINE, RELL + Shadow LATIOS Lv 64 (sh31) + GYARADOS / OCTILLERY / MIGHTYENA, rell2 rematch |
+| LQ08 | Lugia | **built + played to DONE** (KYOGRE r9, 27.18) | gate E5 done + DIVE (badge 7), the storm seen from the Isles, THE WHIRL SHOALS (storm: rain / wind / whitecaps / lightning; whirlpools that pull, spin and throw), SAILOR SKIFF, DIVE by the stern into the GROTTO UNDER THE SHIP, the AIR CAVE (DECKHAND VANE), MORROW's HOLD (BOSUN GAFF), MORROW + Shadow LUGIA Lv 70 (sh32) + TENTACRUEL / SHARPEDO / MANTINE / LAPRAS, morrow2 rematch |
+| TW | (Kingdra) | **built** (KYOGRE r10, 27.19) | TIDEWRACK ATOLL: the sluices puzzle (the tide by hand), the drowned cave, SALVAGER DREDGE + Shadow KINGDRA Lv 64 (sh145), side quest Tide Pool Treasures |
+| LQ09 | Rayquaza | **built + played to DONE** (RAYQUAZA r1, section 31) | the SKY CHART key quest (GALE KEY 0x7E39), HIGHMESA, the Spire's six floors (relay, updraft well, gale bridges, veiled stair, sky dock, the crown), SKELL + Shadow RAYQUAZA (phases, 3.7 re-tether), the three-step takeover, the sealed heart (3 RADIANT) -> `light.sealed_rayquaza`; sh115-sh119 |
 | LQ10 | Regirock | partial: ENTRANCE + GATE only (DEEP DESERT r1, 15.22) | the Rock Vault's SEAL at the north wall of the SUNKEN SHRINE (`plus:desert_ruin`) in the SABLE DEEP off R1, inside the storm (DUST GOGGLES); answers after the credits with badge 2 (`desert.vault_found`); vault rooms, Crag, the glyph puzzle not started |
 | - | Raikou / Entei / Suicune | built (disc) | the disc's own |
 
@@ -7084,27 +7407,27 @@ Round numbers name the round that last changed the row.
 
 | # | Area | Status |
 |---|---|---|
-| 1 | Snagem hideout, before | not started |
-| 2 | Sable Flats / relay / ranch | partial (R1 + Sable Ranch outpost) |
+| 1 | Snagem hideout, before | **built + played** (PLUS r18, 16.23): the opening movie's INTACT rooms walkable - `plus:p1_hall` / `plus:p1_lounge` / `plus:p1_yard` / `plus:p1_snag` (S2_hallway_1 / S2_bossroom_1 / S2_out_1 / S2_snatchroom_1 by reference, collision from their render triangles) + `plus:p1_canyon` (new; POLISH r11 audit 0 HIGH / 0 MED); r17's blown-up "_2" rooms no longer used |
+| 2 | Sable Flats / relay / ranch | **built + played** (PLUS r17): R1's SABLE DRIFT (the convoy, a flat), the relay hut itself (building, generator, mast, tank, yard, CORRA's cart, the old trail), BRIGG at Sable Ranch, three cairns - prologue/P2Road over ROAD's R1; the second hut of 9 #2 not built |
 | 3 | Phenac outskirts trail | **built + played** (LEGENDS r8): the rock gate beside R1 just outside Phenac (disc desert arch / hoodoos / ledges / lanterns / fence by reference, the road's door + way back brought by the quest) -> `plus:i1_trail` PHENAC OUTSKIRTS (Phenac's sand as walked dunes with ridges, soft worn trails, Pyrite rock tinted to sandstone, the ridge's one cleft, the bramble pocket, palms / cacti / bones / desert rock) -> `plus:i1_camp` DACE'S CAMP (tents, fire, loot, truck, the antlion pit); couriers' supply crates as rests |
 | 4 | Phenac Waterworks | **built + played** (LEGENDS r6): the WATERWORKS GATEHOUSE on Phenac's south plaza (`overlays/M1_out_i2`) -> `plus:i2_intake`, `i2_tunnels`, `i2_cistern`, `i2_oldpump`, `i2_transfer` (Phenac sandstone / glyph plaster + the Under subway's concrete by reference, the disc's water, Pyrite / Cipher lab / Snagem machinery pieces); the stadium side wing not built |
-| 5 | Rustgate Mine + Deep Lab | **5 of 7 mine rooms built + played** (LEGENDS r7): the MINE HEAD overlay on Pyrite's south canyon (`overlays/M2_out_i3`; LEGENDS r8: the way in is the ADIT MOUTH itself - a timber set + dark frame in the canyon wall, an ore-cart line running into it, neon arrow + lanterns; the lamp house stands back as the miners' shed under the girder-tower headframe) -> `plus:i3_adit`, `i3_haulage` (the cart ride), `i3_gallery`, `i3_cells`, `i3_lab` (Pyrite rock / dirt / iron, the Under's timber and subway concrete, the police station's rail strip, the Cipher lab's panels and terminals, all by reference); the mine's last two rooms (the flooded sump, the old shaft bottom) and E7's four Deep Lab rooms not built; Rustgate outpost on R4 (ROAD r2) |
+| 5 | Rustgate Mine + Deep Lab | **5 of 7 mine rooms built + played** (LEGENDS r7): the MINE HEAD overlay on Pyrite's south canyon (`overlays/M2_out_i3`; LEGENDS r8: the way in is the ADIT MOUTH itself - a timber set + dark frame in the canyon wall, an ore-cart line running into it, neon arrow + lanterns; the lamp house stands back as the miners' shed under the girder-tower headframe) -> `plus:i3_adit`, `i3_haulage` (the cart ride), `i3_gallery`, `i3_cells`, `i3_lab` (Pyrite rock / dirt / iron, the Under's timber and subway concrete, the police station's rail strip, the Cipher lab's panels and terminals, all by reference); the mine's last two rooms (the flooded sump, the old shaft bottom) not built; **E7's DEEP LAB built by REGISTEEL r1 (section 28): LEVEL FOUR's five rooms under the mine, reached by Pyrite's OLD SHAFT (`overlays/M2_out_lq12`) or the mine lab's freight stair**; Rustgate outpost on R4 (ROAD r2) |
 | 6 | Agate Hillside (Day-Care) | built (DEX r2) |
 | 7 | Relic Hollow | **built + played** (LIGHT r2): the way down behind the RELIC STONE (`overlays/M3_shrine_1F_i4`: a carved slab between two standing stones at the dais's north rim) -> `plus:i4_stair` HOLLOW STAIR, `i4_roots` ROOT GALLERY, `i4_echo` ECHO HALL, `relic_circle` THE RELIC CIRCLE (the Agate cave's laid stone / moss / carved blocks and the sanctuary's paving, grass, cliffs, pines and its sun-dais by reference; ORIGINAL carvings, light shafts and motes: `plus/light/LightHollow`); the Relic Depths below (E9 / E11) not started |
 | 8 | Mt. Battle side trails | **built + played**: the FROSTLINE TRAIL (`plus:lq01_trail`, LEGENDS r1/r4) and (LEGENDS r9) the OLD VALLEY TRAIL - a rock arch in the plaza's east cliff (`overlays/D2_out_i5`) -> `plus:i5_ridge` ECHO RIDGE (meadows on Agate's meadow grass, Mt. Battle rock faces with height, knolls, the ridge's cleft, the climber's shelf behind a gully, two rangers' trail boxes) -> `plus:i5_vista` HIGHMESA OVERLOOK (a low-lipped grass shelf in open sky, a spring with banks) |
-| 9 | Watchtower Mesa + Observatory | partial: **the WATCHTOWER RELAY STATION (LEGENDS r10): yard (sandstone cliff segments, the Under kit station, girder-tower mast, dishes), signals hall, cable vault, mast tower, roof (open sky, the desert 220 u below)**; the mesa (`plus:lq02_mesa`: tiers, routing junctions, mast, storm look; r3: T0 dunes (PolishRelief) + disc desert rock on the tier faces, the R3 trail mouth; r4: the deflectors / earth sinks / lift wear disc lab / plant pieces (legendSkins), sink glows, the trail mouth's fence gate seated in its line, the library sign board, a flat-rock trail floor through the arch); no observatory |
+| 9 | Watchtower Mesa + Observatory | partial: **the WATCHTOWER RELAY STATION (LEGENDS r10): yard (sandstone cliff segments, the Under kit station, girder-tower mast, dishes), signals hall, cable vault, mast tower, roof (open sky, the desert 220 u below)**; the mesa (`plus:lq02_mesa`: tiers, routing junctions, mast, storm look; r3: T0 dunes (PolishRelief) + disc desert rock on the tier faces, the R3 trail mouth; r4: the deflectors / earth sinks / lift wear disc lab / plant pieces (legendSkins), sink glows, the trail mouth's fence gate seated in its line, the library sign board, a flat-rock trail floor through the arch); **the MESA OBSERVATORY built + played (LEGENDS r14, 19.37): `plus:e8_grounds` (the dome = original model, the camp) up the relay yard's SWITCHBACK, `plus:lq13_dome` THE GREAT DOME (catwalk ring, swing bridges, the great telescope)** |
 | 10 | Ironhollow Rail Depot, Under B4 | **built** (LEGENDS r4 + r11): `plus:lq03_depot` (yard + kiln yard, night) and `plus:lq03_b4` (service tunnel, dark); the R4 spur's fence + gate (r3, seated r4); LEGENDS r11 (I7): `plus:i7_platform` (the freight platform, dusk), `i7_box` (signal box), `i7_shed` (engine shed), `i7_b4` (Under B4's dead-end siding), `i7_cars` (the freight cars) - the plan's 4 depot rooms + B4 + the train cars |
 | 11 | Recovery cells | **built** (POSTGAME r1: `plus:e2_cellar` / `_coldstore` / `_rootcellar` / `_quarry` / `_pumproom` / `_depot` / `_shack` / `_pit`) |
-| 12 | Snagem hideout, rebuilt | not started |
-| 13 | Sunscar Caldera | not started (Cinderstep volcano town + Ember Cave built nearby, PLUS r12/r13) |
+| 12 | Snagem hideout, rebuilt | **built + played** (POSTGAME r2: `plus:e3_hall` / `_office` / `_vault` (the opening's S2_hallway_1 / S2_bossroom_1 / S2_snatchroom_1 by reference) + `plus:e3_dig` / `_chute` (PolishShape.cave wings), the yard overlay S2_out_2_e3) |
+| 13 | Sunscar Caldera | **surface built + played** (POSTGAME r3, 19.37: rim trail, ash flats, drain head; the way in from CINDERSTEP's top tier) |
 | 14 | Saltwind Cove + Isles | partial: Saltwind Cove, Driftwood Isle, sea + seabed (ASSETS r2 / ROAD r2-r3) |
 | 15 | Saltwind Deep | partial (the seabed map, ROAD r3) |
-| 16 | Highmesa + Spire | not started |
+| 16 | Highmesa + Spire | **built** (RAYQUAZA r1, section 31): HIGHMESA + the Spire's six floors (LQ09); the E6 elders' trials / Bloomvale / the Ice Vault not built |
 | 17 | Golem Vaults | partial: the Rock Vault's sealed entrance in the Sunken Shrine (DEEP DESERT r1, 15.22); the ICE VAULT's sealed entrance in THE DEEP RIME + its RIME KEY quest (ICE r1, 15.23; the vault rooms not started) |
-| 18 | Starfall Basin | not started |
-| 19 | Relic Depths + Time Grove | not started |
-| 20-22 | Green Age / Founding era / future ridge | not started |
-| 23 | Summit; sand-crawler | not started |
+| 18 | Starfall Basin | **built + played** (LEGENDS r14, 19.37): `plus:e8_trail` THE STAR TRAIL (down the mesa's back), `plus:e8_basin` STARFALL BASIN (the SIGHTING STONES on their knolls, the fissure), `plus:e8_scar` THE SCAR (the empty impact pit - DEOXYS's fall site; LQ14's lead). R13 as a ROAD segment not built |
+| 19 | Relic Depths + Time Grove | upper Depths built (LIGHT r4); **the TIME GROVE built + played (LEGENDS r15, 19.38): `plus:lq15_grove` (the forest, the brook, the HOUR STONES, the root wall) + `plus:lq15_heart` (the GROVE'S HEART, FENN's brand)**; **the lower Depths built (LEGENDS r18, 19.41): `plus:e11_stair` THE ROOT STAIR, `plus:e11_archive` THE LIGHT ARCHIVE, `plus:e11_deep` THE DEEPEST LIGHT** |
+| 20-22 | Green Age / Founding era / future ridge | **built + played (LEGENDS r16-17, 19.39 / 19.40): `plus:e10_valley` THE GREEN AGE (river, forest, the caretakers' village, the drowned grove, the rises, the quarry, the standing stone - the first purification, SQ58 / SQ60), `plus:e10_ranch` THE FOUNDING (the oasis, Phenac's dig and first pump, the ranch, Pyrite's first shaft; SQ59), `plus:e10_ridge` the glimpse ahead** |
+| 23 | Summit; sand-crawler | **summit built** (POSTGAME r4, 19.38: trail, ridge, crown; LQ16 on the crown); the sand-crawler not started |
 | 24 | Glass Labyrinth | not started |
 | 25 | Frostvein Hollow | **built** (LEGENDS r1; cold look LEGENDS r2); r4: the Frostline Trail (#8) floor as a soft-edged snow trail + snow patches, the ICE walkway as a glossy sheet once frozen |
 | 26-32 | Wreck Reef, Whirl Shoals, Brood Works, Bloomvale, Ember Steppe, Tidewrack, Dragonspine | not started (designed) |
@@ -8569,3 +8892,3759 @@ colosseum suite 212 / 212 green.
   spots keep a clear radius); no room bounds were shrunk; the I7 interiors are assembled from the kit's lab / subway /
   Pyrite pieces (no Blender architecture); GRIMER sh74 and SABLEYE sh75 were knocked out in play (owed to a later re-issue
   holder); the MARKET CARD has no discount effect; SQ41's CHINCHOU is not a LIGHT POKeMON (for LIGHT).
+
+## 22. DENSITY STANDARD (POLISH round 11, 2026-12-18)
+
+How full a room should read, MEASURED on the disc's own areas in the port (kit scratch_claude/colosseum/polish11:
+PART REF11 = app/parts_p11.lua, lua11/density.py, lua11/standard.py; reference shots stay in scratch only, never asset inputs).
+Same cameras as the polish audit: `def` = the room's default framing (pitch 0.85, 80 u, or its own roadCam) in the
+desktop window; `zoom` = pitch 0.85, 330 u in a 600x1300 phone-portrait window. Wes on the spawn spot and on the
+reachable cell nearest the centroid of the room's reach ("mid"). Metrics per frame:
+- **flat** - share of 40 px screen tiles with almost no detail (stddev < 9 and edge mean < 6); the top 12% skipped.
+- **walk** - share of the framed ground cells (6 u) that are free floor Wes can REACH (walls, structures, props,
+  water, void and enclosed footprints are not).
+- **near** - distance (u) from Wes to the nearest non-walk cell.
+- **lmk** - landmarks: 8-connected non-walk blobs inside the frame of 900 u2 or more.
+- **lvl** - floor levels: 8 u height bins holding 3% or more of the framed walk cells.
+
+References: outdoor town = Phenac plaza / canal (M1_out, 4 spots), Pyrite (M2_out), Agate (M3_out, 2), Outskirt Stand
+(S1_out, 2); outdoor wild = Mt. Battle valley (D2_valley_1); cave = Relic cave (M3_cave_1F_1), Ore cave
+(M2_cave_1F_1), magma cavern (D2_magma_1); interior = Cipher Lab (D1_labo_B1), Realgam dome / tower (D4_dome_1,
+D4_tower_2F). The Under (M4_out) frames came out dark and are left out.
+
+| type | cam | n | flat median / q3 | walk median / q3 | near median / q3 | lmk median | lvl median |
+|---|---|---|---|---|---|---|---|
+| outdoor town | def | 9 | 0.07 / 0.32 | 0.81 / 0.91 | 12 / 18 | 0 | 1 |
+| outdoor town | zoom | 9 | 0.05 / 0.32 | 0.56 / 0.83 | 12 / 18 | 1 | 2 |
+| outdoor wild | def | 2 | 0.20 / 0.24 | 0.32 / 0.54 | 18 / 36 | 2 | 1 |
+| outdoor wild | zoom | 2 | 0.11 / 0.17 | 0.24 / 0.29 | 18 / 36 | 2 | 2 |
+| cave | def | 6 | 0.61 / 0.76 | 0.90 / 0.95 | 6 / 33 | 0 | 1 |
+| cave | zoom | 6 | 0.44 / 0.50 | 0.54 / 0.84 | 6 / 33 | 1 | 1 |
+| interior | def | 5 | 0.26 / 0.30 | 0.54 / 0.75 | 6 / 10 | 1 | 1 |
+| interior | zoom | 5 | 0.43 / 0.46 | 0.17 / 0.51 | 6 / 10 | 2 | 1 |
+
+**The standard (pass lines = the disc's looser quartile; aim for the median):**
+- outdoor town: zoom flat <= 0.32, zoom walk <= 0.83, near <= 18, >= 1 landmark in the zoomed frame, 2 floor levels.
+- outdoor wild: zoom flat <= 0.17, zoom walk <= 0.29, near <= 36, >= 2 landmarks.
+- cave: zoom flat <= 0.50, zoom walk <= 0.84, near <= 33 (the disc's caves are corridors: aim for 6-18), >= 1 landmark.
+- interior: zoom flat <= 0.46, zoom walk <= 0.51, near <= 10, >= 2 landmarks.
+
+What the disc does that the + rooms did not: the walk is always within a few steps of a wall, a building, a rail or a
+machine (near 6-18 u); open plazas read full because their floor is richly textured (Phenac's cobbles: flat 0.00) and a
+landmark stands in every zoomed frame; caves are corridors, not halls. Small dressing (decals, motes, a few props) does
+not move these numbers - structures do: pull oversized floors in (banks / galleries / ledges on the room's own edges),
+raise terraces / plinths / daises with steps, stand a mid-ground structure (pillar, altar, kiosk, machine plinth) near
+the walk's centre, cluster the dressing at each structure.
+
+Round 11 applied it to POLISH's twelve sparsest rooms (polish/PolishStruct; tests/colosseum_polish11_test.lua); the
+per-room before -> after numbers are in the kit (out/compare*.tsv) and the round's report.
+
+### 19.27 POSTGAME round 1 (2026-12-18): chapters E1 AFTER THE TOWER + E2 RECOVERY SQUAD (details in 3.5 "as built")
+
+* **Built** (code `src/colosseum/plus/postgame/`): **Recovery** (E2's catch-all re-issue: owed + gone + Shadows, and
+  E2's own earlier cells' knocked-out ones, come back with every cell boss until snagged; one "-- postgame1" line in
+  PlusShadow.reissueExpand), **CellKit** (the cells' dense dressing - wall clusters, floor islands, wall lamps + light
+  pools, wear, dust - and the road mouths: `cellMarks` -> legends/LegendRoad.applyOne per cell, their way-back entries
+  reserved at the end of R1 / R2 / R5's lists; "-- postgame1" lines in PlusContent.load and legends/LegendEntries),
+  **PostScript** (`p.pgMissing` / `p.pgSnagged`; "-- postgame1" line in PlusScript). Data: quests/e1, quests/e2,
+  trainers/e2 (16 trainers), text/en/e1 + e2, 8 rooms `plus:e2_*`, overlays S1_out_e2 / M2_out_e2 / M2_out_e2c5 /
+  D1_out_e2, roster rows sh77-sh80 appended after sh76 (integrity: ids == row index, tested).
+* **Placement** (POSTGAME r1's PGMAP / PGREACH: floor + height maps and real-walk reachability from each town's arrival):
+  Agate / Mt. Battle are terraced (no flat free footprint), the Under's and Phenac's free floor is not reachable on foot
+  from their arrival, Realgam's plaza is tiny and the Snagem hideout's yard is not in the cache - so cells 3 / 4 / 6 / 7
+  are ROAD MOUTHS (R5 by Agate, R5 below Mt. Battle, R2 by Pyrite, R1 by Phenac) and cell 5 stands in Pyrite's north yard.
+* **Played** on the real post-credits save (legends1's `slot_after_g6`; kit `colosseum/postgame1`, PART PGPLAY): E1 (the
+  mail, the radio, SABLE, E1 DONE), E2's asks, cells 1-7 with real travel (FAST TRAVEL, DRIVE onto R5 / R2 / R1, road
+  walks), every puzzle solved in play (STEEL plate, FIRE by the RANGERS' loan, PSYCHIC slabs, ROCK by loan, the SUMP
+  VALVES + pump, ELECTRIC by loan, DARK on DACE's tarp), every hand and boss beaten (one whiteout at ESKER - ten balls
+  at a full-HP BELDUM - replayed). Snagged in play: DRATINI sh20, HERACROSS sh78, BAGON sh21, SHELGON sh79. Knocked out:
+  SCYTHER sh77 (cell 1) - re-fielded by ESKER in cell 6 (the RECOVERY rule live) - and BELDUM sh22 (cell 6) - re-fielded
+  by DACE in cell 7 (`PG RECOVERY e2.dace fields 1: sh22`). FIXTURES (logged): ULTRA BALLS topped up to 10 when fewer than
+  3; one travel AID warp was tried for the Under (cell 5's first site) and the cell moved instead; for BRASK's double only,
+  after three whiteouts at the post-credits levels (UMBREON 70, the rest 50-56), the party raised to at least Lv 62 (same
+  species). Cell 8 then played: the SQUAD CODE 4-7-2, `PG RECOVERY e2.brask fields 2: sh22,sh77` - SCYTHER snagged there
+  (the RECOVERY rule's payoff), BRASK escapes, the ledger; SABLE's end beat on the mesa set **`e2.done`** (+ `e2.part1`
+  from cell 4) BY PLAY, no fixture. Then the pump house: TAMSIN now stands there and talks (`e17.gate_told`; she asks
+  for the LIGHT she needs - this save has no RADIANT, so E17 is offered but gated, as designed). Final snags in play:
+  sh20, sh21, sh77, sh78, sh79; knocked out: sh22 (gone after its re-issue), sh23, sh80 (owed to a later holder).
+  DACE's third egg waits in his straw crate (the party was full: `e2.egg_waiting`).
+* **User rule (2026-12-18, "more rooms like the pyrite caves ... not square boxes") applied mid-round**: all eight cells
+  reworked from box halls to IRREGULAR dug spaces - `ground.kind = "cave"` with a sculpted rock foot line
+  (plus/light/LightCave's `look.cave`: bays, shoulders, a stepped north alcove, the face leaning in), collision strips that
+  follow it (`ground.blocks`), three floor levels (a raised cage SHELF, a west MEZZANINE, an east BANK, all with stepped
+  curbs - polish/PolishRelief plazas) and mounds; CellKit dresses along the rock line (`cellKit.runs`). Reach (PART
+  PGROOMS, the level-aware BFS walk from the door): every door / trigger / NPC reached in all eight (the aid kit moved
+  in after the first pass; the quarry's east bank is decor). POLISH r8's audit (app_p8 PART AUDIT, the 8 rooms + S1 / M2 /
+  D1): **0 HIGH** (31 MED / LOW: lanes 12 u, the red lamp bar's float, two flat props on relief). Before / after and
+  phone-portrait frames in the kit (`shots/pg1_look_*` before, `pg1_rw_*` after); the phone-portrait default camera
+  frames only the floor near Wes (a camera matter, not the rooms').
+* **Not done**: SQ44, SQ45-SQ47; the disc's own 48 Shadows / the three beasts are not re-issued (the + path carries + roster
+  ids only); E17 leftovers (THANE's battle look, the dressed empty cradle) not touched; the cells played before the
+  rework were not replayed in the reworked rooms (cell 8 was; the other seven walked by PGROOMS).
+* **Tests**: `tests/colosseum_postgame1_test.lua` (807 checks); full colosseum suite 214 / 214 green (kit
+  out/tests_pg1_final.txt); one anchored line in tests/colosseum_legends9_test (the R1 reserved count now includes E2's key).
+
+### 19.33 POSTGAME round 2 (2026-12-19): chapter E3 SNAGEM REGROUPS, SQ44-SQ49, round 1's leftovers (details in 3.5 "as built")
+
+* **E3 built** (3.5 E3 as built; 9 #12): quest `e3` + SQ48 / SQ49, rooms `plus:e3_hall` / `_office` / `_vault` (the opening's
+  intact S2_hallway_1 / S2_bossroom_1 / S2_snatchroom_1 by reference through prologue/DiscColl, as P1) and `plus:e3_dig` /
+  `_chute` (organic wings: **postgame/E3Shape** applies a room's `pgShape = { cave | plan }` through polish/PolishShape at
+  content load - from CellKit.apply, no new hook), the yard overlay `overlays/S2_out_2_e3`, trainers e3 (6) + sq49, roster
+  rows sh101-sh105 appended after sh100 (one per species; the ShadowUnique check: 111 Shadows, 0 duplicates). **The way in**:
+  **postgame/PostMap** - the hideout's world-map place counts as shown in the + DRIVE / FAST TRAVEL screens once `e2.part1`
+  is set (one "-- postgame2" line in road/RoadNet's place predicate; no disc flag set). Code: `src/colosseum/plus/postgame/`
+  (E3Shape, PostMap; CellKit one line). Puzzles: P1 crates (FIGHTING), P2 the PEN KEY (DRAYCE), P3 the spoil heap
+  (GROUND), P4 the HOIST (brakes / counterweight / lever / reset - tested by script in colosseum_postgame2_test).
+* **Played** on the real post-credits save (round 1's end `slot_pg1_tamsin`; kit `colosseum/postgame2`, PART PG2PLAY):
+  DRIVE R9 from the Outskirt Stand's edge to the hideout (the + map's new hideout marker; a road trainer on the way), the
+  arrival scene, LOOKOUT CRAG, the wicket, the halls (NOCK, BURL - Shadow MACHOKE sh101 SNAGGED), the crates by a FIGHTING
+  POKeMON, the stair, DRAYCE (his 3.7 re-issue fielded BRASK's owed SCIZOR sh23 in front of his team; won on the second
+  try - the first whited out while the harness threw balls at full-HP Shadows), the PEN KEY, SLATE, JORY freed (scene),
+  the MEOWTH pen, SQ48 (the locker - the LEDGER), the dig (PIKE), SQ49 (three pins, the scaffold down, RIGGER MOSS), the
+  spoil heap by a GROUND POKeMON, the HOIST (a wrong lever try first, then brakes / weight / lever), the hoist up, the END
+  scene (GONZAP's truck) -> **`e3.done` by play**. Knocked out (owed to a later holder by 3.7): sh102-sh105, sh24.
+  FIXTURES (logged): the save's party was fainted at start -> one heal (a POKeMON Center visit not played); ULTRA BALLS
+  topped up to 10 when fewer than 3; one AID warp D1_out -> S1_out (the harness finds no FAST TRAVEL edge on the Cipher
+  Lab's mesa). The crew's FIRST-AID crates (halls, dig) were added after two whiteouts on hand battles (E2's cells have one
+  each too). After the first play the vault was re-laid (JORY into the disc model's own machine cage; the MEOWTH pen
+  behind the north-east bars) and replayed from its save (`slot_pg2_vault`), and the wicket stays open after E3 (the side
+  quests never lock out).
+* **Round 1's leftovers**: the E2 cells' floors dug (gen/rooms.py: EARTH / packed DIRT by reference, a worn sunken path,
+  rock ledges, a trodden landing, rock under the camera); cell 3's R5 mouth (the root arch stood ON the door spot - moved
+  behind it; the mouth was this round's own cellMarks decor, not LegendRoad's); scenes for E1 (the radio, SABLE) and E2
+  (BRASK's escape, THE END); SQ44-SQ47 built (section 4: BEMAN / ODA, the LADDER CLERK, SABLE's rematch board, DELLA's
+  floats -> FEEBAS; one "-- postgame2" line in rooms/saltwind_cove.lua for DELLA).
+* **E2 cells 1-7 replayed** in the reworked (dug) rooms on round 1's `slot_pg1_e1` (PGPLAY c1..c7): every hand, puzzle
+  (STEEL plate, FIRE, PSYCHIC slabs, ROCK, the SUMP VALVES + pump, ELECTRIC, DARK), boss and ledger again; SCYTHER sh77,
+  BAGON sh21, PARASECT sh78, SHELGON sh79 snagged; the RECOVERY rule re-fielded the knocked-out DRATINI with HOLLE /
+  GARNET / MOTT / ESKER / DACE. Cells 1 / 2 / 5 walked in from their towns; road cells 3 / 4 / 6 / 7 entered by a logged
+  AID warp (the harness's R5 ride turned back into Agate), and **cell 3's mouth was then walked back in from R5** (true).
+  FIXTURES (logged): one heal at the start (the saved party was fainted), MOTT's battle (three whiteouts: the RECOVERY
+  DRATINI in front of his team) with the party raised to Lv 62 (same species, as round 1 did for BRASK).
+* **Audit** (POLISH r8's PART AUDIT): E3's five rooms, the yard and three reworked cells - **0 HIGH** after the hall /
+  lounge / vault got prologue/P1Backdrop's dark ground and rock ring (`backdrop`; the first pass had 22 VOID HIGH there);
+  left: MED (a flat box on relief, the lounge stair door's height, two rock faces in the chute 16 u over Wes, the red lamp
+  bar's float in the cells) and LOW lanes.
+* **Scenes** follow the coordinator's interim rule (2026-12-19, until SCENES' plus/scene/SceneCam lands): every shot an
+  eye + its SUBJECT (the gate, GONZAP, the truck, JORY's cage, DRAYCE at his desk, SABLE, the pump house), checked at SPEED 1
+  (PG2SCENE look runs: frames `pg2_scene_*` in the kit), the end spot moved off the cliff so the field camera comes back clear.
+* **Found, not mine** (for POLISH): polish/PolishSculpt.extend builds its picture list with `ipairs({ P.rock, dress.wall, ... })`
+  - a room without `polish.rock` stops at the nil first entry and draws NO rock (the boxes are skipped too); E3's rooms set
+  `polish.rock`.
+* **Tests**: `tests/colosseum_postgame2_test.lua`; full suite in the kit (out/tests_pg2_final.txt).
+
+### 19.37 POSTGAME round 3 (2026-12-19): chapter E4 THE DRY SEASON (the surface), round 2's leftovers (details in 3.5 "as built")
+
+* **E4 built** (3.5 E4 as built; 9 #13): quest `e4` (text / trainers e4), the wells' overlays `M1_out_e4` / `M2_out_e4` /
+  `M3_out_e4`, rooms `plus:e4_rim` / `plus:e4_flats` / `plus:e4_head` (outdoor; `shape` records through plus/lava/LavaShape,
+  sculpted by LavaRock, lit by LavaGlow - the GROUDON line's tools, not edited), roster rows **sh120 MAROWAK / sh121 DUGTRIO /
+  sh122 SOLROCK / sh123 RAPIDASH** appended after sh119 (ShadowUnique: 123 Shadows, 0 duplicates). New code
+  `src/colosseum/plus/umbral/E4Link.lua` (the caldera rooms' shapes, CINDERSTEP's trail mouth + its way-back entry
+  `postgame3:e4_trail` through LegendEntries, the HALE trigger in the INNER VOLCANO, the backdrop's `ash` kind) and
+  `umbral/PgEdge3.lua`; both run from postgame/CellKit.apply (one "-- postgame3" line; no shared file edited). Manifest: one
+  "-- postgame3" line. Test: `tests/colosseum_postgame3_test.lua` (the wells, THE LINES puzzle by script - wrong valve
+  hammers, bleed wheel, A / C / B - the end at HALE, the already-below path, the rooms, vents / cap / lobes, joins, Shadows).
+* **The lead into LQ04**: E4 ends at GEOLOGIST HALE; `e4.done` (LightData's Relic Stone gate) is set there and HALE's own
+  talk then offers `lq04k` (its gate - credits + `e2.done` - is what E2 sets; nothing of GROUDON's files changed).
+* **Played** on the real post-credits save (round 2's `slot_pg2_side_done`; kit `colosseum/postgame3`, PART PG3PLAY): the
+  three wells (OSSA, GRET, ELDRA; the well scenes), CINDERSTEP's tiers to the survey trail, the rim (the camp, the VENT ROW
+  crossed on the vents' beats, DRILL HAND TASK, STRENGTH taught to MILTANK from the bag - the save's party knew no STRENGTH
+  -, the boulder pushed two cells onto the top vent: capped, LIEUTENANT PYRA - Shadow MAROWAK **SNAGGED** sh120 - the vista),
+  the flats (BRIX - DUGTRIO knocked out, owed to a later chapter by 3.7 -, the crust WAVE crossed lobe by lobe to the island
+  and on), the drain head (the crew's barrels, CARRAN - his 3.7 re-issue fielded E3's owed LARVITAR sh24 in front of his
+  team; Shadow RAPIDASH **SNAGGED** sh123 -, the flare doused, the board, a wrong valve B first - HAMMER, every line open
+  again - then A, C, B: the pump stopped, the scene, the radio), SOREN (walked past on the way; fought on the way back -
+  SOLROCK knocked out), the INNER VOLCANO: HALE -> **`e4.done` by play**, and HALE's talk -> `lq04k` active.
+  FIXTURES (logged): ULTRA BALLS topped up; AID warps where the harness's travel fails (the save starts inside the E3 halls:
+  -> PHENAC; FAST TRAVEL never reached AGATE / CINDERSTEP; EMBER CAVE's rooms -> the INNER VOLCANO); CARRAN: three straight
+  whiteouts (at the save's levels, rested; tuned down one to two levels each, Eruption -> Flamethrower), then won with the
+  party raised to Lv 68 (same species, as rounds 1-2 did for BRASK / MOTT).
+* **Fixes found in play**: the vent row's lanes were too narrow for the LavaShape wobble (28 u now); a level rect over the
+  east stair won over the ramp (T2 now ends at the stair's top); a capped HmGym11 boulder stays solid - the top vent now
+  sits BESIDE the stair's lane (its blast still closes the lane); the town wells' first spots were unreachable / walled in
+  (moved); a rest at the drain head (the crew's barrels) after the first CARRAN whiteout with a spent party.
+* **Round 2's leftovers**: the E2 cells' flat textured apron toward the camera (the "tiled band") removed and every cell +
+  the E3 dig / chute given prologue/P1Backdrop's dark ground and rock ring (`umbral/PgEdge3`; the dig's black void below
+  its entrance gone); JORY's cage shot and BRASK's shot now by SUBJECT through SceneCam (`on` / `frame` - e2's scene helper
+  passes them now); the rim vista shot names its subject (the notch door) - the coordinator's scenes1 failure.
+* **SQ44-SQ47 played** (PART PG3SIDE / PG3SIDE2 on the E4-done save): SQ44 (BEMAN's crate to ODA, paid - DONE), SQ46
+  (SABLE's board, VOSS, RUSK, ESKER - ESKER lost once, won after a rest - DONE), SQ47 (DELLA, the floats in DACE's shack,
+  FEEBAS - DONE), SQ45 (the LADDER CLERK's three rungs - DONE; the clerk had stood at y 0 over Realgam's -14 floor on a spot
+  the walker could not reach: moved to the plaza by the way in, `overlays/D4_out_sq45`). FIXTURES (logged): heals between
+  the runs, AID warps where FAST TRAVEL did not reach (Outskirt Stand from the INNER VOLCANO, Realgam, Saltwind Cove, DACE's
+  shack - a road mouth).
+* **Scenes re-shot** (PART PG3SCENE, look only, flags cleared in memory): JORY in his cage and BRASK in his pit now on screen;
+  the well scenes by subject (keeper + KESSIT's collar).
+* **Not done / open**: the caldera rooms' density figures (section 22) and a POLISH audit pass were not run this round;
+  (THE FLOW first read pale tan: its hand-laid strips sat under an "open" region that the sculpted floor covered - now the
+  flow is LavaShape's own lava fill with only the lobes and the island open; the crossing was replayed after the change);
+  the harness walks EMBER CAVE poorly (the HALE beat was reached by a logged AID warp into the INNER VOLCANO).
+
+### 19.38 POSTGAME round 4 (2026-12-19): E4's shape / density pass, chapter E12 SUMMIT AND CUPS, LQ16 ASHES ON THE SUMMIT
+
+* **E4 shape / density** (coordinator's critique; standards 22 / 23): THE FLOW and the magma pools were 6 u cell rectangles
+  with stair-step edges - the flats now use LavaShape's lava builder (the round-3 room ran through PolishShape, which
+  ignores lava fills: the "flow" had been rock under a few hand-laid strips) and **umbral/E4Link.shore** lays an ORGANIC
+  SHORE on every lava edge (low half-sunk rocks on the stepped line, scree on the floor side; 200-340 per room, drawn only);
+  the drain head got structures and height changes (the derrick's base plinth with its machines, a raised pipe bench, the
+  crew's terrace up a ramp with tent / fire / crates, a rock bench, pipe racks, drums, scrap, a workbench, rock breaks
+  through the apron, scorch / oil patches; the head now uses the lava builder too, so the throat has the shore); the
+  outdoor rooms' south band is low sculpted rock 160 u deeper (no flat backdrop band in the zoomed frame) and the walks
+  narrower. Density (POLISH r11's REF11 copied into the kit; zoom = phone portrait 600x1300, pass lines = outdoor wild:
+  flat <= 0.17, walk <= 0.29, near <= 36, >= 2 landmarks): see the kit's out/ref11_pg4a.tsv (before) / pg4b (after) and the
+  round report - flats spawn flat 0.30 -> 0.07, head walk 0.72 -> 0.64 / 0.48 -> 0.44, rim mid flat 0.37 -> 0.44 (the dust
+  floor reads flat; not fixed), near passes everywhere but the flats' middle (47).
+* **E12 + LQ16 built** (3.5 E12 as built; 8 LQ16; 9 #23): quests `e12` / `lq16`, trainers e12 (the nine masters) / lq16
+  (two diggers, CINDER, cinder2), text, overlays D4_out_e12 (the cup board on Realgam's reachable south strip) /
+  D2_out_e12 (the summit trailhead), rooms `plus:e12_trail` / `_ridge` / `_crown`. Code `plus/umbral/E12Link.lua`: the
+  summit rooms' shapes (from CellKit.apply's existing line) and **the Ho-Oh gift moment** through STORY r73's seam: the disc gives HO-OH from start.dol on the
+  CONTINUE path (field/HoOh73: flag 1144, all 48 disc Shadows purified, flag 2813 clear, value 2222 = 0); E12Link sets
+  `HoOh73.HOLD` (HoOh73.lua not edited): in a + session it returns true - no HO-OH, 2813 left clear - and sets
+  `lq16.moment`; with no + session (a VANILLA save) it returns false - the disc's gift exactly as is (tested both ways).
+  An earlier native-217 wrap was removed (no room script gives HO-OH). Shadow: the roster's planned row sh41 HO-OH (Lv 72) - no new row.
+* **uxHint** (PLUSUX r2, 25.3) on the round 3-4 objects: valves / bleed wheel / cup podiums = hand (spent with their
+  flags), boards / the satchel / the cairn = clue, the barrels = heal, arrival / walk-through triggers = false.
+* **Played** (kit postgame4, PART PG4PLAY, from round 3's `slot_pg3_side_done2`): the BRONZE cup (3 masters), the SILVER cup,
+  the GOLD cup (after four whiteouts and two retunes: KESTREL's TYRANITAR - a permanent SAND STREAM - became a KINGDRA,
+  AMBROSE's team JOLTEON / GENGAR / ARCANINE, both 68-69; with the party raised to Lv 76 by a logged fixture) -> EEVEE /
+  LAPRAS / AERODACTYL; MT. BATTLE's trailhead (moved twice: the north-west corner and the west lane are walled pockets -
+  now the foot of the plaza's north terrace), the trail (its sight trainer), ROCK CLIMB taught to
+  STANTLER from the bag (the Lv 68 fixture party knew none) and climbed, the ridge (walked into gale A: blown back 150 -> 171;
+  both windbreaks lowered), the crown (the rockfall by the loan / a ROCK POKeMON), ORLA beaten: **`e12.done` by play**.
+  LQ16: the gift moment through the seam on the + save - FIXTURE (logged): HoOh73.eligible forced true for one CONTINUE-path
+  tick (this save has not purified all 48 disc Shadows) - result: `held 0 -> 1`, `lq16.moment` set, party unchanged, no
+  HO-OH, flag 2813 clear; the crown's reveal scene, CINDER: Shadow HO-OH **SNAGGED** (sh41) on the second try (then a
+  whiteout), CINDER's team without it (`cinder2`) beaten on the fourth -> the flight scene, **`lq16.done` by play**. FIXTURES
+  (logged): heals before each CINDER try, ULTRA BALLS topped up to 20, AID warps back to the crown after the whiteouts; his
+  support lowered 3 levels (67-68) after the first runs; the last runs pinned the kit's cache to 74 (CACHEPIN, scratch only)
+  while STORY published shared_cache75.
+* **Props seated** (LEGENDS' find: crates up to 7 u over the dug relief in the E2 cells and the E3 dig): umbral/PgEdge3 turns
+  on `ground.seatProps` (legends/LegendGround) in those ten rooms; the dig's scaffold keeps its explicit y (a meant height).
+  Low side shots after: kit shots/pg3_look_*_r4_low.png (before: postgame3's pg3_look_*_low.png).
+* **Not done**: the Fossil Reviver; E12's later tiers. *(Round 5: both settled - 19.48.)*
+
+### 19.48 POSTGAME round 5 (2026-12-19): the summit as a mountain top, the density lines, the cup whiteout, the FOSSIL REVIVER, E15 FORESHADOW
+* **The summit** (critique: "the crown is a bare flat stone strip between dark rock walls", "the trail is a pit ... grey void
+  at the room's top edge"): umbral/E12Summit (new) - P1Backdrop's `build` answers kind "summit" (installed once from
+  umbral/E12Link; P1Backdrop not edited): the FLANK (3 terrace tiers per 40 u segment of every edge, tops under the floor's
+  edge and following ground.levels, scree, krummholz), the VALLEY slab, 16 jagged peaks + shoulders (cones, snow over
+  300 u), and the room's dressing (pennant lines, cairns, the SUMMIT SHRINE). The rooms: rock `tall` 30 / 9 / 12 (was
+  76 / 84 / 90), boxes tightened (trail z1 320, ridge x +-100 z1 330, crown x +-170 z1 300), the ridge's windbreak nooks /
+  levers / winches moved in with it (levers at x 76 / -72), the crown up to the shrine with outcrops (shape.pillars), the
+  shelf below it a ledge path 64-88 u. Frames: kit shots/pg3_look_e12_*_r5d_* / crown *_r5e_* (before: postgame4's *_r4_*);
+  the E15 storm scene shots/pg5_e15_scope_*.
+* **Density** (POLISH r11's REF11 lines, zoom phase; kit out/ref11_pg5m.tsv + gen/density.py): walk share now rim .273 / .246,
+  flats .242 / .219 (was .403 / .369 - the flats' grid `region` stopped at z 280, leaving open floor past the notch; now to
+  the box), trail .261 / .238, ridge .242, crown top .294 / spawn .293; **the crown's shelf .391 stays over the line** - at
+  52-60 u wide it measured .298 and read as the "strip between walls" again, so it was kept a 64-88 u ledge (the line
+  wants it under .29: more outcrops on it, or a narrower ledge, is the open choice); near <= 30 except the crown top 12;
+  landmarks >= 2. Flat share: e12 .12-.18 (the summit's open sky sits in the portrait's top), rim .20 / .23 (the rim's rock
+  lightened - shape.rockTint - and lowered 70 -> 46), flats .32 / .39 (the lava lake's smooth glow). Boulders: kit
+  lua5/scatter.lua (never within 16-28 u of a passage's centre line, nor near a door / entry / person / trigger); walked:
+  PART PG5WALK (every route's waypoints straight-line, logged).
+* **The cup whiteout**: quests/e12.lua `cup()` resets the tier's beaten masters at the bracket's start (a whiteout ends the
+  script inside p.trainer, so the old reset in the "lost" branch never ran).
+* **The FOSSIL REVIVER** (3.5 E12 as built): DR. FENWICK + the machine at REALGAM, the four fossil sites by link (E12Link),
+  OMANYTE / KABUTO / LILEEP / ANORITH. Later cup tiers: the doc defines none.
+* **E15 FORESHADOW** (3.5 E15 as built): `e15` - NESSA, the radio, the telescope, the storm, KYOGRE's lighthouse joined by
+  umbral/E15Link (not edited).
+* Files: umbral/E12Summit.lua, umbral/E15Link.lua (new); umbral/E12Link.lua (fossil sites, summit install); quests/e12.lua,
+  text/en/e12.lua, overlays/D4_out_e12.lua, rooms/e12_trail / e12_ridge / e12_crown / e4_rim / e4_flats; quests/e15.lua,
+  text/en/e15.lua; manifest (one postgame5 line), postgame/CellKit's postgame3 line (+ E15Link).
+  Test: tests/colosseum_postgame5_test.lua. Kit: scratch_claude/colosseum/postgame5 (NOTES.txt).
+
+## 23. ROOM SHAPE STANDARD (POLISH round 11, 2026-12-18; user: "we need more rooms like the pyrite caves")
+
+A + room must not read as a square box. The disc's Pyrite caves (M2_cave_*) are WINDING (the walk between the far ends
+is longer than the straight line), IRREGULAR (a compact square floor has P^2/4piA = 1.27; the caves sit far above it),
+NARROW (passages, not halls), on SEVERAL FLOOR LEVELS, with DEEP rock (ledges and shoulders before the full wall).
+Rule for new and reworked rooms:
+- caves / mines / ruins: an organic outline or winding passages, never the bare ground rectangle; rock stepped in depth;
+  at least one raised level (ledge, shelf, dais) with steps; nooks and alcoves for the dressing; pillars of rock left
+  standing in wide chambers.
+- built interiors: a non-rectangular plan (L / U / T, wings, bays), a mezzanine or catwalk where the room is tall.
+- the walk keeps the density standard (section 22): near <= 18 outdoors, <= 33 in caves, <= 10 indoors.
+
+THE BUILDER: `src/colosseum/plus/polish/PolishShape.lua` (shared; pure Lua; collision, drawing, the camera cut, the rock
+faces and the audit all come from the same records - it only emits ground.walls / ground.levels / ground.ramps):
+```lua
+local Shape = require("src.colosseum.plus.polish.PolishShape")
+-- a cave: the walkable floor as a polygon and/or passages swept along a polyline with a width (per point)
+local out = Shape.cave({
+  x0 = g.x0, z0 = g.z0, x1 = g.x1, z1 = g.z1,                  -- the ground's bounds
+  outline = { { -120, 180 }, { -150, 60 }, { -100, -40 }, ... },  -- polygon (any winding)
+  paths = { { pts = { { 0, 180 }, { -60, 80 }, { 40, -20 } }, w = { 40, 56, 48 } } },
+  chambers = { { 40, -20, 60 } }, nooks = { { -90, 30, 18 } }, pillars = { { 40, -20, 14 } },
+  keep = { { -20, 150, 20, 190 } },                             -- forced open: doorway / porch / puzzle floor
+  cell = 8, wallH = 60, seed = 3, rough = 0.3, lip = { 0.3, 0.65 },  -- rock depth rings: ledge 0.3, shoulder 0.65, full
+  levels = { { circle = { 60, -40, 30 }, h = 16 } },            -- raised floors: outline / rect / circle
+  ramps = { Shape.steps(40, -10, 60, 10, 0, 16, "x") },         -- flights (h0 at the low edge, h1 at the high one)
+})
+Shape.apply(room.ground, out)
+-- a built interior: L / U / T plans, extra wings, mezzanines with stairs, catwalks
+Shape.apply(room.ground, Shape.plan({ x0 = -150, z0 = -180, x1 = 150, z1 = 180, kind = "L", arm = 90, side = "w", wallH = 100,
+  rooms = { { 40, -180, 150, -100 } },
+  mezzanines = { { -150, -180, -60, -100, h = 24, stair = { -100, -100, -70, -60, axis = "z", up = -1 } } },
+  catwalks = { { pts = { { -60, -140 }, { 120, -140 } }, w = 14, h = 24 } } }))
+```
+POLISH's own rooms take it through polish/PolishStruct (`cave = {...}` / `plan = {...}` in a room's entry, bounds and
+wallH from the room's ground). Notes: the floor test is `Shape.inside(spec, x, z)`; keep doors, triggers, NPCs and
+puzzle floors inside the floor (or in `keep`); box collision cannot overhang - the overhang look comes from the camera
+cut's low shelf before the tall rock; a level is a wall to anyone below it (steps are the ways up), and a level more
+than 8 u high with walkable floor right north of it hides Wes (the audit's c SOUTH MED): back tall ones onto rock.
+First used on ROSKA'S DUGOUT and THE DEEP RIME (round 11). tests/colosseum_polish11_test.lua checks the builder.
+
+Measured (kit polish11 PART REF11 shape columns, the whole reach from the spawn at a 9 u step; out/ref11_sh11.tsv):
+compactness = P^2 / (4 pi A) of the reach (holes count: pillars add perimeter; a square floor = 1.27), width = twice
+the mean distance from a walk cell to the reach's edge (u).
+
+| room | area (u2) | compactness | width |
+|---|---|---|---|
+| M2_cave_1F_1 (Pyrite cave) | 290 000 | 6.3 | 103 |
+| M2_cave_1F_2 | 110 000 | 15.0 | 40 |
+| M2_cave_2F_1 | 344 000 | 19.1 | 88 |
+| M2_cave_2F_2 | 309 000 | 11.0 | 87 |
+| M2_cave_3F_1 | 161 000 | 13.7 | 59 |
+| M2_cave_3F_2 | 245 000 | 18.4 | 70 |
+| M3_cave_1F_1 (Relic cave) | 65 000 | 10.1 | 44 |
+| + box caves before (cinder_cave1/2/3, hm_cave, i3_adit, ice_cave2) | 88 000-118 000 | 2.7-7.4 | 48-86 |
+
+Standard for a cave: compactness >= 10 (aim 14, the Pyrite median), passages 40-100 u wide, the floor never one
+rectangle. The Pyrite caves' further floors are separate rooms / ladders: inside one reach they are one level, so
+the raised levels of a + cave (ledges, shelves, daises) are on top of this. (The kit's "wind" column - grid BFS over
+straight distance - is not usable: a diagonal alone gives 1.41.)
+
+### 23.1 Sculpted rock and the camera guard (POLISH round 12, 2026-12-19)
+
+**The rock is drawn sculpted** (`src/colosseum/plus/polish/PolishSculpt.lua`, pure Lua): GROUDON r1's shots showed the
+builder's walls as STEPPED BLOCKS (greedy rectangles drawn as boxes). The builder's cave walls are now tagged `rock12`
+(older baked rooms: the `shape11` walls of any non-hall room) and drawn as ONE continuous surface: a signed distance field
+of the floor / rock edge over a 4 u grid (blurred: rounded corners), a height field over it (the face leans from the
+floor edge to the full height over `lean` u; the builder's ledge / shoulder rings kept as smooth terraces), an OVERHANG
+LIP (the top of each face pushed out toward the floor), value noise on the tops, strata bands / light and dark masses /
+a darkened foot in the vertex colour, smooth normals, the room's rock picture by reference. **The collision stays the
+boxes** (ground.walls is never touched) and the audit still sees them (`PolishEdge.drawWalls(def)`); the drawing asks
+`PolishEdge.drawWalls(def, true)`, which leaves the sculpted boxes out (HmGround, HmDress, PolishTerrain).
+**The camera cut is kept as a continuous rule**: rock with walkable floor north of it rises from
+`camCut.h` at 0.8 of the line of sight's slope (`0.8 x tan(camCut.pitch or 0.85)` per u, noise on top, never above the
+line of sight itself); rock within 64 u of the room's south edge (where the camera stands) stays low as a whole.
+(POLISH round 13: this rule smeared its caps along whole rows and is replaced by the FRAME rule - 23.4.)
+Every room built with the builder benefits with no change to its file (14 rooms at round 12: the dugout, the deep rime,
+LEGENDS' i1 / i3 / i5 / i6 / i7 / lq01 / lq02 rooms, DEOXYS' lq14_lab3 / lq14_moon). Knobs on the ground record:
+`sculpt = false` (keep the boxes) or `sculpt = { cell = 4, lean = 10, lip = 3, blur = 2, noise = 0.12, cut = true }`.
+A wall record with `rock12 = true` is sculpted wherever it comes from (POLISH's porch outcrops in the ice caves).
+Queries: `Sculpt.heightAt(def, x, z)` (the drawn rock height), `Sculpt.field(def)`, `Sculpt.tris(def)`.
+
+**The camera-in-geometry guard** (`src/colosseum/plus/polish/PolishCamGuard.lua`, pure Lua, for any agent): a + room's
+field camera had no wall test (Field.occ is the disc room's mesh, cleared on entry), so a zoomed-out or turned camera
+could sit inside rock or behind a tall wall. The guard samples the line target -> eye against the room's own geometry
+(wall boxes at their DRAWN heights incl. the camera cut, the perimeter carried outward, the cut south wall's pieces,
+levels, the sculpted rock surface) and pulls the eye in before the first solid sample (a hit counts only after a clear
+sample: Wes in a doorway / against a wall is not "inside").
+```lua
+local Guard = require("src.colosseum.plus.polish.PolishCamGuard")
+Guard.solidAt(def, x, y, z, pad)                       -- inside the room's geometry?
+Guard.firstHit(def, tx, ty, tz, ex, ey, ez, opts)      -- t (0..1) of the first solid sample, or nil
+Guard.eye(def, tx, ty, tz, ex, ey, ez, opts)           -- ex, ey, ez pulled in (opts.margin = 3, opts.min = 10), t
+Guard.field(f, c, want)                                -- Field.lua's follow distance (wired: one "-- polish12" line)
+Guard.scene(f, pos, fx, fy, fz)                        -- a scene camera inside rock moved out along its view (wired in
+                                                       -- field/FieldCutscene C:camera)
+```
+`def` is the room's `ground` record (hm/HmGround.state.def for the room on screen). `ground.camGuard = false` opts a room
+out. Scene cameras of other modules (PrologueScene, road cameras) can call `Guard.eye` with their target and eye.
+GROUDON r2 built the same idea for the lava rooms (plus/lava/LavaRock: an 8SSEDT heightfield over a classify(x, z) grid,
+its boxes kept in ground.blocks; plus/lava/LavaCam wrapping the lava rooms' camera). The two do not overlap: PolishSculpt
+reads only ground.walls (the lava rooms keep their rock in ground.blocks, so PolishSculpt leaves them to LavaRock) and the
+guard sees walls / levels / the sculpted surface (in a lava room LavaCam decides first). A later round can fold LavaRock's
+profile (strata shelf, lava foot) into PolishSculpt as options and have both share one field builder.
+
+### 23.2 Natural water outlines (POLISH round 12, 2026-12-19; user: "not every water or dive section should be circular")
+
+`src/colosseum/plus/polish/PolishWater.lua` (shared, pure Lua): a SURF pool / DIVE patch (hm/HmObstacles `water` /
+`deep`) with a `shape` record gets an IRREGULAR outline inside its radius r (r stays the outer bound): lobed shores
+(three harmonics), an optional cove / rocky point at a bearing, circles that must stay inside (`contain`: a dive patch
+in its pool), or an explicit local `outline` polygon; `soft` blurs the shore. Everything follows it: the drawn water
+(hm/HmModels: a fan over the outline with a wet rim band, the disc-room water skin on top), the relief's shore, wet
+sand and foam (polish/PolishRelief `shoreR`), and - through KYOGRE r2's outline path in hm/HmSurf (`poly`: inShape /
+distTo / polyRects) - SURF's water test, the on-foot block, the bump and the entry point (PolishWater writes the
+outline into the obstacle's `poly`). Built pieces stay round (no `shape`, `round = true`, or `model = false`).
+```lua
+{ id = "pond", kind = "water", x = -120, z = 0, r = 30, shape = { seed = 4, amp = 0.3, cove = { 60, 0.22, 34 } } }
+local W = require("src.colosseum.plus.polish.PolishWater")
+W.shaped(def); W.radiusAt(def, ang); W.inside(def, x, z); W.ring(def, n, cx, cz)   -- the outline (world with cx / cz)
+W.fan(def, emit); W.shore(def, w, emit)  -- triangles / shore band (local) for a custom water mesh
+```
+POLISH's rooms take their shapes from `PolishWater.ROOMS` at content load (no room file edited): the Day-Care hill pond,
+the HM lab's pool and dive patch, the oasis pool (its two dive patches kept inside) and dive patches, the sea cave's tide
+pools, the road caves' seeps (r2 / r4 / r5). Phenac's basins and fountain stay round. Not done here: the open-sea
+dive spots of road segment sea_s1 (KYOGRE r2 is editing that file and draws the dive marks - ocean/DiveMarks - as rings).
+
+### 23.3 Borrowed sanctuary trees keep their leaves (POLISH round 12, 2026-12-19; user bug)
+
+"Trees placed from the Agate purification sanctuary in other maps don't have their leaves." ROOT: a sanctuary pine's
+leaves are separate foliage islands (M3_shrine_1F material 9: 5-triangle leaf sprays hanging off the boughs, outside
+the trunk's box); the catalog cut (`relic_forest.tree_*`: trunk + bough materials 11-13 in the trunk's box) never took
+them - the "leaves" were never part of the borrowed model. FIX: `assets/Pieces.select` takes `also = { { box, mats,
+pick? } }` (extra selections cut into the same model at their own positions; road/RoadLoad9's fast island select
+honours it too) and the eight pine records carry their leaf sprays (`also = { { box = <the sprays round its boughs>,
+mats = { 9 } } }`). Also: `Pieces.cutModel` now attaches models/TexAlpha like CmdlMesh.load does for the home room
+(an opaque base map with ALPHAMAP NONE is drawn without the 0.3 alpha cut). Every room that places them benefits (the
+Day-Care, Cinderstep, Hollowmere, gym 6, the relic circle, the forest road stretches). tests/colosseum_polish12_test.
+
+### 23.4 The sculpted rock's FRAME rule, the shaped pools' water, the Deoxys pass (POLISH round 13, 2026-12-19)
+
+**PolishSculpt.extend** looped with ipairs over { polish.rock, dress.wall, dress.trim, dress.floor }, which stops at a
+nil polish.rock: such rooms (desert_dugout, ice_cave1 / 2, lq14_lab3, lq14_moon) drew no dressed sculpted rock (LEGENDS
+r13's find; fixed with a numeric loop).
+
+**The rock-height regression of round 12** ("the canyons lost their walls": i5_ridge, lq01_trail, i1_trail, lq14_moon).
+ROOT CAUSE: 23.1's camera cut took a neighbour minimum of the caps but wrote it back IN PLACE while walking each row,
+so a single low cap ran east along the whole row - long flat streaks across every rock mass that had any floor north of
+it anywhere in that row. Fixed (the minimum reads a copy of the row; both rules). The cut itself is now **THE FRAME RULE**
+(`polish/PolishSculpt`, default; `ground.sculpt.los = false` = 23.1's rule): a true line-of-sight test per rock vertex.
+For every WALK cell (floor that no wall / block box covers, in a connected walk of at least 400 u2 - the builder's
+one- and two-cell pockets in the rock are no walk) the default field camera (pitch 0.85, dist 80,
+45 deg vertical fov, looking north at Wes) is placed; rock d u south of that cell, within `lat` (12) u of its column, is
+in the frame only above the frame's BOTTOM RAY (eye -> the floor ~29 u south of Wes). Below that ray the rock is off
+screen and keeps its full height; inside the frame it stands no higher than max(camCut.h, the bottom ray + `over`)
+(over = 10 u: the polish8 audit's screen-fill band stays under ~17 % of the screen, Wes's head is never behind it).
+Rock no walk cell sees between the camera and Wes - the back walls, the side walls, rock past the frame - is never
+lowered. **`steep`** (default with the frame rule): PolishShape.cave tags its walls `ring13` (the ring's own height) and
+`full13` (the full rock height); the sculpt draws the builder's ledge / shoulder rings (a camera-side depth cue) at the full
+height wherever the room has not lowered them after the builder (`w[5] >= ring13`: LEGENDS' frontCap / `low` strips are
+kept), so back and side walls stand as walls and only the frame rule lowers the camera side. `sculpt.steep = false` keeps
+the rings. Knobs: `sculpt = { over = 10, lat = 12, pitch = 0.85, dist = 80, minWalk = cells }`; `rise` is used only by the
+old rule (LEGENDS' per-room `rise` values are harmless and have no effect now). The audit's occluder strips
+(`PolishSculpt.occluders`) are now 2 cells across (the frame rule's bands are narrow). Mean drawn rock height, round 12 (as shipped, with the smear) ->
+round 13 (frame rule + `steep`, lat 12, zoom cap 66 u): i5_ridge 16.8 -> 22.3, i1_trail 19.5 -> 25.4, lq01_trail 15.7 ->
+21.9, i3_haulage 14.4 -> 21.6, i6_yard 17.7 -> 28.6, lq02_mesa 18.6 -> 31.6, e3_dig 28.4 -> 43.6, lq14_lab3 31.6 -> 39.8,
+lq14_moon 32.6 -> 46.3, desert_dugout 19.1 -> 25.2, ice_cave2 20.6 -> 21.6. A second cap keeps rock within `zoomD` (140)
+u south of a walk under `zoomH` (66) u for the zoomed-out phone camera.
+
+**The shaped pools read darker / more patterned than the old discs** (23.2). ROOT CAUSE: water/DiscWater wraps
+hm/HmModels.skinnedWater to draw the disc's own animated water (two layers of Phenac's ripple texture, ADDITIVE) - its
+`discVerts(r, ...)` did `math.sin(a) * r` on the shaped pool's `{ r, signature }` record, threw inside the wrapper's
+pcall, and the pool fell back to round 8's still skin (an opaque palette disc under a plainly blended texture at a 22 u
+tile: darker, the ripple's cells read as a pattern). `discVerts` now builds the fan over the shaped outline
+(PolishWater.fan; the same uv = world / tile), so a shaped pool gets the disc's water exactly as a round one.
+
+**The lounge's void** (p1_lounge, audit e VOID HIGH: 62 % of the zoomed-out frame was the clear colour): its backdrop
+is the stairwell (`well`), which left no ground round the building. prologue/P1Backdrop takes `around` (a second
+backdrop drawn with the first; `"auto"` = the disc collision's floor box, f.coll.floorMin / floorMax; its slab sits under
+the well's shaft): `backdrop = { kind = "well", ..., around = "auto" }` - the dark earth and ring round the hideout.
+
+**The Deoxys pass** (`polish/PolishDeoxys13.lua`, applied through polish/PolishPatch's new `tweak = function(rec)` key -
+look only: never doors, triggers, obstacles, people, zones, the air / leap logic or the walls' collision):
+* MARE ORRIS (lq14_moon): cool GREY regolith (the borrowed ash tinted out of its brown, 72 u tiles: fewer seams; the crater
+  walls' sculpted rock tinted to match), six new CRATERS on the open floor (relief bowls with raised rims, kept off the
+  pads, paths, caches, boulders, the rille and the plateau) and the old craters deeper with higher rims, the blocky
+  rubble thinned to 40 %, no parapet / cliff band at the camera edge (edge h 0, drop 3, a 1400 u apron), EARTH lower over
+  the far highlands (seen when the camera tilts up). **The terrain runs to the horizon**: plus/space/SpaceMoon
+  `horizonVerts` (one "-- polish13" line in its build) rings the room with original regolith terrain out to 3200 u - the
+  crater's own rim past the walls (under their tops), its outer flank, a field of smaller craters, far highlands -
+  shaded by the low sun; no slab edge with stars under it. `space.moon.horizon = false | { R, rimH, south, seed, craters }`.
+  The lander was rebuilt by MODELS+ r1 (modelsplus/MpSpace) - not duplicated here.
+* The STATION rooms (lobby, fuel, control, cockpit, dock, drift, spine, lander bay, lab0-2): `PolishDeoxys13.dress(rec,
+  opt)` - along the longest tall wall faces that look into the room from the north, west or east (never the camera
+  side): two conduit runs with collars and a drop to the floor (space.cables), lit panels / green screens at eye height,
+  cool wall lamps with their floor pools, floor vents a step in from the wall - all drawn, no collision, nothing at a
+  door / trigger / person / obstacle (LegendShape.autoKeep rectangles).
+* lq14_lab3 (the crater cavern) and the moon's crater walls take the frame rule above (their c SOUTH HIGH rows were the
+  round-12 cut's smear).
+tests/colosseum_polish13_test.lua.
+
+### 23.5 Rock that reads as cliffs from above, the moon's light (POLISH round 14, 2026-12-19)
+
+The user (after round 13's pairs13_sculpt_1): the sculpted rock still read as FLAT DARK CUT-OUT SHAPES from the top-down
+camera (mostly the tops are seen; i5_ridge, i1_trail, lq01_trail, lq02_mesa, i6_yard). GROUDON's plus/lava/LavaRock reads
+better from this camera (a wide concave run, a dark crevice at the foot, a strata shelf, darker crests); its profile and
+shading are generalised into `polish/PolishSculpt` (every PolishShape room benefits; the collision is still the boxes):
+* **The face** leans over `lean` 14 u (was 10; a low rock keeps a short run, min(lean, 2 + 0.3 h)) in a STEPPED profile
+  (`M.profile`: LavaRock's concave rise mixed with `steps` = 3 treads and risers whose line wanders) - ledges the camera
+  sees - and the crest is broken by ridged `crag` noise (notches and knobs).
+* **A baked light model** (`M.shade`, per vertex; the room's lights still light the normals on top): the disc towns' sun
+  (PolishRelief.SUN, from the back left; `sculpt.sun` overrides), tops brighter than faces, a LIT RIM along every convex
+  top edge (brighter on the sun's side), dark creases, an ambient-occlusion foot, strata bands on the faces, warm / cool
+  colour masses. The rock's tint gets 1.18 headroom (`M.BRIGHT`) for the rims.
+* **Cover settled on tops and ledges per biome**: a translucent overlay in the GROUND's picture (the room's floor -
+  grass, sand, regolith; snow / frost in Mt. Battle's pale dust: a dark rock picture times white stays dark), patchy,
+  never on a vertical face, the rim left bare, none on the camera-side shelves the frame rule lowered (a sheet there read
+  as floor floating over the rock). `M.COVER[room id]` (grass i5_*, sand i1_* / i6_yard / lq02_mesa / dugout, snow
+  lq01_trail, frost ice_cave1 / 2 / lq01_chamber, regolith lq14_moon, dust elsewhere); `sculpt.cover = name | { r, g, b }
+  | false`, `sculpt.coverTex = <surface record>`. PolishPatch.apply puts the room id on its ground (`PolishSculpt.tag`).
+* **A foot shadow on the floor** (translucent black, vertex alpha): ambient occlusion within 13 u of the rock + the
+  rock's CAST shadow away from the sun (a march toward the sun over the drawn heights, 44 u reach). In relief rooms it is
+  lifted 0.5 u (PolishRelief lays it on the relief; the floor's coarser triangles bowed through it on the trail grooves).
+  `sculpt.shadow = false`, `aoW / aoA / castA`.
+* **Boulders and rubble at the feet** (`M.boulders`): faceted rocks 2.4-5.8 u, centred inside the rock's collision, poking
+  out of the face by at most 0.65 r; `sculpt.boulders = false`.
+Budget: rock + boulders +10..40 % triangles (worst room ~16k), the shadow 2-7k and the cover 0.03-8.5k translucent
+triangles per room (out/nums14.txt in the kit).
+
+**The moon** (MARE ORRIS; DEOXYS idle - through polish/PolishDeoxys13): its relief is lit by the moon's own LOW SUN
+(space.moon.sun at SpaceMoon's 0.36 rise; PolishRelief `relief.sun`, `relight` 2.8, slopes 0.42..1.5) - sun-facing rims
+bright, far walls dark - and the relief CASTS ITS OWN SHADOWS (PolishRelief `relief.cast = { k, reach, soft, rise }`: a
+cast grid over the relief grid, crater bowls half in shade; ~5 % of the floor). The relief tint is cooler (red 0.64: the
+lit slopes showed the borrowed ash's brown). The crater walls' sculpted rock takes the same sun. **The pale band at the
+zoomed frame's foot**: SpaceMoon's horizon terrain was a flat 0.5 grey under the room's south edge, the edge kept a cinder
+coping and rim - now `SpaceMoon.HZ_GREY` 0.36 (cool), no coping, the edge's face / rim in the regolith, a darker apron.
+
+**The audit's last HIGHs**: lq14_moon (the strip west of -128,140 rising into the default frame's foot; the audit's 6 u
+occluder strip takes the strip's far height at its near edge) - `sculpt.over` 2 -> -8 (PolishDeoxys13); e3_dig x3
+(POSTGAME idle; -102,8) - `sculpt.over` -4 through a PolishPatch `tweak`. Look knobs only: the collision is unchanged.
+
+## 24. LQ14 The Fallen Star - redesigned (DEOXYS round 1, 2026-12-18)
+
+User request (2026-12-18, verbatim): *"Deoxys should have a moon map where he is encountered with a trip there by rocket at a
+space station taken over by the enemies and then you take it back and take a rocket trip to space with a tough dungeon, and a
+moon lab you find on a lunar surface with multiple rooms going deeper under the lunar surface where you finally get to the
+boss and he has the shadow deoxys"*. Kit `scratch_claude/colosseum/deoxys1` (D: path map). Code `src/colosseum/plus/space/*`
+(new: SpaceLook); data `quests/lq14k.lua` (key quest), `quests/lq14.lua`, `text/en/lq14k|lq14|lq14_items.lua`,
+`trainers/lq14k|lq14.lua`, `rooms/lq14_*.lua`, roster rows sh81-sh88. Hooks: four `-- deoxys1` lines in hm/HmGround (tick,
+drawBack, draw3d, drawScreen), one manifest line, one LegendEntries line.
+
+### 24.1 Story and place
+
+* **Lore**: the fragment that fell in Starfall Basin (E8) carried DEOXYS; it did not stay down. MARRICK (SABLE's former
+  commander - the Cipher remnant's signals men, the Collector's people) tracked it with the old relay network and found it
+  where it went: the MOON, beside the long-abandoned SELENE DEEP LAB of the Orre sky survey. To follow it his crew TOOK OVER
+  the only launch site in Orre and fuelled its rocket with concentrate from the Umbral Works (E17's darkness, shipped in
+  drums - the same film and banks Wes broke there). They hold DEOXYS in the lab's deepest level and are dosing it: the
+  remnant engineers' SEALED heart (7.7).
+* **Where (the choice)**: the launch site is the **STARFALL RANGE** on the flats ACROSS R3 FROM WATCHTOWER MESA (a new
+  turn-off at road units x -340, z 12000, the rider's right, 880 u past I6's relay-station road and 560 u past the mesa trail).
+  Why there and not in Starfall Basin: R3 is built and driven today (the basin's road R13 is only planned); the range's
+  tracking rides on the I6 relay network and SABLE is the commander's old officer (SQ36's informant can point at it later);
+  R13 "The Star Trail" leaves the mesa for the basin, so the range sits at the start of the plan's star road. Starfall Basin
+  keeps the crater (R13's landmark, the fall's site, LQ14's optional epilogue).
+* **Gate**: the credits + LQ13 (E8 Star Watch: JIRACHI snagged). LQ13 is built (LEGENDS r14, 19.37): its play sets `lq13.snagged` /
+  `lq13.done` (round 1's play had set `lq13.snagged` as a logged fixture; LEGENDS r14 reached ODA's offer by play). Then NOEMI ODA (new; the range's flight director) is
+  at her own barrier on R3.
+* **Key (section 8 keys pattern)**: the station takeover IS the key quest - **lq14k "Retake the Range"** (MAIN) gives the
+  **LAUNCH KEY** (row 0x7E3E = 0x7E30 + 14, `lq14k.key`); LQ14 itself (`lq14`, MAIN, chapter LQ14) is locked behind it at
+  the GANTRY LIFT (`locks` = the yard's `lq14_gantry` trigger; `keep` = `lq14.launched` / `lq14.done`).
+
+### 24.2 The whole quest (rooms; built = round 1)
+
+| # | Part | Room (id) | What is there | Status |
+|---|---|---|---|---|
+| 0 | R3 turn-off | `plus:road_r3` (roadMark + newDoor) | the barrier (gate opens once ODA asks), posts, lamps, a neon arrow, the truck, a tracking dish; NOEMI ODA | **built + played** |
+| 1 | RANGE YARD | `plus:lq14_yard` (canyon) | the SKYLARK II on its pad in a red lattice GANTRY, propellant cylinders, floodlights, the OPERATIONS BUILDING (Under kit), mesa cliff segments; CREWMAN TALLIS (Shadow CLEFABLE sh81) | **built + played** |
+| 2 | SECURITY LOBBY | `plus:lq14_lobby` | L plan (the security offices fill the NE), a raised WAITING MEZZANINE with its ramp, sign-in desk, lockers, FIRST-AID; CREW BRISA (Shadow ELECTRODE sh82) / OTTO (Shadow CHIMECHO sh83); **P1 the UMBRAL FILM** (LIGHT) | **built + played** |
+| 3 | PROPELLANT HALL | `plus:lq14_fuel` | the raised TANK DECK (three propellant tanks, fuel / LOX bands) with its stair, the pump bay, the crew's split INJECTOR TANK + feed tank, three PODS with the range staff's POKeMON (PLUSLE / MINUN / CLEFAIRY - captives, freed by the takeover); FUEL TECH RASK (Shadow TORKOAL sh84); **P3 the RADIANT PURGE**, **P2 THE FEED LINES** | **built + played** |
+| 4 | MISSION CONTROL | `plus:lq14_control` | SPLIT LEVELS stepping down to the wall-sized TRACKING SCREEN (two console tiers, the pit, aisle ramps), the director's glass booth, the records wall; LT. ODILE HARKE (a double: Shadow LUNATONE sh85 + Shadow GRUMPIG sh86 + STARMIE / CLAYDOL); **THE TAKEOVER** (LIGHT) at the flight console; ODA: the LAUNCH KEY + a rest | **built + played** |
+| 5 | THE LAUNCH | `plus:lq14_cockpit` + the yard | one script: the gantry lift -> the cabin (radio check) -> T-10 countdown HUD, the rumble -> LIFTOFF seen from the yard (fire, smoke billows from the trench, the climb) -> the cabin: ASCENT (the window darkens, stars), ORBIT (Earth's limb), DOCKING (the platform's lit modules grow) | **built + played** |
+| 6 | DOCKING RING | `plus:lq14_dock` | a RING round the central HUB (its lounge window faces the airlock), the raised maintenance walk; the AIRLOCK (cycle it), the HULL BREACH (stars through torn plating, air streaming into it): O2 drains over the ring - out of air = back at the airlock, full tank, no damage; **STEEL plate** seals it (TYPE PUZZLE `metal_plate`, the loan POKeMON otherwise); VOID HAND PIKE (Shadow SKARMORY sh87) | **built + played** |
+| 7 | DRIFT BAY | `plus:lq14_drift` | ZERO-G: one 11 x 12 grid of 28 u cells; push off and float straight until a strapped CARGO CRATE stops you (hm/HmGym11's slide, its ice not drawn: floating debris instead); on only at the middle, off only at the north racks' east gap; 11 pushes (solved and checked for dead ends from the room data in the test); thin air: O2 drains over the bay (45 s) unless an **ELECTRIC** POKeMON restarts the AIR PLANT (optional, loan); VOID HAND ISOLDE (Shadow ALTARIA sh88); the SPINE hatch (welded: round 2) | **built + played** |
+| 8 | THE SPINE | `plus:lq14_spine` | a long corridor of rotating gravity sections (timed crossings: a section spins you back unless you cross on its beat), two breaches (one ICE-type freeze, one STEEL plate), the platform's REACTOR (darkness bank: RADIANT purge powers the lander bay) | round 2 |
+| 9 | LANDER BAY | `plus:lq14_lander` | MARRICK's second-in-command (a double), the crew's lander gone - the platform's old survey LANDER; the descent cutscene (SpaceLook windows: stage 4 = the moon growing, regolith dust on touchdown) | round 2 |
+| 10 | MARE ORRIS | `plus:lq14_moon` (canyon, ORGANIC plan via PolishShape.cave: crater rims as raised levels with ramp-steps, a winding regolith valley, boulder fields) | the lunar surface: low gravity (longer, slower jumps across small rilles: hm drift slides on "dust slicks"), Earth in the black sky (SpaceLook sky), long hard shadows (light inf low, near-black shade), footprint decals, the crew's buggy tracks to the dome; the SELENE DEEP LAB's surface DOME found in a crater's lee | round 2 |
+| 11 | SELENE DEEP LAB - DOME | `plus:lq14_lab0` | airlock dome, the lift shaft down; the crew's sentries; O2 outside the dome (the surface walk is timed between the buggy's oxygen caches) | round 2 |
+| 12 | LAB B1 - LABS | `plus:lq14_lab1` | survey labs (U plan, a mezzanine), the survey's records (the fall seen from the moon), a LIGHT seal | round 2 |
+| 13 | LAB B2 - CORE SHAFT | `plus:lq14_lab2` | catwalks over the open shaft down (drops), the crew's dosing machinery (UmbralLook tanks / tubes into a sealed cradle), a RADIANT purge + the ritual lock as a door (LightRules.ritualOk) | round 2 |
+| 14 | LAB B3 - MARRICK'S CHAMBER | `plus:lq14_lab3` | the cradle in a crater of the moon's own rock; **MARRICK**: Shadow DEOXYS Lv 70 (sh39) + Solrock / Metang / Absol / Tyranitar; a PHASE RULE per form: at 75 / 50 / 25 % DEOXYS changes FORM (Normal -> Attack -> Defense -> Speed; an UmbralPhase-style module that swaps its stats / moves by the form row, the battle line "DEOXYS's form shifted!"); a loss restarts it; the snag | round 2 |
+| 15 | HOME | lander -> platform -> SKYLARK's return (re-entry: the window's stage runs backwards, a parachute splash at the range) -> ODA | rewards: the LAUNCH KEY kept, a COMET SHARD / STAR PIECE set, a moon-rock trophy; DEOXYS's SEALED heart is opened by the Light ritual (7.7) and LightDepths (LIGHT r4) sets `light.sealed_deoxys` itself when it sees the purified DEOXYS - E9's gate | round 2 |
+
+### 24.3 Puzzles and the Light rule (the dark-lab rule: a difficult takeover that needs Light / Radiant POKeMON)
+
+* **P1 THE UMBRAL FILM** (lobby): the crew's film across the ops wing (UmbralLook `films`); a LIGHT (tier >= 1) POKeMON at
+  the frame's lens burns it; without one RUI's hint. **P3 THE RADIANT PURGE** (propellant hall): the burst INJECTOR TANK's
+  darkness bank (UmbralLook `clouds`) hides the injector wheel; only a RADIANT (tier >= 2) POKeMON's light purges it (a
+  LIGHT one's glow "skims the bank"). **P2 THE FEED LINES**: three wheels - FUEL (DUMP / MAIN), OXIDIZER (VENT / MAIN), the
+  crew's INJECTOR (SHUT / OPEN); the start (DUMP / MAIN / OPEN) is TAINTED; the feed states TAINTED / FED / LEAN / RICH /
+  DRY, one right answer of eight (MAIN / MAIN / SHUT), the board says it in chalk; the injector wheel waits for the purge;
+  once FED the wheels lock and the MISSION CONTROL door's interlock lets go. **THE TAKEOVER**: HARKE beaten, a LIGHT
+  POKeMON's glow on the console - every darkness line of the range turns gold (UmbralLook `section` = `lq14k.takeover` in the
+  three rooms), the pods open, the tracking screen comes clean (SpaceLook `screenLit`).
+* **Space**: the AIRLOCK (cycle), the HULL BREACH (TYPE PUZZLE STEEL `metal_plate`, gap), the AIR PLANT (TYPE PUZZLE
+  ELECTRIC `generator`, optional), the ZERO-G float puzzle, **O2** (SpaceLook `air`: a meter drains in unsealed zones, at 0
+  Wes is put back at the zone's airlock with a full tank, no HP lost, the line says so - pressure without a soft-lock).
+  Everything is walking up + A / YES-NO (pad, keyboard, touch); every loan POKeMON offer is the TYPE PUZZLE kit's.
+
+### 24.4 plus/space/SpaceLook (original, built in code)
+
+`space = { sky, windows, stage / stageVar, screens, screenLit, rocket, breaches, air, drift, rails, crates, consoles,
+ptanks, count, shake, hidePlayer, grade }` in a + room: a STARFIELD at infinity + EARTH (oceans, land, clouds, ice caps,
+the terminator, city lights, the blue rim) + a sun glare behind the room (own far projection); VIEWPORT windows with a
+staged sky (0 ground blue, 1 ascent, 2 orbit with Earth's limb, 3 docking: the platform grows); a TRACKING SCREEN (the arc
+to the moon, a moving dot; violet glitches until `screenLit`); THE ROCKET (two stages, roll bands, fins, the crew cabin's
+windows, escape tower) + its GANTRY + pad, the LIFTOFF (2.2 s hold-down then 46 u/s^2, fire billboards, smoke billows
+from the trench, then a column); HULL BREACHES (a starry hole, torn rim, air wisps sucked in); O2 (the meter, the reset);
+ZERO-G bays (hm ice sheets hidden, floating debris); grab RAILS; CARGO CRATES; CONSOLE DESKS with screens; PROPELLANT
+TANKS; the countdown HUD, the camera rumble, Wes hidden for the liftoff shot. Pure helpers tested (airStep, climb, eyeOf,
+starDirs). No Blender model was needed (all geometry made in code, as UmbralLook).
+
+### 24.5 Shape (the user's 2026-12-18 rule, section 23)
+
+Reworked in round 1 from boxes (before shots `deoxys1/shots/d1_look_*`, after `d1_look_*_after*`, portrait `*_p*`): the
+lobby (L plan + mezzanine), the propellant hall (raised tank deck + stair, the pump bay), mission control (two tiers + the
+pit + aisle ramps, the glass booth, the records wall), the docking ring (a ring round the hub, a maintenance walk), the
+drift bay (equipment bay + suit room breaking the rectangle; its grid stays: it is the puzzle). Round 2's moon surface and
+lab are planned on PolishShape (`Shape.cave` for MARE ORRIS's crater rims and valley, `Shape.plan` with mezzanines and
+CATWALKS OVER THE CORE SHAFT for the lab).
+
+### 24.6 Round-2 build list
+
+1. The SPINE (rotating sections, two breaches, the reactor purge), the LANDER BAY (the second-in-command, the descent).
+2. MARE ORRIS (Shape.cave crater terrain, low-gravity dust slicks, Earth, shadows, O2 caches) and the SELENE DEEP LAB's dome.
+3. Lab B1-B3 (labs, the core shaft's catwalks, the dosing cradle, the ritual-lock door), MARRICK + the DEOXYS FORM PHASES
+   (a phase module beside UmbralPhase), the snag (3.7 re-issue holder: the KO'd DEOXYS returns once with the Halo's
+   quartermaster in the revisit).
+4. The return trip, the rewards, the epilogue in Starfall Basin (R13, when ROAD builds it), the platform's own battle floor.
+5. Shadow rows for the moon's crew (append after the last row; Solrock / Metang / Absol / Tyranitar stay MARRICK's trainer
+   POKeMON).
+
+### 19.28 DEOXYS round 1 (2026-12-18): LQ14 THE FALLEN STAR redesigned - the STARFALL RANGE takeover, the launch, the HALO PLATFORM (details in 24)
+Kit `scratch_claude/colosseum/deoxys1` on D: (RELOCATED path map; cache 74; no import, no IMPORT_LOCK). New code
+`plus/space/SpaceLook`; four `-- deoxys1` lines in hm/HmGround, one manifest line, one LegendEntries line (R3's appended
+entry `lq14k:to_lq14_yard` after I6's). Data: `quests/lq14k` (key quest, LAUNCH KEY 0x7E3E) + `quests/lq14`, texts, trainers,
+seven rooms `lq14_*`, roster sh81-sh88 (appended after sh80; later rounds appended sh89-sh91 after them; ids = positions).
+Tests: `tests/colosseum_deoxys1_test.lua` (217 checks); full colosseum suite 216 / 216 green (one mid-run pass saw 39 files
+fail on another agent's half-written LQ05 door - re-run green).
+* **Played** on UMBRAL r3's post-credits save (`umbral3/out/slot_u3_all_done2`; FIXTURES logged: `lq13.snagged`, a heal of the
+  save's fainted party at the start, ULTRA BALLS to 10, the travel AID warp to R3's new entry; SPEED 6 travel, SPEED 1 shots
+  `deoxys1/shots/d1_*`): ODA on R3 -> the barrier opened -> the yard (TALLIS beaten) -> the lobby (OTTO, later BRISA; the
+  first-aid; the FILM burned by ESPEON, LIGHT) -> the propellant hall (RASK; the bank purged by UMBREON, RADIANT; the feed
+  RICH then FED) -> mission control (HARKE's double: **Shadow GRUMPIG SNAGGED**; the takeover by ESPEON; ODA's LAUNCH KEY,
+  journal) -> the gantry -> the whole flight (countdown T-10..0 HUD, the liftoff from the yard, ascent, orbit, docking) ->
+  the docking ring (the airlock cycled; O2 ran out on purpose: back at the airlock, a full tank, the party's HP unchanged;
+  SKARMORY / METAGROSS offered, the STEEL plate sealed the breach) -> the drift bay (one wrong float, the AIR PLANT by the
+  ORRE RANGERS' loan ELECTRIC POKeMON, then the 11-push route exactly as solved: N W S W N E S E N W N; ISOLDE beaten) ->
+  the welded SPINE hatch (round 1's end). PIKE (optional, the ring's west lane) was not met.
+* **Found / fixed in play**: the road room is in world coordinates (road units go through RoadFrame); the harness's walk
+  drove the flight at SPEED 6 (re-shot from the launch snapshot at SPEED 1); the wheel A approach from the wrong side of
+  the catwalk rail; a raised console's shared quad corners were lifted twice (SpaceLook.shiftY now moves each corner once,
+  tested); the liftoff left the frame too fast (26 u/s^2) and RUI stood in the yard during it (hidden with Wes).
+* **Shape rule** (user, via the coordinator): the lobby, propellant hall, mission control, docking ring and drift bay
+  reworked from boxes (L plans, a mezzanine, a tank deck, two tiers + a pit, a ring round a hub); before `d1_look_*_e1/_mid`,
+  after `d1_look_*_after_*`, portrait `d1_look_*_p_*` (600 x 1300). POLISH r8's audit (portrait, `deoxys1/app_p8`): 0 HIGH
+  after `camCut` + two lowered masses (was 7 HIGH), MEDs = wall lamps over the floor, a planter lane, the console inlay.
+* **Left for round 2** (24.6): the spine, lander bay, MARE ORRIS, the SELENE DEEP LAB's three levels, MARRICK + DEOXYS's
+  form phases, the return; LQ13 (E8) must set `lq13.snagged` (done: LEGENDS r14 sets it by play, 19.37).
+
+### 24.7 LQ14 round 2 as built (DEOXYS round 2, 2026-12-18)
+
+User (2026-12-18): *"polish the deoxys missions maps and models including the moon etc"*, plus the original LQ14 request; and
+the cutscene rule (*"ensure we're adding cutscenes to the new Colosseum+ content as well for pieces that fit well for it"*).
+Kit `scratch_claude/colosseum/deoxys2` (D: path map; cache 74; no import). New code `plus/space/SpaceMoon`, `SpaceScene`,
+`DeoxysPhase` (+ SpaceLook extended); hooks: one `-- deoxys2` line in PlusScript (the scene api), one in PlusBattle.start
+(DeoxysPhase), one manifest line; data: seven rooms `lq14_spine|lander|moon|lab0|lab1|lab2|lab3` (generated from the kit's
+gen/d2 templates through **polish/PolishShape**, walls / levels / ramps written as literals), quests/lq14 (round-2 scripts),
+trainers/lq14 (VALE, CORVEN, ROSK, TOVE, NELL, BRANN, MARRICK + MARRICK2), text/en/lq14, roster rows **sh92-sh98**.
+
+| # | Room | As built |
+|---|---|---|
+| 8 | THE SPINE `plus:lq14_spine` | vestibule -> narrow corridor (SPIN SECTION A: a gravity ring turns, stops aligned for 2.2 s of every 4.2 s - caught inside = thrown back, a line, no damage) -> octagonal REACTOR BAY with a raised control gallery + stair (the reactor in the crew's darkness: RADIANT purge, a scene; it powers the lander bay door) -> dog-leg north corridor: BREACH 1 (TYPE PUZZLE ICE `ice_walk`), SPIN B, BREACH 2 (STEEL `metal_plate`), O2 next to each open breach; VOID HAND VALE (Shadow GLALIE sh92) |
+| 9 | LANDER BAY `plus:lq14_lander` | hexagonal hangar, raised west service deck, the SURVEY LANDER on its pad (original model: gold-foil descent stage, legs, ascent cabin, ladder), a window on the moon; the bay's first-aid locker; ADJUTANT CORVEN (double: Shadow CLAYDOL sh93 + WALREIN sh94); THE DESCENT (the cabin's window: stage 4 the moon grows, 5 the surface rises, dust) |
+| 10 | MARE ORRIS `plus:lq14_moon` | an organic crater valley (PolishShape.cave: stepped rock, jagged edge, pillars, a raised plateau with steps) + relief (crater bowls with rims, pocks, the sunken RILLE); grey regolith (Mt. Battle's ash by reference, cooled), black sky with EARTH + 1800 stars, a low hard sun; faceted BOULDERS with long shadows (collision), rubble on the rims, the crew's BUGGY + tyre tracks, survey beacons (blinking), four O2 CACHES (suit O2 75 s, refilled in reach, out of air = back at the lander), the lander's first aid; LOW GRAVITY (Wes's drawn body floats a slow arc each step, footprints stay, dust puffs hang and settle); THE RILLE LEAP (a slow high arc - the only way across); VOID HAND ROSK (Shadow FLYGON sh95); the DOME in the far rim's lee |
+| 11 | DOME `plus:lq14_lab0` | a round hall, its north bay + raised dais round the lift; consoles, windows on the surface; VOID HAND TOVE (Shadow CRADILY sh96) |
+| 12 | B1 `plus:lq14_lab1` | U plan round the specimen block (its face the survey's tracking screen), the records mezzanine + stair, the MED BAY (rest), the crew's film (LIGHT) before the lift; SURVEYOR NELL (Shadow ARMALDO sh97) |
+| 13 | B2 `plus:lq14_lab2` | octagonal gallery round THE CORE SHAFT (SpaceLook `shaft`: ribbed walls falling ~360 u to a glowing core through a stencil of the mouth; violet -> gold), N-S + E-W CATWALKS with railings, the collapsed east / west runs (the catwalk is the way), the dosing deck (raised, tanks / tubes), the darkness bank (RADIANT purge), THE RITUAL LOCK (two Light POKeMON together, one RADIANT - `p.light()`); TECH BRANN (Shadow LANTURN sh98) |
+| 14 | B3 `plus:lq14_lab3` | a ragged crater cavern of moon rock (PolishShape.cave; winding entry, side galleries, pillars, two terraces with steps); THE CRADLE (UmbralLook pod, the disc's DEOXYS model by reference) fed by tubes; MARRICK: phase 1 his team (Solrock / Metang / Absol / Tyranitar), phase 2 straight after SHADOW DEOXYS (sh39) alone with its FORM PHASES; a loss = both phases again; a knocked-out DEOXYS falls back into the cradle (phase 2 again - a legend is never lost); snagged -> the chamber turns gold, MARRICK escapes |
+| 15 | HOME | the lander's ladder: the climb out (the lander's ascent), the cabin (stage back down through the HALO, re-entry glowing), the CAPSULE under its parachute over the range, ODA: STAR PIECE x3, MOON STONE, RARE CANDY x2, the MOON ROCK keepsake, **LQ14 DONE**; DEOXYS's heart stays SEALED for the Light ritual (LightDepths sets `light.sealed_deoxys`) |
+
+**DEOXYS's forms.** The disc carries one DEOXYS model (Normal) - no form models. `plus/space/DeoxysPhase`: a trainer row's
+`deoxysForms` swaps DEOXYS's base stats to the form's Gen 3 row at 75 / 50 / 25 % HP (NORMAL -> ATTACK -> DEFENSE -> SPEED;
+HP / max HP / stat stages kept), plays the model's attack motion and the form line ("SHADOW DEOXYS ... ATTACK FORME!").
+
+**Cutscenes (`plus/space/SpaceScene`, the user's rule).** `p.sceneCam / scenePath / sceneEnd / sceneBars / sceneTitle /
+sceneShake / alert / moonLeap`: the field's script camera (FieldCutscene `cam`), eased moves, letterbox bars, a title card,
+the disc's "!" mark (field/Spot60) + sound; input locked; the camera lets go by itself when the script ends (never stuck), on a
+room change or after 90 s. Beats with a scene: the range arrival (yard sweep + title), MARRICK's crew revealed (lobby, "!"
+marks), HARKE's "!", THE TAKEOVER (the camera lifts to the screen coming clean), the launch (round 1, kept), docking (the
+ring + title), the spine (corridor to the spinning ring + the reactor), the reactor waking, the lander bay (pan to the lander,
+CORVEN's "!"), THE LANDING seen from the regolith + the first view of EARTH, the dome found, the shaft (looking down it), the
+ritual lock, MARRICK's reveal (the cradle, SHADOW DEOXYS), his defeat and escape, the return (the climb out, re-entry, the
+capsule). None can be replayed, so no skip (the game's rule).
+
+**Polish of round 1** (coordinator's critique): the SKYLARK II remodelled (flared nozzle bells, thrust frame, panel lines +
+seams, conduit raceways, swept fins with leading edges, interstage grille, hatch, escape-tower lattice, lettering); the
+GANTRY (X-braced bays, grated floors, a zigzag stair with landings, service arms with railed walkways + umbilical bundles,
+the crew-access arm + white room, lightning mast, water tank, hold-down posts, blast deflector, blinking lamps); the FLAME
+(per bell a white core / yellow body / orange plume, Mach diamonds, the trench splash, a glow pool on the pad, heat shimmer,
+the warm frame light at ignition); the cockpit (pilots' dais + step, consoles with live screens, cable runs, steam, lockers,
+light pools); the yard (blast walls, the propellant bund, a raised pad apron + ramp, sand berms, rougher relief, fuel lines,
+LOX venting until the launch); the lobby (security consoles, cable trays, a vent, light pools); the drift bay (the grid only on
+the float lanes, cargo nets, conduits, frost vent, pools); dock / control (cables, pools, frost off the sealed plate). Fixed:
+the sky's EARTH billboard drew as stripes (shared corners remapped twice - round 1's bug).
+
+**Audit / tests.** POLISH r11's audit (def + zoom cams) on all fourteen LQ14 rooms: 0 HIGH (moon / B3 camCut pitch 0.55, the
+moon's edge apron). `tests/colosseum_deoxys2_test.lua` (190+ checks: helpers, forms, scripts, doors both ways, a level-aware
+reach of every door / trigger / NPC / entry, the shape standard: B3 compactness 9.1, MARE ORRIS 6.9 (outdoor), the halls not
+boxes).
+
+### 19.30 DEOXYS round 2 (2026-12-18/19): LQ14 THE FALLEN STAR built to the end - the spine, the lander, MARE ORRIS, the SELENE DEEP LAB, MARRICK + SHADOW DEOXYS's forms, the return; cutscenes; round 1 polished (details in 24.7)
+Kit `scratch_claude/colosseum/deoxys2` (D: path map; cache 74; no import, no IMPORT_LOCK; TEMP/TMP/APPDATA in the kit). Code:
+`plus/space/SpaceMoon`, `SpaceScene`, `DeoxysPhase` (new), SpaceLook extended; one `-- deoxys2` line each in PlusScript and
+PlusBattle.start, one manifest line; anchored `-- deoxys2` lines in tests/colosseum_deoxys1_test (the fake p's new calls, the
+welds question, MARRICK's lone DEOXYS). Rooms `lq14_spine|lander|moon|lab0|lab1|lab2|lab3` (kit gen/d2 + PolishShape); round-1
+rooms polished in place. Roster: rows sh92-sh98 appended after sh91 (ids = positions); the user's one-Shadow-per-species rule:
+sh84 TORKOAL -> CAMERUPT (sh25 is TORKOAL) and sh87 SKARMORY -> STEELIX (the disc's own Shadow SKARMORY), in place; the test
+checks every LQ14 row against the other tables and the disc's 48.
+* **Played** on round 1's end save (`deoxys1/out/slot_d1_end`, the drift bay; SPEED 6 travel, SPEED 1 frames `deoxys2/shots/d2_*`):
+  the welds cut -> the spine scene -> SPIN A crossed on the beat -> the reactor purged by UMBREON (RADIANT; scene) -> VALE ->
+  the ICE breach (the RANGERS' loan) -> SPIN B -> the STEEL breach -> the lander bay (scene, CORVEN's "!") -> the bay's first aid ->
+  CORVEN (a whiteout on the first try with the save's half-fainted party; the bay's first-aid locker added before him and
+  used) -> the descent (cabin window, the landing seen from the regolith, EARTH) -> the lander's first aid -> MARE ORRIS
+  (footprints, the O2 caches, the rille leap, the buggy; ROSK - a whiteout once before the lander's aid existed) -> the dome
+  scene -> TOVE (**Shadow CRADILY sh96 SNAGGED**) -> B1 (med bay, records, NELL, the film burned by ESPEON) -> B2 (the shaft
+  scene; BRANN: two whiteouts with the save's Lv 72-76 party under the harness's first-move battle driver - **FIXTURE, logged:
+  the party rebuilt at Lv 80, same species, Light records kept** (PARTYLV=80, as POSTGAME r1 / UMBRAL r1); BRANN's team trimmed
+  to three) -> the RADIANT purge -> the ritual lock (UMBREON + ESPEON) -> B3: MARRICK's reveal, his double, then SHADOW DEOXYS:
+  ATTACK / DEFENSE / SPEED FORME shifts all seen (`d2_form_*`), **SHADOW DEOXYS SNAGGED** (ball 5), the gold chamber, MARRICK's
+  escape -> back up through the lab, across the moon (the leap back), the lander -> the climb, re-entry, the capsule ->
+  ODA's rewards -> **LQ14 DONE** (`lq14.done`, journal shot `d2_h08_journal_lq14`). Other FIXTURES (logged): ULTRA BALLS
+  topped up to 20 per stage; the descent / shaft re-shot after fixes (D2SCENE: `lq14.beat_corven` set for the re-shoot only).
+* **Found / fixed in play**: the trainer system sets `beat_<id>` itself (MARRICK's phase 1 set `beat_marrick` - the boss's
+  done flag is `marrick_won`); DEOXYS (HP base 50) fell to one hit before any form - the boss row's `hpScale = 3` shell;
+  rows are DOUBLES unless `double = false`; snag throws at 80 % wasted ten balls (the harness now waits to 40 %); the Earth
+  billboard's shared corners were remapped twice (round 1's stripes); the landing / capsule cameras now ride the flyers'
+  eased curve; the core shaft: a ray-cast shader on its mouth (the field's canvas has no stencil); O2 HUD hidden under the
+  scene bars; the moon's south perimeter (HIGH) -> its edge apron; B3 / moon camCut pitch 0.55.
+* **Not done / for later**: the platform's own battle floor (the Cipher lab's by reference); LQ13 sets `lq13.snagged` by play since
+  LEGENDS r14 (19.37; round 1 had it as a fixture); the Starfall Basin epilogue (R13); DEOXYS's form is stats + motion + line (no form models on the disc).
+
+## 25. Quest markers and content safety (PLUS UX round 1, 2026-12-18)
+
+User (2026-12-18): "sidequest people should show a yellow spikey bubble with ! above their head that turns green when in talking
+distance and facing them. Also we have 4 errors at the bottom of the screen when launching colleseum +".
+
+### 25.1 Quest markers (src/colosseum/plus/ux/QuestMarkers.lua)
+- LOOK: an original spiky "shout" speech bubble with a "!" (drawn at run time into small canvases; no files), YELLOW; GREEN while
+  Wes is in talking distance AND facing the person - the very test the A press uses (FieldEvents:facingNpc, then the counter reach
+  of assets/Counter). A short pop when the colour changes; fades in / out.
+- WHERE: in the field's 3D pass (one "-- plusux1" line in Field.draw3d, hm/HmGround.draw3d, road/RoadPatch), over the rig's head
+  joint re-posed with the person's clip (follows walk / idle), camera-facing, pulled toward the camera along the eye ray (the
+  person's own model never covers it; walls between still do), a floor on its screen size (5% of the view's height) for phones.
+- WHO (data-driven, no lists): a person is linked to quest q by its talk / trainer namespace, as q's giver (speakers[giver].npc),
+  or by `quest = "q"` on the entity. Marked when q.type == "side", q not done, and
+  NOT STARTED: q.offer holds and the person is the giver (no giver: a linked talker within 48 u of the first step / q.where);
+  STARTED: the next unticked step is placed within 48 u of them (step.where) or names them (step.npc); the last step (the hand-in)
+  only once every earlier step is ticked. Steps elsewhere (items, triggers) mark nobody.
+  Author knobs: q.marker = false, step.marker = false, entity marker = false, step.npc = "id", q.markerReach = n.
+  Note for quest authors: steps are read IN ORDER; a quest whose people may be visited in any order (e.g. SQ62's three owners)
+  shows the next one only - give those steps `npc =` or ask PLUS UX for an `anyOrder` rule.
+- WHEN: hidden in scenes, boxes, menus, battles, fades and the room editor; OPTIONS > TEXT & GAMEPLAY > QUEST MARKERS (ON default).
+- MAIN QUESTS: an AMBER DIAMOND tag with a "!" for the main-quest person who has the next step (QuestMarkers.SHOW_MAIN).
+  ANSWERED by the user, 2026-12-18: "turn on the main quest markers too" - SHOW_MAIN is now ON by default.
+
+### 25.2 The 4 errors at launch, and content errors in play (src/colosseum/plus/ux/ContentSafety.lua)
+- The 4 lines were PlusBoot's start toast "COLOSSEUM+ data: 4 error(s): room plus:cinder_core npc lq04_hale: script
+  lq04k.talk_hale is not defined" (the user's log, 22:11): GROUDON r1's lava/LavaLink.lua was already joining LQ04 to the
+  INNER VOLCANO while its data files were not yet in the manifest - hale's talk, cindra's trainer, the hatch trigger's script
+  and the hatch door's room plus:lq04_rift. Reproduced exactly by loading without the groudon1 manifest line; gone once that
+  line landed (0 errors at 22:30). Work in progress, not a shipped bug.
+- Now: load errors go to the log ([warn] colosseum+ content: ...); the bottom-of-screen toast only in the DEVELOPER VIEW
+  (colosseum_plus/dev/editor.txt, or COLOPLUS_EDITOR=1 / COLOPLUS_DEV=1). A person whose talk script or trainer row is missing
+  says a safe fallback line (plus.npc_fallback) in their name plate and logs a warning; script failures, missing encounter
+  tables and doors to missing rooms are logged, their toasts dev-only.
+
+### 25.3 Object prompts and distance icons (PLUS UX round 2, 2026-12-19; src/colosseum/plus/ux/ObjectHints.lua + ObjectPrompts.lua)
+User (2026-12-19): "When standing close to an intractable object for the new quests have the player have a yellow ! Above his
+head and when standing next to and looking at the object have a green A appear above his head. Also have a icon that appears on
+the interactable objects from far away so they can tell what they need to do".
+- THE PROMPT OVER WES (COLOSSEUM+ objects only; vanilla runs never reach it): the quest markers' YELLOW spiky "!" while Wes is
+  within 30 u (2x A's reach) of an interactable object's footprint; a GREEN bubble with the A glyph while A would take that
+  object NOW. "Would A take it" walks PlusField:pressA's own order (ObjectPrompts.aTarget): a field POKeMON in front,
+  hm/HmObstacles (SURF's deep patch, a lift, a light shaft, HmObstacles.facing - the very function A calls, the dark / fog
+  offer), road/RoadFinds.pick, a person in front (they win: no object bubble), then an object trigger
+  (ObjectPrompts.facingTrigger - the function the A hook calls). The glyph follows the device in use (ColoInput9): the pad
+  button that makes A (front/Remap13), the KEY that makes A ("ENTER" by default), "TAP" on touch - and on touch the bubble
+  itself is tappable (= A). Hidden in scenes (SceneCam), boxes, menus, battles, fades and the editor (QuestMarkers.quiet).
+- A FOR OBJECT TRIGGERS: a `triggers` box the registry calls an object (a lever / valve / crank ...) also runs its script on A
+  while Wes faces it within 15 u. The walk-in stays; a walk-in right after an A press is held until Wes steps 12 u away (no
+  double run). The script's `arg` carries `byA = true`.
+- DISTANCE ICONS: a small camera-facing badge over each interactable object of the room: HAND (use / pull / turn), GEAR
+  (machines, consoles, pumps), ITEM (a case / box / locker / a visible find), HEAL (first-aid kits), "?" (signs, boards,
+  ledgers, stones: inspect / clue), the HM's own symbol (ROCK SMASH, STRENGTH, FLASH, SURF, ROCK CLIMB, DEFOG, DIVE, FLY) -
+  GREYED WITH A LOCK while no party POKeMON can use it (HmObstacles.canUse) -, the TYPE a TYPE PUZZLE site asks for (its
+  colour; FIRE / WATER / ELECTRIC / GRASS / ICE as symbols, the rest as 3 letters; locked only for `lend = false` sites with no
+  eligible member), the LIGHT icon for a Light-only site. Full alpha up to 300 u from Wes, gone by 560 u (signs by 260 u),
+  depth-tested in the 3D pass (walls hide them), screen size floored at 5.5% of the view's height (phones), the 40 nearest,
+  ONE batched draw (one runtime atlas, one mesh). A sea (an outline or a pool wider than 120 u) gets no badge and no "!" along
+  its shores (facing the water still shows the green A). OPTIONS > TEXT & GAMEPLAY > OBJECT ICONS (ON by default; the prompt
+  over Wes stays on). All art is original, drawn at run time (no files).
+- SPENT / LOCKED objects show nothing: a `when` that does not hold, a `once` trigger already run, a solved type puzzle, a
+  pressed switch, a smashed rock, a lit-and-latched crystal / statue, a taken box, a hidden spot (never shown), and the trigger
+  script's OWN GUARD read from its data file (`if p.flag("x") then return end` = spent once x is set; `if not p.flag("x") then
+  return end` = nothing until x; `if p.flag("a") and not p.flag("b") then` = only in between; a line said before the guard =
+  always useful).
+- WHO GETS ONE (automatic, every current and future object): obstacles by `kind` (ObjectHints.KIND: crack / boulder / climb /
+  water / deep / shaft -> HM; lever / lift / rider / mirror / statue -> hand; console / pump / beam -> gear; sign / switch /
+  lantern / receiver -> "?"; type -> its type; gates, turntables, fans, vents, ice, belts, floors -> none), triggers by the
+  last word of their script name, then their id (ObjectHints.TRIGGER_RULES; arrivals and walk-through zones - arrive_*, *_in,
+  *_shut, locked, closed, trail, stair, talk_*, hand_in ... - never), finds (visible -> item).
+- THE OVERRIDE FIELD for special cases, on any obstacle / trigger / find: **`uxHint =`** (NOT `hint`: obstacles already use
+  `hint` as a TEXT KEY, e.g. `hint = "e2.p1_hint"`, and it is never read here):
+    `false` (never), `"hand" | "gear" | "item" | "heal" | "clue" | "light"` or an HM id (`"surf"`), or
+    `{ icon = ..., hm = ..., type = "FIRE", y = height over the feet, near = "!" radius, spent = <cond>, prompt = false }`.
+  Give an area trigger that is really an object `uxHint = "hand"` (etc.), and an object-named trigger that is an area
+  `uxHint = false`.
+- COVERAGE (tests/colosseum_plusux2_test.lua scans every + room and overlay): 841 interactable objects resolve to an icon and
+  a prompt (403 obstacles, 328 object triggers, 110 visible finds); 341 triggers stay areas; 0 unresolved.
+
+### 19.41 PLUS UX round 2 (2026-12-19): object prompts over Wes + distance icons (details in 25.3)
+| Item | State |
+|---|---|
+| Yellow "!" near / green A facing over Wes (pad / key / touch glyph, tappable bubble) | DONE, played (LQ06 pulley lever, E4 valve, HM canyon boulder, E2 plate) |
+| A on object triggers + the walk-in hold | DONE, played (tap, key A, walk-in held) |
+| Distance icons (hand / gear / item / heal / ? / HM + grey lock / type / Light), one batched draw | DONE, played (LQ06, E4, HM canyon locked + usable, E2 cellar) |
+| Registry + `uxHint` override + script-guard spent rule; coverage test over all + rooms | DONE (841 / 841) |
+| OPTIONS > OBJECT ICONS | DONE, played (8 icons -> 0 -> 8) |
+
+### 25.4 Round 3 (PLUS UX round 3, 2026-12-19): WILDMON's picker, lava / deep-lab parts, surfing / riding
+- FIELD POKeMON: `ObjectPrompts.aTarget` now asks WILDMON's own `WildField.inFront(st, p)` + `WildField.aWouldAct(session, f,
+  rec)` (doc 33.9) instead of a copied loop: a REPELLED wild POKeMON (or the bike / a scene / the battle cooldown) is no A
+  target any more, so A falls through to the next taker and so does the prompt (round 2's copy showed a green A there). The
+  room's CLAIMED POKeMON come in through `WildField.interactables(f)` with their own `uxHint` (a "?" badge); the green A over Wes
+  for them uses their `canA()` (WildField.facingRec - pressA's own test).
+- LAVA / DEEP LAB: a trigger box with one of the systems' own positioned parts inside it (+ 14 u, + the part's `r`) is that
+  part's handle - `lava` gates (the sluice WHEELS, wx / wz), valves, pumps, bulkheads -> hand; rigs / captives (a clamped
+  legendary) -> "?"; `deep` shutters -> hand, magnet / vault -> gear, curtains -> "?" (ObjectHints.SITE_LISTS; look-only keys -
+  cracks, conduits, glows, arcs, coils - never). Two script reads close the rest, no `uxHint` needed: a script that ASKS
+  YES / NO near its start -> hand (the clamp rigs' "fight?", the magnet posts, the catwalk lever, digs, resets); a script that
+  reads the Light tier (`p.deepLight()` / `p.light()` / `p.lavaLight()`) -> the LIGHT icon (LQ12's core and hub, E17's B3,
+  LQ14's ritual). The lava / deep rooms' triggers left as areas are their arrivals, exits and scenes. Coverage now 899 / 899
+  (424 obstacles, 362 object triggers, 113 visible finds; content grew since round 2).
+- SURFING / DIVING / RIDING: the yellow "!" never shows while Wes surfs, while a field move's animation runs (the DIVE / SURF
+  move) or on the bike (ObjectPrompts.moving); only the green A, when A would act there (the DIVE patch under him, an object
+  trigger he faces). The SURF badge of the water he rides is hidden. A small pool that carries a shore outline is no longer
+  taken for a sea (the "!" was missing by the HM canyon's 28 u pool): a sea = r or outline wider than 240 u.
+
+### 19.42 PLUS UX round 3 (2026-12-19): WILDMON's A picker, lava / deep-lab parts, no "!" while surfing / riding (details in 25.4)
+| Item | State |
+|---|---|
+| aTarget via WildField.inFront / aWouldAct; claimed POKeMON via WildField.interactables | DONE (tests: repelled -> no target, claimed -> green) |
+| SURF green A filmed where A really offers SURF | DONE, played (HM canyon pool: green A pad / key, "Use SURF?" asked, ridden) |
+| Lava / deep-lab interactables through the registry (parts, YES / NO, Light reads), no data edits | DONE (899 / 899) |
+| No "!" while surfing / diving / riding unless A would act | DONE, played (riding: no "!") + tests |
+
+## 26. LQ04 The Dry Season - the DEEP LAVA CAVERN and the MAGMA LAB (GROUDON round 1, 2026-12-18)
+
+User request (2026-12-18, verbatim): *"Groudon should be deep in a lava cavern and kyogre deep in the ocean with similar
+captivity by the enemy a difficult lab takeover unique difficult puzzles and landscapes"* (KYOGRE is LQ05's agent). Kit
+`scratch_claude/colosseum/groudon1` (D: path map). Code `src/colosseum/plus/lava/*` (LavaRules, LavaField, LavaLook,
+LavaShape, LavaLink) installed from the LIGHT line's own files (LightField / LightScript - one `-- groudon1` line each), one
+`-- groudon1` line in PlusContent.load (LavaLink, before LegendRoad / LegendKeys) and one in the polish4 test (cinder_core's
+own layout signature skips the joined hatch). Data: `quests/lq04k.lua`, `quests/lq04.lua`, `text/en/lq04k.lua`,
+`text/en/lq04.lua`, `text/en/lq04_items.lua`, `trainers/lq04k.lua`, `trainers/lq04.lua`, `rooms/lq04_rift.lua`,
+`rooms/lq04_sluices.lua`, `rooms/lq04_glass.lua`, `rooms/lq04_lab.lua`; roster rows sh89 / sh90 (appended).
+
+### 26.1 Where it sits, the gate, the key
+
+* **E4 The Dry Season / LQ04 GROUDON** as section 8 says (post-game, gate **E2 done**: disc flag 1144 + `e2.done`, read
+  only). The way is no longer the unbuilt Sunscar Caldera's crater: Dr. KESSIT bolted a SHAFT into the throat of
+  CINDERSTEP's volcano. It starts at **EMBER CAVE's INNER VOLCANO** (`plus:cinder_core`, PLUS r13's room - not edited:
+  plus/lava/LavaLink joins the hatch, its grate, HALE and CINDRA at load; its way-back entry through LegendEntries, key
+  `groudon1:lq04_hatch`). Section 9 #13 (Sunscar Caldera) stays the surface area for a later round (the caldera rim / R10).
+* **The key (section 8 keys)**: key quest **lq04k "The Furnace Key"** (MAIN, E4): GEOLOGIST HALE (the Ember Station's
+  surveyor) on the INNER VOLCANO's spit -> the crew's FLAME GRATE across the metal span onto the deep point (TypePuzzle
+  `fire_wall`, WATER; the ORRE RANGERS' loan - no soft-lock) -> LOOKOUT CINDRA (sight battle, + Shadow MAGMAR sh89) -> she
+  hands over the **FURNACE KEY** (row **0x7E34**, owned = `lq04k.key`) at the hatch (a short scene: the camera dips to the
+  hatch, the cage lift answers) -> the hatch `lq04_hatch` opens (LegendKeys ANDs the HAVE in; keep = lq04.asked / crossed /
+  sluiced / done). `lq04` (MAIN, legend LQ04) offers once lq04k is done and starts on the cage lift's ledge.
+
+### 26.2 The descent: four rooms built this round (organic shapes; the room shape standard, section 23)
+
+Every zone runs DOWN and TOWARD THE CAMERA (fixed north camera: the high ground stays behind Wes, nothing tall between him
+and the camera), the shapes from `shape = {...}` records: **lava** rooms through plus/lava/LavaShape (winding causeways and
+shelves of rock in MAGMA LAKES: the lakes are TownFx lava sunk below their banks, the rock shelves raised levels with rock
+faces, crags along the banks), **rock** rooms through POLISH r11's shared builder **polish/PolishShape.cave** (paths,
+chambers, keep; stepped rock in depth rings). Doors / entries always keep a clear disc. Mt. Battle's magma-cavern sheet
+(D2_magma_1), its magma rocks / spires, the Under / Cipher lab pieces - all by reference; the sculpted perimeter rock is
+plus/light/LightCave's.
+
+| # | Room (id) | What is there | Puzzle | Trainers |
+|---|---|---|---|---|
+| 1 | THE CINDER RIFT (`plus:lq04_rift`) | the cage lift on a high LEDGE (80 u), MAGMA FALLS off it into a basin, a ramp down to the MIDDLE TIER (40 u), a ramp to the cavern floor: causeways through magma lakes, THE CRUST RIVER with an island, the far bank (a nook with a hidden FIRE STONE) | **P1 CRUST TIMING**: four rafts of cooling crust on a 7 s beat (4.2 s crust, the last 1.2 s glowing), phased so the pair to the island and the pair beyond each open a window; a raft melting under Wes drops him back on the last safe rock (6 % max HP each, never a faint) | SLAG HAND OREN (sight; + Shadow RHYDON sh90) |
+| 2 | THE SLUICE GALLERY (`plus:lq04_sluices`) | an old smelters' gallery: a magma fall into the HEAD CHANNEL on the east wall, three channels across the floor, irregular banks / islands in a magma lake | **P2 THE SLUICES**: one flow, three gates (var 0 OPEN = the flow turns into that channel, 1 SHUT = on down the head, the last to the DRAIN): exactly one channel is ever hot, so an island always has a cool side; each wheel stands north of its own channel; a channel the flow left crusts over in 3 s ("send it ahead of you, then past you") | SLUICE HAND MERA (sight, island 2) |
+| 3 | THE OBSIDIAN HALL (`plus:lq04_glass`) | one winding passage through black glass, four COLD SEEPS (blue-grey steam), a side passage to a dead-end nook (FULL RESTORE), glowing cracks | **P3 THE HEAT**: a HEAT METER on screen fills on hot ground (7.4 s for a plain lead) and drains in a seep; at the top Wes is driven back to the last seep (10 %, never a faint). The long stretch (seep 2 -> the exit seep, ~600 u of winding passage) is longer than a plain lead's reach: a LIGHT lead x0.6, RADIANT / IRIDESCENT x0.45, a WATER type x0.55, Light + WATER x0.4 (LightRules.tier >= 1 / >= 2) | LIEUTENANT VARGA (sight; the plan's Shadow SLUGMA sh26) |
+| 4 | THE MAGMA LAB - HEAT INTAKE (`plus:lq04_lab`) | carved into the rock: the entry passage, the INTAKE as an L (the manifold wing, SOLL's wing), the MOAT right across, a T beyond (the stem, the RELAY wing, the bulkhead deck); steel decking, the remnant's HEAT CONDUITS (violet: GROUDON's heat turned to Shadow energy), the BULKHEAD | **P4 THE VALVES**: three lines with gauges (A 5, B 6, C 4): vent the FULLEST line first; a vent spills +3 into the next shut line round the ring; a lower line BLOWS BACK (8 %, pushed back, every valve shut again). Right order B, C, A (the first readings alone say B, A, C). All three vented = the drain stops and the moat's magma sinks and CRUSTS (walkable). **THE TAKEOVER, step 1 - the HEAT RELAY**: a LIGHT POKeMON standing (tier >= 1) re-tunes the coil and every conduit turns violet -> gold | HEAT TECH SOLL (sight), LIEUTENANT BRISK (sight; the plan's Shadow TORKOAL sh25) |
+
+The BULKHEAD (barred from KESSIT's side) is the round's end: step "Open the inner bulkhead" stays open for round 2.
+No heal inside after the ledge's crew water tank. Wild: DEX's `dex_post.caldera_vents` on the rift's far bank.
+
+### 26.3 Cutscenes (user 2026-12-18) - built this round
+
+The scene lock holds input; A advances; the camera eases round Wes (p.camera; it only orbits Wes, so it never enters
+rock) and returns to the room's framing; each runs once (its flag). A screen shake reads the + var `lq04.shake`
+(plus/lava/LavaField). **Built**: the KEY (the camera dips to the hatch), **THE DESCENT / FIRST LAVA VISTA** (the lift
+lands, the deck shudders, the camera rises off the ledge and pulls far back over the falls and the crust river), **THE
+MAGMA LAB** reveal (the camera climbs north over the violet conduits, the moat and the bulkhead), **THE TAKEOVER step 1**
+(the relay: the camera pulls back as the violet breaks to gold, a shake, the takeover chime), **THE ROUND'S END BEAT**
+(the bulkhead's wheel gives a hand's width, a boom, something enormous breathing). **Round 2**: KESSIT's reveal, GROUDON in
+its rig, the full takeover, the boss's phase change, the escape, the sealed heart.
+
+### 26.4 The Light rule of 2026-12-18 (user): a Light-capped Shadow does not knock itself out
+
+Once a Light move (any tier, Burst hits too) leaves a Shadow POKeMON at its capped HP (LightRules.lightDamage's 1 HP),
+the battler is marked (`lightCapped`); for the rest of the battle its OWN damage - the recoil of its Shadow moves
+(SHADOW RUSH / END ...), SHADOW HALF on itself, Hyper Mode's or confusion's self-hit, Struggle, any move where the user
+hurts itself - clamps at that HP (the line and the motion still play). Self-damage = a hurt during the battler's own
+action (R.act wrapper: `b.lightActor`) or a R.damage(b, m, m, ...) self-hit (`lightSelf`). Damage from the other side,
+weather, poison follow the Light rules as before. The mark leaves with the battler (switched out, snagged). Code:
+plus/light/LightBattle (R.damage / R.hurt / R.act / R.turn wrappers, `-- groudon1` notes); no battle-engine file edited.
+Played (SPEED 1, fixtures logged): GLEAM RUSH took a Shadow ABSOL from 108 to 1; its SHADOW RUSH recoil (5-7) held it at
+1 for several turns; confused, it hit itself (30) and stayed at 1; then it was SNAGGED (`shadow.snag_sh16`).
+
+### 26.5 Round 2 (designed; built in GROUDON round 2 - see 26.7)
+
+1. **THE CONTAINMENT HALL** (`plus:lq04_rig`): beyond the bulkhead, GROUDON half-sunk in a magma pool under KESSIT's
+   CONTAINMENT RIG (clamps, a crown of drain conduits) - the captive reveal scene; the drain's three pumps.
+2. **THE COLLAPSING BRIDGE** (`plus:lq04_span`): a chase across a catwalk over the magma while its sections drop behind
+   Wes (HmGround lifts lowered on a timer; a fall = back to the start of the span, never a soft-lock).
+3. **THE CONVERTER CORE** (`plus:lq04_core`): the takeover's second step - a RADIANT POKeMON (tier >= 2) burns the Shadow
+   coil out; the third lieutenant (a new + Shadow row, appended).
+4. **KESSIT** (the plan's boss: Shadow GROUDON Lv 65 Drought + CAMERUPT / MAGCARGO / WEEZING / CLAYDOL), a PHASE rule
+   (the rig vents at half HP: Drought renewed + the field's heat), a second phase; the snag; his escape; THE FULL TAKEOVER
+   (every conduit gold, the drain reversed: the wells come back - the E4 end beat with HALE).
+5. **The SEALED HEART** (7.7 + R6): GROUDON's purification needs **3 RADIANT** POKeMON (`LightRules.radiantsNeeded`); on
+   the unseal set exactly `light.sealed_groudon` (LightDepths watches it for E9) - LightDepths.watch already sets it when it
+   sees GROUDON unsealed/purified in the party.
+6. SQ50 (Dry Wells), SQ51 (Heat Shimmer), SQ52 (Kessit's Notes); the caldera surface (section 9 #13) if the plan keeps it.
+
+### 26.6 Played (real app, kit groudon1; travel SPEED 6, judged frames SPEED 1)
+
+On umbral3's post-credits save (`slot_u3_all_done2`: E2 / E17 done, UMBREON RADIANT, ESPEON + METAGROSS LIGHT). FIXTURES,
+logged: the travel warp to the INNER VOLCANO (EMBER CAVE walked in PLUS r13), heals (the save ends with the party fainted;
+once more before the lab after the heat proof's five burns), 10 ULTRA BALLS, the party order in the heat hall (a plain lead
+for the proof, then the RADIANT lead), SNAGAT (throw at once) for the lieutenants' Shadows. Key quest: HALE -> the grate
+(the RANGERS' loan) -> CINDRA -> the FURNACE KEY -> the hatch. Rift: the descent, OREN, a raft melting under Wes (back to
+the rock), the crossing by the rafts' windows. Gallery: gates 1 / 2 / 3 in turn, MERA, the south bank. Hall: the plain
+lead overheated five times on the long stretch; the RADIANT lead crossed it (0 overheats); VARGA's Shadow SLUGMA SNAGGED
+(sh26). Lab: SOLL, a wrong valve (A) blew back, B / C / A vented, the moat crusted, BRISK's Shadow TORKOAL SNAGGED (sh25),
+the relay turned every conduit gold, the bulkhead's end beat. Journal: LQ04 active on the bulkhead step. The five scenes
+re-shot at SPEED 1 with logged flag fixtures. The POLISH r11 audit (its own PART AUDIT, copied) over the four rooms and the
+INNER VOLCANO: **0 HIGH** (the obsidian hall's first build had 37 c SOUTH rows: PolishShape's rock south of the passage now
+stands only as high as its distance from the floor north of it allows - plus/lava/LavaShape; the valve board moved to a
+reachable front). Note: the scene camera - a room's LegendLook framing camera steps aside while the + var `lq04.scene` is 1.
+
+### 19.29 GROUDON round 1 (2026-12-18): LQ04 THE DRY SEASON - the key quest, the deep lava cavern, the magma lab's first room (details in 26)
+
+| Part | Status |
+|---|---|
+| lq04k "The Furnace Key" (HALE, the flame grate WATER puzzle, LOOKOUT CINDRA + Shadow MAGMAR sh89, the FURNACE KEY 0x7E34, the hatch) | **built** |
+| LQ04 rooms: CINDER RIFT (crust timing, OREN + Shadow RHYDON sh90), SLUICE GALLERY (the sluices, MERA), OBSIDIAN HALL (the heat meter, VARGA + sh26), MAGMA LAB intake (the valves, the moat, SOLL, BRISK + sh25, the relay = takeover step 1, the bulkhead) | **built** (organic shapes: LavaShape / PolishShape) |
+| LQ04 cutscenes: key, descent / first vista, lab reveal, relay takeover, bulkhead | **built** |
+| The Light rule: a Light-capped Shadow holds against its own damage (LightBattle) | **built + played** (26.4) |
+| containment hall, collapsing bridge, converter core (RADIANT), KESSIT + Shadow GROUDON, the full takeover, the sealed heart (3 RADIANT) + light.sealed_groudon, SQ50-52 | **built + played** (GROUDON round 2, 26.7) |
+| 13 Sunscar Caldera (the surface) | not started (LQ04's way in is CINDERSTEP's INNER VOLCANO) |
+
+### 26.7 GROUDON round 2 (2026-12-18/19): the critique fixes, the containment hall, the span, the core, KESSIT, LQ04 DONE
+
+Kit `scratch_claude/colosseum/groudon2` (D: path map). New code: `plus/lava/LavaRock` (sculpted rock), `LavaGlow` (the lava's
+light), `LavaCam` (the scene camera clip); LavaField / LavaLook / LavaShape extended (no shared file edited for them - the
+installs wrap LegendLook.extend / draw3d and the field's camera() at run time). Data: rooms `lq04_rig`, `lq04_span`,
+`lq04_core`, `text/en/lq04b.lua`, `quests|text/en/sq50|sq51|sq52.lua`; trainers ASHE / KESSIT / kessit2 / rigguard appended
+to `trainers/lq04.lua`; roster row **sh99 NINETALES** appended (not a Shadow anywhere else - the one-Shadow-per-species rule).
+One `-- groudon2` line in the manifest. Tests: `tests/colosseum_groudon2_test.lua` (141 checks).
+
+**Critique fixes (round 1):**
+* (a) **Dark and murky -> the lava lights the cavern** (`LavaGlow`): heat sources from every lava rect (sampled), magma fall,
+  crack and warm glow; every vertex of the sculpted rock, the cave shell, the disc rocks and a floor grid over the walk gets
+  their light (wrap-lambert on its normal: the lava-facing side warm, the far side left in the cool ambient; soft fall-off;
+  capped; the shell at half share so the cavern stays moody), drawn again as an ADDITIVE pass with its own picture (the rock's
+  grain shows, not a fog), flickering with the lava; HEAT SHIMMER puffs rise off the lava and the falls. (The room light set
+  gives room surfaces only ambient + infinite light, so point lights alone could not do it.)
+* (b) **Stepped blocks -> sculpted rock** (`LavaRock`): the rock cells become ONE heightfield - a vector distance transform
+  (8SSEDT) to the nearest walk / lava cell, a steep concave face rising to the room's `tall` behind the walk with a strata
+  shelf part-way (a dark band under a lip), bulges and a rugged crest; rock between the north camera and Wes stays a LOW lip
+  (<= 0.9 u per u of distance, the south-open rule); rock against lava rises out of the lava. The collision stays boxes
+  (`ground.blocks`, marked `lavaRock`); the boxes are no longer drawn (PolishShape walls / LavaShape levels moved to blocks).
+  **For everyone (to the coordinator)**: PolishShape's greedy rectangles are fine as COLLISION; what reads as "stepped" is
+  drawing each rectangle as a box. The fix is a drawing pass over the same raster - a distance field from the floor and one
+  smooth heightfield mesh (what LavaRock does: ~150 lines, pure, 5-30 ms per room at load) - with the camera cut reading
+  the field's height instead of the boxes'. LavaRock.prepare(spec with classify(x, z)) is generic and could be moved to
+  polish/ as-is.
+* (c) **The scene camera never enters rock** (`LavaCam`): the field's camera() of a lava room is wrapped; it marches the eye
+  ray (target + dist x (sin yaw cos pitch, sin pitch, cos yaw cos pitch)) and pulls the distance in before the first SOLID
+  point (outside the sculpted shell's foot line below its top or within its relief / roof lean, inside the sculpted rock,
+  inside a wall block, under a raised level). Tested (synthetic walls, the rift's real descent framings) and re-shot: the
+  descent's last frame now shows the ledge and the falls (kit `shots/g1_f2_arrive_*`); the clip fired in the core's first
+  framing (282 frames, worst pull 190 u) before that room's rock band was opened.
+
+**Round 2 as built (26.5):**
+| # | Room / beat | What is there |
+|---|---|---|
+| 5 | THE CONTAINMENT HALL (`plus:lq04_rig`) | through the lab's bulkhead (it rolls aside once round 1's end beat played): GROUDON half-sunk in a magma pool under the CONTAINMENT RIG (four clamp towers, a crown of drain conduits - violet, gold after the takeover; the disc's GROUDON battle model by reference, breathing), the drain's three PUMPS; a U of walkways (west walk dead-ends; the EAST walk crossed by a magma SPILL while the converter runs); KESSIT on the north deck; rock pillars left standing; the **captive reveal scene** |
+| 6 | THE SPAN (`plus:lq04_span`) | the crew's catwalk over a magma chasm, 30 sections + a sheared-off west arm: **THE COLLAPSING SPAN** (`lava.span`) - the chase starts on the first section once its scene has played; section k drops at lead + k x rate (0.46 s / 28 u: Wes at a run keeps ahead, a stop or the dead-end arm does not); a drop under Wes = scorched 6 %, hauled back to the north ledge, every section re-hung (never a soft-lock); across = gone for good (the way back is through the core) |
+| 7 | THE CONVERTER CORE (`plus:lq04_core`) | the SHADOW COIL in a magma pit, a walkway round it with DISCHARGE GRATES that arc in turn (crust timing reused as arc floors; off once the coil is out), LIEUTENANT ASHE (+ Shadow NINETALES sh99), **THE TAKEOVER step 2**: a RADIANT POKeMON (LightRules.tier >= 2) burns the coil out (scene) - the hall's spill crusts |
+| - | KESSIT | Shadow GROUDON Lv 65 (Drought) + CAMERUPT / MAGCARGO / WEEZING / CLAYDOL; PHASES at GROUDON half HP: the sun renewed (LegendPhase) + the rig VENTS (UmbralPhase: +1 ATK / SP.ATK, 8 % a turn to Wes's POKeMON without Light - a LIGHT one's glow holds it off); a snag-then-loss keeps GROUDON (`kessit2` without it, as LQ01-LQ03); a knock-out: the rig re-clamps it and its guard fields it once more (`rigguard`, 3.7); **the escape scene** (the cage lift) |
+| - | THE FULL TAKEOVER | the rig console (a LIGHT POKeMON): every conduit gold, the pumps reversed (scene); HALE comes down - the E4 end beat, NUGGET x2 + FULL RESTORE x2, **LQ04 DONE** |
+| - | THE SEALED HEART | the crown's foot: GROUDON in the party, `LightRules.radiantsNeeded` (3) RADIANT POKeMON standing -> the scene, `plusUnsealed`, exactly **`light.sealed_groudon`** set (E9's gate); fewer: how many more are needed |
+| - | SQ50 Dry Wells | the three reversal valves at the pumps (after the takeover) -> the wells of PHENAC / PYRITE / AGATE rise -> RARE CANDY x2 |
+| - | SQ51 Heat Shimmer | three shimmers (rift far bank, sluice west nook, obsidian dead-end nook) -> the heat's old path -> CHARCOAL + MAX POTION |
+| - | SQ52 Kessit's Notes | three pages (lab deck, core landing, rig machinery) - why the seal needs three RADIANT -> MAX REVIVE |
+
+Cutscenes added: the captive reveal (KESSIT's reveal line), the span (the hangers cut), the core (up the coil), the
+takeover step 2 (violet -> gold), KESSIT's intro and **escape**, the full takeover, the sealed heart (8 new).
+
+**Played** (real app, kit groudon2; travel SPEED 6, judged frames SPEED 1) from round 1's `slot_g1_lab`: the bulkhead, the
+reveal, the span (the dead-end arm taken first: the fall, back on the ledge; then the run across), the core (the grates,
+ASHE - her Shadow NINETALES **SNAGGED** sh99, the RADIANT burn-out with UMBREON), the crusted spill, KESSIT: lost twice at the
+post-credits levels; FIXTURES (logged): heals before KESSIT, the party raised to at least Lv 64 (same species, Light tiers
+kept), 40 ULTRA BALLS - Shadow GROUDON **SNAGGED** (sh27, to the PC: the party was full) and then a whiteout; back down
+(a logged travel warp) - `kessit2` beaten, the escape, the takeover, HALE: **LQ04 DONE** by play. The heart: GROUDON
+withdrawn from the PC (logged), short with one RADIANT (the line says how many), two more raised to RADIANT (logged
+fixture) -> unsealed, `light.sealed_groudon` set. SQ50 / SQ52 played to DONE in the rooms; SQ51 with logged travel warps
+back to the rift / sluices / hall. POLISH r11's audit over the seven rooms: **0 HIGH** (11 MED / LOW: lamp bars over lower
+ground, 12 u lanes). Density (section 22, PART REF11 in the kit; zoom = phone portrait): rift flat 0.27/0.21, walk 0.12/0.20,
+near 25/8, 2-3 landmarks, compactness 14.3 (passes the cave lines); sluice gallery near 82 at its middle island (fails), compactness
+6.1; obsidian hall flat 0.78/0.74 (the dark reads as flat - fails), compactness 15.9-18.1; lab flat 0.54/0.51, walk 0.67/0.71,
+compactness 5.7; containment hall flat 0.43/0.28, walk 0.55/0.51, near 30/22, compactness 6.5; core flat 0.81/0.48 (its dark
+landing), walk 0.24/0.57, compactness 6.9; the span's reach is not measurable by REF11 (the catwalk is over lava rects).
+Left: the halls' compactness (6-7) below the cave standard 10 - they are built interiors / one big chamber by design; the
+dark rooms' flat share.
+
+## 27. LQ05 The Tide Cave and HOLLOWMERE (KYOGRE round 1, 2026-12-18)
+
+User request (2026-12-18, verbatim): *"Groudon should be deep in a lava cavern and kyogre deep in the ocean with similar
+captivity by the enemy a difficult lab takeover unique difficult puzzles and landscapes also we should add in a 3d
+representation of sootopolis city accessible through using dive in the ocean and up coming through a special area inside a
+cave that is underwater similar to emerald"*. Coordinator's decision on the city: an ORIGINAL crater city (own name, layout,
+buildings, people, story; Colosseum look) - the user's MECHANIC kept: DIVE -> a seabed trench -> an underwater cave ->
+surface inside a crater lake. Kit `scratch_claude/colosseum/kyogre1` (D: path map). Code `src/colosseum/plus/ocean/*`; data
+`plus/data/{quests,text/en,trainers}/lq05*.lua`, `rooms/lq05_shelf|lq05_trench|lq05_grotto|hollowmere.lua`,
+`quests|text/en/sq64.lua`, `sq65.lua`, `hollowmere.lua`; roster row sh91.
+
+### 27.1 The story and the gate
+
+* **CAPTAIN ONDRA's remnant divers** (the Cipher remnant, the Collector's people) have sunk a **PRESSURE DOME** on the floor of
+  the deep under the Saltwind Sea. A sleeping **KYOGRE** lies in a **PRESSURE CAGE** that squeezes its heart into Shadow
+  conversion; the Saltwind tides have gone still. The dome's only door is the old **SEA-GATE** under the Blackwater Trench,
+  wound with the **TIDE KEY** - the tongue of HOLLOWMERE's TIDE BELL, which the divers stole.
+* **Gate** (section 8 unchanged): the descent and HOLLOWMERE open after the credits (the drop-off's door: `{ credits = true }`;
+  DIVE itself needs the DIVE badge 7 + HM DIVE). The legendary's own gate sits on the key quest **lq05k "The Tide Bell"**:
+  credits + badge 7 + `lq04.snagged` (GROUDON snagged, read only; GROUDON's quest is another round's - set as a logged
+  fixture in the round-1 play).
+* **Lore line**: HOLLOWMERE's MERE WARDENS have kept the TIDE SHRINE since before Orre's towns had names; the shrine's bell
+  rings with the tide - the sea's own song, the sleeper's breathing. Nothing names or shows another game's city.
+
+### 27.2 The way down (built round 1): DIVE -> trench -> deep -> cave -> crater
+
+| # | Room (id) | What is there | Status |
+|---|---|---|---|
+| 0 | THE DROP-OFF (`plus:sea_s1_deep`, joined by plus/ocean/OceanLink; ROAD r3's file not edited) | the far end of the SALTWIND SEABED's GULL TRENCH (reached only by DIVE 4 at Gull Deep): the divers' anchor line and buoy over the edge, crates, a lamp; door `lq05_dropoff` (after the credits); the way back up = LegendEntries key `kyogre1:to_lq05_shelf` (reserved for `plus:sea_s1_deep`) | **built + played** |
+| 1 | THE KELP STEPS (`plus:lq05_shelf`) | three tiers toward the camera (shelf 60 / terrace 30 / grove 0), kelp forests, the divers' JET MANIFOLD, **P1 THE KELP CHUTE**, DIVER NERISE (+ Shadow RELICANTH sh91) | **built + played** |
+| 2 | THE BLACKWATER TRENCH (`plus:lq05_trench`) | the PRESSURE-DARK, **P2 THE BLACKWATER FLATS** (sonar + undertows), the FORK (DIVER CORVO, + Shadow SHARPEDO sh28), the divers' supply shelf, the **BLACKWATER** throat, the dome's sealed **PRESSURE HATCH** | **built + played** |
+| 3 | THE MERE TUNNEL (`plus:lq05_grotto`) | the underwater cave: **P3 THE SIPHON** (air pockets), the gallery (20) and the stair of shelves (40), THE MERE POOL's LIGHT SHAFT up into the crater | **built + played** |
+| 4 | HOLLOWMERE (`plus:hollowmere`) | the crater city (27.4) | **built + played** |
+
+Every room is ORGANIC (section 23's rule; built before `polish/PolishShape` was published, with this round's own tracer
+`plus/ocean/OceanShape`): the walk is painted from polygons / winding passages / chambers / nooks / rock teeth on an 8 u
+raster, and turned into what HmGround already reads - the rock as merged collision blocks, each floor tier as `levels`
+(a wall to anyone below), the slopes / stairs as `ramps`. The boundary is traced (edge chains, Chaikin-smoothed) into FACE
+RUNS: rock on the north / east / west of the walk = a TALL sculpted face (LIGHT r3's `LightCave.shellVerts`, its bulges,
+foot curl and a light overhang); rock on the camera's side = a LOW LIP of solid rocks (LegendLook.rockMesh, seen from every
+side) + a rock CAP over the rock beyond it (so the flat floor never shows where rock is); between tiers = LEDGE faces from
+the lower floor to the tier. `ocean.boulders` cluster at the walls' feet. The pictures are disc atlas rectangles by
+reference (Pyrite's canyon rock, Phenac's sand and paving). Shape figures (8 u raster, the whole walk; compactness =
+P^2 / 4piA with the staircase perimeter / 1.27, x1.61 without that correction): Kelp Steps 7.5 (12.1), Blackwater Trench
+6.4 (10.3, its middle is the open puzzle floor), Mere Tunnel 7.2 (11.6); widths 59 / 84 / 47 u. Round 2: re-measure with
+POLISH's REF11 kit and move to `polish/PolishShape` if POLISH asks (the face runs / lips / caps stay plus/ocean's).
+
+### 27.3 The puzzles (pad / keyboard / touch = walking up + YES / NO; never a soft-lock)
+
+* **P1 THE KELP CHUTE** (Kelp Steps; `ocean.manifold`, `ocean.currents`): the divers' pump drives ONE jet; two valve wheels
+  (A, B) pick its outlet: SHUT/SHUT = the EAST RUN (sweeps Wes back east along the terrace - the start), SHUT/OPEN = the DROP
+  CHUTE (carries him down the chasm into the grove), OPEN/SHUT = the WEST RUN (bends the kelp - harmless), OPEN/OPEN = the
+  LIFT CHUTE (carries him back up). The chasm is a wall while the jet runs elsewhere (a dynamic collider). The chalkboard
+  keeps only two of its four lines; each wheel stand's lamp turns green when the chute runs the way that stand serves. A
+  second pair of wheels stands in the grove: the way back up never needs the terrace.
+* **P2 THE BLACKWATER FLATS** (Blackwater Trench; `ocean.maze`, `ocean.sonar`, `ocean.dark`): the deep's PRESSURE-DARK
+  leaves Wes a circle of sight by the LEAD (plain 20 u, WATER type 48, LIGHT 56, RADIANT 80, IRIDESCENT 98; LightRules.tier,
+  read only, `>=` tiers); the floor is laced with UNDERTOWS (every 12 u cell off one safe lane, merged: 40+ rects) that
+  sweep Wes back to the section's beacon - never a fall, never damage. Two remnant SONAR BUOYS answer a PING by lighting
+  the lane's beacons: bright 10 s, faint for good (`lq05.ping_<line>`); the second buoy is the half-way checkpoint.
+* **The BLACKWATER** (the fork's west throat; `ocean.pressure`): a wall of crushing dark that only a WATER type or a LIGHT
+  POKeMON in the lead holds back - the DIVE user itself is nearly always a WATER type: never a lock.
+* **P3 THE SIPHON** (Mere Tunnel; `ocean.siphon`): the tunnel breathes with the crater's lake - a 3.2 s PULL drags Wes back
+  toward the last AIR POCKET he reached (bubble columns in alcoves off the bore; he slides along the rock), a 4.3 s SLACK
+  lets him swim on; the HUD gauge shows the phase. Never a soft-lock: the pull only returns him to a pocket he reached.
+* Distinct from E17 (valves / lenses / fog) and LQ04 (crust timing / sluices / heat meter): jets that carry, sonar in the
+  dark, undertow lanes, a breathing tunnel.
+
+### 27.4 HOLLOWMERE, the crater city (built round 1: the arrival area and the city's first ring)
+
+An old crater on the Saltwind coast, ringed by cliffs and open to the sky; its lake (THE MERE) is fed by the sea through
+the Mere Tunnel. In TERRACES (OceanShape tiers): the QUAY (0) round the mere's south shore - the MERE HOUSE (rest + save)
+and the MERE STORES (mart; coast building kit, assets/Buildings interiors), moored rowboats, a pier, nets, fish crates,
+harbour lamps, benches, palms, a market stall; the WEST / EAST TERRACES (24) - houses cut into the flanks (coast cottage,
+net loft, house, shack), a fisher's yard (laundry line, workbench, roof tank), ferns and moss at the cliffs' feet; the
+SHRINE TERRACE (56) - THE TIDE SHRINE (ruin columns round the silent bell, lanterns, the wardens' bench, pines); STEPS cut
+into the crater walls (four flights: quay -> terraces -> shrine); WATERFALLS (plus/ocean falls: two springs off the shrine's
+ledge into the mere, a tall fall down the north wall). The mere is SURF water (`dex_post.deep_surf`) with a DIVE patch back
+down to the tunnel; surfacing from the MERE POOL's light shaft lands on it, riding.
+People: MERE WARDEN ISOLA (the key quest), LAMPLIGHTER WREN (SQ64), FERRYMAN TOLL and ACOLYTE MAREN (SQ65), a net weaver, an
+old diver (the siphon's secret), a quay hand, a terrace gardener; the rest-house keeper and the stores' clerk.
+* **SQ64 "Lamps for the Mere"** (COL): three loose GLOWSHELLS (the siphon's middle pocket, the trench's east way, the Mere
+  Pool's east shelf) -> WREN lights the quay -> BIG PEARL x2. Shells found before WREN asks still count.
+* **SQ65 "Word to the Shrine"** (DEL / NPC): TOLL's net-mender's whistle up to his estranged daughter MAREN at the shrine,
+  her answer (the tide-song) back down -> PP UP.
+* Way out: the mere's DIVE patch -> the tunnel -> the trench -> the Kelp Steps -> the drop-off -> the seabed (a land route
+  through the crater's south wall to Saltwind Cove is on the round-2 list).
+
+### 27.5 Cutscenes (user 2026-12-18: in-engine scenes at the beats that fit)
+
+Built round 1 (lq05.lua; the scene lock, A advances, run once by flag, the camera eased between framings round Wes with
+`p.camera` and back to the field's own; never inside rock - the city's sweep stays high in the crater's open air):
+THE FIRST DIVE (the Kelp Steps: low along the shelf, out over the steps), THE DARK (the trench: the camera sinks behind
+Wes as the dark closes), THE DOME GLIMPSED (the hatch: down over the port, the red lights below), HOLLOWMERE REVEALED (a
+full sweep round the crater from the quay, the disc's jingle row 0x3CA). Designed for round 2: ONDRA's reveal at the
+dome's airlock, KYOGRE in the PRESSURE CAGE, THE TAKEOVER (the dome's lights turning gold), ONDRA's phases (the dome
+floods), the boss's defeat and escape, the sealed heart broken (3 RADIANT), the tides returning (the TIDE BELL rings).
+
+### 27.6 Round 2 (designed): the dome, the takeover, ONDRA
+
+* **Key quest lq05k, the rest**: THE TIDE BELL - ring the shrine's bell without its tongue at the right water (the mere
+  rises and falls with the tunnel's breathing: read the siphon) -> the old sea-gate answers; ONDRA's lieutenant at the
+  hatch (battle) drops the TIDE KEY (row 0x7E35, LegendKeys `legendKey = { item = "tide_key", row = 0x7E35, quest = "lq05k",
+  keep = { lq05.hatch_open, lq05.done }, locks = { the dome door } }`).
+* **THE PRESSURE DOME** (4 rooms, organic built plans: L / U shapes, catwalks over flooded bays): the AIRLOCK (pressure
+  equalising: a timed door pair), the BALLAST HALL (PUZZLE 4: flood / drain compartments to raise and lower the floor
+  levels - ballast tanks move platforms between tiers; every state has a way back), the PUMP SPINE (PUZZLE 5: SONAR in a
+  flooded maze of pipes + the dome's own dark), the CAGE HALL (KYOGRE in the PRESSURE CAGE; violet Shadow feed lines).
+* **THE TAKEOVER** (LIGHT / RADIANT, section 21's pattern, read through LightRules): the dome's three PRESSURE LENSES - a
+  LIGHT POKeMON re-tunes each (the ballast hall, the spine, the cage hall's crown) and the last needs a RADIANT one
+  standing; the dome's lines turn gold, the cage's squeeze stops.
+* **ONDRA** (+ trainer row, sh29 SHADOW KYOGRE Lv 66 Drizzle + Sharpedo / Lanturn / Walrein / Kingdra; AI 8): PHASE 1 a
+  double in the cage hall; at half her team THE DOME FLOODS (a phase rule like UmbralPhase: Rain every turn, her WATER
+  moves x1.5 - a LIGHT POKeMON's glow on Wes's side keeps the Rain from healing hers); PHASE 2 KYOGRE alone, the snag.
+* **The sealed heart** (7.7 / R6): KYOGRE's purification needs 3 RADIANT (`LightRules.radiantsNeeded`, read only); on
+  unsealing set `light.sealed_kyogre` for LightDepths. Rewards: the TIDE BELL rings (the Saltwind tides move again),
+  journal MAIN done, HOLLOWMERE's second ring (the wardens' archive, the diving school), SQ66 / SQ67.
+
+### 27.7 Files, hooks, tests
+
+`plus/ocean/OceanRules` (pure rules), `OceanShape` (organic tracer), `OceanRock` (faces / lips / caps, wraps
+LegendLook.extend), `OceanField` (live: jets, undertows, the BLACKWATER, the dark, the siphon; p.ocean* script calls),
+`OceanLook` (draw: current streaks, bioluminescent glows / jellies, sonar beacons, wheels / buoys, siphon motes, air-pocket
+bubbles, waterfalls; the screen's dark and the HUD), `OceanLink` (the drop-off, the undertows, shapes). Hook lines
+("-- kyogre1"): PlusContent.load (OceanLink.apply), HmGround tick / draw3d / drawScreen (3), PlusScript (OceanField.api),
+LegendEntries RESERVED (the seabed's keyed entry), manifest (one line); the ROAD r3 test's dive-landing loop reads the
+file's own entries (`_entryBase`; one tagged line). Roster: sh91 RELICANTH appended after sh90. Tests:
+`tests/colosseum_kyogre1_test.lua`.
+* **User bug (2026-12-18) "stuck on the underwater stairs rather than moving along them down" - FIXED**: the cause was the
+  tracer's ramps not lining up with its 8 u raster: a ramp's end fell inside a cell, leaving a 2 u SLIVER of bare floor
+  (y 0) between the upper tier's last cell and the ramp - HmGround's ledge rule ("no drop of more than a step") then held
+  Wes at the top of the Kelp Steps' slope; at the high end of a ramp a part-covered tier cell overlapped the ramp and stood
+  as a 3 u wall a walker met before the top (HOLLOWMERE's shrine stairs). Ramps are now snapped INWARD to the cell lines
+  (`OceanShape.snapRamp`; its ends meet the tiers' cells exactly), the Mere Tunnel's gallery stair and the trench's supply
+  shelf ramp were re-laid on the grid, and the test walks every ramp of the four rooms both ways in 1 u steps with the real
+  collision (pushWalls + floorAt, a 4 u walker) and checks each slope against HmGround.STEP.
+
+### 27.8 Played (real app, KYOGRE round 1)
+
+Real app (launcher -> COLOSSEUM+ -> slot 1 CONTINUE) on UMBRAL r3's post-credits save (E17 done; UMBREON RADIANT, ESPEON /
+METAGROSS LIGHT); cache 74 (shared_cache74, no import, no IMPORT_LOCK); travel at SPEED 6, judged frames at SPEED 1; kit
+`scratch_claude/colosseum/kyogre1` (app/parts_k1.lua). Logged FIXTURES: badges 7-8 and HM DIVE (the save had six badges),
+a FERALIGATR Lv 70 with SURF / DIVE (nobody in the save knew DIVE; METAGROSS set aside), a heal (the save's party was
+fainted), 10 ULTRA BALLS, the travel aid onto the seabed at Gull Deep's dive landing (the DIVE from the surface is ROAD r3's;
+a surfacing-state reload crashed this harness in Field.draw3d), `lq04.snagged` for the key quest's gate. Played: the GULL
+TRENCH walk to THE DROP-OFF and down; THE FIRST DIVE scene; the Kelp Steps' slope down and back up (after the stairs fix);
+the EAST RUN sweeping Wes back; wheel B -> the DROP CHUTE carrying him down into the grove; DIVER NERISE beaten; the
+Blackwater Trench in the dark (sight 20 plain / 49 WATER / 55 LIGHT / 78 RADIANT by lead), buoy A pinged, an undertow taken
+on purpose, the lane walked, buoy B pinged, the fork; DIVER CORVO beaten and his + SHADOW SHARPEDO (sh28) SNAGGED; the
+east shell, THE DOME GLIMPSED at the hatch; the BLACKWATER holding a plain lead (MILTANK) and parting for the RADIANT one;
+the Mere Tunnel's siphon pocket to pocket (held in a pocket through a pull; caught in the open and dragged back to the last
+pocket), the gallery and the stair of shelves, the wardens' cache, SURFACE in the Mere Pool's light -> HOLLOWMERE riding on
+the mere; landed; HOLLOWMERE REVEALED; SQ64 done (three shells), SQ65 done, ISOLA (NOT YET lines, then the request after the
+fixture, then the report: lq05k active, steps 1-2 done), the terraces / shrine / both stairs walked, the MERE HOUSE rest.
+The cutscene frames were re-filmed look-only (each once-flag cleared, logged). Audit (POLISH r8's sweep): one HIGH (a light
+bar on a ledge, moved) -> re-audit `out/audit8_k1b.tsv`. Note: the + rooms' fixed north camera holds the yaw, so
+HOLLOWMERE's "sweep" reads as a crane up and out over the city, not an orbit (round 2: a scene camera, as DEOXYS r1's
+SpaceScene, for a true orbit).
+* **Shadow rule (user 2026-12-18: no species a snaggable Shadow twice)**: sh91 was MANTINE - a disc Shadow - swapped in place
+  to **RELICANTH** (381 / dex 369, a Shadow nowhere else); sh28 SHARPEDO is the plan's own row.
+
+### 19.31 KYOGRE round 1 (2026-12-18): LQ05 THE TIDE CAVE - the deep under the Gull Trench and HOLLOWMERE (details in 27)
+
+| Item | Status |
+|---|---|
+| LQ05 the descent: the DROP-OFF (seabed), THE KELP STEPS, THE BLACKWATER TRENCH, THE MERE TUNNEL | **built + played** (27.2-27.3, 27.8) |
+| HOLLOWMERE, the crater city (quay, terraces, shrine, rest house, stores, falls, 8 people), SQ64 / SQ65 | **built + played** (27.4) |
+| lq05k "The Tide Bell" (ISOLA, gate = credits + badge 7 + GROUDON snagged) | steps 1-2 built + played; the bell / TIDE KEY round 2 |
+| plus/ocean (organic tracer, sculpted rock, jets / undertows / sonar / dark / siphon, cutscenes) | **built** (27.7) |
+| the PRESSURE DOME (4 rooms), the takeover, ONDRA + Shadow KYOGRE, the sealed heart | designed (27.6), round 2 |
+| 9 #15 Saltwind Deep | partial: the deep's first three zones (27); the dome round 2 |
+| 9 #38 HOLLOWMERE (new, the crater city) | arrival ring built (27.4); the second ring round 2 |
+| HOLLOWMERE round 3: the water never vanishes, 30+ palms, the TIDE SHRINE inside (3 floors), night light pools | **built + played** (27.11, 27.12) |
+| MAIN "The Drowned Choir" (the CHOIR CAVE behind the north fall + THE CHOIR; sluices / tide causeway / echo basins; HARL, MIRREN, TOLLY, QUILLON; Shadows CORSOLA / WHISCASH / PELIPPER sh112-114; the SKY CHART = LQ09's lead) | **built + played to DONE** (27.11, 27.12) |
+| HOLLOWMERE round 4: the reference's LOOK - pale crater ring, the white town up the walls (+ two high quarters), green tree-lined banks, the shrine large and domed | **built** (27.13) |
+| HOLLOWMERE round 5: one smooth rounded pale rim (OceanLook rimCap), a denser town (balconies, flower boxes, small houses), audit 0 HIGH | **built** (27.14) |
+| E5 SALTWIND "The Net Raiders" (the Cove raid, the SALTWIND ISLES, the lighthouse MIRRORS, the WINCH; SKATE / GULLY / KELLAN, Shadows SEALEO / GOREBYSS / WAILORD sh124-126), SQ53; LQ05 opens on e5.done | **built + played** (27.15) |
+
+### 19.32 LEGENDS round 12 (2026-12-18/19): the legends rooms RESHAPED (shape + density standards, 22 / 23), CUTSCENES at the chapters' beats, three leftovers
+Kit `scratch_claude/colosseum/legends12` on D: (RELOCATED path map; cache 74; no import, no IMPORT_LOCK).
+* **Shape** (user: "more rooms like the pyrite caves ... not square boxes"): new `legends/LegendShape` + `legends/LegendShapeRooms`
+  over POLISH's `polish/PolishShape` (one `-- legends12` line in PlusContent, before polish/PolishEdge). Per room an organic floor
+  (winding passages with per-point widths, chambers, nooks, rock pillars left standing, a jagged edge) -> stepped rock with
+  depth (ledge / shoulder / full), raised levels with steps; `caves` per tier with a `base` (the mesa's rock stands on its own
+  tier); `plan` for a built interior (B4 siding: bites + a lamp gallery mezzanine). Every door / trigger / entry / person /
+  obstacle / building footprint is kept open automatically (a stop line keeps a short stretch, not its width). FRONT CAP:
+  rock south of the walk is a 12-18 u shelf for its first 60 u, full behind (the camera cut's look without flattening the
+  small boxes; the room's camCut keeps the shaped rock). Round 11's generated scatter under the new rock is dropped,
+  round 10's cliff segments kept, a room's own named props snap to the rock's foot.
+  Reshaped: i5_ridge, i5_vista, i6_yard, i1_trail, i1_camp, i7_platform, lq01_trail, lq02_mesa, i3_adit, i3_gallery, i7_b4.
+  Measured (REF11 = POLISH r11's measure, desktop def + 600x1300 zoom, spawn + reach-centre spots; before -> after):
+  | room | type | zoom flat | zoom walk | near | lmk | compactness |
+  |---|---|---|---|---|---|---|
+  | i5_ridge | wild | 0.43 -> 0.37 | 0.72 -> 0.46 | 28 -> 15 | 3 -> 5 | 11.8 -> 16.0 |
+  | i5_vista | wild | 0.28 -> 0.25 | 0.71 -> 0.52 | 48 -> 27 | 1.5 -> 3.5 | 6.6 -> 14.0 |
+  | i1_trail | wild | 0.53 -> 0.42 | 0.80 -> 0.52 | 29 -> 16 | 2.5 -> 3.5 | 11.7 -> 9.0 |
+  | i1_camp | wild | 0.49 -> 0.47 | 0.61 -> 0.53 | 33 -> 22 | 2.5 -> 4 | 19.0 -> 10.2 |
+  | lq01_trail | wild | 0.06 -> 0.06 | 0.69 -> 0.41 | 18 -> 18 | 3 -> 5.5 | 16.7 -> 14.2 |
+  | lq02_mesa | wild | 0.65 -> 0.63 | 0.87 -> 0.83 | 18 -> 23 | 0.5 -> 1.5 | 9.1 -> 13.1 |
+  | i6_yard | town | 0.50 -> 0.45 | 0.73 -> 0.67 | 19 -> 22 | 1.5 -> 1.5 | 12.0 -> 9.9 |
+  | i7_platform | town | 0.23 -> 0.24 | 0.60 -> 0.55 | 30 -> 30 | 3.5 -> 2.5 | 18.4 -> 17.9 |
+  | i3_adit | cave | 0.19 -> 0.19 | 0.76 -> 0.55 | 48 -> 28 | 1 -> 4.5 | 7.0 -> 8.4 |
+  | i3_gallery | cave | 0.35 -> 0.35 | 0.22 -> 0.21 | 42 -> 43 | 2 -> 2 | 3.7 -> 4.8 |
+  | i7_b4 | cave | 0.18 -> 0.23 | 0.31 -> 0.28 | 58 -> 20 | 2 -> 2.5 | 3.2 -> 5.1 |
+  Pass lines met after: caves i3_adit / i7_b4 all four; the wild rooms near + landmarks (not yet the disc valley's walk
+  <= 0.29 / flat <= 0.17: grass / sand floors with walk 0.41-0.53); the mesa's puzzle floor (light lines) stays wide by design.
+  Not reshaped this round: i2_* (pass the cave lines already), i3_haulage / cells / lab, lq01 ice caves (slide puzzles),
+  lq01_chamber, lq03_*, i6 interiors, i7_box / shed / cars.
+  Reach (4 u BFS from entry 1, tests) every door / trigger / person in all eleven; POLISH r9 audit (portrait): 0 HIGH.
+* **Cutscenes** (user: "cutscenes ... for pieces that fit"): a `scene()` helper in each quest file over plus/space/SpaceScene
+  (scene lock, letterbox bars - drawn in the legends rooms by one `-- legends12` line in LegendLook.drawScreen - the scene
+  camera along 3-4 eased shots, the "!" over a person, the beat's own lines, back to the field camera; once per save, a
+  `scene_*` flag; no skip: none can be replayed): I1 DACE's camp reveal (`i1.camp`), I2 the cistern (`i2.cistern`), I3 the
+  Rustgate adit (`i3.adit`), I5 the overlook (`i5.vista`), I6 SABLE on the relay roof (`i6.talk_sable`), I7 VESK's escape
+  on the train (`i7.depart`), LQ01 ARTICUNO in the frost rig (`lq01.talk_halvard`), LQ02 ZAPDOS on the mast
+  (`lq02.talk_liesel`), LQ03 MOLTRES in the kiln car (`lq03.talk_kilner`). Played in the app (PART SCENE12, fixtures logged:
+  warp + the beat's flags), SPEED 1 frames `legends12/shots/l12_scene_<beat>_1..6.png`. A beat that fires on arrival waits
+  0.2 s so the scene camera binds to the new room.
+* **Leftovers**: CORRA's second introduction (`i1.talk_corra`: after P2 she greets Wes as the rider from the relay hut,
+  `corra_ask_met`); the MARKET CARD (sq38.key) takes 10% off in THE UNDER's money marts (rooms M4_*; LegendKeys wraps
+  FieldShop:price once, coupon marts unchanged); SQ41's CHINCHOU turns LIGHT (tier 1) once the Glow has started and it is in
+  the party (LegendField, through LightField.unlocked / partyOf and LightRules.tier / promote only; flag `sq41.lit`).
+* **Tests**: `tests/colosseum_legends12_test.lua` (197 checks); one anchored test update (legends11: the dense-layer count
+  includes what round 12's rock buried); lq01_trail's spec keeps the STRENGTH boulder's push cell open (legends1's check). Full colosseum suite
+  224 / 224 green.
+
+### 27.9 KYOGRE round 2 (2026-12-19): the DIVE crash, HMs from fainted POKeMON, HOLLOWMERE to the user's map, organic water, the PRESSURE DOME
+
+* **TOP BUG - the real DIVE crashed ("Cannot render a Canvas to itself", Field.draw3d)**: root cause found with a draw
+  probe - `plus/ux/QuestMarkers.draw3d` did `g.push("all")`, bound its shader, then errored in `headTop` on a person / rider
+  whose mesh poses without a skin; the error was swallowed by the field draw's `pcall` WITHOUT its `g.pop()`, so the draw's
+  own `g.pop()` restored the PASS's state - the field canvas still bound - and the final `g.draw(self.canvas)` drew the canvas
+  into itself (then `present()` refused). Fixed at the root twice over: `render/DrawGuard` (new) records the stack depth before
+  every field draw and unwinds to it before the blit (Field.draw3d, HmGround.draw3d, RoadPatch.draw3d: one "-- kyogre2" line
+  each at the push and the pop), and QuestMarkers.headTop checks the skin (one tagged line). Test: a fake LÖVE stack that
+  draws-into-itself errors, the unguarded draw reproduces the crash, the guarded one blits; 600 broken frames leak no level.
+  **Played**: the real DIVE from the sea surface (Gull Rock -> SURF -> Gull Deep -> DIVE -> the seabed -> SURFACE in the shaft
+  -> riding) twice in a row at SPEED 1 frames, no crash; the DIVE down from HOLLOWMERE's dark water into the Mere Tunnel too.
+* **User: "hms should work even if a pokemon is fainted"** (Gen 3's rule): `HmCore.canUse` now lets a fainted POKeMON that
+  knows the move use it in the field (an awake one first); a run that forbids it passes `fainted = false` (HmObstacles'
+  FAINTED_OK nil = the rule). plus7 / plus8 tests' two checks moved to the explicit refusal. **Played** SURF + DIVE + SURFACE
+  twice with FERALIGATR at 0 HP.
+* **User: "the dive circle is under water and not visible"**: `plus/ocean/DiveMarks` (new) draws every DIVE spot ON the
+  water - a dark deep-water patch, a shimmering rim and slow ripples, just above the local surface (the sea level, a pool, the
+  lake WITH its tide), depth-tested, not depth-written (no z-fight) - and every SURFACE spot under water as a lit ring with a
+  faint column of light; the deep obstacles' round disc models are hidden. Hooked in HmGround / RoadPatch draws (one line each).
+* **User: "not every water or dive section should be circular"**: water / deep obstacles may carry `poly` (a natural outline)
+  and `holes` (an island, a causeway): hm/HmSurf tests the outline (in-water, landing, the dive patch, the SURF bump ahead, the
+  entry point) and blocks on foot with rectangles rasterised from it (`polyRects`); HmObstacles' A-press facing reads the water
+  just ahead; OceanLook's lake clips to the outline in the shader (crossings + edge distance: shore foam, depth shading);
+  DiveMarks draws outlines, and circle spots (the sea's dark water, the seabed's / tunnel's shafts) with an organic,
+  seeded wobble. HOLLOWMERE's mere is ONE outline (68 points: bays, headlands, coves, an inlet round the island) and its dark
+  DIVE water an irregular patch.
+* **HOLLOWMERE rebuilt to the USER's 2D map** (scratch only, a layout guide; our own buildings / names / people): the CRATER
+  RING all round (300 u layered walls, `face.strata` - OceanRock; a low lip on the camera's south); THE MERE in the SOUTH half;
+  its dark DIVE water at the far south (where Wes comes up); THE TIDE SHRINE (a tower) on an ISLAND in the north of the mere,
+  stone CAUSEWAYS to the WEST and EAST PLAZAS (white stone; the MERE HOUSE and MERE STORES on the east plaza); GRASSY BANKS with
+  trees (south-west / south-east); the TOWN TERRACED up the walls (west / east 24, NW / NE 48, north 30, archive 56) with stairs;
+  homes sunk into the rock; falls from the walls; the sky's shafts; soft GRASS / SAND / WHITE STONE patches (PolishTerrain).
+  From the SEA it is a cliff ring (`hollowmere_ring`, road/RoadSea rings: no landing) just north of Gull Deep's dark water.
+  OceanShape `fill`: one- and two-cell rock slivers between areas closed. Density (section 22, measured offline on the grid at
+  8 spots, the zoom frame): walk 0.53 / near 15 u / 2 landmarks / 3 levels - inside the outdoor-town lines; two open spots (the
+  north terrace's stair landing 49 u, the archive 38 u). Flat-tile share of the night-lit portrait frames: 0.44 (the line is
+  0.32 at 13:00; the save's clock was night - dark tiles count as flat).
+* **Round 2 content** (section 27.6's design):
+  - THE TIDE BELL (lq05k): strike the island's bell at HIGH water (OceanRules.tide: the mere rises / falls 2.5 u on a 36 s
+    breath, drawn); a wrong strike only knocks; SCENE: the bell's note runs down the tunnel. LIEUTENANT VASK comes up to the
+    trench's hatch (+ Shadow MILOTIC sh100, appended; a Shadow nowhere else) - the TIDE KEY (row 0x7E35, LegendKeys locks the
+    hatch's door `to_dome`).
+  - THE PRESSURE DOME, 4 rooms (built plans: U / L / winding pipes / a ring): the AIRLOCK (cycle the lock: ocean.locks;
+    TECH ORRIN), the BALLAST HALL (PUZZLE 4: three tanks, two always flooded, pump stations move the dry one; lifts run on
+    their tank, the deck hatch wants C dry - every state has a way on and back, tested by search; BALLAST CHIEF DUNE; LENS 1),
+    the PUMP SPINE (PUZZLE 5: sonar in flooded pipes, the dark; intakes sweep Wes back to the junction; DIVER VARN (SKELL until round 3); LENS 2),
+    the CAGE HALL (KYOGRE in the PRESSURE CAGE - the disc's model by reference, squeezed in beats until the takeover; the CROWN
+    lens needs a RADIANT lead: THE TAKEOVER - every line gold; CAPTAIN ONDRA with Shadow KYOGRE Lv 66 + SHARPEDO / LANTURN /
+    WALREIN / KINGDRA: at half, THE DOME FLOODS - rain (LegendPhase) + the flood (UmbralPhase vents: 8 % a turn to Wes's
+    side without Light); ONDRA escapes up the emergency lift; the CROWN after her: 3.7 re-clamp, or THE SEALED HEART (3
+    RADIANT via LightRules.radiantsNeeded; sets `light.sealed_kyogre` - E9's LightDepths does not watch KYOGRE); the END BEAT:
+    the tides move again, rewards, LQ05 DONE. ONDRA is one battle with phases (not a double: no double + trainer row exists).
+  - CUTSCENES: the bell rings, the dome, KYOGRE in the cage (the captive reveal + ONDRA's first words), the takeover, ONDRA's
+    escape, the tides move (and round 1's HOLLOWMERE reveal now orbits: `lq05.scene` lets the room's framing step aside -
+    OceanField, as LavaField; the scene camera is kept out of the rock).
+* **Files**: render/DrawGuard.lua, plus/ocean/DiveMarks.lua (new); plus/ocean OceanRules (tide, ballast, lenses), OceanField
+  (scene camera / shake / camera clip, locks, captives, the heart, p.oceanTide / Ballast / Dry / Light / Heart / Unseal /
+  Scene / Shake), OceanLook (lake outline + tide, sky shafts, falls on any wall), OceanRock (strata), OceanShape (fill); rooms
+  hollowmere (rebuilt), lq05_airlock / ballast / spine / cage (new), lq05_trench (+ door, VASK); quests lq05 / lq05k; trainers
+  lq05 (+ crew, ONDRA) / lq05k (new); text lq05 / lq05k / lq05_items (new); roster sh100. Anchored "-- kyogre2" lines: Field,
+  HmGround (x3), RoadPatch (x3), QuestMarkers, HmCore, HmObstacles (x2), HmSurf (outline pools), sea_s1 (the ring), manifest;
+  tests plus7 / plus8 (one check each). Test: tests/colosseum_kyogre2_test.lua.
+* **User bug: "camera glitches" in the ping zones** (the trench's sonar / undertow areas): reproduced at SPEED 1 with a
+  per-frame camera log (kit PART K2PING): the round-2 rock clip had wrapped `f:camera` and wrote `camDistEff` on every DRAW,
+  fighting Field's own eased distance in the UPDATE - the eye distance flipped direction 39 times in 1,466 frames, 6 jumps
+  over 12 u, with Wes almost still. Root fix: the clip now feeds Field's `want` through PolishCamGuard's field hook (wrapped
+  once from OceanField), so Field's fast-in / slow-out easing is the only writer; the rock test treats rock south of the walk
+  as the low lip it is drawn as (it pulled the camera in for nothing); an undertow sweep CUTS the camera's target to Wes under
+  the flash instead of whipping across the trench. After (2,509 frames, both buoys pinged, one sweep taken): 1 flip; the
+  one large step is the sweep's cut; the rest are Field's eased pull-ins in front of the ramp's overhanging rock. The dark
+  radius was already eased. Test: Field's easing over 200 frames at a buoy - no flips, no jumps; the cut on a sweep.
+* **Scenes as shots** (coordinator / user 2026-12-19: no orbit of Wes; a subject per shot): every new scene and the
+  HOLLOWMERE reveal use SpaceScene's `p.sceneCam { eye, at }` with letterbox bars - the reveal frames the dark water, the
+  whole crater from high over the mere, the west terraces, the shrine island; the bell, the dome, KYOGRE in the cage then
+  ONDRA on the gallery, the takeover's crown then the dome's gold lines, ONDRA's escape to the lift, the sealed heart, the
+  tides. Test: no `ease` orbit in those scripts; every shot's eye outside the room's rock (OceanField.solid). Round 1's three
+  older scenes (the first dive, the dark, the hatch) are left to the SCENES agent's conversion.
+* **Rests in the dome**: the crew's lockers in the airlock's hall, at the spine's pump heart and by the cage hall's door
+  (`lq05.first_aid`) - played: without them the LIGHT POKeMON fainted in the crew's battles and no lens could be turned.
+* **POLISH r12 audit (3 HIGH in hollowmere, a prop cutting off a person)**: the island's columns / lamps / trees moved off the
+  causeways' mouths and ISOLA / MAREN re-placed; a prop-aware reach (kit lua1/propreach.lua: solid pieces, buildings, the
+  water) finds nothing cut off in hollowmere, the airlock, the spine or the cage. PolishWater (POLISH r12) not adopted: the
+  mere and its dark water run on this round's own outline path end to end (HmSurf outline pools, the lake shader, DiveMarks).
+
+### 27.10 Played (real app, KYOGRE round 2)
+
+Real app, kit `scratch_claude/colosseum/kyogre2` (app/parts_k2.lua: K2DIVE, K2PLAY, K2SCENES, K2PING, K2TOP; K1LOOK for the
+look sets), on round 1's final save (out/slot_k1_final_state). Travel at SPEED 4-6, judged frames at SPEED 1.
+* The DIVE from the sea surface twice (Gull Rock -> SURF -> Gull Deep -> DIVE -> the seabed -> SURFACE in the shaft ->
+  riding) with FERALIGATR fainted; no crash. The DIVE from HOLLOWMERE's dark south water into the Mere Tunnel (SURF from the
+  south-west bank on the outline pool, a wild battle on the way).
+* THE TIDE BELL: a dull strike at low water, then rung at high water; LIEUTENANT VASK at the hatch beaten -> the TIDE KEY;
+  the hatch -> the dome. Airlock cycled, TECH ORRIN; the ballast: pump A<->B, lift 1, pump B<->C, lift 2, BALLAST CHIEF
+  DUNE, LENS 1, the deck hatch open with C dry; the spine: a wrong pipe swept back, three pings, DIVER VARN (SKELL until round 3)'s junction, the
+  locker, LENS 2; the cage hall: the reveal, the locker, THE TAKEOVER with UMBREON (RADIANT), ONDRA: the first battle - the
+  dome flooded at half (both phase rules fired) and KYOGRE was SNAGGED (sh29) - lost to the rest of her team (whiteout); the
+  rematch (`ondra2`, as LQ01-LQ04) won; ONDRA's escape; the crown: KYOGRE's sealed heart needs 3 RADIANT (this party: 1 -
+  as designed, not opened); the end beat: the tides move, the rewards, **LQ05 DONE**.
+* Snagged in play this round: KYOGRE (sh29). MILOTIC (sh100) was knocked out, not snagged (VASK's battle ran before the
+  harness's SNAG hook was set) - owed to a later holder by the Recovery rule.
+* FIXTURES (logged): heals at the start / before VASK (the party carried round 1's fainted POKeMON); FERALIGATR kept at 0 HP
+  for the HM rule's play; 10 ULTRA BALLS; UMBREON led; the travel aid from the Mere Tunnel to the trench's hatch (round 1
+  played that route); after the whiteout at ONDRA, a travel aid back to the cage hall. Scene frames re-filmed look-only
+  (flags cleared / set, the bell's tide held high - logged).
+
+### 27.11 KYOGRE round 3 (2026-12-19): the water bug, palms, the TIDE SHRINE inside, "The Drowned Choir", the leftovers
+
+User 2026-12-19: "hollowmere needs more palm trees and the middle tall building should be able to be entered and a hidden
+cave behind the waterfall to the north with a main quest in there also i noticed sometimes the water disappears in the town".
+* **THE WATER DISAPPEARING (root cause)**: round 2's tide (+-2.5 round a base of 0.5) took the lake's surface to -2 at low
+  water - under the bed at 0, so the depth test hid the whole lake for about a quarter of every 36 s breath (12 of 38 s on
+  the east bank, 21 of 38 s from the island in the before frames). Fix: `OceanLook.lakeY` (base + tide, never under
+  `lake.minY`, default 0.4), the lake cells built at 0 and lifted by the shader's `rise`; HOLLOWMERE's tide is now +-1.0
+  round 1.4; DiveMarks rides the same height. Test: the lowest surface over every tide >= 0.3, the bed under the outline.
+* **PALMS**: 30 disc palms by reference (`phenac.palm`, with their leaves) in clusters along the banks, the plazas, the
+  terraces and the island; the four round-1 pines on the banks swapped for palms. Each on its tier, dry, clear of people /
+  triggers (test), reach unchanged (prop-aware BFS: 0 cut off).
+* **THE TIDE SHRINE inside** (`plus:mere_shrine`, ns `mere_shrine`): the island tower's door on its causeway side; a round
+  ground hall with four alcoves (the WARDENS' MURALS - the founders, the sleeper, the bell, the song behind the falls),
+  KEEPER ODALIA and the offering basin (a rest); the KEEPERS' GALLERY (36), a crescent up the west stair (NOVICE PIM, the
+  archive); the BELL CHAMBER (72) up the north stair - the inner bell and the TIDE GLASS (reads the mere's tide now: the
+  TIDE BELL's clock). A porch with slanted sides (low lips: no tall wall between the camera and Wes). ODALIA's hint after
+  LQ05 opens the MAIN quest.
+* **"The Drowned Choir"** (MAIN, ns `choir`, chapter E5, opens with LQ05 done): the founders hid their SKY CHART - where the
+  sky's sleeper roosts above HIGHMESA (LQ09's spire) - in a singing cave behind the great fall; the Collector's sky crew
+  (Skell's people) got there first. The way in: a slot in the archive terrace behind the great fall (hidden by the water;
+  an OceanField lock until LQ05 is done). Rooms `plus:choir_cave` (five levels: the fall ledge 52, the sluice gallery 32,
+  the spring grotto 32, the drowned floor 12 round the drowned pool 0, the choir gate 40) and `plus:choir_heart` (the hall
+  12 round the choir pool, the west terrace 28, the north-east terrace 44, the founders' chamber 60). Puzzles, each its own
+  kind: (1) THE SLUICES - two wheels turn two falls from one place to another (falls' `when`, OceanField locks): the
+  gallery's wheel clears the arch into the grotto, the grotto's wheel clears the west stair (never a way shut behind Wes);
+  (2) THE DROWNED CAUSEWAY - the pool breathes with the mere's tide (9 +- 4.5): the causeway (12) is drowned and shut near
+  high water (OceanField `tideBelow`), the TIDE MARK reads the water; the pool is a draw-only lake SHEET (no SURF round it);
+  (3) THE ECHO BASINS - four basins answer with 4 / 3 / 2 / 1 echoes; the CHOIR STONE: sing as the water falls (most first)
+  - a wrong basin lets the song die away (start again), the song opens the CHOIR DOOR and runs the pool's fall. Trainers:
+  SKY SCOUT HARL (+ Shadow CORSOLA sh112), SKY SCOUT MIRREN (+ Shadow WHISCASH sh113), SKY CREWMAN TOLLY, PILOT QUILLON
+  (+ Shadow PELIPPER sh114, single battle) - three rows appended to the roster (unique species). Scenes on subjects
+  (SceneCam p.scenePlay / p.shot): the cave revealed, each sluice, the floor, the choir, the song, the pilot, the chart.
+  Rewards: MYSTIC WATER, RARE CANDY x2, MAX REVIVE, BIG PEARL x2 (+ BIG PEARL, REVIVAL HERB x2, STAR PIECE, MAX REVIVE, PP UP
+  as finds); flag `choir.lead_lq09` for LQ09's author.
+* **Leftovers**: the south DIVE patch's outline made truly irregular (15 points, radii 2:1 - round 2's nine points made a
+  ring); HOLLOWMERE at night: 18 lantern posts on every tier (lights/NightLights pools them after dusk), the day look checked
+  at noon; the dome's arrival scene and the crown's burn now SceneCam shots on subjects; VASK's MILOTIC (knocked out in round
+  2) - VASK waits at HOLLOWMERE's east plaza while it is owed and fields it ONCE as a 3.7 re-issue (`reissued = "sh100"` on
+  the row: PlusBattle.trainerSpec keeps the field, PlusShadow marks it spent); round 2's dome crew had no lines (ORRIN /
+  DUNE / the junction diver / the cage tech showed their keys) - written; the junction diver SKELL renamed VARN (LQ09's Skell
+  is the sky crew's chief).
+* Engine (plus/ocean, tagged kyogre3): OceanLook.lakeY, lake `sheets`, falls `when`; OceanField locks `tideBelow`, a lock's
+  line may be "ns.key"; OceanShape.reach's optional `free`. Hooks elsewhere: PlusBattle.trainerSpec (one line, re-issue
+  field), OceanLook's MODELS+ r2 line (MpOcean2.install). Test: tests/colosseum_kyogre3_test.lua.
+
+### 27.12 Played (real app, KYOGRE round 3)
+
+Real app, kit `scratch_claude/colosseum/kyogre3` (app/parts_k3.lua: K3WATER, K3CHOIR, K3TOP, K3SCENES; K1LOOK for the
+look sets), on round 2's final save (out/slot_k2_all_done). Travel at SPEED 6, judged frames at SPEED 1.
+* THE WATER BUG reproduced and fixed: one 36 s breath from the east bank and the island with round 2's numbers (replayed
+  look-only) - the surface under the bed 12 of 38 s and 21 of 38 s (frames k3_water_before_*); with the fix 0 of 38 s
+  (k3_water_after_*). The lake never left the frame again in any run this round (day, night, portrait).
+* THE TIDE SHRINE walked from the island's door: the hall, the gallery, the bell chamber, back out (k1_k3sh*); the porch's
+  first cut (a narrow corridor with tall walls beside the camera) re-shaped into a slanted porch.
+* "THE DROWNED CHOIR" to DONE: HOLLOWMERE's grand stair to the archive terrace, through the great fall (the slot: the
+  water hides Wes), the cave revealed; the stair and arch falls tried shut; the GALLERY WHEEL (the arch clears), SKY SCOUT
+  HARL (Shadow CORSOLA SNAGGED), the GROTTO WHEEL (the stair clears), down to the drowned floor; the TIDE MARK; across the
+  DROWNED CAUSEWAY at low water; SKY SCOUT MIRREN (Shadow WHISCASH SNAGGED); THE CHOIR; basin A first (the song dies away),
+  then B, D, A, C - the song, the door; PILOT QUILLON (Shadow PELIPPER SNAGGED); the SKY CHART, ODALIA, the rewards; quest
+  done, `choir.lead_lq09`. Every scene on subjects (SceneCam: 0 fallbacks).
+  FIXTURES (logged): a heal + 10 ULTRA BALLS at the start; the travel aid into HOLLOWMERE (warp to entry 1); before the
+  pilot (from out/slot_k3_chamber) a heal + 15 ULTRA BALLS and UMBREON led - the first tries knocked PELIPPER out in one
+  hit (won, not snagged) or threw from full HP and whited out; a resume placement on the drowned floor (resume only).
+  Found by the play: the harness's walk answered YES to a basin it walked past (the song reset) - the basins now ask
+  before they sound and basin B stands in a nook off the terrace's way.
+* VASK's MILOTIC: VASK at HOLLOWMERE's east plaza, the rematch (MILOTIC as a 3.7 re-issue) - MILOTIC SNAGGED (the battle
+  then lost to his GYARADOS / STARMIE: the snag is kept, Wes woke at the last rest).
+* HOLLOWMERE at noon and at 23:00 (the clock pinned, look only): the day bright and readable; at night the lantern posts
+  pool light along the banks, the plazas and every terrace (k3_k3top*_720 / _1380, default + portrait).
+* The dome's arrival and the takeover's crown re-shot as SceneCam shots (k2_s2_the_dome_*, k2_s4_takeover_*).
+* Suite: `colosseum_*_test.lua` 235 files, 0 failing (tests/colosseum_kyogre3_test.lua 141 checks).
+
+### 27.13 KYOGRE round 4 (2026-12-19): HOLLOWMERE reads like the reference (its LOOK)
+
+After the coordinator's critique of the round-3 overhead next to the user's reference map (layout guide only - every
+building and detail original or a disc piece by reference, no copied art):
+* **PALE crater**: the walls a pale cave stone (by reference, M3_cave_1F_1) tinted grey-white, the crowns and the terrace /
+  shore edges Phenac's pale paving (the edges with a faint warm cast - the reference's rosy rim), soft strata, light crowns
+  (topDark 0.06): from above the crater ring reads as a pale ring framing the town (overhead framed wider: TOPDIST 2300).
+* **THE WHITE TOWN**: every building white stone (phenac style - the old dark coast sheds swapped), and a packed town up
+  the west, east and north walls - 31 more phenac kit shells (houses, towers, L-houses, terraces, huts) and disc domed /
+  sandstone houses by reference, placed by a greedy packer (kyogre4/tmp/town.lua) that keeps every person / door / trigger /
+  find / entry / ramp reachable with the shells standing; two HIGH QUARTERS (72) cut back above the NW / NE terraces with
+  their own stairs - the town on six levels (6 plazas, 24, 30, 48, 56, 72). The rest house and the stores stay among them.
+* **GREEN banks**: 24 trees (round bushes as trees, pines) clustered on the south-west / south-east banks, the grass kept.
+* **THE TIDE SHRINE dominant**: the island widened (radius ~95), the shrine a four-storey white stepped tower (92 x 84) with
+  a dome on its crown; its door, the r3 interior, ISOLA, the bell kept (ISOLA and the island's dressing moved off the new
+  footprint; the causeways meet the wider island).
+* Found by the audit: VASK (round 3) stood inside the rest house's footprint - moved onto the plaza.
+* MODELS+ r3's white-town kit (mp_town, original models) used where it fits: domed roof caps and chimneys on half the
+  kit shells (`parts`), a white round tower in the NW high quarter; the low lips' crowns narrowed (80 -> 26) into a thin
+  warm stone edging. Audit (kit kyogre4, POLISH r8 sweep; the kit's copy samples an OUTLINE pool inside its outline only):
+  the lane / door findings fixed (a plaza tower and a planter moved off the SW bank's lane and the shops' doors) - 0 HIGH
+  (out/audit8_k4g.tsv: 44 LOW, 1 MED). Three disc sandstone houses swapped for MODELS+ r3's white houses.
+* Test: tests/colosseum_kyogre4_test.lua.
+
+### 27.14 KYOGRE round 5 (2026-12-19): the smooth pale rim, a denser town, the audit's HIGHs
+
+* **THE RIM** (coordinator: the walls read as crumpled folded tan slabs flapping round the rim): the sculpted walls keep
+  no overhang (`over` 0), a gentle wide noise (amp 9 / scale 96), almost no crown (4), 170 tall, a cooler pale tint; over
+  every rock cell of the grid (and a skirt past the bounds) one SMOOTH ROUNDED PALE RIM is drawn - `ocean.rimCap`
+  (plus/ocean/OceanLook.rimVerts / rimProfile): the height from the distance to the nearest walk (multi-source BFS) - the
+  wall's top at the walk's edge, a rounded rise to a crest, then one ring height all round - box-blurred (no steps where the
+  nearest terrace changes), its outer flank falling away past an ellipse round the room (the ring reads as a pale island
+  ring from above); colour baked (pale grey-white, a soft light from the north-west, the inner lip a shade darker), lit by
+  the room's ambient (night: a pale moonlit ring). Built once per room (~130k vertices at an 8 u step, 0.06 s).
+* **DENSER TOWN**: 14 more small white houses / towers (MODELS+ mp_town, 0.6-0.8 scale) packed along the terrace edges with
+  narrower lanes (kyogre5/tmp/town_dense.lua, the BFS still keeping every person / door / trigger / find / entry / ramp
+  reachable); balconies and flower boxes (mp_town) on 21 two-storey shells (`parts`).
+* **MODELS+ r4's kit part 2 (mp_town2)**: 13 lane pieces (olive urns, planter beds, market stalls, twin lamp posts; placed
+  by kyogre5/tmp/props5.lua, kept off every house and lane), awnings and wall lanterns on the kit shells (`parts`), and
+  six STAIR FLIGHTS (no collision) laid over the north-rising ramps - each on its own walkable ramp (grand stair, archive
+  stair, the two high quarters, the west / east terraces' stairs to the NW / NE).
+* **The audit's 5 REACH HIGHs** (POLISH r14: hollowmere to_choir, lq05_ballast to_spine, lq05_cage to_trench, lq05_spine's
+  board, choir_cave HARL): four were OceanField's LOCKS (gated by design - the slot until LQ05, the ballast / cage locks,
+  the arch fall) counted as props: their dyn ids are now `hm_ocean_*` (the audit's mechanism class: "gated by design",
+  LOW); the spine's board stood in the rock (no front) - moved onto the pipe's wall. Kit audit of all eleven KYOGRE rooms
+  on a pre-LQ05 save: 0 HIGH, 0 MED (a shrine fern moved off the relief).
+* **Round 5b** (coordinator: the rim read as a FLAT featureless disc, saw-toothed at the town, the walls still mottled
+  beige): RELIEF on the ring - radial ridges and gullies (38 round, wandering) and a rolling noise, faded in from the inner
+  edge; the outer flank falls under the SEA (a blue sea plane round the ring out to the horizon: the reference's pale island
+  ring); a SOFT inner edge (cells touching the walk drawn with their walk corners pulled half a cell toward the rock: a
+  chamfered edge, no 8 u steps); the walls' tint cooler. (The wall picture itself - a pale cave stone - keeps some mottling.)
+* **POKeMON CENTER + MART** (user 2026-12-19: "a POKeMON CENTER that looks like the PHENAC POKeMON CENTER building, same
+  with the MART"): Phenac's own buildings by reference - `phenac.pokecenter` (new cut: a box round Phenac's PC in M1_out,
+  its door at -147, 181 - the disc room's warp to M1_pc_1F) and `phenac.mart_tower` (Phenac's mart: its door the warp to
+  M1_shop_1F) - on the north terrace either side of the grand stair, doors facing the camera (`shell = false`: assets/
+  Buildings draws no kit shell). Their doors lead into the + towns' PC / mart rooms (dress "pc" / "mart", the disc PC's
+  atlas by reference, as Cinderstep's); the nurse heals and opens the PC (new `p.pc` beside `p.mart` in assets/Buildings),
+  the clerk sells. Played: in through the PC door, a heal (the lead's HP set to 1 first, logged), the PC's storage opened,
+  out, into the MART, FRESH WATER bought ($200).
+* Test: tests/colosseum_kyogre5_test.lua (kyogre2 / kyogre4's wall-height checks read the rim's crest now).
+
+### 27.15 KYOGRE round 6 (2026-12-19): chapter E5 SALTWIND "The Net Raiders" - the chapter LQ05 is gated on
+
+* **E5's MAIN quest** (`quests/e5.lua`, ns `e5`; gate: the credits + E4 done; HARBOURMASTER WADE's mail): CAPTAIN ONDRA's
+  remnant divers cut and haul off SALTWIND COVE's nets night after night. Wes catches RAIDER SKATE at the Cove (+ Shadow
+  SEALEO sh124); Skate rows north-east to the **SALTWIND ISLES** (new: `plus:saltwind_isles`, an island in the open sea - a
+  new islet + stop + door on the ROAD's Saltwind Sea, `sea_s1`, entry 15 to come back surfing; the sea to the horizon by
+  OceanLook.rimCap's sea plane). On the Isles: NETTER BRISA on the beach, the cliff path to the headland and the
+  LIGHTHOUSE knoll; the raiders' path across the reef is lost in the dark (an OceanField lock) until the lighthouse is lit;
+  RAIDER GULLY (+ Shadow GOREBYSS sh125) on the reef; the raiders' CAMP of stolen nets and BOSUN KELLAN (+ Shadow WAILORD
+  sh126) at the SALVAGE WINCH. The winch's DIVING BELL comes up with the raiders' log: the nets hauled the ribs of a
+  PRESSURE DOME down past the end of the GULL TRENCH, for Ondra - "before the big one wakes". E5 ends; **LQ05 "The Tide
+  Cave" opens on `e5.done`** (lq05's offer: credits + e5.done, or a save already down the deep) - no fixture.
+* **Puzzles** (distinct from LQ05's sluices / tide / echoes / ballast / sonar / lenses): P1 THE MIRRORS (the lighthouse's
+  lamp room, `plus:saltwind_light`: three mirrors, a quarter-turn each; the beam's stop names the wrong mirror; lit, the
+  beam shows the reef path), P2 THE WINCH (the bell's depth summed from the camp's three notes - 10 under the pier mark,
+  the mark = the buoy chain, the chain 8 fathoms: 18; a wrong depth only scrapes the bell).
+* **SQ53 "Lighthouse Keeper"** (section 4; `quests/sq53.lua`): KEEPER BRAM asks Wes to set his mirrors right; the lamp lit,
+  his reward and the Lati hint (two winged POKeMON on the far isle that answer only light - LQ06 / LQ07 later).
+* Scenes on subjects (SceneCam): the jetty raid, the Isles revealed, the beam over the reef, the camp, the bosun, the bell.
+* Rewards: ULTRA BALL x5, FULL RESTORE x2, NUGGET (E5); MAX REVIVE, STAR PIECE x2 (SQ53); two finds on the Isles.
+* **Played to DONE** (kit kyogre6, K6E5, on UMBRAL r3's post-credits save: E2 done, nothing of E4 / LQ04 / LQ05; FIXTURES
+  logged: e4.done - E4 is POSTGAME's chapter; round 1's badges / SURF / DIVE; heals + ULTRA BALLS; UMBREON led; travel
+  aids: a warp to the Cove, the sea crossing to the Isles): WADE, the jetty raid - SKATE beaten, Shadow SEALEO SNAGGED;
+  the Isles, BRISA; the lighthouse - BRAM (SQ53), the MIRRORS (wrong turns first: the beam's stops logged), the lamp lit;
+  SQ53 done; the reef path, GULLY (GOREBYSS knocked out: owed to the 3.7 re-issue), the camp, KELLAN - Shadow WAILORD
+  SNAGGED; the WINCH (a wrong depth first, then 18), the bell, the log: E5 done; LQ05's offer then true (the journal's own
+  condition test).
+* Hooks: `saltwind_cove` (WADE, SKATE, the raid trigger), `sea_s1` (the islet, its stop, the door, entry 15), `lq05`'s
+  offer, the manifest - tagged kyogre6. Test: tests/colosseum_kyogre6_test.lua.
+
+### 27.16 KYOGRE round 7 (2026-12-19): HOLLOWMERE seen from the sea; LQ06 "Nets over the Isles" (Latias)
+
+* **HOLLOWMERE visible from outside** (the user, through the coordinator): on the Saltwind Sea (`plus:sea_s1`) the town now
+  reads "right there, past the ring" from GULL DEEP - the DIVE spot that leads in (its buoy just south of the ring). A cheap
+  distant-view proxy in the town's own pieces (29 render-only decor pieces in the segment's `decor.place`: the TIDE SHRINE
+  as a tall white house on an islet in the ring's lagoon - `islands.hollowmere_town` - two white towers beside it, the white
+  town stacked on the ring's north / west / east tops as the real town climbs its walls, palms on the near rim and the islet)
+  and the great fall on the ring's inner north face (the segment's `falls`: road/RoadFalls' sheet, mist and pool). The ring
+  is lowered 260 -> 120 so the town shows over its near side; it stays a cliff ring (road/RoadSea rings: no landing, no SURF
+  through) - the way in is still the DIVE. Shots k3_k7v_1_approach / _2_at_the_dive_mark / _3_wide_ring (SPEED 1).
+* **LQ06 "Nets over the Isles"** (`quests/lq06.lua`, ns `lq06`; the legendaries row LQ06, roster sh30; gate E5 done, SURF to
+  reach the isles): KEEPER BRAM (once SQ53 is done) saw a RED SHAPE in the poachers' nets under his beam. Three new OUTER
+  ISLES on `plus:saltwind_isles` (irregular outlines, across open water - SURF): GANNET ISLE (NETTER DORRY), THE SKERRY
+  (NETTER PRUE), THE NETTING YARD (NETTER COLE, POACHER HASK). The yard's net hangs over LATIAS (an OceanField captive: the
+  disc's battle model by reference) from three pulley posts - PUZZLE: THE NET PULLEYS (each lever heaves its own corner and
+  slackens the next one round: a ring of toggles from north low / east up / south low to all three up; never a lock). The
+  net reveal is a SceneCam scene; the net drops, HASK calls his already-turned LATIAS: Shadow LATIAS Lv 64 + PELIPPER /
+  SHARPEDO / CRAWDAUNT (single battle; a knocked-out LATIAS meets Wes again: hask2). Snagged: HASK flees toward a ship on
+  the outer reef (LQ07's lead). Rewards: FULL RESTORE x2, RARE CANDY.
+* **Played to DONE** (kit kyogre6, K7LQ06, on the E5 save; fixtures logged: heals + ULTRA BALLS, UMBREON led, travel aids =
+  warps to the lighthouse and between the isles' landings for the SURF crossings): BRAM's scene, the isles, the yard's net
+  reveal, the pulleys (a wrong pull and back first), HASK - Shadow LATIAS SNAGGED (shots k7_bt_lq06_hask_*).
+* LQ07 / LQ08 not started this round. Test: tests/colosseum_kyogre7_test.lua.
+
+### 27.17 KYOGRE round 8 (2026-12-19): round 7's leftovers; LQ07 "The Wreck Reef" (Latios)
+
+* **Leftovers**: HOLLOWMERE's sea view - the domed round house (it read as a POKeMON CENTER from the sea) is gone; the TIDE
+  SHRINE is a sandstone house at x3.4, the landmark in the ring's middle; filmed with Wes really SURFING from GULL ROCK out to
+  GULL DEEP (and swimming into the ring: stopped at its outer edge). The ring's inner lagoon is filled by the town's ground
+  (`hollowmere_town` r 200 -> 310): no stepped water edge from above. LQ06 played again with the REAL SURF hops between the
+  isles (no warps), the net reveal re-filmed (its close shot now medium).
+* **LQ07 "The Wreck Reef"** (`quests/lq07.lua`, ns `lq07`; the row LQ07, roster sh31; gate: LATIAS snagged): at the netting
+  yard's shore LATIAS CALLS across the reef and a blue streak answers from a ship's mast (a SceneCam scene). SURF north-east
+  to THE WRECK REEF - three new rooms: `plus:wreck_deck` (the ship tilted on the reef, its deck in three long steps, the
+  masts leaning over the sea; DECKHAND TACK), `plus:wreck_hold` (THE FLOODED HOLD: the starboard side under black water - a
+  draw-only sheet - and a catwalk of crates aft; DECKHAND BRINE), `plus:wreck_cabin` (RELL's CABIN, LATIOS in a cage of nets
+  - an OceanField captive). THE CHASE: RELL waits at the hatch and drops below as Wes comes forward; down through the hold to
+  the cabin. RELL: Shadow LATIOS Lv 64 + GYARADOS / OCTILLERY / MIGHTYENA (single battle; rell2 if LATIOS is knocked out).
+  Rewards: FULL RESTORE x2, NUGGET x2; RELL names CAPTAIN MORROW (LQ08's lead). LQ08 not started.
+* **Fixed by play**: A on an island inside a sea-wide water outline never offered SURF (`HmSurf.distTo(o, x, z, shores)` -
+  the holes' shores count for A's facing test, `hm/HmObstacles.facing`); THE SKERRY lowered h 6 -> 4 (a SURF landing is one
+  step, `HmGround.STEP` 5); COLE turned to face the yard's landing (his 22-degree cone missed Wes); the deck's gangway ramp
+  was laid backwards (h0 belongs at x0: a 10 u wall); the wreck's planks (a strip that drew as green turf -> the dock planks);
+  the net shots pulled back to LATIAS's size (dist 210); the call moved inside the yard.
+* **Played**: LQ06 from the Isles' beach with the real SURF hops (DORRY / PRUE / COLE by sight, the pulleys, HASK, LATIAS
+  snagged) and LQ07 to DONE (TACK and BRINE by sight, the chase, RELL, LATIOS snagged) - kit scratch_claude/colosseum/kyogre8.
+* **Open**: the Isles room ends in its 60 u rock ring at the square's edge, so the wreck can't be seen from the yard (the
+  call's wide shot shows the wall); LQ08 not started.
+* Test: tests/colosseum_kyogre8_test.lua.
+
+### 27.18 KYOGRE round 9 (2026-12-19): the wreck as a ship; the Isles' open sea; LQ08 "Silver in the Storm" (Lugia)
+
+* **Ships drawn** (`ocean/OceanHull.lua`, new; ocean.hull): a smooth ship outline (bow, sides, broken stern teeth), planked
+  deck following it (planks bow to stern, staggered joints, seams), strakes down to the keel, rails with broken stretches,
+  a snapped mast with rigging and a torn sail (or `whole = true`: a standing mast, yards, furled sails, crow's nest), lashed
+  cargo tilted with the list, hatches, the sea washing over the low side (additive), `bottom` (seen from below), `inner` (a
+  hold seen from inside: planked sides, frames, knees), `at` (moved; one static mesh per room). The walk under a listing
+  deck: OceanShape adds `hull.walk` bands across x (2 u apart: walked without ramps) and cuts the outline from the sea.
+  The wreck (plus:wreck_deck) lists 30 u to starboard; MORROW's hold (plus:morrow_hold) is a ship's inside.
+* **Open sea edges and organic shores** (OceanShape `openEdge`, `simplify`, `smoothTops`; HmDress / HmGround skip the
+  stepped level slabs when `noLevelDraw`; OceanRock fills each tier's smoothed outline with the floor's picture, cut per
+  tile): the Isles have no rock ring round the square, the shores are straight / curved, not cell stairs. The Isles' room
+  now reaches east to the WRECK REEF: the wreck itself rides there (drawn; its footprint out of reach), its door off the
+  port side; LATIAS's call shot shows it.
+* **Fixes from play**: PLUSUX's "yard reveal keeps the runner busy" - COLE's sight fired in the same frame as the yard
+  trigger and his thread hung (PlusField: no sight check in a frame a trigger started a scene); the yard script guards
+  `seen_net`. A snagged legend is never fielded again after a lost battle (lq07 / lq08 talk scripts). RELL's cabin talk
+  filmed (its own scene flag). seatProps on every KYOGRE room (flat tiers keep their explicit y).
+* **LQ08** (`quests/lq08.lua`, ns lq08; the row LQ08, roster sh32; gate e5.done + hm.badge_7): the storm seen past GANNET
+  ISLE; SURF into plus:whirl_shoals (rain, wind drift, whitecaps, lightning, a dark grade; whirlpools - ocean/OceanWhirl.lua,
+  new: pulled in, spun, thrown back out at the core with a line); SAILOR SKIFF on the skerry; CAPTAIN MORROW's ship at
+  anchor (drawn, LUGIA on its deck); DIVE in the dark water by its stern -> plus:whirl_grotto (under the ship) -> its light
+  shaft up -> plus:whirl_cave (an air pocket; DECKHAND VANE; the ladder through the breach in the keel) -> plus:morrow_hold
+  (BOSUN GAFF; LUGIA chained at the mast's foot). MORROW: Shadow LUGIA Lv 70 + TENTACRUEL / SHARPEDO / MANTINE / LAPRAS;
+  morrow2 if knocked out. Rewards FULL RESTORE x2, NUGGET x3. Wild: encounters/whirl.lua (surf / dive).
+* Tests: tests/colosseum_kyogre9_test.lua (102); kit scratch_claude/colosseum/kyogre9 (K9VIEW / K9PLAY / K9LOW).
+
+### 27.19 KYOGRE round 10 (2026-12-19): LUGIA clear of the mast; the storm on the horizon; the base-room frame; TIDEWRACK ATOLL
+
+* **USER report fixed - LUGIA drawn inside Morrow's mast**: on the shoals' ship LUGIA now stands on the open foredeck
+  (local z -120, mh 26), wings inside the rails, chained to deck rings (legends/LegendLook chains); in MORROW's hold clear of
+  the mast column, the lamps and the cages (z -160); the other captives checked the same way (LATIOS's nets, LATIAS's nets,
+  KYOGRE's floor clamps moved out). tests/colosseum_kyogre10_test.lua: every KYOGRE captive's footprint (its span x its
+  height) clear of every prop and every ship part (mast, yards, stays, crates, hatches) and, aboard, inside the rails.
+* **The storm on the horizon** (OceanLook `farStorm`): from the Isles while LQ08 runs - a dark cloud wall of domed billows to
+  the north-west, rain curtains under it, lightning walking along its foot (a static mesh + per-frame additive).
+* **The wreck's cabin** drawn as the inside of the stern (OceanHull `inner`: planks, frames, knees).
+* **The disc-house frame** (k3_k9low_isles_yard_3, reproduced in the shoals): a + room loads its BASE disc room first and
+  HmGround dresses it on the next tick; a frame drawn in between (G.draw3d with a stale state, or the plain Field.draw3d
+  before the first enter) showed the base room - M1_houseA_1F's living room - round Wes. Fixed in HmGround: the base room
+  and its props are never drawn for a + room with a ground (G.draw3d's stale frame and a wrapped Field.draw3d).
+* **TIDEWRACK ATOLL** (`rooms/tidewrack_atoll.lua`, `rooms/tidewrack_cave.lua`; quests `tw` "The Tidewrack Hoard" + side
+  quest `tw_shells` "Tide Pool Treasures"; trainers `tw`; the dex plan's `tidewrack` tables, Lv 60-66; gate E5 done, SURF
+  on past the Whirl Shoals): an irregular ring reef round a green lagoon, the open sea to the horizon, a wreck-strewn beach
+  with a BEACHED HULK (OceanHull, walked up from its low side), the old light's stump, three tide pools, a north rock with
+  the DROWNED CAVE. PUZZLE - THE SLUICES: shut the REEF GATE (west channel), open the OUTLET (south-east reef): the lagoon
+  drains (OceanField `tide.low`: a tide worked by hand, the lake falling over 7 s), the causeway and the cave's ledge rise,
+  the cave's door opens, the tide pools dry (PIP's treasures). In the cave SALVAGER GANT / HOLL and SALVAGER DREDGE with
+  Shadow KINGDRA Lv 64 (roster sh145, appended); the keeper's sea chest. People: NELL (the quest), PIP (the side quest),
+  OLD OSWIN, SALVAGERS ROOK / MARLO on the beach and the hulk. Wild: the beach day / night tables as zones (WILDMON's
+  field POKeMON come from a room's own zones - no WildZones row needed), the sea's surf table, the cave's night table.
+  uxHint on the sluice wheels (hand) and the tide pools (clue).
+* Tests: tests/colosseum_kyogre10_test.lua; kit scratch_claude/colosseum/kyogre10 (K10VIEW / K10STORM / K10HOUSE / K10ATOLL).
+
+## 28. LQ12 The Deep Lab - RUSTGATE's LEVEL FOUR (REGISTEEL round 1, 2026-12-19)
+
+User direction (2026-12-18) for the legendary lairs: enemy captivity, a DIFFICULT LAB TAKEOVER that needs Light / Radiant
+POKeMON, UNIQUE DIFFICULT PUZZLES, striking places, cutscenes at the key beats. Kit `scratch_claude/colosseum/registeel1`
+(D: path map). New code `src/colosseum/plus/deeplab/` (DeepRules - pure; DeepField - live; DeepLook - drawn; DeepLink -
+content). Hooks, one `-- registeel1` line each: LightField.tick (DeepField), LightScript.api (p.deep*), PlusContent.load
+(DeepLink), the manifest; LIGHT-line files extended (mine): LavaField (a room's `lava.ns` names its scene / shake vars and
+its lines), LavaLook (LavaLook.kit() for DeepLook; DeepLook's draw / screen passes), LightDepths.isOpened (an UNSEALED heart
+counts, Shadow or not - as LQ04 / LQ12 set their flags at the unseal). Data: `quests|text|trainers lq12k / lq12`,
+`text/en/lq12_items.lua`, `overlays/M2_out_lq12.lua`, rooms `lq12_upper / lq12_magnet / lq12_lasers / lq12_vault /
+lq12_chamber`; roster rows **sh106 GRAVELER, sh107 LAIRON, sh108 MAGNETON, sh109 NOSEPASS** (appended after sh105; not a
+Shadow anywhere else, not among the disc's 48 read from the cache). Test: `tests/colosseum_registeel1_test.lua`.
+
+### 28.1 The gate and the key (section 8 keys)
+
+* Gate (the plan: E7, E3 done + STRENGTH + FLASH): **E3 is not built** (POSTGAME r2's chapter), so the key quest reads the
+  credits + E2 done + **3 badges** (STRENGTH's and FLASH's). E3 can join the gate when it ships.
+* **lq12k "The Winding Key"** (MAIN, E7): INSPECTOR ODELL (new) at THE OLD SHAFT on Pyrite's south canyon, east wall, across
+  from RUSTGATE's mine head (the shaft BRASK rode up out of the mine in I3): a tall headframe (the Under's girder tower) over
+  a cage lift, the WINDING HOUSE (Pyrite's building kit shed) -> its dead winch (TYPE PUZZLE `generator`: ELECTRIC; the ORRE
+  RANGERS' loan otherwise) -> WINCHMAN DRAY comes up with the cage (sight battle, + Shadow GRAVELER sh106) -> the **WINDING
+  KEY** (row **0x7E3C**) at the cage's gate (a short shot scene) -> the cage (door `lq12_cage`) goes down.
+* A second way down for a player who walked the mine: the FREIGHT STAIR in LEGENDS r7's `plus:i3_lab` (joined by DeepLink
+  on the boring floor south of the drill's bed, clear of LEGENDS r13's west mezzanine; keyed entry `registeel1:lq12_stair`).
+  Both are LegendKeys locks (keep = lq12.asked / sa / beat_brask / done).
+* Placement notes: Pyrite's canyon has a ONE-SIDED town line at z ~320 (walking south of it opens the world map) and a
+  one-sided wall foot along the east wall (x ~78) - the old shaft stands inside both.
+
+### 28.2 The five rooms (organic plans, the room shape standard 23; rock sculpted by LavaShape -> PolishShape -> LavaRock)
+
+All carved into Pyrite's red rock (M2_out's rock / dirt by reference) and lined with the Cipher lab's deck plates and
+machines (D1_labo_B1, DiscSets terminals), the Under's girders and lamps; the lab's SECURITY LINES are LavaLook conduits
+(violet with Shadow energy, gold once taken). Wall-hugging dressing clusters in every room (density, 22).
+
+| # | Room | What is there | Puzzle | People |
+|---|---|---|---|---|
+| 1 | THE UPPER FLOOR (`plus:lq12_upper`) | the cage's raised landing (medical locker), the mine stair's west passage, the SHUTTER CORRIDOR with the BARRACKS wing (west) and the SECURITY HUB wing (east; a second locker), BRASK's NORTH HALL with two raised lookout galleries, the stair down, VOSSLER's service lift (gold after the takeover) | **P1 STEEL SHUTTERS**: A reads one STEEL type standing; B only the HEAD of the party (the POKeMON menu's SWITCH); C a STEEL lead AND the hub re-keyed. No STEEL type at all: the lab's TEST UNIT stands in (no soft-lock). **TAKEOVER step 1**: the HUB, a LIGHT POKeMON (tier >= 1) | GUARD PELL, GUARD MAURA (sight), **BRASK** (double; + Shadow LAIRON sh107; escapes down the stair) |
+| 2 | THE MAGNET GALLERY (`plus:lq12_magnet`) | an old ore STOPE (black drop) crossed by a 9 x 9 field of MAGNET PLATES on girders, landings north and south, the SERVICE CATWALK on the east wall | **P2 MAGNET PLATES**: Wes's CHARGE (N red / S blue, + var lq12.charge) is swapped at three CHARGE POSTS and the entry post; a plate of his own pole REPELS him along its arrow - over the drop, turned by any same-pole plate - onto the first floor / post / other-pole plate; the other pole HOLDS him like floor; a ride off the grid = the safety net, back to the last post (6 %). Shortest plan 17 moves, 3 swaps; NO TRAP cell (tested over every reachable state); the catwalk's lever (north) = the way back | MAGNET TECH IONE (sight; + Shadow MAGNETON sh108) |
+| 3 | THE LASER HALL (`plus:lq12_lasers`) | five bays joined by four cuts zig-zagging north, the PULSE EMITTER (LavaLook coil: violet -> gold) in the middle bay, the PULSE CORE in the north bay | **P3 LASER CURTAINS**: the emitter pulses every 3.2 s; each curtain goes dark for its WINDOW (1.0 / 1.0 / 0.9 / 0.8 s plain) after its offset - a wave north; **x1.6 with a LIGHT lead, x2.2 RADIANT** (LightRules.tier); lit = blocks; lighting up round Wes = the alarm (6 %, back to the bay). **TAKEOVER step 2**: the PULSE CORE, a RADIANT POKeMON (tier >= 2): every curtain dies (gold) | LIEUTENANT KORR (sight; + Shadow NOSEPASS sh109) |
+| 4 | THE WEIGHT VAULT (`plus:lq12_vault`) | a round vault stepped in rings, two raised terraces, VOSSLER's BALANCE LOCK (beam, pivot, four pans, a rack of ingots 1-6, the DIAL), the door with no handle (a third locker) | **P4 THE BALANCE**: pans at arms -2 / -1 / +1 / +2, one ingot carried at a time; the door opens when the beam is LEVEL (sum mass x arm = 0) with the dial's load (12) on it. Six answers (e.g. 1 / 6 / 2 / 3); nothing can be lost | - |
+| 5 | THE TEST CHAMBER (`plus:lq12_chamber`) | a CRUCIBLE of molten steel in the pit (TownFx lava sunk, LavaGlow lights the chamber), the TEST RIG (LavaLook rigs: clamp towers, a crown of field lines) with **REGISTEEL** in its clamps (the disc's battle model by reference, LavaField captives), a U of walkways, VOSSLER's raised north gallery, the service lift | **TAKEOVER step 3**: the rig's console, a LIGHT POKeMON: every line gold, the clamps open. **THE SEALED HEART** at the rig's foot | **VOSSLER**: Shadow REGISTEEL Lv 68 + MAGNETON / METANG / FORRETRESS / AGGRON; PHASES (UmbralPhase): at half HP the rig's FIELD (+1 DEF / SP.DEF; from then 8 % a turn to Wes's POKeMON without Light), at a quarter +1 ATK / SPEED; snag-then-loss -> `vossler2`; a knocked-out REGISTEEL is re-clamped and the rig's TEST PROGRAM fields it once more at Lv 73 (3.7); his escape by the service lift. INSPECTOR ODELL comes down after the takeover: NUGGET x2, FULL RESTORE x2, METAL COAT, **LQ12 DONE** |
+
+**THE SEALED HEART (7.7)**: REGISTEEL is not one of R6's multi-RADIANT hearts (LightData multiRadiant = LQ04 / 05 / 09 /
+18), so `LightRules.radiantsNeeded` returns nothing and the ritual's own rule applies: **1 RADIANT or 3 LIGHT** standing
+(DeepRules.heartPower; the line names the count). The unseal sets exactly **`light.sealed_registeel`** (E9's gate,
+LightDepths).
+
+### 28.3 Cutscenes (the coordinator's shot rule of 2026-12-19: no orbit - every shot looks at its subject)
+
+Shots are eye + target (plus/space/SpaceScene's p.sceneCam / sceneBars / sceneEnd / sceneShake), letterboxed, the input
+locked, each scene once (its flag; none can be replayed into a soft-lock): THE KEY (the cage's gate, then up the headframe
+to the sheave), THE DESCENT (the cage on the landing; the shutter corridor; RUI), THE TAKEOVER 1 (the hub's readers; the
+corridor's lines turning gold), BRASK's REVEAL and his BACK DOOR, THE MAGNET GALLERY (high over the plates; down along a
+red plate's arrow), THE LASER HALL (the first curtain; up the hall to the emitter), THE TAKEOVER 2 (the core's housing; the
+coil turning gold), THE VAULT (the beam; the door), THE OPEN VAULT (the beam level; the bolts), THE CAPTIVE REVEAL (the rig
+from the apron; REGISTEEL; VOSSLER on his gallery from behind; RUI), VOSSLER's INTRO and ESCAPE (the service lift), THE
+FULL TAKEOVER (the console; wide over the pit), THE SEALED HEART (REGISTEEL in the cradle). The rooms carry `lava = { ns =
+"lq12" }` so LavaCam guards the field camera and the room's framing camera steps aside while lq12.scene is 1.
+
+### 19.33 LEGENDS round 13 (2026-12-19): the wild rooms' density pass, the rest of the legends rooms shaped, chapter I8 EVE OF THE TOWER, the R5 mouth lane
+Kit `scratch_claude/colosseum/legends13` on D: (RELOCATED path map; cache 74; no import, no IMPORT_LOCK).
+* **Outdoor density** (22's wild line: zoom walk <= 0.29, flat <= 0.17): the six wild rooms' floors are TRAILS now - no open
+  outline polygon, narrower passages (wscale), small bays only where a person / trigger / wild zone stands, a band of LOW
+  SCREE (wallH 16) filling the gap behind the camera (it was flat ground; low, so the zoomed camera is not pulled in);
+  the mesa's top is rock cut by its light lanes (every lane a walked, clear strip) and the paths between the tiers.
+  **Round 12 had buried the wild grass of i5_ridge / i5_vista / i1_trail in rock - floor again** (a bay per zone).
+  Measured (REF11's measure in the app, spawn + reach-centre spots, round start b13 -> end f13):
+  | room | type | zoom flat | zoom walk | near | lmk |
+  |---|---|---|---|---|---|
+  | i5_ridge | wild | 0.40 -> 0.30 | 0.46 -> 0.35 | 15 | 5 -> 4.5 |
+  | i5_vista | wild | 0.27 -> 0.20 | 0.52 -> **0.29** | 27 -> 21 | 3.5 -> 4.5 |
+  | i1_trail | wild | 0.53 -> **0.13** | 0.52 -> 0.36 | 16 -> 18 | 3.5 -> 5 |
+  | i1_camp | wild | 0.53 -> 0.18 | 0.54 -> 0.31 | 22 -> 18 | 3.5 |
+  | lq01_trail | wild | 0.05 -> **0.08** | 0.41 -> 0.35 | 18 -> 16 | 5.5 -> 3.5 |
+  | lq02_mesa | wild | 0.64 -> 0.26 | 0.83 -> 0.35 | 23 -> 18 | 1.5 -> 3.5 |
+  | i3_haulage / i3_cells / lq01_chamber | cave | 0.15 / 0.16 / 0.32 | 0.26 / 0.61 / 0.40 | 37 / 18 / 26 | 2 / 3 / 2 |
+  | i3_lab / i6_hall / i6_vault / i6_tower | interior | 0.38 / 0.36 / 0.37 / 0.26 | 0.68->0.52 / 0.61->0.40 / 0.61->0.34 / 0.35->0.28 | 21 / 20 / 20 / 18 | 5 / 4.5 / 2.5 / 3 |
+  | i7_box / i7_shed / i7_cars | interior | 0.22 / 0.24 / 0.25 | 0.44->0.34 / 0.55->0.47 / 0.41->0.33 | 30 / 18 / 15 | 3.5 / 3.5 / 1 |
+  | i8_oreline / i8_vault (new) | cave / interior | 0.21 / 0.31 | 0.37 / 0.27 | 27 / 20 | 3 / 2.5 |
+  The wild rooms' walk fell 0.41-0.83 -> 0.29-0.36 (vista passes; the others' spawn frames keep the door / entry keeps
+  open) and flat to 0.08-0.30 (trail, lq01 pass); the interiors pass walk except i3_lab (0.52), none reaches the
+  interior near <= 10 (the disc's furniture-level density; 15-30 here).
+* **The sculpted rock was not drawn** in the shaped rooms: polish/PolishSculpt.extend picks its picture from
+  `{ polish.rock, dress.wall, dress.trim, dress.floor }` with ipairs, which stops at a nil first entry - a room without
+  `polish.rock` drew NO rock (its boxes are left out once sculpted) and read as flat floor. LegendShape names the room's own
+  rock picture (dress.wall) for the legends rooms. **For POLISH**: the same holds for every other sculpted room without
+  polish.rock (desert_dugout, ice_cave1 / 2, lq14_lab3, lq14_moon at this round) - a one-line fix in extend (iterate 1..4).
+* **The rest shaped** (23): caves i3_haulage (the ore track winding down between rock ribs, drifts to the lamp / seam, a
+  loading dock), lq01_chamber; built interiors as PLANS (T / U / bites, mezzanines / galleries, a low plinth or casing as
+  the mid-ground structure): i3_lab, i3_cells, i6_hall, i6_vault, i6_tower, i7_box, i7_shed, i7_cars. A plan now keeps
+  every point of interest's floor and trims its bites round them (LegendShape). lq03_b4 is NOT shaped: POLISH r11's
+  test asserts its ground "as its file has it" (draft kept in the kit, draft/hold).
+* **POLISH r12 audit**: 0 HIGH in the 23 shaped rooms (i6_yard's 2 HIGH gone with a gentler camera-side slope; i1_camp /
+  i8_oreline's west strips are low shelves - LegendShape `low`; per-room `sculpt` knobs pass through to PolishSculpt).
+* **I8 EVE OF THE TOWER** (3.4 I8 "as built"): `quests/i8.lua`, `text/en/i8.lua`, `trainers/i8.lua`, rooms `i8_oreline`
+  (cave, the GHOST walkway over the collapsed stretch) and `i8_vault` (U plan round the turntable casing, a gantry),
+  overlays M1/M2/M3/M4_out_i8, SQ42 / SQ43 (`quests/sq42.lua`, `sq43.lua` + text). The bulkhead door in the Rustgate adit
+  comes through legends/LegendKeys' new `roomAdds` (doors / people / triggers / props / an entry with its way-back door on
+  another + room). The mine head's door opens for I8 too (a save that never played I3). Shadows sh110 MANECTRIC (GRUSK) /
+  sh111 MACHAMP (VESK, a 3.7 re-issue holder) - not a Shadow anywhere else. Cutscenes (shot by subject, the scenes interim
+  rule): the ore line's first look, the railhead's cars and VESK, RHEA taking VESK, the eve (SABLE, the canyon town at
+  dusk), the four farewells (the person on the field camera's own line, then pulled back over the town).
+* **Played** (real save STORY r40 d40j_s02, Pyrite after 1117, + state from legends11's end; fixtures logged: 10 ULTRA
+  BALLS, an AID warp to Pyrite at the start, AID warps where the map travel did not take the harness): SABLE -> adit ->
+  bulkhead -> GRUSK (his MANECTRIC knocked out: owed) -> the tin -> the GHOST walkway (loan POKeMON) -> NIBB -> the vault
+  (the first try WIPED at VESK Lv 47: levels lowered to 44 / 42, a crew aid crate added) -> VESK beaten, **Shadow MACHAMP
+  snagged** (and I7's owed SWALOT came back with him and was snagged) -> RHEA -> the lever -> back to SABLE: RARE CANDY x2,
+  the hint, the eve scene: **I8 DONE**; SQ42 (four farewells, RARE CANDY) and SQ43 (EVERSTONE, `sq43.link`) DONE.
+* **R5 mouth (E2 cell 3)**: the dressing at the door is POSTGAME's `e2.lua` cellMarks decor, placed through
+  legends/LegendRoad.applyOne. Not reproducible on the current tree (two walks - from a CONTINUE on R5 and ROSTER r1's own
+  DRIVE from Agate - both reached the cell; the gate is open, the nearest colliders are the lanterns 28 u off the lane).
+  Hardened anyway: LegendRoad keeps every mark's WALK LANE (way-back entry -> door) free of colliders (`LegendRoad.inLane`).
+* Tests: `tests/colosseum_legends13_test.lua`; legends12's room count check widened (>= 11).
+* **User bug: "when diving in the Kyogre caverns, can't open the item boxes"**: not the swim mode - A reaches finds under
+  water the same as on land (checked at every find in play, `K2BOX`). The cause was round 1's data: the Kelp Steps' and
+  the trench's boxes were the disc's `t_box_00` set as SOLID PROPS on the finds - the prop's own collider kept Wes beyond
+  RoadFinds' 16 u reach (the road3 lesson), and off the roads a visible find had no box of its own (RoadFinds places the
+  disc's item box on road segments only). Fix: the two props removed; `OceanField.placeChests` stands the disc's item box
+  (RoadFinds.chestModel, by reference) at every visible find of an ocean room, shut or held open, registered with RoadFinds
+  (A plays its opening clip) with the roads' small collider; a boulder moved off the shelf's box; HOLLOWMERE's hidden PP UP
+  moved out from under a water tank. Test: every find in the KYOGRE rooms has no solid piece within reach and a walkable
+  spot on its level from which RoadFinds' own pick opens it.
+
+
+### 19.37 LEGENDS round 14 (2026-12-19): chapter E8 STAR WATCH + LQ13 THE WISHING NIGHT (JIRACHI), SQ66 / SQ67
+Kit `scratch_claude/colosseum/legends14` on D: (RELOCATED path map; cache 74; no import, no IMPORT_LOCK). As built in 3.5 E8 /
+8 LQ13 / 9 #9 #18 / 4 (SQ66, SQ67).
+* **Files**: quests `e8` (MAIN, LQ13's key quest - the STAR CHART, + key row 0x7E3D), `lq13` (legend LQ13), `sq66`, `sq67`;
+  texts `e8`, `e8_items`, `lq13`, `sq66`, `sq67`; trainers `e8` (KADE, DOV, GAUL, LT. SOLENNE - E8's 3.7 re-issue holder), `lq13`
+  (NOLL, LORN, VESK, VESK2, the NET's 3.7 re-field); rooms `e8_grounds`, `e8_trail`, `e8_basin`, `e8_scar` (LegendShape specs in
+  legends/LegendShapeRooms: winding floors, compactness 11-19, knolls / terraces / shelves with steps), `lq13_dome` (a hall
+  with the CATWALK RING as levels, a stair, an instrument bay); ORIGINAL models `lib_obs_dome`, `lib_telescope`,
+  `lib_scope_small`, `lib_sighting_stone`, `lib_meteorite` (tools/colosseum_plus/assets/make_library_models_l14.py,
+  data/models/library_l14.lua, catalog `legends`); roster rows sh130 STARMIE / sh131 MR. MIME / sh132 CLEFAIRY / sh133
+  HOOTHOOT appended after sh129 (one per species; ShadowUnique 0 duplicates); sh37 PORYGON2 / sh38 JIRACHI are the plan's rows.
+  Hooks: one manifest line; `i6_yard` (the switchback door, its entry 3, posts / sign); `i6.lua` (the service gate opens for
+  E8 too); one line in tests/colosseum_assets1_test (library_l14).
+* **Gate**: the credits + E6 part 1 - read as `e6.beat_haldis` (RAYQUAZA r2's first elder trial) / `e6.part1` / `e6.done` /
+  LQ09 done. E6 is still being built: the play set `e6.beat_haldis` as a logged FIXTURE.
+* **Puzzles**: ROCK `rubble` (the trail's slide), the SIGHTING STONES (three ring sights, eight bearings each; IDA's chart
+  page gives WEST -> NORTH-EAST, EAST -> NORTH-WEST, NORTH -> NORTH; lit, they part the dust over the basin's neck), PSYCHIC
+  `float_block` (the fissure), ELECTRIC `generator` (the dome motor), THE SWING BRIDGES (two catwalk bridges ride with the
+  dome; cranks turn it a quarter - bridge A meets the ring under THE HUNTER/south, B under THE KILN/north; both stay open once
+  VESK is beaten). The WISHING NIGHT: the real clock's night plays the sky scene; by day the watch is kept until dark in a
+  fade and the fall is told at the camp (no clock is changed).
+* **Played** on the real post-credits save umbral3 `slot_u3_all_done2` (kit `out/slot_l14_start`; party Lv 72-75, no I6 /
+  E6 / E8 flags). FIXTURES (logged): `e6.beat_haldis`; one heal at the start (the saved party was fainted); ULTRA BALLS topped
+  up (10, 30 for VESK); an AID warp Agate -> Pyrite (a player FAST TRAVELs); after the whiteout, an AID warp out of the Stand's
+  diner. Pyrite -> DRIVE R3 -> IDA (journal) -> the service gate (I6 never played: it opens for E8) -> the relay yard (a road
+  battle) -> the SWITCHBACK -> the grounds' scene, IDA, OREN (SQ66), KADE (STARMIE knocked out), lens 1 -> the STAR TRAIL
+  (the slide by a ROCK type, DOV - MR. MIME knocked out) -> the basin's scene, DUSTIN (SQ67), GAUL, lens 3, chips 1-2, the
+  stones (a WRONG bearing first, then the chart's), the fissure by a PSYCHIC type -> THE SCAR (the rangers' case rest),
+  SOLENNE (CLEFAIRY knocked out), the case: the CHART PAGES -> back up -> IDA: the STAR CHART, **E8 DONE** -> the watch -> the
+  dome's door opened by the chart -> NOLL, the motor by an ELECTRIC type, the cranks / bridges, **Shadow HOOTHOOT SNAGGED**
+  (LORN) -> VESK: **Shadow JIRACHI SNAGGED** (sixth ULTRA BALL, at 2 % HP), then VESK's last four whited the party out ->
+  back by road from the Stand (DRIVE R3, the yard, the switchback) -> the cranks again (the dome stays where it was turned)
+  -> VESK's rematch without JIRACHI won -> IDA: **LQ13 DONE** (`lq13.snagged`, `lq13.done`) -> SQ66 / SQ67 finished (lens 3,
+  the third chip, DUSTIN, OREN) -> **R3: NOEMI ODA's LQ14 key quest offered and accepted by play** (`lq14k.asked`; the journal
+  lists lq14k offered). Snapshots `out/slot_l14_*` (yard_in, grounds_in, trail_in, basin_in, scar_in, pages, e8_done, dome_in,
+  whiteout1, returned, vesk_done, all_done, lq14k_offered, side_done); logs `out/app_l14_run*.log`.
+* **Fixes from the play**: the trail's shelf / the basin's knolls / the scar's shoulder ramps overlap their levels; the basin's
+  neck narrowed to the fissure; a first-aid case at THE SCAR's rim gap (a whiteout at SOLENNE with a tired party); LORN moved
+  into an instrument bay (on the catwalk he stood in the way after his battle); the cranks moved to the wall (in the lane a
+  walk past turned the dome); the obs dome model cut under 64 KB; the day watch no longer narrates over a full fade (the text
+  box is not drawn under it); `lq13.snagged` also set on the next dome entry / IDA's end when the snag battle itself was lost.
+* **Not done / left**: R13 as a ROAD segment (the STAR TRAIL is a walked room); KADE / DOV / SOLENNE's Shadows were knocked out
+  in play by a Lv 72-75 party (owed by 3.7); the night sky scene was checked statically (scene tests) and by a dev-clock look run
+  that still rendered the day path; VESK's party is strong for its levels (two whiteouts in the harness, which throws balls for
+  several turns) - balancing left to RAYQUAZA r2's legendary snag / boss pass; LQ14's epilogue in Starfall Basin (DEOXYS's).
+* **Tests**: `tests/colosseum_legends14_test.lua` (277 checks); suite in the kit `out/tests_l14_final.txt`.
+
+### 19.38 LEGENDS round 15 (2026-12-19): the density pass on STARFALL BASIN / the GREAT DOME, LQ15 THE GROVE HUNT (CELEBI)
+Kit `scratch_claude/colosseum/legends15` on D: (RELOCATED path map; cache 74; no import, no IMPORT_LOCK). As built in 3.5 E9 /
+8 LQ15 / 9 #19. FOLLOW / WILDMON / STRENGTH's modules untouched.
+* **Density (rule 22)**: STARFALL BASIN - seven small IMPACT CRATERS (a thrown rim + a hollow bowl in the relief, scorch and
+  cracked-ground decals), meteorite FRAGMENTS in them, 28 scrub / dry-grass clusters, the hunter's and the survey's debris
+  (rope, drum, bench, lantern, crates, a scope), standing stones / boulders, and HEIGHT BREAKS as smooth thrown-rock knolls
+  (a first pass with 4 u shelves read as boxy slabs: replaced). THE GREAT DOME - the OBSERVING DAIS round the telescope's
+  pier (6 u, steps), clamps / cylinder / lamp on it, two STAR-MAP CONSOLE rows (SpaceLook consoles, chairs, lit panels), the
+  north wall's TRACKING SCREENS (violet while VESK's net holds, green after), white railings along all three catwalks, wall
+  terminals, pipe and duct runs, cable-run decals, cable drums, the vestibule's lockers and chest. Re-filmed at SPEED 1 (kit
+  `shots/l15_a_*`).
+* **LQ15** (files `quests/lq15k`, `quests/lq15`, `text/en/lq15k|lq15|lq15_items`, `trainers/lq15k|lq15`, `rooms/lq15_grove`,
+  `rooms/lq15_heart` + LegendShape specs; roster rows sh134 TANGELA / sh135 VILEPLUME / sh136 BEEDRILL appended after sh133; one
+  manifest line; E9's door lines updated in `quests/e9` / `text/en/e9`): the key quest "The Ring of Hours" lands on the SHIFTING
+  HALL by LegendKeys roomAdds (KEEPER LIORA, TRACKER RUSH, the thorn-roots, the door). The grove's floor is an organic forest
+  (compactness > 10, a moss bank with steps, the brook's cleft, the HOUR CLEARING, the root wall), ~50 more forest pieces per
+  room clustered along the root walls (`legends15/lua15/forest15.lua`).
+* **Played** on LIGHT r4's E9-done save (`light4/out/slot_li4_c_done` = kit `out/slot_l15_start`; party Lv 66). FIXTURES (logged):
+  ULTRA BALLS topped up to 20; after a whiteout at FENN, an AID travel warp from the Outskirt Stand's PC back to the heart.
+  LIORA (journal) -> the thorns by a FIRE type -> RUSH (TANGELA knocked out; a first try whited out throwing balls at full HP,
+  replayed from the start with a rest at the hall's basket) -> the HOURS KEY -> the great door -> the grove's scene -> SAPLA ->
+  the brook by a GRASS type -> the carving -> DAWN first (wrong: the ring slept) -> NIGHT, DUSK, NOON, DAWN (the ring's scene)
+  -> HOLM -> the heart's scene -> FENN: **Shadow CELEBI SNAGGED** (second ULTRA BALL), then FENN's last three whited the party
+  out -> back (AID warp) -> `lq15.snagged` set on entry -> FENN's rematch won -> LIORA: **LQ15 DONE**. Snapshots
+  `out/slot_l15_grove_in / heart_in / whiteout1 / all_done`.
+* **Fixes from the play**: the heart's first-aid trigger sat under the log's collision (moved); the root arch over the heart's
+  doorway hid Wes from the reveal shot (removed).
+* **Not done**: E10 ECHOES OF ORRE (it opens from the purified CELEBI; no room landed); the lower Depths (E11). VESK's and
+  FENN's teams whited out the harness once each (it throws several balls while the boss's team hits) - flagged for balancing.
+* **Tests**: `tests/colosseum_legends15_test.lua`; the DEOXYS lines that still said LQ13 was not built (24.1, 24.6, lq14k's
+  header) corrected.
+
+### 19.39 LEGENDS round 16 (2026-12-19): the TIME GROVE made a forest, the basin's craters on the lanes, E10's GREEN AGE begun
+Kit `scratch_claude/colosseum/legends16` on D: (RELOCATED path map; cache 74; no import, no IMPORT_LOCK).
+* **The coordinator's critique** (l15_c02 / l15_a_lq15_grove_1: "an open lawn with one bush"; l15_a_e8_basin_2: "flat bare
+  ground with two slab rocks"): the TIME GROVE's floor widened into a FOREST - LEAFY PINES IN THE WALK (the sanctuary's pines,
+  which carry their leaf sprays since 23.3) on a jittered grid off the trail with collision gaps, undergrowth and ferns over
+  the floor, fallen logs / roots / mossy rocks between, the trees' shade and dappled light spots on the floor, more motes
+  (`legends16/lua16/forest16.lua`); the brook's cleft and the root wall stay the only ways through (tested with every solid
+  prop standing). The GROVE'S HEART's open middle the same. Loose canopy clumps / low boughs were tried and REMOVED: over a
+  walked floor they hid Wes from the play camera (l16_a02 / b03 / b08 frames). STARFALL BASIN: eleven craters moved ONTO the
+  walked lanes (rim + bowl relief, scorch and crack decals, a ring of thrown shards), a visible fragment in each.
+  THE CAMERA RULE: the play camera sits south of Wes looking north, so a tall tree in the ~130 u strip SOUTH of the trail
+  or a point of interest hides him behind its leaf sprays (l15_r16_e10_valley_2 / _5 of the first pass): those trees were
+  dropped (`lua16/camfilter.lua`: grove 23, heart 8, valley 26) and camera-clear pines added where they cannot (`lua16/
+  addtrees.lua`, ids `t16_*`): the grove 27 + 8, the heart 15 + 2, the valley 34 + 43; the legends16 test checks the rule.
+  Re-filmed at SPEED 1 with the default camera (kit `shots/l15_r16_*`): Wes clear in every frame, trunks and undergrowth round
+  the walk, the basin's fragments and shards in the walked view.
+* **E10 ECHOES OF ORRE begun** (3.6 as built so far): quest `e10`, `text/en/e10`, `trainers/e10` (TOLAN / MIRI, era teams, no
+  Shadows), room `plus:e10_valley` (LegendShape spec, 77 pines in the walk, the river as real water, the caretakers' village,
+  the drowned grove with the VENUSAUR, three rises with steps), the departure trigger + CELEBI's show in `plus:lq15_heart`;
+  `legends/LegendField.celebiPurified` sets `lq15.purified` (LIGHT's public calls; one tick line). UX (25.3): `uxHint` on the
+  round's special objects (lenses / chips / chest / case items, the stones and the rises' hands / light, spent conditions).
+* **Played** on round 15's `slot_l15_all_done` (FIXTURE logged: `lq15.purified` - CELEBI's purification at the Relic Stone is
+  far longer than a harness run): a rest at the keepers' cache, the departure (the dais, CELEBI, the green flash) -> the arrival
+  scene -> TOLAN, ANWE, KIO, a rest -> MIRI -> the drowned grove's scene, the VENUSAUR -> the west rise (steady) -> the north
+  rise (the glow swells: the scene) -> ANWE (the stone promised) -> CELEBI's glade -> home in the heart. Snapshots
+  `out/slot_l16_valley_in / spot / all_done`. Fixes from the play: the west rise moved off a rock island, trees / the net rack
+  cleared from the rises' steps, the harness answers the departure's boxes.
+* **Not done**: the standing stone's raising (the FIRST PURIFICATION, SQ58), SQ60, the Founding era, the future ridge.
+* **Tests**: `tests/colosseum_legends16_test.lua`.
+### 19.40 LEGENDS round 17 (2026-12-19): canopies that fade, props seated on the terrain, E10 finished (Founding, the ridge)
+Kit `scratch_claude/colosseum/legends17` on D: (RELOCATED path map; cache 75 from shared_cache75 - STORY r74's import).
+* **The canopy fade** (coordinator: "removing canopies makes the grove read as a park"): `legends/CanopyFade` - no shared
+  occluder fade existed (PolishCamGuard / CamWalls pull the camera in, SceneCam frames subjects). Per field update, in a
+  room with `ground.canopyFade = true`: the camera's eye (from the field's last view matrix - the follow camera AND scene
+  cameras) to Wes (body + head) and RUI on screen; a canopy / bough / tall tree / trunk / root arch (pieces `canopy`, `bough`, `.tree_`, `.trunk_`, `root_arch`,
+  `spire_tree`; `fade = true / false` per prop) whose bounds that line crosses - or whose bounds hold the eye - eases to 0
+  in ~0.2 s and is cut away (a half-faded clump drew as dark facets: l17 grove_1), back in when clear. The shadow pass
+  draws it whole: the dappled shade stays. One FieldActor.draw wrapper (no file edits), LegendField.tick drives it.
+  The cover came back: round 16's canopies / boughs and the pines its camera filter dropped, plus an EDGE RING of canopy
+  clumps round the floor (`lua17/canopy17.lua`): grove +143, heart +74, valley +186 pieces.
+* **Props seated on the terrain** (USER BUG: "houses are floating" in the GREEN AGE; "the VENUSAUR's feet sink"):
+  `legends/LegendGround`, opt-in `ground.seatProps = true` (44 LEGENDS rooms + 19 idle owners' rooms at the coordinator's
+  word). Causes: (1) a disc cut sits on its LOWEST vertex - the Agate root house's root tip reached down a bank, so the house
+  hung ~28 u up; tilted mossy rocks stood on one corner; (2) PlusField snaps only a prop's centre - a 100 u piece hangs over
+  relief; (3) polish/PolishEdge.settle lifts any prop whose centre is under the relief (so a sunk prop came back up).
+  Fix: each prop once (after the ground is built) at the LOWEST relief under its footprint (7 x 7), and the cuts known to sit
+  on a tip / corner (M.SINKS: root houses, mossy / desert rocks, the snake root) sink by their real base (the median of the
+  cut's lowest vertex per footprint cell; a wider first pass sank lq14_yard's walls, a water tower, the daycare house 18-40 u
+  - restricted). Never seated: an explicit y (stacked / on a platform / hung), `seat = false`, wall / hanging pieces, props
+  on a level. PolishEdge.settle is told via its own `_settled8`. Models: captives (seated rooms) and legendShows stand on
+  their idle's lowest point (FOLLOW's rigOf `ground`) + their record's y; the magma bob is dropped there.
+  `tests/colosseum_ground17_test.lua`: every + room with relief - none floating in a seated room; the others listed (info).
+  Filmed before / after (default + low side camera): the valley village + VENUSAUR, the heart, 7 rooms of others.
+* **E10 finished** (3.6 as built r17): the quarry, the stone, the first purification, SQ58, SQ60, `plus:e10_ranch` THE
+  FOUNDING (+ SQ59), `plus:e10_ridge` the glimpse ahead, the return. Twelve ORIGINAL library models (round 17's Blender
+  script `tools/colosseum_plus/assets/make_library_models_l17.py`, `data/models/library_l17.lua`, theme `legends`: the
+  standing stone, the stone sledge, the wind pump, the FIRST PUMP, scaffolding, half-built adobe, hay, a trough, the
+  headframe, a covered wagon, the storm cloud, the far coast's lights). Each era its own look: GREEN AGE green / blue sky;
+  FOUNDING brass sky, warm light, sepia grade, red rock; the RIDGE night (stars, cold light, low walls to the view).
+  The ranch: 230+ pieces (hand-placed + `lua17/dress17.lua` frontier dressing). uxHint on every new object.
+* **Tests**: `tests/colosseum_legends17_test.lua` (fade, rooms' reach with their solids, density, the eras' looks, models,
+  the whole story under a fake api, text keys, trainers), `tests/colosseum_ground17_test.lua`.
+
+### 19.41 LEGENDS round 18 (2026-12-19): E10's fixes (A-only CELEBI, the daily revisit, the FIRST PUMP model), E11 THE DEEPEST LIGHT
+Kit `scratch_claude/colosseum/legends18` on D: (cache 75). The old cache-74 copy in the legends17 kit deleted (logged).
+* **E10 fixes**: CELEBI's three spots (the heart's dais, the glade, the ranch) are A-OBJECTS: the scripts take only `arg.byA`
+  (ux/ObjectPrompts: A while facing within 15 u), so walking past the glade no longer asks "go home?". THE DAILY REVISIT
+  (3.6): after E10 the dais asks GREEN AGE / FOUNDING / not now, once per day (`e10.trip_day` = p.today()); the ranch's CELEBI
+  then goes straight home (the glimpse ahead happens once). The FIRST PUMP model rebuilt (a foundry-cast pump: coursed plinth,
+  base flange, banded column, air-chamber dome and finial, lipped spout, lever on a pivot fork with a counterweight, a spoked
+  valve wheel on its pedestal, flanged pipes, a bucket, the blank bronze plate; 920 tris, under plus4's 64 KB). E10's
+  FOUNDING trainers' Hoenn species fixed to the disc's internal rows (CLAYDOL 319, CAMERUPT 340, LAIRON 383, AGGRON 384).
+* **E11 THE DEEPEST LIGHT** (3.5 as built r18): three rooms below the TIME GROVE (`legends/LegendShape` caves with real depth:
+  the stair's landings 60 / 40 / 20 over its shaft, the deep's terraces 30 / 15), Light-tier puzzles (LIGHT: the glow-moss
+  lamps / root curtains; RADIANT: the record stones and the sealing; IRIDESCENT: the prism alcove), Shadows sh146-148
+  (ALAKAZAM, GENGAR, GARDEVOIR - appended after sh145, ShadowUnique), SceneCam scenes (the stair, each curtain, the abyss, the
+  archive, the stones / the seal, the deep / the rig, VORN, the keepers, the sealing), uxHint on every object, seatProps.
+* **The ranch's (29,135) stick** (round 17's play): not a hole in the ground or a ramp seam - a dry SHRUB (a `solid = false`
+  prop, radius 0) on the line. field/Field.tryMove pushed Wes out of EVERY actor's circle by his own radius (4 u), radius 0
+  or not, so every fern, grass tuft, shrub or canopy marked walk-through was a 4 u soft post (head-on it held him). One
+  anchored line in Field.lua: an actor with radius 0 no longer pushes (walk-through props and captives / legendShows are walked
+  through as their records say).
+* **The ridge's far view re-filmed** (coast lights / storm brought closer in r17): `l18_ridge_view_*`.
+* **Played on the real save** (kit legends18, from round 17's E10-done slot): the glade walked through and past with no prompt,
+  A at CELEBI asks; the revisit offer at the dais (answered "not now"); the heart's east bay -> the ROOT STAIR: the three lamps
+  woken by NATU (LIGHT), the curtains drawn, KESS beaten (Shadow ALAKAZAM, a whiteout after the throw - round 16's note) ->
+  the shaft's floor -> the ARCHIVE: the tablets, the prism (only IRIDESCENT: dull), the lintel, SUN / LEAF / STAR with a
+  RADIANT lead (FIXTURE logged: NATU promoted to RADIANT - the Radiant trial is LIGHT's, not replayed), OSK beaten (Shadow GENGAR
+  snagged) -> the DEEPEST LIGHT: VORN beaten in a normal fight (no balls: the balance check - won; the throwing run whited out),
+  the keepers, the sealing: **E11 DONE**; then again from the archive with the snag (weak moves): Shadow GARDEVOIR SNAGGED,
+  VORN beaten, E11 DONE. Snapshots `out/slot_l18_stair / archive / vorn / all_done`.
+* **Tests**: `tests/colosseum_legends18_test.lua`; legends16 / legends17 updated (A-only, the revisit).
+
+## 29. Scene camera (SCENES round 1, 2026-12-19)
+
+User bug (2026-12-19): "the newly added cutscenes seem to all orbit around the players normal camera sometimes pointing
+at nothing". User request (same day): "in the road areas create cutscenes when they first enter, showing them some of
+the highlighted areas etc".
+
+### 29.1 What was wrong (the audit)
+
+Every + scene was listed from the quests' own scripts (a scan of every script with a camera call: 85 scripts in 25 quest
+files; the static part runs in tests/colosseum_scenes1_test.lua) and replayed in the real app (kit colosseum/scenes1,
+PART AUDIT, one frame per shot at SPEED 1). Three causes:
+
+1. **Orbit helpers.** LQ04 (11 scenes), the LQ04 key scene, LQ05's first three scenes, a few LQ14 / P1 / Cinderstep
+   moments moved the FIELD camera's yaw / pitch / distance round Wes (`p.camera`, the quests' `ease(p, a, b, secs)`):
+   every "reveal" stayed centred on Wes, a wide one looked over empty ground past him.
+2. **The prologue's road scenes** (P2: the convoy, the lead truck, the relay hut) ran PrologueScene's own camera, which
+   is stepped only while the prologue runs: on R1 the chase camera kept the view (PLUS r18's note).
+3. **Eye / at pairs aimed off their subject**: one shot (I5's overlook, 350 u past the room's edge) framed nothing.
+   The other ~140 pairs were within reach of a subject of their room.
+
+### 29.2 The API (src/colosseum/plus/scene/SceneCam.lua)
+
+Shots are defined by SUBJECT. Every + script api has (one "-- scenes1" line in PlusScript, after SpaceScene's):
+
+| call | does |
+|---|---|
+| `p.scenePlay(flag, shots, opts)` | a whole scene: lock, bars, (title `opts.title`), each shot (`alert`, `shake`, `say` + `who`), the camera back, unlock; once per save with a flag; `opts.skip` = START held skips (replayable scenes only) |
+| `p.shot(spec)` | one shot (waits `secs` + `hold` unless `wait = false`) |
+| `p.sceneSubject(spec)` | x, y, z of a subject now |
+| `p.easeShot(a, b, secs, on)` | an old orbit step turned into a subject shot (`on` = subject, `false` = the end) - used by lq04 / lq04k / lq05's `ease` |
+| `p.sceneCam` / `p.scenePath` | (wrapped) a step may carry `on`; a bare eye / at is validated and guarded |
+
+A **subject** (`on`, `with`, `pan`): a person or prop id of the room (its live actor), an obstacle / trigger / door /
+find id, a room feature by id or as `"<list>:<n>"` (any record of the room's look / lava / ocean / space data with a
+place: `captives:1`, `coils:1`, `pumps:2`, `landers:1` ...), `"player"`, `"rui"`, a point `{ x, y, z }` (or
+`{ x =, z =, road = true }` in road units), or a list (the frame keeps them all). Generated ground dressing (`l11_*`)
+is never a subject.
+
+**Framings** (`frame`): `wide` / `establishing`, `medium`, `close`, `two`, `ots` (over the shoulder of `with`, default
+Wes, looking at `on`), `high`, `low`; distance = the subject's size x the preset, clamped. `from` = the bearing in
+degrees (0 = the eye south of the subject, the field camera's side), `elev`, `dist`, `secs` (glide, eased), `hold`,
+`push` (end distance factor: a push-in), `pan` (a second subject: a reveal pan from A to B), `fixed` (no re-bearing).
+Without `from` the eye stands on Wes's side of the subject (Wes in the foreground).
+
+**Speaker shot.** While a scene camera is on, a line whose speaker is a named person of the room (the quest's
+`speakers[id].npc`, else `<ns>_<id>` / an npc id ending in `_<id>`; `rui` = the partner) that is not in view gets a
+0.7 s two-shot / close-up first. `scenePlay` shots that name a subject keep their framing for their own line.
+
+**Guard.** The line from the subject to the eye is marched against the room: polish/PolishCamGuard (hm/HmGround rooms:
+walls, levels, sculpted rock), lava/LavaCam's shell / rock, ocean/OceanField's crater, the disc room's triangles
+(field/CamWalls, always on for scenes), a road's terrain; the eye is pulled in before the first solid point, a bearing
+that keeps less than half its distance is swapped for the clearest of six others, and in an assembled room the eye stays
+over the room (its open south side up to `SOUTH_REACH` = 170 u past the edge). FieldCutscene's own PolishCamGuard pull
+still applies after.
+
+**Fallback.** A subject that does not resolve -> Wes + the nearest subject of the room (a two-shot), never empty space.
+A legacy eye / at: a target within `KEEP_R` (110 u) of a subject is kept; up to `SNAP_R` (260 u) it snaps onto that
+subject (the author's eye kept); farther -> the fallback from the same side.
+
+**Engine side.** `SceneCam.tick` (one line in PlusBoot's update) steps SpaceScene's camera in every room (HmGround's call
+is deduplicated), reads START held for skippable scenes, starts road flyovers. The bars / title card / skip hint are
+drawn under the text box (FieldCutscene:drawOverlay wrapped once at run time) wherever SpaceScene's own drawScreen
+did not run. `SceneCam.holds(f)` (one line in road/RoadPatch.update): while a scene camera with bars holds the field,
+the bike brakes to a stop (never into reverse - a held brake reverses after 0.4 s, which first carried Wes back
+through R1's gate at the Stand) and ignores input - the scene camera has the view and eases back to the chase camera at its
+end. PrologueScene's `p.proCam` / `proCamEnd` / `proShake` on a road go through SpaceScene (`SceneCam.proShot`); outside the
+prologue (PrologueScene's api is installed only while the prologue runs) SceneCam supplies the same three calls, so P2's
+three road scenes show on any save. START during a SceneCam-run scene is taken (PlusBoot key / pad lines): the START menu
+never opens over it.
+
+### 29.3 Road flyovers (src/colosseum/plus/scene/SceneTour.lua)
+
+The first time Wes is on a road segment (any room with a `segment`: R1-R6, R8, R9, the Northreach, the sea routes),
+once per save (+ flag `scenes1.tour_<room>`), after the fade and the near terrain are in: the road's name as a title
+over a high shot along the road ahead; up to 4 HIGHLIGHTS of that road from its own data - stops (outposts, huts,
+springs, camps, roadblocks), falls, lakes, pools, landmarks (`segment.landmarks`), and turn-off doors to + rooms (trail
+mouths, caves, depot spur, the launch road) - the nearest ahead of Wes within 6,000 road units (the streamed reach;
+the one nearest otherwise), each framed from the road's side with its name as a caption; the horizon toward the
+destination ("TO PHENAC CITY"); back down onto Wes. Hold START to skip. The road's people and kit buildings are drawn
+round the shot's target while it plays (the road culls them by the camera target).
+
+### 29.4 Converted scenes
+
+| quest | scenes | how |
+|---|---|---|
+| LQ04 | arrive, lab, relay, bulkhead, rig, span, core_in, core_console, talk_kessit, crown, console | each orbit step names its subject (lift tower, the cavern's spires, the bulkhead, the relay cage, GROUDON `groudon`, KESSIT, the coil `coils:1`, the rig term, the pumps) |
+| LQ04K | hatch | the hatch vent + CINDRA |
+| LQ05 | arrive_shelf, arrive_trench, hatch | the kelp steps and the reef pump (from above: underwater rooms look down at 45 deg or more) / the reef pump / Wes in the dark / the hatch port |
+| P2 | drift, dig_lead, relay | PrologueScene on the road -> SpaceScene (shown now) |
+| LQ14 | board (the liftoff) | the ROCKET (`rocket`, SpaceLook's record) framed from the yard, tilting up with it as it rises (was an orbit round the hidden Wes) |
+| I5 | vista | the overlook's third shot looks at the lip's cairn (it aimed 350 u past the room) |
+| all SpaceScene users | i1-i8, lq01-03, lq05 (r2), lq05k, lq12, lq12k, lq14, lq14k, e1-e3, sq42 | legacy pairs validated + guarded, speaker shots, ticked in every room |
+
+### 29.5 Files, hooks, tests
+
+New: src/colosseum/plus/scene/SceneCam.lua, SceneTour.lua; tests/colosseum_scenes1_test.lua. Anchored "-- scenes1"
+lines: PlusScript (api), PlusBoot (tick, START key, START pad), road/RoadPatch (the bike holds), prologue/PrologueScene
+(proCam / proCamEnd / proShake on a road); quests lq04 / lq04k / lq05 (`ease` helper line + subjects on their orbit
+steps), lq14 (the liftoff shot), i5 (one target). Guidance for content agents: scratch_claude/_scenecam_msg.txt.
+
+### 19.33 SCENES round 1 (2026-12-19): the shot-based scene camera, every + scene audited, first-entry road flyovers (details in 29)
+
+The user's bug (scenes orbiting Wes, pointing at nothing) traced to the orbit helpers (LQ04, LQ04K, LQ05 round 1, the
+LQ14 liftoff), the P2 road scenes (no camera outside the prologue / under the chase camera) and one I5 target 350 u
+past its room. plus/scene/SceneCam (subjects, framings, guard, fallback, speaker shots, SpaceScene stepped in every room,
+the road hold) and plus/scene/SceneTour (a flyover per road segment, once per save) built; the orbit scenes converted
+to subject shots; tests/colosseum_scenes1_test.lua checks every + scene's shots against its room's data.
+
+### 29.6 SCENES round 2 (2026-12-19): flyovers framed by their highlights, the replays, the scene light
+
+Coordinator critique of round 1: road flyover shots whose captioned highlight barely showed (R1 "STAND FALLS" framed dark
+grass and road), R1's double title card, the scenes round 1 checked only statically, the new scenes since (LQ12's 14 beats,
+the CHOIR, E3, I8), the LQ05 hatch's near-black shot. Kit colosseum/scenes2 (cache 74; post-game save slot_post_m48a;
+every judged frame SPEED 1 with fixed 1/60 steps; FIXTURES logged as "S2 FIXTURE").
+
+**Road flyovers (SceneTour).**
+- Each highlight is framed by its own data and SIZE: a FALL from its plunge pool looking back up at the falling water (the
+  eye out along the fall's `f`, the target on the sheet half-way down, the distance from its width / drop so the lip and
+  the pool both show); a STOP on what stands there - its `decor`, the room's kit buildings / + props / people within its
+  reach (the target = their centre, the distance = their spread, at least its own reach for an island or a camp ground);
+  a CAVE stop on its MOUTH (the room's door into it, road/RoadEntrances' rock hood, seen from the road it opens toward);
+  a lake / pool from high over its shore; a turn-off door close.
+- The bearing is the clearest of each kind's arc (the road's terrain and buildings, scene/SceneCam's guard), leaning to the
+  SUN (st.light: the subject's lit side faces the camera); never under the ground at the eye.
+- STREAMED IN: before the camera goes to a highlight the road's terrain streams round it (SceneCam.streamFocus - one
+  "-- scenes2" line in road/RoadPatch moves the stream focus while a tour readies a spot) and the tour waits until the
+  near ring is meshed (cap STREAM_WAIT = 2.5 s; a spot that never streams is left out - "only highlights that are drawn");
+  a spot far from the last one is a CUT, not a glide over land that is not there yet; the stream comes back to Wes before
+  the horizon shot.
+- A road with fewer than MIN_GOOD = 2 highlights in reach takes the next ones along it (marked `far`, streamed in).
+  Night: unlit natural highlights (falls, lakes, pools) rank lower than the lit stops. A bare SIGN stop ranks low
+  (STOP_RANK); two stops of one place (R8's TOWER ROAD STOP and BUS STOP, R6's RESEARCH OUTPOST pair) are one highlight.
+- R1's double title: the road's own location toast and stop banner give way to the tour's title card (cleared at its start).
+
+**Scene camera (SceneCam) fixes from the replays.**
+- LAVAFALLS hide what stands behind them: a room's `fx.falls` sheets are slabs for the guard (LQ04: KESSIT was framed
+  through the rig's curtain; now from the side, the coil in view).
+- A deep lab's shut STEEL SHUTTERS (`deep.shutters`, open condition read from the save) are slabs for the guard.
+- A LEGACY eye / at the guard would crush under LEGACY_KEEP (0.45) of its distance (E3's scaffold shot ended 30 u off a wall)
+  turns to the clearest bearing at its own distance and elevation (shotFor's rebearing, now with the far side too).
+- A shaped CAVE (ocean/OceanShape tiers: the CHOIR's caves, the trench): an eye standing over solid rock swings to the
+  nearest bearing whose eye stands over the open floor (the high shots looked down past rock masses).
+- An old orbit step turned shot (easeShot) on a small subject (a cage, a terminal) is framed by its size, not the orbit's
+  distance round Wes (EASE_K / EASE_MIN).
+- Rui's automatic speaker shot only when she is within RUI_NEAR (160 u) of Wes (a partner left at a room's entry was cut to
+  across the room); any speaker farther than SPEAKER_REACH (280 u) keeps the scene's framing (P1's BRISK calling from the
+  canyon mouth, 390 u off, cut the homestead scene away to him).
+- In a disc room a re-bearing eye must stand over the room's own floor (E3's yard: the far side was the void past the rim).
+- THE SCENE LIGHT: in a dark room (ocean/OceanLook's dark pass: lit holes round Wes, the glows, the buoys only) a scene
+  shot's target is lit while the scene camera holds - a hole sized to the shot (SceneCam.sceneLight, one "-- scenes2"
+  line in OceanLook.drawScreen; grown back for the dark pass's field-camera yaw).
+
+**Scene camera lines changed (one anchored line each, "-- scenes2").**
+| quest | scene | was | now |
+|---|---|---|---|
+| LQ05 | hatch | a 60 u top-down on bare floor; Rui's line in the field camera's dark (near-black) | the hatch's terminal between its two red lamps; Rui's line on Wes + Rui; both lit by the scene light |
+| LQ05 | talk_ondra (escape) | an eye / at 30 u up the dome wall | ONDRA and the lift she runs for (two-shot) |
+| LQ05K | bell (shots 1, 3) | a point by the shrine wall | the bell lamp and ISOLA; ISOLA by the bell |
+| P1 | homestead | `p.camera` orbit round Wes | the family at their homestead (MIRA, OSKER, ZIG) as a subject shot; `p.cameraReset` ends it |
+| E3 | arrive (shot 2) + the quest's `scene` helper | an eye / at pair crushed 30 u off the hideout wall | the helper passes `on` / `frame` / `from` / `elev` / `dist` / `fixed` to SceneCam; the shot frames the west front's scaffold with the gate |
+
+**Replayed** (real app, PART AUDIT, FIXTURES: FAKEWIN = a quest battle returns "won" at once - the camera is judged, not
+the fight; FAKELIGHT = the party's best Light tier 2, the lava / deep hearts "sealed, enough RADIANT", unseal a no-op, the
+mere's tide HIGH; flags per scene; Rui placed at Wes's side as she follows in play): the battle talks HALVARD, LIESEL,
+KILNER, KESSIT (+ escape), SABLE (I6), ONDRA (+ escape), MARRICK; LQ04 relay / core console / crown / console; LQ14's
+board (the liftoff, timed frames); I8 line / eve (talk_sable) / vault / VESK; LQ05K bell; LQ12K cage; LQ12's 12 scripts
+(arrive, hub, BRASK reveal + talk, magnet, lasers, core, vault, chamber, VOSSLER, console, rig); E3 arrive / DRAYCE / JORY /
+dig / ending; the CHOIR (arrive, both wheels, the floor, the heart, the song, QUILLON's chamber, the chart); the LQ05 hatch.
+
+**Frames (SPEED 1, kit scenes2/shots, contact sheets `sheet_*.png`).** Roads (final run `t3`, day; `n2` = R1 / R5 at 22:30
+by a pinned road clock): R1 7, R2 5, R3 5, R4 5, R5 7, R6 7, R8 5, R9 5, R15 5, SALTWIND SEA 6, SALTWIND SEABED 4 (title,
+2-4 highlights, the horizon, back on Wes); every highlight framed on itself, none skipped as unstreamed, 0 frames with two
+title cards. Scenes (44 by PART AUDIT, 141 frames; P1's 10 by PART P1, 51 line frames): HALVARD 4, LIESEL 4, KILNER 4,
+KESSIT 3, I6 SABLE 4, ONDRA 5, MARRICK 5, LQ04 relay 2 / core console 2 / crown 1 / console 3, LQ14 board 7 (the liftoff,
+timed), I8 line 2 / eve 3 / vault 3 / VESK 2, LQ05K bell 3, LQ12K cage 2, LQ12 arrive 3 / hub 3 / BRASK reveal 2 / BRASK 3 /
+magnet 3 / lasers 3 / core 2 / vault 3 / chamber 4 / VOSSLER 4 / console 3 / rig 1, E3 arrive 4 / DRAYCE 2 / JORY 3 / dig 3 /
+ending 4, CHOIR arrive 4 / wheel 1 3 / wheel 2 3 / floor 2 / heart 4 / song 3 / QUILLON 5 / chart 6, LQ05 hatch 2; P1 intro 6,
+lounge 2, briefing 6, yard 3, homestead 8, report 6, whisper 6, night 4, vault 4, theft 6.
+
+**Left / notes.** The CHOIR's `high` shots in its narrow galleries (authored points, `from = 0`) still show much rock round
+the subject (readable; a lower `elev` or a `from` toward the open side would frame them tighter - KYOGRE's scenes, active
+this round). P1 homestead: the family's actors were not present in the harness's out-of-order fixture state (the shot frames
+their spots); the prologue's breach scene has no text lines (not captured by the line driver). R2's entry: after any tour the
+chase camera sits in the dune south of the bike (round 1 showed the same - RoadPatch's chase clamp, not the tour). Weather
+(a sandstorm) can wash a flyover out; the tour does not wait for clear skies. LQ01 / LQ02 legends were already snagged on the
+post-game save (their rigs framed empty).
+
+**Tests.** tests/colosseum_scenes2_test.lua: the hooks; spot shots (a fall from its pool, a stop by its reach and decor,
+a cave by its mouth, the sun lean, a blocked bearing, lakes high, never under ground); plans (far spots streamed in, night
+ranking, merged stops, >= MIN_GOOD per road); stream focus + scene light; the lavafall / shutter / rebearing / shaped-cave
+guards, Rui's distance, the easeShot size cap; and EVERY subject named by a scene spec (on / with / pan, points,
+sceneSubject) in every quest file - scripts and the local scene helpers they call - resolves in a room its script runs in.
+tests/colosseum_scenes1_test.lua's flyover checks follow the new framing (a fall aimed at its sheet, a stop at what stands
+there, far spots allowed).
+
+### 19.34 SCENES round 2 (2026-12-19): road flyovers framed on their highlights, every static scene replayed, the scene light (details in 29.6)
+
+| Part | Status |
+|---|---|
+| Road flyovers: falls / stops / cave mouths / lakes framed by their own data and size, sun-side bearing, streamed in before the cut, far highlights for short roads, night ranking, merged stops, R1's double title | **done**, all 11 segments re-shot (day + night) |
+| Replays of round 1's static scenes (battle talks, LQ04 consoles, LQ14 liftoff, I8, LQ05K bell, LQ12K cage, P1) | **done** (44 + 10 scenes, frames in kit scenes2) |
+| New scenes audited (LQ12's beats, the CHOIR, E3, I8): spec subjects tested + replayed | **done** |
+| LQ05 hatch near-black | **fixed** (the scene light + subject shots) |
+| SceneCam guard: lavafalls, deep-lab shutters, crushed legacy eyes, shaped caves, disc-room floors; speaker reach; easeShot size cap | **done** |
+
+### 28.4 Played (real app, kit registeel1; travel SPEED 6, judged frames and scenes SPEED 1)
+
+On DEOXYS r2's post-credits save (`slot_d2_end`: LQ14 done; E2 / E17 done; the party at Lv 80 from that round's logged
+fixture). FIXTURES, logged as "R1 FIXTURE": the travel warp to Pyrite; heals at the round start and before VOSSLER (the
+vault's locker is the real way); ULTRA BALLS topped up (20, then 60 for REGISTEEL, catch rate 3); the party order for
+shutter B and the laser proofs (the POKeMON menu's SWITCH); stage-start warps between snapshots; REGISTEEL withdrawn from
+the PC for the heart (the PC's WITHDRAW). Key quest: ODELL -> the winch by the RANGERS' loan (no ELECTRIC type) -> DRAY
+(GRAVELER **snagged**, sh106) -> the WINDING KEY scene -> the cage. Upper floor: the descent scene, shutter A (SKARMORY),
+GUARD PELL, shutter B refused with ESPEON leading, SKARMORY to the head, open; shutter C amber (hub), GUARD MAURA, the hub
+(UMBREON) -> gold, the hub locker, shutter C, BRASK's reveal, BRASK (LAIRON **snagged**, sh107), his back door. Magnet
+gallery: the solver's plan walked cell by cell - **4 repel rides, 3 swaps, 0 falls**, the goal; IONE (MAGNETON **snagged**,
+sh108); the catwalk lever. Laser hall: a late start with a plain lead (MILTANK) - **the alarm**, back to the bay; the plain
+lead across curtain 1 on the pulse (1.66 s), a LIGHT lead (x1.6) across 2, KORR (NOSEPASS knocked out -> `shadow.ko_sh109`,
+the 3.7 re-issue later), RADIANT across 3 / 4 (x2.2); the PULSE CORE overdriven by UMBREON. Vault: the 6 on the west pan
+(tilts west), back on the rack, then 1 / 6 / 2 / 3 -> level -> the door. Chamber: the captive reveal, VOSSLER (lost twice
+at the first tries - party worn, balls thrown too early; then won) - **SHADOW REGISTEEL snagged** (sh36), his escape, the
+full takeover, ODELL: **LQ12 DONE**; the heart: 1 RADIANT standing -> **unsealed, `light.sealed_registeel`**; home by the
+service lift. Snapshots `registeel1/out/slot_r1_*`.
+
+**E9's gate by real play (no gate fixture)**: on the same save - DEOXYS withdrawn from the PC (logged) and the RELIC CIRCLE's
+ritual stone (I4's own ritual; a logged travel warp): DEOXYS's seal opened -> `light.sealed_deoxys` (LightDepths, with
+isOpened counting an unsealed heart); then **LQ04 replayed end to end** with GROUDON r1 / r2's harnesses (FURNACE KEY ->
+rift -> sluices -> obsidian hall -> lab -> hall -> span -> core -> KESSIT won, GROUDON snagged -> takeover -> LQ04 DONE),
+the heart with two more RADIANT (GROUDON r2's logged tier fixture: R6 wants 3) -> `light.sealed_groudon`. All three set:
+**`e9.gate` true**, set by LightDepths.watch in play (`slot_r1_e9`).
+
+**Audit / density**: POLISH r11's PART AUDIT over the five rooms: **0 HIGH** (one HIGH - a dressing clamp on the emitter's
+plinth - removed; MED / LOW: lamp bars over lower ground, 12 u lanes). Density (PART REF11, default / phone zoom): flat
+0.15-0.54, walk 0.42-0.89, near 21-77, landmarks 1-5; the vault's balance floor (walk 0.89) is the widest - a built vault
+by design.
+
+**Left**: E3 in the gate when POSTGAME ships it; SQ side quests (none listed for E7 in section 4); the rig's clamp towers
+and the coil are still box stacks (MODELS+ flagged them; LavaLook's rigs / coils); the magnet stope's gaps are flat black
+(no depth walls); BRASK's back door scene was played with round-1's orbit camera (re-written as shots, not re-shot: it
+needs the battle).
+
+### 19.33 REGISTEEL round 1 (2026-12-19): LQ12 THE DEEP LAB - the WINDING KEY, RUSTGATE's LEVEL FOUR, VOSSLER + SHADOW REGISTEEL, E9's gate opened by play (details in 28)
+
+| Part | Status |
+|---|---|
+| lq12k "The Winding Key" (ODELL, the winch ELECTRIC puzzle, WINCHMAN DRAY + Shadow GRAVELER sh106, the WINDING KEY 0x7E3C, the OLD SHAFT's cage) | **built + played** |
+| LQ12 rooms: upper floor (STEEL SHUTTERS, hub = takeover 1, BRASK + sh107), magnet gallery (MAGNET PLATES, IONE + sh108), laser hall (CURTAINS on the pulse, KORR + sh109, core = takeover 2), weight vault (BALANCE LOCK), test chamber (REGISTEEL captive, VOSSLER phases, takeover 3, sealed heart) | **built + played to LQ12 DONE** |
+| Cutscenes (shot camera, 14 beats) | **built**, SPEED-1 frames in the kit |
+| `light.sealed_registeel` + E9's gate (`e9.gate`) by real play | **done** |
+
+## 30. Model quality (MODELS+ round 2, 2026-12-19; user: "another round of models+, check for more models")
+The audit of every model that shows in the + areas and + overlays: the ORIGINAL ones (in-code meshes, the .glb library,
+BuildKit shells, the gym / HM / puzzle kinds, road / prologue pieces) and the disc pieces used by reference. Roughness
+R = 5 (plain unbevelled boxes / prisms, flat colour, no sub-parts) .. 1 (detailed), judged from SPEED-1 close-ups (the
+kit's before / after viewer, `scratch_claude/colosseum/modelsplus2/viewer`, lit like the target: the field's lights for
+the 12-number HmModels / RoadGate vertex, baked colour for the Look modules) and the in-room shots. Status:
+**R2** rebuilt this round and live, **R2-P** rebuilt and PROVIDED (the running owner adds one line), **R1** rebuilt by
+MODELS+ round 1, **OK** good enough at R <= 2, **NEXT** rough, a later round, **UNUSED** placed nowhere now.
+
+### 30.1 Rebuilt this round (plus/modelsplus; MpKit's RAW mode = HmModels' lit 12-number vertex)
+| model | where it shows | R before | tris before -> after | status / how |
+|---|---|---|---|---|
+| gym sign (`sign`) | 70+ rooms (where no `piece`; gyms wear `original.gym_sign`) | 5 | 50 -> 824 | **R2** MpGym2 (HmModels.KINDS) |
+| stone gate (`gate`) + its DRESSED skin (`skinnedGate`) | 30+ gate rooms (gyms, e2 / e9 / e17, i2-i7) | 5 | 50 -> 688 (skinned 660) | **R2** cut-block courses; dressed rooms keep the room's own wall texture, one tile window per block |
+| lantern post (`lantern` / `_on`) | gym 3 | 5 | 60 -> 556 / 600 | **R2** octagonal plinth, fluted post, glass cage, hipped roof |
+| floor switch (`switch` / `_on`) | cinder_cave2, hm_lab, r5_bankcave | 4 | 70 -> 632 | **R2** bronze ring, boss, studs |
+| rail lever (`lever` / `_on`) | i3_haulage, lq03_depot | 4 | 110 -> 540 | **R2** quadrant guide, round bar, ball grip |
+| wind fan (`fan` / `_on`) | (gym 6's fans were removed in round 14) | 4 | 114 -> 1000 | **R2** / UNUSED |
+| ice sheet (`ice`) | gym7_ice, ice_cave1/2, lq01_ice1-3, lq14_drift | 5 | 50 -> 298 | **R2** frosted border, cracks, gloss, rime |
+| beam lamp (`g14_lamp`) | plus14 beam gyms | 5 | 30 -> 1222 | **R2** flanged post, yoke, lamp drum, lens, fins |
+| dragon statue (`g14_statue` / `_on`) | gym8_arena (4), i6_vault junctions | 5 | 59 -> 1096 / 1184 | **R2** coiled body, horned head, glowing eyes / veins when lit |
+| banded crate (`tp_heavy_crate`) | e3_hall, i2_tunnels, i3_gallery, i7_shed, r2_grotto, lq03k | 5 | 40 -> 1676 | **R2** posts, planks, bolted bands, hasp |
+| glyph stele (`tp_glyph` / `_done`) | (no room places it now) | 5 | 50 -> 432 | **R2** / UNUSED |
+| shadow door (`tp_shadow_door` / `_done`) | e2_shack | 5 | 60 -> 1426 / 486 | **R2** stacked jambs, keystone, plank door, straps, violet sigil |
+| dragon seal (`tp_dragon_seal` / `_done`) | gym8_arena | 5 | 128 -> 1516 / 1032 | **R2** turned columns, banded lintel, raised coil |
+| road-end gate (RoadGate.gate) | every road end | 4 | 158 -> 2188 | **R2** MpRoad2: banded pillars, cornices, flag poles + pennants, bracketed beam, framed sign, lamps |
+| roadside cave mouth (RoadEntrances.build) | road caves (r1_hollow, r2_grotto, r3_hollow ...) | 5 | 80 -> 1400 | **R2** rock cheeks / hood, square-set portal, receding sets; same colliders |
+| road barricade (RoadEvents.build) | the roadblock events (R1-R5) | 4 | 368 -> 1688 | **R2** A-frame sawhorses, striped boards, amber lamps, banded cones; same 12 colliders |
+| hideout stairwell (P1Backdrop.buildWell) | p1_lounge, e3_office | 5 | 120 -> 1168 | **R2** panelled shaft, nosed steps, hand rail, lamp |
+| cable runs / conduits (SpaceLook.cableVerts) | lq14 rooms (lobby, cockpit, dock, drift, lab1, yard) | 4 | 222 -> 804 | **R2** MpSpace (round 1's hook): round sagging cables, clamp saddles, flanged conduits |
+| catwalk railings (SpaceLook.catwalkVerts) | lq14_lab2 | 4 | 128 -> 1028 | **R2** round posts on flanges, tube rails, kick plate, stringer |
+| trench lip (UmbralLook.trenchLip) | e17_galleries, e17_tanks | 5 | 40 -> 632 | **R2** MpUmbral: bevelled coping, bolts, hazard band, corner caps |
+| captive RIG clamp towers (LavaLook `rigs`) | lq04_rig, lq12_chamber | 5 | 320 -> 4448 | **R2-P** MpLava2: lattice columns, box girders + rams, jaw housings, winch heads (the crown conduits stay the owner's) |
+| SHADOW COIL (LavaLook `coils`) | lq04_core, lq12_lasers | 5 | 3850 every frame -> 3576 static (built once) + 1536 bands a frame | **R2-P** MpLava2: fluted core, spine bars, crown, glowing torus bands (same colours / beat) |
+| manifold wheel (OceanLook `wheels`) | lq05_shelf | 5 | 170 -> 1520 | **R2-P** MpOcean2: pedestal, valve body, knurled wheel (same easing), caged lamp |
+| sonar buoy (OceanLook `sonar.buoys`) | lq05_spine, lq05_trench | 5 | 30 -> 704 | **R2-P** MpOcean2: drum float, fender, mast cage + lamp, tether (ping rings untouched) |
+| weathered signpost (`original3.signpost_old`, .glb) | 47 placements | 5 | 108 -> 481 | **R2** lib_signpost_old_mp2.glb: arrow boards, straps, plank texture, stone foot |
+| cinder vent (`original3.lava_vent`, .glb) | 15 | 5 | 108 -> 736 | **R2** lib_lava_vent_mp2.glb: layered cone, glowing fissures, throat |
+| basalt rock (`original3.basalt_rock`, .glb) | 33 | 5 | 140 -> 420 | **R2** lib_basalt_rock_mp2.glb: six-sided columns, chamfered tops, a fallen column |
+
+### 30.2 Everything else (ranked roughest first)
+| model | file / piece | R | status |
+|---|---|---|---|
+| far-town impostors "stand" / "mine" | road/RoadGate.impostor | 5 | NEXT (seen only at the road's far end) |
+| DeepLook pylons, laser posts, vault pivot / dial | deeplab/DeepLook.draw3d (REGISTEEL) | 5 | **R3** (30.4: MpDeep3, all nine inline pieces) |
+| lava span sections, discharge grates | LavaLook `span` / `arcs` (REGISTEEL / GROUDON) | 5 | **R3** (30.4: MpLava3) |
+| type-puzzle kinds: brazier, basin, generator, rope line, ice / snow / sand / rubble / rock-step / float block / ghost path / metal plate / rusted lock / silk bridge | puzzle/TypePuzzle | 4-5 | generator, metal plate, rubble, ice wall, ice walk, brazier, basin, rope line, rusted lock, fire wall, ghost path **R3** (30.4); snow pile / sand mound / sand drift blobs, brambles, vine bridge / ladder, rock step, float block, silk bridge **R4** (30.5) |
+| GymMech14 raft, gust pad, crumble tiles, belt, pump, mirror, receiver, girder; swirl / rails / chevrons (inline) | puzzle/GymMech14 | 4-5 | raft / gust / pump / mirror / receiver **R3** (30.4); belt **R4** (30.5); girder UNUSED; crumble (polish3 R3), inline swirl / rails / chevrons NEXT |
+| Rock Climb face, lift, turntable, Surf / Dive discs, light shaft | hm/HmModels | 3-4 | climb face + lift **R4** (30.5); turntable UNUSED; discs / shaft are surfaces / effects (OK); `crack`, `boulder` R3 = OK-ish |
+| HmGym11 vent, steam jet, wind strips | hm/HmGym11 | 4-5 | vent **R4** (30.5); steam jet / wind strips are translucent effects (NEXT, low) |
+| BuildKit corner / foundation / chimney / fence (148 fences) | assets/BuildKit SH.* | 4-5 | fence **R3** (30.4, 153 placements); corner / foundation / chimney NEXT (shell bodies `SH.shell` R2-3 OK) |
+| TownTerrain board / mouth / railing / lump | town/TownTerrain | 3-5 | NEXT |
+| PolishExit / PolishHall posts, beams, backdrops | polish/* (POLISH) | 4 | NEXT (POLISH's; disc-textured boxes) |
+| LegendLife birds (2 tris), flags | legends/LegendLife (LEGENDS) | 3-5 | **R3** (30.4: MpBuild3) |
+| LegendLook icicles, chain, crystals, rock lumps, rails | legends/LegendLook | 3-4 | OK at play distance |
+| LightDress4 alcove, low walls, stepping stones | light/LightDress4 | 3-4 | NEXT; dais / standing stones / carvings (LightCave, LightHollow) R2 = OK |
+| SpaceLook window frames, grab rails (locals), spin ring | space/SpaceLook | 4 | NEXT (no seam for the locals) |
+| SpaceMoon boulder (21 tris) | space/SpaceMoon (local) | 4 | NEXT (needs a call-site line, like the buggy's) |
+| SpaceLook rocket, gantry; UmbralLook ward tanks | space / umbral | 2-3 | OK (deoxys2 / umbral rounds) |
+| IceRegion crystals, drifts, snow rocks | ice/IceRegion | 3 | OK |
+| fishing rod, bobber, ice holes | fishing/FishGear | 2-3 | OK |
+| quest markers | ux/QuestMarkers (camera-facing art, not a mesh) | - | OK |
+| .glb library, untextured low-detail: lamp_post (156), orre_pine (184), palm_short (348), palm_short_v2, scrap_pile | data/models | 4 | **R3** (30.4: make_library_models_mp3.py) |
+| .glb library, the rest (textured, 200-1250 tris) | data/models/library*.lua | 2-3 | OK; climb_face, climb_face_v2, cracked_rock, boulder UNUSED (0 placements) |
+| round 1's pieces (space crate / console / tank / lander / dome / capsule / cache, buggy, beacon; umbral pod / fittings / wheel / film; lava valve / gate / pump / bulkhead; trail box / relay dish / rack) | plus/modelsplus | 1-2 | R1 (LavaLook's line applied by its owner) |
+| disc pieces by reference (e17_ward's `signage.chalkboard`, cipher_lab trucks, outskirt fences, girder tower, desert boulders, Hollowmere's coast shells) | assets/catalog | - | disc art; no fault seen in this round's shots (no missing parts / T-pose / z-fight in the rooms shot); the sanctuary trees were fixed by POLISH r12 |
+
+### 30.3 How the swaps work (no owner logic rewritten)
+* **MpInstall2** (one PlusBoot line, `-- modelsplus2`) installs MpGym2 (wraps `HmModels.model` / `skinnedGate`; each kind is
+  swapped the first time it is built, GymMech14 / TypePuzzle register theirs when they load) and MpRoad2 (wraps
+  `RoadGate.gate`, `RoadEntrances.build`, `RoadEvents.build`, `P1Backdrop.buildWell`; each falls back to the original on an
+  error, logged in `lastError`). Colliders, records and anchors are the originals'.
+* MpSpace / MpUmbral's `NAMES` gained `cableVerts`, `catwalkVerts`, `trenchLip` (round 1's hooks).
+* library3.lua points `lib_signpost_old`, `lib_lava_vent`, `lib_basalt_rock` at the `_mp2.glb` files (three `-- modelsplus2`
+  lines); `library_mp2.lua` lists them (manifest line).
+* **Provided, not installed** (owners running): `pcall(function() require("src.colosseum.plus.modelsplus.MpLava2").install(M) end) -- modelsplus2`
+  at the end of plus/lava/LavaLook.lua (after the modelsplus1 line); `pcall(function() require("src.colosseum.plus.modelsplus.MpOcean2").install(M) end) -- modelsplus2`
+  at the end of plus/ocean/OceanLook.lua. The kit's harness installs them in memory only (LAVA2=1 / OCEAN2=1) for the shots.
+* `MpKit.OFF = true` draws every original again (before / after); `MpKit.LOW` halves the ring segments on phones.
+* Tests: `tests/colosseum_modelsplus2_test.lua` (budgets, footprints / heights against the originals, OFF = original,
+  colliders, wrappers' fallbacks, provided-only swaps, the .glb files).
+
+### 30.4 MODELS+ round 3 (2026-12-19): 35 more rebuilt + the white-town kit for KYOGRE
+Kit `scratch_claude/colosseum/modelsplus3` (RELOCATED path map; cache 74; no import). Status **R3** = rebuilt this round and
+live. Close-ups: `shots/mp3_close_*.png` (the viewer, before | after); in-room SPEED-1 pairs `shots/pairs/mp3_*.png`
+(default camera) and `shots/mp3_*_room_after_pp.png` (600 x 1300 portrait).
+
+| model | where it shows | R before | tris before -> after | how |
+|---|---|---|---|---|
+| magnet plate slab | lq12_magnet (17) | 5 | 10 -> 292 | MpDeep3, one static mesh per room; the pulsing rims / chevrons stay DeepLook's |
+| charge post | lq12_magnet (3) | 5 | 20 -> 608 | insulator stack, flanged cap; the crown glow stays DeepLook's |
+| laser emitter post | lq12_lasers (8) | 5 | 10 -> 708 | panelled column, conduit, three lens housings aimed along the curtain |
+| roll-up shutter | lq12_magnet catwalk, lq12_vault door | 5 | 60 -> 446 | per frame (it lifts): ribs, guide rails, roll box, bottom bar, hazard band |
+| balance pivot | lq12_vault | 5 | 10 -> 390 | raked legs, knife-edge hub |
+| balance pans (4) / ingots | lq12_vault | 5 | 20 -> 204 / 10 -> 54 | hanger rods + lathed dish; tapered cast bars |
+| ingot rack / dial cabinet | lq12_vault | 5 | 10 -> 836 / 10 -> 762 | slatted rack with stops; cabinet, gauge with ticks + needle, lamp hood |
+| span deck section | lq04_span (35) | 5 | 40 -> 516-732 (LOW lighter) | MpLava3: bar grating, channels, handrails, braced stilt; one static mesh per section (no rebuild while the chase drops them) |
+| discharge grate frame | lq04_core (4) | 5 | 10 -> 578 | sunk channel, gussets, cross beams, hazard rim (the flashing bars stay LavaLook's) |
+| generator (+ done) | 10 rooms (e2, annex, gym4 ...) | 5 | 142 -> 1906 | MpGym3: skid, louvres, panel + lamps + gauge, insulator coils (bright when humming), stack |
+| metal plate (+ done) | 7 | 5 | 70 / 90 -> 928 / 1288 | stone coping + pit, riveted tread plate, lifting rings |
+| rubble (+ done) | 4 | 5 | 154 / 49 -> 714 / 562 | faceted rocks under a banded beam / a cut-stone pier |
+| ice wall / ice walk (+ done) | 4 + 4 | 5 | 80 / 90 -> 856 / 752 | leaning slabs, frost caps, icicles / frozen walkway, rims, cracks |
+| brazier (+ lit) | 2 | 5 | 90 -> 960 | splayed legs, lathed bowl, coals / flame tongues |
+| basin (+ full), rope line (+ bridge), rusted lock (+ corroded), fire wall | 1, 2, 1, 1 | 5 | 90-312 -> 244-1504 | lathed basin; posts, rope coil / plank bridge on sagging ropes; round bars + padlock; framed grate + flames |
+| ghost path (+ done) | i8_oreline + 2 | 5 | ~40 -> 608 / 1268 | sunk markers + wisps / hovering flagstones with halo rings |
+| mirror (both states) | gym3 + beam gyms (17) | 4 | 62 -> 622 | turned post, yoke, framed glass with a sheen, bolts |
+| receiver crystal (+ lit) | 10 | 4 | 60 -> 232 | clawed base, faceted cluster |
+| pump / raft / gust + updraft pad | 8 / 1 / 5 | 4 | 70-96 -> 1774 / 892 / 628 | flanged barrel + motor + hand wheel; lashed logs + mast; ringed vent with vanes |
+| BuildKit fence run | 153 (bk_pyrite / snagem / under / agate) | 5 | 94 -> 384 | MpBuild3 (BuildKit.SH exported): plinths, caps, finials, nosed top rail, mid + kick rails, balusters; same surfaces, bounds within 1.2 u |
+| LegendLife bird / flag | flocks (10 rooms) / banners (127 placements) | 5 / 3 | 2 -> 17 / 36 -> 182 | spindle body, beak, bending two-part wings, forked tail / spar + finial + bracket, 10 x 4 cloth shaded by its wave, sleeve + hem |
+| lamp post / conifer / short palm (v1 + v2) / scrap heap (.glb) | 6 / 18 / 13 + 9 / 20 | 4 | 156 / 184 / 348 / 176 -> 856 / 468 / 750 / 1080 | make_library_models_mp3.py (painted steel, bark, needle, rust textures procedurally); library / library2 / library3 point at the `_mp3.glb` files |
+
+**White-town kit (KYOGRE r4, Hollowmere)** - catalog theme `mp_town` (assets/catalog/mp_town.lua, one Catalog line), models
+in library_mp3.lua: `mp_town.white_house` (two storeys 48 x 36, parapet roof, quoins, blue shutters, door, roof tank;
+1396 tris), `white_tower` (r 12, blue dome, lantern finial; 940), `dome_roof` (drum + dome cap for a roof; 724),
+`balcony` (corbels, blue balusters, a pot; origin = its slab's wall foot; 810), `chimney` (352), `flower_box` (origin = its
+back top edge under a sill; 540). Vertex-coloured whitewash, no texture, all under 64 KB; the user's reference picture
+was never an input. KYOGRE places them (`piece = "mp_town.white_house"` ...); MODELS+ placed none.
+
+**Audit of the content added since round 2**: lq12 Deep Lab - its inline pieces were the roughest (R5), now R3 above; the
+rig / coil rebuilds (MpLava2) are applied by the owner. Hollowmere - its originals are the textured library pieces (lantern
+post 36, harbour lamp, laundry line, stone bench, rowboat, roof tank, fish crates, bollard, workbench, village sign: R2-3
+OK) beside disc palms / pines; OceanLook's shrine pieces R2 (MpOcean2 applied); the town's building look is KYOGRE r4's
+(the kit above). Choir cave / heart - ruin columns (R2-3), reeds / coral rock / seaweed (R3, fine at play distance), disc
+glass pillars / fountain / urn lamps. E3 rooms - sand mound (blob R3, NEXT), banded crate (R2), the stairwell (R2). I8
+rooms - ghost path (R3 now), track ties / boxcars (disc by reference), village sign (OK). No disc model fault seen in the
+round's shots (no missing parts / T-pose / z-fight).
+
+**NEXT** (round 4): snow pile / sand mound / sand drift blobs, brambles, vine bridge / ladder, rock step, float block, silk
+bridge; GymMech14 belt / girder and the inline swirl / rails / chevrons; HmModels climb face / lift / turntable / Surf and
+Dive discs; HmGym11 vent / steam / wind strips; BuildKit corner / foundation / chimney; TownTerrain pieces; SpaceLook
+window frames / grab rails / spin ring, SpaceMoon boulder; LightDress4 alcove / low walls / stepping stones; the far-town
+impostors; POLISH's exit / hall posts (POLISH's files).
+
+**How**: `MpInstall3` (one PlusBoot line after MpInstall2, `-- modelsplus3`) joins MpGym3's kinds to MpGym2's HmModels patch
+and swaps BuildKit's fence (BuildKit exports `K.SH`, one line). DeepLook (16 lines), LavaLook (5) and LegendLife (5) ask
+MpDeep3 / MpLava3 / MpBuild3 through `-- modelsplus3` lines (owners idle this round); each returns false with `MpKit.OFF`
+(or `DeepLook.MP3_OFF` / `LavaLook.MP3_OFF`) and the original boxes draw. MpKit fixes: `seg` never exceeds n under LOW; no
+negative colour below the AO floor. Tests: `tests/colosseum_modelsplus3_test.lua`.
+
+### 30.5 MODELS+ round 4 (2026-12-19): the blob kinds + the last puzzle / HM kinds, HIGHMESA SPIRE's pieces, the white-town kit part 2
+Kit `scratch_claude/colosseum/modelsplus4` (RELOCATED path map; cache 74; no import). Status **R4** = rebuilt this round.
+Close-ups: `shots/mp4_close_*.png` (viewer, before | after); in-room SPEED-1 pairs `shots/mp4_<room>_<view>_{before,after}.png`
+(default camera) and `shots/mp4_*_after_pp.png` (600 x 1300 portrait).
+
+| model | where it shows | R before | tris before -> after | how |
+|---|---|---|---|---|
+| snow pile (+ slush) | gym7_ice, ice_cave2, ice_road | 5 | 90 / 64 -> 830 / 560 | MpGym4: the BLOB (a lumpy sphere, half under the floor) is a real surface now (`MpGym4.surf` / `mound`: a polar grid with smooth normals): a wind-leaned heap, cornice, side lumps, rocks / a slush pool with ice floes |
+| sand mound (+ dug) | e3_dig, i1_camp, i3_gallery, r1_hollow | 5 | 90 / 190 -> 747 / 644 | a soft bell with wind ripples, pebbles, a dry tuft, a marker stake / the hollow, its spoil ring, clods, a shovel |
+| sand drift (+ blown flat) | i1_trail, D1 overlay (lq09) | 5 | 252 / 10 -> 564 | a dune ridge (gentle windward face, steep slip face, ripples) / a low rippled sheet |
+| brambles (+ ash) | i1_trail | 5 | 270 / 85 -> 2824 / 522 | leafy tangle mounds, 18 arching thorned canes, leaves, berries / ash bed, charred stubs, embers |
+| float block (+ set) | e2_rootcellar | 5 | 50 -> 1048 / 992 | a carved stone on shims, spiral glyph panels, rune ring / cut stones flush in the gap, lit ring + glyph |
+| vine bridge / vine ladder / rock steps / silk bridge (+ done) | (no room places them now) | 5 | 39-270 -> 296-2156 | planted seed bed / woven vine deck + hand vines; leafy treads + stems; loose stones / cut stone steps; wrapped anchors / woven silk deck on sagging cables |
+| Rock Climb face | gym8_arena (2), cinder_cave3, hm_lab | 4 | 260 -> 2356 | jittered bevelled strata slabs, overhang lips, worn carved ledges, hand holds, cracks, tufts |
+| lift deck | gym5_ember, lq02_mesa, lq05_ballast (2) | 5 | 90 -> 1924 (LOW 740) | tread plate, hazard edges, flanged posts with lamps, tube rails, control pedestal, under-deck beams |
+| conveyor belt | annex_slides (2), gym2_yard (2) | 5 | 110 -> 1344 | C-channel frames, bolts, end rollers, rubber belt with cleats + worn track (the chevrons stay GymMech14's) |
+| fire-gym vent | gym5_ember (6) | 5 | 90 -> 976 | stone collar, ember bed with clinker, radial grate bars, hub |
+| SpireLook crew hatch | lq09_mesa | 5 | 80 -> 1770 | **R4-P** MpSpire4 (provided): riveted jambs, the door folded back on its hinges, hazard sill, caged lamp, conduit |
+| SpireLook tether posts / chain links | lq09_crown (4 posts, 5 chains) | 5 / 4 | 50 / 12 per link -> 1928 / 48 per link | **R4-P** stepped plinth, riveted octagonal mast, bollard head + shackle eye (the glowing bands keep the owner's colours / beat); real alternating oval links |
+| SpireLook pennant poles, well vents, damper board | lq09_gale (3), lq09_well (4 + 3) | 5 | 10 / 106 / 10 -> 226 / 1286 / 526 | **R4-P** socket, tapering pole, finial / flanged collar, hazard ring, louvres / plinth, lamp panel + hood, labels, grille |
+| airship gondola + engine pods | lq09_mesa, lq09_crown, lq09_dock | 4 | 100 -> 516 + 360 (+ 3-blade props) | **R4-P** bevelled car with rounded bow / stern, keel, trim, rail, struts; streamlined nacelles, spinners, turning props |
+
+**White-town kit, part 2 (KYOGRE r5, Hollowmere)** - catalog theme `mp_town2` (assets/catalog/mp_town2.lua, one Catalog
+line), models in library_mp4.lua (tools/colosseum_plus/assets/make_library_models_mp4.py, vertex colour, all < 64 KB):
+`stairs` (8 nosed steps to a landing 16 up, tiled side wall, newel, pot; no collision - the room gives a ramp; 1044 tris),
+`railing` (24 long; 1080), `awning` (striped wall awning; 250), `stall` (market stall, fish + fruit, lantern; 1311),
+`planter` (urn + olive tree; 528), `planter_bed` (532), `wall_lamp` (246), `lamp_twin` (twin harbour lamp post; 816).
+KYOGRE places them; MODELS+ placed none (placement lines: scratch_claude/colosseum/NOTE_modelsplus4_to_kyogre5.txt).
+
+**Library colour fix**: the Blender helper `bx` (make_library_models_mp1.py, used by the mp1-mp4 scripts) left a bevelled
+box's main faces untagged (they came out white or took a stale colour - e.g. the trail box's cross panel, the relay rack's
+cabinet, the signpost's post, the white houses' cornice / balcony slab). Fixed (the box's faces = every face the call
+adds) and the MODELS+ .glb files re-exported: trail box / relay dish / relay rack (mp1), signpost (mp2), lamp post, scrap
+heap and the six white-town pieces (mp3), the mp4 kit; same geometry and triangle counts. The base library's
+`Builder.box` (make_library_models.py, other owners' scripts) has the same pattern - not touched (flagged in the report).
+
+**Audit of the content added since round 3**: LQ09 HIGHMESA SPIRE - SpireLook's inline boxes were the roughest (R4-5:
+hatch, posts, chain cubes, poles, vent rings, damper cabinet, gondola / pods), now R4-P above; the veil's rock cells were
+already swapped for the desert kit's boulders by the owner (dropped from the list); the Spire column lathe, airship
+envelope and cloud puffs are R2-3 (OK); the rooms' props are disc pieces by reference + library pieces (ruin column, dry
+grass, camp tent, signpost: R2-3 OK). Hollowmere round 4 - its originals are the mp_town kit (R2 after the colour fix),
+library lantern posts (36), harbour lamps, stone benches, market stall, fish crates, rowboat, net rack (R2-3 OK); part 2
+above covers the stairs / railings / awnings / stalls / planters / lamp variants the owner asked for. No disc model fault
+seen in this round's shots.
+
+**How**: `MpInstall4` (one PlusBoot line after MpInstall3, `-- modelsplus4`) joins MpGym4's kinds to MpGym2's HmModels
+patch (MpKit.OFF = the originals; MpGym3 exports its rock / gap, one line). HIGHMESA SPIRE (RAYQUAZA r1 running): MpSpire4
+is PROVIDED - `MpSpire4.PATCH` lists ten `-- modelsplus4` hook lines for spire/SpireLook.lua (anchor -> replacement),
+`MpSpire4.patchSource` applies them; the kit's harness loads SpireLook through it in memory only (SPIRE4=1). Static pieces
+are cached per record; the gondola / pods are cached in the ship's frame and moved through SpireLook's W().
+Tests: `tests/colosseum_modelsplus4_test.lua`; assets1 lists library_mp4 (one line).
+
+**NEXT** (round 5): GymMech14 inline swirl / rails / chevrons, HmGym11 steam / wind strips (translucent effects), BuildKit
+corner / foundation / chimney, TownTerrain pieces, SpaceLook window frames / grab rails / spin ring, SpaceMoon boulder,
+LightDress4 alcove / low walls / stepping stones, the far-town impostors, POLISH's exit / hall posts (POLISH's files); the
+base library's `Builder.box` colour pattern (other owners' scripts).
+
+### 19.34 MODELS+ round 2 (2026-12-19): the wider model audit (section 30), 27 more models rebuilt
+Kit `scratch_claude/colosseum/modelsplus2` (RELOCATED path map; cache 74; no import). 24 in-code models (MpGym2, MpRoad2,
+MpSpace / MpUmbral additions, MpLava2 + MpOcean2 provided) and 3 library .glb models (make_library_models_mp2.py) rebuilt;
+the full table in 30. Shots: before / after close-ups for every rebuilt model (`shots/mp2_close_*.png`), SPEED-1 in-room
+pairs (`shots/pairs/mp2_*`), default camera and 600x1300 phone portrait (`*_pp`).
+
+### 19.35 MODELS+ round 3 (2026-12-19): 35 more models rebuilt, the white-town kit for Hollowmere (details in 30.4)
+Kit `scratch_claude/colosseum/modelsplus3` (RELOCATED path map; cache 74; no import). The Deep Lab's nine inline pieces
+(MpDeep3), THE SPAN's sections + the core's grates (MpLava3), 16 puzzle kinds (MpGym3), BuildKit's fence run, LegendLife's
+birds + flags (MpBuild3), five library .glb pieces (make_library_models_mp3.py), and six PROVIDED white-town pieces for
+KYOGRE (catalog `mp_town`). Every swap falls back with `MpKit.OFF`; in-app before / after at SPEED 1 in lq12_magnet /
+vault / lasers, lq04_span / core, e2_depot, gym3_hall, i1_trail, portrait 600 x 1300 after-shots.
+
+### 19.36 MODELS+ round 4 (2026-12-19): the blob kinds + 9 more puzzle / HM kinds, HIGHMESA SPIRE's pieces, white-town kit part 2 (details in 30.5)
+Kit `scratch_claude/colosseum/modelsplus4` (RELOCATED path map; cache 74; no import). MpGym4 (snow pile / sand mound / sand
+drift as real surfaces, brambles, float block, vine bridge / ladder, rock steps, silk bridge, climb face, lift, belt, vent;
+installed by MpInstall4), MpSpire4 (LQ09's hatch / posts / chain links / poles / vents / damper board / gondola + pods,
+PROVIDED as hook lines to RAYQUAZA r1), eight PROVIDED white-town pieces for KYOGRE r5 (catalog `mp_town2`), and the
+library colour fix (MODELS+ .glb files re-exported). In-app before / after at SPEED 1 in gym7_ice, e3_dig, i1_trail,
+e2_rootcellar, gym5_ember, gym8_arena, cinder_cave3, gym2_yard and five LQ09 rooms; portrait 600 x 1300 after-shots.
+
+## 31. LQ09 Tethered Sky - HIGHMESA and the SPIRE (RAYQUAZA round 1, 2026-12-19)
+
+User direction (2026-12-18) for the legendary lairs: enemy captivity, a DIFFICULT LAB TAKEOVER that needs Light / Radiant
+POKeMON, UNIQUE DIFFICULT PUZZLES, striking places, cutscenes at the key beats. Kit `scratch_claude/colosseum/rayquaza1`
+(D: path map). New code `src/colosseum/plus/spire/` (SpireRules - pure; SpireField - live; SpireLook - drawn; SpireLink -
+content). Hooks, one `-- rayquaza1` line each: LightField.tick (SpireField), LightScript.api (p.spire*), PlusContent.load
+(SpireLink), LavaLook.install's draw3d / drawScreen (SpireLook), the manifest. Data: `quests|text|trainers lq09k / lq09`,
+`text/en/lq09_items.lua`, `overlays/D1_out_lq09.lua`, rooms `lq09_mesa / lq09_root / lq09_well / lq09_gale / lq09_veil /
+lq09_dock / lq09_crown`; roster rows **sh115 PIDGEOT, sh116 DODRIO, sh117 CROBAT, sh118 MASQUERAIN, sh119 DRAGONAIR**
+(appended after sh114; not a Shadow anywhere else, not among the disc's 48 read from shared_cache74). SHADOW RAYQUAZA stays
+sh33. Test: `tests/colosseum_rayquaza1_test.lua`.
+
+### 31.1 The gate and the key (section 8 keys)
+
+* Gate (the plan: E6, "Groudon purified + Kyogre snagged"; KYOGRE r3 added the lead): **E6's own chapter is not built**
+  (the elders' trials), so the key quest reads the credits + `lq04.done` with GROUDON's sealed heart OPENED
+  (`light.sealed_groudon` - "purified" as the LIGHT line counts it, LightDepths.isOpened; the Relic Stone finishes it like
+  any Shadow) + `lq05.snagged` + `choir.lead_lq09` (the founders' SKY CHART from "The Drowned Choir").
+* **lq09k "The Sky Chart"** (MAIN, E6): ELDER ORWIN (new; eldest of the THREE ELDERS OF THE WIND - gym 8's SAYRE's elder)
+  at the HIGHMESA TRAIL's mouth on the Cipher Lab's mesa (D1_out), a gap cut in the compound fence's west run north of the
+  WIND ARENA (outside the fence the sand is the world map's edge - the probe found it) -> the SAND DRIFT the sky crew
+  dragged into the gap (TYPE PUZZLE `sand_drift`: FLYING; the RANGERS' loan otherwise) -> SKY SCOUT VEY behind it (sight;
+  + Shadow PIDGEOT sh115) -> the **GALE KEY** (row **0x7E39**) and a short shot scene on the arch -> the trail (door
+  `lq09_trail`) climbs to HIGHMESA. LegendKeys lock: keep = lq09.asked / relay / beat_skell / done.
+
+### 31.2 The seven rooms (the room shape standard 23; HIGHMESA + six floors)
+
+| # | Room | What is there | Puzzle / takeover | People |
+|---|---|---|---|---|
+| - | HIGHMESA (`plus:lq09_mesa`) | the plateau over the cloud sea: a low lip and a cliff into the cloud, a winding worn path between hoodoos and under a wind-cut arch, the ELDERS' OLD WIND SHRINE on a raised dais (ruin columns, an altar stone), the SKY CREW's CAMP on a raised terrace (tents, a fire, the supply crate = a rest), the SPIRE's FOOT (a raised apron, the crew's scaffold, their steel hatch); THE SPIRE rising north past a high cloud bank, the AIRSHIP at its crown, RAYQUAZA coiled under it (far) | - | CREWMAN DASK (sight; + Shadow DODRIO sh116), TAMRIN (the elders' lore) |
+| 1 | THE ROOT HALL (`plus:lq09_root`) | the Spire's hollow foot: a ring hall round the great stone CORE, the crew's BUNKS (a raised shelf, the supply crate), the relay's chamber, the north passage to the SPIRAL GATE; the TETHER LINES wound round the core (violet -> gold) | **TAKEOVER step 1**: the TETHER RELAY, a LIGHT POKeMON (tier >= 1); the SPIRAL GATE answers to it | CREWWOMAN BRISA, CREWMAN OSKO (sight) |
+| 2 | THE UPDRAFT WELL (`plus:lq09_well`) | a round shaft with the mountain's draught howling up the middle; the WEST LEDGE (36), the EAST LEDGE (72), the CROWN LANDING (108) - no stair joins them; grated vents, damper boards at each wheel, the duct chart | **P1 THE DAMPERS**: four vents on two ducts (A floor -> west, D floor -> east, B west -> east, C east -> landing; A + C on duct 1, B + D on duct 2), two open vents on one duct split the draught (neither lifts); three WHEELS turn two dampers each (floor A + D, west A + B, east B + C); CHUTES drop to the floor; the PURGE shuts every damper. Every state reaches the top (no dead end); from the purge the shortest climb is **12 moves** (wheel, ride, wheel, drop, wheel, ride, ride, wheel, drop, wheel, ride, ride) | - |
+| 3 | THE GALE BRIDGES (`plus:lq09_gale`) | outside on the Spire's flank: four rock-tooth PIERS and three stone SPANS over a sea of cloud (raised levels; the cloud an opaque floor with drifting puffs), the Spire's flank north, crew PENNANTS, BAFFLES of tall rock | **P2 THE GUSTS**: each span its own wind (S1 from the west, S2 from the north, S3 from the east) on a 5 s cycle out of step - CALM 2.8 s, the pennants SNAP 0.6 s, the GUST 1.6 s at 55 u/s; a full gust carries a plain lead 88 u (spans are 32 u wide: off); a BAFFLE's lee shelters; a LIGHT lead braces (x0.35: 31 u - the windward rail holds), RADIANT x0.15 (13 u). Off the edge = the crew's catch net: back on the last pier, a scrape | LIEUTENANT HESTA on the middle pier (sight; + Shadow CROBAT sh117) |
+| 4 | THE VEILED STAIR (`plus:lq09_veil`) | the Spire's broken heart filled with cloud to the brim; the south and north landings; the crew's lamp posts on a few slabs | **P3 THE VEIL**: an 11 x 13 grid of 24 u cells - SLABS hidden in the cloud; a slab shows within the lead's GLOW (plain none, LIGHT 40 u, RADIANT 70 u, IRIDESCENT 96 u) or within 80 u of a LIT LAMP (stepping onto its slab lights it for 15 s, any time again); a step into the cloud = the net, back to the last lamp / the landing. The way is 19 slabs up the middle and east; a longer way round the west; 21 slabs of false trails. Every stretch of the way is within a lamp's reach (a plain lead can cross by the lamps alone) | SKY SCOUT LIRA on the north landing (sight; + Shadow MASQUERAIN sh118) |
+| 5 | THE SKY DOCK (`plus:lq09_dock`) | a deck of timber and steel plates on the Spire's east flank, the crew's cargo platform under the rock, the MOORING MAST holding the AIRSHIP's bow line, the airship alongside (ORIGINAL, SpireLook: envelope, gondola, fins, turning propellers), RAYQUAZA in its chains far above | **TAKEOVER step 2**: the MOORING DRAIN, a RADIANT POKeMON (tier >= 2; a LIGHT one's glow is swallowed); the crown stair's WIND LOCK answers to it | FIRST MATE BRANDT (scripted; + Shadow DRAGONAIR sh119) |
+| 6 | THE CROWN (`plus:lq09_crown`) | the summit: a ring of broken stone teeth under an empty sky, the elders' carved floor, the AIRSHIP riding at anchor off the east lip, its ANCHOR hooked into the north lip, the SKY RIG - four TETHER POSTS and five chains (SpireLook: violet, gold when taken, slack once RAYQUAZA is down) - holding **RAYQUAZA** in the air (the disc's battle model by reference, LavaField captives) | **TAKEOVER step 3**: the rig's console, a LIGHT POKeMON; **THE SEALED HEART** at the rig's foot | **SKELL**: Shadow RAYQUAZA Lv 72 + ALTARIA / SKARMORY / SALAMENCE / FLYGON; PHASES (UmbralPhase): at half HP the rig's GALE (+1 ATK / SPEED; from then 8 % a turn to Wes's POKeMON without Light), at a quarter the tethers cranked (+1 DEF / SP.DEF); snag-then-loss -> `skell2`; a knocked-out RAYQUAZA is wound back into the chains and the TETHER PROGRAM fields it once more at Lv 77 (3.7); his escape over the lip and the airship casting off. ELDER ORWIN up the elders' WIND STAIR after the takeover: STAR PIECE x2, FULL RESTORE x2, RARE CANDY x2, DRAGON SCALE, **LQ09 DONE**; the wind stair is the way home |
+
+**THE SEALED HEART (7.7 / R6)**: RAYQUAZA is one of R6's multi-RADIANT hearts (LightData multiRadiant: LQ04 / 05 / 09 / 18):
+`LightRules.radiantsNeeded` = **3 RADIANT standing** (SpireRules.heartPower; an IRIDESCENT counts). The unseal sets
+`light.sealed_rayquaza` (the flag name follows `light.sealed_<legendary>`; E9 does not watch it - E9 counts GROUDON /
+REGISTEEL / DEOXYS).
+
+### 31.3 Cutscenes (SceneCam, section 29: every shot on a SUBJECT, never an orbit round Wes)
+
+p.scenePlay / p.shot on subjects of the room: THE KEY (the trail's arch, the trail), THE ARRIVAL (Wes over the plateau,
+the Spire's shoulder, the airship, the two-shot with RUI; title card HIGHMESA), THE ROOT (the core, the relay, the gate),
+THE TAKEOVER 1 (the relay, the core's lines going gold, the gate), THE WELL (the vents, the floor wheel, the crown
+landing), THE GALE (the pennants, a baffle, HESTA), THE VEIL (a lamp), THE DOCK (the airship, the mast, RAYQUAZA above -
+the captive reveal), THE TAKEOVER 2 (the drain, the mast, the wind lock), THE CROWN (RAYQUAZA in the rig, the anchor,
+SKELL with the "!" alert), SKELL's intro two-shot, THE ESCAPE (the airship casting off), THE FULL TAKEOVER (the console, a
+post, RAYQUAZA as the chains fall), THE SEALED HEART. Each once per save (its flag) - none replayable into a soft-lock.
+
+### 31.4 Played (real app, kit rayquaza1; travel SPEED 6, judged frames and scenes SPEED 1)
+
+On KYOGRE r3's post-credits save (`slot_k3_final`: LQ05 + "The Drowned Choir" done -> `choir.lead_lq09`). FIXTURES, logged as
+"Q1 FIXTURE": the gate flags `lq04.done` + `light.sealed_groudon` (LQ04 is played on GROUDON's / REGISTEEL's saves, not on
+KYOGRE's line); the travel warp to the Cipher Lab's mesa; ULTRA BALLS topped up; the party order (the POKeMON menu's SWITCH)
+for the plain / LIGHT / RADIANT leads of the puzzles; before SKELL a heal and the party rebuilt at Lv 80 (DEOXYS r2's
+PARTYLV, the party REGISTEEL r1 played on; this line ends at Lv 70-77) - two Lv 80 runs threw 12 ULTRA BALLS each at
+RAYQUAZA (catch rate 3) and lost it (a whiteout; then knocked out, and knocked out again by the TETHER PROGRAM's re-run -
+"gone", the 3.7 rule working), so the third run had a MASTER BALL in the bag (logged; the snag itself played); for the
+heart RAYQUAZA withdrawn from the PC (the snag went there) and two party members raised to RADIANT (R6 wants 3; as GROUDON
+r2). Key quest: ORWIN -> the drift (FLYING) -> VEY (PIDGEOT knocked out -> `shadow.ko_sh115`, the 3.7 re-issue later) ->
+the GALE KEY -> the trail. HIGHMESA: the arrival scene, DASK (**DODRIO snagged**, sh116). Root hall: BRISA, OSKO, the
+relay (UMBREON) -> gold, the gate; the supply crate. Well: the duct chart, a shut vent, then the solver's **12 moves
+walked: 3 rides up, 2 chutes down, 5 wheel turns, 0 dead ends** -> the crown landing. Gale: a plain lead (FERALIGATR) caught
+mid-span by a gust -> **the net, back on the south pier**; the same lead across SPAN 1 by the lees between gusts; then
+UMBREON leading: SPANS 2 / 3 braced on the windward rail (pushed, 0 falls); HESTA (**CROBAT snagged**, sh117). Veil: a
+plain lead (nothing shows), the lamps lighting as Wes steps on them, then UMBREON's 70 u glow: the 19-slab way walked,
+0 falls; LIRA (**MASQUERAIN snagged**, sh118). Dock: the captive reveal, BRANDT (DRAGONAIR knocked out on the final chain -
+snagged on an earlier run), the medical chest, the drain (a RADIANT standing - the first run's try with UMBREON fainted
+was refused with the LIGHT-only line) -> gold, the wind lock. Crown: the captive reveal, SKELL (**SHADOW RAYQUAZA snagged**,
+sh33), his escape on the airship, the full takeover (a LIGHT POKeMON), ORWIN: **LQ09 DONE**; the heart: 3 RADIANT standing
+-> **unsealed, `light.sealed_rayquaza`**; home by the elders' wind stair. Snapshots `rayquaza1/out/slot_q1_*`.
+
+**Audit / density**: POLISH r11's PART AUDIT over the seven rooms: **0 HIGH** (MED: four tall rocks / hoodoos that hide Wes on
+0.4-0.9 % of the walk cells, seven lamp bars over lower ground; LOW: 12 u lanes). Density (PART REF11, phone zoom): root
+flat 0.37-0.61 / walk 0.47 (cave pass lines met), mesa flat 0.17-0.18 / walk 0.81-0.95, crown flat 0.13-0.21 / walk
+0.71-0.82, dock 0.03-0.18 / 0.80-0.83 - the outdoor rooms are FLOORS OF OPEN PLATEAU / DECK, far above the wild standard's
+walk line (0.29); the gale bridges and the veil read flat by design (the cloud sheet). Round 2 should pull the plateau,
+deck and crown in (more structures mid-walk).
+
+**Left**: E6's own chapter (the elders' three trials, Bloomvale, the Ice Vault entry) not built - the key quest stands in;
+the mesa / dock / crown floors still too open for section 22; DRAGONAIR / PIDGEOT owed as 3.7 re-issues on the final save;
+the decks' plates do not show on raised levels (a HmGround limit); SpireLook's pieces now partly MODELS+ r4's (MpSpire4,
+applied - hatch, posts, links, poles, vents, board, gondola, pods).
+
+### 31.5 Files, hooks, tests
+
+New: `src/colosseum/plus/spire/` SpireRules / SpireField / SpireLook / SpireLink; data quests / text / trainers `lq09k`,
+`lq09`, `text/en/lq09_items.lua`, `overlays/D1_out_lq09.lua`, seven rooms `lq09_*`; roster rows sh115-sh119. Hook lines
+`-- rayquaza1`: LightField.tick, LightScript.api, PlusContent.load, LavaLook.install (draw3d + drawScreen), the manifest;
+`-- modelsplus4` lines in SpireLook (MODELS+ r4's patch, applied by this round). Test: `tests/colosseum_rayquaza1_test.lua`
+(316 checks: the chain of doors, the key and gate, the roster, the trainers, the well's solvability from every state and the
+12-move plan, the gusts' reach per tier and the lees, the veil's way / dead ends / lamp cover, a fake-field ride / chute /
+gust fall / lee / cloud fall, the heart's R6 count, every scene's lock balance and every line).
+
+### 19.36 RAYQUAZA round 1 (2026-12-19): LQ09 TETHERED SKY - the SKY CHART key quest, HIGHMESA, the SPIRE's six floors, SKELL + SHADOW RAYQUAZA, the sealed heart (details in 31)
+
+| Part | Status |
+|---|---|
+| lq09k "The Sky Chart" (ORWIN at the WIND ARENA, the FLYING sand drift, SKY SCOUT VEY + Shadow PIDGEOT sh115, the GALE KEY 0x7E39) | **built + played** |
+| HIGHMESA + the SPIRE: root hall (relay = takeover 1), UPDRAFT WELL (dampers), GALE BRIDGES (gusts, HESTA + sh117), VEILED STAIR (cloud slabs, LIRA + sh118), SKY DOCK (BRANDT + sh119, drain = takeover 2), THE CROWN (RAYQUAZA in the rig, SKELL phases, takeover 3, sealed heart) | **built + played to LQ09 DONE** |
+| Cutscenes (SceneCam shots on subjects, 14 beats) | **built**, SPEED-1 frames in the kit |
+| `light.sealed_rayquaza` by real play (3 RADIANT, tier fixture logged) | **done** |
+
+### 31.6 RAYQUAZA round 2 (2026-12-19): chapter E6 HIGHMESA "The Elders' Trials" - built + played
+
+Round 1 stood in for E6 with LQ09's key quest alone and FIXTURED its gate (`lq04.done` + `light.sealed_groudon` on KYOGRE's line,
+where LQ04 is not played). E6 is now its own chapter and comes first; LQ09's key quest reads what it sets.
+
+* **Gates.** `e6` (MAIN, chapter E6): the credits + `lq05.snagged` + `choir.lead_lq09` (the SKY CHART; the Choir follows LQ05,
+  which follows E5 since KYOGRE r6). `lq09k`: the credits + **`e6.done`** + `lq05.snagged` + `choir.lead_lq09` (quest and
+  overlay `D1_out_lq09`). Round 1's LQ04 / GROUDON terms are dropped there: the elders' TRIAL OF THE LIGHT stands for the plan's
+  "Light proven" (GROUDON's heart is still needed nowhere else on this line; RAYQUAZA's own sealed heart still wants 3 RADIANT,
+  R6). Migration: a save that already asked about the chart (`lq09k.asked` / `lq09.asked`) keeps the trail's ORWIN.
+  ORWIN by the trail is two NPCs that never stand together: `e6_orwin` (E6 offered, not done) and `lq09_orwin` (after).
+* **The way.** `overlays/D1_out_e6`: THE NOMADS' WAY - a second gap in the lab fence's west run SOUTH of the HIGHMESA TRAIL
+  (door `e6_way` at x -182 z 66: the corridor between the fence and a solid disc box x -168..-144 z 42..90, entered from the
+  north - kit probe `out/run_probe_way.txt`), a cairn, two pennant poles, the nomads' sign, a lamp. Opens once ORWIN asked.
+* **THE WINDWARD CAMP** (`plus:e6_camp`, canyon layout with a low lip as HIGHMESA): the nomads' ring of six tents round the
+  HEARTH (benches, furs = a rest, ropes, drums, lamps), the GALE RING on a raised west terrace (standing stones, beaten floor),
+  the SUN DAIS east (old paving, the great lamp on its plinth, columns, the elder's bench; level with the camp - the raised
+  version cut the dais off for the path planner, played), the herd's TROPIUS GROVE south-east (palms), the north rise and the
+  SINGING CAVE's arch in the cliff; THE SPIRE far north past the cloud bank with the airship and RAYQUAZA in chains (SpireLook,
+  LavaField captive). People: ELDER HALDIS, ELDER IVRA, HERDER CORRA, COOK MARO, TAVI, WINDRIDER SOLA (optional battle);
+  CREW SPOTTER PIP (sight, + Shadow FARFETCH'D sh127), CREW RAIDER RENK (sight, + Shadow JUMPLUFF sh128).
+* **THE SINGING CAVE** (`plus:e6_cave`, sculpted cave via LavaShape -> PolishShape, as the Spire's root): the south bay, a
+  winding passage, three side ALCOVES with the LISTENING STONES, CREW DIGGER NELL's survey camp (sight, + Shadow NINJASK sh129),
+  the HEART - five stoppered mouths in a ring round the STILL STONE, ORWIN.
+* **The trials** (pure rules `plus/spire/HighmesaRules`; live through SpireField's `p.hmLantern / hmLanterns / hmOrgan / hmPull /
+  hmStill`, added by the round-1 SpireField.api - no new hook):
+  1. THE GALE - ELDER HALDIS's double battle (ALTARIA, SKARMORY, TROPIUS, PELIPPER, XATU, SWELLOW, Lv 66-68; `lose = continue`,
+     fought again after a loss).
+  2. THE LIGHT - IVRA's three WIND-LANTERNS (the grove, the GALE RING, the north rise). A lantern catches only from the party's
+     best LIGHT (LavaField.bestLight; tier >= 1) and burns its HOLD: LIGHT 30 s, RADIANT 40 s, IRIDESCENT 50 s (SpireField.clock,
+     monotonic; a time saved by an earlier session counts as burnt out). All three burning at once passes; any lantern relights
+     at any time. The round is ~900 u: 13 s at a run, ~30 s at a walk. Gift: SWABLU (Lv 34).
+  3. THE WIND - ORWIN's WIND ORGAN: five mouths EAGLE (north), SERPENT, STAG, OWL, HARE clockwise; pulling a stopper flips that
+     mouth AND its two ring neighbours; the stones give the song (EAGLE, STAG, OWL sing) and the neighbour rule; the STILL STONE
+     resets. The ring of five is solvable from all 32 states (the toggle matrix is invertible over GF(2)); from silence the only
+     answer is EAGLE, SERPENT, HARE - pulling the three NAMED mouths does not make the song. At most five pulls from any state.
+* **THE COUNCIL** (ORWIN in the heart once all three passed): HALDIS and IVRA join him; `e6.done`, `e6.icevault` (the ICE VAULT
+  lead under HIGHMESA's north face, for E7), ULTRA BALL x5, FULL RESTORE x2, PP UP; HERDER CORRA's TROPIUS (Lv 60) after.
+* **Cutscenes** (SceneCam shots on subjects, each once per save): ORWIN's ask (the way's cairn), the camp's arrival (the hearth, the
+  SPIRE far north, the ring, the dais; title card), IVRA's lanterns (each lantern), the lanterns lit (the dais lamp, IVRA), the
+  cave's arrival (the mouth lamp, the heart), the song, THE COUNCIL (the three elders, the heart).
+* **Roster** (appended after sh126, re-read right before writing): sh127 FARFETCH'D (PIP), sh128 JUMPLUFF (RENK), sh129 NINJASK
+  (NELL) - none a Shadow anywhere else (roster / legendaries / starters / the disc's 48, kit `lua2/cand.lua`).
+
+### 31.7 RAYQUAZA round 2: SHADOW RAYQUAZA's snag, the crown reveal's framing, the outdoor rooms' fill
+
+* **The snag (user: two Lv 80 runs of 12 ULTRA BALLS could not snag it).** What the disc does: `battle/Catch39` (start.dol
+  0x80213E94) reads a SHADOW's catch rate from the Shadow table and nothing else - the HEART GAUGE does not enter the formula; the
+  disc's own legendary-class Shadows (ENTEI / RAIKOU / SUICUNE, METAGROSS, SKARMORY) carry rate 15 (TYRANITAR 10), read from
+  shared_cache74's `colosseum_battle19`. A + legendary already snags at `PlusShadow.LEGEND_RATE = 15` (round 1's note "rate 3" was
+  wrong: the played throws log rate 15). The played logs showed the real trap: SHADOW RAYQUAZA's SHADOW RUSH recoil chips it
+  every turn (132 -> 116 -> 102 -> 88 -> 72 -> 57 while Wes only threw balls), so a weakened RAYQUAZA knocks ITSELF out - and the
+  rig's TETHER PROGRAM fields it once more, then it is gone (3.7). **Fix - THE RIG HOLDS IT** (`SpireField.installTether`, an
+  R.turn wrapper installed from SpireField.tick): in any battle that fields SHADOW RAYQUAZA the serpent is marked tethered and
+  its OWN damage (recoil, Hyper Mode / confusion self-hits, Struggle) stops at 1 HP through LightBattle's self-damage clamp (26.4's
+  rule); Wes's hits, the formula and the rate are unchanged. Odds per ULTRA BALL (Catch39): half HP 8.1 %, a tenth 12 %, paralysed
+  at a tenth 18 %, asleep at 1 HP 23 %; 12 ULTRA BALLS at a tenth catch it ~80 % of the time.
+* **Played, three attempts at the intended level** (the KYOGRE line's own party, Lv 70-77, no PARTYLV fixture, NO MASTER BALL,
+  12 ULTRA BALLS, from `slot_q1_dock`): try 1 SNAGGED on throw 2 (RAYQUAZA at 12 / 244), try 2 SNAGGED on throw 2 (119 / 244) and
+  SKELL beaten -> LQ09 DONE, try 3 SNAGGED on throw 11 (57 / 244; the recoil chipped it from 132 while Wes threw). Tries 1 and 3
+  then whited out against SKELL's other four (the snag stands: `skell2` is the rematch). Three more after the framing fix (tries 4-6,
+  same rules): SNAGGED on throws 8, 7, 8 - six of six, 2-11 ULTRA BALLS each. Logs `rayquaza2/out/app_log_snag_try*.txt`
+  ("Q2 THROW" lines: hp, rate, odds, threshold, chance), slots `out/slot_q2_snag_try*`.
+* **The crown reveal** cropped RAYQUAZA at the top of the frame: the model lies along its own z (measured in the app: box z
+  -44.6..26.4, y -3.8..7.8, scale 8 -> ~570 u long, world z -427..141 at the crown), and round 1's "low" shot stood south of its
+  base, so the body ran toward the lens. Now side-on from the east over the cloud, from above the lip's rock teeth, aimed at
+  the body's middle as it flies (0, 140, -90; the flying idle lifts it ~100 u over its box), `elev 22`, `dist 560`, fixed bearing:
+  the whole serpent head to tail over the rig (played frame `rayquaza2/shots/q1_c01_captive_reveal_6.png`; earlier
+  attempts' frames in `shots/before/`). The dock's reveal the same way (side-on, `captives:1`, dist 470).
+* **Fill** (content the chapter needs, not a polish pass): THE CROWN - the elders' carved dais (wind-rose stones, carved slabs,
+  offering lamps; the centre lane and the rig's foot kept clear), the crew's rig gear at the posts, a crew lean-to + fire on the
+  south strip, wind-worn rock; THE SKY DOCK - the crew's mess (fire, bench), cargo mid-deck east of the walk line, deck lamps,
+  rope stores, rock at the west lip; HIGHMESA - the shrine dais in detail (slabs, cairn, offering lamps), the crew camp's drying
+  rack / crates / second fire, hoodoos and split rock off the worn path. Props `q2_*`.
+
+### 31.8 Files, hooks, tests (round 2)
+
+New: `plus/spire/HighmesaRules.lua`; data `quests|text|trainers e6`, `overlays/D1_out_e6.lua`, rooms `e6_camp / e6_cave`; roster
+rows sh127-sh129. Changed (own files): SpireField (E6 clock / lanterns / organ, `p.hm*`, THE RIG HOLDS IT), SpireLink (shapes
+`plus:e6_*` too), lq09k (gate `e6.done`, `orwin_intro_e6`), D1_out_lq09 (gate), lq09 (the two reveal shots), lq09_mesa / crown /
+dock (fill). Shared: one `-- rayquaza2` manifest line. Test: `tests/colosseum_rayquaza2_test.lua`; `colosseum_rayquaza1_test`'s
+gate check follows the new gate.
+
+### 31.9 Played (real app, kit rayquaza2; travel SPEED 6, judged frames / scenes SPEED 1)
+
+On KYOGRE r3's real post-credits save (`slot_k3_final`: LQ05 + the Drowned Choir done; NO `lq04.done` / `light.sealed_groudon`).
+The only FIXTURE: the travel warp to the Cipher Lab's mesa (logged "Q2 FIXTURE"). ORWIN asks (`e6.asked`) -> the NOMADS' WAY -> the
+camp's arrival scene (title card, the SPIRE far north) -> WINDRIDER SOLA beaten -> ELDER HALDIS's double battle WON first try
+(FERALIGATR, MILTANK, ESPEON fainted) -> CREW SPOTTER PIP (FARFETCH'D knocked out -> `shadow.ko_sh127`, owed as a 3.7 re-issue) ->
+the camp's furs -> CREW RAIDER RENK: **JUMPLUFF SNAGGED** (sh128) -> IVRA -> the lanterns with UMBREON (RADIANT, 40 s): north rise
+5.8 s, the grove 14.7 s, the GALE RING 32.0 s - all three burning, **the LIGHT passed**, SWABLU to the PC -> the cave: CREW DIGGER
+NELL: **NINJASK SNAGGED** (sh129) -> the three stones -> ORWIN -> the organ: EAGLE, STAG, OWL pulled (the named three: no song,
+the cave said so), the STILL STONE, then EAGLE, SERPENT, HARE -> the song (organ mask 13 = EAGLE, STAG, OWL) -> THE COUNCIL:
+**E6 DONE** (`e6.done`, `e6.icevault`) -> CORRA's TROPIUS -> down the NOMADS' WAY -> ORWIN reads the chart (lq09k opened on its
+own, no gate fixture) -> the drift (SKARMORY's wind) -> SKY SCOUT VEY -> the GALE KEY -> **up the HIGHMESA TRAIL: LQ09 reached**
+(`plus:lq09_mesa`). The final save has no LQ04 / GROUDON flag. Snapshots `rayquaza2/out/slot_q2_ask / _camp / _gale / _light /
+_e6_done / _lq09_reached / _final`. Fixes found by play: the way's first spot sat inside a disc collision box (moved into the
+corridor), the raised SUN DAIS cut off for the path planner (now level), lantern 2 moved to the ring's top step, the lantern holds
+raised to 30 / 40 / 50 s (the walked round ran ~30 s with the boxes), the organ's triggers moved in front of the mouths.
+**Audit** (POLISH r11's PART AUDIT, `out/audit8_q2a.tsv`, the two E6 rooms + mesa / crown / dock): **0 HIGH**, 10 MED (hoodoos
+that hide Wes on 0.4-1.1 % of walk cells, three lamp bars over lower ground), 16 LOW.
+**Left**: PIP's FARFETCH'D owed as a 3.7 re-issue on this save; the plan's third plateau room (E6 "plateau (3)") is the camp +
+the cave + HIGHMESA above (no separate third E6 room); SKELL's other four still beat the KYOGRE-line party after the snag in two of
+three tries (the snag stands; the rematch is `skell2`).
+
+### 19.37 RAYQUAZA round 2 (2026-12-19): chapter E6 HIGHMESA "The Elders' Trials", the RAYQUAZA snag made fair, the crown reveal framed, the outdoor rooms filled (details in 31.6-31.9)
+
+| Part | Status |
+|---|---|
+| E6 `e6` "The Elders' Trials": the NOMADS' WAY, the WINDWARD CAMP, the SINGING CAVE; HALDIS (GALE), IVRA's lanterns (LIGHT), ORWIN's wind organ (WIND), THE COUNCIL; PIP / RENK / NELL + sh127-sh129 | **built + played to E6 DONE** (JUMPLUFF, NINJASK snagged) |
+| LQ09's key quest reads `e6.done` (no LQ04 gate) | **played: LQ09 reached with no gate fixture** |
+| SHADOW RAYQUAZA's snag: rate 15 = the disc's legendary class; THE RIG HOLDS IT (own recoil stops at 1 HP) | **6 / 6 played snags with 12 ULTRA BALLS, no MASTER BALL (2, 2, 11, 8, 7, 8 throws)** |
+| The crown / dock reveals frame the whole serpent | **built** (measured model box) |
+| Fill: crown, dock, HIGHMESA | **built**, audit 0 HIGH |
+
+## 32. Walking POKeMON and followers (FOLLOW round 1, 2026-12-19)
+
+User (2026-12-19): "Can you go through and create walking animations for all Pokemon that would need them? We want them to be
+able to follow the player and be seen by others when playing online as well".
+
+Code: `src/colosseum/follow/` - `FollowRig` (the body read from the model), `FollowGait` (the generated walk), `FollowPlans` (the
+original body-plan table), `Follow` (the follower), `FollowNet` (online), `FollowWild` (WILDMON's seam, 33.4). Hooks: one line each
+in `Field:update` / `Field:draw3d`, `road/RoadPatch.draw3d`, `hm/HmGround.draw3d`; `FieldEvents.pressA` and `Skeleton._palette`
+wrapped once at run time; one OPTIONS row (`ColoOptionsSettings.followers`). Test: `tests/colosseum_follow1_test.lua`. Kit:
+`scratch_claude/colosseum/follow1` (NOTES.txt). Nothing from the disc is in the repo: the models and the idle clips are the
+user's cache, by reference; the walks are generated at run time.
+
+### 32.1 Census (what the disc gives)
+
+Every POKeMON model in the cache (kit `lua/census.lua` -> `out/census.tsv`, `lua/census_field.lua` -> `out/census_field.tsv`):
+
+* **453 .pkx models**: 390 reached from the species table (385 of the 386 species + forms), 35 shiny models (`pkx_rare_*`), 28
+  UNOWN letters. **3,987 clips**, 2,758 of them body clips (the rest are the eye blink / close / open clips).
+* **What each clip is** (the .pkx motion rows, 0-16): row 0 = the idle (a loop, 40-120 frames), row 1 = the ENTRY pose played
+  when the POKeMON comes out of its ball (389 models; a show-off pose or roar with the feet planted - played as a walk it reads as
+  a stamp on the spot, the feet move together, correlation > +0.7 on most models), rows 2-5 / 7 = the physical and special
+  attacks, row 6 = the status move, 8 = a hit, 9 = hit + faint, 10 = the faint, 11-16 used by a few models (extra attacks).
+  145 clips are named by no row (alternate attacks; one loop on ELEKID).
+* **Walk cycles on the disc**: none among the battle clips. Tested on every body clip with legs found (the feet must lift and
+  sweep, alternate - left / right z correlation < -0.5 -, turn round twice and come back to the first pose): 10 species models
+  pass the test and every one of them is an attack / status / entry clip (punch combos, stamping), not a walk.
+* **The field models**: 24 character-table rows are POKeMON models (the town's PIKACHU, MAKUHITA, the opening's UMBREON ...).
+  Four have a walk slot that is not their idle: **UMBREON** (`blacky_b1`, walk + run), **PLUSLE** (`prasle_b1`, walk), **CASTFORM**
+  (`powalen_b1`, walk + run) - used by reference as the disc's own walk - and TORCHIC (`achamo`), whose "walk" slot names a 2-frame
+  eye clip (rejected: a disc walk needs >= 16 frames). The other 20 stand in their idle.
+* **Floaters**: the battle models stand on y = 0 (the ground, within 0.2 u) or hover over it (BEAUTIFLY 16, PIDGEOT 12, SEAKING 6.7,
+  the PORYGONs, the ghosts, the fish) - the generated walk keeps that hover for the airborne plans.
+
+So every species needs a generated walk except UMBREON, PLUSLE and CASTFORM.
+
+### 32.2 The generated walk
+
+`FollowRig.analyze` (run once per model file, cached for the session): the model posed in its idle at frame 0, 1,500 vertices
+skinned on the CPU with the game's own palette (Skeleton), then: the GROUND (lowest point) and the body's box; the LOW joints (the
+dominant joints of the vertices in the bottom 10 % band); the LEGS from the skeleton's own branches (from the root down, a joint
+whose low weight splits into two or more children standing clear of the ground is a hip / shoulder split; a split on the ground
+is a foot's toes); a leg must hang down from its hip (a tail or a belly lying on the ground is not one); left / right and front /
+back from the legs' own spread; the SPINE / TAIL = the parent path to the rearmost joint; the HEAD = the frontmost upper joint.
+Found on the census models: 4 legs on ARCANINE, ABSOL, PONYTA, POOCHYENA, SURSKIT...; 2 on PIKACHU, TORCHIC, TYRANITAR,
+CHARIZARD, SKARMORY...; none on the blobs, snakes and floaters (as it should).
+
+`FollowPlans` - an ORIGINAL table, one letter per national dex number (386), how each species gets about: **b** biped 155,
+**q** quadruped 64, **m** multi-leg 13, **s** serpent 10, **f** fish 23, **h** hover 38, **w** winged 38, **l** blob / slide 33,
+**j** hopper 12; and 81 species that SWIM (the water species and strong swimmers).
+
+`FollowGait`: the idle clip keeps playing (breathing, the wings of the flyers beat 1.5x on the move); on top of its pose, in world
+space after the forward pass and before the skinning palette (a wrap of `Skeleton._palette`, active only while the follower's
+own draw runs - the mesh is shared):
+
+| Plan | Joints | Body (the model matrix) |
+|---|---|---|
+| biped | each leg swings 24 deg walk / 36 run about its hip's sideways axis; the swing foot lifts (22 % of the leg) | bob x2 a cycle, a little waddle roll; no legs found: a bigger waddle |
+| quadruped | trot: front-left with back-right, 20 / 32 deg, lift 18 % | bob, pitch; no legs: a bound (pitch rock) |
+| multi-leg | alternating sets, 16 / 24 deg | small fast bob (a scuttle) without legs |
+| serpent | the spine / tail chain turns about the vertical, joint after joint with a lag: a travelling wave (the bend shared over long chains) | - |
+| fish | the same wave, faster in water | floats 35 % of its height up, bob, a lean into the move |
+| hover | - | slow bob on the clock, lean into the move, a sway |
+| winged | wing beat from the idle (faster) | flies higher (its battle hover), bob, pitch forward |
+| blob | - | squash and stretch twice a cycle, a forward lean |
+| hopper | - | one hop a stride (20 % of its height), squash on landing |
+
+The phase runs with the DISTANCE walked (one cycle per stride, from the leg length), so feet do not skate; walk -> run blends
+the amplitude by the speed (30 -> 70 u/s), standing fades the gait out in 0.12 s. SWIM variants: on the water the body sits in
+the surface, legs paddle (55 % swing, quick, no lift), a gentle roll on the swell; diving pitches into the stroke and the fish /
+serpents undulate 1.4x.
+
+### 32.3 The follower
+
+* **Who**: the first party member that is not an EGG and not fainted. Its model (shiny: the shiny model, else the recolour - Shiny1Look),
+  its idle by the motion table, the generated walk (or the disc's walk for UMBREON / PLUSLE / CASTFORM).
+* **Where**: on Wes's own trail (a point every 2 u, 400 u kept), 14 u of path behind his heels plus both bodies' radii (10 u more
+  when RUI walks with him, so it walks behind her); it takes his turns, doors and stairs; the room's floor under it; no collision
+  - it blocks nothing and nothing blocks it. Its speed follows his (walk / run blend), it turns to look at him after standing 1.2 s.
+  Further than 140 u from its spot (a warp, a fast travel): put there.
+* **Rooms / doors**: a room load puts it behind Wes (where the room has floor near his height, else at his heels) with the BALL
+  FLASH (a white-red flash, the model growing in over 0.3 s).
+* **Not shown**: a battle, a fade, a scene (the script's lock, the + scene camera: a skippable scene, a road flyover), riding the
+  bike, Wes hidden, an event room. SURF: a swimmer swims behind on the surface, a flyer / floater flies over the water, any other
+  goes back in its BALL (the flash where it stood); the POKeMON that carries Wes is not shown twice. DIVE: swimmers and fish swim
+  along under the sea, the others stay in their ball.
+* **Size**: scaled to fit doors and corridors - height <= 19 u (Wes ~17), length / width <= 26 u; the tiny ones at least 2.6 u
+  tall (up to 1.8x). ARCANINE 0.93, TYRANITAR 0.94, GYARADOS 0.62, WAILORD 0.19.
+* **Talk**: A facing it within reach (no person in front) -> a line by its mood: a Shadow's closed heart, tired (HP < 25 %),
+  swimming, or friendship (>= 220 / 150 / 70 / below); it turns to Wes and hops (not when tired, cold or Shadow).
+* **Shadow**: a lead with a Shadow id is drawn with a dark violet cast on every part (Shiny1Look's GPU recolour) and dark smoke
+  rising off it.
+* **Party order change**: the follower swaps with the flash.
+* **Option**: OPTIONS > TEXT & GAMEPLAY > **WALKING POKEMON**: AUTO (default: on in COLOSSEUM+, off in the original game, by
+  `PlusBoot.active`), ON, OFF. OFF also hides other players' followers.
+
+### 32.4 Online
+
+The follower is part of the player's presence: its species index, shiny, Shadow and in-its-ball bits ride INSIDE the look's key
+(`av.s`, the only string the world protocol and the official hub keep): `c<row>[:b..][:f..]:k<species>-<bits>[:plus]`. Old
+clients read the row and their own parts and ignore the segment; `:plus` stays last; a key that would pass 64 characters drops the
+segment. The look is re-sent (w_look) when the follower changes, at most every 1.5 s. Every member in the room whose ghost is there
+gets a follower built from the same model with the same generated walk, trailing the ghost's own path, drawn in the field's pass.
+
+### 32.5 Performance
+
+One more skinned draw (the field's own mesh path). Off screen: culled (the projection test). Past 260 u from the camera target:
+no gait (the idle only); the CHARACTER DISTANCE LOD skips it like people. The rig analysis runs once per model file (cached for
+the session). Measured: see 32.7.
+
+### 32.6 WILDMON's field POKeMON
+
+`follow/FollowWild` is the adapter WILDMON round 1's animation seam looks for (`plus/wild/WildAnim.CANDIDATES[1]`, 33.4):
+`attach` builds the rig + gait for a field POKeMON's actor (its own model) and wraps that actor's draw so the gait rides on the
+shared skeleton during its draw only; `step` maps the seam's modes (walk / run / swim / fly / hover / dive) to the gait. Every
+wild and claimed POKeMON in the field walks, swims and flies with the generated cycles; the seam still places the body and bobs.
+
+### 32.7 Played (kit `scratch_claude/colosseum/follow1`)
+
+Travel at SPEED 4, every strip / judged shot at SPEED 1 (the harness drops to 1 itself); the online pair in real time.
+Fixtures (logged): the lead set per run (`FieldParty.member`, Lv 50, friendship 200), the party restored afterwards.
+
+* **24 species walking, every plan** (F1WALK, the camera on the follower in the HM test canyon; a 6-frame walk strip + a run
+  strip + shots each, sheets `shots/f1_sheet_walk_1..4.png`): biped PIKACHU, GENGAR, TYRANITAR, CHARIZARD, SNORLAX, PLUSLE (the
+  disc's walk); quadruped ARCANINE, ABSOL (+ as a Shadow), UMBREON (the disc's walk); multi-leg ARIADOS, METAGROSS; serpent EKANS,
+  ARBOK, GYARADOS; fish MAGIKARP, GOLDEEN, WAILORD; hover GASTLY, CASTFORM (the disc's walk); winged PIDGEOT; blob GRIMER;
+  hopper SPOINK. The legs stride with the distance (ARCANINE / ABSOL / TYRANITAR clearest), the serpents' and fish's bodies wave,
+  SPOINK hops, GRIMER squashes, PIDGEOT flies at its battle height.
+* **The tour** (F1TOUR, sheets `f1_sheet_tour1..3.png`): PHENAC - ARCANINE takes Wes's turns behind RUI, stands, looks at him;
+  A facing it: "ARCANINE is happy, keeping pace beside you."; the party reordered -> the swap flash, UMBREON (disc walk) out; a
+  Shadow ABSOL walking (dark violet + smoke). The POKeMON CENTER door (the room's own warp): in - ARCANINE behind Wes and RUI in the
+  hall; out - behind him again. PYRITE: GYARADOS (0.62x) by the train. R1 THE LONG ROAD: on foot PIKACHU follows; on the bike it
+  is in its ball; off again it is back. THE CINDER CAVE: GENGAR. SURF on the Oasis pool: ARCANINE goes back in its ball (the
+  flash), VAPOREON swims behind on the surface, PIDGEOT flies over the water. DIVE (the Oasis spring, underwater): VAPOREON swims
+  along; ARCANINE stays in its ball.
+* **Field POKeMON** (F1WILD on R1): WILDMON's seam drives its wild POKeMON with `follow/FollowWild` (7 attached, every frame
+  driven, the fallback only before the first probe) - a wild DIGLETT on the road, `shots/f1_wild_3_*.png`.
+* **Online** (`online/`, two LOVE processes on loopback, no official hub): KAI hosts a world from Colosseum (lead ARCANINE),
+  MIA joins by the code (lead shiny ABSOL); each key carries the follower (`c1:k59-0` / `c1:k376-1`); each sees the other's
+  follower built and drawn (`online/shots/fo1h_*`: both standing; `fo1i_dh_host_view2a` / `fo1i_dj_join_view_walk`: KAI walking
+  with ARCANINE trailing his path, MIA's shiny ABSOL behind her). (The vanilla harness field takes no pad input from its room
+  loop: Wes is walked by position there; the world sends it as any walk.)
+* **Cost** (the desktop, the field's own timer): tick 0.01-0.08 ms, the draw 0.1-0.8 ms (the model's draw included), the rig 1 ms
+  once per model; loading a NEW species' model 100-580 ms (the .cmdl / .canm decode, the same load a battle does) - on a room
+  change it falls in the fade; a party reorder pays it once.
+
+### 32.8 Left
+
+* Legs are found from the skeleton's own branches: most walkers get theirs (the census: 4 on ABSOL / ARCANINE / PONYTA /
+  POOCHYENA, 2 on PIKACHU / TORCHIC / TYRANITAR ...), some crouching or short-legged models do not (PERSIAN's back pair, PLUSLE's
+  battle model, METAGROSS) and use their plan's leg-less motion (waddle / bound / scuttle). A per-species hip list in FollowPlans
+  would fix the rest.
+* No collision by design: on a fresh placement (a warp) the follower can stand inside a prop until Wes walks on.
+* A new species' model load is 100-580 ms (the disc decode): could be streamed (a thread) - today it hides in the door fade.
+* Followers do not climb ladders / ride lifts: they take the room change with Wes (behind him on arrival).
+* The surf POKeMON under Wes (hm/HmSurf) still plays its idle (not FOLLOW's file); it could use the swim gait.
+
+### 32.9 FOLLOW round 2: the walk audit of all 386 species
+
+Kit `scratch_claude/colosseum/follow2`. **The audit** (`lua/audit.lua`, a windowless probe, `out/audit.tsv`): every species walks
+two strides through the RUNTIME's own rig + gait + body matrix (FollowRig / FollowGait / Follow.matrix), its skinned vertices
+measured each frame against the idle-only pose:
+
+| Check | Measure | Pass |
+|---|---|---|
+| MOVE | the largest point displacement vs the idle, x height | >= 0.05 |
+| PEN | how far the walk goes below the idle's own lowest point, x height (floaters: never below the ground) | <= 0.06 |
+| CONT | walkers touch the ground: the lowest point over the cycle, x height | <= 0.08 |
+| SLIDE | a legged walker's planted contact point (in its foot's frame) drifting in the world while down / the distance walked | <= 0.6 |
+| FACE | the head joint ahead of the tail end (+z) | - |
+
+Round 1's gait scored **134 / 386**. Round 2 is **386 / 386**: 381 by the measures, POLIWRATH and OMANYTE by eye (the head-joint
+test misreads them; the contact sheets show them walking face first), UMBREON / PLUSLE / CASTFORM walk with the disc's field
+clips. By plan: biped 155/155, quadruped 64/64, multi 13/13, serpent 10/10, fish 23/23, hover 38/38, winged 38/38, blob 33/33,
+hopper 12/12. **Contact sheets**: `follow2/shots/f2_sheet_NNN_MMM.png` (every species FROM..TO, 12 a sheet, a fixed side camera at
+SPEED 1, 6 frames 6 apart, the label column: dex / name / plan / legs / scale).
+
+The fixes (FollowGait / FollowRig / FollowPlans):
+* **Stride from the legs**: one cycle = what a planted foot pushes back, 4 x leg x sin(swing) (round 1 used 2.4 x leg x a factor:
+  the feet skated); each leg's swing scaled so every foot pushes back the same distance; the small ones now step quickly.
+* **Stance / swing shaped**: the stance half sweeps the foot back at an even pace (the body passes over a planted foot), the
+  swing half eases it forward lifted.
+* **Contact kept**: each leg's contact, toe and heel points (its low skin, in its foot's frame) never sink below where the idle
+  has them; in the stance the leg is set down so its lowest point stays on the ground.
+* **No tilt about the ground** for legged walkers (a roll / pitch about the feet lifted a planted foot or sank the far one); a
+  small rise as the feet change over instead.
+* **Small walkers** (under 7 u: PIKACHU, TORCHIC ...) skip - up at the change-over, down at mid stance. **Serpents** swing side to
+  side (EKANS coiled too). **Flyers'** wing beat x1.15 (round 1's x1.5 read as jumpy).
+* **Legs**: a one-joint "leg" high on the body (SNORLAX's folds) is not one; a centre-line "leg" is a tail (RATICATE,
+  NINETALES, SCEPTILE, KANGASKHAN); a biped keeps its two lowest hips, a quadruped four. `FollowPlans.HIPS`: PERSIAN (the
+  sprawled back pair), SKITTY, METAGROSS, PLUSLE's battle model (its shiny) - hip / foot pairs, only for the model's joint count.
+* **The idle slows on the move** for legged walkers (x0.4): a dancing idle (LUDICOLO, KECLEON) dragged planted feet.
+
+### 32.10 FOLLOW round 2: loads off the main thread, free ground, lifts and ledges, the SURF mount
+
+* `follow/FollowLoad`: a new species' model (the follower, a remote player's follower) loads in the background - a love.thread
+  reads the files (a plain-folder cache: io; the game's cache: love.filesystem), inflates the .cmdl / .canm and decodes the
+  textures to ImageData (TexCodec / TexAlpha18, TexCache's rules); the main thread takes one step a frame (textures to the GPU,
+  the mesh, the clips) and the model lands in field.models as FieldActor.model makes it. The old follower stays out until the
+  new one is ready. Measured (desktop, JIT off, DXT1 off = the phone texture path; `F2LOAD`): a swap's worst frame 17-20 ms one
+  go, 18-31 ms spread (the largest main-thread step 14.6 ms: a big model's mesh + skin) - on this machine with the OS disk cache
+  warm the one-go load already fits in a frame; round 1's 400-580 ms were COLD disk reads, which now happen on the thread.
+  `FollowLoad.request(f, rec)` / `ready(f, rec)` are open for WILDMON's spawns.
+* **Free ground** (`Follow.freeSpot`): a follower put down after a room change, a warp or a level change stands where a body its
+  size fits (field/Partner44.standAt: walls, prop colliders, a walkable floor), else on rings round the spot, else at Wes's heels.
+* **Lifts**: Wes rising / sinking (> 6 u/s) with no step across and the follower within its gap + 12 u: it rides along.
+  **Ledges / ladders**: Wes standing on a level 18 u above / below it for 1 s: it comes out beside him with the flash.
+* **The SURF mount** (hm/HmSurf's POKeMON under Wes) swims: follow/FollowWild's gait in the water mode (paddling legs, fish /
+  serpents undulating), every frame Wes surfs.
+* **PLUSUX's prompts**: `Follow.uxTarget(f)` -> `{ kind = "other", ref, follower = true }` when A would talk to the follower
+  (the registry draws the green A; FOLLOW draws no prompt).
+
+### 32.11 FOLLOW round 2: online (two clients, the pad)
+
+`follow2/online` (two LOVE processes, loopback, no official hub): KAI hosts from Colosseum, MIA joins by the code. Both walk
+with the PAD (held keys through the field's own movement): in the plaza (S1_out) and in the LINK LOBBY at Pyrite Colosseum's
+counter (M2_enter_1F, where link battles and trades are set up) - each sees the other's follower trail its ghost
+(`online/shots/fo2b_*`: the lobby). The "upright" ARCANINE of round 1's host view: the matrix is level (logged: up (0, 1, 0)),
+the dog stood looking at Wes, who was between it and the camera - seen head-on from the steep camera.
+
+### 32.12 Left (round 2)
+
+* WILDMON's spawns still load their models in one go (their seam; `FollowLoad.request` is there to call).
+* A real phone's numbers (the measure here is the desktop with the JIT off and the CPU texture path).
+* Event rides (the train): followers stay in their balls (as round 1).
+
+### 32.13 FOLLOW round 3: readable gaits (the coordinator's eye check of round 2's sheets)
+
+Kit `scratch_claude/colosseum/follow3`. Round 2's walks passed its audit but read as near-still frames (BULBASAUR, IVYSAUR),
+quadrupeds walked on two legs, SQUIRTLE / WARTORTLE barely lifted. Round 3:
+* **Four legs for every quadruped, two for every biped.** Two more searches when the skin's foot band is short: the low ends
+  of joint chains (positions, not skin), and MIRRORED CHAINS (a left / right pair branching off the lower body in the half with
+  no legs yet; a found leg's missing partner across the body). `FollowPlans.HIPS` adds RATICATE, CLEFAIRY, VULPIX, NINETALES,
+  MIGHTYENA, MANECTRIC, MINUN; `FollowPlans.FEWER_LEGS`: LINOONE / TROPIUS trot on three (the fourth is tucked under in their
+  models). Re-planned from the skeletons: QUILAVA walks on its hind legs (its battle pose holds the front paws up), SENTRET and
+  HOOTHOOT (one leg) hop, FURRET slithers, CORSOLA scuttles.
+* **A readable cadence**: short legs at Wes's pace stepped 10+ times a second (a blur): at most 5 stride cycles a second, the
+  legs swinging wider (up to 46 deg) to cover it - small ones bound along.
+* **Clear lift**: swing lift 32 % (biped) / 30 % (quadruped) / 24 % (multi) of the leg; the ANKLE turns back what the hip turns
+  so the sole stays level (no toe / heel propping the leg up); the stride is measured hip to ankle.
+* **The legs held to their first-frame shape** while walking (a bouncing / dancing idle no longer moves both feet together).
+* **Counter-motion**: a biped's free ARMS (a mirrored pair off the upper body) swing against its legs (22 deg); the HEAD nods
+  against the bob (7 deg); a TAIL behind the hips sways (12 deg); a stronger bob in time with the steps.
+* **The audit tightened** (`lua/audit.lua`, real time: 1.5 s at Wes's walking pace): MOVE >= 10 % of height, LEGS found = the
+  plan's (quadruped 4, biped 2, FEWER_LEGS), LIFT >= 15 % of each leg, ALT (paired feet out of phase, correlation <= -0.3), plus
+  round 2's PEN / CONT / SLIDE / FACE. Result **330 / 386** (biped 118/154, quadruped 44/61, multi 11/14, fish 23, hover 38,
+  winged 38, blob 33, hopper 14, serpent 11 - all of the last six); every LEGS / LIFT / MOVE check passes; the 56 left fail ALT
+  (29: an idle that bobs the whole lower body in step - LUDICOLO, BRELOOM, HARIYAMA ...), PEN (20: arms / horns / heads of big
+  bodies dipping 6-18 % at the stride's ends) or SLIDE (11: legs whose hip is their foot - ABRA, BANETTE - and capped-cadence
+  bounders). `out/audit3.tsv` lists each.
+* **Contact sheets** `follow3/shots/f2_sheet_NNN_MMM.png` (33): Rui hidden, the six frames span ONE stride cycle of the
+  species (a walker's own cadence), a flyer's hover counted in the framing (PIDGEOT whole).
+* **PLUSUX**: one tagged line in `plus/ux/ObjectPrompts.aTarget` asks `Follow.uxTarget` last (after triggers, as A itself
+  reaches the follower last): the green A over Wes when A would talk to the follower. Test `tests/colosseum_follow3_test.lua`.
+
+### 32.14 FOLLOW round 3b: sitters stand up to walk; the released-model crash
+
+The user (via the coordinator): "POKeMON whose idle pose is SITTING look like they're dragging their butts across the floor
+when they walk."
+* **Found from the rig** (`FollowRig`, end of `analyze`): the idle's own skin in the ground band - a SITTER when 30 % or more
+  of it is the body's (not a leg's, not an arm's): the rump / tail base on the floor. 69 of 386 models; the stand-up runs for the
+  walker plans (biped / quadruped / multi): **52** - SQUIRTLE, WARTORTLE, ABRA, SLOWBRO, GENGAR, CUBONE, MAROWAK, RHYDON,
+  KANGASKHAN, JYNX, VAPOREON, SNORLAX, BAYLEEF, TYPHLOSION, FLAAFFY, BELLOSSOM, MARILL, AZUMARILL, POLITOED, AIPOM, SUNFLORA,
+  SLOWKING, HERACROSS, TEDDIURSA, SWINUB, PILOSWINE, DELIBIRD, SMEARGLE, HITMONTOP, SCEPTILE, MUDKIP, MARSHTOMP, ZIGZAGOON, LOTAD,
+  LUDICOLO, SEEDOT, RALTS, GARDEVOIR, SURSKIT, SLAKOTH, SLAKING, SKITTY, AGGRON, PLUSLE (walks on its disc clip), MINUN,
+  VOLBEAT, ILLUMISE, CAMERUPT, SPINDA, CACNEA, TROPIUS, DEOXYS. PIKACHU (rump share 11 %), MEOWTH (2 %), EEVEE (5 %), UMBREON (0,
+  disc walk) and ESPEON (6 %) stand in their models' idles - not sitters.
+* **Standing up** (`FollowGait`): walking, the body rises by the lift (each leg turned straight down under its hip, at least
+  `SIT_CLEAR` 7 % of the height, at most 45 %); each leg turns down about its hip, its sole kept level (toes / claws no longer
+  dig in), what it cannot reach it is set down for; a tail behind (or a skirt / leaf ahead) turns up until its joints clear
+  6 % of the height. It stands in ~0.3 s and sits back down the same way when it stops. "Legs" carrying half the body (more
+  than 16 joints) and such tails get the lift alone. `G.SIT_OFF` turns it off (the kit's "before" sheets).
+* **Audit DRAG** (`lua/audit.lua`): while walking, a sitter's body points (not a leg's / an arm's, and not a pelvis-skinned sole:
+  a low point whose nearest joint is below a hip) stay >= 5 % of its height off the floor; a standing walker's body never sinks
+  below its own idle clearance (a low belly stays a low belly). Before the stand-up 113 walker-plan species failed it; after: 2
+  (MAKUHITA, MANECTRIC - a standing body dipping in its bob). Full audit still **330 / 386**.
+* **The crash** RAYQUAZA hit entering `plus:e6_camp` ("Cannot use object after it has been released"): WILDMON's per-field model
+  cache (`f._wildModels`) outlived `Field:unloadRoom`, which releases every model and the TexCache; the cache now follows the
+  field's models table (and a room loaded again drops its old walkers), and `FollowWild` never draws a released / replaced model
+  (`FollowWild.stale`). Test: `tests/colosseum_follow3_test.lua` 5 (release, re-enter); kit part `F3REENTER` (two rounds out of
+  and back into `plus:e6_camp` with a lead swap started right before each warp: no error).
+
+### 32.15 FOLLOW round 4: crouches stand up, stubs waddle, SLAKOTH crawls, 375 / 386
+
+The coordinator's eye check of 3b's sheets: SNORLAX still lying / scooting, PIKACHU hunched and seated, SLAKOTH sliding flat.
+Kit `scratch_claude/colosseum/follow4`.
+* **The idle holds while a legged walker walks** (`FollowGait.LEGGED_IDLE` 0): its bounce moved both feet together (most
+  ALT fails) and dipped arms / horns (most PEN fails); arms / head / tail get the gait's own counter-motion.
+* **The foot is not the knee** (`FollowRig.FOOT_SHARE`): of a leg's well-voted joints the deepest down the chain is its
+  foot (PIKACHU's left leg ended at its knee; 87 models' feet moved).
+* **CROUCHED idles stand up**: hips below `CROUCH` 80 % of the leg (bones hip -> foot + the foot's height) walk with them at
+  `STAND_TO` 88 % (the shortest leg's reach: none stretched) - 81 species, PIKACHU, MEOWTH, CHARMANDER line, MACHAMP,
+  TOTODILE line, TORCHIC line ... Sitters (38 now) and crouchers unfold **joint by joint** (CCD in the side plane: hip, knee,
+  ankle; the sole kept level), the stride lengthened by the lift so planted feet stay planted. Legs whose subtree holds
+  another leg / an arm / the head / the tail are not bent (SWINUB, HERACROSS): the stand-up skips such a body.
+* **STUB legs WADDLE** (every leg hip = foot or under `STUB_LEG` 15 % of the height: 27 species - SNORLAX, SEEDOT, SKITTY,
+  MARILL, BLISSEY, ARON, REGICE ...): the body rolls onto the planted side (8 deg) with a weight shift over it, hops off the
+  floor once a step (3.5 % of the height), quick short steps (up to 9 a second), and the stub feet STEP by moving - back
+  along the floor planted, forward lifted (a foot that is its own hip turned in place before). A stub sitter is not raised
+  (its "feet" are not what it stands on): it comes off the floor each hop instead.
+* **SLAKOTH crawls on four** (plan q: its forepaws are the front pair).
+* **Audit** (`lua/audit.lua`): + POSTURE (walking hips >= 60 % of the leg, the upper-median leg), STEP (stub walkers roll
+  >= 4 deg), DRAG for stub sitters = off the floor >= 2.5 % of the height at each hop's top. Result **375 / 386** (b 149/154,
+  q 56/61, m 13/14, the rest all). Left: PEN 7 (crouchers' toes ELECTABUZZ / NATU / GROVYLE / LINOONE, SWINUB /
+  PILOSWINE's body-carrying legs, ABRA), ALT 2 (SWINUB, CORPHISH), SLIDE 1 (RATICATE), DRAG 1 (RHYHORN), CONT 1 (JYNX).
+* Test `tests/colosseum_follow4_test.lua`. Sheets: changed rows `follow4/shots/f4_rows_*.png`; before (round-3 settings) /
+  after for 24 `follow4/shots/f4_ba_before_*.png`, `f4_ba_after_*.png`.
+
+### 19.40 FOLLOW round 1 (2026-12-19): walking POKeMON for every species, the lead follows Wes, followers online (details in 32)
+
+| Part | Status |
+|---|---|
+| Census of every POKeMON model's clips (453 models, 3,987 clips; no battle clip is a walk; 3 field models walk) | **done** (32.1, kit `out/census.tsv`) |
+| Generated walk from each model's own skeleton (legs / spine found at run time, 9 body plans for 386 species, swim / dive variants) | **built + played** (24 species, every plan, strips at SPEED 1) |
+| The follower: trail, walk / run / idle, doors, stairs, cutscenes, bike, SURF / DIVE (swims, flies or ball), size, talk, Shadow look, swap flash, option | **built + played** (Phenac, the PC door, Pyrite, R1, the Cinder Cave, the Oasis pool + spring) |
+| Online: the follower in the look key (back-compatible), other players' followers walking behind their ghosts | **built + played** (two-process world, each sees the other's) |
+| WILDMON's field POKeMON on the generated walk (`follow/FollowWild`, 33.4) | **built + played** (R1) |
+| Left | per-species hips for the models whose legs are not found; streamed model loads; ladders / lifts (32.8) |
+
+### 19.43 FOLLOW round 2 (2026-12-19): the 386-species walk audit, background loads, lifts / ledges / free ground, the swimming SURF mount, online in the link lobby (details in 32.9-32.12)
+
+| Part | Status |
+|---|---|
+| Walk audit of all 386 species (measured: move, ground, contact, slide, facing) + contact sheets | **done**: 386 / 386 (381 measured, 2 by eye, 3 disc walks; round 1 134) |
+| Small / leg-less gaits (skip, slither), per-species legs (`FollowPlans.HIPS`), leg / tail sorting | **built + audited** |
+| Model loads off the main thread (`follow/FollowLoad`) | **built + measured** (JIT off) |
+| Lifts ride, ledges / ladders hop beside Wes, free ground after a placement | **built + played** (HM canyon, `F2LEVEL`) |
+| SURF mount swims | **built** (test) |
+| Online: two clients, pad walking, the link lobby | **played** |
+
+### 19.46 FOLLOW round 3 (2026-12-19): readable gaits - four legs per quadruped, cadence cap, level soles, arms / head / tail, the tighter audit, the follower's green A (details in 32.13)
+
+| Part | Status |
+|---|---|
+| Legs found = the plan's for every species (quadruped 4, biped 2) | **done** (audit LEGS: 0 fails) |
+| Readable cadence, lift >= 15 % of the leg, level soles, held legs, arms / head / tail counter-motion | **built + audited** (LIFT / MOVE: 0 fails) |
+| Tighter audit (+ LEGS / LIFT / ALT) + 33 contact sheets | **done**: 330 / 386 (56 left: ALT 29, PEN 20, SLIDE 11) |
+| The follower's green A (PLUSUX registry, one tagged line) | **built + tested** |
+| Sitters stand up to walk, sit back down (52 walker-plan species), audit DRAG (32.14) | **built + audited** (DRAG: 113 -> 2) |
+| Released-model crash entering `plus:e6_camp` (WILDMON cache across rooms) | **fixed + tested** (32.14) |
+
+### 19.47 FOLLOW round 4 (2026-12-19): crouches stand up, stub legs waddle, SLAKOTH crawls, the audit to 375 / 386 (details in 32.15)
+
+| Part | Status |
+|---|---|
+| The idle holds while walking; the foot is not the knee | **done** (ALT 28 -> 2, PEN 20 -> 7) |
+| Crouched idles stand up (81), sitters / crouchers unfold joint by joint (CCD), stride follows the lift | **built + audited** (POSTURE: 0 fails) |
+| Stub legs waddle: roll, weight shift, a hop a step, feet stepping (27); SLAKOTH crawls | **built + audited** (STEP: 0 fails) |
+| Audit + POSTURE / STEP / stub DRAG | **375 / 386** (11 left, 32.15) |
+
+## 33. POKeMON in the field (WILDMON round 1, 2026-12-19)
+
+User (2026-12-19): "we also want more Pokemon in the road areas and new areas etc moving around swimming around, that can be
+interacted with and battled, in towns if they're claimed they shouldn't be battled though".
+
+Code: `src/colosseum/plus/wild/` - `WildRules` (pure rules), `WildField` (the runtime), `WildClaimed` (the claimed rows, original
+data), `WildAnim` (the animation seam). One line in `PlusBoot.update` ticks it; PlusField's `pressA` / `startWild` are wrapped once
+at run time (no other shared file is edited). Test: `tests/colosseum_wildmon1_test.lua`. Kit: `scratch_claude/colosseum/wildmon1`.
+
+### 33.1 Wild POKeMON in the wild areas
+
+* **Where**: every Colosseum+ wild area - a road segment (R1-R9, RU, the ice road, the sea route, the seabed), a + room with
+  encounter zones (stops, caves, outskirts, the Isles), a SURF pool with a `wild` table. Never in a town or camp
+  (`WildRules.TOWNS`: Phenac, Pyrite, Agate, the Under, Outskirt Stand, Mt. Battle, Hollowmere, Cinderstep, Driftwood Isle, the
+  camps, the Canal Terrace, the Scrap Market, the Day-Care). Vanilla disc rooms get none unless an overlay gives them zones / pools.
+  A room opts out with `wildmon = false` (or `{ off = true }`); `wildmon = { count = n }` sets its own number.
+* **What**: each one is rolled from the area's OWN table at its spot, the same tables the random encounters use - the road biome
+  under it (sand / hardpan / rock / wash / green ..., the clock's `night` table at night, the seabed region's table), the zone's
+  table (LightWild's day / night swap), the water obstacle's `wild` table (the sea: `segment.sea.wild`); every ref goes through
+  DexRoute. Story / quest gates: a zone with `when` spawns only while it holds; the tables themselves are the area's. **Never a
+  Shadow** (a field POKeMON's battle is a plain + wild battle; ShadowUnique is untouched).
+* **Surface**: land (walk / hop / hover / fly), the water surface (swim: only the upper body shows, fish leap now and then -
+  MAGIKARP, GOLDEEN, SEAKING, REMORAID, LUVDISC, CARVANHA, WAILMER), the seabed (dive: floating 6-20 u over the floor, a slow
+  bob). Water-only species (`WildRules.SWIM`) never stand on land.
+* **Behaviour** by species (`WildRules`): calm ones wander within 140 u of their spot and idle 1.5-5.5 s between walks; sleepy
+  ones (SLOWPOKE, SNORLAX, SHUCKLE ...) idle 6-10 s; SHY ones (ABRA, NATU, RALTS, ZIGZAGOON, PHANPY, DIGLETT ...) run when Wes comes
+  within 70 u - for 2.5 s at 27 u/s (slower than Wes walking), then they stop and look back for 2 s, so they can be caught;
+  AGGRESSIVE ones (MANKEY, EKANS, POOCHYENA, ZANGOOSE, SHARPEDO ...) come at Wes from 120 u (never at the bike); flyers circle
+  their spot 30-40 u up; floaters hover and bob.
+* **Battle**: walk into one (touch, 10 u) or press A facing it (28 u, 75 degree cone): the + wild battle with THAT species and
+  level (`PlusBattle.wildSpec` / `start`: the GBA-style intro, catch, RUN); afterwards it is gone (won, caught or fled). Not on the
+  bike (OR2), not during a scene, 1.5 s grace after a room load, 3 s after a field battle.
+* **REPEL**: a POKeMON weaker than the lead (the Gen 3 rule, items/PlusItems) is not spawned, and one already out keeps 110 u away
+  and cannot be touched.
+* **Density**: road segments 4 around Wes (spawned 150-430 u away, gone past 640 u), + rooms one per 200 x 200 u of zone floor
+  (at least one a zone) + up to 2 for SURF pools, the open sea +1; **hard cap 6 a room, 4 on a phone**. After the first fill a new
+  one appears only out of view (the camera's projection test) and never within 70 u of Wes or 40 u of a door / trigger. They do
+  not block (no collision radius); they keep off doors.
+* **Scenes**: while the scene camera holds the view (SceneCam: a skippable scene, a road tour, SpaceScene, a locked cutscene)
+  every field POKeMON - wild and claimed - is removed; wild ones respawn out of view afterwards.
+
+### 33.2 Random encounters beside visible spawns (the rule)
+
+They are **added to, not replaced**: in a room where visible spawns are on, a random roll that would start a battle is kept with
+`WildRules.RANDOM` - **land 0.35, SURF 0.6, seabed 0.6, fishing 1** - so most walking battles are the ones Wes chooses. A room
+may set `wildmon = { random = n }` (0 = only visible POKeMON) or per kind `{ random = { land, surf, dive } }`. Rooms without
+visible spawns keep their rates.
+
+### 33.3 Claimed POKeMON (towns and camps)
+
+`wild/WildClaimed.lua`: 26 rows - HOLLOWMERE (WINGULL over the OLD DIVER, the NET WEAVER's MARILL, FERRYMAN TOLL's SLOWPOKE, the
+TERRACE GARDENER's PSYDUCK), CINDERSTEP (the SMITH's NUMEL, the POTTER'S SON's SLUGMA, the RIDGE WARDEN's GROWLITHE, the SHRINE
+KEEPER's TORKOAL), DRIFTWOOD ISLE (SAILOR BRENN's WINGULL, the ISLAND KID's KRABBY, the PALM FARMER's SLOWPOKE), RIMEHOLD on the
+ice road (SWINUB, DELIBIRD, SPHEAL), the WINDWARD CAMP (SOLA's SKARMORY, CORRA's TAUROS, PIP's PONYTA), PHENAC (TAMSIN's SKITTY,
+CORWIN's AZUMARILL, BRASK's ZIGZAGOON), PYRITE (MARA QUILL's MEOWTH, DELL's MURKROW, WHIT's POOCHYENA), AGATE (BRAM's BELLOSSOM,
+WYNNE's SUNKERN, NOOR's HOPPIP). A row with `near` walks by that + NPC (its leash follows the owner; absent while the owner is);
+`at` is a fixed spot in a disc town. Never more than 5 a room. A = the species' cry, its line naming the owner and
+"(X belongs to OWNER. Someone's POKeMON - no battle.)" with the species' name plate. Touching one does nothing. Never battled.
+
+### 33.4 Animation seam (for the FOLLOW agent)
+
+Field POKeMON are the species' disc battle models BY REFERENCE (FieldSummary17, as the Day-Care yard and LegendField), scaled to
+11-26 u. Until walk cycles exist, `WildAnim`'s FALLBACK runs the idle clip (quicker while moving) and the body glides with a bob
+(hop / float / roll by plan). The plug: `require("src.colosseum.plus.wild.WildAnim").use({ attach = fn(actor, species, plan) ->
+handle, step = fn(actor, handle, mode, speed, dt) })` (modes idle / walk / run / swim / fly / hover / dive; `handle.bob = false`
+turns the seam's bob off), or a module in `WildAnim.CANDIDATES` (first `src.colosseum.follow.FollowWild`, then `src.colosseum.follow.WildWalk`)
+exposing `attach` + `step` is found by itself (probed at most once a minute). FOLLOW round 1's walker lives in
+`src/colosseum/follow` (Follow / FollowRig / FollowGait / FollowPlans, its own draw hooks); a small `follow/FollowWild` that
+wraps its rig + gait for a FieldActor (attach = build the rig for the actor's model, step = pose the gait for `mode` / `speed`)
+is all that is needed for every field POKeMON to walk, swim and fly with the generated cycles. FOLLOW round 1 wrote it
+(`src/colosseum/follow/FollowWild.lua`, 2026-12-19 13:58): played on R3 (W1PROBE2) the seam found it on its own - 11 field
+POKeMON attached, 0 on the fallback, SENTRET / SPINDA walking with the generated gait (shots `w1_p2_walk_*`).
+
+### 33.5 Performance
+
+At most 6 + 5 actors a room (4 + 5 on a phone), each one skinned model the field already draws for NPCs; models cached per field;
+spawn attempts every 0.4 s (4 candidate spots), sources rebuilt every 3 s; far ones despawn; the field's CHARACTER DISTANCE LOD
+applies to them (they carry no `plus` record).
+
+### 33.6 Played (kit `scratch_claude/colosseum/wildmon1`, PART W1PLAY; KYOGRE r7's post-credits save `slot_k7_all_done`)
+
+Travel at SPEED 6, every shot at SPEED 1. Fixtures (logged): the K1 badge / HM / DIVE-user fixture, 10 ULTRA BALLS, a heal
+between stages. **R1** (relay hut, on foot): walked into a SANDSHREW Lv16 (touch) -> the wild battle -> won -> gone from the field
+(also NATU Lv17, SUNKERN Lv16 in earlier runs). **R3** (the wreck camp): A facing a SANDSHREW Lv24 -> battle -> won -> gone (EKANS
+Lv23 by A in run 1). **The sea route**: SURF from Gull Rock, touched a swimming TENTACOOL Lv43 while surfing -> battle -> won ->
+gone; KRABBY / DELIBIRD / SLOWPOKE on Gull Rock, CARVANHA / MANTINE / WAILMER on the water. **The seabed** (DIVE at Gull Deep):
+SEADRA Lv45, LANTURN Lv46, RELICANTH Lv48 touched -> battles won -> gone; CHINCHOU / HORSEA float over the floor. **HOLLOWMERE**:
+FERRYMAN TOLL's SLOWPOKE talked to (cry, its line, "(SLOWPOKE belongs to FERRYMAN TOLL. Someone's POKeMON - no battle.)", no
+battle), the OLD DIVER's WINGULL circling the quay. **PHENAC**: TAMSIN's SKITTY and CORWIN's AZUMARILL talked to (no battle),
+BRASK's ZIGZAGOON by the canal. Cost: 0.04-0.1 ms a frame (mean), a new species model 37 ms on the phone emulation (JIT off; one
+a frame), phone cap 4 checked. Fixes found by play: a sea route's land zones filled every slot before the sea got a swimmer
+(the WATER QUOTA), zone POKeMON on a road could not walk (the road sampler refused their island: zone ones now walk the zone's
+floor), a shy POKeMON outran Wes (now slower + rests), the first fill loaded six models in one frame (now one a frame).
+
+### 19.38 WILDMON round 1 (2026-12-19): POKeMON in the field - wild ones to battle, claimed ones to talk to (details in 33)
+
+| Part | Status |
+|---|---|
+| Wild field POKeMON from each area's own tables (roads, + zones, SURF pools, the sea, the seabed), behaviours, touch / A battle, gone after | **built + played** (R1 touch, R3 A, SURF touch on the sea route, the seabed; 33.6) |
+| Random encounters reduced beside visible spawns (per-area flag) | **built** (land 0.35 / SURF 0.6 / seabed 0.6 / fishing 1) |
+| Claimed POKeMON in 8 towns / camps + 3 disc towns, talk = cry + owner + "no battle" | **built + played** (HOLLOWMERE SLOWPOKE, PHENAC SKITTY + AZUMARILL; Cinderstep's four seen) |
+| Animation seam for the FOLLOW agent's walk cycles | **built + played** (FOLLOW's `follow/FollowWild` picked up by the seam; fallback idle clip + glide / bob kept) |
+| REPEL, scenes, bike, phone cap | **built** (test; scenes + phone cap seen in play) |
+| Left | claimed rows in Pyrite / Agate / Driftwood / Rimehold / the camps not walked to yet; flyers are hard to reach with A (38 u) |
+
+### 31.10 RAYQUAZA round 3 (2026-12-19): the no-box shape fix, chapter E7 THE GOLEM VAULTS, LQ11 THE ICE VAULT
+
+**1. The shape fix (doc 23, the no-box rule; coordinator's critique of `q2_e04_camp_hearth` and `q1_c01_captive_reveal_6`).**
+The WINDWARD CAMP, HIGHMESA and the CROWN were canyon rectangles with a straight lip and a cliff into a flat cloud sheet (it read
+as grey void below the bottom edge). Each now carries a `shape` record (fill rock) through plus/lava/LavaShape -> polish/PolishShape
+-> LavaRock (sculpted): the walk is passages + chambers + the terraces / dais / apron as `open` rects, everything else in much wider
+bounds (camp / mesa x +-430, z -580..430; crown +-420, -540..400) is the plateau's own broken rock - irregular rims, outcrops and
+rock pillars breaking the edges, tall behind, low on the camera side (south-open). The old lip blocks and `polish.edge` cliff
+are gone; every walk cell stays a camera frame (south 150 / sides 160 / north 200 u) inside the bounds, so the default camera
+never sees past the room (PolishCamGuard / LavaCam keep it out of the rock). The crown's rock is lower (`tall 46`) so the sky
+reads over the summit's teeth. The SINGING CAVE's straight apron: its mouth moved 100 u south into a winding tunnel (bounds z1
+340). Re-filmed at SPEED 1: `rayquaza3/shots/q1_look_e6_camp_hearth_r3a.png` (+ `_e1_r3a_high`), `q1_look_lq09_mesa_e1_r3b`,
+`q1_look_lq09_crown_e1_r3b_high`, and the crown reveal `q1_c01_captive_reveal_6.png` - now filmed from the WEST (from 270): the
+airship rides off the east lip and its envelope filled the east-side shot after the rim was raised.
+
+**2. E7 "The Golem Vaults"** (quest `e7`, MAIN): gate the credits + `e6.icevault` (E6's council). ELDER ORWIN (`e7_orwin`, the
+camp's north rise, after E6) tells of the three vaults (ice under HIGHMESA, stone under the Sable Deep, steel taken to Rustgate)
+and opens the COLD CAVES' cleft (camp door `to_cold`, entry 3 back). Steps read `lq11.done`, `lq10.done`, `lq12.done`; with all three
+ORWIN closes the chapter (`e7.done`: STAR PIECE x2, FULL RESTORE x2, RARE CANDY). E3's ledger (SQ48) names the same vaults;
+nothing requires E3.
+
+**3. LQ11 "The Ice Vault"** (quest `lq11`, legend LQ11, chapter E7; offer `e7.asked` OR `ice.vault_found` - the same vault has two
+doors: ORWIN's cleft and the DEEP RIME's seal in the NORTHREACH, whose door `lq11_vault_door` plus/spire/SpireLink adds to ICE r1's
+`plus:ice_cave2` at content load (its file untouched; ICE r1's RIME KEY stays declared in `ice_key`)). Pure rules:
+`plus/spire/VaultRules`.
+* **THE COLD CAVES** (`plus:lq11_caves`, shaped cave, the Northreach's cavern rock + LegendLook's cold look): the cleft's tunnel,
+  a winding passage, three alcoves with the CARVED TABLETS (each teaches two glyphs of an ORIGINAL six-glyph script - KITE cold /
+  BOUND chain, SEEDS stone / EYE wake, STRATA sleeper / ARCH door), RIME's diggers' camp on a shelf (DIGGER DRIFT, + Shadow
+  DEWGONG sh137; their chalk crib with KITE WRONG - "wake?"; a rest crate), the east passage to the DEEP RIME, and **THE GLYPH
+  SEAL**: three rings left as the diggers jammed them (BOUND, EYE, ARCH); its line "Name me as I am: the COLD STONE that SLEEPS"
+  -> KITE, SEEDS, STRATA (9 turns). A wrong setting only puffs frost; every ring turns back round.
+* **THE RIME FLOOR** (`plus:lq11_floor`): an ice-slide floor on a 24 u grid aligned to the room's 8 u rock grid - the cells outside
+  the ice are sculpted rock (an irregular outline, 35 rock cells in its box), the ice one HmGym11 `ice` sheet per row run (drawn as
+  one field), nine boulders, a REST STONE mid-field. Best way N E N W N E N (7 slides); every reachable stop can still reach the
+  landing (`VaultRules.noDeadEnd`). DIGGER SHALE (+ Shadow CLOYSTER sh138) on the north landing.
+* **THE ICE VAULT** (`plus:lq11_vault`): a domed hall; RIME's camp (a rest); **the TAKEOVER**: the FROST BRAND's engine (east bay) -
+  a LIGHT POKeMON (tier >= 1) douses its core, its feed into the cage turns cold-blue and the barrier of frost-light across the
+  dais falls (deeplab shutter); REGICE stands caged on the dais (the disc's battle model by reference, LavaField captive); **RIME**:
+  Shadow REGICE Lv 66 (sh35, rate 15 and the disc's legendary-class rules as 31.7) + WALREIN / GLALIE / JYNX; `rime2` after a
+  snag-then-loss; REGICE's heart is a NORMAL one (section 8) - the Relic Stone. Rewards NUGGET x2, FULL RESTORE x2, PP MAX;
+  NEVERMELTICE finds.
+* **Roster** (appended after sh136, re-read right before writing): sh137 DEWGONG (DRIFT), sh138 CLOYSTER (SHALE) - a Shadow nowhere
+  else (kit `rayquaza3/lua2/cand.lua`).
+* **Scenes** (SceneCam, on subjects, once per save): the caves' arrival (title card), the seal opening, the floor's arrival, the
+  vault's reveal (REGICE caged, RIME with the "!"), the brand going out and the barrier, RIME's two-shot, the vault going quiet.
+
+**Played** (real app, kit rayquaza3; travel SPEED 6, judged frames SPEED 1) on round 2's save `slot_q2_final` (E6 done,
+`e6.icevault`; no gate fixture): FIXTURES logged "Q3 FIXTURE": the travel warp to the camp's north rise, ULTRA BALLS topped up to
+20 for REGICE, and the walk back across the floor for the report. ORWIN's ask (`e7.asked`) -> the cleft -> the caves' scene -> the
+three tablets -> DRIFT: **DEWGONG SNAGGED** (sh137) -> the crib -> the rings: BOUND -> EYE -> ARCH -> KITE, EYE -> ARCH -> KITE -> SEEDS,
+ARCH -> KITE -> SEEDS -> STRATA: **the seal opens** -> the RIME FLOOR: the solver's 7 slides walked (stops at the cells VaultRules
+names) -> the landing -> the vault's reveal -> the FROST BRAND doused by UMBREON (RADIANT) -> RIME: **SHADOW REGICE SNAGGED on the 14th
+ULTRA BALL** (sh35; RIME beaten) -> **LQ11 DONE** -> ORWIN: "the stone and the steel remain" (E7 open: LQ10 / LQ12 are not done on
+this line). Run a's landing missed SHALE (his sight did not catch the walk): he now stands on the landing's path; run b (from the
+seal, the floor re-filmed with the merged ice and the steeper camera) fought him - CLOYSTER knocked out (`shadow.ko_sh138`, owed as a
+3.7 re-issue) - and snagged REGICE again (12th ULTRA BALL). Audit (POLISH r11's PART AUDIT over the 7 reshaped / new rooms,
+`out/audit8_q3a.tsv` + `q3b`): 0 HIGH after the barrier posts were made non-solid (they cut the dais off for the audit). Snapshots
+`rayquaza3/out/slot_q3_ask / _caves / _seal / _floor / _vault / _final`; logs `out/app_log_e7_a.txt / _b.txt`.
+
+**Left**: LQ10 REGIROCK's vault rooms past the Sunken Shrine's seal (not started this round), so E7 cannot close yet; on this save
+LQ12 is not played either (REGISTEEL's line). The DEEP RIME's door is wired but only played from ORWIN's side.
+
+
+### 33.7 WILDMON round 2: the seabed's battle stage
+
+The disc has no underwater battle stage (the `_bf` list: Phenac / Pyrite / Agate / the Under / Outskirt Stand / Mt. Battle /
+the labs / the towers / two caves / the shrine / the valley / the cloud and magma floors). Filmed side by side (kit wildmon2,
+PART W2STAGES, shots `w2_stage_*`): the RELIC CAVE floor `M3_cave_1F_1_bf` (dim green, mossy rock, wet floor) is the closest
+to the seabed. `WildRules.STAGE_UNDERWATER` = it; every field battle with a diver and every RANDOM battle in an underwater
+room (`underwater = true`: the seabed, the oasis spring, LQ05's spine) takes it (the PlusField.startWild wrap); the sea's
+surface keeps its own stage.
+
+### 33.8 More POKeMON in the new areas (field-only areas, ambient life, roads)
+
+* AUDIT (W2, `lua2/audit.lua`): 168 + rooms without an encounter zone - mostly interiors (houses, marts, gyms, labs, the
+  hideouts, the space rooms), boss rooms and puzzle rooms, kept quiet on purpose.
+* `wild/WildZones.lua` (original data; no room file edited) gives 17 outdoor / cave rooms FIELD-ONLY spawn areas from the dex
+  plan's area tables (day + night): MT. BATTLE's summit trail (mtb_trails) and ridge (summit_ridge), SUNSCAR CALDERA's rim and
+  drain head (caldera_vents), HIGHMESA (highmesa_grass / night), STARFALL RANGE (starfall_day / night), the TIME GROVE's heart
+  (timegrove_grove / night), RELIC HOLLOW's circle and its two caves (relic_hollow), the QUARRY TRAIL (quarry_rock), the COLD
+  CAVES (icevault_floor), the train wreck's flooded hold (wreck), the CHOIR CAVE (deep_cave); ambient-only: the SINGING CAVE
+  and the QUARRY DRIFT. Areas = circles (r 150) round the room's entries, people and `at` spots where the floor is, kept to
+  the floor height there. VISIBLE POKeMON ONLY - no random encounters are added to these rooms. Each row names a battle stage
+  that fits (magma floor for the caldera, the cloud floor for the summit / ice caves, the valley for Highmesa, a cave for
+  the caves). Quiet: the crowns, vaults, cores, labs, gyms, the spire's floors, the shrine, the hideouts.
+* AMBIENT LIFE (`WildRules.AMBIENT`, never a battle, never an object, its own cap 3): WINGULL circling high over the open
+  sea (every sea segment), ZUBAT under the roof of every wild cave (a cave room with zones, or `ambient = "cave"`).
+* ROADS: `ROAD_TARGET` 4 -> 5 around Wes (the phone cap stays 4).
+
+### 33.9 Claimed POKeMON: flyers land, the interactables seam for plus/ux
+
+* A claimed FLYER (Hollowmere's and Driftwood's WINGULL, Pyrite's MURKROW, the camp's SKARMORY) LANDS by its owner when Wes
+  comes within `LAND_R` 110 u (its circle closes, it comes down and turns to Wes - perched), and takes off past `LIFT_R` 170 u;
+  perched, A reaches it like any POKeMON.
+* FOR plus/ux (the "!" / A prompt over Wes, the distance icons): `WildField.interactables(f)` -> the room's claimed POKeMON as
+  `{ id = "wild:<row id>", kind = "claimed", x, y, z, hint, species, owner, actor, canA() }`. `hint` = `WildRules.CLAIMED_HINT`
+  (`{ icon = "clue", talk = true, near = 30, prompt = true }` + `y` = the POKeMON's height + 6); `canA()` is true exactly when A
+  would talk to it now (`WildField.facingRec(f)` - the test pressA itself uses, so the prompt never lies). The same `hint` is on
+  the actor (`actor.hint` = `actor.uxHint` - PLUSUX r2's override field name - and `actor.hintId`). Wild POKeMON (a battle, not an object) and ambient life are never listed.
+* THE PICKER (so nobody repeats the A test): `WildField.inFront(st, p)` -> `rec, d` - the field POKeMON A faces now
+  (`st` = `WildField.state`, `p` = Wes; the exact test pressA uses: heights within 30 u, `TALK_R` (+10 u for a flyer),
+  `TALK_CONE`, the nearest wins, ambient never). `WildField.aWouldAct(session, f, rec)` -> `"talk"` (a claimed one),
+  `"battle"` (a wild one A would fight now), or nil (REPEL keeps it away, the bike, a scene, the battle cooldown) - so a
+  prompt shows the green A only when A really acts. plus/ux's `ObjectPrompts.aTarget` can call these instead of its own
+  copy of the loop (left to PLUSUX; their file is not edited here).
+
+### 33.10 Cost (the cold spike)
+
+Walk-cycle attaches (FOLLOW's rig build through `WildAnim`) now happen one a tick after the actor appears (`ATTACH_PER_TICK`),
+model loads one a tick (`LOADS_PER_TICK`), each logged when over 200 ms. A cold start straight into CINDERSTEP on the phone
+emulation (JIT off, W2SPIKE): tick max 15 ms (a model load 13 ms, an attach 1 ms), mean 0.04 ms; Driftwood 7 ms. Round 1's
+8 s was not seen again; it came while the first walk-cycle attach (loading FOLLOW's modules) ran inside the spawn tick.
+What remains: the FIRST load of a species model in a process (CmdlMesh + clips, synchronous in field/FieldActor) can take
+~0.9 s cold (measured: CARVANHA 903 ms on the sea route on the first visit, 7 ms warm); it now happens at most once a tick and is
+logged ("slow model load"). A prefetch of the area tables' species during the room's fade-in is the next step.
+
+### 19.39 WILDMON round 2 (2026-12-19): claimed POKeMON filmed in every town, flyers that land, the seabed stage, field-only areas in the new rooms, ambient life (details in 33.7-33.10)
+
+| Part | Status |
+|---|---|
+| Claimed POKeMON re-filmed with each one in shot: Hollowmere, Cinderstep, Driftwood Isle, Rimehold, Windward Camp, Phenac, Pyrite, Agate | **played** (W2TOWNS, shots `w2_claimed_*`); Pyrite's MURKROW and Agate's SUNKERN / BELLOSSOM moved into the open |
+| Claimed flyers land by their owner (LAND_R 110 / LIFT_R 170) and are talkable | **built + played** (Hollowmere's WINGULL talked to) |
+| `WildField.interactables(f)` / `facingRec(f)` / `actor.hint` for plus/ux's prompt and icons | **built** (test) |
+| Seabed / underwater battles on `M3_cave_1F_1_bf` (field + random) | **built + played** (W2STAGES look, W2SEABED) |
+| Field-only spawn areas in 15 + rooms + ambient-only in 2 (WildZones), roads 4 -> 5 | **built + played** (W2AREAS) |
+| Ambient WINGULL over the sea, ZUBAT in wild caves (never a battle) | **built + played** |
+| The cold Cinderstep spike | **not reproduced**; loads / walk-cycle attaches spread one a tick, slow ones logged (33.10) |
+
+### 33.11 WILDMON round 3: no model load in play (the preload) and the battle under a flash
+
+* THE PRELOAD: on a room's entry every species it can show is queued (`WildField.preloadList`: claimed rows, zone / pool /
+  road-biome / region / sea tables day + night - a road's straight from the room record, its road state comes later - and the
+  ambient life; `PRELOAD_CAP` 18) and loaded while the room's fade-in is HELD BLACK (as the road's staged enter holds it:
+  `ev.phase = "in"`, `ev.fade = 1`), `PRELOAD_FRAME_MS` 45 ms of loading a frame, at most `PRELOAD_MAX` 3 s. A species not
+  loaded yet is NOT spawned (queued); only if the preload missed one does a single load happen in play, at most one every
+  2 s, counted (`stats.playLoads`). Claimed and ambient POKeMON follow the same rule.
+* FOLLOW's BACKGROUND LOADER (`follow/FollowLoad`: a thread reads / inflates / decodes, one main-thread step a frame) is used
+  whenever it is there: every queued species is `FollowLoad.request`ed, the black fade-in is held until they are all
+  `ready` (at most `PRELOAD_MAX`), and a POKeMON - wild, claimed or ambient - is spawned only once its model is ready
+  (`WildField.modelReady` / `haveModel`). The synchronous path above is only the fallback without it.
+* A room entered with no fade at all (CONTINUE behind the front end, a dev warp) has nothing to hide loads behind: one a
+  tick there (`stats.noFadeLoads`).
+* THE BATTLE UNDER A FLASH: touch / A no longer loads the battle in the frame Wes touches: Wes is held, a white flash rises
+  (`FLASH_IN` 0.22 s), the battle is started (its load, ~0.05-0.13 s on the phone emulation) under full white and the flash
+  falls (`FLASH_OUT` 0.35 s) over the battle's own transition. (`WildField.beginBattle` / `pendingTick` / `draw`; one
+  PlusBoot draw line.)
+* Measured cold on the phone emulation (JIT off, a fresh process, W3COLD): with FOLLOW's loader the sea route's 18 species
+  were ready after 0.99 s of held black, Cinderstep's 4 after 0.52 s; in play the WildField frame max was 0.6 ms (sea) /
+  0.3 ms (Cinderstep), 0 synchronous model loads (round 2: 903 ms for the first CARVANHA); the touch battle's load frame
+  87 ms under the white. (The synchronous fallback alone gave 7-10 ms in play and 48-131 ms battle frames.)
+
+### 33.12 Round 3 life: sleepers, herds, steering
+
+* SLEEPING: a land POKeMON (not shy, not a flyer) may be asleep when it appears (`SLEEP_CHANCE` 0.25): it does not move,
+  a drifting "Z Z Z" floats over it; it wakes when Wes comes within `WAKE_R` 55 u (an aggressive one 77 u) with a "!", its
+  herd wakes with it. Touching / A on a sleeper is the battle as usual.
+* HERDS (`WildRules.HERD`: RATTATA, DIGLETT, MANKEY, GEODUDE, PONYTA, DODUO, RHYHORN, TAUROS, MAREEP, SWINUB, PHANPY,
+  DONPHAN, POOCHYENA, MIGHTYENA, SPOINK, WHISMUR): the first one leads, 1-2 more of its kind (level +-1) appear beside it and
+  walk back to its side past `HERD_GAP` 34 u; all inside the room's cap.
+* STEERING: a POKeMON that meets a wall turns to the first of eight directions with walkable ground 10 u away and goes
+  that way; one blocked `STUCK` 10 times in a row with nowhere to go (and out of view) is moved - gone, a new one appears
+  out of view. None stands blocked.
+* The claimed line is now "(It's OWNER's POKeMON. No battle.)" - one box line (the long one lost its ")").
+
+### 19.40 WILDMON round 3 (2026-12-19): the preload, the battle flash, sleepers / herds / steering, the ambient caves reached, re-filmed claimed POKeMON (details in 33.11-33.12)
+
+| Part | Status |
+|---|---|
+| Preload under the held fade-in (FOLLOW's background loader); a POKeMON spawns only once its model is ready | **built + measured** (W3COLD, phone emulation: 0 synchronous loads in play, frame max 0.6 ms) |
+| Touch / A battle loaded under a white flash | **built + played** |
+| Sleeping POKeMON (Z, wake), herds, wall steering | **built + played** (W3LIFE) |
+| Claimed line shortened (the ")" back) | **built** (test) |
+| Hollowmere WINGULL, camp POKeMON, the landed MURKROW re-filmed | **played** (W3FILM) |
+| Singing Cave / Quarry Drift reached (harness warp fixed) | **played** (W3CAVES) |
+
+## 34. STRENGTH boulders (STRENGTH round 1, 2026-12-19)
+
+User (2026-12-19): "have yet to see strength hm used in action pushing a boulder and it being used for puzzles, getting to
+other areas ... push a bolder into a crevice to fill the area to be able to cross, others you push it into an area that has
+stairs leading up ... others should just be blocked by them ... ensure we're using them in areas that make sense for the
+story and don't break progression; the first 4 hms should work to access and get through any areas pre credits".
+
+### 34.1 The mechanics (src/colosseum/plus/hm/Strength34.lua, anchored hooks in hm/HmObstacles)
+
+* **Boulder** (HmObstacles' kind): once STRENGTH is in use (A beside it, YES - the POKeMON steps out, 16.1 G4) walking
+  into it 0.35 s or A pushes it one 24 u cell. A pushable boulder now shows **hand prints** pressed into its four sides
+  and a **scuffed ring** at its foot (original model `s34_marks`, follows it). **First-time hint** (once per save, flag
+  `str34.hint_seen`): leaning on one without STRENGTH in use shows "It's a big boulder... STRENGTH could move it."
+  The sites' boulders say it as their look line too (`str34.boulder_look`).
+* **The push's look**: Wes leans in (his walk clip slowed while the boulder grinds), the boulder rolls across its cell,
+  the disc's heavy grind sound (0x44, by reference), dust at its foot (HmAnim push), a light camera shake (~0.35 s).
+* **crevice** `{ id, kind = "crevice", x, z, w = 24n, d = 24m, look? }`: a split in the floor made of 24 u cells (an
+  original pit painted on the floor: the black drop, the far inner wall, a broken lip of stones). Each unfilled cell
+  blocks Wes. A boulder shoved onto a cell's centre slides in, **drops** (0.7 s sink, rock chips, the disc's fall sound
+  0x2C stopped after 0.7 s, a stronger shake) and becomes **flush floor** (`s34_fill`: the boulder's crown in the floor).
+  One filled cell is a 24 u bridge. Saved per room: var `str34.<room>.<id>` (the filled cells) + `<id>.by` (the boulders
+  it swallowed: they do not come back).
+* **stepslot** `{ id, kind = "stepslot", x, z, h, f }`: the foot of a ledge (a level `h` u high) whose stair has broken
+  away (an original stub of broken treads). A boulder shoved onto it **wedges**: it settles to the middle tread (a thud,
+  a shake, "a step up!") and the slot becomes a **ramp** from the floor to the ledge (HmGround's ramps; HmGround's
+  floorAt carries Wes up). Saved per room (var `str34.<room>.<slot>` = the boulder); the next load puts that boulder back
+  in the slot with its ramp.
+* **Blocker**: a plain boulder in a gap (the pocket template, 34.2): shove it in (twice), walk round it.
+* **Reset rule**: unsolved boulders are back at their start on the next room load (HmObstacles builds them from the
+  data); filled cells and wedged steps stay solved. A boulder that will not move: A on it asks "Roll the boulders back
+  to where they started?" (YES = every unsolved boulder home, none under Wes) - no soft-lock even before leaving.
+* Pad / keyboard / touch: walking and the A press are the field's own (the talk press), so all three work as for every
+  HM obstacle. Saved state names are "namespace.name" (`Strength34.keyOf`: `plus:` and other marks become `_`).
+* Played catch: a room built twice (after a battle / a double load) left the first build's hand prints where the boulder
+  had started - every Strength34 actor now names its obstacle so HmObstacles' stale-actor sweep removes the old ones.
+
+### 34.2 The sites as data (hm/StrengthSites34 -> hm/StrengthLink34 at content load)
+
+The sites are joined to their rooms by `StrengthLink34.apply` (PlusContent.load, one line) - the rooms' own files stay
+untouched. Templates (local frame: mouth / face along +z, turned by `f`): **pocket** (a 48 x 72 rubble-walled pocket, a
+boulder in its 24 u mouth: two shoves in, walk round it), **fissure** (the same pocket with a crevice cell in the mouth
+and a boulder 48 u outside), **ledge** (a 48 x 48 shelf `h` high, its stair slot in front, a boulder 48 u out), **raw**
+(written out). Every rubble block is collision (`ground.blocks`) dressed with disc rock pieces (by reference, solid =
+false). Each site's reward is a find in the disc's own item box (road/RoadFinds' chest model, opened by A with its clip).
+
+### 34.3 The sites (stage = the HMs a player can hold there: 0 none, 1 ROCK SMASH, 2 + STRENGTH, 3 + FLASH, 4 + SURF)
+
+| # | Room | Kind | What it opens | Story stage |
+|---|---|---|---|---|
+| 1 | `plus:i7_b4` UNDER B4 - THE SIDING (I7) | **multi-boulder**: crevice + step | the siding's maintenance platform: boulder 1 fills the split floor closing the bay, boulder 2 wedges into the platform's broken stair -> RARE CANDY on the platform | 3, optional |
+| 2 | `plus:i8_oreline` THE OLD ORE LINE (I8) | **crevice, MAIN PATH** | the line's floor caved into the sump across the drift (3 cells); one ore boulder shoved in -> the way on to GRUSK, the ghost path and the railhead vault | 4 (STRENGTH long obtainable) |
+| 3 | `plus:i6_yard` RELAY STATION YARD (I6) | **step** | the cable dock west of the yard -> FULL RESTORE | 3, optional |
+| 4 | `plus:r2_grotto` R2's grotto | **step** | the old spring shelf -> STAR PIECE | 4, optional (road side cave) |
+| 5 | `plus:hm_lab` THE QUARRY TRAIL | **blocker** | the spoil pocket -> PP UP | open from the start, optional |
+| 6 | `plus:r5_bankcave` R5's bank cave | **blocker** | the diggers' tool niche -> MAX REVIVE | 4, optional |
+| 7 | `plus:r1_hollow` R1's hollow | **blocker** | the rockfall pocket -> MAX ELIXIR | 4, optional |
+| 8 | `plus:r3_hollow` R3's hollow | **crevice** | the split floor before the back pocket -> PP MAX | 4, optional |
+| 9 | `plus:r4_wellcave` R4's Old Well cave (dark: FLASH) | **blocker** | the well-diggers' nook -> MOON STONE | 4, optional |
+
+Counts: 9 sites; crevice fills 3 (b4, ore line, R3), steps 3 (b4, I6 dock, R2), blockers 4 (quarry, R1, R4, R5), one
+multi-boulder room (the siding). The only main-path site is I8's (stage 4); everything before badge 2 is optional
+(the quarry pocket). Older STRENGTH uses stay: gym 2's tool-corner chest (after the badge), LQ01's trail cleft (stage
+2), the Cinder cave plate, gym 5 / E4's vent caps (post-credits).
+
+### 34.4 The HM 1-4 audit (hm/StrengthReach34; tests/colosseum_strength1_test.lua)
+
+* **The checker**: a flood fill over each assembled room's own collision (HmGround.newColl: walls, blocks, levels,
+  ramps, the south porch; 4 u cells, Wes r 4, 5 u steps) with the HM obstacles in the way unless the HM set crosses
+  them (crack: ROCK SMASH; boulder / crevice / a stepslot's ramp: STRENGTH; water: SURF; climb: ROCK CLIMB; lifts join
+  their two heights). Targets: doors, people, quest triggers (not the `aid` spots), finds.
+* **The stage map** (`StrengthReach34.STAGES`): 0 = P1, I1-I3, gym 1; 1 = I4, the Relic Circle, gym 2; 2 = I5, LQ01,
+  gym 3, the Northreach; 3 = I6, I6b (the Annex), I7, LQ02, LQ03, gym 4; 4 = I8, the roads' side caves, the quarry trail.
+* **Result (61 pre-credits rooms)**: no room needs ROCK CLIMB / DEFOG / DIVE / FLY (0 rows); every chapter room opens
+  by its stage, with three reviewed exceptions that are not HM matters - gym 1 (the ore carts carry Wes between the
+  tiers; the checker does not ride them), gym 2's tool-corner chest (STRENGTH after the badge, optional), gym 3 (played
+  in the dark by design, FLASH on a revisit); gym 4's raft / tide (not modelled; no HM). Doors into a room that is not
+  pre-credits (the quarry trail's fog flats past the ROCK CLIMB face) are not counted.
+* **Every site** is solved by a SOKOBAN search (one 24 u push at a time, the game's rules: the target cell clear,
+  crevices take a boulder on a cell centre, slots wedge), proven closed without STRENGTH, its approach reached from the
+  room's entries, nothing the room needs cut off (optional sites), and **no soft-lock**: from every state the search
+  meets, some chain of pushes leads to a way out of the room (leaving resets the unsolved boulders). The search also
+  counts the rooms' solid props (catalog footprints; played: a rock trio inside the first quarry pocket).
+
+### 34.5 Played (real app, kit strength1; SPEED 4 travel, SPEED 1 for the frame strips)
+
+Real save: KYOGRE r7's post-credits slot (`kyogre6/out/slot_k7_all_done`); fixture (logged): MACHAMP Lv 60 with
+STRENGTH / ROCK SMASH added (nobody in the save knew STRENGTH; the save already held badge 2 and HM02); warps to the
+sites = travel shortcuts (logged). Played: **I8 ore line** - the first-time hint, the STRENGTH prompt, two pushes, the
+drop into the middle cell, across to GRUSK (his battle won); **I6 dock** - two pushes, the wedge, up the step, FULL
+RESTORE from the box on the dock (Wes y 16); **quarry pocket** - two pushes, round the boulder, PP UP; **the siding** -
+boulder 1 into the split, through the mouth, boulder 2 into the broken stair, up onto the platform, RARE CANDY.
+Shots: `scratch_claude/colosseum/strength1/shots/` (s1_* frames; strip_oreline_fill.png, strip_i6dock_wedge.png,
+strip_qspoil_push.png = frame strips of a push / drop / wedge).
+
+### 34.6 Files, hooks, tests
+
+New: `hm/Strength34.lua`, `hm/StrengthReach34.lua`, `hm/StrengthLink34.lua`, `hm/StrengthSites34.lua`,
+`data/text/en/str34.lua`, `tests/colosseum_strength1_test.lua`. Hooks: HmObstacles (setCollider, build, the slide's
+end, update, push, push FX, pressA's stuck reset, facing skips fixed boulders), PlusContent (OBSTACLE_KINDS + the link
+line), manifest (the text file). Left: the stuck-boulder reset is tested, not played; the pit / fill / rubble models
+are first passes (the user said skip polish); R1-R5 / R2 sites played by the test's search only.
+
+### 19.39 STRENGTH round 1 (2026-12-19): STRENGTH boulders in action - crevices filled, broken stairs made into steps, pockets opened, the multi-boulder siding, the HM 1-4 audit (details in 34)
+
+| Item | Status |
+|---|---|
+| Mechanics (hm/Strength34): crevice fill (drop + flush floor, saved), stepslot wedge (a ramp up, saved), blockers, hand prints + first-time hint, push grind / dust / lean / shake, the stuck-boulder reset | **built + played** (reset: tested) |
+| 9 sites (34.3): I7 siding (multi), I8 ore line (crevice, main path), I6 dock (step), quarry pocket, R1 / R2 / R3 / R4 / R5 side caves | **built**; I8 / I6 / quarry / siding **played** in the real app |
+| HM 1-4 audit (hm/StrengthReach34 + tests/colosseum_strength1_test.lua): 61 pre-credits rooms, none needs HM 5-8 | **done** |
+
+### 34.7 STRENGTH round 2 (2026-12-19): the LOOK, the PUSH POSE, sites that OPEN WAYS
+
+**The look (hm/StrengthLook34, original, procedural, skinned with the ROOM's own rock - its ground.dress wall / floor
+sub-texture by reference, hm/HmDress.resolve):**
+* **Boulder**: a rounded, lumpy boulder (noise-displaced sphere, 12 x 22 facets, a flattened foot, contact shade), the
+  room's rock mirrored over it; every boulder of a room with a dress wears it (not one with a disc `piece`). The hand
+  prints are darker and flatter.
+* **Crevice / chasm**: per 24 u cell, an irregular broken lip (jittered outward on closed edges only, so cells join into
+  one chasm), rock walls going 26 u down into a darkness gradient, a black floor, rock chunks along the lip. The floor is
+  one opaque surface, so the OPENING is cut in the depth buffer each frame: the lip's outline projected to the screen and
+  drawn with colour writes off and the depth pushed to the far plane (a 5-line shader that only moves z); the pit then
+  draws with the normal depth test - seen through the hole, hidden by the floor round it (no stencil buffer).
+* **Fill**: the boulder's crown flush in the floor, a ring of broken rubble; a filled cell's neighbours close their open
+  edge (the chasm narrows as it is filled).
+* **Step**: the ledge face as a rock face plate (strata bands, a pale broken lip), the stair's last tread hanging from
+  the top, a dark recess where the stair fell away (where the boulder goes), the fallen treads heaped either side.
+
+**The push pose (hm/WesPush34)**: an original procedural pose on Wes's own skeleton - the head (highest joint), the
+hands (the leaf joints farthest out at the rest pose), the arm chains up to the shoulders, the spine joint at ~0.55 of
+his height; a small coordinate-descent IK puts both palms forward at chest height (played: 3 % / 0.5 % of his height off
+the target), the spine turns on whichever channel brings the head forward. One anchored line in
+src/colosseum/Skeleton.lua (`chanHook` after the clip's channels) blends it in by WesPush34.w, eased by Strength34 while
+Wes leans on a boulder with STRENGTH in use or one slides ahead of him. **Contact distance**: every free boulder's
+collider rides with the boulder at its rock's own size (11.2) every frame - played: closest centre distance 14.1-15.5 u
+(the rock's radius 11 + his body), no clipping (round 1 put the collider at the push's target at once).
+
+**PLUS UX (doc 25.3)**: the obstacles' `hint` is a TEXT KEY and is left alone (legends11 green); Strength34 registers
+`crevice` / `stepslot` in plus/ux/ObjectHints' KIND table (the STRENGTH symbol, `boulder` was already there); a done one
+is spent by the registry's own rule (`alive = false`: a crossable crevice, a wedged slot and its boulder; Strength34
+keeps their actors in a new npc list itself).
+
+### 34.8 The round-2 sites (ways opened)
+
+| # | Room | Kind | What it opens | Stage |
+|---|---|---|---|---|
+| 10 | `plus:i8_oreline` (I8) | **multi-boulder, MAIN PATH** (the quest route's second puzzle) | the ore line's second cave-in, two cells deep across the drift: two ore boulders, neither in line - each shoved across into a column, then north; the first fills the near row, the second rolls over it into the far one (8 pushes) -> the way on to the ghost path and the vault | 4 |
+| 11 | `plus:r9_slot` R9's slot cave | **chasm bridged by fills** | a two-deep chasm before a walled back gallery: boulder 1 fills the near cell, boulder 2 is shoved sideways into line, then over the fill into the far cell -> the back gallery, a STAR PIECE | 4, optional |
+| 12 | `plus:r1_hollow` R1's hollow | **shortcut** | a break in the switchback's middle wall (the wall box cut in two by the link) with a boulder jammed in it: shoved through, the two lanes join (the way round is ~250 u through the sand-mound passage) | 4, optional |
+| 13 | `plus:i7_b4` (I7) | **step to a terrace / loop** | the handcar's loading platform (h 12) had one way up (its ramp); its broken north stair + a boulder = the second way up | 3, optional |
+
+Totals (34.3 + 34.8): **13 sites** - crevice fills 5 (b4, ore line, R3, ore line 2, R9 chasm), steps 4 (b4, I6 dock, R2,
+b4 west), blockers 4 (quarry, R1, R4, R5), 1 shortcut, 3 multi-boulder rooms (the siding; the ore line twice - the
+second on the I8 route). Main-path STRENGTH: I8 only (stage 4).
+
+### 34.9 Played (real app, kit strength2; travel SPEED 4, every push strip / pose / reset at SPEED 1)
+
+Same real save (KYOGRE r7's post-credits slot; MACHAMP Lv 60 with STRENGTH as the logged fixture; warps logged).
+Played: **R1** pocket (MAX ELIXIR) + **R1 shortcut** (2 pushes through the wall's break, Wes on to the north lane, then
+the pocket in the same visit), **R2** shelf (wedge, up, STAR PIECE at y 16), **R3** split (fill, PP MAX), **R4** nook
+(MOON STONE), **R5** niche (MAX REVIVE), **R9 chasm** (6 pushes, both fills, STAR PIECE), **quarry pocket** (PP UP) then
+the **reset**: a third push refused -> "The boulder won't budge that way." -> "Roll the boulders back to where they
+started?" YES -> the boulder home (-26, -54 -> -26, -6); **I8 ore line** (fill) + **the second cave-in** (8 pushes, both
+rows filled, on past it); **b4 west** (2 pushes, wedge, up onto the platform). Shots `strength2/shots/`: strip2_*.png
+(push / drop / wedge strips), strip2_pose.png (the pose from both sides + three-quarter), strip2_reset.png.
+Played catches fixed: a slide's last frame left the boulder's collider mid-way (it closed the quarry pocket's mouth);
+the depth-always pit spilled over the floor toward the camera (-> the depth-cut opening).
+
+### 34.10 Audit (re-run) and leftovers
+
+The HM 1-4 audit: 61 pre-credits rooms, none needs HM 5-8; the same four reviewed gym rows (34.4). Every site solved,
+closed without STRENGTH, no soft-lock (tests/colosseum_strength1_test.lua). Leftovers: R1's shortcut is a STRENGTH way
+round the room's GROUND type puzzle (the sand mound) - its find stays behind the mound; the pit's walls assume the field
+camera looks roughly north (the default); the pose's legs are the clip's (a walking stance while he leans).
+
+### 19.40 STRENGTH round 2 (2026-12-19): the boulders' look (room rock, real chasms, crowns, broken stairs), Wes's push pose, 4 sites that open ways (details in 34.7-34.10)
+
+| Item | Status |
+|---|---|
+| Look (hm/StrengthLook34) + push pose (hm/WesPush34, Skeleton chanHook) + contact distance | **built + played** |
+| Sites 10-13: I8 ore line second cave-in (multi, main path), R9 chasm, R1 shortcut, I7 b4 west step | **built + played** |
+| R1-R5 sites + the reset prompt played at SPEED 1; HM 1-4 audit re-run (0 rows need HM 5-8) | **done** |
+
+### 34.11 STRENGTH round 3 (2026-12-19): finishing - marks, the braced stance, pits from any bearing, the chasm's rim
+
+* **Marks**: the hand prints (flat dark squares standing off the rock) are gone; a pushable boulder shows a worn,
+  broken two-tone grit ring at its foot and short drag-cracks on the four push axes (`s34_marks`).
+* **Legs**: WesPush34 also solves a BRACED STANCE on his skeleton - the feet = the lowest leaf joints, each leg chain up
+  to the hip; one stance with the left leg stretched back and the right knee bent forward, one mirrored, feet planted;
+  the hook blends between them (`WesPush34.step`), Strength34 trades the feet once per slide (small steps in time with
+  the boulder), still while he only leans. The field's two-bone leg IK (SkeletonIK, run after the hook) is held off while
+  the pose shows (played: it lifted the back foot as in a stride) and put back after. Played: feet within 1.3 % of his
+  height of their targets, both feet on the ground (strength3/shots/s3_qspoil_boulder_pose1-3.png).
+* **Pits from any bearing**: every wall of a cell is drawn (the opening cut in depth decides what shows), so a scene
+  camera or a turned view sees a hole (s3_oremid_yaw1-3.png); the chasm's actors now draw LAST among the room's actors
+  (pits, then fills / rims) - a floor-level prop drawn after the cut showed over the chasm (the ore line's pale plates).
+* **The R9 chasm in cave light**: a pale worn lip on the floor round each closed edge, a lighter rim at the top of the
+  walls, a faint warm glow at the floor of the drop (strength3/shots/s3_r9chasm_*).
+* **plus9**: its check `#hm_lab.ground.levels == 1` (any later ledge broke it) now looks for the ROCK CLIMB ledge itself:
+  a level >= 20 u high just behind `lab_climb` (PLUS is idle; done here as asked).
+
+### 19.41 STRENGTH round 3 (2026-12-19): marks, braced stance, pits from any bearing, chasm rim, plus9's ledge check (details in 34.11)
+
+| Item | Status |
+|---|---|
+| Hand-print squares replaced (grit ring + drag-cracks); braced push stance with steps; leg IK held off while pushing | **built + played** |
+| Pit walls from any yaw, chasm actors drawn last; R9 chasm lip / rim / depth glow; plus9's ledge check | **built + played / fixed** |
+
+
+### 31.12 RAYQUAZA round 4 (2026-12-19): LQ10 THE ROCK VAULT, E7 closed, round 3's fixes, the DEEP RIME's door
+
+**LQ10 "The Rock Vault"** (quest `lq10`, legend LQ10, chapter E7; offer `desert.vault_found` - DEEP DESERT r1's seal in the SUNKEN
+SHRINE, after the credits with STRENGTH's badge - or `e7.asked`). plus/spire/SpireLink adds the seal's door `lq10_vault_door` to
+`plus:desert_ruin` at content load (its file untouched); `quests/desert.lua`'s VAULT condition is unchanged (the seal answers as
+before; LQ10 reads its flag). Rules: `plus/spire/VaultRules.ROCK`.
+* **THE STONE STAIR** (`plus:lq10_hall`, shaped cave, Pyrite's rock / Phenac's flagstones by reference, the triplanar picture):
+  the stair's tunnel down from the shrine, three alcoves with CARVED TABLETS (the same six-glyph script in other pairs - a player
+  may come here before the ice vault), CRAG's diggers' camp on a shelf (DIGGER TALUS, + Shadow KABUTOPS sh139; the crib with EYE
+  WRONG - "EYE = stone"), the GLYPH SEAL: "Free me: the STONE that WAKES at the DOOR." -> SEEDS, EYE, ARCH from BOUND x3 (7 turns).
+* **THE BOULDER GALLERY** (`plus:lq10_quarry`): the old builders' quarry, a STONE GATE across the far end (hm/HmObstacles `gate`,
+  `when = lq10.gate_open`); the counterweight in the WEST NOOK, whose neck a CRACKED ROCK chokes (ROCK SMASH); a BOULDER three
+  cells south of the plate (STRENGTH: three pushes north) - the plate's flag keeps the gate down for good; the east nook's cracked
+  rock hides a NUGGET; DIGGER SCREE (+ Shadow OMASTAR sh140) past the gate.
+* **THE ROCK VAULT** (`plus:lq10_vault`): REGIROCK caged on the dais (the disc's battle model by reference); **the TAKEOVER**: the
+  STONE BRAND engine - only a RADIANT POKeMON (tier >= 2) breaks its core (a LIGHT one's glow is swallowed - LQ11's brand took a
+  LIGHT one); the barrier of brand-light falls; **CRAG** (RIME's brother): Shadow REGIROCK Lv 66 (sh34) + GOLEM / STEELIX / AGGRON;
+  `crag2` after a snag-then-loss; REGIROCK's heart is NORMAL (the Relic Stone). Rewards HARD STONE, FULL RESTORE x2, STAR PIECE.
+* Roster rows sh139 KABUTOPS (TALUS), sh140 OMASTAR (SCREE), appended after sh138 (re-read before writing; a Shadow nowhere else).
+
+**E7's end**: ORWIN at the camp's north rise closes E7 once `lq10.done`, `lq11.done` and `lq12.done` hold (`e7.done`). Section 3.5
+names no chapter that E7 leads into (no Regigigas in the plan; E8 reads E6, E9 the sealed hearts) - no further flag is set.
+
+**Round 3's fixes**: the ICE VAULT's and the COLD CAVES' icicles hang in short irregular CLUSTERS from the roof line along the walls
+(round 3: one straight row in mid-air at y 60-70); the plateau / vault rooms' sculpted rock gets a TRIPLANAR picture
+(`SpireLook.installTriUV`: LavaRock.parts wrapped at content load, LavaRock's file untouched - each rock triangle re-mapped by its
+own normal: top x / z, east-west faces z / y, north-south faces x / y; the camp's steep rim no longer stretches); box lines that
+ended on a lone fragment page ("chest.") were split at a sentence / clause into whole pages (e6, e7, lq09, lq09k, lq10, lq11;
+kit `lua2/defrag.py`, `lua2/frag.lua`). The objects of this line got PLUS UX r2's `uxHint` field (doc 25.3): the glyph rings and organ
+mouths "hand", the brands and lanterns "light", the cribs "clue", the rests "heal".
+The triplanar top plane is turned (about 31 degrees), 1.7x larger and offset, so the mirrored repeat's seams don't line up into a grid
+of mirror-image "faces" seen from the field camera (first look shot `shots/q1_look_e6_camp_e1_r4c_high.png`, after `_r4d_high`).
+
+**Played** (real app, kit `scratch_claude/colosseum/rayquaza4`; travel SPEED 6, judged frames / scenes SPEED 1; fixtures logged as
+"Q4 FIXTURE" in each run's app log):
+* **LQ12 on this save** (it was not done): kit `runp_lq12.ps1` (REGISTEEL r1's driver `parts_registeel1.lua`, start `slot_q3_final`).
+  The first runs whited out (the party came in fainted from the earlier rounds' end); runs c-e with the logged heals (the Pyrite Center /
+  the lab's first-aid kits, `HEALUP` / `HEALSTAGE`). REGISTEEL (sh36) snagged; VOSSLER then won the first fight (whiteout), and the
+  `vossler2` rematch was played and won. `lq12.done` by play (`out/slot_q4_lq12`).
+* **LQ10** (PART `Q4L10`, stages shrine | hall | quarry | vault | close; start `slot_q4_lq12`): the shrine's seal door (travel warp to
+  the SUNKEN SHRINE logged); the STONE STAIR, the three tablets, the seal set by its rings (4 + 1 + 2 turns); DIGGER TALUS beaten,
+  Shadow KABUTOPS sh139 snagged. The gallery: ROCK SMASH on the west neck's crack (HM01, taught through the real bag), STRENGTH
+  (HM02) on the boulder - the gate went down on push 4 (the first A only readies STRENGTH); DIGGER SCREE beaten, Shadow OMASTAR
+  sh140 knocked out (owed to 3.7). The vault: the STONE BRAND broken by a RADIANT POKeMON; CRAG fought. Run f: REGIROCK fainted to
+  FERALIGATR's SURF (a logged party-order fixture after it: UMBREON / ESPEON lead, FERALIGATR last); run g: REGIROCK fainted ITSELF
+  through recoil - the diggers' brands now hold the golems like the SPIRE's tether (`SpireField.TETHERED` 401 / 402 / 403,
+  LightBattle's self-damage clamp); run h: REGIROCK sh34 snagged with the first ULTRA BALL. `lq10.done` (`out/slot_q4_vault`).
+* **E7's end** played: ORWIN closes E7 (`e7.done`, `out/slot_q4_final`: lq10 / lq11 / lq12 done; sh34, sh35, sh36, sh139 snagged).
+  No next-chapter flag (section 3.5).
+* **The DEEP RIME's RIME KEY door** played once from ICE r1's save (`slot_iceK3`, travel warp logged): the seal -> the door ->
+  `lq11_caves` entry 3. ICE r1's seal line still says "not today's journey" - that is ICE's text file, left for ICE.
+* Shots: `shots/q4_*` (LQ10 / LQ12 play, scenes at SPEED 1), the ice vault's reveal re-filmed (`q4_x01_*`: clusters on the roof),
+  the camp rim `shots/q1_look_e6_camp_*_r4d*`.
+* Polish audit `out/audit8_q4a.tsv` (lq10_hall / quarry / vault, lq11_vault / caves): 0 HIGH (MED: wall lamps over the shelf edge,
+  12 u lanes by tents - same as round 3's LQ11).
+
+### 31.13 Files, hooks, tests (round 4)
+New: `plus/data/quests/lq10.lua`, `text/en/lq10.lua`, `trainers/lq10.lua`, `rooms/lq10_hall.lua`, `lq10_quarry.lua`, `lq10_vault.lua`;
+`tests/colosseum_rayquaza4_test.lua` (102 checks). Changed (mine): `plus/spire/SpireField.lua` (TETHERED 401-403), `SpireLook.lua`
+(triplanar), `SpireLink.lua` (the shrine door, installTriUV), `VaultRules.lua` (ROCK), the lq11 rooms (icicle clusters), the e6 /
+lq11 quests (spent guards), texts e6 / e7 / lq09 / lq09k / lq11 (whole pages), `uxHint` on this line's objects. Shared: one
+anchored line in `data/manifest.lua` (`-- rayquaza4`), roster rows sh139 / sh140 appended after sh138.
+
+### 19.44 RAYQUAZA round 4 (2026-12-19): LQ10 THE ROCK VAULT built + played (REGIROCK snagged), LQ12 played on the save, E7 closed, icicle clusters, triplanar rock, whole-page box lines, uxHint (details in 31.12-31.13)
+
+## 35. Flames from MOLTRES's head (FLAMEFX round 1, 2026-12-19)
+
+User (2026-12-19): "for flames like the campfire use moltres's head flame instead of the primitive pyramid it currently uses".
+
+* **The source (by reference, the user's cache)**: MOLTRES's flames on the disc are not mesh - they are the model's own
+  PARTICLES (its .pkx's GPT1 bank, `pkx_fire`, started by its clips' particle tracks on joints; battle/fx/Ptcl12 /
+  Ptcl12Import, FX r12). Its idle clip starts generators on three joints: the wings (67 / 73, one each) and the HEAD
+  (81: at the model's centre line, forward, 15.8 of its 23.2 height - probed on its skeleton) with two of its own (gens
+  0 and 1). Measured on the bank: a flame ~6.7 u tall at scale 1, its generators living 120 ticks.
+* **plus/fx/FlameFx.lua**: one Ps35 system per flame running exactly those head generators round its own origin (fired
+  again every 96 ticks - the disc fires them at every loop of the clip - so the flame never dips); drawn through Ptcl12's
+  depth-tested particle draw (queued, flushed at Gfx.finish) with the view-projection multiplied by the flame's place
+  and scale; the disc's own particle textures, colours, blend and animation. Budget: flames farther than 640 u from the
+  camera target are not run, at most 12 a frame; nothing in the shadow pass. FieldActor.draw is wrapped once
+  (PlusBoot, one line).
+* **What burns with it**: the CAMPFIRE (`original.campfire` = plus:lib_campfire, 26 placed in + rooms: its glTF `fire`
+  part - the pyramid - left out of its draw through a proxy of the mesh; flame 1.7, ~11 u); a lit TYPE-PUZZLE
+  BRAZIER (tp_brazier_done -> the cold brazier + a flame 1.15 over the bowl); a burning GRATE (tp_fire_wall -> the
+  cooled grate + a row of flames 2.2 along it); gym 5's FIRE VENTS (g11_jet2: the cone left out, a flame 3.0 while it
+  blasts); the SUNKEN SHRINE's eight torch brackets (rooms with no flame model: FlameFx.ROOM_FLAMES).
+* **Kept**: every warm light the props had (lights/NightLights' fire records and their flicker). **Fallback**: no
+  MOLTRES bank in the cache (an older cache, a test) -> nothing changes, the props keep their own flames; every call guarded.
+* **Played** (real app, kit flamefx1, cache 75, SPEED 1, before = FlameFx.OFF / after in the same visit): the Windward
+  Camp campfire at night and by day, the E4 flare grate at night (flag e4.flare cleared for the visit, look only), the
+  Old Pump Room's brazier (flag i2.pump3 set for the visit, look only), the Rock Vault's stair-hall fire in the dark,
+  gym 5's vents. Shots `flamefx1/shots/` (sheet_camp.png, sheet_rest.png, sheet_film2.png, sheet_film3.png). Not caught
+  on camera: the Shrine's torch brackets (queued and drawn, 8 flames; the framing never had them in view).
+* Test: tests/colosseum_flamefx1_test.lua (the head generators, the fallback, the props by name, the cut campfire body,
+  the placement matrix, the torch list, the campfires in the + data).
+
+### 19.47 FLAMEFX round 1 (2026-12-19): campfires, braziers, grates, vents and torches burn with MOLTRES's head flame (details in 35)
+
+| Item | Status |
+|---|---|
+| plus/fx/FlameFx (MOLTRES's head generators from the cache, by reference; batched, budgeted, fallback) | **built + played** |
+| Campfire pyramid / brazier / grate tongues / vent cone replaced; Shrine torches added | **built + played** (torches: not filmed) |
+
+## 36. Z-fighting in the + rooms (ZFIGHT round 1, 2026-12-19)
+
+User (2026-12-19): "some textures on the objects and walls in the new areas created for colosseum+ are flickering like they're
+overlapping, fix this please".
+
+### 36.1 The scanner (src/colosseum/plus/zfight/ZScan.lua)
+It scans triangles. Each + room's dressed geometry is built the way the field builds it (hm/HmGround.dressParts: HmDress plus
+every polish / legends / town / ocean layer), with stub textures, and then split into triangles. Two triangles fight when:
+- they lie in planes less than 0.015 u apart (about what a 24-bit depth buffer at the field's near plane of 2 resolves at
+  300-600 u);
+- their normals agree (same facing);
+- they overlap by more than 0.5 u² inside that plane.
+
+Pairs that are not counted:
+- back-to-back faces (two boxes touching) - they are hidden inside the boxes;
+- two translucent layers - they are blended in a fixed order;
+- two layers of different depth RANK (see 36.2) - the renderer orders them.
+
+The scan is pure Lua: tests/colosseum_zfight1_test.lua runs it over every room (about 5 min).
+Duplicate props: plus/zfight/ZProps. The scan found none.
+
+### 36.2 Findings and fixes, by cause
+Before: 182 of 230 rooms, 274,857 fighting pairs. After: 104 rooms, about 4,000 pairs (-98.5%).
+
+| Cause | Pairs (top classes) | Fix |
+|---|---|---|
+| Rock skins' TUCKED ENDS lying ON the flat wall (polish/PolishTerrain: the skin meets the wall face at both ends of every segment) | polish_rock x wall 18,252 | the tucked ends sit 0.4 u BEHIND the face (PolishTerrain.TUCK); the end now meets the face along a line, not over an area |
+| Layers laid ON other layers: hall panels / bands / trims ON the walls (PolishHall), TownTerrain rock and banks ON the walls, sculpted rock covers, doorway trims, relief patches, ocean caps of two tiers, plates ON a level's face | polish_hall_wall x wall 4,058, polish_hall_band x wall 1,409, plate x wall 760, terrain_rock x wall 637, polish_exit_trim x wall 488, ... | DEPTH RANKS (plus/zfight/ZBias). LÖVE has no polygon offset, so render/CmdlMesh got a `zBias` uniform (clip z pulled by zBias x w; 0 for every unranked part, so the vanilla draw is unchanged). HmDress.mesh ranks the parts: floor / wall 0, band / trim / plate 1, every later layer 2 + 0.125 per layer in build order, translucent 3+. One step is 2e-6 in NDC (about 16 depth steps). An exact tie is now always won by the upper layer. |
+| Library pieces flat on the floor (rugs, mats, grates: assets/Pieces cuts sit with their base at the floor) | - | ZBias.piece: a piece under 1.5 u tall is ranked over the floor |
+| Water skins laid over a floor at its height (plus/water/DiscWater) | - | ranked 3 |
+| Boxes of ONE layer sharing faces: PolishHall bands meeting at a corner, a pilaster base on the skirting | polish_hall_band x polish_hall_band 5,060, trim x trim 2,105, plate x plate 1,300 | ZGeom.grow: each box of the hall layer grows by 0 .. 0.2 u in 11 scattered steps |
+| LEVELS flush with each other (E4's derrick plinth on the deck: both north faces at z = -112) or with equal tops overlapping; inner WALLS lying on each other or on the perimeter | wall x wall | ZGeom.levels / ZGeom.after: a DRAW copy with the later face set back 0.1 u or the later top lifted 0.1 u (HmDress levels; PolishEdge.drawWalls(def, true) for the drawn walls). The collision keeps the data. |
+| Ocean caps folding over themselves at a bend (ocean/OceanRock.capVerts: 260 u strips from each sample cross inside a concave turn) | ocean_cap x ocean_cap 4,318 | folded quads (triangles that wind against the run's own direction) are left out; each sample's fan sits a step apart in height (0 .. 1 u at the far edge, 0 at the rim) |
+
+- NEAR PLANE: left at 2 for every camera; the vanilla camera is untouched. The fights were exact ties, which no near plane can
+  separate. The ranks resolve them at any distance.
+- WHAT IS LEFT: about 4,000 pairs in 104 rooms, all inside ONE layer. Hall faces that PolishHall builds through `face()`, not
+  `box()`; rock skins of one wall run meeting at their ends (polish_rock x polish_rock); caps crossing in an unfolded stretch;
+  a few base walls against levels. tests/colosseum_zfight1_baseline.lua holds the count per room. The guard fails when a
+  room goes over its baseline x 1.5 + 25 (a new layer laid on another adds hundreds), or when the total goes more than
+  25% over the baseline total. A smaller drift prints a WARN line: other agents are reshaping some of these rooms right now.
+- For other agents: build a new layer as its own part, or rely on the build order (a later part draws over an earlier one).
+  Never lay two faces of ONE part in one plane. For a box layer, ZGeom.grow(k) per box keeps them apart.
+
+### 36.3 Played (SPEED 1, two consecutive frames during a slow pan, before = ranks 0 + ZGeom off + tuck 0)
+Kit: scratch_claude/colosseum/zfight1 (shared_cache75). Shots are in shots/set2 (and shots/set1). `zf_pair_<room>_<k>.png`
+shows frame N | frame N+1 | the pixels no 1-2 px pan shift explains, before (top) and after (bottom):
+- e10_valley 113 / 391 -> 4 / 34
+- hm_lab 109 / 65 -> 0 / 0
+- p1_canyon 373 -> 0
+- oasis_r2 52 / 187 -> 1 / 0
+- i5_ridge 72 -> 3
+
+What remains in those counts is Wes's idle animation or animated lava, not fighting.
+
+### 19.49 ZFIGHT round 1 (2026-12-19): coplanar overlaps found by a scanner and fixed at the root (details in 36)
+| Item | State |
+|---|---|
+| Triangle scanner over every + room + duplicate-prop scan | DONE (230 rooms; 0 duplicate props) |
+| Depth ranks (CmdlMesh zBias; HmDress parts, flat pieces, DiscWater) | DONE, played |
+| Rock-skin tuck, hall box steps, levels / walls set apart, ocean cap folds | DONE |
+| Guard test with per-room baseline | DONE (tests/colosseum_zfight1_test.lua) |
+| Before / after frames | DONE: 5 rooms with clear evidence (e10_valley, hm_lab, p1_canyon, oasis_r2, i5_ridge). Other spots were blocked (Venusaur, trees, the camera inside a wall) |
+
+### 31.14 RAYQUAZA round 5 (2026-12-19): clear reveal shots, seated props, chapter E13 THE COLLECTOR + LQ17 MEW
+
+**Reveal framing (coordinator: `q4_v01_vault_reveal_6`).** The grey block with the red tab was the vault's shut BARRIER (the
+deep lab's shutter, 40 u high): the reveal's second shot - CRAG, `from = 20` - put the camera south of it, so the slab filled
+the lower frame and hid CRAG behind it. CanopyFade (LEGENDS r17) only thins leafy pieces in front of Wes, so the shots were
+re-placed instead: CRAG's (and RIME's, the same plan in the ice vault) now stand inside the dais west of the keeper
+(`from = 245`, elev 16), clear of the barrier, the caged golem and the brand's feed line; E6's second lantern shot moved off a
+ring stone (`from = 350`). Re-filmed at SPEED 1: `shots/q5_lq10_vault_reveal_*`, `q5_lq11_vault_reveal_*`.
+**The check**: `tests/colosseum_rayquaza5_test.lua` runs every script of this line's quests (E6, E7, LQ09, LQ09K, LQ10,
+LQ11, E13, LQ17) with a stub runner, takes each recorded shot's eye from `SceneCam.shotFor` (a stub field: the room's record,
+Wes at its trigger) AND the eye as written (`from` / `elev` / `dist` before the guard - the app's guard kept round 4's), and
+casts rays to the subject's middle, foot, top and both sides past every solid prop (r = 10 x scale, 40 x scale high), NPC,
+STRENGTH boulder / gate, other captive, shut deep-lab shutter and lava feed line (a line lying on the floor or running into
+the subject is part of the scene; a 3 u line in a shot over 300 u hides nothing). 185 shots tested; every captive reveal runs.
+
+**Seated props (coordinator / LEGENDS r17).** `ground.seatProps = true` in all 16 of this line's rooms (E6, LQ09, LQ10, LQ11)
+and the six E13 rooms (legends/LegendGround); props hung on walls or set high on purpose (red light bars, wall sconces, any
+prop at y >= 30) carry `noSeat = true`. `colosseum_ground17_test`: 0 floating props in a seated room.
+
+**E13 "The Collector" + LQ17 "The Collector's Prize" (MEW)** - quest `e13` (MAIN, chapter E13, LQ17's key quest) and `lq17`.
+Gate: the credits + `e2.done` .. `e8.done` + `e17.done` (3.5's "E2-E8 major beats + E17"). The way in: a track off R1's long
+road west of the SABLE FLATS relay hut (legends/LegendKeys `roomAdds`: a door + its entry on `plus:road_r1`, no file edit).
+THE COLLECTOR (the Cipher remnant's leader, original) runs the remnant from a SAND-CRAWLER - a moving fortress (ORIGINAL
+geometry, `plus/spire/CrawlerLook`; driven by `plus/spire/CrawlerField` + pure `CrawlerRules`): a rust-and-ochre armoured hull
+on two track units whose cleats run with the drive, a sloped bow and dozer blade, the bridge house with lit slits and a
+searchlight, two smoking stacks, deck rails, the remnant's violet stripe, a stern ramp that lowers when it parks, dust off the
+tracks. Its hull is a moving wall (HmObstacles' dynamic circles moved every frame; Wes caught in its path is shoved clear).
+* `plus:e13_flats` THE SCOURED FLATS (outdoor, shaped - no box): a dry lake bed; the crawler drives a 2,120 u loop round three
+  rock stacks. **THE CHASE**: scout NIX bolts from the scouts' camp twice (`p.walk`) and is cornered in the south-west rock
+  pocket - a battle (+ Shadow ELECTABUZZ sh141); he drops the **SIGNAL LAMP** (LQ17's key item, + row 0x7E41 = 0x7E30 + 17,
+  owned = `e13.key`) and his note. **THE SIGNAL POSTS** (WEST / NORTH / EAST): the driver brakes only for a beam that meets him
+  HEAD-ON - turn a post's lens (a quarter at a time; none starts head-on) to face the oncoming crawler, light it with the lamp;
+  it parks there for good, lowers its ramp: the boarding door (`plus/spire/SpireLink` makes one per post at
+  `CrawlerRules.rampAt`, locked on the lamp).
+* `plus:e13_hold` THE CARGO HOLD: **THE FREIGHT LIFT** - a STRENGTH crate on the lift's plate raises the forward hatch (crate B
+  out of the lane, crate A north x4); DECKHAND ROOK (+ Shadow KINGLER sh142); the Collector's caged cargo (UmbralLook pods:
+  EEVEE, TOGEPI, DRATINI - freed at the end); the crew's supply crate (a rest).
+* `plus:e13_engine` THE ENGINE DECK: **THE STEAM BANKS** - two banks of jets on a beat across the deck between bulkheads
+  (`spire.deck.vents`: a puff scalds the party and throws Wes back; waiting for the gap costs nothing); a VALVE WHEEL before
+  each bank shuts it for good; **BRASK** (E2's leader) one last time - a double, + Shadow SLAKING sh143.
+* `plus:e13_deck` THE TOP DECK, open to the sky while it drives: the desert going by below the rails (dune ground and rocks
+  drifting aft); **THE CARGO WELL** - one catwalk over the open well in the crawler's gusts (SpireField `gale`; cargo nets'
+  lee; a gust into the net flings Wes back aft); **VESK** one last time (+ Shadow AMPHAROS sh144).
+* `plus:e13_keepers` THE VAULT ANTECHAMBER: **THE VAULT CODE** - three plates painted in darkness only E17's UMBRAL LENS reads
+  (`e17.key`): KEY / CROWN / EYE; the vault door's three dials (A only - walking past must not turn one); the VAULT KEEPERS
+  ODILE and MARSH (the Collector's own trainers, no Shadows - section 8).
+* `plus:e13_vault` THE VAULT: MEW in its display pod; the Umbral Works' prototype master tank, EMPTY AND SHATTERED from the
+  inside (CrawlerLook: glass teeth, shards fanned toward the break); DIRECTOR THANE. **LQ17**: the Collector releases MEW -
+  Shadow MEW Lv 74 (sh45, SEALED heart) + GENGAR / METAGROSS / SALAMENCE / TYRANITAR / KANGASKHAN; at half HP MEW's case vents
+  (UmbralPhase); the display case holds MEW from a recoil self-KO (`SpireField.TETHERED[151]`); snagged -> `lq17.snagged`,
+  knocked out -> `lq17.mew_ko` (3.7). The Collector and THANE escape out of the bow hatch on a skiff (as 3.5). **The tank**:
+  SUBJECT 150 - CONTAINMENT FAILED - LAST SEEN WEST, INTO THE GLASS STORMS (E14's lead). Rewards: MASTER BALL, FULL RESTORE x2,
+  **THE COLLECTOR'S COAT** (the chapter's outfit: a key item, + row 0x7E6A, owned = `lq17.key`; no wearable-outfit system
+  exists yet), the cargo freed; `e13.done` (E14 / E15's gate).
+* Roster rows sh141 ELECTABUZZ (NIX), sh142 KINGLER (ROOK), sh143 SLAKING (BRASK), sh144 AMPHAROS (VESK), appended after
+  sh140 (re-read before writing; one Shadow per species - kit `lua5/cand5.lua`). MEW stays sh45.
+* uxHint: the posts "light", the wheels / dials "hand", the plates and the tank "clue", the supply crates "heal"; every
+  trigger script opens with its spent-flag guard (PLUSUX r2).
+
+**Played** (real app, kit `scratch_claude/colosseum/rayquaza5`, cache 75 from STORY's `shared_cache75`; travel SPEED 6, judged
+frames / scenes SPEED 1; fixtures logged "Q5 FIXTURE"; start: round 4's `slot_q4_final`):
+* **Gate fixture** (allowed by the coordinator, logged): `e3.done`, `e4.done`, `e5.done`, `e8.done` set on this save (other lines'
+  chapters; `e2`, `e6`, `e7`, `e17` + the ledger + the UMBRAL LENS were already there); a heal (the round-4 save ended fainted).
+* **R1 -> the flats**: the road restores the saved bike spot before it reads an entry - the travel warp's end placed Wes at the
+  track (logged); the track's sign stands on the slope; its door into the flats played.
+* **The flats**: the arrival scene; THE CHASE (NIX bolts twice, cornered); NIX beaten - his ELECTABUZZ sh141 was KNOCKED OUT
+  in both plays (owed to a later holder, 3.7); the SIGNAL LAMP; the WEST post's lens turned EAST -> SOUTH and lit: the crawler
+  parked after 2,530 frames, the ramp came down; boarded up the ramp.
+* **The hold**: crate B pushed east (the first A readies STRENGTH), crate A north x4 -> the hatch up (`e13.hatch`).
+  **The engine deck**: both wheels shut their banks; BRASK beaten, SLAKING sh143 snagged (4th ULTRA BALL).
+  **The top deck**: across the catwalk in the calms (one gust felt); VESK - a whiteout on the first try (the party came up from
+  BRASK unrested: the deck's crew crate added as a real rest), then beaten; AMPHAROS sh144 snagged (1st ball).
+  **The antechamber**: ODILE and MARSH beaten; the three plates read through the UMBRAL LENS; the dials KEY / CROWN / EYE (A
+  only, after a walk past dial 2 had turned it); the vault door open.
+* **The vault**: a rest one room back first (the keepers' kit); THE COLLECTOR - a double against six: MEW snagged (6th ball;
+  in other tries the 1st, 5th and 12th), the party then whited out; back to the vault (a travel warp, logged) - the MEW-less
+  rematch `collector2` WON; the escape out of the bow; THE COLLECTOR'S COAT; the tank: SUBJECT 150; **`e13.done`, `lq17.done`**.
+  On the walk home DECKHAND ROOK's KINGLER sh142 was snagged (11th ball; the tired party whited out after - Phenac).
+  Final save `out/slot_q5_final`: MEW sh45, KINGLER, SLAKING, AMPHAROS snagged; ELECTABUZZ KO'd.
+* **Fixed from play**: the Collector's rows moved to `trainers/lq17.lua` (a quest fights only its own trainers); his escape flag
+  is LQ17's own (`lq17.collector_gone`) and the coat LQ17's to give (a quest changes only its own flags - the test's stub now
+  enforces both); ROOK faces the aisle (he faced away); the south doors moved out into the porch (z 222, as E17's halls); the
+  hull's boxes moved once each (`quad` shares two corners - the hull drew as a smeared fan; the airship's gondola had the same
+  bug, fixed); the engine's casing walls hid its machines (removed); the bulkheads / alcove piers lowered (polish audit HIGHs:
+  they hid Wes); the support team of the Collector Lv 70-71 under MEW's 74 (a double against six), GENGAR on LEFTOVERS.
+* Shots: `shots/q5_*` (play / scenes), `q5_lq10_vault_reveal_*` / `q5_lq11_vault_reveal_*` (the re-placed keeper shots),
+  `q1_look_*_r5` (+ `_low90` / `_low270`: low side shots of the seated props in e6_camp, lq09_crown, lq09_mesa and E13's flats /
+  deck). Polish audit `out/audit8_q5b.tsv`: 0 HIGH.
+* Harness notes (not game bugs): RUI arrives 8 u south of Wes, so at a north-end entry she stands in his way (the driver steps
+  aside); the road ignores a warp's entry while a bike spot is saved.
+
+### 31.15 Files, hooks, tests (round 5)
+New: `plus/spire/CrawlerRules.lua`, `CrawlerField.lua`, `CrawlerLook.lua`; `plus/data/quests/e13.lua`, `lq17.lua`; `text/en/e13.lua`,
+`e13_items.lua`, `lq17.lua`; `trainers/e13.lua`, `lq17.lua`; `rooms/e13_flats.lua`, `e13_hold.lua`, `e13_engine.lua`, `e13_deck.lua`,
+`e13_keepers.lua`, `e13_vault.lua`; `tests/colosseum_rayquaza5_test.lua` (73 checks: every scripted shot's line clear, the
+crawler's rules and doors, the room chain, the gate, the roster rows, the scripts' own-namespace rule, the code, the snag flow).
+Changed (mine): `SpireField` (the crawler + deck ticks, p.crawler*, `spire.ns`, TETHERED 151), `SpireLook` (the crawler / deck
+pass, `gale.offLabel`, the gondola's double move), `SpireLink` (the boarding doors, e13 rooms shaped), quests lq10 / lq11 / e6 (the
+re-placed shots), `seatProps` / `noSeat` in this line's 16 rooms. Shared: one anchored line in `data/manifest.lua` (`-- rayquaza5`),
+roster rows sh141-sh144 appended after sh140 (KYOGRE r10 has since added sh145 after them).
+Not built / left: NIX's ELECTABUZZ is owed (3.7); a wearable outfit system (the coat is a key item); R10 / R13 / R14 (the crawler's
+loop is its own room off R1 until those roads exist).
+
+### 19.50 RAYQUAZA round 5 (2026-12-19): chapter E13 THE COLLECTOR + LQ17 MEW built and played (the sand-crawler; MEW snagged), clear reveal shots (camera-line test), seated props (details in 31.14-31.15)
+
+### 31.16 RAYQUAZA round 6 (2026-12-19): E13's SAND-CRAWLER as a real model, its decks dressed (user: "polish and make the models better")
+
+**The crawler outside** - an ORIGINAL model made headless in Blender (`tools/colosseum_plus/assets/make_library_models_r6.py`,
+seeded, light / AO baked into vertex colours, a 64 x 64 rust texture with rivets; each piece packed by `pack_glb.py` under the
+64 KB limit) in pieces placed in the crawler's own frame (origin its centre, bow -Y) and moved together every frame by
+`plus/spire/CrawlerField.placeParts` (`crawlerPart = { ox, oy, oz, rot }` on the room's props; found afresh each frame - the
+field re-makes its prop actors when a flag changes the room's set):
+* `lib_cr_track_band` + `lib_cr_track_wheels` (x2): the tread runs round both ends, the outer skirt with seams / rivets and mud
+  flaps, sand caked on; seven paired road wheels, a toothed drive sprocket, the idler, return rollers;
+* `lib_cr_hull_bow`: the long sloped glacis in three plated slopes, seams and rivet rows, the dozer blade on push arms with sand
+  on it, headlamps in cowls, tow hooks, **the COLLECTOR's INSIGNIA** (a gold ring round a violet cut gem);
+* `lib_cr_hull_section` (x4): the sloped flank armour over the sponsons, plating seams, rivet lines, rust streaks, the remnant's
+  violet stripe, the rusted roof with sand on it;
+* `lib_cr_racks` (both flanks): CARGO RACKS with lashed crates, drums, a tarp, the HULL LADDER, a flank insignia;
+* `lib_cr_hull_stern`: the ramp bay (a dark door in a heavy frame, hinge knuckles, chain fairleads), rear lamps, ladders, a
+  stern rail, spare track links; `lib_cr_stack` (x2): the exhaust stacks with heat rings and caps;
+* `lib_cr_bridge`: the raised cab - armoured sloped sides, slit windows, the visor ledge, two SEARCHLIGHTS, a mast with
+  ANTENNAE, a radar bar and a mast lamp, the railed walkway, its insignia; `lib_cr_crane`: the roof crane's turret, lattice BOOM,
+  cable and hook, its stays.
+* Drawn in code over the model (`plus/spire/CrawlerLook.overlay`): the TREAD LINKS running over both track units while it drives
+  (the scroll), **THE STERN RAMP on its hinges** (deck plate, traction ribs, side rails, hinge knuckles, the two CHAINS from the
+  fairleads sagging to the ramp's tip - it lowers from closing the bay to resting on the sand), the stacks' SMOKE, the
+  searchlights' pools, DUST behind the tracks. The moving hull's collision is unchanged (CrawlerRules' circles).
+
+**The decks** (crawler kit theme `crawler`, `data/models/library_r6.lua`): `deck_rail`, `hatch`, `vent`, `cable`, `deck_crane`,
+`windsock`, `bridge_wall`, `catwalk` (a Warren-truss catwalk with grating and handrails), `pipe_run` (pipes, flanges, valves,
+gauges), `gauge_panel`, `piston` (a V engine with heads, manifolds and flywheel), `case` (a brass-framed display case),
+`vault_ring` (the vault door's bolted ring).
+* TOP DECK: rails along both edges and round the well, three catwalk trusses over the cargo well, the bridge house's REAR WALL
+  (door, windows, ladders, pipes, gauges, insignia), hatches, vents, cable reels, the DECK CRANE on a raised plinth, a WIND SOCK,
+  crates lashed down; plated walk lanes with bare grimy steel either side; WEAR (`spire.deck.wear`, drawn by CrawlerLook just over
+  each floor: sand drifted against the rails and the bridge, oil, worn lanes, rust bloom).
+* HOLD: the cargo piled mid-floor, a rack block by the ramp, a machinery block, a conveyor rail by the aisle, pipe runs, gauge
+  panels, a cable reel, vents. ENGINE DECK: two V ENGINES on plinths, the drive-shaft housings flanking the lane, machinery
+  plinths in the corners, pipe runs, gauges. ANTECHAMBER: display islands with cases, stanchion ropes along the runner, the
+  vault door's ring. VAULT: display islands, cases on the plinths, the bow hatch's vault ring, pipe runs, the tank's gauge panel.
+  Wear on every floor; brighter light below decks.
+* **The deck's status label** ("ON DECK / BRACE x...") is gone: `gale.hud = "icon"` - a small wind glyph (amber as the pennants
+  snap, red in the gust) only while a gust blows on the catwalk; nothing in the calm.
+
+**Density standard (22)** (`ref11` tag q6d, re-measured on the final geometry, zoom frames spawn / mid, before -> after): flat hold
+0.47 -> 0.46 / 0.48, keepers 0.52 -> 0.48 / 0.37, vault 0.57 -> 0.50 / 0.40, engine 0.52 -> 0.49 / 0.56, deck 0.22 / 0.01; landmarks
+1-2 -> 3-5 (except the engine mid frame: 1 zoomed, 2 default); walk 0.76-0.84 -> 0.61-0.78 (deck 0.76 / 0.84); near (mid) 54-115 ->
+18-35. Flat is at or under round 5 in every interior; walk / near stay over the interior pass line (0.51 / 10 u): the
+puzzle floors (the crate lane, the jet banks, the runner, the dais) keep open lanes. THE SCOURED FLATS stays an open lake bed
+(its crawler loop must stay clear): rock islands inside the loop brought mid near 198 -> 51.
+**Played on the new geometry** (kit rayquaza6 Q5E13 stages hold..keepers): the crates and the hatch, ROOK, both wheels, BRASK,
+the catwalk, VESK, ODILE, MARSH, the plates, the dials - all reachable; the vault door opened.
+**Shots** (SPEED 1, the default camera + low + wide): `shots/*_before*` (round 5), `*_after*`, `*_after_moving*` (the crawler
+driving, from round 5's road save).
+
+### 31.17 Files, hooks, tests (round 6)
+New: `tools/colosseum_plus/assets/make_library_models_r6.py`, 22 `data/models/lib_cr_*.glb` (each < 64 KB),
+`data/models/library_r6.lua`, `assets/catalog/crawler.lua`, `tests/colosseum_rayquaza6_test.lua` (101 checks). Changed (mine):
+`plus/spire/CrawlerField` (placeParts / partPos), `CrawlerLook` (overlay, ramp, wear), `SpireLook` (the overlay / wear hooks,
+`gale.hud = "icon"`), the six E13 rooms. Shared (one anchored line each): `assets/Catalog.lua` (the `crawler` theme),
+`data/manifest.lua` (library_r6 on the rayquaza5 line), `tests/colosseum_assets1_test.lua` (library_r6 in its model list).
+
+### 19.51 RAYQUAZA round 6 (2026-12-19): E13's sand-crawler rebuilt as an original model (tracks, armoured hull, bridge, stacks, crane, hinged ramp with chains), its decks dressed, the deck's status label made an icon (details in 31.16-31.17)

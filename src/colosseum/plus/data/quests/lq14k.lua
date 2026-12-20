@@ -12,8 +12,8 @@
 --   LINES: three wheels, the fuel and the oxidizer to the main feed with the injector shut; FUEL TECH RASK) -> MISSION
 --   CONTROL (LIEUTENANT ODILE HARKE, a double with two Shadows; the FLIGHT CONSOLE sealed in darkness - a LIGHT POKeMON's
 --   glow takes the range back: every darkness line on the site turns gold) -> ODA hands Wes the LAUNCH KEY.
--- Gate: the credits + LQ13 (E8 Star Watch: JIRACHI snagged). LQ13 is not built: its round sets `lq13.snagged` (or
--- `lq13.done`); this round's play set it as a logged fixture. Road content in ROAD units (x across, z along R3).
+-- Gate: the credits + LQ13 (E8 Star Watch: JIRACHI snagged). LQ13 is built (LEGENDS r14, quests/lq13.lua): it sets
+-- `lq13.snagged` / `lq13.done` by play (DEOXYS r1's play had set it as a logged fixture). Road content in ROAD units (x across, z along R3).
 local GATE = { all = { { credits = true }, { any = { { flag = "lq13.snagged" }, { flag = "lq13.done" } } } } }
 local ASKED = { flag = "lq14k.asked" }
 -- the propellant hall's network (P2 THE FEED LINES): a = FUEL valve (0 DUMP: into the crew's tank / 1 MAIN), b = OXIDIZER
@@ -118,12 +118,35 @@ return {
     gate_closed = function(p) if not p.flag("asked") then p.speaker(nil); p.say("gate_locked") end end,
     yard = function(p)
       if p.flag("seen_yard") then return end
-      p.setFlag("seen_yard"); p.speaker(nil); p.say("yard_first")
+      p.setFlag("seen_yard")
+      -- deoxys2 (cutscene): the arrival - a sweep over the yard from the gate to the SKYLARK on its pad, then the ops door
+      p.lock()
+      p.sceneBars(true)
+      p.sceneCam({ eye = { -40, 40, 260 }, at = { 0, 30, 150 } })
+      p.sceneCam({ eye = { -150, 90, 120 }, at = { 100, 90, -174 }, secs = 3.4 })
+      p.wait(3.4)
+      p.sceneTitle("title_range", 3.4)
+      p.speaker(nil); p.say("yard_first")
+      p.sceneCam({ eye = { 20, 50, 0 }, at = { -90, 24, -200 }, secs = 2.4 })
+      p.wait(2.4)
+      p.sceneEnd(0.8); p.wait(0.8)
+      p.sceneBars(false)
+      p.unlock()
     end,
     lobby = function(p)
       if p.flag("seen_lobby") then return end
-      p.setFlag("seen_lobby"); p.speaker(nil); p.say("lobby_first")
+      p.setFlag("seen_lobby")
+      -- deoxys2 (cutscene): MARRICK's crew revealed - the two crew at the sealed corridor turn, the "!" marks
+      p.lock()
+      p.sceneBars(true)
+      p.sceneCam({ eye = { 40, 46, 130 }, at = { 20, 22, -100 }, secs = 1.6 })
+      p.wait(1.6)
+      p.speaker(nil); p.say("lobby_first")
+      p.alert("lq14k_brisa"); p.wait(0.5); p.alert("lq14k_otto"); p.wait(0.9)
       p.speaker("rui"); p.say("rui_lobby")
+      p.sceneEnd(0.7); p.wait(0.7)
+      p.sceneBars(false)
+      p.unlock()
     end,
     rocket = function(p) p.speaker(nil); p.say(p.flag("takeover") and "rocket_ready" or "rocket_look") end,
     -- the staff first-aid cabinet in the lobby: the last free rest before the launch
@@ -188,6 +211,7 @@ return {
     talk_harke = function(p)
       p.speaker("harke")
       if p.flag("beat_harke") then return end
+      p.alert("lq14k_harke") -- deoxys2: the "!" before her line
       p.say("harke_intro")
       local r = p.trainer("harke")
       if r ~= "won" then return end
@@ -204,11 +228,18 @@ return {
       local L = p.light()
       if L.light < 1 then p.say("console_need_light"); return end
       if not p.yesno("console_ask", { mon = L.stepName }) then return end
+      p.lock()
+      p.sceneBars(true)
       p.say("console_glow", { mon = L.stepName })
       p.setFlag("takeover")
       p.sound(0x3CA)
-      p.wait(2.4)
+      -- deoxys2 (cutscene): THE TAKEOVER - the camera lifts off the console to the tracking screen as it comes clean
+      p.sceneCam({ eye = { 0, 70, -40 }, at = { 0, 52, -198 }, secs = 2.4 })
+      p.wait(2.6)
       p.say("console_done")
+      p.sceneEnd(0.8); p.wait(0.8)
+      p.sceneBars(false)
+      p.unlock()
     end,
     -- ODA back at her desk: the LAUNCH KEY, a rest, the countdown's word
     talk_oda_ctl = function(p)

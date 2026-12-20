@@ -63,6 +63,7 @@ function N.vars(field, speaker, codes)
   local v = { player = names.player, partner = names.partner, codes = codes }
   if speaker then
     local scope, id = speaker[1], speaker[2]
+    if speaker.xdName then v.speaker = speaker.xdName end -- xd5: XD's speaker name (XdFieldScripts.speakerName)
     if scope == 0 and id == 100 then v.speaker = names.player
     elseif scope == 0 and id == 101 then v.speaker = names.partner end
   end

@@ -16,6 +16,8 @@ return {
       } },
   },
   npcs = {
+    { id = "sq44_beman", char = 43, x = 20, y = 0, z = -250, f = 180, talk = "sq44.talk_beman", name = "sq44.beman_name", when = { flag = "e1.done" } }, -- postgame2: SQ44
+    { id = "sq46_voss", char = 29, x = 40, y = 0, z = -240, f = 180, talk = "sq46.talk_voss", name = "sq46.voss_name", when = { flag = "sq46.asked" } }, -- postgame2: SQ46
   },
   triggers = {
     { id = "e2_c2_locked", x = 60, y = 0, z = -277, w = 10, d = 8, script = "e2.locked", when = { all = { { flag = "e1.done" }, { flag = "e2.c1", is = false } } } },

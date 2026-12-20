@@ -1,0 +1,30 @@
+-- COLOSSEUM+ LEGENDS round 14: original lines of side quest SQ67 "Skyfall Hunter" (ns "sq67"; chapter E8). All writing is ours.
+return {
+  kind = "text", lang = "en", ns = "sq67",
+  lines = {
+    title = "Skyfall Hunter",
+    where = "STARFALL BASIN - METEOR HUNTER DUSTIN's camp by the dry wash",
+    offer_hint = "A meteor hunter camps in STARFALL BASIN by the dry wash.",
+    done_hint = "DUSTIN's collection has three new chips from the old fall.",
+    dustin_name = "METEOR HUNTER DUSTIN",
+    step_ask = "Talk to METEOR HUNTER DUSTIN at his camp in STARFALL BASIN",
+    step_m1 = "Chip the METEORITE in the basin's north-west scrub",
+    step_m2 = "Chip the METEORITE on the dry wash's east bank",
+    step_m3 = "Chip the METEORITE on THE SCAR's east floor, below the shoulder",
+    step_back = "Bring the three chips to DUSTIN",
+    dustin_ask = {
+      "Name's DUSTIN. I hunt what falls out of the sky. This basin's the best ground in Orre - the old fall scattered pieces all over it.",
+      "Three good stones I can't reach with my bad knee: one in the north-west scrub, one up the dry wash's east bank, one on the floor of THE SCAR itself.",
+      "Bring me a chip of each and I'll make it worth the walk.",
+    },
+    dustin_wait = "Three chips: the north-west scrub, the wash's east bank, THE SCAR's east floor. Mind the signals people.",
+    dustin_thanks = "Look at that crust! Real fall stones, all three. Here - a MOON STONE and a STAR PIECE from my own case. Fair trade.",
+    dustin_after = "Every star that falls is a story. The best ones are still up there.",
+    m_look = "A dark, pitted METEORITE half-sunk in the ground. Pale blue veins glint in its crust.",
+    m_ask = "Chip off a piece for DUSTIN?",
+    got_m1 = "A neat chip comes away from the meteorite. (1 of 3)",
+    got_m2 = "A chip of blue-veined crust comes away. (2 of 3)",
+    got_m3 = "The scar's stone gives up a chip, still faintly warm. (3 of 3)",
+    m_done = "You already took a chip from this one.",
+  },
+}

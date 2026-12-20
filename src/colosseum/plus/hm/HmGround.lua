@@ -337,8 +337,9 @@ function G.buildBuffer(def, kit, rects)
   end
   strata(W, look, x0 - P, z0, x0, z1, h)
   strata(W, look, x1, z0, x1 + P, z1, h)
-  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def)) do strata(W, look, w[1], w[2], w[3], w[4], w[5] or h) end -- polish8: drawn through the camera cut (polish/PolishEdge.drawWalls)
-  for _, l in ipairs(def.levels or {}) do strata(W, look, l[1], l[2], l[3], l[4], l[5] or 30) end -- round 9
+  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def, true)) do strata(W, look, w[1], w[2], w[3], w[4], w[5] or h) end -- polish8: drawn through the camera cut (polish/PolishEdge.drawWalls)
+  pcall(function() require("src.colosseum.plus.polish.PolishSculpt").toBuffer(def, W, look) end) -- polish12: the shape builder's rock as one sculpted surface (polish/PolishSculpt)
+  if not def.noLevelDraw then for _, l in ipairs(def.levels or {}) do strata(W, look, l[1], l[2], l[3], l[4], l[5] or 30) end end -- round 9; kyogre9: an ocean room's smooth tier tops draw instead (ocean/OceanShape smoothTops)
   for _, r in ipairs(def.ramps or {}) do -- round 9: ramps as flights of stairs
     local axis = r.axis or "z"
     local len = axis == "x" and (r[3] - r[1]) or (r[4] - r[2])
@@ -539,6 +540,7 @@ function G.tick(session, f, dt)
   pcall(function() require("src.colosseum.plus.legends.LegendField").tick(session, f, dt) end) -- legends: the legendary shown in its room
   pcall(function() require("src.colosseum.plus.umbral.UmbralLook").tick(session, f, dt) end) -- umbral1: the Umbral Works' tanks, tubes, pods, trenches, films, vents (plus/umbral)
   pcall(function() require("src.colosseum.plus.space.SpaceLook").tick(session, f, dt) end) -- deoxys1: LQ14's space look - stars / Earth / windows / the rocket / breaches / O2 / zero-g bays (plus/space)
+  pcall(function() require("src.colosseum.plus.ocean.OceanField").tick(session, f, dt) end) -- kyogre1: LQ05's deep - currents, undertows, the dark, sonar, the siphon (plus/ocean)
   pcall(function() require("src.colosseum.plus.dischunt.DiscSets").tick(session, f, dt) end) -- dischunt1: the disc's animated sets placed by reference (UFO, capsule lifts, doors)
   if st then pcall(require("src.colosseum.plus.polish.PolishEdge").settle, f) end -- polish8: + props buried under the relief lifted onto it (sweep class b)
 end
@@ -547,6 +549,7 @@ end
 function G.dressParts(f, def)
   local parts, tris, why = require("src.colosseum.plus.hm.HmDress").build(f, def)
   if parts and def.terrain then parts = require("src.colosseum.plus.town.TownTerrain").extend(f, def, parts) end -- plus13: rock faces, sunk lava, metal bridges (town/TownTerrain)
+  if parts then local okS, pS = pcall(require("src.colosseum.plus.polish.PolishSculpt").extend, f, def, parts); if okS and pS then parts = pS end end -- polish12: the shape builder's rock as one sculpted surface (polish/PolishSculpt)
   if parts and def.polish then parts = require("src.colosseum.plus.polish.PolishTerrain").extend(f, def, parts) end -- polish1: rock skins over flat canyon / cave walls (polish/PolishTerrain)
   if parts and def._relief then parts = require("src.colosseum.plus.polish.PolishRelief").extend(f, def, parts) end -- polish2: terrain relief (height, plazas, foam, shade)
   if parts and def.polish and def.polish.hall then local okH, pH = pcall(require("src.colosseum.plus.polish.PolishHall").extend, f, def, parts); if okH and pH then parts = pH end end -- polish3: the gym halls' architecture (polish/PolishHall)
@@ -594,6 +597,7 @@ function G.draw3d(self, L)
     self.canvas = love.graphics.newCanvas(vw, vh, { dpiscale = 1 })
   end
   local g = love.graphics
+  local dg0 = require("src.colosseum.render.DrawGuard").depth() -- kyogre2: the stack depth before this draw (the DIVE crash: render/DrawGuard)
   g.push("all")
   g.setCanvas({ self.canvas, depth = true })
   local Gfx = require("src.colosseum.render.gfx.Gfx")
@@ -621,8 +625,11 @@ function G.draw3d(self, L)
   local opts = { flipY = -1, texMatrix = true }
   if st and st.townFx then pcall(require("src.colosseum.plus.town.TownFx").drawBack, st, self, view, vw, vh) end -- plus12: the volcano behind
   do local SL = package.loaded["src.colosseum.plus.space.SpaceLook"]; if SL and SL.state then pcall(SL.drawBack, st, self, view, vw, vh) end end -- deoxys1: the stars, Earth, the sun
-  if self.room then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light and light.lights }) end
-  if self.props then pcall(self.props.draw, self.props, vp, view, opts) end -- round 8: the game's door models (hm/HmDoor)
+  -- KYOGRE r10: a stale frame (a new + room loaded before G.tick dressed it) never draws the BASE disc room or its props
+  local baseOnly = self.room and not self.room.hmGround and self.rec and self.rec.plusRoom and type(self.rec.plusRoom.ground) == "table"
+  if baseOnly then G.stats.baseHidden = (G.stats.baseHidden or 0) + 1 end
+  if self.room and not baseOnly then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light and light.lights }) end
+  if self.props and not baseOnly then pcall(self.props.draw, self.props, vp, view, opts) end -- round 8: the game's door models (hm/HmDoor)
   for _, n in ipairs(self.npcs) do
     if not n.hidden and not Gfx.lodSkip(n) then n:draw(vp, view, opts) end
   end
@@ -632,15 +639,19 @@ function G.draw3d(self, L)
     local cut = self.scripts and self.scripts.cut
     if pa and not pa.hidden and cut and cut.partnerShown and cut:partnerShown() then pa:draw(vp, view, opts) end
   end
+  do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW then pcall(FW.draw3d, self, vp, view, opts) end end -- follow1: the walking POKeMON (follow/Follow)
   -- the field-move effects (rock chips, light pulse) in 3D space, then post
   pcall(function() require("src.colosseum.plus.hm.HmAnim").draw3d(self, vp, view, vw, vh) end)
   if st and st.townFx then pcall(require("src.colosseum.plus.town.TownFx").draw3d, st, self, vp, view, vw, vh) end -- plus12: lava, falls, glow, embers
   if st and st.legendLook then pcall(require("src.colosseum.plus.legends.LegendLook").draw3d, st, self, vp, view, vw, vh) end -- legends r2: the cold look
   do local UL = package.loaded["src.colosseum.plus.umbral.UmbralLook"]; if UL and UL.state then pcall(UL.draw3d, st, self, vp, view, vw, vh) end end -- umbral1
   do local SL = package.loaded["src.colosseum.plus.space.SpaceLook"]; if SL and SL.state then pcall(SL.draw3d, st, self, vp, view, vw, vh) end end -- deoxys1
+  do local OL = package.loaded["src.colosseum.plus.ocean.OceanField"]; if OL and OL.state then pcall(require("src.colosseum.plus.ocean.OceanLook").draw3d, st, self, vp, view, vw, vh) end end -- kyogre1: streaks, glows, sonar, wheels, falls
+  pcall(require("src.colosseum.plus.ocean.DiveMarks").draw3d, self, vp, view) -- kyogre2: every DIVE spot drawn ON the water, every SURFACE spot lit (the user's "dive circle under water")
   if st and st.polishSea then pcall(require("src.colosseum.plus.polish.PolishSea").draw, st.polishSea, vp) end -- polish3: the harbours' sea (before the foam)
   if st and st.def and st.def._relief then pcall(require("src.colosseum.plus.polish.PolishRelief").draw3d, self, vp, view, st.light) end -- polish2: shore foam after the water
   do local FI = package.loaded["src.colosseum.plus.fishing.Fishing"]; if FI then pcall(FI.draw3d, self, vp, view, st and st.light) end end -- plus16: the fishing rod / line / bobber / ripples + the bite's mark (plus/fishing)
+  do local QM = package.loaded["src.colosseum.plus.ux.QuestMarkers"]; if QM then pcall(QM.draw3d, self, vp, view) end end -- plusux1: side-quest markers over + people (plus/ux/QuestMarkers)
   Gfx.finish(self, vp, view)
   -- FLASH: the darkness of a dark room (after the post chain, before the HUD / boxes)
   g.setCanvas(self.canvas)
@@ -651,11 +662,38 @@ function G.draw3d(self, L)
   if st and st.legendLook then pcall(require("src.colosseum.plus.legends.LegendLook").drawScreen, st, self, vw, vh) end -- legends r2: the cold grade
   do local UL = package.loaded["src.colosseum.plus.umbral.UmbralLook"]; if UL and UL.state then pcall(UL.drawScreen, st, self, vw, vh) end end -- umbral1
   do local SL = package.loaded["src.colosseum.plus.space.SpaceLook"]; if SL and SL.state then pcall(SL.drawScreen, st, self, vw, vh) end end -- deoxys1
+  do local OL = package.loaded["src.colosseum.plus.ocean.OceanField"]; if OL and OL.state then pcall(require("src.colosseum.plus.ocean.OceanLook").drawScreen, st, self, vw, vh) end end -- kyogre1: the deep's dark, the siphon gauge
   g.setCanvas()
   g.pop()
+  require("src.colosseum.render.DrawGuard").unwind(dg0) -- kyogre2: a pass that errored between its push and pop left the canvas bound ("Cannot render a Canvas to itself")
   g.setColor(1, 1, 1)
   self.canvas:setFilter("linear", "linear")
   g.draw(self.canvas, L.view.x, L.view.y, 0, L.view.w / vw, L.view.h / vh)
+end
+
+-- KYOGRE r10 (coordinator: "a disc-house interior appeared in k3_k9low_isles_yard_3"): a + room loads its BASE disc room first
+-- (M1_houseA_1F etc.) and G.tick dresses it on the next update - a draw in between showed the base room's mesh for a
+-- frame (a load without a fade: the harness's loadRoom, a FLY / fast-travel / same-room warp). The base room of a + room is
+-- never drawn: until G.enter has run for this record the field draws its clear colour and its people only.
+do
+  local okF, Field = pcall(require, "src.colosseum.field.Field")
+  if okF and type(Field) == "table" and Field.draw3d and not Field._k10base then
+    Field._k10base = true
+    local draw0 = Field.draw3d
+    Field.draw3d = function(self, L)
+      local pr = self.rec and self.rec.plusRoom
+      if pr and type(pr.ground) == "table" and not (self.room and self.room.hmGround) then
+        G.stats.baseHidden = (G.stats.baseHidden or 0) + 1
+        local room, props = self.room, self.props
+        self.room, self.props = nil, nil
+        local ok, r = pcall(draw0, self, L)
+        self.room, self.props = room, props
+        if not ok then error(r, 0) end
+        return r
+      end
+      return draw0(self, L)
+    end
+  end
 end
 
 return G

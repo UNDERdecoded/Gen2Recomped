@@ -35,7 +35,13 @@ local WARM, COOL = { 1.0, 0.72, 0.4 }, { 0.6, 0.85, 1.0 }
 -- landmark over her bench and kiln), the stores clustered at the bank feet and on the loft
 M.ROOMS["plus:desert_dugout"] = {
   own = true,
-  walls = { { -130, -110, -104, 40, 64 }, { 104, -110, 130, 50, 64 } },
+  -- (round 11b, user: "more rooms like the pyrite caves": the dug banks are an ORGANIC outline now - polish/PolishShape)
+  cave = { seed = 7, cell = 8, rough = 0.3, jag = { amp = 10, scale = 30 }, pillars = { { -60, 30, 10 }, { -36, 74, 9 } },
+    nooks = { { -96, -50, 16 }, { 100, -90, 14 } },
+    outline = { { -22, 124 }, { -62, 122 }, { -78, 104 }, { -86, 76 }, { -100, 56 }, { -108, 30 }, { -104, 0 }, { -112, -30 }, { -110, -60 },
+      { -114, -96 }, { -100, -112 }, { -60, -112 }, { -30, -104 }, { 0, -112 }, { 36, -106 }, { 70, -112 }, { 98, -104 }, { 112, -80 },
+      { 106, -50 }, { 112, -10 }, { 108, 30 }, { 110, 52 }, { 88, 60 }, { 80, 90 }, { 64, 112 }, { 22, 124 } },
+    keep = { { -20, 100, 20, 120 } } },
   -- (8 u: at 12 the loft hid Wes in the strip between it and the kiln); her bench on a dug WORK DAIS (8 u) in the NW
   levels = { { 58, -36, 104, 50, 8 }, { -104, -110, -64, -62, 8 } },
   ramps = { { 38, -16, 58, 16, 0, 8, axis = "x" } },
@@ -51,6 +57,8 @@ M.ROOMS["plus:desert_dugout"] = {
     P("s11_dg_l1", "pyrite.crate_pair", 80, 36, 0), P("s11_dg_l2", "outskirt.drums_green_pair", 96, 8, 90), P("s11_dg_l3", "lights.barrel_lantern", 66, 26),
     P("s11_dg_w1", "desert.stone_b", -98, 52, 20, { scale = 0.7 }), P("s11_dg_w2", "original3.dry_grass", -96, -10, 0, { solid = false }),
     -- the dugout's SHORING: a timbered stone pillar holding the roof up in the middle of the floor, stores at its foot
+    -- (the rock pillars the shape leaves standing, drawn as tall rock: the camera cut keeps a thin block low)
+    P("s11_dg_pl1", "desert.rock_pair_tall", -60, 30, 20), P("s11_dg_pl2", "desert.rock_pair_tall", -36, 74, 110, { scale = 0.9 }),
     P("s11_dg_col", "original3.ruin_column", -4, -6, 0, { scale = 1.1 }), P("s11_dg_c1", "pyrite.crates_low", 16, -4, 0), P("s11_dg_c2", "pyrite.barrel", -20, 8),
   },
   look = { pools = { { 70, 20, 30, c = WARM, a = 0.26 }, { -6, -96, 36, c = WARM, a = 0.2 } } },
@@ -76,6 +84,9 @@ M.ROOMS["plus:desert_ruin"] = {
     P("s11_sr_fd1", "desert.stone_a", -46, 10, 30, { scale = 0.7 }), P("s11_sr_fd2", "desert.stone_c", 46, 30, 200, { scale = 0.7 }),
     P("s11_sr_fd3", "desert.stone_b", -46, 100, 0, { scale = 0.6 }), P("s11_sr_fd4", "desert.stone_a", 46, 110, 90, { scale = 0.6 }),
     P("s11_sr_d3", "original3.dry_grass", -50, -144, 0, { solid = false }), P("s11_sr_d4", "original3.dry_grass", 48, -142, 70, { solid = false }),
+    -- polish12 (near pass line, cave <= 33): fallen drums ON the processional way's middle, the entrance hall's broken plinths
+    P("s12_sr_c1", "desert.stone_a", -18, 14, 40, { scale = 0.6 }), P("s12_sr_c2", "desert.stone_c", 20, -2, 120, { scale = 0.6 }),
+    P("s12_sr_e1", "desert.boulder_d", -15, 236, 0, { scale = 0.6 }), P("s12_sr_e2", "desert.boulder_d", 15, 240, 140, { scale = 0.55 }), -- (boulders: a flat stone sank into the hall's sand relief)
   },
   look = { pools = { { 0, -190, 50, c = { 1.0, 0.62, 0.3 }, a = 0.2 } } },
 }
@@ -85,9 +96,12 @@ M.ROOMS["plus:desert_ruin"] = {
 M.ROOMS["plus:ice_cave1"] = {
   own = true,
   levels = { { -140, 100, -100, 190, 16 }, { 100, 100, 140, 190, 16 } }, -- (run on from the ice's side walls: no strip north of them)
+  -- polish12: two frozen rock OUTCROPS in the porch, inside the phone-portrait frame (round 11's ledges at x +-100..140
+  -- stood off-screen zoomed out); drawn as sculpted rock (polish/PolishSculpt: rock12), their north faces low
+  walls = { { -100, 118, -62, 148, 24, rock12 = true }, { 62, 126, 100, 156, 22, rock12 = true } },
   move = { p10_ic1 = { x = -116, z = 132 }, p10_ic2 = { x = 114, z = 130 } },
-  add = { P("s11_ic_gen", "cipher_lab.generator", 116, 166, 270), P("s11_ic_cr", "outskirt.crate_weathered_a", -118, 170, 10), P("s11_ic_rk", "desert.rock_pair_low", -84, 116, 0, { scale = 0.8 }),
-    P("s11_ic_rk2", "desert.rock_pair_low", 84, 118, 180, { scale = 0.8 }) },
+  add = { P("s11_ic_gen", "cipher_lab.generator", 116, 166, 270), P("s11_ic_cr", "outskirt.crate_weathered_a", -118, 170, 10),
+    P("s12_ic_rk", "desert.rock_pair_low", -56, 152, 20, { scale = 0.6 }), P("s12_ic_rk2", "desert.rock_pair_low", 56, 112, 160, { scale = 0.55 }) },
   look = { crystals = { { -120, 150, 10, y = 16 }, { 124, 140, 9, n = 3, y = 16 } }, pools = { { 112, 140, 26, c = WARM, a = 0.2 } } },
 }
 
@@ -96,9 +110,24 @@ M.ROOMS["plus:ice_cave1"] = {
 -- north faces drawn as shelves by the camera cut)
 M.ROOMS["plus:ice_cave2"] = {
   own = true,
-  walls = { { -160, -60, -118, 40, 40 }, { 118, -60, 160, 40, 40 } },
-  levels = { { -160, 130, -104, 190, 8 }, { 104, 130, 160, 190, 8 } }, -- (8 u: the walkways run on north of them)
-  add = { P("s11_id_cr1", "outskirt.crate_weathered_a", -130, 160, 20), P("s11_id_cr2", "lights.barrel_lantern", 128, 150), P("s11_id_dr", "outskirt.drums_green_pair", 132, 172, 90),
+  -- (round 11b: the long box hall as a WINDING rock hall - polish/PolishShape: the walkways either side of the slick
+  -- floor narrow and widen, the camp in an east bay, a low shelf in the west; the ice, the seal and the porch kept open)
+  cave = { seed = 11, cell = 8, rough = 0.3, jag = { amp = 22, scale = 36 },
+    pillars = { { -96, 150, 12 }, { 96, 140, 12 }, { -100, -120, 13 }, { 90, -60, 10 }, { -96, 20, 10 },
+      { -130, -90, 10 }, { 138, 100, 10 }, { 60, 150, 9 }, { -60, 140, 9 } },
+    nooks = { { -150, -10, 18 }, { 150, 10, 18 }, { -140, -200, 14 } },
+    outline = { { -30, 190 }, { -140, 190 }, { -152, 150 }, { -136, 104 }, { -150, 64 }, { -124, 24 }, { -112, -20 }, { -132, -60 }, { -152, -104 },
+      { -150, -150 }, { -120, -172 }, { -120, -240 }, { 120, -240 }, { 120, -172 }, { 152, -160 }, { 156, -104 }, { 150, -60 }, { 130, -30 },
+      { 118, 4 }, { 140, 40 }, { 152, 80 }, { 140, 120 }, { 152, 160 }, { 140, 190 } },
+    keep = { { -64, -64, 64, 84 }, { -20, 150, 20, 190 }, { -120, -240, 120, -170 } },
+    levels = { { rect = { -152, 126, -112, 186 }, h = 8 } } },
+  -- polish12: the porch's outcrops pulled into the phone-portrait frame (sculpted rock, joined to the +-60 pillars)
+  walls = { { -60, 112, -30, 140, 24, rock12 = true }, { 30, 118, 60, 146, 22, rock12 = true } },
+  move = { p10_id3 = { x = -126, z = 112 }, p10_id2 = { x = 110, z = -192 } },
+  add = { P("s11_id_pl1", "desert.rock_pair_tall", -96, 150, 0), P("s11_id_pl2", "desert.rock_pair_tall", 96, 140, 90), P("s11_id_pl3", "desert.rock_pair_tall", -100, -120, 30),
+    P("s11_id_pl4", "desert.rock_pair_tall", 90, -60, 0, { scale = 0.8 }), P("s11_id_pl5", "desert.rock_pair_tall", -96, 20, 60, { scale = 0.8 }), P("s11_id_pl6", "desert.rock_pair_tall", -130, -90, 0, { scale = 0.8 }),
+    P("s11_id_pl7", "desert.rock_pair_tall", 138, 100, 0, { scale = 0.8 }), P("s11_id_pl8", "desert.rock_pair_tall", 60, 150, 0, { scale = 0.7 }), P("s11_id_pl9", "desert.rock_pair_tall", -60, 140, 0, { scale = 0.7 }),
+    P("s11_id_cr1", "outskirt.crate_weathered_a", -130, 160, 20), P("s11_id_cr2", "lights.barrel_lantern", 128, 150), P("s11_id_dr", "outskirt.drums_green_pair", 132, 172, 90),
     P("s11_id_rk1", "desert.rock_pair_low", -110, 50, 0, { scale = 0.8 }), P("s11_id_rk2", "desert.rock_pair_low", 112, -70, 180, { scale = 0.8 }) },
   look = { pools = { { 128, 150, 26, c = WARM, a = 0.22 } } },
 }
@@ -110,15 +139,17 @@ M.ROOMS["plus:annex_dock"] = {
   own = true,
   -- + raised PLANTER BEDS (10 u) lining the carpet walk between the lamp piers (a crossing gap at z 20..40)
   levels = { { -260, -230, -128, -10, 12 }, { 128, -230, 260, -10, 12 }, { -48, -40, -32, 20, 10 }, { 32, -40, 48, 20, 10 }, { -48, 40, -32, 104, 10 }, { 32, 40, 48, 104, 10 } },
-  ramps = { { -128, -130, -108, -80, 12, 0, axis = "x" }, { 108, -130, 128, -80, 0, 12, axis = "x" } },
+  ramps = { { -128, -200, -108, -160, 12, 0, axis = "x" }, { 108, -200, 128, -160, 0, 12, axis = "x" } }, -- (north of the statue fountains: at z -130..-80 the stairs ran into them)
   add = {
     P("s11_ad_k1", "bk_realgam.shell_hut", -214, -176, 0), P("s11_ad_k2", "bk_realgam.shell_hut", 214, -110, 0),
     P("s11_ad_pw1", "realgam.planter_wall", -84, 20, 90), P("s11_ad_pw2", "realgam.planter_wall", 84, 20, 90),
     P("s11_ad_b1", "mt_battle.hedge_row_a", -40, -10, 0, { scale = 0.35 }), P("s11_ad_b2", "mt_battle.hedge_row_a", 40, -10, 0, { scale = 0.35 }),
     P("s11_ad_b3", "mt_battle.hedge_row_a", -40, 72, 0, { scale = 0.35 }), P("s11_ad_b4", "mt_battle.hedge_row_a", 40, 72, 0, { scale = 0.35 }),
-    P("s11_ad_pb1", "realgam.planter_box", -90, 120, 0), P("s11_ad_pb2", "realgam.planter_box", 90, 120, 0),
+    P("s11_ad_pb1", "realgam2.capsule_pedestal", -110, 96, 0), P("s11_ad_pb2", "realgam2.capsule_pedestal", 110, 96, 0), -- (clear of the dock sign's front)
     -- urn lamps pairing the walk: at the dome's door and between the beds
-    P("s11_ad_u1", "realgam2.urn_lamp", -24, -112, 0), P("s11_ad_u2", "realgam2.urn_lamp", 24, -112, 0),
+    P("s11_ad_u1", "realgam2.urn_lamp", -14, -120, 0), P("s11_ad_u2", "realgam2.urn_lamp", 14, -120, 0), -- (polish12: at the dome's door, near <= 18)
+    -- polish12: the plaza's landmark in the walk's middle - the Annex's capsule monument on its pedestal
+    P("s12_ad_mon", "realgam2.capsule_pedestal", 0, 0, 0, { scale = 1.3 }), P("s12_ad_cap", "realgam2.tower_capsule", 0, 0, 0, { y = 32, solid = false }),
     P("s11_ad_u3", "realgam2.urn_lamp", -18, -60, 0), P("s11_ad_u4", "realgam2.urn_lamp", 18, -60, 0),
     P("s11_ad_u5", "realgam2.urn_lamp", -18, 60, 0), P("s11_ad_u6", "realgam2.urn_lamp", 18, 60, 0),
     P("s11_ad_c1", "cipher_lab.metal_crate", -150, -30, 0), P("s11_ad_c2", "cipher_lab.steel_cylinder", 150, -30, 0),
@@ -133,8 +164,8 @@ M.ROOMS["plus:annex_slides"] = {
   move = { pod_2 = { x = -134, z = -196 }, pod_1 = { x = 132, z = -186 } },
   add = { P("s11_as_c1", "cipher_lab.metal_crates", -140, 200, 0), P("s11_as_c2", "cipher_lab.machine_pipes", 140, 170, 270),
     P("s11_as_c3", "cipher_lab.steel_cylinders", -116, -176, 0), P("s11_as_c4", "cipher_lab.duct_block", 116, -206, 90),
-    P("s11_as_u1", "realgam2.urn_lamp", -20, 176, 0), P("s11_as_u2", "realgam2.urn_lamp", 20, 176, 0),
-    P("s11_as_p1", "realgam.planter_box", -58, 150, 0), P("s11_as_p2", "realgam.planter_box", 58, 150, 0), P("s11_as_p3", "realgam.planter_box", -58, -186, 0), P("s11_as_p4", "realgam.planter_box", 58, -186, 0) },
+    P("s11_as_u1", "realgam2.urn_lamp", -14, 196, 0), P("s11_as_u2", "realgam2.urn_lamp", 14, 196, 0), -- (polish12: at the way in, near <= 10)
+    P("s11_as_p1", "realgam2.capsule_pedestal", -58, 150, 0), P("s11_as_p2", "realgam2.capsule_pedestal", 58, 150, 0), P("s11_as_p3", "realgam2.capsule_pedestal", -58, -186, 0), P("s11_as_p4", "realgam2.capsule_pedestal", 58, -186, 0) },
 }
 
 -- ---- THE ANNEX LAB (interior; the rig, the tube lift and the partitions untouched) ------------------------------------
@@ -143,13 +174,19 @@ M.ROOMS["plus:annex_slides"] = {
 M.ROOMS["plus:annex_lab"] = {
   own = true,
   levels = { { 96, 0, 150, 180, 8 }, { -26, 28, 26, 72, 8 }, { -150, -54, -128, 50, 14 } },
+  -- polish12 (near <= 10 / walk <= 0.51 / 2 landmarks): the tube landing's control bank west of the step-off, two
+  -- instrument banks either side of the floor's middle, the lab's GENERATOR CORE in the centre (the reach's middle)
+  walls = { { -134, 76, -114, 110, 20 }, { -62, -46, -44, -6, 16 }, { 44, -46, 62, -6, 16 }, { -92, 0, -74, 40, 16 }, { 74, 44, 92, 84, 16 },
+    { -30, -72, -10, -58, 12 }, { 10, -72, 30, -58, 12 }, { -150, 120, -136, 162, 20 } }, -- (+ instrument racks either side, two consoles before the rig (Ormand's way between them), a cabinet by the landing: the walk / landmark lines)
   move = { p10_al4 = { z = 100 } }, -- (the floor clamp off the new plinth)
   add = { P("s11_al_core", "realgam2.capsule_pedestal", 0, 50, 0), P("s11_al_cap", "realgam2.tower_capsule", 0, 50, 0, { y = 25, solid = false }),
     P("s11_al_p1", "cipher_lab.pipe_post_a", -20, 32, 0), P("s11_al_p2", "cipher_lab.pipe_post_b", 20, 68, 0),
     P("s11_al_c1", "cipher_lab.metal_crates", 112, 160, 0), P("s11_al_c2", "cipher_lab.duct_block", 120, -20, 90),
     P("s11_al_k4", "cipher_lab.pipe_post_a", -24, -12, 0), P("s11_al_k5", "cipher_lab.pipe_post_b", 24, -12, 0),
     P("s11_al_k6", "cipher_lab.steel_cylinder", -136, 96, 0), P("s11_al_k7", "cipher_lab.metal_crate", -64, 112, 0),
-    P("s11_al_k1", "cipher_lab.duct_block", -64, -24, 90), P("s11_al_k2", "cipher_lab.metal_crates", 64, -34, 0), P("s11_al_k3", "cipher_lab.steel_cylinder", -40, 120) },
+    P("s11_al_k3", "cipher_lab.steel_cylinder", -40, 120),
+    P("s12_al_core", "cipher_lab.generator", 0, -10, 0), P("s12_al_b1", "cipher_lab.machine_pipes", -53, -26, 90, { solid = false }), P("s12_al_b2", "cipher_lab.machine_pipes", 53, -26, 270, { solid = false }),
+    P("s12_al_t1", "cipher_lab.pipe_post_a", -124, 70, 0), P("s12_al_t2", "cipher_lab.duct_block", -124, 116, 0) },
   look = { pools = { { 0, 50, 30, c = COOL, a = 0.24 } } },
 }
 
@@ -157,14 +194,17 @@ M.ROOMS["plus:annex_lab"] = {
 -- a furniture group either side of the walk from the door to the counter; round 10's wall pieces pushed to the walls
 -- (they left 12 u lanes behind them)
 M.ROOMS["plus:rimehold_rest"] = { move = { p10_rr3 = { x = 64 } }, add = { P("s11_rr1", "interiors.low_table_rug", 24, 12, 0), P("s11_rr2", "furnish.potted_plant", 46, 26) } }
-M.ROOMS["plus:rimehold_mart"] = { move = { p10_rm1 = { x = 64 }, p10_rm2 = { x = -64 } }, add = { P("s11_rm1", "furnish.mart_stand_wood", 24, 10, 0), P("s11_rm2", "interiors.crate_stack_small", -22, 14), P("s11_rm3", "furnish.potted_plant", -22, 38), P("s11_rm4", "furnish.potted_plant", 22, 38) } }
-M.ROOMS["plus:rimehold_lodge"] = { add = { P("s11_rl1", "interiors.armchair", 34, 14, 270), P("s11_rl2", "interiors.side_table", 46, 0), P("s11_rl3", "furnish.potted_plant", -22, 38), P("s11_rl4", "interiors.crate_pair_dark", 22, 36) } }
+-- (polish12: the way in framed by a pair of pieces at the door - near <= 10 at the spawn)
+M.ROOMS["plus:rimehold_mart"] = { move = { p10_rm1 = { x = 64 }, p10_rm2 = { x = -64 } }, add = { P("s11_rm1", "furnish.mart_stand_wood", 24, 10, 0), P("s11_rm2", "interiors.crate_stack_small", -22, 14), P("s11_rm3", "furnish.potted_plant", -14, 36),
+  P("s12_rm1", "furnish.bonsai", 14, 34) } }
+M.ROOMS["plus:rimehold_lodge"] = { add = { P("s11_rl1", "interiors.armchair", 34, 14, 270), P("s11_rl2", "interiors.side_table", 46, 0), P("s11_rl3", "furnish.potted_plant", -12, 38), P("s11_rl4", "interiors.crate_pair_dark", 20, 36),
+  P("s12_rl1", "interiors.side_table", -12, 12) } }
 
 -- ---- the IRONHOLLOW RAIL DEPOT and its underworks (LEGENDS' generated rooms: props only) -----------------------------
 M.ROOMS["plus:lq03_depot"] = {
   add = { P("s11_dp_hut", "bk_pyrite.shell_hut", 168, 196, 0), P("s11_dp_l1", "pyrite.crates_low", 132, 184, 0), P("s11_dp_l2", "lights.barrel_lantern", 140, 212),
     P("s11_dp_w1", "pyrite.barrel_group", -132, 196, 0), P("s11_dp_w2", "legends.trail_box", -110, 214, 0),
-    P("s11_dp_s1", "pyrite.crate_pair", -34, 214, 0), P("s11_dp_s2", "outskirt.drums_green_pair", 30, 226, 0),
+    P("s11_dp_s1", "pyrite.crate_pair", -30, 170, 0), P("s11_dp_s2", "outskirt.drums_green_pair", 62, 226, 0),
     P("s11_dp_m1", "pyrite.crate_pair", -40, 80, 0), P("s11_dp_m2", "pyrite.crates_low", 40, 76, 0) },
 }
 M.ROOMS["plus:lq03_b4"] = {
@@ -179,6 +219,17 @@ function M.apply(rec)
   if not p or rec._struct11 then return false end
   rec._struct11 = true
   local g = rec.ground
+  if p.own and type(g) == "table" and (p.cave or p.plan) then -- polish11: an organic plan from polish/PolishShape (the room shape standard)
+    local S = require("src.colosseum.plus.polish.PolishShape")
+    local spec = {}
+    for k, v in pairs(p.cave or p.plan) do spec[k] = v end
+    spec.x0, spec.z0, spec.x1, spec.z1 = spec.x0 or g.x0, spec.z0 or g.z0, spec.x1 or g.x1, spec.z1 or g.z1
+    spec.wallH = spec.wallH or g.wallH
+    local out = p.cave and S.cave(spec) or S.plan(spec)
+    for _, key in ipairs({ "walls", "levels", "ramps" }) do for _, w in ipairs(out[key] or {}) do w.s11 = true end end
+    S.apply(g, out)
+    rec._shape11 = out
+  end
   if p.own and type(g) == "table" then
     for _, key in ipairs({ "walls", "levels", "ramps" }) do
       if p[key] then

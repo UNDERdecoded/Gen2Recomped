@@ -1266,6 +1266,7 @@ local function markerFor(version)
   if GameVersion.isColosseum and GameVersion.isColosseum(version) then
     return require("src.colosseum.ColosseumLauncher").markerLine(version)
   end
+  if GameVersion.isXd and GameVersion.isXd(version) then return require("src.xd.XdLauncher").markerLine(version) end -- xd1: Pokemon XD's cache marker
   -- platinum-field-fx-v1: gen4_pt_field_fx (Gen4PtFieldFx), the Cut / Rock
   -- Smash obstacle animations and the HM cut-in's art
   -- platinum-effect-pal-v1: move-effect palettes loaded sequentially (Gen4Graphics.palette
@@ -2266,6 +2267,7 @@ local function requiredFiles(version)
   -- a Zelda cache is judged by its module's isReady (readyReport), not a list
   if GameVersion.isZelda and GameVersion.isZelda(version) then return {} end
   if GameVersion.isColosseum and GameVersion.isColosseum(version) then return {} end
+  if GameVersion.isXd and GameVersion.isXd(version) then return {} end -- xd1: judged by XdLauncher.moduleReady
   local gen = GameVersion.generation(version)
   if gen == 4 then
     -- HeartGold / SoulSilver open with HgssOakIntro (gen4_hgss_oak_art); their
@@ -2625,6 +2627,7 @@ function RomImporter.readyReport(version)
     local cok, cwhy = require("src.colosseum.ColosseumLauncher").moduleReady(version)
     if not cok then return { ok = false, missing = {}, why = cwhy } end
   end
+  if GameVersion.isXd and GameVersion.isXd(version) then local xok, xwhy = require("src.xd.XdLauncher").moduleReady(version); if not xok then return { ok = false, missing = {}, why = xwhy } end end -- xd1
   return { ok = true, missing = {}, gaps = gaps }
 end
 
@@ -3996,7 +3999,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     self:setError("The selected file could not be read.")
     return
   end
-  if not (verified and verified.version and GameVersion.forSha1(verified.hash)==verified.version)
+  if not (verified and verified.version and (GameVersion.forSha1(verified.hash)==verified.version or verified.xdDisc)) -- xd1: an XD disc is recognised by XdLauncher.identify (no stored hash)
       and not isSupportedRomSize(verified and verified.size or #data,data) then
     local size=verified and verified.size or #data
     -- A trimmed unsupported region/revision needs its real explanation,
@@ -4018,6 +4021,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
   local identity=verified or require('src.import.RomVerification').identify(data)
   local actualHash = identity.hash
   local version = GameVersion.forSha1(actualHash)
+  if not version and identity.xdDisc and GameVersion.isXd and GameVersion.isXd(identity.version) then version = identity.version end -- xd1
   if not version then
     -- A clean dump of ANOTHER retail revision (FireRed Rev 1, Crystal
     -- Australia, Platinum Europe ...) is not a patched cart: say which
@@ -4082,6 +4086,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     local zeldaImport = GameVersion.isZelda and GameVersion.isZelda(version)
     -- Pokemon Colosseum: a disc read in place by its own extractor
     local colosseumImport = GameVersion.isColosseum and GameVersion.isColosseum(version)
+    local xdImport = GameVersion.isXd and GameVersion.isXd(version) -- xd1: Pokemon XD, a disc read in place by src/xd/XdImport
     -- DS EXTRACTORS OPEN THE CARTRIDGE BY PATH (NdsRom.open), but the Android
     -- file picker hands over bytes with no disk path, and a save-directory
     -- scan gives a love.filesystem name io.open cannot see.  Resolve the
@@ -4118,6 +4123,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
       if stagedRom then love.filesystem.remove(stagedRom); stagedRom = nil end
     end
     local manifest = colosseumImport and require("src.colosseum.ColosseumLauncher").manifest(self.romPath)
+      or xdImport and require("src.xd.XdLauncher").manifest(self.romPath) -- xd1
       or zeldaImport and { zelda = true, romPath = self.romPath }
       or decodeManifest(version)
     local blocked = blockedImportReason(version, manifest)
@@ -4153,7 +4159,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     -- Red's cache is never packed (see CacheFs "THE PACKED CACHE").
     local packed=CacheFs.packedMode() and info.cachePrefix~=''
     local task=require('src.import.RomImportTask').new({action='extract',version=version,
-      generation=info.generation,module=colosseumImport and 'src.colosseum.ColosseumImport' or zeldaImport and 'src.zelda.ZeldaImport' or modules[info.generation],manifest=manifest,
+      generation=info.generation,module=colosseumImport and 'src.colosseum.ColosseumImport' or xdImport and 'src.xd.XdImport' or zeldaImport and 'src.zelda.ZeldaImport' or modules[info.generation],manifest=manifest,
       prefix=info.cachePrefix,root=CacheFs.root(),path=self.romPath,bytes=info.generation<4 and self.romData or nil,clear=true,recovery=self.importRecovery,
       packed=packed})
     if task then
@@ -4242,6 +4248,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     if colosseumImport then
       choice = { module = "src.colosseum.ColosseumImport", takesVersion = true }
     end
+    if xdImport then choice = { module = "src.xd.XdImport", takesVersion = true } end -- xd1
     if not choice then
       error(("no extractor for %s (generation %s)")
             :format(tostring(version), tostring(info.generation)))
@@ -4359,7 +4366,8 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     -- so the next Choose / focus cannot treat it as a fresh pending ROM.
     if self.android and type(displayName) == "string"
         and not displayName:find("[/\\]")
-        and not (GameVersion.isColosseum and GameVersion.isColosseum(version)) then
+        and not (GameVersion.isColosseum and GameVersion.isColosseum(version))
+        and not (GameVersion.isXd and GameVersion.isXd(version)) then -- xd1: a disc is never a consumed cartridge pick
       love.filesystem.remove(displayName)
     end
     self.importing = nil
@@ -5352,6 +5360,7 @@ function RomImporter:chooseSaveImport(version)
   if self.workState == "working" then return end
   if GameVersion.isZelda(version) then return end
   if GameVersion.isColosseum and GameVersion.isColosseum(version) then return end
+  if GameVersion.isXd and GameVersion.isXd(version) then return end -- xd1: no .sav import / export for XD yet
   if self.ios and love.system.getPickedFile then
     self.iosPendingKind = "sav"
     self.iosPendingVersion = version
@@ -5451,6 +5460,7 @@ function RomImporter:exportSave(version)
   if self.workState == "working" then return end
   if GameVersion.isZelda(version) then return end
   if GameVersion.isColosseum and GameVersion.isColosseum(version) then return end
+  if GameVersion.isXd and GameVersion.isXd(version) then return end -- xd1: no .sav import / export for XD yet
   local ok, res = require("src.import.SaveFileIO").exportActiveSlot(version)
   if not ok then
     self.saveNotice[version] = { ok = false, text = tostring(res) }
@@ -5524,6 +5534,7 @@ function RomImporter:choose(version)
     require("src.colosseum.ColosseumLauncher").choose(self)
     return
   end
+  if GameVersion.isXd and GameVersion.isXd(self.chooseVersion) then require("src.xd.XdLauncher").choose(self); return end -- xd1: an XD disc picker / imports/ inbox
   if self.ios and love.system.getPickedFile then
     self.iosPendingKind = "rom"
     if not pickFile("rom") then
@@ -8620,6 +8631,7 @@ function RomImporter:_drawTabBar(x, y, w, h, chip)
     { id = "colosseum", letter = "CO", top = PAL.chipPlatinumTop,
       bot = PAL.chipPlatinumBot, under = PAL.chipPlatinumTop,
       label = Strings("COLOSSEUM"), ink = PAL.chipInkSilver },
+    { id = "xd", letter = "XD", top = PAL.chipBlackTop, bot = PAL.chipBlackBot, under = PAL.chipBlackTop, label = Strings("XD"), ink = PAL.chipInkSilver }, -- xd1: Pokemon XD (GameCube disc)
     -- Prism sits after Crystal: it is a Crystal romhack, so it belongs at the
     -- end of the Gen 2 run rather than beside the official carts.
     { id = "prism", letter = "P", top = PAL.chipPrismTop, bot = PAL.chipPrismBot,
@@ -8848,7 +8860,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   -- import/export) stay off its page, and a build with no game module for it
   -- says COMING SOON here rather than after the player picks a ROM
   -- (Pokemon Colosseum's viewer has no Pokemon tools either: same page)
-  local zelda = info ~= nil and (info.engine == "zelda" or info.engine == "colosseum")
+  local zelda = info ~= nil and (info.engine == "zelda" or info.engine == "colosseum" or info.engine == "xd") -- xd1: XD has no Pokemon cartridge tools either
   if zelda and info.engine == "zelda" and not withheld and not self.ready[version] then
     withheld = not require("src.zelda.ZeldaRegistry").supported(version)
   end
@@ -8939,6 +8951,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   elseif version == "polishedcrystal" then accent = PAL.chipPolishedTop
   elseif version == "renegadeplatinum" then accent = PAL.chipRenegadeTop
   elseif version == "colosseum" then accent = PAL.chipPlatinumTop
+  elseif version == "xd" then accent = PAL.chipBlackTop -- xd1
   end
   local romState, romDetail, romBtnLabel, romBtnEnabled, romProgress
   if locked then
@@ -10690,7 +10703,8 @@ function RomImporter:_drawSaveSlotPanel(version, x, y, w, h, paged)
         -- slot actually holds a save.
         local erect = nil
         if self.onEditSave and slot.exists and not GameVersion.isZelda(version)
-            and not (GameVersion.isColosseum and GameVersion.isColosseum(version)) then
+            and not (GameVersion.isColosseum and GameVersion.isColosseum(version))
+            and not (GameVersion.isXd and GameVersion.isXd(version)) then -- xd1
           local edW = self.hintFont:getWidth("Edit") + 24 * s
           local edX = delX - btnGap - edW
           erect = self:_chipButton(edX, delY, "Edit", {

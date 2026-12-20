@@ -67,7 +67,7 @@ function M.boxVerts(v, b, c, f, cx, cz)
   end
   local function face(p1, p2, p3, p4, k)
     local q = {}
-    for i, pp in ipairs({ p1, p2, p3, p4 }) do local x, y, z = P(pp[1], pp[2], pp[3]); q[i] = { x, y, z, 0, 0, c[1] * k, c[2] * k, c[3] * k, 1 } end
+    for i, pp in ipairs({ p1, p2, p3, p4 }) do local x, y, z = P(pp[1], pp[2], pp[3]); q[i] = { x, y, z, 0, 0, c[1] * k, c[2] * k, c[3] * k, c[4] or 1 } end
     quad(v, q[1], q[2], q[3], q[4])
   end
   local x0, y0, z0, x1, y1, z1 = b[1], b[2], b[3], b[4], b[5], b[6]
@@ -284,6 +284,8 @@ function M.draw3d(st, f, vp, view)
   local g = love.graphics
   local t = s.t
   local amb = ambOf(st)
+  -- groudon2: the lava's light on the rock and the floor (plus/lava/LavaGlow: an additive pass, built once per room)
+  do local okG, eG = pcall(require("src.colosseum.plus.lava.LavaGlow").draw3d, st, f, vp, t); if not okG then M.lastError = "glow: " .. tostring(eG) end end
   g.push("all")
   g.setMeshCullMode("none")
   g.setColor(1, 1, 1, 1)
@@ -292,7 +294,7 @@ function M.draw3d(st, f, vp, view)
   if cs then
     local v = {}
     local nC = 0
-    for _, c in ipairs(lv.crusts or {}) do
+    for _, c in ipairs(lv.arcs and {} or lv.crusts or {}) do -- (groudon2: a room's `arcs` plates are steel grates, drawn below)
       local state, left = Rules.crustState(c, t)
       local glow, alpha, y = 0.05, 1, (c.y or 0) + 0.7
       if state == "warn" then glow = 0.5 + 0.5 * (0.5 + 0.5 * sin(t * 14)); y = y - (1 - min(1, left / (c.warn or 1.2))) * 1.2 end
@@ -339,7 +341,7 @@ function M.draw3d(st, f, vp, view)
       M.boxVerts(v, { x - w / 2, y0, z - 1.5, x + w / 2, y0 + h * 0.9, z + 1.5 }, steel, gt.f, x, z)
       for k = 1, 3 do M.boxVerts(v, { x - w / 2, y0 + k * h * 0.22, z + 1.4, x + w / 2, y0 + k * h * 0.22 + 1.6, z + 2.4 }, { 0.46, 0.3, 0.18 }, gt.f, x, z) end
       -- the gate's own red wheel on its post
-      local wx, wz = x + w / 2 + 12, z + 6
+      local wx, wz = gt.wx or (x + w / 2 + 12), gt.wz or (z + 6)
       M.boxVerts(v, { wx - 1.5, 0, wz - 1.5, wx + 1.5, 16, wz + 1.5 }, dark, 0, wx, wz)
       for k = 0, 11 do
         local a0, a1 = k / 12 * 2 * pi + cur * pi, (k + 1) / 12 * 2 * pi + cur * pi
@@ -386,17 +388,179 @@ function M.draw3d(st, f, vp, view)
       v[#v + 1] = { gx - px, gy - py, gz + 0.2, 0, 0, hot[1], hot[2], hot[3], hot[4] }
       v[#v + 1] = { gx + nx * 4, gy + ny * 4, gz + 0.2, 0, 0, hot[1], hot[2], hot[3], hot[4] }
     end
+    -- the BULKHEAD (lava.bulkheads = { { x, z, r, y? } }): a round riveted steel door in a square frame, a great wheel
+    for _, bh in ipairs(lv.bulkheads or {}) do
+      local x, z, r = bh.x, bh.z, bh.r or 30
+      -- groudon2: an OPEN bulkhead (its condition holds) has rolled aside into the rock (the frame stays)
+      s.bhOpen = s.bhOpen or {}
+      local want = (bh.open ~= nil and test(bh.open)) and 1 or 0
+      local ok0 = s.bhOpen[bh] or want
+      ok0 = ok0 + (want - ok0) * 0.02
+      s.bhOpen[bh] = ok0
+      local slide = ok0 * (r * 2 + 8)
+      local y = (bh.y or 0) + r + 4
+      local frame, door = { 0.2, 0.19, 0.19 }, { 0.36, 0.33, 0.31 }
+      M.boxVerts(v, { x - r - 10, 0, z - 6, x - r - 2, 2 * r + 12, z + 2 }, frame, 0, x, z)
+      M.boxVerts(v, { x + r + 2, 0, z - 6, x + r + 10, 2 * r + 12, z + 2 }, frame, 0, x, z)
+      M.boxVerts(v, { x - r - 10, 2 * r + 12, z - 6, x + r + 10, 2 * r + 20, z + 2 }, frame, 0, x, z)
+      local n = 24
+      for k = 0, n - 1 do
+        local a0, a1 = k / n * 2 * pi, (k + 1) / n * 2 * pi
+        local c = door
+        local q = { { x + slide, y, z + 1, 0, 0, c[1], c[2], c[3], 1 }, { x + slide + cos(a0) * r, y + sin(a0) * r, z + 1, 0, 0, c[1] * 0.85, c[2] * 0.85, c[3] * 0.85, 1 },
+          { x + slide + cos(a1) * r, y + sin(a1) * r, z + 1, 0, 0, c[1] * 0.85, c[2] * 0.85, c[3] * 0.85, 1 } }
+        for _, qq in ipairs(q) do v[#v + 1] = qq end
+        -- the rim of rivets
+        M.boxVerts(v, { x + slide + cos(a0) * (r - 3) - 1, y + sin(a0) * (r - 3) - 1, z + 1, x + slide + cos(a0) * (r - 3) + 1, y + sin(a0) * (r - 3) + 1, z + 2.6 }, { 0.5, 0.46, 0.4 }, 0, x, z)
+      end
+      -- the black sun stamped on it, and the wheel
+      for k = 0, 11 do
+        local a = k / 12 * 2 * pi
+        M.boxVerts(v, { x + slide + cos(a) * (r * 0.5) - 1.6, y + sin(a) * (r * 0.5) - 1.6, z + 1.2, x + slide + cos(a) * (r * 0.5) + 1.6, y + sin(a) * (r * 0.5) + 1.6, z + 2 }, { 0.08, 0.07, 0.07 }, 0, x, z)
+      end
+      for k = 0, 17 do
+        local a = k / 18 * 2 * pi
+        M.boxVerts(v, { x + slide + cos(a) * (r * 0.32) - 1.4, y + sin(a) * (r * 0.32) - 1.4, z + 2, x + slide + cos(a) * (r * 0.32) + 1.4, y + sin(a) * (r * 0.32) + 1.4, z + 5 }, { 0.62, 0.14, 0.1 }, 0, x, z)
+      end
+      for k = 0, 3 do
+        local a = k / 4 * pi
+        M.boxVerts(v, { x + slide - cos(a) * r * 0.3, y - sin(a) * r * 0.3 - 0.8, z + 3, x + slide + cos(a) * r * 0.3, y + sin(a) * r * 0.3 + 0.8, z + 4 }, { 0.5, 0.12, 0.1 }, 0, x, z)
+      end
+    end
+    -- groudon2: THE SPAN's sections (steel decks with rails; a dropped one falls, tilting, into the magma)
+    local SP = lv.span
+    if SP then
+      local st2 = s.span or { down = {} }
+      for _, c in ipairs(SP.sections or {}) do
+        local r = Rules.rect(c)
+        local down = st2.down and st2.down[c.id]
+        local dy, ok = 0, true
+        if c.broken then ok = false
+        elseif down then local k = t - down; if k > 0 then dy = -k * k * 50; if k > 1.4 then ok = false end end end
+        local MP3L = package.loaded["src.colosseum.plus.modelsplus.MpLava3"] or (function() local okM, m = pcall(require, "src.colosseum.plus.modelsplus.MpLava3"); return okM and m or nil end)() -- modelsplus3
+        if ok and MP3L and MP3L.span(v, c, r, dy) then -- modelsplus3: the rebuilt deck section (plus/modelsplus/MpLava3)
+        elseif ok then
+          local deck, rail = { 0.3, 0.28, 0.27 }, { 0.42, 0.2, 0.12 }
+          M.boxVerts(v, { r[1] + 0.5, dy - 3, r[2] + 0.5, r[3] - 0.5, dy + 0.25, r[4] - 0.5 }, deck, 0, 0, 0)
+          local long = (r[3] - r[1]) < (r[4] - r[2]) and "z" or "x"
+          if long == "z" then
+            M.boxVerts(v, { r[1] + 0.5, dy, r[2], r[1] + 2, dy + 9, r[4] }, rail, 0, 0, 0)
+            M.boxVerts(v, { r[3] - 2, dy, r[2], r[3] - 0.5, dy + 9, r[4] }, rail, 0, 0, 0)
+          else
+            M.boxVerts(v, { r[1], dy, r[2] + 0.5, r[3], dy + 9, r[2] + 2 }, rail, 0, 0, 0)
+            M.boxVerts(v, { r[1], dy, r[4] - 2, r[3], dy + 9, r[4] - 0.5 }, rail, 0, 0, 0)
+          end
+          M.boxVerts(v, { (r[1] + r[3]) / 2 - 1.5, dy - 22, (r[2] + r[4]) / 2 - 1.5, (r[1] + r[3]) / 2 + 1.5, dy - 3, (r[2] + r[4]) / 2 + 1.5 }, { 0.18, 0.16, 0.15 }, 0, 0, 0)
+        elseif c.broken then
+          -- the sheared tip: a torn stub of deck hanging down
+          M.boxVerts(v, { r[1] + 2, -14, r[2] + 2, r[3] - 2, -10, (r[2] + r[4]) / 2 }, { 0.22, 0.18, 0.16 }, 25, (r[1] + r[3]) / 2, r[2])
+        end
+      end
+    end
+    -- groudon2: THE RIG (clamps round the captive), THE PUMPS, THE SHADOW COIL
+    for _, rg in ipairs(lv.rigs or {}) do
+      if rg.when == nil or test(rg.when) then
+        local x, z, r = rg.x, rg.z, rg.r or 50
+        for k = 0, 3 do
+          local a = (k + 0.5) / 4 * 2 * pi
+          local cx, cz = x + cos(a) * r, z + sin(a) * r
+          M.boxVerts(v, { cx - 5, -6, cz - 5, cx + 5, (rg.h or 100) * 0.9, cz + 5 }, { 0.24, 0.22, 0.21 }, 0, 0, 0)
+          -- the clamp arm reaching in to the shoulders
+          local ix, iz = x + cos(a) * r * 0.45, z + sin(a) * r * 0.45
+          local steps = 6
+          for q = 0, steps - 1 do
+            local u0 = q / steps
+            local px, pz = cx + (ix - cx) * u0, cz + (iz - cz) * u0
+            local py = (rg.h or 100) * (0.82 - 0.25 * u0)
+            M.boxVerts(v, { px - 3, py - 3, pz - 3, px + 3, py + 3, pz + 3 }, { 0.36, 0.3, 0.28 }, 0, 0, 0)
+          end
+          M.boxVerts(v, { ix - 7, (rg.h or 100) * 0.5, iz - 7, ix + 7, (rg.h or 100) * 0.6, iz + 7 }, { 0.5, 0.14, 0.1 }, 0, 0, 0)
+        end
+      end
+    end
+    for _, pm in ipairs(lv.pumps or {}) do
+      local x, z = pm.x, pm.z
+      local lit = pm.lit ~= nil and test(pm.lit)
+      M.boxVerts(v, { x - 16, 0, z - 14, x + 16, 10, z + 14 }, { 0.2, 0.19, 0.19 }, 0, 0, 0)
+      M.boxVerts(v, { x - 10, 10, z - 10, x + 10, 34, z + 10 }, { 0.32, 0.3, 0.29 }, 0, 0, 0)
+      local beat = 0.5 + 0.5 * sin(t * (lit and 1.5 or 4) + x)
+      local band = lit and { 1.0, 0.75 * (0.7 + 0.3 * beat), 0.3, 0.99 } or { 0.55 + 0.3 * beat, 0.18, 0.9, 0.99 }
+      M.boxVerts(v, { x - 10.5, 20, z - 10.5, x + 10.5, 23, z + 10.5 }, band, 0, 0, 0)
+      M.boxVerts(v, { x - 4, 34, z - 4, x + 4, 46, z + 4 }, { 0.26, 0.24, 0.23 }, 0, 0, 0)
+    end
+    for _, co in ipairs(lv.coils or {}) do
+      local x, z, r, h = co.x, co.z, co.r or 24, co.h or 140
+      local lit = co.lit ~= nil and test(co.lit)
+      s.coilLit = s.coilLit or {}
+      local k0 = s.coilLit[co] or (lit and 1 or 0)
+      k0 = k0 + ((lit and 1 or 0) - k0) * 0.025
+      s.coilLit[co] = k0
+      local n = 16
+      for b = 0, math.floor(h / 12) do
+        local y0 = -8 + b * 12
+        local beat = 0.5 + 0.5 * sin(t * 3 - b * 0.7)
+        local col = { 0.55 + 0.45 * k0, 0.16 + 0.6 * k0, 0.9 - 0.62 * k0, 0.99 }
+        local m = 0.45 + 0.55 * beat
+        for q = 0, n - 1 do
+          local a0 = q / n * 2 * pi
+          local cx, cz = x + cos(a0) * r, z + sin(a0) * r
+          M.boxVerts(v, { cx - 5, y0, cz - 5, cx + 5, y0 + 4, cz + 5 }, { col[1] * m, col[2] * m, col[3] * m, 0.99 }, 0, 0, 0)
+          M.boxVerts(v, { cx - 4, y0 + 4, cz - 4, cx + 4, y0 + 12, cz + 4 }, { 0.2, 0.19, 0.2 }, 0, 0, 0)
+        end
+      end
+      M.boxVerts(v, { x - r * 0.5, -8, z - r * 0.5, x + r * 0.5, h, z + r * 0.5 }, { 0.16, 0.14, 0.16 }, 0, 0, 0)
+    end
+    -- groudon2: the core's DISCHARGE GRATES (lava.arcs: steel grates that arc in turn)
+    if lv.arcs then
+      for _, c in ipairs(lv.crusts or {}) do
+        if c.when == nil or test(c.when) then
+          local r = Rules.rect(c)
+          local stt = Rules.crustState(c, t)
+          local hot = stt == "molten" and { 0.85, 0.55, 1.0, 0.99 } or (stt == "warn" and { 0.5 + 0.3 * sin(t * 20), 0.25, 0.8, 0.99 } or { 0.24, 0.22, 0.24 })
+          local MP3L = package.loaded["src.colosseum.plus.modelsplus.MpLava3"] or (function() local okM, m = pcall(require, "src.colosseum.plus.modelsplus.MpLava3"); return okM and m or nil end)() -- modelsplus3
+          if not (MP3L and MP3L.grate(v, c, r)) then M.boxVerts(v, { r[1], 0, r[2], r[3], 1.1, r[4] }, { 0.2, 0.19, 0.2 }, 0, 0, 0) end -- modelsplus3: the rebuilt grate frame
+          for gx = r[1] + 4, r[3] - 4, 8 do M.boxVerts(v, { gx - 1, 1.1, r[2] + 2, gx + 1, 1.7, r[4] - 2 }, hot, 0, 0, 0) end
+        end
+      end
+    end
     if #v > 0 then
       g.setShader(ss); sendVP(ss, vp); ss:send("amb", amb)
       g.setDepthMode("lequal", true); g.setBlendMode("alpha")
       drawVerts(v, nil)
     end
+    local MP3L = package.loaded["src.colosseum.plus.modelsplus.MpLava3"]; if MP3L then pcall(MP3L.drawStatic, ss, sendVP, vp, amb) end -- modelsplus3: the standing span sections + grate frames (one static mesh)
   end
   -- the conduits
   local ps = shader("pipe", SH_PIPE)
-  if ps and lv.conduits then
+  local cds = lv.conduits
+  if lv.rigs then
+    -- groudon2: the rig's CROWN of drain conduits (a ring over the captive's head, spokes down to the clamps)
+    cds = {}
+    for _, cd in ipairs(lv.conduits or {}) do cds[#cds + 1] = cd end
+    for _, rg in ipairs(lv.rigs) do
+      if rg.when == nil or test(rg.when) then
+        rg._crown = rg._crown or (function()
+          local out, ring = {}, {}
+          local H, R = rg.h or 100, (rg.r or 50) * 0.62
+          for q = 0, 16 do local a = q / 16 * 2 * pi; ring[#ring + 1] = { rg.x + cos(a) * R, H + 6 * sin(a * 3), rg.z + sin(a) * R } end
+          out[#out + 1] = { pts = ring, r = 3.4, lit = rg.lit }
+          for k = 0, 3 do
+            local a = (k + 0.5) / 4 * 2 * pi
+            out[#out + 1] = { pts = { { rg.x + cos(a) * R, H, rg.z + sin(a) * R }, { rg.x + cos(a) * (rg.r or 50), H * 0.9, rg.z + sin(a) * (rg.r or 50) } }, r = 2.6, lit = rg.lit }
+          end
+          for k = 0, 5 do
+            local a = k / 6 * 2 * pi
+            out[#out + 1] = { pts = { { rg.x + cos(a) * R, H, rg.z + sin(a) * R }, { rg.x + cos(a) * R * 0.35, H * 0.62, rg.z + sin(a) * R * 0.35 } }, r = 2.0, lit = rg.lit }
+          end
+          return out
+        end)()
+        for _, cd in ipairs(rg._crown) do cds[#cds + 1] = cd end
+      end
+    end
+  end
+  if ps and cds then
     local v = {}
-    for _, cd in ipairs(lv.conduits) do
+    for _, cd in ipairs(cds) do
       local lit = cd.lit ~= nil and test(cd.lit)
       s.pipeLit = s.pipeLit or {}
       local k = s.pipeLit[cd] or (lit and 1 or 0)
@@ -408,7 +572,7 @@ function M.draw3d(st, f, vp, view)
     g.setShader(ps); sendVP(ps, vp); ps:send("t", t); ps:send("speed", 0.7)
     g.setDepthMode("lequal", true); g.setBlendMode("alpha")
     drawVerts(v, nil)
-    M.stats.conduits = #lv.conduits
+    M.stats.conduits = #cds
   end
   -- glowing cracks (thin emissive strips lying on the floor) and the additive glows
   local as = shader("add", SH_ADD)
@@ -445,7 +609,7 @@ function M.draw3d(st, f, vp, view)
     end
     -- the channels / plates glow on the cavern air while hot (a soft red over the molten ones)
     for _, ch in ipairs(lv.channels or {}) do
-      if ch.id == s.hotNow then
+      if s.hotSet and s.hotSet[ch.id] then
         local r = Rules.rect(ch)
         local cx, cz = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
         local span = max(abs(r[3] - r[1]), abs(r[4] - r[2]))
@@ -455,6 +619,8 @@ function M.draw3d(st, f, vp, view)
         end
       end
     end
+    -- groudon2: heat shimmer rising off the lava and the falls (plus/lava/LavaGlow)
+    pcall(function() M.stats.shimmer = require("src.colosseum.plus.lava.LavaGlow").shimmer(f.rec.plusRoom, t, bill) end)
     if #v > 0 then
       g.setShader(as); sendVP(as, vp)
       g.setDepthMode("lequal", false); g.setBlendMode("add")
@@ -496,10 +662,10 @@ function M.drawScreen(st, f, vw, vh)
     local k = h / 100
     -- frame (the game's dark panel with a light rim)
     g.setColor(0.05, 0.03, 0.03, 0.78)
-    g.rectangle("fill", x - 4 * sc, y - 4 * sc, bw + 8 * sc, bh + 22 * sc, 4 * sc, 4 * sc)
+    g.rectangle("fill", x - 4 * sc, y - 4 * sc, bw + 8 * sc, bh + 38 * sc, 4 * sc, 4 * sc)
     g.setColor(0.95, 0.75, 0.5, 0.9)
     g.setLineWidth(max(1, sc))
-    g.rectangle("line", x - 4 * sc, y - 4 * sc, bw + 8 * sc, bh + 22 * sc, 4 * sc, 4 * sc)
+    g.rectangle("line", x - 4 * sc, y - 4 * sc, bw + 8 * sc, bh + 38 * sc, 4 * sc, 4 * sc)
     g.setColor(0.18, 0.1, 0.08, 1)
     g.rectangle("fill", x, y, bw, bh)
     local pulse = (k > 0.8) and (0.75 + 0.25 * sin(love.timer.getTime() * 12)) or 1
@@ -516,31 +682,55 @@ function M.drawScreen(st, f, vw, vh)
     local tag = (m < 1) and ("x%.2f"):format(m) or "x1.00"
     if (s.leadTier or 0) >= 2 then tag = tag .. " RADIANT" elseif (s.leadTier or 0) >= 1 then tag = tag .. " LIGHT" end
     if s.leadWater then tag = tag .. " WATER" end
-    local tw = font:getWidth(tag) * sc * 0.9
     g.setColor(m < 1 and { 1, 0.95, 0.55, 1 } or { 0.9, 0.8, 0.75, 1 })
-    g.print(tag, x + bw - tw, y + bh + 3 * sc, 0, sc * 0.9, sc * 0.9)
+    g.print("LEAD " .. tag, x, y + bh + 19 * sc, 0, sc * 0.9, sc * 0.9)
     M.stats.hud = M.stats.hud + 1
   end
   g.pop()
 end
 
+-- registeel1: the drawing kit for plus/deeplab/DeepLook (the same shaders / stream / geometry, nothing duplicated)
+function M.kit()
+  return { quad = quad, boxVerts = M.boxVerts, tubeVerts = M.tubeVerts, slabVerts = M.slabVerts, shader = shader, sendVP = sendVP,
+    drawVerts = drawVerts, noiseImage = noiseImage, puff = puff, ambOf = ambOf, test = test,
+    SH_SOLID = SH_SOLID, SH_PIPE = SH_PIPE, SH_ADD = SH_ADD, SH_CRUST = SH_CRUST }
+end
 -- wrap LegendLook's draw3d / drawScreen once (HmGround calls them through require every frame)
 function M.install()
   local ok, LL = pcall(require, "src.colosseum.plus.legends.LegendLook")
   if not ok or LL._lava1 then return false end
   LL._lava1 = true
   local o3, oS = LL.draw3d, LL.drawScreen
+  -- groudon2: the sculpted rock joins the room's dressed parts (plus/lava/LavaRock); the light pass keeps those parts
+  local oE = LL.extend
+  LL.extend = function(f, def, parts)
+    local p = oE(f, def, parts)
+    local okR, pR = pcall(require("src.colosseum.plus.lava.LavaRock").parts, f, def, p)
+    if okR and pR then p = pR elseif not okR then M.lastError = "rock: " .. tostring(pR) end
+    pcall(require("src.colosseum.plus.lava.LavaGlow").capture, f, p)
+    return p
+  end
   LL.draw3d = function(st, f, vp, view, vw, vh)
     o3(st, f, vp, view, vw, vh)
     local okD, err = pcall(M.draw3d, st, f, vp, view)
     if not okD then M.lastError = tostring(err) end
+    local okDL, eDL = pcall(function() require("src.colosseum.plus.deeplab.DeepLook").draw3d(st, f, vp, view) end) -- registeel1: LQ12's plates, curtains, shutters, beam (plus/deeplab)
+    if not okDL then M.deepError = tostring(eDL) end
+    local okSL, eSL = pcall(function() require("src.colosseum.plus.spire.SpireLook").draw3d(st, f, vp, view) end) -- rayquaza1: LQ09's clouds, airship, rig, wind (plus/spire)
+    if not okSL then M.spireError = tostring(eSL) end
   end
   LL.drawScreen = function(st, f, vw, vh)
     oS(st, f, vw, vh)
     local okD, err = pcall(M.drawScreen, st, f, vw, vh)
     if not okD then M.lastError = tostring(err) end
+    local okDL, eDL = pcall(function() require("src.colosseum.plus.deeplab.DeepLook").drawScreen(st, f, vw, vh) end) -- registeel1: LQ12's charge / window HUD
+    if not okDL then M.deepError = tostring(eDL) end
+    local okSL, eSL = pcall(function() require("src.colosseum.plus.spire.SpireLook").drawScreen(st, f, vw, vh) end) -- rayquaza1: LQ09's wind / dampers / glow HUD
+    if not okSL then M.spireError = tostring(eSL) end
   end
   return true
 end
 
+pcall(function() require("src.colosseum.plus.modelsplus.MpLava").install(M) end) -- modelsplus1
+pcall(function() require("src.colosseum.plus.modelsplus.MpLava2").install(M) end) -- modelsplus2
 return M

@@ -1217,6 +1217,12 @@ GameVersion.VERSIONS = {
     experimentalLabel = "PRE-ALPHA",
     disc = true,                   -- a disc image (.iso/.gcm/.ciso), read in place
   },
+  -- POKEMON XD: GALE OF DARKNESS (GameCube, USA): the same Genius Sonority engine as Colosseum, a newer revision; src/xd adapts the Colosseum code (docs/xd/PLAN.md). -- xd1
+  -- No disc hash is kept here: the disc is recognised by its header (game code GXXE) and the file system's shape at run time (src/xd/XdLauncher). -- xd1
+  xd = { id = "xd", generation = 3, engine = "xd", series = "pokemon", console = "gc", module = "xd", -- xd1
+    label = "XD", displayName = "Pokemon XD: Gale of Darkness", launcherName = "Pokémon XD: Gale of Darkness", -- xd1
+    gameCode = "GXXE", cachePrefix = "xd/", saveSuffix = "_xd", importable = true, experimental = true, -- xd1
+    experimentalLabel = "PRE-ALPHA", disc = true }, -- xd1
 }
 
 -- Launcher column order: the CARTRIDGES in generation order, then the ROM
@@ -1228,6 +1234,7 @@ GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal",
                       "firered", "emerald", "platinum",
                       "heartgold", "soulsilver", "black", "white",
                       "alttp", "minishcap", "colosseum",
+                      "xd", -- xd1: Pokemon XD after Colosseum (GameCube)
                       "prism", "polishedcrystal", "renegadeplatinum" }
 
 GameVersion.current = "red"
@@ -1307,6 +1314,8 @@ function GameVersion.isColosseum(id)
   local info = GameVersion.info(id)
   return (info and info.engine) == "colosseum"
 end
+
+function GameVersion.isXd(id) local info = GameVersion.info(id); return (info and info.engine) == "xd" end -- xd1: Pokemon XD (src/xd)
 
 function GameVersion.isPokemon(id)
   local info = GameVersion.info(id)
@@ -1413,6 +1422,7 @@ end
 function GameVersion.acceptsSha1(id, sha1)
   local info = GameVersion.info(id)
   if not info then return false end
+  if sha1 == nil then return false end -- xd1: a version with no stored hash (Pokemon XD) never matches a nil hash
   if info.sha1 == sha1 then return true end
   for _, alt in ipairs(info.sha1Alt or {}) do
     if alt == sha1 then return true end

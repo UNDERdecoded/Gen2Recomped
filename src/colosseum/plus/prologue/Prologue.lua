@@ -14,7 +14,7 @@
 -- HOW IT STAYS OUT OF THE OPENING'S WAY:
 --   * START: the new game's field opens the prologue's first room instead of the opening's (Field21.beforeStart
 --     is wrapped: after the game's own new-game set-up - bag, floor, restart place - only the start ROOM changes,
---     to `plus:p1_bunks`, a + room on the disc hideout's geometry BY REFERENCE: no disc room script runs).
+--     to `plus:p1_hall` (round 18: the opening's own intact hallway, walkable through prologue/DiscColl; round 17: p1_bunks).
 --     With the front end on, NEW GAME's name entry runs first; the opening movie is held back (FrontEnd.go is
 --     wrapped: when the movie would start while the prologue is due, the front end hands over at once).
 --   * NO SAVES: while the prologue runs, the port's saves are dropped (PlusSaveRules' shop.save wrapper, one
@@ -28,8 +28,10 @@
 --     files the prologue's field left and plays the prologue from its start (it is short and keeps nothing).
 
 local M = {}
-M.START_ROOM = "plus:p1_bunks"
+M.START_ROOM = "plus:p1_hall"  -- round 18: the hideout's own hallway (S2_hallway_1, the opening's intact rooms)
 M.START_ENTRY = 1
+M.HANDOFF_S = 22.0             -- round 18: the opening movie picks up here (Wes with the machine on his arm, the smoke)
+M.ASK_TEXT = "Play the prologue first?" -- round 18: NEW GAME's question (the launcher's + page and the game's own menu)
 M.VAR = "p1.state"            -- "running" | "done"
 M.KEEP = { colosseum_names60 = true, colosseum_options = true, colosseum_gfx = true, colosseum_tex = true, colosseum_online = true }
 M.CARD_S = 3.2                -- the chapter card's time on screen
@@ -73,12 +75,96 @@ function M.active(s)
   return s ~= nil and s.prologue == true and B ~= nil and B.active == s
 end
 
+-- ---- round 18: the opening's own rooms (no collision on the disc) as + rooms ----------------------------------------
+-- A + room with `visual = "<disc room>"` is drawn with THAT room's model and door props (its record from the index, by
+-- reference) over its `base` (a room with a .ccd, needed only to enter the field's room list); with `discColl = { ... }`
+-- its collision is built from the visual room's own render triangles (prologue/DiscColl) instead of the base's .ccd.
+-- Wrapped from here (no shared file edit): PlusField.roomIndex (the record), FieldCollision.new (the one call the room
+-- load makes while such a room loads).
+M.discNext = nil
+function M.wrapDisc()
+  local PF = require("src.colosseum.plus.PlusField")
+  if not PF._p18 then
+    PF._p18 = true
+    local oIndex = PF.roomIndex
+    PF.roomIndex = function(self, f, name)
+      local ix = oIndex(self, f, name)
+      local rec = ix and f.rooms[ix]
+      local def = rec and rec.plusRoom
+      if def and def.visual and not rec._p18visual then
+        for _, r in ipairs((f.index and f.index.rooms) or {}) do
+          if r.name == def.visual then
+            rec.file, rec.props, rec.bmin, rec.bmax, rec.visualRoom = r.file, r.props, r.bmin, r.bmax, r.name
+            if r.ambient ~= nil then rec.ambient = r.ambient end
+            break
+          end
+        end
+        rec._p18visual = true
+      end
+      return ix
+    end
+  end
+  local FCm = require("src.colosseum.field.FieldCollision")
+  if not FCm._p18 then
+    FCm._p18 = true
+    local oNew = FCm.new
+    FCm.new = function(bytes, ...)
+      local d = M.discNext
+      if d then
+        M.discNext = nil
+        local okB, c = pcall(require("src.colosseum.plus.prologue.DiscColl").build, d.bytes, d.opts)
+        if okB and c then M.stats.discColls = (M.stats.discColls or 0) + 1; return c end
+        M.stats.discErr = tostring(c)
+      end
+      return oNew(bytes, ...)
+    end
+  end
+  local Field = require("src.colosseum.field.Field")
+  if not Field._p18 then
+    Field._p18 = true
+    local oLoad = Field.loadRoom
+    Field.loadRoom = function(self, i, entryIx)
+      local n = #(self.rooms or {})
+      local rec = n > 0 and self.rooms[(i - 1) % n + 1]
+      local def = rec and rec.plusRoom
+      local cache, hidden, file
+      if def and rec.visualRoom and (def.discColl or def.hide) then
+        local Cmdl = require("src.colosseum.CmdlFormat")
+        local bytes = Cmdl.decompress(self.cache:read(rec.file) or "")
+        -- the damage layer out (DiscColl.hide): the room loads THIS copy of its model (drawn, camera, collision)
+        if bytes and def.hide then
+          M._hidden = M._hidden or {}
+          local key = rec.file .. "|" .. tostring(def.id)
+          if not M._hidden[key] then M._hidden[key] = require("src.colosseum.plus.prologue.DiscColl").hide(bytes, def.hide) end
+          bytes, hidden, file, cache = M._hidden[key], M._hidden[key], rec.file, self.cache
+        end
+        if bytes and def.discColl then M.discNext = { bytes = bytes, opts = def.discColl } end
+      end
+      local origRead = cache and rawget(cache, "read")
+      if cache then
+        local through = cache.read
+        cache.read = function(c, path, ...) if path == file then return hidden end; return through(c, path, ...) end
+      end
+      local okL, r = pcall(oLoad, self, i, entryIx)
+      if cache then cache.read = origRead end
+      M.discNext = nil
+      if not okL then error(r, 0) end
+      return r
+    end
+  end
+end
+
 -- PlusBoot.newSession ("-- plus17" line), before the save paths are redirected
 function M.install(session, req)
   M.stats.installs = M.stats.installs + 1
   M.session = session
+  pcall(M.wrapDisc) -- round 18 (idempotent; acts only on + rooms with `visual` / `discColl`)
   local st = session.store
   local dir = require("src.colosseum.plus.PlusMode").slotDir(req.slot)
+  -- round 18: the launcher's NEW GAME already asked the question (its answer is the start row): the game's own menu
+  -- does not ask again in this launch; a CONTINUE launch's NEW GAME (the game's top menu) asks it there
+  session.prologueAsked = req.newGame and (req.start == "prologue" or req.start == "normal") or false
+  M.wrapFront()
   if req.newGame and req.start == "prologue" then
     st:setVar(M.VAR, "running")
     st:setFlag("p1.optin", true)
@@ -93,9 +179,30 @@ function M.install(session, req)
   if session.prologue then
     session.startOpt = nil -- (the prologue chooses the start room itself)
     M.wrapStart()
-    M.wrapFront()
   end
   return session.prologue == true
+end
+
+-- round 18: the game's own NEW GAME (its top menu) answered YES to "Play the prologue first?": the prologue is due from here
+function M.enable(session)
+  session = session or M.session
+  if not session or session.prologue then return false end
+  local st = session.store
+  st:setVar(M.VAR, "running")
+  st:setFlag("p1.optin", true)
+  session.prologue = true
+  session.startOpt = nil
+  pcall(st.save, st)
+  M.wrapStart()
+  M.stats.enabled = (M.stats.enabled or 0) + 1
+  return true
+end
+
+-- a + run's front end (the game's title / top menu shown for this + session), never a vanilla one
+function M.plusFront(fe)
+  local s = M.session
+  local B = package.loaded["src.colosseum.plus.PlusBoot"]
+  return s ~= nil and B ~= nil and B.active == s and fe ~= nil and fe.host ~= nil and fe.host.plus == s
 end
 
 -- ---- the start room -----------------------------------------------------------------------------------
@@ -133,6 +240,25 @@ function M.wrapFront()
   FE._p17 = true
   local oGo = FE.go
   FE.go = function(self, state, arg)
+    -- round 18: NEW GAME's opening in a + run whose launch did not ask yet: the question first, in the game's own
+    -- YES / NO window (FE:ask: its message window, its YES / NO labels and pointer); YES -> the prologue, NO -> the opening
+    local s = M.session
+    if state == "movie" and arg and arg.name == "openingdemo" and arg.after == "story" and s and not s.prologueAsked
+      and not s.prologue and self.state == "top" and M.plusFront(self) then
+      s.prologueAsked = true
+      M.stats.asked = (M.stats.asked or 0) + 1
+      local me = self
+      self:ask(M.ASK_TEXT, true, 0x3C, 0xA6, function(yes)
+        M.stats.answers = M.stats.answers or {}
+        M.stats.answers[#M.stats.answers + 1] = yes and "yes" or "no"
+        -- a NEW GAME from a CONTINUE launch: the + state's continue place (the last + room) must not pull the new game
+        -- back there (PlusContinue.restore runs once per continued launch) - the new game starts at its own start
+        if s.store and s.store.doc then s.store.doc.room, s.store.doc.cont = nil, nil; pcall(s.store.save, s.store); M.stats.contCleared = (M.stats.contCleared or 0) + 1 end
+        if yes then M.enable(s) end
+        FE.go(me, state, arg)
+      end)
+      return
+    end
     local r = oGo(self, state, arg)
     -- the movie really started (the name entry / run-mode panels in between had their turn) while the prologue is due
     if state == "movie" and self.state == "movie" and arg and arg.name == "openingdemo" and arg.after == "story" and M.active() then
@@ -196,11 +322,45 @@ end
 
 function M.tick(session, f, dt)
   if f then pcall(M.roomDoors, f) end
+  do -- round 18: the in-engine scenes' camera / shake / Wes's scripted walk (prologue/PrologueScene); none crosses a room change
+    local SC = package.loaded["src.colosseum.plus.prologue.PrologueScene"]
+    if SC then
+      if f and M._sceneRec ~= f.rec then M._sceneRec = f.rec; pcall(SC.reset) end
+      if f then pcall(SC.tick, f, dt) end
+    end
+  end
   if f then local okB, BD = pcall(require, "src.colosseum.plus.prologue.P1Backdrop"); if okB then pcall(BD.tick, f) end end -- the land around the hideout rooms (no void past their walls)
   do local okP, P2 = pcall(require, "src.colosseum.plus.prologue.P2Road"); if okP then pcall(P2.tick, session, f) end end -- P2's sandstorm over the drift
   if M.cardState then
     M.cardState.t = M.cardState.t + (dt or 0)
     if M.cardState.t >= M.cardState.secs then M.cardState = nil end
+  end
+  -- round 18: the night shift (P1's sight guards, lose = "continue"): a LOST fight ends that guard's watch as a won one
+  -- does (the trainer flow only marks a win), so a guard can never stop Wes again and again on the way to the vault
+  if f and f.rec and M.active(session) and f.rec.name == M.START_ROOM then
+    local PB = package.loaded["src.colosseum.plus.PlusBattle"]
+    local lost = PB and PB.stats and PB.stats.lost or 0
+    if M._lost == nil then M._lost = lost end
+    if lost > M._lost and not f.battle then
+      M._lost = lost
+      local pf = session.field
+      for _, e in ipairs(f.rec.plusRoom.npcs or {}) do
+        if e.trainer and e.sight and pf and pf.sightSeen and pf.sightSeen[e.id] then
+          local id = e.trainer:match("^p1%.(.+)$")
+          if id then session.store:setFlag("p1.beat_" .. id, true); M.stats.guardsLost = (M.stats.guardsLost or 0) + 1 end
+        end
+      end
+    end
+  end
+  -- round 18: a prologue room's arrival scene (`arrive = "ns.script"`, the script itself plays once: its own flag)
+  if f and f.rec and M.active(session) then
+    if M._arriveRec ~= f.rec then M._arriveRec = f.rec; M._arrivePending = f.rec.plusRoom and f.rec.plusRoom.arrive end
+    if M._arrivePending and not (f.events and f.events.phase) and not session.runner:busy() and not f.battle then
+      local ref = M._arrivePending
+      M._arrivePending = nil
+      M.stats.arrivals = (M.stats.arrivals or 0) + 1
+      pcall(session.runner.start, session.runner, ref, { interactive = true })
+    end
   end
   local h = session.prologueHandoff
   if not h then
@@ -251,10 +411,78 @@ function M.handoff(session)
   end
   if fe then
     fe:go("movie", { name = "openingdemo", music = FE.SND.OPEN_MUSIC, after = "story" })
+    -- round 18: the movie picks up where the prologue's theft leaves off (M.HANDOFF_S: the machine on Wes's arm, the
+    -- smoke, then the escape and the explosion - the movie's own); its music from the same moment
+    pcall(M.seekOpening, fe, M.HANDOFF_S)
     host.game = fe
   else
     local okG, g = xpcall(function() return real.newGame(opts) end, debug.traceback)
     if okG then host.game = g elseif host._fail then host:_fail("could not start", g) end
+  end
+  return true
+end
+
+-- ---- round 18: the opening movie from M.HANDOFF_S ------------------------------------------------------------------
+-- The THP frames before it are stepped over without decoding (each frame's first word is the next one's size: the
+-- reader video/init.lua uses for slow phones), the clock and the cue cursor move with them (the cues before it are past).
+function M.seekMovie(mv, secs)
+  if not (mv and mv.h and mv.read and mv.h.fps) then return 0 end
+  local target = math.floor(secs * mv.h.fps + 0.5)
+  local n = 0
+  while mv.index < target and mv.index < mv.h.frames - 1 do
+    local b = mv:read(mv.pos, 4)
+    if type(b) ~= "string" or #b < 4 then break end
+    local a1, a2, a3, a4 = b:byte(1, 4)
+    mv.pos, mv.size, mv.index = mv.pos + mv.size, ((a1 * 256 + a2) * 256 + a3) * 256 + a4, mv.index + 1
+    n = n + 1
+  end
+  mv.frame = mv.index - 1
+  mv.t = mv.index / mv.h.fps
+  local cues = mv.opts and mv.opts.cues
+  while cues and cues[mv.cueAt] and cues[mv.cueAt][1] < mv.index do mv.cueAt = mv.cueAt + 1 end
+  M.stats.seekFrames = n
+  return n
+end
+
+-- the music's synth renders the song's first `secs` and drops them (MusicEngine "skip", one "-- plus18" line) - the
+-- request's own send (ColosseumMusic keeps it local: read from the request's upvalues, nothing in that file changes)
+function M.skipMusic(secs)
+  local Mu = package.loaded["src.colosseum.ColosseumMusic"]
+  if not (Mu and Mu.request and debug and debug.getupvalue) then return false end
+  local send
+  for i = 1, 60 do
+    local name, v = debug.getupvalue(Mu.request, i)
+    if not name then break end
+    if name == "send" and type(v) == "function" then send = v; break end
+  end
+  if not send then return false end
+  send({ cmd = "skip", frames = math.floor(secs * 32000) })
+  M.stats.musicSkips = (M.stats.musicSkips or 0) + 1
+  return true
+end
+
+-- the front end's opening movie from `secs`: the picture waits (first frame shown) until the music's first chunk past
+-- the skip is queued (or 4 s), so the two start together
+function M.seekOpening(fe, secs)
+  local mv = fe and fe.st and fe.st.movie
+  if not mv then return false end
+  M.seekMovie(mv, secs)
+  local Mu = package.loaded["src.colosseum.ColosseumMusic"]
+  local skipped = M.skipMusic(secs)
+  local hold = { t = 0, q0 = Mu and Mu.stats and Mu.stats.queued or 0, music = skipped }
+  M.hold = hold
+  local oU = mv.update
+  mv.update = function(self, dt)
+    if M.hold == hold then
+      hold.t = hold.t + (dt or 0)
+      if not self.image then local okS = pcall(self.step, self); if okS then self.frame = self.index - 1 end end
+      local q = Mu and Mu.stats and Mu.stats.queued or 0
+      if (hold.music and q > hold.q0 + 1) or not hold.music or hold.t > 4 then
+        M.stats.holdS = hold.t
+        M.hold = nil
+      else return false end
+    end
+    return oU(self, dt)
   end
   return true
 end

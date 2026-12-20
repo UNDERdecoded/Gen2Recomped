@@ -16,6 +16,7 @@ return {
   -- 1 = out of the lift (south deck); 2 = down the roof stair (north)
   entries = { { 0, 0, 120, 180 }, { 0, 0, -176, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -110, z0 = -200, x1 = 110, z1 = 150,
     camCut = { h = 12 },
     wallH = 110,

@@ -67,6 +67,7 @@ M.MODEL_FILE = "^models/[%w_]+%.glb$" -- round 4
 M.ENTITY_LISTS = { "npcs", "triggers", "doors", "props", "zones", "obstacles" } -- round 7: + field obstacles
 M.OBSTACLE_KINDS = { crack = true, boulder = true, switch = true, gate = true, climb = true, water = true, deep = true, sign = true, shaft = true, lever = true, turn = true, lantern = true, lift = true, ice = true, fan = true, vent = true } -- round 11: ice / fan / vent (hm/HmGym11) -- round 8: shaft (an underwater light shaft: SURFACE); round 9: lever / turn (rail turntables)
 do local okP, P14 = pcall(require, "src.colosseum.plus.puzzle.Puzzle14"); if okP then for k in pairs(P14.KINDS) do M.OBSTACLE_KINDS[k] = true end end end -- plus14: type puzzles + gym mechanics (puzzle/Puzzle14)
+M.OBSTACLE_KINDS.crevice, M.OBSTACLE_KINDS.stepslot = true, true -- strength34: STRENGTH crevices / broken-stair slots (hm/Strength34)
 M.GROUND_KINDS = { hall = true, canyon = true, cave = true }
 M.ID_PATTERN = "^[%a_][%w_]*$"
 M.POLL = 1.0 -- seconds between hot-reload checks
@@ -493,6 +494,7 @@ function M.load(opts)
     elseif k == "room" and fromDev then c.devRooms[rec.id] = rec
     elseif k == "room" then
       if c.rooms[rec.id] then addErr(file .. ": room " .. rec.id .. " defined twice") else c.rooms[rec.id] = rec end
+      pcall(function() require("src.colosseum.plus.legends.LegendShape").apply(rec) end) -- legends12: the legends rooms reshaped (organic floors, rock depth, levels: legends/LegendShape over polish/PolishShape)
       pcall(function() require("src.colosseum.plus.polish.PolishEdge").apply(rec) end) -- polish8: a camera-side edge record (polish/PolishEdge) -> southH, parapet, apron
     elseif k == "trainers" then for _, t in ipairs(rec.list or {}) do c.trainers[rec.ns .. "." .. t.id] = t end
     elseif k == "encounters" then for _, t in ipairs(rec.tables or {}) do c.encounters[rec.ns .. "." .. t.id] = t end
@@ -554,10 +556,15 @@ function M.load(opts)
   do local okD, Dr = pcall(require, "src.colosseum.plus.assets.Dress"); if okD then local okA, eA = pcall(Dr.apply, c, fs, base, M); if not okA then c.errors[#c.errors + 1] = "dress: " .. tostring(eA) end end end -- interiors1: DRESS files (data/dress) over + rooms
   do local okT, T = pcall(require, "src.colosseum.plus.town.TownLink"); if okT then local okA, eA = pcall(T.apply, c); if not okA then c.errors[#c.errors + 1] = "town link: " .. tostring(eA) end end end -- plus12: CINDERSTEP's turn-off on R5 (town/TownLink)
   do local okLv, LvL = pcall(require, "src.colosseum.plus.lava.LavaLink"); if okLv then local okA, eA = pcall(LvL.apply, c); if not okA then c.errors[#c.errors + 1] = "lava link: " .. tostring(eA) end end end -- groudon1: LQ04's way down from the INNER VOLCANO (lava/LavaLink)
+  do local okDk, DkL = pcall(require, "src.colosseum.plus.deeplab.DeepLink"); if okDk then local okA, eA = pcall(DkL.apply, c); if not okA then c.errors[#c.errors + 1] = "deep link: " .. tostring(eA) end end end -- registeel1: LQ12's Deep Lab under the Rustgate mine (deeplab/DeepLink)
+  do local okSl, SlL = pcall(require, "src.colosseum.plus.spire.SpireLink"); if okSl then local okA, eA = pcall(SlL.apply, c); if not okA then c.errors[#c.errors + 1] = "spire link: " .. tostring(eA) end end end -- rayquaza1: LQ09's HIGHMESA SPIRE (spire/SpireLink)
+  do local okOc, OcL = pcall(require, "src.colosseum.plus.ocean.OceanLink"); if okOc then local okA, eA = pcall(OcL.apply, c); if not okA then c.errors[#c.errors + 1] = "ocean link: " .. tostring(eA) end end end -- kyogre1: LQ05's DROP-OFF on the seabed, the Blackwater undertows, the organic rooms' shapes + sculpted rock (plus/ocean)
   do local okL, LR = pcall(require, "src.colosseum.plus.legends.LegendRoad"); if okL then local okA, eA = pcall(LR.apply, c); if not okA then c.errors[#c.errors + 1] = "legend road: " .. tostring(eA) end end end -- legends r3: trail markers / chapter gates at the road doors (legends/LegendRoad)
   do local okP2, P2 = pcall(require, "src.colosseum.plus.prologue.P2Road"); if okP2 then local okA, eA = pcall(P2.apply, c); if not okA then c.errors[#c.errors + 1] = "p2 road: " .. tostring(eA) end end end -- plus17: chapter P2 THE LONG ROAD placed on R1 (prologue/P2Road)
   do local okCK, CK = pcall(require, "src.colosseum.plus.postgame.CellKit"); if okCK then local okA, eA = pcall(CK.apply, c); if not okA then c.errors[#c.errors + 1] = "cell kit: " .. tostring(eA) end end end -- postgame1: E2's recovery cells dressed (postgame/CellKit)
   do local okDL, DL = pcall(require, "src.colosseum.plus.desert.DesertLink"); if okDL then local okA, eA = pcall(DL.apply, c); if not okA then c.errors[#c.errors + 1] = "desert link: " .. tostring(eA) end end end -- desert: the deep desert zones joined to their road rooms (desert/DesertLink)
+  do local okSU, SU = pcall(require, "src.colosseum.plus.dex.ShadowUnique"); if okSU then local okA, eA = pcall(SU.apply, c); if not okA then c.errors[#c.errors + 1] = "shadow unique: " .. tostring(eA) end end end -- roster1: one Shadow per species across the disc's rows (cache, run time), the + roster, quests and trainers (dex/ShadowUnique)
+  do local okS34, S34 = pcall(require, "src.colosseum.plus.hm.StrengthLink34"); if okS34 then local okA, eA = pcall(S34.apply, c); if not okA then c.errors[#c.errors + 1] = "strength link: " .. tostring(eA) end end end -- strength34: the STRENGTH sites (crevices, steps, pockets) joined to their rooms (hm/StrengthLink34)
   M.crossCheck(c)
   return c
 end

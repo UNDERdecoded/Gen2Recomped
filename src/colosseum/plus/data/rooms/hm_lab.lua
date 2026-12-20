@@ -12,6 +12,7 @@ return {
   title = "QUARRY TRAIL", -- polish1: players reach it through gym 1's quarry passage (was "TEST: Field-move canyon")
   entries = { { 0, 0, 250, 180 }, { 0, 0, -250, 0 }, { 120, 0, -160, 180 }, { -160, 30, -270, 90 } }, -- 4: back from the fog flats (on the ledge)
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "canyon", x0 = -200, z0 = -300, x1 = 200, z1 = 360, -- polish1: z1 300 -> 360 (the camera stood inside the south wall)
     -- polish1: dressed as a Pyrite quarry canyon (M2_out's own dirt / canyon rock / Phenac cobbles, by reference) - it

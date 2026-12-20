@@ -19,6 +19,7 @@ return {
   title = "RELAY STATION ROOF",
   entries = { { 0, 0, 128, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -160, z0 = -200, x1 = 160, z1 = 170,
     wallH = 8,                                                     -- a low parapet: the sky and the desert show
     blocks = { { -160, -200, 160, -192 }, { -160, -200, -152, 170 }, { 152, -200, 160, 170 } }, -- (the low parapet never lets Wes over)

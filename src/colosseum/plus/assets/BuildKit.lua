@@ -188,6 +188,7 @@ end
 
 -- ---- shapes ------------------------------------------------------------------------------------------
 local SH = {}
+K.SH = SH -- modelsplus3: the shape table, exported (plus/modelsplus/MpBuild3 swaps the fence run)
 K.SH = SH
 local T = 3 -- wall thickness
 

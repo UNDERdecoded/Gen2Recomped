@@ -37,9 +37,13 @@ M.RESERVED = {
   },
   ["plus:road_r3"] = {
     "i6:to_i6_yard",            -- LEGENDS r10 (I6's relay-station service road): base + 1 (no appended R3 entry before it)
+    "lq14k:to_lq14_yard",       -- deoxys1 (LQ14's STARFALL RANGE service road): base + 2
   },
   ["plus:road_r4"] = {
     "i7:to_i7_platform",        -- LEGENDS r11 (I7's freight-platform turn-off): base + 1 (no appended R4 entry before it)
+  },
+  ["plus:sea_s1_deep"] = {
+    "kyogre1:to_lq05_shelf",    -- kyogre1 (LQ05's DROP-OFF in the GULL TRENCH, the way back up from the deep): base + 1
   },
 }
 pcall(function() require("src.colosseum.plus.postgame.CellKit").reserve(M.RESERVED) end) -- postgame1: E2's road cells' way-back entries, at the END of their roads' lists (postgame/CellKit)

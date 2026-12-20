@@ -26,6 +26,7 @@ return {
   -- 1 = in from the sealed stair (south); 2 = back from the shifting hall (north)
   entries = { { 0, 0, 176, 180 }, { 0, 0, -200, 0 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "cave", x0 = -150, z0 = -258, x1 = 150, z1 = 200,
     wallH = -2,
     south = { h = -2, gaps = { { -16, 16 } }, porch = 28 },

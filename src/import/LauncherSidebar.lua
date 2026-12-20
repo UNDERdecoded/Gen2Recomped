@@ -1038,7 +1038,7 @@ function Sidebar.install(RI)
     local info = GameVersion.info(version)
     if not info then return false, "unknown game" end
     -- Pokemon tools on a Zelda cartridge: there is nothing for them to open
-    if (info.engine == "zelda" or info.engine == "colosseum") and (tool.id == "map" or tool.id == "save" or tool.id == "translate"
+    if (info.engine == "zelda" or info.engine == "colosseum" or info.engine == "xd") and (tool.id == "map" or tool.id == "save" or tool.id == "translate" -- xd1: XD, as Colosseum
         or tool.id == "saveImport" or tool.id == "saveExport") then
       return false, Strings("not for this game")
     end
@@ -1681,7 +1681,7 @@ function Sidebar.install(RI)
     if mode == "video" then return "video" end
     -- the backdrop boots a POKEMON game's main menu; a Zelda one has none
     -- (nor Colosseum's viewer)
-    local notCart = function(v) return GameVersion.isZelda(v) or (GameVersion.isColosseum and GameVersion.isColosseum(v)) or Sidebar.extra(v) ~= nil end -- launcher1: an extra entry boots no cartridge menu
+    local notCart = function(v) return GameVersion.isZelda(v) or (GameVersion.isColosseum and GameVersion.isColosseum(v)) or (GameVersion.isXd and GameVersion.isXd(v)) or Sidebar.extra(v) ~= nil end -- xd1 -- launcher1: an extra entry boots no cartridge menu
     if notCart(mode) then return nil end
     if GameVersion.VERSIONS[mode] then return self.ready[mode] and mode or nil end
     if mode == "game" and self.section == "games" and self.gamesView == "game"

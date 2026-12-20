@@ -238,6 +238,19 @@ end
 
 -- SURF / DIVE patches: a flat disc of radius r (water or deep), a rim ring
 local function disc(B, r, c, rim)
+  -- polish12: a SHAPED pool (polish/PolishWater: an irregular shore inside r) - arg { r, signature }
+  if type(r) == "table" then
+    local W = require("src.colosseum.plus.polish.PolishWater")
+    local def = W.REG[r[2]]
+    if def then
+      W.fan(def, function(o, a, b2) M.tri(B, { o[1], 0.4, o[2] }, { b2[1], 0.4, b2[2] }, { a[1], 0.4, a[2] }, c) end)
+      -- the shore: a wet rim at the waterline, then foam fading onto the ground
+      local foam = { math.min(255, rim[1] + 40), math.min(255, rim[2] + 40), math.min(255, rim[3] + 40), 150 }
+      W.shore(def, 3, function(i1, i2, o2, o1) M.quad(B, { i1[1], 0.5, i1[2] }, { o1[1], 0.3, o1[2] }, { o2[1], 0.3, o2[2] }, { i2[1], 0.5, i2[2] }, 0, 1, 0, rim) end)
+      return
+    end
+    r = r[1]
+  end
   local n = 24
   for i = 0, n - 1 do
     local a0, a1 = i / n * 2 * math.pi, (i + 1) / n * 2 * math.pi
@@ -346,6 +359,13 @@ function M.skinnedWater(field, B, r, kind)
   W.uv = function(p) return p[1] / tile, p[3] / tile end
   local c = kind == "deep" and { 90, 130, 200, 200 } or { 230, 245, 255, 170 }
   local n = 24
+  if type(r) == "table" then -- polish12: a shaped pool's skin follows its outline (polish/PolishWater)
+    local def = require("src.colosseum.plus.polish.PolishWater").REG[r[2]]
+    if def then
+      require("src.colosseum.plus.polish.PolishWater").fan(def, function(o, a, b2) M.tri(W, { o[1], 0.8, o[2] }, { b2[1], 0.8, b2[2] }, { a[1], 0.8, a[2] }, c) end)
+      n = 0
+    else r = r[1] end
+  end
   for i = 0, n - 1 do
     local a0, a1 = i / n * 2 * math.pi, (i + 1) / n * 2 * math.pi
     M.tri(W, { 0, 0.8, 0 }, { sin(a0) * r, 0.8, cos(a0) * r }, { sin(a1) * r, 0.8, cos(a1) * r }, c)

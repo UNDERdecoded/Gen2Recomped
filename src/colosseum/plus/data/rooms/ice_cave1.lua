@@ -30,12 +30,13 @@ return {
     walls = {
       { -140, -100, -100, 100, 50 }, { 100, -100, 140, 100, 50 },          -- the ice's sides
       { -140, -110, 60, -100, 50 }, { 84, -110, 140, -100, 50 },           -- the ice wall north, one gap (x 60..84)
-      { -10, -40, 10, -20, 14 },                                           -- rock 1 (centre)
-      { 54, -100, 64, -86, 14 },                                           -- rock 2 (by the gap)
-      { -74, 30, -54, 50, 14 },                                            -- rock 3 (west)
-      { 30, 60, 46, 76, 14 },                                              -- rock 4 (east)
-      { 58, -8, 80, 8, 14 },                                               -- rock 5 (below the gap)
-      { -40, -80, -12, -64, 14 },                                          -- rock 6 (the hall's pillar)
+      -- (polish12: rock12 = the slide rocks drawn as sculpted rock by polish/PolishSculpt; the boxes stay the collision)
+      { -10, -40, 10, -20, 14, rock12 = true },                                           -- rock 1 (centre)
+      { 54, -100, 64, -86, 14, rock12 = true },                                           -- rock 2 (by the gap)
+      { -74, 30, -54, 50, 14, rock12 = true },                                            -- rock 3 (west)
+      { 30, 60, 46, 76, 14, rock12 = true },                                              -- rock 4 (east)
+      { 58, -8, 80, 8, 14, rock12 = true },                                               -- rock 5 (below the gap)
+      { -40, -80, -12, -64, 14, rock12 = true },                                          -- rock 6 (the hall's pillar)
       -- the landing: the valve alcove (west) and the channel corridor (east) down to THE DEEP RIME
       { -140, -250, -104, -160, 50 }, { -56, -250, 30, -160, 50 },
       { 30, -250, 74, -190, 50 }, { 106, -250, 140, -190, 50 },
@@ -57,8 +58,10 @@ return {
     haze = { 0.7, 0.82, 1.0, 0.06 },
   },
   look = {
-    rocks = { { 0, -30, 16.1, 19, snow = true }, { 59, -93, 10.6, 19, snow = true }, { -64, 40, 16.1, 19, snow = true }, { 38, 68, 13.3, 19, snow = true },
-      { 69, 0, 15.6, 19, snow = true }, { -26, -72, 18.1, 19, snow = true }, { -126, 128, 16, 34, lean = 0.2 }, { 128, 118, 14, 30, lean = -0.2 },
+    -- polish12: the slide rocks fitted to their collision boxes (a lump reaches 1.27 r: at 16-18 r Wes, stopped against
+    -- a box, stood INSIDE the drawn rock - pairs11f row 3); the two wide boxes as two lumps each
+    rocks = { { 0, -30, 9, 19, snow = true }, { 59, -93, 6.5, 17, snow = true }, { -64, 40, 10, 19, snow = true }, { 38, 68, 8.5, 18, snow = true },
+      { 64, 0, 7, 19, snow = true }, { 74, -1, 7, 16, snow = true }, { -33, -72, 8, 19, snow = true }, { -19, -71, 8, 17, snow = true }, { -126, 128, 16, 34, lean = 0.2 }, { 128, 118, 14, 30, lean = -0.2 },
       { -128, -230, 14, 30 }, { 130, -150, 12, 24 }, { -132, 40, 9, 16, snow = true }, { 132, 10, 8, 14, snow = true } },
     hideIce = true,
     ice = { { -100, -100, 100, 100, r = 26, soft = 7 } },

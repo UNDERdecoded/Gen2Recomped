@@ -1,0 +1,15 @@
+-- COLOSSEUM+ LEGENDS round 13: Phenac City (disc room M1_out, by reference) - chapter I8's side quests (COLOSSEUM_PLUS.md
+-- 4 SQ42 / SQ43). Opens once Realgam's doors stand open (disc flag 1117, READ ONLY).
+--   * OSSIE (I7's lamp man, retired to watch the fountains) - SQ42's Phenac farewell;
+--   * CORRA's parcel crate (I1's prop): SQ43 "Corra's Last Run" speaks through it, in front of CORRA.
+local OFFER = { discFlag = 1117 }
+return {
+  kind = "overlay",
+  room = "M1_out",
+  npcs = {
+    { id = "sq42_ossie", char = 30, x = 60, y = 0, z = 250, f = 180, talk = "sq42.talk_ossie", name = "sq42.ossie_name", when = OFFER },
+  },
+  triggers = {
+    { id = "sq43_crate", x = 126, y = 0, z = 280, w = 14, d = 10, script = "sq43.crate", when = OFFER },
+  },
+}

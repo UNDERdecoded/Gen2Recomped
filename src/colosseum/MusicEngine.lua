@@ -109,6 +109,7 @@ function E:handle(msg)
     self.songId = msg.songId
     self.err = nil
     return true
+  elseif msg.cmd == "skip" then if self.player and (tonumber(msg.frames) or 0) > 0 then self.player:render(math.floor(msg.frames), function() end) end; return true -- plus18: the song's first frames rendered and dropped (COLOSSEUM+ prologue: the opening movie joined mid-way)
   elseif msg.cmd == "law" then
     self.law = type(msg.law) == "table" and msg.law or nil
     return true

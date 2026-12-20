@@ -17,7 +17,7 @@ return {
     lit_l3 = "Wes resets the lamp's breaker. The east end glows, right up to the buffer stop.",
     lamp_on = "The lamp is burning steadily.",
     ossie_thanks = { "Light! Real light! I thought I'd be down here till the next century.", "This CHINCHOU found me in the dark and kept its lamps on for me the whole time. It likes you - I can tell. Take it with you." },
-    got_chinchou = "Wes received the CHINCHOU!",
+    got_chinchou = "Wes received the CHINCHOU! Its lights glow a warm gold - a LIGHT that kept the dark of B4 at bay.",
     got_chinchou_pc = "The CHINCHOU was sent to the PC.",
     ossie_bye = "I'm going UP. Daylight. Lots of it.",
     ossie_after = "Up and out, that's me. Thanks again!",

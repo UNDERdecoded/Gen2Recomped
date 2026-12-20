@@ -18,6 +18,7 @@ return {
   -- 1 = off the handcar (west); 2 = out of the freight cars' door
   entries = { { -140, 0, 40, 90 }, { 20, 0, 0, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     camCut = { h = 12 },
     kind = "cave", x0 = -180, z0 = -150, x1 = 180, z1 = 150,
     south = { h = 8, porch = 6 },

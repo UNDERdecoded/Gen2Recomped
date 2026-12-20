@@ -46,6 +46,7 @@ function Wide.install(enabled, supports)
   -- the live question: is this a battle NativeGen4 is staging?
   local function live(battle)
     if not (battle and battle.gen4Layout and battle:gen4Layout()) then return false end
+    if battle.battleStyle then return false end -- OPTIONS -> BATTLE UI: the donor's own flat screen
     local game = battle.game
     return enabled() and supports(game and game.overworld) or false
   end

@@ -19,6 +19,7 @@ return {
   title = "TRANSFER ROOM",
   entries = { { 0, 0, 106, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -110, z0 = -120, x1 = 110, z1 = 120,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 84,

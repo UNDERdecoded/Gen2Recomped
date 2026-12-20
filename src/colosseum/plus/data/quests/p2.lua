@@ -1,6 +1,8 @@
 -- COLOSSEUM+ round 17: chapter P2 "THE LONG ROAD" - its MAIN quest (COLOSSEUM_PLUS.md 3.4 P2, 4 SQ03-SQ06, 9 #2).
 -- When: after the opening, before Phenac - the gate is the first Outskirt Stand battle (disc flag 986, READ ONLY). Like
 -- every interlude it is optional and never blocks the story (3.2); it stays open after Phenac if it was never started.
+-- Round 18 (the user's cutscene request): in-engine scenes at the convoy (first sight, the lead truck dug out) and at the
+-- relay hut (first sight) - plus/prologue/PrologueScene (p.proCam / p.proShake / p.proCamEnd).
 -- Where: R1 THE LONG ROAD (plus:road_r1, ROAD r1-r9) - the SABLE DRIFT (a stranded convoy half buried west of the road a
 -- little past the Stand; a sandstorm blows over it until the lead truck is dug out), the SABLE FLATS RELAY HUT (ROAD's
 -- keeper; P2 builds the hut itself, its generator, its radio mast and yard) and SABLE RANCH (ROAD r2 / r6's outpost).
@@ -55,7 +57,14 @@ return {
     drift = function(p)
       if p.flag("drift") or not p.flag("asked") then return end
       p.setFlag("drift")
+      -- SCENE (round 18): the camera rises over the buried convoy in the blowing sand
+      p.lock()
+      if p.proCam then p.proCam({ road = true, x = 20, z = 2520, dyaw = 25, pitch = 38, dist = 230, secs = 2.6 }); p.wait(1.2); p.proShake(0.8, 1.6) end
       p.speaker(nil); p.say("drift_first")
+      if p.proCam then p.proCam({ road = true, x = 18, z = 2474, dyaw = -10, pitch = 24, dist = 90, secs = 1.6 }); p.wait(1.6) end
+      p.say("drift_hint")
+      if p.proCamEnd then p.proCamEnd(1.0) end
+      p.unlock()
     end,
     -- HALE, the lead driver
     talk_hale = function(p)
@@ -68,8 +77,12 @@ return {
       if p.flag("dug") then return end
       p.speaker(nil)
       if not p.yesno("dig_ask") then return end
+      p.lock()
+      if p.proCam then p.proCam({ road = true, x = 18, z = 2474, dyaw = 15, pitch = 26, dist = 70, secs = 1.0 }); p.wait(0.6); p.proShake(1.6, 0.8) end
       p.say("dig_lead")
       p.setFlag("dug"); p.setFlag("drift")
+      if p.proCamEnd then p.proCamEnd(0.8) end
+      p.unlock()
       if p.quest() ~= "active" then p.setQuest("active") end
       p.speaker("hale"); p.say("hale_thanks")
       p.speaker(nil); p.giveItem(13, 1)
@@ -95,7 +108,14 @@ return {
     relay = function(p)
       if p.flag("relay") then return end
       p.setFlag("relay")
+      -- SCENE (round 18): the relay hut on the flats, its mast, CORRA at the door
+      p.lock()
+      if p.proCam then p.proCam({ road = true, x = 450, z = 9000, dyaw = -30, pitch = 34, dist = 200, secs = 2.6 }); p.wait(2.0) end
       p.speaker(nil); p.say("relay_first")
+      if p.proCam then p.proCam({ road = true, x = 420, z = 8958, dyaw = 10, pitch = 20, dist = 70, secs = 1.4 }); p.wait(1.4) end
+      p.say("relay_corra")
+      if p.proCamEnd then p.proCamEnd(1.0) end
+      p.unlock()
     end,
     -- the old wild trail behind the hut: the first wild-trail encounter
     trail = function(p)

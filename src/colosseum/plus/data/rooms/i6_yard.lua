@@ -18,8 +18,9 @@ return {
   base = "M1_houseA_1F",
   title = "RELAY STATION YARD",
   -- 1 = in from the service road (south); 2 = out of the station's door
-  entries = { { 0, 0, 200, 180 }, { 0, 0, -116, 0 } },
+  entries = { { 0, 0, 200, 180 }, { 0, 0, -116, 0 }, { -146, 0, 100, 90 } }, -- legends14: 3 = down the SWITCHBACK from the MESA OBSERVATORY (E8)
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -200, z0 = -300, x1 = 200, z1 = 300,
     camCut = { h = 12 }, -- (the loading ledge's walls south of a walk: drawn as low shelves; collision unchanged)
     blocks = { { -200, 230, 200, 300 }, { -200, -300, 200, -232 } },   -- (behind the camera, not walked; and the strip behind the station - the
@@ -30,7 +31,7 @@ return {
     },
     dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = DIRT },
     polish = { edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 18, clear = { 0 }, apron = { s = "floor", tint = { 214, 190, 156 }, hold = 0.5 } },
-      faces = { inset = 1, peaks = 4, tint = { 214, 184, 150 } }, scree = { n = 3, r = 7, h = 5 },
+      faces = { inset = 1, peaks = 4, tint = { 178, 142, 112 } }, scree = { n = 3, r = 7, h = 5 }, -- (legends r12: the shaped sandstone a shade darker than the sand, so the berms read)
       surfaces = { trail = DIRT },
       trails = {
         { pts = { { 0, 236 }, { -8, 160 }, { 6, 80 }, { 0, 0 }, { 0, -110 }, { 0, -156 } }, w = 30, lift = 1.0, tint = { 196, 170, 136 } },
@@ -141,6 +142,7 @@ return {
     { id = "i6_aid_yard", x = 48, y = 0, z = 186, w = 10, d = 8, script = "i6.first_aid" },
     { id = "sq35_call", x = 92, y = 0, z = -70, w = 14, d = 40, script = "sq35.call", when = { all = { ASKED, { flag = "sq35.asked", is = false } } } },
     { id = "sq37_bin", x = -140, y = 0, z = 60, w = 16, d = 14, script = "sq37.f1", when = ASKED },
+    { id = "e8_switch_shut", x = -170, y = 0, z = 80, w = 10, d = 30, script = "e8.switch_shut", when = { flag = "e8.asked", is = false } }, -- legends14 (E8)
   },
   zones = { { id = "i6_yard_wild", x = -150, y = 0, z = 150, w = 40, d = 60, h = 30, table = "dex_roads.r3_sand", rate = 0.03 } },
   props = {
@@ -246,9 +248,12 @@ return {
     { id = "y_rock1", piece = "desert.rock_cluster", x = -176, y = 0, z = 190, f = 20 },
     { id = "y_rock2", piece = "desert.boulder_j", x = 176, y = 0, z = 40, f = 300 },
     { id = "y_bones", piece = "original3.bones", x = -60, y = 0, z = 150, f = 70, scale = 0.7, solid = false },
+    { id = "y_e8_post1", piece = "original.road_gate_post", x = -182, y = 0, z = 56, f = 90 }, { id = "y_e8_post2", piece = "original.road_gate_post", x = -182, y = 0, z = 104, f = 90 }, -- legends14: the SWITCHBACK's foot (E8)
+    { id = "y_e8_sign", piece = "original3.signpost_old", x = -160, y = 0, z = 116, f = 20, scale = 1.0 }, -- legends14
   },
   doors = {
     { id = "yard_out", x = 0, y = 0, z = 230, r = 12, to = { room = "plus:road_r3", entry = 1 } }, -- (LegendRoad points it at the appended R3 entry)
+    { id = "to_e8", x = -184, y = 0, z = 80, r = 12, to = { room = "plus:e8_grounds", entry = 1 }, when = { flag = "e8.asked" } }, -- legends14: the SWITCHBACK up to the MESA OBSERVATORY (E8)
   },
   finds = {
     { id = "i6_find_ledge", x = 180, z = -110, item = 21, n = 1 },                 -- HYPER POTION on the ledge

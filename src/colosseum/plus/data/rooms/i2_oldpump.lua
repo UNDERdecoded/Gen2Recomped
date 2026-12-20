@@ -23,6 +23,7 @@ return {
   -- 1 = from the cistern's north gantry (south); 2 = back from the transfer room (north-east)
   entries = { { 0, 0, 136, 180 }, { 90, 0, -112, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -130, z0 = -150, x1 = 130, z1 = 150,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 100,

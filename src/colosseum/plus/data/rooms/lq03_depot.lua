@@ -6,7 +6,7 @@
 --     ballast bed - polish trails in Mt. Battle's grey dust), the Stand's container cars and its old steam LOCOMOTIVE,
 --     the Under's blue SUBWAY TRAIN laid up on the middle road, crates, drums, oil stains, street lamps as point lights;
 --   * OLD HENNICK by the yard gate (south); the SWITCH TOWER (the Under's girder tower) at the east end, held by a
---     Snagem SMUGGLER (Shadow ABSOL) - beyond him the SERVICE STAIR down to B4 (plus:lq03_b4);
+--     Snagem SMUGGLER (Shadow ARBOK) - beyond him the SERVICE STAIR down to B4 (plus:lq03_b4);
 --   * the KILN YARD (north) behind a slatted fence on a concrete curb - seen through, never walked through - with the
 --     KILN CAR (one of the Under's subway cars, sealed): red-hot doors (the WATER type puzzle `fire_wall`), heat glow,
 --     embers and smoke from its roof, the WATER TOWER beside it with the valve lever (the second way: legendDouse),
@@ -32,6 +32,7 @@ return {
   -- 1 = the yard's gate (south, from the R4 spur); 2 = up from B4 into the kiln yard (west); 3 = up from B4 at the tower
   entries = { { 0, 0, 214, 180 }, { -196, 0, -150, 90 }, { 206, 0, 14, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -240, z0 = -300, x1 = 240, z1 = 330,
     blocks = { { -240, 252, 240, 330 } },                 -- (behind the camera, not walked)
     dress = { floor = CONCRETE, wall = REDROCK, trim = REDROCK, plate = DECK },

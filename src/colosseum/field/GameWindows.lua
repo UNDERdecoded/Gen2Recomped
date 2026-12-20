@@ -250,6 +250,10 @@ end
 -- o: { win = obj (position offset from the window's home + colour),
 --      els = { [element index] = obj }, label = function(el, k) -> text, colour, font,
 --      tex = the atlas for run-time pictures, skip = { [element index] = true } }
+-- story r71: an element's alpha at creation (0x80104B3C / 0x80104BD4) = its row alpha (+0x01) x its own sprite row's
+-- alpha (+0x07) / 255; 18 sprite rows have alpha < 255 (the CONTINUE disc band 158 = 51, the message box marks 189 =
+-- 128, menu_010's 192 = 204, ...). false = the old drawing (sprite alpha ignored).
+W.SPRITE_ALPHA71 = true
 function W:drawWindow(ui, id, o)
   local w = self.doc.windows[id]
   if not w then return false end
@@ -273,6 +277,7 @@ function W:drawWindow(ui, id, o)
     end
     local s = eo and eo.sprite or e.s
     local tex, sp = self:sprite(s, winTex)
+    do local sp0 = W.SPRITE_ALPHA71 and e.s and e.s > 0 and self.doc.sprites[e.s]; if sp0 and sp0.a and sp0.a < 255 then ea = ea * sp0.a / 255 end end -- story r71: 0x80104BD4
     if tex and sp and not (o.skip and o.skip[el.i]) and e.w ~= 0 and e.h ~= 0 then
       local aw = math.abs(e.w)
       local bk10 = require("src.colosseum.front.Vs10").blendBegin(e) -- front r10: the element's blend kind (row byte 0 bits 4-5: 1 multiply, 2 add; 0x80104A94 -> 0x80108C14)

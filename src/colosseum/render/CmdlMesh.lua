@@ -32,12 +32,14 @@ varying vec3 vNormal;
 #ifdef VERTEX
 uniform mat4 viewProj;
 uniform float flipY;
+uniform float zBias; // zfight1: a part's depth pull toward the camera (NDC units x w; 0 = none: the vanilla draw is unchanged)
 attribute vec4 VertexNormal;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vNormal = VertexNormal.xyz * 2.0 - 1.0;
     vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);
     p.y *= flipY;
+    p.z -= zBias * p.w;
     return p;
 }
 #endif
@@ -257,13 +259,24 @@ function CM:draw(viewProj, opts)
     end)
   end
   local parts = (view and not opts.noSort) and self.sorted or self.parts
+  -- story77: opts.pass = "opa" / "xlu" draws only the opaque / the translucent parts, so a caller can
+  -- draw every model's opaque parts before any translucent one (the game's OPA-then-XLU order; the
+  -- Realgam slot balls: the room's XLU balls write no depth, the props drawn after painted over them)
+  if opts.pass then parts = require("src.colosseum.render.XluPass77").filter(parts, opts.pass) end
   -- MATERIAL SUBSET (round 2): opaque parts first with an alpha test (cut-
   -- outs), depth written; then translucent parts (MObj render mode bit 30
   -- XLU, or material alpha < 1) alpha-blended with the depth test on and
   -- depth writes off, in material order; render mode bit 29 (no z update)
   -- also keeps the depth buffer. No per-part sort by distance yet.
   local lastCut = nil
+  -- zfight1: COLOSSEUM+ decor parts carry a small depth pull (part.zBias, plus/zfight/ZBias): coplanar decor wins its tie
+  -- with the surface under it instead of flickering; every other part (all vanilla models) draws with 0
+  local zbOk = sh.hasUniform and sh:hasUniform("zBias")
+  local lastZb = 0
+  if zbOk then sh:send("zBias", 0) end
   for _, p in ipairs(parts) do
+    local zb = p.zBias or 0
+    if zbOk and zb ~= lastZb then sh:send("zBias", zb); lastZb = zb end
     local xlu = p.translucent and not opts.noBlend
     local z14 = CM.Z14 ~= false -- models r14 (CM.Z14 = false: the old rule, for comparisons)
     local cut = xlu and ((z14 and p.alphaCut) or 0.02) or 0.3

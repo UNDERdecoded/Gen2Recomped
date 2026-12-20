@@ -32,7 +32,7 @@ return {
   },
   doors = {
     -- legends r8: THE ADIT MOUTH - walking into the dark mouth leads down into plus:i3_adit once WHIT has asked
-    { id = "i3_adit_mouth", x = 2, y = 0, z = 238, r = 8, to = { room = "plus:i3_adit", entry = 1 }, when = ASKED },
+    { id = "i3_adit_mouth", x = 2, y = 0, z = 238, r = 8, to = { room = "plus:i3_adit", entry = 1 }, when = { any = { ASKED, { flag = "i8.asked" } } } }, -- legends13: I8 goes down the mine too (its bulkhead in the adit)
   },
   obstacles = {
     { id = "i3_minehead_sign", kind = "sign", x = 12, y = 0, z = 212, f = 60, look = "i3.minehead_sign", piece = "original3.signpost_old" },
@@ -44,7 +44,7 @@ return {
   },
   triggers = {
     -- the adit mouth before WHIT asks: the closed line (on the mouth's own spot)
-    { id = "i3_gate_closed", x = 6, y = 0, z = 238, w = 6, d = 10, script = "i3.gate_closed", when = { all = { OFFER, { flag = "i3.asked", is = false } } } },
+    { id = "i3_gate_closed", x = 6, y = 0, z = 238, w = 6, d = 10, script = "i3.gate_closed", when = { all = { OFFER, { flag = "i3.asked", is = false }, { flag = "i8.asked", is = false } } } },
     -- SQ21: back at WHIT with BRASK's ledger
     { id = "sq21_hand_in", x = 18, y = 0, z = 224, w = 16, d = 16, script = "sq21.hand_in", when = { all = { { flag = "sq21.ledger" }, { flag = "sq21.done", is = false } } } },
   },

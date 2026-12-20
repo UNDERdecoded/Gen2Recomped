@@ -131,12 +131,42 @@ function R.tables(s, m)
         for _, k in ipairs(R.KINDS) do
           if count * k.size <= span and span < count * k.size + 8 then t.stride, t.kind = k.size, k.kind; break end
         end
+        -- story r74: Agate's M3_out keeps 64 bytes after its 12 character rows (no pointer bounds them), so the span
+        -- test read them as raw and Agate Village had no villagers (and no talks: 60 native-54 calls to its rows).
+        -- A table whose rows all have the character row's shape (+0x0A u16 0, the script word 0 or 0x0100xxxx) is a
+        -- character table however much follows it. The disc scan (scratch r74 lua74/relscan74.lua): M3_out only.
+        if t.kind == "raw" and count * R.NPC <= span and R.npcRows(s, base + b.addend, count) then t.stride, t.kind = R.NPC, "npcs" end
+        -- story r77 (cache 76): the same for 0x18-row box tables (M1_out 14 rows + 40 bytes, M2_enter_1F_2 3 + 16)
+        if t.kind == "raw" and count * R.BOX <= span and R.boxRows(s, base + b.addend, count) then t.stride, t.kind = R.BOX, "boxes" end
         out[#out + 1] = t
         used[i], used[i + 1] = true, true
       end
     end
   end
   return out, base, sec
+end
+
+-- story r74: do count rows at o all have the character row's shape?
+function R.npcRows(s, o, count)
+  for i = 0, count - 1 do
+    local r = o + i * R.NPC
+    if r + R.NPC > #s then return false end
+    local sc = u32(s, r + 0x14)
+    if u16(s, r + 0x0A) ~= 0 or not (sc == 0 or math.floor(sc / 65536) == 0x100) then return false end
+  end
+  return true
+end
+
+-- story r77: do count 0x18-byte rows at o all read as six plain floats (finite, |v| < 100000)?
+function R.boxRows(s, o, count)
+  for i = 0, count * 6 - 1 do
+    local p = o + i * 4
+    if p + 4 > #s then return false end
+    local v = f32(s, p)
+    local e = math.floor(u32(s, p) / 8388608) % 256
+    if e == 255 or v ~= v or math.abs(v) >= 100000 then return false end
+  end
+  return true
 end
 
 function R.npc(s, o)

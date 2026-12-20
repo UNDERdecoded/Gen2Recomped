@@ -15,8 +15,8 @@ return {
   speakers = { brigg = { name = "brigg_name", npc = "sq05_brigg" } },
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "plus:road_r1", x = 560, z = 15250 } },
-    { id = "post1", text = "step_post1", flag = "post1", where = { room = "plus:road_r1", x = 470, z = 15820 } },
-    { id = "post2", text = "step_post2", flag = "post2", where = { room = "plus:road_r1", x = 700, z = 15300 } },
+    { id = "post1", text = "step_post1", flag = "post1", where = { room = "plus:road_r1", x = 430, z = 15760 } },
+    { id = "post2", text = "step_post2", flag = "post2", where = { room = "plus:road_r1", x = 360, z = 15330 } },
     { id = "post3", text = "step_post3", flag = "post3", where = { room = "plus:road_r1", x = 330, z = 15640 } },
     { id = "back", text = "step_back", flag = "done", where = { room = "plus:road_r1", x = 560, z = 15250 } },
   },

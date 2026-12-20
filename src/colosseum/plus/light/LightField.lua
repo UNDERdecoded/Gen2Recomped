@@ -525,6 +525,8 @@ function M.tick(session, f, dt)
   M.sq57(session) -- LIGHT r2
   pcall(function() require("src.colosseum.plus.light.LightDepths").tick(session, f) end) -- LIGHT r4: E9's gate (the three sealed hearts) and the shifting hall's sight
   do local okLv, eLv = pcall(require("src.colosseum.plus.lava.LavaField").tick, session, f, dt); if not okLv then M.lavaError = tostring(eLv) end end -- groudon1: LQ04's crusts, sluices, heat (plus/lava)
+  do local okDl, eDl = pcall(require("src.colosseum.plus.deeplab.DeepField").tick, session, f, dt); if not okDl then M.deepError = tostring(eDl) end end -- registeel1: LQ12's magnet plates, laser curtains, shutters, vault (plus/deeplab)
+  do local okSp, eSp = pcall(require("src.colosseum.plus.spire.SpireField").tick, session, f, dt); if not okSp then M.spireError = tostring(eSp) end end -- rayquaza1: LQ09's updraft well, gale bridges, veiled stair (plus/spire)
   pcall(function() require("src.colosseum.plus.light.LightQuests").tickNight(session.store) end) -- LIGHT r3: + flag light.night (SQ29)
   if M.unlocked(session.store) then M.checkTiers(session, f) end
 end

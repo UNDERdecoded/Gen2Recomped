@@ -216,7 +216,7 @@ function M.build(f, def)
   end
   M.box(wb, S, x0 - P, z0, x0, z1, 0, h)
   M.box(wb, S, x1, z0, x1 + P, z1, 0, h)
-  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def)) do M.box(wb, S, w[1], w[2], w[3], w[4], 0, w[5] or h) end -- polish8: drawn through the camera cut (polish/PolishEdge.drawWalls)
+  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def, true)) do M.box(wb, S, w[1], w[2], w[3], w[4], 0, w[5] or h) end -- polish8: drawn through the camera cut (polish/PolishEdge.drawWalls; zfight1: set apart there)
   -- round 9 (verticality): RAMPS drawn as flights of STAIRS (one step per ~8 u; the collision is the smooth ramp)
   for _, r in ipairs(def.ramps or {}) do
     local axis = r.axis or "z"
@@ -234,7 +234,7 @@ function M.build(f, def)
     end
   end
   -- round 9: raised levels (ledges / mesa tiers): the wall kit on the sides, the FLOOR surface on top
-  for _, l in ipairs(def.levels or {}) do
+  for _, l in ipairs(require("src.colosseum.plus.zfight.ZGeom").levels(def.noLevelDraw and {} or def.levels or {})) do -- zfight1: a DRAW copy with coincident faces / tops set apart (plus/zfight/ZGeom); kyogre9: an ocean room's smooth tier tops draw instead (ocean/OceanShape smoothTops)
     M.box({ wall = bufs.wall, band = bufs.band, trim = bufs.floor }, { wall = S.wall, band = S.band, trim = S.floor }, l[1], l[2], l[3], l[4], 0, l[5] or 30)
   end
   local out, tris = {}, 0
@@ -255,7 +255,9 @@ function M.mesh(f, parts)
     if p.translucent then meshes[#meshes].translucent = true end -- polish2: soft-edged ground patches / foam (vertex alpha)
   end
   local bytes = Cmdl.build({ meshes = meshes }, function(t) return t and t.name or nil end)
-  return require("src.colosseum.render.CmdlMesh").fromBytes(bytes, f.texCache)
+  local cm, err = require("src.colosseum.render.CmdlMesh").fromBytes(bytes, f.texCache)
+  if cm then pcall(function() require("src.colosseum.plus.zfight.ZBias").apply(cm, parts) end) end -- zfight1: layer ranks: a layer lying ON another wins its depth tie (plus/zfight/ZBias)
+  return cm, err
 end
 
 return M

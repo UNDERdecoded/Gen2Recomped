@@ -20,6 +20,7 @@ return {
   title = "DACE'S CAMP",
   entries = { { 0, 0, 70, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -200, z0 = -260, x1 = 200, z1 = 300,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     blocks = { { -200, 124, 200, 300 } },                -- (behind the camera: the dune gap from the trail)

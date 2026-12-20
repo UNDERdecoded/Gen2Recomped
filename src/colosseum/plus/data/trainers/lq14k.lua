@@ -38,7 +38,7 @@ return {
     { id = "rask", name = "rask_name", model = "pkx_kenkyuin_a1", stage = "D1_labo_B1_bf", prize = 5200, lose = "whiteout", ai = AI,
       intro = "rask_intro", after = "rask_after", beaten = "rask_beaten",
       mons = {
-        { species = 321, level = 64, shadow = "sh84" },
+        { species = 340, level = 64, shadow = "sh84" },
         { species = 126, level = 64, moves = { 53, 9, 7, 129 }, item = 215 },        -- Magmar (Flamethrower, ThunderPunch, Fire Punch, Swift; Charcoal)
         { species = 110, level = 64, moves = { 188, 261, 114, 85 }, item = 200 },    -- Weezing (Sludge Bomb, Will-O-Wisp, Haze, Thunderbolt; Leftovers)
       } },

@@ -41,6 +41,7 @@ local M = {}
 M.ON = true
 M.WALK_S = 0.1 -- 3 captured frames (the field renders at 30 a second: see the header)
 M.CAP = 180
+M.WALK68 = true -- story68: the walk-on ends when Wes crosses the plane (field/Walk68), not after WALK_S
 M.stats = { holds = 0, warps = 0, frames = 0, capped = 0 }
 
 local function num(v) return type(v) == "number" and v or 0 end
@@ -103,8 +104,18 @@ function M.step(ev, dt)
   local f = ev.f
   if h then
     if h.walk then
+      local W68 = M.WALK68 and require("src.colosseum.field.Walk68")
+      if W68 and W68.ON and h.w68 and f.player then -- story68: the warp on the frame Wes's segment crosses the plane (0x801101B4)
+        local p = f.player
+        local hit = W68.crossed(f.coll, h.plane, h.lx, h.ly, h.lz, p.x, p.y, p.z)
+        h.lx, h.ly, h.lz = p.x, p.y, p.z
+        h.wt = (h.wt or 0) + num(dt)
+        if not hit then return true end
+        M.stats.walk68 = h.wt
+      else
       h.walk = h.walk - num(dt)
       if h.walk > 1e-6 then return true end
+      end
       ev.hold66 = nil
       if ev.phase then return true end
       M.stats.warps = M.stats.warps + 1
@@ -122,6 +133,11 @@ function M.step(ev, dt)
     local k = warpLink(ev, h.plane)
     if k and not ev.phase then
       h.k, h.walk = k, M.WALK_S
+      if M.WALK68 and f.player then -- story68: field/Walk68 (the walk-into test) when the room has the plane's triangles
+        local W68 = require("src.colosseum.field.Walk68")
+        h.w68 = W68.ON and W68.tris(f.coll, h.plane) ~= nil
+        h.lx, h.ly, h.lz, h.wt = f.player.x, f.player.y, f.player.z, 0
+      end
       return true
     end
     ev.hold66 = nil

@@ -20,6 +20,7 @@ return {
   -- 1 = down from the switch tower's stair (south-east); 2 = down from the kiln yard's stair (north-west)
   entries = { { 136, 0, 170, 270 }, { -128, 0, -170, 90 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -160, z0 = -200, x1 = 160, z1 = 200,
     south = { h = 8, porch = 6 },                         -- the camera side: a low cut wall (the game's interiors)

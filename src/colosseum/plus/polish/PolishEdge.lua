@@ -118,7 +118,30 @@ function M.cutWalls(g, k)
 end
 
 -- the walls a room DRAWS (HmGround strata, HmDress boxes, PolishTerrain faces): the camera cut when the room has one
-function M.drawWalls(def)
+function M.drawWalls(def, forDraw)
+  local list = M.drawWalls8(def)
+  -- polish12: the drawing (HmGround / HmDress / PolishTerrain: forDraw = true) leaves out the walls polish/PolishSculpt
+  -- draws as one sculpted rock surface; the audit and the tests (forDraw nil) still see every box
+  if forDraw then
+    local okS, Sc = pcall(require, "src.colosseum.plus.polish.PolishSculpt")
+    if okS and Sc.active(def) then
+      local keep = {}
+      for _, w in ipairs(list) do if not Sc.sculpted(def, w) then keep[#keep + 1] = w end end
+      list = keep
+    end
+    -- zfight1: the DRAWN walls set apart where they lie on each other / on the perimeter's faces (plus/zfight/ZGeom.after;
+    -- the collision keeps def.walls)
+    local okZ, Z = pcall(require, "src.colosseum.plus.zfight.ZGeom")
+    if okZ and def and def.x0 and def.z0 and def.x1 and def.z1 then
+      local G = require("src.colosseum.plus.hm.HmGround")
+      local h = def.wallH or G.WALL_H[def.kind or "hall"] or 34
+      local P = def.perim or G.PERIM
+      list = Z.after({ { def.x0 - P, def.z0 - P, def.x1 + P, def.z0, h }, { def.x0 - P, def.z0, def.x0, def.z1, h }, { def.x1, def.z0, def.x1 + P, def.z1, h } }, list, h)
+    end
+  end
+  return list
+end
+function M.drawWalls8(def)
   local walls = def and def.walls or {}
   if not (def and def.camCut and def.x0 and def.z0 and def.z1) then return walls end
   local c = def._cut8
@@ -160,6 +183,7 @@ end
 function M.apply(rec)
   pcall(function() require("src.colosseum.plus.polish.PolishPatch").apply(rec) end) -- polish10: look patches kept out of generated room files (polish/PolishPatch)
   pcall(function() require("src.colosseum.plus.polish.PolishStruct").apply(rec) end) -- polish11: structure passes (polish/PolishStruct)
+  pcall(function() require("src.colosseum.plus.polish.PolishWater").apply(rec) end) -- polish12: natural pool / dive outlines (polish/PolishWater)
   local g = rec and rec.ground
   if not g or g._edge8 or not (g.x0 and g.x1 and g.z1) then return false end
   local done = false

@@ -118,7 +118,7 @@ end
 
 -- the battler's motion row (Cam36's pkx rows): timing words and joint words
 local function motionRow(app, a, motion)
-  local D = require("src.colosseum.battle.BattleCam36").data(app.f)
+  local D = require("src.colosseum.battle.BattleCam36").data(app.f) or (P.xdRows and P.xdRows(app.f)) -- xd17: XD's motion rows (no Cam36 shot constants)
   local rows = D and D.pkx and a and D.pkx[a.archive]
   return rows and (rows[motion or 0] or rows[0]) or nil
 end
@@ -181,6 +181,7 @@ local function startRecord(app, s, i, r)
     if (r.share or 0) ~= 0 then
       for _, x in ipairs(s.def.recs) do if x.id == r.share and x.bank then src = x end end
     end
+    if src.xbank and P.xdBank then return P.xdBank(app, s, i, r, src, groupsOf(f, src.bank)) end -- xd17: an XD particle bank (GSparticle 3.2, src/xd/Xd17Bank)
     local bank = src.bank and bankOf(f, src.bank)
     if bank then
       local sys = Ps.new(bank)

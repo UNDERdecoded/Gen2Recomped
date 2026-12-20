@@ -147,6 +147,38 @@ function M.roadAdd(c, q)
   return true
 end
 
+-- legends13: `roomAdds = { { room, doors?, npcs?, obstacles?, triggers?, props?, entries? }, ... }` - a quest's additions
+-- on OTHER + rooms (I8's bulkhead door in the Rustgate adit), no edit to their files. `entries = { { key, at = { x, y, z, f },
+-- backDoor = { room, door } } }`: appended once per key; the far room's way-back door gets its number.
+function M.roomAdd(c, q, ad)
+  local room = c.rooms and c.rooms[ad.room]
+  if not room then return false, "room " .. tostring(ad.room) .. " not loaded" end
+  room._legendRoomAdds = room._legendRoomAdds or {}
+  if room._legendRoomAdds[q.id] then return true, "already" end
+  room._legendRoomAdds[q.id] = true
+  for _, l in ipairs({ "doors", "npcs", "obstacles", "triggers", "props" }) do
+    for _, e in ipairs(type(ad[l]) == "table" and ad[l] or {}) do
+      room[l] = room[l] or {}
+      if not find(room[l], e.id) then
+        local x = copy(e)
+        if l == "triggers" then x.y = x.y or 0; x.h = x.h or 4000 end
+        room[l][#room[l] + 1] = x
+      end
+    end
+  end
+  for _, en in ipairs(type(ad.entries) == "table" and ad.entries or {}) do
+    room.entries = room.entries or {}
+    room._entryKeys = room._entryKeys or {}
+    local ix = room._entryKeys[en.key]
+    if not ix then ix = #room.entries + 1; room.entries[ix] = copy(en.at); room._entryKeys[en.key] = ix end
+    local bd = en.backDoor
+    local far = bd and c.rooms[bd.room]
+    local _, d2 = find(far and far.doors, bd and bd.door)
+    if d2 and d2.to then d2.to.entry = ix end
+  end
+  return true
+end
+
 -- the content pass (LegendRoad.apply calls it first)
 function M.apply(c)
   M.stats.applied, M.stats.locks, M.stats.roadMarks, M.stats.adds = 0, 0, 0, 0
@@ -174,6 +206,15 @@ function M.apply(c)
   for _, id in ipairs(ids) do
     local ok, why = M.roadAdd(c, c.quests[id])
     if ok then M.stats.adds = M.stats.adds + 1 else M.stats.why[#M.stats.why + 1] = id .. ": " .. tostring(why) end
+  end
+  local rids = {} -- legends13: roomAdds (lists)
+  for id, q in pairs(c and c.quests or {}) do if type(q.roomAdds) == "table" then rids[#rids + 1] = id end end
+  table.sort(rids)
+  for _, id in ipairs(rids) do
+    for _, ad in ipairs(c.quests[id].roomAdds) do
+      local ok, why = M.roomAdd(c, c.quests[id], ad)
+      if ok then M.stats.adds = M.stats.adds + 1 else M.stats.why[#M.stats.why + 1] = id .. ": " .. tostring(why) end
+    end
   end
   return M.stats
 end
@@ -220,9 +261,35 @@ function M.migrate(store)
   return n
 end
 
+-- legends12: the MARKET CARD (SQ38's reward, flag sq38.key) is honoured in THE UNDER's marts - 10% off (the disc's
+-- money marts there; rooms M4_*); coupon marts and every other town are unchanged. One wrap of FieldShop:price
+-- (FieldShop:buy charges self:price, so the shown price and the charge agree).
+M.DISCOUNT = { flag = "sq38.key", prefix = "M4", rate = 0.9 }
+function M.discounted(price, roomName, owned)
+  if not owned or type(price) ~= "number" or price <= 0 then return price end
+  if type(roomName) ~= "string" or roomName:sub(1, #M.DISCOUNT.prefix) ~= M.DISCOUNT.prefix then return price end
+  return math.max(1, math.floor(price * M.DISCOUNT.rate + 0.5))
+end
+function M.installDiscount()
+  local ok, S = pcall(require, "src.colosseum.field.FieldShop")
+  if not ok or type(S) ~= "table" or S._l12card then return end
+  S._l12card = true
+  local oPrice = S.price
+  function S:price(id)
+    local p = oPrice(self, id)
+    local C = package.loaded["src.colosseum.front.Coupon9"]
+    if C and C.isCoupon and C.isCoupon(self) then return p end
+    local st = M._store
+    local okF, owned = pcall(function() return st and st:flag(M.DISCOUNT.flag) end)
+    local rec = self.f and self.f.rec
+    return M.discounted(p, rec and (rec.name or rec.archive), okF and owned)
+  end
+end
+
 -- LegendField.tick: rows installed once per content, migration once per store
 function M.tick(session)
   if not session then return end
+  M.installDiscount()
   local c = session.watcher and session.watcher.content
   if c and M._content ~= c then
     if M._applied ~= c then pcall(M.apply, c) end

@@ -12,13 +12,13 @@ return {
   offer = { flag = "p1.intro" },
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "plus:p1_bunks", x = 46, z = -110, label = "sq02.where" },
+  where = { room = "plus:p1_hall", x = -8, z = 22, label = "sq02.where" },
   flags = { "seen", "berry", "fed", "freed", "done" },
   speakers = { cask = { name = "cask_name", npc = "sq02_cask" } },
   steps = {
-    { id = "seen", text = "step_seen", flag = "seen", where = { room = "plus:p1_bunks", x = 46, z = -110 } },
-    { id = "berry", text = "step_berry", flag = "berry", where = { room = "plus:p1_lounge", x = 70, z = -26 } },
-    { id = "fed", text = "step_fed", flag = "fed", where = { room = "plus:p1_bunks", x = 46, z = -110 } },
+    { id = "seen", text = "step_seen", flag = "seen", where = { room = "plus:p1_hall", x = -8, z = 22 } },
+    { id = "berry", text = "step_berry", flag = "berry", where = { room = "plus:p1_lounge", x = 24, z = 18 } },
+    { id = "fed", text = "step_fed", flag = "fed", where = { room = "plus:p1_hall", x = -8, z = 22 } },
     { id = "out", text = "step_out", flag = "done", where = { room = "plus:p1_yard", x = 0, z = 300 } },
   },
   scripts = {

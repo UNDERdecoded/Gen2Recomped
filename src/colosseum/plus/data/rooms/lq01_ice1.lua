@@ -20,6 +20,7 @@ return {
   -- 1 = from the trail (the porch); 2 = back from the PIPE GALLERY (the landing)
   entries = { { 0, 0, 176, 180 }, { 72, 0, -180, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "cave", x0 = -140, z0 = -210, x1 = 140, z1 = 190,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 80,

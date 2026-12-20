@@ -7,6 +7,7 @@ local room = { -- (ROAD round 6: named so the round-6 block below can add to it)
   title = "OLD WELL CAVE",
   entries = { { 0, 0, 205, 180 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "cave",
     x0 = -180,
     z0 = -240,

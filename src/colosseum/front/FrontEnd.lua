@@ -121,7 +121,9 @@ function FE.summary(cache)
   if okS and type(sh) == "table" then
     for _, r in ipairs(sh.flags or {}) do if r.snag and flags[r.snag] and flags[r.snag] ~= 0 then out.snagged = out.snagged + 1 end end
   end
-  local function count(list) for _, m in pairs(list or {}) do if type(m) == "table" and m.purified then out.purified = out.purified + 1 end end end
+  -- story r71: 0x801EF214 counts the Shadow rows whose +0x14 PURIFIED flag is set - one per Shadow id (m.purified = the id)
+  local seen = {}
+  local function count(list) for _, m in pairs(list or {}) do if type(m) == "table" and m.purified and not (FE.PURIFIED_ROW71 and seen[m.purified]) then seen[m.purified] = true; out.purified = out.purified + 1 end end end
   count(st and st.party)
   local pc = load("colosseum_pc33.lua")
   if pc then for _, box in pairs(pc.boxes or pc) do if type(box) == "table" then count(box) end end end
@@ -279,7 +281,7 @@ function FE:scene(name)
         local oPose = m.mesh.setPose
         m.mesh.setPose = function(mesh, ...) local r = oPose(mesh, ...); pcall(MA.ambient, mesh); return r end
       end
-      pcall(FE.texAlphaFix, m.mesh, rec)
+      if not FE.TEXALPHA_SKIP[name] then pcall(FE.texAlphaFix, m.mesh, rec) end
       local a = A.new(m, nil, 0, 0, 0, 0)
       a.clip, a.frame = false, 0
       s = { m = m, a = a, rec = rec }
@@ -288,6 +290,15 @@ function FE:scene(name)
   self.scenes[name] = s
   return s or nil
 end
+
+-- story r70 (user bug: "a background that's not showing" behind CONTINUE / the top menu): menu_bg00's two ribbon
+-- layers (materials 2 / 3, the 64 x 64 stripe texture, the TEV colour stage only - .ctev active 0x40000000, no alpha
+-- stage) were forced to alpha 1 by texAlphaFix and covered the 640 x 480 Poke Ball backdrop (material 1). Dolphin
+-- (r70 kit dol/, c2 / c4: the top menu and the CONTINUE screen) shows the backdrop with faint ribbons: the
+-- material's own alpha (0.302 from the material clip) reaches them. RECONSTRUCTED: Front1Import.texAlpha reads the
+-- alpha-map field with the colour-map numbers (HSD's alpha map has no RGB_MASK: 3 = MODULATE, 4 = REPLACE, 5 = PASS),
+-- so the import list is not trusted for this scene; logo_demo (the case Dolphin proved in front r2) keeps the fix.
+FE.TEXALPHA_SKIP = { menu_bg00 = true }
 
 -- round 2: parts whose alpha is the texture's (Front1Import.texAlpha: alpha map REPLACE / BLEND at 1) keep
 -- alpha 1 after the material animation runs (it writes the material alpha the GX stage does not use)
@@ -513,17 +524,21 @@ function FE:drawTop(L)
   local rects = self:topRects()
   local cur = rects[st.sel]
   local skip = {}
-  self.W:drawWindow(self.ui, FE.WIN.TOP, { skip = skip })
+  -- story r70 (user bug: the CONTINUE screen's background): CONTINUE closes the top menu's windows first -
+  -- 0x800213D4: 0x80102568(0xAA, 0, 1) and (0x7F, 0, 1) - then opens window 0x16 (0x8010264C) over menu_bg00 alone;
+  -- the port kept drawing 0xAA / 0x7F under the summary (its multiply disc darkened the menu cards instead)
+  local closed = st.summary ~= nil and FE.SUMMARY_CLOSES ~= false
+  if not closed then self.W:drawWindow(self.ui, FE.WIN.TOP, { skip = skip }) end
   -- the hand cursor (the chosen element's second sprite, 606)
-  if cur then
+  if cur and not closed then
     local e = self.W.doc.elements[cur.i]
     local tex, sp = self.W:sprite(e.s2)
     local bx, by = require("src.colosseum.front.WinAnim7").cursor(self.W, FE.WIN.TOP, cur.i) -- round 7: the hand's sprite animation (0x186, the bob; 0x80104CA0)
     if tex and sp then self.ui:drawRect(tex, sp.x, sp.y, sp.w, sp.h, e.x + bx, e.y + by, e.w, e.h) end
   end
   if st.summary then pcall(require("src.colosseum.front.Wes4").draw, self) end -- round 4: Wes in element 722 (the member viewer's character path 0x8010A010), under the message box
-  self.W:drawWindow(self.ui, FE.WIN.HELP, {})
-  local help = (not st.ask) and self.doc.help and self.doc.help[st.sel]
+  if not closed then self.W:drawWindow(self.ui, FE.WIN.HELP, {}) end
+  local help = (not st.ask) and (not closed) and self.doc.help and self.doc.help[st.sel]
   local line = help and self:text(help)
   if line then
     local he = self.W.doc.elements[2698]
@@ -542,7 +557,7 @@ function FE:drawAsk(a)
   -- front r9: the question in the message window 0x10 (0x80106D3C kind 2; Dolphin's top menu save questions), else
   -- (older cache / B9.MSG_OFF) in the bottom box
   local okM, shown = true, false
-  if a.text and a.text ~= "" then okM, shown = pcall(require("src.colosseum.front.BattleMode9").msgWindow, self, a.text) end
+  if a.text and a.text ~= "" then okM, shown = pcall(require("src.colosseum.front.BattleMode9").msgWindow, self, a.text, a.win) end
   if not (okM and shown) and a.text and a.text ~= "" then
     local he = W.doc.elements[2698]
     local x, y = he and he.x or 95, he and he.y or 375
@@ -605,13 +620,24 @@ function FE.gradientBox(x, y, w, h, c1, c2, a)
   love.graphics.draw(m, x, y, 0, w, h)
 end
 
+-- story r70: the summary's four labels start with colour code 0x08 (its RGBA is dropped by the cache's text decoder);
+-- Dolphin's CONTINUE screen (r70 dol/c4) draws them orange: RECONSTRUCTED as the sampled (253, 172, 0); values white
+FE.SUMMARY_LABEL = { 253 / 255, 172 / 255, 0, 1 }
+FE.TIME_FMT = "%02d:%02d" -- story r70: Dolphin's summary shows "00:40" (two-digit hours)
+FE.CONTINUE_MSG_WIN = 0x0F -- story r70: the CONTINUE question's message window (0x80106D3C kind 1); nil = window 0x10
+-- story r71: the PURIFIED row's rule from code: window 0x16's element callback 0x80020F54 runs for elements 717 (label
+-- 0x2CD) and 721 (value 0x2D1) and clears their show bit (+0x04 bit 1) while 0x801EF214 - the count of Shadow table rows
+-- 1 .. n-1 whose +0x14 PURIFIED flag is set (0x801EEC74) - is 0. false = always shown (round 70)
+FE.PURIFIED_ROW71 = true
+function FE.purifiedRowShown(sm) return not FE.PURIFIED_ROW71 or ((sm and sm.purified) or 0) > 0 end
 function FE:drawSummary(sm)
   local W, ui = self.W, self.ui
   W:drawWindow(ui, FE.WIN.SUMMARY, { label = function(el)
     local m = el.e.m
-    if m == 6031 or m == 6032 or m == 6033 or m == 6034 then return (W:label(m, ui, 1) or ""):gsub("^8", ""), { 1, 1, 1, 1 }, 1, "left" end
+    if (m == 6034 or m == 6038) and not FE.purifiedRowShown(sm) then return nil end
+    if m == 6031 or m == 6032 or m == 6033 or m == 6034 then return (W:label(m, ui, 1) or ""):gsub("^8", ""), FE.SUMMARY_LABEL, 1, "left" end
     if m == 6035 then return sm.name, { 1, 1, 1, 1 }, 1, "left" end
-    if m == 6036 then local s = math.floor(sm.seconds or 0); return ("%d:%02d"):format(math.floor(s / 3600), math.floor(s / 60) % 60), { 1, 1, 1, 1 }, 1, "left" end
+    if m == 6036 then local s = math.floor(sm.seconds or 0); return (FE.TIME_FMT or "%d:%02d"):format(math.floor(s / 3600), math.floor(s / 60) % 60), { 1, 1, 1, 1 }, 1, "left" end
     if m == 6037 then return tostring(sm.snagged), { 1, 1, 1, 1 }, 1, "left" end
     if m == 6038 then return tostring(sm.purified), { 1, 1, 1, 1 }, 1, "left" end
   end })
@@ -646,6 +672,7 @@ function FE:choose(k)
         st.summary = nil
         if yes then self:handoff(false) end
       end)
+      st.ask.win = FE.CONTINUE_MSG_WIN -- story r70: 0x80021490 asks with 0x80106D3C KIND 1 = window 0x0F
     end
   elseif c == "options" then
     -- round 2: the game's OPTIONS page (0x80020C9C, front/Options2)
@@ -670,6 +697,7 @@ function FE:handoff(newGame)
   self:musicStop()
   if self.st and self.st.movie then self.st.movie:stop() end
   if newGame then pcall(FE.newGameFiles) end
+  if not newGame then pcall(function() require("src.colosseum.field.HoOh73").pending = true end) end -- story73: 0x80062948 -> 0x800886D0 (field/HoOh73)
   local host = self.host
   local ok, g = xpcall(function() return self.real.newGame(self.opts) end, debug.traceback)
   self:release()
@@ -710,7 +738,11 @@ function FE:update(dt)
     if done then
       if m then m:stop() end
       local after = st.arg.after
-      if after == "gs" then self:go("movie", { name = "gs_logo", sound = FE.SND.GS, after = "title" })
+      -- story r70 (user bug: no Genius Sonority jingle): 0x800364C8 starts the movie (0x801E189C), then
+      -- 0x80165A20(0x4D1, 0, 0x7F) = the MUSIC request (0x80165A44 with r6 = 1, native 104's call). 0x4D1 is a song
+      -- row (song 75): the effect player (ColosseumAudio.play) only logged it as "a song row", so the logo was silent.
+      -- FE.GS_AS_MUSIC = false: the old call
+      if after == "gs" then self:go("movie", FE.GS_AS_MUSIC == false and { name = "gs_logo", sound = FE.SND.GS, after = "title" } or { name = "gs_logo", music = FE.SND.GS, after = "title" })
       elseif after == "title" then self:go("title")
       elseif after == "titleback" then self:musicStop(); self:go("title", true)
       elseif after == "story" then self:handoff(true) end
@@ -718,7 +750,10 @@ function FE:update(dt)
   elseif self.state == "title" then
     self.acc = self.acc + dt
     local n = 0
-    while self.acc >= 1 / FE.FPS and n < 6 do self.acc = self.acc - 1 / FE.FPS; n = n + 1; self:titleFrame() end
+    -- story r68: stop the catch-up loop once a frame leaves the title (START's second -> "top", the music's end -> "movie"):
+    -- a slow frame (2+ frames owed) used to run titleFrame on the NEW state's table (slides nil -> Title2.lua:68)
+    local st0 = st
+    while self.acc >= 1 / FE.FPS and n < 6 and self.state == "title" and self.st == st0 do self.acc = self.acc - 1 / FE.FPS; n = n + 1; self:titleFrame() end
   elseif self.state == "top" then
     if st.bg then self:stepScene(st.bg, dt * FE.FPS) end
     st.camT = st.camT + dt * FE.FPS

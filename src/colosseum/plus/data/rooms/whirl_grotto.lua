@@ -1,0 +1,83 @@
+-- COLOSSEUM+ KYOGRE round 9 room "plus:whirl_grotto": THE GROTTO UNDER THE SHIP (LQ08 "Silver in the Storm"). Under the storm
+-- the sea is still: DIVEd down from the dark water by MORROW's stern, Wes comes into a reef cave whose roof is the ship's own
+-- hull hanging in the water (drawn - ocean/OceanHull, its underside). A winding gully north-west, kelp and coral, up a shelf
+-- to a LIGHT SHAFT: the AIR CAVE above (plus:whirl_cave), where the crew come and go without passing the whirlpools.
+local ROCK = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 56 }
+local SAND = { room = "M1_out", mat = 1, px = { 746, 42, 84, 84 }, tile = 40 }
+local PAVE = { room = "M1_out", mat = 1, px = { 196, 260, 248, 152 }, tile = 36 }
+return {
+  kind = "room",
+  id = "plus:whirl_grotto",
+  base = "M1_houseA_1F",
+  title = "THE GROTTO UNDER THE SHIP",
+  underwater = true,
+  -- 1 = DIVEd down from the shoals (under the stern); 2 = back down from the air cave (by its shaft)
+  entries = { { 30, 0, 236, 180 }, { -150, 30, -196, 0 } },
+  ground = {
+    kind = "cave", seatProps = true, --[[ kyogre9: the LEGENDS fix (LegendGround seats floor props on terrain relief; these flat tiers keep explicit y) ]] x0 = -280, z0 = -300, x1 = 240, z1 = 300,
+    wallH = -2,
+    dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = PAVE },
+    clear = { 0.01, 0.04, 0.07 },
+  },
+  ocean = {
+    amb = { 0.3, 0.42, 0.52 },
+    fog = { 220, 1000, 0.02, 0.08, 0.14 },
+    shape = {
+      cell = 8, simplify = 5,
+      areas = {
+        -- THE MOUTH (under the stern)
+        { "poly", h = 0, pts = { { -10, 210 }, { 40, 196 }, { 84, 214 }, { 90, 258 }, { 56, 284 }, { 6, 280 }, { -22, 250 } } },
+        -- THE GULLY: winding north-west
+        { "path", h = 0, w = 54, pts = { { 30, 220 }, { 70, 140 }, { 40, 60 }, { -40, 20 }, { -90, -40 }, { -110, -100 } } },
+        { "poly", h = 0, pts = { { -150, -70 }, { -70, -80 }, { -40, -130 }, { -90, -160 }, { -170, -140 } } },   -- the kelp hollow
+        { "disc", 100, 100, 30, h = 0 }, { "disc", -60, 70, 26, h = 0 },                                            -- side pockets
+        -- THE SHELF (30) and the shaft's pool
+        { "poly", h = 30, pts = { { -230, -170 }, { -170, -186 }, { -96, -176 }, { -76, -220 }, { -110, -262 }, { -190, -266 }, { -240, -226 } } },
+        { "cut", 20, 120, 14 }, { "cut", -10, 40, 12 },
+      },
+      ramps = {
+        { -140, -192, -92, -138, 30, 0, axis = "z" },   -- the hollow up onto the shelf
+      },
+      face = { h = 120, over = 24, amp = 15, scale = 26, low = 14, lowCrown = 50, tile = 56, tex = ROCK, crownTex = ROCK, tint = { 150, 190, 204 }, drips = 20, topDark = 0.7, seed = 97 },
+      ledge = { amp = 6, tex = ROCK, tint = { 176, 210, 220 } },
+    },
+    -- the ship's hull overhead (its underside), its keel along the gully
+    hull = {
+      at = { 20, 40, 260 },  -- (high over the camera: a dark roof at the fog's edge, never between the camera and Wes)
+      ship = { 0, -200, 200, 70, { n = 20, bow = 0.4, teeth = 1, bite = 0 } },
+      list = { -70, 14, 70, 12 }, off = 1.6, keel = -14, plank = 8, seam = 48, bottom = true,
+    },
+    boulders = { { 110, 230, 12, 8 }, { -20, 150, 10, 7 }, { 60, 20, 14, 9 }, { -150, -110, 10, 7 }, { -210, -240, 12, 8, y = 30 } },
+    glows = {
+      { 60, 6, 250, 8, c = { 0.35, 1.0, 0.9 } }, { 100, 6, 100, 7, c = { 0.5, 0.85, 1.0 } }, { -60, 6, 70, 7, c = { 0.95, 0.5, 0.9 } },
+      { -110, 6, -110, 8, c = { 0.3, 0.95, 1.0 } }, { -170, 36, -240, 9, c = { 0.9, 0.9, 0.7 }, pulse = 0.6 },
+    },
+    jellies = { { 40, 120, 70, 6 }, { -100, -60, 80, 7, c = { 0.5, 0.85, 1.0 } } },
+    shafts = { { -170, -226, 26, y0 = 30, y1 = 260 } },
+  },
+  look = { cam = { dist = 250, pitch = 0.78 } },
+  obstacles = {
+    { id = "grotto_up_shoals", kind = "shaft", x = 30, y = 0, z = 256, r = 16, to = { room = "plus:whirl_shoals", entry = 2 } },
+    { id = "grotto_up_cave", kind = "shaft", x = -170, y = 30, z = -226, r = 18, to = { room = "plus:whirl_cave", entry = 1 } },
+  },
+  triggers = {
+    { id = "lq08_grotto_in", x = 30, y = 0, z = 220, w = 70, d = 20, h = 30, script = "lq08.grotto", when = { flag = "lq08.seen_grotto", is = false } },
+  },
+  zones = { { id = "whirl_grotto_wild", x = -40, y = 0, z = 60, w = 120, d = 120, h = 30, table = "whirl.whirl_dive", rate = 0.03 } },
+  props = {
+    { id = "g_kelp1", piece = "original3.kelp_tall", x = 80, y = 0, z = 250, f = 0, solid = false, scale = 1.2 },
+    { id = "g_kelp2", piece = "original3.kelp_tall", x = -10, y = 0, z = 230, f = 90, solid = false },
+    { id = "g_weed1", piece = "original.seaweed", x = 70, y = 0, z = 160, f = 40, solid = false },
+    { id = "g_barn", piece = "original3.barnacle_rock", x = 90, y = 0, z = 60, f = 0, scale = 0.8 },
+    { id = "g_coral1", piece = "original.coral_rock", x = -70, y = 0, z = 40, f = 60, scale = 0.8 },
+    { id = "g_kelp3", piece = "original3.kelp_tall", x = -130, y = 0, z = -90, f = 30, solid = false, scale = 1.1 },
+    { id = "g_coral2", piece = "original.coral_rock", x = -60, y = 0, z = -120, f = 120 },
+    { id = "g_anchor", piece = "original2.rope_coil", x = 0, y = 0, z = 0, f = 0, solid = false },
+    { id = "g_kelp4", piece = "original3.kelp_tall", x = -220, y = 30, z = -190, f = 0, solid = false },
+    { id = "g_crate", piece = "under.crate_box", x = -120, y = 30, z = -250, f = 20, scale = 0.6 },
+  },
+  finds = {
+    { id = "whirl_f1", x = 100, z = 100, item = 109, n = 1, hidden = true },   -- STAR PIECE (the east pocket)
+  },
+  doors = {},
+}

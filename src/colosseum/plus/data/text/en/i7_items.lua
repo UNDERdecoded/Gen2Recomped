@@ -6,6 +6,6 @@ return {
   ns = "items",
   lines = {
     market_card_name = "MARKET CARD",
-    market_card_desc = "A dog-eared card signed by every stallholder in the Under's back streets: 'A FRIEND OF THE MARKET.'",
+    market_card_desc = "A dog-eared card signed by every stallholder in the Under's back streets: 'A FRIEND OF THE MARKET.' The Under's marts take 10% off.",
   },
 }

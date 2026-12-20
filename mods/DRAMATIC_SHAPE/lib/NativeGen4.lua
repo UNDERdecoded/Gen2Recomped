@@ -58,7 +58,7 @@ function Native.installBattles(enabled,controls)
  local rawSetScissor,rawInterScissor,rawGetScissor=love.graphics.setScissor,love.graphics.intersectScissor,love.graphics.getScissor
  function Battle.draw(battle)
   local scale=Ground.syncRenderScale(battle.game)
-  if not enabled() or not Native.supports(battle.game and battle.game.overworld) or scale<=1 then return fullDraw(battle) end
+  if battle.battleStyle or not enabled() or not Native.supports(battle.game and battle.game.overworld) or scale<=1 then return fullDraw(battle) end
   local w=Battle.width(battle);local h=select(2,battle:uiSize())
   local canvas=battle.dramaticNativeSurface
   if not canvas or canvas:getWidth()~=w*scale or canvas:getHeight()~=h*scale then
@@ -136,6 +136,8 @@ function Native.installBattles(enabled,controls)
   return 1
  end
  local function context(battle)
+  -- a battle drawn in another game's style (OPTIONS -> BATTLE UI) is that game's flat screen
+  if battle and battle.battleStyle then return nil end
   local game=battle and battle.game
   local state=game and game.overworld
   if not enabled() or not Native.supports(state) then return nil end

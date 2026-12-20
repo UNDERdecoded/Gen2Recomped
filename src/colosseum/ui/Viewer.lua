@@ -604,6 +604,7 @@ function V:drawTop(L)
     g.printf(b.label, b.x, b.y + (b.h - f:getHeight()) / 2, b.w, "center")
   end
   local title = "POKEMON COLOSSEUM  -  PRE-ALPHA VIEWER (cache)"
+  if self.cache and self.cache.version == "xd" then title = "POKEMON XD  -  PRE-ALPHA VIEWER (cache)" end -- xd1: the XD cache in the same viewer
   local x0 = L.buttons[1].w + 10
   local x1 = L.buttons[#L.buttons].x - 10
   if x1 - x0 > f:getWidth(title) then

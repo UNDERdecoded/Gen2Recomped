@@ -20,6 +20,7 @@ return {
   title = "THE COLD-PLANT",
   entries = { { 0, 0, 160, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "cave", x0 = -160, z0 = -220, x1 = 160, z1 = 180,
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

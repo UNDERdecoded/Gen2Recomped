@@ -13,6 +13,7 @@ return {
   title = "SCRAP MARKET",
   entries = { { 0, 0, 168, 180 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -170, z0 = -185, x1 = 170, z1 = 262, wallH = 64, -- polish1: z1 200 -> 262 (the camera stood inside the south wall at the way in)
     dress = {
       floor = { room = "M2_out", mat = 7, px = { 532, 498, 244, 96 }, tile = 64 }, -- polish1: without the rect's stripe band

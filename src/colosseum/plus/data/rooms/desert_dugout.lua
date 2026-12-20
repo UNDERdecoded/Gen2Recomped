@@ -10,7 +10,8 @@ local room = {
   title = "ROSKA'S DUGOUT",
   entries = { { 0, 0, 92, 180 } },
   ground = {
-    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
+    camCut = { h = 8 }, -- polish11: 8 (was 12): the shape builder's rock rings on the camera side read as low ledges, under the audit's 12 u line; -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave",
     x0 = -130,
     z0 = -110,

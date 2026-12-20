@@ -247,7 +247,11 @@ function M.installRules()
       local before = d
       d, eff = Rules.lightDamage(d, eff, def, (att.lightBurst or 0) > 0 and (att.lightTier or 0) >= 2, D)
       if def and def.shadowId and before and d < before * D.shadowFactor then M.stats.capped = M.stats.capped + 1 end
+      -- groudon1 (user 2026-12-18): a Light hit that leaves a Shadow at its cap marks it (set in R.hurt once it holds)
+      if def and def.shadowId and def ~= att and (def.hp or 0) > 1 and (d or 0) >= def.hp - 1 then def.lightCapPend = true end
     end
+    -- groudon1: a battler hitting ITSELF (confusion, Hyper Mode's "attacked itself"): the next hurt on it is self-inflicted
+    if def and att == def then def.lightSelf = true end
     -- HALO GUARD: a hit on the guarded battler does nothing this turn
     if def and b and def.lightHalo == b.turn and att and att.side ~= def.side and (d or 0) > 0 then
       d = 0
@@ -266,6 +270,18 @@ function M.installRules()
 
   local oHurt = R.hurt
   R.hurt = function(b, m, d, ev, later)
+    -- groudon1 (user 2026-12-18): once a Light move left a Shadow at its capped HP, its OWN damage (recoil of its Shadow
+    -- moves, SHADOW HALF / END on itself, Hyper Mode or confusion hitting itself, Struggle) clamps at that HP for the rest
+    -- of the battle; the line and the motion still play. Damage from the other side follows the Light rules as before.
+    if m then
+      local selfHit = m.lightSelf or (b and b.lightActor == m)
+      m.lightSelf = nil
+      if selfHit and m.lightCapped and (m.hp or 0) > 0 and (d or 0) > 0 then
+        local keep = math.max(0, math.min(d, m.hp - m.lightCapped))
+        if keep < d then M.stats.selfHeld = (M.stats.selfHeld or 0) + 1; M.lastSelfHeld = { name = m.name, d = d, kept = keep, hp = m.hp } end
+        d = keep
+      end
+    end
     local from = m and m.hp
     -- HALO GUARD blocked it (R.damage gave 0): the line, the heart loss of a Shadow attacker
     if m and m.lightHaloHit and (d or 0) <= 0 then
@@ -280,6 +296,10 @@ function M.installRules()
       return
     end
     oHurt(b, m, d, ev, later)
+    if m and m.lightCapPend then
+      m.lightCapPend = nil
+      if (m.hp or 0) > 0 and m.hp <= 1 and m.shadowId then m.lightCapped = m.hp; M.stats.capMarked = (M.stats.capMarked or 0) + 1 end
+    end
     if b and b.lightOn and m and from and Rules.burstOnHit(m, from - (m.hp or 0), D) then M.startBurst(b, m, ev, "heavy hit") end
   end
 
@@ -310,7 +330,12 @@ function M.installRules()
       local mv = slot and b.data.moves[slot.id]
       if mv and mv.lightFx then return M.effect(b, a, m, slot, mv, ev, say) end
     end
-    return oAct(b, a, ev, say)
+    -- groudon1: whose action this is (recoil / self-damage inside it is that battler's own)
+    local prev = b and b.lightActor
+    if b then b.lightActor = m end
+    local r1, r2 = oAct(b, a, ev, say)
+    if b then b.lightActor = prev end
+    return r1, r2
   end
 
   local oTurn = R.turn
@@ -319,6 +344,14 @@ function M.installRules()
       for k = 1, 2 do for _, m in ipairs(b.sides[k].active or {}) do if m.side == 1 or m.lightTier then m.lightTook = true end end end
     end
     local ev = oTurn(b, actions)
+    -- groudon1: the held-at-the-cap mark leaves with the battler (switched out / snagged)
+    if b and b.sides then
+      for k = 1, 2 do
+        local on = {}
+        for _, m in ipairs(b.sides[k].active or {}) do on[m] = true end
+        for _, m in ipairs(b.sides[k].party or {}) do if m.lightCapped and (not on[m] or m.caught or not m.shadowId) then m.lightCapped = nil end end
+      end
+    end
     if b and b.lightOn then
       for k = 1, 2 do
         for _, m in ipairs(b.sides[k].party or {}) do

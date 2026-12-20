@@ -26,6 +26,7 @@ return {
   -- 1 = down the gatehouse stair from Phenac; 2 = back up the service stair from the tunnels (on the gallery)
   entries = { { 0, 0, 164, 180 }, { 0, 16, -128, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -140, z0 = -180, x1 = 140, z1 = 180,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 96,

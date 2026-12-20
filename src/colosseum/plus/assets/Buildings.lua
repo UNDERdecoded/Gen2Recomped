@@ -125,8 +125,10 @@ function M.expandOne(b, rec, out)
   local w, d = dims(b, st)
   local y = b.y or 0
   local id = M.PREFIX .. tostring(b.id)
+  if b.shell ~= false then -- kyogre5: `shell = false` - the building is its parts (a disc building by reference: Phenac's POKeMON CENTER)
   out.props[#out.props + 1] = { id = id, piece = "bk_" .. tostring(b.style or "phenac") .. "." .. tostring(b.kit or "shell_house"),
     x = b.x, y = y, z = b.z, f = b.f or 0, kit = M.shellKit(b, st), _bld = b.id }
+  end
   for i, p in ipairs(b.parts or {}) do
     local x, z = M.toWorld(b, p.x or 0, p.z or 0)
     local e = { id = ("%s_p%d"):format(id, i), piece = p.piece, x = r1(x), y = y + (p.y or 0), z = r1(z), f = ((b.f or 0) + (p.f or 0)) % 360,
@@ -292,6 +294,7 @@ function M.wrapStart(owner)
       for k, v in pairs(opts) do o[k] = v end
       o.fn = function(p, arg)
         p.mart = function(n) return M.openMart(p, n) end
+        p.pc = function() return M.openPC(p) end -- kyogre5: the POKeMON storage PC from a + script (HOLLOWMERE's nurse)
         return fn(p, arg)
       end
       opts = o
@@ -317,6 +320,20 @@ function M.openMart(p, n)
   M.stats.marts = M.stats.marts + 1
   for _ = 1, 60 * 60 * 10 do
     if not (shop.ui and shop.ui.kind == "mart") then break end
+    p.wait(0)
+  end
+  return true
+end
+
+-- kyogre5: the field's own PC (POKeMON storage: field/FieldShop openPC), waited on like the mart
+function M.openPC(p)
+  local f = M.state.field
+  local shop = f and f.scripts and f.scripts.shop
+  if not (shop and shop.openPC) then return false end
+  shop:openPC()
+  M.stats.pcs = (M.stats.pcs or 0) + 1
+  for _ = 1, 60 * 60 * 10 do
+    if not (shop.ui and shop.ui.kind == "pc") then break end
     p.wait(0)
   end
   return true

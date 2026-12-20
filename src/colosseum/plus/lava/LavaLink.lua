@@ -33,6 +33,10 @@ local function add(room, list, e)
 end
 
 function M.apply(c)
+  -- the cavern's rooms: their organic shapes (plus/lava/LavaShape) before anything else reads their collision
+  for id, room in pairs(c and c.rooms or {}) do
+    if tostring(id):find("^plus:lq04_") and room.shape then pcall(require("src.colosseum.plus.lava.LavaShape").apply, room) end
+  end
   local core = c and c.rooms and c.rooms[M.ROOM]
   if not core then return false, "no inner volcano" end
   local entry
@@ -44,16 +48,16 @@ function M.apply(c)
   local H = M.HATCH
   add(core, "doors", { id = "lq04_hatch", x = H.x, y = 0, z = H.z, r = 8, to = { room = M.CAVERN, entry = 1 },
     when = { flag = "lq04k.key" }, _lava1 = true })
-  -- the crew's FLAME GRATE across the metal span over the runnel (the only way onto the deep point): there once HALE has
-  -- asked; WATER douses it (the ORRE RANGERS' loan when nobody can - no soft-lock)
+  -- the crew's FLAME GRATE across the metal span over the runnel (the only way onto the deep point): there from the gate on
+  -- (an obstacle is built when the room is entered, so it may not wait for HALE's ask); WATER douses it (the ORRE RANGERS' loan when nobody can - no soft-lock)
   add(core, "obstacles", { id = "lq04_grate", kind = "type", thing = "fire_wall", x = 0, y = 0, z = -205, f = 0, w = 28, d = 10, h = 18,
     flag = "lq04k.doused", look = "lq04k.grate_look", hint = "lq04k.grate_hint", solvedLine = "lq04k.grate_done", doneLook = "lq04k.grate_after",
-    when = { flag = "lq04k.asked" } })
+    when = M.OFFER })
   add(core, "triggers", { id = "lq04_hatch_at", x = H.x, y = 0, z = H.z + 16, w = 26, d = 8, script = "lq04k.hatch",
     when = { flag = "lq04k.key", is = false } })
-  add(core, "npcs", { id = "lq04_hale", char = 43, x = 22, y = 0, z = -176, f = 270, talk = "lq04k.talk_hale", name = "lq04k.hale_name",
+  add(core, "npcs", { id = "lq04_hale", char = 29, x = 22, y = 0, z = -176, f = 270, talk = "lq04k.talk_hale", name = "lq04k.hale_name",
     when = { all = { M.OFFER, { flag = "lq04.done", is = false } } } })
-  add(core, "npcs", { id = "lq04_cindra", char = 30, x = 18, y = 0, z = -240, f = 0, trainer = "lq04k.cindra", sight = 44, name = "lq04k.cindra_name",
+  add(core, "npcs", { id = "lq04_cindra", char = 30, x = 6, y = 0, z = -236, f = 0, trainer = "lq04k.cindra", sight = 56, name = "lq04k.cindra_name",
     when = { all = { { flag = "lq04k.doused" }, { flag = "lq04k.key", is = false } } } })
   -- the hatch: a riveted collar (the Cipher lab's floor clamp / vent by reference), the crew's lamp post and drain pipes
   add(core, "props", { id = "lq04_collar", piece = "cipher_lab.floor_clamp", x = H.x, y = 0, z = H.z, f = 0, solid = false, scale = 1.3 })

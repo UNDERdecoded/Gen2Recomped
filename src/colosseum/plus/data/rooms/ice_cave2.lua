@@ -15,7 +15,8 @@ return {
   title = "THE DEEP RIME",
   entries = { { 0, 0, 176, 180 } },
   ground = {
-    camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
+    sculpt = { rise = 0.45 }, -- polish12: the sculpted rock (polish/PolishSculpt) rises gently on the camera side of the nooks
+    camCut = { h = 8 }, -- polish11: 8 (was 12): the shape builder's rock rings on the camera side read as low ledges, under the audit's 12 u line; -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -160, z0 = -240, x1 = 160, z1 = 190,
     wallH = 100,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
@@ -24,7 +25,7 @@ return {
       -- polish5: no black void past the cut south wall and the wall tops: the cave floor runs on into the dark, the rock tops carried out
       hall = { apron = { depth = 140, s = "floor", tint = { 120, 134, 156 } }, rim = { w = 110, s = "trim", tint = { 96, 108, 128 } } } },
     walls = {
-      { -30, -20, -14, -4, 14 }, { 20, 30, 36, 46, 14 },                  -- two rocks on the slick floor
+      { -30, -20, -14, -4, 14, rock12 = true }, { 20, 30, 36, 46, 14, rock12 = true }, -- (polish12: drawn sculpted)                  -- two rocks on the slick floor
       { -160, -240, -120, -170, 60 }, { 120, -240, 160, -170, 60 },       -- the seal's flanking buttresses
     },
     plates = { { 60, -200, 140, -120, 0.5 } },
@@ -43,7 +44,8 @@ return {
     haze = { 0.68, 0.8, 1.0, 0.07 },
   },
   look = {
-    rocks = { { -22, -12, 13, 19, snow = true }, { 28, 38, 13, 19, snow = true }, { -146, 120, 16, 34, lean = 0.2 }, { 146, 110, 14, 30, lean = -0.2 },
+    -- polish12: the slick floor's rocks fitted to their 16 u boxes (r 13 reached 16 u: Wes stood inside the drawn rock)
+    rocks = { { -22, -12, 8.5, 19, snow = true }, { 28, 38, 8.5, 19, snow = true }, { -146, 120, 16, 34, lean = 0.2 }, { 146, 110, 14, 30, lean = -0.2 },
       { -150, -200, 22, 64 }, { 150, -200, 22, 62 }, { -150, -10, 10, 18, snow = true }, { 150, 40, 9, 16, snow = true } },
     hideIce = true,
     ice = { { -60, -60, 60, 80, r = 22, soft = 7 } },

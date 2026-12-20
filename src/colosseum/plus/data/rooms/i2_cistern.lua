@@ -29,6 +29,7 @@ return {
   -- 1 = down the stair from the tunnels (south); 2 = back from the old pump room (on the north gantry)
   entries = { { 0, 0, 206, 180 }, { 0, 24, -170, 0 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -220, x1 = 150, z1 = 220,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 120,

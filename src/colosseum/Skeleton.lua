@@ -180,6 +180,7 @@ function S:pose(clip, frame)
       end
     end
   end
+  if self.chanHook then pcall(self.chanHook, self, chan, clip, frame) end -- strength2: a procedural pose over the clip (plus/hm/WesPush34)
   self:_compute()
   if self.ik and clip and not S.noIK then require("src.colosseum.SkeletonIK").solve(self, self.ik, mul34); self:_effectors() end -- models: _effectors
   self:_palette()

@@ -23,6 +23,7 @@ return {
   -- 1 = in from the stair (south); 2 = back from the echo hall (north)
   entries = { { 0, 0, 182, 180 }, { 0, 0, -232, 0 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     -- light3: a CAVE (the sculpted rock is plus/light/LightCave's look.cave; the box walls are collision only)
     kind = "cave", x0 = -170, z0 = -270, x1 = 170, z1 = 206,
     wallH = -2,

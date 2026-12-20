@@ -36,6 +36,7 @@
 
 local M = {}
 M.stats = { builds = 0, faces = 0, scree = 0, tris = 0, ms = 0 }
+M.TUCK = 0.4 -- zfight1: how far behind the flat face a skin's tucked end sits (u)
 M.SOFT = 0.38 -- polish2: patches / trails fade out over this share of their radius / width (false = round 1's hard outlines)
 local floor, min, max, abs, sqrt, cos, sin = math.floor, math.min, math.max, math.abs, math.sqrt, math.cos, math.sin
 local EPS = 0.01
@@ -57,7 +58,7 @@ function M.segments(def, opts)
   add({ axis = "x", c = x0, a0 = z0, a1 = z1, h = h, out = 1, perim = "w" })
   add({ axis = "x", c = x1, a0 = z0, a1 = z1, h = h, out = -1, perim = "e" })
   -- the inner walls: every side that faces the room (not a side flush with the perimeter)
-  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def)) do -- polish8: the camera cut (polish/PolishEdge)
+  for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def, true)) do -- polish8: the camera cut (polish/PolishEdge)
     local wh = w[5] or h
     if w[2] > z0 + EPS then add({ axis = "z", c = w[2], a0 = max(x0, w[1]), a1 = min(x1, w[3]), h = wh, out = -1, low = w.cut8 }) end
     if w[4] < z1 - EPS and (opts.south or w[4] < z1 - 30) then add({ axis = "z", c = w[4], a0 = max(x0, w[1]), a1 = min(x1, w[3]), h = wh, out = 1, low = w.cut8 }) end
@@ -147,6 +148,7 @@ local function skin(B, S, sg, seed, o)
       local a, b = as[i], bs[j]
       local d, dy = M.displace(sg.a0 + a, b, L, H, seed, o.inset or 3, sg.low and min(o.peaks or 14, H * 0.3) or o.peaks or 14) -- polish8: a camera-cut shelf keeps a low broken top
       d = d * kOut -- polish9
+      if M.TUCK > 0 then d = d - M.TUCK * max(0, 1 - d / (2 * M.TUCK)) end -- zfight1: the tucked ends go just BEHIND the flat face (they lay ON it: the skin and the wall flickered there)
       -- a tucked end must meet the flat face exactly
       local y = b + dy
       if sg.axis == "z" then pts[i][j] = { sg.a0 + a, y, sg.c + sg.out * d } else pts[i][j] = { sg.c + sg.out * d, y, sg.a0 + a } end
@@ -267,7 +269,7 @@ function M.rubbleList(def, opts)
   if want == nil then want = def.kind == "cave" or def.kind == "canyon" end -- (a built hall gets a coping instead: PolishEdge.apply)
   if not want then return {} end
   local hash2 = TT().hash2
-  local list = E.drawWalls(def)
+  local list = E.drawWalls(def, true) -- (polish12: not the sculpted rock)
   local out = {}
   local tall = {}
   for _, w in ipairs(list) do if not w.cut8 then tall[#tall + 1] = w end end

@@ -44,6 +44,25 @@ local function copy(t)
   return o
 end
 
+-- legends13 (ROSTER r1: "the R5 mouth walk was blocked by road dressing at the door", E2 cell 3): the WALK LANE of a trail
+-- mouth - from the way-back entry (newEntry.at; else LANE.front u in front of the door, on the road side) to the door
+-- circle - is kept free of colliders: a mark's decor piece standing within LANE.half u of that line is drawn but not solid
+-- (its road collision circle is not added; road/RoadDecor's `p.solid ~= false`). Pure; road units.
+M.LANE = { half = 22, front = 64 }
+function M.inLane(mk, door, x, z)
+  if not (door and door.x and door.z and x and z) then return false end
+  local ex, ez
+  local at = type(mk.newEntry) == "table" and mk.newEntry.at
+  if type(at) == "table" and at[1] and at[3] then ex, ez = at[1], at[3]
+  else ex, ez = door.x + ((door.x >= 0) and -M.LANE.front or M.LANE.front), door.z end
+  local vx, vz = door.x - ex, door.z - ez
+  local len2 = vx * vx + vz * vz
+  local t = len2 > 0 and math.max(0, math.min(1, ((x - ex) * vx + (z - ez) * vz) / len2)) or 0
+  local px, pz = ex + vx * t, ez + vz * t
+  local half = M.LANE.half + (t >= 1 and (door.r or 10) or 0)
+  return (x - px) ^ 2 + (z - pz) ^ 2 < half * half
+end
+
 -- one quest's mark onto its road room -> true | false, why
 function M.applyOne(c, q)
   local mk = q.roadMark
@@ -70,7 +89,11 @@ function M.applyOne(c, q)
   if type(seg) == "table" and type(mk.decor) == "table" then
     seg.decor = seg.decor or {}
     seg.decor.place = seg.decor.place or {}
-    for _, p in ipairs(mk.decor) do seg.decor.place[#seg.decor.place + 1] = copy(p) end
+    for _, p in ipairs(mk.decor) do
+      local cp = copy(p)
+      if M.inLane(mk, door, cp[2], cp[3]) then cp.solid = false; M.stats.laneFree = (M.stats.laneFree or 0) + 1 end -- legends13: never a collider in the mouth's walk lane
+      seg.decor.place[#seg.decor.place + 1] = cp
+    end
   end
   if type(seg) == "table" and type(mk.sand) == "table" then -- legends r9: the mouth's ground is the dunes' sand, no crust patch (road/Terrain kindL)
     seg.legendSands = seg.legendSands or {}

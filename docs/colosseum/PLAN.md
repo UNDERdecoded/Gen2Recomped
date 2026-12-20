@@ -152,6 +152,272 @@ Doors work and NPCs talk; `PROGRESS.md` has the numbers.
 * **Text box is ours for now** (the game's window art is a later polish
   item, phase 5).
 
+## Where round 77 left it (2026-12-19)
+
+**Cache 76** (shared_cache76): `BattleWin77Import` (the battle-win flag table, 607 rows / 604 names, and the trainer
+names) + `RoomRel.boxRows` (box tables followed by bytes: M1_out 14 marks, M2_enter_1F_2 3). **A won field battle sets
+its win flag** (`field/BattleWin77`, hooked in FieldBattle18): played, DAKIM 214 -> flag 3017 (d77a). **Dome 9 -> the
+tower is PLAYED**: the four ID badges are used from the bag at the wall slots (native 17 rows on planes 0-3 -> fns 8-11
+take items 533-536 and set 2763 / 2532 / 2533 / 2534; the last one sets 2764), door 130 opens, Wes walks into
+D4_tower_1F_1 (k77a, post-game, SPEED 1, no fixture). No touch rule needed; the story route works the same (the badges
+come from the domes' battles). The trainer rows' +0x04 word is the index into the trainer POKeMON table, not a flag.
+**Render fix (user report)**: the room's translucent parts are now drawn after the props and actors
+(`render/XluPass77`): dome 9's slot balls no longer show as hollow shells.
+
+**Next**: the trainer talk's name variable 0x59 (0x8018A21C) from the win flags; the HO-OH motion 161 (0x801DDEE4);
+the box tables' reader (`marks`, read by nothing); other rooms listed by the XLU scan (FORMATS "story round 77") to
+eye in play.
+
+## Where round 76 left it (2026-12-19)
+
+**No code change, no cache change (75).** New: `docs/colosseum/GAPS.md` (the vanilla gap audit by area, with evidence).
+**Realgam dome 9 -> the tower is BLOCKED in the port**: door 130's needed flag 2764 is set only by dome 9's own fn 7,
+which runs once the panel (fn 8, item 533) is used with 2532, 2533 and 2534 all set; who sets those three is not found
+(FORMATS "story round 76"), no save on D: has them, and round 42 passed the door only through the touch rule that round
+72 turned off on disc floors. **The battle-win flag table** (606 rows, flags 2910-3585) is read and not imported; the
+two raw box tables are noted for the next real bump. CONTINUE in Phenac plays Phenac's music (f76a: the r60 leftover is
+gone).
+
+**Next (top of GAPS.md)**: 1. the setter of 2532 / 2533 / 2534 (trainer rows' +0x04 blocks of 7, or Dolphin with a
+write watch from a Realgam savestate) - the story's tower route; 2. the battle-win table (import piece + a cache bump,
+with the box tables folded in - coordinator's go); 3. the HO-OH motion 161 (0x801DDEE4).
+
+## Where round 75 left it (2026-12-19)
+
+**No code change, no cache change (75).** **The Under is three walk areas** (room links + a static reach test of the
+collision, scratch r75 lua75/reachobj75.lua / reach74.lua): the main street (y67k_s02's spawn: shop, labo, hotel B1);
+the DECK in front of the hotel 1F and the junk shop (y 25), reached only through the hotel (B1 -> its stair -> 1F -> out);
+the SOUTH (kanpo, house A, the colosseum entrance), reached from M4_enter_1F (fn 12's walk-out) or the subway - the
+train from the lab's garage arrives there. Nothing is gated by a flag: no script toggles M4_out's wall objects 9 / 10 / 12
+(only object 36, flag 3533); the doors' needed flags are 1086 (labo) / 1094 (house A), both set. Played (SPEED 4):
+labo, hotel B1, hotel 1F (through B1, out onto the deck), the junk shop from the deck (u75a); kanpo from the entrance's
+walk-out (u75d); house A through the subway, out to its own patch of street and back (u75e: its street door is
+boxed in by crates from the south area - a fourth walk area). **Realgam's domes through their own doors** (common fn 12 rows): mid-story
+(y67m_s05) dome 1 -> 3 -> 4 (DAKIM, battle 214, won) -> 3 -> 1 -> 5, where BOPEN (410) beat the story party; post-game
+(r72c4_s145, the world map to D4_out_2) dome 1 -> 3 -> 4 (DAKIM again, won) -> 3 -> 1 -> 5 -> 6 -> 7 -> 9; dome 9's
+plane 7 to the tower did not fire (Wes never crossed it - not read why). No text notes. **The importer scan**: no other
+table followed by bytes is rejected as characters; two 0x18-row tables stay "raw" (M1_out 14 rows + 40 bytes,
+M2_enter_1F_2 3 rows + 16) - position boxes the port stores as `marks` and never reads; TV tables (TvImport, same span
+test) 12 found, none rejected; trainer / item / move / species tables are found by row runs, not spans.
+
+**Next**: dome 9 -> the tower in the post-game; the Ho-Oh scene's motion 161 / camera (0x801DDD28 / 0x801DDEE4 not
+read); the step fallback needs a late Dolphin state (not made: hours of play from Pyrite); keeping the two box tables
+would need a cache bump (coordinator's call).
+
+## Where round 74 left it (2026-12-19)
+
+**Cache 75** (`RoomRel` character tables with trailing bytes): Agate's M3_out had NO villagers in the port - its 12
+character rows are followed by 64 bytes no pointer bounds, the span test read the table as raw (disc scan: the only
+room). Imported under IMPORT_LOCK, published as shared_cache75 (RELOCATED_README UPDATE). The bump was landed before
+asking the coordinator - not to be repeated.
+
+**HO-OH scene from code** (`field/HoOh73` M.draw / M.step, +1 line Field:draw): species 250's own model, fade in 0.5 s,
+its cry, 17594, the result line, fade out 0.5 s (0x80265F94); the two open condition checks read (the card manager's
+"save found" byte; value 2222 = the top menu's session mode, 0 = story). **Rui in Wes's push** (`field/Partner74`): the
+scripts turn Rui (character 101) out of and back into the field object list with native 151 exactly as Wes (100), so she
+is in it by default. **The Agate cave stall** was the test driver: after house D Wes stands on the upper terrace (y 120),
+the cave plane is below (y ~13) - the planner aims in XZ only. **Step limit 18.5** kept; a Dolphin walk in the Phenac gym
+(r74 kit dol2) ends on the 8-high floor but does not decide it (the port's 5 reaches it too); the fallback stays held
+back (no Dolphin state for D4_tower_2F / M3_out). **The Under** from y67k_s02: labo / hotel B1 in and out; the hotel 1F,
+the junk shop and the south (houseA, kanpo, enter) are not reachable on foot in the port's collision from that save
+(static reach test, lua74/reach74.lua - every collision object counted, so a gate a script hides may be the cause).
+
+**Next**: the Under's south / hotel 1F from a later save (play forward) and the collision objects there; the fallback in
+Dolphin once a late state exists; Realgam's domes through their scripts (dome_1's row is hidden at y67m_s05).
+
+| Piece | File | State |
+|---|---|---|
+| character tables with trailing bytes | `RoomRel` (npcRows) | on, cache 75 |
+| HO-OH scene | `field/HoOh73` (M.draw / M.step) | on; camera / clip RECONSTRUCTED |
+| Rui in Wes's push | `field/Partner74` (+1 line Move33) | on |
+| tests | `tests/colosseum_round74_test.lua` | invented data |
+
+## Where round 73 left it (2026-12-19)
+
+**No cache change (74).** Colosseum suite at the end: see PROGRESS round 73.
+
+**The disc's HO-OH gift from code** (`field/HoOh73`): not a script - start.dol 0x800886D0 on the game-start path after
+a CONTINUE: story cleared (1144), all 48 listed Shadow ids purified, 2813 clear, value 2222 = 0 -> gift row 4 (HO-OH
+Lv70) to the party / PC / "no room", flag 2813, saved (FORMATS "story round 73"). Played with a logged fixture
+(r73fx_s00: the 48 PURIFIED flags set by hand): 17594 then 17595 (PC, the party full). **Seam for COLOSSEUM+ LQ16:
+`HoOh73.HOLD = function(f, why) return true end`** holds the vanilla gift on an eligible save; nil on a vanilla run.
+The + side's current hook (umbral/E12Link on native 217, species 250) never fires: no disc script gives HO-OH
+through 217 (POSTGAME r4 told by the coordinator). **The step height** (`field/Floor72.floor`): 18.5 above the feet
+on disc floors (0x8018E9B4: the raised point + 10.0); the game's fallback onto the highest floor is held back (4 rooms
+listed in the module). Sweeps with it: Pyrite 7, Phenac 7, Agate 6, Outskirt 1, Realgam 1 rooms in and out, the
+cloud_4 ramp and battle 319 again - no change.
+
+**Partner in the push**: read, not settled - the push list's entry bit 1 ("not solid") comes from the character's
++0x23 byte (0 by default = not solid), set by three script class methods; whether the partner ever gets 1 is not
+read. The port's Wes ignores Rui (as round 72's "Rui blocks a doorway" turned out: Move33 never pushes Wes off her).
+
+**Next**: the gift's presentation (0x80265F94: the HO-OH model + song 0xFA), 0x801D04E8 +0x41 and the save record type
+in the gift's condition; the partner's +0x23; the step fallback against Dolphin; the Under's doors (no later M4_out
+checkpoint on D:; y67k_s02's planner gives up near the hotel / junk shop).
+
+| Piece | File | State |
+|---|---|---|
+| HO-OH gift on CONTINUE | `field/HoOh73` (+1 line FrontEnd handoff, +1 line Field:update) | on; presentation RECONSTRUCTED; `HOLD` seam |
+| step height on disc floors | `field/Floor72.floor` (Move33, Partner44) | 18.5; fallback held back |
+| tests | `tests/colosseum_round73_test.lua` | invented data |
+
+## Where round 72 left it (2026-12-19)
+
+**No cache change (74).** Colosseum suite at the end: see PROGRESS round 72.
+
+**Walk-into rows by the crossing alone** (`Cross69.KEEP_ARM` off): the game's walls are one sphere of the row's radius
+at the raised point (0x8010F320; FORMATS "story round 72"), the same stop as the port's at a doorway; round 70's
+"0.2 short" was the test driver pressing Wes into the windmill's door frame. 46 crossings in 6 towns fired by the
+crossing alone (PROGRESS). Locked doors now stay locked (Pyrite's building, door 15 / flag 1034). **Field text from
+fight_common** (`field/FightText72`): 85 room-script message pushes (Mt. Battle) + M2_enter_1F_2's two lines.
+**Mt. Battle finished**: areas 2-10 and the crater's battle 319 (SOMEK) won - 100 / 100 with rounds 69-71; area
+rewards (POKe COUPONS from the rest-stop clerk) seen. **No floor slope limit** on disc floors (`field/Floor72`,
+0x8010E138 has no normal test): D2_cloud_4's ramp to the crater was unclimbable.
+
+**Town sweep leftovers, by owner** (round 72 runs s72*, real app SPEED 4):
+* STORY / Rui (`field/Partner44`, `Place70`): Rui is 9.0 behind Wes on arrival with no wall test (0x8012F610) - in
+  Pyrite she starts inside the house wall for a few frames after each exit (log "RUI IN A WALL?", hidden by the fade
+  in the pictures checked); after the driver's back-and-forth she can stand in a doorway in front of Wes (Agate,
+  s72aga: the cave plane never reached) - whether the game's character test (0x8010FDF8) includes the partner is
+  not read.
+* TEST DRIVER (scratch drive35): planes the grid planner cannot reach (Pyrite's cave_3F_1 plane at y 99, the
+  Under's hotel / junk shop from y67k_s02 - 15 s replans), early-story blocks (f65a_s09 Phenac: "Please! We need your
+  help!" turns Wes back - the game's scene), Realgam tower 2F from t66b_s03 (the trainer wins).
+* Not reached by the sweep: talking to every NPC, the Under's other doors, Realgam's domes.
+
+**Next**: Mt. Battle's after-100 (Ho-Oh's condition, the counter's record, re-challenge) from r72k3_s07; the game's
+step height (floor below the raised point + 10.0 = 18.5 above the feet) vs the port's 5; the partner in the character push (0x8010FDF8's list); the Under's rooms from a later
+checkpoint; Deep Colosseum still waits for the user's post-game card save (2683).
+
+| Piece | File | State |
+|---|---|---|
+| walk-into rows crossing only | `field/Cross69` KEEP_ARM, discFloor | off on Colosseum disc floors; + rooms / XD floors keep the touch rule |
+| no floor slope limit (disc floors) | `field/Floor72` (+1 line Move33, Partner44, Field) | on, from code |
+| field text in fight_common / base room | `field/FightText72` (+1 line FieldEvents) | on, search order RECONSTRUCTED |
+| tests | `tests/colosseum_round72_test.lua` | invented data |
+
+## Where round 71 left it (2026-12-19)
+
+**No cache change (74).** Colosseum suite at the end: see PROGRESS round 71.
+
+**The CONTINUE screen from code**: the PURIFIED row shows only while some Shadow row's +0x14 PURIFIED flag is set
+(0x80020F54 -> 0x801EF214; `FrontEnd.PURIFIED_ROW71`), and an element's alpha is its row alpha x its sprite row's
+alpha / 255 (0x80104BD4; `GameWindows.SPRITE_ALPHA71`, every window) - the disc's band (sprite alpha 51) is now
+faint as in Dolphin. **Flag 2683 is not on the disc**: a byte search of every file (all fsys entries decompressed)
+finds no setter literal; all computed setters listed (FORMATS "story round 71"). **Mt. Battle area 1** (zones 1-10,
+battles 220-229) won and D2_rest_1 reached (checkpoints r71g_*). **Door 97** opens in fn 18 as in the game.
+
+**Next**: 2683 needs Dolphin past the credits (a post-game card save from the user, or many hours of play) with a
+write watch on the flag's bit (its area-3 word from the flag table row +0x04 at run time); D2_rest_1 onward (areas
+2-10: valley_2 / 3, magma, cloud). Wes stopping 0.2 short of the windmill / fortune-teller planes (KEEP_ARM).
+
+| Piece | File | State |
+|---|---|---|
+| purified row rule | `front/FrontEnd` (PURIFIED_ROW71, purifiedRowShown) | on |
+| element x sprite alpha | `field/GameWindows` (SPRITE_ALPHA71) + `front/BattleMode9` MARK_ALPHA 0.8 | on |
+| tests | `tests/colosseum_round71_test.lua` | invented data |
+
+## Where round 70 left it (2026-12-19)
+
+**No cache change (74).** Colosseum suite at the end: see PROGRESS round 70.
+
+**Two user bugs in the front end, fixed from code and Dolphin** (r70 kit dol/: boot movies with the user's card save).
+The Genius Sonority logo's jingle is a MUSIC request (0x80165A20(0x4D1, 0, 0x7F); 0x4D1 = song 75) - the port sent it to
+the effect player, which skips song rows. The CONTINUE screen: the game closes the top menu's windows (0xAA / 0x7F)
+before window 0x16 and asks in message window 0x0F (0x80106D3C kind 1); and the top menu's backdrop (menu_bg00's Poke
+Ball picture) was hidden by its two ribbon layers drawn at alpha 1 (`FE.texAlphaFix`; Dolphin shows the material alpha
+0.302): `FE.TEXALPHA_SKIP.menu_bg00`. The message box's marks / white lines and the label colour are RECONSTRUCTED from
+Dolphin pixels (the box callbacks not read).
+**Rui's arrival spot from code** (`field/Place70`, 0x8012F610: 9.0 behind, the floor below Wes's y + 10, no wall test)
+and her step back inside 9.0 (`Partner44.MIN_GAP`, 0x8012DB94). **KEEP_ARM stays on**: with Rui 9.4 away, Wes still
+stops at z -42.7 in the windmill (plane -42.5) and in the fortune teller's house - his own wall test (slot 2), not Rui.
+With it on: 8 Pyrite doors in and out (r70g / r70h). **2683**: round 69's common_rel lead is species row 306's icon
+resource ids; no data-driven flag setter holds 2683. **Mt. Battle zone 3** won (MORT, battle 222; checkpoint r70i_s18).
+
+**Next**: why Wes's walls stop him 0.2 short of the windmill / fortune-teller exit planes (the game's mover: 0x8010F320
+slides first, then 0x801101B4 tests the slid segment - compare the walls there, Wes's radius, the plane's height);
+then KEEP_ARM off. 2683: a Dolphin post-game save with a write watch on the flag word. The summary's purified row rule
+(element 717 / 721 callbacks) and the disc band's look. Mt. Battle zones 4+ (from r70i_s18) and door 97. The platform's red zone
+numbers (r70: the zone number decal, not a fault) against Dolphin.
+
+| Piece | File | State |
+|---|---|---|
+| GS jingle as music | `front/FrontEnd` (FE.GS_AS_MUSIC) | on |
+| CONTINUE closes 0xAA / 0x7F, window 0x0F, labels, time | `front/FrontEnd` (FE.SUMMARY_CLOSES, CONTINUE_MSG_WIN, SUMMARY_LABEL, TIME_FMT) | on |
+| menu_bg00 ribbons at the material alpha | `front/FrontEnd` (FE.TEXALPHA_SKIP) | on |
+| message box marks + lines | `front/BattleMode9` (B9.MARKS70) | on, RECONSTRUCTED look |
+| Rui's arrival spot | `field/Place70` (+1 line Round44) | on |
+| her step back inside 9.0 | `field/Partner44` MIN_GAP | 9.0 (was 6) |
+| walk-into rows | `field/Cross69` | KEEP_ARM on |
+| tests | `tests/colosseum_round70_test.lua` | invented data |
+
+## Where round 69 left it (2026-12-19)
+
+**No cache change (74).** Colosseum suite at the end: see PROGRESS round 69.
+
+**The Deep Colosseum is a post-game chain, not a station choice.** M4_out fn 26 rides to room 62 (M4_bottom_1F)
+only for g5 = 4 = the D-DISK (item 506) used at the UFO's plane 0 (fn 33 / 31). The D-DISK is box 54 in room 133
+(S2_building_2F_2, the Snagem Hideout's second visit), shown once 2602 is set. 2602 comes from S2_building_2F_2
+fn 19 (after battle 428 / 429: the row-4 trainer, fn 11) or S2_out_2 fn 2 (2601 + 2163). Row 4 is shown only with
+2684 = e-mail 15 READ (BITT, "SHADOW POKeMON?"); common fn 21 (run from M2_out fn 2 by native 209) sends it once 2683
+is set and 2684 is not; mail 14 (read = 2682) needs 2681, which M2_out fn 2 sets only with 2597 (D1_out fn 2: the
+snag of the third starter-line Shadow POKeMON, snag flag 2129 with 3567 - not snagged on any save on D:).
+**Nothing in a room script, the common script or start.dol's code sets 2683** (every literal push, every
+`li` / `addi` / compare immediate searched); the only data word holding it is common_rel +0x1386D4: two 8-byte rows
+(6, 0x119, 2683, 0x12) / (6, 0x29B, 2684, 0x12), reader unknown. Played in the app (r69a / r69b, real keys, SPEED 4,
+battles 8): e-mail 9 read (2793) -> SECC (guild 2 row 2: 2781) -> CAIL (M2_out row 1, battle 443 won: 2782 / 2783)
+-> the world map's SNAGEM HIDEOUT -> S2_out_2 -> S2_building_1F_2 (battle 104 won) -> S2_building_2F_2 (row 5 hidden:
+no 2684). Checkpoints r69a_s19 (S2_out_2), r69b_s08 (S2_building_2F_2).
+**Mt. Battle from the counter**: post-game (3535) the counter clerk is row 4 (fn 8), and only while Wes stands in
+the box x -5..5, z -58.26..-44 (native 58) it runs fn 17 -> fn 28 (new / resume) -> fn 18 (door 92 by native 96,
+then native 125 to floor 76). Row 7 (fn 27) is the base's mart (native 25, mart 13) - not the rounds. r69c-e:
+the counter at SPEED 1, zone 1 STUM (battle 220) won, "Advance to the next ZONE?" (D2_valley_1 fn 47) YES, zone 2
+CYUS (221) won, the zone question again. Checkpoints r69c_s08 (valley, challenge started), r69d_s18, r69e_*.
+**Walk-into rows by the crossing test** (`field/Cross69`, 3 lines FieldEvents): from code there is no "armed" state;
+a method-1 row runs when the move's segment (raised 8.5) crosses the plane from its front (0x801101B4, Walk68's
+test). 258 of the disc's 259 method-1 planes are wall quads (one mixed). M4_out_2's map plane after the lift opened
+the map in 4 / 4 runs (was 1 / 3). `Cross69.KEEP_ARM` (on, RECONSTRUCTED) keeps the round-5 touch + arm rule beside
+it: crossing-only stuck Wes in Pyrite's windmill (r69g) - the port spawns Rui in the exit corridor past the plane and
+her push stops Wes 0.2 short of it; with KEEP_ARM, r69j: windmill / police / building / guild all in and out.
+**Rui's Agate corner**: not changed (round 68's analysis stands: the game's answer is the 300-frame trail warp).
+
+**Next**: who sets 2683 (a Dolphin post-game save with a write watch on the flag word, or the reader of
+common_rel +0x1386D4); the third starter-line Shadow POKeMON (2129) for 2597; then mail 14 -> 2683 -> mail 15 ->
+row 4's battle -> D-DISK -> the UFO to M4_bottom_1F -> M4_enter_B1. The partner's spot at room entries (Rui behind
+Wes lands past exit planes; the game's own placement), then KEEP_ARM off. Mt. Battle zones 3+.
+
+| Piece | File | State |
+|---|---|---|
+| walk-into rows | `field/Cross69.lua` (+3 lines FieldEvents) | on, KEEP_ARM on |
+| tests | `tests/colosseum_round69_test.lua` | invented data |
+
+## Where round 68 left it (2026-12-18)
+
+**No cache change (74).** Colosseum suite at the end: see PROGRESS round 68.
+
+**The title's launch crash** (`front/FrontEnd` update + `front/Title2`): the title's catch-up loop (up to 6 owed
+60-a-second frames) kept calling `titleFrame` after a frame inside it changed state (START's second -> "top", the
+music's end -> "movie"), on the NEW state's table: `Title2.stepSlides(nil)`. Only a slow frame hit it. Fixed (loop
+stops on a state / table change; stepSlides ignores nil); f68a forced the slow frame in the real app: no error.
+**A door's walk-on = the walk-into test** (`field/Walk68`, `DoorHold66.WALK68`): the character mover 0x8018E9B4 fills
+the walk-into list with 0x801101B4 (the move's segment raised 8.5 crossing the plane against its normal); the warp
+runs on that frame, not after round 66's fixed 0.1 s. d68c: house C 3 frames (Dolphin 3-4), shop turn + 4 frames.
+No delay before a door slides (native 96 starts the clip at once; the still frames are the clip's ease-in).
+**Black refit** (`field/Black67`): + the archive's texture kB (GameCube bytes); exact on M1_out 83 / M1_houseC_1F 68 /
+M1_shop_1F 31 (DOLPHIN r2 w_shop_run / w_hc_run); a fourth room (c54, M1_houseA_1F: 77) gets 76.2. Switch `Black67.ON`.
+**Rui's corner**: the game's slide (0x8010F320 -> 0x8010EFE4) = the port's on that wall (replays equal); the stall is
+the steering target behind a diagonal wall; the game's own answer is the 300-frame trail warp. Not changed.
+
+**Next**: Deep Colosseum through the Under's lift (M4_out fn 26: local 5 = 62 -> M4_bottom_1F); Mt. Battle row 7;
+the M4_out_2 map plane's "armed" rule; more Dolphin room changes (outdoor targets) for the black rule.
+
+| Piece | File | State |
+|---|---|---|
+| title loop | `front/FrontEnd.lua` (2 lines) + `front/Title2.lua` (1 line) | on |
+| walk-on | `field/Walk68.lua` (+2 hunks DoorHold66, `WALK68`) | on |
+| black refit | `field/Black67.lua` (texture term, UNKNOWN) | on |
+| tests | `tests/colosseum_round68_test.lua` | invented data |
+
 ## Where round 67 left it (2026-12-18)
 
 **No cache change (74).** Suite 212 / 212 at the end (the first run had 3 reds in COLOSSEUM+ / LEGENDS files another

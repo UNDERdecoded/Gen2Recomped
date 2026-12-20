@@ -41,6 +41,7 @@ A.TITLES = {
   minishcap = { "Legend of Zelda, The - The Minish Cap (USA)" },
   -- launcher1: the Redump title of GC6E01 (the disc's own file name is tried first, as for cartridges)
   colosseum = { "Pokemon Colosseum (USA)", system = "gc" },
+  xd = { "Pokemon XD - Gale of Darkness (USA)", system = "gc" }, -- xd1: the Redump title of GXXE01
 }
 
 A.WIKI = {
@@ -53,6 +54,7 @@ A.WIKI = {
   alttp = "The_Legend_of_Zelda:_A_Link_to_the_Past_and_Four_Swords",
   minishcap = "The_Legend_of_Zelda:_The_Minish_Cap",
   colosseum = "Pokémon_Colosseum", -- launcher1
+  xd = "Pokémon_XD:_Gale_of_Darkness", -- xd1
 }
 
 local function urlencode(s)

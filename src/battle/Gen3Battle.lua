@@ -2056,8 +2056,15 @@ local function drawMoveGrid(battle, moves, selected)
     for i, move in ipairs(moves or {}) do
       local slot = slotAt(i)
       local def = battle.data.moves[move.id]
+      -- THE MOVE NAMES ARE SET IN FONT_NARROW (Emerald's battle text table
+      -- gives B_WIN_MOVE_NAME_1..4 the narrow face), which is how THUNDERBOLT
+      -- fits its eight-tile window on the cartridge; drawn in the dialogue face
+      -- it was cut to "THUNDERBO.". A cache with no narrow face (FireRed's)
+      -- draws exactly as it always did.
+      local faced = Font.pushFace("narrow")
       Font.draw(fitName(def and def.name or move.id or "", 64),
                 slot.textX + dx, slot.row1 + dy)
+      if faced then Font.popFace() end
     end
   end)
   local chosen = slotAt(selected)

@@ -3,13 +3,33 @@
 -- three circuit badges (FLASH for B4). Giver: OLD HENNICK (I7's depot caretaker; a disc character by reference, already
 -- HM02's giver at the Stand). Villain: KILNER, a Snagem smuggler boss (new).
 -- legends r4 - THE QUEST END TO END: IRONHOLLOW RAIL DEPOT (plus:lq03_depot) - the yard's tracks, freight cars and the
--- SWITCH TOWER held by KILNER's smuggler (Shadow ABSOL; beating him opens the tower's stair down) -> THE UNDER B4
+-- SWITCH TOWER held by KILNER's smuggler (Shadow ARBOK; beating him opens the tower's stair down) -> THE UNDER B4
 -- (plus:lq03_b4, dark: FLASH) under the yard's wall -> up into the walled KILN YARD -> the KILN CAR's red-hot doors: the
 -- WATER type puzzle cools them (the ORRE RANGERS lend no POKeMON here: the yard's WATER TOWER VALVE is the second way,
 -- legends/LegendField `legendDouse`) -> MOLTRES in the open doorway -> KILNER's double battle, SUNNY DAY as the doors
 -- open (LegendPhase start rule) -> snag (kilner2 = the rematch without MOLTRES after a snag-then-loss) / knock-out ->
 -- 3.7: a STOKER holds it once more (Lv 53) after Wes has left the depot and come back -> OLD HENNICK's CHARCOAL.
 local GATE = { all = { { discFlag = 1101 }, { badges = 3 } } }
+-- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
+-- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
+-- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if
+-- the script ends early). shots = { { eye = {x,y,z}, at = {x,y,z}, secs = glide, hold = seconds, alert = id, say = key, who = speaker } }
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if p.flag(flag) then return false end
+  p.setFlag(flag)
+  p.lock(); p.wait(0.2); p.sceneBars(true) -- (a beat fired on arrival: let the new room's first frames run, the scene camera binds to that room)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, secs = (i == 1) and 0 or (s.secs or 1.6) })
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
+
+
 return {
   kind = "quest",
   id = "lq03",
@@ -23,7 +43,7 @@ return {
   -- legends r5 (user 2026-12-17: the legendary areas locked behind KEYS from NEW MAIN QUESTS): the R4 spur gate opens only
   -- with the YARD KEY from the key quest lq03k (plus/legends/LegendKeys ANDs it into roadMark.open); keep = migration
   legendKey = { item = "yard_key", row = 0x7E33, quest = "lq03k", keep = { "lq03.asked", "lq03.car", "lq03.done" } },
-  flags = { "asked", "car", "tower", "b4", "valve", "doors_cooled", "doors_open", "snagged", "moltres_ko", "revisit", "resnag_done", "gone", "done" },
+  flags = { "scene_reveal", "asked", "car", "tower", "b4", "valve", "doors_cooled", "doors_open", "snagged", "moltres_ko", "revisit", "resnag_done", "gone", "done" },
   speakers = { hennick = { name = "hennick_name", npc = "lq03_hennick" }, kilner = { name = "kilner_name", npc = "lq03_kilner" },
     stoker = { name = "stoker_name", npc = "lq03_stoker" } },
   steps = {
@@ -105,6 +125,11 @@ return {
       p.speaker("kilner")
       if p.flag("beat_kilner") then p.say("kilner_beaten"); return end
       if not p.flag("doors_open") then p.say("kilner_shut"); return end
+      -- legends12 SCENE: the kiln car's doors open - MOLTRES in the furnace glow, KILNER at the car
+      scene(p, "scene_reveal", { { eye = { 40, 36, -110 }, at = { 40, 16, -214 }, hold = 0.6 },
+        { eye = { -50, 52, -130 }, at = { 40, 22, -214 }, secs = 2.6, hold = 0.5 },
+        { eye = { 30, 30, -130 }, at = { -14, 18, -176 }, secs = 1.6, alert = "lq03_kilner" } })
+      p.speaker("kilner")
       p.say("kilner_intro")
       -- as LQ01 / LQ02: a snag followed by a lost battle keeps MOLTRES; KILNER then fights without it
       local r = p.trainer(p.flag("shadow.snag_sh17") and "kilner2" or "kilner")

@@ -21,7 +21,7 @@ function App.new(opts)
   local index, err = self.cache:loadLua(Import.INDEX)
   if type(index) ~= "table" then error("the Colosseum cache has no index: " .. tostring(err), 0) end
   self.index = index
-  if opts.screen == "viewer" then self:openViewer() else self:openField(opts.room) end
+  if opts.screen == "viewer" then self:openViewer() else self:openField(opts.room, opts.entry) end -- xd2: + the entry (XdApp: the new game's first floor)
   return self
 end
 

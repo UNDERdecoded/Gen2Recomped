@@ -62,6 +62,9 @@ S.SCHEMA = {
     labels = { [false] = "NORMAL", [true] = "INVERTED" }, works = true },
   { section = "CONTROLS", id = "camWalls", label = "CAMERA WALLS", values = { "off", "side", "on" }, labels = { off = "OFF", side = "SIDE WALLS ONLY", on = "ON" }, works = true, note = "OFF: the game's own camera (it never moves in for a wall). SIDE WALLS ONLY: the room's near wall is ignored, walls to the sides still pull the camera in. ON: every wall between the camera and Wes pulls it in." }, -- front: field/CamWalls
 }
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "questMarkers", label = "QUEST MARKERS", values = { false, true }, labels = ON_OFF, works = true, note = "COLOSSEUM+: a yellow \"!\" bubble over people with something for you in a side quest; it turns green when you face them close enough to talk." } -- plusux1: plus/ux/QuestMarkers
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "objectIcons", label = "OBJECT ICONS", values = { false, true }, labels = ON_OFF, works = true, note = "COLOSSEUM+: small icons over levers, valves, HM obstacles, puzzle sites and item boxes, seen from afar (what each one needs). The \"!\" / A prompt over Wes stays on." } -- plusux2: plus/ux/ObjectPrompts
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "followers", label = "WALKING POKEMON", values = { "auto", "on", "off" }, labels = { auto = "AUTO", on = "ON", off = "OFF" }, works = true, note = "Your lead POKeMON walks behind Wes (and other players see it online). AUTO: on in COLOSSEUM+, off in the original game." } -- follow1: follow/Follow
 S.BY_ID = {}
 for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 
@@ -69,6 +72,9 @@ S.DEFAULTS = { musicVol = 1.0, sfxVol = 1.0, cryVol = 1.0, soundMode = "stereo",
   vibration = true, camSpeed = 1.0, camInvertX = false, camInvertY = false }
 S.DEFAULTS.camWalls = "off" -- front: CAMERA WALLS (field/CamWalls: the game's camera has no wall pull-in)
 S.DEFAULTS.ambVol = 1.0 -- audio1: AMBIENCE (ColoAmbience)
+S.DEFAULTS.questMarkers = true -- plusux1: QUEST MARKERS on by default (plus/ux/QuestMarkers)
+S.DEFAULTS.objectIcons = true -- plusux2: OBJECT ICONS on by default (plus/ux/ObjectPrompts)
+S.DEFAULTS.followers = "auto" -- follow1: WALKING POKEMON (follow/Follow): on in COLOSSEUM+, off in the original game
 
 local function valid(e, v)
   for _, x in ipairs(e.values) do if x == v then return true end end

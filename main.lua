@@ -295,6 +295,12 @@ local function bootGame(version)
   end
   -- POKEMON COLOSSEUM (engine "colosseum", a GameCube disc): its own runtime
   -- reads the imported cache through ColosseumCache; same teardown as Zelda.
+  if GameVersion.isXd and GameVersion.isXd(GameVersion.get()) then -- xd1: Pokemon XD boots the Colosseum runtime with the XD module (src/xd/XdRuntime)
+    local xv = GameVersion.get() -- xd1
+    if bootedVersion then pcall(function() require("src.import.CacheFs").unmountVersion(bootedVersion) end); bootedVersion = nil end -- xd1
+    pcall(function() require("src.core.Data"):unloadGenerated() end); pcall(function() require("src.render.Assets").invalidate() end) -- xd1
+    Game = require("src.xd.XdRuntime").boot(xv); BootTrace.booted(); return -- xd1
+  end -- xd1
   if GameVersion.isColosseum and GameVersion.isColosseum(GameVersion.get()) then
     local cv = GameVersion.get()
     if bootedVersion then

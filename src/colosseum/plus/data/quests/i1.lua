@@ -12,6 +12,25 @@
 -- returns in E2). CORRA gives Wes the egg (AZURILL): the breeder wanted them raised by a good trainer.
 -- Side quests (section 4): SQ07 Courier's Errand, SQ08 The Busker's Tune, SQ09 Lost Purse, SQ10 Dace Again, SQ11 Second Egg.
 local OFFER = { discFlag = 992 }
+-- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
+-- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
+-- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if
+-- the script ends early). shots = { { eye = {x,y,z}, at = {x,y,z}, secs = glide, hold = seconds, alert = id, say = key, who = speaker } }
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if p.flag(flag) then return false end
+  p.setFlag(flag)
+  p.lock(); p.wait(0.2); p.sceneBars(true) -- (a beat fired on arrival: let the new room's first frames run, the scene camera binds to that room)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, secs = (i == 1) and 0 or (s.secs or 1.6) })
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
+
 return {
   kind = "quest",
   id = "i1",
@@ -23,7 +42,7 @@ return {
   doneHint = "done_hint",
   where = { room = "M1_out", x = 116, z = 296, label = "i1.where" },
   giver = "corra",
-  flags = { "asked", "seen_trail", "marks1", "marks2", "drift", "brambles", "seen_camp", "beat_dace", "crate", "egg", "done" },
+  flags = { "scene_camp", "asked", "seen_trail", "marks1", "marks2", "drift", "brambles", "seen_camp", "beat_dace", "crate", "egg", "done" },
   speakers = {
     corra = { name = "corra_name", npc = "i1_corra" },
     dace = { name = "dace_name", npc = "i1_dace" },
@@ -95,7 +114,8 @@ return {
         return
       end
       if not p.flag("asked") then
-        p.say("corra_ask")
+        -- legends12: met on R1 in the prologue (P2, PLUS r17)? Then she knows Wes already - no second introduction
+        if p.flag("p2.met_corra") or p.flag("p2.done") then p.say("corra_ask_met") else p.say("corra_ask") end
         p.setFlag("asked"); p.setQuest("active")
         p.say("corra_where")
         return
@@ -116,7 +136,14 @@ return {
     trail = function(p) if not p.flag("seen_trail") then p.setFlag("seen_trail"); p.speaker(nil); p.say("trail_first") end end,
     marks1 = function(p) if not p.flag("marks1") then p.setFlag("marks1"); p.speaker(nil); p.say("marks1") end end,
     marks2 = function(p) if not p.flag("marks2") then p.setFlag("marks2"); p.speaker(nil); p.say("marks2") end end,
-    camp = function(p) if not p.flag("seen_camp") then p.setFlag("seen_camp"); p.speaker(nil); p.say("camp_first") end end,
+    camp = function(p)
+      if p.flag("seen_camp") then return end
+      p.setFlag("seen_camp")
+      -- legends12 SCENE: DACE's camp revealed - the hollow from above the way in, then down over the tents to the fire
+      if not scene(p, "scene_camp", { { eye = { 0, 130, 150 }, at = { 0, 6, -90 }, hold = 0.8 },
+          { eye = { -70, 70, 10 }, at = { 0, 14, -100 }, secs = 2.6, hold = 0.3, alert = "i1_dace" },
+          { eye = { 60, 46, -30 }, at = { 0, 16, -100 }, secs = 1.8, say = "camp_first" } }) then p.speaker(nil); p.say("camp_first") end
+    end,
     -- DACE at the fire (a talk, or the line before the fire)
     talk_dace = function(p)
       if p.flag("beat_dace") then return end

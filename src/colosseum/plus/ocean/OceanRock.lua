@@ -1,0 +1,312 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ KYOGRE round 1: the SCULPTED ROCK of the organic rooms (plus/ocean/OceanShape's face runs). Every run is
+-- drawn with LIGHT r3's shell builder (plus/light/LightCave.shellVerts, a pure function: the face's bulges, foot curl
+-- and overhang), so the trenches, the cave and the crater's terraces share the Relic Hollow's sculpted look; the pictures
+-- are disc atlas rectangles by reference (hm/HmDress records named in the room's `ocean.shape.face` / `ledge`).
+--   * a TALL run (rock on the north / east / west of the walk): face.h high, leaning in (`over`), strata tint, drips;
+--   * a LOW run (rock between the north camera and Wes): face.low (a lip of rock, its crown the rock's top);
+--   * a LEDGE run (between floor tiers): from the lower floor to the tier, no overhang, its own amp / picture;
+--   * `ocean.boulders = { { x, z, r, h } }`: rocks at the walls' feet (legends/LegendLook.rockMesh).
+--   * kyogre2: `face.strata = { period, amp, seam?, warm?, cool?, wave?, base? }` - LAYERED STRATA on the tall faces (the
+--     crater city's walls): horizontal bands of warmer / cooler rock every `period` u, a thin dark seam between them,
+--     the bands waving gently along the wall (a pure colour pass over the face's vertices: M.strata).
+-- Appended to the room's dressed parts through LegendLook.extend (wrapped once from install(); no shared file edited).
+
+local Shape = require("src.colosseum.plus.ocean.OceanShape")
+
+local M = {}
+M.stats = { builds = 0, runs = 0, verts = 0, ms = 0 }
+
+local function copy(t) local o = {}; for k, v in pairs(t or {}) do o[k] = v end; return o end
+
+-- the floor tier next to (x, z): the highest walk tier within one cell (rock has none) - the foot of an outer face
+local function footOf(grid)
+  return function(x, z)
+    if not grid then return 0 end
+    local best
+    local c = grid.c
+    for dx = -1, 1 do
+      for dz = -1, 1 do
+        local h = Shape.tierAt(grid, x + dx * c, z + dz * c)
+        if h and (best == nil or h > best) then best = h end
+      end
+    end
+    return best or 0
+  end
+end
+M.footOf = footOf
+
+-- kyogre2: the strata factor (r, g, b multipliers) at a point of a tall face - pure (the tests read the bands)
+function M.strataAt(st, x, y, z)
+  local P = st.period or 26
+  local wave = (st.wave or 6) * math.sin(x * 0.021 + z * 0.017) + (st.wave or 6) * 0.5 * math.sin(x * 0.053 - z * 0.041)
+  local q = (y - (st.base or 0) + wave) / P
+  local band = math.floor(q)
+  local frac = q - band
+  local warm, cool = st.warm or { 1.10, 1.02, 0.90 }, st.cool or { 0.88, 0.92, 0.98 }
+  local pick = (band % 2 == 0) and warm or cool
+  local a = st.amp or 1
+  local seamW = st.seamW or 0.09
+  local seam = (frac < seamW) and (1 - (st.seam or 0.42) * (1 - frac / seamW)) or 1
+  local function k(i) return (1 + (pick[i] - 1) * a) * seam end
+  return k(1), k(2), k(3)
+end
+-- apply to a flat face vertex list (12 floats per vertex: x, y, z, u, v, r, g, b, a, nx, ny, nz)
+function M.strata(fv, st)
+  if not (st and fv) then return fv end
+  for i = 1, #fv, 12 do
+    local kr, kg, kb = M.strataAt(st, fv[i], fv[i + 1], fv[i + 2])
+    fv[i + 5] = math.min(255, math.floor(fv[i + 5] * kr)); fv[i + 6] = math.min(255, math.floor(fv[i + 6] * kg)); fv[i + 7] = math.min(255, math.floor(fv[i + 7] * kb))
+  end
+  return fv
+end
+
+-- the shell record for one run (pure: the tests check heights / overhangs by kind)
+function M.runShell(run, face, ledge, i)
+  face = face or {}
+  local sh = copy(face)
+  sh.pts = run.pts
+  sh.seed = (face.seed or 7) + i * 13
+  if run.kind == "low" then
+    sh.h = face.low or 14
+    sh.over = 0
+    sh.amp = (face.amp or 12) * 0.6
+    sh.crown = face.lowCrown or 120
+    sh.drips = 0
+    sh.topDark = 0.35
+  elseif run.kind == "ledge" then
+    local lg = ledge or {}
+    sh.h = math.max(4, (run.h or 30) - (run.base or 0)) + 2
+    sh.over = 0
+    sh.amp = lg.amp or 5
+    sh.scale = lg.scale or 18
+    sh.foot = 1
+    sh.crown = 3
+    sh.drips = 0
+    sh.topDark = 0.15
+    sh.tint = lg.tint or face.tint
+    sh.tile = lg.tile or face.tile
+  else
+    sh.h = face.h or 160
+    sh.over = face.over or 30
+    sh.crown = face.crown or 70
+  end
+  return sh
+end
+
+-- a LOW run (rock between the camera and the walk) is not a wall seen from behind: a row of solid rocks along the run
+-- (legends/LegendLook.rockMesh, seen from every side) and a ROCK CAP on the ground beyond it (the rock's top, so the
+-- room's flat floor never shows where the rock is). Pure on the run (the tests count the rocks).
+function M.lipRocks(run, face, seed)
+  local out = {}
+  local step = face.lipStep or 13
+  local acc, n = 0, 0
+  for k = 1, #run.pts - 1 do
+    local a, b = run.pts[k], run.pts[k + 1]
+    local dx, dz = b[1] - a[1], b[2] - a[2]
+    local l = math.sqrt(dx * dx + dz * dz)
+    if l > 0 then
+      local nx, nz = dz / l, -dx / l
+      local t = (step - acc)
+      while t <= l do
+        n = n + 1
+        local LC = require("src.colosseum.plus.light.LightCave")
+        local hsh = LC.hash(n, 3, seed)
+        local r = (face.lipR or 11) * (0.75 + 0.5 * LC.hash(n, 1, seed))
+        local h = (face.low or 14) * (0.8 + 0.7 * LC.hash(n, 2, seed))
+        out[#out + 1] = { a[1] + dx / l * t + nx * (r * 0.5 + 2), a[2] + dz / l * t + nz * (r * 0.5 + 2), r, h, seed = n * 7 + seed, j = hsh }
+        t = t + step
+      end
+      acc = (acc + l) % step
+    end
+  end
+  return out
+end
+-- the cap: a strip of ground from the run outward (depth u), at y, its texture the rock's
+function M.capVerts(run, rect, depth, y, tile, dark, grid)
+  local v = {}
+  local LC = require("src.colosseum.plus.light.LightCave")
+  local S = LC.sample(run.pts, 8)
+  if #S < 2 then return v end
+  local rows = { 0, 0.12, 0.35, 0.7, 1.0 }
+  local function put(p, u, vv, c, nrm)
+    v[#v + 1] = p[1]; v[#v + 1] = p[2]; v[#v + 1] = p[3]; v[#v + 1] = u; v[#v + 1] = vv
+    v[#v + 1] = c; v[#v + 1] = c; v[#v + 1] = math.min(255, c + 8); v[#v + 1] = 255
+    v[#v + 1] = nrm[1]; v[#v + 1] = nrm[2]; v[#v + 1] = nrm[3]
+  end
+  local up = { 0, 1, 0 }
+  -- zfight1: each sample's fan sits a step apart in height (0 .. 1 u at the far edge in 61 steps, 0 at the rim): where a bend folds the
+  -- 260 u strips over each other the folds no longer lie in one plane (they flickered: Hollowmere's, the lighthouse's caps)
+  local function pt(sm, t, k) return { sm[1] + sm[3] * depth * t, y + (LC.vnoise(sm[1] / 30, sm[2] / 30, 5) - 0.5) * 3 * t + (require("src.colosseum.plus.zfight.ZGeom").OFF and 0 or (((k or 0) * 37) % 61) * 0.016 * t), sm[2] + sm[4] * depth * t } end
+  local function uv(p) return LC.uvOf(rect, p[1] / (tile or 60), p[3] / (tile or 60)) end
+  -- zfight1: a bend folds the strips over each other - a quad whose triangles turn the other way round (seen from above)
+  -- than the run's own lies UNDER another piece of the cap (they flickered: the lq05 grotto's caps); it is left out
+  local function wind(p, q, w) return (q[1] - p[1]) * (w[3] - p[3]) - (q[3] - p[3]) * (w[1] - p[1]) end
+  local dom = 0
+  if not require("src.colosseum.plus.zfight.ZGeom").OFF then
+    for i = 1, #S - 1 do for r = 1, #rows - 1 do
+      local a, b, c = pt(S[i], rows[r], i), pt(S[i + 1], rows[r], i + 1), pt(S[i + 1], rows[r + 1], i + 1)
+      local w = wind(a, b, c); dom = dom + (w > 0 and 1 or (w < 0 and -1 or 0))
+    end end
+  end
+  for i = 1, #S - 1 do
+    for r = 1, #rows - 1 do
+      local a, b = pt(S[i], rows[r], i), pt(S[i + 1], rows[r], i + 1)
+      local c, d = pt(S[i + 1], rows[r + 1], i + 1), pt(S[i], rows[r + 1], i)
+      local open = dom ~= 0 and (wind(a, b, c) * dom <= 0 or wind(a, c, d) * dom <= 0) -- zfight1: a folded quad
+      if grid then
+        for _, q in ipairs({ a, b, c, d }) do if Shape.walkable(grid, q[1] + S[i][3] * 3, q[3] + S[i][4] * 3) then open = true end end
+      end
+      if not open then
+      local ca, cc = math.floor((dark or 120) * (1 - 0.35 * rows[r])), math.floor((dark or 120) * (1 - 0.35 * rows[r + 1]))
+      local ua, va = uv(a); local ub, vb = uv(b); local uc, vc = uv(c); local ud, vd = uv(d)
+      put(a, ua, va, ca, up); put(b, ub, vb, ca, up); put(c, uc, vc, cc, up)
+      put(a, ua, va, ca, up); put(c, uc, vc, cc, up); put(d, ud, vd, cc, up)
+      end
+    end
+  end
+  return v
+end
+
+function M.extend(f, def, parts)
+  local pr = f and f.rec and f.rec.plusRoom
+  local oc = pr and pr.ocean
+  if type(oc) ~= "table" or type(parts) ~= "table" then return parts end
+  if not oc._faces and oc.shape then pcall(Shape.build, pr) end
+  local faces = oc._faces
+  if not faces and not oc.boulders then return parts end
+  local t0 = love and love.timer and love.timer.getTime() or os.clock()
+  local LC = require("src.colosseum.plus.light.LightCave")
+  local LL = require("src.colosseum.plus.legends.LegendLook")
+  local D = require("src.colosseum.plus.hm.HmDress")
+  local sh = oc.shape or {}
+  local face, ledge = sh.face or {}, sh.ledge or {}
+  local function res(r) local s = r and D.resolve(f, r); return s end
+  local wallS = res(face.tex) or res(def.dress and def.dress.wall)
+  local crownS = res(face.crownTex) or wallS
+  local ledgeS = res(ledge.tex) or wallS
+  local foot = footOf(oc._grid)
+  local nv = 0
+  for i, run in ipairs(faces or {}) do
+    local S = run.kind == "ledge" and ledgeS or wallS
+    if S and #run.pts >= 2 and run.kind == "low" and face.noLip then
+      -- kyogre2: a built room (the dome): no boulders / rock cap on the camera's side - the floor simply ends at its rim
+    elseif S and #run.pts >= 2 and run.kind == "low" then
+      local okL, err = pcall(function()
+        LL.bindGround(f)
+        local v = {}
+        for _, rk in ipairs(M.lipRocks(run, face, (face.seed or 7) + i * 13)) do
+          for _, q in ipairs(LL.rockMesh({ rk[1], rk[2], rk[3], rk[4], y = foot(rk[1], rk[2]) - 1 }, S.rect, rk.seed)) do v[#v + 1] = q end
+        end
+        if #v > 0 then parts[#parts + 1] = { verts = v, tex = S.tex, surface = "ocean_lip" }; nv = nv + #v / 12 end
+        local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark, oc._grid)
+        if #cap > 0 then parts[#parts + 1] = { verts = cap, tex = (crownS or S).tex, surface = "ocean_cap" } end
+      end)
+      if not okL then M.lastError = tostring(err) end
+    elseif S and #run.pts >= 2 then
+      local rec = M.runShell(run, face, ledge, i)
+      local base = run.kind == "ledge" and (run.base or 0) or nil
+      local gyf = base and function() return base end or foot
+      local okV, fv, cv = pcall(LC.shellVerts, rec, S.rect, crownS and crownS.rect, gyf, nil)
+      if okV then
+        if face.strata and run.kind ~= "ledge" then M.strata(fv, face.strata) elseif ledge.strata and run.kind == "ledge" then M.strata(fv, ledge.strata) end -- kyogre2
+        if #fv > 0 then parts[#parts + 1] = { verts = fv, tex = S.tex, surface = "ocean_rock" }; nv = nv + #fv / 12 end
+        if #cv > 0 and run.kind ~= "ledge" then parts[#parts + 1] = { verts = cv, tex = (crownS or S).tex, surface = "ocean_rock_top" } end
+        if run.kind ~= "ledge" then
+          local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark or 70, oc._grid)
+          if #cap > 0 then parts[#parts + 1] = { verts = cap, tex = (crownS or S).tex, surface = "ocean_cap" } end
+        end
+      else
+        M.lastError = tostring(fv)
+      end
+    end
+  end
+  -- kyogre9: the tiers' smooth tops (OceanShape smoothTops): each outline filled with the floor's own picture
+  if oc._tops and #oc._tops > 0 then
+    local fl = def.dress and def.dress.floor
+    local FS = res(fl)
+    if FS then
+      local okT, err = pcall(function()
+        local v = {}
+        local tile = (fl and fl.tile) or 48
+        for ti, tp in ipairs(oc._tops) do
+          local P = tp.pts
+          local y = tp.h + 0.05 + ti * 0.002
+          local function put(q)
+            local u, vv = LC.uvOf(FS.rect, q[1] / tile, q[2] / tile)
+            local n = LC.vnoise(q[1] / 50, q[2] / 50, 3)
+            local c = math.floor(222 + n * 18)
+            v[#v + 1] = q[1]; v[#v + 1] = y; v[#v + 1] = q[2]; v[#v + 1] = u; v[#v + 1] = vv
+            v[#v + 1] = c; v[#v + 1] = c; v[#v + 1] = c; v[#v + 1] = 255
+            v[#v + 1] = 0; v[#v + 1] = 1; v[#v + 1] = 0
+          end
+          -- each triangle cut to the picture's tiles (the atlas picture can't wrap: one tile per piece)
+          local function clip(poly, axis, val, keepGreater)
+            local out = {}
+            local n = #poly
+            for i = 1, n do
+              local a, b = poly[i], poly[i % n + 1]
+              local ina = keepGreater and a[axis] >= val or (not keepGreater and a[axis] <= val)
+              local inb = keepGreater and b[axis] >= val or (not keepGreater and b[axis] <= val)
+              if ina then out[#out + 1] = a end
+              if ina ~= inb then
+                local t = (val - a[axis]) / (b[axis] - a[axis])
+                out[#out + 1] = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t }
+              end
+            end
+            return out
+          end
+          for _, tri in ipairs(Shape.triangulate(P)) do
+            local T = { P[tri[1]], P[tri[2]], P[tri[3]] }
+            local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+            for _, q in ipairs(T) do x0, z0, x1, z1 = math.min(x0, q[1]), math.min(z0, q[2]), math.max(x1, q[1]), math.max(z1, q[2]) end
+            for ci = math.floor(x0 / tile), math.floor(x1 / tile) do
+              for cj = math.floor(z0 / tile), math.floor(z1 / tile) do
+                local c = clip(clip(clip(clip(T, 1, ci * tile, true), 1, (ci + 1) * tile, false), 2, cj * tile, true), 2, (cj + 1) * tile, false)
+                for k = 2, #c - 1 do put(c[1]); put(c[k]); put(c[k + 1]) end
+              end
+            end
+          end
+        end
+        if #v > 0 then parts[#parts + 1] = { verts = v, tex = FS.tex, surface = "ocean_tops" } end
+        M.stats.tops = #v / 12
+      end)
+      if not okT then M.lastError = tostring(err) end
+    end
+  end
+  if oc.boulders and wallS then
+    local v = {}
+    LL.bindGround(f)
+    for n, b in ipairs(oc.boulders) do
+      for _, q in ipairs(LL.rockMesh({ b[1], b[2], b[3] or 10, b[4] or 8, y = (b.y or foot(b[1], b[2])) - 1 }, wallS.rect, n * 11 + 5)) do v[#v + 1] = q end
+    end
+    if #v > 0 then parts[#parts + 1] = { verts = v, tex = wallS.tex, surface = "ocean_boulders" } end
+  end
+  M.stats.builds = M.stats.builds + 1
+  M.stats.runs = #(faces or {})
+  M.stats.verts = nv
+  M.stats.ms = ((love and love.timer and love.timer.getTime() or os.clock()) - t0) * 1000
+  return parts
+end
+
+function M.install()
+  local ok, LL = pcall(require, "src.colosseum.plus.legends.LegendLook")
+  if not ok or LL._kyogre1 then return false end
+  LL._kyogre1 = true
+  local o = LL.extend
+  LL.extend = function(f, def, parts)
+    local out = o(f, def, parts)
+    local okC, p2 = pcall(M.extend, f, def, out or parts)
+    if okC and p2 then return p2 end
+    if not okC then M.lastError = tostring(p2) end
+    return out
+  end
+  return true
+end
+
+return M

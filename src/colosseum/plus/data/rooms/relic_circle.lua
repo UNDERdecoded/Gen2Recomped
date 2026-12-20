@@ -32,6 +32,7 @@ return {
   -- 1 = in from the echo hall (south)
   entries = { { 0, 0, 182, 180 }, { 0, 0, 12, 0 } }, -- light4: 2 = back up the spiral from the RELIC DEPTHS (on the dais, south of the drum)
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -180, z0 = -230, x1 = 180, z1 = 214,
     wallH = -2, southH = -2, -- light3: the box walls are not drawn (collision only): the sculpted rock is LightCave's
     dress = { floor = GRASS, wall = CLIFF, trim = CLIFF2, plate = PAVE },

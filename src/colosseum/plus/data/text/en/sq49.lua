@@ -1,0 +1,27 @@
+-- COLOSSEUM+ POSTGAME round 2: original lines of SQ49 "Scaffold Sabotage" (ns "sq49"). All writing is ours.
+return {
+  kind = "text", lang = "en", ns = "sq49",
+  lines = {
+    title = "Scaffold Sabotage",
+    where = "THE SNAGEM HIDEOUT - the scaffold in the new dig",
+    offer_hint = "The new dig's scaffold carries SNAGEM's new wing.",
+    done_hint = "The scaffold is down and RIGGER MOSS beaten.",
+    moss_name = "RIGGER MOSS",
+    step_pins = "Pull the scaffold's three pins in the new dig's west chamber",
+    step_moss = "Deal with RIGGER MOSS",
+    scaffold_look = "The scaffold up the dig's west face: the frame of SNAGEM's new wing. Three big PINS hold it to the rock.",
+    pin_1 = "A PIN on the ledge, holding the scaffold's foot.",
+    pin_2 = "A PIN at the chamber's mouth, holding the cross-brace.",
+    pin_3 = "A PIN at the tower's foot, holding the guy line.",
+    pin_ask = "Pull it out?",
+    pin_out = "The pin comes free. ({n} of 3)",
+    pin_pulled = "That pin is already out.",
+    pin_last = "The last pin comes free. The scaffold groans...",
+    scaffold_falls = "...and comes down in a long, ringing crash! Six weeks of work in a heap.",
+    scaffold_down = "A heap of girders where the scaffold stood.",
+    moss_intro = { "MY SCAFFOLD! Six weeks!", "You'll pay for every girder - LARVITAR! Show him what the boss bought you for!" },
+    moss_beaten = "...GONZAP's going to make me rebuild it with my bare hands.",
+    moss_after = "Get out of my dig.",
+    moss_after_line = "Get out of my dig.",
+  },
+}

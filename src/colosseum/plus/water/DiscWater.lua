@@ -174,6 +174,7 @@ function M.build(f, parts)
   local CM = require("src.colosseum.render.CmdlMesh")
   local cm, err = CM.fromBytes(bytes, f.texCache)
   if not cm then return nil, err end
+  for _, q in ipairs(cm.parts) do q.zBias = q.zBias or 3 * require("src.colosseum.plus.zfight.ZBias").UNIT end -- zfight1: a water surface laid over a floor at its own height wins the tie (plus/zfight/ZBias)
   -- Cmdl.build makes one material per record, in order: material k = record k. A mesh plays ONE material
   -- clock: the water parts of one build share it (one look per build; a second look needs its own build)
   local mats = {}
@@ -194,6 +195,14 @@ function M.discVerts(r, y, tile, colour, n)
     v[i + 4], v[i + 5] = x / tile, z / tile
     v[i + 6], v[i + 7], v[i + 8], v[i + 9] = c[1], c[2], c[3], c[4] or 255
     v[i + 10], v[i + 11], v[i + 12] = 0, 1, 0
+  end
+  -- polish13: a SHAPED pool ({ r, signature }, polish/PolishWater) - round 12 passed the table on and the math threw,
+  -- so the pcall fell back to round 8's still, darker skin (the shaped pools read darker / more patterned)
+  if type(r) == "table" and M.SHAPED13 ~= false then
+    local okW, PW = pcall(require, "src.colosseum.plus.polish.PolishWater")
+    local def = okW and PW.REG and PW.REG[r[2]]
+    if def then PW.fan(def, function(o, a, b) put(o[1], o[2]); put(b[1], b[2]); put(a[1], a[2]) end, n * 2); return v end
+    r = r[1] or 24
   end
   for i = 0, n - 1 do
     local a0, a1 = i / n * 2 * math.pi, (i + 1) / n * 2 * math.pi

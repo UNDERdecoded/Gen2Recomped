@@ -3,15 +3,16 @@
 -- across Orre, one cell hand at the door (sight) and one CELL BOSS each (talk), BRASK last. Post-game levels (10.4: E2
 -- after the credits, before E3-E8: 52-60). The disc's trainer AI by reference (`ai`, as E17).
 -- Shadows (the roster): the plan's E2 rows sh20 DRATINI (cell 2), sh21 BAGON (cell 4), sh22 BELDUM (cell 6), sh23 SCIZOR
--- (BRASK, cell 8) and POSTGAME r1's sh77 SCYTHER (cell 1), sh78 HERACROSS (cell 3), sh79 SHELGON (cell 5), sh80 METANG
+-- (BRASK, cell 8) and POSTGAME r1's sh77 SCYTHER (cell 1), sh78 PARASECT (cell 3; roster r1: was HERACROSS, the disc's own Shadow), sh79 SHELGON (cell 5), sh80 METANG
 -- (DACE, cell 7). Every CELL BOSS is also a RECOVERY holder: `reissue = { slots, chapter = "E2", recover = true }` -
 -- the 3.7 rows still owed (knocked out once) AND the gone ones (re-issued and knocked out again) come back in front of
--- his own team (plus/postgame/Recovery; PlusShadow.reissueExpand), cell after cell, until each one is snagged.
+-- his own team (plus/postgame/Recovery; PlusShadow.reissueExpand), cell after cell, until each one is snagged - 2 levels
+-- up (postgame1 play: at +5 BRASK's double whited out the post-credits party twice).
 -- Species by the disc's index (Gen 1-2 = their dex numbers; Hoenn = the disc's index: 396 SHELGON, 399 METANG).
 -- Items: 142 SITRUS, 141 LUM, 183 QUICK CLAW, 198 SCOPE LENS, 200 LEFTOVERS, 208 MAGNET, 211 POISON BARB, 215 CHARCOAL.
 local AI = 8
-local REC1 = { slots = 1, chapter = "E2", levels = 5, recover = true }
-local REC2 = { slots = 2, chapter = "E2", levels = 5, recover = true }
+local REC1 = { slots = 1, chapter = "E2", levels = 2, recover = true }
+local REC2 = { slots = 2, chapter = "E2", levels = 2, recover = true }
 return {
   kind = "trainers",
   ns = "e2",
@@ -54,7 +55,7 @@ return {
     { id = "holle", name = "holle_name", model = "pkx_agent_f_a1", stage = "M3_out_bf", prize = 4600, lose = "whiteout", ai = AI,
       after = "holle_after", reissue = REC1,
       mons = {
-        { species = 214, level = 55, shadow = "sh78" },
+        { species = 47, level = 55, shadow = "sh78" },
         { species = 45, level = 55, moves = { 76, 188, 78, 241 }, item = 142 },        -- Vileplume (SolarBeam, Sludge Bomb, Stun Spore, Sunny Day; Sitrus)
         { species = 168, level = 54, moves = { 188, 324, 101, 92 }, item = 211 },      -- Ariados (Sludge Bomb, Signal Beam, Night Shade, Toxic; Poison Barb)
       } },
@@ -124,10 +125,10 @@ return {
     { id = "brask", name = "brask_name", model = "pkx_agent_m_a3", stage = "D1_labo_B1_bf", prize = 9000, lose = "whiteout", ai = AI, double = true,
       after = "brask_after", reissue = REC2,
       mons = {
-        { species = 212, level = 58, shadow = "sh23" },
-        { species = 208, level = 59, moves = { 89, 231, 157, 103 }, item = 142 },     -- Steelix
-        { species = 169, level = 58, moves = { 332, 242, 109, 92 }, item = 198 },     -- Crobat (Aerial Ace, Crunch, Confuse Ray, Toxic; Scope Lens)
-        { species = 229, level = 59, moves = { 53, 242, 261, 46 }, item = 215 },      -- Houndoom
+        { species = 212, level = 57, shadow = "sh23" },
+        { species = 208, level = 55, moves = { 89, 231, 157, 103 }, item = 142 },     -- Steelix
+        { species = 229, level = 55, moves = { 53, 242, 261, 46 }, item = 215 },      -- Houndoom
+        -- (postgame1 play: with two recovery slots a six-strong double whited out the post-credits party; three of his own)
       } },
   },
 }

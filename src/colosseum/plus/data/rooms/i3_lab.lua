@@ -22,6 +22,7 @@ return {
   -- 1 = in from the holding cells (south doorway)
   entries = { { 0, 0, 150, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -180, x1 = 150, z1 = 180,
     wallH = 100,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },

@@ -1,0 +1,37 @@
+-- COLOSSEUM+ LEGENDS round 15: original lines of LQ15's key quest "The Ring of Hours" (ns "lq15k"). All writing is ours.
+return {
+  kind = "text", lang = "en", ns = "lq15k",
+  lines = {
+    title = "The Ring of Hours",
+    where = "THE RELIC DEPTHS - the SHIFTING HALL, before the TIME GROVE's great door",
+    offer_hint = "Once the Relic Depths are walked to their end, a keeper of the old grove waits by the great door.",
+    done_hint = "KEEPER LIORA gave you the HOURS KEY. The TIME GROVE's door will turn for it.",
+    liora_name = "KEEPER LIORA",
+    rush_name = "TRACKER RUSH",
+    step_ask = "Speak with KEEPER LIORA at the TIME GROVE's great door",
+    step_thorns = "Clear the thorn-roots grown over the door's foot (a FIRE-type POKeMON could burn them back)",
+    step_rush = "Stop the tracker who forced the door - he is still in the SHIFTING HALL",
+    step_key = "Take the HOURS KEY from KEEPER LIORA",
+    liora_ask = {
+      "You walked the Depths to their end. Then you've earned the truth: I am LIORA, last of the keepers who tended the grove beyond this door.",
+      "Three nights ago men in grey forced it. The grove answered the only way it knows - roots, thorns, everything growing at once. The door is sealed shut behind them.",
+      "Their hunter is inside, with something he means to brand. And the grove hides a POKeMON that walks between the hours.",
+      "The keepers' key still turns the ring. But not while those thorns hold the door's foot - and not while their tracker waits to follow us in.",
+    },
+    liora_wait = "The thorns first. A FIRE-type POKeMON's flame will send them back into the stone.",
+    liora_rush = "The thorns are gone - good. Now their tracker. He's somewhere in this hall, watching the arches.",
+    liora_key = {
+      "It's done, then. Take it: the HOURS KEY - a bronze leaf in a ring of hours. The keepers carried it for four hundred years.",
+      "Inside, the grove keeps its own time. Listen to it. When the old carving speaks of the hours, it means them the grove's way, not ours.",
+    },
+    got_key = "{player} received the HOURS KEY! It went into the KEY ITEMS pocket.",
+    liora_after = "Go on. The ring will turn for you.",
+    thorns_look = "Black thorn-roots have grown out of the stone and wound themselves through the door's lower ring.",
+    thorns_hint = "They are dry and brittle at the tips. A FIRE-type POKeMON could burn them back.",
+    thorns_solved = "Flame runs along the thorn-roots - they shrivel and draw back into the stone!",
+    thorns_done = "The door's foot is clear.",
+    rush_intro = "A keeper, and a kid with a SNAG MACHINE. FENN said the door wouldn't open from this side. Let's make sure.",
+    rush_after = "FENN's already in. You're too late.",
+    rush_beaten = "My TANGELA... tangled.",
+  },
+}

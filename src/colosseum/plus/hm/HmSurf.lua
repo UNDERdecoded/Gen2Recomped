@@ -25,7 +25,73 @@ M.state = nil
 M.stats = { surfs = 0, lands = 0, dives = 0, wild = 0, blocked = 0 }
 
 -- ---- pure geometry -----------------------------------------------------------------------------------
-local function inCircle(o, x, z) local r = o.r or 24; return (x - o.x) ^ 2 + (z - o.z) ^ 2 <= r * r end
+-- kyogre2 (user 2026-12-19: "not every water or dive section should be circular"): a pool / dark-water patch may carry
+-- `poly = { { x, z }, ... }` - its own natural outline (bays, headlands, coves) - and `holes = { poly, ... }` (an island,
+-- a causeway): then the outline, not the circle, is the water. A plain pool keeps its circle (x, z, r).
+local function inPoly(P, x, z)
+  local inside, n = false, #P
+  local j = n
+  for i = 1, n do
+    local xi, zi, xj, zj = P[i][1], P[i][2], P[j][1], P[j][2]
+    if ((zi > z) ~= (zj > z)) and (x < (xj - xi) * (z - zi) / ((zj - zi) ~= 0 and (zj - zi) or 1e-9) + xi) then inside = not inside end
+    j = i
+  end
+  return inside
+end
+M.inPoly = inPoly
+local function shapeOf(o) local d = o.def or o; return d.poly, d.holes end
+local function inCircle(o, x, z)
+  local poly, holes = shapeOf(o)
+  if poly then
+    if not inPoly(poly, x, z) then return false end
+    for _, h in ipairs(holes or {}) do if inPoly(h, x, z) then return false end end
+    return true
+  end
+  local r = o.r or 24; return (x - o.x) ^ 2 + (z - o.z) ^ 2 <= r * r
+end
+M.inShape = inCircle
+-- the distance from (x, z) to a pool's water (0 inside): its outline's nearest edge, or its circle
+function M.distTo(o, x, z, shores)
+  local poly, holes = shapeOf(o)
+  if not poly then return math.sqrt((x - o.x) ^ 2 + (z - o.z) ^ 2) - (o.r or 24) end
+  if inCircle(o, x, z) then return 0 end
+  local best = math.huge
+  local function edges(P)
+    local n = #P
+    for i = 1, n do
+      local a, b = P[i], P[i % n + 1]
+      local dx, dz = b[1] - a[1], b[2] - a[2]
+      local L2 = dx * dx + dz * dz
+      local t = L2 > 0 and math.max(0, math.min(1, ((x - a[1]) * dx + (z - a[2]) * dz) / L2)) or 0
+      local d = math.sqrt((a[1] + dx * t - x) ^ 2 + (a[2] + dz * t - z) ^ 2)
+      if d < best then best = d end
+    end
+  end
+  edges(poly)
+  -- kyogre8 (played: A on the Isles' beach never offered SURF): standing on an island (a hole) in a sea-wide outline, the
+  -- water is at the island's shore, not the outline's far edge - `shores` adds the holes' edges (A's facing test)
+  if shores then for _, h in ipairs(holes or {}) do edges(h) end end
+  return best
+end
+-- the on-foot colliders of an outline pool: rectangles over its water (a row of 6 u cells per run), padded
+function M.polyRects(def, pad, cell)
+  if def._rects then return def._rects end
+  cell = cell or 6; pad = pad or 2
+  local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+  for _, q in ipairs(def.poly) do x0, z0, x1, z1 = math.min(x0, q[1]), math.min(z0, q[2]), math.max(x1, q[1]), math.max(z1, q[2]) end
+  local out = {}
+  for z = z0 - pad, z1 + pad, cell do
+    local run
+    for x = x0 - pad, x1 + pad + cell, cell do
+      local cx, cz = x + cell / 2, z + cell / 2
+      local wet = x <= x1 + pad and (inCircle(def, cx, cz) or M.distTo(def, cx, cz) <= pad)
+      if wet then run = run or x
+      elseif run then out[#out + 1] = { run, z, x, z + cell }; run = nil end
+    end
+  end
+  def._rects = out
+  return out
+end
 
 -- is (x, z) inside any `water` pool? list = obstacle defs (or runtime obstacles) with kind / x / z / r
 function M.inWater(list, x, z)
@@ -59,6 +125,7 @@ function M.entryPoint(o, px, pz, facing)
     local x, z = px + dx * d, pz + dz * d
     if inCircle(o, x, z) then return x + dx * 6, z + dz * 6 end
   end
+  if shapeOf(o) then return px + dx * 8, pz + dz * 8 end -- kyogre2 (an outline pool: on into it)
   return o.x, o.z
 end
 
@@ -78,7 +145,9 @@ function M.setBlocking(st, on)
   if not (st and st.coll and st.coll.setDyn) then return end
   local list = waterDefs(st)
   for _, w in ipairs(list) do
-    if w.kind == "water" then st.coll:setDyn("surf_" .. w.o.id, on and { x = w.x, z = w.z, r = w.r + M.BLOCK_PAD } or nil)
+    if w.kind == "water" and w.def.poly then -- kyogre2: an outline pool blocks with the rectangles over its water
+      for k, r in ipairs(M.polyRects(w.def, M.BLOCK_PAD)) do st.coll:setDyn("surf_" .. w.o.id .. "_" .. k, on and { r[1], r[2], r[3], r[4] } or nil) end
+    elseif w.kind == "water" then st.coll:setDyn("surf_" .. w.o.id, on and { x = w.x, z = w.z, r = w.r + M.BLOCK_PAD } or nil)
     elseif w.kind == "deep" and not M.inWater(list, w.x, w.z) then st.coll:setDyn("surf_" .. w.o.id, { x = w.x, z = w.z, r = w.r + M.BLOCK_PAD }) end
   end
 end
@@ -93,8 +162,13 @@ function M.bump(session, f, st, dt)
   local near
   for _, w in ipairs(waterDefs(st)) do
     if w.kind == "water" then
-      local d = math.sqrt((p.x - w.x) ^ 2 + (p.z - w.z) ^ 2) - (w.r + M.BLOCK_PAD) - (p.radius or 4)
+      local d = M.distTo(w, p.x, p.z) - M.BLOCK_PAD - (p.radius or 4)
       local bearing = math.deg(math.atan2(w.x - p.x, w.z - p.z))
+      if w.def and w.def.poly then -- kyogre2: an outline pool: the water just ahead of Wes, not its centre
+        local fr = math.rad(p.facing or 0)
+        bearing = (p.facing or 0)
+        if not inCircle(w, p.x + math.sin(fr) * ((p.radius or 4) + M.BLOCK_PAD + 4), p.z + math.cos(fr) * ((p.radius or 4) + M.BLOCK_PAD + 4)) then d = 99 end
+      end
       local diff = math.abs((bearing - (p.facing or 0) + 540) % 360 - 180)
       if d < 1.5 and diff < 70 then near = w end
     end
@@ -140,7 +214,7 @@ function M.start(session, f, st, o, member)
   if w and w.f == f then return false end
   local p = f.player
   M.setBlocking(st, false)
-  local x, z = M.entryPoint({ x = o.x, z = o.z, r = o.def.r or 24 }, p.x, p.z, p.facing)
+  local x, z = M.entryPoint({ x = o.x, z = o.z, r = o.def.r or 24, def = o.def }, p.x, p.z, p.facing)
   p.x, p.z = x, z
   local s = { f = f, rec = f.rec, st = st, session = session, member = member, pool = o, lastX = x, lastZ = z, zone = {} }
   s.actor = riderActor(f, member)

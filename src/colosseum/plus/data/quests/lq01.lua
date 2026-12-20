@@ -18,6 +18,26 @@ local GATE = { all = { { discFlag = 2678 }, { badges = 2 } } }
 -- legends r9: TOBIN asks for LQ01 once his valley trail (chapter I5, quests/i5.lua) is walked - one Tobin, one ask at a time;
 -- a save that already asked LQ01 keeps it (the any's second half)
 local OFFER_L = { all = { GATE, { any = { { flag = "i5.done" }, { flag = "lq01.asked" } } } } }
+-- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
+-- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
+-- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if
+-- the script ends early). shots = { { eye = {x,y,z}, at = {x,y,z}, secs = glide, hold = seconds, alert = id, say = key, who = speaker } }
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if p.flag(flag) then return false end
+  p.setFlag(flag)
+  p.lock(); p.wait(0.2); p.sceneBars(true) -- (a beat fired on arrival: let the new room's first frames run, the scene camera binds to that room)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, secs = (i == 1) and 0 or (s.secs or 1.6) })
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
+
+
 return {
   kind = "quest",
   id = "lq01",
@@ -37,7 +57,7 @@ return {
     keep = { "lq01.clue1", "lq01.clue2", "lq01.clue3", "lq01.beat_scout", "lq01.hollow", "lq01.done" },
     locks = { { room = "D2_out", door = "lq01_trailhead" }, { room = "D2_out", obstacle = "lq01_trail_gate" } },
   },
-  flags = { "asked", "clue1", "clue2", "clue3", "clues", "hollow", "pipe1", "pipe2", "pipe3", "pipes", "articuno_ko", "revisit", "resnag_done", "gone", "snagged", "done" },
+  flags = { "scene_reveal", "asked", "clue1", "clue2", "clue3", "clues", "hollow", "pipe1", "pipe2", "pipe3", "pipes", "articuno_ko", "revisit", "resnag_done", "gone", "snagged", "done" },
   speakers = { tobin = { name = "tobin_name", npc = "lq01_tobin" }, halvard = { name = "halvard_name", npc = "lq01_halvard" },
     tech = { name = "tech_name", npc = "lq01_tech" } },
   mails = {
@@ -113,6 +133,11 @@ return {
     talk_halvard = function(p)
       p.speaker("halvard")
       if p.flag("beat_halvard") then return end
+      -- legends12 SCENE: the HOLLOW's cradle - ARTICUNO held in the plant's frost rig, HALVARD turning from it
+      scene(p, "scene_reveal", { { eye = { 0, 40, 20 }, at = { 0, 24, -150 }, hold = 0.6 },
+        { eye = { 70, 56, -70 }, at = { 0, 30, -190 }, secs = 2.6, hold = 0.6 },
+        { eye = { -30, 30, -70 }, at = { 0, 18, -130 }, secs = 1.8, alert = "lq01_halvard" } })
+      p.speaker("halvard")
       p.say("halvard_intro")
       -- played 2026-12-16: a snag followed by a lost battle (whiteout) keeps ARTICUNO; HALVARD then fights without it
       local r = p.trainer(p.flag("shadow.snag_sh12") and "halvard2" or "halvard")

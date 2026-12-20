@@ -48,9 +48,10 @@ function M.newSession(host, req, opts)
   if self.editorOn and copts.devDir == nil then copts.devDir = Mode.DEV_DIR .. "/overlays" end
   self.watcher = Content.watcher(copts, function() if self.field then self.field.dirty = true end; self:toast("COLOSSEUM+ data reloaded", 2) end)
   local c = self.watcher.content
-  if #c.errors > 0 then self:toast(("COLOSSEUM+ data: %d error(s): %s"):format(#c.errors, c.errors[1]), 8) end
+  do local okU, CS = pcall(require, "src.colosseum.plus.ux.ContentSafety"); if okU then pcall(CS.report, self, c) elseif #c.errors > 0 then self:toast(("COLOSSEUM+ data: %d error(s): %s"):format(#c.errors, c.errors[1]), 8) end end -- plusux1: content errors logged; their toast only in the developer view (plus/ux/ContentSafety)
   self.field = require("src.colosseum.plus.PlusField").new(self)
   self.runner = Script.newRunner(c, self.store, self.field:hostApi())
+  pcall(function() require("src.colosseum.plus.ux.ContentSafety").install(self) end) -- plusux1: missing talk scripts / trainers -> a logged warning + a fallback line; error toasts dev-only
   if self.editorOn then self.editor = require("src.colosseum.plus.PlusEditor").new(self) end
   -- round 2: the P*DA's JOURNAL entry, the + save rules, the NEW GAME start option
   pcall(function() require("src.colosseum.plus.PlusJournal").installRows() end)
@@ -74,6 +75,10 @@ function M.newSession(host, req, opts)
   pcall(function() require("src.colosseum.plus.ice.IceRegion").install(self) end) -- ice: THE NORTHREACH - the road north from Agate, snow, ice, blizzards, aurora (plus/ice)
   pcall(function() require("src.colosseum.plus.lights.NightLights").install(self) end) -- lights1: windows, lamps, lanterns, fires, neon, screens give light at night (plus/lights)
   pcall(function() require("src.colosseum.plus.light.LightField").install(self) end) -- light1: Glow, LIGHT / RADIANT POKeMON, Light moves + Burst, the ritual (plus/light)
+  pcall(function() require("src.colosseum.plus.modelsplus.MpInstall2").install() end) -- modelsplus2: the rebuilt gym / HM pieces + road gate / cave mouths / barricade / prologue stairwell (plus/modelsplus)
+  pcall(function() require("src.colosseum.plus.modelsplus.MpInstall3").install() end) -- modelsplus3: the rebuilt puzzle kinds + BuildKit fences / LegendLife birds + flags (plus/modelsplus)
+  pcall(function() require("src.colosseum.plus.modelsplus.MpInstall4").install() end) -- modelsplus4: the rebuilt blob / bridge / ramp puzzle kinds, climb face, lift, belt, vent (plus/modelsplus)
+  pcall(function() require("src.colosseum.plus.fx.FlameFx").install() end) -- flamefx1: flames from MOLTRES's head generators (plus/fx/FlameFx)
   if req.newGame then
     local okT, line = pcall(function() return Content.text(c, "plus", "first_notice", "en") end)
     if okT and type(line) == "string" then self.firstNotice = line end
@@ -108,6 +113,7 @@ function S:update(dt)
   self.runner:update(dt)
   do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR then pcall(PR.tick, self, f, dt) end end -- plus17: the prologue's first scene, card and hand-off to the opening
   self.field:update(dt)
+  pcall(function() require("src.colosseum.plus.ux.QuestMarkers").tick(self, f, dt) end) -- plusux1: side-quest markers (plus/ux/QuestMarkers)
   -- round 4: the open-road test patch (a + room with `road =`: road/RoadPatch swaps terrain, collision, sky, the bike)
   do local okR, eR = pcall(require("src.colosseum.plus.road.RoadPatch").tick, self, f, dt); if not okR then self.roadError = tostring(eR) end end
   -- round 7: original-geometry rooms (`ground =`, hm/HmGround: gym halls, the HM test canyon / cave)
@@ -115,6 +121,8 @@ function S:update(dt)
   do local okD, eD = pcall(require("src.colosseum.plus.daycare.DayCarePlus").tick, self, f, dt); if not okD then self.daycareError = tostring(eD) end end -- dex2: the Agate Day-Care (steps, eggs, hatch, yard)
   pcall(require("src.colosseum.plus.items.PlusItems").tick, self, f, dt) -- items: late wraps (gifts, marts, finds, steps)
   do local okL, eL = pcall(require("src.colosseum.plus.light.LightField").tick, self, f, dt); if not okL then self.lightError = tostring(eL) end end -- light1: Glow sources, tiers, seals (plus/light)
+  pcall(function() require("src.colosseum.plus.scene.SceneCam").tick(self, f, dt) end) -- scenes1: the scene camera stepped in every room, START-skip, first-entry road tours (plus/scene)
+  do local okW, eW = pcall(function() require("src.colosseum.plus.wild.WildField").tick(self, f, dt) end); if not okW then self.wildError = tostring(eW) end end -- wildmon1: POKeMON in the field - wild ones to battle, claimed ones to talk to (plus/wild)
   -- round 9: the + moves' rows in this field's battle data (ROCK CLIMB / DEFOG, 16.6; + runs only)
   if f and not (f._battle18 and f._battle18.battle and f._battle18.battle.moves and f._battle18.battle.moves._plusMoves) then
     pcall(require("src.colosseum.plus.PlusMoves").install, f, self.watcher.content)
@@ -136,6 +144,7 @@ function S:draw()
   end
   do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; local f = self.field:field(); if RP and RP.state and f and RP.state.f == f then pcall(RP.drawHud, RP.state, f) end end -- round 4
   do local RG = package.loaded["src.colosseum.plus.road.RoadGate"]; if RG and RG.handoff then pcall(RG.draw, self.field:field()) end end -- round 6: road -> town dissolve
+  do local WF = package.loaded["src.colosseum.plus.wild.WildField"]; if WF and WF.draw then pcall(WF.draw) end end -- wildmon3: the battle flash, sleeping field POKeMON's "Z" (plus/wild)
   do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene then pcall(DC.draw, self) end end -- dex2: the hatch scene
   do local LF = package.loaded["src.colosseum.plus.light.LightField"]; if LF and LF.scene then pcall(LF.draw, self) end end -- light1: the tier-up bloom
   do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR and PR.cardState then pcall(PR.draw, self) end end -- plus17: the prologue's chapter card
@@ -155,11 +164,13 @@ end
 
 -- input: true = taken by the + layer
 function S:keypressed(key)
+  do local SC = package.loaded["src.colosseum.plus.scene.SceneCam"]; if SC and SC.keypressed(key) then return true end end -- scenes1: START during a scene (held = skip)
   do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene and DC.keypressed(key) then return true end end -- dex2: the hatch scene takes the keys
   if self.editor and self.editor:keypressed(key) then return true end
   return self.field:keypressed(key)
 end
 function S:gamepadpressed(b)
+  do local SC = package.loaded["src.colosseum.plus.scene.SceneCam"]; if SC and SC.gamepadpressed(b) then return true end end -- scenes1: START during a scene (held = skip)
   do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene and DC.gamepadpressed(b) then return true end end -- dex2
   if self.editor and self.editor:gamepadpressed(b) then return true end
   return self.field:gamepadpressed(b)

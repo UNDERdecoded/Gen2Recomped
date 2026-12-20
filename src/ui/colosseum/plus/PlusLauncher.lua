@@ -69,10 +69,9 @@ function M.rows(m)
     out[#out + 1] = { id = "new", label = "NEW GAME", detail = s.used and "starts this slot over" or nil }
     out[#out + 1] = { id = "back", label = "BACK" }
   elseif m.state == "start" then
-    out[#out + 1] = { id = "start_normal", label = "THE OPENING", detail = "the game's own opening, as a new game" }
+    out[#out + 1] = { id = "start_prologue", label = "YES", detail = "PROLOGUE: LAST JOB - Wes's last night in Team Snagem, then the game's own opening" } -- plus18: NEW GAME asks "Play the prologue first?"
+    out[#out + 1] = { id = "start_normal", label = "NO", detail = "THE OPENING - the game's own opening, as a new game" } -- plus18
     if Mode().editorEnabled() then out[#out + 1] = { id = "start_phenac", label = "DEV: START AT PHENAC", detail = "test start (developers): Phenac City, story at the arrival" } end -- plus17: (the dev start only with the editor's gate)
-    out[#out + 1] = { id = "start_prologue", label = "PROLOGUE: LAST JOB", detail = "play Wes's last days in Team Snagem first, then the game's own opening" } -- plus17
-    out[#out + 1] = { id = "back", label = "BACK" }
   elseif m.state == "confirm" then
     out[#out + 1] = { id = "yes", label = "YES, START OVER", detail = ("slot %d's COLOSSEUM+ progress is erased"):format(m.slot) }
     out[#out + 1] = { id = "no", label = "NO" }
@@ -107,7 +106,7 @@ function M.choose(imp, row)
   if row.id == "continue" then return M.launch(imp, m.slot, false) end
   -- round 2: NEW GAME's start choice (the dev start only with the editor's gate)
   local function newGame()
-    m.state, m.sel = "start", 1; do return end -- plus17: always the start choice (THE OPENING / PROLOGUE: LAST JOB; the dev start only with the editor's gate)
+    m.state, m.sel = "start", 2; do return end -- plus18: the question "Play the prologue first?" (YES / NO; the cursor on NO, as the game's own YES / NO opens) -- plus17: always the start choice (THE OPENING / PROLOGUE: LAST JOB; the dev start only with the editor's gate)
     if Mode().editorEnabled() then m.state, m.sel = "start", 1; return end
     return M.launch(imp, m.slot, true, "normal")
   end
@@ -196,7 +195,7 @@ function M.draw(imp)
   g.setLineWidth(1)
   local y = py + 16 * s
   g.setFont(titleF)
-  g.printf(m.state == "confirm" and "START OVER?" or (m.state == "start" and "NEW GAME: START" or (m.state == "slot" and ("COLOSSEUM+  SLOT %d"):format(m.slot) or "COLOSSEUM+")), px, y, pw, "center")
+  g.printf(m.state == "confirm" and "START OVER?" or (m.state == "start" and "Play the prologue first?" or (m.state == "slot" and ("COLOSSEUM+  SLOT %d"):format(m.slot) or "COLOSSEUM+")), px, y, pw, "center") -- plus18: (the NEW GAME question)
   y = y + titleF:getHeight() + 6 * s
   g.setFont(hintF)
   g.setColor(0.8, 0.85, 1, 1)

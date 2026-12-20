@@ -121,6 +121,8 @@ return {
     -- the TIME GROVE's door: the end hook (E10)
     grove_door = function(p)
       p.speaker(nil)
+      if p.flag("done") and (p.flag("lq15k.key") or p.flag("lq15.asked")) then return end -- legends15: the HOURS KEY turns the ring (LQ15)
+      if p.flag("done") then p.say("grove_door"); p.say("grove_keeper"); return end -- legends15: KEEPER LIORA's key quest (lq15k)
       p.say("grove_door")
       p.say("grove_wait")
       p.say("grove_end")

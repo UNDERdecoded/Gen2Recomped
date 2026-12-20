@@ -9,8 +9,8 @@
 -- Pure rules over the + state and a party list (no love.*, tests drive it):
 --   * badges     + flags hm.badge_<n> (+ var hm.badge_<n>_day)
 --   * HMs owned  + flags hm.has_<id>
---   * field use  the HM's badge AND a party POKeMON (not fainted, unless the
---                run allows it) that knows its move
+--   * field use  the HM's badge AND a party POKeMON that knows its move (kyogre2: a fainted one too, Gen 3's rule;
+--                a run that forbids it passes opts.fainted = false)
 --   * learning   the disc's TM / HM compatibility once the import piece
 --                exists (16.6); until then the HM's fallback type list
 --                (`learn.types` in hm/hms.lua; empty = anyone)
@@ -103,13 +103,16 @@ function M.canUse(store, content, party, id, opts)
   local def = M.def(content, id)
   if not def then return { ok = false, why = "no_def" } end
   if not M.hasBadge(store, def.badge) then return { ok = false, why = "no_badge", def = def } end
-  local fainted
+  local fainted, fi
   for i, m in ipairs(party or {}) do
-    if M.knows(m, def.move) and ((m.hp or 1) > 0 or (opts and opts.fainted)) and not m.egg then
+    if M.knows(m, def.move) and (m.hp or 1) > 0 and not m.egg then
       return { ok = true, member = m, index = i, def = def }
     end
-    if M.knows(m, def.move) and not m.egg then fainted = fainted or m end
+    if M.knows(m, def.move) and not m.egg and not fainted then fainted, fi = m, i end
   end
+  -- kyogre2 (user 2026-12-19: "hms should work even if a pokemon is fainted" - Gen 3's rule): a fainted POKeMON that
+  -- knows the move uses it in the field (an awake one first); only a run that forbids it (opts.fainted == false) refuses
+  if fainted and not (opts and opts.fainted == false) then return { ok = true, member = fainted, index = fi, def = def, fainted = true } end
   -- round 8: someone knows it but has fainted (the line said "none knows it", user feedback)
   if fainted then return { ok = false, why = "fainted", def = def, member = fainted } end
   return { ok = false, why = "no_mon", def = def }

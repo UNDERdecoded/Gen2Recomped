@@ -21,6 +21,6 @@ return {
     { id = "lib_camp_tent", file = "models/lib_camp_tent.glb", title = "LIB: camp tent" },
     { id = "lib_campfire", file = "models/lib_campfire.glb", title = "LIB: campfire" },
     { id = "lib_lily_pads", file = "models/lib_lily_pads.glb", title = "LIB: lily pads" },
-    { id = "lib_palm_short", file = "models/lib_palm_short.glb", title = "LIB: short palm" },
+    { id = "lib_palm_short", file = "models/lib_palm_short_mp3.glb", title = "LIB: short palm" }, -- modelsplus3: the rebuilt palm (library_mp3.lua)
   },
 }

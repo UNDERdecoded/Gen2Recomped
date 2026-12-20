@@ -9,6 +9,7 @@ return {
   title = "DRIFTWOOD ISLE",
   entries = { { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, -500, 180 } },
   ground = {
+    seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon",
     x0 = -250,
     z0 = -560,

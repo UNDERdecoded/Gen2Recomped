@@ -25,6 +25,7 @@ return {
   -- 1 = in from the adit (top station, north); 2 = back from the ore gallery (bottom station, south)
   entries = { { 0, 64, -298, 0 }, { 0, 0, 300, 180 } },
   ground = {
+    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -170, z0 = -330, x1 = 170, z1 = 330,
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 150,

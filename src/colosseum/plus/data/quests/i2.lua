@@ -14,6 +14,25 @@
 -- Side quests of the chapter (section 4): SQ12 Pump Codes (quests/sq12.lua), SQ14 Fountain Coins (sq14), SQ16 Pipe
 -- Dreams (sq16). SQ13 (a trade) and SQ15 (the stadium wing) wait for the in-field trade system and the wing.
 local OFFER = { all = { { discFlag = 1015 }, { discFlag = 2468 } } }
+-- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
+-- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
+-- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if
+-- the script ends early). shots = { { eye = {x,y,z}, at = {x,y,z}, secs = glide, hold = seconds, alert = id, say = key, who = speaker } }
+local function scene(p, flag, shots)
+  if not (p.sceneCam and p.lock) then return false end -- (an api without the scene tools: the beat's lines only)
+  if p.flag(flag) then return false end
+  p.setFlag(flag)
+  p.lock(); p.wait(0.2); p.sceneBars(true) -- (a beat fired on arrival: let the new room's first frames run, the scene camera binds to that room)
+  for i, s in ipairs(shots) do
+    p.sceneCam({ eye = s.eye, at = s.at, secs = (i == 1) and 0 or (s.secs or 1.6) })
+    p.wait(((i == 1) and 0 or (s.secs or 1.6)) + (s.hold or 0.5))
+    if s.alert then p.alert(s.alert); p.wait(0.7) end
+    if s.say then p.speaker(s.who); p.say(s.say) end
+  end
+  p.sceneEnd(0.8); p.wait(0.9); p.sceneBars(false); p.unlock()
+  return true
+end
+
 return {
   kind = "quest",
   id = "i2",
@@ -25,7 +44,7 @@ return {
   doneHint = "done_hint",
   where = { room = "M1_out", x = -28, z = 290, label = "i2.where" },
   giver = "ilka",
-  flags = { "asked", "pump1", "pump2", "pump3", "psyduck", "mark", "beat_sluice", "done", "seen_tunnels", "seen_cistern", "seen_oldpump", "seen_transfer" },
+  flags = { "scene_cistern", "asked", "pump1", "pump2", "pump3", "psyduck", "mark", "beat_sluice", "done", "seen_tunnels", "seen_cistern", "seen_oldpump", "seen_transfer" },
   speakers = {
     ilka = { name = "ilka_name", npc = "i2_ilka_town" },
     ilka_desk = { name = "ilka_name", npc = "i2_ilka_desk" },
@@ -96,7 +115,14 @@ return {
     gate_closed = function(p) if not p.flag("asked") then p.speaker(nil); p.say("gate_locked") end end,
     -- first steps into the lower rooms
     tunnels = function(p) if not p.flag("seen_tunnels") then p.setFlag("seen_tunnels"); p.speaker(nil); p.say("tunnels_first") end end,
-    cistern = function(p) if not p.flag("seen_cistern") then p.setFlag("seen_cistern"); p.speaker(nil); p.say("cistern_first") end end,
+    cistern = function(p)
+      if p.flag("seen_cistern") then return end
+      p.setFlag("seen_cistern")
+      -- legends12 SCENE: the OLD WATERWORKS' cistern - the camera rises over the basin, the skids and the north gate
+      if not scene(p, "scene_cistern", { { eye = { 0, 60, 214 }, at = { 0, 20, 100 }, hold = 0.6 },
+          { eye = { -80, 100, 90 }, at = { 0, 10, -40 }, secs = 2.8, hold = 0.4 },
+          { eye = { 80, 90, 30 }, at = { 0, 24, -190 }, secs = 2.4, say = "cistern_first" } }) then p.speaker(nil); p.say("cistern_first") end
+    end,
     oldpump = function(p) if not p.flag("seen_oldpump") then p.setFlag("seen_oldpump"); p.speaker(nil); p.say("oldpump_first") end end,
     transfer = function(p)
       if p.flag("seen_transfer") or p.flag("beat_sluice") then return end
