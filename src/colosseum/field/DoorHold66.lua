@@ -110,6 +110,10 @@ function M.step(ev, dt)
         local hit = W68.crossed(f.coll, h.plane, h.lx, h.ly, h.lz, p.x, p.y, p.z)
         h.lx, h.ly, h.lz = p.x, p.y, p.z
         h.wt = (h.wt or 0) + num(dt)
+        -- coordinator fix 2026-12-20 (user bug): walking AWAY from an opened door left this wait running forever, so the
+        -- pass never ran and no other door worked until Wes went back through this one. Give up after M.WALK68_MAX s;
+        -- the door stays open and the normal pass (Cross69's crossing test) still warps if he walks through later.
+        if not hit and h.wt > (M.WALK68_MAX or 1.5) then ev.hold66 = nil; ev.armed = true; M.stats.abandoned = (M.stats.abandoned or 0) + 1; return false end
         if not hit then return true end
         M.stats.walk68 = h.wt
       else
