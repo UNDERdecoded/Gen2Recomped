@@ -16280,3 +16280,53 @@ scenes inside each building, the smoke burst started).
   script asks). No disc smoke particle is used: the disc's particle banks (ptcl12) have no script-reachable field emitter.
 * STAR SHARDS: r2's own glow removed; they are offered to HIDDEN-ITEM FX's shared ground sparkle (the game's "kirari",
   finds/FindSparkle.extra, DayNight.shardSpots: night-only, until picked) and moved 40 u onto open ground.
+
+## ROAD-POLISH round 1 (2026-12-22): R7's gulch and tunnel cliff, Springstone Quarry as cut stone, the jump camera, Echo Ledges' red, offroad leftovers, the e13 hold's camera-side walls
+
+Kit `scratch_claude/colosseum/rpol1` (NOTES.txt; harness parts `app/parts_rp1.lua`: RPLOOK / RPNEAR / RPPIECES / RPHOLD). Tag `-- rpol1`.
+Merges POSTGAME r17's polish, JUMP r3 and OFFROAD r7's leftovers (their owners retired).
+
+* **R7 DRY GULCH** (`make_library_models_pg17.py`, regenerated): `pg17.mud_cracks` is now a CRACKLE DECAL - only thin cracks a
+  little darker than the bed, ~5 u cells, thinning out at an irregular rim ~80 u across (it was a 100 u square tile of pale 10 u
+  plates: "big cartoon floor tiles"). `pg17.gulch_bank` is a CLOSED rock body: the face, a short rounded rock lip, the back
+  straight down to the base, both ends capped (it was one sheet whose top ran 34 u back over the land: from the land side or above
+  - the road cut's walls worst - its pale back / top read as folded paper); the baked shadow strip on the bed (dark grey slabs with
+  hard ends) is gone; the top band is rock, not pale sand.
+* **THE TUNNEL CLIFF** (`make_library_models_pg16.py`): the mass falls to the ground at both ends and its back runs down into the
+  ridge (the top used to run 90 u back level and stop in the air: the "curled sheet" over the north portal); 20 u columns, the
+  black bore's caps / far sleepers / rail tops trimmed for the 64 KB budget (60.8 KB).
+* **SPRINGSTONE QUARRY** (`make_library_models_j1.py`, `quarry_level`): each terrace laid in COURSES of separate cut blocks of
+  varied length (7-26 u) and height (6-14.5 u), each standing out by its own amount (0.3-2.4 u; a stepped bench at the foot in
+  places), chipped / rounded top arrises, recessed dark joints, drill-hole (feather) lines on some faces, the top in irregular
+  slabs with dark joints, every block / slab its own tint and its own patch of a non-repeating chisel texture (no tiling), the
+  ochre rim marks painted on the top's front edge, timber shoring, cut offcuts (textured) at the foot. Tops exactly at h over
+  the whole collider; the north faces against the back rock (t3, m, g) left out. ECHO LEDGES: the ledge bands are Orre's red
+  canyon rock (#A65A3C ..) - they read salmon-pink in daylight.
+* **The jump camera**: `polish/PolishCamGuard.field`'s pull-in stops at `MIN_FIELD` (36 u) from the target (was 10 u: a turned /
+  side camera beside a terrace went inside Wes). Played (J1PLAY quarry, SIDE=1): `RP CAM` camDistEff 108-130 through every jump.
+* **OFFROAD leftovers**: the R7 "barrels" spot's giant rocks were the canyon scatter's `desert.rock_blocks` (1.0-1.9: 70-130 u
+  block fields) - R7's `decor.scatter` now leaves them out, and two clusters of LOST FREIGHT (barrels, crates, a few small
+  rocks at their own scale) lie beside the line (z 3200 / 9400); RoadBiomeDecor's barrels landmark is barrels + crates + small
+  rocks (was a 1.2 rock_blocks hiding them), the ruin set's blocks 1.4 -> 0.6. The diagonal brown "chain" was the STONES ground
+  decal: its 14 pebbles came from a hash linear in k, so they lay on one diagonal smallest to largest - `RoadBiomeFx.pebble`
+  scatters them (every road). Outskirt pieces: merged into a road's dressing (road/RoadMerge) the weathered crates, the crate
+  with wheel, the locomotive's cars and the generator slab draw as pale flat lilac boxes (RPPIECES line-up) - RoadDecor's Stand
+  impostor now uses `rb2.loco`, `cipher_lab.generator`, Pyrite crates and barrel sheet (drums / wagon wheel / fence kept: they
+  draw textured); ROAD-HM's boss's note (RoadHm1Sites) and the kits' weathered crates (they drew the same in the hidden rooms)
+  -> Pyrite crates / the trail box. RoadFinds' item box is not merged and draws textured: kept.
+* **e13 hold** (`rooms/e13_hold.lua`): the sweep's c SOUTH HIGH hits are gone - the cargo pile 30 -> 14 u, the ramp's rack
+  block 28 -> 10 u (the crates on them lowered with them), and FEED CABINETS (10 u) fill the recess behind the pods between
+  polish/StructC's two east bays (the south bay hid Wes there). Its density fails (near 31 > 10, zoom walk 0.82) are as before.
+* **Audit** (`--zoom`): plus:j1_quarry PASS, plus:j2_ledges PASS, plus:road_r7 PASS (scan + sweep, as its owners ran it),
+  plus:e13_hold sweep clean (density as before). Kit out/br2_rooms, out/br2_r7; before out/br0_hold.
+* Tests: `tests/colosseum_rpol1_test.lua` (the models' geometry from the .glb: flat thin crackle, closed bank, cliff ends / back,
+  quarry tops / edges / varied block depths; the camera minimum; the dressing swaps; the pebbles not in a line; the hold's walls).
+
+### 44.14 DAYNIGHT round 4 (2026-12-22)
+
+* STAR SHARDS: the sparkle spot sits 7 u beside the crystal with no y (FindSparkle takes the road floor) - the crystal's
+  own faces hid a glint under it; FindSparkle.stats.drawnTotal 144 in the filmed run (sheet dn4_shard_sparkle).
+* STAND diner: the peon and captain moved onto the lit floor by the booths (r1's east spots stood where the disc draws no
+  floor - the black frames); the captain's lines keep the room's own camera there (every scene camera tried saw past the
+  open south edge or was pulled into a booth pillar). Sheet dn4_stand_captain4.
+* AGATE: both lookouts framed and fought (sheet dn4_agate_lookouts).

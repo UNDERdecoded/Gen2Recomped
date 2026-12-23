@@ -91,6 +91,7 @@ end
 local function closeClient()
   if S.client then S.client:close() end
   S.client, S.status = nil, "off"
+  S.sdkPresenting = false -- upd2
   S.friends, S.invites, S.notice, S.pendingInvite, S.share = {}, {}, nil, nil, nil
   if S.ipcMuted then
     local okP, DP = pcall(require, "src.core.DiscordPresence")
@@ -134,19 +135,120 @@ local function gameLabel()
   return info and (info.launcherName or info.label) or nil
 end
 
+---------------------------------------------------------------- what is running (upd1)
+--
+-- WHY THIS EXISTS. Only Game.lua (the cartridge games) called installGame, so
+-- S.game was nil all through Colosseum, Colosseum+ and XD -- which run on
+-- src/colosseum/ColosseumRuntime, not Game.lua. Their profile said "In the
+-- launcher" (a friend saw "IN GAME ... nothing to join yet"), a Discord join
+-- landed in S.pendingJoin with nobody to take it (accepting "did nothing"),
+-- and a battle invite waited five minutes for a code that runtime never
+-- publishes. ColoOnline.install now attaches its object here (one line), and
+-- main.lua's returnToLauncher detaches both kinds.
+
+-- the running game: { engine = "pokemon" | "colosseum" | "xd", version, label } | nil
+function Discord.playing()
+  local okV, GV = pcall(require, "src.core.GameVersion")
+  local v = okV and GV.get and GV.get() or nil
+  if S.colo then
+    local engine = (okV and GV.isXd and GV.isXd(v)) and "xd" or "colosseum"
+    return { engine = engine, version = v, label = gameLabel() or (engine == "xd" and "Pokemon XD" or "Pokemon Colosseum") }
+  end
+  if S.game then return { engine = "pokemon", version = v, label = gameLabel() } end
+  return nil
+end
+
+-- ColoOnline.install (Colosseum / Colosseum+ / XD share that runtime)
+function Discord.attachColo(co)
+  S.colo = co
+  S.game = nil -- one game at a time
+  S.startedAt = os.time()
+end
+
+-- a session this game already has open that a friend can join, as an invite
+-- ({ kind, code, game, max }) -- nil in the launcher and when nothing is open
+function Discord.openSession()
+  local p = Discord.playing()
+  if not p or p.engine == "xd" then return nil end
+  if p.engine == "colosseum" then
+    -- a direct battle / trade this player is hosting (LINK > BATTLE / TRADE)
+    local okD, CD = pcall(require, "src.colosseum.online.ColoDirect")
+    if okD and type(CD) == "table" and CD.session and CD.session.role == "host" and CD.code then
+      local okC, code = pcall(CD.code)
+      if okC and code then return { kind = "battle", code = code, game = p.version, max = 2 } end
+    end
+  end
+  local inv = Discord.currentInvite("world")
+  if inv and inv.kind == "world" then inv.max = 8 return inv end
+  return nil
+end
+
+-- main.lua returnToLauncher, and the Colosseum host's quit
+function Discord.leftGame(which)
+  if which == nil or which == "colo" then S.colo = nil end
+  if which == nil or which == "game" then S.game = nil end
+  if S.pendingInvite and S.pendingInvite.waiting then S.pendingInvite = nil end
+  S.share = nil
+end
+
+-- the Social SDK may be there now (the updater installed the native extras)
+function Discord.sdkChanged()
+  if not S.client then S.clientWhy = nil end
+end
+
+-- a line the player sees at once (a popup over any screen) AND in the menus
+function Discord.feedback(title, text)
+  say(text)
+  local ok, Toast = pcall(require, "src.ui.online.DiscordToast")
+  if ok and Toast.push then pcall(Toast.push, { kind = "status", title = title, text = text }) end
+end
+
+-- can this game host something a friend joins? true | false, why
+function Discord.canHost(kind)
+  local p = Discord.playing()
+  if not p then return true end -- the launcher: its hub, or pick a game (DiscordPanel)
+  if p.engine == "xd" then
+    return false, "Pokemon XD has no online play yet, so there is nothing for a friend to join."
+  end
+  if p.engine == "colosseum" and S.colo and S.colo.blocked then
+    local why = S.colo:blocked()
+    if why then return false, why end
+  end
+  return true
+end
+
 -- what the profile shows; the join secret is the code being shared, if any
 function Discord.activity()
   local okP, DP = pcall(require, "src.core.DiscordPresence")
   local ps = okP and DP._state or {}
-  local where = ps.location or "Title screen"
-  local label = S.game and gameLabel() or nil
+  local playing = Discord.playing() -- upd1: every engine, not only Game.lua's
+  local label = playing and playing.label or nil
+  local where
+  if playing and playing.engine ~= "pokemon" then
+    -- the Colosseum runtime keeps no DiscordPresence state: say what it is
+    where = (S.colo and S.colo.field and S.colo:field()) and "Exploring" or "Playing"
+    ps = {}
+  else
+    where = ps.location or "Title screen"
+  end
   local a = {
     details = label and (label .. " - " .. where) or "In the launcher",
     state = ps.activity == "battle" and (ps.battleLabel or "In battle")
-            or (ps.activity == "exploring" and "Exploring") or "In the menus",
-    largeImage = "logo", largeText = "Pokemon Gen2Recomped",
-    start = ps.startedAt or os.time(),
+            or (ps.activity == "exploring" and "Exploring") or (playing and playing.engine ~= "pokemon" and "In game")
+            or "In the menus",
+    largeImage = "logo", largeText = "RetroRecomped", -- upd2: hover text only; Discord names the app itself
+    start = ps.startedAt or S.startedAt or os.time(),
   }
+  -- upd1: a world (or a direct battle) already open is joinable as it is: the
+  -- party and its secret go out without the player having to press INVITE
+  -- first, so a friend's JOIN / Ask to Join works.
+  local open = (not S.share and not ps.joinCode) and Discord.openSession() or nil
+  if open then
+    a.partyId = "recomped-" .. (InviteLink.KINDS[open.kind] or "m") .. "-" .. open.code:sub(1, 40)
+    a.partySize, a.partyMax = open.size or 1, open.max or (open.kind == "world" and 8 or 2)
+    a.joinSecret = InviteLink.secret(open)
+    return a
+  end
   if S.share then
     a.partyId = "recomped-" .. (InviteLink.KINDS[S.share.kind] or "m") .. "-" .. S.share.code:sub(1, 40)
     a.partySize, a.partyMax = S.share.size or 1, S.share.max or 2
@@ -170,15 +272,66 @@ local function pushPresence(force)
   if key == S.presenceKey and not force then return end
   S.presenceKey = key
   S.client:setActivity(a)
-  -- one presence owner: the SDK's replaces the IPC one while it is up
+  S.partyId = a.partyId -- upd1: what isOwnInvite compares
+  -- upd2: the IPC presence is muted only once Discord CONFIRMS the SDK's
+  -- (the "presence" event, onEvent). It used to be muted here, on the send:
+  -- an UpdateRichPresence that failed left the player with no presence at all.
+end
+
+-- upd2: one presence owner. ok = the SDK's presence was accepted.
+function Discord.sdkPresenceResult(ok, err)
   local okP, DP = pcall(require, "src.core.DiscordPresence")
-  if okP and DP._state and DP._state.enabled then
-    DP._state.enabled = false
-    S.ipcMuted = true
+  local st = okP and DP._state or nil
+  if ok then
+    S.sdkPresenting = true
+    if st and st.enabled then st.enabled = false S.ipcMuted = true end
+  else
+    S.sdkPresenting = false
+    if S.ipcMuted and st then st.enabled, st.dirty = true, true end
+    S.ipcMuted = false
+    if not S.presenceWarned then
+      S.presenceWarned = true
+      pcall(function() require("src.core.Logger").warn("discord: the SDK's rich presence failed (%s); the Discord app's presence is used instead", tostring(err)) end)
+    end
   end
 end
 
+-- upd2: THE PRESENCE WITHOUT THE SDK (the local Discord app, IPC) for every
+-- screen Game.lua does not run: the launcher home ("In the launcher"),
+-- Colosseum / Colosseum+, XD. It used to start only inside a cartridge game
+-- (Game.lua -> DiscordPresence.init), so the launcher and the disc games
+-- showed nothing unless the Social SDK was loaded AND signed in -- which an
+-- install updated in-app never had.
+function Discord.ipcPresence(dt)
+  if S.sdkPresenting then return end   -- the SDK's presence owns it
+  if S.game then return end            -- Game.lua runs DiscordPresence itself
+  local okP, DP = pcall(require, "src.core.DiscordPresence")
+  if not (okP and DP.initGeneric and DP._state) then return end
+  local st = DP._state
+  if not (st.game == nil and st.generic and st.enabled) then
+    if S.ipcRetryAt and now() < S.ipcRetryAt and st.game == nil then return end
+    S.ipcRetryAt = now() + 30
+    S.ipcAt = -1e9
+    if not DP.initGeneric() then return end
+  end
+  if now() - (S.ipcAt or -1e9) >= Discord.PRESENCE_EVERY then
+    S.ipcAt = now()
+    local a = Discord.activity()
+    DP.setGeneric({ details = a.details, state = a.state, partyId = a.partyId, partySize = a.partySize,
+                    partyMax = a.partyMax, joinSecret = a.joinSecret })
+  end
+  pcall(DP.pump or DP.update, dt) -- the unwrapped one (installGame wraps DP.update to tick us)
+end
+
 ---------------------------------------------------------------- events
+
+-- upd1: is this invite event our own (sent by us, or into our own party)?
+function Discord.isOwnInvite(ev)
+  local me = Auth.user()
+  if me and me.id and ev.sender and tostring(ev.sender) == tostring(me.id) then return true end
+  if ev.kind ~= "request" and type(ev.party) == "string" and ev.party ~= "" and ev.party == S.partyId then return true end
+  return false
+end
 
 local function friendName(id)
   for _, f in ipairs(S.friends) do if f.id == id then return f.name end end
@@ -197,6 +350,8 @@ local function onEvent(ev)
         if cmd then S.client:registerLaunch(cmd) end
       end
     end
+  elseif ev.ev == "presence" then
+    Discord.sdkPresenceResult(ev.ok, ev.error) -- upd2
   elseif ev.ev == "token" and not ev.ok then
     S.status = "token refused"
     say("Discord didn't accept the sign-in. Sign in again.")
@@ -204,6 +359,15 @@ local function onEvent(ev)
     S.friendsAt = -1e9
   elseif ev.ev == "invite" then
     local id = tonumber(ev.id)
+    -- upd1: THE SENDER GOT THEIR OWN INVITE. The SDK's invite-created callback
+    -- fires for every activity invite in the DM channel -- the one this
+    -- player just SENT included (its sender is us), and a join request we
+    -- sent too. Never list, pop up or accept our own; and an "invite" into
+    -- the party we are advertising is ours whoever Discord says sent it.
+    if id and Discord.isOwnInvite(ev) then
+      if S.client then S.client:dropInvite(id) end
+      return
+    end
     if id then
       local kind = ev.kind == "request" and "request" or "invite"
       local inv = { id = id, sender = ev.sender, name = friendName(ev.sender), at = os.time(), kind = kind,
@@ -222,13 +386,17 @@ local function onEvent(ev)
     end
   elseif ev.ev == "accepted" then
     if ev.ok and ev.secret and ev.secret ~= "" then Discord.join(ev.secret)
-    else say("Couldn't accept: " .. tostring(ev.error or "?")) end
+    elseif ev.ok then
+      -- upd1: accepted, but the invite carried no code: the host had nothing open
+      Discord.feedback("Couldn't join", "Your friend isn't hosting anything right now. Ask them to invite you again.")
+    else Discord.feedback("Couldn't join", "Discord didn't accept the invite: " .. tostring(ev.error or "?")) end
   elseif ev.ev == "join" then
     if ev.secret and ev.secret ~= "" then Discord.join(ev.secret) end
   elseif ev.ev == "request_sent" then
     say(ev.ok and ("Asked " .. friendName(ev.to) .. " to let you in") or ("Couldn't ask: " .. tostring(ev.error or "?")))
   elseif ev.ev == "invite_sent" then
-    say(ev.ok and ("Invite sent to " .. friendName(ev.to)) or ("Invite not sent: " .. tostring(ev.error or "?")))
+    if ev.ok then say("Invite sent to " .. friendName(ev.to))
+    else Discord.feedback("Invite not sent", "Invite not sent: " .. tostring(ev.error or "?")) end
   end
 end
 
@@ -281,6 +449,7 @@ function Discord.tick(dt, fromMain)
       S.infoJob = nil
     end
   end
+  pcall(Discord.ipcPresence, dt) -- upd2: presence on every screen, SDK or not
   if not sdkWanted() then
     if S.client then closeClient() end
     return
@@ -313,6 +482,7 @@ function Discord.tick(dt, fromMain)
     end
     pushPresence(false)
     Discord.sendPendingInvite()
+    Discord.servicePendingLetIn() -- upd1
   end
 end
 
@@ -364,6 +534,15 @@ function Discord.currentInvite(kind)
     end
     return nil, "Open a world first (LINK > WORLDS > HOST A WORLD), or start your hub."
   end
+  -- upd1: the Colosseum runtime's battle is a direct link (ColoDirect), not
+  -- LinkState's code; XD has no online play
+  local p = Discord.playing()
+  if p and p.engine == "xd" then return nil, select(2, Discord.canHost(kind)) end
+  if p and p.engine == "colosseum" then
+    local open = Discord.openSession()
+    if open and open.kind == "battle" then return open end
+    return nil, "hosting"
+  end
   local okP, DP = pcall(require, "src.core.DiscordPresence")
   local ps = okP and DP._state or {}
   if ps.joinCode and ps.joinKind ~= "tournament" then
@@ -372,16 +551,78 @@ function Discord.currentInvite(kind)
   return nil, "hosting"
 end
 
+-- why friends / invites are not available right now, in words (upd1)
+function Discord.sdkWhy()
+  local installed, why = Sdk.installed()
+  if not installed then
+    return "Discord invites need Discord's library on this PC (" .. tostring(why) .. "). Update the game, or see docs/discord-setup.md."
+  end
+  if S.clientWhy then return "Discord's library didn't start: " .. tostring(S.clientWhy) end
+  if not Auth.signedIn() then return "Sign in with Discord first." end
+  if not Auth.hasSocialScopes() then return "Sign out and in again to turn on friends and invites." end
+  if S.status ~= "ready" then return "Discord isn't connected yet (" .. tostring(S.status) .. "). Is the Discord app running?" end
+  return "Discord isn't connected."
+end
+
+-- open what the invite needs in the running game (upd1): Colosseum / + host a
+-- world or a direct battle, a cartridge game a world. true | false, why
+local function openForInvite(kind)
+  local p = Discord.playing()
+  if not p then return false, nil end
+  if p.engine == "colosseum" and S.colo then
+    local okW, CW = pcall(require, "src.colosseum.online.ColoWorld")
+    local inWorld = okW and CW.current and CW.current() ~= nil
+    if kind == "battle" and not inWorld then
+      local ok, why = S.colo:hostDirect("battle")
+      if not ok then return false, "Couldn't open a battle: " .. tostring(why) end
+      return true
+    end
+    if inWorld then return true end -- the world's code is on its way (Discord.currentInvite)
+    local ok, why = S.colo:hostWorld()
+    if not ok then return false, "Couldn't open your world: " .. tostring(why) end
+    return true
+  end
+  if p.engine == "pokemon" and kind == "world" and S.game then
+    local OW = require("src.online.world.OnlineWorld")
+    local ok, s, why = pcall(OW.hostWorld, S.game, {})
+    if not (ok and s) then return false, "Couldn't open your world: " .. tostring(ok and why or s) end
+    return true
+  end
+  return false, nil
+end
+
 -- send now if the code exists, else start hosting and send once it does
 function Discord.inviteFriend(friendId, kind)
-  if not (S.client and S.status == "ready") then return false, "Discord isn't connected." end
+  if not (S.client and S.status == "ready") then return false, Discord.sdkWhy() end
   if not DiscordApi.validId(friendId) then return false, "bad friend" end
+  local me = Auth.user()
+  if me and tostring(me.id) == tostring(friendId) then return false, "That's you." end -- upd1
+  local okH, whyH = Discord.canHost(kind) -- upd1: XD says why, instead of a dead invite
+  if not okH then return false, whyH end
   local inv, why = Discord.currentInvite(kind)
+  -- upd1: a Colosseum player in a world who asks for a battle invites to the
+  -- world (a direct battle needs the port the world holds)
+  local p = Discord.playing()
+  if not inv and kind == "battle" and p and p.engine == "colosseum" then
+    local w = Discord.currentInvite("world")
+    if w and w.kind == "world" then inv, kind = w, "world" end
+  end
   if inv then
     S.share = inv
     pushPresence(true)
     S.pendingInvite = { to = friendId, kind = kind, inv = inv, at = now() }
     return true
+  end
+  -- upd1: nothing open yet, so there was nothing to invite to ("nothing to
+  -- join yet" on the friend's side, and a battle invite in Colosseum that
+  -- waited for a code nobody made). Open it now; the invite goes out the
+  -- moment its code exists (sendPendingInvite).
+  local opened, openWhy = openForInvite(kind)
+  if opened then
+    S.pendingInvite = { to = friendId, kind = kind, at = now(), waiting = true }
+    return true, "hosting"
+  elseif openWhy then
+    return false, openWhy
   end
   if kind == "battle" and why == "hosting" then
     S.pendingInvite = { to = friendId, kind = kind, at = now(), waiting = true }
@@ -401,7 +642,7 @@ end
 function Discord.sendPendingInvite()
   local p = S.pendingInvite
   if not p then return end
-  if now() - p.at > 300 then S.pendingInvite = nil say("The invite was not sent (timed out).") return end
+  if now() - p.at > 300 then S.pendingInvite = nil Discord.feedback("Invite not sent", "The invite was not sent: the code never came up (timed out).") return end
   if p.waiting then
     local inv = Discord.currentInvite(p.kind)
     if not inv then return end
@@ -417,7 +658,7 @@ function Discord.sendPendingInvite()
     S.pendingInvite = nil
   else
     S.pendingInvite = nil
-    say("Discord refused the invite.")
+    Discord.feedback("Invite not sent", "Discord refused the invite.")
   end
 end
 
@@ -427,16 +668,66 @@ function Discord.accept(inviteId)
       table.remove(S.invites, i)
       if inv.kind == "request" then
         -- a friend asked to join us: Discord hands them our join secret
+        -- upd1: nothing open to hand over yet -> open the world first, and
+        -- let them in once its code exists (tick: S.pendingLetIn)
+        if Discord.playing() and not Discord.joinable() then
+          local okH, whyH = Discord.canHost("world")
+          local opened, why = false, whyH
+          if okH then opened, why = openForInvite("world") end
+          if opened then
+            S.pendingLetIn = { id = inviteId, name = inv.name, at = now() }
+            Discord.feedback("Opening your world", "Opening your world for " .. inv.name .. "...")
+            return true
+          end
+          Discord.feedback("Couldn't let them in", why or "Host a world or a battle first, then LET THEM IN.")
+          return false
+        end
         if S.client and S.client:letIn(inviteId) then say("Letting " .. inv.name .. " in...") return true end
-        say("Couldn't let them in (host a world or a battle first).")
+        Discord.feedback("Couldn't let them in", "Discord refused (" .. Discord.sdkWhy() .. ").")
         return false
       end
-      if S.client and S.client:accept(inviteId) then return true end
-      say("Couldn't accept that invite.")
+      if S.client and S.client:accept(inviteId) then
+        say("Accepting " .. tostring(inv.name) .. "'s invite...")
+        return true
+      end
+      Discord.feedback("Couldn't join", S.client and "Discord didn't take the invite (it may have expired)." or Discord.sdkWhy())
       return false
     end
   end
   return false
+end
+
+-- does our activity carry something a friend can join right now? (upd1)
+function Discord.joinable()
+  if S.share then return true end
+  local okP, DP = pcall(require, "src.core.DiscordPresence")
+  local ps = okP and DP._state or {}
+  local pl = Discord.playing()
+  if ps.joinCode and (not pl or pl.engine == "pokemon") then return true end
+  return Discord.openSession() ~= nil
+end
+
+-- a LET THEM IN waiting for the world it opened (upd1)
+function Discord.servicePendingLetIn()
+  local p = S.pendingLetIn
+  if not p then return end
+  if now() - p.at > 120 then
+    S.pendingLetIn = nil
+    Discord.feedback("Couldn't let them in", "Your world didn't open in time.")
+    return
+  end
+  if not p.pushed then
+    local inv = Discord.openSession()
+    if not inv then return end
+    S.share = inv
+    pushPresence(true)
+    p.pushed, p.at2 = true, now()
+    return
+  end
+  if now() - (p.at2 or 0) < 0.5 then return end
+  S.pendingLetIn = nil
+  if S.client and S.client:letIn(p.id) then say("Letting " .. tostring(p.name) .. " in...")
+  else Discord.feedback("Couldn't let them in", "Discord refused the request (it may have expired).") end
 end
 
 function Discord.decline(inviteId)
@@ -538,34 +829,77 @@ end
 
 -- a running game takes the join straight away; the launcher keeps it until a
 -- game is picked (S.pendingJoin, shown by DiscordPanel)
+-- upd1: every outcome says so on screen (Discord.feedback: a popup over any
+-- screen) -- accepting used to end in a notice only the DISCORD menu shows,
+-- or in S.pendingJoin with nobody to take it, which looked like nothing.
+local function cantJoin(text) Discord.feedback("Couldn't join", text) return false end
+
+local function gameName(id)
+  local okV, GV = pcall(require, "src.core.GameVersion")
+  local info = okV and id and GV.VERSIONS[id]
+  return info and (info.launcherName or info.label) or id
+end
+
+-- the invite's game and the running one are different families? -> its name
+local function wrongFamily(inv, running)
+  local okV, GV = pcall(require, "src.core.GameVersion")
+  if not (inv.game and okV and GV.family) then return nil end
+  local a, b = GV.family(inv.game), GV.family(running)
+  if a and b and a ~= b then return gameName(inv.game) end
+  return nil
+end
+
 function Discord.join(text)
   local inv, why = InviteLink.parse(text)
-  if not inv then say("That invite can't be read (" .. tostring(why) .. ").") return false end
+  if not inv then return cantJoin("That invite can't be read (" .. tostring(why) .. ").") end
+  -- upd1: our own session's code (our own invite came back): nothing to join
+  local mine = S.share or Discord.openSession()
+  if mine and mine.code and InviteLink.cleanCode(mine.code) == inv.code then
+    return cantJoin("That invite is your own game.")
+  end
+  local p = Discord.playing()
+  if p and p.engine == "colosseum" and S.colo then return Discord.joinInColo(S.colo, inv, p) end
+  if p and p.engine == "xd" then
+    S.pendingJoin = inv
+    return cantJoin("Pokemon XD has no online play yet. Quit to the launcher: the invite waits there.")
+  end
   local game = S.game
   if game and game.stack then return Discord.joinInGame(game, inv) end
   S.pendingJoin = inv
-  say("Invite received: pick a game to join with.")
+  Discord.feedback("Invite received", inv.game and ("Pick " .. tostring(gameName(inv.game)) .. " to join (Online Hub > DISCORD).")
+                   or "Pick a game to join with (Online Hub > DISCORD).")
+  return true
+end
+
+-- Colosseum / Colosseum+: the runtime's own door (ColoOnline:enterCode joins
+-- a world code's world and links a session code directly)
+function Discord.joinInColo(co, inv, p)
+  local other = wrongFamily(inv, p and p.version)
+  if other then return cantJoin(("That invite is for %s. Quit to the launcher to play it."):format(other)) end
+  if inv.kind == "hub" then return cantJoin("That is a Link Hub invite: open it from the launcher's Online Hub.") end
+  if inv.kind == "tournament" then return cantJoin("Tournaments are not in Colosseum.") end
+  if co.link then return cantJoin("Finish the link you are in first, then accept again.") end
+  local ok, why = co:enterCode(inv.code)
+  if not ok then return cantJoin(tostring(why or "That code didn't work.")) end
+  Discord.feedback("Joining", inv.kind == "world" and "Joining your friend's world..." or "Linking with your friend...")
   return true
 end
 
 function Discord.joinInGame(game, inv)
   local okP, DP = pcall(require, "src.core.DiscordPresence")
   local ps = okP and DP._state or {}
-  if ps.activity == "battle" then say("Finish the battle first, then accept again.") return false end
+  if ps.activity == "battle" then return cantJoin("Finish the battle first, then accept again.") end
   local top = game.stack.top and game.stack:top()
-  if top and top.stage and top.net then say("You are already linked.") return false end
+  if top and top.stage and top.net then return cantJoin("You are already linked.") end
   local okV, GV = pcall(require, "src.core.GameVersion")
-  if inv.game and okV and GV.family and GV.family(inv.game) and GV.family(GV.get())
-     and GV.family(inv.game) ~= GV.family(GV.get()) then
-    local info = GV.VERSIONS[inv.game]
-    say(("That invite is for %s."):format(info and (info.launcherName or info.label) or inv.game))
-    return false
-  end
+  local other = okV and wrongFamily(inv, GV.get()) or nil
+  if other then return cantJoin(("That invite is for %s."):format(other)) end
   if inv.kind == "world" then
     local OW = require("src.online.world.OnlineWorld")
     local ok, err = OW.joinWorld(game, inv.code)
-    if not ok then say(tostring(err or "Can't join that world.")) return false end
+    if not ok then return cantJoin(tostring(err or "Can't join that world.")) end
     pcall(OW.openMenu, game)
+    Discord.feedback("Joining", "Joining your friend's world...")
     return true
   elseif inv.kind == "tournament" then
     game.stack:push(require("src.link.Tournament").newJoinOnline(game, inv.code))
@@ -575,6 +909,7 @@ function Discord.joinInGame(game, inv)
     return LH.handleJoinSecret(game, inv.code)
   end
   game.stack:push(require("src.link.LinkState").newJoinOnline(game, inv.code))
+  Discord.feedback("Joining", "Linking with your friend...")
   return true
 end
 
@@ -595,6 +930,7 @@ function Discord.clearPendingJoin() S.pendingJoin = nil end
 
 function Discord.installGame(game)
   S.game = game
+  S.colo = nil -- upd1: one game at a time
   -- ticking: Game:update calls DiscordPresence.update every frame
   local okP, DP = pcall(require, "src.core.DiscordPresence")
   if okP and not DP._discord1 then

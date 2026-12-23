@@ -188,7 +188,8 @@ function M:info()
     if f then
       local t = M.statusText(f)
       if f.details and f.inGame then t = t .. ": " .. tostring(f.details) end
-      if not D().canJoin(f) and f.inGame then t = t .. " (nothing to join yet)" end
+      -- upd1: say what to do, not just that nothing is open on their side
+      if not D().canJoin(f) and f.inGame then t = t .. " (not hosting yet: ask them to invite you)" end
       return t
     end
   elseif self.page == "invite" then
@@ -227,6 +228,7 @@ function M:press(row)
     if ok and why == "hosting" then self.note = "Hosting: the invite goes out when the code is ready."
       if self.opts.onHosting then self.opts.onHosting() end
       return "close"
+    elseif ok and why == "pick" then self.note = "Pick a game first: the invite goes out once it hosts." -- upd1
     elseif ok then self.note = "Invite sent to " .. self.data.name .. "."
     else self.note = tostring(why) end
   elseif act == "accept" then

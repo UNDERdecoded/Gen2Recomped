@@ -347,6 +347,36 @@ local function runInner(args)
   return chainload(chosen, args)
 end
 
+-- Boot.extractNative() -> ok, why   (upd2)
+--
+-- A platform payload (Payload.variantName) carries, under native/, the files a
+-- full build ships beside the executable -- the Discord Social SDK library and
+-- its notices. A library cannot be loaded out of a mounted archive, so the
+-- running payload's copy is extracted into <save>/native/<engine>/, each file
+-- checked against the payload's own manifest and installed.json written last
+-- (src/update/Native.lua). Already installed: one small JSON read. A shared
+-- payload carries none and this is a no-op. The updater's worker normally did
+-- this right after the download; this is the net for every other way a
+-- payload arrives (and for a copy interrupted half way).
+function Boot.extractNative()
+  local Native = require("src.update.Native")
+  local Version = require("src.core.Version")
+  local osName = love.system and love.system.getOS and love.system.getOS() or nil
+  local plat = Native.platformKey(osName, rawget(_G, "jit") and jit.arch or nil)
+  if not plat or not love.filesystem.getInfo(Native.bundleManifest()) then return false, "no native files" end
+  local function sha(bytes)
+    local d = love.data.hash("sha256", bytes)
+    if type(d) == "userdata" and d.getString then d = d:getString() end
+    return love.data.encode("string", "hex", d)
+  end
+  local ok, why = Native.extract(Native.loveIO(love.filesystem), "", Version.engine, plat,
+                                 require("src.link.Json"), sha)
+  if why ~= "already" then
+    print(("update: native files for %s: %s"):format(tostring(Version.engine), ok and why or ("FAILED -- " .. tostring(why))))
+  end
+  return ok, why
+end
+
 -- Boot.run(args) -> boolean
 --
 -- The first line of love.load.  True means a payload was mounted and
@@ -374,8 +404,13 @@ function Boot.run(args)
     end
     return false
   end
-  -- The chainloaded love.load calls Boot.run again; the flag makes it a no-op.
-  if _G.POKEPORT_PAYLOAD_MOUNTED then return false end
+  -- The chainloaded love.load calls Boot.run again; the flag makes it a no-op
+  -- -- except for one thing only the payload's own code knows to do (upd2):
+  -- take the native files a platform payload carries out into the save folder.
+  if _G.POKEPORT_PAYLOAD_MOUNTED then
+    pcall(Boot.extractNative)
+    return false
+  end
   -- RecompLauncher installs and updates this copy itself (RECOMPLAUNCHER=1 is
   -- set for every game it starts), so a payload downloaded before the player
   -- moved to it must not run over the release it installed.

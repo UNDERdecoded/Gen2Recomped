@@ -285,14 +285,16 @@ function M.modelView(bag, m, w, h)
   local idle = r0 and r0.a and r0.a[1]
   st.clipIx = (idle and model.anims and idle + 1 <= #model.anims.clips) and idle + 1 or A.roleClip(model, nil, "idle")
   st.clip = A.clip(model, st.clipIx)
-  st.cam = S.frame({ view = { rotX = M.TURN[1], rotY = M.TURN[2] }, models = {}, zoomDefault = M.ZOOM }, rec, m.species, w / h)
-  -- RECONSTRUCTED: framed by the HEIGHT (Dolphin: URSARING's bind box is wide - arms out - yet it stands as tall as
-  -- TEDDIURSA in the box; Colosseum's viewer takes max(width, height))
-  if st.cam and rec.bmin and rec.bmax then
-    local sx, sy = rec.bmax[1] - rec.bmin[1], rec.bmax[2] - rec.bmin[2]
-    local k = math.max(0.5, math.min(1, sy / math.max(sx, sy, 1e-6)))
-    st.cam.dist = st.cam.dist * k; st.cam.eye[3] = st.cam.eye[3] * k
-  end
+  -- RECONSTRUCTED: framed on the POSED box (the idle clip's first frame, LegendSummary.posedBounds), max(w, h) as
+  -- Colosseum's viewer; Dolphin: XD001 / TEDDIURSA close, URSARING drawn ~20 % smaller than the game's (XD's own viewer
+  -- numbers are not read)
+  local vd = { view = { rotX = M.TURN[1], rotY = M.TURN[2] }, models = {}, zoomDefault = M.ZOOM }
+  local r2 = rec
+  pcall(function()
+    local pmin, pmax = require("src.colosseum.plus.legends.LegendSummary").posedBounds(model.mesh, st.clip, 0)
+    if pmin and pmax then r2 = setmetatable({ bmin = pmin, bmax = pmax }, { __index = rec }) end
+  end)
+  st.cam = S.frame(vd, r2, m.species, w / h) or S.frame(vd, rec, m.species, w / h)
   return st
 end
 function M.drawModel(c, bag, m, e)
@@ -397,6 +399,7 @@ function M.drawMain(c, bag, m, u)
 end
 function M.genderMark(c, m, x, y)
   local sp = species(c.f, m.species)
+  if sp and sp.r == 255 then return end -- a genderless species shows none (Dolphin: LUGIA)
   local gm = require("src.xd.Xd11Summary").gender(sp and sp.r, m)
   if gm ~= "m" and gm ~= "f" then return end
   local raw = textOf(c.f, gm == "m" and 0x9C5 or 0x9C6)

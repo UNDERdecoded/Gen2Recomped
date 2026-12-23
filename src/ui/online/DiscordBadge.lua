@@ -54,6 +54,39 @@ local function mark(cx, cy, r)
   g.ellipse("fill", cx + r * 0.36, cy + r * 0.02, r * 0.17, r * 0.2)
 end
 
+-- upd1: WHAT THE CHIP SAYS, decided in one pure place and never allowed to
+-- make the chip vanish. The chip is drawn from RomImporter:draw inside a
+-- pcall, so ANY error on the way (the Discord state, a module that failed to
+-- load) used to remove it without a word -- one of the ways "the sign-in
+-- button is gone after updating" could happen. Now an error is a state:
+-- "unavailable", drawn grey, with the reason in its menu and the log.
+--   M.chipState(getState) -> { kind = "out"|"signing"|"in"|"unavailable", label, why, st }
+-- Sign-in itself never needs the Social SDK (Auth: browser + PKCE), so a
+-- missing library is NOT "unavailable": the chip still signs in, and only
+-- friends / invites say they are off (the menu's reason line).
+local warned = {}
+function M.chipState(getState)
+  local ok, st = pcall(getState or function() return D().state() end)
+  if not ok or type(st) ~= "table" or type(st.auth) ~= "table" then
+    local why = ok and "no Discord state" or tostring(st)
+    if not warned[why] then
+      warned[why] = true
+      print("discord chip: unavailable -- " .. why)
+      pcall(function() require("src.core.Logger").warn("discord chip: unavailable -- %s", why) end)
+    end
+    return { kind = "unavailable", label = "DISCORD", why = "Discord isn't available here: " .. why }
+  end
+  if st.signedIn then
+    local okN, name = pcall(function() return require("src.online.discord.DiscordApi").displayName(st.user) end)
+    return { kind = "in", label = okN and name or "DISCORD", st = st,
+             why = (st.sdk and not st.sdk.ready) and st.sdk.why or nil }
+  end
+  if st.auth.phase == "browser" or st.auth.phase == "asking" then
+    return { kind = "signing", label = "FINISH IN BROWSER", st = st }
+  end
+  return { kind = "out", label = "SIGN IN", st = st, why = st.auth.phase == "failed" and st.auth.why or nil }
+end
+
 function M.chipRect(imp)
   local bar = imp._discordBar
   local s = imp._s or 1
@@ -64,11 +97,10 @@ function M.chipRect(imp)
   local f = font(imp)
   local h = math.max(40 * s, f:getHeight() + 16 * s)
   h = math.min(h, math.max(28 * s, h0 - 18 * s))
-  local st = D().state()
-  local label
-  if st.signedIn then label = require("src.online.discord.DiscordApi").displayName(st.user)
-  elseif st.auth.phase == "browser" or st.auth.phase == "asking" then label = "FINISH IN BROWSER"
-  else label = "SIGN IN" end
+  local cs = M.chipState()
+  imp._discordChipState = cs
+  local st = cs.st or { signedIn = false }
+  local label = tostring(cs.label or "DISCORD")
   if #label > 18 then label = label:sub(1, 17) .. "." end
   -- room to the right of the centred logo: about a quarter of the bar
   local room = w0 * 0.25 - 16 * s
@@ -77,7 +109,7 @@ function M.chipRect(imp)
   local w = compact and h or full
   local stripH = math.max(4, 6 * s)
   return { x = x0 + w0 - w - 14 * s, y = y0 + stripH + (h0 - stripH - h) / 2, w = w, h = h,
-           label = label, compact = compact, signedIn = st.signedIn }
+           label = label, compact = compact, signedIn = st.signedIn, kind = cs.kind }
 end
 
 function M.drawChip(imp)
@@ -98,10 +130,13 @@ function M.drawChip(imp)
     local pad = 4 * s
     Panel.drawAvatar({ f = { head = font(imp) } }, r.x + pad, r.y + pad, r.h - 2 * pad, r.label)
   else
-    g.setColor(M.BLURPLE[1], M.BLURPLE[2], M.BLURPLE[3], hot and 1 or 0.88)
+    if r.kind == "unavailable" then -- upd1: grey, but there (its menu says why)
+      g.setColor(0.42, 0.44, 0.5, hot and 0.95 or 0.8)
+    else
+      g.setColor(M.BLURPLE[1], M.BLURPLE[2], M.BLURPLE[3], hot and 1 or 0.88)
+    end
     g.rectangle("fill", r.x, r.y, r.w, r.h, rad, rad)
-    local phase = D().state().auth.phase
-    if phase == "browser" or phase == "asking" then
+    if r.kind == "signing" then
       g.setColor(1, 1, 1, 1)
       g.setLineWidth(math.max(2, 2.5 * s))
       local t = now() * 5
@@ -121,8 +156,13 @@ end
 ---------------------------------------------------------------- the menu
 
 function M.rows(imp)
-  local st = D().state()
+  local cs = M.chipState()
   local rows = {}
+  if cs.kind == "unavailable" then -- upd1
+    rows[#rows + 1] = { label = "CLOSE", act = "close" }
+    return rows
+  end
+  local st = cs.st
   if st.signedIn then
     rows[#rows + 1] = { label = st.sdk.ready and "PROFILE AND FRIENDS" or "PROFILE", act = "profile" }
     rows[#rows + 1] = { label = "INVITE A FRIEND", act = "invite" }
@@ -165,8 +205,15 @@ function M.menuRects(imp)
   local rowH = math.max(44 * s, f:getHeight() + 20 * s)
   local w = 0
   for _, r in ipairs(rows) do w = math.max(w, f:getWidth(r.label)) end
-  local st = D().state()
+  local cs = M.chipState()
+  local st = cs.st or {}
   local head = st.signedIn and ("@" .. tostring(st.user and st.user.username or "")) or nil
+  -- upd1: the reason, when the chip is unavailable or friends are off
+  if cs.why then
+    local why = tostring(cs.why)
+    if #why > 70 then why = why:sub(1, 69) .. "." end
+    head = head and (head .. " - " .. why) or why
+  end
   if head then w = math.max(w, f:getWidth(head)) end
   w = math.min(love.graphics.getWidth() - 20 * s, w + 40 * s)
   local x = math.max(10 * s, chip.x + chip.w - w)
@@ -246,9 +293,24 @@ function M.diag(imp)
 end
 
 -- the end of RomImporter:draw (the chip was placed by M.bar)
+-- upd1: a Discord invite accepted while the launcher is up waits for a game
+-- to be picked (Discord.state().pendingJoin); that choice is on the Online
+-- Hub's DISCORD page, which nothing opened -- accepting looked like nothing.
+-- Open it once per invite.
+function M.showPendingJoin(imp)
+  local ok, st = pcall(function() return D().state() end)
+  local pj = ok and st and st.pendingJoin or nil
+  if not pj then imp._discordJoinShown = nil return false end
+  if imp._discordJoinShown == pj then return false end
+  imp._discordJoinShown = pj
+  hubPage(imp, "discord")
+  return true
+end
+
 function M.draw(imp)
   if imp._handedOff then return end
   pcall(M.diag, imp)
+  pcall(M.showPendingJoin, imp)
   M.drawChip(imp)
   M.drawMenu(imp)
 end

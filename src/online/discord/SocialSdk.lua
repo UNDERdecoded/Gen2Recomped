@@ -5,11 +5,12 @@
 
 -- THE DISCORD SOCIAL SDK, LOADED AT RUN TIME (PC only: Windows, macOS, Linux).
 --
--- The game never ships Discord's library. A player who wants friends,
--- invites and SDK rich presence downloads the Social SDK themselves and puts
--- Discord's library in ONE folder (docs/discord-setup.md); the game binds its
--- C API directly (SdkFfi.lua). The optional C shim (tools/discord-shim) is
--- used instead when it sits beside it:
+-- Release builds ship Discord's library beside the game (scripts/build.sh
+-- ship_discord_sdk); an install updated in-app gets it from its platform's
+-- update payload, extracted to <save>/native/<version>/ (src/update/Native.lua,
+-- tried first). A player can also put it in ONE folder by hand (docs/discord-setup.md);
+-- the game binds its C API directly (SdkFfi.lua). The optional C shim
+-- (tools/discord-shim) is used instead when it sits beside it:
 --
 --   <save folder>/discord_social_sdk/      (or discord_social_sdk/ next to
 --                                           the game, or $POKEPORT_DISCORD_SDK_DIR)
@@ -23,7 +24,8 @@
 --
 -- With either file missing -- or on a phone, a console, a build without
 -- FFI -- every function here says "not installed" and the Discord screens
--- hide the friends / invite parts. Nothing is downloaded, ever.
+-- hide the friends / invite parts. This module downloads nothing (only the
+-- updater does, from this game's own release).
 --
 --   SocialSdk.installed() -> bool, dir | false, why
 --   SocialSdk.open(appId) -> client | nil, why
@@ -99,6 +101,21 @@ function Sdk.searchDirs()
   end
   add(os.getenv("POKEPORT_DISCORD_SDK_DIR"))
   local fs = love and love.filesystem
+  -- upd1/upd2: the native files of THIS version, extracted from its platform
+  -- payload by the in-app updater (src/update/Native.lua): <save>/native/<engine>/... --
+  -- only once its installed.json says the install finished
+  if fs and fs.getSaveDirectory then
+    pcall(function()
+      local okV, Version = pcall(require, "src.core.Version")
+      local Native = require("src.update.Native")
+      local d = Native.sdkDir(fs.getSaveDirectory(), okV and Version.engine or nil, function(p)
+        local f = io.open(p, "rb")
+        if f then f:close() return true end
+        return false
+      end)
+      add(d)
+    end)
+  end
   if fs then
     if fs.getSaveDirectory then
       local ok, d = pcall(fs.getSaveDirectory)
@@ -330,6 +347,14 @@ function Client:close()
   if self.closed then return end
   self.closed = true
   pcall(self.lib.rds_shutdown)
+end
+
+-- upd1: look again (the updater just installed this version's native
+-- extras). A library already loaded stays loaded; only a miss is retried.
+function Sdk.rescan()
+  if cache.lib then return true, cache.dir end
+  cache.checked, cache.dir, cache.why, cache.loadFailed, cache.shim = false, nil, nil, nil, nil
+  return Sdk.installed(true)
 end
 
 -- tests

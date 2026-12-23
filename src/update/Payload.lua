@@ -70,6 +70,20 @@ function Payload.name(version)
   return Payload.PREFIX .. tostring(version) .. Payload.EXT
 end
 
+-- upd2: A PLATFORM PAYLOAD. The same game files plus, under native/, the
+-- native files a full build ships beside the executable (the Discord Social
+-- SDK library and its notices) for ONE desktop platform -- the SDK only ever
+-- travels inside the app's own update package (src/update/Native.lua).
+-- Payload.variantName("0.8.76", "windows-x64")
+--   -> "Gen2Recomped-0.8.76-payload-windows-x64.love" (scripts/pack_payload_variants.py)
+-- ".love", never ".zip", and the word "payload": RecompLauncher installs the
+-- .zip / .AppImage whose name says the player's system, so a variant is never
+-- taken for the full build. Downloaded, it is stored as Payload.rel(version)
+-- like the shared payload, so Boot needs nothing new to run it.
+function Payload.variantName(version, plat)
+  return Payload.PREFIX .. tostring(version) .. "-payload-" .. tostring(plat) .. Payload.EXT
+end
+
 -- THE ANDROID APP ITSELF. A .love payload replaces only the game files; a
 -- release that needs newer native code (a new Java/JNI bridge, a new LOVE)
 -- reaches Android players as the release's APK, which the updater downloads

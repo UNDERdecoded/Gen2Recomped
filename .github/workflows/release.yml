@@ -241,6 +241,90 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # upd2: PLATFORM PAYLOADS. The in-app update swaps game.love only, so a
+      # player who updated in-app never got the Discord Social SDK library the
+      # full builds ship beside the executable. Each desktop platform gets its
+      # own payload, Gen2Recomped-<v>-payload-<plat>.love = this game.love +
+      # native/ (the library, its notices, native-manifest.json with every
+      # file's sha256; scripts/pack_payload_variants.py). The updater takes
+      # its platform's payload and extracts native/ into the save folder
+      # (src/update/Native.lua). The SDK only ever travels INSIDE the app's
+      # update package -- Discord's terms allow it only "as integrated into
+      # your Application" -- never as an asset of its own. Same SDK source as
+      # the desktop builds; none available: no variants, every platform
+      # updates with the shared payload (sign-in only, as before).
+      - name: Discord Social SDK source
+        id: dsdk
+        shell: bash
+        env:
+          HAS_REPO_TOKEN: ${{ secrets.DISCORD_SDK_REPO_TOKEN != '' }}
+        run: echo "repo=$HAS_REPO_TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Discord Social SDK (private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.DISCORD_SDK_REPO || 'UNDERdecoded/discord-sdk-vendor' }}
+          token: ${{ secrets.DISCORD_SDK_REPO_TOKEN }}
+          path: .discord_sdk_checkout
+          persist-credentials: false
+
+      - name: Discord Social SDK (use the private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        shell: bash
+        run: |
+          src="$GITHUB_WORKSPACE/.discord_sdk_checkout"
+          if [ ! -d "$src" ]; then
+            echo "::warning::the private SDK repo did not check out; trying the URL secret next"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"
+          mv "$src" "$dest"
+          rm -rf "$dest/.git"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dest" >> "$GITHUB_ENV"
+
+      - name: Discord Social SDK (URL secret)
+        shell: bash
+        env:
+          DISCORD_SOCIAL_SDK_URL: ${{ secrets.DISCORD_SOCIAL_SDK_URL }}
+        run: |
+          if [ -n "${DISCORD_SOCIAL_SDK_DIR:-}" ]; then exit 0; fi
+          if [ -z "${DISCORD_SOCIAL_SDK_URL:-}" ]; then
+            echo "::notice::no Discord SDK source: shared payload only (sign-in only updates)"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"; mkdir -p "$dest"
+          if ! curl -fsSL --retry 3 "$DISCORD_SOCIAL_SDK_URL" -o "$RUNNER_TEMP/discord_sdk.zip"; then
+            echo "::warning::could not download the Discord Social SDK: shared payload only"
+            exit 0
+          fi
+          unzip -q -o "$RUNNER_TEMP/discord_sdk.zip" -d "$dest"
+          rm -f "$RUNNER_TEMP/discord_sdk.zip"
+          dir="$dest"; [ -d "$dest/discord_social_sdk" ] && dir="$dest/discord_social_sdk"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dir" >> "$GITHUB_ENV"
+
+      - name: Pack platform payloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .bazinga/variants
+          python3 scripts/pack_payload_variants.py --love .bazinga/work/game.love \
+            --version "${{ needs.version.outputs.version }}" --out .bazinga/variants
+          for f in .bazinga/variants/*.love; do
+            [ -e "$f" ] || continue
+            bash scripts/switch/verify_payload.sh "$f"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-payload-variants
+          path: .bazinga/variants/
+          if-no-files-found: ignore
+          retention-days: 1
+
   # ----------------------------------------------------------------- macOS
   # The .app, and the only one of the three desktop builds that genuinely
   # needs a Mac: scripts/build.sh's build_mac copies /Applications/love.app,
@@ -1606,7 +1690,7 @@ jobs:
           # Report anything a job failed to produce, so a green run that
           # quietly shipped four platforms instead of eight is still obvious.
           for want in macos windows linux ios.ipa android rg34xxsp switch xbox-uwp linux-arm64 windows.msix ps5; do
-            ls "$outdir" | grep -q -- "$want" \
+            ls "$outdir" | grep -v -- '-payload-' | grep -q -- "$want" \
               || echo "::warning::no $want asset in this release (its job failed or was skipped)"
           done
 

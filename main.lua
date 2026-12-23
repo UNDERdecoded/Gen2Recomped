@@ -507,6 +507,7 @@ local function returnToLauncher()
   pcall(function() require("src.ui.LauncherSecondScreen").forget() end)
   autopilot, driverCo = nil, nil
   Game = nil
+  pcall(function() require("src.online.discord.Discord").leftGame() end) -- upd1: Discord stops saying "in <game>"
   -- The game's mods come off the engine before the launcher (and the plain-
   -- game backdrop it boots) runs on it, and before the next Play loads them
   -- again in this same process (src/mods/Loader.lua Loader.teardown).

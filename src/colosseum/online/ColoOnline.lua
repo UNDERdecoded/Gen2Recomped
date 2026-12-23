@@ -82,6 +82,7 @@ function CO.install(host)
   pcall(function() require("src.colosseum.online.ColoRound10").install(self) end) -- online r10: disc stage list, stacked bubbles, keep-alive in SaveQueue42's wait
   pcall(function() require("src.colosseum.online.ColoCoop11").install(self) end) -- online r11: CO-OP teams + co-op story battles
   self:wrapPda()
+  pcall(function() require("src.online.discord.Discord").attachColo(self) end) -- upd1: Discord presence / invites / joins know Colosseum (and XD) is running
   log("installed")
   return self
 end
@@ -143,6 +144,7 @@ function CO:wrapHost()
   end
   h.quit = function(hh, ...)
     pcall(function() CW().leave() end)
+    pcall(function() require("src.online.discord.Discord").leftGame("colo") end) -- upd1
     return o.quit(hh, ...)
   end
 end

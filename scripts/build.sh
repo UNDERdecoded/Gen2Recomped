@@ -69,6 +69,9 @@ fail() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 # docs/discord-setup.md "Shipping the SDK"), or from $DISCORD_SOCIAL_SDK_DIR
 # (an unzipped SDK: bin/release, lib/release). Never from the repo's history.
 # Missing: the build goes on; that build has sign-in but no friends/invites.
+# upd2: in-app updates get the same library from their platform payload
+# (scripts/pack_payload_variants.py) -- inside the update package, never as a
+# file of its own.
 #   ship_discord_sdk <windows-x64|linux-x64|macos> <file name> <destination dir>
 ship_discord_sdk() {
   local plat="$1" name="$2" dest="$3" src="" c notices

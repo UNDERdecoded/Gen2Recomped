@@ -58,6 +58,7 @@ end
 -- the gender (pure): the species' ratio (+0x02: 255 none, 254 female, 0 male); others: the
 -- member's own when kept, else male (RECONSTRUCTED: the personality value is not kept)
 function M.gender(ratio, m)
+  if ratio == 255 then return nil end -- xd38m: a genderless species never shows a mark (Dolphin: LUGIA), whatever was rolled
   if m and m.gender then return m.gender end
   if ratio == 255 or ratio == nil then return nil end
   if ratio == 254 then return "f" end

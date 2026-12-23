@@ -60,7 +60,14 @@ end
 -- document is not a release with a strict X.Y.Z tag.  Json is injected so the
 -- worker can pass a filesystem-loaded codec; on the main thread / in tests it
 -- falls back to require.
-function Check.parseRelease(jsonText, Json)
+--
+-- nativePlat (upd1/upd2): this host's platform key (src/update/Native.lua,
+-- "windows-x64" | "linux-x64" | "macos"). When the release has that
+-- platform's payload (Payload.variantName -- the game files plus the native
+-- files a full build ships beside the executable), IT is the payload this
+-- host downloads (payloadName / payload); `shared` keeps the plain one and
+-- `variant` the platform one. No platform payload: the shared one, as before.
+function Check.parseRelease(jsonText, Json, nativePlat)
   Json = Json or require("src.link.Json")
   local doc = Json.decode(jsonText)
   if type(doc) ~= "table" or not doc.tag_name then
@@ -71,12 +78,18 @@ function Check.parseRelease(jsonText, Json)
     return nil, "release tag is not X.Y.Z: " .. tostring(doc.tag_name)
   end
   local payloadName = Payload.name(version)
+  local shared = Check.pickAsset(doc.assets, payloadName)
+  local variantName = nativePlat and Payload.variantName(version, nativePlat) or nil
+  local variant = variantName and Check.pickAsset(doc.assets, variantName) or nil
   return {
     version = version,
-    payloadName = payloadName,
-    payload = Check.pickAsset(doc.assets, payloadName),
+    payloadName = variant and variantName or payloadName, -- upd2: the platform payload when there is one
+    payload = variant or shared,
+    shared = shared, sharedName = payloadName,            -- upd2
+    variant = variant, variantName = variant and variantName or nil, -- upd2
     apk = Check.pickAsset(doc.assets, Payload.apkName(version)),
     sums = Check.pickAsset(doc.assets, Payload.SUMS),
+    nativePlat = nativePlat, -- upd1
   }
 end
 
@@ -418,6 +431,24 @@ local function drain()
       cache = { status = "error", error = tostring(err) }
     end
   end
+  pcall(Check.noticeExtras, cache.extras) -- upd1
+end
+
+-- upd1: the worker installed this version's native extras (src/update/Native.lua):
+-- the Social SDK can be looked for again right away -- it was never loaded
+-- from that folder, so no restart is needed for the running version.
+local extrasSeen = {}
+function Check.noticeExtras(ex)
+  if type(ex) ~= "table" or ex.state ~= "installed" or extrasSeen[tostring(ex.version)] then return false end
+  extrasSeen[tostring(ex.version)] = true
+  local okV, Version = pcall(require, "src.core.Version")
+  if not (okV and Version.engine == ex.version) then return false end
+  local okS, Sdk = pcall(require, "src.online.discord.SocialSdk")
+  if okS and Sdk.rescan then pcall(Sdk.rescan) end
+  local okD, Discord = pcall(require, "src.online.discord.Discord")
+  if okD and Discord.sdkChanged then pcall(Discord.sdkChanged) end
+  print("update: native extras for " .. tostring(ex.version) .. " are in; Discord looks for its library again")
+  return true
 end
 
 -- Begin (or, on a prior error, retry) an async check.  Safe to call every frame:
@@ -463,7 +494,10 @@ function Check.start()
   requested = true
   cache = { status = "checking" }
   cmdCh:push({ cmd = "check", android = isAndroid() and true or false,
-               appOutdated = Check.appOutdated() })
+               appOutdated = Check.appOutdated(),
+               -- upd1: running a downloaded payload (Boot.run), so the files
+               -- beside the executable are an older release's
+               payload = _G.POKEPORT_PAYLOAD_MOUNTED and true or false })
 end
 
 -- Current snapshot: { status, latest, progress, error, advice }.
@@ -498,6 +532,7 @@ function Check.state()
     native = cache.native,
     needsPermission = cache.needsPermission,
     installStarted = cache.installStarted,
+    extras = cache.extras, -- upd1: { state, version, why } of the native extras
   }
 end
 

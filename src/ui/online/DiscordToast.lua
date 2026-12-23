@@ -25,6 +25,8 @@
 --                            love.draw / love.mousepressed / love.touchpressed /
 --                            love.keypressed / love.gamepadpressed
 --   DiscordToast.push({ kind = "invite"|"request"|"online", invite = inv, friend = f })
+--   DiscordToast.push({ kind = "status", title = "Joining", text = "..." })   (upd1:
+--                            Discord.feedback -- what happened to an accept / invite)
 
 local T = {}
 
@@ -46,6 +48,7 @@ local function D() return require("src.online.discord.Discord") end
 
 -- "to their world in Colosseum" / "to a battle in Platinum" (pure)
 function T.what(t)
+  if t.kind == "status" then return tostring(t.text or "") end -- upd1: joining... / why not
   if t.kind == "online" then
     local g = t.friend and D().friendGame(t.friend)
     return g and g ~= "the launcher" and ("is playing " .. g) or "is online"
@@ -60,6 +63,7 @@ function T.what(t)
 end
 
 function T.title(t)
+  if t.kind == "status" then return tostring(t.title or "Discord") end -- upd1
   local name = (t.invite and t.invite.name) or (t.friend and t.friend.name) or "A friend"
   if t.kind == "online" then return name end
   if t.kind == "request" then return name end
@@ -195,7 +199,7 @@ function T.update(dt)
   local target
   for i = #st.live, 1, -1 do
     local t = st.live[i]
-    if t.kind ~= "online" and st.t - t.t < T.SHOW then target = t break end
+    if t.invite and st.t - t.t < T.SHOW then target = t break end -- upd1: only an invite is held to act
   end
   local held = false
   if target then
@@ -243,7 +247,7 @@ function T.draw()
     local cx, cy, cr = r.x + 14 * s + 26 * s, r.y + r.h / 2, 26 * s
     g.setColor(BLURPLE)
     g.circle("fill", cx, cy, cr)
-    local name = (t.invite and t.invite.name) or (t.friend and t.friend.name) or "?"
+    local name = (t.invite and t.invite.name) or (t.friend and t.friend.name) or (t.kind == "status" and "Discord") or "?"
     T.font = T.font or {}
     local function font(px)
       local k = math.floor(px + 0.5)
@@ -268,7 +272,7 @@ function T.draw()
     g.setFont(fs)
     g.setColor(0.76, 0.78, 0.86, 1)
     g.print(fit(fs, T.what(t)), tx, r.y + 10 * s + fb:getHeight() + 2 * s)
-    if t.kind ~= "online" then
+    if t.invite then -- upd1: a status line has nothing to hold
       local a, b, c = T.hint(st.input)
       local hy = r.y + r.h - fs:getHeight() - 9 * s
       if b then
@@ -304,7 +308,7 @@ end
 function T.tap(x, y)
   for _, r in ipairs(T.rects()) do
     if x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then
-      if r.t.kind == "online" then
+      if not r.t.invite then -- upd1: "came online" and status lines just close
         for i, t in ipairs(st.live) do if t == r.t then table.remove(st.live, i) break end end
       else
         T.act(r.t)

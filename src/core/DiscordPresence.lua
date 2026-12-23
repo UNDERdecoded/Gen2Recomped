@@ -434,7 +434,29 @@ local function speciesName(game, species)
   return def and def.name or tostring(species):gsub("_", " ")
 end
 
+-- upd2: the hover text on the art. Discord shows the APPLICATION's name from
+-- the Developer Portal ("Playing RetroRecomped") -- nothing here names the
+-- app -- so this is only the tooltip, kept to the launcher's own name.
+DiscordPresence.LARGE_TEXT = "RetroRecomped"
+
 local function buildActivity()
+  -- upd2: the launcher home, Colosseum / Colosseum+ and XD have no Game.lua
+  -- event stream; src/online/discord/Discord.lua hands their activity in
+  -- (DiscordPresence.setGeneric), so presence is not limited to the
+  -- cartridge games any more.
+  if state.generic then
+    local g = state.generic
+    local activity = {
+      details = g.details, state = g.state,
+      timestamps = { start = state.startedAt },
+      assets = { large_image = "logo", large_text = DiscordPresence.LARGE_TEXT },
+    }
+    if g.partyId and g.joinSecret then
+      activity.party = { id = g.partyId, size = { g.partySize or 1, g.partyMax or 2 } }
+      activity.secrets = { join = g.joinSecret }
+    end
+    return activity
+  end
   local details, activityState
   if state.activity == "battle" then
     details = state.battleLabel or Strings("In battle")
@@ -453,7 +475,7 @@ local function buildActivity()
     timestamps = { start = state.startedAt },
     assets = {
       large_image = "logo",
-      large_text = "Pokemon Gen2Recomped",
+      large_text = DiscordPresence.LARGE_TEXT,
     },
   }
   -- a party/join-secret pair is what makes Discord show "Ask to Join" on
@@ -715,6 +737,7 @@ function DiscordPresence.init(game)
     state.battleLabel = nil
     state.joinCode = nil
     state.game = game
+    state.generic = nil -- upd2: a cartridge game's own detailed activity
     state.dirty = true
     state.nextReconnectAt = 0
     state.loggedAbsent = false
@@ -742,6 +765,52 @@ function DiscordPresence.init(game)
   end
 end
 
+-- upd2: presence with no Game.lua behind it (the launcher home, Colosseum /
+-- Colosseum+, XD): no event subscriptions, the activity comes from
+-- setGeneric. Started (once) by src/online/discord/Discord.lua; a cartridge
+-- game's DiscordPresence.init replaces it, and returning to the launcher
+-- starts it again.
+function DiscordPresence.initGeneric()
+  local ok, err = pcall(function()
+    DiscordPresence.shutdown()
+    if disabledByEnv() or not isDesktop() then return end
+    state.enabled = true
+    state.isWindows = love.system.getOS() == "Windows"
+    state.startedAt = os.time()
+    state.game = nil
+    state.generic = state.generic or { details = "In the launcher", state = "In the menus" }
+    state.dirty = true
+    state.nextReconnectAt = 0
+    state.loggedAbsent = false
+    if not state.isWindows and not ensureFfi() then state.enabled = false return end
+    if connect() then flush(true)
+    else
+      noteAbsent()
+      state.nextReconnectAt = love.timer.getTime() + RECONNECT_INTERVAL
+    end
+  end)
+  if not ok then
+    closeSocket()
+    state.enabled = false
+    Logger.info("discord: rich presence disabled (%s)", tostring(err))
+  end
+  return state.enabled
+end
+
+-- a = { details, state, partyId, partySize, partyMax, joinSecret }
+function DiscordPresence.setGeneric(a)
+  pcall(function()
+    state.generic = {
+      details = a.details, state = a.state, partyId = a.partyId,
+      partySize = a.partySize, partyMax = a.partyMax, joinSecret = a.joinSecret,
+    }
+    state.dirty = true
+    flush(false)
+  end)
+end
+
+function DiscordPresence.isGeneric() return state.generic ~= nil and state.game == nil end
+
 function DiscordPresence.update(_dt)
   if not state.enabled then return end
   pcall(function()
@@ -761,6 +830,12 @@ function DiscordPresence.update(_dt)
     if state.dirty then flush(false) end
   end)
 end
+
+-- upd2: the update itself, never wrapped. src/online/discord/Discord.lua's
+-- installGame wraps DiscordPresence.update to tick Discord from Game:update;
+-- Discord's own IPC presence (launcher, Colosseum, XD) pumps through THIS
+-- name, or the two would call each other forever.
+DiscordPresence.pump = DiscordPresence.update
 
 function DiscordPresence.shutdown()
   pcall(function()

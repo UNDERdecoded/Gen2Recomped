@@ -46,6 +46,9 @@ local HostShell = loadModule("src/core/HostShell.lua")
 -- minShell gate permanently permissive.  Seed the loaded table first.
 if Semver then package.loaded["src.update.Semver"] = Semver end
 if Payload then package.loaded["src.update.Payload"] = Payload end
+-- upd1: the native extras (the Discord SDK library a payload cannot bring)
+local Native  = loadModule("src/update/Native.lua")
+if Native then package.loaded["src.update.Native"] = Native end
 local Check   = loadModule("src/update/Check.lua")
 local Boot    = loadModule("src/update/Boot.lua")
 
@@ -60,7 +63,9 @@ local stateCh = love.thread.getChannel("update_check_state")
 -- platform that gave up looked exactly like a platform with no updater.  This
 -- is the same treatment the audio stack gets ("chip audio: music path = ...").
 local announced = {}
+local extrasState -- upd1: { state, version, why } of the native extras, carried on every post
 local function post(t)
+  if type(t) == "table" and t.extras == nil then t.extras = extrasState end -- upd1
   local status = type(t) == "table" and t.status or "?"
   if status ~= "checking" and status ~= "downloading" and not announced[status] then
     announced[status] = true
@@ -85,6 +90,18 @@ local REPO = (Check and Check.REPO) or nil
 local API_URL = REPO
   and ("https://api.github.com/repos/" .. REPO .. "/releases/latest")
   or nil
+-- upd1: a local release document for offline update rehearsals (a file:// URL
+-- curl can read, e.g. a folder made to look like a release). Never set in a
+-- shipped build; the default above is what players use.
+local apiOverride = os.getenv("POKEPORT_UPDATE_RELEASE_URL")
+if apiOverride and apiOverride ~= "" then API_URL = apiOverride end
+
+-- upd1: which native extras this host takes (src/update/Native.lua)
+local nativePlat, nativeWhy
+if Native then
+  local arch = (rawget(_G, "jit") and jit.arch) or nil
+  nativePlat, nativeWhy = Native.platformKey(osName, arch)
+end
 
 -- the release picked by the last "check"; kept between commands so "download"
 -- knows the payload url/size/name without re-fetching
@@ -299,6 +316,8 @@ end
 -- check
 -- ---------------------------------------------------------------------------
 
+local ensureNative, extractNative -- upd1/upd2: defined with the download code below
+
 -- What the main thread knows about this host and this check: whether it is
 -- Android, and whether the installed app is missing native calls this code
 -- uses (Check.appOutdated -- asked on the main thread, where they live).
@@ -333,7 +352,7 @@ local function doCheck()
     return
   end
 
-  local rel, perr = Check.parseRelease(body, Json)
+  local rel, perr = Check.parseRelease(body, Json, nativePlat)
   if not rel then
     post({ status = "error", error = perr or "bad release json" })
     return
@@ -367,6 +386,16 @@ local function doCheck()
 
   if compareVersions(rel.version, currentEngine) <= 0 then
     post({ status = "uptodate", latest = rel.version })
+    -- upd1/upd2: running the latest THROUGH A PAYLOAD with no native files
+    -- installed for it -- an old install whose old updater fetched the shared
+    -- payload. Fetch this version's PLATFORM payload once and take its native
+    -- files (the library never travels outside the app's own update package).
+    -- A full install of this release already has them beside the executable.
+    if nativePlat and rel.variant and host.payload and compareVersions(rel.version, currentEngine) == 0 then
+      local sums = rel.sums and curlCapture(rel.sums.url) or nil
+      pcall(ensureNative, rel, sums, rel.version, { status = "uptodate", latest = rel.version })
+      post({ status = "uptodate", latest = rel.version })
+    end
     return
   end
 
@@ -382,13 +411,20 @@ local function doCheck()
   local finalRel = Payload.rel(rel.version)
   if love.filesystem.getInfo(finalRel) then
     local sums = curlCapture(rel.sums.url)
-    if sums and verifyPayload(finalRel, rel.payloadName, sums) then
+    -- upd2: the platform payload, or the shared one an older updater fetched
+    local okSums = sums and (verifyPayload(finalRel, rel.payloadName, sums)
+      or (rel.sharedName and rel.sharedName ~= rel.payloadName and verifyPayload(finalRel, rel.sharedName, sums)))
+    if okSums then
       if gatePasses(finalRel) == false then
         love.filesystem.remove(finalRel)
         post({ status = "needs_full", latest = rel.version })
         return
       end
       post({ status = "ready", latest = rel.version })
+      if nativePlat then -- upd2: its native files out now, so the restart has them
+        pcall(extractNative, finalRel, rel.version)
+        post({ status = "ready", latest = rel.version })
+      end
       return
     end
     -- stale / corrupt: drop it and offer a fresh download
@@ -444,6 +480,143 @@ local function launchDownload(url, partAbs, doneAbs)
       .. shq(partAbs) .. " " .. shq(url)
       .. " ; touch " .. shq(doneAbs) .. " ) >/dev/null 2>&1 &")
   end
+end
+
+-- ---------------------------------------------------------------------------
+-- upd1/upd2: THE NATIVE FILES OF AN UPDATE (src/update/Native.lua)
+-- ---------------------------------------------------------------------------
+--
+-- A payload update replaces game.love and nothing beside the executable, so
+-- the Discord Social SDK library a full build ships never reached a player
+-- who updated in-app. upd2: the library only ever travels INSIDE the app's
+-- own update package -- each desktop platform has its own payload
+-- (Payload.variantName, scripts/pack_payload_variants.py) carrying it under
+-- native/. After a download (or for the version running now, when an older
+-- updater fetched the shared payload) the files are extracted, each checked
+-- against the payload's own manifest, into <save>/native/<v>/.
+
+local function setExtras(state, version, why)
+  extrasState = { state = state, version = version, why = why }
+  print(("update: native files %s %s%s"):format(tostring(version), state,
+    why and (" -- " .. tostring(why)) or ""))
+end
+
+-- One whole file to a save-directory path through whichever transport this
+-- host has. true | false, why. size (bytes, 0 = unknown) bounds the wait.
+local function fetchFile(url, partRel, size, version)
+  local how = resolveTransport()
+  love.filesystem.remove(partRel)
+  if how == "bridge" then
+    local ok = bridgeFetch(url, partRel, nil, 900, { version = version, size = size })
+    return ok, ok and nil or "the host download bridge refused the transfer"
+  elseif how == "https" or how == "uwp" then
+    local ok, why = HostShell.httpDownload(url, saveDir .. "/" .. partRel, "Gen2Recomped-updater")
+    return ok and true or false, why
+  elseif how ~= "curl" then
+    return false, "no transport"
+  end
+  local doneRel = partRel .. ".done"
+  love.filesystem.remove(doneRel)
+  launchDownload(url, saveDir .. "/" .. partRel, saveDir .. "/" .. doneRel)
+  local waited, lastSize, lastChange = 0, -1, 0
+  while true do
+    if love.filesystem.getInfo(doneRel) then break end
+    local info = love.filesystem.getInfo(partRel)
+    local cur = (info and info.size) or 0
+    if cur ~= lastSize then lastSize, lastChange = cur, waited end
+    if waited - lastChange > 60 or waited > 960 then break end
+    love.timer.sleep(0.25)
+    waited = waited + 0.25
+  end
+  love.filesystem.remove(doneRel)
+  local info = love.filesystem.getInfo(partRel)
+  if not (info and info.size > 0) then return false, "the download did not complete" end
+  if size and size > 0 and info.size ~= size then
+    return false, ("got %d of %d bytes"):format(info.size, size)
+  end
+  return true
+end
+
+-- other versions' folders; never the running one or `keepVersion`
+local function pruneNative(keepVersion)
+  local keep = { [tostring(keepVersion)] = true }
+  if Version and Version.engine then keep[Version.engine] = true end
+  for _, e in ipairs(Native.prunable(love.filesystem.getDirectoryItems(Native.DIR) or {}, keep)) do
+    local rel = Native.DIR .. "/" .. e
+    local function rm(path)
+      for _, sub in ipairs(love.filesystem.getDirectoryItems(path) or {}) do
+        local p = path .. "/" .. sub
+        local i = love.filesystem.getInfo(p)
+        if i and i.type == "directory" then rm(p) end
+        love.filesystem.remove(p) -- a loaded library refuses: it goes next time
+      end
+    end
+    rm(rel)
+    love.filesystem.remove(rel)
+  end
+end
+
+-- extractNative(payloadRel, version) -> true | false, why
+-- The native files out of a VERIFIED payload in the save directory.
+extractNative = function(payloadRel, version)
+  if not (Native and Json and nativePlat) then return false, nativeWhy or "updater modules missing" end
+  if not love.filesystem.mount(payloadRel, Native.MOUNT) then
+    setExtras("failed", version, "could not open " .. tostring(payloadRel))
+    return false, extrasState.why
+  end
+  local okX, ok, why = pcall(Native.extract, Native.loveIO(love.filesystem), Native.MOUNT .. "/", version,
+                             nativePlat, Json, sha256hex)
+  love.filesystem.unmount(payloadRel)
+  if not okX then ok, why = false, tostring(ok) end
+  if not ok then
+    -- a shared payload carries none: not a failure, just nothing to install
+    setExtras(why == "this payload carries no native files" and "none" or "failed", version, why)
+    return false, why
+  end
+  pcall(pruneNative, version)
+  setExtras("installed", version)
+  return true
+end
+
+-- ensureNative(rel, sumsText, version, during) -> true | false, why
+-- The version running now came from a payload with no native files (an older
+-- updater fetched the shared one): fetch this version's PLATFORM payload,
+-- verify it against sha256sums.txt, take its native files, drop it (the
+-- running payload stays mounted untouched).
+ensureNative = function(rel, sumsText, version, during)
+  if not (Native and Json) then return false, "updater modules missing" end
+  if not nativePlat then return false, nativeWhy end
+  if not Native.needsInstall(love.filesystem.read(Native.stampRel(version)), Json, version, nativePlat) then
+    setExtras("installed", version)
+    return true
+  end
+  if not (rel and rel.variant and rel.variant.url) then
+    setExtras("none", version, "the release has no " .. Payload.variantName(version, nativePlat))
+    return false, extrasState.why
+  end
+  if not (sumsText and Check.parseSums(sumsText, rel.variantName)) then
+    setExtras("failed", version, rel.variantName .. " is not listed in the release's checksums")
+    return false, extrasState.why
+  end
+  setExtras("downloading", version)
+  if during then post(during) end -- the banner keeps the state it had
+  love.filesystem.createDirectory(Payload.DIR)
+  local partRel = Payload.DIR .. "/" .. rel.variantName .. ".part"
+  local ok, ferr = fetchFile(rel.variant.url, partRel, rel.variant.size or 0, version)
+  if ok then
+    local vok, verr = verifyPayload(partRel, rel.variantName, sumsText)
+    if not vok then ok, ferr = false, verr end
+  end
+  if not ok then
+    love.filesystem.remove(partRel)
+    love.filesystem.remove(partRel .. ".done") -- the curl helper's marker can outlive the poll
+    setExtras("failed", version, ferr or "download failed")
+    return false, extrasState.why
+  end
+  local xok, xwhy = extractNative(partRel, version)
+  love.filesystem.remove(partRel)
+  love.filesystem.remove(partRel .. ".done")
+  return xok, xwhy
 end
 
 -- The release's APK into updates/, verified, then handed to the main thread,
@@ -614,6 +787,14 @@ local function doDownload()
     love.filesystem.remove(partRel)
   end
 
+  -- upd2: this platform's payload carries the native files (the Discord SDK
+  -- library) under native/: out into the save folder now, so the restart
+  -- runs the new code WITH them. A failure never blocks the payload: Boot
+  -- extracts them from the mounted payload at the next start as well.
+  if nativePlat and rel.variant then
+    pcall(extractNative, finalRel, rel.version)
+  end
+
   post({ status = "ready", latest = rel.version })
 end
 
@@ -627,7 +808,8 @@ while true do
     if cmd.cmd == "quit" then
       break
     elseif cmd.cmd == "check" then
-      host = { android = cmd.android and true or false, appOutdated = cmd.appOutdated and true or false }
+      host = { android = cmd.android and true or false, appOutdated = cmd.appOutdated and true or false,
+               payload = cmd.payload and true or false } -- upd1
       local ok, err = pcall(doCheck)
       if not ok then post({ status = "error", error = tostring(err) }) end
     elseif cmd.cmd == "download" then

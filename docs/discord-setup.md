@@ -217,6 +217,31 @@ users ("Integration Requirements"), the integration must not be
 offered to players under 13 ("Age Requirement"), and the open-source notices in
 `License-Notices.txt` travel with the library (the build copies them).
 
+### In-app updates: the library inside the update package (upd2)
+
+The launcher's UPDATE replaces only the game files, never what sits beside the
+executable, so a player who updated in-app used to have the new Discord code
+and no library. Now the release's payload job also makes one payload per
+desktop platform, `Gen2Recomped-<v>-payload-<platform>.love` (windows-x64,
+linux-x64, macos): the shared game files plus `native/` (the library, its
+notices and `native-manifest.json` with each file's sha256), made by
+`scripts/pack_payload_variants.py` from the same SDK source as the builds and
+listed in `sha256sums.txt`. The updater downloads its own platform's payload
+(the shared `Gen2Recomped-<v>.love` stays the payload everywhere else),
+verifies it, and extracts `native/` into `<save folder>/native/<v>/`, checking
+every file against the manifest (`src/update/Native.lua`); `SocialSdk` looks
+there first for that version. An install that an older launcher updated with
+the shared payload fetches its platform payload once on its next update check
+and takes the library from it. A fresh full install downloads nothing.
+
+The SDK is never a release asset of its own: it only travels inside the
+game's own update package, as the terms require ("as integrated into your
+Application"). The variants are `.love` files named `-payload-`, so
+RecompLauncher (which installs the `.zip` / `.AppImage` named for the
+player's system) never takes one for the build. With no SDK source in CI
+there are no variants and updates are sign-in only, as before. Android
+updates install the whole APK; iOS, the consoles and Linux arm64 have no
+Social SDK build.
 ## 3. Private lobbies and invites
 
 An invite always carries the code the host is actually using:

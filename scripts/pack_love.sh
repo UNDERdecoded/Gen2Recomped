@@ -22,6 +22,12 @@
 #              written either way, so this is a no-op kept for compatibility
 #              with scripts/xbox-uwp/selftest_build_xbox_uwp.sh.
 #
+# upd2: this is the SHARED payload (no native files). The release turns it into
+# one payload per desktop platform with the Discord Social SDK library under
+# native/ (scripts/pack_payload_variants.py, release.yml's payload job), so an
+# in-app update brings the library too; the shared one stays the payload of
+# every host without an SDK build.
+#
 # The exclude set below is the SAME set verify_payload.sh rejects, expressed as
 # a filter rather than as a test -- pack and verify have to agree or every
 # build fails its own gate.  Nothing under data/generated or assets/generated

@@ -931,7 +931,7 @@ function S:drawEdit(L, ox, oy, s, a)
     self.iconBags[m.species] = bag
     local okM, drawn = pcall(M.icon, f, m, cx, cy, r * 1.25, self.t)
     if okM and drawn then if tint then g.setColor(tint[1], tint[2], tint[3], 0.35 * a); g.setBlendMode("add"); g.circle("fill", cx, cy, r); g.setBlendMode("alpha") end; return end
-    local okF, img = pcall(require("src.xd.XdBattleHud").face, { f = f, _faces8 = self.faces or {} }, m.species)
+    local okF, img = pcall(require("src.xd.XdBattleHud").face, { f = f, _faces8 = self.faces or {} }, m.species, m)
     self.faces = self.faces or {}
     if not (okF and img) then return end
     local iw = math.min(img:getWidth(), img:getHeight())
@@ -970,7 +970,7 @@ function S:drawPick(L, ox, oy, s, a)
   local ui = self.ui
   local pk = self.pk
   local face = function(m, cx, cy, r)
-    local okF, img = pcall(require("src.xd.XdBattleHud").face, { f = f, _faces8 = self.faces or {} }, m.species)
+    local okF, img = pcall(require("src.xd.XdBattleHud").face, { f = f, _faces8 = self.faces or {} }, m.species, m)
     if not (okF and img) then return end
     local iw = math.min(img:getWidth(), img:getHeight())
     if img:getWidth() == img:getHeight() and iw >= 84 then iw = iw / 2 end
