@@ -17,7 +17,7 @@ return {
       mons = { { species = 81, level = 30 }, { species = 82, level = 31 } } },          -- Magnemite, Magneton (round 9 playtest)
     { id = "hollis", name = "hollis_name", model = "pkx_grandpa_a2", stage = "S1_out_bf", prize = 3900, lose = "whiteout",
       after = "hollis_after",
-      rematch = { when = { flag = "hm.badge_8" }, daily = true, levels = 4, max = 5, prize = 7800, intro = "hollis_rematch", after = "hollis_rematch_after" },
+      rematch = { when = { flag = "hm.badge_8" }, daily = true, levels = 4, max = 5, days = { { { species = 227, level = 70 }, { species = 82, level = 71 }, { species = 205, level = 71 }, { species = 212, level = 72 }, { species = 95, level = 73 }, { species = 208, level = 75 } }, { { species = 205, level = 70 }, { species = 212, level = 71 }, { species = 95, level = 71 }, { species = 248, level = 72 }, { species = 76, level = 73 }, { species = 208, level = 75 } }, { { species = 95, level = 70 }, { species = 248, level = 71 }, { species = 76, level = 71 }, { species = 227, level = 72 }, { species = 82, level = 73 }, { species = 208, level = 75 } } }, prize = 7800, intro = "hollis_rematch", after = "hollis_rematch_after" },
       mons = { { species = 82, level = 31 }, { species = 205, level = 31 }, { species = 227, level = 32 }, { species = 208, level = 34 } } }, -- Magneton, Forretress, Skarmory, Steelix
   },
 }

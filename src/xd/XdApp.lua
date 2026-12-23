@@ -86,6 +86,7 @@ end
 function A.hookMusic(app)
   if app._xdMusic then return end
   app._xdMusic = true
+  pcall(function() require("src.xd.Xd19Audio").installFront() end) -- xd19: the title's / name entry's keys sound
   local M = require("src.xd.XdMusic")
   local up, quit = app.update, app.quit
   app.update = function(self, dt, ...) local r = up(self, dt, ...); pcall(M.update, dt or 0); return r end

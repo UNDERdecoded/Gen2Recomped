@@ -643,6 +643,7 @@ function F:draw3d(L)
   local pa = self.partner
   if pa and self.scripts and self.scripts.cut and self.scripts.cut:partnerShown() then pa:draw(vp, view, opts) end
   do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW then pcall(FW.draw3d, self, vp, view, opts) end end -- follow1: the walking POKeMON (follow/Follow)
+  do local HF = package.loaded["src.colosseum.plus.finds.FindSparkle"]; if HF then pcall(HF.draw3d, self, vp, view, opts) end end -- hidfx1: + hidden finds' ground sparkle (plus/finds/FindSparkle; + sessions only)
   if self.scripts and self.scripts.cut and self.scripts.cut.spot60 then pcall(require("src.colosseum.field.Spot60").draw3d, self, vp, view, opts) end -- story60: native 131's surprise model
   pcall(require("src.colosseum.render.XluPass77").last, self, vp, view) -- story77: the room's translucent parts after everything opaque (render/XluPass77)
   self.poseMs = tp

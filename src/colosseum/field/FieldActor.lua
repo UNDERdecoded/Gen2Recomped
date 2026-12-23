@@ -26,6 +26,11 @@ local A = {}
 A.__index = A
 
 A.FPS = 60
+-- fixcore1 (user bug: Wes / Rui / NPCs animate too fast): a character's clip steps 0.5 frame a 60 Hz tick
+-- (start.dol: 0x80185B90 plays the walk / run / idle kind at 0x800EC9DC rate sda2 -0x5EFC = 0.5; the partner's
+-- mover 0x8012C660 0.5; natives 96 / 97 0.5). The port stepped one frame a tick. Movement speeds are not clip-rate
+-- based (Path44: stride / clip frames a tick; clipSpeed keeps measuring at A.FPS).
+A.CLIP_RATE = 0.5
 A.ROLES = { idle = 1, walk = 2, run = 3 }
 A.DEFAULT_SPEED = { walk = 30, run = 70 }
 
@@ -149,7 +154,7 @@ end
 function A:update(dt)
   if self.clip then
     local len = math.max(1, self.clip.frames)
-    self.frame = (self.frame + dt * A.FPS * (self.rate or 1)) % len
+    self.frame = (self.frame + dt * A.FPS * (A.CLIP_RATE or 1) * (self.rate or 1)) % len -- fixcore1: the game's 0.5 a tick
   end
 end
 

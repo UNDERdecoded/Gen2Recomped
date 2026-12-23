@@ -22,7 +22,7 @@ return {
     -- spot near round 8's door (-40, 107); a 40 x 28 hall passes them all at (-108, 52), 15 deg off south, 75 u from it
     { id = "gym1", style = "pyrite", kit = "shell_hall", wing = false, x = -108, y = 0, z = 52, f = 15, w = 40, d = 28, floors = 2, windows = 2,
       sign = { w = 30, h = 8, y = 34 },
-      door = { at = 0, to = { room = "plus:gym1_hall", entry = 1 }, when = GYM_OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym1_hall", entry = 1 }, when = GYM_OPEN },
       parts = {
         { piece = "original.gym_sign", x = -17, z = 24, f = 0 },
         { piece = "original2.gym_emblem", x = 0, y = 50, z = 14.6, f = 0 },
@@ -36,7 +36,7 @@ return {
     -- polish5 (user 2026-12-18, the Phenac report: a + door standing alone without a building): the arch becomes a
     -- GATEHOUSE in Pyrite's riveted iron and plank (bk_pyrite), 8 u further back so its door keeps the arch's spot
     { id = "market_gate", style = "pyrite", kit = "shell_hut", x = 70.1, y = 0, z = 158.3, f = 345, w = 40, d = 24, windows = 1,
-      door = { at = 0, to = { room = "plus:pyrite_market", entry = 1 } },
+      door = { stepIn = true, at = 0, to = { room = "plus:pyrite_market", entry = 1 } },
       parts = {
         { piece = "bk_pyrite.sign", x = -30, z = 16, f = 0, kit = { w = 22, h = 7, y = 16 } },
         { piece = "lights.barrel_lantern", x = 24, z = 16, f = 0 },

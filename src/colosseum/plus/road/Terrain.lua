@@ -301,6 +301,8 @@ function T.segment(def, frame)
   end
   -- the noise is sampled at WORLD points (one desert under every road through it); the road's
   -- own shape (curve, grade, shoulder, plazas) in road units
+  do local okO, O = pcall(require, "src.colosseum.plus.road.RoadOffroad1"); if okO and O and O.install then pcall(O.install, s, def, T, fr) end end -- offroad1: the land beside / beyond the road shaped by biome (road/RoadOffroad1)
+  do local okC, C = pcall(require, "src.colosseum.plus.road.RoadCrater"); if okC and C and C.install then pcall(C.install, s, def, T, fr) end end -- postgame12: impact craters in the ground (R13's METEOR SCAR; road/RoadCrater)
   local function landL(x, z)
     local rx = s.roadX(z)
     local base = s.base(z)
@@ -316,7 +318,8 @@ function T.segment(def, frame)
       local e, wall, half = canyonL(z)
       if e > 0 then h = h + e * wall * sstep(half, half + 170, d) * (0.8 + 0.4 * vnoise(wx, wz, 220, seed + 14)) end
     end
-    h = base + h * sstep(0, 1, (d - s.roadHalf - T.FLAT_PAD) / T.SHOULDER)
+    if s.offroad then h = s.offroad(x, z, h, d, wx, wz) end -- offroad1: dunes / mesas / gullies / rises off the road (road/RoadOffroad1)
+    h = base + h * sstep(0, 1, (d - s.roadHalf - T.FLAT_PAD) / (s.shoulderW and s.shoulderW(x, z, h, d) or T.SHOULDER)) -- offroad5: the shoulder ramp widens where the land drops far below the road (road/RoadOffroad1.easeInstall)
     local p = s.plaza(x, z)
     if p > 0 then h = h + (base - h) * p end
     if #FLATS > 0 then local fw, fl = s.flatAt(x, z); if fw > 0 then h = h + ((fl.y or 0) - h) * fw end end -- ROAD round 2
@@ -397,8 +400,10 @@ function T.segment(def, frame)
     if s.outcropL(x, z) > 0.5 then return T.KIND.rock end
     if s.plaza(x, z) > 0.6 then return T.KIND.hardpan end
     for _, sp in ipairs(SANDS) do local dx, dz, r = x - (sp[1] or sp.x or 0), z - (sp[2] or sp.z or 0), sp[3] or sp.r or 120; if dx * dx + dz * dz < r * r then return T.KIND.sand end end -- legends r9: a trail mouth's drifted sand (def.legendSands, legends/LegendRoad roadMark `sand`): no crust patch's hard texture edge through its view
+    if s.offroadKind then local ko = s.offroadKind(x, z); if ko then return ko end end -- offroad1: gully beds / mesa tops wear the crust (road/RoadOffroad1)
     local wx, wz = fr:toWorld(x, z)
-    if vnoise(wx, wz, 340, seed + 7) > HARD_T then return T.KIND.hardpan end
+    local hx, hz, hj = wx, wz, 0; if s.hardWarp then hx, hz, hj = s.hardWarp(wx, wz) end -- offroad4: crust pans warped (their square level lines read as lighter rectangles; road/RoadOffroad1.hardWarp)
+    if vnoise(hx, hz, 340, seed + 7) + hj > HARD_T then return T.KIND.hardpan end
     return T.KIND.sand
   end
   -- world-point wrappers
@@ -456,6 +461,7 @@ function T.grid(s, cx, cz)
       end
     end
   end
+  if s.offroadClean then s.offroadClean(kind, N) end -- offroad1: lone rock specks / holes cleaned (no jagged single-vertex texture patches; road/RoadOffroad1)
   -- the zone grid (15.4): 0 on / beside the road, else the cell's majority kind
   local Z, zc = T.ZONE_CELLS, T.CHUNK / T.ZONE_CELLS
   local zone = {}
@@ -548,6 +554,7 @@ function T.mesh(ch, step)
     local x, z = x0 + i * S, z0 + j * S
     local shade = (0.95 + 0.05 * vnoise(x, z, 40, (ch.seed or 4) + 9)) * inv
     c = { math.min(255, r / n * shade), math.min(255, g / n * shade), math.min(255, b / n * shade) }
+    if seg and seg.colourVar and here ~= T.KIND.road then c = seg.colourVar(c, x, z, here) end -- offroad3: large colour patches (road/RoadOffroad1.colourInstall)
     if here == T.KIND.road and seg and not seg.roadColour then -- centre dashes (road units: round 6 frames); ROAD r1: none on a paved highway
       local d, _, lz = seg.roadDist(x, z)
       if d < 3 and (floor(lz / 60) % 2 == 0) then c = { 255, 250, 228 } end
@@ -567,7 +574,7 @@ function T.mesh(ch, step)
   end
   local UK = TT.UV_UNITS_K or {}
   local fr = seg and seg.frame
-  local function put(P, i, j, yOff)
+  local function put(P, i, j, yOff, alpha) -- offroad2: + alpha (the blend overlay)
     local v, n = P.verts, P.n
     local x, z = x0 + i * S, z0 + j * S
     local U = UK[texOf(P.k)] or TT.UV_UNITS -- polish5 (was T.TEXK[P.k] or P.k)
@@ -575,11 +582,12 @@ function T.mesh(ch, step)
     if fr then ux, uz = fr:toLocal(x, z) end -- round 6: UVs in road units
     local y = H(i, j) + (yOff or 0)
     local nx, ny, nz = H(i - step, j) - H(i + step, j), 2 * S * step, H(i, j - step) - H(i, j + step)
+    if seg and seg.padSoft then local w = seg.padSoft(ux, uz); if w > 0 then local s2 = step * 3; local mx, my, mz = H(i - s2, j) - H(i + s2, j), 2 * S * s2, H(i, j - s2) - H(i, j + s2); local la, lb = sqrt(nx * nx + ny * ny + nz * nz), sqrt(mx * mx + my * my + mz * mz); nx, ny, nz = nx / la + (mx / lb - nx / la) * w, ny / la + (my / lb - ny / la) * w, nz / la + (mz / lb - nz / la) * w end end -- offroad3: the road's flat pad edge lit softly (its 32 u grid step read as lighter rectangles beside the road)
     local l = sqrt(nx * nx + ny * ny + nz * nz)
     local c = col(i, j)
     v[n + 1], v[n + 2], v[n + 3] = x, y, z
     v[n + 4], v[n + 5] = ux / U, uz / U
-    v[n + 6], v[n + 7], v[n + 8], v[n + 9] = c[1], c[2], c[3], 255
+    v[n + 6], v[n + 7], v[n + 8], v[n + 9] = c[1], c[2], c[3], alpha or 255 -- offroad2
     v[n + 10], v[n + 11], v[n + 12] = nx / l, ny / l, nz / l
     P.n = n + 12
   end
@@ -598,6 +606,40 @@ function T.mesh(ch, step)
       put(P, i, j); put(P, i, j + step); put(P, i + step, j)
       P = parts[triKind(k10, k01, k11)]
       put(P, i + step, j); put(P, i, j + step); put(P, i + step, j + step)
+    end
+  end
+  -- offroad2 (the sand / hardpan STAIRCASE: every triangle wore one detail map, so a kind border ran in 32 u steps): at full
+  -- detail each border triangle is drawn again in the OTHER map's overlay part, its alpha 255 at the vertices of that map and
+  -- 0 elsewhere (translucent, depth-tested, no depth write): the two maps fade into each other across the triangle
+  local ov, ovList = {}, {}
+  if step == 1 and T.BLEND ~= false and not (seg and seg.def and seg.def.offroadBlend == false) then
+    local function ovPart(tk, k)
+      local o = ov[tk]
+      if not o then o = { verts = {}, n = 0, k = k }; ov[tk] = o; ovList[#ovList + 1] = tk end
+      return o
+    end
+    local function blendTri(P, a, b, c)
+      local tP = texOf(P.k)
+      for q = 1, 3 do
+        local vq = (q == 1 and a) or (q == 2 and b) or c
+        local tk = texOf(vq[3])
+        if tk ~= tP and tk ~= 4 and tP ~= 4 then -- (offroad2 perf: rock borders keep their edge - steep ground, the staircase showed on the flat crust / sand / grass / snow)
+          local o = ovPart(tk, vq[3])
+          if not o._tri or o._tri ~= a then -- once per triangle and map
+            o._tri = a
+            for _, w in ipairs({ a, b, c }) do put(o, w[1], w[2], nil, texOf(w[3]) == tk and 255 or 0) end
+          end
+        end
+      end
+    end
+    for j = 0, last - step, step do
+      for i = 0, last - step, step do
+        local k00, k01, k10, k11 = K(i, j), K(i, j + step), K(i + step, j), K(i + step, j + step)
+        if not (k00 == k01 and k00 == k10 and k00 == k11) then
+          blendTri(parts[triKind(k00, k01, k10)], { i, j, k00 }, { i, j + step, k01 }, { i + step, j, k10 })
+          blendTri(parts[triKind(k10, k01, k11)], { i + step, j, k10 }, { i, j + step, k01 }, { i + step, j + step, k11 })
+        end
+      end
     end
   end
   -- skirts (lower levels of detail): a strip hanging 24 u down along each border
@@ -621,6 +663,16 @@ function T.mesh(ch, step)
       meshes[#meshes + 1] = { verts = P.verts, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0,
         texture = { name = TT.NAMES[texOf(k)], wrapS = 1, wrapT = 1 } } -- polish5 (was T.TEXK[k] or k)
     end
+  end
+  if step == 1 and seg and seg.cover then -- offroad3: the GROUND COVER, one alpha-cut part per full-detail chunk (road/RoadOffroad1.coverInstall)
+    local okC, cv = pcall(seg.cover, ch, H)
+    if okC and cv and #cv > 0 then meshes[#meshes + 1] = { verts = cv, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0,
+      texture = { name = TT.NAMES[7], wrapS = 0, wrapT = 0 } } end
+  end
+  for _, tk in ipairs(ovList) do -- offroad2: the blend overlays, after every opaque part
+    local o = ov[tk]
+    if o.n > 0 then meshes[#meshes + 1] = { verts = o.verts, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0, translucent = true,
+      texture = { name = TT.NAMES[tk], wrapS = 1, wrapT = 1 } } end
   end
   local bytes, info = Cmdl.build({ meshes = meshes }, function(tex) return tex.name end)
   return bytes, info

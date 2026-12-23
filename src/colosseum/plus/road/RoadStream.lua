@@ -146,6 +146,7 @@ function S:collect(n)
       if ok and mesh then
         if self.meshes[k] then pcall(self.meshes[k].release, self.meshes[k]) end
         self.meshes[k], self.lod[k] = mesh, m.step
+        pcall(require("src.colosseum.plus.road.RoadOffroad1").markNoCast, mesh) -- offroad3: cover / blend parts cast no shadow
         self.builds = self.builds + 1
         self.uploads = (self.uploads or 0) + 1
       end
@@ -189,6 +190,7 @@ function S:build(cx, cz, step)
   local bytes = Terrain.mesh(g, step)
   local CmdlMesh = require("src.colosseum.render.CmdlMesh")
   local mesh = CmdlMesh.fromBytes(bytes, require("src.colosseum.plus.road.TerrainTex").cache())
+  pcall(require("src.colosseum.plus.road.RoadOffroad1").markNoCast, mesh) -- offroad3: cover / blend parts cast no shadow
   local k = key(cx, cz)
   if self.meshes[k] then pcall(self.meshes[k].release, self.meshes[k]) end
   self.meshes[k], self.lod[k] = mesh, step

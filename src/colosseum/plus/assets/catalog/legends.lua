@@ -47,5 +47,10 @@ return {
     { id = "wagon", model = "plus:lib_wagon", title = "Covered wagon", tags = { "wagon", "ranch", "frontier", "canvas" }, coll = { "box", w = 8, d = 16 } },
     { id = "storm_cloud", model = "plus:lib_storm_cloud", title = "Storm cloud mass (distant)", tags = { "cloud", "storm", "sky", "distant" }, coll = "none" },
     { id = "coast_lights", model = "plus:lib_coast_lights", title = "Distant shoreline lights", tags = { "lights", "coast", "town", "distant", "night" }, coll = "none" },
+    -- legends r19: ORIGINAL models for DRAGONSPINE RIFT (data/models/library_l19.lua, tools/colosseum_plus/assets/make_library_models_l19.py)
+    { id = "crystal_spine", model = "plus:lib_crystal_spine", title = "Fault crystal spine (violet quartz)", tags = { "crystal", "quartz", "rift", "spire" }, coll = { "cyl", r = 8 } },
+    { id = "crystal_cluster", model = "plus:lib_crystal_cluster", title = "Crystal cluster", tags = { "crystal", "quartz", "rift" }, coll = { "cyl", r = 6 } },
+    { id = "dragon_spine", model = "plus:lib_dragon_spine", title = "The DRAGON'S SPINE (fossil vertebrae)", tags = { "fossil", "bone", "dragon", "landmark" }, coll = { "boxes", { -78, -10, -60, 10 }, { 60, -10, 78, 10 } } },
+    { id = "roost_nest", model = "plus:lib_roost_nest", title = "Dragon roost", tags = { "nest", "roost", "dragon", "rock" }, coll = { "cyl", r = 20 } },
   },
 }

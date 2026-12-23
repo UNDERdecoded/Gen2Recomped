@@ -37,7 +37,8 @@ return {
       { -206, -150, -96, 40, 12 },      -- the crew's CARGO PLATFORM under the rock
     },
     ramps = { { -96, -60, -66, 0, 12, 0, axis = "x" } },
-    polish = { edge = { h = 4, s = "wall", cap = "trim", face = "wall", drop = 40, clear = { 0 } },
+    polish = { doorways = { { x = 0, z = -292, y = 0, f = 0, kind = "rock", w = 26, h = 30, depth = 12 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+       edge = { h = 4, s = "wall", cap = "trim", face = "wall", drop = 40, clear = { 0 } },
       faces = { inset = 4, peaks = 6, tint = { 200, 150, 122 } }, scree = { n = 1.6, r = 6, h = 4 } },
     clear = { 0.58, 0.72, 0.94 },
     light = { amb = { 0.66, 0.65, 0.66 }, inf = { { 0.35, 0.86, 0.38, 1.0, 0.95, 0.86 } },
@@ -91,6 +92,14 @@ return {
     { id = "lq09_dock_aid", x = -170, y = 12, z = -110, w = 10, d = 10, script = "lq09.first_aid" },   -- the crew's medical chest on the cargo platform
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = -43, y = 0, z = 126, f = 165, scale = 1.14, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -79, y = 0, z = 141, f = 195, scale = 0.77, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = -96, y = 0, z = 188, f = 180, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = 94, y = 0, z = 179, f = 165, scale = 0.72, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = -41, y = 0, z = 94, f = 210, scale = 0.94, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = -69, y = 0, z = 93, f = 330, scale = 0.71, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 218, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 218, f = 0, solid = false }, -- polishD way-out marker
     -- the MOORING MAST, the drain, the bow line's winch
     { id = "lq09_mast", piece = "under.girder_tower", x = 190, y = 0, z = -168, f = 270, scale = 0.9, solid = false },
     { id = "drain_gen", piece = "cipher_lab.generator", x = 184, y = 0, z = -120, f = 270, scale = 0.7 },

@@ -31,9 +31,11 @@ return {
   -- 1 = in from behind HOLLOWMERE's fall; 2 = back from THE CHOIR
   entries = { { 70, 52, 276, 180 }, { 196, 40, -300, 0 } },
   ground = {
+    seamFree = true, -- polishwrap1: the tiers drawn seam-free (polish/LevelSeamW: world-tiled tops, outline-only sides)
     kind = "cave", seatProps = true, --[[ kyogre9: the LEGENDS fix (LegendGround seats floor props on terrain relief; these flat tiers keep explicit y) ]] x0 = -280, z0 = -360, x1 = 280, z1 = 470,
     wallH = -2,
     dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = PAVE },
+    polish = { faces = false, doorways = { { x = 196, z = -328, y = 40, f = 0, kind = "rock", w = 28, h = 32, depth = 8, s = "wall" } } }, -- polishB: THE CHOIR GATE framed in the north face (the door was a bare spot on the rock; polish/DoorwayB)
     clear = { 0.02, 0.05, 0.07 },
     light = { amb = { 0.42, 0.5, 0.56 }, inf = { { 0.2, 0.9, 0.3, 0.5, 0.62, 0.7 } },
       pts = { { 70, 90, 250, 0.7, 0.85, 1.0, k = { 1, 0.003, 0.00008 } }, { -150, 70, 160, 0.55, 0.85, 1.0, k = { 1, 0.003, 0.00008 } },
@@ -70,7 +72,7 @@ return {
         { -236, -104, -188, -58, 12, 32, axis = "z" },     -- the west stair: the gallery -> the drowned floor (the STAIR FALL)
         { 128, -320, 176, -280, 12, 40, axis = "x" },      -- the north shelf -> the choir gate
       },
-      face = { h = 220, over = 20, open = false, back = 30, amp = 16, scale = 30, low = 16, lowCrown = 50, tile = 56, tex = ROCK, crownTex = ROCK,
+      face = { h = 80, over = 14, open = false, --[[ polishwrap1: 130 -> 80 (the 250 u look.cam still lost Wes behind the rock on the terraces / the gallery) ]] --[[ polishB r2: 220 -> 130 (the 220 u walls rose past the field camera: their leaning tops crossed the view as long dark slivers) ]] back = 30, amp = 16, scale = 30, low = 16, lowCrown = 50, tile = 56, tex = ROCK, crownTex = ROCK,
         tint = { 176, 206, 212 }, drips = 26, topDark = 0.6, seed = 131, strata = { period = 26, amp = 0.8, seam = 0.4, wave = 5 } },
       ledge = { amp = 5, tex = ROCK, tint = { 190, 220, 226 } },
     },
@@ -161,8 +163,8 @@ return {
     { id = "n_crys", piece = "realgam2.glass_pillar", x = 236, y = 12, z = -270, f = 0, scale = 0.5 },
   },
   finds = {
-    { id = "choir_f1", x = -30, z = 110, item = 107, n = 1 },                 -- BIG PEARL (the spring grotto)
-    { id = "choir_f2", x = -236, z = -10, item = 33, n = 2, hidden = true },  -- REVIVAL HERB x2 (the gallery's end, hidden)
+    { id = "choir_f1", x = -84, z = 76, item = 107, n = 1 },                  -- BIG PEARL (the spring grotto) -- polishwrap1: was -30, 110 = past the grotto's edge against the rock tooth (no free cell to reach it)
+    { id = "choir_f2", x = -226, z = -18, item = 33, n = 2, hidden = true },  -- REVIVAL HERB x2 (the gallery's end, hidden) -- polishwrap1: off the rock's edge (was -236, -10)
     { id = "choir_f3", x = 220, z = -240, item = 109, n = 1 },                -- STAR PIECE (the north shelf)
   },
   doors = {

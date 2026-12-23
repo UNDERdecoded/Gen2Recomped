@@ -543,6 +543,8 @@ function G.tick(session, f, dt)
   pcall(function() require("src.colosseum.plus.ocean.OceanField").tick(session, f, dt) end) -- kyogre1: LQ05's deep - currents, undertows, the dark, sonar, the siphon (plus/ocean)
   pcall(function() require("src.colosseum.plus.dischunt.DiscSets").tick(session, f, dt) end) -- dischunt1: the disc's animated sets placed by reference (UFO, capsule lifts, doors)
   if st then pcall(require("src.colosseum.plus.polish.PolishEdge").settle, f) end -- polish8: + props buried under the relief lifted onto it (sweep class b)
+  if st then pcall(require("src.colosseum.plus.polish.SettleD").settle, f) end -- polishD: + people re-snapped onto the final floor (the relief is bound after they are placed)
+  if st then pcall(require("src.colosseum.plus.polish.BrookD").tick, f) end -- polishD: a type puzzle's water gap wears the disc's moving water (polish/BrookD)
 end
 
 -- round 8: the dressed parts of a room (hm/HmDress); a separate function so the KIT picker can rebuild
@@ -554,6 +556,8 @@ function G.dressParts(f, def)
   if parts and def._relief then parts = require("src.colosseum.plus.polish.PolishRelief").extend(f, def, parts) end -- polish2: terrain relief (height, plazas, foam, shade)
   if parts and def.polish and def.polish.hall then local okH, pH = pcall(require("src.colosseum.plus.polish.PolishHall").extend, f, def, parts); if okH and pH then parts = pH end end -- polish3: the gym halls' architecture (polish/PolishHall)
   if parts and (def.exitMark or (def.polish and def.polish.mouths)) then local okE, pE = pcall(require("src.colosseum.plus.polish.PolishExit").extend, f, def, parts); if okE and pE then parts = pE end end -- polish4: framed doorways with daylight, cave mouths (polish/PolishExit)
+  if parts and def.portalsE then local okP, pP = pcall(require("src.colosseum.plus.polish.PolishPortalE").extend, f, def, parts); if okP and pP then parts = pP end end -- polishE: visible doorways on any wall (polish/PolishPortalE)
+  if parts and def.polish and def.polish.doorways then local okB, pB = pcall(require("src.colosseum.plus.polish.DoorwayB").extend, f, def, parts); if okB and pB then parts = pB end end -- polishB: framed doorways on any wall (polish/DoorwayB)
   if parts then local okL, pL = pcall(require("src.colosseum.plus.legends.LegendLook").extend, f, def, parts); if okL and pL then parts = pL end end -- legends r2: rocks in the room's disc rock (legends/LegendLook)
   return parts, tris, why
 end
@@ -640,6 +644,7 @@ function G.draw3d(self, L)
     if pa and not pa.hidden and cut and cut.partnerShown and cut:partnerShown() then pa:draw(vp, view, opts) end
   end
   do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW then pcall(FW.draw3d, self, vp, view, opts) end end -- follow1: the walking POKeMON (follow/Follow)
+  do local HF = package.loaded["src.colosseum.plus.finds.FindSparkle"]; if HF then pcall(HF.draw3d, self, vp, view, opts) end end -- hidfx1: hidden finds' ground sparkle (plus/finds/FindSparkle)
   -- the field-move effects (rock chips, light pulse) in 3D space, then post
   pcall(function() require("src.colosseum.plus.hm.HmAnim").draw3d(self, vp, view, vw, vh) end)
   if st and st.townFx then pcall(require("src.colosseum.plus.town.TownFx").draw3d, st, self, vp, view, vw, vh) end -- plus12: lava, falls, glow, embers

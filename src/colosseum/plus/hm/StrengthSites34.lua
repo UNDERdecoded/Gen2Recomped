@@ -58,6 +58,7 @@ return {
     -- 7.-9. THE ROADS' SIDE CAVES (open whenever Wes rides by; optional, stage 4 = before the credits with HMs 1-4):
     --    R1's hollow: a rockfall pocket at the back wall, a boulder in its mouth -> a MAX ELIXIR
     { id = "r1pocket", room = "plus:r1_hollow", kind = "pocket", stage = 4, chapter = "R1", what = "blocker", x = 116, z = -152, f = 0, item = 37,
+      findAt = { 12, -30 }, -- STRENGTH r4: StructA's outline rock fills the pocket back (z < -200); the find sits on the kept floor
       title = "R1's hollow: the rockfall pocket (a boulder in its mouth)" },
     --    R3's hollow: a split in the floor in front of the back wall's pocket, a boulder on the near side -> a PP MAX
     { id = "r3split", room = "plus:r3_hollow", kind = "fissure", stage = 4, chapter = "R3", what = "crevice", x = -144, z = -162, f = 0, item = 71,

@@ -67,10 +67,14 @@ return {
     },
     mist = { { 0, -110, 120, y = 2, c = { 0.06, 0.07, 0.09 }, a = 0.55, when = { flag = "e2.drained", is = false } }, { 0, -110, 60, y = 2, c = { 0.1, 0.12, 0.14 }, a = 0.4, when = { flag = "e2.drained", is = false } } },
   },
+  -- polishC: THE SUMP's black water - an animated surface (ocean/OceanLook's lake sheet, draw-only) along the rail line until
+  -- the valves + pump drain it (e2.drained); the gate across the rail gap is the water's own barrier (a sunk grate, no slab)
+  ocean = { lake = { water = {}, when = { flag = "e2.drained", is = false }, y = 1.6, minY = 0.4, dim = 0.32,
+    sheets = { { { -110, -30 }, { -70, -34 }, { -30, -27 }, { 10, -32 }, { 50, -27 }, { 90, -33 }, { 112, -26 }, { 112, 4 }, { 80, 9 }, { 40, 5 }, { 0, 10 }, { -40, 6 }, { -80, 10 }, { -112, 4 } } } } },
   -- the cage's POKeMON (a disc model by reference) until the cell is cracked
   legendShow = { species = 54, x = -54, y = 0, z = -186, f = 0, h = 8, when = { flag = "e2.c5", is = false } },
   obstacles = {
-    { id = "e2_p5_water", kind = "gate", x = 0, y = 0, z = -9, w = 48, d = 12, look = "e2.p5_look", when = { flag = "e2.drained" } },
+    { id = "e2_p5_water", kind = "gate", piece = "pyrite.grate_plate", x = 0, y = 0, z = -9, w = 48, d = 12, look = "e2.p5_look", when = { flag = "e2.drained" } }, -- polishC: a sunk grate under the water (was the plain slab)
     { id = "e2_c5_sign", kind = "sign", x = -70, y = 0, z = 170, f = 0, look = "e2.sign_5", piece = "signage.wall_terminal" },
   },
   npcs = {
@@ -101,7 +105,7 @@ return {
     { id = "tube_n", piece = "lights.tube_light", x = -60, y = 56, z = -208, f = 0, solid = false },
     { id = "pump", piece = "cipher_lab.machine_pipes", x = 60, y = 0, z = 40, f = 0, scale = 0.55, solid = false },
     { id = "pipe_a", piece = "under.pipe_straight", x = -120, y = 0, z = -40, f = 90, scale = 1.00 },
-    { id = "pipe_b", piece = "under.duct_elbow_a", x = 120, y = 0, z = -40, f = 270, scale = 0.80 },
+    { id = "pipe_b", piece = "cipher_lab.machine_pipes", x = 118, y = 0, z = -40, f = 270, scale = 0.50 }, -- polishC: the sump's second pump (the duct elbow drew as a black slab)
     { id = "vwheel_a", piece = "cipher_lab.pipe_post_a", x = -100, y = 0, z = 40, f = 0, scale = 1.00, solid = false },
     { id = "vwheel_b", piece = "cipher_lab.pipe_post_a", x = 100, y = 0, z = 40, f = 0, scale = 1.00, solid = false },
     { id = "grate", piece = "pyrite.grate_plate", x = 0, y = 0, z = -60, f = 0, scale = 1.00, solid = false },

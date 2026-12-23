@@ -39,7 +39,8 @@ return {
       sink = 6,
       lumps = { { x = -190, z = 230, r = 12, h = 12 }, { x = 190, z = 220, r = 12, h = 12 }, { x = -60, z = 60, r = 9, h = 10 } },
     },
-    polish = {
+    polish = { doorways = { { x = 0, z = -274, y = 0, f = 0, kind = "rock", w = 28, h = 32, depth = 12, tint = { 196, 212, 236 } }, { x = 224, z = -60, y = 0, f = 270, kind = "rock", w = 26, h = 30, depth = 18, tint = { 196, 212, 236 } } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = { inset = 5, peaks = 18, tint = { 170, 186, 214 } }, scree = { n = 2, r = 6, h = 5 },
     },
   },
@@ -108,6 +109,12 @@ return {
     { id = "lq11_ring3_at", x = 36, y = 0, z = -212, w = 12, d = 10, script = "lq11.ring3", uxHint = "hand" },
   },
   props = {
+    { id = "pD2_d1", piece = "cipher_lab.floor_clamp", x = 40, y = 0, z = 295, f = 270, scale = 0.77, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "under.metal_box", x = -55, y = 0, z = 221, f = 195, scale = 0.59, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "cipher_lab.steel_cylinder", x = -69, y = 0, z = 197, f = 60, scale = 0.68, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "cipher_lab.metal_crate", x = 40, y = 0, z = 183, f = 30, scale = 0.61, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "cipher_lab.floor_clamp", x = 119, y = 0, z = 230, f = 45, scale = 0.96, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "under.metal_box", x = -119, y = 0, z = 230, f = 120, scale = 0.50, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- the GLYPH SEAL: the round door's jambs, the three ring stones, the diggers' broken tools
     { id = "lq11_seal", piece = "desert.rock_flat_b", x = 0, y = 0, z = -250, f = 0, scale = 1.3, solid = false },
     { id = "lq11_seal_w", piece = "desert.stone_peak_c", x = -60, y = 0, z = -252, f = 20, scale = 1.2 },

@@ -87,8 +87,14 @@ function Pr.makeGhost(f, pid, member)
               tint = colour, dressed = m ~= m0, undressed = undressed, tx = x, tz = z, tf = facing, mv = mv, row = rowId, upper = upper,
               lastS = member.pos and member.pos.s, heardAt = love and love.timer and love.timer.getTime() or 0 }
   a.isGhost = true
+  -- onlinebusy1: the smoothed path (ColoGhostMotion)
+  g.motion = require("src.colosseum.online.ColoGhostMotion").new(x, z, facing, state(f).clock or 0)
   return g
 end
+
+-- onlinebusy1 (user: "other players' walking looks choppy"): interpolated,
+-- buffered ghost motion (ColoGhostMotion); false = round 1's glide
+Pr.SMOOTH = true
 
 local function angDiff(a, b)
   local d = (b - a) % 360
@@ -125,6 +131,9 @@ function Pr.update(f, members, dt)
     st.ghosts = {}
     st.room, st.models = room, f.models
   end
+  -- onlinebusy1: the motion clock (the field's own steps, so a sped-up or
+  -- slowed run keeps the buffer in step with the frames it draws)
+  st.clock = (st.clock or 0) + (dt or 0)
   -- round 3: an event room (Event34) draws its own scene: ghosts join its pass
   if f._ev34 then Pr.attachEvent(f, f._ev34) end
   local seen = {}
@@ -142,6 +151,7 @@ function Pr.update(f, members, dt)
       local room, x, z, facing, mv, upper = Pos.decode(m.pos)
       if room and m.pos.s ~= g.lastS then
         g.tx, g.tz, g.tf, g.mv, g.lastS, g.heardAt, g.upper = x, z, facing, mv, m.pos.s, now(), upper
+        if g.motion then require("src.colosseum.online.ColoGhostMotion").push(g.motion, st.clock, x, z, facing, mv) end
       end
       if m.emote then
         g.emote = m.emote
@@ -150,8 +160,17 @@ function Pr.update(f, members, dt)
   end
   for pid in pairs(st.ghosts) do if not seen[pid] then st.ghosts[pid] = nil end end
   -- glide
+  local GM = Pr.SMOOTH and require("src.colosseum.online.ColoGhostMotion") or nil
   for _, g in pairs(st.ghosts) do
     local a = g.actor
+    if GM and g.motion then
+      local x, z, facing, role = GM.step(g.motion, st.clock, dt)
+      a.x, a.z, a.facing = x, z, facing
+      a.y = floorFor(f, a.x, a.z, a.y, g.upper)
+      a:setRole(role)
+      a:update(dt)
+      goto continue
+    end
     local dx, dz = g.tx - a.x, g.tz - a.z
     local d = math.sqrt(dx * dx + dz * dz)
     local role = "idle"
@@ -178,6 +197,7 @@ function Pr.update(f, members, dt)
     end
     a:setRole(role)
     a:update(dt)
+    ::continue::
   end
 end
 

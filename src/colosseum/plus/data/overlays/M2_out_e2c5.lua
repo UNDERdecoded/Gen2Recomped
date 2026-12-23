@@ -8,7 +8,7 @@ return {
   buildings = {
     { id = "e2_c5_sump", style = "pyrite", kit = "shell_hut", x = -100, y = 0, z = -236, f = 0, w = 34, d = 22, windows = 1,
       sign = { w = 22, h = 6, y = 22 },
-      door = { at = 0, to = { room = "plus:e2_pumproom", entry = 1 }, when = OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:e2_pumproom", entry = 1 }, when = OPEN },
       parts = {
         { piece = "under.pipe_bent", x = -24, z = 4, f = 90, scale = 1.00 },
         { piece = "under.barrels_pair", x = 24, z = 14, f = 0, scale = 0.90 },

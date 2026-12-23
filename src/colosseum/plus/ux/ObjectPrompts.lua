@@ -247,6 +247,7 @@ function M.collect(session, f)
       end
     end
   end
+  do local OPo = package.loaded["src.colosseum.plus.outpost.Outpost"]; local okO, list = pcall(function() return OPo and OPo.interactables(f) or {} end); for _, it in ipairs(okO and list or {}) do local h = OH.override(it.uxHint); if h then h.y = 0; out[#out + 1] = { src = "claimed", ref = it, id = it.id, hint = h, cell = OH.cellOf(h), x = it.x, z = it.z, y = (it.y or 0) + (it.uxHint.y or 18), box = { it.x - 10, it.z - 10, it.x + 10, it.z + 10 }, live = true, canA = it.canA } end end end -- build1: outpost nodes / pieces (plus/outpost; their A test = Outpost.pick)
   return out
 end
 
@@ -315,11 +316,12 @@ function M.aTarget(session, f, entries)
   end
   -- a person in front (a + person, the counter, or the field's own)
   local okN, n = pcall(function() return f.events and f.events.facingNpc and f.events:facingNpc() end)
-  if okN and n then return { kind = "person", ref = n } end
+  if okN and n and n.plusKind ~= "props" then return { kind = "person", ref = n } end -- legends21: a + prop is no person (played: a crate or a switch box beside a trigger took the A)
   do local okC, cn = pcall(function() return require("src.colosseum.plus.assets.Counter").facing(f) end); if okC and cn then return { kind = "person", ref = cn } end end
   -- an object trigger
   local tr = M.facingTrigger(entries, p)
   if tr then return { kind = "trigger", ref = tr.ref, entry = tr } end
+  do local OPo = package.loaded["src.colosseum.plus.outpost.Outpost"]; local tg = OPo and OPo.target; if tg then return { kind = "claimed", ref = tg } end end -- build1: the outpost node / piece A takes (plus/outpost)
   do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW and FW.uxTarget then local okF, ft = pcall(FW.uxTarget, f); if okF and ft then return ft end end end -- follow3: the walking POKeMON A would talk to (follow/Follow.uxTarget; FieldEvents.pressA takes it after every other taker)
   return nil
 end
@@ -332,7 +334,7 @@ function M.pressTrigger(pf)
   local st = M.state
   if not (st and st.f == f) then return false end
   local okN, n = pcall(function() return f.events and f.events.facingNpc and f.events:facingNpc() end)
-  if okN and n then return false end
+  if okN and n and n.plusKind ~= "props" then return false end -- legends21: a + prop in front never blocks an object trigger
   local e = M.facingTrigger(st.entries, f.player)
   if not e then return false end
   local t = e.ref
@@ -479,6 +481,7 @@ function M.tick(session, f, dt)
   M.stats.prompt = prompt or "-"
   if prompt == "a" then M.stats.greens = M.stats.greens + 1 end
   local kind, label = M.glyph()
+  do local vb = target and target.hint and target.hint.verb; if prompt == "a" and type(vb) == "string" and vb ~= "" then label = label .. "\n" .. vb end end -- sanddig1: an object's verb under the glyph ("DIG")
   st.glyphKind, st.glyphLabel = kind, label
   M.ensureArt(kind, label)
 end
@@ -656,6 +659,7 @@ end
 
 -- the green bubble with the A glyph for a device / label
 local function drawBubble(kind, label)
+  local verb; do local a, b = tostring(label):match("^(.-)\n(.+)$"); if a then label, verb = a, b end end -- sanddig1
   local QM = require("src.colosseum.plus.ux.QuestMarkers")
   local g = love.graphics
   local W, H = QM.ART_W, QM.ART_H
@@ -697,6 +701,12 @@ local function drawBubble(kind, label)
     g.setColor(0.02, 0.12, 0.03, 1); g.rectangle("fill", cx - w / 2, cy - 48, w, 104, 16, 16)
     g.setColor(0.93, 1, 0.93, 1); g.rectangle("fill", cx - w / 2 + 6, cy - 44, w - 12, 88, 12, 12)
     g.setColor(0.03, 0.2, 0.05, 1); centreText(g, label, cx, cy, size)
+  end
+  if verb then -- sanddig1: the verb ribbon under the glyph
+    local ft = font(40); g.setFont(ft); local tw = math.max(96, ft:getWidth(verb) + 28)
+    g.setColor(0.02, 0.12, 0.03, 1); g.rectangle("fill", cx - tw / 2 - 3, 205, tw + 6, 50, 14, 14)
+    g.setColor(0.16, 0.62, 0.22, 1); g.rectangle("fill", cx - tw / 2, 208, tw, 44, 12, 12)
+    g.setColor(1, 1, 1, 1); centreText(g, verb, cx, 230, 40)
   end
   g.setLineWidth(1)
   g.setCanvas()

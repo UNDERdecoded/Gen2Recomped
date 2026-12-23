@@ -753,5 +753,6 @@ require("src.colosseum.battle.Battle20").install(BA)
 -- round 24: the trainer AI's move action by the disc's points (battle/Battle24AI)
 require("src.colosseum.battle.Battle24AI").install(BA)
 pcall(function() require("src.colosseum.models.StageAnim").install(BA) end) -- models r4: the stage's moving parts (room loader rule, models/StageAnim)
+pcall(function() require("src.battle.BattleStyle2D").install(BA) end) -- battlestyle2: OPTIONS BATTLE UI = a 2D game's battle screen (src/battle/BattleStyle2D)
 
 return BA

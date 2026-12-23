@@ -35,12 +35,13 @@ return {
   base = "M1_houseA_1F",
   title = "CINDERSTEP",
   -- FLY / FAST TRAVEL once visited (plus/town/TownMap): a marker right of MT. BATTLE's, the plaza entry
-  townMap = { near = "D2_out", dx = 38, dy = -4, entry = 7, blurb = "cinder.map_blurb" }, -- (right of the peak: the top edge is the frame)
+  townMap = { near = "D2_out", dx = 38, dy = -4, entry = 7, blurb = "mapmarks.cinderstep", at = { 332, 64 }, visitedIf = { flag = "e4.seen_rim" } }, -- mapmarks1: at = the marker's spot on the world map (the volcano's east flank); visitedIf = older saves -- (right of the peak: the top edge is the frame)
+  densityClass = "outdoor town", -- legends30: a TOWN on terraces (the "canyon" ground is its look, not wild country - as sq22_alleys; doc 22)
   -- 1 = from the road (on the bridge, facing north into town); 2-6 = out of the buildings (door.back); 7 = FLY /
   -- FAST TRAVEL (the plaza before the POKeMON CENTER); 8 = out of the EMBER STATION
   entries = { { -190, 0, 336, 180 }, { -190, 0, 336, 180 }, { -190, 0, 336, 180 }, { -190, 0, 336, 180 }, { -190, 0, 336, 180 },
     { -190, 0, 336, 180 }, { -20, 0, 262, 180 }, { 85, 60, -150, 0 },
-    { -120, 72, -458, 0 } }, -- plus13: 9 = out of EMBER CAVE (before its mouth on T3)
+    { -120, 72, -458, 0 }, { 225, 0, 232, 180 } }, -- plus13: 9 = out of EMBER CAVE (before its mouth on T3); legends29: 10 = out of the BATTLE HALL (T0 east)
   ground = {
     kind = "canyon", x0 = -700, z0 = -1000, x1 = 700, z1 = 760, wallH = 0.6,
     dress = {
@@ -222,23 +223,27 @@ return {
     { id = "cave_sign", kind = "sign", x = -160, y = 72, z = -452, f = 0, look = "cinder_cave.cave_sign" }, -- plus13
   },
   buildings = {
+    -- legends29: THE ORRE BATTLE HALL on T0's east bank (z 186: its roof clear of the camera's line to the SMITH up on T1) (across the lava channel's bridge; quests/bt.lua, rooms/bt_lobby.lua) - after the credits
+    { id = "battle_hall", style = "realgam", kit = "shell_hall", wing = false, x = 225, y = 0, z = 186, f = 0, w = 78, d = 40, floors = 2, windows = 2, sign = { w = 40, h = 8, y = 34 },
+      door = { stepIn = true, at = 0, to = { room = "plus:bt_lobby", entry = 1 }, when = { credits = true }, back = 10 },
+      parts = { { piece = "lights.street_lamp", x = -24, z = 26, f = 0 }, { piece = "lights.street_lamp", x = 24, z = 26, f = 0 }, { piece = "original2.gym_emblem", x = 0, y = 48, z = 20.6, f = 0 } } },
     -- T0: the POKeMON CENTER near the entrance, the MART beside it
     -- plus13 (16.18): a VOLCANIC TOWN's buildings - the Under's kit: dark brick, rust and metal roofs (by reference; the Snagem
     -- kit's S2_out_1 has no collision file, so it is not in the field's room list and cannot dress a field room),
     -- chimneys, awnings; the CENTER marked by Agate's carved P.C. board, the SUPPLY by the POKe BALL (terrain `signs`)
     { id = "cinder_pc", style = "under", kit = "shell_shop", x = -60, z = 180, f = 0, sign = false, blade = false,
-      door = { at = 0, to = { room = "plus:cinder_pc", entry = 1 }, back = 2 },
+      door = { stepIn = true, at = 0, to = { room = "plus:cinder_pc", entry = 1 }, back = 2 },
       parts = { { piece = "lights.street_lamp", x = -40, z = 34 }, { piece = "mt_battle.flower_orange", x = 30, z = 30 } },
       interior = { room = "plus:cinder_pc", title = "POKeMON CENTER", w = 140, d = 100, dress = "pc",
         npcs = { { id = "cinder_nurse", char = 39, x = 0, y = 0, z = -36, f = 0, talk = "cinder.talk_nurse", name = "cinder.nurse_name" } } } },
     { id = "cinder_mart", style = "under", kit = "shell_shop", x = 50, z = 180, f = 0, sign = { w = 30, h = 7, y = 20 },
-      door = { at = 0, to = { room = "plus:cinder_mart", entry = 1 }, back = 3 },
+      door = { stepIn = true, at = 0, to = { room = "plus:cinder_mart", entry = 1 }, back = 3 },
       parts = { { piece = "interiors.barrel_crate", x = 30, z = 30 }, { piece = "pyrite.crates_barrel", x = -32, z = 32, f = 0 } },
       interior = { room = "plus:cinder_mart", title = "CINDER SUPPLY", w = 140, d = 100, dress = "mart",
         npcs = { { id = "cinder_clerk", char = 55, x = 0, y = 0, z = -34, f = 0, talk = "cinder.talk_clerk", name = "cinder.clerk_name" } } } },
     -- T1: the KILN HOUSE (a potter's family), the smelter shed
     { id = "kiln_house", style = "under", kit = "shell_house", x = -220, y = 24, z = 10, f = 15, chimney = { 16, -10 }, roof = "gable", -- polish4: turned +15 deg
-      door = { at = 0, to = { room = "plus:cinder_kiln", entry = 1 }, back = 4 },
+      door = { stepIn = true, at = 0, to = { room = "plus:cinder_kiln", entry = 1 }, back = 4 },
       parts = { { piece = "pyrite.barrel_group", x = 40, z = 32 }, { piece = "lights.barrel_lantern", x = -36, z = 30 } },
       interior = { room = "plus:cinder_kiln", title = "KILN HOUSE", w = 130, d = 96, dress = "home_wood",
         npcs = { { id = "kiln_potter", char = 53, x = 30, y = 0, z = -26, f = 0, talk = "cinder.talk_potter", name = "cinder.potter_name" } } } },
@@ -248,7 +253,7 @@ return {
     { id = "forge", style = "under", kit = "shell_hut", x = 196, y = 24, z = 96, f = 340, door = false, chimney = { 10, -6 } }, -- polish4: turned -20 deg
     -- T2: the upper west houses (one open, one a neighbour's)
     { id = "glass_house", style = "under", kit = "shell_house2", x = -230, y = 48, z = -164, f = 0, chimney = { 16, -10 },
-      door = { at = 0, to = { room = "plus:cinder_glass", entry = 1 }, back = 5 },
+      door = { stepIn = true, at = 0, to = { room = "plus:cinder_glass", entry = 1 }, back = 5 },
       parts = { { piece = "mt_battle.bush_c", x = 40, z = 30 } },
       interior = { room = "plus:cinder_glass", title = "GLASSBLOWER'S HOUSE", w = 130, d = 96, dress = "home_wood",
         npcs = { { id = "glassblower", char = 29, x = -30, y = 0, z = -26, f = 0, talk = "cinder.talk_glassblower", name = "cinder.glassblower_name" } } } },
@@ -256,7 +261,7 @@ return {
     -- the EMBER STATION (gym 5) on its own terrace, its lit entrance to the camera (COLOSSEUM_PLUS.md 16.17)
     { id = "gym5", style = "realgam", kit = "shell_hall", wing = false, x = 85, y = 60, z = -194, f = 0, w = 56, d = 34, floors = 2, windows = 2,
       sign = { w = 30, h = 8, y = 34 },
-      door = { at = 0, to = { room = "plus:gym5_ember", entry = 1 }, when = GYM_OPEN, back = 8 },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym5_ember", entry = 1 }, when = GYM_OPEN, back = 8 },
       parts = {
         { piece = "original.gym_sign", x = -20, z = 26, f = 0 },
         { piece = "original2.gym_emblem", x = 0, y = 50, z = 17.6, f = 0 },
@@ -266,12 +271,23 @@ return {
       } },
     -- T3: the ELDER's lodge
     { id = "lodge", style = "under", kit = "shell_lhouse", x = -200, y = 72, z = -404, f = 0, roof = "gable", chimney = { 14, -10 },
-      door = { at = 0, to = { room = "plus:cinder_lodge", entry = 1 }, back = 6 },
+      door = { stepIn = true, at = 0, to = { room = "plus:cinder_lodge", entry = 1 }, back = 6 },
       parts = { { piece = "lights.barrel_lantern", x = 26, z = 28 } },
       interior = { room = "plus:cinder_lodge", title = "ELDER'S LODGE", w = 130, d = 96, dress = "home_wood",
         npcs = { { id = "elder", char = 14, x = 0, y = 0, z = -30, f = 0, talk = "cinder.talk_elder", name = "cinder.elder_name" } } } },
   },
   props = {
+    -- legends30: PROF. HALDANE's FIELD RESEARCH camp on T1 (quests/research.lua): the tent, the telescope on its pier, the board, field crates
+    { id = "rs_tent", piece = "raid31.rs_tent", x = -72, y = 24, z = 58, f = 0 }, -- legends31: the wall tent (was glasslab.tent)
+    { id = "rs_scope", piece = "raid31.rs_scope", x = -12, y = 24, z = 64, f = 240, scale = 1.15 }, -- legends31: the field refractor (was the great telescope's pier)
+    { id = "rs_board", piece = "signage.chalkboard", x = -104, y = 24, z = 74, f = 90, scale = 1.6 },
+    { id = "rs_table", piece = "interiors.table_stools", x = -24, y = 24, z = 96, f = 0 },
+    { id = "rs_crates", piece = "pyrite.crates_low", x = -126, y = 24, z = 58, f = 0, scale = 0.8 },
+    { id = "rs_lantern_1", piece = "lights.barrel_lantern", x = -48, y = 24, z = 66, f = 0 },
+    { id = "rs_lantern_2", piece = "lights.barrel_lantern", x = 10, y = 24, z = 96, f = 0 },
+    { id = "rs_rope", piece = "original2.rope_coil", x = -84, y = 24, z = 88, f = 0, solid = false },
+    -- legends31: the SHADOW RAID BEACON (quests/raid.lua; plus/raid) east of the camp
+    { id = "raid_beacon", piece = "raid31.raid_beacon", x = 64, y = 24, z = 78, f = 0 },
     -- the entrance: the bridge's rails and gate posts
     { id = "gate_l", piece = "original.road_gate_post", x = -218, y = 0, z = 372, f = 0 },
     { id = "gate_r", piece = "original.road_gate_post", x = -162, y = 0, z = 372, f = 0 },
@@ -349,10 +365,12 @@ return {
     { id = "survey_flag3", piece = "signage.signpost", x = 160, y = 72, z = -306, f = 0, scale = 0.8, when = stakeUp(3) },
   },
   npcs = {
+    { id = "rs_prof", char = 21, x = -42, y = 24, z = 94, f = 0, talk = "research.talk_prof", name = "research.prof_name", when = { credits = true } }, -- legends30: FIELD RESEARCH
+    { id = "rs_aide", char = 15, x = -118, y = 24, z = 88, f = 90, talk = "research.talk_aide", name = "research.aide_name", when = { credits = true } }, -- legends30
     -- T0
     { id = "warden", char = 43, x = -140, y = 0, z = 280, f = 270, talk = "cinder.talk_warden", name = "cinder.warden_name" },
     { id = "pond_kid", char = 48, x = -230, y = 0, z = 270, f = 180, talk = "cinder.talk_kid", name = "cinder.kid_name" },
-    { id = "hiker", char = 12, x = 230, y = 0, z = 200, f = 0, talk = "cinder.talk_hiker", name = "cinder.hiker_name" },
+    { id = "hiker", char = 12, x = 180, y = 0, z = 212, f = 90, talk = "cinder.talk_hiker", name = "cinder.hiker_name" }, -- legends29: (230, 200) -> west, out of the BATTLE HALL's doorway
     -- T1
     { id = "potter_son", char = 49, x = -170, y = 24, z = 60, f = 270, talk = "cinder.talk_potter_son", name = "cinder.potter_son_name" },
     { id = "smith", char = 11, x = 226, y = 24, z = 100, f = 270, talk = "cinder.talk_smith", name = "cinder.smith_name" }, -- plus13: at the forge
@@ -364,6 +382,10 @@ return {
     { id = "keeper", char = 18, x = -80, y = 72, z = -416, f = 90, talk = "cinder.talk_keeper", name = "cinder.keeper_name" },
   },
   triggers = {
+    { id = "rs_camp_in", x = -132, y = 24, z = 96, w = 14, d = 44, script = "research.camp_in", walkIn = true, when = { credits = true } }, -- legends30: the camp's scene
+    { id = "rs_board_look", x = -96, y = 24, z = 74, w = 12, d = 18, script = "research.board", uxHint = { icon = "hand" }, when = { credits = true } }, -- legends30
+    { id = "rs_scope_look", x = -10, y = 24, z = 82, w = 16, d = 10, script = "research.scope", uxHint = { icon = "hand" } }, -- legends30
+    { id = "raid_beacon_use", x = 64, y = 24, z = 96, w = 22, d = 10, script = "raid.beacon", uxHint = { icon = "hand" }, when = { credits = true } }, -- legends31: the RAID BEACON (its lobby)
     -- the VIEWPOINT (T3, by the rail): look up at the volcano
     { id = "viewpoint", x = 80, y = 72, z = -470, w = 30, d = 8, h = 20, script = "cinder.viewpoint" },
     -- PELL's survey stakes, one on each tier (HM05 quest, shown while it asks for them)

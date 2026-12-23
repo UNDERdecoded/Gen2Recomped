@@ -41,6 +41,9 @@ mods/example_mew_starter/assets/
 # Only their .sym output matters, and make_gen2_manifest.py has already baked
 # that into the committed tools/rom_manifest_*.json.
 tools/vendor/
+# discord1: Discord Social SDK runtime libraries, copied in locally for the
+# build scripts to package (Discord's terms: never commit them; docs/discord-setup.md)
+/vendor/discord_social_sdk/
 
 # Hack builds' rgblink symbol files are TOOL inputs (tools/prism_symbols.py,
 # tools/polished_symbols.py --sym <path>); their addresses are already baked

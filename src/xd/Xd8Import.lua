@@ -104,20 +104,21 @@ function X.collect(imp, fs, archive)
   imp.faces8 = imp.faces8 or {}
   for _, e in ipairs(fs.entries) do
     local n = e.fileType == 0x12 and tonumber((e.name or ""):match("^face(%d+)$"))
-    if n then
+    local nd = e.fileType == 0x12 and tonumber((e.name or ""):match("^face(%d+)dark$")) -- xd38m: the dark forms (face249dark = XD001, Xd28Dark.darkFace)
+    if n or nd then
       local ok, b = pcall(fs.read, fs, e)
       if ok and type(b) == "string" then
-        local rel = ("%sface%03d.gtx"):format(X.FACE_DIR, n)
+        local rel = nd and ("%sface%03ddark.gtx"):format(X.FACE_DIR, nd) or ("%sface%03d.gtx"):format(X.FACE_DIR, n)
         imp:_write(rel, b)
-        imp.faces8[n] = rel
+        if nd then imp.faces8dark = imp.faces8dark or {}; imp.faces8dark[nd] = rel else imp.faces8[n] = rel end
       end
     end
   end
 end
 
 function X.finish(imp, commonRel)
-  local doc = { dests = {}, milestones = {}, stages = {}, faces = imp.faces8 or {} }
-  imp.faces8 = nil
+  local doc = { dests = {}, milestones = {}, stages = {}, faces = imp.faces8 or {}, facesDark = imp.faces8dark or {} } -- xd38m: + facesDark
+  imp.faces8, imp.faces8dark = nil, nil
   local oD, nD = slot(commonRel, X.SLOTS.dests)
   if oD then doc.dests = X.destRows(commonRel, oD, nD) end
   local oM, nM = slot(commonRel, X.SLOTS.milestones)

@@ -21,7 +21,7 @@ return {
   ground = {
     seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -150, x1 = 150, z1 = 150,
-    camCut = { h = 12 },
+    camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera) --
     wallH = 80,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
@@ -129,9 +129,7 @@ return {
     -- the HANDCAR (a steel deck on wheels) at the tunnel mouth, the sleepers of both roads
     { id = "s_ties1", piece = "legends.track_ties", x = 62, y = 0, z = -110, f = 90, solid = false },
     { id = "s_ties2", piece = "legends.track_ties", x = -90, y = 0, z = -25, f = 0, solid = false },
-    { id = "s_handcar", piece = "under.metal_box", x = 62, y = 2, z = -118, f = 0, scale = 2.2, solid = false },
-    { id = "s_wheel1", piece = "outskirt.wagon_wheel", x = 48, y = 0, z = -118, f = 90, scale = 0.45, solid = false },
-    { id = "s_wheel2", piece = "outskirt.wagon_wheel", x = 76, y = 0, z = -118, f = 90, scale = 0.45, solid = false },
+    { id = "s_handcar", piece = "pol_b.handcar", x = 62, y = 0, z = -118, f = 0, solid = false }, -- polishB: an original rail handcar (was a metal box scaled 2.2 on two cart wheels)
     { id = "s_lever", piece = "cipher_lab.pipe_post_b", x = 62, y = 2, z = -122, f = 0, scale = 0.5, solid = false },
     -- Hennick's old SHUNTER on the south-west road
     { id = "s_shunter", piece = "outskirt.locomotive", x = -96, y = 0, z = -25, f = 0, scale = 0.8, solid = false },

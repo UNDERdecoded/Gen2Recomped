@@ -17,7 +17,8 @@ return {
   title = "SNAGEM HIDEOUT - THE PENS",
   entries = { { -4, 0, 50, 180 } },
   doors = {
-    { id = "out_s", x = -4, y = 0, z = 62, r = 7, to = { room = "plus:e3_hall", entry = 3 } },
+    { id = "out_s", x = -4, y = 0, z = 62, r = 7, to = { room = "plus:e3_hall", entry = 3 },
+      look = { room = "M1_out", set = 1, x = -4, y = 0, z = 64, f = 0 } }, -- polishC: the door the gang hung in the breach (a disc double door whose clip visibly opens - D1_out set 2 / 3 panels stay shut in their clips; hm/HmDoor)
   },
   npcs = {
     { id = "e3_slate", char = 108, x = 24, y = 0, z = -14, f = 180, trainer = "e3.slate", sight = 36, name = "e3.slate_name" },

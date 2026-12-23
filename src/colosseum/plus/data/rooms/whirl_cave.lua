@@ -38,7 +38,7 @@ return {
       face = { h = 110, over = 20, amp = 14, scale = 26, low = 14, lowCrown = 40, tile = 56, tex = ROCK, crownTex = ROCK, tint = { 150, 160, 172 }, drips = 26, topDark = 0.7, seed = 101 },
       ledge = { amp = 5, tex = ROCK, tint = { 160, 168, 180 } },
     },
-    lake = { water = { "cave_pool" }, y = 1.4, minY = 0.4 },
+    lake = { water = { "cave_pool" }, y = 5, minY = 0.4 }, -- polishE: was 1.4 - the low shelf's drawn top (4) covered the whole pool: no water was drawn
     glows = { { -70, 2, 125, 14, c = { 0.25, 0.55, 0.85 }, pulse = 0.7 }, { 60, 44, -200, 8, c = { 1.0, 0.78, 0.45 } } },
   },
   look = { cam = { dist = 240, pitch = 0.8 }, mist = { { x = -70, z = 120, r = 90, y = 4, c = { 0.6, 0.7, 0.8 }, a = 0.18 } } },
@@ -50,7 +50,7 @@ return {
     { id = "lq08_vane", char = 27, x = 90, y = 12, z = -10, f = 200, trainer = "lq08.vane", sight = 80, name = "lq08.vane_name", when = { flag = "lq08.asked" } },
   },
   triggers = {
-    { id = "lq08_cave_in", x = -10, y = 4, z = 40, w = 60, d = 30, h = 30, script = "lq08.cave", when = { flag = "lq08.seen_cave", is = false } },
+    { id = "lq08_cave_in", x = -10, y = 4, z = 40, w = 60, d = 30, h = 30, script = "lq08.cave", walkIn = true, --[[ kyogre11: a contact event (arrival / scene; touchtext1) ]] when = { flag = "lq08.seen_cave", is = false } },
   },
   props = {
     { id = "c_crates1", piece = "pyrite.crate_pair", x = -150, y = 4, z = 30, f = 20 },
@@ -59,7 +59,7 @@ return {
     { id = "c_lamp1", piece = "lights.barrel_lantern", x = 0, y = 4, z = 10, f = 0, solid = false },
     { id = "c_lamp2", piece = "lights.barrel_lantern", x = 40, y = 20, z = -200, f = 0, solid = false },
     { id = "c_boat", seat = false, piece = "original2.rowboat", x = -20, y = 1, z = 150, f = 120, solid = false },
-    { id = "c_ladder", piece = "phenac.stairs", x = 60, y = 20, z = -214, f = 0, scale = 0.5 },
+    { id = "c_ladder", piece = "ship_k11.rope_ladder", x = 60, y = 20, z = -212, f = 0, solid = false }, -- kyogre11: the rope ladder up through the breach in MORROW's keel (an original model; was Phenac's stone stairs at half size)
     { id = "c_net", piece = "original2.net_rack", x = 110, y = 20, z = -180, f = 270, solid = false },
   },
   doors = {

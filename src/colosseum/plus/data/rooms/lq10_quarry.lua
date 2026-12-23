@@ -35,7 +35,8 @@ return {
       fog = { 300, 1000, 0.08, 0.06, 0.04 } },
     terrain = { surfaces = { rock = ROCK, dust = ROCK }, sink = 6,
       lumps = { { x = -190, z = 220, r = 12, h = 12 }, { x = 190, z = 220, r = 12, h = 12 } } },
-    polish = { faces = { inset = 5, peaks = 18, tint = { 206, 156, 124 } }, scree = { n = 2.4, r = 6, h = 5 } },
+    polish = { doorways = { { x = 0, z = -286, y = 0, f = 0, kind = "mine", w = 26, h = 30, depth = 18 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+       faces = { inset = 5, peaks = 18, tint = { 206, 156, 124 } }, scree = { n = 2.4, r = 6, h = 5 } },
   },
   shape = {
     cell = 8, fill = "rock", tall = 80, low = 12, seed = 741, run = 30,
@@ -88,6 +89,12 @@ return {
     { id = "lq10_gate_at", x = 0, y = 0, z = -122, w = 60, d = 8, script = "lq10.gate_shut", when = { flag = "lq10.gate_open", is = false } },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_stack", x = -51, y = 0, z = 218, f = 30, scale = 0.67, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -60, y = 0, z = 180, f = 15, scale = 0.99, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_h", x = -55, y = 0, z = 157, f = 15, scale = 0.74, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.rock_shards", x = -41, y = 0, z = 134, f = 285, scale = 0.71, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_pair_low", x = 41, y = 0, z = 134, f = 150, scale = 1.03, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_stack", x = 117, y = 0, z = 196, f = 255, scale = 0.64, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "lq10_quarry_lamp", piece = "lights.barrel_lantern", x = -30, y = 0, z = 220, f = 0, solid = false },
     { id = "lq10_quarry_lamp2", piece = "lights.barrel_lantern", x = 34, y = 0, z = 160, f = 0, solid = false },
     { id = "lq10_nook_lamp", piece = "lights.barrel_lantern", x = -120, y = 0, z = -60, f = 0, solid = false },

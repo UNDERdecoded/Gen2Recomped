@@ -18,7 +18,7 @@ return {
       mons = { { species = 200, level = 41, moves = { 60, 109, 220, 310 }, item = 142 }, { species = 93, level = 42, moves = { 325, 101, 95, 138 } } } }, -- Misdreavus (Pain Split; Sitrus), Haunter
     { id = "odile", name = "odile_name", model = "pkx_ojo_a1", stage = "M2_out_bf", prize = 4400, lose = "whiteout",
       after = "odile_after",
-      rematch = { when = { flag = "hm.badge_8" }, daily = true, levels = 4, max = 5, prize = 8800, intro = "odile_rematch", after = "odile_rematch_after" },
+      rematch = { when = { flag = "hm.badge_8" }, daily = true, levels = 4, max = 5, days = { { { species = 200, level = 70 }, { species = 93, level = 71 }, { species = 197, level = 71 }, { species = 229, level = 72 }, { species = 215, level = 73 }, { species = 94, level = 75 } }, { { species = 197, level = 70 }, { species = 229, level = 71 }, { species = 215, level = 71 }, { species = 169, level = 72 }, { species = 110, level = 73 }, { species = 94, level = 75 } }, { { species = 215, level = 70 }, { species = 169, level = 71 }, { species = 110, level = 71 }, { species = 200, level = 72 }, { species = 93, level = 73 }, { species = 94, level = 75 } } }, prize = 8800, intro = "odile_rematch", after = "odile_rematch_after" },
       mons = { { species = 200, level = 42, moves = { 60, 109, 220, 310 }, item = 141 }, { species = 93, level = 43, moves = { 325, 95, 138, 109 }, item = 179 }, { species = 200, level = 43, moves = { 247, 85, 220, 109 }, item = 142 }, { species = 94, level = 45, moves = { 247, 85, 95, 138 }, item = 213 } } }, -- Misdreavus (Lum), Haunter (BrightPowder), Misdreavus (Shadow Ball, Thunderbolt; Sitrus), Gengar (Shadow Ball, Thunderbolt, Hypnosis, Dream Eater; Spell Tag)
   },
 }

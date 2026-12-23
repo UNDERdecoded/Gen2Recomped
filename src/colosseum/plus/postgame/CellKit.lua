@@ -104,6 +104,7 @@ function M.dress(room)
   if type(ck) ~= "table" or type(g) ~= "table" or room._cellKitDone then return 0 end
   room._cellKitDone = true
   local theme = M.THEMES[ck.theme or "under"] or M.THEMES.under
+  if type(ck.pieces) == "table" and #ck.pieces > 0 then theme = ck.pieces end -- polishC: a cell's own clusters (the quarry / shack themes' 60 u crates read as blank boxes)
   local R = rng(ck.seed or 7)
   room.props = room.props or {}
   local boxes = M.blocked(room)
@@ -243,7 +244,7 @@ function M.apply(c)
   pcall(function() require("src.colosseum.plus.postgame.E3Shape").apply(c) end) -- postgame2: E3's organic wings first (pgShape)
   for _, r in pairs(c and c.rooms or {}) do if type(r) == "table" and r.cellKit then n = n + M.dress(r) end end
   pcall(M.applyMarks, c)
-  for _, m in ipairs({ "PgEdge3", "E4Link", "E12Link", "E15Link" }) do local ok, e = pcall(function() return require("src.colosseum.plus.umbral." .. m).apply(c) end); if not ok and c and c.errors then c.errors[#c.errors + 1] = "postgame3 " .. m .. ": " .. tostring(e) end end -- postgame3: the dug rooms' ground (umbral/PgEdge3), E4's caldera joined (umbral/E4Link)
+  for _, m in ipairs({ "PgEdge3", "E4Link", "E12Link", "E15Link", "E16Link", "E14Side", "R13Road" }) do local ok, e = pcall(function() return require("src.colosseum.plus.umbral." .. m).apply(c) end); if not ok and c and c.errors then c.errors[#c.errors + 1] = "postgame3 " .. m .. ": " .. tostring(e) end end -- postgame3: the dug rooms' ground (umbral/PgEdge3), E4's caldera joined (umbral/E4Link) -- postgame7: E14's side quests' SCORCH WASH shaped (umbral/E14Side)
   return n
 end
 

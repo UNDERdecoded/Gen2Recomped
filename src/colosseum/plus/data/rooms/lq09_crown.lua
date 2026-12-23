@@ -110,6 +110,14 @@ return {
     { id = "lq09_stair_shut", x = -196, y = 0, z = 150, w = 12, d = 12, script = "lq09.stair_shut", when = { flag = "lq09.takeover", is = false } },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = 82, y = -0.7, z = 178, f = 60, scale = 0.93, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -79, y = 0.8, z = 157, f = 150, scale = 0.97, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = 79, y = -0.6, z = 125, f = 120, scale = 1.01, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = -101, y = 0, z = 137, f = 195, scale = 0.97, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = 101, y = 0, z = 137, f = 255, scale = 0.84, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = -124, y = 0, z = 172, f = 225, scale = 0.98, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 198, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 198, f = 0, solid = false }, -- polishD way-out marker
     -- the ANCHOR hooked into the north lip, the rig's console beside it
     { id = "lq09_anchor", piece = "original2.anchor", x = 0, y = 0, z = -244, f = 0, scale = 3.2, solid = false },
     { id = "console", piece = "cipher_lab.machine_pipes", x = -76, y = 0, z = -224, f = 0, scale = 0.8 },

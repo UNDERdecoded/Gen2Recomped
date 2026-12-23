@@ -78,6 +78,12 @@ return {
     { id = "lq14_cabin_radio", x = -60, y = 0, z = -26, w = 14, d = 10, script = "lq14.cabin" },
   },
   props = {
+    { id = "pe2_d1_1", piece = "interiors.locker", x = 36, y = 0, z = 20, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "interiors.locker", x = 46, y = 0, z = 20, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "under.metal_box", x = 24, y = 0, z = 26, f = 10, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "interiors.locker", x = -36, y = 0, z = 20, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "interiors.locker", x = -26, y = 0, z = 20, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "under.metal_box", x = -48, y = 0, z = 26, f = 10, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
     { id = "seat_l", piece = "interiors.office_chair", x = -20, y = 6, z = -50, f = 180, solid = false },
     { id = "seat_r", piece = "interiors.office_chair", x = 20, y = 6, z = -50, f = 180, solid = false },
     -- deoxys2: the cabin's kit - suit lockers, strapped crates, cylinders, a first-aid box, the hatch lamp, overhead tubes

@@ -72,7 +72,7 @@ return {
     { id = "e11_well", kind = "water", x = 0, y = 0, z = -120, r = 44 },
   },
   npcs = {
-    { id = "e11_vorn", char = 20, x = 0, y = 0, z = -40, f = 0, talk = "e11.vorn", name = "e11.vorn_name", when = RIG },
+    { id = "e11_vorn", char = 20, x = 0, y = -4, z = -40, f = 0, talk = "e11.vorn", name = "e11.vorn_name", when = RIG }, -- polishD
     { id = "e11_sefa", char = 14, x = -40, y = 0, z = 20, f = 180, talk = "e11.sefa", name = "e11.sefa_name", when = { flag = "e11.beat_vorn" } },
     { id = "e11_keeper1", char = 49, x = 40, y = 0, z = 20, f = 180, talk = "e11.keeper", name = "e11.keeper_name", when = { flag = "e11.beat_vorn" } },
   },
@@ -82,6 +82,14 @@ return {
     { id = "e11_deep_aid", x = -50, y = 30, z = 222, w = 12, d = 10, script = "e11.aid", uxHint = "heal" },
   },
   props = {
+    { id = "pD2_d1", piece = "relic_forest.rock_moss_a", x = 49, y = 30, z = 213, f = 270, scale = 1.01, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "relic_forest.rock_moss_b", x = -60, y = 30, z = 180, f = 315, scale = 1.00, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "mt_battle.fern_a", x = 70, y = 30, z = 193, f = 240, scale = 0.93, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "mt_battle.fern_b", x = -55, y = 30, z = 157, f = 255, scale = 0.80, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "relic_forest.root_snake", x = 55, y = 30, z = 157, f = 105, scale = 0.61, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "mt_battle.sprout", x = -17, y = 30, z = 142, f = 300, scale = 0.76, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 30, z = 254, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 30, z = 254, f = 0, solid = false }, -- polishD way-out marker
     -- VORN's DRAIN RIG over the well: a generator, pipe banks, cylinders, a duct into the pool, his crates
     { id = "dp_gen", piece = "cipher_lab.generator", x = 80, y = 0, z = -60, f = 270, scale = 0.6, when = RIG },
     { id = "dp_pipes1", piece = "cipher_lab.machine_pipes", x = -80, y = 0, z = -60, f = 90, scale = 0.6, when = RIG },
@@ -121,7 +129,7 @@ return {
     { id = "dp_snake", piece = "relic_forest.root_snake", x = -120, y = 0, z = -220, f = 30, scale = 1.1, solid = false },
     { id = "dp_rub1", piece = "desert.rock_shards", x = 180, y = 0, z = -230, f = 0, scale = 0.7, solid = false },
     { id = "dp_rub2", piece = "desert.rock_shards", x = -190, y = 0, z = -240, f = 0, scale = 0.7, solid = false },
-    { id = "dp_aid", piece = "original2.produce_crates", x = -58, y = 30, z = 236, f = 0, scale = 0.45 },
+    { id = "dp_aid", piece = "interiors.crate_stack_small", x = -58, y = 30, z = 236, f = 0, scale = 0.59 }, -- polishD
     -- legends18 cave dressing (lua18/dress18.lua): ferns, mossy rocks, shards, roots, logs over the floors and landings
     { id = "d18_1", piece = "mt_battle.fern_b", x = -140, y = 0, z = -104, f = 5, scale = 1.03, solid = false }, -- legends18 cave dressing
     { id = "d18_2", piece = "mt_battle.leaf_plant", x = -113, y = 0, z = -138, f = 6, scale = 0.78, solid = false }, -- legends18 cave dressing
@@ -155,18 +163,18 @@ return {
     { id = "d18_30", piece = "mt_battle.fern_a", x = -50, y = 0, z = -61, f = 22, scale = 0.74, solid = false }, -- legends18 cave dressing
     { id = "d18_31", piece = "relic_forest.tall_plants", x = -35, y = 0, z = 0, f = 33, scale = 1.10, solid = false }, -- legends18 cave dressing
     { id = "d18_32", piece = "mt_battle.fern_b", x = -35, y = 30, z = 167, f = 210, scale = 1.01, solid = false }, -- legends18 cave dressing
-    { id = "d18_33", piece = "mt_battle.sprout", x = -16, y = 0, z = -86, f = 97, scale = 0.81, solid = false }, -- legends18 cave dressing
+    { id = "d18_33", piece = "mt_battle.sprout", x = -23, y = 0, z = -71, f = 97, scale = 0.81, solid = false }, -- legends18 cave dressing -- polishD
     { id = "d18_34", piece = "relic_forest.tall_plants", x = 14, y = 0, z = -264, f = 31, scale = 0.79, solid = false }, -- legends18 cave dressing
     { id = "d18_35", piece = "mt_battle.leaf_plant", x = 5, y = 0, z = -167, f = 249, scale = 0.75, solid = false }, -- legends18 cave dressing
-    { id = "d18_36", piece = "mt_battle.fern_a", x = 3, y = 0, z = -84, f = 273, scale = 0.88, solid = false }, -- legends18 cave dressing
+    { id = "d18_36", piece = "mt_battle.fern_a", x = 4, y = 0, z = -66, f = 273, scale = 0.88, solid = false }, -- legends18 cave dressing -- polishD
     { id = "d18_37", piece = "mt_battle.sprout", x = 1, y = 0, z = -10, f = 190, scale = 1.14, solid = false }, -- legends18 cave dressing
     { id = "d18_38", piece = "mt_battle.sprout", x = 0, y = 0, z = 26, f = 185, scale = 1.20, solid = false }, -- legends18 cave dressing
     { id = "d18_39", piece = "mt_battle.leaf_plant", x = 16, y = 0, z = 54, f = 113, scale = 1.13, solid = false }, -- legends18 cave dressing
     { id = "d18_40", piece = "mt_battle.leaf_plant", x = 27, y = 0, z = -260, f = 173, scale = 1.20, solid = false }, -- legends18 cave dressing
     { id = "d18_41", piece = "mt_battle.fern_b", x = 30, y = 0, z = -243, f = 293, scale = 1.07, solid = false }, -- legends18 cave dressing
     { id = "d18_42", piece = "mt_battle.fern_a", x = 42, y = 0, z = -180, f = 311, scale = 0.77, solid = false }, -- legends18 cave dressing
-    { id = "d18_43", piece = "relic_forest.tall_plants", x = 39, y = 0, z = -134, f = 213, scale = 0.80, solid = false }, -- legends18 cave dressing
-    { id = "d18_44", piece = "mt_battle.sprout", x = 28, y = 0, z = -92, f = 291, scale = 1.12, solid = false }, -- legends18 cave dressing
+    { id = "d18_43", piece = "relic_forest.tall_plants", x = 51, y = 0, z = -138, f = 213, scale = 0.80, solid = false }, -- legends18 cave dressing -- polishD
+    { id = "d18_44", piece = "mt_battle.sprout", x = 38, y = 0, z = -82, f = 291, scale = 1.12, solid = false }, -- legends18 cave dressing -- polishD
     { id = "d18_45", piece = "mt_battle.fern_a", x = 28, y = 0, z = -37, f = 314, scale = 1.12, solid = false }, -- legends18 cave dressing
     { id = "d18_46", piece = "mt_battle.leaf_plant", x = 36, y = 0, z = 37, f = 10, scale = 0.71, solid = false }, -- legends18 cave dressing
     { id = "d18_47", piece = "relic_forest.tall_plants", x = 30, y = 30, z = 144, f = 249, scale = 0.78, solid = false }, -- legends18 cave dressing
@@ -205,10 +213,10 @@ return {
     { id = "d18_80", piece = "relic_forest.rock_moss_b", x = -112, y = 0, z = 136, f = 157, scale = 0.60 }, -- legends18 cave dressing
     { id = "d18_81", piece = "relic_forest.rock_moss_a", x = -37, y = 0, z = -254, f = 77, scale = 0.57 }, -- legends18 cave dressing
     { id = "d18_82", piece = "relic_forest.rock_moss_b", x = -30, y = 0, z = -31, f = 345, scale = 0.87 }, -- legends18 cave dressing
-    { id = "d18_83", piece = "original3.cactus_barrel", x = -24, y = 30, z = 161, f = 310, scale = 0.83 }, -- legends18 cave dressing
-    { id = "d18_84", piece = "original3.cactus_barrel", x = 71, y = 0, z = -193, f = 134, scale = 0.76 }, -- legends18 cave dressing
+    { id = "d18_83", piece = "relic_forest.rock_moss_a", x = -24, y = 30, z = 161, f = 310, scale = 0.58 }, -- legends18 cave dressing -- polishD
+    { id = "d18_84", piece = "relic_forest.rock_moss_a", x = 71, y = 0, z = -193, f = 134, scale = 0.53 }, -- legends18 cave dressing -- polishD
     { id = "d18_85", piece = "relic_forest.rock_moss_a", x = 82, y = 0, z = 52, f = 75, scale = 0.55 }, -- legends18 cave dressing
-    { id = "d18_86", piece = "original3.cactus_barrel", x = 99, y = 0, z = 95, f = 236, scale = 0.59 }, -- legends18 cave dressing
+    { id = "d18_86", piece = "relic_forest.rock_moss_a", x = 99, y = 0, z = 95, f = 236, scale = 0.41 }, -- legends18 cave dressing -- polishD
     { id = "d18_87", piece = "desert.stone_b", x = 87, y = 0, z = 164, f = 328, scale = 0.85 }, -- legends18 cave dressing
     { id = "d18_88", piece = "agate.stump", x = 204, y = 0, z = 84, f = 208, scale = 0.51 }, -- legends18 cave dressing
   },

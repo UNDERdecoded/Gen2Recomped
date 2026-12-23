@@ -23,6 +23,7 @@
 -- flag store, not the Colosseum one the rest of Door23 reads).
 -- RECONSTRUCTED as in LiftDoors (the walk speed, the straight walks); the door / ride sounds are
 -- Colosseum's ids there (XD's MusyX effects are not ported: silent).
+-- xd19: on an XD floor LiftDoors.SND is XD's door 0x27 / ride 0x29 / stop 0x2A (Xd19Audio).
 
 local M = { ON = true }
 M.stats = { tables = 0 }

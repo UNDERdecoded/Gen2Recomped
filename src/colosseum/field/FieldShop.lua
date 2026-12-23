@@ -160,6 +160,7 @@ function S:load(withFlags)
   if type(doc.runModes) == "table" then st.runModes = doc.runModes end -- nuz: the run modes record
   self.st = st
   if withFlags and type(doc.flags) == "table" then self.s.flags:load(doc.flags) end
+  if withFlags then pcall(require("src.colosseum.field.Warp82").repair, self.s.flags) end -- r82: a pre-r82 Mt. Battle save stuck at 2500 without 3564 (field/Warp82)
   self.loaded = true
   return true
 end

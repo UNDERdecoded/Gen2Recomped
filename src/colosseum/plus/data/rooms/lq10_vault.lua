@@ -90,6 +90,12 @@ return {
     { id = "lq10_vault_aid", x = -170, y = 0, z = 70, w = 10, d = 10, script = "lq10.first_aid", uxHint = "heal" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_stack", x = -60, y = 0, z = 164, f = 255, scale = 0.52, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = 56, y = 0, z = 160, f = 180, scale = 0.81, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_h", x = -55, y = 0, z = 141, f = 315, scale = 0.85, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.rock_shards", x = 66, y = 0, z = 132, f = 135, scale = 0.88, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_pair_low", x = -122, y = 0, z = 196, f = 120, scale = 1.19, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_stack", x = -82, y = 0, z = 127, f = 105, scale = 0.68, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- the FROST BRAND's engine (east bay)
     { id = "lq10_brand", piece = "cipher_lab.generator", x = 176, y = 0, z = 20, f = 270, scale = 0.8 },
     { id = "lq10_brand_pipes", piece = "cipher_lab.machine_pipes", x = 170, y = 0, z = 60, f = 270, scale = 0.6 },

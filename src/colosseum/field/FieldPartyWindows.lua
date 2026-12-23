@@ -26,7 +26,8 @@ local GameWindows = require("src.colosseum.field.GameWindows")
 local PW = {}
 PW.WINDOW = 0x63
 PW.PROMPT_EL = 6       -- the window's 6th element (no sprite, a text callback): the prompt line
-PW.CANCEL = { x = 470, y = 398, w = 128, h = 38 } -- reconstructed
+PW.CANCEL = { x = 481, y = 390, w = 88, h = 48 } -- uifx1: element 950's rectangle (was a reconstructed 470, 398, 128 x 38)
+PW.EXIT = { el = 950, label = 951, plain = 430, chosen = 431 } -- uifx1
 
 local WHITE, GOLD, SHADOW = { 1, 1, 1, 1 }, { 1, 0.86, 0.35, 1 }, { 0, 0, 0, 0.6 }
 
@@ -78,9 +79,19 @@ function PW.install(B)
       local sel = b.i == u.sel
       if b.cancel then
         if not u.under9 then -- front r9: the port's CANCEL row is not drawn under the action window (the game's 0x63 has none; front/Party4)
+        local ex = PW.EXIT and W.doc.elements[PW.EXIT.el] -- uifx1: window 0x63's own Exit button (element 950: sprite 430, 431 chosen; label 951 = common 7006 "Exit"; Dolphin)
+        local sp = ex and W.doc.sprites[sel and PW.EXIT.chosen or PW.EXIT.plain]
+        if ex and sp and type(sp.t) == "string" then
+          love.graphics.setColor(1, 1, 1, 1)
+          ui:drawRect(sp.t, sp.x, sp.y, sp.w, sp.h, ex.x + (sel and -1 or 0), ex.y + (sel and -1 or 0), sp.w, sp.h)
+          local le = W.doc.elements[PW.EXIT.label]
+          local s = W:label(7006, ui, 1) or "Exit"
+          if le then ui:text(1, s, le.x, le.y + (le.h - ui:lineHeight(1)) / 2, { color = WHITE, align = "center", w = le.w }) end
+        else
         K.window(ui, b.x, b.y, b.w, b.h)
         ui:text(K.F_MENU, self:common(B.TEXT.CANCEL, "CANCEL"), b.x, b.y + (b.h - 18) / 2, { color = sel and GOLD or WHITE, shadow = SHADOW, align = "center", w = b.w })
         if sel then K.hand(ui, b.x + 8, b.y + b.h / 2, 0.45) end
+        end -- uifx1
         end -- front r9
       else
         local m = party[b.i]
@@ -98,9 +109,23 @@ function PW.install(B)
         end -- front
       end
     end
+    do -- uifx1: the empty slots' panels (Dolphin), behind nothing
+      local ch = W:choices(PW.WINDOW)
+      local okP, P4 = pcall(require, "src.colosseum.front.Party4")
+      if okP and P4.drawEmpty then
+        for i = #party + 1, math.min(6, #ch) do
+          local e = ch[i].e
+          if e and math.abs(e.w) > 100 then pcall(P4.drawEmpty, self, W, ui, { i = i, x = e.x, y = e.y, w = math.abs(e.w), h = e.h }) end
+        end
+      end
+    end
     -- the prompt on the window's own line (element 943)
     local pe = W:elements(PW.WINDOW)[PW.PROMPT_EL]
     local text = u.note or K.clean(self:pocketText(u.use and B.TEXT.USE_ON or B.TEXT.CHOOSE, "POKEMON"))
+    if u.under9 and not u.note and party[u.sel] then -- uifx1: Dolphin "Do what with UMBREON?" (pocket_menu 11102) while the action window is up
+      local raw = self:pocketText(11102, "")
+      if type(raw) == "string" and raw ~= "" then text = K.clean((raw:gsub("\1.", party[u.sel].name or "", 1))) end
+    end
     if pe then ui:text(K.F_MENU, text, pe.e.x, pe.e.y, { color = WHITE, shadow = SHADOW }) end
     ui:finish()
   end

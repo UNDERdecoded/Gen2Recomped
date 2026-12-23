@@ -53,6 +53,7 @@ function R.saveShop(shop)
   local okQ, SQ = pcall(require, "src.colosseum.field.SaveQueue42")
   if okQ and type(SQ) == "table" and type(SQ.deferred) == "function" then
     R.stats.deferred = R.stats.deferred + 1
+    do local okR, SR = pcall(require, "src.colosseum.field.SaveRules43"); if okR and type(SR) == "table" and SR.explicit then return SQ.deferred(SR.explicit, shop.save, shop) end end -- r80: a trade saves as the game's trade does (explicit: SaveRules43 held it while the Phenac desk's talk ran - a quit lost the host's side)
     return SQ.deferred(shop.save, shop)
   end
   R.stats.direct = R.stats.direct + 1

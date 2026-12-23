@@ -18,7 +18,7 @@ return {
   entries = { { 0, 0, 170, 180 } },
   ground = {
     kind = "cave", x0 = -210, z0 = -270, x1 = 210, z1 = 200,
-    camCut = { h = 12, pitch = 0.55 },
+    camCut = { h = 12, pitch = 0.55 }, sculpt = { zoomH = 44, zoomD = 150 }, -- polishE3: the zoomed-out camera's cap on the rock south of the walk (was 66 / 140: 62 c SOUTH MEDs at 14 % of the frame)
     wallH = 76,
     south = { h = -2, gaps = { { -18, 18 } }, porch = 26 },
     exitMark = true,
@@ -238,6 +238,9 @@ return {
     { id = "lq14_cradle_at", x = 0, y = 0, z = -180, w = 50, d = 10, script = "lq14.cradle", when = BEAT },
   },
   props = {
+    { id = "pe2_d1_1", piece = "realgam2.lab_pod", x = 0, y = 0, z = -40, f = 0, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "furnish.pc_terminal", x = 16, y = 0, z = -38, f = 270 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "cipher_lab.floor_vent", x = -14, y = 0, z = -32, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     { id = "l3_post1", piece = "cipher_lab.pipe_post_b", x = -40, y = 0, z = -230, f = 0 },
     { id = "l3_post2", piece = "cipher_lab.pipe_post_b", x = 40, y = 0, z = -230, f = 0 },
     { id = "l3_mach", piece = "cipher_lab.machine_pipes", x = -70, y = 0, z = -220, f = 90, scale = 0.7 },

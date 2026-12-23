@@ -46,6 +46,11 @@ return {
   type = "main",
   chapter = "E5",
   legend = "LQ06",
+  -- kyogre12: the KEY (plus/legends/LegendKeys; COLOSSEUM_PLUS.md 8 keys): the BOOM KEY from lq06k opens the raiders' booms
+  -- round the three outer isles (saltwind_isles' ocean locks); a save already out on the isles keeps access (migration)
+  legendKey = { item = "boom_key", row = 0x7E36, quest = "lq06k", keep = { "lq06.gannet", "lq06.skerry", "lq06.seen_net", "lq06.done" },
+    locks = { { room = "plus:saltwind_isles", ocean = "lq06k_boom_g" }, { room = "plus:saltwind_isles", ocean = "lq06k_boom_s" },
+      { room = "plus:saltwind_isles", ocean = "lq06k_boom_y" } } },
   offer = OFFER,
   offerHint = "offer_hint",
   doneHint = "done_hint",

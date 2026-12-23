@@ -100,7 +100,7 @@ M.ROOMS["plus:ice_cave1"] = {
   -- stood off-screen zoomed out); drawn as sculpted rock (polish/PolishSculpt: rock12), their north faces low
   walls = { { -100, 118, -62, 148, 24, rock12 = true }, { 62, 126, 100, 156, 22, rock12 = true } },
   move = { p10_ic1 = { x = -116, z = 132 }, p10_ic2 = { x = 114, z = 130 } },
-  add = { P("s11_ic_gen", "cipher_lab.generator", 116, 166, 270), P("s11_ic_cr", "outskirt.crate_weathered_a", -118, 170, 10),
+  add = { P("s11_ic_gen", "cipher_lab.generator", 116, 166, 270), P("s11_ic_cr", "outskirt.crate_weathered_a", -114, 166, 10, { scale = 0.5 }), -- polishC: the 60 u weathered crates at half size (they read as blank boxes, half inside the rock)
     P("s12_ic_rk", "desert.rock_pair_low", -56, 152, 20, { scale = 0.6 }), P("s12_ic_rk2", "desert.rock_pair_low", 56, 112, 160, { scale = 0.55 }) },
   look = { crystals = { { -120, 150, 10, y = 16 }, { 124, 140, 9, n = 3, y = 16 } }, pools = { { 112, 140, 26, c = WARM, a = 0.2 } } },
 }
@@ -127,7 +127,7 @@ M.ROOMS["plus:ice_cave2"] = {
   add = { P("s11_id_pl1", "desert.rock_pair_tall", -96, 150, 0), P("s11_id_pl2", "desert.rock_pair_tall", 96, 140, 90), P("s11_id_pl3", "desert.rock_pair_tall", -100, -120, 30),
     P("s11_id_pl4", "desert.rock_pair_tall", 90, -60, 0, { scale = 0.8 }), P("s11_id_pl5", "desert.rock_pair_tall", -96, 20, 60, { scale = 0.8 }), P("s11_id_pl6", "desert.rock_pair_tall", -130, -90, 0, { scale = 0.8 }),
     P("s11_id_pl7", "desert.rock_pair_tall", 138, 100, 0, { scale = 0.8 }), P("s11_id_pl8", "desert.rock_pair_tall", 60, 150, 0, { scale = 0.7 }), P("s11_id_pl9", "desert.rock_pair_tall", -60, 140, 0, { scale = 0.7 }),
-    P("s11_id_cr1", "outskirt.crate_weathered_a", -130, 160, 20), P("s11_id_cr2", "lights.barrel_lantern", 128, 150), P("s11_id_dr", "outskirt.drums_green_pair", 132, 172, 90),
+    P("s11_id_cr1", "outskirt.crate_weathered_a", -124, 156, 20, { scale = 0.5 }), P("s11_id_cr2", "lights.barrel_lantern", 128, 150), P("s11_id_dr", "outskirt.drums_green_pair", 132, 172, 90), -- polishC: the 60 u weathered crate at half size
     P("s11_id_rk1", "desert.rock_pair_low", -110, 50, 0, { scale = 0.8 }), P("s11_id_rk2", "desert.rock_pair_low", 112, -70, 180, { scale = 0.8 }) },
   look = { pools = { { 128, 150, 26, c = WARM, a = 0.22 } } },
 }
@@ -279,4 +279,7 @@ function M.apply(rec)
   return true
 end
 
+pcall(function() require("src.colosseum.plus.polish.StructB").register(M) end) -- polishB: polish B's room shapes (polish/StructB)
+pcall(function() require("src.colosseum.plus.polish.StructC").register(M) end) -- polishC: polish C's room shapes (polish/StructC: Ember Cave, the crawler, the Umbral Works)
+pcall(function() require("src.colosseum.plus.polish.StructA").register(M) end) -- polishA round 2: the road side caves' organic outlines (polish/StructA)
 return M

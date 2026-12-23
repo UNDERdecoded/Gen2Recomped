@@ -258,6 +258,7 @@ function M.finish(imp)
     for _ in pairs(cam.pkx) do cam.counts.pkx = cam.counts.pkx + 1 end
     local okK, K, TL = pcall(require("src.xd.Xd17Cam").constants, dol)
     if okK and K then cam.K, cam.timelines = K, TL end
+    do local okE, E = pcall(require("src.xd.Xd34EvoCam").constants, dol); if okE and E then cam.evo34 = E end end -- xd34: the sequence camera's box factor + size-class scales (Xd30Evo)
     cam.xd = true
     imp:_write(C36.PATH, "return " .. Base.serialize(cam) .. "\n")
     imp.xd17pkx = nil

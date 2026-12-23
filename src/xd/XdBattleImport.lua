@@ -57,7 +57,7 @@
 local B = {}
 
 B.PATH = "data/generated/xd_battle4.lua"
-B.SLOT = { battles = 0x804E8984, fields = 0x804E897C, species = 0x804EA638, moves = 0x804E87F4, types = 0x804E87CC }
+B.SLOT = { battles = 0x804E8984, fields = 0x804E897C, species = 0x804EA638, moves = 0x804E87F4, types = 0x804E87CC, balls = 0x804E88CC } -- xd38m: + balls
 B.ROW = { battles = 0x3C, fields = 0x18, species = 0x124, moves = 0x38, types = 0x30, trainer = 0x38, mon = 0x20, shadow = 0x18 }
 B.DECK_IDS = { [1] = "Story", [2] = "Colosseum", [3] = "Hundred", [4] = "Virtual", [5] = "Imasugu", [6] = "Bingo", [7] = "Sample" }
 B.SPECIES_MODELS = 0x8040D0A8 -- row 0 empty, row k = species k
@@ -160,7 +160,7 @@ function B.collect(imp, fs, archive)
           local count = u32(s, B.PKX_MOTION_COUNT) or 0
           local mot = B.motions(s, B.PKX_MOTIONS, math.min(count, 32))
           imp.pkx4 = imp.pkx4 or {}
-          imp.pkx4[archive] = { mot = mot, id = fs.archiveId, size = 0 }
+          imp.pkx4[archive] = { mot = mot, id = fs.archiveId, size = (require("src.xd.XdFormats").pkxHead(s) or {}).size or 0 } -- xd34: the size class (header +0x14; 0x801D843C keeps it at the handler's +0x50), was 0
         end
         break
       end
@@ -250,7 +250,7 @@ function B.tables(commonRel)
       local o = off + i * B.ROW.moves
       out.moves[i] = { pri = byte(s, o + 1), pp = byte(s, o + 2), type = byte(s, o + 3), target = byte(s, o + 4),
         acc = byte(s, o + 5), chance = byte(s, o + 6), contact = byte(s, o + 7), power = byte(s, o + 0x1A),
-        effect = u16(s, o + 0x1C), name = u32(s, o + 0x20) }
+        effect = u16(s, o + 0x1C), name = u32(s, o + 0x20), desc = u32(s, o + 0x2C) } -- xd38m: + the description id (+0x2C, 0x8013D4DC field 0x22 -> 0x8013DD78)
       if out.moves[i].pri and out.moves[i].pri >= 128 then out.moves[i].pri = out.moves[i].pri - 256 end
     end
   end
@@ -260,8 +260,13 @@ function B.tables(commonRel)
       local o = off + t * B.ROW.types
       local eff = {}
       for d = 0, 17 do eff[d] = B.EFFECT[u16(s, o + 0x0C + d * 2) or 0] or 1 end
-      out.types[t] = { cat = byte(s, o + 1), name = u32(s, o + 4), eff = eff }
+      out.types[t] = { cat = byte(s, o + 1), name = u32(s, o + 4), eff = eff, tag = u16(s, o + 2), nameId = u32(s, o + 8) } -- xd38m: + the tag picture part (+0x02, 0x80117A90) and the name id (+0x08, 0x80117AF4)
     end
+  end
+  off, n = slotTable(m, tabs, B.SLOT.balls, 2, s) -- xd38m: the ball item -> picture part table (0x80292298: [r13 - 0x7554], u16 per item)
+  if off then
+    out.balls = {}
+    for i = 0, math.min(n, 64) - 1 do out.balls[i] = u16(s, off + i * 2) end
   end
   return out
 end
@@ -344,7 +349,7 @@ function B.build(imp, commonRel, dol)
   doc.deckIds = B.DECK_IDS
   local nsp = 0
   for k in pairs(doc.species) do if k + 1 > nsp then nsp = k + 1 end end
-  doc.pkx = { species = B.speciesModels(dol, imp.archiveNames4, nsp > 0 and nsp or 415), models = imp.pkx4 or {} }
+  doc.pkx = { species = B.speciesModels(dol, imp.archiveNames4, math.max(nsp > 0 and nsp or 415, 0x1A2)), models = imp.pkx4 or {} } -- xd28s: + the form rows 0x19D .. 0x1A1 (0x1A1 = an unpurified Shadow LUGIA, Xd28Dark)
   doc.trainerModels = B.trainerModels(dol, imp.archiveNames4)
   doc.starter = B.starter(dol)
   -- a battle field's stage: the row's word that is the id of a "_bf" archive (RECONSTRUCTED: which word)

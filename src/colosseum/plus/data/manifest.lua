@@ -30,6 +30,7 @@ return {
     "hm/hms.lua",
     "text/en/hm.lua",
     "text/en/str34.lua", -- strength34: the STRENGTH sites' lines (COLOSSEUM_PLUS.md 34)
+    "text/en/roadhm1.lua", "encounters/roadhm1.lua", "trainers/roadhm1.lua", -- roadhm1: the roads' HM sites + hidden areas (road/RoadHm1, COLOSSEUM_PLUS.md 41)
     "quests/hm.lua",
     "encounters/hm.lua",
     "rooms/hm_lab.lua",
@@ -118,6 +119,8 @@ return {
     "trainers/roads2.lua", -- road2
     "quests/roads2.lua", -- road2
     "text/en/roads2.lua", -- road2
+    "text/en/fixplus1_roads.lua", -- fix-plus 1: R8 before Realgam opens (PlusStoryText)
+    "text/en/fixplus1_roads2.lua", -- fix-plus 1
     "rooms/driftwood_town.lua", -- road2
     "rooms/r1_hollow.lua", -- road2
     "rooms/r2_grotto.lua", -- road2
@@ -140,6 +143,12 @@ return {
     "models/library_mp2.lua", -- modelsplus2: the rebuilt signpost / cinder vent / basalt columns (make_library_models_mp2.py; library3 points at them)
     "models/library_mp3.lua", -- modelsplus3: the rebuilt lamp post / conifer / palms / scrap heap (make_library_models_mp3.py; library / library2 / library3 point at them)
     "models/library_mp4.lua", -- modelsplus4: more of the white-town kit for Hollowmere (stairs, railing, awning, stall, planters, lamps; make_library_models_mp4.py)
+    "models/library_pola.lua", -- polishA: the road cave mouths (make_library_models_pola.py)
+    "models/library_rh2.lua", -- roadhm2: the per-biome hidden cave mouths - snow / moss / salt (make_library_models_rh2.py)
+    "models/library_polB.lua", -- polishB: the rail handcar (make_library_models_polB.py)
+    "models/library_pole.lua", -- polishE: the station / lab / dome gates' blast shutter (make_library_models_pole.py)
+    "models/library_k11.lua", "models/library_k16.lua", --[[ kyogre16: the sea expansion's coast pieces (make_library_models_k16.py) ]] -- kyogre11: ship ladders, keel breach, mast foot for LQ07 / LQ08 (make_library_models_k11.py)
+    "models/library_or1.lua", -- offroad1: the roads' off-road land (pylon, dead tree, scrub / rock patches, snow rock / pine, ruin arch, fence posts; make_library_models_or1.py)
     -- ROAD round 4: R3 The Dust Road (Outskirt Stand <-> Pyrite), its cave, scripts, lines, trainers
     "rooms/road_r3.lua", "rooms/r3_hollow.lua", "quests/roads4.lua", "text/en/roads4.lua", "trainers/roads4.lua", -- road4
     "encounters/roads7.lua", -- road7: the waterfalls' pools, streams, the lake, R6's meadow (road/RoadFalls)
@@ -153,6 +162,7 @@ return {
     "quests/hm_dive.lua", "trainers/hm_dive.lua", "text/en/hm_dive.lua", -- plus11
     "gyms/gym8.lua", "rooms/gym8_arena.lua", "trainers/gym8.lua", "quests/gym8.lua", "text/en/gym8.lua", -- plus11
     "rooms/cinderstep.lua", "quests/cinderstep.lua", "text/en/cinderstep.lua", -- plus12: CINDERSTEP, the volcano town (gym 5's new home)
+    "text/en/mapmarks.lua", -- mapmarks1: the + towns' / camps' world-map description lines (town/MapMarks)
     "rooms/cinder_cave1.lua", "rooms/cinder_cave2.lua", "rooms/cinder_cave3.lua", "rooms/cinder_core.lua", -- plus13: EMBER CAVE (4 rooms) + the INNER VOLCANO
     "encounters/cinder_cave.lua", "trainers/cinder_cave.lua", "text/en/cinder_cave.lua", -- plus13
     -- LEGENDS round 1: LQ01 "Frostvein Hollow" (ARTICUNO, I5) - the Mt. Battle side trail, the Hollow's three ice caverns,
@@ -166,6 +176,7 @@ return {
     "text/en/legend_keys.lua", "text/en/lq01k.lua", "quests/lq01k.lua", "trainers/lq01k.lua", "overlays/D2_out_lq01k.lua", -- legends r5: the legendary areas' KEYS (plus/legends/LegendKeys)
     "text/en/lq02k.lua", "quests/lq02k.lua", "trainers/lq02k.lua", "text/en/lq03k.lua", "quests/lq03k.lua", "trainers/lq03k.lua", -- legends r5
     "quests/desert.lua", "text/en/desert.lua", "text/en/desert_items.lua", "encounters/desert.lua", "trainers/desert.lua", "rooms/desert_dugout.lua", "rooms/desert_ruin.lua", -- desert: the DEEP DESERT zones + the DUST GOGGLES quest (plus/desert, COLOSSEUM_PLUS.md 15.22)
+    "encounters/weather2.lua", -- weather2: the HEAT / RAIN / HAIL zones' own wild tables (plus/weather/WeatherZones2)
     "quests/dh1.lua", "text/en/dh1.lua", "text/en/dh1_items.lua", "trainers/dh1.lua", "overlays/M4_out_dischunt1.lua", "rooms/annex_dock.lua", "rooms/annex_slides.lua", "rooms/annex_lab.lua", -- dischunt1: THE GLASS ANNEX + "The Annex Line" (plus/dischunt, COLOSSEUM_PLUS.md 9 #33)
     "quests/ice.lua", "quests/ice_key.lua", "text/en/ice.lua", "text/en/ice_key.lua", "text/en/ice_items.lua", "encounters/ice.lua", "trainers/ice.lua", "trainers/ice_key.lua", "overlays/M3_out_ice.lua", "rooms/ice_road.lua", "rooms/ice_cave1.lua", "rooms/ice_cave2.lua", -- ice: THE NORTHREACH north of Agate (plus/ice, COLOSSEUM_PLUS.md 15.23)
     "text/en/i2.lua", "quests/i2.lua", "trainers/i2.lua", "overlays/M1_out_i2.lua", "rooms/i2_intake.lua", "rooms/i2_tunnels.lua", "rooms/i2_cistern.lua", "rooms/i2_oldpump.lua", "rooms/i2_transfer.lua", -- legends r6: chapter I2 THE OLD WATERWORKS (COLOSSEUM_PLUS.md 3 / 9 #4)
@@ -186,6 +197,18 @@ return {
     "text/en/e10.lua", "quests/e10.lua", "trainers/e10.lua", "rooms/e10_valley.lua", -- legends16: chapter E10 ECHOES OF ORRE begun - CELEBI's departure from the GROVE'S HEART, ERA 1 THE GREEN AGE valley (the caretakers, the drowned grove, the three rises) (COLOSSEUM_PLUS.md 3.6)
     "models/library_l17.lua", "rooms/e10_ranch.lua", "rooms/e10_ridge.lua", "text/en/sq58.lua", "quests/sq58.lua", "text/en/sq59.lua", "quests/sq59.lua", "text/en/sq60.lua", "quests/sq60.lua", -- legends17: E10 finished - the stone + the first purification (SQ58), SQ60's seeds, ERA 2 THE FOUNDING (the oasis / Phenac's first pump / the ranch / Pyrite's first shaft; SQ59), ERA 3 the ridge (COLOSSEUM_PLUS.md 3.6)
     "text/en/e11.lua", "quests/e11.lua", "trainers/e11.lua", "rooms/e11_stair.lua", "rooms/e11_archive.lua", "rooms/e11_deep.lua", -- legends18: chapter E11 THE DEEPEST LIGHT (the lower Relic Depths: the ROOT STAIR, the LIGHT ARCHIVE, the DEEPEST LIGHT; Shadows sh146-148; COLOSSEUM_PLUS.md 3.5)
+    "models/library_l19.lua", "text/en/sq68.lua", "quests/sq68.lua", "trainers/sq68.lua", "rooms/es_steppe.lua", "text/en/sq69.lua", "quests/sq69.lua", "trainers/sq69.lua", "rooms/bv_basin.lua", "text/en/sq70.lua", "quests/sq70.lua", "trainers/sq70.lua", "rooms/ds_rift.lua", -- legends19: the planned DEX r2 areas - EMBER STEPPE (SQ68), BLOOMVALE BASIN (SQ69), DRAGONSPINE RIFT (SQ70) (COLOSSEUM_PLUS.md 9 #29 #30 #32)
+    "text/en/e16w.lua", -- legends20: E16 ORRE SURVEY's wild-region sites (legends/E16Wilds, from umbral/E16Link)
+    "models/library_l21.lua", "text/en/mqh.lua", "trainers/mqh.lua", "quests/mqh.lua", "rooms/bw_yard.lua", "rooms/bw_hall.lua", "rooms/bw_records.lua", "rooms/bw_nursery.lua", "rooms/bw_lamp.lua", -- legends21: MQH SHADOW FROM THE SHELL - THE BROOD WORKS (COLOSSEUM_PLUS.md 9 #28, 10.6a)
+    "text/en/sq17.lua", "quests/sq17.lua", "rooms/i3_sump.lua", "rooms/i3_shaft.lua", -- legends22: SQ17 MINER'S LAMENT - the RUSTGATE MINE's rooms 6-7 (COLOSSEUM_PLUS.md 9 #5)
+    "text/en/sq15.lua", "trainers/sq15.lua", "quests/sq15.lua", "rooms/sq15_wing.lua", "overlays/M1_stadium_1F_sq15.lua", -- legends23: SQ15 EXHIBITION NIGHT - PHENAC STADIUM's side wing (COLOSSEUM_PLUS.md 4 / 9 #4)
+    "text/en/sq18.lua", "text/en/sq18_items.lua", "quests/sq18.lua", "rooms/sq18_line.lua", -- legends25: SQ18 CART TIME TRIAL - the RUSTGATE MINE's OLD ORE LINE (COLOSSEUM_PLUS.md 4)
+    "text/en/sq22.lua", "trainers/sq22.lua", "quests/sq22.lua", "rooms/sq22_alleys.lua", -- legends26: SQ22 ALLEY RUMBLE - PYRITE's BACK ALLEYS (COLOSSEUM_PLUS.md 3.4 I3 / 4)
+    "text/en/sq13.lua", "quests/sq13.lua", -- legends28: SQ13 ILKA's BROTHER - the first IN-FIELD TRADE (plus/trade/FieldTrade; COLOSSEUM_PLUS.md 4 / 19.42j)
+    "text/en/bt.lua", "trainers/bt.lua", "quests/bt.lua", "rooms/bt_lobby.lua", "rooms/bt_arena.lua", "text/en/elite.lua", "trainers/elite.lua", "quests/elite.lua", "overlays/D4_out_elite.lua", -- legends29: THE ORRE BATTLE HALL (Cinderstep) + THE REALGAM ELITE (COLOSSEUM_PLUS.md 19.42k)
+    "text/en/research.lua", "quests/research.lua", "encounters/research.lua", -- legends30: FIELD RESEARCH (Cinderstep camp; COLOSSEUM_PLUS.md 19.42l)
+    "models/library_l31.lua", -- legends31: the research camp's refractor + wall tent (make_library_models_l31.py)
+    "text/en/raid.lua", "quests/raid.lua", -- legends31: SHADOW RAIDS - the RAID BEACON (Cinderstep; plus/raid; COLOSSEUM_PLUS.md 19.42m)
     "text/en/i4.lua", "quests/i4.lua", "trainers/i4.lua", "encounters/i4.lua", "overlays/M3_shrine_1F_i4.lua", "overlays/M3_out_i4.lua", "rooms/i4_stair.lua", "rooms/i4_roots.lua", "rooms/i4_echo.lua", "rooms/relic_circle.lua", "text/en/sq24.lua", "quests/sq24.lua", "text/en/sq26.lua", "quests/sq26.lua", "text/en/sq27.lua", "quests/sq27.lua", "text/en/sq28.lua", "quests/sq28.lua", "text/en/sq57.lua", "quests/sq57.lua", -- light2: chapter I4 THE FIRST GLOW (Relic Hollow + the Relic Circle; COLOSSEUM_PLUS.md 3 / 7 / 9 #7) and SQ24 / SQ26 / SQ27 / SQ28 / SQ57
     "text/en/sq25.lua", "text/en/sq25_daycare.lua", "quests/sq25.lua", "text/en/sq29.lua", "text/en/sq29_items.lua", "quests/sq29.lua", "text/en/lboard.lua", "quests/lboard.lua", -- light3: I4's SQ25 / SQ29 and the elders' board's LIGHT REQUESTS (COLOSSEUM_PLUS.md 4 / 6 / 7)
     "text/en/e9.lua", "quests/e9.lua", "trainers/e9.lua", "overlays/M3_shrine_1F_e9.lua", "rooms/e9_well.lua", "rooms/e9_beams.lua", "rooms/e9_shift.lua", -- light4: chapter E9 RELIC DEPTHS, the upper Depths (COLOSSEUM_PLUS.md 3.5 / 7.12)
@@ -197,6 +220,7 @@ return {
     "text/en/p1.lua", "quests/p1.lua", "trainers/p1.lua", "rooms/p1_hall.lua", "rooms/p1_snag.lua", "rooms/p1_lounge.lua", "rooms/p1_yard.lua", "rooms/p1_canyon.lua", "text/en/sq01.lua", "quests/sq01.lua", "text/en/sq02.lua", "quests/sq02.lua", -- plus17: the PROLOGUE P1 LAST JOB (the Snagem hideout before the opening; COLOSSEUM_PLUS.md 3.4 / 9 #1) + SQ01 / SQ02 -- plus18: P1 on the opening's intact rooms (p1_hall / p1_snag new, p1_bunks gone)
     "text/en/e1.lua", "quests/e1.lua", "text/en/e2.lua", "quests/e2.lua", "trainers/e2.lua", "overlays/S1_out_e2.lua", "overlays/M2_out_e2.lua", "overlays/M2_out_e2c5.lua", "overlays/D1_out_e2.lua", "rooms/e2_cellar.lua", "rooms/e2_coldstore.lua", "rooms/e2_rootcellar.lua", "rooms/e2_quarry.lua", "rooms/e2_pumproom.lua", "rooms/e2_depot.lua", "rooms/e2_shack.lua", "rooms/e2_pit.lua", -- postgame1: chapters E1 AFTER THE TOWER + E2 RECOVERY SQUAD (COLOSSEUM_PLUS.md 3.5, plus/postgame)
     "text/en/e3.lua", "quests/e3.lua", "trainers/e3.lua", "overlays/S2_out_2_e3.lua", "rooms/e3_hall.lua", "rooms/e3_office.lua", "rooms/e3_vault.lua", "rooms/e3_dig.lua", "rooms/e3_chute.lua", "text/en/sq48.lua", "quests/sq48.lua", "text/en/sq49.lua", "quests/sq49.lua", "trainers/sq49.lua", -- postgame2: chapter E3 SNAGEM REGROUPS (COLOSSEUM_PLUS.md 3.5, plus/postgame) + SQ48 / SQ49
+    "text/en/e16.lua", "text/en/sq54.lua", "text/en/e16_items.lua", "quests/e16.lua", "quests/sq54.lua", "overlays/M1_out_e16.lua", "overlays/M2_out_e16.lua", "overlays/M3_out_e16.lua", "overlays/S1_out_e16.lua", "overlays/M4_out_e16.lua", "overlays/D2_out_e16.lua", "overlays/D1_out_e16.lua", "overlays/D4_out_e16.lua", -- postgame6: chapter E16 ORRE SURVEY + SQ54 (LINDE, the SURVEY BOARD, a benchmark + panorama in each town; umbral/E16Survey)
     "text/en/e15.lua", "quests/e15.lua", -- postgame5: chapter E15 FORESHADOW (the Isles lighthouse: NESSA, the telescope, joined by umbral/E15Link)
     "text/en/e12.lua", "quests/e12.lua", "trainers/e12.lua", "text/en/lq16.lua", "quests/lq16.lua", "trainers/lq16.lua", "overlays/D4_out_e12.lua", "overlays/D2_out_e12.lua", "rooms/e12_trail.lua", "rooms/e12_ridge.lua", "rooms/e12_crown.lua", -- postgame4: chapter E12 SUMMIT AND CUPS + LQ16 ASHES ON THE SUMMIT (COLOSSEUM_PLUS.md 3.5 / 8 / 9 #23, plus/umbral/E12Link)
     "text/en/e4.lua", "quests/e4.lua", "trainers/e4.lua", "overlays/M1_out_e4.lua", "overlays/M2_out_e4.lua", "overlays/M3_out_e4.lua", "rooms/e4_rim.lua", "rooms/e4_flats.lua", "rooms/e4_head.lua", -- postgame3: chapter E4 THE DRY SEASON - the town wells, the SUNSCAR CALDERA's surface (COLOSSEUM_PLUS.md 3.5 / 9 #13, plus/umbral/E4Link)
@@ -212,11 +236,25 @@ return {
     "text/en/lq06.lua", "trainers/lq06.lua", "quests/lq06.lua", -- kyogre7: LQ06 "Nets over the Isles" (Latias)
     "text/en/lq07.lua", "trainers/lq07.lua", "quests/lq07.lua", "rooms/wreck_deck.lua", "rooms/wreck_hold.lua", "rooms/wreck_cabin.lua", -- kyogre8: LQ07 "The Wreck Reef" (Latios)
     "text/en/lq08.lua", "trainers/lq08.lua", "quests/lq08.lua", "encounters/whirl.lua", "rooms/whirl_shoals.lua", "rooms/whirl_grotto.lua", "rooms/whirl_cave.lua", "rooms/morrow_hold.lua", -- kyogre9: LQ08 "Silver in the Storm" (LUGIA)
+    "text/en/lq06k_items.lua", "text/en/lq06k.lua", "trainers/lq06k.lua", "quests/lq06k.lua", "text/en/lq07k.lua", "trainers/lq07k.lua", "quests/lq07k.lua", "text/en/lq08k.lua", "trainers/lq08k.lua", "quests/lq08k.lua", "text/en/lq10k.lua", "trainers/lq10k.lua", "quests/lq10k.lua", "text/en/lq16k.lua", "trainers/lq16k.lua", "quests/lq16k.lua", --[[ kyogre14: LQ10 "The Keystone", LQ16 "The Crown Stair" ]] "encounters/isles15.lua", "text/en/sea15.lua", "trainers/sea15.lua", "quests/sea15.lua", --[[ kyogre15: the sea expansion "Charted Waters" ]] -- kyogre12: the sea line's KEY QUESTS - LQ06 "The Boom Key", LQ07 "The Boarding Line", LQ08 "The Storm Glass" (COLOSSEUM_PLUS.md 8 keys)
     "text/en/tw.lua", "trainers/tw.lua", "quests/tw.lua", "quests/tw_shells.lua", "rooms/tidewrack_atoll.lua", "rooms/tidewrack_cave.lua", -- kyogre10: TIDEWRACK ATOLL
     "text/en/lq09k.lua", "quests/lq09k.lua", "trainers/lq09k.lua", "overlays/D1_out_lq09.lua", "text/en/lq09.lua", "text/en/lq09_items.lua", "quests/lq09.lua", "trainers/lq09.lua", "rooms/lq09_mesa.lua", "rooms/lq09_root.lua", "rooms/lq09_well.lua", "rooms/lq09_gale.lua", "rooms/lq09_veil.lua", "rooms/lq09_dock.lua", "rooms/lq09_crown.lua", -- rayquaza1: LQ09 TETHERED SKY - the SKY CHART key quest (the HIGHMESA TRAIL by the WIND ARENA), HIGHMESA, the SPIRE: root hall, updraft well, gale bridges, veiled stair, sky dock, the crown (COLOSSEUM_PLUS.md 31, plus/spire)
     "text/en/e6.lua", "quests/e6.lua", "trainers/e6.lua", "overlays/D1_out_e6.lua", "rooms/e6_camp.lua", "rooms/e6_cave.lua", -- rayquaza2: chapter E6 HIGHMESA "The Elders' Trials" (the NOMADS' WAY, the WINDWARD CAMP, the SINGING CAVE; COLOSSEUM_PLUS.md 31.6, plus/spire/HighmesaRules)
     "text/en/e7.lua", "quests/e7.lua", "text/en/lq11.lua", "quests/lq11.lua", "trainers/lq11.lua", "rooms/lq11_caves.lua", "rooms/lq11_floor.lua", "rooms/lq11_vault.lua", -- rayquaza3: chapter E7 THE GOLEM VAULTS + LQ11 THE ICE VAULT (REGICE; the COLD CAVES, the RIME FLOOR, the vault; COLOSSEUM_PLUS.md 31.10, plus/spire/VaultRules)
     "text/en/lq10.lua", "quests/lq10.lua", "trainers/lq10.lua", "rooms/lq10_hall.lua", "rooms/lq10_quarry.lua", "rooms/lq10_vault.lua", -- rayquaza4: LQ10 THE ROCK VAULT (REGIROCK; the STONE STAIR, the BOULDER GALLERY, the vault; COLOSSEUM_PLUS.md 31.12)
     "text/en/e13.lua", "text/en/e13_items.lua", "text/en/lq17.lua", "quests/e13.lua", "quests/lq17.lua", "trainers/e13.lua", "trainers/lq17.lua", "rooms/e13_flats.lua", "rooms/e13_hold.lua", "rooms/e13_engine.lua", "rooms/e13_deck.lua", "rooms/e13_keepers.lua", "rooms/e13_vault.lua", "models/library_r6.lua", -- rayquaza5 (+ rayquaza6: the crawler kit, library_r6): E13 THE COLLECTOR + LQ17 MEW (the sand-crawler; COLOSSEUM_PLUS.md 31.14)
+    "text/en/e14.lua", "text/en/e14_items.lua", "text/en/lq18.lua", "quests/e14.lua", "quests/lq18.lua", "trainers/e14.lua", "trainers/lq18.lua", "rooms/e14_flats.lua", "rooms/e14_gate.lua", "rooms/e14_mirrors.lua", "rooms/e14_echo.lua", "rooms/e14_prism.lua", "rooms/e14_heart.lua", "models/library_r7.lua", -- rayquaza7: E14 THE GLASS LABYRINTH + LQ18 MEWTWO (the glass kit; COLOSSEUM_PLUS.md 31.18)
+    "models/library_pg7.lua", "text/en/sq55.lua", "text/en/sq55_items.lua", "text/en/sq56.lua", "quests/sq55.lua", "quests/sq56.lua", "trainers/sq56.lua", "rooms/sq56_wash.lua", -- postgame7: E14's side quests SQ55 GLASS SHARDS + SQ56 HUNTER'S BOUNTY (THE SCORCH WASH; joined by umbral/E14Side + the quests' roomAdds)
+    "models/library_pg10.lua", "models/library_pg13.lua", "text/en/r13.lua", "trainers/r13.lua", "quests/r13.lua", "rooms/road_r13.lua", "text/en/r7.lua", "trainers/r7.lua", "quests/r7.lua", "rooms/road_r7.lua", -- postgame10: R13 THE STAR TRAIL (E8's road segment; joined by umbral/R13Road + the quest's roadMark / roomAdds); postgame13: R7 THE RAIL LINE (the same way)
+    "models/library_pg15.lua", "models/library_pg16.lua", "models/library_pg17.lua", "text/en/crawl16.lua", "quests/crawl16.lua", "text/en/r10.lua", "trainers/r10.lua", "quests/r10.lua", "rooms/road_r10.lua", "text/en/r11.lua", "trainers/r11.lua", "quests/r11.lua", "rooms/road_r11.lua", "text/en/r12.lua", "trainers/r12.lua", "quests/r12.lua", "rooms/road_r12.lua", "text/en/r14.lua", "trainers/r14.lua", "quests/r14.lua", "rooms/road_r14.lua", -- postgame15: R10 THE CALDERA ROAD (Mt. Battle -> the SUNSCAR CALDERA's rim), R11 THE COAST ROAD (Phenac -> SALTWIND COVE's west gate), R12 THE HIGHMESA CLIMB (Agate -> the WINDWARD CAMP's east gate), R14 THE GLASS FLATS (R1's deep desert -> the labyrinth flats); joined by umbral/R13Road + the quests' roadMark / roomAdds
+    "models/library_rb2.lua", -- railbike2: the passenger car rebuilt from original bays, the scenery outside, the train (COLOSSEUM_PLUS.md 42.5)
+    "models/library_rb1.lua", "text/en/rail.lua", "text/en/bike.lua", "text/en/railbike_items.lua", "trainers/rail.lua", "quests/rail.lua", "quests/bike.lua", "quests/bike2.lua", "rooms/rail_car.lua", "overlays/M2_out_rail.lua", "overlays/M1_out_rail.lua", "overlays/S1_out_rail.lua", "overlays/M3_out_rail.lua", -- railbike1: THE ORRE RAIL LINE (stations, the passenger car, the CIPHER hijack) + BIKE TUNING (TALLY's workshop, the DIRT TRACK yards, time trials; plus/railbike, COLOSSEUM_PLUS.md 42)
+    "models/library_ob2.lua", -- build2: ORRE OUTPOSTS' tools (4 kinds x 6 tiers) and gem / star veins (make_library_models_ob2.py, plus/outpost)
+    "models/library_ob3.lua", -- build3: ORRE OUTPOSTS' editor kit + the nodes' new looks (make_library_models_ob3.py, plus/outpost)
+    "models/library_ob1.lua", -- build1: ORRE OUTPOSTS' original pieces (nodes, buildables, machines, power; make_library_models_ob1.py, plus/outpost)
+    "text/en/dn.lua", "quests/dn.lua", "trainers/dn.lua", "text/en/dnraid.lua", "quests/dnraid.lua", "trainers/dnraid.lua", "overlays/M1_out_dn.lua", "overlays/M1_shop_1F_dn.lua", "overlays/M3_out_dn.lua", "overlays/M3_shop_1F_dn.lua", "overlays/S1_out_dn.lua", "overlays/S1_shop_1F_dn.lua", -- daynight1: DAY / NIGHT life - night people, DN1 STARLIGHT SURVEY, night trainers, CIPHER RAIDS (plus/daynight, COLOSSEUM_PLUS.md 44)
+    "models/library_j1.lua", "text/en/jump1.lua", "text/en/jump1_items.lua", "quests/jump1.lua", "trainers/jump1.lua", -- jump1: WES's JUMP - the TRAIL BOOTS (quest jump1), the road jump sites and the two jump rooms (plus/jump, COLOSSEUM_PLUS.md 46)
+    "models/library_sm1.lua", "text/en/summon.lua", "quests/summon.lua", -- summon1 (summon2: quests/summon.lua = the roadside altars' script): THE SUMMONING SIGNAL - tomes, the signal (an outpost buildable), summon battles, special eggs (plus/summon)
+    "models/library_camp1.lua", "text/en/camp1.lua", "trainers/camp1.lua", "quests/camp1.lua", -- camp1: ENEMY CAMPS - the RUSTFANG RING's poacher camps on the roads, their captives and cages (plus/enemycamp, COLOSSEUM_PLUS.md 47)
   },
 }

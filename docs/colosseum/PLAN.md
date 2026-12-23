@@ -152,6 +152,39 @@ Doors work and NPCs talk; `PROGRESS.md` has the numbers.
 * **Text box is ours for now** (the game's window art is a later polish
   item, phase 5).
 
+## Where round 79 left it (2026-12-22)
+
+**No cache change (78).** **The card room is not reachable in the USA game** (read: common_rel's interaction rows for
+floors 13 / 128, every script's warp natives, the floor table): Phenac Stadium's doors 6 / 7 need flag 2487, set by the
+receptionist (M1_stadium_1F fn 7) after a registration; fn 4's main loop starts the four-round challenge when Wes
+stands in front of EITHER door (two boxes at z -35.25 .. -33.2); fn 10 (called by fn 4 after the challenge, won or
+lost - the `call fn 10` at 0xC77 / 0x104D) shuts both doors at once, turns the gate objects 5 / 6 back on, puts Wes at
+(0, 0, 18) / Rui at (0, 0, 30) and fades in. Door 7 is the left door (M1_carde_1 returns to the stadium's entry 2
+in front of it - the Japanese card room's door, in the USA game a challenge door). The port already does this; no
+change. **Trade desk -> online**: `field/TradeDesk79` (+ two lines in Link78): native 198 with a link partner in the
+world opens the port's own trade; native 128 = the return place (0x801141D8, transition record +0x3C / +0x40 / +0x44).
+Tests: colosseum_round79 (27 checks, green). **Not played in the app and the suite not run**: the G: drive dropped
+mid-round (the session's working directory and Git's bash are on G:), so no shell could run after the test.
+
+**Next**: play the desk with a partner (two processes in a world, ws8-style threeproc kit) and the stadium's
+challenge through the left door at SPEED 1; run the full colosseum suite; the Pyrite hideout door after
+save / continue (goal 4 of r79, not reached).
+
+## Where round 78 left it (2026-12-22)
+
+**Code on cache 77; three import pieces wait for cache 78** (not bumped - coordinate): `BattleWin77Import` v2
+(`rows` by index), `HoOh78Import` (colosseum_hooh78.lua), `CardE78Import` (colosseum_text/card_e.lua). The kit's test
+cache (scratch r78, TESTCACHE_r78.txt) holds them, written from the disc by the same pieces. Without them the runtime
+keeps the old behaviour. New runtime: `field/Speaker78` (code 0x59 = the speaker row's name once its win flag is set;
+the U+2031 mark = the game font's speech bubble, drawn), `field/HoOh78` (the gift scene through sequence 161's camera),
+`field/Link78` (natives 199 list menu, 198 trade scene, 200 / 201 / 202 e-Reader, 212, 123, 235: the trade desk and
+the e-Reader counters with the game's own offline lines). One line each in MsgTable, FieldNames, FieldScripts,
+FieldEvents, ScriptVM (th.lastRef), FieldImport (two pieces), HoOh73.
+
+**Next**: the cache 78 bump; the trade desk's natives 92 / 94 / 128 (led to the trade room) and a bridge to the online
+trade; M1_stadium_1F fn 10 (why door 7 to the card room stays locked); battle presentation vs Dolphin needs a late
+state; saves from before r77 lack the win flags (their beaten trainers show the mark).
+
 ## Where round 77 left it (2026-12-19)
 
 **Cache 76** (shared_cache76): `BattleWin77Import` (the battle-win flag table, 607 rows / 604 names, and the trainer

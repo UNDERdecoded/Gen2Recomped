@@ -112,9 +112,16 @@ function BW.install(B)
       local it = list[bag.sel] and self:item(list[bag.sel])
       local text = u.note or bag.note or (it and clean(self:pocketText(it.d, ""))) or clean(self:pocketText(11015, ""))
       local lines = ui:wrap(1, text, d.w)
+      do -- uifx1: the message's own line breaks (code 0x00: "Return to the" / "field.", the items' descriptions) as the game prints them (Dolphin)
+        local raw = not (u.note or bag.note) and (it and self:pocketText(it.d, "") or (not it and self:pocketText(11015, "")))
+        if type(raw) == "string" and raw:find("\1%z") then
+          lines = {}
+          for part in (raw .. "\1\0"):gmatch("(.-)\1%z") do for _, ln in ipairs(ui:wrap(1, clean(part), d.w)) do lines[#lines + 1] = ln end end
+        end
+      end
       for i, ln in ipairs(lines) do
         if i > 3 then break end
-        ui:text(1, ln, d.x, d.y + (i - 1) * (th + 2), { color = BW.WHITE })
+        ui:text(1, ln, d.x, d.y + (i - 1) * (th + (BW.DESC_GAP or 6)), { color = BW.WHITE }) -- uifx1: rows 24 apart in Dolphin (was th + 2)
       end
     end
   end

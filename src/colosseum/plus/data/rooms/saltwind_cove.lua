@@ -26,6 +26,7 @@ return {
   exitMarks = true, -- polish4: every building's interior gets its way out framed and lit (assets/Buildings -> polish/PolishExit)
   base = "M1_houseA_1F",
   title = "SALTWIND COVE",
+  townMap = { near = "M2_out", at = { 200, 268 }, entry = 1, blurb = "mapmarks.saltwind_cove", visitedIf = { flag = "e5.asked" } }, -- mapmarks1: the world map's FLY / FAST TRAVEL marker (town/MapMarks: the disc's own place marker), off R2 east of Pyrite; lands at the road gate
   entries = { { 200, 0, 30, 270 }, { 200, 0, 30, 270 }, { 200, 0, 30, 270 }, { 200, 0, 30, 270 }, { 0, 0, -500, 0 } }, -- (2-4: set by the buildings' door.back; 5 = in from the sea)
   ground = {
     kind = "canyon", x0 = -620, z0 = -1300, x1 = 620, z1 = 290, wallH = 0.6, -- (round 2b: a sand lip, not a wall)
@@ -176,14 +177,17 @@ return {
         { piece = "original2.lamp_post", x = 24, z = 20 }, { piece = "original.badge_plinth", x = 14, z = 24, f = 0 } } }, -- plus11
   },
   props = {
+    { id = "pe2_d1_1", piece = "original2.fish_crates", x = 20, y = 5, z = 60, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "original2.net_rack", x = 38, y = 5, z = 60, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "lights.barrel_lantern", x = 6, y = 5, z = 64, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     -- round 2b: the coast (original terrain pieces): cliffs east / west running into the bay, dune skirts to the south
     { id = "cliff_w1", piece = "original2.coast_cliff", x = -252, y = 0, z = 150, f = 90 },
     { id = "cliff_w2", piece = "original2.coast_cliff", x = -256, y = 0, z = 30, f = 90 },
     { id = "cliff_w3", piece = "original2.coast_cliff", x = -252, y = 0, z = -90, f = 90 },
-    { id = "cliff_w4", piece = "original2.coast_cliff", x = -262, y = 0, z = -205, f = 80, scale = 0.9 },
+    { id = "cliff_w4", piece = "original2.coast_cliff", x = -296, y = 0, z = -160, f = 80, scale = 0.9 }, -- kyogre16 (POSTGAME's build-right audit: it stood inside the bay's water disc, 0,-720 r 620): out to 633 u from its middle
     { id = "cliff_e1", piece = "original2.coast_cliff", x = 252, y = 0, z = 150, f = 270 },
     { id = "cliff_e2", piece = "original2.coast_cliff", x = 254, y = 0, z = -96, f = 270 },
-    { id = "cliff_e3", piece = "original2.coast_cliff", x = 264, y = 0, z = -210, f = 280, scale = 0.9 },
+    { id = "cliff_e3", piece = "original2.coast_cliff", x = 298, y = 0, z = -162, f = 280, scale = 0.9 }, -- kyogre16 (the same: 633 u out)
     { id = "dune_s1", piece = "original2.dune_skirt", x = -150, y = 0, z = 204, f = 180 },
     { id = "dune_s2", piece = "original2.dune_skirt", x = 50, y = 0, z = 204, f = 180 },
     { id = "dune_s3", piece = "original2.dune_skirt", x = 250, y = 0, z = 204, f = 180 },
@@ -239,13 +243,13 @@ return {
   npcs = {
     { id = "old_fisher", char = 14, x = 76, y = 1.2, z = -94, f = 0, talk = "towns2.talk_old_fisher", name = "towns2.fisher_name" },
     { id = "sq47_della", char = 25, x = -40, y = 0, z = -90, f = 0, talk = "sq47.talk_della", name = "sq47.della_name", when = { flag = "e2.asked" } }, -- postgame2: SQ47 Cove Nets (quests/sq47.lua)
-    { id = "dock_worker", char = 43, x = 10, y = 0, z = -70, f = 180, talk = "towns2.talk_dock_worker", name = "towns2.worker_name" },
+    { id = "dock_worker", char = 43, x = 16, y = 0, z = -90, f = 180, --[[ polishE: was in the net rack (10, -70) ]] talk = "towns2.talk_dock_worker", name = "towns2.worker_name" },
     { id = "cove_boy", char = 48, x = -20, y = 0, z = 40, f = 20, talk = "towns2.talk_cove_boy", name = "towns2.kid_name" },
     { id = "cove_lady", char = 25, x = 120, y = 0, z = 80, f = 340, talk = "towns2.talk_cove_lady", name = "towns2.lady_name" },
     -- plus11: HM07 "The Sunken Net" (16.16): CORA the diver on the boardwalk, the NET THIEF by the boats (after the credits)
-    { id = "cora", char = 98, x = -60, y = 0, z = -76, f = 0, talk = "hm_dive.talk_cora", name = "hm_dive.cora_name", when = { credits = true } }, -- plus11
+    { id = "cora", char = 98, x = -12, y = 0, z = -34, f = 0, --[[ polishE: was inside the harbour lamp / fish crates (-60, -76) ]] talk = "hm_dive.talk_cora", name = "hm_dive.cora_name", when = { credits = true } }, -- plus11
     { id = "net_thief", char = 92, x = -170, y = 0, z = -70, f = 90, trainer = "hm_dive.thief", sight = 50, name = "hm_dive.thief_name", when = { flag = "hm_dive.asked" } }, -- plus11
-    { id = "e5_wade", char = 43, x = 150, y = 0, z = -40, f = 300, talk = "e5.talk_wade", name = "e5.wade_name", when = { all = { { credits = true }, { flag = "e4.done" } } } }, -- kyogre6: E5 SALTWIND's harbourmaster
+    { id = "e5_wade", char = 43, x = 150, y = 0, z = -6, f = 200, --[[ polishE: was inside the harbour tower (150, -40); now at its door side ]] talk = "e5.talk_wade", name = "e5.wade_name", when = { all = { { credits = true }, { flag = "e4.done" } } } }, -- kyogre6: E5 SALTWIND's harbourmaster
     { id = "e5_skate", char = 27, x = 110, y = 0, z = -76, f = 0, talk = "e5.raid", name = "e5.skate_name", when = { all = { { flag = "e5.asked" }, { flag = "e5.skate_gone", is = false } } } }, -- kyogre6: E5's raider at the jetty
   },
   triggers = { -- plus11: Cora's three net pieces

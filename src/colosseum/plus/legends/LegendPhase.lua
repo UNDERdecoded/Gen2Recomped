@@ -13,6 +13,9 @@
 -- * at = "start": before the first command (as a field weather would start, battle/Weather1.opening's place);
 -- * at = "hp": checked after every turn; fires ONCE when a foe POKeMON of that species (or, without `species`, the
 --   foe's first POKeMON) is still standing with HP <= below x max.
+-- legends21: a rule may also carry `boost = { atk = n, spa = n, ... }` (stat stages on the watched foe - the "start" rule:
+-- its first POKeMON) and `turns = n` (the boost is taken back after n more turns; omitted = for the rest of the battle),
+-- as MQH's Shadow lamp flaring over ADMIN THESSALY's MUDKIP.
 -- A rule's weather is an ordinary 5-turn weather (battle/Weather1: hail / rain / sun / sand, the disc's own start
 -- line, the kind-4 weather sequence, the end-of-turn hurt and end lines) - the boss's line is shown first.
 -- The rules live on the rules battle (b.plusPhase) of ONE + battle; a vanilla battle never has any, and the wrapped
@@ -40,12 +43,27 @@ function M.due(r, b)
 end
 
 -- the events of one rule (appended to a turn's / the opening's event list)
-function M.events(r, b, ev)
+function M.events(r, b, ev, mon)
   local W = require("src.colosseum.battle.Weather1")
   local kind = type(r.weather) == "string" and W.KIND[r.weather] or r.weather
   r.fired = true
   M.stats.fired = M.stats.fired + 1
   if r.lineKey then ev[#ev + 1] = { t = "msg", id = r.lineKey, vars = {} } end
+  -- legends21: stat stages on the watched foe (pure on b's tables; the turn's "stat" events show it)
+  if type(r.boost) == "table" then
+    local m = mon or (b and b.sides and b.sides[2] and b.sides[2].active and b.sides[2].active[1])
+    if m and m.stages then
+      local given = {}
+      for stat, n in pairs(r.boost) do
+        local cur = m.stages[stat]
+        if type(cur) == "number" then
+          local v = math.max(-6, math.min(6, cur + n))
+          if v ~= cur then m.stages[stat] = v; given[stat] = v - cur; ev[#ev + 1] = { t = "stat", mon = m, stat = stat, n = v - cur } end
+        end
+      end
+      if r.turns then r.boostLeft, r.boostMon, r.boostGiven = r.turns, m, given end
+    end
+  end
   if type(kind) == "number" and kind > 0 then
     W.set(b, kind, false, "plus_phase")
     ev[#ev + 1] = { t = "weather", kind = kind, what = "cont" }
@@ -59,7 +77,22 @@ end
 function M.afterTurn(b, ev)
   if M.OFF or not (b and b.plusPhase) or b.over then return end
   for _, r in ipairs(b.plusPhase) do
-    if M.due(r, b) then M.events(r, b, ev); M.stats.hp = M.stats.hp + 1 end
+    -- legends21: a timed boost runs out (taken back from the stages it gave)
+    if r.boostLeft then
+      r.boostLeft = r.boostLeft - 1
+      if r.boostLeft <= 0 then
+        local m = r.boostMon
+        for stat, n in pairs(r.boostGiven or {}) do
+          if m and m.stages and type(m.stages[stat]) == "number" then
+            m.stages[stat] = math.max(-6, math.min(6, m.stages[stat] - n))
+            ev[#ev + 1] = { t = "stat", mon = m, stat = stat, n = -n }
+          end
+        end
+        r.boostLeft, r.boostMon, r.boostGiven = nil, nil, nil
+      end
+    end
+    local m = M.due(r, b)
+    if m then M.events(r, b, ev, m); M.stats.hp = M.stats.hp + 1 end
   end
 end
 

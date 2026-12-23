@@ -105,6 +105,9 @@ return {
     { id = "e13_engine_aid", x = 150, y = 0, z = 160, w = 12, d = 12, script = "e13.first_aid", uxHint = "heal" },
   },
   props = {
+    -- polishC: THE STAIR UP to the top deck (the warp stood on a bare north wall)
+    { id = "pc_deck_stair", piece = "bk_snagem.stairs", x = 0, y = 0, z = -246, f = 0, scale = 1.0, solid = false },
+    { id = "pc_deck_lamp", piece = "lights.barrel_lantern", x = 22, y = 0, z = -244, f = 0, solid = false },
     -- rayquaza6: the engine deck's machinery - two V engines, pipe runs, gauge panels, a cable reel, vents (crawler kit)
     { id = "e13_v_engine_w", piece = "crawler.piston", x = -90, y = 10, z = 110, f = 0, scale = 1.35, noSeat = true },
     { id = "e13_v_engine_e", piece = "crawler.piston", x = 90, y = 10, z = 110, f = 0, scale = 1.35, noSeat = true },

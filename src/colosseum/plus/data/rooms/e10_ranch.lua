@@ -93,12 +93,12 @@ return {
   },
   obstacles = {
     -- THE OASIS (real water): the reason the town will stand here
-    { id = "oasis", kind = "water", x = -80, y = 0, z = -20, r = 52 },
+    { id = "oasis", shape = { seed = 7, lobes = { 2, 3, 5 }, amp = 0.2, cove = { 300, 0.25, 40 } }, kind = "water", x = -80, y = 0, z = -20, r = 52 }, -- polishD
     { id = "survey_sign", kind = "sign", x = 70, y = 0, z = 110, f = 0, look = "e10.sign_survey", piece = "original3.village_sign" },
     { id = "mine_sign", kind = "sign", x = 96, y = 0, z = -150, f = 0, look = "e10.sign_mine", piece = "original3.signpost_old" },
   },
   npcs = {
-    { id = "e10_orval", char = 12, x = 26, y = 0, z = -56, f = 270, talk = "e10.talk_orval", name = "e10.orval_name" },
+    { id = "e10_orval", char = 12, x = 26, y = 2.7, z = -56, f = 270, talk = "e10.talk_orval", name = "e10.orval_name" }, -- polishD
     { id = "e10_dessa", char = 49, x = -130, y = 0, z = 90, f = 90, talk = "e10.talk_dessa", name = "e10.dessa_name" },
     { id = "e10_hank", char = 48, x = 110, y = 0, z = 30, f = 0, trainer = "e10.hank", sight = 40, name = "e10.hank_name" },
     { id = "e10_lupe", char = 14, x = -110, y = 0, z = 150, f = 90, trainer = "e10.lupe", sight = 40, name = "e10.lupe_name" },

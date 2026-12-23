@@ -19,7 +19,7 @@ return {
   buildings = {
     { id = "e17_headhouse", style = "under", kit = "shell_warehouse", x = 150, y = 0, z = 194, f = 0, w = 54, d = 32, windows = 1,
       sign = { w = 30, h = 7, y = 30 },
-      door = { at = 0, to = { room = "plus:e17_intake", entry = 1 }, when = ASKED },
+      door = { stepIn = true, at = 0, to = { room = "plus:e17_intake", entry = 1 }, when = ASKED },
       parts = {
         { piece = "lights.red_light_bar", x = 0, y = 34, z = 15.6, f = 0 },
         { piece = "lights.wall_sconce", x = -14, y = 22, z = 15.6, f = 0 },

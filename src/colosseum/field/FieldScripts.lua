@@ -159,6 +159,8 @@ function S:natives()
   pcall(function() require("src.colosseum.runmodes.Shiny1").install(self, t) end) -- shiny: SHINY ODDS (src/colosseum/runmodes/Shiny1)
   pcall(function() require("src.colosseum.field.Items51").install() end) -- items: every item's field use, TMs, give / take, PP kept between battles (field/Items51)
   pcall(function() require("src.colosseum.field.Name61").install(self, t) end) -- story61: native 22 = the name entry (0x80029760) from a script (Rui's name, M1_out fn 6)
+  pcall(function() require("src.colosseum.field.FixCore1").install(self, t) end) -- fixcore1: the user's play reports (battle KO choice / snag / transform, TV news sound, ...; field/FixCore1)
+  pcall(function() require("src.colosseum.field.Link78").install(self, t) end) -- story78: natives 199 (list menu), 198 (GBA trade), 201 / 202 (e-Reader), 212 without the hardware (field/Link78)
   return t
 end
 

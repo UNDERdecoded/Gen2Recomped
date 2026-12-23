@@ -309,15 +309,26 @@ function M.update(session, f, st, dt)
   s.lastX, s.lastZ = p.x, p.z
   local pool = M.inWater(list, p.x, p.z)
   local tbl = pool and pool.def and pool.def.wild
+  local rate = pool and pool.def and pool.def.rate
+  tbl, rate = M.wildAt(pool and pool.def, p.x, p.z, tbl, rate)
   if tbl and dist > 0 and dist < 20 and not f.battle and session.field:idle(f) then
     local B = require("src.colosseum.plus.PlusBattle")
     s.cool = math.max(0, (s.cool or 0) - dt)
-    if s.cool <= 0 and B.roll(s.zone, dist, pool.def.rate, math.random) then
+    if s.cool <= 0 and B.roll(s.zone, dist, rate, math.random) then
       M.stats.wild = M.stats.wild + 1
       s.cool = B.WILD_COOLDOWN or 4
       session.field:startWild(tbl, "surf_" .. tostring(pool.o.id), pool.def.stage)
     end
   end
+end
+
+-- kyogre15: a pool's local wild tables (def.wildAt = { { x, z, r, table, rate? }, ... }): the first circle round Wes
+-- replaces the pool's own table (one sea, several waters - the Isles' reefs and coves - without a second pool's seam)
+function M.wildAt(def, x, z, tbl, rate)
+  for _, w in ipairs((def and def.wildAt) or {}) do
+    if (x - w[1]) ^ 2 + (z - w[2]) ^ 2 <= w[3] ^ 2 then return w[4], w[5] or rate end
+  end
+  return tbl, rate
 end
 
 -- A while surfing: a deep patch under Wes asks DIVE; returns true when handled

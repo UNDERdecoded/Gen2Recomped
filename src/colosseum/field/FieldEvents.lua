@@ -85,6 +85,7 @@ function E:afterMove(dt)
   local touching = self.f.touching or {}
   local C69 = require("src.colosseum.field.Cross69")
   if C69.pass(self) then return end -- story69: a walk-into row runs when Wes's move crosses its plane (no arm rule in the game)
+  if require("src.colosseum.field.Lift86").pass(self, touching) then return end -- r86: Realgam's come-near lifts fire on any move that touches them (0x8011163C, no arm rule)
   if #touching == 0 then self.armed = true; return end
   if not self.armed then return end
   local links = self:links(self.f.rec)
@@ -122,6 +123,7 @@ function E:startWarp(k)
     toLift = k.k == "lift" and k.toLift or nil, fromRid = self.f.rec.field and self.f.rec.field.rid }
   self.armed = false
   self.warps = (self.warps or 0) + 1
+  pcall(require("src.colosseum.field.Warp82").kill, self.f, "room change " .. tostring(k.k)) -- r83: every room change (door, plane, world map, lift, script) ends the room's threads (0x800FF58C)
 end
 
 function E:updateFade(dt)
@@ -174,6 +176,7 @@ function E:openText(id, speaker, onClose)
     s = self.common and self.common[id]
   end
   if not s then s = require("src.colosseum.field.FightText72").lookup(self, id) end -- story72: fight_common's tables (Mt. Battle's rest lines)
+  if not s then local okL, v = pcall(require("src.colosseum.field.Link78").lookup, self, id); if okL then s = v end end -- story78: the e-Reader / GBA trade scenes' lines (field/Link78)
   if not s then self:say({ ("Message %d is not in this room's text."):format(id or -1) }); return false end
   -- round 8: names (the player's, the partner's, the speaker's: FieldNames)
   -- and the values native 132 set for this message
@@ -404,5 +407,6 @@ end
 
 -- round 9: the menus in the game's own art when the cache has it (FieldSkin)
 require("src.colosseum.field.FieldSkin").events(E)
+pcall(function() require("src.colosseum.field.UiFx1Msg").install(E) end) -- uifx1: the talk box = window 0x40's shade, YES / NO = window 0x12 (field/UiFx1Msg)
 
 return E

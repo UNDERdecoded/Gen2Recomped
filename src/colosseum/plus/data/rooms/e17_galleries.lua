@@ -154,6 +154,7 @@ return {
   },
   doors = {
     { id = "to_ward", x = 0, y = 0, z = 236, r = 10, to = { room = "plus:e17_ward", entry = 2 } },
-    { id = "to_control", x = cx(5), y = 0, z = -292, r = 10, to = { room = "plus:e17_control", entry = 1 } },
+    { id = "to_control", x = cx(5), y = 0, z = -292, r = 10, to = { room = "plus:e17_control", entry = 1 },
+      look = { room = "M4_out", set = 2, x = cx(5), y = 0, z = -298, f = 0 } }, -- polishC: a real door in the north wall (the disc's glass sliding door, hm/HmDoor; it opens - D1_out set 2 / 3 panels stay shut) - it was a warp under a red light bar
   },
 }

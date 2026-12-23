@@ -18,7 +18,7 @@ return {
   title = "BALLAST HALL",
   -- 1 = in from the airlock (the floor bay); 2 = back from the pump spine (the deck)
   entries = { { 0, 0, 222, 180 }, { 20, 48, -230, 0 } },
-  ground = {
+  ground = { portalsE = { { x = 20, z = -270, y = 48, w = 18, h = 25, face = 0, kind = "steel", depth = 12 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "cave", seatProps = true, --[[ kyogre9: the LEGENDS fix (LegendGround seats floor props on terrain relief; these flat tiers keep explicit y) ]] x0 = -240, z0 = -270, x1 = 240, z1 = 260,
     wallH = -2,
     dress = { floor = FLOOR, wall = PANEL, trim = PANEL, plate = LPLATE },
@@ -33,7 +33,9 @@ return {
       cell = 8, fill = 2,
       areas = {
         -- THE FLOOR BAY (0): the three ballast tanks along its south wall
-        { "poly", h = 0, pts = { { -200, 250 }, { 200, 250 }, { 216, 150 }, { 170, 64 }, { -60, 64 }, { -210, 70 }, { -226, 150 } } },
+        -- polishE2 (shape standard 23: the bay read as a rectangle): a bayed outline and two rock ribs standing in it
+        { "poly", h = 0, pts = { { -196, 250 }, { -60, 256 }, { 60, 256 }, { 196, 250 }, { 216, 176 }, { 196, 124 }, { 166, 70 }, { 70, 84 }, { -20, 66 }, { -60, 64 }, { -150, 78 }, { -212, 96 }, { -228, 170 } } },
+        { "cut", -40, 136, 14 }, { "cut", 206, 214, 10 },
         -- THE WEST GALLERY (24): an L round the bay's west side, up to the deck
         { "poly", h = 24, pts = { { -220, 62 }, { -60, 62 }, { -60, -110 }, { -110, -150 }, { -210, -140 }, { -232, -30 } } },
         -- THE NORTH DECK (48)
@@ -80,6 +82,12 @@ return {
     { id = "lq05_lens1", x = 120, y = 48, z = -200, w = 24, d = 14, h = 30, script = "lq05.lens1" },
   },
   props = {
+    { id = "pe2_d1_1", piece = "cipher_lab.generator", x = -12, y = 0, z = 162, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "cipher_lab.steel_cylinders", x = 4, y = 0, z = 168, f = 90, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "signage.screen_green", x = -26, y = 0, z = 166, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "cipher_lab.generator", x = 48, y = 0, z = 162, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "cipher_lab.steel_cylinders", x = 64, y = 0, z = 168, f = 90, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "signage.screen_green", x = 34, y = 0, z = 166, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     { id = "t_a", piece = "cipher_lab.steel_cylinders", x = -150, y = 0, z = 236, f = 0, scale = 1.6 },
     { id = "t_b", piece = "cipher_lab.steel_cylinders", x = 0, y = 0, z = 240, f = 0, scale = 1.6 },
     { id = "t_c", piece = "cipher_lab.steel_cylinders", x = 150, y = 0, z = 236, f = 0, scale = 1.6 },
@@ -101,6 +109,6 @@ return {
   },
   doors = {
     { id = "to_airlock", x = 0, y = 0, z = 254, r = 12, to = { room = "plus:lq05_airlock", entry = 2 } },
-    { id = "to_spine", x = 20, y = 48, z = -262, r = 12, to = { room = "plus:lq05_spine", entry = 1 } },
+    { id = "to_spine", x = 20, y = 48, z = -262, r = 12, stepIn = true, _bld = "polishE", look = { room = "M4_out", set = 2, x = 20, y = 48, z = -260, f = 0 }, to = { room = "plus:lq05_spine", entry = 1 } }, -- polishE: the game's door panel (hm/HmDoor; shut while locked) - Wes stops, it opens, he walks in (polish/DoorStepB)
   },
 }

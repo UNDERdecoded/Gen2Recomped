@@ -274,6 +274,7 @@ function XB.new(f, id, opts)
   self:push({ t = "appear", side = 1 })
   self:push({ t = "msg", id = #meA > 1 and BA.TEXT.GO2 or BA.TEXT.GO1, vars = { [0x15] = meA[1], [0x14] = meA[2], [0x0D] = meA[1] } })
   self:push({ t = "command" })
+  pcall(require("src.xd.Xd39Krane").attach, self) -- xd39o: battle 224's KRANE held by CIPHER (0x80225F2C: model, snatch sequences, the ball lines)
   self.xdFoe, self.xdBattle = foe, row
   self.draw = function(me, L)
     local ok, err = pcall(BA.draw, me, L)

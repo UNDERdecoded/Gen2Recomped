@@ -40,7 +40,7 @@ P.MSG = { title = 15163, mailbox = 15164, shadow = 15165, memo = 15166, cancel =
   pageMemo = 15182, pageMail = 15183, pageShadow = 15184,
   id = 15192, money = 15193, coupons = 15194, time = 15195,
   snagOk = 15267, snagFail = 15268, spotted = 15269, noInfo = 15270, purified = 15371, met = 15199 }
-P.ENTRIES = { { "mailbox", "helpMail" }, { "shadow", "helpShadow" }, { "memo", "helpMemo" }, { "cancel", "helpCancel" } }
+P.ENTRIES = { { "shadow", "helpShadow" }, { "memo", "helpMemo" }, { "mailbox", "helpMail" }, { "cancel", "helpCancel" } } -- xd20 (r21 menus): the window 0x6B's order (Shadow Monitor, Strategy Memo, Mailbox, [Spot Monitor], Cancel)
 P.OPEN_FRAMES = 24
 P.FADE = 0.35
 
@@ -435,6 +435,10 @@ function P:draw(L)
   g.setColor(0.02, 0.1, 0.08, 1); g.rectangle("fill", v.x, v.y, v.w, v.h)
   g.setColor(0.04, 0.16, 0.12, 0.6)
   for yy = v.y, v.y + v.h, 4 * u do g.rectangle("fill", v.x, yy, v.w, u) end
+  if not self.page then -- xd20 (r21 menus): the top page from its own window (0x6B, Xd21Pda): card, menu, help bar at their elements
+    local okP, drawn = pcall(require("src.xd.Xd21Pda").drawTop, self, L)
+    if okP and drawn then return end
+  end
   -- the device (left), sliding in
   local dw = math.min(v.w * 0.42, (v.h - 130 * u) * 1.25)
   local dh = dw * 0.8

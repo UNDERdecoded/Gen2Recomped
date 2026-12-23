@@ -25,6 +25,7 @@ return {
     camCut = { h = 12 }, -- legends r10 (POLISH r8 audit: inner walls south of a walk hid Wes): drawn as low shelves (polish/PolishEdge; collision unchanged)
     wallH = 80,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
+    exitMark = true, -- polishD: the south doorway marked (posts, mat, daylight - polish/PolishExit)
     dress = { floor = ROCK, wall = ROCKWALL, trim = ROCKWALL, plate = PLATE },
     polish = { faces = { inset = 4, peaks = 12, minH = 20, tint = { 168, 178, 196 } }, scree = { n = 3, r = 6, h = 5 } }, -- legends r2: rock skins, not flat boxes
     walls = {
@@ -102,6 +103,14 @@ return {
     glows = { { 72, 18, -160, 22, c = { 0.45, 0.72, 1.0 }, a = 0.28, pulse = 1.2 } },
     grade = { 0.5, 0.72, 1.0, 0.07, vignette = 0.7 },
   },
+  -- polishD2 shape (doc 23, no box rooms): the lobby and the landing carved as cavern chambers in sculpted rock round
+  -- everything that stands there (plus/lava/LavaShape -> polish/PolishShape); the ICE GRID is one cell-aligned open rect
+  -- (x -100..100, z -114..102 on the 8 u raster from x0 / z0): the slide walls / stoppers stay the ground's own `walls`
+  shape = {
+    cell = 8, fill = "rock", tall = 64, low = 12, seed = 731, run = 30, region = { -140, -210, 140, 162 },   -- (the camera band by the south kerb stays clear)
+    open = { { -100, -114, 100, 102 }, { -100, 102, 100, 126 } },   -- (the ice + the lobby band it slides out onto)
+    discs = { { 0, 150, 60 }, { -78, 146, 40 }, { 78, 146, 40 }, { 0, 182, 30 }, { 0, -162, 52 }, { 72, -174, 48 }, { 0, 206, 22 }, { 72, -198, 22 }, { 0, 188, 24 }, { 72, -150, 24 }, { -45, -162, 20 }, { -83, -194, 20 }, { -60, -197, 20 }, { -39, -197, 20 }, { 1, -189, 20 }, { -108, 173, 20 }, { 43, 168, 20 }, { 91, 167, 20 }, { 120, -160, 20 }, { 40, -190, 20 }, { -110, -160, 20 }, { 100, -190, 20 }, { -120, -190, 18 }, { -40, 140, 24 } },
+  },
   doors = {
     { id = "hollow_out", x = 0, y = 0, z = 212, r = 10, to = { room = "plus:lq01_trail", entry = 2 } },
     { id = "to_ice2", x = 72, y = 0, z = -204, r = 10, to = { room = "plus:lq01_ice2", entry = 1 } },
@@ -116,15 +125,21 @@ return {
     { id = "ice1_sign", kind = "sign", x = -40, y = 0, z = 140, f = 0, look = "lq01.ice_sign", color = { 190, 220, 245 }, piece = "original3.signpost_old" }, -- legends r2: the disc signpost
   },
   props = {
-    { id = "l11_1", piece = "desert.stone_a", x = -45, y = 0, z = -162, f = 135, scale = 0.69, solid = false }, -- l11gen
-    { id = "l11_2", piece = "mt_battle.bush_c", x = -33, y = 0, z = -163, f = 31, scale = 0.80 }, -- l11gen
-    { id = "l11_3", piece = "desert.rock_cluster", x = -83, y = 0, z = -194, f = 52, scale = 0.94 }, -- l11gen
-    { id = "l11_4", piece = "desert.stone_c", x = -60, y = 0, z = -197, f = 52, scale = 0.89, solid = false }, -- l11gen
-    { id = "l11_5", piece = "desert.boulder_b", x = -39, y = 0, z = -197, f = 158, scale = 0.93 }, -- l11gen
-    { id = "l11_6", piece = "desert.rock_cluster", x = 1, y = 0, z = -189, f = 108, scale = 1.04 }, -- l11gen
-    { id = "l11_7", piece = "desert.stone_a", x = -108, y = 0, z = 173, f = 79, scale = 0.84, solid = false }, -- l11gen
-    { id = "l11_8", piece = "desert.stone_c", x = 43, y = 0, z = 168, f = 45, scale = 0.96, solid = false }, -- l11gen
-    { id = "l11_9", piece = "desert.stone_a", x = 91, y = 0, z = 167, f = 72, scale = 0.90, solid = false }, -- l11gen
+    { id = "pD2_d1", piece = "cipher_lab.floor_clamp", x = -40, y = 0, z = 171, f = 75, scale = 0.86, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "under.metal_box", x = 68, y = 0, z = 174, f = 75, scale = 0.65, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "cipher_lab.steel_cylinder", x = -68, y = 0, z = 174, f = 315, scale = 0.74, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "cipher_lab.metal_crate", x = -87, y = 0, z = 108, f = 285, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "cipher_lab.floor_clamp", x = -101, y = 0, z = 133, f = 255, scale = 0.70, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "under.metal_box", x = 87, y = 0, z = 108, f = 285, scale = 0.53, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "l11_1", piece = "cipher_lab.floor_clamp", x = -45, y = 0, z = -162, f = 135, scale = 0.8, solid = false }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
+    -- polishD (removed) { id = "l11_2", piece = "mt_battle.bush_c", x = -33, y = 0, z = -163, f = 31, scale = 0.80 }, -- l11gen
+    { id = "l11_3", piece = "under.metal_box", x = -83, y = 0, z = -194, f = 52, scale = 0.6 }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
+    { id = "l11_4", piece = "cipher_lab.floor_clamp", x = -60, y = 0, z = -197, f = 52, scale = 0.8, solid = false }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
+    { id = "l11_5", piece = "under.metal_box", x = -39, y = 0, z = -197, f = 158, scale = 0.6 }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
+    { id = "l11_6", piece = "cipher_lab.floor_clamp", x = 1, y = 0, z = -189, f = 108, scale = 0.8 }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
+    { id = "l11_7", piece = "under.metal_box", x = -108, y = 0, z = 173, f = 79, scale = 0.6, solid = false }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
+    { id = "l11_8", piece = "cipher_lab.floor_clamp", x = 43, y = 0, z = 168, f = 45, scale = 0.8, solid = false }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
+    { id = "l11_9", piece = "under.metal_box", x = 91, y = 0, z = 167, f = 72, scale = 0.6, solid = false }, -- l11gen -- polishD: the Weather Unit's gear (was the desert kit's tan stone)
     { id = "i1_pipes", piece = "cipher_lab.machine_pipes", x = 120, y = 0, z = -160, f = 270 },
     { id = "i1_post", piece = "cipher_lab.pipe_post_a", x = 40, y = 0, z = -190, f = 0 },
     { id = "i1_crate", piece = "cipher_lab.metal_crate", x = -110, y = 0, z = -160, f = 20 },

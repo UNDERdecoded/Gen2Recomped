@@ -20,6 +20,7 @@ return {
     kind = "cave", x0 = -232, z0 = -280, x1 = 232, z1 = 280,
     wallH = -2,
     south = { h = -2, gaps = { { -54, -18 } }, porch = 28 },
+    exitMark = true, -- polishD: the south doorway marked (posts, mat, daylight - polish/PolishExit)
     dress = { floor = ROCK, wall = ROCKWALL, trim = ROCKWALL, plate = PLATE },
     plates = { { -48, 64, -24, 88, 0.4 }, { 0, -56, 24, -32, 0.4 }, { 0, -176, 24, -152, 0.4 } },
     blocks = { { 24, -128, 48, -104 }, { -72, -104, -48, -80 }, { 96, -104, 120, -80 }, { 48, -80, 72, -56 }, { -144, -56, -120, -32 }, { -96, -32, -72, -8 }, { 24, -8, 48, 16 }, { -48, 16, -24, 40 }, { 48, 40, 72, 64 } },   -- the BOULDERS (VaultRules.FLOOR '#')
@@ -29,7 +30,8 @@ return {
         { 12, 30, -190, 0.7, 0.8, 1.0, k = { 1, 0.005, 0.00015 } } },
       fog = { 300, 1000, 0.04, 0.06, 0.09 } },
     terrain = { surfaces = { rock = ROCK, frost = ROCK }, sink = 6 },
-    polish = { faces = { inset = 5, peaks = 18, tint = { 170, 186, 214 } }, scree = { n = 2, r = 6, h = 5 } },
+    polish = { doorways = { { x = 12, z = -286, y = 0, f = 0, kind = "rock", w = 26, h = 30, depth = 18, tint = { 196, 212, 236 } } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+       faces = { inset = 5, peaks = 18, tint = { 170, 186, 214 } }, scree = { n = 2, r = 6, h = 5 } },
   },
   shape = {
     cell = 8, fill = "rock", tall = 60, low = 10, seed = 721, run = 30,
@@ -88,15 +90,21 @@ return {
     { id = "lq11_floor_done_at", x = 12, y = 0, z = -170, w = 24, d = 12, script = "lq11.floor_done" },
   },
   props = {
-    { id = "lq11_boulder1", piece = "desert.rock_cluster", x = 36, y = 0, z = -116, f = 67, scale = 0.62, solid = false },
-    { id = "lq11_boulder2", piece = "desert.boulder_f", x = -60, y = 0, z = -92, f = 134, scale = 0.62, solid = false },
-    { id = "lq11_boulder3", piece = "desert.boulder_h", x = 108, y = 0, z = -92, f = 201, scale = 0.62, solid = false },
-    { id = "lq11_boulder4", piece = "desert.boulder_c", x = 60, y = 0, z = -68, f = 268, scale = 0.62, solid = false },
-    { id = "lq11_boulder5", piece = "desert.rock_cluster", x = -132, y = 0, z = -44, f = 335, scale = 0.62, solid = false },
-    { id = "lq11_boulder6", piece = "desert.boulder_f", x = -84, y = 0, z = -20, f = 42, scale = 0.62, solid = false },
-    { id = "lq11_boulder7", piece = "desert.boulder_h", x = 36, y = 0, z = 4, f = 109, scale = 0.62, solid = false },
-    { id = "lq11_boulder8", piece = "desert.boulder_c", x = -36, y = 0, z = 28, f = 176, scale = 0.62, solid = false },
-    { id = "lq11_boulder9", piece = "desert.rock_cluster", x = 60, y = 0, z = 52, f = 243, scale = 0.62, solid = false },
+    { id = "pD2_d1", piece = "cipher_lab.floor_clamp", x = 4, y = 0, z = 227, f = 225, scale = 0.74, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "under.metal_box", x = -94, y = 0, z = 196, f = 165, scale = 0.59, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "cipher_lab.steel_cylinder", x = -38, y = 0, z = 150, f = 270, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "cipher_lab.metal_crate", x = 20, y = 0, z = 172, f = 255, scale = 0.62, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "cipher_lab.floor_clamp", x = -92, y = 0, z = 172, f = 345, scale = 0.77, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "under.metal_box", x = -116, y = 0, z = 213, f = 210, scale = 0.71, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "lq11_boulder1", piece = "legends.standing_stone", x = 36, y = 0, z = -116, f = 67, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder2", piece = "legends.standing_stone", x = -60, y = 0, z = -92, f = 134, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder3", piece = "legends.standing_stone", x = 108, y = 0, z = -92, f = 201, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder4", piece = "legends.standing_stone", x = 60, y = 0, z = -68, f = 268, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder5", piece = "legends.standing_stone", x = -132, y = 0, z = -44, f = 335, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder6", piece = "legends.standing_stone", x = -84, y = 0, z = -20, f = 42, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder7", piece = "legends.standing_stone", x = 36, y = 0, z = 4, f = 109, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder8", piece = "legends.standing_stone", x = -36, y = 0, z = 28, f = 176, scale = 0.45, solid = false }, -- polishD
+    { id = "lq11_boulder9", piece = "legends.standing_stone", x = 60, y = 0, z = 52, f = 243, scale = 0.45, solid = false }, -- polishD
     { id = "lq11_floor_rest", piece = "desert.rock_flat_b", x = 12, y = 0, z = -44, f = 0, scale = 0.35, solid = false },
     { id = "lq11_floor_lamp1", piece = "lights.barrel_lantern", x = -60, y = 0, z = 180, f = 0, solid = false },
     { id = "lq11_floor_lamp2", piece = "lights.barrel_lantern", x = 40, y = 0, z = -246, f = 0, solid = false },

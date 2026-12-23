@@ -11,7 +11,7 @@ return {
   exitMarks = true, -- polish4: every building's interior gets its way out framed and lit (assets/Buildings -> polish/PolishExit)
   base = "M1_houseA_1F",
   title = "SCRAP MARKET",
-  entries = { { 0, 0, 168, 180 } },
+  entries = { { 0, 0, 168, 180 }, { -95, 0, -76, 0 }, { 86, 0, -76, 0 }, { 52, 5, -164, 0 } }, -- legends26: 4 = back from the BACK ALLEYS (SQ22); 2 / 3 stay the junk dealer's / the tinker's (their `back`, set by assets/Buildings)
   ground = {
     seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -170, z0 = -185, x1 = 170, z1 = 262, wallH = 64, -- polish1: z1 200 -> 262 (the camera stood inside the south wall at the way in)
@@ -27,6 +27,7 @@ return {
     -- polish1: Pyrite's canyon walls as rock skins with a broken top line (the disc's town sits in a red canyon), worn
     -- concrete and gravel, oil-dark ground under the stalls, a trail to each door (polish/PolishTerrain, town/TownTerrain)
     polish = {
+      doorways = { { x = 52, z = -185, y = 5, f = 0, kind = "rock", w = 18, h = 26, depth = 12 } }, -- legends26: the rock passage to the BACK ALLEYS (SQ22; f 0 = facing south, into the market)
       edge = { h = 6, s = "wall", cap = "plate", face = "wall", drop = 16, clear = { 0 }, posts = { every = 56, w = 6, h = 13, s = "wall", cap = "plate" }, apron = { s = "floor", tint = { 206, 178, 140 }, hold = 0.55 } }, -- polish8 (sweep: the 64 u south wall filled the frame): a low rock parapet, the slope below (polish/PolishEdge)
       patches = {
         { x = -50, z = 20, r = 40, s = "gray" }, { x = 30, z = 30, r = 44, s = "gray" }, { x = 70, z = -30, r = 30, s = "gray" },
@@ -63,7 +64,7 @@ return {
   },
   buildings = {
     { id = "junk_dealer", style = "pyrite", kit = "shell_shop", x = -95, z = -118, f = 0,
-      door = { at = 0, to = { room = "plus:pyrite_market_shop", entry = 1 }, back = 2 },
+      door = { stepIn = true, at = 0, to = { room = "plus:pyrite_market_shop", entry = 1 }, back = 2 },
       parts = { { piece = "pyrite.crates_barrel", x = -44, z = 20 }, { piece = "bk_pyrite.pipe", x = 30, z = -20, kit = { len = 44 } } },
       interior = { room = "plus:pyrite_market_shop", title = "JUNK DEALER", w = 140, d = 100, dress = "home_pyrite",
         props = {
@@ -74,7 +75,7 @@ return {
         },
         npcs = { { id = "junk_clerk", char = 41, x = 0, y = 0, z = -36, f = 0, talk = "towns2.talk_junk_clerk", name = "towns2.junk_name" } } } },
     { id = "tinker_house", style = "pyrite", kit = "shell_house2", x = 98, z = -118, f = 0,
-      door = { at = -12, to = { room = "plus:pyrite_market_house", entry = 1 }, back = 3 },
+      door = { stepIn = true, at = -12, to = { room = "plus:pyrite_market_house", entry = 1 }, back = 3 },
       parts = { { piece = "pyrite.water_tank", x = 30, y = 58, z = -8, scale = 0.45 } },
       interior = { room = "plus:pyrite_market_house", title = "TINKER'S HOUSE", w = 130, d = 96, dress = "home_pyrite",
         props = {
@@ -112,8 +113,11 @@ return {
     { id = "stall_keeper_a", char = 12, x = -50, y = 0, z = 0, f = 0, talk = "towns2.talk_stall_a", name = "towns2.stall_name" },
     { id = "stall_keeper_b", char = 26, x = 50, y = 0, z = 0, f = 0, talk = "towns2.talk_stall_b", name = "towns2.stall_name" },
     { id = "market_kid", char = 23, x = -20, y = 0, z = 130, f = 20, talk = "towns2.talk_market_kid", name = "towns2.kid_name" },
+    { id = "sq22_moll", char = 53, x = 30, y = 0, z = -72, f = 0, talk = "sq22.talk_moll", name = "sq22.moll_name", when = { flag = "i3.asked" } }, -- legends26: SQ22 ALLEY RUMBLE's giver
   },
   doors = {
     { id = "to_pyrite", x = 0, y = 0, z = 194, r = 10, to = { room = "M2_out", entry = 1, at = { 62, 187, 345 } } },
+    { id = "to_alleys", x = 52, y = 5, z = -180, r = 7, to = { room = "plus:sq22_alleys", entry = 1 }, when = { flag = "sq22.asked" } }, -- legends26: SQ22 ALLEY RUMBLE
   },
+  triggers = { { id = "sq22_alley_card", x = 52, y = 5, z = -174, w = 14, d = 8, script = "sq22.door_closed", when = { flag = "sq22.asked", is = false }, uxHint = { icon = "hand" } } }, -- legends26: the passage's closed line (A)
 }

@@ -31,6 +31,9 @@ G.__index = G
 G.DISABLE = false -- harnesses: draw the round-8 menus (side-by-side shots)
 G.W, G.H = 640, 480
 G.BATCH_CAP = 96   -- cached text batches before the cache is cleared
+G.SPACE_HALF_CELL = true -- uifx1: spaces advance cell / 2 (start.dol 0x800FCEB4 / 0x800FD3F0), as the game's text
+-- uifx1: Colosseum's fonts only (an XD field's text - Xd7Ui's instance, field.xd7ui - keeps its measured layouts)
+function G:halfSpace(f) return G.SPACE_HALF_CELL and f and f.cell and not (self.field and self.field.xd7ui) end
 
 local PATH = "data/generated/colosseum_ui.lua"
 
@@ -234,7 +237,7 @@ function G:textWidth(fontId, s)
   local f = self:font(fontId)
   if not f then return 0 end
   local w = 0
-  for _, c in ipairs(codes(s or "")) do local g = glyphOf(f, c); w = w + (g and g[3] or 0) end
+  for _, c in ipairs(codes(s or "")) do local g = glyphOf(f, c); w = w + ((c == 32 and self:halfSpace(f)) and math.floor(f.cell / 2) or (g and g[3] or 0)) end -- uifx1: a space = cell / 2
   return w
 end
 
@@ -262,7 +265,7 @@ function G:text(fontId, s, x, y, opts)
       local g = glyphOf(f, list[k])
       if g then
         if list[k] ~= 32 then b.batch:add(self:quad(img, g[1], g[2], g[3], g[4]), pen, g[5] or 0); sprites = sprites + 1 end
-        pen = pen + g[3]
+        pen = pen + ((list[k] == 32 and self:halfSpace(f)) and math.floor(f.cell / 2) or g[3]) -- uifx1: the text renderer (0x800FCEB4) advances a space by the font's cell width / 2, not the glyph's
       end
       b.upTo[k] = sprites
     end

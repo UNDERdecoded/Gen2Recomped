@@ -44,7 +44,7 @@ M.HELP = {
   gen3 = "Trade and battle with RUBY, SAPPHIRE, EMERALD, FIRERED and LEAFGREEN. They host the battles: enter your friend's BATTLE code. SHADOW POKeMON stay here.",
   tags = "Show the other players' names over their heads.",
   anon = "HIDDEN: other players in a world see TRAINER instead of your name.",
-  selfLook = "ON: Wes wears your MY LOOK in the field too. OFF: the game's own Wes (other players see your look either way).",
+  selfLook = "ON: Wes wears your MY LOOK in the field too. OFF: the game's own Wes (other players see your look either way). Saving a look in MY LOOK turns this ON (ALL ORIGINAL + SAVE turns it OFF).",
   trip = "LINK > GO TO THE LOBBY takes you to Pyrite Colosseum's counter to trade or battle. Your story and your place wait for you: LEAVE THE LOBBY or any door out brings you back.",
   back = "Back to the LINK menu.",
 }

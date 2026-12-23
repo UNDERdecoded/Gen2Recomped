@@ -96,7 +96,7 @@ function M.draw(ui, bag, L, age)
     if k == u.sel and frame then drawPart(frame, b[5] and 1 or 2, x - 3 * s, y - 3 * s, w + 6 * s, h + 6 * s) end
     if m then
       local cx, cy, r = x + (b[5] and 32 or 28) * s, y + (b[5] and 57 or 29) * s, (b[5] and 21 or 18) * s
-      local okF, img = pcall(require("src.xd.XdBattleHud").face, fake, m.species)
+      local okF, img = pcall(require("src.xd.XdBattleHud").face, fake, m.species, m) -- xd38m: + the member (XD001's dark face)
       if okF and img then
         local iw = math.min(img:getWidth(), img:getHeight())
         if img:getWidth() == img:getHeight() and iw >= 84 then iw = iw / 2 end -- a square sheet of four faces: the first
@@ -131,6 +131,7 @@ function M.draw(ui, bag, L, age)
     end
   end
   -- the prompt window and CANCEL (xd12: the action window instead of CANCEL while it is open)
+  if u.bare38 then return true end -- xd38m: the panels only (behind the move-learn lines: the talk box covers the prompt, Dolphin l3)
   local px, py, pw, ph = R(M.PROMPT)
   g.setColor(0.35, 0.35, 0.37, 0.95); g.rectangle("fill", px, py, pw, ph, 8 * s, 8 * s)
   g.setColor(ui.col.body); g.rectangle("fill", px + 6 * s, py + 6 * s, pw - 12 * s, ph - 12 * s, 6 * s, 6 * s)
@@ -138,8 +139,20 @@ function M.draw(ui, bag, L, age)
   local prompt = u.prompt or require("src.xd.Xd8Field").prompt(ui.f)
   if u.sub and party[u.sel] then prompt = { "Do what with", tostring(party[u.sel].name or "?") .. "?" } end
   if u.switch then prompt = X12.text(ui.f, "pocket_menu", 15043, "Move to where?") end
+  if u.item20 then prompt = { "Do what with", "an item?" }; pcall(function() local X20 = require("src.xd.Xd20Menu"); prompt = X20.fmt(X20.pm(ui.f, 15044))[1] or prompt end) end -- xd20: 15044
+  if u.msg20 then prompt = u.msg20 end -- xd20: the GIVE / TAKE line
   if type(prompt) == "table" then for i, l in ipairs(prompt) do text(l, px + 18 * s, py + (10 + (i - 1) * 24) * s, 0.9) end
   else text(prompt, px + 18 * s, py + 14 * s, 0.9) end
+  if u.item20 or u.sub then -- xd20: the windows' own elements (0x4F SUMMARY / SWITCH / ITEM / CANCEL, 0x5D GIVE / TAKE / CANCEL)
+    local okW = pcall(function()
+      local X20 = require("src.xd.Xd20Menu")
+      local E = u.item20 and X20.EL.ITEM or X20.EL.ACTION
+      local labels = {}
+      for i, id in ipairs(E.texts) do labels[i] = X20.label(ui.f, id) or X12.text(ui.f, "pocket_menu", id, X12.SUB[i] or "?") end
+      X20.rowsWindow(ui, E, labels, (u.item20 or u.sub).sel, ox, oy, s, u.item20 or u.sub) -- xd20 (r21 menus): + the state for the window from its own data
+    end)
+    if okW then return true end
+  end
   if u.sub then
     local sx, sy, sw, sh = R(M.SUBWIN)
     g.setColor(0.35, 0.35, 0.37, 0.95); g.rectangle("fill", sx, sy, sw, sh, 10 * s, 10 * s)

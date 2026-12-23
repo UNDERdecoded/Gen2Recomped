@@ -165,7 +165,7 @@ local R2 = {
       y = -60,
       z = 15330,
       f = 1,
-      door = { at = 0, to = { room = "plus:sable_ranch_rest", entry = 1 }, back = 5, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:sable_ranch_rest", entry = 1 }, back = 5, r = 22 },
       interior = {
         room = "plus:sable_ranch_rest",
         title = "RANCH REST HOUSE",
@@ -187,7 +187,7 @@ local R2 = {
       y = -60,
       z = 15330,
       f = 1,
-      door = { at = 0, to = { room = "plus:sable_ranch_mart", entry = 1 }, back = 6, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:sable_ranch_mart", entry = 1 }, back = 6, r = 22 },
       interior = {
         room = "plus:sable_ranch_mart",
         title = "RANCH SUPPLY",
@@ -210,7 +210,7 @@ local R2 = {
       y = -60,
       z = 15330,
       f = 1,
-      door = { at = 0, to = { room = "plus:sable_ranch_house", entry = 1 }, back = 7, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:sable_ranch_house", entry = 1 }, back = 7, r = 22 },
       interior = {
         room = "plus:sable_ranch_house",
         title = "RANCHER'S HOUSE",
@@ -359,4 +359,15 @@ do
   seg.falls[#seg.falls + 1] = { f = 125, h = 120, id = "r1_verge_falls", level = 83, pool = { r = 94, rate = 0.036, wild = "roads7.r1_brook" }, r8 = true, title = "VERGE FALLS", w = 80, x = -340, z = 3500 }
 end
 -- ROAD round 8 END
+-- polishA (POLISH A, 2026-12-21; user: "the doorways are proper doorways"): R1's doors into ROSKA'S DUGOUT and the SUNKEN
+-- SHRINE (added by quests/desert) stood on open sand: road/RoadEntrances.CAVE_IDS gives them the cave mouth (no stop: the
+-- shrine lies inside the storm, where no stop may stand).
+-- polishA round 2: the E13 flats' track (quests/e13 adds the door, shown with its offer) gets a wind-cut rock arch over the ruts,
+-- in this road's own props (none of the quest's data touched); same `when` as the door, y read off the land (kit polish_A HEIGHTS)
+do
+  local E13 = { all = { { credits = true }, { flag = "e2.done" }, { flag = "e3.done" }, { flag = "e4.done" }, { flag = "e5.done" }, { flag = "e6.done" },
+    { flag = "e7.done" }, { flag = "e8.done" }, { flag = "e17.done" } } }
+  room.props = room.props or {}
+  room.props[#room.props + 1] = { id = "pa_e13_arch", piece = "desert.rock_arch", x = -660, y = 79, z = 10520, f = 90, scale = 0.9, solid = false, when = E13 } -- polishA
+end
 return room

@@ -34,6 +34,11 @@ S.PAGES = { 0x54, 0x56, 0x58 }
 S.WHITE, S.GOLD, S.DIM = { 1, 1, 1, 1 }, { 1, 0.86, 0.35, 1 }, { 0.75, 0.8, 0.85, 1 }
 S.SHADOW = { 0, 0, 0, 0.6 }
 S.EXP_FILL = { 0.35, 0.75, 1, 1 } -- reconstructed
+S.MOVE_INFO = true -- uifx1: the moves page's view / info modes (Dolphin)
+S.ROW_FONT = 3     -- uifx1: the move rows in the narrow font (was 1)
+S.STARTER_MEMO = true -- uifx1
+S.STARTERS = { [196] = true, [197] = true } -- uifx1: 0x80095B84 (species 0xC4 / 0xC5)
+S.PP_LABEL_DX = 231 -- uifx1: "PP:" 231 right of the row frame (Dolphin p4)
 
 local function clean(s) return ((s or ""):gsub("\1%z", " "):gsub("\1.", ""):gsub("[%z\2-\31]", "")) end
 
@@ -83,11 +88,24 @@ function S.pageKey(bag, W, u, key)
     k = key == "right" and (k % #S.PAGES + 1) or ((k - 2) % #S.PAGES + 1)
     if W:window(S.PAGES[k]) then u.page = S.PAGES[k] end
     u.moveSel = 1
+    u.moveInfo = nil -- uifx1
     PA.sound(bag, W, PA.SUMMARY, "move")
     bag.stats.summaryPages = (bag.stats.summaryPages or 0) + 1
     return true
   end
-  if u.page == 0x56 and (key == "up" or key == "down") then
+  -- uifx1 (Dolphin): the MOVES page opens with no row chosen and empty BATTLE / CONTEST EFFECT boxes; its bar says
+  -- "A INFO": A chooses a row (then up / down, the row's POWER / ACCURACY / description), B leaves that mode
+  if S.MOVE_INFO and u.page == 0x56 and (key == "return" or key == "space" or key == "z" or key == "kpenter") and not u.moveInfo then
+    u.moveInfo, u.moveSel = true, 1
+    PA.sound(bag, W, PA.SUMMARY, "decide")
+    return true
+  end
+  if S.MOVE_INFO and u.page == 0x56 and (key == "escape" or key == "backspace" or key == "x") and u.moveInfo then
+    u.moveInfo = nil
+    PA.sound(bag, W, PA.SUMMARY, "cancel")
+    return true
+  end
+  if u.page == 0x56 and (key == "up" or key == "down") and (u.moveInfo or not S.MOVE_INFO) then
     local m = bag:party()[u.mon] or {}
     local n = math.max(1, #(m.moves or {}))
     u.moveSel = u.moveSel or 1
@@ -151,13 +169,27 @@ local function info(bag, W, ui, u, put, m, vb, d)
   local ab = m.ability
   if ab and ab > 0 and d.abilities then
     local an = textOf(bag, d.abilities[ab])
-    if an and lines[1] then put(lines[1], clean(an), { color = S.GOLD }) end
+    if an and lines[1] then put(lines[1], clean(an), { color = S.STARTER_MEMO and S.WHITE or S.GOLD }) end -- uifx1: white in Dolphin
     local desc = d.abilityDesc and textOf(bag, d.abilityDesc[ab])
     if desc and lines[2] then put(lines[2], clean(desc)) end
   end
   -- the nature line (y 402)
   local nn = d.natures and textOf(bag, d.natures[m.nature])
-  if nn and lines[3] then put(lines[3], natureLine(bag, W, ui, clean(nn), m.metLevel)) end
+  if nn and lines[3] and S.STARTER_MEMO and S.STARTERS[m.species] then
+    -- uifx1 (0x80095B40..): ESPEON / UMBREON (species 196 / 197) print 11235 "<nature> nature." (the word in the colour
+    -- code 0x38's yellow) and the memo 11236 "<player>'s old friend." (Dolphin p3: "JOLLY nature." / "WES's old friend.")
+    local e = lines[3]
+    local th = ui:lineHeight(1)
+    local y = e.y + (e.h - th) / 2
+    local nm = clean(nn) .. " "
+    ui:text(1, nm, e.x, y, { color = S.WHITE, shadow = S.SHADOW })
+    ui:text(1, "nature.", e.x + ui:textWidth(1, nm), y, { color = S.GOLD, shadow = S.SHADOW })
+    local memo = bag:pocketText(11236, nil)
+    local player = "WES"
+    pcall(function() player = require("src.colosseum.field.FieldNames").get(bag.f).player or player end)
+    if type(memo) == "string" and lines[4] then put(lines[4], clean((memo:gsub("\1%+", player)))) end
+  elseif nn and lines[3] then put(lines[3], natureLine(bag, W, ui, clean(nn), m.metLevel)) end
+  if m.campMemo and lines[4] then put(lines[4], m.campMemo .. (m.campMark and ("  " .. m.campMark) or "")) end -- camp1: a POKeMON freed from a Colosseum+ enemy camp: its trainer memo (plus/enemycamp)
   -- EXP / to the next level
   if sp then
     local cur = m.exp or 0
@@ -194,16 +226,20 @@ local function movesPage(bag, W, ui, u, put, m, d)
   table.sort(frames, function(a, b) return a.y < b.y end)
   table.sort(typeBoxes, function(a, b) return a.y < b.y end)
   local vb = PA.valueBoxes(W, 0x56)
-  for mid, v in pairs(vb) do put(v.label.e, clean(W:label(mid, ui, 1) or "")) end
+  if u.moveInfo or not S.MOVE_INFO then for mid, v in pairs(vb) do put(v.label.e, clean(W:label(mid, ui, 1) or "")) end end -- uifx1: POWER / ACCURACY only in the info mode (Dolphin)
   u.moveSel = u.moveSel or 1
   local list = m.moves or {}
+  if S.MOVE_INFO and frames[1] then -- uifx1: the LEARNED MOVES tab (sprite 289 on menu_013) and "PP:" on every row (Dolphin)
+    local sp = W.doc.sprites[289]
+    if sp and type(sp.t) == "string" then love.graphics.setColor(1, 1, 1, 1); ui:drawRect(sp.t, sp.x, sp.y, sp.w, sp.h, frames[1].x - 3, frames[1].y, sp.w, sp.h) end
+  end
   for k = 1, math.min(4, #list) do
     local id = list[k]
     local row = mv[id]
-    local fr = frames[k]
+    local fr = frames[k + (S.MOVE_INFO and 1 or 0)] -- uifx1: the first row frame holds the LEARNED MOVES tab (Dolphin), moves in rows 2..5
     if fr and row then
-      local sel = k == u.moveSel
-      local tb = typeBoxes[k]
+      local sel = k == u.moveSel and (u.moveInfo or not S.MOVE_INFO) -- uifx1
+      local tb = typeBoxes[k + (S.MOVE_INFO and 1 or 0)]
       local tn = d and d.types and textOf(bag, d.types[row.type])
       if tb and require("src.colosseum.front.TypePic6").draw(bag.f, W, ui, tb, row.type) then tn = nil end -- front r6: the move's type picture (0x80094650)
       if tb and tn then
@@ -213,17 +249,18 @@ local function movesPage(bag, W, ui, u, put, m, d)
       end
       local name = textOf(bag, row.name) or ("#" .. id)
       local x0 = tb and (tb.x + tb.w + 6) or (fr.x + 90)
-      ui:text(1, clean(name), x0, fr.y + (fr.h - ui:lineHeight(1)) / 2, { color = sel and S.GOLD or S.WHITE, shadow = S.SHADOW })
+      ui:text(S.ROW_FONT, clean(name), x0, fr.y + (fr.h - ui:lineHeight(S.ROW_FONT)) / 2, { color = sel and S.GOLD or S.WHITE, shadow = S.SHADOW }) -- uifx1: the narrow font (Dolphin)
       local ppMax = row.pp or 0
       local pp = (m.pp and m.pp[k]) or ppMax
       do local okI, I51 = pcall(require, "src.colosseum.field.Items51"); if okI and I51.ppOf and m.moves and m.moves[k] == id then pp, ppMax = I51.ppOf(m, k, row.pp or 0) end end -- items: PP UP maxima, a replaced move's old PP not shown
-      local ppText = ("%d/%d"):format(pp, ppMax)
-      ui:text(1, ppText, fr.x + fr.w - 12 - (ui:textWidth(1, ppText) or 60), fr.y + (fr.h - ui:lineHeight(1)) / 2,
+      local ppText = (S.MOVE_INFO and "%2d/%3d" or "%d/%d"):format(pp, ppMax) -- uifx1: Dolphin "18/ 25"
+      if S.MOVE_INFO then ui:text(S.ROW_FONT, "PP:", fr.x + S.PP_LABEL_DX, fr.y + (fr.h - ui:lineHeight(S.ROW_FONT)) / 2, { color = sel and S.GOLD or S.WHITE, shadow = S.SHADOW }) end -- uifx1
+      ui:text(S.ROW_FONT, ppText, fr.x + fr.w - 12 - (ui:textWidth(S.ROW_FONT, ppText) or 60), fr.y + (fr.h - ui:lineHeight(S.ROW_FONT)) / 2,
         { color = sel and S.GOLD or S.WHITE, shadow = S.SHADOW })
     end
   end
   local row = mv[list[u.moveSel] or -1]
-  if row then
+  if row and (u.moveInfo or not S.MOVE_INFO) then -- uifx1: the effect boxes stay empty until A
     local pw = vb[11221] and vb[11221].box
     local ac = vb[11222] and vb[11222].box
     if pw then put(pw.e, (row.power or 0) > 1 and tostring(row.power) or "---", { align = "right" }) end

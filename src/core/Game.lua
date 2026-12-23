@@ -116,6 +116,7 @@ function Game:load()
   -- Discord Rich Presence: map name / battle status on the player's profile.
   -- Soft-fail: missing Discord / IPC errors must never block boot.
   pcall(function() require("src.core.DiscordPresence").init(self) end)
+  pcall(function() require("src.online.discord.Discord").installGame(self) end) -- discord1: LINK > DISCORD, Social SDK
   -- The online screens' platform gate (src/ui/online/OnlineGate.lua): a
   -- device that cannot go online says so when LINK / a world / the GTS
   -- opens, the Switch asks about homebrew risk once, Windows gets a one-time

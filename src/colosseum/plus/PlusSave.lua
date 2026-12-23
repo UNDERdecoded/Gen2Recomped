@@ -182,6 +182,10 @@ function M.open(path, io_)
     if type(doc.road) == "table" then self.doc.road = M.cleanRoad(doc.road) end
     do local okC, PC = pcall(require, "src.colosseum.plus.PlusContinue"); if okC then self.doc.cont = PC.clean(doc.cont) end end -- legends r2: the continue twin record
     if type(doc.daycare) == "table" then local okD, dc = pcall(require("src.colosseum.plus.daycare.DayCareRules").cleanStore, doc.daycare); if okD then self.doc.daycare = dc end end -- dex2: the Agate Day-Care (residents, Orwin's egg, the egg counter)
+    if type(doc.trades) == "table" then local okT, tr = pcall(require("src.colosseum.plus.trade.FieldTrade").cleanLog, doc.trades); if okT then self.doc.trades = tr end end -- legends28: the in-field trades' log (plus/trade/FieldTrade)
+    if type(doc.btHold) == "table" then local okH, hd = pcall(require("src.colosseum.plus.facility.BattleHall").cleanHold, doc.btHold); if okH then self.doc.btHold = hd end end -- legends29: a party held by the BATTLE HALL's rental format
+    do pcall(function() require("src.colosseum.plus.summon.SummonField").registerOutpost() end); if type(doc.summon) == "table" then local okS, sm = pcall(require("src.colosseum.plus.summon.SummonState").clean, doc.summon); if okS then self.doc.summon = sm end end end -- summon1: the SIGNAL / BLANK TOME known to OutpostState.clean (below), the summon record (plus/summon)
+    if type(doc.outpost) == "table" then local okO, op = pcall(require("src.colosseum.plus.outpost.OutpostState").clean, doc.outpost); if okO then self.doc.outpost = op end end -- build1: ORRE OUTPOSTS (bag, tools, kits, nodes, bases; plus/outpost/OutpostState.clean)
     self.loaded = true
   end
   return self

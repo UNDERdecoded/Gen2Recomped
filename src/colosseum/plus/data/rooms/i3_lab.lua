@@ -27,6 +27,7 @@ return {
     wallH = 100,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
+    camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera)
     dress = { floor = FLOOR, wall = WALL, band = { room = "D1_labo_B1", mat = 17, px = { 768, 640, 256, 64 }, tile = 60, h = 6 }, trim = BAND, plate = PLATE },
     walls = {
       -- the boring machine's bed (north) and the rock it is cutting

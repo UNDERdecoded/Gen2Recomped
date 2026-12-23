@@ -23,6 +23,7 @@ function M.script(p, host)
     return #list, table.concat(names, ", ")
   end
   function p.pgSnagged(key) return p.flag("shadow.snag_" .. tostring(key)) and true or false end
+  pcall(function() require("src.colosseum.plus.umbral.E16Survey").script(p, host) end) -- postgame6: p.surveyEval / surveyDaily / surveyRibbon (E16 ORRE SURVEY)
   return p
 end
 

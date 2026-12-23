@@ -365,7 +365,7 @@ function M.wrapRules(R)
     local r = oCheckEnd(b, ev, ...)
     -- a KO's replacement switches in: its ability
     local ins = {}
-    for i = n0 + 1, #ev do local e = ev[i]; if e.t == "switch" and e.mon then ins[#ins + 1] = e.mon end end
+    for i = n0 + 1, #ev do local e = ev[i]; if e.t == "switch" and e.mon and not require("src.colosseum.battle.KoSpike80").koPick(b, e) then ins[#ins + 1] = e.mon end end -- r81: the player's KO pick's ability waits for the choice (battle/KoSpike80.applyPending)
     if #ins > 0 and not b.over then pcall(M.switchIn, b, ins, ev) end
     return r
   end
@@ -413,7 +413,8 @@ function M.opening(app)
     M.set(b, kind, true, "field")
     local T = M.TEXT[kind]
     fxEvent(ev, kind, "cont")
-    if T.field then ev[#ev + 1] = { t = "msg", id = T.field, vars = {} } end
+    local fl = T.field or T.cont -- weather2: SUN / HAIL have no battle-start line on the disc: their "goes on" line ("The sunlight is strong." / "Hail continues to fall.")
+    if fl then ev[#ev + 1] = { t = "msg", id = fl, vars = {} } end
     M.stats.field = M.stats.field + 1
   end
   local list = actives(b)

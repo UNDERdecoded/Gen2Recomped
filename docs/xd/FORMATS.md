@@ -871,6 +871,968 @@ without; 0x8005BFCC moves a row from 1 on one further without the P*DA; then 0 t
 * **camera_shake_data.fsys**: nine type-0x04 DATs (short / medium / long x weak / medium / strong) - the shakes'
   camera animations (not imported).
 
+## Round 23 (XD-MAP): the world map's code and data
+
+Read from start.dol (kit xd23map tools/: wmparts.py, wmwin.lua, destrows.lua, relslots.lua, nullbake.lua, imp23.lua;
+the disassembly cache tmp/dall.txt; runtime `src/xd/Xd23Map.lua`, import `src/xd/Xd23MapImport.lua`, cacheVersion 23).
+Round 4's reading ("which places are open, the markers' positions and the scooter trip are not read") is replaced:
+
+* **The object.** 40.60 (slot) = 0x8005EE90: r13 - 0x5536 = the slot, mode byte r13 - 0x5534 = 1, floor change to
+  **floor 0x3A8** (the map floor). A plain map exit leaves the mode 0. The floor creates the map object
+  (0x800100E4: 0x48 bytes at r13 - 0x5728; init 0x80012064, update 0x800113D0, window callbacks 0x80010158 /
+  0x80010128 / 0x8001005C, element callback 0x80010188). +0x08 = a 0x94-byte state (+0x00 the mode, +0x2C / +0x30
+  the cursor's ordinal, +0x34 the room to go back to, +0x48 a marker is appearing, +0x60 the vehicle row ...),
+  +0x0C = per-slot 0x2C records (+0x00 the marker object, +0x04 its clip, +0x08 its world place, +0x14 eight
+  neighbours, +0x1C its 640 x 480 place, +0x28 distance / bearing to every other slot), +0x10.. the cursor, +0x44 the
+  camera (0x68 bytes).
+* **The open list** (0x80012064): slot k is shown when its unlock id (row +0x04) is 0 or the game value is set;
+  the shown slots in row order are the cursor's ordinals (0x80428080, count r13 - 0x5720). The cursor starts on the
+  slot whose room is the floor the player left (0x801204D0 -> 0x800130B4; mode 1: 0x80013044 with the 40.60 slot,
+  a locked slot -> row 6's room).
+* **State** (0x8001300C): id 0 -> 2, else the game value: 0 locked, 1 opened by a scene, 2 travelled (0x80012FD8
+  writes 2 after a trip, called at 0x80011688).
+* **w_map's objects**: `0x1853 << 16 | 0x1000` = the island (its material clip played by 0x8009E5FC), `0x10NN`
+  (NN 1..0x12) the 18 MARKERS (row +0x0C), `0x1013` the CURSOR. In the cache: the room record's props, set NN + 1.
+  Clips (0x8009E548 (obj, id, clip, loop, start), rate 0.5 a tick): markers 0 hidden, 1 appear (travelled) -> 2
+  idle, 6 appear (open) -> 7 idle, 4 / 8 under the cursor, 3 / 7 mode 1's place, 5 / 9 chosen (0x800128FC +
+  0x80013234 at the start, the per-frame machine 0x800133CC, jump table 0x80312384); cursor clip 1 looping, 2 once
+  on a pick (0x80012BC0).
+* **The camera** (0x800123A8 per frame): eye = target + Ry(c) (0, b, a), looking at the target, the field of view
+  d (0x800EC7F4). The CAMERA ROWS are in worldmap_menu_rel (prolog store 0x804E87E4, count 0x804E87E0; 0x1C rows:
+  offset x y z, a b c d): rows 0..17 all (0, 10, 0) 80 50 0 40, row 0x12 (-50, 0, -40) 80 60 0 50, row 0x13
+  (10, 0, -15) 150 130 0 40 (the overview once slot 5 is open). The glide (0x800126A0): speed += 0.0001 x seconds
+  (r13 - 0x7F90), at least 0.01 a frame; t += speed (max 1); every value = lerp(value, target, t). The start
+  (0x80011E60): target = the overview, mode 0 sets the current values to the player's marker with row slot's
+  a b c d (the zoom OUT); a pick (0x800124D8): target = the chosen marker + its row (the zoom IN). The cursor's
+  moves do not move the camera (only with the debug byte r13 - 0x5724).
+* **The moves** (0x800105D8, window callback): the direction code (0x80116A18: 1 up, 2 down, 4 left, 8 right and the
+  pairs; the stick when the cross is idle) -> direction 0..7 (0 right, 2 down, 4 left, 6 up on the screen); the
+  neighbour = the slot record's +0x14 + dir. Blocked while the cursor glides (+0x1C) or a travelled marker is still
+  appearing (+0x48). The NEIGHBOUR TABLE (0x80011A5C / 0x80011730, every frame): each marker projected on the
+  640 x 480 frame (x = 320 + f x / -z, y = 240 - f y / -z, f = 240 / tan(fov / 2)), then for half widths 22.5 deg,
+  + 5 deg a pass, up to 75 deg (r13 - 0x7F88 / - 0x7F84 / - 0x7F8C): the nearest open marker under 700 px (r13 -
+  0x7F98) whose bearing atan2(dy, dx) lies within the half width of a direction not yet given (0x80011D2C).
+* **The cursor's glide** (0x80013278): t += 2 x seconds, done at 0.7 (r13 - 0x7F94); place = lerp(place, target, t)
+  every frame; mode 1 bobs y = 5 + 5 sin(2 pi t).
+* **Window 0x54** (group 1, sound set 10: open 0x14, close 0x15, cursor 0x1E, decide 0x11, cancel 0x12): the 18
+  place-name rows 0x147.. (text 60020..) are DEBUG (drawn only with r13 - 0x5723, the cursor's in 0x2244EE); the
+  hints 0x38F..0x394 (A / B icons 0xAA / 0xAB, plates 0x87 / 0x86) + texts 0x3A6 CONFIRM (54519) / 0x3A5 EXIT (54520)
+  in mode 0 only; the picture 0x395 (23, 326, 138 x 117: part 0x33F while open, row +0x10 once travelled,
+  0x80012CB8); the panel 0x396..0x3A3 (uv_str_wmap_00 parts 0xB6 / 0xB7 / 0x1D9 / 0x1DA / 0x1DB); the description
+  0x3A4 (178, 340, 436 x 96) at y - 4 (0x80012D80): mode 0 = the stage list's id for the slot (0x80012E78 /
+  0x80012F0C: the list = the count of lists whose milestone story value is reached - 1), mode 1 = row +0x20 (and a
+  narration 0x80155144 (0x59, row +0x02 or 0x1772)).
+* **A / B** (0x800114BC): B = the slot the player came from. Then 0x800124D8 (zoom, marker clip 5 / 9, cursor clip
+  2); the same slot: frames until the camera's t = 1, then 0x801202E0 (that room); another slot: a fade (0x8014F734
+  (2, 40)) and **THE TRIP** (0x80010A68): terrain = row +0x14 (0x1B4A = move_demo, the desert; else 0x1FDA
+  move_demo_B, the forest; their parts 0x1001 / 0x1002); travel row = a random 0 / 1, + 2 unless the screen bearing
+  from -> to is in [90, 270) deg; rows (r13 - 0x7FA0 desert 0x80312278, r13 - 0x7F9C forest 0x803122B8; 16 bytes):
+  the null model (null_des_l1 ...), its animation, the joint the vehicle rides (+0x0A = 1), the camera (cam_des_l1
+  ...); the VEHICLE row (0x80011148 -> 0x803122F8, seven 0x14 rows: scooter_N100 model + animation in
+  worldmap_char.fsys, three particle joints): story >= milestone row 68 (710) -> 4 / 5 / 6, else by the player
+  record's +0x939 / +0x959 (0, 1, 2, 3); the vehicle plays clip 8 looping (0x80010E90) riding the null's joint
+  (0x8009E27C), dust banks 0x20D0 / 0x20CF (vehicles 0-3) or 0x213E / 0x213D (4-6) on its joints; the camera plays at
+  0.5 (0x80011320); a fade from black over 1.5 s (r13 - 0x7F7C); the engine 0x5B2 (0x5DC for 4+); until the null's
+  clip is 60 frames from its end; then the sound stops, 0x80012FD8 (travelled) and the floor change.
+* **Null paths**: worldmap.fsys's null_des_l1 / _l2 / _r1 / _r2, null_mori_* (type 0x04, 2 joints, one 150-frame
+  clip, no mesh) - baked like the opening's rig (Xd16Import.bake).
+
+## Round 24 (XD-STORY): the 1085 door, the common script, the TV mesh, prize money, the whiteout byte, foe natures
+
+* **D5_factory_top -> D5_factory_hat (story 850 -> 860)**: the door row 121 (room 70, door 0, set 1, open flag 1085, no
+  lock flag) is opened by the ROOM's own script: ev_factory_stop_3 (the third of factory_stop_check's player rectangles,
+  entered IN ORDER after story 850 - the local L0[0] counts 0 / 1 / 2: rectangle 1 and 2 run ev_factory_stop_2's shake,
+  rectangle 3 ev_factory_stop_3) calls **38.24 (room, 121, 0)** (mode 0: no lock flag -> the open flag 1085 set), then
+  SMARTON's battle 366, flags 2120 / 1297 / 1351. Round 23 searched the scripts for the number 1085 (the flag), not for
+  the door ROW 121: nothing in the port was missing - the kit's driver had walked the rectangles at story 840 (before
+  ev_factory_stop_1's 850) and never again. The interaction table's come-near row of the same plane (door 121, method 2)
+  is the common door_open (38.24 mode 0) - it would open the door too once the player touches the plane.
+* **0.142 (id, args ...)**: id 0x0596xxxx = the COMMON script's function id & 0xFFFF (common_rel's TCOD: 0 modify_floor ..
+  5 door_open, 6 elevator, 14 use_pcbox, 19 watch_common_tv, 20 watch_common_news, 23 flagshop, 24 tv_flag_check,
+  25 restart_fade_in). The caller's other arguments are the function's: M6_junk_1F's modify_floor = 0.142 (0x05960018,
+  1, 0x15621003) -> tv_flag_check, whose L1[1] (the last argument) is the TV model handed to 38.50. watch_tv = 0.142
+  (0x05960014, 0) -> watch_common_news. 15 rooms' modify_floor call it (the houses' TVs), D1_labo_B1 3 times.
+* **tv_flag_check** (common fn 24): by story (964 >= 890 / 780 / 660 ..) and value 2109 the screensaver movie
+  (38.50 (2502 or 2454 ..., 1, 1, model, 64, 48) - 64 x 48 on the room's TV set) - every TV room's screensaver.
+* **The trainer class table** (slot 0x804E8954 = r13 - 0x74CC, count at 0x804E8950; getter 0x801FD7DC): 0x0C-byte rows,
+  +0x00 u16 the class's PAY (0x801FD7C4), +0x06 u16 the class name id (7001 + k); 51 rows (0..3 empty).
+* **The prize** (0x8021A790, the battle script's prize command): level = the highest of the foe's six POKeMON
+  (0x80204CC8 alive-or-not test, 0x802037F4 the level) and of the player's own POKeMON whose 0x80148E84 reads 1;
+  PRIZE = factor x level x 0x801FE250 (the player trainer's +0x3538: the multiplier, 1) x the foe class's pay
+  (0x801FFFD8 on the foe trainer = its class); factor = 4 when 0x801F732C (0) is set (the battle KIND row's +0x0A:
+  kinds slot 0x804E8974 = r13 - 0x74AC, 0x20-byte rows, 0x801EFA24 / 0x801EF8E0; the kind = battle row +0x00,
+  0x801F19B4) - then the prize goes to 0x801C8128 (a running total), else 1 when the battle STYLE's trainers a side
+  (styles slot 0x804E8944 = r13 - 0x74DC, 8-byte rows, +0x02, 0x801F02F8 / 0x801F0258; the style = battle row +0x02)
+  is <= 1, else 2. Otherwise 0x8014C8C0 (player, prize) adds the money and the line takes 0x2F / 0x4B = the prize,
+  0x13 = the player's name (fight text 20023).
+* **The deck rows' +0x1E / +0x1F**: Story deck rows' +0x1E values (USA disc): 0x02, 0x30, 0x58, 0x60, 0x62, 0x90 ..
+  -> (>> 3) the natures 0, 6, 11, 12, 12, 18 (round 22's accessors); +0x1F 0x80 on one row.
+* **The common script's characters**: its CHARACTER values name its own GIRI table (the port swaps the room's for the
+  common one while it steps).
+* **The TV set's materials (import)**: a room whose own script calls 38.34, 38.50 or 0.142 gets every static model set
+  (no AnimJoints, set > 1) tagged like SetHide114's sets (rec.sets114: 19 rooms, 49 sets on the USA disc; M6_junk_1F's
+  set 4 = one material, the screen at x -7..7, y 15..25, z -46.9); 38.34's row +0x08 / 38.50's model argument
+  (0x1000 + k) picks set k, the movie's frame is drawn as those parts' image.
+* **The TV tables were never in a cache** before v24: Xd22MovieImport.finish read imp.xdRels, which XdImport clears
+  right after the floors step (before the finishes) - every floor's tv came out {} and 38.34 started nothing. v24 keeps
+  the RELs for it (16 floors, 193 rows; M6_junk_1F rows 0..6 all kind 1, loop 1, model 0x15621003).
+* **38.63 (k)** (0x801C17D4 -> 0x800A6D2C): k kept at r13 - 0x53B4, then the special floor **0x3A9** (0x80126320; its module
+  0x800A66D0 loads file 0x1B87's model and branches on k) - the ROBO KYOGRE crossing. Callers: M6_out ev_mechakyogre
+  (k = 0, after 0.131 (968, 0)) and D6_out_foot (k = 1). **38.30 (a, fn)** (0x801C0E08 -> 0x8011E954): 0x80436F2C +0x2C = a,
+  +0x28 = fn (M6_out: (0, 0x05960008 = the common fade_in)) - the next floor's arrival function. D6_out_foot's preprocess
+  writes story 890 on any entry once 880 is reached.
+* **A rid-0 floor row**: common_rel's floor table has a row with id 0 whose npcs / entries / boxes records are floor 83's
+  (giri 2052 = D6_fort_5F). XdFloors.match walked the floors in pairs() order, so the rid-0 row took D6_fort_5F's REL
+  first: floor 83 had no room, D6_fort_4F's lift up and D6_fort_6F's lift down (rid 83) had `to = false` and the room
+  graph had no way from Citadark's foot to the dome. The match now takes the floors in id order with 0 last (only
+  D6_fort_5F changes on the USA disc).
+* **The ending**: D6_dome_2F ev_last_fight (950 / 960 / 970) ends with 38.49 to floor 183 (the ending_Scene rooms:
+  ending_Scene01 .. 12_2, ending_SpecialScene01 / 02); the movies `ending` / `staffroll` are in xd_movie22.
+
+## Round 30 (XD-MENUS): the mart's windows, the level-up lead, the PC's gender mark
+
+<!-- xd20 (r30 menus) -->
+Read from start.dol (kit xd24m `tools/fx.py`, `tools/findwin30.lua`); runtime `src/xd/Xd30Mart.lua`.
+
+* **The mart flow** (native 40.39 = 0x80063204 -> menu floor 0x3A4 -> 0x8006314C): the shop row's +1 byte (the title
+  index into 0x803C2598) is also the FLOW: 0 / 5 / 6 the mart (0x80063028), 1 0x80062B94, 2 .. 4 0x80062A0C (coupon /
+  other exchanges, not read); shops 0x10 .. 0x12 swap in 0x80063334's (BATTLE CDs). 0x80063028: line 0 (code 0x4B the
+  money, 0x59 = 6002) in a system window of STYLE 2 (0x8011743C (2, msg, 1, 0, the line row's byte 0) = window 0x33 -
+  the line row's first byte is the TYPING VOICE argument), then the choice window 0x80064BA0 (0, 0x803C25C0 = 15027 /
+  15028 / 15029, 3, x 70, y 60, 0): 0 BUY (0x80062D08), 1 SELL (0x8002658C (3, shop, 0): the bag), 2 / -1 -> line 2.
+  After BUY / SELL: line 1, the menu again.
+* **Lines** go through 0x80060E80 / 0x80060D88 / 0x80060D08 (a formatted line of the shop's row); 0x80060E80 plays sound
+  0x13 first for lines 5 (no money), 6 (no room), 8 (the key-item refusal), 11 (can't buy).
+* **The choice window 0x59** (one dummy element; draw 0x8007D7B0, keys 0x8007DBC4 - wraps both ways; open 0x24 /
+  close 0x17B): r13 - 0x7E38 .. - 0x7E28 = 12 (row gap), 8 (extra width), 5 (cursor x), 2 (dy), 5 (capsule extra); W =
+  the widest measure + 26 + 8, H = the heights + 12 between; the frame by the window's byte (0 N 4 0x80063FBC, 1 N 5,
+  0x7F N 1) at (0, 0); row i at r = 1 + i (h + 12), its text at (26, r); the selected row: when the tallest text is
+  >= 20 the capsule 0x8006439C (style 0) at (0, r - 5) W + 5 wide and the cursor part 0x7D at (5, r + 2), else style 1
+  at (-1, r - 6) and the cursor 0xC2 at (5, r).
+* **BUY 0x80062D08**: the list window 0x3C (0x80062438: data +0x08 the items, +0x0C the count, +0x10 / +0x14 / +0x18
+  the slide offset / "the list moved" / the blink, +0x1C the state 0, +0x1D flags); a key item (type 6) needs item
+  0x200 in the bag (else line 8); 0x800625C8 = min(99, money / price) (99 when the price is 0) <= 0 -> line 5;
+  0x800634E8 -> one only (no box); else line 12 (code 0x2D the item) is formatted INTO THE DESCRIPTION (0x80061538 ->
+  r13 - 0x5514, element 0x7C) and the quantity box 0x800612B0 (1, max, price, 0) -> n (0 or B = cancel, back to the
+  list); line 3 (0x2D the item, 0x2F n, 0x4B the total) + YES / NO 0x80065180 (0, -1, -1, 0) = window 0x35 at its own
+  spot; 0x8014C9F0 (0, item) < n -> line 6; else sound 0x1A (0x801851A0), money - total (0x8014C870), the items
+  (0x8006135C), line 4; then item 4 (POKe BALL) x >= 10 with 0x8014C9F0 (0, 0xC) >= 1 -> line 7 + one PREMIER BALL (0xC).
+* **Window 0x3C** (group 1, 52 elements, set 1, open 0x78 / close 0x7C): the frame 0xE1 (24, 40, 324 x 396) / 0xE9 /
+  0xE8 / 0xDA / the corners 0x150; the capsule 0x63 (part 0xC3, 25, 109, 322 x 28; callback 0x80061F04: y = 109 + 30 k,
+  + the slide offset while the list itself did not move); the cursor 0x64 (callback 0x80061DF4: the element hidden,
+  the chain 0xC2 drawn at its row + 30 k); the rows 0x65 (50, 114, 284 x 297; 0x80061B2C): clipped to 0x66 (50, 110,
+  284 x 303) by 0x8010B4D8, ten rows 30 apart (eleven while sliding), the name (0x8015EB1C) at x 0, "$" 17071 at w -
+  width(99999) - width("$"), the price (0x8015EA84) right-aligned with 17230 - or 50667 "OWN" when 0x800634A0 (a TM
+  already owned); coupon states (2 .. 4) the price 0x8015EA6C with 17241 "<n>pt"; then CANCEL 15022 (15038 with +0x1D
+  bit 0, 15423 EXIT in state 1); the title 0x67 (86, 53, 189 x 18; 0x800615EC) = 0x803C2598 [shop +1] centred; the
+  money plate 0xE1 / 0xE0 / 0xDF / 0xDE (366 .. 548, 37) and its text 0x6E (411, 47, 117 x 18; 0x800616F8): 0x8014D6E0
+  (0, 0xC) the money (states 0 / 1 / 5 / 6) or (0, 0xD) the coupons, 17230 right-aligned; 0x6F the coupon picture
+  (states 2 .. 4), 0x70 / 0x71 never shown (0x80061688); the arrows 0x68 / 0x69 (part 0x61, 177, 96 / 420): shown while
+  scroll > 0 / scroll + 10 < count + 1 and nothing chosen, alpha trunc(255 (1 - t)); the description box (366 .. 628 x
+  342 .. 440) with its text 0x7C (383, 356, 228 x 70: r13 - 0x5514); the held box (366 .. 628 x 79 .. 151; states 0 /
+  1 / 4 / 6) with 0x86 (383, 93) 15024 "<item>" and 0x87 (383, 119) 15025 "Quantity held x<n>" (0x8006145C counts the
+  bag).
+* **The list's keys** (0x80061F90, every frame while not sliding): down = cursor + 1, stops at the last row (CANCEL);
+  past the tenth the list scrolls (+0x14 = 1); up the same way; any move sets the offset to -30 (down) / +30 (up);
+  0x800622CC moves it 7 a frame toward 0 and the blink t by 1 / 15 (past 1 -> 0); the description = the item's
+  (0x8015E9E8) or 15023 on CANCEL (0x3ABD / 0x3AB2 in other states). 0x800621B8: A = the row's item (an OWN row takes
+  only B), B = 0.
+* **The quantity box 0x3D** (open 0x70 / close 0x74; data +0 max, +4 the unit price, +8 -> n (starts 1), +0xC coupon):
+  the frame 0xE1 / 0xD8 / 0xD7 / 0xD5 / 0xE8 / 0xE9 / 0xE7 (367 .. 604 x 275 .. 336); the digits 0x94 (tens) / 0x1A6
+  (ones) (392 / 418, 297, 13 x 18; 0x80061024: (n / 10 ^ (1 - k)) % 10 with 17008, right-aligned by 0x80108494); the
+  arrows 0x92 / 0x93 (part 0x63, 391 / 417, 278, 15 x 55; 0x80061158: alpha 255 only on the cursor's digit, the pairs
+  at 0x802EB320); the total 0x91 (446, 297, 140 x 18; 0x80060F88: n x price with 17231 "$n", or 17241 for coupons,
+  right-aligned). The dial 0x800245FC (window, n, max, pad, 2 digits, sound 0x10): up - n = max -> 0; else the cursor's
+  digit + 1 when < 9, a 9 carries into the next (99 at the top); then held to max; down - n = 0 -> max; else the digit
+  - 1, a 0 borrows (0 at the top); right / left = the digit cursor + / - 1 (0 .. 1); a change plays 0x10. The window is
+  created with r5 -> 1: the ONES digit (the cursor's start; RECONSTRUCTED reading of 0x8010EEAC's r5).
+* **The face**: the 0x3C / 0x3D text elements are 18 tall = font 1's cell (the disc's item descriptions break into
+  three lines for the 70-tall 0x7C: 18 + 24 + 24 = 66) - RECONSTRUCTED (the window context's font choice not read).
+* **The level-up lead (closed)**: common_rel's (message, index) table at 0x50800 is common_rel's own MESSAGE INDEX
+  (0x4E274: a header, then 1931 rows (message id, string number 1001 ..), referenced from the data section (file
+  0xA256C)); "walking it" is the generic message lookup, no level-up code. No window holds a stat list for the battle:
+  the stat names 15065 .. 15070 sit only in the summary 0x60 and the panel 0xEC (the Purify Chamber's code 0x8009E..
+  0x800A0); the battle's group-5 windows near the HUD are 0x95 (six party rows, "Info on POKeMON." 15403; callback
+  0x8001A0C8), 0x96 (a member's moves / PP; 0x800197BC), 0x94 (four moves, 15402), 0x93 (17106 / 17107), 0x92, 0x91,
+  0x8F (17104 + YES / NO), 0x8E (FIGHT / POKeMON / GIVE IN). XD's level-up is the message (fight_common 20006) only -
+  no stat window is drawn (evidence: no window / code path found; not seen in Dolphin).
+* **THE EVOLUTION SCENE (for XD-STORY; runtime `src/xd/Xd30Evo.lua`, hooked by one tagged line in Xd25Evo.draw3d)**:
+  0x80149CF0 -> 0x802360B8 enters MENU FLOOR 0x386 (0x80125BC4): its floor row (common_rel row 131, +0x2C = 0x624)
+  loads evolution.fsys = one file, the scene DAT "evolution" (4019, type 0x02): XD's own evolution room (cached as the
+  room model `evolution`: 440 x 194 x 440, 29 vertices, 4 joints, 3 materials, 2 textures) - not Colosseum's plain
+  backdrop. The two POKeMON are characters of the floor (scene +0x00 old, +0x04 new; 0x80235538 -> 0x801D2888 shows /
+  hides). Sequences (0x80235AD8 / 0x802358A0, table 0x802F9298 { u16 id, u32 which }): 0 = 0x4A on the old (the run),
+  1 = 0x5E on the new (after), 2 / 3 / 4 = 0x5B / 0x5C / 0x5D on the old (the stop variants, picked by the frame reached
+  through 0x802F92C0); each is the character's entry of TYPE 4 (0x801D2358 -> 0x801D9E5C walks the character's +0x30
+  list: +0x0C u16 id, +0x0E type; start 0x801D06E8, running 0x801D0230, stop 0x801D04BC) - not decoded. Screen fades
+  0x801A7854 (flags, seconds): 2 (0.5 s) on the run's first frame, 5 (0.5 s, waited) at its end, then 1 s (0x802352A8),
+  3 when the scene closes; 8 the new model's sequence flag (fade 4 at its start) - the flags' colours not read. The lines
+  50201 / 50202 / 50203 go through 0x80117310 = system style 3 = WINDOW 0x52 (the talk box), not style 2. The port now
+  draws the room with the member in it (camera: the member's summary framing, RECONSTRUCTED); the white pulses stay
+  round 25's (the type-4 sequences unread). No Dolphin reference: no Dolphin XD state holds a member one level from
+  evolving (the xd11 / xd12 kits are opening / battle-sim / menu states).
+* **xd31: the evolution's sequences decoded**: the type-4 character entries are the BATTLE SEQUENCES (kind 4 of the
+  lookup 0x801D29A8, round 17): event 0x4A -> u16 0x8040DDC0 [0x4A] = 996 -> 0x804100F0 row { 0x5B1, 0x0CB22000 } =
+  wzx_evolution_start; 0x5E -> 994 -> 0x600 wzx_evolution_end; 0x5B / 0x5C / 0x5D -> 991 .. 993 -> 0x5FD .. 0x5FF
+  wzx_evolution_cancel_a / _b / _c (the stop variant by the frame reached, 0x802F92C0 { 480 -> 2, 540 -> 3, 6000 -> 4 }).
+  The cache already holds them (colosseum_fx1.lua): wzx_evolution_start = #1 a 28-joint model with a 300-frame clip
+  (the LIGHT RAYS; keys 0 / 240 / 400 / 600 ticks), #2 a colour command on the POKeMON itself (target 2) from 120
+  ticks: 128 grey -> black over 120, then black held (the SILHOUETTE), #3 / #5 / #7 sounds 924 / 942 / 448, #4 / #8
+  particles of bank x194, #6 a ground disc (the rings), #10 a 300-frame scale path (joint 2: 1.0 .. 1.15 pulsing, then
+  down to 0 - not ported: SeqPlayer1 runs paths only for riders). Runtime: `src/xd/Xd30Evo.lua` plays them through
+  battle/fx/SeqPlayer1 on a stand-in battler at the stage's centre (models in the scene's canvas, particles projected
+  with the scene's camera, target-2 colour by Tint4); round 25's white pulses only without the sequences. Still NOT
+  read: the fades' colours (0x801A7854's flags), the camera (the scene DAT's), the wait for wzx_evolution_end before
+  50202 (XD-STORY's flow shows the line at once).
+* **xd32: the fades, the post-run timeline, the cameras, the paths**: the screen fade 0x801A7854 (flags, seconds) is drawn by 0x801A7AA4: flags bit 0 = TO the colour (alpha 255 t), clear = FROM it (255 - 255 t); bit 1 = WHITE (r2 - 0x59A8 = 0xFFFFFFFF), clear = BLACK (r2 - 0x59A4 = 0x000000FF). The scene: the run's first frame 2 = from white 0.5 s; the run's end (570 or B) 5 = to black 0.5 s (waited), 1 s (0x802352A8), the swap in the black (0x80235538), then the end / stop sequence with flags 8 (0x802358A0: (8 & 0xA) -> 4 = from black 0.5 s) played TO ITS END before 50202 / 50203; the close 3 = to white (not drawn: the port's scene ends with its line). No separate swap flash: the swap happens in the black. The sequences carry their own CAMERAS (colosseum_cam36.lua seqs[1457 / 1536].cam: eye / interest tracks, fov 55, 299 / 169 frames at 0.5 a tick; EventCamera.at) - used, the POKeMON at the origin unrotated. Paths (role 7): start #10 (300 frames: 1.0 .. 1.15 pulsing, then down to 0.11), end #7 (139 frames: 0 -> 1.1 -> 1.0) - applied to the POKeMON's model. wzx_evolution_end #11 holds the ROOM black (target 1); #3 takes the POKeMON from black to 128 over 80 frames after 30. wzx_evolution_pre (event 0x49: the room dims 128 -> 35) is not in the scene's table (its caller not found). Runtime: Xd30Evo (M.wrap holds XD-STORY's finish until the timeline ends; Xd30Evo.POST = false = their timing).
+* **The world map's descriptions** (Xd23Map.descText / plain): the variable codes are substituted before the others are
+  stripped - 54531 "... wrecked by \1+." (+ = the player's name).
+* **The PC's gender mark**: window 0x80's element 0x5C2 (154, 268, 19 x 18) gets message 0x9C5 (male) when 0x80065098
+  (the member) = 0, 0x9C6 (female) when 1, else nothing (0x80058160 -> 0x80021A18 (0x80, 0x5C2, 0, msg)).
+* **xd34: the evolution against Dolphin** <!-- xd34 -->: (1) the FADE COLOUR is the other way round from xd32: 0x801A7AA4
+  (0x801A7D94) takes r1 + 0x10 (= r2 - 0x59A4, 0x000000FF, BLACK) when flags bit 1 is SET, else r1 + 0x14 (= r2 - 0x59A8,
+  0xFFFFFFFF, WHITE); 0x801A7854's state byte: bit 3 -> 4 / 3, else bit 0 -> 2 / 1. So 2 = from black, 5 = to white, 4 =
+  from white, 3 = to black - as filmed. (2) A sequence's CAMERA ANIMATION is placed (0x801A6EA8, Colosseum's 0x801D30BC) at
+  the battler's position (vtable +0x10) and rotation (+0x14), scaled by 1 when the head's flags hold 0x20000000, else by
+  0x801D42C4 (handler, 1): the handler's size class (+0x50, stored by 0x801D843C from the .pkx header +0x14) -> `lfs f1`
+  r2 - 0x5588 / - 0x5584 / - 0x5580 / - 0x557C / - 0x5578 / - 0x5574 for -2 / -1 / 1 / 2 / 3 / else (0.5 / 0.75 / 1.333 /
+  2 / 3.25 / 1); flags 0x4000: + (box min + max) x r2 - 0x5A20 (0.5; the box from 0x801A14E8 (model, min, max, 1, 1, 0,
+  0)); flags 4: at the origin. The far-side mirror: r28 = 4 when handler +0x55 != 0 and flags lack 0x80. Size classes on
+  the disc: -2 x69, -1 x238, 0 x241, 1 x40, 2 x13, 3 x1 (TEDDIURSA -1, URSARING 0). Import: `src/xd/Xd34EvoCam.lua` (the
+  offsets from the `lfs` words) -> colosseum_cam36.lua `evo34`; XdBattleImport now keeps `size`. (3) The scene entry
+  0x80149CF0 is called from 0x80099D10 / 0x80099D38, the purification functions (0x800A55C8 in 0x800A54AC, 0x800A5C28 in
+  0x800A5994), the battle's end (0x80208EF8) and 0x802334A0: a purified member evolves in the same scene. (4) The RAM of a
+  Dolphin 2609b state (one LZ4 block after a 0x41-byte header; MEM1 at GXXE01 + 0xC2339F3D): the party at 0x80479230
+  (0xC4 a member: species +0x00, HP +0x04, level met +0x0E, level +0x11, EXP +0x20, OT +0x38, nickname +0x4E / +0x64,
+  moves +0x80 (u16 move, u8 PP, u8 -) .., stats +0x90), the first bag pocket at 0x804796C8 (u16 item, u16 count), money
+  0x80479AE4 - in the xd11 state t8_end (kit evodol1 tools/st.py, poke.py).
+
+* **xd38m: the summary's windows** <!-- xd38m -->: 0x80037194 creates window 0x5E (group 1, set 6) and 0x80037098 shows
+  one page window from 0x80322AC8 { 0x5F, 0x60, 0x62, 0x63 } by 0x5E's +0x9E (the others closed: no page animation);
+  0x801A7854 (2, 0.25 / 0.5 s by a flag) from black on opening, 0x80037530 (3, 0.5 s) to black on closing. 0x8010E6A4
+  (el, v): v = 1 SHOWS (+4 |= 2), 0 hides (the capsule / description / header cases agree only this way). 0x5E
+  (0x80035F98): digits 0x80F..0x80C 0xFFFFFFFF on the page else 0x808080FF; B 0x810 / 0x813 / 0x814 / 0x81B always;
+  A 0x811 / 0x812 / 0x815 / 0x81C on page index 2 (text by the mode byte +1 of 0x804297C8: 7 SET 15419, 3..4 INFO 15075
+  / SWITCH 15076 by flag bit 1; mode 3 hides it for a Shadow POKeMON or without bit 1), on page 3 DETAILS 15078 with
+  +0x1C; marks 0x817..0x81A = bits 8 / 4 / 2 / 1 of 0xBB; 0x816 the ball (+0x0F -> [r13 - 0x7554] u16 part: 1 0x18F ..
+  4 0x192 .. 12 0x188); 0x805 status (0x80015EA8: 0x7B = 0 -> FNT, 0x80 PAR 0x80, 0x81 BRN 0x81, 0x82 FRZ 0x82, 0x83 PSN
+  0x83, 0x85 SLP 0x85; table 0x80321E48); 0x804 POKeRUS (0xB5: low nibble -> 0x84, else nonzero -> 0x1F8); 0x81D "Lv" +
+  the level at + width + 3; 0x81E the nickname + the gender at +0x78 (0x9C5 / 0x9C6); 0x81F the model viewport
+  (0x801132C4), turn (-0.1, 0.3, 0) (0x801123E4, r2 - 0x7C18). 0x5F / 0x60 (0x80035088, visibility 0x80034F38): 0x264 the
+  SPECIES' name; 0x21D / 0x21C the type pictures (0x80117614 -> type row +0x02); 0x261 OT / 0x25F ID (five digits 13 px
+  apart; 15060 "?????" when Shadow); 0x25D the item (0x3AE7) or 15386; 0x25C the memo (15073 / 15095 for species 0x85..
+  0x88, 0xC4..0xC5; the nature = common 2373 "????" while 0x8013EBD0 < 3); 0x854 HP (cur in 0x37 px, "/" 15080, max),
+  0x83B its bar (0xF3 >= 0.5, 0xF4 >= 0.2, 0xF5; r2 - 0x7C28 / - 0x7C30), 0x852..0x84A the stats (0x88..0x8C), 0x848 /
+  0x846 EXP / next, 0x83C the EXP bar 0xF6 (ceil), 0x837 / 0x83C / 0x846..0x848 hidden when 0xC2 (Shadow), 0x849 the
+  heart line 15085 + level then, 0x845 EXP 15376 / HEART GAUGE 15377, 0x83E the gauge (0x8005F604 -> 0x8005F740: GX
+  quads, five segments), 0x844 / 0x843 the ability name / text. 0x62 (0x80033E9C): rows 0x204..0x200 (normal: 0x204 =
+  the header row, moves in 0x203..0x200; learn mode +0x18 = the new move: five), type pictures (0x8003679C, none for
+  0x164..0x175), names 0x253..0x24F (15092 "-" empty), PP 0x258..0x254 ("--" 15093 for a Shadow move), NEW part 0xF8 at
+  (+7, +20) (the learn row / the +0x44 + slot flags), the frame 0x205 (0xF2 at cursor x 44, 0xF7 the held one in mode
+  4), POWER 15081 / ACCURACY 15082 values ("---" 15094 when <= 1), 0x24C the text, the chart marks 0x1E8..0x1F8 (the
+  case chain at 0x80034A08 -> defending type; the effectiveness code at type row +0x0C + 2 t: 0x3F o 0x35D, 0x41
+  double 0x35F, 0x42 triangle 0x360, 0x43 x 0x35E; the names are part 0x359's texture). Type rows (common_rel 0x30):
+  +0x00 category, +0x02 the tag part (0x6A..0x7B), +0x04 the small icon part (0x193..0x1A4), +0x08 the name id (3001..).
+
+## Round 27 (XD-MENUS): the PC box screen's windows, the doubles boxes, the 0x7C marks, the HP easing
+
+<!-- xd20 (r27 menus) -->
+* **0x82** (group 1, 42 elements, all f = 1): swatch 0x1C6 (222, 93, 418 x 311); bar 0x1C7 (584, 49, 56 x 44; 222, 49,
+  44 x 44; 288, 35, 274 x 44), ends 0x1C8 (266 / 562 mirrored, 35, 22 x 44); caps 0x1C3 (516 mirrored / 307, 42,
+  31 x 32) round the field 0x1C4 (338, 42, 178 x 32); 30 x 0x325 (233 + 64 c, 79 + 64 r, 64 x 64); L 0x1CB (261, 44,
+  45 x 29), R 0x1CC (548, 44); the name's element (329, 49, 196 x 18). Part 0x325 = tex 6242 (266 x 136) at (134, 2):
+  that texture holds EIGHT 64 x 64 wallpaper tiles at (2 + 66 c, 2 + 66 r), 4 x 2 - the cells are the wallpaper.
+* **0x84** (38 elements): swatch (296, 50, 158 x 430), corners 0x1D2 (280 / 454 mirrored, 34), top 0x1D3, sides 0x1D4,
+  plates 0x1CF (282 / 375 mirrored, 42, 93 x 24), 24 x 0x1D5 (39 x 39) = six rings of four mirrored quarters at (294,
+  117), (294, 201), (378, 74), (378, 158), (378, 242), (378, 326) (78 x 78 each: a negative size mirrors the piece IN
+  PLACE), the bottom plate 0x1C3 / 0x1C4 / 0x1C3 (302 .. 448, 412), text 15330 at (308, 45), (346, 419) callback
+  0x8007E5AC.
+* **0x80** (58 elements): bottom bar 0x1C9 (0, 404, 640 x 26; 478 / 240, 427) with ends 0x1CA; swatches 0x1C6 (0, 260,
+  214 x 146; 0, 74, 214 x 186 f 1); title 0x1BA (0, 32, 230 x 42) + 0x1B9 (230, 32), plate 0x1E4 ("POKeMON Storage",
+  21, 43); side bar 0x1C5 (214, 74, 8 x 332); caps 0x1C3 / 0x1C4 (222 .. 575, 412); the info frame 0x1CD / 0x1D0 /
+  0x1D1 (17 .. 203 x 264 .. 409); the mark pictures in two sets at (67 / 91 / 112 / 135, 386): 0x1E8 .. 0x1E5 and
+  0x1E3 .. 0x1E0 over them; 0x1DC (26, 365); the summary frame 0x1CE x 4 (f 1); text elements: 15330 (277, 419), the
+  name (30, 269), (30, 291), 15317 (30, 313), (154, 268), (39, 342, 142 x 12), (484, 419), (50, 364), (33 / 115, 242);
+  0x2B6 (241, 420, 34 x 16: the Z button); the face backdrop 0x1D8 x 4 (0 .. 220 x 74 .. 250).
+* **The doubles boxes**: 0x40 (11, 111) / 0x69 (402, 47) have 0x37's 28-element chain, 0x41 (395, 111) / 0x6A (29, 47)
+  0x38's 13; the ball rows 0x43 (16 + 15 k, 172) / 0x45 (535 + 15 k, 172), callback 0x8001C1B8 as 0x42 / 0x44.
+* **The 0x7C marks** (part 0x7C = a "NEW" tag picture, tex 5824): 0x8014B234(rec, i) = bit i (i < 3) of (rec byte 1
+  >> 2) & 7 (the Shadow record from 0x8014AE90 of a POKeMON passing 0x8014AEB8); the mark shows while that bit is 0.
+* **0xF6's red ball**: 0x80157B5C(0, 0xE, 0): r4 in 1 .. 15; with r3 = 0 two 0x801CEFB4(0, 0 / 1) must be non-zero,
+  then 0x80157774, then for id 0xE 0x80157728(0). Not settled.
+* **HP easing** (0x8001641C cases 0xE8 / 0xDA): the window data (r29) +0 = the HP shown when the change began, +2 =
+  the change's length in frames (0 = none: the record's +0x1A at once), +4 = frames gone by; shown = +0 + (+0x1A - +0)
+  x +4 / +2 (floats, truncated), at least 1 while that is 0 and the target > 0. While +2 runs the fill case 0xDA first
+  draws an untextured quad (GX quads, 4 vertices) coloured by the starting HP's band - 0x80000000 / 0x64640000 /
+  0x00800000 (red <= 20 % / yellow <= 50 % / green) | the window alpha - as wide as the starting HP: the lost part
+  shows in the old colour under the moving fill (not ported). The EXP fill keeps its own +6 / +8 / +0xC / +0xE pulse.
+
+## Round 26 (XD-MENUS): the HP boxes 0x37 / 0x38, the ball rows 0x42 / 0x44, the turn box 0xB5
+
+<!-- xd20 (r26 menus) -->
+Read from start.dol (kit xd24m `tools/fx.py`; the jump tables with `tools/dol.py` w()); runtime `src/xd/Xd26Hud.lua`.
+
+* **0x8010E6A4(el, k)**: k != 0 sets the element's byte +4 bit 2, k = 0 clears it; **0x8010E678** returns that bit.
+  The bit is SHOWN (round 25's notes had it the other way round for the 0x7C marks: corrected above).
+* **The windows** (group 5): 0x37 at (24, 46), 28 elements: 0xD0 / 0xD1 the blink outlines 0xEE / 0xEF (tex 6076),
+  0xD3 / 0xD4 the grey panel 0x8A (6, 9, 218 x 50) / strip 0x8B (6, 47, 177 x 19) (tex 5837), 0xD5 / 0xD6 the purple
+  0x9D / 0x9E (5839), 0xD7 / 0xD8 the magenta 0xF0 / 0xF1 (6077), 0xD2 the face (178, 13, -42 x 42), 0xD9 the HP frame
+  0x96 (18, 29, 153 x 10) + 0xDA its fill (43, 30, 126 x 8), 0xDB the EXP frame 0x97 (19, 56, 152 x 8) + 0xDC its fill
+  (43, 58, 126 x 4), 0xDD .. 0xE1 the gauge segments 0x93 (139 / 109 / 79 / 49 / 19, 57, 32 x 6) + 0xE2 .. 0xE6 their
+  fills (141 .. 21, 58, 28 x 4), 0xE7 the name (18, 15, 100 x 12), 0xE8 the HP numbers (31, 41, 77 x 12), 0xE9 the
+  level (138, 15, 33 x 12), 0xEA the "Lv" picture 0x95 (127, 17, 14 x 9), 0xEB the status (125, 41, 45 x 12).
+  0x38 at (382, 46), 13 elements: the same mirrored (w < 0) without strips / EXP / gauge, 0xF6 the picture 0x94
+  (63, 41, 12 x 12: a red ball; shown only when 0x80157B5C(0, 0xE, 0) != 0 - not read, the port leaves it off).
+  (0x40 / 0x41, 0x69 / 0x6A: the same rows at other places - doubles / other layouts, not drawn.)
+* **0x8001760C** (visibility, every element first): byte +0x29 of the box's record: 0 -> 0xD3 / 0xD4 / 0xDB / 0xDC
+  (grey + EXP) shown; != 0 -> 0xD5 / 0xD6 / 0xDD .. 0xE6 (purple + gauge) shown; byte +0x16 == 1 hides 0xD4 / 0xD6 /
+  0xDB .. 0xE6 (the strip row). 0x8001641C then (jump table 0x80321E80): 0xD7 / 0xD8 / 0xF0 shown only for +0x29 == 2
+  and 0xD5 / 0xD6 / 0xEF hidden then (magenta over purple).
+* **Words**: 0xE7 code 0x37 + message 0x4279 at (0, 1); the gender (+0x28: 0 -> 0x9C5 ♂, 1 -> 0x9C6 ♀, else none) by
+  message 0x4278 at (the name's measure (0x80107554) + 4, 0). 0xE9: (+0x2D == 0) the level (+0x17, code 0x5F, message
+  0x4272) right-aligned in the element (w - measure, 1) (a Shadow POKeMON's record goes through 0x800174E0 first);
+  0xEA shown, hidden when +0x2D. 0xE8 / 0xF4: the shown HP (+0x1A, or eased between +0x00 / +0x02 / +0x04 of the
+  window's data) right-aligned to 24 (0x18 - measure, 1), message 0x42C2 ("/") at (0x20, 0), the maximum (+0x18)
+  right-aligned to the element's width; the foe's (0xF4) only when 0x801F5228(0, 0, 0x32, 0) == 0.
+* **Status** 0xEB / 0xF8: 0x80115160 with the part +0x24 at the element's size: 0x85 SLP, 0x84 PKRS, 0x83 PSN, 0x82
+  FRZ, 0x81 BRN, 0x80 PAR, 0x7F / 0x7E FNT (tex 6215, 46 x 12 each; 0x1F8 a dot).
+* **HP fill** 0xDA / 0xF2 (floats at r2 - 0x7E40.. : 0, 100, 20, 50, 1): hp <= 0 none; hp <= 20 x max / 100 part 0xA0
+  (red), <= 50 x max / 100 0x9F (yellow), else 0x90 (green); width = trunc((hp x w + max - 1) / max) (a ceiling);
+  the parts are 8 x 8 swatches stretched (the texel inset). A damage flash (window data +6) draws first: not ported.
+* **EXP fill** 0xDC: part 0x92, trunc((min(+0x20, +0x1C) x w + +0x1C - 1) / +0x1C) (+0x1C the level's span, +0x20 the
+  points into it). **Gauge** 0xE2 .. 0xE6: r = +0x20 / +0x1C (floats); segment k from the left: r >= 0.2 (k + 1) ->
+  full, else trunc((r - 0.2 k) / 0.2 x w), part 0x91.
+* **Ball rows** (callback 0x8001C1B8): 0x42 0xB1 .. 0xB6 (36 + 15 k, 39, 14 x 14), 0x44 0xC4 .. 0xC9 (515 + 15 k,
+  39); slot k's byte (window data + k): 0 -> part 0x8C (a ring), 1 -> 0x8D (red ball), 2 -> 0x8E (white ball),
+  3 -> 0x8F (dark), else none - drawn by 0x80114E2C. (0x42's 0xB7 .. 0xBD: the picture 0x1F9 and six 0x1FA - not this
+  screen's.) 0x43 / 0x45: the doubles rows at y 172.
+* **Turn** 0xB5: 0x1 the picture 0x236 (tex 6489: "Turn" + the well) at (258, 57, 124 x 32); 0x2 (339, 64, 26 x 18)
+  callback 0x800178FC: the turn (0x801F7DC0(0)) as code 0x5F of message 0x4351 at x 8 (one digit) or 0 (two).
+* **Measured on Dolphin xd12 c2** (the port staged to the frame's numbers): name / level / HP numbers / turn ink within
+  0.5 - 1.5 px (name 42.6 .. 118.9 x 61.2 .. 72.0 vs 42.0 .. 117.3 x 61.3 .. 72.0; turn digit 348.2 x 66.6 vs 347.7 x
+  66.0); the battle face is not in the cache: font 1 at 0.59 x 0.81 (names), 0.74 / 0.72 x 0.84 (level / HP), font 0
+  at 0.85 x 0.9 (turn).
+
+## Round 25 (XD-MENUS): the frames compared, the move names, the lines, the 0x7C marks' callback
+
+<!-- xd20 (r25 menus) -->
+Read from start.dol with kit xd24m `tools/fx.py`; runtime `src/xd/Xd24Msg.lua`, `src/xd/Xd24Battle.lua`.
+
+* **The frame call** (0x80116BD4): 0x80063D2C is called with r3 = the TEXT CONTEXT (from 0x8010E820), x = 0,
+  y = [r13 - 0x7A9E] - the frame is drawn in the context whose origin 0x8010BC68 set to the text origin (the context
+  records at 0x803D5190 + 16 x (0 current / 1 context 7 / 2 other): x, y, then two scales used by 0x8010B7A0).
+  Same numbers as round 24: the talk frame 22 .. 618 x 283 .. 431.
+* **System windows 0x33 / 0x2A** (styles 2 / 6): explicit frame elements - 0x64 middle (59, 302, 522 x 126), 0x65 /
+  0x66 bottom / top edges, 0x67 / 0x69 corners (27 / 581, 290 / 428, mirrored at the right), 0x68 sides; text element
+  (52, 305, 535 x 121, callback 0x80116BD4). Window 0x34 (style 1) the same 36 px lower (text 52, 341, 535 x 86).
+  The Dolphin SAVE / memory card frames (xd12 v3, s1; y3) are these: 27 .. 613 x 290 .. 440, text ink at 53 / 307.
+* **The move names** (0x8001C868 cases 0x117 .. 0x11A): 0x80155144(0x37, the move) sets code 0x37; the element's
+  text context draws message 0x4277 (0x80108464(ctx, 0x17, 0, .., 0x4277)) - the face comes from that message, not in
+  the port's text tables (17015 is in none of the cached tables). Measured in Dolphin xd12 c2 (640 x 480): ink 66.8 ..
+  173.5 x 380.7 .. 392.0 (EARTHQUAKE), 243.9 .. 371.2 (DRAGON DANCE), 66.8 .. 177.1 (BRICK BREAK), 243.9 .. 361.2
+  (DRAGON CLAW): 0.74 of font 1's width, 1.18 of its height.
+* **N 3** (0x8010E1CC): colour = the part variant's u, v, w (+0x5C / +0x5E / +0x60) x the element colour; GX line width
+  6; GX_LINES, 2 vertices (x, y), (x + w, y + h). **N 8** (0x8010DFF0): the same colour / width, GX_LINESTRIP of 5:
+  (x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y). Parts: 0x13E (N 8, 20 / 200 / 40), 0x157 (N 8).
+* **The 0x7C marks** (0x8001CA24): hide the element (0x8010E6A4(el, 0) - round 26: (el, 1) SETS the element's bit 2
+  = SHOWN, (el, 0) clears it; 0x8010E678 reads it), slot = 0 (0x10B) / 1 (0x10D) / 2 (0x10C) / 3 (0x10E); show
+  (0x8010E6A4(el, 1)) only when 0x8001E294(window data, slot) == 0. 0x8001E294: slot 0 -> -1; the battle
+  POKeMON (0x8020489C of +0x40) must pass 0x8014AEB8 and have 0x8014AE90; the move in the slot (0x80142E7C(mon, 0,
+  0x7F, slot)) 0 or a Shadow move (0x164 .. 0x176) -> -1, else 0x8014B234(that, slot - 1) (a byte). Not settled what the
+  byte is; the port keeps the marks hidden.
+
+## Round 36 (XD-CHAMBER, -- xd36c): the Purify Chamber's record in RAM, its files, the ceremony
+
+* **The save root and its sections**: 0x801CEFB4 (root, k) returns section k of the save block; root 0 = 0x801CF334 =
+  [r13 - 0x4728] (0x804790C0 in the evodol1 states). Jump table 0x8040C4F8: k 1 = +0xA0 (the player: the party at
+  +0xD0 = 0x80479230), k 0xF = +0xE380 (0x801CF1FC: the SHADOW RECORDS, 0x80 of 0x48 bytes, 0x8014BDA4: byte 0 bits
+  5-7 the state - 3 snagged, 4 purified -, +0x1A u16 the species, +0x24 u32 the GAUGE (0x8014B29C; 0 = the heart is
+  open)), k 0x15 = +0x1D690 (0x801CF138: the PURIFY CHAMBER, 0x80496750), k 0x16 = +0x10E80.
+* **The chamber's record** (0x8028C534 -> 0x8028D11C walks it): 9 SETS of 0x3D8 bytes; per SET four 0xC4-byte POKeMON
+  records at +0 / +0xC4 / +0x188 / +0x24C (the ring, the party record's layout: species +0x00, level +0x11, nickname
+  +0x4E / +0x64, +0xBA u16 the Shadow record's id, an empty slot has +0x10 = 2) and the Shadow POKeMON at +0x310; +0x3D4
+  the facing byte (xd27s). Poked in Dolphin (kit chamber1 tools/chpoke.py): a Shadow TEDDIURSA with +0xBA = 1 and Shadow
+  record 1 at state 3 / gauge 0 shows PURIFY ready.
+* **Opening the chamber without its script**: native 38.39 = 0x80125BC4 (0x3A6) -> 0x80127614 on the floor manager
+  [r13 - 0x4CD0] (0x8080D300): +0x08 = 4, +0x10 = the floor, +0x14 = 1 (then 0x80125D58 waits for +0x14 = 0). Poking
+  those three in a state opens the real chamber on the next frame.
+* **The files**: relivehall_menu.fsys = its messages (0x0A), font (0x0C), `relive_csr` (the EDIT screen's backdrop) +
+  `cam_relive_csr`, uv_rlv_bg_01 / num_00 / psc_catch_cursor / hikari_00 / csr_00 (already in xd_ui21 by id: 6105 /
+  6106 / 6354 / 6158 / 6157 / 6150); hologram_menu_d.fsys = `r_hole_rl` (the hologram stage: pad groups for 1 .. 4 ring
+  members - one pad at radius 45, two opposite, three at 120 degrees, four at 90 - each group with its middle column,
+  the top joint at y 16.7; 17 clips: 3 a 119-frame loop, 4 the 249-frame tunnel, 5 the 119-frame swirl, 6 .. 17 the
+  groups' middles rising) and its cameras `cam_r_hole_rl_loop` / `_start` (20) / `_rl_start` (240: up and into the
+  tunnel) / `_rl_loop` (fov 25); hologram_menu_a / _b / _c (r_hole_A .. C) are the other holograms (not the chamber's).
+  Window 0x67 = the SET ARRANGEMENT (48 elements), 0x71 = the SET box (SET / TEMPO / PURIFY), 0x72 = the nine digits and
+  bars.
+* **The ceremony's pieces**: battle-sequence events (0x8040DDC0 -> rows 0x804100F0) 0x4D = wzx_relive_main (row 1009),
+  0xF0 / 0xF3 / 0xEF = wzx_relive_01 / 02 / 03 (particles only: banks x540 .. x542), 0x13B = relive_main_pigeon; line
+  50503 is in hologram_menu's copy of M3_shrine_1F_rl's table; songs stm_bgm_relivehall, stm_bgm_relive_ceremony,
+  stm_me_me_relive. The chamber module's own code (which camera when, the stage's turn) is NOT read: the timeline and the
+  overview's camera are measured from Dolphin (PLAN "Round 36").
+
+## Round 27 (XD-STORY, -- xd27s): the chamber's TEMPO completed - the facing link, FLOW
+
+* **A link's level** (0x8028DDBC): the best over the 2 x 2 type pairs of the effectiveness code (0x80117A2C) found in
+  r13 - 0x7788 = { 0x43 x0, 0x42 x0.5, 0x3F x1, 0x41 x2 } at index k -> level max(k - 1, 0) (x0 / x0.5 -> 0, x1 -> 1,
+  x2 -> 2); a pair of type 0 with type 0 counts level 2. Level 1 adds 0x8041A7D8[n], level 2 0x8041A7C4[n].
+* **TEMPO** = floor((BASE[n] + the links) x MULT[level of the Shadow POKeMON against the POKeMON it FACES]) - the set's
+  byte +0x3D4 names it (ROTATE); MULT at 0x802FAD00 = { 1.0, 1.5, 2.0 }; nobody faced -> x 0 (r2 - 0x4730 = 0.0).
+* **FLOW** (0x8028E1E8): on when no type repeats among the set's POKeMON and the Shadow one (0x8028DA0C) and TEMPO is
+  0xC0 = 192 (the BEST CIRCLE: (48 + 4 x 12) x 2.0); 0x8028E248 then adds 0x8041A7EC[k] = 0 0 1 5 10 15 25 35 50 100
+  (k from 0x8028D1AC: RECONSTRUCTED as the count of flowing sets).
+* **The ceremony's files** (no code read): wzx_relive_main (+ _pigeon), relive_01 .. 03, M5_relive_in_01 / out_01, the
+  songs stm_bgm_relive_ceremony / stm_me_me_relive; hologram_menu_a .. d (r_hole_* models + cameras). The chamber screen
+  and the scene now belong to XD PURIFY-CHAMBER (xd36c).
+
+## Round 26 (XD-STORY): the Purify Chamber's step rule, purification
+
+* **Who lowers a heart** (every caller of the heart action 0x8013ED18): action 0 the battle's send-out (0x80226148),
+  action 1 the field step callback (0x801ED174: a Shadow PARTY member's own step count, every 0x100 steps), action 2
+  the battle's CALL (0x8020F0D4), action 4 an item (0x800A5180: the scents / colognes, item kind 6). The Purify
+  Chamber does not go through it: it writes the gauge directly (0x8013EF0C).
+* **The Purify Chamber's step** (0x8028D11C, nine sets of 0x3D8 bytes: four POKeMON at +0 / +0xC4 / +0x188 / +0x24C,
+  the Shadow one at +0x310): per set 0x8028D8B8 - the Shadow POKeMON's own step count (0x8014C010 / 0x8014C04C) grows by
+  the steps; at common_rel's chamber row +0x02 (r13 - 0x75AC, slot 0x804E8874: **160**) the heart goes down by the set's
+  TEMPO and the count by 160; species 249 and a 0x8014C358 state are skipped; once a set's Shadow POKeMON is open
+  (0x8014AE34) the later sets wait (r5 = 0 for them).
+* **TEMPO 0x8028DDBC**: n = the POKeMON round it (1..4); BASE[n] at 0x8041A7B0 = 0, 5, 14, 27, 48; round the ring each
+  POKeMON against the next by their types (0x80145CB0 on both of each one's two types) adding 0x8041A7C4 = 0, 6, 6, 6, 12
+  (super effective) or 0x8041A7D8 = 0, 2, 2, 2, 4 (neutral); 0x8028E248 adds 0x8041A7EC[k] = 0, 0, 1, 5, 10 .. when the
+  set's FLOW is on (0x8028E1E8: the Shadow POKeMON's DIRECTION against its neighbour, ROTATE in the menu - not ported).
+* **The chamber's lines** (relivehall_menu): 53553 "There is another POKeMON that is ready to open its heart! Would you
+  like to switch SETS?", 53597 "...there must be at least one regular POKeMON on the SET to perform a purification
+  ceremony", 53598 "will be transferred to the PC Storage System"; the ceremony itself is the hologram module (not read).
+* **After a purification** the evolution check 0x8014A978 runs (callers in 0x800A54AC / 0x800A5994 / 0x8015F438): the
+  released EXP's level-ups can evolve the POKeMON (Xd25Evo.queuePurified).
+
+## Round 25 (XD-STORY): evolution (cacheVersion 26)
+
+* **The species row's evolutions**: +0xA6, five 6-byte entries { u8 method, u8 -, u16 parameter, u16 target } (read by
+  0x8014A554 through 0x80145C18 / 0x80145BE4 / 0x80145BB0); the level-up moves follow at +0xC4 (round 10). USA disc:
+  172 species with entries; TEDDIURSA 4 / 30 -> 217, PINECO 4 / 31 -> 205, SEEL 4 / 34 -> 87, MEOWTH 4 / 28 -> 53; EEVEE
+  7 / 96 / 97 / 95 (stones) and **16 / 516 -> ESPEON, 16 / 517 -> UMBREON**.
+* **The rule 0x8014A554** (mode 0 of 0x8014A978; mode 1 = an item 0x8014A4A0; hold effect 0x26 stops all), the LAST
+  entry that passes is kept: 1 friendship (0x801469B8) >= 220; 2 / 3 friendship and 0x8014A380 == 1 / 0 - which always
+  returns 2: never; 4 level (0x80146FA4) >= p; 8 / 9 / 10 level >= p and Attack (0x80146CE8) > / = / < Defense
+  (0x80146CB8); 11 / 12 level >= p and 0x8014A34C < 5 / >= 5; 14 level >= p and a free slot (0x8014A2E8) -> the SECOND
+  output; 15 beauty (0x801467C8) >= p; **16 friendship >= 220 and the player's bag (0x801FCD1C (.., 0x44)) holds item p**
+  (0x8014CB78) - XD's key-item evolutions (the SUN / MOON SHARD).
+* **After a battle (0x80208DAC)**: the player's side won (0x801F2434 == 1), the battle kind's **+0x08** byte is set
+  (0x801F7374 -> 0x801EF904; kinds 1, 2, 3, 4, 5, 8, 9, 12, 16 on the USA disc), the side is the player's (0x801F9C1C);
+  each of six slots: a POKeMON (0x80140CD0), NOT a Shadow POKeMON (0x8013EFEC), its battle copy gained a level
+  (0x80148E6C) -> 0x8014A978 (mode 0) -> 0x80149CF0 -> the scene.
+* **The scene 0x80235B4C** (driver 0x80235EA0): Colosseum's 0x80260910 with XD's ids - message **50201** (0x32 the
+  name), 0x23A = 570 frames, sound **0x3D0**, then **0x3D1** 30 frames (0x1E) after 0x3D0 ends; from frame 0x78 = 120 with
+  0x3D1 playing, B (0x80235A50) stops it: 0x3D1 fades (0x801834DC (0x3D1, 0x32)), **50203**; else **50202** (0x32 the old
+  name, 0x4E the new species, 0x5D = fanfare **0x3CF**). The waiting moves (0x80235628): **50026** + YES / NO, **50029**
+  (forgot) / **50030** (learned), **50027** (stop trying?), **50028** (did not learn).
+
+## Round 24 (XD-MENUS): the message renderer, the kind-2 shapes, the kind-3 backdrops, the battle windows 0x3A / 0x39
+
+Read from start.dol (kit xd24m tools/fx.py = a function printer, k2use.lua, g5.lua, typesnd.lua; runtime
+`src/xd/Xd24Msg.lua`, `src/xd/Xd24Battle.lua`). XD's message system is Colosseum's (FORMATS of Colosseum "The field
+message box"), with a FRAME where Colosseum draws a shade:
+
+* **The system windows** (0x80117494 (style, message, ...) -> 0x8010EEAC (window, ..., 3 varargs: message, flag,
+  voice)): the style table 0x801175A4 (jump table 0x803FC070): 0 0x52, 1 0x34, 2 0x33, 3 0x52, 4 0x53, 5 0x14,
+  6 0x2A, 7 0xB6, 9 0x29. A talk (35.73 mode 1: 0x802A3258 -> 0x801172CC) = style 3 = **window 0x52**; the battle
+  line = **window 0x53**. Their one element (0x52: el 0x51 at 53, 303, 535 x 121; 0x53: el 0x53 at 53, 378,
+  535 x 64; 0x34 / 0x33 / 0x2A use the 0x16BF frame parts as elements) has the callback **0x80116BD4**: the text
+  origin = (window + element x, window + element y + h - 4 - H) with H = the element's h, or for 0x53 the WHOLE
+  message's measured height (window +0xA8 +0x0E, set once at the window's state 0 by 0x80107554); then for 0x14 /
+  0x52 / 0x53 the shape **0x80063D2C** (= kind-2 N 5) at the origin + (0, s16 [r13 - 0x7A9E] = -2), w x H
+  (0x52: the element's 535 x 121; 0x53: the measured text), alpha = the window's byte +0x93; then (window state 2)
+  0x801088AC starts the text in the window's text context (0x8010E820).
+* **N 5, 0x80063D2C** (x, y, w, h, alpha): parts 0xB3 (corner, 32 x 8 UV), 0xB2 (top / bottom), 0xB1 (sides),
+  0xB0 (middle), texture 0x178B: cw, ch = 0xB3's size; x0 = x - cw / 2 - 15, x1 = x + w - cw / 2 + 15, y0 = y -
+  ch / 2 - 10, y1 = y + h - ch / 2 + 10 (signed halving); corners at (x0, y0) flip 0, (x1, y0) flip 1, (x0, y1)
+  flip 2, (x1, y1) flip 3; 0xB2 at (x0 + cw, y0) and (x0 + cw, y1) flip 2, x1 - x0 - cw wide; 0xB1 at (x0, y0 + ch)
+  and (x1, y0 + ch) flip 1, y1 - y0 - ch tall; 0xB0 between. Each piece goes through 0x80115160 (x + part dx,
+  y + part dy, w (negated by flip bit 1), h (negated by flip bit 2), colour 0xFFFFFF00 | alpha, the part chain):
+  the element draw 0x8010D9EC (texel inset, mirroring). Battle line, 2 lines: the frame 22 .. 53 + w + 31 x
+  366 .. 450 - the Dolphin frame (kit xd11 s7_p002: x 23, y 366, 83 tall, text at 382) to a pixel.
+* **N 4, 0x80063FBC**: the same with the window frame's parts (0x16BF): corners 0x69 (top, flips 0 / 1) and
+  0x67 (bottom, flips 0 / 1), 0x66 top edge, 0x65 bottom edge, 0x68 sides (flip 1 at the right), 0x64 middle;
+  margins 10 / 10. **N 1, 0x800656A4**: a quad (x - 10, y - 10) .. (x + w + 10, y + h + 10) in 0x000000C0 (GX
+  triangle strip) and the same rectangle's outline in white (line strip, width 6 = one pixel). **N 2,
+  0x8010DE70**: a quad x, y, w, h coloured by the element's +0x5C / +0x5E / +0x60 (the part variant's u, v, w as
+  R, G, B) x the element's colour. **N 0, 0x8010DBE4**: a triangle (x, y), (x + u, y + v), (x + w, y + h). N 3
+  (0x8010E1CC: a two-vertex line) and N 8 (0x8010DFF0: a five-vertex line strip, width 6) not ported. Users:
+  part 0x60 (N 1) windows 0xD / 0xE / 0x18 .. 0x20 / 0x24 / 0x25 / 0xC4 / 0xD7 / 0x10A / 0x111; 0x1 (N 4) 0x13 /
+  0x55; 0xB9 (N 5) 0x56; 0x3A9 (N 2) 0x112 (a full-screen black quad).
+* **Kind-3 parts** (ttype 0x30) name a 0x30 picture set by its fsys file id (the part variant's texture word):
+  0x3F2 = 8710 uv_hanyou_bg_00 (SAVE 0x64, 0x68, 0xDB), 0x340 = 8125 pda_add_func_00, 0x382 = 8276 pda_switch_00
+  (P*DA 0x6B / 0x107); others: 0x11C 0x4E, 0x342 0x11, 0x2FA 0xDC, 0x31A 0xF8 .. 0xFB, 0x321 / 0x322 / 0x323 0xFD /
+  0xFF, 0x380 / 0x381 0x104 / 0x105 / 0x119, 0x3A4 .. 0x3A6 0xB0 / 0xB2 .. 0xB4 / 0x110 (all 640 x 480).
+* **The text slot renderer 0x801092B0** (per frame; slots of 0x6C at [r13 - 0x7AD8] + 0x1C): TYPING first -
+  (frames gone by, 0x8000E8CC) x (1, or [r13 - 0x7AD4] = 3 while the window pad's held bits 0x30 are down)
+  characters; a press (the pressed bits 0x30, arg r5 -> slot +0x45) only answers a wait. Control codes
+  0xFFFF + byte: the table **0x80404710** (set by 0x80109000 from 0x8005C4C4; 8-byte rows: flags, handler; flag
+  0x10 = runs while typing, 0x08 = while drawing, 0x20 = counts as a character, (>> 6) & 3 = 1 a string /
+  2 a message id the handler returns, pushed on the slot's string stack (depth 3)). 0x00 new line (0x80154E60:
+  pen x = origin, pen y += scale x (cell height +0x23 + spacing +0x42); +0x42 = 11 for font 0 (15 in the Japanese
+  game), 6 for fonts 1 / 3: 0x80108264 / 0x80107714); 0x02 END and 0x03 NEXT BOX (0x80154DDC / 0x80154B90): wait
+  unless the slot is automatic (+0x44 bit 2) or the press came; 0x03 while waiting sets +0x46 (the arrow); on the
+  press the page restarts at that point (+0x2C = the position: the box is cleared) and sound 0x11 plays
+  (0x80185154; not when automatic); while drawing 0x03 returns the pen to the origin. Then DRAWING from the page
+  start (0x8010A144): a space advances (cell width >> 1) x scale, a glyph its width byte x scale, a missing glyph
+  cell width x scale + 2; 0x300C / 0x300D (Japanese brackets) indent the following lines by a cell. No wrap, no
+  clip.
+* **The arrow** (+0x46): part **0xBA** (0x80063D24) drawn by 0x80114E2C at (trunc(pen x + 2), trunc(pen y + 8) +
+  trunc(4 cos(pi c / 25))), c = a frame counter mod 50 ([r13 - 0x4E0C]); a second mark (+0x47) part **0x3DF**
+  (0x80063D1C) at (pen x + 2, pen y + the same bob).
+* **The typing voice**: the slot's +0x03 = the window's 3rd argument (a talk: the speaker character row's byte 0
+  >> 5 & 7, 0x80296D74); while characters were typed this frame the row of common_rel's table (slot 0x804E88BC,
+  count 0x804E88B8: rows u16 key, u16 sound: 0 none, 1 0x2C, 2 0x2D, 3 0x2E, 4 0x2F, 5 0x30) starts (0x80185154) and
+  stops when typing stops (0x8018509C).
+* **The measure 0x80107554** (message id -> w << 16 | h): a fresh slot walks the message as drawn; a 0x03 / 0x6D /
+  0x6E adds a cell width (the arrow's room) before its handler (0x03 also returns the pen to the origin: pages
+  overlap); w = the widest pen x - 1, h = the lowest pen y + cell height x scale + 1 (one line 23, two 56).
+* **Open / close** (window state machine 0x80116DF8): 0x52 opens with 0x24 (10-frame fade in) and closes with
+  0x17B (7-frame fade out); every other style but 0x2A with 0x28 (2-frame fade in) / 0x2C (5-frame fade out).
+* **The battle command window 0x3A** (group 5, sound set 6): frame parts 0xC8 / 0xC9 / 0xCA / 0xCB (texture
+  0x17BE) round 48 .. 390 x 377 .. 425 (outer 16 .. 422 x 365 .. 437); the tab 0xC4 / 0xC5 (16 .. 405, 323, 36
+  tall) with the text element 0x137 (48, 334; callback 0x8001CAC8 case 0x137: message 0x42C3 with code 0x36 = the
+  POKeMON's name, drawn by 0x80108464 (ctx, 0, -2, ...)); the capsules 0x12B / 0x12D / 0x12F / 0x131 (part 0xC3,
+  N 7; callback 0x8001CAC8 cases: hidden (flag 2, 0x8010E6A4) unless the window's cursor (0x8010EC8C = +0x9E +
+  +0x9C) is 0 / 1 / 2 / 3); cursor rows 0x12C / 0x12E / 0x130 / 0x132 (part 0xC2) at (44 / 221, 379 / 407); labels
+  0x133 FIGHT (63, 378), 0x135 ITEM (240, 378), 0x134 POKeMON (63, 406), 0x136 CALL (240, 406). Dolphin (kit
+  xd12 c1): the label, cursor, capsule and tab places match the frame by eye (2 - 3 px measuring error).
+* **The move window 0x39**: the same pieces widened by a right panel (0xC8 at 414 .. 592, joints 0xC6 / 0xC7 at
+  390, corners at 592 mirrored); capsules 0x10F / 0x111 / 0x113 / 0x115 (callback 0x8001C868), cursor rows 0x110 /
+  0x112 / 0x114 / 0x116; move name elements 0x117 (63, 378), 0x119 (240, 378), 0x118 (63, 406), 0x11A (240, 406)
+  (filled by code); 0x11B "PP" 20468 at (409, 378) 190 wide (callback 0x8001C530: the value right-aligned), 0x11C
+  "Move Type" 20469 (409, 406), 0x11E the type picture (526, 406, 72 x 18; 0x8001C758), the tab 0x11D (as 0x137),
+  four 0x7C marks (37 x 13) at (67 / 244, 359 / 431) (callback 0x8001CA24, not read). Window 0xEC is the summary's
+  panel (round 21), not the level-up box; the level-up box / stat window and the evolution scene stay unread.
+
+## Round 22 (XD-MENUS): the OPTIONS screen, the kind-2 capsules
+
+Read from start.dol (kit xd22m tools/findwin22.lua, tmp/dall.txt; runtime `src/xd/Xd22Options.lua`, `Xd21Win.lua`):
+
+* **OPTIONS = element window 0x117** (group 6, sound set 1, open 0x24 / close 0x17B): backdrop part 0x3E4 (two
+  halves, the lower mirrored), the header strip 0x3E8 (y 31, title text 17487 at 82, 38), the row area 0x3EA
+  (y 84 h 235), three row bands 0x3E9 (y 107 / 173 / 239, h 56, cursor rows), the value outlines 0x3E7
+  (Stereo 321 / Mono 449 at y 123, On / Off at y 189, 121 x 24 = uv_ttl_select's pill), the EXIT button 0x11E
+  (437, 251) + its outline 0x121, the help box (the 9-slice 0x64..0x69 at 59..581 x 338..440) and its text
+  element 0x68 (90, 363, 460 x 59), the labels 17488 Sound / 17489 Stereo / 17490 Mono / 17491 Rumble Feature /
+  17492 On / 17493 Off / 17494 EXIT. The European window 0x11E adds a LANGUAGE row: a value box 0x3F9 (369, 95,
+  151 x 24) between arrows 0x3FA (341 / 532 mirrored, 16 x 19).
+* **The rows' callback 0x800A711C** (element - 0x56 through the jump table 0x803D07CC): bands' alpha = the
+  float array 0x8043D324 [row]; 0x5B / 0x5C shown by the sound mode (0x80185378 != 0 = stereo); 0x5D / 0x5E by
+  the rumble value (0x80157D74 (0, 9): 1 = OFF); 0x5F on row 2; the cursor row's outline gets 0x800A338C
+  (colour white, alpha 255 - 128 sin(3.14 t / 30) for t < 30 of the 60-frame counter [r13 - 0x53C0], else
+  255); 0x68 = help text 0x803D07C0 [row] = 17127 / 17128 / 17129, colour byte +0x93.
+* **The band fade 0x80052CBC** (per frame, dt = 0x8000E910): the cursor's row + 255 dt / 0.1, the others
+  - 255 dt / 0.2, clamped 0..255; 0x80052D94 starts row 0 at 255.
+* **Input 0x800A6E30**: row 0 bit 0x04 (left) = stereo (0x801853C4 (1)), 0x08 (right) = mono; row 1 left =
+  rumble ON (0x80157C18 (0, 9, 0)) and, when it was off, one rumble 0x80103FBC (1, 0, 0xFF, 0x1E); right = OFF;
+  each with the window's cursor sound 0x8010FCA0 (win, 1). A wobble value 0x8043D308 = 0.2094 x sin(2 pi x 3
+  x t) while the rumble is on (0x800A70C8) - its reader not found.
+* **The loop 0x800A73B0**: B (window result < 0) restores the sound mode and rumble it opened with; EXIT
+  (row 2) asks 17495 (0x80117468 (1, 0x4457, 1, 1)) with the YES / NO window at 60, 220 (0x80065180 (0, 0x3C,
+  0xDC, 1)) ONLY when the rumble value changed, then writes the card (0x801CE5AC).
+* **Kind-2 picture parts**: 0x80115E68 copies the part's first variant +0x08 (u32 0x0001000N) into the
+  element (+0x08, flag +0x05 |= 2); the draw 0x8010DBAC switches on N (table 0x803D5240: 0 a colour quad,
+  1 0x800656A4, 4 0x80063FBC, 5 0x80063D2C, 6 / 7 capsules, 2 / 3 / 8 others). N 6 (part 0xBD, 0x317) / 7
+  (0xC3, 0x318): 0x800643D8 = a 3-SLICE CAPSULE - the cap part (0xBB / 0xBF; 0x1F6 when +0x48 is set) at
+  the element's x, y at the cap's own w / h, the middle (0xBC / 0xC0) stretched to w - 2 caps, the cap
+  again mirrored; colour white x the element alpha; for the TOP window (0x8006439C: part 0xBD / 0xC3 and the
+  window is 0x801158F0's) the alpha pulses 0x80064664: 128 + 127 (1 + cos(2 pi t / 0.5)) / 2. N per part
+  (US): 0x2 0, 0x60 1, 0x28 / 0x3A9 2, 0x1 4, 0xB9 5, 0xBD / 0x317 6, 0xC3 / 0x318 7, 0x13E / 0x157 8 -
+  cacheVersion 22 keeps it (`n2`).
+* **The battle message box** (MEASURED, not read: kit xd11 dolphin/shots/s7_p002): x 23, y 366, h 83, as
+  wide as its longest line + 29 + 29; text left 52, line tops 382 / 414 (32 apart), 2 lines; "METAGROSS
+  used" 191 units wide.
+
+## Round 21 (XD-MENUS): the window system - animations, picture parts, element groups, cursors
+
+Read from start.dol (kit xd21m tools/anim21.py, parts21.py, winanim21.py, win21.lua; import piece
+`src/xd/Xd21MenuImport.lua`, runtime `src/xd/Xd21Win.lua`, cacheVersion 21).
+
+* **Element groups.** A window row's +0x00 byte (>> 5) & 7 picks its ELEMENT TABLE (0x8007CB7C): 0 =
+  0x803CD2F0, 1 = 0x803123B0 (round 20's table: START, party, YES / NO, SAVE, PC, ...), 2 = 0x80322CE8,
+  3 = 0x803CE7B0, 4 = 0x803C25E0 (the P*DA: 0x6B .. 0x6F, 0x107), 5 = 0x803C8198 (the battle command
+  window 0x3A), 6 = 0x803CD508. All seven are in start.dol (filled, not REL-loaded).
+* **Element row** (0x1C) completed: +0x00 byte 0x80 = a CURSOR ROW, 0x40 = the window's last, low nibble ->
+  instance +0x74, (>> 4) & 3 -> +0x75; +0x01 (>> 6) & 3 -> +0x76 (a draw mode); +0x02 the element's ALPHA
+  (instance colour = white with this alpha x the part's +0x05 / 255, 0x80115D20); +0x04 part, +0x06..+0x0C
+  x y w h, +0x0E the CURSOR's picture part (cursor rows), +0x12 text, +0x14 callback, +0x18 next.
+* **Picture parts** (0x803001A8, 0x48 rows, count [r13 - 0x7FC8] = 1019): +0x00 u16 = flags (high 4) |
+  the part's own ANIMATION id (low 12; started when an element takes the part, 0x80115D68); byte +0x00
+  (>> 4) & 3 = the kind: 1 = a GTX texture (+0x58 = it), 2 = a non-texture piece (the 0xC3 / 0xBD capsules:
+  +0x08 = 0x00010007 / 0x00010006), 3 = a 0x30 picture set (the full-screen backdrops 0x3F2
+  uv_hanyou_bg_00, the P*DA's pda_add_func_00 / pda_switch_00); (>> 6) & 1 = sized by the window
+  (0x801164D0); bit 0x80 = the last of a cursor chain; +0x03 / +0x04 s8 = a cursor part's offset from its
+  row; +0x05 the alpha; +0x08 five 12-byte language variants (0x8005C070: the US game = the first) of
+  { u16 u, v, w, h; u32 texture = file id << 16 | file type << 8 } (127 texture ids in all); +0x44 the next
+  part of a cursor chain.
+* **Textures by id.** A part's file id is an fsys entry's u16 id (any archive; the US one wins). Five are
+  RESIDENT in start.dol (0x80110900: lis / addi r3 = the GTX, bl 0x80102BCC, lis r5 = the id, bl
+  0x80105BC0): 0x16BF = the 9-slice WINDOW FRAME (0x803D5280, 78 x 34 C4; parts 0x64 .. 0x69), 0x16C1 =
+  the CURSORS (0x803FA760, 122 x 38 C8; parts 0xC1 / 0xC2 / 0x7D ...), 0x21F4 (0x803FBDE0, 18 x 20 C4),
+  0x2159 / 0x215A (608 x 448 / 608 x 48 direct I4, not drawn by windows).
+* **Animations** (0x802FEA20, 12-byte rows, count [r13 - 0x7FD0] = 502; an id = the first row's index):
+  +0x00 flags, +0x01 op, +0x02 s16 count, +0x04 / +0x08 s32 a / b. The runner 0x8010C6C4 (one call per
+  game frame, r29 = frames gone by capped at 2): the tweens first - position (+0x08 mode 1 = i / n, 2 =
+  (i * i / n) / n, 3 = sqrt(i) / sqrt(n) (0x800E6F5C -> fdlibm sqrt), fctiwz-truncated), colour (4 bytes,
+  linear), scale (floats, linear) - then, unless the WAIT counter (+0x06) is running (it eats the frame),
+  commands until op 0. Ops (jump table 0x803D5210): 0 end; 1 wait n; 2 the object's flag bit 1 = (a != 0);
+  3 move: target (a, b), or the place + (a, b) with flag 0x80, flag 0x08 / 0x10 keep x / y, the ease
+  (flag >> 5) & 3: 0 / 3 linear, 1 (t)^2, 2 sqrt t; 9 move HOME (window: row +0x08 / +0x0A; element: its
+  x / y); 4 / 5 nothing; 6 scale to a / 100, b / 100; 7 colour to a (RGBA); 8 picture part a; 10 loop to
+  row a, count n times (flag 0x80 = for ever); 11 the +0x3A flag. A count of 0 sets the end value at once.
+  A window's animator is at instance +0x2C (its place +0x8C, colour +0x90 multiplies every element), an
+  element's at +0x0C (place +0x50, scale +0x68 / +0x6C, colour +0x64, texture +0x58, UV +0x5C..).
+* **Open / close animations** are started by code: bl 0x8010D0E4 (window, id) with li r4 = the id in the
+  window's callbacks (kit winanim21.py lists all 60): START 0x57 / 0x58 / 0x70 / 0x4C = 1 (x 600 -> 0 in
+  20 frames, sqrt) / 7 (home -> 600 in 20); YES / NO 0x35 / 0x55 / 0x56 = 0x24 (fade in 10) / 0x17B (fade
+  out 7); SAVE 0x64 = 0x17F (x -320 -> 0 in 15, sqrt) / 0x185 (out in 15), from the save code 0x80038034;
+  the P*DA 0x6B / 0x6D..0x6F / 0x107 = 0x132 (fade in 20) / 0x136 (fade out 20); 0xEC = 0x1EE / 0x1E6
+  (in from the right to x 305 / from the left to 0, 10 frames) and 0x1F2 / 0x1EA (out); the party
+  action / item windows 0x4F / 0x5D have no callback: no window animation.
+* **The cursor** (0x80115DE8, called when the cursor moves): the window's cursor rows (element flag 0x80),
+  the k-th = the cursor index (window +0x9E); its +0x0E part chain, each part at the row + (dx, dy) at the
+  part's own size, each starting its own animation; the chain's later parts replay 0x141 (from -8 px,
+  transparent, to place in 5 frames, (t)^2). START's own rows (callback 0x8005B3D8): the selected row's red
+  capsule (0x8005B888), dot (0x8005B754) and arrow (0x8005B6C4; a new row replays the arrow's 0x141 via
+  0x8010E384), the labels (0x8005B7A4) centred in their boxes ((w - text) / 2, (h - text) / 2 - 2) in
+  0xF0F0F0FF, the others 0xF0F0F080.
+* **Drawing** (0x8010D1A0): an element at its place + the window's, UV from its part; an element drawn
+  at another size than its part's UV insets the UV by one texel on that axis (0x8010D2E8); negative sizes
+  mirror.
+* **The battle command window** = window 0x3A (group 5, sound set 6, callback 0x8001D088): a 2 x 2 grid -
+  FIGHT (0x133, x 63 y 378) / ITEM (0x135, x 240) on top, POKeMON (0x134, y 406) / CALL (0x136) under them;
+  cursor rows 0x12C / 0x12E / 0x130 / 0x132 (part 0xC2); the frame parts of uv_common_win_01 (0x17BE).
+  The rule (0x801EF640 (k) = the battle's kind == k; +0x16 = a byte of the window's 0x18-byte
+  parameters): kind 0x0F / 0x0E -> 0x136 = GIVE IN (17055), 4th stop on; 0x0D (Battle Bingo) -> 0x135 =
+  GIVE IN, 0x134 = 5001, 0x136 = 17468 BINGO; 6 / 7 -> 0x135 = GIVE IN, 0x136 empty, the 4th stop off
+  (0x8007CAFC (win, 0x132, 0)); else +0x16 set -> ITEM + CALL; else GIVE IN, no 4th stop.
+* **SAVE plates 3 / 4** (0x80037B4C, the callback of window 0x64's 3rd / 4th plates and texts): shown
+  when value 964 >= [[r13 - 0x74E4] + 0x148] = the milestone table (common_rel slot 0x804E893C, 0x20 rows,
+  Xd8Import's xd_r8.milestones) row 10's story value (90 on the US disc).
+* **Window 0xEC is not the level-up box** (round 20's guess): it is a two-sided POKeMON panel (Lv 17108,
+  HP 17109, the five stat names 15066.., ITEM 17053, a name, an icon part 0x14B) sliding in from either
+  side (0x8009EA68). The battle's level-up box is not an element window.
+* **The P*DA's top window** 0x6B (group 4, set 9): the card (15191 name, 15192 ID No., 15193 / 15196
+  money, 15194 / 15197 coupons, 15195 / 15198 time, the portrait spot x 56 y 189 130 x 104), the menu on a
+  curve (Shadow Monitor 15184 x 370 y 145, Strategy Memo 15182, Mailbox 15183, Spot Monitor 15361, Cancel
+  15181 x 368 y 326 - cursor rows), the help bar (uv_pda_all_00 parts 0x221 / 0x222 at y 404), the
+  backdrop picture sets (parts 0x340 / 0x382); rows' callback 0x80038FAC (not read).
+
+## Round 20: the window elements, the sound sets, the save flow, IVs, the memo, the marts, the PC
+
+* **Windows** (start.dol 0x802FC8F0, 0x1C-byte rows, count r13 - 0x7FD8 = 288; r13 = 0x804EFE20, r2 =
+  0x804F3DC0; 0x8007CD34 picks a row): +0x01 high nibble = the SOUND SET, +0x06 u16 = the first ELEMENT,
+  +0x08 / +0x0A = the window's spot when it has one (0x35: 0x1C2, 0xC0), +0x14 / +0x18 callbacks.
+* **Elements** (0x803123B0, 0x1C-byte rows): +0x00 flags (0x4000 = the window's last element; 0x8000 /
+  0x0100 seen), +0x04 u16 a picture part (0x64..0x69 the 9-slice frame, 0xAC .. 0xAF the START capsules /
+  plate, 0xB4 the dot, 0xC3 / 0xBD capsules, 0xC1 / 0xC2 / 0x7D cursors, 0x11D the SAVE plates, 0x3F2 a
+  full-screen backdrop), +0x06 x, +0x08 y, +0x0A w, +0x0C h (s16: negative = mirrored) on 640 x 480,
+  +0x12 a text of start.dol's table, +0x14 a callback, +0x18 the next element. Kit tools/el20.py (a window's
+  chain), elscan20.py (which windows show a text). Read: START 0x57 / 0x58 / 0x70, the party actions 0x4F,
+  GIVE / TAKE 0x5D, YES / NO 0x35 / 0x56 / 0x55, SAVE 0x64, the PC box screen 0x80 / party panel 0x84 /
+  actions 0x88, the level-up window 0xEC. The Dolphin frames (kit xd11 dolphin/shots, 960 x 720) hold the
+  640 x 480 frame at x = 30 + 1.40625 x, y = 1.5 y: on them the START rows (x 416) and the SAVE YES / NO
+  (window 0x35 at its spot) sit exactly at the elements' numbers.
+* **The window animation** (0x8010CC68): 12-byte commands (+0x01 op 0..0x0B through the jump table
+  0x803D5210 (round 21: not 0x803C5210), +0x02 a count) - READ in round 21 (below).
+* **Sound sets** (common_rel slot 0x804E88C4, 11 rows of 6 u16): 0x8010FCA0 (window, event) plays row[set]
+  by event: 4 (window created, 0x80115FAC) +0x00, 5 (closing, 0x8010F034) +0x02, 1 (cursor) +0x04, 2
+  (decide) +0x06, 3 (cancel) +0x08, 6 +0x0A. Set 1 = 0x14 0x15 0x10 0x11 0x12 0x10 (START, party windows),
+  set 2 = the YES / NO (no close sound), set 3 = 0x441.., sets 5 / 9 = the P*DA's 0x451 / 0x450 ...
+* **The START menu** also fades the music to 0x55 over 500 ms on opening (0x801843E0 (0x55, 0x1F4, 1, 1)).
+* **SAVE** (0x80037AF4 -> 0x80037CAC): 0x80037FFC false -> 15337; else window 0x64, 15346 + YES / NO
+  (0x80065180 (0, 0x1C2, 0xC0, 0 = YES)), YES -> 0x80037D94: the card (0x801CE5AC modes 3 / 4); a
+  different game's file asks 15347 (default NO); the card code 0x801CDE8C shows 144 "Saving to the Memory
+  Card in Slot A..." / 145 "Your progress has been saved!" (108 / 109 for its other modes), 151 "Save
+  failed!". Window 0x64's plates 3 / 4 (SHADOW / Purified POKeMON) show when value 964 >= [r13 - 0x74E4] +
+  0x148 (0x80037B4C).
+* **IVs** (0x801413A4): r = 0x8025CA08() twice; the first's low 5 bits -> HP, bits 5-9 -> ATK, 10-14 ->
+  DEF; the second's low -> SPE, 5-9 -> SPA, 10-14 -> SPD (setters 0x8014804C.. -> the record's six IV
+  bytes at +0xA8 + 0..5 = HP ATK DEF SPA SPD SPE). DPKM rows: +0x03 level, +0x04 u16 item, +0x08..+0x0D
+  IVs, +0x0E..+0x13 EVs (same order; 0x1F / 0xFC / 0xFF values seen).
+* **The new game's POKeMON** (0x801CECF0): species 0x85, level 10, item 0, +0x06 = 0xD7 (its place: no
+  floor has room 0xD7), moves at +0x08.., +0x2C the trainer id, +0x3C 0x4E2.
+* **The memo** (0x80035088): line 1 = 15073 "<U> nature, Lv <4>," (15095 "<U> nature." for some origins),
+  line 2 = 15083 "<7> (met)." with the met floor's name (0x801204F0: a room id < 0x258 and not 0xFF -> the
+  floor row (0x80123198) +0x18 = a common text 3501..3520, one per area), else 15096 / 15097 / 15098 by
+  origin; a Shadow POKeMON: 15085 + heart level (0x8013EBD0: 100 x gauge / max >= 99.9 -> 0, >= 80 -> 1,
+  >= 60 -> 2, >= 40 -> 3, >= 20 -> 4, > 0 -> 5, else 6).
+* **Marts** (pocket_menu.fsys REL; its prolog stores into start.dol's slots): shops 0x804E8864 (4 bytes:
+  lines row, title, u16 first item), the u16 item array 0x804E8854 (0-ended lists), line rows 0x804E884C
+  (0x3C: a style byte + 14 message ids), the coupon exchanges' rows 0x804E885C (0x4C); titles 0x803C2598
+  (7 u32 message ids). Native 40.39 = 0x80063204 (shop -> r13 - 0x5528, menu floor 0x3A4); 0x80063518:
+  shops 0x10..0x12 are the BATTLE CD shops. 38.38 (floor) enters a menu floor: 913 = the PC (common fn 14
+  use_pcbox); 38.39 / 38.40 = 0x3A6 / 0x3A3 (the Purify Chamber).
+* **Window texts** (start.dol's table): 17002 / 17003 YES / NO, 17041 TAKE, 17042 USE, 17043 GIVE, 17044
+  TOSS, 17045 CANCEL, 17047..17051 the START rows (17050 HALT), 17229 SAVE, 17052..17056 FIGHT / ITEM /
+  POKeMON / GIVE IN / CALL; the PC 15279..15336; the SAVE plates 15338 / 15340 / 15342 / 15344.
+
+## Round 23 (XD-STORY): the rest, the Shadow states, the system question, the walk to a character, the spot's HUD, the TV binding
+
+* **43.57 (n)** (class 43 0x8040BE60 -> 0x801C23FC -> 0x801CF404) = THE REST: 0x801CF3A4 heals every party member
+  (0x8014E0E4 the member, 0x8013F594 the heal: HP, status, PP), the music ducked (0x801A7854 (3) + 0x801A770C (1)), the
+  jingle 0x3C8 (0x80183334 (0x3C8, 0, 0x7F)), the music back (0x801A7854 (2)), then 0x8014F734 (3, n) adds n to the
+  player record's counter 3 (+0x650 of 0x804479F0; counters 0..3 at +0x644..+0x650). Callers (n = 40): the hotel clerk
+  (M2_hotel_1F talk_170_ojisan1: 35.73 mode 8 YES / NO, 43.30 / 43.29 the 100 money), the beds (M5_apart_1F,
+  M1_houseB_1F, M3_houseC_2F) and the S.S. LIBRA bridge (after 40.16 / 40.21).
+* **59.16 (id) / 59.17 (id)** (class 59 0x8040B9E4 -> 0x801B881C / 0x801B884C): the Shadow record of id (0x8014BDA4,
+  none -> 0) and its 3-bit state (byte +0 bits 5-7, 0x8014B2F4; the setter 0x8014B300 only raises it): 59.16 = state == 4
+  (purified), 59.17 = state >= 3 (snagged). M1_out asks 59.17 (14 / 3 / 6), M5_labo_1F 59.16 (73).
+* **40.16 (message, a, b)** (class 40 0x8040BF38 -> 0x801C2968 -> 0x80117310 -> 0x80117494 (3, ...)): the system window
+  (kind 3) with a message of start.dol's tables; **40.21** (0x801C2CEC -> 0x80065290 -> 0x80065180 (1, -1, -1, 0)): its
+  YES / NO, the pick (0 = YES); the scripts compare it with 0. D3_ship_bridge: 40.16 (54209, 1, 0), 40.21, on YES
+  40.18 (1) + 43.57 (40) + a fade.
+* **47.19 (k)** (class 47 0x8040BA58 -> 0x801B982C -> 0x801834B4 -> 0x801834DC (r13 - 0x4950, k)): the current song
+  (r13 - 0x4950, cleared) stopped; k = 0 on every caller. D3_out / D2_magma_1..3 / D2_crater_colo, before a 47.16 sound.
+* **35.81 (other, speed)** (class 35 0x8040C0D8 -> 0x801C5550 -> 0x8029CE10): the receiver walks to another character -
+  the other's handle at +0xF8 / +0xFC (0x801C5BA0 fetches an object argument), +0xC4 = 1 / +0xC1 = 1 moving,
+  +0xC2 / +0xC3 = 0, +0x104 / +0x100 = speed x k (1.5 = a run; <= 0 -> the walk's constant). **35.46 (wait)**
+  (0x801C45A8 -> 0x8029C740): arrived = |+0xE0 - +0xD4| and |+0xE4 - +0xD8| (the target minus the place, x and z) inside
+  the square of r2 - 0x45F0 / - 0x45EC; with wait = 1 it holds the thread (0x801034E8 a frame at a time) until then; 1.
+* **35.83 (yaw, pitch, rate)** (0x801C4614 -> 0x8029C8AC): the head's look (sin / cos of the angles x k, clamped by the
+  neck's limits of 0x80297BAC's record): cosmetic, still logged.
+* **38.25 (floor, row, mode)** (0x801C08F8 -> 0x80121B14 (floor, row, mode, 0, 0)): a row (0x18 bytes, table r13 -
+  0x7514, count r13 - 0x7518) of the floor's objects by mode (1..2, 0x81..0x82, 0xC0) - not modelled.
+* **46.16 (k)** (0x801BA37C -> 0x801C97F0 (k)): a NEW temporary character (handle 0x7FFE0000 + a running byte r13 -
+  0x4748) with model k (0x8029E818), shown (0x8029E2F0 / 0x80297644 / 0x800F7AAC) - 35.61's first call builds one too
+  (k = 0x0EBB0400). D5_factory_*'s machines; not modelled (the port has no runtime character creation).
+* **The Shadow spot's "camera" 0x80238EF8 (0, battler, ..., 1)** is NOT a camera: it walks the four battle window ids at
+  r2 - 0x5188 and closes (0x8010EDBC (id, 2, k): window state 2) every open one (0x8010EE28 / 0x801158F0) except the id
+  0x8023926C gives for the battler (0x801EFCF0 / 0x801F8C10) - the HUD off of the look. The camera on the POKeMON is
+  the look sequence's own (0xA0, wzx_dark_pokemon_look).
+* **The whiteout is the battle runner's** (0x801EF55C -> 0x801F0D9C, before 42.16 returns): it runs when the restart
+  spot is set (0x80152940), the battle row's **byte +0x04** is set (0x801F19CC: row = r13 - 0x749C + id x 0x3C;
+  0x801F16B8) and 0x801F2434 (0, result) says the player's side did not win (results 2 / 3 checked against the player's
+  side, 0x801F24AC); then the fanfare 0x842, the money (0x801F0D18), the floor change. 42.16 (id, a, b) = 0x801C7F40 (id,
+  a != 0, b). XdBattleImport keeps +1 / +3 / +8 / +0x0C / +0x10 / +0x20.. of the row, not +0x04.
+* **D5_factory_top -> D5_factory_hat** (story 850 -> 860): the door row (set 1) is locked by 1085; no room script writes 1085 (M3_out
+  only reads it): the common script (0.142's functions, not imported) or a factory native (45.19 / 46.16) must - not read yet.
+* **Prize money**: the fight text 20023 ("<player> got $<K> for winning!") exists; the port pays nothing after an XD
+  battle (no class pay table in the cache: XdBattleImport keeps the trainer's class, not the classes' pay). The kit's
+  save had $0 at story 750 - Pyrite's hotel (100) could not be paid.
+* **The TV binding** (38.34's 0x801257F4): kind 1 -> render target (+0x04 x +0x06, 0x80102404), the movie (+0x0C) through
+  0x801E3D8C, then 0x80105AEC (objects, +0x10) is looked up and kept (r13 - 0x4CD4) and **0x800F89F4 (0x80105AEC (objects,
+  +0x08), target)** binds the target to the +0x08 object: its +0x5E0 list (count +0x5E4, 0x34-byte rows) = one row per
+  DObj of EVERY joint of that model (0x800F88A8 .. 0x800F8950: 0x800FC8A8 counts the joints, 0x8010075C each joint's DObjs,
+  0x80100620 the row), and 0x800EED24 writes the render target's image (0x80101C18 data, 0x80101BCC / 0x80101BC4 width /
+  height, 0x80101A60 format) into each row's first TObj's image descriptor (row +0x08 -> +0x08 -> +0x58). The +0x08 id
+  (M6_junk_1F 0x15621003) is a ROOM SET: file 0x1562's part 0x1003 = the room model's set 4 (Xd13Heal.setOf) - the whole
+  set is the screen. The port's room import keeps only animated sets as props (M6_junk_1F: set 1, a door); set 4 is
+  merged into the static room mesh, so mapping the movie needs the TV sets' materials of their own in the import (a
+  SetHide114-style joint tag for the TV rows' +0x08 sets) - a cache format change.
+
+## Round 22 (XD-STORY): the 630 desert trip, the deck rows' IVs / natures, the movies, more natives
+
+* **Story 640** (M1_out): ev_return_m1 runs when story = 630, 38.18 = 35 (the floor the player came from = D3_out,
+  checked against the floor row's +0x2C archive name) and M1_out's array 0 element 0 (L3[0x200], 7.16; its ARRY row
+  starts at 0) is 0; it sets element 0 = 1 (7.17). M1_out's hero_main then sets 640 when story = 630, element 0 = 1 and
+  the player is in x -3..3, z 333..339 (the south gate; 35.25's arguments are x1, z1, x2, z2). **The route to floor
+  35**: M1_gym_1F (4029) sets flag 1003 = world-map slot 10's unlock value (room 35); the map row's stage name at
+  story 630 is "???" (stage lists 1..14 name slot 10 "???", 15+ "S.S. LIBRA"); D3_out's hero_main back_to_m1 (story
+  < 720) runs the "SCOOTER's tires bogged down" narration (32048), sets value 1003 = 1 and warps to floor 100 entry 0
+  (38.22). 0x800128FC hides a slot only by its state (0x8001300C: the unlock value, 2 when it is 0; state 0 -> marker
+  0 = hidden, 1 -> 6 (new), 2 -> 1); the stage name plays no part: the port dropped "???" names.
+* **The common script's flagshop (function 23)** sets the story's flags / map unlock values by story thresholds (>= 630
+  -> 1003 = 1 ...); its only caller is start.dol's debug milestone jump 0x800087C4 (the milestone row's +0x0C =
+  0x05960017 = common function 23, run through 0x801B84C0); normal play sets each value in its own scene.
+* **The milestone rows** (slot 0x804E893C, 0x20 bytes): +0x00 room, +0x08 story, **+0x0C a script function** (common
+  0x0596xxxx), **+0x10 f32 x / y / z** (the debug jump's spot, 0x80120230), +0x1C message.
+* **A deck POKeMON row (DPKM, 0x20 bytes)**, by start.dol's accessors: +0x00 species (0x8028BC44), +0x02 level, +0x03,
+  +0x04 u16 item (0x8028BBFC), +0x06 / +0x07, **+0x08 + i the six IVs** (0x8028BB9C), **+0x0E + i the six EVs**
+  (0x8028BB6C), +0x14 + 2i the moves (0x8028BB38), +0x1D, **+0x1E >> 3 the nature** (0x8028BB04), (+0x1E >> 1) & 3
+  (0x8028BAE8), +0x1E & 1 the ability slot (0x8028BACC), **+0x1F bit 7: random PID / IVs** (0x8028BAB0). The trainer
+  POKeMON builder (0x801FBC80 ..): flag clear -> PID from the gender / nature (0x80141540), the six IVs and EVs copied
+  (0x80141D14 per stat); flag set -> a random PID, random IVs, EVs 0. On the USA disc every Story deck row has IVs 0 /
+  EVs 0 (one row has the flag), 819 of 823 a neutral nature (0 / 6 / 12 / 18 / 24); the Colosseum deck's rows carry IV 8
+  and EVs, the Virtual deck's IV 31 / EV 252 on single stats.
+* **The battle stats**: the port's XD battles built both sides with IV 15 / EV 0 / no nature (BattleRules.stats);
+  Colosseum's member stats (Battle20 / Stats47) hook BattleApp.new, which an XD battle does not call. With the disc's
+  rule a Story foe is weaker by about (15 x level / 100) a stat. The damage formula is Gen 3's (no change): a lv 27
+  EEVEE (SP. ATK base 45) BITE (Dark: special, 60, x2) on a lv 22 KADABRA (SP. DEF base 95) does about 18..22 against
+  its ~50 HP: two BITEs do not KO it on the disc either.
+* **The rooms' TV table** = the floor row's **+0x28** record (a slot in the floor table's relocations like the
+  characters' +0x0C: 0x804E8A68 for M6_junk_1F), 0x14-byte rows (0x801259DC loads them, 0x801257F4 plays one): +0x00
+  kind (1 = a movie), +0x01 loop, +0x02 u16 id (38.34's argument), +0x04 / +0x06 u16 the render target (0x80102404:
+  192 x 144), +0x08 u32 the TV model (M6_junk_1F: 0x15621003, the room model's file 0x1562), +0x0C u32 **the movie's
+  archive id** (0x801E3D8C), +0x10 u32 the screen model. 15 floors have one (7, 16 or 32 rows).
+* **The movie archives** (`movie_*.fsys`, archive id = GSfsys.toc's: 0x8ED tv_news_common, 0x8EE tv_news_ren, 0x8EF
+  tv_music_chiril, 0x8F0 tv_deathgold_appear, 0x8F1 tv_agent_report, 0x8F2 tv_cyobin_comments, 0x8F3 tv_battle_demo,
+  0x996 tv_scsaver, 0x9C6 tv_scsaver_latest, 0x9F4 / 0xA17 the colosseum demos, 0x8EB ending, 0x7DD staffroll, 0x8EC
+  relive_complete): two uncompressed entries, type 0x2C the THP header (0x50 bytes; 0x60 for the movies with audio) and
+  type 0x2E the frames; the header's frame offsets count from the frames entry (first = 0). The TV movies: 192 x 144,
+  video only, 29.97 fps (tv_news_ren 450 frames); ending 640 x 480 with 32 kHz audio.
+* **38.34 (id)** (0x801C0FB4 -> 0x801257F4): the TV table's row `id`, its movie on a render target put on the TV's
+  screen model (0x800F89F4); **38.50 (movie, loop, -, model, w, h)** (0x801C14DC -> 0x801256A0): a movie archive on a
+  model straight (tv_flag_check: the screensaver at 64 x 48 on every room's TV). M6_junk_1F ev_ren_news (660):
+  38.34 (1) = tv_news_ren, then the narration 40.17 (54407 / 54408 / 54409, start.dol's table), value 2109 = 8, then
+  38.50 (0x996 screensaver) and 40.18 (1).
+* **40.17 (message, a, b, window)** (0x801C2A4C -> 0x801172CC): a system window with the message (window 4 for the
+  news); **40.18 (k)** (0x801172AC) the system window's wait / end.
+* **Natives read**: 35.58 (0x80298F80: stop the character's routine 0x802979AC, flags 0x100 / 0x400 off, bit 31 on) /
+  35.59 (0x80298F18: back); 35.102 (on) (0x80298634: the motion mode +0x54 kept in +0x57, a walking mode 4 / 5
+  stopped; off: restored); 35.66 (on) (0x802986D4: +0x56 and motion row 1 through 0x802A00CC); **0x802A00CC (obj, k)
+  plays the character's motion row k** (0x80296D90 -> a clip + loop, 0x8029DA58) - 35.60 shows the mark (0x8029DEC0)
+  AND plays motion row 7 through it (round 20 took the call for the mark); 35.87 (0x8029B700: +0x155 = 0, 35.88 undone); 35.90 (0x8029B73C: +0x164.. = 3, 5, 8, 4, 7); 35.98 (f)
+  (0x802A2E58: +0x178 = f); 35.24 (k) (0x8029E528 (obj, 1, k)); 35.50 (f) (0x802996B0: the walk clip by speed);
+  **43.49** (0x8014BB50): the count of Shadow records with state >= 3 (0x8014B024; 43.59 = state 4, 0x8014B058).
+* **The harness's "wrong link" (M2_out, the S.S. LIBRA)**: Cross69's move segment (the game's walk-into test) also ran on
+  the driver's teleports (the player placed by hand): the line from the old spot crossed another door's plane (B1_1 ->
+  B2_1 instead of the deck; M2_out -> M2_houseA_1F). Not a port bug: the kit drops segments over 15 units a frame.
+
+* **35.17 (clip, frame, loop)** -> 0x8029DA58 -> 0x8029D950 -> 0x8029DAD4: the model gets the clip by its RAW index
+  (0x800F2350), the start frame (0x800F222C: the second argument - the port starts at 0) and the loop flag (0x802A3C50).
+  **The T-pose (user bug)**: XD's character animation banks keep 155 slots and most are EMPTY (Michael's field model
+  rinto_0000: clips 0, 3, 5, 8, 19, 20, 21, 35, 36, 37 hold data; rinto_1000 31..40 too); scenes play empty slots on
+  him (D3_ship_bridge 77..80, M5_labo_1F 75 / 83, S2_building_2F_2 75 / 83, M1_houseA_2F 76, S3_labo_B1up 35..37 on
+  other models, D6_fort 31..39). An HSD JObj keeps its SRT where no AObj drives it: the game shows the pose the last
+  motion left; the port's Skeleton:pose reset every channel to the bind pose (arms out). Many XD clips also drive a few
+  joints only (2 / 63, 13 / 80): the same rule (the rest of the body holds).
+* **The Shadow spot (user report)**: start.dol **0x80226148** (callers: the intro's last phase 0x8020A364 for each
+  POKeMON out, the switch-in 0x8021AECC). Shadow (0x8013EFEC) and the battle record's **+0xDC** clear (0x80148E54;
+  set by 0x801477E4 at the end: once a battle per POKeMON). Foe, trainer battle (0x801F717C): the REACTION model =
+  battle-model row 0x42 / 0x43 (by the player controller's +0x959: 2 / 1; the port's table rows pkx_rinto_1102 /
+  pkx_rinto_2102) in the player trainer's place (pos / turn copied, the trainer hidden, HUD off 0x801A274C), the camera
+  on the POKeMON (0x80238EF8), the kind-4 sequence **0xA0** on it (0x801D0298 / 0x801D2358 - the event table's 0xA0 =
+  wzx_dark_pokemon_look) waited out; the line by **the battle row's +0x12** (0x801F7D84): 0xE0 -> 20431 "?! What is
+  that?", 0x191 -> 20496 "The AURA READER is responding! It is a SHADOW POKeMON!", else 20430 "Oh! A SHADOW POKeMON!";
+  then +0xDC = 1 and **0x8022B0B0 (battler, 0xD1)** = 0x80200A48: a POKeMON DATA FIELD copied between the battle
+  record and the party record (0x80142E7C get / 0x80141D14 set) - not a battle event (0x8022B1A4 (0xC5) the same for
+  the player's own Shadow POKeMON, which gets no scene). Colosseum's guess "There's a SHADOW POKeMON!" after every foe
+  Shadow switch-in (Battle19, id 30474 -> 20496) is not XD's; ShadowReveal removed it and showed nothing (no RUI).
+
+## Round 21 (XD-STORY): treasures, the item numbering, EXP, the whiteout
+
+* **Story 530's value 1454 is a TREASURE's TAKEN flag.** common_rel's treasure table (prolog -> slot 0x804E88F4 =
+  r13 - 0x752C, count through 0x804E88F0; 116 rows of 0x1C bytes) has Colosseum's box layout byte for byte
+  (`Box25Import.boxRow`): +0x00 bits 5-7 the model kind, bits 2-4 the give kind, +0x01 count, +0x02 angle, +0x04
+  floor id, +0x06 TAKEN flag, +0x08 NEEDED flag, +0x0C content, +0x10 x / y / z. Row 80: kind 2 (hidden), floor 98
+  (M1_houseB_1F), flag 1454, item 507 (MUSIC DISC) at (-2, 8, 12). M1_houseB_1F's hero_main polls ev_get_cd every
+  frame; picking the disc up sets 1454 and the scene runs (530). The round-20 lead (start.dol 0x8040D950's rows) was
+  a different table (0x8040CE88, 8-byte rows read by index in 0x801D91A0: a file table) - not a flag map.
+  90 chests, 25 hidden, 1 empty row; no row uses a NEEDED flag on the USA disc.
+* **The floor load** 0x8011F838 (same steps as Colosseum's 0x80112FEC): model kind 1 = file 0x2F8 (`t_box_00`),
+  2 = 0x2F9 (`kirari`), 3 = 0x2FA (no character row); TAKEN -> 0x80121934(obj, 0) (a chest holds clip 2, the rest
+  hidden), else (obj, 1) (clip 0); a clear NEEDED flag attaches common function 11 (`tresure_move`) with (taken,
+  needed). **Open** = 0x80121934 mode 2: nothing once taken; a chest plays clip 1 with sound 0x461 and waits; mode 0;
+  the TAKEN flag set (0x801A0340); **the give** 0x80121668 (kind, content, count): sound 0x3CE, then kind 1 / 4 =
+  an item (codes 0x2D item, 0x2F count; 54002 / 54003 "found" for kind 1 only; into the bag 0x8014CAE8; 54005 /
+  54006 "obtained"; 54007 / 54008 / 54009 the PC lines when the bag is full), kind 2 = money (0x4B; 54001, the money
+  0x8014C8C0, 54004), kind 3 = nothing. **43.26 (item, n)** is the same give with kind 4.
+* **The item numbering**: the scripts, the bag and the treasures number the KEY ITEMS from 500; the item table's row
+  is the number - 150 (rows 350..443: SAFE KEY 350 .. BATTLE CD 60 443; checked: 507 MUSIC DISC = row 357, 511 POKe
+  SNACK = 361, 560 BATTLE CD 27 = 410). Below 500 the number is the row.
+* **The species' EXP yield** = species row (slot 0x804EA638, 0x124 bytes) +0x04 u16 (Bulbasaur 64, Charmander 65,
+  Squirtle 66, Pikachu 82, Mewtwo 220); +0x00 the growth group (Colosseum's numbering, `SummaryImport.expFor`).
+* **The EXP lines** in XD's fight table: 20003 gained (codes 0x0D the POKeMON, 0x0E "a boosted" / blank, 0x2F the
+  points), 20006 grew to Lv., 20007 learned, 20008 trying to learn, 20009 four moves, 20010 delete a move, 20011
+  forgot, 20013 did not learn (Colosseum's 30002 / 30005..30010 / 30012).
+* **The whiteout** (0x801F0D9C after a lost battle, when the restart floor +0x95A is not 0): 0x8019DA00(0x842),
+  0x801F0D18 = the money taken (the party's highest level x 16, masked to 12 bits; 0x8014C870 on field 0x0C) and the
+  party healed (0x801CF3A4), flag 0x323 cleared, the floor / entry from +0x95A / +0x95C (0x80120D24, 0x80126348), then
+  the common script's function 8 (`fade_in`). **The restart spot is never empty**: the new game (0x801CE9A4) sets
+  floor 0x8A = 138 (the HQ LAB) entry 2 (a debug branch sets 0x47 / 0). 38.21 / 38.31 / 38.32 all set it. The loss
+  lines in battle: 20024 "is out of usable POKeMON!", 20025 "whited out!" (code 0x13 = the player).
+* **The species' EV yields** = species row +0x9A, 6 x u16 after the base stats (+0x8E: HP, ATTACK, DEFENSE, SP. ATK,
+  SP. DEF, SPEED); checked: #1 SP. ATK 1, #4 SPEED 1, #25 SPEED 2, #133 SP. DEF 1, #150 SP. ATK 3.
+* **A character row is placed at the floor load** when its flag byte (+0x00) has **0x40** (0x8011FBB8 -> 0x801226E4:
+  `rlwinm r3, r0, 26, 31, 31` on the row's first byte); 0x80 is a different test (0x8012270C). Round 1 read bit 31:
+  on the USA disc 204 rows have 0x40 set and 0x80 clear (M1_pc_1F's nurse `talk_121_pc_f`, 0x780F0003), 57 have
+  both clear, none 0x80 alone.
+* **The purified POKeMON's own moves**: the Shadow row (DeckData_DarkPokemon, 0x18 bytes) +0x04 names the Story
+  deck's POKeMON row (Shadow 1 -> Story row 28 = TEDDIURSA lv 11); that row's +0x14..+0x1A are its own moves, the
+  Shadow row's +0x0C..+0x12 the Shadow moves.
+* **35.27's rectangle can have no width** (M1_gym_B1 `ev_emancipation`: (-8.33, -12.51) .. (6.71, -12.51) = a
+  line z = -12.51 across the cell row; the scene fired in play at SPEED 8, story 600): the test is the character's MOVE segment crossing it (0x802A3F8C, as round 6 read);
+  the port's "entered since the last test" never fired on a line - the segment test (`Xd6Field.segCrosses`) is added.
+* **Method-2 walk-on rows** (round 20's "never fire"): the row fires on the port's sphere touch when the player WALKS
+  into its plane (M1_houseA_1F trigger 0, a vertical plane x = 5 across the stairs: `rinto_call_back` fired on the
+  walk at SPEED 6). Round 20's driver stood the player on the floor point nearest the plane's centre, 10 units off
+  the plane; no rule change.
+
+## Round 20 (XD-STORY): the story ladder, the natives from 330 on, the restart spot, the Purify Chamber floor
+
+* **The story ladder** (kit tools/story20.py: every `0.131 (964, v)` in the room scripts): 330 D1_labo_B2
+  np_lovelina_talk, 340 winafter_200_agent3_m, 350 D1_labo_B1 win_lovelina_battle, 360 M5_labo_1F daidanen,
+  370 after_relivedance, 380 search_121_research, 390 M5_out find_121_research, 400 / 410 / 420 M2_out,
+  430 M2_building_4F, 440..460 esaba_A (the first POKeSPOT), 470 esaba_B, 480 esaba_C, 490 / 500 M2_building_4F,
+  510..640 Phenac (M1_*: houses, the gym, the water colosseum), 650 M2_building_4F, 660 M6_junk_1F ev_ren_news,
+  670 M6_out, 680 / 690 / 700 S3 (KAMINKO), 710 / 720 Gateon, 721..750 the S.S. Libra (D3), 760 M2_building_2F,
+  770..790 S1 (the OUTSKIRT STAND), 800 S2, 810..830 D5_out, 840..870 D5_factory (the Cipher Key Lair), 880
+  M6_junk_1F ev_kyogre_complete, 890..970 Citadark Isle (D6: foot, dome 1F / 2F, ev_last_fight 950 / 960 / 970),
+  980 M5_out logan_talk_battle, 990 D7_out hero_main.
+* **Native dispatch tables** used this round (start.dol): class 35 0x8040C0D8 (35.16 + k), 38 0x8040BD90, 40
+  0x8040BF38, 42 0x8040BB10, 43 0x8040BE60; the argument fetchers INT 0x801C5B50, FLT 0x801C5AF0, VEC 0x801C5ABC,
+  CHR 0x801C5BA0 (kit tools/nh20.py prints a handler with them named).
+* **43.47** (0x801C2268 -> 0x80151304) takes NO argument: the "push 3" before it in the scripts is the left side of an
+  `==` after it. It reads the player controller's state (+0x94C: 0x65 / 0x68 / 0x69) and a u16 flag at
+  0x804479F0 + 0x24 / 0x44 / 0x64 (bit 0) and answers 1 / 2 / 3 (else 0).
+* **38.21 (floor, -, entry)** (0x801C0644) stores floor -> controller +0x95A, entry -> +0x95C; the battle end
+  0x801F0D9C (one caller, 0x801EF55C) reads them: when the player's side did not win (0x801F2434: result 2 = won,
+  3 = lost, against the side) and +0x95A is not 0, it restarts on that floor at that entry (0x80120D24,
+  0x80126348). Story scripts set the spot to the current floor before a trainer (D1_labo_B1: (9, here, 3)) and put
+  back (138, here, 2) after. Floor 138 = area 5 (the HQ LAB).
+* **35.40 / 35.41 (bits)** OR / AND-NOT into the character's +0x10 word (0x8029762C / 0x8029761C); the scripts use
+  2 / 16 / 32. **35.45 (f)** (0x8029C808) sets the character's move speed (+0x100 / +0x104 = k x f; 0 = default).
+* **35.48 (x, y, z, speed)** / **35.68 (vector, speed)** -> 0x8029BFE8: turn to face the point (flat vector, atan2).
+* **35.54 (n)** (0x802A3AA0) a path of n points (+0x78, count +0x74); **35.55 (x, y, z)** / **35.69 (vector)**
+  (0x802A39FC) add a point; **35.56 (run)** (0x802A388C) walks it.
+* **35.60 (h)** (0x80298D58) the "!" over a character: its position + h (y), shown, sound 0x5A2, the mark
+  0x802A00CC(obj, 7) - the mark is field_common's `bikkuri00` (a DAT model). **35.88** (0x8029B6C4) sets the
+  character's +0x155 = 1 (trainers do 35.88, 35.60 (53), then 35.73 mode 6).
+* **35.70 (file << 16)** (0x801C4A9C): when the character has no such model (0x8029E360), the model becomes that
+  people_archive file (0x8011E740): 0x1AE6 = `mage_0100`, 0x1A7D = `klein_0100`, 0x191D = `agent3_m_0100`.
+* **38.16** (0x80125AE4 -> 0x801262FC) the current floor's id; **38.19** the word at 0x80446F2C + 4 (not settled).
+* **38.39** (0x801C10D4) asks for floor 0x3A6 (0x80125BC4 / 0x80125D58): floor 934, area 14, no room records - the
+  PURIFY CHAMBER module (relivehall_menu.fsys: relive_csr + cam_relive_csr, uv_rlv_* pictures, messages 53519..53572
+  "SET" / "TEMPO" / "PURIFY" / "FLOW" / "PC/PARTY POKeMON" and the tutorial lines); 38.40 = floor 0x3A3 (the chart).
+* **40.59 (name, array, n, x, y, cursor, n, 1)** (0x801C3774) a menu window of n message ids from a script array
+  ("WIN_OPEN_AUTO_CLOSE"); the answer is the row (0-based).
+* **43.64** (0x8014BFA8) counts the party slots 0x8028AF60(i) for which 0x8028B9B8 is true.
+* **The movies**: 28 `movie_*.fsys` on the disc (THP inside; tv_news_ren, tv_agent_report, tv_deathgold_appear,
+  ending, staffroll ...): none is reached by the story this round (ev_ren_news is at 660).
+* **38.19 = the floor entered next**: the rooms' postprocess compare it with 910 (the world map's floor) and with
+  their neighbours: M2_out's postprocess sets story 481 when 38.19 = 108 (M2_building_1F) and 480 <= story < 490;
+  M2_building_4F's talk at 481 starts event_003 / 004 (490).
+* **Story 530 waits on value 1454** (M1_houseB_1F ev_get_cd: 1454 == 1 and 510 <= story < 530). No script writes
+  1454 (no constant in any TCOD, the common script or start.dol's code). start.dol data at 0x8040D950 holds 8-byte
+  rows (u16 0, u16 a, u16 b, u16 0x1E00) with (0x034E, 0x05AE) = (846, 1454) among (0x0158, 0x037C) ... - flags b by
+  an id a (846 is not a battle row, a deck trainer or a name id found so far); its reader is not found (no pointer /
+  lis-addi to the rows). The next lead for 530.
+* **POKe SNACK** = item 511 (esaba_A e1_food_get: 43.28 (511) then 43.27 (511, 10)).
+
+## Round 19: sound effects, the stream table, the emission shape, the throw line
+
+* **The sound call** 0x80185154 (id, vol 0x7F) / 0x801851A0 -> 0x801860C0: the sound row (12 bytes, common_rel slot
+  0x804E8A24) +0x02 bit 0x40 = a stream (0x80186204), bit 0x20 = an effect on a held voice (0x801864C0), else an
+  effect (0x80186560); +0x01 the volume (0xFF -> 0x64 / 0x7F, 0x801861C4). An effect row: +0x00 kind 0x21 / 0x31 (the
+  MusyX group = kind >> 4: 2 snd_se, 3 snd_se_battle; 0x801770B8), +0x04 u16 the effect id, +0x06 u16 2. 1,009
+  effect rows (190 x 0x21, 819 x 0x31), 496 stream rows; every effect row resolves in its bank.
+* **Banks** (common.fsys type 0 + sound/*.samp): snd_se group 2 (201 effects 0x00..0xC8, 124 samples), snd_se_battle
+  group 3 (824 effects 0xC9..0x400, 70 samples), snd_music_atmos group 1 (a song group). Colosseum's MusyX code reads
+  them unchanged (all 1,009 render).
+* **The stream table** (common_rel slot 0x804E8844 = r13 - 0x75DC, count at r13 - 0x75E0; 0x80186204 reads row
+  [sound row +0x06]): 12-byte rows { u32 archive id, u32 header entry id << 16 | 0x28 << 8, u32 data entry id << 16 |
+  0x2A << 8 }; a song row names a whole archive (ids 0). The cries archive (id 0x7AE) has 388 header / data pairs
+  whose entry ids are not in file order. Species row +0x0C (0x124-byte rows) = the cry's sound id (stream index =
+  the game index + 16).
+* **Ids** (li r3 before 0x80185154): window decide 0x11 / cancel 0x12 / cursor 0x13 (0x8009A468, 0x80098EE4 ...);
+  P*DA open 0x454 (0x8005CCDC), list row 0x450 / page 0x453 (0x80043468 ...); doors 0x80121ED8 by the door row's
+  +0x07 kind 1..6: open 0x27 0x27 0x2B 0x463 0x52D 0x561, shut 0x27 0x27 0x2B 0x26 0x52D 0x561 (216 rows: 159 x 1,
+  52 x 2, 2 x 3, one each 4..6); a sliding set 0x80121B14: 0x27, 0x29 (stopped by 0x8018509C), 0x2A; heal ball
+  0x19 (0x801CF604); the purification 0x3B5.
+* **Emission shape** (0x80134314 from the spawn record 0x80133D34; t = the child's number x N+0x08): see
+  `src/xd/Xd19Ptcl.lua` for the place modes (0 ring + box, 1 cone, 3 disc, 2 none; B = N+0x34 flags 0x80 / 0x40 /
+  0x20 / 0x10 "use t") and the velocity modes (N+0x74: 0 cone about N+0x78 tilted on N+0x84 by N+0x98 + r N+0x9C,
+  speed N+0x90 + r N+0x94; 2 along the place's direction x N+0x78 + r N+0x7C; 1 / 3 none). The record: +0 life
+  (N+0x20 + r N+0x24), +4 N+0x2C + r N+0x30, +8 place, +0x14 velocity.
+* **The throw line** (0x80219600): battle kind (0x801F7898) 0x0C / 0x0D -> fight 20476 "threw the <item>" (var 0x29
+  = the ball's name), else 20441 "threw a SNAG BALL".
+* **Aura command** 0x8021D11C: obj = 0x801EFCAC(0x11, 0); if 0x8020254C(obj, 0x25) == 2 -> 0x802024A4(obj, 0x25, 0),
+  return 5 (wait), else skip.
+
 ## Round 18: GSparticle 3.2, the type-4 kinds, the ball rows, the intro, the camera's axes
 
 * **GSparticle 3.2 banks** (magic 0x01F056DA, version 0x00030002; parse 0x80130C38 -> relocation 0x8013112C):
@@ -929,3 +1891,28 @@ without; 0x8005BFCC moves a row from 1 on one further without the P*DA; then 0 t
   weights, u32 packed shot bytes, u32 } (not ported).
 * **camera_shake_data.fsys**: nine `scene_data` DATs (a joint with animated keys), not EventCamera cameras: not
   decoded this round.
+
+## Round 28 (XD-STORY, -- xd28s): the ending floors; Shadow LUGIA's model row
+
+* **Floor 183 is a function floor.** common_rel's floor table (slot 0x804E8A34, 0x40-byte rows) row 265 = room id 183:
+  area 14, no character / entry / box records, +0x2C = 0x9CC (ending_event.fsys: one dummy file), and at +0x1C / +0x20 /
+  +0x24 three ADDR32 relocations into start.dol: 0x800865F8 (init), 0x8008652C (update), 0x800864F4 (exit). The same shape:
+  room id 927 (0x39F, row 136: 0x800864C4 / 0x800861B0 / 0x80086180) and room id 924 (0x39C, row 96: 0x80086764 /
+  0x8008668C / 0x80086654, THP 0x7DC with an A / B / START skip, mask 0x1300 - not on the story's path).
+* **0x800865F8**: 0x801A7854 (2, 0.0), 0x801A770C (1), 0x80087768 (0), THP player 0x801E3D8C (0x8EB, 0, 0, 0),
+  0x80183744 (8, 0, 0x7F). **0x8008652C**: r31 = 0x801204D0 () (the floor it came from); loop while 0x801E3D1C (0x8EB);
+  0x801836A0 (8, 1000, 0, 0x7F); r31 == 0x4A: 0x801A02F0 (0x8EA) set -> 0x801202E0 (0x8C, 0) + 0x8011E954 (0, 0); else
+  0x80125B84 (0x39F) + 0x8011E954 (0, 0x05960008); r31 != 0x4A: 0x80125B84 (0x384) (the field).
+* **0x800861B0** (the staff roll): previous process 0x384 -> straight to the movie; else the loop: 0x80117468 (2, 0x3C38, 1, 0)
+  + 0x80065180 (0, 0x3C, 0xAA, 0) (YES / NO, cursor on YES); 0 -> the card checks (0x801CE5AC (3, 2, 0) == 3, two save ids
+  compared through 0x8014D6E0: different -> 0x3BF3 "overwrite?") and the save (0x801CE5AC (0xE, 2, 0) == 4 ends the loop);
+  1 -> 0x3C39 + YES / NO with the cursor on NO (0x80065180 (..., 1)): YES -> no save, on. Then 0x801173A8 (1), THP 0x7DD,
+  0x80183744 (8, 0, 0x7F); a clock (0x8005C230, seconds; while 0x8000E794 () == 0): from r2 - 0x7640 = 186.16 s
+  0x8010EE54 (0xE0, 0), from r2 - 0x7648 = 193.12 s 0x8010ED88 (0xE0); at the end 0x80183744 (8, 0, 0x7F), 0x80125B84 (0x384),
+  0x8011E954 (0, 0x05960008) - the same last argument as ev_last_fight's 38.49 (183, 0, 0, 0x05960008).
+* The movies in the cache (Xd22MovieImport): `ending` 1833 frames, `staffroll` 5935 frames, both 640 x 480, 29.97 fps, video +
+  audio (2 channels, 32000 Hz); the THP header's first-frame offset is 0 in these files, the first frame sits at +0x60 (dataAt 96).
+* **Shadow LUGIA's model.** The species -> model table (start.dol 0x8040D0A8, 8-byte rows) goes past the 415 species: rows
+  0x19D .. 0x1A0 (forms) and 0x1A1 = pkx_darklugia. The pickers 0x80205744 (battle), 0x80140004 (field / menus) and 0x80112294
+  (party) replace species 0xF9's row by 0x1A1 when 0x8013EFEC -> 0x80149014 -> 0x8014AEB8 is true: the POKeMON's Shadow id
+  (u16 +0xBA) != 0 and its Shadow record is not purified (0x8014C358: 0x8014B2F4 == 4). poke_face.fsys also holds `face249dark`.

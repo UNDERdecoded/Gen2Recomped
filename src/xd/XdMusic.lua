@@ -196,7 +196,8 @@ function M.update(dt)
     if P.vol == f.to then P.fade = nil; if f.stop then M.stop(); return end end
   end
   local okV, mv = pcall(function() return require("src.colosseum.ColoAudioMix").musicVolume() end)
-  pcall(src.setVolume, src, M.VOLUME * P.vol * ((okV and type(mv) == "number") and mv or 1))
+  local g22 = 1; pcall(function() g22 = require("src.xd.Xd22Settings").musicGain() end) -- xd20 (r22 menus): OPTIONS > MUSIC VOLUME (XD's own stream)
+  pcall(src.setVolume, src, M.VOLUME * P.vol * ((okV and type(mv) == "number") and mv or 1) * g22)
   local free = src:getFreeBufferCount()
   local nc = dec.h.channels
   while free > 0 do
@@ -205,6 +206,7 @@ function M.update(dt)
     local ffi = require("ffi")
     local p = ffi.cast("int16_t*", sd:getFFIPointer())
     for i = 0, n * nc - 1 do p[i] = arr[i + 1] end
+    if nc == 2 then pcall(function() sd = require("src.xd.Xd22Settings").mixChunk(sd) end) end -- xd20 (r22 menus): OPTIONS > Sound Mono (the disc's row) folds the stream
     src:queue(sd)
     free = free - 1
   end

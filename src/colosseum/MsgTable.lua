@@ -126,7 +126,7 @@ function M.pages(text, vars)
       elseif k == M.PLAYER then cur[#cur + 1] = vars.player or "WES"
       -- round 8: 0x2C is the partner's name (field/FieldNames), 0x59 the speaker's
       elseif k == M.SPEAKER then cur[#cur + 1] = vars.partner or vars.speaker or "\2"
-      elseif k == M.SPEAKER2 then cur[#cur + 1] = vars.speaker or "\2"
+      elseif k == M.SPEAKER2 then cur[#cur + 1] = vars.speaker59 or vars.mark or vars.speaker or "\2" -- story78: speaker59 = variable 0x59 (field/Speaker78); else message 0xFA3 = the mark
       elseif k == M.FURI_ON then furi = 1
       elseif k == M.FURI_READ then furi = 2
       elseif k == M.FURI_OFF then furi = 0
@@ -139,7 +139,7 @@ function M.pages(text, vars)
       local seq = text:sub(i, i + l - 1)
       i = i + l
       if furi ~= 2 then
-        if seq == SPEAKER_UTF8 then seq = vars.speaker or "\2" end
+        if seq == SPEAKER_UTF8 then seq = vars.mark or vars.speaker or "\2" end -- story78: vars.mark = the glyph itself (the game font's speech bubble, field/FieldNames)
         cur[#cur + 1] = seq
       end
     end

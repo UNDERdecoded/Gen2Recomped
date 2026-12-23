@@ -200,12 +200,14 @@ function M.apply(rec)
       local h2 = hallOf(g)
       h2.boxes = h2.boxes or {}
       local s = (type(cope) == "string" and cope) or "trim"
+      if type(g.camCut) == "table" and g.camCut.capTex then h2.surfaces = h2.surfaces or {}; h2.surfaces[s] = h2.surfaces[s] or g.camCut.capTex end -- polishB r2: a cut wall's top in its own picture (camCut.capTex: the room's dark top, not the white band)
       for _, w in ipairs(low) do
         local y = w[5] or 12
         h2.boxes[#h2.boxes + 1] = { w[1] - 0.8, y, w[2] - 0.8, w[3] + 0.8, y + 1.6, w[4], s, cope9 = true }
         h2.boxes[#h2.boxes + 1] = { w[1] - 0.4, y - 2.2, w[2] - 1.2, w[3] + 0.4, y - 1.4, w[4], s, cope9 = true } -- (the drip band under it)
       end
       M.stats.coped = (M.stats.coped or 0) + #low
+      if type(g.camCut) == "table" and g.camCut.capTint then for _, b in ipairs(h2.boxes) do if b.cope9 then b.tint = b.tint or g.camCut.capTint end end end -- polishB r2: the cut tops shaded down (camCut.capTint)
     end
     -- the lights / glows of mounted torches on a lowered face go too (a flame in mid-air over a low shelf)
     local function over(x, y, z)

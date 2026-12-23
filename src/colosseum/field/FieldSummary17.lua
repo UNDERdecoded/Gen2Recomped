@@ -152,7 +152,7 @@ function S.render(st, w, h)
   local now = love.timer.getTime()
   local dt = math.min(0.1, math.max(0, now - (st.t or now)))
   st.t = now
-  if st.clip then st.frame = (st.frame + dt * 60) % math.max(1, st.clip.frames) end
+  if st.clip then st.frame = (st.frame + dt * 30) % math.max(1, st.clip.frames) end -- fixcore1: the loader 0x8010A88C plays the .pkx clip at 0.5 a tick (0x800EC9DC, sda2 -0x6830)
   local t0 = now
   local c = st.cam
   local mesh = st.model.mesh

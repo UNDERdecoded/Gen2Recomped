@@ -20,7 +20,7 @@ return {
     -- door's inner side (it blocked that walk), the planter dropped. The hall's exit: at = { -61.3, 303.8, 30 }.
     { id = "gym4", style = "phenac", kit = "shell_hall", wing = false, x = -76.8, y = 0, z = 277, f = 30, w = 30, d = 26, floors = 2, windows = 1,
       sign = { w = 24, h = 8, y = 32 },
-      door = { at = 0, to = { room = "plus:gym4_pumps", entry = 1 }, when = GYM_OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym4_pumps", entry = 1 }, when = GYM_OPEN },
       parts = {
         { piece = "original.gym_sign", x = 19, z = 22, f = 0 }, -- polish7: was x -20 (in the new walk)
         { piece = "original2.gym_emblem", x = 0, y = 44, z = 13.6, f = 0 },
@@ -33,7 +33,7 @@ return {
     -- glyph panels (bk_phenac), its lit door to the camera, glass lamps either side; the door's spot (z 80) is unchanged
     { id = "canal_gate", style = "phenac", kit = "shell_hut", x = 90, y = 0, z = 64, f = 0, w = 44, d = 24, windows = 1,
       sign = { w = 26, h = 7, y = 20 },
-      door = { at = 0, to = { room = "plus:phenac_canal", entry = 1 } },
+      door = { stepIn = true, at = 0, to = { room = "plus:phenac_canal", entry = 1 } },
       parts = {
         { piece = "phenac.palm_planter", x = -30, z = 18, f = 0, scale = 0.8 },
         { piece = "phenac.palm_planter", x = 30, z = 18, f = 0, scale = 0.8 },

@@ -12,7 +12,7 @@ return {
   title = "THE GROTTO UNDER THE SHIP",
   underwater = true,
   -- 1 = DIVEd down from the shoals (under the stern); 2 = back down from the air cave (by its shaft)
-  entries = { { 30, 0, 236, 180 }, { -150, 30, -196, 0 } },
+  entries = { { 46, 0, 188, 180 }, { -150, 30, -196, 0 } }, -- kyogre11 (POLISH-WRAP: the spawn's camera saw only rock / hull): in from the mouth into the gully
   ground = {
     kind = "cave", seatProps = true, --[[ kyogre9: the LEGENDS fix (LegendGround seats floor props on terrain relief; these flat tiers keep explicit y) ]] x0 = -280, z0 = -300, x1 = 240, z1 = 300,
     wallH = -2,
@@ -38,15 +38,12 @@ return {
       ramps = {
         { -140, -192, -92, -138, 30, 0, axis = "z" },   -- the hollow up onto the shelf
       },
-      face = { h = 120, over = 24, amp = 15, scale = 26, low = 14, lowCrown = 50, tile = 56, tex = ROCK, crownTex = ROCK, tint = { 150, 190, 204 }, drips = 20, topDark = 0.7, seed = 97 },
+      face = { h = 64, over = 0, amp = 15, scale = 26, low = 14, lowCrown = 18, --[[ kyogre11 (POLISH-WRAP: the 120 u faces with a 24 u overhang roofed the narrow gully - from above only their dark crowns showed) ]] tile = 56, tex = ROCK, crownTex = ROCK, tint = { 150, 190, 204 }, drips = 20, topDark = 0.7, seed = 97 },
       ledge = { amp = 6, tex = ROCK, tint = { 176, 210, 220 } },
     },
     -- the ship's hull overhead (its underside), its keel along the gully
-    hull = {
-      at = { 20, 40, 260 },  -- (high over the camera: a dark roof at the fog's edge, never between the camera and Wes)
-      ship = { 0, -200, 200, 70, { n = 20, bow = 0.4, teeth = 1, bite = 0 } },
-      list = { -70, 14, 70, 12 }, off = 1.6, keel = -14, plank = 8, seam = 48, bottom = true,
-    },
+    -- kyogre11 (POLISH-WRAP / build-right audit: the spawn camera saw only a dark plane): the hull's underside drawn here filled
+    -- the underwater camera's view whatever its height (`at`); taken out - the ship overhead is left to the line and the shoals.
     boulders = { { 110, 230, 12, 8 }, { -20, 150, 10, 7 }, { 60, 20, 14, 9 }, { -150, -110, 10, 7 }, { -210, -240, 12, 8, y = 30 } },
     glows = {
       { 60, 6, 250, 8, c = { 0.35, 1.0, 0.9 } }, { 100, 6, 100, 7, c = { 0.5, 0.85, 1.0 } }, { -60, 6, 70, 7, c = { 0.95, 0.5, 0.9 } },
@@ -55,24 +52,29 @@ return {
     jellies = { { 40, 120, 70, 6 }, { -100, -60, 80, 7, c = { 0.5, 0.85, 1.0 } } },
     shafts = { { -170, -226, 26, y0 = 30, y1 = 260 } },
   },
-  look = { cam = { dist = 250, pitch = 0.78 } },
+  look = { cam = { dist = 160, pitch = 0.95 } }, -- kyogre11 (POLISH-WRAP): a closer, steeper frame - the 250 / 0.78 eye sat at the south rock's crown (only rock showed)
   obstacles = {
     { id = "grotto_up_shoals", kind = "shaft", x = 30, y = 0, z = 256, r = 16, to = { room = "plus:whirl_shoals", entry = 2 } },
     { id = "grotto_up_cave", kind = "shaft", x = -170, y = 30, z = -226, r = 18, to = { room = "plus:whirl_cave", entry = 1 } },
   },
   triggers = {
-    { id = "lq08_grotto_in", x = 30, y = 0, z = 220, w = 70, d = 20, h = 30, script = "lq08.grotto", when = { flag = "lq08.seen_grotto", is = false } },
+    { id = "lq08_grotto_in", x = 46, y = 0, z = 168, w = 80, d = 20, h = 30, script = "lq08.grotto", walkIn = true, --[[ kyogre11: a contact event (arrival / scene; touchtext1) ]] when = { flag = "lq08.seen_grotto", is = false } },
   },
   zones = { { id = "whirl_grotto_wild", x = -40, y = 0, z = 60, w = 120, d = 120, h = 30, table = "whirl.whirl_dive", rate = 0.03 } },
   props = {
+    { id = "pe3_reef1", piece = "original3.basalt_rock", x = -72, y = 0, z = -114, --[[ kyogre11: the outcrop moved to the hollow's east side (it stood across the way to the shelf's ramp) ]] f = 40, scale = 1.6 }, -- polishE3: a reef outcrop joined to the coral head (one landmark, 900+ u2)
+    { id = "pe3_reef2", piece = "original.coral_rock", x = -84, y = 0, z = -100, --[[ kyogre11 ]] f = 200, scale = 1.3 }, -- polishE3
+    { id = "pe2_d1_1", piece = "original.coral_rock", x = -64, y = 0, z = -96, --[[ kyogre11 ]] f = 0, scale = 1.9 }, -- polishE3: a coral head big enough to read as a landmark -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "original3.kelp_tall", x = -76, y = 0, z = -86, --[[ kyogre11 ]] f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "original3.barnacle_rock", x = -150, y = 0, z = -96, --[[ kyogre11 ]] f = 0, scale = 1.4 }, -- polishE3 -- polishE2: density (REF11 near / walk)
     { id = "g_kelp1", piece = "original3.kelp_tall", x = 80, y = 0, z = 250, f = 0, solid = false, scale = 1.2 },
     { id = "g_kelp2", piece = "original3.kelp_tall", x = -10, y = 0, z = 230, f = 90, solid = false },
     { id = "g_weed1", piece = "original.seaweed", x = 70, y = 0, z = 160, f = 40, solid = false },
-    { id = "g_barn", piece = "original3.barnacle_rock", x = 90, y = 0, z = 60, f = 0, scale = 0.8 },
-    { id = "g_coral1", piece = "original.coral_rock", x = -70, y = 0, z = 40, f = 60, scale = 0.8 },
+    { id = "g_barn", piece = "original3.barnacle_rock", x = 76, y = 0, z = 74, --[[ kyogre11: out of the gully's wall ]] f = 0, scale = 0.8 },
+    { id = "g_coral1", piece = "original.coral_rock", x = -58, y = 0, z = 70, --[[ kyogre11: into the side pocket (was in the wall) ]] f = 60, scale = 0.8 },
     { id = "g_kelp3", piece = "original3.kelp_tall", x = -130, y = 0, z = -90, f = 30, solid = false, scale = 1.1 },
-    { id = "g_coral2", piece = "original.coral_rock", x = -60, y = 0, z = -120, f = 120 },
-    { id = "g_anchor", piece = "original2.rope_coil", x = 0, y = 0, z = 0, f = 0, solid = false },
+    { id = "g_coral2", piece = "original.coral_rock", x = -56, y = 0, z = -122, --[[ kyogre11 ]] f = 120 },
+    { id = "g_anchor", piece = "original2.rope_coil", x = 4, y = 0, z = 40, --[[ kyogre11: on the gully floor (was in the wall) ]] f = 0, solid = false },
     { id = "g_kelp4", piece = "original3.kelp_tall", x = -220, y = 30, z = -190, f = 0, solid = false },
     { id = "g_crate", piece = "under.crate_box", x = -120, y = 30, z = -250, f = 20, scale = 0.6 },
   },

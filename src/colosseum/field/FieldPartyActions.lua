@@ -39,7 +39,9 @@ local GameWindows = require("src.colosseum.field.GameWindows")
 local PA = {}
 PA.DISABLE = false
 PA.ACTION, PA.SUMMARY, PA.INFO = 0x6B, 0x53, 0x54
-PA.FILL = { 0.07, 0.13, 0.20, 1 }  -- reconstructed: the summary's full-screen fill
+PA.LABEL_COLOUR = { 248 / 255, 168 / 255, 0, 1 } -- uifx1
+PA.AFTER_GAP = 0 -- uifx1
+PA.FILL = { 0, 0, 0, 1 }  -- reconstructed: the summary's full-screen fill (uifx1: black as Dolphin's panels, was navy 0.07 / 0.13 / 0.20)
 PA.WHITE, PA.GOLD, PA.SHADOW = { 1, 1, 1, 1 }, { 1, 0.86, 0.35, 1 }, { 0, 0, 0, 0.6 }
 PA.ROWS = { "summary", "switch", "item", "cancel" }
 -- the stat boxes of window 0x54, by their label's message id (value box = the
@@ -167,8 +169,12 @@ function PA.install(B)
     for k, el in ipairs(rows) do
       local e = el.e
       local s = W:label(e.m, ui, 1) or self:pocketText(e.m, nil) or self:common(e.m, "?")
-      ui:text(1, clean(s), e.x, e.y + (e.h - th) / 2, { color = k == u.sel and PA.GOLD or PA.WHITE, shadow = PA.SHADOW })
-      if k == u.sel then K.hand(ui, e.x - 14, e.y + e.h / 2, 0.42) end
+      local chev = PA.CHEVRON ~= false and k == u.sel and el.e.s2 and el.e.s2 > 0 -- uifx1: Dolphin - white rows, the chosen row's cursor chain (sprite 111 ..)
+      ui:text(1, clean(s), e.x, e.y + (e.h - th) / 2, { color = (k == u.sel and not chev) and PA.GOLD or PA.WHITE, shadow = PA.SHADOW })
+      if chev then
+        local okU, U = pcall(require, "src.colosseum.field.UiFx1Msg")
+        if not (okU and U.cursorChain(W, ui, PA.ACTION, el, 0, 0) > 0) then K.hand(ui, e.x - 14, e.y + e.h / 2, 0.42) end
+      elseif k == u.sel then K.hand(ui, e.x - 14, e.y + e.h / 2, 0.42) end
     end
   end
 
@@ -195,9 +201,12 @@ function PA.install(B)
     end
     local pageK = PA.pageIndex and PA.pageIndex(u.page) or 1 -- round 15: the page's own picture
     for k, el in ipairs(names) do if k ~= pageK then o.skip[el.i] = true end end
+    do local okU, U = pcall(require, "src.colosseum.field.UiFx1Summary"); if okU and U.tint then U.tint(W, U.PAGE[u.page or PA.INFO], u.moveInfo) end end -- uifx1: the page's colour on its frame pieces
     W:drawWindow(ui, PA.SUMMARY, o)
     if PA.picture then PA.picture(self, W, ui, u, m) end -- round 17: the model in the picture box
     W:drawWindow(ui, u.page or PA.INFO, P.windowOpts(W, ui, u.page or PA.INFO, {})) -- round 15: the page's window
+    require("src.colosseum.field.GameWindows").TINT = nil -- uifx1
+    do local okU, U = pcall(require, "src.colosseum.field.UiFx1Summary"); if okU and U.drawBall then pcall(U.drawBall, W, ui, m) end end -- uifx1: the caught-in ball mark (Dolphin)
     local th = ui:lineHeight(1)
     local function put(e, s, opts)
       if not (e and s) then return end
@@ -219,7 +228,7 @@ function PA.install(B)
       end
     end
     put(L.name, m.name or "?")
-    put(L.species, m.speciesName or m.name or "")
+    put(L.species, "/" .. (m.speciesName or m.name or "")) -- uifx1: Dolphin's summary prints the species as "/UMBREON"
     do local gi = (m.gender == 0 or m.gender == "m" or m.gender == "M") and 0 or ((m.gender == 1 or m.gender == "f" or m.gender == "F") and 1 or nil); local gs, gc = require("src.colosseum.front.Gender50").sign(W, gi, ui, 1); if not m.egg and gs then put(L.gender, gs, { color = gc }) end end -- r50: the gender sign (message 0xD67 / 0xD68 in its colour) in its box
     do local sh = self.shop and self:shop(); if (m.item or 0) > 0 and sh and sh.itemName then put(L.item, sh:itemName(m.item)) end end -- r50: the held item's name in the ITEM box
     local lv = L["m11204"]
@@ -227,7 +236,7 @@ function PA.install(B)
       local lab = clean(W:label(11204, ui, 1) or "Lv")
       put(lv, lab .. tostring(m.level or "?"), { align = "right" })
     end
-    if u.page == PA.INFO then put(L.title, clean(self:pocketText(11215, "INFO")), { align = "center" }) end
+    if u.page == (PA.INFO_HINT_PAGE or 0x56) then put(L.title, clean(self:pocketText(11215, "INFO")), { align = "center" }) end -- uifx1: Dolphin shows "A INFO" on the MOVES page (A = the move info), not on INFO
     local exit = L["m7006"]
     if exit then put(exit, clean(W:label(7006, ui, 1) or "")) end
     -- round 15: the other pages draw their own values (FieldSummary15)
@@ -240,13 +249,15 @@ function PA.install(B)
     local vb = PA.valueBoxes(W, PA.INFO)
     for mid, v in pairs(vb) do
       local lab = clean(W:label(mid, ui, 1) or self:pocketText(mid, "") or "")
-      if not mid or mid ~= 11213 then put(v.label.e, lab) end
+      local raw = W:text(mid) or self:pocketText(mid, "") or ""
+      local col = (PA.LABEL_COLOUR and type(raw) == "string" and raw:find("^\1" .. "8")) and PA.LABEL_COLOUR or nil -- uifx1: the label's colour code 0x38 (Dolphin: orange 248, 168, 0)
+      if not mid or mid ~= 11213 then put(v.label.e, lab, col and { color = col } or nil) end
     end
     local st = m.stats or {}
     for k, mid in ipairs(PA.STAT_LABELS) do
       local v = vb[mid]
       local val = st[k]
-      if k == 1 and m.max then val = ("%d/%d"):format(m.hp or m.max, m.max) end
+      if k == 1 and m.max then val = ("%d/%3d"):format(m.hp or m.max, m.max) end -- uifx1: Dolphin "91/ 93"
       if v and v.box and val then put(v.box.e, tostring(val), { align = "right" }) end
     end
     -- OT / ID No.: the value right after the label inside the same box
@@ -258,7 +269,7 @@ function PA.install(B)
       local e = v.label.e
       local lab = clean(W:label(mid, ui, 1) or "")
       local lw = ui:textWidth(1, lab) or (#lab * 9)
-      ui:text(1, value, e.x + lw + 10, e.y + (e.h - th) / 2, { color = PA.WHITE, shadow = PA.SHADOW })
+      ui:text(1, value, e.x + lw + (PA.AFTER_GAP or 10), e.y + (e.h - th) / 2, { color = PA.WHITE, shadow = PA.SHADOW }) -- uifx1: Dolphin "OT/WES", "ID No.08447" (no gap)
     end
     after(11201, names and names.player)
     local okC, Card = pcall(require, "src.colosseum.field.FieldCard")

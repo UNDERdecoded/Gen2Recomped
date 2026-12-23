@@ -45,7 +45,7 @@ function M.places(c, store, condFn)
           seen[w.room] = true
           local room = w.room
           if room:sub(1, 5) == "plus:" then local r = c.rooms[room]; room = r and r.base or room end
-          out[#out + 1] = { room = room, quest = id, title = q.title or id, tracked = tracked == id }
+          out[#out + 1] = { room = room, plusRoom = w.room:sub(1, 5) == "plus:" and w.room or nil, quest = id, title = q.title or id, tracked = tracked == id } -- mapmarks1: plusRoom (a + town's marker)
         end
       end
       add(q.where)
@@ -101,18 +101,36 @@ function M.draw(session, scr, L)
   local WM = require("src.colosseum.worldmap.WorldMap")
   local curEl = WM.element(st, st.cur or st.sel)
   local shown = 0
+  -- mapmarks1: the quest mark is the disc's own place-marker sprite (world_map's atlas), small and tinted gold (its white
+  -- turns gold, its red rim stays): the + towns (town/MapMarks) get theirs on their own marker
+  local tpl = require("src.colosseum.plus.town.MapMarks").template(scr.d0 or scr.d)
+  local sp = tpl and scr.d.layout.sprites[tpl.s]
+  local tex = sp and scr:spriteTex(sp)
+  local townEl = {}
+  for _, t in ipairs(scr.plusTowns or {}) do townEl[t.id] = t.el end
+  local done = {}
   for _, m in ipairs(list) do
     local row = M.rowFor(f, st.places, m.room)
     local p = row and st.places[row]
     local x, y
+    local part = p and p.part
+    if m.plusRoom and townEl[m.plusRoom] then part = townEl[m.plusRoom]; p = { part = part } -- mapmarks1: on the + town's marker
+    elseif m.plusRoom then local r = session.watcher.content.rooms[m.plusRoom]; if r and r.townMap then p = nil end end -- mapmarks1: a + town not on this map: no mark (its base is Phenac's house)
     if p then x, y = scr.posOf(p.part) end
-    if x and (st.shown == nil or st.shown[p.part] ~= false) then
+    if x and (st.shown == nil or st.shown[p.part] ~= false) and not done[p.part .. (m.tracked and "t" or "")] then
+      done[p.part .. (m.tracked and "t" or "")] = true
       local cx, cy = x + 4, y - 10
       local s = m.tracked and 7 or 5
+      if tex then
+        local sz = m.tracked and 19 or 15
+        g.setColor(1, m.tracked and 0.86 or 0.72, m.tracked and 0.3 or 0.18, 1)
+        ui:drawRect(tex, sp.x, sp.y, sp.w, sp.h, math.floor(cx - sz / 2), math.floor(cy - sz / 2), sz, sz)
+      else
       g.setColor(0, 0, 0, 0.7)
       g.polygon("fill", cx, cy - s - 1, cx + s + 1, cy, cx, cy + s + 1, cx - s - 1, cy)
       g.setColor(1, m.tracked and 0.86 or 0.72, m.tracked and 0.3 or 0.18, 1)
       g.polygon("fill", cx, cy - s, cx + s, cy, cx, cy + s, cx - s, cy)
+      end -- mapmarks1
       if curEl and p.part == curEl then
         ui:text(1, "+ " .. m.title, cx + 10, cy - 10, { color = { 1, 0.86, 0.35, 1 }, shadow = { 0, 0, 0, 0.7 } })
       end

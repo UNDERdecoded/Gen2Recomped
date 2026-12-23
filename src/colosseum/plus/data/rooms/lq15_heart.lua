@@ -110,9 +110,12 @@ return {
     { id = "lq15_aid2", x = -50, y = 0, z = 150, w = 12, d = 10, script = "lq15.first_aid" },   -- (play r15: by the log it sat under the log's collision)
   },
   props = {
+    { id = "pD_stair_arch", piece = "agate.root_arch", x = 160, y = 0, z = -236, f = 330, scale = 0.9, solid = false, when = { flag = "e10.done" } }, -- polishD: the root stair's arch (the way down to E11)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 202, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 202, f = 0, solid = false }, -- polishD way-out marker
     -- the ROOT DAIS (the old keepers' stone ring under the brand), the root house, the great trunks round the hollow
     { id = "lq15_dais", piece = "agate.deck_c", x = 0, y = 10, z = -160, f = 0, scale = 1.1, solid = false },
-    { id = "h_roothouse", piece = "agate.root_house", x = -150, y = 0, z = -170, f = 30, scale = 0.8 },
+    -- polishD (removed) { id = "h_roothouse", piece = "agate.root_house", x = -150, y = 0, z = -170, f = 30, scale = 0.8 },
     { id = "h_t1", piece = "relic_forest.trunk_thick", x = -170, y = 0, z = 40, f = 0, scale = 1.4 },
     { id = "h_t2", piece = "relic_forest.trunk_thick", x = 170, y = 0, z = 0, f = 60, scale = 1.4 },
     { id = "h_t3", piece = "relic_forest.trunk_tall", x = 150, y = 0, z = -190, f = 0, scale = 1.4 },
@@ -139,7 +142,7 @@ return {
     { id = "h_log", piece = "relic_forest.hollow_log", x = -72, y = 0, z = 168, f = 90, scale = 0.7 },
     -- FENN's kit by the dais: the brand's emitter posts, a crate, lamps
     { id = "h_post1", piece = "cipher_lab.pipe_post_a", x = -40, y = 0, z = -140, f = 0, scale = 0.8 },
-    { id = "h_post2", piece = "cipher_lab.pipe_post_b", x = 40, y = 0, z = -140, f = 0, scale = 0.8 },
+    { id = "h_post2", piece = "cipher_lab.pipe_post_b", x = 40, y = 10, z = -140, f = 0, scale = 0.8 }, -- polishD
     { id = "h_crate", piece = "cipher_lab.metal_crates", x = 90, y = 0, z = -40, f = 20, scale = 0.6 },
     { id = "h_lamp", piece = "lights.barrel_lantern", x = -36, y = 0, z = -80, f = 0, solid = false },
     -- legends15 (density): the forest floor clustered along the root walls (lua15/forest15.lua; soft plants walk-through, rocks / stumps / trunks solid)
@@ -157,22 +160,22 @@ return {
     { id = "f15_12", piece = "mt_battle.fern_b", x = -47, y = 0, z = 7, f = 286, scale = 1.11, solid = false }, -- legends15 forest
     { id = "f15_13", piece = "relic_forest.tall_plants", x = -45, y = 0, z = 20, f = 317, scale = 1.15, solid = false }, -- legends15 forest
     { id = "f15_14", piece = "mt_battle.bush_b", x = -46, y = 0, z = 35, f = 110, scale = 0.94, solid = false }, -- legends15 forest
-    { id = "f15_15", piece = "mt_battle.leaf_plant", x = -36, y = 0, z = -164, f = 316, scale = 1.13, solid = false }, -- legends15 forest
+    { id = "f15_15", piece = "mt_battle.leaf_plant", x = -36, y = 10, z = -164, f = 316, scale = 1.13, solid = false }, -- legends15 forest -- polishD
     { id = "f15_16", piece = "relic_forest.tall_plants", x = -40, y = 0, z = -122, f = 16, scale = 1.13, solid = false }, -- legends15 forest
     { id = "f15_17", piece = "mt_battle.sprout", x = -37, y = 0, z = 42, f = 232, scale = 0.70, solid = false }, -- legends15 forest
     { id = "f15_18", piece = "agate.spire_tree_b", x = -38, y = 0, z = 54, f = 97, scale = 1.20 }, -- legends15 forest
     { id = "f15_20", piece = "relic_forest.tall_plants", x = -36, y = 0, z = 184, f = 300, scale = 0.74, solid = false }, -- legends15 forest
-    { id = "f15_21", piece = "mt_battle.bush_b", x = -20, y = 0, z = -197, f = 186, scale = 0.86, solid = false }, -- legends15 forest
-    { id = "f15_22", piece = "mt_battle.sprout", x = -25, y = 0, z = -182, f = 144, scale = 1.20, solid = false }, -- legends15 forest
-    { id = "f15_23", piece = "mt_battle.sprout", x = -26, y = 0, z = -167, f = 171, scale = 1.19, solid = false }, -- legends15 forest
+    { id = "f15_21", piece = "mt_battle.bush_b", x = -20, y = 10, z = -197, f = 186, scale = 0.86, solid = false }, -- legends15 forest -- polishD
+    { id = "f15_22", piece = "mt_battle.sprout", x = -25, y = 10, z = -182, f = 144, scale = 1.20, solid = false }, -- legends15 forest -- polishD
+    -- polishD (removed) { id = "f15_23", piece = "mt_battle.sprout", x = -26, y = 0, z = -167, f = 171, scale = 1.19, solid = false }, -- legends15 forest
     { id = "f15_24", piece = "mt_battle.bush_b", x = -22, y = 0, z = 73, f = 161, scale = 0.79, solid = false }, -- legends15 forest
     { id = "f15_25", piece = "mt_battle.bush_e", x = -12, y = 0, z = -210, f = 86, scale = 0.90, solid = false }, -- legends15 forest
     { id = "f15_26", piece = "relic_forest.tall_plants", x = -11, y = 0, z = 101, f = 91, scale = 0.86, solid = false }, -- legends15 forest
     { id = "f15_27", piece = "mt_battle.fern_b", x = -13, y = 0, z = 116, f = 179, scale = 0.86, solid = false }, -- legends15 forest
     { id = "f15_28", piece = "relic_forest.hollow_log", x = 10, y = 0, z = -203, f = 42, scale = 0.84 }, -- legends15 forest
-    { id = "f15_29", piece = "mt_battle.bush_b", x = 25, y = 0, z = -149, f = 132, scale = 1.08, solid = false }, -- legends15 forest
+    -- polishD (removed) { id = "f15_29", piece = "mt_battle.bush_b", x = 25, y = 0, z = -149, f = 132, scale = 1.08, solid = false }, -- legends15 forest
     { id = "f15_30", piece = "mt_battle.fern_b", x = 24, y = 0, z = 137, f = 114, scale = 0.79, solid = false }, -- legends15 forest
-    { id = "f15_31", piece = "mt_battle.sprout", x = 36, y = 0, z = -170, f = 194, scale = 0.70, solid = false }, -- legends15 forest
+    { id = "f15_31", piece = "mt_battle.sprout", x = 36, y = 10, z = -170, f = 194, scale = 0.70, solid = false }, -- legends15 forest -- polishD
     { id = "f15_32", piece = "mt_battle.bush_e", x = 36, y = 0, z = 112, f = 183, scale = 0.90, solid = false }, -- legends15 forest
     { id = "f15_33", piece = "mt_battle.bush_d", x = 50, y = 0, z = -94, f = 344, scale = 0.85, solid = false }, -- legends15 forest
     { id = "f15_34", piece = "relic_forest.trunk_tall", x = 57, y = 0, z = -122, f = 136, scale = 1.06 }, -- legends15 forest
@@ -258,21 +261,21 @@ return {
     { id = "m16_95", piece = "mt_battle.fern_a", x = -60, y = 0, z = -88, f = 157, scale = 0.62, solid = false }, -- legends16 forest (walk)
     { id = "m16_96", piece = "mt_battle.bush_c", x = -59, y = 0, z = -66, f = 274, scale = 0.89, solid = false }, -- legends16 forest (walk)
     { id = "m16_97", piece = "mt_battle.leaf_plant", x = -59, y = 0, z = -41, f = 226, scale = 0.83, solid = false }, -- legends16 forest (walk)
-    { id = "m16_98", piece = "mt_battle.fern_cluster_a", x = -38, y = 0, z = -160, f = 67, scale = 1.02, solid = false }, -- legends16 forest (walk)
-    { id = "m16_99", piece = "mt_battle.fern_a", x = -28, y = 0, z = -131, f = 195, scale = 1.00, solid = false }, -- legends16 forest (walk)
+    { id = "m16_98", piece = "mt_battle.fern_cluster_a", x = -38, y = 10, z = -160, f = 67, scale = 1.02, solid = false }, -- legends16 forest (walk) -- polishD
+    { id = "m16_99", piece = "mt_battle.fern_a", x = -28, y = 10, z = -131, f = 195, scale = 1.00, solid = false }, -- legends16 forest (walk) -- polishD
     { id = "m16_100", piece = "relic_forest.tall_plants", x = -28, y = 0, z = -118, f = 262, scale = 0.71, solid = false }, -- legends16 forest (walk)
     { id = "m16_101", piece = "mt_battle.bush_c", x = -37, y = 0, z = -72, f = 44, scale = 1.08, solid = false }, -- legends16 forest (walk)
     { id = "m16_102", piece = "mt_battle.fern_cluster_b", x = -29, y = 0, z = 41, f = 207, scale = 0.88, solid = false }, -- legends16 forest (walk)
     { id = "m16_103", piece = "relic_forest.tall_plants", x = -26, y = 0, z = 65, f = 44, scale = 0.97, solid = false }, -- legends16 forest (walk)
-    { id = "m16_104", piece = "relic_forest.tall_plants", x = -10, y = 0, z = -182, f = 241, scale = 1.05, solid = false }, -- legends16 forest (walk)
-    { id = "m16_105", piece = "mt_battle.bush_e", x = -16, y = 0, z = -141, f = 38, scale = 0.94, solid = false }, -- legends16 forest (walk)
+    -- polishD (removed) { id = "m16_104", piece = "relic_forest.tall_plants", x = -10, y = 0, z = -182, f = 241, scale = 1.05, solid = false }, -- legends16 forest (walk)
+    -- polishD (removed) { id = "m16_105", piece = "mt_battle.bush_e", x = -16, y = 0, z = -141, f = 38, scale = 0.94, solid = false }, -- legends16 forest (walk)
     { id = "m16_106", piece = "mt_battle.bush_e", x = -5, y = 0, z = -84, f = 330, scale = 0.73, solid = false }, -- legends16 forest (walk)
     { id = "m16_107", piece = "mt_battle.bush_e", x = -16, y = 0, z = 2, f = 4, scale = 0.65, solid = false }, -- legends16 forest (walk)
     { id = "m16_108", piece = "mt_battle.fern_cluster_a", x = -9, y = 0, z = 22, f = 114, scale = 1.06, solid = false }, -- legends16 forest (walk)
-    { id = "m16_109", piece = "mt_battle.fern_a", x = 20, y = 0, z = -158, f = 354, scale = 0.60, solid = false }, -- legends16 forest (walk)
+    -- polishD (removed) { id = "m16_109", piece = "mt_battle.fern_a", x = 20, y = 0, z = -158, f = 354, scale = 0.60, solid = false }, -- legends16 forest (walk)
     { id = "m16_110", piece = "mt_battle.bush_c", x = 16, y = 0, z = -18, f = 225, scale = 0.91, solid = false }, -- legends16 forest (walk)
     { id = "m16_111", piece = "mt_battle.fern_a", x = 17, y = 0, z = 153, f = 250, scale = 1.07, solid = false }, -- legends16 forest (walk)
-    { id = "m16_112", piece = "mt_battle.fern_cluster_b", x = 33, y = 0, z = -174, f = 335, scale = 0.99, solid = false }, -- legends16 forest (walk)
+    { id = "m16_112", piece = "mt_battle.fern_cluster_b", x = 33, y = 10, z = -174, f = 335, scale = 0.99, solid = false }, -- legends16 forest (walk) -- polishD
     { id = "m16_113", piece = "mt_battle.fern_cluster_b", x = 31, y = 0, z = -47, f = 164, scale = 0.71, solid = false }, -- legends16 forest (walk)
     { id = "m16_114", piece = "mt_battle.bush_c", x = 42, y = 0, z = -19, f = 4, scale = 1.05, solid = false }, -- legends16 forest (walk)
     { id = "m16_115", piece = "mt_battle.fern_cluster_a", x = 32, y = 0, z = 15, f = 70, scale = 0.72, solid = false }, -- legends16 forest (walk)
@@ -285,7 +288,7 @@ return {
     { id = "m16_122", piece = "mt_battle.bush_a", x = 139, y = 0, z = 37, f = 163, scale = 0.74, solid = false }, -- legends16 forest (walk)
     -- legends16: more pines where they cannot stand between the play camera (south of Wes) and the walk (lua16/addtrees.lua)
     { id = "t16_1", piece = "relic_forest.tree_tall_a", x = -35, y = 0, z = -169, f = 222, scale = 0.98 }, -- legends16 forest (camera-clear)
-    { id = "t16_2", piece = "relic_forest.tree_tall_b", x = 11, y = 0, z = -157, f = 235, scale = 0.83 }, -- legends16 forest (camera-clear)
+    -- polishD (removed) { id = "t16_2", piece = "relic_forest.tree_tall_b", x = 11, y = 0, z = -157, f = 235, scale = 0.83 }, -- legends16 forest (camera-clear)
     -- legends17: the leaf cover back - canopies, boughs, the dropped pines, an edge ring (legends/CanopyFade thins any in the camera's way)
     { id = "m16_2", piece = "relic_forest.canopy_a", x = -110, y = 110, z = -94, f = 124, scale = 1.19, solid = false }, -- legends17 canopy back (fades in the camera's way)
     { id = "m16_3", piece = "relic_forest.bough_a", x = -96, y = 43, z = -101, f = 104, scale = 0.93, solid = false }, -- legends17 canopy back (fades in the camera's way)

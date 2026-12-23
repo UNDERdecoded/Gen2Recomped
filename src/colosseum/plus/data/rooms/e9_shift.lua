@@ -42,7 +42,8 @@ return {
     light = { amb = { 0.22, 0.23, 0.28 }, inf = { { 0.2, 0.95, 0.3, 0.45, 0.48, 0.56 } },
       pts = { { 0, 50, 150, 0.85, 0.75, 0.55 }, { -90, 30, -40, 0.6, 0.62, 0.8 }, { 0, 30, -40, 0.6, 0.62, 0.8 }, { 90, 30, -40, 0.6, 0.62, 0.8 },
         { 0, 50, -200, 0.6, 1.0, 0.65 }, { -120, 22, 60, 0.75, 0.56, 0.32 }, { 120, 22, 60, 0.75, 0.56, 0.32 } } },
-    polish = {
+    polish = { doorways = { { x = 0, z = -250, y = 0, f = 0, kind = "rock", w = 26, h = 30, depth = 10 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = false,
       surfaces = { moss = MOSS, pave = PAVE },
       patches = { { x = 0, z = -190, r = 40, s = "moss", tint = { 150, 190, 130 } }, { x = -110, z = 140, r = 22, s = "moss", tint = { 160, 176, 140 } } },
@@ -130,9 +131,14 @@ return {
   },
   zones = { { id = "e9_shift_wild", x = 0, y = 0, z = 40, w = 110, d = 70, h = 30, table = "dex_post.depths_up_floor", rate = 0.02 } },
   props = {
+    { id = "pD2_d1", piece = "relic_forest.rock_moss_a", x = 109, y = 1, z = 145, f = 180, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "relic_forest.rock_moss_b", x = 111, y = 0, z = 105, f = 300, scale = 0.90, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "mt_battle.fern_a", x = 98, y = 0, z = 63, f = 120, scale = 0.80, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "mt_battle.fern_b", x = 134, y = 0.6, z = 126, f = 15, scale = 0.98, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "relic_forest.root_snake", x = -134, y = 0.7, z = 126, f = 210, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "lamp_1", piece = "lights.barrel_lantern", x = -36, y = 0, z = 176, f = 0, solid = false },
     { id = "lamp_2", piece = "lights.barrel_lantern", x = 36, y = 0, z = 176, f = 0, solid = false },
-    { id = "aid_basket", piece = "original2.produce_crates", x = -124, y = 0, z = 160, f = 0, scale = 0.45 },
+    { id = "aid_basket", piece = "interiors.crate_stack_small", x = -124, y = 0, z = 160, f = 0, scale = 0.59 }, -- polishD
     { id = "oma_bench", piece = "original2.stone_bench", x = 100, y = 0, z = 90, f = 270, scale = 0.8 },
     { id = "col_1", piece = "original3.ruin_column", x = -50, y = 0, z = -228, f = 0, scale = 1.4 },
     { id = "col_2", piece = "original3.ruin_column", x = 50, y = 0, z = -228, f = 0, scale = 1.4 },

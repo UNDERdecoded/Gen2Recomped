@@ -34,19 +34,32 @@ M.RESERVED = {
   },
   ["plus:road_r5"] = {
     "plus12:to_cinderstep",     -- COLOSSEUM+ r12 (Cinderstep's way back): base + 1
+    "mqh:to_bw_yard",           -- LEGENDS r21 (MQH's gully mouth, THE BROOD WORKS): base + 2 (E2's road cells stay at the end)
   },
   ["plus:road_r3"] = {
     "i6:to_i6_yard",            -- LEGENDS r10 (I6's relay-station service road): base + 1 (no appended R3 entry before it)
     "lq14k:to_lq14_yard",       -- deoxys1 (LQ14's STARFALL RANGE service road): base + 2
+    "roadhm1:rh1_r3_gate",      -- postgame10: ROAD-HM r1's two R3 way-backs at the numbers they took as free slots (base + 3, + 4) ...
+    "roadhm1:rh1_r3_tunnel",
+    "r13:to_road_r13",          -- postgame10: R13 THE STAR TRAIL's mouth (quests/r13.lua; the trail's a end comes back here): base + 5
   },
   ["plus:road_r4"] = {
     "i7:to_i7_platform",        -- LEGENDS r11 (I7's freight-platform turn-off): base + 1 (no appended R4 entry before it)
+    "roadhm1:rh1_r4_gate",      -- postgame13: ROAD-HM r1's R4 way-back at the number it took as a free slot (base + 2) ...
+    "r7:to_road_r7",            -- postgame13: R7 THE RAIL LINE's gate (quests/r7.lua): base + 3
+  },
+  ["plus:road_r6"] = {
+    "roadhm1:rh1_r6_gate",      -- postgame15: ROAD-HM r1's R6 way-back at the number it took as a free slot (base + 1) ...
+    "r11:to_road_r11",          -- postgame15: R11 THE COAST ROAD's gate (quests/r11.lua): base + 2
   },
   ["plus:sea_s1_deep"] = {
     "kyogre1:to_lq05_shelf",    -- kyogre1 (LQ05's DROP-OFF in the GULL TRENCH, the way back up from the deep): base + 1
   },
 }
 pcall(function() require("src.colosseum.plus.postgame.CellKit").reserve(M.RESERVED) end) -- postgame1: E2's road cells' way-back entries, at the END of their roads' lists (postgame/CellKit)
+do local r5 = M.RESERVED["plus:road_r5"]; r5[#r5 + 1] = "roadhm1:rh1_r5_mouth"; r5[#r5 + 1] = "r10:to_road_r10"; r5[#r5 + 1] = "r12:to_road_r12" end -- postgame15: AFTER E2's cells, ROAD-HM r1's R5 way-back at the number it took as a free slot (base + 5), then R10 THE CALDERA ROAD's gate (quests/r10.lua): base + 6, R12 THE HIGHMESA CLIMB's gate (quests/r12.lua): base + 7
+do local r1 = M.RESERVED["plus:road_r1"]; r1[#r1 + 1] = "roadhm1:rh1_r1_gate"; r1[#r1 + 1] = "r14:to_road_r14" end -- postgame15: AFTER E2's cell, ROAD-HM r1's R1 way-back at the number it took as a free slot, then R14 THE GLASS FLATS' mouth (quests/r14.lua)
+do for road, key in pairs({ ["plus:road_r2"] = "camp1:scrub", ["plus:road_r4"] = "camp1:talus", ["plus:road_r5"] = "camp1:fern", ["plus:road_r6"] = "camp1:salt", ["plus:ice_road"] = "camp1:rime" }) do M.RESERVED[road] = M.RESERVED[road] or {}; local r = M.RESERVED[road]; r[#r + 1] = key end end -- camp1: the enemy camps' FLY / arrival entries (plus/enemycamp), at the END of their roads' lists
 
 M.stats = { added = 0, reserved = 0, free = 0, placeholders = 0 }
 

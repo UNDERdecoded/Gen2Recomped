@@ -115,6 +115,7 @@ return {
     { id = "r_vent", piece = "cipher_lab.floor_vent", x = 0, y = 0, z = 40, f = 0, solid = false },
     { id = "r_lamp1", piece = "lights.street_lamp", x = 100, y = 0, z = 120, f = 0 },
     { id = "r_lamp2", piece = "lights.street_lamp", x = -100, y = 0, z = -20, f = 0 },
+    { id = "r_hatch_b", piece = "crawler.hatch", x = 0, y = 0, z = 164, f = 0, solid = false }, -- polishB: the stair hatch down into the mast tower (roof_out was a bare spot on the deck)
   },
   doors = {
     { id = "roof_out", x = 0, y = 0, z = 158, r = 10, to = { room = "plus:i6_tower", entry = 2 } },

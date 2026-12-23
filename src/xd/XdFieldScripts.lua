@@ -707,7 +707,10 @@ function XS:loadRoom(rec)
   end
   local field = rec.field or {}
   self.group = field.giri
-  for i, n in ipairs(field.npcs or {}) do self.vis[i] = (n.fl or 0) >= 0x80000000 end
+  -- xd20 (r21 XD-STORY): the floor load places a character row when its flag byte (+0x00) has 0x40 (start.dol
+  -- 0x8011FBB8 -> 0x801226E4: bit 6 of the row's first byte; 0x80 is tested by 0x8012270C, not the placing):
+  -- round 1's bit-31 reading hid M1_pc_1F's nurse (0x78..: 0x40 set, 0x80 clear)
+  for i, n in ipairs(field.npcs or {}) do self.vis[i] = math.floor((n.fl or 0) / 0x40000000) % 2 == 1 end
   local path = rec.xd and rec.xd.file
   if not path then self.status = "no script"; return end
   local bytes = self.f.cache:read(path)

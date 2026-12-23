@@ -290,8 +290,22 @@ end
 local FMT = { { "VertexPosition", "float", 3 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "byte", 4 } }
 local function tri(v, a, b, c) v[#v + 1] = a; v[#v + 1] = b; v[#v + 1] = c end
 local function quad(v, a, b, c, d) tri(v, a, b, c); tri(v, a, c, d) end
+-- STRENGTH r4 (coordinator: icicles / crystals / roofs rendered pure white): love.graphics.newMesh from tables takes
+-- colour components 0..1 (also for a "byte" attribute), but the builders below write 0..255, so every one clamped to 1.
+-- Each vertex with a component > 1 is copied with r, g, b, a / 255 (copied: quads share vertex tables); vertices already
+-- in 0..1 (polish/SnowB's drifts) pass as they are.
+function M.unitColours(verts)
+  local out = {}
+  for i, v in ipairs(verts) do
+    if (v[6] or 0) > 1 or (v[7] or 0) > 1 or (v[8] or 0) > 1 or (v[9] or 0) > 1 then
+      out[i] = { v[1], v[2], v[3], v[4], v[5], v[6] and v[6] / 255, v[7] and v[7] / 255, v[8] and v[8] / 255, v[9] and v[9] / 255 }
+    else out[i] = v end
+  end
+  return out
+end
 local function mesh(verts)
   if #verts == 0 then return nil end
+  verts = M.unitColours(verts) -- STRENGTH r4
   local ok, m = pcall(love.graphics.newMesh, FMT, verts, "triangles", "static")
   return ok and m or nil
 end
@@ -423,6 +437,8 @@ function M.driftVerts(look)
   end
   return v
 end
+
+pcall(function() require("src.colosseum.plus.polish.SnowB").wrap(M) end) -- polishB r2: the drifts shaded as packed snow (polish/SnowB)
 
 -- a cone pointing down from (x, y, z): an icicle (6 sides)
 local function icicle(v, x, y, z, r, len, a)
@@ -748,6 +764,7 @@ function M.build(st, f)
   lk.chains = mesh(M.chainVerts(look))
   lk.tris = (#solid + #clear) / 3
   for _, m in ipairs(look.mist or {}) do
+    if m[1] == nil and m.x then m = setmetatable({ m.x, m.z, m.r }, { __index = m }) end -- weather2: a named mist { x, z, r, y, c, a } (WHIRL SHOALS) - the build failed on it (nil arithmetic) and the room's storm look (rain, lightning, grade) never showed
     for k = 1, (lk.low and 2 or 4) do
       lk.mist[#lk.mist + 1] = { x = m[1] + (math.random() - 0.5) * m[3], y = (m.y or gy(m[1], m[2])) + 3 + math.random() * 4, z = m[2] + (math.random() - 0.5) * m[3],
         s = m[3] * (0.35 + math.random() * 0.25), ph = math.random() * 6, cx = m[1], cz = m[2], r = m[3], src = m, rise = m.rise } -- legends r4: src (its `when` / colour `c`)

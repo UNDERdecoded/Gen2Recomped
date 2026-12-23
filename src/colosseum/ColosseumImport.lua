@@ -280,6 +280,7 @@ function Import:_model(fs, e, archive)
   end
   local envOwners = skin and select(2, pcall(require("src.colosseum.models.Skin43").animatedOwners, dat)) or nil -- models: owners whose envelope model matrix a clip animates
   if type(envOwners) ~= "table" then envOwners = nil end
+  local sets114; if e.fileType == 0x02 then local okH, tH, sH = pcall(require("src.colosseum.models.SetHide114").importTags, dat, fs, e); if okH and tH then local tB = jointTag; jointTag = function(j) local v = tB and tB(j); if v ~= nil then return v end; return tH(j) end; sets114 = sH end end -- fixcore2: sets a script hides with native 114 that have no animation get materials of their own (models/SetHide114)
   local ok, res = pcall(Scene.decode, dat, { texDecode = false, skin = skin, skipRoots = skipRoots, jointTag = jointTag, envAnimOwners = envOwners }) -- models: jointTag, envAnimOwners
   if not ok then
     self.stats.decodeErrors = self.stats.decodeErrors + 1
@@ -319,6 +320,7 @@ function Import:_model(fs, e, archive)
   if skin and res.skel then pcall(require("src.colosseum.models.IkImport").write, self, dat, res, id, rec) end -- models: the IK chains for the game's solve (.cik, models/HsdIK)
   pcall(require("src.colosseum.models.TevImport").write, self, dat, res, id, rec) -- models r4: TObj TEV / KONST colours (.ctev, models/TevColor)
   if ambient then pcall(require("src.colosseum.models.BigSetImport").hideLists, res, ambient); rec.ambient = ambient; self.stats.ambientSets = (self.stats.ambientSets or 0) + #ambient end -- models
+  if sets114 then local okL, l = pcall(require("src.colosseum.models.SetHide114").hideLists, res, sets114); if okL then rec.sets114 = l end end -- fixcore2: their room material numbers (models/SetHide114)
   do local okM, eM = pcall(require("src.colosseum.models.MatAnimImport").model, self, dat, res, id, rec, data, e.fileType); if not okM then self.log[#self.log + 1] = archive .. ":" .. e.name .. " mat: " .. tostring(eM) end end -- models: material animation (.cman, cacheVersion 43)
   -- the model's own light set (ambient + up to 3 infinite lights), for
   -- materials with the DIFFUSE render-mode bit (characters, Pokemon)
@@ -355,6 +357,7 @@ function Import:_model(fs, e, archive)
     bmin = rec.bmin, bmax = rec.bmax, cmin = cmn, cmax = cmx, bytes = rec.bytes, joints = rec.joints,
     skin = rec.skin, anim = rec.anim, clips = rec.clips, lights = rec.lights, props = rec.props }
   self.byDigest[ddig].mat, self.byDigest[ddig].eyes, self.byDigest[ddig].ambient, self.byDigest[ddig].env = rec.mat, rec.eyes, rec.ambient, rec.env -- models: MatAnimImport, BigSetImport
+  self.byDigest[ddig].sets114 = rec.sets114 -- fixcore2 (models/SetHide114)
   return rec
 end
 

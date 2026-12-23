@@ -353,7 +353,8 @@ end
 
 -- ---- settings -> uniforms -------------------------------------------------------------------------
 Surf.DEBUG = { off = 0, normal = 1, height = 2, ao = 3, rough = 4, maps = 5, parallax = 6, shadow = 7, relief = 8, slope = 9, frame = 10,
-  class = 11, vote = 12, depth = 13, atlas = 14, probe = 15, water = 16 }
+  class = 11, vote = 12, depth = 13, atlas = 14, probe = 15, water = 16,
+  albedo = 17, wnormal = 18, ndotl = 19, spec = 20, flags = 21, kbase = 22, kfinal = 23 } -- pbr1: GfxPbr1's views
 
 -- round 6: RELIEF LIGHT -> ngRelMode (elevation cap as a slope, gain exponent, clamp low / high)
 Surf.REL_MODE = {
@@ -412,6 +413,8 @@ function Surf.sendFrame(sh, st)
   local okP, P6 = pcall(require, "src.colosseum.render.gfx.GfxPbr6")
   if okP then P6.sendFrame(sh, st) end
   if okL7 then L7.sendFrame(sh, st) end
+  local okP1, P1 = pcall(require, "src.colosseum.render.gfx.GfxPbr1") -- pbr1
+  if okP1 then P1.sendFrame(sh, st) end
 end
 
 -- ---- the binder (Mesh:setTexture) ------------------------------------------------------------------
@@ -454,7 +457,8 @@ function Surf.bind(sh, img)
   local MC = require("src.colosseum.render.gfx.GfxMatClass")
   local part = st and st.drawModel and MC.partFor(st, img) or nil
   -- round 8: sky / backdrop models are drawn in the game's colour (GfxShaders ngShade's first line)
-  local bd = (st and st.ng and Surf.isBackdrop(st.drawModel)) and 1 or 0
+  local bd = (st and st.ng and require("src.colosseum.render.gfx.GfxPbr2").backdrop(st, st.drawModel, Surf.isBackdrop)) and 1 or 0 -- pbr2: an XD room / stage is not a backdrop as a whole (its sky parts are: Sky23)
+  if bd == 0 and st and st.ng then local S23 = package.loaded["src.colosseum.models.Sky23"]; if S23 and S23.cur and S23.cur.sky23 then bd = 1 end end -- xd23 sky: a sky / panorama PART of a room (models/Sky23.isSky) is a backdrop too: the game's colour, no light / fog / maps / SSR
   if lastBd[sh] ~= bd then lastBd[sh] = bd; pcall(sh.send, sh, "ngBackdrop", bd) end
   local kind = "stone"
   if s and st.ng and st.drawModel then kind = MC.kindOf(st, part, img) end
@@ -473,7 +477,7 @@ function Surf.bind(sh, img)
     local wantMap = s.on and ((st.drawEnv and Q[2] > 0) or (charDraw and s.char ~= "off" and Q[2] > 0))
     -- round 8: a SKY / backdrop model (taller than 900 units: Phenac's sky dome is 1,670) gets no surface
     -- map: the run-time relief of its cloud segments lit each panel differently (bright vertical seams)
-    if wantMap and Surf.isBackdrop(st.drawModel) then wantMap = false; gate = { 0, 0, 0, 1 }; stats.backdrop = (stats.backdrop or 0) + 1 end
+    if wantMap and (bd == 1 or require("src.colosseum.render.gfx.GfxPbr2").backdrop(st, st.drawModel, Surf.isBackdrop)) then wantMap = false; gate = { 0, 0, 0, 1 }; stats.backdrop = (stats.backdrop or 0) + 1 end -- xd23 sky: + bd (a sky part, models/Sky23); pbr2: GfxPbr2.backdrop (XD room / stage)
     if not s.mat and charDraw then wantMap = false end
     if wantMap then
       stats.env = stats.env + 1
@@ -503,7 +507,7 @@ function Surf.bind(sh, img)
         pcall(sh.send, sh, "ngSurfSize", { mw, mh })
         pcall(sh.send, sh, "ngSurfEnc", enc)
         local L7 = require("src.colosseum.render.gfx.GfxLook7")
-        pcall(sh.send, sh, "ngSurfDt", Surf.DEPTH_TEXELS * (s.depth or 1) * L7.depthK(st, kind) * mw / math.max(origW or mw, 1))
+        pcall(sh.send, sh, "ngSurfDt", Surf.DEPTH_TEXELS * (s.depth or 1) * L7.depthK(st, kind) * require("src.colosseum.render.gfx.GfxPbr1").depthMul(st, kind) * mw / math.max(origW or mw, 1)) -- pbr1: depth per kind
       end
     elseif kind == "water" then
       -- water: no height map; the ripples need the texture's size (texel space)
@@ -529,6 +533,8 @@ function Surf.bind(sh, img)
     pcall(sh.send, sh, "ngSurfZK", zk)
     local P6 = require("src.colosseum.render.gfx.GfxPbr6")
     P6.sendDraw(sh, P, Q, R, vote or { 0, 0, 0 })
+    require("src.colosseum.render.gfx.GfxPbr1").sendDraw(sh, st) -- pbr1: character draws (NPC brightness)
+    require("src.colosseum.render.gfx.GfxPbr3").sendDraw(sh, st, part) -- pbr3: the lights that can reach this part
   end
   lastOn[sh] = on
   if s then Surf.stats.kinds = Surf.stats.kinds or {}; Surf.stats.kinds[kind] = (Surf.stats.kinds[kind] or 0) + 1 end
@@ -551,6 +557,7 @@ function Surf.frameStart(st)
       H.opts.cache = (eff.ngMapCache or "on") ~= "off"
       H.opts.localVote = eff.ngLocalVote ~= false -- round 7
       H.opts.paint = eff.ngPaintGuard ~= false -- round 8
+      H.opts.pbr = require("src.colosseum.render.gfx.GfxPbr1").on(st) -- pbr1: bevelled height
       H.update(H.BUDGET_MS, H.CAP)
     end
     Surf.buildMs = (love.timer.getTime() - t0) * 1000

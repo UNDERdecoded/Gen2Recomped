@@ -40,6 +40,12 @@ return {
     { id = "e10_ridge_edge", x = 0, y = 0, z = -70, w = 40, d = 10, script = "e10.ridge_look", uxHint = "clue" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_shards", x = 36, y = -0.7, z = 2, f = 120, scale = 0.85, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "original3.dry_grass", x = -49, y = -1.2, z = 13, f = 255, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.rock_pair_low", x = -43, y = -0.7, z = -10, f = 270, scale = 0.91, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.boulder_f", x = 72, y = 4.4, z = 21, f = 255, scale = 0.88, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_shards", x = -96, y = 2.1, z = 52, f = 165, scale = 0.76, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "original3.dry_grass", x = -73, y = 1.2, z = -2, f = 15, scale = 0.84, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- the ridge top: wind-cut rocks, dry grass bent flat
     { id = "rg_rock1", piece = "desert.rock_pair_tall", x = -100, y = 0, z = 20, f = 20, scale = 0.8 },
     { id = "rg_rock2", piece = "desert.hoodoo_a", x = 110, y = 0, z = -10, f = 0, scale = 0.7 },

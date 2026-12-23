@@ -181,9 +181,11 @@ function U.list(ctx, x, y, w, title, rows, sel, t, opts)
     local r = rows[i]
     local ry = y + top + k * lh
     local col = r.disabled and U.DIM or (r.color or U.WHITE)
-    U.text(ctx, U.fit(ctx, r.label, (r.value and (w * 0.55) or (w - 70))), x + 44, ry + 4, col)
+    local vtxt = r.value and U.fit(ctx, r.value, w * 0.38) -- r81: the label stops before the value's own left edge (the trade list's "METAGROSS" ran into "SHADOW")
+    local lw = r.value and math.min(w * 0.55, (w * 0.97 - 20 - U.textWidth(ctx, vtxt)) - 44 - 8) or (w - 70)
+    U.text(ctx, U.fit(ctx, r.label, lw), x + 44, ry + 4, col)
     if r.value then
-      U.text(ctx, U.fit(ctx, r.value, w * 0.38), x + w * 0.55, ry + 4, r.valueColor or U.GOLD,
+      U.text(ctx, vtxt, x + w * 0.55, ry + 4, r.valueColor or U.GOLD,
              { align = "right", w = w * 0.42 - 20 })
     end
     if i == sel then U.hand(ctx, x + 40, ry + lh / 2) end

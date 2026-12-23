@@ -29,6 +29,9 @@ B.VIDEO_FILE = "launcher_background.ogv"
 B.VIDEO_MAX_WIDTH,B.VIDEO_MAX_HEIGHT=960,540
 B.VIDEO_FPS=30
 B.PREVIEW_FPS=30
+-- launcherpower1: an idle launcher holds the background's picture (see
+-- src/core/LauncherIdle.lua) -- but never before it has shown this long
+B.FREEZE_GRACE=2.5
 local function handheld()
   return love.system and love.system.getOS and love.system.getOS()=="NX"
 end
@@ -118,6 +121,7 @@ function B.stop()
   state.videoNext,state.videoVolume,state.videoCacheFailed=nil,nil,nil
   state.previewNext,state.previewDt=nil,nil
   state.game, state.current, state.paused = nil, nil, nil
+  state.frozen, state.videoHeld = nil, nil -- launcherpower1
   if was then log("stopped %s", tostring(was)) end
 end
 
@@ -205,6 +209,7 @@ function B.update(dt, busy)
   end
   if state.want ~= state.current and (now - state.wantSince) >= B.SETTLE then
     B.stop()
+    state.startedAt = now -- launcherpower1
     local want = state.want
     if want == "video" and not state.failed.video then
       local ok, why = startVideo()
@@ -221,9 +226,23 @@ function B.update(dt, busy)
     -- retry every frame
     if state.current == nil then state.current = nil; state.want = state.want end
   end
+  -- launcherpower1: the launcher is idle -- hold the picture. The music (a
+  -- game's, a video's sound) keeps going when it is on, so the game still
+  -- ticks then (no frames are drawn); with it off nothing runs at all.
+  local LIdle = package.loaded["src.core.LauncherIdle"]
+  local frozen = LIdle and LIdle.backdropFrozen and LIdle.backdropFrozen(now)
+    and (now - (state.startedAt or -math.huge)) > B.FREEZE_GRACE or false
+  state.frozen = frozen
   if state.video then
     local v = state.video
-    if not v:isPlaying() then pcall(function() v:rewind(); v:play() end) end
+    if frozen and not state.music then
+      if v:isPlaying() then pcall(function() v:pause() end); state.videoHeld = true end
+    elseif state.videoHeld then
+      state.videoHeld = nil
+      pcall(function() v:play() end)
+    end
+    if frozen and state.music and LIdle then LIdle.keepalive(0.5) end
+    if not v:isPlaying() and not state.videoHeld then pcall(function() v:rewind(); v:play() end) end
     local src = v.getSource and v:getSource()
     local volume=state.music and 0.6 or 0
     if src and volume~=state.videoVolume then
@@ -231,6 +250,10 @@ function B.update(dt, busy)
     end
   end
   if state.game then
+    if frozen then -- launcherpower1
+      if not state.music then return end
+      if LIdle then LIdle.keepalive(0.5) end
+    end
     state.previewDt=(state.previewDt or 0)+math.min(dt or 0,0.1)
     if state.previewDt<1/previewFPS() then return end
     local step=state.previewDt;state.previewDt=0
@@ -256,7 +279,7 @@ local function videoFrame(g)
     if not ok then state.videoCacheFailed=true;return video end
     state.videoCanvas=canvas
     if canvas.setFilter then canvas:setFilter("linear","linear") end
-  elseif state.paused or now<(state.videoNext or 0) then return state.videoCanvas end
+  elseif state.paused or state.frozen or now<(state.videoNext or 0) then return state.videoCanvas end -- launcherpower1: frozen
   local canvas=state.videoCanvas
   local previous=g.getCanvas()
   g.push("all")
@@ -301,7 +324,7 @@ function B.draw(w, h, area)
     g.draw(target,ax,ay,0,aw/cw,ah/chh);g.pop()
   end
   if state.canvas and state.canvas:getWidth()==cw and state.canvas:getHeight()==chh
-      and (state.paused or now<(state.previewNext or 0)) then
+      and (state.paused or state.frozen or now<(state.previewNext or 0)) then -- launcherpower1: frozen
     composite(state.canvas);return true
   end
   -- STRAIGHT TO THE SCREEN, first thing in the launcher's frame: the game's

@@ -306,6 +306,7 @@ function M.draw3d(st, f, vp, view)
     if d.deck and d.deck.wear then CL.wear(a, quad, d.deck) end
     if d.deck and d.deck.well2 then CL.well(a, quad, box, d.deck.well2, t) end
   end
+  if d.glass then require("src.colosseum.plus.spire.GlassLook").draw(d.glass, t, v, w, a, quad, box, test, f) end -- rayquaza7: E14's glass storm, glints, psi trail, mirror clue, aura (plus/spire/GlassLook)
   -- the gale: pennants, streaks over a span in a gust
   if d.gale then
     for _, pn in ipairs(d.pennants or {}) do
@@ -473,6 +474,7 @@ function M.draw3d(st, f, vp, view)
     end
     M.stats.puffs = n
   end
+  if d.glass and d.glass.mirrors then require("src.colosseum.plus.spire.GlassLook").ghosts(f, vp, view, d.glass.mirrors) end -- rayquaza7: the labyrinth's mirrors (true mirror images, drawn before the panes' silver sheen; plus/spire/GlassLook)
   if #v > 0 then
     g.setShader(ss); K.sendVP(ss, vp); ss:send("amb", amb)
     g.setDepthMode("lequal", true); g.setBlendMode("alpha")

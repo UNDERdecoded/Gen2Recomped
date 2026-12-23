@@ -46,13 +46,20 @@ end
 
 local readyCache = {}
 
--- is `version`'s Colosseum cache imported and current? (XD: not this round)
+-- is `version`'s Colosseum (or, round 3, XD) cache imported and current?
+-- XD's battle scene is XD's own: its stages, models, sequences and windows
+-- (src/xd/XdBattle's data, Xd17Battle's camera / sequences, XdBattleHud).  -- battlestyle3
 function S3.imported(version)
-  if version ~= "colosseum" then return false end
+  if version ~= "colosseum" and version ~= "xd" then return false end
   if readyCache[version] ~= nil then return readyCache[version] end
   local ok, res = pcall(function()
     local Cache = require("src.colosseum.ColosseumCache")
     local cache = Cache.open(version)
+    if version == "xd" then -- battlestyle3
+      if not require("src.xd").isReady(cache) then return false end
+      local doc = cache:loadLua(require("src.xd.XdBattle").PATH)
+      return type(doc) == "table" and type(doc.species) == "table" and type(doc.moves) == "table"
+    end
     local ready = require("src.colosseum").isReady(cache)
     if not ready then return false end
     return type(cache:loadLua(require("src.colosseum.PkxImport").PATH)) == "table"
@@ -68,10 +75,10 @@ function S3.field(ctx)
   if ctx.f3 ~= nil then return ctx.f3 or nil end
   local ok, f = pcall(function()
     local Cache = require("src.colosseum.ColosseumCache")
-    local Import = require("src.colosseum.ColosseumImport")
+    local Import = require(ctx.donor == "xd" and "src.xd.XdImport" or "src.colosseum.ColosseumImport") -- battlestyle3
     local cache = Cache.open(ctx.donor)
     local index = cache:loadLua(Import.INDEX)
-    assert(type(index) == "table", "no Colosseum index")
+    assert(type(index) == "table", "no Colosseum / XD index")
     local phone = love and love.system and (love.system.getOS() == "Android" or love.system.getOS() == "iOS")
     local f = { cache = cache, index = index, quality = phone and "half" or "full", scaleIx = 1,
                 fonts = {}, models = {}, battleStyle3D = true }
@@ -88,8 +95,32 @@ function S3.data(ctx)
   local f = S3.field(ctx)
   if not f then return nil end
   local BA = require("src.colosseum.battle.BattleApp")
-  local ok, d = pcall(BA.data, f)
+  local ok, d = pcall(ctx.donor == "xd" and require("src.xd.XdBattle").data or BA.data, f) -- battlestyle3: XD's battle doc
   return ok and d or nil
+end
+
+-- ROUND 3: XD AS THE DONOR. XD's trainer models for the classes the table
+-- above picks (Colosseum archive -> XD archive, the disc's own names: rinto =
+-- Michael, gba_emr = the Advance-style pair, ippan = the passers-by, ...),
+-- RECONSTRUCTED as that table is; a model the disc lacks takes the gender
+-- fallback.  -- battlestyle3
+S3.XD_MODELS = {
+  pkx_ojo_a1 = "pkx_ippan_f_0101", pkx_ojo_a4 = "pkx_ippan_f_0101", pkx_traner_f_a1 = "pkx_trainer_f_0101",
+  pkx_traner_m_a1 = "pkx_trainer_m_0101", pkx_sport_f_a1 = "pkx_trainer_f_0101", pkx_sport_m_a1 = "pkx_trainer_m_0101",
+  pkx_baba_a_a1 = "pkx_baba1_0101", pkx_jiji_a_a1 = "pkx_jiji1_0101", pkx_grandpa_a1 = "pkx_jiji2_0101",
+  pkx_niku_m_a1 = "pkx_niku_m_0101", pkx_rider_m_a1 = "pkx_rider_m_0101", pkx_hunter_m_a1 = "pkx_hunter_m_0101",
+  pkx_kenkyuin_a1 = "pkx_research2_0101", pkx_thief_m_a1 = "pkx_thief_m_0101", pkx_agent_m_a1 = "pkx_agent1_m_0101",
+  pkx_agent_f_a1 = "pkx_agent1_f_0101", pkx_ojisan_a1 = "pkx_ojisan1_0101", pkx_gym_a_a1 = "pkx_gyma_m_1101",
+  pkx_boss_s_a1 = "pkx_bigboss_0101", pkx_agb_m_a1 = "pkx_gba_emr_m_0101", pkx_agb_f_a1 = "pkx_gba_emr_f_0101",
+  pkx_warugaki_a1 = "pkx_ippan_m_0101", pkx_battleyama_a1 = "pkx_niku_m_1101", pkx_mania_a1 = "pkx_ippan_m_0101",
+  pkx_obo_a1 = "pkx_ippan_m_0101", pkx_geinin_a1 = "pkx_ippan_m_0101", pkx_sensei_a1 = "pkx_jiji1_0101",
+  pkx_boss555_a1 = "pkx_bigboss_0101", pkx_ippan_f_a1 = "pkx_ippan_f_0101", pkx_ken_a1 = "pkx_rinto_0101",
+}
+S3.XD_PLAYER = { m = "pkx_rinto_0101", f = "pkx_gba_emr_f_0101" }
+S3.XD_FALLBACK = { m = "pkx_trainer_m_0101", f = "pkx_trainer_f_0101" }
+function S3.donorModel(ctx, archive, gender)
+  if ctx.donor ~= "xd" then return archive end
+  return S3.XD_MODELS[archive or ""] or S3.XD_FALLBACK[gender or "m"] or S3.XD_FALLBACK.m
 end
 
 local function clean(s) return ((s or ""):gsub("\1%z", " "):gsub("\1.", ""):gsub("[%z\2-\31]", "")) end
@@ -274,10 +305,13 @@ function S3.presenter(battle)
     local p = setmetatable({ f = f, d = d, id = 0, row = {}, opts = {}, t = 0, queue = {}, actors = {}, monActors = {},
       phase = "intro", log = {}, stats = { turns = 0, lines = 0, motions = 0, drawMs = 0, poseMs = 0 },
       b = { sides = { { active = {}, party = {} }, { active = {}, party = {} } } }, trainers = {} }, BA)
-    p.ctx = { fight = d.fight, common = d.common, moveName = function(id) return S3.hostMoveName(battle, id) end }
+    p.ctx = { fight = d.fight, common = d.common, moveName = function(id) return (p.xdNames and p.xdNames[id]) or S3.hostMoveName(battle, id) end } -- battlestyle3: xdNames
     -- THE STAGE: the Colosseum arena for a trainer, the first open field for a wild one
     local wantArena = battle.kind == "trainer" or battle.kind == "link"
-    local archive = wantArena and firstFieldArchive(d, f, function(a) return a:find("colo", 1, true) ~= nil end)
+    local isXd = ctx.donor == "xd" -- battlestyle3: XD's own stage rows (a Poke Spot for a wild battle)
+    p.xd = isXd or nil
+    local archive = (isXd and not wantArena) and firstFieldArchive(d, f, function(a) return a:find("^esaba") ~= nil end) or nil
+    archive = archive or wantArena and firstFieldArchive(d, f, function(a) return a:find("colo", 1, true) ~= nil end)
       or firstFieldArchive(d, f, function(a) return a:find("colo", 1, true) == nil end)
       or firstFieldArchive(d, f, function() return true end)
     p.stageName = archive
@@ -290,11 +324,14 @@ function S3.presenter(battle)
     -- the foe's by the host trainer's class and gender (S3.CLASS_MODELS)
     local game = st.realGame or battle.game
     local pArch, pG = S3.playerModel(game and game.save)
-    p.trainers[1] = p:actorFor(pArch, 0, BA.TRAINER_Z, 180) or p:actorFor("pkx_ken_a1", 0, BA.TRAINER_Z, 180)
+    if isXd then pArch = S3.XD_PLAYER[pG] or S3.XD_PLAYER.m end -- battlestyle3: Michael / the Advance-style girl
+    p.trainers[1] = p:actorFor(pArch, 0, BA.TRAINER_Z, 180) or p:actorFor(isXd and S3.XD_PLAYER.m or "pkx_ken_a1", 0, BA.TRAINER_Z, 180)
     p.playerModel = pArch
     if battle.kind == "trainer" then
       local fArch, fG, why = S3.trainerModel(battle.trainer)
-      p.trainers[2] = p:actorFor(fArch, 0, -BA.TRAINER_Z, 0) or p:actorFor(S3.GENDER_FALLBACK[fG] or S3.GENDER_FALLBACK.m, 0, -BA.TRAINER_Z, 0)
+      fArch = S3.donorModel(ctx, fArch, fG) -- battlestyle3
+      local fb = isXd and S3.XD_FALLBACK or S3.GENDER_FALLBACK -- battlestyle3
+      p.trainers[2] = p:actorFor(fArch, 0, -BA.TRAINER_Z, 0) or p:actorFor(fb[fG] or fb.m, 0, -BA.TRAINER_Z, 0)
       p.foeModel = fArch
       log("trainer %s / %s -> %s (%s); player %s -> %s", tostring(battle.trainer and battle.trainer.className),
         tostring(battle.trainer and battle.trainer.name), fArch, why, pG, pArch)
@@ -310,6 +347,22 @@ function S3.presenter(battle)
     -- them the SKY dome on the outdoor stages -- drawn in the stage's pass
     pcall(require("src.colosseum.models.StageAnim").load, p)
     local SkyFar = require("src.colosseum.models.SkyFar")
+    -- XD: its own sequences, particles and battle camera (Xd17Battle: what an
+    -- XD battle attaches; the arena's fly-over too)  -- battlestyle3
+    if isXd then
+      local okX, errX = pcall(require("src.xd.Xd17Battle").attach, p)
+      if not okX then log("XD sequences not attached: %s", tostring(errX)) end
+      p.camera = function(self, vw, vh)
+        local vp, view = BA.camera(self, vw, vh)
+        if vp and view and not SkyFar.OFF then
+          local okE, vp2 = pcall(SkyFar.extend, vp, view, SkyFar.FAR)
+          if okE and vp2 then return vp2, view end
+        end
+        return vp, view
+      end
+      log("battle on %s (%s), XD's scene", tostring(archive), tostring(battle.kind))
+      return p
+    end
     p.camera = function(self, vw, vh)
       local Cam36 = require("src.colosseum.battle.Cam36Battle")
       local MM = require("src.colosseum.render.ModelMesh")
@@ -327,6 +380,13 @@ function S3.presenter(battle)
           end
           vp = nil
         end
+      end
+      -- ...AND A SHOT WHOSE EYE IS INSIDE A POKeMON (a close-up on a big model:
+      -- the camera stood inside Onix / Wailord) is replaced the same way  -- battlestyle2
+      if okV and vp and c and c.eye and S3.eyeInsideModel(self, c.eye) then
+        self.stats.inModel = (self.stats.inModel or 0) + 1
+        if self.stats.inModel % 120 == 1 then log("camera shot inside a POKeMON model: standard shot instead (%d frames so far)", self.stats.inModel) end
+        vp = nil
       end
       if not (okV and vp) then
         local std = S3.clearStandardShot(self)
@@ -354,6 +414,25 @@ function S3.presenter(battle)
   return st.p3 or nil
 end
 
+-- is the eye inside a standing POKeMON / trainer model? (its bounds from the
+-- model record, a little margin)  -- battlestyle2
+function S3.eyeInsideModel(p, eye)
+  local function inside(a)
+    if not a or a.hidden then return false end
+    local rec = a.m and a.m.rec
+    local hw = 6
+    if rec and rec.bmax and rec.bmin then
+      hw = math.max(math.abs(rec.bmax[1] - rec.bmin[1]), math.abs(rec.bmax[3] - rec.bmin[3])) * 0.5
+    end
+    local h = tonumber(a.height) or 17
+    local dx, dz = eye[1] - (a.x or 0), eye[3] - (a.z or 0)
+    return dx * dx + dz * dz < (hw + 2) * (hw + 2) and eye[2] < (a.y or 0) + h + 2
+  end
+  for _, a in pairs(p.actors or {}) do if inside(a) then return true end end
+  for _, a in pairs(p.trainers or {}) do if inside(a) then return true end end
+  return false
+end
+
 -- BattleApp's fixed view and its mirror, the first whose sight line is clear
 function S3.clearStandardShot(p)
   local BA = require("src.colosseum.battle.BattleApp")
@@ -365,7 +444,7 @@ function S3.clearStandardShot(p)
   }
   for _, sh in ipairs(shots) do
     local hit = p.occ and p.occ:firstHit(sh.at[1], sh.at[2] + 4, sh.at[3], sh.eye[1], sh.eye[2], sh.eye[3])
-    if not hit or hit >= 0.97 then return sh end
+    if (not hit or hit >= 0.97) and not S3.eyeInsideModel(p, sh.eye) then return sh end -- battlestyle2: not inside a model either
   end
   return shots[1]
 end
@@ -590,6 +669,19 @@ function S3.draw(battle)
     end
     p.cmd = { stage = "moves", sel = battle.moveIndex or 1, mon = { moves = moves } }
     p.hostMoves = st.hostData.moves
+    if p.xd then -- battlestyle3: XD's windows read BattleApp's stage names; a move the disc shares is named by its number (its type icon)
+      p.cmd.stage = "move"
+      p.cmd.mon.name = chooser and chooser.name or ""
+      p.xdNames = p.xdNames or {}
+      for _, mv in ipairs(moves) do
+        local n = S3.coloMove(st.hostData, mv.id)
+        local def = st.hostData.moves and st.hostData.moves[mv.id]
+        if n and ((def and tonumber(def.index)) or tonumber(mv.id)) == n then
+          p.xdNames[n] = S3.hostMoveName(battle, mv.id)
+          mv.id = n
+        end
+      end
+    end
   elseif battle.current and battle.current.text then
     -- the host's line, typed as far as the host has typed it
     local text = tostring(battle.current.text):gsub("\v", "\n"):gsub("\f", "\n")
@@ -610,6 +702,34 @@ function S3.draw(battle)
   if not okD then
     st.draw3dErrors = (st.draw3dErrors or 0) + 1
     if st.draw3dErrors == 1 then log("3D draw failed: %s", tostring(err)) end
+  end
+  -- XD: its own HP boxes, ball rows, line bubble and command / move windows (XdBattleHud)  -- battlestyle3
+  if p.xd then
+    if battle.phase == "menu" and p.cmd then
+      local chooser = battle.menuBattler and battle:menuBattler() or battle.player
+      p.cmd.mon = { name = chooser and chooser.name or "", moves = {} }
+    end
+    for k = 1, 2 do
+      local party = {}
+      local src = k == 1 and (battle.playerParty or (st.realGame or battle.game or {}).save and (st.realGame or battle.game).save.party) or battle.enemyParty
+      for i, mon in ipairs(type(src) == "table" and src or {}) do party[i] = { hp = tonumber(type(mon) == "table" and (mon.hp or (mon.mon and mon.mon.hp))) or 0 } end
+      if #party == 0 then party = p.b.sides[k].active end
+      p.b.sides[k].party = party
+    end
+    -- the command window's 4th entry is the HOST's (its RUN), as every donor shows it
+    local X21 = package.loaded["src.xd.Xd21Battle"] or select(2, pcall(require, "src.xd.Xd21Battle"))
+    local oLabels = type(X21) == "table" and X21.labels
+    if oLabels then
+      X21.labels = function(...)
+        local out = oLabels(...)
+        if type(out) == "table" then out[4] = S3.hostFourth(battle) end
+        return out
+      end
+    end
+    local okH, errH = pcall(require("src.xd.XdBattleHud").draw, p, L)
+    if oLabels then X21.labels = oLabels end
+    if not okH and not st.hudErr then st.hudErr = true; log("XD windows: %s", tostring(errH)) end
+    return
   end
   local GameWindows = require("src.colosseum.field.GameWindows")
   local GameUi = require("src.colosseum.field.GameUi")
@@ -680,5 +800,12 @@ function S3.commandWindows(p, Wn, ui, L)
 end
 
 function S3.hostMoveNameOf(p, id) return p.ctx.moveName(id) end
+
+-- the host's fourth command word (RUN), for XD's window  -- battlestyle3
+function S3.hostFourth(battle)
+  local ok, s = pcall(function() return require("src.core.Strings").lookup("RUN") end)
+  s = ok and type(s) == "string" and s ~= "" and s or "RUN"
+  return s:upper()
+end
 
 return S3

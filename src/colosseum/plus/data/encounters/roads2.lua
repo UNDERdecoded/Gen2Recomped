@@ -131,9 +131,9 @@ return {
       time = "any",
       stage = "M1_out_bf",
       mons = {
-        { species = 52, min = 40, max = 43, weight = 4 },
-        { species = 20, min = 40, max = 43, weight = 3 },
-        { species = 132, min = 40, max = 43, weight = 2 },
+        { species = 52, min = 28, max = 31, weight = 4 },
+        { species = 20, min = 28, max = 31, weight = 3 },
+        { species = 132, min = 28, max = 31, weight = 2 },
       },
     },
     {
@@ -143,9 +143,9 @@ return {
       time = "any",
       stage = "M1_out_bf",
       mons = {
-        { species = 89, min = 40, max = 43, weight = 4 },
-        { species = 110, min = 40, max = 43, weight = 3 },
-        { species = 132, min = 40, max = 43, weight = 2 },
+        { species = 89, min = 29, max = 32, weight = 4 },
+        { species = 110, min = 29, max = 32, weight = 3 },
+        { species = 132, min = 29, max = 32, weight = 2 },
       },
     },
     {

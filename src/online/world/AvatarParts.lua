@@ -149,12 +149,29 @@ end
 -- remap one ramp entry (r, g, b) of a part whose most saturated entry has
 -- saturation `maxS`, to the part value `p`.  Value keeps its order (scaled
 -- by brightness), saturation keeps its share of the ramp's.
-function Parts.remap(r, g, b, p, maxS)
+function Parts.remap(r, g, b, p, maxS, vMul)
   local _, s, v = rgbToHsv(r, g, b)
   local share = (maxS and maxS > 0.02) and (s / maxS) or 0.5
   local ns = clamp01((p.s / 100) * (0.35 + 0.65 * share))
-  local nv = clamp01(v * (1 + p.b / 100))
+  -- vMul (look-fix 1, Parts.hairLift): a dark hair ramp carried up to the
+  -- chosen lightness; otherwise the ramp's own value, scaled by brightness
+  local nv = clamp01(v * (vMul or (1 + p.b / 100)))
   return hsvToRgb(p.h, ns, nv)
+end
+
+-- LOOK-FIX 1: DARK HAIR TAKES THE COLOUR TOO.  Many hair ramps are near-black
+-- (Lucas's #3a4252 is value 0.32): scaling that value by the preset's
+-- brightness kept it black, so RED or BLONDE hair looked like no change.  A
+-- hair ramp whose brightest entry is under HAIR_DARK is scaled so that entry
+-- lands on the chosen lightness (HAIR_TARGET, moved by the preset's b); the
+-- ramp's steps keep their order.  -> the value multiplier, or nil (as before)
+Parts.HAIR_DARK = 0.5
+Parts.HAIR_TARGET = 0.62
+function Parts.hairLift(maxV, p)
+  if not (maxV and p and maxV > 0.02 and maxV < Parts.HAIR_DARK) then return nil end
+  local target = math.max(0.12, math.min(0.95, Parts.HAIR_TARGET * (1 + p.b / 100)))
+  if target <= maxV then return nil end
+  return target / maxV
 end
 
 -- ------------------------------------------------------------ hand maps
@@ -189,7 +206,10 @@ Parts.HAND_MAPS = {
   },
   emerald = {
     boy = m({ s = { "ffc594", "ffd5b4", "de9473", "dea494", "ffdecd", "cd8373", "7b5a52" },
-              h = { "102039" },
+              -- look-fix 1: #102039 is the eyes and the shirt (it was "h": HAIR
+              -- painted the shirt); the white beanie is what reads as hair,
+              -- and the same whites are cloth lower down: head band only
+              hb = { "ffffff", "dee6ee" },
               o = { "394a7b", "293962", "7b4141", "627b9c", "31416a", "182952", "4a5a83" },
               a = { "73cd73", "4a9452", "8bde73", "629c5a", "c54141", "ff625a" } }),
     girl = m({ s = { "ffdecd", "dea494", "cd8373" }, h = { "7b5a52", "a46a52", "4a3139" },
@@ -296,28 +316,37 @@ end
 
 -- a hand map's "near" parts: ns = SKIN, but only in patches touching skin
 Parts.NEAR = { ns = "s" }
+-- look-fix 1: a hand map's "band" parts: hb = HAIR, but only in the head
+-- band (the top HAIR_TOP of each figure; Avatar.paintImageData decides per
+-- pixel) -- a colour the hair shares with the clothes below it
+Parts.BAND = { hb = "h" }
 
 -- colour -> new colour for one sheet: { [key] = { r, g, b } }; an entry
 -- with `near = part` applies only where its patch touches that part
 -- (Avatar.paintImageData decides per pixel)
 function Parts.plan(entries, parts, hand)
   local map, how = Parts.mapFor(entries, hand)
-  local maxS = {}
+  local maxS, maxV = {}, {}
   for _, e in ipairs(entries) do
     local part = map[e.key]
+    part = part and Parts.BAND[part] or part
     if part and parts[part] then
-      local _, s = rgbToHsv(e.r, e.g, e.b)
+      local _, s, v = rgbToHsv(e.r, e.g, e.b)
       if s > (maxS[part] or 0) then maxS[part] = s end
+      if v > (maxV[part] or 0) then maxV[part] = v end
     end
   end
   local plan = {}
+  local hairMul = parts.h and Parts.hairLift(maxV.h, parts.h)
   for _, e in ipairs(entries) do
     local part = map[e.key]
+    local band = part and Parts.BAND[part] and true or nil
+    part = part and Parts.BAND[part] or part
     local near = part and Parts.NEAR[part]
     local p = part and parts[near or part]
     if p then
-      local r, g, b = Parts.remap(e.r, e.g, e.b, p, maxS[near or part])
-      plan[e.key] = { r, g, b, near = near }
+      local r, g, b = Parts.remap(e.r, e.g, e.b, p, maxS[near or part], part == "h" and hairMul or nil)
+      plan[e.key] = { r, g, b, near = near, band = band }
     end
   end
   return plan, how, map

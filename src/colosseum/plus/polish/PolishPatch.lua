@@ -125,7 +125,7 @@ M.ROOMS["plus:desert_ruin"] = {
 -- pooled under the lamps, snow motes; the sliding ice and its rocks untouched
 local SNOW = { 220, 232, 246 }
 M.ROOMS["plus:ice_cave1"] = {
-  add = { P("p10_ic1", "outskirt.crate_weathered_b", -118, 112, 20), P("p10_ic2", "lights.barrel_lantern", 112, 110), P("p10_ic3", "pyrite.barrel_lying", -112, 150, 90, { scale = 0.8 }) },
+  add = { P("p10_ic1", "outskirt.crate_weathered_b", -116, 112, 20, { scale = 0.5 }), P("p10_ic2", "lights.barrel_lantern", 112, 110), P("p10_ic3", "pyrite.barrel_lying", -112, 150, 90, { scale = 0.8 }) }, -- polishC: the 60 u weathered crate at half size
   look = {
     crystals = { { -130, 150, 10 }, { 130, 130, 9, n = 3 }, { -70, 182, 8 }, { 72, 178, 8, n = 3 }, { -128, -190, 9 }, { 128, -228, 10, n = 3 } },
     rocks = { { -100, 182, 8, 14, snow = true }, { 110, -170, 9, 16, snow = true }, { -84, 124, 7, 12, snow = true }, { 86, 128, 6, 10, snow = true } },
@@ -135,7 +135,7 @@ M.ROOMS["plus:ice_cave1"] = {
   },
 }
 M.ROOMS["plus:ice_cave2"] = {
-  add = { P("p10_id1", "outskirt.drums_green_pair", 140, -96), P("p10_id2", "pyrite.crate_pair", 140, -176, 90), P("p10_id3", "outskirt.crate_weathered_b", -140, 120, 0, { scale = 0.9 }) },
+  add = { P("p10_id1", "outskirt.drums_green_pair", 140, -96), P("p10_id2", "pyrite.crate_pair", 140, -176, 90), P("p10_id3", "outskirt.crate_weathered_b", -136, 120, 0, { scale = 0.5 }) }, -- polishC: the 60 u weathered crate at half size
   look = {
     crystals = { { -146, 150, 11, n = 4 }, { 146, 120, 10 }, { -100, -110, 9, n = 3 }, { 96, 100, 8 }, { -140, -60, 9 }, { 146, -20, 9, n = 3 }, { -120, -226, 10 }, { 140, -226, 9 } },
     rocks = { { -120, 176, 9, 16, snow = true }, { 124, 176, 8, 14, snow = true }, { -104, 100, 7, 12, snow = true }, { 104, -60, 7, 12, snow = true } },

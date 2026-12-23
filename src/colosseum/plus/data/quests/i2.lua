@@ -33,6 +33,22 @@ local function scene(p, flag, shots)
   return true
 end
 
+-- sewer1: the dry / refill scene on Phenac's south fountain (the water itself: plus/sewer/PhenacDry, which starts the
+-- change 0.5 s after the flag so the first shot is in place): the bowl close, closer, then the plaza from high with the
+-- line. Subject shots (plus/scene/SceneCam: guarded against the town's own triangles); without the scene tools: false.
+-- (the subjects stand in the open air over the bowl: the scene guard marches from the subject to the eye, and the bowl's
+-- own pedestal / jet would pull an eye set on its centre at the floor into the stone)
+local FOUNTAIN = { x = 0, y = 30, z = 196, id = "south_fountain" }
+local PLAZA = { x = 0, y = 30, z = 200, id = "south_plaza" }
+local function sewerScene(p, flag, line)
+  if not (p.scenePlay and p.lock) then return false end
+  return p.scenePlay(flag, {
+    { on = FOUNTAIN, from = 0, elev = 38, dist = 150, hold = 1.7 },
+    { on = FOUNTAIN, from = 38, elev = 32, dist = 110, secs = 1.8, hold = 0.9 },
+    { on = PLAZA, from = 0, elev = 52, dist = 300, secs = 1.8, hold = 0.5, say = line, who = "ilka" },
+  })
+end
+
 return {
   kind = "quest",
   id = "i2",
@@ -44,13 +60,15 @@ return {
   doneHint = "done_hint",
   where = { room = "M1_out", x = -28, z = 290, label = "i2.where" },
   giver = "ilka",
-  flags = { "scene_cistern", "asked", "pump1", "pump2", "pump3", "psyduck", "mark", "beat_sluice", "done", "seen_tunnels", "seen_cistern", "seen_oldpump", "seen_transfer" },
+  flags = { "scene_cistern", "scene_drain", "scene_refill", "restored", "asked", "pump1", "pump2", "pump3", "psyduck", "mark", "beat_sluice", "done", "seen_tunnels", "seen_cistern", "seen_oldpump", "seen_transfer" },
   speakers = {
     ilka = { name = "ilka_name", npc = "i2_ilka_town" },
     ilka_desk = { name = "ilka_name", npc = "i2_ilka_desk" },
     ilka_old = { name = "ilka_name", npc = "i2_ilka_old" },
     ilka_end = { name = "ilka_name", npc = "i2_ilka_end" },
     sluice = { name = "sluice_name", npc = "i2_sluice" },
+    dry_a = { name = "dry_a_name", npc = "i2_dry_carrier" }, -- sewer1
+    dry_b = { name = "dry_b_name", npc = "i2_dry_kid" }, -- sewer1
   },
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "M1_out", x = -28, z = 290 } },
@@ -79,6 +97,14 @@ return {
       p.speaker("ilka")
       if p.flag("done") then p.say("ilka_after"); return end
       if p.flag("beat_sluice") then
+        -- sewer1 SCENE (user 2026-12-22): the pressure comes back - the mains fill, the south fountain and the canals refill
+        -- before Wes's eyes (plus/sewer/PhenacDry animates the water on the `restored` flag; the camera holds on the fountain)
+        if not p.flag("restored") then
+          p.say("ilka_back")
+          p.setFlag("restored")
+          if not sewerScene(p, "scene_refill", "ilka_refilled") then p.say("ilka_refilled") end
+          p.speaker("ilka")
+        end
         p.say("ilka_thanks")
         p.giveItem(97, 1) -- WATER STONE (the disc's row)
         if p.flag("mark") then p.say("ilka_mark_after") end
@@ -87,7 +113,12 @@ return {
       end
       if not p.flag("asked") then
         p.say("ilka_ask")
+        -- sewer1 SCENE (user 2026-12-22: Phenac dry while the Waterworks are broken): the last pressure goes - the south
+        -- fountain's jet dies and the bowl and the canals drain on screen (plus/sewer/PhenacDry on `asked`)
+        p.say("ilka_drain_a")
         p.setFlag("asked"); p.setQuest("active")
+        if not sewerScene(p, "scene_drain", "ilka_drain_b") then p.say("ilka_drain_b") end
+        p.speaker("ilka")
         p.say("ilka_gatehouse")
         return
       end
@@ -107,6 +138,9 @@ return {
       if not p.flag("pump3") then p.say("ilka_firebox"); return end
       p.say("ilka_transfer")
     end,
+    -- sewer1: the locals at the dry south fountain
+    talk_dry_a = function(p) p.speaker("dry_a"); p.say(p.flag("pump2") and "dry_a_2" or "dry_a_1") end,
+    talk_dry_b = function(p) p.speaker("dry_b"); p.say(p.flag("pump1") and "dry_b_2" or "dry_b_1") end,
     talk_ilka_end = function(p)
       p.speaker("ilka_end")
       p.say("ilka_end")

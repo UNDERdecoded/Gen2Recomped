@@ -22,6 +22,12 @@ local function row(z, y)
 end
 row(60, 12); row(-10, 6)
 local props = {
+    { id = "pe2_d1_1", piece = "legends.relay_rack", x = -6, y = 0, z = -92, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "signage.wall_terminal", x = 8, y = 0, z = -92, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "interiors.locker", x = -20, y = 0, z = -92, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "legends.relay_rack", x = -66, y = 0, z = -94, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "signage.wall_terminal", x = -52, y = 0, z = -94, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "interiors.locker", x = -80, y = 0, z = -94, f = 0 }, -- polishE2: density (REF11 near / walk)
   -- the FLIGHT CONSOLE under the screen (its darkness is the film), ODA's desk (west), the crew's crates
   { id = "console_l", piece = "signage.wall_terminal", x = -36, y = 0, z = -184, f = 0 },
   { id = "console_r", piece = "signage.wall_terminal", x = 36, y = 0, z = -184, f = 0 },
@@ -31,12 +37,12 @@ local props = {
   { id = "booth_lamp", piece = "lights.wall_lamp_round", x = 98, y = 30, z = -150, f = 90, solid = false },
   { id = "records_1", piece = "interiors.locker", x = -104, y = 0, z = 150, f = 270 },
   { id = "records_2", piece = "interiors.locker", x = -104, y = 0, z = 176, f = 270 },
-  { id = "box", piece = "under.metal_box", x = 140, y = 0, z = 140, f = 0, scale = 0.8 },
+  { id = "box", piece = "under.metal_box", x = 140, y = 0, z = 132, f = 0, scale = 0.8 }, -- polishE3: moved off the new corner mass
   { id = "rail_t2w", piece = "cipher_lab.pipe_post_a", x = -30, y = 12, z = 96, f = 0 },
   { id = "rail_t2e", piece = "cipher_lab.pipe_post_a", x = 30, y = 12, z = 96, f = 0 },
 
-  { id = "planter_e", piece = "realgam.planter_box", x = 140, y = 0, z = 170, f = 0 },
-  { id = "tube_1", piece = "lights.tube_light", x = -120, y = 66, z = -198, f = 0, solid = false },
+  { id = "planter_e", piece = "realgam.planter_box", x = 102, y = 0, z = 170, f = 0 }, -- polishE3: moved off the new corner mass
+  { id = "tube_1", piece = "lights.tube_light", x = -112, y = 66, z = -198, f = 0, solid = false }, -- polishE3: moved off the new corner mass
   { id = "tube_2", piece = "lights.tube_light", x = 120, y = 66, z = -198, f = 0, solid = false },
   { id = "tube_w", piece = "lights.tube_light_b", x = -158, y = 56, z = 40, f = 90, solid = false },
   { id = "tube_e", piece = "lights.tube_light_b", x = 158, y = 56, z = 40, f = 270, solid = false },
@@ -57,10 +63,15 @@ return {
     exitMark = true,
     dress = { floor = FLOOR, wall = WALL, band = { room = "D1_labo_B1", mat = 17, px = { 768, 640, 256, 64 }, tile = 60, h = 6 }, trim = BAND, plate = PLATE },
     walls = {
+      { -160, -198, -120, -170, 70 }, -- polishE3: corner mass (NW; shape standard 23 - no square corners)
+      { 110, 140, 160, 196, 12 }, -- polishE3: corner mass (SE; shape standard 23 - no square corners)
       { -160, -230, 160, -198, 90 },
       -- deoxys1 (user 2026-12-18, "no square boxes"): the flight director's GLASS BOOTH fills the north-east corner (an L plan)
       -- and the records wall closes the south-west one
       { 100, -198, 160, -110, 40 }, { -160, 124, -110, 196, 12 },
+      -- polishwrap1 (POLISH E's leftover: the hall read as one rectangle from the default / zoomed camera): wall bays and
+      -- column pairs break the long side walls into steps and alcoves (shape standard 23); every prop / person / trigger kept clear
+      { 136, 104, 160, 124, 40, pw1 = true }, { -160, 70, -140, 100, 52, pw1 = true }, { 140, -60, 160, -24, 46, pw1 = true },
     },
     -- deoxys1: SPLIT LEVELS - the hall steps DOWN toward the screen: the back tier (12), the front tier (6), the pit (0);
     -- the centre aisle's ramps join them (as the disc's gyms' levels / ramps: a tier edge is a wall from below)
@@ -82,7 +93,7 @@ return {
         cornice = { h = 8, d = 5, s = "band" },
         skirting = { h = 6, d = 1.5, s = "plate" },
         floor = {
-          inlays = { { -22, -168, 22, 188, s = "plate", tint = { 160, 162, 178 }, frame = { w = 2.5, h = 0.8, s = "band" } } },
+          inlays = { { -22, -168, 22, 188, s = "plate", tint = { 160, 162, 178 } } --[[ polishwrap1: no raised band frame (it boxed the way in: the hall read as a rectangle from the default camera) ]] },
           ao = { w = 16, a = 0.5 },
         },
         rim = { w = 110, s = "band", face = "wall", tint = { 120, 118, 136 } },

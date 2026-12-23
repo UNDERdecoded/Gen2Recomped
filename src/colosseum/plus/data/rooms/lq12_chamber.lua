@@ -141,6 +141,12 @@ return {
     { id = "lq12_rig", x = 0, y = 16, z = -194, w = 44, d = 10, script = "lq12.rig" },
   },
   props = {
+    { id = "pD2_d1", piece = "under.crate_pair", x = 41, y = 0, z = 129, f = 75, scale = 0.91, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "cipher_lab.metal_crates", x = -41, y = 0, z = 129, f = 165, scale = 0.81, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "under.barrel", x = -87, y = 0, z = 148, f = 105, scale = 0.70, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "cipher_lab.duct_block", x = 87, y = 0, z = 148, f = 45, scale = 0.84, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "under.barrels_pair", x = 55, y = 0, z = 105, f = 105, scale = 0.85, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "under.crate_pair", x = -55, y = 0, z = 105, f = 60, scale = 0.76, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "r1d_1", piece = "cipher_lab.steel_cylinder", x = -201, y = 0, z = 199, f = 167, scale = 0.83, solid = false }, -- registeel1: dressing clusters at the walls (density, 22)
     { id = "r1d_2", piece = "cipher_lab.steel_cylinder", x = -194, y = 0, z = 196, f = 222, scale = 0.72, solid = false }, -- registeel1: dressing clusters at the walls (density, 22)
     { id = "r1d_3", piece = "cipher_lab.floor_clamp", x = 197, y = 0, z = 188, f = 250, scale = 0.66, solid = false }, -- registeel1: dressing clusters at the walls (density, 22)

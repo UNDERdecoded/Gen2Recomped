@@ -64,13 +64,13 @@ return {
     { id = "cave3_ruin", char = 49, x = -100, y = 0, z = 40, f = 90, trainer = "cinder_cave.maniac_vell", sight = 70, name = "cinder_cave.maniac_vell_name" },
   },
   props = {
-    { id = "cave3_box1", model = "t_box_00", x = -150, y = 0, z = -90, f = 10, solid = true },
+    { id = "cave3_box1", model = "t_box_00", x = -106, y = 0, z = -90, f = 10, solid = true }, -- polishC2: at the reshaped rock's foot (was -150: sealed in a pocket)
     { id = "cave3_basalt", piece = "original3.basalt_rock", x = 150, y = 0, z = 40, f = 200 },
     { id = "cave3_vent", piece = "original3.lava_vent", x = 40, y = 0, z = 30, f = 0 },
     { id = "cave3_ledge_rock", piece = "desert.rock_cluster", x = -140, y = 30, z = -230, f = 0 },
   },
   finds = {
-    { id = "cave3_f1", x = -150, z = -90, item = 24, n = 2 },                          -- REVIVE x2
+    { id = "cave3_f1", x = -106, z = -90, item = 24, n = 2 },                          -- REVIVE x2
     { id = "cave3_f2", x = 60, z = -220, item = 71, n = 1, hidden = true },            -- PP MAX (up on the shelf)
   },
 }

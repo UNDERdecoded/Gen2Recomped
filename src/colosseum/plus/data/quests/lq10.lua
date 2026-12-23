@@ -51,6 +51,9 @@ return {
   type = "main",
   chapter = "E7",
   legend = "LQ10",
+  -- kyogre14: the KEY (plus/legends/LegendKeys; COLOSSEUM_PLUS.md 8 keys): the SEAL KEYSTONE from lq10k turns the vault's stone
+  -- door (plus/spire/SpireLink's `lq10_vault_door` reads the same flags); a save already inside keeps access (migration)
+  legendKey = { item = "seal_keystone", row = 0x7E3A, quest = "lq10k", keep = { "lq10.hall_scene", "lq10.seal_open", "lq10.done" }, locks = {} },
   offer = { any = { { flag = "e7.asked" }, { flag = "desert.vault_found" } } },
   offerHint = "offer_hint",
   doneHint = "done_hint",

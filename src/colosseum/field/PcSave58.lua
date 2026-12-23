@@ -30,10 +30,15 @@
 -- No game data here.
 
 local M = { ENABLED = true }
-M.MSG = { ASK = 0x3C01, OVERWRITE = 0x1B60 }
+M.MSG = { ASK = 0x3C01, OVERWRITE = 0x1B60, SAVED = 15366 } -- uifx1: SAVED = common 15366 "Your progress has been saved!"
+M.DONE_MSG = true -- uifx1
 M.WIN = { SUMMARY = 0x28, YESNO = 0x11, PC_MAIN = 0x1D }
 M.AT = { 0x3C, 0x118 }             -- the YES / NO's spot (0x80038AE8 / 0x80038AEC)
 M.FIRST = { ask = 1, overwrite = 2 } -- 0x8001E074's 4th argument: 0 -> YES first, 1 -> NO first
+M.LABEL_COLOUR = { 248 / 255, 168 / 255, 0, 1 } -- uifx1
+M.SAVE_PAGE = true -- uifx1
+M.HIDE_PURIFIED7 = true -- uifx1 r7: the save summary's PURIFIED row hidden at 0 (as the CONTINUE summary)
+M.WES7 = true -- uifx1 r7: the save page's Wes model (UiFx1Msg.drawSaveWes)
 M.SAVE_ROW = 3                      -- the PC menu's SAVE row (FieldShop17 "Save")
 M.stats = { asked = 0, overwriteAsked = 0, saved = 0, declined = 0 }
 
@@ -149,12 +154,16 @@ function M.start(shop, u)
 end
 
 function M.key(shop, u, key)
+  if u.q58 == "done" then -- uifx1: the saved line waits for A / B, then the PC menu
+    if A[key] or B[key] then sound(shop, "decide"); u.stage, u.q58, u.note = "main", nil, nil end
+    return true
+  end
   if key == "up" or key == "w" or key == "down" or key == "s" then
     u.sel58 = u.sel58 == 1 and 2 or 1
     sound(shop, "move")
   elseif A[key] then
     sound(shop, u.sel58 == 1 and "decide" or "cancel")
-    M.answer(shop, u, u.sel58 == 1)
+    if M.answer(shop, u, u.sel58 == 1) == "saved" and M.DONE_MSG then u.stage, u.q58 = "save58", "done" end -- uifx1: Dolphin K08 - "Your progress has been saved!" in the framed message window over the save page
   elseif B[key] then
     sound(shop, "cancel")
     M.answer(shop, u, false)
@@ -179,17 +188,24 @@ function M.draw(shop, u)
     end
   end)
   local sm = u.sum58 or {}
+  if M.WES7 then pcall(require("src.colosseum.field.UiFx1Msg").drawSaveWes, shop.f, ui, u) end -- uifx1 r7: Dolphin m7sv - Wes left of the summary, under the YES / NO
   if W:window(M.WIN.SUMMARY) then
     W:drawWindow(ui, M.WIN.SUMMARY, { label = function(el)
       local m = el.e.m
-      if m == 6031 or m == 6032 or m == 6033 or m == 6034 then return (W:label(m, ui, 1) or ""):gsub("^8", ""), { 1, 1, 1, 1 }, 1, "left" end
+      if (m == 6034 or m == 6038) and M.HIDE_PURIFIED7 and (sm.purified or 0) == 0 then return "", { 1, 1, 1, 0 }, 1, "left" end -- uifx1 r7: Dolphin m7sv - no PURIFIED row while none is purified (FrontEnd.PURIFIED_ROW71's rule)
+      if m == 6031 or m == 6032 or m == 6033 or m == 6034 then return (W:label(m, ui, 1) or ""):gsub("^8", ""), M.LABEL_COLOUR or { 1, 1, 1, 1 }, 1, "left" end -- uifx1: orange (Dolphin; the label's colour code 0x38)
       if m == 6035 then return sm.name or "", { 1, 1, 1, 1 }, 1, "left" end
-      if m == 6036 then local s = math.floor(sm.seconds or 0); return ("%d:%02d"):format(math.floor(s / 3600), math.floor(s / 60) % 60), { 1, 1, 1, 1 }, 1, "left" end
+      if m == 6036 then local s = math.floor(sm.seconds or 0); return ("%02d:%02d"):format(math.floor(s / 3600), math.floor(s / 60) % 60), { 1, 1, 1, 1 }, 1, "left" end
       if m == 6037 then return tostring(sm.snagged or 0), { 1, 1, 1, 1 }, 1, "left" end
       if m == 6038 then return tostring(sm.purified or 0), { 1, 1, 1, 1 }, 1, "left" end
     end })
   end
+  if u.q58 == "done" then
+    local t = M.text(shop, M.MSG.SAVED)
+    pcall(FE.drawAsk, fe, { text = t ~= "" and t or "Your progress has been saved!", yesno = false }) -- uifx1: window 0x10 (framed)
+  else
   pcall(FE.drawAsk, fe, { text = nil, yesno = true, x = M.AT[1], y = M.AT[2], sel = u.sel58 or 1 })
+  end -- uifx1
 end
 
 function M.install(S)
@@ -219,7 +235,9 @@ function M.install(S)
       -- the question is the PC's help-line message (r13 - 0x63A0: 0x3C01 / 0x1B60, back to 0x1B5A after)
       local note = u.note
       u.stage, u.note = "main", M.text(self, u.q58 == "overwrite" and M.MSG.OVERWRITE or M.MSG.ASK)
+      u.save58draw = M.SAVE_PAGE -- uifx1: the save page (title "Save", no PC buttons / model)
       local ok, err = pcall(oDraw, self, L)
+      u.save58draw = nil
       u.stage, u.note = "save58", note
       local W, ui = windows(self)
       if W then

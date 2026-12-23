@@ -485,4 +485,5 @@ function Hub:writeStatus(final)
   Files.writeJson(self.cfg.dataDir .. "/status.json", s)
 end
 
+pcall(function() require("src.online.hub.DiscordHub").install(Hub) end) -- discord1: optional Discord service (config `discord`)
 return Hub

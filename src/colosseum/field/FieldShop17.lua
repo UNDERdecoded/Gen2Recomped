@@ -37,6 +37,10 @@ local GameWindows = require("src.colosseum.field.GameWindows")
 
 local M = {}
 M.DISABLE = false
+M.MSG_HELLO7, M.MSG_AGAIN7 = 15009, 15006 -- uifx1 r7: the clerk's lines beside the menu (pocket_menu text)
+M.MENU_FRAME7 = true
+M.PC_WHEEL7 = true -- uifx1 r7: the PC's main page shows the icon wheel (UiFx1Msg.drawPcWheel); false = the PC model
+M.PC_DIM7 = { 70 / 255, 143 / 255, 180 / 255, 1 } -- uifx1 r7: the PC main page's other rows (Dolphin m7pc, sampled) -- uifx1 r7: BUY / SELL / QUIT in the framed window (UiFx1Msg.drawMartMenu); false = the old box
 M.MART_MENU, M.MART_LIST, M.MART_QTY, M.BAG = 0x62, 0x60, 0x61, 0x59
 M.PC_FILL, M.PC_HELP, M.PC_TOP, M.PC_BOTTOM, M.PC_MAIN, M.PC_ITEMS, M.PC_BOX = 0x18, 0x19, 0x1A, 0x1B, 0x1D, 0x24, 0x25
 M.PC_DISCS = { 0x1E, 0x1F }
@@ -45,6 +49,7 @@ M.ROW_H, M.ROWS = 31, 9            -- 0x800166BC: the bar's y = 149 + 31 k (the 
 M.WHITE, M.GOLD, M.GREY = { 1, 1, 1, 1 }, { 1, 0.86, 0.35, 1 }, { 0.5, 0.5, 0.5, 1 }
 M.SHADOW = { 0, 0, 0, 0.6 }
 M.GRAD_TOP, M.GRAD_BOTTOM = { 0x00 / 255, 0x3B / 255, 0x6D / 255 }, { 0x48 / 255, 0x9C / 255, 0xEC / 255 }
+M.HELD_NAME = true -- uifx1
 M.TEXT = { BUY = 11068, SELL = 11069, QUIT = 11070, HELD = 11054, QUIT_SHOP = 11053, SELL_HOW = 11033,
   PC = 7001, PC_ASK = 7002, PC_MAIN = { 7003, 7004, 7005, 7006 }, PC_ITEMS = { 7010, 7011, 7012, 7006 },
   PC_WHAT = 7009, PC_CANCEL = 7015, PC_BACK = 7016, PC_HOW = 7018, PC_SAVE_ASK = 7007, STORE_HOW = 11048 }
@@ -78,6 +83,7 @@ function M.install(S)
     return "$" .. out:gsub("^,", "") -- '$' is the fonts' POKe-dollar glyph
   end
   M.money = money
+  M.PRICE_SIGN_DX = 69 -- uifx1 r7: the list's POKe-dollar sign 69 px left of the price's right edge (Dolphin c9: sign 529, digits end 598)
   -- the window's own sound set (FieldPartyActions.sound: the window row's byte 0 & 7)
   local function sound(self, what)
     local W = GameWindows.get(self.f)
@@ -336,7 +342,11 @@ function M.install(S)
       local r = rows[k]
       local y = y0 + (k - first) * M.ROW_H
       ui:text(1, r.name, panel.x + 12, y + (30 - th) / 2, { color = r.grey and M.GREY or M.WHITE })
-      if r.right then ui:text(1, r.right, panel.x, y + (30 - th) / 2, { color = M.WHITE, align = "right", w = panel.w - 16 }) end
+      if r.right and M.PRICE_SIGN_DX and r.right:sub(1, 1) == "$" then -- uifx1 r7: Dolphin c9 "P   300": the sign in a column, the number right-aligned
+        local rx, nw, sw = panel.x + panel.w - 16, ui:textWidth(1, r.right:sub(2)), ui:textWidth(1, "$")
+        ui:text(1, "$", math.min(rx - M.PRICE_SIGN_DX, rx - nw - sw - 4), y + (30 - th) / 2, { color = M.WHITE }) -- (a wide price pushes the sign left)
+        ui:text(1, r.right:sub(2), panel.x, y + (30 - th) / 2, { color = M.WHITE, align = "right", w = panel.w - 16 })
+      elseif r.right then ui:text(1, r.right, panel.x, y + (30 - th) / 2, { color = M.WHITE, align = "right", w = panel.w - 16 }) end
     end
   end
 
@@ -369,6 +379,17 @@ function M.install(S)
   local function drawMart(self, L, W, ui, u)
     local b = bag(self)
     if u.stage == "menu" then
+      local okU, U1 = pcall(require, "src.colosseum.field.UiFx1Msg") -- uifx1 r7: Dolphin c9's framed menu + ball cursor
+      if M.MENU_FRAME7 and okU and U1.drawMartMenu(self.f, W, ui, u.msel, { text(self, M.TEXT.BUY, "BUY"), text(self, M.TEXT.SELL, "SELL"), text(self, M.TEXT.QUIT, "QUIT") }) then
+        -- uifx1 r7: Dolphin c9 - the clerk's line stays in the framed message window under the menu: the welcome
+        -- (15009) first, "May I help you with anything else?" (15006) after a BUY / SELL
+        local b7 = bag(self)
+        local raw = b7 and b7:pocketText(u.left7 and M.MSG_AGAIN7 or M.MSG_HELLO7, nil)
+        if not u.coupon9 and type(raw) == "string" then -- the line breaks (code 0x00) kept, the other codes dropped
+          pcall(U1.drawMartMsg, self.f, W, ui, (raw:gsub("\1%z", "\n"):gsub("\1.", ""):gsub("[%z\2-\9\11-\31]", "")))
+        end
+        return
+      end
       -- 0x62: three text rows at 100,60 + 30k (no frame of its own: a dark box stands in)
       K.put(ui, "BOX", 78, 50, 150, 104, 14)
       local rows = W:choices(M.MART_MENU)
@@ -381,6 +402,7 @@ function M.install(S)
       return
     end
     if u.stage == "buy" or u.stage == "qty" then
+      u.left7 = true -- uifx1 r7
       local o = P.windowOpts(W, ui, M.MART_LIST, {})
       o.skip[1329] = true -- the full-screen element (a run-time fill: the field stays visible)
       for i = 681, 684 do o.skip[i] = true end -- the coupon ranks (the coupon exchange's)
@@ -392,13 +414,17 @@ function M.install(S)
       put(ui, el(W, 658), require("src.colosseum.front.Coupon9").count(self) or money(self.st.money), { align = "right" }) -- front r9: the coupons on a coupon mart (0x8002ACB8)
       local id = u.list[u.sel]
       put(ui, el(W, 680), text(self, M.TEXT.HELD, "Quantity held"))
-      if id then put(ui, el(W, 679), tostring(self.st.bag[id] or 0), { align = "right" }) end
+      if id then
+        if M.HELD_NAME then put(ui, el(W, 679), ("%s x %d"):format(self:itemName(id), self.st.bag[id] or 0)) -- uifx1: Dolphin "POTION x 8" (the name and the count, left)
+        else put(ui, el(W, 679), tostring(self.st.bag[id] or 0), { align = "right" }) end
+      end
       local it = id and b and b:item(id)
       descBox(self, ui, el(W, 668), u.note or (it and clean(b:pocketText(it.d, ""))) or text(self, M.TEXT.QUIT_SHOP, ""))
       if u.stage == "qty" then qtyWindow(self, W, ui, M.MART_QTY, u.qty, require("src.colosseum.front.Coupon9").unit(self, self:price(id) * u.qty) or money(self:price(id) * u.qty)) end -- front r9
       return
     end
     if u.stage == "sell" or u.stage == "sellqty" then
+      u.left7 = true -- uifx1 r7
       -- the bag's window in mode 3: its money box shows
       local list = b and b:tabItems(u.tab) or {}
       local o = P.windowOpts(W, ui, M.BAG, {})
@@ -492,26 +518,33 @@ function M.install(S)
     W:drawWindow(ui, id, o)
     local rows = W:choices(id)
     for k, c in ipairs(rows) do
-      put(ui, c.e, text(self, c.e.m, labels[k]), { color = k == sel and M.GOLD or M.WHITE })
+      if id == M.PC_MAIN and M.PC_DIM7 then put(ui, c.e, text(self, c.e.m, labels[k]), { color = k == sel and M.WHITE or M.PC_DIM7 }) else -- uifx1 r7: Dolphin m7pc - the chosen row white, the others dim blue
+      put(ui, c.e, text(self, c.e.m, labels[k]), { color = k == sel and M.GOLD or M.WHITE }) end
     end
   end
 
   local function drawPC(self, L, W, ui, u)
     gradient(L)
     for _, id in ipairs(M.PC_DISCS) do W:drawWindow(ui, id, P.windowOpts(W, ui, id, {})) end
-    pcModel(self, ui, u, 360, 96, 280, 330)
+    local wheel7 = M.PC_WHEEL7 and u.stage == "main" and not u.save58draw -- uifx1 r7: Dolphin m7pc - the four icons (0x20-0x23) on a wheel, not a PC model
+    if not u.save58draw and not wheel7 then pcModel(self, ui, u, 360, 96, 280, 330) end -- uifx1: Dolphin's save page shows no PC (its title is "Save")
     W:drawWindow(ui, M.PC_TOP, P.windowOpts(W, ui, M.PC_TOP, {}))
     W:drawWindow(ui, M.PC_BOTTOM, P.windowOpts(W, ui, M.PC_BOTTOM, {}))
+    if wheel7 then -- uifx1 r7: over the bars (Dolphin: the Exit icon covers the bottom bar)
+      local okW, r = pcall(require("src.colosseum.field.UiFx1Msg").drawPcWheel, self.f, W, ui, u)
+      if not (okW and r) then pcModel(self, ui, u, 360, 96, 280, 330) end
+    end
     -- the title (0x1A's text box) and the help line (0x19's); in the item box (0x25) the
     -- help line is closed (0x8003A520 closes 0x19 / 0x1B) and the box's own title takes the bar
     local inBox = u.stage == "box" or u.stage == "boxqty"
     if not inBox then
-      for _, x in ipairs(W:elements(M.PC_TOP)) do if x.e.s == 0 and x.e.w > 100 then put(ui, x.e, text(self, M.TEXT.PC, "PC")) end end
+      for _, x in ipairs(W:elements(M.PC_TOP)) do if x.e.s == 0 and x.e.w > 100 then put(ui, x.e, u.save58draw and text(self, M.TEXT.PC_MAIN[3], "Save") or text(self, M.TEXT.PC, "PC")) end end -- uifx1
       W:drawWindow(ui, M.PC_HELP, P.windowOpts(W, ui, M.PC_HELP, {}))
       local help = u.note or text(self, u.stage == "main" and M.TEXT.PC_ASK or M.TEXT.PC_WHAT, "")
       for _, x in ipairs(W:elements(M.PC_HELP)) do if x.e.s == 0 and x.e.w > 100 then put(ui, x.e, help) end end
     end
-    if u.stage == "main" then
+    if u.stage == "main" and u.save58draw then -- uifx1: the save page (Dolphin): no PC buttons under the summary
+    elseif u.stage == "main" then
       buttons(self, W, ui, M.PC_MAIN, { "POKeMON Storage", "Item Storage", "Save", "Exit" }, u.msel)
     elseif u.stage == "items" then
       buttons(self, W, ui, M.PC_ITEMS, { "Withdraw Items", "Deposit Items", "Toss Items", "Exit" }, u.msel)

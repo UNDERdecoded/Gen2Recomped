@@ -140,11 +140,13 @@ function M.expandOne(b, rec, out)
     local at = dr.at or 0
     local fx, fz = M.toWorld(b, at, d / 2 + 4)
     local door = { id = id .. "_door", x = r1(fx), y = y, z = r1(fz), r = dr.r or 7, to = copy(dr.to), when = copy(dr.when), _bld = b.id }
+    door.stepIn = dr.stepIn -- polishA: B's walk-in sequence (polish/DoorStepB) on a building door that asks for it
     local dl = st and st.style and st.style.door
     if dl and dr.look ~= false then
       local px, pz = M.toWorld(b, at, d / 2 + 0.9)
       door.look = { room = dl.room, set = dl.set, x = r1(px), y = y, z = r1(pz), f = ((b.f or 0) + (dl.f0 or 0)) % 360 }
     end
+    if type(dr.look) == "table" and dr.look.room and dr.look.set then local px, pz = M.toWorld(b, dr.look.x or at, dr.look.z or (d / 2 + 0.9)); door.look = { room = dr.look.room, set = dr.look.set, x = r1(px), y = y + (dr.look.y or 0), z = r1(pz), f = ((b.f or 0) + (dr.look.f0 or 0)) % 360 } end -- polishA: a door's own panel (a disc building by reference: its own door set, in the building's frame)
     out.doors[#out.doors + 1] = door
     do local ex, ez = M.toWorld(b, at, d / 2 + 18); M.exits[tostring(b.id)] = { r1(ex), r1(ez), (b.f or 0) % 360 } end
     -- where Wes comes out (facing away from the front)

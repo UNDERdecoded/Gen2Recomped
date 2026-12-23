@@ -31,7 +31,12 @@ return {
     exitMark = true,
     dress = { floor = FLOOR, wall = WALL, band = BAND, trim = TRIM, plate = PLATE },
     walls = {
-      { -130, 120, -100, 150, 26 }, { 100, 120, 130, 150, 26 }, -- the south corners
+      { -130, 120, -100, 150, 10 }, { 100, 120, 130, 150, 10 }, -- the south corners (sewer1: 26 -> 10, the audit's c SOUTH)
+      -- sewer1 (the build-right audit: the floor read as an empty plate - walk 0.92, nothing near the middle): two stone beds
+      { 30, 20, 70, 56, 8 },                                      -- the VALVE MANIFOLD's bed (east of the walk to the engine)
+      { -76, 0, -40, 36, 8 },                                     -- the SPARES bed (crates, drums) west of it
+      { 14, -16, 46, 18, 6 },                                     -- the CONDENSER's plinth beside the walk (the room's middle)
+      { -42, -16, -16, 12, 6 },                                   -- the OLD FEED PUMP's plinth across the walk from it
       { -130, -150, -90, -110, 40 },                              -- the coal bunker (north-west)
     },
     levels = { { -60, -112, 60, -40, 10 } },          -- the ENGINE PLINTH
@@ -42,6 +47,7 @@ return {
     polish = {
       faces = false,
       surfaces = { grime = GRIME, wet = FLOOR },
+      doorways = { { x = 90, z = -150, y = 0, f = 0, kind = "door", w = 15, h = 22, depth = 3, s = "trim", s2 = "band" } }, -- polishB: the transfer door's frame + recess (polish/DoorwayB)
       patches = {
         { x = -90, z = -100, r = 30, s = "grime", tint = { 70, 66, 62 } }, -- coal dust by the bunker
         { x = 70, z = 60, r = 22, s = "wet", tint = { 116, 126, 138 } }, { x = -60, z = 90, r = 18, s = "grime", tint = { 120, 110, 98 } },
@@ -132,6 +138,16 @@ return {
     { id = "l11_11", piece = "pyrite.barrel", x = 121, y = 0, z = -57, f = 51, scale = 1.02, solid = false }, -- l11gen
     { id = "l11_12", piece = "pyrite.barrel_group", x = -79, y = 0, z = -127, f = 151, scale = 0.76 }, -- l11gen
     { id = "l11_13", piece = "under.metal_box", x = 81, y = 0, z = 129, f = 188, scale = 0.85, solid = false }, -- l11gen
+    -- sewer1: on the two beds - the manifold (a valve, gauges, a pipe post) and the spares (crates, drums, a cable reel)
+    { id = "s1_manifold_valve", piece = "legends2.vent_valve", x = 44, y = 8, z = 36, f = 0, scale = 0.9 },
+    { id = "s1_manifold_gauges", piece = "crawler.gauge_panel", x = 60, y = 8, z = 30, f = 0 },
+    { id = "s1_manifold_pipe", piece = "cipher_lab.pipe_post_a", x = 34, y = 8, z = 50, f = 0, solid = false },
+    { id = "s1_condenser", piece = "pyrite.water_tank", x = 30, y = 6, z = 0, f = 90, scale = 0.24 },
+    { id = "s1_condenser_pipe", piece = "cipher_lab.pipe_post_b", x = 18, y = 6, z = -12, f = 0, solid = false },
+    { id = "s1_feed_pump", piece = "legends.first_pump", x = -29, y = 6, z = -2, f = 90, scale = 1.0 },
+    { id = "s1_spares_crates", piece = "pyrite.crate_stack_a", x = -64, y = 8, z = 12, f = 90, scale = 0.8 },
+    { id = "s1_spares_drums", piece = "pyrite.barrel_group", x = -50, y = 8, z = 26, f = 0, scale = 0.7, solid = false },
+    { id = "s1_spares_cable", piece = "crawler.cable", x = -56, y = 8, z = -10, f = 0, scale = 0.8 },
     -- THE ENGINE: boiler, cylinders, the walking beam's frame, pipework (the Cipher lab's and the Under's pieces)
     { id = "boiler", piece = "pyrite.water_tank", x = -40, y = 10, z = -88, f = 0, scale = 0.3 },
     { id = "engine", piece = "snagem.hideout_engine", x = 20, y = 10, z = -84, f = 0, scale = 0.17 },
@@ -145,13 +161,14 @@ return {
     { id = "crates", piece = "interiors.barrels_crate", x = 110, y = 0, z = 100, f = 0 },
     { id = "bench", piece = "original3.workbench", x = -100, y = 0, z = 60, f = 90 },
     -- the transfer room's door frame, lamps
-    { id = "door_ne", piece = "bk_under.door_frame", x = 90, y = 0, z = -148, f = 0, solid = false },
+    -- polishB: the transfer door is a framed doorway (ground.polish.doorways) with the game's own door panel (door `look`)
     { id = "lamp_s1", piece = "lights.wall_sconce", x = -60, y = 44, z = -148, f = 0, solid = false },
     { id = "lamp_s2", piece = "lights.wall_sconce", x = 40, y = 44, z = -148, f = 0, solid = false },
     { id = "lamp_e", piece = "lights.barrel_lantern", x = 116, y = 0, z = 40, f = 270, solid = false },
   },
   doors = {
     { id = "to_cistern", x = 0, y = 0, z = 172, r = 10, to = { room = "plus:i2_cistern", entry = 2 } },
-    { id = "to_transfer", x = 90, y = 0, z = -142, r = 10, to = { room = "plus:i2_transfer", entry = 1 }, when = PUMP3 },
+    { id = "to_transfer", x = 90, y = 0, z = -142, r = 10, to = { room = "plus:i2_transfer", entry = 1 }, when = PUMP3,
+      look = { room = "M1_out", set = 1, x = 90, y = 0, z = -148.8, f = 0 }, stepIn = true, _bld = "polishB" }, -- polishB: Phenac's door panel opens, Wes walks in (polish/DoorStepB); _bld = shut while locked (hm/HmDoor)
   },
 }

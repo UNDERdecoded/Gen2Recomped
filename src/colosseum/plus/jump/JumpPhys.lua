@@ -1,0 +1,292 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- COLOSSEUM+ JUMP round 1 (COLOSSEUM_PLUS.md 46): WES's JUMP - the PLAN (pure: no love.*).
+--
+-- A jump has a FIXED shape: take-off -> a ballistic arc (peak M.H above the take-off, M.D u of ground covered on the flat
+-- in M.T s) -> landing. The planner simulates it at 120 Hz on the room's own collision BEFORE Wes leaves the ground, so a
+-- jump that would end in a wall, in water, off the map or in a pit is never started (it becomes a HOP in place):
+--   * AREA mode (the take-off or the flat landing spot inside one of the room's JUMP AREAS - `room.jump.areas`): the body
+--     is tested at its real height - a raised surface (an HmGround level / ramp / lift, a road JUMP BLOCK) only stops the
+--     body when its top is above the feet, so Wes can jump UP a ledge (to M.MAX_UP) and ACROSS a gap; a wall box / circle,
+--     a dynamic collider (boulders, gates, cracks), a person, the room's bounds and deep water stop him at any height.
+--     Landing = the feet reach a walkable floor while falling; a landing more than M.MAX_DROP below the take-off (a pit,
+--     a chasm) or in water = no jump.
+--   * WALK mode (everywhere else): the jump follows the WALKING rules (walls at the floor's height, a floor within a step
+--     at every point) - a hop forward over ground Wes could walk; it can never cross a fence, a counter, a STRENGTH
+--     ledge, a ROCK CLIMB face or a puzzle's gap (nothing gated by another ability opens to the jump).
+-- The result is a list of samples { t, x, y, z } Wes follows (WesJump), the landing, and why.
+
+local M = {}
+
+M.H = 30          -- u: the arc's peak over the take-off (flat)
+M.D = 72          -- u: ground covered by a forward jump on the flat
+M.T = 0.66        -- s: time in the air on the flat
+M.VH = M.D / M.T                 -- u/s along the ground
+M.G = 8 * M.H / (M.T * M.T)      -- u/s2
+M.VY = 4 * M.H / M.T             -- u/s at take-off
+M.MAX_UP = 26     -- the highest ledge a jump lands on (design rule: <= the peak - 4)
+M.MAX_DROP = 36   -- the deepest drop a jump may land at (a chasm is deeper: no jump into it)
+M.STEP = 5        -- the field's step (FieldCollision.STEP)
+M.DT = 1 / 120
+M.MAX_TIME = 1.8
+
+local sqrt, abs, max, min, floor = math.sqrt, math.abs, math.max, math.min, math.floor
+
+-- ---- collision kinds ------------------------------------------------------------------------------------------------
+local function hmg() local ok, G = pcall(require, "src.colosseum.plus.hm.HmGround"); return ok and G or nil end
+local function tcClass() local ok, T = pcall(require, "src.colosseum.plus.road.TerrainCollision"); return ok and T or nil end
+
+-- "hmg" (an HmGround room), "road" (the open terrain), "disc" (a disc room / a proxy over one)
+function M.kind(c)
+  if type(c) ~= "table" then return "none" end
+  local hb = rawget(c, "hmBase") -- jump2: a road's terrain behind HmGround's proxy (PiecesField wraps it when a piece has a box)
+  if hb and M.kind(hb) == "road" then return "road" end
+  local G = hmg()
+  if G and G.Coll and getmetatable(c) == G.Coll then return "hmg" end
+  local T = tcClass()
+  if T and getmetatable(c) == T then return "road" end
+  if c.circles and c.sample and c.chunkAt then return "road" end
+  return "disc"
+end
+
+local function inBox(b, x, z, r)
+  return x + r > b[1] and x - r < b[3] and z + r > b[2] and z - r < b[4]
+end
+-- does a circle (x, z, r) overlap box b { x0, z0, x1, z1 }?
+local function circleBox(b, x, z, r)
+  local cx = max(b[1], min(b[3], x))
+  local cz = max(b[2], min(b[4], z))
+  return (x - cx) ^ 2 + (z - cz) ^ 2 < r * r - 1e-6
+end
+M.circleBox = circleBox
+
+-- JUMP BLOCKS (roads: plus/jump/JumpBlocks; world shapes { x, z, r, top } or { box = {x0,z0,x1,z1}, top, frame? })
+local function blockHit(b, x, z, r)
+  if b.r then return (x - b.x) ^ 2 + (z - b.z) ^ 2 < (b.r + r) ^ 2 end
+  if b.frame then x, z = b.frame:toLocal(x, z) end
+  return circleBox(b.box, x, z, r)
+end
+local function blockInside(b, x, z)
+  if b.r then return (x - b.x) ^ 2 + (z - b.z) ^ 2 <= b.r * b.r end
+  if b.frame then x, z = b.frame:toLocal(x, z) end
+  local q = b.box
+  return x >= q[1] and x <= q[3] and z >= q[2] and z <= q[4]
+end
+M.blockHit, M.blockInside = blockHit, blockInside
+
+-- the body (feet at y, radius r, height h) at (x, z) in the AIR: true = blocked
+function M.wall3D(c, x, y, z, r, h, env)
+  local kind = M.kind(c)
+  if kind == "hmg" then
+    local b = c.bounds
+    if b and (x - r < b[1] or x + r > b[3] or z - r < b[2] or z + r > b[4]) then return true, "bounds" end
+    for _, w in ipairs(c.boxes or {}) do if circleBox(w, x, z, r) then return true, "wall" end end
+    local G = hmg()
+    for _, s in pairs(c.dyn or {}) do
+      if s.r then if (x - s.x) ^ 2 + (z - s.z) ^ 2 < (s.r + r) ^ 2 then return true, "dyn" end
+      elseif circleBox(s, x, z, r) then return true, "dyn" end
+    end
+    local hit
+    local function surf(s, kind2)
+      if hit then return end
+      if circleBox(s, x, z, r) then
+        local cx, cz = max(s[1], min(s[3], x)), max(s[2], min(s[4], z))
+        local top = (kind2 == "level") and s[5] or G.heightOf(s, kind2, cx, cz)
+        if top > y + 0.5 then hit = "ledge" end
+      end
+    end
+    for _, l in ipairs(c.levels or {}) do surf(l, "level") end
+    for _, l in pairs(c.lifts or {}) do surf(l, "level") end
+    for _, l in ipairs(c.ramps or {}) do surf(l, "ramp") end
+    if hit then return true, hit end
+  elseif kind == "road" then
+    local proxy = c
+    c = rawget(c, "hmBase") or c
+    for id, s in pairs(rawget(proxy, "dyn") or {}) do -- (the proxy's dynamic colliders: walls at any height; SURF's water blocks are water, not walls, in the air)
+      if proxy ~= c and not tostring(id):match("^surf_") then
+        if s.r then if (x - s.x) ^ 2 + (z - s.z) ^ 2 < (s.r + r) ^ 2 then return true, "dyn" end
+        elseif circleBox(s, x, z, r) then return true, "dyn" end
+      end
+    end
+    local T = tcClass()
+    local push = (T and T.pushWalls) or c.pushWalls
+    -- jump2: in the AIR the road's water / lava push-outs do not hold the body (a jump crosses a river, a lagoon's gaps);
+    -- a LANDING in water is still refused (walkableT: the water / shallow kinds)
+    local stream = rawget(c, "stream")
+    if stream then c.stream = nil end
+    local okP, px, pz = pcall(push, c, x, y, z, r, h)
+    if stream then c.stream = stream end
+    if not okP then return true, "wall" end
+    if abs(px - x) > 0.05 or abs(pz - z) > 0.05 then return true, "wall" end
+    for _, b in ipairs((c._jump1 and c._jump1.blocks) or {}) do
+      if b.top > y + 0.5 and blockHit(b, x, z, r) then return true, "block" end
+    end
+  else
+    local px, pz = c:pushWalls(x, y, z, r, h)
+    if abs(px - x) > 0.05 or abs(pz - z) > 0.05 then return true, "wall" end
+  end
+  -- people / extra blockers (env.cyls = { { x, z, r, y, h } })
+  for _, n in ipairs(env and env.cyls or {}) do
+    if (x - n[1]) ^ 2 + (z - n[2]) ^ 2 < (n[3] + r) ^ 2 and y < (n[4] or -1e9) + (n[5] or 1e9) and y + h > (n[4] or -1e9) then return true, "person" end
+  end
+  return false
+end
+
+-- a floor triangle record walkable? (FieldCollision's rule; the road's water / shallow kinds are not ground)
+function M.walkableT(t, kind)
+  if not t then return true end
+  if t.ny and t.ny < 0.5 then return false end
+  if kind == "road" and (t.kind == 5 or t.kind == 6) then return false end
+  return true
+end
+
+-- ---- the plan --------------------------------------------------------------------------------------------------------
+-- env = { coll, x, y, z, facing (deg), r, h, move (true = forward), inArea(x, z) -> bool, cyls }
+-- -> plan { mode = "area" | "walk" | "hop", pts = { { t, x, y, z }, ... }, T, land = { x, y, z }, up, drop, why }
+local function hopPlan(env, why)
+  local pts = {}
+  local T = 2 * M.VY / M.G
+  local n = max(2, floor(T / M.DT + 0.5))
+  for i = 0, n do
+    local t = T * i / n
+    pts[#pts + 1] = { t, env.x, env.y + max(0, M.VY * t - 0.5 * M.G * t * t), env.z }
+  end
+  return { mode = "hop", pts = pts, T = T, land = { env.x, env.y, env.z }, up = 0, drop = 0, why = why, dist = 0 }
+end
+M.hopPlan = hopPlan
+
+local function arcY(t) return M.VY * t - 0.5 * M.G * t * t end
+
+function M.plan(env)
+  local c = env.coll
+  if not (c and c.floorAt) then return hopPlan(env, "no collision") end
+  if not env.move then return hopPlan(env, "standing") end
+  local kind = M.kind(c)
+  local r, h = env.r or 4, env.h or 17
+  local fr = math.rad(env.facing or 0)
+  local hx, hz = math.sin(fr), math.cos(fr)
+  local x0, y0, z0 = env.x, env.y, env.z
+  local inArea = env.inArea or function() return false end
+  local area = (kind ~= "disc") and (inArea(x0, z0) or inArea(x0 + hx * M.D, z0 + hz * M.D) or inArea(x0 + hx * M.D * 0.5, z0 + hz * M.D * 0.5))
+  local pts = { { 0, x0, y0, z0 } }
+  local x, z, y = x0, z0, y0
+  local t = 0
+  local moving = true
+  local dt = M.DT
+  if area then
+    local vy = M.VY
+    while t < M.MAX_TIME do
+      t = t + dt
+      local yPrev = y
+      vy = vy - M.G * dt
+      y = y + vy * dt
+      if moving then
+        local nx, nz = x + hx * M.VH * dt, z + hz * M.VH * dt
+        if M.wall3D(c, nx, y, nz, r, h, env) then moving = false else x, z = nx, nz end
+      end
+      if vy < 0 then
+        local okF, fy, ft = pcall(c.floorAt, c, x, z, yPrev + 0.01, 0)
+        if okF and fy and fy >= y then
+          -- touched down
+          if not M.walkableT(ft, kind) then return hopPlan(env, "lands on a slope / water") end
+          if fy < y0 - M.MAX_DROP then return hopPlan(env, "too deep") end
+          if fy > y0 + M.MAX_UP + 0.5 then return hopPlan(env, "too high") end
+          -- the landing spot must be clear for a standing body (walls at the floor, people)
+          if M.wall3D(c, x, fy + 0.6, z, r * 0.9, h, env) then return hopPlan(env, "no room to land") end
+          pts[#pts + 1] = { t, x, fy, z }
+          return { mode = "area", pts = pts, T = t, land = { x, fy, z }, up = fy - y0, drop = y0 - fy, dist = sqrt((x - x0) ^ 2 + (z - z0) ^ 2), why = "landed" }
+        end
+      end
+      if y < y0 - M.MAX_DROP - 2 then return hopPlan(env, "falls too far") end
+      pts[#pts + 1] = { t, x, y, z }
+    end
+    return hopPlan(env, "never lands")
+  end
+  -- WALK mode: the ground Wes could walk, the arc drawn over it
+  local T = 2 * M.VY / M.G
+  local gy = y0
+  local STEP = M.STEP
+  while t < T - 1e-9 do
+    t = min(T, t + dt)
+    if moving then
+      local nx, nz = x + hx * M.VH * dt, z + hz * M.VH * dt
+      local okP, px, pz = pcall(c.pushWalls, c, nx, gy, nz, r, h)
+      local blocked = not okP or abs(px - nx) > 0.3 or abs(pz - nz) > 0.3
+      local fy, ft
+      if not blocked then
+        local okF
+        okF, fy, ft = pcall(c.floorAt, c, nx, nz, gy, STEP)
+        if not okF or not fy or not M.walkableT(ft, kind) or fy < gy - 40 then blocked = true end
+      end
+      if not blocked then
+        for _, n in ipairs(env.cyls or {}) do
+          if (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then blocked = true; break end
+        end
+      end
+      if blocked then moving = false else x, z, gy = nx, nz, fy end
+    end
+    pts[#pts + 1] = { t, x, gy + max(0, arcY(t)), z }
+  end
+  pts[#pts][3] = gy
+  return { mode = "walk", pts = pts, T = T, land = { x, gy, z }, up = gy - y0, drop = y0 - gy, dist = sqrt((x - x0) ^ 2 + (z - z0) ^ 2), why = moving and "walked" or "stopped" }
+end
+
+-- the plan's point at time t -> x, y, z, u (0..1 of the flight)
+function M.at(plan, t)
+  local pts = plan.pts
+  if t <= 0 then local p = pts[1]; return p[2], p[3], p[4], 0 end
+  if t >= plan.T then local p = pts[#pts]; return p[2], p[3], p[4], 1 end
+  -- samples are (nearly) evenly spaced: a guess, then a walk
+  local n = #pts
+  local i = max(1, min(n - 1, floor(t / plan.T * (n - 1)) + 1))
+  while i > 1 and pts[i][1] > t do i = i - 1 end
+  while i < n - 1 and pts[i + 1][1] < t do i = i + 1 end
+  local a, b = pts[i], pts[i + 1]
+  local k = (b[1] > a[1]) and (t - a[1]) / (b[1] - a[1]) or 1
+  return a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, t / plan.T
+end
+
+-- the plan's apex height above its start (for the camera / tests)
+function M.apex(plan)
+  local y0, top = plan.pts[1][3], -1e9
+  for _, p in ipairs(plan.pts) do if p[3] > top then top = p[3] end end
+  return top - y0
+end
+
+-- is the straight ground between two points walkable (the companions just walk then)? coll, a {x,y,z}, b {x,y,z}
+function M.walkable(c, a, b, r)
+  if not (c and c.floorAt and c.pushWalls) then return false end
+  local d = sqrt((b[1] - a[1]) ^ 2 + (b[3] - a[3]) ^ 2)
+  local n = max(1, math.ceil(d / 4))
+  local gy = a[2]
+  for i = 1, n do
+    local k = i / n
+    local x, z = a[1] + (b[1] - a[1]) * k, a[3] + (b[3] - a[3]) * k
+    local okP, px, pz = pcall(c.pushWalls, c, x, gy, z, r or 4, 17)
+    if not okP or abs(px - x) > 0.5 or abs(pz - z) > 0.5 then return false end
+    local okF, fy = pcall(c.floorAt, c, x, z, gy, M.STEP)
+    if not okF or not fy or abs(fy - gy) > M.STEP then return false end
+    gy = fy
+  end
+  return abs(gy - b[2]) <= M.STEP
+end
+
+-- a companion's hop: an arc from a to b (peak over the higher end) -> fn(u) -> x, y, z
+function M.arc(a, b, lift)
+  local top = max(a[2], b[2]) + (lift or 12)
+  return function(u)
+    u = max(0, min(1, u))
+    local x = a[1] + (b[1] - a[1]) * u
+    local z = a[3] + (b[3] - a[3]) * u
+    -- a parabola through a (u 0), the top near the middle and b (u 1)
+    local base = a[2] + (b[2] - a[2]) * u
+    local mid = top - (a[2] + b[2]) / 2
+    return x, base + 4 * mid * u * (1 - u), z
+  end
+end
+
+return M

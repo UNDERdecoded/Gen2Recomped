@@ -96,7 +96,7 @@ local R2 = {
       y = -5,
       z = 5330,
       f = 1,
-      door = { at = 0, to = { room = "plus:research_rest", entry = 1 }, back = 5, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:research_rest", entry = 1 }, back = 5, r = 22 },
       interior = {
         room = "plus:research_rest",
         title = "FIELD STATION",
@@ -118,7 +118,7 @@ local R2 = {
       y = -5,
       z = 5330,
       f = 1,
-      door = { at = 0, to = { room = "plus:research_mart", entry = 1 }, back = 6, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:research_mart", entry = 1 }, back = 6, r = 22 },
       interior = {
         room = "plus:research_mart",
         title = "STATION SUPPLY",
@@ -141,7 +141,7 @@ local R2 = {
       y = -5,
       z = 5330,
       f = 1,
-      door = { at = 0, to = { room = "plus:research_house", entry = 1 }, back = 7, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:research_house", entry = 1 }, back = 7, r = 22 },
       interior = {
         room = "plus:research_house",
         title = "RESEARCHER'S QUARTERS",

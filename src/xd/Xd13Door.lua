@@ -29,6 +29,7 @@
 --     table's temporary area, field/DoorArea15) - a door is shut again on the way back.
 -- RECONSTRUCTED: XD's own door task (0x80121ED8) is not read past the table; the open sound
 -- is not played (XD's sound effects are not ported).
+-- xd19: the open sound plays now (Xd19Audio wraps M.begin: the door row's +0x07 kind -> 0x80121ED8's id).
 
 local M = { ON = true }
 M.WALK_MAX = 0.8

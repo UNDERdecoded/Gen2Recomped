@@ -107,7 +107,7 @@ return {
   buildings = {
     -- the Day-Care house: at the top of the path, its door facing the camera (Della inside)
     { id = "daycare_house", style = "agate", kit = "shell_house2", x = 0, z = -156, f = 0, w = 76, d = 44,
-      door = { at = 0, to = { room = "plus:agate_daycare_house", entry = 1 }, back = 2 },
+      door = { stepIn = true, at = 0, to = { room = "plus:agate_daycare_house", entry = 1 }, back = 2 },
       parts = {
         { piece = "mt_battle.fern_cluster_a", x = 44, z = 18 }, -- polish1 (the leaning stump)
         { piece = "original2.mailbox_post", x = -20, z = 30 },
@@ -120,7 +120,7 @@ return {
         } } },
     -- the herb keeper's cottage (west), enterable
     { id = "herb_cottage", style = "agate", kit = "shell_house", x = -112, z = -128, f = 14, -- polish4: turned +14 deg (door still toward the camera)
-      door = { at = 0, to = { room = "plus:agate_daycare_cottage", entry = 1 }, back = 3 },
+      door = { stepIn = true, at = 0, to = { room = "plus:agate_daycare_cottage", entry = 1 }, back = 3 },
       parts = { { piece = "agate.root_knot", x = -34, z = 6, f = 0, scale = 0.6 } },
       interior = { room = "plus:agate_daycare_cottage", title = "HERB KEEPER'S COTTAGE", w = 96, d = 68, dress = "home_wood",
         npcs = { { id = "herb_keeper", char = 13, x = 0, y = 0, z = -20, f = 0, talk = "daycare.talk_herb", name = "daycare.herb_name" } } } },

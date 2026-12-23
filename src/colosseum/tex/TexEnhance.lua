@@ -1681,6 +1681,7 @@ function TE.optionRows(rows, O)
       return oAct(self, r)
     end
   end
+  pcall(function() require("src.colosseum.tex.TexWhole1").optionRows(rows, O) end) -- texwhole1: ENHANCE WHOLE GAME (the screen over the game)
 end
 
 function TE.rowValue(r)

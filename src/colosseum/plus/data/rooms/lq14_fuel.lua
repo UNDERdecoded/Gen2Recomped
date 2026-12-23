@@ -27,7 +27,7 @@ return {
   title = "PROPELLANT HALL",
   -- 1 = in from the lobby (south); 2 = back from mission control (the north door)
   entries = { { 0, 0, 176, 180 }, { 0, 0, -214, 0 } },
-  ground = {
+  ground = { portalsE = { { x = 0, z = -260, w = 18, h = 25, face = 0, kind = "steel", depth = 12 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "hall", camCut = { h = 12 }, -- deoxys1: the POLISH audit's c SOUTH rows - walls south of a walk drawn as low shelves (collision unchanged)
     x0 = -170, z0 = -260, x1 = 170, z1 = 206,
     wallH = 110,
@@ -35,10 +35,14 @@ return {
     exitMark = true,
     dress = { floor = FLOOR, wall = WALL, band = { room = "D1_labo_B1", mat = 17, px = { 768, 640, 256, 64 }, tile = 60, h = 6 }, trim = BAND, plate = PLATE },
     walls = {
+      { -170, -230, -130, -200, 64 }, -- polishE3: corner mass (NW; shape standard 23 - no square corners)
       { -170, -260, -32, -230, 64 }, { 32, -260, 170, -230, 64 },
       -- the catwalk's rail (low) with the way through in the middle
       { -170, 96, -40, 102, 10 }, { 40, 96, 140, 102, 10 },
       { 120, 20, 170, 96, 14 }, -- deoxys1: the pump bay's skid (south-east; low: the audit)
+      -- polishwrap1 (POLISH E's leftover: the hall read as one rectangle from the default / zoomed camera): wall bays and
+      -- column pairs break the long side walls into steps and alcoves (shape standard 23); every prop / person / trigger kept clear
+      { -170, 150, -146, 180, 50, pw1 = true }, { 146, 150, 170, 176, 50, pw1 = true }, { 148, -130, 170, -96, 50, pw1 = true }, { -66, -36, -42, -12, 70, pw1 = true }, { 42, -36, 66, -12, 70, pw1 = true },
     },
     -- deoxys1 (no square boxes): the TANK DECK (west, 18 u up) with its stair, the pump bay's block (south-east)
     levels = { { -170, -190, -100, 66, 18 } },
@@ -58,7 +62,7 @@ return {
         cornice = { h = 8, d = 5, s = "band" },
         skirting = { h = 6, d = 1.5, s = "plate" },
         floor = {
-          inlays = { { -160, 106, 160, 158, s = "plate", tint = { 150, 150, 166 }, frame = { w = 2.5, h = 0.8, s = "band" } } },
+          inlays = { { -160, 106, 160, 158, s = "plate", tint = { 150, 150, 166 } } --[[ polishwrap1: no raised band frame (it boxed the way in: the hall read as a rectangle from the default camera) ]] },
           grates = { { -14, -226, 14, 96, s = "band", tint = { 120, 118, 134 } }, { 60, -210, 168, -100, s = "band", tint = { 96, 90, 110 } } },
           ao = { w = 16, a = 0.55 },
         },
@@ -124,6 +128,12 @@ return {
     { id = "lq14_interlock", x = 0, y = 0, z = -222, w = 40, d = 10, script = "lq14k.interlock", when = { flag = "lq14k.fed", is = false } },
   },
   props = {
+    { id = "pe2_d1_1", piece = "cipher_lab.steel_cylinders", x = -6, y = 0, z = 8, f = 0, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "cipher_lab.pipe_post_b", x = 10, y = 0, z = 8, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "under.barrels_pair", x = -22, y = 0, z = 14, f = 20, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "cipher_lab.steel_cylinders", x = 54, y = 0, z = 14, f = 0, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "cipher_lab.pipe_post_b", x = 70, y = 0, z = 14, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "under.barrels_pair", x = 38, y = 0, z = 20, f = 20, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
     -- the range's PROPELLANT TANKS along the west wall (the disc's steel cylinders), the pump machine, the generator
     { id = "cyl_1", piece = "cipher_lab.steel_cylinders", x = -114, y = 18, z = 0, f = 90 },
     { id = "deck_post1", piece = "cipher_lab.pipe_post_a", x = -102, y = 18, z = -180, f = 0 },
@@ -155,6 +165,6 @@ return {
   },
   doors = {
     { id = "to_lobby", x = 0, y = 0, z = 224, r = 10, to = { room = "plus:lq14_lobby", entry = 2 } },
-    { id = "to_control", x = 0, y = 0, z = -248, r = 10, to = { room = "plus:lq14_control", entry = 1 }, when = { flag = "lq14k.fed" } },
+    { id = "to_control", x = 0, y = 0, z = -248, r = 10, stepIn = true, _bld = "polishE", look = { room = "M4_out", set = 2, x = 0, y = 0, z = -250, f = 0 }, to = { room = "plus:lq14_control", entry = 1 }, when = { flag = "lq14k.fed" } }, -- polishE: the game's door panel (hm/HmDoor; shut while locked) - Wes stops, it opens, he walks in (polish/DoorStepB)
   },
 }

@@ -1,0 +1,268 @@
+-- Copyright (c) 2026 Cedric. All rights reserved.
+-- Source-available under the Gen2Recomped License (see LICENSE.md): you may
+-- read, build and privately modify this file; you may not redistribute it or
+-- use it commercially. Disc-derived data is excluded and is not the
+-- copyright holder's to license.
+
+-- ORRE OUTPOSTS round 2 (BUILD r2, COLOSSEUM_PLUS.md 43.15): THROW-TO-HARVEST (user 2026-12-22: "Have left bumper or right
+-- mouse button throw a pokemon out and if it's type matches and gets thrown near an object it can harvest have it do that").
+--
+-- BINDINGS (checked first): in the + field the RIGHT MOUSE button did nothing (the mouse reaches the field only as touch id
+-- "mouse" = the left button: the left half a stick, the right half the camera) and pad LB only acts with the dev bar open
+-- (room skip). So: RIGHT MOUSE CLICK / pad LB / the touch THROW button = THROW (again while it is out = RECALL); the
+-- mouse wheel... stays the camera zoom; CHOOSE: keyboard G / pad: the OUTPOST menu's BAG row "POKeMON TO THROW" (L3 stays free for JUMP's jump) / tap the POKeMON chip cycles the party
+-- member to throw (default: the lead); its name rides on the HUD chip.
+-- THE THROW: Wes's procedural throw (outpost/OutpostRig, every look), a ball (red over white, original billboard art) on a
+-- short arc 80 u along his facing with a landing ring, the open burst (a white flash) and the disc's release jingle by
+-- reference; the POKeMON appears there (follow/Follow's builder, its own disc model).
+-- THE WORK: if a live node within 70 u of the landing takes help from its TYPE (OutpostData.NODES[kind].help.types - the
+-- same table the base workers and the gathering helpers use), it walks there and works it on the SHARED harvest path
+-- (Outpost.gather -> OutpostState.hit with { thrown }): one hit every THROWN_RATE s (2.2 s: about a stone tool's pace,
+-- slower than any tool tier, + its type's +1), a hop and its attack clip's beat each hit, the node shrinking as with tools,
+-- the yield popup. It stops when the node is spent, when RECALLED, or when Wes is 320 u away; then it runs back and returns
+-- in a flash. No match: "<NAME> can't work this." - it plays by the landing spot a moment and comes back. Never a battle,
+-- never on a door / person / HM site (they are not nodes), roads only (the outpost field).
+
+local D = require("src.colosseum.plus.outpost.OutpostData")
+
+local M = {}
+M.out = nil       -- { member, phase, t, x, y, z, ..., fo, node }
+M.pick = 1        -- the party index to throw
+M.stats = { throws = 0, works = 0, hits = 0, refusals = 0, recalls = 0, mouse = 0, pad = 0, touch = 0 }
+M.RANGE = 80
+M.NEAR = 70
+M.FAR = 320
+M.SPEED = 55
+local floor, max, min, abs, sqrt, sin, cos, rad, deg, atan2 = math.floor, math.max, math.min, math.abs, math.sqrt, math.sin, math.cos, math.rad, math.deg, math.atan2
+
+local function OP() return require("src.colosseum.plus.outpost.Outpost") end
+local function Rig() return require("src.colosseum.plus.outpost.OutpostRig") end
+local function sound(f, id) pcall(function() require("src.colosseum.ColosseumAudio").play(id, f and f.cache) end) end
+local function party(f) local shop = f.scripts and f.scripts.shop; return shop and shop.st and shop.st.party or {} end
+
+function M.member(f)
+  local p = party(f)
+  local n = #p
+  if n == 0 then return nil end
+  for k = 0, n - 1 do
+    local i = (M.pick - 1 + k) % n + 1
+    local m = p[i]
+    if m and not m.egg and (m.hp or 1) > 0 then M.pick = i; return m end
+  end
+  return nil
+end
+
+function M.cycle(f)
+  local p = party(f)
+  if #p == 0 then return end
+  M.pick = M.pick % #p + 1
+  M.member(f)
+  sound(f, 0x44)
+end
+
+-- does a member's type work node kind? (the shared help table)
+function M.works(f, member, kind)
+  local def = D.NODES[kind]
+  if not (def and def.help and member) then return false end
+  if def.mines and def.mines > 1 then return false end -- (veins need a tool)
+  local TP = require("src.colosseum.plus.puzzle.TypePuzzle")
+  local W = require("src.colosseum.plus.outpost.OutpostWork")
+  local types = TP.speciesTypes(f, member.species)
+  for _, t in ipairs(def.help.types or {}) do
+    if types and (types[1] == W.TYPE_ID[t] or types[2] == W.TYPE_ID[t]) then return true end
+  end
+  return false
+end
+
+-- build3 (CAMP r2's request): THROW TARGETS - other modules register fn(f, o, what, x, z) -> taken: what = "can" (o nil:
+-- would a throw landing at road-world x, z be yours? - lets the throw run on roads without an outpost field), or at the
+-- landing (o = the throw: o.member, o.tx / ty / tz) "land" -> true takes it: the POKeMON then stands and hops for
+-- o.targetSecs (default 2.5 s) and returns; the module runs its own scene.
+M.TARGETS = M.TARGETS or {}
+function M.landing(f)
+  local p = f.player
+  local r = rad(p.facing or 0)
+  return p.x + sin(r) * M.RANGE, p.z + cos(r) * M.RANGE
+end
+function M.targetsCan(f)
+  local x, z = M.landing(f)
+  for _, fn in ipairs(M.TARGETS) do local ok, yes = pcall(fn, f, nil, "can", x, z); if ok and yes then return true end end
+  return false
+end
+-- THROW (or RECALL when one is out) -> true when taken
+function M.request(f, why)
+  local st = OP().st or (OP().road(f) and (M.out or M.targetsCan(f)) and OP().road(f)) -- build3: + any road where a throw target says yes
+  if not (st and st.mode ~= "ride") then return false end
+  if M.out then
+    if M.out.phase ~= "return" and M.out.phase ~= "fly" then M.out.phase = "return"; M.stats.recalls = M.stats.recalls + 1; sound(f, 0x44) end
+    return true
+  end
+  local mem = M.member(f)
+  if not mem then return false end
+  local p = f.player
+  local r = rad(p.facing or 0)
+  local tx, tz = p.x + sin(r) * M.RANGE, p.z + cos(r) * M.RANGE
+  local ty = (f.coll and f.coll.sample and f.coll:sample(tx, tz)) or p.y
+  M.out = { member = mem, phase = "wind", t = 0, sx = p.x, sy = p.y + 14, sz = p.z, tx = tx, ty = ty, tz = tz, why = why }
+  M.stats.throws = M.stats.throws + 1
+  M.stats[why] = (M.stats[why] or 0) + 1
+  return true
+end
+
+local function nodeNear(x, z, r)
+  local best, bd
+  for _, n in ipairs(OP().nodes) do
+    if not n.spent and n.x then
+      local d = sqrt((n.x - x) ^ 2 + (n.z - z) ^ 2)
+      if d <= r and (not bd or d < bd) then best, bd = n, d end
+    end
+  end
+  return best
+end
+
+local function ensureBody(f, o)
+  if o.fo.body or o.failed then return end
+  local F = require("src.colosseum.follow.Follow")
+  local Load = require("src.colosseum.follow.FollowLoad")
+  local fake = { species = o.member.species, pid = o.member.pid or 0, shiny = o.member.shiny, name = o.member.name }
+  local okR, rec = pcall(F.recFor, f, fake)
+  if okR and rec and not Load.ready(f, rec) and not F.SYNC_LOAD then pcall(Load.request, f, rec); return end
+  local okB, body = pcall(F.build, f, fake)
+  if okB and body then o.fo.body = body else o.failed = true end
+end
+
+function M.tick(f, dt)
+  local o = M.out
+  local body = Rig().bodyOf(f)
+  local sk = Rig().skeletonOf(body)
+  if not o then return end
+  local F = require("src.colosseum.follow.Follow")
+  local p = f.player
+  o.t = o.t + dt
+  if o.phase == "wind" then
+    if sk then sk.outpost2 = { act = "throw", t = min(1, o.t / 0.7), name = body.m and body.m.rec and body.m.rec.name } end
+    if o.t >= 0.38 then o.phase, o.t = "fly", 0; sound(f, 0x44) end
+  elseif o.phase == "fly" then
+    if sk then sk.outpost2 = { act = "throw", t = min(1, (0.38 + o.t) / 0.7), name = body.m and body.m.rec and body.m.rec.name } end
+    local u = min(1, o.t / 0.7)
+    o.bx = o.sx + (o.tx - o.sx) * u
+    o.bz = o.sz + (o.tz - o.sz) * u
+    o.by = o.sy + (o.ty + 4 - o.sy) * u + sin(u * math.pi) * 34
+    if u >= 1 then
+      if sk then sk.outpost2 = nil end
+      o.phase, o.t = "burst", 0
+      sound(f, 0x3CA)
+      OP().burst(o.tx, o.ty + 6, o.tz, { 1, 1, 1 }, 14, 40, true)
+      o.fo = { trail = {}, visible = true, appear = 0, x = o.tx, y = o.ty, z = o.tz, facing = p.facing or 0 }
+      for _, fn in ipairs(M.TARGETS) do local okT, took = pcall(fn, f, o, "land", o.tx, o.tz); if okT and took then o.plan = "target"; M.stats.targets = (M.stats.targets or 0) + 1; break end end -- build3: a throw target (CAMP: a cage)
+      o.node = o.plan ~= "target" and nodeNear(o.tx, o.tz, M.NEAR) or nil
+      if o.plan == "target" then
+        -- (the target runs its own scene)
+      elseif o.node and M.works(f, o.member, o.node.kind) then
+        o.plan = "work"
+        M.stats.works = M.stats.works + 1
+        OP().float(o.tx, o.ty + 24, o.tz, (tostring(o.member.name or "POKeMON")):upper() .. " GETS TO WORK!", { 0.6, 1, 0.6 })
+      else
+        o.plan = "play"
+        M.stats.refusals = M.stats.refusals + 1
+        OP().session():toast((tostring(o.member.name or "POKeMON")):upper() .. (o.node and " can't work this." or " found nothing to work here."), 3)
+      end
+    end
+  else
+    ensureBody(f, o)
+    local fo = o.fo
+    local moved = 0
+    local function walkTo(x, z, stop)
+      local dx, dz = x - fo.x, z - fo.z
+      local d = sqrt(dx * dx + dz * dz)
+      if d <= stop then return true end
+      local step = min(d - stop, M.SPEED * dt)
+      fo.x, fo.z = fo.x + dx / d * step, fo.z + dz / d * step
+      fo.facing = deg(atan2(dx, dz))
+      moved = step
+      return false
+    end
+    if o.phase == "burst" then
+      fo.appear = min(1, o.t / 0.4)
+      if o.t >= 0.45 then o.phase, o.t = o.plan, 0 end
+    elseif o.phase == "work" then
+      local n = o.node
+      if not n or n.spent then o.phase, o.t = "return", 0
+      elseif walkTo(n.x, n.z, (D.NODES[n.kind].r or 10) + 8) then
+        fo.facing = deg(atan2(n.x - fo.x, n.z - fo.z))
+        o.workT = (o.workT or 0) + dt
+        if o.workT >= D.THROWN_RATE then
+          o.workT = 0
+          fo.hop = 0.45
+          if fo.body and fo.body.actor then pcall(function() fo.body.actor:setRole("attack") end) end
+          local gopts = { thrown = { name = o.member.name } }
+          OP().pendingOpts = gopts
+          OP().gather(f, n, gopts)
+          OP().pendingOpts = nil
+          M.stats.hits = M.stats.hits + 1
+          if n.spent then o.phase, o.t = "return", 0 end
+        end
+      end
+    elseif o.phase == "play" or o.phase == "target" then -- build3: a throw target's POKeMON stands and hops too
+      if o.t > (o.phase == "target" and (o.targetSecs or 2.5) or 2.5) then o.phase, o.t = "return", 0 end
+      if floor(o.t * 2) ~= floor((o.t - dt) * 2) then fo.hop = 0.45 end
+    elseif o.phase == "return" then
+      if walkTo(p.x, p.z, 16) or o.t > 6 then
+        OP().burst(fo.x, fo.y + 6, fo.z, { 1, 0.5, 0.5 }, 10, 30, true)
+        sound(f, 0x44)
+        M.out = nil
+        return
+      end
+    end
+    fo.y = (f.coll and f.coll.sample and f.coll:sample(fo.x, fo.z)) or fo.y
+    fo.speedS = moved / max(1e-3, dt)
+    if fo.body then pcall(F.animate, fo, dt, moved) end
+    if o.phase ~= "return" and sqrt((p.x - fo.x) ^ 2 + (p.z - fo.z) ^ 2) > M.FAR then o.phase, o.t = "return", 0 end
+  end
+end
+
+function M.draw3d(f, vp, view, opts)
+  local o = M.out
+  if not o then return end
+  local F = require("src.colosseum.follow.Follow")
+  if o.phase == "fly" and o.bx then
+    -- the ball: red over white (original billboards), its landing ring
+    F.billboard(vp, o.bx, o.by, o.bz, 4.2, 0.95, 0.95, 0.95, 1, false)
+    F.billboard(vp, o.bx, o.by + 1.1, o.bz, 3.0, 0.9, 0.15, 0.12, 1, false)
+    F.billboard(vp, o.tx, o.ty + 1, o.tz, 10, 1, 0.9, 0.4, 0.5 + 0.3 * sin(o.t * 20), true)
+  elseif o.fo and o.fo.body and o.fo.x then
+    pcall(F.drawFollower, f, o.fo, vp, view, opts)
+  end
+end
+
+-- the POKeMON chip (bottom left, over the tool chip) + the THROW button (touch)
+M.throwRect, M.chipRect = nil, nil
+function M.draw(f, L, sc)
+  local g = love.graphics
+  local O = OP()
+  local mem = M.member(f)
+  g.push("all")
+  local ft = O.uiFont(13 * sc)
+  g.setFont(ft)
+  local x, y, w, h = L.view.x + 12 * sc, L.view.y + L.view.h - 190 * sc, 200 * sc, 34 * sc
+  M.chipRect = { x, y, w, h }
+  require("src.colosseum.plus.outpost.OutpostSkin").card(f, x, y, w, h) -- build3: the game's panel
+  g.setColor(0.95, 0.25, 0.2); g.circle("fill", x + 17 * sc, y + 17 * sc, 10 * sc)
+  g.setColor(0.95, 0.95, 0.95); g.arc("fill", x + 17 * sc, y + 17 * sc, 10 * sc, 0, math.pi)
+  g.setColor(0.1, 0.1, 0.1); g.circle("line", x + 17 * sc, y + 17 * sc, 10 * sc)
+  local okD, dev = pcall(function() return require("src.colosseum.plus.ux.ObjectPrompts").device() end)
+  dev = okD and dev or "key"
+  local key = dev == "pad" and "LB" or (dev == "touch" and "" or "R-CLICK")
+  local label = mem and (tostring(mem.name or "?"):upper()) or "-"
+  if M.out then label = label .. (M.out.phase == "work" and "  WORKING" or "  OUT") end
+  g.setColor(1, 0.9, 0.7); g.print(label, x + 34 * sc, y + 3 * sc)
+  g.setColor(0.65, 0.6, 0.55); g.print((M.out and "RECALL " or "THROW ") .. key, x + 34 * sc, y + 18 * sc)
+  -- THROW (touch / legend)
+  local bw, bh = 96 * sc, 54 * sc
+  local bx, by = L.view.x + L.view.w - bw * 2 - 28 * sc, L.view.y + L.view.h - bh - 190 * sc
+  M.throwRect = { bx, by, bw, bh }
+  require("src.colosseum.plus.outpost.OutpostSkin").button(f, bx, by, bw, bh, M.out and "RECALL" or "THROW", sc * 1.1, false) -- build3: the game's button
+  g.pop()
+end
+
+return M

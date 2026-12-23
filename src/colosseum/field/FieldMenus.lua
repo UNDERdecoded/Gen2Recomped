@@ -52,6 +52,7 @@ return function(E)
       local d = i and m.list[i]
       if d then
         self.phase, self.fade, self.target = "out", 0, { ix = d.ix, entry = 1, from = self.f.rec.archive, trig = -1 }
+        pcall(require("src.colosseum.field.Warp82").kill, self.f, "room change map") -- r83: the room's threads end with the room change (0x800FF58C)
         self.armed = false
         self.warps = (self.warps or 0) + 1
       end

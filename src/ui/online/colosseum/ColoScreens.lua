@@ -152,9 +152,9 @@ function S.link(from)
     do
       local Trip = require("src.colosseum.online.ColoLobbyTrip")
       local f = co:field()
-      if Trip.active(f) then
+      if Trip.active(f) or (Trip.inLobby and Trip.inLobby(f)) then
         out[#out + 1] = { label = "LEAVE THE LOBBY", act = function(c) c:pop(self); c:leaveLobby() end }
-      elseif Trip.offer(f) then
+      elseif Trip.offer(f) or (Trip.hereOffer and Trip.hereOffer(f)) then
         out[#out + 1] = { label = "GO TO THE LOBBY", act = function(c) c:pop(self); c:goLobby() end }
       end
       local G3 = require("src.colosseum.online.ColoGen3")
@@ -167,6 +167,7 @@ function S.link(from)
       -- round 6: Colosseum's own options (GEN 3 LINKS, name tags, my name, the lobby trip), each explained
       out[#out + 1] = { label = "COLOSSEUM OPTIONS", act = function(c) c:push(require("src.ui.online.colosseum.ColoOnlineOptions").screen()) end }
     end
+    pcall(function() require("src.ui.online.colosseum.ColoDiscord").linkRows(co, out) end) -- discord4: DISCORD (friends, invites)
     out[#out + 1] = { label = "MY LOOK", act = function(c) c:push(S.look()) end }
     out[#out + 1] = { label = "SETTINGS", act = function(c) c:push(S.settings()) end }
     if s and client.state == "in" then
@@ -177,27 +178,60 @@ function S.link(from)
   end
   self.rows = rows
   function self.button(_, co, b) listButton(self, co, b, rows(co)) end
-  function self.tap(_, co, x, y) return listTap(self, co, x, y, rows(co)) end
+  function self.tap(_, co, x, y)
+    -- onlinecode1: a tap on the WORLD CODE window copies the code (as A on the CODE row does)
+    local r = self.codeRect
+    if r and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then
+      local code = co:world().isHost() and co:world().inviteCode() or nil
+      if code then co:sound("decide"); co:copyCode(code) return true end
+    end
+    return listTap(self, co, x, y, rows(co))
+  end
   function self.draw(_, co, ctx)
     local list = rows(co)
     if self.sel > #list then self.sel = #list end
-    local x0, y0, x1 = U.space(ctx)
-    local w = math.min(460, x1 - x0 - 40)
-    local lx, ly = x1 - w - 24, math.max(y0 + 20, 40)
-    local rects, h = U.list(ctx, lx, ly, w, "LINK", list, self.sel, now() - self.t0)
-    self.rects = rects
-    -- a hosted world's code in full under the window (the row shows its start)
-    local code = co:world().isHost() and co:world().inviteCode() or nil
-    if code then
-      U.window(ctx, lx, ly + h + 6, w, 74, now() - self.t0)
-      U.text(ctx, "WORLD CODE (A on CODE copies it)", lx + 22, ly + h + 16, U.DIM, { scale = 0.8 })
-      U.text(ctx, code, lx + 22, ly + h + 40, U.GREEN)
-    end
-    -- the line under the window: what the chosen row does / the world's state
+    -- onlinecode1: laid out inside the visible space + safe area (ColoCodeBox): the code window and the note
+    -- line are given their room first and the list scrolls in the rest, so the WORLD CODE is never cut off
+    local B = require("src.ui.online.colosseum.ColoCodeBox") -- onlinecode1
+    local bx0, by0, bx1, by1 = B.bounds(ctx) -- onlinecode1
+    local w = math.min(460, bx1 - bx0 - 16) -- onlinecode1
+    local lx, ly = bx1 - w - 16, math.max(by0 + 12, 40) -- onlinecode1
+    local t = now() - self.t0
     local CW = co:world()
+    local code = CW.isHost() and CW.inviteCode() or nil
     local note = co:noteText()
     if CW.current() and CW.client().state ~= "in" then note = "Connecting to the world..." end
-    if note then U.text(ctx, U.fit(ctx, note, x1 - x0 - 60), x0 + 30, 420, U.GOLD) end
+    local noteW = bx1 - bx0 - 16 -- onlinecode1: the note wraps (a "Copied <code>" line is never cut with "..")
+    local noteLines, noteH = {}, 0
+    if note then noteLines, noteH = B.noteLines(ctx, note, noteW) end
+    local reserve = math.max(noteH, U.lineHeight(ctx) + 2) + 6 -- onlinecode1: one note line always kept free
+    local title = "WORLD CODE (A on CODE copies it)"
+    local codeH = code and B.height(ctx, code, w, title) or 0
+    local lh, top = B.listMetrics(ctx, true)
+    local fullH = top + #list * lh + 14
+    -- a wide view with room beside the list: the code window goes left of it and the whole list shows
+    local sideW = math.min(w, lx - bx0 - 16)
+    local side = code and (ly + fullH + 6 + codeH > by1 - reserve) and sideW >= 300 and (ly + B.height(ctx, code, sideW, title) <= by1 - reserve)
+    local below = (code and not side) and (codeH + 6) or 0
+    local visible = B.listRows(ctx, by1 - reserve - below - ly, #list, 3)
+    local rects, h = U.list(ctx, lx, ly, w, "LINK", list, self.sel, t, { visible = visible })
+    self.rects = rects
+    -- a hosted world's code in full beside / under the window (the row shows its start)
+    local bottom = ly + h
+    if code then
+      if side then self.codeRect = { x = lx - 16 - sideW, y = ly, w = sideW, h = B.draw(ctx, lx - 16 - sideW, ly, sideW, code, title, t) }
+      else
+        local ch = B.draw(ctx, lx, ly + h + 6, w, code, title, t)
+        self.codeRect = { x = lx, y = ly + h + 6, w = w, h = ch }
+        bottom = bottom + 6 + ch
+      end
+    else self.codeRect = nil end
+    -- the line under the window: what the chosen row does / the world's state (onlinecode1: near the
+    -- windows on a tall portrait view, never past the visible bottom)
+    local ny = math.min(by1 - noteH, math.max(bottom + 6, math.min(by1, 472) - noteH))
+    for i, l in ipairs(noteLines) do
+      U.text(ctx, l, bx0 + 8, ny + (i - 1) * (U.lineHeight(ctx) + 2), U.GOLD)
+    end
   end
   return self
 end
@@ -401,8 +435,38 @@ function S.quick()
 end
 
 -- ---------------------------------------------------------------- a player
+-- onlinebusy1: is that player busy (talking, a scene, a battle, a menu)?
+local function busyNow(pid)
+  local okC, cl = pcall(function() return require("src.colosseum.online.ColoWorld").client() end)
+  local m = okC and cl and cl.members and cl.members[pid]
+  return m ~= nil and m.busy == true
+end
+S.busyNow = busyNow
+-- the short line (closes itself after BUSY_SECONDS, or on A / B / a tap)
+S.BUSY_SECONDS = 2
+function S.busyLine(name)
+  local w = S.info(tostring(name), require("src.online.world.WorldBusy").line(name))
+  w.busyLine = true
+  function w.update(_, co) if now() - w.t0 > S.BUSY_SECONDS and co:top() == w then co:pop(w) end end
+  return w
+end
+S.stats = S.stats or { refused = 0, closedBusy = 0 }
+
 function S.ask(pid, name)
+  -- a busy player is not asked: one short line instead of the menu
+  if busyNow(pid) then
+    S.stats.refused = S.stats.refused + 1
+    return S.busyLine(name)
+  end
   local self = new("ask", { pid = pid, name = name })
+  -- ...and a player who becomes busy while this window is up: it says so and closes
+  function self.update(_, co)
+    if busyNow(pid) and co:top() == self then
+      S.stats.closedBusy = S.stats.closedBusy + 1
+      co:pop(self)
+      co:push(S.busyLine(name))
+    end
+  end
   local list = {
     { label = "SAY HELLO!", act = function(c)
         local cl = c:world().client()
@@ -461,7 +525,7 @@ function S.look()
     for i, ch in ipairs(list) do if ch.id == self.c then return i, list end end
     return 1, list
   end
-  local function presets(def) return AP.PRESETS[def.presets] or {} end
+  local function presets(def) return LP.presetsFor(def, AP.PRESETS[def.presets] or {}) end -- legends20: + the COLLECTOR'S COAT once owned (ColoLookParts)
   -- the preset a part value is (0 = ORIGINAL, -1 = a value no preset has)
   local function presetIx(def)
     local v = self.p[def.id]
@@ -480,12 +544,16 @@ function S.look()
       local value = k == 0 and "ORIGINAL" or (k > 0 and presets(def)[k].label or "CUSTOM")
       out[#out + 1] = { label = def.label, value = value, lr = def.id, valueColor = k ~= 0 and U.GREEN or nil }
     end
-    out[#out + 1] = { label = "ALL ORIGINAL", act = function(c) self.p = {}; c:sound("decide") end }
+    -- look-fix 2: ALL ORIGINAL = Wes as he is (his model too), the RESET of this screen
+    out[#out + 1] = { label = "ALL ORIGINAL", act = function(c) self.p = {}; self.c = Look.PLAYER_ROW; c:sound("decide") end }
     out[#out + 1] = { label = "SAVE", act = function(c)
         Look.store({ c = self.c, p = next(self.p) and self.p or nil })
         c:lookChanged()
         c:pop(self)
-        c:note("Others now see your new look.")
+        -- look-fix 2: a look of your own turns WES WEARS on (Wes himself turns it off)
+        local wears = require("src.colosseum.online.ColoLookFix1").afterSave({ c = self.c, p = self.p })
+        c:note(wears and "Saved. You wear this look in the field; others see it too."
+                     or "Saved. You are Wes again (WES WEARS: HIS OWN).")
       end }
     out[#out + 1] = { label = "BACK", act = function(c) c:pop(self) end }
     return out
@@ -539,7 +607,8 @@ function S.look()
     local note = "LEFT / RIGHT change. Others see this look."
     if rec and next(self.p) then
       local okP, plan = pcall(LP.plan, f, rec)
-      if okP and plan and not plan.ok then note = "This model takes one colour (TOP): " .. tostring(plan.why)
+      if okP and plan and not plan.done then -- look-fix 1: a sliced job is still reading the model
+      elseif okP and plan and not plan.ok then note = "This model takes one colour (TOP): " .. tostring(plan.why)
       elseif okP and plan then
         local missing = {}
         for _, def in ipairs(LP.PARTS) do if self.p[def.id] and not plan.found[def.id] then missing[#missing + 1] = def.label end end

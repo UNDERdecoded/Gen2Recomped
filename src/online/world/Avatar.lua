@@ -582,6 +582,8 @@ function Avatar.paintImageData(id, paint, hand, gb, cellH)
   paint = Avatar.paint(paint)
   if not paint then return nil end
   local plan, how, accept = nil, nil, nil
+  local hairMask, hairS, hairV = nil, 0, 0
+  local bandTops, bandBots, bandCell -- the head band (hand-map parts that apply only there)
   if paint.c and not gb then
     local counts, order = {}, {}
     local w, h = id:getDimensions()
@@ -620,16 +622,36 @@ function Avatar.paintImageData(id, paint, hand, gb, cellH)
       end
     end
     for _, e in ipairs(order) do e.y = e.ysum / e.n end
+    bandTops, bandBots, bandCell = tops, bots, cellH
     local map
     plan, how, map = Parts.plan(order, paint.c, hand)
     accept = Avatar.nearMask(id, plan, map)
+    -- look-fix 1: HAIR chosen but no colour of this sheet is hair -> the
+    -- figure's head band takes it (src/online/world/AvatarHair.lua)
+    local Hair = require("src.online.world.AvatarHair")
+    if Hair.needed(order, map, paint.c) then
+      local _
+      hairMask, hairS, _, hairV = Hair.mask(id, cellH, map)
+      how = (how or "auto") .. "+hairband"
+    end
   end
   local t = paint.t
   local iw = id:getWidth()
+  local hairP = hairMask and paint.c and paint.c.h
+  local Hair = hairP and require("src.online.world.AvatarHair")
   id:mapPixel(function(x, y, r, g, b, a)
     if a == 0 then return r, g, b, a end
-    if plan then
+    if hairP and hairMask[y * iw + x] then
+      r, g, b = Hair.paint(r, g, b, hairP, hairS, hairV)
+    elseif plan then
       local to = plan[Parts.hexOf(r, g, b)]
+      if to and to.band then
+        -- look-fix 1: a hand-map colour that is HAIR only in the head band
+        -- (Brendan's white hat; the same white is cloth lower down)
+        local f = math.floor(y / bandCell)
+        local t0, b0 = bandTops[f], bandBots[f]
+        if not (t0 and (y - t0) / math.max(1, b0 - t0 + 1) < Parts.HAIR_TOP) then to = nil end
+      end
       if to and (not to.near or (accept and accept[y * iw + x])) then r, g, b = to[1], to[2], to[3] end
     end
     if t then return Avatar.tintPixel(r, g, b, a, t, gb) end

@@ -366,17 +366,18 @@ return {
   cave = { cell = 12, wallH = 60, seed = 143, rough = 0.34, jag = { amp = 12, scale = 38 }, lip = { 0.3, 0.62 },
     paths = {
       { pts = { { 0, 304 }, { -20, 220 }, { 10, 150 }, { -30, 80 }, { 0, 10 }, { 30, -80 }, { 0, -150 }, { 0, -200 }, { 0, -216 }, { 0, -252 }, { 0, -264 }, { 30, -290 }, { 0, -318 } },
-        w = { 60, 70, 74, 70, 64, 68, 64, 50, 30, 30, 44, 50, 50 } },   -- (the neck: 30 u where the FISSURE lies, so the slab is the only way)
+        w = { 48, 52, 54, 52, 48, 50, 48, 44, 30, 30, 40, 44, 44 } },   -- postgame11: narrower (the zoomed density; the knolls' lanes keep their width) -- (the neck: 30 u where the FISSURE lies, so the slab is the only way)
       { pts = { { -30, 80 }, { -110, 70 }, { -170, 130 }, { -206, 170 } }, w = { 56, 62, 60, 54 } },          -- the west lane, the scrub
       { pts = { { -110, 70 }, { -160, 20 }, { -180, -20 } }, w = { 50, 52, 54 } },                            -- to the WEST knoll
       { pts = { { -180, -40 }, { -236, -60 } }, w = 34 },                                                    -- under the rim (a find)
-      { pts = { { 10, 150 }, { 90, 196 }, { 160, 170 }, { 212, 120 }, { 222, 40 } }, w = { 56, 64, 60, 52, 40 } },  -- the camp, the wash, its bank
+      { pts = { { 10, 150 }, { 90, 196 }, { 160, 170 }, { 212, 120 }, { 222, 40 } }, w = { 42, 46, 44, 42, 40 } },  -- the camp, the wash, its bank
+      { pts = { { 204, 104 }, { 244, 90 } }, w = 36 },   -- postgame11: R13's east gate (the trail's door in the rim)
       { pts = { { 0, 10 }, { 100, -30 }, { 170, -10 } }, w = { 54, 56, 56 } },                               -- to the EAST knoll
       { pts = { { 100, -30 }, { 150, -110 }, { 190, -150 } }, w = { 54, 62, 56 } },                            -- the lower east bay (wild)
       { pts = { { 0, -150 }, { 60, -166 }, { 90, -170 } }, w = { 48, 50, 50 } },                              -- to the NORTH knoll
-      { pts = { { 30, -80 }, { -60, -110 }, { -110, -130 } }, w = { 50, 52, 50 } },                            -- the west hollow (a meteorite)
+      { pts = { { 30, -80 }, { -60, -110 }, { -110, -130 } }, w = { 42, 42, 42 } },                            -- the west hollow (a meteorite)
     },
-    chambers = { { -180, -40, 32 }, { 180, -20, 32 }, { 90, -170, 30 }, { -60, 100, 34 }, { 100, 210, 40 }, { -150, 140, 46 }, { 170, -120, 44 } },
+    chambers = { { -180, -40, 32 }, { 180, -20, 32 }, { 90, -170, 30 }, { -60, 100, 28 }, { 100, 210, 32 }, { -150, 140, 46 }, { 170, -120, 44 } },   -- postgame11: smaller (density)
     nooks = { { -60, 230, 14 }, { 60, 260, 12 }, { 50, 60, 14 }, { -60, -30, 12 } },
     pillars = { { 40, 40, 14 }, { -40, -60, 12 } },
     levels = { { circle = { -180, -40, 24 }, h = 10 }, { circle = { 180, -20, 24 }, h = 10 }, { circle = { 90, -170, 22 }, h = 10 } },
@@ -503,7 +504,7 @@ return {
     pillars = { { 120, -170, 9 }, { -100, -170, 9 }, { 70, 170, 9 } },
   },
   -- spoil heaped against the benches' north faces (a strip Wes stood in with the bench right south of him: POLISH audit c SOUTH)
-  walls = { { 104, -152, 160, -140, 12 }, { -160, -152, -104, -140, 12 } },
+  walls = { { 104, -152, 160, -140, 8 }, { -160, -152, -104, -140, 8 } }, -- legends22: 12 -> 8 u (build-right c SOUTH MED: "12 u over Wes")
 }
 end)()
 
@@ -756,4 +757,214 @@ return {
 }
 end)()
 
+-- ---- plus:es_steppe -------------------------------------------------------------------------------------------
+M["plus:es_steppe"] = (function()
+-- EMBER STEPPE (legends19, SQ68): a scorched grass plain east of the caldera's flank - the way in from the rim trail (south),
+-- the drovers' camp (east), the hot-spring terraces (north-west: pools under steam, a low rock shelf), the EMBER STONE on its
+-- rise (north-east), the thorn-choked gully to the springs (west)
+return {
+  keepProps = { "^es_" },
+  cave = { cell = 12, wallH = 50, seed = 191, rough = 0.32, jag = { amp = 14, scale = 46 }, lip = { 0.3, 0.6 },
+    paths = {
+      { pts = { { 0, 290 }, { 10, 180 }, { 0, 60 }, { -20, -60 }, { -10, -180 }, { 30, -260 } }, w = { 140, 260, 300, 300, 260, 180 } },
+      { pts = { { 0, 60 }, { 170, 80 }, { 230, 160 } }, w = { 160, 160, 120 } },              -- the drovers' camp (east)
+      { pts = { { -20, -60 }, { -150, -40 }, { -212, -110 }, { -228, -170 }, { -235, -250 } }, w = { 120, 110, 62, 74, 100 } },  -- the gully, the channel, the spring shelf
+      { pts = { { -10, -180 }, { 140, -200 }, { 200, -150 } }, w = { 140, 130, 120 } },        -- to the EMBER STONE
+    },
+    chambers = { { -235, -255, 58 }, { 190, -170, 80 }, { 160, 110, 70 } },
+    levels = { { circle = { 200, -170, 50 }, h = 12 } },
+  },
+  ramps = { { 132, -186, 156, -158, 0, 12, axis = "x" } },
+}
+end)()
+
+-- ---- plus:bv_basin --------------------------------------------------------------------------------------------
+M["plus:bv_basin"] = (function()
+-- BLOOMVALE BASIN (legends19, SQ69): a green basin under the HIGHMESA's west rim - the climbers' ledge (south, raised 40 u:
+-- the ROCK CLIMB face down), the meadow, the moated island of the OLD BLOOM (centre), the canopy wood (north / east), the
+-- botanist's camp (west)
+return {
+  keepProps = { "^bv_" },
+  cave = { cell = 12, wallH = 70, seed = 192, rough = 0.3, jag = { amp = 12, scale = 44 }, lip = { 0.3, 0.6 },
+    paths = {
+      { pts = { { 0, 290 }, { 0, 230 }, { 0, 140 }, { 0, 40 }, { 0, -80 }, { 0, -200 }, { 20, -270 } }, w = { 120, 140, 260, 320, 320, 280, 180 } },
+      { pts = { { 0, 40 }, { -170, 40 }, { -240, -40 } }, w = { 180, 170, 140 } },          -- the botanist's camp (west)
+      { pts = { { 0, -80 }, { 180, -60 }, { 240, -160 } }, w = { 200, 180, 140 } },          -- the canopy wood (east)
+    },
+    chambers = { { 0, -40, 150 }, { 0, -220, 110 }, { -200, -20, 80 } },
+    levels = { { circle = { 0, 244, 62 }, h = 40 } },
+  },
+}
+end)()
+
+-- ---- plus:ds_rift ---------------------------------------------------------------------------------------------
+M["plus:ds_rift"] = (function()
+-- DRAGONSPINE RIFT (legends19, SQ70): a fault canyon of violet crystal west of the Scoured Flats - the way in on a high
+-- terrace (south, 20 u) and its stair down, the rift floor under the DRAGON'S SPINE, a west neck over a fault crack to the
+-- crystal grotto, the ROOST on its ledge (north-east, 30 u) up a stair the old dragon seal closes
+return {
+  keepProps = { "^ds_" },
+  cave = { cell = 12, wallH = 90, seed = 193, rough = 0.34, jag = { amp = 14, scale = 40 }, lip = { 0.28, 0.6 },
+    paths = {
+      { pts = { { 0, 300 }, { 0, 240 }, { 0, 140 }, { 0, 20 }, { 20, -120 }, { 60, -220 } }, w = { 120, 150, 140, 220, 220, 170 } },
+      { pts = { { 0, 20 }, { -140, -20 }, { -205, -30 }, { -208, -100 }, { -230, -160 } }, w = { 120, 90, 62, 58, 110 } },     -- the west neck to the grotto
+      { pts = { { 20, -120 }, { 120, -170 }, { 190, -210 } }, w = { 130, 120, 130 } },                    -- up to the ROOST
+    },
+    chambers = { { 0, 20, 130 }, { -230, -170, 70 }, { 190, -210, 70 }, { 0, 240, 70 } },
+    nooks = { { 140, 120, 16 }, { -150, 130, 16 }, { 100, -60, 14 } },
+    levels = { { circle = { 0, 240, 72 }, h = 20 }, { circle = { 196, -214, 62 }, h = 30 } },
+  },
+  ramps = { { -18, 140, 18, 172, 0, 20, axis = "z" }, { 98, -228, 130, -200, 0, 30, axis = "x" } },
+}
+end)()
+
+-- ---- plus:bw_yard ---------------------------------------------------------------------------------------------
+M["plus:bw_yard"] = (function()
+-- THE DRY GULLY (legends21, MQH): a winding gully up from R5 (south mouth) - the courier's van in a sand clearing, the
+-- peons' camp on a bend, a narrow LOADING NECK (the STRENGTH crate), the apron under the cliff and the LOADING DOCK
+-- with the works' blast door in the north face (played: the raised dock's steps stopped Wes at the top tread - flat now)
+return {
+  keepProps = { "^bw_" },
+  cave = { cell = 12, wallH = 80, seed = 211, rough = 0.36, jag = { amp = 12, scale = 36 }, lip = { 0.3, 0.62 },
+    paths = {
+      { pts = { { 0, 300 }, { 10, 230 }, { -60, 140 }, { -50, 50 }, { 40, -30 }, { 30, -100 }, { 0, -132 } }, w = { 110, 120, 150, 84, 100, 110, 80 } }, -- (build-right density: narrower, walk 0.89)
+      { pts = { { 0, -132 }, { 0, -146 }, { 0, -176 }, { 0, -190 } }, w = { 70, 30, 30, 90 } },   -- the LOADING NECK
+      { pts = { { 0, -190 }, { 0, -250 }, { 0, -290 } }, w = { 150, 170, 150 } },               -- the apron and the dock
+      { pts = { { -50, 50 }, { -150, 40 }, { -190, -20 } }, w = { 56, 64, 60 } },                -- a side wash (the peons' latrine and junk)
+    },
+    chambers = { { -90, 140, 58 }, { 60, -40, 50 }, { 0, -240, 80 }, { 0, 262, 54 }, { -180, -10, 44 } },
+    nooks = { { 120, 120, 18 }, { -150, -110, 16 }, { 110, -200, 16 }, { -120, 230, 16 } },
+    keep = { { -14, -204, 14, -138 }, { -44, -206, 44, -170 } }, -- (+ the neck's north mouth round the pushed crate, legends22) (the crate's lane through the LOADING NECK kept exact: played, a jag moved by an edit elsewhere stopped push 2)
+    pillars = { { -40, 90, 12 }, { 34, 178, 12 }, { 20, 22, 14 }, { -12, 64, 12 } }, -- (+ three red-rock stacks: the gully's landmarks)
+  },
+}
+end)()
+
+-- ---- plus:bw_hall ---------------------------------------------------------------------------------------------
+M["plus:bw_hall"] = (function()
+-- THE INCUBATOR HALL (legends21, MQH): a T of lab floor - the long north bank under the nursery shutter, the stem down to the
+-- gully door, two side bays open onto the stem (west: bank A; east: bank C), the records door in the bank's west end; a raised control step by the shutter
+return {
+  plan = { kind = "T", arm = 110, wallH = 90, cell = 6,
+    rooms = { { -150, -70, -55, 60 }, { 55, -70, 150, 60 } },   -- (the bays open onto the stem: played, the way round by the west wall stepped into the records door)
+    cut = { { -150, 120, -100, 180, 30 }, { 100, 120, 150, 180, 30 } },
+  },
+}
+end)()
+
+-- ---- plus:bw_records ------------------------------------------------------------------------------------------
+M["plus:bw_records"] = (function()
+-- THE RECORDS OFFICE (legends21, MQH): an L - the clerks' south room in from the hall's west door, the archive arm running
+-- north (shelves, the ledger desk, the PC with the heat-interlock log); a crew bunk in the corner
+return {
+  plan = { kind = "L", arm = 96, side = "w", wallH = 80, cell = 6 },
+}
+end)()
+
+-- ---- plus:bw_nursery ------------------------------------------------------------------------------------------
+M["plus:bw_nursery"] = (function()
+-- THE NURSERY (legends21, MQH): a U round a sealed linen store - the south bay in from the shutter, the west arm (KEEPER ISKA's
+-- cribs), the east arm (KEEPER DORNE's cribs) up to the lamp room's door
+return {
+  plan = { kind = "U", arm = 96, wallH = 80, cell = 6,
+    cut = { { -150, 120, -110, 150, 26 }, { 110, 120, 150, 150, 26 } },
+  },
+}
+end)()
+
+-- ---- plus:bw_lamp ---------------------------------------------------------------------------------------------
+M["plus:bw_lamp"] = (function()
+-- THE SHADOW LAMP (legends21, MQH): an octagonal hall (corners cut away) round the raised LAMP DAIS (12 u, a stair south),
+-- the switch cage behind it, cable trenches; in from the nursery (south)
+return {
+  plan = { kind = "rect", wallH = 110, cell = 6,
+    cut = { { -170, -170, -100, -100, 40 }, { 100, -170, 170, -100, 40 }, { -170, 100, -110, 170, 40 }, { 110, 100, 170, 170, 40 } },
+  },
+}
+end)()
+
+-- ---- plus:i3_sump (legends22, SQ17) -------------------------------------------------------------------------------
+M["plus:i3_sump"] = (function()
+-- THE FLOODED SUMP: the old No. 1 drift in from the gallery, the sump chamber round the pump stage (west), a spoil bench
+-- (east), the flooded drift on north to the shaft bottom (the water's grate fills it: the only way on)
+return {
+  cave = { cell = 10, wallH = 90, seed = 221, rough = 0.36, jag = { amp = 9, scale = 30 }, lip = { 0.25, 0.55 },
+    paths = {
+      { pts = { { 0, 170 }, { 0, 120 }, { -10, 70 } }, w = { 64, 72, 90 } },
+      { pts = { { 0, -40 }, { 0, -100 }, { 0, -180 } }, w = { 70, 60, 56 } },
+    },
+    chambers = { { -20, 10, 96 }, { 90, -20, 44 }, { -110, 4, 40 } },
+    nooks = { { 110, 110, 18 }, { -60, 110, 14 }, { 70, -80, 16 } },
+    pillars = { { 40, -4, 10 } },
+    keep = { { -32, -150, 32, -52 }, { -144, -38, -60, 48 } },
+  },
+}
+end)()
+
+-- ---- plus:i3_shaft (legends22, SQ17) ------------------------------------------------------------------------------
+M["plus:i3_shaft"] = (function()
+-- THE OLD SHAFT BOTTOM: the drift in from the sump, the tall shaft chamber round the cage's landing, the old lamp room
+-- (north-east, its bench step), a rubble bay west where the ONIX lies
+return {
+  cave = { cell = 10, wallH = 120, seed = 222, rough = 0.34, jag = { amp = 9, scale = 30 }, lip = { 0.25, 0.55 },
+    paths = { { pts = { { 0, 160 }, { 0, 100 }, { 0, 40 } }, w = { 64, 70, 90 } } },
+    chambers = { { 0, -60, 104 }, { 110, -110, 46 }, { -80, -90, 48 }, { 72, 40, 38 } },
+    nooks = { { -110, 110, 16 }, { -120, 20, 16 } },
+    pillars = { { -40, 20, 10 }, { 54, -20, 9 } },
+    keep = { { -46, -168, 46, -100 }, { 86, -152, 148, -96 } },
+  },
+}
+end)()
+
+-- ---- plus:sq15_wing (legends23, SQ15; legends24: a stadium hall) ------------------------------------------------------
+M["plus:sq15_wing"] = (function()
+-- THE EXHIBITION WING (Phenac Stadium's side wing): the hall's corners stepped round (the stands wrap the ring in a U), the
+-- STAGE's APSE at the north end, the ENTRANCE TUNNEL in from the south door
+return {
+  plan = { kind = "rect", wallH = 96, cell = 6,
+    cut = {
+      { -150, -140, -90, -116, 40 }, { -150, -116, -120, -90, 40 }, { 90, -140, 150, -116, 40 }, { 120, -116, 150, -90, 40 }, -- the apse
+      { -150, 76, -132, 112, 30 }, { 132, 76, 150, 112, 30 },                                                                     -- the south corners
+      { -150, 112, -26, 150, 30 }, { 26, 112, 150, 150, 30 },                                                                     -- the tunnel's walls
+    },
+  },
+}
+end)()
+-- ---- plus:sq18_line (legends25, SQ18) ------------------------------------------------------------------------------
+M["plus:sq18_line"] = (function()
+-- THE OLD ORE LINE: the start / finish floor along the south, the climb's cutting up the west wall, the junction shelf's
+-- chamber across the north, the short cut's cutting through the middle-east and the long loop's along the east wall; a rock
+-- core between them
+return {
+  cave = { cell = 10, wallH = 90, seed = 225, rough = 0.34, jag = { amp = 8, scale = 30 }, lip = { 0.25, 0.55 },
+    paths = {
+      { pts = { { -160, 140 }, { -60, 146 }, { 0, 150 }, { 80, 146 }, { 160, 138 } }, w = { 60, 70, 70, 70, 60 } },   -- the platforms
+      { pts = { { -130, 130 }, { -134, 40 }, { -134, -40 }, { -126, -110 } }, w = { 44, 40, 40, 44 } },               -- the climb
+      { pts = { { 50, -100 }, { 72, -36 }, { 88, 30 }, { 92, 120 } }, w = { 44, 40, 40, 44 } },                        -- the short cut
+      { pts = { { 140, -130 }, { 152, -40 }, { 152, 60 }, { 140, 130 } }, w = { 40, 34, 34, 40 } },                    -- the long loop
+      { pts = { { -93, -100 }, { -93, -50 }, { -110, 0 } }, w = { 34, 34, 34 } },                                     -- the crews' stair
+    },
+    chambers = { { -60, -138, 42 }, { 20, -140, 44 }, { 100, -138, 42 } }, -- (the shelf only: the rock core runs up to its cliff)
+    keep = { { -160, -176, 160, -100 }, { -150, 120, 160, 170 } },
+  },
+}
+end)()
+-- ---- plus:bt_lobby / plus:bt_arena (legends29, THE ORRE BATTLE HALL) -------------------------------------------------
+M["plus:bt_lobby"] = (function()
+-- the lobby: the corners stepped round, the BP counter's alcove (west) and the board's (east) cut into the side walls' ends
+return {
+  plan = { kind = "rect", wallH = 90, cell = 6,
+    cut = { { -140, -120, -96, -96, 40 }, { 96, -120, 140, -96, 40 }, { -140, 100, -118, 140, 30 }, { 118, 100, 140, 140, 30 },
+      { -140, 52, -130, 100, 10 }, { 130, 52, 140, 100, 10 } }, -- (low: south of the walk rows)
+  },
+}
+end)()
+M["plus:bt_arena"] = (function()
+-- the arena: an octagon round the sand court (the stands down the long sides)
+return {
+  plan = { kind = "rect", wallH = 96, cell = 6,
+    cut = { { -140, -130, -96, -104, 40 }, { 96, -130, 140, -104, 40 }, { -140, 104, -110, 130, 30 }, { 110, 104, 140, 130, 30 } },
+  },
+}
+end)()
 return M

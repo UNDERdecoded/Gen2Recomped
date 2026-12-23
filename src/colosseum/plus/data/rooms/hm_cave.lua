@@ -30,12 +30,9 @@ return {
       surfaces = { gravel = { room = "M1_out", mat = 1, px = { 900, 204, 120, 120 }, tile = 20 } },
     },
     -- kit = { room = "M2_cave_3F_1" }: OFF (see gym1_hall.lua)
-    walls = {
-      { -160, 90, 70, 104 },
-      { -70, -20, 160, -6 },
-      { -160, -130, 70, -116 },
-      { 100, 120, 160, 220 }, { -160, 140, -100, 220 },
-    },
+    -- polishB: round 7's three straight rock bars across a rectangle (a box cave) -> a winding drift from polish/StructB
+    -- (polish/PolishShape.cave through polish/PolishStruct: the walls, the camera cut and the rock skins come from it)
+    walls = {},
   },
   obstacles = {
     { id = "cave_rock", kind = "crack", x = -120, y = 0, z = -180, f = 0, item = 13, n = 2 },

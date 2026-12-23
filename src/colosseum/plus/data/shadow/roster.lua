@@ -50,7 +50,7 @@ return {
       area = "ironhollow", chapter = "I7", gate = "the subway ride + badge 3", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "ironhollow" },
     { id = "sh17", species = 146, dex = 146, name = "Moltres", level = 48, holder = "Kilner (Snagem smuggler boss)", side = "snagem",
       area = "ironhollow", chapter = "I7", gate = "the subway ride + badge 3", moves = "boss", purify = "relic", legend = true, quest = "LQ03", copies = "per_player", nuz = "ironhollow" },
-    { id = "sh18", species = 127, dex = 127, name = "Pinsir", level = 44, holder = "Checkpoint #3 patrol", side = "cipher",
+    { id = "sh18", species = 127, dex = 127, name = "Pinsir", level = 31, holder = "Checkpoint #3 patrol", side = "cipher",
       area = "r8", chapter = "I8", gate = "Realgam's marker", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "r8" },
     { id = "sh19", species = 22, dex = 22, name = "Fearow", level = 42, holder = "the gang's old lookout", side = "snagem",
       area = "r9", chapter = "I8", gate = "the hideout's marker", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "r9" },
@@ -399,5 +399,70 @@ return {
       area = "depths_low", chapter = "E11", gate = "E10 done (the GROVE'S HEART's root stair)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "depths_low" },
     { id = "sh148", species = 394, dex = 282, name = "Gardevoir", level = 76, holder = "Archivist Vorn (the Deepest Light; E11 boss)", side = "cipher",
       area = "depths_low", chapter = "E11", gate = "E10 done (the GROVE'S HEART's root stair)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "depths_low" },
+    -- LEGENDS round 19 (2026-12-21): the planned DEX r2 areas - APPENDED after the last row (sh148, read right before writing).
+    -- FLAREON / BELLOSSOM / DRAGONITE: not a Shadow anywhere else (roster / legendaries / starters / the disc's 48 grepped -
+    -- kit legends17 lua17/shname.lua) - one Shadow per species.
+    { id = "sh149", species = 136, dex = 136, name = "Flareon", level = 58, holder = "Drover Cole (the EMBER STEPPE's spring shelf; SQ68)", side = "snagem",
+      area = "embersteppe", chapter = "E4", gate = "the caldera's rim trail reached (e4.seen_rim)", moves = "levelup+shadow", purify = "relic", quest = "sq68", copies = "per_player", nuz = "embersteppe" },
+    { id = "sh150", species = 182, dex = 182, name = "Bellossom", level = 62, holder = "Collector Vesna (BLOOMVALE BASIN's old bloom; SQ69)", side = "collector",
+      area = "bloomvale", chapter = "E6", gate = "HIGHMESA reached (lq09.scene_mesa) + ROCK CLIMB", moves = "levelup+shadow", purify = "relic", quest = "sq69", copies = "per_player", nuz = "bloomvale" },
+    { id = "sh151", species = 149, dex = 149, name = "Dragonite", level = 73, holder = "Poacher Graff (DRAGONSPINE RIFT's roost; SQ70)", side = "collector",
+      area = "dragonspine", chapter = "E14", gate = "E14 done", moves = "levelup+shadow", purify = "relic", quest = "sq70", copies = "per_player", nuz = "dragonspine" },
+    -- rayquaza7 (31.18): chapter E14 THE GLASS LABYRINTH - APPENDED after the last row (sh151, read right before writing).
+    -- NIDOKING / ESPEON: not a Shadow anywhere else (roster / legendaries / starters / the disc's 48 - kit rayquaza7
+    -- lua5/cand7.lua) - one Shadow per species. The Collector's retrieval team; VANE's SHADOW MEWTWO stays sh46 (LQ18).
+    { id = "sh152", species = 34, dex = 34, name = "Nidoking", level = 72, holder = "Tracker Rhet (the Glass Labyrinth's gate; E14)", side = "collector",
+      area = "glasslab", chapter = "E14", gate = "E13 done (SUBJECT 150's tank): THE GLASS FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "glasslab" },
+    { id = "sh153", species = 196, dex = 196, name = "Espeon", level = 74, holder = "Psychic Cela (the Glass Labyrinth's folding room; E14)", side = "collector",
+      area = "glasslab", chapter = "E14", gate = "E13 done (SUBJECT 150's tank): THE GLASS FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "glasslab" },
+    -- postgame7 (COLOSSEUM_PLUS.md 4 SQ56): E14's side quest HUNTER'S BOUNTY, the SCORCH WASH - APPENDED after the last row
+    -- (sh153, read right before writing). TAUROS / SNORLAX: not a Shadow anywhere else (roster / legendaries / starters / the
+    -- disc's 48 - kit postgame7 lua7/cand.lua) - one Shadow per species. The last of the Collector's retrieval team.
+    { id = "sh154", species = 128, dex = 128, name = "Tauros", level = 72, holder = "Hunter Kaya (the SCORCH WASH's snare terrace; SQ56)", side = "collector",
+      area = "glasslab", chapter = "E14", gate = "E14 done: the SCORCH WASH east of the GLASS FLATS' camp", moves = "levelup+shadow", purify = "relic", quest = "sq56", copies = "per_player", nuz = "glasslab" },
+    { id = "sh155", species = 143, dex = 143, name = "Snorlax", level = 74, holder = "Trapper Chief Odric (the SCORCH WASH's chief's camp; SQ56)", side = "collector",
+      area = "glasslab", chapter = "E14", gate = "E14 done: the SCORCH WASH east of the GLASS FLATS' camp", moves = "levelup+shadow", purify = "relic", quest = "sq56", copies = "per_player", nuz = "glasslab" },
+    -- kyogre12 (COLOSSEUM_PLUS.md 8 keys): the KEY QUESTS of the sea line LQ06 / LQ07 / LQ08 - APPENDED after the last row
+    -- (sh155, read right before writing). TENTACRUEL / SEADRA / GYARADOS: not a Shadow anywhere else (roster / legendaries /
+    -- starters / the disc's 48 - kit kyogre12 lua12/cand.lua; QWILFISH and MANTINE are the disc's own) - one Shadow per species.
+    { id = "sh156", species = 73, dex = 73, name = "Tentacruel", level = 60, holder = "Boom Warden Grisk (the Isles' raider camp jetty; lq06k)", side = "snagem",
+      area = "isles", chapter = "E5", gate = "E5 done (the Saltwind Isles' booms)", moves = "levelup+shadow", purify = "relic", quest = "lq06k", copies = "per_player", nuz = "isles" },
+    { id = "sh157", species = 117, dex = 117, name = "Seadra", level = 62, holder = "Runner Tapp (THE SKERRY's crew beacon; lq07k)", side = "snagem",
+      area = "isles", chapter = "E5", gate = "LATIAS snagged (LQ06)", moves = "levelup+shadow", purify = "relic", quest = "lq07k", copies = "per_player", nuz = "isles" },
+    { id = "sh158", species = 130, dex = 130, name = "Gyarados", level = 64, holder = "Lookout Craddock (the Isles' lighthouse knoll; lq08k)", side = "snagem",
+      area = "isles", chapter = "E5", gate = "E5 done + the DIVE badge (7)", moves = "levelup+shadow", purify = "relic", quest = "lq08k", copies = "per_player", nuz = "isles" },
+    -- kyogre14: LQ10's KEY QUEST - APPENDED after the last row (sh158, read right before writing). RHYHORN: not a Shadow anywhere
+    -- else (kit kyogre12 lua12/cand.lua) - one Shadow per species.
+    { id = "sh159", species = 111, dex = 111, name = "Rhyhorn", level = 64, holder = "Digger Brack (the SUNKEN SHRINE's east colonnade; lq10k)", side = "snagem",
+      area = "rockvault", chapter = "E7", gate = "the Rock Vault's seal known (E7's ask or the shrine's seal)", moves = "levelup+shadow", purify = "relic", quest = "lq10k", copies = "per_player", nuz = "rockvault" },
+    -- kyogre14: LQ16's KEY QUEST - APPENDED after the last row (sh159, read right before writing). TYPHLOSION: not a Shadow
+    -- anywhere else (QUILAVA is the disc's; kit kyogre12 lua12/cand.lua) - one Shadow per species.
+    { id = "sh160", species = 157, dex = 157, name = "Typhlosion", level = 66, holder = "Sentry Keld of the Collector's crew (Mt. Battle's crown stair; lq16k)", side = "collector",
+      area = "summit", chapter = "E12", gate = "the summit's rainbow (lq16.moment)", moves = "levelup+shadow", purify = "relic", quest = "lq16k", copies = "per_player", nuz = "summit" },
+    -- daynight1: the ROAMING SHADOWS (plus/daynight/Roamers; COLOSSEUM_PLUS.md 44.6) - APPENDED after the last row (sh160, read right
+    -- before writing). LINOONE / HYPNO / CASTFORM: not a Shadow anywhere else (kit daynight1 lua/cand.lua) - one Shadow per species.
+    { id = "sh161", species = 289, dex = 264, name = "Linoone", level = 34, holder = "none - roams the desert roads by day (R1-R4, R6)", side = "roamer",
+      area = "roads", chapter = "I2", gate = "R2's roadblock broken", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "roads" },
+    { id = "sh162", species = 97, dex = 97, name = "Hypno", level = 38, holder = "none - sleepwalks the roads at night (R3, R5, R6, R8, R9)", side = "roamer",
+      area = "roads", chapter = "I2", gate = "R2's roadblock broken", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "roads" },
+    { id = "sh163", species = 385, dex = 351, name = "Castform", level = 42, holder = "none - rides the weather zones while they blow", side = "roamer",
+      area = "weather", chapter = "I2", gate = "R2's roadblock broken", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "weather" },
+    -- camp1: the ENEMY CAMPS' one Shadow captive (plus/enemycamp; COLOSSEUM_PLUS.md 47) - APPENDED after the last row (sh163, read
+    -- right before writing). EEVEE: not a Shadow anywhere else (kit camp1 lua/cand.lua) - one Shadow per species. No trainer holds
+    -- it: it is FREED from FERNBRAKE CAMP's pen (joins with this Shadow id; "shadow.snag_sh164" set as it joins).
+    { id = "sh164", species = 133, dex = 133, name = "Eevee", level = 38, holder = "none - caged at the RUSTFANG RING's FERNBRAKE CAMP (R5), freed", side = "ring",
+      area = "r5", chapter = "I2", gate = "FERNBRAKE CAMP's RING BOSS beaten", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "r5" },
+    -- legends31: the SHADOW RAID bosses (plus/raid; COLOSSEUM_PLUS.md 19.42m) - APPENDED after the last row (sh164, read right
+    -- before writing). CHARIZARD / BLASTOISE / VENUSAUR / BLISSEY: not a Shadow anywhere else (the disc's 48 rows read from the
+    -- kit's cache, this roster, legendaries / starters: kit legends21 lua23/roster31.lua). No trainer holds them: a RAID BEACON
+    -- calls one (rotating by DAYNIGHT's game day); the raid's MVP may snag it (one snag per save: "shadow.snag_<id>").
+    { id = "sh165", species = 6, dex = 6, name = "Charizard", level = 62, holder = "none - a SHADOW RAID boss (the RAID BEACON)", side = "raid",
+      area = "raids", chapter = "E12", gate = "the credits", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "raids" },
+    { id = "sh166", species = 9, dex = 9, name = "Blastoise", level = 62, holder = "none - a SHADOW RAID boss (the RAID BEACON)", side = "raid",
+      area = "raids", chapter = "E12", gate = "the credits", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "raids" },
+    { id = "sh167", species = 3, dex = 3, name = "Venusaur", level = 62, holder = "none - a SHADOW RAID boss (the RAID BEACON)", side = "raid",
+      area = "raids", chapter = "E12", gate = "the credits", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "raids" },
+    { id = "sh168", species = 242, dex = 242, name = "Blissey", level = 64, holder = "none - a SHADOW RAID boss (the RAID BEACON)", side = "raid",
+      area = "raids", chapter = "E12", gate = "the credits", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "raids" },
   },
 }

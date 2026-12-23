@@ -18,7 +18,7 @@ return {
   title = "CAGE HALL",
   -- 1 = in from the pump spine (the gallery's south end); 2 = (LQ05 done) the service lock back from the trench
   entries = { { 0, 24, 236, 180 }, { 206, 24, -20, 270 } },
-  ground = {
+  ground = { portalsE = { { x = 250, z = -20, y = 24, w = 18, h = 25, face = 270, kind = "steel", depth = 12 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "cave", seatProps = true, --[[ kyogre9: the LEGENDS fix (LegendGround seats floor props on terrain relief; these flat tiers keep explicit y) ]] x0 = -250, z0 = -260, x1 = 250, z1 = 260,
     wallH = -2,
     dress = { floor = FLOOR, wall = PANEL, trim = PANEL, plate = LPLATE },
@@ -36,6 +36,7 @@ return {
         { "path", h = 24, w = 40, pts = { { 0, 170 }, { 0, 256 } } },       -- the way in from the spine
         { "path", h = 24, w = 34, pts = { { 200, -20 }, { 246, -20 } } },  -- the service lock (east)
         { "cut", -150, -190, 22 }, { "cut", 150, -190, 22 }, { "cut", -196, 60, 18 }, { "cut", 196, 60, 18 },  -- the dome's ribs
+        { "cut", -196, -140, 16 }, { "cut", 196, -140, 16 }, { "cut", 0, -246, 16 }, -- polishE3 (shape standard 23): more ribs - the ring no longer reads as one round box
       },
       ramps = { { -22, 64, 22, 104, 0, 24, axis = "z" } },                  -- the stair down into the pit (south)
       face = { h = 180, noLip = true, over = 30, open = false, back = 30, amp = 6, scale = 34, low = 26, lowCrown = 60, tile = 34, tex = PANEL, crownTex = LPLATE,
@@ -68,6 +69,12 @@ return {
     { id = "lq05_end", x = 0, y = 24, z = 150, w = 70, d = 14, h = 30, script = "lq05.end_beat", when = { all = { { flag = "lq05.beat_ondra" }, { flag = "lq05.done", is = false } } } },
   },
   props = {
+    { id = "pe2_d1_1", piece = "cipher_lab.generator", x = -51, y = 24, z = 99, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "cipher_lab.steel_cylinders", x = -35, y = 24, z = 105, f = 90, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "signage.screen_green", x = -65, y = 24, z = 103, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "cipher_lab.generator", x = 98, y = 24, z = 72, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "cipher_lab.steel_cylinders", x = 114, y = 24, z = 78, f = 90, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "signage.screen_green", x = 84, y = 24, z = 76, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     -- THE PRESSURE CAGE: posts and clamps round the pit's middle, the crown's frame overhead
     { id = "c_post1", piece = "cipher_lab.pipe_post_a", x = -60, y = 0, z = -46, f = 0, scale = 1.6 },
     { id = "c_post2", piece = "cipher_lab.pipe_post_a", x = 60, y = 0, z = -46, f = 0, scale = 1.6 },
@@ -88,9 +95,23 @@ return {
     { id = "g_tube2", piece = "lights.tube_light_b", x = 100, y = 24, z = 150, f = 0, solid = false },
     { id = "g_vent1", piece = "cipher_lab.floor_vent", x = -190, y = 24, z = -10, f = 0, solid = false },
     { id = "g_vent2", piece = "cipher_lab.floor_vent", x = 190, y = 24, z = -60, f = 0, solid = false },
+    -- polishwrap1: the RING GALLERY's outer wall dressed (POLISH E's leftover "sparse outside the puzzle space"): the dome's
+    -- pressure plant in clusters against the wall - a PRESSURE TANK with its valve and duct (west), pipe manifolds (south-west /
+    -- south-east), the crew's crate stacks (north-west), a relay rack with its terminal (north-east); the ring stays a 55 u walk
+    { id = "pw1_tank_w", piece = "realgam.sphere_tank", x = -192, y = 24, z = -40, f = 90, scale = 0.16 },
+    { id = "pw1_valve_w", piece = "legends2.vent_valve", x = -182, y = 24, z = -12, f = 90 },
+    { id = "pw1_duct_w", piece = "cipher_lab.duct_block", x = -186, y = 24, z = -68, f = 90 },
+    { id = "pw1_pipes_sw", piece = "cipher_lab.machine_pipes", x = -168, y = 24, z = 42, f = 60 },
+    { id = "pw1_post_sw", piece = "cipher_lab.pipe_post_a", x = -146, y = 24, z = 72, f = 0 },
+    { id = "pw1_crates_nw", piece = "cipher_lab.metal_crates", x = -112, y = 24, z = -196, f = 20 },
+    { id = "pw1_tower_nw", piece = "interiors.crate_tower", x = -88, y = 24, z = -212, f = 0, scale = 0.8 },
+    { id = "pw1_rack_ne", piece = "legends.relay_rack", x = 110, y = 24, z = -200, f = 340 },
+    { id = "pw1_term_ne", piece = "signage.wall_terminal", x = 90, y = 24, z = -216, f = 0 },
+    { id = "pw1_pipes_se", piece = "cipher_lab.machine_pipes", x = 168, y = 24, z = 42, f = 300 },
+    { id = "pw1_post_se", piece = "cipher_lab.pipe_post_b", x = 146, y = 24, z = 72, f = 0 },
   },
   doors = {
     { id = "to_spine", x = 0, y = 24, z = 256, r = 12, to = { room = "plus:lq05_spine", entry = 2 } },
-    { id = "to_trench", x = 244, y = 24, z = -20, r = 12, to = { room = "plus:lq05_trench", entry = 3 } },
+    { id = "to_trench", x = 244, y = 24, z = -20, r = 12, stepIn = true, _bld = "polishE", look = { room = "M4_out", set = 2, x = 240, y = 24, z = -20, f = 270 }, to = { room = "plus:lq05_trench", entry = 3 } }, -- polishE: the game's door panel (hm/HmDoor; shut while locked) - Wes stops, it opens, he walks in (polish/DoorStepB)
   },
 }

@@ -218,21 +218,21 @@ return {
       { species = 93, dex = 93, min = 38, max = 41, weight = 2 }, -- Haunter
       { species = 287, dex = 262, min = 38, max = 41, weight = 2 }, -- Mightyena
     } },
-    -- R8 The Tower Road (I8, Lv 40-44, built): a paved desert highway
+    -- R8 The Tower Road (I8; fix-plus 1: Lv 28-32 - the user plays it right after Phenac, built): a paved desert highway
     { id = "r8_sand", area = "r8", method = "walk", time = "day", stage = "M1_out_bf", mons = {
-      { species = 28, dex = 28, min = 42, max = 45, weight = 3 }, -- Sandslash
-      { species = 209, dex = 209, min = 40, max = 43, weight = 3 }, -- Snubbull
-      { species = 24, dex = 24, min = 42, max = 45, weight = 2 }, -- Arbok
+      { species = 28, dex = 28, min = 29, max = 32, weight = 3 }, -- Sandslash
+      { species = 209, dex = 209, min = 28, max = 31, weight = 3 }, -- Snubbull
+      { species = 24, dex = 24, min = 29, max = 32, weight = 2 }, -- Arbok
     } },
     { id = "r8_rock", area = "r8", method = "walk", time = "any", stage = "M1_out_bf", mons = {
-      { species = 75, dex = 75, min = 42, max = 45, weight = 3 }, -- Graveler
-      { species = 207, dex = 207, min = 40, max = 43, weight = 2 }, -- Gligar
-      { species = 383, dex = 305, min = 43, max = 46, weight = 1 }, -- Lairon
+      { species = 75, dex = 75, min = 29, max = 32, weight = 3 }, -- Graveler
+      { species = 207, dex = 207, min = 28, max = 31, weight = 2 }, -- Gligar
+      { species = 383, dex = 305, min = 29, max = 32, weight = 1 }, -- Lairon
     } },
     { id = "r8_night", area = "r8", method = "walk", time = "night", stage = "M1_out_bf", mons = {
-      { species = 53, dex = 53, min = 42, max = 45, weight = 2 }, -- Persian
-      { species = 93, dex = 93, min = 42, max = 45, weight = 2 }, -- Haunter
-      { species = 42, dex = 42, min = 42, max = 45, weight = 2 }, -- Golbat
+      { species = 53, dex = 53, min = 29, max = 32, weight = 2 }, -- Persian
+      { species = 93, dex = 93, min = 29, max = 32, weight = 2 }, -- Haunter
+      { species = 42, dex = 42, min = 29, max = 32, weight = 2 }, -- Golbat
     } },
     -- R9 The Canyon Road (I8, Lv 40-45, built): a deep canyon
     { id = "r9_sand", area = "r9", method = "walk", time = "day", stage = "S1_out_bf", mons = {

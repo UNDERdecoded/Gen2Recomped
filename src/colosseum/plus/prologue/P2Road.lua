@@ -29,10 +29,11 @@ M.stats = { applied = 0, storms = 0 }
 local DRIFT_Y, RELAY_Y, RANCH_Y = -6, 14, -60
 local NOT_DUG = { flag = "p2.dug", is = false }
 local ASKED = { flag = "p2.asked" }
+local DIG_HINT = { icon = "hand", verb = "DIG", y = 18 } -- sanddig1: the drifts' object hint (plus/ux/ObjectHints override)
 
 -- the pass's records (road units). Ids carry the p2_ / sq0x_ prefixes (the road's own ids are never reused).
 M.FLATS = {
-  { id = "p2_drift", x = 20, z = 2520, r = 120, ramp = 170, y = DRIFT_Y, road = false },
+  { id = "p2_drift", x = 20, z = 2520, r = 120, ramp = 170, y = DRIFT_Y, road = false, ground = "sand" }, -- offroad2: the buried convoy stands in SAND (was r1_stand_grass green; road/RoadOffroad1.groundFor)
   { id = "p2_relay", x = 450, z = 9000, r = 110, ramp = 160, y = RELAY_Y, road = false },
 }
 M.NPCS = {
@@ -53,9 +54,11 @@ M.PROPS = {
   { id = "p2_van_ness", piece = "cipher_lab.cipher_truck", x = 66, y = DRIFT_Y, z = 2440, f = 340, scale = 0.7 },
   { id = "p2_cart_tomas", piece = "outskirt.crate_wheel", x = -40, y = DRIFT_Y, z = 2596, f = 10, scale = 1.1 },
   { id = "p2_cart_barrel", piece = "pyrite.barrel_lying", x = -26, y = DRIFT_Y, z = 2600, f = 80, scale = 0.9 },
-  { id = "p2_drift_hale", piece = "original2.dune_skirt", x = 18, y = DRIFT_Y, z = 2474, f = 90, scale = 0.6, solid = false, when = NOT_DUG },
-  { id = "p2_drift_ness", piece = "original2.dune_skirt", x = 80, y = DRIFT_Y, z = 2444, f = 90, scale = 0.5, solid = false, when = { flag = "sq03.van", is = false } },
-  { id = "p2_drift_tomas", piece = "original2.dune_skirt", x = -30, y = DRIFT_Y, z = 2610, f = 270, scale = 0.5, solid = false, when = { flag = "sq03.cart", is = false } },
+  -- sanddig1: the three drifts are SCULPTED SAND MOUNDS (plus/desert/SandDrift1: terrain-hugging, the road's sand map, a shovel, collision)
+  -- piled against each vehicle's side (lean -1 = the crest on the vehicle side); they were a dune-skirt edge piece (a flat "plane")
+  { id = "p2_drift_hale", sandDrift = { w = 20, d = 40, h = 12, lean = -1, seed = 3, wind = 200 }, x = 22, y = DRIFT_Y, z = 2474, f = 20, when = NOT_DUG }, -- sanddig1
+  { id = "p2_drift_ness", sandDrift = { w = 16, d = 30, h = 8, lean = -1, seed = 9, wind = 200 }, x = 81, y = DRIFT_Y, z = 2442, f = 340, when = { flag = "sq03.van", is = false } }, -- sanddig1
+  { id = "p2_drift_tomas", sandDrift = { w = 18, d = 30, h = 9, lean = 1, seed = 14, wind = 200 }, x = -32, y = DRIFT_Y, z = 2622, f = 100, when = { flag = "sq03.cart", is = false } }, -- sanddig1
   { id = "p2_fuel", piece = "outskirt.drums_green_pair", x = -18, y = DRIFT_Y, z = 2448, f = 0, scale = 0.8 },
   { id = "p2_crates_d", piece = "outskirt.crate_weathered_a", x = 40, y = DRIFT_Y, z = 2580, f = 30, scale = 0.6 },
   { id = "p2_drift_rock", piece = "desert.rock_cluster", x = -80, y = DRIFT_Y, z = 2470, f = 0, scale = 0.9 },
@@ -73,7 +76,9 @@ M.PROPS = {
   { id = "p2_fence_r2", piece = "outskirt.fence_run_b", x = 520, y = RELAY_Y, z = 8900, f = 90, scale = 0.7 },
   { id = "p2_cart_corra", piece = "outskirt.crate_wheel", x = 440, y = RELAY_Y, z = 8934, f = 0, scale = 1.0 },
   { id = "p2_parcels", piece = "outskirt.crate_weathered_b", x = 426, y = RELAY_Y, z = 8920, f = 20, scale = 0.6 },
-  { id = "p2_cactus_r", piece = "original3.cactus_saguaro", x = 572, y = RELAY_Y, z = 8890, f = 0, scale = 0.9 },
+  -- fix-plus 1 (the prologue audit, ground probe on R1): the cactus off the relay flat stood 20 u in the air (y -6 = its ground);
+  -- the two cairns sat 3-4 u in the ground (y = the ground there)
+  { id = "p2_cactus_r", piece = "original3.cactus_saguaro", x = 572, y = -6, z = 8890, f = 0, scale = 0.9 },
   { id = "p2_grass_r", piece = "original3.dry_grass", x = 560, y = RELAY_Y, z = 9050, f = 0, solid = false },
   { id = "p2_shrub_r", piece = "original.desert_shrub", x = 576, y = RELAY_Y, z = 9030, f = 0, solid = false },
   -- SABLE RANCH: the three blown-off fence posts
@@ -81,8 +86,8 @@ M.PROPS = {
   { id = "sq05_post2", piece = "original.road_gate_post", x = 360, y = RANCH_Y, z = 15330, f = 20, scale = 0.6, when = { flag = "sq05.post2", is = false } },
   { id = "sq05_post3", piece = "original.road_gate_post", x = 330, y = RANCH_Y, z = 15640, f = 120, scale = 0.6, when = { flag = "sq05.post3", is = false } },
   -- the old drivers' cairns (SQ06)
-  { id = "sq06_cairn1", piece = "desert.rock_stack", x = 752, y = 1, z = 5200, f = 0, scale = 0.55 },
-  { id = "sq06_cairn2", piece = "desert.rock_stack", x = 851, y = -29, z = 7000, f = 40, scale = 0.55 },
+  { id = "sq06_cairn1", piece = "desert.rock_stack", x = 752, y = 4, z = 5200, f = 0, scale = 0.55 },
+  { id = "sq06_cairn2", piece = "desert.rock_stack", x = 851, y = -25, z = 7000, f = 40, scale = 0.55 },
   { id = "sq06_cairn3", piece = "desert.rock_stack", x = -888, y = 79, z = 11400, f = 80, scale = 0.6 },
 }
 M.BUILDINGS = {
@@ -90,9 +95,10 @@ M.BUILDINGS = {
 }
 M.TRIGGERS = {
   { id = "p2_drift_t", x = 20, y = DRIFT_Y, z = 2520, w = 90, d = 90, script = "p2.drift", when = ASKED },
-  { id = "p2_dig_lead", x = 26, y = DRIFT_Y, z = 2478, w = 9, d = 9, script = "p2.dig_lead", when = { all = { ASKED, NOT_DUG } } },
-  { id = "sq03_dig_van", x = 86, y = DRIFT_Y, z = 2450, w = 8, d = 8, script = "sq03.dig_van", when = { all = { ASKED, { flag = "sq03.van", is = false } } } },
-  { id = "sq03_dig_cart", x = -30, y = DRIFT_Y, z = 2618, w = 8, d = 8, script = "sq03.dig_cart", when = { all = { ASKED, { flag = "sq03.cart", is = false } } } },
+  -- sanddig1: each dig box covers its drift (A facing it within reach; never on bump), the hand icon + "DIG" under the A
+  { id = "p2_dig_lead", x = 22, y = DRIFT_Y, z = 2474, w = 12, d = 20, script = "p2.dig_lead", walkIn = false, uxHint = DIG_HINT, when = { all = { ASKED, NOT_DUG } } }, -- sanddig1
+  { id = "sq03_dig_van", x = 81, y = DRIFT_Y, z = 2442, w = 9, d = 15, script = "sq03.dig_van", walkIn = false, uxHint = DIG_HINT, when = { all = { ASKED, { flag = "sq03.van", is = false } } } }, -- sanddig1
+  { id = "sq03_dig_cart", x = -32, y = DRIFT_Y, z = 2622, w = 15, d = 10, script = "sq03.dig_cart", walkIn = false, uxHint = DIG_HINT, when = { all = { ASKED, { flag = "sq03.cart", is = false } } } }, -- sanddig1
   { id = "sq04_can", x = -18, y = DRIFT_Y, z = 2460, w = 8, d = 8, script = "sq04.can", when = { all = { { flag = "sq04.asked" }, { flag = "sq04.can", is = false } } } },
   { id = "p2_relay_t", x = 404, y = RELAY_Y, z = 9000, w = 30, d = 60, script = "p2.relay", when = { flag = "p2.relay", is = false } },
   { id = "sq04_gen", x = 442, y = RELAY_Y, z = 9012, w = 7, d = 8, script = "sq04.generator" },
@@ -120,6 +126,7 @@ function M.apply(c)
   road.segment.flats = road.segment.flats or {}
   local n = add(road.segment.flats, M.FLATS) + add(road.npcs, M.NPCS) + add(road.props, M.PROPS) + add(road.buildings, M.BUILDINGS) + add(road.triggers, M.TRIGGERS)
   if n > 0 then M.stats.applied = M.stats.applied + 1 end
+  pcall(function() require("src.colosseum.plus.desert.SandDrift1").install() end) -- sanddig1: the drifts' model builder in before the first room inject
   return true, n
 end
 

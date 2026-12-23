@@ -88,6 +88,7 @@ function M.bank(app, s, i, r, src, groups)
   local b = f._xd18banks[src.bank]
   if b == nil then b = X.parse(bytes) or false; f._xd18banks[src.bank] = b end
   if not b then return nil end
+  do local okT, g37 = pcall(require("src.xd.Xd37Tex").fix, f, P.data(f), src.bank, bytes); if okT and g37 then groups = g37 end end -- xd37b: animated / I4 textures
   local sys = X.new(b, groups, r, W.length(r))
   sys.mirror = {}
   for gi, g in ipairs(groups or {}) do
@@ -187,6 +188,7 @@ function M.install()
     local n0 = #ev
     local r = oBall(self, ch, ev)
     if fake then m.shadowId = nil end
+    if fake then pcall(require("src.xd.Xd19Battle").throwLine, self, ch, ev, n0) end -- xd19: a wild catch's throw line (0x80219668: "threw the <ball>", 20476)
     local dmg, caught, shakes
     for i = n0 + 1, #ev do
       local e = ev[i]

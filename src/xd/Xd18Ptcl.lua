@@ -220,7 +220,7 @@ end
 function Sys:emit(n, count)
   local s = self.s
   for _, c in ipairs(n.kids) do
-    for _ = 1, count do
+    for ci = 1, count do
       if c.type == 0 then self:spawnNode(c, n)
       elseif (c.type == 1 or c.type == 6) and #self.leaves < M.MAX_QUADS then
         local a = c.at
@@ -235,6 +235,11 @@ function Sys:emit(n, count)
           q.spin = f32(s, a + 0x28) + self:rand() * f32(s, a + 0x2C)
           q.mirror = floor(fl / 0x20) % 2 == 1 and self:rand() < 0.5
           q.c0, q.c1, q.ac = u32(s, a + 0x38), u32(s, a + 0x3C), u32(s, a + 0x40) -- colour curves (primary, environment), alpha curve
+          q.blend37 = M.blendOf(u32(s, a + 0x48)) -- xd37b
+          if M.ENV37 ~= false then -- xd37b: +0x3C is an environment curve only when it points inside the bank (x145's flames hold 0x93F94008 / 0x14044008 there: not offsets - round 18 drew them with a grey 128 environment = white-edged squares)
+            if q.c1 and (q.c1 == 0 or q.c1 + 0x0C > #s) then q.c1 = nil end
+            if q.c0 and (q.c0 == 0 or q.c0 + 0x0C > #s) then q.c0 = nil end
+          end
         else
           q.tex, q.frames = texGroup(self, u32(s, a + 0x1C))
           q.w = f32(s, a + 4); q.h = q.w; q.wc = u32(s, a + 8); q.hc = q.wc
@@ -248,12 +253,35 @@ function Sys:emit(n, count)
         local th, ph = 2 * pi * self:rand(), math.acos(2 * self:rand() - 1)
         q.vx, q.vy, q.vz = spd * math.sin(ph) * cos(th) * (n.wsx or 1), spd * math.cos(ph) * (n.wsy or 1), spd * math.sin(ph) * sin(th) * (n.wsz or 1)
         q.x, q.y, q.z, q.age = n.wx or 0, n.wy or 0, n.wz or 0, 0
+        if M.SHAPE19 ~= false then -- xd19: the emission shape read (Xd19Ptcl: 0x80134314 place + N+0x74 velocity), in the node's world scale
+          local okS, px, py, pz, vx, vy, vz = pcall(require("src.xd.Xd19Ptcl").spawn, f32, u16, s, na, n.emitted + ci - 1, function() return self:rand() end)
+          if okS then
+            local sx, sy, sz = n.wsx or 1, n.wsy or 1, n.wsz or 1
+            q.x, q.y, q.z = q.x + px * sx, q.y + py * sy, q.z + pz * sz
+            q.vx, q.vy, q.vz = vx * sx, vy * sy, vz * sz
+            M.stats.shaped = (M.stats.shaped or 0) + 1
+          end
+        end
         q.ks = n.wsx or 1
         if q.tex then self.leaves[#self.leaves + 1] = q end
       end
     end
   end
   n.emitted = n.emitted + count
+end
+
+-- xd37b: THE BILLBOARD'S BLEND (+0x48). The disc's billboards carry 0x04000400 (1,822) or 0x08000800 (1,153) there (11
+-- 0x08000400, 10 0x04000000); the DARK ones (the Shadow aura's x145 rows 5 / 7: colour 15/6/30, 36/14/73 - the purple-
+-- black smoke Dolphin shows round a Shadow POKeMON: kit xd/bfx1 frames/b224i f926-980) are the 0x0800 ones, the glows /
+-- flames / sparks 0x0400. Read as the high half: 0x0400 = additive, 0x0800 = alpha-blended (RECONSTRUCTED from the data and
+-- the frames: the GX blend call of the 3.2 draw is not traced). Round 18 drew every billboard additive: the dark smoke
+-- came out as a bright purple column.
+M.BLEND37 = true
+function M.blendOf(w)
+  if M.BLEND37 == false or not w then return "add" end
+  local hi = math.floor(w / 0x10000) % 0x10000
+  if hi == 0x0800 then return M.DARK_BLEND37 or "alpha" end -- (subtract tried: green fringes on the grass, not Dolphin's)
+  return "add"
 end
 
 function Sys:generator(gen)
@@ -364,12 +392,17 @@ function Sys:update()
         local r0, g0, b0, r1, g1, b1 = 255, 255, 255, nil, nil, nil
         if q.c0 and q.c0 ~= 0 then r0, g0, b0 = M.colour(s, q.c0, t) end
         if q.c1 and q.c1 ~= 0 then r1, g1, b1 = M.colour(s, q.c1, t) end
+        if M.COL37 ~= false then -- xd37b: the billboard's colour bytes are 0x80 = 1.0 like the node's (0x80132C94: x 2 / 256) - round 18 took them as 0xFF = 1.0 (the aura's flames at half brightness)
+          if q.c0 and q.c0 ~= 0 then r0, g0, b0 = r0 * 2, g0 * 2, b0 * 2 end
+          if r1 then r1, g1, b1 = r1 * 2, g1 * 2, b1 * 2 end
+        end
+        if q.blend37 == "sub" then r1 = nil end -- xd37b: subtracted unweighted (ParticleDraw1's GX_BM_SUBTRACT): texel x primary only, so the quad's edge subtracts nothing
         if q.ac and q.ac ~= 0 then a = a * math.max(0, math.min(1, M.curve(s, q.ac, t))) end
         local col = { math.min(255, r0 * (n.cr or 1)), math.min(255, g0 * (n.cg or 1)), math.min(255, b0 * (n.cb or 1)), 255 * a }
-        local env = r1 and { math.min(255, r1 * (n.cr or 1)), math.min(255, g1 * (n.cg or 1)), math.min(255, b1 * (n.cb or 1)), 255 * a } or nil
+        local env = r1 and { math.min(255, r1 * (n.cr or 1)), math.min(255, g1 * (n.cg or 1)), math.min(255, b1 * (n.cb or 1)), M.ENV37 ~= false and 0 or 255 * a } or nil -- xd37b: the environment's alpha 0 (alpha = the texel's x the billboard's: Dolphin's soft-edged aura smoke, b224i)
         parts[#parts + 1] = { x = q.x, y = q.y, z = q.z, size = math.max(w, h) / 2, ax = w / math.max(w, h), ay = h / math.max(w, h),
           tex = q.tex, pose = q.frames > 1 and floor(t * q.frames) % q.frames or 0, rot = q.rot, flipS = q.mirror,
-          col = col, colT = col, colN = 0, colR = 0, kind = 0x400 + 0x400000 + (env and 0x80 or 0), texOn = true,
+          col = col, colT = col, colN = 0, colR = 0, kind = 0x400 + (q.blend37 == "alpha" and 0 or q.blend37 == "sub" and 0x800000 or 0x400000) + (env and 0x80 or 0), texOn = true, -- xd37b: the billboard's blend word
           env = env, envT = env, envN = 0, envR = 0, primEnv = env and true or nil, mirror = self.mirror and self.mirror[q.tex] or nil }
       end
     end

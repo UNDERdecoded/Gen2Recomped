@@ -32,6 +32,7 @@ local Cmdl = require("src.colosseum.CmdlFormat")
 
 local M = {}
 M.HANDOFF_S = 0.8
+M.MODEL = "road_pola.road_gate" -- polishA round 2: the town gates are an ORIGINAL model (make_library_models_pola.py), not flat boxes (nil = round 6's boxes)
 M.JOURNEY_FADE_MS = 2000      -- the map floor's post: music fade after a journey (0x800255A4)
 M.MUSIC_WINDOW = 3            -- s after the hand-off in which a song request gets that fade
 M.stats = { builds = 0, handoffs = 0, musicFades = 0 }
@@ -193,7 +194,7 @@ function M.build(seg, segDef, gateAt, skip)
     local accent = imp.accent or (M.STYLES[style] and M.STYLES[style].accent) or { 200, 160, 80 }
     local B = newBuf()
     local zg = which == "a" and gateAt or (seg.length - gateAt)
-    M.gate(B, fr, seg, zg, accent)
+    if not M.MODEL then M.gate(B, fr, seg, zg, accent) end -- polishA round 2: the gate is the library model (road/RoadDecor places road_pola.road_gate); M.gate stays the box builder (tests, MODELS+ wrap)
     if not (skip and skip[which]) then M.impostor(B, fr, seg, style, zg, which == "a" and -1 or 1, accent) end
     local bytes = Cmdl.build({ meshes = { { verts = B.v, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0 } } }, function() return nil end)
     local ok, mesh = pcall(CmdlMesh.fromBytes, bytes)

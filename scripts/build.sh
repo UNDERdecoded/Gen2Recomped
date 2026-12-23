@@ -63,6 +63,38 @@ say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarn:\033[0m %s\n' "$*" >&2; }
 fail() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
+# discord1: THE DISCORD SOCIAL SDK, shipped next to the game so players copy
+# nothing (src/online/discord/SocialSdk.lua finds it there). Taken at build
+# time from the git-ignored vendor/discord_social_sdk/<platform>/ (see
+# docs/discord-setup.md "Shipping the SDK"), or from $DISCORD_SOCIAL_SDK_DIR
+# (an unzipped SDK: bin/release, lib/release). Never from the repo's history.
+# Missing: the build goes on; that build has sign-in but no friends/invites.
+#   ship_discord_sdk <windows-x64|linux-x64|macos> <file name> <destination dir>
+ship_discord_sdk() {
+  local plat="$1" name="$2" dest="$3" src="" c notices
+  local env_dir="${DISCORD_SOCIAL_SDK_DIR:-}"
+  if [ -n "$env_dir" ]; then
+    for c in "$env_dir/$plat/$name" "$env_dir/bin/release/$name" "$env_dir/lib/release/$name" "$env_dir/$name"; do
+      if [ -f "$c" ]; then src="$c"; break; fi
+    done
+  fi
+  if [ -z "$src" ] && [ -f "$ROOT/vendor/discord_social_sdk/$plat/$name" ]; then
+    src="$ROOT/vendor/discord_social_sdk/$plat/$name"
+  fi
+  if [ -z "$src" ]; then
+    warn "Discord Social SDK ($plat/$name) not found: this build has Discord sign-in but no friends/invites."
+    warn "put it in vendor/discord_social_sdk/$plat/ or set DISCORD_SOCIAL_SDK_DIR (docs/discord-setup.md)"
+    return 0
+  fi
+  mkdir -p "$dest"
+  cp "$src" "$dest/$name"
+  for notices in "$(dirname "$src")/License-Notices.txt" "$(dirname "$src")/../License-Notices.txt" \
+                 "$(dirname "$src")/../../License-Notices.txt"; do
+    if [ -f "$notices" ]; then cp "$notices" "$dest/discord_social_sdk_notices.txt"; break; fi
+  done
+  say "Discord Social SDK: shipped $name ($plat)"
+}
+
 # RecompLauncher reads recomplauncher.json from the top of a release zip, next
 # to the program (and from the root of an AppImage), never from the repo, so
 # every desktop archive carries the repo-root copy.  $1: a zip to add it to.
@@ -229,6 +261,8 @@ build_mac() {
     warn "icons/icon.icns missing (run tools/make_icons.py); keeping LÖVE's icon"
   fi
 
+  # discord1: in the bundle's Frameworks, so codesign --deep signs it with the app
+  ship_discord_sdk macos libdiscord_partner_sdk.dylib "$out_app/Contents/Frameworks"
   local id="$IDENTITY"
   if [ -z "$id" ]; then
     id="$(security find-identity -v -p codesigning 2>/dev/null | grep 'Developer ID Application' | head -1 | sed -E 's/^[^"]*"(.*)"$/\1/' || true)"
@@ -351,6 +385,7 @@ build_win() {
   mkdir -p "$out_dir"
   cp "$love_dir"/*.dll "$out_dir"/
   cp "$love_dir"/license.txt "$out_dir"/ 2>/dev/null || true
+  ship_discord_sdk windows-x64 discord_partner_sdk.dll "$out_dir" # discord1: beside Gen2Recomped.exe
 
   local exe="$WORK/love-icon.exe"
   cp "$love_dir/love.exe" "$exe"
@@ -438,6 +473,7 @@ build_linux() {
   # /recomplauncher.json inside the AppImage (RecompLauncher reads it there)
   [ -f "$RECOMPLAUNCHER_JSON" ] || fail "recomplauncher.json missing at the repo root"
   cp "$RECOMPLAUNCHER_JSON" "$appdir/recomplauncher.json"
+  ship_discord_sdk linux-x64 libdiscord_partner_sdk.so "$appdir/discord_social_sdk" # discord1
   # `sed -i` takes a MANDATORY backup suffix on BSD and forbids one on GNU, so
   # no single spelling works on both -- and `sed -i ''` on Linux silently ate
   # the next argument as the script, which is why this step could only ever run

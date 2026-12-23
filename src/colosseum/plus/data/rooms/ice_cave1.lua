@@ -78,6 +78,11 @@ return {
       { 90, 16, -214, 22, c = { 0.45, 0.72, 1.0 }, a = 0.24, pulse = 1.1 } },
     grade = { 0.5, 0.72, 1.0, 0.07, vignette = 0.7 },
   },
+  -- polishC: the MELTWATER CHANNEL runs (an animated sheet over the puzzle's still gap water) until ICE freezes it
+  ocean = { lake = { water = {}, y = 0.6, minY = 0.4, dim = 0.85,
+    sheets = { { { 75, -236 }, { 90, -239 }, { 105, -235 }, { 106, -192 }, { 90, -189 }, { 74, -193 }, when = { flag = "ice.channel_frozen", is = false } },
+      -- polishC2: the VALVE's ice wall, melted by FIRE, leaves moving meltwater in the alcove's mouth (each sheet its own `when`)
+      { { -106, -176 }, { -80, -179 }, { -54, -175 }, { -52, -157 }, { -80, -153 }, { -107, -158 }, when = { flag = "ice.valve_thawed" } } } } },
   doors = {
     { id = "cave1_out", x = 0, y = 0, z = 212, r = 10, to = { room = "plus:ice_road", entry = 4 } },
     { id = "to_cave2", x = 90, y = 0, z = -246, r = 10, to = { room = "plus:ice_cave2", entry = 1 } },
@@ -105,6 +110,6 @@ return {
   },
   finds = {
     { id = "cave1_f1", x = 126, z = -130, item = 2, n = 3 },                    -- ULTRA BALL x3 on the landing
-    { id = "cave1_f2", x = -126, z = 176, item = 212, n = 1, hidden = true },  -- NEVERMELTICE in the porch's drift
+    { id = "cave1_f2", x = -96, z = 176, item = 212, n = 1, hidden = true },  -- NEVERMELTICE at the foot of the porch's drift (polishC: was inside the drift's rock, -126,176 - unreachable)
   },
 }

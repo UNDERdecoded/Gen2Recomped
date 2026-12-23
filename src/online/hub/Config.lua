@@ -84,6 +84,22 @@ local DEFAULTS = {
     addresses = false,       -- full IPs in the log (default: last octet hidden)
   },
   statusSeconds = 30,        -- <dataDir>/status.json refresh
+  -- DISCORD (src/online/hub/DiscordHub.lua, docs/discord-setup.md), all
+  -- OPTIONAL: games sign in with Discord on their own (public client), and
+  -- private lobbies never need a hub. A hub adds: linking a Discord account
+  -- to the hub's world identity, https invite pages, the /invite /join bot.
+  -- The secrets are NEVER here: POKEPORT_DISCORD_CLIENT_SECRET and
+  -- POKEPORT_DISCORD_BOT_TOKEN are environment variables of the hub only.
+  discord = {
+    enabled = false,
+    applicationId = "1541283827459170324", -- public
+    publicUrl = "",          -- this hub's https address (TLS proxy in front), e.g. "https://hub.example.org"
+    httpPort = 7800,         -- the HTTP port the proxy forwards to (callback, invite pages, bot)
+    httpBind = "127.0.0.1",  -- behind a proxy on this machine; "*" when the hub serves HTTP itself
+    publicKey = "",          -- the app's interactions PUBLIC key (hex), for the bot's slash commands
+    bot = false,             -- answer /invite and /join (needs publicKey; registering needs the bot token)
+    sessionDays = 180,       -- a hub link lasts this long without use
+  },
   test = {                   -- for the test harnesses only
     simulateBlockedPunch = false,
   },
@@ -203,6 +219,17 @@ function Config.validate(cfg)
   end
   if cfg.publicAddress ~= nil and type(cfg.publicAddress) ~= "string" then
     fatal[#fatal + 1] = "publicAddress is a string"
+  end
+  if cfg.discord.enabled then -- discord1
+    if not portOk(cfg.discord.httpPort) then fatal[#fatal + 1] = "discord.httpPort must be 1..65535" end
+    if cfg.discord.publicUrl == "" then
+      warn[#warn + 1] = "discord.publicUrl is empty: Discord can't send players back here (hub sign-in off)"
+    elseif not cfg.discord.publicUrl:match("^https?://[%w%.%-:%[%]]+/?$") then
+      fatal[#fatal + 1] = "discord.publicUrl is a base address like \"https://hub.example.org\""
+    end
+    if cfg.discord.bot and not tostring(cfg.discord.publicKey):match("^%x+$") then
+      warn[#warn + 1] = "discord.bot needs discord.publicKey (the app's public key, hex); the bot stays off"
+    end
   end
   if not (cfg.relay.enabled or cfg.rendezvous.enabled or cfg.tournaments.enabled
           or cfg.gts.enabled or cfg.world.enabled or #cfg.worlds > 0) then

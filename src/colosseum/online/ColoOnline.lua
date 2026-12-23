@@ -730,6 +730,7 @@ function CO:postUpdate(dt)
     local okS, errS = pcall(require("src.colosseum.online.ColoSelfLook").step, f, dt)
     if not okS and not self.selfWarned then self.selfWarned = true; log("self look: %s", tostring(errS)) end
   end
+  pcall(function() require("src.colosseum.online.ColoBusy").step(self, c) end) -- onlinebusy1: talk / scene / menu / battle = BUSY to the others
   local isIn = c ~= nil and c.state == "in"
   if isIn and not self.wasIn then
     self:note(("Joined %s."):format(tostring(c.world and c.world.name or "the world")))
@@ -763,6 +764,12 @@ function CO:goLobby()
   local f = self:field()
   local Trip = require("src.colosseum.online.ColoLobbyTrip")
   local me = self
+  -- onlinebusy1: already in the hall: the counter becomes the lobby's in place
+  if Trip.hereOffer and Trip.hereOffer(f) then
+    Trip.enterHere(f)
+    self:note("PYRITE COLOSSEUM's counter takes link entries. (LINK: LEAVE THE LOBBY)")
+    return true
+  end
   local trip, why = Trip.go(f, function() me:note("Back where you were.") end)
   if not trip then self:say("You can't go to the lobby now. (" .. tostring(why) .. ")") return false end
   self:note("To PYRITE COLOSSEUM's counter. (LINK: LEAVE THE LOBBY)")
@@ -1141,10 +1148,14 @@ function CO:drawLookPreview(rowId, colour, sr, parts)
   -- round 2: the per-part colours (ColoPresence.dressed: the same proxy the ghosts wear)
   local LP = require("src.colosseum.online.ColoLookParts")
   local key = rec.file .. "|" .. LP.signature(parts)
-  if not self.pvActor or self.pvKey ~= key or self.pvModels ~= f.models then
-    local worn, tint = Pres().dressed(f, m, parts, nil)
+  -- look-fix 1: dressed straight through for the rows on screen NOW, never a
+  -- queued result for older rows (src/colosseum/online/ColoLookFix1.lua)
+  local LF = require("src.colosseum.online.ColoLookFix1")
+  if not self.pvActor or self.pvKey ~= key or self.pvModels ~= f.models or LF.previewStale(self, f, m, key) then
+    local worn, tint, why = LF.previewDress(f, m, parts)
     self.pvActor = Actor.new(worn, row, 0, 0, 0, 0)
     self.pvKey, self.pvModels, self.pvTint = key, f.models, tint
+    LF.noteResult(self, key, why)
   end
   colour = colour or self.pvTint
   local a = self.pvActor

@@ -62,7 +62,7 @@ return {
   title = "THE SPAN",
   -- 1 = off the containment hall's west door (the north ledge); 2 = (unused) the south ledge
   entries = { { 0, 0, -256, 0 }, { 60, 0, 236, 180 } },
-  ground = {
+  ground = { portalsE = { { x = 0, z = -292, w = 30, h = 34, face = 0, depth = 16 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "cave", x0 = -200, z0 = -300, x1 = 200, z1 = 260,
     wallH = -2,
     south = { h = -2, gaps = { { 42, 78 } }, porch = 28 },

@@ -28,7 +28,8 @@ return {
     dress = { floor = EARTH, wall = ROCK, trim = ROCK, plate = PAVE },
     clear = { 0.01, 0.012, 0.018 },
     light = { amb = { 0.22, 0.24, 0.28 }, inf = { { 0.15, 0.95, 0.25, 0.45, 0.5, 0.55 } } },
-    polish = { edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 30, clear = { 0 } },
+    polish = { doorways = { { x = 0, z = -302, y = 0, f = 0, kind = "rock", w = 26, h = 30, depth = 14 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+       edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 30, clear = { 0 } },
       faces = { inset = 1, peaks = 4, tint = { 150, 160, 150 } }, scree = { n = 3, r = 6, h = 4 },
       surfaces = { moss = MOSS, pave = PAVE },
       patches = { { x = 0, z = 170, r = 46, s = "pave", tint = { 190, 190, 180 } }, { x = 0, z = 30, r = 30, s = "moss", tint = { 150, 180, 140 } }, { x = -150, z = 0, r = 30, s = "moss", tint = { 150, 180, 140 } } },
@@ -79,6 +80,12 @@ return {
   },
   zones = { { id = "e11_stair_wild", x = 20, y = 0, z = -130, w = 120, d = 80, h = 30, table = "dex_post.depths_low_floor", rate = 0.03 } },
   props = {
+    { id = "pD2_d1", piece = "relic_forest.rock_moss_a", x = 49, y = 60, z = 167, f = 0, scale = 0.95, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "relic_forest.rock_moss_b", x = -49, y = 60, z = 167, f = 315, scale = 0.71, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "mt_battle.fern_a", x = -33, y = 60, z = 124, f = 225, scale = 0.73, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "mt_battle.fern_b", x = 41, y = 60, z = 127, f = 15, scale = 0.69, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "relic_forest.root_snake", x = -1, y = 43, z = 76, f = 195, scale = 0.63, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    -- polishD (removed) { id = "pD_heart_arch", piece = "agate.root_arch", x = 0, y = 60, z = 250, f = 0, scale = 0.8, solid = false }, -- polishD: the root arch over the way up into the heart
     -- the top landing: the keepers' old basket and lanterns, the moss lamp's stone
     { id = "st_lamp1", piece = "relic_forest.rock_moss_a", x = 40, y = 60, z = 198, f = 0, scale = 0.6, solid = false },
     { id = "st_lamp2", piece = "relic_forest.rock_moss_b", x = 42, y = 40, z = 52, f = 0, scale = 0.6, solid = false },
@@ -86,7 +93,7 @@ return {
     { id = "st_lantern1", piece = "lights.barrel_lantern", x = -30, y = 60, z = 230, f = 0, solid = false },
     { id = "st_lantern2", piece = "lights.barrel_lantern", x = 30, y = 60, z = 230, f = 0, solid = false },
     { id = "st_stump1", piece = "agate.stump", x = -50, y = 60, z = 150, f = 40, scale = 0.6 },
-    { id = "st_basket", piece = "original2.produce_crates", x = -40, y = 60, z = 214, f = 10, scale = 0.4 },
+    { id = "st_basket", piece = "interiors.crate_stack_small", x = -40, y = 60, z = 214, f = 10, scale = 0.52 }, -- polishD
     -- the TIME GROVE's roots hanging through the shaft, and roots down its walls
     { id = "st_hang1", piece = "agate.root_hanging", x = 60, y = 110, z = 120, f = 0, scale = 1.6, solid = false },
     { id = "st_hang2", piece = "agate.root_hanging", x = -80, y = 110, z = 60, f = 60, scale = 1.8, solid = false },
@@ -112,8 +119,8 @@ return {
     { id = "st_fern5", piece = "mt_battle.fern_a", x = -20, y = 40, z = 50, f = 0, solid = false },
     { id = "st_fern6", piece = "mt_battle.fern_b", x = 30, y = 60, z = 150, f = 0, solid = false },
     { id = "st_rope", piece = "original2.rope_coil", x = 40, y = 40, z = 0, f = 0, scale = 0.6, solid = false },
-    { id = "st_crates", piece = "original2.produce_crates", x = -10, y = 40, z = 6, f = 30, scale = 0.4 },
-    { id = "st_aid", piece = "original2.produce_crates", x = -110, y = 0, z = -262, f = 0, scale = 0.45 },
+    { id = "st_crates", piece = "interiors.crate_stack_small", x = -10, y = 40, z = 6, f = 30, scale = 0.52 }, -- polishD
+    { id = "st_aid", piece = "interiors.crate_stack_small", x = -110, y = 0, z = -262, f = 0, scale = 0.59 }, -- polishD
     { id = "st_lantern3", piece = "lights.barrel_lantern", x = -30, y = 0, z = -270, f = 0, solid = false },
     { id = "st_lantern4", piece = "lights.barrel_lantern", x = 30, y = 0, z = -270, f = 0, solid = false },
     -- legends18 cave dressing (lua18/dress18.lua): ferns, mossy rocks, shards, roots, logs over the floors and landings
@@ -184,7 +191,7 @@ return {
     { id = "d18_65", piece = "mt_battle.fern_b", x = 144, y = 0, z = -87, f = 332, scale = 0.84, solid = false }, -- legends18 cave dressing
     { id = "d18_66", piece = "desert.rock_pair_low", x = -161, y = 0, z = -192, f = 299, scale = 0.62 }, -- legends18 cave dressing
     { id = "d18_67", piece = "desert.stone_b", x = -137, y = 0, z = -165, f = 322, scale = 0.75 }, -- legends18 cave dressing
-    { id = "d18_68", piece = "original3.cactus_barrel", x = -16, y = 0, z = -55, f = 45, scale = 0.86 }, -- legends18 cave dressing
+    { id = "d18_68", piece = "relic_forest.rock_moss_a", x = -16, y = 0, z = -55, f = 45, scale = 0.60 }, -- legends18 cave dressing -- polishD
     { id = "d18_69", piece = "desert.stone_c", x = 33, y = 0, z = -202, f = 8, scale = 0.50 }, -- legends18 cave dressing
     { id = "d18_70", piece = "relic_forest.rock_moss_a", x = 44, y = 0, z = -108, f = 226, scale = 0.74 }, -- legends18 cave dressing
     { id = "d18_71", piece = "relic_forest.rock_moss_b", x = 132, y = 0, z = -105, f = 29, scale = 0.65 }, -- legends18 cave dressing
@@ -194,7 +201,7 @@ return {
     { id = "d18_75", piece = "original3.fallen_log", x = 127, y = 0, z = -18, f = 30, scale = 0.52 }, -- legends18 cave dressing
   },
   doors = {
-    { id = "to_heart", x = 0, y = 60, z = 246, r = 12, to = { room = "plus:lq15_heart", entry = 2 } },
+    { id = "to_heart", x = 0, y = 60, z = 238, r = 12, to = { room = "plus:lq15_heart", entry = 2 } }, -- polishD
     { id = "to_archive", x = 0, y = 0, z = -290, r = 12, to = { room = "plus:e11_archive", entry = 1 } },
   },
 }

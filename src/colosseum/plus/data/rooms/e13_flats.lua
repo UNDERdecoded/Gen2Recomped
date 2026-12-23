@@ -159,7 +159,7 @@ return {
   },
   finds = {
     { id = "e13_flats_f1", x = -150, z = 40, item = 25, n = 1, hidden = true },   -- MAX REVIVE in the bones
-    { id = "e13_flats_f2", x = 300, z = 470, item = 108, n = 2 },                 -- STARDUST x2 by the drums
+    { id = "e13_flats_f2", x = 262, z = 446, item = 108, n = 2 }, -- polishC: on the open bed by the drums (was 300,470 - inside the rim rock)                 -- STARDUST x2 by the drums
   },
   doors = {
     { id = "to_road", x = 0, y = 0, z = 508, r = 14, to = { room = "plus:road_r1", entry = 99 } },

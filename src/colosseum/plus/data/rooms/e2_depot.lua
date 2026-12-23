@@ -57,7 +57,9 @@ return {
         flat = { { 0, -9, 34 }, { 0, 160, 30 }, { 76, -166, 18 }, { -54, -186, 18 } } },
     },
   },
-  cellKit = { theme = "realgam", seed = 67, keep = { { -40, -30, 40, 20 }, { -30, 120, 30, 200 }, { -40, -150, 40, -40 } },
+  cellKit = { theme = "realgam", seed = 67, -- polishC: a ROAD CREW's depot - road gear, drums, crates (Realgam's planters / urn lamps did not belong)
+    pieces = { { "outskirt.drums_green_pair", 1.0 }, { "under.crate_stack", 0.8 }, { "pyrite.barrel_group", 0.9 }, { "original.road_barrier", 0.8 },
+      { "cipher_lab.metal_crate", 0.9 }, { "under.barrels_pair", 1.0 }, { "pyrite.crates_low", 1.0 } }, keep = { { -40, -30, 40, 20 }, { -30, 120, 30, 200 }, { -40, -150, 40, -40 } },
     runs = { { -118, 150, -118, 190, 1, 0 }, { 118, 150, 118, 190, -1, 0 }, { -126, 110, -126, 150, 1, 0 }, { 126, 110, 126, 150, -1, 0 }, { -126, 70, -126, 110, 1, 0 }, { 116, 70, 116, 110, -1, 0 }, { -114, 30, -114, 70, 1, 0 }, { 114, 30, 114, 70, -1, 0 }, { -114, -10, -114, 30, 1, 0 }, { 114, -10, 114, 30, -1, 0 }, { -134, -50, -134, -10, 1, 0 }, { 120, -50, 120, -10, -1, 0 }, { -112, -90, -112, -50, 1, 0 }, { 120, -90, 120, -50, -1, 0 }, { -110, -130, -110, -90, 1, 0 }, { 110, -130, 110, -90, -1, 0 }, { -110, -170, -110, -130, 1, 0 }, { 110, -170, 110, -130, -1, 0 }, { -114, -200, -114, -170, 1, 0 }, { 118, -200, 118, -170, -1, 0 }, { -100, -200, 100, -200, 0, 1 } } },
   look = {
     cave = LOOK_CAVE,
@@ -100,8 +102,8 @@ return {
     { id = "rack_w", piece = "furnish.mart_shelf_wood", x = -122, y = 0, z = -120, f = 90, scale = 1.00 },
     { id = "rack_e", piece = "furnish.mart_shelf_wood", x = 122, y = 0, z = -120, f = 270, scale = 1.00 },
     { id = "lift", piece = "cipher_lab.duct_block", x = -118, y = 0, z = 100, f = 90, scale = 0.70 },
-    { id = "banners", piece = "signage.poster", x = -139, y = 0, z = 60, f = 90, scale = 1.00, solid = false },
-    { id = "capsule", piece = "realgam2.capsule_pedestal", x = 118, y = 0, z = 110, f = 270, scale = 0.60 },
+    { id = "banners", piece = "signage.poster", x = -128, y = 0, z = 60, f = 90, scale = 1.00, solid = false }, -- polishC: on the rock face (its centre was 20 u inside the rock)
+    { id = "capsule", piece = "original3.workbench", x = 116, y = 0, z = 110, f = 270, scale = 1.00 }, -- polishC: the crew's workbench (was a Realgam capsule pedestal)
   },
   doors = {
     { id = "to_out", x = 0, y = 0, z = 212, r = 10, to = { room = "plus:road_r2", entry = 1 } }, -- the entry number: set by the road mouth (postgame/CellKit.applyMarks -> legends/LegendRoad)

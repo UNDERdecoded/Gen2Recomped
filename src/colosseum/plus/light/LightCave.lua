@@ -199,6 +199,7 @@ function M.shellVerts(sh, rect, crownRect, gyf, flats)
   gridTris(face, P, UV, C, function(i) return { -S[i][3], 0.15, -S[i][4] } end)
   -- the crown: from the top edge outward (a cave: the dark rock over the roof; open: the forest floor above)
   local cw = sh.crown or 160
+  pcall(function() require("src.colosseum.plus.polish.FoldB").limit(S, cw) end) -- polishB r2: the crown stops before its strips fold (polish/FoldB)
   local CR = crownRect or rect
   local P2, UV2, C2 = {}, {}, {}
   local ring = sh.open and { { 0, 0 }, { 0.15, 3 }, { 0.45, 6 }, { 1, 10 } } or { { 0, 0 }, { 0.12, 4 }, { 0.4, 8 }, { 1, 10 } }
@@ -206,7 +207,7 @@ function M.shellVerts(sh, rect, crownRect, gyf, flats)
     local top = P[i][rows + 1]
     P2[i], UV2[i], C2[i] = {}, {}, {}
     for k, r in ipairs(ring) do
-      local d = r[1] * cw
+      local d = r[1] * (s.reach or cw) -- (polishB r2: s.reach)
       local j = (M.vnoise(s[5] / 20, k, seed + 3) - 0.5) * (sh.open and 3 or 8)
       local p = { top[1] + s[3] * d, top[2] + r[2] + j, top[3] + s[4] * d }
       P2[i][k] = p

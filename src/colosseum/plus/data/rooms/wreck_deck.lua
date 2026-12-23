@@ -33,7 +33,7 @@ return {
         { "poly", h = 2, pts = REEF }, -- the reef shelf aft (the landing)
         -- (the deck's bands are added by OceanShape from ocean.hull.walk)
       },
-      face = { h = 30, over = 0, open = true, back = 16, amp = 3, scale = 30, low = 6, lowCrown = 10, tile = 40, tex = ROCK, crownTex = PLANK,
+      face = { h = 30, over = 0, open = true, back = 16, amp = 3, scale = 30, low = 6, lowCrown = 10, tile = 40, tex = ROCK, crownTex = ROCK, --[[ kyogre11: the reef shelf's rim is rock (a planked rim read as a jetty; the deck is drawn by ocean.hull) ]]
         tint = { 150, 120, 92 }, topDark = 0.2, seed = 91, strata = { period = 6, amp = 0.6, seam = 0.4, wave = 1 } },
       ledge = { amp = 0, tex = PLANK, tint = { 120, 90, 60 } }, -- (under the drawn deck)
     },
@@ -63,10 +63,19 @@ return {
     { id = "lq07_rell_deck", char = 92, x = -20, y = 20, z = -150, f = 0, talk = "lq07.rell_deck", name = "lq07.rell_name", when = { all = { { flag = "lq07.asked" }, { flag = "lq07.rell_ran", is = false } } } },
   },
   triggers = {
-    { id = "lq07_aboard", x = 75, y = 8, z = 180, w = 50, d = 16, h = 30, script = "lq07.aboard", when = { all = { { flag = "lq07.asked" }, { flag = "lq07.called", is = false } } } },
-    { id = "lq07_chase1", x = 0, y = 17, z = -110, w = 60, d = 16, h = 30, script = "lq07.chase1", when = { all = { { flag = "lq07.called" }, { flag = "lq07.rell_ran", is = false } } } },
+    { id = "lq07_aboard", x = 75, y = 8, z = 180, w = 50, d = 16, h = 30, script = "lq07.aboard", walkIn = true, --[[ kyogre11: a contact event (arrival / scene; touchtext1) ]] when = { all = { { flag = "lq07.asked" }, { flag = "lq07.called", is = false } } } },
+    { id = "lq07_chase1", x = 0, y = 17, z = -110, w = 60, d = 16, h = 30, script = "lq07.chase1", walkIn = true, --[[ kyogre11: a contact event (arrival / scene; touchtext1) ]] when = { all = { { flag = "lq07.called" }, { flag = "lq07.rell_ran", is = false } } } },
   },
   props = {
+    { id = "pe3_deck1", piece = "pyrite.crate_stack_a", x = -32, y = 6, z = -34, f = 20, scale = 0.9 }, -- polishE3: deck cargo round the mainmast's stump (density)
+    { id = "pe3_deck2", piece = "interiors.barrels_crate", x = 24, y = 6, z = -44, f = 340 }, -- polishE3
+    { id = "pe3_deck3", piece = "original2.anchor", x = 30, y = 6, z = 40, f = 60, scale = 0.8 }, -- polishE3
+    { id = "pe2_d1_1", piece = "pyrite.crates_barrel", x = 62, y = 6, z = 9, f = 10, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "original2.net_rack", x = 80, y = 6, z = 9, f = 90, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "original2.rope_coil", x = 48, y = 6, z = 15, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "pyrite.crates_barrel", x = 58, y = 6, z = 71, f = 10, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "original2.net_rack", x = 76, y = 6, z = 71, f = 90, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "original2.rope_coil", x = 44, y = 6, z = 77, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     { id = "d_nets", piece = "original2.net_rack", x = -70, y = 28, z = -100, f = 90 },
     { id = "d_rope", piece = "original2.rope_coil", x = 70, y = 7, z = 0, f = 0, solid = false },
     { id = "d_lamp", piece = "lights.barrel_lantern", x = -10, y = 18, z = 220, f = 0, solid = false },

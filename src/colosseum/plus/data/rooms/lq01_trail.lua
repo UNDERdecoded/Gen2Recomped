@@ -102,7 +102,8 @@ return {
       { -109, 153, 17, 13, 158, kind = "blot", c = { 150, 160, 176 }, a = 0.59 },
       { 100, 96, 25, 19, 296, kind = "blot", c = { 150, 160, 176 }, a = 0.61 } },
     pools = { { 40, -196, 26, c = { 1.0, 0.8, 0.5 }, a = 0.30 } }, -- l11gen: lamp light on the ground
-    rocks = { { -136, 100, 16, 40, lean = 0.25 }, { 138, -60, 18, 46, lean = -0.2 }, { -138, -232, 20, 52 }, { 136, -222, 18, 48 },
+    rocks = { { 20, -127, 18, 18 }, { 2, -137, 4.5, 5 }, { 76, -142, 9, 6 }, { -29, -85, 4.5, 5 }, { 22, -85, 4.5, 5 }, { -88, -33, 9, 6 }, { -94, -43, 4.5, 5 }, { -20, -26, 4.5, 5 }, { -26, -29, 4.5, 5 }, { -102, 30, 12, 14 }, { -78, 36, 9, 6 }, { 27, 19, 8, 8 }, { 18, 34, 9, 6 }, { -39, 72, 9, 6 }, { 59, 127, 4.5, 5 }, { 78, 188, 9, 6 }, { 71, 197, 4.5, 5 }, { -142, 90, 9, 6 }, { -123, 93, 18, 18 }, { -123, 49, 18, 18 }, { -98, 93, 18, 18 }, { -98, 55, 8, 8 }, { 63, -31, 9, 6 }, { 83, -31, 8, 8 }, { 83, -64, 8, 8 }, { 113, -28, 12, 14 }, { 113, -65, 8, 8 }, { 131, -70, 18, 18 }, { -121, -201, 8, 8 }, { -91, -178, 9, 6 }, { -91, -201, 8, 8 }, { -73, -179, 9, 6 }, { -73, -202, 8, 8 }, { -47, -205, 18, 18 }, { 97, -176, 12, 14 }, { 97, -205, 12, 14 }, { 122, -172, 18, 18 }, { 12, -245, 8, 8 }, { -134, -22, 4.5, 5 }, { -124, -20, 4.5, 5 }, { 121, -140, 9, 6 }, { 133, -137, 4.5, 5 }, { 131, 127, 18, 18 }, { 118, 107, 4.5, 5 }, { 137, 143, 4.5, 5 }, { 117, 197, 9, 6 }, { 120, 192, 4.5, 5 }, { 134, 215, 4.5, 5 }, -- polishD: the stones as the cavern's own rock (were the desert kit's tan pieces)
+       { -136, 100, 16, 40, lean = 0.25 }, { 138, -60, 18, 46, lean = -0.2 }, { -138, -232, 20, 52 }, { 136, -222, 18, 48 },
               { -128, 30, 10, 14, snow = true }, { 120, -150, 9, 12, snow = true },
               { -24, 120, 4, 4, snow = true }, { 30, 70, 3.5, 3 }, { -38, 20, 4, 4 }, { 28, -60, 3.5, 3, snow = true }, { -30, -140, 4.5, 5 },
               { 32, 160, 3, 3 }, { -28, 190, 3.5, 3, snow = true }, { 26, -100, 3, 3 } }, -- formations; the path's edging stones
@@ -150,75 +151,83 @@ return {
     { id = "lq01_scout", char = 30, x = -40, y = 0, z = -168, f = 90, trainer = "lq01.scout", sight = 60, name = "lq01.scout_name", when = GATE },
   },
   props = {
-    { id = "l11_1", piece = "desert.rock_stack", x = 20, y = 0, z = -127, f = 246, scale = 0.68 }, -- l11gen
-    { id = "l11_2", piece = "desert.stone_c", x = 2, y = 0, z = -137, f = 313, scale = 0.80, solid = false }, -- l11gen
-    { id = "l11_3", piece = "desert.rock_shards", x = 76, y = 0, z = -142, f = 180, scale = 0.78 }, -- l11gen
+    { id = "pD2_d1", piece = "mt_battle.bush_b", x = 24, y = 0, z = 164, f = 285, scale = 0.77, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "mt_battle.fern_cluster_a", x = 19, y = 0, z = 131, f = 15, scale = 0.68, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.rock_shards", x = -23, y = 0, z = 117, f = 150, scale = 0.78, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "mt_battle.bush_c", x = 2, y = 0, z = 114, f = 120, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "mt_battle.bush_b", x = 90, y = 8, z = 163, f = 90, scale = 0.85, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "mt_battle.fern_cluster_a", x = -15, y = 0, z = 87, f = 180, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 222, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 222, f = 0, solid = false }, -- polishD way-out marker
+    -- polishD (removed) { id = "l11_1", piece = "original3.basalt_rock", x = 20, y = 0, z = -127, f = 246, scale = 0.54 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_2", piece = "original3.basalt_rock", x = 2, y = 0, z = -137, f = 313, scale = 0.32, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_3", piece = "original3.basalt_rock", x = 76, y = 0, z = -142, f = 180, scale = 0.35 }, -- l11gen -- polishD
     { id = "l11_4", piece = "mt_battle.bush_c", x = 70, y = 0, z = -159, f = 195, scale = 0.80 }, -- l11gen
     { id = "l11_5", piece = "mt_battle.bush_b", x = -32, y = 0, z = -96, f = 192, scale = 0.73 }, -- l11gen
-    { id = "l11_6", piece = "desert.stone_c", x = -29, y = 0, z = -85, f = 308, scale = 0.80, solid = false }, -- l11gen
-    { id = "l11_7", piece = "desert.stone_c", x = 22, y = 0, z = -85, f = 17, scale = 0.89, solid = false }, -- l11gen
+    -- polishD (removed) { id = "l11_6", piece = "original3.basalt_rock", x = -29, y = 0, z = -85, f = 308, scale = 0.32, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_7", piece = "original3.basalt_rock", x = 22, y = 0, z = -85, f = 17, scale = 0.36, solid = false }, -- l11gen -- polishD
     { id = "l11_8", piece = "mt_battle.bush_c", x = 34, y = 0, z = -91, f = 219, scale = 0.80 }, -- l11gen
-    { id = "l11_9", piece = "desert.rock_shards", x = -88, y = 0, z = -33, f = 213, scale = 0.65 }, -- l11gen
-    { id = "l11_10", piece = "desert.stone_a", x = -94, y = 0, z = -43, f = 268, scale = 0.80, solid = false }, -- l11gen
-    { id = "l11_11", piece = "desert.stone_c", x = -20, y = 0, z = -26, f = 342, scale = 0.82, solid = false }, -- l11gen
-    { id = "l11_12", piece = "desert.stone_a", x = -26, y = 0, z = -29, f = 95, scale = 0.80, solid = false }, -- l11gen
-    { id = "l11_13", piece = "desert.rock_cluster", x = -102, y = 0, z = 30, f = 163, scale = 0.72 }, -- l11gen
-    { id = "l11_14", piece = "desert.rock_shards", x = -78, y = 0, z = 36, f = 192, scale = 0.80 }, -- l11gen
-    { id = "l11_15", piece = "desert.boulder_b", x = 27, y = 0, z = 19, f = 33, scale = 0.85 }, -- l11gen
-    { id = "l11_16", piece = "desert.rock_shards", x = 18, y = 0, z = 34, f = 130, scale = 0.80 }, -- l11gen
-    { id = "l11_17", piece = "desert.rock_shards", x = -39, y = 0, z = 72, f = 145, scale = 0.83 }, -- l11gen
+    -- polishD (removed) { id = "l11_9", piece = "original3.basalt_rock", x = -88, y = 0, z = -33, f = 213, scale = 0.29 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_10", piece = "original3.basalt_rock", x = -94, y = 0, z = -43, f = 268, scale = 0.32, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_11", piece = "original3.basalt_rock", x = -20, y = 0, z = -26, f = 342, scale = 0.33, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_12", piece = "original3.basalt_rock", x = -26, y = 0, z = -29, f = 95, scale = 0.32, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_13", piece = "original3.basalt_rock", x = -102, y = 0, z = 30, f = 163, scale = 0.65 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_14", piece = "original3.basalt_rock", x = -78, y = 0, z = 36, f = 192, scale = 0.36 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_15", piece = "original3.basalt_rock", x = 27, y = 0, z = 19, f = 33, scale = 0.68 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_16", piece = "original3.basalt_rock", x = 18, y = 0, z = 34, f = 130, scale = 0.36 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_17", piece = "original3.basalt_rock", x = -39, y = 0, z = 72, f = 145, scale = 0.37 }, -- l11gen -- polishD
     { id = "l11_18", piece = "mt_battle.bush_b", x = 13, y = 0, z = 93, f = 83, scale = 0.81 }, -- l11gen
     { id = "l11_19", piece = "mt_battle.bush_c", x = 31, y = 0, z = 98, f = 44, scale = 0.80 }, -- l11gen
-    { id = "l11_20", piece = "desert.stone_a", x = 59, y = 0, z = 127, f = 128, scale = 0.70, solid = false }, -- l11gen
+    -- polishD (removed) { id = "l11_20", piece = "original3.basalt_rock", x = 59, y = 0, z = 127, f = 128, scale = 0.28, solid = false }, -- l11gen -- polishD
     { id = "l11_21", piece = "mt_battle.bush_c", x = 72, y = 0, z = 131, f = 306, scale = 0.80 }, -- l11gen
-    { id = "l11_22", piece = "desert.rock_shards", x = 78, y = 0, z = 188, f = 152, scale = 0.67 }, -- l11gen
-    { id = "l11_23", piece = "desert.stone_a", x = 71, y = 0, z = 197, f = 86, scale = 0.80, solid = false }, -- l11gen
-    { id = "l11_24", piece = "desert.rock_shards", x = -142, y = 0, z = 90, f = 180, scale = 0.59 }, -- l11gen
-    { id = "l11_25", piece = "desert.rock_stack", x = -123, y = 0, z = 93, f = 142, scale = 0.48 }, -- l11gen
-    { id = "l11_26", piece = "desert.rock_stack", x = -123, y = 0, z = 49, f = 239, scale = 0.59 }, -- l11gen
-    { id = "l11_27", piece = "desert.rock_stack", x = -98, y = 0, z = 93, f = 80, scale = 0.49 }, -- l11gen
-    { id = "l11_28", piece = "desert.boulder_b", x = -98, y = 0, z = 55, f = 317, scale = 0.57 }, -- l11gen
+    -- polishD (removed) { id = "l11_22", piece = "original3.basalt_rock", x = 78, y = 0, z = 188, f = 152, scale = 0.30 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_23", piece = "original3.basalt_rock", x = 71, y = 0, z = 197, f = 86, scale = 0.32, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_24", piece = "original3.basalt_rock", x = -142, y = 0, z = 90, f = 180, scale = 0.27 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_25", piece = "original3.basalt_rock", x = -123, y = 0, z = 93, f = 142, scale = 0.38 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_26", piece = "original3.basalt_rock", x = -123, y = 0, z = 49, f = 239, scale = 0.47 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_27", piece = "original3.basalt_rock", x = -98, y = 0, z = 93, f = 80, scale = 0.39 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_28", piece = "original3.basalt_rock", x = -98, y = 0, z = 55, f = 317, scale = 0.46 }, -- l11gen -- polishD
     { id = "l11_29", piece = "mt_battle.bush_b", x = -69, y = 0, z = 90, f = 230, scale = 0.58 }, -- l11gen
     { id = "l11_30", piece = "mt_battle.bush_b", x = -69, y = 0, z = 55, f = 78, scale = 0.48 }, -- l11gen
-    { id = "l11_31", piece = "desert.rock_shards", x = 63, y = 0, z = -31, f = 25, scale = 0.50 }, -- l11gen
+    -- polishD (removed) { id = "l11_31", piece = "original3.basalt_rock", x = 63, y = 0, z = -31, f = 25, scale = 0.23 }, -- l11gen -- polishD
     { id = "l11_32", piece = "mt_battle.bush_b", x = 63, y = 0, z = -66, f = 100, scale = 0.62 }, -- l11gen
-    { id = "l11_33", piece = "desert.boulder_b", x = 83, y = 0, z = -31, f = 172, scale = 0.49, solid = false }, -- l11gen
-    { id = "l11_34", piece = "desert.boulder_b", x = 83, y = 0, z = -64, f = 95, scale = 0.45, solid = false }, -- l11gen
-    { id = "l11_35", piece = "desert.rock_cluster", x = 113, y = 0, z = -28, f = 62, scale = 0.45 }, -- l11gen
-    { id = "l11_36", piece = "desert.boulder_b", x = 113, y = 0, z = -65, f = 142, scale = 0.62 }, -- l11gen
-    { id = "l11_37", piece = "desert.rock_stack", x = 131, y = 0, z = -70, f = 250, scale = 0.56 }, -- l11gen
+    -- polishD (removed) { id = "l11_33", piece = "original3.basalt_rock", x = 83, y = 0, z = -31, f = 172, scale = 0.39, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_34", piece = "original3.basalt_rock", x = 83, y = 0, z = -64, f = 95, scale = 0.36, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_35", piece = "original3.basalt_rock", x = 113, y = 0, z = -28, f = 62, scale = 0.41 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_36", piece = "original3.basalt_rock", x = 113, y = 0, z = -65, f = 142, scale = 0.50 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_37", piece = "original3.basalt_rock", x = 131, y = 0, z = -70, f = 250, scale = 0.45 }, -- l11gen -- polishD
     { id = "l11_38", piece = "mt_battle.bush_b", x = -142, y = 0, z = -178, f = 332, scale = 0.70 }, -- l11gen
     { id = "l11_39", piece = "mt_battle.bush_b", x = -121, y = 0, z = -179, f = 52, scale = 0.50 }, -- l11gen
-    { id = "l11_40", piece = "desert.boulder_b", x = -121, y = 0, z = -201, f = 126, scale = 0.60 }, -- l11gen
-    { id = "l11_41", piece = "desert.rock_shards", x = -91, y = 0, z = -178, f = 283, scale = 0.63 }, -- l11gen
-    { id = "l11_42", piece = "desert.boulder_b", x = -91, y = 0, z = -201, f = 9, scale = 0.64 }, -- l11gen
-    { id = "l11_43", piece = "desert.rock_shards", x = -73, y = 0, z = -179, f = 337, scale = 0.47, solid = false }, -- l11gen
-    { id = "l11_44", piece = "desert.boulder_b", x = -73, y = 0, z = -202, f = 9, scale = 0.66 }, -- l11gen
-    { id = "l11_45", piece = "desert.rock_stack", x = -47, y = 0, z = -205, f = 171, scale = 0.45 }, -- l11gen
+    -- polishD (removed) { id = "l11_40", piece = "original3.basalt_rock", x = -121, y = 0, z = -201, f = 126, scale = 0.48 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_41", piece = "original3.basalt_rock", x = -91, y = 0, z = -178, f = 283, scale = 0.28 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_42", piece = "original3.basalt_rock", x = -91, y = 0, z = -201, f = 9, scale = 0.51 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_43", piece = "original3.basalt_rock", x = -73, y = 0, z = -179, f = 337, scale = 0.21, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_44", piece = "original3.basalt_rock", x = -73, y = 0, z = -202, f = 9, scale = 0.53 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_45", piece = "original3.basalt_rock", x = -47, y = 0, z = -205, f = 171, scale = 0.36 }, -- l11gen -- polishD
     { id = "l11_46", piece = "mt_battle.bush_b", x = 46, y = 0, z = -178, f = 75, scale = 0.55 }, -- l11gen
     { id = "l11_47", piece = "mt_battle.bush_b", x = 76, y = 0, z = -178, f = 304, scale = 0.68 }, -- l11gen
     { id = "l11_48", piece = "mt_battle.bush_b", x = 76, y = 0, z = -201, f = 44, scale = 0.52 }, -- l11gen
-    { id = "l11_49", piece = "desert.rock_cluster", x = 97, y = 0, z = -176, f = 209, scale = 0.49 }, -- l11gen
-    { id = "l11_50", piece = "desert.rock_cluster", x = 97, y = 0, z = -205, f = 46, scale = 0.54 }, -- l11gen
-    { id = "l11_51", piece = "desert.rock_stack", x = 122, y = 0, z = -172, f = 342, scale = 0.67 }, -- l11gen
+    -- polishD (removed) { id = "l11_49", piece = "original3.basalt_rock", x = 97, y = 0, z = -176, f = 209, scale = 0.44 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_50", piece = "original3.basalt_rock", x = 97, y = 0, z = -205, f = 46, scale = 0.49 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_51", piece = "original3.basalt_rock", x = 122, y = 0, z = -172, f = 342, scale = 0.54 }, -- l11gen -- polishD
     { id = "l11_52", piece = "mt_battle.bush_b", x = 122, y = 0, z = -202, f = 8, scale = 0.64 }, -- l11gen
     { id = "l11_53", piece = "mt_battle.bush_b", x = -138, y = 0, z = -244, f = 225, scale = 0.60 }, -- l11gen
     { id = "l11_54", piece = "mt_battle.bush_b", x = -9, y = 0, z = -244, f = 21, scale = 0.68 }, -- l11gen
-    { id = "l11_55", piece = "desert.boulder_b", x = 12, y = 0, z = -245, f = 253, scale = 0.53, solid = false }, -- l11gen
+    -- polishD (removed) { id = "l11_55", piece = "original3.basalt_rock", x = 12, y = 0, z = -245, f = 253, scale = 0.42, solid = false }, -- l11gen -- polishD
     { id = "l11_56", piece = "mt_battle.bush_b", x = -134, y = 0, z = -34, f = 269, scale = 0.78 }, -- l11gen
-    { id = "l11_57", piece = "desert.stone_c", x = -134, y = 0, z = -22, f = 249, scale = 1.09, solid = false }, -- l11gen
-    { id = "l11_58", piece = "desert.stone_a", x = -124, y = 0, z = -20, f = 101, scale = 0.73, solid = false }, -- l11gen
-    { id = "l11_59", piece = "desert.rock_shards", x = 121, y = 0, z = -140, f = 53, scale = 1.06 }, -- l11gen
-    { id = "l11_60", piece = "desert.stone_a", x = 133, y = 0, z = -137, f = 357, scale = 1.07, solid = false }, -- l11gen
+    -- polishD (removed) { id = "l11_57", piece = "original3.basalt_rock", x = -134, y = 0, z = -22, f = 249, scale = 0.44, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_58", piece = "original3.basalt_rock", x = -124, y = 0, z = -20, f = 101, scale = 0.29, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_59", piece = "original3.basalt_rock", x = 121, y = 0, z = -140, f = 53, scale = 0.48 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_60", piece = "original3.basalt_rock", x = 133, y = 0, z = -137, f = 357, scale = 0.43, solid = false }, -- l11gen -- polishD
     { id = "l11_61", piece = "mt_battle.bush_c", x = 118, y = 0, z = -116, f = 151, scale = 1.03 }, -- l11gen
-    { id = "l11_62", piece = "desert.rock_stack", x = 131, y = 0, z = 127, f = 118, scale = 0.60 }, -- l11gen
-    { id = "l11_63", piece = "desert.stone_a", x = 118, y = 0, z = 107, f = 346, scale = 0.89, solid = false }, -- l11gen
-    { id = "l11_64", piece = "desert.stone_a", x = 137, y = 0, z = 143, f = 194, scale = 0.74, solid = false }, -- l11gen
+    -- polishD (removed) { id = "l11_62", piece = "original3.basalt_rock", x = 131, y = 0, z = 127, f = 118, scale = 0.48 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_63", piece = "original3.basalt_rock", x = 118, y = 0, z = 107, f = 346, scale = 0.36, solid = false }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_64", piece = "original3.basalt_rock", x = 137, y = 0, z = 143, f = 194, scale = 0.30, solid = false }, -- l11gen -- polishD
     { id = "l11_65", piece = "mt_battle.bush_b", x = 118, y = 0, z = 176, f = 94, scale = 0.87 }, -- l11gen
-    { id = "l11_66", piece = "desert.rock_shards", x = 117, y = 0, z = 197, f = 28, scale = 0.98 }, -- l11gen
-    { id = "l11_67", piece = "desert.stone_a", x = 120, y = 0, z = 192, f = 38, scale = 0.79, solid = false }, -- l11gen
+    -- polishD (removed) { id = "l11_66", piece = "original3.basalt_rock", x = 117, y = 0, z = 197, f = 28, scale = 0.44 }, -- l11gen -- polishD
+    -- polishD (removed) { id = "l11_67", piece = "original3.basalt_rock", x = 120, y = 0, z = 192, f = 38, scale = 0.32, solid = false }, -- l11gen -- polishD
     { id = "l11_68", piece = "mt_battle.bush_b", x = 129, y = 0, z = 228, f = 182, scale = 0.92 }, -- l11gen
-    { id = "l11_69", piece = "desert.stone_c", x = 134, y = 0, z = 215, f = 44, scale = 1.08, solid = false }, -- l11gen
+    -- polishD (removed) { id = "l11_69", piece = "original3.basalt_rock", x = 134, y = 0, z = 215, f = 44, scale = 0.43, solid = false }, -- l11gen -- polishD
     { id = "tr_shrub1", piece = "mt_battle.bush_a", x = 110, y = 0, z = 66, f = 0, solid = false }, -- legends r2: snow-capped shrubs (the cap is a LegendLook drift)
     { id = "tr_shrub2", piece = "mt_battle.bush_c", x = 128, y = 0, z = 14, f = 60, solid = false }, -- legends r2
     { id = "tr_shrub3", piece = "mt_battle.bush_b", x = -112, y = 0, z = 190, f = 30, solid = false }, -- legends r2
@@ -227,7 +236,7 @@ return {
     { id = "tr_pine3", piece = "original3.orre_pine", x = 76, y = 0, z = 70, f = 80 },
     { id = "tr_pine4", piece = "original3.orre_pine", x = -128, y = 0, z = 220, f = 20 },
     { id = "tr_pine5", piece = "original3.orre_pine", x = 130, y = 0, z = 150, f = 70 },
-    { id = "tr_shards", piece = "desert.rock_shards", x = -40, y = 0, z = -230, f = 0 },
+    { id = "tr_shards", scale = 1, piece = "desert.rock_shards", x = -40, y = 0, z = -230, f = 0 }, -- polishD
     { id = "tr_pipe1", piece = "cipher_lab.pipe_post_a", x = -142, y = 0, z = -112, f = 90 },
     { id = "tr_pipe2", piece = "cipher_lab.pipe_post_b", x = -60, y = 0, z = -240, f = 0 },
     { id = "tr_pipe3", piece = "cipher_lab.pipe_post_a", x = 60, y = 0, z = -268, f = 0 },
@@ -235,6 +244,6 @@ return {
     { id = "tr_crates", piece = "cipher_lab.metal_crates", x = -100, y = 0, z = -240, f = 10 },
   },
   finds = {
-    { id = "trail_f1", x = -140, z = 196, item = 24, n = 1, hidden = true },   -- REVIVE (the disc item row 24), hidden by the pines
+    { id = "trail_f1", x = -132, z = 188, item = 24, n = 1, hidden = true },   -- REVIVE (the disc item row 24), hidden by the pines -- polishD
   },
 }

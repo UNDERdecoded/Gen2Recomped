@@ -267,7 +267,11 @@ vec3 ngRoomLight(vec3 P, vec3 N, float sh, vec3 V, float spow)
 
 vec4 ngShade(vec4 c, vec3 vn, float l, float isLit)
 {
-    if (ngBackdrop > 0.5) { return vec4(l * c.rgb, c.a); } // (not "c.rgb * l": the variant's final-return anchor)
+    if (ngBackdrop > 0.5) {
+#ifdef NG_MOTION
+        ngVel = vec4((vClip.xy / vClip.w - ngJitter - vPrevClip.xy / max(vPrevClip.w, 1e-4)) * vec2(0.5, -0.5), 0.0, ngHasVel * step(0.5, c.a)); // xd23 sky: the backdrop's own screen motion (TAA kept the sky still while the camera turned: smears)
+#endif
+        return vec4(l * c.rgb, c.a); } // (not "c.rgb * l": the variant's final-return anchor)
     vec4 vp = ngInvProj * vClip;
     vec3 P = vp.xyz / vp.w;
     vec3 V = normalize(-P);
@@ -570,6 +574,7 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
 {
     vec3 P = viewPos(depthTex, uv);
     if (P.z < -3000.0) { return vec4(1.0); }
+    vec3 g23 = Texel(normalTex, uv).xyz; if (abs(g23.x - 0.5) < 0.003 && abs(g23.y - 0.5) < 0.003 && g23.z < 0.003) { return vec4(1.0); } // xd23 sky: no surface written (a sky / backdrop: ngShade's backdrop branch) -> no AO
     vec3 N = gNormal(normalTex, uv);
     float a = hash12(uv * fullSize) * 6.2831853;
     float ca = cos(a), sa = sin(a);

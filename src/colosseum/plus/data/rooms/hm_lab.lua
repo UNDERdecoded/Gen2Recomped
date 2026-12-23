@@ -113,6 +113,9 @@ return {
     { id = "q_reeds", piece = "original.reeds", x = -178, y = 0, z = 192, f = 0 },
     { id = "q_shrub", piece = "original.desert_shrub", x = 110, y = 0, z = 250, f = 0 },
     { id = "q_scrap", piece = "original2.scrap_pile", x = 170, y = 0, z = -60, f = 0 },
+    -- polishB: the way back to Pyrite marked where the trail leaves the quarry (two lantern posts at the curb's gap)
+    { id = "q_exit_w", piece = "original3.lantern_post", x = -22, y = 0, z = 286, f = 0 },
+    { id = "q_exit_e", piece = "original3.lantern_post", x = 22, y = 0, z = 286, f = 0 },
   },
   doors = {
     { id = "to_pyrite", x = 0, y = 0, z = 292, r = 8, to = { room = "M2_out", entry = 1, building = "gym1", at = { -99.7, 82.9, 15 } } }, -- polish1: out to Pyrite by the Ore Hall (was the developer model lab)

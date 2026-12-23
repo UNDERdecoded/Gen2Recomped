@@ -221,7 +221,7 @@ local R2 = {
       y = -77,
       z = 1730,
       f = 1,
-      door = { at = 0, to = { room = "plus:scrapyard_barracks", entry = 1 }, back = 5, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:scrapyard_barracks", entry = 1 }, back = 5, r = 22 },
       interior = {
         room = "plus:scrapyard_barracks",
         title = "SCRAP BUNKHOUSE",
@@ -255,7 +255,7 @@ local R2 = {
       y = -77,
       z = 1730,
       f = 1,
-      door = { at = 0, to = { room = "plus:scrapyard_hq", entry = 1 }, back = 6, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:scrapyard_hq", entry = 1 }, back = 6, r = 22 },
       interior = {
         room = "plus:scrapyard_hq",
         title = "BOSS'S SHACK",
@@ -277,7 +277,7 @@ local R2 = {
       y = -77,
       z = 1730,
       f = 1,
-      door = { at = 0, to = { room = "plus:scrapyard_store", entry = 1 }, back = 7, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:scrapyard_store", entry = 1 }, back = 7, r = 22 },
       interior = {
         room = "plus:scrapyard_store",
         title = "SCRAP STORE",

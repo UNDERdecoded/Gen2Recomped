@@ -68,7 +68,7 @@ local room = { -- (ROAD round 2: named so the round-2 block below can add to it)
 -- (road/RoadFinds), flats (the outpost's level ground). Generated from scratch_claude/colosseum/road2/py (plain data).
 local R2 = {
   base = 4,
-  entries = { { -1240, 0, 10500, 91 }, { -1300, 0, 10500, 91 }, { -1300, 0, 10500, 91 }, { -1300, 0, 10500, 91 }, { 1100, 0, 16330, 0 } },
+  entries = { { -1240, 0, 10500, 91 }, { -1300, 0, 10500, 91 }, { -1300, 0, 10500, 91 }, { -1300, 0, 10500, 91 }, { 1100, -46, 16330, 0 } }, -- offroad2 (the last entry: out of the well cave, on the mouth apron)
   npcs = {
     { id = "rustgate_folk1", char = 43, x = -1330, y = 9, z = 10570, f = 90, talk = "roads2.line_rustgate_folk1", name = "roads2.rustgate_folk1_name" },
     { id = "rustgate_folk2", char = 27, x = -1270, y = 9, z = 10430, f = 90, talk = "roads2.line_rustgate_folk2", name = "roads2.rustgate_folk2_name" },
@@ -88,7 +88,7 @@ local R2 = {
       name = "roads2.r4_ev_name",
     },
   },
-  doors = { { id = "to_r4_wellcave", x = 1100, y = 0, z = 16300, r = 14, h = 4000, to = { room = "plus:r4_wellcave", entry = 1 } } },
+  doors = { { id = "to_r4_wellcave", x = 1100, y = -46, z = 16300, r = 14, h = 4000, to = { room = "plus:r4_wellcave", entry = 1 } } }, -- offroad2: y = the mouth apron's floor (was 0: the scan found no floor near the door's own height)
   props = {
     { id = "rustgate_lamp1", piece = "lights.street_lamp", x = -1260, y = 9, z = 10380, f = 1 },
     { id = "rustgate_lamp2", piece = "lights.street_lamp", x = -1260, y = 9, z = 10620, f = 1 },
@@ -116,7 +116,7 @@ local R2 = {
       y = 9,
       z = 10330,
       f = 1,
-      door = { at = 0, to = { room = "plus:rustgate_rest", entry = 1 }, back = 6, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:rustgate_rest", entry = 1 }, back = 6, r = 22 },
       interior = {
         room = "plus:rustgate_rest",
         title = "MINERS' REST",
@@ -138,7 +138,7 @@ local R2 = {
       y = 9,
       z = 10330,
       f = 1,
-      door = { at = 0, to = { room = "plus:rustgate_mart", entry = 1 }, back = 7, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:rustgate_mart", entry = 1 }, back = 7, r = 22 },
       interior = {
         room = "plus:rustgate_mart",
         title = "RUSTGATE STORES",
@@ -161,7 +161,7 @@ local R2 = {
       y = 9,
       z = 10330,
       f = 1,
-      door = { at = 0, to = { room = "plus:rustgate_house", entry = 1 }, back = 8, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:rustgate_house", entry = 1 }, back = 8, r = 22 },
       interior = {
         room = "plus:rustgate_house",
         title = "FOREMAN'S HOUSE",
@@ -197,7 +197,8 @@ local R2 = {
       npc = "r4_ambush_npc",
     },
   },
-  flats = { { id = "rustgate", x = -1300, z = 10500, r = 330, ramp = 420, y = 9, road = false } },
+  flats = { { id = "rustgate", x = -1300, z = 10500, r = 330, ramp = 420, y = 9, road = false },
+    { id = "r4_wellcave_apron", x = 1085, z = 16305, r = 62, ramp = 110, y = -46, road = false } }, -- offroad2 (POLISH-WRAP: the door stood on the outcrop's cliff face, no floor within 160 u): a level apron cut into the rock at the mouth
   decor = {
     { "desert.rock_ledge", 1030, 16280, 0, 1.6, solid = false }, -- road3: the cave mouth stays open (its colliders closed the door)
     { "desert.rock_ledge", 1170, 16280, 180, 1.6, solid = false },

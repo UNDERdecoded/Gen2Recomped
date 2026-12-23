@@ -30,6 +30,7 @@ local BW = require("src.colosseum.field.FieldBagWindows")
 local T = {}
 T.NAME_EL = 532
 T.MONEY_ELS = { 533, 534, 535 }
+T.FRAME_ELS = { 511, 512, 513, 514, 521, 522, 537, 538, 539, 540, 541, 542, 544, 545 } -- uifx1: callback 0x8001793C
 
 local function data(f)
   if f._ui17 ~= nil then return f._ui17 or nil end
@@ -75,6 +76,18 @@ function T.tabs(bag, W, o, u)
     end
   end
   for _, i in ipairs(T.MONEY_ELS) do o.skip[i] = true end
+  -- uifx1: the frame pieces' callback 0x8001793C colours them with the CURRENT row's colour (the tab table +0x00:
+  -- Dolphin's bag frame is green on TMs, blue on BERRIES, purple on KEY ITEMS, white on ITEMS)
+  if cur and cur.rgb and not T.FRAME_TINT_OFF then
+    for _, i in ipairs(T.FRAME_ELS) do
+      local e = W.doc.elements[i]
+      if e then
+        local ob = o.els[i] or GW.newObj(e.x, e.y)
+        ob.r, ob.g, ob.b = cur.rgb[1], cur.rgb[2], cur.rgb[3]
+        o.els[i] = ob
+      end
+    end
+  end
   bag.stats.tabIcons = (bag.stats.tabIcons or 0) + 1
   return true
 end

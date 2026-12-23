@@ -582,6 +582,7 @@ local function dismissBootReport()
 end
 
 function love.load(args)
+  pcall(function() require("src.ui.online.DiscordToast").install() end) -- discord4: Discord ticking + the invite popup over every screen
   BootTrace.mark("love.load enter")
   GraphicsStack.install()
   pcall(function() require('src.core.SwitchAudioCheck').run() end)
@@ -1374,12 +1375,27 @@ function love.run()
   -- per-frame sleep-granularity jitter.
   local nextFrame = love.timer and love.timer.getTime() or 0
   local dt = 0
+  -- launcherpower1: THE LAUNCHER'S IDLE MODE (src/core/LauncherIdle.lua). While
+  -- the launcher owns the window it decides per pass whether to update and/or
+  -- draw, and how long to sleep; a game, an editor or the boot report runs the
+  -- loop exactly as before.
+  local okIdle, LauncherIdle = pcall(require, "src.core.LauncherIdle")
+  if not okIdle then LauncherIdle = nil end
+  local function launcherIdle()
+    if not (LauncherIdle and paced and love.timer) then return nil end
+    local owns = Importer ~= nil and not editorMode and not TouchEditor and not bootReport
+    LauncherIdle.own(owns)
+    if owns and LauncherIdle.enabled() then return LauncherIdle end
+    return nil
+  end
 
   return function()
+    local LI = launcherIdle() -- launcherpower1
     -- process events
     if love.event then
       love.event.pump()
       for name, a, b, c, d, e, f in love.event.poll() do
+        if LI then LI.event(name, a, b, c) end -- launcherpower1
         if name == "quit" then
           if not love.quit or not love.quit() then
             -- Android keeps the process and its task alive after LOVE's own
@@ -1396,8 +1412,14 @@ function love.run()
       end
     end
 
+    -- launcherpower1: an idle launcher pass may skip the update and/or the
+    -- frame; the clock is stepped only on an update, so the next dt covers
+    -- the gap
+    local doUpdate, doDraw = true, true
+    if LI then doUpdate, doDraw = LI.frame(love.timer.getTime()) end
+
     -- update dt
-    if love.timer then dt = love.timer.step() end
+    if love.timer and doUpdate then dt = love.timer.step() end
 
     -- call update and draw
     --
@@ -1408,13 +1430,13 @@ function love.run()
     -- one that matters most on a heavy scene: the driver blocks there waiting
     -- for work queued earlier, so a big number here means the GPU is the
     -- limit and a big `update`/`draw` means the CPU is.
-    if love.update then
+    if love.update and doUpdate then -- launcherpower1
       local closeU = FrameProfile.section("update: whole frame")
       love.update(dt)
       closeU()
     end
 
-    if love.graphics and love.graphics.isActive() then
+    if doDraw and love.graphics and love.graphics.isActive() then -- launcherpower1
       love.graphics.origin()
       love.graphics.clear(love.graphics.getBackgroundColor())
       if love.draw then love.draw() end
@@ -1426,10 +1448,12 @@ function love.run()
     -- actually put on screen.  Thins out fast (see BootTrace.frame): the
     -- interesting range for a launch that dies "about a second in" is frames
     -- 1..60, and past that the trace only needs to prove it kept running.
+    if doDraw then -- launcherpower1: an idle pass put no frame on screen
     BootTrace.frame()
     -- ...and the counter a mod keys per-frame work off, bumped here because
     -- here is where a frame demonstrably happened (see src/core/Frames.lua).
     Frames.tick()
+    end
 
     -- A LOG THAT IS TRUE WHEN SOMEBODY READS IT.
     --
@@ -1450,7 +1474,16 @@ function love.run()
       end
     end
 
-    if love.timer then
+    -- launcherpower1: an idle launcher sleeps until its next pass is due (in
+    -- POLL slices, so input is picked up promptly) instead of pacing frames
+    local idleSleep = LI and LI.sleepFor(love.timer.getTime()) or 0
+    if idleSleep > 0 then
+      love.timer.sleep(idleSleep)
+      nextFrame = love.timer.getTime()
+    elseif LI and not doDraw then
+      -- a pass that drew nothing: no frame budget to pace
+      nextFrame = love.timer.getTime()
+    elseif love.timer then
       if paced then
         -- Sleep out the remainder of the frame budget, measured from the
         -- carried deadline, in small chunks so the OS timer stays

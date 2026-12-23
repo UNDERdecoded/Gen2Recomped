@@ -199,5 +199,8 @@ return {
     era_founding = "The FOUNDING",
     era_stay = "Not now",
     sign_glade = "A wooden post carved with a leaf in a ring - the grove-spirit's mark.",
+    -- legends20: the era trainers' daily rematch (trainers/e10.lua REMATCH)
+    era_rematch_intro = "{trainer}: The traveller in the long coat, back through the flash! One more, then - I've been training since.",
+    era_rematch_after = "{trainer}: Again! Come back tomorrow, if the spirit brings you. We'll be stronger still.",
   },
 }

@@ -30,6 +30,7 @@ return {
       faces = false,
       rock = ROCK, -- (PolishSculpt.extend reads polish.rock first: its ipairs list stops at a nil first entry)
       surfaces = { worn = DIRT, grime = GRIME, rock = ROCK },
+      mouths = { { 30, -236, 0, 34, 30, 22 } }, -- polishC: the way on to the chute framed as a dug mouth (polish/PolishExit; it was the bare tunnel end)
       trails = { { pts = { { 0, 190 }, { 0, 130 }, { -28, 72 }, { -38, 12 }, { -10, -48 }, { 28, -108 }, { 30, -170 }, { 30, -226 } }, w = 26, s = "worn" },
         { pts = { { -38, 12 }, { -70, -30 } }, w = 18, s = "worn" } },
       patches = { { x = 40, z = 60, r = 18, s = "grime", tint = { 110, 100, 90 } }, { x = -60, z = 110, r = 16, s = "rock", tint = { 150, 140, 130 } } },

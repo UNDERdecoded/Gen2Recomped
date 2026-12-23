@@ -38,6 +38,7 @@ return {
         { 0, 30, -150, 0.6, 0.5, 0.7 }, { 60, 30, -210, 0.85, 0.55, 0.26 } } },
     terrain = { surfaces = { rock = ROCK, gravel = DIRT, conc = CONC, rail = RAIL }, cliffs = { surface = "rock" } },
     polish = {
+      doorways = { { x = 0, z = -300, f = 0, kind = "door", w = 15, h = 22, depth = 3, s = "conc", s2 = "rail" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       rock = ROCK,
       faces = { inset = 5, peaks = 22, tint = { 200, 176, 160 } },
       scree = { n = 1.2, r = 6, h = 4 },
@@ -91,10 +92,11 @@ return {
     { id = "ol_boulder", piece = "desert.boulder_b", x = -44, y = 0, z = -100, f = 20, scale = 0.6 },
     { id = "ol_cart", piece = "pyrite.crates_barrel", x = -50, y = 0, z = 20, f = 90, scale = 0.7 },
     { id = "ol_tube", piece = "lights.tube_light", x = 0, y = 40, z = -240, f = 0, solid = false },
-    { id = "ol_frame", piece = "bk_under.door_frame", x = 0, y = 0, z = -296, f = 0, solid = false },
+    -- polishB: the vault door is a framed doorway (ground.polish.doorways) with the game's own door panel (door `look`)
   },
   doors = {
     { id = "to_adit", x = 0, y = 0, z = 240, r = 10, to = { room = "plus:i3_adit", entry = 3 } },
-    { id = "to_vault", x = 0, y = 0, z = -296, r = 10, to = { room = "plus:i8_vault", entry = 1 }, when = PATH },
+    { id = "to_vault", x = 0, y = 0, z = -290, r = 10, to = { room = "plus:i8_vault", entry = 1 }, when = PATH,
+      look = { room = "M4_out", set = 2, x = 0, y = 0, z = -298.8, f = 0 }, stepIn = true, _bld = "polishB" }, -- polishB: the Under's door panel opens, Wes walks in (polish/DoorStepB); _bld = shut while locked (hm/HmDoor); z -296 -> -290 (in front of the panel)
   },
 }

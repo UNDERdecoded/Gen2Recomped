@@ -30,16 +30,21 @@
 --     original for the host, a copy for the partner: CB.addShadowCopies; same species / level / moves /
 --     heart gauge, its own HP; it follows the original in the foe's list, so a leading Shadow POKeMON
 --     comes out with its copy). Each player may throw a ball only at their own one (m.coopFor), from
---     their own bag (the partner's ball leaves the partner's bag; ITEMS on the partner's game = balls
---     only, healing items stay the host's), and NUZLOCKE's area rule is judged by the thrower's own
+--     their own bag (the partner's ball leaves the partner's bag), and NUZLOCKE's area rule is judged by the thrower's own
 --     run. The catch is rolled on the host; the snag event carries who threw (coopBy) and only that
 --     player's game keeps the POKeMON (its save, its story snag flag - Field22 - and its run's area).
 --     A copy that faints is missed by its player, as the story's own rules have it.
+--   * ITEMS (onlinebusy1, user: "the player who JOINED can't use the bag"): each player uses their own
+--     bag - healing / revive / cure / X items on their OWN POKeMON only (the partner's game sends the use
+--     as an act: { kind = "item", item, to = party index }; the host's game resolves it in the turn, the
+--     line names the partner, nothing leaves the host's bag, and the USED line carries coopItem / coopBy
+--     so only the user's game takes the item from its own bag - an item the host refused costs nothing).
 --   * EXP: the game's own split over the POKeMON out; each player's game
 --     keeps its own POKeMON's EXP / level-ups / moves.
 --   * PRIZE: each player's game pays its own prize money (the story's rule).
---   * FAINT: a fainted POKeMON is replaced from its OWNER's ones (the rules'
---     pick, no page); a player with none left watches; the side loses when
+--   * FAINT: a fainted POKeMON is replaced from its OWNER's ones, picked by the OWNER on their own game
+--     (onlinebusy1, ColoCoopOwn: own party page, co_ko to the other game, which waits); a player with
+--     none left watches; the side loses when
 --     all of them are down. Only the host whites out (its story); the
 --     partner keeps its fainted POKeMON fainted (heal at a POKeMON Center).
 --   * LINK LOSS: a partner that drops - the host's game goes on, the AI picks
@@ -57,6 +62,7 @@
 --   co_act   { bid, turn, acts = { { slot, kind, move, tslot, to, item } }, moves }
 --   co_turn  { bid, turn, data = CoopWire({ ev, snap }) }
 --   co_bye   { bid, why }
+--   co_ko    { bid, seq, slot, to }                 either way: the owner's replacement pick (ColoCoopOwn)
 -- No game data in this file.
 
 local Wire = require("src.colosseum.online.CoopWire")
@@ -217,6 +223,8 @@ function CB.actsFrom(b, choices, mine)
         local a = { slot = slot, kind = ch.kind or "fight", move = tonumber(ch.move) or 0, item = tonumber(ch.item) }
         if ch.target then for i, m in ipairs(b.sides[2].active) do if m == ch.target then a.tslot = i end end end
         if ch.to then for i, m in ipairs(side.party) do if m == ch.to then a.to = i end end end
+        -- onlinebusy1: an item's target (one of this player's own POKeMON)
+        if a.kind == "item" and ch.target then for i, m in ipairs(side.party) do if m == ch.target then a.to = i end end end
         out[#out + 1] = a
       end
     end
@@ -238,6 +246,12 @@ function CB.choiceFrom(b, a, ownerOf, mateOwner)
     return { kind = "switch", mon = m, to = to }
   elseif kind == "call" then
     return { kind = "call", mon = m }
+  elseif kind == "item" then
+    -- onlinebusy1: the partner's own item (from its own bag) on one of its own POKeMON
+    local item = math.floor(tonumber(a.item) or 0)
+    local t = side.party[tonumber(a.to) or 0]
+    if not (t and ownerOf(t) == mateOwner and item >= 1 and item <= 1023) then return nil end
+    return { kind = "item", mon = m, item = item, target = t, coopBy = mateOwner }
   elseif kind == "ball" then
     -- the partner's own ball (from its own bag) at the copy that is its to snag
     local t = b.sides[2].active[tonumber(a.tslot) or 0]
@@ -489,8 +503,17 @@ local function attach(b, ctx)
     if last and not last.coopRemote and not last.coopChecked and self.cmd then
       last.coopChecked = true
       local why
-      if last.kind == "item" and ctx.role == "partner" then
-        why = ("In a co-op battle only %s's game uses healing items: your bag gives balls."):format(tostring(ctx.mateName))
+      if last.kind == "item" and last.target and not mine(last.target) then
+        -- onlinebusy1: each player's items go on their own POKeMON
+        why = ("That's %s's POKeMON."):format(tostring(ctx.mateName))
+      elseif last.kind == "item" and ctx.role == "partner" then
+        -- (the host's game skips its own run rules for it: this save's NUZLOCKE "no items" judges here)
+        pcall(function()
+          local CR = require("src.colosseum.runmodes.ColoRun")
+          local Rules = require("src.colosseum.runmodes.ColoNuzRules")
+          local rm = CR.rm(self.f.scripts and self.f.scripts.shop)
+          if Rules.opt(rm, "noItems") then why = "NUZLOCKE: no items in battle." end
+        end)
       elseif last.kind == "ball" then
         why = ballRefusal(self, last.target)
       end
@@ -519,9 +542,6 @@ local function attach(b, ctx)
     if self.phase == "command" and c and Ak[key] then
       if c.stage == "bag" and c.items then
         local id = c.items[c.sel or 0]
-        if id and not isBall(self, id) and ctx.role == "partner" then
-          return refuse(c, ("In a co-op battle only %s's game uses healing items: your bag gives balls."):format(tostring(ctx.mateName)))
-        end
         if id and isBall(self, id) then
           local foes = {}
           for _, m in ipairs(self.b.sides[2].active) do if R().alive(m) then foes[#foes + 1] = m end end
@@ -531,7 +551,7 @@ local function attach(b, ctx)
         local why = ballRefusal(self, c.foes[c.sel or 0])
         if why then return refuse(c, why) end
       end
-      if c.stage == "party" and (c.purpose == nil or c.purpose == "switch") then
+      if c.stage == "party" and (c.purpose == nil or c.purpose == "switch" or c.purpose == "item") then
         local m = self.b.sides[1].party[c.sel or 0]
         if m and not mine(m) then
           c.note = ("That's %s's POKeMON."):format(tostring(ctx.mateName))
@@ -567,6 +587,9 @@ local function attach(b, ctx)
     local ok, s = pcall(Bc.hudLine, self)
     return (ok and s or "battle") .. ("  CO-OP %s turn %d%s"):format(ctx.role, ctx.turn, ctx.gone and " (mate gone)" or "")
   end
+  -- onlinebusy1: each player's party page lists only their own POKeMON; a fainted one is replaced by its
+  -- owner (src/colosseum/online/ColoCoopOwn)
+  require("src.colosseum.online.ColoCoopOwn").install(b, ctx)
   return b
 end
 CB.attach = attach
@@ -630,6 +653,7 @@ local function hostRunTurn(self)
     -- says whose it is
     B19.doBall = function(app, ch, evl)
       local n0 = #evl
+      local caughtBefore = app.plusCaught
       if ch and ch.coopBy and ch.coopBy ~= ctx.me then
         local shop = app.f and app.f.scripts and app.f.scripts.shop
         local oAdd = shop and shop.add
@@ -644,6 +668,7 @@ local function hostRunTurn(self)
       else
         oBall(app, ch, evl)
       end
+      pcall(function() require("src.colosseum.online.ColoCoopWild").afterHostBall(app, ch, caughtBefore) end) -- onlinebusy1: a partner's + catch is the partner's
       for i = n0 + 1, #evl do
         local e = evl[i]
         if e.t == "snag19" then e.coopBy = ch and ch.coopBy or ctx.me end
@@ -655,8 +680,38 @@ local function hostRunTurn(self)
       end
     end
   end
+  -- onlinebusy1: a partner's item: from the PARTNER's bag (its game takes it when the line comes back),
+  -- under its name; the host's run rules don't judge it (the partner's game did when it was chosen)
+  local oItem = okB and B19 and B19.doItem
+  if oItem then
+    B19.doItem = function(app, ch, evl)
+      if not (ch and ch.coopBy and ch.coopBy ~= ctx.me) then return oItem(app, ch, evl) end
+      local n0 = #evl
+      local shop = app.f and app.f.scripts and app.f.scripts.shop
+      local oAdd = shop and shop.add
+      local used = false
+      local okC, CR = pcall(require, "src.colosseum.runmodes.ColoRun")
+      local oRm = okC and CR and CR.rm
+      if shop then shop.add = function(_, id, n) if (tonumber(n) or 0) < 0 then used = true end return true end end
+      if oRm then CR.rm = function() return nil end end
+      local ok, err = pcall(oItem, app, ch, evl)
+      if shop then shop.add = oAdd end
+      if oRm then CR.rm = oRm end
+      if not ok then error(err, 0) end
+      for i = n0 + 1, #evl do
+        local e = evl[i]
+        if e.t == "msg" and e.id == B19.TEXT.USED then
+          e.vars = e.vars or {}
+          e.vars[0x13] = tostring(ctx.mateName)
+          if used then e.coopItem, e.coopBy = ch.item, ch.coopBy end
+        end
+      end
+      CB.stats.partnerItems = (CB.stats.partnerItems or 0) + (used and 1 or 0)
+    end
+  end
   local okT, errT = pcall(BA().runTurn, self)
   if oBall then B19.doBall = oBall end
+  if oItem then B19.doItem = oItem end
   if not okT then error(errT, 0) end
   local ev = {}
   for i = before + 1, #self.queue do ev[#ev + 1] = self.queue[i] end
@@ -674,6 +729,7 @@ end
 
 local function hostUpdate(self, dt)
   local ctx = self.coop
+  require("src.colosseum.online.ColoCoopOwn").tick(self) -- onlinebusy1: a waited-for replacement pick
   if not ctx.gone and not CB.alive(ctx.mate) then CB.mateGone(self, "left the world") end
   if ctx.waiting then
     if ctx.acts[ctx.turn + 1] or ctx.gone then
@@ -735,6 +791,8 @@ function CB.hostMsg(b, from, m)
     end
   elseif m.type == "co_bye" then
     CB.mateGone(b, "left the battle")
+  elseif m.type == "co_ko" then
+    require("src.colosseum.online.ColoCoopOwn").msg(b, m) -- onlinebusy1: the partner's replacement pick
   end
   return true
 end
@@ -784,6 +842,11 @@ local function partnerTake(self, m)
   -- (a snag event plays here; only the snagger's own game keeps the POKeMON: attach's next)
   for _, e in ipairs(type(data.ev) == "table" and data.ev or {}) do
     if type(e) == "table" then
+      -- onlinebusy1: this player's own item was used: it leaves this player's bag now
+      if e.coopItem and e.coopBy == ctx.me then
+        pcall(function() self.f.scripts.shop:add(math.floor(tonumber(e.coopItem) or 0), -1) end)
+        CB.stats.partnerItemsTaken = (CB.stats.partnerItemsTaken or 0) + 1
+      end
       self:push(e)
     end
   end
@@ -803,6 +866,7 @@ end
 
 local function partnerUpdate(self, dt)
   local ctx = self.coop
+  require("src.colosseum.online.ColoCoopOwn").tick(self) -- onlinebusy1: a waited-for replacement pick
   if not ctx.over then
     if not CB.alive(ctx.host) then CB.hostGone(self, ("The link to %s was lost."):format(tostring(ctx.mateName)))
     elseif ctx.waitFrom and self.phase == "coopwait" and now() - ctx.waitFrom > CB.TURN_WAIT then
@@ -842,12 +906,27 @@ function CB.partnerBattle(f, msg, hostPid, hostName, myList, data, onDone)
     if not ctx.over then CB.send(ctx.host, { type = "co_bye", bid = ctx.bid, why = "over" }) end
     if onDone then onDone(result, battle, ctx) end
   end
-  local b, err = BA().new(f, tonumber(msg.battle), o)
-  if not b then return nil, err end
+  -- onlinebusy1: a + wild battle: the host's + row injected here too (ColoCoopWild), undone when it ends
+  local battleId, plusRestore, plusSpec = tonumber(msg.battle), nil, nil
+  if type(msg.plus) == "table" then
+    local W = require("src.colosseum.online.ColoCoopWild")
+    local pid, restore, specOrWhy = W.partnerInject(f, msg.plus)
+    if not pid then return nil, specOrWhy end
+    battleId, plusRestore, plusSpec = pid, restore, specOrWhy
+    local userDone = o.onDone
+    o.onDone = function(...)
+      pcall(plusRestore)
+      return userDone(...)
+    end
+  end
+  local okN, b, err = pcall(BA().new, f, battleId, o)
+  if not okN then if plusRestore then pcall(plusRestore) end error(b, 0) end
+  if not b then if plusRestore then pcall(plusRestore) end return nil, err end
   ctx.copies = CB.addShadowCopies(b, 2)
   attach(b, ctx)
   b.runTurn = partnerRunTurn
   b.update = partnerUpdate
+  if plusSpec then require("src.colosseum.online.ColoCoopWild").dress(b, plusSpec, nil, "partner") end
   CB.current = b
   return b, ctx
 end
@@ -859,6 +938,8 @@ function CB.partnerMsg(b, from, m)
     if not ctx.over then partnerTake(b, m) end
   elseif m.type == "co_bye" and m.why ~= "over" then
     CB.hostGone(b, ("%s left the battle."):format(tostring(ctx.mateName)))
+  elseif m.type == "co_ko" then
+    require("src.colosseum.online.ColoCoopOwn").msg(b, m) -- onlinebusy1: the host's replacement pick
   end
   return true
 end
@@ -896,6 +977,7 @@ function CB.gate(f, battleId, opts, origNew, ask)
     CB.stats.solo = CB.stats.solo + 1
     g.soloWhy = why
     local ok, b, err = pcall(origNew, f, battleId, opts)
+    if ok and b and ask.after then pcall(ask.after, b, "solo") end -- onlinebusy1: a + wild battle's dressing (ColoCoopWild)
     if ok and b then swap(b); CB.log("co-op: battle %s alone (%s)", tostring(battleId), tostring(why))
     else
       g.finished = true
@@ -914,8 +996,9 @@ function CB.gate(f, battleId, opts, origNew, ask)
       return g.solo("failed")
     end
     CB.stats.joins = CB.stats.joins + 1
+    if ask.after then pcall(ask.after, b, "coop") end -- onlinebusy1: a + wild battle's dressing (ColoCoopWild)
     CB.send(pid, { type = "co_go", bid = g.bid, battle = battleId, host = ctx.hostPackets, model = ask.model,
-                   name = ask.name, seed = opts.seed })
+                   name = ask.name, seed = opts.seed, plus = ask.plusSpec })
     for other in pairs(ask.mates) do
       if other ~= pid and g.answers[other] ~= false then CB.send(other, { type = "co_full", bid = g.bid }) end
     end

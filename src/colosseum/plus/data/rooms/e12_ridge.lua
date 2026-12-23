@@ -95,6 +95,7 @@ return {
   finds = { { id = "ridge_f1", x = 72, z = 196, item = 69, n = 1, hidden = true }, { id = "ridge_f2", x = -66, z = 30, item = 23, n = 1 } },
   doors = {
     { id = "to_trail", x = 0, y = 0, z = 292, r = 10, to = { room = "plus:e12_trail", entry = 2 } },
-    { id = "to_crown", x = 0, y = 0, z = -312, r = 10, to = { room = "plus:e12_crown", entry = 1 } },
+    { id = "to_crown", x = 0, y = 0, z = -312, r = 10, to = { room = "plus:e12_crown", entry = 1 },
+      when = { any = { { flag = "lq16.moment", is = false }, { flag = "lq16k.key" }, { flag = "lq16.seen" }, { flag = "lq16.beat_cinder" }, { flag = "lq16.done" } } } }, -- kyogre14: while the crew holds the summit, LQ16's KEY (the CROWN STAIR KEY, quests/lq16k = lq16's legendKey HAVE)
   },
 }

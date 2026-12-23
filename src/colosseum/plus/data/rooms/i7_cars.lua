@@ -23,7 +23,7 @@ return {
   ground = {
     seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -50, z0 = -380, x1 = 50, z1 = 120,
-    camCut = { h = 12 },
+    camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera) --
     wallH = 46,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
@@ -117,6 +117,6 @@ return {
     { id = "cars_out", x = 0, y = 0, z = 142, r = 10, to = { room = "plus:i7_b4", entry = 2 } },
   },
   finds = {
-    { id = "i7_find_cars", x = 38, z = -240, item = 2, n = 3 },     -- ULTRA BALL x3 in car 3
+    { id = "i7_find_cars", x = 6, z = -228, item = 2, n = 3 },     -- ULTRA BALL x3 in car 3 -- polishB: (38, -240) lay 12 u inside car 3's cage-stack cut (legends/LegendShapeRooms): beside the load, in the car's aisle
   },
 }

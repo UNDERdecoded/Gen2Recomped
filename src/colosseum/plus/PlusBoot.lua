@@ -73,12 +73,16 @@ function M.newSession(host, req, opts)
   pcall(function() require("src.colosseum.plus.weather.Weather").install(self) end) -- weather: wind-blown sand, dust bunnies, area sandstorms (plus/weather)
   pcall(function() require("src.colosseum.plus.desert.DesertStorm").install(self) end) -- desert: the deep desert's storm wall, the DUST GOGGLES (plus/desert)
   pcall(function() require("src.colosseum.plus.ice.IceRegion").install(self) end) -- ice: THE NORTHREACH - the road north from Agate, snow, ice, blizzards, aurora (plus/ice)
+  pcall(function() require("src.colosseum.plus.weather.Weather2").install(self) end) -- weather2: EXTREME HEAT (mirage), RAIN, HAILSTORM zones carried into battle (plus/weather/Weather2)
   pcall(function() require("src.colosseum.plus.lights.NightLights").install(self) end) -- lights1: windows, lamps, lanterns, fires, neon, screens give light at night (plus/lights)
+  pcall(function() require("src.colosseum.plus.daynight.DayNight").install(self) end) -- daynight1: day / night life - schedules, night people, Cipher raids, roaming Shadows (plus/daynight)
   pcall(function() require("src.colosseum.plus.light.LightField").install(self) end) -- light1: Glow, LIGHT / RADIANT POKeMON, Light moves + Burst, the ritual (plus/light)
   pcall(function() require("src.colosseum.plus.modelsplus.MpInstall2").install() end) -- modelsplus2: the rebuilt gym / HM pieces + road gate / cave mouths / barricade / prologue stairwell (plus/modelsplus)
   pcall(function() require("src.colosseum.plus.modelsplus.MpInstall3").install() end) -- modelsplus3: the rebuilt puzzle kinds + BuildKit fences / LegendLife birds + flags (plus/modelsplus)
   pcall(function() require("src.colosseum.plus.modelsplus.MpInstall4").install() end) -- modelsplus4: the rebuilt blob / bridge / ramp puzzle kinds, climb face, lift, belt, vent (plus/modelsplus)
   pcall(function() require("src.colosseum.plus.fx.FlameFx").install() end) -- flamefx1: flames from MOLTRES's head generators (plus/fx/FlameFx)
+  pcall(function() require("src.colosseum.plus.summon.SummonField").install(self) end) -- summon1: THE SUMMONING SIGNAL - tomes, the signal (an outpost buildable), summon battles, special eggs (plus/summon)
+  pcall(function() require("src.colosseum.plus.enemycamp.EnemyCamp").install(self) end) -- camp1: the enemy camps' trainer levels follow the party (plus/enemycamp)
   if req.newGame then
     local okT, line = pcall(function() return Content.text(c, "plus", "first_notice", "en") end)
     if okT and type(line) == "string" then self.firstNotice = line end
@@ -123,6 +127,11 @@ function S:update(dt)
   do local okL, eL = pcall(require("src.colosseum.plus.light.LightField").tick, self, f, dt); if not okL then self.lightError = tostring(eL) end end -- light1: Glow sources, tiers, seals (plus/light)
   pcall(function() require("src.colosseum.plus.scene.SceneCam").tick(self, f, dt) end) -- scenes1: the scene camera stepped in every room, START-skip, first-entry road tours (plus/scene)
   do local okW, eW = pcall(function() require("src.colosseum.plus.wild.WildField").tick(self, f, dt) end); if not okW then self.wildError = tostring(eW) end end -- wildmon1: POKeMON in the field - wild ones to battle, claimed ones to talk to (plus/wild)
+  pcall(function() require("src.colosseum.plus.desert.SandDrift1").tick(self, f, dt) end) -- sanddig1: diggable sand drifts (mounds, colliders, the dig) (plus/desert/SandDrift1)
+  do local okO, eO = pcall(function() require("src.colosseum.plus.outpost.Outpost").tick(self, f, dt) end); if not okO then self.outpostError = tostring(eO) end end -- build1: ORRE OUTPOSTS - gathering, bases, machines, POKeMON work, power (plus/outpost)
+  do local okJ, eJ = pcall(function() require("src.colosseum.plus.jump.WesJump").tick(self, f, dt) end); if not okJ then self.jumpError = tostring(eJ) end end -- jump1: WES's JUMP (TRAIL BOOTS), the road jump blocks, the companions' hops (plus/jump)
+  do local okEC, eEC = pcall(function() require("src.colosseum.plus.enemycamp.EnemyCamp").tick(self, f, dt) end); if not okEC then self.campError = tostring(eEC) end end -- camp1: the enemy camps on the roads - structures, cage, captive, the lookout's alarm, reveal, FLY once cleared (plus/enemycamp)
+  do local okHF, eHF = pcall(function() require("src.colosseum.plus.finds.FindSparkle").tick(self, f, dt) end); if not okHF then self.findFxError = tostring(eHF) end end -- hidfx1: every hidden find shows the disc's ground sparkle (kirari); one A rule for them (plus/finds/FindSparkle)
   -- round 9: the + moves' rows in this field's battle data (ROCK CLIMB / DEFOG, 16.6; + runs only)
   if f and not (f._battle18 and f._battle18.battle and f._battle18.battle.moves and f._battle18.battle.moves._plusMoves) then
     pcall(require("src.colosseum.plus.PlusMoves").install, f, self.watcher.content)
@@ -145,6 +154,8 @@ function S:draw()
   do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; local f = self.field:field(); if RP and RP.state and f and RP.state.f == f then pcall(RP.drawHud, RP.state, f) end end -- round 4
   do local RG = package.loaded["src.colosseum.plus.road.RoadGate"]; if RG and RG.handoff then pcall(RG.draw, self.field:field()) end end -- round 6: road -> town dissolve
   do local WF = package.loaded["src.colosseum.plus.wild.WildField"]; if WF and WF.draw then pcall(WF.draw) end end -- wildmon3: the battle flash, sleeping field POKeMON's "Z" (plus/wild)
+  do local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]; if OP then pcall(OP.draw, self) end end -- build1: the outpost HUD, menu, placement (plus/outpost)
+  do local WJ = package.loaded["src.colosseum.plus.jump.WesJump"]; if WJ then pcall(WJ.draw, self) end end -- jump1: the landing dust, the touch JUMP button, the prompt (plus/jump)
   do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene then pcall(DC.draw, self) end end -- dex2: the hatch scene
   do local LF = package.loaded["src.colosseum.plus.light.LightField"]; if LF and LF.scene then pcall(LF.draw, self) end end -- light1: the tier-up bloom
   do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR and PR.cardState then pcall(PR.draw, self) end end -- plus17: the prologue's chapter card
@@ -164,18 +175,27 @@ end
 
 -- input: true = taken by the + layer
 function S:keypressed(key)
+do local PP = package.loaded["src.colosseum.plus.ui.PlusPanels"]; if PP and PP.keypressed(key) then return true end end -- legends31: an open + panel (research board, raid den) takes the keys
   do local SC = package.loaded["src.colosseum.plus.scene.SceneCam"]; if SC and SC.keypressed(key) then return true end end -- scenes1: START during a scene (held = skip)
   do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene and DC.keypressed(key) then return true end end -- dex2: the hatch scene takes the keys
+  do local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]; if OP then local okO, used = pcall(OP.keypressed, self, key); if okO and used then return true end end end -- build1: the outpost menu / placement keys (plus/outpost)
+  do local WJ = package.loaded["src.colosseum.plus.jump.WesJump"]; if WJ then local okJ, used = pcall(WJ.keypressed, self, key); if okJ and used then return true end end end -- jump1: J = JUMP (plus/jump)
   if self.editor and self.editor:keypressed(key) then return true end
   return self.field:keypressed(key)
 end
 function S:gamepadpressed(b)
+do local PP = package.loaded["src.colosseum.plus.ui.PlusPanels"]; if PP and PP.gamepadpressed(b) then return true end end -- legends31: an open + panel takes the buttons
   do local SC = package.loaded["src.colosseum.plus.scene.SceneCam"]; if SC and SC.gamepadpressed(b) then return true end end -- scenes1: START during a scene (held = skip)
   do local DC = package.loaded["src.colosseum.plus.daycare.DayCarePlus"]; if DC and DC.scene and DC.gamepadpressed(b) then return true end end -- dex2
+  do local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]; if OP then local okO, used = pcall(OP.gamepadpressed, self, b); if okO and used then return true end end end -- build1: the outpost menu / placement buttons (plus/outpost)
+  do local WJ = package.loaded["src.colosseum.plus.jump.WesJump"]; if WJ then local okJ, used = pcall(WJ.gamepadpressed, self, b); if okJ and used then return true end end end -- jump1: LB = JUMP (plus/jump)
   if self.editor and self.editor:gamepadpressed(b) then return true end
   return self.field:gamepadpressed(b)
 end
 function S:touchpressed(id, x, y)
+do local PP = package.loaded["src.colosseum.plus.ui.PlusPanels"]; if PP and PP.touchpressed(id, x, y) then return true end end -- legends31: an open + panel takes the taps
+  do local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]; if OP then local okO, used = pcall(OP.touchpressed, self, id, x, y); if okO and used then return true end end end -- build1: the outpost chip / menu / placement buttons (plus/outpost)
+  do local WJ = package.loaded["src.colosseum.plus.jump.WesJump"]; if WJ then local okJ, used = pcall(WJ.touchpressed, self, id, x, y); if okJ and used then return true end end end -- jump1: the touch JUMP button (plus/jump)
   if self.editor and self.editor:touchpressed(id, x, y) then return true end
   return self.field:touchpressed(x, y)
 end

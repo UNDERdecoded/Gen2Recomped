@@ -35,6 +35,7 @@ function R.boot(version, extra)
         (self.info.displayName or "Pokemon Colosseum") .. " (RetroRecomped)"))
     end)
   end
+  pcall(function() require("src.colosseum.LoadLog").begin(self.version) end) -- xbox1: colosseum_load.txt (load steps, memory) in the save folder
   pcall(function() self.saveRecovery = require("src.colosseum.field.SafeWrite55").recoverAll() end) -- story55: a save cut by a crash mid-swap is restored from its .tmp55 / .bak55 before anything reads it
   pcall(function() require("src.colosseum.field.QuitFlush56").register(self) end) -- story56: a window close / love.quit runs this game's quit and waits for the save writers
   pcall(function() require("src.colosseum.plus.PlusBoot").preBoot(self) end) -- plus: a COLOSSEUM+ run (separate save) when the launcher asked for one
@@ -52,12 +53,16 @@ function R.boot(version, extra)
   pcall(function() require("src.colosseum.tex.TexEnhance").install(self) end) -- tex: enhanced textures + baked maps
   pcall(function() require("src.colosseum.video").install(self) end) -- tv: the rooms' TV screens (live broadcast render) + native 171
   pcall(function() require("src.colosseum.front.Input13").install(self) end) -- front r13: button mapping + GameCube touch controls (installed LAST: the outermost input wrap)
+  pcall(function() require("src.colosseum.render.gfx.GfxLiteEs").install() end) -- xbox1: OpenGL ES (Xbox / ANGLE): next-gen-off scene shaders without the next-gen code (5x faster compiles)
+  pcall(function() require("src.colosseum.LoadSlice").install(self) end) -- xbox1: long loads spread over frames behind a LOADING screen (outermost update / draw / input wrap)
+  pcall(function() require("src.colosseum.LoadLog").step("runtime ready" .. (self.plus and " (COLOSSEUM+)" or "")) end) -- xbox1
   return self
 end
 
 function Host:_fail(what, err)
   self.error = { what = what, text = tostring(err) }
   pcall(function() require("src.core.Logger").warn("colosseum %s: %s", tostring(what), tostring(err)) end)
+  pcall(function() require("src.colosseum.LoadLog").fail(what, err) end) -- xbox1: colosseum_crash.txt (traceback + the last load step) in the save folder
 end
 
 function Host:_call(name, ...)
@@ -100,9 +105,13 @@ function Host:_drawError()
   local w, h = g.getDimensions()
   g.clear(0.12, 0.04, 0.05, 1)
   g.setColor(1, 1, 1, 1)
-  local f = g.newFont(math.max(12, math.floor(math.min(w, h) / 40)))
+  local px = math.max(12, math.floor(math.min(w, h) / 40))
+  if not (self._errFont and self._errFontPx == px) then self._errFont, self._errFontPx = g.newFont(px), px end -- xbox1: one font, not a new one every frame
+  local f = self._errFont
   g.setFont(f)
-  g.printf("Pokemon Colosseum: " .. tostring(self.error.what) .. "\n\n" .. tostring(self.error.text)
+  local saved = "" -- xbox1: where the crash log is (a console player sends that file)
+  pcall(function() local dir, crash = require("src.colosseum.LoadLog").where(); saved = "\n\nSaved to " .. tostring(dir) .. "/" .. tostring(crash) end)
+  g.printf("Pokemon Colosseum: " .. tostring(self.error.what) .. "\n\n" .. tostring(self.error.text) .. saved
     .. "\n\nPress any button or tap to go back to the launcher.", 20, 20, w - 40)
 end
 

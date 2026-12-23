@@ -204,6 +204,16 @@ local function decalAtlas()
   imgs.decal = im
   return im
 end
+-- rpol1 (ROAD-POLISH r1): pebble k of the STONES cell (u, v, radius). It was (hash(k, 3), hash(k, 4), hash(k, 5)) - the hash is
+-- linear in its first argument, so u and v moved together and the radius grew with them: the 14 pebbles lay on ONE diagonal,
+-- smallest to largest - on every road a "brown chain" lying in the sand. Mixed with k^2 per coordinate they scatter.
+function M.pebble(k)
+  local B = require("src.colosseum.plus.road.RoadBiome")
+  local cx = 0.08 + 0.84 * B.hash(k * k + 3, k, 41)
+  local cy = 0.08 + 0.84 * B.hash(k, k * k + 7, 59)
+  local r = 0.025 + B.hash(k * 3 + k * k, 11, 67) * 0.045
+  return cx, cy, r
+end
 -- road9: the atlas's pixels (thread-safe: no love.graphics) - decalAtlas / the prewarm thread
 function M.decalData()
   local CW = 128
@@ -239,8 +249,7 @@ function M.decalData()
   cell(2, function(u, v, x, y)
     local a, sh = 0, 0.5
     for k = 1, 14 do
-      local cx, cy = B.hash(k, 3, 41), B.hash(k, 4, 41)
-      local r = 0.025 + B.hash(k, 5, 41) * 0.05
+      local cx, cy, r = M.pebble(k)
       local dd = sqrt((u - cx) ^ 2 + (v - cy) ^ 2)
       if dd < r then a = 1; sh = 0.4 + 0.5 * (1 - dd / r) * (u < cx and 1 or 0.6) end
     end
@@ -249,7 +258,8 @@ function M.decalData()
   -- ripples: soft light / dark bands
   cell(3, function(u, v)
     local w = sin((v + 0.06 * sin(u * 8)) * 40)
-    return w > 0 and 0.62 or 0.3, w > 0 and 0.55 or 0.26, w > 0 and 0.44 or 0.2, abs(w) * 0.12
+    local rr = sqrt((u - 0.5) ^ 2 + (v - 0.5) ^ 2) * 2 -- offroad3: a round soft patch (its square cell showed as lighter rectangles beside the road)
+    return w > 0 and 0.62 or 0.3, w > 0 and 0.55 or 0.26, w > 0 and 0.44 or 0.2, abs(w) * 0.12 * max(0, 1 - rr) ^ 1.5
   end)
   -- leaves: scattered small leaf ovals
   cell(4, function(u, v)

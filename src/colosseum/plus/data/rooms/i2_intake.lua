@@ -18,6 +18,25 @@ local TRIM = { room = "M1_out", mat = 1, px = { 193, 416, 253, 144 }, tile = 48 
 local PLATE = { room = "M1_out", mat = 1, px = { 576, 0, 111, 187 }, tile = 40 }
 local GRIME = { room = "M4_subway_B1", mat = 14, px = { 66, 66, 60, 60 }, tile = 26 }
 local ASKED = { flag = "i2.asked" }
+-- sewer1 (user 2026-12-22: "floating water ... sitting over a pit or something looks off"): the INTAKE CHANNEL was a
+-- 1.6 u sheet of water between 4.5 u curbs on the hall's floor. It is the INTAKE TANK now: a stone tank with 11 u walls
+-- (collision blocks + dressed boxes, a coping on top), the water standing at 8 inside with its wet band and ring, fed by a
+-- culvert in a taller HEADWALL at its west end that always pours (sewer/SewerFx), drawn off by pump one at its east end.
+local TANK_WALLS = { { -102, -66, 50, -60 }, { -102, 6, 50, 12 }, { -108, -66, -96, 12 }, { 44, -60, 50, 6 } } -- (north, south, the headwall, east)
+local TANK = {
+  -- the walls (0.15 u proud of the collision blocks), the headwall taller, copings
+  { -102.15, 0, -66.15, 50.15, 11, -59.85, "trim" }, { -102.15, 0, 5.85, 50.15, 11, 12.15, "trim" },
+  { -108.15, 0, -66.15, -95.85, 22, 12.15, "trim" }, { 43.85, 0, -59.85, 50.15, 11, 5.85, "trim" },
+  { -102.6, 11, -66.6, 50.6, 12, -59.4, "band" }, { -102.6, 11, 5.4, 50.6, 12, 12.6, "band" }, { 43.4, 11, -59.4, 50.6, 12, 5.4, "band" },
+  { -108.6, 22, -66.6, -95.4, 23.2, 12.6, "band" },
+  -- inside: the wet band and the ring where the water stands
+  { -95.85, 0, -59.85, 43.85, 7.6, -59.5, "grime", tint = { 70, 78, 82 } }, { -95.85, 0, 5.5, 43.85, 7.6, 5.85, "grime", tint = { 70, 78, 82 } },
+  { -95.85, 7.6, -59.85, 43.85, 8.6, -59.5, "grime", tint = { 36, 40, 42 } }, { -95.85, 7.6, 5.5, 43.85, 8.6, 5.85, "grime", tint = { 36, 40, 42 } },
+  { -96, -0.2, -60, 44, 0.2, 6, "grime", tint = { 60, 66, 70 } },
+  -- the headwall's culvert (z -33..-21, y 12..20 on its east face x -95.85)
+  { -97, 12, -33, -95.7, 20, -21, "grime", tint = { 18, 20, 22 } },
+  { -96.4, 20, -35, -95.4, 22, -19, "band" }, { -96.4, 10.6, -35, -94.4, 12.2, -19, "band" },
+}
 return {
   kind = "room",
   id = "plus:i2_intake",
@@ -35,8 +54,9 @@ return {
     dress = { floor = FLOOR, wall = WALL, band = BAND, trim = TRIM, plate = PLATE },
     walls = {
       { 96, -40, 140, 50, 12 },                          -- PUMP ONE's machine bed (east): the pump on it
-      { -140, 150, -116, 180, 24 }, { 116, 150, 140, 180, 24 }, -- the lobby's planter corners
+      { -140, 150, -116, 180, 10 }, { 116, 150, 140, 180, 10 }, -- the lobby's planter corners (sewer1: 24 -> 10, the audit's c SOUTH)
     },
+    blocks = TANK_WALLS, -- sewer1: the intake tank's walls (collision; drawn by hall.boxes)
     levels = { { -140, -180, 140, -110, 16 } },          -- the north GALLERY
     ramps = { { -140, -110, -104, -70, 16, 0 } },        -- its stair in the west corner (high end north)
     plates = { { -26, 118, 26, 160, 0.6 } },             -- the lobby's tiled floor by ILKA's desk
@@ -46,6 +66,7 @@ return {
     polish = {
       faces = false,
       surfaces = { wet = FLOOR, grime = GRIME },
+      doorways = { { x = 0, z = -180, y = 16, f = 0, kind = "door", w = 15, h = 22, depth = 3, s = "trim", s2 = "band" } }, -- polishB: the gallery door's frame + recess (polish/DoorwayB)
       patches = {
         { x = -70, z = 40, r = 26, s = "wet", tint = { 110, 122, 136 } }, { x = 60, z = 60, r = 22, s = "wet", tint = { 110, 122, 136 } },
         { x = -110, z = -60, r = 20, s = "grime", tint = { 120, 110, 96 } }, { x = 80, z = 120, r = 16, s = "grime", tint = { 120, 110, 96 } },
@@ -63,13 +84,8 @@ return {
           nosing = { s = "band", h = 2.4, d = 2.5 },
           ao = { w = 16, a = 0.5 },
         },
-        -- the INTAKE CHANNEL's stone curbs (the water is the tide below), a footbridge plank by the east end
-        boxes = {
-          { -96, 0, -66, 44, 4.5, -60, "trim" }, { -96, 0, 6, 44, 4.5, 12, "trim" },
-          { -102, 0, -66, -96, 4.5, 12, "trim" }, { 44, 0, -66, 50, 4.5, 12, "trim" },
-          { -96, 4.5, -65.4, 44, 5.1, -60.6, "band" }, { -96, 4.5, 6.6, 44, 5.1, 11.4, "band" },
-          { -96, -0.2, -60, 44, 0.2, 6, "grime", tint = { 70, 76, 80 } },
-        },
+        -- sewer1: the INTAKE TANK (walls, headwall, copings, the water's marks, the culvert)
+        boxes = TANK,
         rim = { w = 110, s = "trim", face = "wall", tint = { 190, 182, 166 } },
         apron = { depth = 160, s = "floor", tint = { 200, 190, 174 } },
       },
@@ -116,8 +132,7 @@ return {
   },
   obstacles = {
     -- the stagnant INTAKE CHANNEL (the disc's water by reference; it blocks Wes)
-    { id = "channel", kind = "tide", x = -26, y = 0, z = -27, x0 = -96, z0 = -60, x1 = 44, z1 = 6, levels = { 1.6 }, level = 1,
-      wade = { { -102, -66, 50, 12, above = 0 } } },
+    { id = "channel", kind = "tide", x = -26, y = 0, z = -27, x0 = -96, z0 = -60, x1 = 44, z1 = 6, levels = { 8 }, level = 1 }, -- sewer1: in the tank (its walls block)
     -- PUMP ONE: the stalled motor (TYPE PUZZLE: ELECTRIC; the loan POKeMON otherwise)
     { id = "pump1", kind = "type", thing = "generator", x = 112, y = 0, z = 70, f = 270, flag = "i2.pump1",
       look = "i2.pump1_look", hint = "i2.pump1_hint", solvedLine = "i2.pump1_solved", doneLook = "i2.pump1_done", when = ASKED },
@@ -131,12 +146,16 @@ return {
     { id = "i2_ilka_desk", char = 118, x = -30, y = 0, z = 122, f = 0, talk = "i2.talk_ilka", name = "i2.ilka_name",
       when = { all = { ASKED, { flag = "i2.pump2", is = false } } } },
     { id = "sq12_moss", char = 11, x = -112, y = 0, z = 96, f = 90, talk = "sq12.talk_moss", name = "sq12.moss_name", when = ASKED },
+    { id = "sq13_tomas", char = 20, x = 30, y = 0, z = 144, f = 0, talk = "sq13.talk_tomas", name = "sq13.tomas_name", when = { flag = "i2.done" } }, -- legends28: SQ13 ILKA's BROTHER (the first in-field trade)
     { id = "i2_peon1", char = 30, x = 60, y = 0, z = 116, f = 270, trainer = "i2.peon1", sight = 50, name = "i2.peon_name" },
   },
   triggers = {
     { id = "sq12_plate1", x = 124, y = 0, z = -60, w = 24, d = 20, script = "sq12.plate1", when = { flag = "sq12.asked" } },
   },
+  -- sewer1: the headwall's culvert pours into the tank (the city's intake, always running)
+  sewer = { falls = { { x = -95.4, z = -27, top = 11.6, w = 10, f = 90, reach = 2.5, foot = 8 } } },
   props = {
+    { id = "s1_gauges_tank", piece = "crawler.gauge_panel", x = 60, y = 0, z = -40, f = 270 },  -- sewer1: the tank's level gauges by its east end
     { id = "l11_1", piece = "pyrite.barrel_lying", x = -87, y = 16, z = -140, f = 77, scale = 0.78, solid = false }, -- l11gen
     { id = "l11_2", piece = "cipher_lab.floor_clamp", x = -97, y = 16, z = -137, f = 9, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_3", piece = "under.metal_box", x = 58, y = 16, z = -134, f = 40, scale = 0.65, solid = false }, -- l11gen
@@ -164,19 +183,20 @@ return {
     { id = "desk", piece = "interiors.desk", x = -30, y = 0, z = 108, f = 0 },
     { id = "spares", piece = "interiors.crate_stack_small", x = 92, y = 0, z = 160, f = 0 },
     { id = "barrels", piece = "pyrite.barrel_group", x = -96, y = 0, z = 160, f = 0, solid = false },
-    { id = "palm_w", piece = "phenac.planter_round", x = -128, y = 24, z = 166, f = 0, scale = 0.6 },
-    { id = "palm_e", piece = "phenac.planter_round", x = 128, y = 24, z = 166, f = 0, scale = 0.6 },
+    { id = "palm_w", piece = "phenac.planter_round", x = -128, y = 10, z = 166, f = 0, scale = 0.6 },
+    { id = "palm_e", piece = "phenac.planter_round", x = 128, y = 10, z = 166, f = 0, scale = 0.6 },
     { id = "lamp_w", piece = "lights.glass_lamp", x = -60, y = 0, z = 140, f = 0, solid = false },
     { id = "lamp_e", piece = "lights.glass_lamp", x = 60, y = 0, z = 140, f = 0, solid = false },
     { id = "sconce_n1", piece = "lights.wall_sconce", x = -40, y = 46, z = -178, f = 0, solid = false },
     { id = "sconce_n2", piece = "lights.wall_sconce", x = 40, y = 46, z = -178, f = 0, solid = false },
     { id = "tube_gal", piece = "lights.tube_light", x = 100, y = 50, z = -178, f = 0, solid = false },
     -- the gallery: the sluice gate's frame, the service stair's door down (the Phenac kit's door frame)
-    { id = "gal_door", piece = "bk_phenac.door_frame", x = 0, y = 16, z = -178, f = 0, solid = false },
+    -- polishB: the gallery door is a framed doorway (ground.polish.doorways) with the game's own door panel (door `look`)
     { id = "gal_crates", piece = "pyrite.crate_stack_a", x = -110, y = 16, z = -164, f = 0 },
   },
   doors = {
     { id = "to_phenac", x = 0, y = 0, z = 202, r = 10, to = { room = "M1_out", entry = 1, building = "i2_gate", at = { 61.8, 303, 330 } } }, -- legends r8: the gatehouse moved (M1_out_i2.lua)
-    { id = "to_tunnels", x = 0, y = 16, z = -172, r = 10, to = { room = "plus:i2_tunnels", entry = 1 }, when = { flag = "i2.pump1" } },
+    { id = "to_tunnels", x = 0, y = 16, z = -172, r = 10, to = { room = "plus:i2_tunnels", entry = 1 }, when = { flag = "i2.pump1" },
+      look = { room = "M1_out", set = 1, x = 0, y = 16, z = -178.8, f = 0 }, stepIn = true, _bld = "polishB" }, -- polishB: Phenac's door panel opens, Wes walks in (polish/DoorStepB); _bld = shut while locked (hm/HmDoor)
   },
 }

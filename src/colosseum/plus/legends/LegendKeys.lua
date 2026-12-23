@@ -108,6 +108,15 @@ end
 
 -- one lock: the HAVE condition into an entrance's `when` (an overlay's or a + room's list)
 function M.lock(c, K, lk)
+  if lk.ocean then -- kyogre12: a sea area's lock wall (ocean/OceanField `ocean.locks`: a rect that stands until `open` holds)
+    local room = c.rooms and c.rooms[lk.room]
+    local _, e = find(room and room.ocean and room.ocean.locks, lk.ocean)
+    if not e then return false, ("ocean lock %s not in %s"):format(tostring(lk.ocean), tostring(lk.room)) end
+    if e._legendKey == K.lq then return true, "already" end
+    e._legendKey = K.lq
+    e.open = M.both(e.open, K)
+    return true
+  end
   local kinds = lk.door and "doors" or (lk.obstacle and "obstacles" or (lk.trigger and "triggers" or nil))
   local id = lk.door or lk.obstacle or lk.trigger
   if not (kinds and id) then return false, "no entrance id" end

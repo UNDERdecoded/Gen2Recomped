@@ -80,6 +80,16 @@ local function spawnParts(a)
       local ang = i / 14 * 2 * math.pi
       P[#P + 1] = { x = at[1], y = at[2] + 2, z = at[3], vx = cos(ang) * 38, vy = 6, vz = sin(ang) * 38, s = 4, c = { 0.85, 0.75, 0.6 }, life = 0.9, dust = true }
     end
+  elseif a.kind == "smoke" then -- daynight2/3: a SMOKE BALL (the raid captain's escape): a dense grey-white burst that billows out and up, lingers ~1 s, fades
+    for i = 1, 40 do
+      local ang = i * 2.399
+      local sp = 14 + (i * 7 % 22)
+      local ring = i <= 14
+      P[#P + 1] = { x = at[1] + cos(ang) * 3, y = at[2] + 3 + (i % 6) * 3, z = at[3] + sin(ang) * 3,
+        vx = cos(ang) * sp * (ring and 1.6 or 0.8), vy = ring and 4 or (12 + (i * 5 % 18)), vz = sin(ang) * sp * (ring and 1.6 or 0.8),
+        s = 6 + (i % 4) * 2, grow = 9, c = (i % 3 == 0) and { 0.95, 0.95, 0.96 } or ((i % 3 == 1) and { 0.86, 0.87, 0.89 } or { 0.77, 0.78, 0.81 }),
+        life = 1.9 + (i % 5) * 0.12, dust = true, smoke = true }
+    end
   elseif a.kind == "push" then
     for i = 1, 10 do
       local ang = i * 0.7
@@ -102,10 +112,10 @@ function M.update(dt)
   for _, p in ipairs(a.parts) do
     p.x, p.y, p.z = p.x + p.vx * dt, p.y + p.vy * dt, p.z + p.vz * dt
     if not p.dust then p.vy = p.vy - 160 * dt; if p.y < (a.at and a.at[2] or 0) then p.y = (a.at and a.at[2] or 0); p.vy = 0; p.vx, p.vz = p.vx * 0.6, p.vz * 0.6 end
-    else p.vx, p.vz = p.vx * (1 - dt * 2), p.vz * (1 - dt * 2) end
+    else p.vx, p.vz = p.vx * (1 - dt * 2), p.vz * (1 - dt * 2); if p.grow then p.s = p.s + p.grow * dt; p.vy = p.vy * (1 - dt * 1.2) end end -- daynight3: (smoke billows grow)
     p.life = p.life - dt
   end
-  if a.t >= (a.short and (M.HIT_AT + 0.7) or (M.DURATION + 0.4)) then M.stop() end
+  if a.t >= (a.untilT or (a.short and (M.HIT_AT + 0.7) or (M.DURATION + 0.4))) then M.stop() end -- daynight2: (untilT: a longer effect)
 end
 
 function M.stop()
@@ -138,9 +148,14 @@ local function drawParts(a, vp, w, h, ox, oy)
       local sx, sy, cw = proj(vp, p.x, p.y, p.z, w, h)
       if sx then
         local r = p.s * focal / cw * h * 0.5
-        local al = math.min(1, p.life * 2) * (p.dust and 0.28 or 1)
+        if p.smoke then r = math.min(r, h * 0.09) end -- daynight2: a billow near the camera never fills the screen
+        local al = math.min(1, p.life * 1.6) * (p.smoke and 0.72 or (p.dust and 0.28 or 1)) -- daynight2: (smoke denser)
         g.setColor(p.c[1], p.c[2], p.c[3], al)
-        if p.dust then g.circle("fill", ox + sx, oy + sy, r) else g.rectangle("fill", ox + sx - r / 2, oy + sy - r / 2, r, r) end
+        if p.smoke then -- daynight3: a soft billow (three nested discs, the edge faint), not a flat coin
+          g.setColor(p.c[1], p.c[2], p.c[3], al * 0.3); g.circle("fill", ox + sx, oy + sy, r)
+          g.setColor(p.c[1], p.c[2], p.c[3], al * 0.35); g.circle("fill", ox + sx, oy + sy, r * 0.72)
+          g.setColor(p.c[1], p.c[2], p.c[3], al * 0.4); g.circle("fill", ox + sx, oy + sy, r * 0.45)
+        elseif p.dust then g.circle("fill", ox + sx, oy + sy, r) else g.rectangle("fill", ox + sx - r / 2, oy + sy - r / 2, r, r) end
       end
     end
   end

@@ -28,9 +28,14 @@ return {
     exitMark = true,
     dress = { floor = FLOOR, wall = WALL, band = { room = "D1_labo_B1", mat = 17, px = { 768, 640, 256, 64 }, tile = 60, h = 6 }, trim = BAND, plate = PLATE },
     walls = {
+      { -150, -196, -112, -170, 64 }, -- polishE3: corner mass (NW; shape standard 23 - no square corners)
+      { 112, 150, 150, 196, 40 }, -- polishE3: corner mass (SE; shape standard 23 - no square corners)
       -- the north wall's two masses either side of the sealed corridor
       { -150, -230, -32, -196, 64 }, { 32, -230, 150, -196, 64 },
       { 96, -196, 150, -40, 64 }, -- deoxys1: the security offices' block (north-east)
+      -- polishwrap1 (POLISH E's leftover: the hall read as one rectangle from the default / zoomed camera): wall bays and
+      -- column pairs break the long side walls into steps and alcoves (shape standard 23); every prop / person / trigger kept clear
+      { 128, -24, 150, 20, 64, pw1 = true }, { -150, 56, -126, 92, 64, pw1 = true }, { -64, 56, -50, 70, 70, pw1 = true }, { 50, 56, 64, 70, 70, pw1 = true },
     },
     -- deoxys1 (no square boxes): the security offices fill the north-east (an L plan)
     levels = { { -150, -150, -70, 40, 14 } },                    -- the WAITING MEZZANINE (west), 14 u up
@@ -51,7 +56,7 @@ return {
         cornice = { h = 8, d = 5, s = "band" },
         skirting = { h = 6, d = 1.5, s = "plate" },
         floor = {
-          inlays = { { -36, 124, 36, 186, s = "plate", tint = { 176, 178, 190 }, frame = { w = 2.5, h = 0.8, s = "band" } },
+          inlays = { { -36, 124, 36, 186, s = "plate", tint = { 176, 178, 190 } } --[[ polishwrap1: no raised band frame (it boxed the way in: the hall read as a rectangle from the default camera) ]],
             { -20, -190, 20, 110, s = "plate", tint = { 150, 152, 170 } } },
           ao = { w = 16, a = 0.5 },
         },
@@ -108,11 +113,17 @@ return {
     { id = "lq14_film_at", x = 0, y = 0, z = -182, w = 52, d = 10, script = "lq14k.film" },
   },
   props = {
+    { id = "pe2_d1_1", piece = "interiors.locker", x = -6, y = 0, z = 8, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "interiors.locker", x = 4, y = 0, z = 8, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "under.metal_box", x = -18, y = 0, z = 14, f = 10, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "interiors.locker", x = 54, y = 0, z = 14, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "interiors.locker", x = 64, y = 0, z = 14, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "under.metal_box", x = 42, y = 0, z = 20, f = 10, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
     -- the sign-in desk and its chairs, the waiting benches, planters
     { id = "desk", piece = "interiors.reception_desk", x = -68, y = 0, z = 104, f = 0 },
     { id = "chair_d1", piece = "interiors.office_chair", x = -80, y = 0, z = 84, f = 180, solid = false },
     { id = "planter_1", piece = "realgam.planter_box", x = -136, y = 0, z = 180, f = 0 },
-    { id = "planter_2", piece = "realgam.planter_box", x = 136, y = 0, z = 180, f = 0 },
+    { id = "planter_2", piece = "realgam.planter_box", x = 104, y = 0, z = 180, f = 0 }, -- polishE3: moved off the new corner mass
     { id = "table_w", piece = "interiors.table_stools", x = -110, y = 14, z = 10, f = 0 },
     { id = "table_w2", piece = "interiors.table_stools", x = -110, y = 14, z = -90, f = 0 },
     { id = "mezz_plant", piece = "realgam.planter_box", x = -140, y = 14, z = -40, f = 90 },
@@ -122,12 +133,12 @@ return {
     -- the locker bay (east) and the first-aid cabinet
     { id = "lock_1", piece = "interiors.locker", x = 140, y = 0, z = 90, f = 270 },
     { id = "lock_2", piece = "interiors.locker", x = 140, y = 0, z = 110, f = 270 },
-    { id = "lock_3", piece = "interiors.locker", x = 140, y = 0, z = 150, f = 270 },
+    { id = "lock_3", piece = "interiors.locker", x = 140, y = 0, z = 142, f = 270 }, -- polishE3: moved off the new corner mass
     { id = "aid_box", piece = "legends.trail_box", x = 140, y = 0, z = 128, f = 270, scale = 0.8 },
     { id = "heater", piece = "interiors.water_heater", x = 140, y = 0, z = 30, f = 270 },
     -- the crew's mess: crates of their gear, a drum of concentrate by the film, their cable runs
     { id = "crates_ne", piece = "cipher_lab.metal_crates", x = 80, y = 0, z = -30, f = 270, scale = 0.7 },
-    { id = "drum_film", piece = "under.barrels_shadow", x = -118, y = 0, z = -170, f = 0, solid = false },
+    { id = "drum_film", piece = "under.barrels_shadow", x = -118, y = 0, z = -162, f = 0, solid = false }, -- polishE3: moved off the new corner mass
     { id = "box_1", piece = "under.metal_box", x = -132, y = 14, z = -126, f = 10, scale = 0.8 },
     { id = "box_2", piece = "interiors.crate_stack_small", x = 84, y = 0, z = -100, f = 0 },
     { id = "vent_a", piece = "cipher_lab.floor_vent", x = -40, y = 0, z = -100, f = 0, solid = false },

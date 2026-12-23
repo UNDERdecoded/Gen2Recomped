@@ -43,6 +43,7 @@ return {
     light = { amb = { 0.34, 0.33, 0.34 }, inf = { { 0.3, 0.85, 0.45, 0.58, 0.55, 0.52 } },
       pts = { { 0, 40, 120, 0.9, 0.7, 0.45 }, { -120, 30, -40, 0.7, 0.62, 0.5 }, { 120, 30, -40, 0.7, 0.62, 0.5 }, { 0, 40, -150, 0.95, 0.45, 0.35 } } },
     polish = {
+      doorways = { { x = 0, z = -210, f = 0, kind = "door", w = 15, h = 22, depth = 3, s = "rock", s2 = "concrete" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = false,
       surfaces = { grime = GRIME, wet = FLOOR, rock = ROCK },
       patches = {
@@ -188,10 +189,11 @@ return {
     { id = "red_gate", piece = "lights.red_light_bar", x = 0, y = 36, z = -206, f = 0, solid = false },
     { id = "tube_w", piece = "lights.tube_light_b", x = -148, y = 44, z = 20, f = 90, solid = false },
     { id = "tube_e", piece = "lights.tube_light_b", x = 148, y = 44, z = -40, f = 270, solid = false },
-    { id = "gate_frame", piece = "bk_under.door_frame", x = 0, y = 0, z = -208, f = 0, solid = false },
+    -- polishB: the lab door is a framed doorway (ground.polish.doorways) with the game's own door panel (door `look`)
   },
   doors = {
     { id = "to_gallery", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:i3_gallery", entry = 2 } },
-    { id = "to_lab", x = 0, y = 0, z = -214, r = 10, to = { room = "plus:i3_lab", entry = 1 }, when = KEYS },
+    { id = "to_lab", x = 0, y = 0, z = -214, r = 10, to = { room = "plus:i3_lab", entry = 1 }, when = KEYS,
+      look = { room = "M4_out", set = 2, x = 0, y = 0, z = -208.8, f = 0 }, stepIn = true, _bld = "polishB" }, -- polishB: the Under's door panel opens, Wes walks in (polish/DoorStepB); _bld = shut while locked (hm/HmDoor)
   },
 }

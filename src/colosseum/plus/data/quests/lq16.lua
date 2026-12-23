@@ -34,6 +34,9 @@ return {
   type = "main",
   chapter = "E12",
   legend = "LQ16",
+  -- kyogre14: the KEY (plus/legends/LegendKeys; COLOSSEUM_PLUS.md 8 keys): the CROWN STAIR KEY from lq16k opens the crown stair
+  -- while the crew holds the summit (e12_ridge's `to_crown` reads the same flags); a save already on the crown keeps access
+  legendKey = { item = "crown_key", row = 0x7E40, quest = "lq16k", keep = { "lq16.seen", "lq16.beat_cinder", "lq16.done" }, locks = {} },
   offer = GATE,
   offerHint = "offer_hint",
   doneHint = "done_hint",

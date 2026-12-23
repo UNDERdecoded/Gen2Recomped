@@ -72,6 +72,14 @@ return {
     { id = "sq66_lens1", x = 150, y = 0, z = 130, w = 14, d = 12, script = "sq66.l1", when = { flag = "sq66.asked" }, uxHint = { icon = "item", spent = { flag = "sq66.l1" } } },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = -154, y = -0.7, z = 160, f = 75, scale = 0.94, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -82, y = 0.9, z = 212, f = 225, scale = 0.95, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = -216, y = -0.8, z = 198, f = 240, scale = 0.68, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = -78, y = 0.8, z = 175, f = 180, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = -216, y = -1.2, z = 126, f = 255, scale = 0.79, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = -110, y = 0, z = 97, f = 255, scale = 1.01, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -172, y = 0, z = 232, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = -128, y = 0, z = 232, f = 0, solid = false }, -- polishD way-out marker
     -- THE OBSERVATORY (original: library_l14) and its forecourt
     { id = "obs_dome", piece = "legends.obs_dome", x = 0, y = 0, z = -150, f = 0, scale = 1.0 },
     { id = "obs_chest", piece = "legends.trail_box", x = 56, y = 0, z = -118, f = 0, scale = 0.9 },
@@ -121,11 +129,11 @@ return {
   },
   doors = {
     { id = "grounds_out", x = -150, y = 0, z = 238, r = 12, to = { room = "plus:i6_yard", entry = 3 } },
-    { id = "to_dome", x = 0, y = 0, z = -100, r = 12, to = { room = "plus:lq13_dome", entry = 1 }, when = NIGHT },
+    { id = "to_dome", _bld = "polishD", stepIn = true, look = { room = "D1_out", set = 2, x = 0, y = 0, z = -110.5, f = 0 }, x = 0, y = 0, z = -100, r = 12, to = { room = "plus:lq13_dome", entry = 1 }, when = NIGHT }, -- polishD
     { id = "to_trail", x = 150, y = 0, z = -270, r = 12, to = { room = "plus:e8_trail", entry = 1 } },
   },
   finds = {
-    { id = "e8_find_camp", x = -186, y = 0, z = -34, item = 108, n = 2 },               -- STARDUST x2 by the tents
+    { id = "e8_find_camp", x = -170, y = 0, z = -40, item = 108, n = 2 },               -- STARDUST x2 by the tents -- polishD
     { id = "e8_find_rocks", x = -96, y = 0, z = 150, item = 22, n = 2, hidden = true },     -- SUPER POTION x2 in the rocks (hidden)
   },
   zones = { { id = "e8_grounds_wild", x = 150, y = 0, z = 150, w = 50, d = 60, h = 30, table = "dex_roads.r13_sand", night = "dex_roads.r13_night", rate = 0.03 } },

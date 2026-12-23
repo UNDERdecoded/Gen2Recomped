@@ -24,6 +24,7 @@ return {
     camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave", x0 = -160, z0 = -200, x1 = 160, z1 = 200,
     south = { h = 8, porch = 6 },                         -- the camera side: a low cut wall (the game's interiors)
+    exitMark = true, -- polishD: the south doorway marked (posts, mat, daylight - polish/PolishExit)
     dress = { floor = FLOOR, wall = WALL, trim = WALL, plate = WALL },
     walls = {
       { -160, -40, 96, 40, 46 },                          -- the block of rock between the two bores
@@ -31,7 +32,8 @@ return {
     },
     blocks = { { -160, -58, -138, -40 } },                -- legends r11: a rubble heap in the north bore's west corner (the zoomed-out camera
                                                           -- saw the rock block fill a quarter of the frame from that last cell; audit HIGH)
-    polish = { faces = false, surfaces = { ballast = DUST }, trails = {
+    polish = { doorways = { { x = -148, z = -200, y = 0, f = 0, kind = "stair", w = 24, h = 28, depth = 12 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+       faces = false, surfaces = { ballast = DUST }, trails = {
       { pts = { { -120, 110 }, { 160, 110 } }, w = 28, s = "ballast", tint = { 70, 66, 62 } },
       { pts = { { -160, -110 }, { 160, -110 } }, w = 28, s = "ballast", tint = { 70, 66, 62 } } } },
     clear = { 0.01, 0.01, 0.01 },
@@ -93,6 +95,14 @@ return {
     { id = "b4_stair_sign", kind = "sign", x = 120, y = 0, z = 184, f = 0, look = "lq03.b4_sign", piece = "original3.signpost_old" },
   },
   props = {
+    { id = "pD2_d1", piece = "pyrite.crate_pair", x = 104, y = 0, z = 146, f = 45, scale = 0.72, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "pyrite.barrel_group", x = 70, y = 0, z = 154, f = 180, scale = 0.87, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "outskirt.drums_green_pair", x = 42, y = 0, z = 153, f = 210, scale = 0.91, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "pyrite.crates_low", x = 128, y = 0, z = 74, f = 105, scale = 0.69, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "pyrite.crate_pair", x = 95, y = 0, z = 68, f = 60, scale = 0.86, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "pyrite.barrel_group", x = 67, y = 0, z = 67, f = 45, scale = 0.94, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = 128, y = 0, z = 182, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 172, y = 0, z = 182, f = 0, solid = false }, -- polishD way-out marker
     { id = "l11_1", piece = "desert.stone_a", x = -86, y = 0, z = 129, f = 78, scale = 0.79, solid = false }, -- l11gen
     { id = "l11_2", piece = "original3.dry_grass", x = -60, y = 0, z = 134, f = 70, scale = 0.79, solid = false }, -- l11gen
     { id = "l11_3", piece = "under.metal_box", x = -60, y = 0, z = 91, f = 156, scale = 0.71, solid = false }, -- l11gen

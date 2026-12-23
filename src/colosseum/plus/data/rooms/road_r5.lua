@@ -162,7 +162,7 @@ local R2 = {
       y = 20,
       z = 10894,
       f = 1,
-      door = { at = 0, to = { room = "plus:riverbend_rest", entry = 1 }, back = 6, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:riverbend_rest", entry = 1 }, back = 6, r = 22 },
       interior = {
         room = "plus:riverbend_rest",
         title = "RIVERBEND INN",
@@ -184,7 +184,7 @@ local R2 = {
       y = 20,
       z = 10894,
       f = 1,
-      door = { at = 0, to = { room = "plus:riverbend_mart", entry = 1 }, back = 7, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:riverbend_mart", entry = 1 }, back = 7, r = 22 },
       interior = {
         room = "plus:riverbend_mart",
         title = "RIVER TRADER",
@@ -207,7 +207,7 @@ local R2 = {
       y = 20,
       z = 10894,
       f = 1,
-      door = { at = 0, to = { room = "plus:riverbend_house", entry = 1 }, back = 8, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:riverbend_house", entry = 1 }, back = 8, r = 22 },
       interior = {
         room = "plus:riverbend_house",
         title = "FERRY FAMILY HOUSE",

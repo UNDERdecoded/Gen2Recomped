@@ -47,7 +47,7 @@ return {
     { id = "ironhollow", title = "Ironhollow Rail Depot + Under B4 (Moltres)", kind = "area", chapter = "I7", gate = "the subway ride",
       band = { 38, 44 }, biome = "a depot yard, deep tunnels", status = "planned", ns = "dex_areas" },
     { id = "r8", title = "R8 The Tower Road", kind = "road", chapter = "I8", gate = "Realgam's marker",
-      band = { 40, 44 }, biome = "a paved desert highway", status = "built", ns = "dex_roads" },
+      band = { 28, 32 }, biome = "a paved desert highway", status = "built", ns = "dex_roads" },
     { id = "r9", title = "R9 The Canyon Road", kind = "road", chapter = "I8", gate = "the hideout's marker",
       band = { 40, 45 }, biome = "a deep canyon", status = "built", ns = "dex_roads" },
     { id = "slot_cave", title = "Canyon Slot Cave (R9 stop)", kind = "cave", chapter = "I8", gate = "badge 1 + ROCK SMASH",

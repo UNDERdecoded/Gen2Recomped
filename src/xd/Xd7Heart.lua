@@ -123,6 +123,17 @@ end
 -- ---- battles ---------------------------------------------------------------------------------
 local function memberOf(m) return m and m.src and m.src.member end
 
+-- (pure) the POKeMON a turn's events switched in for a fainted one (the rules' KO replacements, checkEnd's "switch"
+-- events; a chosen switch's POKeMON was out at the turn's end and still takes it): the turn end's
+-- Reverse Mode self-harm skips them - the game runs the turn's end (0x802280F8) before the replacement is sent out
+-- (0x80213E94's order); the port's rules put it in at once, so a 1 HP Shadow replacement fainted unseen before its
+-- own send-out and the KO page opened on a fainted POKeMON (round 23: the harness's 60000-frame stall at Zook) -- xd20 (r23 story)
+function M.cameIn(ev)
+  local out = {}
+  for _, e in ipairs(ev or {}) do if e.t == "switch" and e.mon and e.out and (e.out.hp or 0) <= 0 then out[e.mon] = true end end
+  return out
+end
+
 function M.install()
   if M.installed then return end
   M.installed = true
@@ -153,9 +164,10 @@ function M.install()
   R.turn = function(b, actions)
     local ev = oTurn(b, actions)
     if b.xd7 and not b.over then
+      local cameIn = M.cameIn(ev) -- xd20 (r23 story): a KO's replacement the rules put in this turn was not out at the turn's end
       for k = 1, 2 do
         for _, m in ipairs(b.sides[k].active) do
-          if m.reverse7 and R.alive(m) then
+          if m.reverse7 and R.alive(m) and not cameIn[m] then
             R.hurt(b, m, M.reverseHurt(m.max, b.rand(3)), ev, true) -- xd9: the turn end's self-harm (0x802280F8, before 0x802289B4's line)
             if m.hp > 0 then ev[#ev + 1] = { t = "msg", id = M.LINES.IS, vars = { [0x0F] = m } } else R.fainted(m, ev) end
           end

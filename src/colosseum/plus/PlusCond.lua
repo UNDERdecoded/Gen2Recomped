@@ -27,6 +27,7 @@ M.CREDITS_FLAG = 1144
 
 function M.test(c, ctx)
   if c == nil then return true end
+  if c.clock ~= nil or c.phase ~= nil or c.raid ~= nil then return require("src.colosseum.plus.daynight.DayClock").test(c, ctx) end -- daynight1: the clock / phase / raid conditions (plus/daynight/DayClock)
   if c.all then
     for _, s in ipairs(c.all) do if not M.test(s, ctx) then return false end end
     return true
@@ -58,6 +59,7 @@ end
 -- the condition in words (journal "NOT YET", the editor's people list); nil when it holds
 function M.why(c, ctx)
   if M.test(c, ctx) then return nil end
+  if c.clock ~= nil or c.phase ~= nil or c.raid ~= nil then return require("src.colosseum.plus.daynight.DayClock").why(c, ctx) end -- daynight1
   if c.all then
     for _, s in ipairs(c.all) do local w = M.why(s, ctx); if w then return w end end
     return nil

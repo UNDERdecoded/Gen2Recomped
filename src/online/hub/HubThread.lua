@@ -200,6 +200,17 @@ end
 
 ---------------------------------------------------------------- the loop
 
+-- launcherpower1: nobody connected (no TCP line, no ENet peer, no world member)
+local function hubQuiet()
+  if next(hub.conns or {}) ~= nil then return false end
+  if hub.enetConns and next(hub.enetConns) ~= nil then return false end
+  for _, w in ipairs(hub.worlds or {}) do
+    local h = w.host
+    if h and ((h.byPeer and next(h.byPeer) ~= nil) or (h.members and next(h.members) ~= nil)) then return false end
+  end
+  return true
+end
+
 local every = tonumber(args.statusEvery) or 0.5
 local lastPublish = -1
 local stopReason
@@ -227,7 +238,10 @@ while true do
     lastPublish = now
     publish(snapshot("running"))
   end
-  love.timer.sleep(0.004)
+  -- launcherpower1: 4 ms (250 passes a second) while anyone is connected;
+  -- with nobody on the hub, 25 ms -- a new connection waits at most that
+  -- long to be accepted, and an idle phone is not woken 250 times a second
+  love.timer.sleep(hubQuiet() and 0.025 or 0.004)
 end
 
 if beacon then pcall(beacon.close, beacon) end

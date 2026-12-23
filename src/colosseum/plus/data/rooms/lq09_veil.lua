@@ -39,7 +39,8 @@ return {
       sink = 4,
       lumps = { { x = -160, z = 200, r = 10, h = 10 }, { x = 160, z = 200, r = 10, h = 10 } },
     },
-    polish = {
+    polish = { doorways = { { x = 0, z = -262, y = 0, f = 0, kind = "rock", w = 26, h = 30, depth = 8 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = { inset = 5, peaks = 20, tint = { 204, 160, 136 } }, scree = { n = 1.2, r = 6, h = 5 },
     },
   },
@@ -103,6 +104,12 @@ return {
     { id = "lq09_veil_done", x = 0, y = 0, z = -196, w = 70, d = 14, script = "lq09.veil_done" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_stack", x = -79, y = 0, z = 163, f = 180, scale = 0.63, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -79, y = 0, z = 131, f = 30, scale = 0.75, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_h", x = -96, y = 0, z = 178, f = 75, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.rock_shards", x = 96, y = 0, z = 178, f = 90, scale = 0.72, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_pair_low", x = 87, y = 0, z = 145, f = 330, scale = 0.89, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_stack", x = -111, y = 0, z = 131, f = 30, scale = 0.68, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "sl_lamp_w", piece = "lights.barrel_lantern", x = -60, y = 0, z = 200, f = 0, solid = false },
     { id = "sl_lamp_e", piece = "lights.barrel_lantern", x = 60, y = 0, z = 210, f = 0, solid = false },
     { id = "sl_crates", piece = "under.crate_stack", x = -110, y = 0, z = 170, f = 90, scale = 0.55 },
@@ -114,7 +121,7 @@ return {
   },
   finds = {
     { id = "veil_f1", x = -72, z = -18, item = 109, n = 1 },                 -- STAR PIECE on the west way's slab
-    { id = "veil_f2", x = 110, z = -240, item = 25, n = 1, hidden = true }, -- MAX REVIVE on the north landing (hidden)
+    { id = "veil_f2", x = 94, z = -240, item = 25, n = 1, hidden = true }, -- MAX REVIVE on the north landing (hidden) -- polishD
   },
   doors = {
     { id = "to_gale", x = 0, y = 0, z = 228, r = 10, to = { room = "plus:lq09_gale", entry = 2 } },

@@ -85,6 +85,14 @@ return {
   },
   zones = { { id = "e11_archive_wild", x = -150, y = 0, z = 40, w = 50, d = 120, h = 30, table = "dex_post.depths_low_floor", rate = 0.02 } },
   props = {
+    { id = "pD2_d1", piece = "relic_forest.rock_moss_a", x = 40, y = 0, z = 223, f = 285, scale = 0.99, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "relic_forest.rock_moss_b", x = 44, y = -0.7, z = 197, f = 180, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "mt_battle.fern_a", x = -49, y = 0.6, z = 205, f = 330, scale = 0.88, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "mt_battle.fern_b", x = -60, y = 0, z = 172, f = 90, scale = 0.81, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "relic_forest.root_snake", x = 56, y = 0.6, z = 168, f = 210, scale = 0.76, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "mt_battle.sprout", x = 90, y = 0, z = 195, f = 0, scale = 0.71, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 244, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 244, f = 0, solid = false }, -- polishD way-out marker
     -- the three RECORD STONES before the seal (round 17's standing stone), their plinth rocks
     { id = "ar_rs_sun", piece = "legends.standing_stone", x = -60, y = 0, z = -150, f = 0, scale = 0.9 },
     { id = "ar_rs_leaf", piece = "legends.standing_stone", x = 0, y = 0, z = -160, f = 0, scale = 1.0 },
@@ -116,7 +124,7 @@ return {
     { id = "ar_tab2", piece = "desert.stone_b", x = -176, y = 0, z = -60, f = 120, scale = 0.5 },
     { id = "ar_prism", piece = "legends.meteorite", x = 190, y = 0, z = -120, f = 0, scale = 0.6 },
     -- OSK's delving kit, roots through the vault, moss, ferns, rubble
-    { id = "ar_osk_crates", piece = "original2.produce_crates", x = 150, y = 0, z = 70, f = 20, scale = 0.45 },
+    { id = "ar_osk_crates", piece = "interiors.crate_stack_small", x = 150, y = 0, z = 70, f = 20, scale = 0.59 }, -- polishD
     { id = "ar_osk_rope", piece = "original2.rope_coil", x = 160, y = 0, z = 30, f = 0, scale = 0.6, solid = false },
     { id = "ar_hang1", piece = "agate.root_hanging", x = -100, y = 100, z = 40, f = 0, scale = 1.5, solid = false },
     { id = "ar_hang2", piece = "agate.root_hanging", x = 100, y = 100, z = -100, f = 90, scale = 1.5, solid = false },
@@ -131,7 +139,7 @@ return {
     { id = "ar_rub1", piece = "desert.rock_shards", x = -200, y = 0, z = 150, f = 0, scale = 0.6, solid = false },
     { id = "ar_rub2", piece = "desert.rock_shards", x = 200, y = 0, z = 150, f = 0, scale = 0.6, solid = false },
     { id = "ar_rub3", piece = "desert.rock_shards", x = 120, y = 0, z = -230, f = 0, scale = 0.5, solid = false },
-    { id = "ar_aid", piece = "original2.produce_crates", x = -34, y = 0, z = 226, f = 0, scale = 0.45 },
+    { id = "ar_aid", piece = "interiors.crate_stack_small", x = -34, y = 0, z = 226, f = 0, scale = 0.59 }, -- polishD
     -- legends18 cave dressing (lua18/dress18.lua): ferns, mossy rocks, shards, roots, logs over the floors and landings
     { id = "d18_2", piece = "mt_battle.fern_a", x = -174, y = 0, z = -112, f = 131, scale = 0.91, solid = false }, -- legends18 cave dressing
     { id = "d18_10", piece = "mt_battle.fern_b", x = -124, y = 0, z = 91, f = 262, scale = 1.03, solid = false }, -- legends18 cave dressing
@@ -184,14 +192,14 @@ return {
     { id = "d18_88", piece = "desert.rock_pair_low", x = -184, y = 0, z = -134, f = 259, scale = 0.60 }, -- legends18 cave dressing
     { id = "d18_89", piece = "desert.rock_pair_low", x = -187, y = 0, z = 73, f = 308, scale = 0.90 }, -- legends18 cave dressing
     { id = "d18_90", piece = "desert.rock_pair_low", x = -129, y = 0, z = -74, f = 248, scale = 0.64 }, -- legends18 cave dressing
-    { id = "d18_91", piece = "original3.cactus_barrel", x = -138, y = 0, z = 47, f = 44, scale = 0.72 }, -- legends18 cave dressing
-    { id = "d18_93", piece = "original3.cactus_barrel", x = -89, y = 0, z = -82, f = 190, scale = 0.86 }, -- legends18 cave dressing
-    { id = "d18_94", piece = "original3.cactus_barrel", x = -94, y = 0, z = 81, f = 153, scale = 0.59 }, -- legends18 cave dressing
+    { id = "d18_91", piece = "relic_forest.rock_moss_a", x = -138, y = 0, z = 47, f = 44, scale = 0.50 }, -- legends18 cave dressing -- polishD
+    { id = "d18_93", piece = "relic_forest.rock_moss_a", x = -89, y = 0, z = -82, f = 190, scale = 0.60 }, -- legends18 cave dressing -- polishD
+    { id = "d18_94", piece = "relic_forest.rock_moss_a", x = -94, y = 0, z = 81, f = 153, scale = 0.41 }, -- legends18 cave dressing -- polishD
     { id = "d18_95", piece = "desert.rock_pair_low", x = -58, y = 0, z = 153, f = 343, scale = 0.69 }, -- legends18 cave dressing
-    { id = "d18_96", piece = "original3.cactus_barrel", x = -33, y = 0, z = -206, f = 214, scale = 0.55 }, -- legends18 cave dressing
+    { id = "d18_96", piece = "relic_forest.rock_moss_a", x = -33, y = 0, z = -206, f = 214, scale = 0.39 }, -- legends18 cave dressing -- polishD
     { id = "d18_97", piece = "desert.stone_b", x = -36, y = 0, z = 84, f = 264, scale = 0.75 }, -- legends18 cave dressing
-    { id = "d18_99", piece = "original3.cactus_barrel", x = 62, y = 0, z = 46, f = 129, scale = 0.69 }, -- legends18 cave dressing
-    { id = "d18_101", piece = "original3.cactus_barrel", x = 118, y = 0, z = -136, f = 88, scale = 0.51 }, -- legends18 cave dressing
+    { id = "d18_99", piece = "relic_forest.rock_moss_a", x = 62, y = 0, z = 46, f = 129, scale = 0.48 }, -- legends18 cave dressing -- polishD
+    { id = "d18_101", piece = "relic_forest.rock_moss_a", x = 118, y = 0, z = -136, f = 88, scale = 0.36 }, -- legends18 cave dressing -- polishD
     { id = "d18_102", piece = "desert.stone_c", x = 101, y = 0, z = 15, f = 264, scale = 0.54 }, -- legends18 cave dressing
     { id = "d18_103", piece = "desert.rock_pair_low", x = 110, y = 0, z = 102, f = 146, scale = 0.63 }, -- legends18 cave dressing
     { id = "d18_108", piece = "agate.root_knot", x = 202, y = 0, z = 31, f = 289, scale = 0.50 }, -- legends18 cave dressing

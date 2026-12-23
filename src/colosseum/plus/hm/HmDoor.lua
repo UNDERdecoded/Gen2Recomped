@@ -86,6 +86,13 @@ function M.remove(st)
   for i, a in ipairs(keep) do st.P.list[i] = a end
 end
 
+-- FIX-PLUS r2: a panel the walk-in (polish/DoorStepB) is holding open - it stops Wes 34 u from the WARP, which is past
+-- CLOSE_R from the panel: without this the panel shut again while he stood waiting for it
+function M.heldByStep(a)
+  local DS = package.loaded["src.colosseum.plus.polish.DoorStepB"]
+  return DS ~= nil and DS.state ~= nil and DS.state.a == a
+end
+
 -- per frame (PlusField): build on a room change, open / close by Wes's distance
 M.state = nil
 function M.update(session, f, set, cond)
@@ -112,6 +119,7 @@ function M.update(session, f, set, cond)
     local ciOpen, ciClose = 1, 2
     if a.doorRow then local DP = require("src.colosseum.models.DoorPose15"); ciOpen, ciClose = DP.clipIx(a.doorRow, "open"), DP.clipIx(a.doorRow, "close") end -- models r15: the row's own clips
     if not shown and d._bld and (a.state == "open" or a.state == "opening") then a.state = "closing"; P:play(a, ciClose, "closed"); M.stats.closed = M.stats.closed + 1 end
+    if not shown and d._bld then pcall(require("src.colosseum.plus.hm.DoorShut80").hold, f, e, d) end -- r80: a locked building door is solid (hm/DoorShut80)
     if shown then
       local dx, dz = p.x - e.px, p.z - e.pz
       local dist = math.sqrt(dx * dx + dz * dz)
@@ -120,7 +128,7 @@ function M.update(session, f, set, cond)
         P:play(a, ciOpen, "open")
         sound(f)
         M.stats.opened = M.stats.opened + 1
-      elseif dist > M.CLOSE_R and (a.state == "open" or a.state == "opening") then
+      elseif dist > M.CLOSE_R and (a.state == "open" or a.state == "opening") and not M.heldByStep(a) then -- FIX-PLUS r2: not while the walk-in holds it
         a.state = "closing"
         P:play(a, ciClose, "closed")
         sound(f)

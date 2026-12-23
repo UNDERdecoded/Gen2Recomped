@@ -5916,6 +5916,7 @@ function RomImporter:gamepadpressed(_, button)
   -- button labelled B -- which is why a Switch player saw the cursor move
   -- (sticks and dpad are position-independent) and click on nothing.
   local action = GamepadMap.mapGamepadButton(button)
+  do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").gamepadpressed(self, button) end); if okD and usedD then return end end -- discord1: D-pad / A / B in the Discord menu
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").gamepadpressed(self, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ modal / Y opens it
   if action == "a" then
     -- Instant click at the virtual pointer (same path as a mouse/touch tap).
@@ -6453,6 +6454,7 @@ function RomImporter:draw()
     -- the top bar (strip + the Gen 2 logo, centred across the window) first,
     -- then the rail under it
     sbTopH = self:_sbDrawTopBar(ox, oy, width, s, height)
+    pcall(function() require("src.ui.online.DiscordBadge").bar(self, ox, oy, width, sbTopH) end) -- discord1: the Discord chip sits top right of this bar
     local sbW, sbCompact = self:_sbWidth(width, s)
     self:_sbDrawRail(ox, oy + sbTopH, sbW, height - sbTopH, s, sbCompact)
     appW = math.min(width - sbW, 1440 * s)
@@ -7537,6 +7539,7 @@ function RomImporter:draw()
   end
 
   pcall(function() require("src.ui.colosseum.plus.PlusLauncher").draw(self) end) -- plus: the COLOSSEUM+ slot modal
+  pcall(function() require("src.ui.online.DiscordBadge").draw(self) end) -- discord1: Discord chip (top right) + its menu
   -- Gamepad virtual cursor (drawn last so it sits above the CRT overlay).
   self:_drawPadCursor()
 end
@@ -7616,6 +7619,7 @@ function RomImporter:touchreleased(id,x,y)
 end
 
 function RomImporter:mousepressed(x, y, button)
+  do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").mousepressed(self, x, y, button) end); if okD and usedD then return end end -- discord1: Discord chip / menu
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").mousepressed(self, x, y, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ button / modal
   if self._rename then return end -- the rename modal swallows all clicks
   -- The add-index prompt swallows clicks too, except its PASTE button: a
@@ -8174,6 +8178,7 @@ function RomImporter:keypressed(key)
   end
   if self.workState == "working" then return end
   do local okK, usedK = pcall(function() return require("src.ui.colosseum.GfxLauncherKeys").keypressed(self, key) end); if okK and usedK then return end end -- gfx: keyboard on the Colosseum graphics rows
+  do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").keypressed(self, key) end); if okD and usedD then return end end -- discord1: F2 opens the Discord menu; arrows / Enter / Esc in it
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").keypressed(self, key) end); if okP and usedP then return end end -- plus: COLOSSEUM+ modal / P opens it
   do local okO, usedO = pcall(function() return require("src.ui.online.LauncherKeys10").keypressed(self, key) end); if okO and usedO then return end end -- online: PgUp / PgDn (Ctrl+Tab) change the sidebar section (keyboard reaches the Online Hub)
   if key == "return" or key == "space" or key == "kpenter" then
@@ -12662,5 +12667,6 @@ require("src.import.LauncherRestore").install(RomImporter)
 -- the controller in the sidebar launcher: B = back, START = play / GAMES (src/import/LauncherPad.lua)
 require("src.import.LauncherPad").install(RomImporter)
 pcall(function() require("src.ui.colosseum.plus.PlusPage").install(RomImporter) end) -- launcher1: GameCube > Pokemon ROM hacks > COLOSSEUM+ (src/ui/colosseum/plus/PlusPage.lua)
+pcall(function() require("src.import.LauncherPower").install(RomImporter) end) -- launcherpower1: idle mode + LAUNCHER ANIMATIONS (src/import/LauncherPower.lua, src/core/LauncherIdle.lua)
 
 return RomImporter

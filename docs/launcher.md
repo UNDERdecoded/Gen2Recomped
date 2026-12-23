@@ -479,3 +479,33 @@ anchored hooks in `LauncherSidebar.lua`). The Link Hub
   strangers, GTS inside), caps, log file / level / IP masking / days kept, and
   the generated admin key. Data: `online_hub/data/`.
 
+## Idle mode (power)
+
+Reported: the launcher alone drew ~5 W on a phone (a game, ~2 W). It redrew
+and presented every frame at the frame cap over a live game title screen
+whether anything changed or not. `src/core/LauncherIdle.lua` (asked from
+`love.run` in main.lua only while the launcher owns the window) now picks a
+phase per pass:
+
+* **interact** (an input in the last second, or a finger / key / button / stick
+  still held): every frame, as before;
+* **anim** (decorations animating): 30 fps;
+* **busy** (an import, a ROM scan, a data move, a sign-in, the hub starting, a
+  second display attached): updates at 60/s, frames at 15/s;
+* **idle**: an update every 0.25 s (0.1 s while the background game's music
+  needs feeding), a frame once a second or when something asks for one;
+* **hidden** (minimised): updates only.
+
+Between passes the loop sleeps in 25 ms slices and pumps events, so the first
+input is drawn on the next pass. `POKEPORT_LAUNCHER_IDLE=0` turns it off.
+
+**LAUNCHER ANIMATIONS** (Settings, under BACKGROUND MUSIC; `launcherAnimations`):
+ON animates for a minute after the last input (default on computers/consoles),
+REDUCED for 8 s (default on phones), OFF never (the background holds a still
+picture). Idle, the logo shine finishes its sweep and rests, and the live
+background composites its last frame (`LauncherBackdrop` frozen; its game
+still ticks if its music is on). `src/import/LauncherPower.lua` holds the
+settings row, the pulse and the busy probe. Threads: the chip-audio worker
+waits on its channel instead of 1 ms sleeps; the Link Hub thread sleeps 25 ms
+with nobody connected. Tests: `tests/launcher_power1_test.lua`.
+

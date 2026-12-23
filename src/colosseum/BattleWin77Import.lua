@@ -22,7 +22,7 @@ local function u16(s, o) local a, b = string.byte(s, o + 1, o + 2); if not b the
 local function u32(s, o) local a, b, c, d = string.byte(s, o + 1, o + 4); if not d then return nil end; return ((a * 256 + b) * 256 + c) * 256 + d end
 
 function B.build(rel)
-  local doc = { version = 1, win = {}, names = {}, counts = { rows = 0, flags = 0, trainers = 0 } }
+  local doc = { version = 2, win = {}, names = {}, rows = {}, counts = { rows = 0, flags = 0, trainers = 0 } } -- story78: version 2 keeps every row by index (rows)
   if type(rel) ~= "string" then return doc end
   local Rel = require("src.colosseum.RelModule")
   local m = Rel.parse(rel)
@@ -34,6 +34,7 @@ function B.build(rel)
     for i = 0, n - 1 do
       local o = off + i * B.WIN_ROW
       local flag, name = u16(rel, o), u32(rel, o + 4)
+      doc.rows[i] = { flag or 0, name or 0 } -- story78: by index = a room character row's +0x08 (0x8018A1FC: the speaker's name, field/Speaker78)
       -- 0x80261388 returns the FIRST row with the name: a later duplicate is never read
       if flag and flag > 0 and name and name > 0 and not doc.win[name] then doc.win[name] = flag; doc.counts.flags = doc.counts.flags + 1 end
     end

@@ -54,6 +54,7 @@ M.EL = {
   swap = { [0x543] = true, [0x12A4] = true }, none = { [0x544] = true, [0x12A5] = true },
 }
 M.GENDER_MSG = { [0] = 0xD67, [1] = 0xD68 }
+M.NAME_FONT, M.NUM_FONT = 3, 3 -- uifx1: Dolphin's party panels print name / level / HP in the narrow 18 px font
 
 -- pure: the slot's Shadow kind (+0x29: 0x80019F6C's 0 / 1 / 2)
 function M.kind(m)
@@ -155,19 +156,22 @@ function M.drawSlot(bag, W, ui, b, m, sel, frames)
         local sign, signCol = require("src.colosseum.front.Gender50").sign(W, gi, ui, K.F_MENU) -- r50: the sign message's colour code has 4 argument bytes (was drawn as "??")
         local th = ui:lineHeight(K.F_MENU)
         -- the element's width is the name's room (the port's font is wider than the game's: condensed to fit)
-        local nw = ui:textWidth(K.F_MENU, name) + (sign and ui:textWidth(K.F_MENU, sign) + 2 or 0)
+        local NF = M.NAME_FONT or K.F_MENU -- uifx1: the narrow font (Dolphin)
+        local nw = ui:textWidth(NF, name) + (sign and ui:textWidth(K.F_MENU, sign) + 2 or 0)
         local sc = (nw > ew and nw > 0) and ew / nw or 1
         local ty = y + math.floor((e.h - th * sc) / 2)
         g.push(); g.translate(x, ty); g.scale(sc, 1)
-        ui:text(K.F_MENU, name, 0, 0, { color = sel and { 1, 0.86, 0.35, 1 } or white, shadow = shadowCol })
-        if sign then ui:text(K.F_MENU, sign, ui:textWidth(K.F_MENU, name) + 2, 0, { color = signCol or white, shadow = shadowCol }) end -- r50: in the message's own colour
+        ui:text(NF, name, 0, 0, { color = (sel and not M.NAME_FONT) and { 1, 0.86, 0.35, 1 } or white, shadow = shadowCol }) -- uifx1: white (Dolphin: the red frame marks the slot)
+        if sign then ui:text(K.F_MENU, sign, ui:textWidth(NF, name) + 2, 0, { color = signCol or white, shadow = shadowCol }) end -- r50: in the message's own colour
         g.pop()
       elseif M.EL.level[id] then
         local th = ui:lineHeight(K.F_SMALL)
-        if m.level then ui:text(K.F_SMALL, tostring(m.level), x, y + math.floor((e.h - th) / 2), { color = white, shadow = shadowCol, align = "right", w = ew }) end
+        local LF = M.NUM_FONT or K.F_SMALL; th = ui:lineHeight(LF) -- uifx1
+        if m.level then ui:text(LF, tostring(m.level), x, y + math.floor((e.h - th) / 2), { color = white, shadow = shadowCol, align = "right", w = ew }) end
       elseif M.EL.hp[id] then
         local th = ui:lineHeight(K.F_SMALL)
-        ui:text(K.F_SMALL, ("%d/%d"):format(hp, m.max or 0), x, y + math.floor((e.h - th) / 2), { color = white, shadow = shadowCol, align = "right", w = ew - 2 })
+        local LF = M.NUM_FONT or K.F_SMALL; th = ui:lineHeight(LF) -- uifx1: Dolphin "91/ 93" in the narrow font
+        ui:text(LF, (M.NUM_FONT and "%d/%3d" or "%d/%d"):format(hp, m.max or 0), x, y + math.floor((e.h - th) / 2), { color = white, shadow = shadowCol, align = "right", w = ew - 2 })
       end
     elseif show and tex and sp and e.w ~= 0 and e.h ~= 0 then
       g.setColor(1, 1, 1, e.a / 255)
@@ -188,6 +192,34 @@ function M.drawSlot(bag, W, ui, b, m, sel, frames)
   g.setColor(1, 1, 1, 1)
   -- the port's hand on the slot (keyboard / pad players)
   if sel then K.hand(ui, ox + 10, oy + b.h / 2, 0.5) end -- round 7: moves with the slot window
+  return true
+end
+
+-- uifx1: an EMPTY slot (Dolphin: the four right-hand panels show with no member): the slot window's plain pieces
+-- (frame, face box, panel) without the member's data rows (name, level, HP, bar, face, item, status, cursor, swap)
+M.EMPTY_ON = true
+function M.drawEmpty(bag, W, ui, b)
+  if not M.EMPTY_ON then return false end
+  local win = M.window(b.i)
+  local wd = win and W:window(win)
+  if not wd then return false end
+  local g = love.graphics
+  local winTex = W:windowTexture(win)
+  local skip = { M.EL.name, M.EL.level, M.EL.hp, M.EL.bar, M.EL.face, M.EL.item, M.EL.status, M.EL.cursor, M.EL.swap }
+  for _, el in ipairs(W:elements(win)) do
+    local id, e = el.i, el.e
+    local drop = M.rowVisible(id, 0) == false or M.PLAIN_ONLY[id] == nil and M.SHADOW_ONLY[id]
+    for _, set in ipairs(skip) do if set[id] then drop = true end end
+    if ({ [0x3BC] = true, [0x3BD] = true, [0x3C9] = true, [0x12A1] = true })[id] then drop = true end -- the "Lv" label and the HP frame
+    local tex, sp = W:sprite(e.s, winTex)
+    if not drop and tex and sp and e.w ~= 0 and e.h ~= 0 then
+      local ew = math.abs(e.w)
+      g.setColor(1, 1, 1, e.a / 255)
+      if e.w < 0 then g.push(); g.translate(b.x + e.x + ew, b.y + e.y); g.scale(-1, 1); ui:drawRect(tex, sp.x, sp.y, sp.w, sp.h, 0, 0, ew, e.h); g.pop()
+      else ui:drawRect(tex, sp.x, sp.y, sp.w, sp.h, b.x + e.x, b.y + e.y, ew, e.h) end
+    end
+  end
+  g.setColor(1, 1, 1, 1)
   return true
 end
 

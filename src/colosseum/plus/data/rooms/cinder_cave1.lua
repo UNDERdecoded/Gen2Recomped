@@ -83,6 +83,6 @@ return {
   },
   finds = {
     { id = "cave1_f1", x = 150, z = 180, item = 21, n = 2 },                -- HYPER POTION x2 (the box on the ledge)
-    { id = "cave1_f2", x = -150, z = -200, item = 15, n = 3, hidden = true }, -- BURN HEAL x3
+    { id = "cinder1_f2", x = -44, z = -198, item = 15, n = 3, hidden = true }, -- BURN HEAL x3 (polishC2: in the tunnel mouth's west nook - the reshaped rock closed the old far corner) -- hidfx1: own id (was shared with another room: one + flag took both)
   },
 }

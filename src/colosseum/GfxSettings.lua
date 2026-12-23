@@ -115,6 +115,8 @@ S.SCHEMA = {
     labels = { [150] = "NEAR", [300] = "MID", [600] = "FAR", [0] = "ALL" },
     note = "People further than this from the camera's target are not drawn." },
   { section = "SCENE", id = "particles", label = "PARTICLES", preset = true, values = { 0.25, 0.5, 0.75, 1.0 } },
+  { section = "SCENE", id = "heatShimmer", label = "HEAT SHIMMER (MIRAGE)", values = { true, false }, labels = ON_OFF, -- weather2: COLOSSEUM+ extreme-heat areas (plus/weather/WeatherPost2)
+    note = "The heat shimmer and mirage pools over the hottest COLOSSEUM+ flats (never on LOW)." },
   { section = "SCENE", id = "fov", label = "FIELD OF VIEW", values = { 35, 40, 45, 50, 55, 60, 70 },
     note = "The walking camera (45 is the port's default); scene and battle cameras keep the game's own." },
 
@@ -186,7 +188,7 @@ S.SCHEMA = {
     note = "Height + normals on walls and floors. RUN TIME finds mortar and grooves in every texture (light or dark lines alike); ENHANCED STORE uses the baked maps." },
   { section = "NEXT-GEN", id = "ngParallax", label = "PARALLAX", values = { "off", "parallax", "shadow" },
     labels = { off = "OFF", parallax = "PARALLAX", shadow = "PARALLAX + SELF-SHADOW" },
-    note = "Parallax occlusion mapping: a short ray march in the height map (texture space, not ray tracing); the self-shadow marches towards the sun / key light." },
+    note = "Parallax occlusion mapping: a short ray march in the height map (texture space, not ray tracing); the self-shadow marches towards the sun / key light. Cost (RTX 3060, Phenac plaza): about 0.3 - 0.5 ms with self-shadow at 24 steps; turn it off on weak GPUs." },
   { section = "NEXT-GEN", id = "ngSurfDepth", label = "SURFACE DEPTH", values = { 0.5, 1.0, 1.5, 2.0 } },
   { section = "NEXT-GEN", id = "ngPomSteps", label = "PARALLAX STEPS", values = { 8, 12, 16, 24 },
     note = "Height-map samples per pixel (the self-shadow takes about half as many)." },
@@ -244,11 +246,17 @@ S.SCHEMA = {
   { section = "NEXT-GEN", id = "ngPreviewNg", label = "MENU 3D PICTURES", values = { false, true },
     labels = { [false] = "GAME LIGHT", [true] = "NEXT-GEN LIGHT" },
     note = "The summary / storage POKeMON and the P*DA get per-pixel light, highlights and fine normal detail." },
-  { section = "NEXT-GEN", id = "ngSurfDebug", label = "SURFACE DEBUG VIEW", values = { "off", "normal", "height", "ao", "rough", "maps", "parallax", "shadow", "relief", "slope", "frame", "class", "vote", "depth", "atlas", "probe", "water" },
+  -- pbr round 1 (render/gfx/GfxPbr1)
+  { section = "NEXT-GEN", id = "ngPbr", label = "SURFACE RELIEF MODEL", values = { "r9", "pbr" },
+    labels = { r9 = "ROUND 9 (GROOVE LINES)", pbr = "DEPTH + PER-PIXEL LIGHT" },
+    note = "DEPTH + PER-PIXEL LIGHT: bricks, stone and paving get bevelled faces and grain, lit per pixel by the sun and the room's lamps (highlights too), surface AO only in the shadowed light. ROUND 9: thin groove lines only." },
+  { section = "NEXT-GEN", id = "ngSurfDebug", label = "SURFACE DEBUG VIEW", values = { "off", "normal", "height", "ao", "rough", "maps", "parallax", "shadow", "relief", "slope", "frame", "class", "vote", "depth", "atlas", "probe", "water", "albedo", "wnormal", "ndotl", "spec", "flags", "kbase", "kfinal" }, -- pbr1: the last seven
     labels = { off = "OFF", normal = "NORMALS", height = "HEIGHT", ao = "MATERIAL AO", rough = "ROUGHNESS", maps = "MAPS BOUND (R ENH, G SURF)",
       parallax = "PARALLAX OFFSET", shadow = "SELF-SHADOW", relief = "RELIEF", slope = "SLOPE", frame = "FRAME SIGN",
       class = "MATERIAL KIND", vote = "MAP VOTE (R LIGHT, B DARK, G TILED)", depth = "PARALLAX DEPTH",
-      atlas = "ATLAS KIND (YELLOW = GROUND)", probe = "ROOM PROBE", water = "WATER DEPTH (RED = NONE)" },
+      atlas = "ATLAS KIND (YELLOW = GROUND)", probe = "ROOM PROBE", water = "WATER DEPTH (RED = NONE)",
+      albedo = "ALBEDO ONLY", wnormal = "WORLD NORMALS", ndotl = "N.L (RELIEF LIGHT)", spec = "HIGHLIGHTS ONLY", flags = "DRAW FLAGS (R CHARACTER, G LIT, B ROOM-LIT)",
+      kbase = "RE-LIGHT FACTOR (0.5 = GAME)", kfinal = "FINAL / GAME COLOUR (0.5 = SAME)" },
     note = "For checking the maps: replaces the picture with one buffer." },
 }
 
@@ -299,7 +307,9 @@ S.PERSONAL_DEFAULTS = { vsync = "on", uiScale = 1.0, perf = "off", fov = 45,
   -- graphics round 10
   tevColours = "game", hudLayout = "wide", areaMood = "game", crispUi = "auto",
   -- graphics round 11
-  tobjLayers = "game" }
+  tobjLayers = "game",
+  -- pbr round 1
+  ngPbr = "pbr" }
 
 -- graphics round 9: NEXT-GEN STYLE = REMASTER. Next-gen rows the user has not
 -- changed (still at PERSONAL_DEFAULTS) take these values, tuned against Dolphin
@@ -311,6 +321,11 @@ S.REMASTER = {
   ngReliefBoost = 1.0, ngSurfDepth = 0.5, ngParallax = "parallax", ngSsao = "low",
   ngProbe = "low", ngCharShade = true, ngStageDetail = false,
 }
+S.PERSONAL_DEFAULTS.heatShimmer = true -- weather2: the HEAT SHIMMER row (on)
+
+-- pbr round 1: with SURFACE RELIEF MODEL = DEPTH + PER-PIXEL LIGHT (GfxPbr1 sets the depth per material
+-- kind and keeps the game's mean colour) REMASTER leaves SURFACE DEPTH as the row says; ROUND 9 keeps it
+S.REMASTER_PBR_KEEP = { ngSurfDepth = true }
 
 function S.isPhone(os_)
   return os_ == "Android" or os_ == "iOS"
@@ -381,7 +396,7 @@ function S.effective(doc, os_)
   -- (the HDR target needs one). Each effect keeps its own switch.
   if out.nextgen and out.ngStyle == "remaster" then
     for k, v in pairs(S.REMASTER) do
-      if doc[k] == nil or doc[k] == S.PERSONAL_DEFAULTS[k] then out[k] = v end
+      if (doc[k] == nil or doc[k] == S.PERSONAL_DEFAULTS[k]) and not (S.REMASTER_PBR_KEEP[k] and out.ngPbr ~= "r9") then out[k] = v end -- pbr1: the new relief model keeps SURFACE DEPTH (GfxPbr1 sets depth per kind)
     end
   end
   if out.nextgen then

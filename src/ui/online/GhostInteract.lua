@@ -19,7 +19,7 @@ GhostInteract.isOpaque = false
 GhostInteract.isWorldUi = true
 
 local REASONS = {
-  declined = "%s said no.", busy = "%s is busy.", ["too far"] = "%s is too far away.",
+  declined = "%s said no.", busy = "%s is busy right now.", ["too far"] = "%s is too far away.",
   ["not here"] = "%s is not here.", ["no answer"] = "%s didn't answer.",
   ["too soon"] = "Wait a moment first.", ["already asking"] = "You already asked someone.",
   left = "%s left.", cancelled = "Cancelled.",
@@ -49,8 +49,16 @@ function GhostInteract.open(game, pid)
   self.rows = { { label = "TRADE", mode = "trade" }, { label = "BATTLE", mode = "battle" },
                 { label = "CANCEL" } }
   game.stack:push(self)
+  -- onlinebusy1: a player talking to someone, in a scene, a battle or a
+  -- menu is not asked: one short line, no menu
+  if c.members[pid].busy then
+    self.kind = "busy"
+    self:say(require("src.online.world.WorldBusy").line(self.name))
+    GhostInteract.stats.refused = GhostInteract.stats.refused + 1
+  end
   return self
 end
+GhostInteract.stats = { refused = 0, closedBusy = 0 }
 
 function GhostInteract.openInvite(game, ev)
   local self = GhostInteract.new(game, {})
@@ -113,6 +121,17 @@ function GhostInteract:update(dt)
     end
     if not c.incoming[self.ev.iid] then self:close() return end
   end
+  -- onlinebusy1: they became busy (an NPC, a scene, a menu) while this
+  -- window was up: the window says so and closes
+  if self.kind == "ask" then
+    local m = c.members[self.pid]
+    if m and m.busy then
+      self.kind = "busy"
+      GhostInteract.stats.closedBusy = GhostInteract.stats.closedBusy + 1
+      self:say(require("src.online.world.WorldBusy").line(self.name))
+      return
+    end
+  end
   self.index = WorldUi.nav(self.game, self.index, self.rows)
   if not input then return end
   if input:wasPressed("a") then
@@ -121,7 +140,7 @@ function GhostInteract:update(dt)
       if not row.mode then self:close() return end
       local m = c.members[self.pid]
       if not m then self:say(("%s left."):format(self.name)) return end
-      if m.busy then self:say(("%s is busy."):format(self.name)) return end
+      if m.busy then self:say(require("src.online.world.WorldBusy").line(self.name)) return end
       if c:invite(self.pid, row.mode) then
         self.kind, self.mode = "waiting", row.mode
         self.seenAnswer = s.lastAnswer

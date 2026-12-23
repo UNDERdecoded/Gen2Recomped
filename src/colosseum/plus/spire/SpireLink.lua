@@ -96,7 +96,7 @@ function M.apply(c)
     ruin._lq10Door = true
     ruin.doors = ruin.doors or {}
     ruin.doors[#ruin.doors + 1] = { id = "lq10_vault_door", x = 0, y = 0, z = -240, r = 10, to = { room = "plus:lq10_hall", entry = 1 },
-      when = { flag = "desert.vault_found" } }
+      when = { all = { { flag = "desert.vault_found" }, { any = { { flag = "lq10k.key" }, { flag = "lq10.hall_scene" }, { flag = "lq10.seal_open" }, { flag = "lq10.done" } } } } } } -- kyogre14: + LQ10's KEY (the SEAL KEYSTONE, quests/lq10k; = lq10's legendKey HAVE)
     M.stats.ruinDoor = 1
   end
   -- rayquaza5: the SAND-CRAWLER's boarding doors - one at the foot of its stern ramp for each SIGNAL POST it can park at
@@ -111,7 +111,7 @@ function M.apply(c)
       for _, p in ipairs(cw.posts or {}) do
         local x, z = CR.rampAt(B, cw, p)
         add(room, "doors", { id = "board_" .. p.id, x = math.floor(x + 0.5), y = 0, z = math.floor(z + 0.5), r = 12, to = cw.board or { room = "plus:e13_hold", entry = 1 },
-          when = { flag = "e13.park_" .. p.id } })
+          when = { all = { { flag = "e13.park_" .. p.id }, { flag = "crawl16.at_r10", is = false }, { flag = "crawl16.at_r14", is = false } } } }) -- postgame16: closed while the crawler is parked on a road (quests/crawl16.lua)
         M.stats.crawlerDoors = (M.stats.crawlerDoors or 0) + 1
       end
     end

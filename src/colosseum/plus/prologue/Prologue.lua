@@ -503,6 +503,7 @@ function M.draw(session)
   M._fonts[kb] = M._fonts[kb] or g.newFont(kb)
   M._fonts[ks] = M._fonts[ks] or g.newFont(ks)
   local big, small = M._fonts[kb], M._fonts[ks]
+  do local okCT, CT = pcall(require, "src.colosseum.plus.ux.CineText"); if okCT and CT.ON then big, small = CT.font(kb), CT.font(ks) end end -- cinetext1: the chapter card's fonts linear filtered (smooth)
   local y = h * 0.38
   for i, line in ipairs(c.lines or {}) do
     local fnt = i == 2 and big or small

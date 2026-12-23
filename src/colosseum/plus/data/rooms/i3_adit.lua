@@ -52,6 +52,7 @@ return {
       },
     },
     polish = {
+      doorways = { { x = 0, z = -250, f = 0, kind = "mine", w = 28, h = 32, depth = 12, s = "rock", s2 = "wood" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = { inset = 5, peaks = 22, tint = { 210, 186, 168 } },
       scree = { n = 1.3, r = 6, h = 4 },
       surfaces = { gravel = DIRT, conc = CONC },
@@ -173,7 +174,7 @@ return {
     { id = "l11_22", piece = "under.metal_box", x = 117, y = 0, z = -89, f = 354, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_23", piece = "pyrite.crate_stack_a", x = 125, y = 0, z = -38, f = 343, scale = 0.90 }, -- l11gen
     { id = "l11_24", piece = "desert.stone_a", x = 108, y = 0, z = -31, f = 327, scale = 0.98, solid = false }, -- l11gen
-    { id = "l11_25", piece = "outskirt.crate_wheel", x = 131, y = 0, z = 48, f = 120, scale = 0.60 }, -- l11gen
+    { id = "l11_25", piece = "pyrite.crate_pair", x = 131, y = 0, z = 48, f = 120, scale = 0.60 }, -- l11gen -- polishB: (was the pale Outskirt crate)
     { id = "l11_26", piece = "under.metal_box", x = 107, y = 0, z = 58, f = 316, scale = 0.88, solid = false }, -- l11gen
     { id = "l11_27", piece = "desert.stone_a", x = -102, y = 0, z = 183, f = 29, scale = 0.91, solid = false }, -- l11gen
     { id = "l11_28", piece = "desert.stone_c", x = -52, y = 0, z = 186, f = 233, scale = 0.93, solid = false }, -- l11gen
@@ -193,7 +194,7 @@ return {
     { id = "lamp_e", piece = "original3.lantern_post", x = 92, y = 0, z = 36, f = 270, solid = false },
     { id = "lamp_d", piece = "lights.wall_sconce", x = -44, y = 34, z = -120, f = 90, solid = false },
     -- the drift: an old cart wheel and crate, a lying barrel, pipe for the old air line, the drift's dark end
-    { id = "cartwheel", piece = "outskirt.crate_wheel", x = 120, y = 0, z = 10, f = 270, scale = 0.6 },
+    { id = "cartwheel", piece = "pyrite.crates_barrel", x = 120, y = 0, z = 10, f = 270, scale = 0.8 }, -- polishB: Outskirt's pale crate read as a bare white cube in the mine's light: Pyrite's crates
     { id = "barrel_d", piece = "pyrite.barrel_lying", x = -36, y = 0, z = -80, f = 0, solid = false },
     { id = "air_line", piece = "pyrite.pipe_l", x = 44, y = 30, z = -90, f = 270, solid = false, scale = 2.2 },
     { id = "spoil", piece = "desert.rock_shards", x = -70, y = 0, z = -10, f = 0, solid = false, scale = 0.5 },

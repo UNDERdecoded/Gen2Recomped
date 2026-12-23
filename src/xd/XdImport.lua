@@ -216,10 +216,10 @@ function Import.fieldRecord(floor, tables, bytes, text, links, opts)
     local s = setup and setup.rows[i] or {}
     -- shown at the load: the row's flag bit 31 (the HQ rooms' rows; unverified in
     -- start.dol), then the setup's show / hide (native 35.16)
-    local vis = n.flags >= 0x80000000
+    local vis = math.floor(n.flags / 0x40000000) % 2 == 1 -- xd20 (r21 XD-STORY): byte 0 bit 0x40 places the row (start.dol 0x801226E4), not bit 31
     if s.visible ~= nil then vis = s.visible end
     local row = { q3(s.x or n.x), q3(s.y or n.y), q3(s.z or n.z), f = s.facing or n.facing, id = n.model, ch = n.char,
-      fl = n.flags, s = n.script, xdHide = (not vis) or nil }
+      fl = n.flags, s = n.script, xdHide = (not vis) or nil, voice = math.floor(n.flags / 0x20000000) % 8 } -- xd20 (r24 story, cache 25): voice = the row's byte 0 >> 5 & 7 (the typing voice, XD-MENUS' Xd24Msg; fl keeps the whole byte)
     if bytes and n.script ~= 0 then
       local okM, msg = pcall(X.firstMessage, bytes, floor.giri, i - 1, n.script, opts)
       if okM and msg then row.msg = msg end
@@ -406,7 +406,10 @@ function Import:run()
       pcall(require("src.xd.Xd15Import").collect, self, fs, archive) -- xd15: scene cameras (type 0x18 + small type 0x04 DATs with an animated camera)
       pcall(require("src.xd.Xd16Import").collect, self, fs, archive) -- xd16: the opening rig (null_set) baked
       pcall(require("src.xd.Xd17Import").collect, self, fs, archive) -- xd17: the .pkx motion rows (Cam36 shape) + particle blocks
-      if type(archive) == "string" and (archive:match("_bf$") or archive:match("_colo$") or archive:match("_colo_")) then pcall(require("src.colosseum.GfxLightsImport").collect, self, fs, archive) end -- xd18: the battle stages' own lights (GfxLights; the field rooms keep theirs as before)
+      pcall(require("src.xd.Xd21MenuImport").collect, self, fs, archive) -- xd20 (r21 menus): the window picture parts' GTX by file id
+      pcall(require("src.xd.Xd23MapImport").collect, self, fs, archive) -- xd20 (r23 map): the world map's camera rows, null paths, model names
+      pcall(require("src.xd.Xd24StoryImport").collect, self, fs, archive) -- xd20 (r24 story): the deck rows' +0x1E / +0x1F, the TV rooms' static sets tagged (SetHide114's lists)
+      if type(archive) == "string" then pcall(require("src.colosseum.GfxLightsImport").collect, self, fs, archive) end -- xd18: the battle stages' own lights (GfxLights); xd20 (r24 story, cache 25, GFX-PBR r4): every archive - the field rooms get their light sets + fog too (collect skips wzx_*)
       self.stats.archives = self.stats.archives + 1
       for _, e in ipairs(fs.entries) do
         local t = e.fileType
@@ -450,6 +453,7 @@ function Import:run()
   local characters = self:_characters()
   local okF, errF = pcall(self._floors, self, index) -- round 2: floors, characters, entries, links, talk, the start
   if not okF then self.log[#self.log + 1] = "floors: " .. tostring(errF) end
+  self.xdRels22 = self.xdRels -- xd20 (r24 story): the room RELs kept for Xd22MovieImport's TV tables (they were nil by its finish: every TV table came out empty)
   self.xdRels, self.scriptBytes = nil, nil
   self.commonRel4 = self.commonRel -- xd4: kept for the battles' tables
   self.commonRel = nil
@@ -472,6 +476,12 @@ function Import:run()
     do local ok16, e16 = pcall(require("src.xd.Xd16Import").finish, self); if not ok16 then self.log[#self.log + 1] = "round 16: " .. tostring(e16) end end -- xd16: the opening rig
     do local ok17, e17 = pcall(require("src.xd.Xd17Import").finish, self); if not ok17 then self.log[#self.log + 1] = "round 17: " .. tostring(e17) end end -- xd17: the battle sequences (wzx_*), their tables, the camera data
     do local ok18, e18 = pcall(require("src.colosseum.GfxLightsImport").write, self); if not ok18 then self.log[#self.log + 1] = "xd18 lights: " .. tostring(e18) end end -- xd18: the battle stages' lights (colosseum_lights)
+    do local ok19, e19 = pcall(require("src.xd.Xd19Sound").finish, self, self.commonRel4); if not ok19 then self.log[#self.log + 1] = "xd19 sound: " .. tostring(e19) end end -- xd19: the MusyX effect banks + XD's effect rows (colosseum_sound), the cries, the door kinds
+    do local ok21s, e21s = pcall(require("src.xd.Xd21StoryImport").finish, self, self.commonRel4); if not ok21s then self.log[#self.log + 1] = "xd21 story: " .. tostring(e21s) end end -- xd20 (r21 XD-STORY): the treasure table (xd_r21s)
+    do local ok22s, e22s = pcall(require("src.xd.Xd22MovieImport").finish, self, self.commonRel4); if not ok22s then self.log[#self.log + 1] = "xd22 movies: " .. tostring(e22s) end end -- xd20 (r22 XD-STORY): the story's THP movies (movie_*.fsys) + the rooms' TV tables (xd_movie22)
+    do local ok21, e21 = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.Xd21MenuImport").finish(self, okD and dol or nil) end); if not ok21 then self.log[#self.log + 1] = "xd21 windows: " .. tostring(e21) end end -- xd20 (r21 menus): start.dol's window / element / picture-part / animation tables + resident textures
+    do local ok23, e23 = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.Xd23MapImport").finish(self, self.commonRel4, okD and dol or nil) end); if not ok23 then self.log[#self.log + 1] = "xd23 map: " .. tostring(e23) end end -- xd20 (r23 map): the destination rows, travel rows, vehicles (xd_r23)
+    do local ok24, e24 = pcall(require("src.xd.Xd24StoryImport").finish, self, self.commonRel4); if not ok24 then self.log[#self.log + 1] = "xd24 story: " .. tostring(e24) end end -- xd20 (r24 story): the common script, the prize tables, the rows' whiteout byte, natures (xd_r24)
     self.commonRel4, self.decks4, self.pkx4, self.ui4 = nil, nil, nil, nil
   end
   self:_progress(n, n, "Writing index")

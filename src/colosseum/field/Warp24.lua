@@ -44,6 +44,7 @@ function M.change(f, rid, entry)
   if f.scripts and f.scripts.cut then f.scripts.cut.locked = false end
   f._warp24origin = entry >= n or nil
   ev:startWarp({ k = "warp", to = target.archive, e = entry + 1, t = -1 })
+  pcall(require("src.colosseum.field.Warp82").kill, f, "native 95") -- r82: the room's threads end with the room change (0x800FF58C)
   M.stats.changes = M.stats.changes + 1
   return true
 end

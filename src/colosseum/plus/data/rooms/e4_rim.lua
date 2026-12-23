@@ -138,7 +138,7 @@ return {
     -- the EMBER STATION's survey camp on the landing
     { id = "camp_tent", piece = "original.camp_tent", x = 130, y = 0, z = 140, f = 0, scale = 0.9 },
     { id = "camp_fire", piece = "original.campfire", x = 76, y = 0, z = 190, f = 0, solid = false },
-    { id = "camp_crates", piece = "outskirt.crate_weathered_a", x = 160, y = 0, z = 186, f = 20, scale = 0.7 },
+    { id = "camp_crates", piece = "outskirt.crate_weathered_a", x = 178, y = 0, z = 190, f = 20, scale = 0.7 }, -- legends31: (was x 160, z 186) clear of SQ68's to_steppe door at (138, 186)
     { id = "camp_barrels", piece = "pyrite.barrel_group", x = 40, y = 0, z = 150, f = 0, scale = 0.6 },
     { id = "camp_lantern", piece = "lights.barrel_lantern", x = 34, y = 0, z = 196, f = 0, solid = false },
     { id = "camp_bench", piece = "original2.stone_bench", x = 70, y = 0, z = 216, f = 0, scale = 0.8 },
@@ -166,7 +166,7 @@ return {
     { id = "t2_crate", piece = "cipher_lab.metal_crate", x = -150, y = 60, z = -270, f = 10, scale = 0.6 },
   },
   finds = {
-    { id = "rim_f1", x = 160, z = 190, item = 20, n = 1 },                     -- MAX POTION (the camp)
+    { id = "rim_f1", x = 130, z = 190, item = 20, n = 1 }, -- polishC: in front of the camp (was 160,190 - inside the camp's rock, unreachable)                     -- MAX POTION (the camp)
     { id = "rim_f2", x = -180, z = 30, item = 23, n = 1, hidden = true },      -- FULL HEAL (the stair's top)
     { id = "rim_f3", x = 60, z = -290, item = 69, n = 1, hidden = true },      -- PP UP (the lookout)
   },

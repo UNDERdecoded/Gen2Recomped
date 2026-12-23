@@ -262,7 +262,7 @@ function M.sand_drift(v, a, done)
       if done then prof = 0.18 * sin(pi * t)
       elseif t < crest then prof = (t / crest) ^ 1.3 else prof = ((1 - t) / (1 - crest)) ^ 0.7 end
       local y = (j == 1 or j == nz + 1 or i == 1 or i == nx + 1) and -0.2 or h * endK * prof * (0.82 + 0.18 * vnoise(x * 0.15, 9, 1))
-      if done then y = max(-0.2, min(y, 1.2)) end
+      if done then y = max(-0.5, min(y, 0.7) - 0.3) end -- sanddig1: the blown-flat drift lies IN the floor (it stood ~1 u proud as a pale slab on a dipped trail)
       row[j] = { x, y, z }
     end
     P[i] = row

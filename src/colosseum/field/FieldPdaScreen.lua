@@ -230,7 +230,8 @@ function P.install(B)
     local n = #ps.rows
     if u.sel and u.sel ~= ps.sel and ps.rows[u.sel] then ps.sel = u.sel end -- (a touch)
     if u.page then
-      if u.page.name == "memo" then local okM, r = pcall(function() return require("src.colosseum.field.Memo2").key(self, u, key) end); if okM and r then return true end end -- front: the Strategy Memo's list (field/Memo2)
+      if u.page.name == "memo" then local okM, r = pcall(function() return require("src.colosseum.field.Memo2").key(self, u, key) end); if okM and r then return true end end
+      if u.page.name == "snag" then local okS, r = pcall(function() return require("src.colosseum.field.SnagList1").key(self, u, key) end); if okS and r then return true end end -- fixcore2: the Snag List (field/SnagList1) -- front: the Strategy Memo's list (field/Memo2)
       if AK[key] or BK[key] then u.page = nil end
       return true
     end
@@ -373,7 +374,8 @@ function P.install(B)
   end
 
   local function drawPage(self, ui, W, u, a)
-    if u.page.name == "memo" then local okM, r = pcall(function() return require("src.colosseum.field.Memo2").draw(self, W, ui, u, { alpha = a }) end); if okM and r then return end end -- front: the Strategy Memo with every POKeMON (field/Memo2)
+    if u.page.name == "memo" then local okM, r = pcall(function() return require("src.colosseum.field.Memo2").draw(self, W, ui, u, { alpha = a }) end); if okM and r then return end end
+    if u.page.name == "snag" then local okS, r = pcall(function() return require("src.colosseum.field.SnagList1").draw(self, W, ui, u, { alpha = a }) end); if okS and r then return end end -- fixcore2: the Snag List (field/SnagList1) -- front: the Strategy Memo with every POKeMON (field/Memo2)
     local rows = u.page.rows and require("src.colosseum.field.FieldWindows").pageRows(self, u.page) or {}
     for _, id in ipairs(u.page.windows) do
       local k = 0

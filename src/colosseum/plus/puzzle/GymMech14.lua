@@ -346,6 +346,7 @@ local function waterModel(field, w, d)
     } }, function(t) return t and t.name or nil end)
     mesh = require("src.colosseum.render.CmdlMesh").fromBytes(bytes, field.texCache)
   end)
+  do local okB, cmB = pcall(function() return require("src.colosseum.plus.polish.WaterB").tide(field, B, w, d) end); if okB and cmB then mesh = cmB end end -- polishB: the tide's water animated (polish/WaterB: the disc's pool tracks)
   if not mesh then mesh = Models.mesh(B, true) end
   local lo, hi = Models.bounds(B)
   local m = { rec = { file = "plus_hm:" .. key, name = "plus_hm:" .. key, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = Models.LIGHTS },

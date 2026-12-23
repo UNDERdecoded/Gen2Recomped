@@ -64,6 +64,14 @@ return {
     { id = "sq67_m3", x = 100, y = 0, z = -26, w = 16, d = 14, script = "sq67.m3", when = { flag = "sq67.asked" }, uxHint = { icon = "hand", spent = { flag = "sq67.m3" } } },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = 19, y = 0, z = 131, f = 345, scale = 1.07, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -36, y = 0.8, z = 138, f = 300, scale = 0.85, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = -58, y = 1.6, z = 160, f = 120, scale = 0.74, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = 72, y = 0, z = 157, f = 240, scale = 0.84, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = -73, y = -1.4, z = 134, f = 135, scale = 0.95, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = 17, y = 0, z = 102, f = 285, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 216, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 216, f = 0, solid = false }, -- polishD way-out marker
     -- THE PIT: the fragment's empty bed (glassed rock, shards) - nothing lies in it now
     { id = "pit_shard1", piece = "legends.meteorite", x = -30, y = 0, z = -120, f = 0, scale = 0.6 },
     { id = "pit_shard2", piece = "legends.meteorite", x = 26, y = 0, z = -96, f = 140, scale = 0.5 },

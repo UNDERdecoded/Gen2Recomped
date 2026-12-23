@@ -84,6 +84,13 @@ function M.trainerSpec(ref, t, nameText)
     reissue = t.reissue } -- legends r7: a 3.7 re-issue holder (PlusShadow.reissueExpand)
 end
 
+-- legends29: the day's slot for a rematch's `days` teams (1 = MON / THU, 2 = TUE / FRI, 3 = WED / SAT / SUN); wd = os.date("%w")
+function M.daySlot(wd)
+  wd = tonumber(wd) or tonumber(os.date("%w")) or 0
+  if wd == 1 or wd == 4 then return 1 elseif wd == 2 or wd == 5 then return 2 end
+  return 3
+end
+
 -- round 3: a rematch's spec: the rematch's own party, else the first party + `levels`
 -- per rematch already fought (at most 100); its prize / lines
 function M.rematchSpec(spec, t, done)
@@ -93,8 +100,9 @@ function M.rematchSpec(spec, t, done)
   for k, v in pairs(spec) do out[k] = v end
   local add = (r.levels or 0) * ((done or 0) + 1)
   local mons = {}
-  for _, m in ipairs(r.mons or t.mons or {}) do
-    mons[#mons + 1] = { species = m.species, level = math.min(100, (m.level or 5) + (r.mons and 0 or add)), moves = m.moves, nature = m.nature, gender = m.gender, item = m.item, shadow = m.shadow }
+  local own = (type(r.days) == "table" and r.days[M.daySlot()]) or r.mons -- legends29: a gym leader's team of the day (r.days, by the day of the week)
+  for _, m in ipairs(own or t.mons or {}) do
+    mons[#mons + 1] = { species = m.species, level = math.min(100, (m.level or 5) + (own and 0 or add)), moves = m.moves, nature = m.nature, gender = m.gender, item = m.item, shadow = m.shadow }
   end
   out.mons, out.rematch = mons, (done or 0) + 1
   out.prize = r.prize or spec.prize
@@ -311,6 +319,7 @@ function M.start(f, spec, done, deps)
   deps = deps or {}
   local BA = require("src.colosseum.battle.BattleApp")
   if f.battle then return false, "a battle is already running" end -- r15: never a second battle over a running one
+  pcall(function() require("src.colosseum.plus.fixplus.BattleKit1").ensure(f) end) -- fix-plus 1: the presentation pieces even before any disc room (the prologue)
   local d = BA.data(f)
   if not d then return false, "battle data missing (re-import the disc)" end
   local shop = f.scripts and f.scripts.shop
@@ -357,6 +366,7 @@ function M.start(f, spec, done, deps)
   pcall(function() require("src.colosseum.plus.legends.LegendPhase").attach(b, spec, deps.content) end) -- legends: boss phase rules (hail / rain / sun)
   pcall(function() require("src.colosseum.plus.umbral.UmbralPhase").attach(b, spec, deps.content) end) -- umbral3: E17's director - vents / boosts / phase lines (plus/umbral)
   pcall(function() require("src.colosseum.plus.space.DeoxysPhase").attach(b, spec, deps.content) end) -- deoxys2: SHADOW DEOXYS's form phases (plus/space)
+  if spec.summon then pcall(function() require("src.colosseum.plus.summon.SummonBattle").attach(b, spec, deps) end) end -- summon1: a summoned boss - HP bulk, phase rules, balls / snag knocked away (plus/summon)
   B18.hookField(f)
   pcall(function() local X = require("src.colosseum.plus.PlusBattleFx15"); if X.transition(f, b, pid, X.transFor(spec, deps.content)) then X.outFade(b) end end) -- r15: the field -> battle transition (fx/Trans7) and the end's fade to black
   f.battle = b
@@ -402,6 +412,8 @@ function M.finish(f, spec, result, battle, done, deps)
     result = "caught"
   end
   M.last = { ref = spec.ref, kind = spec.kind, result = result, turns = battle and battle.stats and battle.stats.turns, rematch = spec.rematch }
+  pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").onBattle(store, spec, result, battle, f) end) -- build2: builder XP for wild wins / catches (repeats more) / snags, missions (plus/outpost)
+  pcall(function() require("src.colosseum.plus.research.Research").onBattle(store, spec, result, battle, f) end) -- legends30: FIELD RESEARCH events (catches / night / Hall / Elite / rematches)
   pcall(require("src.colosseum.plus.PlusBattleFx15").fadeBack, f, result) -- r15: the field back from black after fled / caught too
   if done then done(result) end
 end

@@ -19,7 +19,7 @@ return {
   title = "B2 CORE SHAFT",
   -- 1 = down the lift from B1 (south); 2 = back from the chamber (north, the ritual door)
   entries = { { 0, 0, 160, 180 }, { 0, 0, -214, 0 } },
-  ground = {
+  ground = { portalsE = { { x = 0, z = -250, w = 18, h = 25, face = 0, kind = "steel", depth = 10 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "hall", camCut = { h = 12 },
     x0 = -180, z0 = -250, x1 = 180, z1 = 190,
     wallH = 84,
@@ -118,7 +118,7 @@ return {
   },
   obstacles = {
     -- THE RITUAL LOCK (the north door): opens on Light together
-    { id = "lq14_ritual_gate", kind = "gate", x = 0, y = 0, z = -232, w = 52, d = 8, when = RITUAL, look = "lq14.ritual_look" },
+    { id = "lq14_ritual_gate", kind = "gate", piece = "station_pole.blast_shutter", scale = 0.87, x = 0, y = 0, z = -232, w = 52, d = 8, when = RITUAL, look = "lq14.ritual_look" }, -- polishE: a steel blast shutter (was the quarry gate's sandstone courses)
     { id = "lq14_core_mon", kind = "sign", x = 76, y = 0, z = -30, f = 270, look = "lq14.core_look", piece = "signage.wall_terminal" },
   },
   triggers = {
@@ -127,6 +127,12 @@ return {
     { id = "lq14_ritual_at", x = 0, y = 0, z = -218, w = 44, d = 10, script = "lq14.ritual", when = { flag = "lq14.ritual", is = false } },
   },
   props = {
+    { id = "pe2_d1_1", piece = "realgam2.lab_pod", x = 13, y = 0, z = 92, f = 0, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "furnish.pc_terminal", x = 29, y = 0, z = 94, f = 270 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "cipher_lab.floor_vent", x = -1, y = 0, z = 100, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "realgam2.lab_pod", x = -45, y = 0, z = 99, f = 0, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "furnish.pc_terminal", x = -29, y = 0, z = 101, f = 270 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "cipher_lab.floor_vent", x = -59, y = 0, z = 107, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     -- the gallery: the dosing deck's posts, cylinders, crates, the ring's rails and lamps
     { id = "l2_post1", piece = "cipher_lab.pipe_post_a", x = -116, y = 14, z = 46, f = 0 },
     { id = "l2_post2", piece = "cipher_lab.pipe_post_a", x = -116, y = 14, z = 150, f = 0 },
@@ -144,6 +150,6 @@ return {
   },
   doors = {
     { id = "to_lab1", x = 0, y = 0, z = 208, r = 10, to = { room = "plus:lq14_lab1", entry = 2 } },
-    { id = "to_lab3", x = 0, y = 0, z = -244, r = 10, to = { room = "plus:lq14_lab3", entry = 1 }, when = RITUAL },
+    { id = "to_lab3", x = 0, y = 0, z = -244, r = 10, stepIn = true, _bld = "polishE", look = { room = "M4_out", set = 2, x = 0, y = 0, z = -242, f = 0 }, to = { room = "plus:lq14_lab3", entry = 1 }, when = RITUAL }, -- polishE: the game's door panel (hm/HmDoor; shut while locked) - Wes stops, it opens, he walks in (polish/DoorStepB)
   },
 }

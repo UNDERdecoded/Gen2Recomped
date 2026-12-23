@@ -44,7 +44,8 @@ return {
       sink = 6,
       lumps = { { x = -190, z = 150, r = 12, h = 14 }, { x = 190, z = 140, r = 12, h = 14 }, { x = -60, z = -150, r = 9, h = 10 }, { x = 60, z = -150, r = 9, h = 10 } },
     },
-    polish = {
+    polish = { doorways = { { x = 0, z = -270, y = 0, f = 0, kind = "rock", w = 26, h = 30, depth = 18 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = { inset = 5, peaks = 22, tint = { 200, 150, 124 } }, scree = { n = 1.6, r = 6, h = 5 },
       patches = { { x = -150, z = 30, r = 40, s = "ash", tint = { 150, 118, 96 } }, { x = 0, z = 140, r = 50, s = "ash", tint = { 158, 124, 100 } } },
     },
@@ -117,6 +118,12 @@ return {
     { id = "lq09_root_aid", x = -176, y = 10, z = 80, w = 10, d = 10, script = "lq09.first_aid" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_stack", x = -66, y = 0, z = 184, f = 180, scale = 0.49, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -72, y = 0, z = 161, f = 0, scale = 0.81, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_h", x = -43, y = 0, z = 130, f = 45, scale = 0.72, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.rock_shards", x = 90, y = 0, z = 167, f = 165, scale = 0.90, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_pair_low", x = 55, y = 0, z = 121, f = 60, scale = 1.15, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_stack", x = 82, y = 0, z = 107, f = 135, scale = 0.64, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- the CORE's crown of crew gear and the relay
     { id = "root_core", piece = "desert.stone_peak_c", x = 0, y = 0, z = -20, f = 0, scale = 1.6, solid = false },
     { id = "relay_gen", piece = "cipher_lab.generator", x = 178, y = 0, z = -54, f = 270, scale = 0.9 },

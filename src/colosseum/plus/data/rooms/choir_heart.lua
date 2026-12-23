@@ -21,6 +21,7 @@ return {
   -- 1 = in from the CHOIR CAVE (south); 2 = the founders' chamber
   entries = { { 0, 12, 262, 180 }, { 90, 60, -240, 0 } },
   ground = {
+    seamFree = true, -- polishwrap1: the tiers drawn seam-free (polish/LevelSeamW: world-tiled tops, outline-only sides)
     kind = "cave", seatProps = true, --[[ kyogre9: the LEGENDS fix (LegendGround seats floor props on terrain relief; these flat tiers keep explicit y) ]] x0 = -280, z0 = -340, x1 = 280, z1 = 460,
     wallH = -2,
     dress = { floor = PAVE, wall = ROCK, trim = STONE, plate = PAVE },
@@ -51,7 +52,7 @@ return {
         { -104, -132, -66, -92, 28, 44, axis = "x" },  -- the west terrace -> the north-east terrace
         { 70, -236, 110, -196, 60, 44, axis = "z" },   -- the north-east terrace -> the founders' chamber (the CHOIR DOOR at its foot)
       },
-      face = { h = 220, over = 18, open = false, back = 30, amp = 14, scale = 30, low = 16, lowCrown = 50, tile = 56, tex = ROCK, crownTex = ROCK,
+      face = { h = 80, over = 12, open = false, --[[ polishwrap1: 130 -> 80 (the 250 u look.cam still lost Wes behind the rock on the terraces / the gallery) ]] --[[ polishB r2: 220 -> 130 (the 220 u walls rose past the field camera: their leaning tops crossed the view as long dark slivers) ]] back = 30, amp = 14, scale = 30, low = 16, lowCrown = 50, tile = 56, tex = ROCK, crownTex = ROCK,
         tint = { 182, 208, 214 }, drips = 22, topDark = 0.55, seed = 137, strata = { period = 24, amp = 0.8, seam = 0.4, wave = 5 } },
       ledge = { amp = 3, tex = STONE, tint = { 214, 222, 224 } },
     },
@@ -115,7 +116,7 @@ return {
     { id = "h_crys2", piece = "realgam2.glass_pillar", x = -200, y = 12, z = 120, f = 0, scale = 0.45 },
     { id = "h_coral", piece = "original.coral_rock", x = 40, y = 12, z = 20, f = 0, scale = 0.7 },
     -- the west terrace: the crew's camp
-    { id = "w_crates", piece = "pyrite.crate_pair", x = -230, y = 28, z = 0, f = 60, scale = 0.7 },
+    { id = "w_crates", piece = "pyrite.crate_pair", x = -226, y = 28, z = -46, f = 60, scale = 0.7 }, -- polishwrap1: off the MURAL sign (its colliders held the sign; was -230, 0 by the stair head)
     { id = "w_lamp", piece = "lights.barrel_lantern", x = -140, y = 28, z = -10, f = 0, solid = false },
     { id = "w_rope", piece = "original2.rope_coil", x = -130, y = 28, z = -120, f = 0, solid = false },
     { id = "w_col", piece = "original3.ruin_column", x = -170, y = 28, z = -140, f = 0, scale = 0.8 },
@@ -133,8 +134,8 @@ return {
     { id = "c_crate", piece = "pyrite.crates_low", x = 150, y = 60, z = -250, f = 300, scale = 0.6 },
   },
   finds = {
-    { id = "choir_f4", x = 210, z = -180, item = 25, n = 1 },                 -- MAX REVIVE (the north-east terrace's end)
-    { id = "choir_f5", x = -250, z = 20, item = 69, n = 1, hidden = true },   -- PP UP (behind the crew's crates)
+    { id = "choir_f4", x = 196, z = -166, item = 25, n = 1 },                 -- MAX REVIVE (the north-east terrace's end) -- polishwrap1: off the terrace's rim (was 210, -180 = on its edge, in the rock)
+    { id = "choir_f5", x = -210, z = -80, item = 69, n = 1, hidden = true },  -- PP UP (behind the crew's crates) -- polishwrap1: was -250, 20 = in the rock outside the terrace (no free cell to reach it)
   },
   doors = {
     { id = "to_cave", x = 0, y = 12, z = 296, r = 12, to = { room = "plus:choir_cave", entry = 2 } },

@@ -17,7 +17,7 @@ return {
   ground = {
     kind = "cave", seatProps = true, x0 = -220, z0 = -280, x1 = 220, z1 = 290,
     wallH = -2,
-    dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = PAVE },
+    dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = ROCK }, -- polishE3: plate ROCK (the ramp onto the shelf drew Phenac's grey paving in a sea cave)
     clear = { 0.02, 0.03, 0.04 },
     light = { amb = { 0.34, 0.38, 0.44 }, inf = { { 0.2, 0.9, 0.3, 0.42, 0.46, 0.5 } },
       pts = { { 0, 40, 220, 0.6, 0.75, 1.0, k = { 1, 0.004, 0.0001 } }, { -20, 50, 40, 1.0, 0.75, 0.45, k = { 1, 0.004, 0.0001 } },
@@ -40,7 +40,7 @@ return {
         { -110, -66, -60, -4, 8, 0, axis = "z" },     -- the tunnel up onto the first shelf
         { -60, -156, -10, -126, 16, 8, axis = "z" },  -- the shelf up into the back chamber
       },
-      face = { h = 110, over = 20, amp = 14, scale = 26, low = 14, lowCrown = 40, tile = 56, tex = ROCK, crownTex = ROCK, tint = { 156, 166, 178 }, drips = 30, topDark = 0.7, seed = 137 },
+      face = { h = 110, over = 6, amp = 14, scale = 26, low = 14, lowCrown = 40, tile = 56, tex = ROCK, crownTex = ROCK, tint = { 156, 166, 178 }, drips = 30, topDark = 0.7, seed = 137 }, -- polishE2: over 20 -> 6 (the overhang hid the tunnel's tide pools from the camera)
       ledge = { amp = 5, tex = ROCK, tint = { 166, 174, 186 } },
     },
     -- the tide's leavings: two still pools (draw-only water) in the tunnel's hollows

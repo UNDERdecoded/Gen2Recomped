@@ -136,6 +136,9 @@ end
 -- the rig of a model (cached by file): the idle posed at frame 0, the CPU skin buffers sampled
 function M.rigOf(m, idleClip, dex)
   local file = m.rec and m.rec.file
+  -- FIX-PLUS round 1: the cache is per file AND pose clip - a field POKeMON (FollowWild) attached mid-walk / with no idle
+  -- posed its rig on another clip (no sitting / crouch seen), and the lead of that species then never stood up to walk
+  if file then file = file .. "|" .. (idleClip and tostring(idleClip) or "rest") end
   if file and M.rigs[file] ~= nil then return M.rigs[file] or nil end
   local mesh = m.mesh
   local skin = mesh and mesh.skin
@@ -257,12 +260,73 @@ function M.build(f, m)
   body.hover = hov
   body.gait = Gait.new(rig, code)
   body.gait.scale = body.scale
+  -- follow5 (user 2026-12-22: "check their battle animations to see if there are good walking poses"): the battle
+  -- clips are surveyed for a walk (follow/FollowClips: a clip cut that loops as a walk, else the legs' own poses); the
+  -- job runs a few ms a frame (M.tickInner), the generated gait walks meanwhile and stays where nothing is found
+  do
+    local okC, Clips = pcall(require, "src.colosseum.follow.FollowClips")
+    if okC and M.BATTLE_CLIPS ~= false then
+      local sit = body.gait.sit
+      local okJ, job = pcall(Clips.job, mm, info, rig, code, idleIx, idle, { sitLift = sit and not sit.pitch and sit.lift or 0, noKeys = (sit and sit.pitch) and true or nil })
+      if okJ then body.clipJob = job; if M.SYNC_CLIPS then M.clipStep(body, nil) end end
+    end
+  end
   if shiny and archive == base then
     local okC, rc = pcall(function() return require("src.colosseum.battle.Shiny1Look").recolour(f, archive) end)
     if okC then body.recolour = rc end
   end
   M.stats.builds = M.stats.builds + 1
   return body
+end
+
+-- follow5: step a body's battle-clip survey (budget s; nil = to the end) and take its result: a clip cut that loops
+-- as a walk (body.clipWalk, played by distance) or the legs' poses (FollowGait.setKeys)
+M.CLIP_BUDGET = 0.003
+function M.clipStep(body, budget)
+  local job = body and body.clipJob
+  if not job then return end
+  local okS, res = pcall(job, budget)
+  if not okS then body.clipJob = nil; M.lastError = "clips: " .. tostring(res); return end
+  if not res then return end
+  body.clipJob = nil
+  body.clips = res
+  if res.walk and res.walk.ix then
+    local FA = require("src.colosseum.field.FieldActor")
+    local c = FA.clip(body.m, res.walk.ix)
+    if c then body.clipWalk = { clip = c, win = res.walk, phase = 0 }; M.stats.clipWalks = (M.stats.clipWalks or 0) + 1 end
+  elseif res.keys and body.gait then
+    -- the poses must walk (Gait.verifyKeys: lift, alternation, planted feet travel back with the body), else generated
+    local sk = body.m and body.m.mesh and body.m.mesh.skin and body.m.mesh.skin.skeleton
+    if M.keysFor(body.gait, sk, res, body.actor and body.actor.clip or nil, body.dex) then M.stats.keyWalks = (M.stats.keyWalks or 0) + 1
+    else M.stats.genWalks = (M.stats.genWalks or 0) + 1 end
+  else M.stats.genWalks = (M.stats.genWalks or 0) + 1 end
+  if res.idle and res.idleBind and body.actor then
+    local FA = require("src.colosseum.field.FieldActor")
+    local c = FA.clip(body.m, res.idle)
+    if c then body.actor.clip, body.actor.clipIx = c, res.idle end
+  end
+end
+
+-- follow6: a survey result's poses on a gait - the walk check (Gait.verifyKeys) runs once per model and gait scale and
+-- its outcome (the measured stride / strokes, the cadence it walks at) is kept on the result, so another body of the
+-- same model (a wild one - follow/FollowWild -, another player's follower) walks the same. -> keyed?
+function M.keysFor(gait, sk, res, idleClip, dex)
+  local Clips = require("src.colosseum.follow.FollowClips")
+  if not (gait and res and res.keys) or Clips.AUDIT_OUT[dex or 0] then return false end
+  if not Gait.setKeys(gait, res.keys, res.keysRun) then return false end
+  if not sk then return true end -- (no skeleton to check on: as given)
+  res.vc = res.vc or {}
+  local k = ("%.2f"):format(gait.scale or 1)
+  local v = res.vc[k]
+  if v == nil then
+    local ok, why = Gait.verifyKeys(sk, gait, idleClip)
+    v = ok and { stride = gait.stride, sweep = gait.keySweep, cad = gait.keyCadence } or { why = why }
+    res.vc[k] = v
+    res.verified, res.verifyWhy = ok, why
+  end
+  if v.stride then gait.stride, gait.keySweep, gait.keyCadence = v.stride, v.sweep, v.cad; return true end
+  Gait.clearKeys(gait)
+  return false
 end
 
 -- ---- the actor's matrix ------------------------------------------------------------------------
@@ -400,13 +464,29 @@ function M.animate(fo, dt, moved)
     local role = sp < 2 and "idle" or (sp < 45 and "walk" or "run")
     a:setRole(role)
     local cs = role ~= "idle" and FA.clipSpeed(a.m, a.clipIx) or nil
-    a.rate = (cs and sp > 1) and max(0.5, min(2.2, sp / cs)) or 1
+    a.rate = (cs and sp > 1) and max(0.5, min(2.2, sp / cs)) / (FA.CLIP_RATE or 1) or 1 -- fixcore1: the feet still match the ground at the actors' 0.5-a-tick clip rate
     a:update(dt)
     return
   end
   local g = b.gait
   g.mode = fo.mode or "land"
+  if b.clipJob then M.clipStep(b, M.CLIP_BUDGET) end -- follow5
   Gait.step(g, dt, moved or 0, sp, 30, 70)
+  -- follow5: a clip cut that loops as a walk plays by the distance walked (one loop per stride: the feet do not skate)
+  local cw = b.clipWalk
+  if cw and g.mode == "land" then
+    if sp > 2 then
+      cw.phase = (cw.phase + (moved or 0) / max(0.5, (cw.win.stride or 4) * (b.scale or 1))) % 1
+      a.clip, a.frame = cw.clip, require("src.colosseum.follow.FollowClips").frameAt(cw.win, cw.phase)
+      cw.on = true
+      return
+    elseif cw.on then
+      cw.on = false
+      local FA = require("src.colosseum.field.FieldActor")
+      a.clip = (a.clipIx and FA.clip(a.m, a.clipIx)) or a.clip
+      a.frame = 0
+    end
+  end
   -- the idle plays on (faster wings for the flyers on the move)
   local P = g.P
   a.rate = Gait.clipRate(g)
@@ -427,6 +507,7 @@ function M.worldOf(fo)
     return M.matrix(fo.x, fo.y, fo.z, fo.facing or 0, 0, 0, 0, s, 1, 1, 0)
   end
   local dy, pitch, roll, yaw, sy, sxz, side = Gait.body(b.gait)
+  if b.clipWalk and b.clipWalk.on then dy, pitch, roll, yaw, sy, sxz, side = 0, 0, 0, 0, 1, 1, 0 end -- follow5: the clip moves the body
   local extra = 0
   if fo.hop then extra = (b.rig.height or 6) * 0.35 * sin(pi * min(1, (0.45 - fo.hop) / 0.45)) end
   local base = fo.mode == "surf" and -(b.rig.height or 6) * 0.25 or (b.hover or 0)
@@ -503,7 +584,7 @@ function M.drawFollower(f, fo, vp, view, opts)
   local far = false
   do local c = f.camTarget; if c then far = (fo.x - c[1]) ^ 2 + (fo.z - c[3]) ^ 2 > M.LOD_FAR * M.LOD_FAR end end
   local sk = a.m.mesh and a.m.mesh.skin and a.m.mesh.skin.skeleton
-  if sk and b.gait and not far and fo.visible then sk.follow1 = b.gait end
+  if sk and b.gait and not far and fo.visible and not (b.clipWalk and b.clipWalk.on) then sk.follow1 = b.gait end -- follow5: a clip walk is the clip alone
   G.setColor(1, 1, 1, 1)
   local ok, err
   local rc = b.recolour

@@ -25,7 +25,8 @@ return {
     camCut = { h = 12 },
     blocks = { { -200, 258, 200, 280 } },
     dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = DIRT },
-    polish = { edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 18, clear = { 0 }, apron = { s = "floor", tint = { 206, 180, 146 }, hold = 0.5 } },
+    polish = { doorways = { { x = 20, z = -322, y = 0, f = 0, kind = "rock", w = 28, h = 32, depth = 20 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+       edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 18, clear = { 0 }, apron = { s = "floor", tint = { 206, 180, 146 }, hold = 0.5 } },
       faces = { inset = 1, peaks = 5, tint = { 170, 132, 104 } }, scree = { n = 4, r = 7, h = 5 },
       surfaces = { trail = DIRT },
       trails = {
@@ -61,6 +62,14 @@ return {
     { id = "sq66_lens2", x = -160, y = 0, z = 40, w = 14, d = 12, script = "sq66.l2", when = { flag = "sq66.asked" }, uxHint = { icon = "item", spent = { flag = "sq66.l2" } } },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = -40, y = -1.4, z = 231, f = 240, scale = 1.10, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = 2, y = 0, z = 168, f = 180, scale = 0.97, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = 47, y = -1.4, z = 187, f = 105, scale = 0.76, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = -60, y = -0.8, z = 204, f = 165, scale = 0.77, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = -87, y = 0, z = 168, f = 60, scale = 0.72, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = 120, y = 8.9, z = 168, f = 270, scale = 0.80, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 256, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 256, f = 0, solid = false }, -- polishD way-out marker
     { id = "tw_w0", piece = "legends.mesa_wall", x = -196, y = 0, z = 200, f = 90, scale = 1.0, solid = false },
     { id = "tw_w1", piece = "legends.mesa_wall", x = -196, y = 0, z = -60, f = 90, scale = 1.0, solid = false },
     { id = "te_w0", piece = "legends.mesa_wall", x = 196, y = 0, z = 0, f = 270, scale = 1.0, solid = false },

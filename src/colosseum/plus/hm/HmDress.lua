@@ -234,7 +234,8 @@ function M.build(f, def)
     end
   end
   -- round 9: raised levels (ledges / mesa tiers): the wall kit on the sides, the FLOOR surface on top
-  for _, l in ipairs(require("src.colosseum.plus.zfight.ZGeom").levels(def.noLevelDraw and {} or def.levels or {})) do -- zfight1: a DRAW copy with coincident faces / tops set apart (plus/zfight/ZGeom); kyogre9: an ocean room's smooth tier tops draw instead (ocean/OceanShape smoothTops)
+  local seamW = def.seamFree and not def.noLevelDraw and pcall(require("src.colosseum.plus.polish.LevelSeamW").draw, M, { wall = bufs.wall, band = bufs.band, floor = bufs.floor }, S, def.levels or {}) -- polishwrap1: seam-free tiers (polish/LevelSeamW)
+  for _, l in ipairs(require("src.colosseum.plus.zfight.ZGeom").levels((def.noLevelDraw or seamW) and {} or def.levels or {})) do -- zfight1: a DRAW copy with coincident faces / tops set apart (plus/zfight/ZGeom); kyogre9: an ocean room's smooth tier tops draw instead (ocean/OceanShape smoothTops)
     M.box({ wall = bufs.wall, band = bufs.band, trim = bufs.floor }, { wall = S.wall, band = S.band, trim = S.floor }, l[1], l[2], l[3], l[4], 0, l[5] or 30)
   end
   local out, tris = {}, 0

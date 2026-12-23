@@ -58,6 +58,9 @@ return {
       hatches = { { 0, 30, 26, 22, lid = true }, { 0, 140, 20, 16 } },
     },
     whirls = W,
+    -- kyogre11: THE STORM BREAKS once LUGIA is won back (lq08.done): no rain, no lightning, a clear grade (ocean/OceanField swaps
+    -- the room's look on entry; the whirlpools stay - they are the shoals' own)
+    calm = { when = { flag = "lq08.done" }, grade = { 0.5, 0.62, 0.72, 0.06, vignette = 0.18 } },
     wind = { -0.5, 0.8, speed = 9 },
     swell = { dir = { -0.5, 0.8 }, n = 260, speed = 46 },
     captives = { { id = "lugia_deck", species = 249, x = 0, y = 15, z = -540, f = 180, mh = 26, --[[ kyogre10 (USER: LUGIA drawn inside the mast): on the open foredeck, wings clear of the yard and rails ]] when = { flag = "lq08.done", is = false } } },
@@ -81,7 +84,10 @@ return {
     { id = "lq08_skiff", char = 43, x = -70, y = 4, z = 422, f = 90, trainer = "lq08.skiff", sight = 80, name = "lq08.skiff_name", when = { flag = "lq08.asked" } },
   },
   triggers = {
-    { id = "lq08_shoals_in", x = 0, y = 0, z = 600, w = 160, d = 40, h = 30, script = "lq08.shoals", when = { flag = "lq08.seen_shoals", is = false } },
+    { id = "lq08_shoals_in", x = 0, y = 0, z = 600, w = 160, d = 40, h = 30, script = "lq08.shoals", walkIn = true, --[[ kyogre11: a contact event (arrival / scene; touchtext1) ]] when = { flag = "lq08.seen_shoals", is = false } },
+    -- kyogre11: back up from the grotto with LUGIA won: the storm breaks (a scene; by the stern or anywhere on the way home)
+    { id = "lq08_calm1", x = 110, y = 0, z = -150, w = 120, d = 40, h = 30, script = "lq08.calm", walkIn = true, --[[ kyogre11: a contact event (arrival / scene; touchtext1) ]] when = { all = { { flag = "lq08.done" }, { flag = "lq08.calm_scene", is = false } } } },
+    { id = "lq08_calm2", x = 0, y = 0, z = -40, w = 1100, d = 40, h = 30, script = "lq08.calm", walkIn = true, --[[ kyogre11: a contact event (arrival / scene; touchtext1) ]] when = { all = { { flag = "lq08.done" }, { flag = "lq08.calm_scene", is = false } } } },
   },
   props = {
     { id = "s_rock1", piece = "desert.rock_trio", x = -170, y = 4, z = 440, f = 30 },
@@ -96,7 +102,7 @@ return {
     { id = "r_rock4", piece = "desert.rock_pair_tall", x = -320, y = 14, z = -456, f = 200 },
   },
   doors = {
-    { id = "to_atoll", x = -500, y = 0, z = -692, r = 30, to = { room = "plus:tidewrack_atoll", entry = 1 }, surface = true, when = { flag = "e5.done" } }, -- kyogre10: on past the shoals to TIDEWRACK ATOLL
-    { id = "to_isles", x = 0, y = 0, z = 706, r = 30, to = { room = "plus:saltwind_isles", entry = 8 }, surface = true },
+    { id = "to_atoll_sea", --[[ kyogre11: a sea exit (SURF; the audit's "sea" door rule) ]] x = -500, y = 0, z = -692, r = 30, to = { room = "plus:tidewrack_atoll", entry = 1 }, surface = true, when = { flag = "e5.done" } }, -- kyogre10: on past the shoals to TIDEWRACK ATOLL
+    { id = "to_isles_sea", --[[ kyogre11: a sea exit (SURF) ]] x = 0, y = 0, z = 706, r = 30, to = { room = "plus:saltwind_isles", entry = 8 }, surface = true },
   },
 }

@@ -25,9 +25,14 @@ local Content = require("src.colosseum.plus.PlusContent")
 local M = {}
 M.ROW_M, M.DESC_M = 990101, 990102 -- the entry's label / description ids (not disc message ids)
 M.TABS = { "MAIN", "SIDE", "BOARD", "LIGHT", "ERAS", "LORE", "BADGES" } -- round 7: BADGES (16.1 G8)
+table.insert(M.TABS, #M.TABS, "SKY") -- weather2: the SKY tab (the weather forecast: plus/weather/Weather2.drawJournal), before BADGES
+table.insert(M.TABS, #M.TABS - 1, "WORLD") -- daynight1: the WORLD tab (the clock, shop hours, Cipher raids, roaming Shadows: plus/daynight/DayNight.drawJournal), before SKY (weather2 keeps SKY right before BADGES)
 M.TAB_TYPE = { MAIN = "main", SIDE = "side", BOARD = "board" }
 -- round 3: tabs for systems that come after the base story (placeholders: a line, no entries)
 M.PLACEHOLDER = { LIGHT = "tab_light", ERAS = "tab_eras", LORE = "tab_lore" }
+do local at = #M.TABS; for i, n in ipairs(M.TABS) do if n == "WORLD" then at = i end end; table.insert(M.TABS, at, "TOMES") end -- summon1: the TOMES tab (summon2: every tome owned / unknown, tiers, the summoning log: plus/summon/SummonField.drawJournal), before WORLD
+do local at = #M.TABS; for i, n in ipairs(M.TABS) do if n == "SIGNAL" or n == "TOMES" then at = i end end; table.insert(M.TABS, at, "OUTPOST") end -- coordinator 2026-12-22: also anchor on TOMES (summon2 renamed SIGNAL) so SKY stays right before BADGES -- build2: the OUTPOST tab (builder level, missions: plus/outpost/OutpostProgress.drawJournal), before SIGNAL
+do local at = #M.TABS; for i, n in ipairs(M.TABS) do if n == "OUTPOST" then at = i end end; table.insert(M.TABS, at, "RESEARCH") end -- legends30: the RESEARCH tab (FIELD RESEARCH: plus/research/Research.drawJournal), before OUTPOST
 M.stats = { opened = 0, tracked = 0, rowsAdded = 0 }
 M.PANEL_BOTTOM = 428 -- the right panel's last line (640 x 480 layout; the key legend is at 440)
 
@@ -336,13 +341,27 @@ function M.draw(session, f, L)
   local th = ui:lineHeight(1)
   -- tabs
   local tx = 42
+  local gap = 22; do local sw = 0; for _, n in ipairs(M.TABS) do sw = sw + ui:textWidth(1, n) end; if 42 + sw + 22 * (#M.TABS - 1) > 608 then gap = math.max(8, math.floor((608 - 42 - sw) / (#M.TABS - 1))) end end -- weather2: 8 tabs fit the bar
+  local tsc = 1; do local sw = 0; for _, n in ipairs(M.TABS) do sw = sw + ui:textWidth(1, n) end; if 42 + sw + gap * (#M.TABS - 1) > 600 then tsc = math.max(0.4, (590 - 42 - gap * (#M.TABS - 1)) / sw) end end -- daynight1: 9+ tabs - the names shrink to fit the bar (WORLD / SIGNAL ...)
   for i, name in ipairs(M.TABS) do
     local col = i == j.tab and GREEN or DIM
-    ui:text(1, name, tx, 112, { color = col })
-    if i == j.tab then g.setColor(0.12, 0.94, 0, a); g.rectangle("fill", tx, 112 + th + 2, ui:textWidth(1, name), 2) end
-    tx = tx + ui:textWidth(1, name) + 22
+    ui:text(1, name, tx, 112, { color = col, scale = tsc }) -- daynight1: (scale)
+    if i == j.tab then g.setColor(0.12, 0.94, 0, a); g.rectangle("fill", tx, 112 + th + 2, ui:textWidth(1, name) * tsc, 2) end -- daynight1: (x tsc)
+    tx = tx + ui:textWidth(1, name) * tsc + gap -- weather2: (was + 22) -- daynight1: (x tsc)
+  end
+  if M.TABS[j.tab] == "SKY" or M.TABS[j.tab] == "WORLD" then -- weather2: the forecast (plus/weather/Weather2) -- daynight1: + WORLD (plus/daynight/DayNight)
+    if M.TABS[j.tab] == "WORLD" then pcall(require("src.colosseum.plus.daynight.DayNight").drawJournal, session, f, ui, a, th) -- daynight1
+    else pcall(require("src.colosseum.plus.weather.Weather2").drawJournal, session, f, ui, a, th) end
+    ui:text(1, "Left/Right tab   B back", 42, 440, { color = DIM })
+    g.setColor(1, 1, 1, 1)
+    ui:finish()
+    return
   end
   if M.TABS[j.tab] == "LIGHT" then local okL, doneL = pcall(require("src.colosseum.plus.light.LightUi").drawJournal, session, f, ui, a, th); if okL and doneL then g.setColor(1, 1, 1, 1); ui:finish(); return end end -- light1: the LIGHT tab (plus/light/LightUi)
+  if M.TABS[j.tab] == "LORE" then local okR, doneR = pcall(require("src.colosseum.plus.road.RoadHm1").drawJournal, session, f, ui, a, th); if okR and doneR then g.setColor(1, 1, 1, 1); ui:finish(); return end end -- roadhm1: the LORE tab's ROAD SECRETS survey (road/RoadHm1)
+  if M.TABS[j.tab] == "TOMES" then local okS, doneS = pcall(require("src.colosseum.plus.summon.SummonField").drawJournal, session, f, ui, a, th); if okS and doneS then g.setColor(1, 1, 1, 1); ui:finish(); return end end -- summon1: the TOMES tab (plus/summon)
+  if M.TABS[j.tab] == "OUTPOST" then local okO, doneO = pcall(require("src.colosseum.plus.outpost.OutpostProgress").drawJournal, session, f, ui, a, th); if okO and doneO then g.setColor(1, 1, 1, 1); ui:finish(); return end end -- build2: the OUTPOST tab (plus/outpost)
+  if M.TABS[j.tab] == "RESEARCH" then local okR2, doneR2 = pcall(require("src.colosseum.plus.research.Research").drawJournal, session, f, ui, a, th); if okR2 and doneR2 then g.setColor(1, 1, 1, 1); ui:finish(); return end end -- legends30: the RESEARCH tab (plus/research)
   -- round 7: the BADGES tab (the badge case + the HMs: owned, badge, who knows the move)
   if M.TABS[j.tab] == "BADGES" then
     pcall(M.drawBadges, session, f, ui, a, th)

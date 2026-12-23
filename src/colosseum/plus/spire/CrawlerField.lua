@@ -81,6 +81,11 @@ function M.tick(session, f, dt)
   s.t = s.t + dt
   M.stats.ticks = M.stats.ticks + 1
   local store = session.store
+  if store and (flag(store, "crawl16.at_r10") or flag(store, "crawl16.at_r14")) then -- postgame16: the crawler is parked on a road (quests/crawl16.lua): not here - no hull, no colliders, no drive
+    for _, a in ipairs(f.npcs or {}) do if a.plus and type(a.plus.crawlerPart) == "table" then a.hidden = true; a.y = -100000 end end
+    s.away = true
+    return
+  end
   -- the drive (held while a box / battle / scene runs: the world waits with Wes)
   local busy = f.battle or (f.events and (f.events.box or f.events.choiceBox)) or (session.runner and session.runner:busy())
   if not s.parked and not busy then

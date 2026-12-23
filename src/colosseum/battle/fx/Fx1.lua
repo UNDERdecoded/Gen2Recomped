@@ -25,6 +25,7 @@ function M.install()
   pcall(function() require("src.colosseum.battle.fx.FaintFx1").install(BA) end)
   pcall(function() require("src.colosseum.battle.fx.SnagFx1").install(BA) end)
   pcall(function() require("src.colosseum.battle.fx.Fx2").install(BA) end) -- fx r2: placement, shakes, cameras
+  pcall(function() require("src.colosseum.battle.fx.StatusFx1").install(BA) end) -- uifx1: the status / stat-change pictures (battle/fx/StatusFx1)
   pcall(function() require("src.colosseum.battle.fx.HitDrain1").install(BA) end) -- last: its gate holds every other event
 end
 

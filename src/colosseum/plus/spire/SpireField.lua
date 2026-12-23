@@ -310,6 +310,9 @@ M.TETHERED = { [406] = true }
 M.TETHERED[401], M.TETHERED[402], M.TETHERED[403] = true, true, true
 -- rayquaza5: the Collector's display case holds SHADOW MEW the same way (no self-KO through recoil before the snag; 31.14)
 M.TETHERED[151] = true
+-- e14fin: CAPTAIN VANE's PSI CAGE holds SHADOW MEWTWO the same way (LQ18; played: SHADOW RUSH's recoil took it from 43 HP to 0
+-- over three ULTRA BALL turns - lq18.mewtwo_ko before the snag could land)
+M.TETHERED[150] = true
 function M.tetherMark(b)
   local n = 0
   local side = b and b.sides and b.sides[2]

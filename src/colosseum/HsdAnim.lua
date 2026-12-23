@@ -238,6 +238,7 @@ function A.rawAnimJoint(dat, root)
             clip.tracks[#clip.tracks + 1] = { joint = index, channel = ch, vfmt = dat:u8(f + 0x0D),
               sfmt = dat:u8(f + 0x0E), start = dat:f32(f + 8), bytes = dat:bytes(data, len) }
           end
+          if dat:u8(f + 0x0C) == 4 then local okP, tr = pcall(require("src.colosseum.models.PathAnimC").tracks, dat, aobj, f, index, A); if okP and tr then for _, t in ipairs(tr) do clip.tracks[#clip.tracks + 1] = t end end end -- polishC2: HSD_A_J_PATH (the doors along a spline: models/PathAnimC)
           f = dat:ptr(f)
         end
       end

@@ -28,7 +28,8 @@
 -- RECONSTRUCTED (measured on the running game, not read from its code): where
 -- the menu's buttons, pills, help box and the question's YES / NO stand (MENU),
 -- which piece of uv_ttl_select_00 is which (PIECES), the label font (LOVE's).
--- VS MODE / OPTIONS are not ported: their pick shows a line saying so.
+-- VS MODE is not ported: its pick shows a line saying so. OPTIONS (round 22) opens Xd22Options: the disc's
+-- screen (window 0x117: Sound, Rumble Feature, EXIT) and the port's pages (every Colosseum option, graphics).
 -- Input: Enter / Space / Z = A, Esc / X / Backspace = B, arrows / WASD;
 -- pad A / B / START / D-pad; touch / mouse: a tap = A, a tap on a button picks it.
 
@@ -159,6 +160,7 @@ end
 -- ---- frames ---------------------------------------------------------------------------------
 function T:update(dt)
   dt = math.min(dt or 0, 0.1)
+  if self.opt22 then pcall(self.opt22.update, self.opt22, dt) end -- xd20 (r22 menus)
   self.t = self.t + dt
   if self.bg and self.bg.a.clip then
     local len = math.max(1, self.bg.a.clip.frames)
@@ -207,6 +209,9 @@ function T:choose(item)
     if self.hasSave then self.pick = "continue"; self.state = "out" else self.note = { text = self:msg(T.NO_SAVE), t = 3 } end
   elseif item == "exit" then
     if self.opts.quit then self.opts.quit() end
+  elseif item == "options" then -- xd20 (r22 menus): the disc's OPTIONS screen (window 0x117) + the port's pages (Xd22Options)
+    local ok, scr = pcall(function() return require("src.xd.Xd22Options").new({ cache = self.cache, onClose = function() self.opt22 = nil end }) end)
+    if ok and scr then self.opt22 = scr else self.note = { text = "OPTIONS: " .. tostring(scr), t = 2.5 } end
   else
     self.note = { text = (item == "vs" and "VS MODE" or "OPTIONS") .. " is not in this port yet.", t = 2.5 }
   end
@@ -241,18 +246,21 @@ local A_KEYS = { ["return"] = true, kpenter = true, space = true, z = true }
 local B_KEYS = { escape = true, x = true, backspace = true }
 local DIRS = { up = "u", w = "u", down = "d", s = "d", left = "l", a = "l", right = "r", d = "r" }
 function T:keypressed(key)
+  if self.opt22 then return self.opt22:keypressed(key) end -- xd20 (r22 menus): the OPTIONS screen takes the keys
   if A_KEYS[key] then self:press()
   elseif B_KEYS[key] then
     if not self:back() and (self.state == "press" or self.state == "intro") and self.opts.quit and key == "escape" then self.opts.quit() end
   elseif DIRS[key] then self:move(DIRS[key]) end
 end
 function T:gamepadpressed(_, b)
+  if self.opt22 then return self.opt22:gamepadpressed(b) end -- xd20 (r22 menus)
   if b == "a" or b == "start" then self:press()
   elseif b == "b" or b == "back" then self:back()
   elseif b == "dpup" then self:move("u") elseif b == "dpdown" then self:move("d")
   elseif b == "dpleft" then self:move("l") elseif b == "dpright" then self:move("r") end
 end
 function T:touchpressed(_, x, y)
+  if self.opt22 then return self.opt22:touchpressed(x, y) end -- xd20 (r22 menus)
   local function hit(r) return r and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h end
   if self.question then
     for i, r in ipairs(self.qrects or {}) do if hit(r) then self.question.sel = i; return self:press() end end
@@ -401,6 +409,7 @@ function T:draw()
     g.setColor(0, 0, 0, self.fade)
     g.rectangle("fill", 0, 0, g.getWidth(), g.getHeight())
   end
+  if self.opt22 then pcall(self.opt22.draw, self.opt22) end -- xd20 (r22 menus): the OPTIONS screen over the title
   g.setColor(1, 1, 1, 1)
 end
 

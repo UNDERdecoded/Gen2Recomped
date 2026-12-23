@@ -71,6 +71,7 @@ function U:width(s, font) return self.g:textWidth(font or U.FONT, s) end
 function U:drawTalk(ev, L)
   local b = ev.box
   if not b then return end
+  do local X = require("src.xd.Xd24Msg"); if X.ON then self.g:begin(L); local ok, drawn = pcall(X.drawEvents, self, ev); self.g:finish(); if ok and drawn then return end end end -- xd20 (r24 menus): window 0x52 as start.dol draws it (Xd24Msg)
   self.g:begin(L)
   local ok, err = pcall(self.drawTalkIn, self, ev, b)
   self.g:finish()
@@ -112,12 +113,21 @@ end
 -- FieldBag's (RECONSTRUCTED; the root menu's window code is not read).
 function U:drawBag(bag, L)
   local u = bag.ui
+  do local okX, drawn = pcall(require("src.xd.Xd20Menu").draw, self, bag, L); if okX and drawn then return true end end -- xd20: the MART / PC (Xd20Menu)
   if u and u.kind == "menu" then -- xd11: the game's own START menu layout (Xd10Menu.drawStart)
     local X12 = require("src.xd.Xd12Menu")
-    local labels = X12.labels(self.f, X12.entries(X12.hasPda(self.f))) -- xd12: the game's rows (POKeMON, P*DA, ITEMS, SAVE, EXIT)
+    local entries22 = X12.portEntries(X12.hasPda(self.f)) -- xd20 (r22 menus): + the port's OPTIONS row
+    local labels = X12.labels(self.f, entries22) -- xd12: the game's rows (POKeMON, P*DA, ITEMS, SAVE, EXIT)
     u.t13 = u.t13 or love.timer.getTime() -- xd13: the slide-in (Xd10Menu.drawStart's open motion)
+    do local ok21, drawn21 = pcall(require("src.xd.Xd10Menu").drawStart21, self, labels, u.sel, L, u, (#entries22 - #X12.entries(X12.hasPda(self.f)) > 0) and (#entries22 - #X12.entries(X12.hasPda(self.f))) or false); if ok21 and drawn21 then return true end end -- discord4: the count of port rows (OPTIONS, DISCORD) -- xd20 (r21 menus): the START window from its own elements + animations (Xd21Win)
     local okS, drawn = pcall(require("src.xd.Xd10Menu").drawStart, self, labels, u.sel, L, love.timer.getTime() - u.t13)
     if okS and drawn then return true end
+  end
+  if u and u.kind == "options22" and u.scr then -- xd20 (r22 menus): the OPTIONS screen (Xd22Options)
+    local now = love.timer.getTime()
+    pcall(u.scr.update, u.scr, now - (u.t22 or now)); u.t22 = now
+    local okO = pcall(u.scr.draw, u.scr)
+    if okO then return true end
   end
   if u and u.kind == "save12" then -- xd12: the SAVE window (Xd12Menu)
     local okV, drawn = pcall(require("src.xd.Xd12Menu").drawSave, self, bag, L)
@@ -208,22 +218,45 @@ function U.skinBag(field)
   bag._xd7skin = true
   local oKeyS = bag.keypressed
   bag.keypressed = function(b, key) -- xd11: left / right turn the summary's pages
+    local ok20, used20 = pcall(require("src.xd.Xd20Menu").key, b, key) -- xd20: the MART / PC / party ITEM (Xd20Menu)
+    if ok20 and used20 then return true end
     local okK, used = pcall(require("src.xd.Xd11Summary").key, b, key)
     if okK and used then return true end
     local okM, usedM = pcall(require("src.xd.Xd12Menu").key, b, key) -- xd12: the START menu's rows and SAVE
     if okM and usedM then return true end
     return oKeyS(b, key)
   end
+  local oTouch = bag.touchpressed -- xd20: the MART / PC by touch (Xd20Menu.touchKey)
+  bag.touchpressed = function(b, L, x, y, ...)
+    if b.ui and (b.ui.kind == "mart20" or b.ui.kind == "pc20") then local k = require("src.xd.Xd20Menu").touchKey(L, x, y); return b:keypressed(k) end
+    if b.ui and b.ui.kind == "options22" and b.ui.scr then b.ui.scr:touchpressed(x, y); return true end -- xd20 (r22 menus)
+    if b.ui and b.ui.kind == "summary" then local ok38, u38 = pcall(require("src.xd.Xd38Summary").touch, b, L, x, y); if ok38 and u38 ~= false then return true end end -- xd38m: the summary's digits / halves / B capsule / move rows
+    return oTouch(b, L, x, y, ...)
+  end
   local oRects = bag.rects
   bag.rects = function(b, L) -- xd11: the START menu's rows where Xd10Menu draws them (touch)
-    if b.ui and b.ui.kind == "menu" and require("src.xd.Xd10Menu").get(ui) then return require("src.xd.Xd10Menu").startRects(L, #require("src.xd.Xd12Menu").entries(require("src.xd.Xd12Menu").hasPda(b.f))) end
+    if b.ui and b.ui.kind == "menu" and require("src.xd.Xd10Menu").get(ui) then return require("src.xd.Xd10Menu").startRects(L, #require("src.xd.Xd12Menu").portEntries(require("src.xd.Xd12Menu").hasPda(b.f))) end -- xd20 (r22 menus): + OPTIONS
+    if b.ui and b.ui.kind == "options22" then return { panel = { x = L.view.x, y = L.view.y, w = L.view.w, h = L.view.h }, rows = {}, tabs = {}, lh = 1 } end -- xd20 (r22 menus)
     if b.ui and b.ui.kind == "party" and require("src.xd.Xd11Party").pic(ui, "uv_pkm_panel_00") then return require("src.xd.Xd11Party").rects(b, L) end -- xd11
     if b.ui and b.ui.kind == "bag" then return require("src.xd.Xd11Bag").rects(b, L) end -- xd11
+    if b.ui and (b.ui.kind == "mart20" or b.ui.kind == "pc20") then return { panel = { x = L.view.x, y = L.view.y, w = L.view.w, h = L.view.h }, rows = {}, tabs = {}, lh = 1 } end -- xd20: keys only (touch: A where tapped is not mapped)
     return oRects(b, L)
+  end
+  local oClose = bag.close -- xd20 (r21 menus): the START window's close animation (7) runs after the menu closes
+  bag.close = function(b, ...)
+    if b.ui and b.ui.kind == "menu" and b.ui.win21 then pcall(function() require("src.xd.Xd21Win").close(b.ui.win21); b._closing21 = b.ui.win21 end) end
+    return oClose(b, ...)
   end
   local oDraw = bag.draw
   bag.draw = function(b, L)
-    if b.ui and (b.ui.kind == "menu" or b.ui.kind == "party" or b.ui.kind == "bag" or b.ui.kind == "summary" or b.ui.kind == "save12") then -- xd11: + the summary; xd12: + SAVE
+    if b._closing21 then -- xd20 (r21 menus)
+      if b.ui then b._closing21 = nil
+      else
+        local okC, drawn = pcall(require("src.xd.Xd10Menu").drawClosing21, ui, b._closing21, L)
+        if not (okC and drawn) then b._closing21 = nil end
+      end
+    end
+    if b.ui and (b.ui.kind == "menu" or b.ui.kind == "party" or b.ui.kind == "bag" or b.ui.kind == "summary" or b.ui.kind == "save12" or b.ui.kind == "mart20" or b.ui.kind == "pc20" or b.ui.kind == "options22") then -- xd20 (r22 menus): + OPTIONS; xd11: + the summary; xd12: + SAVE; xd20: + MART / PC
       local ok, drawn = pcall(ui.drawBag, ui, b, L)
       if ok and drawn then return end
     end
@@ -239,11 +272,13 @@ function U.install(field)
   if not ui then return end
   ev._xd7box = true
   pcall(U.skinBag, field)
+  pcall(function() require("src.xd.Xd20Menu").install(field) end) -- xd20: the menu natives (MART 40.39, PC 38.38) and the window sounds
   if not field._xd11font then -- xd11: no LOVE font in XD: everything the field prints (summary, mart, choice boxes, notes) goes through the disc font
     field._xd11font = true
     local oFieldDraw = field.draw
     field.draw = function(f, ...) return require("src.xd.XdBattleHud").withDiscFont({ f = f }, oFieldDraw, f, ...) end
   end
+  pcall(require("src.xd.Xd24Msg").installEvents, ev, field) -- xd20 (r24 menus): typing x 3 while A / B is held, no skip, the page sound 0x11
   local oDraw = ev.drawBox
   ev.drawBox = function(e, L)
     local ok = pcall(ui.drawTalk, ui, e, L)

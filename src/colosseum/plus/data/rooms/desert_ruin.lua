@@ -12,7 +12,7 @@ local room = {
   title = "SUNKEN SHRINE",
   entries = { { 0, 0, 250, 180 } },
   ground = {
-    camCut = { h = 18, south = "split" }, -- polish8 (sweep: inner wall blocks hid Wes from the camera; 18 = a parapet over the entrance level 16): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
+    camCut = { h = 11, south = "split" }, -- kyogre15 (build-right sweep c SOUTH MED x8: the 18 u shelves filled 29-51 % of the frame, 18 u over Wes): 11 u, under the audit's 12 u line; the entrance level's 16 u edge shows a low step over them -- polish8 (sweep: inner wall blocks hid Wes from the camera; 18 = a parapet over the entrance level 16): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "cave",
     x0 = -200,
     z0 = -300,

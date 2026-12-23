@@ -2772,3 +2772,407 @@ Medians move by at most one ms step; the cost is the layered parts' texture fetc
 3. A 5th extra layer (5 MObjs); a base map whose UV set is not TEX0 (44 MObjs) still reads TEX0.
 4. NG REMASTER sand still too yellow (blue 136 vs 153): the next-gen key light, not the grade.
 5. Round 10 leftovers: smoother silhouettes, TEV on environment maps, the save-file captures.
+
+## Graphics PBR round 1: surface depth that shows, NPC brightness (2026-12-22)
+
+User reports: "the PBR textures aren't actually showing the depth, the textures look like they're baked with them
+and flat though with the graphic enhancements on"; "with next gen mode on some npcs look darker than they should".
+New file `render/gfx/GfxPbr1.lua`; test `tests/colosseum_pbr1_test.lua` (72 checks inside LOVE, 65 in plain Lua).
+Anchored `-- pbr1` lines in Gfx (variant patch after GfxLook7's), GfxSurface (frame state, depth per kind, per-draw
+character flag, debug ids, sendFrame), GfxHeight (bevelled height pass, cache key `b<MAPV>`), GfxSettings (row,
+debug views, REMASTER exception, PARALLAX cost note); `tests/colosseum_gfx9_test.lua` updated for the REMASTER
+exception (reason in the test). No cacheVersion change; nothing read from the disc.
+
+### What was wrong (measured with debug views, kit `scratch_claude/colosseum/pbr1`)
+
+1. **The maps were bound and the frame was right, but the height was only groove lines.** MAPS BOUND: 98 of 114 draws
+   in M1_out carry a run-time map; FRAME SIGN is correct (round 5). The NORMALS / RELIEF views show the height map
+   (GfxHeight) is `1 - groove + 10 % luminance detail`: brick, paving and stone faces were perfectly flat between
+   1 - 2 texel mortar lines. The lit result is an emboss filter on a flat picture - the "baked" look.
+2. **Baked (vertex-lit) surfaces - almost every town surface - were re-lit by ONE light** (key / sun, colour ratio,
+   45 % ambient floor). The room's point / spot lights never touched their normals, their highlights came from the
+   key only, and the base light term also used the perturbed normal (relief counted twice in places).
+3. **REMASTER halved SURFACE DEPTH** (1 original texel): parallax over a 1-texel groove moves nothing visible.
+4. **The material AO (cavity) darkened the whole lit colour** (min with SSAO in the composite), not the ambient.
+   TexEnhanceBake does NOT bake AO or height into the albedo (its DE-LIGHT even removes baked shading); the store's
+   ORM AO went through the same path as the cavity.
+5. **NPCs:** people / POKeMON with their own light set (all checked had the GX light channel: DRAW FLAGS view) were
+   additionally darkened by the shadow map's self-shadow at a 0.62 floor on the side away from the key light - on top
+   of the game's own light that already shades that side (back-lit NPCs 7 - 12 % darker than NEXT-GEN off, more in
+   ENHANCED style without the rim light). SSAO, the character detail maps and the tone map were ruled out (each turned
+   off: no change). The other suspects (material kind, skinned normals, ignored light set) were checked: kind = person
+   / pokemon, normals fine (WORLD NORMAL view), the light set is used (the `l` term is the game's).
+
+### What PBR round 1 does
+
+* **Height (SURFACE RELIEF MODEL = DEPTH + PER-PIXEL LIGHT, default):** the line-supported groove is blurred wide
+  (2 original texels) into a **bevel**: faces slope down towards their mortar; plus a third of the band-passed
+  luminance (the GROOVE pass's fine band and a ring of 8 taps at 1.5 texels): grain, pits, chips. Built in the same
+  GPU passes (3 more), same budget, disk-cached under a new key.
+* **Light on baked surfaces:** the game's colour times (A x AO + sun N.L x self-shadow + sum of point lights' w N.L) /
+  (A + sun Nflat.L + sum w Nflat.L): per-pixel normals for the sun (elevation held low, the round-6 relief light) AND
+  every room point / spot light (weighted by attenuation x brightness), relative to the flat surface so the game's
+  mean colour stays; the cavity AO only in the ambient share (A = 0.3). The base term uses the flat normal.
+* **Highlights:** the room's point lights add Blinn-Phong x Fresnel highlights on baked surfaces too (key light as
+  before), the gloss varied per texel by the height (crevices rougher, raised faces a little smoother).
+* **Depth per material kind** (x SURFACE DEPTH x RELIEF STRENGTH): stone 1.6, ground 1.2, wood 0.85, panel 0.5, metal
+  0.35 - masonry and rock strongest, painted panels and metal subtle. REMASTER no longer halves SURFACE DEPTH with the
+  new model (`GfxSettings.REMASTER_PBR_KEEP`); ROUND 9 keeps it.
+* **Parallax occlusion mapping** is round 5's (PARALLAX / PARALLAX STEPS rows, distance / grazing / texel-size fades,
+  silhouettes unchanged); with the bevelled height it now shows. Its cost is in the row's help text.
+* **NPC fix:** character draws (`ngPbrChar`, not room / stage / prop) keep a mean-keeping shading term: shadow-map
+  self-shadow floor 0.85 instead of 0.62, characters without a light channel 0.9 + 0.2 N.L instead of 0.66 + 0.5 N.L.
+* **Debug views** (SURFACE DEBUG VIEW): ALBEDO ONLY, WORLD NORMALS, N.L (RELIEF LIGHT), HIGHLIGHTS ONLY, DRAW FLAGS
+  (R character, G light channel, B room-lit), RE-LIGHT FACTOR, FINAL / GAME COLOUR.
+* **OFF:** SURFACE RELIEF MODEL = ROUND 9 sends `ngPbrOn = 0`; every new term is a mix / branch on it (inside LOVE the
+  test draws a triangle through the variant with and without the patch: identical pixels). Below next-gen nothing of
+  this runs. **OpenGL ES:** the point-light loops (and the function indexing uniform arrays by a parameter) are
+  compiled out (`#ifndef GL_ES`); the bevelled height, sun relief and ambient AO remain. The three height shaders use
+  the plain `effect()` prototype (LOVE's mediump one on ES).
+
+### Measured (RTX 3060, 1280 x 720, v-sync off, no cap, run-loop sleep off, 120 frames, MEDIAN frame ms, SPEED 1)
+
+| spot | NEXT-GEN off (HIGH) | NG REMASTER, round 9 relief | NG REMASTER, PBR round 1 | + PARALLAX + SELF-SHADOW, 24 steps |
+| --- | --- | --- | --- | --- |
+| Phenac plaza M1_out (run 1 / run 2) | 7.98 / 5.91 | 10.29 / 7.83 | 10.22 / 10.34 | 10.62 / 10.46 |
+| Outskirt Stand S1_out | 2.56 | 3.37 | 2.70 | 3.21 |
+
+GPU-synced scene pass, M1_out: round 9 12.4 / 10.1 ms, PBR round 1 11.9 / 11.3, + POM 24 steps 11.7 / 12.3 (other
+agents' LOVE processes shared the GPU: noise about +-2 ms). The new model is within the noise; parallax with
+self-shadow at 24 steps adds about 0.3 - 0.5 ms. Not measured: a Colosseum+ road (`road_r1` is not a vanilla room the
+field harness can load) and a battle (the harness's battle start stays in the intro phase this round - its frames were
+not drawn, numbers discarded).
+
+### Kit
+
+`scratch_claude/colosseum/pbr1`: fh/ (field harness, steps_pbr.lua: SPOTS with an NPC index, configs, debug views,
+timing), app/ (real-app driver, field_steps_chars.lua: Colosseum+ NPCs NG off / on + mask), xd/ (XD driver, tourp.lua),
+lg/ + lgrun.ps1 (the test inside LOVE), py/charlum.py (character-pixel brightness from the DRAW FLAGS mask).
+Sheets: shots/sheet_pbr1_before_after.png, sheet_pbr1_debug_views.png, sheet_npc_before_after.png.
+
+### What remains
+
+1. A Colosseum+ road and a battle in the timing table (harness battle start, + rooms in the field harness).
+2. The cobble plaza (dense dark-gap texture) was already strongly raised in round 9 and changes little.
+3. Short / dotted mortar still reads as pits on some paving (line support keeps fragments).
+4. Stone kinds are rough: highlights on masonry are faint by design; wet / polished stone has no kind.
+5. XD (same runtime, kit pbr1/xd, cache 22 pinned in scratch): characters go through the variant (the NPC fix
+   applies: within -8 % .. +19 % of NEXT-GEN off), but XD ROOM geometry does not reach the next-gen variant at all
+   (the debug views leave it untouched in M5_out): no surface maps / relief on XD rooms yet - an XD room draw path item.
+
+
+## Texture round texwhole1: ENHANCE WHOLE GAME in game, Pokemon XD's textures (2026-12-22)
+
+User request: "Add the enhance whole game row to the in game graphics menu also set it up for xD gale of darkness as well".
+
+**In game** (`src/colosseum/tex/TexWhole1.lua`, new; one `-- texwhole1` line at the end of `TexEnhance.optionRows`):
+OPTIONS > GRAPHICS > ENHANCED TEXTURES has ENHANCE WHOLE GAME right after PREVIEW: ENHANCE THIS ROOM. Its value is the
+store's state: NONE / PARTIAL n % (entries against the estimate's count) / DONE, with the size. A (Enter, tap) opens the
+launcher's whole-game screen (`ui/colosseum/TexEnhanceScreen`) over the paused game, on START with the estimate (disk + time)
+above it; START asks, then runs with the progress bar, PAUSE (P / pad Y) and CANCEL (Esc / B). Closing returns to the
+menu. A finished run writes `whole = { done, scale, method, count, total, seconds, at }` into the store index (an extra
+field; the bake / map formats are unchanged), switches ENHANCED TEXTURES on and swaps the room on screen at once
+(`TexEnhance.swap`, the preview's mechanism: 49 textures in M1_out); every later room loads the store. GfxOptions'
+methods are wrapped while the screen is open (draw over, keys / pad / mouse / touch / wheel / text to the screen).
+TexEnhanceScreen: the chosen row is scrolled into view (pad and keyboard reach START / REMOVE on any window size),
+`opts.title` (the game's name), `opts.focus`.
+
+**Pokemon XD, per game, never mixed**: while XD runs (`Xd22Settings.activate / deactivate`, one line each) the enhancer
+reads `xd_save/xd_tex.lua` (seeded once from `colosseum_tex.lua`), the store in the cache is `xd/enhanced/` (the cache's
+prefix), a picked folder gets an `xd` subfolder (`Store.backend` wrapped; Colosseum's folder layout unchanged). The
+pipeline (decode, de-light, upscale, PBR maps, material kinds from XD's own models) reads XD's index unchanged - XdImport
+writes the Colosseum index shape. The run-time load wrap (`TexCache._load`) already serves XD's field, battles and menus
+(XD loads through TexCache). XD's OPTIONS > GRAPHICS page (`Xd22Options`, `-- texwhole1` lines) has ENHANCED TEXTURES
+on / off (A or LEFT / RIGHT), PREVIEW: ENHANCE THIS ROOM, ENHANCE WHOLE GAME; the launcher's drawer has ENHANCE TEXTURES
+(XD) once XD is imported (the same screen on XD's cache + settings, Colosseum's back on close). XD's GRAPHICS HUB (F10)
+shows the Colosseum rows, on XD's store.
+
+**Store index past LuaJIT's limit** (`src/colosseum/tex/TexIndexIo.lua`, new; two lines in TexEnhanceStore): XD's whole
+store (8,032 entries, 6.3 MB index) did not load ("main function has more than 65536 constants") - the store read as
+NONE and nothing loaded enhanced. `saveIndex` now writes the same data with the entries filled by closures of 400
+(5.3 MB, loads in 0.19 s); an older single-table index past the limit is read by a small parser of the store's own
+format (0.7 s, no code run from the file). Colosseum's 5,223-entry index was just under the limit.
+
+**Measured** (kit `scratch_claude/texwhole1`, RTX 3060, built-in 2x, FULL budget, every default, run from the in-game
+screen with the field drawn under it; up to six other agents' LOVE processes shared the GPU / disk):
+
+| game | textures (made / kept) | time | store | estimate shown |
+|---|---|---|---|---|
+| Colosseum (cache 78) | 5,223 / 497 | 827 s (14 min) | 1,470 MB | 1,493 MB, 16 min |
+| XD (cache 22) | 8,032 / 515 | 3,936 s (64 min) | 1,977 MB | 2,199 MB, 24 min |
+
+XD's run was disk-bound: the cold reads of the in-place shared cache took ~1 s a file (warm: 0 ms), so the model scan
+alone took 700 s (Colosseum's cache was warm). Close-ups (SPEED 1, fixed frame step): `shots/sheet_colosseum_closeups.png`,
+`sheet_xd_closeups.png`, full frames `sheet_*_onoff.png`; field M1_out / M5_out, a battle each; field 49 / 117 and battle
+96 / 194 textures loaded enhanced.
+
+**What remains**: XD ROOMS do not reach the next-gen variant (GFX-PBR r1's finding), so XD rooms show the enhanced
+ALBEDO only - their normal / height / roughness maps are made and stored but not bound until the XD room path draws
+through the next-gen variant (PBR r2). XD characters / Pokemon go through the variant and bind their maps. Estimate
+constants are Colosseum's (XD's time was 2.7x the estimate here, mostly cold disk). Not run live: the launcher drawer's
+XD entry (tests only).
+
+## Graphics PBR round 2: XD rooms through NEXT-GEN, the missing timings, slabs not pits (2026-12-22)
+
+New file `render/gfx/GfxPbr2.lua`; test `tests/colosseum_pbr2_test.lua` (31 checks inside LOVE, 26 in plain Lua, XD
+owners included). Anchored `-- pbr2` lines: GfxSurface (the two whole-model backdrop tests go through
+`GfxPbr2.backdrop`), GfxPbr1 (the height model's LINE pass + tuning, `MAPV` 3 -> 4: maps cached by round 1 are rebuilt
+once). No cacheVersion change; nothing read from the disc.
+
+### 1. XD rooms through the next-gen path
+
+**Why XD rooms never reached it.** XD's rooms take Colosseum's draw path all the way (Field.loadRoom -> CmdlMesh.load,
+Field.draw -> CmdlMesh.draw -> the variant, GfxSurface.bind per part) - no separate XD draw path, no other material
+class. What differs is the MODEL: graphics round 8 made any model taller than 900 units a SKY / BACKDROP model
+(`GfxSurface.isBackdrop`: drawn in the game's colour - no surface map, no per-pixel light, no debug view). Colosseum's
+sky domes are models of their own; XD keeps its sky dome / mountain panorama INSIDE the room model, so the whole room
+passes 900 and every one of its parts was drawn as a backdrop. Measured (kit pbr2/xd, tourq.lua): M5_out's bounds are
+6,000 x 1,323 x 6,000 - 120 of its 159 draws went the backdrop way, the surface maps bound only on the 34 character
+draws; the battle stage T1_ancient_colo: 46 of 82 draws backdrop. The other XD rooms checked (M1_out Phenac 134 tall,
+M2_out 488, M5_labo_1F 125) were not caught by the rule and already bind maps.
+
+A second, settings-only cause in round 1's XD kit: XD keeps its own GRAPHICS document (`xd_save/xd_gfx.lua`, seeded
+from Colosseum's on first run) and the kit's copy had SURFACE MAPS = OFF / ENHANCED TEXTURE MAPS = OFF (not the
+defaults). With the shipped defaults (RUN TIME) every XD room binds its maps; this round's runs use them.
+
+**Now (GfxPbr2):** the room of an XD field and the stage of an XD battle are never a backdrop AS A WHOLE; their sky /
+panorama PARTS still are, through models/Sky23 (XD r23's per-part shell test). Every other part takes Colosseum's
+rules: surface maps (run-time height or the store's maps when SURFACE MAPS = ENHANCED STORE - the TEX-WHOLE XD maps
+can now bind on rooms), baked surfaces re-lit by the per-pixel normal (sun + room lights), AO on the ambient only,
+material kinds from the part's GX flags and texture (GfxMatClass: M5_out stone 125 / ground 4 / metal 3 / wood 2,
+the lab's panels 129). Colosseum / COLOSSEUM+ models keep round 8's rule. NEXT-GEN off: the backdrop test only runs in
+the next-gen variant - identical. `GfxPbr2.ON = false` restores the old rule (comparisons).
+
+After: M5_out 149 of 159 draws bind maps (5 sky parts backdrop), T1_ancient_colo 57 of 82 (23 sky parts). Sheets:
+`shots/sheet_xd_before_after.png` (M5_out + the stage: colour, RELIEF, DRAW FLAGS / WORLD NORMALS - untouched before),
+`shots/sheet_xd_rooms_after.png` (M5_out, M1_out, M2_out, M5_labo_1F, the stage: HIGH / NEXT-GEN / RELIEF).
+
+### 2. Timings (RTX 3060, 1280 x 720, v-sync off, frame cap lifted in the kit, run-loop sleep off, 120 frames, MEDIAN ms, SPEED 1)
+
+The real app this time (launcher -> COLOSSEUM+ slot / XD save): the field harness's battle never left the intro
+because the app's own key events drive it (the harness sent keypresses to the field object); `road_r1` loads through
+`PlusField:roomIndex("plus:road_r1")`. FrameCap's 160 fps ceiling quantised round 2's first numbers (6.25 ms) - the
+kit lifts it. Other agents' LOVE processes shared the GPU: about +-2 ms of noise, compare within a row.
+
+| spot | NEXT-GEN off (HIGH) | round 9 relief | PBR (round 1 + 2) | + PARALLAX + SELF-SHADOW 24 |
+| --- | --- | --- | --- | --- |
+| Colosseum M1_out (the + slot, real app) | 16.55 | 22.33 | 26.13 | 23.62 |
+| COLOSSEUM+ road_r1 | 12.37 | 14.04 | 16.97 | 17.87 |
+| Colosseum battle (id 22, M1_gym_1F_bf, command phase; the idle camera moves) | 5.27 | 5.09 | 5.99 | 6.11 |
+| XD M5_out | 6.96 | 8.13 | 6.74 | 7.00 |
+| XD M1_out (Phenac) | 9.81 | 12.46 | 12.18 | 10.94 |
+| XD M2_out | 7.54 | 9.63 | 9.70 | 9.69 |
+| XD M5_labo_1F | 7.15 | 9.26 | 9.52 | 8.80 |
+| XD battle (id 14, T1_ancient_colo) | 5.14 | 4.42 | 4.17 | 4.53 |
+
+The PBR model costs about what round 9 does (within the noise either way); parallax with self-shadow at 24 steps adds
+0 - 1 ms. The Colosseum app numbers are higher than round 1's field-harness ones (the whole app: COLOSSEUM+ systems,
+HUD, the loaded machine).
+
+### 3. Dotted mortar read as pits
+
+The bevel (round 1) blurred EVERY groove fragment into a slope: on paving whose texture has short dark dashes (the
+pink brick ring and slab margins of Phenac's plaza) each dash became a round dimple - pits instead of slabs. Now the
+LINE pass tells lines from fragments: the line support is tested again at 2.2 x the reach on both sides of the texel
+(4 directions). Only LINES feed the bevel and keep the full groove depth; a FRAGMENT keeps 30 % of its groove and no
+bevel (a shallow mark); the luminance detail keeps 50 % where it goes DOWN (dark specks) and all of it where it goes up
+(`P1.LINE_LONG`, `P1.FRAG`, `P1.PIT`; 1 / 1 / 1 = round 1 exactly - the test checks both). A first try, a gap bridge
+closing dashes into lines, joined neighbouring dashes into bigger blotches (dropped). Sheets: `shots/sheet_pbr2_pits.png`
+(round 1 / round 2 on two views + the HEIGHT view), `shots/sheet_pbr2_pits_zoom.png`.
+
+### 4. Earlier user-visible fixes still hold
+
+* **Sky (XD r23 Sky23):** the sky parts stay backdrops (5 in M5_out, 23 on the stage); no black wedge or sky over
+  the foreground in the shots. (A black band along the horizon behind M2_out's rocks is the same in NEXT-GEN off.)
+* **NPC brightness (Colosseum, round 1's fix):** character pixels (DRAW FLAGS mask), COLOSSEUM+ slot in M2_out, 4 NPCs
+  from two sides: NEXT-GEN / NEXT-GEN off = -2 % .. +23 % (one back-lit view 2 % darker, the rest brighter)
+  (`shots/sheet_colo_npc.png`).
+* **XD characters, no darkening:** character pixels (DRAW FLAGS mask), M2_out, 4 NPCs + the player from two sides:
+  NEXT-GEN / NEXT-GEN off = +0.3 % .. +24 % brighter in all 11 views, none darker (`shots/sheet_xd_npc.png`).
+
+### Kit
+
+`scratch_claude/colosseum/pbr2` (lean: shared_cache78 copy, shared_xd23 copy, the + slot): fh/ (field harness:
+PBR2BEFORE=1 = round 1's height), app/ (real app: field_steps_time.lua timings + battle, field_steps_chars.lua,
+field_steps_combo.lua), xd/app/tourq.lua (XD rooms + battle: BEFORE=1 = GfxPbr2 off, TIMING=1) and tourp.lua (XD
+characters), py/charlum.py.
+
+### What remains
+
+1. The XD rooms' kinds are Colosseum's classifier (flags + texture statistics); XD-only materials (the lab's glass
+   walls, metal grating) have no kind of their own.
+2. Short dashes now read as shallow marks; a dash pattern that IS the joint layout (dotted mortar between every slab)
+   loses its bevel - flatter slabs rather than pits.
+3. Timings on this machine are noisy (shared GPU); a quiet-machine pass would tighten the table.
+4. The exemption covers the field's room and the battle's stage; a scene-set model drawn by an event player (Event34
+   sets) still follows round 8's whole-model rule (not checked in XD).
+
+## Graphics PBR round 3: the PBR model's cost (2026-12-22; finished in round 3b, below)
+
+New `render/gfx/GfxPbr3.lua`; test `tests/colosseum_pbr3_test.lua` (21 checks plain Lua, 26 inside LOVE). `-- pbr3`
+lines: GfxPbr1 (light loops, debug-value guard, sendFrame), GfxSurface (sendDraw per part), CmdlMesh (each part's exact
+reach at load).
+
+**Where the time goes.** Phenac (M1_out), the + road (road_r1) and the D1 lab have NO point / spot lights (100 disc
+rooms have 1 - 4; none has more): the PBR light loops run 0 times there. Round 2's "26 vs 22 ms" was one 120-frame
+sample taken right after switching to the new height model, while its bevelled maps were still being built (the
+first `pbr` block after `r9`). Back-to-back blocks on this machine drift by 5 - 10 ms within minutes, so the numbers
+below alternate the configurations in short blocks (12 rounds x 12 frames each, after 6 settle frames, in one process:
+medians and quartiles of 144 frames each; round 2's shader and round 3's both compiled and swapped in place).
+
+| real app, COLOSSEUM+ slot | ROUND 9 | PBR, round 2 shader | PBR, round 3 |
+| --- | --- | --- | --- |
+| M1_out frame ms (q1 - q3) | 42.08 (35.8 - 49.8) | 41.71 (35.9 - 50.1) | 38.64 (34.8 - 46.2) |
+| M1_out scene ms, GPU-synced | 34.40 (29.8 - 40.6) | 34.46 (29.8 - 40.5) | 31.84 (28.8 - 37.3) |
+| road_r1 frame ms | 26.62 (22.7 - 32.6) | 26.47 (23.6 - 30.8) | 27.64 (24.9 - 32.4) |
+| road_r1 scene ms | 19.75 (16.0 - 24.2) | 19.55 (16.9 - 23.0) | 20.61 (18.4 - 24.3) |
+
+(The machine was heavily loaded: absolute numbers are 2 - 3x a quiet run; the three columns are within each other's
+quartiles.) Field harness, M1_out, GPU-synced scene medians over 3 alternations: ROUND 9 10.65, round 2 shader 11.51,
+round 3 10.21 ms; D1 lab 5.59 / 5.69 / 6.05.
+
+**What changed (look kept):** the debug views' per-pixel values (KSeen / SpecSeen / LSeen) are computed only while a
+debug view is shown; a light with zero weight skips its lobe / Fresnel; per-part light culling (`ngPbrMask`) for the
+room / stage parts - a light whose bound on the part (nearest point of the part's exact bounding sphere, angular term at
+its maximum, times its brightest channel) is under 2e-4 is skipped. The test draws one triangle with 3 point lights
+through round 2's and round 3's shader: identical pixels; mask 0 equals no point light.
+
+**Not finished this round** (the session's shell was lost when the G: drive dropped): the full suite after the pbr3
+edits, the frame-level pixel diff (FREEZE in the field harness, kit ready), XD timing with the round-3 shader, and the
+XD shot with TEX-WHOLE's stored maps (tourq.lua TEXSTORE / SURFMODE=store ready). Nothing of GFX-PBR reads the enhanced
+store's index (TexIndexIo): the binder uses `TexEnhance.maps` / `mapsFor` only.
+
+## Graphics PBR round 3b: the proofs, XD glass and grating, the XLU pass's kinds (2026-12-22)
+
+New `render/gfx/GfxXdKinds.lua`; test `tests/colosseum_pbr3_test.lua` now 41 checks in plain Lua, 46 inside LOVE.
+Anchored `-- pbr3 (r3b)` lines: GfxPbr3 (mask cache key, part boxes), GfxMatClass (partFor follows a one-pass draw;
+the GfxXdKinds hook), Gfx (`st.drawPass`). No cacheVersion change; nothing read from the disc. Kit
+`scratch_claude/colosseum/pbr2` (fh FREEZE / LOOPS / PF configs, xd/app/tourq.lua TEXSTORE / KLOG / BDLOG / XKOFF,
+py/sheet_*.py); XD runs on cache 24 (`xd/appdata24`, a copy of shared_xd24).
+
+**FREEZE pixel diff (the look is identical).** Field harness, time stopped (`FREEZE=1`), material animation held
+(`MAOFF=1`), TAA off (FXAA: TAA's per-frame jitter alone changes 20 - 40 % of the pixels between two frozen frames),
+round 2's light loops and round 3's (skips + per-part mask) swapped in one process, alternated: **0 of 921,600 pixels
+differ** in D4_dome_1, M4_subway_1F, D2_magma_2, M3_cave_1F_1, M4_junk_1F, M3_pc_1F (3 point lights each), and in
+D4_tower_1F_1 / 2F outside one HUD icon (a blinking mail toast, 0.37 %; round 3 with the mask off = round 3 with it
+on, 0 pixels). Sheet `shots/sheet_pbr3_freeze.png`.
+
+**The per-part light cull never culls a disc room.** All 229 disc lights fall off as `1 + k2 d^2` with k2 between
+1e-10 and 8e-4 (`lua/scank.lua`): the bound drops under CULL_EPS only 2,500 - 70,000 units away, farther than any
+room. It stays (correct and cheap) for the + rooms / mods; the measured gain of round 3 is the skipped zero-weight
+highlights and the debug values. Fixed on the way: the parts' mask cache was keyed on the frame's light table (a new
+table every frame: every part recomputed every frame); it is keyed on the lights themselves now (record, position,
+kind, colour, falloff - `GfxPbr3.sig`).
+
+**XD with TEX-WHOLE's stored textures + maps.** TEX-WHOLE's XD store (texwhole1/stores/xd, 7,211 entries with maps)
+in folder mode, SURFACE MAPS = ENHANCED STORE: XD's rooms bind the store's normal maps through GfxPbr2 - M5_out 103
+store binds, M1_out 26, M2_out 38, M5_labo_1F 128, the stage T1_ancient_colo 23 (`te` 123 / 106 / 98 / 172 / 70
+enhanced textures). (Harness note: the store must be set AFTER XD activates its own settings, and
+`TexEnhance.forgetLoaded()` called, as the options screen does - else the backend cached for XD's cache store is
+reused.) Parts whose store entry has no normal map get none in STORE mode (M1_out: 26 of 152 room binds) - the
+store mode's rule, as in Colosseum. Sheet `xd/shots/sheet_xd_texwhole_pbr.png` (run time / store, colour + RELIEF).
+
+**XD timing with the round-3 shader** (real app, cache 23, 120 frames x 3 alternations, median of the 3 medians, ms):
+
+| XD scene | ROUND 9 | PBR, round 2 shader | PBR, round 3 |
+| --- | --- | --- | --- |
+| M5_out | 9.47 | 7.62 | 7.82 |
+| M1_out (Phenac) | 15.49 | 14.80 | 13.98 |
+| M2_out | 16.46 | 17.45 | 14.22 |
+| M5_labo_1F | 14.51 | 15.22 | 15.03 |
+| battle T1_ancient_colo | 6.88 | 6.26 | 6.82 |
+
+XD's rooms have no point / spot lights in the port (locals 0: GfxLights' document is Colosseum's), so the two PBR
+shaders run the same code there; the spread is the loaded machine (rounds alternate within +-2 ms).
+
+**XD material kinds (GfxXdKinds).** Measured with tourq KLOG (every drawn environment part: flags, tint, texture
+statistics, box):
+* GLASS WALLS read as WATER. XD's labs build glass from untextured translucent parts with a blue / cyan / green
+  colour (Krane's lab 2F lift rings, the Cipher lab's capsules and coloured floor panes) - Colosseum's rule calls that
+  water (waves, full reflection). XD's outdoor water is drawn the same way (Gateon's harbour) and stays water. Now:
+  in a lab / base interior (room name: labo, garage, factory, fort, ship_) such a part is glass; elsewhere a prop
+  whose box stands up (height >= 0.6 x its larger side: tanks, capsules) is glass. Part boxes come from GfxPbr3.measure
+  (`part.ext3`, at load).
+* METAL GRATING read as PANEL / STONE: the Kids' Grid lab floors and fences are a grey lattice texture with alpha holes
+  (mean alpha 0.25 - 0.59, spread 0.30 - 0.47). Now: a textured, non-additive part with a grey texture (saturation <
+  0.2), holes (mean alpha 0.15 - 0.85), strong lattice contrast (spread >= 0.25) and a light, unsaturated material
+  colour is metal (dark tints = the grates' shadow decals, saturated = indicator lamps: unchanged).
+Counts: M5_labo_2F water 2 -> 0 (glass 4 -> 6), D1_labo_B1 water 12 -> 0 (glass 4 -> 16), D1_labo_1F water 3 -> 0,
+S3_labo_B1up metal 3 -> 6, M6_out (harbour) unchanged. Colosseum untouched; `GfxXdKinds.ON = false` = before. Sheet
+`xd/shots/sheet_xd_kinds.png` (before / after, colour + CLASS view).
+
+**Translucent parts took another part's kind (Colosseum and XD).** Story 77's XluPass77 draws a plain room twice
+(OPA parts, then the XLU parts after the actors); GfxMatClass.partFor followed the whole part list, so in the XLU pass
+it was out of step from the first bind and fell back to "the first part with this texture" - every translucent room
+part was classified as (and kept the cache entry of) an opaque part sharing its texture, or the first untextured part.
+Gfx now records the draw's pass (`st.drawPass`) and partFor follows that pass's list. Effect on Colosseum (same process,
+time stopped): Phenac 9,269 faint pixels (its translucent panes now glass), the D1 lab 64, Pyrite / Agate 0
+(`shots/sheet_pbr3_passfix_colo.png`). `GfxMatClass.PASS_FIX = false` = before.
+
+**Event34 sets in XD.** XD has no Event34 event rooms: Ev34Import runs only in Colosseum's FieldImport and XD's cache has
+no `colosseum_ev34.lua`, so no Event34 set is ever drawn in XD - nothing to exempt. Every whole-model backdrop XD draws
+(tourq BDLOG over 21 rooms + the stage) is a real sky / panorama model: M1_out 1,453 tall, M2_out 2,886, M6_out 2,229,
+D3_out / D3_ship_deck 7,652, the stage's 2,061; every room / stage itself is exempt (GfxPbr2) and every prop is under
+170 tall. XD r24's TV sets (Xd24StoryImport sets114) are materials of the room model, so they take the room's rule.
+
+### What remains
+
+1. The XD kinds are rules from measured flags / statistics (no material data on the disc): a lab outside the LABS
+   names keeps round 2's kinds; standing room water in a lab would read as glass (none seen).
+2. XD rooms have no local lights in the port (GfxLights reads Colosseum's light document only) - see round 4.
+3. Timings stay noisy on the shared machine.
+
+## Graphics PBR round 4: XD's field rooms lit by their own light sets (2026-12-22, waits for the next XD cache bump)
+
+<!-- pbr4 -->
+**Why XD's rooms had no room lights.** XD's cache already HAS Colosseum's light document
+(`data/generated/colosseum_lights.lua`, GfxLightsImport): XD r18 (`src/xd/XdImport.lua`, the `-- xd18` collect line)
+fills it for the battle-stage archives only (`_bf`, `_colo`: 52 files). GfxLights.forOwner(field) finds nothing for a
+field room, so every XD field draws with no ambient / infinite / point / spot light of its own - NEXT-GEN off (CmdlMesh's
+classic lit path) and NEXT-GEN alike.
+
+**On the disc.** XD's field rooms keep their lights exactly as Colosseum's: the type-0x02 scene DAT's `scene_data +0x08`
+light sets (LObjDesc chains: ambient / infinite / point / spot, GX distance / spot functions) and `+0x0C` fog, plus the
+light-set clips (LightAnims). Colosseum's reader (`GfxLightsImport.read`) reads them unchanged. Measured on the USA disc
+(kit `lua/xdlights.lua`: the import's own reader over every archive, the disc in place, 2 s): 220 room scene files, every
+one with an ambient, 116 with point / spot lights (162 points, 12 spots), 567 infinite lights, clips in the Cipher garages
+/ lab, fog in M5_out and the ending scenes.
+
+**Import (NOT done here - for the coordinator's next XD bump, docs/xd/PLAN.md "For the next cache bump"):** drop the
+xd18 line's archive filter so `GfxLightsImport.collect` runs for every archive (it already skips `wzx_*`). Same file,
+same keys (archive/name); the document grows 29 KB -> 142 KB. No run-time change is needed: GfxLights.forOwner already
+finds a field room by its record's archive / name (pinned by `tests/colosseum_pbr4_test.lua`, invented data, 5 checks).
+
+**Verified in the kit with that document** (written to the kit's own XD cache copy as `colosseum_lights_pbr4.lua` and
+swapped in / out in one process, tourq `LIGHTS4=1 LSWAP=1`, configs `high` / `highL` / `rem` / `remL`):
+* NEXT-GEN off and NEXT-GEN both take the room lights (`room true lit true`; point / spot lights per pixel in NEXT-GEN:
+  M3_pc_1F 3, D1_garage_B2_1 2). The Pokemon HQ lab's single point light per floor is black on the disc (a placeholder
+  its clips would colour) and is skipped.
+* **Dolphin check** (NEXT-GEN off, M5_labo_2F, the player moved to xd11's Dolphin state s10 view): the room lights bring
+  the port closer to the disc - mean luminance 60.6 -> 63.2 (Dolphin 77.1; the frames are not pixel-matched: different
+  framing, Dolphin's 4:3 picture), contrast 42.8 -> 46.2 (Dolphin 44.5); the panels' lit faces and the floor's light pool
+  read as on the disc. `xd/shots/sheet_xd_roomlights_dolphin.png`.
+* The Cipher garage B2 (D1_garage_B2_1): ambient 0.10, a dim blue infinite light and two RED spots - the base colours
+  of its alarm light sets; the room goes from flat grey to red / blue (the clips' pulse is not played: XD's script VM does
+  not feed GfxLights' 191 requests yet).
+* Pyrite (M2_out): XD's Pyrite has no night light set (ambient 0.30, white sun + 3 fill lights): slightly darker, warmer.
+* Sheet `xd/shots/sheet_xd_roomlights.png` (labs 2F / 1F, the Agate PC M3_pc_1F, the garage, Pyrite: NEXT-GEN off / on,
+  before / after).
+
+**Timing** (real app, cache 24, 120 frames x 3 alternations in one process, median of medians, ms):
+
+| XD room | NEXT-GEN off | + room lights | NEXT-GEN | + room lights |
+| --- | --- | --- | --- | --- |
+| M5_labo_2F | 8.58 | 8.61 | 9.25 | 9.82 |
+| M5_labo_1F | 7.81 | 8.15 | 9.35 | 9.37 |
+| M3_pc_1F (3 points) | 3.77 | 3.11 | 3.78 | 4.06 |
+| D1_garage_B2_1 (2 spots) | 1.50 | 1.54 | 2.28 | 2.21 |
+| M2_out | 8.21 | 8.50 | 10.54 | 10.15 |
+
+The room lights cost 0 - 0.6 ms (within the noise).
+
+### What remains
+
+1. The import line (above) - the coordinator's bump; until then XD rooms stay unlit as before.
+2. XD's light-set clips (alarms, pulses) need XD's light natives fed into GfxLights.requests.
+3. A pixel-matched Dolphin comparison needs a Dolphin state per room (only the opening lab has one).

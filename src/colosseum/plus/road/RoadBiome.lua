@@ -293,6 +293,7 @@ function M.apply(s, def, T)
   end
   function s.kindL(x, z, noRoad)
     local k = baseK(x, z, noRoad)
+    if s.groundKind and k ~= T.KIND.road then local gk = s.groundKind(x, z); if gk then return gk end end -- offroad2: a flat / stop's own ground wins over the regions (road/RoadOffroad1.groundFor)
     if LV and k ~= T.KIND.road then
       local cls = M.lavaAt(LV, x, z)
       if cls == "lava" then return T.KIND.lava end
@@ -318,6 +319,7 @@ function M.apply(s, def, T)
   -- the palette blend (Terrain.mesh: per vertex, world point)
   local memo = { x = nil, z = nil, ws = nil }
   function s.biomeTint(k, wx, wz, p)
+    if s.groundKind then local glx, glz = fr:toLocal(wx, wz); if s.groundKind(glx, glz) then return p end end -- offroad2: no region palette on a flat / stop's own ground
     local ws
     if memo.x == wx and memo.z == wz then ws = memo.ws
     else

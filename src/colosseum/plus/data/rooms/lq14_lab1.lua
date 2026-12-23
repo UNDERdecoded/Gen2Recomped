@@ -16,7 +16,7 @@ return {
   title = "B1 SURVEY LABS",
   -- 1 = down the lift from the dome (the west wing's south end); 2 = up the lift from B2 (the east wing's north end)
   entries = { { -130, 0, 140, 180 }, { 130, 0, -180, 0 } },
-  ground = {
+  ground = { portalsE = { { x = 130, z = -210, w = 18, h = 25, face = 0, kind = "steel", depth = 10 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "hall", camCut = { h = 12 },
     x0 = -170, z0 = -210, x1 = 170, z1 = 170,
     wallH = 76,
@@ -123,6 +123,6 @@ return {
   },
   doors = {
     { id = "to_lab0", x = -130, y = 0, z = 188, r = 10, to = { room = "plus:lq14_lab0", entry = 2 } },
-    { id = "to_lab2", x = 130, y = 0, z = -204, r = 10, to = { room = "plus:lq14_lab2", entry = 1 } },
+    { id = "to_lab2", x = 130, y = 0, z = -204, r = 10, stepIn = true, _bld = "polishE", look = { room = "M4_out", set = 2, x = 130, y = 0, z = -202, f = 0 }, to = { room = "plus:lq14_lab2", entry = 1 } }, -- polishE: the game's door panel (hm/HmDoor; shut while locked) - Wes stops, it opens, he walks in (polish/DoorStepB)
   },
 }

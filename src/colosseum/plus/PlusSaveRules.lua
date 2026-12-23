@@ -81,6 +81,7 @@ function R:attach(f)
       me:writePlus()
       return unpack(r)
     end
+    if sr and sr.autosaveOff and sr.autosaveOff() then me.pending = false; return false end -- fixcore1: OPTIONS AUTOSAVE OFF: no automatic save of either half
     if me:plusBusy(f) then
       me.pending = true
       M.stats.held = M.stats.held + 1
@@ -106,6 +107,8 @@ function R:update(dt, f)
     M.stats.flushed = M.stats.flushed + 1
     pcall(self.shop.save, self.shop) -- through SaveRules43 again (it holds it if the room is busy)
   end
+  local srA = SR43() -- fixcore1: AUTOSAVE OFF: + state is written with the game's own saves only
+  if srA and srA.autosaveOff and srA.autosaveOff() then self.pending = false; self.t = 0; return end
   if self.s.store.dirty and self.t >= M.PLUS_EVERY then
     self.t = 0
     if self:atRest(f) then -- road4: the at-rest write goes to a writer thread (plus/PlusSaveAsync: synced writes took 0.3-19 s)
@@ -118,7 +121,9 @@ end
 -- the run ends: + state only when at rest (else the last save stays)
 function R:quit()
   if not (self.s.store.dirty or self.s.store.softDirty) then do local A = package.loaded["src.colosseum.plus.PlusSaveAsync"]; if A and A.flush then pcall(A.flush) end end; return end -- (road5: queued writes land first) -- road4: soft changes (the road spot, Day-Care steps) are kept for the quit
-  if self.lastRest ~= false then self:writePlus() else M.stats.dropped = M.stats.dropped + 1 end
+  local srQ = SR43() -- fixcore1: AUTOSAVE OFF: quitting keeps the last save (no + write)
+  if srQ and srQ.autosaveOff and srQ.autosaveOff() then M.stats.dropped = M.stats.dropped + 1
+  elseif self.lastRest ~= false then self:writePlus() else M.stats.dropped = M.stats.dropped + 1 end
   do local A = package.loaded["src.colosseum.plus.PlusSaveAsync"]; if A and A.flush then pcall(A.flush) end end -- road5: the quit waits for the + writer thread (explicit saves are queued too)
 end
 

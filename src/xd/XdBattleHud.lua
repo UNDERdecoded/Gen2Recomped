@@ -43,6 +43,7 @@ H.BASE_W, H.BASE_H = 640, 480
 -- the commands in the order the battle takes them (Battle19: FIGHT, the bag, the party, CALL)
 H.COMMANDS = { "FIGHT", "ITEM", "POKéMON", "CALL" } -- xd12: the game's spelling (its frame)
 -- xd12: places on the game's 640 x 480 frame (Dolphin, kit xd12 dolphin/shots/c1-c4; RECONSTRUCTED from the frames)
+H.MSGBOX22 = true -- xd20 (r22 menus): Xd22MsgBox draws the line's box and words
 H.GAME = { k = 0.92, mine = { 48, 53 }, foe = { 387, 53 }, turn = { 261, 56, 119, 32 }, line = { 40, 364, 233, 85 },
   name = { 33, 324, 367, 33 }, grid = { 40, 367, 373, 70 }, pp = { 420, 367, 194, 70 } }
 
@@ -131,7 +132,7 @@ local function hpBox(me, t, m, x, y, s, foe)
   local shown = m.shown or m.hp
   gauge(t, x + 14 * s, y + 30 * s, s, shown / math.max(1, m.max))
   do -- xd8: the face in the circle (a stencil of the circle)
-    local fimg = m.species and H.face(me, m.species)
+    local fimg = m.species and H.face(me, m.species, m) -- xd38m: + the member (XD001's dark face)
     if fimg then
       local cx, cy, r = x + H.FACE.cx * s, y + H.FACE.cy * s, H.FACE.r * s
       local okS = pcall(function() g.stencil(function() g.circle("fill", cx, cy, r) end, "replace", 1); g.setStencilTest("greater", 0) end)
@@ -208,18 +209,20 @@ end
 
 -- xd8: the POKeMON's face in the HP box's circle (poke_face.fsys's faceNNN, NNN = the species'
 -- index - RECONSTRUCTED pairing, checked on the screen)
-function H.face(me, sp)
+function H.face(me, sp, m)
   me._faces8 = me._faces8 or {}
-  if me._faces8[sp] ~= nil then return me._faces8[sp] or nil end
+  local dark = m and require("src.xd.Xd28Dark").darkFace(m) -- xd38m: an unpurified Shadow LUGIA = poke_face's face249dark (cache 28+)
+  local key = dark and ("d" .. tostring(sp)) or sp
+  if me._faces8[key] ~= nil then return me._faces8[key] or (dark and H.face(me, sp)) or nil end
   local d8 = require("src.xd.Xd8Import").load(me.f.cache)
-  local rel = d8 and d8.faces and d8.faces[sp]
+  local rel = d8 and (dark and d8.facesDark and d8.facesDark[sp] or (not dark and d8.faces and d8.faces[sp]))
   local s = rel and me.f.cache:read(rel)
   local ok, rgba, w, h = false, nil, nil, nil
   if s then ok, rgba, w, h = pcall(require("src.xd.XdGtx").decode, s) end
-  if not (ok and rgba) then me._faces8[sp] = false; return nil end
+  if not (ok and rgba) then me._faces8[key] = false; return dark and H.face(me, sp) or nil end
   local img = love.graphics.newImage(love.image.newImageData(w, h, "rgba8", rgba))
   img:setFilter("linear", "linear")
-  me._faces8[sp] = img
+  me._faces8[key] = img
   return img
 end
 H.FACE = { cx = 196, cy = 26, r = 21 } -- the circle on the box (RECONSTRUCTED from the picture)
@@ -235,6 +238,8 @@ function H.drawIn(me, L)
   local vx, vy, vw, vh = L.view.x, L.view.y, L.view.w, L.view.h
   local s = math.min(vw / H.BASE_W, vh / H.BASE_H)
   local ox, oy = vx + (vw - H.BASE_W * s) / 2, vy + (vh - H.BASE_H * s) / 2
+  if me.srHud == false then goto boxes23 end -- xd20 (r23 story): the Shadow spot scene's HUD off (0x801A274C .. 0x801A2678): no boxes / balls / turn
+  do local okX, dX = pcall(require("src.xd.Xd26Hud").draw, me, ox, oy, s); if okX and dX then goto boxes23 end; if not okX then require("src.xd.Xd26Hud").stats.err = tostring(dX) end end -- xd20 (r26 menus): the HP boxes 0x37 / 0x38, the ball rows 0x42 / 0x44, the turn box 0xB5 from their elements (Xd26Hud)
   for i, m in ipairs(me.b.sides[2].active) do
     local a = me.actors[m]
     if a and not a.hidden then hpBox(me, t, m, ox + (H.GAME.foe[1] + (i - 1) * 0) * s, oy + (H.GAME.foe[2] + (i - 1) * 76) * s, s * H.GAME.k, true) end -- xd12: the foe's box at the top right (the game's frame)
@@ -267,6 +272,8 @@ function H.drawIn(me, L)
     g.print("Turn", tx + 14 * s, ty + 6 * s)
     g.printf(tostring(math.max(1, me.b.turn or 1)), tx + tw - 42 * s, ty + 6 * s, 34 * s, "center")
   end
+  ::boxes23:: -- xd20 (r23 story)
+  if me.srHud == false and not (me.msg and me.msg.text and me.msg.text ~= "") then return true end -- xd20 (r23 story): the look itself: no empty message box
   -- the line: the first bubble, nine-sliced - xd12: at the lower left, as wide as its text (the game's frame)
   local bx, by, bw, bh = ox + H.GAME.line[1] * s, oy + H.GAME.line[2] * s, H.GAME.line[3] * s, H.GAME.line[4] * s
   do
@@ -279,13 +286,25 @@ function H.drawIn(me, L)
     end
   end
   local cmdUp = me.phase == "command" and me.cmd and true or false -- xd12: the game hides the line while its command windows are up
-  if not cmdUp then
+  local drawn22 = false
+  if not cmdUp and me.msg and me.msg.talk39 then local okT, dT = pcall(require("src.xd.Xd39Krane").drawTalk, me, ox, oy, s); drawn22 = okT and dT or false end -- xd39o: KRANE's window-2 line (20485) in the talk box
+  if not cmdUp and H.MSGBOX22 and not drawn22 then -- xd20 (r22 menus): the message box in ONE measure (disc font widths = the drawing), 2-line pages, clipped (Xd22MsgBox)
+    local okU, ui = pcall(require("src.xd.Xd7Ui").get, me.f)
+    local m = me.msg
+    if okU and ui then
+      local n
+      if m and m.text and not m.full then n = math.floor((m.t or 0) * (require("src.colosseum.battle.BattleApp").TYPE_SPEED or 50)) end
+      local okB = pcall(require("src.xd.Xd22MsgBox").draw, ui, m and m.text or "", n, ox, oy, s)
+      drawn22 = okB
+    end
+  end
+  if not cmdUp and not drawn22 then
     g.setColor(0.35, 0.35, 0.37, 0.95); g.rectangle("fill", bx, by, bw, bh, 10 * s, 10 * s) -- xd12: the game's grey rim and dark body
     g.setColor(0.07, 0.07, 0.07, 0.95); g.rectangle("fill", bx + 6 * s, by + 6 * s, bw - 12 * s, bh - 12 * s, 8 * s, 8 * s)
   end
   g.setColor(1, 1, 1, 1)
   local msg = me.msg
-  if msg and msg.text and not cmdUp then
+  if msg and msg.text and not cmdUp and not drawn22 then
     local n = math.floor((msg.t or 0) * (require("src.colosseum.battle.BattleApp").TYPE_SPEED or 50))
     local text = msg.full and msg.text or msg.text:sub(1, n)
     do -- xd6: whole UTF-8 characters only (a cut e of POKeMON broke the draw)
@@ -326,7 +345,9 @@ function H.drawIn(me, L)
     local items = moves and c.mon.moves or H.COMMANDS
     if not moves then -- xd13: the 4th command: CALL for a Shadow POKeMON, GIVE IN otherwise (the tutorial frame shows GIVE IN; RECONSTRUCTED rule)
       items = { H.COMMANDS[1], H.COMMANDS[2], H.COMMANDS[3], (c.mon and c.mon.shadowId) and "CALL" or "GIVE IN" }
+      do local okC, l21 = pcall(function() local row = me.xdBattle or (me.battle and me.battle.xdBattle); return require("src.xd.Xd21Battle").labels(me.f, row and row.kind, true, items) end); if okC and l21 then items = l21 end end -- xd20 (r21 menus): window 0x3A's rule READ (Xd21Battle; +0x16 RECONSTRUCTED as set)
     end
+    do local okX, dX = pcall(require("src.xd.Xd24Battle").draw, me, c, ox, oy, s, { labels = items, moveName = me.ctx and me.ctx.moveName, typeIcon = function(typ, x, y, sc) typeIcon(t, typ, x, y, sc) end, moveType = function(id) local mv = me.d and me.d.battle and me.d.battle.moves and me.d.battle.moves[id]; return mv and mv.type end }); if okX and dX then if c.note then g.setColor(1, 0.85, 0.3, 1); g.printf(c.note, bx + 22 * s, by + 52 * s, bw - 44 * s, "left") end; g.setColor(1, 1, 1, 1); return true end end -- xd20 (r24 menus): windows 0x3A / 0x39 from their own elements (Xd24Battle)
     local cw, ch = (H.GAME.grid[3] - 24) / 2 * s, (H.GAME.grid[4] - 18) / 2 * s -- xd12: the game's grid under the name bar
     local px, py = ox + H.GAME.grid[1] * s, oy + H.GAME.grid[2] * s
     local pw, ph = H.GAME.grid[3] * s, H.GAME.grid[4] * s

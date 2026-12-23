@@ -493,6 +493,24 @@ function R.analyze(sk, pal, nv, getV, dex)
     rig.sitShare = lowN > 0 and rumpN / lowN or 0
     rig.sitting = #legs >= 2 and lowN > 0 and rig.sitShare >= R.SIT_SHARE
     if rig.sitting then rig.rumpZ = (rumpMinZ + rumpMaxZ) / 2 end
+    -- follow6: the body's low PROFILE (not a limb's skin): the lowest point per slice along z, over the ground - a body
+    -- that tips to stand (FollowGait REAR_SIT / STUB_SIT) is raised so its front end does not dip through the floor
+    do
+      local z0, z1 = math.huge, -math.huge
+      for i = 1, n do if ys[i] <= g + 0.45 * h and not inLimb(dj[i]) then z0, z1 = min(z0, zs[i]), max(z1, zs[i]) end end
+      if z1 > z0 then
+        local NB, bins = 16, {}
+        for i = 1, n do
+          if ys[i] <= g + 0.45 * h and not inLimb(dj[i]) then
+            local b = min(NB, 1 + math.floor((zs[i] - z0) / (z1 - z0) * NB))
+            local c = bins[b]
+            if not c or ys[i] < c[2] + g then bins[b] = { zs[i], ys[i] - g } end
+          end
+        end
+        rig.lowProfile = {}
+        for b = 1, NB do if bins[b] then rig.lowProfile[#rig.lowProfile + 1] = bins[b] end end
+      end
+    end
     for _, l in ipairs(legs) do
       local chain, k = 0, l.foot
       while k and k > l.hip do

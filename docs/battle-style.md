@@ -196,11 +196,120 @@ the shots).
 * The queue is the presenter's only: a step stuck for 8 s (or 24 queued) is
   dropped and logged; the host's battle never waits on it.
 
+## 3d. Stage C: 2D battle screens inside Colosseum, Colosseum+ and XD (2026-12-22)
+
+OPTIONS -> TEXT & GAMEPLAY -> **BATTLE UI** in the GameCube games
+(`ColoOptionsSettings`, the row before SHINY ODDS; XD's own options screen
+lists it on its TEXT & GAMEPLAY page, `src/xd/Xd22Options.lua`). Values: OWN or
+any imported GB / GBA / DS Pokemon game. Colosseum and Colosseum+ share one
+document; XD keeps its own copy (Xd22Settings), so each game remembers its own
+choice. A stored donor that is not imported right now is kept and reads as OWN.
+
+Code: `src/battle/BattleStyle2D.lua` (installed from the last lines of
+`src/colosseum/battle/BattleApp.lua`; the row from `ColoOptionsSettings`).
+Test: `tests/battle_style2d_test.lua`. Kit: `scratch_claude/battlestyle4`.
+
+How: the HOST is Colosseum's battle code (BattleApp + every round's installs;
+XD's XdBattle and COLOSSEUM+'s PlusBattle run on it): rules, AI, lines, sounds,
+input. On a battle's first update the style is decided; a styled battle gets
+instance `draw` / `keypressed` / `touchpressed` fields (ahead of every round's
+draw wrappers and XD's own draw). The draw feeds a **puppet BattleState** --
+the 2D engine's own screen object built on the donor's data and never run --
+with the host's state each frame (who stands in which of the four places, HP
+shown while a bar drains, status, the line being typed re-wrapped to the
+donor's box, the open menu and its cursor, the chooser in a double) and draws
+it inside the donor's scope (GameVersion, font, theme, asset paths, the plain
+backdrop) onto the donor's own surface (160x144 / 240x160 / 256x192 + the
+touch strip), scaled whole and centred into the battle's view.
+
+* Menus: the command menu shows the host's choice under the donor's cursor; the
+  fourth entry is the host's (Colosseum's CALL, drawn in the donor's box). The
+  d-pad walks the DONOR's layout (DS: FIGHT over BAG / CALL / POKeMON); a tap
+  on a DS donor's touch strip picks that button. Moves: the host's names, PP and
+  types (Shadow moves and a Shadow POKeMON's hidden "????" as the host shows
+  them). Target choice in a double: the chosen foe blinks.
+* Damage blinks the POKeMON hit; a fainted one leaves the field (picture, then
+  healthbox).
+* Stays Colosseum's: the in-battle party / bag / KO switch / forget-a-move
+  screens (drawn by the host over its own scene), the intro trainers, the snag
+  / ball sequence, move effects, sounds and music.
+* Per-battle check: every POKeMON of both parties must be drawable by the donor
+  (dex range, front + back picture; Colosseum's Hoenn numbers matched by name).
+  A Game Boy donor has no doubles: a double battle with one is OWN. Logged as
+  `battle style 2D: colosseum battle drawn as OWN, not crystal: species 336
+  (HARIYAMA) is not in crystal`.
+
+Stage B fix this round: a Colosseum-donor camera shot whose eye is inside a
+standing POKeMON / trainer model's bounds is replaced by the first clear
+standard shot (`BattleStyle3D.eyeInsideModel`).
+
+## 3e. Round 3 (2026-12-22): Shadow POKeMON, move animations, the ball, XD as a 3D donor
+
+Code: `src/battle/BattleStyle2DFx.lua` (new; called from BattleStyle2D's puppet,
+sync, scope and draw, and from a `BattleApp.next` wrapper installed by
+`BattleStyle2D.install`), `src/battle/BattleStyle3D.lua` (XD), one fix in
+`src/render/Font.lua`. Tag `-- battlestyle3`. Test: `tests/battle_style2d_test.lua`.
+
+* **Shadow POKeMON in a 2D screen.** A Shadow POKeMON's picture is washed
+  toward a dark purple that pulses (the GBA BlendPalettes wash the move
+  animations use, through `gen3AnimTint`, so every family's picture path takes
+  it). Hyper Mode (Colosseum, `m.hyper`) / Reverse Mode (XD, `m.reverse7`):
+  the wash turns red and quicker, and a **HYPER** / **REVERSE** tag in the
+  donor's font sits over the picture. The colours are RECONSTRUCTED (no 2D
+  screen has an aura). The hidden "????" moves (Battle20, move 357, 0 PP,
+  unusable) show **PP --/--** in every donor's move window and DS touch strip
+  (they read "0/5" before).
+* **The donor's move animations.** When the host performs a move (its "used X!"
+  line names the move, then the user's attack / special motion starts) the
+  donor's own animation engine plays it on the puppet: Crystal's bytecode
+  player, Emerald's particle programs (Gen3MoveAnim), Platinum's / Black's
+  effect players -- for moves 1-354, which the GameCube games number as the
+  cartridges do (Crystal: up to 251). A move the donor has no animation for
+  (Shadow moves 355+) flashes its target instead: white, purple for a Shadow
+  move. Silent (the sounds stay the host's). The players are ticked at 60 a
+  second inside the donor's scope; the host never waits on them.
+* **The donor's ball throw.** front/Snag1's steps (every throw: snag or wild
+  catch) start the donor's own throw on the donor's screen with the host's
+  ball item, shake count and result: Emerald's Gen3BallAnim, the DS's Gen4 /
+  Black's Gen5 ball, Crystal's throw script. A SNAG (a trainer's POKeMON) is
+  never swatted away and its ball is drawn in the Snag Machine's purple and
+  black (a palette swap of the donor's ball, RECONSTRUCTED colours). The target
+  stays on the donor's screen while the donor's throw or the host's snag steps
+  run.
+* **The HP the 2D screen shows** is the first HP change still queued (the
+  rules resolve the whole turn at once): a POKeMON knocked out this turn no
+  longer vanished before the move that knocks it out had played.
+* **XD as a 3D donor (stage B).** OPTIONS -> BATTLE UI on a GB / GBA / DS game
+  now offers XD when its cache is imported and current. XD's own scene: its
+  battle doc (`XdBattle.data`), its stages (the Pyrite-style arena
+  `M2_earth_colo` for a trainer, a Poke Spot `esaba_*` for a wild battle), its
+  POKeMON models, its sequences, particles and battle camera (`Xd17Battle.attach`
+  on the presenter), its windows (`XdBattleHud`: HP boxes with the faces, ball
+  rows, the turn box, the line bubble, the command / move windows with type
+  icons). Trainers: Michael (`pkx_rinto_0101`) or the Advance-style girl for the
+  player, XD's model for the foe's class (`S3.XD_MODELS`, RECONSTRUCTED like the
+  Colosseum table). The command window's 4th entry is the host's (RUN).
+* **The Emerald narrow-font sliver** ("HYPNOSIS T", "SHADOW RUSH'"): the
+  narrow face's atlas cells are composed 12 wide, and code 205 ('S') carried
+  another glyph's pixels in columns 8-11, drawn because a glyph was blitted as
+  its whole cell. The cartridge copies only the width table's columns
+  (CopyGlyphToWindow), so `Font.load` now cuts a cell wider than 8 to
+  `max(8, width)`: every screen that pushes the narrow face (the battle move
+  windows, the summary, the bag ...) is fixed; 8-wide faces are unchanged.
+
 ## 4. Not yet (leftovers)
 
-* The GameCube donor (3D Colosseum/XD scene over a GB/GBA/DS battle) and
-  GB/GBA/DS donors inside Colosseum/XD: not done this round (no row is offered
-  for them; Colosseum/XD's own OPTIONS get no BATTLE UI row until then).
+* Stage C: a COLOSSEUM+ wild throw was not seen to reach the donor's ball in
+  the kit (r3b_plus_pt: the bag's USE went through, no throw line / steps
+  followed); a fallback starts the donor's ball from the host's throw line +
+  hit when no Snag1 steps exist, untested there.
+* Stage C: trainer pictures are not shown inside the GameCube games; the
+  donor's send-out ball (the battle's start / a switch) is not played (only
+  the throws at a foe are).
+* Stage B / XD: the camera clip and eye-in-model checks are Colosseum's
+  (BattleStyle3D's camera); XD's camera runs as XD's own without them. A
+  host's catch is not played as XD's ball sequence (the Colosseum steps need
+  Colosseum's ball rows).
 * Host pushed screens (party list, bag, level-up box, nickname, evolution)
   stay the host's.
 * Trainer pictures (both the foe and the player's back pic) stay the host's.

@@ -39,6 +39,7 @@ return {
     -- THE CATWALK RING (26 u up): west, north (the eyepiece platform), east; the stair up in the south-west
     levels = {
       { -150, -150, -112, 96, 26 },      -- west catwalk
+      { -112, -150, -96, -122, 26 }, { -96, -150, -80, -136, 26 }, { 96, -150, 112, -122, 26 }, { 80, -150, 96, -136, 26 }, -- polishD2: the catwalk ring's north corners chamfered (doc 23: the dome reads round, not a box)
       { -112, 24, -96, 58, 26 },         -- the west catwalk's instrument bay (LORN stands in it, clear of the walk)
       { -46, -58, 46, 32, 6 },           -- legends15 (density): the OBSERVING DAIS round the telescope's pier
       { -150, -190, 150, -150, 26 },     -- north catwalk + the eyepiece platform
@@ -181,7 +182,7 @@ return {
     { id = "rail_w6", piece = "mp_town2.railing", x = -111, y = 26, z = -60, f = 90, scale = 1.0, solid = false },
     { id = "rail_w7", piece = "mp_town2.railing", x = -111, y = 26, z = -88, f = 90, scale = 1.0, solid = false },
     { id = "rail_w8", piece = "mp_town2.railing", x = -111, y = 26, z = -116, f = 90, scale = 1.0, solid = false },
-    { id = "rail_w9", piece = "mp_town2.railing", x = -111, y = 26, z = -144, f = 90, scale = 1.0, solid = false },
+    -- polishD (removed) { id = "rail_w9", piece = "mp_town2.railing", x = -111, y = 26, z = -144, f = 90, scale = 1.0, solid = false },
     { id = "rail_e1", piece = "mp_town2.railing", x = 111, y = 26, z = 80, f = 270, scale = 1.0, solid = false },
     { id = "rail_e2", piece = "mp_town2.railing", x = 111, y = 26, z = 52, f = 270, scale = 1.0, solid = false },
     { id = "rail_e3", piece = "mp_town2.railing", x = 111, y = 26, z = 24, f = 270, scale = 1.0, solid = false },
@@ -190,21 +191,23 @@ return {
     { id = "rail_e6", piece = "mp_town2.railing", x = 111, y = 26, z = -60, f = 270, scale = 1.0, solid = false },
     { id = "rail_e7", piece = "mp_town2.railing", x = 111, y = 26, z = -88, f = 270, scale = 1.0, solid = false },
     { id = "rail_e8", piece = "mp_town2.railing", x = 111, y = 26, z = -116, f = 270, scale = 1.0, solid = false },
-    { id = "rail_e9", piece = "mp_town2.railing", x = 111, y = 26, z = -144, f = 270, scale = 1.0, solid = false },
-    { id = "rail_n1", piece = "mp_town2.railing", x = -98, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
+    -- polishD (removed) { id = "rail_e9", piece = "mp_town2.railing", x = 111, y = 26, z = -144, f = 270, scale = 1.0, solid = false },
+    -- polishD (removed) { id = "rail_n1", piece = "mp_town2.railing", x = -98, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
+    { id = "pD2_rail_nw", piece = "mp_town2.railing", x = -95, y = 26, z = -129, f = 45, solid = false }, -- polishD2: the chamfer's railings
+    { id = "pD2_rail_ne", piece = "mp_town2.railing", x = 95, y = 26, z = -129, f = 315, solid = false }, -- polishD2
     { id = "rail_n2", piece = "mp_town2.railing", x = -70, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
     { id = "rail_n3", piece = "mp_town2.railing", x = -42, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
     { id = "rail_n4", piece = "mp_town2.railing", x = -14, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
     { id = "rail_n5", piece = "mp_town2.railing", x = 14, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
     { id = "rail_n6", piece = "mp_town2.railing", x = 42, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
     { id = "rail_n7", piece = "mp_town2.railing", x = 70, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
-    { id = "rail_n8", piece = "mp_town2.railing", x = 98, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
+    -- polishD (removed) { id = "rail_n8", piece = "mp_town2.railing", x = 98, y = 26, z = -149, f = 0, scale = 1.0, solid = false },
   },
   doors = {
     { id = "dome_out", x = 0, y = 0, z = 142, r = 10, to = { room = "plus:e8_grounds", entry = 3 } },
   },
   finds = {
     { id = "lq13_find_east", x = 131, y = 26, z = -40, item = 19, n = 1 },                 -- FULL RESTORE on the east catwalk
-    { id = "lq13_find_floor", x = -110, y = 0, z = -130, item = 25, n = 1, hidden = true }, -- MAX REVIVE behind the crates (hidden)
+    { id = "lq13_find_floor", x = -70, y = 0, z = -122, item = 25, n = 1, hidden = true }, -- MAX REVIVE behind the crates (hidden) -- polishD
   },
 }

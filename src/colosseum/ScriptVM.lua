@@ -237,6 +237,7 @@ function VM:run(th, cap)
       -- round 17: a vector variable (type bit 0x20) passed by reference: natives that write
       -- one (172: a character's position) read the reference from th.vecRef
       if isRef(I.t) and I.t % 64 >= 32 then th.vecRef = { t = I.t, idx = num(stack[th.sp]) } end
+      if isRef(I.t) then th.lastRef = { t = I.t, idx = num(stack[th.sp]) } end -- story78: an array passed by reference (native 199's message list: field/Link78)
       if isRef(I.t) then stack[th.sp] = self:get(th, I.t, num(stack[th.sp]))
       else stack[th.sp] = -num(stack[th.sp]) end
     elseif op == 0x11 then

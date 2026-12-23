@@ -161,6 +161,7 @@ local function event(s, w, e)
       end
     end
     s:log(("heal ball %d (%s) at joint %s, sound %s"):format(e.i, tostring(name), tostring(j), tostring(w.h.ballSound)))
+    pcall(function() require("src.xd.Xd19Audio").play(f.cache, w.h.ballSound) end) -- xd19: the ball's sound (li r3 at 0x801CF604)
   elseif e.kind == "machine" then
     local k = w.clips[#w.party] -- the last of clips[1..n] stands (each set in the same frame)
     if mach and k and f.props then

@@ -25,6 +25,7 @@ function Main.parseArgs(args)
     elseif a == "--check" then o.check = true
     elseif a == "--selftest" then o.selftest = true
     elseif a == "--print-world-code" then o.printWorldCode = true
+    elseif a == "--discord-register-commands" then o.discordRegister = true -- discord1
     elseif a == "--admin" then
       o.admin = { cmd = args[i + 1], arg = args[i + 2] }
       i = i + 2
@@ -117,6 +118,15 @@ function Main.main(args, platform, hubDir)
   if o.admin then
     local key = o.key or os.getenv("POKEPORT_HUB_ADMIN_KEY") or cfg.admin.key
     return Main.adminClient(cfg, o.admin.cmd or "status", o.admin.arg, key)
+  end
+  if o.discordRegister then -- discord1: the bot's /invite and /join (token from the environment only)
+    local token = os.getenv("POKEPORT_DISCORD_BOT_TOKEN")
+    if not token or token == "" then print("set POKEPORT_DISCORD_BOT_TOKEN in the environment first") return 2 end
+    require("src.online.hub.Files").mkdirs(cfg.dataDir .. "/discord/tmp")
+    local ok, status = require("src.online.hub.DiscordBot").register(cfg.discord.applicationId, token,
+                                                                       cfg.dataDir .. "/discord/tmp")
+    print(ok and "registered /invite and /join" or ("Discord said: " .. tostring(status)))
+    return ok and 0 or 1
   end
   if o.printWorldCode then
     local f = io.open(cfg.dataDir .. "/world_code.txt", "rb")

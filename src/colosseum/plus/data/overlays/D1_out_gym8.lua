@@ -13,7 +13,7 @@ return {
   buildings = {
     { id = "gym8", style = "realgam", kit = "shell_hall", wing = false, x = -128, y = 0, z = 200, f = 0, w = 44, d = 28, floors = 2, windows = 2,
       sign = { w = 30, h = 8, y = 34 },
-      door = { at = 0, to = { room = "plus:gym8_arena", entry = 1 }, when = GYM_OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym8_arena", entry = 1 }, when = GYM_OPEN },
       parts = {
         { piece = "original.gym_sign", x = -18, z = 24, f = 0 },
         { piece = "original2.gym_emblem", x = 0, y = 50, z = 14.6, f = 0 },

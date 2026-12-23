@@ -363,6 +363,7 @@ function BM.installBattle()
     function() require("src.colosseum.battle.fx.Fx1").install() end,
     function() require("src.colosseum.battle.Held50").install(BA) end, -- r50: held items in battle (battle/Held50)
     function() require("src.colosseum.runmodes.Shiny1").installDisplay() end, -- shiny: a shiny team POKeMON's look in Battle Mode
+    function() require("src.colosseum.battle.FixCore1").install(BA) end, -- fixcore1: KO choice before the send-out, snag ball / box, Transform (battle/FixCore1)
   }
   for _, fn in ipairs(list) do pcall(fn) end
 end

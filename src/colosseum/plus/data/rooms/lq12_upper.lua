@@ -57,7 +57,8 @@ return {
       sink = 6,
       lumps = { { x = -186, z = 120, r = 12, h = 16 }, { x = 186, z = 100, r = 12, h = 14 }, { x = -60, z = -120, r = 9, h = 10 }, { x = 60, z = -118, r = 9, h = 10 } },
     },
-    polish = {
+    polish = { doorways = { { x = -206, z = 186, y = 0, f = 90, kind = "stair", w = 22, h = 28, depth = 6 }, { x = 0, z = -302, y = 0, f = 0, kind = "door", w = 22, h = 28, depth = 4, jamb = 5 } }, -- polishD doorways (polish/DoorwayB): the lab door's frame round the game's door panel
+      
       faces = { inset = 5, peaks = 22, tint = { 196, 150, 126 } }, scree = { n = 1.6, r = 6, h = 5 },
       patches = { { x = -140, z = 70, r = 34, s = "ash", tint = { 150, 118, 96 } }, { x = 0, z = -240, r = 50, s = "ash", tint = { 140, 112, 94 } } },
     },
@@ -212,9 +213,9 @@ return {
     { id = "h_tube", piece = "lights.tube_light_b", x = 176, y = 46, z = -30, f = 270, solid = false },
     { id = "h_locker", piece = "interiors.locker", x = 120, y = 0, z = 16, f = 0, scale = 0.7 },
     -- the NORTH HALL: the stair head's frame, the galleries' rails, the service lift's gate (VOSSLER's), crates
-    { id = "n_frame_w", piece = "cipher_lab.pipe_post_b", x = -30, y = 0, z = -290, f = 0 },
-    { id = "n_frame_e", piece = "cipher_lab.pipe_post_b", x = 30, y = 0, z = -290, f = 0 },
-    { id = "n_bar", piece = "lights.red_light_bar", x = 0, y = 46, z = -296, f = 0, solid = false },
+    -- polishD (removed) { id = "n_frame_w", piece = "cipher_lab.pipe_post_b", x = -30, y = 0, z = -290, f = 0 },
+    -- polishD (removed) { id = "n_frame_e", piece = "cipher_lab.pipe_post_b", x = 30, y = 0, z = -290, f = 0 },
+    { id = "n_bar", piece = "lights.red_light_bar", x = 0, y = 36, z = -299, f = 0, solid = false }, -- polishD
     { id = "n_girder_w", piece = "under.girder_tower", x = -150, y = 20, z = -290, f = 0, scale = 0.32, solid = false },
     { id = "n_girder_e", piece = "under.girder_tower", x = 150, y = 20, z = -290, f = 0, scale = 0.32, solid = false },
     { id = "n_crates_w", piece = "cipher_lab.metal_crates", x = -140, y = 20, z = -260, f = 90, scale = 0.6 },
@@ -232,7 +233,7 @@ return {
   doors = {
     { id = "to_pyrite", x = 0, y = 8, z = 236, r = 10, to = { room = "M2_out", entry = 1, at = { 56, 264, 270 } } },
     { id = "to_mine", x = -200, y = 0, z = 186, r = 8, to = { room = "plus:i3_lab", entry = 1 } },  -- (DeepLink: the mine's keyed entry)
-    { id = "to_magnet", x = 0, y = 0, z = -296, r = 10, to = { room = "plus:lq12_magnet", entry = 1 } },
+    { id = "to_magnet", _bld = "polishD", stepIn = true, look = { room = "D1_out", set = 2, x = 0, y = 0, z = -300.8, f = 0 }, x = 0, y = 0, z = -296, r = 10, to = { room = "plus:lq12_magnet", entry = 1 } }, -- polishD
     -- VOSSLER's SERVICE LIFT down to the TEST CHAMBER: running once the rig is taken (the way home - and back down)
     { id = "to_chamber", x = 156, y = 0, z = -150, r = 8, to = { room = "plus:lq12_chamber", entry = 2 }, when = { flag = "lq12.takeover" } },
   },

@@ -47,6 +47,7 @@ W.OPEN_FROM_START.M6 = nil -- xd6: Gateon opens with its unlock value (below), n
 W.UNLOCK = { [1000] = "S3", [997] = "M6", [1002] = "D2", [999] = "S1" }
 W.STORY_SCALE = 10 -- xd6: a stage list's first word x 10 = the story value (stage 13 -> 130: the port's first scene; 28 -> 280: the CIPHER LAB "back in operation" after Agate's shrine) - RECONSTRUCTED
 W.FADE = 0.5
+W.UNKNOWN_OPEN = true -- xd20 (r22 XD-STORY): 0x800128FC hides a slot only by its unlock state (0x8001300C = 0), not by its stage name
 
 local function plain(s) return ((s or ""):gsub("\1%z", "\n"):gsub("\1.", ""):gsub("[%z\2-\9\11-\31]", "")) end
 local byte = string.byte
@@ -106,7 +107,7 @@ function W.discDests(f, lists, text, st)
     if d and open[slot] and r then
       local desc = plain(text[list and list.ids[slot] or d.desc] or text[d.desc])
       local name = desc:match("^([^\n]*)") or ""
-      if name ~= "" and not name:match("^%?") then
+      if name ~= "" and (not name:match("^%?") or W.UNKNOWN_OPEN) then -- xd20 (r22 XD-STORY): an open slot named "???" is shown (630: the northern desert, slot 10, opened by M1_gym_1F flag 1003)
         out[#out + 1] = { slot = slot, name = name, desc = desc:gsub("^[^\n]*\n?", ""), room = r.archive, ix = r.ix, area = r.archive:match("^(%u%d)_") or r.archive }
       end
     end
@@ -359,6 +360,13 @@ end
 
 -- open the map over field f (the field's map link): travel = the field's warp to the picked room
 function W.open(f)
+  do -- xd20 (r23 map): the disc's own map (Xd23Map: w_map's markers + cursor + camera, window 0x54, the trip) on a cache-23 tree
+    local X23 = require("src.xd.Xd23Map")
+    if X23.available(f) then
+      local ok23, m23 = X23.openOver(f, { mode = 0, onDone = function(choice) W.arrive(f, choice) end })
+      if ok23 then W.opened = (W.opened or 0) + 1; W.last23 = m23; return true end
+    end
+  end
   local ok, m = pcall(W.new, f, {})
   if not ok or not m then return false, tostring(m) end
   m.opts.onDone = function(choice, me)
@@ -377,5 +385,23 @@ function W.open(f)
   W.opened = (W.opened or 0) + 1
   return true
 end
+
+-- xd20 (r23 map): the arrival after the disc's map (the same floor change as round 4's: the room's entry 1;
+-- 0x80012FD8 marks the destination's unlock value travelled = 2)
+function W.arrive(f, choice)
+  local ev = f.events
+  if choice and choice.value and choice.value ~= 0 then
+    local St = require("src.xd.XdState")
+    local st = St.get()
+    if st and st.vals then st.vals[choice.value] = 2; st.dirty = true end
+  end
+  if choice and ev then
+    ev.phase, ev.fade, ev.target = "out", 1, { ix = choice.ix, entry = 1, from = f.rec and f.rec.archive, trig = -1 }
+    ev.armed = false
+    ev.warps = (ev.warps or 0) + 1
+  end
+  W.last = { choice = choice and choice.room, n = W.last23 and #W.last23.vis or 0, r23 = true }
+end
+pcall(function() require("src.xd.Xd23Map").installNatives() end) -- xd20 (r23 map): 40.60 (the map in mode 1) on XdFieldScripts' natives
 
 return W

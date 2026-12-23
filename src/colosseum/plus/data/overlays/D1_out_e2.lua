@@ -9,7 +9,7 @@ return {
   buildings = {
     { id = "e2_c8_pit", style = "under", kit = "shell_hut", x = -150, y = 0, z = -82, f = 0, w = 40, d = 24, windows = 1,
       sign = { w = 22, h = 6, y = 22 },
-      door = { at = 0, to = { room = "plus:e2_pit", entry = 1 }, when = OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:e2_pit", entry = 1 }, when = OPEN },
       parts = {
         { piece = "cipher_lab.steel_cylinders", x = -28, z = 14, f = 0, scale = 0.60 },
         { piece = "cipher_lab.generator", x = 30, z = 6, f = 270, scale = 0.50 },

@@ -21,7 +21,8 @@ return {
   entries = { { -40, 0, 236, 180 }, { 40, 0, -238, 0 } },
   ground = {
     kind = "canyon", x0 = -240, z0 = -440, x1 = 240, z1 = 300,
-    camCut = { h = 12, pitch = 0.55 },
+    camCut = { h = 12, pitch = 0.55 }, sculpt = { zoomH = 48, zoomD = 150 },
+    -- polishE3: the zoomed-out camera's cap on the crater walls south of the walk (as lab3)
     wallH = 70,
     -- the shape (plus/polish/PolishShape via the kit's gen/d2/gen.lua; 586 walls)
     walls = {
@@ -322,7 +323,9 @@ return {
       { -12, -405, 92, -285 }, { -24, -385, 104, -305 }, { 26, -287, 54, -264 },   -- the dome + its airlock tunnel
       { -240, -64, 10, -52 },                                  -- THE RILLE (its floor sunk by the relief): leap across
       -- the boulders stand in the way (SpaceMoon draws them; their collision ~ 0.75 r)
-      { -209, 191, -191, 209 }, { 142, 212, 158, 228 }, { -197, 113, -183, 127 }, { 104, 84, 116, 96 }, { -208, -28, -192, -12 }, { 43, -47, 57, -33 }, { -178, -148, -162, -132 }, { 153, -177, 167, -163 }, { -68, -268, -52, -252 }, { 134, -286, 146, -274 }, { -87, -337, -73, -323 }, { -175, 225, -165, 235 }, { 166, 176, 174, 184 }, { -44, 16, -36, 24 }, { 66, -24, 74, -16 }, { 5, -235, 15, -225 }, { -24, 116, -16, 124 }, { 136, 106, 144, 114 }, { -134, -184, -126, -176 }, { 166, -324, 174, -316 },
+      { -128, 134, -96, 166 }, { -56, 78, -36, 98 }, { -147, 65, -121, 91 }, -- polishE3: the new boulders' collision (~0.75 r); polishwrap1: three of them grown (22 / 14 / 18)
+      { -205, 105, -175, 135 }, { -216, 184, -184, 216 }, { -163, 207, -137, 233 }, { -22, 118, 2, 142 }, { -39, 51, -21, 69 }, { -80, 170, -60, 190 }, -- polishwrap1: the landing field's big boulders (density: walk share)
+      { 142, 212, 158, 228 }, { 104, 84, 116, 96 }, { -208, -28, -192, -12 }, { 43, -47, 57, -33 }, { -178, -148, -162, -132 }, { 153, -177, 167, -163 }, { -68, -268, -52, -252 }, { 134, -286, 146, -274 }, { -87, -337, -73, -323 }, { -175, 225, -165, 235 }, { 166, 176, 174, 184 }, { -44, 16, -36, 24 }, { 66, -24, 74, -16 }, { 5, -235, 15, -225 }, { -24, 116, -16, 124 }, { 136, 106, 144, 114 }, { -134, -184, -126, -176 }, { 166, -324, 174, -316 },
     },
     dress = { floor = ASH, wall = ASH, trim = CINDER, plate = CINDER },
     clear = { 0.0, 0.0, 0.0 },
@@ -331,6 +334,11 @@ return {
     terrain = { surfaces = { rock = CINDER, ash = ASH }, cliffs = { surface = "rock" } },
     polish = {
       faces = { inset = 3, peaks = 16, tint = { 200, 200, 210 } }, scree = { n = 3, r = 7, h = 5 },
+      -- polishE3: REGOLITH VARIETY - dark mare basalt flows and bright highland dust in soft patches (polish/PolishTerrain)
+      patches = { { x = -150, z = 150, r = 70, s = "rock", tint = { 112, 112, 124 } }, { x = 120, z = 100, r = 60, s = "rock", tint = { 118, 118, 128 } },
+        { x = -40, z = -230, r = 56, s = "rock", tint = { 110, 110, 122 } }, { x = 150, z = -60, r = 44, s = "ash", tint = { 236, 236, 244 } },
+        { x = -60, z = 40, r = 50, s = "ash", tint = { 232, 232, 240 } }, { x = 0, z = 140, r = 40, s = "ash", tint = { 226, 226, 236 } },
+        { x = -180, z = -200, r = 50, s = "rock", tint = { 116, 116, 126 } }, { x = 100, z = -380, r = 50, s = "ash", tint = { 230, 230, 238 } } },
       -- the land beyond the crater walls carried out to the frame's edge (no slab floating in the stars)
       edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 18, clear = { 0 }, apron = { s = "floor", tint = { 176, 176, 186 }, hold = 0.5 } },
       relief = { seed = 1406, noise = { amp = 1.8, scale = 38 },
@@ -338,19 +346,21 @@ return {
           { -120, -20, 62, 62, -12 }, { 60, 150, 26, 26, -6 }, { -30, -150, 34, 30, -7 }, { 130, -60, 22, 22, -5 },
           { -150, 120, 14, 14, -3 }, { 20, 60, 12, 12, -3 }, { -60, 90, 10, 10, -2.5 }, { 90, -300, 12, 12, -3 }, { -90, -200, 16, 16, -3 },
           { 150, 30, 18, 18, 4 }, { -180, 40, 20, 26, 5 },
+          { -84, 120, 20, 20, -5 }, -- polishE3: crater C (a fresh bowl beside the landing field)
         },
         ridges = {
           { pts = { { -120, 52 }, { -95, 48 }, { -74, 35 }, { -58, 16 }, { -49, -7 }, { -49, -33 }, { -58, -56 }, { -74, -75 }, { -95, -88 }, { -120, -92 }, { -145, -88 }, { -166, -75 }, { -182, -56 }, { -191, -33 }, { -191, -7 }, { -182, 16 }, { -166, 35 }, { -145, 48 }, { -120, 52 } }, w = 16, h = 5 },          -- crater A's rim
           { pts = { { 60, 182 }, { 76, 178 }, { 88, 166 }, { 92, 150 }, { 88, 134 }, { 76, 122 }, { 60, 118 }, { 44, 122 }, { 32, 134 }, { 28, 150 }, { 32, 166 }, { 44, 178 }, { 60, 182 } }, w = 9, h = 3 },             -- crater B's rim
           { pts = { { -30, -110 }, { -10, -115 }, { 5, -130 }, { 10, -150 }, { 5, -170 }, { -10, -185 }, { -30, -190 }, { -50, -185 }, { -65, -170 }, { -70, -150 }, { -65, -130 }, { -50, -115 }, { -30, -110 } }, w = 10, h = 3.5 },
           { pts = { { -240, -58 }, { 10, -58 } }, w = 18, h = -16 },  -- THE RILLE
+          { pts = { { -84, 144 }, { -68, 138 }, { -61, 120 }, { -68, 102 }, { -84, 96 }, { -100, 102 }, { -107, 120 }, { -100, 138 }, { -84, 144 } }, w = 7, h = 2.5 }, -- polishE3: crater C's rim
         },
         flat = { { -40, 236, 26 }, { 20, 200, 40 }, { 40, -238, 30 }, { 40, -250, 24 }, { -96, -40, 14 }, { -90, -80, 14 }, { 0, 215, 14 }, { -150, 30, 14 }, { -60, -130, 14 }, { 70, -300, 14 } },
         tint = { 0.86, 0.9, 1.04 } },
     },
   },
   space = {
-    sky = { stars = 1800, seed = 77, earth = { dir = { -0.3, 0.5, -1 }, size = 9, sun = { 0.9, 0.3, 0.2 } }, sun = { dir = { 0.95, 0.3, -0.25 }, size = 2.2 } },
+    sky = { stars = 1800, seed = 77, earth = { dir = { -0.3, 0.5, -1 }, size = 13, --[[ polishE3: was 9 ]] sun = { 0.9, 0.3, 0.2 } }, sun = { dir = { 0.95, 0.3, -0.25 }, size = 2.2 } },
     landers = { { x = 20, z = 200, s = 1.2, fly = { var = "lq14.landing", mode = "down", from = 360, secs = 7 }, fly2 = { var = "lq14.ascent", mode = "up", from = 420, secs = 6 } } },
     domes = { { x = 40, z = -345, r = 64, h = 46, f = 0 } },
     air = { secs = 75, label = "SUIT", zones = { { x0 = -240, z0 = -440, x1 = 240, z1 = 300 } }, home = { x = -40, z = 236, f = 180 },
@@ -359,11 +369,14 @@ return {
       sun = { 0.95, -0.25 },
       bounce = 3.4,
       boulders = {
-        { -200, 200, 12 }, { -170, 230, 7 }, { 150, 220, 10 }, { 170, 180, 6 }, { -190, 120, 9 }, { 110, 90, 8 }, { 140, 110, 5 },
+        { -200, 200, 22 }, { -170, 230, 7 }, { 150, 220, 10 }, { 170, 180, 6 }, { -190, 120, 20 }, { 110, 90, 8 }, { 140, 110, 5 },
         { -200, -20, 11 }, { -40, 20, 6 }, { 50, -40, 9 }, { 70, -20, 5 }, { -170, -140, 10 }, { -130, -180, 6 }, { 160, -170, 9 },
         { 10, -230, 7 }, { -60, -260, 10 }, { 140, -280, 8 }, { 170, -320, 6 }, { -80, -330, 9 }, { -20, 120, 5 },
+        { -112, 150, 22 }, { -46, 88, 14 }, { -134, 78, 18 }, { -150, 220, 18 }, { -10, 130, 16 }, { -30, 60, 12 }, { -70, 180, 14 }, -- polishwrap1: grown / added (the landing field read as an open plate: walk share 0.65 / 0.44)
+        { -64, 170, 6 }, { -150, 168, 5 }, -- polishE3: boulders round the new crater by the landing field (density)
       },
-      rubble = { { -120, -20, 74, 14 }, { 60, 150, 34, 8 }, { -30, -150, 42, 8 }, { -100, -60, 30, 10 }, { 40, -280, 50, 8 } },
+      rubble = { { -120, -20, 74, 14 }, { 60, 150, 34, 8 }, { -30, -150, 42, 8 }, { -100, -60, 30, 10 }, { 40, -280, 50, 8 },
+        { -84, 120, 34, 12 }, { -130, 160, 30, 8 }, { 120, 40, 30, 8 }, { -150, -260, 36, 10 } }, -- polishE3: + crater C, the boulder field, the far flats
       buggy = { x = -20, z = -150, f = 90 },
       tracks = { { pts = { { -20, -150 }, { 10, -200 }, { 40, -240 } }, w = 16 }, { pts = { { -20, -150 }, { -70, -120 }, { -90, -90 } }, w = 16 } },
       beacons = { { -10, 250 }, { -100, -100 }, { 100, -250 }, { 0, -40 } },
@@ -388,7 +401,13 @@ return {
     { id = "lq14_dome_at", x = 40, y = 0, z = -232, w = 40, d = 10, script = "lq14.dome_first" },
     { id = "lq14_return_at", x = -18, y = 0, z = 212, w = 26, d = 10, script = "lq14.go_home", when = BEAT },
   },
-  props = {},
+  props = { -- polishE3: the SELENE DEEP LAB's surface gear round the dome (relay dish, O2 / fuel bottles, an instrument rack, a beacon pod)
+    { id = "pe3_dish", piece = "legends.relay_dish", x = -62, y = 0, z = -334, f = 30, scale = 0.8 },
+    { id = "pe3_rack", piece = "legends.relay_rack", x = -44, y = 0, z = -296, f = 90 },
+    { id = "pe3_o2", piece = "cipher_lab.steel_cylinders", x = 120, y = 0, z = -352, f = 270, scale = 0.9 },
+    { id = "pe3_crates", piece = "cipher_lab.metal_crates", x = 118, y = 0, z = -380, f = 0, scale = 0.7 },
+    { id = "pe3_pod", piece = "realgam.dome_pod", x = -40, y = 0, z = -390, f = 0, scale = 0.6 },
+  },
   doors = {
     { id = "to_lab0", x = 40, y = 0, z = -258, r = 10, to = { room = "plus:lq14_lab0", entry = 1 } },
   },

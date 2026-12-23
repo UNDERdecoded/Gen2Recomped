@@ -21,6 +21,9 @@ return {
   id = "plus:e6_camp",
   base = "M1_houseA_1F",
   title = "HIGHMESA - WINDWARD CAMP",
+  outdoors = true, -- mapmarks2: an open-air camp - FLY works from here (hm/HmFly.outdoors)
+  townMap = { near = "D1_out", at = { 222, 128 }, entry = 1, title = "WINDWARD CAMP", blurb = "mapmarks.windward_camp", visitedIf = { flag = "e6.arrived" } }, -- mapmarks1: the nomads' camp on the HIGHMESA, north-west of the lab whose trail climbs to it; lands at the NOMADS' WAY's top
+  densityClass = "outdoor town", -- legends31: WINDWARD CAMP is a settlement on the town map (tents, the fire, its people), not wild country - its "canyon" ground is the look (as cinderstep / sq22_alleys)
   -- 1 = up the NOMADS' WAY (the south lip); 2 = out of the SINGING CAVE (the north rise)
   entries = { { 0, 0, 214, 180 }, { 0, 16, -232, 0 }, { -84, 16, -270, 180 } },   -- rayquaza3: 3 = back up the COLD CAVES' cleft (E7 / LQ11)
   ground = {
@@ -38,7 +41,8 @@ return {
       { -112, -14, -82, 34, 12, 0, axis = "x" },       -- down off the ring's terrace (east steps)
       { -34, -244, 34, -212, 16, 0, axis = "z" },      -- the north rise's stair
     },
-    polish = {
+    polish = { doorways = { { x = 0, z = -306, y = 16, f = 0, kind = "rock", w = 26, h = 30, depth = 22 }, { x = -84, z = -306, y = 16, f = 0, kind = "rock", w = 20, h = 26, depth = 12, tint = { 196, 212, 236 } } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = { inset = 4, peaks = 4, tint = { 200, 150, 120 } }, scree = { n = 2.8, r = 7, h = 5 },
       surfaces = { trail = DUST },
       trails = {
@@ -115,7 +119,7 @@ return {
   },
   obstacles = {
     { id = "e6_camp_sign", kind = "sign", x = -56, y = 0, z = 190, f = 0, look = "e6.camp_sign", piece = "original3.village_sign" },
-    { id = "e6_board", kind = "sign", x = 60, y = 0, z = 110, f = 0, look = "e6.camp_board", piece = "original3.signpost_old" },
+    { id = "e6_board", kind = "sign", x = 46, y = 0, z = 102, f = 0, look = "e6.camp_board", piece = "original3.signpost_old" }, -- legends31: (was 60, 110) out of e6_tent2's collider
     { id = "e6_cave_sign", kind = "sign", x = 56, y = 16, z = -262, f = 0, look = "e6.cave_sign", piece = "original3.signpost_old" },
   },
   npcs = {
@@ -138,6 +142,8 @@ return {
     { id = "e6_lantern3_at", x = 120, y = 0, z = -230, w = 12, d = 12, script = "e6.lantern3", uxHint = "light" },
   },
   props = {
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 234, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 234, f = 0, solid = false }, -- polishD way-out marker
     -- THE CAMP: a ring of tents round the HEARTH, racks, the herders' gear
     { id = "e6_hearth", piece = "original.campfire", x = 0, y = 0, z = 70, f = 0, solid = false },
     { id = "e6_tent1", piece = "original.camp_tent", x = -70, y = 0, z = 120, f = 150, scale = 1.15 },
@@ -177,7 +183,7 @@ return {
     { id = "e6_lantern1", piece = "lights.barrel_lantern", x = 206, y = 0, z = 140, f = 0, solid = false },
     { id = "e6_grove_rocks", piece = "desert.rock_pair_low", x = 220, y = 0, z = 60, f = 0, scale = 1.0 },
     -- THE NORTH RISE and the SINGING CAVE's mouth (the cliff, the arch, the wind-worn rock)
-    { id = "e6_cave_arch", piece = "desert.rock_arch", x = 0, y = 16, z = -290, f = 0, scale = 1.5, solid = false },
+    -- polishD (removed) { id = "e6_cave_arch", piece = "desert.rock_arch", x = 0, y = 16, z = -290, f = 0, scale = 1.5, solid = false },
     { id = "e6_cliff_w", piece = "desert.stone_peak_a", x = -150, y = 0, z = -280, f = 20, scale = 2.6 },
     { id = "e6_cliff_e", piece = "desert.stone_peak_c", x = 170, y = 0, z = -276, f = 340, scale = 2.4 },
     { id = "e6_cliff_m", piece = "desert.stone_peak_b", x = -70, y = 16, z = -298, f = 10, scale = 1.6, solid = false },

@@ -77,7 +77,13 @@ function M.draw(ui, bag, L)
       g.setColor(1, 1, 1, 1)
       g.draw(item.img, g.newQuad(b[1], b[2], b[3] - b[1], b[4] - b[2], item.w, item.h), cx - r, cy - r, 0, 2 * r / (b[3] - b[1]), 2 * r / (b[4] - b[2]))
     else
-      g.setColor(0, 0, 0, 1); g.circle("fill", cx, cy, r)
+      local dot = item and M.darkDot(item, red) -- xd20: the other pockets' mark = the atlas's own black disc (the part beside the red one)
+      if dot then
+        g.setColor(1, 1, 1, 1)
+        g.draw(item.img, g.newQuad(dot[1], dot[2], dot[3] - dot[1], dot[4] - dot[2], item.w, item.h), cx - r, cy - r, 0, 2 * r / (dot[3] - dot[1]), 2 * r / (dot[4] - dot[2]))
+      else
+        g.setColor(0, 0, 0, 1); g.circle("fill", cx, cy, r)
+      end
     end
   end
   -- the rows
@@ -105,6 +111,12 @@ function M.draw(ui, bag, L)
   local id = list[u.sel or 1]
   local help = text(f, M.TEXT.field, "Return to the field.")
   if id and shop.itemDesc then local okD, d = pcall(shop.itemDesc, shop, id); if okD and d then help = d end end
+  if id and help == text(f, M.TEXT.field, "Return to the field.") then -- xd20: the item's own description (the item table's +d, pocket_menu text)
+    local it = bag:item(id)
+    local okX, X20 = pcall(require, "src.xd.Xd20Menu")
+    local raw = okX and it and it.d and X20.pm(f, it.d)
+    if raw then help = X20.flat(raw) end
+  end
   local lines = ui.g:wrap(0, help, (M.HELP[3] - 28) / 0.9)
   for k, l in ipairs(lines) do say(l, px + 14 * s, py + (12 + (k - 1) * 22) * s, 0.9) end
   return true
@@ -121,6 +133,26 @@ function M.reddest(p)
   end
   p.red11 = (bv and bv > 0.3) and best or false
   return p.red11 or nil
+end
+
+-- xd20: the black disc of uv_str_item_00 - the part level with the red mark, of its size, darkest in
+-- the middle (cached on the picture)
+function M.darkDot(p, red)
+  if p.dot20 ~= nil then return p.dot20 or nil end
+  p.dot20 = false
+  if not red then return nil end
+  local rw, rh = red[3] - red[1], red[4] - red[2]
+  local best, bv
+  for _, b in ipairs(p.parts or {}) do
+    local w, h = b[3] - b[1], b[4] - b[2]
+    if b ~= red and math.abs(w - rw) <= rw * 0.25 and math.abs(h - rh) <= rh * 0.25 and math.abs(b[2] - red[2]) <= rh * 0.5 then
+      local r, g, bb, a = p.data:getPixel(math.floor((b[1] + b[3]) / 2), math.floor((b[2] + b[4]) / 2))
+      local v = r + g + bb
+      if a > 0.5 and (not bv or v < bv) then best, bv = b, v end
+    end
+  end
+  if best and bv < 0.3 then p.dot20 = best end
+  return p.dot20 or nil
 end
 
 -- the touch rows: the list rows where they are drawn, the pockets in the strip as tabs

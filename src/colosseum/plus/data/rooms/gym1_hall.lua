@@ -79,6 +79,7 @@ return {
     -- gravel / concrete on the loading floor, the stage's riveted backdrop in a timber frame, the pit's lip carried out
     -- past the wall tops and the loading floor running on past the doorway into the dark
     polish = {
+      doorways = { { x = 130, z = -270, y = 48, f = 0, kind = "mine", w = 22, h = 28, depth = 9, s = "rock", s2 = "wood" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = { inset = 5, peaks = 28, tint = { 220, 200, 184 }, skip = { { 112, -270, 150, -246 }, { -60, -270, 60, -250 } } },
       scree = { n = 1.4, r = 7, h = 5 },
       surfaces = { gravel = DIRT, conc = CONC },

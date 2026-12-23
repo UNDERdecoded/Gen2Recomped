@@ -60,7 +60,9 @@ function M.expand(site)
       local bx, bz = rpt(f, ox, oz, -12, 54)
       out.obstacles[#out.obstacles + 1] = { id = id .. "_boulder", kind = "boulder", x = bx, y = 0, z = bz, look = site.look or "str34.boulder_look" }
     end
-    find(12, -54)
+    -- STRENGTH r4: `findAt` = the find's spot in the template's frame when a room's reshaped outline (POLISH A StructA)
+    -- has eaten the pocket's back - the find must sit on the floor the outline keeps
+    find(site.findAt and site.findAt[1] or 12, site.findAt and site.findAt[2] or -54)
   elseif site.kind == "chasm" then
     -- strength2: a CHASM two cells deep before a walled side area (inside x -36..36, z -96..-24): the chasm's corridor
     -- x -12..12, z -24..24 between rubble; boulder 1 straight out (0, 60), boulder 2 to the side (24, 60) - boulder 1 fills

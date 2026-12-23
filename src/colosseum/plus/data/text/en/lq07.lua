@@ -12,6 +12,10 @@ return {
     step_chase = "Chase RELL across the tilted deck",
     step_hold = "Follow him down through the flooded hold",
     step_rell = "Stop RELL in his cabin and free LATIOS",
+    step_cargo = "Clear the cargo RELL toppled across the catwalk (a FIGHTING-type POKeMON can smash it)", -- kyogre11
+    tp_cargo = "Lashed crates and a split barrel lie heaped across the catwalk - RELL dragged them down behind him.", -- kyogre11
+    hold_cargo = "Halfway along, the catwalk is buried under a heap of toppled cargo.", -- kyogre11
+    latios_free = { "The nets hang empty. On WES's belt, two POKe BALLS knock against each other, as if the two inside had found each other.", "Out past the wreck, the clouds over the reef pull apart." }, -- kyogre11
     rui_name = "RUI",
     rell_name = "POACHER RELL",
     tack_name = "DECKHAND TACK",

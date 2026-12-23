@@ -24,6 +24,9 @@ G.STUB_STEP = true -- FOLLOW r4: stub feet step by moving (the kit's "before" sh
 G.SIT_REACH, G.SIT_MAXLIFT, G.SIT_BLEND, G.SIT_TAIL = 0.85, 0.45, 0.3, 40 -- FOLLOW r3: a sitter's legs unfold to this share of their bones, the body rises at most this x height, stands / sits in ~0.3 s, the tail lifts (deg)
 G.SIT_CLEAR = 0.07 -- FOLLOW r3: a sitter walking lifts its rump at least this x height
 G.SIT_TAIL_CLEAR, G.SIT_LEG_MAXJ = 0.06, 16 -- FOLLOW r3: a sitter's tail joints kept this x height off the floor; legs with more joints than this are not unfolded
+G.STUB_SIT, G.STUB_SIT_LIFT, G.STUB_SIT_MAXP = true, 0.22, 24 -- FIX-PLUS round 1: a stub-legged sitter tips forward to walk (rump up this x height, at most this many deg)
+G.REAR_SIT, G.REAR_SIT_MAXP = 0.6, 30 -- FIX-PLUS round 2: a rear pair folded below this x leg length (front pair higher) = a sit on the haunches: the rump rises (pitch, at most this many deg)
+G.TIP_CLEAR, G.TIP_EXTRA_MAX, G.TIP_BOB = 0.05, 0.3, 0.35 -- follow6: a tipped body's low points stay this x height off the floor (or their idle height); the extra rise at most this x height
 G.CROUCH, G.STAND_TO, G.STUB_LEG = 0.8, 0.88, 0.15 -- FOLLOW r4: hips below this x leg length = crouched; a croucher walks with its hips at this x; legs shorter than this x height are stubs (a waddle)
 G._chainJ = {}
 G.WADDLE_ROLL, G.WADDLE_SHIFT, G.WADDLE_YAW, G.WADDLE_HOP = 8, 0.04, 0, 0.035 -- FOLLOW r4: the stub waddle (deg, x width, deg, x height)
@@ -124,6 +127,7 @@ function G.new(rig, code, opts)
   if rig and st.legged and (st.code == "b" or st.code == "q" or st.code == "m") then
     local g, h = rig.ground or 0, rig.height
     local stubs, lifts, crouched = 0, {}, false
+    local fLifts, rLifts, rearLow, fz, rz, nf, nr = {}, {}, false, 0, 0, 0, 0 -- FIX-PLUS round 2: the pairs apart
     -- a leg the stand-up may bend / set down: its subtree holds no other leg, arm, head or tail
     local function legFree(l)
       for _, o in ipairs(rig.legs) do if o ~= l and o.hip > l.hip and o.hip <= l.hipEnd then return false end end
@@ -145,6 +149,10 @@ function G.new(rig, code, opts)
         if hipH < G.CROUCH * legLen then crouched = true end
         local reach = rig.sitting and G.SIT_REACH or G.STAND_TO
         lifts[#lifts + 1] = reach * legLen - hipH
+        if (l.front or 1) < 0 then
+          rLifts[#rLifts + 1] = G.STAND_TO * legLen - hipH; rz, nr = rz + (l.hz or l.z or 0), nr + 1
+          if hipH < G.REAR_SIT * legLen then rearLow = true end
+        else fLifts[#fLifts + 1] = reach * legLen - hipH; fz, nf = fz + (l.z or 0), nf + 1 end
       end
     end
     st.stub = stubs == #rig.legs
@@ -154,7 +162,53 @@ function G.new(rig, code, opts)
       if rig.sitting then lift = max(lift, G.SIT_CLEAR * h) end
       lift = min(max(0, lift), G.SIT_MAXLIFT * h)
       if lift > 0.02 * h then st.sit = { lift = lift, crouch = not rig.sitting } end
+      -- FIX-PLUS round 2 (user: PERSIAN, ESPEON "not standing up while walking"): the shortest reach above is the
+      -- FRONT pair's when the cat sits on its haunches (front legs straight, rear folded: ESPEON, GROWLITHE) - no lift
+      -- at all - or lifts the front while the sprawled rear stays down (PERSIAN). Such a body also TIPS: the rump rises
+      -- about the front feet until the rear pair reaches its standing height (G.REAR_SIT_MAXP at most); each leg unfolds
+      -- by its own rise (G.apply)
+      if rearLow and nf > 0 and nr > 0 and not rig.sitting then
+        table.sort(fLifts); table.sort(rLifts)
+        local lf = max(0, min(fLifts[1] or 0, G.SIT_MAXLIFT * h))
+        local lr = min(rLifts[1] or 0, G.SIT_MAXLIFT * h + lf)
+        local zf, zr = fz / nf, rz / nr
+        local span = zf - zr
+        if lr - lf > 0.04 * h and span > 0.1 * h then
+          local p = min(math.asin(min(1, (lr - lf) / span)), rad(G.REAR_SIT_MAXP))
+          st.sit = { lift = lf, pitch = p, zf = zf, crouch = true, rear = true }
+        end
+      end
     end -- (a stub sitter is not lifted: its "feet" are not what it stands on - it waddles, hopping off the floor each step)
+    -- FIX-PLUS round 1 (user: "walking POKeMON that normally sit - I don't see them standing up"; SKITTY, the stub
+    -- quadrupeds): a SITTING idle on stub legs (no leg to unfold) still gets up to walk - the body tips forward about its
+    -- front feet (the rump rises off the floor, G.STUB_SIT_LIFT x height, at most G.STUB_SIT_MAXP deg), the rear stubs
+    -- come down with it (G.apply); it waddles as before. Not for a croucher (its hips are already up).
+    if G.STUB_SIT and not G.SIT_OFF and st.stub and rig.sitting and rig.rumpZ and not st.sit then
+      local zf = -math.huge
+      for _, l in ipairs(rig.legs) do if (l.z or 0) > zf then zf = l.z or 0 end end
+      local span = zf - rig.rumpZ
+      if span > 0.08 * h then
+        local p = math.asin(min(1, G.STUB_SIT_LIFT * h / span))
+        p = min(p, rad(G.STUB_SIT_MAXP))
+        if p > rad(3) then st.sit = { lift = 0, pitch = p, zf = zf, stubSit = true } end
+      end
+    end
+    -- follow6 (the audit's 375 -> 369: BULBASAUR, IVYSAUR, VENUSAUR, PERSIAN, GROWLITHE tipped by REAR_SIT, AIPOM by
+    -- STUB_SIT dipped their front feet / chest 6-14 % of the height through the floor): a TIPPED body rises by what keeps
+    -- its low profile (FollowRig.lowProfile, the body's own skin) over the floor - the front end ahead of the feet' mean
+    -- z went down with the tip; every leg reaches down that much more (G.apply)
+    local sit = st.sit
+    if sit and sit.pitch and rig.lowProfile and not G.TIP_FIX_OFF then
+      local cp, sp = cos(sit.pitch), sin(sit.pitch)
+      local base = (sit.zf or 0) * sp + (sit.lift or 0)
+      local need = base
+      for _, q in ipairs(rig.lowProfile) do
+        local yi = q[2]
+        local d = (min(yi, G.TIP_CLEAR * h) + sp * q[1]) / cp - yi
+        if d > need then need = d end
+      end
+      if need - base > 1e-3 then sit.extra = min(need - base, G.TIP_EXTRA_MAX * h) end
+    end
   end
   st.stand = 0
   -- stride: distance per cycle, from the body (scaled later by st.scale)
@@ -169,6 +223,8 @@ function G.new(rig, code, opts)
     -- (FOLLOW r4: a leg unfolded by the stand-up reaches further by the lift - its stride with it, or its foot slides)
     for _, l in ipairs(rig.legs) do
       local up = (st.sit and l.foot ~= l.hip and l.sitOK ~= false) and st.sit.lift or 0
+      if up and st.sit and st.sit.rear and l.foot ~= l.hip then up = up + max(0, sin(st.sit.pitch) * (st.sit.zf - (l.hz or l.z or 0))) end
+      if st.sit and st.sit.extra and l.foot ~= l.hip and l.sitOK ~= false then up = up + st.sit.extra end -- follow6
       l.alenW = (l.alen or l.len or 1) + up
       lens[#lens + 1] = l.alenW
     end
@@ -185,7 +241,203 @@ function G.new(rig, code, opts)
     st.stride = max(2.5, size * 0.7 * (st.P.stride or 1))
   end
   st.small = rig and rig.height < G.SMALL_H and st.P.swing ~= nil and st.legged -- (leg-less: their own waddle bob)
+  if opts and opts.keys then G.setKeys(st, opts.keys, opts.keysRun) end -- follow5
   return st
+end
+
+-- FOLLOW r5 (user 2026-12-22: "check their battle animations to see if there are good walking poses"): the legs walk
+-- through the model's OWN poses from its battle clips (follow/FollowClips.keys: per leg planted forward / planted back /
+-- lifted). The stride is what those poses cover (two sweeps a cycle: the feet do not skate at the matched rate); the
+-- body keeps the idle and the gait's arms / head / tail / bob; a sitter keeps its stand-up lift (its keys come from
+-- standing frames).  -- follow5
+function G.setKeys(st, keys, keysRun)
+  if not (keys and keys.legs and st.rig and st.rig.legs and #keys.legs == #st.rig.legs) then return false end
+  st.genStride = st.genStride or st.stride
+  st.keys, st.keysRun = keys, keysRun
+  st.stride = max(0.6, keys.stride)
+  return true
+end
+function G.clearKeys(st)
+  if st.keys then st.keys, st.keysRun = nil, nil; st.stride = st.genStride or st.stride end
+  st.keyCadence = nil -- follow6
+end
+
+-- follow5: does a keyed walk WALK? One cycle simulated on the skeleton (the idle's first frame under the keyed legs):
+-- every foot lifts (>= VERIFY_LIFT x leg), mirrored feet move out of phase, a planted foot travels back about what the
+-- body passes over it (VERIFY_SLIDE), no foot through the floor. -> ok, why (the battle poses are kept only when ok)
+G.VERIFY_LIFT, G.VERIFY_ALT, G.VERIFY_SLIDE, G.VERIFY_PEN = 0.18, -0.45, { 0.8, 1.25 }, 0.05
+function G.verifyKeys(sk, st, idleClip)
+  local rig = st.rig
+  if not (st.keys and rig and rig.legs and sk) then return false, "none" end
+  local N = 24
+  local legs = rig.legs
+  local ys, zs = {}, {}
+  for i = 1, #legs do ys[i], zs[i] = {}, {} end
+  local w0, r0, ph0, sn0, mode0 = st.walk, st.run, st.phase, st.strideNow, st.mode
+  -- the poses' REAL stroke at run time (the key frames' pelvis was not the idle's: what the clip measured is not what the
+  -- leg does here): one unmatched cycle, each leg's planted travel -> st.keySweep, the stride from their median
+  do
+    st.walk, st.run, st.mode, st.noKeyMatch, st.keySweep = 1, 0, "land", true, nil
+    local zf, zb = {}, {}
+    local okM = pcall(function()
+      for k = 0, 47 do
+        st.phase = k / 48
+        sk:pose(idleClip, 0)
+        G.apply(sk, st)
+        for i, l in ipairs(legs) do
+          local u = (st.phase + (l.phase or 0)) % 1
+          local z = sk.world[l.foot][12] - sk.world[l.hip][12]
+          if u >= 0.5 and u < 0.52 then zf[i] = z end
+          if u >= 0.97 then zb[i] = z end
+        end
+      end
+    end)
+    st.noKeyMatch = nil
+    if not okM then return false, "error" end
+    local sw, list = {}, {}
+    for i, l in ipairs(legs) do
+      sw[i] = (zf[i] and zb[i]) and (zf[i] - zb[i]) * 50 / 47 or 0
+      if sw[i] < 0.2 * max(0.5, l.len or 1) then st.walk, st.run, st.phase, st.strideNow, st.mode = w0, r0, ph0, sn0, mode0; sk:pose(nil, 0); return false, "stroke" end
+      list[#list + 1] = sw[i]
+    end
+    table.sort(list)
+    st.keySweep = sw
+    st.stride = max(0.6, 2 * list[math.floor((#list + 1) / 2)])
+  end
+  st.keyCadence = nil -- follow6
+  local function trial(cad) -- follow6: one cadence cap (steps a second at Wes's walking pace)
+  local sNow = max(st.stride, 30 / (cad * (st.scale or 1))) -- (at Wes's walking pace: the cadence cap's stride)
+  sk:pose(idleClip, 0)
+  local ref = {}
+  for i, l in ipairs(legs) do ref[i] = sk.world[l.foot][8] end
+  local function sample()
+    st.walk, st.run, st.mode, st.strideNow = 1, 0, "land", sNow
+    return pcall(function()
+      for k = 0, N - 1 do
+        st.phase = k / N
+        sk:pose(idleClip, 0)
+        G.apply(sk, st)
+        for i, l in ipairs(legs) do local w = sk.world[l.foot]; ys[i][k] = w[8]; zs[i][k] = w[12] end
+      end
+    end)
+  end
+  -- the stance half (phase + leg phase in 0.5..1): what the foot went back (got) vs what the body passed (want)
+  local function travel(i, l)
+    local first, last
+    for k = 0, N - 1 do
+      local u = (k / N + (l.phase or 0)) % 1
+      if u >= 0.5 then
+        if not first or u < first[1] then first = { u, zs[i][k] } end
+        if not last or u > last[1] then last = { u, zs[i][k] } end
+      end
+    end
+    return first[2] - last[2], sNow * (last[1] - first[1])
+  end
+  local ok, err = sample()
+  st.walk, st.run, st.phase, st.strideNow, st.mode = w0, r0, ph0, sn0, mode0
+  sk:pose(nil, 0)
+  if not ok then return false, "error " .. tostring(err) end
+  local h = rig.height or 6
+  for i, l in ipairs(legs) do
+    local L = max(0.5, l.len or 1)
+    local y0, y1 = math.huge, -math.huge
+    for k = 0, N - 1 do y0, y1 = min(y0, ys[i][k]), max(y1, ys[i][k]) end
+    if y1 - y0 < G.VERIFY_LIFT * L then return false, "lift" end
+    if y0 < ref[i] - G.VERIFY_PEN * h then return false, "pen" end
+    -- the stance half: the foot goes back by about stride / 2
+    local got, want = travel(i, l)
+    if want <= 1e-6 or got / want < G.VERIFY_SLIDE[1] or got / want > G.VERIFY_SLIDE[2] then return false, ("slide %.2f (stride %.1f / %.1f)"):format(want > 1e-6 and got / want or 0, st.stride, sNow) end
+  end
+  local Clips = require("src.colosseum.follow.FollowClips")
+  for _, pr in ipairs(Clips.pairs(rig)) do for _, tr in ipairs({ zs, ys }) do -- (strokes and lifts both out of phase)
+    local a, b = tr[pr[1]], tr[pr[2]]
+    local ma, mb = 0, 0
+    for k = 0, N - 1 do ma, mb = ma + a[k] / N, mb + b[k] / N end
+    local sab, saa, sbb = 0, 0, 0
+    for k = 0, N - 1 do local da, db = a[k] - ma, b[k] - mb; sab, saa, sbb = sab + da * db, saa + da * da, sbb + db * db end
+    local c = (saa > 1e-9 and sbb > 1e-9) and sab / math.sqrt(saa * sbb) or 0
+    if c > G.VERIFY_ALT then return false, "alt" end
+  end end
+  return true
+  end
+  -- follow6 (coverage): small walkers' poses cover a shorter stride than Wes's pace forces at the readable cadence cap
+  -- (their keyed feet slid): try a speed-matched SHORTER stride with more steps a second (G.KEY_CADENCES) before
+  -- rejecting the poses; the one that walks is kept (st.keyCadence, FollowGait.step)
+  local why0
+  for ci, cad in ipairs(G.KEY_CADENCES) do
+    if ci > 1 and 30 / (G.KEY_CADENCES[ci - 1] * (st.scale or 1)) <= st.stride then break end -- (no cap at the last one: nothing changes)
+    local ok, why = trial(cad)
+    if ok then st.keyCadence = (cad ~= G.MAX_CADENCE) and cad or nil; return true end
+    why0 = why0 or why
+    if type(why) ~= "string" or why:sub(1, 5) ~= "slide" then break end
+  end
+  return false, why0
+end
+G.KEY_CADENCES = { 5, 6, 7, 8 } -- follow6: the first is G.MAX_CADENCE; stubs patter at 9
+G.KEY_EXTRA_MAX = 0.6 -- follow5: sin of the most a keyed leg swings past its poses when the cadence cap lengthens the stride
+local keyM, keyM2 = {}, {}
+-- one keyed leg posed in world space (after the forward pass); u = its phase (0..0.5 swing, 0.5..1 stance) -> stance?
+function G.keyLeg(sk, st, i, l, u, w, r)
+  local K = st.keys.legs[i]
+  local KR = st.keysRun and r > 0.01 and st.keysRun.legs[i] or nil
+  local mul = sk.mul34 or require("src.colosseum.Skeleton").mul34
+  local Clips = require("src.colosseum.follow.FollowClips")
+  local pw = K.parent and K.parent > 0 and sk.world[K.parent]
+  if not pw then return false end
+  local stance = u >= 0.5
+  local function pick(LK)
+    local a, b, t
+    if stance then a, b, t = LK.F, LK.B, (u - 0.5) / 0.5
+    else
+      local sw = u / 0.5
+      local e = 0.5 - 0.5 * cos(pi * sw)
+      if LK.U then
+        if e < 0.5 then a, b, t = LK.B, LK.U, e * 2 else a, b, t = LK.U, LK.F, e * 2 - 1 end
+      else a, b, t = LK.B, LK.F, e end
+    end
+    return a, b, t
+  end
+  local a, b, t = pick(K)
+  local ar, br, tr
+  if KR then ar, br, tr = pick(KR) end
+  local W = sk.world
+  for k = l.hip, l.hipEnd do
+    local ka, kb = a[k], b[k]
+    local wk = W[k]
+    if ka and kb and wk then
+      Clips.blendKey(keyM, ka, kb, t)
+      mul(tmpW, pw, keyM)
+      if KR and ar[k] and br[k] then
+        Clips.blendKey(keyM, ar[k], br[k], tr)
+        mul(keyM2, pw, keyM)
+        for q = 1, 12 do tmpW[q] = tmpW[q] + (keyM2[q] - tmpW[q]) * r end
+      end
+      for q = 1, 12 do wk[q] = wk[q] + (tmpW[q] - wk[q]) * w end
+    end
+  end
+  -- no lifted pose in the clips: the swing lifts the leg (the generated lift)
+  local T = tmpT
+  if not stance and not K.U then
+    local hw = W[l.hip]
+    local lift = (l.len or 1) * (st.P.lift or 0.3) * w * sin(pi * u / 0.5) * (1 + 0.4 * r)
+    rotAbout(T, 1, 0, hw[4], hw[8], hw[12], 0, lift, 0)
+    applySub(sk, l.hip, l.hipEnd, T)
+  end
+  -- each leg's stroke matched to the stride now (the poses' own sweep differs leg to leg - front / rear - and the cadence
+  -- cap lengthens it): the leg swings a little further (or less) about its hip, so a planted foot moves back with the
+  -- body passing over it
+  local own = ((st.keySweep and st.keySweep[i]) or K.sweep or st.keys.sweep) * (KR and (1 + (((KR.sweep or st.keysRun.sweep) / max(1e-3, K.sweep or st.keys.sweep)) - 1) * r) or 1)
+  local now = (st.strideNow or st.stride) / 2
+  if not st.noKeyMatch and abs(now - own) > 0.02 * own then
+    local al = max(0.2, l.alen or l.len or 1)
+    local d = (now - own) / (2 * al)
+    local extra = math.asin(max(-G.KEY_EXTRA_MAX, min(G.KEY_EXTRA_MAX, d))) * w
+    local th = stance and extra * (1 - 2 * (u - 0.5) / 0.5) or -extra * cos(pi * u / 0.5)
+    local hw = W[l.hip]
+    rotAbout(T, 1, -th, hw[4], hw[8], hw[12])
+    applySub(sk, l.hip, l.hipEnd, T)
+  end
+  return stance
 end
 
 -- speed (u/s, the follower's ground speed), dist (u moved this frame), dt; walkSpeed / runSpeed of the follower
@@ -204,11 +456,32 @@ function G.step(st, dt, dist, speed, walkSpeed, runSpeed)
   -- FOLLOW r3: a READABLE cadence - short legs at Wes's pace stepped 10+ times a second (a blur): at most MAX_CADENCE
   -- steps cycles a second, the legs swinging wider to cover it (a small one's stride is longer than its legs: it
   -- bounds along)
-  if st.legged and P.swing and st.mode == "land" then stride = max(stride, speed / (st.stub and G.MAX_CADENCE_STUB or G.MAX_CADENCE)) end
+  if st.legged and P.swing and st.mode == "land" then stride = max(stride, speed / (st.stub and G.MAX_CADENCE_STUB or (st.keys and st.keyCadence) or G.MAX_CADENCE)) end -- follow6: keyed walks at their verified cadence
   st.strideNow = stride / (st.scale or 1)
   st.phase = (st.phase + dist / max(0.5, stride)) % 1
   st.clock = (st.clock + dt * (P.clock or 0.5) * (1 + st.walk * 0.8)) % 1
   st.speed = speed
+end
+
+-- follow5: the contact rule as a function (keyed legs): no contact point below its idle height; in the stance the
+-- lowest one set down on it (at most PLANT_MAX x leg)
+function G.contact(sk, l, fw0, cpts, pys, stance)
+  local fw = sk.world[l.foot]
+  if not (fw0 and fw) then return end
+  local need, down = 0, math.huge
+  for k, c in ipairs(cpts) do
+    local ny = fw[5] * c[1] + fw[6] * c[2] + fw[7] * c[3] + fw[8]
+    if pys[k] - ny > need then need = pys[k] - ny end
+    if ny - pys[k] < down then down = ny - pys[k] end
+  end
+  local dy = 0
+  if need > 0 then dy = need
+  elseif stance and down > 0 and down < math.huge then dy = -min(down, G.PLANT_MAX * (l.len or 1)) end
+  if dy ~= 0 then
+    local T3 = G._T3
+    T3[1], T3[2], T3[3], T3[4], T3[5], T3[6], T3[7], T3[8], T3[9], T3[10], T3[11], T3[12] = 1, 0, 0, 0, 0, 1, 0, dy, 0, 0, 1, 0
+    applySub(sk, l.hip, l.hipEnd, T3)
+  end
 end
 
 -- the joints (inside Skeleton._palette's wrap, after the forward pass)
@@ -241,7 +514,18 @@ function G.apply(sk, st)
     -- FOLLOW r3 / r4: stand up - each leg unfolds JOINT BY JOINT (CCD in the side plane: hip, knee, ankle turn so the
     -- foot reaches the floor below; the sole keeps its idle angle); what the bones cannot reach it is set down for
     local sit, sv = st.sit, (st.stand or 0)
-    if sit and sv > 0.01 and not swim then
+    if sit and sit.stubSit and sv > 0.01 and not swim then
+      -- FIX-PLUS round 1: a stub sitter tipped forward (G.body): its rear stubs come down to the floor with the rump
+      local sp = sin(sit.pitch * sv)
+      for _, l in ipairs(rig.legs) do
+        local rise = sp * (sit.zf - (l.z or 0)) + (sit.extra or 0) * sv -- follow6: + the tipped body's extra rise
+        if rise > 0.01 then
+          local T3 = G._T3
+          T3[1], T3[2], T3[3], T3[4], T3[5], T3[6], T3[7], T3[8], T3[9], T3[10], T3[11], T3[12] = 1, 0, 0, 0, 0, 1, 0, -rise, 0, 0, 1, 0
+          applySub(sk, l.hip, l.hipEnd, T3)
+        end
+      end
+    elseif sit and sv > 0.01 and not swim and not st.keys then -- (follow5: keyed legs come from standing frames)
       for _, l in ipairs(rig.legs) do
         if l.sitOK == false then -- a "leg" carrying half the body: the lift alone
         elseif l.foot == l.hip then
@@ -251,6 +535,8 @@ function G.apply(sk, st)
         else
           local hw, fw = sk.world[l.hip], sk.world[l.foot]
           local want = (hw[8] - fw[8]) + sit.lift * sv -- the drop hip -> foot it needs now
+          if sit.rear then want = want + max(0, sin(sit.pitch * sv) * (sit.zf - (l.hz or l.z or 0))) end -- (FIX-PLUS r2: the tipped rump's rise)
+          if sit.extra then want = want + sit.extra * sv end -- follow6: the tipped body's extra rise
           local dz0 = fw[12] - hw[12]
           local keep = sit.crouch and 1 or 0.25 -- a sitter's feet come in under it; a croucher keeps its stance
           local ty, tz = hw[8] - want, hw[12] + max(-0.4 * want, min(0.4 * want, dz0 * keep))
@@ -289,6 +575,12 @@ function G.apply(sk, st)
           end
         end
       end
+      -- FIX-PLUS r2: a haunch sitter tipped forward (G.body) keeps its head up: the head turned back by the tip
+      local hr = sit.rear and sit.pitch and st.headRoot and rig.ends[st.headRoot] and sk.world[st.headRoot]
+      if hr then
+        rotAbout(T, 1, -(G.REAR_HEAD or 1) * sit.pitch * sv, hr[4], hr[8], hr[12])
+        applySub(sk, st.headRoot, rig.ends[st.headRoot], T)
+      end
       local tr = (not sit.crouch) and st.tailRoot and (rig.ends[st.tailRoot] - st.tailRoot) <= G.SIT_LEG_MAXJ and sk.world[st.tailRoot] -- (not half the body)
       if tr then
         -- up = back over the root for a tail behind it, the other way for one ahead (a skirt / a leaf in front)
@@ -311,9 +603,16 @@ function G.apply(sk, st)
     end
     local A = rad(P.swing[1] + (P.swing[2] - P.swing[1]) * r) * max(w, swim and 1 or 0)
     if swim then A = A * 0.55 end
-    for _, l in ipairs(rig.legs) do
+    for li, l in ipairs(rig.legs) do
       local hw = sk.world[l.hip]
-      if hw then
+      if hw and st.keys and not swim then -- follow5: the battle clips' own leg poses
+        local fw0 = l.cx and sk.world[l.foot]
+        local pys = G._pys
+        local cpts = l.cpts or (l.cx and { { l.cx, l.cy, l.cz } }) or {}
+        if fw0 then for k, c in ipairs(cpts) do pys[k] = fw0[5] * c[1] + fw0[6] * c[2] + fw0[7] * c[3] + fw0[8] end end
+        local stance = G.keyLeg(sk, st, li, l, (st.phase + (l.phase or 0)) % 1, w, r) and w > 0.5
+        G.contact(sk, l, fw0, cpts, pys, stance)
+      elseif hw then
         local th, lift, Ai
         local stance = false
         if swim then
@@ -375,6 +674,31 @@ function G.apply(sk, st)
           if dy ~= 0 then
             local T3 = G._T3
             T3[1], T3[2], T3[3], T3[4], T3[5], T3[6], T3[7], T3[8], T3[9], T3[10], T3[11], T3[12] = 1, 0, 0, 0, 0, 1, 0, dy, 0, 0, 1, 0
+            applySub(sk, l.hip, l.hipEnd, T3)
+          end
+        end
+        -- follow6: a TIPPED body (sit.pitch) - the floor is a slope in the model's frame: no contact point under it (a
+        -- foot reaching ahead of the feet's mean z went through the floor with the tip)
+        local sit6 = st.sit
+        if fw and sit6 and sit6.pitch and (st.stand or 0) > 0.01 and not swim and not G.TIP_FIX_OFF then
+          local sv6 = st.stand
+          local p6 = sit6.pitch * sv6
+          local tp = math.tan(p6)
+          local floor0 = (rig.ground or 0) - ((sit6.zf or 0) * sin(p6) + ((sit6.lift or 0) + (sit6.extra or 0)) * sv6)
+          local need, down = 0, math.huge
+          for _, c in ipairs(cpts) do
+            local ny = fw[5] * c[1] + fw[6] * c[2] + fw[7] * c[3] + fw[8]
+            local nz = fw[9] * c[1] + fw[10] * c[2] + fw[11] * c[3] + fw[12]
+            local d = floor0 + nz * tp - ny
+            if not stance then d = d + (lift or 0) end -- (the swing clears the slope by its lift: the leg's arc about the hip dips it)
+            if d > need then need = d end
+            if -d < down then down = -d end
+          end
+          -- (planted: set down on the slope - a foot going back along the model's z climbs the tipped floor otherwise)
+          if need <= 0 and stance and down > 0 and down < math.huge then need = -min(down, G.PLANT_MAX * (l.len or 1)) end
+          if need ~= 0 then
+            local T3 = G._T3
+            T3[1], T3[2], T3[3], T3[4], T3[5], T3[6], T3[7], T3[8], T3[9], T3[10], T3[11], T3[12] = 1, 0, 0, 0, 0, 1, 0, need, 0, 0, 1, 0
             applySub(sk, l.hip, l.hipEnd, T3)
           end
         end
@@ -463,6 +787,7 @@ function G.body(st)
       -- FOLLOW r2 (the audit): legged - the body rides on its planted feet: a small rise as the feet change over, no
       -- tilt about the ground (a roll / pitch there lifts the planted foot or sinks the far one)
       dy = h * bob * w * (0.5 + 0.5 * cos(2 * om)) * (1 + 0.6 * r)
+      if st.sit and st.sit.pitch and not G.TIP_FIX_OFF then dy = dy * G.TIP_BOB end -- follow6: a tipped body's short swing lift drowned in the bob (IVYSAUR's planted and swinging feet at one height)
     end
   end
   local side = 0
@@ -498,7 +823,8 @@ function G.body(st)
     if sit.pitch then
       local p = sit.pitch * sv
       pitch = pitch + p
-      dy = dy + sit.zf * sin(p)
+      dy = dy + sit.zf * sin(p) + (sit.lift or 0) * sv -- (FIX-PLUS r2: a haunch sitter also rises by its front lift)
+        + (sit.extra or 0) * sv -- follow6: what keeps the tipped body's low profile off the floor
     else dy = dy + sit.lift * sv end
   end
   -- FOLLOW r2 (the audit's PEN): a pitch / roll about the feet dips the body's far ends: lift them clear

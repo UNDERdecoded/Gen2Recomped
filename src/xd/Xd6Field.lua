@@ -119,14 +119,22 @@ function Shop:items()
   return self.data or nil
 end
 function Shop:common() return self.s.f.events and self.s.f.events.common or nil end
+-- xd20 (r21 XD-STORY): the scripts' / bag's / treasures' numbering puts the KEY ITEMS at 500+ = the item
+-- table's row + 150 (rows 350.. ; checked on the disc: 507 MUSIC DISC = row 357, 511 POKe SNACK = row 361,
+-- 560 BATTLE CD 27 = row 410); below 500 the number is the row
+function X6.itemRow(items, id)
+  if not (items and id) then return nil end
+  if id >= 500 then return items[id - 150] or items[id] end
+  return items[id]
+end
 function Shop:itemName(id)
   local d = self:items()
-  local it = d and d.items and d.items[id]
+  local it = d and X6.itemRow(d.items, id) -- xd20 (r21)
   local s = it and self.s:text(it.n)
   if type(s) == "string" and #s > 0 then return (s:gsub("[%z\1-\31]", "")) end
   return ("ITEM %d"):format(id)
 end
-function Shop:price(id) local d = self:items(); local it = d and d.items and d.items[id]; return it and it.p or 0 end
+function Shop:price(id) local d = self:items(); local it = d and X6.itemRow(d.items, id); return it and it.p or 0 end -- xd20 (r21): key items' rows
 function Shop:add(id, n)
   local bag = self.st.bag
   local v = math.max(0, (bag[id] or 0) + n)
@@ -169,6 +177,24 @@ function X6.shop(s)
   return sh
 end
 
+-- xd20 (r21 XD-STORY): (pure) the segment (ax, az) -> (bx, bz) meets the rectangle (closed; a side may be 0 wide)
+function X6.segCrosses(ax, az, bx, bz, x1, z1, x2, z2)
+  local xmin, xmax, zmin, zmax = math.min(x1, x2), math.max(x1, x2), math.min(z1, z2), math.max(z1, z2)
+  local t0, t1 = 0, 1
+  local dx, dz = bx - ax, bz - az
+  for _, c in ipairs({ { -dx, ax - xmin }, { dx, xmax - ax }, { -dz, az - zmin }, { dz, zmax - az } }) do
+    local p, q = c[1], c[2]
+    if p == 0 then
+      if q < 0 then return false end
+    else
+      local r = q / p
+      if p < 0 then if r > t1 then return false elseif r > t0 then t0 = r end
+      else if r < t0 then return false elseif r < t1 then t1 = r end end
+    end
+  end
+  return t0 <= t1
+end
+
 -- ---- natives -----------------------------------------------------------------------------------
 function X6.natives(s, nat)
   local VM = require("src.xd.XdScriptVM")
@@ -198,6 +224,12 @@ function X6.natives(s, nat)
     local key = x1 .. "," .. z1 .. "," .. x2 .. "," .. z2
     local was = per[key]
     per[key] = inside
+    -- xd20 (r21 XD-STORY): the move's SEGMENT (last test -> now) crossing the rectangle also fires: a rectangle
+    -- of no width is a line the move must cross (M1_gym_B1 ev_emancipation: (-8.33, -12.51) .. (6.71, -12.51));
+    -- the "entered" test above never saw the player inside a line
+    local lp = per[key .. "p"]
+    per[key .. "p"] = { a.x, a.z }
+    if not inside and was == false and lp and X6.segCrosses(lp[1], lp[2], a.x, a.z, x1, z1, x2, z2) then return 1 end
     return (inside and was == false) and 1 or 0
   end
   ch[75] = function(_, _, n)
@@ -283,10 +315,17 @@ function X6.install(XS)
   pcall(function() require("src.xd.Xd14Battle").install() end) -- xd14: the sim / tutorial battles' stage (the battle runner's floor)
   pcall(function() require("src.xd.Xd15").install(XS) end) -- xd15: round 15 (battle scene alpha, opening cinematic, battle camera, sound)
   pcall(function() require("src.xd.Xd16").install(XS) end) -- xd16: round 16 (the opening's rig)
+  pcall(function() require("src.xd.Xd19Audio").install(XS) end) -- xd19: sound effects (menus, P*DA, doors, lifts, 47.16 effects / cries, battle windows + cries)
+  pcall(function() require("src.xd.Xd20Story").install(XS) end) -- xd20: the story's natives from 330 on
+  pcall(function() require("src.xd.Xd21Box").install(XS) end) -- xd20 (r21 XD-STORY): the treasures (Xd21Box)
+  pcall(function() require("src.xd.Xd21Story").install(XS) end) -- xd20 (r21 XD-STORY): EXP as XD awards it, the walk-on rows, the whiteout
+  pcall(function() require("src.xd.Xd22Battle").install() end) -- xd20 (r22 XD-STORY): both sides' battle stats from their IVs / EVs / natures (DPKM rows, member records)
+  pcall(function() require("src.xd.Xd22Story").install(XS) end) -- xd20 (r22 XD-STORY): round 22's story natives / repairs
   local oNat = XS.natives
   XS.natives = function(s)
     local nat = oNat(s)
     pcall(X6.natives, s, nat)
+    pcall(require("src.xd.Xd21Box").natives, s, nat) -- xd20 (r21 XD-STORY): 43.26 gives as 0x80121668 kind 4 (the disc's lines)
     pcall(require("src.xd.Xd8Field").natives, s, nat) -- xd8: the party natives (43.34 / 43.44 / 37.24-26)
     pcall(require("src.xd.Xd10Field").natives, s, nat) -- xd10: the MOVE TEACHER (40.64 and its checks)
     return nat

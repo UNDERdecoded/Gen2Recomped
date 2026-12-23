@@ -15,7 +15,7 @@ return {
     { id = "e3_gate", piece = "bk_snagem.fence", x = 0, y = 0, z = 60, f = 0, scale = 0.9, when = PART1 },
     { id = "e3_gate_post_w", piece = "original.road_gate_post", x = -16, y = 0, z = 62, f = 0, scale = 0.9, when = PART1 },
     { id = "e3_gate_post_e", piece = "original.road_gate_post", x = 16, y = 0, z = 62, f = 0, scale = 0.9, when = PART1 },
-    { id = "e3_frame", piece = "bk_snagem.door_frame", x = 0, y = 0, z = 56, f = 0, scale = 1.0, solid = false, when = PART1 },
+    { id = "e3_frame", piece = "bk_snagem.door_frame", x = 0, y = 0, z = 62, f = 0, scale = 1.0, solid = false, when = PART1, kit = { open = true } }, -- polishC: an open doorway (the wicket's animated leaf stands in it)
     { id = "e3_scaf_w", piece = "bk_snagem.stairs", x = -60, y = 0, z = 84, f = 90, scale = 0.6, solid = false, when = PART1 },
     { id = "e3_scaf_e", piece = "bk_snagem.balcony", x = 56, y = 0, z = 86, f = 0, scale = 0.6, solid = false, when = PART1 },
     { id = "e3_lamp_w", piece = "lights.street_lamp", x = -30, y = 0, z = 92, f = 0, scale = 0.9, when = PART1 },
@@ -32,7 +32,8 @@ return {
     { id = "e3_truck", piece = "cipher_lab.cipher_truck", x = 70, y = 0, z = 250, f = 200, scale = 1.0, when = HOME },
   },
   doors = {
-    { id = "e3_wicket", x = 0, y = 0, z = 70, r = 9, to = { room = "plus:e3_hall", entry = 1 }, when = PART1 }, -- (open after E3 too: SQ48 / SQ49 / the pen never lock out)
+    { id = "e3_wicket", x = 0, y = 0, z = 70, r = 9, to = { room = "plus:e3_hall", entry = 1 }, when = PART1,
+      look = { room = "M1_out", set = 1, x = 0, y = 0, z = 63, f = 0 } }, -- polishC: the wicket's own door leaf in the frame (hm/HmDoor: opens as Wes comes); frame + leaf on the gate's face (z 62 / 63: at 56 / 57 the solid gate hid them) -- (open after E3 too: SQ48 / SQ49 / the pen never lock out)
   },
   npcs = {
     { id = "e3_crag", char = 108, x = -44, y = 0, z = 120, f = 90, trainer = "e3.crag", sight = 50, name = "e3.crag_name", when = REBUILD },

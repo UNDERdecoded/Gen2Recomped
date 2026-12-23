@@ -111,6 +111,12 @@ return {
     { id = "e6_cave_rest", x = 110, y = 0, z = 116, w = 10, d = 10, script = "e6.rest" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_stack", x = 40, y = 0, z = 294, f = 105, scale = 0.71, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -66, y = 0, z = 212, f = 75, scale = 0.85, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_h", x = 66, y = 0, z = 212, f = 165, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.rock_shards", x = 122, y = 0, z = 276, f = 135, scale = 0.76, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_pair_low", x = 119, y = 0, z = 230, f = 90, scale = 1.15, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_stack", x = -70, y = 0, z = 181, f = 15, scale = 0.72, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- THE HEART: the five stoppered mouths (wind-worn stone stubs), the STILL STONE, ruin columns
     { id = "e6_hole1", piece = "desert.rock_stack", x = H[1][1], y = 0, z = H[1][2] - 6, f = 0, scale = 0.55, solid = false },
     { id = "e6_hole2", piece = "desert.rock_stack", x = H[2][1] + 6, y = 0, z = H[2][2] - 2, f = 72, scale = 0.55, solid = false },

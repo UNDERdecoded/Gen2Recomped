@@ -65,6 +65,7 @@ function M.install(scripts, t)
   local okP, PA = pcall(require, "src.colosseum.models.PropAnim")
   local okF, FP = pcall(require, "src.colosseum.field.FieldProps")
   if not (okP and okF and PA.n97) then return end
+  pcall(function() require("src.colosseum.field.LiftStep1").install(M) end) -- fix-plus 1: a lift's waiting row unseen, the step out walked (field/LiftStep1)
   if not PA._colo45 then
     PA._colo45 = true
     local oN = PA.n97

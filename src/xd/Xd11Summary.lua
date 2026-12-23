@@ -96,10 +96,11 @@ function M.modelView(bag, m)
   local okD, d = pcall(require("src.xd.XdBattle").data, f)
   local pk = okD and d and d.pkx
   if not (pk and pk.species) then return nil end
-  local key = tostring(m.species)
+  local dark28 = require("src.xd.Xd28Dark").archive(pk, m) -- xd28s: an unpurified Shadow LUGIA = row 0x1A1 (pkx_darklugia)
+  local key = tostring(m.species) .. (dark28 and "d" or "")
   local st = bag._sum13
   if st and st.key == key then return st end
-  local archive = pk.species[m.species]
+  local archive = dark28 or pk.species[m.species]
   local rec = S.record(f, archive)
   st = { key = key, archive = archive, rec = rec, frame = 0, t = love.timer.getTime() }
   bag._sum13 = st
@@ -122,12 +123,15 @@ function M.drawModel(bag, m, x, y, w, h)
   if not (ok and st and st.model and st.cam) then return false end
   local okr, cv = pcall(S.render, st, math.max(32, math.floor(w)), math.max(32, math.floor(h)))
   if not (okr and cv) then return false end
+  if m.shadow and not m.purified then pcall(require("src.colosseum.field.Field20").aura, cv, { x = x, y = y, w = cv:getWidth(), h = cv:getHeight() }, cv:getWidth(), cv:getHeight(), m) end -- xd20 (r28 menus): a Shadow member's aura round its model (Colosseum's summary rule, Field20)
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.draw(cv, x, y)
+  M.stats28 = M.stats28 or { models = 0 }; M.stats28.models = M.stats28.models + 1; M.stats28.last = st.archive -- xd20 (r28 menus)
   return true
 end
 
 function M.draw(ui, bag, L)
+  do local X38 = require("src.xd.Xd38Summary"); if X38.ON then local ok38, d38 = pcall(X38.draw, ui, bag, L); if ok38 and d38 then return true end end end -- xd38m: the summary from its own windows (0x5E + the page window)
   local u = bag.ui
   local f = ui.f
   local g = love.graphics
@@ -138,10 +142,12 @@ function M.draw(ui, bag, L)
   local function Y(v) return oy + v * s end
   local function say(t, x, y, sc, col) sc = sc * 1.22; ui.g:text(0, tostring(t), X(x), Y(y), { scale = sc * s, color = col or { 1, 1, 1, 1 } }) end -- xd12: the game's text is a size larger
   local function sayR(t, x, y, sc, col) t = tostring(t); sc = sc * 1.22; ui.g:text(0, t, X(x) - ui.g:textWidth(0, t) * sc * s, Y(y), { scale = sc * s, color = col or { 1, 1, 1, 1 } }) end
-  local party = bag:party()
+  local party = u.party20 or bag:party() -- xd20: a PC box member through a one-member list (Xd20MenuPc)
   local m = party[u.mon or 1]
   if not m then return false end
   u.page = u.page or 1
+  local X20 = require("src.xd.Xd20Menu")
+  if not u.ensured20 then u.ensured20 = true; if X20.ensure(f, m, nil, f.rec and f.rec.archive) and f.scripts and f.scripts.state then f.scripts.state.dirty = true end end -- xd20: the member's own IVs / nature / met data (0x801413A4)
   -- the striped red ground
   g.setColor(0.45, 0.05, 0.05, 1); g.rectangle("fill", vx, vy, vw, vh) -- xd12: the whole screen, as the game
   g.setColor(0.32, 0.02, 0.02, 1)
@@ -162,7 +168,7 @@ function M.draw(ui, bag, L)
   if u.page == 3 then -- xd13: A INFO over the CANCEL (the game's moves page)
     if m10 then g.setColor(1, 1, 1, 1); require("src.xd.Xd10Menu").capsule(m10, "ROW", X(478), Y(34), 130 * s, 24 * s) end
     require("src.xd.Xd10Menu").glyph(ui, "A", X(486), Y(37), 18 * s)
-    say("INFO", 508, 35, 0.75)
+    say(u.learn35 and require("src.xd.Xd20Menu").flat(require("src.xd.Xd20Menu").pm(f, 15419) or "SET") or "INFO", 508, 35, 0.75) -- xd35: the move-replace screen's A SET
   end
   do -- xd13: the left column of the markings (circle, square, triangle, heart) beside the picture
     g.setColor(0.07, 0.07, 0.07, 0.95); g.rectangle("fill", X(36), Y(120), 18 * s, 187 * s, 6 * s, 6 * s)
@@ -178,10 +184,11 @@ function M.draw(ui, bag, L)
   g.setColor(0.12, 0.12, 0.12, 0.95); g.rectangle("fill", X(40), Y(83), 280 * s, 30 * s, 12 * s, 12 * s)
   say("Lv" .. tostring(m.level or "?"), 86, 88, 0.72, { 1, 0.75, 0.2, 1 })
   say(m.name or "?", 130, 88, 0.72)
+  local sp = (function() local okS, dS = pcall(require("src.xd.XdBattle").data, f); return okS and dS and dS.xd and dS.xd.species and dS.xd.species[m.species] end)() -- xd20: the species row (was read before it was set: the mark only showed for kept genders)
   local gm = M.gender(sp and sp.r, m) -- xd12: the gender mark
   if gm then say(gm == "m" and "♂" or "♀", 290, 88, 0.72, gm == "m" and { 0.3, 0.55, 1, 1 } or { 1, 0.45, 0.6, 1 }) end
   g.setColor(0.25, 0.25, 0.25, 1); g.rectangle("fill", X(56), Y(120), 240 * s, 187 * s, 6 * s, 6 * s)
-  local okF, img = pcall(require("src.xd.XdBattleHud").face, { f = f, _faces8 = ui.faces11 or {} }, m.species)
+  local okF, img = pcall(require("src.xd.XdBattleHud").face, { f = f, _faces8 = ui.faces11 or {} }, m.species, m) -- xd38m
   if M.drawModel(bag, m, X(56), Y(120), 240 * s, 187 * s) then okF = false end -- xd13: the live model; the face only without it
   if okF and img then
     local side = math.min(img:getWidth(), img:getHeight())
@@ -216,16 +223,31 @@ function M.draw(ui, bag, L)
     end
     row(3, "OT", St.playerName(f.scripts and f.scripts.state or St.get(), f.cache) or "")
     row(4, "ID No.", tostring((f.scripts and f.scripts.state and f.scripts.state.trainerId) or ""))
-    row(5, "ITEM", m.item and tostring(m.item) or "None")
+    row(5, "ITEM", nil)
+    do -- xd20: the held item's name (or pocket_menu 15386 None)
+      local sh = bag.shop and bag:shop()
+      local name = (m.item and m.item ~= 0 and sh and sh:itemName(m.item)) or X20.flat(X20.pm(f, 15386) or "None")
+      say(name, R.x + 110, R.rows[5] + 4, 0.75)
+    end
     -- xd12: the trainer memo: the nature (common 3201 + nature)
     g.setColor(0.08, 0.08, 0.08, 0.92); g.rectangle("fill", X(20), Y(340), 380 * s, 72 * s, 8 * s, 8 * s)
     say("TRAINER MEMO", 50, 330, 0.62)
-    local nat = m.nature and d and d.common and d.common[3201 + m.nature]
-    if nat then nat = nat:gsub("[%z\1-\31]", ""); say(nat, 34, 354, 0.85); say("nature.", 34 + ui.g:textWidth(0, nat) * 0.85 + 8, 354, 0.85, { 1, 0.65, 0.1, 1 }) end
+    local okMemo, memo = pcall(X20.memo, f, m) -- xd20: the game's memo lines (0x80035088: nature + met level, the met place; a Shadow POKeMON's heart line)
+    if okMemo and memo and #memo > 0 then
+      for i, l in ipairs(memo) do say(l, 34, 352 + (i - 1) * 22, 0.78) end
+    else
+      local nat = m.nature and d and d.common and d.common[3201 + m.nature]
+      if nat then nat = nat:gsub("[%z\1-\31]", ""); say(nat, 34, 354, 0.85); say("nature.", 34 + ui.g:textWidth(0, nat) * 0.85 + 8, 354, 0.85, { 1, 0.65, 0.1, 1 }) end
+    end
   elseif u.page == 2 then
     local st = M.stats(sp and sp.b, m.level or 1) or {}
+    do -- xd20: the member's own IVs / EVs / nature (Battle20.statsFor)
+      local okR, real = pcall(X20.statsOf, f, m)
+      if okR and real then st = { real.hp, real.atk, real.def, real.spa, real.spd, real.spe } end
+    end
     row(1, nil, ("%d/ %d"):format(m.hp or 0, m.max or 0), true)
     local names = { "ATTACK", "DEFENSE", "SP. ATK", "SP. DEF", "SPEED" }
+    for i = 1, 5 do local l = X20.label(f, 15065 + i); if l then names[i] = l end end -- xd20: pocket_menu 15066..15070
     local order = { 2, 3, 4, 5, 6 } -- the base stats' order (XD's species rows): HP, Atk, Def, SpA, SpD, Speed
     for i = 1, 5 do
       local y = R.rows[1] + 34 + (i - 1) * 34
@@ -251,6 +273,7 @@ function M.draw(ui, bag, L)
       if an then say((an:gsub("[%z\1-\31]", "")), 50, 376, 0.75) end
       if ad then say((ad:gsub("[%z\1-\31]", " ")), 34, 400, 0.8) end
     end
+  elseif u.page == 3 and u.learn35 then pcall(require("src.xd.Xd35Learn").movesPage, ui, bag, u, X, Y, s, say, sayR) -- xd35: the move-replace screen (five rows, the description, the chart)
   elseif u.page == 3 then
     local ids = require("src.xd.Xd10Field").ids(m)
     for i = 1, 4 do
@@ -275,6 +298,7 @@ end
 function M.key(bag, key)
   local u = bag.ui
   if not (u and u.kind == "summary") then return false end
+  do local X38 = require("src.xd.Xd38Summary"); if X38.ON and not u.learn35 then local ok38, used38 = pcall(X38.key, bag, key); if ok38 then return used38 end end end -- xd38m: pages 1 .. 4 (no wrap), the move-info mode, the closing fade
   u.page = u.page or 1
   if key == "right" or key == "d" then u.page = u.page % M.PAGES + 1; return true end
   if key == "left" or key == "a" then u.page = (u.page - 2) % M.PAGES + 1; return true end

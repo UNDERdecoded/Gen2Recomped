@@ -129,7 +129,13 @@ function F.match(floors, rels)
   local names = {}
   for a in pairs(rels) do names[#names + 1] = a end
   table.sort(names)
-  for rid, fl in pairs(floors) do
+  -- xd20 (r24 story): the floors in rid order with rid 0 LAST - a rid-0 row sharing a floor's records (D6_fort_5F's
+  -- with floor 83) took the REL first in pairs() order, so floor 83 had no room: every link to it was dropped (to = false)
+  local rids = {}
+  for rid in pairs(floors) do rids[#rids + 1] = rid end
+  table.sort(rids, function(a, b) if (a == 0) ~= (b == 0) then return b == 0 end; return a < b end)
+  for _, rid in ipairs(rids) do
+    local fl = floors[rid]
     for _, a in ipairs(names) do
       if not byArchive[a] and F.owns(rels[a], fl) then byRid[rid], byArchive[a] = a, rid; break end
     end

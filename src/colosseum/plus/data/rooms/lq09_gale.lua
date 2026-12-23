@@ -36,7 +36,8 @@ return {
       { 144, -244, 176, -106, H },    -- S3  the third span (north)
       { 92, -316, 234, -244, H },     -- NP  the north pier (the Spire's lee)
     },
-    polish = { faces = false, edge = { h = 2, s = "wall", cap = "trim", face = "wall", drop = 6, clear = { 0 } } },
+    polish = { doorways = { { x = 160, z = -320, y = 8, f = 0, kind = "rock", w = 26, h = 30, depth = 12 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+       faces = false, edge = { h = 2, s = "wall", cap = "trim", face = "wall", drop = 6, clear = { 0 } } },
     clear = { 0.6, 0.74, 0.94 },
     light = { amb = { 0.68, 0.68, 0.7 }, inf = { { 0.3, 0.86, 0.42, 1.0, 0.96, 0.88 } } },
   },
@@ -86,6 +87,14 @@ return {
     { id = "lq09_gale_done", x = 160, y = H, z = -262, w = 60, d = 14, script = "lq09.gale_done" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = -109, y = 8, z = 178, f = 330, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -128, y = 8, z = 136, f = 60, scale = 0.78, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = -220, y = 8, z = 140, f = 240, scale = 0.75, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = -104, y = 8, z = 136, f = 255, scale = 0.81, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = -158, y = 8, z = 114, f = 210, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = -127, y = 0, z = 106, f = 75, scale = 0.70, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -182, y = 8, z = 216, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = -138, y = 8, z = 216, f = 0, solid = false }, -- polishD way-out marker
     -- the BAFFLES on each span's windward side (the desert kit's tall rocks, rising out of the cloud)
     { id = "lq09_baffle1", piece = "desert.rock_pair_tall", x = -190, y = 0, z = 92, f = 90, scale = 0.8, solid = false },
     { id = "lq09_baffle2", piece = "desert.rock_pair_tall", x = -190, y = 0, z = 32, f = 90, scale = 0.8, solid = false },

@@ -23,7 +23,7 @@ return {
   ground = {
     seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -130, z0 = -130, x1 = 130, z1 = 130,
-    camCut = { h = 12 },
+    camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera) --
     wallH = 70,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,

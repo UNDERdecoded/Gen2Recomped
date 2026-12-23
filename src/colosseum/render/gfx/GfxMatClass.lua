@@ -144,6 +144,7 @@ function MC.partFor(st, img)
   local list = st and st.drawParts
   if not list and st and st.drawModel then
     list = st.drawSortPending and st.drawModel.sorted or st.drawModel.parts
+    if list and st.drawPass and MC.PASS_FIX ~= false then list = require("src.colosseum.render.XluPass77").filter(list, st.drawPass) end -- pbr3 (r3b): a one-pass draw (the room's XLU parts after the actors) binds that pass's parts only; the whole list put every translucent part out of step (it took the kind of the first part with its image)
     st.drawParts = list
   end
   if not list then return nil end
@@ -168,6 +169,7 @@ end
 -- the kind of a part (cached once everything it depends on is known)
 function MC.kindOf(st, part, img)
   if st and st.forceKind then return st.forceKind end -- round 7: menu 3D pictures (GfxPreview7)
+  if part and part.ngKind and MC.KIND[part.ngKind] then return part.ngKind end -- build2: a part that names its own kind (COLOSSEUM+ outpost pieces: their textures' names, plus/outpost/Outpost.tagKinds)
   local c = part and MC.partKind[part]
   local envDraw = st and st.drawEnv and true or false
   if c and c.final and c.env == envDraw then return c.kind end
@@ -186,6 +188,7 @@ function MC.kindOf(st, part, img)
     hasImage = img ~= nil, stats = stats, room = st and st.roomName, tiled = tiled,
   }
   local kind = MC.classify(info)
+  do local okX, XK = pcall(require, "src.colosseum.render.gfx.GfxXdKinds"); if okX then kind = XK.apply(st, part, info, kind) end end -- pbr3 (r3b): XD's glass walls / metal grating (render/gfx/GfxXdKinds)
   local final = (img == nil or stats ~= nil) and (not envDraw or img == nil or type(rec) == "table" or rec == false)
   if part then MC.partKind[part] = { kind = kind, final = final, env = envDraw } end
   MC.counts[kind] = (MC.counts[kind] or 0) + 1

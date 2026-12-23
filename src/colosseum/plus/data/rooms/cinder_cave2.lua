@@ -72,14 +72,14 @@ return {
     { id = "cave2_kindler", char = 43, x = 120, y = 0, z = 140, f = 270, trainer = "cinder_cave.kindler_ash", sight = 60, name = "cinder_cave.kindler_ash_name" },
   },
   props = {
-    { id = "cave2_box1", model = "t_box_00", x = -150, y = 0, z = -170, f = 30, solid = true },
+    { id = "cave2_box1", model = "t_box_00", x = -104, y = 0, z = -170, f = 30, solid = true }, -- polishC2: at the reshaped rock's foot (was -150: sealed in a pocket)
     { id = "cave2_furnace", piece = "pyrite.furnace_shed", x = 150, y = 0, z = -120, f = 0 },
-    { id = "cave2_barrels", piece = "pyrite.barrel_group", x = -150, y = 0, z = 200, f = 0 },
+    { id = "cave2_barrels", piece = "pyrite.barrel_group", x = -114, y = 0, z = 198, f = 0 }, -- polishC: against the rock face (was 32 u inside the rock)
     { id = "cave2_pipe", piece = "pyrite.pipe_l", x = 60, y = 0, z = 40, f = 90 },
     { id = "cave2_lamp", piece = "lights.barrel_lantern", x = 90, y = 0, z = 110, f = 0 },
   },
   finds = {
-    { id = "cave2_f1", x = -150, z = -170, item = 2, n = 3 },                 -- ULTRA BALL x3
-    { id = "cave2_f2", x = 150, z = -40, item = 64, n = 1, hidden = true },    -- PROTEIN (by the furnace)
+    { id = "cave2_f1", x = -104, z = -170, item = 2, n = 3 },                 -- ULTRA BALL x3
+    { id = "cinder2_f2", x = 150, z = -40, item = 64, n = 1, hidden = true },    -- PROTEIN (by the furnace) -- hidfx1: own id (was shared with another room: one + flag took both)
   },
 }

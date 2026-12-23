@@ -66,6 +66,16 @@ return {
     morrow_after = "Take it. The sea's had enough of me for one night.",
     rui_lugia = "The clouds are breaking, WES! Look - moonlight on the water!",
     lq08_done = "LUGIA was freed from CAPTAIN MORROW's hold!",
+    -- kyogre11: LUGIA's sealed heart (7.7) and the storm breaking over the shoals
+    heart_look = "The broken chains still hang from the mast's foot. LUGIA's heart is SEALED shut - only the LIGHT can open it.",
+    heart_away = "LUGIA isn't with you. Bring it here with your LIGHT POKeMON to open its sealed heart.",
+    heart_short = "It needs one RADIANT POKeMON, or three LIGHT POKeMON, standing with you. (The LIGHT ritual at the RELIC STONE works too.)",
+    heart_ask = "Let your LIGHT POKeMON shine on LUGIA's heart?",
+    heart_ritual = { "Your LIGHT POKeMON gather round the mast's foot. Their glow runs along the broken chains...", "...and into LUGIA's ball." },
+    heart_unsealed = "The seal on LUGIA's heart breaks! It can be purified now.",
+    heart_open = "LUGIA's heart is open. The chains are only iron now.",
+    calm_in = { "The rain has stopped. Over the WHIRL SHOALS the storm is breaking apart.", "Moonlight finds MORROW's ship, riding quiet at anchor." },
+    rui_calm = "It was LUGIA all along - its fear was the storm. Now look at the sea, WES. It's calm.",
 
     -- trainers
     skiff_intro = "Nobody gets near the Captain's ship! Not while I'm watching the shoals!",

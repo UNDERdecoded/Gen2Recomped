@@ -4003,6 +4003,31 @@ Tests: `colosseum_audio1_test` (49 checks).
 Tests: `colosseum_round53_test` 20 checks; colosseum suite 138 / 140 (front7 = FRONT r9's Front1Import v10 in
 progress, interiors1 = another agent's dress files).
 
+## Round 78 (2026-12-22) - the speaker's name, the bubble mark, HO-OH's camera, the e-Reader and trade desks
+
+- [x] **Speaker name (variable 0x59)**: start.dol 0x8018A1FC - a room row's +0x08 (RoomRel `char`) indexes the
+      battle-win table; the variable is the row's name id when the row's flag is set (or it has none), else message
+      0xFA3 (the mark alone). `field/Speaker78` + `BattleWin77Import` v2 (rows by index; cache 78 pending). 456 of
+      795 room rows carry a name, 454 a flag. The named case is checked by tests only, not in play: the post-game saves' \1Y trainers
+      are hidden or were beaten before r77 (no flag); g78c (DAKIM, plain-text name) and g78d.
+- [x] **The message box mark** (GAPS): U+2031 is the game font's speech-bubble glyph (fonts 0 / 1; lua78/glyph78);
+      kept and drawn by the field box (g78d: "<bubble>: Welcome to PHENAC CITY..."); the LOVE-font box keeps round 8's
+      rule.
+- [x] **HO-OH "motion 161"**: kind-4 sequence 161 (0x803727C8 row 161 -> archive 0x672 = wzx_present_00): no records,
+      a head DAT with a camera (eye 6.5 / 17.3 / 38.6, interest -0.8 / 10.1 / 0.8, fov 50.5) and lights (ambient 0x4C,
+      one white infinite light). `HoOh78Import` + `field/HoOh78`: full screen through that camera. f78a (fixture
+      r73fx_s00, SPEED 1): scratch r78/shots_app/f78a_f0045.png.
+- [x] **GBA trade desk** (M1_pc_B1 fn 7, post-game): native 199 (list menu by reference - ScriptVM th.lastRef), 123
+      (party count), 235 (restart place + save), 198 (trade scene: lost link 17480). g78g: TRADE -> 15251 YES -> saved
+      -> 17480 -> 15256.
+- [x] **e-Reader counters** (M1_carde_1): native 200 = the registration talk in code (15201 .. 15235), 201 the capsule
+      (15243 offline), 202 the record screen (15552), 212 = 0; the info counter's menu is the script's (native 199).
+      g78j (placement fixture pc78_s00: door 7 from the stadium stays locked in the port).
+- [ ] Battle presentation vs Dolphin: not done (no late Dolphin state on D:; the fx workstream's area).
+- [ ] Mapping the trade desk to the online trade; natives 92 / 94 / 128.
+
+Tests: `colosseum_round78_test` 25 checks; suite (scratch r78 res_r78a.json).
+
 ## Round 77 (2026-12-19) - cache 76 (battle-win table, box tables), Realgam's tower door, see-through slot balls
 
 - [x] **Cache 76** imported once under IMPORT_LOCK, published as shared_cache76 (READY.txt, 19:01), lock released,
@@ -4581,3 +4606,369 @@ checks for ASSETS' lib_* models - not this round's files).
 - [ ] METAGROSS's purification (not attempted).
 
 Tests: `colosseum_round54_test` 25 checks; colosseum suite 143 / 143.
+
+## Fix-core 1 (2026-12-21) - the user's play reports: the Phenac peon's second battle, the news song, the whiteout place, AUTOSAVE, the clip rate, the KO choice, the snag ball / box, Transform, doors, NEXT GEN on OpenGL ES
+
+Kit: scratch `colosseum/fixcore1` (copied lean from r77; `fh/` = the FieldApp battle harness from fx12; NOTES there).
+No cache change (cache 76, no import). Before / after runs use `FC1OFF=1` (FixCore1.ON = false) or `CLIPRATE=1`.
+
+- [x] **1. Phenac's Cipher Peons: the same battle again, then no follow** (`field/FixCore1`, user bug).
+      FROM CODE: the game takes the A press inside native 31 (0x8012EBD4, the room loop's pass: press-A list ->
+      0x80116D30 -> the talk 0x8012C0B4) and runs the talk there at once (0x800F7434): the loop is held for the talk.
+      M1_out's loop (fn 7) tests "1004 and not 2649" at its top, before it calls native 31 again -> fn 26: the three
+      peons run off and hide and native 126 (1, 1) turns Rui's follow back on. The peon's talk (fn 22 / 23 / 24) has
+      no beaten test (battle 27 / 532, the scene fn 47 with 126 (1, 0), flags 1004 + 2514 / 2515, fn 44).
+      CAUSE (port): talks are threads and FieldEvents took A on any frame. Reproduced in the real app (run p4, from
+      r22's d22l_s27, A pressed every 20 frames after the battle as a player pages the lines): the talk thread ended,
+      the next A - before the loop's next pass - talked to the same peon: battle 27 twice (shot `p3_b27_2_intro`);
+      its scene's 126 (1, 0) came after fn 26's 126 (1, 1): Rui stayed put. field/Talk23 (one talk at a time) was not
+      even in the A chain after a CONTINUE (Door23.install returns before installing it when the room's door table
+      is not loaded yet; the events object also sat on another FieldEvents class table than `require` answered).
+      FIX (the game's order): A starts a talk only while the room loop polls native 31 (FieldCutscene.padOpen, the
+      story60 rule the pad and planes already follow) and only after the loop has polled native 31 again since the
+      last talk ended; Talk23's rule is carried in the same wrapper, put on both class tables. PLAYED: p6 (same
+      checkpoint, 40 A presses after the battle): one battle, the peon runs off, Rui follows the walk after it
+      (`p6_rui_22`, role run, gap 12).
+- [x] **3. The news sound after the broadcast** (`field/FixCore1`, natives 228 / 138). S1_shop_1F fn 4 (flag 987
+      clear): local 5 = native 228, 104 (28, 0, 127) = song row 28 me_news_song, 182, 138 (28, 1000, 0, 255),
+      104 (local 5, 0, 80). FROM CODE: 228 (0x801653C4) answers the music slot r13 - 0x5774 (the room's song then);
+      138 (0x8016597C) ramps the music group's sound to 0 over its 2nd argument (0x80165C70 -> 0x8016737C, a MusyX
+      volume ramp, not a stop) and waits it out (0x80165D0C), then 0x80165A44 on the same song only rewrites its
+      volume byte; the next 104 switches the slot back to the room's song (50 ms out + stop of the news). CAUSE: 228
+      and 138 were unhandled (0): the last 104 asked for row 0 (no row) and nothing replaced the looping news. Now
+      228 answers the playing song, 138 ramps to 0 and holds the thread. PLAYED (real app, a NEW GAME through the
+      front end and the name entry, SPEED 1): tn_on - 0x1C me_news_song with the bulletin (17006), then 0x4 stand_song
+      back at volume 0.63 (= 80 / 127) once the broadcast ends; tn_off2 (FixCore1 off from boot, before): the last 104
+      asks for row 0 ("0x0: song 3 has no file") and me_news_song plays on until the run ends.
+- [x] **4. The whiteout place** (`field/FixCore1`; GAPS "native 161's warp"). FROM CODE: the lost battle (0x8020DAD0
+      -> 0x80113FE8) takes native 161's one-shot place, else the RESTART PLACE (state words 5 / 7 / 8). Besides the
+      new game (2 / 1 / 1) and native 246 (Mt. Battle), only the two SAVE paths write them: native 24's PC
+      (0x8003842C -> 0x80038A0C) and native 235 (0x801C766C) copy the current floor's (floor, from, entry) - the
+      transition record's +0x3C / +0x40 / +0x44 (0x8011418C) - into the words (setters 0x80135B6C / B4C / B3C), then
+      open the save (0x801D0748). So a whiteout goes back to the room of the last PC SAVE. CAUSE: the port's PC save
+      never wrote them (161 was already ported in r22; GAPS was stale). Now the PC's SAVE sets them first
+      (Field22.setRestart). PLAYED (real app, r22's d22m_s39, Pyrite first visit, SPEED 2; AID: party at 1 HP):
+      wa2 - the police PC's SAVE sets 16 (M2_police_1F) / 15 / 0, EMOK (battle 56, no 161) lost -> the whiteout lands
+      in M2_police_1F; wb2 (FC1OFF, before) - restart stays 2 / 1 / 1 and the same loss lands in S1_shop_1F.
+- [x] **5. AUTOSAVE as an option** (ColoOptionsSettings row `autosave`, TEXT & GAMEPLAY, default ON;
+      `field/SaveRules43.autosaveOff`, 3 anchored lines in `plus/PlusSaveRules`). OFF: an automatic save is dropped
+      (returns false so Field22 writes no spot file), a + run writes no + state at rest or on quit; the PC's SAVE,
+      native 223 and the ending's saves (SaveRules43.explicit) still save. PLAYED: wa with AUTOSAVE OFF: allowed 0,
+      explicit 1 (the PC), the driver's own per-step saves dropped.
+- [x] **6. The clip rate** (`field/FieldActor` CLIP_RATE 0.5, FieldSummary17 30 fps, follow/Follow keeps its feet
+      matched). FROM CODE: the character's motion kind (0x80185B90) plays its clip at 0x800EC9DC rate sda2 -0x5EFC =
+      0.5 a tick; the partner's mover 0x8012C660 0.5 (1.0 only below -0.4 speed); natives 96 / 97 / 178 / 231 0.5;
+      the summary model's loader 0x8010A88C 0.5. The port stepped characters one frame a tick (twice as fast); battle
+      models were already at 0.5 (fx/MotionRate1). Movement speeds are unchanged (Path44: stride / clip frames a
+      tick). PLAYED: fb (CLIPRATE 1) / fa, M1_out, Wes's idle and run frames logged every 3 frames: 5.0 clip frames per
+      3 frames before, 2.5 after; same ground covered (`film_run_before_after.png`).
+- [x] **7a / 7b. The snag's extra ball and the target's HP box** (`battle/FixCore1`). CAUSE: fx/Snag9 held the LAND
+      ball frozen at its end marker while SHAKE played (a still ball inside the shaking one); Battle19's HP boxes
+      skip a battler that is hidden (SnagFx1 hides it after LAND) or caught (the rules mark it at once). FIX: a new
+      ball step lets the other held ball steps go (the last SHAKE ball still stays on the ground); the target's box is
+      drawn while its ball sequence plays and goes with the caught step / its removal. fh harness, battle 27, a
+      POKe BALL at BAYLEEF (aid): snag_off_34 two balls, no box; snag_on_33 one ball, BAYLEEF's box up.
+- [x] **7c. Faint -> party choice -> send-out** (`battle/FixCore1`). CAUSE: the rules put their own pick in the
+      slot (checkEnd) and Battle19 opened the party page only after that switch event had started: the pick's ball
+      run was already playing, the page's swap hid it and stood the chosen one in idle (no ball, no camera, the HP
+      box from KoOrder1's roster still the old one); the hidden actor came back through the send-out code (two
+      battlers on one tile) and a double KO's second switch still named the chosen POKeMON. FIX: the page opens
+      BEFORE the switch event; the choice goes into the rules' slot + the event (+ its Go! line); a later switch of
+      the same turn that named the chosen one gets the rules' first pick. fh harness (battle 110, both actives at
+      1 HP, aid): ko_off: MAKUHITA's ball run, then CROCONAW idle beside it (side 1 actors shown 2 for one slot);
+      ko_on: the page first, then CROCONAW's ball + camera (`ko_on_06`), slot 2 asked again, one battler per slot.
+- [x] **7d. Transform** (`battle/FixCore1`). The rules said "But it failed!" (effect 57 unported) while the move's
+      effect hid the user (Ditto vanished with its box). Ported as Gen 3: types, stats but HP, stages, ability, moves
+      at 5 PP, the look (the target's species model at the user's place, the box keeps DITTO); line fight 30126;
+      undone on a switch-out and before the party is written back. fh: dit_off "But it failed!" + Ditto hidden;
+      dit_on "DITTO transformed into BARBOACH!" with BARBOACH's model (`dit_on_23`).
+- [x] **8. Doors: the coordinator's DoorHold66 give-up kept** (`field/DoorHold66`, "coordinator fix 2026-12-20":
+      the walk-on wait after a door opened ends after 1.5 s when Wes does not cross the plane). round66 / 67 / 68
+      tests 23 / 28 / 27 checks, 0 failures. PLAYED: dh2 (real app, SPEED 1, d22l_s27): house C's door opens on the
+      come-near plane (hold), Wes walks away 45 units -> the hold is given up (abandoned 1, no pass held), then the
+      shop's door: open, walk-in, M1_shop_1F (`dh2_doorpeek_open` / `dh2_doorpeek_away`). No change needed.
+- [x] **9. NEXT GEN on OpenGL ES** (`render/gfx/GfxGuardFc1`). PLAYED here under ES (LOVE_GRAPHICS_USE_OPENGLES=1:
+      an ES 3.2 context, NVIDIA): NEXT GEN drew a black wedge over the lower right and black speckles; desktop GL
+      with the same settings is clean. Bisected (gcfg1-15): SSR off took the speckles; with every effect off the
+      wedge stayed; an 8-bit scene target (instead of rgba16f with the readable depth texture as its depth) has
+      neither, with SSR / SSAO / TAA / bloom on. A driver that cannot draw that pairing at all leaves the clear colour
+      behind the composite - the grey layer of the Android report. FIX: on ES the scene target is 8-bit
+      (Gfx.caps().hdr = false, logged once); a frame whose MRT model variants all failed (normals never written) or
+      ES without highp in pixel shaders runs no normal-based pass; on ES the first frame's normal target is read back
+      once (4 x 4) and the normal passes stay off if nothing wrote it. `gles_before_after.png`. Residual: faint
+      horizontal banding on the floor under ES (not on desktop GL); not chased.
+- [ ] **2. Pyrite on the first visit (Miror B.'s hideout open, the construction lot's gear): NOT reproduced, not
+      changed.** From r22's d22m_s39 (M2_out, 1017, the earliest Pyrite save in the kits): the building's door (door
+      row 15, needs flag 1034) stays shut - Wes cannot walk in (q4); the driver's planner reached neither the 3F walk-in
+      (link t 7) nor the cave (t 8) in 500 s (q5 / q6: inconclusive, not a proof either way). Read: M2_out fn 1 (the
+      floor's Modify) plays clip 1 of set 9 - the crane over the lot (13 joints, clips 3 / 300 frames) - on EVERY load
+      (native 115 at the jump target, unconditional), clip 0 when 2522 && !2743; the lot's blockers (collision objects
+      27 / 28 / 31, row 14) are shown only from 1027 (fn 6's "There's trouble" scene) - the port does both as the
+      scripts say. The "A worn gear is on the floor. It appears to be junk." planes (t 1 / 2 / 3) are plain message
+      rows (the common message function) with no flag: the junk gear is there from the first visit in the game too;
+      "found the GEAR for the WINDMILL!" (20465) is not in M2_out's script. Needs the user's exact place (which door /
+      which gear model) or a Dolphin side-by-side from dolphin2's K15_pyrite_arrival state.
+
+Tests: `tests/colosseum_fixcore1_test.lua` 45 checks (invented data: the A-press gate, natives 228 / 138, the PC
+save's restart place, AUTOSAVE on / off, the clip rate, the KO choice incl. a double KO, Transform / restore, the
+snag's held ball, the ES normal-pass guard); round66 / 67 / 68 green. Colosseum suite: 287 tests, 262 green; the 25 failing are COLOSSEUM+
+content work in progress by the parallel FIX-PLUS agent (`overlays/*_e16.lua` listed in plus/data/manifest.lua but not
+written yet: 23 tests; assets1's glasslab library entries; postgame5's e4_rim boulder) - none touches this round's files.
+Not done: item 2 (above); the faint floor banding under OpenGL ES (item 9); the TV press-A function's camera / jingle
+(common function 19, unchanged).
+
+## Fix-core 2 (2026-12-22) - BIDE and every multi-turn / stateful move effect; the P*DA's SNAG LIST
+
+Kit: scratch `colosseum/fixcore2` (lean copy of fixcore1; cache 76, no import).
+
+- [x] **The multi-turn and stateful effects** (`battle/Turns2.lua`, installed by battle/FixCore1 after every other
+      rules wrapper; BattleApp's command menu skips a locked / recharging / charged battler). The port's rules did
+      most of them as a plain hit or as "But it failed!" (effect not ported). Colosseum (and XD on the same engine)
+      runs Ruby / Sapphire's battle engine: the moves carry Gen 3's effect numbers and the fight text is R / S's
+      battle string table (30121 "is storing energy!", 30122 "unleashed energy!", ... - every line used is the
+      disc's). RECONSTRUCTED: Colosseum's effect script table was not located in start.dol (no pointer table of
+      scripts; the scripts are referenced from code), so the effects follow Gen 3's scripts and end-of-turn order
+      (pokeruby / pokeemerald), not a byte-by-byte trace. Table (tests: `tests/colosseum_fixcore2_test.lua`):
+
+| Effect | Before | Now |
+|---|---|---|
+| BIDE (26) | "But it failed!" | FIXED: turn 1 "used BIDE", turn 2 "is storing energy!" (no PP, locked), turn 3 "unleashed energy!" + 2 x the damage taken since BIDE to the last attacker (type immunity kept); nothing taken -> "But it failed!"; the AI and the menu are locked |
+| THRASH / OUTRAGE / PETAL DANCE (27) | one plain hit | FIXED: locked 2-3 turns (no PP after the first), then "became confused out of fatigue!" |
+| ROLLOUT / ICE BALL (117), DEFENSE CURL (156) | plain hit / failed | FIXED: locked 5 turns, power x2 a hit (x2 after DEFENSE CURL), a miss ends it; DEFENSE CURL: DEF +1 + the curl mark |
+| FURY CUTTER (119) | plain hit | FIXED: doubles each consecutive hit up to 160 |
+| SOLAR BEAM / RAZOR WIND / SKY ATTACK / SKULL BASH, FLY / DIG / DIVE / BOUNCE | ok (r48 Charge48) | ok + FIXED: SKULL BASH's DEFENSE +1 on the charge turn; GUST / TWISTER (x2), THUNDER, SKY UPPERCUT reach FLY / BOUNCE, EARTHQUAKE / MAGNITUDE (x2) DIG, SURF / WHIRLPOOL (x2) DIVE; no command menu on the second turn |
+| HYPER BEAM family (80) | plain hit | FIXED: after a hit, "must recharge!" the next turn (no action, no menu) |
+| UPROAR (159) | plain hit | FIXED: locked 2-5 turns, "caused / is making an UPROAR!", sleepers wake ("woke up due to the UPROAR!"), sleep fails ("can't sleep in an UPROAR!"), YAWN fails, "calmed down." |
+| RAGE (81) | plain hit | FIXED: hit while raging -> ATTACK +1 "RAGE is building!" until another move |
+| COUNTER (89) / MIRROR COAT (144) | 70-power hit | FIXED: 2 x the last physical / special damage taken this turn from a foe, else "But it failed!" |
+| FOCUS PUNCH (170) | plain hit | FIXED: "is tightening its focus!" before anyone moves; hit first -> "lost its focus and couldn't move!" |
+| FUTURE SIGHT / DOOM DESIRE (148) | plain hit at once | FIXED: "foresaw an attack!" / "chose DOOM DESIRE as its destiny!", typeless damage at use, lands at the end of the 2nd turn after ("took ...'s attack!"); a pending one fails |
+| PERISH SONG (114) | failed | FIXED: "All affected POKeMON will faint in three turns!", counts 3-2-1-0 each end of turn, faint at 0 |
+| WISH (179) | failed | FIXED: "made a WISH!", the slot heals half the wisher's max HP at the end of the next turn ("WISH came true!") |
+| STOCKPILE / SPIT UP / SWALLOW (160-162) | failed / plain hit | FIXED: up to 3 ("can't STOCKPILE any more!"); SPIT UP 100 x n, SWALLOW 1/4 / 1/2 / full; with none: "failed to SPIT UP / SWALLOW a thing!"; the stock is spent |
+| ENCORE (90) | failed | FIXED: the target's last move 3-6 turns (forced, AI too), "got an ENCORE!" / "ENCORE ended!" |
+| DISABLE (86) | failed | FIXED: the last move 2-5 turns; using it: "X's move is disabled!"; "is disabled no more!" |
+| TAUNT (175) | failed | FIXED: no status moves for 2 turns ("can't use ... after the TAUNT!") |
+| TORMENT (165) | failed | FIXED: not the same move twice in a row |
+| LEECH SEED (84) | failed | FIXED: "was seeded!" (GRASS: "evaded the attack!"), 1/8 a turn to the seeder's slot |
+| WRAP / BIND / FIRE SPIN / CLAMP / WHIRLPOOL / SAND TOMB (42) | plain hit | FIXED: the move's start line, 1/16 a turn ("is hurt by ...!"), freed after 3-6 ends of turn |
+| PROTECT / DETECT (111), ENDURE (116) | failed | FIXED: success 1, 1/2, 1/4, 1/8 chained, fails when moving last; the blocked move: "protected itself!"; ENDURE: 1 HP "ENDURED the hit!" |
+| DESTINY BOND (98) | failed | FIXED: a KO before the user moves again takes the attacker ("took ... with it!") |
+| GRUDGE (194) | failed | FIXED: the KO move loses all its PP |
+| YAWN (187) | failed | FIXED: "made ... drowsy!", asleep at the end of the next turn |
+| SPIKES (112) | failed | FIXED: up to 3 layers on the foe's side; a POKeMON coming in (not FLYING / LEVITATE) loses 1/8, 1/6, 1/4 |
+| Weather durations (RAIN / SUN / SAND / HAIL) | ok | ok (battle/Weather1, from code: 5 turns, colosseum_weather1_test) |
+
+      XD: XdBattle uses the same BattleRules; Turns2 is installed by the Colosseum battle install (FixCore1); the xd_*
+      tests pass unchanged.
+- [x] **4. The SNAG LIST** (`field/SnagList1.lua`; 2 anchored lines in field/FieldPdaScreen; OPTIONS row SNAG LIST).
+      CAUSE: the P*DA's Snag List page drew its windows with no rows - nothing read any data. FROM CODE: the list
+      (0x8003C7C0) reads the SHADOW TABLE's flags per entry (+0x12 snagged, +0x14, +0x16, +0x1C, the place +0x0A) and
+      the met flag +0x0C is set when a Shadow POKeMON is met in battle (0x801EE958). Now: the rows = every Shadow id
+      met or snagged (species / level from the Shadow table), SNAGGED / PURIFIED / NOT SNAGGED, the model of the chosen
+      one; the met flag is set when a Shadow POKeMON comes out in a field battle; an old save rebuilds the flags from
+      the party / PC Shadow members (snagged, purified). RECONSTRUCTED: the +0x14 flag (not imported - PURIFIED comes
+      from the members), the place names, the page's own layout and state words.
+      FULL POKeDEX: COLOSSEUM+ always, the vanilla game with OPTIONS SNAG LIST = FULL POKeDEX (default SHADOW ONLY):
+      the Strategy Memo's dex (every species, seen / caught) with the Shadow marks of the chosen species. Seen /
+      caught: Memo2's battle hook (foes seen, party caught) + the party and PC every 3 s in the field (gifts, trades,
+      eggs, snags, old saves).
+- [x] **Played** (SPEED 1, fh harness = FieldApp + BattleApp in LÖVE, battle 110, a counted aid: the party):
+      BIDE (bide2: SNORLAX) - turn 1 "SNORLAX used BIDE!" (special motion, no damage), turn 2 "is storing energy!",
+      turn 3 "unleashed energy!" and the hit (`shots/bide_filmstrip.png`). Found in play: the disc's BIDE row has a
+      power (1), so the rules hit with it on turn 1 - Turns2 now runs BIDE's first turn itself (setbide only).
+      SOLAR BEAM (solar2: MEGANIUM) - "took in sunlight!" + the charge motion, next turn SOLARBEAM, super effective,
+      BARBOACH fainted (`shots/solar_filmstrip.png`).
+      SNAG LIST (real app, r77's d75a_s01, Realgam): sl3 SHADOW ONLY - 12 rows (01 MAKUHITA / 02 BAYLEEF PURIFIED,
+      25-32 SNAGGED), the old save's flags rebuilt (12); sl4 FULL POKeDEX - the dex (ALL 386, SEEN / CAUGHT 15 from
+      the party / PC). COLOSSEUM+ uses the same dex page (PlusBoot active), not filmed this round.
+Tests: `colosseum_fixcore2_test` 67 checks; xd_* green; colosseum suite: see the round's report.
+
+## Fix-core 2 round 2 (2026-12-22) - the construction lot's GEAR, Pyrite's hideout door, the snag's balls, Rui in the + rooms
+
+Kit: scratch `colosseum/fixcore3` (lean: shared_cache77 for the disc reads, then appdata78 = shared_cache78; papp/ = the
+COLOSSEUM+ harness copied from fixplus2; NOTES_runs.txt). Tag `-- fixcore2`.
+
+- [x] **B. The GEAR at the construction lot before it is stolen** (`models/SetHide114`, 3 anchored lines in
+      ColosseumImport, 1 in field/FixCore1). The "construction site" is D4_out (THE TOWER ENTRANCE UNDER CONSTRUCTION, the
+      world map's construction lot), not Pyrite. FROM THE SCRIPTS: D4_out fn 1 (every load) takes collision object 4 and
+      model set 2 (object id 0x451001 = file 0x45 << 16 | 0x1000 | 1) away with natives 118 / 114, and shows both only
+      when 2257 is set and 1031 is not; fn 8 (press A, plane 0) = "found the GEAR for the WINDMILL!", 1031, set + object
+      away. CAUSE: set 2 (the gear, 2 joints, no AnimJoints) was merged into the static room mesh by the importer (only
+      animated sets become props / ambient models) and native 114 only knew props / ambient sets: the gear lay there
+      from the first visit and after it was picked up. FIX: at import a set a room's own script hides with 114 and that
+      has no animation is tagged (HsdScene jointTag) and listed as `rec.sets114 = { { set, hide = { materials } } }`;
+      in the field native 114 hides / shows those room materials (the parts models/Ambient already leaves out). Same
+      rule on the disc: S2_building_1F_2 set 7 (hidden with object 29 once 2709 is set - fixed the same way), S1_out set
+      1 (only shown: no change). Every other 114 targets a prop / ambient set or an event room. The rooms' material
+      layout is unchanged (the 3 sets already had materials of their own). Cache 78 (STORY r78's import, 04:35) already
+      carries `sets114` (D4_out, S1_out, S2_building_1F_2). PLAYED (real app, cache 78, d22m_s39 via the world map,
+      SPEED 1 for the pictures; AID: flags 2257 / 1031): b1 (2257 clear) no gear; b2 (2257) the gear in the pile, A ->
+      "found the GEAR for the WINDMILL!", gear gone, gone again after the map and back (`shots_app/sheet_b_gear.png`).
+- [ ] **A. Pyrite's hideout door: NOT reproduced (no change).** Door row 15 (M2_out set 8, open flag 17 area 2, needs
+      1034). The only opener on the disc: M2_out fn 24 - called by the loop fn 6 when 1028 + 1033 are set, Wes is in the
+      bridge box (20.5..48.8, -343.8..-333.9) and 2504 is not: sets 1034, opens door 15 (native 96 state 0), walks Wes /
+      Rui in, warps to M2_building_1F. PLAYED (real app, cache 78, SPEED 1; AIDs: flags, Wes put in the box): a1 first
+      visit - shut, Wes stops at the door; a8 - the scene: the door opens, they walk in, M2_building_1F; back out - open
+      (17 kept in the same area), walk in works; a6 (1034 + 17) / a7 (17 alone, a stale flag) - shown open, collision
+      off, walk in works; the closed pose = the bind pose (`shots_app/sheet_door15_poses.png`); the roof door (row 16)
+      has its plane at y 83-112 (not reachable from the street). In every state tried the look matches the walk.
+      Not tried: the COLOSSEUM+ buildings beside it (overlays M2_out_e2 / e2c5 "cells" with locked doors, hm/HmDoor).
+- [x] **C. The extra static ball: re-verified, no change needed.** fh harness, SPEED 1, real turn flow (AIDs: the party,
+      the ball choice injected at a Shadow foe, the result forced through Battle19.catch): single (battle 27) 0 / 1 / 2 /
+      3 shakes with POKe / GREAT / ULTRA balls, caught with ULTRA, an unforced MASTER BALL catch, double (battle 110)
+      GREAT 2 shakes and MASTER caught: one ball on the field in every frame (`shots/sheet_c_matrix.png`,
+      `sheet_c_s0.png`); the live sequences logged every frame (LAND / SHAKE / MISS never live together).
+- [x] **Rui in the COLOSSEUM+ rooms** (coordinator add, user: "Rui sometimes won't follow in the newly created maps";
+      `field/RuiFollow2`, 1 anchored line at the end of field/FieldCutscene). CAUSES: (1) FieldScripts.update returned at
+      once in a room with no script - every + room - so FieldCutscene.update (her follow, her own clip) never ran there;
+      and her follow step is tied to the room loop's native 31 (story60), which a + room never polls; (2) Partner44 /
+      Place70 / Turn53 (the code-accurate follow, the catch-up after 100 units / 5 s, the arrival spot) were installed only
+      with a disc room's natives - a run started or continued in a + room used round 7's follow; (3) road segments put
+      Wes at the segment start after the load: she arrived 950-1190 units away. FIX: the follower steps every frame in a
+      room with no script (scene lock, native 126, scene walks / clips, DoorHold66 respected; disc rooms unchanged), the
+      cut updates in no-script rooms, the three modules install with the first FieldCutscene, a + room's arrival spot she
+      cannot stand on -> Partner44.placeNear, and for 1.5 s after a + room load Wes > 100 away -> she is put near him.
+      BOT (papp/parts_rui.lua: warp in, Wes walks 24-68 units in a clear direction, 2.5 s, Rui's gap / moves / gate):
+      before 0 of 41 + rooms followed (towns, interiors, caves, legend / quest rooms, roads); after 19 of 19 (agate
+      cottage, annex lab, bw yard, cinder lodge, driftwood town, hollowmere, roads r1 / r5, gym2 yard, lq01 trail, lq09
+      mesa, lq14 moon, e13 deck, i6 yard, saltwind cove, ice cave 1 ...); roads: arrival gap 1189 -> 11, she rides in the
+      sidecar. SPEED 1 films `pshots/sheet_rui_before_after.png`. Rooms the bot could not reach (a wild battle held the
+      warp): p1_yard, phenac_canal, r2_grotto, desert_ruin.
+Tests: `colosseum_fixcore2_test` 87 checks (SetHide114 + RuiFollow2, invented data); follow1-5, round44 / 53 / 60 / 66 /
+70, fixcore1 green; colosseum suite 310 tests, all green (run 2026-12-22, after the last change).
+
+## UI+FX round 1 (2026-12-22) - the talk box / YES / NO / battle line / command windows as start.dol draws them; status + stat pictures
+
+- [x] **Field talk box = window 0x40's shade** (user: "the text box in colosseum ... not sure if it has rom parity"; it
+      had none): the port drew a framed teal window with the text inset 30 px, rows 27 apart and centred, a 1 px
+      shadow, a yellow arrow bobbing in the corner. Now (field/UiFx1Msg, FORMATS "The field message box ..."): the
+      game's black 50 % rounded shade with its 15 px soft edge, font 0 at (53, 299), rows 33 apart from the top, no
+      shadow, spaces of 11 (all game-font text: GameUi), the cyan arrow (sprite 185) after the last character,
+      bobbing 4 px every 50 frames, only when another page follows. Dolphin side by side: best shift (0, 0), shade
+      within 1 grey level (scratch uifx1 sheets/msg_c14_p1.png, msg_c14_p2.png, msg_nurse.png, app_field_msg.png).
+- [x] **YES / NO = window 0x12** at the left (50, 200) with its own frame / box / pointer (texture 0x0622) - the port
+      showed a reconstructed box over the message's right end (sheets/yesno_zoom.png, yesno_app_zoom.png).
+- [x] **Battle line**: the same shade hugging the text at the element's bottom, font 0 (was the framed box + font 1
+      + shadow) - sheets/battle_msg.png (Dolphin "WES threw a SNAG BALL!" vs port: 0 px off).
+- [x] **Command / move windows**: the tab shows the POKeMON's name (was "What will X do?"), labels white with the red
+      chevron cursor (was a gold label), move names in font 3 (sheets/cmd_zoom2.png, moves_zoom3.png).
+- [x] **Status / stat pictures** (battle/fx/StatusFx1): sleep, poison, bad poison, burn, freeze, paralysis, confusion,
+      love, curse, nightmare, leech seed before their lines (the battle waits for them, MoveFx1's fx1seq wait); the
+      stat colour pictures on every stage change. Camera on the battler: RECONSTRUCTED (Held50's idle shot).
+      Harness SPEED 1: sheets/status_fx_port.png / status_fx_port2.png (poison cloud, confusion stars, accuracy-down).
+- [ ] Left: the cursor's second chevron (Dolphin shows ">>"), the PP field's "22/ 25" spacing, the 3-line stat line
+      (the template has two \1\0 breaks - not checked in Dolphin), the sleep picture not visible on BARBOACH (its
+      particles' joint), the battle camera during the command (a close-up of Wes in the harness; Dolphin: wide).
+- XD: the shade / YES / NO / command changes do not reach XD (its field draws its own box on the instance, its battle
+  HUD runs without the Colosseum window table); GameUi's space rule and StatusFx1 are gated off for XD
+  (field.xd7ui / self.xdBattle; StatusFx1.XD = true to try XD's own wzx_*_status rows).
+Tests: `tests/colosseum_uifx1_test.lua` (43 checks).
+
+## UI+FX round 2 (2026-12-22) - leftovers, summary / bag / battle HUD vs Dolphin, snag HUD, status camera
+
+- [x] Cursor ">>" (the cursor chain 54 -> 55), PP "22/ 25", the party-ball rows (0xF1 / 0xF3) above the HP boxes,
+      HP-box name / level / HP in font 3 (sheets cmd_r2.png, hp_r2.png).
+- [x] Status pictures' camera = the sequence-start shot (0x801D30BC), not Held50's idle shot (status_cam_r2.png).
+- [x] Summary: "/SPECIES", MOVES view mode (no row, empty effect boxes, A INFO -> info mode), "A INFO" only on MOVES,
+      move rows in font 3 with padded PP (summary_r2b.png); bag description line breaks + 24 px rows (bag_r2.png).
+- [x] Snag throw: only the target's HP box while the ball sequence plays (snag_boxes_r2.png; the throw itself
+      matches Dolphin's beats: close-up with the ball, throw, glow, ball - snag_r2.png).
+- Checked, at parity: START menu, sleep picture (no particles on disc: a motion + sound), the 4-line page fits the box
+  (code rule; no Dolphin frame), command window tab.
+- [ ] Left: summary page colours (MOVES green / RIBBONS yellow panels), the "A" icon on INFO / RIBBONS, "PP:" on every
+      move row, the NEW badge, the nature / memo line ("WES's old friend."), the Poke Ball mark by the picture,
+      HP "88 /  90" spacing, bag pocket tints and the scroll arrows with one row, the stat line's 3 rows (no Dolphin
+      frame), P*DA (Dolphin shows its list; the port's gadget opening was shot mid-animation), PC / mart / options /
+      save / level-up / EXP / KO + switch prompts / trainer intro, weather / Shadow aura / Hyper / faint / send-out /
+      damaging moves vs Dolphin (not filmed this round).
+Tests: `colosseum_uifx1_test` 51 checks.
+
+## UI+FX round 3 (2026-12-22) - summary page colours / MOVES layout, bag pocket colour, party panels + action menu
+
+- [x] Summary: per-page panel colours from 0x80096C48 (INFO blue, MOVES green, RIBBONS yellow), the LEARNED MOVES tab
+      with the moves in rows 2..5, "PP:" on every row, no NEW badge / APPEAL-JAM picture in the view mode
+      (scratch uifx1 sheets/summary_r3.png, r3_menus_cmp.png, r3_party_moves.png).
+- [x] Bag: the frame takes the current pocket's colour (0x8001793C).
+- [x] Party: "Do what with X?" under the action window, the action rows white with the chevron cursor chain, panel
+      name / level / HP in font 3 with "%d/%3d".
+- Dolphin batch (one movie per area: dol/mov2/r3menus.txt = party, action, summary x3 pages, second member, bag
+  pockets; r3battle.txt = from c66, A held: snag, "Gotcha!", the after-battle scene): sheets/dol_r3menus.png,
+  dol_r3battle.png. Finding (not changed): outside the command phase the game shows ONLY the HP boxes of the
+  battlers the current action involves (snag target; SPINARAK alone on its turn); the port shows them all.
+- [ ] Left: summary inner panel fill (black in the game, navy in the port), the ball mark, the A icon on RIBBONS, the
+      nature/memo line; party empty slots, the "Exit" button, the START menu staying under the party page; bag
+      scroll arrows; PC, mart, options, save, level-up + stat window, EXP fill, KO / switch prompts, trainer intro,
+      P*DA (the batch movie's P*DA step did not open it); weather / Shadow aura / Hyper / faint / send-out / damaging
+      moves vs Dolphin (the battle batch ended the battle too fast: the snag caught MAKUHITA, SPINARAK fell).
+Tests: `colosseum_uifx1_test` 58 checks.
+
+## UI+FX round 4 (2026-12-22) - HP boxes per action, battle line arrows, summary memo / ball / labels, party Exit + empty slots
+
+- [x] Battle HUD: outside the command phase only the boxes of the POKeMON in the current action (sheets r4_focus.png vs
+      Dolphin dol_r4battle.png - critical hit / EXP / move frames); the EXP / level-up lines carry the arrow.
+- [x] Summary INFO: black panels (was navy), the caught-in ball mark, ESPEON / UMBREON's "<nature> nature." + "WES's old
+      friend.", orange labels, white ability name, HP "71/ 71", "OT/WES", "ID No.58336" (sheets r4_summary.png).
+- [x] Party page: the game's Exit button and the four empty slot panels (r4_party.png).
+- Dolphin: one battle movie without held A from c66 (dol/mov2/r4battle.txt): command, Makuhita's critical hit, EXP, the
+  move windows, CONFUSION's start, the battle's end - sheets/dol_r4battle.png.
+- [ ] Left: the HP-box focus is reconstructed (no code); PC, mart, options, save screen, level-up box + stat window,
+      trainer intro + nameplates, P*DA, weather / Shadow aura / Hyper Mode / send-out side by side (not filmed); START
+      under the party page (harness timing unclear), bag scroll arrows, summary page dots + A icon, name box font.
+Tests: `colosseum_uifx1_test` 64 checks.
+
+## UI+FX round 5 (2026-12-22) - HP-box code search, the critical-hit box, the save page, Dolphin gym battle / P*DA / PC
+
+- [ ] HP boxes per action, code: searched again - the box group open / close 0x80011288 / 0x8001120C are called only
+      from the command / target input (0x80264ADC, 0x8026503C, 0x80264DC8 -> 0x800117BC, 0x80263xxx -> 0x800119A8 /
+      0x80011A1C = windows 0x4B / 0xF6 / 0xFB, the command menus), the end-of-battle close 0x801EF2D4 (list 0x80279B70),
+      the HP window callback 0x800129A8 (no visibility test); the 0x45..0x4A id tables in .data (0x80269458, 0x8027167E
+      ...) have no code references. No per-battler caller found: the rule stays the Dolphin-derived one.
+- [x] The rule refined (Dolphin gym battle, sheets dol_m5gym.png: "ESPEON used CONFUSION!" = ESPEON's box, "SUNKERN
+      fainted!" = SUNKERN's, a send-out = the sent POKeMON's): a motion names only its own battler, so the hit and the
+      "A critical hit!" after it show the target's box alone (was attacker + target).
+- [x] Save page (PcSave58 / FieldShop17, Dolphin K08 sheets/save_r5.png): title "Save" (7005), no PC buttons / PC
+      model under the summary, orange labels, play time "00:40".
+- Dolphin (batched movies, peeks every 1.2-1.5 s): m5gym (from dolphin2 c115: Phenac gym battles - trainer lines,
+      send-outs with their lightning, faint, CONFUSION, the trainer's after-line, the next trainer's elevator entry),
+      m5pda (P*DA, Strategy Memo), m5pc (POKeMON Storage, the PC). Port: sheets/port_intro.png (battle opening: line,
+      ball, lightning, HP boxes at OUT - matches the game's beats), pda_r5.png (P*DA main page at parity).
+- Weather / Shadow aura / Hyper Mode: not filmed (no cheap state); in the port they play the disc's own sequences
+      (Weather1: wzx_amagoi_all / hare / sunaarashi / arare; Battle19 / ShadowAura3: wzx_dark_pokemon*; Hyper45 /
+      HyperHud3 / fx Hyper3) - compared in code only.
+- [ ] Left: the save page's Wes model on the left and its framed "Your progress has been saved!" box; the mart; options;
+      level-up box + stat window (no level-up reached in the movie); KO + switch prompt (the gym battle's foes fainted
+      without a switch prompt); the Strategy Memo page (locked in the harness save).
+
+## UI+FX round 6 (2026-12-22) - level-up stat window, the trainer's challenge line, saved message, mart line, options
+- [x] Level-up stat window (Dolphin m6gym from dolphin2 c116, sheets/statwin_r6.png): after "X grew to Lv. N!" a shade
+      window at (102,328) 357 wide, two rows of three stats (MAX HP / ATTACK / DEFENSE, SP. ATK / SP. DEF / SPEED;
+      fight 11205-11210) with "+N" each; it replaces the line for ~2 s or until A/B (UiFx1Msg.STATWIN, statwin19 event).
+- [x] Trainer challenge line: the game says fight 30317 "<class> <name>\nwould like to battle!" ("COOLTRAINER LIQUI",
+      "RICH BOY DUGO", "LADY GWIN" in the Dolphin gym movies); the class is box25 trainerClass[trainer] -> the class
+      table's common-text name (as online ColoClassNames). The queue keeps id 30318 (PlusBattle's wild intro keys on
+      it); BattleText.format swaps to 30317 when the event carries a class (UiFx1Msg.introLine). XD and unknown
+      classes keep 30318.
+- [x] Save page: after YES the framed "Your progress has been saved!" (15366) as in Dolphin K08 (sheets/save_r6.png).
+- [x] Mart: the held line "NAME x N" (sheets/mart_r6.png).
+- [x] Options (Dolphin o2 from boot, ref/o2_options.png vs the front agent's port shot, sheets/options_r6.png): rows,
+      frames, speaker / pad pictures, help box at parity; the port's text is a little heavier and the row-bar
+      background brighter (front agent's Options2; the Plus run's SHINY ODDS row is the port's own).
+- [ ] Left: the save page's Wes model; the mart price column ("P 300" spacing) and BUY/SELL/QUIT framed flow; PC
+      side-by-side; the KO + switch prompt (no switch prompt in the filmed gym battles).
+
+## UI+FX round 7 (2026-12-22) - mart menu + clerk line + price column, PC icon wheel, save page Wes
+- [x] Mart price column (Dolphin c9): the POKe-dollar sign in a column 69 px left of the price's right edge, the number
+      right-aligned ("P   300"); a wide price pushes the sign left (FieldShop17.PRICE_SIGN_DX).
+- [x] Mart BUY / SELL / QUIT (Dolphin c9_71, sheets/martmenu_r7.png): the rows of 0x62 in a grey notched frame (window
+      0x11's pieces laid out on the measured rect 52,44 118 x 112, the framed windows' gradient + white lines inside),
+      the red-arrow ball cursor (s2 188); the clerk's line under it in the framed window 0x10 - 15009 "Hello! Welcome
+      to our POKeMON MART..." first, 15006 "May I help you with anything else?" after a BUY / SELL (sheets/m7.png).
+- [x] PC main page (Dolphin m7pc from K08, sheets/dol_m7pc.png, pc_r7.png): no PC model - the four icons (windows
+      0x20-0x23, sprites 159 / 161 / 160 / 162) on a wheel (centre 614,293, r 126: chosen left, next above, previous
+      below, drawn over the bars), a quarter turn per choice; the other rows' text dim blue (70,143,180).
+- [x] Save page (Dolphin m7sv from K08, ref/m7sv_save.png, sheets/save_r7.png): Wes's field model in its idle loop left
+      of the summary (UiFx1Msg.drawSaveWes; the turn / lens by eye), the PURIFIED row hidden while 0 are purified.
+- [ ] KO + switch prompt: not filmed (no state where our lead faints quickly; the A-mash gym battles never lost one).
+      Code side: fight 30013 "Use next POKeMON?" is not loaded by an immediate in start.dol; the port opens the party
+      page straight after the faint (FixCore1 (c)), which is what the disc's order implies - UNVERIFIED in Dolphin.

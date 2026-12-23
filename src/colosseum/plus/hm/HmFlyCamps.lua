@@ -97,6 +97,7 @@ function M.add(scr, list)
   st.links = links
   scr.plusCamps = added
   M.stats.camps = M.stats.camps + #added
+  pcall(function() require("src.colosseum.plus.town.MapMarks").sync(scr) end) -- mapmarks1: drawn as the disc's own place marker (smaller), loop-road camps placed beside their town
   return added
 end
 
@@ -167,6 +168,7 @@ end
 
 -- the camp markers + the camp's name in the description box (game space, the map's own ui)
 function M.draw(scr, L)
+  if scr.mapMarks then return end -- mapmarks1: town/MapMarks draws the camps with the disc's marker + its description box
   local ui = scr.ui
   local g = love.graphics
   local k = 1

@@ -21,7 +21,8 @@ return {
       wall = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 56 },
       trim = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 56 },
     },
-    walls = { { -40, -60, 40, 160 }, { -180, -150, -80, -136 }, { 80, -150, 180, -136 }, { -180, 180, -110, 240 }, { 110, 180, 180, 240 } },
+    walls = { { -40, -60, 40, 160 }, { -180, -150, -80, -136 }, { 80, -150, 180, -136 }, { -180, 180, -110, 240 }, { 110, 180, 180, 240 },
+      { -180, -140, -160, -118 }, { -180, 0, -166, 24 }, { 164, -80, 180, -50 }, { 162, 110, 180, 140 } }, -- polishE2 (shape standard 23): rock buttresses out of the straight side walls
     -- polish1 (a bare sand box with flat walls before): sea-worn rock skins on every wall, scree, wet-sand / gravel /
     -- shingle patches, two tide pools (the disc's pool water), driftwood, barnacled rocks and kelp washed in
     polish = {
@@ -118,8 +119,8 @@ return {
     { id = "tide_pool_e", kind = "water", x = 128, y = 0, z = 100, r = 15 }, -- polish1
   },
   finds = {
-    { id = "sea_cave_f1", x = -130, z = -200, item = 24, n = 2 },
-    { id = "sea_cave_f2", x = 130, z = -200, item = 63, n = 1 },
+    { id = "sea_cave_f1", x = -130, z = -152, --[[ polishE: was inside its crate (z -200) ]] item = 24, n = 2 },
+    { id = "sea_cave_f2", x = 130, z = -152, --[[ polishE: was inside its crate (z -200) ]] item = 63, n = 1 },
     { id = "sea_cave_f3", x = 0, z = 200, item = 22, n = 3, hidden = true },
   },
   npcs = {  },

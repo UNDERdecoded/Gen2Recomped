@@ -3222,6 +3222,53 @@ PowerPC code.
   battle-win table r13 - 0x789C (common_rel data +0x1A34, 8 rows: u16 flag, u32 battle key - flags
   2910-2916). None holds 2683.
 
+### Phenac Stadium's doors, the card room's (missing) way in, native 128 - read (story round 79)
+
+* **Interaction rows** (common_rel, 0x1C bytes): floor 13 (M1_stadium_1F) has five - plane 4 walk-into WARP to floor 3
+  entry 7, planes 0 / 1 come-near DOOR 6 / 7 (common fn 5), planes 2 / 3 press-A message 15259; floor 128 (M1_carde_1)
+  three - plane 2 the PC (common fn 13, p 128 / 1), plane 1 WARP to floor 13 entry 2, plane 0 its own fn 1 (door 167).
+  No row on the disc warps INTO floor 128, and no script's native 95 / 125 / 161 / 246 names it: the USA game has no
+  way into the card room.
+* **Doors 6 / 7** (door table rows: floor 13, kind 1, open flags 8 / 9, needed flag 2487, collision objects 0 / 7).
+  M1_stadium_1F fn 2 (pre): clears 2487, objects 5 / 6 on. fn 7 (the receptionist, message 23447): YES / YES ->
+  native 124 (a Shadow check: 23449) -> 23450, sets 2487, native 188 (0), objects 5 / 6 off. fn 4 (main): native 58
+  boxes (61.83 .. 89.26, -35.25 .. -33.2) or (-93 .. -58, same z) with 2487 set -> the four double battles (native 152
+  rows 37-52 by the flags 2834-2837), heals (216), the prize (187 / 133 / 132, 23454, item 23484) or the loss (23455);
+  clears 2487 and `call fn 10`. fn 10: N92 -> native 96 (room, 6 / 7, 3) shut at once, 118 (5 / 6, 1), Wes (0, 0, 18),
+  Rui (0, 0, 30), fade in (28 (2, 1.0), 29 (1)).
+* **Native 128** = 0x801141D8 (r3, r4, r5): the transition record 0x80408378 +0x3C = r3 (a floor), +0x40 = r4 (the floor
+  come from), +0x44 = r5 (byte, the entry); +0x51 (native 161's pending byte) = 0. The trade desk (M1_pc_B1 fn 7) runs
+  128 (92 (), 94 (), 1) before 235 / 198; the common script's PC function (13) runs 128 then 98. It is the place a
+  menu floor returns to; not a walk.
+
+### The speaker variable, the bubble mark, sequence 161, the trade desk and the e-Reader natives - read (story round 78)
+
+* **Variable 0x59** (0x80189990, the talk start; 0x8018A1FC .. 0x8018A24C): the talked-to character's room row +0x08
+  (0x80116EE0 on 0x801170A4(scope, id) = the room table's 0x24-byte row) indexes common_rel's 8-byte table at r13 -
+  0x789C (u16 flag, u16 0, u32 name id; 607 rows): flag 0 or set (0x801902E0) -> the name id, else 0xFA3. Stored by
+  0x80132A38 -> 0x80132B20 (sth r13 - 0x597E), read by the code-0x59 handler 0x801316A0. 1,350 English lines start
+  "\1Y: ". Message 0xFA3 is U+2031 alone.
+* **U+2031** is a font glyph, not a code (no compare in start.dol): common_rel fonts 0 (22 px, 22 wide, ink row 6) and
+  1 (18 px) draw a SPEECH BUBBLE; fonts 2-4 a blank. 1,487 lines start "U+2031: " (generic townspeople).
+* **Sequence 161** (the HO-OH gift, 0x80265F94 -> 0x801DDD28(model, 161, 4)): row 161 of 0x803727C8 = archive 0x672
+  `wzx_present_00`, file 0x11622000: an 800-byte .wzx with count 1 (no records) and a head DAT (scene_data: camera set
+  - eye (6.469, 17.28, 38.601), interest (-0.795, 10.145, 0.829), near 0.1, far 32768, fov 50.491, viewport 640 x 480;
+  light set - ambient 0x4C4C4C, one infinite white light along (1, 1, 1)/sqrt 3).
+* **Natives**: 198 (0x80032564) scene 0x394 pokemonchange_menu (main 0x80031B4C: state 0 polls the GBA link
+  0x800849B4; the lost link shows p_exchange 0x4448 = 17480); 199 (0x801C8DD0 -> 0x8001D8E8(1, list, count, x, y))
+  a list menu of message ids passed by reference; 200 (0x801C89F8) the e-Reader registration talk (0x3B61, 0x3B62,
+  link set-up 0x8007B090, polls 0x8007AB10, 0x3B63 / 0x3B64 / 0x3B66 / 0x3B82 / 0x3B6C questions, success 0x3B6F /
+  0x3B80 / 0x3B81 / 0x3B6A, failure 0x3B83); 201 / 202 (0x80035DA0 / 0x80035D70) scene 0x393 with byte r13 - 0x63E7 =
+  0 / 1; 212 (0x80089C10) the save's e-Reader block in use; 123 (0x801CB078) party slots holding a species; 235
+  (0x801C766C) restart words 5 / 7 / 8 = here, then the save 0x801D0748(4, 2, 0), 1 when it saved. carde_menu's
+  message table `card_e` (ids 15187-15571, 17011, 17645) is in no room archive. Its e-Reader name uses U+03B2 (the
+  font's "e" logo glyph).
+* **M1_carde_1**: fn 9 (row 2) = registration (212 -> 15236, else native 200); fn 8 (row 1) = the info counter
+  (15205 + native 199 over RECORD / PANEL BATTLES / ENDLESS BATTLES / CANCEL; RECORD: native 220 -> 15207 or 15211,
+  then native 202 either way); fn 1 (plane 0) = the capsule (needs local 4 from a registration; else 15237).
+  M1_pc_B1 fn 7 = the trade desk (flag 1144; 15250 + native 199 TRADE / INFO / CANCEL; TRADE: 15251, native 11,
+  natives 92 / 94 / 128, 235 == 1 -> 198; INFO: 15252 + native 199 over 17412-17414 + CANCEL).
+
 ### Dome 9's slots, trainer +0x04, the field's OPA / XLU order - read (story round 77)
 
 * **Dome 9's four wall slots**: method-4 rows on planes 0 / 1 / 3 / 2 run fns 12-15, which register items 533-536
@@ -5269,3 +5316,108 @@ DoorHold66).
   port's DoorWalk64 judged "the door's wait is over" by the thread leaving "wait" or waiting LONGER; D4_dome_2 fn 4
   (N96 door 4 state 2, then its main loop's `wait 1`) never looked over, so Wes kept 0x80000000 and native 31's pass
   never tested a plane in the dome (from d41d_s03). Round 67: a thread waiting at another pc has left the door's wait.
+
+### The field message box, YES / NO, the battle line, the command windows, status pictures (start.dol) - read (UI+FX round 1)
+
+`field/UiFx1Msg.lua`, `battle/fx/StatusFx1.lua`, one line each in `field/GameUi.lua` (space), `field/FieldEvents.lua`
+(install), `battle/fx/Fx1.lua` (install). Checked on Dolphin frames (Phenac mart talk, the POKeMON CENTER nurse, the
+Phenac stadium double battle; scratch `colosseum/uifx1`). Note: Dolphin's frame dumps of this game are 640 x 512 (the
+display stretch); scale them to 480 lines before measuring - the UI is a plain 640 x 480 space.
+
+* **Talk = window 0x40, a SHADE** (natives 7 / 54 / 182 / 224 -> 0x801067E8 / 0x80106698 -> 0x801026A4; the style
+  byte r13 - 0x7CF0 = 3; the style table 0..9 -> windows 0x40, 0xF, 0x10, 0x40, 0x50, 0x51, 0x10C, 0xE6, 0xE8, 0x107).
+  Element 102 (53, 303, 535 x 121) is drawn by callback 0x801058CC: the origin 0x800FE6D0(x, y + h - 4 - h) =
+  (53, 299) (for 0x50 the h subtracted is the TEXT's, 0x800FA444: the line sits on the element's bottom), then
+  0x8001EC08(0, 2, w, h, alpha, halve = 1 for 0x40..0x50, 0 for 0x10C): corners (x, y) / (x + w, y + h + 2) with
+  y counted twice, 8-point arcs per corner (angle 2 pi i / 32), a FAN from the centre (x + w / 2, y + h / 2) to the
+  radius-15 ring in black at the alpha (255 halved = 0.5), a STRIP from that ring to the radius-30 ring at alpha 0.
+  Measured: 0.50 black, soft edge 15 px, x 38 .. 602 solid. The framed teal boxes (0xF / 0x10, texture 0x031A, the
+  Poke Ball mark sprite 189) are the menus' (0x80106D3C with style 1 / 2: the mart's own lines).
+* **Text slot renderer 0x800FC7E0**: a space advances (font cell width >> 1) x scale (0x800FCEB4; the menus' renderer
+  0x800FD3F0 too) - 11 in font 0, 9 in fonts 1 / 3, 6 in 2 / 4 (the glyph rows' own space advance is 8 / 7 / 9 / 5);
+  a glyph advances its width byte; a missing glyph cell + 2. Control code handlers by code at the slot table
+  (r13 - 0x7D18) + 0x28. A new line (0x801327E0): pen x = origin, pen y += scale x (cell height + the slot's signed
+  spacing byte +0x42) - 33 px in the message box (22 + 11). Talk text: font 0, white, no shadow, lines from the
+  origin (a page is never centred; four lines fit). Typing: one character a 60 Hz frame (Dolphin c14).
+* **The page-wait arrow** (slot +0x46, set when another page follows; not on the last page, not under a choice):
+  0x800FD1E4 draws sprite 185 (texture 0x031A, cyan, 18 x 19) at the pen + (2, 8 + trunc(4 cos(pi c / 25))), c a
+  frame counter mod 50 (r13 - 0x5BB8).
+* **YES / NO = window 0x12** (native 11 = 0x8001E184 runs it, not 0x11): at (50, 200) - the dark box 341 (alpha 179),
+  the frame 342, YES / NO (common 102 / 103) at (113, 217) / (113, 246), the pointer 343 on the chosen row
+  (texture 0x0622). The question's page stays in the box without its arrow.
+* **Battle line (window 0x50)**: the same shade sized to the WHOLE message's text (not the typed part), font 0 at
+  (53, 378 + 64 - 4 - text height); one row = 23 high ("WES threw a SNAG BALL!" at (53, 415) in Dolphin).
+* **Command / move windows (0x4B / 0x4C)**: the tab (element 180 / 193, a callback) shows the POKeMON's NAME in font 0
+  at (62, 326); every label is white; the chosen row carries its cursor sprite (the elements' second sprite 54, the
+  red chevrons on menu_009). The move names are in the narrow font 3. RECONSTRUCTED: the tab's y (-6 from the element).
+* **Status / stat pictures** (kind-4 sequences by number, the 0x803727C8 rows): 0x26 / 0x27 red up / down, 0x28 /
+  0x29 green, 0x2A / 0x2B blue, 0x2C / 0x3C gray, 0x2D purple up, 0x2E sleep, 0x2F paralysis, 0x30 freeze, 0x31 burn,
+  0x32 poison, 0x33 bad poison, 0x34 confusion, 0x35 curse, 0x36 nightmare, 0x37 love, 0x38 leech seed, 0x39 berry,
+  0x3B neoharu. 0x8021E288 (status 1) / 0x8021E04C (status 2) start them on the battler; the stat change 0x80221104
+  (effects 0x0F..0x1C, jump table 0x8039A1C8) / 0x80222110(dir, stat): ATTACK / SP. ATK red, DEFENSE / SP. DEF /
+  EVASIVENESS green, SPEED blue, ACCURACY gray. Before this round no battle code played them.
+
+### UI+FX round 2: cursor chains, party balls, the status pictures' camera (start.dol) - read
+
+* **A cursor object is a chain** (0x80104CA0): the chosen element's second sprite, then each sprite row's +0x14 next
+  row until a row with flag 0x80; each piece at the element's point + the row's signed bytes 5 / 6, its own size and
+  loop (row 54 -> 55 on the battle menus: the big chevron at (-15, 0), the small one at (-18, 3) on loop 56 = ">>").
+* **Party balls** (windows 0xF1 player / 0xF3 foe at y 39, six 15 x 15 slots; 0xF2 / 0xF4 at y 170 unused here):
+  slot callback 0x8000FFA8 (element 4522 + k = slot k) draws by the slot's state 0 / 1 / 2 / 3 sprite 436 (empty)
+  / 940 (healthy, red) / 942 (fainted, dark) / 941 (status, grey) on menu003; the first element is the slot next to
+  the HP boxes. Shown with the command windows.
+* **Status pictures' camera**: 0x8021E288 / 0x8021E04C load (0x801DDD28) and start (0x801DA9E8) the sequence; every
+  sequence start places its shot (0x801DBCCC -> 0x801D30BC): the sequence's camera, else the procedural shot of the
+  battler with the head's motion byte. The sleep picture (wzx_nemuri_status) holds only a type-6 record and a sound
+  (motion 2): no particles on disc.
+* Dolphin (no code read): the summary prints the species as "/UMBREON"; the MOVES page opens with no row chosen and
+  empty effect boxes, "A INFO" on its bar (A = the row cursor + POWER / ACCURACY / description); move rows and PP in
+  font 3, PP "18/ 25"; the battle's HP-box names / numbers in font 3; the bag description keeps its message's line
+  breaks, rows 24 apart; from "WES threw a SNAG BALL!" to the ball's end only the target's HP box shows.
+
+### UI+FX round 3: the summary's page colour, the bag's pocket colour (start.dol) - read
+
+* **Summary page colour**: element callback 0x80096C48 reads window 0x53's page index (+0x95) and writes the element's
+  colour bytes (+0x64..0x66) from three float RGB rows at 0x8026F5C0: INFO (40, 200, 255), MOVES (55, 255, 210),
+  RIBBONS (240, 255, 5). Its elements (the DOL's element rows at 0x802EF0A8 + 28 i, +0x14): 217, 232, 233, 276-313,
+  345-367, 416-438, 462, 463, 485-498, 501, 1366-1402 (field/UiFx1Summary). The MOVES page's first row frame holds the
+  LEARNED MOVES tab (sprite 289, menu_013); the moves sit in rows 2..5, "PP:" (message 11240, elements 411-415) on
+  each; the NEW badge (element 394) and the APPEAL / JAM picture (385) belong to the learn-move / info views.
+* **Bag frame colour**: callback 0x8001793C colours elements 511-514, 521, 522, 537-542, 544, 545 with the CURRENT
+  tab row's +0x00 RGB (table 0x80266918; Dolphin: TMs green, BERRIES blue, KEY ITEMS purple, ITEMS white).
+* Dolphin (no code read): the party action prompt is pocket_menu 11102 ("Do what with X?"); party panels print name /
+  level / HP in font 3 ("91/ 93"); the action rows are white with the chosen row's cursor chain.
+
+### UI+FX round 4: HP boxes outside the command phase, the summary's memo and ball mark (start.dol + Dolphin)
+
+* **HP boxes**: the command input opens every box (0x80264C78 / 0x80265280 -> 0x80011288, window 0xFF + 0x45..0x4A),
+  the battle end closes them (0x801EF2D4, the window list at 0x80279B70). Outside the command phase Dolphin shows only
+  the boxes of the POKeMON the current action involves (the attacker during its move, the target during the hit / "A
+  critical hit!", the gainer during "gained ... EXP. Points!", the snag target). The per-action open was NOT found:
+  the port's rule (field/UiFx1Msg.focus) is RECONSTRUCTED from those frames: the POKeMON of the current event (mon,
+  targets, line variables), kept while a line names none.
+* **Battle lines that wait for A** (EXP / level-up / learned) carry the page arrow (sprite 185); auto-advancing lines
+  ("A critical hit!", "WES threw a SNAG BALL!", "Gotcha!") do not (Dolphin).
+* **Summary memo** (0x80095B40): species 0xC4 / 0xC5 (ESPEON / UMBREON) print 11235 "<nature> nature." and the memo
+  11236 "<player>'s old friend."; other members 11213 (the memo's other cases 11237 fateful encounter, 11238 met at a
+  distant land, 11239 received from DUKING depend on the origin fields: not ported). Labels with colour code 0x38
+  ("\1 8") are orange (Dolphin 248, 168, 0).
+* **Ball mark** (element 267, callback 0x800965C8 case 0x10B): the member's ball (+0x0F) < 13 -> sprite from the u16 table
+  0x802EED28 (POKe BALL 244, ULTRA 51, GREAT 243, MASTER 50, ...).
+* **Party page**: window 0x63's own Exit button (element 950, sprites 430 / 431, label 951 = common 7006) and the empty
+  slots' panels.
+
+### UI+FX round 6: challenge line, level-up stat window
+- Fight 30317 = "\1\" \1#\1\0would like to battle!" (code 0x22 trainer class, 0x23 trainer name); 30318 =
+  "\1% wants to battle!" (0x25 name). The game uses 30317 for a trainer battle (Dolphin: "LADY GWIN would like to
+  battle!"). Class name = box25 trainerClass[trainer id] -> ColoImport4.classMap(online4)[class] -> common text.
+- Level-up stat window (Dolphin, 640x480 frame): shade window x 102, y 328, w 357, two rows 32 apart; labels fight
+  11205-11210 at x 102 / 302, "+N" at 217 / 417, values right-aligned at 259 / 459 (MEASURED from the frame).
+
+### UI+FX round 7: mart menu, PC icon wheel (MEASURED from Dolphin frames, 640 x 480)
+- Mart menu 0x62: rows at (100, 60 + 30k), font 1 white, cursor = the rows' s2 188 at the sprite row's offset; the
+  frame's visible grey x 52..169, y 44..155, 12 px sides / 6 px top like window 0x11's pieces (187 / 184 corners,
+  186 sides, 183 middles on texture 0x031A). Price rows: sign x 529, digits end x 598.
+- PC main page: icon centres chosen (488, 299), next (607, 167), previous (626, 418) -> wheel (614, 293) r 126.
+  Unchosen row text (70, 143, 180). Icons: 159 POKeMON (0x23), 161 Items (0x21), 160 Save (0x22), 162 Exit (0x20).
+- Save page: Wes (field model, idle) head y ~157, feet ~397, centre x ~215; YES / NO over his legs.

@@ -46,7 +46,8 @@ return {
       sink = 6,
       lumps = { { x = -60, z = 190, r = 10, h = 10 }, { x = 60, z = 190, r = 10, h = 10 } },
     },
-    polish = {
+    polish = { doorways = { { x = 0, z = -234, y = 108, f = 0, kind = "rock", w = 26, h = 30, depth = 12 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = { inset = 5, peaks = 24, tint = { 198, 152, 126 } }, scree = { n = 1.4, r = 6, h = 5 },
       patches = { { x = 0, z = 120, r = 50, s = "ash", tint = { 150, 120, 98 } } },
     },
@@ -109,6 +110,12 @@ return {
     { id = "lq09_crownstep", x = 0, y = 108, z = -184, w = 50, d = 26, script = "lq09.well_top" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_stack", x = 53, y = 0, z = 170, f = 180, scale = 0.61, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -68, y = 0, z = 178, f = 300, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_h", x = -60, y = 0, z = 124, f = 345, scale = 0.68, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.rock_shards", x = 79, y = 0, z = 125, f = 270, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_pair_low", x = 90, y = 0, z = 147, f = 225, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_stack", x = -68, y = 0, z = 93, f = 150, scale = 0.58, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- the wheels (the Under's valve gear by reference), the purge in red, the duct trunks up the walls
     { id = "w0_gear", piece = "cipher_lab.floor_clamp", x = 0, y = 0, z = 124, f = 0, scale = 0.9, solid = false },
     { id = "w1_gear", noSeat = true, piece = "cipher_lab.floor_clamp", x = -190, y = 36, z = 30, f = 90, scale = 0.9, solid = false },

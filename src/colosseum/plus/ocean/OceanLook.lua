@@ -154,6 +154,15 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 }
 #endif
 ]]
+-- kyogre14: the squall's translucent cloud (the solid shader writes alpha 1: its clear rims drew opaque)
+local SH_VEIL = VS .. [[
+#ifdef PIXEL
+vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
+{
+    return color;
+}
+#endif
+]]
 local SH_ADD = VS .. [[
 #ifdef PIXEL
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
@@ -205,10 +214,19 @@ uniform Image noiseTex;
 uniform vec3 sky;
 uniform vec3 pools[16];
 uniform int np;
-uniform vec4 edges[128];
+uniform vec4 edges[192]; // kyogre15: 128 -> 192 (the Isles' outline with the sea expansion: 175 edges)
 uniform int ne;
+uniform vec4 obox;     // kyogre15: the OPEN SEA's box (the lake outline's bounds): its sides are no shore (no foam, no shallows)
+uniform float openSea; // kyogre15: 1 = the open-sea plane / the flat rim drawn by this shader (deep water everywhere, opaque)
+uniform vec3 shoals[8]; // kyogre16: SHOALS { x, z, r } - water over a reef: shallow turquoise, coral showing through (no shore, no foam)
+uniform int nsh;
+bool onBox(vec4 e) {
+    return (abs(e.x - obox.x) < 0.5 && abs(e.z - obox.x) < 0.5) || (abs(e.x - obox.z) < 0.5 && abs(e.z - obox.z) < 0.5)
+        || (abs(e.y - obox.y) < 0.5 && abs(e.w - obox.y) < 0.5) || (abs(e.y - obox.w) < 0.5 && abs(e.w - obox.w) < 0.5);
+}
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
+  if (openSea < 0.5) {
     // kyogre2: exactly the pools' union (a smooth round shore, not the 8 u cells): the distance in from the shore
     // a SMOOTH union (no seams where one pool meets the next), the line wobbled a little by the noise (a natural shore)
     float acc = 0.0;
@@ -221,13 +239,13 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
         // kyogre2: an OUTLINE lake (bays, headlands, the island's inlet): inside by the crossings, in from the nearest edge
         bool inside = false;
         float dmin = 1e9;
-        for (int i = 0; i < 128; i++) {
+        for (int i = 0; i < 192; i++) {
             if (i >= ne) break;
             vec4 e = edges[i];
             if (((e.y > vWorld.z) != (e.w > vWorld.z)) && (vWorld.x < (e.z - e.x) * (vWorld.z - e.y) / (e.w - e.y + 1e-6) + e.x)) inside = !inside;
             vec2 ab = e.zw - e.xy;
             float tt = clamp(dot(vWorld.xz - e.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-            dmin = min(dmin, distance(vWorld.xz, e.xy + ab * tt));
+            if (!onBox(e)) dmin = min(dmin, distance(vWorld.xz, e.xy + ab * tt));
         }
         inD = inside ? dmin : -dmin;
     }
@@ -235,10 +253,19 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     inD = min(inD, inD + wob);
     if (inD < 0.0) discard;
     color.r = clamp(inD / 40.0, 0.0, 1.0);
+  } else { color = vec4(1.0, 1.0, 1.0, 1.0); }
     float n1 = Texel(noiseTex, vWorld.xz / 70.0 + vec2(t * 0.020, t * 0.013)).r;
     float n2 = Texel(noiseTex, vWorld.xz / 23.0 - vec2(t * 0.045, -t * 0.03)).r;
     float rip = n1 * 0.6 + n2 * 0.4;
     float inK = clamp(color.r, 0.0, 1.0);
+    float shoalK = 1.0; // kyogre16
+    if (openSea < 0.5) {
+        for (int i = 0; i < 8; i++) {
+            if (i >= nsh) break;
+            shoalK = min(shoalK, distance(vWorld.xz, shoals[i].xy) / max(1.0, shoals[i].z));
+        }
+        inK = min(inK, mix(0.3, 1.0, smoothstep(0.35, 1.0, shoalK)));
+    }
     vec3 shallow = vec3(0.22, 0.58, 0.60);
     vec3 deep = vec3(0.04, 0.20, 0.30);
     vec3 c = mix(shallow, deep, smoothstep(0.0, 1.0, inK));
@@ -248,7 +275,19 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     float foamBand = 1.0 - smoothstep(0.02, 0.16 + 0.05 * sin(t * 1.3 + vWorld.x * 0.05), inK);
     float foam = foamBand * smoothstep(0.35, 0.75, n2 + 0.25 * sin(t * 2.0 + vWorld.z * 0.08));
     c = mix(c, vec3(0.92, 0.97, 1.0), foam * 0.75);
+    if (shoalK < 1.0) { // kyogre16: the reef under the shoal - coral and weed patches through the clear water
+        float cp = smoothstep(0.52, 0.72, Texel(noiseTex, vWorld.xz / 11.0).r) * (1.0 - smoothstep(0.55, 1.0, shoalK));
+        float wp = smoothstep(0.58, 0.78, Texel(noiseTex, vWorld.xz / 17.0 + vec2(0.37, 0.11)).r) * (1.0 - smoothstep(0.5, 1.0, shoalK));
+        c = mix(c, vec3(0.78, 0.46, 0.44), cp * 0.32);
+        c = mix(c, vec3(0.30, 0.42, 0.22), wp * 0.25);
+    }
     float a = mix(0.82, 0.94, inK);
+    if (openSea > 0.5) {
+        // far out the sea darkens a little toward the horizon (the old plane's gradient); opaque
+        vec2 ctr = (obox.xy + obox.zw) * 0.5;
+        float far = smoothstep(1400.0, 6500.0, distance(vWorld.xz, ctr));
+        return vec4(c * mix(1.0, 0.82, far), 1.0);
+    }
     return vec4(c * color.g, a * color.a);
 }
 #endif
@@ -479,7 +518,63 @@ local function storeOf() local L = OF(); local se = L and L.session; return se a
 local function test(c) local st = storeOf(); if not st then return c == nil end; return Rules.test(c, st) end
 
 -- kyogre10: the far storm's cloud wall: puffs of dark cloud stacked round an arc facing the room (pure; tests count)
+-- kyogre14: a SQUALL (fs.squall = true): no opaque quad anywhere - layered translucent rain curtains whose alpha fades to
+-- nothing at their sides and top (a 3-column strip per panel), and soft cloud domes (fans: dense middle, clear rim); drawn
+-- without depth writes. (The opaque wall's flat underside and puff bodies read as a black slab from the shoals' mouth.)
+function M.squallVerts(fs)
+  local v = {}
+  local cx, cz, R, H = fs.x, fs.z, fs.r or 380, fs.h or 260
+  local cr, cg, cb = 0.2, 0.22, 0.27
+  local function P(x, y, z, a, k) k = k or 1; return { x, y, z, 0, 0, cr * k, cg * k, cb * k, a } end
+  -- the curtains: three rings, panels facing out from the middle
+  for ring = 1, 3 do
+    local rr = R * (0.55 + 0.2 * ring)
+    local n = 14 + ring * 6
+    for i = 1, n do
+      local a = (i + 0.5 * ring) / n * 2 * pi
+      local hx = hash(i * 7 + ring, 3, 11)
+      local px, pz = cx + cos(a) * rr * (0.9 + 0.2 * hx), cz + sin(a) * rr * (0.9 + 0.2 * hash(i, ring, 5))
+      local ux, uz = -sin(a), cos(a)
+      local w = R * (0.18 + 0.12 * hash(i, ring, 9))
+      local top = H * (0.55 + 0.35 * hash(i, ring, 13))
+      local mid = top * 0.55
+      local al = (0.3 - 0.05 * ring) * (0.8 + 0.4 * hx)
+      local k = 0.8 + 0.25 * ring
+      -- columns: left edge (clear), middle, right edge (clear); rows: sea (half), middle (full), top (clear)
+      local xs = { -w, -w * 0.35, w * 0.35, w }
+      local ca = { 0, 1, 1, 0 }
+      local ys, ya = { 0, mid, top }, { 0.6, 1, 0 }
+      for c = 1, 3 do
+        for r = 1, 2 do
+          local function V(ci, ri) return P(px + ux * xs[ci], ys[ri], pz + uz * xs[ci], al * ca[ci] * ya[ri], k * (ri == 1 and 0.8 or 1)) end
+          quad(v, V(c, r), V(c + 1, r), V(c + 1, r + 1), V(c, r + 1))
+        end
+      end
+    end
+  end
+  -- the cloud cap: soft domes (fans) - dense middle, clear rim
+  for i = 1, fs.puffs or 44 do
+    local a = (i / (fs.puffs or 44)) * 2 * pi
+    local px, pz = cx + cos(a) * R * (0.3 + 0.6 * hash(i, 3, 17)), cz + sin(a) * R * (0.3 + 0.6 * hash(i, 5, 2))
+    local w = R * (0.3 + 0.2 * hash(i, 7, 4))
+    local cy = H * (0.6 + 0.3 * hash(i, 9, 6))
+    for k2 = 0, 1 do
+      local ang = a + k2 * pi / 2
+      local ux, uz = cos(ang), sin(ang)
+      local N = 12
+      for j = 0, N - 1 do
+        local a0, a1 = j / N * 2 * pi, (j + 1) / N * 2 * pi
+        v[#v + 1] = P(px, cy, pz, 0.5, 1.15)
+        v[#v + 1] = P(px + ux * cos(a0) * w, cy + sin(a0) * w * 0.45, pz + uz * cos(a0) * w, 0, 1.3)
+        v[#v + 1] = P(px + ux * cos(a1) * w, cy + sin(a1) * w * 0.45, pz + uz * cos(a1) * w, 0, 1.3)
+      end
+    end
+  end
+  return v
+end
+
 function M.farStormVerts(fs)
+  if fs and fs.squall then return M.squallVerts(fs) end
   local v = {}
   local cx, cz, R, H = fs.x, fs.z, fs.r or 380, fs.h or 260
   local n = fs.puffs or 46
@@ -529,7 +624,37 @@ function M.farStormFx(fs, t)
   local v = {}
   local cx, cz, R, H = fs.x, fs.z, fs.r or 380, fs.h or 260
   local base = H * 0.22
-  for i = 1, fs.curtains or 26 do
+  if fs.squall then
+    -- kyogre14: the squall's RAIN STREAKS (thin, slanted, falling) and the WHITECAPS at its foot (foam streaks on the water)
+    base = H * 0.55
+    local wy = (fs.seaY or 0.8) + 0.35
+    for i = 1, fs.streaks or 160 do
+      local a = hash(i, 1, 9) * 2 * pi
+      local rr = R * (0.45 + 0.6 * hash(i, 2, 8))
+      local x, z = cx + cos(a) * rr, cz + sin(a) * rr
+      local len = 40 + 50 * hash(i, 4, 1)
+      local y = base - ((t * (160 + 60 * hash(i, 5, 3)) + hash(i, 6, 7) * base) % base)
+      local sl = 0.35 * len
+      local k = 0.10 + 0.05 * hash(i, 8, 2)
+      quad(v, { x - 0.7, y, z, 0, 0, k, k * 1.05, k * 1.15, 1 }, { x + 0.7, y, z, 0, 0, k, k * 1.05, k * 1.15, 1 },
+        { x + 0.7 + sl, y - len, z, 0, 0, 0, 0, 0, 1 }, { x - 0.7 + sl, y - len, z, 0, 0, 0, 0, 0, 1 })
+    end
+    for i = 1, fs.caps or 140 do
+      local a = hash(i, 11, 3) * 2 * pi
+      local rr = R * (0.85 + 0.35 * hash(i, 12, 4))
+      local x, z = cx + cos(a) * rr, cz + sin(a) * rr
+      local life = 2 + 2 * hash(i, 13, 5)
+      local ph = ((t + hash(i, 14, 6) * 9) / life) % 1
+      local k = 0.32 * sin(ph * pi)
+      local ux, uz = -sin(a), cos(a)
+      local len = 8 + 10 * hash(i, 15, 7)
+      local dx, dz = cos(a) * 1.6, sin(a) * 1.6
+      quad(v, { x - ux * len, wy, z - uz * len, 0, 0, 0, 0, 0, 1 }, { x + ux * len, wy, z + uz * len, 0, 0, 0, 0, 0, 1 },
+        { x + ux * len * 0.6 + dx, wy, z + uz * len * 0.6 + dz, 0, 0, k, k * 1.04, k * 1.08, 1 },
+        { x - ux * len * 0.6 + dx, wy, z - uz * len * 0.6 + dz, 0, 0, k, k * 1.04, k * 1.08, 1 })
+    end
+  end
+  for i = 1, fs.squall and 0 or (fs.curtains or 26) do
     local a = (i / (fs.curtains or 26)) * 2 * pi + hash(i, 1, 9)
     local rr = R * (0.3 + 0.6 * hash(i, 2, 8))
     local x, z = cx + cos(a) * rr, cz + sin(a) * rr
@@ -570,6 +695,82 @@ function M.farStormFx(fs, t)
 end
 
 -- ---- the 3D pass ----------------------------------------------------------------------------------------------------
+-- kyogre16: the kelp's fronds at time t over water at height wy (pure: the tests count and bound them)
+function M.kelpVerts(oc, t, wy)
+  local v = {}
+  for ci, k in ipairs((oc and oc.kelp) or {}) do
+    local n = k.n or k[3] or 6
+    local L = k.len or 34
+    local seed = k.seed or ci * 17
+    for i = 1, n do
+      local h1, h2 = hash(i, seed, 3), hash(i, seed, 7)
+      local bx, bz = k.x or k[1], k.z or k[2]
+      bx, bz = bx + (h1 - 0.5) * 22, bz + (h2 - 0.5) * 22
+      local a0 = h1 * 6.283 + sin(t * 0.35 + i) * 0.35
+      local seg = 9
+      local len = L * (0.65 + 0.6 * h2)
+      local px, pz = bx, bz
+      local prev
+      local col0 = { 0.17, 0.21, 0.09 } -- (by eye r16: the first fronds read as yellow twigs)
+      for sgi = 0, seg do
+        local u = sgi / seg
+        -- the frond bends with the swell: its heading waves along its length and in time
+        local a = a0 + sin(t * 1.1 + u * 4.2 + i * 1.7) * 0.42 * u
+        if sgi > 0 then px, pz = px + cos(a) * len / seg, pz + sin(a) * len / seg end
+        local w = (3.4 - 2.2 * u) * (k.w or 1)
+        local nx, nz = -sin(a) * w, cos(a) * w
+        local y = wy + 0.12 + 0.25 * sin(t * 1.6 + u * 6 + i) * u
+        local kk = 0.85 + 0.35 * u
+        local c = { col0[1] * kk + 0.07 * u, col0[2] * kk + 0.09 * u, col0[3] * kk + 0.02 * u }
+        local L1 = { px - nx, y, pz - nz, 0, 0, c[1], c[2], c[3], 1 }
+        local R1 = { px + nx, y, pz + nz, 0, 0, c[1] * 0.85, c[2] * 0.85, c[3] * 0.85, 1 }
+        if prev then quad(v, prev[1], prev[2], R1, L1) end
+        prev = { L1, R1 }
+        -- leaf blades off the frond and a gas bladder every other segment
+        if sgi > 0 and sgi < seg and sgi % 2 == 0 then
+          local side = (sgi % 4 == 0) and 1 or -1
+          local la = a + side * 1.0
+          local lx, lz = px + cos(la) * 7.5, pz + sin(la) * 7.5
+          local cb = { c[1] * 1.1, c[2] * 1.15, c[3] }
+          quad(v, { px, y + 0.02, pz, 0, 0, cb[1], cb[2], cb[3], 1 }, { px + cos(a) * 2, y + 0.02, pz + sin(a) * 2, 0, 0, cb[1], cb[2], cb[3], 1 },
+            { lx + cos(a) * 1.5, y + 0.04, lz + sin(a) * 1.5, 0, 0, cb[1] * 0.9, cb[2] * 0.9, cb[3], 1 }, { lx, y + 0.04, lz, 0, 0, cb[1] * 0.9, cb[2] * 0.9, cb[3], 1 })
+          local bc = { 0.34, 0.30, 0.12 }
+          quad(v, { px - 0.9, y + 0.06, pz - 0.9, 0, 0, bc[1], bc[2], bc[3], 1 }, { px + 0.9, y + 0.06, pz - 0.9, 0, 0, bc[1], bc[2], bc[3], 1 },
+            { px + 0.9, y + 0.06, pz + 0.9, 0, 0, bc[1] * 0.8, bc[2] * 0.8, bc[3] * 0.8, 1 }, { px - 0.9, y + 0.06, pz + 0.9, 0, 0, bc[1] * 0.8, bc[2] * 0.8, bc[3] * 0.8, 1 })
+        end
+      end
+    end
+  end
+  return v
+end
+
+-- kyogre15: the OPEN SEA's box - in a room whose rim opens on the sea (rimCap.sea), the bounds of the lake's outline
+-- (its first water pool's poly): the outline's sides lying on it are open water, not shore. Elsewhere a box nothing lies on.
+local NOBOX = { 1e7, 1e7, 1e7, 1e7 }
+function M.openBoxOf(oc, room)
+  if not (oc and oc.rimCap and oc.rimCap.sea and oc.lake) then return NOBOX end
+  local want = {}
+  for _, id in ipairs(oc.lake.water or {}) do want[id] = true end
+  for _, o in ipairs((room and room.obstacles) or {}) do
+    if o.kind == "water" and want[o.id] and o.poly then
+      local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+      for _, q in ipairs(o.poly) do x0, z0, x1, z1 = min(x0, q[1]), min(z0, q[2]), max(x1, q[1]), max(z1, q[2]) end
+      -- only a sea that fills the room to its edges (a crater lake inside a rim keeps every shore)
+      local g = room.ground
+      if g and g.x0 == x0 and g.z0 == z0 and g.x1 == x1 and g.z1 == z1 then return { x0, z0, x1, z1 } end
+      return NOBOX
+    end
+  end
+  return NOBOX
+end
+function M.openBox(f, oc)
+  local L = OF(); local s = L and L.state
+  if s and s.obox and s.obox.rec == f.rec then return s.obox.b end
+  local b = M.openBoxOf(oc, f.rec and f.rec.plusRoom)
+  if s then s.obox = { rec = f.rec, b = b } end
+  return b
+end
+
 function M.draw3d(st, f, vp, view, vw, vh)
   if M.OFF then return end
   local L = OF()
@@ -635,17 +836,37 @@ function M.draw3d(st, f, vp, view, vw, vh)
         local gg = oc._grid
         local cx2, cz2 = gg.x0 + gg.nx * gg.c / 2, gg.z0 + gg.nz * gg.c / 2
         local N = 48
+        -- kyogre15: the plane reaches 40 u inside the room's nearest edge (the wreck's small 1,040 u room left a sliver of sky
+        -- between its box and the old fixed 560 u ring)
+        -- (and by eye, r15: the lake's 6 % see-through showed the sand bed inside the ring and the plane outside it - a pale disc 560 u
+        -- round the middle in the wide views; with the open sea drawn by the lake's shader the plane now runs under the whole room)
+        local r0 = oc.lake and 0 or math.min(560, math.min(gg.nx, gg.nz) * gg.c / 2 - 40)
         for k = 0, N - 1 do
           local a0, a1 = k / N * 2 * pi, (k + 1) / N * 2 * pi
-          quad(sv, { cx2 + cos(a0) * 560, sy, cz2 + sin(a0) * 560, 0, 0, col[1], col[2], col[3], 1 }, { cx2 + cos(a1) * 560, sy, cz2 + sin(a1) * 560, 0, 0, col[1], col[2], col[3], 1 },
+          quad(sv, { cx2 + cos(a0) * r0, sy, cz2 + sin(a0) * r0, 0, 0, col[1], col[2], col[3], 1 }, { cx2 + cos(a1) * r0, sy, cz2 + sin(a1) * r0, 0, 0, col[1], col[2], col[3], 1 },
             { cx2 + cos(a1) * R, sy, cz2 + sin(a1) * R, 0, 0, col[1] * 0.8, col[2] * 0.85, col[3] * 0.9, 1 }, { cx2 + cos(a0) * R, sy, cz2 + sin(a0) * R, 0, 0, col[1] * 0.8, col[2] * 0.85, col[3] * 0.9, 1 })
         end
         s.rim.sea = sv
       end
+      -- kyogre15: THE SEAM - the open sea (the plane and the flat rim) drawn by the LAKE's own shader in its open mode: the
+      -- same deep colour, ripple, glints and wave phase (world-space noise) as the room's water, which no longer foams or
+      -- shallows along its outline's box (M.openBox) - so the room's water runs on into the sea without a line
+      local ow = oc.rimCap.sea and shader("lake", SH_LAKE)
+      if ow then
+        local light = st and st.light or {}
+        local sky = light.sky or { 0.5, 0.65, 0.8 }
+        g.setShader(ow); sendVP(ow, vp); ow:send("t", t); ow:send("noiseTex", noiseImage()); ow:send("sky", { sky[1], sky[2], sky[3] })
+        ow:send("rise", 0); ow:send("openSea", 1); ow:send("obox", M.openBox(f, oc))
+        g.setDepthMode("lequal", true); g.setBlendMode("alpha")
+        if s.rim.sea then drawVerts(s.rim.sea, noiseImage()) end
+        drawVerts(s.rim.v, noiseImage())
+        M.stats.openSea = (M.stats.openSea or 0) + 1
+      else
       g.setShader(ss); sendVP(ss, vp); ss:send("amb", amb)
       if s.rim.sea then g.setDepthMode("lequal", true); drawVerts(s.rim.sea, whiteImg()) end
       g.setDepthMode("lequal", true); g.setBlendMode("alpha")
       drawVerts(s.rim.v, whiteImg())
+      end
     end
   end
   -- kyogre9: a ship's hull over the walk (ocean/OceanHull: planked deck, sides, rails, the snapped mast, cargo, the wash)
@@ -672,9 +893,10 @@ function M.draw3d(st, f, vp, view, vw, vh)
     end
   end
   -- kyogre2: the lake (one surface over the union of its pools; the pools' discs hidden)
-  local lk = oc.lake and shader("lake", SH_LAKE)
+  local lk = oc.lake and (oc.lake.when == nil or test(oc.lake.when)) and shader("lake", SH_LAKE) -- polishC: a lake with a condition (a sump that drains)
   if lk then
-    if not (s.lake and s.lake.f == f and s.lake.rec == f.rec) then
+    local lkKey = ""; for _, x in ipairs(oc.lake.sheets or {}) do lkKey = lkKey .. ((x.when == nil or test(x.when)) and "1" or "0") end -- polishC2: each sheet its own `when` (a second water in one room)
+    if not (s.lake and s.lake.f == f and s.lake.rec == f.rec and s.lake.key == lkKey) then -- polishC2: rebuilt when a sheet comes / goes
       local circles = {}
       local want = {}
       for _, id in ipairs(oc.lake.water or {}) do want[id] = true end
@@ -692,7 +914,7 @@ function M.draw3d(st, f, vp, view, vw, vh)
       end
       -- kyogre3: SHEETS - draw-only outlines the same surface covers (no obstacle, nothing blocks: a causeway the tide
       -- floods, its lock is OceanField's `tideBelow`); the depth test keeps the floor over the water when it stands higher
-      for _, sh in ipairs(oc.lake.sheets or {}) do
+      for _, sh in ipairs((function() local t = {}; for _, x in ipairs(oc.lake.sheets or {}) do if x.when == nil or test(x.when) then t[#t + 1] = x end end; return t end)()) do -- polishC2: only the sheets whose `when` holds
         addRing(sh)
         local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
         for _, q in ipairs(sh) do x0, z0, x1, z1 = min(x0, q[1]), min(z0, q[2]), max(x1, q[1]), max(z1, q[2]) end
@@ -708,13 +930,13 @@ function M.draw3d(st, f, vp, view, vw, vh)
         local function cn(x, z)
           local best = -1e9
           for _, ci in ipairs(circles) do local d = ci.r - sqrt((x - ci.x) ^ 2 + (z - ci.z) ^ 2); if d > best then best = d end end
-          return { x, y, z, 0, 0, max(0, min(1, best / 40)), 1, 1, 1 }
+          return { x, y, z, 0, 0, max(0, min(1, best / 40)), oc.lake.dim or 1, 1, 1 } -- polishC: `dim` (the shader's colour x g) for a dark cellar's black water
         end
         quad(v, cn(q[1] - h, q[2] - h), cn(q[1] + h, q[2] - h), cn(q[1] + h, q[2] + h), cn(q[1] - h, q[2] + h))
       end
       local pv = {}
       for i = 1, math.min(16, #circles) do pv[i] = { circles[i].x, circles[i].z, circles[i].r } end
-      s.lake = { f = f, rec = f.rec, v = v, n = #cells, want = want, pools = pv, edges = edges }
+      s.lake = { f = f, rec = f.rec, v = v, n = #cells, want = want, pools = pv, edges = edges, key = lkKey } -- polishC2: key
       M.stats.lakeEdges = #edges
       M.stats.lakeCells = #cells
     end
@@ -728,11 +950,27 @@ function M.draw3d(st, f, vp, view, vw, vh)
       local sky = light.sky or { 0.5, 0.65, 0.8 }
       g.setShader(lk); sendVP(lk, vp); lk:send("t", t); lk:send("noiseTex", noiseImage()); lk:send("sky", { sky[1], sky[2], sky[3] })
       lk:send("rise", M.lakeY(oc, s.tideLevel)) -- kyogre2: the tide; kyogre3: never under the bed
+      lk:send("openSea", 0); lk:send("obox", M.openBox(f, oc)) -- kyogre15: no shore along the open sea's box
+      do local sv = {}; for i, q in ipairs(oc.shoals or {}) do if i <= 8 then sv[i] = { q[1], q[2], q[3] } end end; if #sv > 0 then lk:send("shoals", unpack(sv)) end; lk:send("nsh", #sv) end -- kyogre16: reef shoals
       lk:send("pools", unpack(s.lake.pools)); lk:send("np", #s.lake.pools)
       local ed = s.lake.edges
-      if #ed > 0 then local n = math.min(128, #ed); local ev = {}; for i = 1, n do ev[i] = ed[i] end; lk:send("edges", unpack(ev)); lk:send("ne", n) else lk:send("ne", 0) end
+      if #ed > 0 then local n = math.min(192, #ed); M.stats.lakeEdgesCut = math.max(0, #ed - 192); local ev = {}; for i = 1, n do ev[i] = ed[i] end; lk:send("edges", unpack(ev)); lk:send("ne", n) else lk:send("ne", 0) end
       g.setDepthMode("lequal", false); g.setBlendMode("alpha")
       drawVerts(s.lake.v, noiseImage())
+    end
+  end
+  -- kyogre16: KELP (oc.kelp = { { x, z, n?, len?, seed? } }): fronds rising to the surface and lying along it, swaying
+  -- with the swell (each a tapered ribbon with leaf blades and gas bladders; per frame, a few hundred vertices)
+  if oc.kelp and #oc.kelp > 0 then
+    local kv = M.kelpVerts(oc, t, M.lakeY(oc, s.tideLevel))
+    if #kv > 0 then
+      local vs = shader("veil", SH_VEIL)
+      if vs then
+        g.setShader(vs); sendVP(vs, vp)
+        g.setDepthMode("lequal", true); g.setBlendMode("alpha")
+        drawVerts(kv, whiteImg())
+        M.stats.kelp = #kv
+      end
     end
   end
   -- waterfalls
@@ -768,9 +1006,11 @@ function M.draw3d(st, f, vp, view, vw, vh)
     end
     M.stats.farStorm = (M.stats.farStorm or 0) + 1
     if s.farStorm.mesh then
-      g.setShader(ss); sendVP(ss, vp); ss:send("amb", { 1, 1, 1 })
-      g.setDepthMode("lequal", true); g.setBlendMode("alpha")
+      local vs = fs.squall and shader("veil", SH_VEIL) or nil
+      if vs then g.setShader(vs); sendVP(vs, vp) else g.setShader(ss); sendVP(ss, vp); ss:send("amb", { 1, 1, 1 }) end
+      g.setDepthMode("lequal", not fs.squall); g.setBlendMode("alpha") -- kyogre14: a squall is translucent (no depth writes)
       g.draw(s.farStorm.mesh)
+      if fs.squall then g.setDepthMode("lequal", true) end
     end
     local ad = shader("add", SH_ADD)
     if ad then

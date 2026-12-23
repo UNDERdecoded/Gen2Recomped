@@ -51,6 +51,10 @@ return {
         { x = -186, z = -230, r = 14, h = 12 }, { x = -186, z = 200, r = 14, h = 12 }, { x = 120, z = 220, r = 12, h = 10 },
         { x = -186, z = -100, r = 9, h = 7 }, { x = -186, z = -18, r = 9, h = 7 },
         { x = 186, y = -9, z = 120, r = 12, h = 26 }, { x = 176, y = -9, z = -40, r = 8, h = 20 },
+        -- polishE2 (shape standard 23: the gallery read as a box): rock buttresses breaking the straight west / north walls,
+        -- off every walk, channel and island
+        { x = -190, y = -9, z = 112, r = 18, h = 34 }, { x = -186, y = -9, z = 212, r = 16, h = 28 }, { x = -184, y = -9, z = -236, r = 18, h = 36 },
+        { x = -186, y = -9, z = -200, r = 12, h = 22 }, { x = 150, y = -9, z = 228, r = 14, h = 26 }, { x = 120, y = -9, z = -248, r = 14, h = 26 },
       },
     },
     polish = {
@@ -62,7 +66,7 @@ return {
   -- the user's rule (2026-12-18, "rooms like the Pyrite caves"): the banks and the two islands are IRREGULAR rock
   -- shelves in a magma lake (plus/lava/LavaShape); the three channels cross the whole gallery
   shape = {
-    cell = 6, fill = "lava", region = { -200, -260, 160, 240 }, crags = 0.05,
+    cell = 6, fill = "lava", region = { -200, -260, 160, 240 }, crags = 0.11, -- polishE2: more crags out of the magma (was 0.05)
     open = { { -200, -176, 160, -124 }, { -200, -86, 160, -34 }, { -200, 4, 160, 56 } },   -- the channels (their own moving blocks)
     paths = {
       { pts = { { -40, -252 }, { -70, -218 }, { -10, -194 }, { 80, -202 }, { 146, -190 } }, w = { 56, 62, 54, 60, 50 } },   -- the north bank

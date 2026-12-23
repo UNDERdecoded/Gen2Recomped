@@ -24,7 +24,7 @@ return {
   title = "THE SPINE",
   -- 1 = in from the drift bay (south); 2 = back from the lander bay (north-east)
   entries = { { 0, 0, 200, 180 }, { 124, 0, -318, 0 } },
-  ground = {
+  ground = { portalsE = { { x = 124, z = -340, w = 46, h = 27, frame = 6, face = 0, kind = "steel", depth = 10 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "hall", camCut = { h = 12 },
     x0 = -170, z0 = -340, x1 = 170, z1 = 220,
     wallH = 80,
@@ -121,7 +121,7 @@ return {
     { id = "lq14_plate2", kind = "type", thing = "metal_plate", x = 124, y = 0, z = -266, f = 0, w = 56, d = 30, gap = "pit", flag = "lq14.plate2",
       look = "lq14.plate2_look", hint = "lq14.breach_hint", solvedLine = "lq14.breach_solved", doneLook = "lq14.breach_done" },
     -- the LANDER BAY's door: dead until the reactor runs
-    { id = "lq14_lander_gate", kind = "gate", x = 124, y = 0, z = -330, w = 50, d = 8, when = REACT, look = "lq14.lander_dead" },
+    { id = "lq14_lander_gate", kind = "gate", piece = "station_pole.blast_shutter", scale = 0.84, x = 124, y = 0, z = -330, w = 50, d = 8, when = REACT, look = "lq14.lander_dead" }, -- polishE: a steel blast shutter (was the quarry gate's sandstone courses)
     { id = "lq14_spine_board", kind = "sign", x = 60, y = 0, z = 210, f = 0, look = "lq14.spine_board", piece = "signage.chalkboard" },
   },
   npcs = {
@@ -133,6 +133,9 @@ return {
     { id = "lq14_spine_gate_at", x = 124, y = 0, z = -318, w = 44, d = 10, script = "lq14.lander_door", when = { flag = "lq14.reactor", is = false } },
   },
   props = {
+    { id = "pe2_d1_1", piece = "cipher_lab.generator", x = 29, y = 0, z = 14, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "cipher_lab.steel_cylinders", x = 45, y = 0, z = 20, f = 90, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "signage.screen_green", x = 15, y = 0, z = 18, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     -- the vestibule: suit lockers, the emergency kit, crates at the walls
     { id = "sp_lock1", piece = "interiors.locker", x = -64, y = 0, z = 190, f = 90 },
     { id = "sp_lock2", piece = "interiors.locker", x = -64, y = 0, z = 206, f = 90 },

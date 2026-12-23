@@ -232,6 +232,8 @@ function Gfx.variant(bucket, mrt, st)
       -- round 7: atlas kinds, water look, room probe (GfxLook7), after GfxPbr6's
       local okL, p4, lst = pcall(function() return require("src.colosseum.render.gfx.GfxLook7").patch(src) end)
       if okL and p4 then src = p4; Gfx.stats.lookPatch = lst and lst.core or "?" else err("look patch", p4) end
+      local okP1, p5, p1st = pcall(function() return require("src.colosseum.render.gfx.GfxPbr1").patch(src) end) -- pbr1: depth + per-pixel light
+      if okP1 and p5 then src = p5; Gfx.stats.pbr1Patch = p1st and p1st.core or "?" else err("pbr1 patch", p5) end
       if o.pomz then
         local z, nz = src:gsub("(\n%s*love_Canvases%[0%] = c;)", "%1\n    gl_FragDepth = clamp(gl_FragCoord.z + ngSurfDz, 0.0, 1.0);", 1)
         if nz == 1 and src:find("float ngSurfDz", 1, true) then src = "#define NG_POMZ 1\n" .. z end
@@ -914,6 +916,7 @@ function Gfx.installGlobal()
   pcall(function() local T = require("src.colosseum.render.gfx.GfxTev"); T.install(); T.apply_settings(Gfx.eff()) end)
   -- round 11: the extra TObj layers (Spinda's eyes ...) in CM.VERTEX / CM.PIXEL, after the TEV stage (GfxLayers)
   pcall(function() local Ly = require("src.colosseum.render.gfx.GfxLayers"); Ly.install(); Ly.apply_settings(Gfx.eff()) end)
+  pcall(function() require("src.colosseum.plus.legends.CanopyFade").installShader() end) -- legends20: the leaves' screen door in front of Wes (plus/legends/CanopyFade), in CM.PIXEL before any scene shader
   pcall(function() require("src.colosseum.render.gfx.GfxMood10").install() end) -- round 10: AREA MOOD in the tone-map pass
   local oDraw, oShader, oSkinShader = CM.draw, CM.shader, CS.shader
   local GMat = require("src.colosseum.render.gfx.GfxMaterial")
@@ -1044,6 +1047,7 @@ function Gfx.installGlobal()
     st.drawPartIx = 0
     st.drawSortPending = (opts and opts.view and not opts.noSort) and true or false
     st.drawParts = nil
+    st.drawPass = opts and opts.pass or nil -- pbr3 (r3b): XluPass77's "opa" / "xlu" draw binds only that pass's parts (GfxMatClass.partFor follows the same list)
     if st.ng and st.normal then
       local G = g()
       if st.vel and st.aux then G.setCanvas({ st.scene, st.normal, st.vel, st.aux, depthstencil = st.depth })

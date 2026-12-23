@@ -36,8 +36,9 @@ return {
       { -170, -280, -60, -250, 60 }, { 60, -280, 170, -250, 60 },
       -- rayquaza6 (density standard 22): the CARGO piled mid-floor east of the aisle, the rack block by the ramp, the machinery
       -- block in the north-east corner - the walk always a few steps from a structure
-      { 40, -20, 104, 70, 30 }, { -170, 116, -110, 200, 28 }, { 80, -250, 170, -196, 36 },
+      { 40, -20, 104, 70, 14 }, { -170, 116, -110, 200, 10 }, { 80, -250, 170, -196, 36 },   -- rpol1: the cargo pile and the ramp's rack block 30 / 28 -> 14 / 10 u (from the camera they hid Wes at their north foot - the sweep's c SOUTH HIGH; the crates stacked on them still stand tall)
       { 20, -84, 26, -24, 8 }, { 20, 76, 26, 150, 8 }, { 20, -200, 26, -116, 8 },   -- the conveyor rail east of the aisle (gap at ROOK's line)
+      { 150, -87, 170, -19, 10 },   -- rpol1: the pods' FEED CABINETS fill the recess behind the pods (between polish/StructC's two east bays: the south bay hid Wes there)
     },
     plates = { { -132, -132, -108, -108, 0.6 } },   -- the freight lift's plate
     clear = { 0.03, 0.025, 0.02 },
@@ -109,8 +110,8 @@ return {
   props = {
     { id = "e13_bay10", piece = "under.crate_stack", x = 72, y = 0, z = 82, f = 0, scale = 0.7 },
     { id = "e13_bay11", piece = "cipher_lab.metal_crates", x = 30, y = 0, z = 20, f = 90, scale = 0.6 },
-    { id = "e13_bay12", piece = "pyrite.crate_stack_barrel", x = 72, y = 30, z = 30, f = 0, scale = 0.6, noSeat = true },
-    { id = "e13_bay13", piece = "under.crate_stack", x = -140, y = 28, z = 160, f = 90, scale = 0.6, noSeat = true },
+    { id = "e13_bay12", piece = "pyrite.crate_stack_barrel", x = 72, y = 14, z = 30, f = 0, scale = 0.6, noSeat = true },   -- rpol1: on the lowered pile (was y 30)
+    { id = "e13_bay13", piece = "under.crate_stack", x = -140, y = 10, z = 166, f = 90, scale = 0.6, noSeat = true },   -- rpol1: on the lowered rack block (was y 28, z 160)
     -- rayquaza6: the CARGO BAYS mid-floor (east of the aisle): crate stacks in rows with lanes between, drums, a tarp
     { id = "e13_bay3", piece = "pyrite.crate_stack_barrel", x = 50, y = 0, z = 80, f = 0, scale = 0.6 },
     { id = "e13_bay6", piece = "under.barrels_pair", x = 70, y = 0, z = 120, f = 0, scale = 0.7, solid = false },
@@ -139,13 +140,13 @@ return {
     { id = "e13_hold_lamp3", piece = "lights.barrel_lantern", x = -150, y = 0, z = -60, f = 0, solid = false },
   },
   finds = {
-    { id = "e13_hold_f1", x = -150, z = 120, item = 51, n = 2, hidden = true },   -- ULTRA BALL x2 in the racks
+    { id = "e13_hold_f1", x = -150, z = 110, item = 51, n = 2, hidden = true }, -- polishC: at the racks' foot (was 6 u inside the rack block)   -- ULTRA BALL x2 in the racks
   },
   doors = {
     -- down the ramp: to the post the crawler parked at (one shows at a time)
-    { id = "to_flats_w", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:e13_flats", entry = 2 }, when = { flag = "e13.park_w" } },
-    { id = "to_flats_n", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:e13_flats", entry = 3 }, when = { flag = "e13.park_n" } },
-    { id = "to_flats_e", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:e13_flats", entry = 4 }, when = { flag = "e13.park_e" } },
+    { id = "to_flats_w", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:e13_flats", entry = 2 }, when = { all = { { flag = "e13.park_w" }, { flag = "crawl16.at_r10", is = false }, { flag = "crawl16.at_r14", is = false } } } }, -- postgame16: only while the crawler is on the flats (quests/crawl16.lua)
+    { id = "to_flats_n", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:e13_flats", entry = 3 }, when = { all = { { flag = "e13.park_n" }, { flag = "crawl16.at_r10", is = false }, { flag = "crawl16.at_r14", is = false } } } }, -- postgame16: only while the crawler is on the flats (quests/crawl16.lua)
+    { id = "to_flats_e", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:e13_flats", entry = 4 }, when = { all = { { flag = "e13.park_e" }, { flag = "crawl16.at_r10", is = false }, { flag = "crawl16.at_r14", is = false } } } }, -- postgame16: only while the crawler is on the flats (quests/crawl16.lua)
     { id = "to_engine", x = 0, y = 0, z = -268, r = 12, to = { room = "plus:e13_engine", entry = 1 }, when = HATCH },
   },
 }

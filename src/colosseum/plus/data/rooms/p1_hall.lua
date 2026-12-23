@@ -16,13 +16,17 @@ return {
   base = "S2_building_1F_2",
   visual = "S2_hallway_1",
   discColl = { ceiling = 20, translucentFloors = true }, -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him)
-  hide = { boxes = { { 17, -2, -43, 47, 18, -20 } } },
+  hide = { boxes = { { 17, -2, -43, 47, 18, -20 },
+    -- FIX-PLUS round 2 (user: "inside the building, the way out is just a plain wall with no door"): the south wall's
+    -- "shutter" was only its texture - the two middle bays cut out (both faces) for a real doorway
+    { -10.4, 0.15, 44.2, 7.3, 26.3, 44.6 }, { -10.4, 0.15, 48.5, 7.3, 26.3, 48.9 } } },
   title = "SNAGEM HIDEOUT",
   backdrop = { kind = "none", around = "auto" }, -- polish13: the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
   entries = { { 44, 0, -112, 270 }, { 2, 0, 30, 180 }, { -2, 0, -104, 0 } },
   doors = {
     { id = "up_n", x = -7, y = -4, z = -122, r = 9, h = 16, to = { room = "plus:p1_lounge", entry = 1 } },
-    { id = "out_s", x = 2, y = 0, z = 41, r = 9, to = { room = "plus:p1_yard", entry = 1 }, when = DAY },
+    { id = "out_s", x = -1.5, y = 0, z = 40, r = 7, to = { room = "plus:p1_yard", entry = 1 }, when = DAY,
+      look = { room = "S2_building_1F_2", set = 3, x = -1.5, y = 0, z = 45.4, f = 0 }, stepIn = true, _bld = "fixplus2" }, -- FIX-PLUS r2: the hideout's own double door (its set 3, as on the cross's side arms) in the cut doorway (hm/HmDoor), Wes stops, it opens, he walks out (polish/DoorStepB); shut, not gone, at night
   },
   npcs = {
     { id = "p1_jory", char = 90, x = 34, y = 0, z = -100, f = 120, talk = "p1.talk_jory", name = "p1.jory_name" },

@@ -203,10 +203,24 @@ function M.fx(self, id, a, other)
   local ok, SP = pcall(require, "src.colosseum.battle.fx.SeqPlayer1")
   if not (ok and SP and SP.new and id and a) then return false end
   local okN, s = pcall(SP.new, self, id, a, other)
-  if okN and s then self.fx1seqs = self.fx1seqs or {}; self.fx1seqs[#self.fx1seqs + 1] = s; M.stats.fx = (M.stats.fx or 0) + 1; return true end
+  if okN and s then self.fx1seqs = self.fx1seqs or {}; self.fx1seqs[#self.fx1seqs + 1] = s; M.stats.fx = (M.stats.fx or 0) + 1; return true, s end -- legends32: (+ the sequence, for its STOP)
   return false
 end
 
+-- legends32: the aura's STOP. The game runs the reveal's sequence as load / START / the line / WAIT / STOP (0x80208404 phase 3,
+-- as fx/Hyper3 reads it); wzx_dark_pokemon's generators have no life of their own (genLife 0: they loop), so without the STOP
+-- the port kept the smoke going into the command windows, where the command camera sits in front of it (seen in round 31's
+-- raid and in any + trainer Shadow battle - kit legends21 out/sheet_l32_aura_cmd2.png). The STOP ends the generators; the
+-- particles already out fade on their own, and the sequence ends with them.
+function M.stopAura(self, e)
+  local s = e and e.fxSeq
+  if not s or e.stopped then return false end
+  e.stopped = true
+  for _, x in ipairs(s.systems or {}) do if x.sys then x.sys.gens = {} end end
+  s.len = math.min(s.len or 0, s.clock or 0)
+  M.stats.stops = (M.stats.stops or 0) + 1
+  return true
+end
 function M.startAura(self, e)
   self.msg = nil
   local a = self.actors[e.mon]
@@ -218,7 +232,7 @@ function M.startAura(self, e)
     pcall(require("src.colosseum.battle.Cam36Battle").start, self, a, 2, seq, "idle")
     e.seq = true
   end
-  e.fx = M.fx(self, id, a)
+  e.fx, e.fxSeq = M.fx(self, id, a) -- legends32: (the sequence kept for its STOP)
   M.stats.auras = (M.stats.auras or 0) + 1
 end
 
@@ -292,9 +306,9 @@ function M.install()
     if e and e.t == "shadowlookend" then return true end
     if e and e.t == "shadowaura" then
       local age = self.t - (e.t0 or self.t)
-      if age >= M.MAX_AURA then return true end
-      if e.seq then return age > 0.3 and not self.cam36active end
-      return age >= 2
+      local over = age >= M.MAX_AURA or (e.seq and (age > 0.3 and not self.cam36active)) or (not e.seq and age >= 2)
+      if over then M.stopAura(self, e) end -- legends32: the STOP when the reveal's aura event ends
+      return over and true or false
     end
     return oDone(self, e, dt)
   end

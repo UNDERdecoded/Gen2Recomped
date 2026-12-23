@@ -40,7 +40,8 @@ return {
     light = { amb = { 0.26, 0.27, 0.3 }, inf = { { 0.2, 0.9, 0.4, 0.5, 0.5, 0.56 } },
       pts = { { 0, 50, 140, 0.9, 0.78, 0.55 }, { -80, 40, -190, 1.0, 0.72, 0.4 }, { 0, 50, -190, 0.9, 0.85, 0.6 }, { 80, 40, -190, 0.75, 0.8, 0.95 },
         { -110, 24, -60, 0.8, 0.6, 0.35 }, { 110, 24, 40, 0.8, 0.6, 0.35 }, { 0, 30, 0, 0.45, 0.5, 0.62 } } },
-    polish = {
+    polish = { doorways = { { x = 0, z = -252, y = 0, f = 0, kind = "rock", w = 26, h = 30, depth = 14 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = false,
       surfaces = { moss = MOSS, pave = PAVE },
       patches = { { x = -100, z = 120, r = 24, s = "moss", tint = { 160, 176, 140 } }, { x = 104, z = -140, r = 22, s = "moss", tint = { 160, 176, 140 } },
@@ -115,13 +116,19 @@ return {
   },
   zones = { { id = "e9_well_wild", x = 0, y = 0, z = -10, w = 90, d = 110, h = 30, table = "dex_post.depths_up_floor", rate = 0.03 } },
   props = {
+    { id = "pD2_d1", piece = "relic_forest.rock_moss_a", x = -82, y = 0, z = 148, f = 0, scale = 0.99, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "relic_forest.rock_moss_b", x = -117, y = 0, z = 110, f = 210, scale = 0.74, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "mt_battle.fern_a", x = 122, y = 0, z = 126, f = 0, scale = 0.74, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "mt_battle.fern_b", x = 120, y = 0, z = 82, f = 105, scale = 0.78, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "relic_forest.root_snake", x = -98, y = 0.6, z = 53, f = 120, scale = 0.80, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "mt_battle.sprout", x = -120, y = 0, z = 82, f = 300, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "lamp_1", piece = "lights.barrel_lantern", x = -36, y = 0, z = 168, f = 0, solid = false },
     { id = "lamp_2", piece = "lights.barrel_lantern", x = 36, y = 0, z = 168, f = 0, solid = false },
-    { id = "aid_basket", piece = "original2.produce_crates", x = 112, y = 0, z = 150, f = 0, scale = 0.45 },
+    { id = "aid_basket", piece = "interiors.crate_stack_small", x = 112, y = 0, z = 150, f = 0, scale = 0.59 }, -- polishD
     { id = "col_w", piece = "original3.ruin_column", x = -30, y = 0, z = -214, f = 0, scale = 1.3 },
     { id = "col_e", piece = "original3.ruin_column", x = 30, y = 0, z = -214, f = 0, scale = 1.3 },
     { id = "col_fallen", piece = "original3.ruin_column", x = -108, y = 0, z = 36, f = 70, scale = 1.1 },
-    { id = "iskar_bag", piece = "original2.produce_crates", x = 92, y = 0, z = -150, f = 30, scale = 0.4 },
+    { id = "iskar_bag", piece = "interiors.crate_stack_small", x = 92, y = 0, z = -150, f = 30, scale = 0.52 }, -- polishD
     { id = "iskar_lamp", piece = "lights.barrel_lantern", x = 100, y = 0, z = -120, f = 0, solid = false },
     { id = "root_h1", piece = "agate.root_hanging", x = -80, y = 74, z = 0, f = 0, solid = false },
     { id = "root_h2", piece = "agate.root_hanging", x = 70, y = 74, z = 90, f = 0, solid = false },

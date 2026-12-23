@@ -25,6 +25,16 @@ return {
       "Pump one has stalled already. If two and three go, Phenac drinks from its reserve tanks for a week, and then it doesn't drink at all.",
       "My crew walked off the job after they saw lights in the tunnels that weren't ours. I could use someone who isn't scared of a fight.",
     },
+    ilka_drain_a = "...There. Hear that? That's the last of the pressure going.", -- sewer1
+    ilka_drain_b = { "That's every fountain in the city, dry. Phenac is living off its reserve tanks now.", "We have to get those pumps running." }, -- sewer1
+    ilka_back = "Wes! You're back - and listen. The mains are humming. Here it comes...", -- sewer1
+    ilka_refilled = "There it is. Every basin and canal in Phenac, full again.", -- sewer1
+    dry_a_name = "WATER CARRIER", -- sewer1
+    dry_b_name = "KID", -- sewer1
+    dry_a_1 = { "Not a drop left in the south fountain. Not one.", "My grandmother said it ran right through the hardest summers. Now look at it - you can see the tiles." }, -- sewer1
+    dry_a_2 = "The mains are groaning down there - I can hear it through the grates. Is the engineer getting somewhere?", -- sewer1
+    dry_b_1 = { "The fountain's empty! You can walk right up to the bottom of the bowl and see all the old coins.", "Mom says the canals smell like a cellar now." }, -- sewer1
+    dry_b_2 = "I heard a pump start up under the plaza! Is the water coming back?", -- sewer1
     ilka_gatehouse = "I've unlocked the GATEHOUSE on the east side of the plaza. The stair goes straight down to the intake. I'll meet you there.",
     ilka_town_wait = "The GATEHOUSE on the east side of the plaza - the stair takes you to the intake. I'll be at my desk.",
     ilka_pump1 = {
@@ -45,7 +55,7 @@ return {
       "I'll pull its cables and shut it down properly. Go on up - I want you to see the fountains when the pressure comes back.",
     },
     ilka_thanks = {
-      "Hear that? That's every fountain in Phenac at full pressure. Three pumps running, and the city never even knew how close it came.",
+      "That's every fountain in Phenac at full pressure. Three pumps running, and half the city never even knew how close it came.", -- sewer1 (after the refill scene)
       "That foreman got away, but whatever Cipher wanted with all that power, they won't get it from our pumps again.",
       "Here - an old engineer's keepsake. It's done me no good in a pump room, but you'll find a use for it.",
     },
@@ -62,8 +72,8 @@ return {
     grille_look = "A grille over the island's maintenance stair. It lifts when pump two is running.",
     north_gate_look = "A gate over the cistern's north door. It is wired to pump two.",
     transfer_gate_look = "A heavy gate on the old switch room's door. It is wired to the steam engine.",
-    valve_look = "An overflow valve. It sets the water in the flooded stretch of the bore.",
-    basin_valve_look = "The cistern's basin valve. It sets the water in the whole basin.",
+    valve_look = { "An overflow valve, piped to the TRENCH cut through the north walkway.", "LOW drains the trench and shuts the culvert pouring into it; MIDDLE and HIGH let it flood again." }, -- sewer1
+    basin_valve_look = { "A basin valve. It sets the water in the whole GREAT CISTERN - LOW, MIDDLE or HIGH.", "The gauge on the north wall shows where it stands. The skids float level with the gantry only at HIGH." }, -- sewer1
     pump1_look = "PUMP ONE's motor. A red lamp blinks on its housing: STALLED.",
     pump1_hint = "A hard jolt from an ELECTRIC-type POKeMON could catch the windings again.",
     pump1_solved = "The motor coughs, catches and roars! PUMP ONE is running - somewhere above, the sluice gate grinds open.",

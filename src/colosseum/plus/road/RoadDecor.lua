@@ -26,11 +26,12 @@ M.stats = { placed = 0, failed = 0, impostors = 0, scatter = 0, hidden = 0 }
 
 -- town compositions: { piece, x (across, + = left riding toward the town), d (beyond the gate), f (deg), scale }
 M.TOWNS = {
-  stand = {
-    { "outskirt.locomotive", -220, 320, 90, 1.4 }, { "pyrite.water_tank", 230, 560, 0, 1.6 },
-    { "outskirt.generator_slab", 240, 300, 20, 1.3 }, { "outskirt.drums_green_trio", 140, 200, 0, 1.2 },
-    { "outskirt.crate_weathered_a", -140, 220, 15, 1.2 }, { "outskirt.crate_wheel", 300, 420, -30, 1.3 },
-    { "outskirt.wagon_wheel", -110, 180, 0, 1.2 }, { "outskirt.rust_block", -330, 600, 10, 1.5 },
+  stand = { -- rpol1 (ROAD-POLISH r1): the Outskirt crates / locomotive cars / generator slab drew as pale flat lilac boxes once merged
+    -- into the road's static dressing (road/RoadMerge; kit rpol1 out/app_pieces_b.log, shots rpbpcs_*): fitting library pieces instead
+    { "rb2.loco", -220, 320, 90, 1.9 }, { "pyrite.water_tank", 230, 560, 0, 1.6 },
+    { "cipher_lab.generator", 240, 300, 20, 1.2 }, { "outskirt.drums_green_trio", 140, 200, 0, 1.2 },
+    { "pyrite.crate_stack_a", -140, 220, 15, 1.2 }, { "pyrite.crates_red_teal", 300, 420, -30, 1.2 },
+    { "outskirt.wagon_wheel", -110, 180, 0, 1.2 }, { "pyrite.barrel_sheet", -330, 600, 10, 1.3 },
   },
   city = {
     { "phenac.wall_block", -260, 380, 0, 6 }, { "phenac.wall_block", 260, 380, 0, 6 }, { "phenac.wall_block", -520, 380, 0, 6 },
@@ -117,6 +118,7 @@ function M.scatterSpots(seg, def)
           for _, pl in ipairs(seg.water.pools) do if (x - pl.x) ^ 2 + (zz - pl.z) ^ 2 < (pl.r + pl.flat) ^ 2 then ok = false end end
         end
         for _, st in ipairs(def.stops or {}) do if (x - st.x) ^ 2 + (zz - st.z) ^ 2 < ((st.r or 200) + 80) ^ 2 then ok = false end end
+        for _, b in ipairs(def.buildable or {}) do if (x - b.x) ^ 2 + (zz - b.z) ^ 2 < ((b.r or 150) + 60) ^ 2 then ok = false end end -- postgame15: the BUILD agent's open lots stay clear
         if ok then
           local piece = list[1 + math.floor(hash(n * 11 + side, seed + 7) * #list) % #list]
           out[#out + 1] = { piece, x, zz, math.floor(hash(n * 13 + side, seed + 9) * 360), 1 + hash(n * 17 + side, seed + 11) * 0.9 }
@@ -193,6 +195,7 @@ function M.build(st, f, session)
       st.impostorFails = (st.impostorFails or 0) + fails
     end
   end
+  do local G = require("src.colosseum.plus.road.RoadGate"); if G.MODEL and st.gateZ and not (def.sea or def.seabed) then for _, w in ipairs({ "a", "b" }) do local zg = w == "a" and st.gateZ or (seg.length - st.gateZ); local yaw = math.deg(math.atan2(seg.roadX(zg + 20) - seg.roadX(zg - 20), 40)); place(st, f, content, G.MODEL, seg.roadX(zg), zg, yaw, 1, false) end end end -- polishA round 2: the town gates (library model; RoadGate's pillars keep their colliders)
   -- roadside scatter
   for _, sp in ipairs(M.scatterSpots(seg, def)) do
     if place(st, f, content, sp[1], sp[2], sp[3], sp[4], sp[5], true) then M.stats.scatter = M.stats.scatter + 1 end

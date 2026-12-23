@@ -41,6 +41,23 @@ end
 
 function T.active(f) return f ~= nil and f._coloTrip ~= nil end
 
+-- onlinebusy1: the link counter answers only after LINK > GO TO THE LOBBY (ColoLobby.tryTalk). A player
+-- already standing in the hall chooses it too: no trip, the counter is the lobby's until LEAVE THE
+-- LOBBY or the room changes (`_coloLobbyHere` = the room record it was chosen in)
+function T.hereOffer(f)
+  return f ~= nil and f.rec ~= nil and f.rec.archive == T.ROOM and not f._coloTrip and f._coloLobbyHere ~= f.rec
+end
+function T.enterHere(f)
+  if not T.hereOffer(f) then return nil, "not in the hall" end
+  f._coloLobbyHere = f.rec
+  T.stats.here = (T.stats.here or 0) + 1
+  return true
+end
+function T.inLobby(f)
+  if T.active(f) then return true end
+  return f ~= nil and f._coloLobbyHere ~= nil and f._coloLobbyHere == f.rec and f.rec.archive == T.ROOM
+end
+
 -- may the player go? (true | nil, why)
 function T.offer(f)
   if not (f and f.rec and f.player and f.events) then return nil, "no field" end
@@ -122,6 +139,7 @@ end
 -- LINK > LEAVE THE LOBBY
 function T.back(f)
   local trip = f and f._coloTrip
+  if not trip and f and f._coloLobbyHere then f._coloLobbyHere = nil return true end -- (entered in place: just the counter back)
   if not trip then return nil, "not on a trip" end
   if f.events and f.events.phase then return nil, "busy" end
   trip.returning = true

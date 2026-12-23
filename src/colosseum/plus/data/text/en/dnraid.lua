@@ -1,0 +1,42 @@
+-- COLOSSEUM+ DAYNIGHT round 1: original lines of the CIPHER RAIDS (ns "dnraid"). All writing is ours.
+return {
+  kind = "text", lang = "en", ns = "dnraid",
+  lines = {
+    title = "Cipher Raids",
+    offer_hint = "Cipher's leftover cells raid town shops now and then.",
+    done_hint = "Three raids cleared - the shopkeepers' guild says thanks.",
+    step_first = "Clear a CIPHER RAID (the journal's WORLD tab lists the rumours)",
+    step_three = "Clear three CIPHER RAIDS",
+    lookout_name = "CIPHER LOOKOUT", peon_name = "CIPHER PEON",
+    captain_pm_name = "RAID CAPTAIN DROSS", captain_am_name = "RAID CAPTAIN SILKE", captain_sd_name = "RAID CAPTAIN HARROW",
+    witness_pm_name = "SHAKEN SHOPPER", witness_am_name = "OLD VILLAGER", witness_sd_name = "TRUCKER",
+    -- the takeover scene
+    reveal_pm = "Cipher lookouts stand at the PHENAC MART's door. The shutters are half down.",
+    reveal_am = "Two Cipher lookouts block the way up to the AGATE MART.",
+    reveal_sd = "Cipher lookouts stand at the foot of the STAND's DINER steps.",
+    reveal_guard = "Shop's closed. Cipher business. Move along.",
+    witness_pm = "They marched in with their POKeMON out and told everyone to leave! They're emptying the shelves in there!",
+    witness_am = "Men in those uniforms went into the mart. Old Marlo at the till is still inside...",
+    witness_sd = "Got thrown out mid-coffee. Their boss is sitting in the back like he owns the Stand.",
+    -- lookouts / peons
+    look_intro_a = "Nobody goes in. Especially not you.", look_after_a = "Ugh... the captain won't like this.",
+    look_intro_b = "You're that kid with the Snag Machine! Get him!", look_after_b = "Go on, then. The captain will finish you.",
+    look_beaten = "Just... go in. Not my problem anymore.",
+    peon_intro = "Hands off the stock! It's Cipher's stock now!", peon_after = "Captain! He's coming through!", peon_beaten = "I'm only here for the shelves, I swear.",
+    -- the captains
+    cap_intro_pm = "Four hours. That's all this takes - clean the shelves, sell it all in the Under, gone before the sheriff wakes up.",
+    cap_intro_am = "A quiet village, a full till and nobody to stop us. Or so I was told.",
+    cap_intro_sd = "Best coffee in Orre and nobody here can stop me drinking it. You're welcome to try.",
+    cap_dare = "Well? Go on. Make it quick.",
+    cap_won = "Ha! Run home. The raid goes on.",
+    cap_lose_pm = "...Fine. FINE. Pack it in, we're leaving!",
+    cap_lose_am = "This village had a bodyguard? Nobody told me!",
+    cap_lose_sd = "Keep the coffee. Next time, it's the whole Stand.",
+    cap_smoke = "The captain hurled a smoke ball at the floor!",
+    cleared_pm = "Cipher fled the PHENAC MART. The clerk pressed a NUGGET and two ULTRA BALLs into Wes's hands.",
+    cleared_am = "Cipher fled the AGATE MART. Old Marlo gave Wes a NUGGET and two ULTRA BALLs.",
+    cleared_sd = "Cipher fled the STAND's DINER. The owner handed over a NUGGET and two ULTRA BALLs.",
+    raid_count = "({n} more raid(s) for the shopkeepers' guild.)",
+    guild_thanks = { "A courier caught up with Wes: a letter from the shopkeepers' guild.", "\"Three raids broken. Please accept this EXP. SHARE with our thanks.\"" },
+  },
+}

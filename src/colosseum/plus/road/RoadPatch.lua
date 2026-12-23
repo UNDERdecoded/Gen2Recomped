@@ -142,10 +142,16 @@ local function pads()
   return out
 end
 
+-- FIX-PLUS round 1 (user 2026-12-20: "left / right steering is inverted" on the motorbike, pad, keyboard and touch):
+-- the bike's heading turns LEFT as it grows (forward = (sin h, cos h); the chase camera's right is (-cos h, sin h)), so a
+-- device's right (+1: D / Right / stick or d-pad right / the touch stick pushed right) must lower it. The devices are
+-- read as before (RideInput9: + = right) and flipped here; R.inject (harness / tests) keeps the heading's own sign.
+R.STEER_SIGN = -1
 function R.readRide(f)
   if R.INPUT9 then -- road9: every device (pads known or not, keyboard, touch stick + buttons): road/RideInput9
     local okI, s1, t1, b1, bo1, a1 = pcall(require("src.colosseum.plus.road.RideInput9").read, f)
     if okI then
+      s1 = (s1 or 0) * R.STEER_SIGN -- fix-plus 1: the devices' right (+1) turns the bike right (see R.STEER_SIGN)
       local inj = R.inject
       if inj then s1, t1, b1, bo1, a1 = inj.steer or s1, inj.throttle or t1, inj.brake or b1, inj.boost or bo1, inj.act or a1 end
       return s1, t1, b1, bo1, a1
@@ -169,6 +175,7 @@ function R.readRide(f)
     if j:isGamepadDown("a") then boost = true end
     if j:isGamepadDown("x") then act = true end
   end
+  steer = steer * R.STEER_SIGN -- fix-plus 1 (see R.STEER_SIGN)
   local inj = R.inject -- harness / tests: { steer, throttle, brake, boost, act }
   if inj then steer, throttle, brake, boost, act = inj.steer or steer, inj.throttle or throttle, inj.brake or brake, inj.boost or boost, inj.act or act end
   return math.max(-1, math.min(1, steer)), throttle, brake, boost, act
@@ -299,6 +306,7 @@ function R.enterSegment(session, f, def)
   local Fx = require("src.colosseum.plus.road.RideFx")
   -- round 6: the segment heads the way the world map shows (road/RoadFrame)
   local frame = require("src.colosseum.plus.road.RoadFrame").of(def, f)
+  pcall(function() require("src.colosseum.plus.road.RoadOffroad1").keep(def) end) -- offroad1: the room's placements the off-road shaping keeps clear (road/RoadOffroad1)
   local seg = Terrain.segment(def.segment, frame)
   local stream = RS.new(seg)
   local st = { f = f, rec = f.rec, session = session, mode = "ride", v = 0, heading = 0, odometer = 0, rideSteps = 0,
@@ -370,6 +378,7 @@ function R.enterSegment(session, f, def)
   do local okB, eB = pcall(require("src.colosseum.plus.road.RoadBiomeFx").build, st, f, session); if not okB then st.biomeErr = tostring(eB) end end -- road3: biome / seabed / volcano / lava / decals (road/RoadBiomeFx)
   do local okEn, eEn = pcall(require("src.colosseum.plus.road.RoadEntrances").pieces, st, f, session); if not okEn then st.mouthErr = tostring(eEn) end end -- road7: the cave mouths' boulders / lantern / sign (road/RoadEntrances)
   do local okF, eF = pcall(require("src.colosseum.plus.road.RoadFalls").build, st, f, session); if not okF then st.fallsErr = tostring(eF) end end -- road7: the waterfalls' rocks, footbridges, fx state (road/RoadFalls)
+  do local okO1, eO1 = pcall(require("src.colosseum.plus.road.RoadOffroad1").build, st, f, session); if not okO1 then st.offroadErr = tostring(eO1) end end -- offroad1: the roadside dressing in clusters, landmarks, pylons (road/RoadOffroad1)
   do local okM, eM = pcall(require("src.colosseum.plus.road.RoadMerge").build, st); if not okM then st.mergeErr = tostring(eM) end end -- road4: static decor baked into one mesh per cell / model (road/RoadMerge)
   local okW, wm = pcall(require("src.colosseum.plus.road.RoadRiver").meshes, f, seg)
   st.waterMeshes = okW and wm or {}
@@ -691,6 +700,7 @@ function R.update(st, dt)
       st.lean = (st.lean or 0) + ((lean * (1 - Fx.BIKE_LEAN)) - (st.lean or 0)) * k
       if st.rider then Fx.setLean(st.rider, st.lean) end
       st.y = math.max(st.y, ym)
+      do local okRB, BT = pcall(require, "src.colosseum.plus.railbike.BikeTune"); if okRB then pcall(BT.ride, st, dt, boost) end end -- railbike1: bike tuning, the JUMP, the jump gaps (plus/railbike/BikeTune)
     end
     st.odometer = st.odometer + moved
     st.rideSteps = math.floor(st.odometer / R.ROAD_STEP_U)
@@ -781,6 +791,7 @@ function R.updateSegment(st, dt)
   pcall(require("src.colosseum.plus.road.RoadFalls").update, st, f, dt) -- road7: the waterfalls' spray / mist / sound
   pcall(require("src.colosseum.plus.road.RoadFinds").update, st, dt) -- road4: the item boxes' open clips
   pcall(require("src.colosseum.plus.road.RoadLife").update, st, dt) -- road6: the outposts' people go about their day (road/RoadLife)
+  do local okRB, BT = pcall(require, "src.colosseum.plus.railbike.BikeTune"); if okRB then local okS, eS = pcall(BT.segment, st, dt); if not okS then BT.stats.segErr = tostring(eS) end end end -- railbike1: the jump gaps' yards, the time trial clock (plus/railbike/BikeTune)
   if st.titleBanner then st.titleBanner.t = st.titleBanner.t - dt; if st.titleBanner.t <= 0 then st.titleBanner = nil end end -- road3
   st.snapT = (st.snapT or 0) - dt -- road3 (user bug: people floating over the terrain): + people stand on the terrain, re-checked twice a second
   if st.snapT <= 0 then
@@ -912,6 +923,9 @@ function R.draw3d(self, L)
       if pa and not pa.hidden and cut and cut.partnerShown and cut:partnerShown() then pa:draw(vp, view, opts) end
     end
     do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW then pcall(FW.draw3d, self, vp, view, opts) end end -- follow1: the walking POKeMON (follow/Follow)
+    do local HF = package.loaded["src.colosseum.plus.finds.FindSparkle"]; if HF then pcall(HF.draw3d, self, vp, view, opts) end end -- hidfx1: hidden finds' ground sparkle (plus/finds/FindSparkle)
+    do local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]; if OP and st then pcall(OP.draw3d, st, self, vp, view, opts) end end -- build1: outpost workers, ghost, power glows, fx (plus/outpost)
+    do local EC = package.loaded["src.colosseum.plus.enemycamp.EnemyCamp"]; if EC and st then pcall(EC.draw3d, st, self, vp, view, opts) end end -- camp1: the enemy camps' campfire smoke, the cages' sparks / mist, the break's effect (plus/enemycamp)
     self.poseMs = tp
     if st and st.dust then pcall(st.dust.draw, st.dust, vp, view, opts) end -- round 5: the journey's dust behind the bike
     do local WX = package.loaded["src.colosseum.plus.weather.Weather"]; if WX and st then pcall(WX.draw3d, st, self, vp, view, vw, vh) end end
@@ -1011,9 +1025,11 @@ function R.drawHud(st, f)
     for i, s in ipairs(lines) do g.print(s, 12 * u, y0 + (i - 1) * lh) end
   end
   pcall(require("src.colosseum.plus.road.RideInput9").draw, st, f) -- road9: the bike's touch buttons (touch input only: ColoInput9)
+  do local okRB, BT = pcall(require, "src.colosseum.plus.railbike.BikeTune"); if okRB then pcall(BT.hud, st, f, w, h, u) end end -- railbike1: the time trial clock, the JUMP prompt (plus/railbike/BikeTune)
   -- road3: the player-facing location toast on entering a road (its title), a few seconds
+  local cineOk, cineDrawn = pcall(function() return require("src.colosseum.plus.ux.CineText").roadBanners(st, f, w, h, u) end); cineDrawn = cineOk and cineDrawn -- cinetext1: the three banners below drawn smooth (plus/ux/CineText); the old blocks skip
   local tb = st.titleBanner
-  if tb and tb.t > 0 and not st.banner then
+  if tb and tb.t > 0 and not st.banner and not cineDrawn then -- cinetext1
     local fb = f:font(24 * u)
     g.setFont(fb)
     local tw = fb:getWidth(tb.text) + 40 * u
@@ -1024,7 +1040,7 @@ function R.drawHud(st, f)
     g.print(tb.text, (w - tw) / 2 + 20 * u, 68 * u)
   end
   -- round 6: a road event's banner (the bike is being stopped)
-  if st.eventBanner then
+  if st.eventBanner and not cineDrawn then -- cinetext1
     local fb = f:font(26 * u)
     g.setFont(fb)
     local s2 = st.eventBanner.title
@@ -1037,7 +1053,7 @@ function R.drawHud(st, f)
   end
   -- a stop's banner (its name, GET OFF)
   local b = st.banner
-  if b then
+  if b and not cineDrawn then -- cinetext1
     local fb = f:font(24 * u)
     g.setFont(fb)
     local name = b.stop.title or b.stop.id
@@ -1219,7 +1235,7 @@ function R.drawLoading(session)
   local title = E and E.rec and E.rec.plusRoom and E.rec.plusRoom.segment and E.rec.plusRoom.segment.title
   if not title and R.state and R.state.segDef then title = R.state.segDef.title end
   if title and f.font then
-    local fnt = f:font(16 * u)
+    local fnt = require("src.colosseum.plus.ux.CineText").font(16 * u, f) -- cinetext1: (linear filtered at its drawn size)
     g.setFont(fnt)
     g.setColor(1, 0.95, 0.85, 0.85)
     g.printf(tostring(title):upper(), 0, y - fnt:getHeight() - 10 * u, w, "center")

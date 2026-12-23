@@ -27,6 +27,7 @@ return {
     wallH = 80,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
+    camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera)
     dress = { floor = FLOOR, wall = WALL, band = BAND, trim = BAND, plate = PLATE },
     walls = {},
     plates = { { -140, -196, 140, -150, 0.6 } },        -- the loading deck along the siding

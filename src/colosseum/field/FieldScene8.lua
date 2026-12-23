@@ -186,6 +186,7 @@ function S8.install(scripts, t)
     if not (ev and target) then log(("room change to id %d: room not matched"):format(rid)); return 0 end
     cut.locked = false
     ev:startWarp({ k = "warp", to = target.archive, e = entry + 1, t = -1 })
+    pcall(require("src.colosseum.field.Warp82").kill, f, "native 125") -- r82: the room's threads end with the room change (0x800FF58C), the caller too
     stats.roomChanges = (stats.roomChanges or 0) + 1
     return 0
   end)
@@ -217,6 +218,7 @@ function S8.install(scripts, t)
       local name = c and c[S8.SPECIES_TEXT + v]
       if type(name) == "string" and #name > 0 then s = name:gsub("[%z\1-\31]", "") end
     end
+    if code == 0x2D and v > 0 and scripts.shop and scripts.shop.itemName then local okI, nm = pcall(scripts.shop.itemName, scripts.shop, v); if okI and type(nm) == "string" and #nm > 0 then s = nm end end -- r80: code 0x2D = an item's NAME (Phenac Stadium's prize line 23484 printed "a 306!")
     ev.msgCodes[code] = s
     return 0
   end)

@@ -65,6 +65,9 @@ S.SCHEMA = {
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "questMarkers", label = "QUEST MARKERS", values = { false, true }, labels = ON_OFF, works = true, note = "COLOSSEUM+: a yellow \"!\" bubble over people with something for you in a side quest; it turns green when you face them close enough to talk." } -- plusux1: plus/ux/QuestMarkers
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "objectIcons", label = "OBJECT ICONS", values = { false, true }, labels = ON_OFF, works = true, note = "COLOSSEUM+: small icons over levers, valves, HM obstacles, puzzle sites and item boxes, seen from afar (what each one needs). The \"!\" / A prompt over Wes stays on." } -- plusux2: plus/ux/ObjectPrompts
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "followers", label = "WALKING POKEMON", values = { "auto", "on", "off" }, labels = { auto = "AUTO", on = "ON", off = "OFF" }, works = true, note = "Your lead POKeMON walks behind Wes (and other players see it online). AUTO: on in COLOSSEUM+, off in the original game." } -- follow1: follow/Follow
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "autosave", label = "AUTOSAVE", values = { false, true }, labels = ON_OFF, works = true, note = "ON: the game also saves by itself (entering a room, after a battle, a purchase, a gift) once nothing is going on. OFF: only a PC's SAVE (and the game's own save points) saves - quitting keeps the last save. COLOSSEUM and COLOSSEUM+." } -- fixcore1: field/SaveRules43 + plus/PlusSaveRules ask it
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "snagList", label = "SNAG LIST", values = { "shadow", "dex" }, labels = { shadow = "SHADOW ONLY", dex = "FULL POKeDEX" }, works = true, note = "The P*DA's SNAG LIST. SHADOW ONLY: the game's list of the SHADOW POKeMON met / snagged / purified. FULL POKeDEX: every POKeMON seen or caught in this save (for randomized runs). COLOSSEUM+ always shows the full POKeDEX." } -- fixcore2: field/SnagList1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "dayCycle", label = "DAY/NIGHT CYCLE", values = { "normal", "real" }, labels = { normal = "NORMAL", real = "REAL CLOCK" }, works = true, note = "COLOSSEUM+: NORMAL - a game day of 24 hours passes in 3 real hours (it keeps running a little while the game is closed). REAL CLOCK - day and night follow your device's clock." } -- daynight2: plus/daynight/DayClock
 S.BY_ID = {}
 for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 
@@ -75,6 +78,9 @@ S.DEFAULTS.ambVol = 1.0 -- audio1: AMBIENCE (ColoAmbience)
 S.DEFAULTS.questMarkers = true -- plusux1: QUEST MARKERS on by default (plus/ux/QuestMarkers)
 S.DEFAULTS.objectIcons = true -- plusux2: OBJECT ICONS on by default (plus/ux/ObjectPrompts)
 S.DEFAULTS.followers = "auto" -- follow1: WALKING POKEMON (follow/Follow): on in COLOSSEUM+, off in the original game
+S.DEFAULTS.autosave = true -- fixcore1: AUTOSAVE on by default (as before)
+S.DEFAULTS.snagList = "shadow" -- fixcore2: SNAG LIST shadow only (the game's)
+S.DEFAULTS.dayCycle = "normal" -- daynight2: DAY/NIGHT CYCLE - NORMAL (a 24 h game day = 3 real hours) by default (plus/daynight/DayClock)
 
 local function valid(e, v)
   for _, x in ipairs(e.values) do if x == v then return true end end
@@ -292,5 +298,6 @@ function S.installCamera()
 end
 
 pcall(function() require("src.colosseum.runmodes.Shiny1").options(S) end) -- shiny: the SHINY ODDS row (src/colosseum/runmodes/Shiny1)
+pcall(function() require("src.battle.BattleStyle2D").options(S) end) -- battlestyle2: the BATTLE UI row (src/battle/BattleStyle2D)
 
 return S

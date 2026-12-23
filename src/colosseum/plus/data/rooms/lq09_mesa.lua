@@ -121,6 +121,14 @@ return {
     { id = "lq09_camp_crate", x = 206, y = 14, z = -96, w = 12, d = 10, script = "lq09.camp_crate" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = -82, y = 0.7, z = 212, f = 330, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -90, y = 0.7, z = 181, f = 180, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = 90, y = 1.9, z = 181, f = 0, scale = 0.83, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = -62, y = 5.6, z = 141, f = 45, scale = 0.68, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = 103, y = 1.4, z = 145, f = 330, scale = 0.77, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = -111, y = 0, z = 159, f = 345, scale = 0.88, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 234, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 234, f = 0, solid = false }, -- polishD way-out marker
     -- THE SPIRE's FOOT: the rock masses either side of the apron, the crew's scaffold and their steel hatch
     { id = "spire_foot_w", piece = "desert.stone_peak_a", x = -170, y = 0, z = -300, f = 20, scale = 3.2 },
     { id = "spire_foot_e", piece = "desert.stone_peak_c", x = 180, y = 0, z = -296, f = 340, scale = 3.0 },

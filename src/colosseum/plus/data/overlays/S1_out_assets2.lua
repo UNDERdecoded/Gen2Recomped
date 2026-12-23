@@ -15,7 +15,7 @@ return {
     -- passes every hard rule of the placement fit at (-80, 28), 15 deg off south, south of the cars at r9's spot
     { id = "gym2", style = "outskirt", kit = "shell_hall", wing = false, x = -80, y = 0, z = 28, f = 15, w = 44, d = 26, floors = 1, roof = "shed", rise = 10, windows = 2,
       sign = { w = 32, h = 8, y = 18 },
-      door = { at = 0, to = { room = "plus:gym2_yard", entry = 1 }, when = GYM_OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym2_yard", entry = 1 }, when = GYM_OPEN },
       parts = {
         { piece = "original.gym_sign", x = -17, z = 20, f = 0 },
         { piece = "original2.gym_emblem", x = 0, y = 32, z = 13.6, f = 0 },

@@ -33,8 +33,10 @@ function Scr.new(opts)
   opts = opts or {}
   local self = setmetatable({ cache = opts.cache, index = opts.index, onClose = opts.onClose, log = opts.log or print,
     sel = 1, scroll = 0, fonts = {}, mode = "main", note = nil }, Scr)
+  self.title = opts.title -- texwhole1: the game's name in the title (XD / in game)
   pcall(function() TE().prewarm() end) -- texture round 3: the network builds while the player reads the screen
   self:refresh()
+  if opts.focus then for i, r in ipairs(self.rows or {}) do if r.id == opts.focus then self.sel = i; self.wantVisible = true end end end -- texwhole1: in game the screen opens on START
   return self
 end
 
@@ -218,7 +220,7 @@ function Scr:move(d)
   for _ = 1, n do
     i = (i - 1 + d) % n + 1
     local r = self.rows[i]
-    if r and not r.section and not r.info then self.sel = i; return end
+    if r and not r.section and not r.info then self.sel = i; self.wantVisible = true; return end -- texwhole1: the chosen row is scrolled into view (pad / keyboard)
   end
 end
 
@@ -304,6 +306,7 @@ function Scr:update(dt)
       if self.job.error then self.note = self.note .. " " .. self.job.error end
       self.mode = "main"
       self.lastJob = self.job
+      pcall(function() require("src.colosseum.tex.TexWhole1").jobEnded(self, self.job, st) end) -- texwhole1: a finished run marks the store whole, ENHANCED TEXTURES on, the room on screen swapped
       self.job = nil
       self:refresh()
     end
@@ -449,6 +452,21 @@ end
 
 function Scr:wheelmoved(_, dy) self.scroll = math.max(0, self.scroll - dy * 40) end
 
+-- texwhole1: the selected row inside the list's view (a pad / keyboard reaches START and REMOVE on any screen)
+function Scr:keepVisible(top, bottom, rowH, secH)
+  self.wantVisible = false
+  local y, sy, sh = 0, nil, nil
+  for i, r in ipairs(self.rows or {}) do
+    local hh = r.section and secH or rowH
+    if i == self.sel then sy, sh = y, hh end
+    y = y + hh
+  end
+  if not sy then return end
+  local view = bottom - top
+  if sy < self.scroll then self.scroll = math.max(0, sy - secH) end
+  if sy + sh > self.scroll + view then self.scroll = sy + sh - view + 4 end
+end
+
 -- ---- drawing -------------------------------------------------------------------------------------
 function Scr:font(size)
   size = math.max(9, math.floor(size + 0.5))
@@ -474,13 +492,15 @@ function Scr:draw()
   g.setColor(0.09, 0.1, 0.14, 0.97); g.rectangle("fill", px, 8, pw, H - 16, 8, 8)
   local big, mid, small = self:font(20 * s), self:font(14 * s), self:font(11 * s)
   g.setFont(big); g.setColor(1, 0.82, 0.35, 1)
-  g.print("ENHANCE TEXTURES", px + 16 * s, 18 * s)
+  g.print(self.title and ("ENHANCE TEXTURES - " .. self.title) or "ENHANCE TEXTURES", px + 16 * s, 18 * s) -- texwhole1: the game's name
   self.closeRect = { x = px + pw - 110 * s, y = 14 * s, w = 96 * s, h = 30 * s }
   g.setColor(0.25, 0.27, 0.34, 1); g.rectangle("fill", self.closeRect.x, self.closeRect.y, self.closeRect.w, self.closeRect.h, 6, 6)
   g.setFont(mid); g.setColor(1, 1, 1, 1); g.printf("BACK", self.closeRect.x, self.closeRect.y + (self.closeRect.h - mid:getHeight()) / 2, self.closeRect.w, "center")
   local top, bottom = 56 * s, H - 110 * s
   local y = top - self.scroll
   local rowH, secH = 30 * s, 28 * s
+  if self.wantVisible then self:keepVisible(top, bottom, rowH, secH) end -- texwhole1
+  y = top - self.scroll
   self.rects = {}
   g.setScissor(px, top, pw, bottom - top)
   for i, r in ipairs(self.rows or {}) do
@@ -653,6 +673,13 @@ end
 
 -- ---- the launcher ----------------------------------------------------------------------------------
 function Scr.launcherRows(ri, add)
+  -- texwhole1: Pokemon XD's own entry once XD is imported (its store and settings kept apart, TexWhole1)
+  if ri and ri.ready and ri.ready.xd then
+    add({ kind = "section", label = "POKEMON XD: TEXTURES",
+      note = "Make larger textures + PBR maps from your own imported XD disc, on this machine. Kept apart from Colosseum's." })
+    add({ kind = "action", label = "ENHANCE TEXTURES (XD)", value = "OPEN", action = "coloTex", game = "xd",
+      note = "The same screen for Pokemon XD: scale, built-in network or the tool, estimate, progress, remove." })
+  end
   if not (ri and ri.ready and ri.ready.colosseum) then return end
   add({ kind = "section", label = "POKEMON COLOSSEUM: TEXTURES",
     note = "Make larger textures + PBR maps from your own imported disc, on this machine. Nothing is downloaded unless you ask." })
@@ -708,6 +735,17 @@ end
 
 function Scr.launcherOpen(ri, entry)
   wrapLauncher(ri)
+  -- texwhole1: the XD entry switches the enhancer to XD's own settings + store while the screen is open
+  local game = entry and (entry.game or (entry.row and entry.row.game))
+  if game == "xd" then
+    local W = require("src.colosseum.tex.TexWhole1")
+    W.setGame("xd")
+    local okC, Cache = pcall(require, "src.colosseum.ColosseumCache")
+    local cache = okC and Cache.open("xd") or nil
+    ri._texScreen = Scr.new({ cache = cache, title = W.title("xd"), onClose = function()
+      W.setGame("colosseum"); ri._texScreen = nil; ri._settingsRowCache = nil end })
+    return true
+  end
   ri._texScreen = Scr.new({ onClose = function() ri._texScreen = nil; ri._settingsRowCache = nil end })
   return true
 end

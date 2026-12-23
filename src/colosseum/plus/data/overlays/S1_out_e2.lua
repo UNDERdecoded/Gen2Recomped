@@ -9,7 +9,7 @@ return {
   buildings = {
     { id = "e2_c1_hatch", style = "outskirt", kit = "shell_hut", x = 190, y = 0, z = 30, f = 0, w = 36, d = 18, windows = 1,
       sign = { w = 22, h = 6, y = 22 },
-      door = { at = 0, to = { room = "plus:e2_cellar", entry = 1 }, when = OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:e2_cellar", entry = 1 }, when = OPEN },
       parts = {
         { piece = "pyrite.water_tank", x = -30, z = -6, f = 0, scale = 0.45 },
         { piece = "pyrite.water_tank", x = 30, z = -6, f = 0, scale = 0.45 },

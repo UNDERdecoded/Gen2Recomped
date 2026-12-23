@@ -297,6 +297,11 @@ function M.install()
       end
       return base(self, vp, view, opts)
     end
+    -- kyogre12: a type puzzle solved in the room swaps its model (tp_fire_wall -> _done, tp_brazier -> _done): attach again
+    -- (the doused fire wall kept its flames and a lit brazier stayed cold until the room was entered again)
+    local mn = self.m and self.m.rec and self.m.rec.name
+    if self._flameKind ~= nil and self._flameName ~= mn and not (self._flame and self.m == self._flame.body) then self._flameKind, self._flame = nil, nil end
+    self._flameName = mn
     if self._flameKind == nil and not M.OFF then
       local f = M.fieldNow()
       if f then pcall(M.attach, self, f) end

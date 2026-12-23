@@ -131,7 +131,7 @@ return {
   },
   buildings = {
     { id = "canal_house", style = "phenac", kit = "shell_house2", x = -105, z = -118, f = 0, windows = 2,
-      door = { at = 0, to = { room = "plus:phenac_canal_house", entry = 1 }, back = 2 },
+      door = { stepIn = true, at = 0, to = { room = "plus:phenac_canal_house", entry = 1 }, back = 2 },
       parts = { { piece = "phenac.planter_round", x = 24, z = 32, scale = 0.6 }, { piece = "bk_phenac.balcony", x = 0, z = 24, kit = { w = 26, d = 8, y = 28 } } },
       interior = { room = "plus:phenac_canal_house", title = "CANAL HOUSE", w = 140, d = 100, dress = "home_phenac",
         props = {
@@ -143,7 +143,7 @@ return {
         },
         npcs = { { id = "canal_mother", char = 13, x = 20, y = 0, z = -10, f = 180, talk = "towns2.talk_canal_mother", name = "towns2.canal_mother_name" } } } },
     { id = "canal_shop", style = "phenac", kit = "shell_shop", x = 100, z = -118, f = 0,
-      door = { at = 0, to = { room = "plus:phenac_canal_shop", entry = 1 }, back = 3 },
+      door = { stepIn = true, at = 0, to = { room = "plus:phenac_canal_shop", entry = 1 }, back = 3 },
       parts = { { piece = "phenac.palm_planter", x = -44, z = 30, scale = 0.8 } },
       interior = { room = "plus:phenac_canal_shop", title = "CANAL GOODS", w = 140, d = 100, dress = "mart",
         props = {

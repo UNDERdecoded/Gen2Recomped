@@ -112,6 +112,10 @@ end
 -- centred in white. Places in the game's 640 x 480 frame, measured on the reference frame
 -- (RECONSTRUCTED from the frame, not read from the menu code).
 M.START = { plate = { 479, 65, 141, 174 }, row = { 410, 81, 188, 32 }, pitch = 36, sel = { 441, 84, 148, 26 }, csr = { 413, 84, 26 }, textX = 515, textScale = 0.82 }
+-- xd20: the places READ from the window's elements (start.dol windows 0x57 / 0x58, Xd20Menu.EL.START):
+-- the plate x 489 w 151 from y 65, capsules x 416 w 200 h 34 every 36 from y 81, the red capsule
+-- x 450 156 x 26, the dot x 421, the label centred in x 482 .. 574
+M.START = { plate = { 489, 65, 151, 174 }, row = { 416, 81, 200, 34 }, pitch = 36, sel = { 450, 85, 156, 26 }, csr = { 421, 85, 26 }, textX = 528, textScale = 0.82 }
 M.OPEN_S = 0.18 -- xd13: the slide-in from the right edge (RECONSTRUCTED time: the game's frames show only its end)
 function M.slide(age, dur) -- (pure) 1 = closed / off-screen .. 0 = in place, eased
   if not age then return 0 end
@@ -162,6 +166,79 @@ function M.drawStart(ui, labels, sel, L, age)
     ui.g:text(0, label, X(S.textX) - tw / 2, Y(S.row[2] + dy) + (S.row[4] * s - 22 * sc) / 2, { scale = sc, color = { 1, 1, 1, 1 } })
   end
   return true
+end
+
+-- xd20 (r21 menus): THE START MENU FROM ITS OWN WINDOW (start.dol windows 0x57 = 5 rows / 0x58 = 4 rows, read
+-- at import by Xd21MenuImport, run by Xd21Win): every element at its own place with its own picture part
+-- (the plate 0xAE / 0xAD, the capsules 0xAF, the red capsule 0xAC, the dot 0xB4, the arrow 0x2E5), the
+-- window's open animation 1 (from x 600 in 20 frames, sqrt ease) and close animation 7; the rows'
+-- callback 0x8005B3D8: the selected row's red capsule / dot / arrow only (0x8005B888 / B754 / B6C4), the
+-- labels centred in their boxes (0x8005B7A4: x = (w - text) / 2, y = (h - text) / 2 - 2) in 0xF0F0F0FF,
+-- the others 0xF0F0F080; a new selection replays the arrow's animation 0x141 (0x8010E384: from -8 px,
+-- transparent, in 5 frames).
+M.START_WIN = { [5] = 0x57, [4] = 0x58 }
+M.START_ROW_CB = 0x8005B3D8
+M.CURSOR_ANIM = 0x141
+function M.startWin(f, n, u, opt22)
+  local W = require("src.xd.Xd21Win")
+  local doc = W.doc(f and f.cache)
+  local extra = (type(opt22) == "number" and opt22) or (opt22 and 1 or 0) -- discord4: how many rows the port adds (OPTIONS, DISCORD)
+  local id = M.START_WIN[n - extra] -- xd20 (r22 menus): with the port's OPTIONS row, the window of one row less + the row (Xd22Start)
+  if not (doc and id) then return nil end
+  if u and u.win21 and u.win21.id == id and (u.win21.opt22 or false) == (opt22 or false) then return u.win21 end
+  local chain22 = opt22 and require("src.xd.Xd22Start").augment(W.chain(doc, id)) or nil -- xd20 (r22 menus)
+  for k = 2, extra do chain22 = chain22 and require("src.xd.Xd22Start").augment(chain22, nil, 0x7FF22 + k - 1) or nil end -- discord4: one more copied row per port row
+  if opt22 and not chain22 then return nil end
+  local inst = W.open(doc, id, { chain = chain22 })
+  if inst then inst.opt22 = opt22 or nil end -- xd20 (r22 menus)
+  if not inst then return nil end
+  W.byPart(inst)
+  if u then u.win21 = inst end
+  return inst
+end
+function M.drawStart21(ui, labels, sel, L, u, opt22)
+  local W = require("src.xd.Xd21Win")
+  local inst = M.startWin(ui.f, #labels, u, opt22) -- xd20 (r22 menus): opt22 = the list has the port's OPTIONS row
+  if not inst then return false end
+  if not inst.arrowPart then -- the arrow: the row elements' last picture part in the chain
+    for _, el in ipairs(inst.els) do if el.e.cb == M.START_ROW_CB and el.e.part ~= 0 then inst.arrowPart = el.e.part end end
+  end
+  if inst.sel21 ~= sel then -- 0x8010E384: the cursor arrow's motion on a new row
+    for _, el in ipairs(inst.els) do
+      if inst.sel21 ~= nil and el.e.cb == M.START_ROW_CB and el.row == sel and el.e.part ~= 0 and inst.arrowPart == el.e.part then
+        W.start(el.st, inst.doc.anims, M.CURSOR_ANIM); el.obj.x, el.obj.y = el.home[1], el.home[2]; W.tick(el.st, el.obj, el.home)
+      end
+    end
+    inst.sel21 = sel
+  end
+  W.clock(inst, love.timer.getTime())
+  local ox, oy, s = require("src.xd.Xd20Menu").view(L)
+  local f = ui.f
+  return W.draw(f, inst, ox, oy, s, {
+    show = function(el) return el.e.cb ~= M.START_ROW_CB or el.e.part == 0 or el.row == sel end,
+    text = function(el, x, y, w, h, a)
+      local t = (el.e.text and require("src.xd.Xd20Menu").label(f, el.e.text)) or labels[el.row] or ""
+      local sc = M.START.textScale * s
+      local tw = ui.g:textWidth(0, t) * sc
+      local on = el.row == sel and 1 or 0x80 / 255
+      ui.g:text(0, t, ox + (x + (w - tw / s) / 2) * s, oy + (y + (h - 22 * M.START.textScale) / 2 - 2) * s, { scale = sc, color = { 0xF0 / 255, 0xF0 / 255, 0xF0 / 255, on * a } })
+    end })
+end
+-- the START window's close animation (7) once the menu is closed; drawn by Xd7Ui while it runs
+function M.drawClosing21(ui, inst, L)
+  local W = require("src.xd.Xd21Win")
+  if not inst or W.done(inst) then return false end
+  W.clock(inst, love.timer.getTime())
+  local ox, oy, s = require("src.xd.Xd20Menu").view(L)
+  local sel = inst.sel21
+  return W.draw(ui.f, inst, ox, oy, s, {
+    show = function(el) return el.e.cb ~= M.START_ROW_CB or el.e.part == 0 or el.row == sel end,
+    text = function(el, x, y, w, h, a)
+      local t = (el.e.text and require("src.xd.Xd20Menu").label(ui.f, el.e.text)) or ""
+      local sc = M.START.textScale * s
+      local tw = ui.g:textWidth(0, t) * sc
+      ui.g:text(0, t, ox + (x + (w - tw / s) / 2) * s, oy + (y + (h - 22 * M.START.textScale) / 2 - 2) * s, { scale = sc, color = { 0xF0 / 255, 0xF0 / 255, 0xF0 / 255, (el.row == sel and 1 or 0x80 / 255) * a } })
+    end })
 end
 
 -- the START menu's touch rows (FieldBag.rects' shape) where drawStart draws them

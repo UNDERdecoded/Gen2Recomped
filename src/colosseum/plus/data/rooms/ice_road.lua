@@ -33,7 +33,7 @@ local room = {
     { -1240, 0, 9020, 90 },     -- 8 FLY: GLASSWATER (the big frozen lake's east shore)
   },
   -- the world map (plus/town/TownMap): a marker of its own north of Agate's once visited; the pick lands at RIMEHOLD
-  townMap = { near = "M3_out", dx = -6, dy = -30, entry = 3, blurb = "ice.map_blurb", icon = "snow" },
+  townMap = { near = "M3_out", dx = -6, dy = -30, entry = 3, blurb = "mapmarks.northreach", icon = "snow", at = { 98, 40 } }, -- mapmarks1: north of Agate on the world map, the disc's marker
   segment = {
     id = "R15",
     title = "R15 THE FROSTLINE ROAD",

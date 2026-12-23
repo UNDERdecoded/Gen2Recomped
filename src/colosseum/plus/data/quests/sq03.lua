@@ -14,9 +14,9 @@ return {
   flags = { "van", "cart", "done" },
   speakers = { ness = { name = "ness_name", npc = "sq03_ness" }, tomas = { name = "tomas_name", npc = "sq03_tomas" } },
   steps = {
-    { id = "van", text = "step_van", flag = "van", where = { room = "plus:road_r1", x = 60, z = 2470 } },
-    { id = "cart", text = "step_cart", flag = "cart", where = { room = "plus:road_r1", x = -30, z = 2580 } },
-    { id = "done", text = "step_done", flag = "done", where = { room = "plus:road_r1", x = -30, z = 2580 } },
+    { id = "van", text = "step_van", flag = "van", where = { room = "plus:road_r1", x = 81, z = 2442 } }, -- sanddig1: the marker on the van's drift
+    { id = "cart", text = "step_cart", flag = "cart", where = { room = "plus:road_r1", x = -32, z = 2622 } }, -- sanddig1: the marker on the cart's drift
+    { id = "done", text = "step_done", flag = "done", where = { room = "plus:road_r1", x = -52, z = 2566 } }, -- sanddig1: at TOMAS
   },
   scripts = {
     talk_ness = function(p)
@@ -39,14 +39,22 @@ return {
       if p.flag("van") then return end
       p.speaker(nil)
       if not p.yesno("dig_ask") then return end
-      p.say("dig_van"); p.setFlag("van")
+      p.lock()
+      if p.dig then p.dig("p2_drift_ness") end -- sanddig1: Wes digs, the mound sinks away (plus/desert/SandDrift1)
+      p.setFlag("van")
+      p.say("dig_van")
+      p.unlock()
       if p.quest() ~= "active" then p.setQuest("active") end
     end,
     dig_cart = function(p)
       if p.flag("cart") then return end
       p.speaker(nil)
       if not p.yesno("dig_ask") then return end
-      p.say("dig_cart"); p.setFlag("cart")
+      p.lock()
+      if p.dig then p.dig("p2_drift_tomas") end -- sanddig1: Wes digs, the mound sinks away (plus/desert/SandDrift1)
+      p.setFlag("cart")
+      p.say("dig_cart")
+      p.unlock()
       if p.quest() ~= "active" then p.setQuest("active") end
     end,
   },

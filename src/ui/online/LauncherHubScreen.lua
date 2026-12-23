@@ -1245,5 +1245,6 @@ function S:update(dt)
   end
 end
 
+pcall(function() require("src.ui.online.DiscordPanel").install(S) end) -- discord1: DISCORD card + page (before HubKeys7)
 pcall(function() require("src.ui.online.HubKeys7").install(S) end) -- online (Colosseum r7): keyboard focus ring + pad keyboard (HubKeys7)
 return S

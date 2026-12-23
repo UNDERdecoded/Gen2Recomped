@@ -312,6 +312,7 @@ function OnlineWorld.tick(dt)
     s.client:update()
     if s.host then s.host:update() end
     Presence.update(s.client, s.game)
+    require("src.online.world.WorldBusy").step(s.client, s.game) -- onlinebusy1: talk / scene / menu / battle = BUSY to the others
     for _, ev in ipairs(s.client:events()) do
       OnlineWorld.dispatch(s, ev)
       if ev.kind == "welcome" then OnlineWorld.syncGtsProvider() end

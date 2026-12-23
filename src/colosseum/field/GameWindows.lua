@@ -275,6 +275,7 @@ function W:drawWindow(ui, id, o)
       ex, ey = eo.x, eo.y
       er, eg, eb, ea = eo.r / 255, eo.g / 255, eo.b / 255, ea * eo.a / 255
     end
+    do local T = W.TINT; local c = T and T.els[el.i] and T.color; if c then er, eg, eb = er * c[1], eg * c[2], eb * c[3] end; if T and T.hide and T.hide[el.i] then ea = 0 end end -- uifx1: an element callback's colour (the summary's 0x80096C48: the page's colour)
     local s = eo and eo.sprite or e.s
     local tex, sp = self:sprite(s, winTex)
     do local sp0 = W.SPRITE_ALPHA71 and e.s and e.s > 0 and self.doc.sprites[e.s]; if sp0 and sp0.a and sp0.a < 255 then ea = ea * sp0.a / 255 end end -- story r71: 0x80104BD4

@@ -9,6 +9,9 @@ return {
     done_hint = "Cipher is gone. What it left behind is not. SABLE is waiting to talk RECOVERY.",
     sable_name = "SABLE",
     rui_name = "RUI",
+    della_name = "DELLA, AGATE DAY-CARE", -- postgame8
+    mail_pen_subject = "The second pen", -- postgame8
+    mail_pen_body = "Wes, dear - Della at the AGATE DAY-CARE. With the tower gone the roads are safe enough that folk are bringing their POKeMON back to us, so the SECOND PEN is fenced and open for good: leave two POKeMON with us any time. If BRAM's planks already put it up for you, then this is only a thank-you. Come and see the yard.", -- postgame8
     mail_tower_subject = "Not all of it fell",
     mail_tower_body = "Wes - this is SABLE. I worked Cipher's radios once; now I listen to them for nobody. The tower fell, but some of them walked away from it, and they are not hiding. They are collecting. Every Shadow POKeMON you could not save, they mean to find first. Meet me at the OUTSKIRT STAND, by the old fuel tanks. Come soon.",
     step_radio = "Go back to the OUTSKIRT STAND, where it started",

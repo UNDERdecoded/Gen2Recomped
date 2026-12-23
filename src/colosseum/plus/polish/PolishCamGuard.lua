@@ -28,6 +28,10 @@
 
 local M = {}
 M.stats = { checks = 0, pulled = 0, scene = 0 }
+-- rpol1 (ROAD-POLISH r1): the follow camera's pull-in stops MIN_FIELD u from its target (a turned / side camera next to a
+-- jump terrace or a room wall was pulled to 10 u - inside Wes, an extreme close-up of his coat). At 36 u Wes (~17.5 u) fills
+-- about half the frame height; a wall closer than that is seen through (the game's own rule: back faces are culled).
+M.MIN_FIELD = 36
 
 local min, max, sqrt = math.min, math.max, math.sqrt
 
@@ -164,7 +168,7 @@ function M.field(f, c, want)
   if memo and memo.def == def and memo.key == key then t = memo.t
   else t = M.firstHit(def, c[1], c[2], c[3], ex, ey, ez); f._guardMemo12 = { def = def, key = key, t = t } end
   f.camGuarded12 = t ~= nil
-  if t then M.stats.pulled = M.stats.pulled + 1; return max(10, t * want - 3) end
+  if t then M.stats.pulled = M.stats.pulled + 1; return max(min(want, M.MIN_FIELD), t * want - 3) end -- rpol1: never closer than MIN_FIELD (was 10 u: inside Wes)
   return want
 end
 

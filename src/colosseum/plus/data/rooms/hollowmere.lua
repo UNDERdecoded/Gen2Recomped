@@ -46,6 +46,7 @@ return {
   id = "plus:hollowmere",
   base = "M1_houseA_1F",
   title = "HOLLOWMERE",
+  townMap = { near = "plus:driftwood_town", at = { 232, 200 }, entry = 1, fly = true, blurb = "mapmarks.hollowmere", visitedIf = { flag = "lq05.mere" } }, -- mapmarks1: FLY only (no road; walking out needs DIVE) - lands on the east plaza by the POKeMON CENTER, never in the water
   outdoors = true,
   exitMarks = true,
   -- 1 = the east plaza (a fall-back); 2 = surfaced in the mere's dark south water (over its DIVE patch, riding);
@@ -218,7 +219,7 @@ return {
     -- + towns' PC / mart rooms (dress "pc" / "mart": the disc's PC atlas by reference), the nurse's heal + PC, the clerk's mart
     {
       id = "mere_house", style = "phenac", shell = false, w = 86, d = 56, x = -110, y = 30, z = -328, f = 0,
-      door = { at = 0, to = { room = "plus:hollowmere_house", entry = 1 }, back = 3, look = false },
+      door = { stepIn = true, at = 0, to = { room = "plus:hollowmere_house", entry = 1 }, back = 3, look = { room = "M1_out", set = 1, x = 0, z = 29.4 } }, -- polishA: the PC's own door panel (M1_out set 1, the disc's Phenac PC door at -147, 180.4 = 29.4 u before the piece's centre): it opens
       parts = { { piece = "phenac.pokecenter", x = 0, y = 0, z = 0, f = 0 } },
       interior = {
         room = "plus:hollowmere_house", title = "POKeMON CENTER", w = 140, d = 100, dress = "pc",
@@ -228,7 +229,7 @@ return {
     },
     {
       id = "mere_stores", style = "phenac", shell = false, w = 72, d = 80, x = 110, y = 30, z = -330, f = 0, -- (d: the door at the piece's front, 42 u out)
-      door = { at = 23, to = { room = "plus:hollowmere_stores", entry = 1 }, back = 4, look = false },
+      door = { stepIn = true, at = 23, to = { room = "plus:hollowmere_stores", entry = 1 }, back = 4, look = { room = "M1_out", set = 3, x = 22.2, z = 33.6 } }, -- polishA: the MART tower's own door panel (M1_out set 3, at -96.2, 84.3 in Phenac = 22.2 / 33.6 u off the piece's centre): it opens
       parts = { { piece = "phenac.mart_tower", x = 0, y = 0, z = 0, f = 0 } },
       interior = {
         room = "plus:hollowmere_stores", title = "POKeMON MART", w = 140, d = 100, dress = "mart",
@@ -241,7 +242,7 @@ return {
     -- kyogre4: the TIDE SHRINE large and dominant (the reference's big island hall): a four-storey white stepped tower, a dome
     -- on its crown that reads from above, the shrine's bell lamp; the interior (r3) unchanged
     { id = "tide_shrine", style = "phenac", kit = "shell_tower", w = 92, d = 84, floors = 4, setback = 7, x = 0, y = 6, z = -124, f = 90,
-      door = { at = 0, to = { room = "plus:mere_shrine", entry = 1 }, back = 5 },
+      door = { stepIn = true, at = 0, to = { room = "plus:mere_shrine", entry = 1 }, back = 5 },
       parts = { { piece = "phenac.round_house", x = 0, y = 112, z = 0, f = 0, scale = 0.5 } } },
     -- the wardens' homes, each half sunk into the crater wall (its back in the rock, its front on its terrace)
     { id = "w_home1", style = "phenac", kit = "shell_house", x = -405, y = 24, z = -60, f = 90, door = false },
@@ -259,7 +260,7 @@ return {
     { id = "lq05k_isola", char = 75, x = -26, y = 6, z = -56, f = 0, talk = "lq05k.talk_isola", name = "lq05k.isola_name" },
     { id = "sq65_maren", char = 30, x = -26, y = 6, z = -66, f = 30, talk = "sq65.talk_maren", name = "sq65.maren_name" },
     { id = "sq65_toll", char = 29, x = 262, y = 6, z = 0, f = 270, talk = "sq65.talk_toll", name = "sq65.toll_name" },
-    { id = "sq64_wren", char = 49, x = -262, y = 3, z = 150, f = 90, talk = "sq64.talk_wren", name = "sq64.wren_name" },
+    { id = "sq64_wren", char = 49, x = 232, y = 6, z = 56, f = 270, --[[ polishA round 2: was -262, 3, 150 (the south-west garden: no walk reaches it); now on the east quay by the way in, among the lamps she lights ]] talk = "sq64.talk_wren", name = "sq64.wren_name" },
     { id = "mere_folk1", char = 29, x = -366, y = 24, z = -96, f = 90, talk = "hollowmere.folk1", name = "hollowmere.folk1_name" },
     { id = "mere_folk2", char = 49, x = 366, y = 24, z = -96, f = 270, talk = "hollowmere.folk2", name = "hollowmere.folk2_name" },
     { id = "mere_folk3", char = 27, x = -300, y = 48, z = -300, f = 60, talk = "hollowmere.folk3", name = "hollowmere.folk3_name" },
@@ -492,6 +493,6 @@ return {
   zones = { { id = "mere_shore", x = -270, y = 3, z = 210, w = 50, d = 80, h = 30, table = "dex_post.isles_land", rate = 0.03 } },
   finds = {
     { id = "mere_f1", x = -356, z = -152, item = 69, n = 1, hidden = true },   -- PP UP (the west terrace's back yard)
-    { id = "mere_f2", x = 60, z = -380, item = 106, n = 2 },                    -- PEARL x2 (the archive terrace)
+    { id = "mere_f2", x = 20, z = -418, item = 106, n = 2 }, -- polishA: was 60, -380 (inside the archive terrace's cliff, 56 u under its top)                  -- PEARL x2 (the archive terrace)
   },
 }

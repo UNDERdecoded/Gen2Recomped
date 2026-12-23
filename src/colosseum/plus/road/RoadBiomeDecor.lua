@@ -61,15 +61,21 @@ M.KITS = {
     { "desert.rock_flat_a", 2, 1.2, 1.8, false, flat = 26 }, { "desert.rock_flat_b", 2, 1.2, 1.8, false, flat = 26 }, { "desert.stone_c", 2, 1, 1.4, false },
     { "original3.bones", 0.5, 1, 1.2 }, { "original3.dry_grass", 1, 0.8, 1.1, false } } },
 }
+-- offroad1 (audit 2026-12-22): the Northreach's `snow` flavour had no kit, so the snow road wore the DESERT kit (cacti, prickly
+-- pears, dry grass in the snow): its own kit of snow-capped rocks and snow pines (OFFROAD 1 originals) + cold-land stones / logs
+M.KITS.snow = { n = { 2, 4 }, spread = 140, step = 460, off = { 190, 1500 }, far = 2400, items = {
+  { "offroad1.snow_rock", 4, 0.8, 1.6 }, { "offroad1.snow_pine", 4, 0.8, 1.3 }, { "original3.basalt_rock", 1.5, 1.0, 1.6 }, { "desert.stone_c", 2, 1.0, 1.4, false },
+  { "original3.fallen_log", 1, 1, 1, false } } }
 -- rare roadside LANDMARKS of the desert (one every `every` u, alternating sides): a wreck, a ruin, a signpost
 M.LANDMARKS = {
   every = 2600,
   list = {
-    { { "snagem.wreck_hull", 0, 0, 0, 1.2 }, { "outskirt.wagon_wheel", 40, 26, 30, 1.2 }, { "outskirt.crate_weathered_a", -36, 30, 10, 1.1 } },
-    { { "original3.ruin_column", 0, 0, 0, 1 }, { "original3.ruin_column", 52, 18, 40, 1 }, { "desert.rock_blocks", -40, 20, 0, 1.4 } },
+    { { "pg7.halftrack", 0, 0, 0, 1.0 }, { "pyrite.barrel_sheet", 40, 26, 30, 1.1 }, { "pyrite.crates_low", -36, 30, 10, 0.9 } }, -- offroad6: was snagem.wreck_hull + outskirt wheel / crate (big pastel-pink cubes on the roads)
+    { { "original3.ruin_column", 0, 0, 0, 1 }, { "original3.ruin_column", 52, 18, 40, 1 }, { "desert.rock_blocks", -40, 20, 0, 0.6 } }, -- rpol1: the fallen blocks at a ruin's scale (1.4 = a 90 u boulder field)
     { { "original3.signpost_old", 0, 0, 0, 1 }, { "original3.dry_grass", 10, 8, 0, 1 } },
     { { "original3.bones", 0, 0, 0, 1 }, { "original3.cactus_saguaro", 46, -30, 0, 1 } },
-    { { "outskirt.rust_block", 0, 0, 0, 1.3 }, { "outskirt.drums_green_trio", 36, 12, 0, 1.1 }, { "original3.dry_grass", -24, 10, 0, 1 } },
+    { { "pyrite.barrel_group", 0, 0, 0, 1.1 }, { "pyrite.crates_low", 30, 14, 20, 0.9 }, { "pyrite.barrel", -22, 12, 0, 1.0 }, { "pyrite.barrel_lying", -8, -20, 30, 1.0 },
+      { "desert.boulder_e", 44, -18, 0, 0.9 }, { "original3.dry_grass", -34, -4, 0, 1 } }, -- offroad6: was outskirt rust block / drums (pink cubes); rpol1: the barrels themselves (the 1.2 rock_blocks hid them and crowded the camera), a few small rocks
   },
 }
 
@@ -180,7 +186,39 @@ function M.free(seg, def, x, z, pad)
     for _, e in ipairs(l or {}) do if type(e.x) == "number" and (x - e.x) ^ 2 + (z - e.z) ^ 2 < (pad + 70) ^ 2 then return false end end
   end
   for _, e in ipairs(def._entries or {}) do if (x - e[1]) ^ 2 + (z - e[3]) ^ 2 < (pad + 60) ^ 2 then return false end end
+  if M.nearTrack(def, x, z, pad + 70) then return false end -- offroad6: nothing on a road's rail line (R7's segment.track)
   return true
+end
+
+-- offroad6: is a road point within r of the segment's TRACK line (segment.track.pts, road units; road/RoadTrack)? Buckets of
+-- the line's pieces by z (built once per line; kept off the segment record, which is serialised to the terrain worker)
+M._trackB = setmetatable({}, { __mode = "k" })
+function M.nearTrack(def, x, z, r)
+  local tr = def and def.track
+  local P = type(tr) == "table" and tr.pts
+  if type(P) ~= "table" or #P < 2 then return false end
+  local B = M._trackB[P]
+  if not B then
+    B = {}
+    for i = 1, #P - 1 do
+      local a, b = P[i], P[i + 1]
+      for k = math.floor((math.min(a[2], b[2]) - 400) / 256), math.floor((math.max(a[2], b[2]) + 400) / 256) do
+        local l = B[k]; if not l then l = {}; B[k] = l end; l[#l + 1] = i
+      end
+    end
+    M._trackB[P] = B
+  end
+  local l = B[math.floor(z / 256)]
+  if not l then return false end
+  for _, i in ipairs(l) do
+    local a, b = P[i], P[i + 1]
+    local vx, vz = b[1] - a[1], b[2] - a[2]
+    local t = ((x - a[1]) * vx + (z - a[2]) * vz) / math.max(1e-6, vx * vx + vz * vz)
+    if t < 0 then t = 0 elseif t > 1 then t = 1 end
+    local dx, dz = x - a[1] - vx * t, z - a[2] - vz * t
+    if dx * dx + dz * dz < r * r then return true end
+  end
+  return false
 end
 
 -- the facing (deg, road units) of a piece at x beside the road at z: toward the road and the oncoming rider

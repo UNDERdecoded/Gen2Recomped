@@ -96,6 +96,12 @@ return {
     { id = "lq14_lander_board", x = 0, y = 0, z = -96, w = 30, d = 8, script = "lq14.descend", when = BEAT },
   },
   props = {
+    { id = "pe2_d1_1", piece = "cipher_lab.generator", x = 32, y = 0, z = -70, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "cipher_lab.steel_cylinders", x = 48, y = 0, z = -64, f = 90, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "signage.screen_green", x = 18, y = 0, z = -66, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "cipher_lab.generator", x = -17, y = 0, z = -35, f = 0 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "cipher_lab.steel_cylinders", x = -1, y = 0, z = -29, f = 90, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "signage.screen_green", x = -31, y = 0, z = -31, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     -- the service deck (west, raised): racks, crates, the fuel cart
     { id = "lb_rack1", piece = "interiors.locker", x = -172, y = 20, z = -200, f = 90 },
     { id = "lb_rack2", piece = "interiors.locker", x = -172, y = 20, z = -180, f = 90 },

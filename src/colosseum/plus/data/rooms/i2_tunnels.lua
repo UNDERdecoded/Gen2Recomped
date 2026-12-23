@@ -16,6 +16,26 @@ local PLATE = { room = "M4_subway_B1", mat = 10, px = { 386, 386, 126, 126 }, ti
 local CONCRETE = { room = "M4_subway_B1", mat = 14, px = { 260, 260, 248, 248 }, tile = 14 }
 local GRIME = { room = "M4_subway_B1", mat = 14, px = { 66, 66, 60, 60 }, tile = 26 }
 local SANDSTONE = { room = "M1_out", mat = 1, px = { 193, 416, 253, 144 }, tile = 40 }
+-- sewer1 (user 2026-12-22: "floating water ... you have to drain instead of it sitting over a pit"): the flooded stretch
+-- was a water sheet over the bore's flat floor. The NORTH BORE is a raised WALKWAY now (12 u, stairs up from the west and
+-- east bores) and the flooded stretch an OVERFLOW TRENCH cut through it (x 10..100: the north wall and the mains plinth
+-- are its sides, steps down at both ends) - the water stands in the trench (HIGH 10, MIDDLE 5, LOW dry floor), the old
+-- overflow culvert in the north wall pours into it while it is flooded (sewer/SewerFx), its walls carry the water's marks
+-- and a gauge, and the drained floor shows the silt, a drowned crate and the drain grate.
+local TRENCH = {
+  { 10, 0, -200, 100, 9.6, -199.6, "grime", tint = { 70, 78, 80 } }, { 10, 9.6, -200, 100, 10.8, -199.6, "grime", tint = { 36, 40, 42 } },
+  { 10, 0, -120.4, 100, 9.6, -120, "grime", tint = { 70, 78, 80 } }, { 10, 9.6, -120.4, 100, 10.8, -120, "grime", tint = { 36, 40, 42 } },
+  { 10, 4.6, -199.6, 100, 5.4, -199.4, "grime", tint = { 58, 64, 66 } },
+  -- the gauge (west end of the north face): staff, LOW / MIDDLE / HIGH
+  { 30, 0, -199.4, 38, 12, -198.9, "concrete", tint = { 226, 222, 210 } },
+  { 30, 0.3, -198.9, 38, 1.5, -198.6, "concrete", tint = { 70, 170, 84 } },
+  { 30, 4.4, -198.9, 38, 5.6, -198.6, "concrete", tint = { 232, 186, 60 } },
+  { 30, 9.4, -198.9, 38, 10.6, -198.6, "concrete", tint = { 206, 66, 52 } },
+  -- the overflow culvert (x 49..61, y 20..30): frame, sill, the dark bore
+  { 49, 20, -201.4, 61, 30, -200, "grime", tint = { 18, 20, 22 } },
+  { 47, 30, -200.8, 63, 32.6, -199.6, "band" }, { 47, 18, -200.8, 49, 30, -199.6, "band" }, { 61, 18, -200.8, 63, 30, -199.6, "band" },
+  { 47, 18.6, -200, 63, 20.2, -198.6, "band" },
+}
 return {
   kind = "room",
   id = "plus:i2_tunnels",
@@ -35,10 +55,23 @@ return {
       { -100, 140, 100, 200, 30 },                          -- the plinth's south end: the pump-house footings
       { -160, -220, -60, -200, 46 }, { -20, -220, 160, -200, 46 }, -- the north wall, the VALVE CLOSET's niche between
     },
+    -- sewer1: the north bore's WALKWAY either side of the overflow trench (x 10..100), the closet niche on it, the stairs
+    levels = {
+      { -160, -200, 10, -140, 12 }, { -100, -140, 10, -120, 12 },   -- west of the trench
+      { 100, -200, 160, -120, 12 },                                 -- east of the trench (to the plinth's line: the trench's east lip)
+      { -60, -220, -20, -200, 12 },                                 -- the VALVE CLOSET's niche
+    },
+    ramps = {
+      { -160, -140, -100, -110, 12, 0 },                -- up from the west bore (high end north)
+      { 100, -120, 160, -90, 12, 0 },                   -- up from the east bore
+      { 10, -200, 26, -120, 12, 0, axis = "x" },        -- the trench's west steps (high end west)
+      { 84, -200, 100, -120, 0, 12, axis = "x" },       -- its east steps (high end east)
+    },
     clear = { 0.02, 0.022, 0.026 },
     light = { amb = { 0.3, 0.32, 0.36 }, inf = { { 0.3, 0.85, 0.45, 0.5, 0.52, 0.56 } },
       pts = { { -130, 30, 120, 0.7, 0.62, 0.45 }, { 0, 34, -170, 0.45, 0.6, 0.8 }, { 130, 30, 0, 0.7, 0.62, 0.45 }, { -130, 30, -100, 0.55, 0.6, 0.7 } } },
     polish = {
+      doorways = { { x = -130, z = 200, f = 180, kind = "door", w = 15, h = 22, depth = 3, s = "trim", s2 = "plate" }, { x = 130, z = 200, f = 180, kind = "door", w = 15, h = 22, depth = 3, s = "trim", s2 = "plate" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = false,
       surfaces = { grime = GRIME, wet = FLOOR },
       patches = {
@@ -57,9 +90,11 @@ return {
           { -73, 14, -96, -43, 32, -90, "band" }, { -73, 14, -40, -43, 32, -34, "band" }, { -73, 14, 16, -43, 32, 22, "band" }, { -73, 14, 72, -43, 32, 78, "band" },
           { 43, 14, -96, 73, 32, -90, "band" }, { 43, 14, -40, 73, 32, -34, "band" }, { 43, 14, 16, 73, 32, 22, "band" }, { 43, 14, 72, 73, 32, 78, "band" },
           { -40, 14, -116, 40, 14.6, 136, "grime", tint = { 96, 92, 86 } },
+          unpack(TRENCH), -- sewer1
         },
         floor = {
-          grates = { { -150, 90, -110, 104, s = "band", tint = { 140, 140, 146 } }, { 110, -10, 150, 4, s = "band", tint = { 140, 140, 146 } } },
+          grates = { { -150, 90, -110, 104, s = "band", tint = { 140, 140, 146 } }, { 110, -10, 150, 4, s = "band", tint = { 140, 140, 146 } },
+            { 46, -168, 64, -152, s = "band", tint = { 130, 130, 136 } } }, -- sewer1: the trench's drain
           ao = { w = 14, a = 0.55 },
         },
         rim = { w = 100, s = "concrete", face = "wall", tint = { 150, 150, 156 } },
@@ -115,14 +150,15 @@ return {
     -- the FLOODED STRETCH of the north bore (the disc's water); drained from a valve at either end
     { id = "flood", kind = "tide", x = 55, y = 0, z = -160, x0 = 10, z0 = -200, x1 = 100, z1 = -120, levels = { 0, 5, 10 }, level = 3,
       wade = { { 10, -200, 100, -120 } } },
-    { id = "valve_w", kind = "pump", tide = "flood", x = -152, y = 0, z = -160, f = 90, look = "i2.valve_look" },
-    { id = "valve_e", kind = "pump", tide = "flood", x = 152, y = 0, z = -100, f = 270, look = "i2.valve_look" },
+    { id = "valve_w", kind = "pump", tide = "flood", x = -152, y = 12, z = -160, f = 90, look = "i2.valve_look" }, -- sewer1: on the walkway
+    { id = "valve_e", kind = "pump", tide = "flood", x = 152, y = 12, z = -168, f = 270, look = "i2.valve_look" }, -- sewer1: on the east walkway (was in the bore below)
     -- SQ16 "Pipe Dreams": the fallen crate over the drain (TYPE PUZZLE: FIGHTING; the loan POKeMON otherwise)
     { id = "sq16_crate", kind = "type", thing = "heavy_crate", x = -148, y = 0, z = 40, f = 90, flag = "sq16.crate",
       look = "sq16.crate_look", hint = "sq16.crate_hint", doneLook = "sq16.crate_done" },
     -- SQ12 "Pump Codes": the VALVE CLOSET's door (opens with the three codes)
-    { id = "sq12_closet", kind = "gate", x = -40, y = 0, z = -203, w = 40, d = 6, look = "sq12.closet_look", when = { flag = "sq12.open" } },
-    { id = "tunnels_sign", kind = "sign", x = -100, y = 0, z = 170, f = 0, look = "i2.tunnels_sign", piece = "original3.signpost_old" },
+    { id = "sq12_closet", kind = "gate", x = -40, y = 12, z = -203, w = 40, d = 6, look = "sq12.closet_look", when = { flag = "sq12.open" } },
+    { id = "tunnels_sign", kind = "sign", x = -114, y = 0, z = 166, -- sewer1: was in the plinth's footing (the audit's scan)
+       f = 0, look = "i2.tunnels_sign", piece = "original3.signpost_old" },
   },
   legendSkins = { { id = "sq16_crate", piece = "outskirt.crate_weathered_a", scale = 0.45, unsolved = true } },
   -- SQ16: the LOTAD in the drain (its disc battle model by reference, scenery) until it is freed
@@ -136,32 +172,38 @@ return {
     { id = "sq16_find", x = -126, y = 0, z = 50, w = 30, d = 60, script = "sq16.find", when = { flag = "i2.asked" } },
     { id = "sq16_free", x = -150, y = 0, z = 40, w = 16, d = 30, script = "sq16.free", when = { flag = "sq16.crate" } },
     { id = "sq12_plate2", x = 140, y = 0, z = 120, w = 30, d = 24, script = "sq12.plate2", when = { flag = "sq12.asked" } },
-    { id = "sq12_keypad", x = -40, y = 0, z = -184, w = 34, d = 14, script = "sq12.keypad", when = { flag = "sq12.asked" } },
-    { id = "sq12_closet_in", x = -40, y = 0, z = -206, w = 18, d = 9, script = "sq12.closet", when = { flag = "sq12.open" } },
+    { id = "sq12_keypad", x = -40, y = 12, z = -184, w = 34, d = 14, script = "sq12.keypad", when = { flag = "sq12.asked" } },
+    { id = "sq12_closet_in", x = -40, y = 12, z = -206, w = 18, d = 9, script = "sq12.closet", when = { flag = "sq12.open" } },
   },
   zones = { { id = "i2_tunnels_wild", x = 0, y = 0, z = -160, w = 300, d = 70, h = 30, table = "dex_areas.waterworks_floor", rate = 0.035 } },
+  -- sewer1: the overflow culvert pours into the trench while it is flooded (sewer/SewerFx)
+  sewer = { falls = { { x = 55, z = -198.6, top = 18.8, w = 10, f = 0, tide = "flood", on = { 2, 3 }, reach = 3 } } },
   props = {
-    { id = "l11_1", piece = "cipher_lab.steel_cylinder", x = -103, y = 0, z = -158, f = 94, scale = 0.72, solid = false }, -- l11gen
-    { id = "l11_2", piece = "under.barrel", x = -108, y = 0, z = -164, f = 295, scale = 0.80, solid = false }, -- l11gen
+    -- sewer1: the trench floor (seen when drained): a drowned crate, a silt-caked barrel
+    { id = "s1_piperun_n", piece = "crawler.pipe_run", x = -110, y = 12, z = -198, f = 0 },     -- the walkway's overflow main
+    { id = "s1_gauges_e", piece = "crawler.gauge_panel", x = 150, y = 12, z = -196, f = 0 },     -- the east walkway's gauges by its valve
+    { id = "s1_trench_crate", piece = "outskirt.crate_weathered_a", x = 74, y = 0, z = -186, f = 25, scale = 0.38 },
+    { id = "s1_trench_barrel", piece = "pyrite.barrel_lying", x = 36, y = 0, z = -134, f = 100, scale = 0.7, solid = false },
+    { id = "l11_1", piece = "cipher_lab.steel_cylinder", x = -103, y = 12, z = -158, f = 94, scale = 0.72, solid = false }, -- l11gen
+    { id = "l11_2", piece = "under.barrel", x = -108, y = 12, z = -164, f = 295, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_3", piece = "pyrite.barrel_group", x = 143, y = 0, z = -14, f = 173, scale = 0.95 }, -- l11gen
     { id = "l11_4", piece = "cipher_lab.steel_cylinder", x = 123, y = 0, z = -18, f = 248, scale = 0.87, solid = false }, -- l11gen
     -- the mains' valves and the stairs' heads
     { id = "main_v1", piece = "cipher_lab.pipe_post_b", x = -30, y = 14, z = -68, f = 0, solid = false },
     { id = "main_v2", piece = "cipher_lab.pipe_post_a", x = 30, y = 14, z = 40, f = 0, solid = false },
     { id = "main_gen", piece = "outskirt.generator_slab", x = 0, y = 14, z = 100, f = 0, solid = false, scale = 0.8 },
-    { id = "stair_w", piece = "bk_under.door_frame", x = -130, y = 0, z = 199, f = 180, solid = false },
-    { id = "stair_e", piece = "bk_under.door_frame", x = 130, y = 0, z = 199, f = 180, solid = false },
+    -- polishB: the stair doors are framed doorways (ground.polish.doorways) with the game's own door panels (door `look`)
     -- pipe runs and ducts on the walls (the Under's own, by reference)
     { id = "duct_n", piece = "pyrite.pipe_u", x = 100, y = 34, z = -216, f = 0, solid = false, scale = 2.5 },
     { id = "duct_w", piece = "pyrite.pipe_l", x = -156, y = 40, z = -40, f = 90, solid = false, scale = 2.5 },
     { id = "pipe_e1", piece = "pyrite.pipe_bend", x = 156, y = 30, z = 60, f = 270, solid = false, scale = 2.5 },
     { id = "pipe_e2", piece = "under.pipe_elbow", x = 154, y = 0, z = 160, f = 270, solid = false },
     { id = "pipe_w1", piece = "pyrite.pipe_u", x = -156, y = 30, z = 120, f = 90, solid = false, scale = 2.5 },
-    { id = "vent_n", piece = "under.vent_pipe", x = 140, y = 0, z = -190, f = 0, solid = false },
+    { id = "vent_n", piece = "under.vent_pipe", x = 140, y = 12, z = -190, f = 0, solid = false },
     -- crates, drums and a lying barrel in the bores (clear of the way)
     { id = "crates_w", piece = "pyrite.crates_barrel", x = -146, y = 0, z = -100, f = 90, scale = 0.7 },
     { id = "barrel_e", piece = "pyrite.barrel_lying", x = 150, y = 0, z = 30, f = 0, solid = false },
-    { id = "barrels_n", piece = "pyrite.barrel_group", x = -90, y = 0, z = -192, f = 0, solid = false },
+    { id = "barrels_n", piece = "pyrite.barrel_group", x = -90, y = 12, z = -192, f = 0, solid = false },
     { id = "cyl_e", piece = "cipher_lab.steel_cylinder", x = 150, y = 0, z = 150, f = 0 },
     -- lamps: tubes on the bores' walls, the closet's lamp, the valves' wall lamps
     { id = "tube_n1", piece = "lights.tube_light", x = -110, y = 38, z = -218, f = 0, solid = false },
@@ -172,7 +214,7 @@ return {
     { id = "red_e", piece = "lights.red_light_bar", x = 158, y = 24, z = -150, f = 270, solid = false },
   },
   doors = {
-    { id = "up_intake", x = -130, y = 0, z = 222, r = 10, to = { room = "plus:i2_intake", entry = 2 } },
-    { id = "down_cistern", x = 130, y = 0, z = 222, r = 10, to = { room = "plus:i2_cistern", entry = 1 } },
+    { id = "up_intake", x = -130, y = 0, z = 222, r = 10, to = { room = "plus:i2_intake", entry = 2 }, look = { room = "M4_out", set = 2, x = -130, y = 0, z = 198.8, f = 180 }, stepIn = true }, -- polishB: the door opens, Wes walks out (polish/DoorStepB)
+    { id = "down_cistern", x = 130, y = 0, z = 222, r = 10, to = { room = "plus:i2_cistern", entry = 1 }, look = { room = "M4_out", set = 2, x = 130, y = 0, z = 198.8, f = 180 }, stepIn = true }, -- polishB: the door opens, Wes walks out (polish/DoorStepB)
   },
 }

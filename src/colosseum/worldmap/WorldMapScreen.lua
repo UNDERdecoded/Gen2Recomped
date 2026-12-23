@@ -208,6 +208,7 @@ function S:finish()
     self.f._wmapWest = self.st.west
     E.phase, E.fade = "out", 1
     E.target = { ix = target, entry = 1, from = self.f.rec and self.f.rec.archive, trig = -1, map34 = true, wmap = true }
+    pcall(require("src.colosseum.field.Warp82").kill, self.f, "room change world map") -- r83: the room's threads end with the room change (0x800210F0 -> 0x800FF58C)
     E.armed = false
     E.warps = (E.warps or 0) + 1
     S.stats.journeys = S.stats.journeys + 1

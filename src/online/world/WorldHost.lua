@@ -457,14 +457,23 @@ function WorldHost:onPos(member, msg)
     -- interest filter: only the players standing on that map, and not
     -- while they sit in a trade or battle screen
     self:broadcast(out, 1, member, function(m)
-      return m.pos and m.pos.m == pos.m and not m.busy
+      -- (sbusy: a trade / battle session; a player only talking to an NPC or
+      -- in a menu keeps getting steps, so the ghosts are right when he is back)
+      return m.pos and m.pos.m == pos.m and not m.sbusy
     end)
   end
 end
 
 function WorldHost:onLook(member, msg)
   member.look = P.cleanLook(msg.look)
-  self:broadcast({ type = "w_look", pid = member.pid, look = member.look }, 0, member)
+  -- onlinebusy1: a member says it is BUSY (a talk / text box, a scene, a
+  -- battle, a menu, a shop / PC, a door) or free again; an old client never
+  -- sends the key, so its `ubusy` stays nil. Everyone else learns the
+  -- combined busy (session or self-reported) on the same w_look.
+  if msg.busy ~= nil then member.ubusy = (msg.busy == true) or nil end
+  local busy = (member.sbusy or member.ubusy) and true or false
+  member.busy = busy or nil
+  self:broadcast({ type = "w_look", pid = member.pid, look = member.look, busy = busy }, 0, member)
 end
 
 function WorldHost:onChat(member, msg)
@@ -490,11 +499,18 @@ end
 
 -- ------------------------------------------------------------ invites
 
+-- `sbusy` = in a trade / battle session (set here); `ubusy` = the member's
+-- own report (onLook: talking, a scene, a menu ...); `busy` = either, what
+-- the roster and every w_look carry
 local function setBusy(self, member, busy)
-  if not member or (member.busy or false) == busy then return end
-  member.busy = busy or nil
-  self:broadcast({ type = "w_look", pid = member.pid, look = member.look, busy = busy })
+  if not member then return end
+  member.sbusy = busy and true or nil
+  local all = (member.sbusy or member.ubusy) and true or false
+  if (member.busy or false) == all then return end
+  member.busy = all or nil
+  self:broadcast({ type = "w_look", pid = member.pid, look = member.look, busy = all })
 end
+WorldHost.setSessionBusy = setBusy
 
 function WorldHost:onInvite(member, msg)
   local to = self.members[tonumber(msg.to) or -1]
@@ -503,7 +519,9 @@ function WorldHost:onInvite(member, msg)
   end
   if not P.MODES[msg.mode] then return no("bad mode") end
   if not to or to == member then return no("not here") end
-  if member.busy or to.busy then return no("busy") end
+  -- the asker's own window makes it self-busy: only its session counts;
+  -- the asked player counts busy either way (talking, a scene, a menu ...)
+  if member.sbusy or to.busy then return no("busy") end
   if not (member.pos and to.pos and member.pos.m == to.pos.m) then return no("too far") end
   for _, inv in pairs(self.invites) do
     if inv.from == member.pid then return no("already asking") end
@@ -533,7 +551,8 @@ function WorldHost:onAnswer(member, msg)
     self:sendTo(from, { type = "w_answer", iid = inv.iid, ok = false, reason = "declined" })
     return
   end
-  if from.busy or member.busy then
+  -- (the invite and waiting windows are themselves "busy": only sessions count here)
+  if from.sbusy or member.sbusy then
     self:sendTo(from, { type = "w_answer", iid = inv.iid, ok = false, reason = "busy" })
     self:sendTo(member, { type = "w_answer", iid = inv.iid, ok = false, reason = "busy" })
     return

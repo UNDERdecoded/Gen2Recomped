@@ -53,6 +53,7 @@ function M.install()
   -- the Colosseum effect players (sequences, particles, colours, shakes, faint / snag sequences, the hit
   -- gate): the field runtime installs them for Colosseum (field/FieldScripts); XD's field does not
   pcall(function() require("src.colosseum.battle.fx.Fx1").install() end)
+  pcall(function() require("src.xd.Xd37Fx").install() end) -- xd37b: XD's generator scale (size class), the snag throw's clip
   local P = SP()
   P.xdRows = function(f) return M.camDoc(f) end
   P.xdBank = function(app, s, i, r, src, groups)
@@ -250,6 +251,7 @@ function M.target(self)
     local world = math.floor(((s.def and s.def.flags) or 0) / 4) % 2 == 1
     local mir = 1
     if world then yaw, bx, bz = CA.R_YAW, 0, 0; M.stats.worldCams = (M.stats.worldCams or 0) + 1
+      do local ok37, wx, wz = pcall(require("src.xd.Xd37Fx").worldAt, self, s); if ok37 and wx then bx, bz = wx, wz end end -- xd37b: the snag steps' world shots on the ball (it lands at the POKeMON here)
     elseif M.MIRROR_FAR and (a.z or 0) < 0 then mir = -1; M.stats.mirrorCams = (M.stats.mirrorCams or 0) + 1 end
     local e1, e3 = rotY(ex, ez, yaw)
     local a1, a3 = rotY(ax, az, yaw)
@@ -263,7 +265,8 @@ function M.target(self)
   if self.t < 3.2 and f.kind ~= "motion" then
     local t = math.min(1, self.t / 3.2)
     t = t * t * (3 - 2 * t)
-    return { lerp(0, c.eye[1], t), lerp(70, c.eye[2], t), lerp(-150, c.eye[3], t) }, { lerp(0, c.at[1], t), lerp(10, c.at[2], t), lerp(-40, c.at[3], t) }, c.fov
+    local ls = self.fx4layout and self.fx4layout.s or 1 -- xd35: ends on the scaled wide shot
+    return { lerp(0, c.eye[1] * ls, t), lerp(70, c.eye[2] * ls, t), lerp(-150, c.eye[3] * ls, t) }, { lerp(0, c.at[1] * ls, t), lerp(10, c.at[2] * ls, t), lerp(-40, c.at[3] * ls, t) }, c.fov
   end
   -- distances scale with the framed battler's height (its model box: FieldActor.height, 17 when unknown)
   local function k(a) return math.max(0.45, math.min(2.2, ((a and a.height) or 17) / 20)) end
@@ -296,6 +299,7 @@ function M.target(self)
     end
   end
   local sway = math.sin(self.t * 0.25) * 6
+  do local ls = self.fx4layout and self.fx4layout.s or 1; if ls ~= 1 then return { (c.eye[1] + sway) * ls, c.eye[2] * ls, c.eye[3] * ls }, { c.at[1] * ls, c.at[2] * ls, c.at[3] * ls }, c.fov end end -- xd35: the wide shot scales with XD's layout spacing (Layout4.XD: real size classes from cache 27 spread the battlers; this framing is the port's, the game's idle camera is not ported)
   return { c.eye[1] + sway, c.eye[2], c.eye[3] }, c.at, c.fov
 end
 
@@ -318,7 +322,7 @@ function M.view(self, vw, vh)
   end
   local MM = require("src.colosseum.render.ModelMesh")
   local view = MM.lookAt(e[1], e[2], e[3], t[1], t[2], t[3])
-  return MM.mul4(MM.perspective(math.rad(X.fov or 40), vw / vh, 2, 4000), view), view
+  return MM.mul4(MM.perspective(math.rad(X.fov or 40), vw / vh, X.near39 or 2, 4000), view), view -- xd39o: Xd39Krane's close-up sets a nearer plane while it runs
 end
 
 return M

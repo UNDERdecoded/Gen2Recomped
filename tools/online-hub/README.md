@@ -221,6 +221,17 @@ The key can also come from `--key` or `POKEPORT_HUB_ADMIN_KEY`. With
 from 127.0.0.1. Five wrong keys lock an address out for 10 minutes.
 `<dataDir>/status.json` is rewritten every `statusSeconds` for monitoring.
 
+## Discord (optional)
+
+A hub can add Discord extras: sign-in that links a Discord account to the
+hub's world identity, https invite pages (`/i/<kind>/<code>`) and a bot with
+`/invite` and `/join`. Games sign in with Discord without any hub (public
+client), and private lobbies never need one. Config key `discord`, the
+client secret and bot token from the environment only
+(`POKEPORT_DISCORD_CLIENT_SECRET`, `POKEPORT_DISCORD_BOT_TOKEN`), an HTTP
+port behind a TLS proxy: see docs/discord-setup.md. Register the bot's
+commands once with `--discord-register-commands`.
+
 ## Security and privacy
 
 - **Nothing is encrypted.** ENet and the TCP protocol are plain text.

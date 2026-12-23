@@ -1,0 +1,12 @@
+-- COLOSSEUM+ asset library (LEGENDS round 19): ORIGINAL models for DRAGONSPINE RIFT (the fault crystals, the DRAGON'S SPINE, a
+-- roost), made headless in Blender by tools/colosseum_plus/assets/make_library_models_l19.py (seeded; no disc data).
+-- assets/catalog/legends.lua lists them as library pieces (theme "legends").
+return {
+  kind = "models",
+  list = {
+    { id = "lib_crystal_spine", file = "models/lib_crystal_spine.glb", title = "LIB-L19: Fault crystal spine (violet quartz)" },
+    { id = "lib_crystal_cluster", file = "models/lib_crystal_cluster.glb", title = "LIB-L19: Crystal cluster" },
+    { id = "lib_dragon_spine", file = "models/lib_dragon_spine.glb", title = "LIB-L19: The DRAGON'S SPINE (fossil vertebrae arch)" },
+    { id = "lib_roost_nest", file = "models/lib_roost_nest.glb", title = "LIB-L19: Dragon roost (rock slabs and branches)" },
+  },
+}

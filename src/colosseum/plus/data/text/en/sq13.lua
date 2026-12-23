@@ -1,0 +1,28 @@
+-- COLOSSEUM+ LEGENDS round 28: the lines of side quest SQ13 "Ilka's Brother" (ns sq13; the first in-field trade). Original writing.
+return {
+  kind = "text", lang = "en", ns = "sq13",
+  lines = {
+    title = "Ilka's Brother",
+    where = "PHENAC WATERWORKS - the intake hall's lobby",
+    offer_hint = "With the pumps running again, a young engineer in the Waterworks' lobby looks like he needs a hand - or a fin.",
+    done_hint = "TOMAS traded his WINGULL SKIPPER for a POKeMON that can swim the cistern's grilles.",
+    tomas_name = "TOMAS",
+    step_ask = "Talk to ILKA's brother TOMAS in the Waterworks' lobby",
+    step_trade = "Trade TOMAS a WATER-type POKeMON (Lv 15+) for his WINGULL",
+    tomas_1 = "You're the one who got the pumps going with my sister? I'm TOMAS - I keep them going now.",
+    tomas_2 = "The cistern's grilles clog every week and I can't swim down to them. SKIPPER here flies, which is lovely, and useless.",
+    tomas_offer = "Got a WATER-type, Lv 15 or better? I'd trade you SKIPPER for it - he'd love the open sky more than a cistern.",
+    tomas_wait = "Bring me a WATER-type, Lv 15 or up, and SKIPPER's yours.",
+    pick = "Which POKeMON will you offer TOMAS?",
+    ask = "Trade your {mine} for TOMAS's {theirs}?",
+    no_last = "TOMAS shakes his head. \"That's the only one you've got able to fight - keep it.\"",
+    no_shadow = "TOMAS backs off. \"That one's... not right. I can't take a Shadow POKeMON.\"",
+    no_egg = "\"An EGG? I need a swimmer today, not in a month.\"",
+    no_want = "\"{mon}? I need a WATER-type, Lv 15 or better.\"",
+    traded = "Wes traded with TOMAS. {mon} the WINGULL joined Wes!",
+    tomas_thanks = "Take good care of SKIPPER - he likes the wind off the canal. And thanks, really.",
+    undo_ask = "Changed your mind? We can trade back while you're still here.",
+    undone = "They traded back. Everyone's where they started.",
+    tomas_after = "The grilles have never been this clean. SKIPPER doing all right?",
+  },
+}

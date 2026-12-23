@@ -131,6 +131,50 @@ function M.tick(f, dt)
   end
 end
 
+-- ---- fix-plus 1: the shot's subject height and the eye's guard --------------------------------------------------
+M.AIM_Y = 13          -- u over the floor a scene shot aims at (a standing person's face; people are ~17 tall)
+M.GUARD_OFFS = { 35, -35, 70, -70, 110, -110, 150, -150, 180 }
+M.stats.guarded, M.stats.rebeared, M.stats.pulledIn = 0, 0, 0
+local function floorAt(f, x, z, y)
+  local c = f and f.coll
+  if not (c and c.floorAt) then return nil end
+  local ok, fy = pcall(c.floorAt, c, x, z, (y or 0) + 40, 120)
+  return ok and fy or nil
+end
+-- the target's height: the floor under (x, z) (else the authored y) + AIM_Y
+function M.aimY(f, x, z, y)
+  local fy = floorAt(f, x, z, y or 0)
+  return (fy or y or 0) + M.AIM_Y
+end
+-- to = { x, y, z, yaw, pitch, dist } (radians) -> the same shot with its eye over the room's floor: the eye and the
+-- line's middle need a floor under them (an eye out past a disc room's walls sees them cut through the frame); else the
+-- nearest bearing that has one, else the eye comes in (at most to 40 % of its distance)
+function M.guard(f, to)
+  if not (f and f.coll) then return to end
+  local tx, ty, tz, yaw, pitch, dist = to[1], to[2], to[3], to[4], to[5], to[6]
+  local cp = math.cos(pitch)
+  local function over(yw, d)
+    for _, k in ipairs({ 1, 0.6 }) do
+      local ex, ez = tx + math.sin(yw) * cp * d * k, tz + math.cos(yw) * cp * d * k
+      if not floorAt(f, ex, ez, ty) then return false end
+    end
+    return true
+  end
+  if over(yaw, dist) then return to end
+  M.stats.guarded = M.stats.guarded + 1
+  for _, off in ipairs(M.GUARD_OFFS) do
+    local y2 = yaw + math.rad(off)
+    if over(y2, dist) then M.stats.rebeared = M.stats.rebeared + 1; return { tx, ty, tz, y2, pitch, dist } end
+  end
+  local d = dist
+  for _ = 1, 8 do
+    d = d * 0.88
+    if over(yaw, d) then break end
+  end
+  M.stats.pulledIn = M.stats.pulledIn + 1
+  return { tx, ty, tz, yaw, pitch, math.max(dist * 0.4, d) }
+end
+
 -- ---- the script calls (PrologueScript adds them to p) ------------------------------------------------------------
 function M.script(p)
   M.install()
@@ -165,6 +209,12 @@ function M.script(p)
     local to = { t.x or y0[1], t.y or (t.x and (f.coll and f.coll:floorAt(t.x, t.z, (f.player and f.player.y or 0) + 30, 80) or y0[2]) + 12) or y0[2], t.z or y0[3],
       t.yaw and math.rad(t.yaw) or y0[4], t.pitch and math.rad(t.pitch) or y0[5], t.dist or y0[6] }
     if t.y and t.x then to[2] = t.y end
+    -- fix-plus 1 (user: "cutscene cameras frame enemies' FEET instead of their faces"; "clip scenery"): an authored
+    -- target is a spot on the floor (the scripts give the floor's y, -4 .. 0) - aim at a standing person's face height
+    -- over the floor there; and the eye must stand over the room's own floor (not out past its walls, where the walls
+    -- cut through the frame): another bearing, else nearer (M.guard)
+    if t.x and t.z and not t.rawY then to[2] = M.aimY(f, t.x, t.z, t.y or to[2]) end
+    if not t.road and not t.noGuard then to = M.guard(f, to) end
     do local SCm, RPm = package.loaded["src.colosseum.plus.scene.SceneCam"], package.loaded["src.colosseum.plus.road.RoadPatch"]; if SCm and not SCm.OFF and p.sceneCam and RPm and RPm.state and RPm.state.f == f then M.stats.pans = M.stats.pans + 1; SCm.proShot(p, to, tonumber(t.secs) or 1.2); return end end -- scenes1: on a road the scene camera is SpaceScene's (ticked in every room; the bike holds) - the same target / yaw / pitch / dist (plus/scene/SceneCam)
     M.cam = { f = f, from = from, to = to, t = 0, secs = tonumber(t.secs) or 1.2 }
     M.stats.pans = M.stats.pans + 1

@@ -24,6 +24,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/linux-arm64/common.sh"
+# discord1: Discord's Social SDK ships no linux-arm64 library (1.11.x), so this
+# AppImage has Discord sign-in but no friends/invites (docs/discord-setup.md).
+echo "note: no Discord Social SDK for linux-arm64; this build has Discord sign-in only" >&2
 
 HERE="$ROOT/.bazinga"
 CACHE="$HERE/cache/linux-arm64"

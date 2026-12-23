@@ -256,7 +256,7 @@ end
 -- by debug.getinfo: the + sandbox keeps line numbers); anything else (a line said first, a helper call) = always useful.
 -- -> list of { flag = "ns.name", want = true | false } (all must hold), or {} (no guard known)
 M.BASE = "src/colosseum/plus/data/"
-M.readFile = nil -- function(path) -> text | nil (set by the runtime / tests; default io.open)
+M.readFile = nil -- function(path) -> text | nil (tests may set it; default love.filesystem.read, then io.open)
 local guardCache = setmetatable({}, { __mode = "k" })
 local fileCache = {}
 local function readLines(src)
@@ -264,7 +264,13 @@ local function readLines(src)
   if not path then return nil end
   if fileCache[path] ~= nil then return fileCache[path] or nil end
   local text
-  local rd = M.readFile or function(p) local fh = io.open(p, "rb"); if not fh then return nil end; local s = fh:read("*a"); fh:close(); return s end
+  -- FIX-PLUS r2 (PHENAC's coins kept their icon): nothing sets M.readFile in the game, and io.open with the repo-relative
+  -- path finds nothing there (LOVE's own filesystem; a fused build) - no guard was ever read in play. LOVE's reader first.
+  local rd = M.readFile or function(p)
+    local lf = love and love.filesystem
+    if lf and lf.read then local ok, s = pcall(lf.read, p); if ok and type(s) == "string" then return s end end
+    local fh = io.open(p, "rb"); if not fh then return nil end; local s = fh:read("*a"); fh:close(); return s
+  end
   for _, p in ipairs({ M.BASE .. path, path }) do local ok, s = pcall(rd, p); if ok and type(s) == "string" then text = s; break end end
   local lines = false
   if text then lines = {}; for l in (text .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = l end end
@@ -289,6 +295,26 @@ function M.guardText(text, ns)
   return out
 end
 
+-- FIX-PLUS round 2 (user: PHENAC's coins - SQ14 - kept their item icon after the quest): a ONCE script -
+--     coin1 = function(p) if not p.flag("got1") then p.setFlag("got1"); p.say(...) end; <only flags after> end
+-- opens on "not yet X? set X and do the thing"; after the block it only sets / reads flags (no line, no item, no
+-- battle): spent once X is set. -> { { flag, want = false } } or nil. Strings are blanked before the block is matched.
+M.ONCE_AFTER_OK = { flag = true, setFlag = true, setQuest = true, speaker = true }
+function M.onceGuard(text, ns)
+  local body = text:gsub('"[^"\n]*"', '""')
+  local n, rest = body:match('^%s*if%s+not%s+p%.flag%(%s*""%s*%)%s+then%s+p%.setFlag%(%s*""%s*%)()'), nil
+  local name, same = text:match('^%s*if%s+not%s+p%.flag%(%s*"([^"]+)"%s*%)%s+then%s+p%.setFlag%(%s*"([^"]+)"')
+  if not (n and name and same == name) then return nil end
+  local depth, tail = 1, body:sub(n)
+  for s, w in tail:gmatch("()([%a_][%w_]*)") do
+    if w == "function" or w == "do" or w == "if" then depth = depth + 1
+    elseif w == "end" then depth = depth - 1; if depth == 0 then rest = tail:sub(s + 3); break end end
+  end
+  if not rest then return nil end
+  for call in rest:gmatch("p%.([%a_]+)%(") do if not M.ONCE_AFTER_OK[call] then return nil end end
+  return { { flag = name:find(".", 1, true) and name or ((ns or "?") .. "." .. name), want = false } }
+end
+
 function M.guardsOf(fn, ns)
   if type(fn) ~= "function" then return {} end
   local g = guardCache[fn]
@@ -303,6 +329,13 @@ function M.guardsOf(fn, ns)
       local text = table.concat(parts, "\n")
       text = text:gsub("^.-function%s*%b()", "", 1)
       g = M.guardText(text, ns)
+      if #g == 0 and not M.ONCE_OFF then -- FIX-PLUS r2: the ONCE script (its whole body: the block's end can be lines down)
+        local all = {}
+        for i = info.linedefined, math.min(#lines, info.lastlinedefined or info.linedefined, info.linedefined + 60) do all[#all + 1] = lines[i] end
+        local whole = table.concat(all, "\n"):gsub("^.-function%s*%b()", "", 1)
+        whole = whole:gsub("%s*end%s*,?%s*$", "") -- (the function's own end)
+        g = M.onceGuard(whole, ns) or g
+      end
     end
   end
   guardCache[fn] = g

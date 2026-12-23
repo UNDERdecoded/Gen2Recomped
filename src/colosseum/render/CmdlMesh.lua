@@ -195,6 +195,8 @@ function CM:_centroids(bytes, m)
       if n > 0 then p.centroid = { sx / n, sy / n, sz / n } end
     end
   end
+  pcall(require("src.colosseum.models.Sky23").measure, self.parts, function(k) local v = m.indexSize == 2 and i16[k] or i32[k]; if v < m.vertexCount then return vf[v * 7], vf[v * 7 + 1], vf[v * 7 + 2] end end) -- xd23 sky: every part's centre / reach / shell (models/Sky23)
+  pcall(require("src.colosseum.render.gfx.GfxPbr3").measure, self.parts, function(k) local v = m.indexSize == 2 and i16[k] or i32[k]; if v < m.vertexCount then return vf[v * 7], vf[v * 7 + 1], vf[v * 7 + 2] end end) -- pbr3: every part's exact reach from its centre (per-part light culling, render/gfx/GfxPbr3)
 end
 
 -- Read + build from the cache. Returns obj or nil, err.
@@ -245,11 +247,14 @@ function CM:draw(viewProj, opts)
     local list = self.sorted or {}
     self.sorted = list
     local n = 0
+    local S23 = package.loaded["src.colosseum.models.Sky23"] or require("src.colosseum.models.Sky23") -- xd23 sky
+    local eye23 = S23.ON and S23.eye(view) or nil -- xd23 sky
     for _, p in ipairs(self.parts) do
       n = n + 1
       list[n] = p
       local c = p.centroid
       p.depth = c and (view[9] * c[1] + view[10] * c[2] + view[11] * c[3] + view[12]) or 0
+      if eye23 then p.sky23 = S23.isSky(p, eye23) or nil; if p.sky23 and p.translucent then p.depth = -1e30 end end -- xd23 sky: a sky / backdrop round the camera: drawn first of the translucent parts; NEXT-GEN draws it as a backdrop (models/Sky23)
     end
     for k = n + 1, #list do list[k] = nil end
     table.sort(list, function(a, b)
@@ -263,6 +268,7 @@ function CM:draw(viewProj, opts)
   -- draw every model's opaque parts before any translucent one (the game's OPA-then-XLU order; the
   -- Realgam slot balls: the room's XLU balls write no depth, the props drawn after painted over them)
   if opts.pass then parts = require("src.colosseum.render.XluPass77").filter(parts, opts.pass) end
+  if self.hasNoCast then local Gx = package.loaded["src.colosseum.render.gfx.Gfx"]; if Gx and Gx.frame and Gx.frame.inShadow then local o = {}; for _, p in ipairs(parts) do if not p.noCast then o[#o + 1] = p end end; parts = o end end -- offroad3: parts marked noCast (the road's ground cover / blend overlays) stay out of the shadow pass
   -- MATERIAL SUBSET (round 2): opaque parts first with an alpha test (cut-
   -- outs), depth written; then translucent parts (MObj render mode bit 30
   -- XLU, or material alpha < 1) alpha-blended with the depth test on and
@@ -274,7 +280,9 @@ function CM:draw(viewProj, opts)
   local zbOk = sh.hasUniform and sh:hasUniform("zBias")
   local lastZb = 0
   if zbOk then sh:send("zBias", 0) end
+  local S23d = package.loaded["src.colosseum.models.Sky23"] -- xd23 sky
   for _, p in ipairs(parts) do
+    if S23d then S23d.cur = p end -- xd23 sky: the part being drawn (GfxSurface's backdrop test)
     local zb = p.zBias or 0
     if zbOk and zb ~= lastZb then sh:send("zBias", zb); lastZb = zb end
     local xlu = p.translucent and not opts.noBlend
@@ -333,6 +341,7 @@ function CM:draw(viewProj, opts)
     g.draw(mesh)
     calls = calls + 1
   end
+  if S23d then S23d.cur = nil end -- xd23 sky
   g.setDepthMode()
   g.setBlendMode("alpha")
   g.setMeshCullMode("none")

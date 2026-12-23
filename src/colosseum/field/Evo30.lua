@@ -346,6 +346,7 @@ end
 function M.pickKey(f, key)
   local p = f.evo30Pick
   if not p then return false end
+  if p.xd35 then return require("src.xd.Xd35Learn").pickKey(f, key) end -- xd35: XD's picker
   local n = #(p.m.moves or {}) + 1
   if key == "up" or key == "w" then p.sel = (p.sel - 2) % n + 1
   elseif key == "down" or key == "s" then p.sel = p.sel % n + 1
@@ -362,6 +363,7 @@ end
 function M.drawPick(f, L)
   local p = f.evo30Pick
   if not p then return end
+  if p.xd35 then pcall(require("src.xd.Xd35Learn").drawPick, f, L); return end -- xd35: XD's picker
   local g = love.graphics
   local fn = f:font(16 * L.u)
   g.setFont(fn)
@@ -393,6 +395,7 @@ function M.hookField(f)
   local F = getmetatable(f) and getmetatable(f).__index or {}
   local function orig(name) return f[name] or F[name] end
   local up, d3, kp, gp = orig("update"), orig("draw3d"), orig("keypressed"), orig("gamepadpressed")
+  f._evo30d3 = d3 -- xd35: the field's own 3D pass, for XD's fade to black before its scene (Xd30Evo.pre)
   f.update = function(self, dt, ...)
     local s = self.evo30
     if s and not self.battle then
@@ -415,7 +418,7 @@ function M.hookField(f)
     if s and not self.battle then
       if self.evo30Pick then return M.pickKey(self, key) end
       local ev = self.events
-      if ev and (ev.box or ev.choiceBox) then return ev:keypressed(key) end
+      if ev and (ev.box or ev.choiceBox) and not (ev.box and ev.box.hold34 and not ev.choiceBox) then return ev:keypressed(key) end -- xd34: XD's held line 50201 (Xd30Evo.holdLine) lets the keys reach the scene (B stops it)
       return s:keypressed(key)
     end
     return kp(self, key, ...)

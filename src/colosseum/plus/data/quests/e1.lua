@@ -48,6 +48,9 @@ return {
   },
   mails = {
     { id = "tower", from = "sable_name", subject = "mail_tower_subject", body = "mail_tower_body", when = OFFER },
+    -- postgame8: E1's reward line "the Day-Care's second pen" (3.5): DELLA writes once E1 is done - the pen itself opens by
+    -- light/LightQuests.secondPen (SQ25 early, I5, or the post-game); a save that fenced it through SQ25 reads her thanks
+    { id = "pen", from = "della_name", subject = "mail_pen_subject", body = "mail_pen_body", when = { flag = "e1.done" } },
   },
   steps = {
     { id = "radio", text = "step_radio", flag = "radio", where = { room = "S1_out", x = 150, z = 44 } },

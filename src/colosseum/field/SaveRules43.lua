@@ -122,6 +122,15 @@ function M.beginSequence(scripts)
   if s.vm == scripts.vm then s.inSeq = true end
 end
 
+-- fixcore1: the OPTIONS row AUTOSAVE (ColoOptionsSettings "autosave", default ON); OFF = only the game's own saves
+function M.autosaveOff()
+  if M.AUTOSAVE ~= nil then return M.AUTOSAVE == false end
+  local ok, S = pcall(require, "src.colosseum.ColoOptionsSettings")
+  if not (ok and S and S.load) then return false end
+  local ok2, doc = pcall(S.load)
+  return ok2 and S.get(doc, "autosave") == false or false
+end
+
 M.explicitDepth = 0
 M._wrapped = setmetatable({}, { __mode = "k" })
 function M.explicit(fn, ...)
@@ -147,6 +156,7 @@ function M.installShop(scripts)
       s.pending = false
       return require("src.colosseum.field.SaveAsync54").run(save, self, ...) -- story54: the writes off the main thread (field/SaveAsync54)
     end
+    if M.autosaveOff() then s.pending = false; M.stats.off = (M.stats.off or 0) + 1; return false end -- fixcore1: OPTIONS AUTOSAVE OFF drops the automatic save (false: Field22 writes no spot)
     M.track(scripts)
     local why = M.reason(scripts)
     if why then

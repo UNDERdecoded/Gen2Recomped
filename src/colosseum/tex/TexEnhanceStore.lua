@@ -81,6 +81,7 @@ Store.serialize = function(v) return "return " .. ser(v) .. "\n" end
 function Store.deserialize(src)
   if type(src) ~= "string" then return nil, "no data" end
   local chunk, err = loadstring(src, "=tex")
+  if not chunk and tostring(err):find("constants", 1, true) then return require("src.colosseum.tex.TexIndexIo").parse(src) end -- texwhole1: an index past LuaJIT's 65536-constant limit (XD's whole store)
   if not chunk then return nil, err end
   setfenv(chunk, {})
   local ok, v = pcall(chunk)
@@ -242,7 +243,7 @@ function B:saveIndex(idx)
   for _, e in pairs(idx.entries) do n = n + 1; bytes = bytes + (e.bytes or 0) end
   idx.count, idx.bytes = n, bytes
   indexes[self.key] = idx
-  return self:write(Store.DIR .. "index.lua", Store.serialize(idx))
+  return self:write(Store.DIR .. "index.lua", require("src.colosseum.tex.TexIndexIo").serialize(idx)) -- texwhole1: entries in small closures (the same data; XD's 8,000 entries passed the one-function constant limit)
 end
 
 function Store.forget() indexes = {} end

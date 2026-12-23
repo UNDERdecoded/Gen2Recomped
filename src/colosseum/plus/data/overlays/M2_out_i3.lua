@@ -28,6 +28,7 @@ return {
   npcs = {
     { id = "i3_whit", char = 41, x = 18, y = 0, z = 224, f = 250, talk = "i3.talk_whit", name = "i3.whit_name", when = OFFER },
     { id = "sq23_mara", char = 16, x = 22, y = 0, z = 206, f = 200, talk = "sq23.talk_mara", name = "sq23.mara_name", when = { all = { OFFER, ASKED } } },
+    { id = "sq17_jeb", char = 12, x = 40, y = 0, z = 200, f = 220, talk = "sq17.talk_jeb", name = "sq17.jeb_name", when = { flag = "i3.done" } }, -- legends22: SQ17 "Miner's Lament"; legends29: (-10, 204) -> east of MARA, clear of the mouth's rocks (the tall rock pair filled the camera at his old spot)
     { id = "sq19_dell", char = 29, x = 84, y = 0, z = 192, f = 200, talk = "sq19.talk_dell", name = "sq19.dell_name", when = { all = { OFFER, ASKED } } },
   },
   doors = {

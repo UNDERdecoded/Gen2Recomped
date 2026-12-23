@@ -58,6 +58,7 @@ end
 
 function P:cond(c, f)
   if not c then return true end
+  if c.clock ~= nil or c.phase ~= nil or c.raid ~= nil then return require("src.colosseum.plus.PlusCond").test(c, self:condCtx(f)) end -- daynight1: clock / phase / raid (plus/daynight/DayClock)
   -- round 8 (D-G1 / D-G6): compound and place conditions (plus/PlusCond)
   if c.all or c.any or c.credits ~= nil or c.visited or c.badges or c.discFlag or c.dev ~= nil then
     return require("src.colosseum.plus.PlusCond").test(c, self:condCtx(f))
@@ -92,6 +93,7 @@ end
 -- round 3: a condition in words (the editor's status list, the journal): nil when it holds
 function P:condWhy(c, f)
   if not c or self:cond(c, f) then return nil end
+  if c.clock ~= nil or c.phase ~= nil or c.raid ~= nil then return require("src.colosseum.plus.PlusCond").why(c, self:condCtx(f)) end -- daynight1
   if c.all or c.any or c.credits ~= nil or c.visited or c.badges or c.discFlag or c.dev ~= nil then
     return require("src.colosseum.plus.PlusCond").why(c, self:condCtx(f))
   end
@@ -328,6 +330,16 @@ function P:update(dt)
       end
     end
   end
+  -- e14fin: a SAME-ROOM warp (E14's folding room: p.warp to the room Wes stands in) never changes f.rec, so the branch
+  -- above never handed on its afterWarp - the script thread hung and Wes stayed locked (found in play). Hand it on once
+  -- that warp's fade has run.
+  do
+    local pw = self.pendingWarp
+    if pw and f.rec and f.events and pw.to == f.rec.name and f.rec == self.roomRef then
+      if f.events.phase then pw.seen = true
+      elseif pw.seen then self.pendingWarp = nil; if pw.cb then self.afterWarpCb = pw.cb end end
+    end
+  end
   -- a warp finished (the fade-in ended)
   if self.afterWarpCb and not (f.events and f.events.phase) then
     local cb = self.afterWarpCb
@@ -347,6 +359,11 @@ function P:update(dt)
     local okD, eD = pcall(require("src.colosseum.plus.hm.HmDoor").update, self.s, f, self:roomSet(f), function(c) return me:cond(c, f) end)
     if not okD then self.doorError = tostring(eD) end
   end
+  pcall(require("src.colosseum.plus.polish.DoorStepB").update, self, f, self:roomSet(f), dt) -- polishB: stop -> open -> walk in at a `stepIn` door (polish/DoorStepB)
+  pcall(require("src.colosseum.plus.polish.SceneClearA").tick, self, f) -- polishA: a disc scene in a disc town plays without the + overlay pieces (the Stand truck drove into gym 2; polish/SceneClearA)
+  pcall(require("src.colosseum.plus.sewer.Sewer").tick, self, f, dt) -- sewer1: Phenac's water off while I2's Waterworks are broken (drained / refilled on screen), the Waterworks' falls (plus/sewer)
+  pcall(require("src.colosseum.plus.ux.TouchText").tick, self, f) -- touchtext1: no text on walking into a thing (A only), no SURF ask on bumping water (ux/TouchText)
+  pcall(require("src.colosseum.plus.road.RoadHm1").tick, self.s, f, dt) -- roadhm1: an unbroken road crack / drift keeps Wes out (road/RoadHm1)
   -- triggers and doors: entered this frame, field idle
   local set = self:roomSet(f)
   if set and not self.editing and self:idle(f) then
@@ -354,6 +371,7 @@ function P:update(dt)
     self.inside = self.inside or {}
     for _, t in ipairs(set.triggers or {}) do
       local now = self:cond(t.when, f) and insideBox(t, p)
+      do local okT, TT = pcall(require, "src.colosseum.plus.ux.TouchText"); if okT then local okG, g = pcall(TT.gate, self, t, f, now); if okG then now = g end end end -- touchtext1: looks open on A only; contact events re-arm only clear of the box (ux/TouchText)
       local onceKey = t.once and (t.script:match("^([^%.]+)") .. "._once_" .. t.id) or nil
       if now and not self.inside[t.id] and not (onceKey and self.s.store:flag(onceKey)) then
         self.triggers = self.triggers + 1
@@ -366,6 +384,7 @@ function P:update(dt)
     for _, d in ipairs(set.doors or {}) do
       local dx, dz = p.x - d.x, p.z - d.z
       local inD = self:cond(d.when, f) and dx * dx + dz * dz <= (d.r or P.DOOR_R) ^ 2 and math.abs(p.y - d.y) < (d.h or P.TRIGGER_H) -- round 8: d.h (a road door on uneven terrain)
+      if inD and d.look then local okW, rdy = pcall(require("src.colosseum.plus.polish.PolishDoorWalkC").ready, d, f); if okW and rdy == false then inD = false; any = true; d = { x = d.x, y = d.y, z = d.z } end end -- polishC: stop -> the panel opens -> walk in (d: a stand-in, no locked lines while held)
       -- round 10 (user): a LOCKED gym's door says why (once per approach): "The ... is locked." + what opens it
       if not inD and d.when ~= nil and dx * dx + dz * dz <= (d.r or P.DOOR_R) ^ 2 and math.abs(p.y - d.y) < (d.h or P.TRIGGER_H) then
         local pages = self:lockedLines(d, f)
@@ -535,6 +554,7 @@ function P:pressA()
   -- round 7: a field obstacle in front of Wes (ROCK SMASH / STRENGTH / FLASH, hm/HmObstacles) first
   do local okH, took = pcall(require("src.colosseum.plus.hm.HmObstacles").pressA, self.s); if okH and took then return true end end
   do local okF, took = pcall(require("src.colosseum.plus.road.RoadFinds").pressA, self.s, f, self:roomSet(f)); if okF and took then return true end end -- road2: item boxes / hidden items
+  do local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]; if OP then local okO, took = pcall(OP.pressA, self.s, f); if okO and took then return true end end end -- build1: a gathering node / an outpost piece in front (plus/outpost)
   local n = f.events:facingNpc()
   if not (n and n.plus and n.plusKind == "npcs" and (n.plus.talk or n.plus.trainer)) then local okC, cn = pcall(require("src.colosseum.plus.assets.Counter").facing, f); if okC and cn then n = cn end end -- interiors1c: talk across a counter
   if not (n and n.plus and n.plusKind == "npcs" and (n.plus.talk or n.plus.trainer)) then return false end
@@ -677,6 +697,10 @@ function P:hostApi()
     return true
   end
   pcall(function() require("src.colosseum.plus.legends.LegendEgg").host(h, F) end) -- legends r8: h.giveEgg / h.giveCoupons (I1's gift eggs, SQ09's coupons)
+  pcall(function() require("src.colosseum.plus.trade.FieldTrade").host(h, F, me) end) -- legends28: in-field trades (h.tradeState / h.tradeBuild; plus/trade/FieldTrade)
+  pcall(function() require("src.colosseum.plus.facility.BattleHall").host(h, F, me) end) -- legends29: the ORRE BATTLE HALL (h.btState; plus/facility/BattleHall)
+  pcall(function() require("src.colosseum.plus.research.Research").host(h, F, me) end) -- legends30: FIELD RESEARCH (h.store; the DOWSING MCHN's find hook; plus/research/Research)
+  pcall(function() require("src.colosseum.plus.research.ResearchBoard"); require("src.colosseum.plus.raid.RaidDen"); require("src.colosseum.plus.raid.RaidNet").install() end) -- legends31: the field panels (research board, raid den) + the SHADOW RAID wire on the co-op team (plus/raid)
   pcall(function() require("src.colosseum.plus.umbral.UmbralScript").host(h, F) end) -- umbral1: the party / PC for the Light checks (read only)
   function h.battle(id, done)
     local f = F()
@@ -768,6 +792,7 @@ function P:warp(room, entry)
   local ev = f.events
   ev.phase, ev.fade, ev.target = "out", 0, { ix = ix, entry = entry or 1, from = f.rec and f.rec.archive, trig = -1 }
   ev.armed = false
+  pcall(require("src.colosseum.field.Warp82").kill, f, "room change plus") -- r85: the room's disc script threads end with the room change, as the game's (field/Warp82); + scripts (plus.runner) untouched
   self.warps = self.warps + 1
   self.pendingWarp = { to = f.rooms[ix].name }
   self.lastWarp = { room = f.rooms[ix].name, entry = entry or 1 } -- round 7: an original-geometry room spawns Wes itself (hm/HmGround)
@@ -817,6 +842,8 @@ function P:draw()
     if not okD then self.dialogueError = tostring(errD) end
   end
   pcall(require("src.colosseum.plus.hm.HmObstacles").draw, self.s, f, L) -- round 7: field-move effects, STRENGTH / FLASH chip
+  pcall(require("src.colosseum.plus.research.Research").draw, self.s, f, L) -- legends30: FIELD RESEARCH banners + the DOWSING MCHN panel
+  do local PP = package.loaded["src.colosseum.plus.ui.PlusPanels"]; if PP then pcall(PP.draw, self.s, f, L) end end -- legends31: the + field panels (research board, raid den), drawn last
   if self.fadeA > 0 then
     g.setColor(0, 0, 0, self.fadeA)
     g.rectangle("fill", L.view.x, L.view.y, L.view.w, L.view.h)

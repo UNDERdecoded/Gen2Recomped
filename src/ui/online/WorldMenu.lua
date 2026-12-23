@@ -130,7 +130,7 @@ function WorldMenu:rows()
       for _, m in pairs(c.members) do list[#list + 1] = m end
       table.sort(list, function(a, b) return a.pid < b.pid end)
       for _, m in ipairs(list) do
-        local where = m.busy and "LINKED" or WorldUi.mapName(self.game, m.pos and m.pos.m)
+        local where = m.busy and "BUSY" or WorldUi.mapName(self.game, m.pos and m.pos.m)
         local name = m.name .. (m.pid == c.you and "*" or "") .. (m.host and "+" or "")
         rows[#rows + 1] = { label = name, value = where, member = m }
       end

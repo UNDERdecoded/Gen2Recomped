@@ -37,7 +37,8 @@ return {
       sink = 6,
       lumps = { { x = -190, z = 230, r = 12, h = 12 }, { x = 190, z = 220, r = 12, h = 12 }, { x = -60, z = 60, r = 9, h = 10 } },
     },
-    polish = {
+    polish = { doorways = { { x = 0, z = -274, y = 0, f = 0, kind = "rock", w = 28, h = 32, depth = 12 } }, -- polishD doorways (polish/DoorwayB): the doors' framed openings
+      
       faces = { inset = 5, peaks = 18, tint = { 206, 156, 124 } }, scree = { n = 2, r = 6, h = 5 },
     },
   },
@@ -101,6 +102,12 @@ return {
     { id = "lq10_ring3_at", x = 36, y = 0, z = -212, w = 12, d = 10, script = "lq10.ring3", uxHint = "hand" },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_stack", x = 40, y = 0, z = 295, f = 0, scale = 0.52, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -55, y = 0, z = 221, f = 120, scale = 0.82, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_h", x = -69, y = 0, z = 197, f = 150, scale = 0.94, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "desert.rock_shards", x = 40, y = 0, z = 183, f = 45, scale = 0.84, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "desert.rock_pair_low", x = 119, y = 0, z = 230, f = 300, scale = 1.16, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_stack", x = -119, y = 0, z = 230, f = 240, scale = 0.63, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- the GLYPH SEAL: the round door's jambs, the three ring stones, the diggers' broken tools
     { id = "lq10_seal", piece = "desert.rock_flat_b", x = 0, y = 0, z = -250, f = 0, scale = 1.3, solid = false },
     { id = "lq10_seal_w", piece = "desert.stone_peak_c", x = -60, y = 0, z = -252, f = 20, scale = 1.2 },

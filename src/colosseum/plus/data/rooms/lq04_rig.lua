@@ -26,7 +26,7 @@ return {
   title = "CONTAINMENT HALL",
   -- 1 = in through the bulkhead (the south gallery); 2 = back from the span (west); 3 = back from the converter core (east)
   entries = { { 0, 0, 206, 180 }, { -150, 0, 100, 90 }, { 176, 0, 60, 180 } },
-  ground = {
+  ground = { portalsE = { { x = -220, z = 100, w = 30, h = 34, face = 90, depth = 16 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "cave", x0 = -220, z0 = -300, x1 = 220, z1 = 240,
     wallH = -2,
     south = { h = -2, gaps = { { -18, 18 } }, porch = 28 },
@@ -133,6 +133,12 @@ return {
     { id = "sq52_note_rig", x = 90, y = 0, z = -276, w = 14, d = 10, script = "sq52.note_rig" },
   },
   props = {
+    { id = "pe2_d1_1", piece = "mt_battle.magma_rock", x = -18, y = 0, z = 92, f = 0, scale = 0.55 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "original3.basalt_rock", x = 0, y = 0, z = 96, f = 40, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "cipher_lab.metal_crates", x = -36, y = 0, z = 98, f = 0, scale = 0.6 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "mt_battle.magma_rock", x = 42, y = 0, z = 92, f = 0, scale = 0.55 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "original3.basalt_rock", x = 60, y = 0, z = 96, f = 40, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "cipher_lab.metal_crates", x = 24, y = 0, z = 98, f = 0, scale = 0.6 }, -- polishE2: density (REF11 near / walk)
     -- the north deck: the rig's control machinery, the cage lift KESSIT leaves by
     { id = "n_machine", piece = "cipher_lab.machine_pipes", x = -150, y = 0, z = -276, f = 0 },
     { id = "n_gen", piece = "cipher_lab.generator", x = 150, y = 0, z = -276, f = 0, scale = 0.9 },

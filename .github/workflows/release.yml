@@ -373,6 +373,81 @@ jobs:
           echo "LOVE_APP=$app" >> "$GITHUB_ENV"
           echo "using LÖVE bundle: $app"
 
+      # discord1: the Discord Social SDK from a PRIVATE repo (preferred): the
+      # runtime libraries in the vendor layout (windows-x64/, linux-x64/,
+      # macos/, License-Notices.txt, VERSION), read with the read-only
+      # fine-grained token in the DISCORD_SDK_REPO_TOKEN secret. The repo
+      # name is the DISCORD_SDK_REPO variable (default below). No token:
+      # the URL secret step below is tried instead (docs/discord-setup.md).
+      - name: Discord Social SDK source
+        id: dsdk
+        shell: bash
+        env:
+          HAS_REPO_TOKEN: ${{ secrets.DISCORD_SDK_REPO_TOKEN != '' }}
+        run: echo "repo=$HAS_REPO_TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Discord Social SDK (private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.DISCORD_SDK_REPO || 'UNDERdecoded/discord-sdk-vendor' }}
+          token: ${{ secrets.DISCORD_SDK_REPO_TOKEN }}
+          path: .discord_sdk_checkout
+          persist-credentials: false
+
+      - name: Discord Social SDK (use the private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        shell: bash
+        run: |
+          src="$GITHUB_WORKSPACE/.discord_sdk_checkout"
+          if ! ls "$src"/windows-x64/discord_partner_sdk.dll "$src"/linux-x64/libdiscord_partner_sdk.so                   "$src"/macos/libdiscord_partner_sdk.dylib >/dev/null 2>&1; then
+            echo "::warning::no Discord SDK libraries from the private repo (token, DISCORD_SDK_REPO or its layout wrong?); trying the URL secret next"
+            rm -rf "$src"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"
+          mv "$src" "$dest"
+          rm -rf "$dest/.git"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dest" >> "$GITHUB_ENV"
+          echo "Discord Social SDK ready from the private repo: $(cat "$dest/VERSION" 2>/dev/null || echo '?')"
+          ls "$dest"
+
+      # discord1: OPTIONAL. The Discord Social SDK's runtime library, shipped
+      # beside the game (scripts/build.sh ship_discord_sdk). It can't be in
+      # the public repo (Discord's terms) and can't be fetched from Discord
+      # without a login, so it comes from a URL the owner keeps in the
+      # DISCORD_SOCIAL_SDK_URL secret (private storage; docs/discord-setup.md
+      # "Shipping the SDK"). No secret: this build ships Discord sign-in
+      # without friends/invites.
+      - name: Discord Social SDK (optional)
+        shell: bash
+        env:
+          DISCORD_SOCIAL_SDK_URL: ${{ secrets.DISCORD_SOCIAL_SDK_URL }}
+        run: |
+          if [ -n "${DISCORD_SOCIAL_SDK_DIR:-}" ]; then
+            echo "Discord Social SDK already provided (private repo)"
+            exit 0
+          fi
+          if [ -z "${DISCORD_SOCIAL_SDK_URL:-}" ]; then
+            echo "::notice::no DISCORD_SDK_REPO_TOKEN / DISCORD_SOCIAL_SDK_URL secret: shipping without the Discord Social SDK (sign-in only)"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"; mkdir -p "$dest"
+          if ! curl -fsSL --retry 3 "$DISCORD_SOCIAL_SDK_URL" -o "$RUNNER_TEMP/discord_sdk.zip"; then
+            echo "::warning::could not download the Discord Social SDK: shipping without it"
+            exit 0
+          fi
+          # the SDK zip as Discord ships it (only the runtime files), or a
+          # small zip in the vendor/discord_social_sdk/<platform>/ layout
+          unzip -q -o "$RUNNER_TEMP/discord_sdk.zip"             'discord_social_sdk/bin/release/discord_partner_sdk.dll'             'discord_social_sdk/lib/release/libdiscord_partner_sdk.so'             'discord_social_sdk/lib/release/libdiscord_partner_sdk.dylib'             'discord_social_sdk/License-Notices.txt' -d "$dest" 2>/dev/null             || unzip -q -o "$RUNNER_TEMP/discord_sdk.zip" -d "$dest"
+          rm -f "$RUNNER_TEMP/discord_sdk.zip"
+          dir="$dest"; [ -d "$dest/discord_social_sdk" ] && dir="$dest/discord_social_sdk"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dir" >> "$GITHUB_ENV"
+          echo "Discord Social SDK ready in $dir"
+
       - name: Build macOS app
         run: |
           set -euo pipefail
@@ -532,6 +607,81 @@ jobs:
           go-version: stable
           cache: false
 
+      # discord1: the Discord Social SDK from a PRIVATE repo (preferred): the
+      # runtime libraries in the vendor layout (windows-x64/, linux-x64/,
+      # macos/, License-Notices.txt, VERSION), read with the read-only
+      # fine-grained token in the DISCORD_SDK_REPO_TOKEN secret. The repo
+      # name is the DISCORD_SDK_REPO variable (default below). No token:
+      # the URL secret step below is tried instead (docs/discord-setup.md).
+      - name: Discord Social SDK source
+        id: dsdk
+        shell: bash
+        env:
+          HAS_REPO_TOKEN: ${{ secrets.DISCORD_SDK_REPO_TOKEN != '' }}
+        run: echo "repo=$HAS_REPO_TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Discord Social SDK (private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.DISCORD_SDK_REPO || 'UNDERdecoded/discord-sdk-vendor' }}
+          token: ${{ secrets.DISCORD_SDK_REPO_TOKEN }}
+          path: .discord_sdk_checkout
+          persist-credentials: false
+
+      - name: Discord Social SDK (use the private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        shell: bash
+        run: |
+          src="$GITHUB_WORKSPACE/.discord_sdk_checkout"
+          if ! ls "$src"/windows-x64/discord_partner_sdk.dll "$src"/linux-x64/libdiscord_partner_sdk.so                   "$src"/macos/libdiscord_partner_sdk.dylib >/dev/null 2>&1; then
+            echo "::warning::no Discord SDK libraries from the private repo (token, DISCORD_SDK_REPO or its layout wrong?); trying the URL secret next"
+            rm -rf "$src"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"
+          mv "$src" "$dest"
+          rm -rf "$dest/.git"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dest" >> "$GITHUB_ENV"
+          echo "Discord Social SDK ready from the private repo: $(cat "$dest/VERSION" 2>/dev/null || echo '?')"
+          ls "$dest"
+
+      # discord1: OPTIONAL. The Discord Social SDK's runtime library, shipped
+      # beside the game (scripts/build.sh ship_discord_sdk). It can't be in
+      # the public repo (Discord's terms) and can't be fetched from Discord
+      # without a login, so it comes from a URL the owner keeps in the
+      # DISCORD_SOCIAL_SDK_URL secret (private storage; docs/discord-setup.md
+      # "Shipping the SDK"). No secret: this build ships Discord sign-in
+      # without friends/invites.
+      - name: Discord Social SDK (optional)
+        shell: bash
+        env:
+          DISCORD_SOCIAL_SDK_URL: ${{ secrets.DISCORD_SOCIAL_SDK_URL }}
+        run: |
+          if [ -n "${DISCORD_SOCIAL_SDK_DIR:-}" ]; then
+            echo "Discord Social SDK already provided (private repo)"
+            exit 0
+          fi
+          if [ -z "${DISCORD_SOCIAL_SDK_URL:-}" ]; then
+            echo "::notice::no DISCORD_SDK_REPO_TOKEN / DISCORD_SOCIAL_SDK_URL secret: shipping without the Discord Social SDK (sign-in only)"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"; mkdir -p "$dest"
+          if ! curl -fsSL --retry 3 "$DISCORD_SOCIAL_SDK_URL" -o "$RUNNER_TEMP/discord_sdk.zip"; then
+            echo "::warning::could not download the Discord Social SDK: shipping without it"
+            exit 0
+          fi
+          # the SDK zip as Discord ships it (only the runtime files), or a
+          # small zip in the vendor/discord_social_sdk/<platform>/ layout
+          unzip -q -o "$RUNNER_TEMP/discord_sdk.zip"             'discord_social_sdk/bin/release/discord_partner_sdk.dll'             'discord_social_sdk/lib/release/libdiscord_partner_sdk.so'             'discord_social_sdk/lib/release/libdiscord_partner_sdk.dylib'             'discord_social_sdk/License-Notices.txt' -d "$dest" 2>/dev/null             || unzip -q -o "$RUNNER_TEMP/discord_sdk.zip" -d "$dest"
+          rm -f "$RUNNER_TEMP/discord_sdk.zip"
+          dir="$dest"; [ -d "$dest/discord_social_sdk" ] && dir="$dest/discord_social_sdk"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dir" >> "$GITHUB_ENV"
+          echo "Discord Social SDK ready in $dir"
+
       - name: Build Windows (win64)
         run: |
           set -euo pipefail
@@ -611,6 +761,81 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get install -y --no-install-recommends squashfs-tools zip unzip curl
           mksquashfs -version | head -1
+
+      # discord1: the Discord Social SDK from a PRIVATE repo (preferred): the
+      # runtime libraries in the vendor layout (windows-x64/, linux-x64/,
+      # macos/, License-Notices.txt, VERSION), read with the read-only
+      # fine-grained token in the DISCORD_SDK_REPO_TOKEN secret. The repo
+      # name is the DISCORD_SDK_REPO variable (default below). No token:
+      # the URL secret step below is tried instead (docs/discord-setup.md).
+      - name: Discord Social SDK source
+        id: dsdk
+        shell: bash
+        env:
+          HAS_REPO_TOKEN: ${{ secrets.DISCORD_SDK_REPO_TOKEN != '' }}
+        run: echo "repo=$HAS_REPO_TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Discord Social SDK (private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.DISCORD_SDK_REPO || 'UNDERdecoded/discord-sdk-vendor' }}
+          token: ${{ secrets.DISCORD_SDK_REPO_TOKEN }}
+          path: .discord_sdk_checkout
+          persist-credentials: false
+
+      - name: Discord Social SDK (use the private repo)
+        if: steps.dsdk.outputs.repo == 'true'
+        shell: bash
+        run: |
+          src="$GITHUB_WORKSPACE/.discord_sdk_checkout"
+          if ! ls "$src"/windows-x64/discord_partner_sdk.dll "$src"/linux-x64/libdiscord_partner_sdk.so                   "$src"/macos/libdiscord_partner_sdk.dylib >/dev/null 2>&1; then
+            echo "::warning::no Discord SDK libraries from the private repo (token, DISCORD_SDK_REPO or its layout wrong?); trying the URL secret next"
+            rm -rf "$src"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"
+          mv "$src" "$dest"
+          rm -rf "$dest/.git"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dest" >> "$GITHUB_ENV"
+          echo "Discord Social SDK ready from the private repo: $(cat "$dest/VERSION" 2>/dev/null || echo '?')"
+          ls "$dest"
+
+      # discord1: OPTIONAL. The Discord Social SDK's runtime library, shipped
+      # beside the game (scripts/build.sh ship_discord_sdk). It can't be in
+      # the public repo (Discord's terms) and can't be fetched from Discord
+      # without a login, so it comes from a URL the owner keeps in the
+      # DISCORD_SOCIAL_SDK_URL secret (private storage; docs/discord-setup.md
+      # "Shipping the SDK"). No secret: this build ships Discord sign-in
+      # without friends/invites.
+      - name: Discord Social SDK (optional)
+        shell: bash
+        env:
+          DISCORD_SOCIAL_SDK_URL: ${{ secrets.DISCORD_SOCIAL_SDK_URL }}
+        run: |
+          if [ -n "${DISCORD_SOCIAL_SDK_DIR:-}" ]; then
+            echo "Discord Social SDK already provided (private repo)"
+            exit 0
+          fi
+          if [ -z "${DISCORD_SOCIAL_SDK_URL:-}" ]; then
+            echo "::notice::no DISCORD_SDK_REPO_TOKEN / DISCORD_SOCIAL_SDK_URL secret: shipping without the Discord Social SDK (sign-in only)"
+            exit 0
+          fi
+          dest="$RUNNER_TEMP/discord_sdk"
+          rm -rf "$dest"; mkdir -p "$dest"
+          if ! curl -fsSL --retry 3 "$DISCORD_SOCIAL_SDK_URL" -o "$RUNNER_TEMP/discord_sdk.zip"; then
+            echo "::warning::could not download the Discord Social SDK: shipping without it"
+            exit 0
+          fi
+          # the SDK zip as Discord ships it (only the runtime files), or a
+          # small zip in the vendor/discord_social_sdk/<platform>/ layout
+          unzip -q -o "$RUNNER_TEMP/discord_sdk.zip"             'discord_social_sdk/bin/release/discord_partner_sdk.dll'             'discord_social_sdk/lib/release/libdiscord_partner_sdk.so'             'discord_social_sdk/lib/release/libdiscord_partner_sdk.dylib'             'discord_social_sdk/License-Notices.txt' -d "$dest" 2>/dev/null             || unzip -q -o "$RUNNER_TEMP/discord_sdk.zip" -d "$dest"
+          rm -f "$RUNNER_TEMP/discord_sdk.zip"
+          dir="$dest"; [ -d "$dest/discord_social_sdk" ] && dir="$dest/discord_social_sdk"
+          echo "DISCORD_SOCIAL_SDK_DIR=$dir" >> "$GITHUB_ENV"
+          echo "Discord Social SDK ready in $dir"
 
       - name: Build Linux (x86_64 AppImage)
         run: |

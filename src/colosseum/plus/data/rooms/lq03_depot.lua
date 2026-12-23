@@ -173,10 +173,20 @@ return {
   legendDouse = { flag = "lq03.valve", obstacle = "cool_doors", hide = true }, -- (hide: the heat is LegendLook's glow, not the kit's cone flames)
   -- the valve wears the disc's pipework (legends/LegendField skins: its lever rules stay)
   legendSkins = { { id = "valve", piece = "cipher_lab.pipe_post_b", scale = 1.3 } },
+  -- polishD2 shape (doc 23, no box rooms): the yard is cut into the canyon - red rock stands between the edge clusters
+  -- (plus/lava/LavaShape via polish/ShapeLinkD): open = the working yard, the four roads full width, a clear disc
+  -- round everything placed at the edges (huts, cars, stores, signs, doors, entries)
+  shape = {
+    cell = 8, fill = "rock", tall = 56, low = 12, seed = 303, run = 30, region = { -240, -300, 240, 244 },   -- (no rock in the camera band south of the yard)
+    open = { { -176, -252, 176, 244 } },
+    paths = { { pts = { { -240, 120 }, { 240, 120 } }, w = 40 }, { pts = { { -240, 40 }, { 240, 40 } }, w = 40 },
+      { pts = { { -240, -36 }, { 240, -36 } }, w = 40 }, { pts = { { -240, -214 }, { 240, -214 } }, w = 40 } },
+    discs = { { 0, 240, 26 }, { 206, -2, 26 }, { -214, -150, 26 }, { 186, 10, 26 }, { -205, 141, 26 }, { -205, 100, 26 }, { -179, 141, 26 }, { -179, 97, 26 }, { 172, 143, 26 }, { 172, 97, 26 }, { -222, -269, 26 }, { -206, 224, 26 }, { -205, 209, 26 }, { -189, 221, 26 }, { -194, 238, 26 }, { 202, 234, 26 }, { 213, 231, 26 }, { 182, 120, 36 }, { -180, 120, 36 }, { 186, -40, 26 }, { 211, -2, 26 }, { -188, 186, 26 }, { 196, 196, 26 }, { -200, 0, 26 }, { -216, -88, 26 }, { 216, -88, 26 }, { 186, -254, 36 }, { -130, -262, 36 }, { -40, -270, 26 }, { 196, -170, 26 }, { 228, -2, 36 }, { -240, -150, 36 }, { -226, -72, 26 }, { -204, -70, 26 }, { -184, -72, 26 }, { -228, 2, 26 }, { -206, 0, 26 }, { -184, 2, 26 }, { 190, -70, 26 }, { 214, -72, 26 }, { -20, -270, 26 }, { 6, -276, 26 }, { 32, -272, 26 }, { 62, -274, 26 }, { 92, -272, 26 }, { 118, -280, 26 }, { -196, -150, 28 }, { 206, 14, 28 } },
+  },
   doors = {
     { id = "depot_out", x = 0, y = 0, z = 240, r = 12, to = { room = "plus:road_r4", entry = 10 } }, -- ROAD r5's R4 door to_lq03_depot leads in
-    { id = "to_b4", x = 206, y = 0, z = -2, r = 10, to = { room = "plus:lq03_b4", entry = 1 }, when = { flag = "lq03.beat_smuggler" } },
-    { id = "kiln_down", x = -214, y = 0, z = -150, r = 10, to = { room = "plus:lq03_b4", entry = 2 } },
+    { id = "to_b4", _bld = "polishD", stepIn = true, look = { room = "M4_out", set = 2, x = 211.1, y = 0, z = -2, f = 270 }, x = 206, y = 0, z = -2, r = 10, to = { room = "plus:lq03_b4", entry = 1 }, when = { flag = "lq03.beat_smuggler" } }, -- polishD
+    { id = "kiln_down", _bld = "polishD", stepIn = true, look = { room = "M4_out", set = 2, x = -223.1, y = 0, z = -150, f = 90 }, x = -214, y = 0, z = -150, r = 10, to = { room = "plus:lq03_b4", entry = 2 } }, -- polishD
   },
   zones = { { id = "depot_wild", x = -150, y = 0, z = 80, w = 70, d = 30, h = 30, table = "dex_areas.ironhollow_yard", rate = 0.03 } },
   triggers = {
@@ -205,7 +215,15 @@ return {
     { id = "lq03_stoker", char = 143, x = -14, y = 0, z = -176, f = 90, talk = "lq03.talk_stoker", name = "lq03.stoker_name",
       when = { all = { { flag = "lq03.moltres_ko" }, { flag = "lq03.revisit" }, { flag = "lq03.resnag_done", is = false } } } },
   },
+  -- polishD: the two ways down to B4 are real walk-in huts with the Under's own door panel (assets/Buildings shells, style
+  -- "under"; the doors are the records above, their `look` = the game's door: open clip + sound, then the room change)
+  buildings = { -- polishD buildings
+    { id = "pD_b4_head", style = "under", kit = "shell_hut", x = 228, z = -2, f = 270, w = 40, d = 32 },
+    { id = "pD_kiln_hut", style = "under", kit = "shell_hut", x = -240, z = -150, f = 90, w = 40, d = 32 },
+  },
   props = {
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 234, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 234, f = 0, solid = false }, -- polishD way-out marker
     { id = "l11_1", piece = "desert.stone_a", x = -205, y = 0, z = 141, f = 272, scale = 0.81, solid = false }, -- l11gen
     { id = "l11_2", piece = "desert.stone_a", x = -205, y = 0, z = 100, f = 93, scale = 0.65, solid = false }, -- l11gen
     { id = "l11_3", piece = "original3.dry_grass", x = -179, y = 0, z = 141, f = 356, scale = 0.89, solid = false }, -- l11gen
@@ -216,7 +234,7 @@ return {
     { id = "l11_8", piece = "under.metal_box", x = -109, y = 0, z = 98, f = 76, scale = 0.77, solid = false }, -- l11gen
     { id = "l11_9", piece = "desert.stone_a", x = -90, y = 0, z = 139, f = 271, scale = 0.67, solid = false }, -- l11gen
     { id = "l11_10", piece = "desert.stone_a", x = -71, y = 0, z = 138, f = 305, scale = 0.69, solid = false }, -- l11gen
-    { id = "l11_11", piece = "original3.dry_grass", x = -71, y = 0, z = 98, f = 174, scale = 0.60, solid = false }, -- l11gen
+    { id = "l11_11", piece = "original3.dry_grass", x = -84, y = 0, z = 106, f = 174, scale = 0.60, solid = false }, -- l11gen -- legends31: (was -71, 98) clear of RAILBIKE's rail_depot_clerk (-66, 90)
     { id = "l11_12", piece = "original3.dry_grass", x = -46, y = 0, z = 94, f = 258, scale = 0.67, solid = false }, -- l11gen
     { id = "l11_13", piece = "original3.dry_grass", x = -21, y = 0, z = 145, f = 291, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_14", piece = "original3.dry_grass", x = -21, y = 0, z = 102, f = 17, scale = 0.69, solid = false }, -- l11gen
@@ -238,8 +256,8 @@ return {
     { id = "l11_30", piece = "outskirt.rust_block", x = -222, y = 0, z = -269, f = 301, scale = 0.60, solid = false }, -- l11gen
     { id = "l11_31", piece = "original2.scrap_pile", x = -206, y = 0, z = 224, f = 335, scale = 0.96 }, -- l11gen
     { id = "l11_32", piece = "pyrite.barrel_lying", x = -205, y = 0, z = 209, f = 32, scale = 1.04 }, -- l11gen
-    { id = "l11_33", piece = "pyrite.barrel_lying", x = -189, y = 0, z = 221, f = 273, scale = 0.87 }, -- l11gen
-    { id = "l11_34", piece = "outskirt.wagon_wheel", x = -194, y = 0, z = 238, f = 105, scale = 0.77 }, -- l11gen
+    { id = "l11_33", piece = "pyrite.barrel_lying", x = -150, y = 0, z = 196, f = 273, scale = 0.87 }, -- l11gen (postgame13: out of the west gap - R7's gate)
+    { id = "l11_34", piece = "outskirt.wagon_wheel", x = -222, y = 0, z = 196, f = 105, scale = 0.77 }, -- l11gen (postgame13: out of the west gap - R7's gate)
     { id = "l11_35", piece = "pyrite.crate_stack_a", x = 202, y = 0, z = 234, f = 191, scale = 0.78 }, -- l11gen
     { id = "l11_36", piece = "outskirt.drum_green", x = 213, y = 0, z = 231, f = 350, scale = 0.96 }, -- l11gen
     -- the track beds: the Under subway's sleepers, 160 u a section, end to end (LegendLook draws the rails on them)
@@ -267,8 +285,8 @@ return {
     -- the switch tower (east) with its lamp platform; the service stair's hatch below it
     { id = "tower", piece = "under.girder_tower", x = 186, y = 0, z = -40, f = 0 },
     { id = "tower_lamp", piece = "under.lamp_platform_small", x = 140, y = 0, z = -56, f = 0, solid = false },
-    { id = "stair_box", piece = "under.metal_box", x = 206, y = 0, z = -10, f = 0, solid = false, scale = 2.2 },
-    { id = "stair_light", piece = "lights.red_light_bar", x = 222, y = 14, z = -2, f = 270, solid = false },
+    -- polishD (removed) { id = "stair_box", piece = "under.metal_box", x = 206, y = 0, z = -10, f = 0, solid = false, scale = 2.2 },
+    { id = "stair_light", piece = "lights.red_light_bar", x = 211, y = 26, z = -2, f = 270, solid = false }, -- polishD
     -- the yard: Hennick's corner, lamps, clutter
     { id = "lamp_w", piece = "lights.street_lamp", x = -110, y = 0, z = 176, f = 0, solid = false },
     { id = "lamp_e", piece = "lights.street_lamp", x = 110, y = 0, z = 176, f = 0, solid = false },
@@ -303,6 +321,6 @@ return {
     { id = "kiln_crates", piece = "pyrite.crate_stack_a", x = 196, y = 0, z = -170, f = 90 }, -- polish5: was under.crate_stack ("dark": baked black; a lit stack of the same size)
     { id = "kiln_drums", piece = "outskirt.drums_green_pair", x = -60, y = 0, z = -150, f = 0 },
     { id = "kiln_lamp", piece = "lights.street_lamp", x = -150, y = 0, z = -150, f = 0, solid = false },
-    { id = "kiln_hut", piece = "bk_under.wall_door", x = -232, y = 0, z = -150, f = 90 },
+    -- polishD (removed) { id = "kiln_hut", piece = "bk_under.wall_door", x = -232, y = 0, z = -150, f = 90 },
   },
 }

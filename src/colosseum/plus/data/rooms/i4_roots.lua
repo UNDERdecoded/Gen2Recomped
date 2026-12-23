@@ -47,6 +47,7 @@ return {
       },
     },
     polish = {
+      doorways = { { x = 0, z = -270, f = 0, kind = "rock", w = 26, h = 30, depth = 10, s = "wall" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = false,
       surfaces = { earth = EARTH, stone = PAVE },
       patches = {

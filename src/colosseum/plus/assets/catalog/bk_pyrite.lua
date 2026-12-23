@@ -18,7 +18,7 @@ return {
       wall2 = { room = "M2_out", mat = 7, px = { 2, 130, 142, 118 }, tile = 36 },
       wall3 = { room = "M2_out", mat = 7, px = { 786, 562, 122, 76 }, tile = 30 },
     },
-    door = { room = "M2_out", set = 3, f0 = 180, w = 12, h = 23 },
+    door = { room = "M2_out", set = 3, f0 = 0, w = 12, h = 23 }, -- r80: f0 0 (was 180: the closed leaf's one-sided face then pointed INTO the building - culled, every Pyrite-kit doorway looked open; the user's "shown open but not enterable" at the E2 cells by the hideout)
     roof = "shed",
   },
   disc = { "pyrite.crate_stack_a", "pyrite.barrel_group", "pyrite.water_tank", "pyrite.furnace_shed", "pyrite.pipe_l", "pyrite.grate_plate", "pyrite.crates_red_teal" },

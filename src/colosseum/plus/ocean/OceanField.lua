@@ -158,6 +158,18 @@ function M.enter(session, f, oc)
     pcall(function() G.state.light.lights.amb = { a[1], a[2], a[3] } end)
     pcall(function() G.state.gfx.amb = { a[1], a[2], a[3] } end)
   end
+  -- kyogre11: a CALM after a storm (ocean.calm = { when, rain?, storm?, grade?, mist? }): while `when` holds the room's look
+  -- wears the calm fields (a missing rain / storm = none), else its own stormy ones (kept aside on first use)
+  pcall(function()
+    local room = f.rec and f.rec.plusRoom
+    local lk = room and room.look
+    if oc.calm and lk then
+      lk._k11storm = lk._k11storm or { rain = lk.rain or false, storm = lk.storm or false, grade = lk.grade or false, mist = lk.mist or false }
+      local src = Rules.test(oc.calm.when, st) and oc.calm or lk._k11storm
+      lk.rain, lk.storm, lk.grade, lk.mist = src.rain or nil, src.storm or nil, src.grade or nil, src.mist or nil
+      s.calm = src == oc.calm
+    end
+  end)
   M.state = s
   M.stats.rooms = M.stats.rooms + 1
   log("enter %s (%d currents, dark %s, siphon %s)", tostring(f.rec and f.rec.name), #(oc.currents or {}), tostring(oc.dark ~= nil), tostring(oc.siphon ~= nil))
@@ -497,25 +509,42 @@ local function rosterOf()
   local ok, R = pcall(function() local se = M.session; return se and se.watcher and se.watcher.content and se.watcher.content.shadows end)
   return ok and R or nil
 end
-function M.heartOf(list, roster, LR)
+function M.heartOf(list, roster, LR, species)
   LR = LR or require("src.colosseum.plus.light.LightRules")
+  species = species or M.KYOGRE -- kyogre11: any sealed sea legendary (LUGIA 249: LQ08)
   local k
-  for _, m in ipairs(list or {}) do if type(m) == "table" and m.species == M.KYOGRE and not m.egg then k = m end end
-  local have = 0
-  for _, m in ipairs(list or {}) do if type(m) == "table" and not m.egg and (m.hp or 0) > 0 and LR.tier(m) >= 2 then have = have + 1 end end
-  if not k then return { state = "away", need = 3, have = have } end
-  if k.plusUnsealed or not LR.isShadow(k) then return { state = "unsealed", need = 0, have = have, m = k } end
-  local need = LR.radiantsNeeded(k, roster) or 3
-  return { state = "sealed", need = need, have = have, m = k }
+  for _, m in ipairs(list or {}) do if type(m) == "table" and m.species == species and not m.egg then k = m end end
+  local have, light = 0, 0
+  for _, m in ipairs(list or {}) do
+    if type(m) == "table" and not m.egg and (m.hp or 0) > 0 then
+      local t = LR.tier(m)
+      if t >= 2 then have = have + 1 end
+      if t >= 1 then light = light + 1 end
+    end
+  end
+  local multi = species == M.KYOGRE
+  if not k then return { state = "away", need = multi and 3 or 1, have = have, light = light } end
+  if k.plusUnsealed or not LR.isShadow(k) then return { state = "unsealed", need = 0, have = have, light = light, m = k } end
+  local need = LR.radiantsNeeded(k, roster)
+  if not need and multi then need = 3 end
+  if not need then
+    -- kyogre11: a plain SEALED heart (7.7, R3): the ritual's own rule - ONE RADIANT or THREE LIGHT POKeMON standing
+    local ok = have >= 1 or light >= 3
+    return { state = "sealed", need = 1, have = ok and 1 or 0, light = light, m = k }
+  end
+  return { state = "sealed", need = need, have = have, light = light, m = k }
 end
-function M.unseal(f, st)
-  local h = M.heartOf(partyOf(f), rosterOf())
+M.SEAL_FLAG = { [404] = "light.sealed_kyogre", [249] = "light.sealed_lugia" } -- kyogre11
+function M.unseal(f, st, species)
+  species = species or M.KYOGRE
+  local h = M.heartOf(partyOf(f), rosterOf(), nil, species)
   if h.state == "unsealed" then return true end
   if h.state ~= "sealed" or h.have < h.need then return false end
   h.m.plusUnsealed = true
-  if st then st:setFlag("light.sealed_kyogre", true); st.dirty = true end
+  local fl = M.SEAL_FLAG[species] or ("light.sealed_" .. tostring(species))
+  if st then st:setFlag(fl, true); st.dirty = true end
   M.stats.unsealed = (M.stats.unsealed or 0) + 1
-  log("KYOGRE's sealed heart opened (%d RADIANT standing, %d needed): light.sealed_kyogre", h.have, h.need)
+  log("species %d's sealed heart opened (%d RADIANT / %d LIGHT standing, need %d): %s", species, h.have, h.light or 0, h.need, fl)
   return true
 end
 
@@ -586,8 +615,8 @@ function M.api(p, host)
     return best, bm and tostring(bm.nickname or bm.name or "POKeMON") or nil, n
   end)
   -- kyogre2: THE SEALED HEART (7.7 / R6): KYOGRE in the party -> { state = "away" | "sealed" | "unsealed", need, have }
-  put("oceanHeart", function() local h = M.heartOf(partyOf(field())); return { state = h.state, need = h.need, have = h.have } end)
-  put("oceanUnseal", function() local se = session(); return M.unseal(field(), se and se.store) end)
+  put("oceanHeart", function(species) local h = M.heartOf(partyOf(field()), rosterOf(), nil, species); return { state = h.state, need = h.need, have = h.have, light = h.light } end) -- kyogre11: species (default KYOGRE)
+  put("oceanUnseal", function(species) local se = session(); return M.unseal(field(), se and se.store, species) end) -- kyogre11: species
   return p
 end
 

@@ -1643,12 +1643,15 @@ function M.drawScreen(st, f, vw, vh)
   end
   if s.count and type(s.count) == "number" and s.count >= 0 then
     local txt = s.count > 0 and ("T - " .. s.count) or "LIFTOFF"
+    local okCT, later = pcall(function() return require("src.colosseum.plus.ux.CineText").countdownLater(txt) end); if okCT and later then txt = nil end -- cinetext1: drawn in screen space, smooth (plus/ux/CineText)
+    if txt then
     local sc = max(2, vh / 160)
     local font = g.getFont()
     local w = font:getWidth(txt) * sc
     g.setColor(0, 0, 0, 0.6); g.rectangle("fill", vw / 2 - w / 2 - 16, vh * 0.12 - 8, w + 32, font:getHeight() * sc + 16, 8, 8)
     g.setColor(1, 0.86, 0.35, 1)
     g.print(txt, vw / 2 - w / 2, vh * 0.12, 0, sc)
+    end -- cinetext1
   end
   if s.flash then g.setColor(0.85, 0.95, 1, s.flash * 0.6); g.rectangle("fill", 0, 0, vw, vh) end
   if s.liftT and not s.gone then -- deoxys2: the ignition's warm light over the whole frame (peaks as the rocket clears the tower)

@@ -182,14 +182,16 @@ function S.direct()
     self.rects = rects
     local code = s and s.role == "host" and D.code() or nil
     local yy = y + h + 6
+    local B = require("src.ui.online.colosseum.ColoCodeBox") -- onlinecode1: the code whole (wrapped / shrunk, never "..")
     if code then
-      U.window(ctx, x, yy, w, 74, now() - self.t0)
-      U.text(ctx, "CODE (A on CODE copies it)", x + 22, yy + 10, U.DIM, { scale = 0.8 })
-      U.text(ctx, U.fit(ctx, code, w - 44), x + 22, yy + 34, U.GREEN)
-      yy = yy + 80
+      yy = yy + B.draw(ctx, x, yy, w, code, "CODE (A on CODE copies it)", now() - self.t0) + 6 -- onlinecode1
     end
     local st = D.status() or ""
-    U.text(ctx, U.fit(ctx, st, x1 - x0 - 60), x0 + 30, 420, U.GOLD)
+    -- onlinecode1: the status line inside the visible space, under the code window, wrapped
+    local bx0, _, bx1, by1 = B.bounds(ctx)
+    local stLines, stH = B.noteLines(ctx, st, bx1 - bx0 - 16)
+    local sy = math.max(yy, math.min(420, by1 - stH))
+    for i, l in ipairs(stLines) do U.text(ctx, l, bx0 + 22, sy + (i - 1) * (U.lineHeight(ctx) + 2), U.GOLD) end
   end
   return self
 end

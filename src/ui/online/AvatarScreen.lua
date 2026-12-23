@@ -404,8 +404,42 @@ function AvatarScreen:draw()
   local visible = math.max(3, math.floor((room - lh - 14) / rowH))
   local first = 1
   if self.index > visible then first = self.index - visible + 1 end
+  -- look-fix 1: where the rows are, for a tap (touchpressed below)
+  self._list = { x = 4, y = y, w = W - 8, first = first, visible = visible, rowH = rowH,
+                 top = y + 6 + lh + 4 }
   WorldUi.drawList(st, 4, y, W - 8, rows, self.index, "MY LOOK",
                    { first = first, visible = visible, rowH = rowH })
+end
+
+-- ------------------------------------------------------------ touch
+-- (look-fix 1: MY LOOK had no touch / mouse of its own -- only the virtual
+-- pad).  A tap on a row selects it; on a value row the right half steps it
+-- forward and the left half back; on RESET / SAVE / BACK it activates.
+
+function AvatarScreen:tap(x, y)
+  local L = self._list
+  if not L or x < L.x or x >= L.x + L.w then return false end
+  local rows = self:rows()
+  local slot = math.floor((y - L.top) / L.rowH)
+  if slot < 0 or slot >= L.visible then return y >= L.y end
+  local i = L.first + slot
+  local row = rows[i]
+  if not row or row.disabled then return true end
+  self.index = i
+  if row.act == "save" or row.act == "back" or row.act == "reset" then
+    WorldUi.sound(self.game, "Select")
+    self:activate(row)
+  elseif row.act then
+    self:adjust(row.act, x >= L.x + L.w / 2 and 1 or -1, row.part)
+    WorldUi.sound(self.game, "Select")
+  end
+  return true
+end
+
+function AvatarScreen:touchpressed(_, px, py)
+  local x, y = require("src.ui.online.CodeStyle").toSurface(px, py)
+  if not x then return false end
+  return self:tap(x, y)
 end
 
 return AvatarScreen

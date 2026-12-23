@@ -26,7 +26,9 @@ return {
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
     dress = { floor = FLOOR, wall = WALL, band = BAND, trim = TRIM, plate = PLATE },
-    walls = { { -110, 96, -86, 120, 24 }, { 86, 96, 110, 120, 24 } },
+    walls = { { -110, 96, -86, 120, 10 }, { 86, 96, 110, 120, 10 }, -- sewer1: 24 -> 10 (the audit's c SOUTH)
+      -- sewer1 (the audit: an empty plate - walk 0.98): Cipher's TRANSFORMER BED east of the walk, a CABLE TRENCH cover west
+      { 4, -6, 40, 26, 8 }, { -44, -6, -15, 22, 8 }, { -56, 46, -30, 70, 8 } }, -- (a 19 u walk between the two beds)
     levels = { { -60, -120, 60, -72, 8 } },           -- the machine's dais
     ramps = { { -18, -72, 18, -52, 8, 0 } },          -- its steps (high end north)
     plates = { { -40, -118, 40, -84, 8.6 } },
@@ -108,6 +110,10 @@ return {
     { id = "l11_16", piece = "under.metal_box", x = -76, y = 0, z = 101, f = 125, scale = 0.86, solid = false }, -- l11gen
     { id = "l11_17", piece = "cipher_lab.floor_clamp", x = 67, y = 0, z = 100, f = 137, scale = 1.03 }, -- l11gen
     -- THE TRANSFER MACHINE on its dais (the Cipher lab's machines by reference)
+    { id = "s1_transformer", piece = "crawler.cable", x = 24, y = 8, z = 10, f = 0, scale = 0.9 },
+    { id = "s1_tf_crates", piece = "cipher_lab.metal_crates", x = 34, y = 8, z = 20, f = 0, scale = 0.6 },
+    { id = "s1_tf_box", piece = "cipher_lab.generator", x = -31, y = 8, z = 8, f = 90, scale = 0.7 },
+    { id = "s1_rack", piece = "legends.relay_rack", x = -43, y = 8, z = 58, f = 90, scale = 0.8 },
     { id = "m_core", piece = "cipher_lab.generator", x = 0, y = 8, z = -108, f = 0, scale = 1.4 },
     { id = "m_left", piece = "cipher_lab.machine_pipes", x = -40, y = 8, z = -106, f = 0 },
     { id = "m_right", piece = "cipher_lab.machine_pipes", x = 40, y = 8, z = -106, f = 0 },

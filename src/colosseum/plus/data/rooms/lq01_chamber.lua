@@ -24,6 +24,7 @@ return {
     kind = "cave", x0 = -160, z0 = -220, x1 = 160, z1 = 180,
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
+    exitMark = true, -- polishD: the south doorway marked (posts, mat, daylight - polish/PolishExit)
     dress = { floor = ROCK, wall = ROCKWALL, trim = ROCKWALL, band = { room = "D2_magma_1", mat = 1, px = { 0, 640, 180, 260 }, tile = 40, h = 10 }, plate = PLATE },
     polish = { faces = { inset = 4, peaks = 14, tint = { 166, 176, 194 }, skip = { { -72, -202, 72, -168 } } }, scree = { n = 3, r = 6, h = 5 } }, -- legends r2: rock faces (the plant's housing stays steel)
     walls = {
@@ -120,6 +121,12 @@ return {
       when = { all = { { flag = "lq01.articuno_ko" }, { flag = "lq01.revisit" }, { flag = "lq01.resnag_done", is = false } } } },
   },
   props = {
+    { id = "pD2_d1", piece = "cipher_lab.floor_clamp", x = 32, y = 0, z = 135, f = 315, scale = 0.81, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "under.metal_box", x = 5, y = 0, z = 120, f = 45, scale = 0.56, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "cipher_lab.steel_cylinder", x = -18, y = 0, z = 109, f = 195, scale = 0.62, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "cipher_lab.metal_crate", x = 2, y = 0, z = 92, f = 150, scale = 0.70, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "cipher_lab.floor_clamp", x = 60, y = 0, z = 128, f = 105, scale = 0.73, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "under.metal_box", x = -60, y = 0, z = 128, f = 135, scale = 0.65, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "l11_1", piece = "cipher_lab.metal_crate", x = -117, y = 0, z = 33, f = 98, scale = 0.66 }, -- l11gen
     { id = "l11_2", piece = "cipher_lab.floor_clamp", x = -123, y = 0, z = 21, f = 251, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_3", piece = "interiors.crate_stack_small", x = -50, y = 0, z = 34, f = 247, scale = 0.79 }, -- l11gen

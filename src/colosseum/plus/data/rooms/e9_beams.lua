@@ -127,11 +127,17 @@ return {
   },
   zones = { { id = "e9_beams_wild", x = 0, y = 0, z = 100, w = 120, d = 60, h = 30, table = "dex_post.depths_up_floor", rate = 0.02 } },
   props = {
+    { id = "pD2_d1", piece = "relic_forest.rock_moss_a", x = 10, y = 0, z = 123, f = 345, scale = 0.75, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "relic_forest.rock_moss_b", x = -18, y = 0, z = 125, f = 180, scale = 0.86, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "mt_battle.fern_a", x = -72, y = 0.9, z = 137, f = 285, scale = 0.94, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "mt_battle.fern_b", x = -101, y = 0, z = 133, f = 345, scale = 0.87, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "relic_forest.root_snake", x = -109, y = 0, z = 161, f = 165, scale = 0.63, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "mt_battle.sprout", x = 109, y = -0.8, z = 161, f = 300, scale = 0.81, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "lamp_1", piece = "lights.barrel_lantern", x = -36, y = 0, z = 186, f = 0, solid = false },
     { id = "lamp_2", piece = "lights.barrel_lantern", x = 36, y = 0, z = 186, f = 0, solid = false },
     { id = "lamp_3", piece = "lights.barrel_lantern", x = -30, y = 0, z = -214, f = 0, solid = false },
     { id = "lamp_4", piece = "lights.barrel_lantern", x = 30, y = 0, z = -214, f = 0, solid = false },
-    { id = "brenn_crate", piece = "original2.produce_crates", x = -80, y = 0, z = 120, f = 20, scale = 0.45 },
+    { id = "brenn_crate", piece = "interiors.crate_stack_small", x = -80, y = 0, z = 120, f = 20, scale = 0.59 }, -- polishD
     { id = "brenn_tools", piece = "original3.workbench", x = -120, y = 0, z = 110, f = 90, scale = 0.6 },
     { id = "col_1", piece = "original3.ruin_column", x = -136, y = 0, z = -40, f = 0, scale = 1.2 },
     { id = "col_2", piece = "original3.ruin_column", x = 136, y = 0, z = 0, f = 0, scale = 1.2 },

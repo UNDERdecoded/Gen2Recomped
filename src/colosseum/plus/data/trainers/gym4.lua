@@ -18,7 +18,7 @@ return {
       mons = { { species = 101, level = 46, moves = { 209, 120, 113, 129 } }, { species = 125, level = 47, moves = { 9, 129, 113, 103 }, item = 183 } } }, -- Electrode, Electabuzz (ThunderPunch, Swift, Light Screen, Screech; Quick Claw)
     { id = "ilka", name = "ilka_name", model = "pkx_akami_f_a1", stage = "M1_out_bf", prize = 4900, lose = "whiteout",
       after = "ilka_after",
-      rematch = { when = { flag = "hm.badge_8" }, daily = true, levels = 4, max = 5, prize = 9800, intro = "ilka_rematch", after = "ilka_rematch_after" },
+      rematch = { when = { flag = "hm.badge_8" }, daily = true, levels = 4, max = 5, days = { { { species = 26, level = 70 }, { species = 135, level = 71 }, { species = 82, level = 71 }, { species = 125, level = 72 }, { species = 101, level = 73 }, { species = 181, level = 75 } }, { { species = 82, level = 70 }, { species = 125, level = 71 }, { species = 101, level = 71 }, { species = 171, level = 72 }, { species = 121, level = 73 }, { species = 181, level = 75 } }, { { species = 101, level = 70 }, { species = 171, level = 71 }, { species = 121, level = 71 }, { species = 26, level = 72 }, { species = 135, level = 73 }, { species = 181, level = 75 } } }, prize = 9800, intro = "ilka_rematch", after = "ilka_rematch_after" },
       mons = { { species = 101, level = 47, moves = { 85, 86, 113, 153 }, item = 208 }, { species = 171, level = 48, moves = { 57, 85, 109, 86 }, item = 200 }, { species = 135, level = 49, moves = { 85, 24, 42, 86 }, item = 142 }, { species = 181, level = 50, moves = { 85, 7, 113, 86 }, item = 208 } } }, -- Electrode (Light Screen, Explosion; Magnet), Lanturn (Surf hits both foes, Thunderbolt; Leftovers), Jolteon (Sitrus), Ampharos (Thunderbolt, Fire Punch; Magnet)
   },
 }

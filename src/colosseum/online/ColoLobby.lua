@@ -5,9 +5,10 @@
 
 -- THE LINK LOBBY: PYRITE COLOSSEUM'S COUNTER (online round 4).
 --
--- While the player is in a world, the receptionist at Pyrite Colosseum's
--- counter (room M2_enter_1F) takes link entries instead of the story's
--- registration: A on her opens the counter window (ColoLobbyScreens) -- her
+-- While the player is in a world AND came to the hall by LINK > GO TO THE
+-- LOBBY (a lobby trip, ColoLobbyTrip; onlinebusy1), the receptionist at
+-- Pyrite Colosseum's counter (room M2_enter_1F) takes link entries instead of
+-- the story's registration: A on her opens the counter window (ColoLobbyScreens) -- her
 -- own welcome line from the room's text, then TRADE / SINGLE BATTLE /
 -- DOUBLE BATTLE / CANCEL in the disc's own words (the trade menu's and the
 -- Battle Mode menu's text, ColoImport4), a player in the same room, and for
@@ -121,7 +122,17 @@ function Lobby.receptionist(f)
 end
 
 -- A pressed in the field while in a world: the counter? (co = ColoOnline)
+-- onlinebusy1 (user: "Pyrite Colosseum's counter doesn't play the STORY parts while online"): the
+-- link counter answers ONLY on a lobby trip (LINK > GO TO THE LOBBY, ColoLobbyTrip); everywhere else -
+-- online or not - the receptionist is the story's (her challenge, battles and scenes from the disc).
+Lobby.stats = Lobby.stats or { story = 0, counter = 0 }
 function Lobby.tryTalk(co, f)
+  local okT, onTrip = pcall(function() return require("src.colosseum.online.ColoLobbyTrip").inLobby(f) end)
+  if not (okT and onTrip) then
+    if Lobby.receptionist(f) then Lobby.stats.story = Lobby.stats.story + 1 end
+    return false
+  end
+  Lobby.stats.counter = Lobby.stats.counter + 1
   local npc = Lobby.receptionist(f)
   if not npc then return false end
   local front = f.events and f.events.facingNpc and f.events:facingNpc()

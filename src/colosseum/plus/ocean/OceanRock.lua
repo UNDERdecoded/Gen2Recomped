@@ -133,6 +133,7 @@ function M.capVerts(run, rect, depth, y, tile, dark, grid)
   local LC = require("src.colosseum.plus.light.LightCave")
   local S = LC.sample(run.pts, 8)
   if #S < 2 then return v end
+  pcall(function() require("src.colosseum.plus.polish.FoldB").limit(S, depth, grid, Shape.walkable) end) -- polishB r2: no fold, no rock over another bay's floor (polish/FoldB)
   local rows = { 0, 0.12, 0.35, 0.7, 1.0 }
   local function put(p, u, vv, c, nrm)
     v[#v + 1] = p[1]; v[#v + 1] = p[2]; v[#v + 1] = p[3]; v[#v + 1] = u; v[#v + 1] = vv
@@ -142,7 +143,7 @@ function M.capVerts(run, rect, depth, y, tile, dark, grid)
   local up = { 0, 1, 0 }
   -- zfight1: each sample's fan sits a step apart in height (0 .. 1 u at the far edge in 61 steps, 0 at the rim): where a bend folds the
   -- 260 u strips over each other the folds no longer lie in one plane (they flickered: Hollowmere's, the lighthouse's caps)
-  local function pt(sm, t, k) return { sm[1] + sm[3] * depth * t, y + (LC.vnoise(sm[1] / 30, sm[2] / 30, 5) - 0.5) * 3 * t + (require("src.colosseum.plus.zfight.ZGeom").OFF and 0 or (((k or 0) * 37) % 61) * 0.016 * t), sm[2] + sm[4] * depth * t } end
+  local function pt(sm, t, k) return { sm[1] + sm[3] * (sm.reach or depth) * t, y + (LC.vnoise(sm[1] / 30, sm[2] / 30, 5) - 0.5) * 3 * t + (require("src.colosseum.plus.zfight.ZGeom").OFF and 0 or (((k or 0) * 37) % 61) * 0.016 * t), sm[2] + sm[4] * (sm.reach or depth) * t } end -- (polishB r2: sm.reach)
   local function uv(p) return LC.uvOf(rect, p[1] / (tile or 60), p[3] / (tile or 60)) end
   -- zfight1: a bend folds the strips over each other - a quad whose triangles turn the other way round (seen from above)
   -- than the run's own lies UNDER another piece of the cap (they flickered: the lq05 grotto's caps); it is left out
@@ -171,6 +172,28 @@ function M.capVerts(run, rect, depth, y, tile, dark, grid)
     end
   end
   return v
+end
+
+-- kyogre16: ROCK TIERS - `ledge.byTier = { { min = u, tex, crown?, amp?, scale?, tint?, strata?, wet? }, ... }` (the first
+-- whose `min` the tier's height reaches): a tier that tall is a CLIFF, not a sand step - its ledge drawn in rock (its own
+-- picture, bulges and strata), WEATHERED (`wet = { h, k, top, topK }`: dark wet rock up to h u over the water, paler
+-- rock in the top `top` u) and its smooth top in `crown` (turf / bare rock) instead of the floor's sand
+function M.tierLook(ledge, h)
+  for _, bt in ipairs((ledge and ledge.byTier) or {}) do if (h or 0) >= (bt.min or 0) then return bt end end
+end
+function M.weather(fv, base, top, w)
+  if not (fv and w) then return fv end
+  local wh, wk = w.h or 6, w.k or 0.5
+  local th, tk = w.top or 6, w.topK or 1.18
+  for i = 1, #fv, 12 do
+    local y = fv[i + 1]
+    local k = 1
+    if y < base + wh then local t = math.max(0, (y - base) / wh); k = wk + (1 - wk) * t * t
+    elseif y > top - th then k = 1 + (tk - 1) * math.min(1, (y - (top - th)) / th) end
+    fv[i + 5] = math.min(255, math.floor(fv[i + 5] * k)); fv[i + 6] = math.min(255, math.floor(fv[i + 6] * k * (y < base + wh and 1.02 or 1)))
+    fv[i + 7] = math.min(255, math.floor(fv[i + 7] * k * (y < base + wh and 1.05 or 1)))
+  end
+  return fv
 end
 
 function M.extend(f, def, parts)
@@ -209,12 +232,22 @@ function M.extend(f, def, parts)
       end)
       if not okL then M.lastError = tostring(err) end
     elseif S and #run.pts >= 2 then
-      local rec = M.runShell(run, face, ledge, i)
+      local bt = run.kind == "ledge" and M.tierLook(ledge, run.h) or nil -- kyogre16: a cliff tier in rock
+      local lg = ledge
+      if bt then
+        lg = {}; for k2, v2 in pairs(ledge) do lg[k2] = v2 end; for k2, v2 in pairs(bt) do lg[k2] = v2 end
+        S = res(bt.tex) or S
+      end
+      local rec = M.runShell(run, face, lg, i)
       local base = run.kind == "ledge" and (run.base or 0) or nil
+      -- kyogre16: a rock tier's face stops just under its turf (a ledge rises 2 u over its tier: with a cliff's bulges that
+      -- lip wandered across the crown as dark streaks, by eye r16) and its crown lip reaches over the bulges
+      if bt then rec.h = math.max(4, (run.h or 30) - (run.base or 0)) - 0.35; rec.crown = bt.lip or 6 end
       local gyf = base and function() return base end or foot
       local okV, fv, cv = pcall(LC.shellVerts, rec, S.rect, crownS and crownS.rect, gyf, nil)
       if okV then
-        if face.strata and run.kind ~= "ledge" then M.strata(fv, face.strata) elseif ledge.strata and run.kind == "ledge" then M.strata(fv, ledge.strata) end -- kyogre2
+        if face.strata and run.kind ~= "ledge" then M.strata(fv, face.strata) elseif lg.strata and run.kind == "ledge" then M.strata(fv, lg.strata) end -- kyogre2
+        if bt and bt.wet then M.weather(fv, base or 0, run.h or 0, bt.wet); M.stats.rockTiers = (M.stats.rockTiers or 0) + 1 end -- kyogre16
         if #fv > 0 then parts[#parts + 1] = { verts = fv, tex = S.tex, surface = "ocean_rock" }; nv = nv + #fv / 12 end
         if #cv > 0 and run.kind ~= "ledge" then parts[#parts + 1] = { verts = cv, tex = (crownS or S).tex, surface = "ocean_rock_top" } end
         if run.kind ~= "ledge" then
@@ -226,6 +259,7 @@ function M.extend(f, def, parts)
       end
     end
   end
+  if not sh.openEdge then pcall(function() local RS = crownS or wallS; local fv = RS and require("src.colosseum.plus.polish.RockFillB").verts(oc._grid, RS.rect, face.capTile or 60, face.capDark or 70); if fv and #fv > 0 then parts[#parts + 1] = { verts = fv, tex = RS.tex, surface = "ocean_fill" } end end) end -- polishB r2: rock fill under the caps (the floor showed between their strips as shards; polish/RockFillB)
   -- kyogre9: the tiers' smooth tops (OceanShape smoothTops): each outline filled with the floor's own picture
   if oc._tops and #oc._tops > 0 then
     local fl = def.dress and def.dress.floor
@@ -234,16 +268,27 @@ function M.extend(f, def, parts)
       local okT, err = pcall(function()
         local v = {}
         local tile = (fl and fl.tile) or 48
+        local extra = {} -- kyogre16: the cliff tiers' crowns, each picture its own part { S, tile, verts }
         for ti, tp in ipairs(oc._tops) do
           local P = tp.pts
           local y = tp.h + 0.05 + ti * 0.002
+          local TS, ttile, tv = FS, tile, v
+          local bt = M.tierLook(ledge, tp.h)
+          if bt and bt.crown then
+            local CS = res(bt.crown)
+            if CS then
+              local key = CS.tex
+              extra[key] = extra[key] or { S = CS, v = {} }
+              TS, ttile, tv = CS, bt.crown.tile or tile, extra[key].v
+            end
+          end
           local function put(q)
-            local u, vv = LC.uvOf(FS.rect, q[1] / tile, q[2] / tile)
+            local u, vv = LC.uvOf(TS.rect, q[1] / ttile, q[2] / ttile)
             local n = LC.vnoise(q[1] / 50, q[2] / 50, 3)
             local c = math.floor(222 + n * 18)
-            v[#v + 1] = q[1]; v[#v + 1] = y; v[#v + 1] = q[2]; v[#v + 1] = u; v[#v + 1] = vv
-            v[#v + 1] = c; v[#v + 1] = c; v[#v + 1] = c; v[#v + 1] = 255
-            v[#v + 1] = 0; v[#v + 1] = 1; v[#v + 1] = 0
+            tv[#tv + 1] = q[1]; tv[#tv + 1] = y; tv[#tv + 1] = q[2]; tv[#tv + 1] = u; tv[#tv + 1] = vv
+            tv[#tv + 1] = c; tv[#tv + 1] = c; tv[#tv + 1] = c; tv[#tv + 1] = 255
+            tv[#tv + 1] = 0; tv[#tv + 1] = 1; tv[#tv + 1] = 0
           end
           -- each triangle cut to the picture's tiles (the atlas picture can't wrap: one tile per piece)
           local function clip(poly, axis, val, keepGreater)
@@ -274,6 +319,45 @@ function M.extend(f, def, parts)
           end
         end
         if #v > 0 then parts[#parts + 1] = { verts = v, tex = FS.tex, surface = "ocean_tops" } end
+        -- kyogre16: under each crown, the tier's INTERIOR raster cells in the same picture (the smooth top's ear clipping
+        -- leaves thin slivers on a concave outline - the cove's horseshoe - and the level boxes' rock showed through as
+        -- dark streaks across the turf, by eye r16)
+        local g = oc._grid
+        if g and g.H then
+          for _, bt in ipairs((ledge and ledge.byTier) or {}) do
+            local CS = bt.crown and res(bt.crown)
+            if CS then
+              local ct = bt.crown.tile or tile
+              local e = extra[CS.tex] or { S = CS, v = {} }; extra[CS.tex] = e
+              local cv = e.v
+              for i = 2, g.nx - 1 do
+                for j = 2, g.nz - 1 do
+                  local h = g.H[i] and g.H[i][j]
+                  if h and h >= (bt.min or 0) and M.tierLook(ledge, h) == bt then
+                    local inner = true
+                    for di = -1, 1 do for dj = -1, 1 do local hh = g.H[i + di] and g.H[i + di][j + dj]; if hh ~= h then inner = false end end end
+                    if inner then
+                      local x0, z0 = g.x0 + (i - 1) * g.c, g.z0 + (j - 1) * g.c
+                      local y = h + 0.02
+                      local function put(x, z)
+                        local u, vv = LC.uvOf(CS.rect, x / ct, z / ct)
+                        if x - math.floor(x / ct) * ct < 1e-6 and x > x0 then u = select(1, LC.uvOf(CS.rect, (x - 1e-3) / ct, z / ct)) end
+                        if z - math.floor(z / ct) * ct < 1e-6 and z > z0 then local _, v2 = LC.uvOf(CS.rect, x / ct, (z - 1e-3) / ct); vv = v2 end
+                        local c = math.floor(214 + LC.vnoise(x / 50, z / 50, 3) * 18)
+                        cv[#cv + 1] = x; cv[#cv + 1] = y; cv[#cv + 1] = z; cv[#cv + 1] = u; cv[#cv + 1] = vv
+                        cv[#cv + 1] = c; cv[#cv + 1] = c; cv[#cv + 1] = c; cv[#cv + 1] = 255
+                        cv[#cv + 1] = 0; cv[#cv + 1] = 1; cv[#cv + 1] = 0
+                      end
+                      local x1, z1 = x0 + g.c, z0 + g.c
+                      put(x0, z0); put(x1, z0); put(x1, z1); put(x0, z0); put(x1, z1); put(x0, z1)
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+        for _, e in pairs(extra) do if #e.v > 0 then parts[#parts + 1] = { verts = e.v, tex = e.S.tex, surface = "ocean_tops_rock" }; M.stats.rockTops = (M.stats.rockTops or 0) + #e.v / 12 end end -- kyogre16
         M.stats.tops = #v / 12
       end)
       if not okT then M.lastError = tostring(err) end

@@ -61,6 +61,7 @@ return {
       railings = { { -170, -170, -140, -170, 64 }, { -100, -170, 170, -170, 64 } },
     },
     polish = {
+      doorways = { { x = 0, z = -330, y = 64, f = 0, kind = "mine", w = 26, h = 30, depth = 10, s = "rock", s2 = "wood" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = { inset = 5, peaks = 30, tint = { 210, 184, 164 } },
       scree = { n = 1.5, r = 7, h = 5 },
       surfaces = { gravel = DIRT, conc = CONC },
@@ -70,7 +71,7 @@ return {
       },
       hall = {
         surfaces = { wood = TIMBER, iron = IRON, rail = RAIL },
-        pilasters = { every = 64, w = 8, d = 12, s = "wood", to = 120, cap = { h = 6, d = 3, s = "wood" } },
+        pilasters = { every = 64, w = 8, d = 12, s = "wood", to = 120, cap = { h = 6, d = 3, s = "wood" }, skip = { { -28, -330, 28, -316 } } }, -- polishB: pilasters skip the doorway
         ledges = { { y = 120, h = 6, d = 14, s = "wood" } },
         -- the head gear over the shaft: two timber legs at the top station's edge and the beam between them
         posts = {
@@ -203,14 +204,11 @@ return {
     { id = "l11_4", piece = "pyrite.barrel_lying", x = 68, y = 64, z = -290, f = 147, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_5", piece = "desert.stone_c", x = -10, y = 64, z = -247, f = 236, scale = 0.87, solid = false }, -- l11gen
     { id = "l11_6", piece = "pyrite.barrel_lying", x = -11, y = 64, z = -239, f = 227, scale = 0.80, solid = false }, -- l11gen
-    { id = "l11_7", piece = "outskirt.wagon_wheel", x = -101, y = 0, z = -128, f = 136, scale = 0.70 }, -- l11gen
     { id = "l11_8", piece = "under.metal_box", x = -110, y = 0, z = -119, f = 7, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_9", piece = "pyrite.barrel_lying", x = -12, y = 0, z = -142, f = 101, scale = 0.66, solid = false }, -- l11gen
-    { id = "l11_10", piece = "outskirt.wagon_wheel", x = 0, y = 0, z = -138, f = 113, scale = 0.80 }, -- l11gen
     { id = "l11_11", piece = "pyrite.barrel", x = -81, y = 0, z = -98, f = 161, scale = 0.64, solid = false }, -- l11gen
     { id = "l11_12", piece = "desert.stone_a", x = -79, y = 0, z = -105, f = 49, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_13", piece = "under.metal_box", x = -48, y = 0, z = -77, f = 8, scale = 0.72, solid = false }, -- l11gen
-    { id = "l11_14", piece = "outskirt.wagon_wheel", x = -51, y = 0, z = -64, f = 128, scale = 0.80 }, -- l11gen
     { id = "l11_15", piece = "under.metal_box", x = -107, y = 0, z = -54, f = 4, scale = 0.77, solid = false }, -- l11gen
     { id = "l11_16", piece = "desert.stone_a", x = -101, y = 0, z = -48, f = 354, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_17", piece = "under.metal_box", x = 11, y = 0, z = -46, f = 330, scale = 0.64, solid = false }, -- l11gen
@@ -218,17 +216,13 @@ return {
     { id = "l11_19", piece = "under.metal_box", x = -122, y = 0, z = 4, f = 239, scale = 0.85, solid = false }, -- l11gen
     { id = "l11_20", piece = "pyrite.barrel", x = -115, y = 0, z = 1, f = 309, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_21", piece = "desert.stone_c", x = -69, y = 0, z = -0, f = 42, scale = 0.85, solid = false }, -- l11gen
-    { id = "l11_22", piece = "outskirt.wagon_wheel", x = -58, y = 0, z = 2, f = 107, scale = 0.80 }, -- l11gen
     { id = "l11_23", piece = "under.metal_box", x = -19, y = 0, z = 11, f = 129, scale = 0.66, solid = false }, -- l11gen
-    { id = "l11_24", piece = "outskirt.wagon_wheel", x = -30, y = 0, z = 4, f = 120, scale = 0.80 }, -- l11gen
     { id = "l11_25", piece = "pyrite.barrel_lying", x = 25, y = 0, z = -8, f = 88, scale = 0.61, solid = false }, -- l11gen
     { id = "l11_26", piece = "outskirt.wagon_wheel", x = 79, y = 0, z = 5, f = 225, scale = 0.83 }, -- l11gen
     { id = "l11_27", piece = "pyrite.barrel_lying", x = 74, y = 0, z = -8, f = 234, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_28", piece = "desert.stone_a", x = -49, y = 0, z = 54, f = 326, scale = 0.67, solid = false }, -- l11gen
     { id = "l11_29", piece = "under.metal_box", x = -113, y = 0, z = 84, f = 256, scale = 0.83, solid = false }, -- l11gen
     { id = "l11_30", piece = "pyrite.barrel_lying", x = -113, y = 0, z = 74, f = 77, scale = 0.80, solid = false }, -- l11gen
-    { id = "l11_31", piece = "outskirt.wagon_wheel", x = 21, y = 0, z = 79, f = 304, scale = 0.78 }, -- l11gen
-    { id = "l11_32", piece = "outskirt.wagon_wheel", x = 31, y = 0, z = 94, f = 292, scale = 0.80 }, -- l11gen
     { id = "l11_33", piece = "pyrite.barrel_lying", x = 107, y = 0, z = 107, f = 121, scale = 0.77, solid = false }, -- l11gen
     { id = "l11_34", piece = "pyrite.barrel", x = 111, y = 0, z = 99, f = 359, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_35", piece = "desert.stone_c", x = -117, y = 0, z = 135, f = 285, scale = 0.84, solid = false }, -- l11gen
@@ -238,7 +232,6 @@ return {
     { id = "l11_39", piece = "pyrite.barrel_lying", x = 60, y = 0, z = 189, f = 288, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_40", piece = "desert.stone_a", x = -112, y = 0, z = 190, f = 312, scale = 0.85, solid = false }, -- l11gen
     { id = "l11_41", piece = "under.metal_box", x = -71, y = 0, z = 203, f = 9, scale = 0.87, solid = false }, -- l11gen
-    { id = "l11_42", piece = "outskirt.wagon_wheel", x = -60, y = 0, z = 195, f = 107, scale = 0.80 }, -- l11gen
     { id = "l11_43", piece = "desert.stone_c", x = -25, y = 0, z = 196, f = 174, scale = 0.71, solid = false }, -- l11gen
     { id = "l11_44", piece = "desert.stone_a", x = -31, y = 0, z = 200, f = 27, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_45", piece = "desert.stone_c", x = 28, y = 0, z = 195, f = 157, scale = 0.84, solid = false }, -- l11gen
@@ -252,7 +245,6 @@ return {
     { id = "l11_53", piece = "under.metal_box", x = -136, y = 0, z = -42, f = 152, scale = 0.84, solid = false }, -- l11gen
     { id = "l11_54", piece = "desert.boulder_b", x = -149, y = 0, z = 27, f = 256, scale = 0.85 }, -- l11gen
     { id = "l11_55", piece = "desert.stone_a", x = -138, y = 0, z = 41, f = 351, scale = 1.07, solid = false }, -- l11gen
-    { id = "l11_56", piece = "outskirt.wagon_wheel", x = -155, y = 0, z = 43, f = 190, scale = 0.83 }, -- l11gen
     { id = "l11_57", piece = "pyrite.barrel_lying", x = -138, y = 0, z = 12, f = 258, scale = 1.06 }, -- l11gen
     { id = "l11_58", piece = "desert.boulder_b", x = -156, y = 0, z = 67, f = 56, scale = 0.90 }, -- l11gen
     { id = "l11_59", piece = "desert.stone_c", x = -149, y = 0, z = 56, f = 296, scale = 0.76, solid = false }, -- l11gen
@@ -289,6 +281,7 @@ return {
     -- bottom station: MARA's lamp hook post, the station's crates, the tipple wheel, lanterns
     { id = "hook", piece = "original3.lantern_post", x = -72, y = 0, z = 104, f = 0, solid = false },
     { id = "crates_b", piece = "pyrite.crates_barrel", x = 146, y = 0, z = 300, f = 270, scale = 0.7 },
+    -- polishB: nine of the scatter's eleven wagon wheels dropped (a wheel on every rock of the shaft read as noise; l11_26 / wheel_b stay by the tub road)
     { id = "wheel_b", piece = "outskirt.wagon_wheel", x = -130, y = 0, z = 260, f = 90, solid = false },
     { id = "aid_box", piece = "pyrite.crate_pair", x = -126, y = 0, z = 306, f = 90, scale = 0.5 },
     { id = "lamp_b1", piece = "lights.barrel_lantern", x = -36, y = 0, z = 300, f = 0, solid = false },

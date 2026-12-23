@@ -772,6 +772,7 @@ function M.install()
       pcall(M.drawOverlay, self.f, L)
       return o(self, L)
     end
+    pcall(function() require("src.colosseum.plus.ux.CineText").overlayLive = true end) -- cinetext1: scene titles / countdown drawn here in screen space (plus/ux/CineText)
   end
 end
 
@@ -852,9 +853,10 @@ function M.drawOverlay(f, L)
     g.pop()
     M.ssDrawn = nil
   end
+  do local okCT, CT = pcall(require, "src.colosseum.plus.ux.CineText"); if okCT then g.push("all"); pcall(CT.overlay, f, L, love.timer.getDelta and love.timer.getDelta()); g.pop() end end -- cinetext1: the scene title / countdown in screen space, smooth
   if (M.skippable or M.tourOn) and not M.skipNow then
     local u = L.u or 1
-    local font = f.font and f:font(12 * u) or g.getFont()
+    local font = require("src.colosseum.plus.ux.CineText").font(12 * u, f) -- cinetext1: (linear filtered at its drawn size)
     g.setFont(font)
     local txt = "HOLD START: SKIP"
     local w = font:getWidth(txt)

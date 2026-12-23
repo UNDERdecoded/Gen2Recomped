@@ -25,7 +25,9 @@ return {
     dress = { floor = FLOOR, wall = WALL, trim = WALL, plate = WALL },
     -- the TRAIN on the siding and the buffer-stop end: collision-only blocks (as walls they drew as a rock slab over the cars)
     blocks = { { -180, -150, 180, -36 }, { 168, -36, 180, 150 } },
-    polish = { faces = false, surfaces = { ballast = DUST }, trails = {
+    polish = { faces = false, surfaces = { ballast = DUST, iron = IRON }, -- polishB: iron for the car door's frame
+      doorways = { { x = 20, z = -37, y = 0, f = 0, kind = "door", w = 15, h = 22, depth = 2, s = "iron", s2 = "iron" } }, -- polishB: the freight car's side door (polish/DoorwayB)
+      trails = {
       { pts = { { -180, -60 }, { 180, -60 } }, w = 34, s = "ballast", tint = { 74, 70, 66 } },
       { pts = { { -180, 40 }, { -60, 40 }, { 40, 10 } }, w = 18, s = "ballast", tint = { 80, 76, 72 } } } },
     clear = { 0.01, 0.01, 0.015 },
@@ -91,7 +93,8 @@ return {
     grade = { 0.5, 0.48, 0.6, 0.08, vignette = 0.45 },
   },
   doors = {
-    { id = "to_cars", x = 20, y = 0, z = -30, r = 10, to = { room = "plus:i7_cars", entry = 1 } },
+    { id = "to_cars", x = 20, y = 0, z = -30, r = 10, to = { room = "plus:i7_cars", entry = 1 },
+      look = { room = "M4_out", set = 2, x = 20, y = 0, z = -35.8, f = 0 }, stepIn = true }, -- polishB: a steel door panel on the car's side opens, Wes walks in (polish/DoorStepB; r2: the Under's panel - the Stand train's M4_train_1F set 1 drew open when shut, Pyrite's M2_out set 3 did not show on the car)
   },
   zones = { { id = "i7_b4_wild", x = -40, y = 0, z = 110, w = 60, d = 30, h = 30, table = "dex_areas.ironhollow_b4", rate = 0.03 } },
   triggers = {
@@ -111,13 +114,11 @@ return {
     { id = "sq41_ossie", char = 80, x = 90, y = 0, z = 90, f = 270, talk = "sq41.talk_ossie", name = "sq41.ossie_name", when = { flag = "i7.asked" } },
   },
   props = {
+    -- polishB: the scatter's three dry-grass clumps dropped (nothing grows in the siding's dark concrete bore)
     { id = "l11_1", piece = "desert.stone_a", x = -124, y = 0, z = -34, f = 354, scale = 0.94, solid = false }, -- l11gen
     { id = "l11_2", piece = "under.metal_box", x = -33, y = 0, z = -34, f = 140, scale = 1.00, solid = false }, -- l11gen
     { id = "l11_3", piece = "under.metal_box", x = -169, y = 0, z = 22, f = 83, scale = 0.70, solid = false }, -- l11gen
-    { id = "l11_4", piece = "original3.dry_grass", x = -79, y = 0, z = 27, f = 251, scale = 0.95, solid = false }, -- l11gen
     { id = "l11_5", piece = "under.metal_box", x = -27, y = 0, z = 47, f = 80, scale = 0.96, solid = false }, -- l11gen
-    { id = "l11_6", piece = "original3.dry_grass", x = -36, y = 0, z = 15, f = 199, scale = 0.77, solid = false }, -- l11gen
-    { id = "l11_7", piece = "original3.dry_grass", x = 19, y = 0, z = 31, f = 141, scale = 0.64, solid = false }, -- l11gen
     { id = "l11_8", piece = "under.metal_box", x = -68, y = 0, z = 91, f = 67, scale = 0.68, solid = false }, -- l11gen
     { id = "l11_9", piece = "outskirt.wagon_wheel", x = -58, y = 0, z = 83, f = 269, scale = 0.80 }, -- l11gen
     { id = "l11_10", piece = "outskirt.drum_green", x = 26, y = 0, z = 83, f = 230, scale = 0.72, solid = false }, -- l11gen
@@ -135,9 +136,9 @@ return {
     { id = "t_loco", piece = "outskirt.locomotive", x = 130, y = 0, z = -60, f = 0, solid = false },
     { id = "t_buffer", piece = "outskirt.rust_block", x = 176, y = 0, z = -60, f = 90, solid = false },
     -- the handcar at the incline's foot (west)
-    { id = "h_deck", piece = "under.metal_box", x = -164, y = 2, z = 40, f = 90, scale = 2.2, solid = false },
-    { id = "h_wheel1", piece = "outskirt.wagon_wheel", x = -164, y = 0, z = 26, f = 0, scale = 0.45, solid = false },
-    { id = "h_wheel2", piece = "outskirt.wagon_wheel", x = -164, y = 0, z = 54, f = 0, scale = 0.45, solid = false },
+    -- polishB: the handcar was a metal box scaled 2.2 on two cart wheels: now an original rail handcar (plank deck, flanged
+    -- wheels, pump stand and walking beam; data/models/library_polB.lua)
+    { id = "h_deck", piece = "pol_b.handcar", x = -164, y = 0, z = 40, f = 90, solid = false },
     -- the bore: lamps (three dead: SQ41), cable runs, ducts, barrels
     { id = "l_lamp1", piece = "lights.barrel_lantern", x = -120, y = 0, z = 136, f = 0 },
     { id = "l_lamp2", piece = "lights.barrel_lantern", x = 40, y = 0, z = 144, f = 0 },

@@ -23,7 +23,8 @@ local room = { -- (ROAD round 2: named so the round-2 block below can add to it)
     chunks = { x0 = -2, x1 = 1, z0 = 0, z1 = 5 },  -- 8,192 x 12,288 u, 24 chunks
     curve = { { 0, 0 }, { 1500, 0 }, { 4000, 250 }, { 6500, -150 }, { 9000, 200 }, { 11188, 0 }, { 12288, 0 } },
     a = { place = "M1_out", entry = 1, title = "PHENAC CITY", impostor = { style = "city" } },
-    b = { place = "D4_out", entry = 1, title = "REALGAM TOWER", impostor = { style = "tower" } },
+    b = { place = "D4_out", entry = 1, title = "REALGAM TOWER", impostor = { style = "tower" },
+          pre = { flag = 1117, title = "THE CONSTRUCTION SITE" } }, -- fix-plus 1: before Realgam opens (disc flag 1117) the far end is a building site (PlusStoryText.endTitle)
     stage = "M1_out_bf",
     terrain = { relief = 0.8, outcrop = 0.66, road = { 112, 106, 102 } },
     decor = { style = "desert", every = 560, place = {

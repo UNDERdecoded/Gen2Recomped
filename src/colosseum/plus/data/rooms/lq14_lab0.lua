@@ -107,6 +107,12 @@ return {
     { id = "lq14_lab0_in", x = 0, y = 0, z = 104, w = 40, d = 12, script = "lq14.lab0_in" },
   },
   props = {
+    { id = "pe2_d1_1", piece = "realgam2.lab_pod", x = 0, y = 0, z = -14, f = 0, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "furnish.pc_terminal", x = 16, y = 0, z = -12, f = 270 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "cipher_lab.floor_vent", x = -14, y = 0, z = -6, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "realgam2.lab_pod", x = 55, y = 0, z = 10, f = 0, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "furnish.pc_terminal", x = 71, y = 0, z = 12, f = 270 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "cipher_lab.floor_vent", x = 41, y = 0, z = 18, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
     { id = "l0_lock1", piece = "interiors.locker", x = -100, y = 0, z = 60, f = 90 },
     { id = "l0_lock2", piece = "interiors.locker", x = -104, y = 0, z = 40, f = 90 },
     { id = "l0_cyl", piece = "cipher_lab.steel_cylinders", x = 104, y = 0, z = 50, f = 270 },

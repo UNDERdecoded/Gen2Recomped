@@ -139,6 +139,7 @@ function V:cond(c, path)
   elseif c.story ~= nil then self:num(c, "story", path)
   elseif c.dev ~= nil then -- polish6: developer-only content (PlusCond)
     if type(c.dev) ~= "boolean" then self:err(path .. ".dev", "true or false") end
+  elseif c.clock ~= nil or c.phase ~= nil or c.raid ~= nil then local e = require("src.colosseum.plus.daynight.DayClock").validate(c); if e then self:err(path, e) end -- daynight1: clock / phase / raid conditions
   else self:err(path, "a condition needs flag, story, all, any, credits, visited, badges, discFlag or dev") end
 end
 
@@ -327,7 +328,7 @@ function M.validate(rec, file)
     if type(rec.lines) ~= "table" then v:err("text.lines", "a table is needed") end
     for key, s in pairs(type(rec.lines) == "table" and rec.lines or {}) do
       local p = "text.lines." .. tostring(key)
-      if type(key) ~= "string" or not key:match("^[%a_][%w_%.]*$") then v:err(p, "bad key") end
+      if type(key) ~= "string" or not (key:match("^[%a_][%w_%.]*$") or key:match("^[%a_][%w_%.]*@pre%d+$")) then v:err(p, "bad key") end -- fix-plus 1: "@pre<flag>" story variants (PlusStoryText)
       if type(s) == "table" then
         for i, l in ipairs(s) do if type(l) ~= "string" then v:err(p .. "[" .. i .. "]", "a string") end end
         if #s == 0 then v:err(p, "an empty line list") end
@@ -480,8 +481,18 @@ function M.load(opts)
       local l = c.text[rec.lang] or {}; c.text[rec.lang] = l
       local ns = l[rec.ns] or {}; l[rec.ns] = ns
       for key, s in pairs(rec.lines) do
-        if ns[key] then addErr(("%s: text %s.%s defined twice"):format(file, rec.ns, key)) end
-        ns[key] = s
+        -- fix-plus 1: "<key>@pre<flag>" = the line before that disc story flag (PlusStoryText), filed apart
+        local preBase, preFlag = require("src.colosseum.plus.PlusStoryText").split(key)
+        if preBase then
+          c.textPre = c.textPre or {}
+          local pl = c.textPre[rec.lang] or {}; c.textPre[rec.lang] = pl
+          local pn = pl[rec.ns] or {}; pl[rec.ns] = pn
+          pn[preBase] = pn[preBase] or {}
+          table.insert(pn[preBase], { flag = preFlag, s = s })
+        else
+          if ns[key] then addErr(("%s: text %s.%s defined twice"):format(file, rec.ns, key)) end
+          ns[key] = s
+        end
       end
     elseif k == "overlay" then
       if fromDev then c.devOverlays[rec.room] = rec
@@ -554,10 +565,12 @@ function M.load(opts)
     end
   end
   do local okD, Dr = pcall(require, "src.colosseum.plus.assets.Dress"); if okD then local okA, eA = pcall(Dr.apply, c, fs, base, M); if not okA then c.errors[#c.errors + 1] = "dress: " .. tostring(eA) end end end -- interiors1: DRESS files (data/dress) over + rooms
+  do local okI, IS = pcall(require, "src.colosseum.plus.polish.InteriorShapeA"); if okI then for _, r in pairs(c.rooms) do if r._generated and type(r.ground) == "table" and r.ground.x0 then pcall(IS.apply, r, nil, r.ground.x1 - r.ground.x0, r.ground.z1 - r.ground.z0) end end end end -- polishA round 2: the generated interiors get alcoves / a bay / a back room (after their dress: final size and furniture)
   do local okT, T = pcall(require, "src.colosseum.plus.town.TownLink"); if okT then local okA, eA = pcall(T.apply, c); if not okA then c.errors[#c.errors + 1] = "town link: " .. tostring(eA) end end end -- plus12: CINDERSTEP's turn-off on R5 (town/TownLink)
   do local okLv, LvL = pcall(require, "src.colosseum.plus.lava.LavaLink"); if okLv then local okA, eA = pcall(LvL.apply, c); if not okA then c.errors[#c.errors + 1] = "lava link: " .. tostring(eA) end end end -- groudon1: LQ04's way down from the INNER VOLCANO (lava/LavaLink)
   do local okDk, DkL = pcall(require, "src.colosseum.plus.deeplab.DeepLink"); if okDk then local okA, eA = pcall(DkL.apply, c); if not okA then c.errors[#c.errors + 1] = "deep link: " .. tostring(eA) end end end -- registeel1: LQ12's Deep Lab under the Rustgate mine (deeplab/DeepLink)
   do local okSl, SlL = pcall(require, "src.colosseum.plus.spire.SpireLink"); if okSl then local okA, eA = pcall(SlL.apply, c); if not okA then c.errors[#c.errors + 1] = "spire link: " .. tostring(eA) end end end -- rayquaza1: LQ09's HIGHMESA SPIRE (spire/SpireLink)
+  pcall(function() require("src.colosseum.plus.polish.ShapeLinkD").apply(c) end) -- polishD: the organic shapes of polish D's former box rooms (polish/ShapeLinkD -> lava/LavaShape)
   do local okOc, OcL = pcall(require, "src.colosseum.plus.ocean.OceanLink"); if okOc then local okA, eA = pcall(OcL.apply, c); if not okA then c.errors[#c.errors + 1] = "ocean link: " .. tostring(eA) end end end -- kyogre1: LQ05's DROP-OFF on the seabed, the Blackwater undertows, the organic rooms' shapes + sculpted rock (plus/ocean)
   do local okL, LR = pcall(require, "src.colosseum.plus.legends.LegendRoad"); if okL then local okA, eA = pcall(LR.apply, c); if not okA then c.errors[#c.errors + 1] = "legend road: " .. tostring(eA) end end end -- legends r3: trail markers / chapter gates at the road doors (legends/LegendRoad)
   do local okP2, P2 = pcall(require, "src.colosseum.plus.prologue.P2Road"); if okP2 then local okA, eA = pcall(P2.apply, c); if not okA then c.errors[#c.errors + 1] = "p2 road: " .. tostring(eA) end end end -- plus17: chapter P2 THE LONG ROAD placed on R1 (prologue/P2Road)
@@ -565,6 +578,10 @@ function M.load(opts)
   do local okDL, DL = pcall(require, "src.colosseum.plus.desert.DesertLink"); if okDL then local okA, eA = pcall(DL.apply, c); if not okA then c.errors[#c.errors + 1] = "desert link: " .. tostring(eA) end end end -- desert: the deep desert zones joined to their road rooms (desert/DesertLink)
   do local okSU, SU = pcall(require, "src.colosseum.plus.dex.ShadowUnique"); if okSU then local okA, eA = pcall(SU.apply, c); if not okA then c.errors[#c.errors + 1] = "shadow unique: " .. tostring(eA) end end end -- roster1: one Shadow per species across the disc's rows (cache, run time), the + roster, quests and trainers (dex/ShadowUnique)
   do local okS34, S34 = pcall(require, "src.colosseum.plus.hm.StrengthLink34"); if okS34 then local okA, eA = pcall(S34.apply, c); if not okA then c.errors[#c.errors + 1] = "strength link: " .. tostring(eA) end end end -- strength34: the STRENGTH sites (crevices, steps, pockets) joined to their rooms (hm/StrengthLink34)
+  do local okRH, RH = pcall(require, "src.colosseum.plus.road.RoadHm1"); if okRH then local okA, eA = pcall(RH.apply, c); if not okA then c.errors[#c.errors + 1] = "roadhm1: " .. tostring(eA) end end end -- roadhm1: the roads' HM sites + hidden areas (road/RoadHm1)
+  do local okJ1, J1 = pcall(require, "src.colosseum.plus.jump.JumpSites"); if okJ1 then local okA, eA = pcall(J1.apply, c); if not okA then c.errors[#c.errors + 1] = "jump1: " .. tostring(eA) end end end -- jump1: the road jump sites + the two jump rooms (plus/jump/JumpSites)
+  do local okDN, DN = pcall(require, "src.colosseum.plus.daynight.DayNight"); if okDN then local okA, eA = pcall(DN.apply, c); if not okA then c.errors[#c.errors + 1] = "daynight: " .. tostring(eA) end end end -- daynight1: day / night schedules, night people, night shifts, night tables, DN1's shards (plus/daynight)
+  do local okEC, EC = pcall(require, "src.colosseum.plus.enemycamp.EnemyCamp"); if okEC then local okA, eA = pcall(EC.apply, c); if not okA then c.errors[#c.errors + 1] = "camp1: " .. tostring(eA) end end end -- camp1: the RUSTFANG RING's enemy camps on the roads - stops, flats, people, the cage / ladder triggers (plus/enemycamp)
   M.crossCheck(c)
   return c
 end
@@ -675,6 +692,12 @@ function M.text(c, ns, key, lang)
   local l = c.text[lang or "en"] or c.text.en or {}
   local s = l[tns] and l[tns][tkey]
   if s == nil and lang and lang ~= "en" then s = c.text.en and c.text.en[tns] and c.text.en[tns][tkey] end
+  -- fix-plus 1: the line's version from before a disc story flag, while that flag is clear (PlusStoryText)
+  do
+    local tp = c.textPre and (c.textPre[lang or "en"] or c.textPre.en)
+    local list = tp and tp[tns] and tp[tns][tkey]
+    if list then local alt = require("src.colosseum.plus.PlusStoryText").pick(list); if alt ~= nil then s = alt end end
+  end
   if s ~= nil then s = require("src.colosseum.front.PlusMenu10").gameText(s) end -- front r10: the game's POKéMON spelling
   return s, full
 end

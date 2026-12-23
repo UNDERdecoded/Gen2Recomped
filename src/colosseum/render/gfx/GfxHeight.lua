@@ -367,6 +367,7 @@ function H.sig(kind)
     .. ((not H.opts.localVote and kind ~= "detail") and "x" or "")
     -- (round 8: the PAINT GUARD's maps are marked p; maps without it keep their old keys)
     .. ((H.opts.paint ~= false and kind ~= "detail") and "p" or "")
+    .. ((H.opts.pbr and kind ~= "detail") and ("b" .. require("src.colosseum.render.gfx.GfxPbr1").MAPV) or "") -- pbr1: bevelled height (GfxPbr1)
 end
 
 -- ---- requests ------------------------------------------------------------------------------------
@@ -563,8 +564,9 @@ function H.build(img, origW, cap, kind)
   grooves.pol = H.polarity(vote)
   grooves.grooveOn = kind == "detail" and 0 or 1
   run(b, sh.GROOVE, lum, grooves)
-  run(a, sh.LINE, b, { px = px, reach = math.max(1.5, H.REACH * k * (stage and 1.5 or 1)),
-    detail = (kind == "detail" and 1) or (stage and H.STAGE.detail) or H.DETAIL })
+  local pbrDone = H.opts.pbr and kind ~= "detail" and require("src.colosseum.render.gfx.GfxPbr1").height(run, b, a, tmp("pb", w, h, wrapS, wrapT), px, math.max(1.5, H.REACH * k * (stage and 1.5 or 1)), k, kind, lum) -- pbr1: bevelled height + detail
+  if not pbrDone then run(a, sh.LINE, b, { px = px, reach = math.max(1.5, H.REACH * k * (stage and 1.5 or 1)),
+    detail = (kind == "detail" and 1) or (stage and H.STAGE.detail) or H.DETAIL }) end
   -- 4. bevel blur (about half an original texel)
   local br = math.max(0.5, 0.5 * k)
   run(b, sh.BLUR, a, { dir = { px[1], 0 }, radius = br })

@@ -58,6 +58,21 @@ function M.normal(z, x, zz)
   return nx / l, nz / l
 end
 
+-- polishA round 2 (coordinator: "make the Sunken Shrine mouth readable in the sandstorm"): CALM spots - the storm's
+-- share on screen falls to M.CALM_MIN at a spot's centre, back to full at its radius (road units; the wall's push is untouched)
+M.CALM = { { road = "plus:road_r1", x = 3300, z = 10620, r = 360 } } -- the SUNKEN SHRINE's mouth
+M.CALM_MIN = 0.12
+function M.calmAt(road, x, z)
+  local k = 1
+  for _, c in ipairs(M.CALM) do
+    if c.road == road then
+      local d = math.sqrt((x - c.x) ^ 2 + (z - c.z) ^ 2) / c.r
+      if d < 1 then local t = d * d * (3 - 2 * d); k = math.min(k, M.CALM_MIN + (1 - M.CALM_MIN) * t) end
+    end
+  end
+  return k
+end
+
 -- the storm's share on screen at metric e (0 outside the haze ring, 1 at / inside the wall)
 function M.strength(z, e) return sstep(z.haze or 1.4, 0.97, e) end
 
@@ -169,6 +184,7 @@ function M.update(st, dt)
   local zone, e = M.zoneAt(list, lx, lz)
   local goggles = M.hasGoggles(s.store)
   local k = M.strength(zone, e)
+  k = k * M.calmAt(st.rec and st.rec.name, lx, lz) -- polishA round 2: the storm thins round a landmark's mouth (M.CALM)
   local S = M.state
   if not S or S.st ~= st then S = { st = st, wallSaid = false, toastT = 0, gogglesSaid = {}, enteredSaid = {} }; M.state = S end
   S.toastT = math.max(0, (S.toastT or 0) - (dt or 0))
@@ -208,7 +224,7 @@ function M.update(st, dt)
       pcall(s.toast, s, text(s, "wall_toast"), 3)
     end
     e = M.metric(zone, st.frame:toLocal(riding and st.x or p.x, riding and st.z or p.z))
-    k = M.strength(zone, e)
+    k = M.strength(zone, e) * M.calmAt(st.rec and st.rec.name, st.frame:toLocal(riding and st.x or p.x, riding and st.z or p.z)) -- polishA round 2: (after the push too)
   end
   -- the goggles go on; inside: the zone opens
   if goggles and k > 0.35 and not S.gogglesSaid[zone.id] and not busy then

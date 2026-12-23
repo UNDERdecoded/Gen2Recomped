@@ -35,7 +35,7 @@ return {
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "S1_out", x = 40, z = 72 } },
     { id = "drift", text = "step_drift", flag = "drift", where = { room = "plus:road_r1", x = 20, z = 2520 } },
-    { id = "dig", text = "step_dig", flag = "dug", where = { room = "plus:road_r1", x = 0, z = 2480 } },
+    { id = "dig", text = "step_dig", flag = "dug", where = { room = "plus:road_r1", x = 22, z = 2474 } }, -- sanddig1: the marker on the truck's drift
     { id = "relay", text = "step_relay", flag = "met_corra", where = { room = "plus:road_r1", x = 410, z = 8960 } },
     { id = "trail", text = "step_trail", flag = "trail", where = { room = "plus:road_r1", x = 540, z = 9060 } },
     { id = "done", text = "step_done", flag = "done", where = { room = "plus:road_r1", x = 410, z = 8960 } },
@@ -78,9 +78,10 @@ return {
       p.speaker(nil)
       if not p.yesno("dig_ask") then return end
       p.lock()
-      if p.proCam then p.proCam({ road = true, x = 18, z = 2474, dyaw = 15, pitch = 26, dist = 70, secs = 1.0 }); p.wait(0.6); p.proShake(1.6, 0.8) end
-      p.say("dig_lead")
+      if p.proCam then p.proCam({ road = true, x = 30, z = 2470, dyaw = 15, pitch = 30, dist = 105, secs = 1.0 }); p.wait(0.6); p.proShake(1.6, 0.8) end -- sanddig1: framed wider (Wes and the drift)
+      if p.dig then p.dig("p2_drift_hale") end -- sanddig1: Wes digs, the mound sinks away (plus/desert/SandDrift1)
       p.setFlag("dug"); p.setFlag("drift")
+      p.say("dig_lead")
       if p.proCamEnd then p.proCamEnd(0.8) end
       p.unlock()
       if p.quest() ~= "active" then p.setQuest("active") end

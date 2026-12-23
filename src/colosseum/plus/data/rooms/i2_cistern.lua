@@ -21,6 +21,44 @@ local TRIM = { room = "M1_out", mat = 1, px = { 193, 416, 253, 144 }, tile = 48 
 local PLATE = { room = "M1_out", mat = 1, px = { 576, 0, 111, 187 }, tile = 40 }
 local GRIME = { room = "M4_subway_B1", mat = 14, px = { 66, 66, 60, 60 }, tile = 26 }
 local PUMP2 = { flag = "i2.pump2" }
+-- sewer1 (user 2026-12-22: "floating water ... instead of it sitting over a pit"): the basin is a CLOSED PIT now - the west
+-- and north gantries, the east footings, the island and a new SOUTH CATWALK (a 24 u retaining wall the lobby looks over;
+-- before, the lobby's floor ran straight under the water). Its inner faces carry the water's marks: a dark wet band up
+-- to MIDDLE (where the water stands most of the time), a ring at MIDDLE, a fainter ring at HIGH; a level gauge on the
+-- north face the lobby sees; an inflow culvert on the east face that pours while the basin is MIDDLE / HIGH and stops
+-- at LOW (sewer/SewerFx); the drained floor shows the sump grate, silt, a sunk barrel and the skids resting on it.
+local function marks(faces)
+  local out = {}
+  for _, fc in ipairs(faces) do
+    -- fc = { x0, z0, x1, z1 } a 0.4 u slab in front of a face
+    out[#out + 1] = { fc[1], 0, fc[2], fc[3], 10.4, fc[4], "grime", tint = { 78, 88, 90 } }
+    out[#out + 1] = { fc[1], 10.4, fc[2], fc[3], 11.6, fc[4], "grime", tint = { 40, 46, 48 } }
+    out[#out + 1] = { fc[1], 21.2, fc[2], fc[3], 22.0, fc[4], "grime", tint = { 104, 108, 104 } }
+  end
+  return out
+end
+local BASIN_MARKS = marks({
+  { -110, -140, -109.6, 120 },   -- the west gantry's face
+  { -110, -140, 70, -139.6 },    -- the north gantry's face (west of the NE stair)
+  { 109.6, -100, 110, 120 },     -- the east footings' face (south of the NE stair)
+  { -110, 119.6, 110, 120 },     -- the south catwalk's face
+  { -26.4, -50, -26, 10 }, { -26, -50.4, 24, -50 }, { -26, 10, 24, 10.4 }, -- the island
+})
+-- the level gauge on the north face (seen from the lobby): a white staff, LOW green / MIDDLE amber / HIGH red, ticks
+local GAUGE = {
+  { -76, 0, -139.6, -64, 23.6, -139.0, "trim", tint = { 228, 224, 214 } },
+  { -78, 23.6, -139.8, -62, 26.2, -138.6, "band", tint = { 200, 196, 186 } },
+  { -76, 0.4, -139.0, -64, 2.0, -138.6, "trim", tint = { 70, 170, 84 } },
+  { -76, 10.2, -139.0, -64, 11.8, -138.6, "trim", tint = { 232, 186, 60 } },
+  { -76, 21.2, -139.0, -64, 22.8, -138.6, "trim", tint = { 206, 66, 52 } },
+}
+for y = 4, 20, 2 do if y ~= 10 and y ~= 12 then GAUGE[#GAUGE + 1] = { -74, y, -139.0, -66, y + 0.35, -138.8, "trim", tint = { 60, 60, 64 } } end end
+-- the inflow culvert in the east face (z 34..46): a stone frame, its sill (the lip the water leaves) and the dark bore
+local CULVERT = {
+  { 108.6, 26, 34, 110, 36, 46, "grime", tint = { 20, 22, 24 } },
+  { 108.2, 36, 32, 110, 38.6, 48, "trim" }, { 108.2, 24, 32, 110, 36, 34, "trim" }, { 108.2, 24, 46, 110, 36, 48, "trim" },
+  { 107.2, 24.6, 32, 110, 26.2, 48, "band" },
+}
 return {
   kind = "room",
   id = "plus:i2_cistern",
@@ -39,17 +77,19 @@ return {
     walls = {
       { -150, -146, -110, -140, 34 },                    -- the fence between the west and the north gantries
       { 110, -140, 150, 120, 40 },                        -- the east side's pump-house footings
-      { -150, 190, -120, 220, 30 }, { 120, 190, 150, 220, 30 }, -- the lobby's corners
+      { -150, 190, -120, 220, 10 }, { 120, 190, 150, 220, 10 }, -- the lobby's corners (sewer1: 30 -> 10, the build-right audit's c SOUTH: they stood over Wes)
     },
     levels = {
       { -150, -140, -110, 120, 24 },                      -- the WEST GANTRY
       { -26, -50, 24, 10, 24 },                           -- the ISLAND (pump two)
       { -150, -220, 150, -140, 24 },                      -- the NORTH GANTRY
+      { -110, 120, 110, 132, 24 },                        -- sewer1: the SOUTH CATWALK (the basin's retaining wall; the west ramp's head reaches it)
     },
     ramps = {
       { -150, 120, -110, 160, 24, 0 },                    -- lobby -> west gantry (high end north)
       { 24, -50, 64, 10, 24, 0, axis = "x" },             -- the island's maintenance stair down to the basin floor (high end west)
       { 70, -140, 110, -100, 24, 0 },                     -- the basin floor -> the north gantry (NE stair, high end north)
+      { -106, 92, -82, 120, 0, 24 },                      -- sewer1: the basin floor -> the SOUTH CATWALK (the way back to the lobby at LOW; high end south)
     },
     plates = { { -30, 140, 30, 200, 0.6 } },
     clear = { 0.04, 0.05, 0.06 },
@@ -62,6 +102,7 @@ return {
     polish = {
       faces = false,
       surfaces = { wet = FLOOR, grime = GRIME },
+      doorways = { { x = 0, z = -220, y = 24, f = 0, kind = "door", w = 15, h = 22, depth = 3, s = "trim", s2 = "band" } }, -- polishB: the north door's frame + recess (polish/DoorwayB)
       patches = {
         { x = -60, z = 60, r = 30, s = "grime", tint = { 96, 104, 100 } }, { x = 60, z = -90, r = 26, s = "grime", tint = { 96, 104, 100 } },
         { x = 40, z = 80, r = 20, s = "grime", tint = { 90, 98, 96 } }, { x = -80, z = 214, r = 18, s = "wet", tint = { 120, 134, 150 } },
@@ -73,10 +114,11 @@ return {
         cornice = { h = 6, d = 5, s = "trim" },
         skirting = { h = 6, d = 1.5, s = "trim" },
         -- the basin's water-stained lower walls, the drain sump's rim
-        boxes = {
-          { -110, 0, -140.5, 110, 24, -140, "grime", tint = { 110, 116, 112 } },
-          { 28, -0.2, 70, 56, 0.6, 98, "trim", tint = { 120, 120, 126 } },
-        },
+        boxes = (function() -- sewer1: the marks, the gauge, the culvert (the old north grime slab sat inside the gantry: z-fought)
+          local b = { { 28, -0.2, 70, 56, 0.6, 98, "trim", tint = { 120, 120, 126 } } }
+          for _, l in ipairs({ BASIN_MARKS, GAUGE, CULVERT }) do for _, x in ipairs(l) do b[#b + 1] = x end end
+          return b
+        end)(),
         floor = {
           inlays = { { -24, 150, 24, 196, s = "band", tint = { 210, 220, 232 }, tile = 26, frame = { w = 2.5, h = 0.8, s = "trim" } } },
           grates = { { 32, 74, 52, 94, s = "trim", tint = { 150, 150, 156 } } },
@@ -138,7 +180,7 @@ return {
   obstacles = {
     -- THE BASIN: LOW 0 / MIDDLE 11 / HIGH 22 (starts at MIDDLE); wade boxes shut its ways in while the water stands
     { id = "basin", kind = "tide", x = 0, y = 0, z = -10, x0 = -110, z0 = -140, x1 = 110, z1 = 120, levels = { 0, 11, 22 }, level = 2,
-      wade = { { -110, 114, 110, 126 }, { 64, -50, 72, 10 }, { 70, -100, 110, -92 } } },
+      wade = { { 28, -50, 72, 10 }, { 70, -134, 110, -92 }, { -106, 88, -82, 114 } } }, -- sewer1: the three stairs into the pit flood (the old south box: the lobby ran under the water)
     { id = "valve_w", kind = "pump", tide = "basin", x = -130, y = 24, z = -20, f = 90, look = "i2.basin_valve_look" },
     { id = "valve_i", kind = "pump", tide = "basin", x = 12, y = 24, z = 2, f = 0, look = "i2.basin_valve_look" },
     -- the NORTH GANTRY's valve: the way back (the basin starts at MIDDLE on every visit; the NE stair needs LOW)
@@ -154,7 +196,8 @@ return {
     { id = "north_gate", kind = "gate", x = 0, y = 24, z = -196, w = 40, d = 8, look = "i2.north_gate_look", when = PUMP2 },
     { id = "cistern_sign", kind = "sign", x = 40, y = 0, z = 190, f = 0, look = "i2.cistern_sign", piece = "original3.village_sign" },
   },
-  legendSkins = { { id = "valve_w", piece = "cipher_lab.pipe_post_b", scale = 1.1 }, { id = "valve_i", piece = "cipher_lab.pipe_post_b", scale = 1.1 }, { id = "valve_n", piece = "cipher_lab.pipe_post_b", scale = 1.1 } },
+  -- sewer1: the basin valves wear the library's valve (a wheel on its stand; the bare pipe post read as a post)
+  legendSkins = { { id = "valve_w", piece = "legends2.vent_valve", scale = 0.8 }, { id = "valve_i", piece = "legends2.vent_valve", scale = 0.8 }, { id = "valve_n", piece = "legends2.vent_valve", scale = 0.8 } },
   -- the stranded PSYDUCK in the drain sump (its disc model by reference) until it is rescued
   legendShow = { species = 54, x = 42, y = 0, z = 84, f = 0, h = 8, when = { flag = "i2.psyduck", is = false } },
   triggers = {
@@ -162,7 +205,16 @@ return {
     { id = "i2_psyduck", x = 42, y = 0, z = 70, w = 30, d = 18, script = "i2.psyduck" },
     { id = "sq12_plate3", x = -130, y = 24, z = 80, w = 30, d = 24, script = "sq12.plate3", when = { flag = "sq12.asked" } },
   },
+  -- sewer1: the inflow culvert pours while the basin stands MIDDLE / HIGH (sewer/SewerFx)
+  sewer = { falls = { { x = 107.2, z = 40, top = 25.6, w = 10, f = 270, tide = "basin", on = { 2, 3 }, reach = 3 } } },
   props = {
+    -- sewer1: the basin floor (seen when drained): a sunk barrel, silted crates, an old pipe section, the outflow's iron mouth
+    { id = "s1_piperun_w", piece = "crawler.pipe_run", x = -146, y = 24, z = -70, f = 90 },     -- the west gantry's mains with their valves + gauges
+    { id = "s1_gauges_n", piece = "crawler.gauge_panel", x = 74, y = 24, z = -214, f = 0 },      -- the north gantry's pressure gauges
+    { id = "s1_sunk_barrel", piece = "pyrite.barrel_lying", x = 66, y = 0, z = 30, f = 70, scale = 0.85, solid = false },
+    { id = "s1_sunk_crate", piece = "outskirt.crate_weathered_a", x = -74, y = 0, z = 78, f = 20, scale = 0.42 },
+    { id = "s1_sunk_pipe", piece = "under.pipe_section", x = -60, y = 0, z = -110, f = 15, scale = 1.6, solid = false },
+    { id = "s1_outflow", piece = "under.pipe_elbow", x = 42, y = -14, z = 108, f = 180, scale = 0.55, solid = false },
     { id = "l11_1", piece = "cipher_lab.floor_clamp", x = -83, y = 0, z = 156, f = 185, scale = 0.78, solid = false }, -- l11gen
     { id = "l11_2", piece = "pyrite.barrel_lying", x = -80, y = 0, z = 166, f = 360, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_3", piece = "cipher_lab.steel_cylinders", x = -135, y = 24, z = -170, f = 279, scale = 1.06, solid = false }, -- l11gen
@@ -179,7 +231,7 @@ return {
     { id = "pump2_machine", piece = "cipher_lab.machine_pipes", x = -10, y = 24, z = -46, f = 0, solid = false, scale = 0.8 },
     { id = "pump2_pipe", piece = "cipher_lab.pipe_post_a", x = 18, y = 24, z = -46, f = 0, solid = false },
     -- the north gantry: the door frame north, lamps, the pump house's ducts over the east footings
-    { id = "north_door", piece = "bk_phenac.door_frame", x = 0, y = 24, z = -218, f = 0, solid = false },
+    -- polishB: the north door is a framed doorway (ground.polish.doorways) with the game's own door panel (door `look`)
     { id = "lamp_n1", piece = "lights.glass_lamp", x = -40, y = 24, z = -210, f = 0, solid = false },
     { id = "lamp_n2", piece = "lights.glass_lamp", x = 40, y = 24, z = -210, f = 0, solid = false },
     { id = "duct_e", piece = "pyrite.pipe_u", x = 140, y = 48, z = 0, f = 270, solid = false, scale = 2.5 },
@@ -194,6 +246,7 @@ return {
   },
   doors = {
     { id = "up_tunnels", x = 0, y = 0, z = 242, r = 10, to = { room = "plus:i2_tunnels", entry = 2 } },
-    { id = "to_oldpump", x = 0, y = 24, z = -212, r = 10, to = { room = "plus:i2_oldpump", entry = 1 }, when = PUMP2 },
+    { id = "to_oldpump", x = 0, y = 24, z = -212, r = 10, to = { room = "plus:i2_oldpump", entry = 1 }, when = PUMP2,
+      look = { room = "M1_out", set = 1, x = 0, y = 24, z = -218.8, f = 0 }, stepIn = true, _bld = "polishB" }, -- polishB: Phenac's door panel opens, Wes walks in (polish/DoorStepB); _bld = shut while locked (hm/HmDoor)
   },
 }

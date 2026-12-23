@@ -57,7 +57,9 @@ return {
         flat = { { 0, -9, 34 }, { 0, 160, 30 }, { 76, -166, 18 }, { -54, -186, 18 } } },
     },
   },
-  cellKit = { theme = "quarry", seed = 41, keep = { { -40, -30, 40, 20 }, { -30, 120, 30, 200 }, { -40, -150, 40, -40 } },
+  cellKit = { theme = "quarry", seed = 41, -- polishC: the quarry store's own clusters (the theme's 60 u weathered crates read as blank boxes)
+    pieces = { { "pyrite.crates_low", 1.0 }, { "pyrite.barrel_group", 0.9 }, { "desert.rock_pair_low", 0.6 }, { "desert.stone_a", 1.0 }, { "pyrite.crate_pair", 0.8 },
+      { "outskirt.drums_green_pair", 1.0 }, { "pyrite.barrel_lying_box", 0.9 }, { "desert.rock_shards", 0.7 } }, keep = { { -40, -30, 40, 20 }, { -30, 120, 30, 200 }, { -40, -150, 40, -40 } },
     runs = { { -126, 150, -126, 190, 1, 0 }, { 118, 150, 118, 190, -1, 0 }, { -126, 110, -126, 150, 1, 0 }, { 126, 110, 126, 150, -1, 0 }, { -130, 70, -130, 110, 1, 0 }, { 134, 70, 134, 110, -1, 0 }, { -114, 30, -114, 70, 1, 0 }, { 114, 30, 114, 70, -1, 0 }, { -114, -10, -114, 30, 1, 0 }, { 114, -10, 114, 30, -1, 0 }, { -120, -50, -120, -10, 1, 0 }, { 126, -50, 126, -10, -1, 0 }, { -112, -90, -112, -50, 1, 0 }, { 126, -90, 126, -50, -1, 0 }, { -110, -130, -110, -90, 1, 0 }, { 110, -130, 110, -90, -1, 0 }, { -110, -170, -110, -130, 1, 0 }, { 110, -170, 110, -130, -1, 0 }, { -112, -200, -112, -170, 1, 0 }, { 114, -200, 114, -170, -1, 0 }, { -100, -200, 100, -200, 0, 1 } } },
   look = {
     cave = LOOK_CAVE,
@@ -98,7 +100,7 @@ return {
     { id = "tube_n", piece = "lights.tube_light", x = -60, y = 56, z = -208, f = 0, solid = false },
     { id = "rock_w", piece = "desert.rock_ledge", x = -118, y = 0, z = -150, f = 90, scale = 0.80 },
     { id = "rock_e", piece = "desert.boulder_c", x = 116, y = 0, z = -140, f = 0, scale = 0.80 },
-    { id = "winch", piece = "outskirt.crate_wheel", x = -118, y = 0, z = 100, f = 90, scale = 1.00 },
+    { id = "winch", piece = "outskirt.crate_wheel", x = -114, y = 0, z = 100, f = 90, scale = 0.55 }, -- polishC: at a crate's size (at 1.0 a 60 u blank box)
     { id = "powder", piece = "pyrite.barrel_group", x = 118, y = 0, z = 120, f = 270, scale = 0.90 },
     { id = "cart", piece = "pyrite.ore_works", x = 100, y = 0, z = -60, f = 270, scale = 0.35 },
   },

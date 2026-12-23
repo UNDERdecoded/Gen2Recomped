@@ -410,7 +410,9 @@ function M.glowVerts(fx, sfx)
 end
 function M.shimmerVerts(fx)
   local v = {}
+  local placed = {} -- polishC2: one sheet per ~45 u (LavaShape's lakes come as dozens of 6 u row rects: a sheet on each stacked into a pale banded veil over the lava)
   local function wall(ax, az, bx, bz, y, h)
+    do local cx, cz = (ax + bx) / 2, (az + bz) / 2; for _, p in ipairs(placed) do if (p[1] - cx) ^ 2 + (p[2] - cz) ^ 2 < 45 * 45 then return end end; placed[#placed + 1] = { cx, cz } end -- polishC2
     quad(v, { ax, y, az, 0, 0, 1, 1, 1, 1 }, { bx, y, bz, 1, 0, 1, 1, 1, 1 }, { bx, y + h, bz, 1, 1, 1, 1, 1, 1 }, { ax, y + h, az, 0, 1, 1, 1, 1, 1 })
   end
   for _, l in ipairs(fx.lava or {}) do

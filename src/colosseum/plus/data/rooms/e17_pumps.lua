@@ -159,6 +159,7 @@ return {
   doors = {
     { id = "to_tanks", x = 0, y = 0, z = 232, r = 10, to = { room = "plus:e17_tanks", entry = 2 } },
     -- umbral2: down to B2 (the TUBE WARD) once TAMSIN has the shutter's code (b1_report)
-    { id = "to_ward", x = -126, y = 0, z = -256, r = 10, to = { room = "plus:e17_ward", entry = 1 }, when = { flag = "e17.b1_report" } },
+    { id = "to_ward", x = -126, y = 0, z = -256, r = 10, to = { room = "plus:e17_ward", entry = 1 }, when = { flag = "e17.b1_report" },
+      look = { room = "M4_out", set = 2, x = -126, y = 0, z = -261, f = 0 } }, -- polishC: the stairwell's door in its casing (hm/HmDoor; was a warp on the bare casing face)
   },
 }

@@ -120,7 +120,7 @@ local function makeActor(st, o)
   local m = Models.model(f, modelKind(o), arg)
   if o.kind == "sign" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1, st.session and st.session.watcher and st.session.watcher.content); if pm and pm.mesh then m = pm end end) end -- polish1: a sign may wear a disc signpost / board piece (the plain box board stays the fallback) -- polish2: + content passed (an ORIGINAL library model needs the models data)
   if o.kind == "boulder" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1); if pm and pm.mesh then m = pm end end) end -- legends: a STRENGTH boulder may wear a disc rock piece (lq01 trail)
-  if o.kind == "gate" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1); if pm and pm.mesh then m = pm end end) end -- legends r3: a trail gate may wear a disc piece (legends/LegendRoad)
+  if o.kind == "gate" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1, st.session and st.session.watcher and st.session.watcher.content); if pm and pm.mesh then m = pm end end) end -- legends r3: a trail gate may wear a disc piece (legends/LegendRoad) -- polishE: + content (an ORIGINAL library model, the station shutter, needs the models data)
   if not (m and m.mesh) then o.err = m and m.err or "no mesh"; return end
   local FA = require("src.colosseum.field.FieldActor")
   local a = FA.new(m, nil, o.x, o.y, o.z, (o.def.f or 0) + (o.rot or 0))
@@ -132,6 +132,7 @@ local function makeActor(st, o)
   end
   a.hmObstacle = o
   o.actor = a
+  if o.def.piece and (o.kind == "mirror" or o.kind == "receiver" or o.kind == "statue" or o.kind == "beam") then require("src.colosseum.plus.spire.GlassPieces").dress(st, f, o, a) end -- rayquaza7: a light-puzzle piece wears a library model (plus/spire/GlassPieces)
 end
 
 function M.build(session, f)
@@ -238,6 +239,7 @@ function M.refreshModel(st, o)
   if not o.actor then return end
   local m = Models.model(st.f, modelKind(o))
   if m and m.mesh then o.actor.m = m end
+  if o.def.piece and (o.kind == "mirror" or o.kind == "receiver" or o.kind == "statue" or o.kind == "beam") then require("src.colosseum.plus.spire.GlassPieces").dress(st, st.f, o, o.actor) end -- rayquaza7 (plus/spire/GlassPieces)
 end
 
 -- keep our actors in the field's list (a new list after placeNpcs / + injection)
@@ -512,6 +514,7 @@ function M.smash(st, o)
   removeActor(st, o)
   M.stats.smashed = M.stats.smashed + 1
   log("smashed " .. o.id)
+  if o.def and o.def.flag then pcall(function() st.session.store:setFlag(o.def.flag, true) end) end -- roadhm1: a crack with `flag` stays broken (the roads' hidden gates / glints, road/RoadHm1)
 end
 
 -- push a boulder one cell along Wes's facing (snapped to the 4 axes); true = it moves
@@ -964,8 +967,14 @@ function M.drawFog(f, vp, vw, vh, ox, oy)
   for i = 1, 5 do
     local y = (vh * (i / 6) + math.sin(fg.t * 0.3 + i) * 20)
     local x = ((fg.t * (8 + i * 3) + i * 137) % (vw + 400)) - 200
-    g.setColor(col[1] + 0.04, col[2] + 0.04, col[3] + 0.04, 0.18 * fg.a)
-    g.ellipse("fill", ox + x, oy + y, vw * 0.35, vh * 0.06)
+    -- postgame12: each bank a soft gradient (a fan mesh: opaque centre, clear rim) - hard-edged / nested ellipses read as stripes up close
+    if not M._bankMesh then
+      local bv = { { 0, 0, 0, 0, 1, 1, 1, 1 } }
+      for q = 0, 32 do local t = q / 32 * 2 * math.pi; bv[#bv + 1] = { cos(t), sin(t), 0, 0, 1, 1, 1, 0 } end
+      M._bankMesh = g.newMesh(bv, "fan", "static")
+    end
+    g.setColor(col[1] + 0.04, col[2] + 0.04, col[3] + 0.04, 0.22 * fg.a)
+    g.draw(M._bankMesh, ox + x, oy + y, 0, vw * 0.42, vh * 0.1)
   end
   g.pop()
 end

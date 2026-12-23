@@ -59,6 +59,7 @@ function CC.install(co)
   if CC.installed then return end
   CC.installed = true
   local B = CB()
+  pcall(function() require("src.colosseum.online.ColoCoopWild").install(CC) end) -- onlinebusy1: co-op + wild battles, both players' balls
   B.send = function(pid, m) return CC.team ~= nil and CC.team:sendTo(pid, m) end
   B.alive = function(pid)
     local T = CC.team
@@ -240,7 +241,7 @@ function CC.offer(f, battleId)
     local row = d and d.b18.battles and d.b18.battles[battleId]
     return row and require("src.colosseum.battle.Battle23").isDouble(f.cache, battleId, row)
   end)
-  if not (okD and double) then CC.why = "not a double battle (" .. tostring(double) .. ")"; return nil end
+  if not (okD and double) and not CC._anyRow then CC.why = "not a double battle (" .. tostring(double) .. ")"; return nil end -- (onlinebusy1: a + wild battle is made a double for co-op: ColoCoopWild)
   local mates = {}
   local n = 0
   for _, pid in ipairs(T:mates()) do

@@ -82,7 +82,7 @@ return {
     { id = "c2_col_e", piece = "original3.ruin_column", x = 100, y = 0, z = -222, f = 0 },
     { id = "c2_tent", piece = "original.camp_tent", x = 120, y = 0, z = -120, f = 270 },
     { id = "c2_lamp", piece = "lights.barrel_lantern", x = 80, y = 0, z = -110, f = 0 },
-    { id = "c2_crates", piece = "outskirt.crate_weathered_a", x = 136, y = 0, z = -150, f = 20 },
+    { id = "c2_crates", piece = "outskirt.crate_weathered_a", x = 132, y = 0, z = -150, f = 20, scale = 0.5 }, -- polishC: half size (the 60 u crate read as a blank box)
   },
   finds = {
     { id = "cave2_f1", x = -140, z = -140, item = 39, n = 1 },                 -- MAX ELIXIR by the west buttress (the disc's row 39)

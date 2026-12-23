@@ -1725,7 +1725,8 @@ function Sidebar.install(RI)
       -- prompt, popping up once a minute from the launcher itself, took the
       -- place of -- and on Android 10 and older cancelled -- the storage
       -- prompt GAME DATA FOLDER's Browse needs (docs/data-location.md).
-      local walkerUsed = love.filesystem.getInfo(require("src.pokewalker.Walker").FILE) ~= nil
+      -- launcherpower1: asked only when the pump is due (it was a file stat every frame)
+      local walkerUsed = self._walkerPumpT > 60 and love.filesystem.getInfo(require("src.pokewalker.Walker").FILE) ~= nil
       local busy = self.pickPending or self.section == "settings" or self.settingsOpen
       if self._walkerPumpT > 60 and (not walkerUsed or busy) then self._walkerPumpT = 0 end
       if self._walkerPumpT > 60 then
@@ -1744,6 +1745,7 @@ function Sidebar.install(RI)
     -- the Link Hub thread's status, and the Online Hub page when it is up
     if self.hubScreen and self.section == "hub" then pcall(self.hubScreen.update, self.hubScreen, dt)
     elseif package.loaded["src.online.LauncherHub"] then pcall(package.loaded["src.online.LauncherHub"].poll) end
+    pcall(function() require("src.online.discord.Discord").tick(dt) end) -- discord1: sign-in, Social SDK
     if self._cloudFlow then
       local ok,why=pcall(self._sbCloudPoll,self)
       if not ok then self:_sbCloudCancel();self.settingsNotice=Strings('Sign-in failed: ')..tostring(why) end

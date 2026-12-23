@@ -190,6 +190,12 @@ return {
     { id = "lq14_gantry_shut", x = 58, y = 0, z = -134, w = 22, d = 10, script = "lq14k.rocket", when = { flag = "lq14k.takeover", is = false } },
   },
   props = {
+    { id = "pe2_wall_1", piece = "desert.rock_stack", x = -182, y = 0, z = -200, f = 90, scale = 1.2 }, -- polishE2 (shape standard 23): outcrops breaking the range's straight mesa walls
+    { id = "pe2_wall_2", piece = "desert.rock_stack", x = -184, y = 0, z = 120, f = 90, scale = 1.1 }, -- polishE2 (shape standard 23): outcrops breaking the range's straight mesa walls
+    { id = "pe2_wall_3", piece = "desert.rock_stack", x = 182, y = 0, z = 100, f = 270, scale = 1.2 }, -- polishE2 (shape standard 23): outcrops breaking the range's straight mesa walls
+    { id = "pe2_wall_4", piece = "desert.rock_stack", x = 182, y = 0, z = -200, f = 270, scale = 1.1 }, -- polishE2 (shape standard 23): outcrops breaking the range's straight mesa walls
+    { id = "pe2_wall_5", piece = "desert.rock_ledge", x = -30, y = 0, z = -284, f = 0, scale = 1.2 }, -- polishE2 (shape standard 23): outcrops breaking the range's straight mesa walls
+    { id = "pe2_wall_6", piece = "desert.rock_ledge", x = 120, y = 0, z = -284, f = 0, scale = 1.0 }, -- polishE2 (shape standard 23): outcrops breaking the range's straight mesa walls
     -- the mesa's foot: CLIFF SEGMENTS + BUTTRESSES along the walls (LEGENDS r10's original models)
     { id = "yw_w0", piece = "legends.mesa_wall", x = -194, y = 0, z = -247, f = 89, scale = 1.06, solid = false },
     { id = "yw_w1", piece = "legends.mesa_wall", x = -194, y = 0, z = -141, f = 90, scale = 1.06, solid = false },
@@ -232,11 +238,11 @@ return {
     { id = "yg_1", piece = "outskirt.drums_green_trio", x = -180, y = 0, z = -89, f = 330, scale = 0.60 }, -- deoxys1 gen
     { id = "yg_2", piece = "pyrite.barrel_lying", x = -162, y = 0, z = -100, f = 273, scale = 0.88, solid = false }, -- deoxys1 gen
     { id = "yg_3", piece = "under.barrels_pair", x = -166, y = 0, z = -87, f = 288, scale = 0.83 }, -- deoxys1 gen
-    { id = "yg_4", piece = "under.metal_box", x = -168, y = 0, z = -73, f = 173, scale = 0.77 }, -- deoxys1 gen
-    { id = "yg_5", piece = "under.barrels_pair", x = -148, y = 0, z = -80, f = 68, scale = 0.79 }, -- deoxys1 gen
+    { id = "yg_4", piece = "under.metal_box", x = -168, y = 4, z = -73, f = 173, scale = 0.77 }, -- deoxys1 gen
+    { id = "yg_5", piece = "under.barrels_pair", x = -136, y = 0, z = -74, f = 68, scale = 0.79 }, -- deoxys1 gen -- polishE2: moved out of a neighbour / the sign
     { id = "yg_6", piece = "pyrite.crates_red_teal", x = -149, y = 0, z = -90, f = 156, scale = 0.53 }, -- deoxys1 gen
     { id = "yg_7", piece = "pyrite.crates_red_teal", x = -186, y = 0, z = -100, f = 119, scale = 0.66 }, -- deoxys1 gen
-    { id = "yg_8", piece = "pyrite.crates_red_teal", x = -161, y = 0, z = 69, f = 14, scale = 0.64 }, -- deoxys1 gen
+    { id = "yg_8", piece = "pyrite.crates_red_teal", x = -172, y = 0, z = 84, f = 14, scale = 0.64 }, -- deoxys1 gen -- polishE2: moved out of a neighbour / the sign
     { id = "yg_9", piece = "cipher_lab.metal_crates", x = -147, y = 0, z = 64, f = 60, scale = 0.76 }, -- deoxys1 gen
     { id = "yg_10", piece = "under.metal_box", x = -152, y = 0, z = 44, f = 236, scale = 0.72 }, -- deoxys1 gen
     { id = "yg_11", piece = "original2.rope_coil", x = -177, y = 0, z = 22, f = 250, scale = 0.82, solid = false }, -- deoxys1 gen
@@ -259,7 +265,7 @@ return {
     { id = "yg_28", piece = "cipher_lab.metal_crates", x = 173, y = 0, z = 31, f = 214, scale = 0.71 }, -- deoxys1 gen
     { id = "yg_29", piece = "outskirt.drums_green_trio", x = 182, y = 0, z = 68, f = 44, scale = 0.61 }, -- deoxys1 gen
     { id = "yg_30", piece = "under.barrels_pair", x = 165, y = 0, z = 57, f = 238, scale = 0.80 }, -- deoxys1 gen
-    { id = "yg_31", piece = "cipher_lab.metal_crates", x = 179, y = 0, z = 39, f = 351, scale = 0.67 }, -- deoxys1 gen
+    { id = "yg_31", piece = "cipher_lab.metal_crates", x = 188, y = 0, z = 58, f = 351, scale = 0.67 }, -- deoxys1 gen -- polishE2: moved out of a neighbour / the sign
     { id = "yg_32", piece = "pyrite.barrel_lying", x = 153, y = 0, z = 73, f = 306, scale = 0.84, solid = false }, -- deoxys1 gen
     { id = "yg_33", piece = "original2.rope_coil", x = 143, y = 0, z = 85, f = 159, scale = 0.84, solid = false }, -- deoxys1 gen
     { id = "yg_34", piece = "original3.prickly_pear", x = 174, y = 0, z = 172, f = 108, scale = 0.68 }, -- deoxys1 gen
@@ -269,21 +275,17 @@ return {
     { id = "yg_38", piece = "desert.stone_b", x = 171, y = 0, z = 146, f = 268, scale = 0.84, solid = false }, -- deoxys1 gen
     { id = "yg_39", piece = "pyrite.crates_red_teal", x = -40, y = 0, z = -103, f = 65, scale = 0.61 }, -- deoxys1 gen
     { id = "yg_40", piece = "original2.rope_coil", x = -32, y = 0, z = -135, f = 203, scale = 0.78, solid = false }, -- deoxys1 gen
-    { id = "yg_41", piece = "pyrite.crates_red_teal", x = -23, y = 0, z = -118, f = 40, scale = 0.54 }, -- deoxys1 gen
+    { id = "yg_41", piece = "pyrite.crates_red_teal", x = -62, y = 0, z = -124, f = 40, scale = 0.54 }, -- deoxys1 gen -- polishE2: moved out of a neighbour / the sign
     { id = "yg_42", piece = "cipher_lab.steel_cylinder", x = 132, y = 0, z = -225, f = 140, scale = 0.97 }, -- deoxys1 gen
     { id = "yg_43", piece = "cipher_lab.floor_clamp", x = 124, y = 0, z = -226, f = 274, scale = 1.06, solid = false }, -- deoxys1 gen
-    { id = "yg_44", piece = "under.barrel", x = 139, y = 0, z = -252, f = 60, scale = 0.77 }, -- deoxys1 gen
-    { id = "yg_45", piece = "cipher_lab.steel_cylinders", x = 133, y = 0, z = -254, f = 193, scale = 1.06 }, -- deoxys1 gen
-    { id = "yg_46", piece = "under.metal_box", x = 137, y = 0, z = -254, f = 353, scale = 0.85 }, -- deoxys1 gen
+    { id = "yg_44", piece = "under.barrel", x = 152, y = 0, z = -238, f = 60, scale = 0.77 }, -- deoxys1 gen -- polishE2: moved out of a neighbour / the sign
+    { id = "yg_45", piece = "cipher_lab.steel_cylinders", x = 118, y = 0, z = -266, f = 193, scale = 1.06 }, -- deoxys1 gen -- polishE2: moved out of a neighbour / the sign
+    { id = "yg_46", piece = "under.metal_box", x = 137, y = 4, z = -254, f = 353, scale = 0.85 }, -- deoxys1 gen
     { id = "yg_47", piece = "under.metal_box", x = 148, y = 0, z = -230, f = 332, scale = 0.73 }, -- deoxys1 gen
     { id = "yg_48", piece = "under.barrel", x = 136, y = 0, z = -273, f = 235, scale = 0.94 }, -- deoxys1 gen
     { id = "yg_49", piece = "under.barrel", x = 156, y = 0, z = -244, f = 120, scale = 0.85 }, -- deoxys1 gen
-    { id = "yg_50", piece = "desert.stone_c", x = -170, y = 0, z = -273, f = 183, scale = 0.90, solid = false }, -- deoxys1 gen
-    { id = "yg_51", piece = "original3.dry_grass", x = -161, y = 0, z = -261, f = 110, scale = 0.86, solid = false }, -- deoxys1 gen
     { id = "yg_52", piece = "desert.rock_cluster", x = -186, y = 0, z = -240, f = 268, scale = 0.67 }, -- deoxys1 gen
     { id = "yg_53", piece = "original3.dry_grass", x = -178, y = 0, z = -236, f = 76, scale = 0.80, solid = false }, -- deoxys1 gen
-    { id = "yg_54", piece = "original3.dry_grass", x = -168, y = 0, z = -226, f = 183, scale = 0.75, solid = false }, -- deoxys1 gen
-    { id = "yg_55", piece = "original3.dry_grass", x = -186, y = 0, z = -255, f = 324, scale = 0.82, solid = false }, -- deoxys1 gen
     { id = "yg_56", piece = "original.desert_shrub", x = 55, y = 0, z = 185, f = 132, scale = 0.74, solid = false }, -- deoxys1 gen
     { id = "yg_57", piece = "original3.dry_grass", x = -70, y = 0, z = 163, f = 99, scale = 0.80, solid = false }, -- deoxys1 gen
     { id = "yg_58", piece = "original3.dry_grass", x = -82, y = 0, z = 203, f = 250, scale = 0.55, solid = false }, -- deoxys1 gen
@@ -296,7 +298,7 @@ return {
     { id = "yg_65", piece = "desert.stone_c", x = -176, y = 0, z = 1, f = 171, scale = 0.67, solid = false }, -- deoxys1 gen
     { id = "yg_66", piece = "desert.stone_c", x = -68, y = 0, z = 107, f = 227, scale = 0.72, solid = false }, -- deoxys1 gen
     { id = "yg_67", piece = "desert.stone_b", x = -178, y = 0, z = -19, f = 40, scale = 0.71, solid = false }, -- deoxys1 gen
-    { id = "yg_68", piece = "original.desert_shrub", x = -49, y = 0, z = -106, f = 189, scale = 0.46, solid = false }, -- deoxys1 gen
+    { id = "yg_68", piece = "original.desert_shrub", x = -58, y = 0, z = -90, f = 189, scale = 0.46, solid = false }, -- deoxys1 gen -- polishE2: moved out of a neighbour / the sign
     { id = "yg_69", piece = "original3.dry_grass", x = -118, y = 0, z = 67, f = 329, scale = 0.56, solid = false }, -- deoxys1 gen
     { id = "yg_70", piece = "desert.stone_c", x = -139, y = 0, z = 185, f = 88, scale = 0.64, solid = false }, -- deoxys1 gen
     { id = "yg_71", piece = "desert.stone_c", x = 178, y = 0, z = 200, f = 298, scale = 0.55, solid = false }, -- deoxys1 gen

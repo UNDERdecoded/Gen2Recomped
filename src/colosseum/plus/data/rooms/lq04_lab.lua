@@ -133,6 +133,12 @@ return {
     { id = "lq04_bulkhead", x = 0, y = 0, z = -228, w = 40, d = 10, script = "lq04.bulkhead", when = { flag = "lq04.bulkhead_seen", is = false } },
   },
   props = {
+    { id = "pe2_d1_1", piece = "mt_battle.magma_rock", x = -12, y = 0, z = 58, f = 0, scale = 0.55 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "original3.basalt_rock", x = 6, y = 0, z = 62, f = 40, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "cipher_lab.metal_crates", x = -30, y = 0, z = 64, f = 0, scale = 0.6 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "mt_battle.magma_rock", x = 48, y = 0, z = 58, f = 0, scale = 0.55 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "original3.basalt_rock", x = 66, y = 0, z = 62, f = 40, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "cipher_lab.metal_crates", x = 30, y = 0, z = 64, f = 0, scale = 0.6 }, -- polishE2: density (REF11 near / walk)
     -- the north deck: the lab's machinery against the rock
     { id = "n_machine", piece = "cipher_lab.machine_pipes", x = -110, y = 0, z = -236, f = 0 },
     { id = "n_gen", piece = "cipher_lab.generator", x = 80, y = 0, z = -238, f = 0, scale = 0.9 },

@@ -100,9 +100,15 @@ function Font.load(data)
       local iw, ih = img:getDimensions()
       local perRow = page.glyphsPerRow or math.floor(iw / cw)
       local quads = {}
+      -- A COMPOSED CELL WIDER THAN THE CARTRIDGE'S GLYPH (Emerald's narrow face: 12-wide cells) is cut to
+      -- the glyph: the cartridge copies only its width-table columns (CopyGlyphToWindow), and the cell
+      -- past 8 can hold another glyph's pixels (narrow 'S' carried a "T" that showed after S/H). -- battlestyle3
+      local widthsT = type(page.widths) == "table" and cw > 8 and page.widths or nil
       for i = 0, perRow * math.floor(ih / ch) - 1 do
+        local qw = cw
+        if widthsT then qw = math.min(cw, math.max(8, math.floor(tonumber(widthsT[i + 1]) or cw))) end -- battlestyle3
         quads[i] = love.graphics.newQuad((i % perRow) * cw,
-          math.floor(i / perRow) * ch, cw, ch, iw, ih)
+          math.floor(i / perRow) * ch, qw, ch, iw, ih)
       end
       -- A PRE-TINTED PAGE carries its own colours.  Gen 1/2 atlases are
       -- black pixels on a transparent field, so a caller's setColor picks

@@ -29,14 +29,16 @@ function R.boot(version, extra)
   e.cache = e.cache or require("src.colosseum.ColosseumCache").open(version or "xd")
   local Save = require("src.colosseum.plus.PlusSave")
   if not e.noSaveMap then Save.activate(R.SAVE_DIR) end
+  pcall(function() require("src.xd.Xd22Settings").activate() end) -- xd20 (r22 menus): XD's own OPTIONS / GRAPHICS documents (xd_save/xd_options.lua, xd_gfx.lua)
   local host = require("src.colosseum.ColosseumRuntime").boot(version or "xd", e)
   local quit = host.quit
   host.quit = function(self, ...)
     local r = { quit(self, ...) }
+    pcall(function() require("src.xd.Xd22Settings").deactivate() end) -- xd20 (r22 menus): Colosseum's documents back
     if Save.activeDir() == R.SAVE_DIR then Save.deactivate() end
     return unpack(r)
   end
-  if Save.activeDir() == R.SAVE_DIR and host.error then Save.deactivate() end
+  if Save.activeDir() == R.SAVE_DIR and host.error then Save.deactivate(); pcall(function() require("src.xd.Xd22Settings").deactivate() end) end -- xd20 (r22 menus)
   return host
 end
 

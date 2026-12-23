@@ -39,6 +39,10 @@ return {
     { id = "fog_rock", kind = "crack", x = 150, y = 0, z = -200, f = 20, item = 13, n = 1 },
     { id = "fog_sign", kind = "sign", x = -150, y = 0, z = -220, f = 0, look = "hm.fog_sign", piece = "original3.signpost_old" }, -- polish1: the disc's signpost
   },
+  props = { -- polishB: the way back to the ledge marked where the trail leaves the flats (lantern posts at the curb's gap)
+    { id = "fog_exit_w", piece = "original3.lantern_post", x = -22, y = 0, z = 252, f = 0 },
+    { id = "fog_exit_e", piece = "original3.lantern_post", x = 22, y = 0, z = 252, f = 0 },
+  },
   doors = {
     { id = "back_to_ledge", x = 0, y = 0, z = 254, r = 10, to = { room = "plus:hm_lab", entry = 4 } },
   },

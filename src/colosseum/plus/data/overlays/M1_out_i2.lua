@@ -9,6 +9,7 @@
 --   * PIPPA (side quest SQ14 "Fountain Coins") and her four coins in the plaza's dry spots.
 local OFFER = { all = { { discFlag = 1015 }, { discFlag = 2468 } } }
 local ASKED = { flag = "i2.asked" }
+local DRY = { all = { ASKED, { flag = "i2.restored", is = false }, { flag = "i2.done", is = false } } } -- sewer1: the dry spell
 return {
   kind = "overlay",
   room = "M1_out",
@@ -17,7 +18,7 @@ return {
     -- polish7 fix across the plaza - narrowed 34 -> 26 and set toward the inner canal, so a walk runs past its outer side
     { id = "i2_gate", style = "phenac", kit = "shell_hut", x = 76.8, y = 0, z = 277, f = 330, w = 26, d = 24, windows = 1,
       sign = { w = 22, h = 6, y = 24 },
-      door = { at = 0, to = { room = "plus:i2_intake", entry = 1 }, when = ASKED },
+      door = { stepIn = true, at = 0, to = { room = "plus:i2_intake", entry = 1 }, when = ASKED },
       parts = {
         { piece = "lights.glass_lamp", x = -11, z = 13, f = 0 }, -- legends r8: inside the narrowed front
         { piece = "lights.glass_lamp", x = 11, z = 13, f = 0 },
@@ -27,6 +28,10 @@ return {
   npcs = {
     { id = "i2_ilka_town", char = 118, x = -28, y = 0, z = 290, f = 0, talk = "i2.talk_ilka_town", name = "i2.ilka_name",
       when = { all = { OFFER, { any = { { flag = "i2.asked", is = false }, { flag = "i2.beat_sluice" } } } } } },
+    -- sewer1 (user 2026-12-22): while the Waterworks are broken the city's water is gone (plus/sewer/PhenacDry) - two locals
+    -- at the dry south fountain say so (gone once ILKA's refill scene has played)
+    { id = "i2_dry_carrier", char = 16, x = -74, y = 0, z = 206, f = 90, talk = "i2.talk_dry_a", name = "i2.dry_a_name", when = DRY },
+    { id = "i2_dry_kid", char = 48, x = 40, y = 0, z = 234, f = 200, talk = "i2.talk_dry_b", name = "i2.dry_b_name", when = DRY },
     { id = "sq14_pippa", char = 49, x = -46, y = 0, z = 320, f = 0, talk = "sq14.talk_pippa", name = "sq14.pippa_name",
       when = { all = { OFFER, ASKED } } },
   },
@@ -39,7 +44,7 @@ return {
     -- SQ14: four coins where the plaza's water ran low
     { id = "sq14_coin1", x = -44, y = 0, z = 270, w = 14, d = 14, script = "sq14.coin1", when = { flag = "sq14.asked" } },
     { id = "sq14_coin2", x = 130, y = 0, z = 252, w = 14, d = 14, script = "sq14.coin2", when = { flag = "sq14.asked" } },
-    { id = "sq14_coin3", x = -6, y = 0, z = 312, w = 14, d = 14, script = "sq14.coin3", when = { flag = "sq14.asked" } },
+    { id = "sq14_coin3", x = 14, y = 0, z = 300, w = 14, d = 14, script = "sq14.coin3", when = { flag = "sq14.asked" } }, -- sewer2: was 8 u from I1's trail sign - A (touchtext1: coins are A-only) read the sign instead
     { id = "sq14_coin4", x = 56, y = 0, z = 318, w = 14, d = 14, script = "sq14.coin4", when = { flag = "sq14.asked" } },
   },
 }

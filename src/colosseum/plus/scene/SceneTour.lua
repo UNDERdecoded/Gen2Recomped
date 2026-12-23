@@ -76,7 +76,7 @@ function M.highlights(def, content)
   for _, d in ipairs(def.doors or {}) do
     local to = d.to and d.to.room
     local room = to and content and content.rooms and content.rooms[to]
-    if room or not content then
+    if (room or not content) and not d.noTour then -- roadhm2: a secret mouth (road/RoadHm1: `noTour`) is no tour highlight - R3's stash tunnel showed "SNAGEM STASH" on arrival
       local near = false
       for _, o in ipairs(seg.stops or {}) do if type(o.x) == "number" and type(o.z) == "number" and abs(o.x - d.x) + abs(o.z - d.z) < 450 then near = true end end -- (scenes2: every stop, a merged one too)
       if not near then add(d, "door", 2, room and room.title or nil) end
@@ -170,7 +170,8 @@ function M.plan(def, content, lx, lz, opts)
   local endK = dir > 0 and "b" or "a"
   local e = seg[endK] or {}
   M.stats.planned = M.stats.planned + 1
-  return { spots = spots, dir = dir, length = L, dest = { title = e.title or "", z = dir > 0 and L or 0 } }
+  local okT, dt = pcall(function() return require("src.colosseum.plus.PlusStoryText").endTitle(e, opts.field) end) -- fix-plus 1: a story-aware end title
+  return { spots = spots, dir = dir, length = L, dest = { title = (okT and dt) or e.title or "", z = dir > 0 and L or 0 } }
 end
 
 -- a road direction (road units) -> a world yaw

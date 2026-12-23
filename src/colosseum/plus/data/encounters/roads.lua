@@ -93,20 +93,20 @@ return {
       { species = 198, min = 31, max = 34, weight = 2 },  -- Murkrow
       { species = 228, min = 31, max = 34, weight = 2 },  -- Houndour
     } },
-    -- R8 Phenac -> Realgam Tower: the paved tower highway
+    -- R8 Phenac -> Realgam Tower: the paved tower highway (fix-plus 1: Lv 28-32, the user meets it right after Phenac)
     { id = "r8_sand", stage = "M1_out_bf", mons = {
-      { species = 37, min = 38, max = 41, weight = 3 },   -- Vulpix
-      { species = 58, min = 38, max = 41, weight = 3 },   -- Growlithe
-      { species = 28, min = 39, max = 42, weight = 2 },   -- Sandslash
+      { species = 37, min = 28, max = 31, weight = 3 },   -- Vulpix
+      { species = 58, min = 28, max = 31, weight = 3 },   -- Growlithe
+      { species = 28, min = 28, max = 31, weight = 2 },   -- Sandslash
     } },
     { id = "r8_rocks", stage = "M1_out_bf", mons = {
-      { species = 75, min = 39, max = 42, weight = 3 },   -- Graveler
-      { species = 207, min = 39, max = 42, weight = 2 },  -- Gligar
+      { species = 75, min = 28, max = 31, weight = 3 },   -- Graveler
+      { species = 207, min = 28, max = 31, weight = 2 },  -- Gligar
     } },
     { id = "r8_night", stage = "M1_out_bf", mons = {
-      { species = 93, min = 38, max = 41, weight = 3 },   -- Haunter
-      { species = 229, min = 40, max = 42, weight = 1 },  -- Houndoom
-      { species = 42, min = 38, max = 41, weight = 3 },   -- Golbat
+      { species = 93, min = 28, max = 31, weight = 3 },   -- Haunter
+      { species = 229, min = 28, max = 30, weight = 1 },  -- Houndoom
+      { species = 42, min = 28, max = 31, weight = 3 },   -- Golbat
     } },
     -- R9 Outskirt Stand -> the Snagem hideout: the deep canyon
     { id = "r9_sand", stage = "S1_out_bf", mons = {

@@ -43,7 +43,7 @@ return {
       fog = { 800, 2200, 0.4, 0.2, 0.13 } },
     terrain = {
       surfaces = { rock = ROCK, bank = BANK, ash = ASH },
-      sink = 9,
+      sink = 0, -- polishC2: the FLOW at the floor's level (at 9 the cut channel left LavaShape's 6 u row rects under the ash floor - only TownFx's shimmer sheets showed, a pale banded veil; the lava now glows, cracks and drifts)
       cliffs = { surface = "rock" },
       lumps = {
         { x = -200, y = -9, z = 60, r = 12, h = 24 }, { x = 160, y = -9, z = 90, r = 13, h = 28 }, { x = 220, y = -9, z = 10, r = 10, h = 18 },
@@ -60,6 +60,7 @@ return {
   backdrop = { kind = "ash", x0 = -260, z0 = -320, x1 = 260, z1 = 440 }, -- (prologue/P1Backdrop "ash", umbral/E4Link: no void past the caldera)
   shape = {
     cell = 6, fill = "lava", every = 3, tall = 64, low = 10, crags = 0.015,
+    flow = { -1, 0.15, 0.45 }, -- polishC2: THE FLOW crawls east -> west (its own direction; LavaShape's default ran it north)
     rockTint = { 236, 190, 166 },   -- postgame5: the sculpted rock a shade lighter (its grain reads)
     -- the caldera's inner walls round the floor (rock), MAGMA POOLS left by the last flow (lava) in the floor's corners
     fillRects = { { -260, -320, 260, -236, fill = "rock" }, { -260, -320, -214, 440, fill = "rock" }, { 214, -320, 260, 440, fill = "rock" },

@@ -151,4 +151,28 @@ end
 -- framing camera, roadCam pitch 0.62): each inner block south of a walk is drawn as a low rock shelf with rubble along its
 -- north side, deep enough for that camera (polish/PolishEdge.cutWalls; collision and layout unchanged)
 room.ground.camCut = { h = 9, south = "split", pitch = 0.62 } -- (h 9 = the porch walls' height)
+-- polishA BEGIN (POLISH A, 2026-12-21; the per-actor scan, kit polish_A PART SCANA): the cave's item crates stood in the back
+-- corners INSIDE the rock / on the relief mounds, and each crate (outskirt.crate_weathered_b, a 59 x 62 u stack) wore a
+-- collider so big that Wes could never stand within the find's reach (road/RoadFinds REACH 16) - the items could not be
+-- taken. The finds move out onto the open floor (the scan's nearest free cell of the walk) and their crates go with them,
+-- a single crate's size with a crate-sized collider.
+do
+  local MOVE = {
+    ["r2_grotto_f1"] = { -88, -200, "r2_grotto_box1" },
+    ["r2_grotto_f2"] = { 96, -164, "r2_grotto_box2" },
+  }
+  for _, e in ipairs(room.finds or {}) do
+    local m = MOVE[e.id]
+    if m then
+      e.x, e.z = m[1], m[2]
+      for _, p in ipairs(room.props or {}) do
+        if m[3] and p.id == m[3] then p.x, p.z, p.scale, p.coll = m[1], m[2], 0.42, { "cyl", r = 7 } end
+      end
+    end
+  end
+  -- (the relief keeps a flat pad under each find: ROAD round 8 read room.finds above, before this move)
+  local R = room.ground and room.ground.polish and room.ground.polish.relief
+  if R then R.flat = R.flat or {}; for _, m in pairs(MOVE) do R.flat[#R.flat + 1] = { m[1], m[2], 18 } end end
+end
+-- polishA END
 return room

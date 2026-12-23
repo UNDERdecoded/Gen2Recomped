@@ -68,6 +68,8 @@ return {
     mist = { { 0, 0, 0, y = 2, c = { 0.45, 0.45, 0.5 }, a = 0.10 } },
   },
   -- the cage's POKeMON (a disc model by reference) until the cell is cracked
+  -- polishC: the melted ice wall's water stands in the rail gap (an animated sheet over the puzzle's still meltwater)
+  ocean = { lake = { water = {}, when = { flag = "e2.p2" }, y = 0.9, minY = 0.4, dim = 0.55, sheets = { { { -30, -20 }, { 0, -24 }, { 30, -19 }, { 32, 2 }, { 0, 6 }, { -31, 1 } } } } },
   legendShow = { species = 86, x = -54, y = 0, z = -186, f = 0, h = 8, when = { flag = "e2.c2", is = false } },
   obstacles = {
     { id = "e2_p2_ice", kind = "type", thing = "ice_wall", x = 0, y = 0, z = -9, f = 0, w = 48, d = 12, h = 30, flag = "e2.p2", look = "e2.p2_look", hint = "e2.p2_hint", solvedLine = "e2.p2_solved", doneLook = "e2.p2_done" },
@@ -99,7 +101,7 @@ return {
     { id = "chiller_w", piece = "cipher_lab.machine_pipes", x = -120, y = 0, z = -120, f = 90, scale = 0.60 },
     { id = "chiller_e", piece = "cipher_lab.generator", x = 120, y = 0, z = -120, f = 270, scale = 0.60 },
     { id = "ice_crates", piece = "pyrite.crates_red_teal", x = -116, y = 0, z = 110, f = 90, scale = 0.80 },
-    { id = "hooks", piece = "under.pipe_hook", x = 118, y = 0, z = 90, f = 270, scale = 1.00 },
+    { id = "hooks", piece = "cipher_lab.steel_cylinders", x = 116, y = 0, z = 90, f = 270, scale = 0.80 }, -- polishC: the chillers' gas cylinders (the hooked pipe drew as a floating black bar)
   },
   doors = {
     { id = "to_out", x = 0, y = 0, z = 212, r = 10, to = { room = "M2_out", entry = 1, building = "e2_c2_icehouse" } },

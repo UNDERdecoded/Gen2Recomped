@@ -96,6 +96,12 @@ return {
     { id = "lq11_vault_aid", x = -170, y = 0, z = 70, w = 10, d = 10, script = "lq11.first_aid", uxHint = "heal" },
   },
   props = {
+    { id = "pD2_d1", piece = "cipher_lab.floor_clamp", x = -60, y = 0, z = 164, f = 225, scale = 0.92, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "under.metal_box", x = 56, y = 0, z = 160, f = 60, scale = 0.55, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "cipher_lab.steel_cylinder", x = -55, y = 0, z = 141, f = 165, scale = 0.59, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "cipher_lab.metal_crate", x = 66, y = 0, z = 132, f = 285, scale = 0.57, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "cipher_lab.floor_clamp", x = -122, y = 0, z = 196, f = 195, scale = 1.02, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "under.metal_box", x = -82, y = 0, z = 127, f = 270, scale = 0.64, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     -- the FROST BRAND's engine (east bay)
     { id = "lq11_brand", piece = "cipher_lab.generator", x = 176, y = 0, z = 20, f = 270, scale = 0.8 },
     { id = "lq11_brand_pipes", piece = "cipher_lab.machine_pipes", x = 170, y = 0, z = 60, f = 270, scale = 0.6 },

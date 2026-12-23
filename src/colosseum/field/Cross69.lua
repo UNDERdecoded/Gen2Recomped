@@ -68,6 +68,7 @@ end
 function M.owns(ev, k)
   if not M.ON or M.KEEP_ARM or not k or k.m ~= 1 or not (ev and ev.f and ev.f.coll) then return false end
   if not M.discFloor(ev.f.rec) then M.stats.kept = M.stats.kept + 1; return false end -- story72: see M.discFloor
+  if k.near42 then M.stats.near = (M.stats.near or 0) + 1; return false end -- r84: Realgam's come-near door rows (common fn 12, METHOD 2: the swept sphere) that field/Round42 hands on as warps are not walk-into rows: the crossing-only rule never fired on the tower 2F cabin (its plane stands on a wall, z -32.1) - the ending's way in
   return planeTris(ev, k.t)
 end
 

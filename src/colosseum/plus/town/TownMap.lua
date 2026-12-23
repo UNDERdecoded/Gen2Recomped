@@ -23,8 +23,11 @@ local function session()
   return B and B.active
 end
 
--- the towns the map may show: { { id, title, near, dx, dy, entry } } (pure over content + the road record)
-function M.towns(content, roadRec)
+-- the towns the map may show: { { id, title, near, dx, dy, at, entry, blurb, fly } } (pure over content + the road record)
+-- mapmarks1: opts = { fly = true when the map is FLY's, flag = fn(cond) -> bool for `visitedIf` }; a town with `fly = true`
+-- (no road reaches it / leaving needs an HM) is listed on FLY's map only; `visitedIf` (a PlusCond) counts as a visit for
+-- saves made before the town had a marker; `at = { x, y }` = its marker's spot on the map (else near's marker + dx / dy)
+function M.towns(content, roadRec, opts)
   local out = {}
   local seen = roadRec and roadRec.visited or {}
   local ids = {}
@@ -33,8 +36,10 @@ function M.towns(content, roadRec)
   for _, id in ipairs(ids) do
     local r = content.rooms[id]
     local tm = type(r.townMap) == "table" and r.townMap or nil
-    if tm and tm.near and seen[id] then
-      out[#out + 1] = { id = id, title = r.title or id, near = tm.near, dx = tm.dx or 16, dy = tm.dy or -16, entry = tm.entry or 1, blurb = tm.blurb, icon = tm.icon } -- ice: + icon
+    local was = tm and (seen[id] or (tm.visitedIf and opts and opts.flag and opts.flag(tm.visitedIf))) -- mapmarks1
+    if tm and tm.fly and not (opts and opts.fly) then was = false end -- mapmarks1: FLY-only towns
+    if tm and (tm.near or tm.at) and was then
+      out[#out + 1] = { id = id, title = tm.title or r.title or id, near = tm.near, dx = tm.dx or 16, dy = tm.dy or -16, at = tm.at, entry = tm.entry or 1, blurb = tm.blurb, icon = tm.icon, fly = tm.fly } -- ice: + icon -- mapmarks1: at / title / fly
     end
   end
   return out
@@ -47,35 +52,36 @@ function M.maskOf(dx, dy)
 end
 local OPP = { [1] = 4, [2] = 8, [4] = 1, [8] = 2 }
 
--- add the towns to an open map screen
+-- add the towns to an open map screen (mapmarks1: markers / links / description by town/MapMarks - the disc's own marker)
 function M.add(scr, list)
   local st, f = scr.st, scr.f
   local function elOf(name)
+    if type(name) == "string" and name:sub(1, 5) == "plus:" then return nil end
     local rid
     for _, rec in ipairs(f.rooms or {}) do if rec.name == name and rec.field then rid = rec.field.rid; break end end
     if not rid then return nil end
     for _, p in ipairs(st.places) do if p.floor == rid and st.shown[p.part] then return p.part end end
     return nil
   end
-  local links, added = {}, {}
+  local added, byId = {}, {}
   for k, t in ipairs(list) do
     local en = elOf(t.near)
-    local ax, ay = scr.posOf(en)
-    if ax then
+    local x, y
+    if t.at then x, y = t.at[1], t.at[2] else local ax, ay = scr.posOf(en); if ax then x, y = ax + t.dx, ay + t.dy end end
+    if x then
       local id = M.BASE + k
-      local x, y = ax + t.dx, ay + t.dy
       scr.pos[id] = { math.floor(x + 0.5), math.floor(y + 0.5) }
       st.shown[id] = true
       st.choosable[#st.choosable + 1] = id
-      t.el = id
+      t.el, t.nearEl = id, en
       added[#added + 1] = t
-      local m = M.maskOf(t.dx, t.dy)
-      links[#links + 1] = { from = en, to = id, dir = m, plusTown = true }
-      links[#links + 1] = { from = id, to = en, dir = OPP[m], plusTown = true }
+      byId[t.id] = t
+      local blurb
+      pcall(function() blurb = require("src.colosseum.plus.town.MapMarks").text(t.blurb) end)
+      t.lines = require("src.colosseum.plus.town.MapMarks").lines(t.title, blurb or "A town on the volcano's flank.")
     end
   end
-  for _, k in ipairs(st.links or {}) do links[#links + 1] = k end
-  st.links = links
+  for _, t in ipairs(added) do if not t.nearEl and byId[t.near] then t.nearEl = byId[t.near].el end end -- a town beside another + town
   scr.plusTowns = added
   M.stats.towns = M.stats.towns + #added
   -- the map opened in the town itself: the cursor starts on its marker
@@ -84,9 +90,11 @@ function M.add(scr, list)
     if t.id == here then
       local WM = require("src.colosseum.worldmap.WorldMap")
       local ix = WM.indexOf(st, t.el)
-      if ix then st.cur = ix end
+      if ix then st.cur, st.sel, st.target = ix, ix, ix end
     end
   end
+  local okM, errM = pcall(function() require("src.colosseum.plus.town.MapMarks").sync(scr) end)
+  if not okM then M.lastError = tostring(errM) end
   return added
 end
 
@@ -109,7 +117,8 @@ function M.install()
     if scr and s and tr then
       local ok, err = pcall(function()
         local Net = require("src.colosseum.plus.road.RoadNet")
-        M.add(scr, M.towns(s.watcher.content, Net.record(s.store)))
+        local fl = function(cnd) local okC, v = pcall(function() return s.field:cond(cnd, E.f) end); return okC and v end -- mapmarks1
+        if tr.mode ~= "drive" then M.add(scr, M.towns(s.watcher.content, Net.record(s.store), { fly = tr.fly, flag = fl })) end -- mapmarks1: FLY / FAST TRAVEL only
       end)
       if not ok then M.lastError = tostring(err) end
       M.stats.opened = M.stats.opened + 1
@@ -119,12 +128,14 @@ function M.install()
   local oDraw = S.draw
   function S:draw(L)
     local r = oDraw(self, L)
-    if self.plusTowns and #self.plusTowns > 0 and self.state ~= "done" then pcall(M.draw, self, L) end
+    if self.plusTowns and #self.plusTowns > 0 and self.state ~= "done" and not self.mapMarks then pcall(M.draw, self, L) end -- mapmarks1: the disc's markers draw them
     return r
   end
   local oDecide = S.decide
   function S:decide()
     local t = self.plusTowns and self.state == "run" and not self.st.moving and M.townAt(self)
+    local hereT = t and self.E and self.E._plusTravel and self.E._plusTravel.here -- mapmarks1: the town Wes is in = no journey (as the disc's own floor)
+    if t and hereT == t.id then self:menuSound("decide"); self.result = { floor = self.st.here, journey = false }; self.state, self.t = "out", 0; return true end -- mapmarks1
     if t then
       self:menuSound("decide")
       self.result = { plusTown = t }

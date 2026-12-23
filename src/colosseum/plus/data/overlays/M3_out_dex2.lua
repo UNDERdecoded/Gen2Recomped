@@ -18,7 +18,7 @@ return {
     -- in front of it, the path from the south entrance meets the lawn west of it, nothing walks behind or past it; the door
     -- faces the default camera (south)
     { id = "dc_gate", style = "agate", kit = "shell_hut", x = -66, y = 40, z = 52, f = 0, w = 30, d = 22, windows = 1,
-      door = { at = 0, to = { room = "plus:agate_daycare", entry = 1 } },
+      door = { stepIn = true, at = 0, to = { room = "plus:agate_daycare", entry = 1 } },
       parts = {
         { piece = "agate.stump", x = 20, z = 13, f = 0, scale = 0.5 },
       } },

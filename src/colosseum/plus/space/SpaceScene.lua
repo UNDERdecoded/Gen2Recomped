@@ -192,6 +192,7 @@ function M.drawScreen(s, f, vw, vh)
     g.rectangle("fill", 0, vh - h, vw, h)
   end
   local T = M.title
+  do local CT = package.loaded["src.colosseum.plus.ux.CineText"]; if CT and CT.ownsSceneTitle() then T = nil end end -- cinetext1: the title is drawn in screen space, smooth (plus/ux/CineText via SceneCam.drawOverlay)
   if T then
     local a = min(1, T.t / 0.6, (T.d - T.t) / 0.6)
     if a > 0 then

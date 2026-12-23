@@ -7,6 +7,7 @@ return {
   exitMarks = true, -- polish4: every building's interior gets its way out framed and lit (assets/Buildings -> polish/PolishExit)
   base = "M1_houseA_1F",
   title = "DRIFTWOOD ISLE",
+  townMap = { near = "plus:saltwind_cove", at = { 180, 214 }, entry = 1, blurb = "mapmarks.driftwood_isle" }, -- mapmarks1: across the sea from the cove (town/MapMarks); lands on the island's square
   entries = { { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, -500, 180 } },
   ground = {
     seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
@@ -122,7 +123,7 @@ return {
       z = -20,
       f = 12, -- polish4: turned +12 deg (door still toward the camera)
       sign = { w = 30, h = 7, y = 20 },
-      door = { at = 0, to = { room = "plus:driftwood_pc", entry = 1 }, back = 2 },
+      door = { stepIn = true, at = 0, to = { room = "plus:driftwood_pc", entry = 1 }, back = 2 },
       interior = {
         room = "plus:driftwood_pc",
         title = "DRIFTWOOD REST HOUSE",
@@ -143,7 +144,7 @@ return {
       z = -20,
       f = 0,
       sign = { w = 30, h = 7, y = 20 },
-      door = { at = 0, to = { room = "plus:driftwood_mart", entry = 1 }, back = 3 },
+      door = { stepIn = true, at = 0, to = { room = "plus:driftwood_mart", entry = 1 }, back = 3 },
       interior = {
         room = "plus:driftwood_mart",
         title = "ISLAND STORE",
@@ -164,7 +165,7 @@ return {
       x = 190,
       z = 80,
       f = 342, -- polish1: its door faces the camera (was f 270: the door faced east, the side to the camera) -- polish4: turned -18 deg (door still toward the camera)
-      door = { at = 0, to = { room = "plus:driftwood_elder", entry = 1 }, back = 4 },
+      door = { stepIn = true, at = 0, to = { room = "plus:driftwood_elder", entry = 1 }, back = 4 },
       interior = {
         room = "plus:driftwood_elder",
         title = "ELDER'S HOUSE",

@@ -164,6 +164,9 @@ return {
     { id = "lq15_roots_at", x = 0, y = 0, z = -234, w = 40, d = 8, script = "lq15.roots", when = { flag = "lq15.hours", is = false } },
   },
   props = {
+    { id = "pD_heart_arch", piece = "agate.root_arch", x = 0, y = 0, z = -314, f = 0, scale = 1.1, solid = false }, -- polishD: the root wall's archway over the way into the heart
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 280, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 280, f = 0, solid = false }, -- polishD way-out marker
     -- the HOUR STONES (ruin columns by reference) round the clearing
     { id = "hour_night", piece = "original3.ruin_column", x = -62, y = 0, z = -110, f = 90, scale = 1.1 },
     { id = "hour_dusk", piece = "original3.ruin_column", x = -30, y = 0, z = -170, f = 30, scale = 1.1 },

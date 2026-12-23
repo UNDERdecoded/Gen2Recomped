@@ -65,7 +65,9 @@ function M.attachBattle(ba)
     local cls = getmetatable(self) and getmetatable(self).__index
     local vp, view = cls.camera(self, vw, vh, ...)
     if not M.OFF and vp and view then
-      local ok, vp2 = pcall(M.extend, vp, view, M.FAR)
+      local far = M.FAR
+      pcall(function() far = require("src.colosseum.models.Sky23").farFor(self.stage and self.stage.info, M.FAR) end) -- xd23 sky: the stage's own bounds (XD's ship deck sky lies past 16,000)
+      local ok, vp2 = pcall(M.extend, vp, view, far)
       if ok and vp2 then return vp2, view end
     end
     return vp, view
@@ -75,8 +77,10 @@ end
 -- a field: its far plane (Field:camera uses self.far) at least FAR
 function M.field(f)
   if M.OFF or not f then return end
-  if (f.far or 0) < M.FAR then
-    f.far = M.FAR
+  local want = M.FAR
+  pcall(function() want = require("src.colosseum.models.Sky23").farFor(f.room and f.room.info, M.FAR) end) -- xd23 sky: the room's own bounds
+  if (f.far or 0) < want then
+    f.far = want
     M.stats.fields = M.stats.fields + 1
   end
 end

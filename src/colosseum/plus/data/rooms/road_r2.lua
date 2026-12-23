@@ -232,7 +232,7 @@ local R2 = {
       y = -145,
       z = 22830,
       f = 1,
-      door = { at = 0, to = { room = "plus:wash_depot_barracks", entry = 1 }, back = 7, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:wash_depot_barracks", entry = 1 }, back = 7, r = 22 },
       interior = {
         room = "plus:wash_depot_barracks",
         title = "DEPOT BARRACKS",
@@ -266,7 +266,7 @@ local R2 = {
       y = -145,
       z = 22830,
       f = 1,
-      door = { at = 0, to = { room = "plus:wash_depot_hq", entry = 1 }, back = 8, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:wash_depot_hq", entry = 1 }, back = 8, r = 22 },
       interior = {
         room = "plus:wash_depot_hq",
         title = "DEPOT OFFICE",
@@ -288,7 +288,7 @@ local R2 = {
       y = -145,
       z = 22830,
       f = 1,
-      door = { at = 0, to = { room = "plus:wash_depot_store", entry = 1 }, back = 9, r = 22 },
+      door = { stepIn = true, at = 0, to = { room = "plus:wash_depot_store", entry = 1 }, back = 9, r = 22 },
       interior = {
         room = "plus:wash_depot_store",
         title = "DEPOT STORE",
@@ -413,4 +413,22 @@ do
   for _, b in ipairs(room.buildings or {}) do local t = turn[b.id]; if t then b.f = ((b.f or 0) + t) % 360 end end
 end
 -- ROAD round 7 ANGLES END
+-- polishA BEGIN (POLISH A, 2026-12-21; user: "the doorways are proper doorways"): the WASH-BEND OASIS door stood on open sand -
+-- now a wind-cut rock arch over the way in between two hoodoo shoulders, palms either side and a signpost (the stop's decor:
+-- road units relative to the stop at -900, 9800, seated on the land; the opening toward the road at +x).
+do
+  for _, s in ipairs(room.segment.stops or {}) do
+    if s.id == "wash_oasis" then
+      s.decor = s.decor or {}
+      local D = s.decor
+      D[#D + 1] = { "desert.rock_arch", -34, 0, 90, 0.9, solid = false } -- polishA
+      D[#D + 1] = { "desert.hoodoo_a", -62, -88, 90, 0.8 } -- polishA
+      D[#D + 1] = { "desert.hoodoo_b", -62, 88, 270, 0.8 } -- polishA
+      D[#D + 1] = { "phenac.palm", -4, -48, 0, 1.0 } -- polishA
+      D[#D + 1] = { "original.palm_short", -4, 50, 40, 1.2 } -- polishA
+      D[#D + 1] = { "original3.signpost_old", 10, -30, 90, 1.2, solid = false } -- polishA
+    end
+  end
+end
+-- polishA END
 return room

@@ -753,4 +753,6 @@ function C:hudLine()
     self.fadeA, #self.waits, self:partnerShown() and (self.follow and "follows" or "held") or "-", n)
 end
 
+do local oNew = C.new; function C.new(...) pcall(function() require("src.colosseum.field.RuiFollow2").install() end); return oNew(...) end end -- fixcore2: Rui follows in rooms with no script loop (the + rooms) and stands where she can (field/RuiFollow2)
+
 return C

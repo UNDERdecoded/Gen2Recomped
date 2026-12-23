@@ -37,7 +37,7 @@ return {
   outdoors = true,
   -- 1 = SURFed in from the Whirl Shoals (the open sea, south); 2 = out of the drowned cave (its ledge)
   entries = { { 0, 0, 740, 180 }, { 84, 3, -222, 180 } },
-  ground = {
+  ground = { portalsE = { { x = 84, z = -252, y = 3, w = 26, h = 19, face = 0, depth = 12 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "canyon", seatProps = true, x0 = -800, z0 = -800, x1 = 800, z1 = 800,
     wallH = -2,
     dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = PAVE },
@@ -100,7 +100,7 @@ return {
     { id = "tw_pip", char = 43, x = 120, y = 5, z = 560, f = 220, talk = "tw_shells.talk_pip", name = "tw.pip_name" },
     { id = "tw_oswin", char = 29, x = 470, y = 5, z = -270, f = 200, talk = "tw.talk_oswin", name = "tw.oswin_name" },
     { id = "tw_rook", char = 27, x = -10, y = 5, z = 490, f = 30, trainer = "tw.rook", sight = 90, name = "tw.rook_name" },
-    { id = "tw_marlo", char = 92, x = -170, y = 9, z = 500, f = 40, trainer = "tw.marlo", sight = 100, name = "tw.marlo_name" },
+    { id = "tw_marlo", char = 92, x = -128, y = 5, z = 468, f = 250, --[[ polishE2: was inside the beached hulk (-170, 9, 500): stood at y 0 under its deck ]] trainer = "tw.marlo", sight = 100, name = "tw.marlo_name" },
   },
   triggers = {
     { id = "tw_arrive", x = 0, y = 0, z = 700, w = 200, d = 50, h = 30, script = "tw.arrive", when = { flag = "tw.arrived", is = false } },
@@ -117,6 +117,15 @@ return {
     { id = "tw_east", x = 480, y = 5, z = 60, w = 80, d = 220, h = 30, table = "dex_evo.tidewrack_beach", night = "dex_evo.tidewrack_night", rate = 0.02 },
   },
   props = {
+    { id = "pe2_d1_1", piece = "station_pole.shore_life", x = 2, y = 0, z = 436, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_2", piece = "original3.barnacle_rock", x = 20, y = 0, z = 430, f = 30, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d1_3", piece = "original.coral_rock", x = -14, y = 0, z = 446, f = 0, scale = 0.7 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_1", piece = "station_pole.shore_life", x = 60, y = 0, z = 440, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_2", piece = "original3.barnacle_rock", x = 78, y = 0, z = 434, f = 30, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d2_3", piece = "original.coral_rock", x = 44, y = 0, z = 450, f = 0, scale = 0.7 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d3_1", piece = "station_pole.shore_life", x = -46, y = 0, z = 470, f = 0, solid = false }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d3_2", piece = "original3.barnacle_rock", x = -28, y = 0, z = 464, f = 30, scale = 0.8 }, -- polishE2: density (REF11 near / walk)
+    { id = "pe2_d3_3", piece = "original.coral_rock", x = -62, y = 0, z = 480, f = 0, scale = 0.7 }, -- polishE2: density (REF11 near / walk)
     -- the wreck-strewn beach
     { id = "b_wreck1", piece = "snagem.wreck_hull", x = 260, y = 5, z = 540, f = 40, scale = 0.5, solid = false },
     { id = "b_boat1", piece = "original2.rowboat", x = 80, y = 5, z = 470, f = 110, solid = false },

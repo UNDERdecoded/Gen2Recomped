@@ -150,8 +150,12 @@ function M.draw(f, L)
   if s.view == nil then
     local ok, v = pcall(S17.view, s, { species = 250, pid = 0 })
     s.view = ok and v or false
+    if s.view and s.view.cam then pcall(require("src.colosseum.field.HoOh78").apply, s.view, require("src.colosseum.field.HoOh78").doc(s.f), W / H) end -- story78: the game's camera (sequence 161, field/HoOh78)
   end
-  if s.view and s.view.model and s.view.cam then
+  if s.view and s.view.model and s.view.cam and s.view.hooh78 then -- story78: full screen through the game's camera
+    local ok, cv = pcall(S17.render, s.view, W, H)
+    if ok and cv then g.setColor(1, 1, 1, s.a); g.draw(cv, 0, 0) end
+  elseif s.view and s.view.model and s.view.cam then
     local side = math.floor(math.min(W, H) * 0.7)
     local ok, cv = pcall(S17.render, s.view, side, side)
     if ok and cv then

@@ -20,7 +20,7 @@ return {
   base = "M2_houseA_1F",
   title = "No. 3 ORE GALLERY",
   -- 1 = in from the haulage shaft's bottom station (south doorway); 2 = back from the holding cells (the head, north)
-  entries = { { 0, 0, 200, 180 }, { 0, 0, -206, 0 } },
+  entries = { { 0, 0, 200, 180 }, { 0, 0, -206, 0 }, { -126, 0, -184, 90 }, { 126, 0, -172, 270 } }, -- legends22: 3 = back from the old No. 1 drift (SQ17); legends25: 4 = back from the OLD ORE LINE (SQ18)
   ground = {
     seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -160, z0 = -240, x1 = 160, z1 = 230,
@@ -35,7 +35,9 @@ return {
       -- the rotten floor's side ribs
       { -160, -80, -96, 80, 28 }, { 96, -80, 160, 80, 28 },
       -- the north passage (the ore crates block it)
-      { -160, -140, -32, -80, 28 }, { 32, -140, 160, -80, 28 },
+      -- legends23 (build-right c SOUTH MED x2): west of the rotten floor the rib is the camera side of the head's SW corner (the
+      -- spoil bench, the old drift's alcove) - a low rock step there; the rest of the rib keeps its 28 u
+      { -160, -140, -96, -80, 10 }, { -96, -140, -32, -80, 28 }, { 96, -140, 160, -80, 10 }, { 32, -140, 96, -80, 28 }, -- (the low east step listed first: tests/colosseum_legends7 reads the passage's east edge from the last east piece) -- legends25: the east side mirrors it (the OLD ORE LINE's drift door, SQ18: c SOUTH MED from its alcove)
       -- the gallery head's rock corners
       { -160, -240, -136, -210, 40 }, { 136, -240, 160, -210, 40 },
     },
@@ -55,6 +57,9 @@ return {
       },
     },
     polish = {
+      doorways = { { x = 0, z = -240, f = 0, kind = "door", w = 15, h = 22, depth = 3, s = "iron", s2 = "conc" },
+        { x = -146, z = -184, f = 90, kind = "mine", w = 15, h = 22, depth = 3, s = "wood", s2 = "wood" },
+        { x = 148, z = -172, f = 270, kind = "mine", w = 15, h = 22, depth = 3, s = "wood", s2 = "wood" } }, -- legends25: the OLD ORE LINE's timber set in the head's east wall (SQ18; f 270 = facing west, into the head) -- legends22: the old No. 1 drift's timber set (SQ17) -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = { inset = 5, peaks = 22, tint = { 206, 182, 162 } },
       scree = { n = 1.3, r = 6, h = 4 },
       surfaces = { gravel = DIRT, conc = CONC },
@@ -64,7 +69,7 @@ return {
       },
       hall = {
         surfaces = { wood = TIMBER, iron = IRON, rail = RAIL },
-        pilasters = { every = 56, w = 7, d = 10, s = "wood", to = 76, cap = { h = 5, d = 3, s = "wood" } },
+        pilasters = { every = 56, w = 7, d = 10, s = "wood", to = 76, cap = { h = 5, d = 3, s = "wood" }, skip = { { -18, -240, 18, -226 } } }, -- polishB: pilasters skip the doorway
         ledges = { { y = 76, h = 5, d = 12, s = "wood" } },
         -- timber sets over the passages and the rotten floor's props
         posts = {
@@ -149,6 +154,7 @@ return {
     { id = "crates", kind = "type", thing = "heavy_crate", x = 0, y = 0, z = -110, f = 0, w = 64, d = 24, h = 26, flag = "i3.crates",
       look = "i3.crates_look", hint = "i3.crates_hint", solvedLine = "i3.crates_solved", doneLook = "i3.crates_done" },
     { id = "gallery_sign", kind = "sign", x = 60, y = 0, z = 196, f = 0, look = "i3.gallery_sign", piece = "original3.village_sign" },
+    { id = "sq18_line_sign", kind = "sign", x = 132, y = 0, z = -194, f = 270, look = "sq18.board_look", piece = "original3.village_sign", when = { flag = "i3.done" } }, -- legends25
   },
   legendSkins = { { id = "crates", piece = "outskirt.crate_weathered_b", scale = 0.5, unsolved = true } },
   npcs = {
@@ -160,7 +166,12 @@ return {
   },
   zones = { { id = "i3_gallery_wild", x = 0, y = 0, z = -190, w = 120, d = 40, h = 30, table = "dex_areas.rustgate_deep", rate = 0.03 } },
   props = {
-    { id = "l11_1", piece = "outskirt.crate_wheel", x = 140, y = 0, z = -163, f = 350, scale = 0.60 }, -- l11gen
+    { id = "sq17_station_cart", piece = "pol_b.handcar", x = 0, y = 0, z = 170, f = 0, scale = 0.8 }, -- legends22: an ore car at the station end (build-right density: near 51)
+    -- legends22: the old No. 1 drift's timber set in the gallery head's west wall (SQ17), boards across it until OLD JEB asks
+    { id = "sq17_drift_post_n", piece = "cipher_lab.pipe_post_a", x = -144, y = 0, z = -170, f = 0, solid = false },
+    { id = "sq17_drift_post_s", piece = "cipher_lab.pipe_post_a", x = -144, y = 0, z = -198, f = 0, solid = false },
+    { id = "sq17_drift_boards", piece = "relic_forest.plank_mossy", x = -150, y = 8, z = -184, f = 90, solid = false, when = { flag = "sq17.asked", is = false } },
+    { id = "l11_1", piece = "outskirt.crate_wheel", x = 88, y = 0, z = -152, f = 350, scale = 0.60 }, -- l11gen (legends25: was 140, -163 - in front of the OLD ORE LINE's drift door)
     { id = "l11_2", piece = "pyrite.barrel_lying", x = 113, y = 0, z = -153, f = 98, scale = 0.98 }, -- l11gen
     { id = "l11_3", piece = "pyrite.crates_barrel", x = 44, y = 0, z = -212, f = 27, scale = 0.60 }, -- l11gen
     { id = "l11_4", piece = "pyrite.barrel_lying", x = 43, y = 0, z = -226, f = 47, scale = 0.75, solid = false }, -- l11gen
@@ -186,6 +197,9 @@ return {
   },
   doors = {
     { id = "to_haulage", x = 0, y = 0, z = 252, r = 10, to = { room = "plus:i3_haulage", entry = 2 } },
-    { id = "to_cells", x = 0, y = 0, z = -232, r = 10, to = { room = "plus:i3_cells", entry = 1 } },
+    { id = "to_sump", x = -140, y = 0, z = -184, r = 10, to = { room = "plus:i3_sump", entry = 1 }, when = { flag = "sq17.asked" } }, -- legends22: the old No. 1 drift (SQ17; boarded until OLD JEB asks)
+    { id = "to_line", x = 142, y = 0, z = -172, r = 8, to = { room = "plus:sq18_line", entry = 1 }, when = { flag = "i3.done" } }, -- legends25: the OLD ORE LINE (SQ18)
+    { id = "to_cells", x = 0, y = 0, z = -232, r = 10, to = { room = "plus:i3_cells", entry = 1 },
+      look = { room = "M4_out", set = 2, x = 0, y = 0, z = -238.8, f = 0 }, stepIn = true }, -- polishB: the cells' steel door panel opens, Wes walks in (polish/DoorStepB)
   },
 }

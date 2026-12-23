@@ -205,7 +205,10 @@ return {
     { id = "p_car3", piece = "legends.boxcar_a", x = -110, y = 2.6, z = -128, f = 0, when = TRAIN },
     { id = "p_shunter", piece = "outskirt.locomotive", x = 0, y = 0, z = -128, f = 0, scale = 0.8, when = SHUNTER },
     -- the platform: the steel awning, lamps, benches, mail sacks and crates
-    { id = "p_awning", piece = "under.awning", x = 0, y = 0, z = -78, f = 0, scale = 0.9, solid = false },
+    -- polishB: the Under's steel awning drew as a 135 u black slab over the platform from the field camera (its top unlit):
+    -- two platform canopies on posts over the benches instead
+    { id = "p_awning", piece = "bk_outskirt.awning", x = -60, y = 0, z = -84, f = 0, solid = false },
+    { id = "p_awning2", piece = "bk_outskirt.awning", x = 60, y = 0, z = -84, f = 0, solid = false },
     { id = "p_lamp1", piece = "lights.street_lamp", x = -60, y = 0, z = -66, f = 0 },
     { id = "p_lamp2", piece = "lights.street_lamp", x = 60, y = 0, z = -66, f = 0 },
     { id = "p_bench1", piece = "original2.stone_bench", x = -96, y = 0, z = -80, f = 0 },

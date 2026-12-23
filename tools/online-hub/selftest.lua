@@ -441,6 +441,12 @@ function T.run()
     print("selftest: GTS section skipped (set POKEPORT_DATA_DIR to a game cache)")
   end
 
+  -- discord1: the Discord service (sign-in linking, invite pages, bot)
+  do
+    local okD, errD = pcall(function() require("selftest_discord")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
+    check(okD, "discord section ran: " .. tostring(errD))
+  end
+
   Util.clock = realClock
   Util.lanIP = realLanIP
   print(("LINK HUB SELFTEST: %d passed, %d failed"):format(passed, failed))

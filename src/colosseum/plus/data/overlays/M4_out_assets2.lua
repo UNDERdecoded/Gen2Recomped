@@ -21,7 +21,7 @@ return {
     -- front of the door; the sign and lamps sit against the facade beside the door (nothing out in the plaza)
     { id = "gym3", style = "under", kit = "shell_hall", wing = false, x = 22, y = 0, z = -106, f = 0, w = 28, d = 20, floors = 3, windows = 1,
       sign = { w = 26, h = 8, y = 32 },
-      door = { at = 0, to = { room = "plus:gym3_hall", entry = 1 }, when = GYM_OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym3_hall", entry = 1 }, when = GYM_OPEN },
       parts = {
         -- polish6: the standing gym sign (was x -19, z 13, out in the plaza's walk) is gone - in the niche it could only stand in
         -- front of the doorway (the piece keeps its size); the facade's own sign band, the emblem and the neon arrow name the gym

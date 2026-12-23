@@ -95,11 +95,13 @@ return {
     { id = "p1_home_sign", kind = "sign", x = 40, y = 0, z = -160, f = 0, look = "p1.home_sign", piece = "original3.signpost_old" },
   },
   npcs = {
-    { id = "p1_brisk", char = 108, x = 22, y = 0, z = 196, f = 180, talk = "p1.talk_brisk_canyon", name = "p1.brisk_name", when = NOT_HOME },
+    -- fix-plus 1 (user: "people standing inside the cliffs"): BRISK on the ENTRY SHELF (level 10) and the homestead's people on
+    -- its TERRACE (level 8) - plus17's shape pass raised those floors and left them at y 0, inside the rock
+    { id = "p1_brisk", char = 108, x = 22, y = 10, z = 196, f = 180, talk = "p1.talk_brisk_canyon", name = "p1.brisk_name", when = NOT_HOME },
     { id = "p1_brisk_after", char = 108, x = 30, y = 0, z = -160, f = 180, talk = "p1.talk_brisk_canyon", name = "p1.brisk_name", when = HOME },
-    { id = "p1_mira", char = 49, x = -10, y = 0, z = -262, f = 0, talk = "p1.talk_mira", name = "p1.mira_name" },
-    { id = "p1_osker", char = 14, x = -46, y = 0, z = -270, f = 20, talk = "p1.talk_osker", name = "p1.osker_name" },
-    { id = "p1_zig", char = 85, x = 6, y = 0, z = -258, f = 0, name = "p1.zig_name", talk = "p1.zig", when = NOT_HID },
+    { id = "p1_mira", char = 49, x = -10, y = 8, z = -262, f = 0, talk = "p1.talk_mira", name = "p1.mira_name" },
+    { id = "p1_osker", char = 14, x = -46, y = 8, z = -270, f = 20, talk = "p1.talk_osker", name = "p1.osker_name" },
+    { id = "p1_zig", char = 85, x = 6, y = 8, z = -258, f = 0, name = "p1.zig_name", talk = "p1.zig", when = NOT_HID },
   },
   props = {
     -- the homestead: pen fence, water tank, well, drums, the dry garden turning green round the well

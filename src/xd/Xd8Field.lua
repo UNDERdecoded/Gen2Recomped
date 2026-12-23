@@ -239,7 +239,7 @@ function M.natives(s, nat)
       for _, i in ipairs(list) do ok[i] = true end
       local function done(pick)
         local i = type(pick) == "number" and pick >= 0 and pick + 1
-        if i and ok[i] then M.purify(pt[i], s.state); s:log(("50.17 relic stone: %s purified"):format(tostring(pt[i].name))) end
+        if i and ok[i] then M.purify(pt[i], s.state); pcall(function() require("src.xd.Xd19Audio").play(s.f.cache, 0x3B5) end); s:log(("50.17 relic stone: %s purified"):format(tostring(pt[i].name))) end -- xd19: the purification sound 0x3B5 (0x80232E14)
         s.choice8 = (s.choice8 or 0) + 1
         w.closed = true
       end

@@ -135,10 +135,14 @@ local function drawOverhead(ghost, npc, camX, camY)
   end
   local ow = ghost.ow or Presence.ow
   local p = ow and ow.player
-  if p and math.abs((p.cellX or 0) - (npc.cellX or 0)) + math.abs((p.cellY or 0) - (npc.cellY or 0))
-           <= Presence.NAME_RANGE then
-    Presence.drawTag(member.name or "?", cx, head)
+  local near = p and math.abs((p.cellX or 0) - (npc.cellX or 0)) + math.abs((p.cellY or 0) - (npc.cellY or 0))
+           <= Presence.NAME_RANGE
+  if near then
+    Presence.drawTag(member.name or "?", cx, head, member.busy)
   end
+  -- onlinebusy1: a busy player (talking, a scene, a battle, a menu) wears a
+  -- small "..." mark over the head, near or far
+  if member.busy then Presence.drawBusyMark(cx, near and (head - Presence.tagHeight() - 1) or head) end
   g.setColor(1, 1, 1, 1)
 end
 
@@ -172,15 +176,39 @@ end
 -- the longest line a head bubble shows; the whole line is in the chat log
 Presence.BUBBLE_CHARS = 12
 
-function Presence.drawTag(name, cx, bottom)
+function Presence.drawTag(name, cx, bottom, busy)
   local g = love.graphics
   local w, Font = textWidth(name)
   local h = textHeight(Font) + 2
   local x, y = math.floor(cx - w / 2 - 2), math.floor(bottom - h)
-  g.setColor(1, 1, 1, 0.78)
+  -- busy (onlinebusy1): a grey tag, its name dimmed
+  if busy then g.setColor(0.55, 0.55, 0.55, 0.85) else g.setColor(1, 1, 1, 0.78) end
   g.rectangle("fill", x, y, w + 4, h)
   g.setColor(1, 1, 1, 1)
   drawText(Font, name, x + 2, y + 1)
+  if busy then
+    g.setColor(0.55, 0.55, 0.55, 0.45)
+    g.rectangle("fill", x, y, w + 4, h)
+  end
+  g.setColor(1, 1, 1, 1)
+end
+
+function Presence.tagHeight()
+  local _, Font = textWidth("A")
+  return textHeight(Font) + 2
+end
+
+-- the busy mark: a small grey pill with three dots, bottom at `bottom`
+function Presence.drawBusyMark(cx, bottom)
+  local g = love.graphics
+  local w, h = 13, 6
+  local x, y = math.floor(cx - w / 2), math.floor(bottom - h - 1)
+  g.setColor(0.25, 0.25, 0.25, 0.9)
+  g.rectangle("fill", x - 1, y - 1, w + 2, h + 2, 2, 2)
+  g.setColor(0.85, 0.85, 0.85, 1)
+  g.rectangle("fill", x, y, w, h, 2, 2)
+  g.setColor(0.2, 0.2, 0.2, 1)
+  for i = 0, 2 do g.rectangle("fill", x + 2 + i * 4, y + 2, 2, 2) end
   g.setColor(1, 1, 1, 1)
 end
 
@@ -264,8 +292,45 @@ function Presence.clear(ow)
   Presence.ghosts = {}
 end
 
--- start the step at the head of the queue
-local function startStep(g, t)
+-- MOTION (onlinebusy1, user report "other players' walking looks choppy").
+-- A ghost walks cell to cell at the sender's own step length (`d` frames),
+-- driven by its own clock, not by packet arrival:
+--   * every new cell is queued with a due time DELAY after it arrived (a
+--     small playout buffer), and an idle ghost starts walking only then, so
+--     the next cell is normally in before the current step ends;
+--   * a step that ends with the next cell queued flows straight into it
+--     (the leftover time carries over: no stand frame between steps);
+--   * the pace adapts: a backlog walks faster; a lost step is bridged by one
+--     guessed step (`predict`, below); a gap of more than SNAP cells (a warp,
+--     a long loss) snaps;
+--   * the walk cycle alternates feet every step (stepFlip), as NPC:update does.
+-- Presence.SMOOTH = false restores the round-1 motion (for before / after
+-- measurements).
+Presence.SMOOTH = true
+Presence.DELAY = 0.10        -- seconds of playout buffer
+Presence.STRETCH = 1.0       -- the last queued step (1 = none: a gap is bridged by `predict`)
+Presence.SNAP = 8            -- cells: further than this jumps
+Presence.PREDICT_FRESH = 0.70  -- a packet this recent may be followed by a guessed step
+Presence.PREDICT_HOLD = 0.6    -- a guessed step nobody confirms walks back after this
+
+local function stepDuration(g, nextCell)
+  local frames = (nextCell and nextCell.d) or 16
+  local dur = math.max(2, frames) / 60
+  if not Presence.SMOOTH then
+    if #g.queue > 0 then dur = dur * 0.6 end
+    return dur
+  end
+  local n = #g.queue           -- cells still waiting after this one
+  if n == 0 then
+    dur = dur * Presence.STRETCH
+  elseif n >= 2 then
+    dur = dur * math.max(0.5, 1 - 0.15 * (n - 1))
+  end
+  return dur
+end
+
+-- start the step at the head of the queue (at time `t0`)
+local function startStep(g, t0)
   local nextCell = table.remove(g.queue, 1)
   if not nextCell then return end
   local npc = g.npc
@@ -275,11 +340,11 @@ local function startStep(g, t)
   npc.targetX, npc.targetY = nextCell.x, nextCell.y
   npc.moving = true
   npc.progress = 0
-  g.stepAt = t
-  local frames = nextCell.d or 16
-  -- a ghost that has fallen behind walks a little faster to catch up
-  if #g.queue > 0 then frames = frames * 0.6 end
-  g.stepDur = math.max(2, frames) / 60
+  g.dirs = g.dirs or {}
+  table.insert(g.dirs, 1, { (dx > 0 and 1) or (dx < 0 and -1) or 0, (dy > 0 and 1) or (dy < 0 and -1) or 0 })
+  g.dirs[3] = nil
+  g.stepAt = t0
+  g.stepDur = stepDuration(g, nextCell)
 end
 
 local function land(g)
@@ -289,6 +354,7 @@ local function land(g)
   npc.targetX, npc.targetY = nil, nil
   npc.moving = false
   npc.progress = 0
+  if Presence.SMOOTH then npc.stepFlip = not npc.stepFlip end
 end
 
 local function snap(g, pos)
@@ -301,43 +367,104 @@ local function snap(g, pos)
   npc.facing = pos.f or npc.facing
 end
 
+-- A PACKET GAP (a lost step on the unreliable channel): a ghost that walked
+-- its last two steps the same way and has heard nothing that says "stopped"
+-- takes ONE more step that way (`predicted`) instead of standing; the next
+-- real cell continues from there, and a guess nobody confirms walks back.
+-- Only for a sender seen sending the settle repeat (WorldClient:setPosition),
+-- so an older build's stops are never overshot.
+local function notePacket(g, pos, t)
+  if not (Presence.SMOOTH and pos.s and pos.s ~= g.lastS) then return end
+  local lp = g.lastPos
+  if g.lastS and lp and lp.x == pos.x and lp.y == pos.y then
+    g.sawSettle = true
+    g.settled = { x = pos.x, y = pos.y }
+  else
+    g.settled = nil
+  end
+  g.lastS, g.lastPos, g.heard, g.lastD = pos.s, { x = pos.x, y = pos.y }, t, pos.d
+  g.guess = nil
+end
+
+local function predict(g, t)
+  local npc = g.npc
+  local lp = g.lastPos
+  if not (Presence.SMOOTH and g.sawSettle and lp and g.heard and t - g.heard < Presence.PREDICT_FRESH) then return false end
+  if g.guess or (g.settled and g.settled.x == npc.cellX and g.settled.y == npc.cellY) then return false end
+  if not (lp.x == npc.cellX and lp.y == npc.cellY) then return false end
+  local d1, d2 = g.dirs and g.dirs[1], g.dirs and g.dirs[2]
+  if not (d1 and d2 and d1[1] == d2[1] and d1[2] == d2[2]) then return false end
+  g.queue[1] = { x = npc.cellX + d1[1], y = npc.cellY + d1[2], d = g.lastD, due = t, predicted = true }
+  g.guess = { x = npc.cellX, y = npc.cellY, at = t }
+  Presence.stats.predicted = Presence.stats.predicted + 1
+  return true
+end
+Presence.stats = { predicted = 0, walkedBack = 0 }
+
 local function steer(g, pos, t)
+  notePacket(g, pos, t)
   local npc = g.npc
   local last = g.queue[#g.queue] or (npc.moving and { x = npc.targetX, y = npc.targetY })
                 or { x = npc.cellX, y = npc.cellY }
   if pos.x ~= last.x or pos.y ~= last.y then
     local dist = math.abs(pos.x - last.x) + math.abs(pos.y - last.y)
-    if dist > 3 or #g.queue + dist > Presence.MAX_QUEUE then
+    if Presence.SMOOTH then
+      if dist > Presence.SNAP or #g.queue + dist > Presence.SNAP then
+        snap(g, pos)
+        return
+      end
+    elseif dist > 3 or #g.queue + dist > Presence.MAX_QUEUE then
       snap(g, pos)
       return
     end
     -- walk the gap one cell at a time: x first, then y
+    local due = t + (Presence.SMOOTH and Presence.DELAY or 0)
     local x, y = last.x, last.y
     while x ~= pos.x do
       x = x + (pos.x > x and 1 or -1)
-      g.queue[#g.queue + 1] = { x = x, y = y, d = pos.d }
+      g.queue[#g.queue + 1] = { x = x, y = y, d = pos.d, due = due }
     end
     while y ~= pos.y do
       y = y + (pos.y > y and 1 or -1)
-      g.queue[#g.queue + 1] = { x = x, y = y, d = pos.d }
+      g.queue[#g.queue + 1] = { x = x, y = y, d = pos.d, due = due }
     end
   end
   if not npc.moving and #g.queue == 0 then npc.facing = pos.f or npc.facing end
-  if not npc.moving and g.queue[1] then startStep(g, t) end
+  if not Presence.SMOOTH and not npc.moving and g.queue[1] then startStep(g, t) end
 end
 
 local function animate(g, t)
   local npc = g.npc
-  if not npc.moving then return end
+  if not npc.moving then
+    -- a guessed step nobody confirmed: back to the last cell heard
+    local gs = g.guess
+    if gs and not g.queue[1] and t - gs.at > Presence.PREDICT_HOLD and (npc.cellX ~= gs.x or npc.cellY ~= gs.y) then
+      g.queue[1] = { x = gs.x, y = gs.y, d = g.lastD, due = t }
+      g.guess = nil
+      Presence.stats.walkedBack = Presence.stats.walkedBack + 1
+    end
+    -- an idle ghost starts once the head cell has waited out the buffer
+    local head = g.queue[1]
+    if head and t >= (head.due or t) then startStep(g, t) end
+    if not npc.moving then return end
+  end
   local frac = (t - (g.stepAt or t)) / (g.stepDur or 0.27)
   if frac >= 1 then
+    local ended = (g.stepAt or t) + (g.stepDur or 0)
     land(g)
     if g.queue[1] then
-      startStep(g, t)
-    elseif g.member and g.member.pos then
-      npc.facing = g.member.pos.f or npc.facing
+      -- straight into the next step; the time past the end carries over
+      startStep(g, Presence.SMOOTH and math.max(ended, t - (g.stepDur or 0.27)) or t)
+      frac = (t - g.stepAt) / g.stepDur
+      if frac >= 1 or not Presence.SMOOTH then return end
+    elseif predict(g, t) then
+      startStep(g, math.max(ended, t - (g.stepDur or 0.27)))
+      frac = (t - g.stepAt) / g.stepDur
+      if frac >= 1 then return end
+    else
+      if g.member and g.member.pos then npc.facing = g.member.pos.f or npc.facing end
+      return
     end
-    return
   end
   if frac < 0 then frac = 0 end
   local fx, fy = npc.cellX * 16, npc.cellY * 16

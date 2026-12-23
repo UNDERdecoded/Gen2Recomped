@@ -49,7 +49,8 @@ return {
       sink = 6,
       lumps = { { x = -200, z = 180, r = 12, h = 14 }, { x = 200, z = 170, r = 12, h = 14 }, { x = -190, z = -270, r = 12, h = 16 } },
     },
-    polish = {
+    polish = { doorways = { { x = 0, z = -334, y = 0, f = 0, kind = "door", w = 22, h = 28, depth = 4, jamb = 5 } }, -- polishD doorways (polish/DoorwayB): the lab door's frame round the game's door panel
+      
       faces = { inset = 5, peaks = 22, tint = { 196, 150, 126 } }, scree = { n = 1.6, r = 6, h = 5 },
       patches = { { x = -90, z = 180, r = 30, s = "ash", tint = { 150, 118, 96 } }, { x = 90, z = -290, r = 30, s = "ash", tint = { 150, 118, 96 } } },
     },
@@ -137,6 +138,12 @@ return {
     { id = "lq12_catwalk", x = 160, y = 0, z = -222, w = 18, d = 14, script = "lq12.catwalk" },
   },
   props = {
+    { id = "pD2_d1", piece = "under.crate_pair", x = 60, y = 0, z = 182, f = 270, scale = 0.75, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "cipher_lab.metal_crates", x = -43, y = 0, z = 144, f = 285, scale = 0.80, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "under.barrel", x = -87, y = 0, z = 173, f = 105, scale = 0.86, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "cipher_lab.duct_block", x = 15, y = 0, z = 105, f = 105, scale = 0.73, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "under.barrels_pair", x = 101, y = 0, z = 171, f = 270, scale = 0.73, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "under.crate_pair", x = 103, y = 0, z = 145, f = 285, scale = 0.95, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
     { id = "r1d_1", piece = "under.barrels_shadow", x = -109, y = 0, z = 246, f = 194, scale = 0.84, solid = false }, -- registeel1: dressing clusters at the walls (density, 22)
     { id = "r1d_2", piece = "cipher_lab.floor_clamp", x = -117, y = 0, z = 235, f = 352, scale = 0.72, solid = false }, -- registeel1: dressing clusters at the walls (density, 22)
     { id = "r1d_3", piece = "under.barrel", x = 103, y = 0, z = 238, f = 347, scale = 0.76, solid = false }, -- registeel1: dressing clusters at the walls (density, 22)
@@ -179,7 +186,7 @@ return {
     { id = "g_girder_se", piece = "under.girder_tower", x = 128, y = -60, z = 70, f = 0, scale = 0.45, solid = false },
     { id = "g_girder_nw", piece = "under.girder_tower", x = -128, y = -60, z = -186, f = 0, scale = 0.45, solid = false },
     { id = "g_girder_ne", piece = "under.girder_tower", x = 128, y = -60, z = -186, f = 0, scale = 0.45, solid = false },
-    { id = "g_bar_n", piece = "lights.red_light_bar", x = 0, y = 54, z = -326, f = 0, solid = false },
+    { id = "g_bar_n", piece = "lights.red_light_bar", x = 0, y = 36, z = -331, f = 0, solid = false }, -- polishD
     { id = "g_tube_w", piece = "lights.tube_light_b", x = -212, y = 50, z = -60, f = 90, solid = false },
     { id = "g_tube_e", piece = "lights.tube_light_b", x = 212, y = 50, z = -60, f = 270, solid = false },
     -- the catwalk: its rail posts, the lever's post
@@ -192,8 +199,8 @@ return {
     { id = "n_crates", piece = "cipher_lab.metal_crates", x = -130, y = 0, z = -220, f = 90, scale = 0.6 },
     { id = "n_lamp_w", piece = "lights.barrel_lantern", x = -50, y = 0, z = -214, f = 0, solid = false },
     { id = "n_lamp_e", piece = "lights.barrel_lantern", x = 50, y = 0, z = -214, f = 0, solid = false },
-    { id = "n_frame_w", piece = "cipher_lab.pipe_post_b", x = -30, y = 0, z = -326, f = 0 },
-    { id = "n_frame_e", piece = "cipher_lab.pipe_post_b", x = 30, y = 0, z = -326, f = 0 },
+    -- polishD (removed) { id = "n_frame_w", piece = "cipher_lab.pipe_post_b", x = -30, y = 0, z = -326, f = 0 },
+    -- polishD (removed) { id = "n_frame_e", piece = "cipher_lab.pipe_post_b", x = 30, y = 0, z = -326, f = 0 },
     { id = "mag_box1", model = "t_box_00", x = 120, y = 0, z = -226, f = 270, solid = true },
   },
   finds = {
@@ -202,6 +209,6 @@ return {
   },
   doors = {
     { id = "to_upper", x = 0, y = 0, z = 258, r = 10, to = { room = "plus:lq12_upper", entry = 3 } },
-    { id = "to_lasers", x = 0, y = 0, z = -328, r = 10, to = { room = "plus:lq12_lasers", entry = 1 } },
+    { id = "to_lasers", _bld = "polishD", stepIn = true, look = { room = "D1_out", set = 2, x = 0, y = 0, z = -332.8, f = 0 }, x = 0, y = 0, z = -328, r = 10, to = { room = "plus:lq12_lasers", entry = 1 } }, -- polishD
   },
 }

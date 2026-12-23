@@ -180,12 +180,20 @@ return {
     { id = "lq02_marta", char = 21, x = -60, y = 0, z = 180, f = 0, talk = "lq02.talk_marta", name = "lq02.marta_name" },
     { id = "lq02_tech1", char = 30, x = 70, y = 20, z = 36, f = 270, trainer = "lq02.tech1", sight = 50, name = "lq02.tech_name" },
     { id = "lq02_tech2", char = 30, x = -120, y = 40, z = -96, f = 90, trainer = "lq02.tech2", sight = 50, name = "lq02.tech_name" },
-    { id = "lq02_liesel", char = 30, x = 0, y = 64, z = -246, f = 0, talk = "lq02.talk_liesel", name = "lq02.liesel_name", when = { flag = "lq02.beat_liesel", is = false } },
+    { id = "lq02_liesel", char = 30, x = 0, y = 60, z = -246, f = 0, talk = "lq02.talk_liesel", name = "lq02.liesel_name", when = { flag = "lq02.beat_liesel", is = false } }, -- polishD
     -- 3.7: the knocked-out ZAPDOS returns once, held by a WEATHER UNIT engineer at the mast
-    { id = "lq02_eng", char = 25, x = 30, y = 64, z = -246, f = 0, talk = "lq02.talk_eng", name = "lq02.eng_name",
+    { id = "lq02_eng", char = 25, x = 30, y = 60, z = -246, f = 0, talk = "lq02.talk_eng", name = "lq02.eng_name", -- polishD
       when = { all = { { flag = "lq02.zapdos_ko" }, { flag = "lq02.revisit" }, { flag = "lq02.resnag_done", is = false } } } },
   },
   props = {
+    { id = "pD2_d1", piece = "desert.rock_pair_low", x = 49, y = -1.4, z = 177, f = 195, scale = 1.10, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d2", piece = "desert.boulder_c", x = -2, y = 0.7, z = 132, f = 270, scale = 0.80, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d3", piece = "desert.boulder_f", x = 79, y = 0, z = 177, f = 315, scale = 0.86, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d4", piece = "original.desert_shrub", x = 96, y = 1.3, z = 192, f = 270, scale = 0.85, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d5", piece = "original3.dry_grass", x = 33, y = 0, z = 110, f = 0, scale = 0.89, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD2_d6", piece = "desert.rock_shards", x = 117, y = 0.6, z = 160, f = 300, scale = 0.78, solid = false }, -- polishD2 dressing (density: by the wall, clear of the walk)
+    { id = "pD_way1a", piece = "original3.lantern_post", x = -22, y = 0, z = 226, f = 0, solid = false }, -- polishD way-out marker
+    { id = "pD_way1b", piece = "original3.lantern_post", x = 22, y = 0, z = 226, f = 0, solid = false }, -- polishD way-out marker
     { id = "l11_1", piece = "desert.boulder_j", x = -36, y = 40, z = -94, f = 162, scale = 0.65 }, -- l11gen
     { id = "l11_2", piece = "original3.prickly_pear", x = -147, y = 20, z = 31, f = 266, scale = 0.70, solid = false }, -- l11gen
     { id = "l11_3", piece = "original.desert_shrub", x = 42, y = 0, z = 146, f = 188, scale = 0.80, solid = false }, -- l11gen

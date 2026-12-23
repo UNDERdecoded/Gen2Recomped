@@ -234,7 +234,7 @@ return {
       intro = "bus_beth_intro",
       after = "bus_beth_after",
       beaten = "bus_beth_beaten",
-      mons = { { species = 53, level = 42 }, { species = 24, level = 43 } },
+      mons = { { species = 53, level = 29 }, { species = 24, level = 30 } },
     },
     {
       id = "culvert_rat",
@@ -244,7 +244,7 @@ return {
       intro = "culvert_rat_intro",
       after = "culvert_rat_after",
       beaten = "culvert_rat_beaten",
-      mons = { { species = 53, level = 44 }, { species = 24, level = 40 } },
+      mons = { { species = 53, level = 31 }, { species = 24, level = 28 } },
     },
     {
       id = "r8_rt1",
@@ -254,7 +254,7 @@ return {
       intro = "r8_rt1_intro",
       after = "r8_rt1_after",
       beaten = "r8_rt1_beaten",
-      mons = { { species = 97, level = 41 }, { species = 78, level = 42 }, { species = 20, level = 43 } },
+      mons = { { species = 97, level = 28 }, { species = 78, level = 29 }, { species = 20, level = 30 } },
     },
     {
       id = "r8_rt2",
@@ -264,7 +264,7 @@ return {
       intro = "r8_rt2_intro",
       after = "r8_rt2_after",
       beaten = "r8_rt2_beaten",
-      mons = { { species = 53, level = 42 }, { species = 24, level = 43 }, { species = 229, level = 44 } },
+      mons = { { species = 53, level = 29 }, { species = 24, level = 30 }, { species = 229, level = 31 } },
     },
     {
       id = "r8_ev",
@@ -274,7 +274,7 @@ return {
       intro = "r8_ev_intro",
       after = "r8_ev_after",
       beaten = "r8_ev_beaten",
-      mons = { { species = 97, level = 43 }, { species = 78, level = 44 }, { species = 20, level = 45 } },
+      mons = { { species = 97, level = 30 }, { species = 78, level = 31 }, { species = 20, level = 32 } },
       lose = "continue",
     },
     {

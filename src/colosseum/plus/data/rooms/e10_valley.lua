@@ -147,17 +147,21 @@ return {
   },
   obstacles = {
     -- THE RIVER (real water, SURF patches; the walk follows its east bank)
-    { id = "river_1", kind = "water", x = -210, y = 0, z = 250, r = 36 }, { id = "river_2", kind = "water", x = -200, y = 0, z = 180, r = 38 },
-    { id = "river_3", kind = "water", x = -210, y = 0, z = 110, r = 36 }, { id = "river_4", kind = "water", x = -205, y = 0, z = 40, r = 38 },
-    { id = "river_5", kind = "water", x = -214, y = 0, z = -30, r = 36 }, { id = "river_6", kind = "water", x = -206, y = 0, z = -100, r = 38 },
-    { id = "river_7", kind = "water", x = -212, y = 0, z = -170, r = 36 }, { id = "river_8", kind = "water", x = -214, y = 0, z = -240, r = 34 },
+    { id = "river_1", kind = "water", x = -210, y = 0, z = 250, r = 49, shape = { outline = { { -12.5, 46.0 }, { -20.2, 35.2 }, { -20.9, 24.5 }, { -20.0, 13.8 }, { -15.8, 3.0 }, { -18.7, -7.8 }, { -22.7, -18.5 }, { -22.2, -29.2 }, { -25.6, -40.0 }, { 14.5, -40.0 }, { 16.5, -29.2 }, { 17.5, -18.5 }, { 19.0, -7.8 }, { 25.8, 3.0 }, { 24.0, 13.8 }, { 25.9, 24.5 }, { 23.8, 35.2 }, { 10.9, 46.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
+    { id = "river_2", kind = "water", x = -200, y = 0, z = 180, r = 47, shape = { outline = { { -22.2, 40.0 }, { -25.6, 30.0 }, { -27.5, 20.0 }, { -22.4, 10.0 }, { -19.1, 0.0 }, { -19.1, -10.0 }, { -15.6, -20.0 }, { -14.2, -30.0 }, { -19.7, -40.0 }, { 21.3, -40.0 }, { 22.8, -30.0 }, { 23.5, -20.0 }, { 28.0, -10.0 }, { 23.9, 0.0 }, { 21.7, 10.0 }, { 20.7, 20.0 }, { 14.5, 30.0 }, { 16.2, 40.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
+    { id = "river_3", kind = "water", x = -210, y = 0, z = 110, r = 48, shape = { outline = { { -14.2, 40.0 }, { -19.7, 30.0 }, { -22.8, 20.0 }, { -22.6, 10.0 }, { -26.1, 0.0 }, { -27.0, -10.0 }, { -21.7, -20.0 }, { -19.4, -30.0 }, { -20.2, -40.0 }, { 21.6, -40.0 }, { 22.0, -30.0 }, { 24.1, -20.0 }, { 18.8, -10.0 }, { 19.0, 0.0 }, { 18.8, 10.0 }, { 16.0, 20.0 }, { 21.3, 30.0 }, { 22.8, 40.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
+    { id = "river_4", kind = "water", x = -205, y = 0, z = 40, r = 48, shape = { outline = { { -19.4, 40.0 }, { -20.2, 30.0 }, { -17.3, 20.0 }, { -16.8, 10.0 }, { -21.8, 0.0 }, { -22.8, -10.0 }, { -20.8, -20.0 }, { -22.8, -30.0 }, { -22.7, -40.0 }, { 24.2, -40.0 }, { 24.9, -30.0 }, { 19.8, -20.0 }, { 21.3, -10.0 }, { 19.8, 0.0 }, { 18.0, 10.0 }, { 22.9, 20.0 }, { 21.6, 30.0 }, { 22.0, 40.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
+    { id = "river_5", kind = "water", x = -214, y = 0, z = -30, r = 49, shape = { outline = { { -22.8, 40.0 }, { -22.7, 30.0 }, { -18.1, 20.0 }, { -18.6, 10.0 }, { -22.0, 0.0 }, { -21.0, -10.0 }, { -21.8, -20.0 }, { -26.0, -30.0 }, { -24.3, -40.0 }, { 21.6, -40.0 }, { 16.0, -30.0 }, { 18.1, -20.0 }, { 16.2, -10.0 }, { 17.5, 0.0 }, { 23.3, 10.0 }, { 21.9, 20.0 }, { 24.2, 30.0 }, { 24.9, 40.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
+    { id = "river_6", kind = "water", x = -206, y = 0, z = -100, r = 49, shape = { outline = { { -26.0, 40.0 }, { -24.3, 30.0 }, { -19.7, 20.0 }, { -19.8, 10.0 }, { -18.3, 0.0 }, { -14.4, -10.0 }, { -17.1, -20.0 }, { -22.3, -30.0 }, { -22.7, -40.0 }, { 14.8, -40.0 }, { 20.0, -30.0 }, { 19.9, -20.0 }, { 24.0, -10.0 }, { 28.0, 0.0 }, { 24.2, 10.0 }, { 24.9, 20.0 }, { 21.6, 30.0 }, { 16.0, 40.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
+    { id = "river_7", kind = "water", x = -212, y = 0, z = -170, r = 48, shape = { outline = { { -22.3, 40.0 }, { -22.7, 30.0 }, { -24.6, 20.0 }, { -28.2, 10.0 }, { -25.0, 0.0 }, { -19.8, -10.0 }, { -19.5, -20.0 }, { -17.7, -30.0 }, { -14.4, -40.0 }, { 24.1, -40.0 }, { 22.2, -30.0 }, { 25.0, -20.0 }, { 24.5, -10.0 }, { 19.0, 0.0 }, { 19.8, 10.0 }, { 16.2, 20.0 }, { 14.8, 30.0 }, { 20.0, 40.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
+    { id = "river_8", kind = "water", x = -214, y = 0, z = -240, r = 49, shape = { outline = { { -17.7, 40.0 }, { -14.4, 29.2 }, { -18.8, 18.5 }, { -22.7, 7.8 }, { -21.7, -3.0 }, { -24.5, -13.8 }, { -25.1, -24.5 }, { -19.7, -35.2 }, { -11.7, -46.0 }, { 10.8, -46.0 }, { 21.7, -35.2 }, { 24.1, -24.5 }, { 19.0, -13.8 }, { 20.8, -3.0 }, { 19.2, 7.8 }, { 18.9, 18.5 }, { 24.1, 29.2 }, { 22.2, 40.0 } } } }, -- polishD: one continuous river (segments overlap 10 u; was 8 round pools)
     { id = "glade_post", kind = "sign", x = -30, y = 0, z = 230, f = 0, look = "e10.sign_glade", piece = "original3.signpost_old" },
   },
   npcs = {
-    { id = "e10_anwe", char = 14, x = 110, y = 0, z = -10, f = 0, talk = "e10.talk_anwe", name = "e10.anwe_name" },
-    { id = "e10_kio", char = 48, x = 152, y = 0, z = -26, f = 270, talk = "sq58.talk_kio", name = "e10.kio_name" },
-    { id = "e10_tolan", char = 12, x = 64, y = 0, z = 132, f = 0, trainer = "e10.tolan", sight = 40, name = "e10.tolan_name" },
-    { id = "e10_miri", char = 49, x = 6, y = 0, z = -150, f = 0, trainer = "e10.miri", sight = 40, name = "e10.miri_name" },
+    { id = "e10_anwe", char = 14, x = 110, y = 3.6, z = -10, f = 0, talk = "e10.talk_anwe", name = "e10.anwe_name" }, -- polishD
+    { id = "e10_kio", char = 48, x = 152, y = 4.2, z = -26, f = 270, talk = "sq58.talk_kio", name = "e10.kio_name" }, -- polishD
+    { id = "e10_tolan", char = 12, x = 64, y = 5.5, z = 132, f = 0, trainer = "e10.tolan", sight = 40, name = "e10.tolan_name" }, -- polishD
+    { id = "e10_miri", char = 49, x = 6, y = 4.5, z = -150, f = 0, trainer = "e10.miri", sight = 40, name = "e10.miri_name" }, -- polishD
   },
   triggers = {
     { id = "e10_arrive", x = 0, y = 0, z = 220, w = 40, d = 12, script = "e10.arrive" },
@@ -197,7 +201,7 @@ return {
     { id = "v_aid", piece = "original2.produce_crates", x = 92, y = 0, z = 62, f = 0, scale = 0.45 },
     { id = "v_line", piece = "original3.laundry_line", x = 180, y = 0, z = 0, f = 90, scale = 0.8, solid = false },
     { id = "v_bench", piece = "original2.stone_bench", x = 90, y = 0, z = -40, f = 90, scale = 0.7 },
-    { id = "v_net", piece = "original2.net_rack", x = -172, y = 0, z = 196, f = 90, scale = 0.7 },
+    { id = "v_net", piece = "original2.net_rack", x = -157, y = 0, z = 196, f = 90, scale = 0.7 }, -- polishD
     { id = "v_boat", piece = "original2.rowboat", x = -160, y = 0, z = 60, f = 10, scale = 0.6, solid = false },
     { id = "v_spire1", piece = "agate.spire_tree_a", x = 220, y = 0, z = 60, f = 0, scale = 1.2 },
     { id = "v_spire2", piece = "agate.spire_tree_c", x = 210, y = 0, z = -170, f = 0, scale = 1.2 },
@@ -222,14 +226,14 @@ return {
     { id = "dg_root2", piece = "agate.root_knot", x = -40, y = 0, z = -250, f = 0, scale = 0.8, solid = false },
     { id = "dg_stump", piece = "agate.stump", x = -180, y = 0, z = -200, f = 0, scale = 0.9 },
     -- the FOREST: leafy pines in the walk off the trail, undergrowth, logs / roots / mossy rocks (lua16/forest16.lua)
-    { id = "m16_1", piece = "relic_forest.tree_tall_c", x = -235, y = 0, z = 5, f = 114, scale = 0.79 }, -- legends16 forest (walk)
-    { id = "m16_3", piece = "mt_battle.fern_cluster_b", x = -237, y = 0, z = -5, f = 318, scale = 1.17, solid = false }, -- legends16 forest (walk)
+    { id = "m16_1", piece = "relic_forest.tree_tall_c", x = -252, y = 0, z = 5, f = 114, scale = 0.79 }, -- legends16 forest (walk) -- polishD
+    { id = "m16_3", piece = "mt_battle.fern_cluster_b", x = -250, y = 0, z = -5, f = 318, scale = 1.17, solid = false }, -- legends16 forest (walk) -- polishD
     { id = "m16_4", piece = "relic_forest.tree_pine_d", x = -185, y = 0, z = -317, f = 322, scale = 0.82 }, -- legends16 forest (walk)
     { id = "m16_6", piece = "mt_battle.leaf_plant", x = -174, y = 0, z = -324, f = 114, scale = 0.87, solid = false }, -- legends16 forest (walk)
-    { id = "m16_7", piece = "relic_forest.tree_tall_c", x = -198, y = 0, z = -278, f = 227, scale = 1.09 }, -- legends16 forest (walk)
-    { id = "m16_9", piece = "mt_battle.bush_c", x = -211, y = 0, z = -281, f = 211, scale = 0.91, solid = false }, -- legends16 forest (walk)
+    { id = "m16_7", piece = "relic_forest.tree_tall_c", x = -172, y = 0, z = -278, f = 227, scale = 1.09 }, -- legends16 forest (walk) -- polishD
+    { id = "m16_9", piece = "mt_battle.bush_c", x = -178, y = 0, z = -281, f = 211, scale = 0.91, solid = false }, -- legends16 forest (walk) -- polishD
     { id = "m16_10", piece = "relic_forest.tall_plants", x = -190, y = 0, z = -264, f = 97, scale = 0.89, solid = false }, -- legends16 forest (walk)
-    { id = "m16_11", piece = "relic_forest.tall_plants", x = -206, y = 0, z = -271, f = 110, scale = 0.76, solid = false }, -- legends16 forest (walk)
+    { id = "m16_11", piece = "relic_forest.tall_plants", x = -186, y = 0, z = -271, f = 110, scale = 0.76, solid = false }, -- legends16 forest (walk) -- polishD
     { id = "m16_12", piece = "relic_forest.tree_pine_d", x = -151, y = 0, z = -321, f = 158, scale = 1.19 }, -- legends16 forest (walk)
     { id = "m16_15", piece = "mt_battle.bush_a", x = -160, y = 0, z = -328, f = 153, scale = 1.16, solid = false }, -- legends16 forest (walk)
     { id = "m16_16", piece = "mt_battle.bush_e", x = -157, y = 0, z = -333, f = 108, scale = 0.78, solid = false }, -- legends16 forest (walk)
@@ -379,12 +383,12 @@ return {
     { id = "m16_264", piece = "original3.fallen_log", x = -160, y = 0, z = 160, f = 222, scale = 0.91 }, -- legends16 forest (walk)
     { id = "m16_265", piece = "relic_forest.rock_moss_a", x = -25, y = 0, z = -164, f = 276, scale = 0.66 }, -- legends16 forest (walk)
     { id = "m16_266", piece = "agate.root_knot", x = 166, y = 0, z = 20, f = 162, scale = 1.00, solid = false }, -- legends16 forest (walk)
-    { id = "m16_267", piece = "mt_battle.bush_e", x = -219, y = 0, z = 44, f = 246, scale = 1.08, solid = false }, -- legends16 forest (walk)
-    { id = "m16_268", piece = "mt_battle.fern_cluster_a", x = -229, y = 0, z = 266, f = 122, scale = 0.95, solid = false }, -- legends16 forest (walk)
+    { id = "m16_267", piece = "mt_battle.bush_e", x = -251, y = 0, z = 44, f = 246, scale = 1.08, solid = false }, -- legends16 forest (walk) -- polishD
+    { id = "m16_268", piece = "mt_battle.fern_cluster_a", x = -251, y = 0, z = 266, f = 122, scale = 0.95, solid = false }, -- legends16 forest (walk) -- polishD
     { id = "m16_269", piece = "mt_battle.bush_c", x = -175, y = 0, z = -282, f = 42, scale = 0.96, solid = false }, -- legends16 forest (walk)
-    { id = "m16_270", piece = "mt_battle.fern_cluster_a", x = -186, y = 0, z = -232, f = 139, scale = 0.69, solid = false }, -- legends16 forest (walk)
-    { id = "m16_271", piece = "mt_battle.fern_cluster_b", x = -182, y = 0, z = -177, f = 195, scale = 0.60, solid = false }, -- legends16 forest (walk)
-    { id = "m16_272", piece = "mt_battle.fern_cluster_b", x = -175, y = 0, z = -81, f = 298, scale = 0.78, solid = false }, -- legends16 forest (walk)
+    { id = "m16_270", piece = "mt_battle.fern_cluster_a", x = -173, y = 0, z = -232, f = 139, scale = 0.69, solid = false }, -- legends16 forest (walk) -- polishD
+    { id = "m16_271", piece = "mt_battle.fern_cluster_b", x = -169, y = 0, z = -177, f = 195, scale = 0.60, solid = false }, -- legends16 forest (walk) -- polishD
+    { id = "m16_272", piece = "mt_battle.fern_cluster_b", x = -164, y = 0, z = -81, f = 298, scale = 0.78, solid = false }, -- legends16 forest (walk) -- polishD
     { id = "m16_273", piece = "mt_battle.fern_a", x = -172, y = 0, z = 72, f = 56, scale = 0.74, solid = false }, -- legends16 forest (walk)
     { id = "m16_274", piece = "mt_battle.leaf_plant", x = -177, y = 0, z = 91, f = 110, scale = 0.99, solid = false }, -- legends16 forest (walk)
     { id = "m16_275", piece = "relic_forest.tall_plants", x = -155, y = 0, z = -64, f = 58, scale = 0.93, solid = false }, -- legends16 forest (walk)
@@ -440,23 +444,23 @@ return {
     { id = "m16_325", piece = "mt_battle.fern_cluster_a", x = 233, y = 0, z = 44, f = 186, scale = 0.86, solid = false }, -- legends16 forest (walk)
     { id = "m16_326", piece = "mt_battle.fern_a", x = 245, y = 0, z = 197, f = 24, scale = 0.60, solid = false }, -- legends16 forest (walk)
     -- legends16: more pines where they cannot stand between the play camera (south of Wes) and the walk (lua16/addtrees.lua)
-    { id = "t16_1", piece = "relic_forest.tree_tall_d", x = -234, y = 0, z = -247, f = 195, scale = 0.84 }, -- legends16 forest (camera-clear)
-    { id = "t16_2", piece = "relic_forest.tree_tall_c", x = -233, y = 0, z = -124, f = 162, scale = 0.92 }, -- legends16 forest (camera-clear)
+    { id = "t16_1", piece = "relic_forest.tree_tall_d", x = -254, y = 0, z = -247, f = 195, scale = 0.84 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_2", piece = "relic_forest.tree_tall_c", x = -245, y = 0, z = -124, f = 162, scale = 0.92 }, -- legends16 forest (camera-clear) -- polishD
     { id = "t16_3", piece = "relic_forest.tree_pine_b", x = -242, y = 0, z = -89, f = 194, scale = 0.82 }, -- legends16 forest (camera-clear)
-    { id = "t16_4", piece = "relic_forest.tree_tall_b", x = -231, y = 0, z = 127, f = 84, scale = 0.82 }, -- legends16 forest (camera-clear)
-    { id = "t16_5", piece = "relic_forest.tree_tall_c", x = -207, y = 0, z = -241, f = 95, scale = 1.06 }, -- legends16 forest (camera-clear)
-    { id = "t16_6", piece = "relic_forest.tree_tall_d", x = -199, y = 0, z = -177, f = 125, scale = 1.08 }, -- legends16 forest (camera-clear)
-    { id = "t16_7", piece = "relic_forest.tree_tall_d", x = -201, y = 0, z = -132, f = 344, scale = 0.86 }, -- legends16 forest (camera-clear)
-    { id = "t16_8", piece = "relic_forest.tree_tall_b", x = -201, y = 0, z = -90, f = 97, scale = 1.16 }, -- legends16 forest (camera-clear)
-    { id = "t16_9", piece = "relic_forest.tree_pine_a", x = -204, y = 0, z = -57, f = 135, scale = 1.02 }, -- legends16 forest (camera-clear)
-    { id = "t16_10", piece = "relic_forest.tree_pine_d", x = -203, y = 0, z = -19, f = 46, scale = 1.09 }, -- legends16 forest (camera-clear)
-    { id = "t16_11", piece = "relic_forest.tree_tall_c", x = -202, y = 0, z = 19, f = 356, scale = 0.92 }, -- legends16 forest (camera-clear)
-    { id = "t16_12", piece = "relic_forest.tree_pine_b", x = -197, y = 0, z = 56, f = 121, scale = 0.99 }, -- legends16 forest (camera-clear)
-    { id = "t16_13", piece = "relic_forest.tree_tall_a", x = -208, y = 0, z = 107, f = 192, scale = 0.76 }, -- legends16 forest (camera-clear)
-    { id = "t16_14", piece = "relic_forest.tree_pine_b", x = -202, y = 0, z = 140, f = 156, scale = 1.01 }, -- legends16 forest (camera-clear)
-    { id = "t16_15", piece = "relic_forest.tree_tall_a", x = -209, y = 0, z = 169, f = 222, scale = 0.98 }, -- legends16 forest (camera-clear)
-    { id = "t16_16", piece = "relic_forest.tree_tall_d", x = -211, y = 0, z = 219, f = 3, scale = 0.83 }, -- legends16 forest (camera-clear)
-    { id = "t16_17", piece = "relic_forest.tree_pine_b", x = -193, y = 0, z = 250, f = 192, scale = 1.11 }, -- legends16 forest (camera-clear)
+    { id = "t16_4", piece = "relic_forest.tree_tall_b", x = -251, y = 0, z = 127, f = 84, scale = 0.82 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_5", piece = "relic_forest.tree_tall_c", x = -172, y = 0, z = -241, f = 95, scale = 1.06 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_6", piece = "relic_forest.tree_tall_d", x = -169, y = 0, z = -177, f = 125, scale = 1.08 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_7", piece = "relic_forest.tree_tall_d", x = -173, y = 0, z = -132, f = 344, scale = 0.86 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_8", piece = "relic_forest.tree_tall_b", x = -161, y = 0, z = -90, f = 97, scale = 1.16 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_9", piece = "relic_forest.tree_pine_a", x = -179, y = 0, z = -57, f = 135, scale = 1.02 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_10", piece = "relic_forest.tree_pine_d", x = -171, y = 0, z = -19, f = 46, scale = 1.09 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_11", piece = "relic_forest.tree_tall_c", x = -164, y = 0, z = 19, f = 356, scale = 0.92 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_12", piece = "relic_forest.tree_pine_b", x = -162, y = 0, z = 56, f = 121, scale = 0.99 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_13", piece = "relic_forest.tree_tall_a", x = -166, y = 0, z = 107, f = 192, scale = 0.76 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_14", piece = "relic_forest.tree_pine_b", x = -242, y = 0, z = 140, f = 156, scale = 1.01 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_15", piece = "relic_forest.tree_tall_a", x = -245, y = 0, z = 169, f = 222, scale = 0.98 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_16", piece = "relic_forest.tree_tall_d", x = -241, y = 0, z = 219, f = 3, scale = 0.83 }, -- legends16 forest (camera-clear) -- polishD
+    { id = "t16_17", piece = "relic_forest.tree_pine_b", x = -166, y = 0, z = 250, f = 192, scale = 1.11 }, -- legends16 forest (camera-clear) -- polishD
     { id = "t16_18", piece = "relic_forest.tree_tall_b", x = -166, y = 0, z = -252, f = 133, scale = 1.00 }, -- legends16 forest (camera-clear)
     { id = "t16_19", piece = "relic_forest.tree_tall_b", x = -164, y = 0, z = -16, f = 282, scale = 0.98 }, -- legends16 forest (camera-clear)
     { id = "t16_20", piece = "relic_forest.tree_tall_d", x = -173, y = 0, z = 13, f = 153, scale = 0.88 }, -- legends16 forest (camera-clear)
@@ -589,25 +593,25 @@ return {
     { id = "c17_2", piece = "relic_forest.canopy_b", x = -210, y = 87, z = -333, f = 257, scale = 1.37, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
     { id = "c17_3", piece = "relic_forest.canopy_b", x = -223, y = 73, z = -291, f = 57, scale = 1.68, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
     { id = "c17_4", piece = "relic_forest.bough_a", x = -215, y = 39, z = -287, f = 237, scale = 0.93, solid = false }, -- legends17 edge bough
-    { id = "c17_5", piece = "relic_forest.canopy_a", x = -226, y = 78, z = -255, f = 299, scale = 1.41, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_6", piece = "relic_forest.canopy_a", x = -218, y = 86, z = -222, f = 198, scale = 1.66, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_7", piece = "relic_forest.bough_a", x = -210, y = 37, z = -218, f = 127, scale = 1.10, solid = false }, -- legends17 edge bough
-    { id = "c17_8", piece = "relic_forest.canopy_b", x = -228, y = 83, z = -161, f = 249, scale = 1.69, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_9", piece = "relic_forest.bough_a", x = -220, y = 43, z = -161, f = 284, scale = 1.12, solid = false }, -- legends17 edge bough
-    { id = "c17_10", piece = "relic_forest.canopy_a", x = -227, y = 75, z = -139, f = 18, scale = 1.36, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_11", piece = "relic_forest.canopy_b", x = -230, y = 69, z = -87, f = 277, scale = 1.73, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_12", piece = "relic_forest.bough_a", x = -222, y = 43, z = -87, f = 136, scale = 0.97, solid = false }, -- legends17 edge bough
-    { id = "c17_13", piece = "relic_forest.canopy_b", x = -232, y = 74, z = -59, f = 81, scale = 1.39, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_14", piece = "relic_forest.canopy_b", x = -232, y = 71, z = -3, f = 42, scale = 1.32, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_15", piece = "relic_forest.canopy_a", x = -223, y = 73, z = 37, f = 117, scale = 1.67, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_16", piece = "relic_forest.bough_a", x = -215, y = 40, z = 34, f = 206, scale = 1.10, solid = false }, -- legends17 edge bough
-    { id = "c17_17", piece = "relic_forest.canopy_b", x = -219, y = 88, z = 73, f = 353, scale = 1.40, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_18", piece = "relic_forest.canopy_a", x = -219, y = 64, z = 95, f = 310, scale = 1.32, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_19", piece = "relic_forest.canopy_b", x = -214, y = 70, z = 159, f = 188, scale = 1.64, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_20", piece = "relic_forest.canopy_a", x = -213, y = 86, z = 190, f = 95, scale = 1.76, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_21", piece = "relic_forest.canopy_a", x = -222, y = 82, z = 233, f = 42, scale = 1.43, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
-    { id = "c17_22", piece = "relic_forest.bough_a", x = -214, y = 44, z = 233, f = 72, scale = 0.93, solid = false }, -- legends17 edge bough
-    { id = "c17_23", piece = "relic_forest.canopy_b", x = -232, y = 69, z = 274, f = 348, scale = 1.52, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
+    { id = "c17_5", piece = "relic_forest.canopy_a", x = -253, y = 78, z = -255, f = 299, scale = 1.41, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_6", piece = "relic_forest.canopy_a", x = -252, y = 86, z = -222, f = 198, scale = 1.66, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_7", piece = "relic_forest.bough_a", x = -178, y = 37, z = -218, f = 127, scale = 1.10, solid = false }, -- legends17 edge bough -- polishD
+    { id = "c17_8", piece = "relic_forest.canopy_b", x = -254, y = 83, z = -161, f = 249, scale = 1.69, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_9", piece = "relic_forest.bough_a", x = -254, y = 43, z = -161, f = 284, scale = 1.12, solid = false }, -- legends17 edge bough -- polishD
+    { id = "c17_10", piece = "relic_forest.canopy_a", x = -243, y = 75, z = -139, f = 18, scale = 1.36, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_11", piece = "relic_forest.canopy_b", x = -250, y = 69, z = -87, f = 277, scale = 1.73, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_12", piece = "relic_forest.bough_a", x = -250, y = 43, z = -87, f = 136, scale = 0.97, solid = false }, -- legends17 edge bough -- polishD
+    { id = "c17_13", piece = "relic_forest.canopy_b", x = -247, y = 74, z = -59, f = 81, scale = 1.39, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_14", piece = "relic_forest.canopy_b", x = -249, y = 71, z = -3, f = 42, scale = 1.32, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_15", piece = "relic_forest.canopy_a", x = -251, y = 73, z = 37, f = 117, scale = 1.67, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_16", piece = "relic_forest.bough_a", x = -251, y = 40, z = 34, f = 206, scale = 1.10, solid = false }, -- legends17 edge bough -- polishD
+    { id = "c17_17", piece = "relic_forest.canopy_b", x = -237, y = 88, z = 73, f = 353, scale = 1.40, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_18", piece = "relic_forest.canopy_a", x = -251, y = 64, z = 95, f = 310, scale = 1.32, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_19", piece = "relic_forest.canopy_b", x = -241, y = 70, z = 159, f = 188, scale = 1.64, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_20", piece = "relic_forest.canopy_a", x = -245, y = 86, z = 190, f = 95, scale = 1.76, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_21", piece = "relic_forest.canopy_a", x = -251, y = 82, z = 233, f = 42, scale = 1.43, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
+    { id = "c17_22", piece = "relic_forest.bough_a", x = -251, y = 44, z = 233, f = 72, scale = 0.93, solid = false }, -- legends17 edge bough -- polishD
+    { id = "c17_23", piece = "relic_forest.canopy_b", x = -247, y = 69, z = 274, f = 348, scale = 1.52, solid = false }, -- legends17 edge canopy (leaf cover round the frame) -- polishD
     { id = "c17_24", piece = "relic_forest.canopy_a", x = -176, y = 78, z = -352, f = 258, scale = 1.36, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
     { id = "c17_25", piece = "relic_forest.canopy_a", x = -186, y = 74, z = -305, f = 79, scale = 1.77, solid = false }, -- legends17 edge canopy (leaf cover round the frame)
     { id = "c17_26", piece = "relic_forest.canopy_b", x = -141, y = 64, z = -335, f = 320, scale = 1.60, solid = false }, -- legends17 edge canopy (leaf cover round the frame)

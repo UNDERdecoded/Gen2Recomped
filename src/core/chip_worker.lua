@@ -130,7 +130,15 @@ while true do
       end
     end
   else
-    -- nothing to do (idle, or the look-ahead is full): yield the core
-    love.timer.sleep(0.001)
+    -- nothing to do (idle, or the look-ahead is full): yield the core.
+    -- launcherpower1: by WAITING on the command channel rather than a 1 ms
+    -- sleep (which woke this thread 1000 times a second for as long as the
+    -- app ran, music or not -- the launcher included): with nothing playing
+    -- it sleeps until a command arrives (or 0.25 s); with the look-ahead full
+    -- (1.5 s of music queued) it looks again every 10 ms. A command still
+    -- ends the wait at once.
+    local idle = not (engine and not finished and gen)
+    local c = cmdCh:demand(idle and 0.25 or 0.01)
+    if c and handle(c) then break end
   end
 end

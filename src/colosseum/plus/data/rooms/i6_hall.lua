@@ -22,7 +22,7 @@ return {
   ground = {
     seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -150, x1 = 150, z1 = 150,
-    camCut = { h = 12 },
+    camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera) --
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
@@ -37,6 +37,7 @@ return {
     light = { amb = { 0.48, 0.52, 0.58 }, inf = { { 0.3, 0.85, 0.4, 0.6, 0.64, 0.7 } },
       pts = { { 0, 50, -90, 0.6, 0.9, 0.7 }, { -110, 50, 20, 0.8, 0.88, 1.0 }, { 110, 50, 20, 0.8, 0.88, 1.0 } } },
     polish = {
+      doorways = { { x = 110, z = -150, f = 0, kind = "door", w = 21, h = 25, depth = 3, s = "trim", s2 = "plate" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = false,
       hall = {
         pilasters = { every = 60, w = 10, d = 5, s = "band", base = { h = 6, d = 2, s = "plate" }, cap = { h = 5, d = 3, s = "band" } },
@@ -158,12 +159,13 @@ return {
     { id = "h_lamp_e", piece = "lights.wall_lamp_round", x = 148, y = 40, z = -80, f = 270, solid = false },
     -- the stair down (north-west) and the mast lift (north-east): their frames
     { id = "h_stair", piece = "bk_under.door_frame", x = -110, y = 0, z = -148, f = 0, kit = { dw = 26, dh = 30, open = true } },
-    { id = "h_lift", piece = "cipher_lab.fan_frame", x = 110, y = 0, z = -148, f = 0 },
+    -- polishB: (the fan grille h_lift that stood for the tower door: a framed doorway + door panel now)
     { id = "h_lift_sign", piece = "signage.neon_arrow", x = 132, y = 40, z = -146, f = 0, solid = false },
   },
   doors = {
     { id = "hall_out", x = 0, y = 0, z = 172, r = 10, to = { room = "plus:i6_yard", entry = 2 } },
     { id = "to_vault", x = -110, y = 0, z = -140, r = 10, to = { room = "plus:i6_vault", entry = 1 } },
-    { id = "to_tower", x = 110, y = 0, z = -140, r = 10, to = { room = "plus:i6_tower", entry = 1 }, when = POWER },
+    { id = "to_tower", x = 110, y = 0, z = -140, r = 10, to = { room = "plus:i6_tower", entry = 1 }, when = POWER,
+      look = { room = "D1_out", set = 2, x = 110, y = 0, z = -148.8, f = 0 }, stepIn = true, _bld = "polishB" }, -- polishB: Realgam's door panel opens, Wes walks in (polish/DoorStepB); _bld = shut while locked (hm/HmDoor)
   },
 }

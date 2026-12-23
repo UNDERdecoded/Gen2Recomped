@@ -221,16 +221,21 @@ function WorldClient:setPosition(pos)
   local now = self:now()
   local last = self.lastSent
   local changed = not last or last.m ~= pos.m or last.x ~= pos.x or last.y ~= pos.y
-                  or last.f ~= pos.f or last.mv ~= pos.mv
+                  or last.f ~= pos.f or last.mv ~= pos.mv or (pos.d ~= nil and last.d ~= pos.d)
   if changed and now - self.lastSentAt < 1 / P.POS_RATE and last and last.m == pos.m then return end
-  if not changed and now - self.lastSentAt < P.POS_HEARTBEAT then return end
+  -- onlinebusy1 (smooth ghosts): one repeat of a standing position a send
+  -- interval after the last move, so a viewer sees two equal samples (= stopped)
+  -- at once instead of guessing on until the 2 s heartbeat
+  local settle = not changed and self.settleAt and now >= self.settleAt
+  if not changed and not settle and now - self.lastSentAt < P.POS_HEARTBEAT then return end
+  self.settleAt = changed and (now + 1 / P.POS_RATE) or nil
   self.seq = self.seq + 1
   local msg = { type = "w_pos", m = pos.m, x = pos.x, y = pos.y, f = pos.f, mv = pos.mv,
                 d = pos.d, s = self.seq }
   -- a map change goes reliably: the old map's players must drop the ghost
   local channel = (last and last.m == pos.m) and 1 or 0
   self:send(msg, channel)
-  self.lastSent = { m = pos.m, x = pos.x, y = pos.y, f = pos.f, mv = pos.mv }
+  self.lastSent = { m = pos.m, x = pos.x, y = pos.y, f = pos.f, mv = pos.mv, d = pos.d }
   self.lastSentAt = now
   local me = self.members[self.you]
   if me then me.pos = { m = pos.m, x = pos.x, y = pos.y, f = pos.f, mv = pos.mv, d = pos.d, s = self.seq } end
@@ -239,7 +244,20 @@ end
 function WorldClient:setLook(look)
   if self.state ~= "in" then return end
   self.opts.look = look
-  self:send({ type = "w_look", look = look })
+  self:send({ type = "w_look", look = look, busy = self.busySent or nil })
+end
+
+-- onlinebusy1: this player is BUSY (a talk / text box, a scene, a battle,
+-- a menu, a shop / PC, a door) or free. Rides the w_look `busy` field the
+-- host already sends for sessions, so an old host just ignores it. Sent
+-- on change only (the caller debounces: src/online/world/WorldBusy.lua).
+function WorldClient:setBusy(busy)
+  busy = busy and true or false
+  self.busyWant = busy
+  if self.state ~= "in" or (self.busySent or false) == busy then return false end
+  self.busySent = busy
+  self:send({ type = "w_look", look = self.opts.look, busy = busy })
+  return true
 end
 
 -- ------------------------------------------------------------ incoming
@@ -282,6 +300,9 @@ function WorldClient:handle(msg)
     self.world = msg.world or self.world
     rosterSet(self, msg.roster)
     self.state = "in"
+    -- a (re)join starts free at the host: say so again if we are not
+    self.busySent = nil
+    if self.busyWant then self:setBusy(true) end
     self.log:add({ kind = "system", text = ("Joined %s."):format(tostring(self.world and self.world.name)),
                    t = self:now() })
     self:push({ kind = "welcome" })

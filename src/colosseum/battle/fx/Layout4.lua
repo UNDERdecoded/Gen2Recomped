@@ -28,14 +28,20 @@ M.ON = true -- story54: switched on by the battle layout's owner (STORY r54, bn5
 M.SPACING = { [-2] = 0.875, [-1] = 0.875, [0] = 1, [1] = 1.4, [2] = 1.8, [3] = 2.75 }
 M.STAGE = { [1] = 1.1, [2] = 1.2, [3] = 1.4 }
 M.stats = { applied = 0 }
+-- xd35: XD's own layout (0x801A2C.. reads its class with r13 - 0x47A0): spacing r2 - 0x5BA0 .. - 0x5B90 = 0.875 (<= -1) / 1.4 / 1.8 /
+-- 2.4 (class 3; Colosseum 2.75) / 1 (else); POKeMON +-40 s, trainers +-65 s, base -30 s x the sign, ONE POKeMON: its trainer at
+-- base - 12.5 s (r2 - 0x5B7C; Colosseum 8 s), two at +-30 s; no stage scale table (XD's start.dol holds no 1.1 / 1.2 / 1.4 row).
+-- Matters from XD cache 27 on (real size classes; 26 had class 0 for every model).
+M.XD = { SPACING = { [-2] = 0.875, [-1] = 0.875, [0] = 1, [1] = 1.4, [2] = 1.8, [3] = 2.4 }, STAGE = {}, TRAINER_DZ = 12.5 }
 
 -- the spacing and stage scale for the biggest size class present
-function M.scales(classes)
+function M.scales(classes, prof)
+  local SP, STG = (prof or M).SPACING, (prof or M).STAGE -- xd35: XD's profile
   local big = nil
   for _, c in ipairs(classes or {}) do if c and (big == nil or c > big) then big = c end end
   big = big or 0
-  local s = M.SPACING[big] or (big < -2 and 0.875) or 1
-  return s, M.STAGE[big] or 1, big
+  local s = SP[big] or (big < -2 and 0.875) or 1
+  return s, STG[big] or 1, big
 end
 
 -- the places in the port's axes: side 1 = the player's (port +z), side 2 = the foe's; n POKeMON on the side,
@@ -50,9 +56,9 @@ function M.monPlace(side, n, i, s, sign)
   local gx = (side == 2 and -40 or 40) * s
   return -gz, gx                                   -- port x = -game z, port z = game x
 end
-function M.trainerPlace(side, n, s, sign)
+function M.trainerPlace(side, n, s, sign, dz)
   local base = -30 * s * (sign or 0)
-  local gz = n == 1 and (base - 8 * s) or base
+  local gz = n == 1 and (base - (dz or 8) * s) or base -- xd35: dz (XD 12.5)
   local gx = (side == 2 and -65 or 65) * s
   return -gz, gx
 end
@@ -63,7 +69,8 @@ function M.apply(app)
   if not (M.ON and app and app.b and app.b.sides) then return end
   local classes = {}
   for k = 1, 2 do for _, m in ipairs(app.b.sides[k].active or {}) do classes[#classes + 1] = sizeOf(app.actors and app.actors[m]) end end
-  local s, st = M.scales(classes)
+  local prof = app.xd17 and M.XD or nil -- xd35: an XD battle takes XD's layout
+  local s, st = M.scales(classes, prof)
   app.fx4layout = { s = s, stage = st }
   for k = 1, 2 do
     local act = app.b.sides[k].active or {}
@@ -73,7 +80,7 @@ function M.apply(app)
       if a then a.x, a.z = M.monPlace(k, n, i, s, 0) end
     end
     local t = app.trainers and app.trainers[k]
-    if t then t.x, t.z = M.trainerPlace(k, math.max(1, n), s, 0) end
+    if t then t.x, t.z = M.trainerPlace(k, math.max(1, n), s, 0, prof and prof.TRAINER_DZ) end
   end
   M.coopPlaces(app, s) -- story55
   M.stats.applied = M.stats.applied + 1

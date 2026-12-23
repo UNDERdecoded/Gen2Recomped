@@ -14,6 +14,7 @@
 --   -- what a rule does when it fires (each optional):
 --     line = "<text key>",                                -- the boss's line (the trainer's text namespace)
 --     boost = { atk = 1, spa = 1, spe = 1 },              -- every STANDING foe on the field: stat stages up (max +6)
+--     boostOnly = <disc species>,                         -- (optional, e14fin) the boost on that standing POKeMON alone
 --     vents = { hurt = 0.1, line = "<key>", light = "<key>" } -- THE VENTS OPEN: from now on, at the end of every turn each of
 --                                                         -- the player's POKeMON on the field WITHOUT light (lightTier < 1,
 --                                                         -- plus/light/LightBattle's mark) loses hurt x max HP (never below
@@ -63,12 +64,13 @@ function M.due(r, b)
   return false
 end
 
--- pure: the stat events of a boost on the foe's standing POKeMON (stages changed in place, capped at +6)
-function M.boostEvents(b, boost, ev)
+-- pure: the stat events of a boost on the foe's standing POKeMON (stages changed in place, capped at +6); `only` (a disc
+-- species, optional - e14fin: a rule's `boostOnly`) limits it to that POKeMON (LQ18: the PSI CAGE's surge is MEWTWO's alone)
+function M.boostEvents(b, boost, ev, only)
   ev = ev or {}
   for _, m in ipairs(standing(b, 2)) do
     m.stages = m.stages or {}
-    for _, st in ipairs({ "atk", "def", "spa", "spd", "spe" }) do
+    for _, st in ipairs((only == nil or m.species == only) and { "atk", "def", "spa", "spd", "spe" } or {}) do
       local n = boost[st]
       if n and n ~= 0 then
         local cur = m.stages[st] or 0
@@ -91,7 +93,7 @@ function M.fire(r, b, ev)
   r.fired = true
   M.stats.fired = M.stats.fired + 1
   if r.lineKey then ev[#ev + 1] = { t = "msg", id = r.lineKey, vars = {} } end
-  if type(r.boost) == "table" then M.boostEvents(b, r.boost, ev) end
+  if type(r.boost) == "table" then M.boostEvents(b, r.boost, ev, r.boostOnly) end
   if type(r.vents) == "table" then b.umbralVents = r.vents end
   return ev
 end

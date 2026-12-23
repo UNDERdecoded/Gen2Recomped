@@ -29,7 +29,7 @@ return {
   title = "CONVERTER CORE",
   -- 1 = in off the span (north); 2 = back from the containment hall (south)
   entries = { { 0, 0, -214, 0 }, { 0, 0, 190, 180 } },
-  ground = {
+  ground = { portalsE = { { x = 0, z = -250, w = 30, h = 34, face = 0, depth = 16 } }, -- polishE: visible doorways (polish/PolishPortalE)
     kind = "cave", x0 = -190, z0 = -250, x1 = 190, z1 = 220,
     wallH = -2,
     south = { h = -2, gaps = { { -18, 18 } }, porch = 28 },
@@ -123,5 +123,6 @@ return {
   },
   doors = {
     { id = "to_rig", x = 0, y = 0, z = 234, r = 10, to = { room = "plus:lq04_rig", entry = 3 } },
+    { id = "to_span", x = 0, y = 0, z = -244, r = 10, to = { room = "plus:lq04_span", entry = 2 } }, -- polishE: the north landing's way (Wes arrives here from the span's far ledge: a doorway with its link)
   },
 }
