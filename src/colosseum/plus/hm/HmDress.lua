@@ -228,7 +228,7 @@ function M.build(f, def)
       local hk = h0 + (h1 - h0) * (k + 0.5) / n
       local bx0, bz0, bx1, bz1 = r[1], r[2], r[3], r[4]
       if axis == "x" then bx0, bx1 = r[1] + a0, r[1] + a1 else bz0, bz1 = r[2] + a0, r[2] + a1 end
-      if hk > 0.3 then
+      if hk > 0.3 and r.draw ~= false then -- cpol4: a ramp with draw = false is dressed by a stair model (ocean/OceanShape.snapRamp keeps the key)
         M.box({ wall = bufs.band or bufs.wall, trim = bufs.plate or bufs.floor }, { wall = S.band or S.wall, trim = S.plate or S.floor }, bx0, bz0, bx1, bz1, 0, hk, false)
       end
     end

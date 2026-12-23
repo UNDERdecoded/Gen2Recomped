@@ -25,6 +25,7 @@
 local M = { stats = { opened = 0, withdrawn = 0, deposited = 0, moved = 0, released = 0, itemsIn = 0, itemsOut = 0 } }
 
 M.BOXES, M.SLOTS, M.COLS = 8, 30, 6
+M.CONTINUE48 = true -- xd48m: B on the boxes asks "Continue BOX operations?" (15326) first
 M.TOP_TEXT = { 15281, 15282, 15283, 15284 }
 M.ITEM_TEXT = { 15287, 15288, 15289, 15290 }
 M.ACT_BOX = { 15304, 15305, 15306, 15307, 15336, 15308 }
@@ -85,7 +86,7 @@ end
 
 function M.open(bag)
   M.store(bag)
-  bag.ui = { kind = "pc20", phase = "top", sel = 1, box = 1, cur = 1, area = "box" }
+  bag.ui = { kind = "pc20", phase = "top", sel = 1, box = 1, cur = 1, area = "box", t49 = love and love.timer and love.timer.getTime() or 0 } -- xd49m: + t49 (the top page's fade in)
   M.stats.opened = M.stats.opened + 1
   return true
 end
@@ -111,10 +112,12 @@ function M.key(bag, key)
   end
   if u.ask then
     if up or down then u.ask.yes = not u.ask.yes; return true end
-    if A or B then local yes, job = A and u.ask.yes, u.job; u.ask, u.job, u.pages = nil, nil, nil; if yes and job then job() end end
+    if A or B then local yes, job, no48 = A and u.ask.yes, u.job, u.ask.no48; u.ask, u.job, u.pages = nil, nil, nil; if yes and job then job() end; if not yes and no48 then no48() end end -- xd48m: + no48 (the NO branch)
     return true
   end
   if u.phase == "top" then
+    local T49 = require("src.xd.Xd49PcTop") -- xd49m: the top page's three rows (no SAVE: Dolphin g48pcm 241)
+    if T49.ON and (up or down) then u.sel = T49.choice(wrap(T49.rowOf(u.sel) + (up and -1 or 1), #T49.MAP)); return true end
     if up then u.sel = wrap(u.sel - 1, 4) elseif down then u.sel = wrap(u.sel + 1, 4)
     elseif B or (A and u.sel == 4) then bag.ui = nil
     elseif A and u.sel == 1 then u.phase, u.cur, u.area = "box", 1, "box"
@@ -215,7 +218,9 @@ function M.key(bag, key)
       if up or left then u.cur = wrap(u.cur - 1, n) elseif down or right then u.cur = wrap(u.cur + 1, n) end
     end
     if B then
-      if u.held then u.held = nil elseif u.area == "party" then u.area, u.cur = "box", 1 else u.phase, u.sel = "top", 1 end
+      if u.held then u.held = nil elseif u.area == "party" then u.area, u.cur = "box", 1
+      elseif M.CONTINUE48 then u.pages = H().fmt(H().sys(bag.f, 15326) or ""); u.ask = { yes = true, cont49 = true, no48 = function() u.phase, u.sel = "top", 1 end } -- xd48m: "Continue BOX operations?" YES / NO (Dolphin g48pcm 1321 .. 1621: NO -> the PC's menu); xd49m: cont49 = Xd49Pc's small Yes / No + line box
+      else u.phase, u.sel = "top", 1 end
       return true
     end
     if A then
@@ -296,7 +301,8 @@ function M.draw(ui, bag, L)
   local party = bag:party()
   local sh = bag:shop()
   local function sys(id, fb) return Hm.label(f, id, fb) end
-  if u.phase == "top" or u.phase == "items" then
+  if (u.phase == "top" or u.phase == "items") and not u.pages and (function() local ok, d = pcall(require("src.xd.Xd49PcTop").draw, ui, f, u, ox, oy, s); return ok and d end)() then -- xd49m: the full-screen "PC -PERSONAL COMPUTER-" page (Dolphin g48pcm 241)
+  elseif u.phase == "top" or u.phase == "items" then
     -- the title plate "PC" + the question in the talk box + the window
     Hm.frame(s, X(30), Y(40), 160 * s, 44 * s, 14)
     say(sys(15279, "PC"), 56, 49, 1.0)
@@ -332,7 +338,11 @@ function M.draw(ui, bag, L)
   else
     -- the box screen: the left panel, the title bar, the wallpaper + grid, the bottom bar
     local box = st.boxes[u.box]
-    local drewM27 = (function() local ok, d = pcall(require("src.xd.Xd27Pc").main, f, ox, oy, s); return ok and d end)() -- xd20 (r27 menus): window 0x80 from its elements (Xd27Pc)
+    pcall(require("src.xd.Xd48Pc").backdrop, ui, ox, oy, s) -- xd48m: the black + circuits ground (Dolphin g48pcm), not the field
+    local m49 = (u.area == "party" and party or box.mons)[u.cur] -- xd49m
+    local okS49, skip49 = pcall(require("src.xd.Xd49Pc").skip, m49 ~= nil) -- xd49m: no item icon / marks unless shown (Dolphin g48pcm 421 / 1081)
+    local drewM27 = (function() local ok, d = pcall(require("src.xd.Xd27Pc").main, f, ox, oy, s, okS49 and skip49 or nil); return ok and d end)() -- xd20 (r27 menus): window 0x80 from its elements (Xd27Pc)
+    if drewM27 then pcall(require("src.xd.Xd48Pc").picture, ui, ox, oy, s); pcall(require("src.xd.Xd49Pc").blackColumn, ox, oy, s) end -- xd48m: the picture box's black + stripes (Dolphin g48pcm); xd49m: + the black column under it
     if not drewM27 then
     Hm.frame(s, X(0), Y(74), 214 * s, 332 * s, 8)
     Hm.frame(s, X(0), Y(32), 230 * s, 42 * s, 12)
@@ -379,15 +389,19 @@ function M.draw(ui, bag, L)
       if M.MODEL3D ~= false then okM, drewM = pcall(require("src.xd.Xd11Summary").drawModel, bag, m, X(M.PIC[1]), Y(M.PIC[2]), M.PIC[3] * s, M.PIC[4] * s) end
       M.stats.models = (M.stats.models or 0) + ((okM and drewM) and 1 or 0)
       if not (okM and drewM) then face(ui, m, X(110), Y(164), 70 * s) end
+      local okI49, drewI49 = pcall(require("src.xd.Xd49Pc").info, ui, f, m, ox, oy, s, sh) -- xd49m: badge / nickname / species / Lv / held item from 0x80's elements (Dolphin g48pcm 1081)
+      if not (okI49 and drewI49) then
       say(m.name or "?", 30, 269, 0.9)
       do local gm = require("src.xd.Xd11Summary").gender(nil, m); if gm == "m" or gm == "f" then say(gm == "m" and "\226\153\130" or "\226\153\128", 154, 268, 0.9, gm == "m" and { 0.3, 0.55, 1, 1 } or { 1, 0.45, 0.6, 1 }) end end -- xd20 (r30 menus): 0x80's element 0x5C2 (154, 268, 19 x 18): 0x80058160 -> 0x9C5 (male) / 0x9C6 (female) / none, the member's gender (r29's roll)
       say("Lv " .. tostring(m.level or "?"), 30, 291, 0.9)
       local it = m.item and m.item ~= 0 and sh:itemName(m.item) or Hm.flat(Hm.pm(f, 15386) or "None")
       say(it, 30, 313, 0.85, { 1, 0.75, 0.2, 1 })
+      end -- xd49m
     end
     -- the bottom bar: "Party POKéMON"
     if not drewM27 then Hm.frame(s, X(222), Y(406), 196 * s, 40 * s, 14) end -- xd20 (r27 menus): 0x80's own bottom bar otherwise
     say(sys(15330, "Party POKéMON"), drewM27 and 277 or 240, drewM27 and 419 or 415, 0.85, u.area == "party" and { 1, 0.75, 0.2, 1 } or { 1, 1, 1, 1 }) -- xd20 (r27 menus): at 0x80's text element (277, 419)
+    if drewM27 then pcall(function() local t = sys(15318, "Cancel"); say(t, 531 - ui.g:textWidth(0, t) * 0.85 / 2, 419, 0.85) end) end -- xd48m: the right capsule's "Cancel" (Dolphin g48pcm 421)
     local drewP27 = u.area == "party" and (function() local ok, d = pcall(require("src.xd.Xd27Pc").party, ui, f, ox, oy, s, { party = party, cur = u.cur, hide = u.held and u.held.area == "party" and u.held.i or nil, face = function(m, cx, cy, r) face(ui, m, cx, cy, r) end, label = sys(15330, "Party POKéMON"), cancel = sys(15318, "Cancel") }); return ok and d end)() -- xd20 (r27 menus): window 0x84 from its elements (Xd27Pc); xd20 (r28 menus): + the bottom plate's "Cancel"
     if u.area == "party" and not drewP27 then -- the party panel (window 0x84)
       Hm.frame(s, X(280), Y(34), 190 * s, 420 * s, 12)
@@ -406,6 +420,7 @@ function M.draw(ui, bag, L)
       if not u.pages and m then Hm.talk(ui, Hm.fmt(Hm.sys(f, 15303) or "", { ["2"] = m.name or "?" })[1], ox, oy, s) end
     end
   end
+  if u.ask and u.ask.cont49 and (function() local ok, d = pcall(require("src.xd.Xd49Pc").continueBox, ui, f, u.ask.yes, u.pages and u.pages[1], ox, oy, s); return ok and d end)() then return true end -- xd49m: "Continue BOX operations?" (Dolphin g48pcm 1381)
   if u.pages and u.pages[1] then Hm.talk(ui, u.pages[1], ox, oy, s) end
   if u.ask then Hm.yesNo(ui, f, u.ask.yes, ox, oy, s, u.ask) end -- xd20 (r21 menus): + the state (window 0x35 from its own data)
   return true

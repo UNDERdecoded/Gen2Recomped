@@ -377,8 +377,9 @@ function CO:hubWorldCode()
   if fr then
     for _, w in ipairs(LH.hubWorlds(fr)) do worlds[#worlds + 1] = w end
   end
+  local myGame = require("src.colosseum.online.ColoCompat").worldGame() -- hubw1: XD joins the hub's XD world
   for _, w in ipairs(worlds) do
-    if w.code and (w.game == "colosseum" or w.game == nil and #worlds == 1) then
+    if w.code and (w.game == myGame or w.game == nil and #worlds == 1) then
       return w.code, w.name or "HUB"
     end
   end

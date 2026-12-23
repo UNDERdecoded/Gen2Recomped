@@ -39,6 +39,9 @@ function M.abbrev(text, n)
   return table.concat(chars, "", 1, n - 1) .. "."
 end
 
+-- xbi1: what TYPE A NAME OR ID offers (Discord usernames: a-z 0-9 _ .)
+M.SPELL = "abcdefghijklmnopqrstuvwxyz0123456789_."
+
 M.STATUS_SHORT = { online = "ONLINE", streaming = "ONLINE", idle = "AWAY", dnd = "BUSY",
                    offline = "OFF", invisible = "OFF", unknown = "?" }
 
@@ -92,6 +95,7 @@ function M:rows()
   if p == "root" then
     if a.phase == "asking" or a.phase == "browser" then
       out[#out + 1] = { label = "OPEN THE PAGE AGAIN", act = "reopen" }
+      if a.phase == "browser" and a.via == "direct" then out[#out + 1] = { label = "PASTE BROWSER ADDRESS", act = "paste" } end -- adl2
       out[#out + 1] = { label = "CANCEL SIGN-IN", act = "cancel" }
     elseif not st.signedIn then
       out[#out + 1] = { label = self.narrow and "SIGN IN" or "SIGN IN WITH DISCORD", act = "signin" }
@@ -102,6 +106,14 @@ function M:rows()
         out[#out + 1] = { label = "FRIENDS", value = tostring(on), go = "friends" }
       end
       if #st.invites > 0 then out[#out + 1] = { label = "INVITES", value = tostring(#st.invites), go = "invites", hot = true } end
+      -- xbi1: invites through the Link Hub (Xbox: no Social SDK there)
+      local hub = st.hub or {}
+      if hub.active and not st.sdk.ready then
+        out[#out + 1] = { label = self.narrow and "INVITE" or "INVITE A FRIEND", go = "hubfriends" }
+      elseif not hub.active then
+        pcall(function() D().webBase() end) -- asks the hub once whether it routes invites
+        if hub.offered then out[#out + 1] = { label = self.narrow and "LINK HUB" or "LINK TO THE HUB", act = "hublink" } end
+      end
     end
     out[#out + 1] = { label = "SHARE A LINK", go = "share" }
     out[#out + 1] = { label = "POPUPS", go = "popups" }
@@ -136,6 +148,34 @@ function M:rows()
     out[#out + 1] = { label = "MY WORLD", act = "share", kind = "world" }
     out[#out + 1] = { label = "A BATTLE", act = "share", kind = "battle" }
     out[#out + 1] = { label = "BACK", back = true }
+  elseif p == "hubfriends" then -- xbi1: recent players + type a name
+    local HI = require("src.online.discord.HubInvites")
+    HI.contacts()
+    for _, c in ipairs(st.hub and st.hub.contacts or {}) do
+      out[#out + 1] = { label = M.abbrev(c.name or "?", n):upper(), contact = c,
+                        value = c.online and (self.narrow and "ON" or "IN GAME") or nil, hot = c.online }
+    end
+    out[#out + 1] = { label = self.narrow and "TYPE A NAME" or "TYPE A NAME OR ID", go = "spell" }
+    out[#out + 1] = { label = "BACK", back = true }
+  elseif p == "hubfriend" then
+    out[#out + 1] = { label = self.narrow and "INVITE: WORLD" or "INVITE TO MY WORLD", act = "hubinvite", kind = "world" }
+    out[#out + 1] = { label = self.narrow and "INVITE: BATTLE" or "INVITE TO A BATTLE", act = "hubinvite", kind = "battle" }
+    out[#out + 1] = { label = "BACK", back = true }
+  elseif p == "spell" then
+    if self.waitFind and st.hub and st.hub.found and not st.hub.finding then
+      -- found: straight to that person's INVITE page
+      self.waitFind, self.spell = nil, ""
+      local who = st.hub.found
+      self:back()
+      self:go("hubfriend", who)
+      return self:rows()
+    end
+    self.spell = self.spell or ""
+    out[#out + 1] = { label = "NAME", value = (self.spell ~= "" and self.spell or "") .. "_", disabled = true }
+    out[#out + 1] = { label = "SEARCH", act = "hubfind", disabled = self.spell == "" }
+    out[#out + 1] = { label = "DELETE", act = "spelldel", disabled = self.spell == "" }
+    out[#out + 1] = { label = "BACK", back = true }
+    for ch in M.SPELL:gmatch(".") do out[#out + 1] = { label = ch, act = "spellchar", ch = ch } end
   elseif p == "popups" then
     local s = D().settings()
     out[#out + 1] = { label = self.narrow and "INVITES" or "INVITE POPUPS", value = onOff(s.popups), act = "toggle", key = "popups" }
@@ -160,6 +200,9 @@ function M:title()
   elseif self.page == "invite" then return M.abbrev(self.data and self.data.name or "?", self.maxName + 4):upper()
   elseif self.page == "share" then return "SHARE A LINK"
   elseif self.page == "popups" then return "POPUPS"
+  elseif self.page == "hubfriends" then return self.narrow and "INVITE" or "INVITE A FRIEND" -- xbi1
+  elseif self.page == "hubfriend" then return M.abbrev(self.data and self.data.name or "?", self.maxName + 4):upper()
+  elseif self.page == "spell" then return self.narrow and "NAME OR ID" or "DISCORD NAME OR ID"
   end
   return "DISCORD"
 end
@@ -172,6 +215,9 @@ function M:info()
   local a = st.auth
   if self.page == "root" then
     if a.phase == "asking" then return "Asking Discord..." end
+    if a.phase == "browser" and a.pairCode and a.pairUrl then -- xbi1: the device code
+      return ("On a phone or PC open %s and type %s"):format(a.pairUrl, a.pairCode)
+    end
     if a.phase == "browser" then return "Finish signing in in your browser." end
     if a.phase == "failed" then return tostring(a.why) end
     if not st.signedIn then return "Opens Discord in your browser. Your password never reaches the game." end
@@ -202,6 +248,22 @@ function M:info()
     return "Copies a link with your code: friends on phones and Xbox can join with it."
   elseif self.page == "popups" then
     return "A popup over the game when a friend invites you. HOLD the button shown to accept."
+  elseif self.page == "hubfriends" then -- xbi1
+    local h = st.hub or {}
+    if h.loading and #(h.contacts or {}) == 0 then return "Asking the Link Hub..." end
+    if h.why then return "Link Hub: " .. tostring(h.why) end
+    if #(h.contacts or {}) == 0 then
+      return "Players you invite or who invite you show here. Or TYPE A NAME OR ID."
+    end
+    return "Invites go through the Link Hub: friends on PC, phone or Xbox."
+  elseif self.page == "hubfriend" then
+    local c = self.data or {}
+    return (c.online and "In the game now." or "Not in the game: the hub's bot messages them on Discord.")
+  elseif self.page == "spell" then
+    local h = st.hub or {}
+    if h.finding then return "Looking..." end
+    if h.findWhy then return h.findWhy end
+    return "A Discord username linked on this Link Hub, or a Discord user ID (numbers)."
   end
   return nil
 end
@@ -213,11 +275,42 @@ function M:press(row)
   if row.go then self:go(row.go) return nil end
   if row.friend then self:go("friend", row.friend) return nil end
   if row.invite then self:go("invite", row.invite) return nil end
+  if row.contact then self:go("hubfriend", row.contact) return nil end -- xbi1
   local A, Dc = Auth(), D()
   local act = row.act
+  -- xbi1: invites through the Link Hub
+  if act == "hublink" then A.signIn({ via = "hub" }) return nil end
+  if act == "spellchar" then
+    self.spell = ((self.spell or "") .. row.ch):sub(1, 32)
+    return nil
+  elseif act == "spelldel" then
+    self.spell = (self.spell or ""):sub(1, -2)
+    return nil
+  elseif act == "hubfind" then
+    local HI = require("src.online.discord.HubInvites")
+    local ok, why = HI.find(self.spell or "")
+    if not ok and why then self.note = tostring(why) end
+    self.waitFind = true
+    return nil
+  elseif act == "hubinvite" then
+    local HI = require("src.online.discord.HubInvites")
+    local c = self.data or {}
+    local ok, why = HI.send(c.id, row.kind, { name = c.name })
+    if ok and why == "hosting" then
+      self.note = "Hosting: the invite goes out when the code is ready."
+      if self.opts.onHosting then self.opts.onHosting() end
+      return "close"
+    end
+    self.note = ok and ("Sending the invite to " .. tostring(c.name) .. "...") or tostring(why)
+    return nil
+  end
   if act == "signin" then A.signIn()
   elseif act == "cancel" then A.cancel()
   elseif act == "reopen" then local s = A.status() if s.url then A.openURL(s.url) end
+  elseif act == "paste" then -- adl2
+    local okC, text = pcall(function() return love.system.getClipboardText() end)
+    local ok, why = A.pasteRedirect(okC and text or "")
+    self.note = ok and "Finishing the sign-in..." or (why and tostring(why) or self.note)
   elseif act == "signout" then A.signOut() self.note = "Signed out."
   elseif act == "toggle" then local s = Dc.settings() Dc.setSetting(row.key, not s[row.key])
   elseif act == "join" then

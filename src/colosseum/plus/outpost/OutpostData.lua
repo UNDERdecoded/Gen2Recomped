@@ -302,5 +302,6 @@ M.RULES = {
 
 require("src.colosseum.plus.outpost.OutpostData2").extend(M) -- build2: tools x tiers, veins, steel, gating, tokens (outpost/OutpostData2)
 require("src.colosseum.plus.outpost.OutpostData3").extend(M) -- build3: the editor's modular kit, levels, R10-R14 gathering, node looks (outpost/OutpostData3)
+require("src.colosseum.plus.outpost.OutpostData4").extend(M) -- build4: the animated door, 4,000 pieces, performance budgets / LOD classes, the basement pit (outpost/OutpostData4)
 
 return M

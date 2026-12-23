@@ -146,8 +146,8 @@ local function patchText()
   if not T._r21 then
     T._r21 = true
     local fmt = T.format
-    T.format = function(ctx, id, vars)
-      local s = fmt(ctx, id, vars)
+    T.format = function(ctx, id, vars, ...) -- r90: (+ BattleText's pages flag)
+      local s = fmt(ctx, id, vars, ...) -- r90
       if s and M.WIN_LINES[id] and M.playerName then s = s:gsub("^Player", M.playerName) end
       return s
     end

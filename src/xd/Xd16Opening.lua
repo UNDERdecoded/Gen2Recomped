@@ -14,7 +14,7 @@
 -- the rig runs at the scene camera's rate (0.5 frame a tick, 33.27 = 0x801971C8).
 -- RECONSTRUCTED: a rider takes its joint's world position and yaw (pitch / roll of the joint not applied).
 
-local M = { ON = true, RATE = 0.5, FPS = 60 }
+local M = { ON = true, RATE = 0.5, FPS = 60, PITCH = true } -- xd39o3: PITCH = riders take the joint's whole rotation (cache 29's rig)
 M.stats = { riders = 0, clips = 0 }
 
 function M.rigs(f)
@@ -38,6 +38,10 @@ end
 -- is the script value v the rig? (a floor row with no actor, on a floor that has a rig)
 local function isRig(s, v)
   if not M.ON then return false end
+  -- xd39o2: once play_init has hung a rider on it (35.51's parent), the rig is THAT value only. A hidden rider has no
+  -- actor either, and its own 35.17 (LUGIA's / a helicopter's clip 1, 8, 78) was taken for the rig: the rig restarted
+  -- on that clip and the scenes ran out of order (0, 1, 2, .. 5, 8, 6, 7, 1, 8, 1, 9, 1, 10, 78, ..)
+  if s.xd16rigV ~= nil and not (v and v.v == s.xd16rigV) then return false end
   local a, kind = s:actorOf(v)
   return a == nil and kind == "row" and M.rigOf(s) ~= nil
 end
@@ -55,7 +59,35 @@ function M.step(s, dt)
     local child = s:actorOf(r.v)
     local x, y, z, yaw = X.at(rig, st.clip, r.j, st.t)
     if child and x then child.x, child.y, child.z, child.facing = x, y, z, yaw end
+    if child and M.PITCH then child.rot39 = X.rotAt(rig, st.clip, r.j, st.t) end -- xd39o3: the joint's whole rotation (pitch / roll too: LUGIA over the deck)
+    if child and x and M.ROOT0 then M.rootOn(child) end -- xd39o4
   end
+end
+
+-- xd39o4: a rider's ROOT joint sits on the rig joint. chopper_0100 (scene 10's pilot close-up) is modelled 4,766 units
+-- out (its bind pose and its clip 2 hold joint 0 at (0, -72, -4766)), so drawn at the joint's place it stood far
+-- behind the scene's camera (only sky). Every other rider's joint 0 is at its origin (no change for them).
+-- RECONSTRUCTED: the game's attach code (35.51) is not read; the rule is the one that puts the pilot where the
+-- scene's camera looks (cam_light_10, 5 units off the joint).
+M.ROOT0 = true
+function M.rootOn(child)
+  local sk = child.m and child.m.mesh and child.m.mesh.skin and child.m.mesh.skin.skeleton
+  local w = sk and sk.world and sk.world[1]
+  if not w then return end
+  local tx, ty, tz = w[4] or 0, w[8] or 0, w[12] or 0
+  if tx * tx + ty * ty + tz * tz < 1 then child.lit39 = nil; return end
+  child.lit39 = { child.x, child.y, child.z } -- xd39o5: the body stands at the rig joint: lit from there (Xd39Lights via FieldActor), not from the moved origin 4,766 units off (scene 10's pilot was lit by nothing but the blue fill)
+  local m = child.rot39
+  if m then
+    child.x = child.x - (m[1] * tx + m[2] * ty + m[3] * tz)
+    child.y = child.y - (m[4] * tx + m[5] * ty + m[6] * tz)
+    child.z = child.z - (m[7] * tx + m[8] * ty + m[9] * tz)
+  else
+    local r = math.rad(child.facing or 0)
+    local c, s = math.cos(r), math.sin(r)
+    child.x, child.y, child.z = child.x - (c * tx + s * tz), child.y - ty, child.z - (-s * tx + c * tz)
+  end
+  M.stats.root0 = (M.stats.root0 or 0) + 1
 end
 
 function M.done(s)
@@ -95,9 +127,18 @@ function M.natives(s, nat)
       s:log(("35.51 (xd16): child %s parent %s/%s rig %s"):format(tostring(child ~= nil), tostring(pa ~= nil), tostring(pk), tostring(M.rigOf(s) ~= nil)))
     end
     if n.recv and parent and isRig(s, parent) then
+      if s.xd16rigV == nil then s.xd16rigV = parent.v end -- xd39o2: the rig's own script value (see isRig)
       -- kept by the script value: a rider hidden now (35.16 (0)) has no actor until it is shown
       s.xd16ride = s.xd16ride or {}
       s.xd16ride[n.recv.v] = { v = { t = n.recv.t, v = n.recv.v }, j = math.floor(A(n, 2) or 0) }
+      -- xd39o3: a rider whose REL row stands at the origin got no actor when shown (Field.placeNpcs skips unplaced
+      -- origin rows): its joint's place now counts as its placement (scene 10's pilot, scene 11's LUGIA)
+      local _, kind, row = s:actorOf(n.recv)
+      local rg = M.rigOf(s)
+      if kind == "row" and row and rg and s.cut and s.cut.placeRow then
+        local x, y, z = require("src.xd.Xd16Import").at(rg, 0, math.floor(A(n, 2) or 0), 0)
+        if x then pcall(s.cut.placeRow, s.cut, row, x, y, z) end
+      end
       M.stats.riders = M.stats.riders + 1
       return 0
     end
@@ -122,7 +163,7 @@ function M.install(XS)
   end
   local oLoad = XS.loadRoom
   XS.loadRoom = function(s, rec, ...)
-    s.xd16rig, s.xd16ride, s.xd16said = nil, nil, nil
+    s.xd16rig, s.xd16ride, s.xd16said, s.xd16rigV = nil, nil, nil, nil
     return oLoad(s, rec, ...)
   end
 end

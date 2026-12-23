@@ -98,6 +98,10 @@ return function(check, eq, opts)
   local r = hub.discord:http({ method = "GET", path = "/auth/discord/go/" .. flow.state, query = {}, headers = {} })
   eq(r.status, 302, "go: redirect")
   eq(r.headers.Location, b.url, "go: to Discord")
+  -- xbi1: the device code (Xbox pairing) leads to the same page
+  check(type(b.pairCode) == "string" and b.pairUrl == "https://hub.example.org/link", "begin: a device code + /link (xbi1)")
+  r = hub.discord:http({ method = "GET", path = "/link", query = { code = b.pairCode }, headers = {}, ip = "10.9.0.1" })
+  check(r.status == 302 and r.headers.Location == b.url, "/link: the device code -> Discord (xbi1)")
 
   -- polling before the browser came back
   hub:message(game, { type = "discord_poll", state = flow.state, verifier = flow.verifier })

@@ -432,7 +432,7 @@ function F:update(dt)
   p = self.player -- a door may have loaded another room
   do local okW, FW = pcall(require, "src.colosseum.follow.Follow"); if okW then pcall(FW.tick, self, dt) end end -- follow1: the lead POKeMON follows Wes (follow/Follow)
   -- camera follow (smoothed)
-  local tx, ty, tz = p.x, p.y + F.FIRST_CAMERA.height, p.z
+  local tx, ty, tz = p.x, p.y + (self.camHeight or F.FIRST_CAMERA.height), p.z -- xd34s: a room's own look height (Xd34Cam)
   local c = self.camTarget
   local s = 1 - math.exp(-dt * 8)
   c[1], c[2], c[3] = c[1] + (tx - c[1]) * s, c[2] + (ty - c[2]) * s, c[3] + (tz - c[3]) * s
@@ -612,7 +612,7 @@ function F:camera(vw, vh)
   local ey = c[2] + math.sin(self.camPitch) * dist
   local ez = c[3] + math.cos(self.camYaw) * cp * dist
   local view = MM.lookAt(ex, ey, ez, c[1], c[2], c[3])
-  local vp = MM.mul4(MM.perspective(math.rad(45), vw / vh, 2, self.far or 4000), view)
+  local vp = MM.mul4(MM.perspective(math.rad(self.camFov or 45), vw / vh, 2, self.far or 4000), view) -- xd34s: a room's own fov (Xd34Cam)
   return vp, view
 end
 
@@ -631,9 +631,9 @@ function F:draw3d(L)
   local before = g.getStats()
   local vp, view = self:camera(vw, vh)
   self.viewProj, self.viewMat = vp, view
-  local opts = { flipY = -1, texMatrix = true }
+  local opts = { flipY = -1, texMatrix = true, lights39 = self.lights39 } -- xd39o3: a scene file's lights (src/xd/Xd39Lights) for every character
   if self.room then
-    self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = self.noCull, pass = require("src.colosseum.render.XluPass77").first(self) }) -- story77: opaque parts now, translucent after the actors (render/XluPass77)
+    self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = self.noCull, pass = require("src.colosseum.render.XluPass77").first(self), lights = self.lights39 }) -- xd39o3: + the scene file's lights (nil = as before) -- story77: opaque parts now, translucent after the actors (render/XluPass77)
   end
   if self.props then self.props:draw(vp, view, opts) end -- round 8: doors / props
   local tp = 0
@@ -646,6 +646,7 @@ function F:draw3d(L)
   do local HF = package.loaded["src.colosseum.plus.finds.FindSparkle"]; if HF then pcall(HF.draw3d, self, vp, view, opts) end end -- hidfx1: + hidden finds' ground sparkle (plus/finds/FindSparkle; + sessions only)
   if self.scripts and self.scripts.cut and self.scripts.cut.spot60 then pcall(require("src.colosseum.field.Spot60").draw3d, self, vp, view, opts) end -- story60: native 131's surprise model
   pcall(require("src.colosseum.render.XluPass77").last, self, vp, view) -- story77: the room's translucent parts after everything opaque (render/XluPass77)
+  if self.xd39sea then pcall(require("src.xd.Xd39Lights").drawSea, self, vp, view, opts) end -- xd39o5: XD's opening near sea (45.19 object 0); xd39o6: after the room's XLU sea (it lies over it and writes no depth: drawn before, the room's sea painted it out except over the bodies)
   self.poseMs = tp
   if self.overlay then self.overlay:draw(vp, { flipY = -1 }) end
   local after = g.getStats()

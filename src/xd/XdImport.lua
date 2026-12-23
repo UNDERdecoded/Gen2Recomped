@@ -227,6 +227,14 @@ function Import.fieldRecord(floor, tables, bytes, text, links, opts)
     f.npcs[#f.npcs + 1] = row
   end
   for _, b in ipairs(tables.boxes) do f.marks[#f.marks + 1] = { q3(b[2]), q3(b[3]), q3(b[4]), q3(b[5]), q3(b[6]), q3(b[7]) } end
+  if #tables.boxes > 0 then -- xd34s: the camera rows whole (Xd34Cam): shape, x y z, A B C, r, depth, turn, ease, seconds, fov (next import)
+    f.cams = {}
+    for _, b in ipairs(tables.boxes) do
+      local c = { b.shape or 0 }
+      for k = 2, 13 do c[k] = q3(b[k]) end
+      f.cams[#f.cams + 1] = c
+    end
+  end
   if setup and setup.player and setup.player.x then
     f.playerAt = { q3(setup.player.x), q3(setup.player.y), q3(setup.player.z), f = setup.player.facing }
   end

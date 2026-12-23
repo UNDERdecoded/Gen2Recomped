@@ -116,6 +116,7 @@ M.START = { plate = { 479, 65, 141, 174 }, row = { 410, 81, 188, 32 }, pitch = 3
 -- the plate x 489 w 151 from y 65, capsules x 416 w 200 h 34 every 36 from y 81, the red capsule
 -- x 450 156 x 26, the dot x 421, the label centred in x 482 .. 574
 M.START = { plate = { 489, 65, 151, 174 }, row = { 416, 81, 200, 34 }, pitch = 36, sel = { 450, 85, 156, 26 }, csr = { 421, 85, 26 }, textX = 528, textScale = 0.82 }
+M.START.textScale = 1.0 -- xd43m: Dolphin a43c f81: the labels are font 0 at its own size ("POKeMON" 105 px wide, 0.82 drew 86)
 M.OPEN_S = 0.18 -- xd13: the slide-in from the right edge (RECONSTRUCTED time: the game's frames show only its end)
 function M.slide(age, dur) -- (pure) 1 = closed / off-screen .. 0 = in place, eased
   if not age then return 0 end

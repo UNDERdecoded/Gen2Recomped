@@ -185,13 +185,76 @@ function M.throwTarget(f, o, mode, x, z)
           M.session.runner:start("camp1.throw_" .. c.id, { interactive = true, arg = { member = o.member } })
           M.stats.throws = (M.stats.throws or 0) + 1
           return true
+        elseif okT and M.session then -- csys2: a thrown POKeMON that cannot break this cage says so (it fell to the outpost's "found nothing to work here")
+          o.targetSecs = 2.5
+          local line = M.throwCantLine(c, o.member)
+          pcall(function() M.session:toast(line, 4) end)
+          M.stats.throwCant = (M.stats.throwCant or 0) + 1
+          return true
         end
       end
     end
   end
   return false
 end
+-- csys2: the line for a thrown POKeMON whose type cannot break camp c's cage (text camp1.throw_cant; the cage's types)
+function M.throwCantLine(c, member)
+  local cage = D.CAGES[c.cage] and D.CAGES[c.cage].name or "cage"
+  local s
+  pcall(function()
+    local se = M.session
+    local content = se and ((se.watcher and se.watcher.content) or se.content)
+    local t = require("src.colosseum.plus.PlusContent").text(content, "camp1", "throw_cant", "en")
+    s = type(t) == "table" and table.concat(t, " ") or t
+  end)
+  s = s or "{helper} can't break the {cage}. A {types}-type POKeMON could break it open."
+  local nm = tostring(member and member.name or "POKeMON"):upper()
+  return (s:gsub("{helper}", nm):gsub("{cage}", cage):gsub("{types}", D.typeWords(c.cage)))
+end
+
+-- csys2: CHOOSING what to throw on a camp road with no outpost field. The outpost's input (outpost/Outpost) handles G / the
+-- POKeMON chip / the THROW button only on a road with an outpost; on any other road only a right click / pad LB / B threw,
+-- always the lead. Here (wrapped once, outermost): G and pad R3 (right stick) cycle the POKeMON, a tap on the chip cycles,
+-- a tap on THROW throws - only while a camp's cage can take a throw from where Wes stands (OutpostThrow.targetsCan).
+function M.camRoadThrow(f)
+  local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]
+  if not (OP and OP.ON and not OP.st and f and OP.road and OP.road(f)) then return false end
+  if OP.quietField and OP.quietField(f) then return false end
+  local OT = package.loaded["src.colosseum.plus.outpost.OutpostThrow"]
+  if not (OT and (OT.out or OT.targetsCan(f))) then return false end
+  return true, OT
+end
+function M.hookThrowInput()
+  local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]
+  if not (type(OP) == "table" and OP.keypressed and OP.touchpressed and OP.gamepadpressed) or OP._csys2camp then return OP and OP._csys2camp or false end
+  OP._csys2camp = true
+  local function fieldOf(session) return session and session.field and session.field:field() end
+  local oK, oP, oT = OP.keypressed, OP.gamepadpressed, OP.touchpressed
+  OP.keypressed = function(session, key, ...)
+    if key == "g" and not M.OFF then local f = fieldOf(session); local ok, OT = M.camRoadThrow(f); if ok then OT.cycle(f); M.stats.cycles = (M.stats.cycles or 0) + 1; return true end end
+    return oK(session, key, ...)
+  end
+  OP.gamepadpressed = function(session, b, ...)
+    if b == "rightstick" and not M.OFF then local f = fieldOf(session); local ok, OT = M.camRoadThrow(f); if ok then OT.cycle(f); M.stats.cycles = (M.stats.cycles or 0) + 1; return true end end
+    return oP(session, b, ...)
+  end
+  OP.touchpressed = function(session, id, x, y, ...)
+    if not M.OFF then
+      local f = fieldOf(session); local ok, OT = M.camRoadThrow(f)
+      if ok then
+        local function inR(r) return r and x >= r[1] and y >= r[2] and x <= r[1] + r[3] and y <= r[2] + r[4] end
+        if inR(OT.throwRect) then return OT.request(f, id == "mouse" and "mouse" or "touch") end
+        if inR(OT.chipRect) then OT.cycle(f); M.stats.cycles = (M.stats.cycles or 0) + 1; return true end
+      end
+    end
+    return oT(session, id, x, y, ...)
+  end
+  log("throw input on camp roads (G / R3 / chip / THROW) wrapped over outpost/Outpost")
+  return true
+end
+
 function M.hookThrow() -- (BUILD r3's hook: fn(f, o, what, x, z), what = "can" before a throw / "land" at the landing)
+  pcall(M.hookThrowInput) -- csys2
   local okO, OT = pcall(require, "src.colosseum.plus.outpost.OutpostThrow")
   if not (okO and type(OT) == "table" and type(OT.TARGETS) == "table") then return false end
   for _, fn in ipairs(OT.TARGETS) do if fn == M.throwTarget then return true end end
@@ -378,6 +441,7 @@ function M.tick(session, f, dt)
   if not M.ON then return end
   M.session = session
   if not M.throwHooked then M.throwHooked = M.hookThrow() end
+  if not M._throwInput then local okI, r = pcall(M.hookThrowInput); M._throwInput = okI and r or nil end -- csys2
   if not f then return end
   local st = roadState(f)
   if not st or #campsOn(f.rec and f.rec.name) == 0 then

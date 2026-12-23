@@ -75,6 +75,7 @@ function M.open(f)
   f.autoMove = M.lock
   M.origCam = rawget(f, "camera")
   f.camera = M.camera
+  f._ownCam = true -- build4: the road's chase camera steps aside (RoadPatch.draw3d) - the editor's own orbit / pan / top view show
   M.mouse = { x = 0, y = 0, b = {}, px = nil }
   M.touches, M.field, M.radial, M.drag, M.pv = {}, nil, nil, nil, nil
   M.cursor = { x = base.x, y = 0, z = base.z }
@@ -91,9 +92,11 @@ function M.close()
   if f then
     if f.autoMove == M.lock then f.autoMove = nil end
     if rawget(f, "camera") == M.camera then f.camera = M.origCam end
+    f._ownCam = nil -- build4
   end
   M.on = false
   M.radial, M.drag, M.field, M.pv = nil, nil, nil, nil
+  M.bpPlace, M.propDrag, M.plan = nil, nil, nil -- build4
   M.cutLevel = nil
   pcall(M.applyCut)
   local s = OP().store()
@@ -110,10 +113,33 @@ end
 -- respawn the pieces a command touched
 function M.refresh(ns)
   local O = OP()
+  local CH = require("src.colosseum.plus.outpost.OutpostChunks")
   for _, n in ipairs(ns or {}) do
-    O.removePiece(M.st, n)
     local p = E.pieceAt(M.base, n)
-    if p then O.spawnPiece(M.st, M.f, M.base, p) end
+    local rec = O.pieces[n]
+    -- build4: a piece that only MOVED / turned / sized (same build, tint, mirror; an editor piece) keeps its actor - its
+    -- world matrix is set again (a 500-piece move re-spawned 500 actors: 238 ms; now a few ms)
+    if p and rec and rec.actor and rec.p and rec.p.b == p.b and p.dy and rec.p.dy and rec.p.mat == p.mat and rec.p.col == p.col
+      and (rec.p.mx or false) == (p.mx or false) and #(rec.circles or {}) == 0 then
+      CH.markAt(rec.p.x, rec.p.z)
+      local a = rec.actor
+      local wx, wz = M.st.frame:toWorld(p.x, p.z)
+      a.x, a.z = wx, wz
+      a.y = O.datum(M.st, M.base) + p.dy
+      rec.x, rec.y, rec.z, rec.p = a.x, a.y, a.z, p
+      local W0 = S.matrix(p, a.x, a.y, a.z, deg(M.st.frame.dir or 0))
+      a.world = function() return W0 end
+      a._perf4 = nil -- (its culling sphere follows the new size)
+      rawset(a, "draw", rec.drawBase or a.draw)
+      pcall(require("src.colosseum.plus.outpost.OutpostPerf").wrap, rec)
+      if rec.entry then rec.entry.x, rec.entry.y, rec.entry.z = a.x, a.y, a.z end
+      if rec.leaf then pcall(require("src.colosseum.plus.outpost.OutpostDoor").pose, rec) end
+      CH.markAt(p.x, p.z)
+      M.stats.moved = (M.stats.moved or 0) + 1
+    else
+      O.removePiece(M.st, n)
+      if p then O.spawnPiece(M.st, M.f, M.base, p) end
+    end
   end
   pcall(function() require("src.colosseum.plus.outpost.OutpostWalk").dirty() end)
   M.seatAll()
@@ -235,6 +261,7 @@ function M.current()
 end
 function M.pickItem(i)
   M.item = i
+  M.bpPlace = nil -- build4: a palette piece replaces a blueprint in hand
   local it = M.current()
   if it and it.preset then M.gt.sx, M.gt.sy, M.gt.sz = it.preset.sx or 1, it.preset.sy or 1, it.preset.sz or 1
   elseif it and it.b then M.gt.sx, M.gt.sy, M.gt.sz = 1, 1, 1 end
@@ -253,7 +280,7 @@ function M.palette()
       local card = { title = it.name, badge = it.kit and ("x" .. it.kit) or nil, info = {} }
       if it.b then
         local bd = D.BUILD[it.b]
-        card.ref, card.scale = bd.piece, bd.scale or 1
+        card.ref, card.scale = bd.cardRef or bd.piece, bd.scale or 1 -- (build4: the door's card shows frame and leaf)
         local p = { b = it.b, x = 0, z = 0 }
         if it.preset then E.setT(p, { sx = it.preset.sx or 1, sy = it.preset.sy or 1, sz = it.preset.sz or 1, y = 0 }) end
         local keys = {}
@@ -348,6 +375,7 @@ end
 
 function M.updateGhost(sx, sy)
   M.ghost, M.plan = nil, nil
+  if M.bpPlace and M.mode == "place" then return require("src.colosseum.plus.outpost.OutpostEditorPanel").updateGhost(M, sx, sy) end -- build4: a blueprint follows the cursor
   local it = M.current()
   if M.mode ~= "place" or not it then return end
   local hit = M.cursorHit(sx, sy)
@@ -378,6 +406,18 @@ end
 
 function M.placeGhost(f)
   local it = M.current()
+  if M.plan and M.plan.bp then -- build4: stamp the blueprint (one command, one group); stays in hand for the next
+    if M.plan.ok == false then M.result(f, false, M.plan.why); return false end
+    local ok, w = E.build(M.ed, M.plan.list, M.plan.name)
+    if M.result(f, ok, w, M.plan.name .. ": " .. #M.plan.list .. " PIECES") then
+      M.stats.placed = M.stats.placed + #M.plan.list
+      local Pn = require("src.colosseum.plus.outpost.OutpostEditorPanel"); Pn.stats.bpPlaced = Pn.stats.bpPlaced + 1
+      local Lb = require("src.colosseum.plus.outpost.OutpostLibrary"); Lb.stats.placed = Lb.stats.placed + 1
+      pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").event(M.o, "place", "any", #M.plan.list) end)
+      if M.bpPlace then M.bpPlace.key = nil end
+    end
+    return ok
+  end
   if M.plan then
     local ok, w = E.build(M.ed, M.plan.list, M.plan.name)
     if M.result(f, ok, w, M.plan.name .. ": " .. #M.plan.list .. " PIECES") then M.stats.placed = M.stats.placed + #M.plan.list end
@@ -606,6 +646,7 @@ function M.cmd(f, id, arg)
   local ed = M.ed
   local ok, w
   M.stats.keys = M.stats.keys + 1
+  if type(id) == "string" and id:sub(1, 3) == "bp_" then return require("src.colosseum.plus.outpost.OutpostEditorPanel").cmd(M, f, id, arg) end -- build4: blueprints, the panel's sections
   if id == "undo" then ok, w = E.undo(ed); return M.result(f, ok, w, ok and ("UNDO " .. w.name))
   elseif id == "redo" then ok, w = E.redo(ed); return M.result(f, ok, w, ok and ("REDO " .. w.name))
   elseif id == "delete" then ok, w = E.delete(ed); return M.result(f, ok, w, "DELETED")
@@ -646,6 +687,7 @@ function M.cmd(f, id, arg)
     return true
   elseif id == "mode" then
     M.mode = arg or (M.mode == "place" and "select" or "place")
+    if M.mode ~= "place" then M.bpPlace = nil end -- build4
     if M.mode == "dig" and ed.level >= 0 then M.cmd(f, "level", -1 - ed.level) end
     M.say("MODE: " .. M.mode:upper()); return true
   elseif id == "gizmo" then M.gizmo = arg; M.mode = "select"; M.say("GIZMO: " .. arg:upper()); return true
@@ -718,7 +760,8 @@ end
 
 -- ---- the RADIAL (pad / touch) ---------------------------------------------------------------------------------------------
 M.SLICES = { { "PLACE", "mode", "place" }, { "SELECT", "mode", "select" }, { "GRAB", "grab" }, { "TURN", "turn", 1 }, { "COPY", "copy" }, { "PASTE", "paste" },
-  { "MIRROR", "mirror", "x" }, { "DELETE", "delete" }, { "UNDO", "undo" }, { "REDO", "redo" }, { "LEVEL +", "level", 1 }, { "LEVEL -", "level", -1 } }
+  { "MIRROR", "mirror", "x" }, { "DELETE", "delete" }, { "UNDO", "undo" }, { "REDO", "redo" }, { "LEVEL +", "level", 1 }, { "LEVEL -", "level", -1 },
+  { "SAVE BP", "bp_save" }, { "BLUEPRINT", "bp_cycle" } } -- build4: save the selection as a blueprint; cycle the library and place
 function M.openRadial(via) M.radial = { sel = 1, via = via, t = 0 }; M.stats.radial = M.stats.radial + 1 end
 function M.radialPick(f, i)
   local s = M.SLICES[i or (M.radial and M.radial.sel) or 1]
@@ -764,6 +807,7 @@ function M.tick(f, dt)
   if not (OP().st == M.st and M.f == f) then M.close(); return end
   if f.autoMove ~= M.lock then f.autoMove = M.lock end
   if rawget(f, "camera") ~= M.camera then M.origCam = rawget(f, "camera"); f.camera = M.camera end
+  f._ownCam = true -- build4
   if M.msgT then M.msgT = M.msgT - dt; if M.msgT <= 0 then M.msgT, M.msgText = nil, nil end end
   local c = M.cam
   -- keyboard camera
@@ -828,7 +872,8 @@ function M.tick(f, dt)
     if not M.overUi(cx, cy) or M.pad then M.updateGhost(cx, cy) else M.ghost, M.plan = nil, nil end
   end
   -- the chunk bakes catch up quickly in the editor (several a frame)
-  pcall(function() local CH = require("src.colosseum.plus.outpost.OutpostChunks"); for _ = 1, 6 do if not next(CH.dirty) then break end; CH.update(OP().pieces) end end)
+  -- build4: by TIME (the device budget x 2), not six cells a frame: one 500-piece edit no longer stalls a frame (102 ms)
+  pcall(function() local CH = require("src.colosseum.plus.outpost.OutpostChunks"); CH.update(OP().pieces, CH.budget().bakeMs * 2) end)
   M.stats.frameMs = (love.timer.getTime() - t0) * 1000
 end
 
@@ -843,7 +888,17 @@ local NUMKEY = { ["0"] = "0", ["1"] = "1", ["2"] = "2", ["3"] = "3", ["4"] = "4"
   ["kp0"] = "0", ["kp1"] = "1", ["kp2"] = "2", ["kp3"] = "3", ["kp4"] = "4", ["kp5"] = "5", ["kp6"] = "6", ["kp7"] = "7", ["kp8"] = "8", ["kp9"] = "9",
   ["."] = ".", ["kp."] = ".", ["-"] = "-", ["kp-"] = "-" }
 function M.key(f, k)
+  do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then return K.key(f, k) end end -- build5: the on-screen keyboard
   M.pad, M.touchMode = false, false
+  if M.field and M.field.kind == "text" then -- build4: a blueprint's NAME (letters, digits, space)
+    local F = M.field
+    if #k == 1 and k:match("[%w]") and #F.text < 24 then F.text = F.text .. k:upper()
+    elseif k == "space" and #F.text < 24 then F.text = F.text .. " "
+    elseif k == "backspace" then F.text = F.text:sub(1, -2)
+    elseif k == "return" or k == "kpenter" then M.bpName = (F.text ~= "") and F.text or nil; M.field = nil; M.say("NAME: " .. (M.bpName or "(AUTO)"))
+    elseif k == "escape" then M.field = nil end
+    return true
+  end
   if M.field then
     local F = M.field
     if NUMKEY[k] then F.text = F.text .. NUMKEY[k]
@@ -859,6 +914,12 @@ function M.key(f, k)
   end
   local ed = M.ed
   if ctrl() then
+    -- build4: blueprints
+    if k == "s" then M.cmd(f, shift() and "bp_saveBuilding" or "bp_save"); return true
+    elseif k == "d" and shift() then M.cmd(f, "bp_dupBuilding"); return true
+    elseif k == "i" then M.cmd(f, "bp_import"); return true
+    elseif k == "e" then M.cmd(f, "bp_export"); return true
+    elseif k == "l" then M.cmd(f, "bp_cycle"); return true end
     if k == "z" then if shift() then M.cmd(f, "redo") else M.cmd(f, "undo") end
     elseif k == "y" then M.cmd(f, "redo")
     elseif k == "c" then M.cmd(f, "copy")
@@ -868,6 +929,12 @@ function M.key(f, k)
     elseif k == "a" then M.cmd(f, "selectAll")
     elseif k == "m" then M.mirrorCopy = true; M.cmd(f, "mirror", shift() and "z" or "x") end
     return true
+  end
+  if M.bpPlace then -- build4: placing a blueprint
+    if k == "r" then M.cmd(f, "bp_turn", shift() and -1 or 1); return true
+    elseif k == "m" then M.cmd(f, "bp_mirror"); return true
+    elseif k == "escape" then M.cmd(f, "bp_cancel"); return true
+    elseif k == "tab" then M.cmd(f, "bp_cancel") end
   end
   if k == "escape" then
     if M.drag then M.drag = nil; M.pv = nil
@@ -897,6 +964,7 @@ function M.key(f, k)
 end
 
 function M.padPress(f, b)
+  do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then return K.pad(f, b) end end -- build5
   M.pad, M.touchMode = true, false
   local ed = M.ed
   if M.radial then
@@ -904,6 +972,12 @@ function M.padPress(f, b)
     return true
   end
   if b == "y" then M.openRadial("pad"); return true end
+  if M.bpPlace then -- build4: placing a blueprint by pad
+    if b == "leftshoulder" then M.cmd(f, "bp_turn", -1); return true
+    elseif b == "rightshoulder" then M.cmd(f, "bp_turn", 1); return true
+    elseif b == "x" then M.cmd(f, "bp_mirror"); return true
+    elseif b == "b" then M.cmd(f, "bp_cancel"); return true end
+  end
   if b == "a" then
     if M.grab then M.commitDrag(f, M.pv and M.pv.r); M.grab, M.pv = nil, nil; return true end
     if M.mode == "place" then M.placeGhost(f)
@@ -939,6 +1013,7 @@ end
 
 -- a press: touch id (a finger) or "mouse" (the left button)
 function M.press(f, id, x, y)
+  do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then return K.touch(f, x, y) end end -- build5
   local isMouse = id == "mouse"
   if not isMouse then M.touchMode = true; M.pad = false else M.touchMode = false; M.pad = false end
   M.mouse.x, M.mouse.y = isMouse and x or M.mouse.x, isMouse and y or M.mouse.y
@@ -964,6 +1039,7 @@ function M.press(f, id, x, y)
       return true
     end
   end
+  if require("src.colosseum.plus.outpost.OutpostEditorPanel").over(M, x, y) then M.propDrag = { id = id, y = y }; return true end -- build4: a drag scrolls the panel
   for _, r in ipairs(M.panels or {}) do if x >= r[1] and y >= r[2] and x <= r[1] + r[3] and y <= r[2] + r[4] then return true end end
   if M.field then M.commitField(f) end
   -- two fingers: a gesture
@@ -997,6 +1073,7 @@ function M.twoTouches()
 end
 
 function M.moved(f, id, x, y)
+  if M.propDrag and M.propDrag.id == id then require("src.colosseum.plus.outpost.OutpostEditorPanel").scroll(M, M.propDrag.y - y); M.propDrag.y = y; return true end -- build4
   if M.palDrag and M.palGrid then require("src.colosseum.plus.outpost.OutpostCards").moved(M.palGrid, f, x, y, id); return true end
   if id ~= "mouse" and M.touches[id] then M.touches[id].x, M.touches[id].y = x, y end
   if id == "mouse" then M.mouse.x, M.mouse.y = x, y end
@@ -1053,6 +1130,7 @@ end
 
 function M.released(f, id, x, y)
   if id ~= "mouse" then M.touches[id] = nil end
+  if M.propDrag and M.propDrag.id == id then M.propDrag = nil; return true end -- build4
   if M.palDrag then
     M.palDrag = false
     local pg = M.palGrid
@@ -1092,6 +1170,7 @@ function M.released(f, id, x, y)
 end
 
 function M.wheel(f, y)
+  do local Pn = require("src.colosseum.plus.outpost.OutpostEditorPanel"); if M.mouse.x and Pn.over(M, M.mouse.x, M.mouse.y) then Pn.scroll(M, (y > 0 and -1 or 1) * 48); return true end end -- build4: the properties panel scrolls
   local r = M.panels and M.panels[1]
   if r and M.palGrid and M.mouse.x and M.mouse.x >= r[1] and M.mouse.x <= r[1] + r[3] and M.mouse.y >= r[2] and M.mouse.y <= r[2] + r[4] then M.palGrid.scroll = math.max(0, M.palGrid.scroll + (y > 0 and -1 or 1)); return true end
   M.cam.dist = max(40, min(900, M.cam.dist * (y > 0 and 0.88 or 1.14)))
@@ -1125,6 +1204,20 @@ function M.actorFor(f, bid)
   M.actors[bid] = a or false
   return a
 end
+-- build4: an actor for any library ref (the door's leaf in the ghost)
+function M.actorForRef(f, ref)
+  local key = "ref:" .. ref
+  local a = M.actors[key]
+  if a ~= nil then return a or nil end
+  local ok, m = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, ref, 1, OP().session().watcher.content)
+  if ok and m and m.mesh then
+    a = require("src.colosseum.field.FieldActor").new(m, nil, 0, 0, 0, 0)
+    a.radius = 0
+    pcall(OP().tagKinds, f, m)
+  end
+  M.actors[key] = a or false
+  return a
+end
 -- draw a piece-shaped ghost
 function M.drawPiece(f, p, vp, view, opts, col)
   local a = M.actorFor(f, p.b)
@@ -1134,8 +1227,20 @@ function M.drawPiece(f, p, vp, view, opts, col)
   a.world = function() return W0 end
   a.x, a.y, a.z, a.facing = wx, wy, wz, 0 -- (its spot too: anything culling by the actor's position sees the ghost where it is)
   love.graphics.setColor(col[1], col[2], col[3], 1)
-  local okD, eD = pcall(a.draw, a, vp, view, opts)
+  local o2 = opts
+  if p.mx then o2 = {}; for k, v in pairs(opts or {}) do o2[k] = v end; o2.noCull = true end -- build4: a mirrored ghost
+  local okD, eD = pcall(a.draw, a, vp, view, o2)
   if not okD then M.drawErr = tostring(eD) else M.drawn = (M.drawn or 0) + 1 end
+  local bd4 = D.BUILD[p.b]
+  if bd4 and bd4.leaf then -- build4: the door's leaf, shut, in the ghost
+    local la = M.actorForRef(f, bd4.leaf)
+    if la then
+      local Lm = require("src.colosseum.plus.outpost.OutpostDoor").leafMatrix(W0, bd4.hinge, 0)
+      la.world = function() return Lm end
+      la.x, la.y, la.z, la.facing = wx, wy, wz, 0
+      pcall(la.draw, la, vp, view, o2)
+    end
+  end
   love.graphics.setColor(1, 1, 1, 1)
 end
 
@@ -1146,7 +1251,15 @@ function M.draw3d(f, vp, view, opts)
     local col = M.ghost.ok and { 0.55 * pulse, 1, 0.55 * pulse } or { 1, 0.35 * pulse, 0.3 * pulse }
     M.drawPiece(f, M.ghost.p, vp, view, opts, col)
   end
-  if M.plan then for _, it in ipairs(M.plan.list or {}) do local q = { n = -1, b = it.b, x = it.t.x, z = it.t.z }; E.setT(q, it.t); M.drawPiece(f, q, vp, view, opts, { 0.6 * pulse, 0.9, 1 }) end end
+  if M.plan then
+    -- build4: a blueprint's ghost is green / red as a whole (the first 400 pieces drawn; its box always)
+    local col = (M.plan.bp and M.plan.ok == false) and { 1, 0.4 * pulse, 0.35 * pulse } or (M.plan.bp and { 0.55 * pulse, 1, 0.6 * pulse } or { 0.6 * pulse, 0.9, 1 })
+    for i, it in ipairs(M.plan.list or {}) do
+      if i > 400 then break end
+      local q = { n = -1, b = it.b, x = it.t.x, z = it.t.z }; E.setT(q, it.t); q.mx = it.mx
+      M.drawPiece(f, q, vp, view, opts, col)
+    end
+  end
   if M.pv and M.pv.r then for _, q in ipairs(M.previewOf(M.pv.r) or {}) do M.drawPiece(f, q, vp, view, opts, { 0.6, 0.85 * pulse, 1 }) end end
 end
 
@@ -1299,53 +1412,23 @@ function M.draw(f, L, sc)
     costLine = "COST " .. table.concat(parts, ", ")
   end
   -- RIGHT: properties
-  local rw = floor(min(250 * sc, L.view.w * 0.28))
+  local rw = floor(min(280 * sc, L.view.w * 0.3)) -- build4: wider for three big buttons a row
   local rx = L.view.x + L.view.w - rw - 6
+  if M.bpPlace then -- build4: a blueprint's cost at the bottom, its refusal in the status
+    local line = require("src.colosseum.plus.outpost.OutpostEditorPanel").costLine(M, M.bpPlace.bp)
+    costLine = "COST " .. line
+    if M.plan and M.plan.ok == false and not M.msgText then M.msgText, M.msgT = M.why(M.plan.why), 0.1 end
+  end
   local ry = L.view.y + topH
   local rh = L.view.h - topH - 70 * sc
   M.panels[#M.panels + 1] = { rx, ry, rw, rh }
   Sk.window(f, rx, ry, rw, rh, love.timer.getTime() - (M.t0 or 0))
   G.setFont(fm); rgb(G, COL.title)
-  local head = (#ed.sel > 0 and M.mode ~= "place") and ((#ed.sel == 1 and ((D.BUILD[(E.pieceAt(M.base, ed.sel[1]) or {}).b or ""] or {}).name or "?")) or (#ed.sel .. " PIECES")) or ("NEW: " .. (it and it.name or "-"))
+  local head = M.bpPlace and ("BLUEPRINT: " .. M.bpPlace.name) or (#ed.sel > 0 and M.mode ~= "place") and ((#ed.sel == 1 and ((D.BUILD[(E.pieceAt(M.base, ed.sel[1]) or {}).b or ""] or {}).name or "?")) or (#ed.sel .. " PIECES")) or ("NEW: " .. (it and it.name or "-"))
   Sk.text(f, head, rx + 10, ry + 8, { scale = sc * 0.9, color = Sk.COL.gold, w = rw - 20, fit = true })
   G.setFont(fs)
-  local fy = ry + 26 * sc
-  local fw = floor((rw - 16) / 3)
-  for i, k in ipairs(M.FIELDS) do
-    local col = (i - 1) % 3
-    local row = floor((i - 1) / 3)
-    local fx2 = rx + 6 + col * (fw + 2)
-    local fy2 = fy + row * (bh + 2)
-    local focused = M.field and M.field.k == k
-    local v = focused and (M.field.text .. "_") or ("%.1f"):format(M.fieldValue(k))
-    btn(fx2, fy2, fw, bh, k:upper() .. " " .. v, function() M.field = { k = k, text = "" } end, focused)
-  end
-  fy = fy + 3 * (bh + 2) + 4
-  local hw = floor((rw - 14) / 4)
-  local function rowB(list)
-    for i, b in ipairs(list) do btn(rx + 6 + (i - 1) * (hw + 1), fy, hw, bh, b[1], b[2], b[3]) end
-    fy = fy + bh + 2
-  end
-  rowB({ { "COPY", function(ff) M.cmd(ff, "copy") end }, { "PASTE", function(ff) M.cmd(ff, "paste") end }, { "DUP", function(ff) M.cmd(ff, "dup") end }, { "DEL", function(ff) M.cmd(ff, "delete") end } })
-  rowB({ { "MIRR X", function(ff) M.cmd(ff, "mirror", "x") end }, { "MIRR Z", function(ff) M.cmd(ff, "mirror", "z") end }, { "GROUP", function(ff) M.cmd(ff, "group") end }, { "UNGRP", function(ff) M.cmd(ff, "ungroup") end } })
-  Sk.text(f, "ALIGN TO THE FIRST SELECTED", rx + 8, fy, { scale = sc * 0.66, color = Sk.COL.dim }); fy = fy + 15 * sc
-  for _, a in ipairs({ "x", "y", "z" }) do
-    rowB({ { a:upper() .. " MIN", function(ff) M.cmd(ff, "align", { a, "min" }) end }, { a:upper() .. " MID", function(ff) M.cmd(ff, "align", { a, "mid" }) end }, { a:upper() .. " MAX", function(ff) M.cmd(ff, "align", { a, "max" }) end },
-      { a == "y" and "SEL ALL" or (a == "x" and "TURN" or "TILT"), function(ff) if a == "y" then M.cmd(ff, "selectAll") elseif a == "x" then M.cmd(ff, "turn", 1) else M.cmd(ff, "tilt", 1) end end } })
-  end
-  local h, t = E.levelDef(M.base, ed.level)
-  local _, tn = E.levelDef(M.base, ed.level + 1)
-  Sk.text(f, ("LEVEL %d: floor at %d u"):format(ed.level, E.levelY(M.base, ed.level)), rx + 8, fy, { scale = sc * 0.66, color = Sk.COL.dim }); fy = fy + 15 * sc
-  rowB({ { "CEIL " .. h .. " -", function(ff) M.cmd(ff, "levelH", -2) end }, { "CEIL +", function(ff) M.cmd(ff, "levelH", 2) end }, { "FLOOR " .. tn .. " -", function(ff) M.cmd(ff, "levelT", -1) end }, { "FLOOR +", function(ff) M.cmd(ff, "levelT", 1) end } })
-  if D.CATS[M.cat] == "BUILDERS" then
-    local R, A = ed.roof, ed.arc
-    Sk.text(f, "ROOF / ARC BUILDERS", rx + 8, fy, { scale = sc * 0.66, color = Sk.COL.dim }); fy = fy + 15 * sc
-    rowB({ { "PITCH " .. R.pitch, function(ff) M.cmd(ff, "roof", { "pitch", shift() and -5 or 5 }) end }, { "OVER " .. R.over, function(ff) M.cmd(ff, "roof", { "over", shift() and -2 or 2 }) end },
-      { "SEGS " .. R.segs, function(ff) M.cmd(ff, "roof", { "segs", shift() and -1 or 1 }) end }, { "RIDGE " .. tostring(R.axis):upper(), function(ff) M.cmd(ff, "roof", "axis") end } })
-    rowB({ { "PITCH -", function(ff) M.cmd(ff, "roof", { "pitch", -5 }) end }, { "OVER -", function(ff) M.cmd(ff, "roof", { "over", -2 }) end }, { "SEGS -", function(ff) M.cmd(ff, "roof", { "segs", -1 }) end }, { "BUILD", function(ff) M.cmd(ff, "build") end } })
-    rowB({ { "RAD " .. A.radius, function(ff) M.cmd(ff, "arc", { "radius", shift() and -8 or 8 }) end }, { "SWEEP " .. A.sweep, function(ff) M.cmd(ff, "arc", { "sweep", shift() and -15 or 15 }) end },
-      { "A-SEGS " .. A.segs, function(ff) M.cmd(ff, "arc", { "segs", shift() and -1 or 1 }) end }, { "RAD -", function(ff) M.cmd(ff, "arc", { "radius", -8 }) end } })
-  end
+  -- build4 (r3 review: "a dense wall of tiny buttons"): COLLAPSIBLE SECTIONS with big buttons, a scroll, the BLUEPRINT library
+  do local okPn, ePn = pcall(require("src.colosseum.plus.outpost.OutpostEditorPanel").draw, M, f, sc, rx, ry, rw, rh, Sk); if not okPn then love.graphics.setScissor(); O.lastError = "panel " .. tostring(ePn) end end
   -- BOTTOM: status, cost, counts, the hotkeys
   local by = L.view.y + L.view.h - 66 * sc
   Sk.window(f, L.view.x + 6, by, L.view.w - 12, 62 * sc)

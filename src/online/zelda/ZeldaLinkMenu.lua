@@ -84,8 +84,58 @@ end
 function M:runAction(a)
   if type(a) ~= "table" then return end
   if a.kind == "host" then self:startHost()
-  elseif a.kind == "join" then self:startJoin(a.code)
+  elseif a.kind == "join" then self.hubJoin = a.hub or nil; self:startJoin(a.code) -- hubw1: hub = a Link Hub's world
   end
+end
+
+-- ------------------------------------------------------------- hub world + chat (hubw1)
+
+M.PHRASES = { "Hello!", "Follow me!", "Over here!", "Thanks!", "Want to fuse Kinstones?", "Good luck!", "See you!" }
+M.CHAT_KEEP = 6
+
+-- the world a Link Hub this device knows (its own running one, or the
+-- friend's / official one it remembers) runs for `game`: code, name | nil
+function M.hubWorldCode(game)
+  local okL, LH = pcall(require, "src.online.LauncherHub")
+  if not okL or type(LH) ~= "table" then return nil end
+  local worlds = {}
+  local okS, st = pcall(LH.status)
+  if okS and type(st) == "table" and LH.running and LH.running() then
+    for _, w in ipairs((st.hub and st.hub.worlds) or st.worlds or {}) do worlds[#worlds + 1] = w end
+  end
+  local okC, cfg = pcall(LH.config)
+  local fr = okC and type(cfg) == "table" and cfg.friend or nil
+  if fr and LH.hubWorlds then for _, w in ipairs(LH.hubWorlds(fr)) do worlds[#worlds + 1] = w end end
+  for _, w in ipairs(worlds) do
+    if type(w) == "table" and w.code and w.game == game then return w.code, w.name end
+  end
+  return nil
+end
+
+-- ZeldaRuntime._pumpSession: an event; a chat line becomes a toast and joins the log
+function M.onChat(host, peer, data)
+  if type(data) ~= "table" or data.t ~= "chat" or type(data.text) ~= "string" then return end
+  local s = host.sessionObj
+  local r = s and s.roster and s.roster[tonumber(peer)]
+  local line = ("%s: %s"):format(r and r.name or ("PLAYER " .. tostring(peer)), data.text:sub(1, 80))
+  M.addChat(host, line)
+  if host.toast then host:toast(line) end
+end
+
+function M.addChat(host, line)
+  host.chatLog = host.chatLog or {}
+  host.chatLog[#host.chatLog + 1] = line
+  while #host.chatLog > M.CHAT_KEEP do table.remove(host.chatLog, 1) end
+end
+
+function M:sendChat(text)
+  local s = self.host.sessionObj
+  text = tostring(text or ""):gsub("[%c]", " "):sub(1, 80)
+  if not text:match("%S") then self:say("Type something first.") return end
+  if not (s and s.sendEvent and s:sendEvent({ t = "chat", text = text })) then self:say("Not in a room.") return end
+  M.addChat(self.host, ("%s: %s"):format(self:myName(), text))
+  self.chatText = ""
+  self:say("Sent.")
 end
 
 function M:close()
@@ -113,15 +163,25 @@ end
 
 function M:rows()
   if self.page == "menu" then
-    return {
+    local rows = {
       { id = "host", label = "HOST A ROOM" },
       { id = "join", label = "JOIN A ROOM" },
       { id = "back", label = "BACK TO THE GAME" },
+    }
+    local okH, hubCode = pcall(M.hubWorldCode, self:gameId()) -- hubw1: the Link Hub's world for this game
+    if okH and hubCode then table.insert(rows, 3, { id = "hub", label = "HUB WORLD", code = hubCode }) end
+    return rows
+  elseif self.page == "chat" then -- hubw1
+    return {
+      { id = "send", label = "SEND" },
+      { id = "phrase", label = "NEXT PHRASE" },
+      { id = "room", label = "BACK" },
     }
   elseif self.page == "room" then
     local s = self.host.sessionObj
     local rows = {}
     if s and s.isHost and s.code then rows[#rows + 1] = { id = "copy", label = "COPY CODE" } end
+    if s then rows[#rows + 1] = { id = "say", label = "SAY SOMETHING" } end -- hubw1
     rows[#rows + 1] = { id = "back", label = "BACK TO THE GAME" }
     rows[#rows + 1] = { id = "leave", label = (s and s.isHost) and "CLOSE ROOM" or "LEAVE ROOM" }
     return rows
@@ -142,6 +202,17 @@ function M:activate(row)
   local id = row and row.id
   if id == "host" then self:startHost()
   elseif id == "join" then self:startJoin(nil)
+  elseif id == "hub" then self.hubJoin = true; self:startJoin(row.code) -- hubw1
+  elseif id == "say" then -- hubw1
+    self.page, self.index, self.chatText, self.phraseI, self.typing = "chat", 1, self.chatText or "", self.phraseI or 0, nil
+    pcall(function() love.keyboard.setTextInput(true) end)
+  elseif id == "send" then self:sendChat(self.chatText)
+  elseif id == "phrase" then
+    self.phraseI = (self.phraseI or 0) % #M.PHRASES + 1
+    self.chatText = M.PHRASES[self.phraseI]
+  elseif id == "room" then
+    pcall(function() love.keyboard.setTextInput(false) end)
+    self.page, self.index, self.typing = "room", 1, nil
   elseif id == "back" then self:close()
   elseif id == "copy" then self:copyCode()
   elseif id == "leave" then self:leaveRoom()
@@ -205,10 +276,11 @@ function M:update(dt)
   if I.wasPressed("up") then self.index = (self.index - 2) % #rows + 1 end
   if I.wasPressed("down") then self.index = self.index % #rows + 1 end
   self.index = math.max(1, math.min(#rows, self.index))
-  if self.page ~= "code" or not self.typing then
+  if not ((self.page == "code" or self.page == "chat") and self.typing) then -- hubw1: chat types like the code
     if I.wasPressed("a") then self:activate(rows[self.index])
     elseif I.wasPressed("b") then
-      if self.page == "menu" or self.page == "room" then self:close()
+      if self.page == "chat" then self:activate({ id = "room" }) -- hubw1
+      elseif self.page == "menu" or self.page == "room" then self:close()
       else self:activate({ id = "cancel" }) end
     end
   end
@@ -216,6 +288,13 @@ end
 
 -- keyboard: typing the code (consumes the key so it does not reach the game)
 function M:keypressed(key)
+  if self.page == "chat" then -- hubw1: typing a chat line
+    if key == "backspace" then self.chatText = (self.chatText or ""):sub(1, -2) return true end
+    if key == "return" or key == "kpenter" then self:sendChat(self.chatText) return true end
+    if key == "escape" then self.typing = nil; self:activate({ id = "room" }) return true end
+    if #key == 1 or key == "space" then return true end
+    return false
+  end
   if self.page ~= "code" then return false end
   if key == "backspace" then
     self.code = self.code:sub(1, -2)
@@ -233,6 +312,11 @@ function M:keypressed(key)
 end
 
 function M:textinput(text)
+  if self.page == "chat" then -- hubw1
+    if #(self.chatText or "") < 80 then self.chatText = (self.chatText or "") .. text end
+    self.typing = true
+    return
+  end
   if self.page ~= "code" then return end
   if #self.code < 120 then self.code = self.code .. text end
   self.typing = true
@@ -264,7 +348,8 @@ function M:draw()
   g.setFont(big)
   g.setColor(0.95, 0.8, 0.35)
   local title = ({ menu = "LINK PLAY", room = "YOUR ROOM", code = "JOIN A ROOM", opening = "OPENING A ROOM",
-                   joining = "JOINING", failed = "LINK PLAY" })[self.page] or "LINK PLAY"
+                   joining = "JOINING", failed = "LINK PLAY", chat = "SAY SOMETHING" })[self.page] or "LINK PLAY" -- hubw1: chat
+  if self.page == "room" and self.hubJoin then title = "HUB WORLD" end -- hubw1
   g.printf(title, px, y, pw, "center")
   y = y + big:getHeight() * 1.5
   g.setFont(f)
@@ -281,6 +366,9 @@ function M:draw()
     body[#body + 1] = ((self.join and self.join:progress()) or "Connecting") .. dots
   elseif self.page == "code" then
     body[#body + 1] = "Type or paste the room code your friend shared."
+  elseif self.page == "chat" then -- hubw1
+    body[#body + 1] = "Type a line (Enter sends), or pick NEXT PHRASE. Everyone in the room sees it."
+    for _, line in ipairs(self.host.chatLog or {}) do body[#body + 1] = line end
   elseif self.page == "failed" then
     for line in tostring(self.failure):gmatch("[^\n]+") do body[#body + 1] = line end
   end
@@ -304,7 +392,15 @@ function M:draw()
     end
     -- players
     y = y + lineH * 0.3
-    for _, p in ipairs(s:players()) do
+    local list = s:players() -- hubw1: a hub world can hold 64: show 8, then a count
+    if #list > 8 then
+      local more = #list - 8
+      local cut = {}
+      for i = 1, 8 do cut[i] = list[i] end
+      cut[9] = { name = ("... and %d more"):format(more), color = { 0.6, 0.6, 0.6 } }
+      list = cut
+    end
+    for _, p in ipairs(list) do
       local c = p.color or { 1, 1, 1 }
       g.setColor(c[1], c[2], c[3])
       g.rectangle("fill", px + pw * 0.25, y + lineH * 0.2, lineH * 0.6, lineH * 0.6, 3, 3)
@@ -313,13 +409,13 @@ function M:draw()
       g.print(label, px + pw * 0.25 + lineH, y)
       y = y + lineH
     end
-  elseif self.page == "code" then
+  elseif self.page == "code" or self.page == "chat" then -- hubw1: the chat line's box too
     g.setFont(big)
     g.setColor(0.12, 0.14, 0.2)
     g.rectangle("fill", px, y, pw, big:getHeight() * 1.4, 8, 8)
     g.setColor(1, 1, 1)
     local caret = (math.floor(self.t * 2) % 2 == 0) and "_" or " "
-    g.printf(self.code .. caret, px + 8, y + big:getHeight() * 0.2, pw - 16, "center")
+    g.printf((self.page == "chat" and (self.chatText or "") or self.code) .. caret, px + 8, y + big:getHeight() * 0.2, pw - 16, "center")
     y = y + big:getHeight() * 1.8
     g.setFont(f)
   end

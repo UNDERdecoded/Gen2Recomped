@@ -68,6 +68,31 @@ function M.installBall()
   end
 end
 
+-- csys2: a PHASE LINE turns the battle camera to the boss (the coordinator: "the boss is not visible in the phase-line
+-- battle frames" - the line came on whatever shot was up, the player's own POKeMON from behind). The line's event carries
+-- `focus` (legends/LegendPhase.events); for a summon battle the battle camera's own shot (battle/Cam36Battle.start, the
+-- idle camera's framing of one battler) is started at the boss as the line shows. Wrapped on the battle INSTANCE (PlusBattle's
+-- wild intro wraps b.next per instance before the summon is attached, so a class-level wrap installed here would miss the
+-- first battle).
+M.stats.focus = 0
+function M.focusWrap(app)
+  if not app or rawget(app, "_summonFocus") then return false end
+  rawset(app, "_summonFocus", true)
+  local oNext = app.next
+  app.next = function(self, ...)
+    local r = oNext(self, ...)
+    local e = self.cur
+    if not M.OFF and self.plusSummon and e and e.t == "msg" and e.focus and self.actors then
+      local a = self.actors[e.focus]
+      if a and not a.hidden then
+        local ok = pcall(function() require("src.colosseum.battle.Cam36Battle").start(self, a, 2, nil, nil) end)
+        if ok then M.stats.focus = M.stats.focus + 1 end
+      end
+    end
+    return r
+  end
+  return true
+end
 -- PlusBattle.start's "-- summon1" line: the battle app `app` of spec `spec`
 function M.attach(app, spec, deps)
   if M.OFF or not (app and app.b and spec and spec.summon) then return false end
@@ -75,6 +100,7 @@ function M.attach(app, spec, deps)
   local s = D.SUMMON[sm.id]
   if not s then return false end
   M.installBall()
+  pcall(M.focusWrap, app) -- csys2
   local fight = app.ctx and app.ctx.fight
   local foe = app.b.sides and app.b.sides[2]
   local boss = foe and ((foe.active and foe.active[1]) or (foe.party and foe.party[1]))

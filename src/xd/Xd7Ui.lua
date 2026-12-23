@@ -137,6 +137,10 @@ function U:drawBag(bag, L)
     local okM, drawn = pcall(require("src.xd.Xd11Summary").draw, self, bag, L)
     if okM and drawn then return true end
   end
+  if u and u.kind == "item46" then -- xd46m: the item window over the bag (Xd46Bag)
+    local okI, drawn = pcall(require("src.xd.Xd46Bag").drawItem, self, bag, L)
+    if okI and drawn then return true end
+  end
   if u and u.kind == "bag" then -- xd11: the game's own ITEMS screen (Xd11Bag)
     local okB, drawn = pcall(require("src.xd.Xd11Bag").draw, self, bag, L)
     if okB and drawn then return true end
@@ -216,8 +220,12 @@ function U.skinBag(field)
   local ui = U.get(field)
   if not ui then return end
   bag._xd7skin = true
+  pcall(function() require("src.xd.Xd46Bag").install(bag) end) -- xd46m
   local oKeyS = bag.keypressed
   bag.keypressed = function(b, key) -- xd11: left / right turn the summary's pages
+    local ok46, used46 = pcall(require("src.xd.Xd46Bag").key, b, key) -- xd46m: the item window USE / GIVE / TOSS, X MOVE / R SORT
+    if ok46 and used46 then return true end
+    if not ok46 then require("src.xd.Xd46Bag").err = tostring(used46) end -- xd46m: kept for the harness
     local ok20, used20 = pcall(require("src.xd.Xd20Menu").key, b, key) -- xd20: the MART / PC / party ITEM (Xd20Menu)
     if ok20 and used20 then return true end
     local okK, used = pcall(require("src.xd.Xd11Summary").key, b, key)
@@ -256,7 +264,8 @@ function U.skinBag(field)
         if not (okC and drawn) then b._closing21 = nil end
       end
     end
-    if b.ui and (b.ui.kind == "menu" or b.ui.kind == "party" or b.ui.kind == "bag" or b.ui.kind == "summary" or b.ui.kind == "save12" or b.ui.kind == "mart20" or b.ui.kind == "pc20" or b.ui.kind == "options22") then -- xd20 (r22 menus): + OPTIONS; xd11: + the summary; xd12: + SAVE; xd20: + MART / PC
+    if b.ui and b.ui.kind == "menu" then pcall(require("src.xd.Xd47Pda").dimField, b.ui, L) end -- xd47m: START halves the field behind it (Dolphin p44 f20 -> f60)
+    if b.ui and (b.ui.kind == "menu" or b.ui.kind == "party" or b.ui.kind == "bag" or b.ui.kind == "summary" or b.ui.kind == "save12" or b.ui.kind == "item46" or b.ui.kind == "mart20" or b.ui.kind == "pc20" or b.ui.kind == "options22") then -- xd20 (r22 menus): + OPTIONS; xd11: + the summary; xd12: + SAVE; xd20: + MART / PC
       local ok, drawn = pcall(ui.drawBag, ui, b, L)
       if ok and drawn then return end
     end

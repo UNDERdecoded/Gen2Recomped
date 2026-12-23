@@ -44,6 +44,7 @@ function M.capture(base, filter, name)
     for _, k in ipairs(KEYS) do if t[k] ~= S.DEFAULT_T[k] then q[k] = t[k] end end
     q.mat, q.col, q.g = p.mat, p.col, p.g
     q.dy = p.dy -- build3
+    q.mx = p.mx and true or nil -- build4: a mirrored piece
     if q.g and base.groups and base.groups[q.g] then bp.groups[q.g] = { name = base.groups[q.g].name } end
     bp.pieces[#bp.pieces + 1] = q
   end
@@ -59,6 +60,7 @@ function M.encode(bp)
     if q.mat then w[#w + 1] = "mat=" .. q.mat end
     if q.col then w[#w + 1] = "col=" .. q.col end
     if q.g then w[#w + 1] = "g=" .. q.g end
+    if q.mx then w[#w + 1] = "mx=1" end -- build4
     out[#out + 1] = table.concat(w, " ")
   end
   return table.concat(out, "\n") .. "\n"
@@ -82,6 +84,7 @@ function M.decode(text)
         elseif k == "mat" then if not D.MATERIAL[v] then return nil, "mat " .. v end; q.mat = v
         elseif k == "col" then if not D.rgb(v) then return nil, "col " .. v end; q.col = v
         elseif k == "g" then q.g = tonumber(v)
+        elseif k == "mx" then if v ~= "1" and v ~= "0" then return nil, "mx" end; q.mx = (v == "1") or nil -- build4
         elseif k == "x" or k == "z" or k == "y" or k == "dy" or k == "rx" or k == "ry" or k == "rz" or k == "sx" or k == "sy" or k == "sz" then
           local n = tonumber(v); if not n or n ~= n or math.abs(n) > 1e5 then return nil, "num " .. k end; q[k] = n
         else return nil, "key " .. k end
@@ -107,6 +110,8 @@ function M.plan(bp, ox, oz, turn, mirror)
     for _ = 1, turn do x, z = z, -x; ry = ry + 90 end
     local opts = { mat = q.mat, col = q.col, g = q.g }
     for _, k in ipairs(KEYS) do opts[k] = q[k] end
+    opts.mx = q.mx -- build4
+    if mirror then opts.mx = (not q.mx) or nil; opts.rz = q.rz and -q.rz or nil end -- build4: a true reflection
     opts.ry = ry % 360
     if opts.ry == 0 then opts.ry = nil end
     out[#out + 1] = { b = q.b, x = ox + x, z = oz + z, opts = opts }

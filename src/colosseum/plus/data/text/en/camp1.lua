@@ -85,6 +85,7 @@ return {
     cage_ask_many = "Which POKeMON should break the {cage}?",
     cage_none = "None of your POKeMON can break the {cage}. Come back with a {types}-type POKeMON.",
     cage_none_fainted = "Your POKeMON that could break it has fainted. Heal it, or bring another {types}-type POKeMON.",
+    throw_cant = "{helper} can't break the {cage}. A {types}-type POKeMON could break it open.", -- csys2: a thrown POKeMON of the wrong type at a cage
     cage_empty = "The broken {cage}. Nothing is held here any more.",
     break_go = "Go, {helper}! Break it open!",
     brk_wood_fire = "{helper}'s flames catch the dry poles - the pen burns through and falls apart!",
@@ -100,7 +101,7 @@ return {
     freed_plain = "{mon} steps out of the broken {cage}, blinking... then trots straight up to you!",
     freed_shadow = "{mon} creeps out of the broken {cage}. Its eyes are cold... but it follows you.",
     join_party = "{mon} joined your party!",
-    join_pc = "Your party is full. {mon} was sent to the PC.",
+    join_pc = "{mon} joins you! Your party is full, so {mon} was sent to the PC.", -- csys4: the outcome first (a frame of the old line's first page read only "Your party is full.")
     join_memo = "Its trainer memo reads: Freed at {camp}. It wears the {mark}.",
     join_shadow = "{mon} is a SHADOW POKeMON. Walk with it, and the RELIC STONE can open its heart.",
     join_failed = "Something went wrong... {mon} hesitates. Try again in a moment.",

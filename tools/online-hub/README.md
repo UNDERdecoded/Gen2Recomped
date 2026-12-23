@@ -178,6 +178,33 @@ is printed at start and written to `<dataDir>/world_code.txt`. The world
 keeps its id and code across restarts (`<dataDir>/world/identity.json`),
 so the code you post stays valid. Delete that file to get a new code.
 
+### More worlds: one per game, including Colosseum, XD and the Zelda games
+
+<!-- hubw1 -->
+`worlds = { ... }` adds one world per game, each on its own UDP port (unset
+keys come from `world`). Besides the cartridge games:
+
+| game | what the world is | `data` |
+|---|---|---|
+| `colosseum` | Pokemon Colosseum's online world (stand-in data, `ColoHubWorld`); Gen 3 players may visit (`ColoCross8`) | `""`, or the Colosseum cache's `data/generated` (checked: `colosseum_done.lua`) |
+| `xd` | Pokemon XD's own world: XD is its own link family (XD and Colosseum never link, as on the discs) | `""`, or the XD cache's `data/generated` (checked: `colosseum_done.lua` + `xd_battle4.lua`) |
+| `alttp`, `minishcap` | a Zelda room hosted by the hub (`ZeldaEmbed`): up to 64 players as coloured Links, emotes, chat, Minish Cap Kinstone fusion | `""`, or the game's `data/generated` (checked: `alttp_rooms.lua` / `manifest.lua`) |
+
+```lua
+worlds = {
+  { game = "colosseum", data = "/opt/linkhub/gamedata/colosseum", port = 7791, name = "ORRE (COLOSSEUM)", cap = 1000 },
+  { game = "xd",        data = "/opt/linkhub/gamedata/xd",        port = 7792, name = "ORRE (XD)",        cap = 1000 },
+  { game = "alttp",     data = "/opt/linkhub/gamedata/alttp",     port = 7793, name = "HYRULE (A LINK TO THE PAST)", cap = 64 },
+  { game = "minishcap", data = "/opt/linkhub/gamedata/minishcap", port = 7794, name = "HYRULE (THE MINISH CAP)",     cap = 64 },
+}
+```
+
+**One bad world never stops the hub.** A world whose `data` is not that
+game's cache, or whose port is taken, is skipped: the log says
+`world <game> (UDP <port>) SKIPPED: <why>` and `status.json` lists it under
+`skippedWorlds`; every other world and service starts. A Zelda world's
+`cap` is 2..64 (the room relays positions only to players nearby).
+
 ## Ports and port forwarding
 
 | Port | Protocol | Needed for |
@@ -231,6 +258,21 @@ client secret and bot token from the environment only
 (`POKEPORT_DISCORD_CLIENT_SECRET`, `POKEPORT_DISCORD_BOT_TOKEN`), an HTTP
 port behind a TLS proxy: see docs/discord-setup.md. Register the bot's
 commands once with `--discord-register-commands`.
+
+## Outposts (Colosseum+ bases and shared blueprints)
+
+On by default (config key `outpost`, `src/online/hub/OutpostHub.lua`):
+Colosseum+ players' bases are kept per player and road, so other players see
+them (ghosted, read-only) on their own roads, and players publish, browse,
+search and download building blueprints. Everything is stored under
+`<dataDir>/outpost/` (`index.json`, `bases/`, `bp/`). No sign-up: a game
+proves it is the same player with a key only it can make; the hub keeps a
+hash of it. Caps and rate limits per player are in the `outpost` block
+(sizes, counts, one base update every 8 s, one blueprint every 20 s).
+Moderation: three different players reporting an owner or a blueprint hide
+it for everyone; `--admin obreports` lists reports, `--admin obhide <owner id
+or code>` / `obunhide` decide by hand. `outpost = { enabled = false }` turns
+it off (games then say the hub does not share outposts).
 
 ## Security and privacy
 

@@ -168,6 +168,7 @@ end
 -- Round 4: Play opens the FIELD (walk a room as Wes; field/FieldApp), the
 -- viewer one button away; opts.screen = "viewer" opens the viewer first.
 function M.newGame(opts)
+  pcall(function() require("src.colosseum.render.CmdlMesh").partRule40 = nil end) -- xd40b5: XD's material rule (Xd40Bfx.armourPart) never reaches Colosseum's models
   return require("src.colosseum.field.FieldApp").new(opts)
 end
 

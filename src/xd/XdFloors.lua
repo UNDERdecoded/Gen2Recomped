@@ -115,6 +115,7 @@ function F.tables(rr, floor)
       if o + F.BOX <= #s then
         local b = {}
         for k = 0, 12 do b[k + 1] = RoomRel.f32(s, o + k * 4) end
+        b.shape = s:byte(o + 1) -- xd34s: +0x00 u8 the camera zone's shape (Xd34Cam)
         res.boxes[#res.boxes + 1] = b
       end
     end

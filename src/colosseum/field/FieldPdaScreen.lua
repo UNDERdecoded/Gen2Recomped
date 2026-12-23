@@ -269,7 +269,8 @@ function P.install(B)
   local function drawTop(self, ui, W, u, a)
     local o = { skip = {}, els = {}, win = GameWindows.newObj(0, 0) }
     o.win.a = 255 * a
-    if not u.page then for k in pairs(P.HIDE_TOP) do o.skip[k] = true end end
+    local snagFits = u.page and u.page.name == "snag" and u.snag1 and (u.snag1.n or 0) <= 10 -- r94: Dolphin snag93b (2 rows): no X / Search on the Snag List when it fits
+    if not u.page or snagFits then for k in pairs(P.HIDE_TOP) do o.skip[k] = true end end
     for _, el in ipairs(W:elements(P.TOP)) do
       if el.e.s and el.e.s > 0 then
         local s = P.fitSprite(W, ui, P.TOP, el.e.s)

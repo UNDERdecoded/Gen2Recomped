@@ -921,6 +921,7 @@ function M.draw3d(f, vp, view)
         if x1 > x0 then
           local pad = math.max(10, (x1 - x0) * 0.25)
           M.tapRect = { x0 - pad, y0 - pad, x1 + pad, y1 + pad }
+          do local HF = package.loaded["src.colosseum.plus.finds.FindSparkle"]; if HF and HF.drawOver then g.setDepthMode("lequal", false); pcall(HF.drawOver, f, vp, view, { x0, y0, x1, y1 }, Lw) end end -- csys3: a ground sparkle the bubble covers is drawn again over it (the game's finds have no bubble; the glint stays seen)
         end
       end
     end

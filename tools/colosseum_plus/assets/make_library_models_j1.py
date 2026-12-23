@@ -398,8 +398,14 @@ def tex_cutstone(name, bands, seed=3, w=48, h=48):
     return img
 
 
+QUARRY_SCARS = {  # cpol2: where a face's blocks fell out (the collapse heaps below them): south face, model x range, the courses
+    "lib_j1_q_t1": [(0.0, 18.0, (0, 1))], "lib_j1_q_t2": [(-40.0, -14.0, (1, 2))], "lib_j1_q_m": [(-9.0, 7.0, (1, 2))], "lib_j1_q_g": [(-22.0, -2.0, (1, 2))],
+}
+
+
 def quarry_level(name, sx, sy, h, seed, back=False):
     rnd = random.Random(SEEDJ + seed * 7)
+    scars = QUARRY_SCARS.get(name, [])   # cpol2
     B = Builder()
     st = B.mat(material(name + "_stone", tex_cutstone(name + "_cut", [hx("#E6CDA0"), hx("#D8B989"), hx("#E0C496"), hx("#CBA77A")], seed=seed % 89)))
     vc = B.mat(material(name + "_vc"))
@@ -436,6 +442,7 @@ def quarry_level(name, sx, sy, h, seed, back=False):
                 t = t + ln
                 if t1 - t0 < 2.5: continue
                 o = rnd.uniform(0.3, 2.4)
+                if tag == "s" and not top and any(sc[0] <= a[0] + tx * (t0 + t1) / 2 <= sc[1] and k in sc[2] for sc in scars): continue   # cpol2: a fallen block (the core shows)
                 zb, zt = z0 + 0.15, z1 - (0.0 if top else 0.3)
                 if k == 0 and rnd.random() < 0.45: o = rnd.uniform(2.8, 4.2); zt = z0 + min(z1 - z0, rnd.uniform(3.5, 5.5))   # a stepped bench at the foot
                 chip = rnd.uniform(0.15, 0.55) if top else rnd.uniform(0.4, 1.8)

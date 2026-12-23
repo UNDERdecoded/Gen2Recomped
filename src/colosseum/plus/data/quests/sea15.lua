@@ -75,7 +75,14 @@ return {
         { id = "k15_c_rock", seat = false, solid = false, piece = "original3.barnacle_rock", x = -476, y = 0, z = 520, f = 40, scale = 1.1 },
         -- BARNACLE BAR: the reef - barnacled rocks and coral round the bar under clear shallow water (the room's shoal), a
         -- tide pool on the bar, the half-sunk skiff, the dive buoy, driftwood and shells
-        { id = "k15_b_skiff", seat = false, solid = false, piece = "original2.rowboat", x = 650, y = -0.7, z = 384, f = 80, scale = 1.3 }, -- (the build-right scan: a sea piece by name - the wreck hull read as a prop in the water)
+        { id = "k15_b_skiff", seat = false, solid = false, piece = "cpol2.sunk_skiff", x = 650, y = 0, z = 384, f = 170, scale = 1.0 }, -- (the build-right scan: a sea piece by name - the wreck hull read as a prop in the water) -- cpol2: a real half-sunk hull, bow up toward the bar (the rowboat's thwarts read as a ladder)
+        -- cpol2 (coordinator: "Barnacle Bar is still a flat sand pancake"): the bar's REEF SPINE - low layered sea-worn ledges
+        -- along its north side and a short run at its south-east, wet and barnacled at the foot (the dune on its west: the
+        -- room's ocean shape)
+        { id = "cp2_b_spine1", piece = "cpol2.bar_spine", x = 652, y = 3, z = 300, f = 4, scale = 1.0 },
+        { id = "cp2_b_rock3", piece = "sea_k16.reef_rock", x = 712, y = 3, z = 354, f = 140, scale = 0.45 },
+        { id = "cp2_b_weed1", seat = false, solid = false, piece = "original.seaweed", x = 600, y = 0, z = 352, f = 40, scale = 0.9 },
+        { id = "cp2_b_weed2", seat = false, solid = false, piece = "original.seaweed", x = 716, y = 0, z = 300, f = 200, scale = 0.8 },
         { id = "k15_b_buoy", seat = false, solid = false, piece = "original2.buoy", x = 708, y = 0, z = 400, f = 0 },
         { id = "k15_b_rock1", piece = "original3.barnacle_rock", x = 612, y = 3, z = 320, f = 10 },
         { id = "k15_b_rock2", piece = "original.coral_rock", x = 690, y = 3, z = 312, f = 120 },
@@ -87,8 +94,8 @@ return {
         { id = "k16_b_coral", seat = false, solid = false, piece = "original.coral_rock", x = 560, y = 0, z = 330, f = 30, scale = 0.9 },
         { id = "k16_b_pool", piece = "sea_k16.tide_pool_rock", x = 702, y = 3, z = 334, f = 0 },
         { id = "k16_b_shells", piece = "sea_k16.shells", x = 628, y = 3, z = 352, f = 40 },
-        { id = "k16_b_drift", piece = "sea_k16.driftwood", x = 640, y = 3, z = 300, f = 15, scale = 0.7 },
-        { id = "k16_b_grass", piece = "original3.dry_grass", x = 666, y = 3, z = 302, f = 0, solid = false },
+        { id = "k16_b_drift", piece = "sea_k16.driftwood", x = 614, y = 3, z = 350, f = 15, scale = 0.7 }, -- cpol2: off the reef spine (was 640, 300)
+        { id = "k16_b_grass", piece = "original3.dry_grass", x = 656, y = 3, z = 318, f = 0, solid = false }, -- cpol2: in the spine's lee (was 666, 302)
         -- GULL STACK: the landing shelf, the rock steps up to MARLOW's ledge with rope railings, the stack behind him (nests,
         -- gulls, guano), an arch off its east side, his cairn, his skiff, a tide pool, driftwood, shells
         { id = "k16_s_steps", piece = "sea_k16.rock_steps", x = 176, y = 3.5, z = -796, f = 0, scale = 1.1 },

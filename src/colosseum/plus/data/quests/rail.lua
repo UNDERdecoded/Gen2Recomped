@@ -42,7 +42,7 @@ return {
   doneHint = "done_hint",
   where = { room = "M2_out", x = -20, z = 100, label = "rail.where" },
   giver = "holt",
-  flags = { "asked", "cleared", "done", "riding", "hijack", "hijack_on", "last_hijack", "nitro", "first_ride", "welcomed" },
+  flags = { "asked", "cleared", "done", "riding", "hijack", "hijack_on", "last_hijack", "nitro", "first_ride", "welcomed", "view_seen" }, -- cpol2: view_seen (RailScript: the train watched from outside once)
   speakers = {
     holt = { name = "holt_name", npc = "rail_holt" },
     vela = { name = "vela_name", npc = "rail_vela" },
@@ -134,14 +134,21 @@ return {
       p.lock()
       p.sceneBars(true)
       if p.sceneTitle then p.sceneTitle("rail.scene_open") end
-      p.shot({ on = "rail_car_w4", frame = "wide", from = 0, elev = 38, secs = 0, hold = 1.2 })
+      -- cpol2 (coordinator: "the high camera sees over the car walls; the conductor two-shots are wide"): every shot stays
+      -- INSIDE the car - eye heights under the lamps and the walls' tops, the two-shots from just past the cut-away side, over the near bench backs (fixed: no re-bearing)
+      -- cpol3 (coordinator: the two-shot framing): the conductor stops INSIDE Wes's seat bay (x -12: between its benches, not
+      -- behind the east bench's back at x -4) and every two-shot looks straight in from the cut-away side (from 0) down
+      -- through the bay's legroom gap, the two bench backs framing the pair, a little higher (26 deg) over the near cushions
+      -- cpol4 (coordinator: "the near bench backs fill a third of the frame - frame the people, not the furniture"): the
+      -- benches are to scale now (backs 13 u, were 22), so the two-shots come in closer: elev 24, dist 50 (eye ~29 u)
+      p.shot({ on = "player", frame = "medium", from = 272, elev = 6, dist = 140, secs = 0, hold = 1.4 }) -- down the aisle: the benches, the windows, the land sliding past
       p.speaker(nil)
       p.say("ride_2")
-      p.walk("rail_conductor", 0, 3) -- railbike2: the conductor comes down the aisle from the nook to punch the ticket
-      p.shot({ on = { "rail_conductor", "player" }, frame = "two", from = 0, elev = 42, secs = 1.2, hold = 0.2 })
+      p.walk("rail_conductor", -12, 3) -- railbike2: the conductor comes down the aisle from the nook to punch the ticket (cpol2: up to Wes's bay)
+      p.shot({ on = { "rail_conductor", "player" }, frame = "two", from = 0, elev = 24, dist = 50, fixed = true, secs = 1.2, hold = 0.2 })
       p.speaker("conductor"); p.say("ride_1", { mins = r.mins, to = r.toTitle })
       if not p.flag("first_ride") then p.setFlag("first_ride"); p.say("ride_first") end
-      p.shot({ on = "player", with = "rui", frame = "two", from = 20, elev = 40, secs = 1.2, hold = 0.2 })
+      p.shot({ on = "player", with = "rui", frame = "two", from = 0, elev = 24, dist = 50, fixed = true, secs = 1.2, hold = 0.2 })
       p.speaker("rui"); p.say("ride_rui")
       for _ = 1, 3 do if p.sceneShake then p.sceneShake(0.7, 0.35) end; p.wait(0.9) end -- railbike2: the rail joints' rattle
       if r.hijack then
@@ -150,17 +157,17 @@ return {
         p.speaker(nil); p.say("hij_1")
         p.setFlag("hijack_on")
         p.wait(1.0)
-        p.shot({ on = "rail_peon_a", frame = "medium", from = 340, elev = 34, secs = 0.8, hold = 0.2 })
+        p.shot({ on = "rail_peon_a", frame = "medium", from = 290, elev = 12, dist = 70, secs = 0.8, hold = 0.2 }) -- cpol2: from up the aisle, inside the car
         if p.alert then p.alert("rail_peon_a"); p.wait(0.7) end
         p.speaker("peon"); p.say("hij_2"); p.say("hij_3")
         p.walk("rail_peon_a", 30, 2)
-        p.shot({ on = "player", with = "rui", frame = "two", from = 0, elev = 42, secs = 0.8, hold = 0.1 })
+        p.shot({ on = "player", with = "rui", frame = "two", from = 0, elev = 24, dist = 50, fixed = true, secs = 0.8, hold = 0.1 })
         p.speaker("rui"); p.say("hij_rui")
         p.sceneBars(false)
         local res = p.railFight("peon_a") -- railbike2: scaled to the party
         p.sceneBars(true)
         if res == "won" then
-          p.shot({ on = "rail_peon_b", frame = "medium", from = 20, elev = 34, secs = 0.8, hold = 0.2 })
+          p.shot({ on = "rail_peon_b", frame = "medium", from = 90, elev = 10, dist = 64, secs = 0.8, hold = 0.2 }) -- cpol2: inside the car
           p.speaker("druse"); p.say("hij_b_1")
           p.walk("rail_peon_b", -60, 2)
           p.sceneBars(false)
@@ -168,11 +175,12 @@ return {
           p.sceneBars(true)
         end
         if res == "won" then
-          p.shot({ on = { "rail_peon_b", "rail_peon_a" }, frame = "wide", secs = 0.8, hold = 0.2 })
+          p.shot({ on = { "rail_peon_b", "rail_peon_a" }, frame = "two", from = 272, elev = 6, dist = 150, secs = 0.8, hold = 0.2 }) -- cpol2: down the aisle
           p.speaker("druse"); p.say("hij_flee")
           p.setFlag("hijack_on", false)
           p.wait(0.8)
-          p.shot({ on = { "rail_conductor", "player" }, frame = "two", from = 0, elev = 42, secs = 1.0, hold = 0.2 })
+          p.walk("rail_conductor", -12, 2.5) -- cpol2: the conductor comes back down the aisle to Wes (after the battles the car's people stand at their own spots again)
+          p.shot({ on = { "rail_conductor", "player" }, frame = "two", from = 0, elev = 24, dist = 50, fixed = true, secs = 1.0, hold = 0.2 })
           p.speaker("conductor")
           if not p.flag("nitro") then p.say("hij_conductor"); p.setFlag("nitro"); p.bikeGive("cipher_nitro") else p.say("hij_again") end
         else
@@ -180,7 +188,7 @@ return {
           p.speaker(nil); p.say("hij_lost")
         end
       end
-      p.shot({ on = { "rail_conductor", "player" }, frame = "two", from = 0, elev = 42, secs = 1.0, hold = 0.3 })
+      p.shot({ on = { "rail_conductor", "player" }, frame = "two", from = 0, elev = 24, dist = 50, fixed = true, secs = 1.0, hold = 0.3 }) -- cpol2: a close two-shot inside the car
       p.speaker("conductor"); p.say("ride_arrive", { to = r.toTitle })
       p.sceneEnd(0.6); p.wait(0.65); p.sceneBars(false)
       p.railArrive()

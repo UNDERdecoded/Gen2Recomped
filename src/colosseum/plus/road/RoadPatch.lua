@@ -885,7 +885,7 @@ function R.draw3d(self, L)
   -- leave the canvas bound (love.graphics.present refuses then and the app stops)
   local okDraw, drawErr = pcall(function()
     local vp, view = self:camera(vw, vh)
-    if st and st.isSegment and not (self.scripts and self.scripts.cut and self.scripts.cut.cam) then
+    if st and st.isSegment and not self._ownCam and not (self.scripts and self.scripts.cut and self.scripts.cut.cam) then -- (build4: _ownCam = a mode with its own camera - the outpost editor)
       -- round 5: the chase camera widens a little with speed (+8 deg at boost, 15.6)
       local MM = require("src.colosseum.render.ModelMesh")
       local c = self.camTarget
@@ -904,6 +904,7 @@ function R.draw3d(self, L)
     if st then pcall(require("src.colosseum.plus.road.RoadBiomeFx").drawBack, st, self, view, vw, vh) end -- road3: the far volcano / plume behind the land
     local before = g.getStats()
     if self.room then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light.lights }) end
+    do local OPit = package.loaded["src.colosseum.plus.outpost.OutpostPit"]; if OPit and st then local okP, eP = pcall(OPit.draw, self, st, vp, view); if not okP then OPit.stats.err = tostring(eP) end end end -- build4: outpost basements cut into the land, the editor's yard (plus/outpost/OutpostPit)
     local tp = 0
     if st and st.decor then for _, a in ipairs(st.decor) do if not a.hidden and not a.merged and not Gfx.lodSkip(a) then a:draw(vp, view, opts) end end end -- road3: the roadside / biome / seabed pieces (no longer field people); road4: merged ones below
     if st and st.merge then pcall(require("src.colosseum.plus.road.RoadMerge").draw, st, self, vp, view, opts) end -- road4: the baked static decor (road/RoadMerge)

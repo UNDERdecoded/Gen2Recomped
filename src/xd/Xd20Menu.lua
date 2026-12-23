@@ -57,7 +57,7 @@ M.EL = {
 }
 M.SET1 = { open = 0x14, close = 0x15, cursor = 0x10, decide = 0x11, cancel = 0x12 }
 M.SAVE_TEXT = { question = 15346, saving = 144, saved = 145, failed = 151, cannot = 15337 }
-M.SAVE_SECONDS = 1.2 -- RECONSTRUCTED: how long "Saving..." stays (the card write's time is not modelled)
+M.SAVE_SECONDS = 2.25 -- xd46m: measured on Dolphin (kit menus46 frames/s46: "Saving..." f615 .. f750) -- RECONSTRUCTED: how long "Saving..." stays (the card write's time is not modelled)
 
 -- ---- text ---------------------------------------------------------------------------------------
 local function loadT(f, key, path)

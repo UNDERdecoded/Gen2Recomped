@@ -104,6 +104,7 @@ function M.install(XS)
     if M.ON then pcall(M.natives, s, nat) end
     return nat
   end
+  pcall(function() require("src.xd.Xd29Colo").install(XS) end) -- xd29s: the ORRE COLOSSEUM's battles (43.39, 40.72 / 40.74, 40.70 / 40.71)
 end
 
 return M

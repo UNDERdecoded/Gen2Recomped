@@ -151,6 +151,24 @@ local function measure(G, px, pz)
     local cx = M[1] * x + M[2] * y + M[3] * z + M[4]; local cy = M[5] * x + M[6] * y + M[7] * z + M[8]; local cw = M[13] * x + M[14] * y + M[15] * z + M[16]
     if cw > 0.5 and abs(cx / cw) <= 1 and abs(cy / cw) <= 1 then vis[k] = true; nv = nv + 1; if G.S[k] == "w" then walk = walk + 1 end end
   end end
+  -- cpol3: BR_DUMP=1 writes the framed grid (density_grid_<n>.txt: w walk, u walk not reached, b blocked, n no floor, '.' not
+  -- framed, @ Wes) - to see why a blob is or is not a landmark
+  if os.getenv("BR_DUMP") == "1" then
+    R.dumpN = (R.dumpN or 0) + 1
+    local fh = io.open(OUT .. "density_grid_" .. R.dumpN .. ".txt", "wb")
+    if fh then
+      local i0, i1, j0, j1 = n, -1, n, -1
+      for k in pairs(vis) do local i, j = k % n, floor(k / n); i0, i1, j0, j1 = min(i0, i), max(i1, i), min(j0, j), max(j1, j) end
+      local wi, wj = floor((px - G.X0) / C + 0.5), floor((pz - G.Z0) / C + 0.5)
+      fh:write(("X0 %d Z0 %d C %d i %d..%d j %d..%d\n"):format(G.X0, G.Z0, C, i0, i1, j0, j1))
+      for j = j0, j1 do
+        local row = {}
+        for i = i0, i1 do local k = j * n + i; row[#row + 1] = (i == wi and j == wj) and "@" or (vis[k] and (G.S[k] or "n") or ".") end
+        fh:write(table.concat(row), "\n")
+      end
+      fh:close()
+    end
+  end
   -- nearest non-walk cell (any, framed or not)
   local near = 1e9
   for k, v in pairs(G.S) do if v ~= "w" then local i, j = k % n, floor(k / n); local d = (G.X0 + i * C - px) ^ 2 + (G.Z0 + j * C - pz) ^ 2; if d < near then near = d end end end

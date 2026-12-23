@@ -40,6 +40,16 @@ return {
       { 20, -84, 26, -24, 8 }, { 20, 76, 26, 150, 8 }, { 20, -200, 26, -116, 8 },   -- the conveyor rail east of the aisle (gap at ROOK's line)
       { 150, -87, 170, -19, 10 },   -- rpol1: the pods' FEED CABINETS fill the recess behind the pods (between polish/StructC's two east bays: the south bay hid Wes there)
     },
+    -- cpol2 (build-right density: the hold's middle read as an empty hall - near 31 u, zoomed walk 0.82): the COLLECTOR's
+    -- CARGO stowed in rows either side of the main aisle (transport crates, crate stacks), the hold's STANCHIONS down the
+    -- aisle - collision-only blocks under the pieces (props below), low enough that Wes shows over them
+    blocks = {
+      { -64, -210, -30, -158 }, { -64, -152, -30, -110 }, { -64, -86, -30, -34 }, { -64, -4, -30, 22 }, { -64, 34, -30, 60 },   -- the west row
+      { 30, -181, 56, -147 }, { 30, -66, 56, -32 }, { 30, 82, 56, 116 },                                                       -- by the conveyor
+      { -64, 96, -30, 122 }, { -67, -250, -41, -216 }, { 30, -147, 56, -113 }, { 36, 124, 62, 158 }, { -64, -110, -30, -86 }, { -64, -32, -30, -6 }, { 8, 111, 16, 119 }, { 8, -209, 16, -201 }, { 27, -28, 40, -4 }, { 27, 38, 40, 62 },                            -- the second fill (the zoomed frame's open floor)
+      { -28, -204, -20, -196 }, { -28, -114, -20, -106 }, { -28, -24, -20, -16 }, { -28, 66, -20, 74 },   -- stanchions
+      { 8, -159, 16, -151 }, { 8, -69, 16, -61 }, { 8, 21, 16, 29 },
+    },
     plates = { { -132, -132, -108, -108, 0.6 } },   -- the freight lift's plate
     clear = { 0.03, 0.025, 0.02 },
     light = { amb = { 0.62, 0.57, 0.5 }, inf = { { 0.3, 0.85, 0.4, 0.72, 0.64, 0.54 } },
@@ -113,9 +123,35 @@ return {
     { id = "e13_bay12", piece = "pyrite.crate_stack_barrel", x = 72, y = 14, z = 30, f = 0, scale = 0.6, noSeat = true },   -- rpol1: on the lowered pile (was y 30)
     { id = "e13_bay13", piece = "under.crate_stack", x = -140, y = 10, z = 166, f = 90, scale = 0.6, noSeat = true },   -- rpol1: on the lowered rack block (was y 28, z 160)
     -- rayquaza6: the CARGO BAYS mid-floor (east of the aisle): crate stacks in rows with lanes between, drums, a tarp
-    { id = "e13_bay3", piece = "pyrite.crate_stack_barrel", x = 50, y = 0, z = 80, f = 0, scale = 0.6 },
+    -- cpol2: the stowed cargo (collision: ground.blocks) - transport crates with air holes (the Collector's captives' kind),
+    -- crate stacks and drums; the hold's stanchions (pipe posts) down the aisle
+    { id = "cp2_cargo_w1", piece = "cpol2.cargo_52", x = -47, y = 0, z = -184, f = 0, solid = false, noSeat = true },
+    { id = "cp2_cargo_w2", piece = "cpol2.cargo_42", x = -47, y = 0, z = -131, f = 180, solid = false, noSeat = true },
+    { id = "cp2_cargo_w3", piece = "cpol2.cargo_52", x = -47, y = 0, z = -60, f = 180, solid = false, noSeat = true },
+    { id = "cp2_cargo_w4", piece = "cpol2.cargo_26", x = -47, y = 0, z = 9, f = 0, solid = false, noSeat = true },
+    { id = "cp2_cargo_w5", piece = "cpol2.cargo_26", x = -47, y = 0, z = 47, f = 180, solid = false, noSeat = true },
+    { id = "cp2_cargo_e1", piece = "cpol2.cargo_26", x = 43, y = 0, z = -164, f = 90, solid = false, noSeat = true },
+    { id = "cp2_cargo_e2", piece = "cpol2.cargo_26", x = 43, y = 0, z = -49, f = 270, solid = false, noSeat = true },
+    { id = "cp2_cargo_e3", piece = "cpol2.cargo_26", x = 43, y = 0, z = 99, f = 90, solid = false, noSeat = true },
+    { id = "cp2_cargo_w6", piece = "cpol2.cargo_26", x = -47, y = 0, z = 109, f = 0, solid = false, noSeat = true },
+    { id = "cp2_cargo_n1", piece = "cpol2.cargo_26", x = -54, y = 0, z = -233, f = 90, solid = false, noSeat = true },
+    { id = "cp2_cargo_e4", piece = "cpol2.cargo_26", x = 43, y = 0, z = -130, f = 270, solid = false, noSeat = true },
+    { id = "cp2_cargo_e5", piece = "cpol2.cargo_26", x = 49, y = 0, z = 141, f = 90, solid = false, noSeat = true },
+    { id = "cp2_cargo_w7", piece = "cpol2.cargo_26", x = -47, y = 0, z = -98, f = 180, solid = false, noSeat = true },
+    { id = "cp2_cargo_w8", piece = "cpol2.cargo_26", x = -47, y = 0, z = -19, f = 0, solid = false, noSeat = true },
+    { id = "cp2_crates_l1", piece = "pyrite.crates_low", x = 33.5, y = 0, z = -16, f = 0, scale = 0.5, solid = false },
+    { id = "cp2_crates_l2", piece = "pyrite.crates_low", x = 33.5, y = 0, z = 50, f = 180, scale = 0.5, solid = false },
+    { id = "cp2_post8", piece = "cpol2.stanchion", x = 12, y = 0, z = 115, f = 0, solid = false },
+    { id = "cp2_post9", piece = "cpol2.stanchion", x = 12, y = 0, z = -205, f = 0, solid = false },
+    { id = "cp2_post1", piece = "cpol2.stanchion", x = -24, y = 0, z = -200, f = 0, solid = false },
+    { id = "cp2_post2", piece = "cpol2.stanchion", x = -24, y = 0, z = -110, f = 0, solid = false },
+    { id = "cp2_post3", piece = "cpol2.stanchion", x = -24, y = 0, z = -20, f = 0, solid = false },
+    { id = "cp2_post4", piece = "cpol2.stanchion", x = -24, y = 0, z = 70, f = 0, solid = false },
+    { id = "cp2_post5", piece = "cpol2.stanchion", x = 12, y = 0, z = -155, f = 0, solid = false },
+    { id = "cp2_post6", piece = "cpol2.stanchion", x = 12, y = 0, z = -65, f = 0, solid = false },
+    { id = "cp2_post7", piece = "cpol2.stanchion", x = 12, y = 0, z = 25, f = 0, solid = false },
     { id = "e13_bay6", piece = "under.barrels_pair", x = 70, y = 0, z = 120, f = 0, scale = 0.7, solid = false },
-    { id = "e13_bay7", piece = "original2.rope_coil", x = 30, y = 0, z = 60, f = 0, scale = 1.0, solid = false },
+    { id = "e13_bay7", piece = "original2.rope_coil", x = 30, y = 0, z = 72, f = 0, scale = 1.0, solid = false },
     { id = "e13_bay8", piece = "cipher_lab.steel_cylinders", x = -30, y = 0, z = -150, f = 0, scale = 0.7 },
     { id = "e13_bay9", piece = "crawler.gauge_panel", x = 30, y = 0, z = -160, f = 90 },
     -- rayquaza6: the hold's machinery - pipe runs on the walls, gauge panels, a cable reel, vents, a crated trophy case (crawler kit)
@@ -131,12 +167,12 @@ return {
     { id = "e13_hold_aidbox", piece = "interiors.crate_stack_small", x = 150, y = 0, z = 150, f = 0, scale = 0.7, solid = false },
     { id = "e13_rack_w2", piece = "pyrite.crate_stack_barrel", x = -150, y = 0, z = 70, f = 0, scale = 0.6 },
     { id = "e13_rack_e1", piece = "under.crate_stack", x = 150, y = 0, z = -170, f = 270, scale = 0.6 },
-    { id = "e13_drums", piece = "under.barrels_pair", x = 60, y = 0, z = 140, f = 0, scale = 0.6, solid = false },
+    { id = "e13_drums", piece = "under.barrels_pair", x = 76, y = 0, z = 152, f = 0, scale = 0.6, solid = false }, -- cpol2: beside the stowed cargo (was 60, 140)
     { id = "e13_lift_cage", piece = "under.girder_tower", x = -120, y = 0, z = -150, f = 0, scale = 0.5, solid = false },
     { id = "e13_lift_rope", piece = "original2.rope_coil", x = -96, y = 0, z = -150, f = 0, solid = false },
     { id = "e13_machine", piece = "cipher_lab.machine_pipes", x = 40, y = 0, z = -200, f = 180, scale = 0.6 },
     { id = "e13_hold_lamp1", piece = "lights.barrel_lantern", x = -40, y = 0, z = 140, f = 0, solid = false },
-    { id = "e13_hold_lamp2", piece = "lights.barrel_lantern", x = 40, y = 0, z = -150, f = 0, solid = false },
+    { id = "e13_hold_lamp2", piece = "lights.barrel_lantern", x = 66, y = 0, z = -122, f = 0, solid = false }, -- cpol2: beside the stowed crates (was 40, -150)
     { id = "e13_hold_lamp3", piece = "lights.barrel_lantern", x = -150, y = 0, z = -60, f = 0, solid = false },
   },
   finds = {

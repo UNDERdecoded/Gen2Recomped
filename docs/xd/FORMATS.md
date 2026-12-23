@@ -1241,6 +1241,72 @@ Read from start.dol with kit xd24m `tools/fx.py`; runtime `src/xd/Xd24Msg.lua`, 
   0x7F, slot)) 0 or a Shadow move (0x164 .. 0x176) -> -1, else 0x8014B234(that, slot - 1) (a byte). Not settled what the
   byte is; the port keeps the marks hidden.
 
+## Round 36 r7 (XD-CHAMBER, -- xd36c7): the hologram's render layer and the members' scale
+
+* **Render layers** (table 0x804E1B10, 16; 0x802A9D20(i) = layer i; list head [r13 - 0x4178], 0x802AA1C4 moves one: mode 1 =
+  before the reference). Layer +4 flags: 8 / 0x10 / 0x20 = clear colour / alpha / depth after the copy (0x802AA0E4), 0x40 /
+  0x80 / 0x100 the same from 0x802AA098, 0x200 = render to texture (0x802A9F58(layer, tex, mode, rect): +0x19A4 = tex,
+  +0x19A8 = 0 / 1 / 2 with rect at +0x19AC; tex 0 releases). 0x802A8D28 at the layer's end: flag 0x200 -> 0x802B8560 (EFB copy
+  to the texture, the clears drawn as a z-always quad with the chosen updates), else 0x802B8914.
+* An object's layers: bytes +0x64 .. +0x6B (0xFF = none), set by 0x800F7664(obj, count, list).
+* **The hologram (0x80089670)**: tex = 0x80102404(0, 0, 0x45) (the EFB size); 0x802B7B98(2, 0, 1) puts layer 2 BEFORE layer 0;
+  a layer is created ([r13 - 0x7DE0] = 9 in RAM, clears colour + alpha); layer 2 -> tex, clears 1, 1, 1. Teardown
+  0x80088F8C undoes it (layer 2 back before 4). RAM (kit chamber1 cc1, hologram object 0x807E76E0): the stage copies'
+  layers 00, Michael 00 09, every member (k 2 .. 6) 02 only.
+* **The composite (0x8008902C, from the module's draw 0x80087C38) on layer 6**: an ortho 640 x 480 (z -30000 .. 30000) quad,
+  vertices s16 xy + RGBA8 (FF FF FF, alpha = byte [[r13 - 0x75AC]] = 0xFF) + u8 st; tex map 0 = the layer-2 texture; TEV
+  colour (0, 0, 0, TEXC) -> TEXC, alpha (0, RASA, TEXA, 0) -> TEXA x RASA; blend (1 BLEND, 4 SRCALPHA, 1 ONE, 5); z compare
+  off, colour update on, alpha / z update off. = the members' picture ADDED over the frame.
+* **The members' scale (0x80089918, every member after its attach)**: s = 0x8001EDF4(handle, species) x u16 [[r13 -
+  0x75AC] + 4] (100) / 100.0 -> 0x801D1DAC (s, s, s). 0x8001EDF4: c = CLS[0x801D2240(h) = handle +0x50, the size class] (r2 -
+  0x7DA8: -2 0.6, -1 0.75, 0 1, 1 1.15, 2 1.25, 3 1.4, else 1); ext = |max - min| of 0x801A14E8 (the model's per-frame
+  bound box: +0x14 table, 0x18 a frame); k = 0x80234578(species) (1.0 but 6/26 0.7, 38 0.6, 68 0.78, 74/75 0.8, 87 1.2, 92
+  0.8, 101 1.2, 108 1.3, 130 1.1, 133 0.8, 142 0.85, 144 0.6, 145 0.75, 146 0.6, 217/226 0.75, 249 0.85, 250 0.65, 300 0.7,
+  309/310 0.75, 314 1.18, 331 0.78, 332 1.2, 342 1.25, 348 1.2, 363 0.8, 404 0.7, 407/408 0.65); s = G x 11 / (k x
+  max(ext.x, ext.y) / c), G = [r13 - 0x56C8] = 2.0. RAM: TEDDIURSA 2.808, EEVEE 3.279, MAREEP 2.432, WOOPER 3.174 (the
+  objects' +0x30). The size class is NOT applied to models in battle (0x801D42C4's callers: the camera and the generators).
+* **The Shadow POKeMON's lift (0x800899D4, k = 2 only)**: 0x801D1E8C(h, (0, dy, 0)), dy by species: 12 -8, 15 -5.5, 21 -2,
+  22 -9, 49 -9, 70 -2, 71 -6.5, 131 -6.5, 165 -2, 166 -10, 330 -6.5, 331 -20, 349 -6.5 (else 0).
+
+## Round 36 r3 (XD-CHAMBER, -- xd36c3): the hologram module's code (start.dol 0x80086A54 .. 0x8008A100)
+
+Found by the file ids in the code (`lis rX, 0x18E4` = r_hole_rl ...): the hologram is start.dol's own module (no REL).
+* **Setup 0x80088608**: v = 0x8028D4E4(set): 3 when the set is ready (0x8028D7F4); else S = BASE[n] + the ring's links
+  (the TEMPO sum before the facing multiplier, same tables as 0x8028DDBC): S = 0 -> 0, S = 0x60 -> 2, else 1. Per v: the
+  stage model twice (file | 0x1000, the second one `addis` by n), camera file | 0x1800 through 0x801971C8 (frame 0,
+  looped), lights from the archive (| 0x400, 0x80089768), a sound-row id at +0x370 (0x8E4 .. 0x8E7) and one battle
+  sequence event looped at the origin (0x801D2938 + 0x801D0298(h, ev, 4, 0)): v0 hologram_menu_a (r_hole_A,
+  cam_r_hole_A_loop, event 0xF0 only with a Shadow POKeMON), v1 _b (0xF3), v2 _c (0xEF), v3 _d (r_hole_rl, 0xEF). The
+  Dolphin states with heart 1000 (ch_b / ch_c / f0 .. f3, cc1, cb2 ..) therefore show r_hole_B, not r_hole_rl.
+* **Members** 0x80089B64(k): the .pkx (0x801D28F8 / 0x801D21C0), clip 0x87 or 0x25 by 0x8013FDA4(mon, 0x3E), the
+  Shadow mode 0x801D24AC(h, 0x80112338(mon)) -> 0x801D6FAC (the .pkx's mode record +0x9C + 0xD0 x mode), anim flags
+  +0x60 bits 0 / 1. Each is attached (0x800F8110 flags 7) to the stage copy's node 0x800FC918(copy, J), J = common_rel
+  byte +6 at the id from 0x803C7A7C[v][n][k] (k 0 the Shadow POKeMON, k >= 1 the ring member on pad k after the facing
+  byte +0x3D4). Node scale not read (the port draws the .pkx at its own size x 3, by eye).
+* **Link colours**: 0x8008850C(a, b) = 0x8032E548[0x8028C5A8(a, b)] (the best of the 2 x 2 type pairs: x0 / x0.5 -> 0,
+  x1 -> 1, x2 -> 2): 0x2800FFFF, 0x28AAFFFF, 0xC8F0FFFF; a missing partner 0x000000FF. Written to the copy's colour slot
+  J - 1 (copy + 0x5E0, 0x34 each; 0x800EEEE0 = RGBA at +0xC, 0x800EF090 flag 1); J from 0x803C7C0C: the Shadow POKeMON's
+  link to the faced member = slot n + 1, member i -> i + 1 = slot n + 1 - pad(i). In the model each group has one arc
+  part (64 x 64 additive, grey 0x33 material) of exactly (n + 1) quads (12 / 18 / 24 / 30 corners).
+* **(r4) The attach walk**: 0x800FC918(obj, J) (J + 1 when obj word 0 bit 0x20000) = 0x800FF7E8(root, J): a depth-first
+  walk 0x80252E40 with the callback 0x80101044 counting from 0 (the root) and keeping the J-th joint. The tables decode to
+  J = n + 1 + p (ring pad p) and 2n + 2 (the Shadow POKeMON) for every variant; in the stages these are the group's four
+  pads at radius 45 and the middle node at y 20 (scale 1). The colour slots' quads (the arc parts) sit round the middle
+  column (the glow above the Shadow POKeMON), not along the ring.
+* **(r4) The loop cameras**: CObj aspect +0x34 = 1.18. cam_r_hole_A / B / C_loop's eye has a path track (type 4, value 1.0)
+  on a cardinal spline (+0x190: type 3, 3 points, tension 0.5, CVs +0x120 .. +0x158: (0, 101.26, 57.69) (0, 118, 69)
+  (0, 96, 111) (0, 57.26, 141.69) (0, 40.52, 130.38)); cam_r_hole_rl_loop has none.
+* **Michael**: rinto_0000 (file 0x16C9 | 0x400, 0x80120970) at the stage's middle, clip 3 at speed 0.5, hidden by the
+  ceremony 0.3 s after its camera starts.
+* **The ceremony 0x80087EEC**: SE 0x5A3; waits for the stage copy's state 2; song row 0x5A8, SE 0x5A7; camera
+  0x18E2 | 0x1800 (cam_r_hole_rl_rl_start) from frame 0, not looped; stage clip 3 once; 0x8001FE18(0.3 s) -> Michael
+  off; 0x8001FE18(6.0 s) -> 0x80233898(shadow, ..) (the purification sequence) -> the line. 378 frames from the camera
+  to the sequence (Dolphin: +376 after the A).
+* **The menu loop 0x80089D90** (state +0x27C, jump table 0x803C7DB4): 0x80088198 reads the pad (L / R: +0x33C = SET
+  +8 / +1 mod 9 with SE 0x45F; A: SE 0x45A -> state 3; B: SE 0x45B -> state 6).
+* NOT READ: the GS draw path of the hologram look (the members' translucent glow) - no GX call in the module; the
+  camera file's reading in the port frames higher / farther than Dolphin (the port keeps r1's fit).
+
 ## Round 36 (XD-CHAMBER, -- xd36c): the Purify Chamber's record in RAM, its files, the ceremony
 
 * **The save root and its sections**: 0x801CEFB4 (root, k) returns section k of the save block; root 0 = 0x801CF334 =
@@ -1916,3 +1982,108 @@ Read from start.dol (kit xd21m tools/anim21.py, parts21.py, winanim21.py, win21.
   0x19D .. 0x1A0 (forms) and 0x1A1 = pkx_darklugia. The pickers 0x80205744 (battle), 0x80140004 (field / menus) and 0x80112294
   (party) replace species 0xF9's row by 0x1A1 when 0x8013EFEC -> 0x80149014 -> 0x8014AEB8 is true: the POKeMON's Shadow id
   (u16 +0xBA) != 0 and its Shadow record is not purified (0x8014C358: 0x8014B2F4 == 4). poke_face.fsys also holds `face249dark`.
+
+## Round 29 (XD-STORY, -- xd29s): the ORRE COLOSSEUM's battles; the deck numbers; the battle styles
+
+* **D7_out's desk** (talk_101_info, colo_control, colosiamu_battle_control, colosiamu_result): the room's arrays (7.17 at
+  preprocess) - 0x200 = the battle rows 87 .. 114 (set * 4 + round), 0x201 = 7 ids (294, 315, 336, 324, 332, 335, 290;
+  not message ids of the room), 0x202 (at the result) = the coupons 500 / 1000 .. 3500 by set, 0x203 / 0x204 / 0x205 = EAGUN's
+  speaker ids, titles 35560 .. 35566 and the letters 35553 .. 35559 by value 1730. Values / flags: 1854 (0 = the first visit's
+  rules question, 1 = the first ENTER goes straight to set 0 after 35521 YES and sets 1854 = 2, 2 = the set menu 35523), 1730 =
+  the sets EAGUN has awarded (0 .. 7), flag 1857 = the set just won, 1855 = EAGUN's award waiting (set == value 1730 and < 6),
+  1858 / 2231 (hero_main: after colo_control, 2231 clear + 1857 set -> value 964 = 990, mail 16, 35570).
+* **The set menu is the game's**: the menu array 0x208 is built from 0x207 [1 .. 9] = 35524 .. 35531, CANCEL; with value 1730 =
+  n sets awarded, rows 0 .. n - 1 are the named sets (LOVRINA ..), then 35531 "?????" (while n < 7: op 0x35 is `<`, the same
+  op as colo_before_check's "fewer than six" test), then CANCEL. A fresh post-game (n = 0) shows "?????" / CANCEL - set 0 -
+  as the real game does; the round-28 "?????" was not a port bug.
+* **43.39** (0x801C20EC -> 0x801CF3A4): every party member through 0x8013F594 (HP, status, PP); 0x801CF404 (43.57) = the same
+  then jingle 0x3C8. **43.18 / 43.19** 0x8014F5C0 / 0x8014F518 (the player's control, as ported).
+* **40.72 (battle)** (0x801C3CAC -> 0x800A15FC): sth battle -> r13 - 0x5400, result r13 - 0x53FE = 0, 0x80125BC4 (0x38A) +
+  0x80125D58: the process floor **906** (common_rel floor row 260, area 14, no records, archive 0x962; init 0x800A1514 (the
+  0x50-byte state, 0x800A1DFC: 0x800A1E34 reads the battle id, 0x801F19CC row, 0x801F178C (row, 1) = the foe side's trainer,
+  0x801FA41C), update 0x800A14E8 -> 0x800A16D4, exit 0x800A1494). At its end: 6 x 0x801417CC over the party, the 4 picks put
+  back with 0x80147108, 0x801F0E94 (battle) -> r13 - 0x53FE. **40.74** (0x800A15F4) = lhz r13 - 0x53FE (2 won, 3 lost).
+* **Floor 906's lines are D7_out's**: 0x800A2CF8 = 35537 "Are you happy with these choices?" (0x80117468 (2, 35537, 1, 1)) +
+  YES / NO 0x80065180 (0, 0x40, 0xC8, 0) - YES returns 1; 0x800A2D6C = a member's three-row menu at (0x15E, 0xB4) from
+  0x802EBB5C: 35534 / 35535 / 35536 (ENTER / SUMMARY / CANCEL) or, for an entered member, 35569 / 35535 / 35536 (CANCEL
+  ENTRY / ...). 35533 "Please choose four POKeMON." and 35552 "Let the ORRE COLOSSEUM BATTLE No. \1/ begin!" are the room's too.
+* **40.70 (x, y) / 40.71**: 0x8005EAF8 opens window 0x102 at (x, y) (the coupons), 0x8005EAD4 closes it (0x8010ED88 (0x102)).
+* **The deck numbers** (a battle row's side +0x1C.. names deck n): each DeckData_*.bin's header +0x08 u32 is its number -
+  Story 1, Hundred 2, Imasugu 3, Virtual 4, Bingo 5, Colosseum 6, Sample 7 (DarkPokemon 0). The import's table had 2 / 3 / 5 / 6
+  in the wrong places (RECONSTRUCTED from the archive order): every battle on decks 2 .. 6 found no foe (Mt. Battle's 100, the
+  colosseums' rows 55 .. 114). The battle rows agree: deck 2 trainers 1 .. 100 (Hundred has 100), deck 6 1 .. 68 (Colosseum 68).
+* **The battle styles** (slot 0x804E8944, 37 x 8-byte rows +0 / +1 / +2): 0x801F190C finds the row whose +0 == battle +0x01,
+  +2 == battle +0x02, +1 == battle +0x03; 0x801F0270 = +1, 0x801F0258 = +2, 0x801F0288 maps +0 (0 / 1 -> 1, 2 -> 2), 0x801F0208 =
+  that x +2. The battle loops (0x801EEDA4, 0x80203114) run sides x +2. Battle rows: +0x01 = 1 everywhere, +0x03 = the POKeMON a
+  player (6; 4 for the ORRE COLOSSEUM rows), +0x02 = 1 for 12 rows (battle 224 ...) and 2 for 429 - including the opening sim
+  (battle 4), which Dolphin shows 1 vs 1 (bfx1 mvA: each side has ONE POKeMON). SETTLED in round 31 (below): +0x02 = the POKeMON out a side.
+
+## Round 34 (XD-STORY, -- xd34s): THE FIELD CAMERA FROM THE ROOM'S CAMERA ROWS (read from start.dol, checked in RAM)
+
+* **The rows.** The room REL's prolog stores three words per record in globals; the camera record (the floor row's +0x14,
+  XdFloors `boxes`) lands at 0x804E8B48 (table) / 0x804E8B44 (-> count). The field copies them at the room load
+  (0x801236FC: table [r13 - 0x4D18], count [r13 - 0x4D1C]). A row is 0x34 bytes:
+  `+0x00 u8 shape (0 circle, else a turned box) | +0x04 x, y, z | +0x10 A | +0x14 B | +0x18 C | +0x1C r | +0x20 depth |
+  +0x24 turn | +0x28 ease | +0x2C seconds | +0x30 fov`.
+* **The camera** (its record [r13 - 0x7970] = 0x80475580): +0x04 eye, +0x10 pitch, +0x14 C, +0x1C the followed point,
+  +0x28 the look offset (0x8019A3D0: (0, 14, 0); fov 30), +0x40 B, +0x44 A, +0x48 fov (0x80196B28 clamps 3 .. 120).
+  eye = point + offset + (A sin C, B, A cos C): A = the level distance, B = the height over the look point, C = the yaw.
+* **Each frame (0x801237C4).** 0x80124364 picks the mode: one row -> that row; every row r > 0.001 and seconds >= 0 ->
+  ZONES (0x8012403C): the current row stays while its zone holds the player (circle: |row - player| <= r over x / z;
+  box: the offset turned by -turn (0x801248D0), |x| < r and |z| < r x depth); else the first other row that holds him
+  becomes current and the camera eases there over its seconds (frames / the frame rate): ease < -1e-5 linear from the
+  start values, < 0.2 t^2 from the current values each frame, else 0.5 (1 - cos(pi t))^ease in / out (cos 0x800E63C0,
+  pow 0x800E6B38); no zone -> no change. Otherwise BLEND (0x80123E8C): A, B, C, fov weighted by 0.001 / d^2 (d^2 over x / z,
+  0x80122A34 / 0x800B36FC), a row within 1 unit taken as it is, then half way per frame. The first frame of a room places
+  the camera at once. The values go out through 0x801242B8 (0x80196CE8 B, C60 A, BD8 C, B28 fov).
+* **Checked (Dolphin, kit xd34d, states warped with ck2dol from w990d7):** the rule's numbers at the followed point equal
+  RAM in D7_out (d7a: A 150.338, B 50, C 1.5774, eye (598.72, 64, 0.83)), M2_out entries 0 / 1 (a row taken as it is,
+  fov 40; the blend A 106.478 B 78.762 fov 30.67), D2_valley_1 entries 0 / 1, M6_out entries 0 / 1 (fov 35.90 / 35.83),
+  M6_junk_1F (one row). Indoor rooms use zones and fov 50 (M1_pc_1F-style rows `.. 25 1 0 1 2 50`).
+* **The cache.** Cache 29 keeps x, y, z, A, B, C per row (field.marks); field.cams (all 13, the shape byte first) comes
+  with the next import (XdImport.fieldRecord, XdFloors.tables `b.shape`).
+
+## Round 32 (XD-STORY, -- xd32s): a room's camera rows; MT. BATTLE's booths; the ORRE COLOSSEUM's set list
+
+* **A ROOM'S CAMERA ROWS (READ, NOT USED YET).** The room REL's section 3 (D7_out: 0x224, 408 bytes) holds the character
+  placement rows and, after them, 52-byte rows of 13 words ending in `.. 0, 1.0, 0, 0, -1.0, fov`. D7_out has four:
+  `0 | 300 0 150 | 300 50 2.07 | 0 1 0 | 0 -1 | 30`, `0 | 300 0 -150 | 300 50 1.07 | ..`, `0 | 550 0 150 | 40 50 2.07 | ..`,
+  `0 | 550 0 -150 | 40 50 1.07 | .. | 30`. M2_out has 13 (fov 30 / 40), D2_valley_1 3 (points along the valley, then
+  100 85 / 225.67 85.89 / 158.3 127.64). In RAM as they are (Dolphin d7a: 0x80A1C918; a pointer to the section at
+  0x804E9808). The words' meanings are NOT settled.
+* **D7_OUT'S LIVE CAMERA (Dolphin, kit xd31d state d7a, MEM1).** The field camera object at 0x80CD3300: viewport 640 x 480,
+  near 0.1, far 32768, **fov 30**, aspect 1.18; view matrix rows (-0.007 0 -1 | 4.80), (-0.316 0.949 0.002 | 128.2),
+  (0.949 0.316 -0.006 | -588.3); the eye (its object at 0x80CD33C0, + 0x0C) **(598.7, 64.0, 0.8)**, looking toward -X at a
+  **pitch of 18.4 deg**: the ground under the view's centre is ~202 units away. The port's field camera is one rule for
+  every room (Field.FIRST_CAMERA: distance 80, pitch 0.85 rad = 48.7 deg, fov 45): about 2.5 x closer, much steeper,
+  wider. (Look-alikes: a 384 x 384 shadow camera at 0x807F7F40, many billboard matrices.)
+* **MT. BATTLE'S KNOCKOUT RUN.** Each area room's `booth_battle_N` rows are walk-through planes; each calls `battleevent`
+  (AREA 1: battle 115 + N) only when game value 1478 (booths won) is N - 1; a win sets 1478 = N. After booth 10: 31103
+  "cleared AREA 1", the prize = **200 x 0.85^(43.53)** coupons (43.53 = 6 with six members: 75.43 -> 75), the coupons
+  window (40.70); a booth plane walked again asks 31310 "TELEPORT back to the reception counter?". The prize is a float
+  in the script: the natives 43.63 / 40.28 read an int (cut toward 0).
+* **THE ORRE COLOSSEUM'S SET LIST (D7_out talk_101_info, 35523).** Value 1730 = the sets open; the list = the names of
+  sets 0 .. 1730 - 1, then "?????" (set 1730, SELECTABLE: L0[0x3] = its index, battle rows 87 + 4 x set), then CANCEL
+  (40.29 over the array L3[0x208]). Four wins in set == 1730 (and set < 6) set flag 1855 + line 35548 "go see MR.
+  EAGUN"; EAGUN's talk_128_logan then gives his award and 1730 + 1. Four wins in an already-open set: 35550 only.
+
+## Round 31 (XD-STORY, -- xd31s): single / double settled; D7_out's holes found
+
+* **Single or double = battle row +0x02** (1 single, 2 double; the sides' +0x01 = 1). Dolphin (kit xd31d, a copy of bfx1;
+  0x801C7F50 = 0x3B40018B from b224f, mash A): battle 395 (style 2, ARDOS, six POKeMON) -> "CIPHER ADMIN ARDOS sent out
+  SWELLOW and ALAKAZAM!" (frames d395c_p01, d395c). Battle 224 (style 1) is 1 vs 1; the opening sim (4, style 2) is 1 vs 1
+  only because each side has one POKeMON. So 429 rows (most story trainers, the colosseums, Mt. Battle) are DOUBLE BATTLES.
+* **D7_out's holes**: Dolphin (ck2dol: story 990 poked into open1's w180, floor 89 entry 0 -> d7a) shows stone walls,
+  pillars and cliffs there. They ARE in the room DAT (sets 1 + 2 = 48612 indices = the whole .cmdl); 25 of the 47
+  materials (render mode 0x00004012: VERTEX colour, ALPHA_VTX, TEX0; opaque) have vertex colours with alpha 0 in places.
+  The GX blends only XLU materials, so an opaque one's alpha never shows; the port's opaque alpha cut (0.3, the texture
+  cut-out rule) discarded those pixels -> nothing drawn, the clear colour showed through.
+
+## Round 30 (XD-STORY, -- xd30s): D7_out's holes
+
+* D7_out.fsys holds one model (entry 5, type 0x02; the others: 0x1C character table, 0x0E TCOD, 0x0A text, 0x0C, 0x06 collision).
+  Its scene_data has 5 sets (joints 16 / 4 / 2 / 8 / 1; sets 3 and 4 animated = the two props), 31 joints, 54 PObjs, 47 textures,
+  no 0x10 HIDDEN and no 0x1000 INSTANCE joints; HsdScene decodes all of it (51645 indices) with or without showHidden.
+* The room's 47 materials: 41 opaque textured (cull 2), 4 translucent textured, 2 untextured (diffuse 0x05 0x00 0x0F, alpha 0x80,
+  render mode 0x60006001). In play the black areas are where nothing is drawn (the clear colour shows through); the floor's
+  baked shadows outline buildings that are not in this model. The floor row (rid 89, row 256) names only archive 0x8DC.

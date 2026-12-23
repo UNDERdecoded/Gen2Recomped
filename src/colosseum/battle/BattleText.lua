@@ -18,11 +18,15 @@
 -- name) or { msg = id } (another line, e.g. "sharply" / "rose!").
 
 local T = {}
+-- r90: a line of several boxes (Rui's Shadow reveal lines 0x7729 / 0x772A: "RUI: ..." per box, ended by 0x02 / 0x03)
+-- ran into ONE box (Dolphin r90a: one box a page, A turns it). The breaks come out as "\f"; BattleApp shows one page
+-- per msg event. false = the old single box.
+T.PAGE90 = true
 
 local function clean(s) return (tostring(s or ""):gsub("[\r%z]", "")) end
 
 -- ctx: { fight = text table, common = text table, moveName = function(id) }
-function T.format(ctx, id, vars)
+function T.format(ctx, id, vars, pages) -- r90: pages (BattleApp, Colosseum battles only)
   local s = ctx.fight and ctx.fight[id]
   if type(s) ~= "string" then return nil end
   vars = vars or {}
@@ -40,10 +44,11 @@ function T.format(ctx, id, vars)
   local out = s:gsub("\1(.)", function(c)
     local code = c:byte()
     if code == 0x00 then return "\n" end
-    if code == 0x02 or code == 0x03 then return "" end
+    if code == 0x02 or code == 0x03 then return (pages and T.PAGE90) and "\f" or "" end -- r90: the end of a box = a page break
     return val(code)
   end)
   out = clean(out):gsub("\n+$", "")
+  if pages and T.PAGE90 then out = out:gsub("[\f\n]+$", ""):gsub("\n*\f\n*", "\f"):gsub("^\f+", "") end -- r90: only BETWEEN pages
   -- a buffer left empty leaves a double space / a space before a new line
   out = out:gsub("  +", " "):gsub(" \n", "\n"):gsub("\n ", "\n")
   return out

@@ -1,4 +1,4 @@
--- Copyright (c) 2026 Cedric. All rights reserved.
+﻿-- Copyright (c) 2026 Cedric. All rights reserved.
 -- Source-available under the Gen2Recomped License (see LICENSE.md): you may
 -- read, build and privately modify this file; you may not redistribute it or
 -- use it commercially. Disc-derived data is excluded and is not the
@@ -25,9 +25,10 @@
 
 local M = {}
 M.OFF = false
+M.HOLD40 = true -- xd40b4
 M.EASE = 4.0          -- the framing's ease (1 / s)
 M.SHAKE, M.SHAKE_T = 1.6, 0.35
-M.ANIM_RATE = 30      -- camera animation frames a second (0.5 a 60 Hz tick)
+M.ANIM_RATE = 60      -- camera animation frames a second (xd40b4: ONE a 60 Hz tick, MEASURED - Dolphin bfx1 mvA: wzx_jisin_damage's 100-frame camera runs f126..~f226, then holds; round 17 had 0.5 a tick)
 M.stats = { sendOuts = 0, camAnims = 0, banks = 0, shakes = 0, entries = 0, intro = 0 }
 
 local function lerp(a, b, t) return a + (b - a) * t end
@@ -44,6 +45,53 @@ end
 
 local function SP() return require("src.colosseum.battle.fx.SeqPlayer1") end
 
+-- xd40b5: XD's .pkx motion-row TIMING WORDS are quarter clip frames (MEASURED: pkx_rinto_1102 row 6 ends at 340 = 4 x clip
+-- 64's 85 frames, row 7 at 600 = 4 x clip 63's 150; the snag throw's release word 458 -> tick 114.5, Dolphin sn9: the ball
+-- leaves the hand at sequence tick ~115), and XD's clips run one frame a tick (xd40b3) - so a word is a quarter tick. The
+-- sequences read them as ticks (Colosseum's unit): the throw's ball path started at tick 306 (after the 162-tick step had
+-- ended - no ball flight), every sequence lasted to its row's last word (the 8 s cap). Only the rows SeqPlayer1 reads
+-- (the record starts, the sequence's length); the joint words and the raw document are unchanged.
+M.WORD_TICKS = 0.25
+-- xd40b5: the records stay on the sequence's own clock - the camera animation and the battler's motion start at 0, so a
+-- record whose aligned key falls before 0 (the throw's ball path: release key 152 on word 458 / 4 = tick 114.5) starts at
+-- once part-way, instead of every record being pushed later by that amount (WzxWalk's shift: the release came 37 ticks
+-- after the camera's follow shot). MEASURED: Dolphin sn9 - the ball leaves the hand at sequence tick ~115-118.
+M.NO_SHIFT = true
+M.AURA_KEEP = false -- xd40b6: the plain Shadow aura is not kept on (M.update; Dolphin sn9 / l401a)
+function M.unshift(s)
+  local W = require("src.colosseum.battle.fx.WzxWalk")
+  local st = W.starts(s.def, s.row and s.row.t, true)
+  local len = 0
+  for i, r in ipairs(s.def.recs) do local e = st[i] + W.length(r); if e > len then len = e end end
+  local mt = 0
+  if s.row and s.row.t then for k = 0, 15 do local v = s.row.t[k] or 0; if v > mt then mt = v end end end
+  s.starts, s.len = st, math.max(len, mt)
+  M.stats.unshifted = (M.stats.unshifted or 0) + 1
+end
+function M.rowsDoc(f)
+  local D = M.camDoc(f)
+  if not (D and M.WORD_TICKS and M.WORD_TICKS ~= 1) then return D end
+  if f._xd40rows == nil then
+    local pkx = {}
+    for nm, rows in pairs(D.pkx or {}) do
+      local o = {}
+      for k, r in pairs(rows) do
+        if type(r) == "table" and type(r.t) == "table" then
+          local c = {}
+          for kk, v in pairs(r) do c[kk] = v end
+          local t = {}
+          for kk, v in pairs(r.t) do t[kk] = type(v) == "number" and v * M.WORD_TICKS or v end
+          c.t = t
+          o[k] = c
+        else o[k] = r end
+      end
+      pkx[nm] = o
+    end
+    f._xd40rows = setmetatable({ pkx = pkx }, { __index = D })
+  end
+  return f._xd40rows
+end
+
 local startSeq -- (below)
 
 -- ---- hooks into the shared players (installed once; they act only on XD data) --------------------------
@@ -54,8 +102,13 @@ function M.install()
   -- gate): the field runtime installs them for Colosseum (field/FieldScripts); XD's field does not
   pcall(function() require("src.colosseum.battle.fx.Fx1").install() end)
   pcall(function() require("src.xd.Xd37Fx").install() end) -- xd37b: XD's generator scale (size class), the snag throw's clip
+  pcall(function() require("src.xd.Xd18Battle").install() end) -- xd40b5: the 3.2 banks' PICTURES (Xd18Battle's SeqPlayer1.image hook) were installed only by a battle's attach - the chamber / ceremony / evolution (Xd17Battle.install alone) ran the particles with no images: nothing drawn
+  pcall(function() require("src.xd.Xd40Bfx").install() end) -- xd40b: the stage turned to XD's axes, the snag's HUD / steps, the tutorial snag
+  pcall(function() require("src.xd.Xd40Cam").install() end) -- xd40b7: XD's code-built attack / damage shot (0x801A6EA8) for sequences with no camera (needs cam36 `xd40`)
+  pcall(function() require("src.xd.Xd40Strip").install() end) -- xd40b8: type-6 particles drawn as ribbons (PSYCHIC's rings)
   local P = SP()
-  P.xdRows = function(f) return M.camDoc(f) end
+  P.xdRows = function(f) return M.rowsDoc(f) end -- xd40b5: the timing words in ticks (M.WORD_TICKS)
+  do local oNew = P.new; P.new = function(app, ...) local s = oNew(app, ...); if s and app and app.xd17 and M.NO_SHIFT then pcall(M.unshift, s) end; return s end end -- xd40b5
   P.xdBank = function(app, s, i, r, src, groups)
     local W = require("src.colosseum.battle.fx.WzxWalk")
     local ok18, done18 = pcall(require("src.xd.Xd18Battle").bank, app, s, i, r, src, groups) -- xd18: the real 3.2 particles / GPT1 banks on Ps35
@@ -190,12 +243,17 @@ function M.update(self, dt)
   -- THE SHADOW AURA (RECONSTRUCTED: which code keeps it on is not traced): a Shadow POKeMON in battle keeps the
   -- battle event 0x25 (wzx_dark_pokemon) running on itself, 0x87 (wzx_hyper_pokemon) while in REVERSE MODE
   -- (Xd7Heart's m.reverse7) - the two sequences front/ShadowAura3 names for the same marks
+  -- xd40b6: MEASURED against Dolphin - the plain Shadow aura is NOT kept on: battle 224's TEDDIURSA is orange with no
+  -- flames in the command's wide shot (bfx2 frames sn9 1..50) and gets them only from the spot look's event 0xD1 on
+  -- (b224i 930..); XD001 (battle 401, l401a) has flames only under the AURA READER line (757), none in its attack or
+  -- command shots (820..1450). The aura comes from the events (the spot's 0xD1, the send-out's 0xD9) only. Reverse
+  -- Mode's 0x87 (wzx_hyper_pokemon) is still kept on (not filmed).
   X.aura = X.aura or {}
   for side = 1, 2 do
     for _, m in ipairs(self.b and self.b.sides[side] and self.b.sides[side].active or {}) do
       local a = self.actors[m]
       local want = m.shadowId and not m.purified and (m.hp or 1) > 0 and a and not a.hidden and (a.fade or 1) >= 1
-        and (m.reverse7 and "wzx_hyper_pokemon" or "wzx_dark_pokemon") or nil
+        and (m.reverse7 and "wzx_hyper_pokemon" or (M.AURA_KEEP and "wzx_dark_pokemon")) or nil -- xd40b6: the plain aura no longer kept on (M.AURA_KEEP)
       local cur = X.aura[m]
       local live = false
       if cur then for _, sq in ipairs(self.fx1seqs or {}) do if sq == cur.s then live = true end end end
@@ -223,8 +281,9 @@ function M.seqCam(self)
     local s = self.fx1seqs[k]
     local h = D.seqs and D.seqs[s.id]
     if h and h.cam and s.a then
-      local frame = (self.t - s.t0) * M.ANIM_RATE
+      local frame = (self.t - s.t0) * (s.camRate40 or M.ANIM_RATE) -- xd40b: the snag sequences' cameras at 1 frame a tick (Xd40Bfx.stepTiming)
       if frame <= (h.cam.frames or 0) then return h.cam, frame, s end
+      if s.camRate40 or (M.HOLD40 and (self.t - s.t0) * 60 < (s.waitLen or s.len or 0)) then return h.cam, h.cam.frames or 0, s end -- xd40b4: + every sequence's shot holds its last frame until the sequence's wait ends (Dolphin mvA f226..f250) -- xd40b: a snag step's shot holds its last frame while its sequence is held (Dolphin sn9: the ball shot stays between the shakes)
     end
   end
   return nil
@@ -251,6 +310,7 @@ function M.target(self)
     local world = math.floor(((s.def and s.def.flags) or 0) / 4) % 2 == 1
     local mir = 1
     if world then yaw, bx, bz = CA.R_YAW, 0, 0; M.stats.worldCams = (M.stats.worldCams or 0) + 1
+      do local ok40, y40 = pcall(require("src.xd.Xd40Bfx").worldYaw); if ok40 and y40 then yaw = y40 end end -- xd40b: XD's world -> port turn is RotY(+90) (the stage's, Xd39Krane's), not Colosseum's -90
       do local ok37, wx, wz = pcall(require("src.xd.Xd37Fx").worldAt, self, s); if ok37 and wx then bx, bz = wx, wz end end -- xd37b: the snag steps' world shots on the ball (it lands at the POKeMON here)
     elseif M.MIRROR_FAR and (a.z or 0) < 0 then mir = -1; M.stats.mirrorCams = (M.stats.mirrorCams or 0) + 1 end
     local e1, e3 = rotY(ex, ez, yaw)

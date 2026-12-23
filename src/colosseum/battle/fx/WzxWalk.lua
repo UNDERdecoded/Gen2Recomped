@@ -156,7 +156,7 @@ end
 
 -- the records' start times in ticks (0x801DC310 + the shift at 0x801DC28C).
 -- motionTimes: the battler's motion row timing words for the sequence's motion (0-based), or nil
-function W.starts(seq, motionTimes)
+function W.starts(seq, motionTimes, noShift)
   local byId, st = {}, {}
   for i, r in ipairs(seq.recs) do
     local t
@@ -172,6 +172,7 @@ function W.starts(seq, motionTimes)
   end
   local min = 0
   for _, r in ipairs(seq.recs) do if st[r] < min then min = st[r] end end
+  if noShift then min = 0 end -- xd40b5: XD (Xd17Battle) keeps the records on the camera's / motion's clock (a record due before 0 starts at once, part-way)
   local out = {}
   for i, r in ipairs(seq.recs) do out[i] = st[r] - min end
   return out

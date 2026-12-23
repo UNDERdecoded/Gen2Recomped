@@ -58,6 +58,10 @@ function M.collect(imp, fs, archive)
         if okD and dat then okC, cam = pcall(EC.decode, dat) end
         if okC and cam and (t == 0x18 or M.animated(cam)) then
           cam.archive, cam.name = archive, e.name
+          if t == 0x04 then -- xd39o3 (cache 29): a cam_light DAT's own light sets (GfxLightsImport's reader), applied with its camera
+            local okL, lights = pcall(require("src.colosseum.GfxLightsImport").read, dat)
+            if okL and lights then cam.lights = lights; M.stats.lights = (M.stats.lights or 0) + 1 end
+          end
           imp.xd15.cams[e.id] = cam
           M.stats.cams = M.stats.cams + 1
         end

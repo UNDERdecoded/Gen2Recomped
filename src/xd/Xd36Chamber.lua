@@ -19,10 +19,12 @@
 --   * the words: relivehall_menu's table (53519 ..; EDIT / SWITCH / CANCEL 53556 .., "What shall I do with this" 53520,
 --     MOVE / SUMMARY / CANCEL, the questions 53595 / 53596, 53597 / 53598, SET ARRANGEMENT 53601, BACK 53594 ...).
 --   * the song stm_bgm_relivehall while the screen is up.
--- RECONSTRUCTED (the chamber module's code is not read past the step / tempo functions; Dolphin measured instead): which
+-- xd36c3: the hologram module's setup / ceremony ARE read now (start.dol 0x80088608 / 0x80087EEC: the stage variant, the
+-- ambient event, the links' colours, Michael, the ceremony's waits - see M.VARIANTS below); still RECONSTRUCTED: which
 -- pad a member stands on (the Shadow POKeMON on the far pad, the ring on the others in order), the command window's
 -- frame (window 0x35's nine-slice grown to three rows), the edit screen's node circle and cursor, the hologram look of
 -- the ring (a pale additive pass), the Shadow POKeMON's aura (a violet pass), the SWITCH row (to the next SET in use).
+-- xd36c7: the ring's look (render layer 2 added over the stage) and the members' size are READ now (M.LAYER2, M.SIZE).
 -- The rule (TEMPO, steps, purification) stays Xd20Chamber's (XD-STORY's); this module only shows / drives it.
 
 local M = { ON = true }
@@ -35,14 +37,128 @@ M.TXT = { edit = 53556, switch = 53557, cancel = 53558, what = 53520, move = 535
   ring = 53597, toPc = 53598, arrange = 53601, setN = 53591, lv = 53592, back = 53594, ready = 53553 }
 M.SONG = "stm_bgm_relivehall"
 M.SHADOW_PAD = 0                 -- the Shadow POKeMON stands on the group's middle (y 40; Dolphin: above the ring's centre)
-M.STAGE_CLIP = 3                 -- the stage's 119-frame loop
+M.STAGE_CLIP = 3                 -- the stage's 119-frame loop (xd36c8: kept for M.GROUP_CLIP = false)
+-- xd36c8: THE STAGE'S CLIP BY THE RING'S COUNT. The stages' clips end in one set of three per pad group (rest 0 frames,
+-- start 98, loop 100): r_hole_B 15 clips = 3 common + 4 sets, r_hole_rl 17 = 5 + 4, r_hole_A / C 6 = 3 + 1. Dolphin RAM (kit
+-- chamber1 states cc1, r_hole_B, ring 4) has the group's middle joints at local scale 1.5 / 0.44 / 0.27 / 10 - only the n = 4
+-- set's clips (14 / 15) pose them so (the common clip 3: 1.0). So the game plays the count's own loop: clip #clips - 3 (4 - n).
+-- With clip 3 the link arcs (the group's 64 x 64 additive quads) stood at the pads as tall white glows (port only).
+M.GROUP_CLIP = true
+function M.groupClip(stage, n)
+  local k = stage and stage.m and stage.m.anims and #stage.m.anims.clips or 0
+  if not M.GROUP_CLIP or k < 6 then return M.STAGE_CLIP end
+  local sets = (k == 15 or k == 17) and 4 or 1
+  local c = k - 3 * (sets - math.max(1, math.min(sets, n or 1)))
+  return c
+end
 -- RECONSTRUCTED (fitted to Dolphin's overview, kit chamber1 tools/fitcam.py: four pads + the middle, 8 px rms): the
 -- overview's camera - eye (0, 41.8, 125) on the stage's middle, fov 45 (cam_r_hole_rl_loop's (0, 93.3, 140.7) frames the
 -- ring 1.3 x smaller and 15 degrees higher than the game shows); every POKeMON stands MON_H units tall
-M.OVERVIEW = { 0, 41.8, 125.0, 0, 0, 0, 45 }
+M.OVERVIEW = { 0, 57.26, 141.69, 0, 5.077, -0.142, 45 } -- xd36c10: READ from Dolphin RAM (kit chamber1 states cc1 / efb1, r_hole_B): the live CObj (eye WObj 0x807E4DE0, interest 0x807E4E20, fov 45, aspect 1.18) and its view matrix (+0x90: rows (1 0 0 0) (0 .938 -.345 -4.814) (0 .345 .938 -152.747) = eye (0, 57.22, 141.62)) - the path's END is the 4th CV, the file's rest eye; r4 .. r9 took the 5th (0, 40.52, 130.38) -- xd36c4: r_hole_A / B / C's loop camera READ: its eye rides a path (WObj track type 4, which
+-- EventCamera does not decode; the loop holds it at 1.0) - the cardinal spline in cam_r_hole_B_loop (+0x190: type 3, 3 points,
+-- tension 0.5, CVs at +0x120 .. +0x158) ends on its last CV (0, 40.52, 130.38) [ASSUMPTION: the last CV, not the third;
+-- Dolphin agrees: r1's fit was (0, 41.8, 125)]; the interest (0, 5.077, -0.142). A / C carry the same rest values (their paths
+-- not dumped). r_hole_rl's loop camera has no path: read as is. All with the CObj aspect M.ASPECT.
+-- (EventCamera) frames the stage higher and farther than Dolphin; this fit (made against Dolphin's r_hole_B, heart 1000) stays for every variant
 M.MON_H = 10.5
-M.PALE = { 0.85, 0.95, 0.9, 1 } -- RECONSTRUCTED: the hologram's washed-out look of the ring (an additive pass; Dolphin)
-M.MID_Y = 16.7 -- the middle column's top joint (each group's joint on the axis at y 16.7; Dolphin: the Shadow POKeMON's feet)
+-- xd36c4: the chamber cameras' CObj aspect (+0x34 = 0x3F970A3D, read in cam_r_hole_B_loop): projected into the 4:3 screen, so the
+-- picture is stretched across. The r1 fit (M.OVERVIEW) applies to r_hole_A / B / C only (it was fitted against r_hole_B).
+M.ASPECT = 1.18
+M.AURA_EVENT = "wzx_dark_pokemon" -- xd36c5: the Shadow POKeMON's aura (0x80089B64 -> 0x801D0298 event 0x25 = xd_r17 events -> wzx_dark_pokemon; 0x87 = wzx_hyper_pokemon)
+M.AURA_REVERSE = "wzx_hyper_pokemon" -- xd36c6: event 0x87, a Shadow POKeMON in Reverse Mode (status 0x3E)
+M.AURA_FALLBACK = false -- xd36c5: true brings back r2's by-eye violet pass
+M.NATIVE, M.NATIVE_K = true, 1.8 -- RECONSTRUCTED K (by eye: Dolphin's EEVEE / MAREEP against Michael; the attach point's own scale is not read) -- xd36c3: the members at their own size x the pad joint's scale (code: 0x800F8110 flags 7)
+M.PALE = { 0.85, 0.95, 0.9, 1 } -- RECONSTRUCTED: the hologram's washed-out look of the ring (an additive pass; Dolphin) -- xd36c7: retired by M.LAYER2 (kept for M.LAYER2 = false)
+-- xd36c7: THE MEMBERS' SIZE FROM CODE (0x80089918, called for every member after the attach): scale = 0x8001EDF4(h, species)
+-- x u16 [[r13 - 0x75AC] + 4] (100 in RAM) / 100.0 -> 0x801D1DAC (s, s, s). 0x8001EDF4 = G x K / (SP[species] x max(ext.x,
+-- ext.y) / CLS[size class]) with ext = the model's bound box at its current frame (0x801A120C -> 0x801A14E8: the per-frame
+-- table, max - min), the size class = handler +0x50 (0x801D2240; the .pkx header +0x14), CLS at r2 - 0x7DA8, K = 11.0
+-- (r2 - 0x7D90), G = [r13 - 0x56C8] (2.0, set once from r2 - 0x7D8C), SP = 0x80234578's switch (1.0 for the rest). Checked
+-- against Dolphin's RAM (kit chamber1 states cc1: the member objects' +0x30 scale): TEDDIURSA 2.808, EEVEE 3.279, MAREEP
+-- 2.432, WOOPER 3.174; this with the port's bind-pose bounds: 2.764, 3.280, 2.430, 3.211 (the game's box is per frame).
+M.SIZE = { K = 11, G = 2, CLS = { [-2] = 0.6, [-1] = 0.75, [0] = 1, [1] = 1.15, [2] = 1.25, [3] = 1.4 },
+  SP = { [6] = 0.7, [26] = 0.7, [38] = 0.6, [68] = 0.78, [74] = 0.8, [75] = 0.8, [87] = 1.2, [92] = 0.8, [101] = 1.2, [108] = 1.3,
+    [130] = 1.1, [133] = 0.8, [142] = 0.85, [144] = 0.6, [145] = 0.75, [146] = 0.6, [217] = 0.75, [226] = 0.75, [249] = 0.85,
+    [250] = 0.65, [300] = 0.7, [309] = 0.75, [310] = 0.75, [314] = 1.18, [331] = 0.78, [332] = 1.2, [342] = 1.25, [348] = 1.2,
+    [363] = 0.8, [404] = 0.7, [407] = 0.65, [408] = 0.65 } }
+-- xd36c7: the Shadow POKeMON's lift (0x800899D4, the middle member only): 0x801D1E8C(h, (0, dy, 0)) by species (0 otherwise).
+-- ASSUMPTION: applied as a world offset (the handler's offset and its scale's order not read).
+M.SHADOW_DY = { [12] = -8, [15] = -5.5, [21] = -2, [22] = -9, [49] = -9, [70] = -2, [71] = -6.5, [131] = -6.5, [165] = -2,
+  [166] = -10, [330] = -6.5, [331] = -20, [349] = -6.5 }
+-- (pure) a member's scale: size class cls, species sp, its model's bounds (nil when the bounds are missing)
+function M.memberScale(cls, sp, bmin, bmax)
+  if not (bmin and bmax) then return nil end
+  local e = math.max(math.abs(bmax[1] - bmin[1]), math.abs(bmax[2] - bmin[2]))
+  if e <= 1e-6 then return nil end
+  local c = M.SIZE.CLS[cls or 0] or 1
+  return M.SIZE.G * M.SIZE.K / ((M.SIZE.SP[sp] or 1) * e / c)
+end
+-- xd36c7: THE HOLOGRAM LOOK FROM CODE (the render layer, 0x80089670 / 0x8008902C; FORMATS "Round 36 r7"): the members are on
+-- render layer 2 ONLY (their objects' layer bytes +0x64 = 02 FF ..; the stage 00, Michael 00 + 09: Dolphin RAM, cc1).
+-- The setup moves layer 2 before layer 0 (0x802B7B98(2, 0, 1): drawn first), points it at a screen-size texture
+-- (0x802A9F58: layer +0x19A4, flag 0x200) and sets its clear flags colour / alpha / depth (0x802AA0E4(1, 1, 1)): the members
+-- are drawn alone, copied to the texture and the buffer cleared (0x802A8D28 -> 0x802B8560). Layer 6 (0x8008902C) then draws
+-- the texture over the whole screen (640 x 480 ortho quad): TEV colour = TEXC, alpha = TEXA x RASA (RASA = the byte at
+-- [r13 - 0x75AC], 0xFF), blend (BLEND, SRCALPHA, ONE) = ADDITIVE, z compare off, colour update on, alpha off. So the members
+-- add onto the stage (no depth against it, their own depth among themselves): the glow is that, not a tint.
+M.LAYER2 = true
+-- xd36c10: THE HOLOGRAM'S LIGHTS FROM CODE. The setup loads the stage file's own scene_data light sets (file id | 0x400 =
+-- the stage DAT 0x18D9 / 0x18DC / 0x18DF / 0x18E4, 0x80089768 -> 0x80243e38(data, "scene_data") +8; 0x80088D7C's loop keeps
+-- each LObj at module +0x348, count +0x368). The port's cache has no lights for the hologram archives, so the members were
+-- drawn unlit (texture x material diffuse 0.7: flat, solid). Dolphin RAM (kit chamber1 states cc1, r_hole_B, module
+-- 0x807E76E0): 4 LObjs - ambient 0xB3B3B3; infinite (flags 0x0D) white from (1, -20, 1) (from BELOW); infinite 0x32B68A
+-- (teal) from (-0.12, 29, -14.12); point 0x808080 at (11.8, 19.547, 24.139), ref_br 0.99, ref_dist 4.72, GX_DA_STEEP.
+-- The members' materials (RAM): ambient 0x80, diffuse 0xB3 (EEVEE 0xFF), render mode 0x3005 / 0x3015 (constant + diffuse
+-- lit). Drawn as GX's channel: material colour x clamp(ambient register + sum(light x att x N.L)), the ambient register =
+-- material ambient x the ambient LObj (CmdlMesh's texel x diffuse x min(li, 1) is that form). r_hole_A / C / rl assumed
+-- to carry the same set (only B read).
+-- CHECKED against the real layer (kit chamber1 states/efb1.sav: Dolphin with the movie's skipEFBCopyToRam byte 0x92 = 0, so
+-- the layer's copy reaches RAM; out/c10_layer2_vs_frame.png): the copy is GX RGBA8 (0x80101A60 maps HSD 0x45 -> 6), its
+-- alpha 255 everywhere (the members' colour simply ADDED), the members in it DIM and teal-lit (WOOPER 52/92/89, MAREEP's
+-- wool 106/158/97, TEDDIURSA 124/127/76, EEVEE 68/43/27) - the pale, see-through look is the stage under them plus this.
+-- The layer also holds the particles (the Shadow aura's flames, the notes, the motes): M.drawLayer2Extra.
+M.HOLO_LIGHTS = { amb = { 0xB3 / 255, 0xB3 / 255, 0xB3 / 255 }, matAmb = 0x80 / 255,
+  inf = { { 1, -20, 1, 1, 1, 1 }, { -0.12, 29, -14.116, 0x32 / 255, 0xB6 / 255, 0x8A / 255 } },
+  pt = { 11.8, 19.547, 24.139, 0x80 / 255, 0x80 / 255, 0x80 / 255, br = 0.99, dist = 4.72 } }
+-- xd36c11: r_hole_rl's own set READ (Dolphin RAM, kit chamber1 states/c1.sav: the ready SET, module sound 0x8E7): ambient
+-- 0x000000; three POINT lights (flags 0x0E / 0x0E / 0x2E): white at (11.8, 24.51, 44.23) ref 0.99 / 4.72, 0xA88AB4 (lilac)
+-- at (-0.57, 7.3, 71.66) 0.99 / 6.62, white at (7.77, 52.35, -9.12) 0.99 / 3.68 (STEEP assumed as B's). r_hole_A / C: no
+-- Dolphin state with those stages yet - B's set used.
+M.HOLO_LIGHTS_V = { [3] = { amb = { 0, 0, 0 }, matAmb = 0x80 / 255, inf = {},
+  pts = { { 11.8, 24.51, 44.23, 1, 1, 1, br = 0.99, dist = 4.72 }, { -0.57, 7.3, 71.66, 0xA8 / 255, 0x8A / 255, 0xB4 / 255, br = 0.99, dist = 6.62 },
+    { 7.77, 52.35, -9.12, 1, 1, 1, br = 0.99, dist = 3.68 } } } }
+-- (pure) GX_DA_STEEP's distance attenuation (GXInitLightDistAttn: k0 1, k1 0, k2 (1 - br) / (br d^2)) at distance d
+function M.steepAtt(br, dist, d)
+  local k2 = (1 - br) / (br * dist * dist)
+  return 1 / (1 + k2 * d * d)
+end
+-- (pure) CmdlMesh opts.lights for a member at (x, y, z) (dif: an optional colour folded into the lights; nil = 1)
+function M.litFor(L, x, y, z, dif)
+  L = L or M.HOLO_LIGHTS
+  local d = dif or { 1, 1, 1 }
+  local inf = {}
+  local function add(dx, dy, dz, r, g, b)
+    local n = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if n > 1e-6 then inf[#inf + 1] = { dx / n, dy / n, dz / n, r * d[1], g * d[2], b * d[3] } end
+  end
+  for _, l in ipairs(L.inf or {}) do add(l[1], l[2], l[3], l[4], l[5], l[6]) end
+  for _, p in ipairs(L.pts or { L.pt }) do -- xd36c11: every point light (r_hole_rl has three)
+    if #inf < 3 then
+      local dx, dy, dz = p[1] - x, p[2] - y, p[3] - z
+      local k = M.steepAtt(p.br, p.dist, math.sqrt(dx * dx + dy * dy + dz * dz))
+      add(dx, dy, dz, p[4] * k, p[5] * k, p[6] * k)
+    end
+  end
+  local a, ma = L.amb, L.matAmb or 1
+  return { amb = { a[1] * ma, a[2] * ma, a[3] * ma }, inf = inf, xd36c10 = true }
+end
+-- draw actor a lit by the hologram's lights (GX channel, see M.HOLO_LIGHTS; the point light seen from the member's middle)
+function M.drawLit(a, vp, view, L)
+  local lt = M.litFor(L, a.x or 0, (a.y or 0) + 5, a.z or 0)
+  pcall(a.draw, a, vp, view, { flipY = -1, texMatrix = true, lights39 = lt })
+  M.stats.lit = (M.stats.lit or 0) + 1
+end
+M.MID_Y = 20 -- xd36c4: the Shadow POKeMON's attach node (node 2n + 2) is at y 20 in every stage; r1 .. r3: 16.7, the column's top -- the middle column's top joint (each group's joint on the axis at y 16.7; Dolphin: the Shadow POKeMON's feet)
 M.DIGIT_X = { 45, 111, 176, 241, 309, 375, 442, 507, 574 } -- window 0x72's digit elements (x)
 M.BOX_DX = -41                   -- window 0x71's box against its digit (0x71's frame at 4 over digit 1 at 45)
 M.FADE = 0.25
@@ -85,6 +201,63 @@ end
 function M.tempoFrac(t) return math.max(0, math.min(1, (t or 0) / C().BEST)) end
 -- (pure) is a set's Shadow POKeMON ready (heart open)?
 function M.ready(set) return set and set.shadow and not set.shadow.purified and (set.shadow.heart or 0) <= 0 and true or false end
+
+-- -- xd36c3: THE HOLOGRAM FROM CODE (start.dol 0x80088608, the hologram's setup; docs/xd/FORMATS.md "Round 36 r3"):
+--   * WHICH STAGE: 0x8028D4E4(set) = 3 when the set's Shadow POKeMON is ready (0x8028D7F4), else the ring's sum S = BASE[n]
+--     + the links (TEMPO before the facing multiplier): S = 0 -> 0, S = 0x60 -> 2, else 1. The setup switches on it:
+--     0 = hologram_menu_a (r_hole_A, cam_r_hole_A_loop, sound row 0x8E4, event 0xF0 only with a Shadow POKeMON), 1 = _b
+--     (0x8E5, event 0xF3), 2 = _c (0x8E6, 0xEF), 3 = _d (r_hole_rl, 0x8E7, 0xEF). The event (a battle sequence) is played
+--     once, looped, at the stage's origin (0x801D2938 / 0x801D0298(h, event, 4, 0), position and turn 0).
+--   * THE LINKS' LIGHT ARCS: the stage's colour slots (model + 0x5E0, 0x34 bytes each; 0x800EEEE0 = the slot's RGBA,
+--     0x800EF090 flag 1) take 0x8008850C(a, b) = 0x8032E548[level] (level = 0x8028C5A8: the best of the 2 x 2 type pairs):
+--     level 0 (x0 / x0.5) 0x2800FFFF, 1 (x1) 0x28AAFFFF, 2 (x2) 0xC8F0FFFF; no partner = 0x000000FF. The slot of each link
+--     (tables 0x803C7C0C -> common_rel's byte +6): the Shadow POKeMON's link to the member it faces = slot n + 1, the ring
+--     link from member i to i + 1 = slot n + 1 - pad(i) (pad(i) = the member's pad, after the facing byte).
+--   * MICHAEL in the middle: rinto_0000 (file 0x16C9) on the stage, its clip 3 at half speed (0x800F399C / 0x800F33D0).
+--   * the members: 0x80089B64 (the .pkx model, attached to a stage joint with flags 7: the joint's place, turn and SCALE),
+--     a Shadow POKeMON in its Shadow mode (0x801D24AC(h, 0x80112338(mon)) -> 0x801D6FAC).
+M.VARIANTS = {
+  [0] = { arch = "hologram_menu_a", model = "r_hole_A", cam = "cam_r_hole_A_loop", event = "wzx_relive_01", needShadow = true },
+  [1] = { arch = "hologram_menu_b", model = "r_hole_B", cam = "cam_r_hole_B_loop", event = "wzx_relive_02" },
+  [2] = { arch = "hologram_menu_c", model = "r_hole_C", cam = "cam_r_hole_C_loop", event = "wzx_relive_03" },
+  [3] = { arch = "hologram_menu_d", model = "r_hole_rl", cam = "cam_r_hole_rl_loop", event = "wzx_relive_03" },
+}
+M.LINK_RGBA = { [0] = { 0x28, 0x00, 0xFF, 0xFF }, { 0x28, 0xAA, 0xFF, 0xFF }, { 0xC8, 0xF0, 0xFF, 0xFF } }
+M.LINK_NONE = { 0, 0, 0, 0xFF }
+-- xd36c8: the group's link part (64 x 64 additive, grey 0x33, 6 (n + 1) corners) is, in the bind pose, one UPRIGHT 34 x 33
+-- quad per pad (x / z +-17 round the pad, y -3 .. 30) and one over the middle (y 17 .. 50) - kit chamber1 r36amb, tag b5.
+-- Drawn so (slot colours on them) they were the port-only white / blue glows on every member and the big blue glow behind
+-- the Shadow POKeMON (Dolphin has none: kit chamber1 out/grid_b4.png). How the game places / sizes them (billboard joints,
+-- the group's scale 10 / 4.0 joints in RAM, the slot colour as a multiplier of the 0x33 material) is NOT read: hidden
+-- until it is. true brings back the r3 drawing.
+M.LINK_QUADS = false
+M.MICHAEL = { name = "rinto_0000", clip = 3, speed = 0.5 }
+-- (pure) the hologram's variant 0 .. 3 (eff(a, b) -> a link's best multiplier, as Xd20Chamber.effFor)
+function M.variant(set, eff)
+  if M.ready(set) then return 3 end
+  local n = math.min(#(set and set.normals or {}), 4)
+  local s = C().BASE[n] or 0
+  for i = 1, n do
+    local l = eff and C().level(eff(set.normals[i], set.normals[i % n + 1])) or 1
+    if l == 2 then s = s + C().SE[n] elseif l == 1 then s = s + C().NEUTRAL[n] end
+  end
+  if s == 0 then return 0 elseif s == 0x60 then return 2 end
+  return 1
+end
+-- (pure) the colour slots of a set's links: { [slot] = rgba } for slots 1 .. n + 1 (see above)
+function M.linkSlots(set, eff)
+  local out = {}
+  local n = math.min(#(set and set.normals or {}), 4)
+  if n == 0 then return out end
+  local face = math.max(1, math.min(set.face or 1, n))
+  local function col(a, b) if not (a and b) then return M.LINK_NONE end; return M.LINK_RGBA[eff and C().level(eff(a, b)) or 1] end
+  out[n + 1] = col(set.shadow, set.normals[face])
+  for i = 1, n do
+    local pad = ((i - face) % n) + 1
+    out[n + 1 - pad] = col(set.normals[i], set.normals[i % n + 1])
+  end
+  return out
+end
 
 -- ---- the cache's pieces ---------------------------------------------------------------------------------
 local function rowOf(f, archive, name)
@@ -142,6 +315,24 @@ function M.mon(f, species)
   return a
 end
 
+-- xd36c3: Michael's hologram in the middle (rinto_0000, file 0x16C9: any archive that carries it)
+function M.michael(f)
+  if f._x36mi ~= nil then return f._x36mi or nil end
+  f._x36mi = false
+  for _, m in ipairs(f.index and f.index.models or {}) do
+    if m.name == M.MICHAEL.name then
+      local a = M.actor(f, m.archive, m.name)
+      if a then
+        local A = require("src.colosseum.field.FieldActor")
+        a.clip = A.clip(a.m, M.MICHAEL.clip + 1) or A.clip(a.m, A.roleClip(a.m, nil, "idle")) or false
+        f._x36mi = a
+        return a
+      end
+    end
+  end
+  return nil
+end
+
 -- ---- the hologram render -------------------------------------------------------------------------------
 local IDENT = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }
 -- opts: cam (name), camFrame, clip (stage clip), frame (stage frame), set, f, time, hide (member to skip), only (draw just
@@ -153,14 +344,20 @@ function M.renderHolo(f, w, h, opts)
   f._x36cv = f._x36cv or {}
   local cv = f._x36cv[w .. "x" .. h]
   if not cv then cv = g.newCanvas(w, h, { dpiscale = 1 }); cv:setFilter("linear", "linear"); f._x36cv[w .. "x" .. h] = cv end
-  local stage = M.actor(f, M.ARCH.holo, M.MODEL.holo)
-  local cam = M.camera(f, opts.cam or M.CAM.holo)
+  -- xd36c3: the stage of the set's variant (0x8028D4E4; the ceremony's cameras are r_hole_rl's own: variant 3)
+  f._x36eff = f._x36eff or C().effFor(f)
+  local vi = opts.variant or ((opts.cam and opts.cam ~= M.CAM.holo) and 3) or M.variant(opts.set, f._x36eff)
+  local V = M.VARIANTS[vi] or M.VARIANTS[3]
+  local stage = M.actor(f, V.arch, V.model)
+  if not (stage and M.groups(stage)) then vi, V = 3, M.VARIANTS[3]; stage = M.actor(f, M.ARCH.holo, M.MODEL.holo) end
+  M.lastVariant = vi
+  local cam = M.camera(f, opts.cam or V.cam) or M.camera(f, opts.cam or M.CAM.holo) -- xd36c3: the variant's own overview camera (0x801971C8 with 0x18E0 / 0x18DA / 0x18DD / 0x18D7 | 0x1800)
   local ex, ey, ez, ax, ay, az, fov = 0, 93, 140, 0, 0.6, 1.1, 45
   if cam then ex, ey, ez, ax, ay, az, fov = E.at(cam, math.max(0, math.min(cam.frames or 0, opts.camFrame or 0))) end
-  if (opts.cam or M.CAM.holo) == M.CAM.holo and M.OVERVIEW then ex, ey, ez, ax, ay, az, fov = unpack(M.OVERVIEW) end
+  if not opts.cam and M.OVERVIEW and vi ~= 3 then ex, ey, ez, ax, ay, az, fov = unpack(M.OVERVIEW) end
   if opts.camAt then ex, ey, ez, ax, ay, az, fov = unpack(opts.camAt) end
   local view = MM.lookAt(ex, ey, ez, ax, ay, az)
-  local proj = MM.perspective(math.rad(fov or 45), w / h, 0.5, 20000)
+  local proj = MM.perspective(math.rad(fov or 45), M.ASPECT or (w / h), 0.5, 20000)
   local vp = MM.mul4(proj, view)
   g.push("all")
   g.origin(); g.setScissor()
@@ -173,22 +370,51 @@ function M.renderHolo(f, w, h, opts)
     local A = require("src.colosseum.field.FieldActor")
     local G = M.groups(stage)
     stage.m.mesh._x36hide = G and G.hideFor(n) or nil
-    stage.clip = A.clip(stage.m, opts.clip or M.STAGE_CLIP) or false
+    stage.clip = A.clip(stage.m, opts.clip or M.groupClip(stage, n)) or false
     stage.frame = stage.clip and (opts.frame or 0) % math.max(1, stage.clip.frames) or 0
     stage.facing = opts.spin or M.spin(opts.time or 0)
     if opts.stageTint then local t = opts.stageTint; g.setColor(t[1] / 128, t[2] / 128, t[3] / 128, 1) else g.setColor(1, 1, 1, 1) end
+    -- xd36c3: the links' light arcs coloured from code (M.linkSlots): the group's arc part (a 64 x 64 additive picture, grey
+    -- 0x33 material, one quad - 6 corners - per colour slot, n + 1 of them) drawn as one sub-part per slot with its colour.
+    -- ASSUMPTION (not read): the part's quads are in slot order.
+    local mesh = stage.m.mesh
+    local saved = mesh.parts
+    local slots = (vi ~= 0 and n > 0) and M.linkSlots(set, f._x36eff) or nil
+    if slots and saved then
+      local list = {}
+      for _, p in ipairs(saved) do
+        local d = p.diffuse
+        local arc = p.image and p.image:getWidth() == 64 and p.blend == "add" and p.gxCode == 4 and d and math.abs(d[1] - 0.2) < 0.01 and math.abs(d[2] - 0.2) < 0.01 and p.count == 6 * (n + 1)
+        if arc and M.LINK_QUADS == false then
+          M.stats.arcs = (M.stats.arcs or 0) + 1 -- xd36c8: not drawn (see M.LINK_QUADS)
+        elseif arc then
+          for k = 1, n + 1 do
+            local c = slots[k] or M.LINK_NONE
+            local q = setmetatable({ first = p.first + 6 * (k - 1), count = 6, diffuse = { c[1] / 255, c[2] / 255, c[3] / 255, c[4] / 255 } }, { __index = p })
+            if M.ARC_DBG then q.zRec, q.zFunc, q.zWrite, q.blend, q.diffuse, q.image = true, "always", false, "alpha", { 1, 0, 0, 1 }, nil end
+            list[#list + 1] = q
+          end
+          M.stats.arcs = (M.stats.arcs or 0) + 1
+        else list[#list + 1] = p end
+      end
+      mesh.parts = list
+    end
     pcall(stage.draw, stage, vp, view, { flipY = -1, texMatrix = true })
+    mesh.parts = saved
     local sk = stage.m.mesh.skin and stage.m.mesh.skin.skeleton
     local wm = stage:world()
     local function at(j)
       local wj = sk and sk.world[j]
       if not wj then return nil end
       local x, y, z = wj[4], wj[8], wj[12]
-      return { wm[1] * x + wm[2] * y + wm[3] * z + wm[4], wm[5] * x + wm[6] * y + wm[7] * z + wm[8], wm[9] * x + wm[10] * y + wm[11] * z + wm[12] }
+      local sc = math.sqrt(wj[1] * wj[1] + wj[5] * wj[5] + wj[9] * wj[9]) * math.sqrt(wm[1] * wm[1] + wm[5] * wm[5] + wm[9] * wm[9]) -- xd36c3: the joint's scale (0x800F8110 flags 7)
+      return { wm[1] * x + wm[2] * y + wm[3] * z + wm[4], wm[5] * x + wm[6] * y + wm[7] * z + wm[8], wm[9] * x + wm[10] * y + wm[11] * z + wm[12], sc }
     end
     local grp = G and G.list[math.max(1, n)]
     for i, j in ipairs(grp and grp.pads or {}) do pads.ring[i] = at(j) end
     pads.mid = grp and grp.mid and at(grp.mid) or { 0, M.MID_Y, 0 }
+    local AT = M.attach(stage, n) -- xd36c4: the game's own attach nodes (0x803C7A7C -> 0x800FC918), when found
+    if AT then pads.ring = {}; for p, j in ipairs(AT.ring) do pads.ring[p] = at(j) end; pads.mid = at(AT.shadow) or pads.mid; M.stats.attach = (M.stats.attach or 0) + 1; M.stats.nodeS = { pads.mid[4], pads.ring[1] and pads.ring[1][4] } end
     stage.m.mesh._x36hide = nil
   end
   local list = {}
@@ -203,10 +429,32 @@ function M.renderHolo(f, w, h, opts)
     if m ~= opts.hide and pi and pads.ring[pi] then list[#list + 1] = { m = m, p = pads.ring[pi] } end
   end
   if opts.only then list = { { m = opts.only, p = pads.mid, shadow = false } } end
+  local layer2 = M.LAYER2 and not opts.solid and #list > 0 -- xd36c7: the members on their own layer, added afterwards
+  local function drawMichael()
+    if stage and M.MICHAEL and not opts.noMichael and not opts.only then -- xd36c3: Michael on the stage's middle (0x80088DF0 ..)
+      local mi = M.michael(f)
+      if mi then
+        mi.x, mi.y, mi.z, mi.facing = 0, 0, 0, stage.facing or 0
+        if mi.clip then mi.frame = ((opts.time or 0) * 60 * M.MICHAEL.speed) % math.max(1, mi.clip.frames) end
+        g.setColor(1, 1, 1, 1)
+        pcall(mi.draw, mi, vp, view, { flipY = -1, texMatrix = true })
+      end
+    end
+  end
+  -- xd36c7: Michael is on layer 0 with the stage (his layer bytes 00 09): drawn before the members' layer replaces the depth
+  if layer2 then drawMichael() end
+  if layer2 then
+    f._x36mcv = f._x36mcv or {}
+    local mcv = f._x36mcv[w .. "x" .. h]
+    if not mcv then mcv = g.newCanvas(w, h, { dpiscale = 1 }); mcv:setFilter("linear", "linear"); f._x36mcv[w .. "x" .. h] = mcv end
+    g.setCanvas({ mcv, depth = true })
+    g.clear(0, 0, 0, 0, true, 1)
+    layer2 = mcv
+  end
   for _, it in ipairs(list) do
     local a = it.p and M.mon(f, it.m.species)
     if a then
-      a.x, a.y, a.z = it.p[1], it.p[2] + (opts.lift or 0), it.p[3]
+      a.x, a.y, a.z = it.p[1], it.p[2] + (opts.lift or 0) + (it.shadow and M.LAYER2 and M.SHADOW_DY[it.m.species] or 0), it.p[3] -- xd36c7: 0x800899D4's lift
       -- xd36c2: NO camera facing. The members stand on the turning stage: a ring member faces the middle, the Shadow
       -- POKeMON faces the member its SET's facing byte names (+0x3D4, ROTATE) - both turn with the stage (the pads'
       -- positions already carry the turn). RECONSTRUCTED from Dolphin (the module's placement code is not read).
@@ -220,7 +468,12 @@ function M.renderHolo(f, w, h, opts)
       local col = opts.colour and opts.colour[it.m]
       local rec = a.m.rec
       local hgt = rec and rec.bmax and rec.bmin and (rec.bmax[2] - rec.bmin[2]) or 0
-      a.scale36 = opts.native and 1 or ((hgt > 0.01) and M.MON_H / hgt or 1)
+      -- xd36c3: from code the member is attached to its stage joint with flags 7 (0x800F8110): its own size times the
+      -- joint's scale (M.NATIVE); r1 / r2 drew every member MON_H units tall (by eye). The port's pad joints are not the
+      -- game's attach nodes, so their scale is not used: one factor M.NATIVE_K for all (by eye)
+      local code = M.LAYER2 and not opts.native and M.memberScale(require("src.xd.Xd30Evo").sizeClass(f, a.archive), it.m.species, rec and rec.bmin, rec and rec.bmax) -- xd36c7: 0x80089918
+      if code then a.scale36 = code; M.stats.sized = (M.stats.sized or 0) + 1
+      elseif M.NATIVE then a.scale36 = opts.native and 1 or M.NATIVE_K else a.scale36 = opts.native and 1 or ((hgt > 0.01) and M.MON_H / hgt or 1) end
       if not a._x36world then -- the hologram shows every POKeMON at one height (Dolphin: EEVEE, WOOPER, MAREEP, TEDDIURSA alike)
         a._x36world = true
         local ow = a.world
@@ -228,10 +481,11 @@ function M.renderHolo(f, w, h, opts)
           return { w0[1] * k, w0[2] * k, w0[3] * k, w0[4], w0[5] * k, w0[6] * k, w0[7] * k, w0[8], w0[9] * k, w0[10] * k, w0[11] * k, w0[12], 0, 0, 0, 1 } end
       end
       g.setColor(1, 1, 1, 1)
-      pcall(a.draw, a, vp, view, { flipY = -1, texMatrix = true })
+      if layer2 and M.HOLO_LIGHTS then M.drawLit(a, vp, view, M.HOLO_LIGHTS_V[vi] or M.HOLO_LIGHTS) -- xd36c10: the hologram's own lights (GX channel); xd36c11: by variant
+      else pcall(a.draw, a, vp, view, { flipY = -1, texMatrix = true }) end
       if it.shadow and opts.tint then pcall(require("src.colosseum.battle.fx.Tint4").apply, a, vp, opts.tint) end
       local isShadow = it.shadow and it.m.shadow and not it.m.purified and (it.m.heart or 0) > 0
-      local add = col or (isShadow and { 0.55, 0.35, 0.75, 0.8 + 0.2 * math.sin((opts.time or 0) * 5) }) or (not opts.solid and not it.shadow and M.PALE) or nil
+      local add = col or (isShadow and (M.AURA_FALLBACK or not M.AURA_EVENT) and { 0.55, 0.35, 0.75, 0.8 + 0.2 * math.sin((opts.time or 0) * 5) }) -- xd36c5: the by-eye violet pass retired for the aura event or (not opts.solid and not it.shadow and not layer2 and M.PALE) or nil -- xd36c7: no pale pass with the layer
       if add then -- the hologram's pale pass (ring) / the Shadow POKeMON's violet aura (RECONSTRUCTED look): Tint4's colour passes (128 = unchanged)
         local k = add[4] or 1
         pcall(require("src.colosseum.battle.fx.Tint4").apply, a, vp, { 128 + 127 * add[1] * k, 128 + 127 * add[2] * k, 128 + 127 * add[3] * k })
@@ -240,6 +494,25 @@ function M.renderHolo(f, w, h, opts)
       it.a = a
     end
   end
+  if layer2 and opts.layer2Extra and M.PTCL_LAYER2 ~= false then -- xd36c10: the particles are on layer 2 too (the real layer, efb1)
+    g.setDepthMode(); g.setShader(); g.setColor(1, 1, 1, 1)
+    local ok = pcall(opts.layer2Extra, vp, view)
+    opts._layer2Extra = ok
+    g.setBlendMode("alpha")
+  end
+  if layer2 and M.DUMP_L2 then g.setCanvas(); pcall(M.DUMP_L2, layer2); M.DUMP_L2 = nil end -- xd36c10: harness aid (the layer alone)
+  if layer2 then -- xd36c7: layer 6's pass: the members' picture added over the stage (dst + texC x texA), no depth
+    g.setCanvas({ cv, depth = true })
+    g.push(); g.origin()
+    g.setDepthMode(); g.setShader()
+    g.setBlendMode("add", M.L2_PREMUL == false and "alphamultiply" or "premultiplied") -- xd36c11: the real layer's alpha is 255 everywhere (EFB without alpha): its colour added as is - additive particles leave the canvas alpha 0 and vanished under alphamultiply
+    g.setColor(1, 1, 1, 1)
+    g.draw(layer2, 0, 0)
+    g.setBlendMode("alpha")
+    g.pop()
+    M.stats.layer2 = (M.stats.layer2 or 0) + 1
+  end
+  if not layer2 then drawMichael() end
   if opts.extra then g.setColor(1, 1, 1, 1); pcall(opts.extra, vp, view) end
   g.setCanvas(); g.pop()
   g.setColor(1, 1, 1, 1)
@@ -251,6 +524,34 @@ end
 -- r_hole_rl's own clips do not turn it - the module does)
 M.SPIN = -12.9 -- xd36c2: Dolphin's full revolution (kit chamber1 frames/frev): one turn in about 28 s, a member going right -> front
 function M.spin(t) return ((t or 0) * M.SPIN) % 360 end
+
+-- xd36c4: THE ATTACH NODES FROM CODE. 0x80088608 attaches the Shadow POKeMON to node J = table[0] and the member on pad p
+-- to node table[p] (0x803C7A7C[v][n][k] -> common_rel byte +6); 0x800FC918(copy, J) = the J-th joint of a depth-first walk
+-- (0x80252E40 with the counter callback 0x80101044, root = 0) under the copy's root for the count. Decoded for every
+-- variant and count (the tables agree): ring pad p -> J = n + 1 + p, the Shadow POKeMON -> J = 2n + 2 (A, n = 0: 2).
+-- The port's skeletons are stored depth-first (kit chamber1 r36joints), so node J of the subtree at joint r = joint r + J;
+-- r = the joint whose nodes n + 2 .. 2n + 1 are pads (radius 45 on the floor) and node 2n + 2 is on the axis.
+function M.attachJ(n) local t = { shadow = 2 * n + 2, ring = {} }; for p = 1, n do t.ring[p] = n + 1 + p end; return t end
+function M.attach(stage, n)
+  local m = stage and stage.m
+  local sk = m and m.mesh and m.mesh.skin and m.mesh.skin.skeleton
+  if not sk or n < 1 then return nil end
+  m._x36at = m._x36at or {}
+  if m._x36at[n] ~= nil then return m._x36at[n] or nil end
+  sk:pose(nil, 0)
+  local J = M.attachJ(n)
+  local function under(j, r) local x, k = j, 0; while x and x > 0 and k < 64 do if x == r then return true end; x = sk.joints[x].parent; k = k + 1 end; return false end
+  local found = false
+  for r = 1, sk.n - J.shadow do
+    local ok = true
+    for p = 1, n do local j = r + J.ring[p]; local w = sk.world[j]
+      if not (w and under(j, r) and math.abs(math.sqrt(w[4] * w[4] + w[12] * w[12]) - 45) < 1.5 and math.abs(w[8]) < 1) then ok = false; break end end
+    local js = r + J.shadow; local ws = sk.world[js]
+    if ok and ws and under(js, r) and math.abs(ws[4]) < 0.5 and math.abs(ws[12]) < 0.5 then found = { root = r, shadow = js, ring = {} }; for p = 1, n do found.ring[p] = r + J.ring[p] end; break end
+  end
+  m._x36at[n] = found
+  return found or nil
+end
 
 -- r_hole_rl's PAD GROUPS: the stage holds one group of pads for each count of ring members (1 .. 4: a pad at radius 45,
 -- two opposite, three at 120 degrees, four at 90) under one parent each, every group with its own middle (a joint at
@@ -487,7 +788,7 @@ function S:switchSet(d)
 end
 
 function S:press(key)
-  if self.cer then return true end
+  if self.cer then return self.cer:press(key) end -- xd36c4: the ceremony gets its keys (r1 .. r3 swallowed them: the line could never be closed, the purify never ran)
   if self.closing then return true end
   local A = (key == "return" or key == "space" or key == "z" or key == "kpenter")
   local B = (key == "escape" or key == "backspace" or key == "x")
@@ -801,16 +1102,29 @@ function S:drawQuestion(ox, oy, s)
 end
 
 -- the hologram's own sparkles: battle sequences wzx_relive_01 / _02 / _03 (events 0xF0 / 0xF3 / 0xEF: particle banks
--- x540 .. x542 - the notes and stars round the stage), looped at the stage's middle (RECONSTRUCTED: their caller is
--- not read; Dolphin shows the notes and stars all the time)
+-- x540 .. x542 - the notes and stars round the stage). xd36c3: their caller is read (0x80088608): one per variant
 M.AMB = { "wzx_relive_01", "wzx_relive_02", "wzx_relive_03" }
 function S:ambient(dt)
   local SP = require("src.colosseum.battle.fx.SeqPlayer1")
+  -- xd36c3: ONE event from code - the variant's (M.VARIANTS: 0xF0 / 0xF3 / 0xEF), at the stage's origin; r1 / r2 played all three
+  local vi = M.lastVariant or 3
+  local V = M.VARIANTS[vi] or M.VARIANTS[3]
+  if self.ambV ~= vi then self.amb, self.ambV = nil, vi end
   if self.amb == nil then
     self.amb = {}
     local okD, D = pcall(SP.data, self.f)
     pcall(function() require("src.xd.Xd17Battle").install() end)
-    for _, nm in ipairs(M.AMB) do
+    local set = self:set()
+    local names = (M.AMB_ALL and M.AMB) or ((V.needShadow and not (set and set.shadow)) and {} or { V.event })
+    -- xd36c5: the Shadow POKeMON's aura from code: 0x80089B64 plays battle event 0x25 (0x87 when 0x8013FDA4(mon, 0x3E) - flag
+    -- not read: 0x25 always) on the member when it is a Shadow POKeMON (0x8014AEB8) and the SET is not ready (0x8028D7F4)
+    -- through 0x801D0298(h, event, 4, 0) - the battle's own aura sequence (FORMATS "Shadow events": 0x8021D11C).
+    if M.AURA_EVENT and set and set.shadow and set.shadow.shadow and not set.shadow.purified and not M.ready(set) then
+      -- xd36c6: 0x8013FDA4(mon, 0x3E) = status 0x3E = REVERSE MODE (0x8013CE9C kind 0xC8 -> 0x8014AB1C: the Shadow record's state) -> event 0x87
+      local aid = okD and D and D.names and D.names[set.shadow.reverse7 and M.AURA_REVERSE or M.AURA_EVENT]
+      if aid then self.amb[#self.amb + 1] = { id = aid, aura = true } end
+    end
+    for _, nm in ipairs(names) do
       local id = okD and D and D.names and D.names[nm]
       if id then self.amb[#self.amb + 1] = { id = id } end
     end
@@ -818,7 +1132,12 @@ function S:ambient(dt)
   for _, e in ipairs(self.amb) do
     if not e.s or not e.alive then
       e.app = { f = self.f, t = 0 }
-      e.a = { x = 0, y = 5, z = 0, facing = 0 }
+      e.a = { x = 0, y = 0, z = 0, facing = 0 } -- xd36c3: 0x801D1E8C / 0x801D1E1C: place and turn 0
+      if e.aura then -- xd36c5: on the Shadow POKeMON (its attach node on the axis, y MID_Y) with its model
+        local set = self:set(); local mon = set and set.shadow and M.mon(self.f, set.shadow.species)
+        e.a.y = M.MID_Y
+        if mon then e.a.archive, e.a.m, e.a.clip, e.a.frame = mon.archive, mon.m, mon.clip, mon.frame end
+      end
       local ok, s = pcall(SP.new, e.app, e.id, e.a)
       e.s, e.t, e.alive = ok and s or nil, 0, ok and s ~= nil
     end
@@ -829,30 +1148,61 @@ function S:ambient(dt)
     end
   end
 end
+-- xd36c10: the aura sequence rides the Shadow POKeMON, which the chamber draws at its member size (0x80089918's scale, 2.8
+-- for TEDDIURSA): the generator places and sizes follow that scale (the game's handler scale 0x801D1DAC; Dolphin's flames
+-- cover the body - port r9: a small cluster at its feet). Cam36Battle.jointWorld knows no scale: wrapped for this draw only.
+M.AURA_SCALE = true
+M.AMB_GENSCALE = tonumber(os.getenv and os.getenv("XD36AMBK") or "") or 2.5 -- xd36c12: the motes' / notes' size factor, fitted by eye (kit chamber1 out/c12j_sbs_rotate3.png; 1 = r11's tiny motes; 2 with the spread scaled too pushed them up the wall: c12i)
+M.AURA_GENCLS = true -- xd36c12: the generators at the size class's scale (0x801D42C4), the joints at the member's
 function S:drawAmbient(vp, ox, oy, w, h, L)
   local SP = require("src.colosseum.battle.fx.SeqPlayer1")
+  local CB = require("src.colosseum.battle.Cam36Battle")
+  local jw = CB.jointWorld
   for _, e in ipairs(self.amb or {}) do
+    local k = 1
+    if e.aura and e.s and e.alive and M.AURA_SCALE then
+      local set = self:set(); local mon = set and set.shadow and M.mon(self.f, set.shadow.species)
+      k = mon and mon.scale36 or 1
+      if mon then e.a.facing, e.a.frame, e.a.clip = mon.facing or 0, mon.frame, mon.clip end
+      e.app.fx1seqs = e.app.fx1seqs or {}; e.s.genScale = k -- SeqPlayer1.genScale: the sizes and offsets
+      if M.AURA_GENCLS and mon then local okS, ks = pcall(function() local X = require("src.xd.Xd37Fx"); return X.scaleFor({ f = self.f }, { a = mon }) end); e.s.genScale = okS and ks or 1; e.s.genSizeScale = k end -- xd36c12: (sizes x the member's scale, RECONSTRUCTED by eye vs Dolphin f0..f3) 0x801D42C4 (the generators' scale) = CLS[handle +0x50] only - the handle's 2.8 (0x801D1DAC) is not read: flames at battle size on the scaled body's joints (r11's large cloud)
+      if k ~= 1 then
+        CB.jointWorld = function(a, j)
+          local p = jw(a, j)
+          if p and a == e.a then p = { a.x + (p[1] - a.x) * k, a.y + (p[2] - a.y) * k, a.z + (p[3] - a.z) * k } end
+          return p
+        end
+      end
+    end
+    if not e.aura and e.s and M.AMB_GENSCALE and M.AMB_GENSCALE ~= 1 then e.app.fx1seqs = e.app.fx1seqs or {}; e.s.genSizeScale = M.AMB_GENSCALE end -- xd36c12: the variant's event (motes / notes): sizes only, as the aura's (RECONSTRUCTED by eye vs Dolphin f0..f3: its handle's size class is not read)
     if e.s and e.alive then
+      e.app.vp = vp -- xd36c6: SeqPlayer1.P.draw reads the depth from app.vp (without it every particle failed: XD-BFX)
       e.app.project = function(_, _, _, px, py, pz)
         local cx = vp[1] * px + vp[2] * py + vp[3] * pz + vp[4]
         local cy = vp[5] * px + vp[6] * py + vp[7] * pz + vp[8]
         local cw = vp[13] * px + vp[14] * py + vp[15] * pz + vp[16]
         if cw <= 0.001 then return nil end
-        return ox + (cx / cw * 0.5 + 0.5) * w, oy + (0.5 - cy / cw * 0.5) * h
+        return ox + (cx / cw * 0.5 + 0.5) * w, oy + (0.5 - cy / cw * 0.5) * h, cw -- xd36c6: the depth (SeqPlayer1's sort)
       end
       love.graphics.push("all")
       pcall(SP.draw, e.app, e.s, L, { s = 1, ox = 0, oy = 0 })
       love.graphics.pop()
     end
+    CB.jointWorld = jw
   end
 end
 
 function S:drawHolo(L, ox, oy, s, a)
   local w, h = math.max(32, math.floor(640 * s)), math.max(32, math.floor(480 * s))
-  local cv, vp = M.renderHolo(self.f, w, h, { set = self:set(), time = self.t, frame = self.t * 30, camFrame = 0 })
+  local opts = { set = self:set(), time = self.t, frame = self.t * 30, camFrame = 0 }
+  for _, e in ipairs(self.amb or {}) do -- xd36c5: the aura sequence's colour commands on the Shadow POKeMON (as the ceremony's)
+    if e.aura and e.s and e.alive then local ok, _, tints = pcall(require("src.colosseum.battle.fx.SeqPlayer1").colours, { e.s }); if ok and tints then opts.tint = tints[e.a] end end
+  end
+  if M.AMB_ON ~= false then opts.layer2Extra = function(vp2) self:drawAmbient(vp2, 0, 0, w, h, L) end end -- xd36c10: drawn into layer 2
+  local cv, vp = M.renderHolo(self.f, w, h, opts)
   love.graphics.setColor(1, 1, 1, a)
   love.graphics.draw(cv, ox, oy)
-  if vp and M.AMB_ON ~= false then self:drawAmbient(vp, ox, oy, w, h, L) end
+  if vp and M.AMB_ON ~= false and not opts._layer2Extra then self:drawAmbient(vp, ox, oy, w, h, L) end
 end
 
 function S:drawEdit(L, ox, oy, s, a)

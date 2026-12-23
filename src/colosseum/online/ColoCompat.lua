@@ -29,11 +29,34 @@ C.GEN = 3
 -- the stand-in for a cartridge's `data` table: enough for MapSet.of and the
 -- link fingerprints (both sides build the same one, so they agree)
 local stub
-function C.stubData()
+function C.stubData(game)
+  if game == C.XD then return C.xdStubData() end -- hubw1
   if not stub then
     stub = { maps = { orre = { id = "orre" } }, colosseum = true }
   end
   return stub
+end
+
+-- hubw1: POKEMON XD runs on this runtime (ColoOnline installs in XD too) but
+-- is its OWN link family, as on the real discs (XD and Colosseum never link
+-- each other): family "xd", its own one-entry map set ("orre_xd"), so XD
+-- players meet XD players only -- their own worlds and the hub's XD world.
+-- Only the WORLD hello uses it (ColoWorld via C.worldGame()); the cartridge-
+-- style hellos (ColoGen3Link / ColoGen3Battle) stay Colosseum's.
+C.XD = "xd" -- hubw1
+local xdStub -- hubw1
+function C.xdStubData() -- hubw1
+  if not xdStub then xdStub = { maps = { orre_xd = { id = "orre_xd" } }, xd = true } end
+  return xdStub
+end
+-- hubw1: the game this runtime is for its worlds: "xd" while XD runs, else "colosseum"
+function C.worldGame()
+  local ok, GV = pcall(require, "src.core.GameVersion")
+  if ok and GV.isXd and GV.get then
+    local okX, isXd = pcall(function() return GV.isXd(GV.get()) end)
+    if okX and isXd then return C.XD end
+  end
+  return C.GAME
 end
 
 -- CompatRules learns the family (idempotent)
@@ -45,31 +68,38 @@ function C.register()
   if type(CR.LINKS) == "table" then
     CR.LINKS[C.FAMILY] = CR.LINKS[C.FAMILY] or { [C.FAMILY] = "same" }
   end
+  -- hubw1: XD's family pairs with itself only
+  CR.FAMILY[C.XD] = C.XD
+  CR.GEN[C.XD] = C.GEN
+  if type(CR.LINKS) == "table" then CR.LINKS[C.XD] = CR.LINKS[C.XD] or { [C.XD] = "same" } end
   return true
 end
 
-function C.mapSet()
+function C.mapSet(game)
   local ok, MapSet = pcall(require, "src.online.world.MapSet")
+  if game == C.XD then return ok and MapSet.of(C.xdStubData()) or "xd:orre_xd" end -- hubw1
   return ok and MapSet.of(C.stubData()) or "colosseum:orre"
 end
 
 -- the world hello (Handshake v3 + the "world" feature), name = what the
 -- other players see. Built through Handshake.hello so the engine version,
 -- protocol and fingerprints are the ones every other game sends.
-function C.hello(name, look)
+function C.hello(name, look, game)
   C.register()
-  local fake = { data = C.stubData(), save = { player = { name = name }, party = {}, options = {} } }
+  game = (game == C.XD) and C.XD or nil -- hubw1: nil = Colosseum (every caller before hubw1)
+  local fake = { data = C.stubData(game), save = { player = { name = name }, party = {}, options = {} } }
   local ok, h = pcall(function()
     local Handshake = require("src.link.Handshake")
-    return Handshake.hello(fake, nil, { mapSet = C.mapSet() })
+    return Handshake.hello(fake, nil, { mapSet = C.mapSet(game) })
   end)
   if not ok or type(h) ~= "table" then
     local Version = require("src.core.Version")
     h = { type = "hello", protocol = 3, engineVersion = Version.engine, apiVersion = Version.modApi,
-          mods = {}, wire = { mon = 3 }, features = {}, mapSet = C.mapSet() }
+          mods = {}, wire = { mon = 3 }, features = {}, mapSet = C.mapSet(game) }
   end
   -- whatever GameVersion says in this process, this hello is Colosseum's
   h.game, h.family, h.gen = C.GAME, C.FAMILY, C.GEN
+  if game == C.XD then h.game, h.family = C.XD, C.XD end -- hubw1: ...or XD's
   h.name = name
   h.look = look
   h.features = h.features or {}

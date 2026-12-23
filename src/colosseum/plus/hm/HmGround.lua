@@ -349,7 +349,7 @@ function G.buildBuffer(def, kit, rects)
       local hk = (r[5] or 0) + ((r[6] or 30) - (r[5] or 0)) * (k + 0.5) / n
       local bx0, bz0, bx1, bz1 = r[1], r[2], r[3], r[4]
       if axis == "x" then bx0, bx1 = r[1] + a0, r[1] + a1 else bz0, bz1 = r[2] + a0, r[2] + a1 end
-      if hk > 0.3 then Models.box(W, (bx0 + bx1) / 2, (bz0 + bz1) / 2, 0, hk, (bx1 - bx0) / 2, (bz1 - bz0) / 2, look.trim) end
+      if hk > 0.3 and r.draw ~= false then Models.box(W, (bx0 + bx1) / 2, (bz0 + bz1) / 2, 0, hk, (bx1 - bx0) / 2, (bz1 - bz0) / 2, look.trim) end -- cpol4: draw = false = a stair model's ramp
     end
   end
   -- a canyon's rim: rougher blocks along the top of the long walls

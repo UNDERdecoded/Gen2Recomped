@@ -517,7 +517,12 @@ function M.drawBattle(ui, text, n, ox, oy, s, opts)
       left = left - len
     end
   else k = #pages end
-  drawLines(gu, pages[k] or {}, left, ox + G.ox * s, oy + G.oy * s, s, a / 255)
+  local px, py = drawLines(gu, pages[k] or {}, left, ox + G.ox * s, oy + G.oy * s, s, a / 255)
+  if opts.arrow then -- xd41m: a page that waits for A shows window 0x52's arrow after its last character (Dolphin k1 HURRY)
+    local ax, ay = M.arrowSpot(G.ox + px, G.oy + py, opts.frame or M.frameCount())
+    local pw, ph = size(doc, M.ARROW_PART)
+    if pw then W.drawPart(f, doc, M.ARROW_PART, ax, ay, pw, ph, { 255, 255, 255, a }, ox, oy, s); M.stats.arrows = M.stats.arrows + 1 end
+  end
   M.stats.battle = M.stats.battle + 1
   M.stats.battleGeom = G
   M.stats.battleMeasure = { tw, th }

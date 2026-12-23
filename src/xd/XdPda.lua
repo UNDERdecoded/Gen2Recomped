@@ -408,6 +408,73 @@ function P:drawDevice(x, y, w, h)
   g.draw(self.canvas, x, y, 0, w / vw, h / vh)
 end
 
+-- xd44m: THE DEVICE BEHIND THE TOP PAGE (Dolphin p44 f451: the device fills the frame - the card's olive round screen left,
+-- the menu's dark blue one right, the metal rim, the green lamps over the card). RECONSTRUCTED: the game's camera for
+-- pda_model is not read; P.DEV44 = the view fitted by eye on the frame (yaw / pitch in degrees about the model's box centre,
+-- zoom = the box's radius over the view's half height, dx / dy = the centre's offset in box radii, clip / frame = the pose).
+P.DEV44 = { eye = { 0, 0.7, 65.2 }, at = { 0, 0.7, 0 }, fov = 40, clip = 2, hide = { [2] = true, [3] = true, [4] = true } } -- xd47m: part 4 = the lid's inner ring (round the card's screen) + its hub sphere: left out (Dolphin f451's olive screen reaches the lamp rim) -- xd46m: refitted on Dolphin p44 f451's lamps (0.92 x, 7 px lower; still RECONSTRUCTED), part 2 (the hub behind the card's labels) left out as Dolphin -- xd45m: part 3 = the left screen's lid (white petals): hidden, the olive card screen under it shows as Dolphin f451 (the game's hide call not read; RECONSTRUCTED) -- xd44m: fitted on f451 (the device's clips are authored for a camera on the z axis at the origin)
+function P:drawDevice44(L, ox, oy, s)
+  local dev = self.dev
+  if not dev then return false end
+  local C = P.DEV44
+  local g = love.graphics
+  local vw, vh = math.max(16, math.floor(640 * s)), math.max(16, math.floor(480 * s))
+  if not self.canvas44 or self.canvas44:getWidth() ~= vw or self.canvas44:getHeight() ~= vh then self.canvas44 = g.newCanvas(vw, vh, { dpiscale = 1 }) end
+  local a = dev.a
+  if C.clip then
+    local FA = require("src.colosseum.field.FieldActor")
+    local clip = FA.clip(dev.m, C.clip)
+    if clip then a.clip = clip; a.frame = C.frame or math.max(0, (clip.frames or 1) - 1) end
+  end
+  local MM = require("src.colosseum.render.ModelMesh")
+  local r = dev.rec
+  local lo, hi = r.cmin or r.bmin, r.cmax or r.bmax
+  local rad = math.max(hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3]) * 0.5
+  local cx = (lo[1] + hi[1]) / 2 + (C.dx or 0) * rad
+  local cy = (lo[2] + hi[2]) / 2 + (C.dy or 0) * rad
+  local cz = (lo[3] + hi[3]) / 2
+  local fov = math.rad(C.fov or 30)
+  local dist = rad / math.tan(fov / 2) / (C.zoom or 1)
+  local yw, pt = math.rad(C.yaw or 0), math.rad(C.pitch or 0)
+  local ex, ey, ez = cx + dist * math.cos(pt) * math.sin(yw), cy + dist * math.sin(pt), cz + dist * math.cos(pt) * math.cos(yw)
+  if C.eye then ex, ey, ez = C.eye[1], C.eye[2], C.eye[3]; cx, cy, cz = C.at[1], C.at[2], C.at[3]; dist = math.sqrt((ex - cx) ^ 2 + (ey - cy) ^ 2 + (ez - cz) ^ 2) end -- xd44m: an absolute camera
+  local view = MM.lookAt(ex, ey, ez, cx, cy, cz)
+  local proj = MM.perspective(fov, vw / vh, math.max(0.1, dist * 0.01), dist * 10 + 1000)
+  g.push("all")
+  g.setCanvas({ self.canvas44, depth = true })
+  g.clear(0, 0, 0, 0, true, 1) -- xd46m: transparent - the field shows round the device (Dolphin p44 f451)
+  g.setColor(1, 1, 1, 1)
+  local MA = require("src.colosseum.models.MatAnim")
+  local ma = dev.m.mesh and dev.m.mesh.matAnim
+  local mesh, allParts = dev.m.mesh, dev.m.mesh and dev.m.mesh.parts
+  if C.hide and allParts then -- xd45m: parts left out (by index)
+    local keep = {}
+    for i, pp in ipairs(allParts) do if not C.hide[i] then keep[#keep + 1] = pp end end
+    mesh.parts = keep
+  end
+  P.parts44 = allParts and #allParts or 0
+  if C.mat and ma then -- xd45m: a material clip of the device's own (the lid's screen), applied over the joint clip's
+    local c = ma.doc.clips[C.mat]
+    pcall(MA.apply, dev.m.mesh, { C.mat, C.matFrame or math.max(0, (c and c.frames or 1) - 1) })
+    local oOff = MA.OFF
+    MA.OFF = true
+    if a.clip and dev.m.mesh.skin then pcall(dev.m.mesh.setPose, dev.m.mesh, a.clip, a.frame or 0) end
+    pcall(a.draw, a, MM.mul4(proj, view), view, { flipY = -1, texMatrix = true })
+    MA.OFF = oOff
+  else
+    pcall(a.draw, a, MM.mul4(proj, view), view, { flipY = -1, texMatrix = true })
+  end
+  if allParts then mesh.parts = allParts end -- xd45m
+  P.mat44 = ma and { clips = #ma.doc.clips, sets = (function() local t = {}; for s, ks in pairs(ma.doc.bySet or {}) do t[#t + 1] = s .. ":" .. #ks end; return table.concat(t, ",") end)() } or { none = true }
+  g.setCanvas()
+  g.pop()
+  g.setColor(1, 1, 1, 1)
+  if not C.noBlit then g.setBlendMode("alpha", "premultiplied"); g.draw(self.canvas44, ox, oy); g.setBlendMode("alpha") end -- xd46m (xd47m: noBlit = leave it in canvas44, Xd47Pda's lamp stencil)
+  self.stats.dev44 = { lo = lo, hi = hi, rad = rad, clips = dev.m.anims and #dev.m.anims.clips or 0 }
+  P.last44 = self.stats.dev44
+  return true
+end
+
 local CYAN = { 0.45, 0.95, 0.95, 1 }
 local GREEN = { 0.35, 0.95, 0.4, 1 }
 local WHITE = { 1, 1, 1, 1 }
@@ -431,10 +498,20 @@ function P:draw(L)
   self.rects = {}
   local open = 1 - (self.fade or 0)
   local ease = open * open * (3 - 2 * open)
+  if self.page then local ok46, d46 = pcall(require("src.xd.Xd46Pda").drawPage, self, L); if ok46 and d46 then return end end -- xd46m: the sub-pages from their windows (0x77 + 0x74 / 0x78 + 0x7F / 0x6E / 0x6F)
+  local field46 = not self.page and self.dev and require("src.xd.Xd21Pda").DEVICE -- xd46m: the top page leaves the field visible round the device (Dolphin p44 f451)
   -- the backdrop: the device's dark green, scan lines
+  if field46 and not self._fieldDrawing then -- xd46m: the field's own draw (the class method under FieldBattle18's hook), then the device over it
+    local mt = getmetatable(self.f)
+    local F = mt and type(mt.__index) == "table" and mt.__index
+    if F and F.draw then self._fieldDrawing = true; g.push("all"); local okF = pcall(F.draw, self.f); g.pop(); self._fieldDrawing = nil; if not okF then field46 = false end; g.setColor(1, 1, 1, 1) else field46 = false end
+  end
+  if field46 and not self._fieldDrawing then pcall(require("src.xd.Xd47Pda").dimField, nil, L) end -- xd47m: the field at half brightness as under START (Dolphin p44 f451)
+  if not field46 then
   g.setColor(0.02, 0.1, 0.08, 1); g.rectangle("fill", v.x, v.y, v.w, v.h)
   g.setColor(0.04, 0.16, 0.12, 0.6)
   for yy = v.y, v.y + v.h, 4 * u do g.rectangle("fill", v.x, yy, v.w, u) end
+  end -- xd46m
   if not self.page then -- xd20 (r21 menus): the top page from its own window (0x6B, Xd21Pda): card, menu, help bar at their elements
     local okP, drawn = pcall(require("src.xd.Xd21Pda").drawTop, self, L)
     if okP and drawn then return end

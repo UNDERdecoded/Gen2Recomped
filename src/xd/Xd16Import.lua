@@ -22,6 +22,7 @@ M.RIGS = { opening_event = { null_set = true } }
 M.stats = { rigs = 0, clips = 0 }
 
 local function q(v) return math.floor(v * 10 + 0.5) / 10 end
+local function q3(v) return math.floor(v * 1000 + 0.5) / 1000 end -- xd39o3
 
 -- (pure) the world yaw (degrees, FieldActor's facing: 0 = +z) of a 3x4 row-major world matrix
 function M.yawOf(w)
@@ -50,19 +51,47 @@ function M.bake(dat, anims)
   for ci = 1, #clips do
     local clip = Canm.decodeClip(parsed, ci)
     local frames = math.floor((clip and (clip.frames or clip.endFrame)) or clips[ci].frames or clips[ci].endFrame or 0)
-    local c = { frames = frames, step = M.STEP, p = {} }
-    for j = 1, sk.n do c.p[j - 1] = {} end
+    local c = { frames = frames, step = M.STEP, p = {}, r = {} } -- xd39o3 (cache 29): + r = each joint's world rotation
+    for j = 1, sk.n do c.p[j - 1] = {}; c.r[j - 1] = {} end
     for fr = 0, frames, M.STEP do
       sk:pose(clip, fr)
       for j = 1, sk.n do
         local w, t = sk.world[j], c.p[j - 1]
         t[#t + 1] = q(w[4]); t[#t + 1] = q(w[8]); t[#t + 1] = q(w[12]); t[#t + 1] = q(M.yawOf(w))
+        local rr = c.r[j - 1] -- xd39o3: the rotation's 3 x 3, its columns normalised (no scale), 3 decimals
+        for _, col in ipairs({ { 1, 5, 9 }, { 2, 6, 10 }, { 3, 7, 11 } }) do
+          local x, y, z = w[col[1]], w[col[2]], w[col[3]]
+          local l = math.sqrt(x * x + y * y + z * z); if l < 1e-9 then l = 1 end
+          rr[#rr + 1] = q3(x / l); rr[#rr + 1] = q3(y / l); rr[#rr + 1] = q3(z / l)
+        end
       end
     end
     out.clips[ci - 1] = c
     M.stats.clips = M.stats.clips + 1
   end
   return out
+end
+
+-- xd39o3 (pure) a baked joint's world rotation at a clip time: a row-major 3 x 3 (linear between samples, the
+-- columns normalised again) or nil (a cache before 29 has no rotations)
+function M.rotAt(rig, clipIx, joint, frame)
+  local c = rig and rig.clips and rig.clips[clipIx]
+  local t = c and c.r and c.r[joint]
+  if not (t and #t >= 9) then return nil end
+  local n = #t / 9
+  local f = math.max(0, math.min(frame or 0, c.frames)) / c.step
+  local i = math.min(n - 1, math.floor(f))
+  local k = math.min(1, f - i)
+  local a, b = i * 9, math.min(n - 1, i + 1) * 9
+  local col = {}
+  for m = 0, 2 do
+    local x = t[a + m * 3 + 1] + (t[b + m * 3 + 1] - t[a + m * 3 + 1]) * k
+    local y = t[a + m * 3 + 2] + (t[b + m * 3 + 2] - t[a + m * 3 + 2]) * k
+    local z = t[a + m * 3 + 3] + (t[b + m * 3 + 3] - t[a + m * 3 + 3]) * k
+    local l = math.sqrt(x * x + y * y + z * z); if l < 1e-9 then l = 1 end
+    col[m + 1] = { x / l, y / l, z / l }
+  end
+  return { col[1][1], col[2][1], col[3][1], col[1][2], col[2][2], col[3][2], col[1][3], col[2][3], col[3][3] }
 end
 
 -- (pure) a baked joint at a clip time: x, y, z, yaw (linear between samples) or nil

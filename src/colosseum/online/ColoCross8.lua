@@ -376,9 +376,10 @@ X.OFFICIAL_WAIT = 15
 -- the world an official pong offers Colosseum: code, cross (a Gen 3 world)
 function X.officialWorld(pong, gen3On)
   local LH = require("src.online.LauncherHub")
-  local code = LH.worldFor(pong, "colosseum")
+  local myGame = require("src.colosseum.online.ColoCompat").worldGame() -- hubw1: XD asks for the XD world
+  local code = LH.worldFor(pong, myGame)
   if code then return code, false end
-  if gen3On then
+  if gen3On and myGame ~= "xd" then -- hubw1: XD never visits a Gen 3 world (no XD <-> Gen 3 codec)
     local c2 = X.gen3World(LH.hubWorlds(pong))
     if c2 then return c2, true end
   end
@@ -395,7 +396,7 @@ function X.pollOfficial()
   if p and p.phase == "ok" and p.pong then
     X.official = nil
     local code, cross = X.officialWorld(p.pong, G3().enabled())
-    if not code then o.co:say("The official server has no world for Colosseum yet.") return end
+    if not code then o.co:say(("The official server has no world for %s yet."):format(require("src.colosseum.online.ColoCompat").worldGame() == "xd" and "XD" or "Colosseum")) return end -- hubw1
     local ok, why
     if cross then ok, why = X.joinGen3(o.co, code) else ok, why = o.co:joinWorld(code) end
     if not ok then o.co:say(OH.mask(tostring(why))) end

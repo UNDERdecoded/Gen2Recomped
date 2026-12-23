@@ -47,11 +47,29 @@ M.LINE = { hurry = 20484, notit = 20485 }
 M.HUD = { snatch = false, hurry = false, notit = true } -- the HP boxes on screen while it plays (Dolphin k1 frames 481 / 931 / 1021)
 M.MAX = 9.0                    -- seconds: a step's give-up cap
 M.HOLD = 1.6                   -- a page stays this long once printed (A skips)
+-- xd41m: Dolphin (k1 HURRY pages, 20485) keeps a printed page up with its arrow until A: the port's 1.6 s auto-advance
+-- made the sheet's port frames look cut ("Hurry, ..., hurry! T" = still typing when Dolphin's page waited). WAIT_CAP =
+-- a give-up (no press) so no harness can soft-lock; the game itself has none.
+M.WAIT_A, M.WAIT_CAP = true, 20
 -- KRANE's clip while a step runs: the model has two clips, 76 (60 frames: the idle loop the handle shows) and 77 (30
 -- frames: the struggle - head down, eyes shut, as Dolphin k1 500 .. 530 / 931); RECONSTRUCTED (the sequences' motion
 -- words 0 / 5 name .pkx motion rows this model's file does not carry)
 M.SEQ_CLIP = 77
 M.ANCHOR = "joint"             -- the step camera's anchor (see the seqCam wrapper)
+-- xd39o2: the close-up's nearest point. The snatch camera's keys run the eye from 35 to 5.2 units in front of the
+-- anchor (fov 32 -> 60); in Dolphin (k1 500 .. 528) the shot stops closing in about 1 s into the step and holds
+-- KRANE's head and shoulders, while the keys' last frames put the eye ~2 units from his face (the face filled the
+-- screen: user report). The whole camera is moved back along the anchor's forward line so the eye stays at least
+-- ZMIN in front of the anchor (RECONSTRUCTED: fitted to the Dolphin frames; the game's own rule is not read).
+M.ZMIN = 7
+
+-- (pure) how far the camera must move back at frame fr so its eye stays zmin in front of the anchor
+function M.push(cam, fr, zmin)
+  if not zmin or not cam then return 0 end
+  local ok, _, _, ez = pcall(require("src.colosseum.EventCamera").at, cam, fr)
+  if not ok or type(ez) ~= "number" then return 0 end
+  return math.max(0, zmin - ez)
+end
 M.NEAR = 0.5                   -- the near plane while a step's camera runs (the camera ends 2.6 units from his face;
                                -- the battle camera's 2 cut through it; the camera's own near is 0.1)
 
@@ -181,15 +199,16 @@ end
 
 function M.done(self, e, dt)
   local age = self.t - (e.t0 or self.t)
-  if age >= M.MAX + 6 then return M.finish(self, e) end
+  if age >= M.MAX + 6 + (M.WAIT_A and M.WAIT_CAP * #(e.pages or {}) or 0) then return M.finish(self, e) end -- xd41m: + the pages' waits
   if e.pages and e.page <= #e.pages then
     local m = self.msg
     if m then
       m.t = m.t + dt
       if math.floor(m.t * require("src.colosseum.battle.BattleApp").TYPE_SPEED) >= #(m.text or "") then
         m.full = true
+        m.arrow41 = M.WAIT_A or nil -- xd41m: the page's arrow (Dolphin k1: the HURRY pages and 20485 show it and wait)
         m.hold = (m.hold or 0) + dt
-        if m.hold >= M.HOLD or m.skip then
+        if m.hold >= (M.WAIT_A and M.WAIT_CAP or M.HOLD) or m.skip then -- xd41m: every page ends \1n / \1m = wait for A
           e.page = e.page + 1
           if e.page <= #e.pages then setPage(self, e) end
         end
@@ -257,7 +276,13 @@ function M.install()
                 M.stats.joints = table.concat(t, " ")
               end
             end
-            return h.cam, fr, { id = e.seq.id, t0 = e.seq.t0, def = e.seq.def, a = { x = p[1], z = p[3], y = a.y or 0, facing = a.facing } }
+            local ax, az = p[1], p[3]
+            local push = M.push(h.cam, fr, M.ZMIN) -- xd39o2: the close-up stops ZMIN from the anchor (see M.ZMIN)
+            local dx, dz = p[1] - (a.x or 0), p[3] - (a.z or 0)
+            local dl = math.sqrt(dx * dx + dz * dz)
+            if push > 0 and dl > 1e-3 then ax, az = ax + dx / dl * push, az + dz / dl * push end
+            if M.DEBUG then M.stats.push = string.format("%.2f", push) end
+            return h.cam, fr, { id = e.seq.id, t0 = e.seq.t0, def = e.seq.def, a = { x = ax, z = az, y = a.y or 0, facing = a.facing } }
           end
         end
         return h.cam, fr, e.seq

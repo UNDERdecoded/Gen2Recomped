@@ -118,6 +118,48 @@ function CM.blendOf(pe)
   return nil
 end
 
+-- xd31s: AN OPAQUE PART IGNORES ITS VERTEX ALPHA. The GX blends only XLU materials; an opaque one's alpha reaches
+-- nothing (no alpha compare on it here: the cut below is the port's own texture cut-out rule). XD's D7_out (the
+-- ORRE COLOSSEUM's square) has walls / pillars / cliffs whose vertex colours carry alpha 0 (render mode 0x4012:
+-- ALPHA_VTX): the port's opaque alpha cut (0.3) discarded every pixel of them -> black holes where Dolphin (kit
+-- xd31d, d7a) shows the stone walls. The vertices of opaque parts with alpha < the cut get alpha 255 (texture alpha
+-- still cuts). Returns the count changed. Pure over the bytes except the mesh write.
+CM.VERTEX_ALPHA = 23 -- byte offset of the colour's alpha in a 28-byte vertex
+function CM.lowAlphaOpaque(bytes, m, parts, cut)
+  cut = cut or 77
+  local stride = m.stride or Cmdl.STRIDE
+  local seen, out = {}, {}
+  for _, p in ipairs(parts) do
+    if not p.translucent then
+      for k = p.first - 1, p.first + p.count - 2 do
+        local o = m.indexOffset + k * m.indexSize + 1
+        local v
+        if m.indexSize == 2 then local a, b = bytes:byte(o, o + 1); v = a + b * 256
+        else local a, b, c, d = bytes:byte(o, o + 3); v = a + b * 256 + c * 65536 + d * 16777216 end
+        if not seen[v] then
+          seen[v] = true
+          local al = bytes:byte(m.vertexOffset + v * stride + CM.VERTEX_ALPHA + 1)
+          if al and al < cut then out[#out + 1] = v end
+        end
+      end
+    end
+  end
+  return out
+end
+function CM.opaqueVertexAlpha(self, bytes, m)
+  if CM.OPAQUE_ALPHA == false or not self.mesh then return 0 end
+  local list = CM.lowAlphaOpaque(bytes, m, self.parts)
+  if #list == 0 then return 0 end
+  local stride = m.stride or Cmdl.STRIDE
+  for _, v in ipairs(list) do
+    local o = m.vertexOffset + v * stride + 21 -- the colour's r, g, b
+    local r, g, b = bytes:byte(o, o + 2)
+    self.mesh:setVertexAttribute(v + 1, 3, r / 255, g / 255, b / 255, 1)
+  end
+  self.opaqueAlphaFixed = #list
+  return #list
+end
+
 -- bytes: an uncompressed .cmdl (CmdlFormat.decompress first).
 -- texCache: render/TexCache (or nil: untextured).
 function CM.fromBytes(bytes, texCache)
@@ -158,6 +200,8 @@ function CM.fromBytes(bytes, texCache)
     -- does not mark XLU are blended too (CM.blendOf)
     local part = self.parts[#self.parts]
     part.blend = CM.blendOf(mat.pe)
+    part.colormap40 = mat.pe and mat.pe.colormap or nil -- xd40b5: the base TObj's colour op kept on the part (an env-only material's REFLECTION op: Xd40Bfx's armour rule)
+    if CM.partRule40 then pcall(CM.partRule40, part) end -- xd40b5: set by XD's newGame only (src/xd/init.lua; Colosseum's clears it)
     if part.blend then part.translucent = true end
     -- the base map's colour op RGB_MASK (2): the texel's colour is drawn with its brightness as
     -- the coverage (black = see-through)
@@ -165,6 +209,7 @@ function CM.fromBytes(bytes, texCache)
     if part.mask then part.translucent = true end
     pcall(require("src.colosseum.models.ZMode14").apply, part, mat) -- models r14: the game's z mode + alpha test (0x801B29E4)
   end
+  pcall(CM.opaqueVertexAlpha, self, bytes, m) -- xd31s
   self:_centroids(bytes, m)
   table.sort(self.parts, function(a, b)
     if a.translucent ~= b.translucent then return not a.translucent end

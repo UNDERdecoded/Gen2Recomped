@@ -16,7 +16,7 @@ local S = require("src.colosseum.plus.outpost.OutpostState")
 local W = require("src.colosseum.plus.outpost.OutpostWork")
 
 local M = {}
-M.TABS = { "BAG", "CRAFT", "BUILD", "BASE", "UNLOCK", "MISSIONS" } -- build2: + the blueprint / unlock grid, the missions
+M.TABS = { "BAG", "CRAFT", "BUILD", "BASE", "UNLOCK", "MISSIONS", "HUB" } -- build2: + the blueprint / unlock grid, the missions -- build5: + HUB (shared blueprints online)
 M.m = nil
 M.stats = { opens = 0, crafts = 0, assigns = 0, queued = 0, collected = 0 }
 local floor, max, min = math.floor, math.max, math.min
@@ -256,11 +256,14 @@ function M.rows(f)
         end
       end
       rows[#rows + 1] = { text = ("PIECES %d / %d"):format(#b.pieces, D.RULES.maxPieces), right = "", on = false }
-      if m.pc then
-        local Net = require("src.colosseum.plus.outpost.OutpostNet")
-        local s = Net.encode(OP().roomName(OP().st), b)
-        rows[#rows + 1] = { text = "ONLINE: outpost code ready", right = s and (#s .. " characters") or "too big", on = false,
-          desc = "Other players on this road will see your outpost when the online outpost service opens (doc 43.8)." }
+      do -- build5: ONLINE (outpost/OutpostOnline): your base on other players' roads, theirs on yours
+        local On = require("src.colosseum.plus.outpost.OutpostOnline")
+        local on = On.enabled()
+        local mine = On.mine[OP().roomName(OP().st)] or {}
+        rows[#rows + 1] = { text = "ONLINE OUTPOSTS: " .. (on and "ON" or "OFF"), right = on and On.mask(On.status) or "A: turn on", on = true,
+          desc = "ON: this outpost is shared through " .. On.hubName() .. " and other players' outposts appear, ghosted, on this road's free lots (A at a marker: friend / hide / report).",
+          act = function() On.setOn(not on) end }
+        if on then rows[#rows + 1] = { text = "YOUR OUTPOST ONLINE", right = mine.sentSig and (mine.sentSig == mine.sig and "SHARED" or "UPDATING") or (mine.why and On.mask(mine.why) or "SOON"), on = false } end
       end
     end
   end
@@ -592,7 +595,7 @@ end
 
 -- ---- build3 (user 2026-12-22): THE CARD GRIDS - BAG, CRAFT, BUILD and UNLOCK as rotating-model cards with category chips, a
 -- search box and a detail panel (outpost/OutpostCards), in the game's own window art (outpost/OutpostSkin) ----------------------
-M.CARD_TABS = { BAG = true, CRAFT = true, BUILD = true, UNLOCK = true }
+M.CARD_TABS = { BAG = true, CRAFT = true, BUILD = true, UNLOCK = true, HUB = true } -- build5: + HUB
 -- the chips per tab, and which chip a build belongs to
 M.CAT_OF = { foundation = "FLOORS", floor_plank = "FLOORS", wall_timber = "WALLS", wall_adobe = "WALLS", fence = "WALLS", roof_tin = "ROOFS",
   wall_window = "DOORS & WINDOWS", wall_door = "DOORS & WINDOWS", lamp = "LIGHTING", sign = "DECOR", crates = "DECOR", barrel = "DECOR",
@@ -604,6 +607,7 @@ M.CHIPS = {
   CRAFT = chips({ "ALL", "WALLS", "FLOORS", "ROOFS", "DOORS & WINDOWS", "FURNITURE", "LIGHTING", "MACHINES", "POWER", "DECOR", "TOOLS", "MATERIALS" }),
   BUILD = chips({ "ALL", "WALLS", "FLOORS", "ROOFS", "DOORS & WINDOWS", "FURNITURE", "LIGHTING", "MACHINES", "POWER", "DECOR" }),
   UNLOCK = chips({ "ALL", "WALLS", "FLOORS", "ROOFS", "DOORS & WINDOWS", "FURNITURE", "LIGHTING", "MACHINES", "POWER", "DECOR", "TOOLS", "MATERIALS" }),
+  HUB = chips({ "NEWEST", "TOP", "MINE", "PUBLISH" }), -- build5: the hub's blueprint board (outpost/OutpostHubCards)
 }
 -- a stand-in model for a material card (the place it comes from / the thing it makes)
 M.MAT_MODEL = { wood = { "outbuild1.tree_stump", 1 }, stone = { "desert.rock_shards", 0.6 }, ore = { "outbuild3.ore_rock", 0.7 }, clay = { "outbuild1.clay_bank", 0.7 },
@@ -627,6 +631,7 @@ function M.grid(tab)
   if not g then
     local Cards = require("src.colosseum.plus.outpost.OutpostCards")
     g = Cards.new({ id = tab, chips = M.CHIPS[tab], items = function(chip, f) return M.cardItems(f, tab, chip) end })
+    if tab == "HUB" then g.cardW = 190 end -- build6 (r5 review: two small cards in a big empty panel): the board's cards are bigger - whole buildings read
     M.grids[tab] = g
   end
   return g
@@ -634,6 +639,7 @@ end
 
 -- the cards of a tab (from the tab's rows: one model of the data, two looks)
 function M.cardItems(f, tab, chip)
+  if tab == "HUB" then return require("src.colosseum.plus.outpost.OutpostHubCards").items(f, chip, M.grid("HUB")) end -- build5
   local m = M.m
   local o = OP().state()
   local rows = M.rows(f)
@@ -726,8 +732,10 @@ function M.drawCards(f, L, sc)
   local tw = min(floor(110 * sc), floor((W0 - 70 * sc - closeW) / #M.TABS))
   for i, t in ipairs(M.TABS) do
     local on = i == m.tab
-    Sk.text(f, t, tx, y0 + 8 * sc + (th - Sk.lineH(f, sc * 0.9)) / 2, { scale = sc * 0.9, align = "center", w = tw, color = on and Sk.COL.gold or Sk.COL.dim, fit = true })
-    if on then G.setColor(1, 0.86, 0.35, 1); G.rectangle("fill", tx + 8 * sc, y0 + 8 * sc + th - 4, tw - 16 * sc, 2); G.setColor(1, 1, 1, 1) end
+    -- build6 (r5 review: the tab labels were dim text on the bright title-bar art, unreadable): each tab is its own dark
+    -- button plate in the game's art with white text, the open one highlighted with a gold bar under it
+    Sk.button(f, tx + 2 * sc, y0 + 10 * sc, tw - 4 * sc, th - 4 * sc, t, sc * 0.92, on)
+    if on then G.setColor(1, 0.86, 0.35, 1); G.rectangle("fill", tx + 10 * sc, y0 + 8 * sc + th - 5 * sc, tw - 20 * sc, 3 * sc); G.setColor(1, 1, 1, 1) end
     M.hits.tabs[i] = { tx, y0 + 8 * sc, tw, th }
     tx = tx + tw
   end
@@ -753,12 +761,14 @@ function M.drawCards(f, L, sc)
   dev = okD and dev or "key"
   local legend = dev == "pad" and "D-PAD / STICK pick   LB RB categories   Y next tab   A do   B back   (in menus the shoulders page; the field's LB throw / RB swing wait)"
     or (dev == "touch" and "TAP a card, again (or its button) to do   DRAG to scroll   tap a tab / category")
-    or "ARROWS / WASD pick   Q E categories   TAB next tab (1-6 a tab)   / search   ENTER do   ESC back   WHEEL scroll"
+    or "ARROWS / WASD pick   Q E categories   TAB next tab (1-7 a tab)   / search   ENTER do   ESC back   WHEEL scroll"
   Sk.text(f, legend, x0 + 14 * sc, y0 + H0 - legendH - 4 * sc, { scale = sc * 0.72, color = Sk.COL.dim, w = W0 - 28 * sc, fit = true })
   G.pop()
+  do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then pcall(K.draw, f, L, sc) end end -- build5: the on-screen keyboard over the grid
 end
 
 function M.cardKey(f, key)
+  do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then return K.key(f, key) end end -- build5: the on-screen keyboard
   local g = M.grid(M.TABS[M.m.tab])
   local Cards = require("src.colosseum.plus.outpost.OutpostCards")
   local ctrl = love.keyboard.isDown("lctrl", "rctrl")
@@ -771,14 +781,17 @@ function M.cardKey(f, key)
   return true
 end
 function M.cardPad(f, b)
+  do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then return K.pad(f, b) end end -- build5
   local g = M.grid(M.TABS[M.m.tab])
   local Cards = require("src.colosseum.plus.outpost.OutpostCards")
+  if b == "leftstick" then require("src.colosseum.plus.outpost.OutpostOsk").open("SEARCH", g.search or "", 24, function(t) if t then g.search = t:lower(); g.sel, g.scroll = 1, 0 end end); return true end -- build5: L3 = SEARCH by the on-screen keyboard
   if b == "b" or b == "x" or b == "start" then require("src.colosseum.plus.outpost.OutpostSkin").sound(f, "cancel"); back(f); return true end
   if b == "y" then tab(f, 1); return true end
   Cards.pad(g, f, b)
   return true
 end
 function M.cardPress(f, x, y)
+  do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then return K.touch(f, x, y) end end -- build5
   local m = M.m
   local h = M.hits or {}
   if inside(h.close, x, y) then back(f); return true end

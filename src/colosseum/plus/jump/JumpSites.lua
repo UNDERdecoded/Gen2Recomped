@@ -186,7 +186,15 @@ M.ROOMS = {
     },
     landmarks = { { "pyrite.crates_low", 60, 40, 10, 0.9 }, { "desert.rock_pair_tall", 120, -20, 90, 0.8 } },
     -- jump2: the quarry at work (original pieces; nothing solid under a jump's path)
-    dress2 = { { "jump1.winch", 120, -58, 250, 1.0, solid = true }, { "jump1.cart", 24, -40, 20, 1.0, solid = true }, { "jump1.spoil", 116, 64, 0, 1.0, solid = true },
+    -- cpol2 (coordinator: "the terraces still read as rectangular boxes overall"): STEPPED CORNER SPURS (benches stepping down
+    -- and out round the corners) and PARTIAL COLLAPSES (scree and tumbled blocks under the faces' fallen courses) - the plan
+    -- and the silhouette broken; each a solid footprint (M.OUTWORK_FOOT), none in a jump's lane or under a ladder
+    outworks = {
+      { "cpol2.q_spur", -62, 20, 0, 0.5 }, { "cpol2.q_spur", -142, 20, 270, 0.4 }, { "cpol2.q_collapse", -92, 20, 0, 0.85 },
+      { "cpol2.q_collapse", -128, -88, 0, 1.0 }, { "cpol2.q_spur", -98, -210, 90, 1.3 }, { "cpol2.q_collapse", -6, -100, 0, 0.95 },
+      { "cpol2.q_spur", 112, -84, 0, 0.8 }, { "cpol2.q_spur", 112, -212, 90, 1.0 }, { "cpol2.q_collapse", 71, -84, 0, 1.0 },
+    },
+    dress2 = { { "jump1.winch", 128, -46, 250, 1.0, solid = true }, --[[ cpol2: off the high terrace's corner spur (was 120, -58) ]] { "jump1.cart", 24, -40, 20, 1.0, solid = true }, { "jump1.spoil", 116, 64, 0, 1.0, solid = true },
       { "jump1.spoil", -128, 104, 40, 0.8, solid = true }, { "jump1.ladder", -120, 25, 0, 1.0, solid = false, coll = "none" }, { "jump1.cart", -40, 120, 70, 1.0, solid = true } },
   },
   -- jump2: ECHO LEDGES (R9 THE CANYON ROAD): a slot canyon open to the sky, ledges up its back wall to CLIFF CLIMBER RHEA's
@@ -379,6 +387,31 @@ function M.roadMouth(c, id, spec)
   return back, x, z
 end
 
+-- cpol2: the outworks' footprints (field-local at f 0, scale 1: x east, z south; make_library_models_cpol2.py SPUR_FOOT /
+-- COLLAPSE_FOOT) and their solid boxes in room units (turned as plus/assets/PiecesField turns a piece: x + c*lx + s*lz,
+-- z - s*lx + c*lz)
+M.OUTWORK_FOOT = {
+  ["cpol2.q_spur"] = { { -31, 0, 19, 21 }, { 0, -24, 19, 21 } },
+  ["cpol2.q_collapse"] = { { -13, 0, 13, 15 } },
+}
+function M.outworkBlocks(spec)
+  local out = {}
+  for _, o in ipairs(spec.outworks or {}) do
+    local r = math.rad(o[4] or 0)
+    local c, s, k = math.cos(r), math.sin(r), o[5] or 1
+    for _, q in ipairs(M.OUTWORK_FOOT[o[1]] or {}) do
+      local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+      for _, p in ipairs({ { q[1], q[2] }, { q[3], q[2] }, { q[3], q[4] }, { q[1], q[4] } }) do
+        local lx, lz = p[1] * k, p[2] * k
+        local wx, wz = o[2] + c * lx + s * lz, o[3] - s * lx + c * lz
+        x0, z0, x1, z1 = min(x0, wx), min(z0, wz), max(x1, wx), max(z1, wz)
+      end
+      out[#out + 1] = { floor(x0 + 0.5), floor(z0 + 0.5), floor(x1 + 0.5), floor(z1 + 0.5), outwork = o[1] }
+    end
+  end
+  return out
+end
+
 -- ---- one room ------------------------------------------------------------------------------------------------------------
 function M.buildRoom(c, id, spec, backEntry)
   local RH = require("src.colosseum.plus.road.RoadHm1")
@@ -411,6 +444,26 @@ function M.buildRoom(c, id, spec, backEntry)
   end
   for i, p in ipairs(spec.jumpProps or {}) do
     rec.props[#rec.props + 1] = { id = ("j1p_%s_%d"):format(id:gsub("^plus:", ""), i), piece = p.piece, x = p.x, y = p.y, z = p.z, f = p.f or 0, scale = p.scale or 1, solid = false, coll = "none" }
+  end
+  -- cpol2: the outworks (spurs / collapses): drawn as props, solid as the ground's collision blocks; the room's own dressing
+  -- keeps off them
+  local blocks = M.outworkBlocks(spec)
+  if #blocks > 0 then
+    rec.ground.blocks = rec.ground.blocks or {}
+    for _, b in ipairs(blocks) do rec.ground.blocks[#rec.ground.blocks + 1] = b end
+    for i, o in ipairs(spec.outworks) do
+      rec.props[#rec.props + 1] = { id = ("cpol2_ow_%s_%d"):format(id:gsub("^plus:", ""), i), piece = o[1], x = o[2], y = 0, z = o[3], f = o[4] or 0, scale = o[5] or 1,
+        solid = false, coll = "none", seat = false }
+    end
+    local keep = {}
+    for _, p in ipairs(rec.props) do
+      local clash = false
+      if type(p.id) == "string" and p.id:find("^rh1d_") then
+        for _, b in ipairs(blocks) do if p.x > b[1] - 8 and p.x < b[3] + 8 and p.z > b[2] - 8 and p.z < b[4] + 8 then clash = true; break end end
+      end
+      if not clash then keep[#keep + 1] = p end
+    end
+    rec.props = keep
   end
   -- the dressing must keep off the levels' rims (RoadHm1.dress keeps out of the level keep boxes already)
   M.stats.rooms = M.stats.rooms + 1

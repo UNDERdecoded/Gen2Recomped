@@ -235,7 +235,7 @@ end
 function BA:push(e) self.queue[#self.queue + 1] = e end
 
 function BA:line(id, vars)
-  local s = T.format(self.ctx, id, vars)
+  local s = T.format(self.ctx, id, vars, not self.xd) -- r90: page breaks (XD: its own line code)
   if not s then return "" end
   self.stats.lines = self.stats.lines + 1
   self.log[#self.log + 1] = s:gsub("\n", " ")
@@ -248,7 +248,10 @@ function BA:next()
   if not e then return end
   e.t0 = self.t
   if e.t == "msg" then
-    self.msg = { text = self:line(e.id, e.vars), t = 0 }
+    local txt = e.text90 or self:line(e.id, e.vars) -- r90
+    local p = txt:find("\f", 1, true) -- r90: one page a box, the rest queued next (BattleText.PAGE90)
+    if p then table.insert(self.queue, 1, { t = "msg", id = e.id, vars = e.vars, sr = e.sr, text90 = txt:sub(p + 1), page90 = true }); txt = txt:sub(1, p - 1) end -- r90
+    self.msg = { text = txt, t = 0 }
   elseif e.t == "motion" then
     local a = self.actors[e.mon]
     if a then self:play(a, e.motion) else e.done = true end

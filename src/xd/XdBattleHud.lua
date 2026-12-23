@@ -294,7 +294,7 @@ function H.drawIn(me, L)
     if okU and ui then
       local n
       if m and m.text and not m.full then n = math.floor((m.t or 0) * (require("src.colosseum.battle.BattleApp").TYPE_SPEED or 50)) end
-      local okB = pcall(require("src.xd.Xd22MsgBox").draw, ui, m and m.text or "", n, ox, oy, s)
+      local okB = pcall(require("src.xd.Xd22MsgBox").draw, ui, m and m.text or "", n, ox, oy, s, { arrow = m and m.arrow41 or nil }) -- xd41m: a waiting page's arrow
       drawn22 = okB
     end
   end
@@ -347,7 +347,7 @@ function H.drawIn(me, L)
       items = { H.COMMANDS[1], H.COMMANDS[2], H.COMMANDS[3], (c.mon and c.mon.shadowId) and "CALL" or "GIVE IN" }
       do local okC, l21 = pcall(function() local row = me.xdBattle or (me.battle and me.battle.xdBattle); return require("src.xd.Xd21Battle").labels(me.f, row and row.kind, true, items) end); if okC and l21 then items = l21 end end -- xd20 (r21 menus): window 0x3A's rule READ (Xd21Battle; +0x16 RECONSTRUCTED as set)
     end
-    do local okX, dX = pcall(require("src.xd.Xd24Battle").draw, me, c, ox, oy, s, { labels = items, moveName = me.ctx and me.ctx.moveName, typeIcon = function(typ, x, y, sc) typeIcon(t, typ, x, y, sc) end, moveType = function(id) local mv = me.d and me.d.battle and me.d.battle.moves and me.d.battle.moves[id]; return mv and mv.type end }); if okX and dX then if c.note then g.setColor(1, 0.85, 0.3, 1); g.printf(c.note, bx + 22 * s, by + 52 * s, bw - 44 * s, "left") end; g.setColor(1, 1, 1, 1); return true end end -- xd20 (r24 menus): windows 0x3A / 0x39 from their own elements (Xd24Battle)
+    do local okX, dX = pcall(require("src.xd.Xd24Battle").draw, me, c, ox, oy, s, { labels = items, moveName = me.ctx and me.ctx.moveName, typeIcon = function(typ, x, y, sc) typeIcon(t, typ, x, y, sc) end, moveType = function(id) local mv = me.d and me.d.battle and me.d.battle.moves and me.d.battle.moves[id]; return mv and mv.type end }); if okX and dX then pcall(require("src.xd.Xd48Hud").dim, me, ox, oy, s) --[[ xd48m: dimmed while the target is picked (Dolphin d395) ]] if c.note then g.setColor(1, 0.85, 0.3, 1); g.printf(c.note, bx + 22 * s, by + 52 * s, bw - 44 * s, "left") end; g.setColor(1, 1, 1, 1); return true end end -- xd20 (r24 menus): windows 0x3A / 0x39 from their own elements (Xd24Battle)
     local cw, ch = (H.GAME.grid[3] - 24) / 2 * s, (H.GAME.grid[4] - 18) / 2 * s -- xd12: the game's grid under the name bar
     local px, py = ox + H.GAME.grid[1] * s, oy + H.GAME.grid[2] * s
     local pw, ph = H.GAME.grid[3] * s, H.GAME.grid[4] * s

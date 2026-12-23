@@ -95,8 +95,15 @@ function M.script(p, runner, th, host)
     local rec = RN.record(store)
     local keep = rec.spot and {} or nil
     for k, v in pairs(rec.spot or {}) do keep[k] = v end
-    local okV, eV = pcall(p.railView)
-    if not okV then M.stats.viewErr = tostring(eV) end
+    -- cpol2 (coordinator: "the R7 view adds load every ride"): the train is watched from outside on the FIRST ride only (R7 is
+    -- a big road to load); later rides go straight into the car (RailLine.VIEW = "always" brings it back every ride)
+    if RL.VIEW == "always" or not store:flag("rail.view_seen") then
+      local okV, eV = pcall(p.railView)
+      if not okV then M.stats.viewErr = tostring(eV) end
+      store:setFlag("rail.view_seen", true)
+    else
+      M.stats.viewSkipped = (M.stats.viewSkipped or 0) + 1
+    end
     local r = warpAt(RL.CAR, RL.CAR_ENTRY)
     rec = RN.record(store)
     rec.spot = keep -- (Wes's spot on R7 as it was before the visit: the parked bike, where he got off)

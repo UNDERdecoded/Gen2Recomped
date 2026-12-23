@@ -479,4 +479,5 @@ function C.open(s, done)
   return true
 end
 
+pcall(function() local F = require("src.xd.Xd46Font"); F.wrap(C, "draw") end) -- xd46m: the game's font (Xd46Font)
 return C

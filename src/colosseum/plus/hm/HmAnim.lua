@@ -88,7 +88,7 @@ local function spawnParts(a)
       P[#P + 1] = { x = at[1] + cos(ang) * 3, y = at[2] + 3 + (i % 6) * 3, z = at[3] + sin(ang) * 3,
         vx = cos(ang) * sp * (ring and 1.6 or 0.8), vy = ring and 4 or (12 + (i * 5 % 18)), vz = sin(ang) * sp * (ring and 1.6 or 0.8),
         s = 6 + (i % 4) * 2, grow = 9, c = (i % 3 == 0) and { 0.95, 0.95, 0.96 } or ((i % 3 == 1) and { 0.86, 0.87, 0.89 } or { 0.77, 0.78, 0.81 }),
-        life = 1.9 + (i % 5) * 0.12, dust = true, smoke = true }
+        life = 1.9 + (i % 5) * 0.12, dust = true, smoke = true, spin = i * 0.7 } -- csys2: (each puff turned its own way)
     end
   elseif a.kind == "push" then
     for i = 1, 10 do
@@ -139,6 +139,34 @@ local function proj(vp, x, y, z, w, h)
 end
 M.project = proj
 
+-- csys2: the smoke billow's sprite - a 64 x 64 white puff, alpha a soft radial falloff with four overlapping lobes (a
+-- cauliflower edge, not a disc), made once (original; no disc art)
+function M.puff()
+  if M._puff ~= nil then return M._puff or nil end
+  local ok, img = pcall(function()
+    local N = 64
+    local d = love.image.newImageData(N, N)
+    local lobes = { { 0, 0, 0.62 }, { -0.28, -0.1, 0.42 }, { 0.26, -0.16, 0.4 }, { 0.05, 0.28, 0.4 }, { -0.12, 0.22, 0.34 } }
+    for y = 0, N - 1 do
+      for x = 0, N - 1 do
+        local u, v = (x + 0.5) / N * 2 - 1, (y + 0.5) / N * 2 - 1
+        local a = 0
+        for _, l in ipairs(lobes) do
+          local q = math.sqrt((u - l[1]) ^ 2 + (v - l[2]) ^ 2) / l[3]
+          if q < 1 then local k = (1 - q * q); a = a + k * k * 0.55 end
+        end
+        a = math.min(1, a)
+        d:setPixel(x, y, 1, 1, 1, a)
+      end
+    end
+    local im = love.graphics.newImage(d)
+    im:setFilter("linear", "linear")
+    return im
+  end)
+  M._puff = ok and img or false
+  return M._puff or nil
+end
+
 -- the effect, in screen space of a target of w x h (ox, oy its top-left); scale k = px per unit at depth 1
 local function drawParts(a, vp, w, h, ox, oy)
   local g = love.graphics
@@ -151,10 +179,17 @@ local function drawParts(a, vp, w, h, ox, oy)
         if p.smoke then r = math.min(r, h * 0.09) end -- daynight2: a billow near the camera never fills the screen
         local al = math.min(1, p.life * 1.6) * (p.smoke and 0.72 or (p.dust and 0.28 or 1)) -- daynight2: (smoke denser)
         g.setColor(p.c[1], p.c[2], p.c[3], al)
-        if p.smoke then -- daynight3: a soft billow (three nested discs, the edge faint), not a flat coin
-          g.setColor(p.c[1], p.c[2], p.c[3], al * 0.3); g.circle("fill", ox + sx, oy + sy, r)
-          g.setColor(p.c[1], p.c[2], p.c[3], al * 0.35); g.circle("fill", ox + sx, oy + sy, r * 0.72)
-          g.setColor(p.c[1], p.c[2], p.c[3], al * 0.4); g.circle("fill", ox + sx, oy + sy, r * 0.45)
+        if p.smoke then -- daynight3: a soft billow, not a flat coin -- csys2: one radial-falloff puff (M.puff) - r3's three nested discs read as grey rings / buttons in the STAND frame
+          local img = M.puff()
+          if img then
+            local iw = img:getWidth()
+            g.setColor(p.c[1], p.c[2], p.c[3], math.min(1, al * 1.15))
+            g.draw(img, ox + sx, oy + sy, (p.spin or 0) + p.life * 0.4, 2.3 * r / iw, 2.3 * r / iw, iw / 2, iw / 2)
+          else
+            g.setColor(p.c[1], p.c[2], p.c[3], al * 0.3); g.circle("fill", ox + sx, oy + sy, r)
+            g.setColor(p.c[1], p.c[2], p.c[3], al * 0.35); g.circle("fill", ox + sx, oy + sy, r * 0.72)
+            g.setColor(p.c[1], p.c[2], p.c[3], al * 0.4); g.circle("fill", ox + sx, oy + sy, r * 0.45)
+          end
         elseif p.dust then g.circle("fill", ox + sx, oy + sy, r) else g.rectangle("fill", ox + sx - r / 2, oy + sy - r / 2, r, r) end
       end
     end

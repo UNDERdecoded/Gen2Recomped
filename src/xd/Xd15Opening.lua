@@ -90,12 +90,30 @@ function M.natives(s, nat)
   -- 38.17 (file ref, ?, 0): the file's handle = the ref itself (the ref is the first argument: pushed last)
   cls(38)[17] = function(_, _, n) return A(n, 1) or 0 end
   -- 33.27 (handle, ?, start frame, ?): the scene camera set up; 33.31 (1) plays it
-  cls(33)[27] = function(_, _, n) s.xd15cam = { ref = A(n, 1), frame = A(n, 3) or 0 }; return 0 end
+  -- xd39o4: FROM CODE, 33.27 (0x801971C8) itself puts the field camera in mode 4 (byte +0 of [r13 - 0x7970]) with
+  -- the animation (+0x18C / +0x190): the scene camera RUNS from 33.27. The port started it at 33.31 - in scenes 11 and
+  -- 15 the script waits on LUGIA's clip (35.20) between the two, so their close-ups played under no camera (sky only).
+  M.START_AT_27 = true
+  cls(33)[27] = function(_, _, n)
+    s.xd15cam = { ref = A(n, 1), frame = A(n, 3) or 0 }
+    if M.START_AT_27 then
+      local EvCam = require("src.colosseum.field.FieldEventCam")
+      local c = s.xd15cam
+      if s.cut and EvCam.start(s.cut, c.ref) then
+        if c.frame and c.frame > 0 and s.cut.evcam then s.cut.evcam.t = c.frame end
+        c.started = s.cut.evcam
+        s.cut.xd39o5hold = true -- xd39o5: mode 4 holds the camera's last frame until the next scene: what it framed stays drawn (Gfx.lodSkip)
+        M.stats.cams = M.stats.cams + 1
+      end
+    end
+    return 0
+  end
   cls(33)[31] = function(_, _, n)
     local on = A(n, 1) ~= 0
     local EvCam = require("src.colosseum.field.FieldEventCam")
-    if not on then s.cut.evcam = nil; return 0 end
+    if not on then s.cut.evcam = nil; s.cut.xd39o5hold = nil; return 0 end -- xd39o5: the hold ends with the scene camera
     local c = s.xd15cam
+    if c and c.started then return 1 end -- xd39o4: started by 33.27 (running, or played out: not again)
     if c and EvCam.start(s.cut, c.ref) then
       if c.frame and c.frame > 0 and s.cut.evcam then s.cut.evcam.t = c.frame end
       M.stats.cams = M.stats.cams + 1

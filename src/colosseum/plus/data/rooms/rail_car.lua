@@ -48,6 +48,7 @@ return {
   ground = {
     kind = "hall", x0 = -200, z0 = -20, x1 = 200, z1 = 20,
     wallH = 3,  -- (the car's own walls are the bays' models; the hall gives the collision and a sill)
+    perim = 1,  -- cpol4: the hall's walls DRAWN 1 u thin (the collision keeps HmGround.PERIM): the 24 u riveted-iron sill read as a grey slab across the default camera's foreground, past the cut-away side
     south = { h = 0.5, gaps = {}, porch = 0 },  -- (railbike2: no grey sill band across the camera's side)
     dress = { floor = PLAIN, wall = PLAIN, band = PLAIN, trim = PLAIN, plate = PLAIN },
     walls = {},
@@ -56,7 +57,7 @@ return {
       pts = { { -120, 36, 0, 1.0, 0.82, 0.55 }, { 0, 36, 0, 1.0, 0.82, 0.55 }, { 120, 36, 0, 1.0, 0.82, 0.55 } } },
   },
   look = {
-    cam = { dist = 150, pitch = 0.78 },
+    cam = { dist = 96, pitch = 0.29 }, -- cpol2 (coordinator: "the high camera sees over the car walls"): the eye ~37 u up, under the walls' tops (was 150 / 0.78)
     grade = { 1.0, 0.96, 0.9, 0.03, vignette = 0.35 },
   },
   npcs = {

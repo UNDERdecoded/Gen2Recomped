@@ -82,7 +82,7 @@ function M.build(rel)
   o, n = rows("pay", 1024)
   if o then for i = 0, n - 1 do doc.pay[i] = u16(rel, o + i * M.ROW.pay) end end
   o, n = rows("kinds", 256)
-  if o then for i = 0, n - 1 do local r = o + i * M.ROW.kinds; doc.kinds[i] = { f20 = u8(rel, r + 4), f25 = u8(rel, r + 9), f26 = u8(rel, r + 0x0A) } end end
+  if o then for i = 0, n - 1 do local r = o + i * M.ROW.kinds; doc.kinds[i] = { f20 = u8(rel, r + 4), f24 = u8(rel, r + 8), f25 = u8(rel, r + 9), f26 = u8(rel, r + 0x0A) } end end -- r90: + f24 (flag 0x24, the EXP gate; Battle19.expAllowed90)
   o, n = rows("battles", 8192)
   if o then for i = 0, n - 1 do doc.battleKind[i] = u8(rel, o + i * M.ROW.battles) end end
   o, n = rows("trainers", 8192)

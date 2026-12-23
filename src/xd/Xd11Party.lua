@@ -17,8 +17,11 @@
 -- faces are poke_face's (XdBattleHud.face), the text the disc font.
 
 local M = {}
+M.PROMPT_SCALE = 1.0 -- xd43m: the party's prompt ("Choose a POKeMON." / "Do what with X?") is the message font at its own size (Dolphin a43c f321: 1.19 x round 11's 0.9)
 
 M.BIG = { { 41, 70, 237, 111 }, { 41, 239, 237, 105 } }
+M.BIG = { { 22, 70, 252, 111 }, { 22, 239, 252, 105 } } -- xd43m: Dolphin a43c f201: the big panels from x 22, 252 wide
+M.NAME_FONT, M.NAME_SCALE, M.NUM_SCALE, M.LV_SCALE, M.HP_LABEL = 1, 1.0, 1.0, 0.9, 0.75 -- xd43m: name / level number / HP in the narrow font 1 (RECONSTRUCTED scales, by eye on f201)
 M.SMALL = { { 283, 55, 327, 58 }, { 283, 137, 327, 58 }, { 283, 220, 327, 58 }, { 283, 302, 327, 58 } }
 M.PROMPT = { 35, 371, 268, 69 }
 M.CANCEL = { 445, 395, 134, 34 }
@@ -83,7 +86,8 @@ function M.draw(ui, bag, L, age)
   local fake = { f = ui.f, _faces8 = ui.faces11 }
   ui.faces11 = fake._faces8 or {}
   fake._faces8 = ui.faces11
-  local function text(t, x, y, sc, col) ui.g:text(0, t, x, y, { scale = sc * s, color = col or { 1, 1, 1, 1 }, shadow = { 0, 0, 0, 0.6 } }) end
+  local function text(t, x, y, sc, col, font) ui.g:text(font or 0, t, x, y, { scale = sc * s, color = col or { 1, 1, 1, 1 }, shadow = { 0, 0, 0, 0.6 } }) end -- xd43m: + font
+  local NF, NS = M.NAME_FONT, M.NAME_SCALE -- xd43m
   for k = 1, 6 do
     local b = M.slot(k)
     local x, y, w, h = R(b)
@@ -105,28 +109,29 @@ function M.draw(ui, bag, L, age)
         g.draw(img, q, cx - r, cy - r, 0, 2 * r / iw, 2 * r / iw)
       end
       local tx = x + (b[5] and 62 or 62) * s
-      text(tostring(m.name or "?"), tx, y + (b[5] and 12 or 6) * s, 0.8)
+      text(tostring(m.name or "?"), tx, y + (b[5] and 12 or 6) * s, NS, nil, NF) -- xd43m
       do -- xd13: the gender mark after the name (the species' ratio; Xd11Summary.gender)
         local okD, d = pcall(require("src.xd.XdBattle").data, ui.f)
         local sp = okD and d and d.xd and d.xd.species and d.xd.species[m.species]
         local gm = require("src.xd.Xd11Summary").gender(sp and sp.r, m)
-        if gm then text(gm == "m" and "♂" or "♀", tx + ui.g:textWidth(0, tostring(m.name or "?")) * 0.8 * s + 6 * s, y + (b[5] and 12 or 6) * s, 0.8, gm == "m" and { 0.3, 0.55, 1, 1 } or { 1, 0.45, 0.6, 1 }) end
+        if gm then text(gm == "m" and "♂" or "♀", tx + ui.g:textWidth(NF, tostring(m.name or "?")) * NS * s + 6 * s, y + (b[5] and 12 or 6) * s, 0.8, gm == "m" and { 0.3, 0.55, 1, 1 } or { 1, 0.45, 0.6, 1 }) end
       end
-      text("Lv " .. tostring(m.level or "?"), tx, y + (b[5] and 36 or 30) * s, 0.8)
+      text("Lv", tx, y + (b[5] and 36 or 30) * s, M.LV_SCALE) -- xd43m: "Lv" in font 0, the number in font 1 (Dolphin f201)
+      text(tostring(m.level or "?"), tx + ui.g:textWidth(0, "Lv") * M.LV_SCALE * s + 4 * s, y + (b[5] and 35 or 29) * s, M.NUM_SCALE, nil, NF)
       -- the HP strip (green over dark), the numbers right
       local bx, by, bw, bh = tx, y + (b[5] and 62 or 46) * s, (b[5] and 156 or 140) * s, 7 * s
       if b[5] then
-        text("HP", bx, by - 3 * s, 0.6, { 0.9, 0.25, 0.15, 1 })
+        text("HP", bx, by - 5 * s, M.HP_LABEL, { 0.9, 0.25, 0.15, 1 }) -- xd43m: Dolphin f201 HP mark ~1.25 x
         bx, bw = bx + 20 * s, bw - 20 * s
         g.setColor(0.05, 0.05, 0.05, 1); g.rectangle("fill", bx, by, bw, bh)
         local fr = (m.max and m.max > 0) and math.max(0, math.min(1, (m.hp or 0) / m.max)) or 0
         g.setColor(fr > 0.5 and 0.1 or fr > 0.2 and 0.95 or 0.95, fr > 0.5 and 0.85 or fr > 0.2 and 0.8 or 0.2, 0.15, 1)
         g.rectangle("fill", bx + 1, by + 1, (bw - 2) * fr, bh - 2)
         local hp = ("%d/ %d"):format(m.hp or 0, m.max or 0)
-        text(hp, x + 223 * s - ui.g:textWidth(0, hp) * 0.72 * s, y + 80 * s, 0.72)
+        text(hp, x + (b[3] - 18) * s - ui.g:textWidth(NF, hp) * M.NUM_SCALE * s, y + 78 * s, M.NUM_SCALE, nil, NF) -- xd43m
       else
         local hp = ("%d/ %d"):format(m.hp or 0, m.max or 0)
-        text(hp, x + (b[3] - 16) * s - ui.g:textWidth(0, hp) * 0.72 * s, y + 30 * s, 0.72)
+        text(hp, x + (b[3] - 16) * s - ui.g:textWidth(NF, hp) * M.NUM_SCALE * s, y + 28 * s, M.NUM_SCALE, nil, NF) -- xd43m
       end
     end
   end
@@ -141,8 +146,9 @@ function M.draw(ui, bag, L, age)
   if u.switch then prompt = X12.text(ui.f, "pocket_menu", 15043, "Move to where?") end
   if u.item20 then prompt = { "Do what with", "an item?" }; pcall(function() local X20 = require("src.xd.Xd20Menu"); prompt = X20.fmt(X20.pm(ui.f, 15044))[1] or prompt end) end -- xd20: 15044
   if u.msg20 then prompt = u.msg20 end -- xd20: the GIVE / TAKE line
-  if type(prompt) == "table" then for i, l in ipairs(prompt) do text(l, px + 18 * s, py + (10 + (i - 1) * 24) * s, 0.9) end
-  else text(prompt, px + 18 * s, py + 14 * s, 0.9) end
+  local psc = M.PROMPT_SCALE or 0.9 -- xd43m
+  if type(prompt) == "table" then for i, l in ipairs(prompt) do text(l, px + 18 * s, py + (10 + (i - 1) * 24) * s, psc) end
+  else text(prompt, px + 18 * s, py + 14 * s, psc) end
   if u.item20 or u.sub then -- xd20: the windows' own elements (0x4F SUMMARY / SWITCH / ITEM / CANCEL, 0x5D GIVE / TAKE / CANCEL)
     local okW = pcall(function()
       local X20 = require("src.xd.Xd20Menu")

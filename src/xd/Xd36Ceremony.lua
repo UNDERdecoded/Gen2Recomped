@@ -31,13 +31,72 @@ M.LINE_TEXT = { "data/generated/xd_text/hologram_menu.M3_shrine_1F_rl.lua", "dat
 M.T = { song = 10, dive = 36, seqClose = 446, tunnel = 60, close = 246, seq = 376, after = 660, fanfare = 780, line = 1050, stripOut = 20 } -- frames after the A (Dolphin)
 M.TUNNEL_RATE = 0.25 -- RECONSTRUCTED: in the tunnel the camera creeps (Dolphin: 160 frames between the tunnel and the cut; cam frames 60 .. 100)
 M.DIVE_CLIP, M.CLOSE_CLIP = 4, 5
+-- xd36c13: the stage's clip 4 plays at 0.5 frames a tick (the natives' rate) from +40 - its KONST pulses (parts 4 / 11
+-- / 12, peak at clip frame ~100) then fall on +226: the blue ring / flash (r2..r12 ran the clip at 1.0: peak at +136,
+-- unseen in the tunnel). The camera keeps r2's 1.0-then-0.25 shape but from +44 (r2: +36 ran ~8 frames ahead of
+-- Dolphin c3 up the wall). A/B sheets kit chamber1 out/c13a_dive.png, c13c_strip.png, c13d_strip.png. RECONSTRUCTED (measured)
+M.DIVE_RATE, M.DIVE_START, M.DIVE_CAM_START = 0.55, 40, 44 -- (c13e at 0.5: the blue ~15 frames late)
+M.CLOSE_RATE = tonumber(os.getenv and os.getenv("XD36CLOSERATE") or "") or 1 -- xd36c13: the close look's stage clip 5 rate (kit A/B)
+M.TUNNEL_RATE = 0.3 -- xd36c13 (was 0.25: c13e's ring smaller / farther than Dolphin's at +216..+236)
+M.DIVE_CAM_RATE = tonumber(os.getenv and os.getenv("XD36DIVECAM") or "") -- kit A/B only (c13c: 0.5 lags ~20 frames; c13d: 1.0 throughout matches to +86 then runs out before the cut)
 -- xd36c2: the close look and the purified view framed on the middle column as Dolphin shows them (the Shadow POKeMON about a third
 -- of the height, slightly above the centre; the purified view a little lower and closer) - RECONSTRUCTED (fitted by eye)
-M.CLOSE_AT = { 0, 16.7 + 20, 118, 0, 16.7 + 8, 0, 25 }
-M.AFTER_AT = { 0, 16.7 + 14, 104, 0, 16.7 + 7, 0, 25 }
+M.CLOSE_AT = { 0, 16.7 + 8 + 19.2, 188.8, 0, 16.7 + 8, 0, 25 } -- xd36c10: 1.6 x farther (fitted when the members were 1.8 x; since r7 they are at the code's size, ~2.8 for TEDDIURSA, and filled the shot: Dolphin c3 +296 shows about a quarter of the height)
+M.AFTER_AT = { 0, 16.7 + 7 + 11.2, 166.4, 0, 16.7 + 7, 0, 25 } -- xd36c10: the same 1.6
+M.SEQ_LAYER2 = true -- xd36c11: the sequence's particles drawn into the members' layer (see M:draw)
+M.BOX_CENTRE = true -- xd36c11: the sequence's generators at the box centre (head flag 0x4000)
+M.SEQ_SCALE = true -- xd36c10: the sequence's generators at the member's scale (see M:draw)
+M.HOLO_PHASES = true -- xd36c10: the close look / purified view / line keep the hologram's layer (Dolphin c3: the POKeMON stays pale and see-through through the sequence too)
 M.MAX_SEQ = 30
+M.SEQ_DELAY = 40 -- xd36c12: wzx_relive_main starts ~40 frames after the overview returns (Dolphin c3: the sphere first shows at +416, the frame-170 streams are out at +601; r11 started it at +376 and ran ~40-45 frames early). RECONSTRUCTED (measured)
+-- xd36c3: READ (start.dol 0x80087EEC, the ceremony): sound 0x5A3; wait for the stage's second copy; song row 0x5A8 + SE 0x5A7;
+-- camera cam_r_hole_rl_rl_start from frame 0, not looped (0x801971C8); the stage's clip 3 (the port's clip 4: the port
+-- counts the game's clips from 1) once; 0x8001FE18 waits 0.3 s -> Michael hidden (0x800F7CBC(rinto, 0)); waits 6.0 s ->
+-- the purification sequence (0x80233898; wzx_relive_main) and its end. 0.3 + 6.0 s = 378 frames from the way in's camera
+-- to the sequence: Dolphin's measured +376 (M.T.seq) agrees within 2 frames.
+M.MICHAEL_OFF, M.CAM_TO_SEQ = 18, 378
 M.SEQ_YAW = 0
-M.SEQ_CAM = false -- Dolphin: the sequence plays in the overview's framing (its own 120-frame camera is not followed)
+M.SEQ_CAM = os.getenv and os.getenv("XD36SEQCAM") == "1" -- xd36c13: kit A/B only - the sequence's own 120-frame camera (c13k28 / c13k5: too low and moving; Dolphin's view is fixed)
+-- xd36c13: from the sequence's start (~+416) to the end Dolphin c3 holds ONE view, closer than the overview on the
+-- overview's own direction (the ring's arcs in the bottom corners, EEVEE's pad at the bottom, the POKeMON at ~40% height):
+-- the overview's eye-minus-interest (0, 52.2, 141.8) x k about the middle pad's top + dy. Replaces r3..r12's close-up
+-- (AFTER_AT from +446). RECONSTRUCTED (fitted by eye; the module's camera for this phase is not read)
+local svk = tonumber(os.getenv and os.getenv("XD36SEQVIEWK") or "")
+M.SEQ_VIEW = { k = svk or 0.7, ey = tonumber(os.getenv and os.getenv("XD36SEQVIEWEY") or "") or 85, ez = 141.8, dy = tonumber(os.getenv and os.getenv("XD36SEQVIEWDY") or "") or 4, fov = 45 } -- (c13c: k 0.7, ey 85 - steeper than the overview, as Dolphin +416; Dolphin then creeps closer by +721: not ported)
+M.SEQ_CAM_K = tonumber(os.getenv and os.getenv("XD36SEQCAMK") or "") -- xd36c13: kit A/B only (nil = the size class's scale, as the game's 0x801D42C4)
+-- xd36c14: ONE CAMERA, ONE STAGE CLIP for the whole ceremony. cam_r_hole_rl_rl_start's 240 keys hold every view Dolphin c3
+-- shows: 0 .. 120 up the wall / into the tunnel / down to the member, 120 .. 180 the horizontal close look (fov 46 -> 30),
+-- a CUT at 180 -> 181 (eye (0, 33, 141) -> (-92, 125, 139): Dolphin's overview at +372), 181 .. 240 the creep lower and
+-- closer to (61.3, 49.8, 148.2) fov 25 (Dolphin +476 .. +660, then held). At 0.55 a tick from +44 the cut falls on
+-- +371.3 (Dolphin: between +370 and +374). The code (0x80087EEC, NOTES r3) plays this camera not looped and the stage's
+-- clip 3 (port 4) ONCE - so the close look's green shell (+250 .. +360) is clip 4 at its frames ~115 .. 176, not clip 5
+-- (r2 .. r13's close-look clip 5 + CLOSE_AT drew a vertical light column instead). Both clamp at their last frame.
+-- RECONSTRUCTED: the 0.55 rate (measured on the cut; the module's camera speed is not read). XD36ONECAM=0 = r13's phases.
+M.ONE_CAM = not (os.getenv and os.getenv("XD36ONECAM") == "0")
+M.AMB_IN_CER = not (os.getenv and os.getenv("XD36AMBCER") == "0") -- xd36c14: the chamber's ambient event (notes / stars) keeps playing in the ceremony
+M.CAM_RATE = tonumber(os.getenv and os.getenv("XD36CAMRATE") or "") or 0.55
+-- xd36c14: the clip time is not one rate: Dolphin c3 runs ~1.0 a tick up the wall, ~0.5 in the tunnel, ~0.25 after the
+-- cut (the game's frame rate drops under the particles: the module's camera / stage advance per GAME frame). Knots (frame
+-- after the A -> camera / clip-4 frame) measured on c3: tilt starts +44, the member leaves the bottom ~+72, straight up the
+-- tunnel ~+182, the white ring at +236, the cut (180) at +372, the end view settled ~+620. RECONSTRUCTED (measured)
+M.TIME_MAP = { { 40, 0 }, { 72, 28 }, { 182, 80 }, { 236, 112 }, { 250, 121 }, { 372, 180.5 }, { 416, 210 }, { 476, 232 }, { 540, 239 }, { 600, 240 } } -- (c14b / c14c: +236..+250 and the creep after the cut were late)
+function M.mapTime(fr)
+  local K = M.TIME_MAP
+  if fr <= K[1][1] then return K[1][2] end
+  for i = 2, #K do
+    local a, b = K[i - 1], K[i]
+    if fr <= b[1] then return a[2] + (b[2] - a[2]) * (fr - a[1]) / (b[1] - a[1]) end
+  end
+  return K[#K][2]
+end
+function M.oneCamAt(fr) -- (pure) the camera frame and the stage clip-4 frame at a frame after the A -- xd36c14
+  if os.getenv and os.getenv("XD36CAMRATE") then
+    local cf = math.max(0, math.min(240, ((fr or 0) - M.DIVE_CAM_START) * M.CAM_RATE))
+    return cf, math.max(0, math.min(248, ((fr or 0) - M.DIVE_START) * M.DIVE_RATE))
+  end
+  local t = M.mapTime(fr or 0)
+  return math.min(240, t), math.min(248, t)
+end
 M.stats = { started = 0, ended = 0, noSeq = 0, purified = 0 }
 
 local function X() return require("src.xd.Xd36Chamber") end
@@ -95,9 +154,10 @@ function M:update(dt)
     local ph = M.phaseAt(self.fr)
     if self.fr == M.T.song then self:song(M.SONG) end
     if self.fr == M.T.fanfare then self:song(M.FANFARE) end
-    if ph == "seq" and not self.e and not self.seqTried then self.seqTried = true; self:startSeq() end
+    if ph == "seq" and self.fr >= M.T.seq + (M.SEQ_DELAY or 0) and not self.e and not self.seqTried then self.seqTried = true; self:startSeq() end
     if ph == "line" and not self.lineOn then self.lineOn = true end
   end
+  if M.AMB_IN_CER and X().AMB_ON ~= false then pcall(self.scr.ambient, self.scr, dt) end -- xd36c14: the hologram's notes / stars run on through the ceremony (Dolphin c3: at the sides +250 .. +360, at the front +660 ..)
   local e = self.e
   if e and e.alive then
     e.t = e.t + dt
@@ -135,17 +195,27 @@ function M:draw(L, ox, oy, s)
   local Xm = X()
   local w, h = math.max(32, math.floor(640 * s)), math.max(32, math.floor(480 * s))
   local ph = M.phaseAt(self.fr)
-  local opts = { set = self.set, time = self.fr / 60, frame = self.fr * 0.5, solid = ph ~= "wait" }
+  local opts = { set = self.set, time = self.fr / 60, frame = self.fr * 0.5, solid = ph ~= "wait" and not M.HOLO_PHASES, variant = 3 } -- xd36c10: the hologram's layer kept
+  opts.noMichael = self.fr >= M.T.seq - M.CAM_TO_SEQ + M.MICHAEL_OFF -- xd36c3: Michael hidden 0.3 s after the way in's camera starts (0x80087EEC)
   if ph ~= "wait" and ph ~= "dive" then opts.faceYaw = function(it) if it.shadow then return M.SEQ_YAW end end end -- xd36c2: from the close look on, the Shadow POKeMON is the sequence's battler: the sequence's own orientation (yaw 0, towards its camera)
   if ph == "dive" then
     local k = self.fr - M.T.dive
     local cf = k <= M.T.tunnel and k or M.T.tunnel + (k - M.T.tunnel) * M.TUNNEL_RATE
-    opts.cam, opts.camFrame, opts.clip, opts.frame = Xm.CAM.dive, cf, M.DIVE_CLIP, k
-  elseif ph == "close" then opts.cam, opts.camFrame, opts.clip, opts.frame, opts.camAt = Xm.CAM.close, 0, M.CLOSE_CLIP, self.fr - M.T.close, M.CLOSE_AT
+    local sf = k
+    if M.DIVE_RATE then -- xd36c13: the stage's clip at 0.5 a tick from +40; the camera as r2's (1.0, then the creep) from +44
+      sf = math.max(0, self.fr - M.DIVE_START) * M.DIVE_RATE
+      local kc = math.max(0, self.fr - M.DIVE_CAM_START)
+      cf = M.DIVE_CAM_RATE and kc * M.DIVE_CAM_RATE or (kc <= M.T.tunnel and kc or M.T.tunnel + (kc - M.T.tunnel) * M.TUNNEL_RATE)
+    end
+    opts.cam, opts.camFrame, opts.clip, opts.frame = Xm.CAM.dive, cf, M.DIVE_CLIP, sf
+  elseif ph == "close" then opts.cam, opts.camFrame, opts.clip, opts.frame, opts.camAt = Xm.CAM.close, 0, M.CLOSE_CLIP, (self.fr - M.T.close) * (M.CLOSE_RATE or 1), M.CLOSE_AT
   elseif ph == "seq" or ph == "after" or ph == "line" then
-    opts.solid = true
+    opts.solid = not M.HOLO_PHASES -- xd36c10 (was: true)
     local e = self.e
-    if ph ~= "seq" or self.fr >= M.T.seqClose then opts.cam, opts.camFrame, opts.clip, opts.frame, opts.camAt = Xm.CAM.close, 0, M.CLOSE_CLIP, self.fr, M.AFTER_AT end -- Dolphin: after the sequence the close camera holds on the purified POKeMON
+    if M.SEQ_VIEW and (e or ph ~= "seq") then -- xd36c13: Dolphin's fixed view from the sequence to the end (see M.SEQ_VIEW)
+      local V, Y = M.SEQ_VIEW, Xm.MID_Y
+      opts.camAt = { 0, Y + V.dy + V.ey * V.k, V.ez * V.k, 0, Y + V.dy, 0, V.fov }
+    elseif not (M.SEQ_CAM and e) and (ph ~= "seq" or self.fr >= M.T.seqClose) then opts.cam, opts.camFrame, opts.clip, opts.frame, opts.camAt = Xm.CAM.close, 0, M.CLOSE_CLIP, self.fr, M.AFTER_AT end -- Dolphin: after the sequence the close camera holds on the purified POKeMON
     local cam = M.SEQ_CAM and e and require("src.xd.Xd30Evo").camOf(f, e.id)
     if e then local screen, tints, stageTint = SP().colours({ e.s }); opts.tint, opts.stageTint, opts.screen = tints and tints[e.a], stageTint, screen end
     if cam then
@@ -156,7 +226,7 @@ function M:draw(L, ox, oy, s)
       local ev = X30.evoK(f)
       local mon = Xm.mon(f, self.m.species)
       local off = X30.boxOffset(e.s.def, mon and mon.m.rec, ev and ev.box)
-      local sc = X30.sizeScale(ev, X30.sizeClass(f, mon and mon.archive), e.s.def and e.s.def.flags)
+      local sc = M.SEQ_CAM_K or X30.sizeScale(ev, X30.sizeClass(f, mon and mon.archive), e.s.def and e.s.def.flags)
       local px, py, pz = 0, Xm.MID_Y, 0
       opts.camAt = { px + off[1] + ex * sc, py + off[2] + ey * sc, pz + off[3] + ez * sc, px + off[1] + ax * sc, py + off[2] + ay * sc, pz + off[3] + az * sc, fov }
       local screen, tints, stageTint = SP().colours({ e.s })
@@ -173,22 +243,59 @@ function M:draw(L, ox, oy, s)
       for _, ma in ipairs(SP().liveModels({ e.s })) do pcall(ma.draw, ma, vp2, view2, { flipY = -1, texMatrix = true }) end
     end
   end
-  local cv, vp = Xm.renderHolo(f, w, h, opts)
-  g.setColor(1, 1, 1, 1)
-  g.draw(cv, ox, oy)
+  if M.ONE_CAM and ph ~= "wait" then -- xd36c14: the way-in camera and clip 4 run on through every phase (see M.ONE_CAM)
+    local cf, sf = M.oneCamAt(self.fr)
+    opts.cam, opts.camFrame, opts.clip, opts.frame, opts.camAt = Xm.CAM.dive, cf, M.DIVE_CLIP, sf, nil
+  end
   local e = self.e
-  if e and vp and ph == "seq" then
+  local drawSeq
+  drawSeq = function(vp, ox, oy)
+    e.app.vp = vp -- xd36c6: SeqPlayer1.P.draw reads the depth from app.vp (XD-BFX)
     e.app.project = function(_, _, _, px, py, pz)
       local cx = vp[1] * px + vp[2] * py + vp[3] * pz + vp[4]
       local cy = vp[5] * px + vp[6] * py + vp[7] * pz + vp[8]
       local cw = vp[13] * px + vp[14] * py + vp[15] * pz + vp[16]
       if cw <= 0.001 then return nil end
-      return ox + (cx / cw * 0.5 + 0.5) * w, oy + (0.5 - cy / cw * 0.5) * h
+      return ox + (cx / cw * 0.5 + 0.5) * w, oy + (0.5 - cy / cw * 0.5) * h, cw -- xd36c6: the depth (SeqPlayer1's sort)
     end
-    g.push("all")
-    pcall(SP().draw, e.app, e.s, L, { s = 1, ox = 0, oy = 0 })
-    g.pop()
+    if M.SEQ_SCALE then -- xd36c10: the sequence rides the hologram POKeMON at its member size (0x80089918's scale): its generators' places and sizes too (Dolphin c3 +476: the sphere about 2.5 x the port's)
+      local mon = Xm.mon(f, self.m.species)
+      local k = mon and mon.scale36 or 1
+      e.app.fx1seqs = e.app.fx1seqs or {}; e.s.genScale = k
+      local CB = require("src.colosseum.battle.Cam36Battle")
+      local jw = CB.jointWorld
+      -- xd36c11: a sequence with head flag 0x4000 (wzx_relive_main) is placed at the battler's BOX CENTRE (as its camera,
+      -- Xd30Evo.boxOffset; r10 drew the sphere at the feet: its generator is role 1, motion row joint 0 = the root)
+      local X30 = require("src.xd.Xd30Evo")
+      local ev = X30.evoK(f)
+      local bo = M.BOX_CENTRE and X30.boxOffset(e.s.def, mon and mon.m.rec, ev and ev.box) or { 0, 0, 0 }
+      CB.jointWorld = function(a, j) -- the joints' places about the battler at the same scale (this draw only)
+        local p = jw(a, j)
+        if p and a == e.s.a then local ax, ay, az = a.x or 0, a.y or 0, a.z or 0; p = { ax + (p[1] - ax + bo[1]) * k, ay + (p[2] - ay + bo[2]) * k, az + (p[3] - az + bo[3]) * k } end
+        return p
+      end
+      g.push("all")
+      pcall(SP().draw, e.app, e.s, L, { s = 1, ox = 0, oy = 0 })
+      g.pop()
+      CB.jointWorld = jw
+    else
+      g.push("all")
+      pcall(SP().draw, e.app, e.s, L, { s = 1, ox = 0, oy = 0 })
+      g.pop()
+    end
   end
+  -- xd36c11: the sequence's particles on the members' layer 2 (as the chamber's: the real layer holds the particles) - its
+  -- alpha-blended dark billboards then add nothing (r10: a black dot in the sphere)
+  local seqOn = ph == "seq" or (M.SEQ_DELAY and ph == "after" and e and e.alive) -- xd36c12: the delayed sequence's tail runs into the purified view (Dolphin +661: the streams still out)
+  if e and seqOn and M.SEQ_LAYER2 then opts.layer2Extra = function(vp2) drawSeq(vp2, 0, 0) end end
+  if M.AMB_IN_CER and X().AMB_ON ~= false and scr.drawAmbient then -- xd36c14: the variant's ambient event into layer 2 too (as S:drawHolo)
+    local seqX = opts.layer2Extra
+    opts.layer2Extra = function(vp2, view2) pcall(scr.drawAmbient, scr, vp2, 0, 0, w, h, L); if seqX then seqX(vp2, view2) end end
+  end
+  local cv, vp = Xm.renderHolo(f, w, h, opts)
+  g.setColor(1, 1, 1, 1)
+  g.draw(cv, ox, oy)
+  if e and vp and seqOn and not opts._layer2Extra then drawSeq(vp, ox, oy) end
   -- the SET strip until the overview comes back, then it fades out (Dolphin: gone 20 frames later)
   local sa = 1
   if self.fr >= M.T.seq then sa = math.max(0, 1 - (self.fr - M.T.seq) / M.T.stripOut) end

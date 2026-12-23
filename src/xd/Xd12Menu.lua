@@ -184,6 +184,7 @@ function M.plates34(f, st)
   return ((st and st.vals and st.vals[964]) or 0) >= m.story
 end
 M.SAVE_BACKDROP = true -- xd20 (r24 menus)
+M.FIELD46 = true -- xd46m
 function M.drawSave(ui, bag, L)
   local f = ui.f
   local u = bag.ui
@@ -222,7 +223,7 @@ function M.drawSave(ui, bag, L)
       if not inst then return false end
       W.clock(inst, love.timer.getTime())
       local VAL = { [15339] = 1, [15341] = 2, [15343] = 3, [15345] = 4 }
-      return W.draw(f, inst, ox, oy, s, { backdrops = M.SAVE_BACKDROP, -- xd20 (r24 menus): the window's backdrop part 0x3F2 (kind 3: the set uv_hanyou_bg_00, Xd24Msg)
+      return W.draw(f, inst, ox, oy, s, { backdrops = M.SAVE_BACKDROP and not (M.FIELD46 and u.back and u.back.kind == "menu"), -- xd46m: from START the field shows behind (Dolphin s46 f405), -- xd20 (r24 menus): the window's backdrop part 0x3F2 (kind 3: the set uv_hanyou_bg_00, Xd24Msg)
         show = function(el) return el.e.cb ~= M.SAVE_PLATE_CB or n >= 4 end,
         text = function(el, x, y, w, h, a)
           local k = VAL[el.e.text]

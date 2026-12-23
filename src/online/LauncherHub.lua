@@ -227,6 +227,7 @@ function LH.installedGames()
     end
   end
   pcall(function() require("src.colosseum.online.ColoHubWorld").addInstalled(out, root) end) -- online
+  pcall(function() require("src.online.hub.ZeldaEmbed").addInstalled(out, root) end) -- hubw1: Zelda hub rooms
   return out
 end
 

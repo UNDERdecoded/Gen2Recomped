@@ -84,7 +84,7 @@ function M.snapRamp(r, c, x0, z0)
   local function dn(v, o) return o + math.floor((v - o) / c + 1e-9) * c end
   local ax0, ax1 = min(r[1], r[3]), max(r[1], r[3])
   local az0, az1 = min(r[2], r[4]), max(r[2], r[4])
-  return { up(ax0, x0), up(az0, z0), dn(ax1, x0), dn(az1, z0), r[5] or 0, r[6] or 30, axis = r.axis or "z" }
+  return { up(ax0, x0), up(az0, z0), dn(ax1, x0), dn(az1, z0), r[5] or 0, r[6] or 30, axis = r.axis or "z", draw = r.draw } -- cpol4: draw = false (a stair model stands on the ramp: HmDress / HmGround leave its box steps out)
 end
 function M.raster(sh, x0, z0, x1, z1)
   local c = sh.cell or 8
@@ -500,8 +500,31 @@ function M.build(room)
   -- level boxes' stair-stepped slabs are not drawn (`ground.noLevelDraw`; their collision stays)
   if sh.smoothTops then
     local tops = {}
+    -- cpol2 (coordinator: "the cove cliff's base sand strip"): a lower tier's top ran on under every higher tier (its loop is
+    -- "this tier or higher"), so along a cliff's sea side each lower tier's smoothed outline poked out past the cliff's foot -
+    -- a stack of sand plates (1.6 / 3 / 3.5 / 4 ... u) round the cove's arms. A lower top now keeps 3 cells in from a higher
+    -- tier's edge where that edge falls below it (it still runs under the higher tier where the two meet: no seam there).
+    -- `topsUnder = true` keeps the old rule.
+    local minN = {} -- the lowest walk height within 3 cells (once)
+    local function nearLow(i, j, h)
+      local row = minN[i]
+      if not row then row = {}; minN[i] = row end
+      local m = row[j]
+      if m == nil then
+        m = math.huge
+        for di = -3, 3 do local Hc = H[i + di]; if Hc then for dj = -3, 3 do local v = Hc[j + dj]; if v ~= nil and v < m then m = v end end end end
+        row[j] = m
+      end
+      return m < h
+    end
     for _, h in ipairs(tierList) do
-      local up = function(i, j) local v = H[i] and H[i][j]; return v ~= nil and v >= h and not R[i][j] end
+      local up = function(i, j)
+        local v = H[i] and H[i][j]
+        if v == nil or v < h or R[i][j] then return false end
+        -- (only under a CLIFF tier - 20 u or more, `topsTrimMin`: the low steps' tops keep nesting as before, else their
+        --  near-equal heights met coplanar - the zfight guard)
+        return v == h or sh.topsUnder == true or v < (sh.topsTrimMin or 20) or not nearLow(i, j, h)
+      end
       for _, lp in ipairs(M.loops(grid, up)) do
         local sm = M.smoothLoop(lp, sh)
         if M.loopArea(sm) > 0 then tops[#tops + 1] = { h = h, pts = sm } end

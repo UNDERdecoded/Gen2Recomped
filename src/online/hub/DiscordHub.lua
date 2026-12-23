@@ -516,4 +516,5 @@ function DH.install(Hub)
   end
 end
 
+pcall(function() require("src.online.hub.DiscordInvites").install(DH) end) -- xbi1: invites + device pairing for SDK-less devices (Xbox)
 return DH

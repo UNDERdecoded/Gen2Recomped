@@ -14,7 +14,7 @@ local ROCK = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 56 
 local SAND = { room = "M1_out", mat = 1, px = { 746, 42, 84, 84 }, tile = 40 }
 local GRASS = { room = "M3_out", mat = 1, px = { 520, 8, 236, 112 }, tile = 64 } -- kyogre13: the valley meadow grass (the plaza turf crop drew a striped rectangle with dotted lines)
 local PAVE = { room = "M1_out", mat = 1, px = { 196, 260, 248, 152 }, tile = 36 }
-local LIT = { flag = "e5.lit" }
+local LIT = { any = { { flag = "e5.lit" }, { flag = "e5.done" } } } -- cpol3: E5 done = the beam lit (a save holding e5.done without e5.lit - POSTGAME's fixture slot - kept the reef path dark and the camp cut off: the build-right reach 91k -> 66.5k u2)
 local BEACH = { { -200, 150 }, { -150, 210 }, { -60, 250 }, { 60, 252 }, { 160, 212 }, { 200, 150 }, { 120, 108 }, { 0, 118 }, { -120, 106 } }
 local HEAD = { { -270, 70 }, { -140, 70 }, { -104, 0 }, { -136, -80 }, { -250, -96 }, { -296, -10 } }
 local CAMP = { { 140, -10 }, { 262, -26 }, { 296, -130 }, { 230, -196 }, { 120, -172 }, { 100, -84 } }
@@ -77,7 +77,9 @@ local function inset(pts, d, keep)
 end
 local HOLES15 = { inset(COVE_HOLE, 13, { [15] = true, [16] = true, [17] = true, [18] = true, [19] = true }), BAR, inset(STACK_HOLE, 8) }
 local HOLES = { BEACH, HEAD, CAMP, G_SHELF, S_SHELF, Y_SHELF, -- kyogre13: the outer isles' shelves are land (was GANNET, SKERRY, YARD)
-  { { -184, 156 }, { -116, 156 }, { -116, 56 }, { -184, 56 } },        -- the cliff path's foot
+  -- the cliff path's foot (cpol3: the hole narrowed to the stair's own width north of the beach - the 8-12 u strips either
+  -- side of it were dry SEABED at y 0, a dark pit beside the stair that the audit's reach walked into)
+  { { -184, 156 }, { -116, 156 }, { -116, 108 }, { -127, 108 }, { -127, 56 }, { -177, 56 }, { -177, 108 }, { -184, 108 } },
   { { -218, -110 }, { -166, -110 }, { -166, -64 }, { -218, -64 } },    -- the knoll's stair
   { { -262, -100 }, { -118, -100 }, { -118, -214 }, { -262, -214 } },   -- the knoll
   { { 158, 196 }, { 246, 96 }, { 244, -34 }, { 200, -34 }, { 214, 96 }, { 140, 170 } }, -- the reef path
@@ -121,12 +123,12 @@ return {
         -- kyogre15: SMUGGLER'S COVE (cliff arms 24, the beach 3), BARNACLE BAR (a reef at 3), GULL STACK (kyogre16: its landing
         -- shelf 4, MARLOW's ledge 24 up the rock steps; the stacks and the arch are models in the water)
         { "poly", h = 24, pts = C_WEST }, { "poly", h = 24, pts = C_NORTH }, { "poly", h = 24, pts = C_EAST }, { "poly", h = 3, pts = C_BEACH },
-        { "poly", h = 3, pts = BAR },
+        { "poly", h = 3, pts = BAR }, { "disc", 648, 344, 14, h = 5 }, -- cpol2: a low dune on the bar (not one flat sand plate)
         { "poly", h = 3.5, pts = G_SHELF2 } --[[ (3.5: the outer isles are the h 4 / 5 polys - tests kyogre7 / kyogre12) ]], { "poly", h = 24, pts = G_LEDGE },
       },
       ramps = {
-        { -176, 64, -128, 112, 24, 3, axis = "z" },     -- the cliff path: the beach -> the headland
-        { -214, -104, -170, -72, 48, 24, axis = "z" },  -- the headland -> the lighthouse knoll
+        { -176, 64, -128, 112, 24, 3, axis = "z", draw = false },     -- the cliff path: the beach -> the headland (cpol4: dressed by cpol4.cliff_stair, not box steps)
+        { -214, -104, -170, -72, 48, 24, axis = "z", draw = false },  -- the headland -> the lighthouse knoll (cpol4: cpol4.knoll_stair on the snapped ramp -208..-176)
         { 206, -18, 240, 10, 6, 3, axis = "z" },        -- the reef path -> the camp
         { 164, -820, 188, -772, 24, 3.5, axis = "z" },    -- kyogre16: GULL STACK's rock steps, the shelf -> MARLOW's ledge
       },
@@ -252,6 +254,34 @@ return {
     { id = "h_bush2", piece = "mt_battle.bush_c", x = -150, y = 24, z = 40, f = 0, scale = 1.2 },
     { id = "h_lamp", piece = "original3.lantern_post", x = -170, y = 48, z = -112, f = 0 },
     { id = "h_rock", piece = "desert.stone_b", x = -250, y = 48, z = -190, f = 0 },
+    -- cpol3: the headland's top was one open lawn (build-right density, the stair's foot before the beam is lit: zoom walk
+    -- 0.41, one landmark) - the keeper's net shed and a weathered outcrop standing clear of the cliff's edge (their own
+    -- landmarks, not one blob with the sea), gorse; the way from the stair round them to the knoll's steps stays open
+    -- cpol4 (coordinator: "the headland's net shed reads as a dark box"): the keeper's NET SHED (cpol4.net_shed: pale silvered
+    -- boards, a rust shingle roof, open teal doors, a net and floats under the eave, its drying rack, pots, a barrel), its
+    -- doors to the camera; scale 1.6: the doorway 18 u (Wes 17.5 - at 1.0 it came to his shoulder); the collider its real
+    -- footprint (half sizes, x the scale - the old w 34 / d 26 walled 68 x 52 u off)
+    { id = "cp3_h_shed", piece = "cpol4.net_shed", x = -172, y = 24, z = -32, f = 0, scale = 1.6, coll = { "box", w = 19.5, d = 11.5, x = 1.5, z = 2 } },
+    -- cpol4 (coordinator: "the cliff-path stair is a few huge flat plank tiles"): the two ramps' TIMBER STAIRS - real step
+    -- boards with risers, stringers, a coursed stone base, posts and rope rails (the ramps' box steps are off: draw = false)
+    -- cpol4: the keeper's yard in front of the shed (build-right density, the dark state's stair-head spot: the smaller true
+    -- collider left the lawn too open - zoom walk 0.31 > 0.29): a skiff hauled up on the grass for caulking, fish crates by
+    -- the window, a rope coil; the way from the stair round the shed's east side to the knoll stays open
+    { id = "cp4_h_crates", piece = "original2.fish_crates", x = -152, y = 24, z = -2, f = 10 },
+    { id = "cp4_h_nets", piece = "original2.net_rack", x = -180, y = 24, z = 36, f = 90 },   -- (west of the way north from the stair's head)
+    { id = "cp4_b_crates", piece = "original2.fish_crates", x = -166, y = 3, z = 136, f = 350 }, -- (the beach west of the stair's foot, off the way up from the landing)
+    { id = "cp4_b_rock", piece = "original3.barnacle_rock", x = -118, y = 3, z = 164, f = 200, scale = 1.4, coll = { "cyl", r = 9 } }, -- (south of the way up from the landing)
+    { id = "cp4_h_rope", piece = "original2.rope_coil", x = -164, y = 24, z = 6, f = 0, solid = false },
+    { id = "cp4_stair_cliff", piece = "cpol4.cliff_stair", x = -152, y = 3, z = 88, f = 0, solid = false, seat = false, noSeat = true },
+    { id = "cp4_stair_knoll", piece = "cpol4.knoll_stair", x = -192, y = 24, z = -88, f = 0, solid = false, seat = false, noSeat = true },
+    { id = "cp3_h_crag", piece = "desert.rock_pair_tall", x = -206, y = 24, z = 22, f = 200, scale = 0.8, coll = { "cyl", r = 11 } },
+    { id = "cp3_h_gorse1", piece = "mt_battle.bush_c", x = -200, y = 24, z = 48, f = 40, scale = 1.4 },
+    { id = "cp3_h_gorse2", piece = "mt_battle.bush_a", x = -236, y = 24, z = -44, f = 0, scale = 1.3 },
+    { id = "cp3_h_gorse3", piece = "mt_battle.bush_b", x = -214, y = 24, z = -6, f = 70, scale = 1.3 },
+    -- cpol3: and at the stair's foot - a bleached log washed up east of it, a barnacled rock west of it (the way from the
+    -- stair down the beach to the landing stays open)
+    { id = "cp3_b_log", piece = "original3.fallen_log", x = -104, y = 3, z = 122, f = 20, scale = 1.2, coll = { "box", w = 30, d = 9 } },
+    { id = "cp3_b_rock", piece = "original3.barnacle_rock", x = -190, y = 3, z = 152, f = 120, scale = 1.9, coll = { "cyl", r = 13 } },
     -- the camp: tents of stolen nets, crates, the winch and the bell
     { id = "c_tent1", piece = "original2.net_rack", x = 250, y = 6, z = -60, f = 270 },
     { id = "c_tent2", piece = "original2.net_rack", x = 140, y = 6, z = -110, f = 90 },

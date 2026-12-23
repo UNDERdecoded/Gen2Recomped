@@ -81,7 +81,7 @@ M.NIGHT_ZONES = {
 
 -- DN1 STARLIGHT SURVEY: the STAR SHARDS that glitter at night beside three road stops (road units, beside the stop)
 M.SHARDS = {
-  { id = "r1", room = "plus:road_r1", x = 372 + 96, z = 9000 }, -- daynight3: 40 u south, on the open ground (beside the cart its sparkle was hidden)  -- the relay hut (R1)
+  { id = "r1", room = "plus:road_r1", x = 330, z = 9230 }, -- csys2: on the open sand north of the relay hut (r3's spot stood among the hut's carts, parcels and generator deck - the generator's slab hid the glint; kit csys2 DNGLOW SCAN)  -- the relay hut (R1)
   { id = "r2", room = "plus:road_r2", x = -700 + 96, z = 8000 }, -- the wash camp (R2)
   { id = "r3", room = "plus:road_r3", x = -760 + 96, z = 7600 }, -- the train wreck (R3)
 }

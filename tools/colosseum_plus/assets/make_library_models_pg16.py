@@ -44,11 +44,15 @@ def lib_tunnel_cliff_pg16():
             col.append((x, y, z))
         xt = 6 + 0.32 * th
         col.append((xt + 12, y, th + 1 + 3 * noise.noise(Vector((y * 0.05, 1.1, 0.0)))))   # the top, rounded over
-        col.append((xt + 32, y, th - 8))
-        col.append((xt + 58, y, th * 0.45))                                                 # the back, down into the ridge
-        col.append((xt + 78, y, -6))
+        # cpol2 (coordinator: "the tunnel cliff's back is one flat slab from the side"): the back is a broken, stepped rock
+        # slope spreading into a ridge - ledges every ~third of the drop (a flat shelf, then a short steep riser), each
+        # column's back wandering in and out (gullies and buttresses), down to the ground ~120 u behind the face
+        for k, (dx, fz) in enumerate(((30, 0.84), (54, 0.58), (64, 0.50), (84, 0.30), (96, 0.23), (118, -0.06))):
+            nb = noise.noise(Vector((y * 0.045, k * 0.7, 5.3)))
+            col.append((xt + dx + 9.0 * nb, y, th * fz + (3.5 * noise.noise(Vector((y * 0.08, k * 1.3, 7.1))) if 0 < k < 5 else 0) - (6 if k == 5 else 0)))
         P.append(col)
-    band = [ROCK_DK, ROCK, ROCK_LT, ROCK, ROCK_DK, ROCK_LT, ROCK, ROCK_DK, ROCK_LT, ROCK, ROCK, ROCK, ROCK_DK, ROCK_DK, ROCK_DK]
+    band = [ROCK_DK, ROCK, ROCK_LT, ROCK, ROCK_DK, ROCK_LT, ROCK, ROCK_DK, ROCK_LT, ROCK, ROCK, ROCK,
+            ROCK_LT, ROCK, ROCK_LT, ROCK_DK, ROCK, ROCK_LT, ROCK_DK, ROCK_DK]   # cpol2: the back's shelves pale, its risers darker
     V = [[B.bm.verts.new(q) for q in row] for row in P]
     for i in range(len(P) - 1):
         for j in range(len(P[0]) - 1):
@@ -56,10 +60,10 @@ def lib_tunnel_cliff_pg16():
             if abs(P[i][j][2] - P[i][j + 1][2]) < 0.01 and abs(P[i + 1][j][2] - P[i + 1][j + 1][2]) < 0.01 and abs(P[i][j][0] - P[i][j + 1][0]) < 0.01: continue   # rpol1: a row folded into the top (no area)
             if j <= len(rows) and abs(yc) < R + 20 and zc < 17 + R + 14: continue      # the portal's masonry stands here (rpol1: the face only, not the back)
             f = B.bm.faces.new((V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]))
-            B.tag([f], band[min(j, len(band) - 1)], mi); f.smooth = True
+            B.tag([f], band[min(j, len(band) - 1)], mi); f.smooth = j <= len(rows)   # cpol2: the back faceted (no single smooth sheet)
     # behind the masonry: rock filling up to the face over the arch
     B.box((10, 0, (17 + R + 14 + 60) / 2), (10, 2 * (R + 20), 60 - (17 + R + 14)), ROCK_DK, mi)
-    for k in range(6):                                            # talus at the foot, beyond the wing walls (rpol1: 6)
+    for k in range(3):                                            # talus at the foot, beyond the wing walls (rpol1: 6; cpol2: 3 - the back's budget)
         s = 1 if k % 2 else -1
         B.blob((rnd.uniform(-14, 4), s * rnd.uniform(R + 44, 110), 0), (rnd.uniform(5, 10), rnd.uniform(5, 10), rnd.uniform(3, 7)), 0, 1.0, (ROCK_DK, ROCK, ROCK_LT)[k % 3], mi, rnd, amp=0.3)    # the cut-stone face: two pilaster walls beside the arch, the arch ring, a spandrel and a parapet with a date stone
     for s in (-1, 1):
@@ -81,7 +85,7 @@ def lib_tunnel_cliff_pg16():
             cx = -6 - k * L * math.cos(0.55)
             cy = s * (R + 30) + s * k * L * math.sin(0.55)
             B.box((cx, cy, (34 - k * 9) / 2), (L, 5, 34 - k * 9), STONE if k % 2 else STONE_DK, mi, rot=-ang)
-            if k < 2: B.box((cx, cy, 34 - k * 9 + 0.8), (L + 1, 6, 1.6), STONE_LT, mi, rot=-ang)   # (rpol1: the low step without its cap)
+            if k < 1: B.box((cx, cy, 34 - k * 9 + 0.8), (L + 1, 6, 1.6), STONE_LT, mi, rot=-ang)   # (rpol1: the low step without its cap)
     # the BORE: lighter jambs and vault at its mouth fading to black inside - its depth reads from outside
     for k, (x0, x1, c) in enumerate(((2, 18, BORE_MID), (18, 90, BORE))):
         L = x1 - x0
@@ -91,7 +95,7 @@ def lib_tunnel_cliff_pg16():
         B.box(((x0 + x1) / 2, 0, -0.2), (L, 2 * R, 0.4), c, mi)                   # the floor
     B.box((90, 0, 16), (1, 2 * R, 32), BORE, mi)                                   # the far end (black)
     # the track running in, a ballast apron in front (rpol1: sleepers only where the light reaches, one rail box each)
-    for i in range(7):
+    for i in range(4):   # cpol2: 4 sleepers (the back's rows took the budget; the road's own track runs up to the apron)
         x = -16 + i * 6.5
         B.box((x, 0, 0.5), (2.2, 16.0, 1.0), SLEEPER, mi)
     for s in (-1, 1):

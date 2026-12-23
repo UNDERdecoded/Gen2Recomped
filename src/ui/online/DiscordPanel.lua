@@ -118,6 +118,9 @@ function P.drawCard(self, x, y, w)
     buttons = { { "CANCEL", function() Auth().cancel() end } }
   elseif a.phase == "browser" then
     lines[#lines + 1] = { "Finish signing in in your browser. This page updates by itself.", Pal.ink }
+    if a.pairCode and a.pairUrl then -- xbi1: the device code (Xbox): approve on a phone or PC
+      lines[#lines + 1] = { ("On your phone or PC open %s and type  %s"):format(a.pairUrl, a.pairCode), Pal.gold }
+    end
     if a.shortUrl then
       lines[#lines + 1] = { "On another device: scan the code or open " .. a.shortUrl, Pal.warning }
       showQr = a.shortUrl
@@ -126,6 +129,13 @@ function P.drawCard(self, x, y, w)
       { "OPEN THE PAGE AGAIN", function() if a.url then Auth().openURL(a.url) end end, "accent" },
       { "CANCEL", function() Auth().cancel() end },
     }
+    if a.phase == "browser" and a.via == "direct" then -- adl2: the browser's address, from the clipboard
+      table.insert(buttons, 2, { "PASTE BROWSER ADDRESS", function()
+        local okC, text = pcall(function() return love.system.getClipboardText() end)
+        local ok, why = Auth().pasteRedirect(okC and text or "")
+        if not ok and why then pcall(Auth().notify, "Discord sign-in", why, "warn") end
+      end })
+    end
   else
     lines[#lines + 1] = { "Sign in to show your Discord name here, see which friends are playing, and invite them to your world or a battle.", Pal.warning }
     if st.sdk.installed then

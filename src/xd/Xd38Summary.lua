@@ -260,6 +260,25 @@ function M.cursorMove(m, u)
 end
 
 -- ---- the model ---------------------------------------------------------------------------------------------------------
+-- xd42m: URSARING was framed ~20 % small: the idle clip's FIRST frame has its arms flung out (the widest pose), so the box
+-- the camera fits was wide. Dolphin's move-replace screen (evodol1 l4) shows the arms in. "minpose" = the posed box of the
+-- idle frame (of POSE_SAMPLES spread over the clip) whose largest extent is smallest. RECONSTRUCTED (XD's viewer numbers
+-- are not read); "posed" = xd38m's first frame, "rest" = the model's own box.
+M.FRAME_BOX, M.POSE_SAMPLES = "minpose", 8
+-- (pure over a bounds function) the box with the smallest largest extent: bounds(frame) -> min, max ({x, y, z})
+function M.minPoseBox(bounds, frames, n)
+  n = n or 8
+  local bestMin, bestMax, best
+  for k = 0, n - 1 do
+    local fr = (frames - 1) * k / n
+    local a, b = bounds(fr)
+    if a and b then
+      local ext = math.max(b[1] - a[1], b[2] - a[2], b[3] - a[3])
+      if not best or ext < best then best, bestMin, bestMax = ext, a, b end
+    end
+  end
+  return bestMin, bestMax
+end
 function M.modelView(bag, m, w, h)
   local S = require("src.colosseum.field.FieldSummary17")
   local f = bag.f
@@ -290,10 +309,16 @@ function M.modelView(bag, m, w, h)
   -- numbers are not read)
   local vd = { view = { rotX = M.TURN[1], rotY = M.TURN[2] }, models = {}, zoomDefault = M.ZOOM }
   local r2 = rec
-  pcall(function()
-    local pmin, pmax = require("src.colosseum.plus.legends.LegendSummary").posedBounds(model.mesh, st.clip, 0)
+  if M.FRAME_BOX ~= "rest" then pcall(function() -- xd42m: M.FRAME_BOX = "rest" frames on the model's own box (harness compare)
+    local LS = require("src.colosseum.plus.legends.LegendSummary")
+    local pmin, pmax
+    if M.FRAME_BOX == "minpose" and st.clip and (st.clip.frames or 0) > 1 and not M.POSE_FRAME then
+      pmin, pmax = M.minPoseBox(function(fr) return LS.posedBounds(model.mesh, st.clip, fr) end, st.clip.frames, M.POSE_SAMPLES)
+    else
+      pmin, pmax = LS.posedBounds(model.mesh, st.clip, M.POSE_FRAME or 0)
+    end
     if pmin and pmax then r2 = setmetatable({ bmin = pmin, bmax = pmax }, { __index = rec }) end
-  end)
+  end) end
   st.cam = S.frame(vd, r2, m.species, w / h) or S.frame(vd, rec, m.species, w / h)
   return st
 end

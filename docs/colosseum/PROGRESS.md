@@ -4972,3 +4972,172 @@ Tests: `colosseum_uifx1_test` 64 checks.
 - [ ] KO + switch prompt: not filmed (no state where our lead faints quickly; the A-mash gym battles never lost one).
       Code side: fight 30013 "Use next POKeMON?" is not loaded by an immediate in start.dol; the port opens the party
       page straight after the faint (FixCore1 (c)), which is what the disc's order implies - UNVERIFIED in Dolphin.
+
+## Story round 90 (2026-12-23) - the Shadow reveal vs Dolphin, BATTLE NOW to the end
+
+- [x] Shadow reveal (LEGENDS r32's `M.stopAura` checked against the real game: dolphin2 c56 -> c57 / c58, TRUDLY's MAKUHITA,
+      frame dumps scratch colosseum/r90/dol90/frames r90a / r90b). The real game: send-out line, HUD hidden, Rui's look,
+      then the smoke UNDER each line and gone at once when the line closes; the first battle runs two (0x7729, WES's
+      motions 1 / 2, 0x772A); none in the command phase. From code (0x8022E6F0 -> 0x80208404 phases 0-4, accessor kind
+      0x0D) the port now: tests the battle ROW (17) for the first battle, plays wzx_dark_pokemon_battle / _battle02 (kind 0 /
+      3) under the line(s), STOP / WAIT + REMOVE at the line's close, queues a switch-in's reveal after its send-out
+      line (`battle/ShadowReveal`, switches AURA90_OFF / ROW90_OFF / ORDER90_OFF). Battle lines of several boxes now page
+      (`BattleText` 0x02 / 0x03 -> one msg event a box, Colosseum battles only; `Field21`'s format wrapper passes the flag).
+      Port runs (fh, battle 17 at SPEED 1): rv90b before, rv90d after; sheets r90/sheets/sbs_r90_reveal_1.png / _2.png.
+- [x] BATTLE NOW played to a finished battle (run bn90c: 5 turns, won, WIN / LOSE card, top menu). Fixed: no EXP in Battle
+      Mode (0x802232F4 needs flag 0x24 = kind row +0x08, 0 for kind 12; `Battle19.expAllowed90`, Box25Import f24 from the
+      next import). Sheet r90/sheets/sheet_bn90c_battle_now.png.
+- [ ] Left: the reveal's camera shots 1-4; the smoke's particle look (fx); BATTLE NOW's win line "Player defeated FLEGAL!".
+Tests: `colosseum_round90_test` (git add -f: tests/ is ignored).
+## Story round 91 (2026-12-23) - reveal shots, the smoke's depth, the foe's class, the speaker name in play
+
+- [x] Between battle 17's two reveal lines (code: 0x8022E8EC 0x80208750(mon, move 1, kind 1), 0x802085C4 start,
+      0x80208554 wait, 0x802086E8 remove): the Shadow POKeMON plays move 1's attack sequence (its shot + the attack
+      motion), then the camera takes WES for his motions 1 / 2 (`ShadowReveal` srmove / srwes, MOVE91_OFF). The aura's
+      own shot is the sequence's procedural shot (wzx_dark_pokemon_battle02: flags 0x207A, no camera animation).
+- [x] The smoke: its colours already matched Dolphin (purple pixels p10 / p50 / p90 within a few levels, r90 py/col91.py);
+      Colosseum's particle banks have no empty texture groups (1609 groups, 0 empty: not XD's Xd37Tex gap). What
+      differed is the depth: the battle sequences' particles were drawn over the finished picture. `fx/AuraDepth91`
+      draws the reveal's sequences inside the 3D pass, per-quad depth-tested (Ptcl12's trick).
+- [x] Code 0x25 = the foe trainer's class + name (Dolphin c55 / c57 send-out lines); `battle/FoeName91`. Battle Mode's
+      win line "Player ..." takes the team name (RECONSTRUCTED: no Battle Mode Dolphin reference; the line has no code
+      immediate, it comes from a table).
+- [x] GAPS: the battle-win table's speaker name (0x59) played on cache 78 (r79 run w91a: DAKIM after battle 214).
+- [ ] Left: the aura shot's framing; the smoke still covers more of the POKeMON than Dolphin's.
+Tests: `colosseum_round91_test` (git add -f).
+## Story round 92 (2026-12-23) - own kit appdata, the aura shot read, SNAG LIST and the HO-OH gift played
+
+- [x] Kit: scratch r90/appdata = a full copy of shared_cache78 (13683 files) + r79's front-end files; the fh / feapp /
+      story-driver harnesses (r90/app + drive35 + run92.ps1) now run there (r79/appdata80 no longer written).
+- [x] The aura shot read in play (rv92a): wzx_dark_pokemon_battle02 (flags 0x207A, no camera animation) takes the
+      procedural branch: mode 0, the shot kind drawn at random from flags 0x08 / 0x10 / 0x20 / 0x40 (held / dolly / truck
+      / pan: 0x801D4DA0), distance 20..52.5, the foe's side (far), the box -6.2,-3.6,-3.4..10.2,15.7,5.5. Dolphin's
+      shots vary the same way (r90a f860-f892 close, f972 wider): no deterministic framing to copy; not changed.
+- [x] SNAG LIST played (s92a, keys, d77a_s20): 19 rows, scroll. Seen: a second highlight on row 1, long names touch
+      the TRAINER column, the counts line over the title bar's marker.
+- [x] HO-OH gift played from CONTINUE (ho92b, fixture r73fx_s00): 17594, 17595 (PC: party full), then the field.
+- [ ] Left: the smoke still covers more of the POKeMON than Dolphin's (the generators' joint / spread not compared
+      record by record); the SNAG LIST's layout nits above.## Story round 93 (2026-12-23) - Dolphin states past Pyrite, the step fallback, the SNAG LIST as Dolphin shows it
+
+- [x] Dolphin states past Pyrite (scratch r90 dol90 `py/colram.py`, XD-OPENING's xdram.py re-read for GC6E01): flags by
+      id through native 78 / 82's descriptors (0x80190528: 8-byte rows at [r13 - 0x7884], width b0 & 0x3F, segment
+      (b0 >> 3) & 0x18 of [r13 - 0x7934], bit position u16 +4); the floor change as native 95 (0x80113828: record
+      0x80408378 +0 floor left, +4 room, +8 = 1, +0xC entry) + 0x800FF58C's writes ([r13 - 0x5B44] = 3,
+      [r13 - 0x7D08] = room). K13_gym_done_outside + d77a_s20's 328 flags + floor 36 -> M3_out (Agate) loads with Wes
+      and Rui at entry 0 (w93a); also M2_building_1F, M2_cave_1F_1, D2_cloud_1 (w93b1 / w93cave / w93cloud).
+      `py/wesmove.py` moves Wes (every copy of his position, 16 in MEM1).
+- [x] The step fallback CHECKED and PORTED (`Floor72.FALLBACK`): Dolphin w93qD lifts Wes from y -5 to 41 walking +z at
+      M3_out (-22.5, 133.5); the port (fh fb93_M3_on) ends at (-22.47, 41.00, 139.98), before refused at z 136. Held
+      back: "no floor at all -> y 0".
+- [x] SNAG LIST vs Dolphin (snag93b-d): the trainer column = class + name of the trainer that holds the Shadow id
+      (lowest battle, species + level matching: EMOK's level-100 MAKUHITA row is skipped), the snagged ball (the purple
+      ball in sprite 353's rectangle), font 4, yellow text, the cursor window 0x2E moved per row (the "second
+      highlight" was that window left at row 1), the counts / state lines removed (r92's layout: M.LEGACY). A no
+      longer leaves the list (the game opens a detail page there: not made, GAPS).
+- [x] XD-STORY's `CmdlMesh.OPAQUE_ALPHA` (opaque parts' vertex alpha forced to 1) over vanilla Colosseum: 38 parts in
+      14 rooms change (scratch r90 py/oalpha93b.lua), none with an alpha test, render modes 0x2012 / 0x2016 (alpha
+      from the material) or 0x4012 (from the vertex, opaque); Phenac, Pyrite town, Realgam tower: no part. Filmed
+      before / after (fh, OAOFF=1): no visible change in M2_cave_1F_1 / M2_building_1F / T1_ancient_colo; D2_cloud_1's
+      sea plane under the walkway is now drawn (was a black void; Dolphin shows a light cloud layer there).
+- [ ] Left: the SNAG LIST's detail page; the reveal smoke's generator attach / spread (FX); the move FX rows.
+Tests: `colosseum_round93_test` (12 checks; git add -f).
+## Story round 94 (2026-12-23) - the SNAG LIST in Dolphin's own state (checkpoint)
+
+- [x] r93's port sheet used d77a_s20 (19 snagged) against Dolphin's K13 (2 rows): not the same state. Run s94a (x80/snag94:
+      K13's Shadow flags read from the state - met ids 1, 2, snagged id 1 - harness aid) shows Dolphin's two rows,
+      MAKUHITA with the ball, BAYLEEF without (met, not snagged); sheet scratch r90/sheets/sbs_s94_snaglist_k13.png.
+- [x] When the list fits (10 rows): no X / Search on the title bar (`FieldPdaScreen` drawTop), no scroll arrows
+      (windows 0x2B / 0x2C) and no scroll knob (0x2D) (`SnagList1`), as Dolphin snag93b.
+- [ ] Left for the next round: the Snag List's detail page (Dolphin snag93d); GAPS rows past Pyrite with colram states
+      (Agate, the cave, Realgam) at SPEED 1; D2_cloud_1's cloud layer under the walkway.
+
+## Story round 95 (2026-12-23) - the Snag List's detail page; D2_cloud_1's cloud layer; rooms past Pyrite vs Dolphin
+
+- [x] SNAG LIST detail page (`field/SnagDetail95`; SnagList1: A opens it, B goes back): windows 0x33 (frame) / 0x34
+      (TRAINER / STATS labels + callback elements), the callbacks read from start.dol: 3480 the model only when the
+      +0x16 flag (met in battle) is set (0x8003AFDC); 789 STATS = 14056 Not snagged yet (+0x16 clear) / 14055 Purified
+      (+0x14) / 14054 Heart closed, and the ball beside the plate (sprite 0x161 snagged, 0x160 purified); 791 the trainer
+      (state byte 0 -> 0x371F "?????", 0x8003B2D8); 793 the gender of the kept personality (0x8003B478); 794 the name;
+      795 the message (0x8003AEF0) = 0x801EE544's pick with variable 0x31 = the place.
+- [x] The message table (common_rel r13 - 0x78BC, 8-byte rows v / state / flag / msg; the Shadow row's +0x1E = its
+      run): 0x801EE544 keeps the LAST row whose flag value equals v (flag 0 = always). Read off the disc at run time
+      (scratch r90 py/sh95.lua, imp95.lua): 213 rows for 48 ids, 21 rumour rows (16744 CAIL believes ... SNAGEM
+      HIDEOUT, 16801, 16803, ...). `Shadow22Import` writes `msgs` and `pur` (+0x14) from the next import (no cache bump
+      this round; an older cache uses snag -> 6350, met -> 6351, else 6353).
+- [x] The place: 0x801EE750 / 0x801EEF40 read the SAVE's 12-byte Shadow record by the row's +0x0A (= its own id):
+      +8 the personality, +0xC the floor; the met routine 0x801EE958 (also: the +0x16 flag, the +0x0C flag the first
+      time, the list order at +0x4A4) and the snag routine 0x801EEB34 store the current floor (value 0x4A). The floor
+      -> 0x80115C48 / 0x80115840 = the floor table's +0x24 = floor21 `place`; none -> 6355 PHENAC CITY. Port:
+      `st.snag95[id] = { room, g }` (FieldShop saves / loads it), recorded at battle start (+ the +0x16 flag) and at
+      the snag. Played: fh sn95c (battle 17, M1_houseA_1F): 1358 / 1166 set, the record's room M1_houseA_1F -> 3508
+      MAYOR'S HOUSE, the snag's record kept.
+- [x] Filmed vs Dolphin in K13's state (x80/snag95: K13's flags + records as Dolphin shows them, harness aid):
+      MAKUHITA (snag93d) and BAYLEEF (new Dolphin run snag95b: "Encountered in PHENAC CITY! But SNAG failed!", no ball)
+      - run s95c, sheet scratch r90/sheets/sbs_s95_detail.png. The Shadow tint of the model (x0.8 / x0.6 / blue +) and
+      the violet haze are measured / reconstructed.
+- [x] D2_cloud_1: no change. The low-alpha vertices are material 7 (the room's main geometry, 0x2012 = ALPHA_MAT, PE
+      type 0, not XLU): the GX ignores their alpha, so XD's OPAQUE_ALPHA is right; the same view as Dolphin w93cloud
+      (fh cl95, camera yaw turned) shows the light cloud below the walkway with it, a black void without (sheet
+      sbs_cl95_cloud.png). Nothing changed in the shared CmdlMesh (XD's D7_out unaffected).
+- [x] Rooms past Pyrite vs Dolphin at the same spots (SPEED 1, real app where a checkpoint exists; new Dolphin state
+      w95t1f = colram warp 114): sheet sbs_r95_gaps_rooms.png - the cave, tower 1F and 2F match; Agate's camera is
+      nearer / lower and its stream's look differs (GAPS).
+- [ ] Left: Agate's field camera and stream vs Dolphin; D2_cloud_1's harness camera and the missing red Cipher mark on
+      its turntable (materials 9 / 10); the Snag List's order (met order, save +0x4A4); the detail page's sound and
+      open animation; a list entry for a met-only Shadow whose +0x16 is clear (the portrait is then empty, as the code).
+Tests: `colosseum_round95_test` (32 checks; git add -f).
+
+## Story round 96 (2026-12-23) - the Snag List's order and page change, the portrait haze
+
+- [x] After B the cursor stays on the row opened: Dolphin snag96a (K13: START, P*DA, Snag List, down, A on BAYLEEF, B,
+      frame dump) and the port (s96b) both keep BAYLEEF chosen; the game never resets the choice (0x8003C7C0 +0). The
+      r95 sheet's port "row 1" was its harness opening MAKUHITA (row 1). Nothing to change; checked.
+- [x] The list's order = the order met (0x8003CF38: key 0x801EE0BC = save section 0xF +0x4A4 + id x 0x18, signed,
+      shell-sorted ascending; 0x801EE958 / 0x801EE67C give it at the first meeting from the section's +0 counter).
+      Dolphin K13's MEM1: counter 2, MAKUHITA 0, BAYLEEF 1. Port: `st.snag95[id].order` (SnagDetail95.remember, met call),
+      `SnagList1.rows(..., order)` / `orderOf`; no order (old saves) = -1, then by id.
+- [x] The page change (0x8003C7C0 states 2 / 4): A = sound row 0x24 (0x80166AB8), the list fades out, the page in; B =
+      0x25, the page out, the list in; 0.25 s each (+0x44 steps toward +0x48 by 0x24(r31) / 0.25). Port: `SnagList1`
+      fadeStart / fadeAt / draw (WinAnim7.withAlpha over the page; the title bar stays). Played s96b: 0x24 / 0x25 heard
+      (fx 0x35a / 0x35b), the fades in the shots.
+- [x] The portrait haze (RECONSTRUCTED, the game's effect not decoded): 64 dim violet puffs rising round the body,
+      building up over 0.6 s, a few sparkles; Dolphin f441 cover 17 % p50 (18, 6, 27) p90 (36, 19, 39) vs port 14 %,
+      (22, 9, 27), (31, 15, 41) (r95: 10 %, a bright core p90 (70, 27, 106)). r95's look kept as `aura95`.
+- [x] Read, not fixed: D2_cloud_1 materials 9 / 10 are a far vertical sign quad (x ~1400), not the turntable's red mark
+      (a flat (255, 0, 0) layer of the turntable's own material, not found); Agate's stream materials 4-6 scroll (.cman);
+      texel alpha off for XLU ALPHAMAP-NONE parts tried (no visible change, reverted). GAPS rows updated.
+- [ ] Left: the key block while fading; Dolphin keeps the page frame / portrait up while its text fades; Agate's
+      camera and stream; D2_cloud_1's mark and camera; GAPS rows after Realgam.
+Tests: `colosseum_round96_test` (20 checks; git add -f). Sheet: scratch r90/sheets/sbs_s96_detail_fade.png.
+
+## Story round 97 (2026-12-23) - the Snag List's fades as Dolphin (checkpoint)
+
+- [x] No keys while the page fades (0x8003C7C0 states 2 / 4 only step the fade): `SnagList1.key` returns at once while
+      `s.fx` runs. The fade is made only with a picture (headless tests: none).
+- [x] The text fades over the whole 0.25 s, the frame windows + portrait stay up for its first half (Dolphin snag96a
+      f482-f490): `SnagList1.fadeSplit` (frames min(1, 2m), text m overall); the portrait draws at alpha 1 inside its frame.
+      Played s97a (sheet scratch r90/sheets/sbs_s97_detail_fade.png; the app's long frames shift the shot timing).
+- [ ] Left (next STORY round, coordinator r97 list): Agate's stream layer blend + field camera (ask XD-STORY
+      a11a030459976f7d0 about the room-file camera rows); D2_cloud_1's red mark (a layer of the turntable's material)
+      + camera; GAPS rows after Realgam.
+Tests: `colosseum_round96_test` (23 checks with r97's; git add -f).
+
+## Story round 98 (2026-12-23) - boot order: the first room's layers / TEV; Snag List close as Dolphin
+<!-- r98 -->
+
+- [x] The Snag List detail page (Dolphin snag96a frame by frame): its frames + portrait stay FULLY up while the text
+      fades and vanish at once (f482-f490); on open the frames come at once and the portrait box stays black ~3 frames;
+      the list fades as one. `SnagList1.fadeSplit(m, list)`, `SnagList1.PORTRAIT_IN`, `SnagDetail95` (s.noPortrait).
+      Sheet scratch r90/sheets/sbs_s98_detail_fade.png.
+- [x] ROOT CAUSE of Agate's stream (and every room a CONTINUE starts in): `ColosseumRuntime.boot` ran `mod.newGame`
+      (which loads the first room) BEFORE `Gfx.install` -> `Gfx.installGlobal`, so the CmdlMesh.fromBytes wrappers
+      (GfxTev, GfxLayers, GfxMaterial) missed it: no extra TObj layers / TEV until the next room change
+      (GfxLayers.stats.models 0). Now `Gfx.installGlobal()` runs before newGame. M3_out's stream: the additive caustic
+      mats 8/12/17/18/19 get their MODULATE mask layers back -> fine sparkles on blue as Dolphin w93a. Sheets
+      scratch r90/sheets/sbs_r98_m3_layers.png, sbs_r98_m3_water_crop.png.
+- [ ] Left: the Colosseum field camera (too near / low in M3_out, D2_cloud_1): no room-row table found yet (XD's 0x34-byte
+      rows, XD-STORY's decode in scratch r90 NOTES); the camera module 0x80175800..0x80178800 reads no room table that
+      was found. D2_cloud_1's red Cipher mark: not in the room's layers (mats 1/3/4/5 = clouds / panels), not red vertex
+      colours near the turntable, not in the two anim props (atlas / panel) - likely a set / script model the port does
+      not load. GAPS rows after Realgam.
+Tests: `colosseum_round98_test` (13 checks; new file: git add -f), `colosseum_round96_test` (one r98 check changed).

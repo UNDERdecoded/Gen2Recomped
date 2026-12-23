@@ -177,7 +177,10 @@ function M.natives(s, nat)
   local pl = cls(43)
   pl[61] = function() return s.state and s.state.coupons or 0 end
   pl[63] = function(_, _, n)
-    if s.state then s.state.coupons = math.max(0, (s.state.coupons or 0) + A(n, 1)); s.state.dirty = true end
+    -- xd32s: an integer argument (the native reads an int: a float is cut toward 0). MT. BATTLE's area prize is
+    -- 200 x 0.85^(43.53) - a float (75.43 with 6 members): "received 75.429915819512 POKe COUPONS" and a fractional total
+    local v = A(n, 1); v = v >= 0 and math.floor(v) or math.ceil(v)
+    if s.state then s.state.coupons = math.max(0, math.floor((s.state.coupons or 0) + v)); s.state.dirty = true end
     return 0
   end
   return nat

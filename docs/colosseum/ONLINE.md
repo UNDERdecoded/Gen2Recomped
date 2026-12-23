@@ -1184,3 +1184,68 @@ up), `ColoScreens.lua` (LINK row, ask rows, PLAYERS mark),
   (disp / dispStatus / dispSet / shown) - a story field that must stay
   machine-local needs adding to CoopBattle.SKIP. Field22's snag flag and
   ColoRun's area rule run through the snagger's own Battle19.snagged.
+
+## Hub worlds for XD and the Zelda games (hubw1, 2026-12-23)
+
+<!-- hubw1 -->
+The Link Hub now runs a world for Pokemon XD, A Link to the Past and The
+Minish Cap beside Colosseum's (tools/online-hub/README.md "More worlds").
+
+* **XD is its own family.** XD runs on this runtime (ColoOnline installs in
+  XD), and until now its world hello was Colosseum's, so XD players landed in
+  Colosseum worlds (where no room name matched) and could link Colosseum
+  players, which the discs never do. `ColoCompat.worldGame()` is "xd" while XD
+  runs; the WORLD hello (`ColoWorld.newClient`) then says game / family "xd"
+  with its own map set ("orre_xd"); `ColoCompat.register` adds the family
+  (links with itself only). The cartridge-style hellos (ColoGen3Link /
+  ColoGen3Battle) are unchanged. `CO:hubWorldCode`, `ColoCross8.officialWorld`
+  ask for the running game's world; XD never falls back to a Gen 3 world.
+  The launcher's game pickers now offer XD (LauncherHubScreen.readyGames).
+* **Server:** `WorldEmbed` gives game "xd" its stand-in data
+  (`ColoHubWorld.data("xd")`) and XD's hello; games of the Zelda series go to
+  `src/online/hub/ZeldaEmbed.lua`: a hub-hosted ZeldaSession room
+  (`server = true`: the hub takes no seat, ids 2..65, snapshots relayed only
+  to players near the sender - same Minish Cap room, or the same ALttP world
+  within a 3x3 block of 512-px squares - plus one last update to the players
+  left behind; broadcast events limited to hi / emote / chat, chat cleaned +
+  ChatFilter, names filtered, per-player rate limits). Same face as a WS8
+  world, so pong.worlds / status / the Discord bot list it.
+* **Zelda clients:** the launcher's pending "world" opens LINK PLAY and joins
+  the room (`ZeldaRuntime._launcherHub`); LINK PLAY lists **HUB WORLD** when a
+  known hub has a world for the game; in a room, **SAY SOMETHING** sends a
+  chat line (typed or a phrase), shown to everyone as a toast. Four Swords'
+  mini-game needs a player host, so it is not offered in a hub world.
+* **One bad world never stops the hub** (`Hub.start`): a world whose data
+  path is not its game's cache, or whose port is taken, is SKIPPED (error
+  logged, `status.json skippedWorlds`); the others start. `data = ""` is
+  always fine for colosseum / xd / alttp / minishcap.
+* **GTS:** no Colosseum / XD pool. Neither runtime has a GTS client, and the
+  GTS checks deposits against a pool's `pokemon.lua` (a disc cache has none).
+  Colosseum already trades with R/S/E and FR/LG directly and in worlds
+  (ColoGen3Link, GEN 3 LINKS; the hub's Colosseum world admits Gen 3 players,
+  ColoCross8). XD has no Gen 3 codec yet (ColoGen3 needs the national-number
+  table `colosseum_online4.lua`, which XD's import does not write), so XD
+  trades with XD only. The real XD trades with the GBA games: that is a port
+  gap (an XD national table + ColoGen3 for XD), not a hub change.
+* **VPS (the user's):** copy the uploaded data into place and add four
+  `worlds` entries on free ports (7779 and 7781-7790 are used):
+
+```sh
+for g in colosseum xd alttp minishcap; do
+  mkdir -p /opt/linkhub/gamedata/$g
+  cp -a /root/gd/$g/data/generated/. /opt/linkhub/gamedata/$g/
+done
+```
+
+```lua
+  { game = "colosseum", data = "/opt/linkhub/gamedata/colosseum", port = 7791, name = "ORRE (COLOSSEUM)", cap = 1000, public = true },
+  { game = "xd",        data = "/opt/linkhub/gamedata/xd",        port = 7792, name = "ORRE (XD)",        cap = 1000, public = true },
+  { game = "alttp",     data = "/opt/linkhub/gamedata/alttp",     port = 7793, name = "HYRULE (A LINK TO THE PAST)", cap = 64, public = true },
+  { game = "minishcap", data = "/opt/linkhub/gamedata/minishcap", port = 7794, name = "HYRULE (THE MINISH CAP)",     cap = 64, public = true },
+```
+
+  Open UDP 7791-7794 in the firewall, redeploy src/ + tools/online-hub
+  (update_vps.ps1), restart the service; the log prints each world's code
+  and `SKIPPED` for any bad entry. Tests: tests/online_hubworlds_test.lua
+  (headless) and a live loopback run (kit scratch_claude/hubw1/live: the real
+  hub, two UDP clients per world, presence + chat).

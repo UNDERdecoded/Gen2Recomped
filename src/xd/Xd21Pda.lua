@@ -30,6 +30,13 @@ D.ROWS = { [15184] = "shadow", [15182] = "memo", [15183] = "mailbox", [15361] = 
 D.ORDER = { "shadow", "memo", "mailbox", "cancel" } -- the window's order without the Spot Monitor
 
 local GREEN = { 0.35, 0.95, 0.4 }
+D.BACKDROPS = nil -- xd44m: { 0x340, 0x382 } = pda_add_func_00 / pda_switch_00 (kind 3 parts of window 0x6B) drew only the Spot Monitor's small switch pieces - not the device: off
+D.ROW_SIZE, D.CARD_SIZE, D.HELP_SIZE = 22, 19, 21 -- xd44m: Dolphin f451's menu rows / card / help line sizes (round 21's 17 / 17 / 16 were ~25 % small)
+D.BAR, D.BAR_W, D.ROW_OFF = { 0.42, 0.62, 0.36, 0.95 }, 150, { 1, 1, 1 } -- xd44m: the chosen row's green bar (f451), the others white
+D.LABEL, D.VALUE_SIZE = { 0.21, 0.61, 0.51 }, 21 -- xd46m: Dolphin f451's card - teal labels / name (~ 52, 155, 128), the values in font 0
+D.CARD47 = { dy = { [15191] = -1, [15192] = -2, [15193] = -2, [15194] = -2, [15195] = -2, [15196] = -6, [15197] = -6, [15198] = -6 }, idDy = -6 } -- xd47m: the card's text as Dolphin f451 (Xd47Pda: label / value fonts; dy = per-text offsets in 640 x 480 units)
+D.DEVICE = true -- xd44m: the device model behind the window, framed as Dolphin p44 f451 (XdPda.drawDevice44)
+D.stats = {}
 
 function D.inst(p)
   local W = require("src.xd.Xd21Win")
@@ -64,6 +71,18 @@ function D.drawTop(p, L)
   local g = love.graphics
   p.rects = {}
   local idValue = ("%05d"):format((st.trainerId or (st.party and st.party[1] and st.party[1].otId) or 0) % 65536)
+  if D.BACKDROPS then -- xd44m: the window's full-screen picture sets (the device's two round screens and frame; Dolphin p44 f451)
+    local X24 = require("src.xd.Xd24Msg")
+    local now = love.timer.getTime()
+    local dt = p._bd44 and math.min(0.1, now - p._bd44) or 0
+    p._bd44 = now
+    g.setColor(0, 0, 0, 1); g.rectangle("fill", L.view.x, L.view.y, L.view.w, L.view.h)
+    for _, part in ipairs(D.BACKDROPS) do
+      if pcall(X24.drawBackdrop, p.f, W.doc(p.f.cache), part, 0, 0, 640, 480, { 255, 255, 255, 255 }, ox, oy, s, dt) then D.stats.backdrops = (D.stats.backdrops or 0) + 1 end
+    end
+  end
+  if D.DEVICE and p.drawDevice44 then pcall(p.drawDevice44, p, L, ox, oy, s) end -- xd44m
+  if D.DEVICE and p.dev then pcall(require("src.xd.Xd46Pda").drawLamp, p, ox, oy, s, sel) end -- xd46m: the chosen row's lamp lit (Dolphin p44 f451 / 851 / 1301)
   W.draw(p.f, inst, ox, oy, s, {
     show = function(el) local r = D.ROWS[el.e.text]; return r ~= "spot" end,
     text = function(el, x, y, w, h, a)
@@ -71,26 +90,42 @@ function D.drawTop(p, L)
       local row = D.ROWS[id]
       local raw = p:msg(id) or ""
       local t = raw
-      if id == D.TEXT.moneyV then t = D.fill(p.text[id], { P = st.money or 0 })
+      if id == D.TEXT.moneyV then t = D.fill(p.text[id], { P = require("src.xd.Xd46Pda").commas(st.money or 0) }) -- xd46m: "5,000" as Dolphin f451
       elseif id == D.TEXT.couponsV then t = D.fill(p.text[id], { P = st.coupons or 0 })
       elseif id == D.TEXT.timeV then t = D.fill(p.text[id], vars)
       elseif id == D.TEXT.name then t = D.fill(p.text[id], vars) end
       local col = { 1, 1, 1, a }
       if row then
         local on = row == sel
-        col = on and { 1, 1, 1, a } or { 0.6, 0.75, 0.7, a }
+        col = on and { 1, 1, 1, a } or (D.ROW_OFF or { 0.6, 0.75, 0.7, a }) -- xd44m: Dolphin f451: the rows white, the chosen on a green bar
+        if D.ROW_OFF then col = { D.ROW_OFF[1], D.ROW_OFF[2], D.ROW_OFF[3], a } end
         if on then
-          g.setColor(0.1, 0.45, 0.42, 0.55 * a); g.rectangle("fill", ox + (x - 8) * s, oy + (y - 4) * s, (w + 16) * s, (h + 8) * s, 6 * s)
+          local bc = D.BAR or { 0.1, 0.45, 0.42, 0.55 }
+          local ok48, d48 = pcall(require("src.xd.Xd48Pda").bar, ox, oy, s, y - 4, h + 8, a) -- xd48m: the bar between the two screens' rims (Dolphin p44)
+          if not (ok48 and d48) then g.setColor(bc[1], bc[2], bc[3], bc[4] * a); g.rectangle("fill", ox + (x - 8) * s, oy + (y - 4) * s, (D.BAR_W or (w + 16)) * s, (h + 8) * s, (D.BAR and 0 or 6) * s) end
         end
         for k, r in ipairs(D.ORDER) do if r == row then p.rects[k] = { x = ox + (x - 8) * s, y = oy + (y - 6) * s, w = (w + 16) * s, h = (h + 12) * s } end end
       elseif id == D.TEXT.id or id == D.TEXT.money or id == D.TEXT.coupons or id == D.TEXT.time or id == D.TEXT.name then
         col = { GREEN[1], GREEN[2], GREEN[3], a }
+        if D.LABEL then col = { D.LABEL[1], D.LABEL[2], D.LABEL[3], a } end -- xd46m
       end
-      p:tx(t, ox + x * s, oy + (y + (h - 18) / 2) * s, 17 * s, col)
+      local sz = row and (D.ROW_SIZE or 17) or (D.CARD_SIZE or 17) -- xd44m
+      if not row and D.VALUE_SIZE and (id == D.TEXT.moneyV or id == D.TEXT.couponsV or id == D.TEXT.timeV or id == D.TEXT.name) then sz = D.VALUE_SIZE end -- xd46m: the values in the large font (Dolphin f451)
+      local X47 = D.CARD47 and require("src.xd.Xd47Pda")
+      if X47 and not row then -- xd47m: Dolphin f451's card - labels font 1 condensed, values / name font 0 at 22, tops at y + TEXT_DY
+        local dy = (D.CARD47.dy or {})[id] or 0
+        if id == D.TEXT.id or id == D.TEXT.money or id == D.TEXT.coupons or id == D.TEXT.time then
+          if X47.label(p, t, ox + x * s, oy + (y + dy) * s, s, col) then return end
+        else sz = X47.VALUE_SIZE end
+        p:tx(t, ox + x * s, oy + (y + dy) * s, sz * s, col)
+        return
+      end
+      if row then local ok48, d48 = pcall(require("src.xd.Xd48Pda").rowText, p, t, ox + x * s, oy + (y + (h - 18) / 2) * s, sz * s, s, col); if ok48 and d48 then return end end -- xd48m: the rows' tops / width as Dolphin p44
+      p:tx(t, ox + x * s, oy + (y + (h - 18) / 2) * s, sz * s, col)
     end,
     other = function(el, x, y, w, h, a)
       local e = el.e
-      if e.text == 0 and e.w == 90 and e.h == 18 and e.y == 151 then p:tx(idValue, ox + x * s, oy + y * s, 17 * s, { 1, 1, 1, a }) end -- ID No.'s number
+      if e.text == 0 and e.w == 90 and e.h == 18 and e.y == 151 then if D.CARD47 then local X47 = require("src.xd.Xd47Pda"); p:tx(idValue, ox + (x + X47.ID_INDENT) * s, oy + (y + (D.CARD47.idDy or 0)) * s, X47.VALUE_SIZE * s, { 1, 1, 1, a }) else p:tx(idValue, ox + (x + (D.VALUE_SIZE and 20 or 0)) * s, oy + y * s, (D.VALUE_SIZE or 17) * s, { 1, 1, 1, a }) end end -- xd47m: CARD47 -- ID No.'s number (xd46m: the large font, indented as Dolphin f451)
       if e.part == 0 and e.w == 130 and e.h == 104 and p.portrait then -- the portrait spot
         local _, _, _, qh = p.portraitQuad:getViewport()
         local _, _, qw = p.portraitQuad:getViewport()
@@ -101,7 +136,7 @@ function D.drawTop(p, L)
         local help = ({ shadow = p.MSGHELP and p.MSGHELP.shadow })[k]
         local P = require("src.xd.XdPda")
         local hid = ({ shadow = P.MSG.helpShadow, memo = P.MSG.helpMemo, mailbox = P.MSG.helpMail, cancel = P.MSG.helpCancel })[k]
-        p:tx(help or p:msg(hid) or "", ox + x * s, oy + y * s, 16 * s, { 1, 1, 1, a })
+        p:tx(help or p:msg(hid) or "", ox + x * s, oy + y * s, (D.HELP_SIZE or 16) * s, { 1, 1, 1, a }) -- xd44m
       end
     end })
   return true

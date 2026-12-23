@@ -907,4 +907,5 @@ function M.openOver(f, opts)
   return true, m
 end
 
+pcall(function() local F = require("src.xd.Xd46Font"); F.wrap(Map, "draw"); F.wrap(Map, "drawTrip") end) -- xd46m: the game's font (Xd46Font)
 return M

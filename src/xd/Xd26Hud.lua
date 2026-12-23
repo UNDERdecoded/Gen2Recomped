@@ -196,6 +196,7 @@ function M.box(me, doc, gu, win, m, ox, oy, s)
   -- the HP bar
   part(f, doc, 0x96, E[K.hpFrame], ox, oy, s)
   local shown = m.shown or m.hp or 0
+  if me.snag40 and m.caught and m.caughtHp then shown = m.caughtHp end -- xd40b: the snagged POKeMON's box keeps its HP through the snag (Dolphin sn9: a full bar, no FNT; Battle19 zeroes hp at the roll)
   local fp, fw = M.hpFill(shown, m.max, E[K.hpFill].w)
   if fp and fw > 0 then part(f, doc, fp, E[K.hpFill], ox, oy, s, fw) end
   -- the face
@@ -211,10 +212,12 @@ function M.box(me, doc, gu, win, m, ox, oy, s)
     text(gu, M.FACE.level, tostring(m.level or ""), el.x, el.y + 1, ox, oy, s, "right", el.w)
   end
   local eh = E[K.hp]
+  if M.KIND[win] ~= 0x38 or M.FOE_HP_NUMBERS then -- xd40b: the foe's box shows no HP numbers (Dolphin b224 / sn8 / l401a: element 0xF4 never drawn)
   text(gu, M.FACE.hp, tostring(math.floor(shown + 0.5)), eh.x, eh.y + 1, ox, oy, s, "right", M.HP_NUM_RIGHT)
   text(gu, M.FACE.hp, "/", eh.x + M.HP_SLASH_X, eh.y, ox, oy, s)
   text(gu, M.FACE.hp, tostring(m.max or 0), eh.x, eh.y + 1, ox, oy, s, "right", eh.w)
-  local sp = M.statusPart(m.status or ((m.hp or 1) <= 0 and "fnt" or nil))
+  end -- xd40b
+  local sp = M.statusPart(m.status or ((m.hp or 1) <= 0 and shown <= 0 and "fnt" or nil)) -- xd40b: + shown (the snag's kept HP)
   if sp then part(f, doc, sp, E[K.status], ox, oy, s) end
   M.stats.boxes = M.stats.boxes + 1
   return true
@@ -244,6 +247,7 @@ end
 -- the whole top of the battle screen; false (the caller's round-12 boxes) for doubles or without the tables
 function M.draw(me, ox, oy, s)
   if not M.ON then return false end
+  if me.sim47 then return true end -- xd47m: the opening sim battle's first 1.5 s: no HUD (Dolphin open1 o1 f2130 .. 2190; Xd41Text.simOut47)
   local b = me.b
   if not (b and b.sides and #b.sides[1].active <= 2 and #b.sides[2].active <= 2) then return false end
   local W = require("src.xd.Xd21Win")
@@ -254,16 +258,21 @@ function M.draw(me, ox, oy, s)
   if not gu then return false end
   local doubles = #b.sides[1].active == 2 or #b.sides[2].active == 2 -- xd20 (r27 menus)
   local wins = doubles and { M.DOUBLES.mine, M.DOUBLES.foe } or { { M.MINE }, { M.FOE } }
+  local snag40 = me.snag40 == true -- xd40b: the snag shows only the target's box (Dolphin sn9; Xd40Bfx.snagging)
   for side = 1, 2 do
     for k, win in ipairs(wins[side]) do
       local m = b.sides[side].active[k]
       local a = m and me.actors and me.actors[m]
-      if m and not (a and a.hidden) then M.box(me, doc, gu, win, m, ox, oy, s) end
+      if m and not (a and a.hidden and not (snag40 and side == 2)) and not (snag40 and side == 1) then M.box(me, doc, gu, win, m, ox, oy, s) end -- xd40b: + the snag rule (the target's box stays while its ball shakes)
+      if m and side == 2 then pcall(function() local X48 = require("src.xd.Xd48Hud"); if X48.targetOf(me) == m then X48.outline(els(doc, win), M.EL[M.KIND[win] or win], ox, oy, s) end end) end -- xd48m: the targeted foe's box outlined red (Dolphin d395)
     end
   end
-  M.balls(me, doc, doubles and M.DOUBLES.balls[1] or M.BALLS_MINE, b.sides[1].party or {}, ox, oy, s)
-  M.balls(me, doc, doubles and M.DOUBLES.balls[2] or M.BALLS_FOE, b.sides[2].party or {}, ox, oy, s)
-  M.turn(me, doc, gu, b.turn, ox, oy, s)
+  if snag40 then love.graphics.setColor(1, 1, 1, 1); return true end -- xd40b: no ball rows / turn box during the snag
+  local bw48 = doubles and require("src.xd.Xd48Hud").ballWins(M.DOUBLES.balls) or M.DOUBLES.balls -- xd48m: Dolphin d395's rows above the first boxes (0x42 / 0x44)
+  M.balls(me, doc, doubles and bw48[1] or M.BALLS_MINE, b.sides[1].party or {}, ox, oy, s)
+  M.balls(me, doc, doubles and bw48[2] or M.BALLS_FOE, b.sides[2].party or {}, ox, oy, s)
+  local row48 = me.xdBattle or (me.battle and me.battle.xdBattle)
+  if require("src.xd.Xd48Hud").turnShown(row48 and row48.kind) then M.turn(me, doc, gu, b.turn, ox, oy, s) end -- xd48m: no turn box in the story's battles (Dolphin 224 / 395)
   love.graphics.setColor(1, 1, 1, 1)
   return true
 end

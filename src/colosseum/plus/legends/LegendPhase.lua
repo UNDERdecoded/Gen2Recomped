@@ -48,7 +48,7 @@ function M.events(r, b, ev, mon)
   local kind = type(r.weather) == "string" and W.KIND[r.weather] or r.weather
   r.fired = true
   M.stats.fired = M.stats.fired + 1
-  if r.lineKey then ev[#ev + 1] = { t = "msg", id = r.lineKey, vars = {} } end
+  if r.lineKey then ev[#ev + 1] = { t = "msg", id = r.lineKey, vars = {}, focus = mon } end -- csys2: `focus` = the watched foe (summon/SummonBattle turns the camera to it for the line; nothing else reads it)
   -- legends21: stat stages on the watched foe (pure on b's tables; the turn's "stat" events show it)
   if type(r.boost) == "table" then
     local m = mon or (b and b.sides and b.sides[2] and b.sides[2].active and b.sides[2].active[1])

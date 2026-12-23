@@ -210,6 +210,9 @@ function Host:_launcherHub()
   if a.kind == "host" or a.kind == "join" then
     self:openLink()
     if self.link and self.link.runAction then self.link:runAction(a) end
+  elseif a.kind == "world" and a.code then -- hubw1: a Link Hub's world for this game is a hub-hosted room
+    self:openLink()
+    if self.link and self.link.runAction then self.link:runAction({ kind = "join", code = a.code, hub = true }) end
   else
     self:toast("Online worlds are for the Pokemon games.")
   end
@@ -320,7 +323,9 @@ function Host:_pumpSession()
   if not ok then self:detachSession("Link lost: " .. tostring(err)) return end
   for msg in s:messages() do
     if msg.kind == "snapshot" then self:_call("netApply", msg.peer, msg.data)
-    elseif msg.kind == "event" then self:_call("netEvent", msg.peer, msg.data)
+    elseif msg.kind == "event" then
+      pcall(require("src.online.zelda.ZeldaLinkMenu").onChat, self, msg.peer, msg.data) -- hubw1: a chat line -> the toast + the menu's log
+      self:_call("netEvent", msg.peer, msg.data)
     elseif msg.kind == "join" then
       self:_call("netPeerJoined", msg.peer, msg.data)
       self:toast((msg.data and msg.data.name or ("Player " .. tostring(msg.peer))) .. " joined")

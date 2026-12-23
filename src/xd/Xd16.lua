@@ -11,6 +11,7 @@ function M.install(XS)
   if M._done then return end
   M._done = true
   pcall(function() require("src.xd.Xd16Opening").install(XS) end) -- the opening's rig and its riders
+  pcall(function() require("src.xd.Xd39Lights").install(XS) end) -- xd39o3: a scene file's lights (38.58 / 38.59), after round 15's stubs
 end
 
 return M

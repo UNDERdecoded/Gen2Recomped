@@ -259,6 +259,7 @@ function M.finish(imp)
     local okK, K, TL = pcall(require("src.xd.Xd17Cam").constants, dol)
     if okK and K then cam.K, cam.timelines = K, TL end
     do local okE, E = pcall(require("src.xd.Xd34EvoCam").constants, dol); if okE and E then cam.evo34 = E end end -- xd34: the sequence camera's box factor + size-class scales (Xd30Evo)
+    do local okX, X40 = pcall(require("src.xd.Xd40Cam").constants, dol); if okX and X40 then cam.xd40 = X40 end end -- xd40b7: the code-built shot's constants + zoom timelines (Xd40Cam)
     cam.xd = true
     imp:_write(C36.PATH, "return " .. Base.serialize(cam) .. "\n")
     imp.xd17pkx = nil

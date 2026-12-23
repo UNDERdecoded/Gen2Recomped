@@ -40,6 +40,7 @@ function R.boot(version, extra)
   pcall(function() require("src.colosseum.field.QuitFlush56").register(self) end) -- story56: a window close / love.quit runs this game's quit and waits for the save writers
   pcall(function() require("src.colosseum.plus.PlusBoot").preBoot(self) end) -- plus: a COLOSSEUM+ run (separate save) when the launcher asked for one
   pcall(function() require("src.colosseum.front.FrontBoot").preBoot(self) end) -- front: the game's title + top menu before the field (launcher option skips it)
+  pcall(function() require("src.colosseum.render.gfx.Gfx").installGlobal() end) -- r98: the CmdlMesh wrappers (TEV stage, extra TObj layers, material rules) BEFORE newGame loads the first room: a CONTINUE room lost its layers (M3_out stream masks, GfxLayers stats models 0) until the next room change
   local ok, err = xpcall(function()
     local mod = extra.module or require("src.colosseum")
     self.cache = extra.cache or require("src.colosseum.ColosseumCache").open(self.version)

@@ -3178,7 +3178,16 @@ PowerPC code.
   0x4C) must exist; a battle model from the table at 0x80370840 (row 0x32 = Rui's battle
   model) plays event sequence 0xA0 (wzx_dark_pokemon_look) with the HUD hidden; then lines
   by battle kind (0x11 = the first Shadow battle) and story flag 0x9A0; per-POKeMON done
-  flag field 0xD1.
+  flag field 0xD1. **Story r90 correction**: the "kind" is the accessor's kind 0x0D = the battle ROW
+  (0x8022E8C0, u16), so 0x11 = battle 17 (TRUDLY), not a kind byte. The smoke runs through 0x80208404(mon, 0,
+  r23, phase): r23 = 3 for battle 17 (else 0) -> effect 0xD9 / 0x3A = wzx_dark_pokemon_battle02 /
+  wzx_dark_pokemon_battle; phases 0 load (0x801DDD28), 1 START (0x801DA9E8), 2 WAIT played out (0x801DA94C),
+  3 REMOVE (0x801DA8C4: 0x801DBB10 + 0x801DBDDC), 4 STOP (0x801DA9B4 -> 0x801DBB10). Order: START, line;
+  battle 17: 0x7729 closed, STOP, WES motions 1 / 2 (0x801FBA24), START, 0x772A (+0x772B), STOP; others: line, WAIT,
+  line closed; then the done flag, shot 3 / REMOVE, battle 17: WES motion 3. Dolphin (scratch r90 dol90): the smoke
+  is up under every box and gone within a frame when the line closes.
+* **EXP gate** (story r90): 0x802232F4 returns at once when 0x801F54A4 kind 0x24 (the battle kind row's +0x08)
+  is 0 - kinds 12-16 and 18 on the USA disc; Battle Mode's rows 0x20A / 0x20B are kind 12: no EXP.
 * **The balls' rows** (0x80367AF0, 0x30 bytes, by ball index): in, open, out, down-in,
   throw, snag attack, ball land, miss, poke out, shake, snatched (kind-4 event numbers).
 

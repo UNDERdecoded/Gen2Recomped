@@ -268,7 +268,7 @@ function P.update(app, s)
         if pth then
           -- the path scene's moving joint at its clip frame (0.5 a tick), placed and turned with the battler
           local p = pth.path
-          local fr = math.max(0, math.min(p.frames, math.floor((clock - pth.t0) * 0.5)))
+          local fr = math.max(0, math.min(p.frames, math.floor((clock - pth.t0) * (s.pathRate40 or 0.5)))) -- xd40b6: XD's snag sequences set s.pathRate40 = 1 (Xd40Bfx 13); Colosseum unchanged
           local o = fr * 12
           local m = p.m
           local px, py, pz = P.anchorOf(app, s, pth.r)
@@ -377,10 +377,12 @@ function P.draw(app, s, L, ui)
   local Draw = require("src.colosseum.battle.fx.ParticleDraw1")
   local sc = ui.s or 1
   local m = app.vp
+  m = m or ui.vp -- xd40b5: a caller outside the battle (XD's chamber / ceremony / evolution: app = { f, t, project }) has no app.vp - m[13] threw inside Draw's pcall and NOTHING was drawn (the systems ran, alive, invisible)
   local function project(px, py, pz)
-    local sx, sy2 = app:project(ui, L, px, py, pz)
+    local sx, sy2, d3 = app:project(ui, L, px, py, pz)
     if not sx then return nil end
-    return sx * sc + (ui.ox or 0), sy2 * sc + (ui.oy or 0), m[13] * px + m[14] * py + m[15] * pz + m[16]
+    local depth = m and (m[13] * px + m[14] * py + m[15] * pz + m[16]) or d3 or 1 -- xd40b5: no matrix -> the caller's own depth (a 3rd return) or 1
+    return sx * sc + (ui.ox or 0), sy2 * sc + (ui.oy or 0), depth
   end
   local yaw = math.rad(s.a.facing or 0)
   local cy, sy = math.cos(yaw), math.sin(yaw)
@@ -392,10 +394,12 @@ function P.draw(app, s, L, ui)
   for _, e in ipairs(s.systems) do
     local x, y, z = anchor(app, s, e.r)
     local function world(p) return x + k * (p.x * cy + p.z * sy), y + k * p.y, z + k * (-p.x * sy + p.z * cy) end
+    do local okO, R40 = pcall(function() return app.xd17 and require("src.xd.Xd40Ori").matrix(app, s, e.r) end); if okO and R40 then world = function(p) return x + k * (R40[1][1] * p.x + R40[1][2] * p.y + R40[1][3] * p.z), y + k * (R40[2][1] * p.x + R40[2][2] * p.y + R40[2][3] * p.z), z + k * (R40[3][1] * p.x + R40[3][2] * p.y + R40[3][3] * p.z) end end end -- xd40b7: XD only - a generator on a joint drawn in the joint's frame (Xd40Ori; FLAMETHROWER's +Y emission)
     local saved
-    if k ~= 1 then
+    local kS = s.genSizeScale or k -- xd36c12: a caller's own size factor (XD chamber: the handle's scale sizes the flames, not their spread)
+    if kS ~= 1 then
       saved = {}
-      for i, p in ipairs(e.sys.particles) do saved[i] = p.size; p.size = (p.size or 1) * k end
+      for i, p in ipairs(e.sys.particles) do saved[i] = p.size; p.size = (p.size or 1) * kS end
     end
     local ok, err = pcall(Draw.draw, e.sys, project, e.groups, function(key) return P.image(app.f, key) end,
       { world = world, envShader = s.envShader or app.envShader }) -- fx r4: a caller's PRIM / ENV shader

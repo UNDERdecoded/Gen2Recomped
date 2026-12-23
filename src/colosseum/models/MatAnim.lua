@@ -352,6 +352,7 @@ function MA.ambient(cm)
   local ma = cm.matAnim
   if not ma or MA.OFF then return end
   ma.static61 = true -- story61: the opaque-alpha rule (applyTarget)
+  if cm._maHold then return end -- xd39o4: a script holds this model's material clip (XD 45.19: src/xd/Xd39Lights applies it)
   local list = ma.ambientList
   if not list then
     list = {}

@@ -125,6 +125,22 @@ function Session.admits(myGame, hello)
   return true
 end
 
+-- hubw1: A LINK HUB'S ZELDA WORLD (src/online/hub/ZeldaEmbed) is this same
+-- star with `server = true`: the hub is slot 1 but no player (not in the
+-- roster, never sends a snapshot), guests take ids 2..maxPlayers+1 (up to
+-- SERVER_MAX), and the relay is thinned for a crowd -- snapshots go only to
+-- players near the sender (Session.zoneOf / Session.near: same Minish Cap
+-- room, or the same ALttP world within a 3x3 block of ZONE_PX squares), plus
+-- once to the players it just left; broadcast events are only "hi" /
+-- "emote" / "chat" (chat cleaned and filtered here); per-player rate limits.
+-- The clients are the usual guests: they colour ids above 4 by id % 4.
+Session.SERVER_MAX = 64        -- hubw1
+Session.ZONE_PX = 512          -- hubw1: ALttP's overworld block (8 x 8 per 4096-px world)
+Session.SNAP_RATE = 40         -- hubw1: snapshots a player may send a second (server)
+Session.EV_BURST, Session.EV_REFILL = 20, 0.1   -- hubw1: events (server): burst, seconds per token
+Session.BROADCAST_OK = { hi = true, emote = true, chat = true } -- hubw1
+Session.CHAT_MAX = 80          -- hubw1
+
 local function base(opts)
   local self = setmetatable({}, Session)
   self.game = assert(opts.game, "game id")
@@ -133,7 +149,8 @@ local function base(opts)
   self.inbox = {}
   self.peers = {}        -- id -> { id, name, ch, lastSeen }   (host)
   self.roster = {}       -- id -> { id, name }
-  self.maxPlayers = math.max(2, math.min(Session.MAX_PLAYERS, tonumber(opts.maxPlayers) or 4))
+  self.server = opts.server and true or nil -- hubw1
+  self.maxPlayers = math.max(2, math.min(self.server and Session.SERVER_MAX or Session.MAX_PLAYERS, tonumber(opts.maxPlayers) or 4)) -- hubw1
   self.hello = Session.hello(self.game, self.name)
   self.lastSeq = 0
   self.stats = { sentEv = 0, sentSnap = 0, gotEv = 0, gotSnap = 0 }
@@ -168,7 +185,7 @@ function Session.host(opts)
   self.source = opts.source
   self.pending = {}
   self.epoch = now(self)
-  self.roster[1] = { id = 1, name = self.name }
+  if not self.server then self.roster[1] = { id = 1, name = self.name } end -- hubw1: a hub is no player
   self.lastClock = 0
   return self
 end
@@ -176,7 +193,7 @@ end
 function Session:addSource(src) self.source = src end
 
 local function freeId(self)
-  for id = 2, self.maxPlayers do
+  for id = 2, self.maxPlayers + (self.server and 1 or 0) do -- hubw1: a hub's slot 1 is not a seat
     if not self.roster[id] then return id end
   end
   return nil
@@ -184,7 +201,7 @@ end
 
 function Session:rosterList()
   local out = {}
-  for id = 1, Session.MAX_PLAYERS do
+  for id = 1, math.max(Session.MAX_PLAYERS, (tonumber(self.maxPlayers) or 4) + 1) do -- hubw1: a hub world's ids go past 4
     local r = self.roster[id]
     if r then out[#out + 1] = { id = id, name = r.name } end
   end
@@ -213,6 +230,7 @@ function Session:_admit(p, hello)
     return false
   end
   local name = tostring(hello.name or ("PLAYER " .. id)):sub(1, 16)
+  if self.server then name = Session.serverName(name, id) end -- hubw1
   self.peers[id] = { id = id, name = name, ch = p.ch, lastSeen = now(self) }
   self.roster[id] = { id = id, name = name }
   send(p.ch, { type = "z_welcome", id = id, hostId = 1, players = self:rosterList(),
@@ -274,7 +292,9 @@ function Session:_hostUpdate()
       if type(msg) == "table" then
         p.lastSeen = t
         local ty = msg.type
-        if ty == "z_ev" then
+        if self.server and (ty == "z_ev" or ty == "z_snap") then -- hubw1: a hub world's thinned relay
+          self:_serverRelay(id, p, msg, t)
+        elseif ty == "z_ev" then
           self.stats.gotEv = self.stats.gotEv + 1
           local to = tonumber(msg.to)
           if to == nil or to == 1 then push(self, "event", id, msg.data) end
@@ -306,6 +326,101 @@ function Session:_hostUpdate()
   if t - self.lastClock >= 1 then
     self.lastClock = t
     self:_broadcast({ type = "z_clock", tick = self:tick() }, nil, 1)
+  end
+end
+
+-- --------------------------------------------------------------- hub world (hubw1)
+
+local function cleanText(s, max)
+  local ok, P = pcall(require, "src.online.world.WorldProtocol")
+  if ok and P.cleanText then return P.cleanText(s, max) end
+  if type(s) ~= "string" then return nil end
+  s = s:gsub("[%c]", " "):sub(1, max)
+  return s:match("%S") and s or nil
+end
+
+local function censor(s)
+  local ok, F = pcall(require, "src.online.world.ChatFilter")
+  if ok and F.censor then
+    local okC, out = pcall(F.censor, s)
+    if okC and type(out) == "string" then return out end
+  end
+  return s
+end
+
+-- a hub world's player name: cleaned and filtered (it is shown to strangers)
+function Session.serverName(name, id)
+  return censor(cleanText(name, 16) or ("PLAYER " .. tostring(id)))
+end
+
+-- where a snapshot says its player is: { k = room key, gx, gy } | nil (unknown shape)
+function Session.zoneOf(data)
+  if type(data) ~= "table" then return nil end
+  if data.a ~= nil and data.r ~= nil then -- The Minish Cap: area + room
+    return { k = "r:" .. tostring(tonumber(data.a) or 0) .. ":" .. tostring(tonumber(data.r) or 0) }
+  end
+  if data.w ~= nil then -- A Link to the Past: light / dark world + a block of ZONE_PX
+    local x, y = tonumber(data.x) or 0, tonumber(data.y) or 0
+    return { k = "w:" .. ((data.w == "dw") and "dw" or "lw"),
+             gx = math.floor(x / Session.ZONE_PX), gy = math.floor(y / Session.ZONE_PX) }
+  end
+  return nil
+end
+
+-- may a player in zone b see one in zone a (unknown = yes)
+function Session.near(a, b)
+  if not a or not b then return true end
+  if a.k ~= b.k then return false end
+  if a.gx and b.gx then return math.abs(a.gx - b.gx) <= 1 and math.abs(a.gy - b.gy) <= 1 end
+  return true
+end
+
+local function takeToken(p, t)
+  p.evTokens = p.evTokens or Session.EV_BURST
+  if p.evAt then p.evTokens = math.min(Session.EV_BURST, p.evTokens + (t - p.evAt) / Session.EV_REFILL) end
+  p.evAt = t
+  if p.evTokens >= 1 then p.evTokens = p.evTokens - 1 return true end
+  return false
+end
+
+function Session:_serverRelay(id, p, msg, t)
+  if msg.type == "z_snap" then
+    -- at most SNAP_RATE a second per player (the rest is dropped: latest-wins anyway)
+    local sec = math.floor(t)
+    if p.snapSec ~= sec then p.snapSec, p.snapN = sec, 0 end
+    p.snapN = p.snapN + 1
+    if p.snapN > Session.SNAP_RATE then return end
+    self.stats.gotSnap = self.stats.gotSnap + 1
+    local zone = Session.zoneOf(msg.data)
+    local prev = p.zone
+    local moved = prev and zone and (prev.k ~= zone.k or prev.gx ~= zone.gx or prev.gy ~= zone.gy)
+    p.zone = zone
+    local out = { type = "z_snap", from = id, tick = msg.tick, data = msg.data }
+    local channel = snapChannel(out)
+    for qid, q in pairs(self.peers) do
+      if qid ~= id and (Session.near(zone, q.zone) or (moved and Session.near(prev, q.zone))) then
+        send(q.ch, out, channel)
+      end
+    end
+    return
+  end
+  -- z_ev
+  if not takeToken(p, t) then return end
+  self.stats.gotEv = self.stats.gotEv + 1
+  local data = msg.data
+  local to = tonumber(msg.to)
+  if to == nil then
+    local kind = type(data) == "table" and data.t or nil
+    if not Session.BROADCAST_OK[kind] then return end
+    if kind == "chat" then
+      local text = cleanText(data.text, Session.CHAT_MAX)
+      if not text then return end
+      data = { t = "chat", text = censor(text) }
+      push(self, "event", id, data) -- the hub's log
+    end
+    self:_broadcast({ type = "z_ev", from = id, data = data }, id)
+  elseif to ~= 1 and self.peers[to] then
+    send(self.peers[to].ch, { type = "z_ev", from = id, data = data })
   end
 end
 
@@ -358,7 +473,7 @@ function Session:_guestUpdate()
       elseif ty == "z_welcome" then
         self.localId = tonumber(msg.id)
         self.hostId = tonumber(msg.hostId) or 1
-        self.maxPlayers = tonumber(msg.max) or self.maxPlayers
+        self.maxPlayers = math.max(2, math.min(Session.SERVER_MAX, tonumber(msg.max) or self.maxPlayers)) -- hubw1: a hub world says up to 64
         self.roster = {}
         for _, p in ipairs(msg.players or {}) do
           local id = tonumber(p.id)
@@ -452,7 +567,7 @@ function Session:localIndex() return self.localId end
 function Session:players()
   local out = {}
   for _, r in ipairs(self:rosterList()) do
-    out[#out + 1] = { id = r.id, name = r.name, color = Session.COLORS[r.id],
+    out[#out + 1] = { id = r.id, name = r.name, color = Session.COLORS[((r.id - 1) % 4) + 1], -- hubw1: ids past 4 (hub worlds) wrap
                       isHost = r.id == (self.hostId or 1), me = r.id == self.localId }
   end
   return out

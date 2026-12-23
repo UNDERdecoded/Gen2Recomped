@@ -159,6 +159,7 @@ local function player(scene, name)
   local s = SP().new(app, id, a)
   M.stats.battler, M.stats.row = a.archive, s and s.row and true or false
   if not s then return nil end
+  if M.GENCLS40 ~= false and a.archive then local okK, k = pcall(function() return require("src.xd.Xd37Fx").scaleFor({ f = f }, { a = a }) end); if okK and k then app.fx1seqs = app.fx1seqs or {}; s.genScale = k; M.stats.genScale40 = k end end -- xd40b8: the generators scaled by the POKeMON's size class (0x801D42C4, as Xd37Fx in battle; the battle-only genScale left 1 here): the frame-120 glint sat ~1.6x too far out (XD-MENUS relay)
   e = { name = name, id = id, app = app, a = a, s = s, t = 0, last = love.timer.getTime() }
   scene._seq31 = e
   M.stats.seqs = (M.stats.seqs or 0) + 1
@@ -223,7 +224,14 @@ function M.placeScenes(e)
         pcall(sk.pose, sk, type(a.clip) == "table" and a.clip or nil, a.frame or 0)
         local yaw = math.rad(e.a and e.a.facing or 0)
         local c, s = math.cos(yaw), math.sin(yaw)
-        local P = { c, 0, s, a.x or 0, 0, 1, 0, a.y or 0, -s, 0, c, a.z or 0 }
+        -- xd42m: the placement's POSITION is the record's anchor (role 1 = the battler row's joint, SeqPlayer1.anchorOf), not
+        -- the battler's feet - the rays met on the ground beside TEDDIURSA (r41_evo_sbs run450 / 560; Dolphin: on its body)
+        local px, py, pz = a.x or 0, a.y or 0, a.z or 0
+        if M.ROOT_AT_JOINT ~= false then
+          local okA, ax, ay, az = pcall(SP().anchorOf, e.app, e.s, r)
+          if okA and ax then px, py, pz = ax, ay, az; M.stats.rootJoint = (M.stats.rootJoint or 0) + 1 end
+        end
+        local P = { c, 0, s, px, 0, 1, 0, py, -s, 0, c, pz }
         local W = M.rootReplace(P, sk.world[1])
         local W16 = { W[1], W[2], W[3], W[4], W[5], W[6], W[7], W[8], W[9], W[10], W[11], W[12], 0, 0, 0, 1 }
         a.world = function() return W16 end
@@ -439,6 +447,7 @@ end
 -- xd32: the sequences' own CAMERAS (Xd17Import -> colosseum_cam36.lua seqs[id].cam: eye / interest tracks, fov 55,
 -- 299 frames for the start, 169 for the end; clip frames at 0.5 a tick) through EventCamera.at
 M.CAM_PATH = "data/generated/colosseum_cam36.lua"
+M.POST_CAM, M.POST_CAM_FRAME = true, 0 -- xd42m: the view after the end sequence (see M.draw)
 function M.camOf(f, id)
   if f._cam32 == nil then
     local ok, d = pcall(f.cache.loadLua, f.cache, M.CAM_PATH)
@@ -508,6 +517,17 @@ function M.render(hold, st, stage, w, h, e, scene)
   local cam = e and M.camOf(scene.f, e.id)
   if cam then scene._camLast32 = { cam = cam, frame = math.min(cam.frames, (e.s.clock or 0) * 0.5) } end
   local cl = scene._camLast32
+  -- xd42m: AFTER THE END SEQUENCE Dolphin (evo_full2 f1250 / 1446 / 1701) cuts away from the sequence's close last frame to
+  -- a higher, wider view (the new POKeMON centred and small on the floor disc, as the run's opening shot f193); the port held
+  -- the end camera's last frame. RECONSTRUCTED: the start sequence's camera at M.POST_CAM_FRAME (the scene DAT's own camera
+  -- is not read); a stopped evolution keeps its camera.
+  local p42 = scene and scene._post32
+  if cl and M.POST_CAM ~= false and p42 and p42.seqEnd and not p42.stopped then
+    local D = SP().data(scene.f)
+    local sid = D and D.names and D.names[M.NAMES.run]
+    local sc0 = sid and M.camOf(scene.f, sid)
+    if sc0 then cl = { cam = sc0, frame = M.POST_CAM_FRAME }; M.stats.postCam = (M.stats.postCam or 0) + 1 end
+  end
   if cl and M.SEQ_CAM ~= false then
     local ex, ey, ez, ax, ay, az, fov = require("src.colosseum.EventCamera").at(cl.cam, cl.frame)
     -- xd33: a sequence with head flag 0x4000 (wzx_evolution_start / _end) places its camera at the battler's BOX CENTRE
@@ -661,8 +681,7 @@ function M.fadeTop(f)
     local s = f.evo30
     if s then
       s._fadeTop34 = true
-      local fd = s._fade34
-      if fd then
+      local fd = s._fade34      if fd then
         local g = love.graphics
         g.push("all"); g.origin(); g.setScissor()
         g.setColor(fd.col[1], fd.col[2], fd.col[3], fd.al)

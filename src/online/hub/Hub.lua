@@ -124,11 +124,17 @@ function Hub:start()
 
   if cfg.world.enabled then
     local WorldEmbed = require("src.online.hub.WorldEmbed")
-    local w, why = WorldEmbed.new({ cfg = cfg.world, log = log, dataDir = cfg.dataDir, bind = cfg.bind,
+    local okW, w, why = pcall(WorldEmbed.new, { cfg = cfg.world, log = log, dataDir = cfg.dataDir, bind = cfg.bind,
                                     gts = self.gts, publicAddress = cfg.publicAddress,
                                     lanAddress = cfg.lanAddress, data = self.opts.worldData,
                                     transport = self.opts.worldTransport })
-    if not w then return false, why end
+    if not okW then w, why = nil, w end
+    -- hubw1: one bad world never stops the hub: it is skipped, the error logged
+    if not w then
+      log:error("world %s SKIPPED: %s (the rest of the hub runs)", tostring(cfg.world.game), tostring(why))
+      self.skippedWorlds = self.skippedWorlds or {}
+      self.skippedWorlds[#self.skippedWorlds + 1] = { game = cfg.world.game, why = tostring(why) }
+    end
     self.world = w
   end
   -- one more world per game (cfg.worlds; each keeps its own identity under
@@ -138,12 +144,18 @@ function Hub:start()
   for _, wc in ipairs(cfg.worlds or {}) do
     local WorldEmbed = require("src.online.hub.WorldEmbed")
     local dir = cfg.dataDir .. "/worlds/" .. tostring(wc.game)
-    local w, why = WorldEmbed.new({ cfg = wc, log = log, dataDir = dir, bind = cfg.bind,
+    local okW, w, why = pcall(WorldEmbed.new, { cfg = wc, log = log, dataDir = dir, bind = cfg.bind,
                                     gts = self.gts, publicAddress = cfg.publicAddress,
                                     lanAddress = cfg.lanAddress })
-    if not w then return false, ("%s: %s"):format(tostring(wc.game), tostring(why)) end
-    self.worlds[#self.worlds + 1] = w
-    if not self.world then self.world = w end
+    if not okW then w, why = nil, w end
+    if w then -- hubw1: a bad world is skipped (logged), the others start
+      self.worlds[#self.worlds + 1] = w
+      if not self.world then self.world = w end
+    else
+      log:error("world %s (UDP %s) SKIPPED: %s (the rest of the hub runs)", tostring(wc.game), tostring(wc.port), tostring(why))
+      self.skippedWorlds = self.skippedWorlds or {}
+      self.skippedWorlds[#self.skippedWorlds + 1] = { game = wc.game, port = wc.port, why = tostring(why) }
+    end
   end
   if cfg.admin.key == "" then log:info("admin commands are off (no admin.key)") end
   self:writeStatus()
@@ -472,6 +484,7 @@ function Hub:status()
     world = self.world and { members = self.world.host:count(), cap = self.world.world.cap,
                              code = self.world.code, game = self.world.game } or nil,
     worlds = self:worldList(),
+    skippedWorlds = self.skippedWorlds, -- hubw1: worlds that failed to start (bad data path, port in use)
   }
   return s
 end
@@ -486,4 +499,5 @@ function Hub:writeStatus(final)
 end
 
 pcall(function() require("src.online.hub.DiscordHub").install(Hub) end) -- discord1: optional Discord service (config `discord`)
+pcall(function() require("src.online.hub.OutpostHub").install(Hub) end) -- build5: Colosseum+ outposts - bases + shared blueprints (config `outpost`)
 return Hub

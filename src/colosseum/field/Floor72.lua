@@ -30,7 +30,7 @@ M.ON = true
 -- M1_out 43 up 6-7, M4_subway_1F 1 up 13, M1_gym_1F 1 up 8, M2_building_2F 1 up 7.3 - story r74 corrects round 73,
 -- which counted the last two as fallback cases). Dolphin (r74 kit dol2, K10_gym_in): Wes walked from y 0 onto the
 -- gym's 8-high side floor - but the port's step 5 also reaches it by another way, so it does not decide the limit;
--- no Dolphin state reaches D4_tower_2F / M3_out (the fallback stays held back).
+-- no Dolphin state reaches D4_tower_2F / M3_out (the fallback stays held back). -- r93: checked in Dolphin, ported (below).
 M.STEP_DISC = 18.5
 M.STEP_ON = true
 M.MIN_NY = 0.02 -- FieldCollision.floorAt's own "is a floor" test
@@ -44,11 +44,27 @@ function M.ok(coll, t)
   return false
 end
 
+-- story r93 (-- r93): THE FALLBACK, CHECKED IN DOLPHIN. Kit colosseum/r90 dol90: a state built from K13_gym_done_outside
+-- by poking d77a_s20's story flags and asking for a floor change to M3_out (py/colram.py, run w93a), Wes moved to
+-- (-22.47, -5.04, 133.5) (py/wesmove.py: every copy of his position), then the stick +z for 25 frames (w93qD): he
+-- ended at (-22.5, 41.0, 140.0) - lifted 46 onto the bridge, the scan's case (scratch r90 py/step93b.lua: from
+-- (-22.47, -5.04, 134.59) +z, no floor below the feet + 18.5, the highest 41.0). Sheet r90/sheets/dol_w93q_step_fallback.png.
+-- So the game's "else the highest floor" is ported (M.FALLBACK). RECONSTRUCTED / held back: "no floor at all -> y 0"
+-- (the port still refuses a step onto no floor: its mesh edges stand for walls the port does not have).
+M.FALLBACK = true
+M.stats.fallback = 0
+
 -- the floor a step lands on (Move33 / Partner44): the game's step limit on a disc floor, the port's elsewhere
 function M.floor(coll, x, z, y)
   local FC = require("src.colosseum.field.FieldCollision")
-  local up = (M.STEP_ON and coll and coll.anySlope72) and M.STEP_DISC or FC.STEP
-  return coll:floorAt(x, z, y, up)
+  local disc = M.STEP_ON and coll and coll.anySlope72
+  local up = disc and M.STEP_DISC or FC.STEP
+  local fy, t = coll:floorAt(x, z, y, up)
+  if fy == nil and disc and M.FALLBACK then
+    fy, t = coll:floorAt(x, z, y, 1e6)
+    if fy ~= nil then M.stats.fallback = M.stats.fallback + 1 end
+  end
+  return fy, t
 end
 
 return M

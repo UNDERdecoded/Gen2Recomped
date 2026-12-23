@@ -70,6 +70,17 @@ function M.throwStart(self, e)
   self.actors.srRui = r
   tr.hidden = true
   s.a = r -- the sequence's joints (the ball in the hand) follow the throwing model
+  do -- xd40b5: and the records' times come from the throwing model's row (pkx_rinto_1102 row 7: release word 458, Dolphin ~+115; the trainer's pkx_rinto_0101 row has 560 -> +140)
+    local X17 = require("src.xd.Xd17Battle")
+    local okD, D = pcall(X17.rowsDoc, self.f)
+    local rows = okD and D and D.pkx and D.pkx[r.archive]
+    if rows and rows[mot] and rows[mot].t then
+      local nr = {}
+      for k, v in pairs(s.row or {}) do nr[k] = v end
+      nr.t = rows[mot].t -- only the timing words: the joint words stay the trainer row's (the hand joint the ball sits on)
+      s.row = nr; pcall(X17.unshift, s); M.stats.rowSwap = (M.stats.rowSwap or 0) + 1
+    end
+  end
   local BA = require("src.colosseum.battle.BattleApp")
   BA.MOTION.throw37 = mot
   pcall(self.play, self, r, "throw37")

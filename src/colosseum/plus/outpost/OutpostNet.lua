@@ -66,6 +66,78 @@ function M.encode(room, base, stateOf)
   return out
 end
 
+-- build4: BLUEPRINT SHARING (the hooks for BUILD r5's outpost service): a share code (outpost/OutpostLibrary.shareCode:
+-- "OBZ1:" / "OBT1:" + base64) rides the same service as the base string - member -> host w_relay { sid, m = { op =
+-- "bp_put", s = <code>, name } } to publish, { op = "bp_get" } to ask; the host answers { op = "bp_list", list = { { from,
+-- name, s } } } and the member files each one with OutpostLibrary.receive(s, from, name). Codes are capped (BP_MAX) and carry
+-- no names or IDs beyond the blueprint's own title.
+M.BP_MAX = 64000
+function M.blueprintMsg(code, name)
+  if type(code) ~= "string" or #code > M.BP_MAX then return nil end
+  return { svc = "outpost", op = "bp_put", s = code, name = tostring(name or "BLUEPRINT"):gsub("[^%w _%-]", ""):sub(1, 32) }
+end
+function M.blueprintList(msg)
+  local Lib = require("src.colosseum.plus.outpost.OutpostLibrary")
+  local n = 0
+  if type(msg) == "table" and msg.op == "bp_list" and type(msg.list) == "table" then
+    for _, e in ipairs(msg.list) do
+      if type(e) == "table" and type(e.s) == "string" and #e.s <= M.BP_MAX and Lib.receive(e.s, tostring(e.from or "?"):sub(1, 20), e.name) then n = n + 1 end
+    end
+  end
+  return n
+end
+
+-- build5: OB2 = THE WHOLE BASE as other players see it (BUILD r5, COLOSSEUM_PLUS.md 43.35): OB1 keeps a grid piece's kind /
+-- cell / quarter turn only, so an editor base (storeys, free turns, sizes, materials, colours, mirrored pieces) would arrive
+-- flattened. OB2 = "OB2|<room>|<cx>|<cz>|" + a SHARE CODE (OutpostLibrary.shareCode: zlib'd OBP1 text, base64) of the base's
+-- pieces RELATIVE TO THE PLOT CENTRE; capped at MAX2 characters (the hub's baseMax). Still nothing personal in it.
+M.MAX2 = 32000
+M.TAG2 = "OB2"
+function M.encode2(room, base)
+  if not (base and type(room) == "string") then return nil end
+  local S = require("src.colosseum.plus.outpost.OutpostState")
+  local Lib = require("src.colosseum.plus.outpost.OutpostLibrary")
+  local bp = { v = 1, kind = "outpost_blueprint", name = "BASE", pieces = {}, groups = {} }
+  local function r2(v) return floor(v * 100 + 0.5) / 100 end
+  for _, p in ipairs(base.pieces or {}) do
+    if D.BUILD[p.b] then
+      local t = S.T(p)
+      local q = { b = p.b, x = r2(p.x - base.x), z = r2(p.z - base.z), dy = p.dy, y = (not p.dy) and p.y or nil }
+      for _, k in ipairs({ "rx", "ry", "rz" }) do local v = r2((t[k] or 0) % 360); if v ~= 0 then q[k] = v end end
+      for _, k in ipairs({ "sx", "sy", "sz" }) do local v = r2(t[k] or 1); if v ~= 1 then q[k] = v end end
+      q.mat, q.col, q.mx = p.mat, p.col, p.mx and true or nil
+      bp.pieces[#bp.pieces + 1] = q
+    end
+  end
+  local code, why = Lib.shareCode(bp)
+  if not code then return nil, why end
+  local out = ("%s|%s|%d|%d|%s"):format(M.TAG2, (room:gsub("^plus:", "")), floor(base.x), floor(base.z), code)
+  if #out > M.MAX2 then return nil, "long" end
+  return out, #bp.pieces
+end
+function M.decode2(s)
+  if type(s) ~= "string" or #s > M.MAX2 then return nil end
+  local room, cx, cz, code = s:match("^OB2|([%w_]+)|(%-?%d+)|(%-?%d+)|(OB[ZT]1:[%w%+/=]+)$")
+  if not room then return nil end
+  local Lib = require("src.colosseum.plus.outpost.OutpostLibrary")
+  local bp = Lib.fromCode(code)
+  if not bp then return nil end
+  cx, cz = tonumber(cx), tonumber(cz)
+  local base = { room = "plus:" .. room, x = cx, z = cz, pieces = {}, v2 = true }
+  for i, q in ipairs(bp.pieces) do
+    local p = { n = i, b = q.b, x = cx + q.x, z = cz + q.z, dy = q.dy, y = q.y, rx = q.rx, rz = q.rz, sx = q.sx, sy = q.sy, sz = q.sz, mat = q.mat, col = q.col, mx = q.mx }
+    local ry = (q.ry or 0) % 360
+    if ry % 90 == 0 then p.r = floor(ry / 90) % 4 else p.ry = ry end
+    base.pieces[#base.pieces + 1] = p
+  end
+  return base
+end
+function M.decodeAny(s)
+  if type(s) ~= "string" then return nil end
+  if s:sub(1, 4) == "OB2|" then return M.decode2(s) end
+  return M.decode(s)
+end
+
 function M.decode(s)
   if type(s) ~= "string" or #s > M.MAX_LEN then return nil end
   local tag, room, cx, cz, body = s:match("^(%w+)|([%w_]+)|(%-?%d+)|(%-?%d+)|([%w~]*)$")

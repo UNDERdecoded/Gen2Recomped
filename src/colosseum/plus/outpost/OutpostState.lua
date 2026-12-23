@@ -251,7 +251,7 @@ function M.setT(p, t)
   return p
 end
 -- is the piece's transform the plain grid one (no lift, tilt, free turn or size)?
-function M.plainT(p) return not (p.y or p.rx or p.ry or p.rz or p.sx or p.sy or p.sz) end
+function M.plainT(p) return not (p.y or p.rx or p.ry or p.rz or p.sx or p.sy or p.sz or p.mx) end -- (build4: + mx)
 
 -- the footprint (axis box, road units) of a build `bd` at x, z turned r quarter turns (or a piece `p`: its free turn and size)
 function M.footprint(bd, x, z, r, p)
@@ -283,7 +283,8 @@ function M.matrix(p, wx, wy, wz, dirDeg)
   local r11, r12, r13 = a11 * cz + a12 * sz, -a11 * sz + a12 * cz, a13
   local r21, r22, r23 = a21 * cz + a22 * sz, -a21 * sz + a22 * cz, a23
   local r31, r32, r33 = a31 * cz + a32 * sz, -a31 * sz + a32 * cz, a33
-  return { r11 * t.sx, r12 * t.sy, r13 * t.sz, wx, r21 * t.sx, r22 * t.sy, r23 * t.sz, wy, r31 * t.sx, r32 * t.sy, r33 * t.sz, wz, 0, 0, 0, 1 }
+  local mx = p.mx and -1 or 1 -- build4: a MIRRORED piece (its own X flipped: asymmetric shapes - a roof corner, a door's hinge side - mirror for real)
+  return { r11 * t.sx * mx, r12 * t.sy, r13 * t.sz, wx, r21 * t.sx * mx, r22 * t.sy, r23 * t.sz, wy, r31 * t.sx * mx, r32 * t.sy, r33 * t.sz, wz, 0, 0, 0, 1 }
 end
 
 -- groups (multi-select / group moves in the editor round): pieces carry g; base.groups[g] = { name }
@@ -422,7 +423,8 @@ function M.clean(d)
           local q = { n = floor(num(p.n)), b = p.b, x = num(p.x), z = num(p.z), r = p.r and floor(num(p.r, 0, 3)) or nil,
             y = num(p.y, -64, 256), rx = num(p.rx), ry = num(p.ry), rz = num(p.rz), sx = num(p.sx, 0.1, 20), sy = num(p.sy, 0.1, 20), sz = num(p.sz, 0.1, 20),
             mat = (p.mat and D.MATERIAL[p.mat]) and p.mat or nil, col = D.rgb(p.col) and p.col or nil, g = num(p.g),
-            dy = num(p.dy, -200, 400) } -- build3: the editor's datum height
+            dy = num(p.dy, -200, 400), -- build3: the editor's datum height
+            mx = (p.mx == true or p.mx == 1) or nil } -- build4: a mirrored piece
           base.pieces[#base.pieces + 1] = q
           base.seq = math.max(base.seq, q.n)
         end

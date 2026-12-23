@@ -15,6 +15,7 @@
 -- are not read.
 
 local M = {}
+M.PLAIN_DOTS = true -- xd43m
 
 M.HEAD = { 30, 38, 328, 37 }
 M.STRIP = { 72, 80, 246, 32 }
@@ -24,6 +25,17 @@ M.PITCH = 28
 M.HELP = { 363, 342, 245, 98 }
 M.TEXT = { pockets = { 15001, 15002, 15003, 15004, 15005 }, cancel = 15006, field = 15009 }
 M.GREY, M.BODY = { 0.6, 0.6, 0.62, 0.96 }, { 0.09, 0.09, 0.09, 0.96 }
+-- xd43m: re-measured on Dolphin (kit menus41 frames/a43c f1081 / 1201, the 640 x 480 frame): the windows sit further left,
+-- the rows pitch 30, the text is the font at its own size (round 11's 0.9 drew it ~9 % narrow), the pockets' marks are
+-- plain black discs 40 apart, the count is a yellow X + the number right-aligned (RECONSTRUCTED: still measured, not read)
+M.HEAD = { 10, 38, 350, 39 }
+M.STRIP = { 55, 80, 263, 32 }
+M.LIST = { 10, 95, 352, 345 }
+M.ROW = { 28, 142, 316, 26 }
+M.PITCH = 30
+M.HELP = { 367, 344, 259, 94 }
+M.TS, M.DOT0, M.DOTDX, M.DOTR, M.LABEL_DX, M.HELP_PITCH = 1.0, 51, 40, 13, 24, 24
+M.QTY_X, M.QTY_R, M.YELLOW = 50, 9, { 1, 0.72, 0.05, 1 }
 
 local function text(f, id, fallback)
   if f._pm11 == nil then
@@ -63,7 +75,7 @@ function M.draw(ui, bag, L)
   win(M.LIST)
   local hx, hy, hw, hh = win(M.HEAD, 18)
   local name = text(f, M.TEXT.pockets[tab], "ITEMS")
-  say(name, hx + (hw - ui.g:textWidth(0, name) * 0.9 * s) / 2, hy + 7 * s, 0.9)
+  say(name, hx + (hw - ui.g:textWidth(0, name) * M.TS * s) / 2, hy + 7 * s, M.TS) -- xd43m: M.TS
   g.setColor(1, 1, 1, 1)
   g.polygon("fill", hx + 22 * s, hy + hh / 2, hx + 30 * s, hy + hh / 2 - 7 * s, hx + 30 * s, hy + hh / 2 + 7 * s)
   g.polygon("fill", hx + hw - 22 * s, hy + hh / 2, hx + hw - 30 * s, hy + hh / 2 - 7 * s, hx + hw - 30 * s, hy + hh / 2 + 7 * s)
@@ -71,13 +83,13 @@ function M.draw(ui, bag, L)
   local item = require("src.xd.Xd11Party").pic(ui, "uv_str_item_00")
   local red = item and M.reddest(item)
   for k = 1, 5 do
-    local cx, cy, r = sx + (48 + (k - 1) * 37.5) * s, sy + sh / 2, 12 * s
+    local cx, cy, r = sx + (M.DOT0 + (k - 1) * M.DOTDX) * s, sy + sh / 2, M.DOTR * s -- xd43m
     if k == tab and red then
       local b = red
       g.setColor(1, 1, 1, 1)
       g.draw(item.img, g.newQuad(b[1], b[2], b[3] - b[1], b[4] - b[2], item.w, item.h), cx - r, cy - r, 0, 2 * r / (b[3] - b[1]), 2 * r / (b[4] - b[2]))
     else
-      local dot = item and M.darkDot(item, red) -- xd20: the other pockets' mark = the atlas's own black disc (the part beside the red one)
+      local dot = (not M.PLAIN_DOTS) and item and M.darkDot(item, red) -- xd43m: Dolphin: plain black discs (the atlas cell carried a grey square); xd20: the other pockets' mark = the atlas's own black disc (the part beside the red one)
       if dot then
         g.setColor(1, 1, 1, 1)
         g.draw(item.img, g.newQuad(dot[1], dot[2], dot[3] - dot[1], dot[4] - dot[2], item.w, item.h), cx - r, cy - r, 0, 2 * r / (dot[3] - dot[1]), 2 * r / (dot[4] - dot[2]))
@@ -100,10 +112,11 @@ function M.draw(ui, bag, L)
       g.setColor(0.85, 0.85, 0.85, 1); g.setLineWidth(1.5 * s); g.rectangle("line", x, y, w, h, h / 2, h / 2); g.setLineWidth(1)
       if csr then require("src.xd.Xd10Menu").cursor(ui, x + 3 * s, y + 3 * s, h - 6 * s) end
     end
-    say(label, x + 22 * s, y + 2 * s, 0.9)
-    if id then
-      local q = "x" .. tostring(shop.st.bag[id] or 0)
-      say(q, x + w - 12 * s - ui.g:textWidth(0, q) * 0.9 * s, y + 2 * s, 0.9)
+    say(label, x + M.LABEL_DX * s, y + 2 * s, M.TS, (u.move46 and id == u.move46) and M.YELLOW or nil) -- xd43m; xd46m: the item being moved in yellow
+    if id then -- xd43m: a yellow X, the count right-aligned (Dolphin f1081 "X  5")
+      local q = tostring(shop.st.bag[id] or 0)
+      say("X", x + w - M.QTY_X * s, y + 2 * s, M.TS, M.YELLOW)
+      say(q, x + w - M.QTY_R * s - ui.g:textWidth(0, q) * M.TS * s, y + 2 * s, M.TS)
     end
   end
   -- the help window: the item's description, or "Return to the field."
@@ -117,8 +130,11 @@ function M.draw(ui, bag, L)
     local raw = okX and it and it.d and X20.pm(f, it.d)
     if raw then help = X20.flat(raw) end
   end
-  local lines = ui.g:wrap(0, help, (M.HELP[3] - 28) / 0.9)
-  for k, l in ipairs(lines) do say(l, px + 14 * s, py + (12 + (k - 1) * 22) * s, 0.9) end
+  if u.help46 then help = u.help46 end -- xd46m: the item window's question (Xd46Bag)
+  if u.move46 then help = text(f, 15021, "Move where?") end -- xd46m: MOVE (Xd46Bag)
+  if #list > 0 and not u.help46 and not u.sell49 --[[ xd49m: not in the mart's SELL ]] then pcall(require("src.xd.Xd46Bag").drawMoveSort, ui, bag, L, ox, oy, s) end -- xd46m (xd47m: not under the item window / the quantity prompt - Dolphin t47 f661 / 841): X MOVE / R SORT (window 0x2C elements 199 .. 206)
+  local lines = ui.g:wrap(0, help, (M.HELP[3] - 28) / M.TS)
+  for k, l in ipairs(lines) do say(l, px + 16 * s, py + (12 + (k - 1) * M.HELP_PITCH) * s, M.TS) end -- xd43m
   return true
 end
 

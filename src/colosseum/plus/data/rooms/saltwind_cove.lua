@@ -23,6 +23,7 @@ return {
   kind = "room",
   outdoors = true,
   id = "plus:saltwind_cove",
+  densityClass = "outdoor town", -- cpol2: SALTWIND COVE is a hamlet on the town map (rest house, store, homes, a gym) - its "canyon" ground is the coast's look, not wild country (as cinderstep / sq22_alleys / e6_camp; buildright/rules classOf)
   exitMarks = true, -- polish4: every building's interior gets its way out framed and lit (assets/Buildings -> polish/PolishExit)
   base = "M1_houseA_1F",
   title = "SALTWIND COVE",

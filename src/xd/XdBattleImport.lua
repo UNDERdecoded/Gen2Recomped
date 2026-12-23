@@ -23,8 +23,9 @@
 --            deck's DPKM row, +0x08 u16 the heart gauge, +0x0C 4 x u16 moves
 --     The battle rows name a deck by number: 1 = Story, 4 = Virtual (the
 --     battle sim: battle 14 = Virtual trainer 2, the opening's foe) - the rest
---     RECONSTRUCTED from the decks' order: 2 Colosseum, 3 Hundred, 5 Imasugu,
---     6 Bingo, 7 Sample.
+--     (xd29s, FROM DATA: the DECK header's +0x08) 2 Hundred, 3 Imasugu, 5 Bingo,
+--     6 Colosseum, 7 Sample (was RECONSTRUCTED as 2 Colosseum, 3 Hundred,
+--     5 Imasugu, 6 Bingo).
 --   * common_rel's tables by their slots (the prolog's stores, XdFloors):
 --       BATTLES   0x804E8984 (count -4): 0x3C-byte rows by battle id (native
 --                 42.16's first argument): +0x00 u8 kind, +0x02 u8 style, +0x07 u8
@@ -57,9 +58,9 @@
 local B = {}
 
 B.PATH = "data/generated/xd_battle4.lua"
-B.SLOT = { battles = 0x804E8984, fields = 0x804E897C, species = 0x804EA638, moves = 0x804E87F4, types = 0x804E87CC, balls = 0x804E88CC } -- xd38m: + balls
+B.SLOT = { battles = 0x804E8984, fields = 0x804E897C, species = 0x804EA638, moves = 0x804E87F4, types = 0x804E87CC, balls = 0x804E88CC, classes = 0x804E8954 } -- xd38m: + balls; xd39o3: + the trainer classes
 B.ROW = { battles = 0x3C, fields = 0x18, species = 0x124, moves = 0x38, types = 0x30, trainer = 0x38, mon = 0x20, shadow = 0x18 }
-B.DECK_IDS = { [1] = "Story", [2] = "Colosseum", [3] = "Hundred", [4] = "Virtual", [5] = "Imasugu", [6] = "Bingo", [7] = "Sample" }
+B.DECK_IDS = { [1] = "Story", [2] = "Hundred", [3] = "Imasugu", [4] = "Virtual", [5] = "Bingo", [6] = "Colosseum", [7] = "Sample" } -- xd29s: FROM DATA, each DeckData file's header +0x08 u32 (Story 1, Hundred 2, Imasugu 3, Virtual 4, Bingo 5, Colosseum 6, Sample 7; DarkPokemon 0); the battle rows agree (deck 2's trainers 1..100 = Hundred's 100, deck 6's 1..68 = Colosseum's 68)
 B.SPECIES_MODELS = 0x8040D0A8 -- row 0 empty, row k = species k
 B.TRAINER_MODELS, B.TRAINER_MODEL_ROWS = 0x8040CE90, 67 -- the trainers' battle models (row 0 = the player's), right before the species rows
 B.PKX_MOTIONS, B.PKX_MOTION_COUNT = 0x84, 0x10
@@ -252,6 +253,7 @@ function B.tables(commonRel)
         acc = byte(s, o + 5), chance = byte(s, o + 6), contact = byte(s, o + 7), power = byte(s, o + 0x1A),
         effect = u16(s, o + 0x1C), name = u32(s, o + 0x20), desc = u32(s, o + 0x2C) } -- xd38m: + the description id (+0x2C, 0x8013D4DC field 0x22 -> 0x8013DD78)
       if out.moves[i].pri and out.moves[i].pri >= 128 then out.moves[i].pri = out.moves[i].pri - 256 end
+      do local c = byte(s, o + 0x14); if c == 1 or c == 2 then out.moves[i].cat = c end end -- xd40b7: +0x13 a Shadow move's category (0x8013E7F0: 1 physical / 2 special; other moves 0 = by type), Xd40Shadow
     end
   end
   off, n = slotTable(m, tabs, B.SLOT.types, B.ROW.types, s)
@@ -268,7 +270,21 @@ function B.tables(commonRel)
     out.balls = {}
     for i = 0, math.min(n, 64) - 1 do out.balls[i] = u16(s, off + i * 2) end
   end
+  off, n = slotTable(m, tabs, B.SLOT.classes, 12, s) -- xd39o3 (cache 29): the trainer class table (XD-MENUS' xd41m row)
+  if off then out.classes = B.classRows(s, off, math.min(n, 128)) end
   return out
+end
+
+-- xd39o3: the trainer class table (FORMATS "trainer class table": slot 0x804E8954, 0x0C-byte rows, +0x00 u16 the PAY,
+-- +0x06 u16 the class name id (7001 + k from class 4); 51 rows, 0 .. 3 empty). Dolphin's RAM: class 0 at 0x80B27804.
+-- (pure) rows from the table at off: { [class] = { name, pay } }
+function B.classRows(s, off, n)
+  local rows = {}
+  for c = 0, n - 1 do
+    local r = off + c * 12
+    rows[c] = { name = u16(s, r + 6), pay = u16(s, r) }
+  end
+  return rows
 end
 
 -- start.dol: the species -> model rows (archive id, file word); stops at the first row out of shape

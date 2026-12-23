@@ -156,6 +156,27 @@ function M.costLines(c)
   return out
 end
 
+-- csys2: the height of card c's page (the same lines M.draw writes; the "why" line over the action button included) - the
+-- window is sized to the tallest page so no card's page is cut and no empty band stays under the cards
+M.TEXT = {
+  unknown = "Not found yet. Inscribe a BLANK TOME here, buy one at the BATTLE HALL's BP COUNTER, or find one on the roads.",
+  elder = "Lifts one summon a TIER past what you have proven. Used up when read.",
+  blank = "Crafted at a WORKBENCH. Choose an UNKNOWN TOME card to inscribe it.",
+}
+function M.pageHeight(f, c, W, sc, lh)
+  local K = require("src.colosseum.plus.outpost.OutpostSkin")
+  local pw = W - W * 0.6 - 52 * sc
+  local big, small, wrapL = lh + 4 * sc, lh * 0.9 + 4 * sc, lh * 0.85 + 4 * sc
+  local h = big
+  local function wrapped(key) local ok, t = pcall(K.wrap, f, M.TEXT[key], pw, sc * 0.85); return (ok and type(t) == "table" and #t or 3) * wrapL end
+  if c.kind == "boss" and c.own then h = h + small + lh + 22 * sc + small
+  elseif c.kind == "boss" then h = h + wrapped("unknown") + small
+  else h = h + wrapped(c.kind == "elder" and "elder" or "blank") end
+  local okC, cl = pcall(M.costLines, c)
+  h = h + (okC and #cl or 0) * small
+  return h + lh + 8 * sc
+end
+
 -- ---- drawing (the outpost HUD's pass, wrapped by SummonField) -------------------------------------------------------------------
 function M.draw(f, L)
   local p = M.p
@@ -167,14 +188,22 @@ function M.draw(f, L)
   local now = love.timer.getTime()
   local x0, y0, W, H = K.safe(L, 12 * sc)
   W, H = min(W, 900 * sc), min(H, 560 * sc)
+  local lh = K.lineH(f, sc)
+  local hh = lh + 14 * sc
+  do -- csys2: the window fits its content (r2's fixed 560 left an empty band under the cards): header, the two card rows, the tallest page, the buttons and the hint
+    local cardH = lh * 4.4
+    local rows = math.ceil(#p.cards / M.COLS)
+    local pageH = 0
+    for _, c in ipairs(p.cards) do pageH = max(pageH, M.pageHeight(f, c, W, sc, lh)) end
+    local body = max(rows * cardH + (rows - 1) * 10 * sc, pageH)
+    H = min(H, hh + 22 * sc + body + 24 * sc + lh * 2 + 44 * sc + 10 * sc)
+  end
   local ox = L.view.x + (L.view.w - W) / 2
   local oy = L.view.y + (L.view.h - H) / 2
   local dy = K.slide(now - p.t0, 30 * sc)
   oy = oy + dy
   g.push("all")
   K.window(f, ox, oy, W, H, now - p.t0)
-  local lh = K.lineH(f, sc)
-  local hh = lh + 14 * sc
   local rest = p.m.rest or 0
   K.header(f, ox + 10 * sc, oy + 10 * sc, W - 20 * sc, hh, p.m.title or "THE SUMMONING SIGNAL", sc)
   K.text(f, rest > 0 and ("RESTING  %d:%02d"):format(floor(rest / 60), rest % 60) or "READY", ox + 10 * sc, oy + 10 * sc + (hh - lh) / 2,
@@ -223,14 +252,14 @@ function M.draw(f, L)
     line("THE OFFERING", K.COL.gold)
   elseif c.kind == "boss" then
     line("UNKNOWN TOME", K.COL.gold, sc)
-    for _, l in ipairs(K.wrap(f, "Not found yet. Inscribe a BLANK TOME here, buy one at the BATTLE HALL's BP COUNTER, or find one on the roads.", pw, sc * 0.85)) do line(l, K.COL.dim, sc * 0.85) end
+    for _, l in ipairs(K.wrap(f, M.TEXT.unknown, pw, sc * 0.85)) do line(l, K.COL.dim, sc * 0.85) end
     line("TO INSCRIBE", K.COL.gold)
   elseif c.kind == "elder" then
     line("ELDER TOME  x" .. c.n, K.COL.gold, sc)
-    for _, l in ipairs(K.wrap(f, "Lifts one summon a TIER past what you have proven. Used up when read.", pw, sc * 0.85)) do line(l, K.COL.dim, sc * 0.85) end
+    for _, l in ipairs(K.wrap(f, M.TEXT.elder, pw, sc * 0.85)) do line(l, K.COL.dim, sc * 0.85) end
   else
     line("BLANK TOME  x" .. c.n, K.COL.gold, sc)
-    for _, l in ipairs(K.wrap(f, "Crafted at a WORKBENCH. Choose an UNKNOWN TOME card to inscribe it.", pw, sc * 0.85)) do line(l, K.COL.dim, sc * 0.85) end
+    for _, l in ipairs(K.wrap(f, M.TEXT.blank, pw, sc * 0.85)) do line(l, K.COL.dim, sc * 0.85) end
   end
   for _, cl in ipairs(M.costLines(c)) do line(cl[1], cl[2] and K.COL.green or K.COL.red) end
   -- the buttons

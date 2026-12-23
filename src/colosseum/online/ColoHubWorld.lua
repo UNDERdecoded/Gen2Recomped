@@ -28,9 +28,14 @@ H.GAME = "colosseum"
 
 -- the data a hub world for Colosseum runs on (registers the family first:
 -- the hub thread is its own Lua state)
-function H.data()
+function H.data(game)
   local Compat = require("src.colosseum.online.ColoCompat")
   Compat.register()
+  if game == Compat.XD then -- hubw1: the hub's XD world (its own family / map set)
+    pcall(function() require("src.colosseum.online.ColoLink").installHostCheck() end)
+    pcall(function() require("src.colosseum.online.ColoLinkWhy9").installHostLog() end)
+    return Compat.xdStubData()
+  end
   -- round 2: the hub checks Colosseum trade / battle messages too
   pcall(function() require("src.colosseum.online.ColoLink").installHostCheck() end)
   -- round 9: every session end is logged with its reason (ColoLinkWhy9)
@@ -57,6 +62,7 @@ end
 -- LauncherHub.installedGames: add Colosseum (no GTS pool: no mons on the wire yet)
 function H.addInstalled(out, root)
   if type(out) ~= "table" then return end
+  pcall(H.addInstalledXd, out, root) -- hubw1
   for _, g in ipairs(out) do if g.id == H.GAME then return end end
   local dir = H.cacheDir(root)
   if not dir then return end
@@ -65,8 +71,21 @@ function H.addInstalled(out, root)
   out[#out + 1] = { id = H.GAME, name = info.launcherName or info.label or "Pokemon Colosseum", dir = dir }
 end
 
+-- hubw1: XD's cache (<root>/xd/data/generated, colosseum_done.lua + xd_battle4.lua) -> HUB SETTINGS can give it the world
+function H.addInstalledXd(out, root)
+  for _, g in ipairs(out) do if g.id == "xd" then return end end
+  if type(root) ~= "string" or root == "" then return end
+  local GameVersion = require("src.core.GameVersion")
+  local prefix = GameVersion.cachePrefix and GameVersion.cachePrefix("xd") or "xd/"
+  local dir = root .. "/" .. (prefix or "xd/") .. "data/generated"
+  if not (exists(dir .. "/colosseum_done.lua") and exists(dir .. "/xd_battle4.lua")) then return end
+  local info = GameVersion.VERSIONS and GameVersion.VERSIONS.xd or {}
+  out[#out + 1] = { id = "xd", name = info.launcherName or info.label or "Pokemon XD", dir = dir }
+end
+
 -- LauncherHubScreen.readyGames: Colosseum is offered in the game pickers
--- (its worlds; a trade / battle code tells the player it is not there yet)
-function H.launcherOffers() return true end
+-- (its worlds; a trade / battle code tells the player it is not there yet).
+-- hubw1: XD too (its runtime is Colosseum's: ColoOnline, worlds, LINK).
+function H.launcherOffers(game) return true end
 
 return H

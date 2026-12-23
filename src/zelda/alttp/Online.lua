@@ -105,7 +105,7 @@ function O:colorOf(peer)
     local ok, list = pcall(s.players, s)
     if ok and type(list) == "table" then
       for _, pl in ipairs(list) do
-        if pl.id == peer and pl.color then return pl.color end
+        if pl.id == peer and type(pl.color) == "number" then return pl.color end -- hubw1: players() gives an RGB table (TINT wants 1..4)
       end
     end
   end

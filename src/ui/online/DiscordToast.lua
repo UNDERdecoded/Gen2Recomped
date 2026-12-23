@@ -72,7 +72,11 @@ end
 
 function T.hint(input)
   if input == "touch" then return "TAP TO JOIN" end
-  if input == "pad" then return "HOLD", "SELECT", "TO JOIN" end
+  if input == "pad" then
+    -- xbi1: the Xbox pad calls that button VIEW
+    local okO, os_ = pcall(function() return love.system.getOS() end)
+    return "HOLD", (okO and os_ == "UWP") and "VIEW" or "SELECT", "TO JOIN"
+  end
   return "HOLD", "F3", "TO JOIN"
 end
 

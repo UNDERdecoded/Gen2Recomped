@@ -446,6 +446,10 @@ function T.run()
     local okD, errD = pcall(function() require("selftest_discord")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
     check(okD, "discord section ran: " .. tostring(errD))
   end
+  do -- build5: the outpost service (Colosseum+ bases + shared blueprints)
+    local okO, errO = pcall(function() require("selftest_outpost")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
+    check(okO, "outpost section ran: " .. tostring(errO))
+  end
 
   Util.clock = realClock
   Util.lanIP = realLanIP

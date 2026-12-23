@@ -560,15 +560,67 @@ function M.runTurn(self)
 end
 
 -- ---- EXP --------------------------------------------------------------------------------------
+-- xd33s (shared, XD-STORY round 33): EXP TO THE PARTICIPANTS. The rules run a whole turn before its events play, so
+-- sides[1].active already holds a member sent in after a KO when a later faint of that turn plays: it gained EXP for a
+-- foe it never faced (XD ORRE COLOSSEUM set 4: FORRETRESS for SWELLOW). The game pays the members that were out
+-- against the foe. track33 follows what the events SHOW (appear / switch / faint, in play order) and keeps, per foe,
+-- the player's members shown while it was shown; expEvents pays those still standing (no record: the old rule).
+M.PARTICIPANTS = true
+function M.track33(self, e)
+  local t = self._part33
+  if not t then
+    t = { shown = { {}, {} }, part = {} }
+    self._part33 = t
+    for k = 1, 2 do for _, m in ipairs(self.b and self.b.sides[k].active or {}) do t.shown[k][m] = true end end
+  end
+  if e then
+    if e.t == "switch" and e.side and t.shown[e.side] then
+      if e.out then t.shown[e.side][e.out] = nil end
+      if e.mon then t.shown[e.side][e.mon] = true end
+    elseif e.t == "faint" and e.mon and e.mon.side == 1 then
+      t.shown[1][e.mon] = nil
+    end
+  end
+  for foe in pairs(t.shown[2]) do
+    local p = t.part[foe] or {}
+    t.part[foe] = p
+    for m in pairs(t.shown[1]) do if ((m.disp or m.hp) or 0) > 0 then p[m] = true end end
+  end
+end
+
 function M.expEvents(self, foe)
   local mine = {}
-  -- standing when this faint plays (the rules ran the whole turn: m.disp is the HP shown so far)
-  for _, m in ipairs(self.b.sides[1].active) do if (m.disp or m.hp) > 0 then mine[#mine + 1] = m end end
+  local part = M.PARTICIPANTS and self._part33 and self._part33.part[foe]
+  if part then
+    for _, m in ipairs(self.b.sides[1].party) do if part[m] and (m.disp or m.hp) > 0 then mine[#mine + 1] = m end end
+  end
+  -- (no record) standing when this faint plays (the rules ran the whole turn: m.disp is the HP shown so far)
+  if #mine == 0 then for _, m in ipairs(self.b.sides[1].active) do if (m.disp or m.hp) > 0 then mine[#mine + 1] = m end end end
   local out = {}
   for _, m in ipairs(mine) do
     out[#out + 1] = { t = "exp19", mon = m, amount = M.expGain(foe.baseExp or 60, foe.level, #mine, true) }
   end
   return out
+end
+
+-- r90: NO EXP IN BATTLE MODE (STORY r90, BATTLE NOW played to its end: "SUICUNE gained 1119 EXP. Points!"). The
+-- game's EXP routine 0x802232F4 leaves at once when battle flag 0x24 is 0 (0x80223380: 0x801F54A4 kind 0x24 = the
+-- battle KIND row's byte +0x08, FORMATS "AFTER A BATTLE"). Battle Mode's rows 0x20A / 0x20B are kind 12, whose +0x08
+-- is 0 (kinds 12-16 and 18 have it 0). The cache keeps that byte only from Box25Import's next import (kinds[k].f24);
+-- until then a Battle Mode battle (the front end's field stand-in, f.battleMode5) counts as 0. M.EXP90_OFF = always.
+M.EXP90_OFF = false
+function M.expAllowed90(self)
+  if M.EXP90_OFF then return true end
+  local f = self.f
+  local d = f and f.cache and (function()
+    local ok, x = pcall(f.cache.loadLua, f.cache, require("src.colosseum.Box25Import").PATH)
+    return ok and type(x) == "table" and x or nil
+  end)()
+  local kind = d and d.battleKind and d.battleKind[self.id]
+  local row = kind and d.kinds and d.kinds[kind]
+  if row and row.f24 ~= nil then return row.f24 ~= 0 end
+  if f and f.battleMode5 then return false end
+  return true
 end
 
 function M.learnable(self, sp, lv)
@@ -723,11 +775,12 @@ function M.install(BA)
   function BA:next()
     oNext(self)
     local e = self.cur
+    pcall(M.track33, self, e) -- xd33s: who has faced which foe, as the events show it
     if not e then return end
     if e.t == "hp" and e.mon then e.mon.disp = e.from
     elseif e.t == "status" and e.mon then e.mon.dispStatus, e.mon.dispSet = e.status, true
     end
-    if e.t == "faint" and e.mon.side == 2 and not e.caught then
+    if e.t == "faint" and e.mon.side == 2 and not e.caught and M.expAllowed90(self) then -- r90: the kind row's EXP flag
       front(self, M.expEvents(self, e.mon))
     elseif e.t == "exp19" then
       e.t = "msg"

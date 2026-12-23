@@ -69,6 +69,7 @@ function N.vars(field, speaker, codes)
   end
   do local okS, nm = pcall(require("src.colosseum.field.Speaker78").name, field, speaker); if okS and nm then v.speaker59 = nm end end -- story78: variable 0x59 = the row's name once its battle-win flag is set (field/Speaker78)
   do local okM, mk = pcall(require("src.colosseum.field.Speaker78").mark, field); if okM and mk then v.mark = mk end end -- story78: U+2031 is the game font's speech-bubble glyph (drawn when the game's fonts draw the box)
+  if field.xd7ui then pcall(require("src.xd.Xd47Talk").vars, field, speaker, v) end -- xd47m: XD's talk boxes keep the speaker mark (message 6002 = U+2031, start.dol font 0's bubble)
   return v
 end
 

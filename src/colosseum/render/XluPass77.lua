@@ -48,7 +48,7 @@ end
 -- after the props and actors: the room's translucent parts
 function M.last(f, vp, view)
   if not f.xlu77 or not f.room then return end
-  f.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = f.noCull, pass = "xlu" })
+  f.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = f.noCull, pass = "xlu", lights = f.lights39 }) -- xd39o3: + a scene file's lights (nil = as before)
 end
 
 return M

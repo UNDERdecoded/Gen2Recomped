@@ -69,10 +69,24 @@ end
 
 -- (pure) the wallpaper tile of box k: the cell part 0x325 is one 64 x 64 tile of its texture (6242, eight tiles at
 -- 2 + 66 c, 2 + 66 r, 4 x 2; the part itself names tile 3); RECONSTRUCTED: box k shows tile k (the r20 atlas order)
-function M.wallUv(k)
-  k = ((k or 1) - 1) % 8
+-- xd41m: box 1 is the part's OWN tile (0x325 names tile 3 = the tan sand; Dolphin sum1's PC box 1 is tan, the port's
+-- tile 1 was the green grass); the next boxes follow the atlas order from it (RECONSTRUCTED: only box 1 compared).
+-- first = the part's own tile index (0-based; nil = 0, the r20 order)
+function M.wallUv(k, first)
+  k = ((k or 1) - 1 + (first or 0)) % 8
   return 2 + 66 * (k % 4), 2 + 66 * math.floor(k / 4)
 end
+function M.partTile(p) -- (pure) xd41m: the atlas tile a part's u / v names (0-based), nil when off the grid
+  if not (p and p.u and p.v) then return nil end
+  local c, r = (p.u - 2) / 66, (p.v - 2) / 66
+  if c ~= math.floor(c) or r ~= math.floor(r) or c < 0 or c > 3 or r < 0 or r > 1 then return nil end
+  return c + 4 * r
+end
+M.WALL_FROM_PART = true -- xd41m
+-- xd48m: the eight boxes filmed in Dolphin (kit xd/menus48 frames/g48box, Gateon's PC, R x 8): box 1 tan sand (tile 2), 2 blue
+-- dots (1), 3 silver (3), 4 green grass (0), 5 grey octagons (4), 6 stones (5), 7 blue crystal (6), 8 orange (7) - the atlas
+-- order with tiles 0 / 2 swapped (the game's own table not read; the boxes' wallpaper byte may be set by the player).
+M.WALL48 = { 2, 1, 3, 0, 4, 5, 6, 7 }
 function M.wallPart(doc, k)
   local base = doc.parts[M.CELL_PART]
   if not base then return M.CELL_PART end
@@ -80,7 +94,8 @@ function M.wallPart(doc, k)
   if not doc.parts[id] then
     local p = {}
     for a, b in pairs(base) do p[a] = b end
-    p.u, p.v = M.wallUv(k)
+    p.u, p.v = M.wallUv(k, M.WALL_FROM_PART and M.partTile(base) or nil)
+    if M.WALL48 then p.u, p.v = M.wallUv(1, M.WALL48[((k or 1) - 1) % 8 + 1]) end -- xd48m: Dolphin g48box (all eight boxes filmed)
     doc.parts[id] = p
   end
   return id
@@ -117,15 +132,21 @@ function M.box(ui, f, ox, oy, s, opts)
   for _, e in ipairs(list) do if e.part == M.SWATCH then sw = e end end
   M.static(f, doc, list, ox, oy, s, { [M.CELL_PART] = true })
   local wp = M.wallPart(doc, opts.box or 1)
+  local csr48 -- xd48m
   for i, e in ipairs(cells) do
     W().drawPart(f, doc, wp, e.x, e.y, e.w, e.h, { 255, 255, 255, 255 }, ox, oy, s)
     local m = opts.mons and opts.mons[i]
     local cx, cy = e.x + e.w / 2, e.y + e.h / 2
     if m and opts.hide ~= i and opts.face then opts.face(m, ox + cx * s, oy + cy * s, 24 * s) end
     if opts.cur == i then
-      g.setColor(1, 0.2, 0.15, 1); g.setLineWidth(3 * s); g.circle("line", ox + cx * s, oy + cy * s, 28 * s); g.setLineWidth(1)
-      if opts.heldFace and opts.face then opts.face(opts.heldFace, ox + (cx + 10) * s, oy + (cy - 18) * s, 20 * s) end
+      csr48 = { cx, cy } -- xd48m: drawn after every cell (the next cells' wallpaper covered the ring's right / lower arcs)
     end
+  end
+  if csr48 then
+    local cx, cy = csr48[1], csr48[2]
+    local ok48, d48 = pcall(require("src.xd.Xd48Pc").cursor, ui, ox + cx * s, oy + cy * s, 40 * s, s) -- xd48m: the catch cursor (Dolphin g48pcm)
+    if not (ok48 and d48) then g.setColor(1, 0.2, 0.15, 1); g.setLineWidth(3 * s); g.circle("line", ox + cx * s, oy + cy * s, 28 * s); g.setLineWidth(1) end
+    if opts.heldFace and opts.face then opts.face(opts.heldFace, ox + (cx + 10) * s, oy + (cy - 18) * s, 20 * s) end
   end
   local te = M.textEl(list)
   if te and opts.name then centred(ui, opts.name, te, ox, oy, s) end
@@ -143,13 +164,13 @@ end
 -- Elements with f & 1 (the summary's own frame 0x1CE x 4, the second swatch) start hidden: not drawn.
 M.MARK_ON = { [0x1E0] = true, [0x1E1] = true, [0x1E2] = true, [0x1E3] = true }
 M.MAIN_WIN = 0x80
-function M.main(f, ox, oy, s)
+function M.main(f, ox, oy, s, skip49) -- xd49m: + skip49 = parts left out (Xd49Pc.skip: the item icon, the marks without a member)
   if not M.ON then return false end
   local doc = f and W().doc(f.cache)
   local list = doc and M.list(doc, M.MAIN_WIN)
   if not (list and #list >= 50) then return false end
   local shown = {}
-  for _, e in ipairs(list) do if (e.f or 0) % 2 == 0 and not M.MARK_ON[e.part] then shown[#shown + 1] = e end end
+  for _, e in ipairs(list) do if (e.f or 0) % 2 == 0 and not M.MARK_ON[e.part] and not (skip49 and skip49[e.part]) then shown[#shown + 1] = e end end
   M.static(f, doc, shown, ox, oy, s)
   love.graphics.setColor(1, 1, 1, 1)
   M.stats.main = (M.stats.main or 0) + 1
@@ -170,10 +191,10 @@ function M.party(ui, f, ox, oy, s, opts)
     local cx, cy = r.x + r.w / 2, r.y + r.h / 2
     local pm = opts.party and opts.party[k]
     if pm and opts.hide ~= k and opts.face then opts.face(pm, ox + cx * s, oy + cy * s, 32 * s) end
-    if opts.cur == k then g.setColor(1, 0.2, 0.15, 1); g.setLineWidth(3 * s); g.circle("line", ox + cx * s, oy + cy * s, r.w / 2 * s); g.setLineWidth(1) end
+    if opts.cur == k then local ok48, d48 = pcall(require("src.xd.Xd48Pc").cursor, ui, ox + cx * s, oy + cy * s, r.w / 2 * s, s); if not (ok48 and d48) then g.setColor(1, 0.2, 0.15, 1); g.setLineWidth(3 * s); g.circle("line", ox + cx * s, oy + cy * s, r.w / 2 * s); g.setLineWidth(1) end end -- xd48m: the catch cursor
   end
   local te = M.textEl(list, 15330)
-  if te and opts.label then centred(ui, opts.label, te, ox, oy, s, { 1, 0.75, 0.2, 1 }) end
+  if te and opts.label then centred(ui, opts.label, te, ox, oy, s, { 1, 1, 1, 1 }) end -- xd49m: white (Dolphin g48pcm 1081)
   -- xd20 (r28 menus): the bottom plate's element 0x433 (346, 419, 57 x 18): callback 0x8007E5AC draws message 0x3BD6
   -- (15318 "Cancel") centred by 0x80080404 (the measure 0x80107554, (w - width) / 2)
   for _, e in ipairs(list) do if e.i == M.CANCEL_EL and opts.cancel then centred(ui, opts.cancel, e, ox, oy, s) end end

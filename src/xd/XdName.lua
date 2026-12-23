@@ -43,6 +43,8 @@ N.FADE = 0.5
 N.LAYOUT = { titleBox = { 267, 93, 322, 32 }, panel = { 267, 131, 323, 300 }, inner = { 285, 136, 286, 291 },
   slots = { 345, 141, 24.5, 23, 33 }, grid = { 305, 198, 24.4, 30 }, back = { 467, 365, 93, 23 }, done = { 467, 396, 93, 23 },
   hints = { 389, 40 }, model = { 175, 250 } }
+N.CAMZ49 = 30; N.LAYOUT.model[2] = 228 -- xd49m: Michael nearer and higher (RECONSTRUCTED: measured on Dolphin t49kbd f60, head y ~50, feet ~300 of 318)
+N.RED49 = { 0.24, 0, 0 } -- xd49m: the stripes' red (RECONSTRUCTED: matched to Dolphin t49kbd's 24 .. 57)
 
 local function plain(s) return ((s or ""):gsub("\1.", ""):gsub("[%z\2-\31]", "")) end
 local function chars(s)
@@ -221,6 +223,18 @@ function N:loadArt(cache, index)
   end
   self.tile = img("menu_017")
   if self.tile then self.tile:setWrap("repeat", "repeat") end
+  do -- xd49m: the tile's intensity as red (Dolphin t49kbd: the stripes R 24 .. 57, G / B ~0; the tile's own colours are cyan, so the red tint left it navy-black)
+    local s = ui["menu_017"] and cache:read(ui["menu_017"])
+    local ok, rgba, w, h = pcall(require("src.xd.XdGtx").decode, s or "")
+    if ok and rgba then
+      local ok2 = pcall(function()
+        local d = love.image.newImageData(w, h, "rgba8", rgba)
+        d:mapPixel(function(_, _, r, g, b, a) return math.max(r, g, b), 0, 0, a end)
+        self.tile49 = love.graphics.newImage(d); self.tile49:setWrap("repeat", "repeat"); self.tile49:setFilter("linear", "linear")
+      end)
+      if not ok2 then self.tile49 = nil end
+    end
+  end
   -- Michael (the archive's character model)
   local rec
   for _, m in ipairs(index and index.models or {}) do
@@ -256,8 +270,14 @@ end
 
 function N:drawBackdrop(ox, oy, k)
   local g = love.graphics
+  g.setShader(); g.setBlendMode("alpha") -- xd49m: no shader / blend left over from the 3D pass (the tile showed untinted, navy, not red: Dolphin t49kbd)
   g.clear(0, 0, 0, 1)
-  if self.tile then
+  if self.tile49 then -- xd49m
+    local tw, th = self.tile49:getDimensions()
+    self.quad49 = self.quad49 or g.newQuad(0, 0, 640, 480, tw, th)
+    g.setColor(N.RED49[1], N.RED49[2], N.RED49[3], 1)
+    g.draw(self.tile49, self.quad49, ox, oy, 0, k, k)
+  elseif self.tile then
     local tw, th = self.tile:getDimensions()
     self.quad = self.quad or g.newQuad(0, 0, 640, 480, tw, th)
     g.setColor(0.95, 0.12, 0.12, 0.55)
@@ -282,7 +302,7 @@ function N:drawModel(ox, oy, k)
   if not self.canvas or self.canvas:getWidth() ~= w or self.canvas:getHeight() ~= h then self.canvas = g.newCanvas(w, h, { dpiscale = 1 }) end
   local MM = require("src.colosseum.render.ModelMesh")
   -- RECONSTRUCTED camera: Michael in full, left of the panel
-  local view = MM.lookAt(0, 9, 34, 0, 8.2, 0)
+  local view = MM.lookAt(0, 9, N.CAMZ49 or 34, 0, 8.2, 0) -- xd49m: nearer (Dolphin t49kbd: Michael ~1.13x taller)
   local proj = MM.perspective(math.rad(30), w / h, 0.5, 2000)
   g.push("all")
   g.setCanvas({ self.canvas, depth = true })
@@ -391,4 +411,5 @@ function N:quit()
   if self.pf and self.pf.texCache and self.pf.texCache.release then pcall(self.pf.texCache.release, self.pf.texCache) end
 end
 
+pcall(function() local F = require("src.xd.Xd46Font"); F.wrap(N, "draw") end) -- xd46m: the game's font (Xd46Font)
 return N

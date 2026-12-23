@@ -62,11 +62,13 @@ function XB.data(f)
   if f._xdBattle ~= nil then return f._xdBattle or nil end
   local doc = loadLua(f.cache, XB.PATH)
   if not (doc and doc.moves and doc.species) then f._xdBattle = false; return nil end
+  if doc.deckIds and doc.deckIds[2] == "Colosseum" and doc.deckIds[6] == "Bingo" then doc.deckIds = require("src.xd.XdBattleImport").DECK_IDS end -- xd29s: caches <= 28 hold the old (RECONSTRUCTED) deck numbers; the DECK header's +0x08 gives the real ones
   local common = {}
   for _, nm in ipairs({ "data/generated/colosseum_text/common.lua" }) do
     for k, v in pairs(loadLua(f.cache, nm) or {}) do common[k] = v end
   end
   local xfight = loadLua(f.cache, "data/generated/xd_text/fight_common.fight.lua") or {}
+  pcall(function() require("src.xd.Xd49Learn").fixTable(xfight) end) -- xd49m: code 0x09's argument byte (20012 "Stop learning", 20252 "1, 2, and...")
   local fight = setmetatable({}, { __index = function(_, id) return xfight[XB.FIGHT_IDS[id] or id] end })
   local party = { species = {} }
   local summary = { species = {} }
@@ -187,6 +189,30 @@ function XB.stage(f, d, row)
 end
 
 -- battle `id` over field f: a BattleApp object (BattleApp's methods) or nil, why
+-- xd31s: SINGLE OR DOUBLE by the game's rule: a side's active POKeMON = the battle row's style byte (+0x02: 1 single,
+-- 2 double; the style rows 0x804E8944 x the sides' +0x01 = 1). Dolphin (kit xd31d, d395c): battle 395 (style 2) patched
+-- into the opening's battle start -> "CIPHER ADMIN ARDOS sent out SWELLOW and ALAKAZAM!"; battle 224 (style 1) is 1 vs 1.
+-- A side with one POKeMON (the opening sim, battle 4) still shows one. opts.double (a caller's choice) wins; a wild
+-- POKeMON (POKe SPOT) is single.
+function XB.doubleOf(row, opts)
+  opts = opts or {}
+  if opts.double ~= nil then return opts.double and true or false end
+  if opts.wild then return false end
+  return (row and row.style) == 2
+end
+
+-- xd32s: XD's level-up moves (xd_r10 learn: { level, move } rows) where Battle19.learnable reads them (f._battle19.learn).
+-- That table held nothing in XD (Colosseum's battle19 file is not in XD's cache), so a level-up in an XD battle taught no
+-- move (r32, Mt. Battle: DEWGONG grew to 17 and ICY WIND (196) never came). With it, the move is learned in battle and a
+-- member with four gets Battle20's forget menu, on XD's fight lines (Xd21Story.FIGHT: 20008 .. 20013).
+function XB.giveLearn(f)
+  local okL, r10 = pcall(f.cache.loadLua, f.cache, require("src.xd.Xd10Import").PATH)
+  if not (okL and type(r10) == "table" and r10.learn) then return false end
+  if type(f._battle19) ~= "table" then f._battle19 = { shadow = {} } end
+  f._battle19.learn = r10.learn
+  return true
+end
+
 function XB.new(f, id, opts)
   opts = opts or {}
   local BA = require("src.colosseum.battle.BattleApp")
@@ -206,6 +232,7 @@ function XB.new(f, id, opts)
     foe = { name = "", party = { BAw.src(d, w.species, w.level or 10, w.moves) }, model = nil }
   end
   if not (foe and #foe.party > 0) then return nil, "battle " .. tostring(id) .. " has no foe POKeMON" end
+  if opts.foeMax then while #foe.party > opts.foeMax do table.remove(foe.party) end end -- xd29s: the ORRE COLOSSEUM's four (Xd29Colo)
   local mine
   local St = require("src.xd.XdState")
   local playerName = St.playerName(St.get(), f.cache)
@@ -213,7 +240,7 @@ function XB.new(f, id, opts)
     local p = XB.trainer(d, foeSide.deck, foeSide.trainer - 1)
     if p and p.dbg and p.dbg:match("_p$") then mine = p.party end
   end
-  mine = mine or XB.playerParty(d, St.get())
+  mine = mine or XB.playerParty(d, opts.members and { party = opts.members } or St.get()) -- xd29s: opts.members = the entered members (Xd29Colo)
   if #mine == 0 then return nil, "no party" end
   local self = setmetatable({ f = f, d = d, id = id, row = { field = row.field }, opts = opts, t = 0, queue = {}, actors = {},
     phase = "intro", log = {}, xd = true, stats = { turns = 0, lines = 0, motions = 0, drawMs = 0, poseMs = 0 } }, BA)
@@ -233,6 +260,7 @@ function XB.new(f, id, opts)
       return oLine(me, lid, vars)
     end
   end
+  XB.giveLearn(f) -- xd32s
   do -- xd5: the Snag's catch rates (Battle19 reads f._battle19.shadow[id].rate)
     local sh = {}
     for _, m in ipairs(foe.party) do
@@ -249,8 +277,9 @@ function XB.new(f, id, opts)
   self.b = R.new({ moves = d.battle.moves, types = d.b18.types }, {
     { name = playerName, party = mine },
     { name = foe.name, party = foe.party, ai = true, trainer = foe.model },
-  }, { seed = opts.seed, double = false })
+  }, { seed = opts.seed, double = XB.doubleOf(row, opts) }) -- xd29s: doubles when the caller asks (Xd29Colo); xd31s: else the row's style (XB.doubleOf)
   for _, m in ipairs(self.b.sides[2].party) do if m.src and m.src.shadowId then m.shadowId, m.heartPts = m.src.shadowId, m.src.heart end end -- xd5: the foe's Shadow POKeMON (Battle19's Snag, the purple box)
+  pcall(require("src.xd.Xd40Shadow").attach, self) -- xd40b7: Shadow moves x2 / x0.5 on Shadow targets, no chart / same-type (0x80216D84), their own category
   pcall(require("src.xd.Xd7Heart").attach, self) -- xd7: the heart gauge (send-out action 0), Reverse Mode
   self.ctx = { fight = d.fight, common = d.common, moveName = function(mid) return T.moveName(d.battle.moves, d.common, mid) end }
   -- the stage + models: BattleApp's loadScene with XD's archives
@@ -274,6 +303,8 @@ function XB.new(f, id, opts)
   self:push({ t = "appear", side = 1 })
   self:push({ t = "msg", id = #meA > 1 and BA.TEXT.GO2 or BA.TEXT.GO1, vars = { [0x15] = meA[1], [0x14] = meA[2], [0x0D] = meA[1] } })
   self:push({ t = "command" })
+  pcall(require("src.xd.Xd41Text").apply, self, foe) -- xd41m: the trainer class ("SPY NAPS") + "would like to battle!" (fight 20301)
+  pcall(require("src.xd.Xd41Text").simIntro, self, row) -- xd46m: the opening sim battle starts at the command (Dolphin)
   pcall(require("src.xd.Xd39Krane").attach, self) -- xd39o: battle 224's KRANE held by CIPHER (0x80225F2C: model, snatch sequences, the ball lines)
   self.xdFoe, self.xdBattle = foe, row
   self.draw = function(me, L)
@@ -285,6 +316,7 @@ function XB.new(f, id, opts)
       local okH, drawn = pcall(require("src.xd.XdBattleHud").draw, me, L) -- xd5: XD's own windows (fight_common's pictures)
       if not (okH and drawn) then XB.hud(me, L) end
     end
+    pcall(require("src.xd.Xd49Learn").draw, me, L) -- xd49m: the level-up move asked in the battle (YES / NO 0x35, the move-replace screen)
   end
   return self
 end
@@ -396,6 +428,7 @@ function XB.start(scripts, id, done)
       done(result == "won" and XB.WON or XB.LOST)
     end,
     wild = XB.nextWild, -- xd18: a wild battle (set by the caller for one start: { species, level })
+    double = XB.nextOpts and XB.nextOpts.double, members = XB.nextOpts and XB.nextOpts.members, foeMax = XB.nextOpts and XB.nextOpts.foeMax, -- xd29s: Xd29Colo's ORRE COLOSSEUM battle (one start)
   })
   XB.nextWild = nil -- xd18
   if not okb or not b then

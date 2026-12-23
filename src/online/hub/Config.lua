@@ -99,7 +99,13 @@ local DEFAULTS = {
     publicKey = "",          -- the app's interactions PUBLIC key (hex), for the bot's slash commands
     bot = false,             -- answer /invite and /join (needs publicKey; registering needs the bot token)
     sessionDays = 180,       -- a hub link lasts this long without use
+    invites = true,          -- xbi1: route Discord invites for devices without the Social SDK (Xbox), DiscordInvites.lua
+    dmInvites = true,        -- xbi1: DM an invite through the bot to someone not in the game (needs POKEPORT_DISCORD_BOT_TOKEN)
   },
+  -- OUTPOSTS (src/online/hub/OutpostHub.lua, COLOSSEUM_PLUS.md 43.35) -- build5: Colosseum+ players' bases (seen on other
+  -- players' roads) and shared blueprints, stored under <dataDir>/outpost; caps per player
+  outpost = { enabled = true, baseMax = 32000, bpMax = 44000, bpPerAccount = 24, roomsPerAccount = 16, putEvery = 8, bpEvery = 20,
+              listPage = 24, maxBlueprints = 5000, maxAccounts = 20000, reportHide = 3, basesMax = 6, saveSeconds = 5 },
   test = {                   -- for the test harnesses only
     simulateBlockedPunch = false,
   },

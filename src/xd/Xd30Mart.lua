@@ -301,7 +301,7 @@ function M.drawLine(ui, u, doc, ox, oy, s, gu)
     gu:text(0, l, ox + G.ox * s, oy + (G.oy + (k - 1) * L) * s, { scale = s, color = { 1, 1, 1, 1 } })
     px, py = gu:textWidth(0, l), (k - 1) * L
   end
-  if u.after or (u.page or 1) < #u.pages then
+  if (u.after and not u.noArrow49) or (u.page or 1) < #u.pages then -- xd49m: no arrow on a 0x02 line's last page
     local ax, ay = X().arrowSpot(G.ox + px, G.oy + py, X().frameCount())
     local p = doc.parts[X().ARROW_PART]
     if p then W().drawPart(f, doc, X().ARROW_PART, ax, ay, math.abs(p.w), math.abs(p.h), { 255, 255, 255, 255 }, ox, oy, s) end
@@ -386,7 +386,7 @@ function M.drawList(ui, bag, u, doc, ox, oy, s, gu)
         local t = flat(u.row.titleId and Hm().pm(f, u.row.titleId))
         lt(t, x + trunc((math.abs(w) - gu:textWidth(M.FONT, t)) / 2), y)
       elseif id == M.EL.money then
-        rt(tostring(Mm.money(bag)), x, y, math.abs(w))
+        rt(require("src.xd.Xd46Pda").commas(Mm.money(bag) or 0), x, y, math.abs(w)) -- xd48m: "4,900" as Dolphin g48mart f1535 (was "4900")
       elseif id == M.EL.rows then
         local c = E[M.EL.clip].e
         local g = love.graphics
@@ -432,6 +432,32 @@ function M.drawList(ui, bag, u, doc, ox, oy, s, gu)
   end
   M.stats.list = M.stats.list + 1
   M.stats.top, M.stats.k = top, k
+  return true
+end
+
+-- xd49m: SELL's money plate - the list window 0x3C's plate elements 106 .. 110 alone (the coin, "5,000"; Dolphin g49s2 f200, kit
+-- xd/menus49), drawn over the bag's SELL screen in place of round 20's framed "$ n"
+M.MONEY49 = { 106, 110 }
+function M.drawMoney49(ui, bag, L)
+  if not M.ON then return false end
+  local u = bag.ui
+  local f = ui.f
+  local doc = f and W().doc(f.cache)
+  local gu = X().fontUi(ui)
+  if not (doc and gu and gu:font(M.FONT)) then return false end
+  local ox, oy, s = Hm().view(L)
+  u._w49 = u._w49 or {}
+  local i = inst(u._w49, doc, M.LIST_WIN)
+  if not i then return false end
+  local Mm = Mart()
+  W().draw(f, i, ox, oy, s, {
+    show = function(el) return el.i >= M.MONEY49[1] and el.i <= M.MONEY49[2] end,
+    other = function(el, x, y, w, h, a)
+      if el.i == M.EL.money then
+        local t = require("src.xd.Xd46Pda").commas(Mm.money(bag) or 0)
+        gu:text(M.FONT, t, ox + (x + math.abs(w) - gu:textWidth(M.FONT, t)) * s, oy + y * s, { scale = s, color = { 1, 1, 1, 1 } })
+      end
+    end })
   return true
 end
 

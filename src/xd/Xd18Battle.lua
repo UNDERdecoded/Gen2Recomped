@@ -67,7 +67,7 @@ function M.bank(app, s, i, r, src, groups)
     end
     local bank = P.bankOf(f, src.bank)
     if not bank then return false end
-    local sys = require("src.colosseum.Ps35").new(bank)
+    local sys = require("src.colosseum.Ps35").new(bank, { maxGens = require("src.colosseum.Ps35").MAX_GENERATORS_XD }) -- xd36c13: XD's GPT1 banks without the 48-generator cap (wzx_relive_main's streams)
     if sys:generator(r.gen or 0, 0, 0, 0) then
       -- groups by SeqPlayer1's own builder (frames keys file#group#image), now that the doc holds them
       local out = {}
@@ -90,6 +90,7 @@ function M.bank(app, s, i, r, src, groups)
   if not b then return nil end
   do local okT, g37 = pcall(require("src.xd.Xd37Tex").fix, f, P.data(f), src.bank, bytes); if okT and g37 then groups = g37 end end -- xd37b: animated / I4 textures
   local sys = X.new(b, groups, r, W.length(r))
+  sys.bank40 = src.bank -- xd40b5: the bank's name (Xd18Ptcl's aura look)
   sys.mirror = {}
   for gi, g in ipairs(groups or {}) do
     local k = g.frames and g.frames[1]

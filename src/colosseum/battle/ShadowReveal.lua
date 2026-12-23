@@ -134,7 +134,7 @@ local function isShadow(m) return m and (m.shadowId ~= nil or m.shadow == true) 
 function M.events(self, m)
   if M.OFF or not isShadow(m) then return nil end
   self.srSeen = self.srSeen or {}
-  local ctx = { shadow = true, foe = true, partner = partnerPresent(self), kind = battleKind(self),
+  local ctx = { shadow = true, foe = true, partner = partnerPresent(self), kind = M.ROW90_OFF and battleKind(self) or M.battleRow90(self), -- r90
     flagFirstDone = flagSet(self, M.FLAG_FIRST_DONE), hasBalls = hasBalls(self), seen = self.srSeen[m] }
   local p = M.plan(ctx)
   self.srSeen[m] = true -- the done flag (field 0xD1) is set either way: once a battle
@@ -145,10 +145,12 @@ function M.events(self, m)
   local names = { player = "WES", partner = "RUI" }
   pcall(function() local N = require("src.colosseum.field.FieldNames").get(self.f); names.player, names.partner = N.player or names.player, N.partner or names.partner end)
   local ev = { { t = "shadowlook", mon = m, tutorial = p.tutorial }, { t = "shadowaura", mon = m } }
+  if not M.AURA90_OFF then ev = M.events90(m, p, names) else -- r90: the aura runs UNDER its line(s) (0x8022E6F0 order)
   for _, id in ipairs(p.lines) do
     ev[#ev + 1] = { t = "msg", id = id, vars = { [0x16] = m, [0x0D] = m, [0x2B] = names.player, [0x2C] = names.partner }, sr = true }
   end
   ev[#ev + 1] = { t = "shadowlookend", mon = m }
+  end -- r90
   if p.tutorial then M.stats.tutorial = M.stats.tutorial + 1
   elseif ctx.flagFirstDone then M.stats.laterLines = M.stats.laterLines + 1
   else M.stats.firstLines = M.stats.firstLines + 1 end
@@ -194,7 +196,7 @@ function M.startLook(self, e)
   -- the motion the sequence's head names (front import), else Rui's idle
   local mot = M.lookMotion(self)
   if rui and mot then pcall(self.play, self, rui, mot) end
-  if e.tutorial and tr then pcall(self.play, self, self.trainers[1], 1) end
+  if e.tutorial and tr and M.AURA90_OFF then pcall(self.play, self, self.trainers[1], 1) end -- r90: WES's motions come between the lines (srwes)
 end
 
 -- the FX agent's sequence player (battle/fx/SeqPlayer1), when present: particles, colour keys, sounds
@@ -227,6 +229,7 @@ function M.startAura(self, e)
   local Cam = require("src.colosseum.battle.BattleCam36")
   local D = Cam.data(self.f)
   local id = D and D.names and D.names[M.AURA_NAME]
+  if e.r90 and D and D.names then id = D.names[e.tutorial and M.AURA90.tutorial or M.AURA90.other] or id end -- r90: the code's sequence
   local seq = id and D.seqs and D.seqs[id]
   if a and seq then
     pcall(require("src.colosseum.battle.Cam36Battle").start, self, a, 2, seq, "idle")
@@ -234,6 +237,111 @@ function M.startAura(self, e)
   end
   e.fx, e.fxSeq = M.fx(self, id, a) -- legends32: (the sequence kept for its STOP)
   M.stats.auras = (M.stats.auras or 0) + 1
+  if e.r90 then self.sr90aura = e; self.srHud = false end -- r90
+  if e.fxSeq and not M.DEPTH91_OFF then e.fxSeq.depth91 = true end -- r91: drawn in the 3D pass, depth-tested (fx/AuraDepth91) (the HUD stays hidden under the lines: Dolphin r90a f860-f1020)
+end
+
+-- r90: THE AURA UNDER ITS LINE (story r90, Dolphin dolphin2 c56 -> c57 / c58, frames scratch colosseum/r90/dol90 r90a / r90b).
+-- 0x8022E6F0 runs the Shadow POKeMON's sequence through 0x80208404 (kind r23, phase r6): START (1) and THEN the line
+-- (0x802624CC) - the smoke plays while the line is up. Other battles: START, the line, WAIT (2: 0x801DA94C, the
+-- sequence played out), the line closed (0x8026246C), the done flag, REMOVE (3: 0x801DA8C4 -> 0x801DBB10 + 0x801DBDDC).
+-- The first Shadow battle (kind 0x11): START, 0x7729 closed, STOP (4: 0x801DA9B4 -> 0x801DBB10), WES's motions 1 / 2
+-- (0x801FBA24), START, 0x772A (+ 0x772B), STOP, ..., REMOVE, WES's motion 3. In Dolphin the smoke is up under every
+-- page of the two lines and gone AT ONCE when a line closes (r90a f892 -> f900, r90b f0 -> f6), and the command phase
+-- has none. Legends32's port stopped the aura BEFORE the lines (its event ended with the sequence's camera), so the
+-- lines ran over fading smoke. M.AURA90_OFF = the legends32 order.
+M.AURA90_OFF = false
+-- r90: WHICH battle is "the first Shadow battle": 0x8022E8C0 asks the battle accessor 0x801F54A4 for kind 0x0D = the
+-- current BATTLE ROW (FORMATS "Battle data accessor"), compared with 0x11 = battle 17 (TRUDLY, M1_houseA_1F). The port
+-- compared the battle row's KIND byte (Box25's battleKind: battle 17 has kind 2, battle 9 kind 0x11), so TRUDLY's
+-- MAKUHITA got 0x7717 instead of 0x7729 / 0x772A. M.ROW90_OFF = the kind byte again.
+M.ROW90_OFF = false
+function M.battleRow90(self)
+  if self.opts and self.opts.battleKind then return self.opts.battleKind end -- (tests / harnesses)
+  return tonumber(self.id)
+end
+-- r90: the aura's sequence: 0x80208404's kind r23 = 0 (3 for battle 17, 0x8022E8DC) -> effect 0x3A / 0xD9
+-- (Round45Import.HYPER_EFFECTS) = wzx_dark_pokemon_battle / wzx_dark_pokemon_battle02 (archives 1441 / 1876 on the
+-- USA disc), not wzx_dark_pokemon (1168, the field's)
+M.AURA90 = { other = "wzx_dark_pokemon_battle", tutorial = "wzx_dark_pokemon_battle02" }
+-- r90: a switch-in's reveal comes AFTER the switch's send-out line ("TRUDLY sent out MAKUHITA!", Dolphin r90a f660-f750,
+-- then the look f780): 0x8021F16C calls 0x8022E6F0 once the send-out has played; the port queued the reveal before
+-- that line. M.ORDER90_OFF = before it again.
+M.ORDER90_OFF = false
+M.SENDOUT90 = { [0x7676] = true }
+function M.insertSwitch90(queue, ev)
+  local at = 1
+  local q1 = queue[1]
+  if not M.ORDER90_OFF and q1 and q1.t == "msg" and M.SENDOUT90[q1.id] then at = 2 end
+  for i = #ev, 1, -1 do table.insert(queue, at, ev[i]) end
+  return at
+end
+-- r91: BETWEEN battle 17's two lines the Shadow POKeMON threatens (Dolphin r90a f900-f950: MAKUHITA's attack motion,
+-- the camera on it and its trainer): 0x8022EA0C..EA38 = 0x802085C4(mon, 1, 1, 0, -1) starts the kind-1 (attack)
+-- sequence of MOVE 1 (loaded at 0x8022E8EC by 0x80208750: 0x8011BEB4(0, move 1, field 0x1F) -> 0x801DDD28) on the
+-- Shadow POKeMON, 0x80208554(mon, 1, 1, 6) waits on it (0x801DA698 state 6), then WES's motions 1 / 2; 0x802086E8
+-- removes it at the end. The port: the move's attack sequence (Wzx33's move row) as the shot + the attack motion.
+M.MOVE91 = 1
+M.MOVE91_OFF = false
+M.MOVE91_MIN, M.MOVE91_MAX = 1.2, 2.5 -- seconds (Dolphin: about 50 frames at 30 a second)
+function M.startMove91(self, e)
+  local a = self.actors and self.actors[e.mon]
+  if not a then return end
+  local okW, W = pcall(require, "src.colosseum.battle.Wzx33")
+  local wd = okW and W.data(self.f)
+  local row = wd and wd.moves and wd.moves[e.move]
+  local Cam = require("src.colosseum.battle.BattleCam36")
+  local D = Cam.data(self.f)
+  local seq = row and row.attack and D and D.seqs and D.seqs[row.attack[1]]
+  pcall(require("src.colosseum.battle.Cam36Battle").start, self, a, 2, seq, "attack")
+  pcall(self.play, self, a, "attack")
+  e.len = math.max(M.MOVE91_MIN, math.min(M.MOVE91_MAX, (a.mark or a.len or 0) / 60))
+  if row and row.attack then M.fx(self, row.attack[1], a) end
+  M.stats.moves91 = (M.stats.moves91 or 0) + 1
+end
+M.WES_MOTION90 = 0.5 -- seconds a motion (Dolphin r90a f956-f970: WES's shot between the lines, about a second in all)
+function M.events90(m, p, names)
+  local vars = { [0x16] = m, [0x0D] = m, [0x2B] = names.player, [0x2C] = names.partner }
+  local ev = { { t = "shadowlook", mon = m, tutorial = p.tutorial } }
+  local function line(id) ev[#ev + 1] = { t = "msg", id = id, vars = vars, sr = true } end
+  if p.tutorial then
+    ev[#ev + 1] = { t = "shadowaura", mon = m, r90 = true, tutorial = p.tutorial }
+    line(p.lines[1])
+    ev[#ev + 1] = { t = "shadowaurastop", mon = m }
+    if not M.MOVE91_OFF then ev[#ev + 1] = { t = "srmove", mon = m, move = M.MOVE91 } end -- r91: the Shadow POKeMON's threat
+    ev[#ev + 1] = { t = "srwes", motions = { 1, 2 } }
+    ev[#ev + 1] = { t = "shadowaura", mon = m, r90 = true, tutorial = p.tutorial }
+    for i = 2, #p.lines do line(p.lines[i]) end
+    ev[#ev + 1] = { t = "shadowaurastop", mon = m }
+  else
+    ev[#ev + 1] = { t = "shadowaura", mon = m, r90 = true, tutorial = p.tutorial }
+    for _, id in ipairs(p.lines) do line(id) end
+    ev[#ev + 1] = { t = "shadowaurastop", mon = m, wait = true }
+  end
+  ev[#ev + 1] = { t = "shadowlookend", mon = m, tutorial = p.tutorial }
+  return ev
+end
+
+-- r90: the sequence gone at once (STOP / REMOVE): no more generators, the particles out and the colour keys cleared,
+-- the sequence off the battle's list
+function M.remove90(self, e)
+  local s = e and e.fxSeq
+  if not s or e.removed then return false end
+  M.stopAura(self, e)
+  e.removed = true
+  for _, x in ipairs(s.systems or {}) do if x.sys then x.sys.particles = {} end end
+  for _, c in ipairs(s.colours or {}) do c.live, c.last = false, nil end
+  for i = #(self.fx1seqs or {}), 1, -1 do if self.fx1seqs[i] == s then table.remove(self.fx1seqs, i) end end
+  M.stats.removes = (M.stats.removes or 0) + 1
+  return true
+end
+
+-- r90: is the aura's sequence played out (phase 2's wait)? its own length, capped by MAX_AURA
+function M.auraPlayed90(self, e)
+  local s = e and e.fxSeq
+  if not s then return true end
+  if (self.t - (e.t0 or self.t)) >= M.MAX_AURA then return true end
+  return (s.clock or 0) >= (s.len or 0)
 end
 
 function M.lookMotion(self)
@@ -265,6 +373,8 @@ function M.install()
   local BA = require("src.colosseum.battle.BattleApp")
   if BA._shadowReveal then return end
   BA._shadowReveal = true
+  pcall(function() require("src.colosseum.battle.fx.AuraDepth91").install() end) -- r91
+  pcall(function() require("src.colosseum.battle.FoeName91").install() end) -- r91: the foe's class + name (code 0x25)
   local oNext, oDone, oHp = BA.next, BA.eventDone, BA.hpBoxes
   BA.next = function(self, ...)
     local q = self.queue
@@ -290,7 +400,7 @@ function M.install()
     local e = self.cur
     if e and e.t == "switch" and e.side == 2 and e.mon then
       local ev = M.events(self, e.mon)
-      if ev then M.stats.switchIns = M.stats.switchIns + 1; insertFront(self.queue, ev) end
+      if ev then M.stats.switchIns = M.stats.switchIns + 1; M.insertSwitch90(self.queue, ev) end -- r90: after its send-out line
     elseif e and e.t == "shadowlook" then
       M.startLook(self, e)
     elseif e and e.t == "shadowaura" then
@@ -298,10 +408,46 @@ function M.install()
       M.startAura(self, e)
     elseif e and e.t == "shadowlookend" then
       M.endLook(self, e)
+      if self.sr90aura then M.remove90(self, self.sr90aura); self.sr90aura = nil end -- r90: REMOVE (phase 3)
+      if e.tutorial and self.trainers and self.trainers[1] then pcall(self.play, self, self.trainers[1], 3) end -- r90: 0x8022EB68
+    elseif e and e.t == "srmove" then -- r91
+      self.msg = nil
+      M.startMove91(self, e)
+    elseif e and e.t == "srwes" then -- r90: WES's motions between the first battle's lines
+      local tr = self.trainers and self.trainers[1]
+      if tr then pcall(self.play, self, tr, e.motions[1]) end
+      if tr and not M.MOVE91_OFF then pcall(require("src.colosseum.battle.Cam36Battle").start, self, tr, 1, nil, nil) end -- r91: the shot on WES (Dolphin r90a f956)
+      e.k = 1
+      self.msg = nil -- r90: the line has closed (Dolphin r90a f956: no box over WES's shot)
     end
     return r
   end
   BA.eventDone = function(self, e, dt)
+    if e and e.t == "shadowaura" and e.r90 then return true end -- r90: START, then the line at once
+    if e and e.t == "shadowaurastop" then -- r90: STOP (4) / WAIT (2) + REMOVE (3)
+      local a = self.sr90aura
+      if e.wait and a and not M.auraPlayed90(self, a) then return false end
+      if a then M.remove90(self, a); self.sr90aura = nil end
+      return true
+    end
+    if e and e.t == "srmove" then -- r91
+      local age = self.t - (e.t0 or self.t)
+      if age >= (e.len or M.MOVE91_MIN) then
+        local a = self.actors and self.actors[e.mon]
+        if a then pcall(self.play, self, a, "idle") end
+        return true
+      end
+      return false
+    end
+    if e and e.t == "srwes" then -- r90: motion 1, then 2 (0x801FBA24 twice), about a second each
+      local age = self.t - (e.t0 or self.t)
+      if e.k == 1 and age >= M.WES_MOTION90 then
+        e.k = 2
+        local tr = self.trainers and self.trainers[1]
+        if tr and e.motions[2] then pcall(self.play, self, tr, e.motions[2]) end
+      end
+      return age >= 2 * M.WES_MOTION90
+    end
     if e and e.t == "shadowlook" then return M.lookDone(self, e) end
     if e and e.t == "shadowlookend" then return true end
     if e and e.t == "shadowaura" then

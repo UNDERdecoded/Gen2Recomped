@@ -138,6 +138,7 @@ function S:save()
   local doc = { version = 1, flags = self.s.flags:dump(), bag = self.st.bag, money = self.st.money,
     coupons = self.st.coupons, party = self.st.party, room = self.f.rec and self.f.rec.archive or nil }
   doc.runModes = self.st.runModes -- nuz: the run modes record (src/colosseum/runmodes; absent = off)
+  doc.snag95 = self.st.snag95 -- r95: the save's Shadow records (floor met / snagged in, gender: field/SnagDetail95)
   local ok = pcall(love.filesystem.write, S.SAVE_FILE, S.serialize(doc))
   if ok then self.saves = self.saves + 1 end
   return ok
@@ -158,6 +159,7 @@ function S:load(withFlags)
   st.coupons = type(doc.coupons) == "number" and doc.coupons or 0
   if type(doc.party) == "table" and #doc.party > 0 then st.party = doc.party end
   if type(doc.runModes) == "table" then st.runModes = doc.runModes end -- nuz: the run modes record
+  if type(doc.snag95) == "table" then st.snag95 = doc.snag95 end -- r95: the save's Shadow records (field/SnagDetail95)
   self.st = st
   if withFlags and type(doc.flags) == "table" then self.s.flags:load(doc.flags) end
   if withFlags then pcall(require("src.colosseum.field.Warp82").repair, self.s.flags) end -- r82: a pre-r82 Mt. Battle save stuck at 2500 without 3564 (field/Warp82)

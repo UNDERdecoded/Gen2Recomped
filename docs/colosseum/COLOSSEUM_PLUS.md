@@ -15547,6 +15547,265 @@ LEFTOVERS / NEXT (r4): blueprints / prefabs library + import / export files (the
 LOD for thousands of pieces, the pit's earth walls drawn (the basement is shown by the X-ray, the land is not cut), animated
 doors in the modular doorway, mirror of asymmetric pieces mirrors their placement only, the undo history is per game session
 (not saved), the online layer's letter shortcuts are held while the menus are open (`_plusTyping`).
+
+(not saved), the online layer's letter shortcuts are held while the menus are open (`_plusTyping`).
+
+### 43.29 BUILD round 4: BLUEPRINTS AND PREFABS (2026-12-23)
+
+User vision item 6 (scratch_claude/_build_vision.txt). Code (all `-- build4`): `outpost/OutpostLibrary` (the library, pure but
+for the file system it is handed), `outpost/OutpostEditorPanel` (the editor's properties panel and the library UI),
+`outpost/OutpostNet` (the sharing messages), `outpost/OutpostBlueprint` (`mx`), `outpost/OutpostEdit` (`build` carries
+material / colour / mirror and digs a plan's basement: `planDig`). Test: `tests/colosseum_outpost4_test.lua`. Kit:
+`scratch_claude/colosseum/build4` (b4.ps1, app/field_steps_b4.lua: PART A / B / P / U).
+
+* **CAPTURE**: a selection, the BUILDING around a piece (every piece whose box touches it, and theirs: `Library.building`,
+  64 u buckets) or the whole BASE becomes a blueprint relative to its footprint's centre and its bottom - or to the GROUND
+  when it reaches below it (a house with a basement keeps its ground floor at 0; stamped anywhere, its basement floors DIG
+  their own cells in the same command: `OutpostEdit.planDig`, undo fills them).
+* **THE LIBRARY = files**: each blueprint is one OBP1 text file in the save folder, `colosseum_plus/blueprints/<name>.obp`
+  (readable, diffable, no code; unknown keys / builds / numbers refused; 4,000 pieces max). SAVE (the NAME field types a
+  name, else the group's name / BUILDING / BLUEPRINT), LIST, LOAD, DELETE (your own only, tap twice). The built-in PREFABS
+  come first (made by code from the modular kit, original): COTTAGE (25 pieces: stone plinth, framed walls, a door in its
+  doorway, three windows, a gable roof, a chimney, table and chairs, a flower box, an awning), TWO-STOREY HOUSE (37: a
+  stair up through a stairwell with its railing, a hip roof), MARKET STALL (12), GUARD TOWER (23: three storeys, an arched
+  door, a hip roof), GARDEN WALL (an arc of low stone wall, posts, flower boxes). SHARED blueprints (the online inbox) last.
+* **PLACE**: a blueprint in hand is a ghost of the whole thing under the cursor (green / red with the reason), on the
+  active level, TURN 90 (R / LB-RB / the panel), MIRROR (M / X / the panel: a true reflection, 43.33), stamped by a click /
+  ENTER / A / a tap as ONE command and ONE group, and kept in hand for the next stamp until CANCEL (ESC / B). Its cost in
+  materials and kits is shown, red when the bag is short (the stamp is refused: "NEED MORE ...").
+* **DUPLICATE A BUILDING**: the building around the first selected piece is copied beside itself, on the first side (+X, -X,
+  +Z, -Z) whose box is clear of every other piece and inside the plot ("NO ROOM BESIDE IT" otherwise); one undo takes it back.
+* **EXPORT / IMPORT**: EXPORT writes `colosseum_plus/blueprints/export/<name>.obp` (its full path is shown) and puts the text
+  on the clipboard; IMPORT reads the clipboard (OBP1 text or a share code) and every `.obp` / `.txt` dropped into
+  `colosseum_plus/blueprints/import/` (good ones move into the library, bad ones stay where they are).
+* **SHARE CODES and the ONLINE HOOKS** (for BUILD r5, 43.8): a share code is one line - `OBZ1:` + base64 of the zlib'd OBP1
+  text (`OBT1:` + base64 where zlib is missing); the r3 house (50 pieces) is 629 characters. SHARE puts it on the clipboard,
+  in `OutpostLibrary.outbox` and through `OutpostLibrary.transport` (nil until the wire lands) as `OutpostNet.blueprintMsg`:
+  `{ svc = "outpost", op = "bp_put", s = <code>, name }`; the host's `{ op = "bp_list", list = { { from, name, s } } }` is filed
+  by `OutpostNet.blueprintList` into `OutpostLibrary.inbox` (bad codes dropped, 32 kept) and shows as SHARED in the library.
+  Codes are capped (`OutpostNet.BP_MAX` 64,000 characters) and carry nothing but the blueprint and its title.
+* **CONTROLS**: CTRL+S save the selection, CTRL+SHIFT+S save the building, CTRL+SHIFT+D duplicate the building, CTRL+I import,
+  CTRL+E export, CTRL+L the next blueprint in hand; placing: R turn, M mirror, ESC put down. PAD: the radial's SAVE BP and
+  BLUEPRINT (cycles the library into your hand), LB / RB turn, X mirror, A stamp, B put down. TOUCH: the panel's buttons.
+
+### 43.30 The modular door opens (r3 review)
+
+The PLANK DOOR is now its FRAME (`lib_door_frame_ob4`: jambs, lintel with a drip cap, stone threshold, hinge pins) + a LEAF
+(`lib_door_leaf_ob4`: four planks, strap hinges both faces, a brace, ring pulls; its origin at the hinge), made headless by
+`tools/colosseum_plus/assets/make_library_models_ob4.py` (Blender 4.2, seeded, original; 33 / 44 KB; catalog theme
+`outbuild4`, `data/models/library_ob4.lua`). `outpost/OutpostDoor`: the leaf's world matrix is the piece's own (turn, size,
+mirror) * the hinge * a swing about Y; when Wes (or a walking POKeMON) comes within 26 u it swings OPEN AWAY from him (82 deg,
+eased; the side chosen as it starts to open and kept until it shuts) with the disc's door sound 0x44 by reference, and shuts
+when nobody is near; in the editor it stays shut (the ghost shows the leaf shut; the palette card keeps round 3's ajar model).
+The frame batches with the walls; the leaf is its own actor. Played: Wes walks from inside the r3 house to its new door (it
+swings out), goes back in (it shuts); into the COTTAGE prefab; through a free-standing door (frames `sheets/b4_door.jpg`).
+
+### 43.31 Performance at thousands of pieces
+
+* **BATCHES** (`outpost/OutpostChunks`, rebuilt): a batch = (64 u cell, storey band of 28 u, LOD class, tint), at most 96 pieces
+  and 20,000 vertices (phones 64 / 10,000), so one re-bake stays a few milliseconds; TINTED pieces are batched too (in their
+  colour's own batch) instead of drawing one by one; dirty cells re-bake within a TIME BUDGET a frame (4 ms; 2.5 ms on phones;
+  the editor 2x) instead of round 3's six cells a frame (the 102 ms spike of the 500-selected test), and a cell's old batches
+  draw until its new ones are ready.
+* **CULLING / LOD**: every batch is culled by the view frustum (its box) and by its LOD class's distance - main pieces (walls,
+  floors, roofs) 2,600 u, small ones (posts, beams, railings, chimneys) 1,100 u, details (furniture, windows, doors, awnings)
+  700 u (phones 1,500 / 650 / 380); every piece that is not batched (machines, powered pieces, mirrored ones, the storey being
+  edited, basement pieces) is wrapped once (`outpost/OutpostPerf`) and culled the same way by its bounding sphere (never in the
+  shadow passes).
+* **INSTANCING by reference**: every piece of a kind shares one model (the road decor's model cache: one mesh, one set of
+  textures and parts), and the batches merge their material ranges across models - 4,000 pieces draw in about 380 calls.
+* **O(n) EDITS**: `OutpostEdit.pieceAt` uses an index (weak, outside the save) and `applyMap` works in one pass - 4,000 pieces
+  build in 24 ms, undo / redo in a few ms (pure, test 3); round 3's linear search made a 4,000-piece selection O(n^2). A piece
+  that only moved / turned / sized keeps its actor in the editor (its matrix set again) instead of being re-spawned.
+* **PHONE BUDGET**: `OutpostPerf.kind()` = "phone" on Android / iOS, with PHONE=1, or a window under 560 px high.
+* **4,000 pieces a base** (`OutpostData4.MAX_PIECES`; a blueprint's own limit).
+
+### 43.32 The land is cut for basements; the editor's yard (r3 review)
+
+`outpost/OutpostPit` (one `-- build4` line in road/RoadPatch.draw3d, right after the land and before any piece): every DUG
+cell is a real PIT - its opening is cut out of the land's depth (the STRENGTH pits' idea, hm/StrengthLook34: the opening's
+triangles written at the far plane with colour off), then its EARTH WALLS (original strata: clay, sand and loam bands,
+pebbles, darker toward the bottom) and its tamped-earth FLOOR (5 u under the level's floor: the foundation blocks' skirt) are
+drawn with the normal depth test. Walls stand only where a dug cell meets the land or a shallower cell (a step between two
+depths gets its own face). Basement pieces, Wes and the people then stand in a hole seen from above, in play and in the editor;
+the round-3 X-RAY steps aside while the pit draws (it stays as the fallback). THE YARD: in the editor the plot's ground is laid
+with a worked-earth texture (gravel, tamped earth, faint 32 u cell marks) following the land, its edge feathered into the road,
+the dug cells left open - the r3 review's "flat grey" ground.
+
+### 43.33 True mirroring; the properties panel (r3 review)
+
+* **MIRROR** is a real reflection: a piece carries `mx` (its own X flipped: `OutpostState.matrix`), so asymmetric shapes - a
+  ROOF CORNER becomes its other hand, a door's hinge side, an awning's rods - mirror, not only their places. Mirror X:
+  R' = Mx R Mx (ry, rz negated); mirror Z: R' = Ry(180) Mx R Mx; twice = itself; mirrored copies, pasted mirrors, blueprints
+  (`mx=1` in the text) and their mirrored stamps all carry it, the save filter keeps it. A mirrored piece draws with face
+  culling off (its winding is reversed) and stays out of the batches.
+* **THE PROPERTIES PANEL** (`outpost/OutpostEditorPanel`): COLLAPSIBLE SECTIONS - TRANSFORM (the nine fields), EDIT (copy, paste,
+  duplicate, delete, group, ungroup, mirror X / Z / copy, turn 90, tilt, select level), ALIGN (folded at first), LEVEL (level,
+  ceiling, floor; folded on phones), ROOF / ARC BUILDERS (with the builders' palette), BLUEPRINTS (43.29) - each header a big
+  button that folds / opens it; two or three buttons a row, 30 u high on a desktop and 42 u by touch and on phones, the game's
+  own buttons and font; the panel SCROLLS by the wheel or a finger drag (a scroll bar shows when it does not fit); it is a
+  little wider (280 u).
+* The editor's camera: on the roads the field's chase camera had taken the view back from the editor's orbit camera (RoadPatch
+  draw3d); `f._ownCam` (set by the editor, one `-- build4` condition) lets the editor's orbit / pan / top view show again.
+
+### 43.34 Round 4 played, measured, leftovers
+
+PLAYED (kit build4, the real app at SPEED 1, travel at SPEED 4; FIXTURES: 999 of the building materials, wild battles off,
+R11's lot claimed at its centre by the state for PART B):
+* run A (`out/app_a2.log`, R10's r3 house): the panel (ALIGN opened, TRANSFORM folded, the wheel scroll), the building SAVED
+  as "R3 HOUSE" (a typed name, CTRL+SHIFT+S: 50 pieces), EXPORTED (the file + the clipboard) and SHARED (629-character code,
+  outbox 1); a door placed in the house's doorway; an L-shaped pit DUG (DIG mode clicks, one cell to level -2) - seen in the
+  editor at levels 0 and -1 and in play; the YARD; Wes opens the door from inside and it shuts behind him.
+* run B (`out/app_b2.log`, R11's lot): COTTAGE, TWO-STOREY HOUSE (turned), MARKET STALL, GUARD TOWER placed from the library
+  (each one command, ghost green), a roof corner / a door / an awning with their MIRRORED copies (CTRL+M), the cottage's share
+  code IMPORTED from the clipboard, Wes walks into the cottage (the door opens, the indoor cutaway) and through a free door.
+* run P (`out/app_p3.log`, VSYNC off, this machine shared with ~9 other agents): see the table below.
+* run U (`out/app_u1.log`, 844 x 390): the panel by touch.
+
+LEFTOVERS / NEXT (r5): the online wire for bases and blueprints (the hooks are in: 43.29); blueprint thumbnails in the
+library (a turntable card like the palette's); a name field by touch / pad (an on-screen keyboard); true GPU instancing would
+need the model shader to take per-instance matrices (the batches cover it for now); the pit's rim has no lip or spoil heap.
+
+### 43.35 BUILD round 5: ONLINE - the hub's OUTPOST SERVICE (2026-12-23)
+
+The last part of the build vision: "visible to others online", and blueprints shared through the hub. Tag `-- build5`.
+
+THE SERVICE lives in the LINK HUB (src/online/hub/OutpostHub.lua, installed by one line at the end of Hub.lua like the
+Discord service; config block `outpost` in hub/Config.lua, ON by default). Requests ride the hub's existing TCP port
+(newline JSON, one answer each, the same exchange discord/HubApi.request makes): `ob_me`, `ob_base_put`, `ob_base_del`,
+`ob_bases`, `ob_bp_put`, `ob_bp_list`, `ob_bp_get` (`preview` = not counted as a download), `ob_bp_del`, `ob_report`;
+errors are `ob_error { reason, text }`; a hub without it answers `reason = "off"`.
+* ACCOUNTS without sign-up: the game sends `key` = a hash of its install's private token (online/world/Identity, never sent)
+  and the hub's address; the hub keeps only id = sha256("ob-acct:" .. key), 16 hex - the public OWNER ID. Knowing an id
+  does not let anyone write as it. The owner NAME is the player's name, 12 letters / digits.
+* STORE: <dataDir>/outpost/index.json (accounts, base and blueprint metadata, reports, hidden) + one file per base string
+  (bases/<id>_<room>.txt) and per blueprint (bp/<code>.txt); the index is written at most every `saveSeconds` and on stop.
+* CAPS / RATE LIMITS (config): baseMax 32,000 characters, bpMax 44,000 (the TCP line is 64 KB), bpPerAccount 24,
+  roomsPerAccount 16, maxBlueprints 5,000, maxAccounts 20,000, a base put every 8 s and a blueprint every 20 s per player,
+  basesMax 6 per answer (and 200 KB), listPage 24.
+* MODERATION: `reportHide` (3) distinct players reporting an owner or a blueprint hide it for everyone; a player can't
+  report himself; admin commands `obhide` / `obunhide <owner id | code>` and `obreports` (the hub's admin key, local only).
+* SELF TEST: tools/online-hub/selftest_outpost.lua (run by selftest.lua: accounts, put / rate limit / size / format, the
+  road list with friends first / hide / cap, three reporters, publish / list / search / MINE / TOP / download / delete,
+  admin, off, and with HUB_SELFTEST_TMP a real data-dir round trip).
+
+THE GAME'S SIDE: outpost/OutpostOnline.lua - the hub (POKEPORT_OUTPOST_HUB for a private / local hub, else the official
+server; its address never shown - OfficialHub.mask), the key, ONE REQUEST AT A TIME in a Util.job (a frame never waits),
+the road cache (ROAD_TTL 120 s), the own-base sync, the board, previews, downloads, the social lists
+(colosseum_plus/online/outpost_social.txt: friends, hidden, recent), REPORT; POKEPORT_OUTPOST_OFFLINE=1 or the BASE tab's
+ONLINE OUTPOSTS row turns all of it off. OutpostLibrary.transport (build4's hook) is wired: the editor's SHARE publishes.
+A hub that does not answer (none, or an older hub without the service - it stays silent) shows OFFLINE and is not asked
+again for DOWN_WAIT (180 s); the BASE tab's switch asks again at once.
+
+THE BASE STRING OB2 (OutpostNet.encode2 / decode2 / decodeAny): OB1 (43.8) keeps only a grid piece's kind / cell / quarter
+turn, so an editor base would arrive flattened; OB2 = `OB2|<room>|<cx>|<cz>|` + a share code (zlib'd OBP1 text, base64) of
+every piece RELATIVE TO THE PLOT CENTRE - storeys (dy), free turns, sizes, materials, colours, mirrored pieces. Still
+nothing personal in it; OB1 still decodes.
+
+### 43.36 Other players' outposts on your road
+
+outpost/OutpostVisit.lua (seams: five "-- build5" lines in Outpost.lua - tick, pick, A, draw, keys / pad / touch):
+* entering a buildable road asks the hub for its bases: FRIENDS first, then players MET recently, then the newest; never
+  your own, never a HIDDEN owner; at most MAX_BASES (4) a road and a PIECE BUDGET (700, phones 260) - a base past it is
+  cut (its window says PART SHOWN), the rest wait.
+* each stands on the road's LOTS (POSTGAME r15 / r16 `buildable`): on its own lot when that is free, else moved WHOLE onto the
+  next free lot; never on the lot of your own base (Visit.assign, pure).
+* READ-ONLY and GHOSTED: the same library models at their own transforms on the land's datum, drawn pale blue and
+  see-through, no collision (Wes walks through), no machines, no doors.
+* a MARKER: a gold pin from the roofline and a name plate in the game's window art - "<NAME>'S OUTPOST", FRIEND in gold;
+  A at it (the ObjectPrompts hand "LOOK"; ENTER / pad A / a tap) opens a window: ADD FRIEND / UNFRIEND, HIDE THIS BASE
+  (never drawn or asked for again), REPORT (to the hub, and hidden for you), CLOSE - pad d-pad + A / B, keys, taps.
+* YOUR OWN base goes to the hub 6 s after its last change (at most every 12 s), checked every 2 s by a cheap signature;
+  the BASE tab shows ONLINE OUTPOSTS ON / OFF (A toggles) and YOUR OUTPOST ONLINE: SHARED / UPDATING / the reason.
+
+### 43.37 Blueprint sharing: the HUB tab
+
+The OUTPOST menu's 7th tab, HUB (outpost/OutpostHubCards.lua), is the same rotating card grid as BAG / CRAFT / BUILD:
+* chips NEWEST, TOP (most downloaded), MINE (what you published: TAKE DOWN), PUBLISH (your own library: PUBLISH -> a
+  six-letter SHARE CODE, toast + badge); SEARCH (the grid's box; by name, author or share code) asks the hub once entered.
+* a card is the WHOLE BLUEPRINT as a 3D picture (outpost/OutpostBpThumb.lua: every piece's model at its transform, framed on
+  the blueprint's box, cached canvases; its code fetched as a PREVIEW - not a download - when the card is drawn), its name,
+  BY <author>, the piece count, downloads; the DETAIL panel turns it (15 renders a second for big ones) with DOWNLOAD
+  (into your library as a file: PLACE it from the editor's BLUEPRINTS) and REPORT (a second, smaller button; R; pad BACK).
+* OutpostCards gained `it.thumb` (a picture function instead of a model ref) and `it.action2`.
+* the editor's BLUEPRINT LIBRARY rows show the same pictures (the selected one turns) - build4's leftover.
+
+### 43.38 Build4 leftovers done in round 5
+
+* ON-SCREEN KEYBOARD (outpost/OutpostOsk.lua): the editor's NAME field by pad / touch, the HUB search by touch (a tap on
+  SEARCH) or pad (L3). Five rows of big keys (44 u on phones) in the game's art; pad: d-pad, A types, X deletes, Y space,
+  START accepts, B cancels; taps; a keyboard still types.
+* the PIT'S RIM LIP (OutpostPit.pitQuads `lips`): a low packed-earth lip round every side of a dug opening that meets land -
+  its top (2.4 u out, 1.1 u up, sloping outward) and its face down into the pit; none between two dug cells.
+* HEAVY BAKE SPIKES (OutpostChunks.update): a dirty cell now bakes ONE BATCH AT A TIME across frames inside the frame budget
+  (its old batches draw until the last new one is ready; a piece changed in that cell restarts it), and the plan over every
+  piece is kept between frames until a piece changes - not rebuilt each frame of a dirty wave. stats.batchMsMax.
+
+### 43.39 Round 5 played, what the user redeploys, leftovers
+
+PLAYED (kit build5, the real app, travel SPEED 4, judged frames SPEED 1): a LOCAL LINK HUB inside the app process (the real
+Hub + OutpostHub on 127.0.0.1 TCP, its data dir in the kit, kept between runs), reached through POKEPORT_OUTPOST_HUB.
+* run A (player 1 = the r3 / r4 save): its R10 and R11 bases reached the hub (OB2), its library's blueprints were published
+  (COTTAGE AHBRR8, R3 HOUSE J9REFA; re-publishing the same one answers its existing code), the HUB tab (MINE / NEWEST /
+  PUBLISH, the cards' pictures), the editor's library rows with pictures and the selected one big and turning.
+* run B (player 2 = a save with no outpost, a FIXTURE identity token): R10 shows player 1's house ghosted on its lot with
+  "WES'S OUTPOST" (64 pieces), A at the marker -> the window -> ADD FRIEND; HUB NEWEST, R3 HOUSE's turntable, DOWNLOAD (its
+  DL count 1, the file in the library); R11 shows player 1's three buildings (126 pieces) with the FRIEND plate.
+* run U (player 2 at 844 x 390): the window by the touch A, ADD FRIEND by a tap, the HUB tab, a card and DOWNLOAD by taps.
+* tests: tests/colosseum_outpost5_test.lua (an in-process fake hub, two / three players: OB2 round trip, base share / visit /
+  friends first / hide / report, offline, publish / size cap / board / search / preview / download / take down, the HUB
+  cards, the library's SHARE hook, lots, the pit lip, the on-screen keyboard, the seams); the hub self test's outpost
+  section; outpost1-4 still green.
+
+TO REDEPLOY ON THE HUB (the VPS): copy src/online/hub/OutpostHub.lua (new), src/online/hub/Hub.lua (one line at the end) and
+src/online/hub/Config.lua (the `outpost` defaults), then restart the hub. Nothing to configure (on by default; an `outpost =
+{ ... }` block in the hub's config tunes the caps, `enabled = false` turns it off); it writes <dataDir>/outpost/. Check with
+`love tools/online-hub --selftest` (copy tools/online-hub/selftest.lua + selftest_outpost.lua too) and `--admin status`
+(an `outpost` entry: accounts / bases / blueprints). Games reach it on the same TCP port as short codes.
+
+LEFTOVERS / NEXT: the "raised awning mirror" bug was not reproduced from the notes (the reflection math in OutpostEdit.mirror
+checks out: X: ry, rz negated + mx; Z: 180 - ry, -rz + mx) - it needs a frame of the case; two players on one machine share
+the save folder's blueprint library (the harness), so the downloaded copy sits beside the author's own; friends are this
+game's own list (a Discord friend is not matched to an owner id yet); the ghost is a tint, not a sorted transparency (pieces
+behind a ghost wall can show through it unevenly); a visiting base's pieces are single draws (no merged batches) - the
+budget (700 / 260) bounds them; no thumbnails for SHARED inbox codes until they load.
+
+### 43.40 BUILD round 6: polish after the online round (2026-12-23)
+
+Tag `-- build6`. Kit `scratch_claude/colosseum/build6` (b6.ps1 -Part V|U|P|M|H, app/field_steps_b6.lua; the harness mounts
+only the repo's code / data folders, never the repo root). Test `tests/colosseum_outpost6_test.lua`.
+* **THE GHOST LOOK** (r5 review: visited bases read as solid houses). Cause: round 5 tinted each piece with the draw colour,
+  and the game material rules (GfxMaterial: a CONSTANT material colour ignores the draw colour) dropped it. New
+  `outpost/OutpostGhost`: a visited base's pieces are no longer road decor - they are baked into PER-BASE BATCHES
+  (RoadMerge.bakeMulti, up to 96 pieces / 40,000 vertices a batch, baked over frames inside 4 ms: R10's 64-piece base = 1
+  batch, R11's 126 = 2) and drawn by their OWN SHADER outside the material rules: pale blue from the texture's light and
+  shade (planks / stones / windows still read), a fresnel RIM on the silhouette, faint scan lines and a slow SHIMMER band
+  sweeping up the building, faded out past 1,500 - 2,300 u. SORTED TRANSPARENCY BY A DEPTH PRE-PASS: each batch is drawn
+  into depth only first, then in colour with depth writes off ("lequal") - only the nearest ghost surface blends, so back
+  walls / floors / roof undersides never show through the front in layers; the land, Wes and props in front still hide it,
+  and Wes walking inside a ghost is seen through its wall. The TAA jitter is followed. Seams: OutpostVisit (BATCHED = true;
+  false = round 5's tint), one `-- build6` line in Outpost.draw3d. The name plate / window / pin are unchanged.
+* **THE HUB TAB**: the menu's tab strip is a row of the game's button plates with white text (the open tab highlighted, a gold
+  bar under it) instead of dim text on the bright title-bar art - every card tab gets it; the HUB grid asks for big cards
+  (`g.cardW` 190: 3 columns x 2 rows on a desktop, 3 x 1 on a phone; the name / facts grow with the card: `lay.textK`); the
+  blueprint pictures are framed tighter (OutpostBpThumb); on a window under 480 px the chips / SEARCH are 30 px high (touch).
+* **HOOKS** played after build5 / build6 (run H): SUMMON - R1's roadside altar, A -> its card panel opens; LEGENDS - the
+  research board opens in OutpostSkin; JUMP - R1's pillar site, a jump lands (boots by FIXTURE); CAMP - R2's camp is built
+  (reveal scene, captive), its throw target is registered in OutpostThrow.TARGETS.
+* **THE RAISED AWNING MIRROR** (build4 leftover) filmed (run M, an empty R12 plot): a wall + an awning raised 16 u, its
+  mirrored copy (CTRL+M), and the same turned 90; the actors' world boxes in play are exact reflections (case 1: 359.8..384.2
+  -> 383.8..408.2 about x = 384; case 2 turned: 438.6..449.0 -> 449.0..459.4 about x = 449; y and z unchanged). Not a bug:
+  the awning's canvas leans back over its rail (its own model), so from behind a wall only the rail shows; a turned piece's
+  mirrored copy lands on the wall's other face (it is placed beside the selection by its own width).
+* **PERFORMANCE** (run P, VSYNC off, R11, this machine shared with ~8 other agents - the max frames are the machine's spikes:
+  155 ms even at 126 pieces): 1,126 pieces: editor 31.6 ms avg, all selected 32.8, 500 selected 31.8, the 500-piece move 6 ms,
+  field 21.8; 4,000 pieces (164 batches, 430 calls; field 311 calls, 55 culled): editor 33.0, all selected 28.9, 500 selected
+  31.1, the move 13 ms, field 32.2; HEAVY BAKE right after a 3,874-piece build: 29.5 ms avg with the batched bake - one batch
+  at most 1.9 ms (batchMsMax), a whole cell 17 ms spread over frames (bakeMsMax). The bake never spikes a frame now.
+
+LEFTOVERS: no LOD classes inside a ghost batch (a ghost base draws whole to its 2,300 u fade); the depth pre-pass leaves the ghost's depth in the scene's depth buffer (later effects - dust, weather - sort against it);
+max-frame numbers need a quiet machine.
+
 ## 45. THE SUMMONING SIGNAL - tomes, the signal, summon battles, special eggs (SUMMON round 1, 2026-12-22)
 
 User (2026-12-22): "add in the ability to create a summoning signal with expensive items that require books to summon strong
@@ -16330,3 +16589,232 @@ Merges POSTGAME r17's polish, JUMP r3 and OFFROAD r7's leftovers (their owners r
   floor - the black frames); the captain's lines keep the room's own camera there (every scene camera tried saw past the
   open south edge or was pulled into a booth pillar). Sheet dn4_stand_captain4.
 * AGATE: both lookouts framed and fought (sheet dn4_agate_lookouts).
+
+## CPLUS-POLISH round 2 (2026-12-23): the quarry's outworks, the tunnel cliff's back, the hold's cargo, the sea islets, the rail car
+
+Kit `scratch_claude/colosseum/cpol2` (NOTES.txt; `look2.ps1` films every item at SPEED 1). Tag `-- cpol2`. Leftovers of ROAD-POLISH r1,
+KYOGRE r16 and RAILBIKE r2 (their owners retired). Original pieces: library `cpol2` (`make_library_models_cpol2.py`, catalog `cpol2`).
+
+* **SPRINGSTONE QUARRY** (coordinator: "the terraces still read as rectangular boxes overall"): the terraces get OUTWORKS -
+  `cpol2.q_spur`, a STEPPED CORNER SPUR (three cut-stone benches, 32 / 20 / 9 u at scale 1, stepping down and out round a
+  terrace's corner in an L, laid in courses of separate blocks like the terraces) on t1's two south corners, t3's and the high
+  east terrace's north-east corners and its south-east corner; `cpol2.q_collapse`, a PARTIAL COLLAPSE (a scree cone against
+  the face with tumbled cut blocks and slabs leaning on it) under t1, t2 (filling the trench's west end), the gantry trestle
+  and the high terrace - and above each heap the face's FALLEN BLOCKS (`QUARRY_SCARS` in make_library_models_j1.py: those
+  courses' blocks left out, the dark core showing). The plan and the skyline are no longer boxes. Each outwork is solid
+  (`JumpSites.OUTWORK_FOOT` -> `ground.blocks`), clear of every level, jump lane, ladder, marker, person and find; the room's
+  own dressing keeps off them; the winch moved off the corner spur. The terraces' tops are unchanged (rpol1's checks hold).
+* **R7's TUNNEL CLIFF** (coordinator: "its back is one flat slab from the side"): `pg16.tunnel_cliff`'s back is now six rows
+  of SHELVES AND RISERS (pale shelves, darker risers) wandering in and out per column (gullies / buttresses) and running down
+  to the ground ~120 u behind the face, FACETED (flat-shaded) instead of one smooth sheet; budget kept (63.5 KB: 4 sleepers,
+  3 talus blobs, one wing-wall cap).
+* **e13 HOLD density** (near 31 > 10, zoomed walk 0.82): the COLLECTOR's CARGO stowed in rows along the west side of the main
+  aisle and by the conveyor (`cpol2.cargo_52 / _42 / _26`: pallets of plank crates, air-hole transport crates, a barred
+  captive crate, drums, a tarp - each exactly its collision block's footprint, 9-17 u high so Wes shows over it) and the
+  hold's STANCHIONS (`cpol2.stanchion`, riveted I-beam columns) down the aisle. The aisle, the lift bay (the crate puzzle),
+  the doors, ROOK's sight line, the triggers and the finds stay clear. Audit: PASS (def walk 0.44 / near 8, zoom 0.50).
+* **The sea islets**: KELP is a translucent golden-olive CANOPY (`OceanLook.kelpCanopy`: a soft shadow of the bed under the
+  surface, short broad blades lying on the water fading as they dip under, amber floats; no depth writes) - kyogre16's dark
+  fronds stay as `ocean.kelpStyle = "twig"`. THE COVE CLIFF's SAND STRIP: every lower tier's smoothed top ran on under the
+  cliff tiers and poked out past their sea-side foot (a stack of sand plates at 1.6 / 3 / 3.5 ... u) - `OceanShape`'s
+  smoothTops now keep a lower top 3 cells in from a CLIFF tier's (20 u or more, `topsTrimMin`) edge where that edge falls
+  below it - the low steps nest as before (trimming them too met coplanar tops: zfight1) - `topsUnder = true` keeps the old rule.
+  BARNACLE BAR: a REEF SPINE (`cpol2.bar_spine`: one continuous sea-worn rock ridge, its crest wandering and rising
+  along it, wet foot to a pale salt-crusted crest, faceted, barnacles, tide-pool hollows - a first try of stacked slabs
+  read as stepping-stone pucks) along its north side, a barnacled reef rock at its south-east, a low dune (5 u), seaweed; the SUNK SKIFF is
+  `cpol2.sunk_skiff` (a clinker hull listing and down by the stern, bow up, its hold silted - the rowboat's thwarts read as a
+  ladder). SALTWIND COVE is judged as the town it is (`densityClass = "outdoor town"`, as cinderstep / sq22_alleys / e6_camp).
+  The audit's scan knows a skiff and seaweed as sea pieces (scan.lua).
+* **The rail car**: the BENCHES are upholstered (`rb2.seats`: a cushion with a rolled front and tufting seams, a raked fluted
+  back with a rolled top, carved end frames with curved arms, a kick panel, brass grab handles); the scenery strips' rocks
+  are MESA SILHOUETTES (caprock rim, ledges, talus aprons) and weathered OUTCROPS (no cubes); the room camera stays under the
+  walls' tops (dist 96, pitch 0.29: the eye ~37 u up) and every ride shot is inside the car (down the aisle at elev 6, under the lamps; the two-shots
+  52 u from just past the cut-away side, over the near bench backs, `fixed`); the train is watched from outside on R7 on the FIRST
+  ride only (`rail.view_seen`; `RailLine.VIEW = "always"` for every ride). After the hijack battles the conductor walks back
+  down the aisle to Wes before his lines (the car's people stand at their own spots again after a battle).
+* Audits (`--zoom`): plus:j1_quarry PASS, plus:e13_hold PASS, plus:rail_car PASS, plus:saltwind_cove PASS (out/br1..br5).
+  plus:saltwind_isles: scan clean; its density spot (the headland's stair foot, -120, 62) fails zoom walk 0.38 / landmarks 1
+  - not the bar's: the reach from the beach is 66.5k u2 where kyogre12's br14 had 91k (same save) - left for its next round.
+  (Correction, round 3: NOT the same save - see below.)
+* Test: `tests/colosseum_cpol2_test.lua`.
+
+## CPLUS-POLISH round 3 (2026-12-23): the isles' stair-foot density, the bar's reef, the rail two-shots, R7 re-audited
+
+Kit `scratch_claude/colosseum/cpol2` again (round 3's outputs carry `cp3` / `br9`..`br22`; NOTES.txt; `chain_cp3.ps1` = the
+audits + films). Tag `-- cpol3` / `cpol3`.
+
+* **What shrank the isles' reach (91k -> 66.5k u2)**: the SAVE, not a build change. kyogre12's br14 ran on its own
+  `appdata78` slot, where E5 was played through (`e5.lit` set); cpol2's br7 ran on POSTGAME's fixture slot (`slot1_orig_pg7`),
+  which holds `e5.done` but never `e5.lit`. With `e5.lit` unset the reef path's lock (`ocean.locks` `reef_dark`) stands, the
+  camp and the jetty fall out of the reach from the beach, and the reach's centroid (the audit's spot) slides west onto the
+  headland's stair foot. kyogre12's own br9 (16:53, before its play runs set the flag) had the same 66.7k / (-120, 62).
+  Fixes: (1) the room's `LIT` is `any { e5.lit, e5.done }` (E5 can't be done without the beam lit; a save with done and not
+  lit no longer cuts the camp off - the lamps follow); (2) that spot showed a real defect - the water hole at the cliff path's
+  foot was 8-12 u wider than the stair on both sides, leaving strips of DRY SEABED at y 0 beside it (a dark pit Wes could walk
+  into; the audit stood him in it): the hole is now the stair's own width north of the beach; (3) the stair foot passes in
+  the dark state too (before the beam - a real state of E5): the headland's top was one open lawn - the keeper's net shed
+  (`sea_k16.smuggler_shack`, its own box collider: with the catalog's footprint it walled the headland's middle off in the
+  audit's grid), a weathered outcrop, gorse, and at the stair's foot a washed-up log and a barnacled rock; the way from the
+  stair round the shed to the knoll's steps stays open (east of the shed). `BR_DUMP=1` (buildright density.lua) writes each
+  framed grid as text (w / u / b / n) - how the blobs were read.
+  Audits (`--zoom`): plus:saltwind_isles PASS in BOTH states - dark (`slot_k16_lq16k_done`, no E5 flags; spot -132, 68: def walk
+  .18, zoom .28, landmarks 2; out/br21_isles_dark) and E5 done (`slot1_orig_pg7`; spot 0, 122: zoom .16, landmarks 2;
+  out/br21_isles_done). Sweep: the shed hides Wes on 4 of 363 sampled cells (LOW, as the lighthouse / the beach rocks).
+* **BARNACLE BAR's reef spine** (coordinator: "reads as a dark log"): `cpol2.bar_spine` rebuilt - no continuous ridge: a
+  BROKEN CHAIN OF FLAT REEF SHELVES (seven ragged pads overlapping into one broken reef, two spurs off its sides, a sand gap;
+  each a wave-cut table - a wide lower shelf 1-2.4 u and a smaller upper cap 2.8-4.6 u, battered faceted sides), PALE
+  salt-crusted tops, the wet band only a thin foot, pink coralline crust and barnacles on the shelf rims, tide pools sunk in
+  the shelves, weed at the foot, two loose boulders. Its texture is a pale speckle now (the vertex colours multiply it - the
+  old mid-grey speckle darkened every face). 64.5 KB, 962 tris. Same piece id / placement / collision.
+* **The rail car's two-shots** (coordinator: the framing): the conductor stops INSIDE Wes's seat bay (x -12, between its
+  benches - at x -6 he stood behind the near bench's back and only his head showed); every conductor / RUI two-shot looks
+  straight in from the cut-away side (`from = 0`, elev 26-27, dist 58-60, `fixed`): down through the bay's legroom gap, the two
+  near bench backs framing RUI, Wes and the conductor side by side, the window wall behind. Eye ~36 u (under the walls' tops).
+  Filmed (the hijacked ride, line by line: shots/sheet_cp3_car.png).
+* **R7 re-audited** (out/br21_r7, --zoom, the pg7 save): plus:rail_car PASS (scan / density / sweep); plus:road_r7 scan 0
+  findings, sweep 1 INFO (the saved road spot 2548, 8053 is not a free grid cell - road terrain), its density row FAILs as
+  every road's does (walk 0 / area 0: the density grid reads no road terrain; density is not graded on road segments, as
+  POSTGAME round 10 notes) - not a finding. A `view` run (out/br22_r7) hung at start for 14 min and was stopped (own pid).
+* Sheets: `shots/sheet_cp3_isles.png` (the headland from the stair, low / high; the bar low from north and south, default,
+  close), `shots/sheet_cp3_car.png`.
+* Test: `tests/colosseum_cpol3_test.lua` (the reef lock on e5.done, water beside the stair / the stair dry, the dark reach to
+  the knoll and the camp only once done, the dressing's places and colliders, the spine's size and pale tops, the conductor's
+  stop and the two-shots). Suite: 415 colosseum / xd tests green (out/suite3.txt).
+
+## CPLUS-POLISH round 4 (2026-12-23): the rail car's benches to scale, the car's interior, the isles' stairs and net shed
+
+Kit `scratch_claude/colosseum/cpol2` again (round 4's outputs carry `cp4` / `br30`..; NOTES.txt; `look4.ps1` films the isles'
+headland, the car and the hijacked ride at SPEED 1). Tag `-- cpol4` / `cpol4`. Original pieces: the rb2 car pieces rebuilt in
+place (`make_library_models_rb2.py`, same ids), library `cpol4` (`make_library_models_cpol4.py`, catalog `cpol4`).
+
+* **The rail car's BENCHES** (coordinator: "still huge blocky slabs ... seat back about shoulder height of a seated person"):
+  `rb2.seats` REBUILT TO SCALE (Wes 17.5 u) - the seat at 4.8 u, the back's top 12-13 u (a seated shoulder ~10.5 u; the old
+  backs reached 22 u, above Wes's own shoulder), the bench 5.7 u deep; two ROUNDED seat cushions and two raked back cushions a
+  bench (bevelled, smooth-shaded), button-tufted, gold PIPING along the seat fronts and the backs' tops; a varnished frame (a
+  moulded seat rail over a recessed kick panel, a panelled back with a rounded top rail), carved END FRAMES with a scrolled
+  armrest at the aisle and the wall, a brass grab handle and number plate; the fold-down table at a seated elbow's height.
+* **The car's interior** (coordinator: "reads plain: window frames / curtains, luggage rack detail, lamps with glow"): each
+  window bay (`rb2.wall_a / _b`) has a raised-panel wainscot, a moulded window CASING with a deep sill on brackets, a glazed
+  upper sash with glazing bars, CURTAINS (pleated drapes tied back with gold cords and tassels, a pelmet and a scalloped
+  valance on a brass rod), a brass SCONCE with a glass chimney and a soft GLOW (two translucent shells); the LUGGAGE RACK is
+  drawn by the ceiling tile over each bay (`rb2.ceiling`: scrolled brass brackets, back / front tube rails, a guard rail on
+  posts, a diamond net under the bags - the bags stay in the bays, two mixes), and the ceiling's pendant LAMP is a fluted
+  frosted bell on a brass rod with its bulb and a GLOW, a clerestory strip with brass edging and vent grilles. The hall's
+  drawn walls are 1 u thin (`ground.perim = 1`; the collision keeps HmGround.PERIM): its 24 u riveted-iron sill read as a
+  grey slab across the default camera's foreground, past the cut-away side. Every glb under 64 KB (`BAR_SMOOTH` / `boxf`:
+  smooth-shaded rods, wall boxes without their hidden faces).
+* **The two-shots**: the benches to scale, the conductor / RUI two-shots come in closer (`elev 24`, `dist 50`, eye ~29 u),
+  the pair framed among the low bench backs instead of behind them.
+* **SALTWIND ISLES' STAIRS** (coordinator: "the cliff-path stair is a few huge flat plank tiles - give it real step boards with
+  risers, rope rails, posts"): a ramp can now carry `draw = false` (kept by `OceanShape.snapRamp`, honoured by HmDress /
+  HmGround: its box steps are left out) and a stair MODEL stands on it - `cpol4.cliff_stair` (48 x 48, rise 21: 12 steps) on
+  the cliff path, `cpol4.knoll_stair` (32 x 32, rise 24: 13 steps) on the knoll's snapped ramp (-208..-176): timber treads in
+  two boards with a nosing and a seam, dark risers, closed stringers with cap boards, a coursed dressed-stone BASE under the
+  stair down into the water either side (the stair stands between sea and sand), newel and rail POSTS with two ROPE RAILS
+  sagging between them and lashings at the posts. The walk is the ramp as before (`solid = false`).
+* **The headland's NET SHED** (coordinator: "reads as a dark box"): `cpol4.net_shed` - silvered board walls (a boards
+  texture) on a stone plinth, a rust shingle roof with board gables, barge boards and a ridge cap, painted trim, open teal
+  double doors onto a dark interior with a heap of nets, a framed shuttered window, a net hung under the eave with cork
+  floats, a life ring, a stovepipe, a net DRYING RACK (two trestles, a pole, a net draped both ways), lobster pots, a barrel,
+  a coil of rope. At scale 1.6 (its doorway 18 u: Wes walks in under it, not to his shoulder), its doors to the camera, at
+  (-184, 24, -32); its collider its real footprint (`coll` w / d are HALF sizes in Pieces.collision: cpol3's w 34 / d 26
+  walled 68 x 52 u of the headland off). Its yard (the true collider left the stair head's lawn too open in the dark
+  state's density - zoom walk 0.31 > 0.29): fish crates by the window, a net rack west of the way north from the stair's head,
+  a rope coil; on the beach, fish crates west of the stair's foot and a barnacled rock south of the way up from the landing (a
+  skiff hauled up on the lawn closed the way north - dropped).
+* Audits (`--zoom`): plus:saltwind_isles PASS in both states - dark (out/br35_isles_dark: spot -132, 68, zoom walk .28,
+  reach 55.9k u2) and E5 done (out/br35_isles_done: spot -36, 116, reach 80.6k u2); plus:rail_car PASS (out/br30_r7; road_r7's
+  density row fails as every road's does, round 3). Sheets: `shots/sheet_cp4_isles.png`, `shots/sheet_cp4_car.png`
+  (the car's own framing and the aisle, then the hijacked ride line by line at SPEED 1), `shots/sheet_cp4_carlook_a.png`.
+* **The cpol2 leftovers** (quarry terraces, R7 tunnel cliff's back, e13_hold density): all done in round 2 (spurs /
+  collapses / fallen blocks; the shelved, faceted back; the stowed cargo - out/br8_final PASS); nothing left open.
+* Test: `tests/colosseum_cpol4_test.lua`.
+
+## CPLUS-SYSTEMS round 2 (2026-12-23, tag "-- csys2"): day / night, summon and camp leftovers
+
+Kit `scratch_claude/colosseum/csys2` (lean: shared_cache78; saves dn / sm_r2 / cp from daynight1 / summon1 / camp1; `run.ps1`;
+the harness mounts only the repo's sub-folders; `br/` = a kit copy of the build-right audit that does the same).
+* **STAR SHARD sparkle** (44.4 / 48): the glint never showed because it was drawn UNDER the drawn ground. A road's terrain is
+  drawn as the chunk's triangles (road/Terrain.mesh, 32 u cells), the collision samples bilinear; on a dune they part by a
+  unit or more and the flat kirari (0.2 u, LIFT 0.15) sat below the sand (kit runs g7 / g8: invisible at +0 / +2, whole at
+  +3 over the sample). `finds/FindSparkle.meshY` gives the drawn triangle's height; a road glint stands on the higher of the
+  two + `ROAD_LIFT` 0.35 - every road hidden find gets it. The shard's spot is 13 u from the crystal toward the road's line
+  (`DayNight.sparkleAt`; r3's fixed +7 / +4 sat behind the crystal), y left to FindSparkle. The R1 shard moved off the relay
+  hut's carts / generator deck (its slab hid the glint) to open sand at (330, 9230). Filmed R1 / R2 / R3 at 23:00 (h_r*).
+* **STAND diner**: `daynight/DiscCap` draws, in a + session only, a CUT WALL under the disc room's open south / east / west
+  floor edges (trim, dark boards with battens, a base course, the ground far below) - the black band under the room is now
+  the building's section. The captain's SMOKE BALL bursts 0.45 s after his script asks at the diner (`SMOKE_DELAY_AT`: its
+  scene keeps the room camera, the line came 1.6 s before the burst), and a billow is one soft lobed sprite (`HmAnim.puff`;
+  r3's nested discs read as grey rings).
+* **SUMMON**: a phase line's event carries `focus` (legends/LegendPhase.events) and a summon battle starts the battle
+  camera's own battler shot (Cam36Battle.start) at the boss as the line shows - wrapped on the battle INSTANCE
+  (`SummonBattle.focusWrap`: PlusBattle's wild intro wraps b.next per instance before the attach). The signal panel's window
+  is sized to its content (`SummonPanel.pageHeight`: the tallest page vs the two card rows) - no empty band.
+* **CAMPS**: captive heights logged (TALUS ARON 4.1 u, FERNBRAKE EEVEE 3.3 u; Wes ~17.5). THROW at a cage filmed in play
+  (SCRUBLINE: the lead UMBREON thrown first -> "UMBREON can't break the WOODEN PEN. A FIRE, GRASS, FIGHTING or ROCK-type
+  POKeMON could break it open." (text camp1.throw_cant, was the outpost's "found nothing to work here"); G picks GROWLITHE;
+  right click -> the pen burns, GROWLITHE to the PC). On a camp road with no outpost the throw could only send the lead:
+  `EnemyCamp.hookThrowInput` adds G / pad R3 (cycle), a tap on the POKeMON chip (cycle) and on THROW, only while a cage can
+  take the throw. RIMEFANG played end to end with the blizzard off (FIXTURE IceRegion.blizzard = 0, logged).
+* Test: `tests/colosseum_csys2_test.lua`.
+
+## CPLUS-SYSTEMS round 3 (2026-12-23, tag "-- csys3")
+
+* **R1 ROADSIDE ALTAR "A did nothing"**: not reproduced in play (kit runs al1 / al3, PART DNALTAR). Walking up with held keys
+  to the altar's front: the ENTER / SUMMON bubble shows, `ObjectPrompts.aTarget` = the trigger `sm_altar_r1_a`, A runs
+  `summon.altar` ("An old summoning circle, half buried..."). Teleported to the summon harness's own spot (lx + 22, lz - 8):
+  aTarget / facingTrigger = the altar, prompt "a". No JUMP / BUILD taker in front (Outpost.target nil), no person in front.
+  The r2 frame came from the harness: it pressed A straight after the summon's reward boxes while the field was not idle.
+* **STAR SHARD under the green bubble (R3)**: the A bubble over Wes's head is a billboard drawn with no depth test after the
+  scene; with the camera behind Wes it covered the glint in front of him. `FindSparkle.drawOver` draws again (depth-tested
+  against the scene, never through a wall) only the sparkles whose spot falls inside the bubble's screen rect - one
+  `-- csys3` line in ObjectPrompts after the bubble. Filmed (h5_r3: the burst over the bubble). The shard trigger's item
+  badge sits over the crystal (uxHint y 44).
+* **STAND diner, the black faces**: found by scanning the room mesh (PART DNSLAB): the black is NOT under-floor geometry -
+  no vertical faces stand below the floor's edges (only stool feet), and no floor corner is dark. The collision floor runs
+  ~40 u past the drawn floor on the south (people / the follower stand there), so r2's cap followed the wrong outline.
+  `DiscCap.meshFloor` now rasterises the room mesh's own floor faces and the cut walls + a LEDGE (12 u out, 12 u back under
+  the floor, just under its top) follow the DRAWN floor's open edges. The black blocks beside the entrance tongue remain:
+  the low frame (rs6_inside_low) shows they rise FROM the floor - the room's own front-wall stubs either side of the
+  entrance, seen from outside (their outer faces drawn dark), not under-floor faces the cap could hide - leftover (give
+  those faces the wall's material, or hide them with a + facade piece), probe data in out/app_DNSLAB_sl5.log.
+* **FERNBRAKE re-filmed** with the road's arrival fly-over skipped the game's way (ESC while SceneCam holds; kit cl2).
+* **Ice / snow battle stages on the disc**: none. The disc's 29 battle fields (cache v78): D1_labo_B1, D1_out, D2_cloud_1,
+  D2_crater_colo, D2_magma_1, D2_out, D2_pc_1F, D2_valley_1, D4_casino_colo, D4_dome_2, D4_tower_1F_1/2/3, D4_tower_2F(_2),
+  M1_gym_1F, M1_houseA_1F, M1_out, M2_building_1F, M2_cave_3F_1, M2_out, M3_cave_1F_1, M3_out, M3_shrine_1F, M4_houseA_1F,
+  M4_out, M4_subway_B2_1, S1_out, S2_building_1F_2 (all `_bf`). The ice road fights on D2_cloud_1_bf (Mt. Battle's green
+  cloud stage). Not changed - waiting on the user (as R1's).
+* **Build-right audit** (kit copy, `--audits scan --zoom`, out/br_camps/grade.txt): plus:road_r2 / r4 / r5 / r6 / ice_road PASS.
+* Test: `tests/colosseum_csys2_test.lua` (outline, ledges, drawOver).
+
+## CPLUS-SYSTEMS round 4 (2026-12-23, tag "-- csys4")
+
+Kit `scratch_claude/colosseum/csys4` (a copy of csys2; `run.ps1`, `suite.ps1`, `br/`; probe PART DNSTUB in app/parts_dn.lua).
+* **STAND diner, the cut wall "a crude flat slab"**: `daynight/DiscCap` now builds the cap in the ROOM'S OWN MATERIAL - the
+  room mesh's texture sheet (`M.atlasOf`: its largest opaque textured part), read at run time; `spec.tex` names rects of that
+  sheet (trim = the riveted rail its walls end in, panel = its riveted orange wall plate, base = the dark riveted footing,
+  deck = the tread plate of its doors). `M.texSide` / `M.texTop` tile a rect (sides from the top down so the rail lines up
+  under the floor; tops on the world grid). The brown slab was the SUBFLOOR showing where the collision floor runs ~40 u past
+  the drawn floor (people and the follower stand there): that band is now a tread-plate PORCH (`M.deckStrips` over the
+  collision floor, top 0.6 u under the floor), the cut walls stand at the COLLISION floor's open edges (`M.outline(..., lg)`),
+  the drawn floor's edges keep only their ledges. The ground far below stays flat (a sheet's sand tiled that wide read as a
+  checkerboard, kit st4).
+* **The black wall stubs** either side of the entrance: the room's OUTER wall faces are filled from one black texel of the
+  sheet (UVs one point, vertex colour ~0.03; the upper band fades orange -> black through the texture) - lifting vertex colours
+  could not help. `M.stubRuns` finds the vertical opaque faces on the drawn floor's OUTER rim (floor within 14 u on one side,
+  none out to 48 u on the other - partitions and benches are left alone; floors y - 1.5 .. y + 7.5 count, the raised booths
+  too) that are painted flat / dark or turned to an open side, merges them per plane, and the cap draws a FACADE of the wall
+  plate 0.3 u in front of each run, up to the wall's own top. The disc mesh is not changed. Filmed st9 (default / low / wide)
+  and the audit's view frames; sheet `csys4/sheets/csys4_stand.png`. Leftover: the booth car at the room's east end is a
+  PROP (not the room mesh): a thin black band under its open front shows in the wide frame only.
+* **CAMPS, "Your party is full."**: the captive always joined (six along -> `stt.box19` -> the PC box on save; slot_ct2's
+  colosseum_pc33.lua holds GROWLITHE, campId scrub, memo "Freed at SCRUBLINE CAMP."). The frame read only "Your party is full."
+  because the outpost's POKeMON / tool chips were drawn over the message box and covered the line's second half. The line
+  now leads with the join (`camp1.join_pc` = "{mon} joins you! Your party is full, so {mon} was sent to the PC.") and
+  `outpost/Outpost.draw` skips the chips while a message / choice box is up (one tagged line). Played (CPTHROW ct2, SCRUBLINE,
+  throw GROWLITHE -> pen burns -> the line); sheet `csys4/sheets/csys4_camp_pc.png`.
+* **RIMEFANG boss as a double**: intended - every + trainer battle is a double unless its table says `double = false`
+  (`PlusBattle`: `double == nil -> spec.kind ~= "wild"`), as Colosseum's own trainer battles are; the boss has three POKeMON.
+  The green stage (D2_cloud_1_bf; the disc has no ice / snow battle field) stays pending the user's decision.
+* **Build-right audit** (kit copy, `--audits scan view --zoom`, out/br1/grade.txt): S1_shop_1F PASS, plus:road_r2 PASS.
+* Test: `tests/colosseum_csys4_test.lua` (materials, tiles, deck, facades, join_pc, chips).

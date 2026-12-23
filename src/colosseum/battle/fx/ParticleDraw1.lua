@@ -228,6 +228,7 @@ function M.draw(sys, project, groups, image, opts)
     end
     ::continue::
   end
+  if sys.strips40 and M.stripHook40 then local okR, errR = pcall(M.stripHook40, g, sys, project, groups, image, world); if not okR then M.stats.stripErr40 = tostring(errR) end end -- xd40b8: XD type-6 ribbons (src/xd/Xd40Strip; nil for every other system)
   g.pop()
 end
 

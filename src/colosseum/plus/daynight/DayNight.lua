@@ -120,7 +120,7 @@ function M.apply(c)
       d.props = d.props or {}
       d.props[#d.props + 1] = { id = "dn_shard_" .. s.id, piece = "legends.crystal_cluster", x = s.x, y = 18, z = s.z, f = 0, scale = 0.14, solid = false, when = w }
       d.triggers = d.triggers or {}
-      d.triggers[#d.triggers + 1] = { id = "dn_shard_t_" .. s.id, x = s.x, y = 0, z = s.z, w = 14, d = 14, h = 4000, script = "dn.shard", when = w, uxHint = { icon = "item" } }
+      d.triggers[#d.triggers + 1] = { id = "dn_shard_t_" .. s.id, x = s.x, y = 0, z = s.z, w = 14, d = 14, h = 4000, script = "dn.shard", when = w, uxHint = { icon = "item", y = 44 } } -- csys3: the bubble over the crystal's top (at its default height it hid R3's ground glint)
       M.stats.shards = M.stats.shards + 1; n = n + 1; mark(s.room, d)
     end
   end
@@ -260,6 +260,7 @@ function M.tick(session, f, dt)
   M.ensureSnag()
   do local nt = require("src.colosseum.plus.daynight.DayClock").phase() == "night"; local st = session.store; if st and st:var("dn.night") ~= nt then st:setVar("dn.night", nt) end end -- (the quest scripts read it: no require there)
   pcall(M.smokeTick, session, f) -- daynight2
+  pcall(function() require("src.colosseum.plus.daynight.DiscCap").tick(f) end) -- csys2: the cut wall under the STAND diner's open south edge (daynight/DiscCap)
   pcall(M.registerSparkle) -- daynight3: the shards use HIDDEN-ITEM FX's ground sparkle (finds/FindSparkle) - no glow of our own
   pcall(require("src.colosseum.plus.daynight.CipherRaid").tick, session, f)
   pcall(require("src.colosseum.plus.daynight.Roamers").tick, session, f, dt)
@@ -269,11 +270,12 @@ end
 -- smoke burst (hm/HmAnim's "smoke" kind, drawn over disc rooms) at his feet
 M.stats.smokes = 0
 M.SMOKE_DELAY = 2.2 -- s after the script asks (the shot's glide + hold + shake come first)
+M.SMOKE_DELAY_AT = { stand_diner = 0.45 } -- csys2: the diner's captain keeps the room's camera (quests/dnraid scene(): a 0.6 s shake, then the line) - the burst lands with the line, not 1.6 s after it
 function M.smokeTick(session, f)
   local st = session.store
   local now = love and love.timer and love.timer.getTime() or os.clock()
   local v = st and st:var("dnraid.smoke")
-  if v then st:setVar("dnraid.smoke", false); M._smokeAt = { tgt = v, t = now + M.SMOKE_DELAY } end -- daynight3: burst with the smoke line, not before the shot
+  if v then st:setVar("dnraid.smoke", false); M._smokeAt = { tgt = v, t = now + (M.SMOKE_DELAY_AT[v] or M.SMOKE_DELAY) } end -- daynight3: burst with the smoke line, not before the shot
   local pend = M._smokeAt
   if not pend or now < pend.t then return end
   M._smokeAt = nil
@@ -292,13 +294,29 @@ end
 -- daynight3: the STAR SHARDS sparkle like every hidden find - the game's own ground sparkle ("kirari", finds/FindSparkle by
 -- HIDDEN-ITEM FX). r2's custom cool light is gone. The shards are no finds (no item row), so they are offered through
 -- FindSparkle.extra (a list of fn(session, f) -> { { id, x, z, y } } live spots in field units) when that hook exists.
+-- csys2: the glint's spot = M.SPARKLE_OFF u from the crystal toward the road's line (the side Wes and the road camera come
+-- from; r3's fixed +7 / +4 sat on the crystal's far side, behind its faces), else r3's offset
+M.SPARKLE_OFF = 13
+function M.sparkleAt(a, f, s)
+  local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]
+  local st = RP and RP.state
+  if st and st.f == f and st.frame and st.frame.toWorld and s then
+    local ok, rx, rz = pcall(st.frame.toWorld, st.frame, 0, s.z)
+    if ok and type(rx) == "number" then
+      local dx, dz = rx - a.x, rz - a.z
+      local d = math.sqrt(dx * dx + dz * dz)
+      if d > 1 then return a.x + dx / d * M.SPARKLE_OFF, a.z + dz / d * M.SPARKLE_OFF end
+    end
+  end
+  return a.x + 7, a.z + 4
+end
 function M.shardSpots(session, f)
   local out = {}
   local pf = session and session.field
   if not (pf and f and f.rec) then return out end
   for _, s in ipairs(require("src.colosseum.plus.daynight.DayData").SHARDS) do
     local a = s.room == f.rec.name and pf.npcIndex and pf.npcIndex["dn_shard_" .. s.id]
-    if a and not a.hidden then out[#out + 1] = { id = "dn_shard_" .. s.id, x = a.x + 7, z = a.z + 4 } end -- daynight3: beside the crystal (its faces hid a sparkle under it), y from the road floor (FindSparkle)
+    if a and not a.hidden then local sx, sz = M.sparkleAt(a, f, s); out[#out + 1] = { id = "dn_shard_" .. s.id, x = sx, z = sz } end -- csys2: on the road's side of the crystal; y from FindSparkle (the drawn ground: its meshY) -- daynight3: beside the crystal (its faces hid a sparkle under it), y from the road floor (FindSparkle)
   end
   M.stats.sparkles = #out
   return out

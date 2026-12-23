@@ -37,11 +37,37 @@ function WorldEmbed.hello(data, game, name)
   return h
 end
 
+-- hubw1: a Colosseum / XD world runs on stand-in data (no pokemon.lua on a disc
+-- cache); `data`, when set, is only checked to be that game's imported
+-- data/generated. nil = fine, else why not (that world is skipped)
+function WorldEmbed.checkDiscData(dir, game)
+  if type(dir) ~= "string" or dir == "" then return nil end
+  dir = Files.clean(dir)
+  local need = game == "xd" and { "colosseum_done.lua", "xd_battle4.lua" } or { "colosseum_done.lua" }
+  for _, f in ipairs(need) do
+    if not Files.exists(dir .. "/" .. f) then
+      return ("%s has no %s (point it at the %s cache's data/generated)"):format(dir, f, game == "xd" and "XD" or "Colosseum")
+    end
+  end
+  if game == "colosseum" and Files.exists(dir .. "/xd_battle4.lua") then
+    return dir .. " is an XD cache, not Colosseum's"
+  end
+  return nil
+end
+
 function WorldEmbed.new(opts)
   local cfg, log = opts.cfg, opts.log
   local game = cfg.game
+  -- hubw1: a Zelda game's world is a hub-hosted Zelda room (ZeldaEmbed, the same face as this)
+  local okZ, ZeldaEmbed = pcall(require, "src.online.hub.ZeldaEmbed")
+  if okZ and ZeldaEmbed.handles(game) then return ZeldaEmbed.new(opts) end
   local data, why = opts.data, nil
-  if not data and game == "colosseum" then data = require("src.colosseum.online.ColoHubWorld").data() end -- online
+  if not data and (game == "colosseum" or game == "xd") then -- online / hubw1: XD has its own stand-in (family "xd")
+    local okC, bad = pcall(WorldEmbed.checkDiscData, cfg.data, game)
+    -- hubw1: a path that is not this game's cache is a config mistake: this world is skipped (Hub.start logs it)
+    if okC and bad then return nil, ("world: %s -- fix the path, or set data = \"\" (the %s world needs no game data)"):format(bad, game) end
+    data = require("src.colosseum.online.ColoHubWorld").data(game)
+  end
   if not data then data, why = GameData.load(cfg.data, game, "full") end
   if not data then return nil, "world: " .. tostring(why) end
   if not MapSet.of(data) then return nil, "world: the game data has no maps" end
@@ -79,6 +105,9 @@ function WorldEmbed.new(opts)
     if not ok then return nil, ("world: can't open UDP %d: %s"):format(cfg.port, tostring(err)) end
   end
   local hello = WorldEmbed.hello(data, game, world.name)
+  if game == "xd" then -- hubw1: the hello every XD player sends (ColoCompat, family / map set "xd")
+    hello = require("src.colosseum.online.ColoCompat").hello(world.name, nil, "xd")
+  end
   GameData.use(game)
   local host = WorldHost.new({ world = world, store = store, hello = hello, data = data,
                                transport = t, connector = false, ownsTransport = true,

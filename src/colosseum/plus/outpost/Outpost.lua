@@ -330,6 +330,7 @@ function M.spawnPiece(st, f, base, p)
   end
   pcall(function() require("src.colosseum.plus.outpost.OutpostChunks").markAt(p.x, p.z) end)
   pcall(function() require("src.colosseum.plus.outpost.OutpostWalk").dirty() end) -- build3: the walk / collision index
+  if a then pcall(require("src.colosseum.plus.outpost.OutpostDoor").attach, st, f, rec); pcall(require("src.colosseum.plus.outpost.OutpostPerf").wrap, rec) end -- build4: the door's hinged leaf; per-piece culling / LOD (outpost/OutpostDoor, OutpostPerf)
   if bd.solid and a and not p.dy then -- (build3: an editor piece collides as oriented boxes with heights: outpost/OutpostWalk)
     local fp = S.footprint(bd, p.x, p.z, p.r)
     local w, d = fp[3] - fp[1], fp[4] - fp[2]
@@ -357,6 +358,7 @@ function M.removePiece(st, n)
   local rec = M.pieces[n]
   if not rec then return end
   dropActor(st, rec.actor)
+  if rec.leaf then dropActor(st, rec.leaf) end -- build4: the door's leaf
   pcall(function() require("src.colosseum.plus.outpost.OutpostChunks").markAt(rec.p.x, rec.p.z) end)
   for _, c in ipairs(rec.circles) do parkCircle(c) end
   pcall(function() require("src.colosseum.plus.outpost.OutpostWalk").dirty() end) -- build3
@@ -409,6 +411,7 @@ function M.pick(f)
       if ok and (not bd or d - half < bd) then best, bd = rec.entry, d - half end
     end
   end
+  do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V then best, bd = V.pick(f, facingOk, best, bd) end end -- build5: a visited base's marker
   return best
 end
 
@@ -542,11 +545,13 @@ function M.pressA(session, f)
   if not M.ON or not M.st then return false end
   local Pl = package.loaded["src.colosseum.plus.outpost.OutpostPlace"]
   if Pl and Pl.active() then return true end
+  do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V and V.menu then return V.input(f, "pad", "a") end end -- build5: A in the visited base's window
   local e = M.pick(f)
   if not e or M.quietField(f) then return false end
   -- build2: A keeps its old meaning first - a person in front talks (the node waits for RB / the mouse / USE)
   do local okN, n = pcall(function() return f.events and f.events.facingNpc and f.events:facingNpc() end); if okN and n then return false end end
   if e.node then return require("src.colosseum.plus.outpost.OutpostTools").request(f, "keyA") end
+  if e.visit then return require("src.colosseum.plus.outpost.OutpostVisit").act(f, e) end -- build5
   local rec = e.piece
   if rec then return M.act(f, rec) end
   return false
@@ -757,6 +762,7 @@ end
 function M.tick(session, f, dt)
   if not M.ON then return end
   pcall(M.install2, session)
+  do local okV, eV = pcall(function() require("src.colosseum.plus.outpost.OutpostVisit").tick(f, dt) end); if not okV then M.lastError = "visit " .. tostring(eV) end end -- build5: online - other players' bases on this road, your base to the hub, the hub queue
   pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").tick(dt) end)
   local st = M.road(f)
   if st ~= M.st then
@@ -821,6 +827,8 @@ function M.tick(session, f, dt)
   local Pl = package.loaded["src.colosseum.plus.outpost.OutpostPlace"]
   if Pl and Pl.active() then pcall(Pl.tick, f, dt) end
   pcall(M.tick3, f, dt) -- build3: the editor, the multi-storey walk, the right-drag camera, the basement view
+  if not package.loaded["src.colosseum.plus.outpost.OutpostPit"] then pcall(require, "src.colosseum.plus.outpost.OutpostPit") end -- build4: (RoadPatch draws it once loaded)
+  do local okD, eD = pcall(require("src.colosseum.plus.outpost.OutpostDoor").tick, f, dt, M.pieces, package.loaded["src.colosseum.plus.outpost.OutpostEditor"] and package.loaded["src.colosseum.plus.outpost.OutpostEditor"].active()); if not okD then M.lastError = "door " .. tostring(eD) end end -- build4: the doors swing
   local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]
   local busy = (Menu and Menu.isOpen()) or (Pl and Pl.active()) or M.quietField(f) or (Ed3 and Ed3.active())
   M.target = (not busy) and M.pick(f) or nil
@@ -842,6 +850,7 @@ function M.draw3d(st, f, vp, view, opts)
   do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then pcall(Ed3.draw3d, f, vp, view, opts) end end -- build3: the editor's ghosts / previews
   pcall(require("src.colosseum.plus.outpost.OutpostTools").draw3d, f, vp, view, opts) -- build2: the tool in hand
   pcall(require("src.colosseum.plus.outpost.OutpostThrow").draw3d, f, vp, view, opts) -- build2: the ball, the thrown POKeMON
+  do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V and V.draw3d then local okG, eG = pcall(V.draw3d, f, vp, view); if not okG then M.lastError = "ghost " .. tostring(eG) end end end -- build6: other players' bases as ghosts (outpost/OutpostGhost)
   -- billboards: power glows, fire, smoke, chips
   local G = love.graphics
   G.push("all")
@@ -939,12 +948,13 @@ function M.draw(session)
     end
   end
   G.pop()
+  do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V then local okV, eV = pcall(V.draw, f, L, sc); if not okV then M.lastError = "visit " .. tostring(eV) end end end -- build5: the visited bases' markers + window
   local Menu = require("src.colosseum.plus.outpost.OutpostMenu")
-  do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then local okE, eE = pcall(Ed3.draw, f, L, sc); if not okE then M.lastError = "editor " .. tostring(eE) end; pcall(M.drawPopups, f, L, sc); return end end -- build3: the editor's own HUD
+  do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then local okE, eE = pcall(Ed3.draw, f, L, sc); if not okE then M.lastError = "editor " .. tostring(eE) end; pcall(M.drawPopups, f, L, sc); do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then pcall(K.draw, f, L, sc) end end; return end end -- build3: the editor's own HUD -- build5: + the on-screen keyboard
   pcall(Menu.drawChip, f, L, sc)
   do -- build2: the tool / POKeMON chips, USE / THROW, the XP / level / mission popups
     local Plq = package.loaded["src.colosseum.plus.outpost.OutpostPlace"]
-    if not Menu.isOpen() and not (Plq and Plq.active()) and M.st.mode ~= "ride" then
+    if not Menu.isOpen() and not (Plq and Plq.active()) and M.st.mode ~= "ride" and not (f.events and (f.events.box or f.events.choiceBox)) then -- csys4: not over a message / choice box (the camp's "...sent to the PC." line was half under the POKeMON chip)
       pcall(require("src.colosseum.plus.outpost.OutpostTools").draw, f, L, sc)
       pcall(require("src.colosseum.plus.outpost.OutpostThrow").draw, f, L, sc)
     end
@@ -1007,6 +1017,7 @@ function M.keypressed(session, key)
   local Menu = require("src.colosseum.plus.outpost.OutpostMenu")
   local Pl = require("src.colosseum.plus.outpost.OutpostPlace")
   do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then return Ed3.key(f, key) end end -- build3
+  do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V and V.menu then return V.input(f, "key", key) end end -- build5
   if Menu.isOpen() then return Menu.key(f, key) end
   if Pl.active() then return Pl.key(f, key) end
   if key == "u" and not quietField(f) and M.st.mode ~= "ride" then Menu.open(f, {}); return true end
@@ -1025,6 +1036,7 @@ function M.gamepadpressed(session, b)
   local Menu = require("src.colosseum.plus.outpost.OutpostMenu")
   local Pl = require("src.colosseum.plus.outpost.OutpostPlace")
   do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then return Ed3.padPress(f, b) end end -- build3
+  do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V and V.menu then return V.input(f, "pad", b) end end -- build5
   if Menu.isOpen() then return Menu.pad(f, b) end
   if Pl.active() then return Pl.pad(f, b) end
   local okB, Field = pcall(require, "src.colosseum.field.Field")
@@ -1044,6 +1056,7 @@ function M.touchpressed(session, id, x, y)
   local Menu = require("src.colosseum.plus.outpost.OutpostMenu")
   local Pl = require("src.colosseum.plus.outpost.OutpostPlace")
   do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then return Ed3.press(f, id, x, y) end end -- build3
+  do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V and V.menu then return V.input(f, "touch", id, x, y) end end -- build5
   if Menu.isOpen() then return Menu.touch(f, x, y) end
   if Pl.active() then return Pl.touch(f, x, y) end
   if Menu.chipRect and M.st.mode ~= "ride" and not quietField(f) then
@@ -1219,6 +1232,7 @@ function M.basementView(f, vp, view, opts)
   local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]
   local editing = Ed3 and Ed3.active() and Ed3.ed and Ed3.ed.level < 0
   if not (editing or M.inBasement) then return end
+  do local Pit = package.loaded["src.colosseum.plus.outpost.OutpostPit"]; if Pit and Pit.drewNow() then M.stats.xray = 0; return end end -- build4: the land is cut (outpost/OutpostPit): the pit is seen as it is, no X-ray
   local G = love.graphics
   G.push("all")
   G.setShader()

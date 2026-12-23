@@ -160,6 +160,7 @@ end
 
 -- row-major model matrix: T(x, y, z) * Ry(facing)
 function A:world()
+  local m = self.rot39; if m then return { m[1], m[2], m[3], self.x, m[4], m[5], m[6], self.y, m[7], m[8], m[9], self.z, 0, 0, 0, 1 } end -- xd39o3: a rider's whole joint rotation (XD's opening rig)
   local r = math.rad(self.facing)
   local c, s = math.cos(r), math.sin(r)
   return { c, 0, s, self.x,  0, 1, 0, self.y,  -s, 0, c, self.z,  0, 0, 0, 1 }
@@ -176,7 +177,7 @@ function A:draw(vp, view, opts)
   local o = {}
   for k, v in pairs(opts or {}) do o[k] = v end
   o.view = MM.mul4(view, w)
-  o.lights = self.m.rec.lights
+  o.lights = (o.lights39 and (o.lights39.at and o.lights39:at(self.lit39 and self.lit39[1] or self.x, (self.lit39 and self.lit39[2] or self.y or 0) + 10, self.lit39 and self.lit39[3] or self.z) or o.lights39)) or self.m.rec.lights -- xd39o3: a scene file's lights win, seen from the character (XD's opening: src/xd/Xd39Lights); xd39o5: lit39 = where a re-rooted rider's body is (Xd16Opening.rootOn)
   o.noSort = true
   return mesh:draw(MM.mul4(vp, w), o)
 end

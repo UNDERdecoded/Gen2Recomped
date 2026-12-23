@@ -14,6 +14,7 @@ without Discord and without any server.
 | **Invite links** `recomped://join/...` | everywhere | nothing: the link carries the private lobby's own code |
 | https invite pages `https://<hub>/i/...` | any browser | a Link Hub with the Discord service and a public https address |
 | Discord bot `/invite`, `/join` | Discord | a Link Hub with the Discord service, the app's public key, the bot token (once) |
+| **Discord invites on Xbox** (and any device without the SDK): device-code sign-in, invite popups, INVITE A FRIEND (section 3c) | Xbox UWP, phones, PCs signed in through a hub | a Link Hub with the Discord service + client secret; the bot token in the hub's environment for DMs to players not in the game |
 
 Application ID: `1541283827459170324` (public; it is in the game).
 **Secrets** (the client secret, the bot token) are never in the game or the
@@ -37,9 +38,13 @@ repository; they are environment variables on the hub's server only.
    (the game listens on the first free one of these ports for the browser's
    return; `src/online/discord/Auth.lua`, `Auth.PORTS`). **Android uses the
    same three** (adl1): the game opens the browser, the player approves, the
-   browser's return waits on the phone's own 127.0.0.1 port while the game
-   is in the background, and the sign-in finishes as soon as the player
-   switches back to the game. HTTPS goes through the APK's
+   browser's return is answered at once by a listener thread on the phone's
+   own 127.0.0.1 port (adl2: `LoopbackListen.lua` / `loopback_worker.lua`;
+   it keeps running while the game's main loop is paused in the background),
+   and the sign-in finishes as soon as the player switches back to the game.
+   If the browser still says it can't reach 127.0.0.1, copy its address bar
+   and pick **PASTE BROWSER ADDRESS** in the Discord button's menu: the
+   address holds `?code=...&state=...`, which finishes the same sign-in. HTTPS goes through the APK's
    `GameActivity.httpRequest`; no hub and no secret. (An APK without that
    bridge, or no free port, falls back to hub sign-in.)
 3. **Later**, when a hub with the Discord service runs (optional; not added
@@ -314,6 +319,51 @@ tap the popup). Holding still passes the button to the game as usual; only
 a full 0.8 s hold accepts. Several popups stack (three at a time). While a
 link code is on screen the popup moves to the bottom right.
 
+## 3c. Xbox (UWP): Discord invites through the Link Hub (xbi1)
+
+Discord's Social SDK can't run in the Xbox UWP build (on Xbox it needs the
+GDK and Discord's middleware approval), so the Xbox does everything through
+the Link Hub (`src/online/hub/DiscordInvites.lua`, game side
+`src/online/discord/HubInvites.lua`):
+
+* **Linking (a device code).** LINK > DISCORD > SIGN IN on the Xbox shows
+  `On a phone or PC open https://<hub>/link and type KQ7M-X2PD` (also on the
+  launcher's DISCORD card and chip). The page sends the phone to Discord's own
+  consent page; the Xbox finishes by itself (the hub's client secret, the
+  Xbox's PKCE verifier). The console's browser is still one press away (OPEN
+  THE PAGE AGAIN). Every device gets its own hub session for the same Discord
+  account, so a PC and an Xbox can both be linked.
+* **Receiving.** While the game runs it asks the hub's inbox every 6 s. An
+  invite pops up exactly like an SDK one (HOLD VIEW / F3 / tap) and is in
+  DISCORD > INVITES; accepting joins through the same path as any Discord
+  join (ColoOnline:enterCode / OnlineWorld, the host's relay room included).
+  The sender gets "is joining" / "declined". Invites to yourself are refused
+  by the hub and dropped by the game.
+* **Sending.** DISCORD > INVITE A FRIEND lists recent players (people you
+  invited or who invited you) and TYPE A NAME OR ID (a Discord username
+  linked on that hub, or any Discord user ID). The hub never sees a Discord
+  friends list (that needs the SDK or a scope Discord does not hand out).
+  Someone in the game gets the popup; someone not in the game gets a **DM
+  from the hub's bot** with the code, the hub's https page and the
+  `recomped://` link, and the invite waits 15 minutes in their game. If
+  Discord refuses the DM (the person shares no server with the bot, or blocks
+  server DMs) the sender is told so.
+* **PC friends with the SDK.** A PC signed in through the hub (or that chose
+  LINK TO THE HUB) asks the hub once a minute which of its SDK friends are
+  linked there; an SDK invite to such a friend is also copied to the hub, so
+  their Xbox sees it. A device that has the SDK running drops the copy (no
+  double popup).
+
+Hub side: nothing more than section 4 plus, for DMs, the bot token as an
+environment variable of the running hub (`POKEPORT_DISCORD_BOT_TOKEN`, not
+only for registering commands) and the bot invited to the server the
+players share (Discord only lets a bot DM someone it shares a server with).
+`discord.invites = false` turns the routing off, `discord.dmInvites = false`
+only the DMs. The UWP package already has `internetClient`,
+`internetClientServer` and `privateNetworkClientServer`
+(`ports/uwp/Package.appxmanifest.in`), enough for the hub's TCP port and
+the relay; no manifest change.
+
 ## 4. The Link Hub (optional; the official server or your own)
 
 Turn the service on in the hub's config (`hub_config.lua`):
@@ -326,6 +376,8 @@ discord = {
   httpBind = "127.0.0.1",
   publicKey = "<the app's public key, hex>", -- only for the bot
   bot = true,                                -- only for the bot
+  invites = true,     -- (default) route invites for Xbox / SDK-less devices (3c)
+  dmInvites = true,   -- (default) the bot DMs invites to players not in the game
 }
 ```
 
@@ -334,7 +386,7 @@ Environment variables of the hub's process (never in the config file):
 | Variable | For |
 |---|---|
 | `POKEPORT_DISCORD_CLIENT_SECRET` | hub sign-in (OAuth2 > Client Secret). Without it hub sign-in is off; pages and bot still work. |
-| `POKEPORT_DISCORD_BOT_TOKEN` | only for `--discord-register-commands` (once) |
+| `POKEPORT_DISCORD_BOT_TOKEN` | `--discord-register-commands` (once), and (xbi1) the bot's invite DMs to players not in the game: then it must be in the running hub's environment too |
 
 systemd: add to `/etc/systemd/system/linkhub.service` under `[Service]`:
 

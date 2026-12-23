@@ -53,7 +53,9 @@ function M.say(bag, id, vars, after)
   local u = bag.ui
   local raw = id and H().pm(bag.f, id) or ""
   pcall(function() require("src.xd.Xd30Mart").onSay(bag, id) end) -- xd20 (r30 menus): lines 5 / 6 / 8 / 11 play 0x13 first
+  do local okY, mk = pcall(function() local T = require("src.xd.Xd47Talk"); local ui = bag.f and bag.f.xd7ui; local fonts = ui and ui.g and ui.g.fonts; return T.ON and fonts and T.hasGlyph(fonts[0]) and T.MARK_UTF8 or nil end); if okY and mk and not (vars and vars.Y) then local v = {}; for a, b in pairs(vars or {}) do v[a] = b end; v.Y = mk; vars = v end end -- xd48m: the clerk's "\1Y: " = the speech-bubble mark (Dolphin g48mart f1445 / 1535)
   u.pages = H().fmt(raw, vars)
+  u.noArrow49 = type(raw) == "string" and raw:find("\1\2%s*$") ~= nil -- xd49m: a line ending 0x02 waits with no page arrow (Dolphin g48mart f1535 "Thank you very much.")
   u.page = 1
   u.after = after
 end
@@ -217,7 +219,8 @@ function M.draw(ui, bag, L)
   local Bg = require("src.xd.Xd11Bag")
   local title = u.row.titleId and Hm.pm(f, u.row.titleId)
   -- the money window (always)
-  do
+  local sell49 = u.phase == "sell" or u.phase == "sellqty" -- xd49m: SELL shows the list window's money plate (drawn after the bag)
+  if not sell49 then
     local x, y, w, h = R(M.MONEY)
     Hm.frame(s, x, y, w, h, 12)
     say("$", x + 18 * s, y + 13 * s, 0.95, { 1, 0.75, 0.2, 1 })
@@ -262,9 +265,11 @@ function M.draw(ui, bag, L)
     for k, l in ipairs(ui.g:wrap(0, help, (M.HELP[3] - 28) / 0.85)) do say(l, px + 14 * s, py + (12 + (k - 1) * 22) * s, 0.85) end
   elseif u.phase == "sell" or u.phase == "sellqty" then
     -- the bag's pockets in SELL mode (Xd11Bag's screen with this round's selection)
-    local fake = { f = bag.f, ui = { kind = "bag", tab = u.tab or 1, sel = u.si or 1 }, shop = bag.shop, tabItems = bag.tabItems, item = bag.item }
+    local fake = { f = bag.f, ui = { kind = "bag", tab = u.tab or 1, sel = u.si or 1, sell49 = true }, shop = bag.shop, tabItems = bag.tabItems, item = bag.item } -- xd49m: + sell49 (no X MOVE / R SORT: Dolphin g49s2)
     setmetatable(fake, { __index = bag })
     pcall(Bg.draw, ui, fake, L)
+    local okM49, dM49 = pcall(require("src.xd.Xd30Mart").drawMoney49, ui, bag, L) -- xd49m: the coin plate (Dolphin g49s2 f200)
+    if not (okM49 and dM49) then local x, y, w, h = R(M.MONEY); Hm.frame(s, x, y, w, h, 12); say("$", x + 18 * s, y + 13 * s, 0.95, { 1, 0.75, 0.2, 1 }); sayR(tostring(M.money(bag)), x + w - 18 * s, y + 13 * s, 0.95) end
   else
     -- the BUY / SELL / QUIT window
     local texts = u.lines.style == 1 and M.MENU_TEXT_STYLE1 or M.MENU_TEXT

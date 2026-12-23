@@ -82,7 +82,7 @@ function M.chipState(getState)
              why = (st.sdk and not st.sdk.ready) and st.sdk.why or nil }
   end
   if st.auth.phase == "browser" or st.auth.phase == "asking" then
-    return { kind = "signing", label = "FINISH IN BROWSER", st = st }
+    return { kind = "signing", label = st.auth.pairCode and ("CODE " .. st.auth.pairCode) or "FINISH IN BROWSER", st = st } -- xbi1
   end
   return { kind = "out", label = "SIGN IN", st = st, why = st.auth.phase == "failed" and st.auth.why or nil }
 end
@@ -169,6 +169,9 @@ function M.rows(imp)
     rows[#rows + 1] = { label = "SIGN OUT", act = "signout" }
   elseif st.auth.phase == "browser" or st.auth.phase == "asking" then
     rows[#rows + 1] = { label = "OPEN THE PAGE AGAIN", act = "reopen" }
+    if st.auth.phase == "browser" and st.auth.via == "direct" then -- adl2
+      rows[#rows + 1] = { label = "PASTE BROWSER ADDRESS", act = "paste" }
+    end
     rows[#rows + 1] = { label = "CANCEL SIGN-IN", act = "cancel" }
   else
     rows[#rows + 1] = { label = "SIGN IN WITH DISCORD", act = "signin" }
@@ -192,6 +195,10 @@ function M.act(imp, row)
   if row.act == "signin" then A.signIn()
   elseif row.act == "cancel" then A.cancel()
   elseif row.act == "reopen" then local st = A.status() if st.url then A.openURL(st.url) end
+  elseif row.act == "paste" then -- adl2: the browser's address bar, from the clipboard
+    local okC, text = pcall(function() return love.system.getClipboardText() end)
+    local ok, why = A.pasteRedirect(okC and text or "")
+    if not ok and why then pcall(A.notify, "Discord sign-in", why, "warn") end
   elseif row.act == "signout" then A.signOut()
   elseif row.act == "profile" or row.act == "invite" then hubPage(imp, "discord")
   end

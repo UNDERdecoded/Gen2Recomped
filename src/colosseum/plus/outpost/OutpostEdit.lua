@@ -56,7 +56,21 @@ end
 
 local function copy(p) if not p then return false end; local c = {}; for k, v in pairs(p) do c[k] = v end; return c end
 M.copy = copy
-function M.pieceAt(base, n) for i, p in ipairs(base.pieces) do if p.n == n then return p, i end end end
+-- build4: an index n -> slot per base (weak, outside the base so the save never carries it), checked on every hit and rebuilt
+-- when stale: 4,000-piece selections were O(n^2) through the linear search
+local IX = setmetatable({}, { __mode = "k" })
+function M.pieceAt(base, n)
+  local ps = base.pieces
+  local ix = IX[base]
+  local i = ix and ix[n]
+  if i and ps[i] and ps[i].n == n then return ps[i], i end
+  if ix and i == nil and ix._n == #ps and ix._p == ps and ix._last == (ps[#ps] and ps[#ps].n) and ix._first == (ps[1] and ps[1].n) then return nil end
+  ix = { _n = #ps, _p = ps, _last = ps[#ps] and ps[#ps].n, _first = ps[1] and ps[1].n }
+  for k, p in ipairs(ps) do ix[p.n] = k end
+  IX[base] = ix
+  i = ix[n]
+  if i then return ps[i], i end
+end
 
 -- ---- levels ---------------------------------------------------------------------------------------------------------------
 function M.levelDef(base, L)
@@ -386,26 +400,38 @@ local function addTo(acc, c, sgn) for id, n in pairs(c) do acc[id] = (acc[id] or
 local function applyMap(ed, map, dig, lv)
   local base, o = ed.base, ed.o
   local touched = {}
+  -- build4: one pass (index once, removals compacted at the end): a 4,000-piece paste / undo is O(n), not O(n^2)
+  local slot = {}
+  for i, p in ipairs(base.pieces) do slot[p.n] = i end
+  local gone = false
   for n, v in pairs(map) do
-    local p, i = M.pieceAt(base, n)
+    local i = slot[n]
+    local p = i and base.pieces[i]
     if v == false then
       if p then
-        table.remove(base.pieces, i)
+        base.pieces[i] = false; gone = true; slot[n] = nil
         local mm = base.machines[n]
         if mm then for mat, k in pairs(mm.out or {}) do S.add(o, mat, k) end; base.machines[n] = nil end
       end
     else
       local c = copy(v)
-      if p then base.pieces[i] = c else base.pieces[#base.pieces + 1] = c end
+      if p then base.pieces[i] = c else base.pieces[#base.pieces + 1] = c; slot[n] = #base.pieces end
       local bd = D.BUILD[c.b]
       if bd and bd.machine and not base.machines[n] then base.machines[n] = { q = {}, out = {}, fuel = 0, prog = 0, real = os.time() } end
       base.seq = max(base.seq or 0, n)
     end
     touched[#touched + 1] = n
   end
+  if gone then
+    local keep = {}
+    for _, p in ipairs(base.pieces) do if p then keep[#keep + 1] = p end end
+    for i = #base.pieces, 1, -1 do base.pieces[i] = nil end
+    for i, p in ipairs(keep) do base.pieces[i] = p end
+  end
   if dig ~= nil then base.dig = dig and copy(dig) or nil end
   if lv ~= nil then base.lv = lv and M.copyLv(lv) or nil end
   table.sort(base.pieces, function(a, b) return a.n < b.n end)
+  IX[base] = nil -- build4: the index is rebuilt on the next look-up
   M.lastTouched = touched
   if ed.onChange then pcall(ed.onChange, touched) end
   return touched
@@ -715,8 +741,8 @@ function M.paste(ed, clip, x, y, z, turn, mirror)
     local p = copy(q)
     p.n = newN(ed.base, k)
     local t = M.T(q)
-    if mirror == "x" then t.x = -t.x; t.ry, t.rz = -t.ry, -t.rz
-    elseif mirror == "z" then t.z = -t.z; t.ry, t.rx = -t.ry, -t.rx end
+    if mirror == "x" then t.x = -t.x; t.ry, t.rz = -t.ry, -t.rz; p.mx = (not q.mx) or nil -- build4: a true reflection (mx)
+    elseif mirror == "z" then t.z = -t.z; t.ry, t.rz = 180 - t.ry, -t.rz; p.mx = (not q.mx) or nil end
     local R = mul3(A, M.rot(t.rx, t.ry, t.rz))
     t.rx, t.ry, t.rz = M.euler(R)
     t.ry = t.ry % 360
@@ -770,9 +796,12 @@ function M.mirror(ed, ns, axis, asCopy)
     if p and p.b ~= "claim" then
       local q = copy(p)
       local t = M.T(p)
-      if axis == "x" then t.x = 2 * cx - t.x; t.ry, t.rz = -t.ry, -t.rz else t.z = 2 * cz - t.z; t.ry, t.rx = -t.ry, -t.rx end
+      -- build4: a true reflection - the piece's own X flips too (mx), so asymmetric shapes (roof corners, a door's hinge,
+      -- an awning's rods) mirror, not only their places: X: R' = Mx R Mx (ry, rz negated); Z: R' = Ry(180) Mx R Mx
+      if axis == "x" then t.x = 2 * cx - t.x; t.ry, t.rz = -t.ry, -t.rz else t.z = 2 * cz - t.z; t.ry, t.rz = 180 - t.ry, -t.rz end
       t.ry = t.ry % 360
       M.setT(q, t)
+      q.mx = (not p.mx) or nil
       after[n] = q
     end
   end
@@ -924,6 +953,31 @@ function M.arcPlan(cx, cz, y, spec)
   return out
 end
 
+-- build4: the dig table a plan needs - every below-ground FLOOR's cells dug down to its level (nil when nothing changes)
+function M.planDig(ed, plan)
+  local base = ed.base
+  local dig, changed = nil, false
+  local n = M.cellCount()
+  for _, it in ipairs(plan) do
+    if (it.t.y or 0) < -1.5 then
+      local bd = D.BUILD[it.b]
+      if bd and bd.layer == "floor" then -- (the basement's floors dig, as a floor placed by hand does; its walls line that pit)
+        local p = { n = -1, b = it.b, x = it.t.x, z = it.t.z }
+        M.setT(p, it.t)
+        local L = M.levelOf(base, M.T(p).y)
+        dig = dig or (copy(base.dig or {}) or {})
+        for _, c in ipairs(M.cellsUnder(base, p, bd)) do
+          if c[1] >= 0 and c[2] >= 0 and c[1] < n and c[2] < n then
+            local k = c[1] .. ":" .. c[2]
+            if not dig[k] or dig[k] > L then dig[k] = L; changed = true end
+          end
+        end
+      end
+    end
+  end
+  return changed and dig or nil
+end
+
 -- commit a builder's plan as ONE command (and one group) -> ok, ns | why
 function M.build(ed, plan, name)
   local base = ed.base
@@ -932,15 +986,21 @@ function M.build(ed, plan, name)
   local g = base.gseq
   base.groups[g] = { name = name or ("BUILD " .. g) }
   local after, ns = {}, {}
+  -- build4: a plan that reaches below ground (a blueprint with a basement) digs its own cells in the same command
+  local dig = M.planDig(ed, plan)
+  local saved = base.dig
+  if dig then base.dig = dig end
   for k, it in ipairs(plan) do
     local p = { n = newN(base, k), b = it.b, x = it.t.x, z = it.t.z, g = g }
     M.setT(p, it.t)
+    p.mat, p.col, p.mx = it.mat, it.col, it.mx or nil -- build4: a blueprint's pieces keep their material, colour, mirror
     local ok, why = M.check(ed, p)
-    if not ok then base.groups[g] = nil; base.gseq = g - 1; return false, why end
+    if not ok then base.dig = saved; base.groups[g] = nil; base.gseq = g - 1; return false, why end
     after[p.n] = p
     ns[#ns + 1] = p.n
   end
-  local ok, w = M.run(ed, name or "BUILD", after)
+  base.dig = saved
+  local ok, w = M.run(ed, name or "BUILD", after, dig and { dig = dig } or nil)
   if not ok then base.groups[g] = nil; return false, w end
   ed.sel = ns
   return true, ns

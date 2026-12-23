@@ -307,6 +307,7 @@ function XS:natives()
     local a, kind, row = who(n)
     if a then a.x, a.y, a.z = x, y, z end
     if kind == "row" and row then s.cut:placeRow(row, x, y, z) end
+    if kind == "row" and row and not a and s.vis and s.vis[row] then s.visChanged = true end -- xd39o3: a shown row with no actor yet (it stood at the origin: placeNpcs skips those) gets one now it is placed (M5_out story 90: the CIPHER truck, shown before 35.29 put it on the road)
     if kind == "player" and not a then s.cut.playerPlace = { x = x, y = y, z = z } end
   end
   ch[29] = function(_, _, n) place(n, A(n, 1), A(n, 2), A(n, 3)); return 0 end
@@ -323,7 +324,15 @@ function XS:natives()
     return 0
   end
   ch[17] = function(_, _, n)
-    local a = who(n)
+    local a, kind, row = who(n)
+    -- xd39o4: a row shown (35.16 (1)) in this same step has no actor until placeNpcs runs after the VM step, and its
+    -- clip request was lost: the opening's SHADOW LUGIA (35.16 (1) then 35.17 (8 / 3 / 75 / 76)) kept its default
+    -- clip (the swoop) in every scene. In the game a shown row is an object at once (Colosseum's Round51 rule 1).
+    if not a and kind == "row" and row and s.vis and s.vis[row] and s.visChanged then
+      s.visChanged = false
+      s.f:placeNpcs()
+      a = who(n)
+    end
     if a then s.cut:playClip(a, A(n, 1), A(n, 3) ~= 0) end
     return 0
   end
@@ -497,6 +506,7 @@ function XS:natives()
   -- class 40: message values
   cls(40)[28] = function(_, _, n)
     local code, v = A(n, 1), A(n, 2)
+    v = v >= 0 and math.floor(v) or math.ceil(v) -- xd32s: an int argument (a float cut toward 0: MT. BATTLE's 200 x 0.85^n coupons)
     local str = s:text(v)
     s.codes[code] = str and require("src.colosseum.MsgTable").pages(str, {})[1] and
       table.concat(require("src.colosseum.MsgTable").pages(str, {})[1], " ") or tostring(v)

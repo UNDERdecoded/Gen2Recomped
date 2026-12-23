@@ -379,9 +379,12 @@ function M.install(XS)
   M._done = true
   pcall(M.installPrize)
   pcall(M.installNatures)
+  pcall(function() require("src.xd.Xd48Learn").install() end) -- xd48m: a level-up move in battle -> XD's chain after it (before Xd25Evo wraps XB.start: learns run first)
+  pcall(function() require("src.xd.Xd49Learn").install() end) -- xd49m: ... asked IN the battle as the game does (Dolphin l49*); Xd48Learn stands down
   pcall(function() require("src.xd.Xd25Evo").install(XS) end) -- xd20 (r25 story): evolution after a won battle (cache 26)
   pcall(function() require("src.xd.Xd28Dark").install() end) -- xd28s: an unpurified Shadow LUGIA's own model (row 0x1A1, pkx_darklugia)
   pcall(function() require("src.xd.Xd28Ending").install(XS) end) -- xd28s
+  pcall(function() require("src.xd.Xd34Cam").install(XS) end) -- xd34s: the field camera from the room's camera rows
   pcall(function() require("src.xd.Xd28Post").install(XS) end) -- xd28s: the ORRE COLOSSEUM desk's menus (40.23 / 40.29 / 0.151): floor 183 (the ending movie) / 927 (the save question, the staff roll)
   local okW, W23 = pcall(require, "src.xd.Xd23Story")
   if okW and W23 then

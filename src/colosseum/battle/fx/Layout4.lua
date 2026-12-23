@@ -33,6 +33,7 @@ M.stats = { applied = 0 }
 -- base - 12.5 s (r2 - 0x5B7C; Colosseum 8 s), two at +-30 s; no stage scale table (XD's start.dol holds no 1.1 / 1.2 / 1.4 row).
 -- Matters from XD cache 27 on (real size classes; 26 had class 0 for every model).
 M.XD = { SPACING = { [-2] = 0.875, [-1] = 0.875, [0] = 1, [1] = 1.4, [2] = 1.8, [3] = 2.4 }, STAGE = {}, TRAINER_DZ = 12.5 }
+M.XD.TRAINER_DZ = -12.5 -- xd40b5: XD's world is the port's by RotY(+90) (Xd39Krane / Xd40Bfx: port x = game z), not Colosseum's -90: the singles trainer's 12.5 s side step lands at port -x (MEASURED by eye, Dolphin sn9 f229..289: the snatch shot's fixed camera has NAPS just right of the target; with +x he was at the frame's edge)
 
 -- the spacing and stage scale for the biggest size class present
 function M.scales(classes, prof)

@@ -257,6 +257,26 @@ function M.install()
 end
 
 -- ---- per frame (PlusBoot's "-- hidfx1" line) ------------------------------------------------------------------------------
+-- csys2: a road segment's ground as DRAWN at (x, z): the full-detail chunk mesh's triangle there (road/Terrain.mesh: cell
+-- (i, j) = triangles (i,j)(i,j+1)(i+1,j) and (i+1,j)(i,j+1)(i+1,j+1)), from the collision's own chunk grid; nil when no grid
+M.ROAD_LIFT = 0.35 -- u over the drawn ground on a road (the ground cover's blend overlay / pebble decals sit a hair above it)
+function M.meshY(coll, x, z)
+  if not (coll and coll.chunkAt) then return nil end
+  local ch = coll:chunkAt(x, z)
+  if not (ch and ch.h and ch.x0) then return nil end
+  local T = require("src.colosseum.plus.road.Terrain")
+  local N, S = T.N, T.STEP
+  local fx, fz = (x - ch.x0) / S, (z - ch.z0) / S
+  local i, j = math.floor(fx), math.floor(fz)
+  if i < 0 or j < 0 or i > N - 2 or j > N - 2 then return nil end
+  local tx, tz = fx - i, fz - j
+  local h = ch.h
+  local a, b = h[j * N + i + 1], h[j * N + i + 2]
+  local c, d = h[(j + 1) * N + i + 1], h[(j + 1) * N + i + 2]
+  if not (a and b and c and d) then return nil end
+  if tx + tz <= 1 then return a + (b - a) * tx + (c - a) * tz end
+  return d + (c - d) * (1 - tx) + (b - d) * (1 - tz)
+end
 local function floorY(f, x, z, y0)
   -- a road segment: its own terrain (RoadFinds' boxes stand on st.coll:sample; the field's floorAt there can answer the
   -- base room's floor under the terrain - the sparkle sat 3 u under R10's ground, hidden by the depth test)
@@ -264,7 +284,14 @@ local function floorY(f, x, z, y0)
   local rs = RP and RP.state
   if rs and rs.f == f and rs.coll and rs.coll.sample then
     local ok, y = pcall(rs.coll.sample, rs.coll, x, z)
-    if ok and type(y) == "number" then return y end
+    if ok and type(y) == "number" then
+      -- csys2: the DRAWN ground is the chunk's triangles (road/Terrain.mesh: two a 32 u cell), the sample is bilinear - on a
+      -- dune they part by a unit or more and the flat glitter (0.2 u high, LIFT 0.15) sat under the drawn sand, never seen
+      -- (DAYNIGHT's R1 star shard, kit csys2 g7: invisible at +0 / +0.15, seen at +6). The glint stands on the higher of the two.
+      local okT, ty = pcall(M.meshY, rs.coll, x, z)
+      if okT and type(ty) == "number" and ty > y then y = ty end
+      return y + M.ROAD_LIFT
+    end
   end
   local c = f.coll
   if c and c.floorAt then
@@ -397,6 +424,34 @@ function M.draw3d(f, vp, view, opts)
   M.stats.drawn = n -- (this frame's; drawnTotal counts every frame)
   M.stats.drawnTotal = (M.stats.drawnTotal or 0) + n
   M.stats.frames = M.stats.frames + 1
+  return n
+end
+
+-- csys3: the sparkles whose spot falls inside screen rect r = { x0, y0, x1, y1 } (layout view Lw) drawn again - after
+-- ObjectPrompts' green bubble over Wes (a billboard drawn with no depth test), which covered R3's star shard glint in front
+-- of him. Depth-tested against the scene as before (never through a wall); only the covered ones (the additive glitter is
+-- not doubled elsewhere). Returns the count.
+function M.drawOver(f, vp, view, r, Lw)
+  local st = M.state
+  if M.OFF or not (st and st.f == f and st.m and vp and view and r and Lw) or f.rec ~= st.rec then return 0 end
+  local n = 0
+  for _, a in ipairs(st.active) do
+    if not st.gone[a.findId] then
+      local cx = vp[1] * a.x + vp[2] * a.y + vp[3] * a.z + vp[4]
+      local cy = vp[5] * a.x + vp[6] * a.y + vp[7] * a.z + vp[8]
+      local cw = vp[13] * a.x + vp[14] * a.y + vp[15] * a.z + vp[16]
+      if cw > 0.01 then
+        local sx = Lw.x + (cx / cw * 0.5 + 0.5) * Lw.w
+        local sy = Lw.y + (0.5 - cy / cw * 0.5) * Lw.h
+        local m = 12
+        if sx >= r[1] - m and sx <= r[3] + m and sy >= r[2] - m and sy <= r[4] + m then
+          a.clip, a.clipIx, a.frame = st.clip or a.clip, 1, st.frame
+          if pcall(a.draw, a, vp, view, { flipY = -1, texMatrix = true }) then n = n + 1 end
+        end
+      end
+    end
+  end
+  M.stats.over = (M.stats.over or 0) + n
   return n
 end
 

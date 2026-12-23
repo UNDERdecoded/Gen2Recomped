@@ -581,10 +581,15 @@ function Discord.tick(dt, fromMain)
     if S.infoJob.state ~= "running" then
       local r = S.infoJob.state == "done" and S.infoJob.result or nil
       S.webBase = (type(r) == "table" and type(r.web) == "string" and r.web:match("^https?://")) and r.web or false
+      S.hubInvites = type(r) == "table" and r.invites == true -- xbi1: the hub routes invites
       S.infoJob = nil
     end
   end
   pcall(Discord.ipcPresence, dt) -- upd2: presence on every screen, SDK or not
+  do -- xbi1: invites through the Link Hub (Xbox and every device signed in through a hub)
+    local okHI, err = pcall(function() require("src.online.discord.HubInvites").tick(dt) end)
+    if not okHI and not S.hubTickErr then S.hubTickErr = true dlog("hub invites: %s", tostring(err)) end
+  end
   if not sdkWanted() then
     if S.client then closeClient() end
     return
@@ -603,6 +608,7 @@ function Discord.tick(dt, fromMain)
       local before = {}
       for _, f in ipairs(S.friends) do before[f.id] = f.status end
       S.friends = c:friends()
+      pcall(function() require("src.online.discord.HubInvites").noteFriends(S.friends) end) -- xbi1: which are on the hub (Xbox)
       -- "came online" popups: only when asked for (settings, default off),
       -- and never for the first list after connecting
       if S.friendsLoaded and Discord.settings().friendOnline then
@@ -635,6 +641,12 @@ function Discord.state()
     friends = S.friends, invites = S.invites,
     notice = (S.notice and now() - S.noticeAt < 6) and S.notice or nil,
     pending = S.pendingInvite, pendingJoin = S.pendingJoin,
+    hub = (function() -- xbi1: invites through the Link Hub
+      local okHI, HI = pcall(require, "src.online.discord.HubInvites")
+      local h = okHI and HI.state() or { active = false }
+      h.offered = S.hubInvites == true
+      return h
+    end)(),
   }
 end
 
@@ -729,6 +741,7 @@ local function openForInvite(kind)
   end
   return false, nil
 end
+Discord._openForInvite = openForInvite -- xbi1: HubInvites hosts the same way
 
 -- send now if the code exists, else start hosting and send once it does
 function Discord.inviteFriend(friendId, kind)
@@ -801,6 +814,8 @@ function Discord.sendPendingInvite()
   dlog("send %s invite to %s with party %s: %s", tostring(p.kind), tostring(p.to), tostring(S.partyId), queued and "sent to Discord" or "REFUSED by the SDK")
   if queued then
     S.pendingInvite = nil
+    -- xbi1: a friend linked on the Link Hub gets a copy there too (their Xbox sees it)
+    pcall(function() require("src.online.discord.HubInvites").alsoSend(p.to, p.kind, p.inv) end)
   else
     S.pendingInvite = nil
     Discord.feedback("Invite not sent", "Discord refused the invite.")
@@ -811,6 +826,9 @@ function Discord.accept(inviteId)
   for i, inv in ipairs(S.invites) do
     if inv.id == inviteId then
       table.remove(S.invites, i)
+      if inv.hub then -- xbi1: came through the Link Hub: its join secret is right here
+        return require("src.online.discord.HubInvites").accept(inv)
+      end
       if inv.kind == "request" then
         -- a friend asked to join us: Discord hands them our join secret
         -- upd1: nothing open to hand over yet -> open the world first, and
@@ -884,6 +902,7 @@ function Discord.decline(inviteId)
   for i, inv in ipairs(S.invites) do
     if inv.id == inviteId then
       table.remove(S.invites, i)
+      if inv.hub then return require("src.online.discord.HubInvites").decline(inv) end -- xbi1
       if S.client then S.client:dropInvite(inviteId) end
       return true
     end

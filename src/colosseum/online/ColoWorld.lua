@@ -49,7 +49,7 @@ local function newClient(ctx, opts)
   local Compat = require("src.colosseum.online.ColoCompat")
   local name = P.cleanName(ctx.name) or "WES"
   local look = ctx.look or {}
-  local hello = Compat.hello(name, look)
+  local hello = Compat.hello(name, look, Compat.worldGame()) -- hubw1: XD worlds are XD's own
   local WorldClient = require("src.online.world.WorldClient")
   local c = WorldClient.new({
     net = opts.net, job = opts.job, name = name, tid = tonumber(ctx.tid) or 0, look = look,

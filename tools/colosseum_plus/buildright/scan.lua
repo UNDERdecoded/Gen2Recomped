@@ -334,7 +334,7 @@ local function targetsOf(room)
     local a = byId[e.id]
     local nm = tostring(e.piece or "") .. tostring(e.id)
     local wx, wz = e.x, e.z
-    T[#T + 1] = { kind = "prop", id = e.id, x = a and a.x or wx, y = a and a.y or e.y, z = a and a.z or wz, actor = a, water = nm:match("lily") or nm:match("reed") or nm:match("water") or nm:match("boat") or nm:match("buoy") or nm:match("pier") or nm:match("jetty") or nm:match("dock") or nm:match("fount") or nm:match("raft") or nm:match("canoe") or nm:match("bridge") or nm:match("rock") or nm:match("bollard") or nm:match("pile") or nm:match("coral") or nm:match("kelp"), -- (polishwrap1: sea rocks, bollards on a quay's rim)
+    T[#T + 1] = { kind = "prop", id = e.id, x = a and a.x or wx, y = a and a.y or e.y, z = a and a.z or wz, actor = a, water = nm:match("lily") or nm:match("reed") or nm:match("water") or nm:match("boat") or nm:match("buoy") or nm:match("pier") or nm:match("jetty") or nm:match("dock") or nm:match("fount") or nm:match("raft") or nm:match("canoe") or nm:match("bridge") or nm:match("rock") or nm:match("bollard") or nm:match("pile") or nm:match("coral") or nm:match("kelp") or nm:match("skiff") or nm:match("weed"), -- (polishwrap1: sea rocks, bollards on a quay's rim; cpol2: a sunk skiff, seaweed)
       reach = (e.talk or e.look) and 20 or nil }
   end end
   for _, e in ipairs(set.obstacles or {}) do if e.x and pf:cond(e.when, f) ~= false then local wx, wz = e.x, e.z; T[#T + 1] = { kind = "obst:" .. tostring(e.kind), id = e.id, x = wx, y = e.y, z = wz, reach = (e.kind == "sign" or e.kind == "crack" or e.kind == "boulder" or e.kind == "lever") and 22 or nil } end end

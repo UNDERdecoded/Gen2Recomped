@@ -697,6 +697,7 @@ end
 -- ---- the 3D pass ----------------------------------------------------------------------------------------------------
 -- kyogre16: the kelp's fronds at time t over water at height wy (pure: the tests count and bound them)
 function M.kelpVerts(oc, t, wy)
+  if not (oc and oc.kelpStyle == "twig") then return M.kelpCanopy(oc, t, wy) end -- cpol2: the canopy look (below); "twig" = kyogre16's fronds
   local v = {}
   for ci, k in ipairs((oc and oc.kelp) or {}) do
     local n = k.n or k[3] or 6
@@ -738,6 +739,79 @@ function M.kelpVerts(oc, t, wy)
           quad(v, { px - 0.9, y + 0.06, pz - 0.9, 0, 0, bc[1], bc[2], bc[3], 1 }, { px + 0.9, y + 0.06, pz - 0.9, 0, 0, bc[1], bc[2], bc[3], 1 },
             { px + 0.9, y + 0.06, pz + 0.9, 0, 0, bc[1] * 0.8, bc[2] * 0.8, bc[3] * 0.8, 1 }, { px - 0.9, y + 0.06, pz + 0.9, 0, 0, bc[1] * 0.8, bc[2] * 0.8, bc[3] * 0.8, 1 })
         end
+      end
+    end
+  end
+  return v
+end
+
+-- cpol2 (coordinator, by eye: "kelp reads as big dark branching twigs on water"): a KELP CANOPY as the sea shows it - a bed
+-- is a soft olive-brown shadow under the surface (the forest below), and on it a mat of short, broad, golden-olive BLADES
+-- lying on the water from the stipes' heads, each fading as it dips under at its tip, rocking with the swell; clusters of
+-- amber FLOATS (the gas bladders) where the blades meet. Translucent: the water's colour comes through. Pure (tests).
+M.KELP = { blades = 5, len = { 9, 17 }, w = { 1.2, 2.3 }, bed = 1.0, -- (by eye: shorter / oranger blades read as starfish splats)
+  blade = { 0.40, 0.38, 0.15 }, blade2 = { 0.33, 0.33, 0.13 }, float = { 0.52, 0.44, 0.19 }, shadow = { 0.14, 0.16, 0.07 } }
+function M.kelpCanopy(oc, t, wy)
+  local v = {}
+  local K = M.KELP
+  for ci, k in ipairs((oc and oc.kelp) or {}) do
+    local n = k.n or k[3] or 6
+    local seed = k.seed or ci * 17
+    local bx0, bz0 = k.x or k[1], k.z or k[2]
+    local R = (12 + n * 3.2) * (k.r or K.bed)
+    -- the bed's shadow: an irregular soft patch just over the water (the forest seen through it)
+    local y0 = wy + 0.06
+    local sc = K.shadow
+    local NS = 14
+    local rim = {}
+    for i = 0, NS - 1 do
+      local a = i / NS * 6.283
+      local rr = R * (0.72 + 0.4 * hash(i, seed, 11))
+      rim[i] = { bx0 + cos(a) * rr, bz0 + sin(a) * rr * 0.85 }
+    end
+    for i = 0, NS - 1 do
+      local p, q = rim[i], rim[(i + 1) % NS]
+      quad(v, { bx0, y0, bz0, 0, 0, sc[1], sc[2], sc[3], 0.34 }, { p[1], y0, p[2], 0, 0, sc[1], sc[2], sc[3], 0.0 },
+        { q[1], y0, q[2], 0, 0, sc[1], sc[2], sc[3], 0.0 }, { bx0, y0, bz0, 0, 0, sc[1], sc[2], sc[3], 0.34 })
+    end
+    -- the stipes' heads: n points in the bed; from each, K.blades blades fanning out over the water
+    for i = 1, n do
+      local hx_, hz_ = hash(i, seed, 3), hash(i, seed, 7)
+      local cx, cz = bx0 + (hx_ - 0.5) * R * 1.1, bz0 + (hz_ - 0.5) * R * 0.9
+      local sway = sin(t * 0.9 + i * 1.3 + ci) * 0.28
+      for b = 1, K.blades do
+        local hb = hash(i * 7 + b, seed, 13)
+        local a0 = (b - 1 + hb * 0.8) / K.blades * 6.283 + hx_ * 3 + sway
+        local L = K.len[1] + (K.len[2] - K.len[1]) * hash(b, i + seed, 5)
+        local W = K.w[1] + (K.w[2] - K.w[1]) * hash(b, i + seed, 9)
+        local col = (b % 2 == 0) and K.blade or K.blade2
+        local px, pz = cx, cz
+        local prev
+        local SEG = 4
+        for s = 0, SEG do
+          local u = s / SEG
+          -- the blade curls with the swell along its length, and lifts / dips a little with the passing wave
+          local a = a0 + sin(t * 1.3 + u * 3.2 + i + b) * 0.35 * u
+          if s > 0 then px, pz = px + cos(a) * L / SEG, pz + sin(a) * L / SEG end
+          local w = W * sin(math.pi * (0.18 + 0.72 * u)) * (1 - 0.35 * u)
+          local nx, nz = -sin(a) * w, cos(a) * w
+          local y = wy + 0.1 + 0.18 * sin(t * 1.7 + u * 5 + i * 0.7) * u
+          local al = 0.92 - 0.55 * u -- (the tip dips under: fading into the water)
+          local kk = 1.0 - 0.25 * u
+          local L1 = { px - nx, y, pz - nz, 0, 0, col[1] * kk, col[2] * kk, col[3] * kk, al }
+          local R1 = { px + nx, y, pz + nz, 0, 0, col[1] * kk * 0.86, col[2] * kk * 0.86, col[3] * kk * 0.86, al }
+          if prev then quad(v, prev[1], prev[2], R1, L1) end
+          prev = { L1, R1 }
+        end
+      end
+      -- the floats: a small cluster of amber bladders on the head
+      local fc = K.float
+      for q = 1, 3 do
+        local fx, fz = cx + (hash(q, i, seed) - 0.5) * 3.2, cz + (hash(q, i + 3, seed) - 0.5) * 3.2
+        local s = 0.55 + 0.35 * hash(q, i, 21)
+        local y = wy + 0.16 + 0.05 * sin(t * 2 + q + i)
+        quad(v, { fx - s, y, fz, 0, 0, fc[1], fc[2], fc[3], 0.95 }, { fx, y, fz - s, 0, 0, fc[1] * 1.1, fc[2] * 1.1, fc[3], 0.95 },
+          { fx + s, y, fz, 0, 0, fc[1] * 0.8, fc[2] * 0.8, fc[3] * 0.8, 0.95 }, { fx, y, fz + s, 0, 0, fc[1] * 0.9, fc[2] * 0.9, fc[3] * 0.9, 0.95 })
       end
     end
   end
@@ -967,7 +1041,7 @@ function M.draw3d(st, f, vp, view, vw, vh)
       local vs = shader("veil", SH_VEIL)
       if vs then
         g.setShader(vs); sendVP(vs, vp)
-        g.setDepthMode("lequal", true); g.setBlendMode("alpha")
+        g.setDepthMode("lequal", oc.kelpStyle == "twig"); g.setBlendMode("alpha") -- cpol2: the translucent canopy writes no depth (its blades overlap)
         drawVerts(kv, whiteImg())
         M.stats.kelp = #kv
       end

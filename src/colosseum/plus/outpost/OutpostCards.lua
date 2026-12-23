@@ -114,6 +114,7 @@ end
 function M.layout(g, r, sc)
   local x, y, w, h = r[1], r[2], r[3], r[4]
   local chipH = floor(26 * sc)
+  do local okD, _, wh = pcall(function() return love.graphics.getDimensions() end); if okD and wh and wh < 480 and not g.compact then chipH = max(chipH, 30) end end -- build6: phone touch targets for the chips / SEARCH (r5 phone sheet: 20 px)
   local lay = { chipY = y, chipH = chipH }
   local wide = w >= 620 * sc and not g.compact
   local detW = wide and floor(min(300 * sc, w * 0.36)) or 0
@@ -122,10 +123,12 @@ function M.layout(g, r, sc)
   local gx, gy = x, y + chipH * (g.compact and 2 or 1) + 8
   local gw = w - detW - (wide and 8 or 0)
   local gh = h - (gy - y) - detH - (detH > 0 and 6 or 0)
-  local cw = floor((g.compact and 96 or 124) * sc)
+  local cw = floor((g.cardW or (g.compact and 96 or 124)) * sc) -- build6: a grid may ask for bigger cards (the HUB board: g.cardW)
   local cols = max(g.compact and 2 or 2, floor(gw / cw))
   cw = floor(gw / cols)
   local ch = floor(cw * (g.compact and 1.12 or 1.18))
+  if g.cardW and ch * 2 > gh and gh > 0 then ch = max(floor(gh / 2), floor(cw * 0.9)) end -- build6: two rows of big cards fit (a short phone panel: one row scrolls)
+  lay.textK = g.cardW and max(1, min(1.35, cw / (124 * sc))) or 1 -- build6: the card's name / facts grow with it
   lay.grid = { gx, gy, gw, gh }
   lay.cols, lay.cw, lay.ch = cols, cw, ch
   lay.rows = max(1, floor(gh / ch))
@@ -201,9 +204,10 @@ function M.draw(g, f, r, sc, now)
       local ex, ey = (pop - 1) * w / 2, (pop - 1) * h / 2
       Sk.card(f, x - ex, y - ey, w + ex * 2, h + ey * 2, selected, it.locked or it.dim)
       -- the model
-      local ts = min(w - 8, h - floor(34 * sc))
+      local ts = min(w - 8, h - floor(34 * sc * (lay.textK or 1))) -- (build6: room for the bigger text)
       local c
-      if it.ref then c = M.thumb(f, it.ref, it.scale, ts, selected or hov, it.locked) end
+      if it.thumb then local okT, cT = pcall(it.thumb, f, ts, selected or hov); c = okT and cT or nil -- build5: a whole blueprint's turntable (outpost/OutpostBpThumb)
+      elseif it.ref then c = M.thumb(f, it.ref, it.scale, ts, selected or hov, it.locked) end
       if c then
         G.setColor(1, 1, 1, (it.dim and not it.locked) and 0.55 or 1)
         G.draw(c, x + (w - ts) / 2, y + 2, 0, ts / c:getWidth(), ts / c:getHeight())
@@ -219,13 +223,14 @@ function M.draw(g, f, r, sc, now)
       end
       if it.badge then Sk.text(f, it.badge, x + 4, y + 4, { scale = sc * 0.8, align = "right", w = w - 10, color = Sk.COL.gold }) end
       -- name + one line of facts
-      Sk.text(f, it.title, x + 4, y + h - floor(32 * sc), { scale = sc * 0.78, align = "center", w = w - 8, fit = true, color = it.locked and Sk.COL.dim or Sk.COL.text })
+      local tk = lay.textK or 1 -- build6
+      Sk.text(f, it.title, x + 4, y + h - floor(32 * sc * tk), { scale = sc * 0.78 * tk, align = "center", w = w - 8, fit = true, color = it.locked and Sk.COL.dim or Sk.COL.text })
       local fx = x + 6
-      local fy = y + h - floor(16 * sc)
+      local fy = y + h - floor(16 * sc * tk)
       for _, inf in ipairs(it.info or {}) do
         if fx > x + w - 20 * sc then break end
         if inf.kind == "cost" then fx = fx + M.costChip(f, inf.id, inf.n, inf.have, fx, fy, sc * 0.85)
-        else Sk.text(f, inf.text, fx, fy, { scale = sc * 0.72, color = inf.col or Sk.COL.dim }); fx = fx + Sk.width(f, inf.text, sc * 0.72) + 6 end
+        else Sk.text(f, inf.text, fx, fy, { scale = sc * 0.72 * tk, color = inf.col or Sk.COL.dim }); fx = fx + Sk.width(f, inf.text, sc * 0.72 * tk) + 6 end
       end
       local hit = { x, y, w, h, card = i }
       g.hits[#g.hits + 1] = hit
@@ -251,6 +256,7 @@ function M.draw(g, f, r, sc, now)
     local big = min(w * (d[3] > d[4] and 0.42 or 1), h * (d[3] > d[4] and 1 or 0.48))
     if d[3] > d[4] then big = min(h - 8, w * 0.4) end
     local c = it.ref and M.thumb(f, it.ref, it.scale, big, true, it.locked)
+    if it.thumb then local okT, cT = pcall(it.thumb, f, big, true, true); c = okT and cT or nil end -- build5: the blueprint's big 3D turntable
     local tx, ty = x, y
     if c then G.setColor(1, 1, 1, 1); G.draw(c, x, y, 0, big / c:getWidth(), big / c:getHeight()) end
     if d[3] > d[4] then tx = x + big + 10 * sc else ty = y + big + 6 * sc end
@@ -271,6 +277,7 @@ function M.draw(g, f, r, sc, now)
       rr.act = true
       g.hits[#g.hits + 1] = rr
       if g.focusBtn then Sk.hand(f, x + w - bw - 2, y + h - bh / 2, sc) end
+      if it.action2 then local bw2 = min(floor(tw * 0.4), floor(110 * sc)); local r2 = Sk.button(f, x + w - bw - bw2 - 8 * sc, y + h - bh, bw2, bh, it.action2.label, sc * 0.85, false); r2.act2 = true; g.hits[#g.hits + 1] = r2 end -- build5: a second, smaller action (REPORT)
     end
   elseif it and not d then
     -- compact: the selected card's name and action on one line under the grid
@@ -314,6 +321,7 @@ function M.key(g, f, k, ctrl)
   elseif k == "q" then chipStep(g, f, -1) elseif k == "e" or k == "tab" then chipStep(g, f, 1)
   elseif k == "pageup" then moveSel(g, f, -cols * 3) elseif k == "pagedown" then moveSel(g, f, cols * 3)
   elseif k == "return" or k == "space" or k == "kpenter" or k == "z" then M.act(g, f)
+  elseif k == "r" and M.selected(g) and M.selected(g).action2 then Sk.sound(f, "decide"); pcall(M.selected(g).action2.fn, f, M.selected(g)) -- build5: R = the second action
   else return false end
   return true
 end
@@ -323,6 +331,7 @@ function M.pad(g, f, b)
   elseif b == "dpup" then moveSel(g, f, -cols) elseif b == "dpdown" then moveSel(g, f, cols)
   elseif b == "leftshoulder" then chipStep(g, f, -1) elseif b == "rightshoulder" then chipStep(g, f, 1)
   elseif b == "a" then M.act(g, f)
+  elseif b == "back" and M.selected(g) and M.selected(g).action2 then Sk.sound(f, "decide"); pcall(M.selected(g).action2.fn, f, M.selected(g)) -- build5: BACK / SELECT = the second action
   else return false end
   return true
 end
@@ -337,8 +346,10 @@ function M.press(g, f, x, y, id)
   for _, h in ipairs(g.hits or {}) do
     if inR(h, x, y) then
       if h.chip then g.chip = h.chip; g.sel, g.scroll = 1, 0; Sk.sound(f, "cursor")
+      elseif h.search and (id == "touch" or (id ~= "mouse" and (function() local ok, d = pcall(function() return require("src.colosseum.plus.ux.ObjectPrompts").device() end); return ok and d == "touch" end)())) then require("src.colosseum.plus.outpost.OutpostOsk").open("SEARCH", g.search or "", 24, function(t) if t then g.search = t:lower(); g.sel, g.scroll = 1, 0 end end) -- build5: a finger has no keyboard: the on-screen one
       elseif h.search then g.searching = not g.searching
       elseif h.act then M.act(g, f)
+      elseif h.act2 then local it2 = M.selected(g); if it2 and it2.action2 then Sk.sound(f, "decide"); pcall(it2.action2.fn, f, it2) end -- build5
       elseif h.card then
         g.drag = { y0 = y, s0 = g.scroll, card = h.card, moved = false, id = id }
         return true

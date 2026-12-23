@@ -72,9 +72,10 @@ local function pass(a, vp, sh, mode, r, gg, b)
     { mvp[9], mvp[10], mvp[11], mvp[12] }, { mvp[13], mvp[14], mvp[15], mvp[16] } })
   sh:send("flipY", -1)
   sh:send("addMode", mode == "add" and 1 or 0)
-  if mode == "add" then g.setBlendMode("add", "premultiplied") else g.setBlendMode("multiply", "premultiplied") end
+  if mode == "add" then g.setBlendMode("add", "premultiplied") elseif mode ~= "depth" then g.setBlendMode("multiply", "premultiplied") end
   g.setColor(r, gg, b, 1)
-  g.setDepthMode("lequal", false)
+  if mode == "depth" then g.setColorMask(false, false, false, false); g.setDepthMode("less", true) -- xd40b6: the pre-pass
+  else g.setColorMask(true, true, true, true); g.setDepthMode("lequal", false) end
   for _, p in ipairs(cm.parts or {}) do
     sh:send("diffuse", p.diffuse or { 1, 1, 1, 1 })
     sh:send("uvScale", p.uvScale or { 1, 1 })
@@ -109,6 +110,11 @@ function M.apply(a, vp, t)
   if not sh then return false end
   local g = love.graphics
   g.push("all")
+  -- xd40b6: a DEPTH PRE-PASS of the model's own surface first (no colour). Without it the colour pass reached every layer
+  -- of the model wherever the depth buffer did not already hold it - the hidden faces (the far ear, the inside of the
+  -- head) were multiplied over the front ones: XD's Shadow TEDDIURSA under wzx_dark_pokemon's target-2 colour showed a
+  -- see-through "ghost" copy (kit bfx5 k3 vs k4 = Tint4 off). Where the depth is already there the pre-pass writes nothing.
+  if M.PREPASS ~= false then pass(a, vp, sh, "depth", 1, 1, 1); M.stats.prepass = (M.stats.prepass or 0) + 1 end
   if fr < 1 or fg < 1 or fb < 1 then pass(a, vp, sh, "mul", math.min(1, fr), math.min(1, fg), math.min(1, fb)) end
   if fr > 1 or fg > 1 or fb > 1 then pass(a, vp, sh, "add", math.max(0, fr - 1), math.max(0, fg - 1), math.max(0, fb - 1)) end
   g.pop()

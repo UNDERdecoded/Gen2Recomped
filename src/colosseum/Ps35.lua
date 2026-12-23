@@ -42,6 +42,7 @@
 local M = {}
 M.VERSION = 1
 M.MAX_PARTICLES, M.MAX_GENERATORS = 600, 48
+M.MAX_GENERATORS_XD = 256 -- xd36c12/13: XD's banks (a system made with opts.maxGens, Xd18Battle): wzx_relive_main (x119 gen 1) keeps ~45 spent gen-24 generators alive (their children live on: 0x8017424C) and its frame-170 streams / stars (gens 32 33 36 39 40) were refused at 48. Colosseum keeps 48 (c13 scan: 1,125 of 8,873 descriptors run alone pass 48 - a visual change there would need its own Dolphin check)
 M.stats = { banks = 0, generators = 0, particles = 0, ops = 0, unknown = 0 }
 
 local byte, floor, sqrt, sin, cos, atan2, pi = string.byte, math.floor, math.sqrt, math.sin, math.cos, math.atan2 or math.atan, math.pi
@@ -169,13 +170,13 @@ Sys.__index = Sys
 -- opts: rand() -> [0, 1) (default math.random), scale
 function M.new(bank, opts)
   opts = opts or {}
-  return setmetatable({ bank = bank, gens = {}, particles = {}, rand = opts.rand or math.random, frame = 0 }, Sys)
+  return setmetatable({ bank = bank, gens = {}, particles = {}, rand = opts.rand or math.random, frame = 0, maxGens = opts.maxGens }, Sys) -- xd36c13: maxGens
 end
 
 
 function Sys:generator(idx, x, y, z)
   local d = M.descriptor(self.bank, idx)
-  if not d or #self.gens >= M.MAX_GENERATORS then return nil end
+  if not d or #self.gens >= (self.maxGens or M.MAX_GENERATORS) then return nil end -- xd36c13: per system
   local r = self.rand
   local g = { d = d, type = d.type % 16, kind = d.kind, genLife = d.genLife, x = x or 0, y = y or 0, z = z or 0,
     vx = d.vx, vy = d.vy, vz = d.vz, random = d.random, numChild = 0, step = 0 }

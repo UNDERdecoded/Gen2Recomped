@@ -34,6 +34,7 @@ local DiscordApi = require("src.online.discord.DiscordApi")
 local HubApi = require("src.online.discord.HubApi")
 local Pkce = require("src.online.discord.Pkce")
 local TokenStore = require("src.online.discord.TokenStore")
+local Loopback = require("src.online.discord.LoopbackListen") -- adl2
 
 local Auth = {}
 
@@ -41,6 +42,8 @@ Auth.POLL_EVERY = 2.0
 Auth.GIVE_UP_AFTER = 600
 Auth.PORTS = { 53134, 53135, 53136 }   -- register http://127.0.0.1:<port>/discord/callback for each
 Auth.CALLBACK_PATH = "/discord/callback"
+Auth.RESUME_GAP = 3          -- adl2: frames this far apart = the app was in the background
+Auth.RESUME_HINT_AFTER = 4   -- adl2: still nothing this long after coming back: offer the paste
 
 local st = { phase = "out" }
 Auth._state = st
@@ -223,12 +226,21 @@ function Auth.status()
     return { phase = "in", user = rec.user, hub = rec.hub, linkedHub = rec.session and rec.hub or nil }
   end
   return { phase = st.phase, user = rec and rec.user or nil, why = st.why, url = st.url,
-           shortUrl = st.shortUrl, hub = st.hub, via = st.via, linkedHub = rec and rec.session and rec.hub or nil }
+           shortUrl = st.shortUrl, hub = st.hub, via = st.via, linkedHub = rec and rec.session and rec.hub or nil,
+           pairCode = st.pairCode, pairUrl = st.pairUrl } -- xbi1
+end
+
+-- xbi1: the hub session token (nil: not linked through a hub)
+function Auth.hubSession()
+  local rec = TokenStore.load()
+  return rec and rec.session or nil, rec and rec.hub or nil
 end
 
 local function closeServer()
   if st.server then pcall(st.server.close, st.server) end
   st.server = nil
+  if st.listener then pcall(st.listener.stop) end -- adl2: the listener thread
+  st.listener = nil
 end
 
 local function fail(why)
@@ -255,9 +267,55 @@ end
 
 local startHub -- adl1: forward (a direct start with no free port falls back to it)
 
+-- adl2: the listener in a love.thread (LoopbackListen / loopback_worker.lua),
+-- so the browser is answered while the main loop is paused. -> handle | nil, why
+--   handle = { port, poll() -> msg | nil, stop() }
+Auth.WORKER = "src/online/discord/loopback_worker.lua"
+Auth.listenThread = function(ports, path, state)
+  if not (love and love.thread and love.thread.newThread and love.thread.newChannel) then return nil, "no threads" end
+  local ok, h = pcall(function()
+    local out, inbox = love.thread.newChannel(), love.thread.newChannel()
+    local th = love.thread.newThread(Auth.WORKER)
+    th:start({ ports = ports, path = path, state = state, giveUp = Auth.GIVE_UP_AFTER + 30,
+               packagePath = package.path }, out, inbox)
+    local first = out:demand(3)
+    if type(first) ~= "table" or first.kind ~= "port" then
+      inbox:push("stop")
+      error(type(first) == "table" and tostring(first.why) or tostring(th:getError() or "the listener thread did not start"), 0)
+    end
+    return {
+      port = first.port, thread = th,
+      poll = function()
+        local m = out:pop()
+        if m then return m end
+        local e = th:getError()
+        if e then return { kind = "error", why = e } end
+        if not th:isRunning() then
+          m = out:pop()
+          return m or { kind = "error", why = "the listener thread stopped" }
+        end
+        return nil
+      end,
+      stop = function() inbox:push("stop") end,
+    }
+  end)
+  if not ok then return nil, h end
+  return h
+end
+-- the thread is used where the main loop pauses with the browser in front
+Auth.useListenThread = function()
+  return platformOs() == "Android" and love ~= nil and love.thread ~= nil
+end
+
 local function startDirect(flow, scopes, auto)
-  local srv, port = openListener()
-  if not srv then
+  local srv, port
+  if Auth.useListenThread() then -- adl2
+    local h, why = Auth.listenThread(Auth.PORTS, Auth.CALLBACK_PATH, flow.state)
+    if h then st.listener, port = h, h.port
+    else pcall(Auth.notify, "Discord sign-in", "listener thread unavailable (" .. tostring(why) .. "); listening on the frame", "warn") end
+  end
+  if not port then srv, port = openListener() end
+  if not srv and not port then
     -- adl1: chosen automatically (a phone) and no port: try the hub instead
     if auto and HubApi.defaultAddress(nil) then
       pcall(Auth.notify, "Discord sign-in", "no local port free: signing in through the Link Hub", "info")
@@ -266,7 +324,7 @@ local function startDirect(flow, scopes, auto)
     end
     fail("Couldn't open a local port for the Discord sign-in.") return false
   end
-  st.server, st.redirect = srv, ("http://127.0.0.1:%d%s"):format(port, Auth.CALLBACK_PATH)
+  st.server, st.port, st.redirect = srv, port, ("http://127.0.0.1:%d%s"):format(port, Auth.CALLBACK_PATH) -- adl2: + port
   st.url = DiscordApi.authorizeUrl({ redirectUri = st.redirect, scopes = scopes, state = flow.state,
                                      challenge = flow.challenge })
   st.phase = "browser"
@@ -279,19 +337,13 @@ local function startDirect(flow, scopes, auto)
     pcall(Auth.notify, "Discord sign-in",
       "Approve in the browser, then switch back to the game: it finishes by itself.", "toast")
   end
-  pcall(Auth.notify, "Discord sign-in", ("browser %s, listening on port %d (%s)")
-    :format(st.opened and "opened" or "NOT opened", port, tostring(platformOs())), "info")
+  pcall(Auth.notify, "Discord sign-in", ("browser %s, listening on port %d (%s, %s)")
+    :format(st.opened and "opened" or "NOT opened", port, tostring(platformOs()),
+            st.listener and "thread" or "frame"), "info") -- adl2
   return true
 end
 
-local RESULT_PAGE = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n"
-  .. "<!doctype html><html><head><meta charset=\"utf-8\"><title>Gen2Recomped</title><style>body{font-family:system-ui,"
-  .. "sans-serif;background:#16181f;color:#eceef4;display:grid;place-items:center;height:100vh;margin:0}h1{color:#5865f2}"
-  .. "</style></head><body><div style=\"text-align:center\"><h1>%s</h1><p>%s</p></div></body></html>"
-
-local function htmlEscape(s)
-  return (tostring(s):gsub("[&<>\"]", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }))
-end
+-- adl2: the browser's pages and the request parsing moved to LoopbackListen.lua
 
 -- the code -> tokens -> profile, off the frame
 local function exchangeDirect(code)
@@ -323,31 +375,58 @@ local function exchangeDirect(code)
   st.taskKind = "exchange"
 end
 
+-- adl2: the browser's reply (from the frame's listener, the listener thread,
+-- or a pasted address), checked here on the main thread, then the exchange
+local function acceptReply(params)
+  local ok, why = Loopback.check(params, st.flow and st.flow.state)
+  closeServer()
+  if not ok then fail(why) return false end
+  st.phase = "asking"
+  pcall(Auth.notify, "Discord sign-in", "Discord approved; finishing the sign-in", "info")
+  exchangeDirect(params.code)
+  return true
+end
+
 local function pollListener()
+  -- adl2: the thread answered the browser already; take what it heard
+  local lt = st.listener
+  if lt then
+    local m = lt.poll()
+    if not m then return end
+    if m.kind == "reply" then acceptReply(m) return end
+    if m.kind == "port" then return end
+    -- the thread stopped (no sockets in a thread, an error, its own give-up):
+    -- listen on the frame instead (same port, so the redirect still matches)
+    st.listener = nil
+    pcall(Auth.notify, "Discord sign-in", "listener thread: " .. tostring(m.why or m.kind), "warn")
+    if m.kind ~= "timeout" and st.port then st.server = Auth.listen(st.port) end
+    if not st.server then
+      pcall(Auth.notify, "Discord sign-in",
+        "If the browser can't reach 127.0.0.1, copy its address, then Discord button > PASTE BROWSER ADDRESS.", "toast")
+    end
+    return
+  end
   local srv = st.server
   if not srv then return end
   local c = srv:accept()
   if not c then return end
-  pcall(c.settimeout, c, 2)
-  local line = c:receive("*l") or ""
-  local path, q = line:match("^GET%s+([^%s?]*)%??([^%s]*)")
-  local params = DiscordApi.parseQuery(q or "")
-  if path ~= Auth.CALLBACK_PATH or not (params.code or params.error) then
-    pcall(c.send, c, RESULT_PAGE:format("Gen2Recomped", "Waiting for Discord..."))
-    pcall(c.close, c)
-    return
+  local reply = Loopback.handle(c, { path = Auth.CALLBACK_PATH, state = st.flow.state })
+  if reply then acceptReply(reply) end
+end
+
+-- adl2: PASTE BROWSER ADDRESS (the chip's menu while signing in): when the
+-- browser's return never reached the game, its address bar still holds
+-- ?code=...&state=... (even on "site can't be reached"). PKCE binds the code
+-- to this sign-in's verifier, and the state is checked when it is there.
+-- -> true | false, why
+function Auth.pasteRedirect(text)
+  if not (st.flow and st.via == "direct" and (st.phase == "browser")) then
+    return false, "Start SIGN IN WITH DISCORD first."
   end
-  local ok, why = true, nil
-  if params.state ~= st.flow.state then ok, why = false, "The sign-in reply did not match. Try again."
-  elseif params.error then ok, why = false, params.error == "access_denied" and "You cancelled the sign-in." or "Discord did not sign you in."
-  elseif type(params.code) ~= "string" or #params.code > 128 then ok, why = false, "Discord sent no code." end
-  pcall(c.send, c, RESULT_PAGE:format(ok and "Almost done" or "Sign-in stopped",
-    htmlEscape(ok and "Go back to the game: it finishes by itself. You can close this tab." or why)))
-  pcall(c.close, c)
-  closeServer()
-  if not ok then fail(why) return end
-  st.phase = "asking"
-  exchangeDirect(params.code)
+  local p = Loopback.parsePasted(text)
+  if not p then return false, "That isn't the address Discord sent the browser to (it has ?code=...)." end
+  if p.state == nil and not p.error then p.state = st.flow.state end -- a bare code: PKCE still protects it
+  return acceptReply(p)
 end
 
 local function finishDirect(res)
@@ -411,6 +490,8 @@ function Auth.signIn(opts)
   st.flow, st.via, st.social, st.why, st.url, st.shortUrl = flow, via, social, nil, nil, nil
   st.startedAt = Auth.clock()
   st.diag = nil -- adl1
+  st.lastTick, st.resumedAt, st.pasteHinted, st.port = st.startedAt, nil, nil, nil -- adl2
+  st.pairCode, st.pairUrl = nil, nil -- xbi1
   if via == "direct" then return startDirect(flow, scopes, opts.via == nil) end -- adl1: auto -> may fall back
   return startHub(flow, scopes)
 end
@@ -471,7 +552,16 @@ function Auth.update(dt)
   if st.via == "direct" and st.flow then
     if st.phase == "browser" then
       if Auth.clock() - (st.startedAt or 0) > Auth.GIVE_UP_AFTER then fail("The sign-in timed out. Try again.") return end
+      -- adl2: back from the browser (a gap in the frames = the app was paused)
+      local t = Auth.clock()
+      if st.lastTick and t - st.lastTick > Auth.RESUME_GAP then st.resumedAt = t end
+      st.lastTick = t
       pollListener()
+      if st.phase == "browser" and st.resumedAt and not st.pasteHinted and t - st.resumedAt > Auth.RESUME_HINT_AFTER then
+        st.pasteHinted = true
+        pcall(Auth.notify, "Discord sign-in", "Still waiting for Discord. If the browser said it couldn't reach 127.0.0.1, "
+          .. "copy its address, then Discord button > PASTE BROWSER ADDRESS.", "toast")
+      end
     end
     if st.task then
       local task = st.task
@@ -533,10 +623,16 @@ function Auth.update(dt)
       fail("The hub sent an unexpected sign-in page.") return
     end
     st.url, st.shortUrl = reply.url, type(reply.short) == "string" and reply.short or nil
+    -- xbi1: the device code (Xbox): "open <hub>/link on your phone, type KQ7M-X2PD"
+    st.pairCode = type(reply.pairCode) == "string" and reply.pairCode:match("^[%u%d]+%-[%u%d]+$") and reply.pairCode or nil
+    st.pairUrl = type(reply.pairUrl) == "string" and reply.pairUrl:match("^https?://[%w%.%-:%[%]]+/link$") and reply.pairUrl or nil
     st.phase = "browser"
     st.misses = 0
     st.nextPollAt = Auth.clock() + Auth.POLL_EVERY
-    st.opened = Auth.openURL(reply.url)
+    -- xbi1: on the Xbox the code is the way in (a phone or PC approves); the
+    -- console's own browser stays one press away (OPEN THE PAGE AGAIN)
+    if st.pairCode and Auth.platform() == "UWP" then st.opened = false
+    else st.opened = Auth.openURL(reply.url) end
   elseif st.jobKind == "poll" then
     st.misses = 0
     if reply.type == "discord_pending" then
