@@ -1213,6 +1213,10 @@ public class GameActivity extends SDLActivity {
                 int n;
                 while ((n = in.read(chunk)) > 0) buf.write(chunk, 0, n);
                 in.close();
+                // adl1: "binary": true (the Discord avatar PNG) -> bodyBase64, bytes intact
+                if (req.optBoolean("binary", false)) {
+                    out.put("bodyBase64", android.util.Base64.encodeToString(buf.toByteArray(), android.util.Base64.NO_WRAP));
+                }
                 text = buf.toString("UTF-8");
             }
             out.put("status", status);

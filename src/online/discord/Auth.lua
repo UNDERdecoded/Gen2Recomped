@@ -16,8 +16,9 @@
 --   "hub"     optional: through a Link Hub with the Discord service on
 --             (src/online/hub/DiscordHub.lua; the hub holds the client
 --             secret in its environment). Links the Discord account to that
---             hub's world identity, and is the way in on phones / consoles
---             where a loopback listener can't hear the browser.
+--             hub's world identity, and is the way in on iOS / consoles
+--             where a loopback listener can't hear the browser. (adl1:
+--             Android uses "direct" too; the hub is its fallback.)
 --
 --   Auth.signIn([{ via = "hub" | "direct" }])   Auth.update(dt)   Auth.cancel()
 --   Auth.signOut()    forget it here (and tell the hub, if linked)
@@ -86,17 +87,92 @@ local function platformOs()
 end
 
 -- "direct" on a PC that can listen on the loopback and make HTTPS calls;
--- "hub" elsewhere (phones: the app is paused while the browser is up)
+-- "hub" elsewhere (iOS, consoles)
+-- adl1: ANDROID SIGNS IN DIRECTLY TOO. It used to go through the Link Hub
+-- only ("the app is paused while the browser is up"), so with a hub that has
+-- no Discord service (or an older hub that never answers discord_* at all)
+-- the phone said "the hub did not answer" and never opened the browser. But
+-- a paused app's listening socket still works: the kernel accepts the
+-- browser's connection to 127.0.0.1 and buffers its GET line while LOVE is
+-- paused; when the player switches back, pollListener accepts it and the
+-- sign-in finishes. HTTPS goes through GameActivity.httpRequest
+-- (love.system.httpRequest, src/cloud/Http.lua). No hub, no secret, the same
+-- three loopback redirects the PC uses.
+local function canListen()
+  local ok = pcall(require, "socket")
+  return ok
+end
+Auth.canListen = canListen -- adl1 (tests replace it)
+
 function Auth.defaultVia()
   local env = os.getenv("POKEPORT_DISCORD_AUTH")
   if env == "hub" or env == "direct" then return env end
   local o = platformOs()
-  if o == "Windows" or o == "OS X" or o == "Linux" then
+  if o == "Windows" or o == "OS X" or o == "Linux" or o == "Android" then -- adl1: + Android
     local okH, Http = pcall(require, "src.cloud.Http")
     if not okH or (Http.available and not Http.available()) then return "hub" end
+    if o == "Android" and not Auth.canListen() then return "hub" end -- adl1
     return "direct"
   end
   return "hub"
+end
+
+function Auth.platform() return platformOs() end -- adl1
+
+-- adl1: what the player sees when something goes wrong (a popup over any
+-- screen) and what lands in log.txt. Tests replace it.
+Auth.notify = function(title, text, level)
+  pcall(function()
+    local L = require("src.core.Logger")
+    local f = L[level or "info"] or L.info
+    f("discord: %s: %s", tostring(title), tostring(text))
+  end)
+  if level == "warn" or level == "error" or level == "toast" then
+    pcall(function()
+      local Toast = require("src.ui.online.DiscordToast")
+      if Toast.push then Toast.push({ kind = "status", title = title, text = text }) end
+    end)
+  end
+end
+
+local function maskIp(s)
+  local okO, OH = pcall(require, "src.online.OfficialHub")
+  if okO and OH.mask then return OH.mask(s) end
+  return s
+end
+
+-- adl1: a hub sign-in that went wrong, said plainly. reason = what HubApi
+-- gave; pong = the hub's hub_pong (a ping sent after a silent begin) or nil
+-- when the ping failed too; pinged = a ping was tried.
+function Auth.explainHub(reason, pong, pinged)
+  local r = tostring(reason or "")
+  local low = r:lower()
+  if low:find("no discord service", 1, true) then
+    return "Discord isn't turned on in this Link Hub (hub_config.lua: discord.enabled). Update the hub's settings."
+  end
+  if low:find("no discord sign-in", 1, true) and not low:find("too old", 1, true) then
+    return "This Link Hub's Discord sign-in isn't set up (no client secret or publicUrl on the hub)."
+  end
+  if low:find("too old", 1, true) then
+    return "Your Link Hub doesn't support Discord sign-in yet: update the hub."
+  end
+  if low:find("no link hub", 1, true) then return "No Link Hub is set up for Discord sign-in." end
+  if low:find("no network sockets", 1, true) then return "This build can't open network connections." end
+  if pinged then
+    if type(pong) ~= "table" then
+      return "Can't reach the Link Hub (" .. r .. "). Check your connection, or that the hub is running."
+    end
+    local has = false
+    for _, s in ipairs(type(pong.services) == "table" and pong.services or {}) do if s == "discord" then has = true end end
+    if not has then
+      return "Your Link Hub doesn't support Discord sign-in yet (an older hub, or its Discord service is off): update the hub."
+    end
+    return "The Link Hub didn't answer the Discord sign-in in time. Try again."
+  end
+  if low:find("can't reach", 1, true) or low:find("bad hub address", 1, true) then
+    return "Can't reach the Link Hub (" .. r .. ")."
+  end
+  return r ~= "" and r or "The Link Hub did not finish the sign-in."
 end
 
 local function playerKey()
@@ -157,7 +233,9 @@ end
 
 local function fail(why)
   closeServer()
-  st.phase, st.why, st.job, st.task, st.flow = "failed", tostring(why or "sign-in failed"), nil, nil, nil
+  st.phase, st.why, st.job, st.task, st.flow = "failed", maskIp(tostring(why or "sign-in failed")), nil, nil, nil -- adl1: mask
+  -- adl1: say it (popup + log.txt): a failure used to show only in the chip's menu
+  pcall(Auth.notify, "Discord sign-in", st.why, "warn")
 end
 
 local function emitSignedIn(rec)
@@ -175,14 +253,34 @@ local function openListener()
   return nil
 end
 
-local function startDirect(flow, scopes)
+local startHub -- adl1: forward (a direct start with no free port falls back to it)
+
+local function startDirect(flow, scopes, auto)
   local srv, port = openListener()
-  if not srv then fail("Couldn't open a local port for the Discord sign-in.") return false end
+  if not srv then
+    -- adl1: chosen automatically (a phone) and no port: try the hub instead
+    if auto and HubApi.defaultAddress(nil) then
+      pcall(Auth.notify, "Discord sign-in", "no local port free: signing in through the Link Hub", "info")
+      st.via = "hub"
+      return startHub(flow, scopes)
+    end
+    fail("Couldn't open a local port for the Discord sign-in.") return false
+  end
   st.server, st.redirect = srv, ("http://127.0.0.1:%d%s"):format(port, Auth.CALLBACK_PATH)
   st.url = DiscordApi.authorizeUrl({ redirectUri = st.redirect, scopes = scopes, state = flow.state,
                                      challenge = flow.challenge })
   st.phase = "browser"
   st.opened = Auth.openURL(st.url)
+  -- adl1: the browser may not open (no browser app, a blocked intent): say
+  -- so, the chip's menu has OPEN THE PAGE AGAIN
+  if not st.opened then
+    pcall(Auth.notify, "Discord sign-in", "Couldn't open the browser. Tap the Discord button > OPEN THE PAGE AGAIN.", "warn")
+  elseif platformOs() == "Android" then
+    pcall(Auth.notify, "Discord sign-in",
+      "Approve in the browser, then switch back to the game: it finishes by itself.", "toast")
+  end
+  pcall(Auth.notify, "Discord sign-in", ("browser %s, listening on port %d (%s)")
+    :format(st.opened and "opened" or "NOT opened", port, tostring(platformOs())), "info")
   return true
 end
 
@@ -218,7 +316,7 @@ local function exchangeDirect(code)
       error("Couldn't read your Discord profile.", 0)
     end
     local png
-    local s3, b3 = Auth.request("GET", DiscordApi.avatarUrl(u.id, u.avatar, 64), {})
+    local s3, b3 = Auth.request("GET", DiscordApi.avatarUrl(u.id, u.avatar, 64), { binary = true }) -- adl1: binary (Android bridge)
     if s3 == 200 and type(b3) == "string" and b3:sub(1, 8) == "\137PNG\r\n\26\n" then png = b3 end
     return { tokens = t, user = u, png = png, social = social }
   end)
@@ -270,7 +368,7 @@ end
 
 ---------------------------------------------------------------- hub
 
-local function startHub(flow, scopes)
+startHub = function(flow, scopes) -- adl1: was a local function (forward-declared above)
   local hub = HubApi.defaultAddress(nil)
   if not hub then fail("No Link Hub is set up for Discord sign-in.") return false end
   st.hub = hub
@@ -312,7 +410,8 @@ function Auth.signIn(opts)
   local scopes = social and DiscordApi.SCOPES_SOCIAL or DiscordApi.SCOPES_BASIC
   st.flow, st.via, st.social, st.why, st.url, st.shortUrl = flow, via, social, nil, nil, nil
   st.startedAt = Auth.clock()
-  if via == "direct" then return startDirect(flow, scopes) end
+  st.diag = nil -- adl1
+  if via == "direct" then return startDirect(flow, scopes, opts.via == nil) end -- adl1: auto -> may fall back
   return startHub(flow, scopes)
 end
 
@@ -398,14 +497,32 @@ function Auth.update(dt)
   job:update()
   if job.state == "running" then return end
   st.job = nil
+  -- adl1: the ping sent after a begin that failed without a Discord answer
+  if st.jobKind == "diag" then
+    local pong = job.state == "done" and type(job.result) == "table" and job.result.type == "hub_pong" and job.result or nil
+    fail(Auth.explainHub(st.diag, pong, true))
+    return
+  end
   if job.state ~= "done" then
     if st.jobKind == "poll" then
       st.misses = (st.misses or 0) + 1
-      if st.misses > 15 then fail(job.reason) end
+      if st.misses > 15 then fail(Auth.explainHub(job.reason)) end -- adl1: explained
       st.nextPollAt = Auth.clock() + Auth.POLL_EVERY * 2
       return
     end
-    fail(job.reason)
+    -- adl1: "the hub did not answer" / can't reach it: ask the hub who it is
+    -- (hub_ping, answered by every hub version) to tell "not reachable" from
+    -- "too old / Discord off" from "slow"; a Discord answer is explained at once
+    local why = tostring(job.reason or "")
+    local low = why:lower()
+    if st.jobKind == "begin" and st.hub and (low:find("did not answer", 1, true) or low:find("can't reach", 1, true)
+        or low:find("answered something else", 1, true)) then
+      st.diag = why
+      st.job = HubApi.call(st.hub, { type = "hub_ping" }, { timeout = 5 })
+      st.jobKind = "diag"
+      return
+    end
+    fail(Auth.explainHub(why))
     return
   end
   local reply = job.result
@@ -448,7 +565,7 @@ function Auth.fetchAvatar()
   if rec.session then return hubSide("avatar", { type = "discord_avatar", session = rec.session }) end
   local u = rec.user
   st.side = Auth.spawn(function()
-    local s, b = Auth.request("GET", DiscordApi.avatarUrl(u.id, u.avatar, 64), {})
+    local s, b = Auth.request("GET", DiscordApi.avatarUrl(u.id, u.avatar, 64), { binary = true }) -- adl1: binary (Android bridge)
     if s == 200 and type(b) == "string" and TokenStore.saveAvatar(b) then
       st.avatarVersion = (st.avatarVersion or 0) + 1
     end

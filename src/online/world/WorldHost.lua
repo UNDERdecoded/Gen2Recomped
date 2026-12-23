@@ -173,13 +173,26 @@ function WorldHost.new(opts)
   -- upd6: friends outside this network can still come in through the Link
   -- Hub's relay (src/online/net/RelayListen.lua) when the router never
   -- opened the port: opts.relayListen = the hub's "host:port"
+  -- upd7: every outcome is logged and kept (relayWhy) for the host's note
   if opts.relayListen then
     local okR, RelayListen = pcall(require, "src.online.net.RelayListen")
     if okR then
       local nonce = self.connector and self.connector.info and self.connector.info.nonce
       local okS, L = pcall(RelayListen.start, opts.relayListen, nonce)
-      if okS then self.relayListen, self.nextRelay = L, 1 end
+      if okS then
+        self.relayListen, self.nextRelay = L, 1
+        Logger.info("world: relay listener starting on the Link Hub relay")
+      else
+        self.relayWhy = "broken"
+        Logger.warn("world: relay listener did not start (%s)", tostring(L))
+      end
+    else
+      self.relayWhy = "broken"
+      Logger.warn("world: relay listener unavailable in this build (%s)", tostring(RelayListen))
     end
+  else
+    self.relayWhy = opts.relayOff or "off"
+    Logger.info("world: no relay listener (%s)", self.relayWhy == "off" and "RELAY is off in Settings" or tostring(self.relayWhy))
   end
   -- greet the local player like any other
   self:sendTo(self.localMember, self:infoMessage())
@@ -219,15 +232,56 @@ end
 -- plain words, never an address
 function WorldHost:reachNote()
   local open = self:routerOpen()
-  if open == nil or open == true then return nil end
+  if open == nil then return nil end
+  -- upd9: open, but on another port because a router rule holds the usual one
+  if open == true then
+    local c = self.connector
+    local note = c and c.info and c.info.note
+    if type(note) == "string" and note:find("(internal and external)", 1, true) then -- upd10
+      return ("Your router won't open UDP %d for this PC, so this world uses port %d instead (opened on the router).")
+        :format(tonumber(c.origPort) or 7777, tonumber(c.info.port) or 0)
+    end
+    if type(note) == "string" and note:find("already forwards", 1, true) then
+      return ("Your router already forwards UDP %d (and nearby ports) to another device, e.g. a game server rule. RetroRecomped is using port %d instead.")
+        :format(tonumber(c.info.port) or 7777, tonumber(c.info.publicPort) or tonumber(c.info.port) or 7777)
+    end
+    return nil
+  end
+  do
+    local why = tostring(self.connector and self.connector.mapWhy or "")
+    if why:find("refuses this PC", 1, true) or why:find("for this PC (every", 1, true) then
+      local port = tonumber(self.connector.info and self.connector.info.port) or 7777
+      return ("Your router already forwards UDP %d (and nearby ports) to another device, e.g. a game server rule, and refused the other ports too: remove or retarget that rule in the router, or set a different PORT in Settings > Online."):format(port)
+    end
+  end
   if self:relayCode() then
     return "Your router didn't open the port: friends outside your network will join through the relay."
   end
   local L = self.relayListen
   if L and L.state == "connecting" then return nil end
-  return "Your router didn't open the port: only players on your own network can join (turn RELAY on, or forward port 7777)."
+  -- upd7: a PRIVATE world is about the ROUTER first; the relay is only an
+  -- optional extra, never what the note leans on
+  local info = (self.connector and self.connector.info) or {}
+  local port = tonumber(info.port) or 7777
+  local moved = tonumber(info.publicPort)
+  local text = ("Your router didn't open UDP port %d for this PC."):format(port)
+  local why = tostring(self.connector and self.connector.mapWhy or "")
+  if why:find("718", 1, true) or (moved and moved ~= port) then
+    text = text .. (" Something else on the router holds port %d: check its Port Forwarding / Port Triggering pages for an old rule (often this PC's old address) and point it at this PC, or remove it."):format(port)
+  else
+    text = text .. (" Forward UDP port %d to this PC in your router, or turn UPnP on there."):format(port)
+  end
+  if moved and moved ~= port then
+    text = text .. (" Friends outside may still get in on the port the router gave this game (%d), if your router allows it."):format(moved)
+  else
+    text = text .. " Until then friends outside your network may not get in."
+  end
+  -- the relay, only when the player has one that answers
+  if L and L.kind == "unsupported" then
+    text = text .. " (Your Link Hub has no world relay yet: updating the hub adds one.)"
+  end
+  return text
 end
-
 -- upd6: a guest that came in through the relay (a paired relay Net)
 function WorldHost:adoptChannel(ch, address)
   local key = "relay:" .. tostring(self.nextRelay or 1)
@@ -805,7 +859,8 @@ function WorldHost:update()
       self.state, self.reason = "failed", c.reason
       return self.state
     end
-    if c.transport and not self.transport then self.transport = c.transport end
+    -- upd10: follow the connector when it moves its socket (rebindHigh)
+    if c.transport and self.transport ~= c.transport then self.transport = c.transport end
     if self.transport and self.state == "starting" then self.state = "open" end
   elseif self.transport then
     self.transport:update()

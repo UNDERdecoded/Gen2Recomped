@@ -92,8 +92,8 @@ function HubApi.call(address, msg, opts)
     if reply.type == "discord_error" then
       return nil, tostring(reply.text or reply.reason or "the hub refused")
     end
-    if reply.type == "hub_error" or reply.type == "join_error" then
-      return nil, "this Link Hub has no Discord sign-in"
+    if (reply.type == "hub_error" or reply.type == "join_error") and msg.type ~= "hub_ping" then
+      return nil, "this Link Hub is too old for Discord sign-in" -- adl1: was "has no Discord sign-in" (Auth.explainHub)
     end
     return reply
   end)

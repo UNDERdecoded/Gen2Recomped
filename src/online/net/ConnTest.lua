@@ -78,8 +78,23 @@ function ConnTest.start(opts)
     end
     job.step = "Asking the router to open the port..."
     local had = alreadyMapped(PortMap, port)
-    pm.description = "Link connection test"
+    pm.description = "RetroRecomped connection test" -- upd7: ours, so a stale one is cleared next time
     local ip, ext, note = PortMap.map(gw, port, "UDP", tonumber(opts.lease) or ConnTest.LEASE, pm)
+    if not ip and tostring(ext):find("718", 1, true) then
+      -- upd10: what a world does on such a router: a high port P -> P
+      job.step = "Trying a high port..."
+      for _, P in ipairs(PortMap.pickAltPorts(PortMap.ALT_TRIES, port)) do
+        local ip2, ext2 = PortMap.map(gw, P, "UDP", tonumber(opts.lease) or ConnTest.LEASE,
+                                      { externalPort = P, noAltPorts = true, description = pm.description })
+        if ip2 and ext2 == P then
+          pcall(PortMap.unmap, gw, P, "UDP")
+          r.router = { state = "ok", method = gw.kind, ip = ip2, port = P, public = Util.isPublic(ip2),
+                       note = ("your router refuses UDP %d for this PC; a world uses port %d instead (internal and external)"):format(port, P) }
+          return r
+        end
+        if ip2 then pcall(PortMap.unmap, gw, ext2, "UDP") end
+      end
+    end
     if not ip then
       r.router = { state = "refused", method = gw.kind, why = tostring(ext) }
       return r
@@ -114,10 +129,15 @@ function ConnTest.report(r)
     add("ROUTER: no answer (" .. tostring(router.why) .. ").")
   elseif router.state == "refused" then
     add(("ROUTER: %s said no (%s)."):format(METHOD[router.method] or tostring(router.method), tostring(router.why)))
+    -- upd7: 718 with nothing in the UPnP table = a rule the router keeps elsewhere
+    if tostring(router.why):find("718", 1, true) then
+      add(("Your router keeps UDP port %d (and the spare ports 7780-7799) for something else. If its UPnP table shows nothing on %d, check its Port Forwarding and Port Triggering pages for %d, or restart the router."):format(r.port, r.port, r.port))
+    end
   elseif router.state == "ok" then
     add(("ROUTER: %s opened port %d as outside port %d."):format(
       METHOD[router.method] or tostring(router.method), r.port, router.port))
-    add("PUBLIC IP (from the router): " .. tostring(router.ip))
+    -- upd7: masked even on your own screen (streams and screenshots get shared)
+    add("PUBLIC IP (from the router): " .. tostring(router.ip):gsub("^(%d+)%.(%d+)%.%d+%.%d+$", "%1.%2.x.x"))
     if router.note then add("NOTE: " .. router.note .. ".") end
   end
   if r.manualAddress then add("MY ADDRESS is set: friends are told " .. tostring(r.manualAddress) .. ".") end

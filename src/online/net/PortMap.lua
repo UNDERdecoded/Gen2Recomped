@@ -39,7 +39,29 @@ PortMap.PMP_PORT = 5351
 PortMap.SSDP_ADDRESS = "239.255.255.250"
 PortMap.SSDP_PORT = 1900
 PortMap.DEFAULT_LEASE = 3600
-PortMap.DESCRIPTION = "Gen2Recomped link"
+PortMap.DESCRIPTION = "RetroRecomped" -- upd7: recognisable in the router's table
+-- every description this app ever used: an entry with one of these on THIS
+-- machine is a stale mapping of ours, safe to remove
+PortMap.OUR_DESCRIPTIONS = { "RetroRecomped", "Gen2Recomped link", "Gen2Recomped", "Link connection test" }
+-- upd9: external ports tried when the usual one is refused: NOT next to it.
+-- A NETGEAR R6220 (miniupnpd) with a static ARK-server forward refused 7777,
+-- 7778, 7780 and 7781 alike (a static rule covers a RANGE, and miniupnpd
+-- answers 718 to any UPnP mapping overlapping it); the same router mapped
+-- other devices' high ports. So three random picks from 40000-60000.
+PortMap.ALT_RANGE = { 40000, 60000 }
+PortMap.ALT_TRIES = 3
+function PortMap.pickAltPorts(n, avoid)
+  local out, seen = {}, {}
+  for _ = 1, 64 do
+    if #out >= (n or PortMap.ALT_TRIES) then break end
+    local p = math.random(PortMap.ALT_RANGE[1], PortMap.ALT_RANGE[2])
+    if not seen[p] and p ~= avoid then seen[p] = true out[#out + 1] = p end
+  end
+  return out
+end
+-- (kept for callers that read it; upd7's list next to 7777)
+PortMap.ALT_PORTS = { 7780, 7781, 7782, 7783, 7784, 7785, 7786, 7787, 7788, 7789,
+                      7790, 7791, 7792, 7793, 7794, 7795, 7796, 7797, 7798, 7799 }
 
 PortMap.active = {} -- key -> { gw, port, proto, extPort }
 
@@ -167,15 +189,19 @@ PortMap.UPNP_ERRORS = {
   [728] = "router's mapping table is full",
 }
 
-local function soapCall(gw, action, args, timeout)
+local function soapCallReal(gw, action, args, timeout, noBind)
   local body = PortMap.soapBody(gw.serviceType, action, args)
   local res, why = HttpLite.request{
     method = "POST", url = gw.controlURL, body = body, timeout = timeout or 3,
     headers = PortMap.soapHeaders(gw.serviceType, action),
+    bind = (not noBind) and gw.localIp or nil, -- upd7: from the address we map to (see HttpLite); upd8: noBind = the 0.8.75 request
   }
   if not res then return nil, nil, why end
   return PortMap.parseSoap(res.status, res.body)
 end
+-- upd7: replaceable (tests drive a fake router through it)
+PortMap.soapCall = soapCallReal
+local function soapCall(...) return PortMap.soapCall(...) end
 
 ---------------------------------------------------------------- NAT-PMP
 
@@ -398,8 +424,23 @@ local function probeUpnp(opts, timeout)
   if not socket then return nil, "no luasocket" end
   local udp = Util.udp()
   udp:settimeout(0)
-  udp:setsockname("0.0.0.0", 0)
+  -- upd7: the search goes out on the adapter that holds the DEFAULT ROUTE
+  -- (Wi-Fi / Ethernet), not whatever Windows picks for multicast -- with
+  -- VirtualBox / WSL / Hyper-V / VMware adapters present that can be a
+  -- virtual one, which finds no router or a virtual NAT instead
+  local routeIp = opts.lanIp or Util.lanIP()
+  local okB = routeIp and Util.isIPv4(routeIp) and routeIp ~= "127.0.0.1"
+              and pcall(udp.setsockname, udp, routeIp, 0)
+  if not okB then udp:setsockname("0.0.0.0", 0) end
+  if routeIp then pcall(udp.setoption, udp, "ip-multicast-if", routeIp) end
   pcall(udp.setoption, udp, "ip-multicast-ttl", 2)
+  local function sameNet(ip)
+    if not (routeIp and ip) then return true end
+    local a = tostring(routeIp):match("^(%d+%.%d+%.%d+)%.")
+    local b = tostring(ip):match("^(%d+%.%d+%.%d+)%.")
+    return a ~= nil and a == b
+  end
+  local offNet -- a router found on another adapter's network: only if nothing better
   local addr = opts.ssdpAddress or PortMap.SSDP_ADDRESS
   local port = opts.ssdpPort or PortMap.SSDP_PORT
   local deadline = Util.time() + timeout
@@ -424,13 +465,20 @@ local function probeUpnp(opts, timeout)
         if res and res.status == 200 then
           local svc, perr = PortMap.parseDescription(res.body, r.location)
           if svc then
-            udp:close()
             local host = HttpLite.parseUrl(svc.controlURL).host
             svc.kind = "upnp"
             svc.location = r.location
             svc.host = host
             svc.localIp = Util.lanIP(host)
-            return svc
+            -- upd7: the router on the default route's network wins; a UPnP
+            -- device elsewhere (a VM's NAT, a second router) only as a fallback
+            if sameNet(host) then
+              udp:close()
+              pcall(function() require("src.core.Logger").info("portmap: UPnP router %s found; mapping for %s",
+                (tostring(host):gsub("^(%d+%.%d+)%.%d+%.%d+$", "%1.x.x")), (tostring(svc.localIp):gsub("^(%d+%.%d+)%.%d+%.%d+$", "%1.x.x"))) end)
+              return svc
+            end
+            offNet = offNet or svc
           end
           lastWhy = perr
         else
@@ -442,6 +490,10 @@ local function probeUpnp(opts, timeout)
     end
   end
   udp:close()
+  if offNet then
+    pcall(function() require("src.core.Logger").info("portmap: only a UPnP device off the default route's network answered; using it") end)
+    return offNet
+  end
   return nil, lastWhy or "no UPnP router answered"
 end
 
@@ -501,6 +553,65 @@ local function noteFor(ip)
   return nil
 end
 
+-- upd7: is this description one of ours?
+function PortMap.isOurs(desc)
+  if type(desc) ~= "string" then return false end
+  for _, d in ipairs(PortMap.OUR_DESCRIPTIONS) do
+    if desc:sub(1, #d) == d then return true end
+  end
+  return false
+end
+
+-- a LAN address for log.txt: the network part only
+local function maskIp(ip)
+  return (tostring(ip):gsub("^(%d+)%.(%d+)%.%d+%.%d+$", "%1.%2.x.x"))
+end
+
+local function plog(fmt, ...)
+  local msg = select("#", ...) > 0 and fmt:format(...) or fmt
+  pcall(function() require("src.core.Logger").info("portmap: %s", msg) end)
+end
+
+-- upd7: who holds this external port? { client, internalPort, desc } | nil
+function PortMap.upnpEntry(gw, ext, proto)
+  local f = soapCall(gw, "GetSpecificPortMappingEntry", {
+    { "NewRemoteHost", "" }, { "NewExternalPort", ext }, { "NewProtocol", proto },
+  }, 2)
+  if not f then return nil end
+  return { client = f.NewInternalClient, internalPort = tonumber(f.NewInternalPort),
+           desc = f.NewPortMappingDescription, ext = ext }
+end
+
+-- upd7: every entry in the router's table (bounded): { { ext, proto, client, internalPort, desc }, ... }
+function PortMap.upnpEntries(gw, max)
+  local out = {}
+  for i = 0, (max or 48) - 1 do
+    local f = soapCall(gw, "GetGenericPortMappingEntry", { { "NewPortMappingIndex", i } }, 2)
+    if not f then break end
+    out[#out + 1] = { ext = tonumber(f.NewExternalPort), proto = f.NewProtocol, client = f.NewInternalClient,
+                      internalPort = tonumber(f.NewInternalPort), desc = f.NewPortMappingDescription }
+  end
+  return out
+end
+
+-- upd7: remove the stale mappings of THIS machine for this internal port
+-- (an earlier session that never cleaned up, a crash, a router that only
+-- keeps permanent entries); -> how many went
+function PortMap.clearStale(gw, localIp, port, proto)
+  local n = 0
+  for _, e in ipairs(PortMap.upnpEntries(gw)) do
+    if e.ext and e.proto == proto and ((e.client == localIp and e.internalPort == port) or PortMap.isOurs(e.desc)) then
+      local f, code = soapCall(gw, "DeletePortMapping", {
+        { "NewRemoteHost", "" }, { "NewExternalPort", e.ext }, { "NewProtocol", proto } }, 2)
+      if f or code == 714 then
+        n = n + 1
+        plog("removed a stale mapping of ours (external %d -> %s:%s)", e.ext, maskIp(e.client), tostring(e.internalPort))
+      end
+    end
+  end
+  return n
+end
+
 function PortMap.map(gw, port, proto, lease, opts)
   proto = proto or "UDP"
   lease = lease or PortMap.DEFAULT_LEASE
@@ -509,32 +620,111 @@ function PortMap.map(gw, port, proto, lease, opts)
   if gw.kind == "upnp" then
     local localIp = gw.localIp or Util.lanIP(gw.host)
     if not localIp then return nil, "can't tell this machine's LAN address" end
-    local lastWhy
-    for _ = 1, 6 do
-      local f, code, desc = soapCall(gw, "AddPortMapping", {
-        { "NewRemoteHost", "" }, { "NewExternalPort", ext },
+    gw.localIp = localIp -- upd7: every SOAP request goes out from this address (HttpLite bind)
+    -- upd8: 718 ConflictInMappingEntry. The user's router answered 718 to
+    -- EVERY port this PC asked for (7778, then 7780..7799, owner unknown each
+    -- time) while keeping other devices' mappings: not a per-port conflict
+    -- but a refusal of the REQUEST. So the same port is retried in the
+    -- request shapes routers accept before any other port is touched:
+    --   1. ask who holds it: ours (this PC, or our description) -> delete, retry
+    --   2. lease 0 (permanent): several routers answer 718 to a timed lease
+    --   3. the exact 0.8.75 request: old description, no source binding
+    --   4. AddAnyPortMapping (IGDv2): the router picks the outside port
+    --   5. at most TWO other ports; all 718 -> "the router refuses this PC's
+    --      UPnP requests", with the advice to toggle UPnP / restart the router
+    local desc0 = opts.description or PortMap.DESCRIPTION
+    local resolution, lastWhy, otherDevice
+    local function add(e, l, d, noBind, action)
+      action = action or "AddPortMapping"
+      local f, code, why = soapCall(gw, action, {
+        { "NewRemoteHost", "" }, { "NewExternalPort", e },
         { "NewProtocol", proto }, { "NewInternalPort", port },
         { "NewInternalClient", localIp }, { "NewEnabled", 1 },
-        { "NewPortMappingDescription", opts.description or PortMap.DESCRIPTION },
-        { "NewLeaseDuration", lease },
-      })
-      if f then
-        local ip, why = PortMap.externalIp(gw)
-        if not ip then return nil, why end
-        PortMap.active[key(gw, ext, proto)] = { gw = gw, port = port, proto = proto,
-                                                extPort = ext }
-        return ip, ext, noteFor(ip)
+        { "NewPortMappingDescription", d },
+        { "NewLeaseDuration", l },
+      }, nil, noBind)
+      plog("%s %s external %d -> %s:%d lease %s desc \"%s\"%s: %s", action, proto, e, maskIp(localIp), port,
+           tostring(l), tostring(d), noBind and " (no source binding)" or "",
+           f and "ok" or ("UPnP " .. tostring(code) .. " " .. tostring(why or "")))
+      if f and action == "AddAnyPortMapping" then e = tonumber(f.NewReservedPort) or e end
+      return f, code, why, e
+    end
+    local function done(e, l)
+      local ip, why = PortMap.externalIp(gw)
+      if not ip then return nil, why end
+      PortMap.active[key(gw, e, proto)] = { gw = gw, port = port, proto = proto, extPort = e }
+      plog("mapped external %d -> %s:%d (%s, lease %ss)", e, maskIp(localIp), port, proto, tostring(l))
+      if e ~= port and not resolution then
+        resolution = otherDevice
+          and ("port %d is used by another device on your network; using %d instead"):format(port, e)
+          or ("your router already forwards UDP %d (and nearby ports) to another device, e.g. a game server rule; using port %d instead"):format(port, e)
       end
-      lastWhy = ("UPnP %s: %s"):format(tostring(code), PortMap.UPNP_ERRORS[code] or tostring(desc))
-      if code == 725 and lease ~= 0 then
-        lease = 0
-      elseif code == 718 then
-        ext = ext + 1
-      elseif code == 724 and ext ~= port then
-        ext = port
-      else
-        return nil, lastWhy
-      end
+      local nf = noteFor(ip)
+      opts.resolution = resolution
+      return ip, e, (nf and resolution) and (nf .. "; " .. resolution) or nf or resolution
+    end
+    local function fail(code, why)
+      lastWhy = ("UPnP %s: %s"):format(tostring(code), PortMap.UPNP_ERRORS[code] or tostring(why))
+      return lastWhy
+    end
+
+    local f, code, why, got = add(ext, lease, desc0)
+    if f then return done(got, lease) end
+    -- the codes that were always handled
+    if code == 725 and lease ~= 0 then
+      lease = 0
+      f, code, why, got = add(ext, lease, desc0)
+      if f then return done(got, lease) end
+    end
+    if code == 724 and ext ~= port then
+      ext = port
+      f, code, why, got = add(ext, lease, desc0)
+      if f then return done(got, lease) end
+    end
+    if code ~= 718 then return nil, fail(code, why) end
+    fail(code, why)
+
+    -- 1. who holds it?
+    local owner = PortMap.upnpEntry(gw, ext, proto)
+    local mine = owner and (owner.client == localIp or PortMap.isOurs(owner.desc))
+    otherDevice = owner ~= nil and not mine
+    plog("external %d is taken (%s%s)", ext,
+         owner and ("by " .. (mine and "this machine" or maskIp(owner.client))) or "owner unknown",
+         owner and owner.desc and (", \"" .. tostring(owner.desc) .. "\"") or "")
+    if mine then
+      soapCall(gw, "DeletePortMapping", { { "NewRemoteHost", "" }, { "NewExternalPort", ext }, { "NewProtocol", proto } }, 2)
+      plog("removed our own old entry on %d; mapping it again", ext)
+      resolution = "an old mapping from this PC was cleared"
+      f, code, why, got = add(ext, lease, desc0)
+      if f then return done(got, lease) end
+    elseif PortMap.clearStale(gw, localIp, port, proto) > 0 then
+      resolution = "an old mapping from this PC was cleared"
+      f, code, why, got = add(ext, lease, desc0)
+      if f then return done(got, lease) end
+    end
+    -- 2. permanent lease
+    if lease ~= 0 then
+      f, code, why, got = add(ext, 0, desc0)
+      if f then lease = 0 return done(got, 0) end
+    end
+    -- 3. the 0.8.75 request exactly
+    f, code, why, got = add(ext, PortMap.DEFAULT_LEASE, "Gen2Recomped link", true)
+    if f then return done(got, PortMap.DEFAULT_LEASE) end
+    -- 4. IGDv2: let the router choose
+    f, code, why, got = add(ext, lease, desc0, false, "AddAnyPortMapping")
+    if f then return done(got, lease) end
+    -- 5. upd9: a few HIGH ports, far from the game ports a router rule may cover
+    local refusedAll = true
+    for _, e in ipairs(opts.noAltPorts and {} or PortMap.pickAltPorts(PortMap.ALT_TRIES, port)) do -- upd10: the caller may move the socket instead
+      f, code, why, got = add(e, lease, desc0)
+      if f then return done(got, lease) end
+      if code ~= 718 then refusedAll = false fail(code, why) end
+    end
+    if refusedAll then
+      lastWhy = opts.noAltPorts
+        and ("UPnP 718: the router refuses UDP %d for this PC (every request form)"):format(port)
+        or ("UPnP 718: the router refuses this PC's UPnP mappings (UDP %d, nearby and high ports, every request form)"):format(port)
+      plog("the router refused every request form and port: toggle UPnP off/on in the router or restart it")
     end
     return nil, lastWhy
   elseif gw.kind == "natpmp" then

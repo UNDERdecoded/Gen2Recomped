@@ -102,6 +102,16 @@ function Connector.scrub(text)
   return s
 end
 
+-- upd7: the relay's "That code wasn't found" means the HOST never registered
+-- there (RELAY off on its side, its Link Hub too old, or another hub)
+function Connector.relayWhy(reason)
+  local r = tostring(reason or "")
+  if r:lower():find("found", 1, true) then
+    return "the host isn't on the relay (it needs RELAY on and the same, updated Link Hub)"
+  end
+  return reason
+end
+
 function Connector.mask(text)
   if type(text) ~= "string" then return text end
   return (text:gsub("(%d+)%.(%d+)%.%d+%.%d+", "%1.%2.x.x"))
@@ -449,7 +459,8 @@ function Connector.join(invite, opts)
         logEntry(job, "relay", "ok", "listener")
         return done(nil, "relay", rj.result)
       end
-      logEntry(job, "relay", "failed", rj.reason)
+      -- upd7: a private world whose host is on no relay: not a failure to show
+      logEntry(job, "relay", "skipped", Connector.relayWhy(rj.reason))
     elseif not code then
       logEntry(job, "relay", "skipped", "code has no relay room")
     else
@@ -461,7 +472,7 @@ function Connector.join(invite, opts)
         logEntry(job, "relay", "ok", code)
         return done(nil, "relay", rj.result)
       end
-      logEntry(job, "relay", "failed", rj.reason)
+      logEntry(job, "relay", "failed", Connector.relayWhy(rj.reason))
     end
 
     if owned and t then t:close() end
@@ -556,6 +567,12 @@ function Host:runSetup()
   self.transport = t
   t:onClose(function() self:releaseMapping() end)
   self.info.port = t.boundPort
+  -- upd8: say so when the usual port was busy (another copy of the game is
+  -- the usual reason; the router's mapping then points at whichever asked first)
+  if t.boundPort ~= port then
+    pcall(function() require("src.core.Logger").warn("connect: UDP %d is busy on this PC (another copy of the game running?); this world uses %d", port, t.boundPort) end)
+    self.info.note = ("UDP port %d is busy on this PC (is another copy of the game running? Close it); using %d"):format(port, t.boundPort)
+  end
   self.info.lan = opts.lanIp or Util.lanIP()
   self.state = "listening"
   logEntry(self, "lan", "ok", self.info.lan and Util.endpoint(self.info.lan, t.boundPort))
@@ -579,6 +596,9 @@ function Host:runSetup()
     for k, v in pairs(opts.portMapOpts or {}) do pmOpts[k] = v end
     pmOpts.port = t.boundPort
     pmOpts.lease = opts.lease or PortMap.DEFAULT_LEASE
+    -- upd10: no "high external -> this internal" alternates here: on a 718 the
+    -- whole socket moves instead (rebindHigh), which is what such routers take
+    if opts.rebindOnConflict == true or (opts.rebindOnConflict ~= false and not opts.driver) then pmOpts.noAltPorts = true end
     local gw, why = PortMap.discover(pmOpts)
     if gw then
       local ip, ext, note = PortMap.map(gw, t.boundPort, "UDP", pmOpts.lease, pmOpts)
@@ -593,7 +613,16 @@ function Host:runSetup()
         logEntry(self, "mapped", "ok", ("%s:%d via %s%s"):format(ip, ext, gw.kind,
                                                                  note and (" (" .. note .. ")") or ""))
       else
+        self.mapWhy = ext -- upd7: the host note names a 718 as a router rule
         logEntry(self, "mapped", "failed", ext)
+        -- upd10: a router that refuses this PC's INTERNAL port (a NETGEAR
+        -- R6220 refused every mapping to internal 7777 -- high external ports
+        -- included -- and took 45777 -> 45777 at once): move the game socket
+        -- itself to a high port P and map P -> P, before the code is shown
+        if tostring(ext):find("718", 1, true)
+           and (opts.rebindOnConflict == true or (opts.rebindOnConflict ~= false and not opts.driver)) then
+          self:rebindHigh(gw, pmOpts)
+        end
       end
     else
       logEntry(self, "mapped", "failed", why)
@@ -611,11 +640,74 @@ function Host:runSetup()
     logEntry(self, "manual", "ok", opts.manualAddress)
   end
   if not self.info.public and self.info.stun then
-    self.info.public = Util.splitEndpoint(self.info.stun)
+    local sip, sport = Util.splitEndpoint(self.info.stun)
+    self.info.public = sip
     self.info.publicVia = "stun"
+    -- upd7: the OUTSIDE port the router actually gave this game (it was
+    -- dropped: friends dialled 7777 while the router had moved us to e.g.
+    -- 7779 because something else holds 7777 -- a port-forward rule, often to
+    -- this PC's OLD address). On a router that lets replies in from anyone
+    -- (endpoint-independent filtering) that port reaches us.
+    sport = tonumber(sport)
+    -- only when the game socket IS the port STUN asked from (Transport may move to 7778+ if 7777 is busy)
+    if sport and t.boundPort == port and sport ~= t.boundPort then
+      self.info.publicPort = sport
+      pcall(function() require("src.core.Logger").info("connect: STUN from local UDP %d: the router shows it outside as port %d; the code advertises %d", port, sport, sport) end)
+    end
   end
   self.pending = false
   return true
+end
+
+-- upd10: the game socket to a high port P, mapped P -> P. true when it moved.
+function Host:rebindHigh(gw, pmOpts)
+  local opts = self.opts
+  local old = self.transport
+  local origPort = old and old.boundPort or opts.port or Transport.DEFAULT_PORT
+  local log = function(fmt, ...)
+    local a = { ... }
+    pcall(function() require("src.core.Logger").info("connect: " .. fmt, unpack(a)) end)
+  end
+  for _, P in ipairs(PortMap.pickAltPorts(PortMap.ALT_TRIES, origPort)) do
+    local nt = Transport.new{ port = P, bind = opts.bind, nonce = self.info.nonce, driver = opts.driver,
+                              maxPeers = self.maxPeers, allowTypes = opts.allowTypes }
+    local okL = nt:listen()
+    if okL then
+      local ip, ext, note = PortMap.map(gw, P, "UDP", pmOpts.lease,
+                                        { externalPort = P, noAltPorts = true, description = pmOpts.description })
+      if ip and ext == P then
+        -- swap: close the old socket first (its onClose releases no mapping: none yet)
+        self.transport = nt
+        if old then pcall(old.close, old) end
+        nt:onClose(function() self:releaseMapping() end)
+        self.gateway = gw
+        self.mapping = { ip = ip, port = P, method = gw.kind, note = note, internalPort = P, proto = "UDP",
+                         lease = pmOpts.lease, at = Util.time() }
+        self.info.port, self.info.publicPort, self.info.stun = P, nil, nil
+        self.info.public, self.info.publicVia = ip, gw.kind
+        self.info.note = ("your router refuses UDP %d for this PC; using port %d (internal and external)"):format(origPort, P)
+        self.rebound, self.origPort = P, origPort
+        self.mapWhy = nil
+        log("using port %d (internal and external): the router refused UDP %d", P, origPort)
+        logEntry(self, "mapped", "ok", ("%s:%d via %s (moved from %d)"):format(ip, P, gw.kind, origPort))
+        -- the LAN beacon and the hub registration follow the new socket
+        if self.beacon then
+          pcall(self.beacon.close, self.beacon)
+          local info = {}
+          for k, v in pairs(opts.beaconInfo or {}) do info[k] = v end
+          info.port, info.nonce, info.kind = P, self.info.nonce, self.info.kind
+          self.beacon = LanBeacon.newBroadcaster{ info = info, targets = opts.beaconTargets, port = opts.beaconPort }
+        end
+        if opts.hub then self.hub, self.hubId, self.info.hubTicket = nil, nil, nil self:registerHub() end
+        return true
+      end
+      if ip then pcall(PortMap.unmap, gw, ext, "UDP") end
+      log("port %d -> %d refused too (%s)", P, P, Connector.mask(tostring(ext)))
+    end
+    pcall(nt.close, nt)
+  end
+  log("no high port was accepted either; staying on %d", origPort)
+  return false
 end
 
 function Host:registerHub()

@@ -65,11 +65,16 @@ local function viaBridge(method, url, opts)
   local Json = require("src.link.Json")
   local ok, res = pcall(love.system.httpRequest, Json.encode({
     method = method, url = url, headers = opts.headers or {}, body = opts.body,
+    binary = opts.binary and true or nil, -- adl1: ask for the body as base64 (a PNG); older APKs ignore it
   }))
   if not ok or type(res) ~= "string" or res == "" then return nil, "the Android network bridge failed" end
   local okD, doc = pcall(Json.decode, res)
   if not (okD and type(doc) == "table") then return nil, "bad bridge reply" end
   if doc.error then return nil, tostring(doc.error) end
+  if type(doc.bodyBase64) == "string" then -- adl1
+    local okB, raw = pcall(love.data.decode, "string", "base64", doc.bodyBase64)
+    if okB and type(raw) == "string" then return tonumber(doc.status), raw end
+  end
   return tonumber(doc.status), doc.body or ""
 end
 

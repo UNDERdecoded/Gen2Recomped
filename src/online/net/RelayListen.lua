@@ -28,6 +28,12 @@ local Util = require("src.online.net.Util")
 local RelayListen = {}
 RelayListen.__index = RelayListen
 
+-- upd7: every step to log.txt (codes are shareable; no address is logged)
+local function rlog(fmt, ...)
+  local msg = select("#", ...) > 0 and fmt:format(...) or fmt
+  pcall(function() require("src.core.Logger").info("relay listener: %s", msg) end)
+end
+
 RelayListen.ACCEPT_TIMEOUT = 10
 RelayListen.RETRY_SECONDS = 30
 
@@ -78,6 +84,7 @@ function RelayListen:open()
   local Relay = require("src.online.net.Relay")
   local me = self
   self.state, self.code, self.key = "connecting", nil, nil
+  rlog("connecting to the Link Hub relay")
   self.job = Util.job(function()
     local tcp, why = Relay.connect(me.address)
     if not tcp then return nil, why end
@@ -102,7 +109,9 @@ function RelayListen:open()
         return nil, "the relay closed the connection"
       elseif Util.time() > deadline then
         pcall(tcp.close, tcp)
-        return nil, "the relay didn't answer"
+        -- an older hub ignores "listen" entirely
+        me.kind = "unsupported"
+        return nil, "the relay didn't answer (this Link Hub has no listening rooms: update it)"
       else
         Util.yield()
       end
@@ -120,6 +129,7 @@ function RelayListen:pumpControl()
     if not line then
       if err == "closed" then
         self.state, self.reason = "failed", "the relay closed the listening connection"
+        rlog("the relay closed the listening connection (retry in %d s)", RelayListen.RETRY_SECONDS)
         self.retryAt = Util.time() + RelayListen.RETRY_SECONDS
         pcall(self.tcp.close, self.tcp)
         self.tcp, self.read = nil, nil
@@ -128,6 +138,7 @@ function RelayListen:pumpControl()
     end
     local ok, m = pcall(Json.decode, line)
     if ok and type(m) == "table" and m.type == "incoming" and m.id then
+      rlog("a guest is waiting (#%s): accepting", tostring(m.id))
       self.accepts[#self.accepts + 1] = acceptJob(self.address, self.code, self.key, m.id)
     end
   end
@@ -140,9 +151,11 @@ function RelayListen:update()
     if self.job.state == "done" then
       self.job = nil
       self.state = "listening"
+      rlog("listening as %s", tostring(self.code))
       if self.tcp then pcall(self.tcp.settimeout, self.tcp, 0) end
     elseif self.job.state ~= "running" then
       self.state, self.reason = "failed", self.job.reason
+      rlog("FAILED: %s (retry in %d s)", require("src.online.net.Connector").scrub(tostring(self.reason)), RelayListen.RETRY_SECONDS)
       self.job = nil
       self.retryAt = Util.time() + RelayListen.RETRY_SECONDS
     end
@@ -153,8 +166,11 @@ function RelayListen:update()
   local keep = {}
   for _, a in ipairs(self.accepts) do
     a:update()
-    if a.state == "done" and a.result then self.ready[#self.ready + 1] = a.result
-    elseif a.state == "running" then keep[#keep + 1] = a end
+    if a.state == "done" and a.result then
+      self.ready[#self.ready + 1] = a.result
+      rlog("guest paired")
+    elseif a.state == "running" then keep[#keep + 1] = a
+    else rlog("a guest could not be paired (%s)", tostring(a.reason)) end
   end
   self.accepts = keep
 end

@@ -7,8 +7,8 @@ without Discord and without any server.
 
 | Feature | Works on | Needs |
 |---|---|---|
-| **Sign in with Discord** (name + picture top right of the launcher) | PC (Windows / macOS / Linux) | Developer Portal: Public Client + loopback redirects (below). No server. |
-| Sign in through a Link Hub (links the account to that hub's world identity; phones / consoles) | everywhere the hub is reachable | the hub's Discord service + the client secret in the hub's environment |
+| **Sign in with Discord** (name + picture top right of the launcher) | PC (Windows / macOS / Linux) and Android | Developer Portal: Public Client + loopback redirects (below). No server. |
+| Sign in through a Link Hub (links the account to that hub's world identity; iOS / consoles; Android's fallback) | everywhere the hub is reachable | the hub's Discord service + the client secret in the hub's environment |
 | **Friends list, Discord invites, Join buttons, SDK Rich Presence** | PC | Discord's Social SDK library in the save folder (below); no compiling |
 | Rich Presence through the Discord app (no SDK) | PC with the Discord app running | nothing (src/core/DiscordPresence.lua, already in the game) |
 | **Invite links** `recomped://join/...` | everywhere | nothing: the link carries the private lobby's own code |
@@ -35,7 +35,13 @@ repository; they are environment variables on the hub's server only.
    http://127.0.0.1:53136/discord/callback
    ```
    (the game listens on the first free one of these ports for the browser's
-   return; `src/online/discord/Auth.lua`, `Auth.PORTS`).
+   return; `src/online/discord/Auth.lua`, `Auth.PORTS`). **Android uses the
+   same three** (adl1): the game opens the browser, the player approves, the
+   browser's return waits on the phone's own 127.0.0.1 port while the game
+   is in the background, and the sign-in finishes as soon as the player
+   switches back to the game. HTTPS goes through the APK's
+   `GameActivity.httpRequest`; no hub and no secret. (An APK without that
+   bridge, or no free port, falls back to hub sign-in.)
 3. **Later**, when a hub with the Discord service runs (optional; not added
    yet while the server is down): also add
    `https://<your hub's domain>/auth/discord/callback`.
@@ -151,7 +157,7 @@ the game does not use (the Windows DLL imports only Windows system DLLs).
 | Linux x86_64 AppImage | `libdiscord_partner_sdk.so` | `$APPDIR/discord_social_sdk/` |
 | Linux arm64 AppImage | nothing | the SDK has no linux-arm64 library (1.11): sign-in only |
 | Windows arm64 | not built today | the SDK has `bin/release/arm64/`; add it if an arm64 build appears |
-| Android / iOS | nothing | the SDK's `.aar` / `.xcframework` need Java / Swift-side setup the game's loader does not do; phones use sign-in through a hub and links |
+| Android / iOS | nothing | the SDK's `.aar` / `.xcframework` need Java / Swift-side setup the game's loader does not do; Android signs in directly (loopback), iOS through a hub; both use links |
 | Xbox / PS5 / Switch | nothing | no Social SDK for these here; links only |
 
 A build without the library still runs: it prints a note and that build has
@@ -343,6 +349,15 @@ POKEPORT_DISCORD_CLIENT_SECRET=...
 ```
 
 then `systemctl daemon-reload && systemctl restart linkhub`.
+
+The Discord service only exists in hubs built with
+`src/online/hub/DiscordHub.lua`: an older hub never answers `discord_*`
+messages. The game then pings the hub and says which it is (adl1): "Can't
+reach the Link Hub", "Your Link Hub doesn't support Discord sign-in yet:
+update the hub" (its `hub_ping` lists no `discord` service: older code, or
+`discord.enabled` off), "Discord isn't turned on in this Link Hub", "...
+Discord sign-in isn't set up (no client secret or publicUrl)", or "didn't
+answer in time". Each one is a popup and a `discord:` line in log.txt.
 
 TLS: Discord sends browsers and interactions to **https** only. Put a proxy
 in front, e.g. Caddy (automatic certificates):

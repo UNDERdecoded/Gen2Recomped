@@ -107,6 +107,10 @@ function HttpLite.request(req)
   local timeout = req.timeout or 3
   local deadline = Util.time() + timeout
   local tcp = Util.tcp()
+  -- upd7: req.bind = the local address to send from (UPnP: the SAME address
+  -- named as NewInternalClient -- a PC with a VPN / virtual switch otherwise
+  -- may send from another adapter and the router answers 718)
+  if type(req.bind) == "string" and Util.isIPv4(req.bind) then pcall(tcp.bind, tcp, req.bind, 0) end
   tcp:settimeout(0)
   local ok, err = tcp:connect(u.host, u.port)
   if not ok and err ~= "timeout" and err ~= "Operation already in progress" then
