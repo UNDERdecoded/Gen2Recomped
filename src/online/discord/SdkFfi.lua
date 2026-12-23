@@ -65,6 +65,8 @@ void Discord_ClientResult_Drop(Discord_ClientResult* self);
 void Discord_Activity_Init(Discord_Activity* self);
 void Discord_Activity_Drop(Discord_Activity* self);
 void Discord_Activity_SetType(Discord_Activity* self, int value);
+void Discord_Activity_SetSupportedPlatforms(Discord_Activity* self, int value);
+int  Discord_Activity_SupportedPlatforms(Discord_Activity* self);
 void Discord_Activity_SetState(Discord_Activity* self, Discord_String* value);
 void Discord_Activity_SetDetails(Discord_Activity* self, Discord_String* value);
 void Discord_Activity_SetParty(Discord_Activity* self, Discord_ActivityParty* value);
@@ -120,6 +122,13 @@ void Discord_UserHandle_Drop(Discord_UserHandle* self);
 local STATUS = { [0] = "disconnected", "connecting", "connected", "ready", "reconnecting", "disconnecting", "httpwait" }
 local PRESENCE = { [0] = "online", "offline", "blocked", "idle", "dnd", "invisible", "streaming", "unknown" }
 local TOKEN_BEARER, ACTIVITY_PLAYING, PARTY_PRIVATE, REL_FRIEND = 1, 0, 0, 1
+-- upd4: Discord_ActivityGamePlatforms (cdiscord.h 1.11): Desktop = 1, Xbox = 2,
+-- Samsung = 4, IOS = 8, Android = 16, Embedded = 32, PS4 = 64, PS5 = 128.
+-- Discord's "Managing Game Invites": an activity can only be invited to /
+-- joined when it has a party, a join secret AND supported platforms. We never
+-- set the platforms, and a friend's ACCEPT answered 404. Desktop only: the
+-- phones join through recomped:// / web links, not Discord's Join.
+F.PLATFORMS_DESKTOP = 1
 
 -- uint64 cdata -> decimal string (no 64-bit Lua numbers)
 local function u64s(v) return (tostring(v):gsub("ULL$", ""):gsub("LL$", "")) end
@@ -329,6 +338,13 @@ function F.open(path)
     local a = ffi.new("Discord_Activity")
     C.Discord_Activity_Init(a)
     C.Discord_Activity_SetType(a, ACTIVITY_PLAYING)
+    -- upd4: required for invites / joins (see F.PLATFORMS_DESKTOP)
+    local okP = pcall(function() C.Discord_Activity_SetSupportedPlatforms(a, F.PLATFORMS_DESKTOP) end)
+    lib.lastPlatforms = nil
+    if okP then
+      local okR, v = pcall(function() return tonumber(C.Discord_Activity_SupportedPlatforms(a)) end)
+      lib.lastPlatforms = okR and v or F.PLATFORMS_DESKTOP
+    end
     if details ~= "" then C.Discord_Activity_SetDetails(a, sp(details)) end
     if state ~= "" then C.Discord_Activity_SetState(a, sp(state)) end
     local party, secrets, assets, ts

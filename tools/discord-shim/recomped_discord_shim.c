@@ -393,6 +393,8 @@ RDS_API int rds_set_activity(const char *details, const char *state,
     if (!g_inited) return 0;
     Discord_Activity_Init(&a);
     Discord_Activity_SetType(&a, Discord_ActivityTypes_Playing);
+    /* upd4: invites / joins need supported platforms (Discord, "Managing Game Invites") */
+    Discord_Activity_SetSupportedPlatforms(&a, Discord_ActivityGamePlatforms_Desktop);
     if (details && details[0]) { s1 = dstr(details); Discord_Activity_SetDetails(&a, &s1); }
     if (state && state[0]) { s2 = dstr(state); Discord_Activity_SetState(&a, &s2); }
     if (hasParty) {
