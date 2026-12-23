@@ -170,9 +170,73 @@ function WorldHost.new(opts)
     copts.beaconInfo = copts.beaconInfo or { world = self.world.name }
     self.connector = Connector.host(copts)
   end
+  -- upd6: friends outside this network can still come in through the Link
+  -- Hub's relay (src/online/net/RelayListen.lua) when the router never
+  -- opened the port: opts.relayListen = the hub's "host:port"
+  if opts.relayListen then
+    local okR, RelayListen = pcall(require, "src.online.net.RelayListen")
+    if okR then
+      local nonce = self.connector and self.connector.info and self.connector.info.nonce
+      local okS, L = pcall(RelayListen.start, opts.relayListen, nonce)
+      if okS then self.relayListen, self.nextRelay = L, 1 end
+    end
+  end
   -- greet the local player like any other
   self:sendTo(self.localMember, self:infoMessage())
   return self
+end
+
+-- upd6: the relay listening code friends outside this network join with
+-- (nil until the hub answered, or with no relay)
+function WorldHost:relayCode()
+  local L = self.relayListen
+  return L and L.state == "listening" and L.code or nil
+end
+
+-- upd6: did the router open the port? true | false (failed) | nil (still asking / unknown)
+function WorldHost:routerOpen()
+  local c = self.connector
+  if not c or c.pending then return nil end
+  local info = c.info or {}
+  if not (info.public ~= nil and info.publicVia ~= nil and info.publicVia ~= "stun") then return false end
+  -- a router whose own outside address is private or carrier-grade NAT
+  -- (100.64.0.0/10) "maps" a port nobody outside can reach
+  local a, b = tostring(info.public):match("^(%d+)%.(%d+)%.")
+  a, b = tonumber(a), tonumber(b)
+  if a == 10 or (a == 192 and b == 168) or (a == 172 and b and b >= 16 and b <= 31)
+     or (a == 100 and b and b >= 64 and b <= 127) then
+    if not self.cgnatLogged then
+      self.cgnatLogged = true
+      Logger.info("world: the router's outside address is itself private (carrier-grade NAT): its port mapping can't be reached from outside")
+    end
+    return false
+  end
+  return true
+end
+
+-- upd6: what the host should be told about reaching its world, once the
+-- router has answered (nil while it asks, or when the port is open):
+-- plain words, never an address
+function WorldHost:reachNote()
+  local open = self:routerOpen()
+  if open == nil or open == true then return nil end
+  if self:relayCode() then
+    return "Your router didn't open the port: friends outside your network will join through the relay."
+  end
+  local L = self.relayListen
+  if L and L.state == "connecting" then return nil end
+  return "Your router didn't open the port: only players on your own network can join (turn RELAY on, or forward port 7777)."
+end
+
+-- upd6: a guest that came in through the relay (a paired relay Net)
+function WorldHost:adoptChannel(ch, address)
+  local key = "relay:" .. tostring(self.nextRelay or 1)
+  self.nextRelay = (self.nextRelay or 1) + 1
+  local m = { peerId = key, channel = ch, state = "pending", at = self:now(), address = address or "relay", relay = true }
+  self.byPeer[key] = m
+  self:sendTo(m, self:infoMessage())
+  Logger.info("world: a guest arrived through the relay (%s)", key)
+  return m
 end
 
 function WorldHost:now() return self.clock() end
@@ -392,7 +456,8 @@ function WorldHost:kick(pid, reason, ban)
   end
   self:emit({ kind = "kick", pid = pid, name = m.name, ban = ban and true or false })
   self:remove(m, ban and "banned" or "kicked")
-  if m.peerId and self.transport then self.transport:disconnect(m.peerId) end
+  if m.relay then pcall(m.channel.close, m.channel) -- upd6
+  elseif m.peerId and self.transport then self.transport:disconnect(m.peerId) end
   return true
 end
 
@@ -745,7 +810,28 @@ function WorldHost:update()
   elseif self.transport then
     self.transport:update()
   end
+  -- upd6: the relay listener: new guests, and every relayed member's socket pumped
+  if self.relayListen then
+    pcall(self.relayListen.update, self.relayListen)
+    for _, ch in ipairs(self.relayListen:take()) do self:adoptChannel(ch) end
+    if self:relayCode() and not self.relayLogged then
+      self.relayLogged = true
+      Logger.info("world: friends outside this network can join through the relay")
+    end
+  end
+  for _, m in pairs(self.byPeer) do
+    if m and m.relay and not m.channel.closed then pcall(m.channel.update, m.channel) end
+  end
   local t = self.transport
+  if not t then
+    -- relayed members are served even with no transport of our own
+    for _, m in pairs(self.byPeer) do
+      if m and m.relay then
+        if m.channel.closed then self:remove(m, "connection lost")
+        else for _, msg in ipairs(m.channel:poll()) do self:handle(m, msg) if m.removed then break end end end
+      end
+    end
+  end
   if t then
     -- the Connector does not drain these in multi-peer mode
     for _, ev in ipairs(t:events()) do
@@ -807,13 +893,18 @@ function WorldHost:close(reason)
   for _, svc in pairs(self.services) do
     if svc.close then pcall(svc.close) end
   end
+  -- upd6: relayed members and the listener
+  for _, m in pairs(self.byPeer) do
+    if m and m.relay then pcall(m.channel.close, m.channel) end
+  end
+  if self.relayListen then pcall(self.relayListen.close, self.relayListen) self.relayListen = nil end
   if self.connector then
     self.connector:close()
   elseif self.transport and self.opts.ownsTransport then
     self.transport:close()
   elseif self.transport then
     for _, m in pairs(self.byPeer) do
-      if m and m.peerId then self.transport:disconnect(m.peerId) end
+      if m and m.peerId and not m.relay then self.transport:disconnect(m.peerId) end
     end
   end
   self.hostEnd:close()

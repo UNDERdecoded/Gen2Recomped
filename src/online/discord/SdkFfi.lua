@@ -105,6 +105,11 @@ bool Discord_Activity_Party(Discord_Activity* self, Discord_ActivityParty* retur
 int32_t Discord_ActivityParty_CurrentSize(Discord_ActivityParty* self);
 int32_t Discord_ActivityParty_MaxSize(Discord_ActivityParty* self);
 void Discord_ActivityInvite_Drop(Discord_ActivityInvite* self);
+void Discord_ActivityInvite_Clone(Discord_ActivityInvite* self, const Discord_ActivityInvite* arg0);
+uint64_t Discord_ActivityInvite_ChannelId(Discord_ActivityInvite* self);
+uint64_t Discord_ActivityInvite_MessageId(Discord_ActivityInvite* self);
+uint64_t Discord_ActivityInvite_ApplicationId(Discord_ActivityInvite* self);
+bool Discord_ActivityInvite_IsValid(Discord_ActivityInvite* self);
 bool Discord_Client_RegisterLaunchCommand(Discord_Client* self, uint64_t applicationId, Discord_String command);
 void Discord_Client_GetRelationships(Discord_Client* self, Discord_RelationshipHandleSpan* returnValue);
 uint64_t Discord_RelationshipHandle_Id(Discord_RelationshipHandle* self);
@@ -225,14 +230,28 @@ function F.open(path)
     C.Discord_Client_SetActivityInviteCreatedCallback(client, cb("Discord_Client_ActivityInviteCallback", function(inv)
       local id = nextInvite
       nextInvite = nextInvite + 1
+      -- upd6: THE CALLBACK'S INVITE IS ONLY BORROWED. The SDK frees it when
+      -- this callback returns; we used to keep its raw pointer
+      -- (keep.opaque = inv.opaque), so the AcceptActivityInvite seconds
+      -- later sent Discord a freed object -- no valid message / channel id --
+      -- and Discord answered "404: Not Found" while its own Join button,
+      -- which needs no invite object, worked. Clone it into one we own.
       local keep = ffi.new("Discord_ActivityInvite")
-      keep.opaque = inv.opaque -- the callback owns it: keep it
+      local cloned = pcall(function() C.Discord_ActivityInvite_Clone(keep, inv) end)
+      if not cloned then keep.opaque = inv.opaque end -- an SDK without Clone: the old way
       invites[id] = keep
+      local function u(fn) local ok, v = pcall(function() return C[fn](keep) end) return ok and v ~= nil and u64s(v) or nil end
+      local okV, valid = pcall(function() return C.Discord_ActivityInvite_IsValid(keep) end)
+      lib.lastInviteFields = { cloned = cloned, channel = u("Discord_ActivityInvite_ChannelId") ~= "0",
+                               message = u("Discord_ActivityInvite_MessageId") ~= "0",
+                               app = u("Discord_ActivityInvite_ApplicationId"), valid = okV and valid and true or false }
       -- type 5 = JoinRequest (a friend asks to join US), 1 = Join (an invite)
       local kind = tonumber(C.Discord_ActivityInvite_Type(keep)) == 5 and "request" or "invite"
       local ps = ffi.new("Discord_String")
       C.Discord_ActivityInvite_PartyId(keep, ps)
-      push({ ev = "invite", id = id, kind = kind, party = take(ps), sender = u64s(C.Discord_ActivityInvite_SenderId(keep)) })
+      local fl = lib.lastInviteFields or {}
+      push({ ev = "invite", id = id, kind = kind, party = take(ps), sender = u64s(C.Discord_ActivityInvite_SenderId(keep)),
+             cloned = fl.cloned, hasChannel = fl.channel, hasMessage = fl.message, valid = fl.valid, app = fl.app })
     end), nil, nil)
     C.Discord_Client_SetActivityJoinCallback(client, cb("Discord_Client_ActivityJoinCallback", function(a1, a2)
       push({ ev = "join", secret = secretArg(a1, a2) })

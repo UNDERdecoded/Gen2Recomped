@@ -408,7 +408,7 @@ function Boot.run(args)
   -- -- except for one thing only the payload's own code knows to do (upd2):
   -- take the native files a platform payload carries out into the save folder.
   if _G.POKEPORT_PAYLOAD_MOUNTED then
-    pcall(Boot.extractNative)
+    pcall(function() require("src.core.BootTrace").timed("native files check", Boot.extractNative) end) -- upd6
     return false
   end
   -- RecompLauncher installs and updates this copy itself (RECOMPLAUNCHER=1 is

@@ -1431,16 +1431,29 @@ function love.run()
     -- one that matters most on a heavy scene: the driver blocks there waiting
     -- for work queued earlier, so a big number here means the GPU is the
     -- limit and a big `update`/`draw` means the CPU is.
+    -- upd6: a frame that holds the window for 250 ms or more says so in
+    -- boot_trace.txt and log.txt (which half, how long, which frame): "Not
+    -- Responding" at launch used to leave no trace of where it was spent
+    local slowT0 = love.timer and love.timer.getTime() or 0
     if love.update and doUpdate then -- launcherpower1
       local closeU = FrameProfile.section("update: whole frame")
       love.update(dt)
       closeU()
+    end
+    if love.timer then
+      local u = (love.timer.getTime() - slowT0) * 1000
+      if u >= 250 then BootTrace.mark(("slow update %d ms (after frame %d)"):format(math.floor(u), Frames.n or -1)) end
+      slowT0 = love.timer.getTime()
     end
 
     if doDraw and love.graphics and love.graphics.isActive() then -- launcherpower1
       love.graphics.origin()
       love.graphics.clear(love.graphics.getBackgroundColor())
       if love.draw then love.draw() end
+      if love.timer then
+        local d = (love.timer.getTime() - slowT0) * 1000
+        if d >= 250 then BootTrace.mark(("slow draw %d ms"):format(math.floor(d))) end
+      end
       local closeP = FrameProfile.section("present (GPU wait / vsync)")
       love.graphics.present()
       closeP()

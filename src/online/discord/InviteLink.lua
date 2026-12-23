@@ -57,7 +57,9 @@ local function checked(inv)
   local kind, code = cleanKind(inv.kind), cleanCode(inv.code)
   if not kind then return nil, "unknown invite kind" end
   if not code then return nil, "bad code" end
-  return { kind = kind, code = code, game = cleanGame(inv.game) }
+  -- upd6: a relay room (the host's Link Hub listening code, six symbols)
+  local relay = type(inv.relay) == "string" and inv.relay:upper():match("^[%w]+$") and #inv.relay <= 8 and inv.relay:upper() or nil
+  return { kind = kind, code = code, game = cleanGame(inv.game), relay = relay }
 end
 L.check = checked
 
@@ -79,7 +81,8 @@ end
 function L.secret(inv)
   local c, why = checked(inv)
   if not c then return nil, why end
-  local s = ("join:%s:%s%s"):format(L.KINDS[c.kind], c.code, c.game and ("@" .. c.game) or "")
+  local s = ("join:%s:%s%s%s"):format(L.KINDS[c.kind], c.code, c.game and ("@" .. c.game) or "",
+                                       c.relay and ("~" .. c.relay) or "") -- upd6
   if #s > L.MAX_SECRET then return nil, "too long for a Discord secret" end
   return s
 end
@@ -123,8 +126,12 @@ function L.parse(text)
   local tag, rest = text:match("^join:(%a):(.+)$")
   if not tag then tag, rest = text:match("^(%a):([%w%-]+.*)$") end
   if tag then
+    -- upd6: an optional "~ROOM" (the host's relay listening code) at the end
+    local relay
+    local body, r = rest:match("^(.-)~([%w]+)$")
+    if body then rest, relay = body, r end
     local c, g = rest:match("^([%w%-]+)@([%w_]+)$")
-    return checked({ kind = tag, code = c or rest, game = g })
+    return checked({ kind = tag, code = c or rest, game = g, relay = relay })
   end
   -- a link or secret somewhere inside a longer message
   local inner = text:match("[Rr][Ee][Cc][Oo][Mm][Pp][Ee][Dd]://%S+") or text:match("https?://%S+/i/%S+")

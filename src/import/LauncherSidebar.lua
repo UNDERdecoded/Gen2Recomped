@@ -346,9 +346,16 @@ local function writeNewsCache(t)
   end
 end
 
--- fetch both (blocking, so it runs from update one frame after "Loading" was
--- drawn), keep whatever answered, fall back to the cache when offline
-function Sidebar.fetchNews(force)
+-- upd6: THE NEWS NEVER BLOCKS THE WINDOW. It used to be fetched here with two
+-- curl calls in a row ON THE MAIN THREAD (from update, one frame after
+-- "Loading" was drawn) -- up to 2 x 40 s of "Not Responding" whenever the
+-- network was slow or absent. Now: Sidebar.newsStart() answers from the cache
+-- at once or starts two background GETs (src/net/AsyncGet.lua), and
+-- Sidebar.newsPoll(job) finishes the job once both have answered.
+-- Sidebar.fetchNews(force) is kept as the blocking form (tools / tests).
+
+-- -> news (done) | nil, job (fetching)
+function Sidebar.newsStart(force)
   local cache = readNewsCache()
   if not force and cache and (os.time() - (tonumber(cache.at) or 0)) < Sidebar.NEWS_TTL then
     return cache
@@ -357,20 +364,39 @@ function Sidebar.fetchNews(force)
   if not (HostShell.canFetch and HostShell.canFetch()) then
     return cache or { items = {}, at = 0, offline = true }
   end
+  local AsyncGet = require("src.net.AsyncGet")
   local urls = newsUrls()
+  return nil, { cache = cache, feed = AsyncGet.start(urls.feed, "gen2recomp-news"),
+                releases = AsyncGet.start(urls.releases, "gen2recomp-news") }
+end
+
+-- both answers in -> the news (and the cache written); nil while waiting
+function Sidebar.newsPoll(job)
+  local doneF, feed = job.feed:poll()
+  local doneR, rel = job.releases:poll()
+  if not (doneF and doneR) then return nil end
   local items = {}
-  local okF, feed = pcall(HostShell.httpGet, urls.feed, "gen2recomp-news")
-  if okF and type(feed) == "string" then
+  if type(feed) == "string" then
     for _, it in ipairs(Sidebar.parseFeed(feed)) do items[#items + 1] = it end
   end
-  local okR, rel = pcall(HostShell.httpGet, urls.releases, "gen2recomp-news")
-  if okR and type(rel) == "string" then
+  if type(rel) == "string" then
     for _, it in ipairs(Sidebar.parseReleases(rel)) do items[#items + 1] = it end
   end
-  if #items == 0 and cache then cache.stale = true; return cache end
+  if #items == 0 and job.cache then job.cache.stale = true; return job.cache end
+  if #items == 0 then return { items = {}, at = 0, offline = true } end
   local out = { items = items, at = os.time() }
   writeNewsCache(out)
   return out
+end
+
+function Sidebar.fetchNews(force)
+  local news, job = Sidebar.newsStart(force)
+  if news then return news end
+  while true do
+    local done = Sidebar.newsPoll(job)
+    if done then return done end
+    if love and love.timer and love.timer.sleep then love.timer.sleep(0.05) end
+  end
 end
 
 -- =========================================================== installation ==
@@ -1408,14 +1434,28 @@ function Sidebar.install(RI)
     return y - top
   end
 
-  -- the blocking fetch, one frame after "Loading" went up
+  -- upd6: the fetch runs in the background ("Loading" stays up meanwhile);
+  -- the window keeps drawing and answering
   local origUpdate = RI.update
   RI.update = function(self, dt, ...)
-    if self._newsPending and self._newsDrawn then
-      self._newsPending, self._newsDrawn = nil, nil
-      local ok, news = pcall(Sidebar.fetchNews, self._newsForce)
+    if self._newsPending and self._newsDrawn and not self._newsJob then
+      local ok, news, job = pcall(Sidebar.newsStart, self._newsForce)
       self._newsForce = nil
-      self._news = ok and news or { items = {}, offline = true }
+      if not ok then
+        self._newsPending, self._newsDrawn = nil, nil
+        self._news = { items = {}, offline = true }
+      elseif news then
+        self._newsPending, self._newsDrawn = nil, nil
+        self._news = news
+      else
+        self._newsJob = job
+      end
+    elseif self._newsJob then
+      local ok, news = pcall(Sidebar.newsPoll, self._newsJob)
+      if not ok or news then
+        self._newsJob, self._newsPending, self._newsDrawn = nil, nil, nil
+        self._news = ok and news or { items = {}, offline = true }
+      end
     end
     if self._newsPending then self._newsDrawn = true end
     return origUpdate(self, dt, ...)

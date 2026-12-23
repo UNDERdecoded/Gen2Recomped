@@ -791,6 +791,7 @@ function CO:runPending(LH)
   if type(a) ~= "table" then return end
   log("launcher pending action: %s", tostring(a.kind))
   if a.kind == "world" then
+    if a.relay then CW().nextJoinRelay = a.relay end -- upd6: a Discord invite's relay room
     local ok, why = self:joinWorld(a.code)
     if not ok then self:say("Can't join that world:\n" .. tostring(why)) else self:openLink("launcher") end
   elseif a.kind == "host" then

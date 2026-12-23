@@ -179,6 +179,12 @@ local function closeSocket()
   state.socket = nil
   state.connected = false
   if not sock then return end
+  if sock == "worker" then -- upd6: the pipe thread closes it
+    local w = state.worker
+    state.worker = nil
+    if w then pcall(function() w.cmd:push({ quit = true }) end) end
+    return
+  end
   if state.isWindows then
     pcall(function() sock:close() end)
   elseif state.ffi then
@@ -188,6 +194,11 @@ end
 
 local function writeRaw(bytes)
   if not state.socket then return false end
+  if state.socket == "worker" then -- upd6: never a blocking write on this thread
+    local w = state.worker
+    if not w then return false end
+    return pcall(function() w.cmd:push({ frame = bytes }) end)
+  end
   if state.isWindows then
     local ok = pcall(function()
       state.socket:seek("end")
@@ -339,7 +350,32 @@ local function connectUnix()
   return false
 end
 
+-- upd6: on Windows the pipe lives on a thread (src/core/discord_ipc_worker.lua):
+-- the handshake READ through C stdio has no timeout and held a player's
+-- launcher at "Not Responding" for 46 s before its first frame. Connecting
+-- here only starts that thread; its answer arrives in DiscordPresence.update
+-- (ready / absent / closed). POKEPORT_DISCORD_IPC_PIPE overrides the pipe
+-- name prefix (tests: a fake pipe; never set in a shipped build).
+local workerSeq = 0
+local function connectWorker()
+  if not (love and love.thread and love.thread.newThread) then return nil end
+  workerSeq = workerSeq + 1
+  local tag = ("%d_%d"):format(math.floor((love.timer and love.timer.getTime() or os.time()) * 1000) % 1000000, workerSeq)
+  local cmdName, outName = "discord_ipc_cmd_" .. tag, "discord_ipc_out_" .. tag
+  local ok, th = pcall(love.thread.newThread, "src/core/discord_ipc_worker.lua")
+  if not ok or not th then return nil end
+  local okS = pcall(function()
+    th:start(cmdName, outName, DiscordPresence.APP_ID, os.getenv("POKEPORT_DISCORD_IPC_PIPE") or "")
+  end)
+  if not okS then return nil end
+  state.worker = { thread = th, cmd = love.thread.getChannel(cmdName), out = love.thread.getChannel(outName) }
+  state.socket = "worker"
+  return true
+end
+
 local function connectWindows()
+  local viaWorker = connectWorker()
+  if viaWorker ~= nil then return viaWorker end
   for i = 0, 9 do
     local path = "\\\\.\\pipe\\discord-ipc-" .. i
     local ok, file = pcall(io.open, path, "r+")
@@ -352,6 +388,7 @@ local function connectWindows()
 end
 
 local function handshake()
+  if state.socket == "worker" then return true end -- upd6: the pipe thread handshakes
   local ok, payload = pcall(Json.encode, { v = 1, client_id = DiscordPresence.APP_ID })
   if not ok or not payload then return false end
   if not sendFrame(OP_HANDSHAKE, payload) then return false end
@@ -398,7 +435,7 @@ local function connect()
     })) then
       state.subscribedJoin = true
     end
-    Logger.info("discord: rich presence connected")
+    Logger.info(state.socket == "worker" and "discord: rich presence connecting (pipe thread)" or "discord: rich presence connected")
     return true
   end)
   if not ok then
@@ -811,8 +848,43 @@ end
 
 function DiscordPresence.isGeneric() return state.generic ~= nil and state.game == nil end
 
+-- upd6: what the pipe thread said since the last frame
+local function pollWorker()
+  local w = state.worker
+  if not w then return end
+  local now = love.timer.getTime()
+  local err = w.thread and w.thread:getError()
+  if err then
+    Logger.info("discord: presence pipe thread failed (%s)", tostring(err))
+    closeSocket()
+    state.nextReconnectAt = now + RECONNECT_INTERVAL
+    return
+  end
+  for _ = 1, 16 do
+    local m = w.out:pop()
+    if not m then break end
+    if m.ev == "ready" then
+      Logger.info("discord: rich presence connected")
+      state.lastSentKey = nil
+      state.dirty = true
+    elseif m.ev == "absent" or m.ev == "closed" then
+      if m.ev == "absent" then noteAbsent()
+      else Logger.info("discord: presence pipe closed (%s)", tostring(m.why)) end
+      state.worker = nil
+      closeSocket()
+      state.nextReconnectAt = now + RECONNECT_INTERVAL
+      return
+    elseif m.ev == "join" then
+      local secret = tostring(m.secret or "")
+      if secret:sub(1, 5) == "join:" then secret = secret:sub(6) end
+      pcall(handleJoinRequest, secret)
+    end
+  end
+end
+
 function DiscordPresence.update(_dt)
   if not state.enabled then return end
+  pcall(pollWorker) -- upd6
   pcall(function()
     local now = love.timer.getTime()
     if not state.connected then

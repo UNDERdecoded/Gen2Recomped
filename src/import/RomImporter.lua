@@ -3651,7 +3651,12 @@ function RomImporter.new(onComplete, opts)
     -- announce itself only by happening; a player watching their ROM extract
     -- again on every start had no way to learn which file was behind it, and
     -- neither did anybody they reported it to.
-    if not report.ok then
+    if not report.ok and report.why == "no cache for this version yet" and not (report.missing and report.missing[1]) then
+      -- upd6: a game never imported is not "about to be imported": nothing
+      -- runs at launch; it imports on its first Play. Said so, so a list of
+      -- every unowned game no longer reads like a re-import of everything.
+      require("src.core.Logger").info("%s: not imported yet (imports on its first Play)", tostring(version))
+    elseif not report.ok then
       require("src.core.Logger").info(
         "%s will be imported: %s%s", tostring(version),
         tostring(report.why or "the cache is not current"),
@@ -3733,7 +3738,7 @@ function RomImporter.new(onComplete, opts)
     local ok, Check = pcall(require, "src.update.Check")
     if ok and Check then
       self.Check = Check
-      pcall(Check.start)
+      pcall(BootTrace.timed, "update check start", Check.start) -- upd6
     end
   end
 

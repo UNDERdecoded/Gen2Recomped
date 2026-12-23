@@ -80,6 +80,31 @@ function CW.hostOptions(ctx)
   return out
 end
 
+-- upd6: the Link Hub relay this player uses (settings RELAY on: the hub in
+-- their online settings, else the default one) -- nil with RELAY off.
+-- A world host listens there (friends outside its network join through it
+-- when the router never opened the port); a joiner falls back to it.
+function CW.relayAddress(ctx)
+  local ok, s = pcall(function()
+    pcall(function() require("src.online.LauncherHub").patchLinkState() end)
+    local LinkState = require("src.link.LinkState")
+    local game = require("src.colosseum.online.ColoOptions").fakeGame(ctx and ctx.name)
+    return LinkState.settings(game)
+  end)
+  if ok and type(s) == "table" and s.allowRelay == false then return nil end
+  local addr = ok and type(s) == "table" and type(s.hubAddress) == "string" and s.hubAddress ~= "" and s.hubAddress or nil
+  return addr or require("src.link.Net").defaultRelayAddress()
+end
+
+-- a relay room code for the NEXT join (Discord invites carry it: InviteLink "~ROOM")
+CW.nextJoinRelay = nil
+
+-- upd6: what the host should know about reaching its world, once the
+-- router has answered (nil while it is still asking): plain words, no address
+function CW.reachNote(host)
+  return host.reachNote and host:reachNote() or nil -- src/online/world/WorldHost.lua
+end
+
 function CW.defaultCap()
   local o = require("src.colosseum.online.ColoOptions").online()
   return P.clampCap(tonumber(o.worldCap) or P.DEFAULT_CAP)
@@ -104,7 +129,7 @@ function CW.hostWorld(ctx, spec)
   -- round 2: this host checks Colosseum trade / battle messages (ColoLink)
   pcall(function() require("src.colosseum.online.ColoLink").installHostCheck() end)
   local okH, host = pcall(WorldHost.new, { world = world, store = store, hello = hello, data = nil,
-                                           connector = copts })
+                                           connector = copts, relayListen = CW.relayAddress(ctx) }) -- upd6
   if not okH then return nil, tostring(host) end
   client.net = host:localClientNet()
   client.state = "greeting"
@@ -129,8 +154,19 @@ function CW.joinWorld(ctx, invite, opts)
   if type(invite) ~= "table" then return nil, "no code" end
   if invite.kind ~= "world" and invite.kindId ~= 1 then return nil, "That is not a world code." end
   local Connector = require("src.online.net.Connector")
+  -- upd6: a relay room from the invite (Discord's join secret "~ROOM"): when
+  -- the host's address can't be reached, the ladder's last rung joins the
+  -- host through the relay instead of failing
+  local room = opts.relayRoom or CW.nextJoinRelay
+  CW.nextJoinRelay = nil
+  -- a typed code has no room: the hub finds the host's listener by the code's session number
+  local relayAddr = CW.relayAddress(ctx)
+  if room and relayAddr then invite.room = room end
   local okJ, job = pcall(Connector.join, invite, { maxPeers = 1, port = opts.port, driver = opts.driver,
-                                                  timeouts = opts.timeouts })
+                                                  timeouts = opts.timeouts,
+                                                  allowRelay = relayAddr and (room or invite.nonce) and true or false,
+                                       relayNonce = (not room) and invite.nonce or nil,
+                                                  relayAddress = relayAddr })
   if not okJ then return nil, tostring(job) end
   local client = newClient(ctx, { job = job })
   CW.session = { client = client, invite = invite, ctx = ctx, startedAt = os.time() }
@@ -216,6 +252,11 @@ function CW.tick()
     for _, ev in ipairs(s.client:events()) do dispatch(s, ev) end
     if s.host and s.host.state == "failed" then
       s.client:close("failed", "Couldn't open the world:\n" .. tostring(s.host.reason))
+    end
+    -- upd6: the host is told, once, how friends outside its network get in
+    if s.host and not s.relayNoted then
+      local note = CW.reachNote(s.host)
+      if note then s.relayNoted = true CW.say(note) Logger.info("colosseum world: %s", note) end
     end
     if s.client.state == "closed" then CW.finish(s.closedText or s.client.reason) end
   end)

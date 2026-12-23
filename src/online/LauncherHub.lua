@@ -704,7 +704,7 @@ function LH.runPending(game)
     game.stack:push(LinkState.newJoinOnline(game, a.code))
   elseif a.kind == "world" then
     local OnlineWorld = require("src.online.world.OnlineWorld")
-    local okJ, why = OnlineWorld.joinWorld(game, a.code)
+    local okJ, why = OnlineWorld.joinWorld(game, a.code, { relayRoom = a.relay }) -- upd6
     if not okJ then
       local okT, TextBox = pcall(require, "src.ui.TextBox")
       if okT then game.stack:push(TextBox.new(game, tostring(why or "Can't join that world."))) end

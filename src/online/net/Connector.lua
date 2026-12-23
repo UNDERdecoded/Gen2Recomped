@@ -88,7 +88,33 @@ function Connector.describe(path) return Connector.LABELS[path] or "Connected" e
 
 ---------------------------------------------------------------- helpers
 
+-- upd6: NO ADDRESS EVER REACHES THE SCREEN. A friend's LINK box showed
+-- "Router mapping: no answer from <the host's public IP>:7777". Reasons keep
+-- their words and lose their addresses ("no answer from the host");
+-- log.txt keeps a masked form (first two parts of an IPv4) for support.
+function Connector.scrub(text)
+  if type(text) ~= "string" then return text end
+  local s = text:gsub("%[[%x:]+%]:%d+", "the host")                       -- [v6]:port
+  s = s:gsub("%d+%.%d+%.%d+%.%d+:%d+", "the host")
+  s = s:gsub("%d+%.%d+%.%d+%.%d+", "the host")
+  s = s:gsub("relay [%w%.%-]+:%d+", "the relay")
+  s = s:gsub("hub [%w%.%-]+:%d+", "the hub")
+  return s
+end
+
+function Connector.mask(text)
+  if type(text) ~= "string" then return text end
+  return (text:gsub("(%d+)%.(%d+)%.%d+%.%d+", "%1.%2.x.x"))
+end
+
 local function logEntry(job, rung, state, reason)
+  if reason ~= nil and state ~= "trying" then
+    -- every outcome to log.txt (the host's router mapping result included), masked
+    pcall(function() require("src.core.Logger").info("connect: %s %s (%s)", tostring(rung), state, Connector.mask(tostring(reason))) end)
+    reason = Connector.scrub(reason)
+  elseif state == "trying" then
+    reason = Connector.scrub(reason)
+  end
   local entry
   for _, e in ipairs(job.log) do
     if e.rung == rung then entry = e end
@@ -101,6 +127,8 @@ local function logEntry(job, rung, state, reason)
   if state == "trying" then
     job.rung = rung
     job.progress = ("Trying %s..."):format(Connector.RUNG_NAMES[rung] or rung)
+    -- upd6: say why the relay, in words
+    if rung == "relay" then job.progress = "The host can't be reached directly: trying the relay..." end
   end
   if job.onProgress then pcall(job.onProgress, job, entry) end
   return entry
@@ -407,9 +435,21 @@ function Connector.join(invite, opts)
     end
 
     -- L5: relay, only when the settings allow it
-    local code = roomCode(invite)
+    local code = invite.room or (not opts.relayNonce and roomCode(invite)) or nil
     if not opts.allowRelay then
       logEntry(job, "relay", "skipped", "relay is off in settings")
+    elseif not code and opts.relayNonce then
+      -- upd6: a typed world code carries no relay room; the host's relay
+      -- listener is found on the hub by the code's session number instead
+      logEntry(job, "relay", "trying", "the host's relay listener")
+      local rj = Relay.join(opts.relayAddress, nil, { pairTimeout = timeouts.relay, nonce = opts.relayNonce })
+      job.relayJob = rj
+      while rj:update() == "running" do Util.yield() end
+      if rj.state == "done" and rj.result then
+        logEntry(job, "relay", "ok", "listener")
+        return done(nil, "relay", rj.result)
+      end
+      logEntry(job, "relay", "failed", rj.reason)
     elseif not code then
       logEntry(job, "relay", "skipped", "code has no relay room")
     else

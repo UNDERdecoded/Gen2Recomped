@@ -126,19 +126,21 @@ local function closeClient()
   S.client, S.status = nil, "off"
   S.sdkPresenting = false -- upd2
   S.friends, S.invites, S.notice, S.pendingInvite, S.share = {}, {}, nil, nil, nil
-  if S.ipcMuted then
-    local okP, DP = pcall(require, "src.core.DiscordPresence")
-    if okP and DP._state then DP._state.enabled = true end
-    S.ipcMuted = false
-  end
+  Discord.restoreIpc("the Discord client closed") -- upd5
 end
 Discord.closeClient = closeClient
 
+local function timed(name, fn, ...) -- upd6: a step that could hold the window, timed into the boot trace
+  local okB, BootTrace = pcall(require, "src.core.BootTrace")
+  if okB and BootTrace.timed then return BootTrace.timed(name, fn, ...) end
+  return fn(...)
+end
+
 local function openClient()
   if S.client or S.clientWhy then return end
-  local installed, why = Sdk.installed()
+  local installed, why = timed("discord: SDK file check", Sdk.installed)
   if not installed then S.clientWhy = why return end
-  local client, err = Sdk.open(DiscordApi.APP_ID)
+  local client, err = timed("discord: SDK load + init", Sdk.open, DiscordApi.APP_ID)
   if not client then S.clientWhy = err return end
   S.client, S.status = client, "connecting"
   S.tokenVersion = -1
@@ -147,7 +149,7 @@ local function openClient()
   if not S.launchRegistered then
     S.launchRegistered = true
     local cmd = Discord.launchCommand()
-    local okL = cmd and client:registerLaunch(cmd)
+    local okL = cmd and timed("discord: register launch command", client.registerLaunch, client, cmd)
     dlog("launch command %s", cmd and (okL and "registered" or "REFUSED") or "unknown (no executable path)")
   end
 end
@@ -307,11 +309,15 @@ function Discord.activity()
     if inv then size, max = inv.size or 1, inv.max or (inv.kind == "world" and 8 or 2) end
   end
   if inv then
-    a.partyId = Discord.partyIdFor(inv.kind)
+    -- upd6: a joiner shows the host's party (from the invite it accepted), one more in it
+    a.partyId = S.joinedParty or Discord.partyIdFor(inv.kind)
+    if S.joinedParty then size = math.min((size or 1) + 1, max or 8) end
     a.partySize, a.partyMax = size, max
     a.joinSecret = InviteLink.secret(inv)
   else
     S.party = nil -- nothing open: the next session gets a new party
+    -- (a join in progress keeps the host's party a minute while it connects)
+    if S.joinedParty and now() - (S.joinedAt or 0) > 60 then S.joinedParty = nil end
   end
   return a
 end
@@ -336,54 +342,77 @@ local function pushPresence(force)
   local key = table.concat({ a.details or "", a.state or "", a.joinSecret or "", tostring(a.partySize) }, "|")
   if key == S.presenceKey and not force then return end
   S.presenceKey = key
-  -- upd3: ONE presence writer. The Discord-app (IPC) presence is muted BEFORE
-  -- the SDK's goes out: both write the same application's activity, and an
-  -- IPC write landing after the SDK's replaced its party (a cartridge game's
-  -- IPC party is "pokeport-<code>") -- an invite for the SDK's party then
-  -- answered 404 on accept. A failed SDK presence unmutes it again
+  -- upd3/upd5: ONE presence writer. The Discord-app (IPC) presence is not
+  -- just muted but RELEASED (its activity cleared, its pipe closed) BEFORE the
+  -- SDK's goes out: both write the same application's activity for the same
+  -- process, and the desktop client kept the IPC one ("In the launcher", no
+  -- party) -- a friend's ACCEPT then found no joinable activity for us and
+  -- Discord answered 404. A failed SDK presence brings the IPC one back
   -- (sdkPresenceResult), so the player is never left with none.
-  local okP, DP = pcall(require, "src.core.DiscordPresence")
-  if okP and DP._state and DP._state.enabled and not S.sdkPresenceFailed then
-    DP._state.enabled = false
-    S.ipcMuted = true
-  end
+  if not S.sdkPresenceFailed then Discord.releaseIpc() end
   local sent = S.client:setActivity(a)
   S.partySentAt = now() -- upd3: when this party last went to Discord
-  S.presenceSeq = (S.presenceSeq or 0) + 1 -- results come back in order: the last one confirms THIS party
-  if a.partyId ~= S.partyId or not S.presenceLogged then
-    S.presenceLogged = true
-    local plats = S.client and S.client.lib and S.client.lib.lastPlatforms -- upd4: 1 = Desktop (needed for invites)
-  dlog("presence -> SDK: %s | party %s %s/%s | join secret %s | platforms %s (send %s)", tostring(a.details),
-         tostring(a.partyId or "none"), tostring(a.partySize), tostring(a.partyMax),
-         a.joinSecret and (a.joinSecret:match("^join:(%a)") or "?") .. " len " .. #a.joinSecret or "none",
-         plats and tostring(plats) or "not set by this library", sent and "queued" or "REFUSED")
-  end
+  S.presenceSeq = (S.presenceSeq or 0) + 1 -- results come back in order
+  S.sentParties = S.sentParties or {}
+  S.sentParties[S.presenceSeq] = a.partyId or false
+  S.sentParties[S.presenceSeq - 32] = nil
+  local plats = S.client and S.client.lib and S.client.lib.lastPlatforms -- upd4: 1 = Desktop (needed for invites)
+  dlog("presence #%d -> SDK: %s | party %s %s/%s | join secret %s | platforms %s (send %s)", S.presenceSeq,
+       tostring(a.details), tostring(a.partyId or "none"), tostring(a.partySize), tostring(a.partyMax),
+       a.joinSecret and (a.joinSecret:match("^join:(%a)") or "?") .. " len " .. #a.joinSecret or "none",
+       plats and tostring(plats) or "not set by this library", sent and "queued" or "REFUSED")
   S.partyId = a.partyId -- upd1: what isOwnInvite compares
 end
 
+-- upd5: the IPC presence steps aside completely while the SDK presents:
+-- its activity is CLEARED and its connection closed (DiscordPresence.shutdown),
+-- not just paused -- a paused IPC activity stayed on the profile.
+function Discord.releaseIpc()
+  local okP, DP = pcall(require, "src.core.DiscordPresence")
+  if not (okP and DP._state and DP.shutdown) then return false end
+  local st = DP._state
+  if not (st.enabled or st.connected) then return false end
+  local wasConnected = st.connected
+  pcall(DP.shutdown)
+  S.ipcMuted, S.ipcReleased = true, true
+  dlog("IPC presence %s: the SDK presents now", wasConnected and "cleared and closed" or "stopped")
+  return true
+end
+
+-- upd5: ...and comes back when the SDK cannot (its presence failed, or the
+-- client closed): a cartridge game's own detailed presence, else the generic
+-- one (Discord.ipcPresence starts it on its next tick)
+function Discord.restoreIpc(why)
+  if not S.ipcMuted then return false end
+  S.ipcMuted, S.ipcReleased, S.ipcRetryAt = false, false, nil
+  local okP, DP = pcall(require, "src.core.DiscordPresence")
+  if okP and S.game and DP.init then pcall(DP.init, S.game) end
+  dlog("IPC presence back (%s)", tostring(why))
+  return true
+end
+
 -- upd2: one presence owner. ok = the SDK's presence was accepted.
+-- upd5: EVERY result is logged, with the presence it answers.
 function Discord.sdkPresenceResult(ok, err)
   S.presenceAcked = math.min((S.presenceAcked or 0) + 1, S.presenceSeq or 0) -- never ahead of what was sent
-  local okP, DP = pcall(require, "src.core.DiscordPresence")
-  local st = okP and DP._state or nil
-  if not ok or not S.sdkPresenting then dlog("presence result: %s%s", ok and "ok" or "FAILED", ok and "" or (" -- " .. tostring(err))) end
+  local forParty = S.sentParties and S.sentParties[S.presenceAcked]
+  dlog("presence #%d result: %s%s (party %s)", S.presenceAcked or 0, ok and "ok" or "FAILED",
+       ok and "" or (" -- " .. tostring(err)), tostring(forParty or "none"))
   if ok then
     S.sdkPresenting = true
     S.sdkPresenceFailed = false
     if (S.presenceAcked or 0) >= (S.presenceSeq or 0) then S.confirmedParty = S.partyId end -- upd3: what sendPendingInvite waits for
-    if st and st.enabled then st.enabled = false S.ipcMuted = true end
+    Discord.releaseIpc()
   else
     S.sdkPresenting = false
     S.sdkPresenceFailed = true -- upd3: the IPC presence may run again (ipcPresence)
-    if S.ipcMuted and st then st.enabled, st.dirty = true, true end
-    S.ipcMuted = false
+    Discord.restoreIpc("the SDK's presence failed: " .. tostring(err))
     if not S.presenceWarned then
       S.presenceWarned = true
       pcall(function() require("src.core.Logger").warn("discord: the SDK's rich presence failed (%s); the Discord app's presence is used instead", tostring(err)) end)
     end
   end
 end
-
 -- upd2: THE PRESENCE WITHOUT THE SDK (the local Discord app, IPC) for every
 -- screen Game.lua does not run: the launcher home ("In the launcher"),
 -- Colosseum / Colosseum+, XD. It used to start only inside a cartridge game
@@ -401,7 +430,7 @@ function Discord.ipcPresence(dt)
     if S.ipcRetryAt and now() < S.ipcRetryAt and st.game == nil then return end
     S.ipcRetryAt = now() + 30
     S.ipcAt = -1e9
-    if not DP.initGeneric() then return end
+    if not timed("discord: app presence connect", DP.initGeneric) then return end
   end
   if now() - (S.ipcAt or -1e9) >= Discord.PRESENCE_EVERY then
     S.ipcAt = now()
@@ -458,10 +487,14 @@ local function onEvent(ev)
       return
     end
     if id then
-      dlog("%s received (id %s, party %s)", ev.kind == "request" and "join request" or "invite", tostring(id), tostring(ev.party))
+      dlog("%s received (id %s, party %s; copied %s, channel id %s, message id %s, valid %s, app %s)",
+           ev.kind == "request" and "join request" or "invite", tostring(id), tostring(ev.party),
+           tostring(ev.cloned), ev.hasChannel and "set" or "MISSING", ev.hasMessage and "set" or "MISSING",
+           tostring(ev.valid), tostring(ev.app)) -- upd6: field presence only, never values
       local kind = ev.kind == "request" and "request" or "invite"
       local inv = { id = id, sender = ev.sender, name = friendName(ev.sender), at = os.time(), kind = kind,
-                    party = type(ev.party) == "string" and ev.party:match("^recomped%-(%a)%-") or nil }
+                    party = type(ev.party) == "string" and ev.party:match("^recomped%-(%a)%-") or nil,
+                    partyId = type(ev.party) == "string" and ev.party:match("^recomped%-%a%-[%w]+$") and ev.party or nil }
       local f = Discord.friend(ev.sender)
       inv.game = f and Discord.friendGame(f) or nil
       S.invites[#S.invites + 1] = inv
@@ -616,7 +649,9 @@ function Discord.currentInvite(kind)
     local s = okW and OW.current and OW.current()
     if s then
       local code = s.host and OW.inviteCode() or (s.invite and (s.invite.display or s.invite.raw))
-      if code then return { kind = "world", code = code, game = game } end
+      -- upd6: the host's relay listening code rides along ("~ROOM" in the secret)
+      local relay = type(s.host) == "table" and s.host.relayCode and s.host:relayCode() or nil
+      if code then return { kind = "world", code = code, game = game, relay = relay } end
       return nil, "Your world is still opening. Try again in a moment."
     end
     -- Colosseum / Colosseum+: the world hosted or joined in its LINK menu
@@ -625,7 +660,8 @@ function Discord.currentInvite(kind)
       local cs = CW.current()
       local code = (CW.isHost and CW.isHost() and CW.inviteCode and CW.inviteCode())
                    or (cs.invite and (cs.invite.display or cs.invite.raw))
-      if code then return { kind = "world", code = code, game = "colosseum" } end
+      local relay = type(cs.host) == "table" and cs.host.relayCode and cs.host:relayCode() or nil -- upd6
+      if code then return { kind = "world", code = code, game = "colosseum", relay = relay } end
       return nil, "Your world is still opening. Try again in a moment."
     end
     -- the launcher's own hub: its share code brings friends to it
@@ -669,6 +705,7 @@ end
 -- open what the invite needs in the running game (upd1): Colosseum / + host a
 -- world or a direct battle, a cartridge game a world. true | false, why
 local function openForInvite(kind)
+  S.joinedParty = nil -- upd6: hosting our own now
   local p = Discord.playing()
   if not p then return false, nil end
   if p.engine == "colosseum" and S.colo then
@@ -798,6 +835,7 @@ function Discord.accept(inviteId)
       dlog("accept invite %s from %s (party %s): %s", tostring(inviteId), tostring(inv.sender),
            tostring(inv.party), queued and "sent to Discord" or (S.client and "REFUSED by the SDK" or "no SDK client"))
       if queued then
+        S.joinedParty, S.joinedAt = inv.partyId, now() -- upd6: once in, show the HOST's party (Discord groups us)
         say("Accepting " .. tostring(inv.name) .. "'s invite...")
         return true
       end
@@ -995,6 +1033,8 @@ function Discord.joinInColo(co, inv, p)
   if inv.kind == "hub" then return cantJoin("That is a Link Hub invite: open it from the launcher's Online Hub.") end
   if inv.kind == "tournament" then return cantJoin("Tournaments are not in Colosseum.") end
   if co.link then return cantJoin("Finish the link you are in first, then accept again.") end
+  -- upd6: the host's relay listening code, for when its address can't be reached
+  if inv.relay then pcall(function() require("src.colosseum.online.ColoWorld").nextJoinRelay = inv.relay end) end
   local ok, why = co:enterCode(inv.code)
   dlog("join in Colosseum (%s code, len %d): %s", inv.kind, #inv.code, ok and "connecting" or ("FAILED -- " .. tostring(why)))
   if not ok then return cantJoin(tostring(why or "That code didn't work.")) end
@@ -1013,7 +1053,7 @@ function Discord.joinInGame(game, inv)
   if other then return cantJoin(("That invite is for %s."):format(other)) end
   if inv.kind == "world" then
     local OW = require("src.online.world.OnlineWorld")
-    local ok, err = OW.joinWorld(game, inv.code)
+    local ok, err = OW.joinWorld(game, inv.code, { relayRoom = inv.relay }) -- upd6
     if not ok then return cantJoin(tostring(err or "Can't join that world.")) end
     pcall(OW.openMenu, game)
     Discord.feedback("Joining", "Joining your friend's world...")
@@ -1036,7 +1076,7 @@ function Discord.pendingJoinAction()
   local inv = S.pendingJoin
   if not inv then return nil end
   S.pendingJoin = nil
-  if inv.kind == "world" then return { kind = "world", code = inv.code } end
+  if inv.kind == "world" then return { kind = "world", code = inv.code, relay = inv.relay } end -- upd6: relay rides along
   if inv.kind == "battle" then return { kind = "join", code = inv.code } end
   return { kind = "join", code = inv.code }
 end
@@ -1048,6 +1088,12 @@ function Discord.clearPendingJoin() S.pendingJoin = nil end
 function Discord.installGame(game)
   S.game = game
   S.colo = nil -- upd1: one game at a time
+  -- upd5: Game.lua just started its own IPC presence (DiscordPresence.init);
+  -- while the SDK presents, that one steps aside at once
+  if S.client and S.status == "ready" and not S.sdkPresenceFailed then
+    Discord.releaseIpc()
+    S.presenceKey = nil -- the SDK's presence goes out again on the next tick
+  end
   -- ticking: Game:update calls DiscordPresence.update every frame
   local okP, DP = pcall(require, "src.core.DiscordPresence")
   if okP and not DP._discord1 then

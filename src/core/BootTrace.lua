@@ -153,7 +153,23 @@ function BootTrace.mark(stage)
     if not started then begin() end
     local ms = math.floor((now() - (t0 or now())) * 1000 + 0.5)
     write(("%6d ms  %s"):format(ms, tostring(stage)), true)
+    -- upd6: the same line in log.txt (the file players send), once Logger is up
+    local Logger = package.loaded["src.core.Logger"]
+    if type(Logger) == "table" and Logger.info then pcall(Logger.info, "boot %6d ms  %s", ms, tostring(stage)) end
   end)
+end
+
+-- upd6: BootTrace.timed(name, fn, ...) -> fn's results. Times one step that
+-- could block the main thread and marks it when it took 20 ms or more, so a
+-- "not responding" launch names its culprit in log.txt.
+BootTrace.SLOW_MS = 20
+function BootTrace.timed(name, fn, ...)
+  local t = now()
+  local r = { pcall(fn, ...) }
+  local ms = (now() - t) * 1000
+  if ms >= BootTrace.SLOW_MS then BootTrace.mark(("%s took %d ms"):format(tostring(name), math.floor(ms + 0.5))) end
+  if not r[1] then error(r[2], 0) end
+  return unpack(r, 2, table.maxn(r))
 end
 
 -- Frame counter, so the trace shows whether the loop ran at all and for how

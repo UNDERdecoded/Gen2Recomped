@@ -132,6 +132,18 @@ function OnlineWorld.isHost()
   return OnlineWorld.session ~= nil and OnlineWorld.session.host ~= nil
 end
 
+-- upd6: the Link Hub relay this player uses (RELAY on: the hub in the online
+-- settings, else the default one); nil with RELAY off. A host listens there,
+-- a joiner falls back to it.
+function OnlineWorld.relayAddress(game)
+  local ok, s = pcall(function() return require("src.link.LinkState").settings(game) end)
+  if ok and type(s) == "table" and s.allowRelay == false then return nil end
+  local addr = ok and type(s) == "table" and type(s.hubAddress) == "string" and s.hubAddress ~= "" and s.hubAddress or nil
+  return addr or require("src.link.Net").defaultRelayAddress()
+end
+
+OnlineWorld.nextJoinRelay = nil -- a relay room for the NEXT join (Discord invites)
+
 function OnlineWorld.hostWorld(game, spec)
   spec = spec or {}
   if OnlineWorld.session then OnlineWorld.leave() end
@@ -155,7 +167,7 @@ function OnlineWorld.hostWorld(game, spec)
   for k, v in pairs(OnlineWorld.settingsOptions(game)) do copts[k] = v end
   for k, v in pairs(spec.connector or {}) do copts[k] = v end
   local host = WorldHost.new({ world = world, store = store, hello = hello, data = game.data,
-                               connector = copts })
+                               connector = copts, relayListen = OnlineWorld.relayAddress(game) }) -- upd6
   client.net = host:localClientNet()
   client.state = "greeting"
   for name, factory in pairs(OnlineWorld.serviceFactories) do
@@ -187,8 +199,18 @@ function OnlineWorld.joinWorld(game, invite, opts)
     return nil, "That is not a world code."
   end
   local Connector = require("src.online.net.Connector")
+  -- upd6: a relay room from the invite (Discord's join secret "~ROOM"): the
+  -- ladder's last rung reaches the host through the relay
+  local room = opts.relayRoom or OnlineWorld.nextJoinRelay
+  OnlineWorld.nextJoinRelay = nil
+  -- a typed code has no room: the hub finds the host's listener by the code's session number
+  local relayAddr = OnlineWorld.relayAddress(game)
+  if room and relayAddr then invite.room = room end
   local job = Connector.join(invite, { maxPeers = 1, port = opts.port, driver = opts.driver,
-                                       timeouts = opts.timeouts })
+                                       timeouts = opts.timeouts,
+                                       allowRelay = relayAddr and (room or invite.nonce) and true or false,
+                                       relayNonce = (not room) and invite.nonce or nil,
+                                       relayAddress = relayAddr })
   local client = newClient(game, { job = job })
   OnlineWorld.session = { game = game, client = client, invite = invite, prompts = {},
                           startedAt = os.time() }
@@ -311,6 +333,11 @@ function OnlineWorld.tick(dt)
     if s.host then s.host:update() end
     s.client:update()
     if s.host then s.host:update() end
+    -- upd6: the host is told, once, how friends outside its network get in
+    if s.host and not s.relayNoted and s.host.reachNote then
+      local note = s.host:reachNote()
+      if note then s.relayNoted = true pcall(OnlineWorld.say, s.game, note) Logger.info("world: %s", note) end
+    end
     Presence.update(s.client, s.game)
     require("src.online.world.WorldBusy").step(s.client, s.game) -- onlinebusy1: talk / scene / menu / battle = BUSY to the others
     for _, ev in ipairs(s.client:events()) do

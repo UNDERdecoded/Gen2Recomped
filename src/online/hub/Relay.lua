@@ -30,7 +30,115 @@ function Relay.new(opts)
   }, Relay)
 end
 
-Relay.TYPES = { host = true, join = true }
+Relay.TYPES = { host = true, join = true, listen = true, accept = true }
+
+-- upd6: LISTENING ROOMS -- a world host behind a router that would not open
+-- its port. A world takes many guests, a plain room pairs one, so the host
+-- keeps ONE control connection open and the hub calls it back per guest:
+--
+--   host   -> {type="listen"}                 <- {type="listening", code, key}
+--   guest  -> {type="join", code}             (waits, as for any room)
+--   host   <- {type="incoming", id}           (on the control connection)
+--   host   -> {type="accept", code, key, id}  (on a NEW connection)
+--                                             <- {type="paired"} (both ends)
+--
+-- From "paired" on it is an ordinary room (forwarding, byte budget, cut).
+-- The code stays the same for the whole time the host listens, so an invite
+-- sent once keeps working for every friend. `key` is a secret only the
+-- listening host knows: nobody else can accept its guests.
+Relay.ACCEPT_WAIT = 15 -- seconds a guest waits for the host's accept
+
+local function newKey()
+  local t = {}
+  for i = 1, 16 do t[i] = string.format("%x", math.random(0, 15)) end
+  return table.concat(t)
+end
+
+function Relay:listen(conn, msg)
+  if conn.role then conn:send({ type = "join_error", reason = "busy" }) return end
+  if self.count >= self.cfg.maxRooms then
+    conn:send({ type = "join_error", reason = "full" })
+    conn:close("hub full")
+    return
+  end
+  local L = { conn = conn, key = newKey(), pending = {}, nextId = 1, created = self.now() }
+  local code = self.codes:allocate({ kind = "listen", listener = L })
+  if not code then conn:send({ type = "join_error", reason = "full" }) conn:close("no codes left") return end
+  L.code = code
+  self.listeners = self.listeners or {}
+  self.listeners[code] = L
+  -- a typed world code carries the host's session number (its nonce), not
+  -- this code: a guest may ask for the listener by that number instead
+  if msg and tonumber(msg.nonce) then
+    L.nonce = math.floor(tonumber(msg.nonce))
+    self.byNonce = self.byNonce or {}
+    self.byNonce[L.nonce] = L
+  end
+  self.count = self.count + 1
+  conn.role, conn.listener = "listener", L
+  conn:send({ type = "listening", code = code, key = L.key })
+  self.log:info("relay: %s listening as %s (%s)", conn.kind, code, self.log:addr(conn.address))
+end
+
+-- a guest joined a listening code: park it, call the host back
+function Relay:joinListener(conn, L)
+  if L.closed or not L.conn or L.conn.closed then
+    conn:send({ type = "join_error", reason = "not_found" })
+    return
+  end
+  local id = L.nextId
+  L.nextId = id + 1
+  L.pending[id] = { guest = conn, at = self.now() }
+  conn.role, conn.waitingFor, conn.waitingId = "waiting", L, id
+  L.conn:send({ type = "incoming", id = id })
+  self.log:info("relay: guest waiting for %s (#%d)", L.code, id)
+end
+
+function Relay:accept(conn, msg)
+  if conn.role then conn:send({ type = "join_error", reason = "busy" }) return end
+  local owner = self.codes:lookup(msg.code)
+  local L = owner and owner.kind == "listen" and owner.listener or nil
+  if not L or L.closed or msg.key ~= L.key then
+    conn:send({ type = "join_error", reason = "not_found" })
+    return
+  end
+  local p = L.pending[tonumber(msg.id) or -1]
+  L.pending[tonumber(msg.id) or -1] = nil
+  if not p or p.guest.closed then
+    conn:send({ type = "join_error", reason = "expired" })
+    return
+  end
+  local now = self.now()
+  local room = { a = conn, b = p.guest, state = "paired", created = now, pairedAt = now, pre = {}, q = {},
+                 qBytes = 0, tokens = self.cfg.burstBytes, tokensAt = now, noRelease = true,
+                 code = L.code .. "#" .. tostring(msg.id) }
+  self.rooms[room.code] = room
+  self.count = self.count + 1
+  self.paired = self.paired + 1
+  self.stats.pairedTotal = self.stats.pairedTotal + 1
+  conn.role, conn.room = "room", room
+  p.guest.role, p.guest.room, p.guest.waitingFor, p.guest.waitingId = "room", room, nil, nil
+  conn:send({ type = "paired" })
+  p.guest:send({ type = "paired" })
+  self.log:info("relay: %s paired a guest (#%s)", L.code, tostring(msg.id))
+end
+
+function Relay:closeListener(L, reason)
+  if L.closed then return end
+  L.closed = true
+  if self.listeners then self.listeners[L.code] = nil end
+  if L.nonce and self.byNonce and self.byNonce[L.nonce] == L then self.byNonce[L.nonce] = nil end
+  self.count = self.count - 1
+  self.codes:release(L.code)
+  for id, p in pairs(L.pending) do
+    if not p.guest.closed then
+      p.guest:send({ type = "join_error", reason = "not_found" })
+      p.guest:close(reason)
+    end
+    L.pending[id] = nil
+  end
+  self.log:info("relay: %s stopped listening (%s)", L.code, tostring(reason))
+end
 
 local function msgBytes(msg, line)
   if line then return #line + 1 end
@@ -76,6 +184,7 @@ function Relay:join(conn, code)
     return
   end
   local owner, why = self.codes:lookup(code)
+  if owner and owner.kind == "listen" then return self:joinListener(conn, owner.listener) end -- upd6
   local room = owner and owner.kind == "room" and owner.room or nil
   if not room then
     local reason = why == "expired" and "expired" or "not_found"
@@ -136,9 +245,21 @@ function Relay:handle(conn, msg, line)
   if t == "host" and not conn.role then
     self:host(conn)
     return true
+  elseif t == "join" and not conn.role and msg.code == nil and tonumber(msg.nonce) then -- upd6
+    local L = self.byNonce and self.byNonce[math.floor(tonumber(msg.nonce))]
+    if L then self:joinListener(conn, L) else conn:send({ type = "join_error", reason = "not_found" }) end
+    return true
   elseif t == "join" and not conn.role then
     self:join(conn, msg.code)
     return true
+  elseif t == "listen" and not conn.role then -- upd6
+    self:listen(conn, msg)
+    return true
+  elseif t == "accept" and not conn.role then -- upd6
+    self:accept(conn, msg)
+    return true
+  elseif conn.role == "listener" or conn.role == "waiting" then
+    return true -- upd6: nothing to forward yet
   elseif conn.role == "room" then
     self:forward(conn, msg, line)
     return true
@@ -159,7 +280,7 @@ function Relay:closeRoom(room, reason)
   if room.code and self.rooms[room.code] == room then
     self.rooms[room.code] = nil
     self.count = self.count - 1
-    self.codes:release(room.code)
+    if not room.noRelease then self.codes:release(room.code) end -- upd6: a listener's room has no code of its own
   end
   if room.state == "paired" then self.paired = self.paired - 1 end
   for _, c in ipairs({ room.a, room.b }) do
@@ -173,6 +294,15 @@ end
 
 -- one end went away
 function Relay:closed(conn)
+  -- upd6: a listening host, or a guest still waiting for its accept
+  if conn.role == "listener" and conn.listener then
+    self:closeListener(conn.listener, "host gone")
+    return
+  end
+  if conn.role == "waiting" and conn.waitingFor then
+    conn.waitingFor.pending[conn.waitingId] = nil
+    return
+  end
   local room = conn.room
   if not room then return end
   if room.state == "paired" then
@@ -191,6 +321,18 @@ end
 
 function Relay:update()
   local now = self.now()
+  -- upd6: a guest the listening host never accepted
+  for _, L in pairs(self.listeners or {}) do
+    for id, p in pairs(L.pending) do
+      if now - p.at > Relay.ACCEPT_WAIT then
+        L.pending[id] = nil
+        if not p.guest.closed then
+          p.guest:send({ type = "join_error", reason = "expired" })
+          p.guest:close("host did not accept")
+        end
+      end
+    end
+  end
   local rate, burst = self.cfg.bytesPerSecond, self.cfg.burstBytes
   for code, room in pairs(self.rooms) do
     if room.state == "waiting" then

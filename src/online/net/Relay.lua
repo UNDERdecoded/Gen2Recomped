@@ -68,7 +68,8 @@ function Relay.join(address, code, opts)
     local net = wrap(tcp, "onlineJoining")
     net.target = code
     job.net = net
-    net:send({ type = "join", code = code })
+    -- upd6: by session number (a world host's relay listener, src/online/hub/Relay.lua)
+    net:send({ type = "join", code = code, nonce = (code == nil) and opts.nonce or nil })
     local deadline = Util.time() + (opts.pairTimeout or Relay.PAIR_TIMEOUT)
     while true do
       net:update()
