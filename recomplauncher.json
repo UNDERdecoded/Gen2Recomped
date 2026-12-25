@@ -281,7 +281,8 @@
       ],
       "inputs": [
         "red"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "blue",
@@ -293,7 +294,8 @@
       ],
       "inputs": [
         "blue"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "yellow",
@@ -305,7 +307,8 @@
       ],
       "inputs": [
         "yellow"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "gold",
@@ -317,7 +320,8 @@
       ],
       "inputs": [
         "gold"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "silver",
@@ -329,7 +333,8 @@
       ],
       "inputs": [
         "silver"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "crystal",
@@ -341,7 +346,8 @@
       ],
       "inputs": [
         "crystal"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "firered",
@@ -353,7 +359,8 @@
       ],
       "inputs": [
         "firered"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "emerald",
@@ -365,7 +372,8 @@
       ],
       "inputs": [
         "emerald"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "platinum",
@@ -377,7 +385,8 @@
       ],
       "inputs": [
         "platinum"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "heartgold",
@@ -389,7 +398,8 @@
       ],
       "inputs": [
         "heartgold"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "soulsilver",
@@ -401,7 +411,8 @@
       ],
       "inputs": [
         "soulsilver"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "black",
@@ -413,7 +424,8 @@
       ],
       "inputs": [
         "black"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "white",
@@ -425,7 +437,8 @@
       ],
       "inputs": [
         "white"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "alttp",
@@ -437,7 +450,8 @@
       ],
       "inputs": [
         "alttp"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "minishcap",
@@ -449,7 +463,8 @@
       ],
       "inputs": [
         "minishcap"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "colosseum",
@@ -461,7 +476,8 @@
       ],
       "inputs": [
         "colosseum"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "prism",
@@ -473,7 +489,8 @@
       ],
       "inputs": [
         "prism"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "polishedcrystal",
@@ -485,7 +502,8 @@
       ],
       "inputs": [
         "polishedcrystal"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "renegadeplatinum",
@@ -497,7 +515,8 @@
       ],
       "inputs": [
         "renegadeplatinum"
-      ]
+      ],
+      "opens": "game"
     }
   ],
   "saves": [
