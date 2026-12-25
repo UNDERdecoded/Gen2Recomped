@@ -127,9 +127,11 @@ local function forced() local e = os.getenv("POKEPORT_TOUCH") or os.getenv("COLO
 M.forced = forced
 
 -- is the overlay on screen now?
+M.holds = {} -- build10: [name] = function() -> true while a full-screen touch menu is up (the overlay hides; its taps go to the menu)
 function M.overlayShown()
   local cur = M.current
   if not (cur and cur.touchWanted) then return false end
+  for _, h in pairs(M.holds) do local okH, on = pcall(h); if okH and on then return false end end -- build10
   local okP, prof = pcall(function() return cur.touch:profile() end)
   if okP and prof and prof.enabled == false then return false end
   local ci = CI9()

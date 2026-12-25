@@ -107,7 +107,7 @@ function M.draw(ui, bag, L)
   for i = first, last do
     local x, y, w, h = R({ M.ROW[1], M.ROW[2] + (i - first) * M.PITCH, M.ROW[3], M.ROW[4] })
     local id = list[i]
-    local label = id and shop:itemName(id) or text(f, M.TEXT.cancel, "CANCEL")
+    local label = id and shop:itemName(id) or u.cancel50 or text(f, M.TEXT.cancel, "CANCEL") -- xd50m: + the PC's "Cancel" (Xd50Pc; Dolphin g49item f800)
     if i == (u.sel or 1) then
       g.setColor(0.85, 0.85, 0.85, 1); g.setLineWidth(1.5 * s); g.rectangle("line", x, y, w, h, h / 2, h / 2); g.setLineWidth(1)
       if csr then require("src.xd.Xd10Menu").cursor(ui, x + 3 * s, y + 3 * s, h - 6 * s) end

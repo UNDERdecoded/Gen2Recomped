@@ -32,7 +32,7 @@ X.PART = 4 * 1024 * 1024
 X.TV_ROW = 0x14
 X.TV_FIELD = 0x28 -- the floor row's word that names the TV record
 -- the story's movies (the title's own are XD-MENUS' front end)
-X.MOVIES = { "^movie_tv_", "^movie_relive_complete$", "^movie_ending$", "^movie_staffroll$" }
+X.MOVIES = { "^movie_tv_", "^movie_relive_complete$", "^movie_ending$", "^movie_staffroll$", "^movie_gs_logo$", "^movie_tpc_logo$" } -- xd30c (cache 30): + the boot logo movies (XD-OPENING's boot sequence)
 
 local function u16(s, o) local a, b = s:byte(o + 1, o + 2); return a * 256 + b end
 local function u32(s, o) local a, b, c, d = s:byte(o + 1, o + 4); if not d then return nil end; return ((a * 256 + b) * 256 + c) * 256 + d end

@@ -234,8 +234,12 @@ end
 local function getEnvDepthShader()
   if envDepthShader ~= nil then return envDepthShader or nil end
   local ok, sh = pcall(love.graphics.newShader, [[
+#ifdef VERTEX
+// and2: each uniform only in its stage (declared for both = highp vs mediump: OpenGL ES refuses to link)
 uniform float pz;
+#else
 uniform vec4 envColour;
+#endif
 #ifdef VERTEX
 vec4 position(mat4 transform_projection, vec4 vertex_position) {
   vec4 p = transform_projection * vertex_position;
@@ -449,7 +453,7 @@ function M.install()
   local oActorDraw = A.draw
   function A.draw(self, vp, view, opts)
     local r = oActorDraw(self, vp, view, opts)
-    if states[self] ~= nil or self._ptcl12 then
+    if (states[self] ~= nil or self._ptcl12) and not (opts and opts.pass == "opa") then -- xd39o20: an XD floor draws its actors twice (src/xd/Xd39Xlu16: pass "opa" then "xlu"): queue the systems once (Colosseum never sets opts.pass on actors)
       local ok, err = pcall(actorDrawn, self, vp)
       if not ok then M.lastError = tostring(err) end
     end

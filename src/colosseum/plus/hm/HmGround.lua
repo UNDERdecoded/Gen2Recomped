@@ -470,9 +470,10 @@ function G.enter(session, f)
       local o = {}
       for k, v in pairs(opts or {}) do o[k] = v end
       o.lights = o.lights or (st.light and st.light.lights)
-      return mesh:draw(vp, o) or 0
+      local B1r = package.loaded["src.colosseum.plus.render.Batch1"]; local rm = B1r and B1r.roomMesh and B1r.roomMesh(mesh) -- batch2: the ground's chunk parts merged (plus/render/Batch1.roomMesh; nil = as before)
+      return (rm or mesh):draw(vp, o) or 0 -- batch2
     end,
-    release = function() pcall(mesh.release, mesh) end,
+    release = function() local B1r = package.loaded["src.colosseum.plus.render.Batch1"]; if B1r and B1r.roomRelease then pcall(B1r.roomRelease, mesh) end; pcall(mesh.release, mesh) end, -- batch2: + the merged copy
     parts = {},
   }
   f.occ = nil
@@ -627,6 +628,8 @@ function G.draw3d(self, L)
   local vp, view = self:camera(vw, vh)
   self.viewProj, self.viewMat = vp, view
   local opts = { flipY = -1, texMatrix = true }
+  local B1 = (package.loaded["src.colosseum.plus.render.Batch1"] or select(2, pcall(require, "src.colosseum.plus.render.Batch1"))) -- batch1: the + props in batches (plus/render/Batch1)
+  if type(B1) == "table" then pcall(B1.prepare, self) else B1 = nil end -- batch1: before the first draw (the shadow pass reads the batches)
   if st and st.townFx then pcall(require("src.colosseum.plus.town.TownFx").drawBack, st, self, view, vw, vh) end -- plus12: the volcano behind
   do local SL = package.loaded["src.colosseum.plus.space.SpaceLook"]; if SL and SL.state then pcall(SL.drawBack, st, self, view, vw, vh) end end -- deoxys1: the stars, Earth, the sun
   -- KYOGRE r10: a stale frame (a new + room loaded before G.tick dressed it) never draws the BASE disc room or its props
@@ -634,8 +637,9 @@ function G.draw3d(self, L)
   if baseOnly then G.stats.baseHidden = (G.stats.baseHidden or 0) + 1 end
   if self.room and not baseOnly then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light and light.lights }) end
   if self.props and not baseOnly then pcall(self.props.draw, self.props, vp, view, opts) end -- round 8: the game's door models (hm/HmDoor)
+  if B1 and not baseOnly then pcall(B1.draw, self, vp, view, opts) end -- batch1: the batched + props (plus/render/Batch1)
   for _, n in ipairs(self.npcs) do
-    if not n.hidden and not Gfx.lodSkip(n) then n:draw(vp, view, opts) end
+    if not n.hidden and not (B1 and rawget(n, "_b1") and not baseOnly) and not Gfx.lodSkip(n) then n:draw(vp, view, opts) end -- batch1: batched props drawn above
   end
   if self.player and not self.playerHidden then self.player:draw(vp, view, opts) end
   do

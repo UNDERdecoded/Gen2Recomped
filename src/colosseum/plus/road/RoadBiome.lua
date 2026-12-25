@@ -256,6 +256,7 @@ function M.apply(s, def, T)
     local ws = M.weights(REG, x, z, wx, wz, seed)
     if #ws == 0 then return 0 end
     local m = mask(x, z)
+    if s.boreMask then m = m * s.boreMask(x, z) end -- roads16: no biome relief on an outcrop bore's carved floor (road/RoadBoreHill16)
     if m <= 0 then return 0 end
     local h = 0
     for _, e in ipairs(ws) do

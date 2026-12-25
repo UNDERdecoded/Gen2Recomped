@@ -609,6 +609,7 @@ function Discord.tick(dt, fromMain)
       for _, f in ipairs(S.friends) do before[f.id] = f.status end
       S.friends = c:friends()
       pcall(function() require("src.online.discord.HubInvites").noteFriends(S.friends) end) -- xbi1: which are on the hub (Xbox)
+      if Discord.settings().shareFriends then pcall(function() require("src.online.discord.HubInvites").syncFriends(S.friends) end) end -- dinv1: the phone sees them (opt-in)
       -- "came online" popups: only when asked for (settings, default off),
       -- and never for the first list after connecting
       if S.friendsLoaded and Discord.settings().friendOnline then
@@ -941,7 +942,7 @@ end
 ---------------------------------------------------------------- settings
 
 Discord.SETTINGS_PATH = "discord/settings.json"
-Discord.SETTINGS_DEFAULT = { popups = true, friendOnline = false, quietInLinkBattle = true }
+Discord.SETTINGS_DEFAULT = { popups = true, friendOnline = false, quietInLinkBattle = true, shareFriends = false } -- dinv1: + shareFriends
 
 function Discord.settings()
   if S.settings then return S.settings end

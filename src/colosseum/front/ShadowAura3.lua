@@ -130,8 +130,12 @@ local envDepthShader
 local function getEnvDepthShader()
   if envDepthShader ~= nil then return envDepthShader or nil end
   local ok, sh = pcall(love.graphics.newShader, [[
+#ifdef VERTEX
+// and2: each uniform only in its stage (declared for both = highp vs mediump: OpenGL ES refuses to link)
 uniform float pz;
+#else
 uniform vec4 envColour;
+#endif
 #ifdef VERTEX
 vec4 position(mat4 transform_projection, vec4 vertex_position) {
   vec4 p = transform_projection * vertex_position;

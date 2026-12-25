@@ -51,6 +51,7 @@ M.SND = { cursor = 0x10, decide = 0x11, cancel = 0x12 } -- window 0x5E's sound s
 M.FADE_IN, M.FADE_OUT = 0.25, 0.5
 M.ORANGE = { 1, 173 / 255, 0, 1 } -- RECONSTRUCTED: message code 0x38's colour as Dolphin draws it (255, 173, 0)
 M.GREY = { 128, 128, 128, 255 }
+M.SHINY_NAME = { 1, 220 / 255, 0, 1 } -- xdrun4: 0x5E's callback, element 0x81E (the nickname): the shiny test 0x80141C44 -> colour 0xFFDC00 | the window's alpha (0x800366CC), else 0xFFFFFF | alpha
 M.TURN = { -0.1, 0.3 } -- 0x801123E4's vector (r2 - 0x7C18 / - 0x7C14)
 M.ZOOM = 1.0 -- RECONSTRUCTED: the viewer's distance factor (tuned on Dolphin: TEDDIURSA / URSARING)
 M.TXT = { lv = 15064, cancel = 15422, info = 15075, switch = 15076, set = 15419, details = 15078, none = 15386, hidden = 15060,
@@ -416,7 +417,7 @@ function M.drawMain(c, bag, m, u)
       local lw = c:str(H().flat(textOf(c.f, M.TXT.lv) or "Lv"), e.x, e.y, nil, nil, M.ORANGE)
       c:str(tostring(m.level or "?"), e.x + lw + 3, e.y)
     elseif i == 0x81E then
-      c:str(m.name or "?", e.x, e.y)
+      c:str(m.name or "?", e.x, e.y, nil, nil, m.shiny == true and M.SHINY_NAME or nil) -- xdrun4: a shiny POKeMON's nickname in gold (0x800366B8: 0xFFDC00 | alpha)
       M.genderMark(c, m, e.x + 120, e.y)
     elseif e.part ~= 0 then c:part(e.part, e.x, e.y, e.w, e.h, a) end
   end

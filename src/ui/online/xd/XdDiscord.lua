@@ -25,7 +25,8 @@ X.L = { x = 150, y = 70, w = 400, rowH = 34, pitch = 38, visible = 7, title = 34
 
 function X.open(bag, back)
   local self = setmetatable({ f = bag.f, bag = bag, back = back, t = 0 }, X)
-  self.menu = Menu.new({ maxName = 12, onClose = function() self:finish() end })
+  self.menu = Menu.new({ maxName = 12, onClose = function() self:finish() end,
+    keyboard = function(spec, done) self:openKeys(spec, done) end }) -- dinv1
   pcall(function() self.ui = require("src.xd.Xd7Ui").get(bag.f) end)
   bag.ui = { kind = "options22", scr = self, back = back }
   return self
@@ -46,7 +47,34 @@ function X:frame()
   return (w - 640 * s) / 2, (h - 480 * s) / 2, s
 end
 
-function X:update(dt) self.t = self.t + (dt or 0) end
+-- dinv1: SEARCH opens XD's own name entry (XdName, the NEW GAME keyboard);
+-- while it is up it gets every key / tap and draws; B on an empty name
+-- leaves it without searching
+function X:openKeys(spec, done)
+  local N = require("src.xd.XdName")
+  local f = self.f
+  local okT, txt = pcall(function() return f.cache:loadLua(N.TEXT) end)
+  local me = self
+  local text = {} -- a copy (the cache's table is shared with NEW GAME), with this screen's question
+  for k, v in pairs(okT and type(txt) == "table" and txt or {}) do text[k] = v end
+  text[N.MSG.TITLE] = spec and spec.title and (spec.title:sub(1, 1) .. spec.title:sub(2):lower()) or text[N.MSG.TITLE]
+  local e = N.new({ text = text, defaults = {}, done = function(name)
+    me.keys = nil
+    done(name)
+  end })
+  pcall(e.loadArt, e, f.cache, f.index)
+  self.keys = e
+end
+
+function X:closeKeys()
+  self.keys = nil
+  self:sound("cancel")
+end
+
+function X:update(dt)
+  self.t = self.t + (dt or 0)
+  if self.keys then pcall(self.keys.update, self.keys, dt) end -- dinv1
+end
 
 function X:press()
   local rows = self.menu:clamp()
@@ -58,6 +86,12 @@ function X:press()
 end
 
 function X:keypressed(key)
+  local k = self.keys -- dinv1
+  if k then
+    if (key == "escape" or key == "backspace") and k.phase == "keys" and #k.name == 0 then self:closeKeys() return true end
+    if k.phase ~= "out" then k:keypressed(key) end
+    return true
+  end
   local A = key == "return" or key == "space" or key == "z" or key == "kpenter"
   local B = key == "escape" or key == "backspace" or key == "x"
   if key == "up" or key == "w" then if self.menu:move(-1) then self:sound("cursor") end
@@ -73,12 +107,19 @@ function X:keypressed(key)
 end
 
 function X:gamepadpressed(b)
+  local k = self.keys -- dinv1: the keyboard's own pad map (D-pad, A, B, X / Y page, START)
+  if k then
+    if b == "b" and k.phase == "keys" and #k.name == 0 then self:closeKeys() return true end
+    if k.phase ~= "out" then k:gamepadpressed(nil, b) end
+    return true
+  end
   local map = { dpup = "up", dpdown = "down", a = "return", b = "escape", leftshoulder = "q", rightshoulder = "e" }
   if map[b] then return self:keypressed(map[b]) end
   return true
 end
 
 function X:touchpressed(x, y)
+  if self.keys then if self.keys.phase ~= "out" then self.keys:touchpressed(nil, x, y) end return true end -- dinv1
   for _, r in ipairs(self.rects or {}) do
     if x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then
       if self.menu.index == r.i then self:press() else self.menu.index = r.i; self:sound("cursor") end
@@ -126,6 +167,13 @@ end
 
 function X:draw()
   local g = love.graphics
+  if self.keys then -- dinv1: XD's keyboard, full screen
+    g.push("all"); g.origin(); g.setShader()
+    local ok = pcall(self.keys.draw, self.keys)
+    g.pop()
+    if ok then return end
+    self.keys = nil
+  end
   g.push("all")
   g.origin()
   g.setShader()

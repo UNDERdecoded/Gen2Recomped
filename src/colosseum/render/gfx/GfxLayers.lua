@@ -60,6 +60,7 @@ local function pdecl()
     "uniform vec4 gxlSpec; // the material's specular colour, w shininess (-1: no specular chain)",
     "uniform float gxlNoTexA; // 1: the base map's ALPHAMAP is NONE (texel alpha unused)",
     "uniform vec4 gxlMat[4]; // uv scale s t, offset s t",
+    "uniform vec4 gxlClamp[4]; // and2: x / y 1 = GX CLAMP on S / T emulated in the shader, z / w half texel (0 = off; CmdlMesh uvClampBox per layer)",
     "uniform vec4 gxlTevA[4]; // TEV: A rgb, w on",
     "uniform vec4 gxlTevB[4]; // B rgb, w C source (0 const, 1 texel colour, 2 texel alpha)",
     "uniform vec4 gxlTevC[4]; // C const rgb, w signed scale",
@@ -139,6 +140,7 @@ local function block(ext, spec)
     local sph = spec and ("gxlOp[%d].w > 4.5"):format(k) or (ext and ("gxlOp[%d].w > 2.5"):format(k) or ("gxlOp[%d].w > 0.5"):format(k))
     t[#t + 1] = ("    if (%s) { // gfx r11: TObj layer %d%s"):format(cond, k + 1, ext and " (EXT)" or "") .. uvExpr
       .. ("        vec2 gxlTc = %s ? suv : gxlUv * gxlMat[%d].xy + gxlMat[%d].zw;\n"):format(sph, k, k)
+      .. ("        gxlTc = mix(gxlTc, clamp(gxlTc, gxlClamp[%d].zw, vec2(1.0) - gxlClamp[%d].zw), gxlClamp[%d].xy); // and2: GX clamp without the sampler (Android)\n"):format(k, k, k)
       .. ("        vec4 gxlT = Texel(gxlTex%d, gxlTc);\n"):format(k)
       .. ("        if (gxlTevA[%d].w > 0.5) { vec3 gxlCc = gxlTevB[%d].w > 1.5 ? vec3(gxlT.a) : (gxlTevB[%d].w > 0.5 ? gxlT.rgb : gxlTevC[%d].rgb); gxlT.rgb = clamp((gxlTevD[%d].rgb + sign(gxlTevC[%d].w) * mix(gxlTevA[%d].rgb, gxlTevB[%d].rgb, gxlCc) + gxlTevD[%d].w) * abs(gxlTevC[%d].w), 0.0, 1.0); }\n"):format(k, k, k, k, k, k, k, k, k, k)
       .. ("        %s = gxlApply(%s, gxlT, gxlOp[%d]);\n    }\n"):format(spec and "gxlS" or "c", spec and "gxlS" or "c", k)
@@ -341,7 +343,7 @@ function L.partHook(sh, p)
     if h then
       -- next-gen variants (ngShade lights the colour afterwards) keep their own highlights: no GX specular there
       h = { tex = {}, tev = sh:hasUniform("gxlTevA"), spec = sh:hasUniform("gxlSpec"), ng = sh:hasUniform("ngRoomLit"),
-        noTexA = sh:hasUniform("gxlNoTexA"), lastNoTexA = 0 }
+        noTexA = sh:hasUniform("gxlNoTexA"), lastNoTexA = 0, clamp = sh:hasUniform("gxlClamp") } -- and2
       for k = 0, L.MAX - 1 do h.tex[k] = sh:hasUniform("gxlTex" .. k) end
       -- GLSL uniforms start at 0 (= phase 0, a layer "on"): switch every slot off once
       sh:send("gxlOp", OFFS[1], OFFS[2], OFFS[3], OFFS[4])
@@ -364,7 +366,8 @@ function L.partHook(sh, p)
         o[1], o[2], o[3], o[4] = lay.op[1], lay.op[2], lay.op[3], lay.op[4]
         m[1], m[2], m[3], m[4] = lay.mat[1], lay.mat[2], lay.mat[3], lay.mat[4]
         if h.tex[k - 1] then
-          pcall(lay.image.setWrap, lay.image, lay.wrapS, lay.wrapT)
+          local tw = require("src.colosseum.render.CmdlMesh").SAMPLER_WRAP_TEST -- and2: (debug only) as CmdlMesh's, to show the shader clamp alone
+          pcall(lay.image.setWrap, lay.image, tw or lay.wrapS, tw or lay.wrapT)
           sh:send("gxlTex" .. (k - 1), lay.image)
         end
         local term
@@ -392,6 +395,13 @@ function L.partHook(sh, p)
     sh:send("gxlOp", OPV[1], OPV[2], OPV[3], OPV[4])
     if h.spec then local on = (p.gxlSpec and not h.ng) and true or false; sh:send("gxlSpec", on and p.gxlSpec or SPECOFF); h.specOn = on end
     sh:send("gxlMat", MATV[1], MATV[2], MATV[3], MATV[4])
+    if h.clamp then -- and2: each layer's GX CLAMP axes in the shader too (the sampler alone did not hold on Android)
+      local CMm = require("src.colosseum.render.CmdlMesh")
+      local emu = CMm.CLAMP_EMU ~= false
+      local off = CMm.CLAMP_OFF
+      sh:send("gxlClamp", emu and layers[1] and CMm.clampBox(layers[1]) or off, emu and layers[2] and CMm.clampBox(layers[2]) or off,
+        emu and layers[3] and CMm.clampBox(layers[3]) or off, emu and layers[4] and CMm.clampBox(layers[4]) or off)
+    end
     if h.tev then
       sh:send("gxlTevA", TA[1], TA[2], TA[3], TA[4])
       if anyTev then

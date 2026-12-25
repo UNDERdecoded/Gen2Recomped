@@ -119,6 +119,7 @@ function M.scatterSpots(seg, def)
         end
         for _, st in ipairs(def.stops or {}) do if (x - st.x) ^ 2 + (zz - st.z) ^ 2 < ((st.r or 200) + 80) ^ 2 then ok = false end end
         for _, b in ipairs(def.buildable or {}) do if (x - b.x) ^ 2 + (zz - b.z) ^ 2 < ((b.r or 150) + 60) ^ 2 then ok = false end end -- postgame15: the BUILD agent's open lots stay clear
+        if ok and seg.bores11 then local B11 = package.loaded["src.colosseum.plus.road.RoadBore11"]; if B11 and B11.blocks and B11.blocks(seg, x, zz, 60) then ok = false end end -- build11: no roadside piece in a tunnel / cave (road/RoadBore11)
         if ok then
           local piece = list[1 + math.floor(hash(n * 11 + side, seed + 7) * #list) % #list]
           out[#out + 1] = { piece, x, zz, math.floor(hash(n * 13 + side, seed + 9) * 360), 1 + hash(n * 17 + side, seed + 11) * 0.9 }

@@ -160,94 +160,167 @@ end
 M.hopPlan = hopPlan
 
 local function arcY(t) return M.VY * t - 0.5 * M.G * t * t end
+M.arcY = arcY
 
-function M.plan(env)
+-- jump2 (user 2026-12-23: "jump should allow you to control his position while in the air"): THE FLIGHT from any moment
+-- of a jump - M.plan (the take-off) and WesJump's steering (a re-plan each frame the stick changes the velocity) both use
+-- it, so the ring, the take-off and the steered flight follow one rule. The horizontal velocity (vx, vz) holds (momentum)
+-- unless a wall / person stops it: then the body SLIDES along it (the blocked axis' velocity is dropped - no sticking to a
+-- wall). The landing rules are round 1's (area: a walkable floor within MAX_UP / MAX_DROP of the take-off, clear to stand;
+-- walk: the walking rules under the arc). A flight that would end badly returns false + why: WesJump keeps the last good
+-- flight then, so Wes can never be steered into water, a pit, a wall's top or off the map.
+-- env = { coll, r, h, cyls, area (bool), y0 (the take-off's height), dt? }
+-- s   = { x, y, z, vx, vz, vy (area), t (s since the take-off), gy (walk: the ground under the arc) }
+-- -> true, flight { mode, pts = { { t, x, y, z, vx, vz, vy }, ... }, T (the landing's t), land = { x, y, z }, why, stopped }
+--  | false, why
+local function slide(blocked, x, z, vx, vz, dt)
+  local nx, nz = x + vx * dt, z + vz * dt
+  if not blocked(nx, nz) then return nx, nz, vx, vz, false end
+  if vx ~= 0 and not blocked(nx, z) then return nx, z, vx, 0, true end
+  if vz ~= 0 and not blocked(x, nz) then return x, nz, 0, vz, true end
+  return x, z, 0, 0, true
+end
+M.slide = slide
+
+function M.fly(env, s)
   local c = env.coll
-  if not (c and c.floorAt) then return hopPlan(env, "no collision") end
-  if not env.move then return hopPlan(env, "standing") end
+  if not (c and c.floorAt) then return false, "no collision" end
   local kind = M.kind(c)
   local r, h = env.r or 4, env.h or 17
-  local fr = math.rad(env.facing or 0)
-  local hx, hz = math.sin(fr), math.cos(fr)
-  local x0, y0, z0 = env.x, env.y, env.z
-  local inArea = env.inArea or function() return false end
-  local area = (kind ~= "disc") and (inArea(x0, z0) or inArea(x0 + hx * M.D, z0 + hz * M.D) or inArea(x0 + hx * M.D * 0.5, z0 + hz * M.D * 0.5))
-  local pts = { { 0, x0, y0, z0 } }
-  local x, z, y = x0, z0, y0
-  local t = 0
-  local moving = true
-  local dt = M.DT
-  if area then
-    local vy = M.VY
-    while t < M.MAX_TIME do
+  local dt = env.dt or M.DT
+  local y0 = env.y0 or s.y
+  local x, y, z, vx, vz = s.x, s.y, s.z, s.vx or 0, s.vz or 0
+  local t = s.t or 0
+  local stopped = false
+  if env.area then
+    local vy = s.vy or M.VY
+    local pts = { { t, x, y, z, vx, vz, vy } }
+    local t1 = t + M.MAX_TIME
+    while t < t1 do
       t = t + dt
       local yPrev = y
       vy = vy - M.G * dt
       y = y + vy * dt
-      if moving then
-        local nx, nz = x + hx * M.VH * dt, z + hz * M.VH * dt
-        if M.wall3D(c, nx, y, nz, r, h, env) then moving = false else x, z = nx, nz end
+      if vx ~= 0 or vz ~= 0 then
+        local hit
+        x, z, vx, vz, hit = slide(function(nx, nz) return M.wall3D(c, nx, y, nz, r, h, env) end, x, z, vx, vz, dt)
+        stopped = stopped or hit
       end
       if vy < 0 then
         local okF, fy, ft = pcall(c.floorAt, c, x, z, yPrev + 0.01, 0)
         if okF and fy and fy >= y then
           -- touched down
-          if not M.walkableT(ft, kind) then return hopPlan(env, "lands on a slope / water") end
-          if fy < y0 - M.MAX_DROP then return hopPlan(env, "too deep") end
-          if fy > y0 + M.MAX_UP + 0.5 then return hopPlan(env, "too high") end
+          if not M.walkableT(ft, kind) then return false, "lands on a slope / water" end
+          if fy < y0 - M.MAX_DROP then return false, "too deep" end
+          if fy > y0 + M.MAX_UP + 0.5 then return false, "too high" end
           -- the landing spot must be clear for a standing body (walls at the floor, people)
-          if M.wall3D(c, x, fy + 0.6, z, r * 0.9, h, env) then return hopPlan(env, "no room to land") end
-          pts[#pts + 1] = { t, x, fy, z }
-          return { mode = "area", pts = pts, T = t, land = { x, fy, z }, up = fy - y0, drop = y0 - fy, dist = sqrt((x - x0) ^ 2 + (z - z0) ^ 2), why = "landed" }
+          if M.wall3D(c, x, fy + 0.6, z, r * 0.9, h, env) then return false, "no room to land" end
+          pts[#pts + 1] = { t, x, fy, z, vx, vz, vy }
+          return true, { mode = "area", pts = pts, T = t, land = { x, fy, z }, why = "landed", stopped = stopped }
         end
       end
-      if y < y0 - M.MAX_DROP - 2 then return hopPlan(env, "falls too far") end
-      pts[#pts + 1] = { t, x, y, z }
+      -- falling past a ledge's top with the body's edge over it (the centre still off it): eased back off the rim, the way
+      -- it came (else a landing "in" the ledge's side) - a steered flight brushes rims often
+      if vy < 0 and M.wall3D(c, x, y, z, r, h, env) then
+        local sp = sqrt(vx * vx + vz * vz)
+        local ux, uz = 0, 0
+        if sp > 1e-3 then ux, uz = -vx / sp, -vz / sp end
+        local freed = false
+        local dirs = (sp > 1e-3) and { { ux, uz } } or {}
+        for a = 0, 315, 45 do dirs[#dirs + 1] = { math.sin(math.rad(a)), math.cos(math.rad(a)) } end
+        for _, d in ipairs(dirs) do
+          for k = 1, math.ceil(r + 1) * 2 do
+            local nx, nz = x + d[1] * k * 0.5, z + d[2] * k * 0.5
+            if not M.wall3D(c, nx, y, nz, r, h, env) then x, z, freed = nx, nz, true; break end
+          end
+          if freed then break end
+        end
+        if not freed then return false, "caught on a rim" end
+        vx, vz, stopped = 0, 0, true
+      end
+      if y < y0 - M.MAX_DROP - 2 then return false, "falls too far" end
+      pts[#pts + 1] = { t, x, y, z, vx, vz, vy }
     end
-    return hopPlan(env, "never lands")
+    return false, "never lands"
   end
   -- WALK mode: the ground Wes could walk, the arc drawn over it
   local T = 2 * M.VY / M.G
-  local gy = y0
+  local gy = s.gy or y0
   local STEP = M.STEP
+  local pts = { { t, x, gy + max(0, arcY(t)), z, vx, vz, M.VY - M.G * t } }
   while t < T - 1e-9 do
     t = min(T, t + dt)
-    if moving then
-      local nx, nz = x + hx * M.VH * dt, z + hz * M.VH * dt
-      local okP, px, pz = pcall(c.pushWalls, c, nx, gy, nz, r, h)
-      local blocked = not okP or abs(px - nx) > 0.3 or abs(pz - nz) > 0.3
-      local fy, ft
-      if not blocked then
-        local okF
-        okF, fy, ft = pcall(c.floorAt, c, nx, nz, gy, STEP)
-        if not okF or not fy or not M.walkableT(ft, kind) or fy < gy - 40 then blocked = true end
-      end
-      if not blocked then
+    if vx ~= 0 or vz ~= 0 then
+      local fyAt = {}
+      local function blocked(nx, nz)
+        local okP, px, pz = pcall(c.pushWalls, c, nx, gy, nz, r, h)
+        if not okP or abs(px - nx) > 0.3 or abs(pz - nz) > 0.3 then return true end
+        local okF, fy, ft = pcall(c.floorAt, c, nx, nz, gy, STEP)
+        if not okF or not fy or not M.walkableT(ft, kind) or fy < gy - 40 then return true end
         for _, n in ipairs(env.cyls or {}) do
-          if (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then blocked = true; break end
+          if (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then return true end
         end
+        fyAt[1], fyAt[2], fyAt[3] = nx, nz, fy
+        return false
       end
-      if blocked then moving = false else x, z, gy = nx, nz, fy end
+      local hit
+      x, z, vx, vz, hit = slide(blocked, x, z, vx, vz, dt)
+      stopped = stopped or hit
+      if fyAt[1] == x and fyAt[2] == z then gy = fyAt[3] end
     end
-    pts[#pts + 1] = { t, x, gy + max(0, arcY(t)), z }
+    pts[#pts + 1] = { t, x, gy + max(0, arcY(t)), z, vx, vz, M.VY - M.G * t }
   end
   pts[#pts][3] = gy
-  return { mode = "walk", pts = pts, T = T, land = { x, gy, z }, up = gy - y0, drop = y0 - gy, dist = sqrt((x - x0) ^ 2 + (z - z0) ^ 2), why = moving and "walked" or "stopped" }
+  return true, { mode = "walk", pts = pts, T = t, land = { x, gy, z }, why = stopped and "stopped" or "walked", stopped = stopped }
 end
 
--- the plan's point at time t -> x, y, z, u (0..1 of the flight)
+-- the take-off's flight mode: AREA when the take-off / the flat landing / the middle lies in a jump area
+function M.areaFor(env, hx, hz)
+  if M.kind(env.coll) == "disc" then return false end
+  local inArea = env.inArea or function() return false end
+  local x0, z0 = env.x, env.z
+  return (inArea(x0, z0) or inArea(x0 + hx * M.D, z0 + hz * M.D) or inArea(x0 + hx * M.D * 0.5, z0 + hz * M.D * 0.5)) and true or false
+end
+
+function M.plan(env)
+  local c = env.coll
+  if not (c and c.floorAt) then return hopPlan(env, "no collision") end
+  if not env.move then return hopPlan(env, "standing") end
+  local fr = math.rad(env.facing or 0)
+  local hx, hz = math.sin(fr), math.cos(fr)
+  local x0, y0, z0 = env.x, env.y, env.z
+  local area = M.areaFor(env, hx, hz)
+  local fenv = { coll = c, r = env.r, h = env.h, cyls = env.cyls, area = area, y0 = y0 }
+  local ok, fl = M.fly(fenv, { x = x0, y = y0, z = z0, vx = hx * M.VH, vz = hz * M.VH, vy = M.VY, t = 0, gy = y0 })
+  if not ok then return hopPlan(env, fl) end
+  local lx, ly, lz = fl.land[1], fl.land[2], fl.land[3]
+  local why = fl.why
+  if fl.mode == "walk" then why = fl.stopped and "stopped" or "walked" end
+  return { mode = fl.mode, pts = fl.pts, T = fl.T, land = fl.land, up = ly - y0, drop = y0 - ly, dist = sqrt((lx - x0) ^ 2 + (lz - z0) ^ 2), why = why, area = area }
+end
+
+-- the plan's point at time t -> x, y, z, u (0..1 of the flight); jump2: a flight may start mid-jump (pts[1][1] > 0)
 function M.at(plan, t)
   local pts = plan.pts
-  if t <= 0 then local p = pts[1]; return p[2], p[3], p[4], 0 end
+  local t0 = pts[1][1]
+  if t <= t0 then local p = pts[1]; return p[2], p[3], p[4], (plan.T > 0) and t0 / plan.T or 0 end
   if t >= plan.T then local p = pts[#pts]; return p[2], p[3], p[4], 1 end
   -- samples are (nearly) evenly spaced: a guess, then a walk
   local n = #pts
-  local i = max(1, min(n - 1, floor(t / plan.T * (n - 1)) + 1))
+  local i = max(1, min(n - 1, floor((t - t0) / (plan.T - t0) * (n - 1)) + 1))
   while i > 1 and pts[i][1] > t do i = i - 1 end
   while i < n - 1 and pts[i + 1][1] < t do i = i + 1 end
   local a, b = pts[i], pts[i + 1]
   local k = (b[1] > a[1]) and (t - a[1]) / (b[1] - a[1]) or 1
   return a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, t / plan.T
+end
+
+-- jump2: the flight's velocity at time t -> vx, vz, vy (the sample at / before t; a hop plan's samples carry none: 0, 0, arc)
+function M.velAt(plan, t)
+  local pts = plan.pts
+  local best = pts[1]
+  for i = 1, #pts do if pts[i][1] <= t then best = pts[i] else break end end
+  return best[5] or 0, best[6] or 0, best[7] or (M.VY - M.G * t)
 end
 
 -- the plan's apex height above its start (for the camera / tests)

@@ -206,7 +206,8 @@ end
 -- the public part of a member record (what other members are told)
 function P.publicMember(m)
   return { pid = m.pid, name = m.name, tid = m.tid, look = m.look, pos = m.pos,
-           host = m.pid == P.HOST_PID or nil, busy = m.busy or nil }
+           host = m.pid == P.HOST_PID or nil, busy = m.busy or nil,
+           v = m.verified or nil } -- priv1: the name is the hub-verified account name (WorldVis)
 end
 
 return P

@@ -178,6 +178,7 @@ function A:draw(vp, view, opts)
   for k, v in pairs(opts or {}) do o[k] = v end
   o.view = MM.mul4(view, w)
   o.lights = (o.lights39 and (o.lights39.at and o.lights39:at(self.lit39 and self.lit39[1] or self.x, (self.lit39 and self.lit39[2] or self.y or 0) + 10, self.lit39 and self.lit39[3] or self.z) or o.lights39)) or self.m.rec.lights -- xd39o3: a scene file's lights win, seen from the character (XD's opening: src/xd/Xd39Lights); xd39o5: lit39 = where a re-rooted rider's body is (Xd16Opening.rootOn)
+  if o.lights19 then local l19 = o.lights19(self, w); if l19 then o.lights = l19 end end -- xd39o19: XD battle - the stage's light set in this actor's model space (src/xd/Xd39BLight; nil in Colosseum)
   o.noSort = true
   return mesh:draw(MM.mul4(vp, w), o)
 end

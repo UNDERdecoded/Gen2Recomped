@@ -288,7 +288,7 @@ function WorldHost:adoptChannel(ch, address)
   self.nextRelay = (self.nextRelay or 1) + 1
   local m = { peerId = key, channel = ch, state = "pending", at = self:now(), address = address or "relay", relay = true }
   self.byPeer[key] = m
-  self:sendTo(m, self:infoMessage())
+  self:sendTo(m, (self.vis or self.gate) and (self.vis or self.gate):infoFor(m) or self:infoMessage()) -- priv1: + this connection's ticket challenge (priv2: or the player-host gate's, WorldGate)
   Logger.info("world: a guest arrived through the relay (%s)", key)
   return m
 end
@@ -309,7 +309,8 @@ function WorldHost:infoMessage()
   table.sort(services)
   return { type = "w_info", world = { id = self.world.id, name = self.world.name,
                                       cap = self.world.cap, public = self.world.public or false,
-                                      services = services } }
+                                      services = services,
+                                      chans = require("src.online.world.WorldVis").channels(self) } } -- priv1: the chat channels this host routes
 end
 
 function WorldHost:inviteFields()
@@ -361,7 +362,7 @@ end
 -- `filter(member)` refuses
 function WorldHost:broadcast(msg, channel, skip, filter)
   for _, m in pairs(self.members) do
-    if m ~= skip and (not filter or filter(m)) then self:sendTo(m, msg, channel) end
+    if m ~= skip and (not filter or filter(m)) and (not self.vis or self.vis:passes(m, msg)) then self:sendTo(m, msg, channel) end -- priv1: never about someone this member can't see (WorldVis)
   end
 end
 
@@ -427,6 +428,8 @@ function WorldHost:onHello(member, msg)
   else
     member.verdict = "full"
   end
+  if self.gate and not member.isLocal then if not member.gateOk then return self.gate:hello(member, msg) end self.gate:apply(member) end -- priv2: MY GAME (private / friends / public) vs the joiner's hub-verified name (WorldGate)
+  if self.vis then self.vis:hello(member, msg) end -- priv1: hub world ticket -> verified account name + view mode (WorldVis)
   -- the same player again (a dropped connection they came back on): the
   -- old record goes, so nobody is in the world twice
   local id = type(msg.id) == "string" and msg.id or nil
@@ -450,7 +453,7 @@ function WorldHost:onHello(member, msg)
   member.state = "in"
   self.members[member.pid] = member
   self:sendTo(member, { type = "w_welcome", you = member.pid,
-                        world = self:infoMessage().world, roster = self:roster() })
+                        world = self:infoMessage().world, roster = self.vis and self.vis:rosterFor(member) or self:roster() }) -- priv1: only who it may see
   self:broadcast({ type = "w_join", member = P.publicMember(member) }, 0, member)
   self:emit({ kind = "join", pid = member.pid, name = member.name })
   Logger.info("world: %s joined as %d (%d/%d)", member.name, member.pid, self:count(), self.world.cap)
@@ -554,7 +557,7 @@ function WorldHost:onPos(member, msg)
     -- stand now (their in-map steps only went to that map)
     for _, m in pairs(self.members) do
       local p = m.pos
-      if m ~= member and p and p.m == pos.m then
+      if m ~= member and p and p.m == pos.m and (not self.vis or self.vis:knows(member, m)) then -- priv1
         self:sendTo(member, { type = "w_pos", pid = m.pid, m = p.m, x = p.x, y = p.y,
                               f = p.f, mv = p.mv, d = p.d, s = p.s })
       end
@@ -606,6 +609,7 @@ function WorldHost:onChat(member, msg)
   if self.filterChat then
     text = require("src.online.world.ChatFilter").censor(text)
   end
+  if msg.ch ~= nil and require("src.online.world.WorldVis").route(self, member, msg, text) then return end -- priv1: TEAM / GROUP / FRIENDS / whisper channels
   self:broadcast({ type = "w_chat", pid = member.pid, name = member.name, text = text })
   self:emit({ kind = "chat", pid = member.pid, name = member.name, text = text })
 end
@@ -638,6 +642,7 @@ function WorldHost:onInvite(member, msg)
   end
   if not P.MODES[msg.mode] then return no("bad mode") end
   if not to or to == member then return no("not here") end
+  if self.vis and not (self.vis:canSee(member, to) and self.vis:knows(member, to)) then return no("not here") end -- priv1
   -- the asker's own window makes it self-busy: only its session counts;
   -- the asked player counts busy either way (talking, a scene, a menu ...)
   if member.sbusy or to.busy then return no("busy") end
@@ -850,6 +855,8 @@ end
 function WorldHost:update()
   if self.state == "closed" then return self.state end
   local now = self:now()
+  if self.vis then pcall(self.vis.update, self.vis) end -- priv1: re-check who sees whom when the hub's friends / groups / modes change
+  if self.gate then pcall(self.gate.update, self.gate) end -- priv2: the hub's answers about joiners (WorldGate)
   local c = self.connector
   if c then
     c:update()
@@ -903,7 +910,7 @@ function WorldHost:update()
         local m = { peerId = rec.id, channel = ch, state = "pending", at = now,
                     address = rec.address }
         self.byPeer[rec.id] = m
-        self:sendTo(m, self:infoMessage())
+        self:sendTo(m, (self.vis or self.gate) and (self.vis or self.gate):infoFor(m) or self:infoMessage()) -- priv1: + this connection's ticket challenge (priv2: or the player-host gate's, WorldGate)
       end
     end
     for peerId, m in pairs(self.byPeer) do

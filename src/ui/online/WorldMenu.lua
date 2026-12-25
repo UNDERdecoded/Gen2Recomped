@@ -76,7 +76,16 @@ function WorldMenu:rows()
     local rows = { { label = "ENTER A CODE", go = "join" } }
     local okO, OH = pcall(require, "src.online.OfficialHub")
     if okO and OH.enabled() then rows[#rows + 1] = { label = OH.NAME, act = "official" } end
+    -- priv3: a PRIVATE / FRIENDS world's guest code, typed before ENTER A CODE (kept after the official row: joinPick index 2 = official)
+    rows[#rows + 1] = { label = "GUEST CODE", value = self.joinPass or "NONE", act = "guest_enter" } -- priv3
+    if self.joinPass then rows[#rows + 1] = { label = "CLEAR GUEST CODE", act = "guest_clear" } end -- priv3
     rows[#rows + 1] = { label = "BACK", go = "root" }
+    return rows
+  elseif st == "guest" then -- priv3: the host's GUEST CODE (show / regenerate)
+    local v, live = W.guestLabel()
+    local rows = { { label = "GUEST CODE", value = v, disabled = true } }
+    if live then rows[#rows + 1] = { label = "NEW CODE", act = "guest_new" } end
+    rows[#rows + 1] = { label = "BACK", go = "inworld" }
     return rows
   elseif st == "hostSetup" then
     return {
@@ -108,6 +117,7 @@ function WorldMenu:rows()
     if s.host then
       rows[#rows + 1] = { label = "BANS", go = "bans" }
       rows[#rows + 1] = { label = "SHOW CODE", act = "code" }
+      rows[#rows + 1] = { label = "GUEST CODE", value = (W.guestLabel()), go = "guest" } -- priv3
     end
     if c:hasService("gts") then rows[#rows + 1] = { label = "GTS", act = "gts" } end
     -- the 4-player multi over the world's relay (the same rows as the Union Room)
@@ -217,7 +227,7 @@ function WorldMenu:join()
   require("src.ui.online.LongCodeEntry").open(self.game, {
     title = "WORLD CODE", myLanIp = Util.lanIP(), allowShort = false,
     onDone = function(invite)
-      local s, why = world().joinWorld(menu.game, invite)
+      local s, why = world().joinWorld(menu.game, invite, { pass = menu.joinPass }) -- priv3: + the typed guest code
       if not s then
         menu:go("joinPick")
         menu.notice = tostring(why)
@@ -226,6 +236,31 @@ function WorldMenu:join()
       menu:go("joining")
     end,
     onCancel = function() menu:go("joinPick") end,
+  })
+end
+
+-- priv3: GUEST CODE - the joiner types one (the code keyboard: pad, keys,
+-- touch; six symbols, the same alphabet as world codes) or clears it; the
+-- host makes a NEW CODE (the old one stops letting new players in)
+function WorldMenu:guestAct(act)
+  local menu = self
+  if act == "guest_clear" then
+    self.joinPass = nil
+    self.index = 1
+    return
+  end
+  if act == "guest_new" then
+    local code = world().newGuestCode()
+    self.notice = code and ("New guest code: " .. code .. "\nThe old one no longer works.") or "No guest code needed."
+    return
+  end
+  require("src.ui.online.LongCodeEntry").open(self.game, {
+    title = "GUEST CODE", max = 6, allowShort = true, allowDirect = false,
+    onDone = function(invite)
+      menu.joinPass = type(invite) == "table" and type(invite.raw) == "string" and invite.raw or nil
+      menu.notice = menu.joinPass and "Now ENTER A CODE: the guest code goes with it." or nil
+    end,
+    onCancel = function() end,
   })
 end
 
@@ -298,6 +333,7 @@ function WorldMenu:activate(row)
     self:joinOfficial()
     return
   end
+  if act == "guest_enter" or act == "guest_clear" or act == "guest_new" then return self:guestAct(act) end -- priv3
   if act == "name" then
     self.editing = not self.editing
   elseif act == "cap" then

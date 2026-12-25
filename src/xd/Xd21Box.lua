@@ -256,6 +256,9 @@ function M.install(XS)
   -- watches the TAKEN flag (M1_houseB_1F's ev_get_cd) runs once the lines are over
   local oUpd = XS.update
   XS.update = function(s, dt, ...)
+    -- xd37s: Field:placeNpcs builds a NEW actor list (after the floor load and whenever the scripts' rows change),
+    -- which dropped the shown treasures (D5_factory_1F's chests: shown, never drawn); re-join them to each new list
+    if s.f and s.f.box21 and s.f.npcs and s.f._box21List ~= s.f.npcs then s.f._box21List = s.f.npcs; pcall(M.sync, s) end
     if M.busy and s.f and s.f.box21 then
       local ev = s.f.events
       M.idle = (ev and (ev.box or ev.phase)) and 0 or ((M.idle or 0) + (dt or 0))

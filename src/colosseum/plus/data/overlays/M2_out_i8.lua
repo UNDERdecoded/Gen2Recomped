@@ -7,10 +7,14 @@ return {
   kind = "overlay",
   room = "M2_out",
   npcs = {
-    { id = "i8_sable", char = 113, x = 40, y = 0, z = 200, f = 200, talk = "i8.talk_sable", name = "i8.sable_name", when = OFFER },
-    { id = "sq42_rhea", char = 47, x = 66, y = 0, z = 196, f = 200, talk = "sq42.talk_rhea", name = "sq42.rhea_name", when = OFFER },
+    -- town1: z 200 -> 208: SQ17's JEB stands on 40,200 from i3.done on - both can be shown (spawn-guard scan, 2026-12-23)
+    -- townfit1: SABLE and his relay set on the east side of the canyon lane, by the winding house (40,208 / 52,190 stood in
+    -- the lane from the world-map arrival up into town; a first try on the west side put him in the Fortune Teller's doorway);
+    -- the relay rack at 0.35 (0.5 = a 30 u cabinet); RHEA a step into the lane's edge to make room
+    { id = "i8_sable", char = 113, x = 52, y = 0, z = 206, f = 200, talk = "i8.talk_sable", name = "i8.sable_name", when = OFFER },
+    { id = "sq42_rhea", char = 47, x = 42, y = 0, z = 190, f = 200, talk = "sq42.talk_rhea", name = "sq42.rhea_name", when = OFFER }, -- townfit1: was 66,196
   },
   props = {
-    { id = "i8_relay", piece = "legends.relay_rack", x = 52, y = 0, z = 190, f = 270, scale = 0.5, when = OFFER },
+    { id = "i8_relay", piece = "legends.relay_rack", x = 64, y = 0, z = 196, f = 270, scale = 0.35, when = OFFER }, -- townfit1: was 52,190 / 0.5
   },
 }

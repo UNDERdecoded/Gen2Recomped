@@ -107,7 +107,7 @@ function M.build(dat, env, skipRoots)
     if ok and res and #res.meshes > 0 then
       local bytes, info = Cmdl.build(res, function(tex) return env.texture(tex.image) end)
       if info and info.joints and info.joints > 0 then
-        local clips = RP.clips(dat, set, info.joints)
+        local clips = RP.clips(dat, set, info.joints, res.skel) -- xd31c: res.skel (Instance12 copy joints' tracks)
         local id = env.digest(bytes):sub(1, 20)
         local file = env.modelDir .. id .. ".cmdl"
         env.write(file, env.compress(bytes))

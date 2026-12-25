@@ -32,6 +32,11 @@ M.ROW = { x = 149, y = 255, w = 342, h = 39, pitch = 48, inner = { 179, 6, 293, 
 M.RAILX = { 103, 529 }
 M.FADE = 0.45
 M.CIRC_A, M.TEXT_K = 0.7, 1.08 -- the panel's circuits dimmer, the words a size up (f241, by eye)
+-- xd53m: Dolphin g53item (kit xd/menus51, f540 ITEM STORAGE / f1660 the top page) draws the question and the rows in a bold,
+-- compact font (font 1 like OPTIONS' labels; the cached texts carry no code 7 - the window's own font, RECONSTRUCTED: not read);
+-- the port drew font 0 x 1.08 (thin, wide spaces, ~5 px low). nil FONT53 = the old draw.
+M.FONT53, M.K53, M.DY53, M.QDY53 = 1, 1.0, 0, 0 -- (run i53b: rows / question at Dolphin's x / y within ~1 px)
+M.ROW.dot[3] = 22 -- xd53m: the red cursor dot ~20 px in Dolphin f540, the port's ~14 at 16 (centre kept: dot = centre x, y, size)
 M.stats = { drawn = 0 }
 
 local pieces = {
@@ -147,7 +152,9 @@ function M.draw(ui, f, u, ox, oy, s)
   g.setColor(M.EDGE); g.rectangle("fill", X(Q.x), Y(qy), Q.w * s, Q.h * s, Q.h / 2 * s, Q.h / 2 * s)
   g.setColor(M.GREY); g.rectangle("fill", X(Q.x + 2), Y(qy + 2), (Q.w - 4) * s, (Q.h - 4) * s, (Q.h / 2 - 2) * s, (Q.h / 2 - 2) * s)
   local qt = (Hm.fmt(Hm.sys(f, mode.q) or "?")[1] or {})[1] or ""
-  ui.g:text(0, qt, X(Q.text[1]), Y(qy + Q.text[2] - Q.y - 5), { scale = M.TEXT_K * s, color = { 1, 1, 1, 1 } })
+  local f53, k53 = 0, M.TEXT_K -- xd53m: the words in font 1 at scale 1 (Dolphin g53item f540 / 1660: bold, compact)
+  if M.FONT53 then local ok, F = pcall(require, "src.xd.Xd51Font"); if ok then f53, k53 = F.resolve(ui, M.FONT53), M.K53 end end
+  ui.g:text(f53, qt, X(Q.text[1]), Y(qy + Q.text[2] - Q.y - 5 + (M.FONT53 and M.QDY53 or 0)), { scale = k53 * s, color = { 1, 1, 1, 1 } })
   -- the rows
   local sel = u.phase == "items" and (u.isel or 1) or M.rowOf(u.sel or 1)
   for i, id in ipairs(mode.texts) do
@@ -158,7 +165,7 @@ function M.draw(ui, f, u, ox, oy, s)
     g.setColor(M.EDGE); g.rectangle("fill", X(I[1]), Y(y + I[2]), I[3] * s, I[4] * s, I[4] / 2 * s, I[4] / 2 * s)
     g.setColor(i == sel and M.SEL or { 0, 0, 0, 1 }); g.rectangle("fill", X(I[1] + 1), Y(y + I[2] + 1), (I[3] - 2) * s, (I[4] - 2) * s, (I[4] / 2 - 1) * s, (I[4] / 2 - 1) * s)
     if i == sel then pcall(require("src.xd.Xd10Menu").cursor, ui, X(R.dot[1] - R.dot[3] / 2), Y(y + R.dot[2] - R.dot[3] / 2), R.dot[3] * s) end
-    ui.g:text(0, Hm.label(f, id, "?"), X(R.text), Y(y + I[2] + 2), { scale = M.TEXT_K * s, color = { 1, 1, 1, 1 } })
+    ui.g:text(f53, Hm.label(f, id, "?"), X(R.text), Y(y + I[2] + 2 + (M.FONT53 and M.DY53 or 0)), { scale = k53 * s, color = { 1, 1, 1, 1 } }) -- xd53m: f53 / k53 / DY53
   end
   -- the fade in from black
   local t0 = u.t49 or 0

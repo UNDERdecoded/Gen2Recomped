@@ -284,6 +284,13 @@ function M.glyph(ui, which, x, y, h)
     for _, b in ipairs(parts) do
       local r, g, bb = p.data:getPixel(math.floor((b[1] + b[3]) / 2), math.floor(b[2] + (b[4] - b[2]) * 0.25))
       if g > r + 0.2 and g > bb then gl.A = gl.A or b elseif r > g + 0.25 and r > bb + 0.2 then gl.B = gl.B or b end
+      if b[1] <= 4 and b[2] <= 4 then gl.X = gl.X or b end -- xd50m: the top-left part is X (the grey X on its dark disc; the name screen's "X lower")
+    end
+    do -- xd50m: by place when the colour test misses (the name screen drew no A / B: the sample hit the white letter): the lower row's first two discs, left to right
+      local low = {}
+      for _, b in ipairs(parts) do if b[2] >= p.h * 0.4 and (b[3] - b[1]) >= 12 then low[#low + 1] = b end end
+      table.sort(low, function(a, c) return a[1] < c[1] end)
+      gl.A = gl.A or low[1]; gl.B = gl.B or low[2]
     end
     p.glyphs13 = gl
   end

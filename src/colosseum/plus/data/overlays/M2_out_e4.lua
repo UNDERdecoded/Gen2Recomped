@@ -6,13 +6,14 @@ return {
   kind = "overlay",
   room = "M2_out",
   npcs = {
-    { id = "e4_gret", char = 53, x = 100, y = 0, z = 226, f = 0, talk = "e4.well_pyrite", name = "e4.gret_name", when = OPEN },
+    -- townfit1: the well group moved ~24 u north-east: its ring / bucket stood on LQ12's WINDING HOUSE corner and winch (68,222)
+    { id = "e4_gret", char = 53, x = 98, y = 0, z = 204, f = 0, talk = "e4.well_pyrite", name = "e4.gret_name", when = OPEN },
   },
   props = {
     -- the old well: a ring of flat stones, a dry bucket; KESSIT DRILLING's line: its collar post and the pipe running east
-    { id = "e4_well_ring_pyrite", piece = "desert.rock_flat_a", x = 78, y = 0, z = 210, f = 0, scale = 0.55, solid = false, when = OPEN },
-    { id = "e4_well_bucket_pyrite", piece = "pyrite.barrel", x = 66, y = 0, z = 220, f = 0, scale = 0.55, solid = false, when = OPEN },
-    { id = "e4_well_collar_pyrite", piece = "cipher_lab.pipe_post_a", x = 92, y = 0, z = 204, f = 0, scale = 0.9, when = OPEN },
-    { id = "e4_well_line_pyrite", piece = "pyrite.pipe_l", x = 114, y = 0, z = 202, f = 90, scale = 0.85, solid = false, when = OPEN },
+    { id = "e4_well_ring_pyrite", piece = "desert.rock_flat_a", x = 100, y = 0, z = 190, f = 0, scale = 0.55, solid = false, when = OPEN }, -- townfit1: was 78,210
+    { id = "e4_well_bucket_pyrite", piece = "pyrite.barrel", x = 90, y = 0, z = 194, f = 0, scale = 0.55, solid = false, when = OPEN }, -- townfit1: was 66,220
+    { id = "e4_well_collar_pyrite", piece = "cipher_lab.pipe_post_a", x = 110, y = 0, z = 184, f = 0, scale = 0.9, when = OPEN }, -- townfit1: was 92,204
+    { id = "e4_well_line_pyrite", piece = "pyrite.pipe_l", x = 112, y = 0, z = 200, f = 0, scale = 0.85, solid = false, when = OPEN }, -- townfit1: was 114,202 f90
   },
 }

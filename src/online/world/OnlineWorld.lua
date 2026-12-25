@@ -115,6 +115,7 @@ local function newClient(game, opts)
     net = opts.net, job = opts.job, name = name, tid = tid, look = look, pos = pos,
     hello = function() return hello end,
     identity = function(worldId) return Identity.forWorld(worldId) end,
+    pass = opts.pass, -- priv2: a PRIVATE / FRIENDS world's guest code (WorldGate)
   })
   c.pump = function() OnlineWorld.tick() end
   return c, hello
@@ -169,6 +170,7 @@ function OnlineWorld.hostWorld(game, spec)
   local host = WorldHost.new({ world = world, store = store, hello = hello, data = game.data,
                                connector = copts, relayListen = OnlineWorld.relayAddress(game) }) -- upd6
   client.net = host:localClientNet()
+  if spec.gate ~= false then pcall(function() require("src.online.world.WorldGate").attach(host, spec.gate) end) end -- priv2: MY GAME private / friends / public at admission
   client.state = "greeting"
   for name, factory in pairs(OnlineWorld.serviceFactories) do
     if name == "gts" and spec.gts == false then factory = nil end
@@ -189,7 +191,10 @@ function OnlineWorld.joinWorld(game, invite, opts)
   if OnlineWorld.session then OnlineWorld.leave() end
   local InviteCode = require("src.online.InviteCode")
   local Util = require("src.online.net.Util")
+  local pass = type(opts.pass) == "string" and opts.pass or nil -- priv2
   if type(invite) == "string" then
+    local code, p = invite:match("^(.-)%s*%+%s*(%w+)%s*$") -- priv2: "<world code>+<guest code>"
+    if code and code ~= "" then invite, pass = code, p end
     local decoded, why = InviteCode.decode(invite, Util.lanIP())
     if not decoded then return nil, why end
     invite = decoded
@@ -211,7 +216,7 @@ function OnlineWorld.joinWorld(game, invite, opts)
                                        allowRelay = relayAddr and (room or invite.nonce) and true or false,
                                        relayNonce = (not room) and invite.nonce or nil,
                                        relayAddress = relayAddr })
-  local client = newClient(game, { job = job })
+  local client = newClient(game, { job = job, pass = pass }) -- priv2: + guest code
   OnlineWorld.session = { game = game, client = client, invite = invite, prompts = {},
                           startedAt = os.time() }
   OnlineWorld.ensureHooks()
@@ -232,6 +237,29 @@ function OnlineWorld.inviteCode()
     s.code, s.codeWarning, s.codeFor = display, warning, c
   end
   return s.code, s.codeWarning
+end
+
+-- priv2: the hosted world's GUEST CODE (WorldGate) when MY GAME isn't PUBLIC
+-- and the host has a Link Hub name; friends without a Link Hub name join with
+-- "<world code>+<guest code>"
+function OnlineWorld.guestCode()
+  local s = OnlineWorld.session
+  local g = s and s.host and s.host.gate
+  if not g or not g:hostName() or g:access() == "public" then return nil end
+  return g:guestCode()
+end
+
+-- priv3: the host's world menu - NEW CODE (the old one stops working for new
+-- joiners) and the GUEST CODE row's value
+function OnlineWorld.newGuestCode()
+  local s = OnlineWorld.session
+  local g = s and s.host and s.host.gate
+  if not g or not g:hostName() or g:access() == "public" then return nil end
+  return g:newGuestCode()
+end
+function OnlineWorld.guestLabel()
+  local s = OnlineWorld.session
+  return require("src.online.world.WorldGate").label(s and s.host and s.host.gate)
 end
 
 -- the session is over (left, kicked, lost): clean up and say why

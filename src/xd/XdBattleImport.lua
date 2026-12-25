@@ -227,6 +227,7 @@ function B.tables(commonRel)
       end
       out.battles[i] = { kind = byte(s, o + 1), style = byte(s, o + 3), field = byte(s, o + 8), name = u32(s, o + 0x0C),
         music = u32(s, o + 0x10), sides = sides }
+      out.battles[i].trans = u32(s, o + 0x14) -- xdcache34: +0x14 the transition row (0x801F16D0 lwz 0x14) into doc.trans (Trans7.rowForXd)
     end
   end
   off, n = slotTable(m, tabs, B.SLOT.fields, B.ROW.fields, s)
@@ -253,6 +254,7 @@ function B.tables(commonRel)
         acc = byte(s, o + 5), chance = byte(s, o + 6), contact = byte(s, o + 7), power = byte(s, o + 0x1A),
         effect = u16(s, o + 0x1C), name = u32(s, o + 0x20), desc = u32(s, o + 0x2C) } -- xd38m: + the description id (+0x2C, 0x8013D4DC field 0x22 -> 0x8013DD78)
       if out.moves[i].pri and out.moves[i].pri >= 128 then out.moves[i].pri = out.moves[i].pri - 256 end
+      out.moves[i].anim = u16(s, o + 0x32) -- xdcache34: the ANIMATION row (XdMoves1.seqRow; Shadow moves 356..373 -> id - 1). FROM DATA: 0-based +0x32 of the 0x38-byte row (the u16 at +0x34 is 0x0100 for POUND; xdmoves1's "+0x34" counted from the row's +0x02 field)
       do local c = byte(s, o + 0x14); if c == 1 or c == 2 then out.moves[i].cat = c end end -- xd40b7: +0x13 a Shadow move's category (0x8013E7F0: 1 physical / 2 special; other moves 0 = by type), Xd40Shadow
     end
   end
@@ -307,6 +309,66 @@ local function dolRows(dol, addr, rows, names)
     if name then out[k] = name end
   end
   return out
+end
+
+-- xdcache34: start.dol tables FROM CODE. The transition table 0x804137C0 (0x801F155C: 12-byte rows, count [r13 - 0x78B8]:
+-- +0 u8 copy, +2 u16 sound, +4 f32 time, +8 the setter) and the move effect-class table 0x803FCC88 (0x18-byte rows by move
+-- id, +0x10 the class function; rows end where +0x10 is not in a text section).
+B.TRANS_TABLE, B.TRANS_COUNT_SDA = 0x804137C0, -0x78B8
+B.MOVE_CLASS_TABLE, B.MOVE_CLASS_ROW, B.MOVE_CLASS_MAX = 0x803FCC88, 0x18, 400
+local function dolMap(dol)
+  local secs, text = {}, {}
+  for i = 0, 17 do
+    local off, a, size = u32(dol, i * 4), u32(dol, 0x48 + i * 4), u32(dol, 0x90 + i * 4)
+    if size and size > 0 then secs[#secs + 1] = { off = off, addr = a, size = size }; if i < 7 then text[#text + 1] = secs[#secs] end end
+  end
+  local function at(addr, n) for _, sc in ipairs(secs) do if addr >= sc.addr and addr + (n or 4) <= sc.addr + sc.size then return sc.off + addr - sc.addr end end end
+  local function isCode(v) for _, sc in ipairs(text) do if v >= sc.addr and v < sc.addr + sc.size then return true end end return false end
+  return at, isCode, text
+end
+local function f32(s, o)
+  local v = u32(s, o); if not v then return nil end
+  local sign = v >= 0x80000000 and -1 or 1
+  local e, m = math.floor(v / 0x800000) % 0x100, v % 0x800000
+  if e == 0xFF then return nil end
+  if e == 0 then return sign * m * 2 ^ -149 end
+  return sign * (1 + m / 0x800000) * 2 ^ (e - 127)
+end
+function B.dolTables(dol)
+  if type(dol) ~= "string" then return nil, nil end
+  local at, isCode, text = dolMap(dol)
+  local r13
+  for _, sc in ipairs(text) do
+    for k = 0, sc.size - 8, 4 do
+      local w = u32(dol, sc.off + k)
+      if w and math.floor(w / 0x10000) == 0x3DA0 then
+        local w2 = u32(dol, sc.off + k + 4)
+        if w2 and math.floor(w2 / 0x10000) == 0x61AD then r13 = (w % 0x10000) * 0x10000 + w2 % 0x10000; break end
+      end
+    end
+    if r13 then break end
+  end
+  local trans
+  local oc = r13 and at(r13 + B.TRANS_COUNT_SDA)
+  local count = oc and u32(dol, oc)
+  if count and count > 0 and count < 256 then
+    trans = {}
+    for i = 0, count - 1 do
+      local o = at(B.TRANS_TABLE + i * 12, 12)
+      if not o then break end
+      local t = f32(dol, o + 4)
+      trans[i] = { copy = byte(dol, o + 1), sound = u16(dol, o + 2), time = t and math.floor(t * 1000 + 0.5) / 1000, setter = u32(dol, o + 8) }
+    end
+  end
+  local classes
+  for m = 0, B.MOVE_CLASS_MAX - 1 do
+    local o = at(B.MOVE_CLASS_TABLE + m * B.MOVE_CLASS_ROW + 0x10)
+    local v = o and u32(dol, o)
+    if not (v and isCode(v)) then break end
+    classes = classes or {}
+    classes[m] = v
+  end
+  return trans, classes
 end
 
 function B.speciesModels(dol, names, count) return dolRows(dol, B.SPECIES_MODELS, count or 415, names) end
@@ -368,6 +430,7 @@ function B.build(imp, commonRel, dol)
   doc.pkx = { species = B.speciesModels(dol, imp.archiveNames4, math.max(nsp > 0 and nsp or 415, 0x1A2)), models = imp.pkx4 or {} } -- xd28s: + the form rows 0x19D .. 0x1A1 (0x1A1 = an unpurified Shadow LUGIA, Xd28Dark)
   doc.trainerModels = B.trainerModels(dol, imp.archiveNames4)
   doc.starter = B.starter(dol)
+  do local okT, tr, cl = pcall(B.dolTables, dol); if okT then doc.trans, doc.moveClasses = tr, cl end end -- xdcache34: the transition rows + the move effect classes
   -- a battle field's stage: the row's word that is the id of a "_bf" archive (RECONSTRUCTED: which word)
   for _, fr in pairs(doc.fields) do
     for _, v in ipairs({ fr.w10, fr.w14, fr.w0 }) do

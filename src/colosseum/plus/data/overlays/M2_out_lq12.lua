@@ -22,7 +22,8 @@ return {
       } },
   },
   npcs = {
-    { id = "lq12_odell", char = 16, x = 40, y = 0, z = 276, f = 90, talk = "lq12k.talk_odell", name = "lq12k.odell_name", when = { all = { OFFER, NOT_DONE } } },
+    -- townfit1: ODELL 40,276 -> 54,250 (he stood on the world-map arrival's camera line, beside Wes's arrival spot)
+    { id = "lq12_odell", char = 16, x = 54, y = 0, z = 250, f = 90, talk = "lq12k.talk_odell", name = "lq12k.odell_name", when = { all = { OFFER, NOT_DONE } } },
     { id = "lq12_dray", char = 41, x = 68, y = 0, z = 246, f = 270, trainer = "lq12k.dray", sight = 56, name = "lq12k.dray_name",
       when = { all = { { flag = "lq12k.powered" }, { flag = "lq12k.key", is = false } } } },
   },
@@ -49,8 +50,9 @@ return {
     { id = "lq12_cage_frame", piece = "under.lamp_platform_small", x = 90, y = 0, z = 264, f = 270, solid = false, scale = 0.7 },
     { id = "lq12_bell", piece = "lights.red_light_bar", x = 80, y = 30, z = 252, f = 270, solid = false },
     { id = "lq12_post", piece = "cipher_lab.pipe_post_b", x = 74, y = 0, z = 278, f = 270 },
-    { id = "lq12_lamp", piece = "lights.barrel_lantern", x = 72, y = 0, z = 288, f = 0, solid = false },
-    { id = "lq12_crates", piece = "pyrite.crate_stack_barrel", x = 72, y = 0, z = 300, f = 270, scale = 0.55 },
-    { id = "lq12_drum", piece = "under.barrels_pair", x = 56, y = 0, z = 300, f = 0, scale = 0.7, solid = false },
+    -- townfit1: the lamp, crates and drums back against the east wall (72,288 / 72,300 / 56,300 filled the arrival camera's foreground)
+    { id = "lq12_lamp", piece = "lights.barrel_lantern", x = 84, y = 0, z = 286, f = 0, solid = false },
+    { id = "lq12_crates", piece = "pyrite.crate_stack_barrel", x = 88, y = 0, z = 304, f = 270, scale = 0.55 },
+    { id = "lq12_drum", piece = "under.barrels_pair", x = 76, y = 0, z = 300, f = 0, scale = 0.7, solid = false },
   },
 }

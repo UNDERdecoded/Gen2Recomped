@@ -28,6 +28,11 @@
 local M = {}
 M.OFF = false
 M.FLAG = true            -- the battle's mode flag (+0x76 = -1 for every handler)
+-- cbfx2 (COLO-BFX-2, Dolphin RAM of battle 17 TRUDLY, states cb2d / cb2f): the six handlers' +0x76 are NOT all the same -
+-- the player's trainer and both POKeMON (placed at game -x, turned +pi/2) hold -1, the foe's three (+x, -pi/2) hold +1;
+-- the shot record 0x804673A0 agrees (player shots yaw = turn - a, foe shots turn + a). So with the flag set only the
+-- player's side is "far" (round 36 had the foe's). M.PER_SIDE = false restores round 10's every-handler rule.
+M.PER_SIDE = true        -- cbfx2
 M.stats = { shots = 0, flipped = 0 }
 
 local function has(v, b) return math.floor((v or 0) / b) % 2 == 1 end
@@ -37,6 +42,7 @@ M.has = has
 function M.far(h, seq)
   if M.OFF or not h then return h and h.far end
   if seq and seq.cam and has(seq.flags, 4) then return h.far end -- world-placed: unchanged (see above)
+  if M.PER_SIDE then return (M.FLAG and not h.far) and true or false end -- cbfx2: flag 1 = the player's side only
   return M.FLAG and true or false
 end
 

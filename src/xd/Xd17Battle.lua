@@ -28,7 +28,22 @@ M.OFF = false
 M.HOLD40 = true -- xd40b4
 M.EASE = 4.0          -- the framing's ease (1 / s)
 M.SHAKE, M.SHAKE_T = 1.6, 0.35
+-- xdcatch8: the battle cameras' near plane. FROM DOLPHIN RAM (kit bfx10 mem1): every live HSD camera object, the fov-55
+-- battle ones included, has near 0.1 / far 32768; the port's 2 cut the floor in the low ball land / shake shots (eye ~1 u
+-- up) -> a black band at the bottom. XDCATCH8_NEAR=0 = the old 2.
+M.NEAR68 = (os.getenv("XDCATCH8_NEAR") == "0") and 2 or 0.1
 M.ANIM_RATE = 60      -- camera animation frames a second (xd40b4: ONE a 60 Hz tick, MEASURED - Dolphin bfx1 mvA: wzx_jisin_damage's 100-frame camera runs f126..~f226, then holds; round 17 had 0.5 a tick)
+-- xd40b17: XD's Dolphin frame dumps are 30 a second, not 60 (MEASURED from Dolphin's own movie headers: bfx1 b224a.dtm VI
+-- count 1201 / input count 2400 = the pad polled twice a VI, 600 dumped PNGs = ONE dumped frame per 2 VIs; mvA 4972 VIs /
+-- 2486 PNGs; every bfx1 dump = records / 4; COLO-BFX-7's audio dump gives the same for Colosseum). So xd40b4's "100 camera
+-- frames over 100 dumped frames" is 100 frames in 200 ticks = 0.5 a tick = 30 a second - the same rate as the battle
+-- clips (MotionRate1 0.5 a tick, FROM CODE) and as Colosseum's battle camera (BattleCam36.ANIM_RATE 0.5, FROM CODE
+-- 0x80176C78), and the spot look shows camera and clip in step (Xd22Spot). Every xd40b3..b11 rate that was measured on
+-- dumped frames read as ticks was 2x: the camera (60 -> 30), the motion words (quarter -> half ticks, as Xd56Timing found
+-- from the sound log in real seconds), the snag steps' half-tick records / one-frame-a-tick clips / camera (Xd40Bfx),
+-- the colour keys (Xd40Cam.COLRATE11 4 -> 2). XD17RATE=0 (env) or M.RATE17 = false restores the xd40b4..b16 rates.
+M.RATE17 = not (os.getenv and os.getenv("XD17RATE") == "0")
+if M.RATE17 then M.ANIM_RATE = 30 end -- xd40b17
 M.stats = { sendOuts = 0, camAnims = 0, banks = 0, shakes = 0, entries = 0, intro = 0 }
 
 local function lerp(a, b, t) return a + (b - a) * t end
@@ -52,15 +67,36 @@ local function SP() return require("src.colosseum.battle.fx.SeqPlayer1") end
 -- ended - no ball flight), every sequence lasted to its row's last word (the 8 s cap). Only the rows SeqPlayer1 reads
 -- (the record starts, the sequence's length); the joint words and the raw document are unchanged.
 M.WORD_TICKS = 0.25
+if M.RATE17 then M.WORD_TICKS = 0.5 end -- xd40b17: a word is a quarter clip frame and a clip frame 2 ticks (clips at 0.5 a tick; Dolphin's dumped frames are 2 ticks) = half a tick (Xd56Timing's MOVE_WORD_TICKS, sound log in seconds; sn9's release word 458 -> 229 ticks = dumped frame ~115)
 -- xd40b5: the records stay on the sequence's own clock - the camera animation and the battler's motion start at 0, so a
 -- record whose aligned key falls before 0 (the throw's ball path: release key 152 on word 458 / 4 = tick 114.5) starts at
 -- once part-way, instead of every record being pushed later by that amount (WzxWalk's shift: the release came 37 ticks
 -- after the camera's follow shot). MEASURED: Dolphin sn9 - the ball leaves the hand at sequence tick ~115-118.
 M.NO_SHIFT = true
+M.KEEP_LOST14 = true -- xd40b14: see M.unshift
+-- xd40b18: a sequence's camera animation is scaled about its battler by the battler's SIZE CLASS (FROM CODE 0x801A6EA8:
+-- 0x801A711C -> 0x801D42C4; 1 when the head's flags hold 0x20000000; world-placed heads (flag 4) keep 1). Same table as
+-- the evolution's (Xd30Evo.sizeScale / colosseum_cam36 evo34: -2 0.5, -1 0.75, 0 1, 1 1.333, 2 2, 3 3.25). Off: XD18SEQSCALE=0.
+M.SEQSCALE18 = not (os.getenv and os.getenv("XD18SEQSCALE") == "0")
+function M.seqScale(self, s)
+  local a = s and s.a
+  if not (self and self.f and a and a.archive) then return 1 end
+  local E = require("src.xd.Xd30Evo")
+  local okK, ev = pcall(E.evoK, self.f)
+  local cls = a.info and tonumber(a.info.size)
+  if cls == nil then local okC, c = pcall(E.sizeClass, self.f, a.archive); cls = okC and c or 0 end
+  local sc = E.sizeScale(okK and ev or nil, cls, s.def and s.def.flags)
+  M.stats.seqScale18 = sc
+  return sc
+end
+M.DEDUPE15 = not (os.getenv and os.getenv("XD15DEDUPE") == "0") -- xd40b15: the send-out's OPEN / OUT once (SnagFx1's phases), not again from M.sendOut
 M.AURA_KEEP = false -- xd40b6: the plain Shadow aura is not kept on (M.update; Dolphin sn9 / l401a)
 function M.unshift(s)
   local W = require("src.colosseum.battle.fx.WzxWalk")
   local st = W.starts(s.def, s.row and s.row.t, true)
+  if M.KEEP_LOST14 then -- xd40b14: a record that would END before the clock's 0 (wzx_monsterball_out's 18-joint lightning model, align key 1 = 88 -> -88..0, never shown; Dolphin b224g 596..622 shows it as the POKeMON lands) keeps the shifted starts
+    for i, r in ipairs(s.def.recs) do local l = W.length(r); if l > 0 and st[i] + l <= 0 then M.stats.keptShift14 = (M.stats.keptShift14 or 0) + 1; return end end
+  end
   local len = 0
   for i, r in ipairs(s.def.recs) do local e = st[i] + W.length(r); if e > len then len = e end end
   local mt = 0
@@ -103,12 +139,17 @@ function M.install()
   pcall(function() require("src.colosseum.battle.fx.Fx1").install() end)
   pcall(function() require("src.xd.Xd37Fx").install() end) -- xd37b: XD's generator scale (size class), the snag throw's clip
   pcall(function() require("src.xd.Xd18Battle").install() end) -- xd40b5: the 3.2 banks' PICTURES (Xd18Battle's SeqPlayer1.image hook) were installed only by a battle's attach - the chamber / ceremony / evolution (Xd17Battle.install alone) ran the particles with no images: nothing drawn
+  pcall(function() require("src.xd.Xd49Idle").install() end) -- xd49s: XD's idle camera (0x801A5BA8 / 0x801A5CD0) in the command phase; installed first = innermost, every other camera wrapper wins
   pcall(function() require("src.xd.Xd40Bfx").install() end) -- xd40b: the stage turned to XD's axes, the snag's HUD / steps, the tutorial snag
+  pcall(function() require("src.xd.Xd60Catch").install() end) -- xdcatch1: world snag steps' ball turned with the world camera (not sideways); a wild catch's land hides the POKeMON (camera no longer inside it)
   pcall(function() require("src.xd.Xd40Cam").install() end) -- xd40b7: XD's code-built attack / damage shot (0x801A6EA8) for sequences with no camera (needs cam36 `xd40`)
+  pcall(function() require("src.xd.Xd40Open").install() end) -- xd40b19: the send-out OPEN on the throwing trainer (Dolphin RAM), its shot's box centre + player-side mirror (0x801A6EA8)
   pcall(function() require("src.xd.Xd40Strip").install() end) -- xd40b8: type-6 particles drawn as ribbons (PSYCHIC's rings)
   local P = SP()
   P.xdRows = function(f) return M.rowsDoc(f) end -- xd40b5: the timing words in ticks (M.WORD_TICKS)
   do local oNew = P.new; P.new = function(app, ...) local s = oNew(app, ...); if s and app and app.xd17 and M.NO_SHIFT then pcall(M.unshift, s) end; return s end end -- xd40b5
+  pcall(function() require("src.xd.Xd56Timing").install() end) -- xdaud4: a move's sequences re-timed from Dolphin's sound log (half-tick words, the end-marker gate, the damage shift)
+  pcall(function() require("src.xd.XdMoves1").install() end) -- xdmoves1: the Shadow moves' sequence row = move row +0x34 (move - 1; FROM DATA), XDMOVES1ROW=0 = old
   P.xdBank = function(app, s, i, r, src, groups)
     local W = require("src.colosseum.battle.fx.WzxWalk")
     local ok18, done18 = pcall(require("src.xd.Xd18Battle").bank, app, s, i, r, src, groups) -- xd18: the real 3.2 particles / GPT1 banks on Ps35
@@ -186,6 +227,11 @@ function M.ballName(m)
   return BALLS[tonumber(b) or 4] or "monsterball"
 end
 
+-- xd40b14: NO Shadow event at the send-out. FROM CODE: 0x80205C9C (the aura event by kind: 0 -> 0x3A, 1 -> 0x88,
+-- 2 -> 0x57, else 0xD9) has 12 direct callers (0x80226350..0x802269D0), all with kind 0 / 1 / 2 - never 0xD9; the
+-- send-out plays none of them (Dolphin b224g 561..681: TEDDIURSA orange, the aura only from the "?!" look, 841..).
+-- The port's 0xD9 / 0x88 at every Shadow send-out turned TEDDIURSA pink (Tint4 keys). true = the old behaviour.
+M.SHADOW_OUT14 = false -- xd40b14
 function M.sendOut(self, m, side)
   local a = self.actors[m]
   if not a then return end
@@ -193,6 +239,13 @@ function M.sendOut(self, m, side)
   local D = SP().data(self.f)
   local open = "wzx_" .. ball .. "_open"
   if not (D and D.names and D.names[open]) then ball = "monsterball"; open = "wzx_monsterball_open" end
+  local BA = require("src.colosseum.battle.BattleApp")
+  local okS, SF = pcall(require, "src.colosseum.battle.fx.SnagFx1")
+  if M.DEDUPE15 and BA._fxSnag1 and okS and not SF.OFF then -- xd40b15: SnagFx1 (the send-out phases: OPEN waited, then OUT, the POKeMON shown at OUT) already plays both sequences; here only the entry motion, when OUT shows the POKeMON
+    M.stats.sendOuts = M.stats.sendOuts + 1; M.stats.dedupe15 = (M.stats.dedupe15 or 0) + 1
+    self.xd17.pending[#self.xd17.pending + 1] = { at = self.t + 4, mon = m, show15 = true }
+    return
+  end
   local s = startSeq(self, open, a)
   M.stats.sendOuts = M.stats.sendOuts + 1
   local wait = s and math.min(1.2, (s.len or 30) / 60) or 0
@@ -222,13 +275,14 @@ function M.update(self, dt)
   X.shake = math.max(0, (X.shake or 0) - dt)
   local keep = {}
   for _, p in ipairs(X.pending) do
-    if self.t >= p.at then
+    if self.t >= p.at or (p.show15 and self.actors[p.mon] and not self.actors[p.mon].hidden and self.t >= (p.t15 or 0)) then -- xd40b15: show15 = when SnagFx1's OUT shows it (at = a safety net)
       local a = self.actors[p.mon]
       if a then
-        startSeq(self, p.out, a)
+        if p.out then startSeq(self, p.out, a) end -- xd40b15: (show15 entries have no OUT of their own)
+        pcall(function() require("src.xd.Xd40Cam").startOut(self, a) end) -- xd40b16: OUT's code-built shot (0x801A6EA8; Dolphin b224g 586..626)
         -- a Shadow POKeMON's send-out: the battle event 0xD9 (wzx_dark_pokemon_battle02, loaded by 0x80205C9C;
         -- Colosseum's send-out uses its kind 3 = this sequence for a Shadow POKeMON, 0x8022E6F0)
-        if p.mon.shadowId and not p.mon.purified then M.startSeq(self, "wzx_dark_pokemon_battle02", a); M.stats.shadowOuts = (M.stats.shadowOuts or 0) + 1 end -- xd18: through M (Xd18Battle: Reverse Mode's 0x88)
+        if M.SHADOW_OUT14 and p.mon.shadowId and not p.mon.purified then M.startSeq(self, "wzx_dark_pokemon_battle02", a); M.stats.shadowOuts = (M.stats.shadowOuts or 0) + 1 end -- xd18: through M (Xd18Battle: Reverse Mode's 0x88)
         -- the ENTRY motion (row 1) as it comes out (RECONSTRUCTED timing)
         local BA = require("src.colosseum.battle.BattleApp")
         if a.info and a.info.mot and a.info.mot[1] then
@@ -313,9 +367,17 @@ function M.target(self)
       do local ok40, y40 = pcall(require("src.xd.Xd40Bfx").worldYaw); if ok40 and y40 then yaw = y40 end end -- xd40b: XD's world -> port turn is RotY(+90) (the stage's, Xd39Krane's), not Colosseum's -90
       do local ok37, wx, wz = pcall(require("src.xd.Xd37Fx").worldAt, self, s); if ok37 and wx then bx, bz = wx, wz end end -- xd37b: the snag steps' world shots on the ball (it lands at the POKeMON here)
     elseif M.MIRROR_FAR and (a.z or 0) < 0 then mir = -1; M.stats.mirrorCams = (M.stats.mirrorCams or 0) + 1 end
+    if not world and M.SEQSCALE18 then -- xd40b18: FROM CODE 0x801A711C: a battler-placed camera animation is scaled by 0x801D42C4 (the size class) unless the head's flags hold 0x20000000; world shots (flag 4) keep 1 (0x801A70B8)
+      local sc = M.seqScale(self, s)
+      if sc ~= 1 then ex, ey, ez, ax, ay, az = ex * sc, ey * sc, ez * sc, ax * sc, ay * sc, az * sc end
+    end
     local e1, e3 = rotY(ex, ez, yaw)
     local a1, a3 = rotY(ax, az, yaw)
     e1, a1 = e1 * mir, a1 * mir -- xd18
+    if not world then -- xd40b19: FROM CODE 0x801A6EA8 + Dolphin RAM: the send-out OPEN's base += box centre (flag 0x4000), player-side x mirror (Xd40Open)
+      local okO, ox, oy, oz, m19 = pcall(function() return require("src.xd.Xd40Open").camAdjust(self, s) end)
+      if okO and ox then e1, a1 = e1 * m19 + ox, a1 * m19 + ox; e3, a3 = e3 + oz, a3 + oz; ey, ay = ey + oy, ay + oy end
+    end
     M.stats.camAnims = M.stats.camAnims + 1
     return { bx + e1, (world and 0 or (a.y or 0)) + ey, bz + e3 }, { bx + a1, (world and 0 or (a.y or 0)) + ay, bz + a3 }, fov, true
   end
@@ -382,7 +444,7 @@ function M.view(self, vw, vh)
   end
   local MM = require("src.colosseum.render.ModelMesh")
   local view = MM.lookAt(e[1], e[2], e[3], t[1], t[2], t[3])
-  return MM.mul4(MM.perspective(math.rad(X.fov or 40), vw / vh, X.near39 or 2, 4000), view), view -- xd39o: Xd39Krane's close-up sets a nearer plane while it runs
+  return MM.mul4(MM.perspective(math.rad(X.fov or 40), vw / vh, X.near39 or M.NEAR68, 4000), view), view -- xd39o: Xd39Krane's close-up sets a nearer plane while it runs; xdcatch8: M.NEAR68
 end
 
 return M

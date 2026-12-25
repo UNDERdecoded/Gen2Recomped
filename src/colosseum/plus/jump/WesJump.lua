@@ -16,7 +16,11 @@
 -- into a wall / water / a pit / off the map - an impossible jump becomes a hop), then
 --   CROUCH 0.12 s (the body dips, knees bend, arms swing back) -> AIR (the arc; launch / tuck / fall poses, plus/jump/
 --   JumpPose) -> LAND 0.20 s (squash, a dust puff, a thump) -> back to the clip.
--- Wes cannot be steered in the air (fixed length); input is held off while he jumps (f.autoMove), the camera's height
+-- jump2 (user 2026-12-23: "control his position while in the air, currently it's too wonky"): AIR CONTROL - the stick
+-- (keys, pad, the phone's stick: Field:readMove read raw under our f.autoMove) pulls the velocity toward it at M.AIR_ACC
+-- (momentum kept, no snap), each change re-planned by JumpPhys.fly so a steered flight never ends in water / a pit / a wall;
+-- walls are slid along; the facing turns toward the velocity at M.AIR_TURN; the landing ring follows the steered landing.
+-- (round 1: Wes could not be steered in the air.) Input is held off while he jumps (f.autoMove), the camera's height
 -- follows a smoothed line between take-off and landing (no bob with the arc). RUI and the walking POKeMON: on a jump
 -- that changes level or crosses a gap they wait at the take-off, then HOP after him along their own arcs (Rui with the
 -- same pose set solved on her skeleton) and pick up the follow from the landing; on flat ground they just walk.
@@ -40,6 +44,12 @@ M.TAKEOFF_SOUND = 0x3C5  -- the disc's short sound the bike's JUMP plays (by ref
 M.NEAR = 90            -- u: the touch button / the prompt show this close to a jump area
 M.COMP_LIFT = 12       -- u: a companion's hop over the higher end
 M.CAM_ARC = 0.5        -- the share of the arc the camera's height follows (smoothed; the rest stays on the take-off -> landing line)
+M.AIR_STEER = true     -- jump2: air control on
+M.AIR_ACC = 330        -- jump2: u/s2 - how fast the stick changes the velocity in the air (0 -> full speed in ~0.33 s)
+M.AIR_TURN = 520       -- jump2: deg/s - the facing's turn toward the velocity in the air
+M.AIR_TURN_MAX = 115   -- jump2: deg - a velocity further round than this (a braked / reversed jump) leaves the facing alone
+M.REPLAN_DT = 1 / 60   -- jump2: the steered re-plan's step (the take-off keeps JumpPhys.DT)
+M.LAND_RUN = 0.6       -- jump2: the landing's length share when the stick is held (run on out of it)
 M.stats = { jumps = 0, hops = 0, area = 0, walk = 0, landed = 0, falls = 0, compHops = 0, refused = 0, posed = 0, requests = 0, puffs = 0 }
 M.st = nil             -- the jump in progress
 M.log = {}
@@ -136,6 +146,26 @@ local function stickHeading(f)
   return math.deg(math.atan2(dx, dz))
 end
 
+-- jump2: the stick as a world direction under our own f.autoMove (BUILD's OutpostPlace reads it the same way)
+-- -> hx, hz (unit), mag | nil
+local function stickVec(f)
+  local am = f.autoMove
+  f.autoMove = nil
+  local ok, ix, iy, mag = pcall(f.readMove, f)
+  f.autoMove = am
+  if not ok or not mag or mag <= 0.15 then return nil end
+  local yaw = f.camYaw or 0
+  local fx, fz = -sin(yaw), -cos(yaw)
+  local rx, rz = cos(yaw), -sin(yaw)
+  local dx, dz = fx * iy + rx * ix, fz * iy + rz * ix
+  local l = sqrt(dx * dx + dz * dz)
+  if l < 1e-3 then return nil end
+  return dx / l, dz / l, min(1, mag)
+end
+M.stickVec = stickVec
+local function angDiff(a, b) local d = (b - a) % 360; if d > 180 then d = d - 360 end; return d end
+local function turnTo(cur, want, maxStep) local d = angDiff(cur or 0, want); if abs(d) <= maxStep then return want end; return (cur or 0) + (d > 0 and maxStep or -maxStep) end
+
 -- people as cylinders for the planner ({ x, z, r, y, h })
 local function cylinders(f)
   local out = {}
@@ -170,7 +200,8 @@ function M.start(session, f, how, forceHeading)
     move = heading ~= nil, inArea = inArea, cyls = cylinders(f) }
   local okP, plan = pcall(Phys.plan, env)
   if not okP or not plan then plan = Phys.hopPlan(env, "plan error: " .. tostring(plan)) end
-  if heading then p.facing = heading end
+  local turnFrom = p.facing -- jump2: no snap - the crouch turns Wes to the take-off heading
+  if heading and not M.AIR_STEER then p.facing = heading end
   M.stats.jumps = M.stats.jumps + 1
   M.stats[plan.mode] = (M.stats[plan.mode] or 0) + 1
   if plan.mode == "hop" then M.stats.hops = M.stats.hops end
@@ -178,8 +209,12 @@ function M.start(session, f, how, forceHeading)
   -- (a model whose own deep crouch is in the pose set lowers its hips itself: the body is not dropped then)
   local P = Pose.byFile[(p.m and p.m.rec and p.m.rec.file) or ""]
   if P and P.dip then H = H * 0.15 end
-  local st = { f = f, session = session, plan = plan, phase = "crouch", t = 0, x0 = p.x, y0 = p.y, z0 = p.z, facing = p.facing,
+  local st = { f = f, session = session, plan = plan, phase = "crouch", t = 0, x0 = p.x, y0 = p.y, z0 = p.z, facing = heading or p.facing,
     H = H, how = how, auto = { 0, 0, 0, false }, camY = (f.camTarget and f.camTarget[2]) or (p.y + 9) }
+  -- jump2: the flight mode for steering (area: the plan's own, or a hop taken inside a jump area)
+  st.turnFrom = turnFrom
+  st.area = plan.mode == "area" or plan.area or (Phys.kind(f.coll) ~= "disc" and inArea ~= nil and inArea(p.x, p.z)) or false
+  st.fly = plan
   f.autoMove = st.auto
   M.st = st
   M.last = { mode = plan.mode, why = plan.why, up = plan.up, drop = plan.drop, dist = plan.dist, T = plan.T, apex = Phys.apex(plan), how = how,
@@ -446,11 +481,67 @@ function M.tick(session, f, dt)
   if st then
     M.step(st, dt)
     M.preview = nil
+    local fl = M.AIR_STEER and st.phase == "air" and st.area and st.fly -- jump2: the ring follows the steered landing
+    if fl and fl.land then M.preview = { x = fl.land[1], y = fl.land[2], z = fl.land[3], level = abs(fl.land[2] - st.y0) > Phys.STEP } end
   else
     M.fallTick(session, f, dt)
     M.previewTick(session, f, dt)
   end
   M.lastY, M.lastX, M.lastZ, M.lastRoom = p.y, p.x, p.z, f.rec
+end
+
+-- jump2: THE TAKE-OFF - the stick at the end of the crouch sets the flight (a stick moved during the crouch counts);
+-- stick free = the plan made at the press (a forward jump keeps its momentum, a hop stays a hop)
+function M.takeoff(st)
+  local f, p = st.f, st.f.player
+  st.env = { coll = f.coll, r = p.radius or 4, h = p.height or 17, cyls = cylinders(f), area = st.area, y0 = st.y0, dt = M.REPLAN_DT }
+  st.steered, st.steerRefused = 0, 0
+  local hx, hz = stickVec(f)
+  if not hx then return end
+  local fr = rad(st.facing or 0)
+  if st.plan.mode ~= "hop" and hx * sin(fr) + hz * cos(fr) > 0.995 then return end -- (the press's own heading: its plan)
+  local area = st.area or (Phys.areaFor({ coll = f.coll, x = st.x0, z = st.z0, inArea = areasOf(f) }, hx, hz))
+  local env = { coll = f.coll, r = st.env.r, h = st.env.h, cyls = st.env.cyls, area = area, y0 = st.y0 }
+  local okC, okF, fl = pcall(Phys.fly, env, { x = st.x0, y = st.y0, z = st.z0, vx = hx * Phys.VH, vz = hz * Phys.VH, vy = Phys.VY, t = 0, gy = st.y0 })
+  if okC and okF then
+    st.fly, st.area, st.env.area = fl, area, area
+    st.facing = math.deg(math.atan2(hx, hz))
+  end
+end
+
+-- jump2: AIR CONTROL - one frame: the velocity pulled toward the stick (M.AIR_ACC), the rest of the flight re-planned from
+-- here; a re-plan that would land badly is refused (the flight held). -> x, y, z, vx, vz, vy, flight
+function M.steer(st, f, dt, x, y, z, vx, vz, vy)
+  local fl = st.fly or st.plan
+  st.apexY = max(st.apexY or y, y)
+  st.pull = 0
+  if st.t >= fl.T or not st.env then return x, y, z, vx, vz, vy, fl end
+  local hx, hz, mag = stickVec(f)
+  if not hx then return x, y, z, vx, vz, vy, fl end
+  local wx, wz = hx * Phys.VH * mag, hz * Phys.VH * mag
+  local dx, dz = wx - vx, wz - vz
+  local d = sqrt(dx * dx + dz * dz)
+  local a = M.AIR_ACC * dt
+  if d > a then dx, dz = dx / d * a, dz / d * a end
+  if d < 0.5 then return x, y, z, vx, vz, vy, fl end
+  local fr = rad(st.facing or 0)
+  st.pull = max(-1, min(1, (dx * sin(fr) + dz * cos(fr)) / max(1e-6, a)))
+  local s = { x = x, y = y, z = z, vx = vx + dx, vz = vz + dz, vy = vy, t = st.t }
+  if not st.env.area then s.gy = y - max(0, Phys.arcY(st.t)) end
+  local t0 = now()
+  local okC, okF, nf = pcall(Phys.fly, st.env, s)
+  local ms = (now() - t0) * 1000
+  M.stats.steerMsMax = max(M.stats.steerMsMax or 0, math.floor(ms * 100 + 0.5) / 100) -- (the phone budget: a re-plan's cost)
+  if okC and okF and nf then
+    st.fly = nf
+    st.steered = (st.steered or 0) + 1
+    M.stats.steered = (M.stats.steered or 0) + 1
+    return x, y, z, s.vx, s.vz, vy, nf
+  end
+  st.steerRefused = (st.steerRefused or 0) + 1
+  M.stats.steerRefused = (M.stats.steerRefused or 0) + 1
+  if not okC then M.steerError = tostring(okF) else M.steerWhy = tostring(nf) end
+  return x, y, z, vx, vz, vy, fl
 end
 
 function M.step(st, dt)
@@ -464,49 +555,92 @@ function M.step(st, dt)
     local u = min(1, st.t / M.CROUCH_T)
     p.x, p.z = st.x0, st.z0
     p.y = st.y0 - M.CROUCH_DROP * H * Pose.ease(u)
+    if M.AIR_STEER then p.facing = st.turnFrom + angDiff(st.turnFrom or 0, st.facing or 0) * Pose.ease(u) end -- jump2: turned, not snapped
     if p.setRole then p:setRole("idle") end
-    pcall(Pose.set, p, "crouch", "crouch", 0, Pose.ease(u))
+    pcall(Pose.set, p, "crouch", "crouch", 0, Pose.ease(u), nil, 0, (M.AIR_STEER and st.plan.mode ~= "hop") and 0.06 * Pose.ease(u) or 0)
     camFollow(f, st, dt, st.y0)
     if u >= 1 then
       st.phase, st.t = "air", 0
       p.y = st.y0
+      if M.AIR_STEER then M.takeoff(st) end
       takeoffSound(f)
       if plan.mode ~= "hop" or true then M.puff(st.x0, st.y0, st.z0, 0.35) end
     end
     return
   end
   if st.phase == "air" then
-    local x, y, z, u = Phys.at(plan, st.t)
+    local fl = st.fly or plan
+    local x, y, z, u = Phys.at(fl, st.t)
+    local vx, vz, vy = Phys.velAt(fl, st.t)
+    if M.AIR_STEER then
+      x, y, z, vx, vz, vy, fl = M.steer(st, f, dt, x, y, z, vx, vz, vy)
+      u = min(1, st.t / max(1e-3, fl.T))
+    end
     p.x, p.y, p.z = x, y, z
+    if M.AIR_STEER then
+      local sp = sqrt(vx * vx + vz * vz)
+      -- (a drift backward is a back-pedal: no spin round in the air)
+      local vh = math.deg(math.atan2(vx, vz))
+      if sp > 12 and abs(angDiff(st.facing or 0, vh)) <= M.AIR_TURN_MAX then st.facing = turnTo(st.facing, vh, M.AIR_TURN * dt) end
+    end
     p.facing = st.facing
     if p.setRole then p:setRole("idle") end
-    local A, B, k = Pose.timeline("air", u)
-    pcall(Pose.set, p, A, B, k, 1)
+    if M.AIR_STEER then
+      -- the body leans into its speed along the facing, and into the stick's pull (back when braking)
+      local fr = rad(st.facing or 0)
+      local fwd = (vx * sin(fr) + vz * cos(fr)) / Phys.VH
+      local A, B, k, C, kc = Pose.airPose(vy, st.t, fl.T - st.t, fwd) -- (a forward jump strides at the top)
+      local want = 0.10 * fwd * (vy > 0 and 1 or 0.5) + 0.16 * (st.pull or 0)
+      st.lean = (st.lean or 0) + (want - (st.lean or 0)) * (1 - math.exp(-dt * 10))
+      st.pose = { A, B, k, C, kc }
+      pcall(Pose.set, p, A, B, k, 1, C, kc, st.lean)
+    else
+      local A, B, k = Pose.timeline("air", u)
+      pcall(Pose.set, p, A, B, k, 1)
+    end
     local e = Pose.ease(u)
-    local base = st.y0 + (plan.land[2] - st.y0) * e
+    local base = st.y0 + (fl.land[2] - st.y0) * e
     camFollow(f, st, dt, base + max(0, y - base) * M.CAM_ARC)
-    if st.t >= plan.T then
+    if st.t >= fl.T then
       st.phase, st.t = "land", 0
-      p.x, p.y, p.z = plan.land[1], plan.land[2], plan.land[3]
-      local fallH = max(0, Phys.apex(plan) + (plan.drop or 0))
+      st.landAt = fl.land
+      p.x, p.y, p.z = fl.land[1], fl.land[2], fl.land[3]
+      local apexY = st.apexY or (st.y0 + Phys.apex(plan))
+      local fallH = max(0, apexY - fl.land[2])
+      st.landT = M.LAND_T
+      if M.AIR_STEER and stickVec(f) then st.landT = M.LAND_T * M.LAND_RUN end -- jump2: run on out of a landing
       M.puff(p.x, p.y, p.z, min(1.4, 0.55 + fallH / 60))
       M.thump(min(1, 0.5 + fallH / 70))
       M.stats.landed = M.stats.landed + 1
-      if st.comp and st.needHop then M.launchCompanions(f, st.comp, plan.land, st.facing) end
+      if M.last then M.last.land, M.last.steered = fl.land, st.steered end
+      if M.AIR_STEER then
+        st.needHop = st.area and ((abs(fl.land[2] - st.y0) > Phys.STEP) or not Phys.walkable(f.coll, { st.x0, st.y0, st.z0 }, fl.land, 4))
+        note(("landed at %.0f,%.0f,%.0f (steered %d, refused %d, fall %.0f)"):format(fl.land[1], fl.land[2], fl.land[3], st.steered or 0, st.steerRefused or 0, fallH))
+      end
+      if st.comp and st.needHop then M.launchCompanions(f, st.comp, fl.land, st.facing) end
       st.comp = nil
     end
     return
   end
   if st.phase == "land" then
-    local u = min(1, st.t / M.LAND_T)
+    local land = st.landAt or plan.land
+    local LT = st.landT or M.LAND_T
+    local u = min(1, st.t / LT)
     local squash = sin(math.pi * min(1, u * 1.15)) -- down and back up
-    p.x, p.z = plan.land[1], plan.land[3]
-    p.y = plan.land[2] - M.LAND_DROP * H * max(0, squash)
-    local A, B, k = Pose.timeline("land", u)
-    pcall(Pose.set, p, A, B, k, 1 - Pose.ease((u - 0.4) / 0.6))
-    camFollow(f, st, dt, plan.land[2])
+    p.x, p.z = land[1], land[3]
+    p.y = land[2] - M.LAND_DROP * H * max(0, squash) * (LT < M.LAND_T and 0.7 or 1)
+    if M.AIR_STEER and st.pose then
+      -- jump2: from the pose the air left off at into the landing squash (no pop), then the clip back
+      local q = st.pose
+      local kc = Pose.ease(u / 0.3)
+      pcall(Pose.set, p, q[1], q[2], q[3], 1 - Pose.ease((u - 0.4) / 0.6), "land", max(q[4] == "land" and q[5] or 0, kc), (st.lean or 0) * (1 - u))
+    else
+      local A, B, k = Pose.timeline("land", u)
+      pcall(Pose.set, p, A, B, k, 1 - Pose.ease((u - 0.4) / 0.6))
+    end
+    camFollow(f, st, dt, land[2])
     if u >= 1 then
-      p.y = plan.land[2]
+      p.y = land[2]
       pcall(Pose.clear, p)
       if f.autoMove == st.auto then f.autoMove = nil end
       M.st = nil
@@ -707,6 +841,7 @@ function M.button(session, f)
   if I13 and I13.overlayShown and I13.overlayShown() and not M.SHOW_BUTTON then return nil end
   local okI, CI = pcall(require, "src.colosseum.ColoInput9")
   if not (okI and CI.touchUi and CI.touchUi()) and not M.SHOW_BUTTON then return nil end
+  do local okB, HB = pcall(require, "src.colosseum.plus.ux.HudBlock"); if okB and HB.up(f) then return nil end end -- hud2: not over the pause menu / a full-screen menu
   if not M.useful(session, f) then return nil end
   local L = f:layout()
   local okA, a = pcall(f.events.aButton, f.events, L)

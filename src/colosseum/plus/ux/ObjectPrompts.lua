@@ -726,9 +726,9 @@ end
 
 -- ---- the 3D pass (from QuestMarkers.draw3d) -------------------------------------------------------------------------------
 local SH = [[
-uniform mat4 viewProj;
-uniform float flipY;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);

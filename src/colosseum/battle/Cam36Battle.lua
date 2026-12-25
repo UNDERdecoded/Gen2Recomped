@@ -22,6 +22,78 @@ local Cam = require("src.colosseum.battle.BattleCam36")
 
 local M = {}
 M.OFF = false
+M.HIT_FOCUS = true -- cbfx2: the damage shot hands the HP-box focus (field/UiFx1Msg.focus) to the target
+M.CMD_SHOT = true -- cbfx4: an idle shot starts the frame the command phase opens (Dolphin m2..m8 cut at f297 with the HUD)
+M.USED_CUT = true -- cbfx9: the "X used MOVE!" box opens on the user (the move's attack shot from the box)
+M.MSG_HIDE = true -- cbfx5: the move's attack + hit shots run without the "X used MOVE!" box (Dolphin cb4h f664..f850)
+-- cbfx5: SPREAD - a move with several targets (EARTHQUAKE, SURF ...) gives each target its own damage shot, and every
+-- hit but the last holds the battle only to the target's damage motion row word 0 (120 ticks on MAKUHITA's row), its
+-- damage sequence playing on under the next one. Dolphin m3 (EARTHQUAKE on 3 targets): the shot cuts f480 / f592 / f712
+-- (112 / 120 ticks), one shared cracked-ground scene. Before: the first target alone had a shot, the battle held
+-- ~4.7 s a target on a frozen view. RECONSTRUCTED: the hold length (the 0x0A 05 wait on word 0), not traced per target.
+-- cbfx8: those "112 / 120 ticks" were DUMPED FRAMES (Dolphin dumps 30 a second = 2 ticks each: 224 / 240 ticks; and
+-- f480 / f592 / f712 were misread cuts - re-measured f470 / f569 / f666). This rule is now only the fallback under
+-- HOLD6 / HOLD8 (no damage sequence found); its 120 is the row's word 0 (code), not a Dolphin fit.
+M.SPREAD = true
+M.SPREAD_TICKS = 120
+function M.spreadTicks(a)
+  local mr = a and a.info and a.info.mot and a.info.mot[8]
+  local w = mr and mr.t and mr.t[1]
+  return (w and w > 0) and w or M.SPREAD_TICKS
+end
+-- cbfx6: HOLD6 - every hit of a spread move (the last one too) holds the battle to its DAMAGE SEQUENCE's record span
+-- (the records' last keys, without the motion's words), not to the motion row's word. MEASURED, Dolphin m3 EARTHQUAKE
+-- on UMBREON / MAKUHITA / SPINARAK: the shots cut f470 / f569 / f666 and the next move's box opens f770 = 96..102 ticks
+-- a target, one each for three different rows, = wzx_jisin_damage's cracked-ground scene key 100 (it is gone at f768);
+-- the port held word 1 (120 / 170 ticks) and the last target its full damage clip (282 ticks, ~4.4 s on a bare floor).
+-- No sequence found -> the cbfx5 rule. HOLD6 = false restores cbfx5.
+M.HOLD6 = true
+function M.seqSpan6(s)
+  if not (s and s.def and s.def.recs and s.starts) then return nil end
+  local W = require("src.colosseum.battle.fx.WzxWalk")
+  local e = 0
+  for i, r in ipairs(s.def.recs) do local x = (s.starts[i] or 0) + W.length(r); if x > e then e = x end end
+  return e > 0 and e or nil
+end
+-- cbfx8: HOLD8 - the hold is the damage sequence's END MARKER (its first type-1 timer: start + ticks, Fx8.waitLen),
+-- not its record span. FROM CODE: the attacker's wait 0x801DA94C polls the sequence's done byte (+0x14 set, +0x15 != -1);
+-- 0x801DB988 counts a running type-1 record as alive (0x801D81CC case 1 0x801D842C: elapsed +0x74 - +0x70 < +0x7C) and
+-- sets +0x15 when it runs out, so the sequence lives exactly to its timer (the clock adds 2 a frame = 60 Hz ticks).
+-- wzx_jisin_damage: rec 5 starts at 30, mode 0, 170 ticks (0x801DC0E4: x frame rate / 60) -> 200 ticks a target.
+-- MEASURED agrees: Dolphin m3 cuts f470 / f569 / f666, box f770 = 97..104 dumped frames = 194..208 ticks (cbfx6's
+-- 100 counted dumped frames as ticks). Not the Fx8 clamp to s.len (a timer record keeps the sequence alive itself).
+-- No end marker -> HOLD6's record span. HOLD8 = false restores cbfx6/7.
+M.HOLD8 = true
+function M.holdSpan8(app, s)
+  if M.HOLD8 and app and app.f and s and s.id then
+    local ok, w = pcall(function() return require("src.colosseum.battle.fx.Fx8").waitLen(app.f, s) end)
+    if ok and type(w) == "number" and w > 0 then M.stats.hold8 = (M.stats.hold8 or 0) + 1; return w end
+  end
+  return M.seqSpan6(s)
+end
+-- the hold of a spread hit on actor a: its damage sequence started on this event, else a flag SeqPlayer1.new reads when it starts it
+function M.hold6(self, a)
+  if not (M.HOLD6 and a) then return false end
+  for i = #(self.fx1seqs or {}), 1, -1 do
+    local s = self.fx1seqs[i]
+    if s.a == a and s.def and s.def.kind == 8 and s.t0 == self.t then
+      local sp = M.holdSpan8(self, s) -- cbfx8: the end marker (was seqSpan6)
+      if sp then a.mark = sp / 2; s.hold8 = sp; M.stats.hold6 = (M.stats.hold6 or 0) + 1; return true end
+    end
+  end
+  a.cbfx6hold = self.t or true -- (SeqPlayer1.new applies it to a damage sequence started within 0.5 s: the 2nd / 3rd targets' start a few frames later)
+  return true
+end
+-- is another of the move's targets still to be hit (a damage motion queued before the next move's attack)?
+function M.moreHits(self, left)
+  for _, q in ipairs(self.queue or {}) do
+    if q.t == "motion" then
+      if q.motion == "damage" and left[q.mon] then return true end
+      if q.motion == "attack" or q.motion == "special" then return false end
+    end
+  end
+  return false
+end
 M.SEND_OUT = "_in" -- the ball sequence whose camera animation a send-out plays (RECONSTRUCTED choice)
 M.stats = { started = 0, idle = 0, sendOut = 0, faint = 0, missing = 0, frames = 0, ms = 0 }
 
@@ -86,7 +158,27 @@ end
 function M.onEvent(self, e)
   local D = Cam.data(self.f)
   if not D then return end
+  local prevT = self.cam36prevEv; self.cam36prevEv = e.t -- cbfx4
+  if M.CMD_SHOT and e.t == "command" and prevT ~= "command" and not self.xd17 and self.cam36live and not self.cam36active then -- cbfx4
+    self.cam36count, self.cam36force = 0, true; M.idle(self, 0); self.cam36force = nil; M.stats.cmdShot = (M.stats.cmdShot or 0) + 1 -- cbfx4
+    return
+  end
   local W = require("src.colosseum.battle.Wzx33")
+  -- cbfx9: the "<mon> used <move>!" box (msg 30349) opens on the user: Dolphin m3 f350 (ESPEON used EARTHQUAKE!) and
+  -- f772..f810 (UMBREON used SURF!) frame the user, static, from the box on; the port kept the last hit's shot to the
+  -- attack motion. MEASURED (Dolphin frames; the game's call site not traced): the move's attack shot starts at the
+  -- box, and restarts at the attack motion as before (its first frames hold, so the restart does not show).
+  if M.USED_CUT and not self.xd17 and e.t == "msg" and e.id == 30349 and e.vars and type(e.vars[0x28]) == "table" and e.vars[0x0F] then
+    local mon = e.vars[0x0F]
+    local wd = W.data(self.f)
+    local r = wd and wd.moves and wd.moves[e.vars[0x28].move]
+    local seq = r and r.attack and seqOf(D, r.attack[1])
+    do local U = require("src.colosseum.battle.UsedBox10"); local nid = U.ON and U.SHOT and D.names and D.names[U.SEQ]; local ns = nid and seqOf(D, nid); if ns then seq = ns; M.stats.usedNoeffect = (M.stats.usedNoeffect or 0) + 1 end end -- cbfx10: FROM CODE 0x802282D8: the box shot is kind-4 event 0x9E = wzx_noeffect_attack on the user (UsedBox10), not the move's attack shot
+    local a = self.actors and self.actors[mon]
+    local mn11 = (seq and D.names and seq == seqOf(D, D.names["wzx_noeffect_attack"])) and "idle" or "attack" -- cbfx11: FROM CODE wzx_noeffect_attack's head word 0 = motion 0 (0x801DC620 -> 0x801DD100), so the shot (0x801D30BC) reads the user's motion-0 row
+    if seq and a then M.start(self, a, sideOf(self, mon), seq, mn11); M.stats.usedCut = (M.stats.usedCut or 0) + 1 end
+    return
+  end
   if e.t == "motion" then
     local a = self.actors[e.mon]
     local side = sideOf(self, e.mon)
@@ -96,11 +188,15 @@ function M.onEvent(self, e)
     if (e.motion == "attack" or e.motion == "special") and mv and mv.mon == e.mon then
       local seq = r and r.attack and seqOf(D, r.attack[1])
       self.cam36pend = r and r.damage and { seq = seqOf(D, r.damage[1]), mon = e.targets and e.targets[1] } or nil
+      if self.cam36pend and M.SPREAD and not self.xd17 and e.targets and #e.targets > 1 then local L = {}; for _, t in ipairs(e.targets) do L[t] = true end; self.cam36pend.left = L end -- cbfx5: a spread move's every target gets its hit shot
       if seq then M.start(self, a, side, seq, e.motion) else M.stats.missing = M.stats.missing + 1 end
-    elseif e.motion == "damage" and self.cam36pend and (self.cam36pend.mon == nil or self.cam36pend.mon == e.mon) then
+      if M.MSG_HIDE and not self.xd17 and self.msg and not self.msg.colo48 then self.msg = nil; M.stats.msgHide = (M.stats.msgHide or 0) + 1 end -- cbfx5: the "X used MOVE!" box closes as the move's attack starts and stays closed through the hit (Dolphin cb4h: box f630..f662, none f664..f850)
+    elseif e.motion == "damage" and self.cam36pend and (self.cam36pend.mon == nil or self.cam36pend.mon == e.mon or (self.cam36pend.left and self.cam36pend.left[e.mon])) then -- cbfx5: left
       local p = self.cam36pend
       self.cam36pend = nil
+      if p.left then p.left[e.mon] = nil; if M.moreHits(self, p.left) then self.cam36pend = p; e.cbfx5spread = M.spreadTicks(a); if a then a.mark = e.cbfx5spread / 2 end; M.stats.spread = (M.stats.spread or 0) + 1 end; if not self.xd17 then e.cbfx6hold = M.hold6(self, a) end end -- cbfx6: HOLD6 (every spread hit, the last too) -- cbfx5: more targets to come: this hit holds only to the target's damage mark (Dolphin m3 EARTHQUAKE cuts f480 / f592 / f712)
       if p.seq then M.start(self, a, side, p.seq, "damage") end
+      if M.HIT_FOCUS and e.mon then self.uifx1Focus = { [e.mon] = true } end -- cbfx2: the hit shot shows the target's box alone (Dolphin cb2d)
     elseif e.motion == "faint" then
       M.stats.faint = M.stats.faint + 1
       M.start(self, a, side, nil, "faint")
@@ -134,7 +230,7 @@ function M.idle(self, dt)
     end
   end
   if #list == 0 then return end
-  if love.math.random() > (Cam.data(self.f).K[-0x5748] or 0.5) then return end
+  if not self.cam36force and love.math.random() > (Cam.data(self.f).K[-0x5748] or 0.5) then return end -- cbfx4: the command-phase shot skips the roll
   local pick
   for _ = 1, 16 do
     local i = math.floor(love.math.random() * #list) + 1
@@ -187,6 +283,7 @@ function M.install()
   local BA = require("src.colosseum.battle.BattleApp")
   if BA._cam36 then return end
   BA._cam36 = true
+  pcall(function() require("src.colosseum.battle.UsedBox10").install() end) -- cbfx10: the "used" box holds for wzx_noeffect_attack, A does not skip it
   local oNext, oUpdate, oCamera = BA.next, BA.update, BA.camera
   function BA:next(...)
     local r = oNext(self, ...)

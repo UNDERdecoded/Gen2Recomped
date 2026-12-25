@@ -138,7 +138,7 @@ local function drawOverhead(ghost, npc, camX, camY)
   local near = p and math.abs((p.cellX or 0) - (npc.cellX or 0)) + math.abs((p.cellY or 0) - (npc.cellY or 0))
            <= Presence.NAME_RANGE
   if near then
-    Presence.drawTag(member.name or "?", cx, head, member.busy)
+    Presence.drawTag((member.name or "?") .. (member.v and "+" or ""), cx, head, member.busy) -- priv1: + = the Link Hub verified this name
   end
   -- onlinebusy1: a busy player (talking, a scene, a battle, a menu) wears a
   -- small "..." mark over the head, near or far

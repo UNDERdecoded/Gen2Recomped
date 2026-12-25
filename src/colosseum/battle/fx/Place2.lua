@@ -216,14 +216,14 @@ function M.update(app, s)
         local p, rr = split(rootF)
         local sy = math.floor(fl / 16) % 2 == 1 and 1 or S
         root = compose(p, rr, { S, sy, S })
-        if M.GAME_AXES then root = require("src.colosseum.battle.fx.CamAxes3").worldMatrix(root) end -- fx r3: the game's world axes turned onto the port's battle (CamAxes3)
+        if M.GAME_AXES then root = require("src.colosseum.battle.fx.CamAxes3").worldMatrix(root, app) end -- fx r3: the game's world axes turned onto the port's battle (CamAxes3); cbfx12: app (XD keeps R_YAW)
       elseif (b.jmode or 0) ~= 0 then
         local sc = (role == 3 or role == 5 or role == 6 or role == 7) and 1 or S
         root = compose(T, R, { sc, sc, sc })
         if role ~= 0 then battlerSet = { i = i, role = role, j = b.jidx or 0, T = T, R = R } end
       elseif role == 0 then
         root = rootF
-        if M.GAME_AXES then root = require("src.colosseum.battle.fx.CamAxes3").worldMatrix(root) end -- fx r3 (CamAxes3)
+        if M.GAME_AXES then root = require("src.colosseum.battle.fx.CamAxes3").worldMatrix(root, app) end -- fx r3 (CamAxes3); cbfx12: app
       else
         -- constrained to a joint: the anchor scene's (flags bit 0) or the battler's
         local J

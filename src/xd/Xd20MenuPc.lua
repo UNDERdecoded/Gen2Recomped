@@ -128,7 +128,7 @@ function M.key(bag, key)
   if u.phase == "items" then
     if up then u.isel = wrap(u.isel - 1, 4) elseif down then u.isel = wrap(u.isel + 1, 4)
     elseif B or (A and u.isel == 4) then u.phase = "top"
-    elseif A then u.phase, u.mode, u.li = "ilist", ({ "out", "in", "toss" })[u.isel], 1 end
+    elseif A then u.phase, u.mode, u.li = "ilist", ({ "out", "in", "toss" })[u.isel], 1; u.itab = 1 end -- xd50m: + the first pocket
     return true
   end
   if u.phase == "ilist" or u.phase == "iqty" then
@@ -156,6 +156,7 @@ function M.key(bag, key)
       end
       return true
     end
+    if require("src.xd.Xd50Pc").key(bag, u, key) then return true end -- xd50m: left / right = the pocket
     if up then u.li = wrap(u.li - 1, n) elseif down then u.li = wrap(u.li + 1, n)
     elseif B or (A and u.li == n) then u.phase = "items"
     elseif A then
@@ -255,6 +256,7 @@ end
 
 -- the item lists: out / toss = the PC's items, in = the bag's (sorted by id)
 function M.itemList(bag, mode)
+  do local X50 = require("src.xd.Xd50Pc"); if X50.ON and bag.ui and bag.ui.kind == "pc20" then local l50 = X50.list(bag, mode); if l50 then return l50 end end end -- xd50m: the chosen pocket's (Dolphin g49item)
   local st = M.store(bag)
   local src = mode == "in" and bag:shop().st.bag or st.pcItems
   local out = {}
@@ -290,6 +292,7 @@ end
 
 function M.draw(ui, bag, L)
   local u = bag.ui
+  u.drew50 = nil -- xd50m
   local f = ui.f
   local g = love.graphics
   local Hm = H()
@@ -313,6 +316,7 @@ function M.draw(ui, bag, L)
     local fr = { E.frame[1], E.frame[2], E.frame[3], (#labels - 1) * E.pitch + 52 }
     Hm.rowsWindow(ui, { frame = fr, row = E.row, csr = E.csr, label = E.label, pitch = E.pitch }, labels, u.phase == "top" and u.sel or u.isel, ox, oy, s)
     if not u.pages then Hm.talk(ui, Hm.fmt(Hm.sys(f, u.phase == "top" and 15280 or 15286) or "")[1], ox, oy, s) end
+  elseif (u.phase == "ilist" or u.phase == "iqty") and (function() local ok, d = pcall(require("src.xd.Xd50Pc").draw, ui, bag, L, ox, oy, s); u.drew50 = ok and d or nil; return u.drew50 end)() then -- xd50m: the bag's pocket view over the circuits (Dolphin g49item f760)
   elseif u.phase == "ilist" or u.phase == "iqty" then
     local list = M.itemList(bag, u.mode)
     Hm.frame(s, X(30), Y(40), 328 * s, 400 * s, 12)
@@ -421,7 +425,7 @@ function M.draw(ui, bag, L)
     end
   end
   if u.ask and u.ask.cont49 and (function() local ok, d = pcall(require("src.xd.Xd49Pc").continueBox, ui, f, u.ask.yes, u.pages and u.pages[1], ox, oy, s); return ok and d end)() then return true end -- xd49m: "Continue BOX operations?" (Dolphin g48pcm 1381)
-  if u.pages and u.pages[1] then Hm.talk(ui, u.pages[1], ox, oy, s) end
+  if u.pages and u.pages[1] and not u.drew50 then Hm.talk(ui, u.pages[1], ox, oy, s) end -- xd50m: not over the pocket view (its help window holds the line)
   if u.ask then Hm.yesNo(ui, f, u.ask.yes, ox, oy, s, u.ask) end -- xd20 (r21 menus): + the state (window 0x35 from its own data)
   return true
 end

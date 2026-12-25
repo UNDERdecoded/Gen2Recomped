@@ -76,7 +76,7 @@ end
 
 -- the clips of one prop set (joints numbered inside the set, as its own
 -- skeleton numbers them: HsdScene, depth first)
-function P.clips(dat, set, jointCount)
+function P.clips(dat, set, jointCount, skel, branch) -- xd31c: skel (optional) = the decode's skeleton (Instance12 copy joints' tracks); xd32c: branch = models/BranchVis32 tracks
   local A = require("src.colosseum.HsdAnim")
   local clips = {}
   for _, root in ipairs(set.anims) do
@@ -88,6 +88,8 @@ function P.clips(dat, set, jointCount)
       clips[#clips + 1] = c
     end
   end
+  if branch then pcall(require("src.colosseum.models.BranchVis32").addTracks, dat, set, clips, jointCount) end -- xd32c: BRANCH (visibility) tracks -> scale tracks (XD only: env.branchVis)
+  if skel then pcall(require("src.colosseum.models.Instance12").dupTracks, clips, skel) end -- xd31c
   return clips
 end
 
@@ -107,16 +109,18 @@ function P.build(dat, env)
   table.sort(order)
   for _, si in ipairs(order) do
     local set = sets[si]
-    local ok, res = pcall(Scene.fromJObj, dat, set.root, { texDecode = false, skin = true })
+    local show = env.branchVis and require("src.colosseum.models.BranchVis32").showJoints(dat, set) or nil -- xd32c: XD only (XdImport opts.branchVis32): the HIDDEN joints a BRANCH track shows
+    local ok, res = pcall(Scene.fromJObj, dat, set.root, { texDecode = false, skin = true, showHidden = show })
     if ok and res and #res.meshes > 0 then
       local bytes, info = Cmdl.build(res, function(tex) return env.texture(tex.image) end)
       if info and info.joints and info.joints > 0 then
-        local clips = P.clips(dat, set, info.joints)
+        local clips = P.clips(dat, set, info.joints, res.skel, show ~= nil) -- xd31c: res.skel; xd32c: BRANCH tracks
         local id = env.digest(bytes):sub(1, 20)
         local file = env.modelDir .. id .. ".cmdl"
         env.write(file, env.compress(bytes))
         local rec = { set = si, file = file, joints = info.joints, skin = info.palette, verts = info.verts,
           bmin = info.bmin, bmax = info.bmax, tex = info.textures, mats = info.materials }
+        if show then rec.vis32 = true end -- xd32c: its clips carry BRANCH visibility as scale tracks (a clip showing every joint is no "bind-pose clip": models/ScenePose)
         if info.bmin and info.bmax then
           rec.center = { (info.bmin[1] + info.bmax[1]) / 2, (info.bmin[2] + info.bmax[2]) / 2, (info.bmin[3] + info.bmax[3]) / 2 }
         end

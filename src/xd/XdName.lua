@@ -317,6 +317,63 @@ function N:drawModel(ox, oy, k)
   g.draw(self.canvas, mx, oy + (N.LAYOUT.model[2] - 240) * k)
 end
 
+-- xd50m: THE HINTS AND THE TITLE IN THE GAME'S OWN ART (Dolphin kit xd/menus49 frames/t49kbd f300, a 640 x 512 dump: y x 480 / 512):
+-- the X / A / B glyphs are uv_cmn_help_00's three discs (Xd10Menu.glyph), the words start.dol's font 0 (Xd7Ui) - LOVE's font
+-- before. Measured ink: X 359 .. 372 / "lower" 377 .. 430, y 40 .. 53; A 483 .. 502 / "SET" 507 .. 544; B 510 .. 529, y 61 .. 80 /
+-- "BACK" 534 .. 591, y 67 .. 79; "Your name?" 377 .. 499, y 102 .. 115; a dark band behind each hint (to x 472 / 582 / 610).
+-- RECONSTRUCTED: the font's scale (fitted to those widths) and the bands (the window's own plates are not read).
+N.HINTS50 = true
+N.FONT50 = { font = 0, sx = 1.0, sy = 0.98, ink = 4, bold = 0.9 }       -- RECONSTRUCTED: font 0's ink top in its cell / the scale fitted to "Your name?" = 123 px (run t50a: 0.78 drew 91)
+N.TITLE50 = { cx = 438, y = 102 }
+N.HINT50 = { X = { 353, 34, 25, 375, 40, 472 }, A = { 479, 34, 25, 505, 41, 582 }, B = { 506, 58, 25, 532, 67, 610 } } -- xd53m: discs 15 -> 20 px (h 19 -> 25, same centre), text x -2 (run t53a vs Dolphin t49kbd f300, tmp/ink53.py; was 356/37/19/377, 482/37/19/507, 509/61/19/534) -- glyph x, y, h; text x, ink y; band end
+function N:ui50()
+  if self._ui50 == nil then
+    local ok, ui = pcall(function() return self.cache and require("src.xd.Xd7Ui").get({ cache = self.cache }) end)
+    self._ui50 = ok and ui or false
+  end
+  return self._ui50 or nil
+end
+-- font 0 text in 640 x 480 units: spec { x | cx, y = the ink top }; false without the font
+N.FONT52 = { sx = 1, sy = 1, ink = 4 } -- xd53m: was -2; run t53a "Your name?"/lower/SET/BACK ink 6 px BELOW Dolphin t49kbd f300 (tmp/ink53.py, Dolphin 512 -> 480 squeeze; OPTIONS rows match exactly in that mapping) -- (run t52b at ink 2: "Your name?" 5 px / BACK 3 px above Dolphin t49kbd f300, same ink tool; not re-filmed) -- xd52m: a code-7 line in its own font (cache 31: "\1\7\1\241" = font 1) at scale 1, drawn once; ink = font 1's ink top in its cell (Xd51Font: title capsules)
+function N:text50(s, spec, ox, oy, k, raw) -- xd52m: + raw (the cached text: its code 7's font)
+  local ui = N.HINTS50 and self:ui50()
+  if not (ui and ui.g and s and s ~= "") then return false end
+  local F = N.FONT50
+  do
+    local X51 = require("src.xd.Xd51Font")
+    local f7 = raw and X51.font7(raw)
+    if f7 then f7 = X51.resolve(ui, f7); F = { font = f7, sx = N.FONT52.sx, sy = N.FONT52.sy, ink = N.FONT52.ink, bold = false } end
+  end
+  local gu = ui.g
+  local w = gu:textWidth(F.font, s) * F.sx
+  if w <= 0 then return false end
+  local x = spec.cx and (spec.cx - w / 2) or spec.x
+  local g = love.graphics
+  for _, dx in ipairs(F.bold and { 0, F.bold } or { 0 }) do -- the "\1\7" lines read bold in Dolphin (strokes ~2 px): drawn twice, dx apart (RECONSTRUCTED: the game's code-7 draw is not read)
+    g.push(); g.translate(ox + (x + dx) * k, oy + (spec.y - F.ink * F.sy) * k); g.scale(k * F.sx, k * F.sy)
+    gu:text(F.font, s, 0, 0, { color = spec.color or { 1, 1, 1, 1 } })
+    g.pop()
+  end
+  return true, w
+end
+function N:hints50(ox, oy, k, pageName)
+  local ui = N.HINTS50 and self:ui50()
+  if not (ui and ui.pic and ui:pic("uv_cmn_help_00")) then return false end
+  local g = love.graphics
+  local Mn = require("src.xd.Xd10Menu")
+  for _, it in ipairs({ { "X", pageName, self.page52raw }, { "A", self:msg(N.MSG.SET), self.text[N.MSG.SET] }, { "B", self:msg(N.MSG.BACK), self.text[N.MSG.BACK] } }) do -- xd52m: + the raw texts (code 7's font)
+    local h = N.HINT50[it[1]]
+    g.setColor(0, 0, 0, 0.55)
+    g.rectangle("fill", ox + (h[1] + h[3] / 2) * k, oy + h[2] * k, (h[6] - h[1] - h[3] / 2) * k, h[3] * k, h[3] / 2 * k)
+    g.push(); g.translate(ox, oy); g.scale(k)
+    pcall(Mn.glyph, ui, it[1], h[1], h[2], h[3])
+    g.pop()
+    self:text50(it[2], { x = h[4], y = h[5] }, ox, oy, k, it[3])
+  end
+  g.setColor(1, 1, 1, 1)
+  return true
+end
+
 function N:draw()
   local g = love.graphics
   local ox, oy, k = self:screenRect()
@@ -331,14 +388,19 @@ function N:draw()
   g.setFont(self:font(16 * k))
   g.setColor(1, 1, 1, 1)
   local pageName = self:msg(N.PAGE_NAMES[self.page == 1 and 2 or 1])
+  self.page52raw = self.text and self.text[N.PAGE_NAMES[self.page == 1 and 2 or 1]] -- xd53m: the X hint's raw text (its code 7's font; was never set)
+  if not self:hints50(ox, oy, k, pageName) then -- xd50m: the game's glyphs + font 0 (Dolphin t49kbd)
   g.print("X " .. pageName, ox + L.hints[1] * k, oy + (L.hints[2] - 8) * k)
   g.print("A " .. self:msg(N.MSG.SET), ox + 476 * k, oy + (L.hints[2] - 8) * k)
   g.print("B " .. self:msg(N.MSG.BACK), ox + 500 * k, oy + (L.hints[2] + 16) * k)
+  end -- xd50m
   -- the title bar
   box(L.titleBox, { 0.42, 0.42, 0.44, 1 }, nil, 16)
   box({ L.titleBox[1] + 18, L.titleBox[2] + 3, L.titleBox[3] - 36, L.titleBox[4] - 6 }, { 0.1, 0.1, 0.11, 1 }, nil, 13)
   g.setColor(1, 1, 1, 1)
+  if not self:text50(self:msg(N.MSG.TITLE), N.TITLE50, ox, oy, k, self.text[N.MSG.TITLE]) then -- xd52m: + raw -- xd50m: font 0 (Dolphin t49kbd: "Your name?" 377 .. 499)
   g.printf(self:msg(N.MSG.TITLE), ox + L.titleBox[1] * k, oy + (L.titleBox[2] + 6) * k, L.titleBox[3] * k, "center")
+  end -- xd50m
   -- the panel
   box(L.panel, { 0.42, 0.42, 0.44, 1 }, nil, 10)
   box(L.inner, { 0.1, 0.1, 0.11, 1 }, nil, 8)

@@ -110,6 +110,10 @@ function S:update(dt)
   if self.listener then pcall(self.listener.update, self.listener) end
   -- HOST WITH FRIENDS waits for the hub to come up, then the code shows
   if self.page == "host" and self.wantHub and LH.running() then self.wantHub = nil end
+  if self.page == "account" and self.acct then -- acct2
+    self.acct:update(dt)
+    if self.acct.closed then self.acct = nil self:go("home") end
+  end
 end
 
 ---------------------------------------------------------------- input
@@ -121,6 +125,7 @@ function S:mousepressed(x, y)
   if clip and (y < clip[2] or y > clip[2] + clip[4] or x < clip[1] or x > clip[1] + clip[3]) then
     return false
   end
+  if self.page == "account" and self.acct and self.acct:mousepressed(x, y) then return true end -- acct2
   for i = #self.rects, 1, -1 do
     local r = self.rects[i]
     if x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then
@@ -154,6 +159,7 @@ local function utf8Pop(s)
 end
 
 function S:textinput(text)
+  if self.page == "account" and self.acct then return self.acct:textinput(text) end -- acct2
   local e = self.editing
   if not e then return false end
   if e.charset == "code" then text = text:upper():gsub("[^%w%- ]", "") end
@@ -170,6 +176,11 @@ function S:paste()
 end
 
 function S:keypressed(key)
+  if self.page == "account" and self.acct then -- acct2
+    self.acct:keypressed(key)
+    if self.acct.closed then self.acct = nil self:go("home") end
+    return true
+  end
   local e = self.editing
   if e then
     local ctrl = love.keyboard and (love.keyboard.isDown("lctrl", "rctrl", "lgui", "rgui"))
@@ -281,6 +292,7 @@ function S:draw(x, y, w, h, opts)
   elseif self.page == "host" then used = self:drawHost(x, y, w, h)
   elseif self.page == "join" then used = self:drawJoin(x, y, w, h)
   elseif self.page == "config" then used = self:drawConfig(x, y, w, h)
+  elseif self.page == "account" then used = self:drawAccount(x, y, w, h) -- acct2
   else used = self:drawHome(x, y, w, h) end
   if self.toast and self.t < self.toast.till then
     local f = self.f.body
@@ -356,6 +368,7 @@ function S:drawHome(x, y, w, h)
   y = y + self:drawHubCard(x, y, w) + 14 * s
   local cfg = LH.config()
   if cfg.friend then y = y + self:drawFriendCard(x, y, w) + 14 * s end
+  y = y + self:drawAccountRow(x, y, w) + 14 * s -- acct2: LINK HUB NAME / FRIENDS (no Discord needed)
   return y - top
 end
 
@@ -535,6 +548,45 @@ function S:drawFriendCard(x, y, w)
     self:button(x + pad, cy, bw, bh, "FORGET", function() LH.forgetFriend() end)
   end
   return ch
+end
+
+-- acct2: the Link Hub name + FRIENDS buttons; they open the shared account
+-- screens in an overlay page (AccountOverlay: keys, pad keys, touch)
+function S:drawAccountRow(x, y, w)
+  local s = self.s
+  local okA, Account = pcall(require, "src.online.accounts.Account")
+  local rec = okA and Account.current() or nil
+  local bh = 48 * s
+  local narrow = w < 640 * s
+  local bw = rec and (narrow and w or (w - 10 * s) / 2) or w
+  self:button(x, y, bw, bh, rec and ("LINK HUB NAME: " .. rec.name) or "LINK HUB NAME (FRIENDS WITHOUT DISCORD)",
+              function() self:openAccount() end)
+  if not rec then return bh end
+  local on = 0
+  local okF, F = pcall(require, "src.online.accounts.Friends")
+  if okF then for _, e in ipairs(F.state().list or {}) do if e.online then on = on + 1 end end end
+  local label = on > 0 and ("FRIENDS (%d ONLINE)"):format(on) or "FRIENDS"
+  if narrow then
+    self:button(x, y + bh + 10 * s, w, bh, label, function() self:openAccount("friends") end, "good")
+    return bh * 2 + 10 * s
+  end
+  self:button(x + bw + 10 * s, y, bw, bh, label, function() self:openAccount("friends") end, "good")
+  return bh
+end
+
+function S:openAccount(start)
+  if self.editing then self:commitEdit() end
+  self.acct = require("src.ui.online.AccountOverlay").open(start)
+  self.page = "account"
+end
+
+function S:drawAccount(x, y, w, h)
+  local o = self.acct
+  if not o or o.closed then self.acct = nil self.page = "home" return self:drawHome(x, y, w, h) end
+  local s = self.s
+  local used = self:pageHeader(x, y, w, "LINK HUB ACCOUNT")
+  local avail = math.max(120 * s, (self.clip and (self.clip[2] + self.clip[4]) or (y + h)) - (y + used) - 10 * s)
+  return used + o:draw(x, y + used, w, math.min(avail, h - used)) + 10 * s
 end
 
 function S:startHub()

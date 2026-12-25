@@ -83,6 +83,7 @@ end
 
 function Import.new(bytes, version, manifest, onProgress)
   local self = Base.new(bytes, version or "xd", manifest, onProgress)
+  self.branchVis32 = true -- xd32c (cache 32): room prop sets' BRANCH visibility tracks (models/BranchVis32: the POKe SPOT tray's snacks)
   return setmetatable(self, Import)
 end
 
@@ -130,10 +131,14 @@ local function textSource(t)
   return table.concat(out)
 end
 Import.textSource = textSource
+-- xd30c (cache 30, PLAN "Round 49 XD-MENUS"): fight text code 0x09 carries ONE argument byte (Dolphin RAM "ff ff 09 20 00 53 ..");
+-- read as none, every later character came out one byte off (CJK-looking). XD's tables only (Colosseum's MsgTable rows unchanged).
+Import.MSG_ARGS30 = { [0x09] = 1 }
+Import.MSG_ARGS30.keep = { [0x07] = true } -- xd31c (cache 31, coordinator for Xd51Font): code 0x07's font id kept as "\1" .. char(0xF0 + id) after "\1\7"
 
 function Import:_text(fs, e, archive)
   local data = fs:read(e)
-  local ok, t = pcall(require("src.colosseum.MsgTable").decode, data)
+  local ok, t = pcall(require("src.colosseum.MsgTable").decode, data, Import.MSG_ARGS30) -- xd30c: XD's code 0x09 takes one argument byte
   if not (ok and t) then self.stats.textErrors = (self.stats.textErrors or 0) + 1; return end
   local n = 0
   for _ in pairs(t) do n = n + 1 end
@@ -217,6 +222,7 @@ function Import.fieldRecord(floor, tables, bytes, text, links, opts)
     -- shown at the load: the row's flag bit 31 (the HQ rooms' rows; unverified in
     -- start.dol), then the setup's show / hide (native 35.16)
     local vis = math.floor(n.flags / 0x40000000) % 2 == 1 -- xd20 (r21 XD-STORY): byte 0 bit 0x40 places the row (start.dol 0x801226E4), not bit 31
+    vis = vis and math.floor(n.flags / 0x80000000) % 2 == 1 -- xd37s: bit 0x80 = shown at the load (0x8012270C -> 35.16's setter; XdFieldScripts.rowShown)
     if s.visible ~= nil then vis = s.visible end
     local row = { q3(s.x or n.x), q3(s.y or n.y), q3(s.z or n.z), f = s.facing or n.facing, id = n.model, ch = n.char,
       fl = n.flags, s = n.script, xdHide = (not vis) or nil, voice = math.floor(n.flags / 0x20000000) % 8 } -- xd20 (r24 story, cache 25): voice = the row's byte 0 >> 5 & 7 (the typing voice, XD-MENUS' Xd24Msg; fl keeps the whole byte)
@@ -417,6 +423,10 @@ function Import:run()
       pcall(require("src.xd.Xd21MenuImport").collect, self, fs, archive) -- xd20 (r21 menus): the window picture parts' GTX by file id
       pcall(require("src.xd.Xd23MapImport").collect, self, fs, archive) -- xd20 (r23 map): the world map's camera rows, null paths, model names
       pcall(require("src.xd.Xd24StoryImport").collect, self, fs, archive) -- xd20 (r24 story): the deck rows' +0x1E / +0x1F, the TV rooms' static sets tagged (SetHide114's lists)
+      pcall(require("src.xd.Xd30Import").collect, self, fs, archive) -- xd30c (cache 30): the opening's particle banks + op_lensflare (raw), the boot logos' pictures
+      if require("src.xd.XdShinyImport").ON then pcall(require("src.xd.XdShinyImport").collect, self, fs, archive) end -- xdrun4: V34 CANDIDATE (kit-only, XDSHINY_IMPORT=1): the .pkx shiny recolour blocks; xdcache34: ON in cache 34
+      if require("src.xd.XdBoxImport").ON then pcall(require("src.xd.XdBoxImport").collect, self, fs, archive) end -- xdcache34 (cache 34, xdcatch6): the pkx DATs' per-animation bound boxes (xd_box66/)
+      pcall(require("src.xd.Xd34Import").collect, self, fs, archive) -- xdcache34 (cache 34): mechkyogre_movedemo's null paths + spray banks (xd_r45)
       if type(archive) == "string" then pcall(require("src.colosseum.GfxLightsImport").collect, self, fs, archive) end -- xd18: the battle stages' own lights (GfxLights); xd20 (r24 story, cache 25, GFX-PBR r4): every archive - the field rooms get their light sets + fog too (collect skips wzx_*)
       self.stats.archives = self.stats.archives + 1
       for _, e in ipairs(fs.entries) do
@@ -490,6 +500,10 @@ function Import:run()
     do local ok21, e21 = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.Xd21MenuImport").finish(self, okD and dol or nil) end); if not ok21 then self.log[#self.log + 1] = "xd21 windows: " .. tostring(e21) end end -- xd20 (r21 menus): start.dol's window / element / picture-part / animation tables + resident textures
     do local ok23, e23 = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.Xd23MapImport").finish(self, self.commonRel4, okD and dol or nil) end); if not ok23 then self.log[#self.log + 1] = "xd23 map: " .. tostring(e23) end end -- xd20 (r23 map): the destination rows, travel rows, vehicles (xd_r23)
     do local ok24, e24 = pcall(require("src.xd.Xd24StoryImport").finish, self, self.commonRel4); if not ok24 then self.log[#self.log + 1] = "xd24 story: " .. tostring(e24) end end -- xd20 (r24 story): the common script, the prize tables, the rows' whiteout byte, natures (xd_r24)
+    if require("src.xd.XdShinyImport").ON then local okS4, eS4 = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.XdShinyImport").write(self, okD and dol or nil) end); if not okS4 then self.log[#self.log + 1] = "xdrun4 shiny: " .. tostring(eS4) end end -- xdrun4: V34 CANDIDATE (kit-only): xd_shiny1.lua
+    do local ok30, e30 = pcall(require("src.xd.Xd30Import").finish, self); if not ok30 then self.log[#self.log + 1] = "xd30: " .. tostring(e30) end end -- xd30c (cache 30): xd_r30.lua (the opening's banks, the lens flare raw, the logos)
+    do local ok31, e31 = pcall(require("src.xd.Xd31Import").finish, self, self.commonRel4); if not ok31 then self.log[#self.log + 1] = "xd31: " .. tostring(e31) end end -- xd31c (cache 31): xd_r35.lua spots35 (the POKe SPOT tables, Xd35Spot.TABLES)
+    do local ok34, e34 = pcall(require("src.xd.Xd34Import").finish, self); if not ok34 then self.log[#self.log + 1] = "xd34: " .. tostring(e34) end end -- xdcache34 (cache 34): xd_r45.lua (Xd45Kyogre paths + spray banks)
     self.commonRel4, self.decks4, self.pkx4, self.ui4 = nil, nil, nil, nil
   end
   self:_progress(n, n, "Writing index")

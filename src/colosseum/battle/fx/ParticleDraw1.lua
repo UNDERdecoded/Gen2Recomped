@@ -86,7 +86,7 @@ function M.mirrorQuad(img, mir)
   if not t then t = {}; quads[img] = t end
   local q = t[mir]
   if not q then
-    q = love.graphics.newQuad(0, (mir >= 2) and h or 0, (mir % 2 == 1) and 2 * w or w, (mir >= 2) and 2 * h or h, w, h)
+    q = love.graphics.newQuad(0, (mir >= 2 and mir < 4) and h or 0, (mir % 2 == 1) and 2 * w or w, (mir >= 2) and 2 * h or h, w, h) -- xd40b18: mir 6 / 7 (XD rows' T range 0..2) start T at 0; 0..3 unchanged
     t[mir] = q
   end
   return q
@@ -117,7 +117,8 @@ function M.draw(sys, project, groups, image, opts)
       end
     end
   end
-  table.sort(list, function(a, b) return a.d > b.d end) -- far first
+  if sys.stable20 then for i, it in ipairs(list) do it.i20 = i end; table.sort(list, function(a, b) if a.d ~= b.d then return a.d > b.d end; return a.i20 < b.i20 end) -- xd39o20: opt-in (XD opening banks, src/xd/Xd39Ptcl): equal depths keep the system's own order (the game draws each emitter's list in turn)
+  else table.sort(list, function(a, b) return a.d > b.d end) end -- far first
   g.push("all")
   g.setBlendMode(opts.additive and "add" or "alpha")
   local curBlend = -1

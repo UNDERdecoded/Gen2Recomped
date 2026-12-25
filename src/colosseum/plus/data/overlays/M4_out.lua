@@ -17,7 +17,8 @@ return {
   -- the shop's street door and the gym's door share: TAM at its east end, the four lamps along its north side (the gym moved there in assets r3). Round 9 had it on the south walk (y 25), a stop of the Under's UFO (F-DISK) line only - not reachable
   -- on foot from the street, the lift landing or the gym.
   npcs = {
-    { id = "tam", char = 48, x = 100, y = 0, z = -62, f = 0, talk = "hm_flash.talk_tam", name = "hm_flash.tam_name", when = QUEST },
+    -- town1: z -62 -> -58: inside a wall (spawn-guard scan, 2026-12-23)
+    { id = "tam", char = 48, x = 100, y = 0, z = -58, f = 0, talk = "hm_flash.talk_tam", name = "hm_flash.tam_name", when = QUEST },
   },
   obstacles = {
     { id = "dead_lamp1", kind = "lantern", x = 40, y = 0, z = -45, lit = "hm_flash.lamp1", look = "hm_flash.lamp_lit", when = ASKED },

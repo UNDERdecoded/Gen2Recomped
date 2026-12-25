@@ -129,7 +129,7 @@ local function hpBox(me, t, m, x, y, s, foe)
   g.setColor(1, 1, 1, 1)
   g.print(tostring(m.name), x + 14 * s, y + 6 * s)
   g.printf("Lv" .. tostring(m.level), x, y + 6 * s, 170 * s, "right")
-  local shown = m.shown or m.hp
+  local shown = m.shown or m.disp or m.hp -- xd40b12: the HP the last "hp" event left, not the after-turn HP (Xd26Hud.box)
   gauge(t, x + 14 * s, y + 30 * s, s, shown / math.max(1, m.max))
   do -- xd8: the face in the circle (a stencil of the circle)
     local fimg = m.species and H.face(me, m.species, m) -- xd38m: + the member (XD001's dark face)
@@ -140,8 +140,9 @@ local function hpBox(me, t, m, x, y, s, foe)
       local side = math.min(fw, fh) -- the GTX holds two faces stacked (w x 2w): the top one
       if fw == fh and side >= 84 then side = side / 2 end -- xd11: a square sheet of four faces: the first
       me._fq8 = me._fq8 or {}
-      local q = me._fq8[fimg] or love.graphics.newQuad(0, 0, side, side, fw, fh)
-      me._fq8[fimg] = q
+      local low = m.shiny == true and fw < fh and fh >= 2 * side -- xdrun4: a shiny POKeMON's face = the lower one of the stacked pair (Dolphin: shiny EEVEE's yellow face; Colosseum's rule, Shiny1Look.lowerFace)
+      local q = me._fq8[low and (tostring(fimg) .. "s") or fimg] or love.graphics.newQuad(0, low and side or 0, side, side, fw, fh)
+      me._fq8[low and (tostring(fimg) .. "s") or fimg] = q
       local k = 2 * r / side
       g.setColor(1, 1, 1, 1)
       g.draw(fimg, q, cx - side * k / 2, cy - side * k / 2, 0, k, k)
@@ -274,6 +275,7 @@ function H.drawIn(me, L)
   end
   ::boxes23:: -- xd20 (r23 story)
   if me.srHud == false and not (me.msg and me.msg.text and me.msg.text ~= "") then return true end -- xd20 (r23 story): the look itself: no empty message box
+  if (me.sim47 or me.xd50chain) and not (me.msg and me.msg.text and me.msg.text ~= "") then return true end -- xd50m: no empty box (the "|" capsule bottom-left in the sim's first frames, r47; the EXP bar's gaps - Dolphin s50c / l49c f172 show none)
   -- the line: the first bubble, nine-sliced - xd12: at the lower left, as wide as its text (the game's frame)
   local bx, by, bw, bh = ox + H.GAME.line[1] * s, oy + H.GAME.line[2] * s, H.GAME.line[3] * s, H.GAME.line[4] * s
   do

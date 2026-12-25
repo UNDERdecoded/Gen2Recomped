@@ -150,6 +150,25 @@ local function colourStep(c, ticks)
 end
 P.colourStep = colourStep
 
+-- cbfx6: COLOSSEUM's type-2 scene models run ONE clip frame a tick (MEASURED, Dolphin m3 EARTHQUAKE on 3 targets:
+-- wzx_jisin_damage's cracked-ground scene (clip 50 frames, keys 0 / 30 / 100) rises with the burst ~12-16 ticks after
+-- each damage shot opens (f668 -> f680..f692; its pieces come up over clip frames 15..22) and is gone ~98 ticks after
+-- the shot opened (f766 up, f768 gone) = its last key 100 in ticks; at 0.5 a frame it rose ~35 ticks late and the
+-- attack's ring (clip 19, keys 0 -> its clip's end, 0x801DCD34) spread at half speed for 38 ticks. The record start
+-- (0x801D96A0) sets 0.5 a tick, but the scene's own clock advances it twice (same finding as XD's xd40b3 "scene clips
+-- one frame a tick"). XD (cache prefix xd/ or an XD battle) keeps its own rule. CLIP1_6 = false restores 0.5.
+-- cbfx7: REVERTED (CLIP1_6 = false). cbfx6 counted Dolphin's dumped frames as ticks, but Colosseum's dumps are 30 a
+-- second (MEASURED: audio dump 10.84 s = 650 VIs = 325 dumped frames) and a tick is a 60 Hz VI (FROM CODE: 0x800D3634
+-- frame step = VIs elapsed, min +0x58 = 2 via 0x800D3074; the sequence clock 0x801DB988 adds it). So the ring's 19
+-- dumped frames for its 19-frame clip = 38 ticks = the code's 0.5 a tick (0x801D96A0).
+P.CLIP1_6 = false
+P.HOLD8 = true -- cbfx8: a spread hit's damage sequence lives to its end marker (s.hold8; see P.update). false = cbfx7
+function P.modelRate(app)
+  local f = app and app.f
+  if P.CLIP1_6 and not (app and app.xd17) and f and f.cache and f.cache.prefix == "colosseum/" then return 1 end -- cbfx6
+  return 0.5
+end
+
 -- start a sequence: app = the BattleApp, id = the archive id, a = the battler's actor
 function P.new(app, id, a, other)
   local D = P.data(app.f)
@@ -171,6 +190,11 @@ function P.new(app, id, a, other)
   local s = { def = def, id = id, a = a, other = other, t0 = app.t, starts = starts, len = math.max(len, mt), started = {},
     systems = {}, colours = {}, models = {}, row = row }
   P.stats.seqs = P.stats.seqs + 1
+  if a.cbfx6hold and def.kind == 8 and (a.cbfx6hold == true or math.abs((app.t or 0) - a.cbfx6hold) <= 0.5) then -- cbfx6: a spread hit's hold (Cam36Battle.hold6), its damage sequence started within 0.5 s of the hit
+    a.cbfx6hold = nil
+    local sp = require("src.colosseum.battle.Cam36Battle").holdSpan8(app, s) -- cbfx8: the end marker (was seqSpan6)
+    if sp then a.mark = sp / 2; s.hold8 = sp end -- cbfx8: s.hold8 (P.update keeps its scene models up to it)
+  end
   return s
 end
 
@@ -205,9 +229,10 @@ local function startRecord(app, s, i, r)
       a.frame = 0
       -- shown from its start to its last key or its clip's end (clip frames at 0.5 a tick); a still model
       -- (no clip, no key span: the balls) stays to the sequence's end
-      local span = math.max(W.length(r), type(a.clip) == "table" and a.clip.frames * 2 or 0)
+      local rate = P.modelRate(app) -- cbfx6
+      local span = math.max(W.length(r), type(a.clip) == "table" and a.clip.frames / rate or 0)
       local still = span <= 1
-      local e = { a = a, r = r, t0 = s.starts[i], t1 = s.starts[i] + math.max(span, 1), still = still }
+      local e = { a = a, r = r, t0 = s.starts[i], t1 = s.starts[i] + math.max(span, 1), still = still, rate = rate }
       -- flags bit 0: it rides its anchor record's model (0x801D97F0 / 0x801DCDA8 - the ball on the throw's
       -- path scene). The path scenes (joints and clips, no mesh) are not imported: RECONSTRUCTED fallback, an
       -- arc from the battler to the other battler over the anchor record's time (40 ticks when it has none)
@@ -254,10 +279,16 @@ function P.update(app, s)
     while e.done < want and n < P.MAX_STEPS do e.sys:update(); e.done = e.done + 1; n = n + 1 end
     if not e.sys:done() then alive = true end
   end
+  -- cbfx8: a spread hit's damage sequence (s.hold8 = its end marker, Cam36Battle.holdSpan8) lives to its timer
+  -- (FROM CODE 0x801DB988 / 0x801D842C: a running type-1 record keeps the sequence alive) and its scene models stay
+  -- on their last frame until then (RECONSTRUCTED: models drawn until the sequence ends; MEASURED Dolphin m3: the
+  -- cracked-ground dome is gone f768 = 200 ticks after the shot opens f668 = the marker, the port dropped it at 100).
+  local hold8 = P.HOLD8 and s.hold8 and not app.xd17 and clock < s.hold8
+  if hold8 then alive = true end
   for _, e in ipairs(s.models) do
-    if (e.still and clock < s.len) or (not e.still and clock < e.t1) then
+    if (e.still and clock < s.len) or (not e.still and (clock < e.t1 or hold8)) then
       if not e.still then alive = true end
-      e.a.frame = math.max(0, (clock - e.t0) * 0.5)
+      e.a.frame = math.max(0, (clock - e.t0) * (e.rate or 0.5)) -- cbfx6: e.rate (P.modelRate)
       if type(e.a.clip) == "table" then e.a.frame = math.min(e.a.frame, math.max(0, e.a.clip.frames - 0.001)) end
       local x, y, z = P.anchorOf(app, s, e.r)
       e.a.world = nil
@@ -303,7 +334,7 @@ function P.update(app, s)
   end
   for _, c in ipairs(s.colours) do
     if c.live then
-      local _, live = colourStep(c, step)
+      local _, live = colourStep(c, step * (s.colRate11 or 1)) -- xd40b11: XD move sequences step their colour keys faster (Xd40Cam.COLRATE11); Colosseum nil = 1
       c.live = live
       if live and not c.hold then alive = true end
     end

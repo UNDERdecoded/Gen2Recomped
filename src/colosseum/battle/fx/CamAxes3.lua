@@ -37,6 +37,24 @@ local M = {}
 M.OFF = false
 M.stats = { mirrors = 0, worlds = 0 }
 M.R_YAW = -math.pi / 2 -- port = RotY(-90) x game
+-- cbfx12: FROM RAM (Dolphin MEM1 c57 / cb2d / cb2t / cb2f, handlers 0x809C8D20.. stride 0x8C, +0x24 model +0x18 pos):
+-- the PLAYER's battlers stand at game x = -35 (trainer -56.88), turned +pi/2, +0x76 = -1 (the player's data block
+-- 0x8046xxxx points at them; THUNDERBOLT / FLAMETHROWER's shot handler is one of them); the FOE's at x = +35,
+-- turned -pi/2, +0x76 = 1. The port has the player at +z turned 180 and the foe at -z turned 0, so
+-- port = RotY(+90) x game (game -x -> port +z, game +z -> port +x), not -90. XD keeps M.R_YAW.
+-- Shot6's kind-1 truck uses M.yaw() = +90 by default (CBFX12_AXIS=0 = old -90): run a12n vs Dolphin m3 EQ f340 shows
+-- the same framing (the user in profile facing right, WES behind-left, the partner in the background), sheets
+-- cbfx1/sheets/sbs_cbfx12_axis_*.jpg. The world-placed consumers (Cam.shot flag-4 camera animations: snag land /
+-- shake / miss, weather "_all", colosseum intros; Place2's world scenes) were matched by eye with -90 and are not yet
+-- re-checked against Dolphin: they take +90 only with CBFX12_WORLD=1 (M.yaw(app, true)).
+M.AXIS12 = os.getenv("CBFX12_AXIS") ~= "0" -- cbfx12
+M.WORLD12 = os.getenv("CBFX12_WORLD") == "1" -- cbfx12
+M.COLO_YAW = math.pi / 2 -- cbfx12
+function M.yaw(app, world) -- cbfx12: the turn for a Colosseum battle (app.xd17 = XD keeps R_YAW)
+  if app and app.xd17 then return M.R_YAW end
+  if world then return M.WORLD12 and M.COLO_YAW or M.R_YAW end
+  return M.AXIS12 and M.COLO_YAW or M.R_YAW
+end
 
 local function has(v, b) return math.floor((v or 0) / b) % 2 == 1 end
 
@@ -51,9 +69,11 @@ function M.mirrorBits(m)
 end
 
 -- R x a 3 x 4 row-major matrix (12 numbers): turned about the world y by R_YAW
-function M.worldMatrix(m)
+function M.worldMatrix(m, app)
   if M.OFF then return m end
-  local c, s = math.cos(M.R_YAW), math.sin(M.R_YAW)
+  local yw = M.yaw(app, true) -- cbfx12 (was M.R_YAW)
+  M.stats.worldScenes = (M.stats.worldScenes or 0) + 1 -- cbfx12
+  local c, s = math.cos(yw), math.sin(yw)
   -- RotY(t) = { c, 0, s; 0, 1, 0; -s, 0, c }
   local o = {}
   for col = 1, 4 do
@@ -84,7 +104,7 @@ function M.install()
     if not M.OFF then
       if (mirror or 0) ~= 0 then mirror = M.mirrorBits(mirror); M.stats.mirrors = M.stats.mirrors + 1 end
       if world then
-        rot = { rot and rot[1] or 0, (rot and rot[2] or 0) + M.R_YAW, rot and rot[3] or 0 }
+        rot = { rot and rot[1] or 0, (rot and rot[2] or 0) + M.yaw(nil, true), rot and rot[3] or 0 } -- cbfx12: M.yaw(nil, true) (Colosseum's Cam.shot only; was M.R_YAW)
         M.stats.worlds = M.stats.worlds + 1
       end
     end

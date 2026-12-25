@@ -18,8 +18,9 @@ return {
       } },
   },
   npcs = {
-    { id = "e1_sable", char = 113, x = 150, y = 0, z = 44, f = 90, talk = "e1.talk_sable", name = "e1.sable_name", when = { all = { { credits = true }, { flag = "e1.done", is = false } } } },
-    { id = "e2_sable", char = 113, x = 150, y = 0, z = 44, f = 90, talk = "e2.talk_sable", name = "e2.sable_name", when = { all = { { flag = "e1.done" }, { flag = "e2.c8", is = false } } } },
+    -- town1: SABLE z 44 -> 52: the hatch's west water tank (part 1) stood round her (spawn-guard scan, 2026-12-23)
+    { id = "e1_sable", char = 113, x = 150, y = 0, z = 52, f = 90, talk = "e1.talk_sable", name = "e1.sable_name", when = { all = { { credits = true }, { flag = "e1.done", is = false } } } },
+    { id = "e2_sable", char = 113, x = 150, y = 0, z = 52, f = 90, talk = "e2.talk_sable", name = "e2.sable_name", when = { all = { { flag = "e1.done" }, { flag = "e2.c8", is = false } } } },
     { id = "sq46_rusk", char = 30, x = 106, y = 0, z = 30, f = 90, talk = "sq46.talk_rusk", name = "sq46.rusk_name", when = { flag = "sq46.asked" } }, -- postgame2: SQ46
     { id = "e3_jory_stand", char = 90, x = 120, y = 0, z = 70, f = 0, talk = "e3.talk_jory_stand", name = "e3.jory_name", when = { flag = "e3.done" } }, -- postgame2: JORY hiding out at the Stand after E3
   },

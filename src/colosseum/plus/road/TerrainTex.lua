@@ -148,6 +148,7 @@ function TT.imageData(k)
   if d then return d end
   d = TT.prewarmTake(k) -- road9: built on a thread at the + session's start
   if d then TT._data[k] = d; return d end
+  if k == 7 then local F1 = require("src.colosseum.plus.road.Foliage1"); if F1.ON then d = F1.atlasData(); TT._data[k] = d; return d end end -- foliage1: the redrawn ground-cover atlas (512 px, 16 plants; road/Foliage1)
   local t0 = love.timer.getTime()
   local N = TT.SIZE
   d = love.image.newImageData(N, N)
@@ -174,6 +175,7 @@ TT._img = {}
 function TT.image(k)
   local i = TT._img[k]
   if i then return i end
+  if k == 7 and require("src.colosseum.plus.road.Foliage1").ON then i = require("src.colosseum.plus.road.Foliage1").image(TT.imageData(k)); TT._img[k] = i; return i end -- foliage1: coverage-kept mip levels, clamped
   i = love.graphics.newImage(TT.imageData(k), { mipmaps = true })
   i:setFilter("linear", "linear")
   pcall(i.setMipmapFilter, i, "linear")

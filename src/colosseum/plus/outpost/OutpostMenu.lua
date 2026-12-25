@@ -219,7 +219,7 @@ function M.rows(f)
     if not hasBase then
       local n = o.kits.claim or 0
       rows[#rows + 1] = { kit = "claim", text = "CLAIM MARKER", right = n > 0 and ("KIT x" .. n) or "craft one (CRAFT tab)", on = n > 0,
-        desc = ("Plant it to claim a %d x %d u plot beside this road (away from the road, doors, people, water, steep ground)."):format(D.RULES.plot * 2, D.RULES.plot * 2),
+        desc = ("Plant it to claim a %d x %d u plot anywhere on this road's open land, a short way off the road and clear of settlements, hideouts, camps, doors, people, water and steep ground. Widen it later (BIG CLAIM)."):format(D.RULES.plot * 2, D.RULES.plot * 2), -- build8: claim anywhere
         act = function() M.close(); require("src.colosseum.plus.outpost.OutpostPlace").start(f, "claim") end }
     else
       for _, bd in ipairs(D.BUILDS) do
@@ -232,6 +232,7 @@ function M.rows(f)
       rows[#rows + 1] = { pick = true, text = "PICK UP A PIECE", right = "kit back to the bag", on = #b.pieces > 0,
         act = function() M.close(); require("src.colosseum.plus.outpost.OutpostPlace").start(f, nil, "pick") end }
       if #rows == 1 then table.insert(rows, 1, { text = "(no kits - craft them at a WORKBENCH)", on = false }) end
+      do local okB, rowB = pcall(function() return require("src.colosseum.plus.outpost.ClaimBig8").menuRow(f, o, b, M.close) end); if okB and rowB then rows[#rows + 1] = rowB end end -- build8: the BIG CLAIM upgrade (outpost/ClaimBig8)
       -- build3: THE EDITOR (free building: the modular kit, gizmos, levels, undo) - first in the BUILD tab
       table.insert(rows, 1, { editor = true, text = "OPEN THE EDITOR", right = "free building inside your plot", on = true,
         desc = "Walls, floors, stairs, roofs, details - placed anywhere in the plot, snapped or free, on several floors and a basement. Costs materials from your bag.",
@@ -250,20 +251,21 @@ function M.rows(f)
           local st = mm.status or "idle"
           local what = bd.machine == "dynamo" and (("supply %d"):format(pw.gens[p.n] or 0)) or (mm.cur and (OP().matName(D.RECIPE[mm.cur].out[1]) .. " " .. floor(W.progress(mm) * 100) .. "%") or st)
           rows[#rows + 1] = { text = bd.name .. (mm.worker and ("  - " .. tostring(mm.worker.name):upper()) or ""), right = what, on = true,
+            baseBd = bd, machine = mm, frac = (not (bd.machine == "dynamo")) and mm.cur and W.progress(mm) or nil, -- build12: the BASE tab's cards
             act = function() m.panel = { kind = "machine", n = p.n, sel = 1, scroll = 0 } end }
         elseif bd and D.POWER.use[bd.id] then
-          rows[#rows + 1] = { text = bd.name, right = (pw.on[p.n] and "ON" or (pw.fed[p.n] and "OFF (short)" or "OFF (no dynamo in range)")) .. ("  %d"):format(D.POWER.use[bd.id]), on = false, powered = pw.on[p.n] }
+          rows[#rows + 1] = { text = bd.name, right = (pw.on[p.n] and "ON" or (pw.fed[p.n] and "OFF (short)" or "OFF (no dynamo in range)")) .. ("  %d"):format(D.POWER.use[bd.id]), on = false, powered = pw.on[p.n], baseBd = bd }
         end
       end
-      rows[#rows + 1] = { text = ("PIECES %d / %d"):format(#b.pieces, D.RULES.maxPieces), right = "", on = false }
+      rows[#rows + 1] = { text = ("PIECES %d / %d"):format(#b.pieces, D.RULES.maxPieces), right = "", on = false, piecesRow = { #b.pieces, D.RULES.maxPieces } } -- build12
       do -- build5: ONLINE (outpost/OutpostOnline): your base on other players' roads, theirs on yours
         local On = require("src.colosseum.plus.outpost.OutpostOnline")
         local on = On.enabled()
         local mine = On.mine[OP().roomName(OP().st)] or {}
-        rows[#rows + 1] = { text = "ONLINE OUTPOSTS: " .. (on and "ON" or "OFF"), right = on and On.mask(On.status) or "A: turn on", on = true,
+        rows[#rows + 1] = { text = "ONLINE OUTPOSTS: " .. (on and "ON" or "OFF"), right = on and On.mask(On.status) or "A: turn on", on = true, online = on and "on" or "off", -- build12
           desc = "ON: this outpost is shared through " .. On.hubName() .. " and other players' outposts appear, ghosted, on this road's free lots (A at a marker: friend / hide / report).",
           act = function() On.setOn(not on) end }
-        if on then rows[#rows + 1] = { text = "YOUR OUTPOST ONLINE", right = mine.sentSig and (mine.sentSig == mine.sig and "SHARED" or "UPDATING") or (mine.why and On.mask(mine.why) or "SOON"), on = false } end
+        if on then rows[#rows + 1] = { text = "YOUR OUTPOST ONLINE", right = mine.sentSig and (mine.sentSig == mine.sig and "SHARED" or "UPDATING") or (mine.why and On.mask(mine.why) or "SOON"), on = false, online = "mine" } end -- build12: + online
       end
     end
   end
@@ -563,6 +565,7 @@ function M.drawChip(f, L, sc)
   g.setFont(ft)
   local w, h = ft:getWidth(label) + 22 * sc, 28 * sc
   local x, y = L.view.x + L.view.w - w - 12 * sc, L.view.y + 64 * sc
+  do local okH, r = pcall(require("src.colosseum.plus.outpost.OutpostHudPos").outpostChip, L, sc, w, h); if okH and r then x, y = r[1], r[2] end end -- hud3: clear of the touch controls (it sat under R in landscape)
   M.chipRect = { x, y, w, h }
   require("src.colosseum.plus.outpost.OutpostSkin").button(f, x, y, w, h, label, sc * 0.85, false) -- build3: the game's button
   g.pop()
@@ -595,7 +598,8 @@ end
 
 -- ---- build3 (user 2026-12-22): THE CARD GRIDS - BAG, CRAFT, BUILD and UNLOCK as rotating-model cards with category chips, a
 -- search box and a detail panel (outpost/OutpostCards), in the game's own window art (outpost/OutpostSkin) ----------------------
-M.CARD_TABS = { BAG = true, CRAFT = true, BUILD = true, UNLOCK = true, HUB = true } -- build5: + HUB
+M.CARD_TABS = { BAG = true, CRAFT = true, BUILD = true, UNLOCK = true, HUB = true, BASE = true, MISSIONS = true } -- build5: + HUB -- build12: + BASE, MISSIONS
+local function Sk() return require("src.colosseum.plus.outpost.OutpostSkin") end -- build12
 -- the chips per tab, and which chip a build belongs to
 M.CAT_OF = { foundation = "FLOORS", floor_plank = "FLOORS", wall_timber = "WALLS", wall_adobe = "WALLS", fence = "WALLS", roof_tin = "ROOFS",
   wall_window = "DOORS & WINDOWS", wall_door = "DOORS & WINDOWS", lamp = "LIGHTING", sign = "DECOR", crates = "DECOR", barrel = "DECOR",
@@ -608,6 +612,8 @@ M.CHIPS = {
   BUILD = chips({ "ALL", "WALLS", "FLOORS", "ROOFS", "DOORS & WINDOWS", "FURNITURE", "LIGHTING", "MACHINES", "POWER", "DECOR" }),
   UNLOCK = chips({ "ALL", "WALLS", "FLOORS", "ROOFS", "DOORS & WINDOWS", "FURNITURE", "LIGHTING", "MACHINES", "POWER", "DECOR", "TOOLS", "MATERIALS" }),
   HUB = chips({ "NEWEST", "TOP", "MINE", "PUBLISH" }), -- build5: the hub's blueprint board (outpost/OutpostHubCards)
+  BASE = chips({ "ALL", "MACHINES", "POWER", "ONLINE" }), -- build12
+  MISSIONS = chips({ "ALL", "STARTER", "DAILY", "MILESTONE" }), -- build12
 }
 -- a stand-in model for a material card (the place it comes from / the thing it makes)
 M.MAT_MODEL = { wood = { "outbuild1.tree_stump", 1 }, stone = { "desert.rock_shards", 0.6 }, ore = { "outbuild3.ore_rock", 0.7 }, clay = { "outbuild1.clay_bank", 0.7 },
@@ -658,6 +664,12 @@ function M.cardItems(f, tab, chip)
       if bd and D.POWER.use[bd.id] then it.info[#it.info + 1] = { kind = "text", text = "POWER " .. D.POWER.use[bd.id], col = { 1, 0.86, 0.35, 1 } } end
       if bd and bd.machine and D.MACHINES[bd.machine] then local mc = D.MACHINES[bd.machine]; it.detail[#it.detail + 1] = "WORKER: " .. table.concat(mc.power, " / ") .. ((#mc.alt > 0) and (" (helpers " .. table.concat(mc.alt, " / ") .. ")") or "") end
       if r.act then it.action = { label = verb, fn = r.act, ok = r.on } end
+      if bd and not r.desc then -- build10: the detail panel said only the name: what it is, its size, what it does
+        table.insert(it.detail, 1, ("%s - %d x %d u, %d u tall."):format(({ floor = "Floor piece", wall = "Wall piece", roof = "Roof piece", object = "Object" })[bd.layer] or "Piece", bd.w or 0, bd.d or 0, bd.h or 0))
+        if bd.light then it.detail[#it.detail + 1] = "Lights the plot at night." end
+        if bd.solid == false then it.detail[#it.detail + 1] = "Walkable." end
+        if r.count then it.detail[#it.detail + 1] = ("IN YOUR BAG: %d"):format(r.count) end
+      end
     elseif r.tool then
       local td = D.TOOL[r.tool]
       it.ref, it.scale = td and td.model, 2.2
@@ -685,6 +697,7 @@ function M.cardItems(f, tab, chip)
       if tab == "UNLOCK" then
         if open then it.info = { { kind = "text", text = "UNLOCKED", col = { 0.45, 1, 0.45, 1 } } } end
         it.action = (not open) and { label = "UNLOCK (1 TOKEN)", fn = r.act, ok = r.on } or nil
+        it.detail = { open and "Unlocked: craft it in the CRAFT tab." or nil } -- build12: the row's "Needs: ..." text repeated the NEEDS table under it
         it.detail[#it.detail + 1] = ("BUILDER LEVEL %d"):format(lvl)
       else
         it.dim = not r.on
@@ -693,15 +706,90 @@ function M.cardItems(f, tab, chip)
       end
       local out1 = rc.out[1]
       if out1:sub(1, 2) == "b:" then local bd = D.BUILD[out1:sub(3)]; if bd and D.POWER.use[bd.id] then it.info[#it.info + 1] = { kind = "text", text = "PWR " .. D.POWER.use[bd.id], col = { 1, 0.86, 0.35, 1 } } end end
+    elseif r.bigClaim then -- build8: the BIG CLAIM card (the claim post, its costs with what you have)
+      it.ref, it.scale, it.icon = "outbuild1.claim_post", 0.8, "BIG"; cat = "*"; it.dim = not r.on
+      local keys = {}; for k in pairs(r.need or {}) do keys[#keys + 1] = k end; table.sort(keys)
+      for _, k in ipairs(keys) do it.info[#it.info + 1] = { kind = "cost", id = k, n = r.need[k], have = S.count(o, k) } end
+      if r.act then it.action = { label = "WIDEN", fn = r.act, ok = r.on } else it.info[#it.info + 1] = { kind = "text", text = tostring(r.right or "") } end
+    elseif r.baseBd then -- build12: BASE - a machine (its model, worker, job progress) or a powered piece (ON / OFF)
+      local bd = r.baseBd
+      it.ref, it.scale = bd.piece, bd.scale or 1
+      it.title = bd.name
+      cat = r.machine and (bd.machine == "dynamo" and "POWER" or "MACHINES") or "POWER"
+      if r.machine then
+        it.detail = { r.machine.worker and ("WORKER: " .. tostring(r.machine.worker.name):upper()) or "NO WORKER - A: pick one from your team.", "NOW: " .. tostring(r.right or "") }
+        local short = r.frac and (math.floor(r.frac * 100) .. "%") or tostring(r.right or ""):upper():gsub("^NOPOWER$", "NO POWER") -- (the card's fact line is narrow: the job's % beside its bar; the detail says what)
+        if r.frac then it.info[#it.info + 1] = { kind = "bar", frac = r.frac } end
+        it.info[#it.info + 1] = { kind = "text", text = short, col = r.machine.worker and Sk().COL.green or Sk().COL.dim }
+        it.detail[2] = "NOW: " .. tostring(r.right or ""):gsub("^nopower$", "no power (needs a SPARK DYNAMO in range)")
+        it.badge = r.machine.worker and tostring(r.machine.worker.name):upper() or nil
+        it.action = { label = "OPEN", fn = r.act, ok = true }
+      else
+        it.dim = not r.powered
+        it.info[#it.info + 1] = { kind = "text", text = r.powered and "ON" or "OFF", col = r.powered and Sk().COL.green or Sk().COL.red }
+        it.detail = { "POWER: " .. tostring(r.right or ""), "Powered by a SPARK DYNAMO in range with an ELECTRIC worker." }
+      end
+    elseif r.power then -- build12: BASE - the power summary as a gauge card
+      local pw = r.power
+      it.iconKind, it.ringText = "ring", ("%d/%d"):format(pw.supply, pw.demand)
+      it.frac = pw.demand > 0 and math.min(1, pw.supply / pw.demand) or (pw.supply > 0 and 1 or 0)
+      it.title = "POWER"
+      it.info[#it.info + 1] = { kind = "text", text = tostring(r.right or ""), col = (r.right == "ALL ON") and Sk().COL.green or Sk().COL.red }
+      it.detail = { ("SUPPLY %d  /  DEMAND %d"):format(pw.supply, pw.demand), r.desc }
+      cat = "POWER"
+    elseif r.piecesRow then -- build12: BASE - pieces used / the plot's limit
+      it.iconKind, it.ringText = "ring", tostring(r.piecesRow[1])
+      it.frac = r.piecesRow[2] > 0 and r.piecesRow[1] / r.piecesRow[2] or 0
+      it.title = "PIECES"
+      it.info[#it.info + 1] = { kind = "text", text = ("%d / %d"):format(r.piecesRow[1], r.piecesRow[2]) }
+      it.detail = { ("%d of %d pieces placed in this plot."):format(r.piecesRow[1], r.piecesRow[2]) }
+      cat = "*"
+    elseif r.online then -- build12: BASE - the online switch / your outpost's share state
+      it.iconKind, it.title = "net", (r.online == "mine") and "YOUR OUTPOST ONLINE" or "ONLINE OUTPOSTS"
+      it.netOn = r.online ~= "off"
+      local shared = r.online == "on" or r.right == "SHARED"
+      it.info[#it.info + 1] = { kind = "text", text = (r.online == "mine") and ((r.right == "SHARED" or r.right == "UPDATING") and r.right or "NOT SHARED") or (r.online == "on" and "ON" or "OFF"), col = shared and Sk().COL.green or Sk().COL.dim }
+      if r.online == "mine" then it.netOn = r.right == "SHARED" or r.right == "UPDATING"; it.detail[#it.detail + 1] = "STATUS: " .. tostring(r.right or "") end
+      if r.act then it.action = { label = r.online == "on" and "TURN OFF" or "TURN ON", fn = r.act, ok = true } end
+      if r.online == "on" then it.detail[#it.detail + 1] = "STATUS: " .. tostring(r.right or "") end
+      cat = "ONLINE"
+    elseif r.mission then -- build12: MISSIONS - a progress ring, the goal, the reward
+      local ms = r.mission
+      local n, need = tostring(r.right or ""):match("(%d+) / (%d+)")
+      it.iconKind, it.ringText, it.frac = "ring", n or "?", math.max(0, math.min(1, r.frac or 0))
+      it.title = ms.title
+      it.badge = tostring(ms.kind or ""):upper()
+      it.dim = false
+      it.info[#it.info + 1] = { kind = "bar", frac = it.frac }
+      it.info[#it.info + 1] = { kind = "text", text = tostring(r.right or ""), col = (it.frac >= 1) and Sk().COL.green or Sk().COL.text }
+      it.detail = { ms.text, (tostring(r.desc or ""):match("Reward: .*$")) or nil }
+      cat = tostring(ms.kind or ""):upper()
     elseif r.act then
       it.icon = "?"; it.action = { label = "OK", fn = r.act, ok = r.on }; cat = "*"
-      if tostring(r.text):find("THROW", 1, true) then it.icon = "BALL"; it.action.label = "NEXT POKeMON" end
+      if tostring(r.text):find("THROW", 1, true) then it.icon = "BALL"; it.iconKind = "ball"; it.action.label = "NEXT POKeMON" end -- build10: a drawn POKe BALL, not the word
+      if tostring(r.text):find("^REPAIR") then it.icon = "FIX"; it.action.label = "REPAIR" end -- build10
     else
       it.icon = tostring(r.text):find("LEVEL", 1, true) and "LV" or "-"
+      if it.icon == "LV" then local lv = S.levelOf(o.xp or 0); local a, b = S.xpFor(lv), S.xpFor(lv + 1); it.iconKind, it.level = "level", lv; it.frac = (b and a and b > a) and ((o.xp or 0) - a) / (b - a) or 0 end -- build10: a level ring (XP to the next level)
       it.info[#it.info + 1] = { kind = "text", text = tostring(r.right or "") }
       cat = "*"
     end
     if (not chip or chip == "ALL") or cat == chip or cat == "*" then out[#out + 1] = it end
+  end
+  if tab == "CRAFT" or tab == "UNLOCK" then -- build10: what you can do first (CRAFT: can craft, then short of materials, then locked by level; UNLOCK: the locked by level, the unlocked last)
+    local function rank(it)
+      if not it.title or it.icon == "FIX" then return tab == "CRAFT" and 1 or 0, 0 end
+      if tab == "UNLOCK" then return it.locked and 1 or 2, it.locked or 0 end
+      if it.locked then return 3, it.locked end
+      return (it.action and it.action.ok) and 0 or 2, 0
+    end
+    for i, it in ipairs(out) do it._ord = i end
+    table.sort(out, function(a, b)
+      local ra, la = rank(a); local rb, lb = rank(b)
+      if ra ~= rb then return ra < rb end
+      if la ~= lb then return la < lb end
+      return a._ord < b._ord
+    end)
   end
   return out
 end
@@ -715,6 +803,9 @@ function M.drawCards(f, L, sc)
   local tab = M.TABS[m.tab]
   local g = M.grid(tab)
   local now = love.timer.getTime()
+  local phone = select(2, love.graphics.getDimensions()) < 480 -- build10: a phone (844 x 390): bigger text, flatter cards, no legend line (the menu is all taps there)
+  if phone then sc = sc * 1.15 end
+  g.short = phone
   local sx, sy, sw, sh = Sk.safe(L, 10 * sc)
   local W0 = min(sw, 1000 * sc)
   local H0 = min(sh, 640 * sc)
@@ -741,7 +832,7 @@ function M.drawCards(f, L, sc)
   end
   M.hits.close = Sk.button(f, x0 + W0 - closeW - 12 * sc, y0 + 10 * sc, closeW, th - 4 * sc, "CLOSE", sc * 0.85)
   -- the grid (+ chips, search, detail)
-  local legendH = floor(22 * sc)
+  local legendH = phone and 0 or floor(22 * sc) -- build10
   local area = { x0 + 14 * sc, y0 + th + 18 * sc, W0 - 28 * sc, H0 - th - 30 * sc - legendH }
   local okC, eC = pcall(Cards.draw, g, f, area, sc, now)
   if not okC then OP().lastError = "cards " .. tostring(eC) end
@@ -762,7 +853,7 @@ function M.drawCards(f, L, sc)
   local legend = dev == "pad" and "D-PAD / STICK pick   LB RB categories   Y next tab   A do   B back   (in menus the shoulders page; the field's LB throw / RB swing wait)"
     or (dev == "touch" and "TAP a card, again (or its button) to do   DRAG to scroll   tap a tab / category")
     or "ARROWS / WASD pick   Q E categories   TAB next tab (1-7 a tab)   / search   ENTER do   ESC back   WHEEL scroll"
-  Sk.text(f, legend, x0 + 14 * sc, y0 + H0 - legendH - 4 * sc, { scale = sc * 0.72, color = Sk.COL.dim, w = W0 - 28 * sc, fit = true })
+  if not phone then Sk.text(f, legend, x0 + 14 * sc, y0 + H0 - legendH - 4 * sc, { scale = sc * 0.72, color = Sk.COL.dim, w = W0 - 28 * sc, fit = true }) end
   G.pop()
   do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then pcall(K.draw, f, L, sc) end end -- build5: the on-screen keyboard over the grid
 end
@@ -804,4 +895,8 @@ end
 function M.moved(f, id, x, y) if M.cardMode() then require("src.colosseum.plus.outpost.OutpostCards").moved(M.grid(M.TABS[M.m.tab]), f, x, y, id) end; return M.isOpen() end
 function M.released(f, id, x, y) if M.cardMode() then require("src.colosseum.plus.outpost.OutpostCards").released(M.grid(M.TABS[M.m.tab]), f, x, y, id) end; return M.isOpen() end
 function M.wheel(f, dy) if M.cardMode() then require("src.colosseum.plus.outpost.OutpostCards").wheel(M.grid(M.TABS[M.m.tab]), f, dy) end; return M.isOpen() end
+-- build10 (phone sheet: the touch pad's L / R / stick / A B X Y / START were drawn over the cards and ate their taps): while the
+-- OUTPOST menu is open the touch overlay hides (front/Input13.holds); the menu is all taps (tabs, cards, its button, CLOSE)
+pcall(function() require("src.colosseum.front.Input13").holds.outpostMenu = function() return M.m ~= nil end end)
+pcall(function() require("src.colosseum.plus.outpost.OutpostB13").install(M) end) -- build13: HOUSES chip, hidden game props filtered, UNLOCK = level rows (outpost/OutpostB13, OutpostUnlock13)
 return M

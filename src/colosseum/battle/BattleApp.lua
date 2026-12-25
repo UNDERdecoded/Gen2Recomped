@@ -135,6 +135,7 @@ function BA.new(f, battleId, opts)
     { name = "WES", party = mine },
     { name = self.foeName, party = foeParty, ai = true, trainer = self.foeTrainer },
   }, { seed = opts.seed, double = require("src.colosseum.battle.Battle23").isDouble(f and f.cache, battleId, row) }) -- round 23: the battle's style (byte +1), not byte +2
+  pcall(function() require("src.colosseum.battle.Order13").attach(self.b) end) -- cbfx13: spread moves hit in battler-index order (Gen 3's loop; Dolphin m3)
   self.ctx = { fight = d.fight, common = d.common, moveName = function(id) return T.moveName(d.battle.moves, d.common, id) end }
   self:loadScene()
   -- the opening lines
@@ -277,7 +278,7 @@ function BA:next()
   elseif e.t == "end" then
     self.result = e.result
     if e.result == "won" then
-      self:push({ t = "msg", id = BA.TEXT.WON, vars = { [0x25] = self.foeName } })
+      if not self.xdWild then self:push({ t = "msg", id = BA.TEXT.WON, vars = { [0x25] = self.foeName } }) end -- xd42s: no trainer win line in an XD wild (POKe SPOT) battle (port showed "Player defeated !")
     else
       self:push({ t = "msg", id = BA.TEXT.OUT, vars = { [0x13] = "WES" } })
       self:push({ t = "msg", id = BA.TEXT.WHITED, vars = { [0x13] = "WES" } })
@@ -537,7 +538,8 @@ function BA:draw3d(L)
   do local r, gg, b = require("src.colosseum.models.ClearColour").get({ 0.05, 0.05, 0.08 }); g.clear(r, gg, b, 1, true, 1) end -- models r5: the game clears to black (models/ClearColour)
   local vp, view = self:camera(vw, vh)
   if self.stage then self.stage:draw(vp, { flipY = -1, texMatrix = true, view = view }) end
-  local opts = { flipY = -1, texMatrix = true }
+  pcall(require("src.colosseum.battle.fx.AuraDepth91").preActors, self, vp) -- cbfx1: the reveal smoke before the battlers (Colosseum only)
+  local opts = { flipY = -1, texMatrix = true, lights19 = self.lights19 } -- xd39o19: lights19 = XD's stage light set per actor (src/xd/Xd39BLight; nil in Colosseum)
   local pose = 0
   local function drawActor(a)
     if not a or a.hidden then return end

@@ -417,10 +417,10 @@ end
 
 -- ---- the glow (sprites) --------------------------------------------------------------------------------
 local SH_SRC = [[
-uniform mat4 viewProj;
+#ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
 uniform float flipY;
 uniform float zBias;
-#ifdef VERTEX
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);

@@ -42,7 +42,20 @@
 local M = {}
 M.MAGIC = 0x01F056DA
 M.DT = 1 / 60
-M.MAX_NODES, M.MAX_QUADS = 400, 500
+M.MAX_NODES, M.MAX_QUADS = 400, 1500 -- xd40b12: was 500 (FLAMETHROWER x325 peaked at ~490 against it). FROM CODE the game has no global billboard pool: the builder 0x8013289C sizes each child row's buffer from its emitter's +0x04 low half, filled at load (RAM, x377 in mvS3r: 17 / 9 / 3 / 3 / 5 = rate x min(duration, child life) + 1), so the cap here is only a safety net
+M.LEAFTURN12 = true -- xd40b12: leaves spawn turned with their node (see Sys:emit)
+-- xd39o13, FROM CODE (the billboard draw 0x8012EE9C): the quad's corners are centre - right - up, centre + right - up, ...
+-- with right = the camera's unit right x the node's scale along it (PSVECDotProduct 0x8012F47C) x the billboard's width
+-- (instance +0x38) x its curve (row +0x14) (PSVECScale 0x8012F5B4); up the same with the height (+0x3C, curve +0x18).
+-- So the row's width / height are HALF-extents; this module's parts carry size = max(w, h) / 2 (ParticleDraw1 draws size as the
+-- half-extent: half the game's quad on each axis). M.FULL13 applies the full half-extent to systems flagged `full13` (only the opening's banks, Xd39Ptcl, so far:
+-- the battle's 3.2 looks were fitted by eye on the old size - XD-BFX to decide; their AURA40.size / chamber AMB_GENSCALE). xd40b15: decided, see M.FULL15.
+M.FULL13 = true
+-- xd40b15: battle sequences' 3.2 billboards at the game's full half-extent too (Xd18Battle.bank flags them full13). Refits so the
+-- Shadow aura and the chamber keep their look: AURA40.size15 = AURA40.size / 2; the chamber's ambient motes keep their fitted size
+-- (Xd36Chamber.drawAmbient clears full13 on them = AMB_GENSCALE 1.25 at full size). XD15FULL=0: the old half size (kit A/B).
+M.FULL15 = not (os.getenv and os.getenv("XD15FULL") == "0")
+do local e = os.getenv and os.getenv("XD12LEAFTURN"); if e == "0" then M.LEAFTURN12 = false end end -- xd40b12: kit A/B only
 M.MAX_RIBBON40 = 4000 -- xd40b10: type-6 ribbon points' own pool (they counted against MAX_QUADS: PSYCHIC's 20 trails x 105 points capped at 500, the trails froze at their outer third). RECONSTRUCTED size (the game's pool is not read)
 M.stats = { started = 0, nodes = 0, quads = 0, fallback = 0 }
 
@@ -244,6 +257,9 @@ function Sys:emit(n, count)
           q.mirror = floor(fl / 0x20) % 2 == 1 and self:rand() < 0.5
           q.c0, q.c1, q.ac = u32(s, a + 0x38), u32(s, a + 0x3C), u32(s, a + 0x40) -- colour curves (primary, environment), alpha curve
           q.blend37 = M.blendOf(u32(s, a + 0x48)) -- xd37b
+          if self.uvMirror18 then q.mir18 = M.uvMirror18(fl, u16(s, a + 0x48), u16(s, a + 0x4A)) end -- xd40b18
+          if self.uvMirror18 and M.BLEND18 then q.blend37, q.blend18 = M.blendOf18(fl), true end -- xd40b18: the blend from the row's flags & 7 (FROM CODE, see M.blendOf18)
+          q.fl14 = fl -- xd39o14: the row's flags (0x200 faces the camera, see M.flat14)
           if M.ENV37 ~= false then -- xd37b: +0x3C is an environment curve only when it points inside the bank (x145's flames hold 0x93F94008 / 0x14044008 there: not offsets - round 18 drew them with a grey 128 environment = white-edged squares)
             if q.c1 and (q.c1 == 0 or q.c1 + 0x0C > #s) then q.c1 = nil end
             if q.c0 and (q.c0 == 0 or q.c0 + 0x0C > #s) then q.c0 = nil end
@@ -262,12 +278,16 @@ function Sys:emit(n, count)
         local th, ph = 2 * pi * self:rand(), math.acos(2 * self:rand() - 1)
         q.vx, q.vy, q.vz = spd * math.sin(ph) * cos(th) * (n.wsx or 1), spd * math.cos(ph) * (n.wsy or 1), spd * math.sin(ph) * sin(th) * (n.wsz or 1)
         q.x, q.y, q.z, q.age = n.wx or 0, n.wy or 0, n.wz or 0, 0
+        q.lv14x, q.lv14y, q.lv14z = q.vx, q.vy, q.vz -- xd39o14: the velocity in the emitting node's frame (M.flat14)
         if M.SHAPE19 ~= false then -- xd19: the emission shape read (Xd19Ptcl: 0x80134314 place + N+0x74 velocity), in the node's world scale
           local okS, px, py, pz, vx, vy, vz = pcall(require("src.xd.Xd19Ptcl").spawn, f32, u16, s, na, n.emitted + ci - 1, function() return self:rand() end)
           if okS then
             local sx, sy, sz = n.wsx or 1, n.wsy or 1, n.wsz or 1
-            q.x, q.y, q.z = q.x + px * sx, q.y + py * sy, q.z + pz * sz
-            q.vx, q.vy, q.vz = vx * sx, vy * sy, vz * sz
+            px, py, pz, vx, vy, vz = px * sx, py * sy, pz * sz, vx * sx, vy * sy, vz * sz
+            q.lv14x, q.lv14y, q.lv14z = vx, vy, vz -- xd39o14: before the node's turn (M.flat14)
+            if M.LEAFTURN12 ~= false and n.R then px, py, pz = M.apply(n.R, px, py, pz); vx, vy, vz = M.apply(n.R, vx, vy, vz); M.stats.leafTurn12 = (M.stats.leafTurn12 or 0) + 1 end -- xd40b12: FROM CODE (0x80133D34) the spawn record's place / velocity are in the emitting node's frame (only place-shape flag 0x100 / velocity flag 0x10 convert from world), so the node's world turn applies - FLAMETHROWER x325 row 1's turn (1.57, 0, 0) lays its +Y cone forward
+            q.x, q.y, q.z = q.x + px, q.y + py, q.z + pz
+            q.vx, q.vy, q.vz = vx, vy, vz
             M.stats.shaped = (M.stats.shaped or 0) + 1
           end
         end
@@ -286,13 +306,95 @@ end
 -- the frames: the GX blend call of the 3.2 draw is not traced). Round 18 drew every billboard additive: the dark smoke
 -- came out as a bright purple column.
 M.BLEND37 = true
-M.DARK_ALPHA40 = 0.4 -- xd40b
--- xd40b5: THE SHADOW AURA's LOOK (bank x145, every aura sequence: 0x25 / 0x3A / 0xD9 / 0x87), by eye against Dolphin b224i
+-- xd40b14: the billboard colour bytes are NOT doubled (MEASURED by eye, kit bfx12 out/b14_col37ab.jpg): with the x2
+-- FLAMETHROWER's prim 253/140/23 clamped to thin yellow streaks and HYPER BEAM's burst to white; without it both are
+-- orange as in Dolphin (mvS1r 130 / 200, mvS2r 100..124); with none PSYCHIC's rings went dim. COL14: x2 only up to the
+-- brightest channel's 255 (hueScale14: the hue kept, dark colours still doubled). The type-1 draw / TEV code is still not
+-- traced. The aura bank (AURA40) keeps the plain x2 its look was matched with. COL14 = false: the old rule.
+M.COL14 = true -- xd40b14
+function M.hueScale14(r, g, b) local mx = math.max(r, g, b, 1); return math.max(1, math.min(2, 255 / mx)) end -- xd40b14: (pure) the x2 kept below the clamp, the hue kept
+-- xd39o14, FROM CODE (the billboard draw 0x8012EE9C; kit xd/open1 out/dis13_bb.txt): only rows with flag 0x200 face the camera
+-- (right / up = the camera's 0x80447130 / 0x80447124, or world Y with 0x400). WITHOUT 0x200 the quad is FLAT in the node's frame:
+-- q = C_QUATRotAxisRad(Z, +0x50) x C_QUATRotAxisRad(Y, +0x4C) (0x800B38D8 / 0x800B3824), right = q X, up = q Y; when the
+-- emitting node's row has flag 0x400 (draw arg r4 +0xFC -> flags; the owner of +0xFC RECONSTRUCTED as the node) both are first
+-- turned by the euler quaternion (atan2(-vy, |vxz|), atan2(vx, vz), 0) (0x800E6AB8 / 0x8025C7F8 = qz qy qx) of the particle's
+-- local velocity (+0x14..1C): +Z along the motion, so +0x4C = pi / 2 lays the width along it (streaks); then by the node's
+-- quaternion (node +0x0C, PSMTXQuat 0x800B2ED8); flag 0x10 turns them in their plane by the particle's angle. Dolphin state
+-- l11d2 (kit tools/p14.py / n14.py): tractorbeam_rel's rings (rows 8..16, no 0x200) sit in row 1's 60-degree-tilted plane -
+-- Dolphin's big tilted ellipses at +86; the streak rows (lugiamouth 2..6, tractorbeam 49..53 / 62: +0x4C = 1.57, parents 0x400)
+-- are radial rays (the port drew both as camera-facing billboards: round rings, horizontal streaks = the pink wedge).
+-- Only for full13 systems (the opening's banks); battle unchanged. FLAT14 = false: every billboard faces the camera again.
+M.FLAT14 = true
+-- xd40b16: the same rule for BATTLE systems (Xd18Battle.bank sets sys.flat16; drawn by Xd39Ptcl's hook through SeqPlayer1's
+-- system -> world map). FROM CODE as above (one billboard draw for every 3.2 system); the aura bank (AURA40, its look tuned
+-- by eye on camera-facing quads) is left camera-facing. Env XD16FLAT=0 = before (battle billboards all camera-facing).
+M.FLAT16 = not (os.getenv and os.getenv("XD16FLAT") == "0")
+function M.flat14(sys, q, n, w, h)
+  local fl = q.fl14
+  if not fl or floor(fl / 0x200) % 2 == 1 then return nil end
+  local s, a = sys.s, q.row.at
+  local R0 = M.euler(0, f32(s, a + 0x4C), f32(s, a + 0x50))
+  local rx, ry, rz = M.apply(R0, 1, 0, 0)
+  local ux, uy, uz = M.apply(R0, 0, 1, 0)
+  local nr = n and n.row and n.row.at
+  if nr and floor(u32(s, nr) / 0x400) % 2 == 1 then
+    local vx, vy, vz = q.lv14x or 0, q.lv14y or 0, q.lv14z or 0
+    if vx * vx + vy * vy + vz * vz > 1e-12 then
+      local Rv = M.euler(math.atan2(-vy, sqrt(vx * vx + vz * vz)), math.atan2(vx, vz), 0)
+      rx, ry, rz = M.apply(Rv, rx, ry, rz)
+      ux, uy, uz = M.apply(Rv, ux, uy, uz)
+    end
+  end
+  local rot = q.rot or 0
+  if floor(fl / 0x10) % 2 == 1 and rot ~= 0 then
+    local c, sn = cos(rot), sin(rot)
+    rx, ry, rz, ux, uy, uz = rx * c + ux * sn, ry * c + uy * sn, rz * c + uz * sn, ux * c - rx * sn, uy * c - ry * sn, uz * c - rz * sn
+  end
+  if n and n.R then
+    rx, ry, rz = M.apply(n.R, rx, ry, rz)
+    ux, uy, uz = M.apply(n.R, ux, uy, uz)
+  end
+  M.stats.flat14 = (M.stats.flat14 or 0) + 1
+  return { rx * w, ry * w, rz * w, ux * h, uy * h, uz * h }
+end
+M.DARK_ALPHA40 = 0.4 -- xd40b-- xd40b5: THE SHADOW AURA's LOOK (bank x145, every aura sequence: 0x25 / 0x3A / 0xD9 / 0x87), by eye against Dolphin b224i
 -- f926-980 (violet wisps hugging TEDDIURSA, the body readable through them; the port: pink-white additive blobs covering it):
 -- the additive (0x0400) flames' colour scaled (R down most: pink -> violet; the sum no longer clips to white), the dark
 -- (0x0800) smoke at its own alpha. RECONSTRUCTED gains (the 3.2 draw's TEV / blend set-up is not traced).
-M.AURA40 = { bank = "/x145.", add = { 0.55, 0.5, 1.0 }, dark = 0.3, size = 0.65 } -- size: each billboard's (not the places: the wisps stay on the body)
+M.AURA40 = { bank = "/x145.", add = { 0.55, 0.5, 1.0 }, dark = 0.3, size = 0.65, size15 = 0.325 } -- xd40b15: size15 = the same billboards when full13 (FULL15) -- size: each billboard's (not the places: the wisps stay on the body)
 do local e = os.getenv and os.getenv("XD40AURA"); if e then local a, b, c, d = e:match("([%d.]+),([%d.]+),([%d.]+),([%d.]+)"); if d then M.AURA40.add = { tonumber(a), tonumber(b), tonumber(c) }; M.AURA40.dark = tonumber(d) end end end -- kit A/B only
+-- xd40b18: THE BILLBOARD'S TEXTURE RANGE + WRAP, FROM CODE: the instance maker 0x8012E79C reads row +0x44 / +0x46 / +0x48 /
+-- +0x4A as s16 u0 / v0 / u1 / v1 (0x8012E830..0x8012E898: 1024 = 1.0; corners (u1,v1) (u0,v1) (u0,v0) (u1,v0)); the draw
+-- set-up 0x8012E930 passes wrap S = MIRROR (2) when the row's flags hold 0x80 and wrap T = MIRROR when they hold 0x100,
+-- else CLAMP, to 0x80138B7C -> 0x80101C48. So a row with u1 / v1 = 2048 (1,153 of the disc's billboards, the old "0x0800"
+-- ones) shows its picture MIRRORED 2 x 2 - the real rule behind Xd18Battle's quarter-picture guess; a 0..1 row is never
+-- mirrored. Set per system by Xd18Battle (sys.uvMirror18: battle systems, not the aura bank x145). XD18UVMIR=0 = before.
+-- The 0..2 range is drawn as is (mir 7 = both axes 0..2, ParticleDraw1.mirrorQuad), so the quad's centre = the picture's
+-- last row / column (a 0..2 mirrored range is symmetric: the corner order does not matter).
+M.UVMIR18 = not (os.getenv and os.getenv("XD18UVMIR") == "0")
+function M.uvMirror18(fl, u1, v1)
+  local m = 0
+  if (u1 or 0) >= 0x800 and u1 < 0x8000 and floor((fl or 0) / 0x80) % 2 == 1 then m = m + 1 end
+  if (v1 or 0) >= 0x800 and v1 < 0x8000 and floor((fl or 0) / 0x100) % 2 == 1 then m = m + 2 end
+  if m >= 2 then m = m + 4 end -- + 4: T over 0..2 (ParticleDraw1.mirrorQuad; Colosseum's texture matrix is T 1..3): the centre is the picture's LAST row - XD's quarter glows have their bright corner bottom-right (x235 tex4, x318 tex2: BR 255, TL 0)
+  return m
+end
+-- xd40b18: THE BILLBOARD'S BLEND, FROM CODE: the draw 0x8012E14C reads the instance's row (+0x58) flags and calls
+-- 0x80138E74(flags & 7), a jump table (0x803FC378) of GXSetBlendMode set-ups (+0x1644 type / +0x1648 src / +0x164C dst):
+-- 0 BLEND SRCALPHA ONE (additive), 1 SUBTRACT, 2 BLEND SRCALPHA INVSRCALPHA (alpha), 3 BLEND ONE ZERO (opaque), 4..7 logic
+-- ops. +0x48's high half (M.blendOf's 0x0400 / 0x0800) is NOT a blend: it is u1 (above). HYPER BEAM's / PSYCHIC's "dark
+-- squares" (rows 0x...C8 = mode 0, u1 2.0) were drawn alpha at 0.4 - they are additive mirrored glows. Same gate as
+-- uvMirror18 (battle systems, not the aura). XD18BLEND=0 = before. Opaque (3) drawn as alpha (RECONSTRUCTED).
+M.BLEND18 = not (os.getenv and os.getenv("XD18BLEND") == "0")
+function M.blendOf18(fl)
+  local m = (fl or 0) % 8
+  if m == 1 then return "sub" elseif m == 2 or m == 3 then return "alpha" end
+  return "add"
+end
+function M.mirrorFor18(sys, q)
+  if sys.uvMirror18 and q.mir18 then return q.mir18 > 0 and q.mir18 or nil end
+  return sys.mirror and sys.mirror[q.tex] or nil
+end
 function M.blendOf(w)
   if M.BLEND37 == false or not w then return "add" end
   local hi = math.floor(w / 0x10000) % 0x10000
@@ -425,13 +527,16 @@ function Sys:update()
         local r0, g0, b0, r1, g1, b1 = 255, 255, 255, nil, nil, nil
         if q.c0 and q.c0 ~= 0 then r0, g0, b0 = M.colour(s, q.c0, t) end
         if q.c1 and q.c1 ~= 0 then r1, g1, b1 = M.colour(s, q.c1, t) end
-        if M.COL37 ~= false then -- xd37b: the billboard's colour bytes are 0x80 = 1.0 like the node's (0x80132C94: x 2 / 256) - round 18 took them as 0xFF = 1.0 (the aura's flames at half brightness)
+        if M.COL37 ~= false and not (M.COL14 and not (M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true))) then -- xd40b14: COL14 = no x2 except the aura bank (its AURA40 look was tuned with it) -- xd37b: the billboard's colour bytes are 0x80 = 1.0 like the node's (0x80132C94: x 2 / 256) - round 18 took them as 0xFF = 1.0 (the aura's flames at half brightness)
           if q.c0 and q.c0 ~= 0 then r0, g0, b0 = r0 * 2, g0 * 2, b0 * 2 end
           if r1 then r1, g1, b1 = r1 * 2, g1 * 2, b1 * 2 end
+        elseif M.COL37 ~= false then -- xd40b14: x2 up to the brightest channel's 255 (the hue kept: FLAMETHROWER / HYPER BEAM orange, PSYCHIC's gold rings, not clamped white)
+          if q.c0 and q.c0 ~= 0 then local k = M.hueScale14(r0, g0, b0); r0, g0, b0 = r0 * k, g0 * k, b0 * k end
+          if r1 then local k = M.hueScale14(r1, g1, b1); r1, g1, b1 = r1 * k, g1 * k, b1 * k end
         end
         if q.blend37 == "sub" then r1 = nil end -- xd37b: subtracted unweighted (ParticleDraw1's GX_BM_SUBTRACT): texel x primary only, so the quad's edge subtracts nothing
         if q.ac and q.ac ~= 0 then a = a * math.max(0, math.min(1, M.curve(s, q.ac, t))) end
-        if q.blend37 == "alpha" and M.DARK_ALPHA40 then a = a * M.DARK_ALPHA40 end -- xd40b: the dark (0x0800) rows fainter - Dolphin b224i shows wisps, not a black column (MEASURED by eye; the 3.2 draw's blend still not traced)
+        if q.blend37 == "alpha" and M.DARK_ALPHA40 and not q.blend18 then a = a * M.DARK_ALPHA40 end -- xd40b: the dark (0x0800) rows fainter - Dolphin b224i shows wisps, not a black column (MEASURED by eye; the 3.2 draw's blend still not traced)
         local aura = M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true) -- xd40b5
         if aura then
           if q.blend37 == "alpha" then a = a * M.AURA40.dark / (M.DARK_ALPHA40 or 1)
@@ -440,10 +545,11 @@ function Sys:update()
         end
         local col = { math.min(255, r0 * (n.cr or 1)), math.min(255, g0 * (n.cg or 1)), math.min(255, b0 * (n.cb or 1)), 255 * a }
         local env = r1 and { math.min(255, r1 * (n.cr or 1)), math.min(255, g1 * (n.cg or 1)), math.min(255, b1 * (n.cb or 1)), M.ENV37 ~= false and 0 or 255 * a } or nil -- xd37b: the environment's alpha 0 (alpha = the texel's x the billboard's: Dolphin's soft-edged aura smoke, b224i)
-        parts[#parts + 1] = { x = q.x, y = q.y, z = q.z, size = math.max(w, h) / 2 * (aura and M.AURA40.size or 1), ax = w / math.max(w, h), ay = h / math.max(w, h),
+        local flat14 = self.full13 and M.FLAT14 ~= false and M.FULL13 ~= false and q.fl14 and M.flat14(self, q, n, w, h) or nil -- xd39o14: a flat quad's half-extent vectors (M.flat14; drawn by Xd39Ptcl's hook)
+        parts[#parts + 1] = { x = q.x, y = q.y, z = q.z, size = math.max(w, h) / 2 * (aura and (self.full13 and M.FULL13 ~= false and M.AURA40.size15 or M.AURA40.size) or 1) * (self.full13 and M.FULL13 ~= false and 2 or 1), ax = w / math.max(w, h), ay = h / math.max(w, h), -- xd39o13: full13 (the opening's banks, Xd39Ptcl) = the width is the HALF-extent (0x8012EE9C, see M.FULL13)
           tex = q.tex, pose = q.frames > 1 and floor(t * q.frames) % q.frames or 0, rot = q.rot, flipS = q.mirror,
           col = col, colT = col, colN = 0, colR = 0, kind = 0x400 + (q.blend37 == "alpha" and 0 or q.blend37 == "sub" and 0x800000 or 0x400000) + (env and 0x80 or 0), texOn = true, -- xd37b: the billboard's blend word
-          env = env, envT = env, envN = 0, envR = 0, primEnv = env and true or nil, mirror = self.mirror and self.mirror[q.tex] or nil }
+          env = env, envT = env, envN = 0, envR = 0, primEnv = env and true or nil, mirror = M.mirrorFor18(self, q), flat14 = flat14, flat16 = (flat14 and self.flat16 and not aura) or nil } -- xd39o14: flat14 -- xd40b16: flat16 = a battle system's flat quad (M.FLAT16; the aura bank stays camera-facing)
       end
       ::ribbon40::
     end

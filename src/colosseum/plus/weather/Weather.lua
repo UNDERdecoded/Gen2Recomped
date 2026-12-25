@@ -269,6 +269,7 @@ function W.drawHud(st, f)
   g.setFont(fnt)
   local tw = fnt:getWidth(txt) + 24 * u
   local x, y = w - tw - 12 * u, 12 * u
+  do local okP, HP = pcall(require, "src.colosseum.plus.outpost.OutpostHudPos"); if okP and HP.topTag then x, y = HP.topTag(x, y, tw, fnt:getHeight() + 10 * u, u) end end -- roads16: clear of the touch R
   g.setColor(storm and 0.42 or 0, storm and 0.27 or 0, storm and 0.08 or 0, 0.6)
   g.rectangle("fill", x, y, tw, fnt:getHeight() + 10 * u, 5 * u, 5 * u)
   g.setColor(1, storm and 0.85 or 0.92, storm and 0.55 or 0.7, 1)

@@ -47,7 +47,7 @@ return {
   },
   steps = {
     { id = "ossie", text = "step_ossie", flag = "ossie", npc = "sq42_ossie", where = { room = "M1_out", x = 60, z = 250 } },
-    { id = "rhea", text = "step_rhea", flag = "rhea", npc = "sq42_rhea", where = { room = "M2_out", x = 66, z = 196 } },
+    { id = "rhea", text = "step_rhea", flag = "rhea", npc = "sq42_rhea", where = { room = "M2_out", x = 42, z = 190 } }, -- townfit1: was 66,196
     { id = "tobin", text = "step_tobin", flag = "tobin", npc = "sq42_tobin", where = { room = "M3_out", x = -96, z = 168 } },
     { id = "merrit", text = "step_merrit", flag = "merrit", npc = "sq42_merrit", where = { room = "M4_out", x = 76, z = -80 } },
   },

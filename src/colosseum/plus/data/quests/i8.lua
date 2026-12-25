@@ -40,7 +40,7 @@ return {
   offer = OFFER,
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "M2_out", x = 40, z = 200, label = "i8.where" },
+  where = { room = "M2_out", x = 52, z = 206, label = "i8.where" },
   giver = "sable",
   flags = { "asked", "scene_line", "seen_line", "beat_grusk", "beat_nibb", "path", "cache", "scene_vault", "beat_vesk", "scene_caught",
     "freed", "rewarded", "scene_eve", "done" },
@@ -50,12 +50,12 @@ return {
     rhea = { name = "rhea_name", npc = "i8_rhea" },
   },
   steps = {
-    { id = "ask", text = "step_ask", flag = "asked", where = { room = "M2_out", x = 40, z = 200 } },
+    { id = "ask", text = "step_ask", flag = "asked", where = { room = "M2_out", x = 52, z = 206 } },
     { id = "line", text = "step_line", flag = "seen_line", where = { room = "plus:i3_adit", x = -140, z = 30 } },
     { id = "path", text = "step_path", flag = "path", where = { room = "plus:i8_oreline", x = 0, z = -120 } },
     { id = "vesk", text = "step_vesk", flag = "beat_vesk", where = { room = "plus:i8_vault", x = 0, z = -90 } },
     { id = "cages", text = "step_cages", flag = "freed", where = { room = "plus:i8_vault", x = -110, z = -110 } },
-    { id = "back", text = "step_back", flag = "done", where = { room = "M2_out", x = 40, z = 200 } },
+    { id = "back", text = "step_back", flag = "done", where = { room = "M2_out", x = 52, z = 206 } },
   },
   typePuzzles = {
     { id = "path", wired = true, obstacle = "i8_ghost_path", type = "GHOST", room = "plus:i8_oreline", at = "the collapsed stretch of the old ore line (a pit under the rails)",
@@ -91,9 +91,10 @@ return {
         -- legends13 SCENE (the chapter's ending beat): the eve - the camera lifts off the mine head to the canyon sky, where
         -- the tower's glow stands far off
         -- (shots by subject, scenes interim rule 2026-12-19: SABLE; the mine head's headframe against the canyon sky; SABLE)
-        local played = scene(p, "scene_eve", { { eye = { 40, 62, 248 }, at = { 40, 14, 200 }, hold = 0.4 },
+        -- townfit1: the shots follow SABLE to his new spot (40,208 -> 52,206, overlays/M2_out_i8.lua)
+        local played = scene(p, "scene_eve", { { eye = { 52, 62, 254 }, at = { 52, 14, 206 }, hold = 0.4 },
           { eye = { 40, 130, 330 }, at = { 10, 20, 200 }, secs = 2.6, say = "eve_1" },
-          { eye = { 40, 92, 284 }, at = { 40, 14, 200 }, secs = 2.0, say = "eve_2", alert = "i8_sable" } })
+          { eye = { 52, 92, 290 }, at = { 52, 14, 206 }, secs = 2.0, say = "eve_2", alert = "i8_sable" } })
         if not played then p.speaker(nil); p.say("eve_1") end
         p.setFlag("done"); p.setQuest("done")
         return

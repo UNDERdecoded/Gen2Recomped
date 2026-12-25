@@ -1249,3 +1249,15 @@ done
   and `SKIPPED` for any bad entry. Tests: tests/online_hubworlds_test.lua
   (headless) and a live loopback run (kit scratch_claude/hubw1/live: the real
   hub, two UDP clients per world, presence + chat).
+
+## Colosseum+ outposts between players in a world (obase1, 2026-12-23)
+
+<!-- obase1 -->
+A world service `obase` (`ObaseService`; registered by `ColoWorld.hostWorld`
+and by the hub's `WorldEmbed`, one line each) carries each Colosseum+
+player's own bases (OB2 + the claim's plot) to the other members on the
+same road; without it, co-op team mates exchange them over `tm_to`. The
+client is `plus/outpost/OutpostPeer1` (checks every base it receives).
+Details: COLOSSEUM_PLUS.md 43.47. An older host / hub simply has no
+`obase` service; the Link Hub needs WorldEmbed.lua + ObaseService.lua
+redeployed for its worlds.

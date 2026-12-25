@@ -97,7 +97,7 @@ return {
   },
   fx = { -- plus12 (town/TownFx): the lava of the hall
     lava = { { -150, -10, 90, 10, 0 }, { 132, -10, 150, 10, 0 }, { -150, 116, -128, 250, 0 }, { 128, 116, 150, 250, 0 }, { -40, -250, 40, -236, 16 } },
-    falls = { { -150, -128, 115, 26, 0, face = 1 }, { 128, 150, 115, 26, 0, face = 1 }, { -30, 30, -250, 70, 16, face = 1 } },
+    falls = { { -150, -128, 115, 26, 0, face = 1, srcBack = 8 }, { 128, 150, 115, 26, 0, face = 1, srcBack = 8 }, { -30, 30, -250, 70, 16, face = 1 } }, -- falls3: each gets a magma source basin (ocean/OceanSource; srcBack 8: the vent row's wall is 10 u thick)
     vents = { { -120, 0, 244 }, { 120, 0, 244 }, { -136, 30, -210, dark = true }, { 136, 30, -210, dark = true } },
     haze = { 1, 0.4, 0.14, 0.05 },
   },

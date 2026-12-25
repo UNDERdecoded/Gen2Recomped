@@ -57,6 +57,7 @@ local function newClient(ctx, opts)
     hello = function() return hello end,
     -- round 9: a COLOSSEUM+ run is its own player (ColoPlus9.identity: vanilla = Identity.forWorld)
     identity = function(worldId) return require("src.colosseum.online.ColoPlus9").identity(worldId) end,
+    pass = opts.pass, -- priv3: w_hello.pass (WorldGate guest code)
   })
   c.pump = function() CW.tick() end
   return c, hello
@@ -131,8 +132,10 @@ function CW.hostWorld(ctx, spec)
   local okH, host = pcall(WorldHost.new, { world = world, store = store, hello = hello, data = nil,
                                            connector = copts, relayListen = CW.relayAddress(ctx) }) -- upd6
   if not okH then return nil, tostring(host) end
+  if spec.gate ~= false then pcall(function() require("src.online.world.WorldGate").attach(host, spec.gate) end) end -- priv3: MY GAME private / friends / public at admission (as OnlineWorld.hostWorld)
   client.net = host:localClientNet()
   client.state = "greeting"
+  pcall(function() require("src.colosseum.online.ObaseService").register(host) end) -- obase1: players in this world see each other's Colosseum+ outposts
   -- the 4-player multi relay and the like stay off (Colosseum's trades and
   -- battles are two-player sessions: ColoLink)
   CW.session = { host = host, client = client, store = store, world = world, ctx = ctx, startedAt = os.time() }
@@ -145,7 +148,10 @@ function CW.joinWorld(ctx, invite, opts)
   if CW.session then CW.leave() end
   local InviteCode = require("src.online.InviteCode")
   local Util = require("src.online.net.Util")
+  local pass = type(opts.pass) == "string" and opts.pass or nil -- priv3: a PRIVATE / FRIENDS world's guest code
   if type(invite) == "string" then
+    local code, p = require("src.online.world.WorldGate").splitCode(invite) -- priv3: "<world code>+<guest code>"
+    if p then invite, pass = code, p end
     local decoded, why = InviteCode.findInText and InviteCode.findInText(invite, Util.lanIP())
     if not decoded then decoded, why = InviteCode.decode(invite, Util.lanIP()) end
     if not decoded then return nil, why or "That code doesn't read." end
@@ -168,9 +174,21 @@ function CW.joinWorld(ctx, invite, opts)
                                        relayNonce = (not room) and invite.nonce or nil,
                                                   relayAddress = relayAddr })
   if not okJ then return nil, tostring(job) end
-  local client = newClient(ctx, { job = job })
+  local client = newClient(ctx, { job = job, pass = pass }) -- priv3: + guest code
   CW.session = { client = client, invite = invite, ctx = ctx, startedAt = os.time() }
   return CW.session
+end
+
+-- priv3: the hosted world's GUEST CODE row (ColoScreens): value + NEW CODE
+function CW.guestLabel()
+  local s = CW.session
+  return require("src.online.world.WorldGate").label(s and s.host and s.host.gate)
+end
+function CW.newGuestCode()
+  local s = CW.session
+  local g = s and s.host and s.host.gate
+  local _, live = CW.guestLabel()
+  return live and g:newGuestCode() or nil
 end
 
 function CW.inviteCode()

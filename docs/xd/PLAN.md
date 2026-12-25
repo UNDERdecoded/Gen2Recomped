@@ -205,7 +205,304 @@ Import fields the menus need (XD-MENUS cannot import; whoever bumps next, please
 | **DONE in cacheVersion 28 (xd38m)**  the ball item -> picture part table <!-- xd38m --> | common_rel ([r13 - 0x7554], u16 per item) | `Xd38Summary.BALL_PART` (now read from Dolphin's RAM) | the summary's ball |
 | **DONE in cacheVersion 28 (xd38m)**  the move rows' description id (+0x22 via 0x8013D4DC) <!-- xd38m --> | the move table | `Xd38Summary.descId` (name + 8500 / + 8502) | the MOVES page's text |
 | a member's gender (the personality's, or the deck row's +0x1E bits 1-2, 0x8028BAE8, for the opening simulation's team) | DeckData rows (v24 keeps +0x1E / +0x1F by deck) | `Xd26Hud` (the gender after the name: byte +0x28) | Dolphin c2 shows SALAMENCE â™€; the port's member has no gender, so the species' ratio / male is drawn |
-| the trainer class table (xd41m) <!-- xd41m --> | common_rel, 0x0C a row (u32 name id, u32, u16 payout); Dolphin RAM 0x80B27804 = class 0 | `Xd41Text.classNameId` (now the rule 7000 + class - 3, read from the RAM rows 4 .. 50) | import the rows' name ids (and payouts) instead of the rule |
+| **DONE in cacheVersion 31 (xd31c)**  the POKe SPOT tables (xd35s) <!-- xd35s --> | common_rel: spot rows [r13 - 0x7494] (+0x18 -> encounter rows, 12 bytes), constants [r13 - 0x745C], special rows [r13 - 0x7488] (FORMATS "Round 35") | `Xd35Spot.TABLES` (spots35 = { n, k, special, spots[0..2] }) | wild POKeMON at the spots (none come until then) |
+| **DONE in cacheVersion 29 (xd39o3; marked by xd32c)**  the trainer class table (xd41m) <!-- xd41m --> | common_rel, 0x0C a row (u32 name id, u32, u16 payout); Dolphin RAM 0x80B27804 = class 0 | `Xd41Text.classNameId` (now the rule 7000 + class - 3, read from the RAM rows 4 .. 50) | import the rows' name ids (and payouts) instead of the rule |
+
+## XD RUN MODES (2026-12-24, -- xdrun1 / -- xdrun2, user request: randomizer + Nuzlocke + shiny odds as in Colosseum; cache 33, no bump) <!-- xdrun2 -->
+
+`src/xd/XdRun.lua` runs Colosseum's game-neutral run-mode modules in XD. Those are `runmodes/ColoNuzRules`, `ColoRandom`
+and `Shiny1`, plus `ColoRun`'s Battle19 / BattleApp wraps, which read `shop.st.runModes` through XD's shop adapter.
+Colosseum's behaviour is unchanged. The one shared edit is `ColoRandom.KEYS.spots`, so a spots-only XD run is still
+link-gated; Colosseum never offers that key. Kit: `scratch_claude/xd/xdrun1` (NOTES, `app/tourrun.lua` STEPS run1/run2).
+
+* NEW GAME setup screen, shown after the name entry. It uses XD's window (an Xd22Options port page), and the record
+  is stored in `XdState.runModes` (`game = "xd"`). OPTIONS gets a RUN RULES page: the record lines (wrapped to the
+  band), the switches, the spoiler log (`xd_save/xd_spoiler_<seed>.txt`) and KEEP PLAYING.
+* SHINY ODDS: the OPTIONS dial now works in XD. It covers Shadow POKeMON in trainer battles and the POKe SPOT's wild
+  POKeMON, which keeps its own Xd35Spot personality and is shiny by the game's test. It also covers the NEW GAME
+  starter. `XdState.trainerId` = sid << 16 | tid. A snag or catch copies the pid / ids / nature into the member.
+* NUZLOCKE: each area is a room group (`M2_out` -> `M2`); each POKe SPOT room is its own area. The first snag or
+  catch uses the area, and a wild catch in a used area is refused. Fainted = gone (swept on the next field frame, with
+  a notice). RUN OVER offers KEEP PLAYING / END RUN. NICKNAMES opens XdName.
+  DUPES CLAUSE (xdrun2, XD only, on by default): a snag or catch whose evolution family the run already holds (party,
+  PC, graveyard, set aside, any area's keep) leaves the area OPEN. Families come from `XdBattle.data(f).evo`.
+  `Rules.snagged` is wrapped and gated on `rm.game == "xd"`.
+* RANDOMIZER: seeded by the save and picked at load from the cache's rows. Options: Shadow, trainer, POKe SPOT,
+  starter, moves (Shadow moves kept), similar strength, keep legends, plus (xdrun2) FIELD ITEMS and MART STOCK.
+  FIELD ITEMS goes through `Xd21Box.give` kinds 1/4: treasure boxes, script gifts and Colosseum prizes, keyed by room
+  + item. MART STOCK goes through `Xd20MenuMart.open` (a copy of the row). Both use `ColoRandom.item` / `mart`
+  (same pocket, priced, balls kept). They run over XD's item table without the key-item rows (350+, which scripts
+  number 500+), so key items are never given or picked. XD pockets on disc: 1 balls 12, 2 items 128, 3 berries 42,
+  4 TMs 50, 5 key 27, 6 colognes 3, 7 Battle CDs 60.
+* xdrun2 fixes from the real run (kit run2, SPEED 1; sheets `scratch_claude/xd/xdrun1/shots/small_r2*.jpg`):
+  - A snag with a full party went into Battle19's `st.box19`, which XD's shop proxy dropped. That caused a battle
+    error, the snag was lost, and the proxy's function `__index` fell through to `oi[k]`. Each one now goes to
+    XD's PC (`Xd20Chamber.toBox`).
+  - A refused wild catch said "The snag is refused". Xd18Battle runs wild catches through the Shadow snag path, so
+    ColoRun's refusal fired first. An XD wild battle now says "The catch is refused" (`Rules.maySnag` wrap, XD
+    records only).
+  - (FIXED in xdrun3, see below) the NICKNAMES name entry (XdName) opens and takes the name, but it does not show on screen. The field
+    overlay draws it 60 times with no error and `g.origin()` set; hosting it as `app.screen` (XDRUN2_HOSTNAME=1)
+    still left the field on screen. The cause is not found yet.
+  - On the RUN RULES page, long record lines wrap to the band and the "GIFTS USE AN AREA" label is shortened. The
+    value boxes on the notice and RUN OVER rows read "NIL"; they now show OK / GO.
+* xdrun3 (kit run r3c, SPEED 1; sheet `scratch_claude/xd/xdrun1/shots/sheet_xdrun3_r3c.jpg`): <!-- xdrun3 -->
+  - The NICKNAMES entry was in fact drawn (the r2f `g.origin()` fix). The shots looked empty because the harness closed
+    the entry in the same tick that it asked for the shot (captureScreenshot reads the next drawn frame). The title is
+    now the game's own name_entry_menu row 15122 "\1N's nickname?" (`XdRun.nickText`), and Michael is no longer drawn
+    beside it.
+  - Snag text: XD's success row is 20448 "Gotcha! \1\22 was caught!" (fight_common has no "snagged" success row), and
+    the port already used it. New: with a full party, XD's 20495 "\1\22 was sent to the PC STORAGE SYSTEM." follows it.
+  - PURIFY CHAMBER rules (while the rules are live): a dead POKeMON can't be placed on a SET, and a dead Shadow POKeMON
+    is never purified (the Xd20Chamber place / placeFrom / purify wraps). The chamber's POKeMON count against RUN OVER.
+* Not yet: the shiny 3D recolour / sparkle (the colour table is a candidate for the next XD cache bump) and the summary's
+  shiny mark; gift POKeMON (no XD gift natives ported); the nickname screen's POKeMON model.
+* xdrun4 (kit runs r4a..r4e + Dolphin sh1, SPEED 1; sheets `scratch_claude/xd/xdrun1/shots/sheet_xdrun4_sendout_sbs.jpg`,
+  `sheet_xdrun4_eevee_zoom.jpg`, `r4c_sheet.jpg`, `r4e_face.jpg`): SHINY LOOK from XD's start.dol. <!-- xdrun4 -->
+  - FROM CODE: the shiny test 0x80141C44 -> 0x8014415C (pid +0x28 vs id word +0x24); the model maker 0x801D28F8 -> the
+    handler 0x801D8E20: a shiny species with a row in the 12-byte table 0x8040FDE8 (count r13 - 0x7908; 35 rows, the disc's
+    pkx_rare_*) gets that model (DEOXYS: its form rows 0x80412F80); else the .pkx's recolour block at FILE +0x70 (four u32
+    channel sources, four colour bytes; 0x801D8370 / 0x801D8508) goes to every material (0x800F8CF4 / 0x800F8C1C, the
+    colour's alpha forced 0xFF at 0x801D914C) - XD has a fixed header slot where Colosseum's block follows the motions.
+    The send-out sparkle: kind-4 event 0x67 (0x80206890) -> sequence 912 -> wzx 1545 (wzx_rarepoke). The summary: the
+    nickname 0x81E in 0xFFDC00 when shiny (0x800366B8 .. 0x800366CC), else white.
+  - V34 CANDIDATE (kit-only, no bump): `src/xd/XdShinyImport.lua` -> `data/generated/xd_shiny1.lua` (Colosseum's
+    colosseum_shiny1.lua shape: 378 recoloured models, 35 shiny models, the sparkle), called from XdImport only with
+    XDSHINY_IMPORT=1. `src/xd/XdShiny.lua` (XdRun.install line) hands it to battle/Shiny1Look (unchanged) for XD caches
+    only; with cache 33 (no file) it does nothing. It also marks the player's shiny members in battle and dresses the
+    actors loadScene made, and shows the shiny model / recolour in the summary picture (Xd38Summary.modelView wrap).
+  - Battle HP box (Xd26Hud / XdBattleHud): a shiny POKeMON's face is the lower one of the stacked pair (RECONSTRUCTED from
+    Colosseum's rule; Dolphin shows shiny EEVEE's yellow face). Dolphin (EEVEE's pid poked to its id word, spot battle):
+    the yellow-green EEVEE and the sparkle match the port by eye; the port's battle stage is darker (another stage).
+  - RECONSTRUCTED: the TEV arithmetic (Colosseum's Shiny1Look reading, out = swapped x byte / 0x7F); alpha kept unchanged.
+  - Not yet: the nickname screen's left side (the game's own art not compared with Dolphin; XD's nickname prompt comes
+    with catches, battle type 0xC, not ported).
+* Tests: `tests/xd_runmodes1_test.lua`, `tests/xd_runmodes2_test.lua`, `tests/xd_runmodes3_test.lua`, `tests/xd_runmodes4_test.lua`.
+
+## XD WALK 1 (2026-12-24, -- xdwalk1, user request "the player walks at the proper speed, as well as other NPCs"; cache 32, no bump) <!-- xdwalk1 -->
+
+New `src/xd/XdWalk1.lua` (installed from Xd6Field, 1 tagged line; 1 tagged line in `src/colosseum/field/Field.lua` update: `F.speed_xdwalk1`).
+XD character rows only (`row.xdRow`); `XDWALK1=0` reverts. Kit `scratch_claude/xd/walk1` (NOTES.txt).
+* CODE: walk = row walk stride / walk clip frames, run = run stride / run clip frames (0x8029B9A8); every field step is
+  speed x 30 x nVI / 60 (r2-0x45DC, 0x8000E8CC, u8 0x804E6C01) -> per 30 Hz frame. The port used 60 (Path44) / the feet at
+  60 clip frames a second -> 2x. Wanderers: movement type = row byte 1 >> 5 (0x801225D0; Colosseum reads byte 0 & 7),
+  type 2 wander (0x80299264: radius 15, wait 5 + 3 r, walk speed), type 3 look round - XD's wanderers never moved before.
+* MEASURED (Dolphin RAM +0xA8, 120 DTM records = 1 s): Michael full stick 46.3 u/s in M6_out, M2_out and D2_valley_1
+  (code 45.9); clip length = the port's decoded frames + 1 (RAM 31 / 17 vs 30 / 16). FITTED: the stick curve
+  s = 0.0365 (t - 10.8) through Path44.velocity (t = raw tilt; 22/37/47/57 -> 4.6/10.3/21.8/34.7 u/s).
+* Port before / after (M6_out): run 85 -> 45.9 u/s, walk 17-18 -> 10.65, stick tilts all-or-nothing -> 5.4/10.3/22.0/34.8;
+  wanderers (rows 1, 2, 10) still -> wandering at 10.4-10.6 u/s (Dolphin +0x28 = 0.355 = 10.65; their run clip is empty:
+  the code's 1.53 constant, RAM +0x24 = 1.530).
+  Sheet: kit out/walk1_sbs_run.jpg. Test tests/xd_walk1_test.lua.
+* Left: scripted route walks / cutscene walks not filmed vs Dolphin; door walk-in speed (Xd13Door autoMove walks at the
+  walk speed, not checked in code); the stick deadzone / curve is fitted, not read; Pyrite / Phenac / Agate / Mt. Battle /
+  Realgam not measured (the rule is per row, so it holds there by code).
+
+## XD MOVES 1 (2026-12-24, -- xdmoves1, user request "go through all moves in XD ensuring they're animated and gfx work properly"; cache 33, no bump) <!-- xdmoves1 -->
+Kit scratch_claude/xd/moves1 (NOTES.txt). Multi-round sweep.
+- DATA SWEEP (tools/sweep0.lua -> out/sweep0.tsv, all 374 move ids): every move 1..372 has a sequence row; 1028 particle banks
+  (551 GPT1 on Ps35, 477 GSparticle 3.2) all parse and start; 26 moves flagged "0 particles" headless = ribbons (type-6 strips:
+  GUST, VINE WHIP, ABSORB, STRING SHOT ... drawn by Xd40Strip, seen in battle) or zero-length keys; 12 type-2 records without a
+  model = path scenes (FLY, SPLASH, DOUBLE TEAM ...: riders follow them; fine).
+- FIXED (FROM DATA, `src/xd/XdMoves1.lua`, XDMOVES1ROW=0 = before): the Shadow moves played their NEIGHBOUR's sequence. XD's move
+  rows (0x38 bytes, RAM 0x80BBB4D0; getters at 0x8013DFEC) carry +0x1E = the move id and +0x34 = the animation row; for 356..373
+  +0x34 = id - 1 (355 is an empty row), and the move -> sequence table (keys 2000 + row = the name ids) ends at row 372. The port
+  indexed by the id: SHADOW BREAK played darkend, SHADOW SKY darkhold, SHADOW HALF nothing. Now MoveFx1.row maps them (XD battles
+  only). Dolphin check: bfx5 mvShr (SHADOW RUSH) vs the port before/after, sheet moves1/out/xm1_shrush_sbs.jpg (after = Dolphin's
+  compact aura + burst on METAGROSS). The code site that reads +0x34 is not traced. V34 candidate: import +0x34 as moves[i].anim.
+- FIXED (COLOSSEUM-DERIVED, XDMOVES1STATUS=0 = before): a non-damaging move's defender (kind-2) sequence never played (MoveFx1 waits
+  for a damage motion): 61 moves have one. Colosseum's DEFAULT class 0x80211040 plays it after the attacker's; the 45 of them whose
+  Colosseum class is DEFAULT (THUNDER WAVE, TOXIC, SLEEP POWDER, CONFUSE RAY, STRING SHOT, SCREECH, WILL-O-WISP, LEECH SEED ...)
+  now start it at the next event (not on a miss / "doesn't affect" / "But it failed!" line), with its Cam36 hit shot. Seen in
+  battle (moves1 run st1/st2): STRING SHOT, THUNDER WAVE, CONFUSE RAY. WILL-O-WISP / LEECH SEED end in "But it failed!" in the
+  port's rules (BattleRules: effect not ported), so nothing plays: a rules gap, not FX.
+- LEFT: XD's own effect-class table (the XD cache has no `classes`, so XD plays every move in the default order: no two-turn
+  charge turn, no SELF no-wait, multi-hit later hits replay the attacker's); the in-battle sweep of moves 1..354 (~1 min a move at
+  SPEED 1, batches per round); Dolphin sample per effect family; GUST's white ribbons fill the screen at its end (check vs Dolphin);
+  SHADOW RUSH's attack shot is close in the port, wide in Dolphin (camera owner XD-BFX).
+
+## XD MOVES 2 (2026-12-24, -- xdmoves2; cache 33, no bump) <!-- xdmoves2 -->
+Kit scratch_claude/xd/moves1 (NOTES "XD-MOVES-2"; go2.ps1 batches, tools2/judge.py + rows.py + sbs2.py).
+- FOUND + PORTED (FROM CODE, XD start.dol in Dolphin RAM): XD'S EFFECT-CLASS TABLE = 0x803FCC88, 0x18-byte rows by MOVE ID, +0x10 =
+  the class function (getter 0x8013E2A4; 0x801F03AC(move, attacker, defender, index) calls +0x14 then +0x10; called by the battle
+  script's animation command 0x80215D98 with index = battle byte +0x160A1, counted up after every call). DEFAULT 0x8022C46C (252):
+  kind 1 waited then kind 2; index >= 1 = the defender's kind 2 only - XD has NO separate multi-hit class. SELF 0x8022C304 (49, incl.
+  TELEPORT / DESTINY BOND / SNATCH), TWO-TURN 0x8022C354 (9), TARGET STATUS 0x8022BDF4 (24, incl. TEETER DANCE), SCREENS 0x8022BF88,
+  DRAIN 0x8022C208, NONE 0x8022C520; not ported: SELFDESTRUCT/EXPLOSION/CURSE/PERISH SONG 0x8022BEEC, MIMIC-family 0x8022C140, SPIKES
+  0x8022C048, 8 one-move classes. `src/xd/XdMoves1.lua` maps them onto battle/fx/Class5 / Drain6 for XD fields only (XDMOVES2CLS=0 =
+  before); V34 candidate 8 in xd29s/NOTES_r35.md (and the duplicate "6" renumbered to 7). tests/xd_moves2_test.lua.
+- FIXED (found in run v2): the one-turn two-turn order (charge, then the held attack e.fx5next) lost the attack in XD: Xd56Timing ends
+  the attacker's event at the charge's end marker from outside Class5's eventDone. XdMoves1 now starts the held attack (stats held2).
+  v3: FLY / RAZOR WIND / SOLARBEAM / DIG play charge -> attack -> damage (sheet moves1/out/xm2_v3_twoturn_s.jpg). The game shows them
+  a turn apart (the port's rules resolve a two-turn move in one turn: RECONSTRUCTED compression, as in Colosseum).
+- FIXED (Dolphin audit1 auS D1290-1560 vs st1): THUNDER WAVE's defender sequence (started at a non-motion event) got no Xd40Cam shot:
+  the camera stayed on the attacker; now Xd40Cam.start is called for it (XDMOVES2SHOT=0 = before). Sheets out/xm2_tw_sbs.jpg (before)
+  / out/xm2_tw_sbs_after.jpg (run v5: the cut to METAGROSS with the purple ring, as Dolphin D1395-1440, ~60 ticks early); STRING SHOT
+  now frames METAGROSS in its strings (was empty ground), CONFUSE RAY on the target (out/xm2_v5_status.jpg; no Dolphin ref).
+- SWEEP (SPEED 1, battle 14, SALAMENCE vs METAGROSS): moves 1..83 (v1, v4 + v2/v3 retries; tables out/v1_judge.tsv, v3, v4): every
+  hit move plays its own attack + damage sequences; misses play nothing (Xd40Miss); POISON STING / ACID "doesn't affect" on steel;
+  MIST "But it failed!" (rules gap, like WILL-O-WISP / LEECH SEED). Sheets out/xm2_v1_a.jpg, out/xm2_v4_a_s.jpg.
+- STILL WRONG vs Dolphin (owner XD-BFX-20, told): SWORDS DANCE - Dolphin one fixed medium side shot, big gold swords; the port a far
+  shot from behind then an extreme close-up where redup_status fills the screen (same on GROWTH). Sheet out/xm2_sd_sbs.jpg.
+- LEFT: sweep 84..354; per-move timing vs Xd56Timing (THUNDER WAVE's defender ring starts ~36 ticks earlier than Dolphin's cut);
+  GUST end ribbons / STRING SHOT camera vs Dolphin (no Dolphin dump yet); the not-ported classes; the index semantics of +0x160A1
+  for spread moves (reset sites 0x8020E204 / 0x8020F634 / 0x8020FA60 not read).
+
+## XD MOVES 3 (2026-12-24, -- xdmoves3; cache 33, no bump) <!-- xdmoves3 -->
+Kit scratch_claude/xd/moves1 (NOTES "XD-MOVES-3"; go3.ps1; tools2/dis3.py, fn3.py, sbs3.py).
+- THUNDER WAVE TIMING = ON TIME (no change needed): paired by the SEQUENCE CLOCK (the log's "@tick" per shot; the sweep's
+  driver frames run ~1.56 sequence ticks per frame, so "d" is not ticks) against Dolphin auS (attack cut D1316): the cut to
+  METAGROSS at t~138 (Dolphin) / t134 (port, the attacker's waitLen), the ring t237 both, the end t281 both. XD MOVES 2's
+  "36-60 ticks early" was that pairing artifact. Sheet moves1/out/xm3_tw_sbs_clock.jpg. Left: Dolphin hides the message box
+  from ~t60 (the port keeps "used THUNDER WAVE!" up to t237 - message window, XD-BFX).
+- FROM CODE (0x8022C46C): a DEFAULT status move's kind 2 waits kind 1's end marker - XdMoves1 now holds the attack event to
+  Xd56Timing's waitLen when a status kind 2 is pending, and retimes that kind 2 as a damage sequence (Xd56Timing.retime);
+  XDMOVES3WAIT=0 = before. The hold never fired in run w1 (Xd56 already ends the event at waitLen); kept as the code's order.
+- XdMoves1.xdClass reads cache v34's doc.moveClasses (start.dol 0x803FCC88 +0x10, XD-CACHE-34: 375/375 equal the lists)
+  when present (M.useDoc(f) on the first Class5.of per battle), else the lists (v33). tests/xd_moves3_test.lua.
+- FROM CODE (static read, not breakpoint-verified): +0x160A1 / +0x16002 are written only at the three action-setup routines
+  (0x8020E1A0, 0x8020F5A0, 0x8020F994: = 0), the ++ in 0x80215D98, and script command 0x8021BE94 (= 3 / 1 / 2 / 0 from
+  status flags 0x48 / 0x49: the two-turn phase). Nothing resets per target -> a spread move's 2nd target is index 1 =
+  the defender's kind 2 only (the port's laterDefenderOnly agrees).
+- BOOM 0x8022BEEC read: index 0 = load kind 1 + kind 2, start kind 1 NOT waited; index >= 1 = start kind 2. NOT ported: in
+  singles it is unknown whether the script makes a 2nd call for SELFDESTRUCT / EXPLOSION (the port plays jibaku_attack then
+  jibaku_damage); needs a Dolphin breakpoint on 0x801F03AC.
+- SWEEP w1 (84..118, SPEED 1, battle 14): every hit plays its own sequences (out/w1_judge.tsv, sheets out/xm3_w1_a.jpg /
+  _b.jpg). RULES GAPS (BattleRules, not FX): "But it failed!" for MIMIC, MINIMIZE, DEFENSE CURL, LIGHT SCREEN, HAZE,
+  REFLECT, FOCUS ENERGY, METRONOME, and the animation plays BEFORE every failure line (the game shows none on a failed
+  move: RECOVER at full HP, TELEPORT in a trainer battle). AGILITY / DOUBLE TEAM / MEDITATE status close-up = the SWORDS
+  DANCE camera (XD-BFX).
+- PORTED (FROM CODE): COPY 0x8022C140 (MIMIC, DREAM EATER, SKETCH, TRICK, SKILL SWAP) = index 0 kinds 1 (waited) + 2, index 1
+  the attacker's kind 3 unwaited = Colosseum's DREAM 0x80210BF8 order (no ooze check) -> Drain6 DREAM. Run w3: DREAM EATER
+  still shows no return stream because the port's RULES treat it as a plain hit (no sleep check, no drain "hp" event);
+  LEECH LIFE's return plays. Rules gap (BattleRules).
+- SWEEP w2b (121..152; SELFDESTRUCT 120 ends the battle - SALAMENCE faints - run it last): every hit plays its own
+  sequences (out/w2b_judge.tsv, sheet out/xm3_w2b_a.jpg); "doesn't affect" SMOG / SLUDGE (steel); TRANSFORM "But it
+  failed!" (rules; one-move class not ported); SOFTBOILED / SPORE / SPLASH failures legit but animated first (rules order).
+  The first move of every batch opens on a camera inside METAGROSS at its "used" message (battle-start shot, XD-BFX).
+- LEFT: sweep 153..354 (put EXPLOSION 153 last); BOOM / SPIKES / one-move classes; GUST end ribbons (no Dolphin dump).
+
+## XD MOVES 4 (2026-12-24, -- xdmoves4; cache 34, no bump) <!-- xdmoves4 -->
+Kit scratch_claude/xd/moves1 (NOTES "XD-MOVES-4"; go4.ps1; Dolphin kit moves1/dol4 = bfx5's runner + mv0, move slots set by
+[OnFrame] patches). Dolphin code patches (hooks on 0x80215E50 / 0x8022BF00) never ran - the savestate's emulated icache
+keeps the old lines - so the anim-call count was read from RAM: index +0x160A1 / charge +0x16002 of [r13-0x44FC].
+- BOOM 0x8022BEEC, DOLPHIN RAM + CODE: the sim battle in mv0 is SINGLES. EXPLOSION: 1/1 during the sphere on SALAMENCE,
+  2/2 after the blast on METAGROSS; EARTHQUAKE (control) stays 1/1. So singles EXPLOSION makes a 2nd animation call (index 1
+  = BOOM starts kind 2 on the defender): the port's attack-then-damage order is the game's (no change). Dolphin strip
+  moves1/out/xm4_dol_explosion.jpg.
+- By eye in Dolphin singles: PAIN SPLIT (BOOM layout 0x8022BE50) = kind 1 on the user, then kind 2 on the foe; PERISH SONG
+  (BOOM) = kind 1, kind 2 on the USER, then kind 2 on the foe; CURSE (non-ghost) = kind 1 only. Sheets out/xm4_dol_painsplit.jpg,
+  xm4_dol_perish_a/_b.jpg, xm4_dol_curse.jpg.
+- FROM CODE, singles: SPIKES 0x8022C048 (SPIKES, SHADOW SHED) = kind 1 waited + kind 2 on the defender (the defender's
+  partner gets kind 2 too in doubles); IMPRISON 0x8022B88C = kind 2 on both foe slots; BRICK BREAK = DEFAULT2's index-0
+  order; MAGIC COAT = kind 1 unwaited only if 0x802025f0(def, 0x37) (not decoded); WISH = kind 1 unwaited only; HELPING HAND
+  = kind 1 waited + kind 3 on the partner; SUBSTITUTE / TRANSFORM = kind 1 / kind 3 around the doll / model swap.
+- FIX XdMoves1 (XDMOVES4K2=0 = before): statusDef plays the defender's kind 2 for SPIKES, SHADOW SHED, IMPRISON, PAIN SPLIT
+  and PERISH SONG; PERISH SONG plays it on the user first, then on the foe once that ends (BA.eventDone chain). tests/xd_moves4_test.lua.
+  Not yet seen in the port: the port's RULES fail SPIKES and PAIN SPLIT ("But it failed!").
+- SWEEP x1 / x2 (154..248, SPEED 1, battle 14; out/x1_judge.tsv, x2_judge.tsv, sheet out/xm4_x1_d120.jpg): every hit plays
+  its own sequences. RULES GAPS ("But it failed!" from the port's rules): CONVERSION, SUBSTITUTE, SKETCH, SPIDER WEB, MIND
+  READER, CURSE, CONVERSION 2, SPITE, PROTECT, BELLY DRUM, SPIKES, FORESIGHT, DETECT, LOCK-ON, ENDURE, SWAGGER, MEAN LOOK,
+  ATTRACT, HEAL BELL, SAFEGUARD, PAIN SPLIT, ENCORE, PSYCH UP (legit at full HP or no sleep: REST, MILK DRINK, MORNING SUN,
+  SYNTHESIS, MOONLIGHT, SLEEP TALK, NIGHTMARE). Both batches stop logging at about driver frame 30000 (about 45 moves): keep
+  batches to 40 moves.
+
+## XD BATTLE AUDIT 1 (2026-12-23, -- xdaudit1, user request "make sure XD battle effects are working properly as well as the cameras"; cache 31, no bump)
+Kit scratch_claude/xd/audit1 (NOTES.txt; tour app/toura1.lua: a1mv MOVES with suffix c = forced critical / x = forced miss / k = foe to 1 HP, a1in = battle 224's intro + ball). Port runs on the current repo (BFX r12 in): a1 = the sim battle 14, 15 moves (FLAMETHROWER, PSYCHIC, EARTHQUAKE, SHADOW RUSH, SHADOW END (forced miss), THUNDERPUNCH, ICE PUNCH, AERIAL ACE, SWORDS DANCE, THUNDER WAVE, DOUBLESLAP, SLASH (forced crit), HYPER BEAM, SHADOW WAVE, THUNDERBOLT -> faint); i1 = battle 224 (intro, send-outs, "?!", snag). Dolphin: bfx5 mvS1r / mvS2r / mvShr, bfx2 mvA / b224i / sn9 / l401a + NEW frames/auS (mv0 with SALAMENCE's slots poked SWORDS DANCE / DOUBLESLAP / SLASH / THUNDER WAVE, re-based states/auSr.sav). Sheets (Dolphin | port per row): out/sweepA_1.jpg (12 moments), out/sweepA_2.jpg (port-only moves + SHADOW STORM ref), out/sweepB_intro.jpg (intro / send-outs / snag), out/sweepC_status_after.jpg (the fixes). Harness caveats: our side's HP lock resets hp but not the drawn HP (the box shows the drained value), so HP-drain timing was NOT judged; the intro was driven with return presses every 20 ticks.
+CRASHES / ERRORS: none (SeqPlayer1 / Xd17Battle / Xd40Cam / Xd40Bfx / Xd18Ptcl lastError nil in a1, a2, i1; every move's sequences started).
+
+| moment | verdict | owner |
+|---|---|---|
+| sim battle start / command window | OK (both open on the command; HP boxes, Turn counter) | - |
+| 224 "would like to battle!" / KRANE close-up | CHECK: KRANE's close (Dolphin b224i f481-521) not seen; the harness skipped lines fast | XD-OPENING (Xd39Krane) |
+| foe send-out (Shadow TEDDIURSA) | WRONG: comes out pink/magenta (the 0xD9 tint shows; Dolphin orange, purple only at "?!"); no blue lightning ring at the landing | XD-BFX |
+| player send-out (EEVEE) | WRONG: no ball starburst / lightning ring (Dolphin f742-786); the player's close-up comes before EEVEE's out (Dolphin after) | XD-BFX (fx); order unowned |
+| "?! What is that?" aura | OK (purple aura both) | XD-BFX |
+| FLAMETHROWER | OK-ish after r12 | XD-BFX |
+| PSYCHIC | WRONG: Dolphin's large rings / burst, port a small ring | XD-BFX |
+| EARTHQUAKE | OK (slab + darkening) | XD-BFX |
+| SHADOW RUSH | OK-ish | XD-BFX |
+| a MISS (SHADOW END) | WRONG: port plays the orb / streak and holds the attacker; Dolphin a lunge, no projectile, cut to the target for "missed" | XD-BFX |
+| SWORDS DANCE (special) | WRONG: far wide shot from behind, swords tiny; Dolphin close side shot, two big gold swords | XD-BFX (Xd40Cam special shot) |
+| stat-change picture ("ATTACK sharply rose") | WRONG -> FIXED: no picture in XD; now wzx_redup_status (red flames, Dolphin auS f183) | xdaudit1 |
+| status pictures (poisoned / paralyzed / hurt by poison) | WRONG -> FIXED: line alone; now wzx_doku / mahi_status (Dolphin mvShr f590, auS f1521); camera turned to the pictured POKeMON. Left: the port shows the picture BEFORE its line (StatusFx1's Colosseum rule), Dolphin shows the line with it | xdaudit1 / next round |
+| DOUBLESLAP (multi-hit) | OK ("Hit 3 time(s)!") | - |
+| THUNDER WAVE | OK-ish | XD-BFX |
+| critical hit | OK ("A critical hit!" line; Dolphin auS f401) | - |
+| HYPER BEAM | WRONG: no orange starburst / blue rays at the attacker (Dolphin mvS2r f100-124) | XD-BFX |
+| THUNDERPUNCH / ICE PUNCH / AERIAL ACE / SHADOW WAVE | no Dolphin reference (port plays, no errors) | next round |
+| faint (METAGROSS) | WRONG: a close front cut at the faint event (Xd17 focus "faint"); the down-in's beam ~30 ticks after the line, Dolphin holds the wide shot while it collapses (~75 ticks, mvS1r f1480-1557) and beams at f1573; no winner's close shot before the result line (Dolphin f1623-1640) | unowned (next audit) / XD-BFX (down-in timing) |
+| EXP after the sim's faint | WRONG -> FIXED: "SALAMENCE gained 2250 EXP. Points!"; Dolphin mvS1r has none | xdaudit1 |
+| result line | OK ("Player defeated SIM TRAINER LOSTEN!") | - |
+| snag throw (224) | see XD-BFX's sheets (sweepB row 3 for reference) | XD-BFX |
+| HP drain timing | not judged (harness HP lock) | XD-BFX r12 |
+| level-up / switch-in after a faint / doubles / Reverse Mode | NOT FILMED: the sim gives no EXP and has one foe; no Dolphin doubles state (Dolphin's 401 is LUGIA singles, the port's 401 is doubles) | next round; doubles XD-STORY |
+
+FIXES (src/xd/Xd54Audit.lua, new; one hook line in XdBattle after Xd50Sim.apply): (1) StatusFx1.XD = true at an XD battle's start (XD's table holds the same wzx_*_status names; the port's lines keep Colosseum's ids); (2) Battle19.expAllowed90 wrapped: no EXP for row kind XB.SIM_KIND (RECONSTRUCTED from the frames); (3) a status / stat picture sets XD's camera focus to its POKeMON (Xd17's "damage" framing; StatusFx1's Cam36Battle shot is not read by XD's camera). Switches M.STATUS / M.SIM_NO_EXP / M.FOCUS. Test tests/xd_audit1_battle_test.lua (18 checks; git add -f). VERIFIED side by side: runs a2 / a3 (sheets out/sweepC_status_after.jpg, out/sweepC_status_after2.jpg): red flames round SALAMENCE on "ATTACK sharply rose" (port a little denser / ring-shaped), SALAMENCE blue-tinted with purple bubbles on "was poisoned", the camera on METAGROSS for "is paralyzed" (it eases in ~30 ticks where Dolphin cuts; framing tighter than Dolphin's), no EXP line, straight to "Player defeated SIM TRAINER LOSTEN!".
+
+## XD CACHE 33 (2026-12-24, -- xd33c, XD-CACHE-33; user-approved 32 -> 33) <!-- xd33c -->
+
+Real-launcher import from the disc in place (kit scratch_claude/xd/cache33, appdata33b, 102 s) under IMPORT_LOCK; published
+`scratch_claude/xd/shared_xd33` (READY.txt, 17,511 files, every file sha1-equal to the kit's). `src/xd/init.lua` cacheVersion 33.
+
+| Queued by | Piece | In cache 33 | What it now shows |
+|---|---|---|---|
+| XD-OPENING r15/r16 | `ColosseumImport.CHARVIS15` ON (`XD_CHARVIS15=0` = v32 output): XD skinned models' BRANCH-shown HIDDEN joints decoded (`BranchVis32.charShow15`) + per-clip visibility tracks (`charTracks15`). NEW rule `BranchVis32.KEEP_HIDDEN33` (xd33c): a clip with no BRANCH track keeps a BRANCH joint that is HIDDEN in the data (JObj flags 0x10) hidden - the first import showed darklugia_0100 j35's flare at rest scale 1 in its 148 other clips | darklugia_0100 (+9 verts); also sand (j63), sandpan, betbeton, common_news_15, r_hole_rl and 2 battle effect models | SHADOW LUGIA's red eye flare in opening scene 11 (disc clips 75/76) |
+| XD-SHADOWSPOT-1 / XD-OPENING r16 | `ColosseumImport.LENS16` ON (`XD_LENS16=0` = v32 output): skinned no-IB joints with a 0 rest-scale axis decode with that axis as 1 (`HsdScene` opts.zeroScale16) | rinto_1100 / 1101 / 1102 / 2100 / 2101 / 2102 (j62); also pikachu, cotoise, dugtrio, heracros, magcargot, kirari, bbook, savor, chopper_0000, title_start_bg and ~29 battle effect models (wzx_*) | Michael's AURA READER inner lens in the "?!" spot look; the others: parts that were collapsed to a point now keep their shape and show only where their animation scales them up |
+
+v32 -> v33: 77 files changed + 12 new (textures, one anim), 0 removed; room records and the Colosseum side unchanged
+(both flags sit behind `self.branchVis32`, set only by `XdImport.new`). XD-BFX-18 had nothing for this bump (its
+move-camera fix is runtime-only); the XD-STORY battle-row transition import was not ready (v34). Kit diff tools:
+out/diff33.txt, attr33.txt, idx33.txt, canm33b.txt. Tests: tests/xd_round33_cache_test.lua (new, 14),
+xd_round39o15_flare_test / xd_round39o16_lens_test default checks flipped to ON.
+
+## XD CACHE 32 (2026-12-23, -- xd32c, XD-CACHE-32; user-approved 31 -> 32) <!-- xd32c -->
+
+Real-launcher import from the disc in place (kit scratch_claude/xd/cache32, appdata32b, 62 s) under IMPORT_LOCK; published
+`scratch_claude/xd/shared_xd32` (READY.txt, 17,499 files, identical copy). `src/xd/init.lua` cacheVersion 32.
+
+| Queued by | Piece | In cache 32 | What it now shows |
+|---|---|---|---|
+| XD-STORY r42 | new `src/colosseum/models/BranchVis32.lua`: HSD BRANCH (FObj type 12) visibility tracks of room prop sets. `showJoints` = the BRANCH joints, their subtrees and the instanced children -> `HsdScene` opts.showHidden as a JObj table (2 tagged lines, also queues a BRANCH-shown HIDDEN instance); `addTracks` = per BRANCH track three CON scale tracks (rest scale shown / 0 hidden, sampled per frame with HsdAnim.sample; a joint with its own scale track keeps it); `RoomProps.build` gate `env.branchVis` (ColosseumImport sets it from `self.branchVis32`, set only by `XdImport.new`), `rec.vis32 = true`; `ScenePose.jointsFor` skips `a.prop.vis32` (an "every joint shown" clip equals the bind pose) | esaba_A set 1 / esaba_B set 2 / esaba_C set 1 (30 joints = 12 + copy joints, 300 verts, 11 clips); w_map sets 2-19; M6_junk_1F set 1 (+64 verts) | the POKe SPOT tray: a 10-wedge snack cake, clip k = k wedges, found by set (`Xd35Spot.trayActorFor`); matches Dolphin xd35d spb3 f8 (kit out/r32_tray_sbs.jpg). The map markers show their visited part (j3, HIDDEN in the data) in clips 1-5 and the other part only in 6-9 (before: always the unvisited part) - not filmed vs Dolphin. M6_junk_1F set 1 swaps j8 / j10 at frame 63 / 114. |
+
+Every clip of those sets carries every BRANCH joint's track (kit out/branchscan.txt), so the game's persisting HIDDEN flag
+needs no emulation. RECONSTRUCTED: shown = value >= 0.5 (the disc's keys are 0 / 1). Colosseum: the gate is off and no
+Colosseum disc prop set has a BRANCH track (kit out/colo32.txt: 178 room DATs, 259 props); Colosseum stays on cache 79.
+The PLAN "next bump" table has no other open import row (trainer classes: v29; member gender: no import needed). Tests:
+tests/xd_round32_cache_test.lua (new).
+
+## XD CACHE 31 (2026-12-23, -- xd31c, XD-CACHE-31; user-approved 30 -> 31)
+
+Real-launcher import from the disc in place (kit scratch_claude/xd/cache31, appdata31b, 80 s) under IMPORT_LOCK; published
+`scratch_claude/xd/shared_xd31` (READY.txt, identical copy). `src/xd/init.lua` cacheVersion 31.
+
+| Queued by | Piece | In cache 31 | What it now shows |
+|---|---|---|---|
+| XD-CHAMBER r16 | `models/Instance12` COPY JOINTS (skinned decodes): the copied child = identity local under the instance joint (flags kept: a billboard stays one), descendants keep r / s / t / flags / IK hint and their clip tracks (`Instance12.dupTracks` from ColosseumImport:_anims / RoomProps.clips(.., skel) / BigSetImport / Ev34Import), copy.invBind = invBind(orig) * inverse(m), copied influences -> the copy joints ("i12:<ix>" keys). Joint numbering of every set unchanged (copies go after the decode's joints). Guards: > 96 copy joints a decode, or a multi-joint copy whose child scale != 1 or whose rest pose != bind pose -> round 13's re-bind | XD: r_hole_rl (89 copy joints), r_hole_B / C, pokeship_0100, move_demo(_B), D4_out_2's prop, D4_tower_1F_2_bf's set | The chamber's lifted copy (instance 37 -> billboard joint 26) is now a round billboard glow, no streak - but drawn kept (XD36LIFTGLOW=1) it is a big glow ABOVE the member where Dolphin has a small glow at the pad: `Xd36Ceremony.LIFT_GLOW_DROP` stays ON (kit cache31 out/x31_glow_sheet.png). Open: the copy's lift / size vs Dolphin |
+| XD-STORY r35 | new `src/xd/Xd31Import.lua` (one line in XdImport) -> `xd_r35.lua` spots35 from common_rel: spot rows 0x804E898C (+0x18 -> a 12-byte DOL header: +4 count, +8 rows), constants 0x804E89C4, special rows 0x804E8998, the mark = milestone row 73's story | 3 spots x 3 rows (50 / 35 / 15 %), MUNCHLAX / BONSLY rows (30 / 10 %, eat 80), K 500 / 3000 / 500 / 3, mark 750, value 1266 == 2 | `Xd35Spot.TABLES` loads from the cache on the first field step: POKeMON come to spots with snacks (timer unit still RECONSTRUCTED) |
+| XD-MENUS r51/52 (coordinator) | `MsgTable.string` extra.keep: XD's code 0x07 keeps its font id as "\1\7\1" .. char(0xF0 + id) (ids 0..7; `XdImport.MSG_ARGS30.keep`) | 5,626 of 5,775 code-7 runs carry their id (0: 1,970+, 1: 2,862, 2: 78, 3: 561, 4: 123) | `Xd51Font.parse` reads the real font; every one of 5,594 code-7 lines decodes to the same plain text as v30 (kit lua/font7chk.lua). Colosseum's decode unchanged (no extra) |
+
+Colosseum (Instance12 is shared; Colosseum stays on 78): 38 Colosseum model / room tests green; kit lua/colo31.lua (the disc,
+skinned positions at 4 clip frames, copy joints vs r13): D4_out_2 set 3 / M4_bottom_colo / M4_enter_1F / M1_out set 7 identical;
+D4_out_2 set 6 identical at rest, its copies' descendants now animate with their clip (the game's rule) - re-check by eye at
+Colosseum's v79. Tests: tests/xd_round31_cache_test.lua (new); colosseum_models13_test's two r13 skin checks now assert the copy joints.
+
+## XD CACHE 30 (2026-12-23, -- xd30c, XD-CACHE-30; user-approved 29 -> 30)
+
+Real-launcher import from the disc in place (kit scratch_claude/xd/cache30, appdata30, 76 s) under IMPORT_LOCK; published
+`scratch_claude/xd/shared_xd30` (READY.txt, identical copy). `src/xd/init.lua` cacheVersion 30. What landed, checked in the cache:
+
+| Queued by | Piece | In cache 30 | What it now shows |
+|---|---|---|---|
+| XD-STORY r34 | `XdImport.fieldRecord` f.cams (13 words a row) | 92 of 161 field rooms carry `field.cams` (fov 20..60: 30 x189, 50 x69, 40 x21, 45 x12 ...) | Xd34Cam runs zones and the room's own fov from the cache (no CAMS=1 harness patch): indoor rooms such as D5_factory_* / D6_fort_* / S3_labo_B1low get fov 40..50. Kit run k2 (D5_factory_1F at its 5 entries, SPEED 1): zones over 7 rows, fov 50 (rows 1 / 4), 25 at row 7's far shot; not compared with Dolphin (no indoor Dolphin state) |
+| XD-BFX r7 | Xd17Import -> colosseum_cam36.lua `xd40` | 74 K values, timelines A 8 / B 13 | Xd40Cam is ON with the shipped code: kit run c2 (sim battle 14, FLAMETHROWER + PSYCHIC): 8 code-built shots (attack kind 2 wide side shots of SALAMENCE, damage kind 3 on METAGROSS), 0 missing |
+| XD-BFX r7 | XdBattleImport move rows' +0x13 `cat` | 18 rows: 0x164..0x167, 0x16E = 1 (physical), the rest 2 | Xd40Shadow takes the imported category (CAT_DEFAULT only on older caches) |
+| XD-OPENING r6 | new `src/xd/Xd30Import.lua` (one collect + one finish line in XdImport) -> `xd_r30.lua` + `xd_open30/` | opening_event's type-0x14 banks lugiamouth (14 generators, 6 texture groups), shipsphere (16 / 8), shipleave (3 / 1), tractorbeam_rel (63 / 19) - they are GSparticle 3.2 (`.p32`, Xd18Ptcl's format), NOT GPT1 as the r6 note guessed; op_lensflare (type 0x22) raw 205,728 bytes; logo_nintendo / logo_gs (.gtx) | data only: XD-OPENING wires them (Xd18Ptcl.parse on the .p32 bytes; the lens flare's format is still undecoded) |
+| XD-OPENING r6 | Xd22MovieImport patterns + `^movie_gs_logo$`, `^movie_tpc_logo$` | xd_movie22/gs_logo.000, tpc_logo.000 | data only (the boot sequence is XD-OPENING's) |
+| XD-MENUS r49 | fight text code 0x09's argument byte: `MsgTable.decode(s, extra)` (shared, extra = nil for Colosseum), XdImport.MSG_ARGS30 = { [9] = 1 } | 20012 "Stop learning ..?", 20252 "1, 2, and... ... ... / Poof!", 20356, 20386 decode as text | Xd49Learn.fix9 keeps a run that starts with a plain character (< 0x100), so it is a no-op on cache 30 and still repairs a cache-29 table |
+
+Not added: Shadow22-style messages (no XD consumer in this PLAN); the member gender / trainer class rows of the "next cache bump" table
+(not queued for v30). Tests: tests/xd_round30_cache_test.lua (new, 26 checks; invented data).
 
 ## Round 36 r10 XD-CHAMBER (2026-12-23, -- xd36c10): the hologram's lights, the real layer, the camera from RAM (no cache change)
 
@@ -332,6 +629,114 @@ Import fields the menus need (XD-MENUS cannot import; whoever bumps next, please
   read, the pale / violet passes stay RECONSTRUCTED; the port's reading of cam_r_hole_*_loop frames the stage higher
   and farther than Dolphin (the r1 fit stays); the tunnel's blue ring and the close look's teal swirl; the sphere /
   rays / sparkles of wzx_relive_main (the shared particle port, XD-BFX xd40b).
+
+## Round 53 XD-MENUS (2026-12-23, -- xd53m): r52's re-films, the sim hold, the PC pages vs Dolphin (cacheVersion 31, no bump)
+<!-- xd53m -->
+* RE-FILMED (kit xd/menus51, run t53a / t53b, new tmp/ink53.py: Dolphin 640x512 squeezed to 480, the port's 4:3 view):
+  OPTIONS' help ink 91..520 = Dolphin t50opt f400 (HELP_DX52 kept). NAME SCREEN: the words were 6 px LOW (r52's "above"
+  used another mapping) -> XdName.FONT52.ink 4; the X / A / B discs 15 vs Dolphin's 20 px -> HINT50 h 25 (centres kept),
+  text x -2; the X hint's page name now in its own font (page52raw was never set). t53b: every word within 1 px of t49kbd f300.
+* SIM HOLD: Xd41Text.SIM_HOLD 2.0 -> 85 / 60 s (Dolphin s50c: fade start f280 -> command f365). FILMED o53a: the command
+  24 harness frames after the fade (o52b at 2.0 s: 34) = ~1.41 s game time; sheet out/r53_sim_sbs.png (counted in frames:
+  the loaded machine's wall times are ~0.37 s a shot).
+* SWEEP of the XD screens vs Dolphin. Filmed before: START / PARTY / BAG, P*DA top / card / sub-pages, the bag's TOSS
+  quantity, PC top / box, MART, learn, ITEM STORAGE deposit, title / OPTIONS / name, SAVE, the sim. NEW (Dolphin
+  mov/g53item from g48pcw -> frames/g53item): the PC top page (f1660), the ITEM STORAGE menu (f540), WITHDRAW's list (f820,
+  empty PC: the ITEMS pocket with Cancel + "Return to the PC."). NOT REACHABLE in a Dolphin state: reading an e-mail
+  (pda0's e-mail is a blank poked row), the Battle CD menu, the Mt. Battle / Orre Colosseum desks, TOSS from the PC.
+* PC PAGES' WORDS (Xd49PcTop.FONT53): Dolphin draws the question + rows bold and compact (font 1); the port drew font 0
+  x 1.08 (thin, wide spaces). Now font 1 x 1 (RECONSTRUCTED: the window's own font - the texts carry no code 7); run i53b:
+  x / y within ~1 px of Dolphin. The red cursor dot 16 -> 22 (Dolphin ~20 px; after i53b, not re-filmed).
+  Sheets out/r53_items_sbs.png (before), out/r53_items_sbs_b.png (after). STILL: the pocket view's words (Xd11Bag) thinner than Dolphin's.
+Tests: tests/xd_round53_menus_test.lua (new; git add -f).
+
+## Round 52 XD-MENUS (2026-12-23, -- xd52m): XD's half-cell spaces, code 7's kept font id, the sim's first shot / push-in, element 0xF6 (cacheVersion 31)
+
+<!-- xd52m -->
+Kit scratch_claude/xd/menus51 (appdata31 = shared_xd31; run51.ps1 through runlock).
+* SPACES: `GameUi.SPACE_HALF_XD` (an XD-only branch in G:halfSpace): XD's renderer 0x8010A144 advances a space by
+  cell >> 1 like Colosseum's (Dolphin t50opt: help lines 445 / 430 px = half-cell spaces; 426 / 414 with the glyph's).
+  tests/colosseum_uifx1_test.lua updated (the XD check now expects cell / 2; the switch off = the glyph's).
+* CODE 7 on cache 31: Xd51Font.parse reads "\1\7\1" .. char(0xF0 + id) (xd31c's form), `font7` / `resolve` (fonts the
+  cache lacks - 2 / 3 / 4 - fall back to 1, the nearest cell); Xd22Options and the name screen use it. XdName.text50: a
+  code-7 word (cache 31: "Your name?", SET, BACK, DONE carry font 1) draws once in its font at scale 1 (N.FONT52);
+  the r50 double-draw stays only for words without a code 7 (the X hint's page name).
+* SIM: Xd50Sim.BACK1_52 / UP1_52 = 80 / 46 (the first shot was ~1.35 x close), CREEP 0.3 over CREEP_T = 75/60 s
+  (Dolphin s50c: METAGROSS ~25% larger from the cut f290 to f340). RECONSTRUCTED, compared by wall time (kit
+  out/times_TAG.txt: the harness's frames are not 60 Hz).
+* ELEMENT 0xF6 READ: shown iff 0x80157B5C(0, 0x0E, 0) = bit 0 of the halfword at save section 1 + 0x40 ([r13 - 0x4728]
+  + 0xA0 + 0x40; 0x801CEFB4 section 1 -> 0x801CF30C +0xA0, 0x80157774 +0x40, 0x80157728 the bit test). start.dol only
+  clears those 16 bits (0x80157F60's loop through 0x801576DC); bit 0 is 0 in every state read (story 80, ~395, Gateon,
+  the opening) - never shown in the played story, so the port draws nothing. A script / REL setter not searched.
+* FILMED (runs t52b / o52b, cache 31; kit out/r52_name_sbs.png, out/r52_sim_sbs.png): the title's help line now spans
+  Dolphin's ink exactly (67 .. 511); the name's words in font 1 read Dolphin's weight; the sim's first shot frames
+  SALAMENCE at Dolphin's size, the push-in reaches Dolphin's f340 size. Tweaked after, not re-filmed: O.HELP_DX52 -5,
+  N.FONT52.ink -2. STILL: the sim's hold (Xd41Text.SIM_HOLD 2.0 s) outlasts s50c's 1.42 s fade-to-command.
+
+## Round 51 XD-MENUS (2026-12-23, -- xd51m): the text codes 0x07 (font) / 0x53 (align), r50's re-films (cacheVersion 30, no bump)
+
+<!-- xd51m -->
+Kit scratch_claude/xd/menus51 (lean copy of menus50; every LOVE run through runlock: run51.ps1).
+* CODE 0x07 READ: the control-code table 0x80404710 row 7 (flags 0x18) -> 0x80154AC4: the argument byte = a font id
+  (slot +0x20), 0x80107200 looks it up in the font list ([r13 - 0x7AD8] + 0x20; ids 0 / 1 / 3 / 2 / 4 = cells 22 / 18 /
+  18 / 13 / 13) and sets the spacing (11 for font 0, 6 for 1 / 3). Row 0x53 -> 0x801536F0 / 0x80107050: 0 left, 1 centred,
+  2 right. The title's and OPTIONS' labels carry 0xFFFF 07 01 (RAM, title state) = font 1: Dolphin's "bold and larger"
+  words. Measured scale 1 for both fonts (CONTINUE 107 px = font 1's 110; help lines 445 / 430 = font 0's 448 / 434).
+  Ported: new `src/xd/Xd51Font.lua` (parse / draw), XdTitle's capsules + help line now in the disc font (they were
+  LOVE's), Xd22Options' code-7 labels in font 1 x 1, its help x 1. RECONSTRUCTED: "\1\7" = font 1 - the v30 cache
+  (MsgTable.ARG_BYTES) drops the argument; a later cache should keep it (arg 0 in dialogue, 3 in chamber / summary
+  labels, 2 / 4 in battle data). The y offsets (T.LABEL_DY51 / HELP51, O.TEXT_DY51 / HELP_DY51) by ink measurement.
+* FINDING (not changed, shared file): GameUi:halfSpace excludes XD, so XD's spaces advance the glyph's width, not
+  cell / 2 as 0x8010A144 does - font-0 lines draw ~4% narrow (help 426 vs 444 px).
+* RE-FILMED: the learn HUD (run l51a, kit out/r51_learn_hud.png): only the gaining box from "gained" to the next command
+  (the ENDS rule holds). The title / name (run t51a, out/r51_title_sbs.png): r50's black t50b was an empty capture
+  (189-byte PNGs from a hidden window), not the game; the name's X / A / B discs show. The sim's first seconds (runs
+  o51a / o51b vs s50c, kit out/r51_sim_sbs.png): after the cut METAGROSS was ~1.4 x Dolphin's size - Xd50Sim.BACK51 /
+  UP51 = 170 / 66 (RECONSTRUCTED) now match; STILL: the first shot frames SALAMENCE too close, Dolphin's creep is
+  stronger (~25% by f340).
+Tests: tests/xd_round51_menus_test.lua (new; git add -f).
+
+## Round 50 XD-MENUS (2026-12-23, -- xd50m): the HUD while EXP / levels / moves run, "Lv 43+", the foe Shadow's gender, title OPTIONS filmed, the name screen's glyphs, ITEM STORAGE's pocket view, the sim's first seconds (cacheVersion 30, no bump)
+
+<!-- xd50m -->
+Kit scratch_claude/xd/menus50 (lean copy of menus49 on appdata30 = shared_xd30; Dolphin frames of menus49 read in place).
+* THE EXP CHAIN's HUD (new `src/xd/Xd50Hud.lua`; lines in XdBattle.new, Xd26Hud.box / draw, XdBattleHud): Dolphin l49c / l49d
+  (menus49): from "gained EXP. Points!" on ONLY the gaining member's box shows (no foe boxes - the next foe stands boxless - no
+  ball rows); the box keeps the OLD level while the bar fills, the level ticks at the bar's top (Lv 23, the new max HP, the
+  bar full + white flash f172 .. f184, held ~32 frames, then empty), "grew to" ~36 frames later; a second level waits until
+  the first level's lines / learn are over. Ported: "xd50bar" events woven between Battle19's lvl19 events (M.steps /
+  M.weave), the box reads M.view (shown level / EXP / max / flash), the chain ends on the next command / switch / appear /
+  hp / motion / faint / end. No empty message box in those gaps. RECONSTRUCTED: the fill speed (one bar a second). Sheet
+  kit out/r50_learn_hud.png (run l50a: before the ENDS fix the foe boxes came back at "trying to learn").
+* "Lv 43+" (start.dol 0x800166E0 -> 0x800174E0, READ): a Shadow POKeMON's box (+0x29 != 0, 0x8014AEB8 = a Shadow id not
+  purified) draws message 0x4443 ("\1\7+", xd_r13) right-aligned in the level element and the level left of it (the Shadow
+  row's level, 0x8014B00C -> deck row +0x02). Element 0xF6 (the 12 x 12 picture at 63, 41 of the foe box) is shown only when
+  0x80157B5C(0, 0x0E, 0) - not ported. RECONSTRUCTED: the "+"'s spacing (M.PLUS_K, measured on xd31d d395g1).
+* FOE SHADOW GENDER: the Shadow's story deck row has +0x1E / +0x1F = 0 (no tail in xd_r24), so every foe Shadow showed male;
+  Dolphin d395g1 SWELLOW female. `Xd50Hud.shadowGender` (Xd24Story.installNatures): a fixed roll per Shadow id on the species'
+  ratio (RECONSTRUCTED: the game's PID for it not traced).
+* TITLE OPTIONS FILMED (kit menus50 mov/t50opt from menus49 states/s2.sav, frames/t50opt): the title's capsules are a ring
+  for DOWN - NEW GAME -> CONTINUE -> OPTIONS (a third down stays); r49's movies pressed B first (back to PRESS START: the
+  "different each run"). `XdTitle.NAV.new.d` = CONTINUE. OPTIONS rows / help lines / EXIT / back match (sheet
+  out/r50_title_sbs.png); STILL: the "\1\7" text reads BOLD and larger in Dolphin (title capsules, OPTIONS labels) - the
+  port's font 0 is the regular weight (the game's code-7 draw not read).
+* NAME SCREEN (XdName.hints50 / text50, Xd10Menu.glyph): the X / A / B hints are uv_cmn_help_00's discs (X by place - the
+  top-left part; A / B by place when the colour test misses) with a dark band, the words and "Your name?" in font 0 drawn
+  bold (twice, 0.9 apart: RECONSTRUCTED) - LOVE's font before. Measured on t49kbd f300.
+* ITEM STORAGE (new `src/xd/Xd50Pc.lua`; lines in Xd20MenuPc itemList / key / draw, Xd11Bag's cancel label): Dolphin g49item
+  f760 (Deposit): the bag's pocket screen on the black + circuits ground, "Return to the PC." (pocket_menu 15031) on Cancel,
+  the PC's "Cancel" (15290). Ported: the chosen pocket's list (left / right = the pocket), Xd11Bag's view over Xd48Pc's
+  ground, the quantity asks in the help window + window 0x2F's three digits. RECONSTRUCTED: WITHDRAW / TOSS use the same view
+  over the PC's items (not filmed: the save's PC is empty). Sheet out/r50_items_sbs.png.
+* THE SIM BATTLE's FIRST SECONDS (new `src/xd/Xd50Sim.lua`, one line in XdBattle.new): filmed densely (kit menus50: open1's
+  o1 start -> states/s50a.sav (the opening's last sea shot) -> one A -> frames/s50c): black, a ~10-frame fade in on a shot
+  from behind SALAMENCE (stands behind METAGROSS), a cut at f290 to a shot from behind METAGROSS (canyon rock behind the
+  player's side) that creeps in, the command at f365. It is ONE stage (stands one side, rock pillars the other) - no stage
+  change. Ported on the sim47 hold: the fade + the two shots (RECONSTRUCTED places / creep, by eye). The "|" capsule
+  bottom-left in r47 = the empty message box (XdBattleHud): not drawn in the hold.
+* NOT RE-FILMED after their last tweak: the chain's ENDS rule (run l50a predates it), the name screen's A / B by place + bold
+  (run t50b went black from OPTIONS' back on - unexplained, t50a with the same steps was fine), Xd50Sim's enlarged distances.
+Tests: tests/xd_round50_menus_test.lua (new; git add -f).
 
 ## Round 49 XD-MENUS (2026-12-23, -- xd49m): the level-up move asked IN the battle, the PC's top page / details, the mart's SELL, the name keyboard (cacheVersion 29, no bump)
 
@@ -640,6 +1045,134 @@ Tests: xd_round41_menus_test (23: + 3 xd43m), xd_round11_test (touch rows read f
   generator port: told, with this ceremony as its test case); the PC wallpaper (XD SUMMARY told); a full-revolution
   Dolphin capture (the run ended early twice).
 
+## Round 39 r20 XD OPENING (2026-12-24, -- xd39o20): the +86 burst's white centre, OPA-then-XLU on every XD floor, scene lights in model space (no cache change)
+<!-- xd39o20 -->
+- BURST LIVE DATA (FROM RAM + CODE, kit xd/open1 tools20/live20.py on Dolphin state l11d2):
+  - Billboard emitters have the class vtable 0x803FC230, live/capacity u16 at +0x14 and two vertex buffers at +0x48/+0x4C. Each buffer record is 0x34 or 0x38 bytes: 4 corners, then CLR0 at +0x30 and CLR1 at +0x34. The emitter's row is at +0x58. The draw is 0x8012E14C and the colour code 0x8012F980.
+  - The burst is ONE particle in each of tractorbeam_rel rows 8, 9, 11, 12, 13, 15 and 16.
+  - CLR0 is the colour curve's bytes, unscaled (e.g. 247/158/94). Alpha = 255 (the float at r2-0x6408) x the alpha curve. CLR1's alpha equals CLR0's.
+  - The blend comes from the row's flags & 7 (0x80138E74). Rows 8 and 9 (flags 0x460109CA) use mode 2, ALPHA blending.
+- CAUSES OF THE WHITE CENTRE (both fixed in `src/xd/Xd39Ptcl`):
+  - (a) Round 7's ADD override forced rows 8 and 9 to draw additive, at alpha 255 and 16-18 units wide. BLEND20 skips the override when the blend comes from the code rule. XD20BLEND=0 = before.
+  - (b) Since r16, Xd39Xlu16 draws each actor twice (pass "opa", then "xlu"). The A.draw hook queued the banks on both calls, so every particle was drawn twice. ONCE20 queues them once, skipping "opa". XD20ONCE=0 = before. Ptcl12's actor hook gets the same skip; Colosseum never sets opts.pass on actors.
+- DRAW ORDER (STABLE20; VERIFIED by eye, kit out/g20_sbs_burst2.jpg: Dolphin l11d2 | before g20b f1263 (white) | g20a f1262 BLEND20+ONCE20 (orange disc on top) | g20c f1263 all on (pink / purple / white rings, like Dolphin)):
+  - The burst quads share one centre, so ParticleDraw1's depth sort saw only ties and drew the alpha rows over the rings at random.
+  - Fix: an opt-in `sys.stable20` keeps the system's own order when depths are equal. In RAM the emitters were allocated in row order. RECONSTRUCTED: the port's spawn order stands in for the game's emitter order. XD20STABLE=0 = before.
+- OPA THEN XLU ON EVERY XD FLOOR: `src/xd/Xd39Xlu16` ALL20 applies the r16 actor split to every field whose index game is "xd". XD20XLU=0 = opening floors only. Five rooms filmed before/after (kit out/x20_sbs_floors.jpg): D1_labo_1F, M6_shop_1F, D2_pc_1F, D3_ship_deck, D4_tower_1F_1. No regression, and no visible change in these rooms.
+- SCENE LIGHTS IN MODEL SPACE (FROM THE HARDWARE RULE): `src/xd/Xd39Lights` TURN20 turns lights39's world directions into each actor's model space (the world matrix transposed, as Xd39BLight). It goes through FieldActor's lights19 hook, wrapped in Xd39Lights.install. XD20TURN=0 = before.
+- NOT DONE:
+  - The billboard TEV set-up 0x80139274 writes an inlined GX state cache at -0x4C6C(r13) and is not decoded. So it is still unknown whether the TEV scales by 2. Xd18Ptcl's COL14 hue scale (a fit) still lifts the env colours, e.g. 45/50/159 -> 72/80/255.
+  - The ribbon rows (type 6, vtable 0x803FC350, about 20-34 points per ribbon in RAM) were not compared one by one.
+- Test: `tests/xd_round39o20_test.lua`.
+
+## Round 39 r19 XD OPENING (2026-12-24, -- xd39o19): battle characters are lit by the stage's own light set, as the game does (cache 33, no bump)
+<!-- xd39o19 -->
+- BATTLE LIGHT SET (FROM RAM + CODE): sysdolphin's lobj.c is at start.dol 0x80253xxx-0x80255xxx (its assert string "lobj.c" is at 0x804EF028). The current light list (an HSD SList) is at 0x804EBA4C and the active count at 0x804EBA50. Each LObj has +8 flags (kind in bits 0-1, 4 = diffuse, 8 = specular), +0xC next, +0x10 colour, +0x18 position WObj, +0x28/+0x2C/+0x30 ref_br/ref_dist/dist func, +0x38 view-space vector and +0x48 GX light id. In battle 224 (Dolphin state bfx1/states/b224i.sav, end of movie b224i) the list is the battle STAGE file's own scene_data set, M5_out_bf: ambient 000000, four infinite lights e6ffe6 / fff3e6 / f3ffe6 / e6f3ff, and one black point. That matches the cache's colosseum_lights["M5_out_bf"] = GfxLights.forOwner(app, "battle"). No model's own pkx lights are in the list. Just before the battle (b224i.dtm.sav) the list is the opening's cam_light_15 set (disc search: kit tools19/find19.lua).
+- PORTED: new `src/xd/Xd39BLight` (attached in XdBattle after Xd17Battle). Every battle character and POKeMON is now lit by the stage set:
+  - all of its infinite lights, up to 4;
+  - CmdlMesh gets an opt-in 4th slot (`lightDir3`/`lightCol3`, sent only for a set marked `four19`, so Colosseum is unchanged);
+  - the lights are turned with the stage (Xd40Bfx STAGE_YAW) and then into each actor's model space (the world matrix transposed), through the `lights19` hook in FieldActor.draw / BattleApp.draw3d (nil in Colosseum);
+  - point lights become directional lights from the actor toward them, with GX distance attenuation;
+  - the ambient is x 0.5 (material ambient 0x80 x the ambient light; every MObj of rinto_1102 has 0x80).
+  Before this, each model used its own pkx lights in model space (rinto_1102: ambient 0.3 + 0.5/1.0/0.5, so a face toward the camera summed past 1 and clamped).
+- MEASURED (Dolphin b224i 917 vs port +63, kit out/s19_face_sbs.jpg, tiles scaled by height): cheek Dolphin (152,115,80), before (202,135,99), after (156,115,79). Suit (120,89,15), before (220,160,29), after (103,79,13). Hat and grass unchanged. Send-out shots: out/s19_sendout_sbs.jpg (Dolphin 660/820 vs o160/o260), out/s19_teddy_zoom.jpg. XD19LIGHT=0 = before. Test tests/xd_round39o19_blight_test.lua (14).
+- RECONSTRUCTED: only one state was read (battle 224), so other battles are assumed to use their own stage's set the same way. The material ambient is taken as 0x80 for every part. The lights' specular half and the sets' clips are not drawn.
+
+## Round 39 r18 XD OPENING (2026-12-24, -- xd39o18): flat quads now perspective-correct; the visor's own colour matches, and the difference is the face lighting (cache 33, no bump)
+<!-- xd39o18 -->
+- RING OUTLINE (FROM THE HARDWARE RULE: GX interpolates uv perspective-correct): `Xd39Ptcl.flatDraw` used to project only a flat quad's 4 corners and draw them as a 2-triangle 2D fan, so on a tilted quad the uv ran affine in screen space and the ring picture bent at the diagonal (the "slightly polygonal" ellipse). The quad is now an 8 x 8 grid of projected points (`M.PERSP18`, `PERSP18_N`). This covers the opening's flat14 quads and the battle flat16 quads. XD18PERSP=0 = before. Sheets (kit xd/open1): out/g18_ring_1263.jpg (before g17a | after g18a at the same script frame 1832: the pinched right side is gone and the ellipse is round), out/g18_ring_1261.jpg, out/g18_ring_full.jpg (Dolphin l11d2 plus pairs). Test tests/xd_round39o18_persp_test.lua (10).
+- VISOR (MEASURED, no repo change; kit tools18/mv18.lua dumps every MObj): Michael's AURA READER body in pkx_rinto_1102 is j62 d11. Render mode 0x60002011 = XLU, DIFFUSE_MAT, no lighting bit, ALPHA_MAT. Diffuse 7D FF FF, alpha 0.4. Its one TObj, flags 0x00030081, is REFLECTION + lightmap EXT + COLORMAP BLEND at blending 0.5, with no TEV or PEDesc, and the vertex colours are 255. GX gives lerp(7D FF FF, sphere texel, 0.5) at alpha 0.4. The port draws the same sum: Xd40Bfx.ARMOUR40's env BLEND; the probe in run s18a shows colour 1, lit off. Unmixing out = 0.4 V + 0.6 skin on Dolphin b224i 917 vs port s18a +63 gives a visor V of (95,156,158) vs (84,149,149), within ~7%. The visor looks greyer because of the FACE behind it: Dolphin's skin is (134,104,74) vs the port's (242,183,136), 0.55x. The hat is 0.5x, and grass and sky are equal. In this shot, Michael's LIT materials are about 0.53x as bright in Dolphin as in the port. The port lights a character with its own pkx light set in model space (rinto_1102: ambient 0.3, infinite lights 0.5 / 1.0 / 0.5, two of them pointing +z), so the face sum goes over 1 and clamps. OPEN: the light space and light set the game uses for a pkx's LObjs in battle (start.dol), not traced yet.
+- OPEN: the +86 burst centre is still white (item 2) and the OPA-then-XLU order on every XD floor (item 4) is not started.
+
+## Round 39 r17 XD OPENING (2026-12-24, -- xd39o17): the opening's rings use the code's UV rule; no clock drift under load (cache 33, no bump)
+<!-- xd39o17 -->
+- RING STRAIGHT EDGE (FROM CODE, XD-BFX-18's rule, Xd18Ptcl.uvMirror18): `Xd39Ptcl.UV17` gives the opening's particle systems sys.uvMirror18, so each billboard row uses its own u0/v0/u1/v1 (+0x44..+0x4A, 1024 = 1.0) and wrap bits (0x80 S, 0x100 T MIRROR, otherwise CLAMP), and the pictures are no longer turned. This replaces the isQuarter picture guess. Kit tool tools16/uv17.lua: the ring rows (shipsphere tex 0/1/2, tractorbeam_rel tex 0/1/2; flags 0x188 / 0x1C8, u1 = v1 = 2048) have no bright corner, so the guess left them unmirrored over 0..1, and the arc was cut by the quad edge. Now they are mirrored 2 x 2 like the game. The blend now comes from the row flags & 7 (BLEND18), which changes nothing here: every opening row is mode 0, except tractorbeam tex 4/5 (mode 2), which ADD still draws additive. XD17UV=0 = before. Sheet: kit xd/open1 out/g17_zoom_ring.jpg (Dolphin l11d2 | before | after, matched by script tick), where the diagonal edge at the top-right is gone and the ellipse is whole. Test tests/xd_round39o17_uv_test.lua (12).
+- CAMERA vs CLIPS UNDER LOAD (MEASURED, kit probe SYNC17, out/log_g17b.txt): at dt 0.016 s and also at dt 0.15-0.19 s (5 ticks a frame), the rig's t, the scene camera's t and LUGIA's clip frame are identical to 0.01 frame on every frame, and equal 0.5 x the script ticks. No drift, so no repo change. r15's "camera ahead under load" did not reproduce.
+- HALO (MEASURED, kit tools16/halo17.py, radial profile of Dolphin l11c3 / l11c4 vs port f16b f1241 / f1244): within ~5% at every radius from 0 to 130 px, with the outer red ring at 70 px in both. The port is a few percent dimmer at 80-100 px, which is inside frame-match noise, so nothing was fitted. Flare TObj (disc): COLORMAP / ALPHAMAP BLEND at blending 1 and an active colour TEV, lerp(TEV0 FF0000, KONST FFB2AA, texel); the alpha TEV is inactive (texel alpha). Vertex colour is 178/178/178. The port's TevColor reads the same codes.
+- OPEN: the visor body is greyer and less cyan in Dolphin (kit out/s16_lens_sbs.jpg; its material's TEV is not dumped yet). The +86 burst centre saturates to white in the port, while Dolphin shows separate pink / purple rings. Item 4 (Xd39Xlu16 OPA-then-XLU order on every XD floor) has not been started.
+
+## Round 39 r16 XD OPENING (2026-12-23, -- xd39o16): the LUGIA eye flare and Michael's AURA READER lens both visible in a kit import (cache 32, no bump; ready for XD-CACHE-33)
+<!-- xd39o16 -->
+- LENS (LENS16, for the v33 bump): pkx_rinto_1102 j62 rests at scale 1e-5 (not 0), no IB: its bind space was that rest world and its 15 vertices fell under float precision next to the translation (one point). HsdScene opts.zeroScale16: a no-IB skinned joint with a |rest scale| < 1e-3 axis uses its rest world with those axes as 1 for its bind space / invBind. FROM THE MATHS (palette world(t) * B^-1 * B * v is the same for any invertible B): the clip's 0 -> 1.07 scale (59..64) now draws the lens. Gate ColosseumImport.LENS16 (OFF; env XD_LENS16=1), XD only (self.branchVis32); only joint 61 of pkx_rinto_1102 changes (kit tool tools16/l16.lua). The lens is an additive part (15 verts, alpha 0.9): a cyan ring glow over the visor's rings.
+- FLARE (CHARVIS15 + a draw-order fix): with CHARVIS15 the flare joint was posed and drawn (probe: j35 scale 0.01 -> 1.6 in clip 75, 1.5 then hidden from ~19 in clip 76) but only tinted LUGIA's head. Its MObj: XLU + NO_ZUPDATE, PEDesc z compare LEQUAL without update, add (SRCALPHA, ONE), an I8 quarter glow on a 3x3 grid of 4 mirrored quads. The room's XLU star sky (Sky23), drawn after the actors, painted over the halo wherever no opaque depth was written. New src/xd/Xd39Xlu16.lua (3 tagged lines in Field.draw3d, loaded from Xd16.install): on floors with the opening rig, actors draw pass "opa" with the room's opaque parts and pass "xlu" after XluPass77.last (the game's OPA-then-XLU passes FROM CODE; the room's XLU before the actors' RECONSTRUCTED from Dolphin's halo over the sky). XD16XLU=0 = before. Not cache data: live now.
+- SHEETS (kit scratch_claude/xd/open1, kit-only import appdata32g with XD_CHARVIS15=1 + XD_LENS16=1): out/f16b_sbs.jpg (Dolphin l11c3 / l11c4 vs port f1241 / f1244: halo + cross streaks over the sky), out/f16_sbs_a.jpg (before the draw-order fix), out/s16_lens_zoom.jpg + out/s16_lens_sbs.jpg (Dolphin b224i 917 | port +63 after | ss1 before). Test tests/xd_round39o16_lens_test.lua (14).
+- FOR XD-CACHE-33: turn ColosseumImport.CHARVIS15 and LENS16 on together. Open: Dolphin's halo a little larger / brighter than the port's; the visor body reads greyer in Dolphin; items 2 (ring quad straight edge) and 3 (camera vs clips under load) not done.
+
+## Round 39 r15 XD OPENING (2026-12-23, -- xd39o15): SHADOW LUGIA's red eye flare found (a model joint); camera timing checked (cache 32, no bump)
+* RED EYE FLARE, FROM THE DISC (kit xd/open15 tools/vis15.lua): opening_event's darklugia_0100 joint 35 is HIDDEN (0x10) +
+  RBILLBOARD (kind 4) with a BRANCH (FObj type 12) track - clip 75 shown (its own scale 0.1 -> 1.09 over frames ~5 - 15), clip 76
+  shown frames 0 - 18 / hidden 19 - 30, clips 0 / 3 / 8 / 77 / 78 hidden. Not a 3.2 particle and not a light (rounds 11 / 14).
+  The importer drops HIDDEN joints of character models (xd32c's BranchVis32 is room prop sets only), so the port has no flare.
+* Repo: `models/BranchVis32` charShow15 / encodeOps15 / charTracks15 (the joint's own scale x the visibility; CON at the edges,
+  LIN between); `ColosseumImport.CHARVIS15` (OFF: it changes XD model output, so it waits for the NEXT XD cache bump; env
+  XD_CHARVIS15=1 for a kit-only import) -> `_model` passes showHidden, `_anims` rewrites the tracks. Colosseum unchanged.
+  Test `tests/xd_round39o15_flare_test.lua`. Kit-only import with the flag: darklugia 2551 -> 2560 triangles, 7 textures.
+* NOT DONE: in the kit-only import's film (out/r15_sbs_flare.jpg) the flare is still not visible on screen - next: a runtime
+  probe of joint 35 (world scale per clip frame, Billboard kind-4 draw, the material's blend / z mode); then turn CHARVIS15 on
+  with the next cache bump. The scene-10 pilot's flare: chopper_0100 has billboard joints 7 (kind 4) / 13 / 14, not hidden,
+  no BRANCH - not traced.
+* CAMERA vs LUGIA (Dolphin RAM, open15 camlug15.py: eye 0x8044710C + LUGIA's clip frame, vs run u14d's CAM14 / P12 z): in sync
+  within ~1 tick at l11c5 / l11d1 / l11d2. The "+52 vs +62" is cut-relative: Dolphin shows scene 11 ~6 ticks after clip 75
+  starts (disc loads while the old shot holds); not ported (load latency). Under heavy load the kit film (f15) shows the
+  camera ahead of LUGIA - a per-frame clock-cap difference is suspected, not traced.
+
+## Round 39 r14 XD OPENING (2026-12-23, -- xd39o14): flat 3.2 quads - the burst's tilted rings and radial rays (cache 31, no bump)
+* FROM CODE (billboard draw 0x8012EE9C): only rows with flag 0x200 face the camera. Without it a quad is FLAT in its node's frame:
+  q(Z, +0x50) x q(Y, +0x4C) on X / Y, first turned along the particle's local velocity (euler qz qy qx of atan2(-vy, |vxz|),
+  atan2(vx, vz)) when the emitting node's row has 0x400, then by the node's quaternion. Repo: Xd18Ptcl.FLAT14 / flat14 (full13
+  systems = the opening's banks only; battle unchanged), Xd39Ptcl.flatDraw through ParticleDraw1.trailHook (chained).
+* Dolphin RAM (kit xd/open1 tools/p14.py, n14.py, cam14.py): 3.2 particle +4 = time LEFT, +8 local place, +0x14 local velocity,
+  +0x20 node (+0 place, +0xC quaternion, +0x1C scale); camera eye at 0x8044710C. Banks start at tick +52; LUGIA's joint 0 moves
+  +1.8 / tick in both (round 13's "fixed at -1392" was one state). Sizes already match (node scale 10 x half-extent).
+* For XD-BFX: the same flat / velocity rule holds for battle banks (likely HYPER BEAM's spike rays); turn on per system with
+  sys.full13-style gating after checking. Not done: the red eye flare (not a 3.2 particle; scene-11 light points have no red
+  light), the type-2 "rp" mesh rows (blue flame column, dome, gold rays). Sheet: kit out/r14_sbs_flat2.jpg.
+
+## Round 39 r9 XD OPENING (2026-12-23, -- xd39o9): the boot logos, the quarter glows, the mouth glow's wait traced (cache 30, no bump)
+
+| Piece | File | What it does |
+|---|---|---|
+| the boot | `src/xd/Xd39Boot.lua` (new), `src/xd/XdApp.lua` (`A.BOOT`, tagged lines in `A.new`) | MEASURED on the running game (Dolphin power-on, kit xd/open1 frames/b7b, 60 video frames a second): black 10 -> cache 30's `logo_nintendo` (640 x 480 C4, fade in 30 / hold 100 / fade out 30) -> black 90 -> the `tpc_logo` movie (75 THP frames at 29.97) -> black 80 -> the `gs_logo` movie (130 frames) -> black 145 -> the title (its own fade in) and only then the title's song. A / START / a tap skips to the title (PORT CHOICE). Off in harness runs (env STEPS) and with XD_NOBOOT=1; XD_BOOT=1 forces it. A cache without the pictures / movies skips those steps. |
+| the quarter glows | `src/xd/Xd39Ptcl.lua` (`isQuarter`, `sys.mirror`) | The opening banks' radial glows are QUARTER pictures (shipleave's one texture: 32 x 32 I8 bright in a corner); drawn unmirrored they were the square-edged glows of scenes 11 / 15 / 17. Mirrored on both axes as the battle path already does (Xd18Battle; RECONSTRUCTED there too: the texture rows' wrap bits are not read), and turned (`toTopRight`) so the bright corner is where ParticleDraw1's mirror quad puts the centre (shipleave's bright bottom-right corner drew scene 17's glow as two halves with a dark middle, run s9b). Run s9c: round glows centred on the ship / LUGIA. |
+| test | `tests/xd_round39o9_boot_test.lua` (17 checks) | the boot's switch, the logo fade, the step list, a cache with nothing, the skip; isQuarter |
+
+Sheets (kit xd/open1): out/r49_sbs_boot.png (Dolphin \| port pairs: logo, TPC, TPC end, GS, GS end, title), out/r49_sbs_glow.png.
+
+Found, not changed:
+* the HEALTH WARNING screen (shown first, waits for a button) is not ported: its picture is in no named fsys entry, in no other disc file
+  (the FST's non-fsys files: GSfsys.toc, bg*thumbcode.bin, coupon.bin, maxbtl* / maxcng*.bin, opening.bnr, pkjb_test.bin, *.samp) and its
+  words are not text (ASCII / UTF-16) in start.dol: most likely a picture in start.dol's data - a find + an import (a later bump).
+* LUGIA's mouth glow late in scene 11: 35.20 (1) on LUGIA is a real wait FROM CODE (0x801C4034 -> 0x8029D6B4 yields until the model's flag
+  0x4000, set by the clip step at the clip's end 0x800F45F8 / 0x800F463C, cleared by 35.17's 0x800F3524). The port starts lugiamouth 58
+  frames into scene 11 (Dolphin ~13; scene 184 vs 133 frames): clip 75 is asked for before 38.58 / 44.16 / 35.19 (a wait) / 33.27, so the
+  game may have played part of it before the shot starts, or its end frame (+0x88) is shorter than the port's clip. Not fixed.
+* 0.155 / 0.156 (class 0 above 0x35: the host's vtable) not traced; the column down to the ship, the purple dome and the gold rays are the
+  banks' type-2 MESH rows (class 0x80134E80, the 'rp' blocks) - the next round.
+
+## Round 39 r7 XD OPENING (2026-12-23, -- xd39o7): the opening's particle banks, the lens flare, the boot capture (cache 30, no bump)
+
+| Piece | File | What it does |
+|---|---|---|
+| the banks' trigger | `src/xd/Xd39Ptcl.lua` (new; installed by `Xd16.lua`) | FROM THE SCRIPT: 35.107 (bank ref, joint) on a character starts a bank - scene 11: SHADOW LUGIA gets lugiamouth + tractorbeam_rel after its clip 76, the ship shipsphere 1.8 s later; scene 17: the ship shipleave. No opening DAT clip carries an HSD particle track (kit tools/ptrk7.lua). FROM CODE: 0x801C586C -> 0x801C9058: a node on the character's joint (0x800FC918; +1 when the handler flag 0x20000 is set), the bank started (0x8012D26C) and attached (0x8012CFB0, follow mode 7). The port runs the bank's one root on Xd18Ptcl in the joint's frame and draws it through Ptcl12's depth-tested queue (rider world x posed joint). |
+| their look | `Xd39Ptcl` (`ADD`, `NOENV`) | RECONSTRUCTED by eye: the 0x0800 billboards drawn additive (alpha-blended they were black squares over the rainbow rings), their environment colour dropped (lit squares on RGB565 pictures); Xd18Ptcl's battle DARK_ALPHA40 not applied (set nil around the opening's step only; Xd18Ptcl itself unchanged). |
+| the lens flare | `src/xd/Xd39Flare.lua` (new) | op_lensflare READ FROM THE DATA: tag 0x7B1EE3F2, u16 4, u16 20 elements, u32 6 texture rows, at +0x2C elements { flags << 24 \| texture id, f32 place, f32 size, rgba }, then the texture rows (8 bytes: id, offset of a 3.2-bank texture header). 0.157 (ref, on, x, y, z): the sun = 35.111 (16) on the rig = rig joint 16 (35.111 answered for the rig only). Each element at t = place x 0.2 on the centre -> sun line, radius size x 0.1 H, colour x 0.5, additive; flag 1 = on the sun. RECONSTRUCTED (fitted to Dolphin scene 1, kit out/r47_sbs_flare.png). |
+| test | `tests/xd_round39o7_ptcl_test.lua` (19 checks) | bank by ref, 35.107 start / fall-through, step / end, the joint frame, the flare file parse / place |
+
+Sheets (kit xd/open1): out/r47_sbs_ptcl_c.png (Dolphin \| r7 \| additive-only run), out/r47_sbs_flare.png (scene 1). Dolphin boot capture:
+frames/b7b (mov/b7b.txt), out/b7b_boot.png.
+
+STILL DIFFERENT / NOT DONE:
+* The banks' TYPE-2 rows are MESH particles on kind-3 texture rows (header 'rp' 0x7270, version 0x7D5, procedural shape values such as
+  360 / 180 / 6): the purple dome (shipsphere), the gold rays and the tractor beam's shapes (tractorbeam_rel, 16 rows) - the biggest part
+  of scenes 11 - 15's look. Not decoded, not drawn (class 0x80134E80). The billboards alone show sparks / rings / glows only, and part of
+  them sit up at LUGIA rather than in a column down to the ship (the tractor beam's orientation; mode 7's turn not checked).
+* LUGIA's mouth glow is not visible at scene 11's start (Dolphin: at 10 %); scene 17's shipleave glow shows a square edge.
+* 0.155 (1.5, 0x14, 0, 1, 1, 1) before scenes 1 and 16 / 0.156 before 11 and after 17: a screen effect, not traced.
+* BOOT (Dolphin, power-on, every 5th video frame): health warning (waits for a button) -> Nintendo logo (fade in 30 frames, hold 100,
+  out 30) -> black 90 -> TPC movie (~150, ends white, fades to black) -> black 80 -> GS movie (~240) -> black ~150 -> title fades in
+  (~75). Not ported (logo_nintendo .gtx + the two THP movies are in cache 30; the warning's picture is not).
+* Scene 16's near-sea opacity and the lab's talk rule / light column: not worked this round.
+
 ## Round 39 r6 XD OPENING (2026-12-23, -- xd39o6): the near sea's draw order; what the opening's particles and the boot logos need from a bump (cache 29, no bump)
 
 | Piece | File | What it does |
@@ -863,6 +1396,186 @@ RECONSTRUCTED / gaps: the 0x38 colour (measured 255,173,0), the value print's tr
 CACHE 28 (coordinator-approved, USER: "make the shadow lugia face icon use the dark one too"): src/xd/init.lua 27 -> 28 - Xd8Import keeps poke_face's `face(%d+)dark` (xd_r8.lua `facesDark[249]` = face249dark); XdBattleImport: type rows `tag` (+0x02) / `nameId` (+0x08), move rows `desc` (+0x2C, 0x8013D4DC field 0x22), `balls` (common_rel slot 0x804E88CC), and the species-model rows to 0x1A1 (xd28s) now in the cache. Real-launcher import from the disc in place under IMPORT_LOCK (released), kit xd/sum1 appdata28; published scratch_claude/xd/shared_xd28 (READY.txt), RELOCATED_README UPDATE line; BATTLE-FX / CHAMBER / OPENING / STORY told. XD001's FACE: `XdBattleHud.face(me, sp, m)` + `Xd28Dark.darkFace(m)` (the model's rule: LUGIA + an unpurified Shadow id) -> face249dark in the HP box (XdBattleHud, Xd26Hud), the party (Xd11Party), the PC (Xd20MenuPc / Xd27Pc), the chamber (Xd36Chamber, XD-CHAMBER's two lines); purified = the normal face. Dolphin: lead poked to LUGIA + Shadow id 73 (mov/sumlu): party face / summary sheet out/r38_sbs_xd001.png (the HP box side by side waits for BATTLE-FX's battle-401 state). A genderless species never shows a mark (Xd11Summary.gender). The summary's model is framed on the posed box (XD001 / TEDDIURSA close; URSARING ~20 % smaller than the game's).
 
 
+<!-- xdss1 -->
+## XD-SHADOWSPOT-1 (2026-12-23, -- xdss1): the "?!" spot look's camera and the AURA READER pop (cacheVersion 32, no bump)
+USER: "Michael spotting a shadow Pokemon is missing his eyeglass popping out and the camera scene that goes with it."
+FROM CODE / DISC (read at run time, kit scratch_claude/xd/ss1 tools/visor*.lua, camlook*.lua): 0x80226148 plays seq 0xA0 wzx_dark_pokemon_look (cam36 seq 1645) on the reaction model pkx_rinto_1102, motion row 6 = clip 64 (85 frames). The sequence's camera: 85 frames, eye model-local (-20,6,30) -> held (6.4,9.5,16) over frames 42..67 -> the face close-up (-1.8,8.4,11) at 80, fov 30 -> 27 (41..68). Clip 64: the AURA READER arm j67 scale x 0 -> 1.07 over frames 51..56 (j63, an XLU envelope mesh on j64..j67), the lens piece j62 (XLU rigid, 5 triangles) 0 -> 1.07 over 59..64. j9 (HIDDEN DObj under the hand locator j8) keeps type-11 keys of 0 (stays hidden).
+THE BUG (port run a1): the look's sequence left fx1seqs ~45 ticks in, so Xd17Battle.seqCam dropped the shot and the camera turned to the POKeMON before the pop (never on screen); the shot also ran at ANIM_RATE 60 a second while the clip runs at MotionRate1's 30.
+MEASURED (Dolphin bfx1 frames/b224i): look from 838-840, hold framing ~+42, arm ~+50, lens ~+54..56, close-up ~+72..82, cut to TEDDIURSA + aura at 926: camera and clip advance one frame each per dump frame (the same rate).
+FIX (src/xd/Xd22Spot.lua): self.look22 + M.lookCam + an Xd17Battle.seqCam wrapper hold the look's camera on the clip clock (M.camRate = 60 x MotionRate1.RATE = 30 a second, clamped to the last frame) until the look ends (e.until22); a CUT (xd17.eye = nil) to the 0x3A shot. RECONSTRUCTED: the hold to the look's end. Sheets: scratch_claude/xd/ss1/out/sbs_a2.jpg (Dolphin | port, +0..+90), out/lens_917_vs_a3_63.jpg (the visor close-up), out/p_a3_end.jpg (the cut). Test tests/xd_ss1_spot_test.lua (12).
+FOR THE NEXT XD CACHE BUMP: j62 rests at scale 0,0,0 with no inverse-bind matrix (+0x38 = nil); HsdScene's bindSpaceOf then uses its singular rest world and collapses its 15 vertices to one point (the inner, darker lens tint Dolphin shows over the eye at 905..917 is missing; the rest of the visor shows). Import fix: for a joint with no IB whose rest scale has a 0 axis, decode its rigid vertices in the rest world with the 0 scales replaced by 1 and store that matrix's inverse as the joint's invBind (Skeleton then scales the part in from 0 with the clip). Probably no Colosseum change needed (check Colosseum discs for zero-scale rest joints before sharing it).
+OPEN: the global XD sequence-camera rate - ANIM_RATE 60 (xd40b4, measured against dump frames read as ticks) vs the clips' 0.5 a tick from code: this scene shows the camera and the clip at the SAME rate in Dolphin, so either the dump frames are 30 Hz and every XD sequence camera runs twice too fast, or XD's clips run at 1 a tick; only the look's camera is put on the clip clock here. TEDDIURSA's aura shows ~6 frames after the cut (Dolphin: at once) - 0x3A timing (BATTLE-FX).
+
+## XD-CATCH-13 (2026-12-24, -- xdcatch13): the caught jingle (and the Gotcha hold's source), the prompt in the talk box, the caught shot held (cacheVersion 34, no bump)
+<!-- xdcatch13 -->
+`src/xd/Xd72Nick.lua` only (JINGLE13 / TALK13 / CAM13; XDCATCH13_JINGLE / _TALK / _CAM = 0 off). It wraps Xd39Krane.drawTalk, Xd40Cam.start and BattleApp.next from its install, with no edits to those files. Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-13"; tools13/; Dolphin state dol/states/wc13in.sav, movie mov/wc13.txt, frames dol/frames/wc13; port runs n13a / n13s; sheet out/n13a_sbs.jpg).
+- FROM CODE 0x80219764: after the Gotcha line the game calls 0x80183334 (0x36B, 0, 0xFF). Sound 0x36B is the stream stm_me_me_snatch (cache sounds[875] -> stream 418): 111172 samples at 32000 Hz = 3.474 s = 208.4 ticks. MEASURED BY PATCH (Dolphin wc13 = wc12's state with that bl changed to a nop): the prompt's fade starts 72 ticks after the Gotcha cut (505 -> 541) instead of 268 (505 -> 639). So HOLD72's length is the battle waiting for the jingle to end. JINGLE13: the jingle now plays (XdMusic) when the line starts, and the hold = the stream's own length + a tail. FITTED tail: 60 ticks wild / 50 snag (268 / 258 measured minus 208); the stream start latency and the steps after the wait are not separated. RECONSTRUCTED: the battle's song comes back at the next command (a snag with foes left). 0x80183334 itself only ducks and starts the ME (0x8018326C(0x32, 1), 0x80183170, 0x80183210(.., 500, 1)).
+- FROM CODE 0x80218F5C -> 0x80117310: the prompt uses system style 3 = window 0x52 (the talk box, Xd24Msg), not the battle line's 0x53. MEASURED Dolphin wc12 640 / 646 / 700: the wide box, the whole text already on the first fade-in frame, window 0x35's YES / NO at its own place. TALK13: the prompt is drawn with Xd24Msg.drawTalk (10-frame fade 0x24, no page arrow, not typed). Sheet: the box and the YES / NO line up with Dolphin.
+- Camera state 2 (Xd49Idle's notes, 0x801A59DC) is a sequence's code-built shot. Nothing returns it to the idle camera until the battle flow restarts it. MEASURED wc12 505..760: the trainer + EEVEE shot stays through the line and the prompt. CAM13: the caught step's shot is held (Xd40Cam act.secs = huge) until the next shot or the command phase. Run n13a: shot ON k3 m0x106 from c0276 through the prompt.
+- Test tests/xd_catch73_test.lua (git add -f).
+- Left: Dolphin keeps the foe box for ~20 frames into the prompt (646 shown, 700 gone; BOXOFF72 hides it at once); Dolphin shows the Gotcha line whole on its first frame (D505) where the port types it; items 4-7 of the section.
+
+## XD-CATCH-12 (2026-12-24, -- xdcatch12): the Gotcha line's hold, the wild catch's nickname prompt, the foe's box after Gotcha (cacheVersion 33, no bump)
+<!-- xdcatch12 -->
+New `src/xd/Xd72Nick.lua` (NICK72 / HOLD72 / BOXOFF72; XDCATCH12_NICK / _HOLD / _BOXOFF = 0 off), `src/xd/Xd60Catch.lua` (GOTBOX72, XDCATCH12_GOTBOX=0; install calls Xd72Nick first). Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-12"; disassembly tmp12/d_10.txt; runs n12a / n12b; sheet out/n12a_sbs.jpg).
+- FROM CODE 0x80219700..0x80219794: after "Gotcha!" (0x80237264 -> 0x80117254, kind-4 window) the game plays jingle 0x36B, waits event 0x57 (= archive 1473 wzx_noeffect_damage, one empty record) and only REQUESTS the window's close (0x80237188 -> 0x801173A8(0)); nothing reads the pad. MEASURED Dolphin wc12: the movie's last A is at record ~532 (the throw); the line stays 505 -> 639 (268 ticks) and the prompt follows by itself, so the line is NOT a button wait. Snag sn9: 459 -> 588 (258 ticks). HOLD72: the Gotcha line is held that long from its start, A does not cut it. FITTED: the length (its source in the battle-end process, probably the jingle, is not traced).
+- FROM CODE 0x80218EF0 (battle-end loop 0x802097A8, before the 20482 / 20358 line): battle kind 0x0C (wild POKe SPOT = xdWild) only -> var 0x16 = the POKeMON, fight 20357 with the kind-3 YES / NO (0x80117310), 0 = YES -> name entry 0x80033360(4, 0). A snag (trainer battle) has no prompt. NICK72: a "nick72" event before the caught line (XdRun.pcLine4 wrap): the line + window 0x35, YES = XdName (title 15122) over the battle, the name into the battle POKeMON and its member; NO / B keep it. RECONSTRUCTED: the YES path's look (not filmed).
+- MEASURED wc12: the wild foe's HP box stays through the Gotcha line (GOTBOX62's hide is the snag's only: GOTBOX72) and is gone from the prompt (640 / 660: BOXOFF72).
+- Test tests/xd_catch72_test.lua (git add -f).
+- Left: the prompt's window in Dolphin is the larger kind-3 message window (port: the battle line box); the port's caught code shot ends with 0x57 and drifts to the idle camera during the hold (Dolphin keeps the trainer shot to the prompt); the caught jingle 0x36B is not played; items 4-7 of the section.
+
+## XD-CATCH-11 (2026-12-24, -- xdcatch11): the ball no longer vanishes before "Gotcha!" - the caught event 0x57 and its shot (cacheVersion 33, no bump)
+<!-- xdcatch11 -->
+`src/xd/Xd60Catch.lua` (CAUGHT71, XDCATCH11_CAUGHT=0 = old). Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-11"; disassembly tmp11/; Dolphin dol/mov/wc12.txt, frames dol/frames/wc12).
+- DOLPHIN CAUGHT DUMP wc12 (GLIGAR, POKe BALL). HARNESS AID: savestate wc7r with the catch roll patched (0x8021954C blt -> nop, so r28 = 4 = caught). A Master Ball poked into the bag slot did not take. Ball on screen through the land and all 3 shakes (shakes start at dumped 391 / 430 / 467.5) until 504, i.e. the 3rd shake's 75-tick marker. Frame 505 cuts to a side shot of MICHAEL + EEVEE with "Gotcha! GLIGAR was caught!" and the foe HP box kept. The nickname prompt follows (~640) in this wild battle too.
+- FROM CODE (0x80219380 ball command; 0x80206014; 0x801FD478): wild 0x80206014 mode 1 = GET (+0x38), LAND (+0x30), min(3, n) SHAKEs (+0x34), each waited; the last shake is torn down at once (0x801D04BC). For n = 4 the caller then runs 0x801FD478 mode 4 = event 0x57 started on the player's trainer with no wait and with the shot byte (0x801D06E8(.., 1)), prints the Gotcha line (20473 / 20448), plays jingle 0x36B, and only then mode 5 waits for 0x57 to end. No faint step. Snags take the same path. The catch roll itself: Master Ball (item 1) or a >= 255 gives 4; otherwise 4 checks of rand16 < 0xFFFF0 / sqrt(sqrt(0xFF0000 / a)).
+- CAUSE: the port had no 0x57 step for a wild catch, and it played a 0.6 s caught "faint" fade between the shakes and the line, so the stage was empty for ~40 ticks (n10b c0244-c0260).
+- FIX CAUGHT71: a caught wild catch now adds the 0x57 step on the trainer. The caught step (wild and snag) ends its event at once; its sequence plays on under the line, held through MSG62's pend62. The caught faint is instant, and the caught step gets SHOT62's code-built shot. Runs n11a / n11b: the ball stays to the marker, then the cut goes to a side shot of the trainer + partner with the line. Sheet kit out/n11b_caught_sbs.jpg (Dolphin 500/505/512/540 above, port below). The port's shot is a little closer (k3 m0x106 roll).
+- Test tests/xd_catch71_test.lua (git add -f).
+- Left: item 2 (stage ~2.2x dark in the foe-spot shake shot; esaba_A_bf TObjs are all UV coords, colormap MODULATE / ADD, nothing view-dependent, so the gap is per material m3/m4/m11, not per camera), items 3-6.
+
+## XD-CATCH-9 (2026-12-24, -- xdcatch9): the stage's colour command traced; the POKe SPOT stage's sand / rock materials ~2x darker than the game (diagnosed, not fixed; cacheVersion 33, no bump)
+<!-- xdcatch9 -->
+No repo code changed. Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-9"; tools9/stmat9.lua, layers9.py, vreg9.lua, tri9.py, lmuv9.py, dis9.py; tour60 PROBE9 / PROBE9P / PROBE9S / PROBE9OFF; disassembly tmp9/d_*.txt from bfx10's mem1).
+- FROM CODE: the sequences' colour command (kind 0, 0x801DFBE4, object vtable 0x80404EA4). Its start (0x80159360) for target 1 walks every model set in the stage's `scene_data` and calls 0x800F8C1C on each model. That writes the colour into each material record's +0x0C (model +0x5E0, stride 0x34, default 0x7F), enables bit 1 and recompiles the MObj (0x800EF090). The recompiled TEV (0x800EF3A0) appends one stage, out = 2 x K x prev (KONST x previous stage, scale 2, clamped), on EVERY material whatever its colour source. So XD-CATCH-6's tintVtx66 (the tint on vertex-colour parts) is now FROM CODE. When the command's +0x0C bit 0 is set, the PEDesc is also swapped to 0x80404E98, an alpha blend (0x800EF1A4).
+- esaba_A_bf: all 11 materials are unlit (render mode bit 2 clear), colour source VERTEX. The stage's lights (ambient 0 + 4 infinite) never reach them, so this stage is not part of the battle light-set question (XD-OPENING-19's character over-lighting).
+- MEASURED: in Dolphin wc9 392 (the shake shot) the floor's maximum channel is exactly 116, the clamp cap 2 x 58. So the game's sand there is dimmed, and before the dim it is saturated (~0.95-1.0). The port's undimmed sand (m3 / m4 / m11, diffuse 150, vertex 81-220, tex5 x the I8 lightmap tex4 + the tex2 ADD) is ~0.35-0.4, i.e. ~2-2.5x darker. The rocks the POKE OUT shot sees (m10) and the arena floor (m2) match Dolphin within ~15%. The difference is per material; the cause is not found (a "diffuse x 2" rule would give only 1.18x). Also seen: the graphics path adds a dark oval to the floor in the shake shot (gone with Gfx.disabled, kit run k9d); not traced.
+
+## XD-CATCH-8 (2026-12-24, -- xdcatch8): the black band in the ball land / shake shots (near plane); the ball blinking out between shakes (cacheVersion 33, no bump)
+<!-- xdcatch8 -->
+`src/xd/Xd17Battle.lua` (M.NEAR68, two tagged lines), `src/xd/Xd60Catch.lua` (HOLD68), `src/xd/Xd40Bfx.lua` (tintParts66, one tagged line). Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-8"; tools8/ptrows8.lua, bankdump.lua, pathsc8.lua, recs8.lua; tour60 PROBE8).
+- NEAR68 (XDCATCH8_NEAR=0 = old). The black band at the bottom of every land / shake shot was the battle camera's NEAR PLANE: Xd17Battle.view used 2, and the low ball shots put the eye ~0.8-1.1 units above the floor, so the floor within 2 units of the lens was clipped (black). FROM DOLPHIN RAM (bfx10 mem1): every live HSD camera object, the fov-55 battle cameras included, has near 0.1 / far 32768. The port now uses 0.1 (Xd39Krane's near39 still wins; SkyFar keeps the near when it moves the far plane). Run k8a: the ground reaches the bottom edge (kit out/k8a_land.jpg; before out/c7a_ball.jpg).
+- The "top corners" of the band (the dark oval on the floor behind the ball in the shake shots) are the POKe SPOT stage's own darker sand band (esaba_A_bf, visible in the idle wide shot; Dolphin's wide shots show it too). The hidden foe casts no shadow (Gfx casters checked). Not changed.
+- HOLD68 (XDCATCH8_HOLD=0 = old). The ball vanished for the last ~15 ticks of every shake (shake@60-75 of the 75-tick end marker), because the shake's role-7 model was dropped when its clip ended. MEASURED Dolphin wc9: the ball is on screen in every dumped frame 358..428. The land / shake / miss steps' scene models now hold their last frame up to the step's end marker (WAIT61), like the box steps' riding ball. RECONSTRUCTED (XD's model lifetime not traced; Colosseum's HOLD8 is from code). Wild steps only for now (the snag steps get no WAIT61 end marker).
+- Sky dimming re-measured: the POKe SPOT sky is already 75 -> ~34 like Dolphin since XD-CATCH-6 (kit c6b top band 34/34/47/48 vs Dolphin 37/35/52/50). The stage colour now also reaches the stage's ambient model sets (Xd40Bfx.tintParts66, XDCATCH8_AMB=0 = old; Colosseum 0x801D87B0 target 1 colours every room model set). esaba_A_bf has none, so nothing changes there.
+- Land / shake brightness (open): both games dim the stage to the data's 58 / 128 there (land / shake / get type-4 target-1 records; Dolphin wc9 rock 36 / floor 100 against ~80 / ~220 implied undimmed). The port applies the dim ONCE: A/B runs at the same camera give rock 39 / floor 92 untinted (k8e, tour60 PROBE8T), 39 / 92 with XDCATCH6_SKY=0 (k8d; those stage parts are vertex-colour only), and 17 / 63 tinted (k8c). So the port's UNDIMMED stage seen from the foe's spot toward the rocks is ~2x darker than the game's. That is a stage lighting / vertex-colour difference, not the tint. Not changed. Sheet kit out/k8c_shake_sbs.jpg.
+- Bubble size (open): the get's glass bubble is probably x669 row 36 (tex 0, w 5, wcurve 0 -> 0.76 -> 1, alpha 0.40 -> 0, three emitted at gen ~t96). The port draws it at ~3.6-4.5 half-extent at get@111-127; Dolphin's measures ~6.7 -> 12 units at t112 -> t124. The row's flag bit 31 calls 0x80135F38(5) (0x802A9D20 / 0x802AA190: a draw resource or layer, possibly an EFB-copy glass pass) and does not scale it. Cause not found.
+- Test tests/xd_catch68_test.lua (git add -f).
+
+## XD-CATCH-7 (2026-12-24, -- xdcatch7): the camera against WAILORD's face on the POKE OUT - the game's WAILORD shot rule (cacheVersion 33, no bump)
+<!-- xdcatch7 -->
+`src/xd/Xd40Cam.lua` (M.WAIL70, three tagged lines; XD-BFX-19 agreed first). Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-7"; tools5/grid7.py, crop7.py, dstrip7.py; disassembly tmp/d_1a37dc.txt, tmp/d_1a51d0.txt from bfx10's mem1).
+- SURVEY (user: "the camera inside the POKeMON's face / body, the ball sideways"), wild break-outs with the kit box profile: SALAMENCE 397 (c7a), STEELIX 208 (c7b), WAILORD 314 (c7c), and the snag break-out on battle 401 LUGIA (c7e). SALAMENCE fine. LUGIA's snag land / shakes: the ball's button to the lens (no sideways ball; the orange band low right is the stage floor's ring). STEELIX: the POKE OUT's kind-1 truck is close and wide (head off the left edge, not inside): FROM CODE 0x801A389C kind 1's distances are constants (not size-scaled), so this is game-faithful. WAILORD: the POKE OUT camera sat against its face / under its body (c7c 258-276) = the user's report.
+- FIX WAIL70 (XDCATCH7_WAIL=0 = old). FROM CODE 0x801A51D0 at 0x801A51F4: when the shot's POKeMON's species (+4) is 0x13A (WAILORD, pkx_whaloh) the kind is 4 (the fixed wide shot), before the flag roll (no random draw, lastKind r13-0x795C untouched). Xd40Cam.start passes mon.species; Xd40Cam.shot applies it (every code-built XD shot: moves, damage, send-out OUT, POKE OUT). Run c7d: the whole WAILORD in a wide shot (sheet kit out/c7d_grid.jpg; before out/c7c_grid.jpg).
+- No Dolphin dump of a WAILORD / STEELIX catch exists (the kit's are GLIGAR wc9 and TEDDIURSA sn9): judged by eye on the port and from code.
+- Test tests/xd_catch70_test.lua (git add -f).
+
+## XD-CATCH-6 (2026-12-24, -- xdcatch6): the POKE OUT's sky dims with the stage; the game's per-animation bound boxes (kit-only V34 candidate) (cacheVersion 33, no bump)
+<!-- xdcatch6 -->
+`src/xd/Xd40Bfx.lua` (turnStage + tintVtx66 / tintParts66), `src/xd/Xd40Cam.lua` (animBox), new `src/xd/XdBoxImport.lua`. Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-6"; tools5/bbwalk.py, kitbox.lua).
+- SKY (XDCATCH6_SKY=0 = old). Two causes. (a) The sky is not a part of the stage model: on XD's stages it is drawn by models/StageAnim's SMALL model sets (`app._stageAmb.small`, inside the stage's draw). A probe run that forced the stage's sky23 part black (c6p) left the sky unchanged. FROM CODE (Colosseum 0x801D87B0): target 1 colours the room's model SETS, so the tint now also covers the small sets' parts. (b) Every XD stage part checked has GX colour source = vertex only (GfxMaterial code 8, render mode 16434), so the material diffuse is ignored under GAME RULES. FROM CODE (Colosseum FORMATS "Double Team's black user": 0x800E5BE0 writes the colour to each material record's +0x0C and recompiles the MObj, a multiply on the whole material whatever its colour source), so for those parts, for that draw only, the tint is sent as vertex x tint (GfxMaterial product code, same alpha source). MEASURED: sky luminance 78 -> 54 during the POKE OUT, back to 78 after (Dolphin wc9: 75 -> 34). Sheet kit out/c6b_out_sbs.jpg. The ambient (models/Ambient) sets are not tinted (not checked).
+- BOX (XDCATCH6_BOX=0 = old). FROM DATA: every pkx DAT has a second public root "bound_box": u16 animation count, u16 0, then per animation a u32 frame count and that many 0x18-byte rows (min xyz, max xyz f32). FROM CODE 0x801A14E8 (flag 8): row = table[anim] + 4 + frame x 0x18, frame truncated. PROVEN: pkx_bohmander idle frame 2 = -12.82, -0.01, -24.68 .. 11.96, 15.95, 15.56, which matches XD-BFX's Dolphin RAM SALAMENCE box (-12.8, 0, -24.7 .. 12.0, 16.0, 15.6). Xd40Cam.animBox (a.clipIx = the DAT animation, a.frame) runs before the jointBox stand-in and returns nil when the cache has no files. Kit-only: XdBoxImport (env XDBOX_IMPORT=1, not yet called by XdImport) wrote 449 files / 9.2 MB into catch1/appdata33 (tools5/kitbox.lua). GLIGAR's POKE OUT shot went from fov 68 on box 0..15.8 to fov 51 on 6.8..17.9; by GLIGAR's size Dolphin's frame is now close (c6b t80) but still a little tighter at t120. V34 entry: xd29s/NOTES_r35.md "V34 CANDIDATES" item 6.
+- Test tests/xd_catch66_test.lua (git add -f).
+
+## XD-CATCH-5 (2026-12-24, -- xdcatch5): the get's glass bubble on the ball; the POKE OUT shot / stage dimming findings (cacheVersion 33, no bump, no import change)
+<!-- xdcatch5 -->
+`src/xd/Xd60Catch.lua` only (PTCL65); no shared file edited. Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-5"; new tools5/cmdl.py dumps a cached CMDL/CMDZ).
+- PTCL65 (XDCATCH5_PTCL=0). XD-CATCH-4 had the get's parts the wrong way round: #4 is the 0.9-unit POKe BALL sphere (one mesh of radius 0.45: tools5/cmdl.py), the big glass bubble is the x669 generator #2 (flags 1, anchor 1 = it rides the ball path #1, joint 0x10). FROM DATA both share record 1's point. The ball went through JOINT16_61's box centre (GLIGAR 7.0), the bubble through Xd40Bfx.pathPoint with the anchorOf Xd40Bfx captured at its own install (SeqPlayer1's root + 12, P.HEIGHT), so the bubble drew ~5 units above the ball. Now a box step's particle riding a joint-0x10 path takes the path point on the same box centre. Dolphin wc9 334..344 vs run c5c: the bubble round the ball (kit out/c5c_get_sbs.jpg). Joint 0x10's meaning stays RECONSTRUCTED (JOINT16_61).
+- FOUND (not changed): the POKE OUT shot "2.5x too far" = the code-built shot (Xd40Cam; kind 1 m 0x103 in c5a) framing GLIGAR's posed JOINT box 0 .. 15.8 (fov 68, aim 12.4). Tried the box at the battler's scale (0 after the get; 0x801A14E8 scales the box): fov at its lower clamp 15, the ball filling the screen (run c5b, out/c5b_out_sbs.jpg) - REFUTED by Dolphin wc9 438..476. MEASURED by GLIGAR's size: Dolphin's frame is ~1.7x tighter than c5a's, i.e. a box ~0.6x the joint box: the game's per-frame animated bound boxes (model flag 8) are not in the cache; Xd40Cam.jointBox is the stand-in. v34 candidate (XD-BFX): import the per-animation bound boxes.
+- FOUND (not changed): the POKE OUT's stage colour (#8, target 1, 58 / 128 for 80 frames then 60 back) IS applied (Xd40Bfx.stageTint on the stage parts' diffuse: ground luminance 131 vs 216 untinted in c5a), but the stage's SKY part (models/Sky23 backdrop) stays at full brightness (75), where Dolphin wc9 dims it too (sky 75 -> 34 at 440, back by 510). See the kit NOTES for the probe (SKYP5); the fix is in the stage tint / backdrop path (Xd40Bfx.turnStage, shared).
+- Test tests/xd_catch65_test.lua (git add -f).
+
+## XD-CATCH-4 (2026-12-24, -- xdcatch4): the caught POKeMON's party / PC line, the POKeMON growing out of / shrinking into the ball (cacheVersion 33, no bump, no import change)
+<!-- xdcatch4 -->
+`src/xd/XdRun.lua` (pcLine4) and `src/xd/Xd60Catch.lua` (GROW64); no shared file edited. Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-4"; new tools2/sbs4.py pairs Dolphin | port by the sequence clock).
+- PCLINE4 (XDCATCH4_PCLINE=0 = xdrun3's 20495 after Gotcha). FROM CODE: start.dol's battle-end process (0x80209500..; the win / prize part 0x8020D83C first) loops over the caught POKeMON (0x802096E8..0x802097FC): 0x80218EF0 adds each (0x8014CF5C = party slot, -1 = full -> PC, returns 1), then 0x802097A8..0x802097E0 ALWAYS shows one line: 20358 (0x4F86) "sent to the PC STORAGE SYSTEM." when it returned 1, else 20482 (0x5002) "joined your party!". So every catch / snag gets its line, at the battle's END (a snag mid-battle waits for it). XdRun queues the lines per battle and puts them just before "finish" (after the win / prize / trainer lines) through a per-instance next() (Battle19 / Battle20 redefine BA.next; Xd41Text's instance next is chained). The nickname prompt in 0x80218EF0 (20357, battle type 0xC) is not ported.
+- GROW64 (XDCATCH4_GROW=0). FROM DATA: the POKE OUT sequences (wzx_yasei_poke_out_* #9, wzx_snatch_poke_out #8) hold a model-less type-2 PATH on role 6 whose joint matrices are the battler's scale (0 until path frame ~20, 1 from ~31); the get (wzx_yasei_get_* #8) a role-7 path on joint 0x10 shrinking it 1 -> 0 over frames 10..14. The port never read them: the POKeMON showed full size at the POKE OUT's type-6 show (15 ticks) and stayed full size in the get until the hide. Now the battler's world matrix takes the path's scale (0.5 frame a tick; role 7 about the model box centre). MEASURED Dolphin wc9: POKE OUT from 430, GLIGAR first seen tiny inside the burst at 454..456, full ~462 (port: 0.02 at 42 ticks, 0.7 at 54, full at 62); the get's shrink into the bubble 334..338. RECONSTRUCTED: roles 6 / 7 = the sequence's battler (Place2's codes); the send-out / recall rows (wzx_*ball_out / _in) carry the same records and are NOT changed (not measured).
+- FOUND: "the POKE OUT ends ~25 dumped frames early" (XD-CATCH-3) was a frame-mapping artifact (the port ran ~20 fps under load; sbs2 mapped by frames): by the sequence clock the POKE OUT is held 160 ticks vs Dolphin's line 430..508 = 156 ticks.
+- FOUND (not fixed): the get close-up's "big glowing closed ball" (Dolphin wc9 336..346) is the get's #4 model, a glass bubble that rides the ball path #1 (flags 1, anchor 1) and is centred ON the ball. Path #1 (joint 0x10) brings the ball in by frame 44, bounces it up to +1.7 at 56, then drops it to -3.0 by 72. The port's bubble follows the path, but the ball you can see (not one of the sequence's models; drawn by another module) stays at the box centre, so the bubble sits above the ball (kit out/c4c_get_sbs.jpg). Also: Dolphin dims the stage from +16 ticks of the POKE OUT (#8, colour target 1, 80 + 60 frames) but the port stays bright, and the port's POKE OUT shot is about 2.5x farther away than Dolphin's (part of "burst smaller"; the burst is still about 2x smaller relative to the POKeMON).
+- Sheets (kit out/): c4c_out_sbs.jpg (POKE OUT, Dolphin | port by sequence clock), c4c_get_sbs.jpg (get).
+- Test tests/xd_catch64_test.lua (git add -f).
+
+## XD-CATCH-3 (2026-12-24, -- xdcatch3): the code-built throw / POKE OUT shots, the break-out line with the POKE OUT, XD's wild lines, the HP box after Gotcha (cacheVersion 33, no bump, no import change)
+<!-- xdcatch3 -->
+All in `src/xd/Xd60Catch.lua` (no shared file edited). Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-3").
+- SHOT62 (XDCATCH3_SHOT=0). FROM CODE: the throw 0x801FD478 and the POKE OUT (0x80206014 mode 2: 0x801D2358, then 0x801D06E8 with r4 = 1) start their sequence with the shot byte set -> 0x801D0F98 -> 0x801A6EA8; wzx_throw_monster (head 0x440) and wzx_yasei_poke_out_* (0x40202868) have no camera of their own, so both get XD's code-built shot (Xd40Cam.start: throw = trainer, kind 2 pan, mode 6 + 0x80; POKE OUT = POKeMON, kind 3, mode 3 + 0x100). The port kept the wide idle camera. MEASURED Dolphin wc9 258..282 (low side shot of MICHAEL throwing) / 430..510 (low ground shot where GLIGAR comes out): matched (kit out/c3b_throw_sbs.jpg, c3b_out_sbs.jpg). The shot's yaw / distance are the game's random rolls (the shared random stream is kept).
+- MSG62 (XDCATCH3_MSG=0). FROM CODE 0x802197A8..0x80219828 (the ball item's break-out): 0x80206014 mode 2 starts the POKE OUT and returns at once (no 0x801D0230 wait), then the shake line (0x80237264), then mode 3 waits the POKE OUT to its end. The port waited the POKE OUT and only then typed the line. Now a POKE OUT step (wild and snag) is done as it starts and the line after it stays up until the POKE OUT ends (RECONSTRUCTED: the line stays drawn while mode 3 waits). Dolphin wc9: line and cut in the same frame (430).
+- LINE62 (XDCATCH3_LINE=0). FROM CODE 0x802197E0 / 0x802197FC: battle kind 0x0C / 0x0D (wild) takes its shake line from 0x802F905C[checks] = 20444 / 20474 / 20475 / 20447, a snag from 0x802F9048 = 20444 / 20445 / 20446 / 20447; caught = 20473 wild (0x80219744) / 20448 snag (0x8021975C). The port showed the snag's lines on a wild catch ("...securely snagged!" where Dolphin wc9 shows "Aww! It appeared to be caught!").
+- GOTBOX62 (XDCATCH3_GOTBOX=0, coordinator's item). MEASURED Dolphin bfx1 sn9: the caught target's HP box stays through "Gotcha!" (459..586) and goes with the line (588 / 590). The port kept it through XdRun's "sent to the PC" line. Now the caught POKeMON's box is not drawn after its Gotcha line until the next command (RECONSTRUCTED: the hiding code is not traced; wild assumed as snag).
+- FOUND (not changed: XdRun's line): the post-catch line FROM CODE 0x802097A8: 0x80218EF0 (the nickname flow, 20357 at 0x80218F8C) returning 1 -> 20358 "sent to the PC STORAGE SYSTEM.\1m", else 20482 "joined your party!"; XdRun.pcLine shows 20495 (no immediate in start.dol uses it).
+- The wait61 diagnostic counters removed. Test tests/xd_catch62_test.lua (git add -f).
+- LEFT: the get close-up's big glowing closed ball (wc9 336..346), the snag break-out Dolphin dump (l401a), ball drop shadow / whiter-pinker lighting / black band in the wild land shot, XdRun's PC line row (above).
+
+## XD-CATCH-2 (2026-12-24, -- xdcatch2): the wild ball's flight + absorb, the box-centre camera, the POKE OUT emerge (cacheVersion 33, no bump, no import change)
+<!-- xdcatch2 -->
+All in `src/xd/Xd60Catch.lua` (wraps Xd18Battle.steps, Xd17Battle.target, SeqPlayer1.update / anchorOf; no shared file edited). Kit scratch_claude/xd/catch1 (NOTES "XD-CATCH-2"); FIRST DOLPHIN WILD CATCH: kit dol/ (xd35d's spot state spb_in + 5 POKe BALLs poked at 0x8047954C, rebased; movie wc9 = BALLS > USE > target > throw; GLIGAR breaks out after 1 shake; frames dol/frames/wc9, 30 fps).
+- ORDER61 (XDCATCH2_ORDER=0 = before). FROM CODE: ball-row getters 0x8015EBD4..0x8015EEAC; throw 0x801FD478 (battle kind 0x0C / 0x0D -> row +0x14 on the trainer, shot byte 1); catch steps 0x80206014: wild (0x801F7810 = 0) uses +0x38 / +0x3C / +0x30 / +0x34 in the snag's SNATCHED / POKE OUT / LAND / SHAKE slots, MISS 0; mode 1 = +0x38 then (shake event set) LAND + min(3, n) SHAKES (do-while), mode 2 = POKE OUT, caught = 0x80203EBC, no sequence. So +0x38 wzx_yasei_get_monster (Xd18Cmd called it "wild GET") IS the wild ball's flight + absorb (ball path from 49.6 units onto the POKeMON, x669 burst, camera 89 frames zooming 30 -> 13) and plays straight after the throw; the port played it LAST (after the shakes). The flight was data all along, not code. Battle kind 0x0D skips LAND / SHAKE (not ported; no such battle in the port).
+- BOXC61 (XDCATCH2_BOXC=0). FROM CODE 0x801A6EA8 @0x801A7134: head flag 0x4000 -> shot origin += 0.5 x (box min + max) (0x801A14E8 on 0x800F7AA4's bound box, turned / scaled, untranslated; 0.5 = r2 - 0x5A20). Snag / catch steps only (wzx_yasei_get_*, wzx_snatch_snatch); other sequences = XD-BFX (its item). Static field box (RECONSTRUCTED for the game's per-frame box). Get: GLIGAR framed mid-frame as Dolphin wc9 284..324 (was cut off at the top); snatch: the Cipher peon / HQ framed as Dolphin sn9 274 and the black ground band gone (kit out/c2_snatch_box_sbs.jpg: Dolphin | before | after).
+- JOINT16_61 (XDCATCH2_J16=0): box steps' joint-0x10 records (the get's ball path) sit on the same box centre (was root + 12): the ball meets the body mid-frame (Dolphin wc9 300..332); the riding ball / still models live to the end marker. RECONSTRUCTED.
+- WAIT61 (XDCATCH2_WAIT=0): wild steps end at their first type-1 timer (Fx8.waitLen; Colosseum's 0x801DA94C rule; XD's 0x801D0230 = handle +0x14 set and +0x17 clear, setter not traced): get 109 -> 130 ticks (Dolphin ~128), land 85, shake 75.
+- SHOW61 (XDCATCH2_SHOW=0): a POKE OUT (wild and snag) shows the POKeMON when its type-6 "small 3" record starts (wild: 15 ticks; Dolphin: sparkle +16, GLIGAR white in the burst ~+40, normal ~+88), not at the step's start. Place2 runs type-6 records only with fx2 placement data (none for XD), so Xd60Catch runs small 2 / 3 for snag / catch steps (the get's #9 hide at 109 ticks now runs too); fallback shows the POKeMON at the next event. XD-CATCH-1's "cmdTime 155 = emerge tick" was wrong: cmdTime = the colour command's whole length (sum of its keys' frames in all six snag / catch commands).
+- Sheets (kit out/): c2c_get_sbs.jpg (Dolphin wc9 | port, get step by time), c2_snatch_box_sbs.jpg, c2f_out_sbs.jpg (POKE OUT). Test tests/xd_catch61_test.lua (git add -f).
+- LEFT: snag break-out Dolphin dump (bfx1 l401a; the harness OUT=break did not break the 224 snag), poke_out camera (code-built shot, mode 2) vs Dolphin wc9 432 (a wide low shot), the trainer's throw model for a wild throw (Xd37Fx noThrowRow: no throw row for the wild throw), the get's big glowing closed-ball model at the zoom (Dolphin 336..346), ball drop shadow / whiter-pinker lighting / black band in the wild land shot (item 5), the thrower stays shown during the wild flight (Xd37Fx ends the throw model on the next step).
+
+## XD-CATCH-1 (2026-12-24, -- xdcatch1): the snag / catch ball sideways, the camera inside the POKeMON (cacheVersion 33, no bump, no import change)
+<!-- xdcatch1 -->
+User: "the POKe BALL looks sideways when the POKeMON is in it; it zooms in on the POKeMON's face and sometimes inside its body when the ball hits it". New `src/xd/Xd60Catch.lua` (one tagged line in Xd17Battle.install); kit scratch_claude/xd/catch1 (tour app/tour60.lua `c60`: BATTLE / WILD=species,level / OUT=caught|break HARNESS AID; go.ps1).
+- WORLD60 (XDCATCH1_WORLD=0 = before): the snag's LAND / SHAKE / MISS (wzx_snatch_ball_land_* / _shake_* / _miss_*) have head flag 4 = WORLD-placed. FROM CODE 0x801A704C (0x801A6EA8): flag 4 zeroes the handler's position and turn for the camera, which the port draws turned by Xd40Bfx.worldYaw (+90). SeqPlayer1 turned the same sequences' ball path (record flags 4) and the ball riding it with the FOE's facing (0) - a quarter turn off: the shot saw the ball's side (band diagonal, no button). Now a world snag/catch step's SeqPlayer1.update / draw run with the battler's facing = the world turn. RECONSTRUCTED that the models share the camera's world frame (model placer 0x801DB624 not traced); confirmed by eye: Dolphin sn9 364 shows the button to the lens, as the port now does (sheet kit out/b60_ball_sbs.jpg: Dolphin | before a1 | after a2).
+- WILDHIDE60 (XDCATCH1_HIDE=0 = before): a wild / POKe SPOT catch's LAND (wzx_yasei_ball_land_*, battler-placed, flag 0x20000000 = unscaled) films from 5..10 units in front of the battler's feet at y 0.6..1.1 (FROM DATA, its camera keys) while its ball path falls from (0, 7.5, 7.9) onto the battler's own spot - so the game draws no POKeMON then. The port hid it only after the land (Xd18Battle hideAfter): SNORLAX filled the lens (the "inside its body" / face close-up). Now hidden as the land starts (twin of the snag's snatch hide). RECONSTRUCTED tick (the game's absorb is code; no Dolphin wild-catch dump). Sheet out/w2_sheet.jpg (before w1 | after w2).
+- TIMING (b.t, battle 401 run l2): attack 317 ticks (camera 162 frames at 30/s = 324), snatch -> land 180, land 76, each shake ~80; Dolphin sn9 (dump = 56 + tick/2): throw release ~232, snatch burst ~328, drop ~488, three shakes ~192 - consistent within a few ticks; no change.
+- NOT DONE: the wild THROW (wzx_throw_monster: kind 1, no path, no camera) has no ball flight or absorb in data - the game's flight/absorb for a wild throw is code (port: wide shot, ball appears at the land); the snag/wild POKE OUT steps show the POKeMON at the step's start (game: colour cmd target 2 at cmdTime 155, path keys 0/43/150 - the emerge tick not ported); the snag poke_out camera (battler-placed, size-scaled, a side dolly) not checked against Dolphin (no break-out dump; for LUGIA it frames the body close at the frame edge); flag 0x4000 box centre (wzx_snatch_snatch) still not ported; Dolphin's land/shake ball has a drop shadow and is lit whiter. Test tests/xd_catch60_test.lua (17 checks; git add -f).
+
+## Round 40 XD BATTLE-FX r22 (2026-12-24, -- xd40b22): the THROW's code-built shot, the send-out line at the throw, the boxes from OUT (cacheVersion 34, no bump)
+<!-- xd40b22 -->
+- FROM CODE (intro 0x8020B000..0x8020B6E8, kit xd/bfx12 tmp/r22): per side 0x801FD6AC(trainer, mon, 0) prepares the THROW; in the side loop 0x801FD6AC(.., 1) = 0x801D2358 + 0x801D06E8(seq, 1), the sequence started with the shot byte (0x801D0F98 -> 0x801A6EA8); wzx_throw_monster has no camera DAT, so the throw gets XD's code-built shot on the trainer. Right after, text vars 0x22 / 0x23 / 0x25 and 0x8020B700(.., r9 = 1) -> 0x80237264 put up the "sent out ... / Go! ...!" line (0x4F5x), then phase 2 waits the THROW and 0x802067C0 phases 1 / 2 run OPEN / OUT under that line.
+- MEASURED (Dolphin bfx1 b224g): 536 foe throw = medium side shot of NAPS with the line; TEDDIURSA's box from the cut to OUT (584), none in OPEN; 684 the player's throw with "Go! EEVEE!" and no box; EEVEE's box 736..806; 810 box and line go together; no box until the command (960).
+- Code: new src/xd/Xd40Go.lua (installed by Xd40Open): THROW22 (XD22THROW=0) Xd40Cam.start on the THROW stage; Xd40Cam.start now takes a trainer actor's side from self.trainers (the foe's throw: +0x55 = 0). GO22 (XD22GO=0) the line queued after an "appear" is put up and typed at the appear, its own event continues the box. HUD22 (XD22HUD=0) during the intro only the box of the POKeMON whose OUT started shows, until its line ends; none after until the command (RECONSTRUCTED for battles other than 224).
+- Sheet (kit xd/bfx12) out/r22_go_sbs.jpg (rows: Dolphin b224g foe 536..660 | port g22c | Dolphin player 686..812 | port g22c): foe throw shot, lines and boxes now match. Throw clip (item 2): in g22c the 35-frame clip (0.5 frame a sequence half-tick) ends at throw@70, OPEN starts at @76..84 (the 42-tick wait) - the earlier "8 ticks into OPEN" is not reproduced (Dolphin throw->OPEN 24 dumped frames = 48 ticks). Test tests/xd_bfx22_go_test.lua (23 checks; git add -f).
+- Left: GLIGAR height, HYPER BEAM / EARTHQUAKE timing, SWORDS DANCE / GROWTH (and AGILITY / DOUBLE TEAM / MEDITATE) camera, the battle-start "used" shot inside the foe, THUNDER WAVE's message box held to t237, the audit list.
+
+## Round 40 XD BATTLE-FX r21 (2026-12-24, -- xd40b21): the send-out THROW stage; the size class checked (cacheVersion 33, no bump)
+<!-- xd40b21 -->
+- FROM CODE (size class): 0x801A2C54 takes the max of handler +0x50 over the battler table 0x80478170 (start -2, none -> 0); +0x50 is written only at 0x801D8440 = the .pkx header +0x14 (the port's a.info.size); the spacing switch 0x801A2CE8 reads r2-0x5BA0..-0x5B90 = 0.875 / 1.4 / 1.8 / 2.4 / 1 (Dolphin RAM) = Layout4.XD. 0x801D42C4 (the camera-animation scale) reads the battler's own +0x50 = Xd17Battle.seqScale's a.info.size. No change needed.
+- MEASURED (RAM r19o, kit xd/bfx12 tools19/cls21.py, hdr21.py): the "battle 224" state of rounds 19-20 is the OPENING TUTORIAL battle (sim stage, foe row 0x1A1 = pkx_darklugia class 2 -> spacing 1.8), not battle 224 (Dolphin b224g: TEDDIURSA -1 -> 0.875, as the port). Its frames (r19d) explained the "dark lab wall" and the "OPEN cut 4 frames early"; against b224g the OPEN lasts 48-50 ticks in both.
+- FROM CODE (throw): the ball row's +0x14 accessor 0x8015EDDC is called by 0x801FD6AC (XD's 0x801FBC20) from the intro (0x8020B364 ..) and the switch (0x8021B3C8 ..): the trainer plays the THROW event (POKe BALL: event 107 = wzx_throw_monster, head kind 1) before OPEN / OUT. The port's XD ball row had no throw, so the trainer's throw clip ran under the OPEN shot (trainer side-on / from behind). Code: Xd40Open.withThrow (XD21THROW=0 = before) adds the XD row's throw in SendOut9.build for XD battles.
+- Sheets (kit xd/bfx12): out/r21_throw_sbs.jpg (Dolphin b224g 542..575 | after q21c | before q21b), out/r21_mopen224_sbs.jpg (b224g 704..734 | after | before). Test tests/xd_bfx21_throw_test.lua (14 checks; git add -f).
+- Left: the foe THROW shot is the far trainer-enter wide (Dolphin: a medium side shot); the throw clip still finishes in the OPEN's first ~8 ticks; the previous message and the foe HP box stay up during the player's OPEN (Dolphin: "Go! EEVEE!", no HUD); GLIGAR height, HYPER BEAM / EARTHQUAKE timing, the audit list and the SWORDS DANCE camera not started.
+
+## Round 40 XD BATTLE-FX r20 (2026-12-24, -- xd40b20): joint slot 0x10 = the box-centre joint; the OPEN's trainer size checked (cacheVersion 33, no bump)
+<!-- xd40b20 -->
+- TRAINER SIZE (item 1): NOT a bug. Measured by frame HEIGHT (port 1280x800 pshots vs Dolphin 640x512 dumps): MICHAEL 0.37 / 0.36 of the frame (p o0150 vs r19d 527), the HQ lab 0.34 / 0.34 (o0048 vs b224g 568). The r19 sheet scaled tiles by WIDTH (port 16:10 -> 0.15x, Dolphin 5:4 -> 0.3x), so the port looked smaller. RAM r19o: MICHAEL's root jobj scale 1, head joint y 11.72 (the port record's bmax y 14.33); the battle CObj (0x80804AD8: near 0.1, far 2000, fov 60, aspect 1.333) projects the RAM joints onto the r19o picture. Kit sheets: compare by height (tools19/sheet20.py).
+- FOUND, NOT FIXED: XD's spacing / size class (r13 - 0x47A0) is set at 0x801A2C54 = the max of each battler handler's +0x50 signed byte over the list 0x80478170 (4 groups x 2). RAM: battle 224 TEDDIURSA (handler +2 = 0x1A1) +0x50 = 2, EEVEE -2 -> class 2, spacing 1.8 (POKeMON +-72, trainers +-117); the sim battle 1 (1.4); the POKe SPOT wild battle -1 (XD-STORY-49). Layout4 takes the pkx size (himeguma -1, eievui -2) -> 0.875 in battle 224: battlers at about half the game's distances, and the class also feeds SEQSCALE18. Who writes +0x50 is not traced.
+- JOINT 0x10 (item 2), FROM CODE: 0x801D48B4(handler, slot): slot 0x10 -> 0x800F9414(model); the first call appends a jobj under the model root (the root's child when flag 0x20000), sets model flag 0x10000, and 0x800F9544 sets its translation ONCE to 0x800EFBE8(0.5 at r2 - 0x6918, box min, box max) on 0x801A14E8 (r9 = 1) = the BOX CENTRE; it returns the joint count - 1. RAM r19o: MICHAEL's appended joint 0x8099A240 t (-0.12, 6.24, -0.89); the open's ball (record 2's path end T 0, 8.8, 25.7) at ~y 15. The port put slot 0x10 at the root + 12 (SeqPlayer1.HEIGHT): ball / burst at y 21, above the view. Fix: Xd40Open.installJ16 wraps SeqPlayer1.anchorOf in XD battles (role != 0, not riders, not Xd60Catch's box steps, which keep JOINT16_61 - now code-backed) and Xd40Bfx.pathPoint (slot-0x10 paths use the live anchorOf). RECONSTRUCTED: the box = Xd40Cam.animBox, then the record's static bmin / bmax, then the joint box (BOX20, also for the 0x4000 camera base: MICHAEL base y 7.2 vs the game's 6.37; the joint box gave 4.6), kept per actor from the first use. XD20J16=0 / XD20BOX=0 = before.
+- Sheet (kit xd/bfx12) out/r20_open_sbs.jpg (same-height rows: Dolphin b224g | before o19a | after p20a for NAPS; Dolphin r19d | o19a | p20a for MICHAEL): the ball rises beside the trainer and the burst opens in view as in Dolphin (before: above the frame). LEFT: the port shows MICHAEL from behind / NAPS side-on where Dolphin shows them facing the camera (the throw clip's facing or the turn); MICHAEL's OPEN cuts to OUT about 4 dumped frames before Dolphin's; the player-side background (port trees vs Dolphin's dark lab wall: the stage placement). Test tests/xd_bfx20_j16_test.lua (12 checks; git add -f). Suite 546 / 0.
+
+## Round 40 XD BATTLE-FX r19 (2026-12-24, -- xd40b19): the send-out OPEN on the thrower, 0x801A6EA8's extras (cacheVersion 33, no bump)
+<!-- xd40b19 -->
+- MEASURED (Dolphin RAM, kit xd/bfx12 states r19o/r19f/r19h/r19p; camera object r13-0x7970 = 0x80475580, shot sequence r13-0x4790): the send-out wzx_*ball_open runs on the THROWING TRAINER's handler (battle 224, EEVEE's ball: handler at game (-117,0,-22.5), not the POKeMON's (-72,0,0)); camera base = handler + (-0.94, 6.37, 0.10); mode byte cam+3 = 4 (z mirror). Handler +0x55 = 1 on the PLAYER side (both battles).
+- FROM CODE 0x801A6EA8: head flag 0x4000 -> base += 0.5 (box min + max) (0x801A14E8, 0.5 at r2-0x5A20); +0x55 and head flag 0x80 clear -> mode 4 -> 0x80198FB8 negates the turned z (= port x). Height offset 0x801A71AC needs model flag 0x20000 (0x800F995C / 0x800F9F9C = root joint translation) - clear on every battle model read -> 0, not ported. Move shots (HYPER BEAM, foe SLUDGE BOMB) run with mode 0 (RAM): MIRROR_FAR stays off.
+- Code: new src/xd/Xd40Open.lua (XD19OPEN=0 = before): SendOut9.build wrap puts OPEN on the trainer in XD battles (HP box still at OPEN), Xd17Battle.target adds the box centre (Xd40Cam.animBox / jointBox) and the player-side x mirror. Test tests/xd_bfx19_open_test.lua (13 checks; git add -f).
+- Sheet out/r19_open_sbs_a.jpg (rows: Dolphin b224g Naps | port o19a | Dolphin r19d EEVEE | port o19a): the OPEN shot now frames the thrower with the HQ lab behind like Dolphin (before: the empty field, out/r19_open_before.jpg). LEFT: the trainer reads ~2x smaller than Dolphin's at the same camera keys (trainer model scale / fov to check); the ball + burst sit ~6 units too high (port anchor y 21 vs Dolphin ~15: record 2's role-1 joint slot 16 on a trainer is unresolved) so they fall above the view.
+
+## Round 40 XD BATTLE-FX r18 (2026-12-24, -- xd40b18): move cameras, billboard UV / wrap / blend from code (cacheVersion 32, no bump, no import change)
+<!-- xd40b18 -->
+- MOVE CAMERAS (item 0): nothing undecoded. wzx_jisin_damage's camera DAT (kit tools18/camraw18.lua, rig18.lua) = CObj fov track 25 -> 40 over frames 5..10 + a shake (eye / interest / roll jitter); its scene_data model set is a 3-joint rig that duplicates the same shake (rx / ry keys = the WObj direction, no other motion). MEASURED Dolphin mvA (out/b18_dol_eq.jpg, b18_dol_eq2.jpg): f128 -> f136 is the fov zoom (METAGROSS 355 -> 252 px); from ~f136 the dome's crack ring stays FIXED on screen (static camera); METAGROSS grows f188..244 because the model / dome rises, not the camera. The port already plays this (v18b: fov 25 @8, 33 @18, 40 @28). Remaining EQ difference = the rising dome / model, not the camera.
+- SEQSCALE18 (Xd17Battle.target; XD18SEQSCALE=0 = before): FROM CODE 0x801A6EA8 (kit tools16/d_1a6ea8.txt): a battler-placed sequence camera is scaled about the battler by 0x801D42C4 (size class: -2 0.5, -1 0.75, 0 1, 1 1.333, 2 2, 3 3.25 - evo34) unless the head's flags hold 0x20000000; world heads (flag 4) scale 1 (0x800000 -> 0x801A327C not ported). METAGROSS is class 0 (EQ unchanged); class -1 / 2 battlers' sequence shots move 0.75x / 2x. NOT PORTED: 0x801A71AC (head byte +0x0E == 2 and handler +0x54 bit 0 -> position y += 0x800F9F9C's vector y), flag 0x4000 box centre in battle, the far-side mode r28 = 4 (0x80196A74).
+- UVMIR18 / BLEND18 (Xd18Ptcl, sys.uvMirror18 set by Xd18Battle for battle systems except the aura bank x145; XD18UVMIR=0 / XD18BLEND=0 = before): FROM CODE - billboard row +0x44 / +0x46 / +0x48 / +0x4A = s16 u0 / v0 / u1 / v1, 1024 = 1.0 (instance maker 0x8012E79C); wrap S / T = MIRROR when row flags hold 0x80 / 0x100 else CLAMP (0x8012E930 -> 0x80138B7C -> 0x80101C48); blend = row flags & 7 via 0x80138E74's table 0x803FC378 (0 SRCALPHA+ONE additive, 1 SUBTRACT, 2 SRCALPHA/INVSRCALPHA, 3 ONE/ZERO, 4-7 logic ops). Census (kit tools18/wrap18.lua): 1,153 rows u1 = v1 = 2.0 (= the old "0x0800 alpha" rows), 1,816 0..1; modes 0: ~2,330, 2: ~630, 1: 57. So the "dark squares" were additive mirrored 2 x 2 glows drawn alpha at 0.4 over the 0..1 range. ParticleDraw1.mirrorQuad / Trail11.corners / Xd39Ptcl.flatDraw take mir 6 / 7 = T over 0..2 (0..3 unchanged): the centre is the picture's last row / column (XD's quarter glows are bright bottom-right: x235 tex4, x318 tex2). Sheet out/b18_hbpsy_sbs3.jpg (Dolphin mvS2r 116 / 124, mvS1r 1434 / 1446 | before b16b | after v18c): squares gone. The aura (x145) and the opening (Xd39) keep the old picture guess; XD-OPENING-16 was told the rule for its ring edge.
+- Test tests/xd_bfx18_seqscale_test.lua (21 checks; git add -f).
+
+## Round 40 XD BATTLE-FX r17 (2026-12-23, -- xd40b17): XD's Dolphin dumps are 30 a second - every dump-measured rate halved (cacheVersion 32, no bump)
+<!-- xd40b17 -->
+MEASURED (no Dolphin run needed: Dolphin's own movie headers): kit xd/bfx1 dtm/b224a.dtm VI count (u64 +0x0D) 1201, input count (+0x15) 2400 = the pad polled twice a VI; frames/b224a = 600 PNGs = ONE dumped frame per 2 VIs; mvA 4972 VIs / 2486 PNGs; every bfx1 dump = records / 4 (audit1 auS, audio1 dtm the same: 2 polls a VI). COLO-BFX-7 got the same for Colosseum from an audio dump (10.84 s = 650 VIs = 325 PNGs). So XD battles render at 30 fps and every xd40b3..b16 rate measured on dumped frames read as ticks was 2x. Code side: Colosseum's frame step is 0x800D3634 (VIs elapsed, min 2 via 0x800D3074, the sequence clock 0x801DB988 adds it); the same struct pattern was NOT found in XD's start.dol by a pattern scan (tools16 fstep*.py in the scratchpad) - XD's loop is laid out differently; not pinned.
+FIX (one gate: Xd17Battle.RATE17; env XD17RATE=0 = the xd40b4..b16 rates): Xd17Battle.ANIM_RATE 60 -> 30 (= BattleCam36's 0.5 a tick FROM CODE and MotionRate1's clip rate; Xd39Krane reads it: KRANE's snatch shot 60 frames = 2 s = Dolphin k1 470..530 at 30 fps); WORD_TICKS 0.25 -> 0.5 (motion words = quarter clip frames = half ticks; Xd56Timing's sound-log MOVE_WORD_TICKS 0.5 agrees; sn9's release word 458 -> 229 ticks = dumped frame ~115); Xd40Bfx snag steps: SNAG_CAM_RATE 60 -> 30, HALF_TIMES off (records in whole ticks, path / scene clips 0.5 a tick), THROW_RATE 2 -> 1, the attack's wait = its camera's end in ticks; Xd40Cam.COLRATE11 4 -> 2.
+SPOT LOOK (Xd22Spot, MARK17): the look is waited to its motion MARK (pkx_rinto_1102 row 6 word 2 = 320 = 160 ticks) - 0x3A + "?! What is that?" start then - while the look's 85-frame camera (170 ticks) and Michael stay to the camera's end, then the cut (M.endLook17, HUD kept off). MEASURED: Dolphin b224i 926 (the cut) already shows the aura ~16 ticks old and the line typed. RECONSTRUCTED: the deferred cut. Fixes "TEDDIURSA's aura ~6 frames late".
+SHEETS (kit xd/bfx12 out/): b17_snag_sbs.jpg (Dolphin sn9 | after g17a | before g17b by sequence tick: after matches the throw at +115 = 230 ticks, before ran ~2x fast), b17_aura_sbs.jpg (before the mark wait) / b17_aura_sbs_c.jpg / b17_aura_sbs_d.jpg, b17_out_sbs.jpg (send-out OUT shot: code-built shot, unchanged by the rate; its kind is a random roll), b17_eq_dmg_sbs.jpg (EARTHQUAKE damage: before = after).
+FOUND, NOT FIXED: wzx_jisin_damage's 100-frame camera has CONSTANT eye/at keys (56.6,60.4,63.6 -> 53.8,57.9,60.5); the port draws a static wide shot through the whole damage (Dolphin: a close-up pulling back over 128..226), so move cameras like it show no rate change - the motion must live in another channel (eyeT/atT or the camera joint), not decoded. The send-out's trainer_enter_e camera (90 frames) now lives past OUT (the OUT shot still wins: Xd40Cam.view, newer). Test tests/xd_bfx17_rate_test.lua (git add -f).
+
+## Round 40 XD BATTLE-FX r16 (2026-12-23, -- xd40b16): the send-out's OUT shot, flat quads in battle (cacheVersion 32, no bump)
+- OUT16 (Xd40Cam.startOut, called from Xd17Battle.update when OUT shows the POKeMON): FROM CODE (start.dol in a Dolphin RAM image): 0x801A6EA8 (the code-built shot) has ONE caller, the sequence start 0x801D0F98 (wrapper 0x801D06E8(seq, shot byte); run when the byte is set, 0x801D11BC); inside it gates only on the head's first record being a battler (no head-flag test), so wzx_<ball>_out (no camera of its own; head flags 0x286A: kinds 3 / 1 / 2, distance bit 0x800) gets the code-built shot like a move's. RECONSTRUCTED: that the send-out passes the shot byte (46 of the 56 battle callers of 0x801D06E8 pass 1; its call site not pinned). The port ran its own high "appear" pull-back; now a low side shot (foe kind 3 held, EEVEE kind 2 pan) as Dolphin b224g 586..626 / 734..766. XD16OUT=0 = before. Sheet (kit scratch_claude/xd/bfx12): out/b16_sendout_sbs.jpg. The shot's random rolls are taken with love.math's random state saved / restored: unguarded, they moved the shared stream and the "?!" spot's Shadow aura wisps nearly vanished (A/B out/b16_aura_ab2.jpg: b16e before / b16f FLAT only / b16d OUT unguarded); guarded = unchanged (out/b16_aura_ab3.jpg).
+- FLAT16 (Xd18Ptcl; Xd18Battle.bank sets sys.flat16 for battle systems only - app.xd17 and app.b, so not the chamber / evolution; never the aura bank x145): rows without flag 0x200 are drawn as FLAT quads in battle too (XD-OPENING-14's rule, FROM CODE 0x8012EE9C), through Xd39Ptcl.flatDraw's new world map (SeqPlayer1's system -> world: anchor, turn, size class). HYPER BEAM's blue spike rays are now radial velocity streaks round the mouth (were vertical camera-facing streaks); its late swirl and PSYCHIC's gold spiral are tilted flat discs (Dolphin mvS1r 1434 / 1446: tilted ellipses). XD16FLAT=0 = before. Sheets out/b16_hb_sbs.jpg, out/b16_psy_sbs.jpg. Test tests/xd_round40b16_bfx_test.lua.
+- Open: the dark squares behind HYPER BEAM's swirl (x235) / PSYCHIC's quads (x318 t2) are the rows Xd18Ptcl.blendOf calls "alpha" (row word +0x48 hi 0x0800, RECONSTRUCTED, at DARK_ALPHA40 0.4): orange / gold / white pictures drawn alpha-blended (probe b16c), the square presumably the picture's opaque background (not checked) - the 3.2 blend set-up is still not traced (the +0x48 reads near 0x8012E200 are another struct). The send-out's open starburst: wzx_monsterball_open's system rides ball model #6 at 26 units IN FRONT of the POKeMON at height 21, above the open camera's view (Dolphin 566..582: the ball / burst ~35-45 units away near the thrower's head) - placement needs a Dolphin RAM read. GPT1 out system: has particles now (24-36). No Dolphin frames past HYPER BEAM's burst (mvS2r 100..124) to judge its late swirl.
+
+## Round 40 XD BATTLE-FX r15 (2026-12-23, -- xd40b15): FULL13 in battle, the send-out once (cacheVersion 31, no bump)
+- FULL15 (Xd18Ptcl; Xd18Battle.bank flags every battle-sequence 3.2 system `full13`): billboards at the game's full half-extent (FROM CODE 0x8012EE9C, as the opening's). Refits: AURA40.size15 = 0.325 (= 0.65 at half size: the Shadow aura unchanged), the chamber's ambient motes keep their fitted size (Xd36Chamber.drawAmbient clears full13 on them = AMB_GENSCALE 1.25 at full size). XD15FULL=0 = the old half size. Proof (kit scratch_claude/xd/bfx12): out/b15_aura_zoom.jpg, out/b15_chamber_ab.jpg (unchanged); out/b15_hb_a.jpg (HYPER BEAM's burst ~Dolphin's size, ~40 ticks), out/b15_psy_a.jpg (PSYCHIC glow bigger; its rings are type-6 ribbons, not FULL15, still smaller than Dolphin's).
+- XD-CHAMBER / XD-MENUS / XD-OPENING / LEGENDS: every 3.2 billboard started through a sequence (Xd17/Xd18Battle: battle moves, evolution if it plays through SeqPlayer1) is now twice the size; re-check evolution's look.
+- DEDUPE15 (Xd17Battle): the send-out's OPEN / OUT are SnagFx1's phases only (they ran twice: Xd17.sendOut + SnagFx1); Xd17 keeps the entry motion, when OUT un-hides the POKeMON. XD15DEDUPE=0 = the old. out/b15_sendout_ab.jpg. Test tests/xd_round40b15_bfx_test.lua.
+- Open: the send-out camera (port: the out sequence's high pull-back; Dolphin b224g 586..626: a static low side view), the thrower's open starburst (Dolphin 576), GPT1 x39 0 particles, Eevee D742, HYPER BEAM's blue spike rays, a dark square billboard in HYPER BEAM's late swirl / PSYCHIC's violet column edges (pre-existing, bigger now), SWORDS DANCE, faint timing.
+
+## Round 40 XD BATTLE-FX r13 (2026-12-23, -- xd40b13): the HP boxes in doubles / multi-hit / Shadow moves, LEAFTURN12 re-check, FLAMETHROWER lead (cacheVersion 31, no bump)
+- HP BOXES (kit scratch_claude/xd/bfx12, tour37 NOREFILL=1): the r12 rule (box = m.disp) showed the after-turn HP until a member's first "hp" event (EEVEE 0 / FNT before LUGIA's hit, battle 401), and a fainted slot showed its replacement from the turn's first frame. Battle19.runTurn seeds m.disp = m.hp at an XD turn's start (SEED13; Colosseum untouched); Xd26Hud.slotMon13 keeps the slot's member until the newcomer's "switch" builds its actor (SLOT13); party balls read m.disp. On screen: 401 doubles, DOUBLE KICK (one step per hit in its damage shot), SHADOW BREAK. Test tests/xd_round40b13_hud_test.lua.
+- LEAFTURN12 A/B (XD12LEAFTURN=0): aura spot, PSYCHIC x528, evolution identical by eye (no regression). Pre-existing gaps: PSYCHIC's starburst / blue rings / gold burst; the spot aura fainter.
+- FLAMETHROWER (open): Dolphin's damage-shot flames are x325's STREAM arriving (alive through the shot in the port too); the port's flame billboards are thin yellow streaks vs broad orange billows. FROM CODE (corrected in r14): the draw 0x80136BD8 with a +0x34 vertex-alpha curve belongs to ANOTHER particle type (loader 0x80131BE4: +0x30 is an angle curve there), not the port's type-1 billboard; type-1's +0x30 is a plain float (the loader 0x801317CC relocates +0x14/+0x18/+0x34/+0x38/+0x3C/+0x40), 3.0 on x325 row 5, meaning unknown; type-1's draw not found yet (kit bfx12 NOTES "ROUND 14"); COL37's x2 on prim 232/132/32 clamps to yellow. Not changed yet.
+
 ## Round 40 XD BATTLE-FX r2 (2026-12-23, -- xd40b): the snag against Dolphin, the stage turned, the snag HUD (cacheVersion 28, no bump)
 
 <!-- xd40b -->
@@ -925,6 +1638,13 @@ ROUND 10 (-- xd40b10, kit scratch_claude/xd/bfx10 = lean copy of bfx8 + a Coloss
 * PSYCHIC (item 2): ROOT CAUSE, MEASURED: the ribbon points (type-6 leaves) counted against Xd18Ptcl.MAX_QUADS = 500. x528 needs 20 trails x 105 points (60 a second x 1.75 s), so the pool filled ~0.5 s in and no point was added after that. The trails froze at their outer third (radius 37..14) and faded, so the port showed thin faint lines and a small ring low at the feet. Now: M.MAX_RIBBON40 = 4000, a pool of their own (billboards keep the 500 cap; banks with no type-6 rows are unchanged; x145 has none). Xd40Strip: (a) u = each point's life progress (M.U_AGE10). The 128 x 64 streak texture is bright at u 0 and black past ~0.5, and was stretched over the whole trail, so most of it drew black. RECONSTRUCTED. (b) One strip per (node, desc row) (M.ROWKEY10): rows 5 and 6 (widths 8.5 / 5, two colours) came from the same node and were threaded into ONE strip, which gave the sawtooth edges. Now the spokes spiral in and wide bands ring METAGROSS's body (psy_sbs_t5). STILL DIFFERENT: the colours are whiter / lilac (Dolphin: orange and purple), Dolphin's final rings grow larger (to ~METAGROSS's half-width) than the port's, and Dolphin has a glassy disc / flash at the centre (f1422).
 * SHADOW SKY (item 3): its animation in XD battles. Xd40Shadow.installSkyFx (BA.next): the sky's set / goes-on events start Weather1.SEQ_ID[5] = 0x846 wzx_darkweather_all through Weather1.startFx, in XD battles only, and only while Weather1's own hook is not installed. The "stop" event plays nothing: Colosseum's stop id 1638 is not XD's, and XD's end animation is not traced. Played: kit s3 (SHADOW SKY then the foe's SLUDGE BOMB: skyFx 3, the purple bubbles / dark sky, lines 20461 / 20462, hurt x4). No Dolphin reference of SHADOW SKY. NOT DONE: XD's other weathers' rules / XD message ids in XD battles; tracing the 1/16 hurt and "fails if already up" from code.
 NOT REACHED this round (context): FLAMETHROWER volume, HYPER BEAM charge / burst, EARTHQUAKE slabs (item 4); the evolution glint core / cancel_a column (5); the Snag Machine flaps, the doubled ear, aura x145 drag / acceleration (6); the Dolphin HP lock for THUNDERPUNCH / ICE PUNCH / AERIAL ACE, Reverse Mode (7). Tests: tests/xd_round40b10_bfx_test.lua (12 checks; git add -f).
+
+ROUND 11 (-- xd40b11, kit scratch_claude/xd/bfx11 = lean copy of bfx10 on appdata30 = shared_xd30; no cache bump; sheet out/bfx11_sbs_v1.png (Dolphin mvS1r / mvA | port c1 = cache 30 before | port c2 / c3 after); runs c1 (FLAMETHROWER, PSYCHIC, HYPER BEAM, EARTHQUAKE), c2, c3 (x325 probe)):
+* Xd40Cam ON (cache 30): 15 + 11 code-built shots, 0 missing, no errors. CHECKED FROM CODE (Dolphin MEM1, 0x801A4790 + the kind-2 branch 0x801A3C48..0x801A3D98): fov = 2 atan(0.6 / 1.8 x max(0.75 s4, s8) / r) with r = hyp(d, h) of the UNSCALED distance while the eye sits at 1.25 d, share lo..hi by the profile bits - the port is the same. SALAMENCE's box (-13,0,-24 .. 12,13,16) is the game's measured one. So the shots that "read closer" in Dolphin are the game's own random draws (profiles 0..0.2 vs 0.35..0.6 / 0.75..1): NO TUNE (a tune would leave the code's numbers). The sim stage's canyon / arena (item 7): Dolphin mvS1r shows the same - canyon behind SALAMENCE, the stands behind METAGROSS - it is one stage seen both ways, not a switch.
+* PSYCHIC's ribbon colour (Xd40Strip.COL11), FROM CODE 0x801385EC..0x80138648: the colour curve's u8 x the node's float, stored back as u8 through psq_l / psq_st on the SAME GQR (no x 2) = the vertex colour (0xFF = 1.0). Round 8's x 2 saturated x528's orange 206/103/28 and gold 245/200/31 (second colours 43/21/230 blue, 220/130/21) toward white. Now the rings show orange / purple bands at their edges; STILL whiter at the centre than Dolphin (likely the additive billboards rows 21 / 22 / 26 (prim 247/158/94, 252/243/133 x 2 = white) and the 28-unit white rows 24 / 25 (tex 6, 0x0800) = Dolphin's "glassy disc" - not A/B'd), Dolphin's rings larger and tilted.
+* XD MOVE SEQUENCES' COLOUR KEYS at four key frames a tick (SeqPlayer1 s.colRate11, set by Xd40Cam.install on attack / special / damage sequences; the snag steps keep one a tick; Xd40Cam.COLRATE11 = 4, env XD40COLRATE for A/B). MEASURED by eye: wzx_jisin_damage's stage colour 58/128 holds "100" then fades over "60"; Dolphin mvA is dark from f128 to ~f152 and full by ~f170 (~25 + ~15 ticks); the port held ~160 ticks. c3: the stage is back ~+40..+60 as Dolphin.
+* FLAMETHROWER direction (A/B, REVERTED): billboards world-fixed at birth under the joint-turned generator (GSparticle's detached leaves) - no visible gain (bfx11_sbs_v1 rows 1-2: the stream still rises). Probe c3 (PROBEBANK=x325): the mouth joint's +Y (row 1's emission axis) is ~(-0.2, 0.7, -0.65) through the stream = 45 degrees UP toward METAGROSS where Dolphin's stream is level, and the live billboards reach ~490 of Xd18Ptcl.MAX_QUADS 500 at the peak (d96..108). Open: which joint frame / turn the 3.2 record start (0x801DAD20..) gives the generator; the flame volume (puff sizes x genScale, the 500 cap).
+NOT DONE (context / LOVE slots shared by many agents): HYPER BEAM charge / burst side by side (Dolphin mvS2r f100..124 has the orange starburst + blue sphere, then blue rays); EARTHQUAKE's slab model darker / grey vs Dolphin's sand (the crack model's material or lights; also drawn over METAGROSS); evolution glint core / cancel_a column (3); Snag Machine flaps, doubled ear (4); XD weathers' rules + message ids, SHADOW SKY's end animation, the 1/16 hurt / "fails if up" from code (5); Dolphin HP lock + Reverse Mode (6). Tests: tests/xd_round40b11_bfx_test.lua (6 checks; git add -f).
 
 ## Round 37 XD BATTLE-FX (2026-12-22): the Shadow spot scene, the aura's particles, the snag throw, against Dolphin (cacheVersion 28, no bump)
 
@@ -1293,6 +2013,146 @@ command window and the PC / mart / chamber screens still drawn by hand (their wi
 0x800143A4 / 0x800646F4 capsules) only partly modelled; what fills window 0x3A's +0x16; the level-up box
 and the evolution scene (not element windows).
 
+## XD-CUTSCENES-1 (2026-12-24, -- xdcut1, user request "ensure all cutscenes work properly in XD"; cache 34, no bump) <!-- xdcut1 -->
+
+Kit `scratch_claude/xd/xdcut1` (NOTES.md; tools/census.lua builds the field host's native table with every src/xd module and walks all 235 cached scripts).
+* **Census**: 372 scene-like script functions (camera natives, or control off + motion / fade) in 113 rooms; 347 natives used: 171 handled, 9 logged only (58.17/18/19/22 windows, 47.23/24/25/27/31 sounds), **167 not modelled** (return 0). 216 of the 372 scenes call one or more of them (out/scenes.tsv, out/scenes_by_room.tsv, out/natives.txt). Top: 35.45 (99 scenes), 35.61 (81), 35.50 (62), 35.83 (40), 35.43 (36), 46.16 (25), 35.92 (23), 35.90 (21), 35.42 (20), 35.103 / 35.104 (18), 35.94 (17), 35.62 (15), 44.21 (14), camera 33.18 / 33.52 / 33.53 / 33.55 / 33.59.
+* **FROM CODE, decoded**: 35.42 / 35.43 / 35.45 / 35.83 = the HEAD LOOK (character +0xC4: 1 = a character, 35.42 = the player; 3 = (yaw, pitch) degrees clamped by the head's limits (0x80297BAC), 35.83 (yaw, pitch, speed); 0 = ahead, 35.45 (speed)); turn rate = speed x pi/40 a frame (<= 0: at once). Not ported (needs XD's per-model head joint / limits; Colosseum's field/Look51 is the model). 35.61 -> 0x80298C08 -> 0x802994E8 (links the character to the player at +0x11C..+0x124, cancels the turn): not decoded further.
+* **Fix 1, scripted walks run when the script says so** (new `src/xd/XdCut1.lua`, 1 tagged line in Xd6Field; env `XDCUT50=0` = before). FROM CODE: 35.50 (v) = 0x802996B0: |v| < 1e-5 stand, v < 1.5 walk (+0x58 = walk speed +0x20), else run (+0x58 = run speed +0x24, run clip); the walk-to mover copies +0x58 to the live speed (0x80298978); +0x58 starts at the walk speed (0x8029EE34). 35.36 / 35.37 / 35.38's int argument is a BOOL (turn first, 0x8029D3A0 +0xE), so the port's "mode >= 2 = run" never ran: every scripted walk walked. The scripts call 35.50 (2) 176 times. RECONSTRUCTED: 35.50 (0) keeps walking (one call; the game would stand); a walk under way keeps its speed.
+* Found, not changed: 35.56 (paths, 0x802A388C) moves at the walk speed, and its bool is move mode 3 / 2, but Xd10Field / Xd20Story read the bool as "run" (5 calls with 1).
+* ending_Scene01..12 / ending_SpecialScene01..02 rooms have scripts, but floor 183's code plays THP 0x8EB (Xd28Ending), so play never reaches them.
+* Not filmed yet: the kit's M5_out story-90 run (ckpt_x40_story90_out) played the load scene (kidnap_location, 3 walks), but the HARNESS placement did not trigger agent_battle (nearestFloor snapped out of the 35.27 rectangle), so no 35.50 scene has been compared with Dolphin.
+* Tests: tests/xd_cut1_test.lua (7 checks).
+
+## Round 50 XD-STORY (2026-12-24): a Dolphin command-phase hold, the idle orbit shots' eased timing, XD's sequence motion rule, the still before the swirl (cacheVersion 33, no bump) <!-- xd50s -->
+
+* **Dolphin command hold** (kit `scratch_claude/xd/xd35d`, movie `mov/cmh50.txt` = spb3's start plus about 30 s with no input; one-size 640 x 512 frames from f256 on). Camera cuts at D385 (the command HUD and the first idle shot appear on the same frame, as in the port), 552, 644, 747, 840, 961, 1127, 1222. Shot lengths: 5.5 / 3.0 / 3.4 / 3.1 / 4.0 / 5.5 / 3.1 s. MEASURED in RAM (states cmh50 / cmh50a / cmh50b): shot 5 = kind 0 (4.0 s), shot 6 = kind 11 on battler index 0 (GLIGAR), shot 7 = kind 6, shot 8 = kind 8 (eye (91.875, 8.43, -3.06) looking at (-35, 0, 0), which is what `Xd49Idle.lineShot` builds). Sheet `scratch_claude/xd/xd29s/out/r50/r50_dolphin_hold_shots.jpg`.
+* **Orbit shots' eased tween** (`Xd49Idle.easeTick` / `newEase`, env `XD50EASE=0` = round 49's linear tween). FROM CODE: kinds 10 / 11 give their fov, eye and +0x50 tweens an ease through 0x8019AB90. The ease is e = secs x 0.25 / 60, where 60 is the byte at 0x804E6BA8 + 0x59. The update 0x8019A934 runs once per 1/30 s tick (30 fps mode, [0x804E6BA8 + 0x88] = 1). Each tick, time += dt x speed. It speeds up by e per tick until the speed reaches 1 (the speed is not clamped), holds until time = len - (the distance covered while speeding up), then slows by e per tick (never below e). The shot ends when time reaches len. Line kinds 0..9 have no ease. MEASURED (state cmh50a, kind 11): e = 0.01626 (= 3.903 x 0.25 / 60), speed 0.7806 at time 0.612 after 48 ticks, slow-down point 2.877. Dolphin's shot ran 166 dumps (D961 -> D1127), and the rule gives exactly 166 ticks for len 3.903. So an orbit shot lasts about 5.3 .. 5.7 s, not 3 .. 4 s. Port run w50a (film aid env `XD50KINDS=0,11,6,8` forces the kind order) gives about 5.5 s for kind 11. By eye, kinds 0 and 8 frame as in Dolphin. Kind 6 showed the other side, which is its random side roll. Sheet `scratch_claude/xd/xd29s/out/r50/r50_idle_kinds_sbs.jpg` (Dolphin | port).
+* **XD's sequence motion (head kind)**, no code change. FROM CODE: the sequence setup 0x801D0738 copies the header's u16 at +2 to seq +0x13, with Colosseum's 0x801DC620 fallback: 11 -> 0, and 12..15 -> 1, depending on the battler's motion count at handler +0x51. The sequence start 0x801D0F98 calls 0x801D4938 (handler, seq), which sets handler +0x52 = seq +0x13 (the motion row) and its start frame. So XD uses the same rule as `SeqPlayer1` / `Fx6.motionWord`. The intro's 0x801D0298 builds the sequence through 0x801D15FC and attaches it to the battler (0x801D9E30).
+* **Idle camera start calls** (0x801EEE80 = gate on/off + 0x801A5BA8). The battle flow calls it at 0x801EF208 / 0x801EF274 (battle-end paths, on) and 0x801EF2BC (off), and also at 0x801EF3D0, at 0x80206DE4 / 0x80206E14 (after the send-out sequences) and directly at 0x8020A6B0 / 0x8020D5F4. MEASURED: in a wild battle, the first idle shot starts on the frame the command HUD appears, which is where the port starts it.
+* **Still before the swirl**, no code change. MEASURED (cmh50 f1..f30, one size): the box closes f12..f15, the field stands still f16..f26, and the swirl starts at f27. From the box starting to close to the swirl is 15 dumps = 0.50 s, which is the port's `pre` (counted from the box's close). The "0.4 s" is the still after the box has gone. FROM CODE: the runner 0x801F0E94 has no timer before fade 9 at 0x801F1020 (only loads). Left: the port's copy hides the closing box, so Dolphin's 4-dump box fade is not drawn.
+* Tests: tests/xd_round50_story_test.lua (13 checks).
+
+## Round 49 XD-STORY (2026-12-24): XD's battle idle camera ported, the wild intro's real shot, no ball at a wild appear (cacheVersion 33, no bump) <!-- xd49s -->
+
+* **Wild intro shot** (`Xd49Idle.intro`, env `XD49INTRO=0` = before). MEASURED in Dolphin RAM (states xd44c150 / 200): the camera state [r13 - 0x478B] is 2, which means a sequence's code-built shot, not an idle one. The idle picker never ran ([r13 - 0x7954] = -1). The camera is type 7 on GLIGAR, with the look point at its position plus a moving joint offset. The eye tween is 4.000 s long, with start = end (a held shot). 4.000 s is GLIGAR's motion row 1's last timing (480 / 120), and row 1 is event 0x9F's head kind. A held eye is Xd40Cam's kind 3 (0x801A37DC). So the port now starts `Xd40Cam.start` on the 0x9F kime sequence, with motion row 1. Xd43Wild's replayed draw (REL46) is kept only as the fallback. Run w49d gives kind 3, mode 0x100, 4.00 s, fov 54.5 (Dolphin's one roll: 47.5 at distance 53.9). By eye, GLIGAR draws about 0.45x Dolphin's size with similar camera numbers, which points at the battler scale (XD-BFX-20's trainer-size item), not the shot.
+* **Idle camera** (new `src/xd/Xd49Idle.lua`, env `XD49IDLE=0` = before). FROM CODE:
+  * 0x801A59DC runs the camera state: state 1 = an idle shot; when its tween ends the state goes to 3, then a new pick.
+  * 0x801A5BA8 picks the battler. The list at 0x80478170 has 4 groups (trainer, mon, mon), the count is at +0x42, and the pick is never the last index.
+  * 0x801A5CD0 picks the shot kind: 12 kinds with a POKeMON, 10 without, never one of the last two. Kind 3 is allowed only when the battle row's +0x01 is set; MEASURED, that byte is 0 exactly for the row kinds 0 / 12 / 13.
+  * Kinds 0..4 are fixed world lines times the layout spacing (0x801A3204 = 40 / 65 x 0.875..2.4), looking at the origin with fov 60, over 4 or 2.5 s.
+  * Kinds 5..9 are lines built from the POKeMON / trainer x (fov 40 / 30 / 60 / 20 / 15), over 3 + rand s.
+  * Kinds 10 / 11 orbit the battler on 0x801A53D8's record (10 = a dolly out, 11 = a pan). The zoom comes from 0x801A4CE8 (= Xd40Cam.fovPair), with rand % 3 choosing narrow / widen / hold.
+  * RECONSTRUCTED: the idle camera runs in the port's command phase. It is installed innermost, so every other camera wrapper wins. The orbit's look point is the battler's box centre. The tweens are linear. Chained shots in run w49c / w49d: 6, 10, 4, 9 / 1, 5, 10; sheet `scratch_claude/xd/xd29s/out/r49/r49_idle_w49c.jpg`. There is no Dolphin dump of a command hold to compare against yet.
+* **Ground lightning + purple column at a wild start** (`Xd49Idle.wildNoBall`, env `XD49WILDBALL=0` = before). FOUND (run w49c's sequence log): at the wild appear, SnagFx1's send-out stages played `wzx_monsterball_open` + `_out` on GLIGAR, which is the electric burst, the column and the stage dimming. FROM CODE: the intro 0x8020AD90's wild branch (0x8020AED4 .. 0x8020AF1C) plays only 0x801D0298 (battler, 0x9F) and skips the trainer / ball path. Now the wild side's ball stages, pending OUT and entry motion are dropped, and the POKeMON is shown. Sheet `scratch_claude/xd/xd29s/out/r49/r49_wild_start_sbs.jpg` (Dolphin | before | after).
+* Tests: tests/xd_round49_story_test.lua (44 checks). Left: XD's own motion player's head kind (the record vtable +0x18 start; the handler's +0x98 is only the restore motion); still before the swirl 0.5 vs 0.4 s; idle shots vs a Dolphin command-hold dump; the idle camera's start points (0x801EEE80 callers) mapped to the port's phases.
+
+## Round 48 XD-STORY (2026-12-24): the wild intro's projection checked, the swirl sound's start, the intro shot's source (cacheVersion 33, no bump) <!-- xd48s -->
+
+* **Horizon / projection** (no code change). FROM RAM (state xd44c150; Dolphin 2609 states are LZ4, which xd35d/tools/st.py reads): the live matrix at 0x80442DB0 is cot 2.27326 / aspect 1.18 with **no off-axis term**. The GX FIFO's XF projection loads carry the same values. The viewport (XF 0x101A: 320, -240 / 662, 582) and scissor are a centred 640 x 480, and the EFB-to-XFB copy is 640 x 480 at y scale 1.0. The live CObj (0x80CD3300) holds the cam record's eye and view matrix. So the drawn frame is symmetric about the measured camera. Round 47's "6..7 % high" came from a bad reference: `frames/spb3` mixes two dumps (640 x 512 and 804 x 480 files), and the shot moves over time. Against the render-window shot taken at the state's own moment (`xd35d/shots/xd44c150.png`), the port's rock-base line (0.575 h) matches. Sheet `scratch_claude/xd/xd29s/out/r48/r48_horizon_state_sbs.jpg`.
+* **Swirl sound** (`Trans7.installXd` / `update`, `T.onSwirl`). FROM CODE: 0x801F1020 starts fade 9 (the swirl) and 0x801F103C plays the row's sound 0x22 in the same frame. MEASURED by frame differences on spb3 (the 640 x 512 run): the box closes f12..f15, the live field runs f16..f26, and the swirl starts at f27. So the sound now waits out `pre` (0.5 s) and starts with the swirl. Fixed on the way: a float crumb left the swirl still for one extra frame.
+* **Intro shot source** (identified, not ported). FROM CODE: the intro 0x8020AD90 makes no camera call. Its 0x9F events go through 0x801D0298 (at 0x8020AEFC), and that never reaches the sequence shot 0x801D0F98 -> 0x801A6EA8. The shot is the battle's **idle camera**. 0x801A5BA8 picks a random shot: the count is u16 [0x80478170 + 0x42], and the pick is rand % count, never the last one [r13 - 0x7954]. It then goes 0x801A5CD0 -> 0x801A53D8, the code-built shot record. The idle camera is gated by [r13 - 0x478A] and [r13 - 0x478B] != 1. It is started by 0x801EEE80(1, 0) from the battle flow 0x801EEFC4, and also from 0x8020A6B0 / 0x8020D5F4. Next: read the idle shot list at 0x80478170 and port the picker in place of `Xd43Wild.REL46`'s one replayed draw.
+* Tests: tests/xd_round48_story_test.lua (10 checks). Left: port the idle picker; the ground lightning + purple column at the battle start (port only); check that XD's own motion player uses head kind = battler motion.
+
+## Round 47 XD-STORY (2026-12-24): the ROBO KYOGRE crossing's distance haze, the wild POKeMON's intro motion (cacheVersion 33, no bump) <!-- xd47s -->
+
+* **Crossing haze** (`Xd45Kyogre` fog pass, `M.FOG47`). FROM DATA: move_demo_C's own scene fog is already in cache 33 (GfxLightsImport: type 2 = GX_FOG_PERSP_LIN, start 500, end 10000, colour 0x40 grey). CHECKED on Dolphin ky0 dump 31: the far sea under the horizon is flat 62..64 grey, which is that colour. The cloud dome (the room's animated prop, 20,607 high and 28,000 out) keeps its texture, so it is drawn without fog. The port reads the eye depth back from a readable depth target, with its own no-MSAA colour canvas. The SEA writes no depth (it is translucent), so a pixel's depth is the nearer of the depth target and the view ray's hit on the sea plane y = 0 (RECONSTRUCTED: flat surface). Fog goes over the sea, the island, ROBO KYOGRE and the wake; then the dome is drawn, depth-tested. With no readable depth (some GPUs), the scene draws as before. The haze is a thin grey band at the horizon, as in Dolphin. The big white mist in Dolphin f80..f100 is the six spray particle banks (V34 candidate 3), not fog. Sheet `scratch_claude/xd/xd29s/out/r47/r47_kyogre_haze_sbs.jpg` (Dolphin | port with haze | port before).
+* **Wild intro pose** (`Xd43Wild.kimeMotion`, `M.KIME47`). FROM DATA: event 0x9F's sequence wzx_noeffect_kime has head kind 1. A sequence's head kind is the battler motion it plays (SeqPlayer1's rule, from Colosseum's 0x801DC620; XD's own player was not re-read). So the wild battler now plays its .pkx motion row 1 once (GLIGAR: clip 1), then idle. Before, it stood on idle, front-on and upright. CHECKED BY EYE against spb3 D130..D250: the side-on flying pose at the start and the repeated swoops at about the same rate (port about 1.2 s apart, Dolphin about 1.33 s). Sheet `out/r47/r47_wild_pose_sbs.jpg` (Dolphin dumps every 10 | port shots every 12 frames). ("xd22 pose: gliger idle fallback clip 1" is the FIELD GLIGAR at the spot, not the battler.)
+* Tests: tests/xd_round47_story_test.lua (28 checks). Left: the horizon item. The port's whole intro frame sits about 6..7 % of the screen height higher than Dolphin f150: rock base 0.60 vs 0.67, GLIGAR 0.37 vs 0.43. The port's camera is the measured one; GLIGAR's feet project to 0.71 h by hand and in the port. So the cause is about a 3.5 deg pitch or an off-axis term not yet read. Next step: read 0x80442DB0's full matrix (row 1 col 2) from the xd44c150 state. Dolphin 2609 states are LZO1X-compressed, so this needs a decompressor. Also still open: the ground lightning and the purple column at the battle start (port, already there in xd46s run w46c; not in Dolphin D140..D160); the swirl sound 0x22 start; the wild intro shot's starter call.
+
+## Round 46 XD-STORY (2026-12-24): the wild intro camera in the POKeMON's frame, the swirl's timing and clean copy, the POKe SPOT arrival's field of view (cacheVersion 33, no bump) <!-- xd46s -->
+
+* **Wild intro camera** (`Xd43Wild.REL46` / `relShot`). MEASURED (Dolphin RAM, states xd44c150 / 200 / 250): the battle handlers (vtable 0x80410090, position +0x0C) put the wild GLIGAR at game (35, 0, 0), EEVEE at (-35, 0, 0) and the trainers at (+-56.88, 0, -10.94). That is exactly Layout4.XD for spacing 0.875, so the port's battle world is the game's at unit scale, and xd44s's "half distance / 40" scale is dropped. The camera record's +0xA0 is the LOOK POINT, on GLIGAR's body as it flaps (f150 (31.15, 9.90, 0.53), f200 (30.49, 10.92, -0.02)). The drawn FOVY is **47.49**: the live C_MTXPerspective matrix at 0x80442DB0 (28.52 at f250, the send-out). The record's 60 at +0x08 is not the drawn view. So the eye and the look point are now placed from the wild POKeMON in game units, at FOVY 47.49. In the port, GLIGAR now shows at Dolphin's size and right of centre. IDENTIFIED, NOT PINNED: the numbers fit XD's code-built kind-3 shot (Xd40Cam: eye distance 1.25 x 43.1 with d in 35 .. 50, height 7.75 in 6 .. 11, 57 deg off the facing, inside 0.209 .. 1.257 rad). But the intro's event 0x9F is made by 0x801D0298, which takes no shot argument, and the call that starts this shot is not found. So the port replays Dolphin's one draw. Sheet `scratch_claude/xd/xd29s/out/r46/r46_wild_intro_sbs.png` (Dolphin f150 | port).
+* **Swirl** (fx/Trans7, XD rows only). FROM CODE: XD's reveal is 0x801EF01C, fade type 8 for r2 - 0x5360 = 1.0 s, started right after the intro 0x8020AD90. MEASURED (spb3): the box closes over f12 .. f15, the field stands still until f27, the swirl runs f27 .. f109 (2.75 s: fade type 9 is held until the battle has loaded, so the game does not time it), then the reveal runs to about f140. Row 6 now has hold 2.75 (it was 2.5, so the battle showed early) and pre 0.5 (the swirl does not move). The field copy is drawn without the message box, the choice box and Xd24Msg's closing fade-out. Sheet `out/r46/r46_spot_swirl_sbs.png`.
+* **Arrival camera** (`Xd6Field` cam[44] / cam[50]). FROM CODE: 33.44's native (0x801BF7B8 .. 0x801BF820) passes its argument as f1 to 0x800EC7F4, which goes to 0x802461D0 = the CObj's +0x40 perspective FOVY. So **33.44 (v) sets the field of view**; until now it was only logged. esaba_*'s wild_poke runs 33.48, 33.23 (eye 0, 76, 217), 33.25 (pitch -0.4) and 33.44 (30). The arrival shot is now Dolphin's close framing. 33.50 returns the current FOVY in degrees (it was 1.0).
+* Tests: tests/xd_round46_story_test.lua (17 checks); tests/xd_round44_story_test.lua now expects time 2.75. Left: GLIGAR faces the camera in the port but shows in profile in Dolphin (pose: "gliger idle fallback clip 1", not the camera); the horizon sits a little higher in the port; the swirl's sound 0x22 starts with the pre-hold; the crossing's haze (item 5); kit-only V34 candidates are in kit NOTES_r35.md "V34 CANDIDATES".
+
+## Round 44 XD-STORY (2026-12-23): the wild battle's swirl transition, the measured intro camera, the spot POKeMON's level / ability rolls (cacheVersion 32, no bump) <!-- xd44s -->
+
+* TRANSITION, FROM CODE: XD's battle runner 0x801F0E94 uses the same fade system as Colosseum (0x801A7780 = 0x801C4164,
+  fade type 9 held), the row = the battle row's +0x14 (0x801F16D0) into the table 0x804137C0 (12-byte rows: copy,
+  sound, time, setter). The POKe SPOT battles 9 / 10 / 11 use row 6: copy, sound 0x22, 2.5 s, setter 0x801A856C =
+  random(2) between the swirl callbacks 0x801B613C / 0x801B6078. Those match Colosseum's swirl code with the same
+  constants. fx/Trans7 now has `M.XD` / `rowForXd` / `installXd` (XdBattle installs it, wild starts only). The battle
+  end is 0x801EF4E0, fade 3 over 1.0 s (Trans7's own end fade).
+* INTRO CAMERA, MEASURED from Dolphin RAM (states cut from movie spb3 at dumps f150 / f200; XD dumps are 30 fps): the
+  battle camera record 0x80804AFC (FOVY 60, eye at +0x10, view matrix at +0x34). The eye is fixed at game
+  (5.62, 7.75, 45.22) and the view turns slightly. `Xd43Wild.M.MEASURED` places this in the frame of the port's two
+  POKeMON (RECONSTRUCTED: game +x toward the wild one, scaled by half their distance / 40). The game code that drives
+  this camera is not found (the intro 0x8020AD90 sets no camera for wild battles).
+* 0x801FB040: the ability roll (rnd % 100: < 45 nothing set, < 95 the first ability, else the second;
+  `XdBattle.wildAbility`). The level is now rolled as the battle starts, from the spot row (`Xd35Spot.wildFor`).
+* Left: the port's field copy still has the "It's a wild GLIGAR!" box in it (Dolphin's box has closed); the port's GLIGAR
+  looks about 0.6x and centred vs Dolphin f150 (larger, right of centre); the next cache bump should import battle
+  row +0x14 and the transition table so trainer battles get their transitions too (rows 9 / 10 / 16 / 18 / 23).
+  Sheet: scratch_claude/xd/xd29s/out/r44_swirl_sbs.png.
+
+## Round 43 XD-STORY (2026-12-23): a wild POKeMON's moves from code, the wild battle's intro (cacheVersion 32, no bump) <!-- xd43s -->
+
+| what | where | how |
+|---|---|---|
+| wild moves | `XdBattle.fillMoves` / `wildMoves` | FROM CODE: the spot battle's POKeMON is made at 0x801FB040 by the common create 0x801413A4 (no moves set after); its fill 0x801414D4: lv 1 .. level, learn rows of exactly that level in table order (0x80140E34), each given with push = 1 (0x80140EC8: known -> skipped, a free slot, else slots 1..3 move down and the move goes last). Replaces xd42s' reconstructed "teachable, last four" (differs when a pushed-out move is taught again, or rows are out of level order) |
+| wild intro event | `Xd43Wild` (XdBattle.new) | FROM CODE: the intro 0x8020AD90 plays battle event 0x9F (wzx_noeffect_kime, no camera) on each foe POKeMON of a wild battle (0x801F1F04) and no trainer entry; the POKeMON is out from the first frame (its appear goes first) |
+| wild intro HUD | `Xd26Hud` (two `-- xd43s` lines) + `Xd43Wild.hudHide` | Dolphin spb3: no foe HP box and no party ball rows through "A wild GLIGAR appeared!" / "Go! EEVEE!" (to f342); RECONSTRUCTED: they come back at the first command |
+| wild intro shot | `Xd43Wild.shot` (Xd17Battle.target wrap) | FITTED BY EYE (spb3 f140 .. f250; the game's driver not read): low side shot of the POKeMON, turning slowly, until the player's send-out. Sheet scratch_claude/xd/xd29s/out/r43_wild_sbs.png |
+Left: the field -> battle SWIRL wipe (spb3 f60 .. f125: the field picture twisted, then the battle fading in) - Colosseum's transitions (fx/Trans7) have no XD path and XD's transition code is not found yet; the arrival scene's closer camera; the long cast shadow.
+
+## Round 42 XD-STORY (2026-12-23): the POKe SPOT tray's object, a Dolphin spot battle (cacheVersion 31, no bump) <!-- xd42s -->
+
+* **The tray (FROM CODE + disc probe).** esa_draw's 45.19 handle 0x19A41000 = room file << 16 | 0x1000 | 0 = the room's
+  SET 1 (0x801C960C -> 0x8029E360, w_map's / SetClip11's rule). esaba_A set 1 = 12 joints: j3 the one snack mesh
+  (flag 0x10 HIDDEN) under j2, j4 .. j12 nine INSTANCES of it (0x10001010); 11 clips of 1 - 2 frames holding ONLY
+  type-12 BRANCH (visibility) tracks: clip k shows j2 + the first k - 1 instances (value 1 shown, 0 hidden). v31 has
+  no such prop: HsdScene decodes no mesh from an all-hidden set (hidden instance joints skipped) and HsdAnim.CHANNEL
+  drops type 12. Port: Xd35Spot.trayActorFor resolves the handle by set (the 11-clip guess is the fallback);
+  stats.trayMissSet names the missing set. **NEEDS AN IMPORT (next XD bump):** decode set 1 with showHidden + hidden
+  instances, carry BRANCH as per-joint visibility (e.g. 0 / 1 step scale tracks on the joint) -> a prop with 11 clips.
+* **Dolphin spot battle** (kit xd/xd35d state spb = w990d7 + spot 0 GLIGAR / 10 snacks / pid poked, warp 90,0; movie
+  spb3 frames): "Oh! It's a wild GLIGAR!" with GLIGAR on the tray at once -> swirl wipe -> field stage, GLIGAR flying,
+  "A wild GLIGAR appeared!" with NO HUD -> "Go! EEVEE!". Port (run w42b, sheet scratch_claude/xd/xd29s/out/r42_spot_sbs.png):
+  arrival text OK; fixed: the trainer's " sent out GLIGAR!" line in a wild battle (Xd41Text.wildIntro drops SENT1/2) and
+  the wild foe's empty moves ("used STRUGGLE": XdBattle.wildMoves = the last four level-up moves, RECONSTRUCTED) and the
+  trainer win line "Player defeated !" after a wild win (BattleApp skips BA.TEXT.WON for xdWild). Re-run w42c: moves + no sent-out line OK (the win-line
+  skip came after it: test only).
+  Left: the foe HP box + six party balls shown during the wild intro (Dolphin: none), the intro camera (Dolphin a close
+  shot of the flying GLIGAR), the swirl wipe, the arrival camera framing. Test tests/xd_round42_story_test.lua.
+
+## Round 37 XD-STORY (2026-12-23): rows hidden at the load, treasures drawn again (cacheVersion 30, no bump) <!-- xd37s -->
+
+| Piece | File | What it does |
+|---|---|---|
+| rows shown at the load | `src/xd/XdFieldScripts.lua` (`XS.rowShown`, loadRoom), `src/xd/XdImport.lua` (xdHide, next import) | FROM CODE: the placing's setup 0x8011FCE4 hands byte 0 bit 0x80 (0x8012270C) to 0x8029DEC0 - native 35.16's setter - so a placed (0x40) row with 0x80 clear stands HIDDEN until a script shows it (M1_pc_1F's nurse: preprocess 35.16 (1) at story >= 630). Fixes the extra characters at story 990: M6_junk_1F's sailor (row 5) and D5_factory_1F's four Cipher peons (rows 3-6; battle_check fights them only at story 840..860). 204 rows over the disc are 0x40-not-0x80 |
+| treasures drawn | `src/xd/Xd21Box.lua` (install's update wrapper) | Field:placeNpcs builds a NEW actor list after the floor load, which dropped the shown chests (D5_factory_1F (-134, -175): shown, never drawn); the update re-joins them whenever the list changes |
+| tests | `tests/xd_round37_story_test.lua` (9, invented rows); `tests/xd_round3_test.lua` fixture flags 0x40 -> 0xC0 | the rule, the import's xdHide |
+
+Played (kit xd29s, appdata30, runs k37f / k37j / k37b, SPEED 1) vs Dolphin's story-990 states (xd35d f1a/f1b/f1c, xd34d gj1):
+D5_factory_1F and M6_junk_1F show the same characters as Dolphin, and the red chest at (-110, -190) is there
+(sheets kit `out/r37_npcs_sbs.png`, `out/r37_box_valley_sbs.png`). DIAGNOSED, not fixed: D2_valley_1's propeller blades and
+red tower lights are lost by the AMBIENT model of room set 2 (models/Ambient; with Ambient.OFF the static room draws both,
+run k37w); the lift door stays dark either way (the set-1 door prop at frame 0). NOT done: cast shadows, MT. BATTLE past
+AREA 3, the remaining Shadows, the POKe SPOT timer unit.
+
+Round 38 (`-- xd38s`, no repo change): every treasure row (115: 90 chests, 25 sparkles) has a port room and its model in
+the index, so round 37's re-sync draws them all. D2_valley_1 narrowed (kit NOTES_r35.md "ROUND 38"): the door prop's bind
+pose is closed and both failing skinned models (door, the ambient blades) load with world-space vertices and images;
+turning their back-face culling off changes nothing - the miss is in the actor draw path for skinned models at the origin
+whose geometry is ~1700 units away. Not fixed yet.
+
+## Round 35 XD-STORY (2026-12-23): the room camera on v30 vs Dolphin indoors, the boot order, the POKe SPOTs' code (cacheVersion 30, no bump) <!-- xd35s -->
+
+| Piece | File | What it does |
+|---|---|---|
+| the room camera on cache 30 | (no change) `src/xd/Xd34Cam.lua` | Filmed vs Dolphin (kit `scratch_claude/xd/xd35d`, states warped with ck2dol from w990d7): D5_factory_1F (zones, 7 box rows, fov 50) at 3 spots and M6_tower_1F (zones, 3 circles, fov 30) at 2 - the port's A / B / C / fov equal RAM at every spot (two factory spots sit in no zone: row 0 kept, as in the game). D7_out / M6_out re-run on cache 30 without the CAMS=1 patch: the same numbers as round 34 (D7 A 150.33 C 1.577; M6 fov 35.90 / 35.83). Sheets kit xd29s `out/r35_cam_factory.png`, `out/r35_cam_tower.png`, `out/r35_cam_outdoor_v30.png` |
+| boot order | (no change) | XdRuntime boots through ColosseumRuntime.boot, so r98's `Gfx.installGlobal` before newGame covers XD: the CONTINUE room (M6_out) has GfxLayers patched, models 3, parts 29 |
+| the POKe SPOTs | new `src/xd/Xd35Spot.lua`; `Xd20Story` 60.16 .. 60.20 (tagged); `Xd24Story` install line | FROM CODE (FORMATS "Round 35"): the 10-snack cap and picker, snacks / species / shiny natives, the timer (wait 500 / force 3000 / step 500 odds 1 in 3; eating by the row's eat time; leaves when the snacks run out), the regular and special rolls. The tables are common_rel's: **for the next cache bump** `xd_r35.lua` spots35 (the three spots' rows, the constants, the two special rows); until then `Xd35Spot.TABLES` is nil and no POKeMON comes. RECONSTRUCTED: the timer unit (port: field seconds; Dolphin: no tick in 25 s standing / after a room change), the picker (takes the most it may) |
+| tests | `tests/xd_round35_story_test.lua` (27, invented data) | picker / cap, 60.18, percent rows, wait / odds / force, own room / closed, eating / leaving, the special one-roll, shiny, the field step |
+
+Seen, not changed: the port shows extra characters at story 990 in D5_factory_1F (and M6_junk_1F, round 34); Dolphin has a red
+item box at D5_factory_1F (-110, -190) the port lacks; the player's cast shadow (Dolphin: long, from the light; port: a blob or
+none indoors); Dolphin's 1.25
+picture is pillarboxed. NOT done: playing a POKe SPOT (tables), MT. BATTLE past AREA 3, the remaining Shadows, D2_valley_1's
+lift door / propeller.
+
 ## Round 34 XD-STORY (2026-12-23): the field camera from the room's camera rows (cacheVersion 29, no bump) <!-- xd34s -->
 
 | Piece | File | What it does |
@@ -1320,6 +2180,60 @@ NPC in the port at story 990. NOT done: POKe SPOTs, MT. BATTLE past AREA 3, the 
 * NOT DONE (notes: kit `xd29s/NOTES_r33.md`): the per-room field camera (rows found, meanings not settled: needs the
   player's position with Dolphin's camera in several rooms), POKe SPOTs, MT. BATTLE past AREA 3, the remaining Shadows.
 
+## XD-POSTGAME-2 (2026-12-24): how a missed Shadow POKeMON comes back - MIROR B., from start.dol (cache 34, no bump; V35 CANDIDATE) <!-- xdpost2 -->
+
+| Piece | File | What it does |
+|---|---|---|
+| missed = state 2 | `src/xd/XdPost2.lua` (installed by `Xd28Post`, `XDPOST2=0` off) | FROM CODE 0x80209998: at a battle's end a foe Shadow POKeMON not snagged becomes state 2 (Shadow record byte 0 bits 5-7) when its DDPK +0x00 byte is not 0 and (DDPK +0x15 or the player won); fight 20491 "fled somewhere..."; never in battle 349. Rows 3-7 / 14 (flags 0) never miss: the Cipher Lab / Citadark scripts re-field them. `Xd23Story.shadowState` now returns 2. FITTED: no DDPK +0x15 in the cache (only a won battle marks) |
+| MIROR B.'s teams | `XdPost2` (XdBattle.new wrapped) | battle 115 (0x801FB480): Colosseum deck trainer 1-4 (PYRITE, field 31) / 5-8 (REALGAM, field 33), r = rand % 4, + 1 missed Shadow; battle 423 (kind 16, 0x801FB67C): Story trainer 2 + 2 x value 1500 + coin, + 1 missed (2 at 7 or more). Picker 0x801FB890: rand % 100 > 80 - 20 / count per listed id, up to 100 passes. After either battle values 1450 / 1452 / 1451 = 0. FITTED: the colosseum field from the room; the POKeMON at its DDPK level |
+| his rounds | `XdPost2` (Xd35Spot tick wrapped) | 0x80295C0C on the POKe SPOTs' walk tick: flag 1191 on, 1415 clear, a missed Shadow listed; every 100 ticks a roll (rand % 32 < 16 up, < 24 down); level 9 -> APPEAR (0x80295F78: weighted PYRITE 3 / REALGAM 3 / spots A-C 1, the flag 993 / 2257 / 1004 and room 113 / 59 / busy-spot rules), 16004 "MIROR B. may have appeared!"; present 1000 ticks or story 740..790 -> leaves, 16005. The esaba_* / M2_enter_1F / D4_tower_1F_1 scripts field him from value 1452. Needs the V35 table (below) |
+| 43.64 | `XdPost2` (native override) | FROM CODE 0x801C265C -> 0x8014BFA8: the count of in-use DDPK rows. The port returned the PARTY COUNT (Xd20Story), so every "all snagged / all purified" test (Hexa's, MIROR B.'s under_taker clearing 1191, complete_relive_all, M6_crab, D6_dome ev_last_fight ...) passed far too early. FITTED: a row counts when its +0x04 names a POKeMON (+0x03 bit 7 not in the cache) |
+| V35 CANDIDATE | `src/xd/XdMiror35Import.lua` (not hooked) | common_rel slot 0x804E87FC (MIROR B.'s 0x6C-byte table: every / up / down / mod / max / stay, flag / value ids, milestone rows 72 / 80, seven places) -> `xd_mirorb35.lua`. Bump: one line in XdImport after Xd34Import. Also wanted: DDPK +0x03 and +0x15. Kit-only proof: kit xd29s `toolsP/mirorb35.lua` wrote it into appdata33 |
+| tests | `tests/xd_post2_missed_test.lua` (35) | the miss rule, list, picker, teams, rounds, appear rules, the decoder |
+
+<!-- xdpost2 -->
+## XD-POSTGAME-1 (2026-12-24): MT. BATTLE past AREA 3, the 100-win run's rules and BATTLUS' prize natives; post-game inventory (cache 33, no bump) <!-- xdpost1 -->
+
+| Piece | File | What it does |
+|---|---|---|
+| 43.55 / 43.56 | `src/xd/XdPg1Mt.lua` (installed by `Xd28Post`, `XDPOST1=0` off) | FROM CODE (0x801C8530 / 0x801C835C): the rest room's preprocess snapshots the party (fields 0x6E / 0x6F per slot into values 2312 .. 2323); its postprocess asks 43.56 = 1 when the party differs (any order) -> flag 801 = "changed your POKeMON" (no 100-win prize). FITTED: the two fields are not decoded; the port uses the personality's halves |
+| 43.60 | `XdPg1Mt` | FROM CODE (0x801C8650): every party member's 100-win RIBBON (0x802922FC) -> `m.ribbons.mtBattle` (no ribbon screen in the port) |
+| 43.52 | `XdPg1Mt` | win_100's PC test: 0 = the PC has room (8 x 30, `Xd20Chamber.toBox`) |
+| 43.37 (gift) | `XdPg1Mt` | FROM CODE (0x801C86D0, jump table 0x8040C274): ids 12 / 13 / 14 = CHIKORITA (ANCIENTPOWER, TACKLE, GROWL, FRENZY PLANT) / CYNDAQUIL (REVERSAL, TACKLE, LEER, BLAST BURN) / TOTODILE (CRUNCH, SCRATCH, LEER, HYDRO CANNON), lv 5; party slot, -1 = the PC (31308), -2 = none. Ids 1 .. 11 (the other gift POKeMON) not ported |
+| tests | `tests/xd_post1_mtbattle_test.lua` (22) | snapshot / change (order, add, remove, swap), ribbons, PC room, the three gifts, full party -> PC, full PC |
+
+The 100-trainer run FROM THE SCRIPTS (D2_pc_1F, D2_valley/magma/cloud, D2_rest_1..9, D2_crater_colo): ten AREAS =
+valley_1..3, magma_1..3, cloud_1..4 (cloud_4 has nine booths, wins 91 .. 99); the 100th = BATTLUS (talk_400_batorasu,
+battle 215, 2000 x 0.85^(43.53) coupons). Value 1478 = wins, 1433 = AREAS offered at the desk's CONTINUE (31054 .. 31063);
+a lost battle sets 1459 and sends the player to the desk (floor 21). After each AREA: coupons, then 31310 "TELEPORT back?"
+(NO = walk on). Each rest room: "cleared AREA n" + its TM (rest_3: TM34), an old man who lets the player on only with the
+area flags 2290 .. 2292 (set by the rest rooms of the same run), a save. CONTINUE from an AREA > 1 sets 801 too. win_100:
+801 clear -> 31293 / 31294 / RIBBONS / the choice of the starters not yet taken (flags 1469 .. 1471, no cancel 31298) /
+43.37; 801 set -> 31313.
+
+Played (kit `xd29s`, runpg.ps1 = cache 33, story-990 save restored after each run): run pg2 - HARNESS AID 1433 = 3 (logged),
+CONTINUE AREA 3, ten booths won, NO to TELEPORT, walked on: D2_rest_3 ("You have cleared AREA 3!", TM34) -> AREA 4 (magma_1)
+.. AREA 8 (cloud_2) all won (1478 = 80), rest rooms 3 .. 8 each passed, coupons 14000 -> 16487; stopped by the frame cap in
+cloud_3. Sheet kit `out/pg1/pg1_mtbattle_walkon.jpg`. The old man's 31316 ("cleared all of AREAS 1 through 3") showed at
+magma_1 because the aid skipped the area flags (game-faithful); the kit driver's link walk went past him - whether his body
+blocks a real player in the port is NOT checked.
+Run pg5 - HARNESS AID (logged): 1478 = 99, flag 801 cleared, jump into D2_crater_colo: BATTLUS (battle 215, a double, six
+POKeMON incl. LATIOS, LATIAS, METAGROSS, SLAKING) WON, "received 754 POKe COUPONS" (2000 x 0.85^6), 31293 / 31294, "party POKeMON
+received RIBBONS" (43.60: 6), "Choose one of these POKeMON" -> CYNDAQUIL (43.37(13) -> -1, the party was full: "transferred to
+the PC", box: CYNDAQUIL lv 5 179/33/43/307), flag 1470, 31309, back at the desk 31081 "Congratulations on your 100-win
+streak!". Sheet kit `out/pg1/pg1_battlus_prize.jpg`. The desk's CONTINUE list ("cleared up to AREA n", 31053) offers
+AREA 4+ only with flag 2284 (the old man passed), not from 1433 alone.
+Seen, not changed: the port's 40.16 (Xd23Story) adds a YES / NO after "Choose one of these POKeMON" (the game's YES / NO
+belongs to 40.21; win_100 goes straight to the 40.29 list); natives 46.16, 43.51, 47.17 not modelled in this flow; 39.17's
+extra argument (win_100's jingle 974 for sound_start) is not passed to the spawned room function.
+**Post-game inventory** (kit toolsP/sh2.txt, from the DDPK + Story deck): 83 Shadow rows; the kit save (story 990) has 53 seen,
+6 snagged, 5 purified (the harness story). Rows with re-fight trainers in the data: 3 .. 7 and 14 (the D1 Cipher Lab six:
+D1_10x_d_01 battles 240 .. 245, M1_25x_d_03 314 .. 319, D1_10x_d_05 404 .. 409); 30 ZANGOOSE (battles 349 / 441); 80 DRAGONITE
+(MIROR B. mirabo_555_d_05, battle 422); 81 TOGEPI (haihu_01, no battle row = a distribution). How the game returns missed
+Shadows (the DDPK +0x00 flags byte 0 .. 128, MIROR B.'s radar / POKe SPOTs, Citadark) is NOT read yet. ORRE COLOSSEUM: sets
+0 .. 6 and EAGUN's seven awards were played in rounds 29 / 32 / 33 (1730 = 7 is the end of talk_128_logan's list).
+
+<!-- xdpost1 -->
 ## Round 32 XD-STORY (2026-12-23): level-up moves in battle; MT. BATTLE's booths; the ORRE COLOSSEUM's sets (no cache bump) <!-- xd32s -->
 
 | Piece | File | What it does |

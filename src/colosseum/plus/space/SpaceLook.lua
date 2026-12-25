@@ -93,11 +93,11 @@ M.test = test
 
 -- ---- shaders --------------------------------------------------------------------------------------------------------
 local VS = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 varying vec2 vUv;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -280,11 +280,11 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 ]]
 -- the sky's stars: per-vertex colour, around the eye (eye + position)
 local SH_STARS = [[
-uniform mat4 viewProj;
-uniform float flipY;
-uniform vec3 eye;
 varying vec2 vUv;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
+uniform vec3 eye;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vUv = VertexTexCoord.xy;
@@ -1191,7 +1191,8 @@ uniform float t;
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
     vec3 P = vWorld;
-    vec3 d = normalize(P - eye);
+    vec3 d = P - eye; // and2: scaled by its largest component first (GLES mediump normalize() overflow past ~256 u)
+    d = normalize(d / max(max(abs(d.x), abs(d.y)), max(abs(d.z), 1e-3)));
     if (d.y > -0.02) return vec4(0.02, 0.02, 0.03, 1.0);
     vec2 o = P.xz - centre;
     vec2 dd = d.xz;

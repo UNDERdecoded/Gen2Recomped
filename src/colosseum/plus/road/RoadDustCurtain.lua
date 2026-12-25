@@ -48,10 +48,11 @@ end
 
 -- ---- the shader ---------------------------------------------------------------------------------------------------
 M.SHADER = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+// and1: vertex-only uniforms inside VERTEX (shared ones are highp vs mediump: OpenGL ES refuses to link)
+uniform mat4 viewProj;
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -80,7 +81,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     float a = body * (0.62 + 0.85 * billow);
     a *= smoothstep(1.0, 0.5, uv.y + (n1 - 0.5) * 0.45 + (n2 - 0.5) * 0.2); // a ragged, billowing top dissolving into the sky
     a = clamp(a, 0.0, 0.95) * strength * color.a;
-    float d = distance(vWorld, eye);
+    float d = distance(vWorld / 1024.0, eye / 1024.0) * 1024.0; // and1: GLES mediump (fp16): the squared distance overflowed past 256 u
     a *= smoothstep(120.0, 700.0, d);                 // no flat band across the camera close up
     a *= smoothstep(farD, farD * 0.72, d);            // faded out before the far plane (no hard clipped edge)
     vec3 c = col * (0.72 + 0.42 * billow) * mix(0.72, 1.06, uv.y);

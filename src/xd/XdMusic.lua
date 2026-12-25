@@ -30,9 +30,11 @@ local M = {}
 M.__index = M
 
 M.CHUNK = 4096        -- samples a queued buffer
-M.BUFFERS = 4
+M.BUFFERS = 23        -- xdaud1: ~3 s queued ahead (was 4 = 0.64 s): the probe (kit xd/audio1) saw the stream starve 14 times in one opening run, each on a main-thread stall > 0.6 s (room / battle loads; decode itself 0.06 ms an update)
 M.VOLUME = 0.55       -- under the effects (the Colosseum mix's music level)
-M.FADE = 1.2          -- seconds (a change of song)
+M.FADE = 1.2          -- seconds (fadeOut's default)
+M.FADE_IN = false     -- xdaud1: no fade-in on a song start (Dolphin DSP dump: full level from the start)
+M.ONCE = true         -- xdaud1: a stream without the loop flag plays once (see open)
 
 local byte = string.byte
 local function u16(s, o) local a, b = byte(s, o + 1, o + 2); return a * 256 + b end
@@ -62,6 +64,7 @@ function M.open(bytes)
   s.loopAt = h.loop and nibToSample(h.loopNib) or 0
   s.loopEnd = h.loop and math.min(h.samples, nibToSample(h.loopEndNib) + 1) or h.samples
   s.pos = 0 -- the next sample
+  s.once = not h.loop and M.ONCE or nil -- xdaud1: a stream without the loop flag plays once (the opening's stm_bgm_title ends ~55 s in the Dolphin DSP dump)
   return s
 end
 
@@ -107,6 +110,7 @@ function M:decode(n, into)
       pend.i = pend.i + 1
       got = got + 1
     else
+      if self.once and self.pos >= self.loopEnd then self.ended = true; break end -- xdaud1: the end of a one-shot stream
       if self.pos >= self.loopEnd then
         -- the loop: the loop frame's history from the header (the start's when it loops
         -- from 0), then skip into the frame
@@ -137,6 +141,19 @@ end
 -- ---- the player (love.audio) -------------------------------------------------------------
 local P = { cur = nil, src = nil, name = nil, vol = 1, fade = nil }
 M.player = P
+-- xdaud2: the feeder thread (XdMusicThread) when love.thread works; the main-thread feeder below otherwise
+M.THREAD = true
+M.stats = { under = 0 }
+local WORKER = { worker = true }
+M.WORKER = WORKER
+-- (the stream's level now, Sound Mono on?) - the same product the main-thread path sets on its source
+function M.levels()
+  local okV, mv = pcall(function() return require("src.colosseum.ColoAudioMix").musicVolume() end)
+  local g22 = 1; pcall(function() g22 = require("src.xd.Xd22Settings").musicGain() end)
+  local mono = false; pcall(function() mono = require("src.xd.Xd22Settings").opt("soundMode") == "mono" end)
+  local v = M.VOLUME * (P.vol or 1) * (P.gain or 1) * ((okV and type(mv) == "number") and mv or 1) * g22 -- xdaud2: P.gain = the call's volume
+  return math.floor(v * 1000 + 0.5) / 1000, mono
+end
 
 local function doc(cache)
   local ok, d = pcall(require("src.xd.Xd5Import").load, cache)
@@ -158,19 +175,37 @@ local function makeSource(dec)
 end
 
 -- play sound id's song (keeps a song already playing); returns true when it plays
-function M.play(cache, soundId)
+-- xdaud2: vol = the call's volume byte (0x801861C4: 0xFF -> 0x7F for a stream row, clamped to 0x7F; level vol / 0x7F)
+function M.gainOf(vol)
+  vol = tonumber(vol)
+  if not vol or vol % 256 == 0xFF or vol % 256 == 0 then return 1 end -- 0: treated as "not given" (a missing argument reads 0)
+  vol = vol % 256
+  return math.min(vol, 0x7F) / 0x7F
+end
+function M.play(cache, soundId, vol)
   local st, k = M.streamOf(cache, soundId)
   if not st then return false end
-  if P.name == st.name and P.src then return true end
+  if P.name == st.name and P.src then P.gain = M.gainOf(vol); return true end
   local okR, bytes = pcall(cache.read, cache, st.path)
   if not okR or not bytes then return false end
   local dec = M.open(bytes)
   if not dec then return false end
+  local d = doc(cache) -- xdaud1: one-shot streams only on a cache mapped by the game's stream table (an older cache's title song is stm_bgm_title, which has no loop flag)
+  if dec.once and not (d and d.streamRule == "table") then dec.once = nil end
   M.stop()
+  P.gain = M.gainOf(vol) -- xdaud2
+  if M.THREAD and require("src.xd.XdMusicThread").start(M.CHUNK, M.BUFFERS) then -- xdaud2: the feeder thread owns the source
+    P.gen = (P.gen or 0) + 1
+    P.cur, P.src, P.name, P.id, P.stream, P.vol, P.fade, P.sent = dec, WORKER, st.name, soundId, k, M.FADE_IN and 0 or 1, M.FADE_IN and { to = 1, rate = 1 / M.FADE } or nil, nil
+    local v, mono = M.levels()
+    require("src.xd.XdMusicThread").send({ op = "play", bytes = bytes, gen = P.gen, once = dec.once or false, vol = v, mono = mono })
+    P.sent = v .. (mono and "m" or "s")
+    return true
+  end
   local src = makeSource(dec)
   if not src then return false end
-  P.cur, P.src, P.name, P.id, P.stream, P.vol = dec, src, st.name, soundId, k, 0
-  P.fade = { to = 1, rate = 1 / M.FADE }
+  P.cur, P.src, P.name, P.id, P.stream, P.vol = dec, src, st.name, soundId, k, M.FADE_IN and 0 or 1 -- xdaud1: the game starts a song at full level (title / opening calls pass 0 as 0x80183744's r4; the DSP dump's level is flat from the first 100 ms)
+  P.fade = M.FADE_IN and { to = 1, rate = 1 / M.FADE } or nil -- xdaud1
   P.buf = {}
   M.update(0)
   pcall(src.play, src)
@@ -178,7 +213,8 @@ function M.play(cache, soundId)
 end
 
 function M.stop()
-  if P.src then pcall(P.src.stop, P.src) end
+  if P.src == WORKER then require("src.xd.XdMusicThread").send({ op = "stop" }) -- xdaud2
+  elseif P.src then pcall(P.src.stop, P.src) end
   P.cur, P.src, P.name, P.id, P.stream, P.fade = nil, nil, nil, nil, nil, nil
 end
 
@@ -195,13 +231,31 @@ function M.update(dt)
     if P.vol < f.to then P.vol = math.min(f.to, P.vol + f.rate * dt) else P.vol = math.max(f.to, P.vol - f.rate * dt) end
     if P.vol == f.to then P.fade = nil; if f.stop then M.stop(); return end end
   end
+  if src == WORKER then -- xdaud2: the thread feeds; here only the level, the status and a one-shot's end
+    local T = require("src.xd.XdMusicThread")
+    local v, mono = M.levels()
+    local key = v .. (mono and "m" or "s")
+    if key ~= P.sent then P.sent = key; T.send({ op = "vol", v = v, mono = mono }) end
+    local m = T.poll()
+    if m and m.gen == P.gen then
+      if m.pos then dec.pos = m.pos end
+      if m.under then M.stats.under = m.under end
+      if m.ended then M.stop() end
+    end
+    return
+  end
   local okV, mv = pcall(function() return require("src.colosseum.ColoAudioMix").musicVolume() end)
   local g22 = 1; pcall(function() g22 = require("src.xd.Xd22Settings").musicGain() end) -- xd20 (r22 menus): OPTIONS > MUSIC VOLUME (XD's own stream)
   pcall(src.setVolume, src, M.VOLUME * P.vol * ((okV and type(mv) == "number") and mv or 1) * g22)
   local free = src:getFreeBufferCount()
   local nc = dec.h.channels
+  if dec.ended then -- xdaud1: a one-shot stream: stop once its last buffer has played
+    if free >= M.BUFFERS + 1 or not src:isPlaying() then M.stop() end
+    return
+  end
   while free > 0 do
     local arr, n = dec:decode(M.CHUNK, P.buf)
+    if n <= 0 then break end -- xdaud1
     local sd = love.sound.newSoundData(n, dec.h.rate, 16, nc)
     local ffi = require("ffi")
     local p = ffi.cast("int16_t*", sd:getFFIPointer())

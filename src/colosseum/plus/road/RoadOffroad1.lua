@@ -165,7 +165,7 @@ function M.keep(room)
     local e = GS and GS.eff and GS.eff()
     if e and (e.preset == "low" or (tonumber(e.drawDistance) or 1) <= 0.6) then cov = 0.5 end
   end)
-  pcall(function() local Pf = require("src.core.Platform"); if Pf and Pf.isMobile and Pf.isMobile() then cov = 0 end end)
+  pcall(function() local Pf = require("src.core.Platform"); if Pf and Pf.isMobile and Pf.isMobile() then cov = 0; local F1 = require("src.colosseum.plus.road.Foliage1"); if F1.ON then cov = F1.PHONE_SCALE end end end) -- foliage1: phones get the new cover at PHONE_SCALE (measured on LOW 844 x 390)
   if M.COVER_SCALE then cov = M.COVER_SCALE end
   def.offroadCover = cov
   return out
@@ -475,8 +475,22 @@ local function coverPick(kit, h)
   for _, it in ipairs(kit) do t = t - it[2]; if t <= 0 then return it end end
   return kit[#kit]
 end
+-- build7: an outpost CLAIM clears the ground cover in its plot (user: "if you place a claim remove the grass or shrubbery in
+-- the claim area"): boxes { x0, z0, x1, z1 } in road units, s.coverClear (the main thread's segment, set live by
+-- outpost/OutpostClear) or def.obClear (the record the worker thread was handed)
+function M.coverCleared(s, def, lx, lz, pad)
+  local L = s.coverClear or (def and def.obClear)
+  if not L then return false end
+  pad = pad or 0
+  for i = 1, #L do
+    local b = L[i]
+    if lx >= b[1] - pad and lx <= b[3] + pad and lz >= b[2] - pad and lz <= b[4] + pad then return true end
+  end
+  return false
+end
 function M.coverInstall(s, def, T)
   if not M.COVER then return end
+  do local F1 = require("src.colosseum.plus.road.Foliage1"); if F1.ON then return F1.install(s, def, T, M) end end -- foliage1: the redrawn cover (clumps, 16 plants, wind; road/Foliage1); FOLIAGE1OFF=1 keeps the code below
   local scale = tonumber(def.offroadCover) or 1
   if scale <= 0 then return end
   local fr = s.frame
@@ -531,7 +545,7 @@ function M.coverInstall(s, def, T)
                 local size = it[4] + (it[5] - it[4]) * h1(hk * 13 + q, seed + 5)
                 local a = h1(hk * 17 + q, seed + 6) * math.pi
                 local ilx, ilz = fr:toLocal(x, z)
-                if abs(ilx - s.roadX(ilz)) < (s.roadHalf or 56) + 26 + size then -- (the instance itself stays off the road's edge)
+                if abs(ilx - s.roadX(ilz)) < (s.roadHalf or 56) + 26 + size or M.coverCleared(s, def, ilx, ilz, size) or (s.bores11 and require("src.colosseum.plus.road.RoadBore11").coverOff(s, ilx, ilz, size)) then -- (the instance itself stays off the road's edge) -- build7: + an outpost claim's cleared plot -- build15: + none under a tunnel / cave roof (road/RoadBore11.coverOff)
                 elseif cell == 3 then -- a flat pebble patch on the ground
                   local ca, sa = math.cos(a) * size * 0.5, math.sin(a) * size * 0.5
                   local yy = y + 0.35
@@ -605,7 +619,7 @@ function M.markNoCast(mesh)
   local coverImg = TT._img and TT._img[7]
   local n = 0
   for _, p in ipairs(mesh.parts) do
-    if p.translucent or (coverImg and p.image == coverImg) then p.noCast = true; n = n + 1 end
+    if p.translucent or (coverImg and p.image == coverImg) then p.noCast = true; n = n + 1; if not p.translucent and require("src.colosseum.plus.road.Foliage1").ON then mesh.hasSway = true end end -- foliage1: + the cover part sways (CmdlMesh:draw sends windT / windFade)
   end
   if n > 0 then mesh.hasNoCast = true end
   return n

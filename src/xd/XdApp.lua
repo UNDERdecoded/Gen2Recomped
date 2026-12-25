@@ -38,6 +38,7 @@ end
 -- the saved room / spot. opts.room / opts.screen (the viewer, harnesses) skip
 -- the title as before.
 A.TITLE = true
+A.BOOT = true -- xd39o9: the Nintendo logo + the TPC / GS movies before the title (src/xd/Xd39Boot.lua)
 
 function A.begin(app, isNew)
   local St = require("src.xd.XdState")
@@ -47,6 +48,7 @@ function A.begin(app, isNew)
   if isNew and A.pendingName then st.name = A.pendingName; A.pendingName = nil end -- xd4: the typed name
   local room, entry = A.startRoom(app.index)
   if isNew then local okO, r15, e15 = pcall(function() return require("src.xd.Xd15Opening").startRoom(app.index) end); if okO and r15 then room, entry = r15, e15 end end -- xd15: NEW GAME plays the opening floor first (start.dol 0x8002FA6C: room 0xB6)
+  if isNew then pcall(function() require("src.xd.Xd19Audio").play(app.cache, require("src.xd.Xd19Audio").SILENCE) end) end -- xdaud3: start.dol 0x8002FA5C plays sound 8 (the title song stops) before the new game's floor
   local at = not isNew and st.at
   if at and at.room then room, entry = at.room, nil end
   local ok, err = pcall(app.openField, app, room, entry)
@@ -95,6 +97,7 @@ end
 
 function A.new(opts)
   opts = opts or {}
+  pcall(function() require("src.xd.XdRun").installApp(A) end) -- xdrun1: NEW GAME -> the RUN MODES setup (Nuzlocke / randomizer) in XD's window
   if A.TITLE and not opts.room and opts.screen ~= "viewer" and not opts.noTitle then -- xd3: the title first
     local FieldApp = require("src.colosseum.field.FieldApp")
     local cache = opts.cache or require("src.colosseum.ColosseumCache").open(opts.version or "xd")
@@ -106,7 +109,11 @@ function A.new(opts)
       if okT and title then
         app.screen, app.mode = title, "front"
         A.hookMusic(app) -- xd5: XD's streamed music (XdMusic): the title's song, the rooms' songs
-        pcall(function() local d = require("src.xd.Xd5Import").load(cache); if d and d.titleSong then require("src.xd.XdMusic").play(cache, d.titleSong) end end)
+        local function titleSong() pcall(function() local d = require("src.xd.Xd5Import").load(cache); if d and d.titleSong then require("src.xd.XdMusic").play(cache, d.titleSong) end end) end
+        local B = A.BOOT and require("src.xd.Xd39Boot") -- xd39o9: the boot logos / movies before the title (Xd39Boot; off in harness runs)
+        local okB, boot = false, nil
+        if B and B.enabled() then okB, boot = pcall(B.new, { cache = cache, done = function() app.screen, app.mode = title, "front"; titleSong() end }) end -- xd39o9
+        if okB and boot then if not boot.done then app.screen = boot end else titleSong() end -- xd39o9 (a boot with nothing to show has already called done)
         return app
       end
       A.lastError = tostring(title)

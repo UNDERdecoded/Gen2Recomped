@@ -25,10 +25,11 @@ local sqrt, sin, cos, floor, min, max, abs = math.sqrt, math.sin, math.cos, math
 
 -- ---- shaders ------------------------------------------------------------------------------------------------
 local VS = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+// and1: vertex-only uniforms inside VERTEX (shared ones are highp vs mediump: OpenGL ES refuses to link)
+uniform mat4 viewProj;
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -47,7 +48,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
     vec4 c = Texel(tex, uv) * color;
     c.rgb *= tint;
-    float d = distance(vWorld, eye);
+    float d = distance(vWorld / 1024.0, eye / 1024.0) * 1024.0; // and1: GLES mediump (fp16): the squared distance overflowed past 256 u
     c.a *= clamp((fadeFar - d) / (fadeFar * 0.25), 0.0, 1.0);
     if (c.a < 0.004) discard;
     return c;
@@ -85,11 +86,12 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 #endif
 ]]
 local SH_VOLC = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 varying vec3 vNorm;
 #ifdef VERTEX
+// and1: vertex-only uniforms inside VERTEX (shared ones are highp vs mediump: OpenGL ES refuses to link)
+uniform mat4 viewProj;
+uniform float flipY;
 attribute vec3 VertexNormal;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
@@ -117,7 +119,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     float g = 1.0 - color.a;
     float pulse = 0.75 + 0.25 * sin(t * 1.3 + vWorld.y * 0.01);
     c = mix(c, vec3(1.0, 0.42, 0.10) * pulse, g);
-    float d = distance(vWorld, eye);
+    float d = distance(vWorld / 1024.0, eye / 1024.0) * 1024.0; // and1: GLES mediump (fp16): the squared distance overflowed past 256 u
     float f = clamp(1.0 - exp(-d / hazeK), 0.0, 0.78);
     c = mix(c, haze, f * (1.0 - g * 0.6));
     return vec4(c, 1.0);

@@ -382,7 +382,7 @@ function R.act(b, a, ev, say)
             dmg, eff, crit = R.damage(b, m, d, mv, { spread = spread, crit = b.rand(critChance) == 0 })
           end
           if eff == 0 then say(30019, { [0x10] = d }); break end
-          ev[#ev + 1] = { t = "motion", mon = d, motion = "damage" }
+          ev[#ev + 1] = { t = "motion", mon = d, motion = "damage", eff = eff, hit = true } -- xdaud4: the hit's effectiveness (XD's hit sound 0x540 / 0x541 / 0x544)
           if crit then say(30257) end
           local before = d.hp
           R.hurt(b, d, dmg, ev, true)

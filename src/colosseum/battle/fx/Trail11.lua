@@ -114,7 +114,7 @@ function M.corners(cx, cy, w, h, r, mir, flipS, flipT)
   local cr, sr = cos(r), sin(r)
   local out = {}
   local us = (mir % 2 == 1) and 2 or 1
-  local vs, vo = (mir >= 2) and 2 or 1, (mir >= 2) and 1 or 0
+  local vs, vo = (mir >= 2) and 2 or 1, (mir >= 2 and mir < 4) and 1 or 0 -- xd40b18: mir 6 / 7 (XD rows' T 0..2) start at 0; 0..3 unchanged
   for i, uv in ipairs({ { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } }) do
     local u, v = uv[1], uv[2]
     local ox, oy = w * (2 * u - 1), h * (2 * v - 1)

@@ -104,10 +104,10 @@ end
 
 -- ---- shaders ------------------------------------------------------------------------------------------------
 local VS = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -166,7 +166,8 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     float s = sin((vWorld.x * 0.93 + vWorld.z * 0.37) * 1.7 + n3 * 5.0);
     float scratch = smoothstep(0.985, 1.0, s) * (0.4 + 0.6 * n1);
     vec3 nrm = normalize(vec3((n3 - 0.5) * 0.08, 1.0, (n2 - 0.5) * 0.08));
-    vec3 V = normalize(eye - vWorld);
+    vec3 V = eye - vWorld; // and2: scaled by its largest component first - GLES mediump (fp16) overflowed normalize() past ~256 u
+    V = normalize(V / max(max(abs(V.x), abs(V.y)), max(abs(V.z), 1e-3)));
     vec3 L = normalize(keyDir);
     float diff = max(0.0, dot(nrm, L));
     vec3 col = base * (amb + keyCol * diff * 0.5);

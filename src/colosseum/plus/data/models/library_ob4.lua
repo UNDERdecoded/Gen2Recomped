@@ -1,6 +1,7 @@
 -- COLOSSEUM+ asset library (BUILD round 4, 2026-12-23): ORIGINAL models for ORRE OUTPOSTS' EDITOR - the ANIMATED DOOR, its frame
 -- and its hinged leaf (the field turns the leaf open / shut: outpost/OutpostDoor), made headless in Blender by
 -- tools/colosseum_plus/assets/make_library_models_ob4.py (seeded; no disc data). assets/catalog/outbuild4.lua lists them.
+-- build9: every model re-made by tools/colosseum_plus/assets/make_library_models_b9.py (same names / bounds; new maps, shapes, AO).
 return {
   kind = "models",
   list = {

@@ -194,6 +194,52 @@ end
 -- into the opening's battle start -> "CIPHER ADMIN ARDOS sent out SWELLOW and ALAKAZAM!"; battle 224 (style 1) is 1 vs 1.
 -- A side with one POKeMON (the opening sim, battle 4) still shows one. opts.double (a caller's choice) wins; a wild
 -- POKeMON (POKe SPOT) is single.
+-- xd42s: A WILD POKeMON'S MOVES (the POKe SPOT's battle 9 gave none: "GLIGAR used STRUGGLE!").
+-- xd43s: FROM CODE (start.dol), replacing xd42s' reconstructed "teachable, last four": the POKe SPOT battle's wild
+-- POKeMON is made at 0x801FB040 (level = min + rnd % (max - min + 1), then ability / held item / stats; no move is set
+-- after it) by the common create 0x801413A4, whose default fill (0x801414D4..0x80141520) runs lv = 1 .. level and, per
+-- lv, every learn row with that exact level in the table's order (0x80140E34: rows 0..19, level == lv), each given by
+-- 0x80140EC8 with push = 1: already known -> skipped (-2, 0x80140FB0); a free slot (0..3) -> there; four known -> slots
+-- 1..3 move down (0x801410B4) and the move goes in slot 4 (the oldest is pushed out). A move pushed out comes back if a
+-- later row teaches it again.
+-- xd44s: FROM CODE, the spot POKeMON's ability (0x801FB040): roll = rnd() % 100 (0x801FAE00, the function's first
+-- 0x8025CA08); a1 / a2 = the species' two abilities (0x80149910 (sp, 0 / 1)); a1 == a2 -> a1; roll < 45 -> nothing set
+-- (the field stays as 0x801413A4 made it - not traced: the port keeps its own default, the PID's slot, Weather1.abilityOf);
+-- roll < 95 -> a1; else a2. Stored with 0x8014B5DC (+0x02). Returns the ability or nil.
+function XB.wildAbility(a, roll)
+  if not a or not a[1] then return nil end
+  local a1, a2 = a[1], a[2] or 0
+  if a1 == a2 then return a1 ~= 0 and a1 or nil end
+  if roll < 45 then return nil end
+  local v = roll < 95 and a1 or a2
+  return v ~= 0 and v or nil
+end
+
+function XB.fillMoves(learn, level) -- xd43s (pure): 0x801413A4's default fill
+  local out = {}
+  for lv = 1, math.min(level or 0, 100) do
+    for _, e in ipairs(learn or {}) do
+      if e[1] == lv and e[2] and e[2] > 0 then
+        local known = false
+        for _, m in ipairs(out) do if m == e[2] then known = true; break end end
+        if not known then
+          if #out >= 4 then table.remove(out, 1) end
+          out[#out + 1] = e[2]
+        end
+      end
+    end
+  end
+  return out
+end
+
+function XB.wildMoves(f, species, level)
+  local ok, d = pcall(function() return require("src.xd.Xd10Import").load(f.cache) end)
+  local learn = ok and d and d.learn and d.learn[species]
+  if not learn then return nil end
+  local out = XB.fillMoves(learn, level) -- xd43s: the game's fill (was Xd10Import.teachable's last four)
+  return #out > 0 and out or nil
+end
+
 function XB.doubleOf(row, opts)
   opts = opts or {}
   if opts.double ~= nil then return opts.double and true or false end
@@ -229,7 +275,8 @@ function XB.new(f, id, opts)
   if opts.wild and foe then -- xd18: a wild battle on this battle's stage: one wild POKeMON, no trainer (RECONSTRUCTED: XD's Poke Spot battles are not ported)
     local BAw = require("src.colosseum.battle.BattleApp")
     local w = opts.wild
-    foe = { name = "", party = { BAw.src(d, w.species, w.level or 10, w.moves) }, model = nil }
+    foe = { name = "", party = { BAw.src(d, w.species, w.level or 10, w.moves or XB.wildMoves(f, w.species, w.level or 10)) }, model = nil } -- xd42s: no moves given -> its level-up moves (the port's GLIGAR used STRUGGLE)
+    do local srow = d.xd and d.xd.species and d.xd.species[w.species]; local ab = XB.wildAbility(srow and srow.a, w.roll or math.random(0, 99)); if ab then foe.party[1].ability = ab end end -- xd44s: 0x801FB040's ability roll
   end
   if not (foe and #foe.party > 0) then return nil, "battle " .. tostring(id) .. " has no foe POKeMON" end
   if opts.foeMax then while #foe.party > opts.foeMax do table.remove(foe.party) end end -- xd29s: the ORRE COLOSSEUM's four (Xd29Colo)
@@ -296,6 +343,7 @@ function XB.new(f, id, opts)
   local okS, errS = pcall(self.loadScene, self)
   if not okS then self.sceneError = tostring(errS) end
   pcall(require("src.xd.Xd17Battle").attach, self) -- xd17: XD's sequences on the Colosseum players, the send-out, the camera
+  pcall(require("src.xd.Xd39BLight").attach, self) -- xd39o19: every character / POKeMON lit by the stage's own light set (the game's current LObj list in battle)
   local foeA, meA = self.b.sides[2].active, self.b.sides[1].active
   self:push({ t = "msg", id = BA.TEXT.WANTS, vars = { [0x25] = self.foeName } })
   self:push({ t = "appear", side = 2 })
@@ -305,6 +353,11 @@ function XB.new(f, id, opts)
   self:push({ t = "command" })
   pcall(require("src.xd.Xd41Text").apply, self, foe) -- xd41m: the trainer class ("SPY NAPS") + "would like to battle!" (fight 20301)
   pcall(require("src.xd.Xd41Text").simIntro, self, row) -- xd46m: the opening sim battle starts at the command (Dolphin)
+  pcall(require("src.xd.Xd50Hud").apply, self) -- xd50m: the EXP chain's HUD (only the gaining box, the level counting up)
+  pcall(require("src.xd.Xd50Sim").apply, self) -- xd50m: the sim's hold: the fade from black, behind-SALAMENCE then behind-METAGROSS shots (Dolphin s50c)
+  pcall(require("src.xd.Xd43Wild").apply, self) -- xd43s: a wild battle's intro: the POKeMON out first + event 0x9F (0x8020AEFC), the low shot, no foe box / ball rows until the command (Dolphin spb3)
+  pcall(require("src.xd.Xd49Idle").apply, self) -- xd49s: the idle camera's per-battle state; a wild intro = Xd40Cam's code-built shot of the 0x9F kime sequence (Dolphin RAM: state 2, held 4.000 s)
+  pcall(require("src.xd.Xd54Audit").attach, self, row) -- xdaudit1: XD's status / stat-change pictures on; no EXP in the sim battle (Dolphin mvS1r / auS)
   pcall(require("src.xd.Xd39Krane").attach, self) -- xd39o: battle 224's KRANE held by CIPHER (0x80225F2C: model, snatch sequences, the ball lines)
   self.xdFoe, self.xdBattle = foe, row
   self.draw = function(me, L)
@@ -441,5 +494,7 @@ function XB.start(scripts, id, done)
   XB.stats.started = XB.stats.started + 1
   return true
 end
+
+pcall(function() require("src.colosseum.battle.fx.Trans7").installXd(XB) end) -- xd44s: the field -> battle transition (XD's table 0x804137C0; the POKe SPOT wild battles' swirl), innermost so Xd35Spot's nextWild is seen
 
 return XB

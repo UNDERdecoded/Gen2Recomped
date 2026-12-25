@@ -106,6 +106,11 @@ local DEFAULTS = {
   -- players' roads) and shared blueprints, stored under <dataDir>/outpost; caps per player
   outpost = { enabled = true, baseMax = 32000, bpMax = 44000, bpPerAccount = 24, roomsPerAccount = 16, putEvery = 8, bpEvery = 20,
               listPage = 24, maxBlueprints = 5000, maxAccounts = 20000, reportHide = 3, basesMax = 6, saveSeconds = 5 },
+  -- acct1: LINK HUB ACCOUNTS (src/online/hub/AccountHub.lua, docs/online-accounts.md): unique usernames without Discord,
+  -- recovery codes (only a salted slow hash kept), device keys; `blockedWords` (optional list) adds to the name filter
+  accounts = { enabled = true, maxAccounts = 200000, claimsPerHour = 5, recoverPerWindow = 10, recoverWindow = 900,
+               failsBeforeLock = 5, lockSeconds = 900, lockMaxSeconds = 86400, renameDays = 7, holdDays = 30,
+               maxDevices = 12, saveSeconds = 5 },
   test = {                   -- for the test harnesses only
     simulateBlockedPunch = false,
   },
@@ -123,7 +128,8 @@ function Config.defaults() return copy(DEFAULTS) end
 -- keys whose default is "not set"
 local OPTIONAL = { udpPort = true, publicAddress = true, lanAddress = true,
                    ["gts.name"] = true, ["world.game"] = true, ["world.data"] = true,
-                   ["world.filter"] = true }
+                   ["world.filter"] = true, ["accounts.blockedWords"] = true, -- acct1: blockedWords
+                   ["accounts.worldAddrs"] = true } -- priv3: extra "ip:port" a hub world is reached at (proxy / NAT), for address-bound world proofs
 
 -- merge `over` into `base` key by key (tables recursively, except the pool
 -- map, which the file replaces whole)

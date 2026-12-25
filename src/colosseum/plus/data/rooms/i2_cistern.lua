@@ -206,7 +206,7 @@ return {
     { id = "sq12_plate3", x = -130, y = 24, z = 80, w = 30, d = 24, script = "sq12.plate3", when = { flag = "sq12.asked" } },
   },
   -- sewer1: the inflow culvert pours while the basin stands MIDDLE / HIGH (sewer/SewerFx)
-  sewer = { falls = { { x = 107.2, z = 40, top = 25.6, w = 10, f = 270, tide = "basin", on = { 2, 3 }, reach = 3 } } },
+  sewer = { falls = { { x = 107.2, z = 40, top = 25.6, w = 10, f = 270, tide = "basin", on = { 2, 3 }, reach = 3, mouth = { sill = 26.2, depth = 1.4 } } } }, -- falls3: pours out of the culvert's mouth (sewer/SewerFx)
   props = {
     -- sewer1: the basin floor (seen when drained): a sunk barrel, silted crates, an old pipe section, the outflow's iron mouth
     { id = "s1_piperun_w", piece = "crawler.pipe_run", x = -146, y = 24, z = -70, f = 90 },     -- the west gantry's mains with their valves + gauges

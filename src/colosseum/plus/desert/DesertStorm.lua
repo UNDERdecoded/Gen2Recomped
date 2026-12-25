@@ -392,6 +392,7 @@ function M.drawHud(st, f)
   local txt = C.goggles and "DUST GOGGLES ON" or "NO GOGGLES - TURN BACK"
   local tw = fnt:getWidth(txt) + 60 * u
   local x, y = w - tw - 12 * u, 12 * u + fnt:getHeight() + 18 * u
+  do local okP, HP = pcall(require, "src.colosseum.plus.outpost.OutpostHudPos"); if okP and HP.topTag then x, y = HP.topTag(x, y, tw, fnt:getHeight() + 10 * u, u, nil, nil, nil, "row2") end end -- roads16: clear of the touch R
   g.setColor(0.42, 0.27, 0.08, 0.6)
   g.rectangle("fill", x, y, tw, fnt:getHeight() + 10 * u, 5 * u, 5 * u)
   if C.goggles then M.drawIcon(x + 24 * u, y + (fnt:getHeight() + 10 * u) / 2, 11 * u) end

@@ -56,7 +56,11 @@ function M.fix9(s)
     out[#out + 1] = s:sub(i, b)
     local e = s:find("\1", b + 1, true) or (#s + 1)
     local by = {}
-    for _, cp in ipairs(cps(s:sub(b + 1, e - 1))) do by[#by + 1] = math.floor(cp / 256) % 256; by[#by + 1] = cp % 256 end
+    local run = cps(s:sub(b + 1, e - 1))
+    -- xd30c: cache 30 decodes the argument byte at import (XdImport.MSG_ARGS30): a run that starts with a plain character
+    -- (< 0x100) is already right and is kept - a misread run's first unit is (argument << 8 | next high byte), >= 0x100
+    if #run == 0 or run[1] < 0x100 then out[#out + 1] = s:sub(b + 1, e - 1); M.stats.kept30 = (M.stats.kept30 or 0) + 1; run = {} end
+    for _, cp in ipairs(run) do by[#by + 1] = math.floor(cp / 256) % 256; by[#by + 1] = cp % 256 end
     local j = 2 -- by[1] = the code's argument
     while j <= #by do
       if by[j] == 0xFF and by[j + 1] == 0xFF and by[j + 2] then

@@ -33,7 +33,7 @@ function M.pitQuads(base, landAt)
   local out = { open = {}, walls = {}, floors = {}, lips = {} } -- build5: + lips
   if not (base and base.dig) then return out end
   local LIP_W, LIP_H = (D.PIT and D.PIT.lipW) or 2.4, (D.PIT and D.PIT.lipH) or 1.1 -- build5
-  local P = D.RULES.plot
+  local P = D.RULES.plot -- (build8: the dug cells keep the round-1 plot as their origin - OutpostEdit.cellOf - so a BIG CLAIM never moves them)
   local C = Ed.CELL
   local under = (D.PIT and D.PIT.under) or 5
   local rim = (D.PIT and D.PIT.rim) or 0.35
@@ -88,7 +88,7 @@ end
 -- the yard grid of a plot (step u): rows of { x, z } road-local points with an edge feather alpha
 function M.yardGrid(base, step)
   step = step or 16
-  local P = D.RULES.plot
+  local P = tonumber(base.plot) or D.RULES.plot -- build8: a BIG CLAIM's own plot (base.plot)
   local pad = 18
   local pts = {}
   local n = floor((2 * (P + pad)) / step + 0.5)
@@ -158,11 +158,11 @@ local function image(name, make)
 end
 
 M.SHADER = [[
-uniform mat4 viewProj;
-uniform float flipY;
-uniform float farZ;
 varying vec3 vN;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
+uniform float farZ;
 attribute vec3 VertexNormal;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
@@ -202,15 +202,23 @@ function M.draw(f, st, vp, view)
   if not M.ON then return end
   local O = package.loaded["src.colosseum.plus.outpost.Outpost"]
   if not (O and O.st and O.st == st) then return end
+  do -- obase2: the pits of VISITED bases (their dug land rides with the base: OutpostPeer1.digDecode -> OutpostVisitSolid1.baseOf)
+    local VS = package.loaded["src.colosseum.plus.outpost.OutpostVisitSolid1"]
+    if M.VISITED and VS and VS.st == st then for i, e in ipairs(VS.list or {}) do if e.base.dig and next(e.base.dig) then local okV, eV = pcall(M.drawBase, f, st, vp, e.base, e.datum, false, "v" .. i); if not okV then M.stats.err = tostring(eV) end end end end
+  end
   local o = O.state()
   local base = o and require("src.colosseum.plus.outpost.OutpostState").base(o, O.roomName(st))
   if not base then return end
   local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]
   local editing = Ed3 and Ed3.active()
   if not (base.dig and next(base.dig)) and not editing then return end
+  return M.drawBase(f, st, vp, base, O.datum(st, base), editing, st) -- obase2: the body below, one base at a time
+end
+M.VISITED = true -- obase2
+function M.drawBase(f, st, vp, base, datum, editing, slot) -- obase2: (was M.draw's body; slot = the mesh cache's key)
+  local O = package.loaded["src.colosseum.plus.outpost.Outpost"]
   local s = sh()
   if not s then return end
-  local datum = O.datum(st, base)
   local fr = st.frame
   local function landAt(lx, lz) local wx, wz = fr:toWorld(lx, lz); return (st.coll:sample(wx, wz) or datum) - datum end
   local G = love.graphics
@@ -224,10 +232,10 @@ function M.draw(f, st, vp, view)
   local function W(x, y, z) local wx, wz = fr:toWorld(x, z); return wx, datum + y, wz end
   -- the cache: rebuilt when the dug cells / levels / the base change
   local key = tostring(base) .. "|" .. tostring(st) .. "|" .. (function() local t = {}; for k2, v in pairs(base.dig or {}) do t[#t + 1] = k2 .. "=" .. v end; table.sort(t); return table.concat(t, ",") end)() .. "|" .. tostring(base.lv and #base.lv)
-  local c = cache[st]
+  local c = cache[slot or st] -- obase2: slot
   if not c or c.key ~= key then
     c = { key = key }
-    cache[st] = c
+    cache[slot or st] = c -- obase2
     local q = M.pitQuads(base, landAt)
     M.stats.pits, M.stats.quads = 0, #q.walls + #q.floors
     for _ in pairs(base.dig or {}) do M.stats.pits = M.stats.pits + 1 end
@@ -298,7 +306,7 @@ function M.drawYard(base, st, landAt, W, s)
     local Ed = E()
     local pts, n = M.yardGrid(base, 16)
     local v = {}
-    local P = D.RULES.plot
+    local P = tonumber(base.plot) or D.RULES.plot -- build8: a BIG CLAIM's own plot (base.plot)
     local function cellDug(x, z)
       if x < base.x - P or x >= base.x + P or z < base.z - P or z >= base.z + P then return false end
       local i, j = Ed.cellOf(base, x, z)

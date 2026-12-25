@@ -2921,6 +2921,12 @@ PowerPC code.
   (0x80181D48): n = v / walk up to walk, 1 + (v - walk) / (run - walk) up to
   run, 2.0 beyond; 0x80185B90 picks kind 1 (idle) below 0.4, 2 (walk) below
   1.5, else 3 (run), and stores it at the character's +0x90.
+* colowalk1 (2026-12-24, `field/ColoWalk1.lua`, COLOWALK1=0 reverts): the step is position += dir x v x N with N =
+  0x800D3088 = *(r13-0x5DA0)+0x54 = the VIs since the last game frame (2 at the field's 30 Hz) -> the speeds are PER VI
+  (x 60 a second; XD's step is v x 30 x nVI / 60 -> XD was 2x in the port, Colosseum is not). Dolphin RAM (character
+  objects 0x809E5220 + k x 0xDC: +0x34 walk, +0x38 run, +0x9C position) holds 9 / 31 and 13 / 18 for Wes: the clip
+  length is the port's decoded frame count + 1 (MEASURED). The pad (0x8012E388): stick components clamped to +-56,
+  s = |stick| / 28 capped at 2.0; the deadzone 10 is FITTED (tilts 22 / 43 -> 9.12 / 22.05 u/s). Wes 43.33 u/s full stick.
 * Round 44, THE ROWS' OWN MOVEMENT (the room's character placement
   0x80113248, per REL row): the row's flag byte (+0x00) low 3 bits = a
   MOVEMENT TYPE: 2 -> 0x80183B44 (mode 4, radius +0x80 = 15.0, wait +0x88
@@ -3863,6 +3869,16 @@ marked.
   moves have only a kind-3 sequence (wzx_*_special): who plays it is **not read**.
 * **Battle models' motion rate** (0x801DF070): the clip from frame 0 at 0.5 a tick (0x800EC9DC,
   r2 - 0x52D8); the motion rows' timing words are ticks (an attack's end mark 250 = clip frame 125).
+  **A tick is one 60 Hz VI field** (cbfx7, from code): the frame loop 0x800D3634 sets the frame step
+  (struct r13 - 0x5DA0, +0x54) = VIs elapsed (+0x4C, counted by the retrace callback 0x800D3F5C) since
+  the last frame, waiting until at least +0x58 have passed (set by 0x800D3074: 1 or 2 depending on mode,
+  2 in battle). 0x800D3088 returns that step, and the sequence clock 0x801DB988 adds it each frame.
+  **Colosseum's battles draw at 30 fps**: a Dolphin frame dump has one picture every 2 VIs (MEASURED,
+  cbfx7: audio dump 10.84 s = a 1300-poll movie = 650 VIs = 325 dumped frames). Count a dumped frame as
+  2 ticks. With that, the rate above checks out against Dolphin: EARTHQUAKE's ring (word 130) shows
+  64-76 dumped frames (128-152 ticks) after ESPEON's attack motion starts, and its 19-frame ring clip
+  is visible 19 dumped frames (38 ticks, 0.5 a tick). Earlier "2x fast" notes (cbfx5/cbfx6) counted
+  dumped frames as ticks.
 * **The HP bar's drain** (0x80011CF0, from the HP update 0x80226914): old HP, length = |old - new|
   x 100 / max HP frames (at least 1), time 0; 0x800129A8 adds 1 a frame until time > length;
   0x80011EA4 draws old + (new - old) x time / length.
@@ -5430,3 +5446,45 @@ display stretch); scale them to 480 lines before measuring - the UI is a plain 6
 - PC main page: icon centres chosen (488, 299), next (607, 167), previous (626, 418) -> wheel (614, 293) r 126.
   Unchosen row text (70, 143, 180). Icons: 159 POKeMON (0x23), 161 Items (0x21), 160 Save (0x22), 162 Exit (0x20).
 - Save page: Wes (field model, idle) head y ~157, feet ~397, centre x ~215; YES / NO over his legs.
+
+### Story r99: the field camera - the room REL's 0x18-byte rows ARE camera rows; natives 127 / 147-150 (READ, -- r99)
+<!-- r99 -->
+- The room REL's six-float "0x18 markers" (RoomRel `boxes`, the cache's `field.marks`: 253 rows in 35 rooms) are the
+  room's **camera rows** { x, y, z, A, B, C }: the room load 0x80117164 (from 0x801155CC's REL tables) keeps count /
+  table at r13 - 0x5AB8 / - 0x5AB4 (flag byte - 0x5AAF = 1, smoothing flag - 0x5AB0 = 0).
+- Every floor frame (0x80113A0C -> 0x801171C8, while - 0x5AAF is set and 0x80177A38 says no script camera): one row ->
+  its values; more -> 0x80117514 (target = camera +0x1C = Wes's position): every row weighs 0.001 / d^2 (sda2 - 0x66C0;
+  d^2 = PSVECSquareDistance 0x800A3BD8 of the row's x, y, z to the target, so y counts); a row with d^2 <= 1.0 is taken
+  as it is. The first frame takes the result; later frames new = 0.25 old + 0.75 result (sda2 - 0x66CC / - 0x66C8).
+  Then 0x80176868 (+0x10 = B), 0x801767E0 (+0x0C = A), 0x80176758 (+0x14 = C).
+- The camera struct [r13 - 0x7BE0] (0x80452EC8 in Dolphin; init 0x80179BEC): +0x04 eye, +0x1C target (= Wes),
+  +0x28 look offset (0, 14, 0), +0x14 C (yaw), +0x40 B, +0x44 A, +0x48 fov (default 30.0, sda2 - 0x5F80; native 150
+  clamps 3 .. 120). Read in five Dolphin states (scratch r90 tmp/cam99b.py): eye = Wes + (A sin C, **B**, A cos C) - B
+  is over Wes's feet, not over the look point; look = Wes + (0, 14, 0). M3_out (w93a, Wes at entry 0): rows give A 134.391
+  B 40.582 C 0 (the port's blend: 134.391 / 40.583); D2_cloud_1 (w93cloud): A 113.65 B 77.07 C -0.776 (same).
+- Per-floor records [r13 - 0x5678]: 0x28-byte rows, one per floor-table row (count [[r13 - 0x7868]], floor id +0x04 from
+  the floor table [r13 - 0x7864] +0x0C): +0x00 state (0 not set / 1 / 2), +0x08..+0x10 the floor's own camera from
+  **native 127 (B, A, C)** (0x80179A18; FieldScene11's "point" was this), +0x18 B, +0x1C A, +0x20 C, +0x24 fov kept
+  by **natives 147 (B) / 148 (A) / 149 (C) / 150 (fov)** (0x80176868 / 0x801767E0 / 0x80176758 / 0x801766A8, which also
+  set the camera). A room without camera rows keeps its script's 127 camera: M2_cave_1F_1 (85, 100, 0) = Dolphin
+  w93cave's camera; D4_tower_1F_1 B 67.06 A 55.57 fov 45; D4_tower_2F B 98.85 A 81.90 fov 30 (records in w95t1f / w93t2f).
+- Port: `field/Cam99` (Field.update one line, FieldScripts one line); the player's own turns / zoom stay an offset.
+  Tests colosseum_round99.
+- **r100 (-- r100): the floor's FIRST camera = the room DAT's own camera.** The floor load 0x801134E4 looks up the
+  object (archive file id & 0x7FFF0000) | 0x1800 (0x8011525C; | 0x1A00 the model, | 0x1600 the lights) = the ROOM
+  MODEL DAT's scene_data camera set (not a separate type-0x18 file: the towers have none) and calls 0x80179404:
+  d = eye - interest (0x800D1A40: CObj +0x70 - +0x100), fov = the CObj's (0x800D1FDC), then 0x80179748(B = d.y, A = d.z,
+  C = atan2(d.x, d.z), fov): a floor record in state 0 takes them (B < 0 -> 0; A < 10 -> A 30, B 0; A > 500 -> 500;
+  fov 3 .. 120), state -> 1, +0x08..+0x14 = them; a record already set gives its +0x18..+0x24 instead (the camera as
+  last left on that floor). Then native 127 (state 1 -> 2) and the camera rows act on top. Read from the disc (scratch
+  r90 py/cam100all.lua, 166 room archives incl. battle fields): Realgam 1F / domes 67.06 / 55.57 fov 45, 2F 98.85 /
+  81.90, towns 140 / ~117, houses 80 / ~66, caves / labs 110 / ~90, M2_cave_1F_1 80 / 66.9 (127 then gives 85 / 100).
+  Dolphin RAM agrees on every room checked: D4_tower_1F_1, D4_tower_2F, M2_building_1F (80 / 66.9), M3_out (record
+  +0x08 140 / 117.44), the cave (record +0x08 = 127's values). M2_out's 13 rows at Wes (33.93, 0, 254.25): the port's
+  blend 131.062 / 18.825 = Dolphin K15's RAM. Import: `ColosseumImport:_model` -> `Cam99.importRoom` -> rec.cam100
+  { B, A, C, fov } (next import).
+- Audit (the disc, 166 archives; scratch r90 tmp/cam100_audit.txt): 25 field rooms have camera rows (towns M1-M4_out,
+  D2 cloud / magma / valley / crater / out, D1_out, D4_out_2, M1_stadium_1F, M2_police_1F, M1_pc_B1, D1_garage_B2_2,
+  M4_subway_B2_1 / B3, S1_out); 55 room scripts call native 127 (houses 65 / 80, caves and Mt. Battle 85 / 100,
+  M2_police_1F 67.84 / 78.11 / 0.54, S1_shop_1F 68.32 / 73.12 / -1.0, D4_tower_2F_2 65 / 80); every other room keeps
+  its DAT camera (Realgam's tower / domes, the labs, the Under's houses, Snagem, the colosseums).

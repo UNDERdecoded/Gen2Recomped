@@ -585,7 +585,7 @@ function R.poolVerts(seg, W, tile)
   local v = {}
   local white = { 255, 255, 255, 255 }
   for _, p in ipairs(W.pools) do
-    if p.level then
+    if p.level and not p.def.srcOf then -- falls1: a fall's source pool is drawn by road/RoadFalls (one mesh with its neck)
       local n = p.lobes and math.max(72, math.floor(p.r / 9)) or 40 -- road7: a lake's wavy shore
       local r = p.r + 2
       local cx, cz = fr:toWorld(p.x, p.z)

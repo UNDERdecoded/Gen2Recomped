@@ -177,7 +177,7 @@ return {
   },
   zones = { { id = "i2_tunnels_wild", x = 0, y = 0, z = -160, w = 300, d = 70, h = 30, table = "dex_areas.waterworks_floor", rate = 0.035 } },
   -- sewer1: the overflow culvert pours into the trench while it is flooded (sewer/SewerFx)
-  sewer = { falls = { { x = 55, z = -198.6, top = 18.8, w = 10, f = 0, tide = "flood", on = { 2, 3 }, reach = 3 } } },
+  sewer = { falls = { { x = 55, z = -198.6, top = 18.8, w = 10, f = 0, tide = "flood", on = { 2, 3 }, reach = 3, mouth = { sill = 20.2, depth = 1.4 } } } }, -- falls3: pours out of the culvert's mouth (sewer/SewerFx)
   props = {
     -- sewer1: the trench floor (seen when drained): a drowned crate, a silt-caked barrel
     { id = "s1_piperun_n", piece = "crawler.pipe_run", x = -110, y = 12, z = -198, f = 0 },     -- the walkway's overflow main

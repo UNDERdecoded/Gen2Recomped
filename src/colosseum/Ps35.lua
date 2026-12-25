@@ -208,6 +208,27 @@ function Sys:particle(d, prog, x, y, z, vx, vy, vz, gen, kindOr)
   return p
 end
 
+-- cbfx9, FROM CODE: the particle's ALPHA COMPARE (data only here; drawn by battle/fx/SeqDepth9, Colosseum battles).
+-- New particle (0x80169CA8..0x80169D28): +0x56 mode 0x33, ref0 +0x57 = 0 when the kind's blend (bits 22-23) >= 2
+-- else 1, ref1 +0x58 = 255, no fade. Opcode 0xB3 (0x80170B44): bake the refs reached so far, then count n (+0x54 /
+-- +0x7C) and 3 bytes: mode, ref0 / ref1 targets (+0x7E / +0x7F; n = 0 sets them at once). The head (0x8016F6B4)
+-- counts +0x7C down; at 0 the refs = the targets. Shown: ref = target + (start - target) x remain / n (0x8016B264).
+-- The draw (0x8016B2F8 -> GXSetAlphaCompare 0x800BC618): comp0 = mode >> 3 & 7, op = mode >> 6 & 3, comp1 = mode & 7.
+function M.aref9(p)
+  if p.acm == nil then
+    local b = floor((tonumber(p.kind) or 0) / 4194304) % 4
+    return 0x33, b >= 2 and 0 or 1, 255
+  end
+  if (p.aN or 0) == 0 then return p.acm, p.aS0, p.aS1 end
+  local k = p.aR / p.aN
+  return p.acm, floor(p.aT0 + (p.aS0 - p.aT0) * k), floor(p.aT1 + (p.aS1 - p.aT1) * k)
+end
+function M.acmp9(p, n, mode, r0, r1)
+  local _, a0, a1 = M.aref9(p)
+  p.acm, p.aS0, p.aS1, p.aT0, p.aT1, p.aN, p.aR = mode, a0, a1, r0, r1, n, n
+  if n == 0 then p.aS0, p.aS1 = r0, r1 end
+end
+
 -- ---- the interpreter (0x8016F500) -----------------------------------------------------------------------
 local function clamp(v) return v < 0 and 0 or (v > 255 and 255 or v) end
 local function s8(v) return v >= 128 and v - 256 or v end
@@ -225,6 +246,7 @@ function Sys:interpret(p)
   if p.sizeN > 0 then p.size = p.size + (p.sizeT - p.size) / p.sizeN; p.sizeN = p.sizeN - 1 end
   if p.colN > 0 then p.colR = p.colR - 1; if p.colR <= 0 then p.colN = 0; p.col = { p.colT[1], p.colT[2], p.colT[3], p.colT[4] } end end
   if p.envN > 0 then p.envR = p.envR - 1; if p.envR <= 0 then p.envN = 0; p.env = { p.envT[1], p.envT[2], p.envT[3], p.envT[4] } end end
+  if (p.aN or 0) > 0 then p.aR = p.aR - 1; if p.aR <= 0 then p.aN = 0; p.aS0, p.aS1 = p.aT0, p.aT1 end end -- cbfx9: the alpha compare refs' fade (0x8016F6B4)
   if p.rotN > 0 then
     if p.rotV ~= 0 then -- a spin (0xF3): the angle steps by rotT, rotT grows by rotV away from 0
       p.rot = p.rot + p.rotT
@@ -313,7 +335,7 @@ function Sys:interpret(p)
           elseif c == 0xAD then p.primEnv = true
           elseif c >= 0xAE and c <= 0xB1 then p.mirror = c - 0xAE
           elseif c == 0xB2 then -- AppSRT detach: no SRT in the port
-          elseif c == 0xB3 then local n; n, q = rdCount(s, q); q = q + 3
+          elseif c == 0xB3 then local n; n, q = rdCount(s, q); M.acmp9(p, n, byte(s, q + 1) or 0x33, byte(s, q + 2) or 0, byte(s, q + 3) or 255); q = q + 3 -- cbfx9: alpha compare (0x80170B44)
           elseif c == 0xB4 or c == 0xB5 then p.near = c == 0xB4
           elseif c == 0xB6 then
             local n; n, q = rdCount(s, q)

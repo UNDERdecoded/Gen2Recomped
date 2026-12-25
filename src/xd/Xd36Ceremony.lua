@@ -75,11 +75,34 @@ M.SEQ_CAM_K = tonumber(os.getenv and os.getenv("XD36SEQCAMK") or "") -- xd36c13:
 M.ONE_CAM = not (os.getenv and os.getenv("XD36ONECAM") == "0")
 M.AMB_IN_CER = not (os.getenv and os.getenv("XD36AMBCER") == "0") -- xd36c14: the chamber's ambient event (notes / stars) keeps playing in the ceremony
 M.CAM_RATE = tonumber(os.getenv and os.getenv("XD36CAMRATE") or "") or 0.55
+-- xd36c15: the ring STOPS turning at the A: Dolphin c3 +660 .. +1050 (one fixed camera, 6.5 s) shows the ring members on
+-- the same spots (the screen's turn, -12.9 deg/s, would move them ~84 deg); the port restarted the turn at 0 from the A and
+-- kept it going (r14: the end view's ring 140 deg off). The middle POKeMON's own yaw still turns. RECONSTRUCTED (seen;
+-- the module's spin update is the screen's, not run by the ceremony). XD36SPINRUN=1 = r14 (turning from 0).
+M.SPIN_FROZEN = not (os.getenv and os.getenv("XD36SPINRUN") == "1")
+-- xd36c15: THE WHITE STREAK above the member in the close look (+250 .. +360) and the white blob over it in the end view
+-- (c15a, once the ring stopped turning) = r_hole_rl's one untextured, additive, vertex-coloured part (part 9: a flat
+-- white-centre star disc, 150 triangles; kit chamber1 out/log_c15t.txt, c15s_parts.png). It is the JOBJ_INSTANCE copy
+-- drawn at joint 37 (flags 0x30001000) under joint 36, which clip 4 lifts from the floor (y 0, scale 1) to y 40 / scale 4
+-- from its frame ~121. The copied child is a BILLBOARD glow (joint 26, kind 1, under 25 whose scale clip 4 animates);
+-- models/Instance12 re-binds a skinned copy to the instance joint ALONE, so the copy keeps neither the billboard nor the
+-- child's own animation: a flat disc turning with the stage, seen edge-on as a vertical streak. Dolphin c3 shows no light
+-- above the member there (the glow sits at the pad) and none in the end view. Until Instance12 carries billboard /
+-- animated children, the ceremony drops that part once clip 4 has lifted it. RECONSTRUCTED (seen; the instance's child
+-- not read from RAM). XD36LIFTGLOW=1 = r14 (drawn).
+-- xd31c (cache 31): Instance12 now gives the copy its own joints (billboard kept): with XD36LIFTGLOW=1 the lifted copy
+-- draws as a big round white glow above the member's head (+286 .. +1050; kit xd/cache31 out/x31_glow_sheet.png) where
+-- Dolphin shows a small glow at the pad and nothing above - so the drop STAYS ON (the copy's lift / size vs Dolphin open).
+M.LIFT_GLOW_AT = 120 -- clip-4 frame from which the lifted copy is dropped
+M.LIFT_GLOW_DROP = not (os.getenv and os.getenv("XD36LIFTGLOW") == "1")
+function M.isLiftGlow(p) -- (pure) the part's signature: no texture, additive, colour from the vertices (GX code 5)
+  return type(p) == "table" and p.image == nil and p.blend == "add" and p.gxCode == 5
+end
 -- xd36c14: the clip time is not one rate: Dolphin c3 runs ~1.0 a tick up the wall, ~0.5 in the tunnel, ~0.25 after the
 -- cut (the game's frame rate drops under the particles: the module's camera / stage advance per GAME frame). Knots (frame
 -- after the A -> camera / clip-4 frame) measured on c3: tilt starts +44, the member leaves the bottom ~+72, straight up the
 -- tunnel ~+182, the white ring at +236, the cut (180) at +372, the end view settled ~+620. RECONSTRUCTED (measured)
-M.TIME_MAP = { { 40, 0 }, { 72, 28 }, { 182, 80 }, { 236, 112 }, { 250, 121 }, { 372, 180.5 }, { 416, 210 }, { 476, 232 }, { 540, 239 }, { 600, 240 } } -- (c14b / c14c: +236..+250 and the creep after the cut were late)
+M.TIME_MAP = { { 40, 0 }, { 72, 28 }, { 182, 80 }, { 236, 112 }, { 250, 121 }, { 372, 180.5 }, { 416, 205 }, { 486, 240 } } -- xd36c18: Dolphin RAM eyes (kit chamber1 states c446 / c476 / c506 / c540 / c660, tools/views.py) = this camera's frames 220 / 235 / 240 / 240 / 240: 0.5 a tick from +416, held at 240 (= the end view: eye (61.3, 49.8, 148.2), fov 25) from +486 (r17: 476 -> 232, 540 -> 239, 600 -> 240) -- (c14b / c14c: +236..+250 and the creep after the cut were late) -- xd36c15: +416 filmed at 218 / 210 / 205 (kit chamber1 scratchpad k416): 205's high left eye reads closest to Dolphin's tilted ring; Dolphin's middle POKeMON sits LEFT of centre there (x ~0.37) though the keys aim at (0, 21, 0) - the path between keys 180 .. 240 is not just the timing (open)
 function M.mapTime(fr)
   local K = M.TIME_MAP
   if fr <= K[1][1] then return K[1][2] end
@@ -114,6 +137,8 @@ end
 
 function M.new(scr, set)
   local c = setmetatable({ scr = scr, f = scr.f, set = set, m = set.shadow, fr = 0, acc = 0 }, { __index = M })
+  c.spin0 = X().spinFor(3, scr.t or 0) -- xd36c18 (spinFor: the ready stage stays at 0) xd36c15: the stage's turn at the A (see M.SPIN_FROZEN)
+  if M.SPIN_FROZEN then scr._x36face = c.spin0 end -- xd36c16: the ambient event's turn (Xd36Chamber.AMB_TURN) freezes with the stage
   M.stats.started = M.stats.started + 1
   local f = c.f
   local okT
@@ -196,6 +221,7 @@ function M:draw(L, ox, oy, s)
   local w, h = math.max(32, math.floor(640 * s)), math.max(32, math.floor(480 * s))
   local ph = M.phaseAt(self.fr)
   local opts = { set = self.set, time = self.fr / 60, frame = self.fr * 0.5, solid = ph ~= "wait" and not M.HOLO_PHASES, variant = 3 } -- xd36c10: the hologram's layer kept
+  if M.SPIN_FROZEN then opts.spin = self.spin0 or 0 end -- xd36c15
   opts.noMichael = self.fr >= M.T.seq - M.CAM_TO_SEQ + M.MICHAEL_OFF -- xd36c3: Michael hidden 0.3 s after the way in's camera starts (0x80087EEC)
   if ph ~= "wait" and ph ~= "dive" then opts.faceYaw = function(it) if it.shadow then return M.SEQ_YAW end end end -- xd36c2: from the close look on, the Shadow POKeMON is the sequence's battler: the sequence's own orientation (yaw 0, towards its camera)
   if ph == "dive" then
@@ -246,6 +272,7 @@ function M:draw(L, ox, oy, s)
   if M.ONE_CAM and ph ~= "wait" then -- xd36c14: the way-in camera and clip 4 run on through every phase (see M.ONE_CAM)
     local cf, sf = M.oneCamAt(self.fr)
     opts.cam, opts.camFrame, opts.clip, opts.frame, opts.camAt = Xm.CAM.dive, cf, M.DIVE_CLIP, sf, nil
+    if M.LIFT_GLOW_DROP and sf >= M.LIFT_GLOW_AT then opts.dropPart = M.isLiftGlow end -- xd36c15
   end
   local e = self.e
   local drawSeq

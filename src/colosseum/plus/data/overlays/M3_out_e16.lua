@@ -11,8 +11,9 @@ return {
     { id = "e16_photo_at_agate", x = -134, y = 0, z = 168, w = 16, d = 12, h = 30, script = "e16.photo_agate", when = OPEN, uxHint = "clue" },
   },
   props = {
+    -- townfit1: the benchstone -95,115 -> -112,116 (it lay under the terrace east of the path: floor 40 u above it)
     { id = "e16_benchmark_agate", piece = "original3.signpost_old", x = -104, y = 2, z = 112, f = 0, when = OPEN },
-    { id = "e16_benchstone_agate", piece = "desert.stone_a", x = -95, y = 2, z = 115, f = 30, scale = 0.35, solid = false, when = OPEN },
+    { id = "e16_benchstone_agate", piece = "desert.stone_a", x = -112, y = 2, z = 116, f = 30, scale = 0.35, solid = false, when = OPEN },
     { id = "e16_tripod_agate", piece = "legends.scope_small", x = -134, y = 0, z = 156, f = 0, when = OPEN },
   },
 }

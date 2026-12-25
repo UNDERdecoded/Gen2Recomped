@@ -28,6 +28,13 @@
 local M = {}
 M.OFF = false
 M.stats = { kind1 = 0, slotTests = 0 }
+M.SLOTZ13 = os.getenv("SLOTZ13") ~= "0" -- cbfx13: h.slotZ by CamAxes3.yaw() (see M.slotZ)
+-- cbfx13: FROM RAM (cbfx12: ESPEON at game z +26.25 stands at port x +25): port x = sin(yaw) x game z, so the game's z
+-- = port x x sin(CamAxes3.yaw()) (+x under Colosseum's +90; -x under the old -90). SLOTZ13=0 = the old -pos[1].
+function M.slotZ(pos)
+  if M.SLOTZ13 then return pos[1] * (math.sin(require("src.colosseum.battle.fx.CamAxes3").yaw()) >= 0 and 1 or -1) end
+  return -pos[1]
+end
 
 local function has(v, b) return math.floor((v or 0) / b) % 2 == 1 end
 
@@ -111,7 +118,7 @@ function M.install()
   function Cam.move(cam, K, S, kind, frames, far, ...)
     local r = oMove(cam, K, S, kind, frames, far, ...)
     if kind == 1 and not M.OFF and not require("src.colosseum.battle.fx.CamAxes3").OFF then
-      local R = require("src.colosseum.battle.fx.CamAxes3").R_YAW
+      local R = require("src.colosseum.battle.fx.CamAxes3").yaw() -- cbfx12: Colosseum's turn (CBFX12_AXIS); was .R_YAW
       local b = cam.base
       cam.eye = turnAbout(cam.eye, b, R)
       local tw = cam.tw and cam.tw.eye
@@ -121,9 +128,10 @@ function M.install()
     return r
   end
   -- the 0x400000 test reads h.slotZ (BattleCam36): the game's z = the port's -x
+  -- cbfx13: h.slotZ = M.slotZ (top of the file)
   local oShot = Cam.shot
   function Cam.shot(D, cam, h, seq, ...)
-    if not M.OFF and h and h.pos then h.slotZ = -h.pos[1]; M.stats.slotTests = M.stats.slotTests + 1 end
+    if not M.OFF and h and h.pos then h.slotZ = M.slotZ(h.pos); M.stats.slotTests = M.stats.slotTests + 1 end -- cbfx13: was -h.pos[1]
     return oShot(D, cam, h, seq, ...)
   end
 end

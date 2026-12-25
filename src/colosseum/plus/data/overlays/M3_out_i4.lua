@@ -20,7 +20,7 @@ return {
     { id = "sq29_noor", char = 11, x = -146, y = 0, z = 110, f = 90, talk = "sq29.talk_noor", name = "sq29.noor_name", when = UNLOCKED },
   },
   props = {
-    { id = "lboard_board", piece = "original3.village_sign", x = -154, y = 0, z = 136, f = 90 },
+    { id = "lboard_board", piece = "original3.village_sign", x = -146, y = 0, z = 136, f = 90 }, -- townfit1: x -154 -> -146 (it stood over the path's west drop, no floor under it)
     { id = "sq25_plank1", piece = "relic_forest.plank_mossy", x = -122, y = 0, z = 118, f = 30, solid = false, when = plank(1) },
     { id = "sq29_bloom1", piece = "relic_forest.tall_plants", x = -144, y = 0, z = 160, f = 0, solid = false, when = bloom(1) },
     { id = "sq29_bloom2", piece = "relic_forest.tall_plants", x = -112, y = 0, z = 104, f = 0, solid = false, when = bloom(2) },

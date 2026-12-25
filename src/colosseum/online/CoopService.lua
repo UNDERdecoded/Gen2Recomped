@@ -61,20 +61,27 @@ function S.new(opts)
   local function size(t) local n = 1 for _ in pairs(t.members) do n = n + 1 end return n end
   svc.size = size
 
-  local function state()
+  -- priv2: per viewer - teams and members the viewer can't see (host.vis,
+  -- WorldVis view modes / blocks) are left out; your own team's leader always shows
+  local function state(viewer)
+    local vis = svc.host and svc.host.vis
+    local function sees(pid) return not (vis and viewer) or pid == viewer or vis:canSeePid(viewer, pid) end
     local list = {}
     for leader, t in pairs(svc.teams) do
-      local mem = {}
-      for pid in pairs(t.members) do mem[#mem + 1] = pid end
-      table.sort(mem)
-      list[#list + 1] = { leader = leader, members = mem, max = t.max, anyStarts = t.anyStarts or nil }
+      local mine = viewer ~= nil and (leader == viewer or t.members[viewer])
+      if mine or sees(leader) then
+        local mem = {}
+        for pid in pairs(t.members) do if sees(pid) then mem[#mem + 1] = pid end end
+        table.sort(mem)
+        list[#list + 1] = { leader = leader, members = mem, max = t.max, anyStarts = t.anyStarts or nil }
+      end
     end
     table.sort(list, function(a, b) return a.leader < b.leader end)
     return { type = "tm_state", teams = list }
   end
+  svc.stateFor = state
   local function broadcast()
-    local msg = state()
-    for pid in pairs(svc.members) do send(pid, msg) end
+    for pid in pairs(svc.members) do send(pid, state(pid)) end -- priv2: each member its own view
   end
 
   local function endTeam(leader, why)
@@ -126,6 +133,7 @@ function S.new(opts)
     local to = tonumber(msg.to)
     if not t then return note(pid, "Turn co-op on first.", "off") end
     if not (to and svc.members[to]) or to == pid then return note(pid, "That player can't play co-op (their game has no co-op).", "nocoop") end
+    if svc.host and svc.host.vis and not svc.host.vis:canSeePid(pid, to) then return note(pid, "That player can't play co-op (their game has no co-op).", "nocoop") end -- priv1: a hidden player looks like any other "no"
     if teamOf(to) then return note(pid, ("%s is already on a co-op team."):format(svc.members[to].name), "taken") end
     if size(t) >= t.max then return note(pid, "Your co-op team is full.", "full") end
     if svc.invites[to] then return note(pid, ("%s has an invite to answer already."):format(svc.members[to].name), "pending") end
@@ -178,11 +186,31 @@ function S.new(opts)
     if old and old.ch ~= ch then pcall(old.ch.close, old.ch) end
     svc.members[pid] = { ch = ch, name = member and member.name or "?" }
     ch:send({ type = "tm_hi", you = pid, hostPid = svc.hostPid })
-    ch:send(state())
+    ch:send(state(pid)) -- priv2: its own view
+  end
+
+  -- priv2: WorldVis says a pair stopped / started seeing each other: two
+  -- teammates who can't see each other any more are split (the non-leader
+  -- leaves; it reads like any other change), and every list is re-sent
+  function svc.onVisibility(a, b, visible)
+    if not visible then
+      local t = teamOf(a)
+      if t and t == teamOf(b) then
+        local out = (t.leader == a) and b or a
+        if t.leader ~= out then
+          t.members[out] = nil
+          note(out, "The co-op team changed: you're on your own again.", "removed")
+        end
+      end
+      if svc.invites[a] and svc.invites[a].leader == b then svc.invites[a] = nil end
+      if svc.invites[b] and svc.invites[b].leader == a then svc.invites[b] = nil end
+    end
+    svc.dirty = true -- re-sent once on the next update (a refresh can move many pairs at once)
   end
 
   function svc.update()
     local now = svc.clock()
+    if svc.dirty then svc.dirty = nil broadcast() end -- priv2
     for pid, m in pairs(svc.members) do
       local msgs = m.ch:poll()
       for i = 1, math.min(#msgs, S.MAX_PER_UPDATE) do
@@ -218,6 +246,7 @@ function S.register(host, opts)
   if not (host and host.registerService) then return nil end
   if host.services and host.services[S.NAME] then return host.services[S.NAME] end
   local svc = S.new(opts)
+  svc.host = host -- priv1: co-op invites follow the host's view modes (host.vis, WorldVis)
   host:registerService(S.NAME, svc)
   return svc
 end

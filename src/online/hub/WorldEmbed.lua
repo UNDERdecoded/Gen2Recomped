@@ -122,6 +122,7 @@ function WorldEmbed.new(opts)
   local okS, SoulLinkService = pcall(require, "src.online.SoulLinkService")
   if okS then host:registerService(SoulLinkService.NAME, SoulLinkService.new()) end
   pcall(function() require("src.colosseum.online.CoopService").register(host) end) -- online r11: co-op teams (any member leads their own)
+  pcall(function() require("src.colosseum.online.ObaseService").register(host) end) -- obase1: Colosseum+ players in this world see each other's outposts
   if cfg.gts and opts.gts then
     host:registerService("gts", opts.gts:worldService())
     log:info("world: the hub GTS is open to members")

@@ -10,7 +10,8 @@ return {
   npcs = {
     -- polish6: TALLO waits by the UFO's DISK READER (the plaza's west alcove, the console at -47, -107), not by a platform
     { id = "dh1_tallo", char = 43, x = -62, y = 0, z = -98, f = 90, talk = "dh1.talk_tallo", name = "dh1.tallo_name", when = GATE },
-    { id = "dh1_courier", char = 30, x = 34, y = 0, z = -44, f = 270, trainer = "dh1.courier", sight = 40, name = "dh1.courier_name",
+    -- town1: z -44 -> -40: inside the dead lamp's collider (spawn-guard scan, 2026-12-23)
+    { id = "dh1_courier", char = 30, x = 34, y = 0, z = -40, f = 270, trainer = "dh1.courier", sight = 40, name = "dh1.courier_name",
       when = { all = { GATE, { flag = "dh1.asked" } } } },
   },
   triggers = {

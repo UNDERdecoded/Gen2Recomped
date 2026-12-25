@@ -203,9 +203,9 @@ function M.natives(s, nat)
   -- tutor's "your EEVEE": the base 40.28 read v as a message id and printed "0")
   local o28 = cls(40)[28]
   cls(40)[28] = function(vm, th, n)
-    if A(n, 1) == 50 then
+    if A(n, 1) == 50 or A(n, 1) == 78 then -- xd41s: code 78 too (esaba_*'s wild_poke: 40.28 (78, the spot's species from 60.17) -> "It's a wild [78]!", msg 45063)
       local nm = M.speciesName(s.f, A(n, 2))
-      if nm then s.codes = s.codes or {}; s.codes[50] = nm; return 0 end
+      if nm then s.codes = s.codes or {}; s.codes[A(n, 1)] = nm; return 0 end
     end
     return o28 and o28(vm, th, n) or 0
   end

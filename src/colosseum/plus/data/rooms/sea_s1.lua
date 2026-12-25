@@ -65,7 +65,7 @@ return {
     },
     flats = { { id = "quay", x = 0, z = 9720, r = 180, ramp = 220, y = 8, road = false } },
     -- kyogre7: HOLLOWMERE's great fall seen from the sea - on the ring's inner north face, falling into the town's lagoon
-    falls = { { id = "hollowmere_fall", x = -2560, z = 2075, f = 0, w = 46, h = 120, top = 60, cliff = { w = 90, back = 60 }, pool = { r = 34, depth = 4 } } },
+    falls = { { id = "hollowmere_fall", x = -2560, z = 2075, f = 0, w = 46, h = 120, top = 60, cliff = { w = 90, back = 60, src3 = 100 }, pool = { r = 34, depth = 4 }, srcLevel = 15.88 } }, -- falls3: srcLevel = the lagoon pool's own level (Terrain: min(land, base + 10) - 4 = 15.877) -> road/RoadFalls gives it its source pool (43.56); src3: the plateau 100 deep with it (the pool mesh's edge under the bank all round); FALLS3OFF = as before
     biomes = {
       sand = { table = "dex_areas.isle1_land", night = "dex_areas.isle1_night", rate = 0.1 },
       green = { table = "dex_areas.isle1_land", night = "dex_areas.isle1_night", rate = 0.1 },

@@ -146,7 +146,7 @@ function Pr.update(f, members, dt)
       st.ghosts[pid] = g
     end
     if g then
-      g.name = m.name or g.name
+      g.name = m.name and (m.name .. (m.v and "+" or "")) or g.name -- priv1: + = the Link Hub verified this name
       g.busy = m.busy
       local room, x, z, facing, mv, upper = Pos.decode(m.pos)
       if room and m.pos.s ~= g.lastS then
@@ -338,6 +338,7 @@ function Pr.tags(f, L, client)
     else
       sx, sy, depth = Pr.project(f, L, a.x, top, a.z)
     end
+    do local DO14 = package.loaded["src.colosseum.plus.outpost.OutpostDoor14"]; local pl = f.player; if sx and DO14 and DO14.inside and pl and math.abs((a.y or 0) - (pl.y or 0)) > 400 then sx = nil end end -- obase3: inside a BUILD-14 room (high in the pocket) the players out on the land show no name tag at the screen's edge
     if sx then
       local bubble
       local log = client and client.log

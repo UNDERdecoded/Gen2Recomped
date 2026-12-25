@@ -196,6 +196,7 @@ function M.blockers(room, hms, opts)
     if s and not crossed then shapes[#shapes + 1] = s end
   end
   if opts and opts.props then for _, p in ipairs(room.props or {}) do local sh = M.propShape(p); if sh then shapes[#shapes + 1] = sh end end end
+  if opts and type(opts.extra) == "function" then for _, sh in ipairs(opts.extra(room, hms) or {}) do shapes[#shapes + 1] = sh end end -- ranger1: the no-HM ranger obstacles (relay / jet / bramble) block unless their call is held (ranger/RangerReach1)
   return shapes
 end
 
@@ -589,7 +590,7 @@ function M.canPush(room, gr, st, boulders, i, tx, tz, crevices, slots, static, f
   for _, s in ipairs(slots) do
     local taken = false
     for j = 1, #boulders do if st.pos[j] == "wedge:" .. s.id then taken = true end end
-    if not taken and abs(s.x - tx) <= 6 and abs(s.z - tz) <= 6 then return true, "wedge:" .. s.id end
+    if not taken and (s.x - tx) ^ 2 + (s.z - tz) ^ 2 < 9 then return true, "wedge:" .. s.id end -- league2: the game's own rule (hm/Strength34.landed wedges within 3 u; the old +-6 u box let the solver wedge a boulder the game leaves standing - played: vr_gallery)
   end
   return true, "move"
 end

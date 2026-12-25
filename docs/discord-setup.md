@@ -364,6 +364,31 @@ only the DMs. The UWP package already has `internetClient`,
 (`ports/uwp/Package.appxmanifest.in`), enough for the hub's TCP port and
 the relay; no manifest change.
 
+## 3d. Friends on phones, and SEARCH on the game's keyboard (dinv1)
+
+Discord gives a game the friends list only through the Social SDK, and this
+game ships that library for PC (Windows / macOS / Linux) only. A phone, or
+an Xbox, signed in through the Link Hub therefore had only "players you
+invited / who invited you", plus a letter-by-letter name picker.
+
+* **FRIENDS ON MY PHONE** (PC: DISCORD > POPUPS, off by default; the PC must
+  also be linked to the hub: DISCORD > LINK TO THE HUB). When on, the PC
+  sends its friends' Discord ids + names (nothing else) to the player's own
+  record on the Link Hub (`discord_friends_sync`), when the list changes and
+  at most every 10 minutes. The player's phone / Xbox, signed in as the same
+  Discord user, sees them in DISCORD > FRIENDS (in the game now first, then
+  friends, then recent players). No other account can read the list; it
+  expires after 30 days; turning the setting off wipes it at once, and
+  UNLINK forgets it with the account.
+* **SEARCH** heads both friends lists (PC and phone). It opens the running
+  game's own naming keyboard -- the cartridge's (Red / Crystal grid,
+  Emerald / FireRed pages, Platinum, Black), Colosseum's name entry, XD's
+  name entry -- with the pad, touch, or a PC keyboard. A space types `_`;
+  letters are matched in lower case. The list is filtered; on a phone, a
+  name nobody in the list has is looked up on the Link Hub (a linked
+  username, or the start of one: 3+ letters, one match), then that person's
+  INVITE page opens.
+
 ## 4. The Link Hub (optional; the official server or your own)
 
 Turn the service on in the hub's config (`hub_config.lua`):
@@ -445,7 +470,9 @@ Nothing is logged except "an account was linked / unlinked".
   chooses hub sign-in or uses hub pages, to their own Link Hub.
 * Friends' names and statuses come from the player's own Discord session
   and are shown only on their own screen; they are never sent to a hub or
-  another player. Invites go through Discord to the one friend picked.
+  another player -- unless the player turns on POPUPS > FRIENDS ON MY PHONE
+  on their PC (off by default, see 3d). Invites go through Discord to the
+  one friend picked.
 * What another player learns from an invite is the code it carries (the
   same as sharing the code by hand).
 * Sign-in data lives in the save folder (`discord/session.json`,

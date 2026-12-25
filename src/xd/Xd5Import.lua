@@ -40,7 +40,14 @@ X.STREAM_KIND = 0x1C
 X.CRIES = "stm_se_nakigoe_archive"
 X.TOC = "GSfsys.toc"
 X.MIN_STREAM = 0x20000 -- smaller streams are the stand-ins (silence)
-X.TITLE_SONG_AT = 0x80235C84 -- start.dol: li r3, <sound id> before the song call (0x80183744)
+X.TITLE_SONG_AT = 0x800A3D0C -- start.dol: li r3, <sound id> before the song call (0x80183744) -- xdaud1: the title's (0x800A3CF4: "if the current song ~= 0x5E2, play it"); 0x80235C84 was the EVOLUTION scene's second jingle (0x3D1 after 0x3D0)
+-- xdaud1: THE STREAM TABLE (common_rel slot 0x804E8844 = r13 - 0x75DC): 0x80186204 indexes it with the sound row's
+-- +0x06 u16 = the stream index k; 12-byte rows { u32 the archive id, u32 header entry id << 16 | .., u32 data entry .. }
+-- (a song's row names its whole archive, both entry words 0; the cries' rows name stm_se_nakigoe_archive's entries).
+-- The archive id -> name is GSfsys.toc's row { u32 archive id, u32 name offset }. Checked against Dolphin DSP dumps
+-- (kit xd/audio1): the opening's 1419 -> stm_bgm_title, the sim battle's 1265 -> stm_bgm_B_virtual, the HQ lab's 1124 ->
+-- stm_bgm_pokelabo, the title's 0x5E2 -> stm_bgm_open_roll. The toc-ORDER rule below (round 5) is only the fallback.
+X.STREAMS_SLOT, X.STREAMS_ROW = 0x804E8844, 12
 
 local byte = string.byte
 local function u16(s, o) local a, b = byte(s, o + 1, o + 2); if not b then return nil end; return a * 256 + b end
@@ -103,6 +110,38 @@ function X.streamIndex(list, cries)
   local out = {}
   for j, name in ipairs(list or {}) do out[cries + j] = name end
   return out
+end
+
+-- xdaud1: GSfsys.toc -> { [archive id] = name } (every row)
+function X.tocIds(toc)
+  if type(toc) ~= "string" or toc:sub(1, 4) ~= "GLLA" then return nil end
+  local n, ro = u32(toc, 8), u32(toc, 0x10)
+  if not n or not ro or ro + n * 16 > #toc then return nil end
+  local out = {}
+  for k = 0, n - 1 do
+    local id, no = u32(toc, ro + k * 16), u32(toc, ro + k * 16 + 4)
+    local e = no and toc:find("%z", no + 1)
+    if id and e then out[id] = toc:sub(no + 1, e - 1) end
+  end
+  return out
+end
+
+-- xdaud1: the stream table (common_rel slot STREAMS_SLOT) + the toc's ids -> { [k] = stm_ archive name } for the rows
+-- naming a whole archive (both entry words 0), or nil when the table is missing
+function X.streamTable(commonRel, ids)
+  local off, n = slotTable(commonRel, X.STREAMS_SLOT, X.STREAMS_ROW)
+  if not off or type(ids) ~= "table" then return nil end
+  return X.streamRows(commonRel, off, n, ids)
+end
+-- (pure) n rows at off -> { [k] = name } or nil
+function X.streamRows(s, off, n, ids)
+  local out, count = {}, 0
+  for k = 0, n - 1 do
+    local o = off + k * X.STREAMS_ROW
+    local name = ids[u32(s, o) or -1]
+    if name and name:sub(1, 4) == "stm_" and u32(s, o + 4) == 0 and u32(s, o + 8) == 0 then out[k] = name; count = count + 1 end
+  end
+  return count > 0 and out or nil
 end
 
 -- one I_SF header's fields (XdMusic reads the same)
@@ -170,8 +209,11 @@ function X.finish(imp, commonRel)
   end
   doc.cries = cries
   local tf = disc:find(X.TOC)
-  local list = tf and X.tocStreams(disc:readFile(tf)) or {}
-  local byIndex = X.streamIndex(list, cries)
+  local tocBytes = tf and disc:readFile(tf) -- xdaud1
+  local list = tocBytes and X.tocStreams(tocBytes) or {}
+  local byIndex = X.streamTable(commonRel, X.tocIds(tocBytes)) -- xdaud1: the game's stream table (0x80186204)
+  doc.streamRule = byIndex and "table" or "toc" -- xdaud1
+  byIndex = byIndex or X.streamIndex(list, cries)
   local wanted = {}
   for _, k in pairs(doc.sounds) do if byIndex[k] and byIndex[k] ~= X.CRIES then wanted[k] = byIndex[k] end end
   local nOut, bytes = 0, 0

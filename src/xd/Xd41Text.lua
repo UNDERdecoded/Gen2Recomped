@@ -110,9 +110,41 @@ function M.installWait(self)
   end
 end
 
+-- xd41s: THE WILD BATTLE'S LINE (XdBattle opts.wild: the POKe SPOT's battle 9). XD's fight text 20470 = "A wild
+-- <code 0x16> appeared!"; the port queued the trainer line 30318 with an empty name ("wants to battle!"). The queue's
+-- "wants" line becomes 20470 with the wild POKeMON's name. RECONSTRUCTED: the code 0x16 value = the species name.
+M.WILD_LINE = 20470
+function M.wildName(self, foe)
+  local s2 = self and self.b and self.b.sides and self.b.sides[2]
+  local m = s2 and s2.party and s2.party[1] or (foe and foe.party and foe.party[1])
+  return m and (m.name or (m.src and m.src.name)) or nil
+end
+function M.wildIntro(self, foe)
+  local name = M.wildName(self, foe)
+  if not name then return false end
+  local n = 0
+  for _, e in ipairs(self.queue or {}) do
+    if e.t == "msg" and e.id == M.WANTS then
+      e.id = M.WILD_LINE
+      e.vars = e.vars or {}
+      e.vars[0x16] = name
+      n = n + 1
+    end
+  end
+  -- xd42s: no " sent out GLIGAR!" in a wild battle (Dolphin spb3: "A wild GLIGAR appeared!" -> "Go! EEVEE!"; the port
+  -- queued the trainer's SENT1 / SENT2 line with an empty name)
+  local BA = require("src.colosseum.battle.BattleApp")
+  for i = #(self.queue or {}), 1, -1 do
+    local e = self.queue[i]
+    if e.t == "msg" and (e.id == BA.TEXT.SENT1 or e.id == BA.TEXT.SENT2) then table.remove(self.queue, i); M.stats.wildSent = (M.stats.wildSent or 0) + 1 end
+  end
+  return n > 0
+end
+
 -- XdBattle.new: the class into the names and the intro line (the queue's first "wants" line)
 function M.apply(self, foe)
   if self and self.queue then pcall(M.installWait, self) end -- xd42m: lines ending \1m wait for A (wild battles too)
+  if M.ON and self and self.xdWild then pcall(M.wildIntro, self, foe) end -- xd41s: a POKe SPOT battle opens on fight 20470 "A wild <species> appeared!", not "wants to battle!"
   if not (M.ON and self and foe and foe.row) or self.xdWild then return false end
   local XB = require("src.xd.XdBattle")
   XB.FIGHT_IDS[M.WOULD] = M.XD_WOULD
@@ -166,7 +198,7 @@ end
 -- / SALAMENCE close-ups) with the HUD up. Now the two "appear" events become one "sim47": both sides' actors shown at
 -- once (fxRoster filled as the appears would - KoOrder1's boxes), held SIM_HOLD seconds with the HUD off (Xd26Hud), then
 -- the command. RECONSTRUCTED: the game's slow pan over the stage in that hold (the port keeps its idle camera).
-M.SIM_OUT47, M.SIM_HOLD = true, 2.0 -- (Dolphin o1: the stage from black at ~f2100, the command at f2220 = 2 s)
+M.SIM_OUT47, M.SIM_HOLD = true, 85 / 60 -- xd53m: was 2.0 s; Dolphin s50c fade start f280 -> command f365 = 85 frames (1.42 s) -- (Dolphin o1: the stage from black at ~f2100, the command at f2220 = 2 s)
 function M.simOut47(self)
   local out, put = {}, false
   for _, e in ipairs(self.queue or {}) do

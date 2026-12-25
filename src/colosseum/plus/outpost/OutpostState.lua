@@ -328,7 +328,7 @@ function M.canPlace(o, base, bd, x, z, r, blocked)
   if #base.pieces >= D.RULES.maxPieces then return false, "full" end
   if bd.unique then for _, p in ipairs(base.pieces) do if p.b == bd.id then return false, "unique" end end end
   local fp = M.footprint(bd, x, z, r)
-  local P = D.RULES.plot
+  local P = tonumber(base.plot) or D.RULES.plot -- build8: a BIG CLAIM's own plot (base.plot)
   if fp[1] < base.x - P or fp[3] > base.x + P or fp[2] < base.z - P or fp[4] > base.z + P then return false, "plot" end
   for _, p in ipairs(base.pieces) do
     local pd = D.BUILD[p.b]
@@ -418,6 +418,7 @@ function M.clean(d)
       nb = nb + 1
       local base = { x = num(b.x), z = num(b.z), seq = floor(num(b.seq, 0) or 0), made = num(b.made), cooler = num(b.cooler, 0), coolT = num(b.coolT),
         pieces = {}, machines = {}, groups = {}, gseq = num(b.gseq, 0) }
+      base.plot = num(b.plot, D.RULES.plot, 400) -- build8: a BIG CLAIM's half size (nil: the rule's plot)
       for _, p in ipairs(type(b.pieces) == "table" and b.pieces or {}) do
         if type(p) == "table" and D.BUILD[p.b] and num(p.n) and num(p.x) and num(p.z) and #base.pieces < D.RULES.maxPieces then
           local q = { n = floor(num(p.n)), b = p.b, x = num(p.x), z = num(p.z), r = p.r and floor(num(p.r, 0, 3)) or nil,

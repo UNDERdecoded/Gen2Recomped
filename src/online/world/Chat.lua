@@ -78,9 +78,44 @@ function Log:recent(n, now, maxAge)
 end
 
 -- one line as shown: "NAME: text", or the notice as it is
+Chat.TAGS = { team = "TEAM", group = "GROUP", friends = "FRIENDS", w = "WHISPER" } -- priv1
+Chat.COLOURS = { team = { 0.45, 0.85, 1 }, group = { 0.6, 1, 0.55 }, friends = { 1, 0.8, 0.4 }, w = { 1, 0.6, 0.95 } } -- priv1
+
+-- priv1: the chat channel the player says lines on (every game's chat window
+-- shares it): WORLD / TEAM / GROUP / FRIENDS / WHISPER (= reply to the last
+-- whisper, WorldClient.replyTo); only what the world's host routes is offered
+Chat.channel = "world"
+Chat.LABELS = { world = "WORLD", team = "TEAM", group = "GROUP", friends = "FRIENDS", w = "WHISPER" }
+function Chat.channelsFor(c)
+  local list = (c and c.channels) and c:channels() or { "world" }
+  local out = {}
+  for _, ch in ipairs(list) do
+    if Chat.LABELS[ch] and (ch ~= "w" or (c.replyTo and c.members and c.members[c.replyTo])) then out[#out + 1] = ch end
+  end
+  return #out > 0 and out or { "world" }
+end
+function Chat.channelNow(c)
+  for _, ch in ipairs(Chat.channelsFor(c)) do if ch == Chat.channel then return ch end end
+  return "world"
+end
+function Chat.cycle(c, step)
+  local list = Chat.channelsFor(c)
+  local at = 1
+  for i, ch in ipairs(list) do if ch == Chat.channel then at = i end end
+  Chat.channel = list[(at - 1 + (step or 1)) % #list + 1]
+  return Chat.channel
+end
+-- say a line on the current channel
+function Chat.sayOn(c, text)
+  local ch = Chat.channelNow(c)
+  if ch == "world" then return c:say(text) end
+  return c:say(text, ch, ch == "w" and c.replyTo or nil)
+end
+
 function Chat.format(entry)
   if entry.kind == "chat" then
-    return ("%s: %s"):format(tostring(entry.name or "?"), tostring(entry.text or ""))
+    local tag = Chat.TAGS[entry.ch] -- priv1: [TEAM] / [GROUP] / [FRIENDS] / [WHISPER], + for a hub-verified name
+    return ("%s%s%s: %s"):format(tag and ("[" .. tag .. "] ") or "", tostring(entry.name or "?"), entry.v and "+" or "", tostring(entry.text or ""))
   elseif entry.kind == "emote" then
     return ("%s %s"):format(tostring(entry.name or "?"), tostring(entry.text or ""))
   end

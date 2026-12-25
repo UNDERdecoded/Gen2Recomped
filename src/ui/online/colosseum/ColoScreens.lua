@@ -140,6 +140,10 @@ function S.link(from)
         local code, why = CW.inviteCode()
         out[#out + 1] = { label = "CODE", value = code or tostring(why or "..."), valueColor = U.GREEN,
                           act = function(c) c:copyCode(code) end }
+        local gv, glive = "NOT NEEDED", false -- priv3
+        if CW.guestLabel then gv, glive = CW.guestLabel() end -- priv3: GUEST CODE (friends without a Link Hub name type <world code>+<guest code>); A makes a new one
+        out[#out + 1] = { label = "GUEST CODE", value = gv, valueColor = glive and U.GREEN or nil, disabled = not glive,
+                          act = function(c) local n = CW.newGuestCode and CW.newGuestCode(); if n then c:sound("decide"); c:note("New guest code: " .. n .. " (the old one no longer works).") end end }
       end
       out[#out + 1] = { label = "PLAYERS", value = ("%d/%d"):format(n, tonumber(w.cap) or 0),
                         act = function(c) c:push(S.players()) end }
@@ -168,6 +172,7 @@ function S.link(from)
       out[#out + 1] = { label = "COLOSSEUM OPTIONS", act = function(c) c:push(require("src.ui.online.colosseum.ColoOnlineOptions").screen()) end }
     end
     pcall(function() require("src.ui.online.colosseum.ColoDiscord").linkRows(co, out) end) -- discord4: DISCORD (friends, invites)
+    pcall(function() require("src.ui.online.colosseum.ColoAccount").linkRows(co, out) end) -- acct2: LINK HUB NAME, FRIENDS (no Discord needed)
     out[#out + 1] = { label = "MY LOOK", act = function(c) c:push(S.look()) end }
     out[#out + 1] = { label = "SETTINGS", act = function(c) c:push(S.settings()) end }
     if s and client.state == "in" then
@@ -283,7 +288,7 @@ function S.code()
     local x, y = (640 - w) / 2, self.showOsk and 40 or 120
     U.window(ctx, x, y, w, 190, now() - self.t0)
     U.text(ctx, "ENTER A CODE", x + 24, y + 14, U.GOLD)
-    U.text(ctx, "A world code, or a friend's TRADE / BATTLE code (Ctrl+V).", x + 24, y + 48, U.DIM)
+    U.text(ctx, U.fit(ctx, "A world code (+ its GUEST CODE: CODE+GUEST), or a TRADE / BATTLE code.", w - 40), x + 24, y + 48, U.DIM) -- priv3
     local shown = self.buf ~= "" and self.buf or ""
     local caret = (now() % 1 < 0.5) and "_" or ""
     U.text(ctx, U.fit(ctx, shown, w - 60) .. caret, x + 30, y + 88, U.GREEN)
@@ -340,7 +345,7 @@ function S.chat()
     if t:match("%S") then
       local c = co:world().client()
       if c then
-        local ok, why = c:say(t)
+        local ok, why = require("src.online.world.Chat").sayOn(c, t) -- priv1: on the chosen channel (TAB / QUICK CHAT > CHANNEL)
         if not ok then co:note(why) end
       end
     end
@@ -357,6 +362,7 @@ function S.chat()
     end
     if key == "return" or key == "kpenter" then send(co) return true end
     if key == "escape" then co:pop(self) return true end
+    if key == "tab" then require("src.online.world.Chat").cycle(co:world().client(), 1) co:sound("move") return true end -- priv1
     return true
   end
   function self.text(_, co, t)
@@ -397,6 +403,11 @@ function S.chat()
     local tx = x0 + 40 + U.textWidth(ctx, "SAY: ")
     U.text(ctx, U.fit(ctx, self.buf, w - 160) .. caret, tx, y + 14)
     U.text(ctx, count, x0 + 20, y + 14, U.DIM, { align = "right", w = w - 20 })
+    local ChatM = require("src.online.world.Chat") -- priv1: the channel this line goes to
+    local chNow = ChatM.channelNow(co:world().client())
+    if chNow ~= "world" or #ChatM.channelsFor(co:world().client()) > 1 then
+      U.text(ctx, "[" .. ChatM.LABELS[chNow] .. "]  TAB", x0 + 40, y - 18, U.GOLD)
+    end
   end
   return self
 end
@@ -405,13 +416,21 @@ end
 local EMOTE_LABEL = { ["!"] = "EMOTE  !", ["?"] = "EMOTE  ?", heart = "EMOTE HEART",
                       note = "EMOTE NOTE", ["..."] = "EMOTE ...", smile = "EMOTE SMILE" }
 function S.quick()
-  local self = new("quick", { sel = 2 })
+  local self = new("quick", { sel = 3 }) -- priv1: row 2 is CHANNEL now; the first phrase stays the default
   local Chat = require("src.online.world.Chat")
   local list = { { label = "TYPE A LINE...", act = function(c) c:pop(self); c:push(S.chat()) end } }
+  -- priv1: CHANNEL row (pad A / touch / Enter cycles WORLD / TEAM / GROUP / FRIENDS / WHISPER)
+  local chanRow = { label = "CHANNEL: WORLD", act = function(c)
+    Chat.cycle(c:world().client(), 1)
+    c:sound("move")
+  end }
+  function chanRow.refresh(c) chanRow.label = "CHANNEL: " .. Chat.LABELS[Chat.channelNow(c and c:world().client())] end
+  list[#list + 1] = chanRow
+  self.chanRow = chanRow
   for _, ph in ipairs(Chat.PHRASES) do
     list[#list + 1] = { label = ph, act = function(c)
       local cl = c:world().client()
-      if cl then local ok, why = cl:say(ph); if not ok then c:note(why) end end
+      if cl then local ok, why = Chat.sayOn(cl, ph); if not ok then c:note(why) end end -- priv1
       c:pop(self)
     end }
   end
@@ -428,6 +447,7 @@ function S.quick()
   function self.tap(_, co, x, y) return listTap(self, co, x, y, list) end
   function self.draw(_, co, ctx)
     local x0, y0 = U.space(ctx)
+    pcall(chanRow.refresh, co) -- priv1
     self.rects = U.list(ctx, x0 + 24, math.max(y0 + 20, 40), 360, "QUICK CHAT", list, self.sel, now() - self.t0,
                         { visible = 8 })
   end
@@ -637,7 +657,11 @@ function S.settings()
   local closed = false
   self.screen = OS.new(nil, { options = O.options(), persist = function() O.save() end,
                               onClose = function() closed = true end, style = "neutral",
-                              width = 320, height = 240 })
+                              width = 320, height = 240,
+                              openAccount = function(id) -- acct2: LINK HUB ACCOUNT / SHOW RECOVERY CODE rows
+                                local co0 = require("src.colosseum.online.ColoOnline").current
+                                if co0 then co0:push(require("src.ui.online.colosseum.ColoAccount").screen(id == "recovery" and "recovery" or nil)) end
+                              end })
   function self.update(_, co, dt)
     pcall(self.screen.update, self.screen, dt)
     if closed or self.screen.closed then co:pop(self) end

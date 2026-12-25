@@ -20,7 +20,8 @@ return {
   room = "D1_out",
   npcs = {
     { id = "lq09_orwin", char = 14, x = -138, y = 0, z = 148, f = 270, talk = "lq09k.talk_orwin", name = "lq09k.orwin_name", when = KEEP },
-    { id = "lq09_vey", char = 29, x = -172, y = 0, z = 138, f = 90, trainer = "lq09k.vey", sight = 60, name = "lq09k.vey_name",
+    -- town1: -172,138 -> -168,149: inside the drift's collider / the south cairn (spawn-guard scan, 2026-12-23)
+    { id = "lq09_vey", char = 29, x = -168, y = 0, z = 149, f = 90, trainer = "lq09k.vey", sight = 60, name = "lq09k.vey_name",
       when = { all = { { flag = "lq09k.cleared" }, { flag = "lq09k.key", is = false } } } },
   },
   doors = {
@@ -39,9 +40,11 @@ return {
   },
   props = {
     -- the trail's mouth: a wind-cut arch over it, mesa spurs either side, cairns, a rope rail
-    { id = "lq09_arch", piece = "desert.rock_arch", x = -192, y = 0, z = 118, f = 90, scale = 1.25, solid = false, when = KEEP },
-    { id = "lq09_spur_n", piece = "legends.mesa_spur", x = -196, y = 0, z = 90, f = 90, scale = 0.9, when = KEEP },
-    { id = "lq09_spur_s", piece = "legends.mesa_spur", x = -196, y = 0, z = 146, f = 270, scale = 0.9, when = KEEP },
+    { id = "lq09_arch", piece = "desert.rock_arch", x = -196, y = 0, z = 118, f = 90, scale = 0.8, solid = false, when = KEEP }, -- townfit1: -192 / 1.25 -> -196 / 0.8 (its south leg filled the left third of the town camera on the walk to the trail and E6's way, hiding the disc's pylon)
+    -- townfit1: both spurs 12 u further west and 0.9 -> 0.6: at 70 u tall they hid the trail door and E6's way (sweep d LANE
+    -- HIGH) and the south one filled the left of the town camera walking up to the trail
+    { id = "lq09_spur_n", piece = "legends.mesa_spur", x = -208, y = 0, z = 94, f = 90, scale = 0.6, when = KEEP },
+    { id = "lq09_spur_s", piece = "legends.mesa_spur", x = -208, y = 0, z = 142, f = 270, scale = 0.6, when = KEEP },
     { id = "lq09_cairn_n", piece = "desert.rock_stack", x = -180, y = 0, z = 96, f = 20, scale = 0.6, when = KEEP },
     { id = "lq09_cairn_s", piece = "desert.rock_stack", x = -180, y = 0, z = 142, f = 200, scale = 0.55, when = KEEP },
     { id = "lq09_rope", piece = "original2.rope_coil", x = -150, y = 0, z = 150, f = 30, scale = 0.8, solid = false, when = KEEP },

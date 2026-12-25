@@ -215,6 +215,10 @@ local ROWS = {
   { id = "displayName", label = "NAME", long = "DISPLAY NAME", kind = "text", key = "displayName", charset = "name",
     max = Model.NAME_MAX, empty = "TRAINER",
     help = "The name other players see. Empty: your trainer's name." },
+  { id = "account", label = "ACCOUNT", long = "LINK HUB ACCOUNT", kind = "action", -- acct1
+    help = "A unique username on the Link Hub without Discord, with a recovery code for your other devices." },
+  { id = "recovery", label = "RECOVERY", long = "SHOW RECOVERY CODE", kind = "action", -- acct1
+    help = "See this account's recovery code again (signed-in devices only). Anyone with it can take your name." },
   { id = "look", label = "MY LOOK", long = "MY ONLINE LOOK", kind = "action",
     help = "The character and colour other players see you as in worlds and link rooms." },
   { id = "connTest", label = "CONN TEST", long = "CONNECTION TEST", kind = "action",
@@ -386,6 +390,11 @@ function OnlineSettings:valueText(row)
   end
   if row.id == "privacy" then return Model.codesShowIp(s) and "IN CODES" or "LAN ONLY" end
   if row.id == "status" then return self:statusWord() end
+  if row.id == "account" then -- acct1
+    local okA, A = pcall(require, "src.online.accounts.Account")
+    local rec = okA and A.current() or nil
+    return rec and rec.name or "NONE"
+  end
   return ""
 end
 
@@ -442,6 +451,23 @@ end
 function OnlineSettings:activate(row)
   if row.kind == "toggle" then return self:step(row, 1) end
   if row.kind == "number" or row.kind == "text" then return self:beginEdit(row) end
+  if row.id == "account" or row.id == "recovery" then -- acct1: Link Hub account (AccountScreen)
+    if not (self.game and self.game.stack) then -- acct2: hosts without a game stack (Colosseum / XD windows) open it themselves
+      if self.opts.openAccount then self.opts.openAccount(row.id) end
+      return
+    end
+    local scr = require("src.ui.online.AccountScreen").open(self.game, { style = self.styleKind, width = self.width, height = self.height })
+    if row.id == "recovery" then
+      if not require("src.online.accounts.Account").current() then
+        scr:say("Not signed in on this device: CREATE A NAME or RECOVER WITH CODE first.", true)
+      elseif scr.page == "menu" then
+        scr:activate(scr:rowById("show")) -- SHOW RECOVERY CODE, behind its confirm (acct2: FRIENDS is row 1 now)
+      else
+        scr.wantShow = true -- after the sign-in check
+      end
+    end
+    return
+  end
   if row.id == "look" then
     local game = self.game
     if not (game and game.data and game.data.sprites and game.stack) then
@@ -1041,7 +1067,7 @@ function OnlineSettings:drawList()
     elseif selected then
       self._arrows = nil
     end
-    if row.kind == "action" then value = "" end
+    if row.kind == "action" and row.id ~= "account" then value = "" end -- acct1: the account row shows the name
     style:text(value, vx, ty, valueColor)
   end
   if self.scroll + L.visible < #self.rows then

@@ -34,9 +34,26 @@ uniform mat4 viewProj;
 uniform float flipY;
 uniform float zBias; // zfight1: a part's depth pull toward the camera (NDC units x w; 0 = none: the vanilla draw is unchanged)
 attribute vec4 VertexNormal;
+uniform float windT; // foliage1: the road ground cover's wind clock / fade depths (road/Foliage1; windFade.y = 0: off)
+uniform vec2 windFade;
+uniform vec3 windDir; // foliage2: the weather's wind (x, z = where it blows, strength; 0 = round 1's sway)
+vec3 foliageMove(vec3 q, float k)
+{
+    float ws = windDir.z; float on = step(0.001, ws); // foliage2
+    float ph = windT * (1.6 + 1.4 * ws) + q.x * 0.011 + q.z * 0.007 - (q.x * windDir.x + q.z * windDir.y) * 0.010 * on; // foliage2: waves travel downwind
+    float g = sin(ph) * 0.6 + sin(ph * 2.3 + q.z * 0.02) * 0.25;
+    float amp = mix(1.0, 0.5 + 1.2 * ws, on); // foliage2
+    float gust = k * k * 2.6 * ws * (0.7 + 0.3 * sin(ph * 0.37)); // foliage2: a steady downwind lean with gusts
+    q.x += k * k * 1.8 * g * amp + windDir.x * gust; // foliage2: amp / lean
+    q.z += k * k * 1.2 * cos(ph * 0.8 + q.x * 0.01) * amp + windDir.y * gust; // foliage2: amp / lean
+    float d = (viewProj * vec4(q, 1.0)).w;
+    q.y -= step(0.01, k) * 30.0 * clamp((d - windFade.x) / max(windFade.y - windFade.x, 1.0), 0.0, 1.0);
+    return q;
+}
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vNormal = VertexNormal.xyz * 2.0 - 1.0;
+    if (VertexNormal.w > 0.04 && VertexNormal.w < 0.96 && windFade.y > 0.0) { vertex_position.xyz = foliageMove(vertex_position.xyz, max(VertexNormal.w - 0.06, 0.0) / 0.88); } // foliage1: only the cover's vertices (w byte 15..239); every other model has w 0
     vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);
     p.y *= flipY;
     p.z -= zBias * p.w;
@@ -49,6 +66,7 @@ CM.PIXEL = [[
 uniform vec4 diffuse;
 uniform vec2 uvScale;
 uniform vec2 uvOffset;
+uniform vec4 uvClampBox; // and1: x / y 1 = GX CLAMP on S / T (emulated in the shader), z / w the half texel (0 = off)
 uniform vec3 lightDir;
 uniform float useTexture;
 uniform float lambert;
@@ -68,12 +86,15 @@ uniform vec3 lightDir2;
 uniform vec3 lightCol0;
 uniform vec3 lightCol1;
 uniform vec3 lightCol2;
+uniform vec3 lightDir3; // xd39o19: a 4th infinite light (XD battle stages carry 4; colour 0 = none, Colosseum unchanged)
+uniform vec3 lightCol3;
 vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
 {
     vec3 n = normalize(vNormal);
     vec3 vn = normalize(viewRot * n);
     vec2 suv = vec2(vn.x * 0.5 + 0.5, 0.5 - vn.y * 0.5);
     vec2 buv = sphereBase > 0.5 ? suv : uv * uvScale + uvOffset;
+    buv = mix(buv, clamp(buv, uvClampBox.zw, vec2(1.0) - uvClampBox.zw), uvClampBox.xy); // and1: GX clamp without the sampler (Android showed clamp eyes repeated)
     vec4 texel = useTexture > 0.5 ? Texel(tex, buv) : vec4(1.0);
     vec4 c = texel * colour * diffuse;
     if (rgbMask > 0.5) { c = vec4(texel.rgb, max(texel.r, max(texel.g, texel.b)) * colour.a); }
@@ -86,7 +107,8 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
     if (c.a < alphaCut) { discard; }
     if (lit > 0.5) {
         vec3 li = ambLight + lightCol0 * max(dot(n, lightDir0), 0.0)
-            + lightCol1 * max(dot(n, lightDir1), 0.0) + lightCol2 * max(dot(n, lightDir2), 0.0);
+            + lightCol1 * max(dot(n, lightDir1), 0.0) + lightCol2 * max(dot(n, lightDir2), 0.0)
+            + lightCol3 * max(dot(n, lightDir3), 0.0); // xd39o19
         c.rgb *= min(li, vec3(1.0));
     }
     float l = mix(1.0, 0.45 + 0.55 * max(dot(n, -lightDir), 0.0), lambert);
@@ -200,6 +222,7 @@ function CM.fromBytes(bytes, texCache)
     -- does not mark XLU are blended too (CM.blendOf)
     local part = self.parts[#self.parts]
     part.blend = CM.blendOf(mat.pe)
+    part.peSrc = mat.pe and mat.pe.src or nil -- xd39s: the GX source factor (1 ONE: the colour adds unscaled by its alpha; CM.ADD_ONE39)
     part.colormap40 = mat.pe and mat.pe.colormap or nil -- xd40b5: the base TObj's colour op kept on the part (an env-only material's REFLECTION op: Xd40Bfx's armour rule)
     if CM.partRule40 then pcall(CM.partRule40, part) end -- xd40b5: set by XD's newGame only (src/xd/init.lua; Colosseum's clears it)
     if part.blend then part.translucent = true end
@@ -253,6 +276,38 @@ function CM.load(cache, file, texCache)
   return CM.fromBytes(bytes, texCache)
 end
 
+-- and1 (ANDROID-RENDER-1, user report: on an Android phone battle models' clamp-wrapped textures - LOTAD's eyes,
+-- ESPEON's jewel, many others - showed REPEATED across the face; the eye parts' UVs run past 0..1, e.g. LOTAD
+-- u -1.14..1.73, and GX CLAMP shows one eye). The sampler state alone did not hold on the device, so a clamped
+-- axis is also clamped in the pixel shader to [half texel, 1 - half texel] - exactly CLAMP_TO_EDGE at mip 0, a
+-- no-op where the sampler already clamps (desktop pixels unchanged). REPEAT / MIRROR axes are left to the sampler.
+-- uvClampBox = { clampS, clampT, halfTexelS, halfTexelT }; all 0 = off (the uniform's default).
+CM.CLAMP_EMU = true
+CM.CLAMP_OFF = { 0, 0, 0, 0 }
+local clampHas = setmetatable({}, { __mode = "k" })
+function CM.hasClampBox(sh)
+  local v = clampHas[sh]
+  if v == nil then
+    local ok, r = pcall(sh.hasUniform, sh, "uvClampBox")
+    v = (ok and r) and true or false
+    clampHas[sh] = v
+  end
+  return v
+end
+-- the part's box (cached on the part; a new image / wrap makes a new one)
+function CM.clampBox(p)
+  local img = p.image
+  local cs, ct = p.wrapS == "clamp", p.wrapT == "clamp"
+  if not img or not (cs or ct) then return CM.CLAMP_OFF end
+  local c = p._and1Box
+  if c and c.img == img and c.ws == p.wrapS and c.wt == p.wrapT then return c.box end
+  local okD, w, h = pcall(img.getDimensions, img)
+  if not okD then return CM.CLAMP_OFF end
+  local box = { cs and 1 or 0, ct and 1 or 0, 0.5 / math.max(1, w), 0.5 / math.max(1, h) }
+  p._and1Box = { img = img, ws = p.wrapS, wt = p.wrapT, box = box }
+  return box
+end
+
 -- viewProj: 16 numbers row-major; opts: flipY, lightDir, lambert (0/1),
 -- texMatrix (bool: apply the material uv scale)
 function CM:draw(viewProj, opts)
@@ -279,8 +334,8 @@ function CM:draw(viewProj, opts)
   local lights = opts.lights
   if lights then
     sh:send("ambLight", lights.amb or { 0.3, 0.3, 0.3 })
-    for i = 0, 2 do
-      local l = lights.inf and lights.inf[i + 1]
+    for i = 0, 3 do -- xd39o19: + slot 3, only for a set marked four19 (XD battle: src/xd/Xd39BLight); else colour 0 as before
+      local l = lights.inf and (i < 3 or lights.four19) and lights.inf[i + 1]
       sh:send("lightDir" .. i, l and { l[1], l[2], l[3] } or { 0, 1, 0 })
       sh:send("lightCol" .. i, l and { l[4], l[5], l[6] } or { 0, 0, 0 })
     end
@@ -325,6 +380,9 @@ function CM:draw(viewProj, opts)
   local zbOk = sh.hasUniform and sh:hasUniform("zBias")
   local lastZb = 0
   if zbOk then sh:send("zBias", 0) end
+  if self.hasSway then local F1 = package.loaded["src.colosseum.plus.road.Foliage1"]; if F1 and sh.hasUniform and sh:hasUniform("windFade") then F1.send(sh) end end -- foliage1: the road cover's wind / fade (a mesh marked by RoadOffroad1.markNoCast)
+  local clampOk = CM.CLAMP_EMU ~= false and CM.hasClampBox(sh) -- and1
+  local lastBox = nil -- and1
   local S23d = package.loaded["src.colosseum.models.Sky23"] -- xd23 sky
   for _, p in ipairs(parts) do
     if S23d then S23d.cur = p end -- xd23 sky: the part being drawn (GfxSurface's backdrop test)
@@ -339,7 +397,7 @@ function CM:draw(viewProj, opts)
     end
     if z14 and p.zRec then g.setDepthMode(p.zFunc, p.zWrite) -- models r14: palm fronds / hair / cloth (XLU that still updates z) write depth as on the disc (models/ZMode14)
     else g.setDepthMode("lequal", (not xlu or (z14 and p.xluZ == true)) and not p.noZUpdate) end
-    if p.blend and not opts.noBlend then g.setBlendMode(p.blend, p.blend == "multiply" and "premultiplied" or "alphamultiply")
+    if p.blend and not opts.noBlend then g.setBlendMode(p.blend, (p.blend == "multiply" or (CM.ADD_ONE39 and p.blend == "add" and p.peSrc == 1)) and "premultiplied" or "alphamultiply") -- xd39s: GX add with source factor ONE (XD only: CM.ADD_ONE39, src/xd/init.lua) - XD D2_valley_1's red tower lights (diffuse 255,0,0 alpha 128) added at half strength read pink, Dolphin bright red
     else g.setBlendMode("alpha") end
     -- round 4: the PObjs' GX cull mode. GX's front faces wind the other
     -- way round from GL's (as Dolphin maps it): drawn into a canvas with
@@ -361,12 +419,17 @@ function CM:draw(viewProj, opts)
     sh:send("rgbMask", p.mask and 1 or 0)
     if CM.partHook then CM.partHook(sh, p) end -- gfx: per-part uniforms (render/gfx/GfxTev: the TObj TEV colour stage)
     if p.image then
-      pcall(p.image.setWrap, p.image, p.wrapS, p.wrapT)
+      local tw = CM.SAMPLER_WRAP_TEST -- and1: (debug only) force the sampler's wrap, to show the shader clamp alone
+      pcall(p.image.setWrap, p.image, tw or p.wrapS, tw or p.wrapT)
       mesh:setTexture(p.image)
       sh:send("useTexture", 1)
     else
       mesh:setTexture()
       sh:send("useTexture", 0)
+    end
+    if clampOk then -- and1: GX CLAMP also in the shader (Android showed clamp-wrapped eyes / jewels repeated)
+      local box = CM.clampBox(p)
+      if box ~= lastBox then sh:send("uvClampBox", box); lastBox = box end
     end
     if opts.texMatrix then
       sh:send("uvScale", p.uvScale); sh:send("uvOffset", p.uvOffset)
@@ -387,6 +450,7 @@ function CM:draw(viewProj, opts)
     calls = calls + 1
   end
   if S23d then S23d.cur = nil end -- xd23 sky
+  if clampOk and lastBox ~= CM.CLAMP_OFF then sh:send("uvClampBox", CM.CLAMP_OFF) end -- and1: other draws with this shader start unclamped
   g.setDepthMode()
   g.setBlendMode("alpha")
   g.setMeshCullMode("none")

@@ -52,7 +52,7 @@ local function utf8(c)
 end
 
 -- one string at offset o -> UTF-8 with control codes as "\1" .. byte
-function M.string(s, o)
+function M.string(s, o, extra) -- xd30c: extra = { [code] = argument bytes } on top of ARG_BYTES (XD's 0x09; nil for Colosseum)
   local out = {}
   local p = o
   for _ = 1, 65536 do
@@ -62,8 +62,10 @@ function M.string(s, o)
     if c == 0xFFFF then
       local k = s:byte(p + 1)
       if not k then break end
-      p = p + 1 + (M.ARG_BYTES[k] or 0)
+      local a1 = s:byte(p + 2) -- xd31c: the first argument byte (extra.keep)
+      p = p + 1 + ((extra and extra[k]) or M.ARG_BYTES[k] or 0) -- xd30c: + extra
       if k ~= 0x08 then out[#out + 1] = M.CTRL .. string.char(k) end -- r50: the colour code is dropped (a kept CTRL 0x08 marks text decoded before)
+      if extra and extra.keep and extra.keep[k] and a1 and a1 < 8 then out[#out + 1] = M.CTRL .. string.char(0xF0 + a1) end -- xd31c: XD's code 0x07 keeps its font id as "\1" .. char(0xF0 + id) (Xd51Font)
     elseif c >= 0xD800 and c < 0xE000 then
       out[#out + 1] = "?"
     else
@@ -74,14 +76,14 @@ function M.string(s, o)
 end
 
 -- the whole table: { [id] = text } (or nil, why)
-function M.decode(s)
+function M.decode(s, extra) -- xd30c: extra argument-byte rows (M.string)
   if type(s) ~= "string" or #s < 0x10 then return nil, "too short for a message table" end
   local n = u16(s, 4)
   if 0x10 + n * 8 > #s then return nil, "message index outside the file" end
   local out = {}
   for i = 0, n - 1 do
     local id, off = u32(s, 0x10 + i * 8), u32(s, 0x14 + i * 8)
-    if off and off < #s then out[id] = M.string(s, off) end
+    if off and off < #s then out[id] = M.string(s, off, extra) end -- xd30c: extra
   end
   return out
 end

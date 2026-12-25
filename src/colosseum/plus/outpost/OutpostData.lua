@@ -303,5 +303,9 @@ M.RULES = {
 require("src.colosseum.plus.outpost.OutpostData2").extend(M) -- build2: tools x tiers, veins, steel, gating, tokens (outpost/OutpostData2)
 require("src.colosseum.plus.outpost.OutpostData3").extend(M) -- build3: the editor's modular kit, levels, R10-R14 gathering, node looks (outpost/OutpostData3)
 require("src.colosseum.plus.outpost.OutpostData4").extend(M) -- build4: the animated door, 4,000 pieces, performance budgets / LOD classes, the basement pit (outpost/OutpostData4)
+require("src.colosseum.plus.outpost.OutpostData8").extend(M) -- build8: claim anywhere (every land road), the BIG CLAIM upgrade, route resource spots (outpost/OutpostData8)
+require("src.colosseum.plus.outpost.OutpostData13").extend(M) -- build13: house kits, yard / town pieces, the game's own props by level (outpost/OutpostData13)
+require("src.colosseum.plus.outpost.OutpostData17").extend(M) -- build17: nine new node kinds (boulder, rich seam, coal, gravel, cactus, log, driftwood, quartz, scrap), the resource field's tables, the ice road gathers (outpost/OutpostData17)
+require("src.colosseum.plus.outpost.OutpostData14").extend(M) -- build14: OPEN / WARP doors, the rooms behind doors (shell rows), the collision audit's fixes (outpost/OutpostData14)
 
 return M

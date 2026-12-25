@@ -158,10 +158,14 @@ function M.natives(s, nat)
   -- xd10: 38.22 (room, entry) moves the player to room `room` (a floor id: the rooms' rid),
   -- as the scenes do after their last line (D2_valley_1's booth_battle_3 -> 21 = D2_pc_1F;
   -- check_shrine -> 129). The entry: RECONSTRUCTED as the room's entry (1-based, at least 1)
-  cls(38)[22] = function(_, _, n)
+  cls(38)[22] = function(_, th, n)
     local f = s.f
     local ev = f and f.events
     local rid, entry = A(n, 1), A(n, 2)
+    if ev and ev.phase and th and s.wait then -- xd45s: a warp still fading in (D6_out_all right after the ROBO KYOGRE) dropped this floor change and the room waited for ever: wait for it instead
+      local r = s:wait(th, "floor22", nil, function() return not ev.phase end)
+      if r == require("src.xd.XdScriptVM").BLOCK then return r end
+    end
     for i, rec in ipairs(f and f.rooms or {}) do
       if rec.field and rec.field.rid == rid and rec.archive == rec.name then
         if ev and not ev.phase then

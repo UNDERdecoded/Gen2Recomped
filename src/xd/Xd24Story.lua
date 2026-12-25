@@ -154,6 +154,7 @@ function M.installNatures()
         local nat = tl and M.natureOf(tl[1])
         if src and nat then src.nature = nat; M.stats.natures = M.stats.natures + 1 end
         if src and tl and tl[1] then local gb = math.floor(tl[1] / 2) % 4; src.gender = (gb == 0 and "m") or (gb == 1 and "f") or false end -- xd20 (r28 menus): the deck row's gender bits ((+0x1E >> 1) & 3, 0x8028BAE8): 0 male, 1 female, else none (the HP box's byte +0x28)
+        if src and sh and src.gender == nil then src.gender = require("src.xd.Xd50Hud").shadowGender(d, m.sp, sh.id) end -- xd50m: a Shadow POKeMON's story row has +0x1E / +0x1F = 0 (no tail): its gender from a PID-like roll on the species' ratio (Dolphin d395g1: SWELLOW female; the port drew every one male)
       end
     end
     return out
@@ -249,6 +250,7 @@ function M.natives(s, nat)
     local rid
     for _, rec in ipairs(s.f and s.f.index and s.f.index.rooms or {}) do if (rec.archive or rec.name) == want and rec.field and rec.field.rid then rid = rec.field.rid end end
     if s.log then pcall(s.log, s, ("xd24 38.63 (%d): the ROBO KYOGRE crossing -> %s (floor %s)"):format(k, tostring(want), tostring(rid))) end
+    do local K45 = require("src.xd.Xd45Kyogre"); if K45.ON and not s.floorAsked and K45.begin(s, k) then s.floorAsked = true; M.stats.crossings = (M.stats.crossings or 0) + 1; th.done = true; return VM.BLOCK end end -- xd45s: the crossing scene (floor 0x3A9, src/xd/Xd45Kyogre: its own floor change at the end)
     if not rid then return 0 end
     M.stats.crossings = (M.stats.crossings or 0) + 1
     if not s.floorAsked then
@@ -385,6 +387,7 @@ function M.install(XS)
   pcall(function() require("src.xd.Xd28Dark").install() end) -- xd28s: an unpurified Shadow LUGIA's own model (row 0x1A1, pkx_darklugia)
   pcall(function() require("src.xd.Xd28Ending").install(XS) end) -- xd28s
   pcall(function() require("src.xd.Xd34Cam").install(XS) end) -- xd34s: the field camera from the room's camera rows
+  pcall(function() require("src.xd.Xd35Spot").install(XS) end) -- xd35s: the POKe SPOTs' timer (runs once a spots table is known)
   pcall(function() require("src.xd.Xd28Post").install(XS) end) -- xd28s: the ORRE COLOSSEUM desk's menus (40.23 / 40.29 / 0.151): floor 183 (the ending movie) / 927 (the save question, the staff roll)
   local okW, W23 = pcall(require, "src.xd.Xd23Story")
   if okW and W23 then

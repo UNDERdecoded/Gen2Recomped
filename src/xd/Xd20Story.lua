@@ -426,10 +426,13 @@ function M.natives(s, nat)
     return VM().V(require("src.xd.XdScriptCode").T.VECTOR, { p[1], p[2], p[3] })
   end
   cls(43)[28] = function(_, _, n) M.count(s, "43.28"); local it = s.state and s.state.items; return it and it[A(n, 1)] or 0 end
-  cls(60)[16] = function(_, _, n) M.count(s, "60.16"); if s.state then M.putSnacks(s.state, A(n, 1)) end; return 0 end
-  cls(60)[19] = function(_, _, n) M.count(s, "60.19"); return s.state and M.spot(s.state, A(n, 1)).snacks or 0 end
-  cls(60)[17] = function() M.count(s, "60.17"); return 0 end
-  cls(60)[20] = function() M.count(s, "60.20"); return 0 end
+  local SP = require("src.xd.Xd35Spot") -- xd35s: the POKe SPOTs from code (60.16 .. 60.20)
+  cls(60)[16] = function(_, _, n) M.count(s, "60.16"); return s.state and SP.putSnacks(s.state, A(n, 1)) or 0 end -- xd35s
+  cls(60)[19] = function(_, _, n) M.count(s, "60.19"); return s.state and SP.spot(s.state, A(n, 1)).snacks or 0 end
+  cls(60)[17] = function(_, _, n) M.count(s, "60.17"); return s.state and SP.spot(s.state, A(n, 1)).species or 0 end -- xd35s
+  cls(60)[18] = function(_, _, n) M.count(s, "60.18"); if s.state then SP.setSnacks(SP.spot(s.state, A(n, 1)), A(n, 2)); s.state.dirty = true end; return 0 end -- xd35s
+  cls(60)[20] = function(_, _, n) M.count(s, "60.20"); local sp = s.state and SP.spot(s.state, A(n, 1)); if not (sp and sp.species ~= 0) then return 0 end; return SP.shiny(sp.pid or 0, s.state.trainerId or 0) end -- xd35s
+  do local o45 = cls(45)[19]; cls(45)[19] = function(vm, th, n) if s.rec and s.rec.archive and SP.ROOMS[s.rec.archive] then M.count(s, "45.19"); pcall(SP.tray, s, A(n, 2), A(n, 1)); return 0 end; return o45 and o45(vm, th, n) or 0 end end -- xd41s: a POKe SPOT room's 45.19 = the tray's clip (snack count, Xd35Spot.tray); xd42s: + the handle (arg 1, the room set)
   cls(35)[60] = function(_, _, n) M.count(s, "35.60"); local a = s:actorOf(n.recv); pcall(M.emote, s, a, A(n, 1)); return 0 end
   cls(35)[88] = function(_, _, n) M.count(s, "35.88"); local a = s:actorOf(n.recv); if not a then return 0 end; a.ready20 = true; return 1 end
   cls(38)[21] = function(_, _, n)

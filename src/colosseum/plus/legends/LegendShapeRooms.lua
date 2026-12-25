@@ -967,4 +967,5 @@ return {
   },
 }
 end)()
+do local okL, LS = pcall(require, "src.colosseum.plus.league.LeagueShapes"); if okL and type(LS) == "table" then for k, v in pairs(LS) do if M[k] == nil then M[k] = v end end end end -- league1: VICTORY ROAD's cave plans (league/LeagueShapes)
 return M

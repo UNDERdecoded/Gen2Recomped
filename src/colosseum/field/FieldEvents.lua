@@ -318,7 +318,8 @@ function E:draw(L)
   local f = self.f
   -- touch A button (phones, or once the screen was touched)
   if love.touch and (#love.touch.getTouches() > 0 or f.stick or (love.system.getOS() == "Android" or love.system.getOS() == "iOS"))
-    and (f.stick or require("src.colosseum.ColoInput9").touchUi()) then -- road9: hidden while a pad / the keyboard is in use (ColoInput9)
+    and (f.stick or require("src.colosseum.ColoInput9").touchUi())
+    and not (function() local HB = package.loaded["src.colosseum.plus.ux.HudBlock"]; return HB and HB.overlayHold and HB.overlayHold() end)() then -- road9: hidden while a pad / the keyboard is in use (ColoInput9) -- hud3: and under a full-screen menu
     local b = self:aButton(L)
     g.setColor(1, 1, 1, 0.16)
     g.circle("fill", b.x + b.r, b.y + b.r, b.r)

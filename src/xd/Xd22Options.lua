@@ -49,6 +49,8 @@ O.EL = { bands = { 0x56, 0x57, 0x58 }, stereo = 0x5B, mono = 0x5C, on = 0x5D, of
   exitBtn = 0x5A }
 O.HELP = { 17127, 17128, 17129 }
 O.TITLE, O.ASK_SAVE = 17487, 17495
+O.HELP_DX52 = -5 -- xd52m; xd53m FILMED run t53a: help ink 91..520 = Dolphin t50opt f400 91..521
+O.TEXT_DY51, O.HELP_SC51, O.HELP_DY51 = 2, 1, -6 -- xd51m: font 1 labels' extra y, the disc page's help scale / extra y (Xd51Font; y RECONSTRUCTED: run t51a ink vs Dolphin t50opt f400)
 O.YESNO_AT = { 60, 220 }
 O.FADE_IN, O.FADE_OUT = 0.1, 0.2
 O.PART = { band = 0x3E9, box = 0x3F9, arrow = 0x3FA }
@@ -402,11 +404,11 @@ function O:update(dt)
   end
 end
 
-function O:say(t, x, y, sc, col, ox, oy, s)
+function O:say(t, x, y, sc, col, ox, oy, s, font) -- xd51m: + font (a code 0x07 label: Xd51Font.FONT7)
   if not (self.ui and t and t ~= "") then return end
-  self.ui.g:text(0, t, ox + x * s, oy + y * s, { scale = sc * s, color = col or { 1, 1, 1, 1 } })
+  self.ui.g:text(font or 0, t, ox + x * s, oy + y * s, { scale = sc * s, color = col or { 1, 1, 1, 1 } })
 end
-function O:width(t, sc) return self.ui and self.ui.g:textWidth(0, t or "") * sc or 0 end
+function O:width(t, sc, font) return self.ui and self.ui.g:textWidth(font or 0, t or "") * sc or 0 end -- xd51m: + font
 -- wrap a note to the help box's width (the disc font's widths)
 function O:wrap(t, w, sc)
   local lines, cur = {}, ""
@@ -455,6 +457,7 @@ function O:draw()
         if i == O.EL.title then
           local t = self:msg(O.TITLE, "OPTIONS")
           if not disc then t = t .. "  -  " .. (O.PAGES[self.page].title or "") end
+          if self.titleText then t = self.titleText end -- xdrun1: a run-modes panel's own title (src/xd/XdRun.panel)
           self:say(t, x, y, 0.95, { 1, 1, 1, a }, ox, oy, s)
           return
         end
@@ -462,9 +465,15 @@ function O:draw()
         if not disc then return end
         local t = self:msg(el.e.text, "")
         local sc = (h >= 22 and 0.95 or 0.9)
+        -- xd51m: a "\1\7" label = the game's font 1 at scale 1 (Xd51Font: Dolphin t50opt f400 Rumble Feature 165 px = font 1's 168)
+        local X51 = require("src.xd.Xd51Font")
+        local f51 = X51.font7(self.text[el.e.text]) -- xd52m: the kept argument when the cache has it, else FONT7
+        if f51 then f51 = X51.resolve(self.ui, f51) end
+        if f51 then sc = 1 end
+        local dy51 = f51 and O.TEXT_DY51 or 0
         -- labels at their element (the value words centred in the outline's band: the disc's frame)
-        if i == 0x61 or i == 0x64 then self:say(t, x, y - O.TEXT_DY, sc, { 1, 1, 1, a }, ox, oy, s)
-        else self:say(t, x + (w - self:width(t, sc)) / 2, y - O.TEXT_DY, sc, { 1, 1, 1, a }, ox, oy, s) end
+        if i == 0x61 or i == 0x64 then self:say(t, x, y - O.TEXT_DY + dy51, sc, { 1, 1, 1, a }, ox, oy, s, f51)
+        else self:say(t, x + (w - self:width(t, sc, f51)) / 2, y - O.TEXT_DY + dy51, sc, { 1, 1, 1, a }, ox, oy, s, f51) end
       end,
       -- the help element 0x68 has no text id (0x800A711C sets its text by row): drawn here
       other = function(el, x, y, w, h, a) if el.i == O.EL.help then self:drawHelp(x, y, w, a, ox, oy, s, disc, rows) end end })
@@ -483,11 +492,13 @@ function O:drawHelp(x, y, w, a, ox, oy, s, disc, rows)
     local r = rows and rows[self.sel or 0]
     note = self.note or (r and (r.note or (r.e and r.e.note))) or ""
   end
-  local sc = disc and 0.9 or 0.8
+  local sc = disc and O.HELP_SC51 or 0.8 -- xd51m: 0.9 -> 1 (Dolphin t50opt f400: 430 px = font 0's 434 at scale 1)
   local lh = disc and 30 or 19
   local lines = {}
   for part in (note or ""):gmatch("[^\n]+") do for _, l in ipairs(self:wrap(part, w - 8, sc)) do lines[#lines + 1] = l end end
-  for li = 1, math.min(disc and 2 or 3, #lines) do self:say(lines[li], x + 4, y - O.TEXT_DY + (li - 1) * lh, sc, { 1, 1, 1, a }, ox, oy, s) end
+  local dy51 = disc and O.HELP_DY51 or 0 -- xd51m
+  local dx52 = disc and O.HELP_DX52 or 0 -- xd52m: run t52b ink 5 px right of Dolphin t50opt f400 (96 vs 91)
+  for li = 1, math.min(disc and 2 or 3, #lines) do self:say(lines[li], x + 4 + dx52, y - O.TEXT_DY + dy51 + (li - 1) * lh, sc, { 1, 1, 1, a }, ox, oy, s) end
 end
 
 -- the header's page mark: "L  2 / 6  R" at the header's right (the port's)
@@ -518,13 +529,15 @@ function O:drawRows(ox, oy, s, rows)
         local a = self.portAlpha[i] or 0
         if a > 0 and self.doc then W.drawPart(self.f, self.doc, O.PART.band, 0, by, 640, R.bandH, { 255, 255, 255, a }, ox, oy, s) end
         local dim = r.kind == "gfx" and r.e.section == "NEXT-GEN" and r.id ~= "nextgen" and not GS().get(gdoc, "nextgen")
+        if r.greyFn then dim = r.greyFn() end -- xdrun1: XdRun's rows (a Nuzlocke option while NUZLOCKE is off)
         local lab = r.label
         if r.kind == "opt" then lab = OS().rowLabel(r.e) elseif r.kind == "gfx" then lab = r.e.label end
         local la = dim and 0.45 or 1
         local sc = 0.85
         self:say(lab, R.labelX, by + (R.bandH - 22 * sc) / 2, sc, { 1, 1, 1, la }, ox, oy, s)
         local v
-        if r.tex then v = require("src.colosseum.tex.TexWhole1").valueText(r.tex, self.f) -- texwhole1
+        if r.valueFn then v = r.valueFn() -- xdrun1: XdRun's rows (ON / OFF, SET, START's summary)
+        elseif r.tex then v = require("src.colosseum.tex.TexWhole1").valueText(r.tex, self.f) -- texwhole1
         elseif r.kind == "action" then v = "OPEN"
         elseif r.kind == "opt" then v = OS().label(r.id, OS().get(OS().doc(), r.id))
         else

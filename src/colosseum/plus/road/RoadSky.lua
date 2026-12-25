@@ -28,14 +28,16 @@ M.stats = { draws = 0, err = nil }
 M.R = 60000
 
 local SH = [[
+varying vec3 vDir;
+#ifdef VERTEX
+// and1: the vertex-only uniforms inside VERTEX - declared for both stages they got highp (vertex) vs mediump (pixel) and
+// OpenGL ES refuses to link ("precision mismatch between shaders for uniform"): no sky at all on GLES
 uniform mat4 viewProj;
 uniform float flipY;
 uniform vec3 eye;
-varying vec3 vDir;
-#ifdef VERTEX
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
-    vDir = vertex_position.xyz;
+    vDir = vertex_position.xyz / 60000.0; // and1: unit-sized (the dome is r 60,000): GLES pixel shaders are mediump (fp16, max 65504) and normalize() of the raw vector overflowed - the whole dome one flat haze colour (Android: a red / orange sky on the desert road)
     vec4 p = viewProj * vec4(vertex_position.xyz + eye, 1.0);
     p.y *= flipY;
     p.z = p.w * 0.99999; // on the far plane: everything else draws over it

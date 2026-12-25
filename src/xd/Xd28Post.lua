@@ -105,6 +105,8 @@ function M.install(XS)
     return nat
   end
   pcall(function() require("src.xd.Xd29Colo").install(XS) end) -- xd29s: the ORRE COLOSSEUM's battles (43.39, 40.72 / 40.74, 40.70 / 40.71)
+  pcall(function() require("src.xd.XdPg1Mt").install(XS) end) -- xdpost1: MT. BATTLE's 100-win run (43.37 gifts, 43.52, 43.55 / 43.56 party snapshot, 43.60 ribbons)
+  pcall(function() require("src.xd.XdPost2").install(XS) end) -- xdpost2: missed Shadows (state 2), MIROR B.'s teams (115 / 423) + rounds, 43.64 = the Shadow rows (XDPOST2=0 off)
 end
 
 return M

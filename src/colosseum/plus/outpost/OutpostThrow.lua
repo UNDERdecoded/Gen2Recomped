@@ -237,14 +237,58 @@ end
 
 -- the POKeMON chip (bottom left, over the tool chip) + the THROW button (touch)
 M.throwRect, M.chipRect = nil, nil
+-- build7: while the touch controls are up, the THROW button's rect just under the touch pad's L button (its saved place /
+-- size from front/TouchLayout13, the + profile); nil when touch is not the input (throw1: THROW hidden then); L hidden -> the safe rect's top-left corner
+-- throw1 (user, phone: "the touch THROW button is still in the bottom right... top left, and only showing when the touch
+-- screen input is active"): THROW is a TOUCH button only - drawn (and tappable) only while touch is the input in use
+-- (ColoInput9.touchUi: a phone starts in touch; a pad / key press hides it, the next finger on the screen brings it back).
+-- With a pad or the keyboard the POKeMON chip's legend (LB / R-CLICK) is the hint. The old bottom-right place is gone.
+function M.touchOn()
+  local okC, CI = pcall(require, "src.colosseum.ColoInput9")
+  return okC and CI.touchUi and CI.touchUi() == true or false
+end
+-- the top-left corner of the safe rect (the fallback when L is hidden in the player's layout)
+function M.topLeft(bw, bh)
+  local okS, ox, oy, sw = pcall(function() return require("src.core.SafeArea").rect() end)
+  if not (okS and sw and sw > 0) then ox, oy = 0, 0 end
+  local pad = math.max(10, math.floor(bh * 0.25))
+  return { ox + pad, oy + pad, bw, bh }
+end
+function M.underL(bw, bh)
+  if not M.touchOn() then return nil end -- throw1 (same test as before, one place)
+  local ok, c, st = pcall(function() -- throw1: + the stick (st)
+    local TL = require("src.colosseum.front.TouchLayout13")
+    local okS, ox, oy, sw, sh = pcall(function() return require("src.core.SafeArea").rect() end)
+    if not (okS and sw and sw > 0) then ox, oy = 0, 0; sw, sh = love.graphics.getDimensions() end
+    local lay = TL.layout((TL.profile(TL.doc(), "plus")), ox, oy, sw, sh)
+    return lay and lay.l, lay and lay.stick
+  end)
+  if not (ok and c and not c.hidden) then return M.topLeft(bw, bh) end -- throw1: L hidden / no layout: still top left, never the old bottom-right place
+  local w = math.max(bw * 0.8, math.min(bw, c.w * 1.1))
+  local h = math.min(bh, w * 0.56)
+  local r = { c.cx - w / 2, c.cy + c.h * 0.6 + 6, w, h } -- (below L's touch slop, Touch13.SLOP 1.2, so a tap never presses L)
+  -- throw1: portrait (L sits low, over the stick) / a moved stick: when "under L" would cover the stick's touch zone, just above L
+  if st and not st.hidden then
+    local zw, zh = st.w * 1.2, st.h * 1.2
+    local z = { st.cx - zw / 2, st.cy - zh / 2, zw, zh }
+    if r[1] < z[1] + z[3] and z[1] < r[1] + r[3] and r[2] < z[2] + z[4] and z[2] < r[2] + r[4] then
+      r[2] = c.cy - c.h * 0.6 - 6 - h
+    end
+  end
+  return r
+end
 function M.draw(f, L, sc)
   local g = love.graphics
   local O = OP()
   local mem = M.member(f)
   g.push("all")
+  local sc0 = sc -- hud3: the THROW button keeps the HUD scale; the chip is compact in a portrait touch view
+  M.hudSc = sc0 -- hud3: OutpostHudPos measures THROW at this scale
+  do local okS, s2 = pcall(require("src.colosseum.plus.outpost.OutpostHudPos").chipScale, L, sc); if okS and s2 then sc = s2 end end -- hud3
   local ft = O.uiFont(13 * sc)
   g.setFont(ft)
   local x, y, w, h = L.view.x + 12 * sc, L.view.y + L.view.h - 190 * sc, 200 * sc, 34 * sc
+  do local okH, t = pcall(require("src.colosseum.plus.outpost.OutpostHudPos").chips, L, sc, w, h); if okH and t then x, y = t[1], t[2] end end -- build10: clear of the touch stick
   M.chipRect = { x, y, w, h }
   require("src.colosseum.plus.outpost.OutpostSkin").card(f, x, y, w, h) -- build3: the game's panel
   g.setColor(0.95, 0.25, 0.2); g.circle("fill", x + 17 * sc, y + 17 * sc, 10 * sc)
@@ -258,10 +302,16 @@ function M.draw(f, L, sc)
   g.setColor(1, 0.9, 0.7); g.print(label, x + 34 * sc, y + 3 * sc)
   g.setColor(0.65, 0.6, 0.55); g.print((M.out and "RECALL " or "THROW ") .. key, x + 34 * sc, y + 18 * sc)
   -- THROW (touch / legend)
+  sc = sc0 -- hud3
   local bw, bh = 96 * sc, 54 * sc
-  local bx, by = L.view.x + L.view.w - bw * 2 - 28 * sc, L.view.y + L.view.h - bh - 190 * sc
-  M.throwRect = { bx, by, bw, bh }
-  require("src.colosseum.plus.outpost.OutpostSkin").button(f, bx, by, bw, bh, M.out and "RECALL" or "THROW", sc * 1.1, false) -- build3: the game's button
+  M.throwRect = nil -- throw1: no THROW (and no tap target) unless touch is the input
+  local lr = M.touchOn() and (M.underL(bw, bh) or M.topLeft(bw, bh)) -- build7 (user): THROW sits just under the L touch button -- throw1: touch only, never bottom right
+  if lr then
+    local bx, by
+    bx, by, bw, bh = lr[1], lr[2], lr[3], lr[4]
+    M.throwRect = { bx, by, bw, bh }
+    require("src.colosseum.plus.outpost.OutpostSkin").button(f, bx, by, bw, bh, M.out and "RECALL" or "THROW", sc * 1.1, false) -- build3: the game's button
+  end
   g.pop()
 end
 

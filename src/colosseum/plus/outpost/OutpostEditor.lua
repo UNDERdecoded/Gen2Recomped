@@ -60,7 +60,8 @@ function M.open(f)
   if not base then return false, "noclaim" end
   local p = f.player
   local lx, lz = st.frame:toLocal(p.x, p.z)
-  if abs(lx - base.x) > D.RULES.plot + 60 or abs(lz - base.z) > D.RULES.plot + 60 then return false, "far" end
+  local PP = tonumber(base.plot) or D.RULES.plot
+  if abs(lx - base.x) > PP + 60 or abs(lz - base.z) > PP + 60 then return false, "far" end -- build8: a BIG CLAIM's own plot (base.plot)
   M.on = true
   M.f, M.st, M.base, M.o = f, st, base, o
   M.datum = O.datum(st, base)
@@ -178,7 +179,7 @@ function M.camAxes()
 end
 function M.pan(dx, dz)
   local fx, fz, rx, rz = M.camAxes()
-  local c, P = M.cam, D.RULES.plot + 80
+  local c, P = M.cam, (tonumber(M.base.plot) or D.RULES.plot) + 80 -- build8: a BIG CLAIM's own plot (base.plot)
   c.x = max(M.base.x - P, min(M.base.x + P, c.x + rx * dx + fx * dz))
   c.z = max(M.base.z - P, min(M.base.z + P, c.z + rz * dx + fz * dz))
 end
@@ -249,7 +250,7 @@ function M.items(cat)
     for _, s in ipairs(D.BUILDERS.roof.styles) do out[#out + 1] = { builder = "roof", style = s, name = s:upper() .. " ROOF (over the selection)" } end
     out[#out + 1] = { builder = "arc", name = "ARC WALL (curved)" }
   else
-    for _, bd in ipairs(D.BUILDS) do if bd.editor and bd.cat == name then out[#out + 1] = { b = bd.id, name = bd.name } end end
+    for _, bd in ipairs(D.BUILDS) do if bd.editor and bd.cat == name and not (bd.tier14 and M.o and not require("src.colosseum.plus.outpost.OutpostData14").open(M.o, bd.id)) then out[#out + 1] = { b = bd.id, name = bd.info14 and (bd.name .. " - " .. bd.info14) or bd.name } end end -- build14: WARP DOOR tiers open by builder level (OutpostData14.open), their max room on the card
     for _, pr in ipairs(D.PRESETS) do if pr.cat == name then out[#out + 1] = { b = pr.b, name = pr.name, preset = pr } end end
   end
   return out
@@ -1301,7 +1302,7 @@ function M.draw(f, L, sc)
   local fs, fm = O.uiFont(12 * sc), O.uiFont(14 * sc)
   -- 3D overlays: plot border, level grid, dug cells, selection / hover wireframes, the gizmo
   G.setLineWidth(1.5)
-  local P = D.RULES.plot
+  local P = tonumber(M.base.plot) or D.RULES.plot -- build8: a BIG CLAIM's own plot (base.plot)
   local ly = E.levelY(M.base, ed.level)
   rgb(G, { 1, 0.85, 0.4, 0.6 })
   line3(G, { { M.base.x - P, ly, M.base.z - P }, { M.base.x + P, ly, M.base.z - P }, { M.base.x + P, ly, M.base.z + P }, { M.base.x - P, ly, M.base.z + P }, { M.base.x - P, ly, M.base.z - P } })
@@ -1314,9 +1315,9 @@ function M.draw(f, L, sc)
     end
   end
   if M.mode == "dig" or ed.level < 0 then
-    local n = E.cellCount()
-    for i = 0, n - 1 do for j = 0, n - 1 do
-      local x0, z0 = M.base.x - P + i * E.CELL, M.base.z - P + j * E.CELL
+    local lo, n = E.cellRange(M.base) -- build8: a BIG CLAIM's cells (OutpostEdit.cellRange)
+    for i = lo, n - 1 do for j = lo, n - 1 do
+      local x0, z0 = M.base.x - D.RULES.plot + i * E.CELL, M.base.z - D.RULES.plot + j * E.CELL
       local Ld = E.dugTo(M.base, i, j)
       if Ld then rgb(G, { 0.75, 0.5, 0.3, 0.9 }) else rgb(G, { 0.6, 0.6, 0.6, M.mode == "dig" and 0.35 or 0 }) end
       if Ld or M.mode == "dig" then line3(G, { { x0 + 2, 0, z0 + 2 }, { x0 + 30, 0, z0 + 2 }, { x0 + 30, 0, z0 + 30 }, { x0 + 2, 0, z0 + 30 }, { x0 + 2, 0, z0 + 2 } }) end
@@ -1455,4 +1456,8 @@ function M.draw(f, L, sc)
   G.pop()
 end
 
+-- build12 (phone 844 x 390: the touch pad's stick / L R / A B X Y sat over the palette and the properties panel and ate their
+-- taps): while the editor is open the touch overlay hides (front/Input13.holds, as the OUTPOST menu); the editor has its own
+-- touch controls (toolbar incl. EXIT, 1-finger orbit, 2-finger pan / pinch / twist, RADIAL)
+pcall(function() require("src.colosseum.front.Input13").holds.outpostEditor = function() return M.on == true end end)
 return M

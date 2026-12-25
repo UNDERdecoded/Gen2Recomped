@@ -36,6 +36,14 @@ M.TIMELINES = { A = { 0x8040B548, 8 }, B = { 0x8040B6E8, 13 } }
 M.TIMELINE_ROW, M.SEG = 0x34, 0x18
 M.TICKS = 120 -- the cache's motion-row timings: seconds x 120 (Xd17Import.motionRows)
 M.stats = { shots = 0, kinds = {}, ended = 0, missing = 0, last = nil }
+-- xd40b11: THE COLOUR KEYS' CLOCK on XD's move sequences (attack / special / damage; the snag steps keep theirs), MEASURED by
+-- eye on Dolphin bfx2 frames/mvA (the sim battle's EARTHQUAKE): wzx_jisin_damage's stage colour holds 58/128 for "100" and
+-- fades back over "60" (Xd17Seq.colours: the float x 60); Dolphin's stage is dark from the damage shot's start (f128) to
+-- ~f152 and back to full by ~f170 (~25 + ~15 ticks), the port held it ~160 ticks (c1: still dark 70 ticks in). Four key
+-- frames a tick (as the motion rows' quarter-frame words, Xd17Battle.WORD_TICKS). nil = one a tick (before)
+M.COLRATE11 = 4
+if require("src.xd.Xd17Battle").RATE17 then M.COLRATE11 = 2 end -- xd40b17: mvA's dumped frames are 2 ticks (Xd17Battle.RATE17): "100" held ~24 dumped frames = ~48 ticks, "60" faded ~18 = ~36 ticks -> 2 key frames a tick. MEASURED (re-read of xd40b11's numbers)
+do local e = os.getenv and os.getenv("XD40COLRATE"); if e then M.COLRATE11 = tonumber(e) end end -- kit A/B only
 
 local rnd = (love and love.math and love.math.random) or math.random
 function M.setRandom(f) rnd = f end
@@ -360,7 +368,8 @@ function M.shot(D, cam, h, flags, worldYaw)
   cam.base = { h.pos[1], h.pos[2], h.pos[3] }
   cam.off = h.joint and { h.joint[1] - h.pos[1], h.joint[2] - h.pos[2], h.joint[3] - h.pos[3] } or { 0, (h.box and h.box.max[2] or 10) * 0.5, 0 }
   local S = M.record(K, h, mode)
-  local kind = require("src.colosseum.battle.BattleCam36").shotKind(flags)
+  local kind = (M.WAIL70 and h.species == 0x13A) and 4 or require("src.colosseum.battle.BattleCam36").shotKind(flags) -- xdcatch7: FROM CODE 0x801A51F4 - species 0x13A (WAILORD) always gets kind 4 (the fixed wide shot), before the flag roll (no rnd, lastKind untouched)
+  if kind == 4 and h.species == 0x13A then M.stats.wail70 = (M.stats.wail70 or 0) + 1 end -- xdcatch7
   local secs = M.length(h.row, scale)
   M.move(cam, K, S, kind, secs, scale, far, worldYaw)
   local sched, fov = M.zoom(D, S, kind, mode, h.row, h.motion, scale)
@@ -389,6 +398,7 @@ end
 -- SALAMENCE's (idle) -12.8, 0, -24.7 .. 12.0, 16.0, 15.6 - about half the port's bind-pose vertex box (-10.9, -6.6,
 -- -36.6 .. 22.3, 29.6, 29.6), which framed every shot ~2x too wide. Those boxes are not in the cache: the port takes
 -- the box of the posed skeleton's joints at the actor's frame (RECONSTRUCTED stand-in; M.JOINT_BOX = false: the bind box)
+M.WAIL70 = os.getenv("XDCATCH7_WAIL") ~= "0" -- xdcatch7: the WAILORD kind-4 rule in M.shot (=0 off)
 M.JOINT_BOX = true
 function M.jointBox(a)
   if not M.JOINT_BOX then return nil end
@@ -409,6 +419,19 @@ function M.jointBox(a)
   return { min = mn, max = mx }
 end
 
+-- xdcatch6: THE GAME'S BOX (FROM CODE 0x801A14E8 flag 8 + FROM DATA the DAT's "bound_box" root: src/xd/XdBoxImport):
+-- the battler's animation (a.clipIx = the DAT animation, 1-based) at its frame. Only when the cache has
+-- data/generated/xd_box66 (a V34 candidate: kit caches only); nil -> the joint-box stand-in. XDCATCH6_BOX=0: off.
+M.ANIM_BOX = os.getenv("XDCATCH6_BOX") ~= "0"
+function M.animBox(self, a)
+  if not (M.ANIM_BOX and a and a.archive and a.clipIx and self and self.f and self.f.cache) then return nil end
+  local XB = require("src.xd.XdBoxImport")
+  local doc = XB.load(self.f.cache, a.archive)
+  local b = doc and XB.box(doc, a.clipIx, a.frame or 0)
+  if b then M.stats.animBox = (M.stats.animBox or 0) + 1 end
+  return b
+end
+
 -- the handler for an actor (the shot's battler)
 function M.handler(self, a, side, motionName)
   local CB = require("src.colosseum.battle.Cam36Battle")
@@ -421,7 +444,7 @@ function M.handler(self, a, side, motionName)
   local rows = doc and doc.pkx and doc.pkx[a.archive]
   if rows then h.row = rows[h.motion] or rows[0] end
   h.gameZ = a.x or 0 -- XD's z is the port's x (RotY(+90): Xd39Krane's mapping)
-  do local jb = M.jointBox(a); if jb then h.bindBox, h.box = h.box, jb end end
+  do local jb = M.animBox(self, a) or M.jointBox(a); if jb then h.bindBox, h.box = h.box, jb end end -- xdcatch6: the game's own box first (XdBoxImport, V34 candidate)
   -- MEASURED (Dolphin RAM, sim battle mv0: the four battle handlers, vtable 0x80410090): +0x55 = 1 on the PLAYER's
   -- SALAMENCE and trainer, 0 on the foe's - XD's "far" side is the player's (Colosseum's port: the foe's)
   h.far = side == 1
@@ -439,8 +462,10 @@ function M.start(self, s, motionName)
   local mon
   for m, act in pairs(self.actors or {}) do if act == a then mon = m end end
   local side = mon and sideOf(self, mon) or 1
+  if not mon then for k, t in ipairs(self.trainers or {}) do if t == a then side = k end end end -- xd40b22: a trainer's shot (the foe's THROW) takes its own side (+0x55)
   local h = M.handler(self, a, side, motionName)
   if not h then return nil end
+  h.species = mon and mon.species -- xdcatch7: 0x801A51D0 reads the POKeMON's species (+4) for the WAILORD rule
   local j = h.row and h.row.j and h.row.j[head.j17 or 2]
   local okJ, jp = pcall(function() return j and j >= 0 and h.jointPos(j) or nil end)
   h.joint = okJ and jp or nil
@@ -454,6 +479,33 @@ function M.start(self, s, motionName)
   act.s, act.h, act.joint, act.t0 = s, h, j, self.t
   self.xd40shot = act
   return act
+end
+
+-- xd40b16: THE SEND-OUT'S OUT SHOT. FROM CODE: 0x801A6EA8 has one caller, the sequence start 0x801D0F98 (via
+-- 0x801D06E8 (seq, shot)), which runs it when its byte argument is set (0x801D11BC); 0x801A6EA8 itself gates only on
+-- the head's first record being a battler (+0x24 -> +8 == 1) - no head-flag test - so a sequence with no camera of
+-- its own (wzx_<ball>_out, head flags 0x286A: kinds 3 / 1 / 2 by 0x08 / 0x20 / 0x40, distance bit 0x800) gets the
+-- code-built shot like a move's. RECONSTRUCTED: that the send-out (0x80208C18) starts OUT with the argument set (46 of
+-- the 56 battle callers of 0x801D06E8 pass 1; the call site is not pinned). MEASURED: Dolphin b224g 586..626 holds a
+-- still low side view through OUT (= kind 3, held); the port ran the high "appear" pull-back. Env XD16OUT=0 = before.
+M.OUT16 = not (os.getenv and os.getenv("XD16OUT") == "0")
+function M.startOut(self, a)
+  if not (M.ON and M.OUT16 and self and self.xd17 and a) then return nil end
+  local list = self.fx1seqs or {}
+  for i = #list, 1, -1 do
+    local s = list[i]
+    if s and s.a == a and tostring(s.def and s.def.name or ""):find("^wzx_%a+_out$") then
+      -- the shot's random rolls (kind, distance, yaw) must not move the shared random stream: with them, the "?!" spot
+      -- later rolled differently and the Shadow aura's wisps nearly vanished (A/B: kit bfx12 b16d vs b16e / b16f)
+      local lm = love and love.math
+      local st = lm and lm.getRandomState and lm.getRandomState()
+      local act = M.start(self, s, "idle")
+      if st then lm.setRandomState(st) end
+      if act then M.stats.outs16 = (M.stats.outs16 or 0) + 1 end
+      return act
+    end
+  end
+  return nil
 end
 
 -- every frame: the interest on the effect joint, the zoom clock, the end
@@ -497,6 +549,7 @@ function M.install()
     local r = oOn(self, e, ...)
     if M.ON and self and self.xd17 and e and e.t == "motion" and (e.motion == "attack" or e.motion == "special" or e.motion == "damage") then
       local list = self.fx1seqs or {}
+      for i = n0 + 1, #list do local q = list[i]; if q and M.COLRATE11 and not tostring(q.def and q.def.name or ""):find("^wzx_snatch_") then q.colRate11 = M.COLRATE11 end end -- xd40b11
       for i = #list, n0 + 1, -1 do
         local ok, act = pcall(M.start, self, list[i], e.motion)
         if ok and act then break end

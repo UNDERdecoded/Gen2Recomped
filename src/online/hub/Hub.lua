@@ -500,4 +500,5 @@ end
 
 pcall(function() require("src.online.hub.DiscordHub").install(Hub) end) -- discord1: optional Discord service (config `discord`)
 pcall(function() require("src.online.hub.OutpostHub").install(Hub) end) -- build5: Colosseum+ outposts - bases + shared blueprints (config `outpost`)
+pcall(function() require("src.online.hub.AccountHub").install(Hub) end) -- acct1: Link Hub accounts - unique usernames, recovery codes (config `accounts`)
 return Hub

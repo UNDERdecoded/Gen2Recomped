@@ -209,6 +209,7 @@ function M.drawHud(st, f)
   g.setFont(fnt)
   local tw = fnt:getWidth(txt) + 56 * u
   local x, y = w - tw - 12 * u, 12 * u
+  do local okP, HP = pcall(require, "src.colosseum.plus.outpost.OutpostHudPos"); if okP and HP.topTag then x, y = HP.topTag(x, y, tw, fnt:getHeight() + 10 * u, u) end end -- roads16: clear of the touch R
   local c = M.HUD_COL[kind]
   g.setColor(c[1], c[2], c[3], c[4])
   g.rectangle("fill", x, y, tw, fnt:getHeight() + 10 * u, 5 * u, 5 * u)

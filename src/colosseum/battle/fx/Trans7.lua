@@ -357,9 +357,8 @@ function M.copyField(f, drawField)
   return cut, cw, ch
 end
 
-function M.begin(f, id, drawField, rand)
-  local doc = M.data(f)
-  local row = M.rowFor(doc, id, rand)
+function M.begin(f, id, drawField, rand, row) -- xd44s: + row (XD's rows come from M.XD, not the cache's colosseum_fx7)
+  local row = row or M.rowFor(M.data(f), id, rand)
   local T = { f = f, id = id, kind = row.kind, time = row.time, row = row, phase = "field", t = 0, own = 0, acc = 0 }
   local ok, copy, cw, ch = pcall(M.copyField, f, drawField)
   if not ok or not copy then M.stats.err = tostring(copy); return nil end
@@ -391,7 +390,11 @@ function M.update(T, dt)
   local n = 0
   while T.acc >= M.STEP and n < 8 do
     T.acc = T.acc - M.STEP; n = n + 1
-    if T.phase == "field" then
+    if T.phase == "field" and (T.pre or 0) > 0 then -- xd46s: the still field before the swirl (XD wild rows)
+      T.pre = T.pre - M.STEP
+      if T.pre <= 1e-6 then T.pre = 0 end -- xd48s: 30 x 1/60 leaves a float crumb
+      if T.pre <= 0 and T.onSwirl then local cb = T.onSwirl; T.onSwirl = nil; pcall(cb) end -- xd48s: the swirl (fade 9) starts now
+    elseif T.phase == "field" then
       T.own = T.own + M.STEP
       M.step(T.st, 0)
       if T.own >= T.time then T.phase = "reveal"; T.t = 0; M.stats.revealed = M.stats.revealed + 1 end
@@ -513,6 +516,98 @@ function M.hookField(f)
     local B = self._trans7back
     if B and not self.battle then M.black(self, 1 - B.t / M.BACK) end
     return r
+  end
+end
+
+-- ---- POKEMON XD (-- xd44s): the same transition system, FROM CODE (XD start.dol) -----------------
+-- The battle runner 0x801F0E94 (battle row = 0x801F19CC (id)): a row of kind 0x0F fades to black (type 3, 0.5 s); any
+-- other gets 0x801A7780 (9, setter, copy, 1.0, time) at 0x801F1020 = Colosseum's 0x801C4164 (fade type 9, held) - the
+-- row picked by the BATTLE ROW's +0x14 (0x801F16D0) from the table 0x804137C0 (0x801F155C: 12-byte rows, count
+-- [r13 - 0x78B8]): +0 u8 copy (0x801F1520), +2 u16 sound (0x801F14F0), +4 f32 time (0x801F1508), +8 the setter
+-- (0x801F1544). The setters install their callback with 0x801A79A4.
+-- XD's swirl callbacks 0x801B613C (sideways, mode 2) / 0x801B6078 (up / down, mode 8) -> core 0x801B6200, init
+-- 0x801B64D4: Colosseum's 0x801C5F6C / 0x801C5ED0 / 0x801C6008 / 0x801C6274 instruction for instruction (masked compare)
+-- with the same constants (0.3, 128, -1, 0.5, 0.4, 1.5, 45, 320 x 240, 255); XD adds a render-target check (0x802A9D20 /
+-- 0x8000E8CC) and draws the copy through a matrix (0x801B6628 vs 0x801C63C0: not traced, taken as the same picture).
+-- The setter 0x801A856C = random(2) (0x801B70C0): 0 -> sideways, else up / down = Colosseum's rand2; 0x801A84D4 = rand3.
+-- The battle's end 0x801EF4E0: fade type 3 (to black) over 1.0 s (or type 0x18 + callback 0x801A8164 for 2.5 s when
+-- 0x801F1E80 / 0x801F1E2C (0) say so - not ported), as Colosseum's 0x801EFF4C. The field's return fade (Colosseum
+-- 0x8020DD18, 0.5 s from black) is NOT traced in XD: RECONSTRUCTED as Colosseum's.
+-- (xdcache34: cache 34 carries the rows' +0x14 + the table - rowForXd reads them; the list below is the v33 fallback.)
+-- Battle rows' +0x14 were not in the XD cache <= 33, so only the POKe SPOT wild
+-- battles are listed here (common_rel battle rows 9 / 10 / 11, kind 0x0C, all +0x14 = 6 -> row 6: copy, sound 0x22,
+-- 2.5 s, 0x801A856C). Dolphin spb3 (XD dumps are 30 fps, XD-BFX-17): the swirl f60 .. f125 = ~2.2 s, then the battle fades in.
+M.XD = {
+  SETTERS = { [0x801A856C] = "rand2", [0x801A84D4] = "rand3", [0x801A85EC] = "swirlH", [0x801A85C4] = "swirlV", [0x801A8544] = "balls" },
+  ROWS = { [6] = { copy = 1, sound = 0x22, time = 2.5, setter = 0x801A856C } },
+  BATTLES = { [9] = 6, [10] = 6, [11] = 6 },
+}
+
+-- (pure) XD battle id -> the row for M.begin (its sound is played by the caller through XD's sound table), or nil
+function M.rowForXd(id, rand, doc)
+  local i = M.XD.BATTLES[id]
+  local row = i and M.XD.ROWS[i]
+  -- xdcache34: cache 34's battle rows carry +0x14 (`trans`) and xd_battle4's doc.trans = the table 0x804137C0; a row
+  -- whose setter the port draws (M.XD.SETTERS) is taken from the cache (+ the measured hold / pre of M.XD.ROWS[i]);
+  -- a cache <= 33 (no trans) or an unported setter keeps the constants above.
+  local b = type(doc) == "table" and type(doc.battles) == "table" and doc.battles[id]
+  local ci = b and b.trans
+  local cr = ci and type(doc.trans) == "table" and doc.trans[ci]
+  if cr and cr.setter and M.XD.SETTERS[cr.setter] then
+    local k = M.XD.ROWS[ci] or {}
+    i, row = ci, { copy = cr.copy, sound = cr.sound, time = cr.time, setter = cr.setter, hold = k.hold, pre = k.pre }
+  end
+  if not row then return nil end
+  rand = rand or math.random
+  local kind = M.XD.SETTERS[row.setter] or "black"
+  if kind == "rand2" then kind = (rand(2) - 1) == 1 and "swirlV" or "swirlH"
+  elseif kind == "rand3" then local k = rand(3) - 1; kind = k == 0 and "swirlH" or k == 1 and "swirlV" or "balls" end
+  return { copy = row.copy, time = row.hold or row.time, kind = kind, index = i, xdSound = row.sound, pre = row.pre } -- xd46s: hold / pre
+end
+-- xd46s: MEASURED (Dolphin spb3, 30 fps dumps = 2 ticks): the box "Oh! It's a wild GLIGAR!" closes f12 .. f15, the field
+-- stands still to f27, the swirl runs f27 .. f109 (the game holds the field part until the battle has loaded: 0x801A7780's
+-- type 9 is held, not timed - so 2.75 s here, not the row's 2.5), then the 1.0 s reveal (FROM CODE: 0x801EF01C fade type 8,
+-- r2 - 0x5360 = 1.0, right after the intro 0x8020AD90) ends ~f140. pre = the still field after the box (f12 -> f27 = 0.5 s).
+-- The copy is taken WITHOUT the message box (Dolphin's swirl picture has none; the port started the battle with it open).
+M.XD.ROWS[6].hold, M.XD.ROWS[6].pre = 2.75, 0.5
+
+-- XdBattle.start (scripts, id, done) gets the transition (a wild battle: XB.nextWild is set for this start)
+function M.installXd(XB)
+  if XB._trans7 then return end
+  XB._trans7 = true
+  local oStart = XB.start
+  XB.start = function(scripts, id, done, ...)
+    local f = scripts and scripts.f
+    local T
+    local row = XB.nextWild and M.rowForXd(id, nil, (function() local okD, d = pcall(function() return f and XB.data and XB.data(f) end); return okD and type(d) == "table" and d.xd or nil end)()) -- xdcache34: + the cache's transition rows
+    if row and f and not M.DISABLE and lg and not f.battle then
+      local drawField = function()
+        local F = getmetatable(f) and getmetatable(f).__index; local d = rawget(f, "draw") or (F and F.draw)
+        local ev = f.events -- xd46s: the copy without the message / choice box (restored after)
+        local b0, c0, o0 = ev and ev.box, ev and ev.choiceBox, ev and ev._xd24out -- (+ Xd24Msg's closing fade-out)
+        if ev then ev.box, ev.choiceBox, ev._xd24out = nil, nil, nil end
+        local ok, err = pcall(function() if d then d(f) end end)
+        if ev then ev.box, ev.choiceBox, ev._xd24out = b0, c0, o0 end
+        if not ok then error(err) end
+      end
+      local okT, t = pcall(M.begin, f, id, drawField, nil, row)
+      if okT and t and row.pre then t.pre = row.pre end -- xd46s
+      if okT then T = t else M.stats.err = tostring(t) end
+      -- xd48s FROM CODE: 0x801F1020 starts fade 9 (the swirl) and 0x801F103C plays the row's sound in the same frame, so
+      -- the sound waits out the still field (T.pre). MEASURED spb3: box closes f12..f15, still f16..f26, swirl from f27.
+      local playSnd = row.xdSound and function() pcall(function() require("src.xd.Xd19Audio").play(f.cache, row.xdSound) end) end
+      if T and playSnd and (T.pre or 0) > 0 then T.onSwirl = playSnd elseif T and playSnd then playSnd() end
+    end
+    local r, e = oStart(scripts, id, done, ...)
+    if T and f.battle then
+      f._trans7 = T
+      M.hookField(f)
+      M.hookBattle(f, f.battle)
+      M.stats.xd = (M.stats.xd or 0) + 1
+    elseif T then
+      M.release(T)
+    end
+    return r, e
   end
 end
 

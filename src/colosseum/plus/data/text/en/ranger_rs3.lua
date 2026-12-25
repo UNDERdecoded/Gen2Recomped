@@ -1,0 +1,35 @@
+-- COLOSSEUM+ RANGER round 3: original lines of RANGER SPOT 3's main quest "Lights Out on the Lab Track" (ns "ranger_rs3").
+return {
+  kind = "text", lang = "en", ns = "ranger_rs3",
+  lines = {
+    where = "R6 THE LAB TRACK (the ranger post by the abandoned research outpost)",
+    offer_hint = "Opens with the LANTERN BADGE. A ranger keeps a signal post by R6's research outpost.",
+    nell_name = "RANGER NELL",
+    step_ask = "Talk to RANGER NELL at the Lab Track relay post",
+    step_cables = "Find and splice the three CUT CABLES of the signal mast",
+    step_peon = "Deal with whoever cut them",
+    step_back = "Go back to RANGER NELL",
+    nell_ask = {
+      "Oh good, a trainer. I'm NELL, ORRE FIELD RANGERS. This post relays signals for every ranger between Phenac and the Lab.",
+      "Last night somebody cut the mast's cables and hauled the ends off across the salt pan. Now my post is dark and deaf.",
+      "My AMPHAROS can push a charge down a spliced line. Find the three cut ends and splice them for me?",
+    },
+    nell_waiting = "That's {n} of the three cables spliced. The ends can't have gone far - look around the pan.",
+    nell_peon = "All three spliced! But whoever cut them will want to see their handiwork. Careful out there.",
+    nell_thanks = "A RUSTFANG cable cutter... and you saw him off. AMPHAROS, give the trainer a cheer!",
+    call_unlocked = "Wes can now call on the rangers: the RANGER CALLS LIGHT and SPARK! (When no POKeMON with Wes knows FLASH, a dark place offers LIGHT; a dead machine offers SPARK.)",
+    nell_explain = {
+      "Send up a signal in a dark tunnel and AMPHAROS will come and light it for you.",
+      "And if you find a dead machine - a gate motor, a pump, a winch - it can jolt it back to life. Try the mast's generator over there.",
+    },
+    nell_after_mast = "The mast's generator is still dead. A RANGER SIGNAL by it, and AMPHAROS will jolt it for you.",
+    nell_after = "The mast is talking again - every post on the line can hear us. Thank you, Wes.",
+    cable_found = "A cut cable end lies in the crust... Wes spliced it back onto the line!",
+    cables_all = "That's all three CABLES spliced. Time to tell RANGER NELL.",
+    lamp_look = "The signal mast's work lamp.",
+    peon_name = "RUSTFANG CUTTER BRISK",
+    peon_intro = "Hey! Those were MY cut ends! Do you know how long that took?",
+    peon_beaten = "Ow, ow... Fine! Keep your wires!",
+    peon_after = "Copper's not worth this much trouble.",
+  },
+}

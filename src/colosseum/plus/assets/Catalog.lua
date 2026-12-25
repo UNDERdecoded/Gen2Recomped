@@ -64,12 +64,16 @@ C.THEMES[#C.THEMES + 1] = "outbuild1" -- build1: ORRE OUTPOSTS (nodes, buildable
 C.THEMES[#C.THEMES + 1] = "outbuild2" -- build2: ORRE OUTPOSTS' tools and veins (make_library_models_ob2.py, data/models/library_ob2.lua; plus/outpost)
 C.THEMES[#C.THEMES + 1] = "outbuild4" -- build4: ORRE OUTPOSTS' animated door - frame + hinged leaf (make_library_models_ob4.py, data/models/library_ob4.lua; plus/outpost)
 C.THEMES[#C.THEMES + 1] = "outbuild3" -- build3: ORRE OUTPOSTS' editor kit (walls, floors, stairs, roofs, details) and the nodes' looks (make_library_models_ob3.py, data/models/library_ob3.lua; plus/outpost)
+C.THEMES[#C.THEMES + 1] = "outbuild13" -- build13: ORRE OUTPOSTS' house kits and yard / town pieces (make_library_models_b13.py, data/models/library_b13.lua; plus/outpost)
+C.THEMES[#C.THEMES + 1] = "outbuild17" -- build17: ORRE OUTPOSTS' new route resource nodes (make_library_models_b17.py, data/models/library_b17.lua; plus/outpost)
+C.THEMES[#C.THEMES + 1] = "outbuild14" -- build14: ORRE OUTPOSTS' warp door frame, rooms behind doors, interior void (make_library_models_b14.py, data/models/library_b14.lua; plus/outpost)
 C.THEMES[#C.THEMES + 1] = "summon1" -- summon1: THE SUMMONING SIGNAL (make_library_models_sm1.py, data/models/library_sm1.lua; plus/summon)
 C.THEMES[#C.THEMES + 1] = "jump1" -- jump1: WES's JUMP AREAS (running pillars, lookout, abutments, piers, markers; make_library_models_j1.py, data/models/library_j1.lua; plus/jump)
 C.THEMES[#C.THEMES + 1] = "camp1" -- camp1: the RUSTFANG RING's enemy camps - tower, palisade, gate, banner, tent, cargo, rack, the four cages (make_library_models_camp1.py, data/models/library_camp1.lua; plus/enemycamp)
 C.THEMES[#C.THEMES + 1] = "cpol2" -- cpol2: polish 2 originals (quarry spur / collapse, sunk skiff, reef spine; make_library_models_cpol2.py, data/models/library_cpol2.lua)
 C.THEMES[#C.THEMES + 1] = "cpol4" -- cpol4: polish 4 originals (the isles' timber cliff stairs, the net shed; make_library_models_cpol4.py, data/models/library_cpol4.lua)
 C.THEMES[#C.THEMES + 1] = "raid31" -- legends31: the research camp's refractor + wall tent, the RAID BEACON (make_library_models_l31.py, data/models/library_l31.lua)
+C.THEMES[#C.THEMES + 1] = "ranger2" -- ranger2: the ranger posts' originals (the signal flare case; make_library_models_ranger2.py, data/models/library_ranger2.lua)
 C.KIT_PREFIX = "bk_"
 -- "picked": pieces made in the editor from the KIT picker's island (PropsBrowser hand-off), exported there
 C.ID = "^[%a_][%w_]*$"

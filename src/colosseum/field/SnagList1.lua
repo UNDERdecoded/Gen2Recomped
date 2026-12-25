@@ -276,8 +276,19 @@ end
 M.PORTRAIT_IN = 0.4 -- r98: the open fade's alpha before the portrait shows (Dolphin f375 -> f378 of a ~6-frame step)
 
 -- r96: the fade's state at time t: alpha, and which page shows ("detail" entry or false = the list; nil = as is)
+-- r99: Dolphin snag96a's CLOSE runs slower than 0.25 + 0.25 s: the page's text fades over ~8 frames (f482..f489), 2 frames
+-- show nothing (f490 / f491), the list comes in over ~10 (f492..f502), at 30 a second. M.CLOSE99 = { out, gap, in } s.
+M.CLOSE99 = { 8 / 30, 2 / 30, 10 / 30 }
 function M.fadeAt(fx, t, F)
   if not fx then return 1, nil end
+  local c9 = (not F and fx.kind == "close") and M.CLOSE99 -- r99
+  if c9 then -- r99: out / black gap / in
+    local e = t - fx.t0
+    if e < 0 or e >= c9[1] + c9[2] + c9[3] then return 1, nil, true end
+    if e < c9[1] then return 1 - e / c9[1], fx.entry end
+    if e < c9[1] + c9[2] then return 0, fx.entry end
+    return (e - c9[1] - c9[2]) / c9[3], nil
+  end
   local k = (t - fx.t0) / (F or M.FADE)
   if k >= 2 or k < 0 then return 1, nil, true end
   if k < 1 then if fx.kind == "open" then return 1 - k, false end; return 1 - k, fx.entry end

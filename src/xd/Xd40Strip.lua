@@ -28,6 +28,7 @@ M.ON = true
 M.WIDTH_K, M.CENTER_K = 10, 0.5 -- FROM CODE r2 - 0x62D0 / - 0x62CC
 M.U_AGE10 = true -- xd40b10: texture u from each point's life progress (see build)
 M.ROWKEY10 = true -- xd40b10: one strip per emitting node AND desc row (see build)
+M.COL11 = true -- xd40b11: the vertex colour = curve byte x the node's colour, no x 2 (see build)
 M.stats = { spawned = 0, strips = 0, verts = 0, drawn = 0 }
 
 local floor = math.floor
@@ -76,6 +77,7 @@ function M.build(sys, leaves, P)
         local al = (st.al and st.al ~= 0) and P.curve(s, st.al, t) or 1
         al = math.max(0, math.min(1, al * (n.ca or 1)))
         local cr, cg, cb = (n.cr or 1) * 2, (n.cg or 1) * 2, (n.cb or 1) * 2 -- 0x80 = 1.0
+        if M.COL11 then cr, cg, cb = n.cr or 1, n.cg or 1, n.cb or 1 end -- xd40b11: FROM CODE 0x801385EC..0x80138648: the curve's u8 x the node's float, stored back as u8 (psq_l / psq_st on the SAME GQR: no x 2) = the vertex colour, 0xFF = 1.0 in GX. Round 8's x 2 saturated x528's orange (206/103/28) / gold (245/200/31) to yellow-white
         -- the width in the node's CURRENT scale and turn (0x801383FC reads them each frame: one turn for the whole strip)
         local wx, wy, wz = st.wx * (n.wsx or 1), st.wy * (n.wsy or 1), st.wz * (n.wsz or 1)
         if n.R and P.apply then wx, wy, wz = P.apply(n.R, wx, wy, wz) end

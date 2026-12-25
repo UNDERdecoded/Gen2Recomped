@@ -1,6 +1,7 @@
 -- COLOSSEUM+ asset library (BUILD round 3, 2026-12-22): ORIGINAL models for ORRE OUTPOSTS' EDITOR (COLOSSEUM_PLUS.md 43.21+): the
 -- modular kit and the gathering nodes' new looks, made headless in Blender by tools/colosseum_plus/assets/make_library_models_ob3.py
 -- (seeded; no disc data). assets/catalog/outbuild3.lua lists them.
+-- build9: every model re-made by tools/colosseum_plus/assets/make_library_models_b9.py (same names / bounds; new maps, shapes, AO).
 return {
   kind = "models",
   list = {

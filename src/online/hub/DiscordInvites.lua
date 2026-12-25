@@ -36,7 +36,12 @@
 --   discord_lookup {session, ids} -> discord_lookup { users = { [id] = {online, sdk, platform} } }
 --         (a PC asks which of its SDK friends are linked here without the SDK)
 --
--- Never logged: secrets, codes, tokens. Never stored: friends lists.
+--   discord_friends_sync {session, list = [{id, name}]} -> discord_ok (dinv1:
+--         the player's own PC shares its SDK friends with their own other
+--         devices -- opt-in, POPUPS > SHARE FRIENDS; contacts then carry them)
+--
+-- Never logged: secrets, codes, tokens. Friends lists are stored only when
+-- the player turns SHARE FRIENDS on (dinv1), on their own record, 30 days.
 
 local Crypto = require("src.online.discord.Crypto")
 local DiscordApi = require("src.online.discord.DiscordApi")
@@ -271,7 +276,52 @@ function XI.contacts(dh, conn, msg)
     out[#out + 1] = { id = r.id, name = nameOf(dh.store.users[r.id]) or r.name or "Discord user",
                       online = isOn, platform = p and p.platform or nil, linked = dh.store.users[r.id] ~= nil }
   end
+  XI.addSynced(dh, u, out) -- dinv1: the friends the player's own PC shared (opt-in)
   return { type = "discord_contacts", list = out, dm = XI.dmReady(dh) }
+end
+
+-- dinv1: FRIENDS ON A PHONE. Discord's friends list only reaches a device
+-- through the Social SDK (PC); the hub never asks Discord for it. A player
+-- who turns on POPUPS > SHARE FRIENDS on their PC sends that list (ids +
+-- names, nothing else) here, kept on THEIR OWN record only, for their own
+-- other devices (a phone, an Xbox) signed in as the same Discord user;
+-- it expires after FRIENDS_TTL, and an empty sync (the setting turned off)
+-- or UNLINK wipes it. Nobody else can read it.
+XI.FRIENDS_MAX = 300
+XI.FRIENDS_TTL = 30 * 86400
+
+function XI.friendsSync(dh, conn, msg)
+  local u = me(dh, msg)
+  if not u then return err("session", "Sign in again.") end
+  local list = {}
+  for _, f in ipairs(type(msg.list) == "table" and msg.list or {}) do
+    if #list >= XI.FRIENDS_MAX then break end
+    local id = type(f) == "table" and tostring(f.id or "") or ""
+    if DiscordApi.validId(id) and id ~= u.id then
+      list[#list + 1] = { id = id, name = cleanName(f.name) or ("user " .. id:sub(-4)) }
+    end
+  end
+  if #list == 0 then u.friends = nil else u.friends = { at = dh.now(), list = list } end
+  if dh.save then pcall(dh.save, dh) end
+  return { type = "discord_ok", friends = #list }
+end
+
+function XI.addSynced(dh, u, out)
+  local fr = type(u.friends) == "table" and u.friends or nil
+  if not fr then return end
+  if dh.now() - (tonumber(fr.at) or 0) > XI.FRIENDS_TTL then u.friends = nil return end
+  local have = {}
+  for _, c in ipairs(out) do have[c.id] = c; c.friend = false end
+  for _, f in ipairs(type(fr.list) == "table" and fr.list or {}) do
+    local c = have[f.id]
+    if c then c.friend = true
+    else
+      local isOn, p = online(dh, f.id)
+      local t = dh.store.users[f.id]
+      out[#out + 1] = { id = f.id, name = nameOf(t) or f.name, online = isOn, friend = true,
+                        platform = p and p.platform or nil, linked = t ~= nil }
+    end
+  end
 end
 
 function XI.find(dh, conn, msg)
@@ -290,6 +340,16 @@ function XI.find(dh, conn, msg)
       if id == u.id then return err("self", "That's you.") end
       return { type = "discord_found", user = { id = id, name = nameOf(t), linked = true } }
     end
+  end
+  -- dinv1: the start of a name (a game keyboard holds 7-10 letters): one linked
+  -- username beginning with it, at least 3 letters typed
+  if #low >= 3 then
+    local hit, n = nil, 0
+    for id, t in pairs(dh.store.users) do
+      if id ~= u.id and type(t.username) == "string" and t.username:lower():sub(1, #low) == low then hit, n = id, n + 1 end
+    end
+    if n == 1 then return { type = "discord_found", user = { id = hit, name = nameOf(dh.store.users[hit]), linked = true } } end
+    if n > 1 then return err("many", ("More than one name starts with %q: type more of it."):format(q)) end
   end
   return err("notfound", ("Nobody called %q has linked Discord on this Link Hub. Ask them for their Discord user ID (Discord > Settings > Advanced > Developer Mode, then right-click their name > Copy User ID), or have them invite you first."):format(q))
 end
@@ -396,7 +456,8 @@ function XI.install(DH)
   end
 
   local HANDLERS = { discord_invite = XI.invite, discord_inbox = XI.inbox, discord_invite_answer = XI.answer,
-                     discord_contacts = XI.contacts, discord_find = XI.find, discord_lookup = XI.lookup }
+                     discord_contacts = XI.contacts, discord_find = XI.find, discord_lookup = XI.lookup,
+                     discord_friends_sync = XI.friendsSync } -- dinv1
   function DH:message(conn, msg)
     local h = HANDLERS[msg.type]
     if h then

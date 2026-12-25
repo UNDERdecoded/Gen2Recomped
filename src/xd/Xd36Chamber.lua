@@ -231,6 +231,150 @@ M.LINK_NONE = { 0, 0, 0, 0xFF }
 -- the group's scale 10 / 4.0 joints in RAM, the slot colour as a multiplier of the 0x33 material) is NOT read: hidden
 -- until it is. true brings back the r3 drawing.
 M.LINK_QUADS = false
+-- xd36c19: HOW THE GAME DRAWS THEM (Dolphin RAM, kit chamber1 states/cc1.sav, tools/dobj18.py / jflags18.py / cmpr18.py):
+-- the part (material dif 333333, rendermode 0x60003011) is RIGID on one stage joint whose flags are 0x00080200 = JOBJ
+-- BILLBOARD, at (0, 40, 0) world scale 4 = its bind pose (not animated). Its TObj (0x809975C0) has no AObj and an identity
+-- texture matrix (scale 1, no translation / rotation): NO texture animation. The picture (64 x 64 CMPR at 0x80F76520,
+-- out/c19_linkpic.png) is a soft round glow. So each quad is a camera-facing glow whose offset from the joint (bind
+-- vertex - (0, 40, 0), already x 4) lies along the view's right / up / back axes: the middle quad = the whitish haze above
+-- the middle, the pad quads = soft glows left / right / near / far of it. Colour = the slot colour x the material grey
+-- (ASSUMPTION: a multiplier; quads in slot order as r3). OFF by default until the offsets read right: kit A/B with
+-- XD36LINKBB=1 (c19c: LINK_RAW puts three separate glows along the top, Dolphin cc1 shows ONE broad haze top-middle).
+M.LINK_BB = not (os.getenv and os.getenv("XD36LINKBB") == "0") -- xd36c20: ON with M.LINK_HSD (c20a: the broad whitish haze top-middle + soft white glows on the members as Dolphin cc1; out/c20a_sbs_links.jpg); XD36LINKBB=0 = off
+M.LINK_C = { 0, 40, 0 }
+M.LINK_K = 0x33 / 255
+-- xd36c19: the offsets. The mesh's numbers (middle x +-17 y 17..50; pads round (+-45, 0) / (0, +-45) at y -3..30) read as
+-- placed for a joint at the origin, scale 1; taken as view-space offsets from the joint (0, 40, 0) they put the middle glow
+-- at the top centre = Dolphin cc1's whitish haze above the middle. false = offsets from (0, 40, 0) (glows round Michael).
+-- RECONSTRUCTED (fitted by eye; the billboard's scale handling is not read).
+M.LINK_RAW = not (os.getenv and os.getenv("XD36LINKRAW") == "0")
+-- xd36c20: READ (start.dol + cc1 RAM, kit chamber1 NOTES "HANDOFF r20"): HSD's display (0x80248288) concatenates view x the
+-- joint's world matrix (0x800B28BC) and, for flags 0x200, calls mkBillBoardMtx 0x802486F0: it keeps the modelview's three
+-- COLUMN LENGTHS (= the joint's WORLD scale, 4.0 here: local 10 x 0.267 x 1.5) and the translation, z = (0, 0, 1) (no
+-- 0x2000 perspective flag), y = the joint's y re-orthogonalised -> a screen-facing square. The part is ONE quad, local
+-- +-6.25 (uv 0..1) -> +-25 world units, centred on the joint: the middle at (0, 40, 0); the four pad copies are JOBJ
+-- INSTANCES (flags 0x1000 at the pads' (+-45, 0, 0) / (0, 0, +-45)) of the group 0x80996580 (its own t (0, 20, 0) cancelled)
+-- -> each pad's glow centred 20 above its pad. The port's bind numbers (half 17, y 33 / 13) dropped the group's s1.5 joint.
+-- true = this placement (the port's quad centroids give x / z = the slot order; y and size from the constants below).
+M.LINK_HSD = not (os.getenv and os.getenv("XD36LINKHSD") == "0")
+M.LINK_HALF = 6.25 * 4.0
+M.LINK_Y_MID, M.LINK_Y_PAD = 40, 20
+M.LINK_WHITE = { 255, 255, 255, 255 }
+function M.linkCorners(cx, cy, cz, half, R, U, uvs) -- (pure) xd36c20: a billboard quad's world corners from its uvs (u right, v up)
+  local out = {}
+  for i, t in ipairs(uvs) do
+    local a, b = (t[1] - 0.5) * 2 * half, (t[2] - 0.5) * 2 * half
+    out[i] = { cx + R[1] * a + U[1] * b, cy + R[2] * a + U[2] * b, cz + R[3] * a + U[3] * b }
+  end
+  return out
+end
+function M.drawLinkBB(p, mesh, slots, n, vp, view, wm, w, h)
+  local lm = mesh and mesh.mesh
+  if not (lm and p.image and slots) then return end
+  local g = love.graphics
+  local map = lm.getVertexMap and lm:getVertexMap()
+  local C = M.LINK_C
+  local cx = wm[1] * C[1] + wm[2] * C[2] + wm[3] * C[3] + wm[4]
+  local cy = wm[5] * C[1] + wm[6] * C[2] + wm[7] * C[3] + wm[8]
+  local cz = wm[9] * C[1] + wm[10] * C[2] + wm[11] * C[3] + wm[12]
+  local R, U, Z = { view[1], view[2], view[3] }, { view[5], view[6], view[7] }, { view[9], view[10], view[11] }
+  g.push("all"); g.setShader(); g.setDepthMode(); g.setBlendMode("add")
+  M.stats.linkBB = 0
+  for k = 1, n + 1 do
+    local c = slots[k] or M.LINK_NONE
+    if M.LINK_HSD then c = M.LINK_WHITE end -- xd36c20: RAM cc1: the slots colour the floor arcs (dfs 1..5), the glow's slot 8 is not a link slot -> the material's grey alone
+    local verts, okQ = {}, true
+    local hsd -- xd36c20: the game's placement (M.LINK_HSD): world corners per vertex
+    if M.LINK_HSD then
+      local vs, sx, sz, uvs = {}, 0, 0, {}
+      for i = 0, 5 do
+        local idx = p.first + 6 * (k - 1) + i
+        local vi = map and map[idx] or idx
+        vs[i + 1] = { lm:getVertex(vi) }; sx = sx + vs[i + 1][1] / 6; sz = sz + vs[i + 1][3] / 6
+        uvs[i + 1] = { vs[i + 1][4] or 0, vs[i + 1][5] or 0 }
+      end
+      local by = (sx * sx + sz * sz < 25) and M.LINK_Y_MID or M.LINK_Y_PAD
+      local wx = wm[1] * sx + wm[2] * by + wm[3] * sz + wm[4]
+      local wy = wm[5] * sx + wm[6] * by + wm[7] * sz + wm[8]
+      local wz = wm[9] * sx + wm[10] * by + wm[11] * sz + wm[12]
+      local ws = math.sqrt(wm[1] * wm[1] + wm[5] * wm[5] + wm[9] * wm[9])
+      hsd = { c = M.linkCorners(wx, wy, wz, M.LINK_HALF * ws, R, U, uvs), v = vs }
+    end
+    for i = 0, 5 do
+      local idx = p.first + 6 * (k - 1) + i
+      local vi = map and map[idx] or idx
+      local v = hsd and hsd.v[i + 1] or { lm:getVertex(vi) }
+      local o1, o2, o3 = v[1] - C[1], v[2] - C[2], v[3] - C[3]
+      if M.LINK_RAW then o1, o2, o3 = v[1], v[2], v[3] end -- xd36c19: the quad's own numbers as the billboard offsets (see M.LINK_RAW)
+      local px, py, pz = cx + R[1] * o1 + U[1] * o2 + Z[1] * o3, cy + R[2] * o1 + U[2] * o2 + Z[2] * o3, cz + R[3] * o1 + U[3] * o2 + Z[3] * o3
+      if hsd then px, py, pz = hsd.c[i + 1][1], hsd.c[i + 1][2], hsd.c[i + 1][3] end -- xd36c20
+      local qx = vp[1] * px + vp[2] * py + vp[3] * pz + vp[4]
+      local qy = vp[5] * px + vp[6] * py + vp[7] * pz + vp[8]
+      local qw = vp[13] * px + vp[14] * py + vp[15] * pz + vp[16]
+      if qw <= 0.001 then okQ = false; break end
+      local K = M.LINK_K
+      verts[#verts + 1] = { (qx / qw * 0.5 + 0.5) * w, (0.5 - qy / qw * 0.5) * h, v[4] or 0, v[5] or 0, c[1] / 255 * K, c[2] / 255 * K, c[3] / 255 * K, c[4] / 255 }
+    end
+    if okQ then
+      local m2 = g.newMesh(verts, "triangles", "stream")
+      m2:setTexture(p.image)
+      g.draw(m2)
+      M.stats.linkBB = M.stats.linkBB + 1
+    end
+  end
+  g.pop()
+end
+-- xd36c20: THE FLOOR ARCS take the link colours (READ, cc1 RAM: the colour slots' MObjs are stage joints dfs 1 .. n + 1 =
+-- the flat arcs between the pads in joint order, then the ramp from the middle to the faced pad; material dif ffffff, so
+-- the slot RGBA is the arcs' colour). The port merged them per material: the group's arcs part (64 px, additive, gx 5,
+-- white) holds n arcs in joint order (r_hole_B ring 4: 4 x 111 corners, quadrants as dfs 1..4), the next part (54
+-- corners) the ramp. M.arcRanges splits the arcs part into n angular clusters (the gaps at the pads), ordered by first
+-- appearance (= joint order). false = r19 (white arcs).
+M.ARC_SLOTS = not (os.getenv and os.getenv("XD36ARCSLOTS") == "0")
+function M.angleClusters(angles, n) -- (pure) xd36c20: indices of the n - 1 .. n largest circular gaps -> a cluster id per angle (radians)
+  local m = #angles
+  if m == 0 then return {} end
+  local idx = {}
+  for i = 1, m do idx[i] = i end
+  table.sort(idx, function(a, b) return angles[a] < angles[b] end)
+  local gaps = {}
+  for k = 1, m do
+    local a, b = angles[idx[k]], (k < m) and angles[idx[k + 1]] or (angles[idx[1]] + 2 * math.pi)
+    gaps[#gaps + 1] = { g = b - a, k = k }
+  end
+  table.sort(gaps, function(a, b) return a.g > b.g end)
+  local cuts = {}
+  local need = (n <= 1) and 0 or n
+  for i = 1, math.min(need, #gaps) do cuts[gaps[i].k] = true end
+  local id, cl = 1, {}
+  for k = 1, m do cl[idx[k]] = id; if cuts[k] then id = id + 1 end end
+  if need > 0 and cuts[m] == nil then -- the run past 2 pi wraps into the first cluster
+    for k = 1, m do if cl[idx[k]] == id then cl[idx[k]] = 1 end end
+  end
+  return cl
+end
+function M.arcRanges(p, lm, n) -- xd36c20: { { first, count, slot }, ... } for the arcs part (cached per n)
+  p._x36arcs = p._x36arcs or {}
+  if p._x36arcs[n] then return p._x36arcs[n] end
+  local map = lm.getVertexMap and lm:getVertexMap()
+  local angles, tris = {}, {}
+  for t0 = p.first, p.first + p.count - 1, 3 do
+    local sx, sz = 0, 0
+    for k = 0, 2 do local vi = map and map[t0 + k] or (t0 + k); local x, _, z = lm:getVertex(vi); sx = sx + x; sz = sz + z end
+    angles[#angles + 1] = math.atan2(sz, sx) % (2 * math.pi); tris[#tris + 1] = t0
+  end
+  local cl = M.angleClusters(angles, n)
+  local order, slotOf = {}, {}
+  for i = 1, #tris do local c = cl[i]; if c and not slotOf[c] then order[#order + 1] = c; slotOf[c] = #order end end
+  local out = {}
+  for i = 1, #tris do
+    local s = slotOf[cl[i]] or 1
+    local last = out[#out]
+    if last and last[3] == s and last[1] + last[2] == tris[i] then last[2] = last[2] + 3 else out[#out + 1] = { tris[i], 3, s } end
+  end
+  p._x36arcs[n] = out
+  return out
+end
 M.MICHAEL = { name = "rinto_0000", clip = 3, speed = 0.5 }
 -- (pure) the hologram's variant 0 .. 3 (eff(a, b) -> a link's best multiplier, as Xd20Chamber.effFor)
 function M.variant(set, eff)
@@ -356,6 +500,7 @@ function M.renderHolo(f, w, h, opts)
   if cam then ex, ey, ez, ax, ay, az, fov = E.at(cam, math.max(0, math.min(cam.frames or 0, opts.camFrame or 0))) end
   if not opts.cam and M.OVERVIEW and vi ~= 3 then ex, ey, ez, ax, ay, az, fov = unpack(M.OVERVIEW) end
   if opts.camAt then ex, ey, ez, ax, ay, az, fov = unpack(opts.camAt) end
+  M.stats.lastCam = { ex, ey, ez, ax, ay, az, fov, opts.cam, opts.camFrame, w, h } -- xd36c21: the camera this frame really used (kit logs)
   local view = MM.lookAt(ex, ey, ez, ax, ay, az)
   local proj = MM.perspective(math.rad(fov or 45), M.ASPECT or (w / h), 0.5, 20000)
   local vp = MM.mul4(proj, view)
@@ -372,7 +517,7 @@ function M.renderHolo(f, w, h, opts)
     stage.m.mesh._x36hide = G and G.hideFor(n) or nil
     stage.clip = A.clip(stage.m, opts.clip or M.groupClip(stage, n)) or false
     stage.frame = stage.clip and (opts.frame or 0) % math.max(1, stage.clip.frames) or 0
-    stage.facing = opts.spin or M.spin(opts.time or 0)
+    stage.facing = opts.spin or M.spinFor(vi, opts.time or 0) -- xd36c18 (was M.spin)
     if opts.stageTint then local t = opts.stageTint; g.setColor(t[1] / 128, t[2] / 128, t[3] / 128, 1) else g.setColor(1, 1, 1, 1) end
     -- xd36c3: the links' light arcs coloured from code (M.linkSlots): the group's arc part (a 64 x 64 additive picture, grey
     -- 0x33 material, one quad - 6 corners - per colour slot, n + 1 of them) drawn as one sub-part per slot with its colour.
@@ -380,13 +525,29 @@ function M.renderHolo(f, w, h, opts)
     local mesh = stage.m.mesh
     local saved = mesh.parts
     local slots = (vi ~= 0 and n > 0) and M.linkSlots(set, f._x36eff) or nil
+    local arcPart -- xd36c19
     if slots and saved then
       local list = {}
+      local arcsP, rampP -- xd36c20: the group's floor arcs + ramp (see M.ARC_SLOTS)
+      if M.ARC_SLOTS then
+        local cand = {}
+        for _, p in ipairs(saved) do local d = p.diffuse; if p.image and p.image:getWidth() == 64 and p.blend == "add" and p.gxCode == 5 and d and d[1] > 0.99 and d[2] > 0.99 and d[3] > 0.99 then cand[#cand + 1] = p end end
+        if #cand == 8 and cand[2 * n] and cand[2 * n].count == 54 then arcsP, rampP = cand[2 * n - 1], cand[2 * n] end
+      end
       for _, p in ipairs(saved) do
         local d = p.diffuse
-        local arc = p.image and p.image:getWidth() == 64 and p.blend == "add" and p.gxCode == 4 and d and math.abs(d[1] - 0.2) < 0.01 and math.abs(d[2] - 0.2) < 0.01 and p.count == 6 * (n + 1)
+        local done -- xd36c20
+        if p == arcsP then
+          local okR, rs = pcall(M.arcRanges, p, mesh.mesh, n)
+          if okR and rs then
+            for _, r in ipairs(rs) do local c = slots[r[3]] or M.LINK_NONE; list[#list + 1] = setmetatable({ first = r[1], count = r[2], diffuse = { c[1] / 255, c[2] / 255, c[3] / 255, c[4] / 255 } }, { __index = p }) end
+            M.stats.arcSlots = #rs; done = true
+          else M.stats.arcErr = tostring(rs) end
+        elseif p == rampP then local c = slots[n + 1] or M.LINK_NONE; list[#list + 1] = setmetatable({ diffuse = { c[1] / 255, c[2] / 255, c[3] / 255, c[4] / 255 } }, { __index = p }); done = true end
+        local arc = not done and p.image and p.image:getWidth() == 64 and p.blend == "add" and p.gxCode == 4 and d and math.abs(d[1] - 0.2) < 0.01 and math.abs(d[2] - 0.2) < 0.01 and p.count == 6 * (n + 1)
         if arc and M.LINK_QUADS == false then
           M.stats.arcs = (M.stats.arcs or 0) + 1 -- xd36c8: not drawn (see M.LINK_QUADS)
+          arcPart = p -- xd36c19: drawn as the joint's billboard glows below (M.LINK_BB)
         elseif arc then
           for k = 1, n + 1 do
             local c = slots[k] or M.LINK_NONE
@@ -395,14 +556,16 @@ function M.renderHolo(f, w, h, opts)
             list[#list + 1] = q
           end
           M.stats.arcs = (M.stats.arcs or 0) + 1
-        else list[#list + 1] = p end
+        elseif not done then list[#list + 1] = p end
       end
       mesh.parts = list
     end
+    if opts.dropPart and saved then local l2 = {}; for _, p in ipairs(mesh.parts) do if not opts.dropPart(p) then l2[#l2 + 1] = p end end; mesh.parts = l2 end -- xd36c15: a caller's part filter (Xd36Ceremony.isLiftGlow)
     pcall(stage.draw, stage, vp, view, { flipY = -1, texMatrix = true })
     mesh.parts = saved
     local sk = stage.m.mesh.skin and stage.m.mesh.skin.skeleton
     local wm = stage:world()
+    if arcPart and M.LINK_BB then local okB, eB = pcall(M.drawLinkBB, arcPart, mesh, slots, n, vp, view, wm, w, h); if not okB then M.stats.linkErr = tostring(eB) end end -- xd36c19
     local function at(j)
       local wj = sk and sk.world[j]
       if not wj then return nil end
@@ -524,6 +687,11 @@ end
 -- r_hole_rl's own clips do not turn it - the module does)
 M.SPIN = -12.9 -- xd36c2: Dolphin's full revolution (kit chamber1 frames/frev): one turn in about 28 s, a member going right -> front
 function M.spin(t) return ((t or 0) * M.SPIN) % 360 end
+-- xd36c18: the READY stage (variant 3, r_hole_rl) does not turn: Dolphin RAM (kit chamber1 states c1 / rlidle = 6 s idle /
+-- c416 / c540 / c660, tools/roots17.py) has the members' roots on the z axis at (0, 0, +-45) every time (the B stage of cb1 is
+-- turned). XD36RLSPIN=1 = r17 (turning).
+M.RL_STILL = not (os.getenv and os.getenv("XD36RLSPIN") == "1")
+function M.spinFor(vi, t) if vi == 3 and M.RL_STILL then return 0 end; return M.spin(t) end -- xd36c18
 
 -- xd36c4: THE ATTACH NODES FROM CODE. 0x80088608 attaches the Shadow POKeMON to node J = table[0] and the member on pad p
 -- to node table[p] (0x803C7A7C[v][n][k] -> common_rel byte +6); 0x800FC918(copy, J) = the J-th joint of a depth-first walk
@@ -1141,6 +1309,7 @@ function S:ambient(dt)
       local ok, s = pcall(SP.new, e.app, e.id, e.a)
       e.s, e.t, e.alive = ok and s or nil, 0, ok and s ~= nil
     end
+    if e.s and e.alive and not e.aura and M.AMB_TURN then e.a.facing = (self.cer and self._x36face) or M.spinFor(vi, self.t or 0) end -- xd36c18 (spinFor) xd36c16: the variant's event turns with the stage (see M.AMB_TURN)
     if e.s and e.alive then
       e.t = e.t + dt; e.app.t = e.t
       local ok, al = pcall(SP.update, e.app, e.s)
@@ -1153,6 +1322,7 @@ end
 -- cover the body - port r9: a small cluster at its feet). Cam36Battle.jointWorld knows no scale: wrapped for this draw only.
 M.AURA_SCALE = true
 M.AMB_GENSCALE = tonumber(os.getenv and os.getenv("XD36AMBK") or "") or 2.5 -- xd36c12: the motes' / notes' size factor, fitted by eye (kit chamber1 out/c12j_sbs_rotate3.png; 1 = r11's tiny motes; 2 with the spread scaled too pushed them up the wall: c12i)
+M.AMB_TURN = not (os.getenv and os.getenv("XD36AMBTURN") == "0") -- xd36c16: the notes / stars event turns with the stage (screen: M.spin(t); ceremony: the frozen turn S._x36face). Seen: kit chamber1 out/c16a_notes.png (+660: the big notes at the ring front-right as Dolphin c3; r15 had them small at the back left). RECONSTRUCTED (NOTES r3 read 0x801D1E1C as turn 0 at the spawn - the handle's later turn with the stage not read). XD36AMBTURN=0 = r15
 M.AURA_GENCLS = true -- xd36c12: the generators at the size class's scale (0x801D42C4), the joints at the member's
 function S:drawAmbient(vp, ox, oy, w, h, L)
   local SP = require("src.colosseum.battle.fx.SeqPlayer1")
@@ -1174,7 +1344,8 @@ function S:drawAmbient(vp, ox, oy, w, h, L)
         end
       end
     end
-    if not e.aura and e.s and M.AMB_GENSCALE and M.AMB_GENSCALE ~= 1 then e.app.fx1seqs = e.app.fx1seqs or {}; e.s.genSizeScale = M.AMB_GENSCALE end -- xd36c12: the variant's event (motes / notes): sizes only, as the aura's (RECONSTRUCTED by eye vs Dolphin f0..f3: its handle's size class is not read)
+    if not e.aura and e.s and M.AMB_GENSCALE and M.AMB_GENSCALE ~= 1 then e.app.fx1seqs = e.app.fx1seqs or {}; e.s.genSizeScale = M.AMB_GENSCALE end
+    if not e.aura and e.s then for _, se in ipairs(e.s.systems or {}) do if se.sys then se.sys.full13 = nil end end end -- xd40b15: the motes keep the size fitted by eye (AMB_GENSCALE 2.5 at half size = 1.25 at Xd18Ptcl.FULL15's full size) -- xd36c12: the variant's event (motes / notes): sizes only, as the aura's (RECONSTRUCTED by eye vs Dolphin f0..f3: its handle's size class is not read)
     if e.s and e.alive then
       e.app.vp = vp -- xd36c6: SeqPlayer1.P.draw reads the depth from app.vp (without it every particle failed: XD-BFX)
       e.app.project = function(_, _, _, px, py, pz)

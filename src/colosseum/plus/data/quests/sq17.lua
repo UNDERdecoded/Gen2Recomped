@@ -25,15 +25,15 @@ return {
   offer = OFFER,
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "M2_out", x = 40, z = 200, label = "sq17.where" },
+  where = { room = "M2_out", x = 4, z = 200, label = "sq17.where" },
   giver = "jeb",
   flags = { "asked", "seen_sump", "power", "drained", "seen_shaft", "tag", "done" },
   speakers = { jeb = { name = "jeb_name", npc = "sq17_jeb" }, rui = { name = "rui_name" } },
   steps = {
-    { id = "ask", text = "step_ask", flag = "asked", where = { room = "M2_out", x = 40, z = 200 } },
+    { id = "ask", text = "step_ask", flag = "asked", where = { room = "M2_out", x = 4, z = 200 } },
     { id = "sump", text = "step_sump", flag = "drained", where = { room = "plus:i3_sump", x = -84, z = 10 } },
     { id = "shaft", text = "step_shaft", flag = "tag", where = { room = "plus:i3_shaft", x = 70, z = -120 } },
-    { id = "back", text = "step_back", flag = "done", where = { room = "M2_out", x = 40, z = 200 } },
+    { id = "back", text = "step_back", flag = "done", where = { room = "M2_out", x = 4, z = 200 } },
   },
   scripts = {
     talk_jeb = function(p)

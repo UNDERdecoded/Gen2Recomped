@@ -717,11 +717,17 @@ local function setDisc(st, a)
       st.saved = room.parts
       room.parts = keep
       st.removed = true
+      room._gxList, room._maVisible = nil, nil -- town1: the lists cached per draw list (render/gfx/GfxMaterial.with, models/Ambient.visible) - rebuilt
       M.stats.hidden = #st.saved - #keep
     end
     return
   end
-  if st.removed then room.parts = st.saved; st.saved = nil; st.removed = false end
+  -- town1 (user 2026-12-23: "after restoring the water to the town the water didn't reappear until I went into a building and
+  -- came back out"): two lists are cached per mesh from its draw list - models/Ambient.visible (room._maVisible: Phenac's
+  -- animated fountain sets are drawn by their own models, the room draws the rest - THIS list) and GfxMaterial.with
+  -- (room._gxList: the game-material colours). A room first drawn DRY cached both without the water, so the refilled draw
+  -- list was never used until a reload. Both are dropped whenever the draw list changes.
+  if st.removed then room.parts = st.saved; st.saved = nil; st.removed = false; room._gxList, room._maVisible = nil, nil end -- town1
   for _, e in ipairs(st.parts) do
     local d = e.diffuse
     e.p.diffuse = { d[1] * a, d[2] * a, d[3] * a, d[4] * a }

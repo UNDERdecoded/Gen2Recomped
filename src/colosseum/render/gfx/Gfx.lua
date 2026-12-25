@@ -1209,6 +1209,7 @@ function Gfx.lodSkip(a)
   if lod <= 0 then return false end
   local o = st.owner
   if a == o.player or a == o.partner then return false end
+  if a.role == "prop" or a.role == "ambient" then return false end -- xd39s: the room's doors / moving sets (FieldProps, models/Ambient) stand at the ORIGIN with room-space geometry (XD D2_valley_1: lift door + propellers ~1700 u out) - part of the room, never a person to cull by distance
   if o.scripts and o.scripts.cut and (o.scripts.cut.evcam or o.scripts.cut.xd39o5hold) then return false end -- xd39o5: or its last frame held (XD opening, Xd15Opening). xd39o2: a scene's file camera shows what it frames (XD's opening: the S.S. Libra 5,000 units out was never drawn)
   local c = o.camTarget
   if not (c and a.x) then return false end

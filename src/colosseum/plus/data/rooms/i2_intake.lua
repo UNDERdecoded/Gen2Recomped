@@ -153,7 +153,7 @@ return {
     { id = "sq12_plate1", x = 124, y = 0, z = -60, w = 24, d = 20, script = "sq12.plate1", when = { flag = "sq12.asked" } },
   },
   -- sewer1: the headwall's culvert pours into the tank (the city's intake, always running)
-  sewer = { falls = { { x = -95.4, z = -27, top = 11.6, w = 10, f = 90, reach = 2.5, foot = 8 } } },
+  sewer = { falls = { { x = -95.4, z = -27, top = 11.6, w = 10, f = 90, reach = 2.5, foot = 8, mouth = { sill = 12.2, depth = 1.3, out = 1.0 } } } }, -- falls3: pours out of the culvert's mouth (sewer/SewerFx)
   props = {
     { id = "s1_gauges_tank", piece = "crawler.gauge_panel", x = 60, y = 0, z = -40, f = 270 },  -- sewer1: the tank's level gauges by its east end
     { id = "l11_1", piece = "pyrite.barrel_lying", x = -87, y = 16, z = -140, f = 77, scale = 0.78, solid = false }, -- l11gen

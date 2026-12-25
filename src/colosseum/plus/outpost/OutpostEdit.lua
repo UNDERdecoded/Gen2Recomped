@@ -329,6 +329,7 @@ end
 -- ---- validity -------------------------------------------------------------------------------------------------------------
 function M.cellOf(base, x, z) local P = D.RULES.plot; return floor((x - (base.x - P)) / M.CELL), floor((z - (base.z - P)) / M.CELL) end
 function M.cellCount() return floor(D.RULES.plot * 2 / M.CELL) end
+function M.cellRange(base) local e = floor(((tonumber(base and base.plot) or D.RULES.plot) - D.RULES.plot) / M.CELL); return -e, M.cellCount() + e end -- build8: a BIG CLAIM's cells run past the round-1 grid (lo..hi-1), the origin unchanged
 function M.dugTo(base, i, j) local v = base.dig and base.dig[i .. ":" .. j]; return v end
 -- the cells under a piece's footprint
 function M.cellsUnder(base, p, bd)
@@ -348,7 +349,7 @@ function M.check(ed, p)
   local bd = D.BUILD[p.b]
   if not bd then return false, "none" end
   local b = M.bounds({ pieces = { p } }, { p.n })
-  local P = D.RULES.plot
+  local P = tonumber(base.plot) or D.RULES.plot -- build8: a BIG CLAIM's own plot (base.plot)
   if b[1] < base.x - P - 0.5 or b[4] > base.x + P + 0.5 or b[3] < base.z - P - 0.5 or b[6] > base.z + P + 0.5 then return false, "plot" end
   local y = M.T(p).y
   if y < M.levelY(base, D.LEVEL.min) - 1 or b[5] > M.levelY(base, D.LEVEL.max + 1) + 40 then return false, "height" end
@@ -372,9 +373,9 @@ function M.check(ed, p)
     end
   elseif y < -1.5 then
     local need = y + 0.5
-    local n = M.cellCount()
+    local lo, n = M.cellRange(base) -- build8: a BIG CLAIM's cells (OutpostEdit.cellRange)
     for _, c in ipairs(M.cellsUnder(base, p, bd)) do
-      if c[1] < 0 or c[2] < 0 or c[1] >= n or c[2] >= n then return false, "plot" end
+      if c[1] < lo or c[2] < lo or c[1] >= n or c[2] >= n then return false, "plot" end
       local L = M.dugTo(base, c[1], c[2])
       if not L or M.levelY(base, L) > need then return false, "dig" end
     end
@@ -577,9 +578,9 @@ function M.digFor(ed, p, bd)
   local L = M.levelOf(base, M.T(p).y)
   local dig = copy(base.dig or {}) or {}
   local changed = false
-  local n = M.cellCount()
+  local lo, n = M.cellRange(base) -- build8: a BIG CLAIM's cells (OutpostEdit.cellRange)
   for _, c in ipairs(M.cellsUnder(base, p, bd)) do
-    if c[1] >= 0 and c[2] >= 0 and c[1] < n and c[2] < n then
+    if c[1] >= lo and c[2] >= lo and c[1] < n and c[2] < n then
       local k = c[1] .. ":" .. c[2]
       if not dig[k] or dig[k] > L then dig[k] = L; changed = true end
     end
@@ -588,8 +589,8 @@ function M.digFor(ed, p, bd)
 end
 -- DIG a cell (i, j) down to level L (< 0) or fill it (L = nil) -> ok, why
 function M.dig(ed, i, j, L)
-  local n = M.cellCount()
-  if i < 0 or j < 0 or i >= n or j >= n then return false, "plot" end
+  local lo, n = M.cellRange(ed.base) -- build8: a BIG CLAIM's cells (OutpostEdit.cellRange)
+  if i < lo or j < lo or i >= n or j >= n then return false, "plot" end
   local dig = copy(ed.base.dig or {}) or {}
   local k = i .. ":" .. j
   if L and L >= 0 then return false, "level" end
@@ -957,7 +958,7 @@ end
 function M.planDig(ed, plan)
   local base = ed.base
   local dig, changed = nil, false
-  local n = M.cellCount()
+  local lo, n = M.cellRange(base) -- build8: a BIG CLAIM's cells (OutpostEdit.cellRange)
   for _, it in ipairs(plan) do
     if (it.t.y or 0) < -1.5 then
       local bd = D.BUILD[it.b]
@@ -967,7 +968,7 @@ function M.planDig(ed, plan)
         local L = M.levelOf(base, M.T(p).y)
         dig = dig or (copy(base.dig or {}) or {})
         for _, c in ipairs(M.cellsUnder(base, p, bd)) do
-          if c[1] >= 0 and c[2] >= 0 and c[1] < n and c[2] < n then
+          if c[1] >= lo and c[2] >= lo and c[1] < n and c[2] < n then -- build8: a BIG CLAIM's cells (OutpostEdit.cellRange)
             local k = c[1] .. ":" .. c[2]
             if not dig[k] or dig[k] > L then dig[k] = L; changed = true end
           end

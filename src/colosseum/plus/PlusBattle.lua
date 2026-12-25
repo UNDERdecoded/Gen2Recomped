@@ -162,12 +162,14 @@ function M.inject(d, spec, opts)
   T.mons = T.mons or {}
   d.common = d.common or {}
   local field = M.fieldIndex(d.b18, spec.stage) or M.defaultStage(d.b18, opts.room)
+  local plusStage; do local okS, PS = pcall(require, "src.colosseum.plus.stage.PlusStage"); if okS then local ps, fi = PS.take(d.b18, spec, M.fieldIndex); if fi then field, plusStage = fi, ps end end end -- snow1: the road's own battle stage (plus/stage/PlusStage: the ice road's snowfield, R1's Sable Flats; a disc base field stays on the row)
   local double = spec.double
   if double == nil then double = spec.kind ~= "wild" end
   -- r15: the battle row's song (+0x0C; Colo48 / Round49Import.songFor read it first) - 0 left a + battle silent
   local song = opts.song
   if song == nil then local okS, sg = pcall(require("src.colosseum.plus.PlusBattleFx15").songFor, spec, opts.content); song = okS and sg or 0 end
   put(d.b18.battles, pid, { field = field, style = double and 1 or 0, kind = 2, sides = { 1, tid, 0, 0 }, ctl = { 1, 0, 0, 0 }, raw0c = song or 0, plus = spec.ref })
+  if plusStage then d.b18.battles[pid].plusStage = plusStage end -- snow1: BattleApp draws the + stage (PlusStage.attach)
   put(T.battles, pid, { sides = { 1, tid, 0, 0 }, plus = spec.ref })
   put(T.trainers, tid, { n = nameKey, first = base, t = {}, plus = spec.ref })
   put(d.common, nameKey, spec.name)
@@ -339,6 +341,7 @@ function M.start(f, spec, done, deps)
   local d19
   do local PS = require("src.colosseum.plus.PlusShadow"); if PS.install(f) then d19 = require("src.colosseum.battle.Battle19").data(f) end end
   pcall(require("src.colosseum.plus.PlusShadow").reissueExpand, spec, deps.store) -- legends r7: 3.7 knocked-out + Shadows return once
+  pcall(function() require("src.colosseum.plus.stage.PlusStage").begin(f, spec, deps.content) end) -- snow1: the road's + battle stage by where Wes stands (inject takes it)
   local pid, _, restore = M.inject(d, spec, { room = f.rec and (f.rec.plusBase or f.rec.archive), movesAt = movesAt, d19 = d19, store = deps.store, content = deps.content })
   local B18 = require("src.colosseum.field.FieldBattle18")
   local ok, b, err = pcall(BA.new, f, pid, { party = party, onDone = function(result, battle)

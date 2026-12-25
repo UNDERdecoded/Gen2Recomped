@@ -64,7 +64,8 @@ local function G3() return require("src.colosseum.online.ColoGen3") end
 function X.isColo(member)
   local lk = type(member) == "table" and member.look or nil
   local av = type(lk) == "table" and lk.av or nil
-  return type(av) == "table" and av.g == "colosseum"
+  -- look2: XD's looks now say "xd" (ColoLook.wire); both are this runtime's players, not Gen 3 visitors
+  return type(av) == "table" and (av.g == "colosseum" or av.g == "xd") -- look2 (was: av.g == "colosseum")
 end
 
 local function CR()
@@ -189,7 +190,8 @@ end
 
 function X.visitorLook(f, member)
   local LP = require("src.colosseum.online.ColoLookParts")
-  return { av = { v = 1, g = "colosseum", r = "npc", s = LP.encodeKey(X.visitorRow(f, member), nil) } }
+  local Look = require("src.colosseum.online.ColoLook") -- look2: the row is the viewer's own game's
+  return { av = { v = Look.WIRE_V, g = (Look.slot() == Look.XD) and Look.XD or Look.GAME, r = "npc", s = LP.encodeKey(X.visitorRow(f, member), nil) } } -- look2 (was v = 1, g = "colosseum")
 end
 
 -- the k-th visitor's spot (x, z, facing): a row in front of the counter

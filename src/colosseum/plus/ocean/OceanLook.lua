@@ -130,10 +130,10 @@ end
 -- ---- shaders ------------------------------------------------------------------------------------------------------
 local FMT = { { "VertexPosition", "float", 3 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "float", 4 } }
 local VS = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -178,28 +178,35 @@ local SH_FALL = VS .. [[
 #ifdef PIXEL
 uniform float t;
 uniform Image noiseTex;
+uniform float axisZ; // falls2: 1 = a fall on an east / west wall (it streams across its z width)
+uniform float src;   // falls2: 1 = the source basins are on (the lip's foam band)
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
-    float n1 = Texel(noiseTex, vec2(vWorld.x / 34.0, vWorld.y / 90.0 + t * 0.9)).r;
-    float n2 = Texel(noiseTex, vec2(vWorld.x / 13.0 + 0.3, vWorld.y / 40.0 + t * 1.7)).r;
-    float streak = smoothstep(0.45, 0.85, n1 * 0.6 + n2 * 0.5);
-    vec3 deep = vec3(0.22, 0.42, 0.55);
+    float acr = mix(vWorld.x, vWorld.z, axisZ);
+    float fy = vWorld.y + max(0.0, -uv.y) * 160.0; // falls2: upstream of the lip (uv.y < 0: the source pool) the flow runs on across the pool to the brink
+    float n1 = Texel(noiseTex, vec2(acr / 34.0, fy / 90.0 + t * 0.9)).r;
+    float n2 = Texel(noiseTex, vec2(acr / 13.0 + 0.3, fy / 40.0 + t * 1.7)).r;
+    float pool = 1.0 - smoothstep(-0.10, 0.0, uv.y);
+    float streak = smoothstep(0.45, 0.85, n1 * 0.6 + n2 * 0.5) * (1.0 - 0.6 * pool);
+    vec3 deep = mix(vec3(0.22, 0.42, 0.55), vec3(0.15, 0.34, 0.45), pool);
     vec3 white = vec3(0.86, 0.94, 1.0);
-    float foam = smoothstep(0.7, 1.0, uv.y) * (0.6 + 0.4 * n2);
+    float lip = src * (1.0 - smoothstep(0.0, 0.06, abs(uv.y - 0.02))) * (0.35 + 0.65 * n2);
+    float foam = smoothstep(0.7, 1.0, uv.y) * (0.6 + 0.4 * n2) + lip * 0.55;
     vec3 c = mix(deep, white, clamp(streak * 0.8 + foam, 0.0, 1.0));
-    float edge = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x);
-    return vec4(c * color.rgb, (0.72 + 0.25 * streak) * edge * color.a);
+    float edge = mix(smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x), 1.0, pool);
+    c += vec3(0.10, 0.14, 0.16) * pool * (n1 - 0.45); // falls2: the pool's own ripple (the source pool reads as water, not a sheet)
+    return vec4(c * color.rgb, min(1.0, 0.72 + 0.25 * streak + 0.14 * pool) * edge * color.a);
 }
 #endif
 ]]
 -- kyogre2: the lake: color.r = in from the shore (0 shore .. 1 at 40 u), the water's own ripple from the noise, glints from
 -- the sky, foam in a band at the shore, deeper blue-green toward the middle
 local SH_LAKE = [[
-uniform mat4 viewProj;
-uniform float flipY;
-uniform float rise;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
+uniform float rise;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz + vec3(0.0, rise, 0.0);
@@ -232,7 +239,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     float acc = 0.0;
     for (int i = 0; i < 16; i++) {
         if (i >= np) break;
-        acc += exp((pools[i].z - distance(vWorld.xz, pools[i].xy)) / 10.0);
+        acc += exp((pools[i].z - distance(vWorld.xz / 1024.0, pools[i].xy / 1024.0) * 1024.0) / 10.0); // and2: fp16 overflow past 256 u
     }
     float inD = 10.0 * log(max(acc, 1e-6));
     if (ne > 0) {
@@ -242,10 +249,13 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
         for (int i = 0; i < 192; i++) {
             if (i >= ne) break;
             vec4 e = edges[i];
-            if (((e.y > vWorld.z) != (e.w > vWorld.z)) && (vWorld.x < (e.z - e.x) * (vWorld.z - e.y) / (e.w - e.y + 1e-6) + e.x)) inside = !inside;
-            vec2 ab = e.zw - e.xy;
-            float tt = clamp(dot(vWorld.xz - e.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-            if (!onBox(e)) dmin = min(dmin, distance(vWorld.xz, e.xy + ab * tt));
+            // and2: GLES mediump (fp16, max 65504): the crossing test divides first (the ratio is 0..1 there) and the
+            // projection / distance work in 1/1024 units - edges and offsets of a few hundred u overflowed the products
+            if (((e.y > vWorld.z) != (e.w > vWorld.z)) && (vWorld.x < (e.z - e.x) * ((vWorld.z - e.y) / (e.w - e.y + 1e-6)) + e.x)) inside = !inside;
+            vec2 ab = (e.zw - e.xy) / 1024.0;
+            vec2 qa = (vWorld.xz - e.xy) / 1024.0;
+            float tt = clamp(dot(qa, ab) / max(dot(ab, ab), 1e-7), 0.0, 1.0);
+            if (!onBox(e)) dmin = min(dmin, length(qa - ab * tt) * 1024.0);
         }
         inD = inside ? dmin : -dmin;
     }
@@ -262,7 +272,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     if (openSea < 0.5) {
         for (int i = 0; i < 8; i++) {
             if (i >= nsh) break;
-            shoalK = min(shoalK, distance(vWorld.xz, shoals[i].xy) / max(1.0, shoals[i].z));
+            shoalK = min(shoalK, distance(vWorld.xz / 1024.0, shoals[i].xy / 1024.0) * 1024.0 / max(1.0, shoals[i].z)); // and2: fp16
         }
         inK = min(inK, mix(0.3, 1.0, smoothstep(0.35, 1.0, shoalK)));
     }
@@ -285,7 +295,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     if (openSea > 0.5) {
         // far out the sea darkens a little toward the horizon (the old plane's gradient); opaque
         vec2 ctr = (obox.xy + obox.zw) * 0.5;
-        float far = smoothstep(1400.0, 6500.0, distance(vWorld.xz, ctr));
+        float far = smoothstep(1400.0, 6500.0, distance(vWorld.xz / 1024.0, ctr / 1024.0) * 1024.0); // and2: fp16
         return vec4(c * mix(1.0, 0.82, far), 1.0);
     }
     return vec4(c * color.g, a * color.a);
@@ -1051,8 +1061,13 @@ function M.draw3d(st, f, vp, view, vw, vh)
   local fs = oc.falls and shader("fall", SH_FALL)
   if fs then
     local v = {}
-    for _, fl in ipairs(oc.falls) do
+    local Src = require("src.colosseum.plus.ocean.OceanSource") -- falls2
+    local vz = Src.ON and {} or v -- falls2: the east / west wall falls in their own batch (axisZ)
+    for _, e in ipairs(Src.list(oc)) do -- falls2: each fall moved to its source basin's lip (e.fl), the pool's rows first
+      local fl = e.fl -- falls2
       if fl.when == nil or test(fl.when) then -- kyogre3: a fall a sluice turns aside (its `when`)
+      local v = fl.axis == "z" and vz or v -- falls2
+      if e.B then Src.poolVerts(v, e.B, quad) end -- falls2: the source pool, its last row = the sheet's first
       local n = max(1, floor((fl[4] - fl[5]) / 12))
       for k = 0, n - 1 do
         local ta, tb = k / n, (k + 1) / n
@@ -1065,8 +1080,10 @@ function M.draw3d(st, f, vp, view, vw, vh)
       end
     end
     g.setShader(fs); sendVP(fs, vp); fs:send("t", t); fs:send("noiseTex", noiseImage())
+    pcall(fs.send, fs, "src", Src.ON and 1 or 0); pcall(fs.send, fs, "axisZ", 0) -- falls2
     g.setDepthMode("lequal", false); g.setBlendMode("alpha")
     drawVerts(v, noiseImage())
+    if vz ~= v and #vz > 0 then pcall(fs.send, fs, "axisZ", 1); drawVerts(vz, noiseImage()) end -- falls2
     M.stats.falls = #oc.falls
   end
   -- kyogre10: a STORM ON THE HORIZON (oc.farStorm = { x, z, r, h, when? }): a dark cloud wall far out at sea (opaque, ragged
@@ -1233,7 +1250,8 @@ function M.draw3d(st, f, vp, view, vw, vh)
       end
     end
     -- the falls' foam at the foot
-    for fi, fl in ipairs(oc.falls or {}) do
+    for fi, e in ipairs(require("src.colosseum.plus.ocean.OceanSource").list(oc)) do -- falls2: the foot of the fall as drawn
+      local fl = e.fl -- falls2
       for k = 1, (fl.when == nil or test(fl.when)) and 10 or 0 do
         local ph = (hash(k, fi, 11) + t * 0.6) % 1
         local fx, fy, fz = M.fallPoint(fl, hash(k, fi, 12), 1)

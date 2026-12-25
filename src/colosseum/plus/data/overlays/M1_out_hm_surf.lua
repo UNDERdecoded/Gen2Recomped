@@ -11,7 +11,7 @@ return {
   kind = "overlay",
   room = "M1_out",
   npcs = {
-    { id = "joss", char = 24, x = 10, y = 0, z = 300, f = 0, talk = "hm_surf.talk_joss", name = "hm_surf.joss_name", when = QUEST },
+    { id = "joss", char = 24, x = 28, y = 0, z = 302, f = 0, talk = "hm_surf.talk_joss", name = "hm_surf.joss_name", when = QUEST }, -- townfit2: 10,300 -> 28,302 (off the landing's path, between it and his whistle / valve)
   },
   triggers = {
     { id = "whistle", x = 40, y = 0, z = 320, w = 8, d = 8, script = "hm_surf.whistle", when = ASKED },

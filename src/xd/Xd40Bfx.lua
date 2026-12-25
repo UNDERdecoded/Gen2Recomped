@@ -64,12 +64,17 @@ function M.turnStage(self)
     local tint = M.STAGE_TINT and M.stageTint(app) or nil
     if not tint then return inner(me, M.mul(vp, R), o, ...) end
     local saved = {}
-    for i, p in ipairs(me.parts or {}) do
+    local savedG = M.TINT_VTX66 and {} or nil -- xdcatch6
+    local plist = M.TINT_VTX66 and M.tintParts66(app, me) or (me.parts or {}) -- xdcatch6: + the stage's small sets (the sky)
+    for i, p in ipairs(plist) do
       local d = p.diffuse
-      if d then saved[i] = d; p.diffuse = { d[1] * tint[1], d[2] * tint[2], d[3] * tint[3], d[4] } end
+      if d then saved[i] = d; p.diffuse = { d[1] * tint[1], d[2] * tint[2], d[3] * tint[3], d[4] }
+        if savedG then local g = M.tintVtx66(p, d, tint); if g then savedG[i] = g end end -- xdcatch6
+      end
     end
     local ok, r = pcall(inner, me, M.mul(vp, R), o, ...)
-    for i, p in ipairs(me.parts or {}) do if saved[i] then p.diffuse = saved[i] end end
+    for i, p in ipairs(plist) do if saved[i] then p.diffuse = saved[i] end end
+    if savedG then for i, g in pairs(savedG) do local p = plist[i]; p.gxDiffuse, p._gxPlain = g[1], g[2] end end -- xdcatch6
     M.stats.tinted = (M.stats.tinted or 0) + 1
     if not ok then error(r, 0) end
     return r
@@ -86,6 +91,8 @@ end
 --    port waited its motion row's last word, 600 half ticks: about 5 s against Dolphin's ~2.9 s). Snag steps only
 --    (other XD sequences unchanged: not measured yet).
 M.SNAG_CAM_RATE = 60
+M.RATE17 = require("src.xd.Xd17Battle").RATE17 -- xd40b17: sn9's dumped frames are 2 ticks (Xd17Battle.RATE17): the snag's camera is 30 frames a second like every XD sequence camera, its records whole ticks (no halving), its path / scene clips 0.5 a tick, the thrower's clip at the actor rate
+if M.RATE17 then M.SNAG_CAM_RATE = 30 end -- xd40b17
 function M.stepTiming(self, e, s)
   if not (M.ON and s and s.def) then return end
   local nm = tostring(s.def.name or "")
@@ -98,7 +105,7 @@ function M.stepTiming(self, e, s)
     local D = require("src.xd.Xd17Battle").camDoc(self.f)
     local h = D and D.seqs and D.seqs[s.id]
     local fr = h and h.cam and h.cam.frames
-    if fr and fr > 0 then s.waitLen = math.min(s.waitLen or s.len or fr, fr); M.stats.attackWait = s.waitLen end
+    if fr and fr > 0 then fr = fr * 60 / M.SNAG_CAM_RATE; s.waitLen = math.min(s.waitLen or s.len or fr, fr); M.stats.attackWait = s.waitLen end -- xd40b17: the camera's end in ticks
   end
 end
 
@@ -112,6 +119,7 @@ end
 --     are halved (the motion-word starts are already ticks), the path clips run one frame a tick (s.pathRate40), the scene
 --     models' spans are halved. Other XD sequences are NOT changed (not measured; likely the same unit).
 M.HALF_TIMES = true
+if M.RATE17 then M.HALF_TIMES = false end -- xd40b17: the path's 18 frames over ~20 dumped frames = 40 ticks = 0.5 a tick, keys in whole ticks (as Xd56Timing's move records)
 function M.halfStarts(def, motionTimes)
   local byId, st = {}, {}
   for i, r in ipairs(def.recs) do
@@ -184,6 +192,7 @@ end
 --    scene (the attack's 14-joint model, record 2) is up, the thrower is not drawn (Dolphin +35..+65: the panels and the
 --    ball in the starburst, no arm). RECONSTRUCTED: the hide (the game's draw walk for it is not traced).
 M.THROW_RATE = 2 -- x the port's actor rate
+if M.RATE17 then M.THROW_RATE = 1 end -- xd40b17: clip 63 at the actor rate (0.5 a tick): sn9's "one frame a dumped frame" is 0.5 a tick
 M.PANEL_HIDE = true
 do local e = os.getenv and os.getenv("XD40NOHIDE"); if e then M.PANEL_HIDE = false end end -- kit A/B only (xd40b6)
 -- 10. (round 5, -- xd40b5) THE BALL's FLIGHT: wzx_snatch_attack_*'s ball #10 rides the path scene #6 (the ball's flight,
@@ -256,7 +265,7 @@ function M.snagUpdate(self, t, r0)
           if e.t1 and e.t0 and not e.still then e.t1 = e.t0 + math.max(1, (e.t1 - e.t0) * 0.5) end
         end
         if not e.still and type(e.a.clip) == "table" then
-          e.a.frame = math.max(0, math.min((clock - e.t0), e.a.clip.frames - 0.001)) -- one clip frame a tick
+          e.a.frame = math.max(0, math.min((clock - e.t0) * (M.RATE17 and 0.5 or 1), e.a.clip.frames - 0.001)) -- one clip frame a tick -- xd40b17: 0.5 a tick
         end
         if e.live and e.r and e.r.id == 2 and s.def and tostring(s.def.name):find("^wzx_snatch_attack") and type(e.a.clip) == "table" and e.a.frame < e.a.clip.frames - 1 then hide = true end -- only while the panels move
         if M.RIDE_KEEP and e.ride and e.r and e.r.attach == -1 and not e.keep40 then -- xd40b5
@@ -336,6 +345,44 @@ function M.gotchaShot(self)
   return { x + C.side, C.up, z + C.fwd * sg }, { x, C.atY, z }, C.fov
 end
 
+-- xdcatch6: the stage colour on parts whose GX colour comes from the VERTEX colour alone (GfxMaterial code cs 2: the
+-- material diffuse is ignored there, so the tint above never reached them - XD's POKE OUT left the stage's Sky23 sky
+-- at full brightness). FROM CODE (Colosseum, FORMATS "Double Team's black user": 0x8013B268 -> 0x800E5BE0 writes the
+-- colour to every material record's +0x0C (default 0x7F) and recompiles the MObj = a multiply on the whole material,
+-- whatever its colour source); MEASURED Dolphin wc9: the sky 75 -> 34 at the POKE OUT (= 58 / 128). The part draws
+-- as vertex colour x tint (GfxMaterial product code, same alpha source) for this draw only; returns what to restore.
+M.TINT_VTX66 = os.getenv("XDCATCH6_SKY") ~= "0"
+function M.tintVtx66(p, d, tint)
+  local code = p and p.gxCode
+  if not code or code == 0 or code % 3 ~= 2 or type(d) ~= "table" then return nil end
+  local GM = package.loaded["src.colosseum.render.gfx.GfxMaterial"]
+  if not GM then return nil end
+  local a = d[4] or 1
+  local col = { tint[1], tint[2], tint[3], a }
+  local enc = GM.encode(col, 3 * math.floor(code / 3)) or col
+  local g = { p.gxDiffuse, p._gxPlain }
+  p._gxPlain = p.diffuse -- the tinted table (the plain path: vertex x diffuse x tint)
+  p.gxDiffuse = enc
+  M.stats.tintVtx = (M.stats.tintVtx or 0) + 1
+  return g
+end
+
+-- xdcatch6: the parts the stage colour reaches - the stage model's own and its small model sets (models/StageAnim:
+-- app._stageAmb.small, drawn inside the stage's draw; on XD's stages these are the SKY). FROM CODE (Colosseum
+-- 0x801D87B0: target 1 collects the room's model SETS 0x80115BD8 / 0x80113F48, not just the room model). The
+-- ambient (models/Ambient) sets are left as they were (not checked).
+function M.tintParts66(app, me)
+  local out = {}
+  for _, p in ipairs(me.parts or {}) do out[#out + 1] = p end
+  local amb = app and app._stageAmb
+  for _, a in ipairs(amb and amb.small or {}) do
+    local mesh = a and a.m and a.m.mesh
+    for _, p in ipairs(mesh and mesh.parts or {}) do out[#out + 1] = p end
+  end
+  if os.getenv("XDCATCH8_AMB") ~= "0" then for _, a in ipairs(amb and amb.ambient or {}) do local mesh = a and a.m and a.m.mesh; for _, p in ipairs(mesh and mesh.parts or {}) do out[#out + 1] = p end end end -- xdcatch8: + the stage's ambient (animated) model sets - target 1 colours every room model SET (Colosseum 0x801D87B0); XDCATCH8_AMB=0 = before
+  return out
+end
+
 -- the stage's colour now (0..1 a channel; nil = none / white)
 M.STAGE_TINT = true
 function M.stageTint(app)
@@ -378,6 +425,7 @@ function M.install()
     if self.xd17 and M.ARMOUR40 then for _, tr in pairs(self.trainers or {}) do pcall(M.armour, tr) end end -- xd40b5
     return oDraw3d(self, ...)
   end
+  pcall(function() require("src.xd.Xd40Miss").install() end) -- xd40b14: a missed move: the lunge only, then a cut to the target (Dolphin mvShr)
   local oNext = BA.next
   BA.next = function(self, ...)
     local r = oNext(self, ...)

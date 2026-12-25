@@ -59,6 +59,7 @@ function M.trigger(session)
   session.runner:start("hm.use_fly", { interactive = true, fn = function(p)
     local u = HO.canUse(session, f, "fly")
     local title = HO.hmTitleOf(content, hm)
+    if not u.ok then local RC = require("src.colosseum.plus.ranger.RangerCall"); u = RC.standIn(session, f, p, "fly", u, title) or u; if u.declined then return end end -- ranger4: the RANGER CALL SOAR (the partner carries Wes to the FLY map)
     if not u.ok then
       M.stats.refused = M.stats.refused + 1
       if u.why == "no_badge" then p.say("hm.needs_badge", { move = title, badge = hm.badge })
@@ -67,7 +68,7 @@ function M.trigger(session)
       return
     end
     local mon = tostring(u.member.name)
-    if not p.yesno("hm.fly_ask", { move = title, mon = mon }) then return end
+    if not (u.ranger or p.yesno("hm.fly_ask", { move = title, mon = mon })) then return end -- ranger4
     p.say("hm.used", { mon = mon, move = title })
     local Anim = require("src.colosseum.plus.hm.HmAnim")
     local pl = f.player

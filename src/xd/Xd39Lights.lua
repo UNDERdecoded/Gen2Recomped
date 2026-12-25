@@ -273,9 +273,52 @@ function M.natives(s, nat)
   end
 end
 
+-- xd39o20, FROM THE HARDWARE RULE (GX lights a vertex with its normal and the light both in view space: an HSD LObj's
+-- world direction goes through the camera, the normal through the model's own matrix): M.at gives WORLD directions, but
+-- CmdlMesh dots them with the MODEL-space normal - a turned character carried its lighting round with it (the key light
+-- swung with the body). TURN20: the set (FieldActor's own lights39 choice, same spot) turned into the actor's model space
+-- by its world matrix transposed (as Xd39BLight.forActor), through FieldActor's lights19 hook. XD20TURN=0 = before.
+M.TURN20 = not (os and os.getenv and os.getenv("XD20TURN") == "0")
+M.stats.turn20 = 0
+function M.toModel(l, w)
+  if type(l) ~= "table" or type(w) ~= "table" then return l end
+  local inf = {}
+  for i, d in ipairs(l.inf or {}) do
+    local x, y, z = w[1] * d[1] + w[5] * d[2] + w[9] * d[3], w[2] * d[1] + w[6] * d[2] + w[10] * d[3], w[3] * d[1] + w[7] * d[2] + w[11] * d[3]
+    local n = math.sqrt(x * x + y * y + z * z)
+    if n > 1e-6 then x, y, z = x / n, y / n, z / n end
+    inf[i] = { x, y, z, d[4], d[5], d[6] }
+  end
+  local o = {}
+  for k, v in pairs(l) do o[k] = v end
+  o.inf = inf
+  return o
+end
+local function turn20(a, w, l39)
+  local L = l39.at and l39:at(a.lit39 and a.lit39[1] or a.x, (a.lit39 and a.lit39[2] or a.y or 0) + 10, a.lit39 and a.lit39[3] or a.z) or l39 -- the spot FieldActor.draw uses
+  M.stats.turn20 = M.stats.turn20 + 1
+  return M.toModel(L, w)
+end
+
 function M.install(XS)
   if XS._xd39lights then return end
   XS._xd39lights = true
+  pcall(function() -- xd39o20: TURN20 through FieldActor's lights19 hook (only when a scene file's lights are set and no battle set is)
+    local A = require("src.colosseum.field.FieldActor")
+    if A._xd39turn20 then return end
+    A._xd39turn20 = true
+    local oDraw = A.draw
+    function A.draw(self, vp, view, opts)
+      if M.TURN20 and opts and opts.lights39 and not opts.lights19 then
+        local o = {}
+        for k, v in pairs(opts) do o[k] = v end
+        local l39 = opts.lights39
+        o.lights19 = function(a, w) local ok, r = pcall(turn20, a, w, l39); return ok and r or nil end
+        return oDraw(self, vp, view, o)
+      end
+      return oDraw(self, vp, view, opts)
+    end
+  end)
   local oNat = XS.natives
   XS.natives = function(s)
     local nat = oNat(s)

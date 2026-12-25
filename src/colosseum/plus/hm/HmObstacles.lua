@@ -111,6 +111,7 @@ end
 
 local function makeActor(st, o)
   local f = st.f
+  if require("src.colosseum.plus.ranger.RangerObstacles").makeActor(st, o) then return end -- ranger3: relay / jet (plus/ranger/RangerObstacles)
   local arg = (o.kind == "lift" and { o.def.w or 30, o.def.d or 30 }) or (o.kind == "gate" or o.kind == "turn") and (o.def.w or nil) or (o.kind == "climb" and (o.def.h and { o.def.w or 48, o.def.h } or o.def.w)) or ((o.kind == "deep" or o.kind == "water" or o.kind == "shaft") and o.def.r or nil)
   if (o.kind == "deep" or o.kind == "water") then pcall(function() local PW = require("src.colosseum.plus.polish.PolishWater"); if PW.shaped(o.def) then arg = { o.def.r or 24, PW.sig(o.def) } end end) end -- polish12: an irregular shore (polish/PolishWater)
   if o.kind == "sign" then arg = o.def.color end
@@ -439,6 +440,7 @@ function M.update(session, f, dt)
   do local ok11, e11 = pcall(require("src.colosseum.plus.hm.HmGym11").update, session, f, st, dt); if not ok11 then M.gym11Error = tostring(e11) end end -- round 11: ice / fans / vents
   do local ok14, e14 = pcall(require("src.colosseum.plus.puzzle.Puzzle14").update, session, f, st, dt); if not ok14 then M.p14Error = tostring(e14) end end -- plus14
   do local ok34, e34 = pcall(require("src.colosseum.plus.hm.Strength34").update, session, f, st, dt); if not ok34 then M.s34Error = tostring(e34) end end -- strength34
+  do local okR3, eR3 = pcall(require("src.colosseum.plus.ranger.RangerObstacles").update, session, f, st, dt); if not okR3 then M.r3Error = tostring(eR3) end end -- ranger3: the jets' spray / ice
   -- round 9: a fog room: DEFOG rolls the fog away; it is offered once the room is up
   local fg = st.fog
   if fg then
@@ -658,6 +660,7 @@ end
 function M.script(session, f, st, o)
   local content = session.watcher.content
   do local s14 = require("src.colosseum.plus.puzzle.Puzzle14").script(session, f, st, o); if s14 then return s14 end end -- plus14
+  do local sR3 = require("src.colosseum.plus.ranger.RangerObstacles").script(session, f, st, o); if sR3 then return sR3 end end -- ranger3: relay / jet
   return function(p)
     local kind = o.kind
     local hm = Core.forObstacle(content, kind)
@@ -682,8 +685,8 @@ function M.script(session, f, st, o)
       local u2 = dive and M.canUse(session, f, dive.id) or { ok = false }
       local title = dive and hmTitleOf(content, dive) or "DIVE"
       p.say("hm.shaft_look")
-      if not u2.ok then if dive then needsLine(p, u2, title, dive.badge) end; return end
-      if not p.yesno("hm.surface_ask", { move = title, mon = tostring(u2.member.name) }) then return end
+      if not u2.ok then local RC = require("src.colosseum.plus.ranger.RangerCall"); u2 = RC.standIn(session, f, p, "dive", u2, title) or u2; if u2.declined then return end; if not u2.ok then if dive then needsLine(p, u2, title, dive.badge) end; RC.hintHm(session, f, p, "dive"); return end end -- ranger4: DIVE's call surfaces too
+      if not (u2.ranger or p.yesno("hm.surface_ask", { move = title, mon = tostring(u2.member.name) })) then return end -- ranger4
       local to = o.def.to
       if to and to.room then
         require("src.colosseum.plus.hm.HmSurf").surface(session, u2.member, to.room)
@@ -698,9 +701,9 @@ function M.script(session, f, st, o)
       local Surf = require("src.colosseum.plus.hm.HmSurf")
       if not Surf.surfing(f) then p.say("hm.deep_no_surf"); return end
       p.say(look)
-      if not u.ok then needsLine(p, u, hmTitle, hm.badge); return end
+      if not u.ok then local RC = require("src.colosseum.plus.ranger.RangerCall"); u = RC.standIn(session, f, p, hm.id, u, hmTitle, { o.x, o.y, o.z }) or u; if u.declined then return end; if not u.ok then needsLine(p, u, hmTitle, hm.badge); RC.hintHm(session, f, p, hm.id); return end end -- ranger4: the RANGER CALL DIVE (the partner stands in)
       local mon = tostring(u.member.name)
-      if not p.yesno("hm.deep_ask", { move = hmTitle, mon = mon }) then return end
+      if not (u.ranger or p.yesno("hm.deep_ask", { move = hmTitle, mon = mon })) then return end -- ranger4
       p.say("hm.used", { mon = mon, move = hmTitle })
       p.say("hm.dive_down", { mon = mon })
       Surf.dive(session, f, o, u.member)
@@ -709,10 +712,10 @@ function M.script(session, f, st, o)
     if kind == "climb" then
       -- round 9: ROCK CLIMB (G-R3): the POKeMON that knows it carries Wes up (or down) the stepped face
       p.say(look)
-      if not u.ok then needsLine(p, u, hmTitle, hm.badge); return end
+      if not u.ok then local RC = require("src.colosseum.plus.ranger.RangerCall"); u = RC.standIn(session, f, p, hm.id, u, hmTitle, { o.x, o.y, o.z }) or u; if u.declined then return end; if not u.ok then needsLine(p, u, hmTitle, hm.badge); RC.hintHm(session, f, p, hm.id); return end end -- ranger4: the RANGER CALL CLIMB (the partner stands in)
       local mon = tostring(u.member.name)
       local up = M.climbUp(st, o)
-      if not p.yesno(up and "hm.climb_ask" or "hm.climb_down_ask", { move = hmTitle, mon = mon }) then return end
+      if not (u.ranger or p.yesno(up and "hm.climb_ask" or "hm.climb_down_ask", { move = hmTitle, mon = mon })) then return end -- ranger4: (u.ranger: the call's question was asked)
       p.say("hm.used", { mon = mon, move = hmTitle })
       Anim.start(f, u.member, { o.x, o.y, o.z }, "push")
       p.wait(Anim.HIT_AT)
@@ -722,7 +725,7 @@ function M.script(session, f, st, o)
       p.say(up and "hm.climb_done" or "hm.climb_down_done", { mon = mon })
       return
     end
-    if not u.ok then p.say(look); needsLine(p, u, hmTitle, hm.badge); return end
+    if not u.ok then p.say(look); local RC = require("src.colosseum.plus.ranger.RangerCall"); if RC.offer(session, f, st, o, p, u, hmTitle) then return end; needsLine(p, u, hmTitle, hm.badge); RC.hint(session, f, p, o); return end -- ranger1: the RANGER CALL when no party POKeMON can (plus/ranger, COLOSSEUM_PLUS.md 49)
     local mon = tostring(u.member.name)
     if not p.yesno("hm." .. kind .. "_ask", { move = hmTitle, mon = mon }) then return end
     p.say("hm.used", { mon = mon, move = hmTitle })
@@ -895,9 +898,9 @@ function M.offerDefog(session, f, st)
     local hmTitle = hm and hmTitleOf(content, hm) or "DEFOG"
     local u = hm and M.canUse(session, f, hm.id) or { ok = false }
     p.say("hm.fog_look")
-    if not u.ok then if hm then needsLine(p, u, hmTitle, hm.badge) end; return end
+    if not u.ok then local RC = require("src.colosseum.plus.ranger.RangerCall"); u = RC.standIn(session, f, p, "defog", u, hmTitle) or u; if u.declined then return end; if not u.ok then if hm then needsLine(p, u, hmTitle, hm.badge) end; RC.hintHm(session, f, p, "defog"); return end end -- ranger4: the RANGER CALL GUST
     local mon = tostring(u.member.name)
-    if not p.yesno("hm.fog_ask", { move = hmTitle, mon = mon }) then return end
+    if not (u.ranger or p.yesno("hm.fog_ask", { move = hmTitle, mon = mon })) then return end -- ranger4
     p.say("hm.used", { mon = mon, move = hmTitle })
     local pl = f.player
     Anim.start(f, u.member, { pl.x, pl.y, pl.z }, "push")
@@ -1012,7 +1015,7 @@ function M.offerFlash(session, f, st)
     local hmTitle = hm and hmTitleOf(content, hm) or "FLASH"
     local u = hm and M.canUse(session, f, hm.id) or { ok = false }
     p.say("hm.dark_look")
-    if not u.ok then if hm then needsLine(p, u, hmTitle, hm.badge) end; return end
+    if not u.ok then local RC = require("src.colosseum.plus.ranger.RangerCall"); if RC.offerLight(session, f, st, p, u, hmTitle) then return end; if hm then needsLine(p, u, hmTitle, hm.badge) end; RC.hintLight(session, f, p); return end -- ranger3: the RANGER CALL LIGHT when no party POKeMON can FLASH
     local mon = tostring(u.member.name)
     if not p.yesno("hm.dark_ask", { move = hmTitle, mon = mon }) then return end
     p.say("hm.used", { mon = mon, move = hmTitle })

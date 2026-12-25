@@ -53,6 +53,7 @@ T.MENU = {
 T.ORDER = { "new", "continue", "vs", "options", "exit" }
 T.NAV = { new = { r = "continue", d = "options" }, continue = { l = "new", r = "vs", d = "options" },
   vs = { l = "continue", d = "exit" }, options = { u = "continue", r = "exit" }, exit = { u = "vs", l = "options" } }
+T.NAV.new.d = "continue" -- xd50m: Dolphin (kit xd/menus50 frames/t50opt f49 -> f97): down on NEW GAME picks CONTINUE, a second down OPTIONS (f145), a third stays
 -- uv_ttl_select_00's pieces { x, y, w, h } (RECONSTRUCTED: the islands of the texture)
 T.PIECES = { button = { 12, 2, 160, 69 }, outline = { 14, 75, 166, 75 }, pill = { 13, 156, 121, 24 }, pill2 = { 89, 187, 151, 24 } }
 
@@ -358,7 +359,13 @@ function T:drawMenu(ox, oy, k)
     local th = font:getHeight() * lines
     g.setColor(1, 1, 1, appear)
     local r = self.rects[it]
-    g.printf(label, r.x, r.y + (r.h - th) / 2, r.w, "center")
+    local ui51 = self:ui51() -- xd51m: the label's own codes (0x07 font 1, 0x53 centred) in the disc font (Xd51Font)
+    local w51 = (kind == "big" and M.big[1] or M.pill[1]) * k
+    local h51 = (kind == "big" and M.big[2] or M.pill[2]) * k
+    if not (ui51 and require("src.xd.Xd51Font").draw(ui51, self.text[T.LABELS[it]] or label, ox + cx * k - w51 / 2, oy + cy * k - h51 / 2 + T.LABEL_DY51 * k, w51, h51,
+      { scale = k, color = { 1, 1, 1, appear }, align = "center", vcenter = true })) then
+      g.printf(label, r.x, r.y + (r.h - th) / 2, r.w, "center")
+    end
   end
   -- the help box and its line
   local hb = M.help
@@ -367,7 +374,29 @@ function T:drawMenu(ox, oy, k)
   local help = self.note and self.note.text or self.question and self.question.text or self:msg(T.HELP[self.sel])
   g.setFont(self:font(17 * k))
   g.setColor(1, 1, 1, appear)
-  g.printf(help, ox + M.helpText[1] * k, oy + (M.helpText[2] - 9 * (select(2, help:gsub("\n", "")) + 1)) * k, (hb[3] - 34) * k, "left")
+  local ui51 = self:ui51() -- xd51m: the help line in the disc font 0 at scale 1 (Dolphin t50opt f193: 445 px = font 0's 448)
+  if ui51 then
+    local X51 = require("src.xd.Xd51Font")
+    local n51 = select(2, help:gsub("\n", "")) + 1
+    local step = X51.lineStep(ui51, 0)
+    local y51 = T.HELP51[2] - ((n51 - 1) * step) / 2
+    for i, l in ipairs((function() local t = {} for ln in (help .. "\n"):gmatch("(.-)\n") do t[#t + 1] = ln end return t end)()) do
+      if i <= n51 then ui51.g:text(0, l, ox + T.HELP51[1] * k, oy + (y51 + (i - 1) * step) * k, { scale = k, color = { 1, 1, 1, appear } }) end
+    end
+  else
+    g.printf(help, ox + M.helpText[1] * k, oy + (M.helpText[2] - 9 * (select(2, help:gsub("\n", "")) + 1)) * k, (hb[3] - 34) * k, "left")
+  end
+end
+
+-- xd51m: the disc font (Xd7Ui) for the title's words; nil without a cache / fonts (LOVE's font then)
+T.LABEL_DY51 = -2     -- RECONSTRUCTED: the label block's offset from the capsule's centre (run t51a ink 2 px low vs Dolphin t50opt f193)
+T.HELP51 = { 66, 404 } -- the help line's pen (game units): Dolphin t50opt f193 ink from x 67, y 411 (RECONSTRUCTED: run t51a ink 4 px low at 408)
+function T:ui51()
+  if self._ui51 == nil then
+    local ok, ui = pcall(function() return require("src.xd.Xd7Ui").get({ cache = self.cache, index = self.index }) end)
+    self._ui51 = (ok and ui) or false
+  end
+  return self._ui51 or nil
 end
 
 function T:drawQuestion(ox, oy, k)

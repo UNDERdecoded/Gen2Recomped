@@ -400,8 +400,10 @@ function F:update(dt)
     local l = math.sqrt(dx * dx + dz * dz)
     dx, dz = dx / l, dz / l
     local role = walk and "walk" or "run"
+    local xv, xr = nil, nil; if F.speed_xdwalk1 then xv, xr = F.speed_xdwalk1(self, p, mag, walk); role = xr or role end -- xdwalk1: XD's player speed from the game's code + the stick curve (src/xd/XdWalk1)
+    if not xv then local okc, cv, cr = pcall(require("src.colosseum.field.ColoWalk1").playerSpeed, self, p, mag, walk); if okc and cv then xv, role = cv, cr or role end end -- colowalk1: Colosseum's player speed from 0x8012E388 / 0x80188214 (src/colosseum/field/ColoWalk1)
     p:setRole(role)
-    local speed = Actor.clipSpeed(p.m, p.clipIx) or Actor.DEFAULT_SPEED[role]
+    local speed = xv or Actor.clipSpeed(p.m, p.clipIx) or Actor.DEFAULT_SPEED[role]
     self.speed = speed
     -- turn toward the stick, move along the facing once roughly aligned
     local want = math.deg(math.atan2(dx, dz))
@@ -431,6 +433,7 @@ function F:update(dt)
   if self.props then self.props:update(dt) end -- round 8
   p = self.player -- a door may have loaded another room
   do local okW, FW = pcall(require, "src.colosseum.follow.Follow"); if okW then pcall(FW.tick, self, dt) end end -- follow1: the lead POKeMON follows Wes (follow/Follow)
+  do local okC, C99 = pcall(require, "src.colosseum.field.Cam99"); if okC then pcall(C99.step, self, dt) end end -- r99: a disc room's camera rows / natives 127 / 147-150 (field/Cam99)
   -- camera follow (smoothed)
   local tx, ty, tz = p.x, p.y + (self.camHeight or F.FIRST_CAMERA.height), p.z -- xd34s: a room's own look height (Xd34Cam)
   local c = self.camTarget
@@ -637,8 +640,9 @@ function F:draw3d(L)
   end
   if self.props then self.props:draw(vp, view, opts) end -- round 8: doors / props
   local tp = 0
-  for _, n in ipairs(self.npcs) do n:draw(vp, view, opts); tp = tp + (n.poseMs or 0) end
-  if self.player and not self.playerHidden then self.player:draw(vp, view, opts); tp = tp + (self.player.poseMs or 0) end
+  local XL16 = package.loaded["src.xd.Xd39Xlu16"]; local ao16 = XL16 and XL16.opa(self, opts) or nil -- xd39o16: XD's opening floors: the actors' OPA parts now, their XLU parts after the room's XLU (src/xd/Xd39Xlu16; nil = as before, Colosseum never loads it)
+  for _, n in ipairs(self.npcs) do n:draw(vp, view, ao16 or opts); tp = tp + (n.poseMs or 0) end
+  if self.player and not self.playerHidden then self.player:draw(vp, view, ao16 or opts); tp = tp + (self.player.poseMs or 0) end
   -- round 7: the partner (FieldCutscene)
   local pa = self.partner
   if pa and self.scripts and self.scripts.cut and self.scripts.cut:partnerShown() then pa:draw(vp, view, opts) end
@@ -646,6 +650,7 @@ function F:draw3d(L)
   do local HF = package.loaded["src.colosseum.plus.finds.FindSparkle"]; if HF then pcall(HF.draw3d, self, vp, view, opts) end end -- hidfx1: + hidden finds' ground sparkle (plus/finds/FindSparkle; + sessions only)
   if self.scripts and self.scripts.cut and self.scripts.cut.spot60 then pcall(require("src.colosseum.field.Spot60").draw3d, self, vp, view, opts) end -- story60: native 131's surprise model
   pcall(require("src.colosseum.render.XluPass77").last, self, vp, view) -- story77: the room's translucent parts after everything opaque (render/XluPass77)
+  if ao16 then pcall(XL16.last, self, vp, view, opts) end -- xd39o16: the actors' XLU parts (SHADOW LUGIA's eye flare over the sky)
   if self.xd39sea then pcall(require("src.xd.Xd39Lights").drawSea, self, vp, view, opts) end -- xd39o5: XD's opening near sea (45.19 object 0); xd39o6: after the room's XLU sea (it lies over it and writes no depth: drawn before, the room's sea painted it out except over the bodies)
   self.poseMs = tp
   if self.overlay then self.overlay:draw(vp, { flipY = -1 }) end
@@ -738,6 +743,7 @@ function F:drawStick(L)
   if st then cx, cy, r = st.cx, st.cy, st.r
   elseif love.touch and #love.touch.getTouches() == 0 and not isPhone() then return
   elseif (function() local I = package.loaded["src.colosseum.front.Input13"]; return I and I.overlayShown() end)() then return -- front r13: the GameCube overlay draws its own stick (the floating one still works)
+  elseif (function() local HB = package.loaded["src.colosseum.plus.ux.HudBlock"]; return HB and HB.overlayHold and HB.overlayHold() end)() then return -- hud3: a full-screen menu is up (the overlay hid; this fallback stick stays hidden too)
   elseif not require("src.colosseum.ColoInput9").touchUi() then return -- road9: a pad / the keyboard in use: no touch stick until the next touch
   else r = L.stickR; cx, cy = L.view.x + r * 1.6, L.view.y + L.view.h - r * 1.6 end
   g.setColor(1, 1, 1, st and 0.22 or 0.12)

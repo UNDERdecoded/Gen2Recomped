@@ -138,6 +138,15 @@ end
 
 function XS:visible(i) return self.vis and self.vis[i] == true end
 
+-- xd37s: a row's state at the floor load. Byte 0 bit 0x40 places the row (0x801226E4); bit 0x80 (0x8012270C)
+-- is handed to 0x8029DEC0 - the same setter as native 35.16 - by the placing's setup 0x8011FCE4 (0x8011FDC0),
+-- so a placed row with 0x80 clear stands HIDDEN until a script shows it (M1_pc_1F's nurse: preprocess
+-- 35.16 (1) at story >= 630; M6_junk_1F's sailor and D5_factory_1F's peons stay hidden at story 990, as in Dolphin)
+function XS.rowShown(fl)
+  local b0 = math.floor((fl or 0) / 0x1000000) % 256
+  return math.floor(b0 / 0x40) % 2 == 1 and math.floor(b0 / 0x80) % 2 == 1
+end
+
 -- ---- waits --------------------------------------------------------------------------------
 -- a native that waits: start(w) once, then test(w) each frame until true
 -- (the VM runs the instruction again while it returns BLOCK)
@@ -553,7 +562,7 @@ function XS:natives()
   for _, fn in ipairs({ 16, 18 }) do
     snd[fn] = function(_, _, n)
       local id = A(n, 1)
-      local okM, played = pcall(require("src.xd.XdMusic").play, s.f.cache, id)
+      local okM, played = pcall(require("src.xd.XdMusic").play, s.f.cache, id, fn == 16 and A(n, 3) or nil) -- xdaud2: 47.16's volume (0x801861C4)
       if okM and played then s.song = id else s:log(("47.%d sound %d (not a song: logged)"):format(fn, id)) end
       return 0
     end
@@ -599,6 +608,7 @@ function XS:doorControl(room, row, mode)
   if mode == 0 then
     if r.open and r.open > 0 and St.known(st, r.open) then return 0 end
     if r.lock and r.lock > 0 and not St.known(st, r.lock) then self:log(("door row %d locked (flag %d)"):format(row, r.lock)); return 1 end
+  elseif mode == 2 or mode == 3 then return self:doorShut40(r, row, mode) -- xd40s: 0x80121ED8 modes 2 (close clip, row +1) / 3 (shut at once) clear the open flag; its collision object comes back (XdDoors.syncCollision)
   elseif mode ~= 1 then
     self:log(("38.24 door row %d mode %d (logged)"):format(row, mode))
     return 0
@@ -607,6 +617,35 @@ function XS:doorControl(room, row, mode)
   self:log(("door row %d (room %d, door %d) open (flag %d)"):format(row, r.room or -1, r.index or -1, r.open or 0))
   local props = self.f.props
   if props and props.xdDoors then pcall(require("src.xd.XdDoors").refresh, props.xdDoors, st) end
+  return 0
+end
+
+-- xd40s: 38.24 MODES 2 / 3 SHUT A DOOR (start.dol 0x80121ED8: mode 2 returns at once when the row's open flag
+-- +0x0E is already clear, else - and mode 3 always - clears it (0x801A031C), puts the row's collision object
+-- +0x0A back (0x801C8274 (obj, 1)), then mode 2 plays the row's close clip (+0x01) with the kind's sound and
+-- waits for it, mode 3 poses clip +0x03 (or +0x01 at its last frame): shut at once). The port: the flag is
+-- cleared, the room's door of that row (its prop set) closes (mode 2: FieldProps:close; mode 3: the bind
+-- pose = closed), the lock is refreshed; the collision follows the flag (XdDoors.syncCollision). The wait
+-- for mode 2's clip is not kept (the script goes on).
+function XS:doorShut40(r, row, mode)
+  local st = self.state
+  if mode == 2 and not (r.open and r.open > 0 and St.flag(st, r.open) == 1) then return 0 end
+  if r.open and r.open > 0 then St.setFlag(st, r.open, false) end
+  local props = self.f and self.f.props
+  local rid = self.rec and self.rec.field and self.rec.field.rid
+  local n = 0
+  if props and r.set and (not rid or not r.room or r.room == rid) then
+    for _, a in ipairs(props.xdDoors or props.list or {}) do
+      if a.prop and a.prop.set == r.set then
+        n = n + 1
+        if mode == 2 and props.close and a.state ~= "closed" then pcall(props.close, props, a)
+        else a.clip, a.clipIx, a.frame, a.state, a.loop = false, nil, 0, "closed", nil end
+      end
+    end
+  end
+  if props and props.xdDoors then pcall(require("src.xd.XdDoors").refresh, props.xdDoors, st) end
+  pcall(require("src.xd.XdDoors").syncCollision, self)
+  self:log(("xd40s: door row %d (room %d, door %d) %s (flag %d cleared, %d door model(s))"):format(row, r.room or -1, r.index or -1, mode == 2 and "closes" or "shut at once", r.open or 0, n))
   return 0
 end
 
@@ -720,7 +759,7 @@ function XS:loadRoom(rec)
   -- xd20 (r21 XD-STORY): the floor load places a character row when its flag byte (+0x00) has 0x40 (start.dol
   -- 0x8011FBB8 -> 0x801226E4: bit 6 of the row's first byte; 0x80 is tested by 0x8012270C, not the placing):
   -- round 1's bit-31 reading hid M1_pc_1F's nurse (0x78..: 0x40 set, 0x80 clear)
-  for i, n in ipairs(field.npcs or {}) do self.vis[i] = math.floor((n.fl or 0) / 0x40000000) % 2 == 1 end
+  for i, n in ipairs(field.npcs or {}) do self.vis[i] = XS.rowShown(n.fl) end -- xd37s: placed (0x40) AND shown (0x80)
   local path = rec.xd and rec.xd.file
   if not path then self.status = "no script"; return end
   local bytes = self.f.cache:read(path)
@@ -843,6 +882,7 @@ function XS:update(dt)
   self:cameraStep(dt)
   self.vmMs = (self.vmMs or 0) * 0.9 + ((love and love.timer and love.timer.getTime() or os.clock()) - t0) * 1000 * 0.1
   if self.f.props and self.f.props.xdDoors then require("src.xd.XdDoors").refresh(self.f.props.xdDoors, self.state) end
+  pcall(require("src.xd.XdDoors").syncCollision, self) -- xd39s: an open door's collision object leaves the collision (XdDoors.syncCollision)
   pcall(self.doorWalkIn, self) -- xd5: an open table door leads in
   self.saveT = self.saveT + dt
   if self.saveT >= 1 and self.state.dirty then self.saveT = 0; self:save() end
@@ -867,5 +907,6 @@ function XS:hudLine()
 end
 
 pcall(function() require("src.xd.Xd6Field").install(XS) end) -- xd6: the floor songs, the P*DA, the bag adapter, the pickup natives
+pcall(function() require("src.xd.XdRun").install(XS) end) -- xdrun1: SHINY ODDS / NUZLOCKE / RANDOMIZER in XD (src/xd/XdRun)
 
 return XS

@@ -78,10 +78,10 @@ end
 local FMT = { { "VertexPosition", "float", 3 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "float", 4 } }
 -- OceanLook's own solid look (its tint), with the same vertex stage: alpha 1 = lit, alpha < 0.999 = glowing
 local SRC = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;

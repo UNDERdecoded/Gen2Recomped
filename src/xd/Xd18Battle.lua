@@ -91,11 +91,14 @@ function M.bank(app, s, i, r, src, groups)
   do local okT, g37 = pcall(require("src.xd.Xd37Tex").fix, f, P.data(f), src.bank, bytes); if okT and g37 then groups = g37 end end -- xd37b: animated / I4 textures
   local sys = X.new(b, groups, r, W.length(r))
   sys.bank40 = src.bank -- xd40b5: the bank's name (Xd18Ptcl's aura look)
+  if X.FULL15 then sys.full13 = true end -- xd40b15: billboards at the game's full half-extent (Xd18Ptcl.FULL15; FROM CODE 0x8012EE9C)
+  if X.FULL15 and X.FLAT16 and app.xd17 and app.b then sys.flat16 = true; pcall(function() require("src.xd.Xd39Ptcl").flatHook() end) end -- xd40b16: rows without 0x200 drawn as flat quads in battle too (Xd18Ptcl.FLAT16)
   sys.mirror = {}
   for gi, g in ipairs(groups or {}) do
     local k = g.frames and g.frames[1]
     if k then pcall(P.image, f, k); if f._xd18quarter and f._xd18quarter[k] then sys.mirror[gi - 1] = 3 end end
   end
+  if X.UVMIR18 and app.xd17 and app.b and not tostring(src.bank or ""):find(X.AURA40.bank, 1, true) then sys.uvMirror18 = true end -- xd40b18: each row's own texture range + wrap bits (FROM CODE, Xd18Ptcl.uvMirror18) instead of the picture guess; the Shadow aura bank x145 kept as it was
   if sys:generator(r.gen or 0) then
     s.systems[#s.systems + 1] = { sys = sys, groups = groups, r = r, done = 0, t0 = s.starts[i] }
     M.stats.ps32 = M.stats.ps32 + 1

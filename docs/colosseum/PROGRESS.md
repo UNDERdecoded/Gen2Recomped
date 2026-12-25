@@ -5141,3 +5141,59 @@ Tests: `colosseum_round96_test` (23 checks with r97's; git add -f).
       colours near the turntable, not in the two anim props (atlas / panel) - likely a set / script model the port does
       not load. GAPS rows after Realgam.
 Tests: `colosseum_round98_test` (13 checks; new file: git add -f), `colosseum_round96_test` (one r98 check changed).
+
+## Story round 99 (2026-12-23) - the field camera from the room's camera rows; rooms re-filmed with layers; Snag List close
+<!-- r99 -->
+
+- [x] THE COLOSSEUM FIELD CAMERA (FORMATS "Story r99"): the room REL's 0x18-byte "markers" (cache `field.marks`) are its
+      camera rows { x, y, z, A, B, C }. Found from the 0.001 constant's users: 0x80117514 (inverse-square blend, the
+      getters 0x801174C4 / 0x801174EC r98 saw are its count / flag), called each floor frame by 0x801171C8 (0.25 old +
+      0.75 new) and by native 179. The camera struct [r13 - 0x7BE0] read in five Dolphin states (scratch r90
+      tmp/cam99b.py): eye = Wes + (A sin C, B, A cos C), look = Wes + (0, 14, 0), fov 30. Natives 127 (B, A, C: the room's
+      own camera; 55 room scripts call it, e.g. caves 85 / 100 / 0, houses 65 / 80 / 0) and 147 / 148 / 149 / 150
+      (B / A / C / fov, no room script uses them). Port: `field/Cam99` (one line each in Field.update and
+      FieldScripts:natives); the player's own turns / zoom stay an offset; COLOSSEUM+ / XD rooms untouched; the cache's
+      marks run all 0x18 tables together, so Cam99 takes the leading run of camera rows (TV tables' zeros dropped).
+- [x] Checked against Dolphin's RAM: M3_out A 134.391 B 40.583 (w93a 134.391 / 40.582), D2_cloud_1 A 113.65 B 77.07
+      C -0.776 (w93cloud the same), M2_cave_1F_1 native 127 (85, 100, 0) = w93cave's camera, M1_out 14 rows = K13's 14.
+- [x] Re-filmed with layers on (r98's boot-order fix): Agate M3_out (real app g99m3on / g99m3off from t83b_s18) - the view
+      now matches w93a (bridge, cliffs, the lawn's villager); D2_cloud_1 and the Pyrite cave (fh GFX=1, c99_*); Realgam
+      1F / 2F (g99t1on / g99t2on): match, unchanged by Cam99 (no rows, no 127: Dolphin's values there are left in the
+      floor records by an earlier scene camera - not ported). Sheets scratch r90/sheets/sbs_r99_cam_app_rooms.png,
+      sbs_r99_cam_cave_cloud.png (DOLPHIN | before | after).
+- [x] Snag List close as Dolphin snag96a: text out 8 frames, 2 frames empty, the list in over 10 (30 a second,
+      `SnagList1.CLOSE99`); the open unchanged.
+- [ ] Left: D2_cloud_1's red Cipher mark (with layers on still missing; next: a projected / texgen TObj or a script
+      effect); the scene camera's hand-back into the floor record (Realgam 1F fov 45); the Deep Colosseum row stays
+      BLOCKED (the user's card save).
+Tests: `colosseum_round99_test` (new file: git add -f), `colosseum_round96_test` (one r99 check changed).
+
+## Story round 100 (2026-12-23) - the floor's first camera from the room DAT; the camera audit; vanilla status
+<!-- r100 -->
+
+- [x] The camera a room WITHOUT camera rows or native 127 shows (Realgam 1F / 2F, the domes, labs, ...) is the ROOM
+      MODEL DAT's own scene_data camera: the floor load 0x801134E4 -> 0x80179404 -> 0x80179748 (B = eye - interest y,
+      A = its z, C = atan2(x, z), the CObj fov; clamps; the floor record's state 0 -> 1). Not a scene camera's hand-back
+      (r99's guess) - the values are in the disc's room DATs (D4_tower_1F_1 67.06 / 55.57 fov 45 = Dolphin w95t1f's RAM,
+      D4_tower_2F 98.85 / 81.90 = w93t2f). Port: `Cam99.fromCObj` / `importRoom` (ColosseumImport:_model -> rec.cam100,
+      **the next import**), Cam99.step uses it under the rows and 127, and its fov for the floor. Until an import the
+      cache has no rec.cam100: filmed with a scratch harness aid that puts the disc-read values on the record
+      (x80/cam100.lua, fh AID100). Not ported: a floor revisited keeps its record's last camera (+0x18..).
+- [x] Audit of every room archive from the disc (166 incl. battle fields, scratch r90 tmp/cam100_audit.txt): 25 field
+      rooms have camera rows, 55 room scripts call 127, the rest use their DAT camera (FORMATS "Story r99" r100 lines).
+      Checked against Dolphin RAM in 8 rooms: M3_out, D2_cloud_1, M2_cave_1F_1, M2_building_1F, M2_out (K15: the blend
+      131.062 / 18.825 exact), M1_out (14 rows), D4_tower_1F_1, D4_tower_2F.
+- [ ] D2_cloud_1's red mark: the room DAT's only red-diffuse materials (MObjs 42-45: diffuse 255,0,0 alpha 128, render
+      mode 0x60002011 = XLU + no z update, texture modulated) sit at the FAR turntable (x ~1400, y 153..191, z -974..-964:
+      scratch r90 py/tobj100.lua / red100.lua); no TObj on the room has a projected coord (all coord 0). The mark Dolphin
+      shows on the near turntable is therefore not room geometry: a script / particle effect (next: the room script's
+      effect natives at load, wzx / ptcl banks of D2_cloud_1).
+- VANILLA COLOSSEUM OVERALL (GAPS): PLAYED from boot to the post-game Mt. Battle, Realgam rematches and HO-OH. Not
+      PLAYED: the Deep Colosseum chain (BLOCKED: flag 2683 has no setter, waits on the user's card save); RECON by design
+      (no hardware): the e-Reader counters (unreachable in the USA game), the GBA trade desk, the console link battle;
+      RECON / partly read: move FX + battle camera streams (fx workstream), multi-turn move scripts (rules, not traced byte
+      by byte), the Shadow reveal's camera shots 1-4 and smoke spread; PORTED, not filmed: NEXT GEN on a phone GPU, the
+      native-114 set hides (in cache 78), the button remap (a port extra). Open details: the D2_cloud_1 red mark, a
+      revisited floor's remembered camera, BATTLE NOW's win line ("Player defeated FLEGAL!" - no Dolphin reference), the
+      Realgam lift turn-back (unverified vs Dolphin), and cache 79 for rec.cam100 / Shadow22's msgs.
+Tests: `colosseum_round100_test` (new file: git add -f).

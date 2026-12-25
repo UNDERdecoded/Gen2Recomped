@@ -17,6 +17,14 @@ M.ON = true
 do local e = os.getenv and os.getenv("XD40ORI"); if e == "0" then M.ON = false end end -- kit A/B only
 M.SKIP_BANKS = { "/x145%." } -- the Shadow aura's flames rise in the world (Dolphin b224i): never turned with a joint
 M.stats = { turned = 0, skipped = 0 }
+-- xd40b12, FROM CODE (the type-3 record start 0x801DB490): the record's constraint byte (rec +0x11 = the file's role)
+-- picks what the generator takes from the joint (0x8012CFB0, then the jump table 0x80412D48 sets the rest from the
+-- battler: 0x8012CC18 place, 0x8012CB38 turn, 0x8012C998 scale): 1 place, 2 turn, 3 scale, 4 place + turn, 5 turn +
+-- scale, 6 place + scale, 7 all (Place2's rule). The per-frame follow (0x801DAD20) copies only the joint's place + the
+-- size factor. So the joint's TURN applies only to roles 2 / 4 / 5 / 7; the others keep the battler's turn (yaw).
+M.ROLE12 = true
+do local e = os.getenv and os.getenv("XD12ROLE"); if e == "0" then M.ROLE12 = false end end -- kit A/B only
+M.ROT_ROLES = { [2] = true, [4] = true, [5] = true, [7] = true }
 
 local function norm(x, y, z) local l = math.sqrt(x * x + y * y + z * z); if l < 1e-9 then return 0, 0, 0 end; return x / l, y / l, z / l end
 
@@ -44,6 +52,7 @@ end
 function M.matrix(app, s, r)
   if not (M.ON and app and app.xd17 and s and r) then return nil end
   if (r.role or 0) == 0 or r.joint == 0x10 or not (s.row and s.row.j) then return nil end
+  if M.ROLE12 ~= false and not M.ROT_ROLES[r.role] then M.stats.posOnly = (M.stats.posOnly or 0) + 1; return nil end -- xd40b12: FROM CODE the role's mask decides (0x801DB490); FLAMETHROWER x325 is role 1 = the joint's place only, turned with the battler
   local j = s.row.j[r.joint or 0] -- the record's joint SLOT -> the motion row's joint word (SeqPlayer1.anchorOf's rule)
   if not (j and j >= 0) then return nil end
   for _, pat in ipairs(M.SKIP_BANKS) do if tostring(r.bank or ""):find(pat) then M.stats.skipped = M.stats.skipped + 1; return nil end end

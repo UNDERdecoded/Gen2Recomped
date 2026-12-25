@@ -76,4 +76,57 @@ function D.refresh(doors, st)
   end
 end
 
+-- xd39s: A DOOR'S COLLISION OBJECT FOLLOWS ITS OPEN FLAG. XD's door rows keep Colosseum's layout (field/Door23:
+-- +0x0A s16 = the collision object the door hides when it opens, native 96 / 0x8010C844; XD's row +0x08 u32 reads
+-- 0x0000000k for a room's doors, 0x0100FFFF for "none"): an opened door's object leaves the collision, a shut one's
+-- comes back (field/Field21.setObject, the same call as Colosseum's native 118). The port never touched it: a door
+-- with no warp behind it (HQ Lab 2F's sim-room door, a come-near door: Xd13Door) opened and still stood as an
+-- invisible wall (user report 2026-12-23); the warp doors only got through because Xd13Door's walk-on skips walls.
+-- Driven by the flag (set by Xd13Door.begin / 38.24 / the save, cleared by Xd13Door.leave), checked every update.
+D.COLL39 = true
+function D.collObject(row)
+  local ix = row and row.index
+  if type(ix) ~= "number" or ix < 0 then return nil end
+  local k = ix % 65536
+  if k == 0xFFFF then return nil end
+  return k
+end
+
+-- (rows: the room's door rows { index, open }; flag(id) -> bool) -> { [object] = hidden } for the rows that have one
+function D.wanted(rows, flag)
+  local out = {}
+  for _, r in pairs(rows or {}) do
+    local k = D.collObject(r)
+    if k and r.open and r.open > 0 then out[k] = (out[k] or false) or flag(r.open) == true end
+  end
+  return out
+end
+
+function D.syncCollision(scripts)
+  if not D.COLL39 then return 0 end
+  local f = scripts and scripts.f
+  local coll = f and f.coll
+  local rid = scripts.rec and scripts.rec.field and scripts.rec.field.rid
+  if not (coll and coll.decoded and rid) then return 0 end
+  local cache = f._coll39
+  if not cache or cache.coll ~= coll then
+    local doc = scripts.r5 and scripts:r5()
+    local rows = {}
+    for _, r in pairs(doc and doc.doorRows or {}) do if r.room == rid then rows[#rows + 1] = r end end
+    cache = { coll = coll, rows = rows, hidden = {} }
+    f._coll39 = cache
+  end
+  if #cache.rows == 0 then return 0 end
+  local n = 0
+  local want = D.wanted(cache.rows, function(id) return St.flag(scripts.state, id) == 1 end)
+  local F21 = require("src.colosseum.field.Field21")
+  for k, hide in pairs(want) do
+    if (cache.hidden[k] == true) ~= hide then
+      if F21.setObject(f, k, not hide) then n = n + 1; if scripts.log then pcall(scripts.log, scripts, ("xd39s: door collision object %d %s"):format(k, hide and "off (open)" or "on (shut)")) end end
+      cache.hidden[k] = hide
+    end
+  end
+  return n
+end
+
 return D

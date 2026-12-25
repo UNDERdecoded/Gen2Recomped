@@ -42,6 +42,19 @@ M.SOUND_ID = 0x2C      -- the disc's fountain ambient loop (Phenac, native 105: 
 M.SOUND_NEAR = 1600    -- heard within (u)
 M.FX_NEAR = 3200       -- particles stepped / drawn within (LOW: 1,800)
 M.GORGE_LEN = 900      -- u the gorge runs out of the plunge pool (toward the road)
+-- falls1 (user 2026-12-24: "at the top of waterfalls ensure there's a pool of water there and that it blends seamlessly
+-- with the waterfalls"): every fall gets a SOURCE POOL on its plateau (a lobed road/RoadRiver pool, `srcOf`, so the
+-- water rules / cover / placement exclusions treat it as water), its shore a few u behind the lip, a short neck (the old
+-- notch) running out of it over the lip. The pool + neck are ONE flat mesh of the top stream's disc water at the sheet's
+-- own start height (no step), and across the last FADE u before the brink the pool fades out while the sheet fades in
+-- over the same two rows (complementary weights, both translucent without depth writes: no seam, no z-fight); a broken
+-- white band of foam on the sheet's first tenth. FALLS1OFF=1 = the round-8 falls exactly.
+M.SRC = os.getenv("FALLS1OFF") ~= "1" -- falls1
+M.SRC_GAP = 30         -- falls1: u from the source pool's front shore to the lip (the neck)
+M.SRC_FADE = 22        -- falls1: u before the lip over which the pool water hands over to the sheet
+M.SRC_BAND = 28        -- falls1: u of bank from the shore up to the plateau
+M.SRC_RIM = 5          -- falls1: the low natural mound round the pool (u above the plateau; not across the neck)
+M.SRC3 = os.getenv("FALLS3OFF") ~= "1" -- falls3: a fall's `srcLevel` (no `level`) gives it the source pool; FALLS3OFF = as before
 
 local function sstep(e0, e1, x)
   local t = (x - e0) / (e1 - e0)
@@ -59,15 +72,57 @@ function M.prep(d)
   local pr = tonumber(pool.r) or max(70, w * 0.75 + 34)
   local cl = type(d.cliff) == "table" and d.cliff or {}
   local cw = tonumber(cl.w) or max(pr * 1.7, w + 170)
+  local s3 = M.SRC3 and tonumber(d.srcLevel) or nil -- falls3: a fall with no `level` (sea_s1's Hollowmere fall) given its pool's level -> its source pool; cliff.src3 = the plateau's depth then
   local F = { def = d, id = d.id or "fall", x = tonumber(d.x) or 0, z = tonumber(d.z) or 0, fx = fx, fz = fz, rx = fz, rz = -fx,
-    w = w, h = h, pr = pr, cw = cw, back = tonumber(cl.back) or 380, top = tonumber(d.top) or 240, trickle = d.trickle and true or false }
+    w = w, h = h, pr = pr, cw = cw, back = (s3 and tonumber(cl.src3)) or tonumber(cl.back) or 380, top = tonumber(d.top) or 240, trickle = d.trickle and true or false } -- falls3: cliff.src3
   -- the pool's centre along `out`: the sheet's foot inside it, its near edge at the lip at the earliest
   F.face = F.trickle and 12 or M.FACE
   local footA = 6 + M.OUT_K * sqrt(h) * (F.trickle and 0.55 or 1)
   local c = max(footA + pr * 0.3, pr + F.face * 0.5)
   F.pc = { F.x + fx * c, F.z + fz * c }
-  F.level = tonumber(d.level)
+  F.level = tonumber(d.level) or s3 -- falls3
+  if M.SRC and F.level then F.src = M.srcPool(F); F.top = M.SRC_GAP + 24 end -- falls1: the source pool; the notch now runs from it to the lip
   return F
+end
+
+-- falls1: the source pool on the plateau (road units): a lobed shore from the fall's id (stable), its front shore
+-- SRC_GAP u behind the lip, the water at the sheet's start height S (the pool's RoadRiver level 0.4 under it)
+function M.srcPool(F)
+  local hsh = 0
+  for i = 1, #F.id do hsh = (hsh * 31 + F.id:byte(i)) % 1000003 end
+  local function rnd(k) return ((hsh * (k * 7919 + 13)) % 997) / 997 end
+  local r = F.trickle and max(40, F.w * 0.9 + 16) or max(64, F.w * 0.62 + 34)
+  local lobes = { { 2, 0.07 + 0.05 * rnd(1), rnd(2) * 6.283 }, { 3, 0.05 + 0.04 * rnd(3), rnd(4) * 6.283 }, { 5, 0.025 + 0.02 * rnd(5), rnd(6) * 6.283 } }
+  local p = { r = r, lobes = lobes }
+  local RR = require("src.colosseum.plus.road.RoadRiver")
+  local kF = RR.shoreK(p, F.fx, F.fz)
+  local kmax = 1
+  for i = 0, 35 do local th = i / 36 * 6.2832; kmax = max(kmax, RR.shoreK(p, sin(th), cos(th))) end
+  local cA = -(M.SRC_GAP + r * kF)
+  local x, z = M.toRoad(F, cA, 0)
+  local topY = F.level + F.h
+  local S = topY - 2.5
+  return { x = x, z = z, r = r, lobes = lobes, cA = cA, kmax = kmax, S = S, level = S - 0.4, depth = F.trickle and 6 or 12,
+    band = F.trickle and 18 or M.SRC_BAND, rim = F.trickle and 2 or M.SRC_RIM }
+end
+-- falls1: the land target near the source pool (nil: not near it): the basin, the bank up to `base` (the plateau or the
+-- notch), a low mound round it except across the neck
+function M.srcTarget(F, x, z, base, ab, a)
+  local p = F.src
+  local RR = require("src.colosseum.plus.road.RoadRiver")
+  local dp = RR.poolD(p, x, z)
+  local band = p.band
+  if dp >= p.r + band * 3 then return nil end
+  local neck = sstep(F.w * 0.5 + 34, F.w * 0.5 + 10, ab) * sstep(p.cA, p.cA + 30, a)
+  local T
+  if dp < p.r then T = p.level - p.depth * (1 - (dp / p.r) ^ 2)
+  else
+    local mound = p.rim * sstep(p.r, p.r + band, dp) * sstep(p.r + band * 3, p.r + band * 1.3, dp) * (1 - neck)
+    T = p.level + (base + mound - p.level) * sstep(p.r, p.r + band, dp)
+  end
+  -- toward the outlet the pool's floor runs on into the notch's floor (no shallow sill at the shore)
+  if neck > 0 and base < T then T = T + (base - T) * neck end
+  return T, dp < p.r and 1 or sstep(p.r + band * 3, p.r + band, dp)
 end
 
 -- a road point in the fall's own frame: a (out from the lip), b (across)
@@ -90,6 +145,7 @@ function M.expand(def)
     local pool = type(d.pool) == "table" and d.pool or {}
     pools[#pools + 1] = { id = F.id .. "_pool", x = F.pc[1], z = F.pc[2], r = F.pr, depth = tonumber(pool.depth) or 14,
       flat = tonumber(pool.flat) or 110, green = pool.green or 60, level = F.level, wild = pool.wild, rate = pool.rate, fall = F.id }
+    if F.src then local q = F.src; pools[#pools + 1] = { id = F.id .. "_src", x = q.x, z = q.z, r = q.r, depth = q.depth, flat = 0, green = F.trickle and 6 or 26, level = q.level, lobes = q.lobes, fall = F.id, srcOf = F.id } end -- falls1: the source pool (water rules; drawn by this module, not RoadRiver)
     local o = d.out
     if type(o) == "table" and type(o.pts) == "table" and #o.pts > 0 and F.level then
       local pts = { { F.pc[1], F.pc[2] } }
@@ -154,6 +210,7 @@ function M.apply(s, def, T)
     -- the top stream's notch (the lip channel)
     local half = F.w * 0.5
     if ab < half + 18 and a < 8 and a > -(F.top + 40) then target = target - 7 * sstep(half + 18, half, ab) * sstep(-(F.top + 40), -F.top, a) end
+    if F.src then local T, lw = M.srcTarget(F, x, z, target, ab, a); if T then local dh = T - h; if dh < 0 then dh = dh * lw end; return h + dh * m, m, aa, ab, a end end -- falls1: the source pool's basin / bank / rim
     return h + max(0, target - h) * m, m, aa, ab, a
   end
   -- the GORGE: the water has cut a valley out of the pool toward its `out` side, widening and climbing gently - the fall
@@ -226,6 +283,11 @@ function M.sheetProfile(F)
     rows[#rows + 1] = { a = a, y = y, t = t }
   end
   -- a short flat run over the lip so the sheet leaves the channel
+  if F.src then -- falls1: the sheet fades in (0 -> 1) over the pool's last SRC_FADE u, at the pool's own height
+    table.insert(rows, 1, { a = 0, y = F.topY - 2.5, t = -0.02, fade = 1 })
+    table.insert(rows, 1, { a = -M.SRC_FADE, y = F.topY - 2.5, t = -0.1, fade = 0 })
+    return rows, drop
+  end
   table.insert(rows, 1, { a = -10, y = F.topY - 2.5, t = -0.05 })
   return rows, drop
 end
@@ -264,16 +326,18 @@ function M.sheetVerts(seg, F, tile)
     return wx, r.y, wz, u, w, r.t
   end
   local white = { 255, 255, 255, 255 }
+  local function fadeC(i) local k = rows[i].fade; if not k or k >= 1 then return white, 1 end; local q = floor(255 * k + 0.5); return { q, q, q, q }, k end -- falls1: the sheet's fade-in rows
   for i = 1, #rows - 1 do
+    local wA, kA = fadeC(i); local wC, kC = fadeC(i + 1) -- falls1
     for j = 0, cols - 1 do
       local ax, ay, az, au, aw, at = P(i, j)
       local bx, by, bz, bu, bw = P(i, j + 1)
       local cx, cy, cz, cu, cw2, ct = P(i + 1, j)
       local dx, dy, dz, du, dw = P(i + 1, j + 1)
-      putV(v, ax, ay, az, au, aw, white); putV(v, cx, cy, cz, cu, cw2, white); putV(v, bx, by, bz, bu, bw, white)
-      putV(v, bx, by, bz, bu, bw, white); putV(v, cx, cy, cz, cu, cw2, white); putV(v, dx, dy, dz, du, dw, white)
+      putV(v, ax, ay, az, au, aw, wA); putV(v, cx, cy, cz, cu, cw2, wC); putV(v, bx, by, bz, bu, bw, wA)
+      putV(v, bx, by, bz, bu, bw, wA); putV(v, cx, cy, cz, cu, cw2, wC); putV(v, dx, dy, dz, du, dw, wC)
       -- the body under the disc water: pale blue-white, more opaque toward the foot (the water thickens with air)
-      local ka = floor(70 + 90 * max(0, at)); local kc = floor(70 + 90 * max(0, ct))
+      local ka = floor((70 + 90 * max(0, at)) * kA); local kc = floor((70 + 90 * max(0, ct)) * kC)
       local c1, c2 = { 196, 222, 232, ka }, { 214, 232, 240, kc }
       putV(body, ax, ay, az, 0, 0, c1); putV(body, cx, cy, cz, 0, 0, c2); putV(body, bx, by, bz, 0, 0, c1)
       putV(body, bx, by, bz, 0, 0, c1); putV(body, cx, cy, cz, 0, 0, c2); putV(body, dx, dy, dz, 0, 0, c2)
@@ -305,6 +369,54 @@ function M.channelVerts(seg, F, tile)
   return v
 end
 
+-- falls1: the source pool + its neck to the lip as ONE flat mesh (the top stream's water, UVs in the fall's frame as the
+-- old channel: the drift runs toward the lip), at the sheet's start height; it reaches past the lobed shore under the bank
+-- and fades out (vertex colour, the additive water scales with it) across the last SRC_FADE u while the sheet fades in
+function M.srcVerts(seg, F, tile)
+  local fr = seg.frame
+  local p = F.src
+  local v = {}
+  local Rm = p.r * p.kmax + 10
+  local chHalf = F.w * 0.5 + 14
+  local y = p.S
+  local aBack = p.cA - Rm + 0.5
+  local list = {}
+  local nb = max(4, math.ceil((-M.SRC_FADE - aBack) / 12))
+  for i = 0, nb do list[#list + 1] = aBack + (-M.SRC_FADE - aBack) * i / nb end
+  list[#list + 1] = 0
+  local function hw(a)
+    local c = sqrt(max(0, Rm * Rm - (a - p.cA) ^ 2))
+    if a >= p.cA then c = max(c, chHalf) end
+    return c
+  end
+  local cols = 14
+  local function row(a)
+    local k = a >= 0 and 0 or (a <= -M.SRC_FADE and 1 or -a / M.SRC_FADE)
+    local q = floor(255 * k + 0.5)
+    local c = { q, q, q, q }
+    local h = hw(a)
+    local out = {}
+    for j = 0, cols do
+      local b = (j / cols * 2 - 1) * h
+      local lx, lz = M.toRoad(F, a, b)
+      local wx, wz = fr:toWorld(lx, lz)
+      out[j] = { wx, wz, (M.FLOW_U * a + M.FLOW_V * b) / tile, (M.FLOW_V * a - M.FLOW_U * b) / tile, c }
+    end
+    return out
+  end
+  local prev = row(list[1])
+  for i = 2, #list do
+    local cur = row(list[i])
+    for j = 0, cols - 1 do
+      local A, B, C, D = prev[j], prev[j + 1], cur[j], cur[j + 1]
+      putV(v, A[1], y, A[2], A[3], A[4], A[5]); putV(v, C[1], y, C[2], C[3], C[4], C[5]); putV(v, B[1], y, B[2], B[3], B[4], B[5])
+      putV(v, B[1], y, B[2], B[3], B[4], B[5]); putV(v, C[1], y, C[2], C[3], C[4], C[5]); putV(v, D[1], y, D[2], D[3], D[4], D[5])
+    end
+    prev = cur
+  end
+  return v
+end
+
 -- the falls' water meshes into RoadRiver.meshes' `out.waters` (released with the road's other water)
 M.SHEET_SPEC = { room = "M3_out", mat = 12, tile = 34, rate = 4.2 }  -- Agate's stream, by reference, played faster
 M.TOP_SPEC = { room = "M3_out", mat = 12, tile = 48, rate = 2.2 }
@@ -317,7 +429,7 @@ function M.meshes(f, seg, out)
     local v, body = M.sheetVerts(seg, F, M.SHEET_SPEC.tile)
     for _, x in ipairs(v) do sheets[#sheets + 1] = x end
     for _, x in ipairs(body) do bodies[#bodies + 1] = x end
-    for _, x in ipairs(M.channelVerts(seg, F, M.TOP_SPEC.tile)) do tops[#tops + 1] = x end
+    for _, x in ipairs(F.src and M.srcVerts(seg, F, M.TOP_SPEC.tile) or M.channelVerts(seg, F, M.TOP_SPEC.tile)) do tops[#tops + 1] = x end -- falls1: the source pool + neck
   end
   out.waters = out.waters or {}
   -- the sheets: the pale body (alpha), the disc's water over it (additive, its own clock); one build for all falls
@@ -350,6 +462,21 @@ function M.decorSpots(seg, F)
     local b = sin(ra) * (F.pr + 16)
     local piece = (green and k > 2) and M.GREEN[1 + (k % #M.GREEN)] or M.ROCKS[1 + (k % #M.ROCKS)]
     out[#out + 1] = { piece, a, b, (green and k > 2) and 1.2 or 0.9 }
+  end
+  if F.src then -- falls1: the source pool's rim - boulders and greens round it, the front (the neck to the lip) left open
+    local p = F.src
+    local RR = require("src.colosseum.plus.road.RoadRiver")
+    local n = 0
+    for _, deg in ipairs({ 66, 104, 146, 182, 218, 258, 296 }) do
+      n = n + 1
+      local ph = math.rad(deg)
+      local ca, sb = cos(ph), sin(ph)
+      local k = RR.shoreK(p, F.fx * ca + F.rx * sb, F.fz * ca + F.rz * sb)
+      local d = p.r * k + ((n % 2 == 0) and 20 or 26)
+      local rock = (not green) or n % 2 == 1
+      local piece = rock and M.ROCKS[1 + ((n + #F.id) % #M.ROCKS)] or M.GREEN[1 + (n % #M.GREEN)]
+      out[#out + 1] = { piece, p.cA + ca * d, sb * d, rock and (0.7 + 0.08 * (n % 4) + p.r / 600) or 1.1 }
+    end
   end
   return out
 end
@@ -414,7 +541,7 @@ function M.waterDecor(seg)
   local RR = require("src.colosseum.plus.road.RoadRiver")
   local function offRoad(x, z, pad) return abs(x - seg.roadX(z)) > (seg.roadHalf or 56) + (pad or 220) end
   for _, p in ipairs(W.pools) do
-    if p.lobes or p.islands then
+    if (p.lobes or p.islands) and not p.def.srcOf then -- falls1: a fall's source pool is dressed by decorSpots
       for i, il in ipairs(p.islands or {}) do
         local r = il[3] or 60
         out[#out + 1] = { "original3.orre_oak", il[1], il[2], 20 * i, 1.0 + r / 160 }
@@ -553,10 +680,10 @@ end
 
 -- ---- draw (in the scene, after the land and the water) ------------------------------------------------------------
 local SH_STREAK = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -591,7 +718,12 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     float n3 = Texel(noiseTex, vec2(x * 7.0 + t * 0.21, uv.y * 0.9 - t * 0.6)).r;
     float foam = smoothstep(0.72, 0.97, down) * (0.55 + 0.45 * n3);
     a = max(a, foam * edge * (layer > 1.5 ? 0.6 : 0.9));
-    float d = distance(vWorld, eye);
+    // falls1: the LIP - the water breaks white where it tips over the brink (1 - color.r: 0 off the lip / FALLS1OFF; main layer only)
+    float n4 = Texel(noiseTex, vec2(x * 8.0 + 0.61, uv.y * 1.4 - t * 1.3)).r;
+    float lipF = (1.0 - color.r) * (1.0 - step(0.5, layer)) * smoothstep(0.42, 0.80, n4 * 0.7 + n1 * 0.3) * 0.5;
+    a = max(a, lipF * edge);
+    foam = max(foam, lipF);
+    float d = distance(vWorld / 1024.0, eye / 1024.0) * 1024.0; // and2: GLES mediump (fp16): the squared distance overflowed past 256 u
     a *= clamp((fadeFar - d) / (fadeFar * 0.25), 0.0, 1.0);
     if (a < 0.004) discard;
     vec3 c = tint * (0.86 + 0.2 * s);
@@ -602,10 +734,10 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 #endif
 ]]
 local SH_FOAM = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -681,7 +813,9 @@ local function overlay(st, fx)
             local lx, lz = M.toRoad(F, a, b)
             local wx, wz = seg.frame:toWorld(lx, lz)
             local al = (F.trickle and 0.55 or (0.55 + 0.45 * tt)) * Ly.alpha
-            P[i][j] = { wx, r.y, wz, Ly.k + j / cols, arc / 100, 1, tt, 1, al }
+            local lipW = 0
+            if F.src then al = al * (r.fade or 1); lipW = (r.fade or 1) * (1 - sstep(0.02, 0.12, tt)) end -- falls1: streaks fade in with the sheet; the lip's foam band (1 - colour.r)
+            P[i][j] = { wx, r.y, wz, Ly.k + j / cols, arc / 100, 1 - lipW, tt, 1, al }
           end
         end
         for i = 1, #rows - 1 do

@@ -363,6 +363,7 @@ end
 -- it to a sound; while characters were typed this frame it starts (0x80185154, once: not restarted while it plays) and
 -- it stops when typing stops (0x8018509C).
 M.VOICE_ON = true
+M.VOICE_HOLD = 0.1 -- xdaud1: seconds without a typed character before the typing voice stops (6 game frames)
 function M.voiceTable(f)
   if not (f and f.cache) then return nil end
   if f._xd28typing == nil then
@@ -388,7 +389,9 @@ function M.speakerVoice(field)
 end
 function M.voiceTick(ev, field, typed)
   local A = require("src.xd.Xd19Audio")
+  local t = (love and love.timer and love.timer.getTime) and love.timer.getTime() or os.clock() -- xdaud1
   if typed then
+    ev._xd28idle = nil -- xdaud1
     local snd = M.voiceSound(M.speakerVoice(field), M.voiceTable(field))
     if snd and ev._xd28voice ~= snd then
       if ev._xd28voice then A.stop(ev._xd28voice) end
@@ -398,7 +401,10 @@ function M.voiceTick(ev, field, typed)
       M.stats.lastVoice = snd
     end
   elseif ev._xd28voice then
-    A.stop(ev._xd28voice); ev._xd28voice = nil
+    -- xdaud1: "typing stopped" = no character for VOICE_HOLD seconds, not one frame without one (above 60 Hz, or a
+    -- frame with a short dt, typed nothing and the voice restarted every few frames: a stutter)
+    ev._xd28idle = ev._xd28idle or t
+    if t - ev._xd28idle >= (M.VOICE_HOLD or 0) then A.stop(ev._xd28voice); ev._xd28voice = nil; ev._xd28idle = nil end
   end
 end
 function M.installEvents(ev, field)

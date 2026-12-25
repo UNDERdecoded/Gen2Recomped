@@ -97,6 +97,9 @@ function M.look(self, e)
   e.until22 = self.t + math.min(M.LOOK_MAX, math.max(1.2, s and (s.len or 60) / 60 or 1.5))
   local len37 = r and s and M.lookMotion(self, r, s)
   if len37 then e.until22 = self.t + len37 end -- xd37b
+  if s and M.CAM_HOLD ~= false then self.look22 = { s = s, t0 = self.t, untilT = e.until22 }; M.stats.camHold = (M.stats.camHold or 0) + 1 end -- xdss1: the look's own camera held to the look's end (M.lookCam)
+  local w17 = M.markWait(s) -- xd40b17: the look is waited to its motion MARK (row word 2), its camera runs on to its end
+  if w17 and len37 and w17 < len37 then e.until22 = self.t + w17; M.stats.mark17 = (M.stats.mark17 or 0) + 1 end
   M.focus(self, e.mon)
   M.stats.looks = (M.stats.looks or 0) + 1
 end
@@ -120,6 +123,72 @@ function M.lookMotion(self, r, s)
   M.stats.motion37, M.stats.clip37 = mot, r.clipIx
   return r.clip.frames / 30
 end
+-- xdss1 (USER: "Michael spotting a shadow Pokemon is missing his eyeglass popping out and the camera scene that goes
+-- with it"): THE LOOK'S CAMERA. wzx_dark_pokemon_look (seq 0xA0) carries an 85-frame camera on the reaction model (eye
+-- model-local (-20,6,30) -> held (6.4,9.5,16) over frames 42..67 -> the face close-up (-1.8,8.4,11) at 80; fov 30 ->
+-- 27 over 41..68). The port lost it twice:
+--   * the sequence left fx1seqs about 45 ticks in, so Xd17Battle.seqCam dropped the shot and the camera turned to the
+--     POKeMON (X.focus "appear") 15 clip frames BEFORE the AURA READER pops out (pkx_rinto_1102 clip 64: the arm j67
+--     scale x 0 -> 1.07 over frames 51..56, the lens j62 0 -> 1.07 over 59..64): the pop was never on screen;
+--   * it ran at Xd17Battle.ANIM_RATE (60 a second) while the clip runs at MotionRate1's 0.5 a tick (30 a second).
+-- MEASURED (Dolphin bfx1 frames/b224i): the look starts at dump frame 838-840; the camera reaches its hold framing at
+-- ~+42 and the arm / lens pop at ~+50 / ~+54..56, the close-up at ~+72..82, the cut to the POKeMON at 926 - the camera
+-- and the clip advance ONE frame each per dump frame, i.e. at the SAME rate. So the look's camera runs on the clip's
+-- clock (CAM_RATE = 60 x MotionRate1.RATE = 30 frames a second), clamped to its last frame, until the look ends
+-- (e.until22 = the clip's end); then the 0x3A shot follows as before.
+-- RECONSTRUCTED: the hold to the look's end (the game waits the sequence out, 0x801D0230; its camera's last frame is
+-- what stays on screen). NOT FIXED HERE (needs the next XD cache bump, see docs/xd/PLAN.md "XD-SHADOWSPOT-1"): the lens
+-- j62 rests at scale 0 with no inverse-bind matrix, so the importer (HsdScene bindSpaceOf = its singular rest world)
+-- collapses its 15 vertices to one point - the arm (j63, envelope on j64..j67, which have IB matrices) shows, the green
+-- lens does not.
+M.CAM_HOLD = true
+-- xd40b17: THE LOOK's WAIT vs ITS CAMERA (MEASURED, Dolphin bfx1 b224i, its dumped frames being 2 ticks - Xd17Battle.RATE17):
+-- at the cut (926) TEDDIURSA's aura is already ~16 ticks old and "?! What is that?" fully typed, so 0x3A and the line
+-- start ~8 dumped frames (~16 ticks) before the cut, i.e. ~160 ticks after the look's start (838-840) - the look row's
+-- word 2 (pkx_rinto_1102 row 6: 0 / 200 / 320 / 340 = 0 / 100 / 160 / 170 ticks at half-tick words), the motion mark
+-- the battle waits on (BattleApp's Colosseum rule), while the look's 85-frame camera (170 ticks) stays on Michael to its
+-- end and only then cuts. So: the look ends (0x3A + the line) at word 2; the look camera + Michael's model stay until
+-- the camera's end (look22.untilT), then the cut. RECONSTRUCTED: the defer of the cut (the game's camera switch is not
+-- traced; its timing matches the camera's last frame). MARK17 = false: the xdss1 behaviour (all at the clip's end).
+M.MARK17 = true
+function M.markWait(s)
+  if not (M.MARK17 and require("src.xd.Xd17Battle").RATE17) then return nil end
+  local w = s and s.row and s.row.t and s.row.t[2]
+  if type(w) == "number" and w > 0 then return w / 60 end
+  return nil
+end
+-- xd40b17: the deferred end of the look (its camera's last frame passed): Michael back to the trainer, the CUT
+function M.endLook17(self)
+  local L = self and self.look22
+  if not (L and L.defer17) then return end
+  local SR = require("src.colosseum.battle.ShadowReveal")
+  local hud = self.srHud -- 0x3A has already turned the HUD off (darkStart); endLook must not bring it back
+  pcall(SR.endLook, self, L.defer17)
+  self.srHud = hud
+  if self.xd17 and M.CUT ~= false then self.xd17.eye = nil end
+  self.look22 = nil
+  M.stats.cut17 = (M.stats.cut17 or 0) + 1
+end
+function M.camRate()
+  local okR, MR = pcall(require, "src.colosseum.battle.fx.MotionRate1")
+  return 60 * ((okR and MR and MR.RATE) or 0.5)
+end
+-- (pure) the look camera's frame at time t: clip clock, clamped to [0, frames]
+function M.lookFrame(t, t0, frames, rate)
+  return math.max(0, math.min(frames or 0, (t - t0) * (rate or 30)))
+end
+-- the held look camera, or nil (Xd17Battle.seqCam's shape: cam, frame, seq)
+function M.lookCam(self)
+  local L = self and self.look22
+  if not (L and L.s and self.t and self.t < (L.untilT or 0)) then return nil end
+  local X17 = require("src.xd.Xd17Battle")
+  local D = X17.camDoc(self.f)
+  local h = D and D.seqs and D.seqs[L.s.id]
+  if not (h and h.cam) then return nil end
+  M.stats.camHeld = (M.stats.camHeld or 0) + 1
+  return h.cam, M.lookFrame(self.t, L.t0, h.cam.frames, M.camRate()), L.s
+end
+
 -- xd37b: event 0x3A (wzx_dark_pokemon_battle) on the POKeMON after the look, under the line; the end waits for it
 M.DARK_SEQ = "wzx_dark_pokemon_battle"
 M.DARK_MAX = 6
@@ -162,7 +231,13 @@ function M.install()
     if not (self and self.xd and M.ON) then return oAura(self, e) end
     -- XD: the look ends; no aura sequence (0x8022B0B0 (battler, 0xD1) copies the POKeMON data field 0xD1 - the
     -- done flag - from the battle record to the party record through 0x80142E7C / 0x80141D14: not an event)
+    if self.look22 and not self.look22.defer17 and M.markWait(self.look22.s) and self.t < (self.look22.untilT or 0) then
+      self.look22.defer17 = e -- xd40b17: the look's camera (and Michael) stay to the camera's end; M.endLook17 cuts then
+    elseif not (self.look22 and self.look22.defer17) then
     SR.endLook(self, e)
+    if self.look22 and self.xd17 and M.CUT ~= false then self.xd17.eye = nil end -- xdss1: a CUT to the next shot (Dolphin b224i 920 -> 926: no glide); Xd17Battle.view snaps when it has no eye
+    self.look22 = nil -- xdss1: the look's camera ends with the look
+    end -- xd40b17
     if e.phase37 == "start" then M.darkStart(self, e) elseif e.phase37 == "end" then self.srHud = false end -- xd37b
     e.done = true
   end
@@ -180,6 +255,22 @@ function M.install()
     return oDone(self, e, dt)
   end
   -- the player's own Shadow POKeMON: no scene (fields 0xC5 / 0xD1 synced only): nothing to show
+  -- xdss1: the look's camera (M.lookCam) wins over every other sequence camera while the look runs
+  local X17 = require("src.xd.Xd17Battle")
+  if not X17._xdss1 then
+    X17._xdss1 = true
+    local oCam = X17.seqCam
+    X17.seqCam = function(self, ...)
+      if self and self.xd and M.ON and M.CAM_HOLD ~= false and self.look22 then
+        if self.look22.defer17 and self.t >= (self.look22.untilT or 0) then M.endLook17(self) end -- xd40b17
+      end
+      if self and self.xd and M.ON and M.CAM_HOLD ~= false and self.look22 then
+        local c, fr, s = M.lookCam(self)
+        if c then return c, fr, s end
+      end
+      return oCam(self, ...)
+    end
+  end
 end
 
 return M

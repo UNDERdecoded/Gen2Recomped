@@ -73,6 +73,14 @@ Import.COLL_DIR = "assets/generated/c/"
 Import.CCD_TYPE = 0x06 -- room collision (CcdCollision), cached as stored (lz4)
 -- model types that keep a skeleton, skin weights and animations (v2)
 Import.SKIN_TYPES = { [0x04] = true, [0x1E] = true }
+-- xd39o15: XD character models' BRANCH-shown HIDDEN joints + visibility (models/BranchVis32.charShow15 / charTracks15:
+-- the opening's SHADOW LUGIA red eye flare). ON since XD cache 33 (xd33c; cache 32 was imported without it).
+-- Colosseum unchanged (branchVis32 is XD-only).
+Import.CHARVIS15 = not (os and os.getenv and os.getenv("XD_CHARVIS15") == "0") -- xd33c: ON for the XD cache 33 bump (XD_CHARVIS15=0 = old v32 output)
+-- xd39o16: XD skinned models' no-IB joints with a 0 rest-scale axis decode in their rest world with those axes as 1 and
+-- keep its inverse as the invBind (HsdScene opts.zeroScale16): Michael's AURA READER inner lens (pkx_rinto_1102 j62,
+-- 15 verts collapsed to a point). ON since XD cache 33 (xd33c). Colosseum unchanged.
+Import.LENS16 = not (os and os.getenv and os.getenv("XD_LENS16") == "0") -- xd33c: ON for the XD cache 33 bump (XD_LENS16=0 = old v32 output)
 -- .pkx entries that are trainers, not Pokemon (battle models: "<class>_aN")
 function Import.isTrainerPkx(name) return type(name) == "string" and name:match("_a%d+$") ~= nil end
 -- file types that hold a scene_data model (FORMATS.md)
@@ -271,6 +279,7 @@ function Import:_model(fs, e, archive)
     local env = { texture = function(img) return self:_texture(img) end, write = function(p, b) self:_write(p, b) end,
       digest = digest, modelDir = Import.MODEL_DIR, animDir = Import.ANIM_DIR, compress = Cmdl.compress,
       compressAnim = Canm.compress }
+    env.branchVis = self.branchVis32 -- xd32c: XD's importer only (XdImport.new): BRANCH visibility tracks (models/BranchVis32); nil for Colosseum
     local pok, pr, sk = pcall(require("src.colosseum.RoomProps").build, dat, env)
     if pok then
       if #pr > 0 then props, skipRoots = pr, sk end
@@ -281,7 +290,9 @@ function Import:_model(fs, e, archive)
   local envOwners = skin and select(2, pcall(require("src.colosseum.models.Skin43").animatedOwners, dat)) or nil -- models: owners whose envelope model matrix a clip animates
   if type(envOwners) ~= "table" then envOwners = nil end
   local sets114; if e.fileType == 0x02 then local okH, tH, sH = pcall(require("src.colosseum.models.SetHide114").importTags, dat, fs, e); if okH and tH then local tB = jointTag; jointTag = function(j) local v = tB and tB(j); if v ~= nil then return v end; return tH(j) end; sets114 = sH end end -- fixcore2: sets a script hides with native 114 that have no animation get materials of their own (models/SetHide114)
-  local ok, res = pcall(Scene.decode, dat, { texDecode = false, skin = skin, skipRoots = skipRoots, jointTag = jointTag, envAnimOwners = envOwners }) -- models: jointTag, envAnimOwners
+  local charShow15 = skin and self.branchVis32 and Import.CHARVIS15 and select(2, pcall(require("src.colosseum.models.BranchVis32").charShow15, dat)) or nil -- xd39o15: XD character models' BRANCH-shown HIDDEN joints
+  if type(charShow15) ~= "table" then charShow15 = nil end
+  local ok, res = pcall(Scene.decode, dat, { texDecode = false, skin = skin, skipRoots = skipRoots, jointTag = jointTag, envAnimOwners = envOwners, showHidden = charShow15, zeroScale16 = (skin and self.branchVis32 and Import.LENS16) or nil }) -- models: jointTag, envAnimOwners; xd39o15: showHidden; xd39o16: zeroScale16 (XD only)
   if not ok then
     self.stats.decodeErrors = self.stats.decodeErrors + 1
     self.log[#self.log + 1] = archive .. ":" .. e.name .. " " .. tostring(res)
@@ -321,6 +332,7 @@ function Import:_model(fs, e, archive)
   pcall(require("src.colosseum.models.TevImport").write, self, dat, res, id, rec) -- models r4: TObj TEV / KONST colours (.ctev, models/TevColor)
   if ambient then pcall(require("src.colosseum.models.BigSetImport").hideLists, res, ambient); rec.ambient = ambient; self.stats.ambientSets = (self.stats.ambientSets or 0) + #ambient end -- models
   if sets114 then local okL, l = pcall(require("src.colosseum.models.SetHide114").hideLists, res, sets114); if okL then rec.sets114 = l end end -- fixcore2: their room material numbers (models/SetHide114)
+  if e.fileType == 0x02 then local okC, c100 = pcall(require("src.colosseum.field.Cam99").importRoom, dat); if okC and c100 then rec.cam100 = c100 end end -- r100: the room DAT's own camera = the floor's first field camera (field/Cam99; next import)
   do local okM, eM = pcall(require("src.colosseum.models.MatAnimImport").model, self, dat, res, id, rec, data, e.fileType); if not okM then self.log[#self.log + 1] = archive .. ":" .. e.name .. " mat: " .. tostring(eM) end end -- models: material animation (.cman, cacheVersion 43)
   -- the model's own light set (ambient + up to 3 infinite lights), for
   -- materials with the DIFFUSE render-mode bit (characters, Pokemon)
@@ -358,6 +370,7 @@ function Import:_model(fs, e, archive)
     skin = rec.skin, anim = rec.anim, clips = rec.clips, lights = rec.lights, props = rec.props }
   self.byDigest[ddig].mat, self.byDigest[ddig].eyes, self.byDigest[ddig].ambient, self.byDigest[ddig].env = rec.mat, rec.eyes, rec.ambient, rec.env -- models: MatAnimImport, BigSetImport
   self.byDigest[ddig].sets114 = rec.sets114 -- fixcore2 (models/SetHide114)
+  self.byDigest[ddig].cam100 = rec.cam100 -- r100 (field/Cam99)
   return rec
 end
 
@@ -444,10 +457,14 @@ function Import:_anims(dat, skel, jointCount)
     local jobj = dat:ptr(set)
     local base = jobj and skel.index[jobj] and (skel.index[jobj] - 1)
     local aj = dat:ptr(set + 4)
+    local set15 = { root = jobj, anims = {} } -- xd39o15: this set's AnimJoints / clips by k (BranchVis32.charTracks15)
+    local byK15 = {}
     for k = 0, 255 do
       local root = base and aj and dat:ptr(aj + k * 4)
       if not root then break end
+      set15.anims[k + 1] = root
       local ok, c = pcall(A.rawAnimJoint, dat, root)
+      byK15[k + 1] = ok and c or nil
       if ok then
         local kept = {}
         for _, t in ipairs(c.tracks) do
@@ -460,7 +477,12 @@ function Import:_anims(dat, skel, jointCount)
         self.stats.animErrors = (self.stats.animErrors or 0) + 1
       end
     end
+    if self.branchVis32 and Import.CHARVIS15 and base and #set15.anims > 0 then -- xd39o15: XD character models' BRANCH visibility
+      local okV, nV = pcall(require("src.colosseum.models.BranchVis32").charTracks15, dat, set15, byK15, base, jointCount)
+      if okV then self.stats.charVis15 = (self.stats.charVis15 or 0) + (nV or 0) else self.log[#self.log + 1] = "charVis15: " .. tostring(nV) end
+    end
   end
+  pcall(require("src.colosseum.models.Instance12").dupTracks, clips, skel) -- xd31c: the instance copies' joints follow their originals' tracks
   return clips
 end
 

@@ -33,7 +33,10 @@ G.W, G.H = 640, 480
 G.BATCH_CAP = 96   -- cached text batches before the cache is cleared
 G.SPACE_HALF_CELL = true -- uifx1: spaces advance cell / 2 (start.dol 0x800FCEB4 / 0x800FD3F0), as the game's text
 -- uifx1: Colosseum's fonts only (an XD field's text - Xd7Ui's instance, field.xd7ui - keeps its measured layouts)
-function G:halfSpace(f) return G.SPACE_HALF_CELL and f and f.cell and not (self.field and self.field.xd7ui) end
+G.SPACE_HALF_XD = true -- xd52m: XD's text renderer 0x8010A144 also advances a space by (cell >> 1) (Dolphin t50opt: help lines 445 / 430 px = cell / 2 spaces; 426 / 414 with the glyph's)
+function G:halfSpace(f)
+  if self.field and self.field.xd7ui then return G.SPACE_HALF_XD and f and f.cell and true or false end -- xd52m: XD's own switch
+  return G.SPACE_HALF_CELL and f and f.cell and not (self.field and self.field.xd7ui) end
 
 local PATH = "data/generated/colosseum_ui.lua"
 

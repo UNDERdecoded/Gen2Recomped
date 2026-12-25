@@ -36,6 +36,7 @@ M.SLIDE_KEEP = 0.55           -- the glide's decay (1/s) with nothing held
 M.FLAKES = { 520, 1600 }      -- flakes: calm snow, full blizzard (MEDIUM); LOW quarter
 M.FLAKE_R = 360               -- the flakes' box half-size round the eye (u)
 M.SNOW_BLEND = 900            -- the snowline's blend (u)
+M.FALLS1 = os.getenv("FALLS1OFF") ~= "1" -- falls1: each frozen fall hangs from its cliff's top edge, fed by a FROZEN POOL on a flat terrace of the shelf (FALLS1OFF=1: as before)
 M.state = nil
 M.cur = nil
 M.stats = { builds = 0, tris = 0, colliders = 0, draws = 0, slides = 0, choices = 0, drives = 0, blizzardFrames = 0, aurora = 0,
@@ -242,14 +243,60 @@ local function landY(seg, x, z)
   return 0
 end
 
+-- falls1: a cliff's face height at u (the same noise cliffVerts uses)
+function M.cliffH(c, u)
+  local seed = c.seed or 5
+  local ends = sstep(c.w / 2, c.w / 2 - 140, abs(u))
+  return c.h * (0.78 + 0.32 * vnoise(u, 0, 90, seed) + 0.12 * vnoise(u, 7, 23, seed + 1)) * ends
+end
+-- falls1: a frozen fall's cliff (same facing, the lip within reach of its face) and where on it: { c, u, bx, bz (the face's top
+-- edge above the fall, road units), top (its height), gy (the land at the foot), r (the frozen pool), vt (the terrace's depth) }
+function M.fallSite(ice, seg, F)
+  if not M.FALLS1 then return nil end
+  for _, c in ipairs(ice and ice.cliffs or {}) do
+    if (c.f or 90) == (F.f or 90) then
+      local a = math.rad(c.f or 90)
+      local fx, fz = sin(a), cos(a)
+      local rx, rz = fz, -fx
+      local d = (F.x - c.x) * fx + (F.z - c.z) * fz
+      local u = (F.x - c.x) * rx + (F.z - c.z) * rz
+      if abs(u) < c.w / 2 - 80 and d > -40 and d < 160 then
+        local bx, bz = c.x + rx * u - fx * 26, c.z + rz * u - fz * 26
+        local r = F.w * 0.55
+        return { c = c, u = u, fx = fx, fz = fz, rx = rx, rz = rz, bx = bx, bz = bz, top = landY(seg, bx, bz) + M.cliffH(c, u),
+          gy = landY(seg, c.x + rx * u + fx * 30, c.z + rz * u + fz * 30), r = r, vt = 26 + 4 + 2 * r + 16 }
+      end
+    end
+  end
+  return nil
+end
+
+-- falls1: the FROZEN POOL on a fall's terrace (a lake table for lakeVerts / rimVerts): its front shore 1 u past the face's
+-- top edge (the ice runs on into the column's top), the ice 1.5 u over the terrace, the snow rim open across the front
+function M.fallPool(ice, seg, F)
+  local s = M.fallSite(ice, seg, F)
+  if not s then return nil end
+  local L = { r = s.r, seed = #(F.id or "f") + 3, lobes = 0.12, y = s.top + 1.5 - 0.6 }
+  local af = math.atan2(s.fz, s.fx)
+  local rf = M.lakeR(L, af)
+  L.x, L.z = s.bx - s.fx * (rf - 1), s.bz - s.fz * (rf - 1)
+  L.open, L.openW = af, 0.75
+  return L
+end
+
 -- an ICE CLIFF: a face along u (width w), rising to h, a snow shelf on top running back, the ends tapered
-function M.cliffVerts(V, seg, fr, c)
+function M.cliffVerts(V, seg, fr, c, ice)
   local a = math.rad(c.f or 90)
   local fx, fz = sin(a), cos(a)        -- out of the face
   local rx, rz = fz, -fx               -- along it
   local seed = c.seed or 5
   local nu = max(6, floor(c.w / 34))
   local depthRows = { 0, 5, 14, 26, 60, 120, 220 } -- v back from the face foot
+  local sites = {} -- falls1: the frozen falls on this face: a flat terrace behind each (its pool), a row at 170 to end it
+  if M.FALLS1 and ice then
+    for _, F in ipairs(ice.falls or {}) do local s = M.fallSite(ice, seg, F); if s and s.c == c then sites[#sites + 1] = s end end
+    if #sites > 0 then depthRows = { 0, 5, 14, 26, 60, 120, 170, 220 }; nu = max(nu, floor(c.w / 20)) end
+  end
   local P = {}
   for iv, v in ipairs(depthRows) do
     local row = {}
@@ -274,6 +321,12 @@ function M.cliffVerts(V, seg, fr, c)
         y = gy + H * (0.92 + 0.08 * vnoise(u, v, 60, seed + 3)) * (0.35 + 0.65 * back) + (1 - back) * 0
         col = M.SNOW
       end
+      for _, s in ipairs(sites) do -- falls1: the terrace (flat at the fall's top) behind the fall, easing out along / back
+        if v >= 26 then
+          local w = sstep(s.r + 70, s.r + 20, abs(u - s.u)) * sstep(s.vt + 50, s.vt, v)
+          if w > 0 then y = y + (s.top - y) * w end
+        end
+      end
       -- the face's fluting: columns pushed out / in
       local flute = (v > 0 and v <= 26) and ((vnoise(u, 3, 18, seed + 5) - 0.5) * 22 + (vnoise(u, 9, 7, seed + 6) - 0.5) * 6) or 0
       local wx, wz = fr:toWorld(lx + fx * flute, lz + fz * flute)
@@ -286,12 +339,14 @@ function M.cliffVerts(V, seg, fr, c)
 end
 
 -- a FROZEN WATERFALL: a fluted bulging column down the face (lip at h), an icicle fringe at the lip, an apron at the foot
-function M.fallVerts(V, seg, fr, F)
+function M.fallVerts(V, seg, fr, F, ice)
   local a = math.rad(F.f or 90)
   local fx, fz = sin(a), cos(a)
   local rx, rz = fz, -fx
   local gy = landY(seg, F.x + fx * 30, F.z + fz * 30)
   local top = gy + F.h
+  local site = ice and M.fallSite(ice, seg, F) -- falls1: hang from the face's top edge (6 u in), at the frozen pool's ice height
+  if site then gy = site.gy; top = site.top + 1.5; F = setmetatable({ x = site.bx - fx * 6, z = site.bz - fz * 6 }, { __index = F }) end
   local nu, nv = 10, 12
   local P = {}
   for iv = 0, nv do
@@ -459,6 +514,7 @@ function M.rimVerts(V, seg, fr, L)
       local lx, lz = L.x + cos(a) * r, L.z + sin(a) * r
       local gy = max((L.y or 0), landY(seg, lx, lz))
       local bump = (rr == 1.03 or rr == 1.1) and (3 + 3 * vnoise(lx, lz, 40, 5)) or -0.5
+      if L.open and abs(((a - L.open + pi) % (2 * pi)) - pi) < L.openW then bump = -0.5 end -- falls1: a frozen fall's pool - no snow rim across its brink
       local wx, wz = fr:toWorld(lx, lz)
       row[#row + 1] = { wx, gy + bump, wz, c = M.SNOW }
     end
@@ -543,8 +599,9 @@ end
 function M.buildVerts(st, ice, low)
   local seg, fr = st.seg, st.frame
   local solid, lakes = {}, {}
-  for _, c in ipairs(ice.cliffs or {}) do M.cliffVerts(solid, seg, fr, c) end
-  for _, F in ipairs(ice.falls or {}) do M.fallVerts(solid, seg, fr, F) end
+  for _, c in ipairs(ice.cliffs or {}) do M.cliffVerts(solid, seg, fr, c, ice) end -- falls1: + ice (the falls' terraces)
+  for _, F in ipairs(ice.falls or {}) do M.fallVerts(solid, seg, fr, F, ice) end -- falls1: + ice (hang from the cliff's edge)
+  for _, F in ipairs(ice.falls or {}) do local L = M.fallPool(ice, seg, F); if L then M.lakeVerts(lakes, fr, L); M.rimVerts(solid, seg, fr, L) end end -- falls1: the frozen pool
   for _, g in ipairs(ice.glaciers or {}) do M.glacierVerts(solid, seg, fr, g) end
   for _, L in ipairs(ice.lakes or {}) do M.lakeVerts(lakes, fr, L); M.rimVerts(solid, seg, fr, L) end
   local k = low and 0.5 or 1
@@ -558,12 +615,13 @@ end
 
 -- ---- shaders --------------------------------------------------------------------------------------------------------
 local VS = [[
-uniform mat4 viewProj;
-uniform float flipY;
-uniform float zBias;
 varying vec3 vWorld;
 varying vec3 vNormal;
 #ifdef VERTEX
+// and2: vertex-only uniforms inside VERTEX (declared for both stages = highp vs mediump: OpenGL ES refuses to link)
+uniform mat4 viewProj;
+uniform float flipY;
+uniform float zBias;
 attribute vec3 VertexNormal;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
@@ -607,7 +665,8 @@ float cracks(vec2 p) {
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
     vec3 n = normalize(vNormal);
-    vec3 V = normalize(eye - vWorld);
+    vec3 V = eye - vWorld; // and2: scaled by its largest component first - GLES mediump (fp16) overflowed normalize() past ~256 u
+    V = normalize(V / max(max(abs(V.x), abs(V.y)), max(abs(V.z), 1e-3)));
     vec3 L = normalize(sunDir);
     float gloss = color.a;
     vec3 base = color.rgb;
@@ -632,7 +691,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
     float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0) * gloss;
     lit = mix(lit, skyCol * 1.05, fres * 0.55);
     lit += sunCol * spec * 0.9;
-    float d = distance(vWorld, eye);
+    float d = distance(vWorld / 1024.0, eye / 1024.0) * 1024.0; // and2: GLES mediump (fp16): the squared distance overflowed past 256 u
     float fogK = clamp((d - fogRange.x) / max(1.0, fogRange.y - fogRange.x), 0.0, 1.0);
     lit = mix(lit, fogCol, fogK);
     return vec4(lit, 1.0);
@@ -641,10 +700,10 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 ]]
 -- the flakes: soft round dots (uv 0..1), faded with distance
 local SH_FLAKE = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -660,7 +719,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
     float r = length(uv * 2.0 - 1.0);
     float a = smoothstep(1.0, 0.25, r) * color.a;
-    float d = distance(vWorld, eye);
+    float d = distance(vWorld / 1024.0, eye / 1024.0) * 1024.0; // and2: fp16 overflow past 256 u
     a *= clamp((fadeFar - d) / (fadeFar * 0.4), 0.0, 1.0) * smoothstep(18.0, 60.0, d);
     if (a < 0.01) discard;
     return vec4(color.rgb, a);
@@ -669,9 +728,9 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 ]]
 -- the aurora: curtains (uv.x along, uv.y up), additive
 local SH_AURORA = [[
-uniform mat4 viewProj;
-uniform float flipY;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);
@@ -1134,6 +1193,7 @@ function M.drawHud(st, f)
   local txt = s and text(s, "hud_blizzard") or "BLIZZARD"
   local tw = fnt:getWidth(txt) + 56 * u
   local x, y = w - tw - 12 * u, 12 * u + fnt:getHeight() + 18 * u
+  do local okP, HP = pcall(require, "src.colosseum.plus.outpost.OutpostHudPos"); if okP and HP.topTag then x, y = HP.topTag(x, y, tw, fnt:getHeight() + 10 * u, u, nil, nil, nil, "row2") end end -- roads16: clear of the touch R
   g.setColor(0.16, 0.26, 0.42, 0.62)
   g.rectangle("fill", x, y, tw, fnt:getHeight() + 10 * u, 5 * u, 5 * u)
   -- a little snowflake (original): three crossed strokes

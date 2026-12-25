@@ -41,11 +41,49 @@ end
 
 function S.screen()
   local self = { kind = "discord", modal = true, t0 = now() }
-  self.menu = Menu.new({ maxName = 14 })
+  -- dinv1: SEARCH opens the disc's own name entry (Name31, the nickname
+  -- keyboard) over the field; while it is up this window hands it the keys,
+  -- the pad, typed letters and taps, and draws nothing
+  local N31 = require("src.colosseum.field.Name31")
+  local function keysOn()
+    local f = self.keysF
+    if f and self.keys and f.name31 == self.keys then return f end
+    self.keys, self.keysF, self.typing = nil, nil, nil
+    return nil
+  end
+  self.menu = Menu.new({ maxName = 14, keyboard = function(spec, done)
+    local f = self.co and self.co:field()
+    if not f then error("no field") end
+    local e = N31.open(f, { name = "" }, function(changed, name)
+      self.keys, self.keysF, self.typing = nil, nil, nil
+      done(changed and name or nil)
+    end)
+    e.titleText = spec.title
+    self.keys, self.keysF, self.typing = e, f, true
+  end })
 
   local function rows() return self.menu:clamp() end
 
+  -- B / Backspace on an empty name leaves the keyboard without searching
+  local function keysKey(kf, key)
+    local e, ev = self.keys, kf.events
+    if (key == "escape" or key == "backspace") and e.phase == "keys" and #e.name == 0 and not (ev and (ev.box or ev.choiceBox)) then
+      kf.name31 = nil
+      pcall(function() require("src.colosseum.ColosseumAudio").play(N31.SND.DELETE) end)
+      if e.done then e.done(false, "") end
+      return true
+    end
+    return N31.key(kf, key)
+  end
+
+  -- the pad's buttons -> Name31's keys
+  local PAD31 = { up = "up", down = "down", left = "left", right = "right", a = "return", b = "escape", start = "m",
+                  l = "tab", r = "e" }
+
   function self.button(_, co, b)
+    self.co = co
+    local kf = keysOn()
+    if kf then if PAD31[b] then keysKey(kf, PAD31[b]) end return end
     local m = self.menu
     if b == "up" then if m:move(-1) then co:sound("move") end
     elseif b == "down" then if m:move(1) then co:sound("move") end
@@ -65,10 +103,25 @@ function S.screen()
   end
 
   function self.key(_, co, key)
+    self.co = co
+    local kf = keysOn() -- dinv1: the keyboard: letters come as text (below), the rest as Name31's keys
+    if kf then
+      if (#key == 1 and key:match("[%w%.]")) or key == "space" then return true end
+      keysKey(kf, key)
+      return true
+    end
     return false -- ColoOnline maps keys to buttons
   end
 
+  function self.text(_, co, t) -- dinv1: a PC keyboard types straight into the name
+    local kf = keysOn()
+    if kf then for ch in tostring(t):gmatch(".") do N31.typeChar(kf, ch) end end
+  end
+
   function self.tap(_, co, x, y)
+    self.co = co
+    local kf = keysOn() -- dinv1
+    if kf then N31.tap(kf, x, y) return true end
     for _, r in ipairs(self.rects or {}) do
       if x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then
         if self.menu.index == r.i then self.button(self, co, "a") else self.menu.index = r.i; co:sound("move") end
@@ -79,6 +132,8 @@ function S.screen()
   end
 
   function self.draw(_, co, ctx)
+    self.co = co
+    if keysOn() then return end -- dinv1: the field draws the name entry
     local list = rows()
     local shown = {}
     for i, r in ipairs(list) do

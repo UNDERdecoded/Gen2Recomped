@@ -118,12 +118,14 @@ end
 -- ---- the meshes ----------------------------------------------------------------------------------------------------
 local FMT = { { "VertexPosition", "float", 3 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "float", 4 } }
 local SH = [[
+varying vec3 vWorld;
+#ifdef PIXEL
+uniform float t; // and2: each uniform only in its stage (both-stage = highp vs mediump: GLES refuses to link)
+uniform float gain;
+#endif
+#ifdef VERTEX
 uniform mat4 viewProj;
 uniform float flipY;
-uniform float t;
-uniform float gain;
-varying vec3 vWorld;
-#ifdef VERTEX
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;

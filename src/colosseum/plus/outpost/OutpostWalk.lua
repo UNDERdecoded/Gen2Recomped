@@ -24,7 +24,18 @@ local M = {}
 M.CELL = 64
 M.DROP = 14
 M.STEP = 5
-M.stats = { builds = 0, floorHits = 0, pushes = 0, refused = 0, surfaces = 0, boxes = 0 }
+M.stats = { builds = 0, floorHits = 0, pushes = 0, refused = 0, surfaces = 0, boxes = 0, sides = 0 }
+-- build7 (user: "built objects like foundations and houses should have collision so you can actually walk up the stairs"):
+--   * PLAIN7: the placement-mode pieces (no datum height `dy`, seated on the land) join the index at their seat height
+--     (M.seat[n], filled by Outpost.spawnPiece): their walk surfaces (stairs = ramps; foundations / plank floors = flat)
+--     and their solid parts as boxes (Outpost.spawnPiece then adds no circle colliders for them)
+--   * SIDES7: a walk surface whose top is out of step reach and whose body is in Wes's way (a stair flight's side or its
+--     high end, a raised floor's edge) refuses the move instead of being walked through underneath; a ceiling above his
+--     head (its underside over him) does not. Wes already standing inside one is let out.
+M.PLAIN7 = true
+M.SIDES7 = true
+M.BODY = 15          -- the body height a surface's underside must clear
+M.seat = {}          -- [piece n] = the seat height above the datum (build7)
 local floor, max, min, abs, sqrt, sin, cos, rad = math.floor, math.max, math.min, math.abs, math.sqrt, math.sin, math.cos, math.rad
 
 local function key(i, j) return i * 65536 + j end
@@ -44,13 +55,16 @@ function M.index(base)
   end
   for _, p in ipairs(base.pieces or {}) do
     local bd = D.BUILD[p.b]
-    if bd and p.dy then
+    local seat = (not p.dy) and M.PLAIN7 and p.n and M.seat[p.n] -- build7: a land-seated (placement-mode) piece at its seat height
+    if bd and (p.dy or seat) then
       local t = E.T(p)
+      if seat then t.y = seat end
+      local bdWalk = bd.walk or (seat and bd.layer == "floor" and "flat") -- build7: round-1 foundations / plank floors walk too
       local upright = abs(t.rx) < 1 and abs(t.rz) < 1
       local a = rad(t.ry)
       local c, s = cos(a), sin(a)
-      if bd.walk and upright then
-        local it = { x = t.x, z = t.z, c = c, s = s, hx = bd.w / 2 * t.sx, hz = bd.d / 2 * t.sz, y = t.y, h = bd.h * t.sy, ramp = bd.walk == "ramp", n = p.n }
+      if bdWalk and upright then
+        local it = { x = t.x, z = t.z, c = c, s = s, hx = bd.w / 2 * t.sx, hz = bd.d / 2 * t.sz, y = t.y, h = bd.h * t.sy, ramp = bdWalk == "ramp", n = p.n }
         local r = sqrt(it.hx * it.hx + it.hz * it.hz)
         put(idx.surf, it, t.x - r, t.z - r, t.x + r, t.z + r)
         idx.ns = idx.ns + 1
@@ -58,6 +72,7 @@ function M.index(base)
       if bd.solid and upright then
         for _, b in ipairs(bd.boxes or { { -bd.w / 2, 0, -bd.d / 2, bd.w / 2, bd.h, bd.d / 2 } }) do
           local lx, lz = (b[1] + b[4]) / 2 * t.sx, (b[3] + b[6]) / 2 * t.sz
+          if p.mx then lx = -lx end -- build14: a MIRRORED piece's boxes mirror too (an asymmetric house / stall stood solid on the wrong side)
           local it = { x = t.x + c * lx + s * lz, z = t.z - s * lx + c * lz, c = c, s = s, hx = (b[4] - b[1]) / 2 * t.sx, hz = (b[6] - b[3]) / 2 * t.sz,
             y0 = t.y + b[2] * t.sy, y1 = t.y + b[5] * t.sy, n = p.n }
           local r = sqrt(it.hx * it.hx + it.hz * it.hz) + 8
@@ -96,13 +111,13 @@ end
 
 -- in the plot (with a margin)?
 function M.inPlot(base, x, z, pad)
-  local P = D.RULES.plot + (pad or 0)
+  local P = (tonumber(base.plot) or D.RULES.plot) + (pad or 0) -- build7: a bigger claim's base.plot (build8)
   return x >= base.x - P and x <= base.x + P and z >= base.z - P and z <= base.z + P
 end
 
 -- the floor: land = the land's height (above the datum), from = Wes's height, up = how far up he may step ->
 -- y (above the datum) | nil (no floor: the move is refused), onLand
-function M.floor(idx, x, z, land, from, up)
+function M.floor(idx, x, z, land, from, up, cx, cz) -- build7: cx, cz = where Wes stands now (SIDES7's way out), optional
   local base = idx.base
   local dug = M.dugY(base, x, z)
   if dug and dug < land then land = dug end
@@ -114,6 +129,10 @@ function M.floor(idx, x, z, land, from, up)
     for i = 1, #l do
       local top = M.topAt(l[i], x, z)
       if top and top <= lim and (not best or top > best) then best, onLand = top, false end
+      if top and top > lim and cx and M.SIDES7 and l[i].y < from + M.BODY then -- build7: a side / riser in the way (Wes's moves only)
+        local ctop = M.topAt(l[i], cx, cz)
+        if not (ctop and ctop > lim) then M.stats.sides = M.stats.sides + 1; M.stats.refused = M.stats.refused + 1; return nil end
+      end
     end
   end
   if not best then M.stats.refused = M.stats.refused + 1; return nil end
@@ -166,24 +185,41 @@ local function cur(self)
   return c
 end
 
+-- build14: the wraps CHAIN-CHECK themselves (BUILD-13's find: JumpBlocks.install rawsets class-based wrappers over the instance,
+-- JumpBlocks.remove sets them nil, and _ob3 kept us from ever wrapping again -> every base piece walk-through). WRAP[wrapper] =
+-- the function it calls; inChain walks it from the instance's own function. install runs every tick (Outpost.tick3) and costs a
+-- few table looks when nothing changed; each key is re-wrapped on its own, so a surviving wrap is never doubled.
+M.WRAP = M.WRAP or setmetatable({}, { __mode = "k" })
+function M.inChain(coll, key, mine)
+  if not mine then return false end
+  local fn, n = rawget(coll, key), 0
+  while fn and n < 16 do if fn == mine then return true end; fn, n = M.WRAP[fn], n + 1 end
+  return false
+end
 function M.install(st)
   local coll = st and st.coll
-  if not coll or coll._ob3 then return end
+  if not coll then return end
+  local needF, needP = not M.inChain(coll, "floorAt", coll._ob3floor), not M.inChain(coll, "pushWalls", coll._ob3push)
+  if not (needF or needP) then return end
+  if coll._ob3 then M.stats.rewraps = (M.stats.rewraps or 0) + 1 end
   coll._ob3 = true
   local oFloor, oPush = coll.floorAt, coll.pushWalls
-  coll.floorAt = function(self, x, z, yFrom, up)
+  if needF then coll.floorAt = function(self, x, z, yFrom, up)
     local y, t = oFloor(self, x, z, yFrom, up)
     local c = cur(self)
     if not (c and y) then return y, t end
     local lx, lz = c.st.frame:toLocal(x, z)
     if not M.inPlot(c.base, lx, lz, 40) then return y, t end
-    local fy, onLand = M.floor(c.idx, lx, lz, y - c.datum, (yFrom or y) - c.datum, up)
+    local cx, cz -- build7: Wes's own moves (a yFrom near his feet) get SIDES7 with his current spot as the way out
+    local pl = c.st.f and c.st.f.player
+    if yFrom and pl and abs(yFrom - (pl.y or 0)) < 8 then cx, cz = c.st.frame:toLocal(pl.x, pl.z) end
+    local fy, onLand = M.floor(c.idx, lx, lz, y - c.datum, (yFrom or y) - c.datum, up, cx, cz)
     if not fy then return nil, t end
     M.stats.floorHits = M.stats.floorHits + 1
     if onLand and abs(fy + c.datum - y) < 0.01 then return y, t end
     return fy + c.datum, { nx = 0, ny = 1, nz = 0, attr = t and t.attr, kind = t and t.kind }
-  end
-  coll.pushWalls = function(self, x, y, z, r, h)
+  end; coll._ob3floor = coll.floorAt; M.WRAP[coll.floorAt] = oFloor end
+  if needP then coll.pushWalls = function(self, x, y, z, r, h)
     x, z = oPush(self, x, y, z, r, h)
     local c = cur(self)
     if not c then return x, z end
@@ -192,7 +228,7 @@ function M.install(st)
     local nx, nz = M.push(c.idx, lx, (y or 0) - c.datum, lz, r or 4, h)
     if nx ~= lx or nz ~= lz then return c.st.frame:toWorld(nx, nz) end
     return x, z
-  end
+  end; coll._ob3push = coll.pushWalls; M.WRAP[coll.pushWalls] = oPush end
 end
 
 return M

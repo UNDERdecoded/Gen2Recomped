@@ -31,6 +31,28 @@ M.DOOR_OPEN = { 0x27, 0x27, 0x2B, 0x463, 0x52D, 0x561 }
 M.DOOR_SHUT = { 0x27, 0x27, 0x2B, 0x26, 0x52D, 0x561 }
 M.LIFT = { DOOR = 0x27, RIDE = 0x29, STOP = 0x2A }
 M.CRY_VOLUME = 0.8
+-- xdaud3: sound 8 (row 10 80 00 ..: group 1 = snd_music_atmos, kind low nibble 0 = its song 0, a silent sequence; the
+-- effect path 0x80186560 -> 0x801770B8 (1, 0)) and the sound layer stops the playing streams (0x80185F90 / 98 -> 0x8016CC1C).
+-- FROM DOLPHIN (kit xd/audio1, hooked savestate log out/sndlog_o6.txt): start.dol 0x8002FA5C plays it right before NEW GAME's
+-- floor 0xB6 (and the room change plays it before the lab's song): the title stream stops at once (dump: silence from that
+-- frame), the opening's song 0x58B starts 2.5 s later. The port: stop the song.
+M.SILENCE = 0x8
+-- xdaud3: FROM DOLPHIN (kit xd/audio1 out/sndlog_m1.txt, battle state mv0 + FIGHT / B / A / move picks): the battle's menu cursor
+-- is sound 0x10 (MusyX fx 1; start.dol's 0x10 callers 0x80031A5C .. 0x80031B94), decide 0x11 (fx 2), cancel 0x12 (fx 3).
+M.BATTLE_CURSOR = 0x10
+-- xdaud4: THE HIT SOUND. start.dol 0x802154C4 (the battle's hit step) plays, unless the target's move-result flag 0x40
+-- (missed) is set, 0x540 / 0x541 / 0x542 / 0x543 for the flags 0x41 / 0x42 / 0x43 / 0x45, else 0x544, through 0x80185180
+-- with volume 0xFF; 0x801861C4 turns 0xFF into 0x64 for a held-voice row (+0x02 bit 0x20 - these rows: MEASURED Dolphin
+-- kit xd/audio1 out/sndlog_m1.txt, 0x540 / 0x544 at fx volume 0x64 where the sequences' sounds get 0x7F). The flags read
+-- as Gen 3's move results from 0x40 (RECONSTRUCTED: 0x41 super effective, 0x42 not very effective; Dolphin m1: the
+-- player's EARTHQUAKE on the sim battle's foe -> 0x540 + "It's super effective!", the plain hits -> 0x544).
+M.HIT = { super = 0x540, weak = 0x541, plain = 0x544 }
+M.HIT_GAIN = 0x64 / 0x7F
+function M.hitSound(eff)
+  if type(eff) == "number" and eff > 1 then return M.HIT.super end
+  if type(eff) == "number" and eff > 0 and eff < 1 then return M.HIT.weak end
+  return M.HIT.plain
+end
 M.stats = { effects = 0, cries = 0, songs = 0, failed = 0, ui = 0, byId = {} }
 M.log = {}
 
@@ -100,9 +122,10 @@ function M.cry(cache, species)
 end
 
 -- the game's sound call
-function M.play(cache, id)
+function M.play(cache, id, gain) -- xdaud4: + gain (0..1, an effect's call volume over 0x7F)
   if type(id) ~= "number" or id <= 0 or not cache then return false end
   M.stats.byId[id] = (M.stats.byId[id] or 0) + 1
+  if id == M.SILENCE then pcall(require("src.xd.XdMusic").stop); note("silence (sound 8): song stopped"); return true end -- xdaud3
   local kind, k = M.kind(cache, id)
   if kind == "cry" then return M.playCry(cache, k, id) end
   if kind == "song" then
@@ -111,7 +134,7 @@ function M.play(cache, id)
     return ok and played or false
   end
   if kind == "effect" then
-    local ok, played = pcall(Audio().play, id, cache)
+    local ok, played = pcall(Audio().play, id, cache, gain) -- xdaud4: + gain
     if ok and played then M.stats.effects = M.stats.effects + 1; note(("effect 0x%x"):format(id)); return true end
   end
   M.stats.failed = M.stats.failed + 1
@@ -302,7 +325,7 @@ function M.natives(s, nat)
         sid = okI and tonumber(sid) or nil
         if sid and s.f and s.f.cache then
           local kind = M.kind(s.f.cache, sid)
-          if kind == "cry" or kind == "effect" then M.play(s.f.cache, sid) end
+          if kind == "cry" or kind == "effect" or sid == M.SILENCE then M.play(s.f.cache, sid) end -- xdaud3: + sound 8
         end
         return r
       end
@@ -318,7 +341,7 @@ function M.installBattle()
   local oSound = BA.sound
   function BA:sound(id, what, ...)
     if self.xd17 then
-      local sid = (what == "move" and M.UI.cursor) or M.UI[what]
+      local sid = (what == "move" and M.BATTLE_CURSOR) or M.UI[what] -- xdaud3: the battle's cursor is 0x10 (was 0x13, the field windows')
       if sid and self.f then M.stats.ui = M.stats.ui + 1; return M.play(self.f.cache, sid) end
       return
     end
@@ -349,6 +372,26 @@ function M.installBattle()
       self.xd19f = self.xd19f or setmetatable({}, { __mode = "k" })
       self.xd19f[e] = true
       pcall(M.monCry, self, e.mon)
+    end
+    if e and e.t == "motion" and e.motion == "damage" and e.hit and self.f and not (self.xd19h and self.xd19h[e]) then -- xdaud4: the hit sound
+      self.xd19h = self.xd19h or setmetatable({}, { __mode = "k" })
+      self.xd19h[e] = true
+      M.stats.hits = (M.stats.hits or 0) + 1
+      -- at the damage sequence's aligned point (Xd56Timing: e.shift56 ticks after its start; Dolphin m1)
+      self.xd19hits = self.xd19hits or {}; self.xd19hits[#self.xd19hits + 1] = { e = e, t0 = self.t } -- (played by the update below: e.shift56 is set when the damage sequence starts, in this frame)
+    end
+    return r
+  end
+  local oUpd = BA.update
+  function BA:update(dt, ...)
+    local r = oUpd(self, dt, ...)
+    local q = self.xd19hits
+    if q and #q > 0 and self.f then -- xdaud4: the delayed hit sounds
+      local keep = {}
+      for _, h in ipairs(q) do
+        if (self.t or 0) >= h.t0 + (h.e.shift56 or 0) / 60 then M.play(self.f.cache, M.hitSound(h.e.eff), M.HIT_GAIN) else keep[#keep + 1] = h end
+      end
+      self.xd19hits = keep
     end
     return r
   end

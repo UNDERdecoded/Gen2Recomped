@@ -187,6 +187,7 @@ function M.free(seg, def, x, z, pad)
   end
   for _, e in ipairs(def._entries or {}) do if (x - e[1]) ^ 2 + (z - e[3]) ^ 2 < (pad + 60) ^ 2 then return false end end
   if M.nearTrack(def, x, z, pad + 70) then return false end -- offroad6: nothing on a road's rail line (R7's segment.track)
+  if seg.bores11 then local B11 = package.loaded["src.colosseum.plus.road.RoadBore11"]; if B11 and B11.blocks and B11.blocks(seg, x, z, pad) then return false end end -- build11: no decor in a tunnel / cave / hidden hollow's walls (road/RoadBore11)
   return true
 end
 

@@ -68,6 +68,8 @@ M.ENTITY_LISTS = { "npcs", "triggers", "doors", "props", "zones", "obstacles" } 
 M.OBSTACLE_KINDS = { crack = true, boulder = true, switch = true, gate = true, climb = true, water = true, deep = true, sign = true, shaft = true, lever = true, turn = true, lantern = true, lift = true, ice = true, fan = true, vent = true } -- round 11: ice / fan / vent (hm/HmGym11) -- round 8: shaft (an underwater light shaft: SURFACE); round 9: lever / turn (rail turntables)
 do local okP, P14 = pcall(require, "src.colosseum.plus.puzzle.Puzzle14"); if okP then for k in pairs(P14.KINDS) do M.OBSTACLE_KINDS[k] = true end end end -- plus14: type puzzles + gym mechanics (puzzle/Puzzle14)
 M.OBSTACLE_KINDS.crevice, M.OBSTACLE_KINDS.stepslot = true, true -- strength34: STRENGTH crevices / broken-stair slots (hm/Strength34)
+M.OBSTACLE_KINDS.relay, M.OBSTACLE_KINDS.jet = true, true -- ranger3: the ranger obstacles (a dead machine SPARK powers, a burst pipe FREEZE plugs; plus/ranger/RangerObstacles)
+M.OBSTACLE_KINDS.bramble = true -- ranger4: a dry thorn thicket BURN clears (plus/ranger/RangerObstacles)
 M.GROUND_KINDS = { hall = true, canyon = true, cave = true }
 M.ID_PATTERN = "^[%a_][%w_]*$"
 M.POLL = 1.0 -- seconds between hot-reload checks

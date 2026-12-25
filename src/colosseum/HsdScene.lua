@@ -357,6 +357,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
   -- the tree, also ones the draw walk reaches later)
   local jparent = {} -- r39: JObj -> parent JObj (Skin39)
   local Scl, scls = require("src.colosseum.models.HsdScl"), {} -- models: HSD's parent-scale compensation (0x801A3600)
+  local fix16 = {} -- xd39o16 (opts.zeroScale16, XD only): a no-IB joint's rest world with its 0 rest-scale axes as 1 (its bind space)
   local function computeWorlds(j, parent, depth, parentIx, parentJ)
     local guard = 0
     while j and guard < 4096 and depth < 200 do
@@ -371,6 +372,12 @@ function Scene.fromJObj(dat, rootJObj, opts)
       if ps and not Scene.classicalOnly then Scl.compensate(lm, ps) end
       scls[j] = Scl.scl(dat:u32(j + 4), s[1], s[2], s[3], ps) or false
       local w = mul(parent, lm)
+      local z16 = function(v) return math.abs(v) < 1e-3 end -- xd39o16: j62's rest scale is 1e-5 (not 0): its verts in that world fall under float precision next to the translation
+      if opts.zeroScale16 and not dat:ptr(j + 0x38) and (z16(s[1]) or z16(s[2]) or z16(s[3])) then -- xd39o16: Michael's AURA READER lens j62 rests at scale ~0 with no IB (any invertible bind space skins the same: world(t) * B^-1 * B * v)
+        local lm16 = mat(r, { z16(s[1]) and 1 or s[1], z16(s[2]) and 1 or s[2], z16(s[3]) and 1 or s[3] }, t)
+        if ps and not Scene.classicalOnly then Scl.compensate(lm16, ps) end
+        fix16[j] = mul(parent, lm16)
+      end
       local Eff, ikLen = require("src.colosseum.models.HsdEffector"), nil -- models: the IK effector's place (0x8019DA78)
       if parentJ and Eff.kind(dat:u32(j + 4)) == Eff.KIND_EFFECTOR and not Scene.classicalOnly then
         ikLen = Eff.hintLength(dat, parentJ)
@@ -428,7 +435,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
         v = {}
         for q = 0, 11 do v[q + 1] = dat:f32(ib + q * 4) end
       else
-        v = inverse34(worldOf(j))
+        v = inverse34(fix16[j] or worldOf(j)) -- xd39o16: fix16 (zeroScale16 only)
       end
       ibs[j] = v
       return v
@@ -436,7 +443,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
     bindSpaceOf = function(j)
       local v = bs[j]
       if v then return v end
-      v = dat:ptr(j + 0x38) and inverse34(invBindOf(j)) or worldOf(j)
+      v = dat:ptr(j + 0x38) and inverse34(invBindOf(j)) or fix16[j] or worldOf(j) -- xd39o16: fix16
       bs[j] = v
       return v
     end
@@ -535,7 +542,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
       -- 0x4000 SPLINE / 0x20 PTCL: the DObj slot is not a DObj; 0x10 HIDDEN:
       -- helper geometry (bounding boxes) the game never draws
       local hasDObj = (math.floor(flags / 0x4000) % 2 == 0) and (math.floor(flags / 0x20) % 2 == 0)
-        and (opts.showHidden or math.floor(flags / 0x10) % 2 == 0)
+        and (opts.showHidden == true or (type(opts.showHidden) == "table" and opts.showHidden[j]) or math.floor(flags / 0x10) % 2 == 0) -- xd32c: a table = only those JObjs (models/BranchVis32)
       local d = hasDObj and dat:ptr(j + 0x10) or nil
       if opts.jointDraw and d and not instDraw and not opts.jointDraw(j) then d = nil end -- models: only some joints' DObjs (models/BigSetImport); r13: not inside an instance copy (its instance joint decided)
       curTag = opts.jointTag and opts.jointTag(j) or nil -- models
@@ -572,12 +579,12 @@ function Scene.fromJObj(dat, rootJObj, opts)
       -- 0x10 HIDDEN joints still pass their children on; 0x1000 INSTANCE
       -- children are drawn where they really live, not here
       if child and math.floor(flags / 0x1000) % 2 == 0 then walk(child, w) end
-      if child and instQ and math.floor(flags / 0x1000) % 2 == 1 and math.floor(flags / 0x10) % 2 == 0 and (instDraw or not opts.jointDraw or opts.jointDraw(j)) then instQ[#instQ + 1] = { j, child, instOuter, instOwner } end -- models r12: 0x800E9E90 draws the child again here; r13: owner + jointDraw
+      if child and instQ and math.floor(flags / 0x1000) % 2 == 1 and (math.floor(flags / 0x10) % 2 == 0 or (type(opts.showHidden) == "table" and opts.showHidden[j])) --[[ xd32c: a BRANCH-shown hidden instance (models/BranchVis32) ]] and (instDraw or not opts.jointDraw or opts.jointDraw(j)) then instQ[#instQ + 1] = { j, child, instOuter, instOwner } end -- models r12: 0x800E9E90 draws the child again here; r13: owner + jointDraw
       j = (not single) and dat:ptr(j + 0x0C) or nil -- models r12
     end
   end
   walk(rootJObj, opts.root or IDENTITY)
-  if instQ and #instQ > 0 then require("src.colosseum.models.Instance12").run(instQ, { worldOf = skel and bindSpaceOf or worldOf, skin = skel and true or nil, mul = mul, inverse = require("src.colosseum.Skeleton").inverse34, xform = xform, xformN = xformN, meshes = result.meshes, walkOne = function(c, m, inst, owner) local saved, so, st, sw, sd = drawn, instOuter, instTag, instOwner, instDraw; drawn, instOuter, instOwner, instDraw = {}, m, owner, true; instTag = opts.jointTag and (opts.jointTag(inst) or false) or nil; walk(c, nil, true); drawn, instOuter, instTag, instOwner, instDraw = saved, so, st, sw, sd end }) end -- models r12; r13: skinned (bind space, owner, instDraw)
+  if instQ and #instQ > 0 then require("src.colosseum.models.Instance12").run(instQ, { worldOf = skel and bindSpaceOf or worldOf, skin = skel and true or nil, skel = skel or nil --[[ xd31c: copy joints (Instance12) ]], mul = mul, inverse = require("src.colosseum.Skeleton").inverse34, xform = xform, xformN = xformN, meshes = result.meshes, walkOne = function(c, m, inst, owner) local saved, so, st, sw, sd = drawn, instOuter, instTag, instOwner, instDraw; drawn, instOuter, instOwner, instDraw = {}, m, owner, true; instTag = opts.jointTag and (opts.jointTag(inst) or false) or nil; walk(c, nil, true); drawn, instOuter, instTag, instOwner, instDraw = saved, so, st, sw, sd end }) end -- models r12; r13: skinned (bind space, owner, instDraw)
   for k, v in pairs(texCache) do if v then result.textures[k] = v end end
   -- drop empty meshes
   local kept = {}

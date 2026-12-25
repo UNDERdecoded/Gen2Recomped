@@ -16,7 +16,7 @@ return {
   speakers = { beman = { name = "beman_name", npc = "sq44_beman" }, oda = { name = "oda_name", npc = "sq44_oda" } },
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "M2_out", x = 20, z = -250 } },
-    { id = "deliver", text = "step_deliver", flag = "delivered", where = { room = "M1_out", x = -10, z = 300 } },
+    { id = "deliver", text = "step_deliver", flag = "delivered", where = { room = "M1_out", x = 44, z = 280 } }, -- townfit2: follows ODA (was -10,300)
     { id = "back", text = "step_back", flag = "done", where = { room = "M2_out", x = 20, z = -250 } },
   },
   scripts = {

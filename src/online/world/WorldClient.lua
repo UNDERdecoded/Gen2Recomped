@@ -81,6 +81,10 @@ function SessionChannel:rtt() return nil end
 
 -- ------------------------------------------------------------ client
 
+-- priv1: the chat channels' tags and colours (Chat.format / the chat windows)
+WorldClient.CHANNEL_TAGS = Chat.TAGS
+WorldClient.CHANNEL_ORDER = { "world", "team", "group", "friends", "w" }
+
 function WorldClient.new(opts)
   opts = opts or {}
   local self = setmetatable({}, WorldClient)
@@ -146,7 +150,85 @@ end
 
 -- ------------------------------------------------------------ outgoing
 
-function WorldClient:say(text)
+-- priv1: the hub world ticket for w_hello (opts.ticket, else the signed-in
+-- Link Hub account's latest one from the friends poll; nil = unverified)
+function WorldClient.ticketFor(opts, worldId)
+  if opts and opts.ticket then return opts.ticket(worldId) end
+  local ok, tk = pcall(function() return require("src.online.accounts.Social").ticket() end)
+  return ok and type(tk) == "string" and tk or nil
+end
+
+-- only a world that sends a challenge (the Link Hub's) gets anything: the
+-- ticket's handle and HMAC(secret, challenge); the secret stays here
+function WorldClient.ticketProof(opts, worldId, chal, gate, bind, addr)
+  if type(chal) ~= "string" or #chal < 8 or #chal > 64 then return nil end
+  if gate ~= nil and (type(gate) ~= "string" or gate == "" or #gate > 32) then return nil end -- priv2
+  -- priv3: a hub world (no gate) that asks bind 3 gets a proof bound to the
+  -- "ip:port" this game dialled (a direct connection's target); no known
+  -- address (relay, a local pipe) = no ticket, join unverified
+  if gate == nil and bind == 3 and not (type(addr) == "string" and addr ~= "" and #addr <= 64) then return nil end
+  if gate ~= nil or bind ~= 3 then addr = nil end
+  local t = WorldClient.ticketFor(opts, worldId)
+  if type(t) ~= "string" then return nil end
+  local handle, secret = t:match("^([%w%-_]+)%.([%w%-_]+)$")
+  if not (handle and secret) then return nil end
+  local ok, proof = pcall(function() return require("src.online.hub.AccountSocial").proof(secret, chal, gate, addr) end) -- priv3: + addr -- priv2: bound to the player host when gate
+  if not ok then return nil end
+  return handle, proof
+end
+
+-- priv1: the channels this world's host routes (w_info world.chans; an
+-- older host offers only "world")
+function WorldClient:channels()
+  local c = self.world and self.world.chans
+  c = type(c) == "table" and c or { "world" }
+  -- priv2: GROUP goes through the Link Hub when this world's host doesn't route it (player-hosted worlds, other games)
+  local out = c
+  local function addCh(name) -- priv3: copy once, add a channel the host doesn't route
+    for _, ch in ipairs(out) do if ch == name then return end end
+    if out == c then out = {} for i, ch in ipairs(c) do out[i] = ch end end
+    out[#out + 1] = name
+  end
+  if WorldClient.hubGroup() then addCh("group") end
+  if WorldClient.hubFriends() then addCh("friends") end -- priv3: FRIENDS through the Link Hub too
+  return out
+end
+
+-- priv3: signed in on the Link Hub (a live world ticket from Social's poll)?
+function WorldClient.hubFriends()
+  local ok, on = pcall(function() return require("src.online.accounts.Social").hubFriends() end)
+  return ok and on == true
+end
+
+-- priv2: am I in a Link Hub group? (Social's poll)
+function WorldClient.hubGroup()
+  local ok, st = pcall(function() return require("src.online.accounts.Social").state() end)
+  return ok and type(st) == "table" and st.group ~= nil
+end
+
+function WorldClient:hostRoutes(ch)
+  local c = self.world and self.world.chans
+  for _, x in ipairs(type(c) == "table" and c or {}) do if x == ch then return true end end
+  return false
+end
+
+-- priv2: GROUP lines that came through the hub's poll (said in other worlds /
+-- games); Social de-dupes them against lines this world already delivered
+function WorldClient:pullGroup()
+  for _, src in ipairs({ { "takeGroupLines", "group" }, { "takeFriendLines", "friends" } }) do -- priv3: + FRIENDS lines
+    local ok, lines = pcall(function() local So = require("src.online.accounts.Social") return So[src[1]] and So[src[1]]() end)
+    for _, l in ipairs(ok and type(lines) == "table" and lines or {}) do
+      local text = P.cleanText(l.text, P.CHAT_MAX)
+      if text then
+        local e = self.log:add({ kind = "chat", pid = 0, name = P.cleanText(l.name, 16) or "?", text = text,
+                                 t = self:now(), ch = src[2], v = true })
+        self:push({ kind = "chat", pid = 0, name = e.name, text = text, ch = src[2] })
+      end
+    end
+  end
+end
+
+function WorldClient:say(text, ch, to) -- priv1: ch = "world" | "team" | "group" | "friends" | "w" (to = pid)
   text = P.cleanText(text, P.CHAT_MAX)
   if not text or self.state ~= "in" then return false, "nothing to say" end
   local ok, wait = self.chatBucket:take(self:now())
@@ -155,6 +237,19 @@ function WorldClient:say(text)
     self.log:add({ kind = "notice", text = line, t = self:now() })
     return false, line
   end
+  if ch == "friends" and not self:hostRoutes("friends") then -- priv3: through the Link Hub
+    local okS, Social = pcall(require, "src.online.accounts.Social")
+    if not okS or not Social.sayFriends(text) then return false, "not signed in" end
+    self.log:add({ kind = "chat", pid = self.you, name = P.cleanText(self.opts.name, 16) or "?", text = text, t = self:now(), ch = "friends" })
+    return true
+  end
+  if ch == "group" and not self:hostRoutes("group") then -- priv2: through the Link Hub
+    local okS, Social = pcall(require, "src.online.accounts.Social")
+    if not okS or not Social.sayGroup(text) then return false, "not in a group" end
+    self.log:add({ kind = "chat", pid = self.you, name = P.cleanText(self.opts.name, 16) or "?", text = text, t = self:now(), ch = "group" })
+    return true
+  end
+  if ch and ch ~= "world" then self:send({ type = "w_chat", text = text, ch = ch, to = to }) return true end -- priv1
   self:send({ type = "w_chat", text = text })
   return true
 end
@@ -290,9 +385,12 @@ function WorldClient:handle(msg)
       local worldId = msg.world and msg.world.id
       local hello = self.opts.hello and self.opts.hello(worldId) or {}
       local id = self.opts.identity and self.opts.identity(worldId) or "0"
+      local dialled = self.opts.target or (self.net and self.net.target) -- priv3: the address this game dialled
+      local tk, tkp = WorldClient.ticketProof(self.opts, worldId, msg.chal, msg.gate, tonumber(msg.bind), type(dialled) == "string" and dialled or nil) -- priv1: a hub world's challenge -> handle + proof (never the secret); priv2: gate = a player host's name (proof bound to it)
       self:send({ type = "w_hello", v = P.VERSION, hello = hello, id = id,
                   name = self.opts.name, tid = self.opts.tid, look = self.opts.look,
-                  pos = self.opts.pos })
+                  pos = self.opts.pos, tk = tk, tkp = tkp,
+                  pass = type(self.opts.pass) == "string" and self.opts.pass:sub(1, 16) or nil }) -- priv2: guest code
       self.state = "greeting"
     end
   elseif t == "w_welcome" then
@@ -317,14 +415,14 @@ function WorldClient:handle(msg)
     if type(m) == "table" and tonumber(m.pid) then
       m.look, m.pos = P.cleanLook(m.look), P.cleanPos(m.pos)
       self.members[m.pid] = m
-      self.log:add({ kind = "system", text = ("%s joined."):format(tostring(m.name)), t = self:now() })
+      if not msg.quiet then self.log:add({ kind = "system", text = ("%s joined."):format(tostring(m.name)), t = self:now() }) end -- priv1: quiet = came into view
       self:push({ kind = "join", pid = m.pid, name = m.name })
     end
   elseif t == "w_left" then
     local m = self.members[msg.pid]
     if m then
       self.members[msg.pid] = nil
-      self.log:add({ kind = "system", text = ("%s left."):format(tostring(m.name)), t = self:now() })
+      if msg.reason ~= "hidden" then self.log:add({ kind = "system", text = ("%s left."):format(tostring(m.name)), t = self:now() }) end -- priv1
       self:push({ kind = "left", pid = msg.pid, name = m.name })
     end
   elseif t == "w_pos" then
@@ -341,10 +439,27 @@ function WorldClient:handle(msg)
     end
   elseif t == "w_chat" then
     local text = P.cleanText(msg.text, P.CHAT_MAX)
+    if text and tonumber(msg.gn) then -- priv2: a hub GROUP line: once only here, and Social drops the poll's copy
+      self.gseen = self.gseen or {}
+      if self.gseen[tonumber(msg.gn)] then text = nil
+      else
+        self.gseen[tonumber(msg.gn)] = true
+        pcall(function() require("src.online.accounts.Social").seenGroup(msg.gn) end)
+      end
+    end
+    if text and tonumber(msg.fn) then -- priv3: a hub FRIENDS line: once only (the poll's copy is dropped)
+      self.fseen = self.fseen or {}
+      local okS, dup = pcall(function() return require("src.online.accounts.Social").seenFriend(msg.fn) end) -- true = the poll already showed it
+      if self.fseen[tonumber(msg.fn)] or (okS and dup) then text = nil
+      else self.fseen[tonumber(msg.fn)] = true end
+    end
     if text then
-      local e = self.log:add({ kind = "chat", pid = msg.pid, name = P.cleanName(msg.name) or "?",
-                               text = text, t = self:now() })
-      self:push({ kind = "chat", pid = msg.pid, name = e.name, text = text })
+      local ch = WorldClient.CHANNEL_TAGS[msg.ch] and msg.ch or nil -- priv1: channel + verified mark
+      local mem = self.members[msg.pid]
+      if ch == "w" and tonumber(msg.pid) ~= self.you then self.replyTo = tonumber(msg.pid) end -- priv1: WHISPER replies to the last whisper
+      local e = self.log:add({ kind = "chat", pid = msg.pid, name = P.cleanText(msg.name, 16) or "?",
+                               text = text, t = self:now(), ch = ch, to = tonumber(msg.to), v = mem and mem.v or nil })
+      self:push({ kind = "chat", pid = msg.pid, name = e.name, text = text, ch = ch })
     end
   elseif t == "w_emote" then
     if P.EMOTE_SET[msg.e] then
@@ -444,6 +559,7 @@ end
 
 function WorldClient:update()
   if self.state == "closed" then return self.state end
+  if self.state == "in" then self:pullGroup() end -- priv2: GROUP lines from other worlds (Social's poll)
   if self.job and not self.net then
     local st = self.job:update()
     if st == "connected" then

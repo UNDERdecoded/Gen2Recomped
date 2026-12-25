@@ -26,7 +26,7 @@ local M = {}
 M.stats = { solved = 0, failed = 0, hooks = 0, why = nil, cached = 0 }
 M.byFile = {}                                   -- model file -> solved poses (or false)
 M.live = setmetatable({}, { __mode = "k" })     -- skeleton -> { P = poses, a, b, k, w }
-M.ORDER = { "crouch", "launch", "tuck", "fall", "land" }
+M.ORDER = { "crouch", "launch", "tuck", "fall", "land", "stride" } -- jump2: + stride
 
 local abs, sqrt, max, min = math.abs, math.sqrt, math.max, math.min
 
@@ -59,6 +59,10 @@ M.KEYS = {
   tuck = { lean = 0.16, hand = { 0.13, -0.04, 0.24 }, foot = { 0, 0.25, 0.10 } },
   fall = { lean = 0.04, hand = { 0.30, 0.08, 0.05 }, foot = { 0, 0.07, 0.07 } },
   land = { lean = 0.40, hand = { 0.13, -0.22, 0.19 }, foot = { 0, 0.19, 0.04 }, dip = 0.58 },
+  -- jump2: the STRIDE of a running leap (layered over launch / tuck on a forward jump): the lead knee up and forward, the
+  -- trailing leg back, the arms opposite (the far arm forward)
+  stride = { lean = 0.14, hand = { 0.08, 0.04, 0.05 }, hand_l = { 0.07, -0.06, -0.20 }, hand_r = { 0.07, 0.14, 0.24 },
+    foot = { 0, 0.12, 0 }, foot_l = { 0, 0.24, 0.18 }, foot_r = { 0, 0.08, -0.17 } },
 }
 M.ITER = 60
 
@@ -232,7 +236,8 @@ function M.solveKey(skel, base, P, key, dipDelta)
     evalWith(skel, base, off)
     local sx, sy, sz = pos(skel.world[P.arms[side][1]])
     local out = (sx >= 0) and 1 or -1
-    local o, e = ik(skel, base, off, P.arms[side], P.hand[side], sx + out * K.hand[1] * H, sy + K.hand[2] * H, sz + K.hand[3] * H, 2.6)
+    local kh = K["hand_" .. side] or K.hand -- jump2: a key may pose each side apart (the stride)
+    local o, e = ik(skel, base, off, P.arms[side], P.hand[side], sx + out * kh[1] * H, sy + kh[2] * H, sz + kh[3] * H, 2.6)
     for j, v in pairs(o) do off[j] = v end
     worst = max(worst, e / H)
   end
@@ -241,7 +246,8 @@ function M.solveKey(skel, base, P, key, dipDelta)
     if js and #js > 0 and not useDip then
       evalWith(skel, base, {})
       local fx, fy, fz = pos(skel.world[P.feet[side]])
-      local o, e = ik(skel, base, off, js, P.feet[side], fx, fy + K.foot[2] * H, fz + K.foot[3] * H, 2.2, 2)
+      local kf = K["foot_" .. side] or K.foot -- jump2
+      local o, e = ik(skel, base, off, js, P.feet[side], fx, fy + kf[2] * H, fz + kf[3] * H, 2.2, 2)
       for j, v in pairs(o) do off[j] = v end
       worst = max(worst, e / H)
     end
@@ -293,16 +299,26 @@ local function hook(skel, chan, clip, frame)
   M.stats.hooks = M.stats.hooks + 1
   local P, w = L.P, L.w
   local A, B, k = P.keys[L.a or "crouch"], P.keys[L.b or L.a or "crouch"], L.k or 0
+  local C, kc = L.c and P.keys[L.c], L.kc or 0 -- jump2: a third key layered over the a/b mix (the reach for the ground)
+  if not C or kc <= 0 then C = nil end
   for i, c in ipairs(chan) do
     local b = P.base[i]
     if b then
-      local oa, ob = A and A[i], B and B[i]
-      for q = 1, ((oa and oa[4]) or (ob and ob[4])) and 6 or 3 do
+      local oa, ob, oc = A and A[i], B and B[i], C and C[i]
+      for q = 1, ((oa and oa[4]) or (ob and ob[4]) or (oc and oc[4])) and 6 or 3 do
         local va, vb = oa and oa[q] or 0, ob and ob[q] or 0
-        local want = b[q] + va + (vb - va) * k
+        local v = va + (vb - va) * k
+        if C then v = v + ((oc and oc[q] or 0) - v) * kc end
+        local want = b[q] + v
         c[q] = c[q] + (want - c[q]) * w
       end
     end
+  end
+  -- jump2: the whole-body lean (the spine's forward channel; + = forward), over the pose
+  local pp = P.parts
+  if (L.lean or 0) ~= 0 and pp and pp.spine and pp.leanCh and chan[pp.spine] then
+    local c = chan[pp.spine]
+    c[pp.leanCh] = c[pp.leanCh] + L.lean * pp.leanSgn * w
   end
 end
 M.hook = hook
@@ -350,7 +366,8 @@ function M.attach(skel, P)
 end
 
 -- the pose of the moment for an actor: key a -> key b by k (0..1), weight w (0 = the clip alone)
-function M.set(actor, a, b, k, w)
+-- jump2: optional c, kc (a third key over the mix) and lean (radians, + = forward)
+function M.set(actor, a, b, k, w, c, kc, lean)
   local skel = M.skeletonOf(actor)
   local L = skel and M.live[skel]
   if skel and not L then
@@ -361,8 +378,33 @@ function M.set(actor, a, b, k, w)
   if not L then return false end
   if skel.chanHook ~= hook then L.prev = skel.chanHook; skel.chanHook = hook end
   L.a, L.b, L.k, L.w = a, b or a, max(0, min(1, k or 0)), max(0, min(1, w or 0))
+  L.c, L.kc, L.lean = c, max(0, min(1, kc or 0)), max(-0.5, min(0.5, lean or 0)) -- jump2
   return true
 end
+
+-- jump2: the AIR pose from the motion itself (a steered flight has no fixed length): vy (u/s, + = up), tAir (s since the
+-- take-off), ttl (s to the landing) -> a, b, k, c, kc. Spring out of the crouch (0.09 s) -> LAUNCH while rising fast ->
+-- TUCK at the apex -> FALL as it drops; the last 0.13 s reach for the ground (the LAND key layered in).
+M.VY = 4 * 30 / 0.66 -- (JumpPhys.VY: kept here so this file stays free of the planner)
+M.SPRING = 0.09
+M.REACH = 0.13
+function M.airPose(vy, tAir, ttl, fwd)
+  local e = M.ease
+  local r = vy / M.VY
+  local r1 = 1 - M.SPRING * 8 * 30 / (0.66 * 0.66) / M.VY -- the rise share at the spring's end
+  local a, b, k
+  if tAir < M.SPRING then a, b, k = "crouch", "launch", e(tAir / M.SPRING)
+  elseif r > 0 then a, b, k = "launch", "tuck", e((r1 - r) / r1)
+  else a, b, k = "tuck", "fall", e(-r / 0.7) end
+  local kc = 0
+  if ttl and ttl < M.REACH and tAir >= M.SPRING then kc = e(1 - ttl / M.REACH) * 0.45 end
+  -- jump2: a forward jump strides through the top of the arc (none at the take-off / the landing: the land reach owns C)
+  local rc = r + 0.05 -- (the peak just past the apex; gone by r -0.55, before the reach for the ground)
+  local ks = max(0, min(1, fwd or 0)) * M.STRIDE * max(0, 1 - abs(rc) / (rc > 0 and 0.7 or 0.5))
+  if kc <= 0 and ks > 0.001 and tAir >= M.SPRING then return a, b, k, "stride", e(ks) end
+  return a, b, k, "land", kc
+end
+M.STRIDE = 0.85
 function M.clear(actor) return M.set(actor, "crouch", "crouch", 0, 0) end
 
 -- the body height of an actor's solved model (model units) or nil

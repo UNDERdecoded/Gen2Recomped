@@ -84,7 +84,7 @@ function M.variant(m) return (m and m.shadowId and not m.purified) and 1 or 0 en
 -- the ball state of a party slot
 function M.ballState(mm)
   if not mm then return 0 end
-  if (mm.hp or 0) <= 0 then return 3 end
+  if ((M.SLOT13 ~= false and mm.disp) or mm.hp or 0) <= 0 then return 3 end -- xd40b13: the HP shown (m.disp), so a ball goes dark when its member's faint plays, not from the turn's first frame (kit bfx12 g2)
   if mm.status and mm.status ~= "" then return 2 end
   return 1
 end
@@ -145,8 +145,10 @@ local function face(me, m, e, ox, oy, s)
   local side = math.min(fw, fh)
   if fw == fh and side >= 84 then side = side / 2 end
   me._fq26 = me._fq26 or {}
-  local q = me._fq26[fimg] or g.newQuad(0, 0, side, side, fw, fh)
-  me._fq26[fimg] = q
+  local low = m.shiny == true and fw < fh and fh >= 2 * side -- xdrun4: a shiny POKeMON's face = the lower one of the stacked pair (Dolphin: shiny EEVEE's yellow face; Colosseum's rule, Shiny1Look.lowerFace)
+  local qk = low and (tostring(fimg) .. "s") or fimg
+  local q = me._fq26[qk] or g.newQuad(0, low and side or 0, side, side, fw, fh)
+  me._fq26[qk] = q
   local k = 2 * r / side
   g.setColor(1, 1, 1, 1)
   g.draw(fimg, q, cx - side * k / 2, cy - side * k / 2, 0, k, k)
@@ -164,6 +166,7 @@ function M.box(me, doc, gu, win, m, ox, oy, s)
   local E = els(doc, win)
   local K = M.EL[M.KIND[win] or win] -- xd20 (r27 menus): 0x40 / 0x41 read as 0x37 / 0x38
   if not (E and K) then return false end
+  m = require("src.xd.Xd50Hud").view(me, m) -- xd50m: the level / EXP / max shown while the EXP bar counts up (Dolphin l49c)
   local v = M.variant(m)
   local row = me.xdBattle or (me.battle and me.battle.xdBattle)
   local strip = K.strip and not M.noStrip(row and row.kind) and (m.exp ~= nil or v == 1)
@@ -182,6 +185,7 @@ function M.box(me, doc, gu, win, m, ox, oy, s)
         local lo, hi = X.expFor(g0, m.level or 1), X.expFor(g0, (m.level or 1) + 1)
         local w = M.expFill(m.exp - lo, hi - lo, E[K.expFill].w)
         if w > 0 then part(f, doc, M.FILL.exp, E[K.expFill], ox, oy, s, w) end
+        if m.xd50flash then require("src.xd.Xd50Hud").flash(m, E[K.expFill], ox, oy, s) end -- xd50m: the level tick's white flash
       end
     elseif v >= 1 then
       local r = m.heartMax and m.heartMax > 0 and (m.heart or m.heartMax) / m.heartMax or 1
@@ -195,7 +199,7 @@ function M.box(me, doc, gu, win, m, ox, oy, s)
   end
   -- the HP bar
   part(f, doc, 0x96, E[K.hpFrame], ox, oy, s)
-  local shown = m.shown or m.hp or 0
+  local shown = m.shown or m.disp or m.hp or 0 -- xd40b12 (user report: the bar dropped before the move played): the rules run the whole turn at once, so m.hp is already the after-turn HP; m.disp is the HP the last "hp" event left (Battle19 / HitDrain1 drain it from the hit key), as Colosseum's box (Battle19.hpShown)
   if me.snag40 and m.caught and m.caughtHp then shown = m.caughtHp end -- xd40b: the snagged POKeMON's box keeps its HP through the snag (Dolphin sn9: a full bar, no FNT; Battle19 zeroes hp at the roll)
   local fp, fw = M.hpFill(shown, m.max, E[K.hpFill].w)
   if fp and fw > 0 then part(f, doc, fp, E[K.hpFill], ox, oy, s, fw) end
@@ -209,7 +213,9 @@ function M.box(me, doc, gu, win, m, ox, oy, s)
   if not m.levelHidden then
     part(f, doc, 0x95, E[K.lv], ox, oy, s)
     local el = E[K.level]
-    text(gu, M.FACE.level, tostring(m.level or ""), el.x, el.y + 1, ox, oy, s, "right", el.w)
+    local X50 = require("src.xd.Xd50Hud") -- xd50m: a Shadow POKeMON's "Lv 43+" (0x800174E0: message 0x4443 right-aligned, the level left of it)
+    local pw = X50.plus(m) and text(gu, M.FACE.level, X50.plusText(f), el.x, el.y + 1, ox, oy, s, "right", el.w) or 0
+    text(gu, M.FACE.level, tostring(m.level or ""), el.x, el.y + 1, ox, oy, s, "right", el.w - pw * X50.PLUS_K)
   end
   local eh = E[K.hp]
   if M.KIND[win] ~= 0x38 or M.FOE_HP_NUMBERS then -- xd40b: the foe's box shows no HP numbers (Dolphin b224 / sn8 / l401a: element 0xF4 never drawn)
@@ -245,6 +251,22 @@ function M.turn(me, doc, gu, n, ox, oy, s)
 end
 
 -- the whole top of the battle screen; false (the caller's round-12 boxes) for doubles or without the tables
+-- xd40b13 (battle 401 doubles, kit bfx12 f1): the rules run the whole turn first (BattleRules.checkEnd puts the next
+-- member into side.active at once), so a fainted member's slot showed its replacement's box from the turn's first frame,
+-- before the foe's move even played. The slot keeps the member whose actor is on the field until the "switch" event
+-- plays (BattleApp builds the newcomer's actor there). M.SLOT13 = false: the old rule.
+M.SLOT13 = true
+function M.slotMon13(me, side, k, m)
+  if M.SLOT13 == false or not (me and me.actors) then return m end
+  me.slot13 = me.slot13 or { {}, {} }
+  local mem = me.slot13[side]
+  if not mem then return m end
+  if m and me.actors[m] then mem[k] = m; return m end
+  local old = mem[k]
+  if old and old ~= m and me.actors[old] then M.stats.slot13 = (M.stats.slot13 or 0) + 1; return old end
+  return m
+end
+
 function M.draw(me, ox, oy, s)
   if not M.ON then return false end
   if me.sim47 then return true end -- xd47m: the opening sim battle's first 1.5 s: no HUD (Dolphin open1 o1 f2130 .. 2190; Xd41Text.simOut47)
@@ -261,13 +283,15 @@ function M.draw(me, ox, oy, s)
   local snag40 = me.snag40 == true -- xd40b: the snag shows only the target's box (Dolphin sn9; Xd40Bfx.snagging)
   for side = 1, 2 do
     for k, win in ipairs(wins[side]) do
-      local m = b.sides[side].active[k]
+      local m = M.slotMon13(me, side, k, b.sides[side].active[k]) -- xd40b13
       local a = m and me.actors and me.actors[m]
-      if m and not (a and a.hidden and not (snag40 and side == 2)) and not (snag40 and side == 1) then M.box(me, doc, gu, win, m, ox, oy, s) end -- xd40b: + the snag rule (the target's box stays while its ball shakes)
+      if m and not (a and a.hidden and not (snag40 and side == 2)) and not (snag40 and side == 1) and require("src.xd.Xd50Hud").only(me, side, m) and not (side == 2 and me.xdWild and require("src.xd.Xd43Wild").hudHide(me)) then M.box(me, doc, gu, win, m, ox, oy, s) end -- xd40b: + the snag rule (the target's box stays while its ball shakes) -- xd43s: no foe box in a wild battle's intro (Dolphin spb3)
       if m and side == 2 then pcall(function() local X48 = require("src.xd.Xd48Hud"); if X48.targetOf(me) == m then X48.outline(els(doc, win), M.EL[M.KIND[win] or win], ox, oy, s) end end) end -- xd48m: the targeted foe's box outlined red (Dolphin d395)
     end
   end
   if snag40 then love.graphics.setColor(1, 1, 1, 1); return true end -- xd40b: no ball rows / turn box during the snag
+  if me.xd50chain then love.graphics.setColor(1, 1, 1, 1); return true end -- xd50m: nor while EXP / levels / moves run (Dolphin l49c .. g)
+  if me.xdWild and require("src.xd.Xd43Wild").hudHide(me) then love.graphics.setColor(1, 1, 1, 1); return true end -- xd43s: a wild battle's intro shows no ball rows (Dolphin spb3)
   local bw48 = doubles and require("src.xd.Xd48Hud").ballWins(M.DOUBLES.balls) or M.DOUBLES.balls -- xd48m: Dolphin d395's rows above the first boxes (0x42 / 0x44)
   M.balls(me, doc, doubles and bw48[1] or M.BALLS_MINE, b.sides[1].party or {}, ox, oy, s)
   M.balls(me, doc, doubles and bw48[2] or M.BALLS_FOE, b.sides[2].party or {}, ox, oy, s)

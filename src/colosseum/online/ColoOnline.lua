@@ -1013,7 +1013,10 @@ function CO:drawOver()
     local riding = f._ev34 ~= nil and not (f.bag and f.bag.ui) and not f.battle
     if c and c.state == "in" and (free or riding) and not f.playerHidden then self:drawTags(ctx, f, L, c) end
     if c and free then self:drawChatLog(ctx, c) end
-    if free then self:drawStatus(ctx, c) else self.pills = {} end
+    if free then self:drawStatus(ctx, c) else
+      self.pills = {}
+      local HP = package.loaded["src.colosseum.plus.outpost.OutpostHudPos"]; if HP and HP.noPills then HP.noPills() end -- hud4
+    end
     local top = self:top()
     if top and top.draw then top.draw(top, self, ctx) end
   end)
@@ -1089,6 +1092,7 @@ end
 function CO:drawStatus(ctx, c)
   local Ui = U()
   self.pills = {}
+  do local HP = package.loaded["src.colosseum.plus.outpost.OutpostHudPos"]; if HP and HP.noPills then HP.noPills() end end -- hud4
   local x0, y0, x1 = Ui.space(ctx)
   local g = love.graphics
   local scale = 0.8
@@ -1117,6 +1121,33 @@ function CO:drawStatus(ctx, c)
     end
   end
   if self:top() then return end
+  -- hud4 (ROADS-16: with touch controls up the row sat under the R button in landscape): the row as a whole goes where
+  -- outpost/OutpostHudPos.pillRow finds it clear of every touch control (no touch controls: the old place)
+  do
+    local okH, HP = pcall(require, "src.colosseum.plus.outpost.OutpostHudPos")
+    if okH and type(HP) == "table" and HP.pillRow and #items > 0 then
+      do -- townfit2 (HUD-4: the portrait LINK pill was a 35x13 px target): with touch controls up the pills grow to >= 30 px tall on screen
+        local okS, sr = pcall(Ui.toScreen, ctx, 0, 0, 10, Ui.lineHeight(ctx, scale) + 8)
+        if self.touchPills ~= false and HP.touchLayout and HP.touchLayout() and okS and sr and sr.h > 0 and sr.h < 30 then scale = math.min(scale * 2.5, scale * 30 / sr.h) end -- townfit2
+      end
+      local rw, rh = 0, Ui.lineHeight(ctx, scale) + 8
+      for _, it in ipairs(items) do rw = rw + Ui.textWidth(ctx, it.text, scale) + 20 end
+      rw = rw + 8 * (#items - 1)
+      local r = Ui.toScreen(ctx, x - rw, y + 40, rw, rh)
+      -- (the overlay's own live layout when there is one: vanilla Colosseum's profile, not only the + one)
+      local lay = HP.touchLayout and HP.touchLayout()
+      if lay then
+        local I13 = package.loaded["src.colosseum.front.Input13"]
+        local okL, live = pcall(function() return I13.current.touch:layout() end)
+        if okL and type(live) == "table" and live.r then lay = live end
+      end
+      local okP, nx, ny = pcall(HP.pillRow, r.x, r.y, r.w, r.h, ctx.s, lay or false)
+      if okP and nx then
+        local sx, sy = Ui.toSpace(ctx, nx, ny)
+        x, y = sx + rw, sy - 40
+      end
+    end
+  end
   for i = #items, 1, -1 do
     local it = items[i]
     local w = Ui.textWidth(ctx, it.text, scale) + 20
@@ -1127,6 +1158,7 @@ function CO:drawStatus(ctx, c)
     Ui.text(ctx, it.text, x, y + 44, it.col, { align = "center", w = w, scale = scale })
     if it.fn then
       local r = Ui.toScreen(ctx, x, y + 40, w, h)
+      do local HP = package.loaded["src.colosseum.plus.outpost.OutpostHudPos"]; if HP and HP.tapRect then r = HP.tapRect(r) or r end end -- townfit2: a finger-sized tap rect with touch controls up (drawn pill unchanged)
       r.fn = it.fn
       self.pills[#self.pills + 1] = r
     end

@@ -141,7 +141,7 @@ M.NOT_IN_XD = {
   questMarkers = "COLOSSEUM+ side quests only",
   objectIcons = "COLOSSEUM+ field objects only (levers, valves, HM obstacles)",
   snagList = "the Colosseum P*DA's SNAG LIST (XD's P*DA has the Shadow Monitor instead)",
-  shinyOdds = "the Colosseum snag / gift hooks (runmodes/Shiny1) have no XD caller",
+  -- shinyOdds: shown in XD since xdrun1 (src/xd/XdRun: Shadow / POKe SPOT / starter rolls through runmodes/Shiny1) -- xdrun1
   dayCycle = "COLOSSEUM+ day / night only (plus/daynight/DayClock)", -- daynight2
 }
 function M.shown(id) return M.NOT_IN_XD[id] == nil end

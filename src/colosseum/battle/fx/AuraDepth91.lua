@@ -54,6 +54,28 @@ local function drawSeq(app, s, vp, cw, ch)
   M.stats.drawn = M.stats.drawn + 1
 end
 
+-- cbfx1: COLOSSEUM draws the reveal smoke BEFORE the battlers (stage -> smoke -> POKeMON / trainers): depth-tested
+-- against the stage, no depth write, so every battler drawn after it covers the puffs in front of it. Dolphin (kit
+-- colosseum/cbfx1 dol frames r90a/m*: f0 the end of the reveal) shows the smoke round and behind the POKeMON with its
+-- whole body clear; r93's trace put half the puffs between the camera and the body (they covered it). RECONSTRUCTED
+-- order (the GX draw list not traced). Called by BattleApp.draw3d right after the stage; XD battles (app.xd17) keep the
+-- r91 draw after the actors. M.PRE_OFF = the r91 order.
+M.PRE_OFF = false
+function M.preActors(app, vp)
+  if M.OFF or M.PRE_OFF or not (type(app) == "table" and app.fx1seqs and vp) or app.xd17 then return end
+  local g = love.graphics
+  local cv = g.getCanvas()
+  local cw, ch = cv and cv:getWidth() or g.getWidth(), cv and cv:getHeight() or g.getHeight()
+  for _, s in ipairs(app.fx1seqs) do
+    if s.depth91 then
+      local ok, err = pcall(drawSeq, app, s, vp, cw, ch)
+      if not ok then M.stats.errors = M.stats.errors + 1; M.lastError = tostring(err) end
+      M.stats.pre = (M.stats.pre or 0) + 1
+    end
+  end
+  g.setColor(1, 1, 1, 1)
+end
+
 function M.install()
   if M._installed then return end
   M._installed = true
@@ -65,18 +87,27 @@ function M.install()
       local cv = g.getCanvas()
       local cw, ch = cv and cv:getWidth() or g.getWidth(), cv and cv:getHeight() or g.getHeight()
       for _, s in ipairs(owner.fx1seqs) do
-        if s.depth91 then
+        if s.depth91 and s.depth91at ~= owner.t then -- cbfx1: not when preActors drew it this frame
           local ok, err = pcall(drawSeq, owner, s, vp, cw, ch)
           if not ok then M.stats.errors = M.stats.errors + 1; M.lastError = tostring(err) end
         end
       end
     end
+    do local okD, errD = pcall(function() require("src.colosseum.battle.fx.SeqDepth9").finish(owner, vp) end); if not okD then M.lastError = tostring(errD) end end -- cbfx9: every Colosseum move sequence's particles depth-tested (FROM CODE 0x8016B4A0: GXSetZMode LEQUAL)
     return oFinish(owner, vp, view, ...)
   end
   local SP = require("src.colosseum.battle.fx.SeqPlayer1")
   local oDraw = SP.draw
   SP.draw = function(app, s, ...)
     if not M.OFF and s and s.depth91 and app and s.depth91at == app.t then M.stats.skipped = M.stats.skipped + 1; return end
+    local D9 = package.loaded["src.colosseum.battle.fx.SeqDepth9"] -- cbfx9: drawn in the 3D pass this frame -> the overlay call runs (Cmd4's pre-draw) with no systems
+    if D9 and D9.drawnThisFrame(app, s) then
+      local sv = s.systems; s.systems = {}
+      local okD, r = pcall(oDraw, app, s, ...)
+      s.systems = sv
+      if not okD then M.lastError = tostring(r) end
+      return
+    end
     return oDraw(app, s, ...)
   end
 end

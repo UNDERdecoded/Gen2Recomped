@@ -39,12 +39,12 @@ return {
   chapter = "I3",
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "M2_out", x = 46, z = 124, label = "bike.where" },
+  where = { room = "M2_out", x = -32, z = 100, label = "bike.where" }, -- townfit1: TALLY moved (was 46,126) -- townfit2: comment fixed (124 -> 126, overlays/M2_out_rail.lua)
   giver = "tally",
   flags = { "met", "trials", "yard1", "mark_beaten", "done" },
   speakers = { tally = { name = "tally_name", npc = "bike_tally" }, rui = { name = "rui_name" } },
   steps = {
-    { id = "meet", text = "step_meet", flag = "met", where = { room = "M2_out", x = 46, z = 124 } },
+    { id = "meet", text = "step_meet", flag = "met", where = { room = "M2_out", x = -32, z = 100 } },
     { id = "parts", text = "step_parts", flag = "done", where = { room = "plus:road_r1", x = 1104, z = 4000 } },
   },
   -- R1's DIRT TRACK yard (road units; BikeTune.GAPS r1_track): the crate's A trigger at the back of the yard, the sign by the gate

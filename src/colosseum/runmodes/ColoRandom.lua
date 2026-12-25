@@ -46,6 +46,7 @@ R.CATALOG = {
 }
 R.KEYS = {}
 for _, c in ipairs(R.CATALOG) do R.KEYS[c.key] = true end
+R.KEYS.spots = true -- xdrun2: XD's POKe SPOT key (src/xd/XdRun), so R.any / the link gate see a spots-only XD run; Colosseum never offers it
 R.LEGEND_BST = 580
 R.MIN_BAND = 20 -- candidates a strength band is widened to
 R.BALL_POCKET, R.KEY_POCKET = 1, 5

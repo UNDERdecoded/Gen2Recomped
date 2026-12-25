@@ -535,6 +535,7 @@ function M.doCall(self, ch, ev)
 end
 
 function M.runTurn(self)
+  if self.xd17 and M.SEED13 ~= false then for k = 1, 2 do for _, m in ipairs(self.b and self.b.sides[k] and self.b.sides[k].party or {}) do m.disp = m.hp end end end -- xd40b13 (XD only): the HP box shows m.disp (xd40b12); nothing set it before a member's first "hp" event, so its box showed the after-turn HP (0 / FNT) from the turn's first frame (kit bfx12 g1, battle 401). Every event of the last turn has played here: the box starts the turn at the HP it holds now
   local pre, acts = {}, {}
   for _, ch in ipairs(self.choices) do
     if ch.kind == "switch" then M.doSwitch(self, ch, pre)

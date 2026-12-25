@@ -62,6 +62,7 @@ function M.jointsFor(a)
   local c = a.clip
   local sk = a.m and a.m.mesh and a.m.mesh.skin and a.m.mesh.skin.skeleton
   if M.OFF or not c or not sk then return nil end
+  if a.prop and a.prop.vis32 then return nil end -- xd32c: a room prop whose clips are BRANCH visibility (RoomProps rec.vis32, XD cache 32): "every joint shown" equals the bind pose but is a real state (the POKe SPOT tray's 10 snacks)
   if not M.isBindClip(c, sk) then
     a._spBase, a._spFrame = c, a.frame
     return nil

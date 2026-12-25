@@ -15,6 +15,7 @@
 -- On the wire it is the shared online look (src/online/world/Avatar.lua's
 -- `av`, which WorldProtocol.cleanLook keeps):
 --   av = { v = 1, g = "colosseum", s = "c<row>", r = "npc", t = { h, k, m } }
+-- (look2: now v = 2 and g = "xd" from XD -- see L.rowFits)
 -- A viewer that is not Colosseum ignores `s` (not one of its sheets); a
 -- Colosseum viewer whose disc lacks that row shows Wes. The colour is a
 -- multiply tint (the hue at strength k%), drawn by the field's own shader
@@ -98,10 +99,44 @@ function L.choices(field)
   return out
 end
 
--- what MY LOOK saved (ColoOptions.look) -> { c = row, t = tint, p = parts } or nil
-function L.saved()
+-- look1: EACH GAME ITS OWN MY LOOK. XD runs on this runtime and opens the same MY LOOK screen
+-- (Xd22Options -> ColoScreens.look), and both wrote online/colosseum.json's one `look`, so a change in
+-- XD changed Colosseum (and the rows are each game's own character table, so the same row is a
+-- different person). Now the key follows the running game: Colosseum (and COLOSSEUM+) keep `look`
+-- (unchanged, older builds still read it), XD keeps `lookXd`. Migration, once (doc.lookSplit = 1):
+-- an existing shared `look` is COPIED into `lookXd`, so neither game loses the look it had. -- look1
+L.KEYS = { colosseum = "look", xd = "lookXd" } -- look1
+function L.slot() -- look1: "xd" while XD's documents are active (XdRuntime -> Xd22Settings.activate)
+  local X = package.loaded["src.xd.Xd22Settings"]
+  if type(X) == "table" and type(X.active) == "function" then
+    local ok, on = pcall(X.active)
+    if ok and on then return "xd" end
+  end
+  return "colosseum"
+end
+local function copyLook(lk) -- look1: a plain deep copy (the doc is JSON: tables / numbers / strings)
+  if type(lk) ~= "table" then return lk end
+  local o = {}
+  for k, v in pairs(lk) do o[k] = copyLook(v) end
+  return o
+end
+function L.split(doc) -- look1: the one-time migration; returns true when it copied (doc saved)
+  if type(doc) ~= "table" or doc.lookSplit == 1 then return false end
+  doc.lookSplit = 1
+  if type(doc.look) == "table" and type(doc.lookXd) ~= "table" then
+    doc.lookXd = copyLook(doc.look)
+    pcall(require("src.colosseum.online.ColoOptions").save)
+    return true
+  end
+  return false
+end
+
+-- what MY LOOK saved (ColoOptions.look; look1: the running game's key) -> { c = row, t = tint, p = parts } or nil
+function L.saved(slot)
   local O = require("src.colosseum.online.ColoOptions")
-  local lk = O.load().look
+  local doc = O.load()
+  L.split(doc) -- look1
+  local lk = doc[L.KEYS[slot or L.slot()] or "look"] -- look1
   if type(lk) ~= "table" then return nil end
   local c = tonumber(lk.c)
   local Avatar = require("src.online.world.Avatar")
@@ -109,11 +144,13 @@ function L.saved()
            p = require("src.colosseum.online.ColoLookParts").clean(lk.p) }
 end
 
-function L.store(look)
+function L.store(look, slot)
   local O = require("src.colosseum.online.ColoOptions")
   local doc = O.load()
-  if look == nil then doc.look = nil
-  else doc.look = { c = look.c, t = look.t, p = require("src.colosseum.online.ColoLookParts").clean(look.p) } end
+  L.split(doc) -- look1: migrate before the first per-game write (so the other game keeps the shared look)
+  local key = L.KEYS[slot or L.slot()] or "look" -- look1
+  if look == nil then doc[key] = nil
+  else doc[key] = { c = look.c, t = look.t, p = require("src.colosseum.online.ColoLookParts").clean(look.p) } end
   O.save()
 end
 
@@ -121,10 +158,31 @@ end
 -- per-part colours: skin / hair / top / accessories in the shared av.c (the
 -- 2D games read those four as SKIN / HAIR / OUTFIT / ACCENT), bottom and
 -- shoes after the row in av.s
+-- look2: THE GAME ON THE WIRE. A row is a row of ONE game's character table (Colosseum's row 7 is not
+-- XD's row 7), so the wire now says whose: g = "colosseum" or g = "xd" (L.slot(): the running game),
+-- and v = 2 (L.WIRE_V) marks a look whose g is truthful. Old builds (v = 1) said "colosseum" from XD
+-- too; XD's worlds hold XD players only (ColoCompat: family "xd" pairs with itself), so an XD viewer
+-- reads a v = 1 "colosseum" row as an old XD build's (the row it always meant). A row from the other
+-- game is never looked up: the viewer's own player row stands in, still wearing the colours.
+-- Old viewers: Avatar.clean keeps any v 1..999 and g; an old Colosseum viewer shows an XD player as
+-- Wes in their colours (it used to show whoever had that row number in Colosseum). -- look2
+L.XD = "xd" -- look2
+L.WIRE_V = 2 -- look2: v >= 2 = g names the game that owns the row
+L.GC = { colosseum = true, xd = true } -- look2: the looks this runtime's games send
+function L.isGc(av) return type(av) == "table" and L.GC[av.g] == true end -- look2
+-- look2: may a viewer running `viewer` ("colosseum" / "xd") look this av's row up in its own table?
+function L.rowFits(av, viewer)
+  if type(av) ~= "table" or type(av.g) ~= "string" then return false end
+  viewer = viewer or L.slot()
+  if av.g == viewer then return true end
+  -- an old XD build (v 1) sent "colosseum" for its XD row
+  return viewer == L.XD and av.g == L.GAME and (tonumber(av.v) or 1) < L.WIRE_V
+end
+
 function L.wire(saved)
   saved = saved or L.saved()
   local LP = require("src.colosseum.online.ColoLookParts")
-  local av = { v = 1, g = L.GAME, r = "npc" }
+  local av = { v = L.WIRE_V, g = (L.slot() == L.XD) and L.XD or L.GAME, r = "npc" } -- look2 (was v = 1, g = L.GAME)
   local parts = saved and LP.clean(saved.p)
   av.s = LP.encodeKey((saved and saved.c) or L.PLAYER_ROW, parts)
   if saved and saved.t then av.t = saved.t end
@@ -139,12 +197,15 @@ end
 
 -- the row + tint + parts a received look asks for: row id (the player row
 -- when none), tint, parts ({ s, h, o, b, f, a } or nil)
-function L.resolve(look)
+-- look2: viewer = the viewer's game ("colosseum" / "xd"; default L.slot()). A row from the other GC
+-- game is not used (the player row stands in) but its BOTTOM / SHOES colours still are.
+function L.resolve(look, viewer)
   local av = type(look) == "table" and look.av or nil
   if type(av) ~= "table" then return L.PLAYER_ROW, nil, nil end
   local LP = require("src.colosseum.online.ColoLookParts")
   local row, extra
-  if av.g == L.GAME then row, extra = LP.decodeKey(av.s) end
+  if L.rowFits(av, viewer) then row, extra = LP.decodeKey(av.s) -- look2 (was: av.g == L.GAME)
+  elseif L.isGc(av) then local _; _, extra = LP.decodeKey(av.s) end -- look2: the other game's colours
   local parts = {}
   -- colours from any game's look (a 2D player's SKIN / HAIR / OUTFIT / ACCENT)
   for _, id in ipairs({ "s", "h", "o", "a" }) do

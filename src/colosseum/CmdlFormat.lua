@@ -225,6 +225,7 @@ function F.build(res, texSlot)
     local first = icount
     local v = m.verts
     local sk = skinned and m.skin or nil
+    local swy = v.sway -- foliage1: the road ground cover's per-vertex sway bytes -> the normal's w byte (road/Foliage1; else 0)
     for i = 1, #v, 12 do
       local x, y, z = v[i], v[i + 1], v[i + 2]
       if x ~= x then x = 0 end; if y ~= y then y = 0 end; if z ~= z then z = 0 end
@@ -237,11 +238,11 @@ function F.build(res, texSlot)
       if hasFfi then
         fview[0], fview[1], fview[2], fview[3], fview[4] = x, y, z, v[i + 3], v[i + 4]
         tmp[20], tmp[21], tmp[22], tmp[23] = r, g, b, a
-        tmp[24], tmp[25], tmp[26], tmp[27] = nx, ny, nz, 0
+        tmp[24], tmp[25], tmp[26], tmp[27] = nx, ny, nz, swy and swy[(i - 1) / 12 + 1] or 0 -- foliage1
         key = ffi.string(tmp, 28)
       else
         key = f32le(x) .. f32le(y) .. f32le(z) .. f32le(v[i + 3]) .. f32le(v[i + 4])
-          .. char(r, g, b, a, nx, ny, nz, 0)
+          .. char(r, g, b, a, nx, ny, nz, swy and swy[(i - 1) / 12 + 1] or 0) -- foliage1
       end
       local sb
       if sk then

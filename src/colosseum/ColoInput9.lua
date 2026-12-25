@@ -57,6 +57,29 @@ function M.note(dev)
   end
 end
 
+-- throw1 (user, phone: "the touch THROW button is still bottom right"): events that are NOT the player picking up a pad or
+-- a keyboard must not switch the mode away from touch - a phone's sensor stand-ins (accelerometer / gyro / fingerprint
+-- reader / the volume rocker exposed as a joystick by some Android builds) and the phone's own system keys (BACK arrives as
+-- "escape", the volume / media keys). Those events still act; they just leave the mode alone. Desktop keys all count.
+local SENSOR = { "accelerometer", "gyro", "sensor", "fingerprint", "uinput%-fpc", "uinput%-goodix", "gpio%-keys", "touch controls" }
+function M.isSensor(j)
+  local ok, name = pcall(function() return j:getName() end)
+  name = ok and type(name) == "string" and name:lower() or ""
+  for _, p in ipairs(SENSOR) do if name:find(p) then return true end end
+  return false
+end
+M.PHONE_KEYS = { escape = true, acback = true, appback = true, menu = true, volumeup = true, volumedown = true, mute = true,
+  audioplay = true, audiostop = true, audionext = true, audioprev = true, audiomute = true, power = true, sleep = true,
+  unknown = true, ["app1"] = true, ["app2"] = true, www = true, mail = true, calculator = true, computer = true,
+  acsearch = true, achome = true, acrefresh = true, acforward = true, acstop = true, acbookmarks = true }
+function M.keyCounts(key)
+  if not isPhone() then return true end
+  return not M.PHONE_KEYS[tostring(key or "")]
+end
+M.stats.ignored = 0
+local function ign() M.stats.ignored = M.stats.ignored + 1 end
+-- -- throw1
+
 -- the host's input methods wrapped once (outermost: every event passes here before any screen)
 function M.install(host)
   if type(host) ~= "table" or host._input9 then return false end
@@ -69,16 +92,17 @@ function M.install(host)
       return o(h, ...)
     end
   end
-  wrap("keypressed", function() M.note("key") end)
-  wrap("gamepadpressed", function() M.note("pad") end)
-  wrap("joystickpressed", function() M.note("pad") end)
-  wrap("joystickhat", function(_, _, dir) if dir and dir ~= "c" then M.note("pad") end end)
-  wrap("gamepadaxis", function(_, a, v)
+  wrap("keypressed", function(k) if M.keyCounts(k) then M.note("key") else ign() end end) -- throw1: not a phone's BACK / volume key
+  wrap("gamepadpressed", function(j) if M.isSensor(j) then ign() else M.note("pad") end end) -- throw1: not a sensor / the touch pad
+  wrap("joystickpressed", function(j) if M.isSensor(j) then ign() else M.note("pad") end end)
+  wrap("joystickhat", function(j, _, dir) if dir and dir ~= "c" then if M.isSensor(j) then ign() else M.note("pad") end end end)
+  wrap("gamepadaxis", function(j, a, v)
     -- (a trigger rests at 0, a stick near 0: only a real push counts)
-    if math.abs(tonumber(v) or 0) > M.AXIS then M.note("pad") end
+    if math.abs(tonumber(v) or 0) > M.AXIS then if M.isSensor(j) then ign() else M.note("pad") end end
   end)
   wrap("joystickaxis", function(j, _, v)
     -- a raw pad's axes (a gamepad's come as gamepadaxis too); some raw triggers rest at -1: ignore those near +-1 at rest
+    if M.isSensor(j) then return end -- throw1
     local okG, g = pcall(function() return j:isGamepad() end)
     if okG and g then return end
     v = tonumber(v) or 0

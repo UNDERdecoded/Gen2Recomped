@@ -36,7 +36,8 @@ return {
         { flag = "sq63.asked", is = false } } } },
     { id = "sq62_florist", char = 25, x = 96, y = 0, z = 250, f = 90, talk = "sq62.talk_florist", name = "sq62.florist_name", when = { all = { DONE, { flag = "sq62.florist", is = false } } } },
     { id = "sq62_miner", char = 43, x = 186, y = 0, z = 256, f = 270, talk = "sq62.talk_miner", name = "sq62.miner_name", when = { all = { DONE, { flag = "sq62.miner", is = false } } } },
-    { id = "sq62_weaver", char = 13, x = 214, y = 0, z = 236, f = 270, talk = "sq62.talk_weaver", name = "sq62.weaver_name", when = { all = { DONE, { flag = "sq62.weaver", is = false } } } },
+    -- town1: 214,236 -> 200,245: no floor under the old spot (off the walkable map; spawn-guard scan, 2026-12-23)
+    { id = "sq62_weaver", char = 13, x = 200, y = 0, z = 245, f = 270, talk = "sq62.talk_weaver", name = "sq62.weaver_name", when = { all = { DONE, { flag = "sq62.weaver", is = false } } } },
   },
   obstacles = {
     { id = "e17_board_sign", kind = "sign", x = 184, y = 0, z = 232, f = 340, look = "e17.where", piece = "original3.signpost_old" },

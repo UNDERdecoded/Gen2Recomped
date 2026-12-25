@@ -11,6 +11,7 @@
 -- 8 u. PICK UP mode highlights the piece in front and A takes it back to the bag.
 -- KEYBOARD: ENTER / SPACE / Z place, R turn, Y undo the last piece, ESC / BACKSPACE done.  PAD: A place, RB / LB turn, Y undo,
 -- B done.  TOUCH: the PLACE / TURN / UNDO / DONE buttons.
+-- build7: Wes stands still while placing; the walk input moves the ghost and the camera looks at it (M.FOCUS, M.steer).
 
 local D = require("src.colosseum.plus.outpost.OutpostData")
 local S = require("src.colosseum.plus.outpost.OutpostState")
@@ -25,7 +26,26 @@ local function OP() return require("src.colosseum.plus.outpost.Outpost") end
 local function sound(f, id) pcall(function() require("src.colosseum.ColosseumAudio").play(id, f and f.cache) end) end
 
 function M.active() return M.p ~= nil end
-function M.stop() M.p = nil end
+-- build7 (user): "when placing objects make my player not move and focus the camera on the object I'm placing". While
+-- placing, Wes stands still (the field's autoMove lock, as DayCarePlus.lock) and the walk input (keys / stick / the touch
+-- stick) moves the GHOST instead, camera-relative, within M.REACH of Wes; the camera's target follows the ghost (Outpost.tick
+-- runs after the field's own camera step). Every exit goes through M.stop, which frees Wes; the field's camera then
+-- glides back to him by itself.
+M.FOCUS = true      -- false = round 1's ghost in front of the walking Wes
+M.GHOST_SPEED = 70  -- u/s at full tilt
+M.REACH = 120       -- the ghost stays within this of Wes
+M.LOCK = { 0, 0, 0, false }
+function M.lock(f)
+  if not (M.FOCUS and f) then return end
+  if f.autoMove ~= M.LOCK then M.lockSaved = f.autoMove; f.autoMove = M.LOCK end
+  M.lockF = f
+end
+function M.unlock()
+  local f = M.lockF
+  if f and f.autoMove == M.LOCK then f.autoMove = M.lockSaved end
+  M.lockF, M.lockSaved = nil, nil
+end
+function M.stop() M.p = nil; M.unlock() end -- build7: also frees Wes
 
 M.WHY = { plot = "OUTSIDE THE PLOT", overlap = "SOMETHING IS THERE", land = "THE LAND WON'T TAKE IT", roof = "A ROOF NEEDS A WALL UNDER IT",
   full = "THE OUTPOST IS FULL", unique = "ONLY ONE", noclaim = "NO CLAIM HERE", road = "TOO CLOSE TO THE ROAD", far = "TOO FAR FROM THE ROAD",
@@ -36,10 +56,58 @@ function M.start(f, buildId, mode)
   M.p = { f = f, build = buildId, mode = mode or "build", r = 0, undo = {}, t = 0 }
   if buildId then
     local bd = D.BUILD[buildId]
+    if bd and bd.game then pcall(require("src.colosseum.plus.outpost.OutpostB13").measure, f, bd) end -- build13: a game prop's real bounds before its ghost
     local ok, m = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, bd.piece, bd.scale or 1, OP().session().watcher.content)
     if ok and m and m.mesh then M.p.model = m end
   end
+  do -- build7: the ghost starts in front of Wes, who then stands still while it moves
+    local pl = f.player
+    if pl then
+      local fr = math.rad(pl.facing or 0)
+      M.p.gx, M.p.gz = pl.x + math.sin(fr) * M.AHEAD, pl.z + math.cos(fr) * M.AHEAD
+      M.p.cam = f.camTarget and { f.camTarget[1], f.camTarget[2], f.camTarget[3] }
+    end
+    M.lock(f)
+  end
   sound(f, 0x44)
+end
+
+-- build7: the walk input moves the ghost (camera-relative, like Field:update moves Wes); Wes turns to face it
+function M.steer(f, dt)
+  local P, pl = M.p, f.player
+  if not (P and pl and P.gx) then return end
+  local am = f.autoMove
+  if am == M.LOCK then f.autoMove = nil end
+  local okR, ix, iy, mag = pcall(f.readMove, f)
+  f.autoMove = am
+  if okR and mag and mag > 0.15 then
+    local yaw = f.camYaw or 0
+    local fx, fz = -sin(yaw), -cos(yaw)
+    local rx, rz = cos(yaw), -sin(yaw)
+    local dx, dz = fx * iy + rx * ix, fz * iy + rz * ix
+    local l = sqrt(dx * dx + dz * dz)
+    if l > 1e-6 then
+      local v = M.GHOST_SPEED * min(1, mag) * dt / l
+      P.gx, P.gz = P.gx + dx * v, P.gz + dz * v
+    end
+  end
+  local ox, oz = P.gx - pl.x, P.gz - pl.z
+  local d = sqrt(ox * ox + oz * oz)
+  if d > M.REACH then P.gx, P.gz = pl.x + ox / d * M.REACH, pl.z + oz / d * M.REACH; ox, oz, d = P.gx - pl.x, P.gz - pl.z, M.REACH end
+  if d > 4 then pl.facing = deg(atan2(ox, oz)) end
+end
+
+-- build7: the camera looks at the ghost (smoothed); Outpost.tick calls this after the field's camera step
+function M.focus(f, dt)
+  local P = M.p
+  if not (M.FOCUS and P and P.wx and f.camTarget) then return end
+  local ty = (P.wy or (f.player and f.player.y) or 0) + 12
+  P.cam = P.cam or { f.camTarget[1], f.camTarget[2], f.camTarget[3] }
+  local s = 1 - math.exp(-(dt or 0.016) * 6)
+  local c = P.cam
+  c[1], c[2], c[3] = c[1] + (P.wx - c[1]) * s, c[2] + (ty - c[2]) * s, c[3] + (P.wz - c[3]) * s
+  local t = f.camTarget
+  t[1], t[2], t[3] = c[1], c[2], c[3]
 end
 
 local function o_base()
@@ -55,6 +123,7 @@ function M.update(f)
   local pl = f.player
   local fr = math.rad(pl.facing or 0)
   local wx, wz = pl.x + sin(fr) * M.AHEAD, pl.z + cos(fr) * M.AHEAD
+  if M.FOCUS and P.gx then wx, wz = P.gx, P.gz end -- build7: the ghost moves on its own (Wes stands still)
   local lx, lz = st.frame:toLocal(wx, wz)
   local px, pz = st.frame:toLocal(pl.x, pl.z)
   local o, base = o_base()
@@ -63,7 +132,7 @@ function M.update(f)
     P.pick = nil
     local best, bd
     for n, rec in pairs(OP().pieces) do
-      if rec.x then
+      if rec.x and require("src.colosseum.plus.outpost.OutpostDoor14").pickable(rec) then -- build14: inside a room only its pieces; outside never a room's
         local fp = S.footprint(rec.bd, rec.p.x, rec.p.z, rec.p.r)
         local cx, cz = max(fp[1], min(fp[3], lx)), max(fp[2], min(fp[4], lz))
         local d = sqrt((cx - lx) ^ 2 + (cz - lz) ^ 2)
@@ -73,6 +142,7 @@ function M.update(f)
     P.pick = best
     P.ok = best ~= nil
     P.why = best and nil or "AIM AT A PIECE"
+    if M.FOCUS then P.wx, P.wz = wx, wz; P.wy = st.coll:sample(wx, wz) or pl.y end -- build7: the pick cursor (focus + marker)
     return
   end
   local bd = D.BUILD[P.build]
@@ -93,17 +163,25 @@ function M.update(f)
     end
     if ok and (o.kits[bd.id] or 0) < 1 then ok, why = false, "kit" end
     P.ok, P.why = ok, why
-    P.plot = base and { base.x - D.RULES.plot, base.z - D.RULES.plot, base.x + D.RULES.plot, base.z + D.RULES.plot }
+    local PP = base and (tonumber(base.plot) or D.RULES.plot) -- build7: a bigger claim's base.plot (build8)
+    P.plot = base and { base.x - PP, base.z - PP, base.x + PP, base.z + PP }
   end
   local gx, gz = st.frame:toWorld(P.lx, P.lz)
   P.wx, P.wz = gx, gz
   P.wy = (st.coll:sample(gx, gz) or pl.y) + (bd.layer == "roof" and (bd.y or 26) or 0)
+  pcall(require("src.colosseum.plus.outpost.OutpostDoor14").placeHook, P, st, bd) -- build14: inside a room the ghost stands on its floor, inside its walls
 end
 
 function M.tick(f, dt)
   if not M.p then return end
   M.p.t = M.p.t + dt
+  if M.FOCUS then -- build7: Wes held, the stick moves the ghost, the camera on it
+    if M.p.f ~= f then M.stop(); return end -- (another room)
+    M.lock(f)
+    M.steer(f, dt)
+  end
   M.update(f)
+  if M.FOCUS then M.focus(f, dt) end
 end
 
 function M.confirm(f)
@@ -124,7 +202,7 @@ function M.confirm(f)
     local p = S.pickUp(o, base, rec.p.n)
     if p then
       OP().removePiece(st, p.n)
-      if #base.pieces == 0 then o.bases[OP().roomName(st)] = nil; M.p = nil end
+      if #base.pieces == 0 then o.bases[OP().roomName(st)] = nil; M.stop(f) end -- build7: M.stop frees Wes / the camera
       M.stats.picked = M.stats.picked + 1
       sound(f, 0x44)
       OP().float(rec.x, rec.y + 16, rec.z, "+1 " .. rec.bd.name .. " KIT", { 1, 0.9, 0.5 })
@@ -137,7 +215,7 @@ function M.confirm(f)
     base = S.claim(o, OP().roomName(st), P.lx, P.lz)
     if not base then return end
   end
-  local p = S.place(o, base, bd, P.lx, P.lz, P.r)
+  local p = S.place(o, base, bd, P.lx, P.lz, P.r, require("src.colosseum.plus.outpost.OutpostDoor14").placeOpts()) -- build14: placed inside a room = on its floor (dy)
   if not p then return end
   local rec = OP().spawnPiece(st, f, base, p)
   pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").event(o, "place", bd.id, 1); require("src.colosseum.plus.outpost.OutpostProgress").event(o, "place", "any", 1) end) -- build2: missions
@@ -149,10 +227,10 @@ function M.confirm(f)
   if rec and rec.x then OP().burst(rec.x, rec.y + 2, rec.z, { 0.8, 0.7, 0.55 }, 10, 35) end
   if P.build == "claim" then
     s:toast("OUTPOST CLAIMED! Build inside the marked plot. Open the OUTPOST menu to craft and place.", 5)
-    M.p = nil
+    M.stop(f) -- build7
     return
   end
-  if (o.kits[bd.id] or 0) < 1 then M.p = nil end
+  if (o.kits[bd.id] or 0) < 1 then M.stop(f) end -- build7
 end
 
 function M.undo(f)
@@ -170,7 +248,7 @@ function M.key(f, key)
   if key == "return" or key == "space" or key == "kpenter" or key == "z" then M.confirm(f); return true end
   if key == "r" then M.turn(f); return true end
   if key == "y" then M.undo(f); return true end
-  if key == "escape" or key == "backspace" or key == "u" then M.p = nil; return true end
+  if key == "escape" or key == "backspace" or key == "u" then M.stop(f); return true end -- build7
   return false -- (walking keys go to the field: Wes moves the ghost)
 end
 
@@ -178,7 +256,7 @@ function M.pad(f, b)
   if b == "a" then M.confirm(f); return true end
   if b == "rightshoulder" or b == "leftshoulder" then M.turn(f); return true end
   if b == "y" then M.undo(f); return true end
-  if b == "b" or b == "x" then M.p = nil; return true end
+  if b == "b" or b == "x" then M.stop(f); return true end -- build7
   return false
 end
 
@@ -186,7 +264,7 @@ local function inside(r, x, y) return r and x >= r[1] and y >= r[2] and x <= r[1
 function M.touch(f, x, y)
   for _, b in ipairs(M.buttons or {}) do
     if inside(b, x, y) then
-      if b.id == "place" then M.confirm(f) elseif b.id == "turn" then M.turn(f) elseif b.id == "undo" then M.undo(f) else M.p = nil end
+      if b.id == "place" then M.confirm(f) elseif b.id == "turn" then M.turn(f) elseif b.id == "undo" then M.undo(f) else M.stop(f) end -- build7
       return true
     end
   end
@@ -204,6 +282,7 @@ function M.draw3d(f, vp, view, opts)
       local a = 0.5 + 0.3 * sin(P.t * 8)
       require("src.colosseum.follow.Follow").billboard(vp, rec.x, rec.y + rec.bd.h + 6, rec.z, 8, 1, 0.8, 0.3, a, true)
     end
+    if M.FOCUS and not rec then pcall(require("src.colosseum.follow.Follow").billboard, vp, P.wx, P.wy + 3, P.wz, 5, 1, 0.9, 0.5, 0.6 + 0.3 * sin(P.t * 8), true) end -- build7: the pick cursor
     return
   end
   if not P.model then return end
@@ -257,6 +336,7 @@ function M.draw(f, L, sc)
   local okD, dev = pcall(function() return require("src.colosseum.plus.ux.ObjectPrompts").device() end)
   dev = okD and dev or "key"
   local ctl = dev == "pad" and "A place   RB turn   Y undo   B done" or (dev == "touch" and "the buttons, the stick walks" or "ENTER place   R turn   Y undo   ESC done")
+  if M.FOCUS then ctl = dev == "pad" and "STICK move   A place   RB turn   Y undo   B done" or (dev == "touch" and "the stick moves it" or "WASD move   ENTER place   R turn   Y undo   ESC done") end -- build7
   if P.mode == "pick" then ctl = dev == "pad" and "A pick up   B done" or (dev == "touch" and "" or "ENTER pick up   ESC done") end
   local w = min(L.view.w - 24, 560 * sc)
   local x, y = L.view.x + (L.view.w - w) / 2, L.view.y + 12 * sc
@@ -271,6 +351,10 @@ function M.draw(f, L, sc)
   local labels = P.mode == "pick" and { { "place", "PICK" }, { "done", "DONE" } } or { { "place", "PLACE" }, { "turn", "TURN" }, { "undo", "UNDO" }, { "done", "DONE" } }
   local bx = L.view.x + L.view.w - (#labels * (bw + 8 * sc)) - 8 * sc
   local by = L.view.y + L.view.h - bh - 120 * sc
+  do -- build7: with the touch pad up its A / X / stick sit where the row was - the row goes under the banner (top centre)
+    local okC, CI = pcall(require, "src.colosseum.ColoInput9")
+    if okC and CI.touchUi and CI.touchUi() then bx = L.view.x + (L.view.w - #labels * (bw + 8 * sc) + 8 * sc) / 2; by = y + 62 * sc + 8 * sc end
+  end
   for i, lb in ipairs(labels) do
     local r = { bx + (i - 1) * (bw + 8 * sc), by, bw, bh, id = lb[1] }
     M.buttons[#M.buttons + 1] = r

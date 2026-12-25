@@ -18,6 +18,12 @@
 -- Pages: root (profile / sign in), friends, friend (JOIN / INVITE TO MY
 -- WORLD / INVITE TO A BATTLE), invites, invite (ACCEPT / DECLINE), share,
 -- popups (the invite popup settings).
+--
+-- dinv1: both friends lists (the PC's SDK "friends", the hub's "hubfriends"
+-- on phones / Xbox: the PC's shared friends + recent players) start with
+-- SEARCH, typed on the running game's OWN naming keyboard: the screen passes
+-- opts.keyboard(spec, done) (spec = { title, default, max }; done(text | nil))
+-- -- DiscordKeys builds it per game. Without one the old letter rows remain.
 
 local M = {}
 M.__index = M
@@ -41,6 +47,23 @@ end
 
 -- xbi1: what TYPE A NAME OR ID offers (Discord usernames: a-z 0-9 _ .)
 M.SPELL = "abcdefghijklmnopqrstuvwxyz0123456789_."
+
+-- dinv1: what a game keyboard typed -> a Discord name to look for: lower case
+-- (Gen 1's keyboard opens on CAPITALS), a space is "_" (most game keyboards
+-- have no underscore), only a-z 0-9 _ . kept
+function M.cleanTyped(s)
+  s = tostring(s or ""):lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s", "_")
+  return (s:gsub("[^a-z0-9_%.]", ""):sub(1, 32))
+end
+
+-- dinv1: does a friend / contact match the search? (spaces, _ and . ignored)
+local function squash(s) return (tostring(s or ""):lower():gsub("[%s_%.]", "")) end
+function M.matches(item, filter)
+  if not filter or filter == "" then return true end
+  local q = squash(filter)
+  if q == "" then return true end
+  return squash(item.name):find(q, 1, true) ~= nil or (item.username and squash(item.username):find(q, 1, true) ~= nil) or false
+end
 
 M.STATUS_SHORT = { online = "ONLINE", streaming = "ONLINE", idle = "AWAY", dnd = "BUSY",
                    offline = "OFF", invisible = "OFF", unknown = "?" }
@@ -69,6 +92,7 @@ end
 function M:go(page, data)
   self.stack[#self.stack + 1] = { page = self.page, index = self.index, data = self.data }
   self.page, self.index, self.data, self.note = page, 1, data, nil
+  if page == "friends" or page == "hubfriends" then self.filter, self.waitFind = nil, nil end -- dinv1: a fresh list
 end
 
 -- B: one page back; true when the menu itself should close
@@ -109,22 +133,35 @@ function M:rows()
       -- xbi1: invites through the Link Hub (Xbox: no Social SDK there)
       local hub = st.hub or {}
       if hub.active and not st.sdk.ready then
-        out[#out + 1] = { label = self.narrow and "INVITE" or "INVITE A FRIEND", go = "hubfriends" }
+        -- dinv1: FRIENDS like the PC's (the list comes through the hub)
+        local on = 0
+        for _, c in ipairs(hub.contacts or {}) do if c.online then on = on + 1 end end
+        out[#out + 1] = { label = "FRIENDS", value = on > 0 and tostring(on) or nil, go = "hubfriends" }
       elseif not hub.active then
         pcall(function() D().webBase() end) -- asks the hub once whether it routes invites
         if hub.offered then out[#out + 1] = { label = self.narrow and "LINK HUB" or "LINK TO THE HUB", act = "hublink" } end
       end
     end
     out[#out + 1] = { label = "SHARE A LINK", go = "share" }
+    do -- acct2: the Link Hub name (friends without Discord; LINK MY DISCORD ties the two)
+      local okA, Acc = pcall(require, "src.online.accounts.Account")
+      local rec = okA and Acc.current() or nil
+      out[#out + 1] = { label = self.narrow and "HUB NAME" or "LINK HUB NAME", value = rec and M.abbrev(rec.name, n) or "NONE", act = "acctname" }
+    end
     out[#out + 1] = { label = "POPUPS", go = "popups" }
     if st.signedIn then out[#out + 1] = { label = "SIGN OUT", act = "signout" } end
     out[#out + 1] = { label = "BACK", back = true }
   elseif p == "friends" then
+    self:searchRows(out) -- dinv1
+    local shown = 0
     for _, f in ipairs(st.friends) do
-      out[#out + 1] = { label = M.abbrev(f.name, n):upper(), value = M.statusText(f, self.narrow), friend = f,
-                        dim = f.status == "offline" or f.status == "invisible", hot = f.inGame }
+      if M.matches(f, self.filter) then
+        shown = shown + 1
+        out[#out + 1] = { label = M.abbrev(f.name, n):upper(), value = M.statusText(f, self.narrow), friend = f,
+                          dim = f.status == "offline" or f.status == "invisible", hot = f.inGame }
+      end
     end
-    if #out == 0 then out[1] = { label = "NO FRIENDS YET", disabled = true } end
+    if shown == 0 then out[#out + 1] = { label = self.filter and "NO MATCH" or "NO FRIENDS YET", disabled = true } end
     out[#out + 1] = { label = "BACK", back = true }
   elseif p == "friend" then
     local f = self.data
@@ -151,11 +188,35 @@ function M:rows()
   elseif p == "hubfriends" then -- xbi1: recent players + type a name
     local HI = require("src.online.discord.HubInvites")
     HI.contacts()
-    for _, c in ipairs(st.hub and st.hub.contacts or {}) do
-      out[#out + 1] = { label = M.abbrev(c.name or "?", n):upper(), contact = c,
-                        value = c.online and (self.narrow and "ON" or "IN GAME") or nil, hot = c.online }
+    -- dinv1: a hub search that found someone: straight to their INVITE page
+    if self.waitFind and st.hub and st.hub.found and not st.hub.finding then
+      self.waitFind = nil
+      self:go("hubfriend", st.hub.found)
+      return self:rows()
     end
-    out[#out + 1] = { label = self.narrow and "TYPE A NAME" or "TYPE A NAME OR ID", go = "spell" }
+    self:searchRows(out) -- dinv1: SEARCH with the game's own keyboard
+    -- dinv1: in the game now first, then friends (shared from the PC), then recent players
+    local list = {}
+    for i, c in ipairs(st.hub and st.hub.contacts or {}) do
+      if M.matches(c, self.filter) then list[#list + 1] = { c = c, i = i } end
+    end
+    table.sort(list, function(a, b)
+      local ka, kb = (a.c.online and 0 or 2) + (a.c.friend and 0 or 1), (b.c.online and 0 or 2) + (b.c.friend and 0 or 1)
+      if ka ~= kb then return ka < kb end
+      return a.i < b.i
+    end)
+    for _, e in ipairs(list) do
+      local c = e.c
+      local value = c.online and (self.narrow and "ON" or "IN GAME") or (c.friend and (self.narrow and "OFF" or "FRIEND")) or nil
+      out[#out + 1] = { label = M.abbrev(c.name or "?", n):upper(), contact = c, value = value, hot = c.online,
+                        dim = c.friend and not c.online }
+    end
+    if self.filter and #list == 0 then
+      out[#out + 1] = { label = self.narrow and "FIND ON HUB" or "FIND ON THE LINK HUB", act = "hubfindfilter" }
+    end
+    if not self.opts.keyboard then -- no game keyboard here: the old letter rows
+      out[#out + 1] = { label = self.narrow and "TYPE A NAME" or "TYPE A NAME OR ID", go = "spell" }
+    end
     out[#out + 1] = { label = "BACK", back = true }
   elseif p == "hubfriend" then
     out[#out + 1] = { label = self.narrow and "INVITE: WORLD" or "INVITE TO MY WORLD", act = "hubinvite", kind = "world" }
@@ -181,9 +242,55 @@ function M:rows()
     out[#out + 1] = { label = self.narrow and "INVITES" or "INVITE POPUPS", value = onOff(s.popups), act = "toggle", key = "popups" }
     out[#out + 1] = { label = self.narrow and "CAME ONLINE" or "FRIEND ONLINE", value = onOff(s.friendOnline), act = "toggle", key = "friendOnline" }
     out[#out + 1] = { label = self.narrow and "QUIET IN LINK" or "QUIET IN LINK BATTLES", value = onOff(s.quietInLinkBattle), act = "toggle", key = "quietInLinkBattle" }
+    if st.sdk.ready then -- dinv1: the PC shares its friends with the player's phone (opt-in)
+      out[#out + 1] = { label = self.narrow and "SHARE FRIENDS" or "FRIENDS ON MY PHONE", value = onOff(s.shareFriends), act = "toggle", key = "shareFriends" }
+    end
     out[#out + 1] = { label = "BACK", back = true }
   end
   return out
+end
+
+-- dinv1: the SEARCH row (+ CLEAR) at the top of both friends lists
+function M:searchRows(out)
+  local v = self.filter and M.abbrev(self.filter, self.narrow and 7 or 12):upper() or nil
+  out[#out + 1] = { label = "SEARCH", value = v, act = "search", search = true }
+  if self.filter then out[#out + 1] = { label = self.narrow and "CLEAR" or "CLEAR SEARCH", act = "clearsearch" } end
+end
+
+-- dinv1: the search typed (keyboard or letter rows): filter the list; on the
+-- hub list, a name nobody in it matches is looked up on the Link Hub
+function M:setFilter(text)
+  local f = M.cleanTyped(text)
+  self.filter = f ~= "" and f or nil
+  self.index = 1
+  if self.filter and self.page == "hubfriends" then
+    local st = self:state()
+    local any = false
+    for _, c in ipairs(st.hub and st.hub.contacts or {}) do if M.matches(c, self.filter) then any = true break end end
+    if not any and #self.filter >= 2 then self:hubFind(self.filter) end
+  end
+end
+
+function M:hubFind(name)
+  local HI = require("src.online.discord.HubInvites")
+  local ok, why = HI.find(name)
+  if not ok and why then self.note = tostring(why) end
+  self.waitFind = ok and true or nil
+end
+
+-- dinv1: open the game's own naming keyboard (the host screen's opts.keyboard),
+-- else the old letter rows
+function M:openSearch()
+  local me = self
+  if self.opts.keyboard then
+    local ok = pcall(self.opts.keyboard, { title = self.narrow and "NAME?" or "DISCORD NAME?", default = self.filter or "",
+      max = 10 }, function(text)
+      if text ~= nil then me:setFilter(text) end
+    end)
+    if ok then return end
+  end
+  self.spellFor, self.spell = "filter", self.filter or ""
+  self:go("spell")
 end
 
 function M:title()
@@ -200,7 +307,7 @@ function M:title()
   elseif self.page == "invite" then return M.abbrev(self.data and self.data.name or "?", self.maxName + 4):upper()
   elseif self.page == "share" then return "SHARE A LINK"
   elseif self.page == "popups" then return "POPUPS"
-  elseif self.page == "hubfriends" then return self.narrow and "INVITE" or "INVITE A FRIEND" -- xbi1
+  elseif self.page == "hubfriends" then return "FRIENDS" -- xbi1; dinv1: the PC's name
   elseif self.page == "hubfriend" then return M.abbrev(self.data and self.data.name or "?", self.maxName + 4):upper()
   elseif self.page == "spell" then return self.narrow and "NAME OR ID" or "DISCORD NAME OR ID"
   end
@@ -222,6 +329,7 @@ function M:info()
     if a.phase == "failed" then return tostring(a.why) end
     if not st.signedIn then return "Opens Discord in your browser. Your password never reaches the game." end
     if st.sdk.needsSignIn then return "Sign out and in again to turn on friends and invites." end
+    if not st.sdk.ready and st.hub and st.hub.active then return "Friends and invites through the Link Hub." end -- dinv1
     if not st.sdk.installed then return "Friends and invites need Discord's library (PC). Sign-in and links work here." end
     if not st.sdk.ready then return "Can't reach Discord right now (" .. tostring(st.sdk.why or st.sdk.status) .. ")." end
     return "Friends, invites and links."
@@ -229,6 +337,7 @@ function M:info()
     local row = self:rows()[self.index]
     local f = row and row.friend
     if f then return f.details and tostring(f.details) or M.statusText(f) end
+    if row and row.search then return "Type a name with the game's keyboard to find a friend in the list." end -- dinv1
   elseif self.page == "friend" then
     local f = self.data
     if f then
@@ -247,13 +356,24 @@ function M:info()
   elseif self.page == "share" then
     return "Copies a link with your code: friends on phones and Xbox can join with it."
   elseif self.page == "popups" then
+    local row = self:rows()[self.index] -- dinv1
+    if row and row.key == "shareFriends" then
+      if not (st.hub and st.hub.active) then return "Your phone gets this PC's friends list through the Link Hub: LINK TO THE HUB first (DISCORD menu)." end
+      return "ON: your friends' names reach your phone / Xbox through your Link Hub (only you see them; kept 30 days). OFF wipes them."
+    end
     return "A popup over the game when a friend invites you. HOLD the button shown to accept."
   elseif self.page == "hubfriends" then -- xbi1
     local h = st.hub or {}
+    if h.finding then return "Looking on the Link Hub..." end -- dinv1
+    if self.waitFind and h.findWhy then return h.findWhy end -- dinv1
     if h.loading and #(h.contacts or {}) == 0 then return "Asking the Link Hub..." end
     if h.why then return "Link Hub: " .. tostring(h.why) end
-    if #(h.contacts or {}) == 0 then
-      return "Players you invite or who invite you show here. Or TYPE A NAME OR ID."
+    local row = self:rows()[self.index] -- dinv1
+    if row and row.search then return "Type a name with the game's keyboard (a space types _). A name not in the list is looked up on the Link Hub." end
+    local anyFriend = false
+    for _, c in ipairs(h.contacts or {}) do if c.friend then anyFriend = true break end end
+    if not anyFriend then -- dinv1
+      return "Your Discord friends show here once your PC shares them: on the PC, DISCORD > POPUPS > FRIENDS ON MY PHONE. Players you invite show here too."
     end
     return "Invites go through the Link Hub: friends on PC, phone or Xbox."
   elseif self.page == "hubfriend" then
@@ -265,6 +385,25 @@ function M:info()
     if h.findWhy then return h.findWhy end
     return "A Discord username linked on this Link Hub, or a Discord user ID (numbers)."
   end
+  return nil
+end
+
+-- acct2: LINK HUB NAME -> the account screen: the host's own opener
+-- (opts.openAccount: a game with a screen stack), else the Colosseum / XD
+-- window stack (the Discord menu closes so the account window is on top)
+function M.openAccount(self)
+  if self.opts.openAccount then
+    local ok, e = pcall(self.opts.openAccount)
+    if not ok then self.note = tostring(e) end
+    return nil
+  end
+  local okC, CO = pcall(require, "src.colosseum.online.ColoOnline")
+  local co = okC and type(CO) == "table" and CO.current or nil
+  if co then
+    co:push(require("src.ui.online.colosseum.ColoAccount").screen())
+    return "close"
+  end
+  self.note = "Open LINK SETTINGS > LINK HUB ACCOUNT."
   return nil
 end
 
@@ -280,6 +419,18 @@ function M:press(row)
   local act = row.act
   -- xbi1: invites through the Link Hub
   if act == "hublink" then A.signIn({ via = "hub" }) return nil end
+  if act == "acctname" then return M.openAccount(self) end -- acct2
+  -- dinv1: SEARCH (the game's keyboard), CLEAR, FIND ON THE LINK HUB
+  if act == "search" then self:openSearch() return nil end
+  if act == "clearsearch" then self.filter, self.waitFind, self.index = nil, nil, 1 return nil end
+  if act == "hubfindfilter" then self:hubFind(self.filter or "") return nil end
+  if act == "hubfind" and self.spellFor == "filter" then
+    local text = self.spell or ""
+    self.spellFor, self.spell = nil, ""
+    self:back()
+    self:setFilter(text)
+    return nil
+  end
   if act == "spellchar" then
     self.spell = ((self.spell or "") .. row.ch):sub(1, 32)
     return nil
@@ -313,6 +464,12 @@ function M:press(row)
     self.note = ok and "Finishing the sign-in..." or (why and tostring(why) or self.note)
   elseif act == "signout" then A.signOut() self.note = "Signed out."
   elseif act == "toggle" then local s = Dc.settings() Dc.setSetting(row.key, not s[row.key])
+    if row.key == "shareFriends" then -- dinv1: share now / wipe now
+      local HI = require("src.online.discord.HubInvites")
+      if not HI.active() then self.note = "LINK TO THE HUB first: your phone gets the list through it."
+      elseif s.shareFriends then HI.syncFriends(Dc.state().friends, true); self.note = "Sharing your friends with your phone."
+      else HI.syncFriends({}, true); self.note = "Your friends list was taken off the Link Hub." end
+    end
   elseif act == "join" then
     local ok, why = Dc.askToJoin(self.data.id)
     self.note = ok and ("Asked " .. self.data.name .. " to let you in.") or tostring(why)

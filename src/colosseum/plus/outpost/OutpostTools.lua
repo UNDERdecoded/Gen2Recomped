@@ -218,6 +218,7 @@ end
 
 -- the tool chip (bottom left) + the USE button (touch) - Outpost.draw
 M.useRect = nil
+M.SHOW_USE = false -- build7: the USE button is off (true brings it back)
 function M.draw(f, L, sc)
   local g = love.graphics
   local O = OP()
@@ -226,9 +227,12 @@ function M.draw(f, L, sc)
   local td, tier, left = M.toolFor(o, node)
   if not td and o.equip and D.TOOL[o.equip] then td = D.TOOL[o.equip]; tier = D.TOOL_TIERS[td.tier]; left = o.tools[o.equip] end
   g.push("all")
+  local sc0 = sc -- hud3: the USE button keeps the HUD scale; the chip is compact in a portrait touch view
+  do local okS, s2 = pcall(require("src.colosseum.plus.outpost.OutpostHudPos").chipScale, L, sc); if okS and s2 then sc = s2 end end -- hud3
   local ft = O.uiFont(13 * sc)
   g.setFont(ft)
   local x, y, w, h = L.view.x + 12 * sc, L.view.y + L.view.h - 150 * sc, 200 * sc, 34 * sc
+  do local okH, _, u = pcall(require("src.colosseum.plus.outpost.OutpostHudPos").chips, L, sc, w, h); if okH and u then x, y = u[1], u[2] end end -- build10: clear of the touch stick
   M.chipRect = { x, y, w, h }
   require("src.colosseum.plus.outpost.OutpostSkin").card(f, x, y, w, h) -- build3: the game's panel
   if td then
@@ -245,7 +249,8 @@ function M.draw(f, L, sc)
   end
   -- USE (touch / a legend) while a node is in front
   M.useRect = nil
-  if node then
+  sc = sc0 -- hud3
+  if node and M.SHOW_USE then -- build7 (user): no USE pop-up near mineables (A / RB / a click still work the node)
     local bw, bh = 96 * sc, 54 * sc
     local bx, by = L.view.x + L.view.w - bw - 16 * sc, L.view.y + L.view.h - bh - 190 * sc
     M.useRect = { bx, by, bw, bh }

@@ -303,6 +303,7 @@ function T.segment(def, frame)
   -- own shape (curve, grade, shoulder, plazas) in road units
   do local okO, O = pcall(require, "src.colosseum.plus.road.RoadOffroad1"); if okO and O and O.install then pcall(O.install, s, def, T, fr) end end -- offroad1: the land beside / beyond the road shaped by biome (road/RoadOffroad1)
   do local okC, C = pcall(require, "src.colosseum.plus.road.RoadCrater"); if okC and C and C.install then pcall(C.install, s, def, T, fr) end end -- postgame12: impact craters in the ground (R13's METEOR SCAR; road/RoadCrater)
+  do local okB, B = pcall(require, "src.colosseum.plus.road.RoadBore11"); if okB and B and B.install then pcall(B.install, s, def, T, fr) end end -- build11: tunnels / walk-in caves carved into the canyon walls (road/RoadBore11)
   local function landL(x, z)
     local rx = s.roadX(z)
     local base = s.base(z)

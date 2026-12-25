@@ -146,7 +146,8 @@ function A.effect(id)
 end
 
 -- play the game's sound id; returns true or false, why
-function A.play(id, cache)
+-- xdaud4: optional gain (0..1, times A.VOLUME): the game's per-call volume over 0x7F (XD's battle hit sounds: 0x64)
+function A.play(id, cache, gain)
   if cache then A.attach(cache) end
   if type(id) ~= "number" then return false, "no id" end
   local d = A.index()
@@ -168,16 +169,17 @@ function A.play(id, cache)
   if A.ENABLED and rec.head then
     if rec.loop then rec.loop:stop() end
     rec.head:stop()
-    rec.head:setVolume(A.VOLUME)
+    local vol = A.VOLUME * (type(gain) == "number" and math.max(0, math.min(1, gain)) or 1) -- xdaud4
+    rec.head:setVolume(vol)
     rec.head:play()
     if rec.loop then
-      rec.loop:setVolume(A.VOLUME)
+      rec.loop:setVolume(vol)
       pending[id] = rec
     end
     playing[id] = rec
   end
   A.stats.played = A.stats.played + 1
-  A.log[#A.log + 1] = { t = now(), id = id, fx = rec.fx, bank = rec.bank, ms = rec.ms }
+  A.log[#A.log + 1] = { t = now(), id = id, fx = rec.fx, bank = rec.bank, ms = rec.ms, gain = gain } -- xdaud4: + gain
   say(("0x%x -> %s fx 0x%x (%d voice%s, %.0f ms%s)"):format(id, rec.bank, rec.fx, rec.voices,
     rec.voices == 1 and "" or "s", rec.ms, rec.loops and ", loops" or ""))
   return true

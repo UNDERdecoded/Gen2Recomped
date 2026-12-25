@@ -202,6 +202,7 @@ function HI.isHubFriend(id) return S.linked[tostring(id)] ~= nil end
 ---------------------------------------------------------------- answers
 
 local function answer(inv, accept)
+  if inv.acct then return require("src.online.accounts.Friends").answerInvite(inv, accept) end -- acct2: a Link Hub name's invite
   if not inv.hubId then return end
   local job = call({ type = "discord_invite_answer", id = inv.hubId, accept = accept and true or false })
   if job then S.side[#S.side + 1] = { job = job, kind = "answer" } end
@@ -248,6 +249,26 @@ function HI.noteFriends(list)
   S.lookupJob = call({ type = "discord_lookup", ids = ids })
 end
 
+-- dinv1: the PC's SDK friends -> the player's own hub record, for their phone
+-- (POPUPS > SHARE FRIENDS). Only ids + names; sent when the list changes and
+-- at most every SYNC_EVERY seconds; an empty list (the setting off) wipes it.
+HI.SYNC_EVERY = 600
+function HI.syncFriends(list, force)
+  if not HI.active() or S.syncJob then return false end
+  local out, keys = {}, {}
+  for _, f in ipairs(type(list) == "table" and list or {}) do
+    if f.id and #out < 300 then
+      out[#out + 1] = { id = tostring(f.id), name = tostring(f.name or "") }
+      keys[#keys + 1] = tostring(f.id) .. "=" .. tostring(f.name or "")
+    end
+  end
+  local key = table.concat(keys, ",")
+  if not force and key == S.syncKey and S.syncAt and S.t - S.syncAt < HI.SYNC_EVERY then return false end
+  S.syncKey, S.syncAt = key, S.t
+  S.syncJob = call({ type = "discord_friends_sync", list = out })
+  return S.syncJob ~= nil
+end
+
 ---------------------------------------------------------------- tick
 
 local function finished(job)
@@ -258,6 +279,10 @@ end
 
 function HI.tick(dt)
   S.t = S.t + (tonumber(dt) or 0)
+  do -- acct2: friends + invites by Link Hub username (no Discord needed)
+    local okF, errF = pcall(function() require("src.online.accounts.Friends").tick(dt) end)
+    if not okF and not S.friendsErr then S.friendsErr = true hlog("friends: %s", tostring(errF)) end
+  end
   local sess = session()
   if sess ~= S.sess then
     -- signed out, or in again (maybe as someone else): start clean
@@ -355,6 +380,14 @@ function HI.tick(dt)
       end
     end
   end
+  if S.syncJob then -- dinv1
+    local done, r, why = finished(S.syncJob)
+    if done then
+      S.syncJob = nil
+      S.synced = r and r.type == "discord_ok" and tonumber(r.friends) or nil
+      if not S.synced then S.syncKey = nil; hlog("friends share: %s", tostring(why or "refused")) end
+    end
+  end
   if S.lookupJob then
     local done, r = finished(S.lookupJob)
     if done then
@@ -367,7 +400,7 @@ end
 function HI.state()
   return { active = HI.active(), contacts = S.contacts, pending = S.pending, why = S.why, lost = S.lost,
            found = S.found, findWhy = S.findWhy, finding = S.findJob ~= nil, lastSend = S.lastSend, dm = S.dm,
-           loading = S.contactsJob ~= nil }
+           loading = S.contactsJob ~= nil, synced = S.synced } -- dinv1: + synced
 end
 
 function HI._reset()

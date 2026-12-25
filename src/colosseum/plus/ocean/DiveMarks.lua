@@ -20,11 +20,13 @@ local sin, cos, pi, max, floor = math.sin, math.cos, math.pi, math.max, math.flo
 
 local FMT = { { "VertexPosition", "float", 3 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "float", 4 } }
 local SH = [[
+varying vec2 vLocal;
+#ifdef PIXEL
+uniform float t; // and2: each uniform only in its stage (both-stage = highp vs mediump: GLES refuses to link)
+#endif
+#ifdef VERTEX
 uniform mat4 viewProj;
 uniform float flipY;
-uniform float t;
-varying vec2 vLocal;
-#ifdef VERTEX
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vLocal = VertexTexCoord.xy * 2.0 - 1.0;

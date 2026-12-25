@@ -809,14 +809,16 @@ end
 -- def = the `models` record entry { id, file, scale?, loop? }; reads the .glb from the
 -- repo data dir (love.filesystem), converts unless the save cache has this SHA-1,
 -- guards against the disc, writes the save cache. -> conv or nil, errors
+M.FOLIAGE2_OLD = { ["models/lib_dry_grass.glb"] = "models/lib_dry_grass_r4.glb", ["models/lib_desert_shrub.glb"] = "models/lib_desert_shrub_r4.glb", ["models/lib_prickly_pear.glb"] = "models/lib_prickly_pear_r4.glb", ["models/lib_reeds.glb"] = "models/lib_reeds_r4.glb" } -- foliage2: FOLIAGE2OFF=1 = the round-4 plant files
 function M.prepare(def, env)
   env = env or {}
   local base = env.base or "src/colosseum/plus/data/"
-  local glb = env.readGlb and env.readGlb(base .. def.file) or fsRead(base .. def.file)
-  if not glb then return nil, { "missing " .. base .. tostring(def.file) } end
+  local file = (os.getenv("FOLIAGE2OFF") == "1" and M.FOLIAGE2_OLD[def.file]) or def.file -- foliage2
+  local glb = env.readGlb and env.readGlb(base .. file) or fsRead(base .. file) -- foliage2: file (was def.file)
+  if not glb then return nil, { "missing " .. base .. tostring(file) } end -- foliage2
   local sha = M.sha1(glb)
   if not env.mtime and love and love.filesystem then
-    local okI, fi = pcall(love.filesystem.getInfo, base .. def.file)
+    local okI, fi = pcall(love.filesystem.getInfo, base .. file) -- foliage2
     env.mtime = okI and fi and fi.modtime or nil
   end
   local opt = ("scale=%s loop=%s"):format(tostring(def.scale or 1), tostring(def.loop ~= false)) -- conversion options (a change converts again)
@@ -933,7 +935,7 @@ function M.changed(content, base)
   if not (love and love.filesystem and content and content.models) then return false end
   base = base or "src/colosseum/plus/data/"
   for id, def in pairs(content.models) do
-    local i = love.filesystem.getInfo(base .. def.file)
+    local i = love.filesystem.getInfo(base .. ((os.getenv("FOLIAGE2OFF") == "1" and M.FOLIAGE2_OLD[def.file]) or def.file)) -- foliage2: the file prepare read
     local mt = i and i.modtime
     local c = M.state.converted[id]
     if c and mt and c.mtime and mt ~= c.mtime then return true, id end

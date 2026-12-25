@@ -461,7 +461,8 @@ function M.animate(fo, dt, moved)
   local sp = fo.speedS or 0
   if b.disc then
     local FA = require("src.colosseum.field.FieldActor")
-    local role = sp < 2 and "idle" or (sp < 45 and "walk" or "run")
+    local runAt = require("src.colosseum.field.ColoWalk1").ON and 30 or 45 -- colowalk1: Wes runs at 43.3 u/s now (Path44's walk/run split n 1.5 = 30.4 u/s)
+    local role = sp < 2 and "idle" or (sp < runAt and "walk" or "run")
     a:setRole(role)
     local cs = role ~= "idle" and FA.clipSpeed(a.m, a.clipIx) or nil
     a.rate = (cs and sp > 1) and max(0.5, min(2.2, sp / cs)) / (FA.CLIP_RATE or 1) or 1 -- fixcore1: the feet still match the ground at the actors' 0.5-a-tick clip rate

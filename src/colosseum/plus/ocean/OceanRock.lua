@@ -371,6 +371,7 @@ function M.extend(f, def, parts)
     end
     if #v > 0 then parts[#parts + 1] = { verts = v, tex = wallS.tex, surface = "ocean_boulders" } end
   end
+  do local okS, OS = pcall(require, "src.colosseum.plus.ocean.OceanSource"); if okS and oc.falls then local okP, p2 = pcall(OS.rockParts, oc, crownS or wallS, parts); if okP and p2 then parts = p2 elseif not okP then M.lastError = tostring(p2) end end end -- falls2: the source basins' rock
   M.stats.builds = M.stats.builds + 1
   M.stats.runs = #(faces or {})
   M.stats.verts = nv
@@ -386,6 +387,7 @@ function M.install()
   LL.extend = function(f, def, parts)
     local out = o(f, def, parts)
     local okC, p2 = pcall(M.extend, f, def, out or parts)
+    do local okS, OS = pcall(require, "src.colosseum.plus.ocean.OceanSource"); if okS then local okL, p3 = pcall(OS.lavaParts, f, def, (okC and p2) or out or parts); if okL and p3 then if okC then p2 = p3 else out = p3 end end end end -- falls2: the lava basins' rock
     if okC and p2 then return p2 end
     if not okC then M.lastError = tostring(p2) end
     return out

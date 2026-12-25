@@ -7,7 +7,8 @@ return {
   kind = "overlay",
   room = "M3_out",
   npcs = {
-    { id = "sq42_tobin", char = 41, x = -96, y = 40, z = 168, f = 90, talk = "sq42.talk_tobin", name = "sq42.tobin_name", when = OFFER },
+    -- town1: -96,168 -> -89,164: no floor under the old spot (off the y 40 ledge; spawn-guard scan, 2026-12-23)
+    { id = "sq42_tobin", char = 41, x = -89, y = 40, z = 164, f = 90, talk = "sq42.talk_tobin", name = "sq42.tobin_name", when = OFFER },
     { id = "sq43_pip", char = 49, x = -80, y = 40, z = 130, f = 90, talk = "sq43.talk_pip", name = "sq43.pip_name", when = OFFER },
   },
 }

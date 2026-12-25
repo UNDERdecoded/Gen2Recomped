@@ -277,6 +277,54 @@ function M.key(f, key)
   return true
 end
 
+-- dinv1: a tap (640 x 480 space): a key = cursor there + A; a button = that
+-- button + A; while the question is up, a tap answers it (A)
+function M.tap(f, x, y)
+  local e = f and f.name31
+  if not e then return false end
+  local ev = f.events
+  if ev and (ev.box or ev.choiceBox) then return M.key(f, "return") end
+  local h = e.hit
+  if not h then return true end
+  for r2, b in pairs(h.btn) do
+    if x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then
+      e.col, e.row = M.BUTTONS, r2
+      return M.key(f, "return")
+    end
+  end
+  if h.x0 then
+    local c, r = math.floor((x - h.x0) / h.cw), math.floor((y - h.y0) / h.ch)
+    if c >= 0 and c < M.BUTTONS and r >= 0 and r <= 3 and e:keyAt(c, r) then
+      e.col, e.row = c, r
+      return M.key(f, "return")
+    end
+  end
+  return true
+end
+
+-- dinv1: a typed character (a PC keyboard's text input): found on either page
+-- (either case) and added
+function M.typeChar(f, ch)
+  local e = f and f.name31
+  if not (e and e.phase == "keys" and type(ch) == "string") then return false end
+  local ev = f.events
+  if ev and (ev.box or ev.choiceBox) then return false end
+  for _, want in ipairs({ ch, ch:upper(), ch:lower() }) do
+    for p = 1, 2 do
+      for r = 1, 4 do
+        for c, x in ipairs(e.rows[p][r] or {}) do
+          if x == want and x ~= " " then
+            if #e.name < e.max then e:add(x) end
+            return true
+          end
+        end
+      end
+    end
+  end
+  if ch == " " or ch == "_" then if #e.name < e.max then e:add(e.space) end return true end
+  return false
+end
+
 -- RECONSTRUCTED: the texture of the same archive whose size is exactly the sprite's (else nil)
 function M.tileFor(ui, sp)
   local own = ui.doc.textures[sp.t]
@@ -343,6 +391,7 @@ function M.draw(f, L)
     local W30 = require("src.colosseum.field.Evo30")
     local sp = e.m and W30.speciesName(f, e.m.species) or ""
     local s = plain((W:text(e.title) or ""):gsub("\1N", sp))
+    if e.titleText then s = e.titleText end -- dinv1: a port caller's own question (the Discord SEARCH)
     ui:text(1, s, te.x, te.y, { color = white })
   end
   -- window 0x6E
@@ -392,6 +441,12 @@ function M.draw(f, L)
       local x2 = { s = be.s, s2 = be.s2, a = be.a, x = math.floor(be.x + be.w / 2 - be.w * k / 2), y = math.floor(be.y + be.h / 2 - be.h * k / 2), w = math.floor(be.w * k), h = math.floor(be.h * k) }
       drawEl(W, ui, x2, math.max(0, 1 - t), tex)
     end
+  end
+  do -- dinv1: where the keys / buttons are, for touch (M.tap), in this 640 x 480 space
+    local h = { cw = M.CELL_W, ch = M.CELL_H, btn = {} }
+    if ce then h.x0, h.y0 = ce.x + ce.w / 2 - M.CELL_W / 2, ce.y + ce.h / 2 - M.CELL_H / 2 end
+    for r2, i in pairs(M.BUTTON_EL) do local b = el(i); if b then h.btn[r2] = { x = b.x, y = b.y, w = b.w, h = b.h } end end
+    e.hit = h
   end
   -- the button labels: the other page's name, BACK, DONE (bottom-aligned in their boxes)
   local labels = { other.name, M.MSG.BACK, M.MSG.DONE }

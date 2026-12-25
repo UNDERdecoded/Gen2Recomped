@@ -69,7 +69,8 @@ function M.speeds(a)
   local wi, ri = Actor.roleClip(m, row, "walk"), Actor.roleClip(m, row, "run")
   local wc, rc = wi and Actor.clip(m, wi), ri and Actor.clip(m, ri)
   if not (wc and rc and (wc.frames or 0) > 0 and (rc.frames or 0) > 0) then return nil end
-  return st[1] / wc.frames, st[2] / rc.frames
+  local add = require("src.colosseum.field.ColoWalk1").frameAdd(row) -- colowalk1: the game's clip length = decoded frames + 1 (Dolphin RAM 9/31, 13/18); XD rows 0
+  return st[1] / (wc.frames + add), st[2] / (rc.frames + add)
 end
 
 -- { v = units per second, role } for a scripted move at speed s, or nil

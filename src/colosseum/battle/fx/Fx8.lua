@@ -20,6 +20,7 @@ local M = {}
 M.OFF = false
 M.SPECIES = true
 M.ENDS = true
+M.CLAMP13 = os.getenv("FX8CLAMP13") == "1" -- cbfx13: the waitLen clamp to s.len (off by default: the code lets the type-1 timer run on)
 M.stats = { species = 0, ends = 0, shorter = 0 }
 
 local function D8(f) return require("src.colosseum.battle.fx.Fx8Import").load(f) end
@@ -132,7 +133,9 @@ function M.install(BA)
       local ok, w = pcall(M.waitLen, app.f, s)
       if ok and w then
         -- the sequence also ends when no record waits or runs (0x801DB988): the earlier of the two
-        if s.len and w > s.len then w = s.len end
+        -- cbfx13: FROM CODE 0x801D842C / 0x801DB988: a running type-1 record keeps the sequence alive past the motion word, so its timer wins (FX8CLAMP13=1 = old clamp to s.len)
+        if M.CLAMP13 and s.len and w > s.len then w = s.len end
+        if w > (s.len or 0) then M.stats.longer = (M.stats.longer or 0) + 1 end -- cbfx13
         s.waitLen = w
         M.stats.ends = M.stats.ends + 1
         if w < (s.len or 0) then M.stats.shorter = M.stats.shorter + 1 end

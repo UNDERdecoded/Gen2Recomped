@@ -28,6 +28,7 @@ M.BUDGET = 700
 M.PHONE_BUDGET = 260
 M.GHOST = { 0.74, 0.88, 1.0, 0.5 }
 M.BATCHED = true -- build6: the pieces baked into per-base batches drawn by the ghost shader (outpost/OutpostGhost); false = round 5's tinted single draws
+M.SOLID = true -- obase1 (user 2026-12-23: "don't have them ghosted"): visited bases are ordinary SOLID pieces (the road's own draw path, their colours / materials) that Wes walks on and is stopped by (outpost/OutpostVisitSolid1); the name plate stays. false = build6's ghost batches
 M.MARK_NEAR = 900
 M.ghosts = {}     -- { id, name, fr, cx, cz, y, top, actors, n, cut }
 M.st, M.room, M.built = nil, nil, -1
@@ -45,8 +46,29 @@ function M.clear()
       if st and st.decor then for i = #st.decor, 1, -1 do if st.decor[i] == a then table.remove(st.decor, i); break end end end
     end
     pcall(function() require("src.colosseum.plus.outpost.OutpostGhost").release(g) end) -- build6: the base's merged ghost batches
+    pcall(function() require("src.colosseum.plus.outpost.OutpostVisitBatch3").release(g) end) -- obase3
   end
   M.ghosts = {}
+  pcall(function() require("src.colosseum.plus.outpost.OutpostVisitSolid1").clear() end) -- obase1: the visited bases' collision
+end
+
+-- build11: an off-lot base's own claim spot (a pseudo lot { id, x, z, own = true }) when it keeps clear of your base and of
+-- the visiting bases already placed (plots never overlap: centre distance >= both plots + a gap); nil = take a lot instead
+M.OWN_GAP = 40
+function M.ownSpot(b, mine, placed, def)
+  if not (b and type(b.x) == "number" and type(b.z) == "number") then return nil end
+  local P = tonumber(b.plot) or (D.RULES and D.RULES.plot) or 96
+  if def and def.bores11 then local okH, H16 = pcall(require, "src.colosseum.plus.road.RoadBoreHill16"); if okH and H16.plotHits(def, b.x, b.z, P + 20) then return nil end end -- roads16: never in a road's outcrop rock (a free lot instead)
+  local function clear(x, z, p2)
+    local need = P + (tonumber(p2) or (D.RULES and D.RULES.plot) or 96) + M.OWN_GAP
+    return math.abs(b.x - x) >= need or math.abs(b.z - z) >= need
+  end
+  if mine and type(mine.x) == "number" and not clear(mine.x, mine.z, mine.plot) then return nil end
+  for _, a in ipairs(placed or {}) do
+    local ab = a.e.base
+    if not clear(ab.x + a.dx, ab.z + a.dz, ab.plot) then return nil end
+  end
+  return { id = "own:" .. tostring(b.x) .. "," .. tostring(b.z), x = b.x, z = b.z, own = true }
 end
 
 -- which lot each base stands on: { { e, dx, dz, lot } } (pure: tests)
@@ -61,7 +83,9 @@ function M.assign(def, mine, list, maxBases)
     local b = e.base
     local l0 = Op.lotAt(def, b.x, b.z, 0)
     local pick, dx, dz = nil, 0, 0
-    if l0 and not used[l0] then pick = l0
+    local own = (not l0) and M.ownSpot(b, mine, out, def) or nil -- roads16: def (outcrops); build11: a base claimed off the lots (claim anywhere) stands at its real claim spot when that is clear
+    if own then pick = own
+    elseif l0 and not used[l0] then pick = l0
     else
       for _, l in ipairs(lots) do if not used[l] then pick = l; break end end
       if pick then
@@ -91,8 +115,11 @@ function M.build(st, f)
   M.st = st
   local Op = OP()
   local room = Op.roomName(st)
-  local list = On.roadBases(room)
+  local Peer = require("src.colosseum.plus.outpost.OutpostPeer1") -- obase1: the players you are online with first (world service / co-op team), then the hub's
+  local list = Peer.merge(Peer.roadBases(room), On.enabled() and On.roadBases(room) or {})
   if #list == 0 then return end
+  local solid = M.SOLID
+  local okB13, B13 = pcall(require, "src.colosseum.plus.outpost.OutpostB13") -- (BUILD-13's game objects: hidden when this player's cache lacks the model)
   local o = Op.state()
   local mine = o and S.base(o, room)
   local RD = require("src.colosseum.plus.road.RoadDecor")
@@ -103,19 +130,22 @@ function M.build(st, f)
     local e, b = asg.e, asg.e.base
     if budget <= 0 then M.stats.skipped = M.stats.skipped + 1; break end
     local cx, cz = b.x + asg.dx, b.z + asg.dz
-    local g = { id = e.id, name = e.name, fr = On.isFriend(e.id), cx = cx, cz = cz, actors = {}, n = 0, top = 30 }
+    local g = { id = e.id, name = e.name, fr = On.isFriend(e.id), cx = cx, cz = cz, actors = {}, n = 0, top = 30, peer = e.peer, solid = solid }
     local datum = Op.datum(st, { x = cx, z = cz })
     g.y = datum
+    local recs = {} -- obase1: { p, a } for the walk / collision index
     for _, p in ipairs(b.pieces) do
       if budget <= 0 then g.cut = true; M.stats.cut = M.stats.cut + 1; break end
       local bd = D.BUILD[p.b]
+      if bd and bd.game and okB13 and B13 and B13.available then local okA, av = pcall(B13.available, f, bd); if okA and not av then bd = nil end end -- obase1: a game object this cache can't draw is skipped
       if bd then
         local px, pz = p.x + asg.dx, p.z + asg.dz
         local a = RD.place(st, f, okC and content or nil, bd.piece, px, pz, (p.r or 0) * 90, bd.scale or 1, false)
-        if a and M.BATCHED then for i = #st.decor, 1, -1 do if st.decor[i] == a then table.remove(st.decor, i); break end end end -- build6: not a road decor piece - drawn by the base's ghost batches (outpost/OutpostGhost)
+        if a and M.BATCHED and not solid then for i = #st.decor, 1, -1 do if st.decor[i] == a then table.remove(st.decor, i); break end end end -- build6: not a road decor piece - drawn by the base's ghost batches (outpost/OutpostGhost) (obase1: solid bases stay in the road's draw)
         if a then
-          a.noMerge, a.outpost, a.obGhost = true, true, true
-          a.lodKeep, a.drawFar = true, 1600
+          a.noMerge, a.outpost, a.obGhost = true, true, (not solid) or nil
+          a.lodKeep, a.drawFar = true, solid and 2600 or 1600
+          if solid then a.obVisit = true; pcall(function() Op.tagKinds(f, a.m) end) end -- obase1
           local q = { x = px, z = pz, r = p.r, ry = p.ry, rx = p.rx, rz = p.rz, sx = p.sx, sy = p.sy, sz = p.sz, mx = p.mx, y = p.y }
           if p.dy then
             a.y = datum + p.dy
@@ -127,8 +157,12 @@ function M.build(st, f)
             a.world = function() return W0 end
           end
           local tr, tg, tb = D.tintOf(p)
-          if not M.BATCHED then ghostDraw(a, tr and { tr, tg, tb } or nil) end -- (build6: the round-5 tint only when the batches are off)
+          if solid then
+            if tr then local orig = a.draw; rawset(a, "draw", function(self, ...) love.graphics.setColor(tr, tg, tb, 1); local ok, er = pcall(orig, self, ...); love.graphics.setColor(1, 1, 1, 1); if not ok then error(er, 0) end end) end -- obase1: the owner's colour, as on their own base (Outpost.spawnPiece)
+          elseif not M.BATCHED then ghostDraw(a, tr and { tr, tg, tb } or nil) end -- (build6: the round-5 tint only when the batches are off)
+          recs[#recs + 1] = { p = q, a = a, b = p.b } -- obase1 (q has no build id: it rides beside)
           g.actors[#g.actors + 1] = a
+          if solid then g.vb3 = g.vb3 or {}; g.vb3[#g.vb3 + 1] = { a = a, p = p, bd = bd, dy = (a.y or datum) - datum } end -- obase3: the static pieces are baked into per-base batches (outpost/OutpostVisitBatch3)
           g.n = g.n + 1
           budget = budget - 1
           g.top = max(g.top, (a.y - datum) + (bd.h or 14) * (p.sy or 1))
@@ -141,7 +175,10 @@ function M.build(st, f)
     g.wx, g.wz = wx, wz
     g.entry = { id = "ob_visit_" .. e.id, x = wx, z = wz, y = datum + 10, uxHint = { icon = "hand", verb = "LOOK", y = 34 }, visit = g }
     g.entry.canA = function() return Op.target == g.entry end
-    if M.BATCHED then require("src.colosseum.plus.outpost.OutpostGhost").queue(g, g.actors) end -- build6: baked into per-base batches over the next frames (tick)
+    if M.BATCHED and not solid then require("src.colosseum.plus.outpost.OutpostGhost").queue(g, g.actors) end -- build6: baked into per-base batches over the next frames (tick) (obase1: not for solid bases)
+    if solid then local VS = require("src.colosseum.plus.outpost.OutpostVisitSolid1"); VS.add(st, VS.baseOf(g, recs, b.plot, b), datum) end -- obase1: walk / collide (obase2: + b = the dug land)
+    pcall(function() require("src.colosseum.plus.outpost.OutpostDoor14").visited(st, g, recs) end) -- build14: the visited base's room furniture draws only inside its room
+    if solid then pcall(function() require("src.colosseum.plus.outpost.OutpostVisitBatch3").queue(g) end) end -- obase3: bake queue (phone budget)
     M.ghosts[#M.ghosts + 1] = g
     On.met(e.id)
     M.stats.pieces = M.stats.pieces + g.n
@@ -156,20 +193,26 @@ function M.tick(f, dt)
   On.tick(dt)
   local Op = OP()
   local st = Op.st
-  if not (st and Op.road(f) == st and Op.buildable(st)) then
-    if M.st and M.st ~= st then M.ghosts, M.st, M.built = {}, nil, -1 end
+  local onRoad = st and Op.road(f) == st and Op.buildable(st)
+  local Peer = require("src.colosseum.plus.outpost.OutpostPeer1")
+  do local okP, eP = pcall(Peer.tick, dt, onRoad and Op.roomName(st) or nil); if not okP then Op.lastError = "peer " .. tostring(eP) end end -- obase1: bases of the players you are online with (any world, not only the hub)
+  if not onRoad then
+    if M.st and M.st ~= st then for _, g in ipairs(M.ghosts) do pcall(function() require("src.colosseum.plus.outpost.OutpostVisitBatch3").release(g) end) end; M.ghosts, M.st, M.built = {}, nil, -1; pcall(function() require("src.colosseum.plus.outpost.OutpostVisitSolid1").clear() end) end -- obase3: (release the batches first)
     M.menu = nil
     return
   end
   local room = Op.roomName(st)
-  if not On.enabled() then if #M.ghosts > 0 then M.clear(); M.built = -1 end; return end
-  On.wantRoad(room)
-  if M.st ~= st or M.built ~= On.version then
-    M.built = On.version
+  local hubOn = On.enabled()
+  if not hubOn and not Peer.enabled() then if #M.ghosts > 0 then M.clear(); M.built = -1 end; return end -- obase1: the hub off (or none) no longer hides the world players' bases
+  if hubOn then On.wantRoad(room) end
+  local ver = On.version .. ":" .. Peer.version -- obase1
+  if M.st ~= st or M.built ~= ver then
+    M.built = ver
     local ok, e = pcall(M.build, st, f)
     if not ok then Op.lastError = "visit " .. tostring(e) end
   end
-  if M.BATCHED and #M.ghosts > 0 then local okB, eB = pcall(require("src.colosseum.plus.outpost.OutpostGhost").bakeStep, M.ghosts); if not okB then Op.lastError = "ghost bake " .. tostring(eB) end end -- build6
+  if M.BATCHED and not M.SOLID and #M.ghosts > 0 then local okB, eB = pcall(require("src.colosseum.plus.outpost.OutpostGhost").bakeStep, M.ghosts); if not okB then Op.lastError = "ghost bake " .. tostring(eB) end end -- build6
+  if M.SOLID and #M.ghosts > 0 then local okV, eV = pcall(require("src.colosseum.plus.outpost.OutpostVisitBatch3").bakeStep, M.ghosts, st); if not okV then Op.lastError = "visit bake " .. tostring(eV) end end -- obase3
   M.syncT = (M.syncT or 0) + dt
   if M.syncT > 2 then
     M.syncT = 0
@@ -226,7 +269,7 @@ function M.choose(f, id)
   elseif id == "hide" then
     On.hide(g.id); M.stats.hides = M.stats.hides + 1; toast(g.name .. "'s outpost is hidden. It will not appear again.")
   elseif id == "report" then
-    On.report("base", g.id); On.hide(g.id); M.stats.reports = M.stats.reports + 1; toast("Thank you. The report went to the Link Hub, and the outpost is hidden for you.")
+    if not g.peer then On.report("base", g.id) end; On.hide(g.id); -- obase1: a world player's base is hidden for you (not a hub owner id) M.stats.reports = M.stats.reports + 1; toast("Thank you. The report went to the Link Hub, and the outpost is hidden for you.")
   end
   M.menu = nil
   return true
@@ -259,8 +302,9 @@ function M.input0(f, kind, a, x, y)
 end
 
 -- build6: the ghost bases in the 3D pass (Outpost.draw3d's "-- build6" line): per-base batches, ghost shader, depth pre-pass
-function M.draw3d(f, vp, view)
-  if not M.BATCHED or #M.ghosts == 0 then return 0 end
+function M.draw3d(f, vp, view, opts)
+  if M.SOLID and #M.ghosts > 0 then return require("src.colosseum.plus.outpost.OutpostVisitBatch3").draw(M.ghosts, vp, view, opts) end -- obase3: solid bases' static pieces as per-base batches (the rest draws with the road)
+  if not M.BATCHED or M.SOLID or #M.ghosts == 0 then return 0 end -- (obase1: solid bases draw with the road)
   return require("src.colosseum.plus.outpost.OutpostGhost").draw(M.ghosts, vp, view)
 end
 
@@ -272,8 +316,9 @@ function M.draw(f, L, sc)
   local Sk = require("src.colosseum.plus.outpost.OutpostSkin")
   local p = f.player
   G.push("all")
+  local DO14 = package.loaded["src.colosseum.plus.outpost.OutpostDoor14"] -- obase2: inside a room (high in the pocket) no name plate floats in the black
   for _, g in ipairs(M.ghosts) do
-    if g.wx and (g.wx - p.x) ^ 2 + (g.wz - p.z) ^ 2 < M.MARK_NEAR * M.MARK_NEAR then
+    if g.wx and not (DO14 and DO14.inside) and (g.wx - p.x) ^ 2 + (g.wz - p.z) ^ 2 < M.MARK_NEAR * M.MARK_NEAR then
       local sx, sy = Op.project(f, g.wx, g.y + g.top + 16, g.wz)
       local bx, by = Op.project(f, g.wx, g.y + g.top + 2, g.wz)
       M.lastPlate = { sx, sy, g.top, bx, by }

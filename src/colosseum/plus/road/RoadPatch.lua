@@ -307,6 +307,7 @@ function R.enterSegment(session, f, def)
   -- round 6: the segment heads the way the world map shows (road/RoadFrame)
   local frame = require("src.colosseum.plus.road.RoadFrame").of(def, f)
   pcall(function() require("src.colosseum.plus.road.RoadOffroad1").keep(def) end) -- offroad1: the room's placements the off-road shaping keeps clear (road/RoadOffroad1)
+  do local okB, eB = pcall(function() require("src.colosseum.plus.road.RoadBore11").plan(def) end); if not okB then require("src.colosseum.plus.road.RoadBore11").stats.err = tostring(eB) end end -- build11: the road's tunnels / walk-in caves (road/RoadBore11)
   local seg = Terrain.segment(def.segment, frame)
   local stream = RS.new(seg)
   local st = { f = f, rec = f.rec, session = session, mode = "ride", v = 0, heading = 0, odometer = 0, rideSteps = 0,
@@ -684,7 +685,7 @@ function R.update(st, dt)
     fx, fz = math.sin(st.heading), math.cos(st.heading)
     local tx, tz = st.x + fx * v * dt, st.z + fz * v * dt
     local px, pz = st.coll:pushWalls(tx, st.y, tz, 7, 17)
-    if math.abs(px - tx) + math.abs(pz - tz) > 0.01 then v = v * 0.5; st.bumps = (st.bumps or 0) + 1 end -- a bounce, no damage
+    if math.abs(px - tx) + math.abs(pz - tz) > 0.01 then local okB, vb = pcall(require("src.colosseum.plus.road.RoadBore11").bump, st, st.x, st.z, tx, tz, px, pz, v, dt, steer, R.TURN); v = (okB and vb) or v * 0.5; st.bumps = (st.bumps or 0) + 1 end -- a bounce, no damage (build15: scrape keeps the share let through + pivot when pinned, road/RoadBore11.bump)
     local moved = math.sqrt((px - st.x) ^ 2 + (pz - st.z) ^ 2)
     st.x, st.z, st.v = px, pz, v
     st.y = st.coll:sample(st.x, st.z)
@@ -905,6 +906,7 @@ function R.draw3d(self, L)
     local before = g.getStats()
     if self.room then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light.lights }) end
     do local OPit = package.loaded["src.colosseum.plus.outpost.OutpostPit"]; if OPit and st then local okP, eP = pcall(OPit.draw, self, st, vp, view); if not okP then OPit.stats.err = tostring(eP) end end end -- build4: outpost basements cut into the land, the editor's yard (plus/outpost/OutpostPit)
+    if st and st.isSegment then local okB11, eB11 = pcall(require("src.colosseum.plus.road.RoadBore11").draw, self, st, vp, view); if not okB11 then require("src.colosseum.plus.road.RoadBore11").stats.err = tostring(eB11) end end -- build11: the tunnels' / caves' rock shells + cutaway (road/RoadBore11)
     local tp = 0
     if st and st.decor then for _, a in ipairs(st.decor) do if not a.hidden and not a.merged and not Gfx.lodSkip(a) then a:draw(vp, view, opts) end end end -- road3: the roadside / biome / seabed pieces (no longer field people); road4: merged ones below
     if st and st.merge then pcall(require("src.colosseum.plus.road.RoadMerge").draw, st, self, vp, view, opts) end -- road4: the baked static decor (road/RoadMerge)

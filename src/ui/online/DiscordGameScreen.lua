@@ -27,7 +27,14 @@ function M.open(game)
   self.width, self.height = WorldUi.surface()
   self.style = WorldUi.style(game)
   local narrow = self.width <= 176 -- a Game Boy line (20 tiles)
-  self.menu = Menu.new({ maxName = narrow and 8 or 12, narrow = narrow })
+  self.menu = Menu.new({ maxName = narrow and 8 or 12, narrow = narrow,
+    openAccount = function() require("src.ui.online.AccountScreen").open(game, {}) end, -- acct2: LINK HUB NAME
+    -- dinv1: SEARCH types on this cartridge's own naming keyboard (Red's /
+    -- Crystal's grid, Emerald's / FireRed's pages, Platinum's, Black's)
+    keyboard = function(spec, done)
+      require("src.ui.Screens").push(game, "NamingScreen", { title = spec.title, maxLen = spec.max or 10,
+        default = "", onDone = function(name) done(name) end })
+    end })
   game.stack:push(self)
   return self
 end

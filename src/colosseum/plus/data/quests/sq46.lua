@@ -34,7 +34,7 @@ return {
     { id = "board", text = "step_board", flag = "asked", where = { room = "S1_out", x = 130, z = 20 } },
     { id = "rusk", text = "step_rusk", flag = "beat_rusk", where = { room = "S1_out", x = 106, z = 30 } },
     { id = "voss", text = "step_voss", flag = "beat_voss", where = { room = "M2_out", x = 40, z = -240 } },
-    { id = "esker", text = "step_esker", flag = "beat_esker", where = { room = "M1_out", x = 14, z = 316 } },
+    { id = "esker", text = "step_esker", flag = "beat_esker", where = { room = "M1_out", x = 96, z = 318 } }, -- townfit2: follows ESKER (was 14,316)
   },
   scripts = {
     board = function(p)

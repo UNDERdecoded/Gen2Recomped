@@ -19,9 +19,13 @@ M.stats = { draws3d = 0, draws2d = 0, verts = 0, shaderError = nil }
 local sin, cos, sqrt, max, min = math.sin, math.cos, math.sqrt, math.max, math.min
 
 local SH = [[
+#ifdef VERTEX
+// and2: each uniform only in the stage that uses it (both-stage declarations = highp vs mediump: GLES refuses to link)
 uniform mat4 viewProj;
 uniform float flipY;
+#else
 uniform vec3 tint;
+#endif
 #ifdef VERTEX
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {

@@ -35,7 +35,9 @@ function M.list(g, f)
   local chip = g.chips[g.chip] or g.chips[1]
   local all = g.items(chip and chip.id or "all", f) or {}
   local q = g.search and g.search:lower() or ""
+  if g.follow and q == "" then local t = g.follow; g.follow = nil; for i, it in ipairs(all) do if it.title == t then g.sel = i; break end end end -- build10
   if q == "" then g.cur = all; return all end
+  g.follow = nil
   local out = {}
   for _, it in ipairs(all) do if tostring(it.title or ""):lower():find(q, 1, true) or tostring(it.tags or ""):lower():find(q, 1, true) then out[#out + 1] = it end end
   g.cur = out
@@ -59,6 +61,26 @@ local function modelOf(f, ref, scale)
   end
   return m or nil
 end
+-- build12: the eye distance that fits a box (its 8 corners, projected) in a square 36 deg view turned `ang`, looking down
+-- `pitch` -> dist, the box's half-size
+M.FIT_T = math.tan(math.rad(18)) * 0.92 -- (an 8 % margin)
+function M.fitDist(bmin, bmax, ang, pitch)
+  local cx, cy, cz = (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2, (bmin[3] + bmax[3]) / 2
+  local cp, sp, ca, sa = math.cos(pitch), math.sin(pitch), math.cos(ang), math.sin(ang)
+  local e = { sa * cp, sp, ca * cp }        -- toward the eye
+  local rt = { ca, 0, -sa }                 -- screen right
+  local up = { -sp * sa, cp, -sp * ca }     -- screen up
+  local dist, half = 1, 0
+  for i = 0, 7 do
+    local d = { ((i % 2 == 0) and bmin[1] or bmax[1]) - cx, ((floor(i / 2) % 2 == 0) and bmin[2] or bmax[2]) - cy, ((floor(i / 4) == 0) and bmin[3] or bmax[3]) - cz }
+    local xv = d[1] * rt[1] + d[3] * rt[3]
+    local yv = d[1] * up[1] + d[2] * up[2] + d[3] * up[3]
+    local zv = d[1] * e[1] + d[2] * e[2] + d[3] * e[3]
+    dist = max(dist, zv + max(math.abs(xv), math.abs(yv)) / M.FIT_T)
+    half = max(half, math.sqrt(d[1] * d[1] + d[2] * d[2] + d[3] * d[3]))
+  end
+  return dist + 1, half
+end
 -- render `ref` turned `ang` into canvas c (size px)
 local function render(f, c, m, scale, ang, dark)
   local g = love.graphics
@@ -66,12 +88,16 @@ local function render(f, c, m, scale, ang, dark)
   local info = (m.piece and m.piece.info) or m.rec or {}
   local bmin, bmax = info.bmin or { -10, 0, -10 }, info.bmax or { 10, 20, 10 }
   local cx, cy, cz = (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2, (bmin[3] + bmax[3]) / 2
-  local r = max(bmax[1] - bmin[1], bmax[2] - bmin[2], bmax[3] - bmin[3]) * (scale or 1) * 0.5
-  local dist = r * 2.6 + 4
-  local ex, ez = cx + sin(ang) * dist, cz + cos(ang) * dist
-  local view = MM.lookAt(ex, cy + r * 0.9, ez, cx, cy, cz)
+  -- build12 (tall thin models - the lantern post, the stair flight, tools - ran off the card's top and bottom): the
+  -- distance fits the box's projected size at a fixed 19 deg look-down, whatever its shape and turn. The box is the mesh's
+  -- own (a disc cut's info is already scaled; an original .glb ignores `scale`), so `scale` no longer enters.
+  local pitch = math.rad(19)
+  local cp, sp = math.cos(pitch), math.sin(pitch)
+  local dist, r = M.fitDist(bmin, bmax, 0.7, pitch) -- (fitted at the card's resting turn; the spin keeps that distance)
+  local ex, ez = cx + sin(ang) * dist * cp, cz + cos(ang) * dist * cp
+  local view = MM.lookAt(ex, cy + dist * sp, ez, cx, cy, cz)
   local w, h = c:getWidth(), c:getHeight()
-  local proj = MM.perspective(math.rad(36), w / h, 0.5, dist * 4 + 50)
+  local proj = MM.perspective(math.rad(36), w / h, 0.5, dist * 2 + r * 4 + 50)
   local lights = dark and { amb = { 0.02, 0.02, 0.03 }, inf = {} } or { amb = { 0.55, 0.55, 0.55 }, inf = { { 0.4, 0.7, 0.5, 0.78, 0.74, 0.66 } } }
   g.push("all")
   g.origin(); g.setScissor()
@@ -121,12 +147,13 @@ function M.layout(g, r, sc)
   local detH = (not wide and not g.compact) and floor(min(170 * sc, h * 0.38)) or 0
   lay.det = wide and { x + w - detW, y + chipH + 6, detW, h - chipH - 6 } or (detH > 0 and { x, y + h - detH, w, detH } or nil)
   local gx, gy = x, y + chipH * (g.compact and 2 or 1) + 8
+  if not g.compact and (g.chipRows or 1) > 1 then gy = gy + (chipH + 2) * (g.chipRows - 1); if lay.det and wide then lay.det[2] = lay.det[2] + (chipH + 2) * (g.chipRows - 1); lay.det[4] = lay.det[4] - (chipH + 2) * (g.chipRows - 1) end end -- build10: the chips wrap to a second row (DECOR / TOOLS / MATERIALS were cut off)
   local gw = w - detW - (wide and 8 or 0)
   local gh = h - (gy - y) - detH - (detH > 0 and 6 or 0)
   local cw = floor((g.cardW or (g.compact and 96 or 124)) * sc) -- build6: a grid may ask for bigger cards (the HUB board: g.cardW)
   local cols = max(g.compact and 2 or 2, floor(gw / cw))
   cw = floor(gw / cols)
-  local ch = floor(cw * (g.compact and 1.12 or 1.18))
+  local ch = floor(cw * (g.compact and 1.12 or (g.short and 1.0 or 1.18))) -- build10: g.short (a phone): flatter cards, two rows fit
   if g.cardW and ch * 2 > gh and gh > 0 then ch = max(floor(gh / 2), floor(cw * 0.9)) end -- build6: two rows of big cards fit (a short phone panel: one row scrolls)
   lay.textK = g.cardW and max(1, min(1.35, cw / (124 * sc))) or 1 -- build6: the card's name / facts grow with it
   lay.grid = { gx, gy, gw, gh }
@@ -155,12 +182,103 @@ function M.costChip(f, id, n, have, x, y, sc)
   return s + 4 + Sk.width(f, t, sc * 0.85) + 6
 end
 
+-- build10 ("costs shown against what you have"): a cost's readable name, and the DETAIL panel's recipe table
+function M.matName(id)
+  id = tostring(id or "")
+  local okD, D = pcall(require, "src.colosseum.plus.outpost.OutpostData")
+  if okD and D then
+    if D.MAT and D.MAT[id] then return D.MAT[id].name end
+    if id:sub(1, 2) == "b:" and D.BUILD and D.BUILD[id:sub(3)] then return tostring(D.BUILD[id:sub(3)].name or id:sub(3)):upper() .. " KIT" end
+    if id:sub(1, 2) == "t:" and D.TOOL and D.TOOL[id:sub(3)] then return tostring(D.TOOL[id:sub(3)].name or id:sub(3)):upper() end
+  end
+  return ((id:gsub("^[bt]:", "")):gsub("_", " "):upper())
+end
+-- rows: [swatch] NAME ........ have / need; then YOU HAVE EVERYTHING / "SHORT: n NAME" -> the next free y
+function M.recipeRows(f, it, x, y, w, yMax, sc)
+  local G = love.graphics
+  local rows = {}
+  for _, inf in ipairs(it.info or {}) do if inf.kind == "cost" then rows[#rows + 1] = inf end end
+  if #rows == 0 then return y end
+  local s = 0.8 * sc
+  local lh = max(Sk.lineH(f, s) + 3, floor(14 * sc))
+  if y + lh > yMax then return y end
+  Sk.text(f, "NEEDS", x, y, { scale = s, color = Sk.COL.dim }); Sk.text(f, "HAVE / NEED", x, y, { scale = s, color = Sk.COL.dim, align = "right", w = w })
+  y = y + lh
+  local missing = {}
+  for _, inf in ipairs(rows) do
+    if y + lh > yMax then break end
+    local short = inf.have ~= nil and inf.have < inf.n
+    local sw = floor(11 * sc)
+    local c = hexc(MATCOL[inf.id] or "#888888")
+    G.setColor(c); G.rectangle("fill", x, y + 2, sw, sw, 2, 2); G.setColor(0, 0, 0, 0.6); G.rectangle("line", x, y + 2, sw, sw, 2, 2); G.setColor(1, 1, 1, 1)
+    local hv = inf.have ~= nil and (tostring(inf.have) .. " / " .. tostring(inf.n)) or tostring(inf.n)
+    local hw = Sk.width(f, hv, s)
+    Sk.text(f, M.matName(inf.id), x + sw + 5, y, { scale = s, color = Sk.COL.text, w = w - sw - hw - 12, fit = true })
+    Sk.text(f, hv, x, y, { scale = s, color = short and Sk.COL.red or Sk.COL.green, align = "right", w = w })
+    if short then missing[#missing + 1] = (inf.n - inf.have) .. " " .. M.matName(inf.id) end
+    y = y + lh
+  end
+  if y + lh <= yMax then
+    local msg = #missing == 0 and "YOU HAVE EVERYTHING" or ("SHORT: " .. table.concat(missing, ", "))
+    for _, wl in ipairs(Sk.wrap(f, msg, w, s)) do
+      if y + lh > yMax then break end
+      Sk.text(f, wl, x, y, { scale = s, color = #missing == 0 and Sk.COL.green or Sk.COL.red }); y = y + lh
+    end
+  end
+  return y
+end
+
+-- build10: drawn icons for the cards that are not items (BAG: the POKeMON to throw, the builder level)
+function M.drawIcon(f, kind, cx, cy, r, sc, it)
+  local G = love.graphics
+  if kind == "ball" then
+    G.setColor(0.95, 0.25, 0.2); G.arc("fill", cx, cy, r, math.pi, 2 * math.pi)
+    G.setColor(0.96, 0.96, 0.96); G.arc("fill", cx, cy, r, 0, math.pi)
+    G.setColor(0.08, 0.08, 0.08); G.setLineWidth(max(1, r * 0.09)); G.circle("line", cx, cy, r); G.line(cx - r, cy, cx + r, cy)
+    G.setColor(0.96, 0.96, 0.96); G.circle("fill", cx, cy, r * 0.26); G.setColor(0.08, 0.08, 0.08); G.circle("line", cx, cy, r * 0.26)
+    G.setColor(1, 1, 1, 0.35); G.circle("fill", cx - r * 0.4, cy - r * 0.45, r * 0.18)
+  elseif kind == "level" then
+    local k = max(0, min(1, (it and it.frac) or 0))
+    G.setLineWidth(max(2, r * 0.16))
+    G.setColor(0, 0, 0, 0.45); G.circle("line", cx, cy, r)
+    G.setColor(Sk.COL.gold); if k > 0 then G.arc("line", "open", cx, cy, r, -math.pi / 2, -math.pi / 2 + k * 2 * math.pi, 40) end
+    local ts = r / 16
+    Sk.text(f, tostring((it and it.level) or "?"), cx - r, cy - Sk.lineH(f, ts) / 2, { scale = ts, align = "center", w = r * 2, color = Sk.COL.gold })
+  elseif kind == "ring" then -- build12: a gauge ring with a short label (BASE power / pieces, MISSIONS progress)
+    local k = max(0, min(1, (it and it.frac) or 0))
+    G.setLineWidth(max(2, r * 0.18))
+    G.setColor(0, 0, 0, 0.45); G.circle("line", cx, cy, r)
+    if k >= 1 then G.setColor(Sk.COL.green) else G.setColor(Sk.COL.gold) end
+    if k > 0 then G.arc("line", "open", cx, cy, r, -math.pi / 2, -math.pi / 2 + k * 2 * math.pi, 40) end
+    local txt = tostring((it and it.ringText) or "")
+    local ts = r / 16
+    while ts > r / 40 and Sk.width(f, txt, ts) > r * 1.6 do ts = ts * 0.85 end
+    Sk.text(f, txt, cx - r, cy - Sk.lineH(f, ts) / 2, { scale = ts, align = "center", w = r * 2, color = k >= 1 and Sk.COL.green or Sk.COL.gold })
+  elseif kind == "net" then -- build12: a globe (ONLINE), lit when on
+    local on = it and it.netOn
+    G.setColor(on and 0.25 or 0.18, on and 0.55 or 0.22, on and 0.85 or 0.28, 1); G.circle("fill", cx, cy, r)
+    G.setColor(on and 0.75 or 0.45, on and 0.95 or 0.5, on and 1 or 0.55, 1); G.setLineWidth(max(1, r * 0.07))
+    G.circle("line", cx, cy, r); G.ellipse("line", cx, cy, r * 0.45, r); G.line(cx - r, cy, cx + r, cy)
+    G.line(cx - r * 0.87, cy - r * 0.5, cx + r * 0.87, cy - r * 0.5); G.line(cx - r * 0.87, cy + r * 0.5, cx + r * 0.87, cy + r * 0.5)
+    G.setColor(1, 1, 1, 0.25); G.circle("fill", cx - r * 0.4, cy - r * 0.45, r * 0.2)
+  end
+  G.setLineWidth(1); G.setColor(1, 1, 1, 1)
+end
+
 function M.draw(g, f, r, sc, now)
   local G = love.graphics
   now = now or love.timer.getTime()
   M.stats.draws = M.stats.draws + 1
   local list = M.list(g, f)
   if g.sel > #list then g.sel = max(1, #list) end
+  do -- build10: how many chip rows the labels need (at most 2 beside the search box)
+    local lim = r[3] - (g.compact and 0 or floor(150 * sc))
+    local function count(k) local cx0, rows = r[1], 1; for _, c in ipairs(g.chips) do local w = floor(Sk.width(f, c.label, sc * k) + 18 * sc * k / 0.85); if cx0 + w > r[1] + lim then rows = rows + 1; cx0 = r[1] end; cx0 = cx0 + w + 3 end; return rows end
+    g.chipK = 0.85
+    local rows = count(0.85)
+    if rows > 2 then g.chipK = 0.7; rows = count(0.7) end -- (a phone: smaller chip labels before any chip is lost)
+    g.chipRows = min(rows, 2)
+  end
   local lay = M.layout(g, r, sc)
   g.lay, g.hits = lay, {}
   -- chips (+ the search box)
@@ -168,9 +286,10 @@ function M.draw(g, f, r, sc, now)
   local cy = lay.chipY
   local chipsW = r[3] - (g.compact and 0 or floor(150 * sc))
   for i, c in ipairs(g.chips) do
-    local w = floor(Sk.width(f, c.label, sc * 0.85) + 18 * sc)
-    if cx + w > r[1] + chipsW then cx = r[1]; cy = cy + lay.chipH + 2; if not g.compact then break end end
-    local rr = Sk.button(f, cx, cy, w, lay.chipH, c.label, sc * 0.85, g.chip == i)
+    local ck = g.chipK or 0.85 -- build10
+    local w = floor(Sk.width(f, c.label, sc * ck) + 18 * sc * ck / 0.85)
+    if cx + w > r[1] + chipsW then cx = r[1]; cy = cy + lay.chipH + 2; if not g.compact and cy > lay.chipY + (lay.chipH + 2) * ((g.chipRows or 1) - 1) then break end end -- build10: up to chipRows rows
+    local rr = Sk.button(f, cx, cy, w, lay.chipH, c.label, sc * ck, g.chip == i)
     rr.chip = i
     g.hits[#g.hits + 1] = rr
     cx = cx + w + 3
@@ -215,6 +334,7 @@ function M.draw(g, f, r, sc, now)
         local col = hexc(MATCOL[it.mat] or "#888888")
         local s2 = ts * 0.42
         G.setColor(col); G.circle("fill", x + w / 2, y + ts / 2, s2); G.setColor(1, 1, 1, 0.35); G.circle("fill", x + w / 2 - s2 * 0.3, y + ts / 2 - s2 * 0.35, s2 * 0.35)
+      elseif it.iconKind then M.drawIcon(f, it.iconKind, x + w / 2, y + 2 + ts / 2, ts * 0.36, sc, it) -- build10
       elseif it.icon then Sk.text(f, it.icon, x, y + ts / 2 - 10 * sc, { scale = sc * 1.6, align = "center", w = w, color = Sk.COL.gold }) end
       G.setColor(1, 1, 1, 1)
       if it.locked then
@@ -224,12 +344,30 @@ function M.draw(g, f, r, sc, now)
       if it.badge then Sk.text(f, it.badge, x + 4, y + 4, { scale = sc * 0.8, align = "right", w = w - 10, color = Sk.COL.gold }) end
       -- name + one line of facts
       local tk = lay.textK or 1 -- build6
-      Sk.text(f, it.title, x + 4, y + h - floor(32 * sc * tk), { scale = sc * 0.78 * tk, align = "center", w = w - 8, fit = true, color = it.locked and Sk.COL.dim or Sk.COL.text })
+      do -- build10: a long name wraps to two lines (STONE FOUNDA.. / OPEN THE EDI.. were cut), the upper over a dark band
+        local ns = sc * 0.78 * tk
+        local ty = y + h - floor(32 * sc * tk)
+        local wl = Sk.width(f, it.title or "", ns) > w - 8 and Sk.wrap(f, it.title, w - 8, ns * 0.92) or nil
+        if wl and #wl >= 2 then
+          local lh = Sk.lineH(f, ns * 0.92)
+          G.setColor(0, 0, 0, 0.35); G.rectangle("fill", x + 3, ty - lh - 1, w - 6, lh + 2, 3, 3); G.setColor(1, 1, 1, 1)
+          Sk.text(f, wl[1], x + 4, ty - lh, { scale = ns * 0.92, align = "center", w = w - 8, fit = true, color = it.locked and Sk.COL.dim or Sk.COL.text })
+          Sk.text(f, table.concat(wl, " ", 2), x + 4, ty, { scale = ns * 0.92, align = "center", w = w - 8, fit = true, color = it.locked and Sk.COL.dim or Sk.COL.text })
+        else
+          Sk.text(f, it.title, x + 4, ty, { scale = ns, align = "center", w = w - 8, fit = true, color = it.locked and Sk.COL.dim or Sk.COL.text })
+        end
+      end
       local fx = x + 6
       local fy = y + h - floor(16 * sc * tk)
       for _, inf in ipairs(it.info or {}) do
         if fx > x + w - 20 * sc then break end
         if inf.kind == "cost" then fx = fx + M.costChip(f, inf.id, inf.n, inf.have, fx, fy, sc * 0.85)
+        elseif inf.kind == "bar" then -- build12: a progress bar (BASE jobs, MISSIONS)
+          local bw, bh = floor(min(w * 0.42, 48 * sc)), max(4, floor(6 * sc))
+          local by = fy + floor(4 * sc)
+          G.setColor(0, 0, 0, 0.55); G.rectangle("fill", fx, by, bw, bh, 2, 2)
+          G.setColor(Sk.COL.gold); G.rectangle("fill", fx, by, bw * max(0, min(1, inf.frac or 0)), bh, 2, 2)
+          G.setColor(1, 1, 1, 1); fx = fx + bw + 6
         else Sk.text(f, inf.text, fx, fy, { scale = sc * 0.72 * tk, color = inf.col or Sk.COL.dim }); fx = fx + Sk.width(f, inf.text, sc * 0.72 * tk) + 6 end
       end
       local hit = { x, y, w, h, card = i }
@@ -253,13 +391,16 @@ function M.draw(g, f, r, sc, now)
   if d and it then
     Sk.window(f, d[1], d[2], d[3], d[4], now - (g.t0 or 0))
     local x, y, w, h = d[1] + 10 * sc, d[2] + 10 * sc, d[3] - 20 * sc, d[4] - 20 * sc
-    local big = min(w * (d[3] > d[4] and 0.42 or 1), h * (d[3] > d[4] and 1 or 0.48))
-    if d[3] > d[4] then big = min(h - 8, w * 0.4) end
+    local side = d[3] > d[4] * 1.4 -- build10: side by side only on a clearly wide panel (the phone's near-square one squeezed the text into a thin column)
+    local big = side and min(h - 8, w * 0.4) or min(w, h * (g.short and 0.4 or 0.48))
+    local ox = side and 0 or floor((w - big) / 2) -- build10: centred above the text
     local c = it.ref and M.thumb(f, it.ref, it.scale, big, true, it.locked)
     if it.thumb then local okT, cT = pcall(it.thumb, f, big, true, true); c = okT and cT or nil end -- build5: the blueprint's big 3D turntable
     local tx, ty = x, y
-    if c then G.setColor(1, 1, 1, 1); G.draw(c, x, y, 0, big / c:getWidth(), big / c:getHeight()) end
-    if d[3] > d[4] then tx = x + big + 10 * sc else ty = y + big + 6 * sc end
+    if c then G.setColor(1, 1, 1, 1); G.draw(c, x + ox, y, 0, big / c:getWidth(), big / c:getHeight())
+    elseif it.iconKind then M.drawIcon(f, it.iconKind, x + ox + big / 2, y + big / 2, big * 0.32, sc, it) -- build10: the panel was empty above the text
+    elseif it.mat then local col = hexc(MATCOL[it.mat] or "#888888"); G.setColor(col); G.circle("fill", x + ox + big / 2, y + big / 2, big * 0.3); G.setColor(1, 1, 1, 1) end
+    if side then tx = x + big + 10 * sc else ty = y + big + 6 * sc end
     local tw = x + w - tx
     Sk.text(f, it.title, tx, ty, { scale = sc * 1.0, color = Sk.COL.gold, w = tw, fit = true })
     ty = ty + Sk.lineH(f, sc) + 2
@@ -269,10 +410,9 @@ function M.draw(g, f, r, sc, now)
         Sk.text(f, wl, tx, ty, { scale = sc * 0.8, color = Sk.COL.text }); ty = ty + Sk.lineH(f, sc * 0.8) + 1
       end
     end
-    local fx = tx
-    for _, inf in ipairs(it.info or {}) do if inf.kind == "cost" and ty < y + h - 34 * sc then fx = fx + M.costChip(f, inf.id, inf.n, inf.have, fx, ty, sc) end end
+    ty = M.recipeRows(f, it, tx, ty, tw, y + h - (it.action and 34 or 4) * sc, sc) -- build10: the costs as a table: NAME  have / need (red when short), and what is missing
     if it.action then
-      local bw, bh = min(tw, floor(150 * sc)), floor(30 * sc)
+      local bw, bh = min(w, max(floor(150 * sc), floor(Sk.width(f, it.action.label, sc) + 24 * sc))), floor(30 * sc) -- build10: wide enough for its label (UNLOCK (1 TOKEN) was cut)
       local rr = Sk.button(f, x + w - bw, y + h - bh, bw, bh, it.action.label, sc, it.action.ok, not it.action.ok)
       rr.act = true
       g.hits[#g.hits + 1] = rr
@@ -300,7 +440,7 @@ M.chipStep = chipStep
 function M.act(g, f)
   local it = M.selected(g)
   if not it then return false end
-  if it.action and it.action.fn and it.action.ok ~= false then M.stats.acts = M.stats.acts + 1; Sk.sound(f, "decide"); it.action.fn(f, it); return true end
+  if it.action and it.action.fn and it.action.ok ~= false then M.stats.acts = M.stats.acts + 1; Sk.sound(f, "decide"); g.follow = it.title; it.action.fn(f, it); return true end -- build10: g.follow keeps the selection on this card when the sorted list re-orders
   Sk.sound(f, "refuse")
   return false
 end

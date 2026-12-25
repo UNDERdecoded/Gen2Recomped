@@ -111,7 +111,8 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
     if (texel.a < 0.3) { discard; }
     if (prepass > 0.5) { return vec4(0.0); }
     vec3 n = normalize(vNormal);
-    vec3 v = normalize(eye - vWorld);
+    vec3 v = eye - vWorld; // and2: scaled by its largest component first (GLES mediump normalize() overflow past ~256 u)
+    v = normalize(v / max(max(abs(v.x), abs(v.y)), max(abs(v.z), 1e-3)));
     float ndv = abs(dot(n, v));
     float rim = pow(1.0 - ndv, 2.2);
     float lum = dot(texel.rgb * colour.rgb, vec3(0.30, 0.59, 0.11));
@@ -121,7 +122,7 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
     float sweep = 1.0 - smoothstep(0.0, 0.07, abs(h - s));
     vec3 col = ghostCol.rgb * (0.40 + 0.65 * lum) + rimCol * (rim * 0.85 + sweep * 0.45);
     float a = ghostCol.a * (0.75 + 0.25 * scan) + rim * 0.34 + sweep * 0.22;
-    float d = length(eye - vWorld);
+    float d = length(eye / 1024.0 - vWorld / 1024.0) * 1024.0; // and2: fp16 overflow past 256 u
     a *= 1.0 - smoothstep(fade.x, fade.y, d);
     return vec4(min(col, vec3(1.0)), clamp(a, 0.0, 0.85));
 }

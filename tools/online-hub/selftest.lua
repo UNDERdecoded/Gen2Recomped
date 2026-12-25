@@ -450,6 +450,14 @@ function T.run()
     local okO, errO = pcall(function() require("selftest_outpost")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
     check(okO, "outpost section ran: " .. tostring(errO))
   end
+  do -- acct2: Link Hub accounts (names, recovery, friends, invites, block, report)
+    local okA, errA = pcall(function() require("selftest_accounts")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
+    check(okA, "accounts section ran: " .. tostring(errA))
+  end
+  do -- priv2: privacy (view modes, MY GAME, world tickets, player-host checks, groups, GROUP chat through the hub)
+    local okP, errP = pcall(function() require("selftest_privacy")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
+    check(okP, "privacy section ran: " .. tostring(errP))
+  end
 
   Util.clock = realClock
   Util.lanIP = realLanIP

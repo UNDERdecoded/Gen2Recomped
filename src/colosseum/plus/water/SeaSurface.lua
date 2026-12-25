@@ -129,10 +129,10 @@ end
 
 -- ---- the shader ---------------------------------------------------------------------------------------------------
 M.SHADER = [[
-uniform mat4 viewProj;
-uniform float flipY;
 varying vec3 vWorld;
 #ifdef VERTEX
+uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
+uniform float flipY;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vWorld = vertex_position.xyz;
@@ -181,7 +181,7 @@ vec4 effect(vec4 color, Image tex, vec2 uv0, vec2 sc)
 {
     vec2 p = vWorld.xz;
     vec3 toEye = eye - vWorld;
-    float dist = length(toEye);
+    float dist = length(toEye / 1024.0) * 1024.0; // and2: GLES mediump (fp16): length() of the raw vector overflowed past 256 u (V = 0, no fog)
     vec3 V = toEye / max(dist, 0.001);
     // the sea floor under this point
     vec2 loc = vec2(dot(aff1.xy, p) + aff1.z, dot(aff2.xy, p) + aff2.z);

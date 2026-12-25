@@ -351,6 +351,7 @@ function P:update(dt)
   -- round 7: field obstacles of this room (hm/HmObstacles: rocks, boulders, switches, gates, dark rooms)
   do local okH, eH = pcall(require("src.colosseum.plus.hm.HmObstacles").update, self.s, f, dt); if not okH then self.hmError = tostring(eH) end end
   pcall(require("src.colosseum.plus.assets.PiecesField").tick, f) -- assets1: library pieces' box colliders in the current collision
+  pcall(require("src.colosseum.plus.town.TownSpawn").tick, self, f) -- town1: + people of the disc towns (and Wes's arrival) out of walls / buildings / props (plus/town/TownSpawn)
   pcall(require("src.colosseum.plus.PlusShadow").install, f) -- r11: + Shadow rows for the party's purification (field side)
   do local U = require("src.colosseum.plus.PlusUnder11"); pcall(U.install); pcall(U.tick, self.s, f) end -- r11: the Under as a + FAST TRAVEL place once visited
   -- round 8: the game's own door models on + doors (`look`, hm/HmDoor: open clip + sound on approach)

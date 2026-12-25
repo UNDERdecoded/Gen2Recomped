@@ -201,8 +201,21 @@ function X6.natives(s, nat)
   local T = require("src.xd.XdScriptCode").T
   local function cls(c) nat[c] = nat[c] or {}; return nat[c] end
   local cam = cls(33)
-  cam[50] = function() return VM.V(T.FLOAT, s.lens6 or 1.0) end
-  cam[44] = function(_, _, n) s.lens6 = A(n, 1); return 0 end
+  -- xd46s: FROM CODE 33.44's native (0x801BF7B8 .. 0x801BF820): the argument (int or float) -> f1 of 0x800EC7F4 (camera,
+  -- f1, aspect, near, far kept from 0x800EC6DC) -> 0x802461D0 stores it at the CObj's +0x40 = the perspective FOVY
+  -- (degrees), +0x44 the aspect. So 33.44 (v) SETS THE FIELD OF VIEW (the POKe SPOTs' wild_poke: 33.44 (30) for the
+  -- arrival shot; round 6 kept it as a log). 33.50 returns that first lens value = the current FOVY (was 1.0).
+  cam[50] = function()
+    local c = s.cut and s.cut.cam
+    local fov = (c and c.fov and math.deg(c.fov)) or s.lens6 or (s.f and s.f.camFov) or 45
+    return VM.V(T.FLOAT, fov)
+  end
+  cam[44] = function(_, _, n)
+    s.lens6 = A(n, 1)
+    local c = s.cut and s.cut.cam
+    if c and s.lens6 > 1 and s.lens6 < 170 then c.fov = math.rad(s.lens6) end
+    return 0
+  end
   if cam[36] then cam[54] = function(vm, th, n) return cam[36](vm, th, n) end end
   if cam[38] then cam[56] = function(vm, th, n) return cam[38](vm, th, n) end end
   local ch = cls(35)
@@ -309,6 +322,7 @@ function X6.install(XS)
   XS._xd6 = true
   pcall(function() require("src.xd.Xd8Field").install(XS) end) -- xd8: the field POKeMON's idle clip
   pcall(function() require("src.xd.Xd10Field").install(XS) end) -- xd10: the walk safety net
+  pcall(function() require("src.xd.XdWalk1").install() end) -- xdwalk1: XD's walk / run speeds per 30 Hz frame (player, routes, wanderers; XD rows only)
   pcall(function() require("src.xd.Xd13Door").install(XS) end) -- xd13: doors stop / open clip / walk in / warp
   pcall(function() require("src.xd.Xd13Heal").install(XS) end) -- xd13: the POKeMON Center heal (35.101) + start.dol's message tables
   pcall(function() require("src.xd.Xd13Lift").install(XS) end) -- xd13: lifts ride with their doors (models/LiftDoors on XD's lift rows)
@@ -330,6 +344,7 @@ function X6.install(XS)
     pcall(require("src.xd.Xd10Field").natives, s, nat) -- xd10: the MOVE TEACHER (40.64 and its checks)
     return nat
   end
+  pcall(function() require("src.xd.XdCut1").install(XS) end) -- xdcut1: 35.50 scripted walk / run speed (0x802996B0); XDCUT50=0 = before
   local oLoad = XS.loadRoom
   XS.loadRoom = function(s, rec)
     if not s.shop then s.shop = X6.shop(s) end

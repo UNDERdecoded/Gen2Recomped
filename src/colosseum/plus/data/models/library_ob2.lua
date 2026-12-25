@@ -1,6 +1,7 @@
 -- COLOSSEUM+ asset library (BUILD round 2, 2026-12-22): ORRE OUTPOSTS' round-2 originals - the TOOLS (axe / pickaxe / shovel /
 -- sickle x stone, iron, steel, diamond, emerald, starmetal) and the DIAMOND / EMERALD / STAR VEINS, made headless in Blender by
 -- tools/colosseum_plus/assets/make_library_models_ob2.py (seeded; no disc data). assets/catalog/outbuild2.lua lists them.
+-- build9: its DIAMOND / EMERALD / STAR VEINS re-made by tools/colosseum_plus/assets/make_library_models_b9.py (same names / bounds; new maps, shapes, AO).
 return {
   kind = "models",
   list = {

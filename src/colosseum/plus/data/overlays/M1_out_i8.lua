@@ -7,7 +7,8 @@ return {
   kind = "overlay",
   room = "M1_out",
   npcs = {
-    { id = "sq42_ossie", char = 30, x = 60, y = 0, z = 250, f = 180, talk = "sq42.talk_ossie", name = "sq42.ossie_name", when = OFFER },
+    -- town1: z 250 -> 254: the spot was 2 u inside the plaza kiosk's wall (spawn-guard scan, 2026-12-23)
+    { id = "sq42_ossie", char = 30, x = 60, y = 0, z = 254, f = 180, talk = "sq42.talk_ossie", name = "sq42.ossie_name", when = OFFER },
   },
   triggers = {
     { id = "sq43_crate", x = 126, y = 0, z = 280, w = 14, d = 10, script = "sq43.crate", when = OFFER },

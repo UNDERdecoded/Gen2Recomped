@@ -91,7 +91,7 @@ function M.buildSet(imp, dat, set, archive, si)
   local rec = { set = si, file = Import.MODEL_DIR .. id .. ".cmdl", joints = info.joints, skin = info.palette,
     verts = info.verts, bmin = info.bmin, bmax = info.bmax, tex = info.textures, mats = info.materials }
   imp:_write(rec.file, Cmdl.compress(bytes))
-  local clips = P.clips(dat, set, info.joints)
+  local clips = P.clips(dat, set, info.joints, res.skel) -- xd31c: res.skel (Instance12 copy joints' tracks)
   if #clips > 0 then
     rec.anim = Import.ANIM_DIR .. id .. ".canm"
     imp:_write(rec.anim, Canm.compress(Canm.build(clips, info.joints)))

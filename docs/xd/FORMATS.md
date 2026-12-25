@@ -978,7 +978,17 @@ Round 4's reading ("which places are open, the markers' positions and the scoote
   the RELs for it (16 floors, 193 rows; M6_junk_1F rows 0..6 all kind 1, loop 1, model 0x15621003).
 * **38.63 (k)** (0x801C17D4 -> 0x800A6D2C): k kept at r13 - 0x53B4, then the special floor **0x3A9** (0x80126320; its module
   0x800A66D0 loads file 0x1B87's model and branches on k) - the ROBO KYOGRE crossing. Callers: M6_out ev_mechakyogre
-  (k = 0, after 0.131 (968, 0)) and D6_out_foot (k = 1). **38.30 (a, fn)** (0x801C0E08 -> 0x8011E954): 0x80436F2C +0x2C = a,
+  (k = 0, after 0.131 (968, 0)) and D6_out_foot (k = 1). (xd45s, src/xd/Xd45Kyogre.lua) Floor 0x3A9's functions: init
+  0x800A6CF0, update 0x800A6CCC -> 0x800A6570 (blocking: wait while the null's frame <= END - 40.0 (r13 - 0x7D3C); no
+  skip; then fade 3 over 0.7 s (r13 - 0x7D38)), exit 0x800A6C94 (sound 0x5B8 stopped). Archive mechkyogre_movedemo
+  (0xA18): null_umi_r1 0x2121 (k 0) / null_umi_l1 0x2120 (k 1) = the path (joint 1, one linear Z key pair over 150
+  frames), mckyogre_1100 0x1B87 rides the null's joint 1 and kyowake_0100 0x21AC rides mckyogre's joint 1 (0x8009E27C
+  -> 0x800FC918 (parent, joint) -> 0x800F8110 flags 7), both clip 8 looped; cameras cam_umi_r1 0x211F / cam_umi_l1
+  0x211E; particle banks 0x2139..0x213C / 0x21DE / 0x21DF on mckyogre joints 5 / 0x13 / 0x1A / 0xC (not cached);
+  song: current faded 1000 ms, k 0 plays 0x53D; sound 0x5B8 (the engine). After: 0x800A6648 - k 1 -> floor 0x99 entry
+  10; k 0 -> game value 0x3EE < 2 ? (set 2, floor 0x56 D6_out_all entry 0) : floor 0x58 entry 0 (the floor ids / value
+  id from common_rel's table at r13 - 0x7644, +0x118 / +0x1D8 / +0x1F0). r13 = 0x804EFE20, r2 = 0x804F3DC0.
+  **38.30 (a, fn)** (0x801C0E08 -> 0x8011E954): 0x80436F2C +0x2C = a,
   +0x28 = fn (M6_out: (0, 0x05960008 = the common fade_in)) - the next floor's arrival function. D6_out_foot's preprocess
   writes story 890 on any entry once 880 is reached.
 * **A rid-0 floor row**: common_rel's floor table has a row with id 0 whose npcs / entries / boxes records are floor 83's
@@ -2018,6 +2028,33 @@ Read from start.dol (kit xd21m tools/anim21.py, parts21.py, winanim21.py, win21.
   player (6; 4 for the ORRE COLOSSEUM rows), +0x02 = 1 for 12 rows (battle 224 ...) and 2 for 429 - including the opening sim
   (battle 4), which Dolphin shows 1 vs 1 (bfx1 mvA: each side has ONE POKeMON). SETTLED in round 31 (below): +0x02 = the POKeMON out a side.
 
+## Round 35 (XD-STORY, -- xd35s): THE POKe SPOTS (native class 60, read from start.dol; tables from Dolphin RAM)
+
+<!-- xd35s -->
+* **Natives** (class 60 = 0x801B8500): 60.16 (spot) 0x802948EC the snack picker (a spot holds at most 10; the pick
+  0 .. min(spot + bag, 10) through 0x8007CD64; the difference moves between the bag (item 0x1FF) and the spot; returns
+  it; sound 0x576); 60.17 (spot) 0x80294D4C the species there; 60.18 (spot, n) 0x80294D80 snacks = n (0 clears the
+  timers); 60.19 (spot) 0x80294DF0 the snacks; 60.20 (spot) 0x80294C48 shiny (personality halves xor trainer id halves < 8).
+  The spot number is 0-based (esaba_A 0, esaba_B 1, esaba_C 2; rooms 0x802FAE98 = 90 / 91 / 92).
+* **Spot rows** ([r13 - 0x7494], 0x1C each, count [[r13 - 0x7498]] = 3): game-value ids +0 snacks, +4 wait timer,
+  +8 second timer, +0xC species, +0x10 personality, +0x14 closed, +0x18 -> { header (count), rows of 12 bytes: u8 min
+  level, u8 max level, u16 species, u16 0, u16 percent, u32 eat time }. Dolphin RAM (story 990): ids 1248-1250 /
+  1251-1253 / 1281-1283 / 1407-1409 / 2299-2301 / 1412-1414; three rows a spot (percents 50 / 35 / 15).
+* **Constants** [r13 - 0x745C] (u16): min 500, force 3000, step 500, odds 3, the special mark (+8) 2, (+0xA) 30,
+  (+0xC) 10; +0x10 the story-table row 73, +0x14 value 1266. **Special rows** [r13 - 0x7488]: two 12-byte rows
+  (species 0x19D / 0x19E, percents 30 / 10, eat time 80).
+* **The timer** (callback 0x80294E1C, registered by 0x80294C18 through 0x8014F7BC's 8-slot list): every spot with
+  snacks. No POKeMON (0x80294EE0; skipped in the spot's own room or when closed): wait += t; < 500 nothing; >= 3000
+  one comes; else second += t, >= 500 -> random % 3 == 0 comes, else second -= 500. A POKeMON there (0x8029502C):
+  second += t, >= its eat time -> second -= it, snacks - 1; none left -> it leaves (species 0, wait 0).
+  One comes (0x80295248): story value 0x3C4 >= the story table row 73's mark and value 1266 == 2 -> 0x80295690
+  (one roll r: r < 30 and no spot has 0x19D -> 0x19D; r < 30 + 10 (10 when one has 0x19D) and none has 0x19E -> 0x19E;
+  else the table); otherwise 0x802952CC (0x19E at 10 % if no spot has it, else the table by percent).
+* **NOT SETTLED: the timer's unit.** Dolphin (kit xd35d, states sp1 / sp2 from f1a with spot 0 snacks 5, wait 2990):
+  25 s of play standing still, and 25 s after a room change, left every value as poked - the callback is not a
+  per-second field timer (steps walked, or a clock read at some event). The port (Xd35Spot) counts field seconds
+  (RECONSTRUCTED).
+
 ## Round 34 (XD-STORY, -- xd34s): THE FIELD CAMERA FROM THE ROOM'S CAMERA ROWS (read from start.dol, checked in RAM)
 
 * **The rows.** The room REL's prolog stores three words per record in globals; the camera record (the floor row's +0x14,
@@ -2087,3 +2124,20 @@ Read from start.dol (kit xd21m tools/anim21.py, parts21.py, winanim21.py, win21.
 * The room's 47 materials: 41 opaque textured (cull 2), 4 translucent textured, 2 untextured (diffuse 0x05 0x00 0x0F, alpha 0x80,
   render mode 0x60006001). In play the black areas are where nothing is drawn (the clear colour shows through); the floor's
   baked shadows outline buildings that are not in this model. The floor row (rid 89, row 256) names only archive 0x8DC.
+
+## XD-AUDIO-4 (-- xdaud4): the battle's hit sound; a move's sequence clock (MEASURED from Dolphin's sound calls)
+Kit scratch_claude/xd/audio1: Dolphin state mv0 (the sim battle) with 0x801860C0 hooked (out/sndlog_m1.txt); the port's
+run of the same battle with every sequence's record starts logged (out/log_m4b.txt before, out/log_m4c.txt after).
+* THE HIT SOUND: start.dol 0x802154C4 (the hit step; target = 0x801EFCAC(0x11, 0) + 0x648) plays nothing on move-result
+  flag 0x40 (missed), else 0x540 / 0x541 / 0x542 / 0x543 for flags 0x41 / 0x42 / 0x43 / 0x45 (first set), else 0x544, by
+  0x80185180 with volume 0xFF. 0x801861C4: 0xFF -> 0x64 on a held-voice row (+0x02 bit 0x20, path 0x801864C0), else
+  0x7F; an explicit volume is clamped to 0x7F (the sequences' sounds pass 0x7F through 0x801851A0). Dolphin m1: EARTHQUAKE
+  "super effective" -> 0x540 (fx 0x81, vol 0x64), the plain hits -> 0x544 (fx 0x85, vol 0x64). The flags read as Gen 3's
+  move results from 0x40 (0x41 super effective, 0x42 not very effective; 0x43 / 0x45 not met). Port: Xd19Audio.HIT.
+* A MOVE's SEQUENCES (Xd56Timing): the motion-row timing words are HALF TICKS; the attacker's sequence is waited to its
+  end marker (Fx8: a record's start + its end ticks) and the damage sequence starts then; the damage sequence keeps
+  WzxWalk's shift (records due before 0 push it later) and the hit (sound) is at its aligned point. Record times are whole
+  ticks. Fit (Dolphin -> port after): SLUDGE BOMB 0x501 -> 0xFB 2.333 / 2.332 s, -> 0x502 3.370 / 3.354, -> hit 0x544 4.104
+  / 4.115; EARTHQUAKE 0x1D9 -> 0x1DA 0.540 / 0.496, -> hit 0x540 1.003 / 1.000; BRICK BREAK 0x3B9 -> hit 1.305 / 1.249.
+  (The snag steps keep Xd40Bfx's measured units.) Dolphin's BRICK BREAK on METAGROSS played wzx_kawarawari_damage4
+  (0x36D); the port plays wzx_kawarawari_damage (0x364): the damage..damage4 choice is not ported.

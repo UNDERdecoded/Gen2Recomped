@@ -75,7 +75,7 @@ local function statUp(ev, m, stat, n)
 end
 local function hitEvents(b, ev, m, d, dmg)
   ev[#ev + 1] = { t = "motion", mon = m, motion = "attack", targets = { d } }
-  ev[#ev + 1] = { t = "motion", mon = d, motion = "damage" }
+  ev[#ev + 1] = { t = "motion", mon = d, motion = "damage", hit = true } -- xdaud4: a move's hit (XD's hit sound)
   local before = d.hp
   R.hurt(b, d, dmg, ev, true)
   if d.hp == 0 then R.fainted(d, ev) end

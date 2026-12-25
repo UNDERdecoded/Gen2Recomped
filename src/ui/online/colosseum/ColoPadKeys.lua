@@ -23,7 +23,7 @@ K.PAGES = {
   },
   -- a code: what InviteCode / the hub's short codes are made of (and a dash)
   code = {
-    { name = "ABC", keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-" },
+    { name = "ABC", keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-+" }, -- priv3: "+" = <world code>+<guest code>
   },
 }
 -- the last row: actions, each one cell wide or more

@@ -46,6 +46,7 @@ function M.static(rec)
   local bd = rec.bd
   if not bd or bd.machine or D.POWER.use[bd.id] then return false end
   if rec.cut or (rec.p.dy and rec.p.dy < -1) then return false end -- build3: a cutaway storey / a basement piece (the X-ray draws it) stays its own actor
+  if rec.pocket14 or rec.in14 then return false end -- build14: (in14 = near Wes indoors: outpost/OutpostIndoor14 cuts it on its own) a room's furniture draws only inside its room (outpost/OutpostDoor14)
   if rec.p.mx then return false end -- build4: a mirrored piece draws with its faces turned (its own actor)
   return rec.actor ~= nil
 end
