@@ -3,6 +3,7 @@
 local V={}
 V.SIZES={}
 for _,mib in ipairs({1,2,4,8,16,32,128,256}) do V.SIZES[mib*1048576]=true end
+V.SIZES[33555563]=true -- Pokemon Adventures Red Chapter, the patched ROM
 local identities=require('src.import.NdsTrimIdentity')
 local function dsIdentity(bytes)
   if type(bytes)~='string' or #bytes<0x200 then return nil end

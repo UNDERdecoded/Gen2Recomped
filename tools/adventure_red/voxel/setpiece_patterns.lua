@@ -1,0 +1,779 @@
+-- tools/adventure_red/voxel/setpiece_patterns.lua
+-- Phase 4 of Adventure Red Voxel: the SET-PIECE PATTERNS, measured from how
+-- Adventure Red's own tree metatiles tile together on every imported outdoor
+-- map (tile ids from src/import/adventure_red_3d/TileLabels.lua).  Source of
+-- truth; tools/adventure_red/voxel/gen_setpieces.lua copies it into
+-- mods/DRAMATIC_SHAPE/data/adventure_red/setpieces.lua beside the model files it builds.
+--
+-- WHAT WAS MEASURED (2D art and the six imported outdoor maps):
+--   * A tree is 2 cells wide and 3 tall: a TOP row (crown tip), a MIDDLE row
+--     (the widest part of the crown) and a BOTTOM row (crown base, trunk).
+--   * Trees in a column overlap by one row: the bottom row of one tree is the
+--     top row of the next (9/10 = trunk of the tree behind + tip of the tree
+--     in front).  Column reads 19/20, 27/28, 9/10, 27/28, ..., 35/36.
+--   * So the MIDDLE row names the tree exactly once: 27/28 in the open,
+--     773/789 and 775/781 where a tree stands behind a house roof (Pallet).
+--   * Top-row variants: 19/20 (over grass), 9/10 (over the tree behind),
+--     16/24, 42/43, 32/33 (over the staggered row behind).  Bottom-row
+--     variants: 35/36 (trunk on grass), 9/10, 32/33, 35/33.
+--   * 768 / 783 (and 433 / 434) are house ROOF with a crown edge drawn on it:
+--     they stay with the house and are never claimed.  777 / 780 are roof
+--     eaves, not trees, and match no pattern.
+--   * Bushes (17, 18, 41) are single-cell round crowns stacked with a one-row
+--     period; 26 is the stump under the lowest one.
+--
+-- PATTERN FORMAT (read by mods/DRAMATIC_SHAPE/lib/AdventureRedSetPieces.lua):
+--   match  = { {dx, dy, {ids}}, ... }  cells relative to the anchor; every one
+--            must hold one of its ids (a cell off the analysed range fails)
+--   claim  = { {dx, dy, {ids}}, ... }  cells the placement takes from the
+--            volume/cylinder passes when they hold one of the ids and no
+--            earlier placement took them (scan order: north to south, west
+--            to east, patterns in list order)
+--   origin = {dx, dy}                  the model footprint's NW cell
+--   model  = name of models/<name>.setpiece.lua
+local TREE = { 9, 10, 16, 19, 20, 24, 27, 28, 32, 33, 35, 36, 42, 43,
+               773, 775, 781, 789 }
+local BUSH = { 17, 18, 41 }
+local FLOWER = { 4, 49 }
+local FLOWER_EDGE = {}
+for dy = -1, 1 do for dx = -1, 1 do
+  if dx ~= 0 or dy ~= 0 then FLOWER_EDGE[#FLOWER_EDGE + 1] = { dx, dy, FLOWER } end
+end end
+local DOOR_CENTER = { 178, 749 }   -- the Pokemon Center's door: art id, engine override
+local DOOR_LAB = { 753, 742 }      -- Oak's lab door: art id, engine override
+local DOOR = { 457, 741, 71 }   -- Pallet's house door: the art id and the engine's door override (71: Viridian's copy)
+-- THE FLOOR UNDER A CLAIMED CELL is plain meadow, never what happens to lie
+-- next to the tree: the commonest flat tile nearby was TALL GRASS (11, 12,
+-- 54) beside the route trees, plus flowers, shore and sand, so the claimed
+-- cells grew patches of encounter-grass art that read as walkable ground
+-- the player could step into among the crowns.  These are the Phase 1
+-- `grass` labels minus tall grass (src/import/adventure_red_3d/TileLabels.lua);
+-- the test asserts the list is a subset of them.
+local FLOOR = { 1, 2, 3, 5, 6, 13, 14, 21, 22, 23, 29, 30, 31, 37, 38, 39, 89,
+                769, 770, 771, 772 }
+-- INTERIOR FLOORS (Phase 12c), from the Phase 12a interior labels of primary 02D4BB4: the wood a
+-- claimed cell is painted with, and the rug the TV stands on.  The C74 additions are Red's room's
+-- own floor tiles (secondary ids; only the patterns limited to that pair use them).
+local WOOD = { 1, 2, 3, 7, 9, 10, 11, 15, 21, 120, 121, 122, 123, 128, 129, 130, 136, 138 }
+local WOOD_C74 = { 651, 653, 661, 668, 669 }
+for _, id in ipairs(WOOD) do WOOD_C74[#WOOD_C74 + 1] = id end
+local RUG_C74 = { 18, 19, 20, 137, 291, 292, 293, 294, 295, 299, 300, 301, 307, 308, 309, 311, 654, 662 }
+-- ==== THE WHOLE WORLD (2026-12-26): objects by their own pixels, see setpiece_variants.lua ====
+local VAR = dofile('tools/adventure_red/voxel/setpiece_variants.lua')
+local function ids(name, sec)
+  local o = {}
+  for _, i in ipairs(VAR[name].all or {}) do o[#o + 1] = i end
+  if sec then for _, i in ipairs(VAR[name][sec] or {}) do o[#o + 1] = i end end
+  return o
+end
+-- one pattern per secondary tileset that has variants of its own, then one for everybody else.  cells = { {dx, dy, variant}, ... },
+-- extra = more claimed cells { {dx, dy, {names}} } (what a neighbour's crown may already have taken)
+local function each(list, base, cells, extra)
+  local secs, seen = {}, {}
+  local function note(n) for k in pairs(VAR[n]) do if k ~= 'all' and not seen[k] then seen[k] = true; secs[#secs + 1] = k end end end
+  for _, c in ipairs(cells) do note(c[3]) end
+  for _, c in ipairs(extra or {}) do for _, n in ipairs(c[3]) do note(n) end end
+  table.sort(secs); secs[#secs + 1] = false
+  for _, sec in ipairs(secs) do
+    local q = {}
+    for k, v in pairs(base) do q[k] = v end
+    q.secondary, q.match, q.claim = sec and { sec } or nil, {}, {}
+    local whole = true
+    for _, c in ipairs(cells) do
+      local l = ids(c[3], sec); if #l == 0 then whole = false end
+      q.match[#q.match + 1] = { c[1], c[2], l }; q.claim[#q.claim + 1] = { c[1], c[2], l }
+    end
+    for _, c in ipairs(extra or {}) do
+      local l = {}; for _, n in ipairs(c[3]) do for _, i in ipairs(ids(n, sec)) do l[#l + 1] = i end end
+      q.claim[#q.claim + 1] = { c[1], c[2], l }
+    end
+    if whole then list[#list + 1] = q end
+  end
+end
+-- a building: rows of ids, the door cell named by its id (never matched: the engine swaps door tiles)
+local function block(name, model, rows, door)
+  local q = { name = name, model = model, match = {}, claim = {}, origin = { 0, 0 } }
+  for r, row in ipairs(rows) do for c, id in ipairs(row) do
+    if id ~= 0 then
+      q.claim[#q.claim + 1] = { c - 1, r - 1, id == door and { id, unpack(door == 157 and { 749, 741, 736 } or { 741, 742, 749 }) } or { id } }
+      if id ~= door then q.match[#q.match + 1] = { c - 1, r - 1, { id } } end
+    end
+  end end
+  return q
+end
+-- THE SECOND OUTDOOR PRIMARY (08C7BF4: the later towns, routes and islands, 58 maps). Until now it had no model at all.
+local world2 = {}
+do
+  world2[1] = block('house', 'house2', { { 299, 300, 301, 302 }, { 307, 308, 309, 310 }, { 315, 316, 317, 318 }, { 323, 324, 325, 326 }, { 331, 214, 333, 334 } }, 214)
+  world2[2] = block('center', 'center2', { { 123, 124, 124, 124, 125 }, { 131, 132, 132, 132, 133 }, { 139, 140, 140, 140, 141 }, { 147, 148, 149, 150, 151 }, { 155, 156, 157, 158, 159 } }, 157)
+  world2[3] = block('martroof', 'martroof2', { { 164, 165, 166, 167 }, { 172, 173, 174, 175 }, { 180, 181, 182, 183 }, { 188, 189, 190, 191 } }, 189)
+  -- the same buildings where a tree, a path or the sea is drawn into their roof's corners, and a house with no door on its front
+  local function also(q, alts)
+    for _, a in ipairs(alts) do for _, k in ipairs({ 'match', 'claim' }) do for _, c in ipairs(q[k]) do
+      if c[1] == a[1] and c[2] == a[2] then local ids = {}; for _, id in ipairs(c[3]) do ids[#ids + 1] = id end
+        for i = 3, #a do ids[#ids + 1] = a[i] end; c[3] = ids end
+    end end end
+    return q
+  end
+  local roof = { { 0, 0, 416, 451, 509 }, { 1, 0, 417, 452, 510 }, { 2, 0, 418 }, { 3, 0, 419 }, { 0, 1, 420 }, { 3, 1, 421 } }
+  also(world2[1], roof)
+  also(world2[2], { { 0, 0, 437, 352 }, { 4, 0, 438, 353 }, { 0, 2, 354 }, { 4, 2, 362 }, { 0, 3, 360 }, { 4, 3, 361 } })
+  also(world2[3], { { 0, 0, 432 }, { 3, 0, 433 }, { 0, 1, 856 }, { 3, 1, 857 } })
+  world2[4] = also(block('house', 'house2_shut', { { 299, 300, 301, 302 }, { 307, 308, 309, 310 }, { 315, 316, 317, 318 }, { 323, 324, 325, 326 }, { 331, 333, 333, 334 } }), roof)
+  local top, bot = { 'con_tl', 'con_tr', 'con_bl', 'con_br' }, { 'con_bl', 'con_br', 'con_tl', 'con_tr' }
+  each(world2, { name = 'tree', model = 'conifer', origin = { 0, 0 } }, { { 0, 0, 'con_ml' }, { 1, 0, 'con_mr' } },
+       { { 0, -1, top }, { 1, -1, top }, { 0, 1, bot }, { 1, 1, bot } })
+  each(world2, { name = 'bush', model = 'cypress', origin = { 0, 0 } }, { { 0, 0, 'cyp_top' } }, { { 0, 1, { 'cyp_foot' } } })
+  each(world2, { name = 'palm', model = 'palm', anyFloor = true, origin = { 0, 0 } },
+       { { 0, 0, 'palm_tl' }, { 1, 0, 'palm_tr' }, { 0, 1, 'palm_ml' }, { 1, 1, 'palm_mr' }, { 0, 2, 'palm_bl' }, { 1, 2, 'palm_br' } })
+  each(world2, { name = 'searock', model = 'searock', water = true, anyFloor = true, origin = { 0, 0 } }, { { 0, 0, 'sea_tl' }, { 1, 0, 'sea_tr' }, { 0, 1, 'sea_bl' }, { 1, 1, 'sea_br' } })
+  each(world2, { name = 'mound', model = 'mound', anyFloor = true, origin = { 0, 0 } }, { { 0, 0, 'mnd_tl' }, { 1, 0, 'mnd_tr' }, { 0, 1, 'mnd_bl' }, { 1, 1, 'mnd_br' } })
+  each(world2, { name = 'boulder', model = 'boulder2', anyFloor = true, origin = { 0, 0 } }, { { 0, 0, 'boulder8' } })
+  local function one(name, cells)
+    local q = { name = name, model = name .. '2', anyFloor = true, match = cells, claim = cells, origin = { 0, 0 } }
+    world2[#world2 + 1] = q
+  end
+  -- the post fence, one model per arrangement of posts (the ids are the first primary's 364..388, matched by picture)
+  for _, f in ipairs({ { 'fence_ew', { 40, 41, 42, 358, 398, 408, 410 } }, { 'fence_w', { 48, 49, 359, 367 } }, { 'fence_e', { 50, 57 } },
+                       { 'fence_cw', { 56 } }, { 'fence_ce', { 58 } } }) do
+    world2[#world2 + 1] = { name = 'fence', model = f[1], match = { { 0, 0, f[2] } }, claim = { { 0, 0, f[2] } }, origin = { 0, 0 } }
+  end
+  -- flowers grow on the ground, also where the map lets nobody walk
+  world2[#world2 + 1] = { name = 'flowers', flat = true, match = { { 0, 0, { 126, 127 } } }, claim = { { 0, 0, { 126, 127 } } }, origin = { 0, 0 } }
+  -- a whirlpool lies in the sea: blocked, it used to stand up as a white-streaked block
+  world2[#world2 + 1] = { name = 'whirlpool', flat = 'water', match = { { 0, 0, { 134, 135, 142, 143 } } }, claim = { { 0, 0, { 134, 135, 142, 143 } } }, origin = { 0, 0 } }
+  one('mailbox', { { 0, 0, { 215 } }, { 0, 1, { 223 } } })
+  one('stairs', { { 0, 0, { 232 } }, { 1, 0, { 233 } }, { 2, 0, { 234 } } })
+  one('plaque', { { 0, 0, { 332 } } })
+end
+local rooms = {}
+each(rooms, { name = 'plant', model = 'plant', anyFloor = true, origin = { 0, 0 } }, { { 0, 0, 'plant_top' }, { 0, 1, 'plant_pot' } })
+-- THINGS OF ONE SECONDARY TILESET, wherever it is used (caves, the pink wood, the snow, the graveyard)
+local shared = {}
+local function thing(sec, name, model, cells, o)
+  local q = { name = name, model = model, secondary = { sec }, anyFloor = true, match = {}, claim = {}, origin = { 0, 0 } }
+  for k, v in pairs(o or {}) do q[k] = v end
+  for _, c in ipairs(cells) do
+    if not c.loose then q.match[#q.match + 1] = { c[1], c[2], c[3] } end
+    q.claim[#q.claim + 1] = { c[1], c[2], c[3] }
+  end
+  shared[#shared + 1] = q
+end
+-- pink cherry trees: 3 x 3 drawn, one row shared with the next tree down
+do
+  local T3 = { { 784, 787, 790, 795, 798, 803, 828, 856, 859, 800, 844 }, { 785, 788, 796, 804, 829, 857, 860, 801, 813 }, { 786, 789, 791, 797, 805, 830, 858, 861, 802, 846 } }
+  thing('02D4B0C', 'tree', 'cherry', { { 0, 0, { 793 } }, { -1, 0, { 836, 792, 819 } }, { 1, 0, { 838, 794, 818 } },
+    { -1, -1, T3[1], loose = 1 }, { 0, -1, T3[2], loose = 1 }, { 1, -1, T3[3], loose = 1 },
+    { -1, 1, T3[1], loose = 1 }, { 0, 1, T3[2], loose = 1 }, { 1, 1, T3[3], loose = 1 } }, { origin = { -1, 0 } })
+end
+-- the same tree in autumn red
+do
+  local T3 = { { 641, 644, 652, 660, 666, 657 }, { 642, 645, 653, 661, 667, 658 }, { 643, 646, 654, 662, 659 } }
+  thing('02D5004', 'tree', 'autumn', { { 0, 0, { 650 } }, { -1, 0, { 649 } }, { 1, 0, { 651 } },
+    { -1, -1, T3[1], loose = 1 }, { 0, -1, T3[2], loose = 1 }, { 1, -1, T3[3], loose = 1 },
+    { -1, 1, T3[1], loose = 1 }, { 0, 1, T3[2], loose = 1 }, { 1, 1, T3[3], loose = 1 } }, { origin = { -1, 0 } })
+end
+-- the dark grid's crystal flames, and its glowing vines, which are drawn on the ground
+thing('08A873C', 'flame', 'flame', { { 0, 0, { 704, 727, 754 } }, { 0, -1, { 696, 719, 746 }, loose = 1 } })
+thing('08A873C', 'vines', nil, { { 0, 0, { 744, 745, 752, 753, 760, 761, 734, 735, 742, 743, 750, 751, 668, 669, 676, 677, 684, 685 } } }, { flat = true })
+-- crystals: the big 2 x 2 clusters and the small ones
+thing('02D4E54', 'crystal', 'crystal_big', { { 0, 0, { 664, 666, 676, 671 } }, { 1, 0, { 665, 667, 677, 695 } }, { 0, 1, { 672, 674 } }, { 1, 1, { 673, 675 } } })
+thing('02D4E54', 'crystal', 'crystal', { { 0, 0, { 655, 663 } } })
+-- graves: the stone over its step; the slivers of it on the cells beside are floor again
+do
+  local side = { 643, 645, 651, 653, 659, 660, 705, 706, 707, 712 }
+  thing('02D4EFC', 'grave', 'grave', { { 0, 0, { 644 } }, { 0, 1, { 652 } }, { -1, 0, side, loose = 1 }, { 1, 0, side, loose = 1 }, { -1, 1, side, loose = 1 }, { 1, 1, side, loose = 1 } })
+  thing('02D4B0C', 'grave', 'grave_out', { { 0, 0, { 687, 757, 822 } }, { 0, 1, { 695 } } })
+end
+-- STEPS between two floors of a cave: each drawing with its two orange rails (north to south), and the sideways ones
+for _, r in ipairs({ { '02D4E0C', { 693, 694, 695, 701, 702, 703 } }, { '02D4E24', { 789, 804, 791, 755, 756, 757, 762, 763, 764, 784, 785, 792 } },
+                     { '02D4BFC', { 690, 691, 692 } }, { '02D4E54', { 698, 699, 700 } }, { '02D4D94', { 850, 851, 852 } },
+                     { '02D4FEC', { 693, 694, 695, 701, 702, 703 } } }) do
+  thing(r[1], 'steps', nil, { { 0, 0, r[2] } }, { bank = { steps = 'ns' } })
+end
+for _, r in ipairs({ { '02D4E0C', { 699, 700, 222 } }, { '02D4E54', { 704, 705 } }, { '02D4D94', { 856 } } }) do
+  thing(r[1], 'steps_side', nil, { { 0, 0, r[2] } }, { bank = { steps = 'we' } })
+end
+-- the dream world floats in black: the void and the blue rim of its floor lie flat, nothing there is a wall
+do
+  local flat = {}
+  for id = 648, 710 do
+    local solid = { [654] = 1, [655] = 1, [658] = 1, [662] = 1, [663] = 1, [668] = 1, [669] = 1, [670] = 1, [671] = 1, [675] = 1, [676] = 1, [683] = 1, [684] = 1, [691] = 1, [692] = 1 }
+    if not solid[id] then flat[#flat + 1] = id end
+  end
+  for _, id in ipairs({ 720, 722, 728, 730, 731, 732, 736, 737, 738 }) do flat[#flat + 1] = id end
+  -- the cyber grids float the same way: their empty space, pools of light and falling sparks are a backdrop far below
+  thing('08A873C', 'void', nil, { { 0, 0, { 651, 652, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 670, 671, 672, 673, 674, 675, 681, 682,
+    709, 710, 715, 717, 718, 721, 722, 723 } } }, { flat = true })
+  thing('08A0A44', 'void', nil, { { 0, 0, flat } }, { flat = true })
+end
+-- lava lies in its bed
+thing('02D4FEC', 'lava', nil, { { 0, 0, { 647, 649, 666, 667, 668, 674, 676, 682, 684 } } }, { flat = true })
+-- loose rocks, each cave in its own stone
+for _, r in ipairs({ { '02D4E54', 'boulder_crystal', { 656, 669 } }, { '02D4FEC', 'boulder_fire', { 670, 675 } }, { '02D4E0C', 'boulder_tunnel', { 654, 655, 662, 663 } },
+                     { '02D5034', 'boulder_moss', { 671, 679, 720 } }, { '02D4E24', 'boulder_snow', { 704, 719, 745, 747, 772, 782, 783, 793, 796 } },
+                     { '02D4E24', 'boulder_ice', { 787, 788, 802 } }, { '02D4D94', 'boulder_teal', { 845, 846 } }, { '02D4DC4', 'boulder_wood', { 679 } } }) do
+  thing(r[1], 'boulder', r[2], { { 0, 0, r[3] } })
+end
+-- Mount Moon's green stalagmites, the tall (a tip on the cell above) before the short
+thing('02D4BFC', 'stalagmite', 'stalagmite_tall', { { 0, 0, { 666, 668, 696 } }, { 0, -1, { 663, 667, 697 }, loose = 1 } })
+thing('02D4BFC', 'stalagmite', 'stalagmite', { { 0, 0, { 659, 684, 688, 695, 704 } } })
+-- firs under snow
+do
+  local a, b = { 700, 717, 128, 708 }, { 701, 718, 129, 710 }
+  thing('02D4E24', 'tree', 'conifer_snow', { { 0, 0, { 708 } }, { 1, 0, { 710 } }, { 0, -1, a, loose = 1 }, { 1, -1, b, loose = 1 }, { 0, 1, a, loose = 1 }, { 1, 1, b, loose = 1 } })
+end
+-- FURNITURE every house shares: the table under its checked cloth, the stools, the Gym's round rocks
+local function room(name, model, cells) rooms[#rooms + 1] = { name = name, model = model, anyFloor = true, match = cells, claim = cells, origin = { 0, 0 } } end
+-- RED'S BED IN OTHER ROOMS: the same drawing over other floors (ship cabins, the red inn, the light-floored bedrooms); the model is re-dressed
+for _, b in ipairs({ { '02D4D94', 'bed_cabin', { { 672 }, { 674 }, { 675 }, { 680 }, { 682 }, { 684 } } },
+                     { '02D4F44', 'bed_inn', { { 691 }, { 692 }, { 693 }, { 699 }, { 700 }, { 701 } } },
+                     { '02D4C74', 'bed_light', { { 680 }, { 652 }, { 682, 688 }, { 675, 689 }, { 676 }, { 677 } } } }) do
+  local cells = {}
+  for i, ids in ipairs(b[3]) do cells[i] = { (i - 1) % 3, math.floor((i - 1) / 3), ids } end
+  room('bed', b[2], cells); rooms[#rooms].secondary = { b[1] }
+end
+room('table', 'table', { { 0, 0, { 72 } }, { 1, 0, { 73 } }, { 0, 1, { 80 } }, { 1, 1, { 81 } } })
+room('stool', 'stool', { { 0, 0, { 35, 66, 208 } } })
+room('stool', 'stool_blue', { { 0, 0, { 75 } } })
+room('boulder', 'boulder_gym', { { 0, 0, { 597, 605, 619, 620 } } })
+local T = {
+  version = 1,
+  -- keyed by the PRIMARY tileset hex, like gen3_palings' `primaries`: both
+  -- imported pairs (02D4AAC, 02D4B24) are built on primary 02D4A94, and the
+  -- secondary ids (773..789) simply never occur on the pair that lacks them
+  primaries = {
+    ["02D4A94"] = {
+      floor = FLOOR,
+      setpieces = {
+        { name = "tree", model = "tree",
+          match = { { 0, 0, { 27, 773, 775 } }, { 1, 0, { 28, 789, 781 } } },
+          claim = { { 0, -1, TREE }, { 1, -1, TREE },
+                    { 0, 0, TREE }, { 1, 0, TREE },
+                    { 0, 1, TREE }, { 1, 1, TREE } },
+          origin = { 0, 0 } },
+        -- VIRIDIAN'S CROWN PAIR 739 / 740 (pair 02D4AC4): the middle row of a tree whose crown is drawn without its tip
+        -- (the row of trees under the north mountain).  Left alone they stood as a dark hedge bar; on the Pallet pairs
+        -- the same ids are wall, so the pattern is limited to this pair.
+        { name = "tree", model = "tree", secondary = { "02D4AC4" },
+          match = { { 0, 0, { 739 } }, { 1, 0, { 740 } } },
+          claim = { { 0, -1, TREE }, { 1, -1, TREE },
+                    { 0, 0, { 739 } }, { 1, 0, { 740 } },
+                    { 0, 1, TREE }, { 1, 1, TREE } },
+          origin = { 0, 0 } },
+        { name = "bush", model = "bush",
+          match = { { 0, 0, BUSH } },
+          claim = { { 0, 0, BUSH }, { 0, 1, { 26 } } },
+          origin = { 0, 0 } },
+        -- PALLET'S HOUSES (Phase 7): a 4 x 4 block of metatiles, the roof's north
+        -- tip 433/434 over three rows 440..443 / 448..451 / 456..459 (the last
+        -- is the facade with the door at 457).  The roof art is a PLAN view of a
+        -- hipped roof; the model keeps the wall on the north edge of the door row.
+        -- Anchor = the tip's west cell 433; the model's footprint is the whole block.
+        { name = "house", model = "house",
+          match = { { 0, 0, { 433 } }, { 1, 0, { 434 } },
+                    { -1, 1, { 440 } }, { 0, 1, { 441 } }, { 1, 1, { 442 } }, { 2, 1, { 443 } },
+                    { -1, 2, { 448 } }, { 0, 2, { 449 } }, { 1, 2, { 450 } }, { 2, 2, { 451 } },
+                    { -1, 3, { 456 } }, { 0, 3, DOOR }, { 1, 3, { 458 } }, { 2, 3, { 459 } } },
+          -- the roof's top corners (777/780, or 768/783 where a tree crown edge
+          -- is drawn on them) belong to the house; the door cell is 457 in the
+          -- art but the engine answers 741 on three of the four
+          claim = { { -1, 0, { 777, 768, 732 } }, { 0, 0, { 433 } }, { 1, 0, { 434 } }, { 2, 0, { 780, 783, 717 } },
+                    { -1, 1, { 440 } }, { 0, 1, { 441 } }, { 1, 1, { 442 } }, { 2, 1, { 443 } },
+                    { -1, 2, { 448 } }, { 0, 2, { 449 } }, { 1, 2, { 450 } }, { 2, 2, { 451 } },
+                    { -1, 3, { 456 } }, { 0, 3, DOOR }, { 1, 3, { 458 } }, { 2, 3, { 459 } } },
+          origin = { -1, 0 } },
+        -- VIRIDIAN FOREST TREES (pair 02D4DC4): 3 x 2 cells, top row 643 640 644 (or 648..650 / 651..653 over a different
+        -- backdrop), base row 656 657 658.  Left to the generic pass they came out as lumpy cylinders.
+        { name = "foresttree", model = "foresttree", anyFloor = true, secondary = { "02D4DC4" },
+          match = { { 0, 0, { 643, 648, 651 } }, { 1, 0, { 640, 649, 652 } }, { 2, 0, { 644, 650, 653 } },
+                    { 0, 1, { 656 } }, { 1, 1, { 657 } }, { 2, 1, { 658 } } },
+          claim = { { 0, 0, { 643, 648, 651 } }, { 1, 0, { 640, 649, 652 } }, { 2, 0, { 644, 650, 653 } },
+                    { 0, 1, { 656 } }, { 1, 1, { 657 } }, { 2, 1, { 658 } },
+                    -- the row its trunk and shade are drawn on: blocked, so it used to stand as a teal kerb round the wood
+                    { 0, 2, { 664, 680, 681 } }, { 1, 2, { 665 } }, { 2, 2, { 666, 680, 681 } } },
+          origin = { 0, 0 } },
+        -- VIRIDIAN'S GREEN FLAT-ROOF BUILDINGS (secondary 02D4AC4): roof 704..707 / 712..715 in plan view over the
+        -- facade 720..723 and 728 71 730 731.  The row above (709 710 711 716, or 701 673 674 672 where a path
+        -- runs above) is the roof's 3 px top edge on ground and is claimed with it.  Anchor = the roof's NW cell.
+        { name = "greenroof", model = "greenroof", secondary = { "02D4AC4" },
+          match = { { 0, 0, { 704 } }, { 1, 0, { 705 } }, { 2, 0, { 706 } }, { 3, 0, { 707 } },
+                    { 0, 1, { 712 } }, { 1, 1, { 713 } }, { 2, 1, { 714 } }, { 3, 1, { 715 } },
+                    { 0, 2, { 720 } }, { 1, 2, { 721 } }, { 2, 2, { 722 } }, { 3, 2, { 723 } },
+                    { 0, 3, { 728 } }, { 1, 3, { 71 } }, { 2, 3, { 730 } }, { 3, 3, { 731 } } },
+          claim = { { 0, -1, { 709, 701 } }, { 1, -1, { 710, 673 } }, { 2, -1, { 711, 674 } }, { 3, -1, { 716, 672 } },
+                    { 0, 0, { 704 } }, { 1, 0, { 705 } }, { 2, 0, { 706 } }, { 3, 0, { 707 } },
+                    { 0, 1, { 712 } }, { 1, 1, { 713 } }, { 2, 1, { 714 } }, { 3, 1, { 715 } },
+                    { 0, 2, { 720 } }, { 1, 2, { 721 } }, { 2, 2, { 722 } }, { 3, 2, { 723 } },
+                    { 0, 3, { 728 } }, { 1, 3, { 71 } }, { 2, 3, { 730 } }, { 3, 3, { 731 } } },
+          origin = { 0, 0 } },
+        -- THE VIRIDIAN GYM (grounds map MAP_G05_N06, secondary 02D4AC4): a 7 x 5 block, an octagonal roof in plan view
+        -- (its top row holds the rooftop bush 749/747 and the sign 745) over the grey and blue facade band with the door.
+        -- The two corner cells of the top row are plain ground and stay out of the match.  Anchor = the block's NW cell.
+        { name = "gymhall", model = "gymhall", secondary = { "02D4AC4" },
+          match = { { 1, 0, { 436 } }, { 2, 0, { 437 } }, { 3, 0, { 749 } }, { 4, 0, { 747 } }, { 5, 0, { 745 } },
+                    { 0, 1, { 444 } }, { 1, 1, { 445 } }, { 2, 1, { 446 } }, { 3, 1, { 447 } }, { 4, 1, { 464 } },
+                    { 5, 1, { 465 } }, { 6, 1, { 466 } }, { 0, 2, { 452 } }, { 1, 2, { 453 } }, { 2, 2, { 454 } },
+                    { 3, 2, { 455 } }, { 4, 2, { 472 } }, { 5, 2, { 473 } }, { 6, 2, { 474 } }, { 0, 3, { 460 } },
+                    { 1, 3, { 461 } }, { 2, 3, { 462 } }, { 3, 3, { 463 } }, { 4, 3, { 471 } }, { 5, 3, { 467 } },
+                    { 6, 3, { 476 } }, { 0, 4, { 468 } }, { 1, 4, { 469 } }, { 2, 4, { 470 } }, { 3, 4, { 475 } },
+                    { 4, 4, { 477 } }, { 5, 4, { 478 } }, { 6, 4, { 479 } } },
+          claim = { { 1, 0, { 436 } }, { 2, 0, { 437 } }, { 3, 0, { 749 } }, { 4, 0, { 747 } }, { 5, 0, { 745 } },
+                    { 0, 1, { 444 } }, { 1, 1, { 445 } }, { 2, 1, { 446 } }, { 3, 1, { 447 } }, { 4, 1, { 464 } },
+                    { 5, 1, { 465 } }, { 6, 1, { 466 } }, { 0, 2, { 452 } }, { 1, 2, { 453 } }, { 2, 2, { 454 } },
+                    { 3, 2, { 455 } }, { 4, 2, { 472 } }, { 5, 2, { 473 } }, { 6, 2, { 474 } }, { 0, 3, { 460 } },
+                    { 1, 3, { 461 } }, { 2, 3, { 462 } }, { 3, 3, { 463 } }, { 4, 3, { 471 } }, { 5, 3, { 467 } },
+                    { 6, 3, { 476 } }, { 0, 4, { 468 } }, { 1, 4, { 469 } }, { 2, 4, { 470 } }, { 3, 4, { 475 } },
+                    { 4, 4, { 477 } }, { 5, 4, { 478 } }, { 6, 4, { 479 } } },
+          origin = { 0, 0 } },
+        -- THE POKE MART (Viridian): a blue roof in plan view (156 143 138 151 / 139..142) over the facade
+        -- (147..150) and the glass door row (155 8 157 158), standing as the same box as the green roofs.
+        { name = "martroof", model = "martroof",
+          match = { { 0, 0, { 156 } }, { 1, 0, { 143 } }, { 2, 0, { 138 } }, { 3, 0, { 151 } },
+                    { 0, 1, { 139 } }, { 1, 1, { 140 } }, { 2, 1, { 141 } }, { 3, 1, { 142 } },
+                    { 0, 2, { 147 } }, { 1, 2, { 148 } }, { 2, 2, { 149 } }, { 3, 2, { 150 } },
+                    { 0, 3, { 155 } }, { 1, 3, { 8 } }, { 2, 3, { 157 } }, { 3, 3, { 158 } } },
+          claim = { { 0, 0, { 156 } }, { 1, 0, { 143 } }, { 2, 0, { 138 } }, { 3, 0, { 151 } },
+                    { 0, 1, { 139 } }, { 1, 1, { 140 } }, { 2, 1, { 141 } }, { 3, 1, { 142 } },
+                    { 0, 2, { 147 } }, { 1, 2, { 148 } }, { 2, 2, { 149 } }, { 3, 2, { 150 } },
+                    { 0, 3, { 155 } }, { 1, 3, { 8 } }, { 2, 3, { 157 } }, { 3, 3, { 158 } } },
+          origin = { 0, 0 } },
+        -- THE POKEMON CENTER (Phase 8): the 5 x 5 orange building (primary-tileset
+        -- tiles 144..180, so it stands in every town that uses this primary).
+        -- Anchor = its NW cell 144.  The door cell is 178 in the art; the engine
+        -- answers 749.  A flat roof over a grey facade; the wall stands on the north
+        -- edge of the door row.
+        { name = "center", model = "center",
+          match = {
+                    { 0, 0, { 144, 736 } }, { 1, 0, { 159, 737 } }, { 2, 0, { 159, 737 } }, { 3, 0, { 159, 737 } },
+                    { 4, 0, { 146, 738 } }, { 0, 1, { 152 } }, { 1, 1, { 153 } }, { 2, 1, { 153 } },
+                    { 3, 1, { 153 } }, { 4, 1, { 154 } }, { 0, 2, { 160 } }, { 1, 2, { 161 } },
+                    { 2, 2, { 162 } }, { 3, 2, { 163 } }, { 4, 2, { 164 } }, { 0, 3, { 168 } },
+                    { 1, 3, { 169 } }, { 2, 3, { 170 } }, { 3, 3, { 171 } }, { 4, 3, { 172 } },
+                    { 0, 4, { 176 } }, { 1, 4, { 177 } }, { 2, 4, DOOR_CENTER }, { 3, 4, { 179 } },
+                    { 4, 4, { 180 } } },
+          claim = {
+                    { 0, 0, { 144, 736 } }, { 1, 0, { 159, 737 } }, { 2, 0, { 159, 737 } }, { 3, 0, { 159, 737 } },
+                    { 4, 0, { 146, 738 } }, { 0, 1, { 152 } }, { 1, 1, { 153 } }, { 2, 1, { 153 } },
+                    { 3, 1, { 153 } }, { 4, 1, { 154 } }, { 0, 2, { 160 } }, { 1, 2, { 161 } },
+                    { 2, 2, { 162 } }, { 3, 2, { 163 } }, { 4, 2, { 164 } }, { 0, 3, { 168 } },
+                    { 1, 3, { 169 } }, { 2, 3, { 170 } }, { 3, 3, { 171 } }, { 4, 3, { 172 } },
+                    { 0, 4, { 176 } }, { 1, 4, { 177 } }, { 2, 4, DOOR_CENTER }, { 3, 4, { 179 } },
+                    { 4, 4, { 180 } } },
+          origin = { 0, 0 } },
+        -- OAK'S LAB (Phase 8): 7 x 5, tiles 720..757 (secondary tileset).  Anchor =
+        -- its NW cell 720.  The door cell is 753 in the art; the engine answers 742.
+        -- A hipped roof over a grey facade, like the houses.
+        { name = "lab", model = "lab",
+          match = {
+                    { 0, 0, { 720 } }, { 1, 0, { 721 } }, { 2, 0, { 722 } }, { 3, 0, { 722 } },
+                    { 4, 0, { 722 } }, { 5, 0, { 723 } }, { 6, 0, { 724 } }, { 0, 1, { 728 } },
+                    { 1, 1, { 729 } }, { 2, 1, { 730 } }, { 3, 1, { 730 } }, { 4, 1, { 730 } },
+                    { 5, 1, { 731 } }, { 6, 1, { 732 } }, { 0, 2, { 736 } }, { 1, 2, { 737 } },
+                    { 2, 2, { 738 } }, { 3, 2, { 738 } }, { 4, 2, { 738 } }, { 5, 2, { 739 } },
+                    { 6, 2, { 740 } }, { 0, 3, { 744 } }, { 1, 3, { 745 } }, { 2, 3, { 746 } },
+                    { 3, 3, { 750 } }, { 4, 3, { 750 } }, { 5, 3, { 747 } }, { 6, 3, { 748 } },
+                    { 0, 4, { 752 } }, { 1, 4, DOOR_LAB }, { 2, 4, { 754 } }, { 3, 4, { 755 } },
+                    { 4, 4, { 757 } }, { 5, 4, { 757 } }, { 6, 4, { 756 } } },
+          claim = {
+                    { 0, 0, { 720 } }, { 1, 0, { 721 } }, { 2, 0, { 722 } }, { 3, 0, { 722 } },
+                    { 4, 0, { 722 } }, { 5, 0, { 723 } }, { 6, 0, { 724 } }, { 0, 1, { 728 } },
+                    { 1, 1, { 729 } }, { 2, 1, { 730 } }, { 3, 1, { 730 } }, { 4, 1, { 730 } },
+                    { 5, 1, { 731 } }, { 6, 1, { 732 } }, { 0, 2, { 736 } }, { 1, 2, { 737 } },
+                    { 2, 2, { 738 } }, { 3, 2, { 738 } }, { 4, 2, { 738 } }, { 5, 2, { 739 } },
+                    { 6, 2, { 740 } }, { 0, 3, { 744 } }, { 1, 3, { 745 } }, { 2, 3, { 746 } },
+                    { 3, 3, { 750 } }, { 4, 3, { 750 } }, { 5, 3, { 747 } }, { 6, 3, { 748 } },
+                    { 0, 4, { 752 } }, { 1, 4, DOOR_LAB }, { 2, 4, { 754 } }, { 3, 4, { 755 } },
+                    { 4, 4, { 757 } }, { 5, 4, { 757 } }, { 6, 4, { 756 } } },
+          origin = { 0, 0 } },
+        -- BOULDERS (Phase 9): the one-cell brown rocks 48 (on sand), 56 (on grass)
+        -- and 725.  Their floor is whatever lies beside them (`anyFloor`), since 48
+        -- sits on sand.
+        { name = "boulder", model = "boulder", anyFloor = true,
+          match = { { 0, 0, { 48, 56, 725 } } },
+          claim = { { 0, 0, { 48, 56, 725 } } },
+          origin = { 0, 0 } },
+        -- CLIFF BANKS (Phase 9): the brown ridge tiles are the SLANTED GROUND that
+        -- carries a lower terrace up to a higher one (or a low crest between two
+        -- level grounds).  No model: AdventureRedSetPieces builds each cell as a
+        -- sloped surface whose edges take the floor height beside it, wearing the
+        -- tile's own art from above.  329 east-west; 320 322 north-south; 312 314
+        -- 315 316 328 330 ends and corners.  Left alone: the tree-on-cliff pieces
+        -- (323 324 294 331), the steps (307..309) and 300.  `lift` is the crest
+        -- height where both sides are level.
+        -- NOT ON VIRIDIAN'S PAIR (secondary 02D4AC4): there the same ids are the mountain's rock, which the
+        -- generic mountainside pass steps up course by course; as banks they came out as torn sloped scraps.
+        -- VIRIDIAN'S MOUNTAIN (pair 02D4AC4): the same ridge tiles plus the mesa's own (321 the rock top, 313, 292 293
+        -- 301 the corners and slopes, 77 the boulder-on-rock).  A wide mass of them stands as a PLATEAU (`mesa`, see
+        -- AdventureRedSetPieces: the inside level at 24, the rim cell a one-cell slope); a one-cell ridge stays a crest.
+        { name = "mesa", bank = { lift = 7, mesa = 24 }, secondary = { "02D4AC4" },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
+          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
+          origin = { 0, 0 } },
+        { name = "bank", bank = { lift = 7 }, secondary = { "02D4AAC", "02D4B24", "02D4DC4" },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
+          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
+          origin = { 0, 0 } },
+        -- HOP LEDGES: the south-facing brown lip, modelled in Blender (a rounded crest,
+        -- grass half rising to it, brown face falling to the ground, ends tapering).
+        -- 187 west end, 201 middle, 188 east end; one cell each.
+        { name = "ledge_w", model = "ledge_w", anyFloor = true,
+          match = { { 0, 0, { 187 } } }, claim = { { 0, 0, { 187 } } }, origin = { 0, 0 } },
+        { name = "ledge_m", model = "ledge_m", anyFloor = true,
+          match = { { 0, 0, { 201 } } }, claim = { { 0, 0, { 201 } } }, origin = { 0, 0 } },
+        { name = "ledge_e", model = "ledge_e", anyFloor = true,
+          match = { { 0, 0, { 188 } } }, claim = { { 0, 0, { 188 } } }, origin = { 0, 0 } },
+        -- MAILBOX (user: "a post box has its 2D layout laid out"): 97 (the box) over 96
+        -- (the post).  The census gave 97 an upright 16 px box wearing the whole tile on
+        -- every face and 96 a FLAT tile, so the post lay on the ground.  A Blender model
+        -- (box on a post, the art on its front) replaces both.
+        { name = "mailbox", model = "mailbox", anyFloor = true,
+          match = { { 0, 0, { 97 } }, { 0, 1, { 96 } } },
+          claim = { { 0, 0, { 97 } }, { 0, 1, { 96 } } }, origin = { 0, 0 } },
+        -- FLOWER BEDS STOOD UP (user: "the flowers are broken near the lab's poles"): a
+        -- flower cell (4 / 49) on a blocked strip beside the cliffs was built as an
+        -- upright box with the flower art stretched down its sides.  Only where it was
+        -- built upright (`upright`), it becomes sloped ground like the ridge beside it.
+        { name = "bank", bank = { lift = 0 }, upright = true,
+          match = { { 0, 0, { 4, 49 } } }, claim = { { 0, 0, { 4, 49 } } }, origin = { 0, 0 } },
+        -- STONE STAIRS through a ridge (307 rail | 308 steps | 309 rail), and the metal
+        -- PLAQUE sign (88): the census built the plaque as a 64 px column (floating in the
+        -- air beside Oak's lab) and the stairs as blocks.  Blender models replace both.
+        { name = "stairs", model = "stairs", anyFloor = true,
+          match = { { 0, 0, { 307 } }, { 1, 0, { 308 } }, { 2, 0, { 309 } } },
+          claim = { { 0, 0, { 307 } }, { 1, 0, { 308 } }, { 2, 0, { 309 } } }, origin = { 0, 0 } },
+        { name = "plaque", model = "plaque", anyFloor = true,
+          match = { { 0, 0, { 88 } } }, claim = { { 0, 0, { 88 } } }, origin = { 0, 0 } },
+        -- HALF A TREE CUT BY THE MAP EDGE: the border patch tiles 27/28 by
+        -- the ring's own parity, so a 27 in a map's last column can meet a 27
+        -- across the edge and match no tree.  Swept AFTER every other
+        -- pattern (`remnant`), claimed with no model: the cell is painted as
+        -- ground and the ring tree beside it stands over it.
+        { name = "remnant", remnant = true,
+          match = { { 0, 0, TREE } },
+          claim = { { 0, 0, TREE } },
+          origin = { 0, 0 } },
+      },
+    },
+    ["08C7BF4"] = { floor = { 2, 17, 55, 59, 145, 169 }, setpieces = world2 },
+    -- ==== INTERIORS (Phase 12c) ====================================================
+    -- Furniture of Adventure Red's house and Pokemon Center rooms.  Primary 02D4BB4 is
+    -- shared by four tileset pairs; a pattern that names ids >= 640 (a secondary's)
+    -- carries `secondary`, so it fires only on the pair that gives those ids that art.
+    -- The floor under a claimed cell is the flat tile beside it, from a list:
+    -- the wood (`floor`), the rug under the TV, or N09's pale tiles (`anyFloor`).  Run BEFORE the 12b interior pass, which skips
+    -- every cell a pattern took.
+    ["02D4BB4"] = {
+      setpieces = {
+        -- POTTED PLANT: a round shrub (82 / 61, or 146 where the wall is behind it) over a
+        -- purple pot (60 / 34); N09 draws its own shrubs (726 727 746 747) over the pot 734
+        { name = "plant", model = "plant", anyFloor = true,
+          match = { { 0, 0, { 82, 61, 146 } }, { 0, 1, { 60, 34 } } },
+          claim = { { 0, 0, { 82, 61, 146 } }, { 0, 1, { 60, 34 } } }, origin = { 0, 0 } },
+        { name = "plant", model = "plant", anyFloor = true, secondary = { "02D4BE4" },
+          match = { { 0, 0, { 726, 727, 746, 747 } }, { 0, 1, { 734, 735 } } },   -- 735: the same pot against pale floor (Viridian)
+          claim = { { 0, 0, { 726, 727, 746, 747 } }, { 0, 1, { 734, 735 } } }, origin = { 0, 0 } },
+        -- THE POKE MART'S GLASS DISPLAY CASES (G05_N03, secondary 02D4BCC): 2 wide x 3 high, the lid on top.  The
+        -- right-hand case is cut by the map edge, so its left half (the column 670 / 678 / 686) stands alone.
+        { name = "showcase", model = "showcase", floor = { 641, 642, 643, 644, 648 }, secondary = { "02D4BCC" },
+          match = { { 0, 0, { 670 } }, { 1, 0, { 671 } }, { 0, 1, { 678 } }, { 1, 1, { 679 } }, { 0, 2, { 686 } }, { 1, 2, { 687 } } },
+          claim = { { 0, 0, { 670 } }, { 1, 0, { 671 } }, { 0, 1, { 678 } }, { 1, 1, { 679 } }, { 0, 2, { 686 } }, { 1, 2, { 687 } } },
+          origin = { 0, 0 } },
+        { name = "showcase_half", model = "showcase_half", floor = { 641, 642, 643, 644, 648 }, secondary = { "02D4BCC" },
+          match = { { 0, 0, { 670 } }, { 0, 1, { 678 } }, { 0, 2, { 686 } } },
+          claim = { { 0, 0, { 670 } }, { 0, 1, { 678 } }, { 0, 2, { 686 } } },
+          origin = { 0, 0 } },
+        -- THE MART'S COUNTERS (G05_N03, secondary 02D4BCC): the long glass-topped counter (cardboard box end 699, glass 681 682
+        -- over the yellow base 688 689 690), the clerk's unit at its end (register 669 over the body 677 over the foot 685) and
+        -- the low glass case in the room (680 682 over 688 690).  They stand as low boxes; the generic counter pass drew
+        -- them as grey slabs with a raised slab at the register.
+        { name = "martcounter", model = "martcounter", floor = { 641, 642, 643, 644, 648 }, secondary = { "02D4BCC" },
+          match = { { 0, 0, { 699 } }, { 1, 0, { 681 } }, { 2, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 689 } }, { 2, 1, { 690 } } },
+          claim = { { 0, 0, { 699 } }, { 1, 0, { 681 } }, { 2, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 689 } }, { 2, 1, { 690 } } },
+          origin = { 0, 0 } },
+        { name = "martregister", model = "martregister", floor = { 641, 642, 643, 644, 648 }, secondary = { "02D4BCC" },
+          match = { { 0, 0, { 669 } }, { 0, 1, { 677 } }, { 0, 2, { 685 } } },
+          claim = { { 0, 0, { 669 } }, { 0, 1, { 677 } }, { 0, 2, { 685 } } },
+          origin = { 0, 0 } },
+        { name = "martcase", model = "martcase", floor = { 641, 642, 643, 644, 648 }, secondary = { "02D4BCC" },
+          match = { { 0, 0, { 680 } }, { 1, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 690 } } },
+          claim = { { 0, 0, { 680 } }, { 1, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 690 } } },
+          origin = { 0, 0 } },
+        -- VIRIDIAN GYM STATUES (G05_N01, secondary 02D4CBC): head / torso / pedestal stacked three rows, in four variants
+        -- (the art behind the head differs: floor, wall, wall with sword)
+        { name = "gymstatue_a", model = "gymstatue_a", anyFloor = true, secondary = { "02D4CBC" },
+          match = { { 0, 0, { 659 } }, { 0, 1, { 667 } }, { 0, 2, { 673 } } },
+          claim = { { 0, 0, { 659 } }, { 0, 1, { 667 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
+        { name = "gymstatue_b", model = "gymstatue_b", anyFloor = true, secondary = { "02D4CBC" },
+          match = { { 0, 0, { 660 } }, { 0, 1, { 668 } }, { 0, 2, { 673 } } },
+          claim = { { 0, 0, { 660 } }, { 0, 1, { 668 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
+        { name = "gymstatue_c", model = "gymstatue_c", anyFloor = true, secondary = { "02D4CBC" },
+          match = { { 0, 0, { 658 } }, { 0, 1, { 666 } }, { 0, 2, { 673 } } },
+          claim = { { 0, 0, { 658 } }, { 0, 1, { 666 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
+        { name = "gymstatue_d", model = "gymstatue_d", anyFloor = true, secondary = { "02D4CBC" },
+          match = { { 0, 0, { 657 } }, { 0, 1, { 665 } }, { 0, 2, { 673 } } },
+          claim = { { 0, 0, { 657 } }, { 0, 1, { 665 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
+        -- OAK'S LAB (N03): its shrubs (124 on the pale floor, 134 on the teal wall) over its pots (132, 133),
+        -- stacked down the east wall.  The floor here is the pale secondary tiles, so any flat tile will do.
+        { name = "plant", model = "plant", anyFloor = true,
+          match = { { 0, 0, { 124, 134 } }, { 0, 1, { 132, 133 } } },
+          claim = { { 0, 0, { 124, 134 } }, { 0, 1, { 132, 133 } } }, origin = { 0, 0 } },
+        -- N09's pot at (0,4) has plain floor (750) where its shrub should be: the model stands on
+        -- it with the shrub over that floor cell (claimed with it, painted as floor)
+        { name = "plant", model = "plant", anyFloor = true, secondary = { "02D4BE4" },
+          match = { { 0, 0, { 734 } }, { 0, -1, { 750 } } },
+          claim = { { 0, -1, { 750 } }, { 0, 0, { 734 } } }, origin = { 0, -1 } },
+        -- RED'S HOUSE STAIRS UP (N00): a flight seen from the side, climbing east along the wall
+        { name = "stair_up", model = "stair_up", floor = WOOD,
+          match = { { 0, 0, { 46 } }, { 1, 0, { 47 } }, { 0, 1, { 54 } }, { 1, 1, { 55 } },
+                    { 0, 2, { 62 } }, { 1, 2, { 63 } } },
+          claim = { { 0, 0, { 46 } }, { 1, 0, { 47 } }, { 0, 1, { 54 } }, { 1, 1, { 55 } },
+                    { 0, 2, { 62 } }, { 1, 2, { 63 } } }, origin = { 0, 0 } },
+        -- THE STAIRWELL IN RED'S ROOM (N01): the way down, a red curb round the steps
+        { name = "stairwell", model = "stairwell", floor = WOOD,
+          match = { { 0, 0, { 30 } }, { 1, 0, { 31 } }, { 0, 1, { 38 } }, { 1, 1, { 39 } } },
+          claim = { { 0, 0, { 30 } }, { 1, 0, { 31 } }, { 0, 1, { 38 } }, { 1, 1, { 39 } } }, origin = { 0, 0 } },
+        -- THE TV ON THE RUG (N01): its top 655 / 663 is placed by a map script over the rug
+        { name = "tv", model = "tv", floor = RUG_C74, secondary = { "02D4C74" },
+          match = { { 0, 0, { 655 } }, { 1, 0, { 663 } }, { 0, 1, { 646 } }, { 1, 1, { 647 } } },
+          claim = { { 0, 0, { 655 } }, { 1, 0, { 663 } }, { 0, 1, { 646 } }, { 1, 1, { 647 } } }, origin = { 0, 0 } },
+        -- RED'S PC (N01): the blue laptop on the desk's left end, 650 over 664
+        { name = "pc", model = "pc", floor = WOOD_C74, secondary = { "02D4C74" },
+          match = { { 0, 0, { 650 } }, { 0, 1, { 664 } } },
+          claim = { { 0, 0, { 650 } }, { 0, 1, { 664 } } }, origin = { 0, 0 } },
+        -- THE POKEMON CENTER STAIRS (N09, 5 x 5): a flight climbing north between two red rails with white
+        -- end caps (12e); the 25 cells are claimed and painted as floor under the model
+        (function()
+          local rows = { { 656, 657, 657, 657, 658 }, { 680, 665, 665, 665, 681 }, { 680, 665, 665, 665, 681 },
+                         { 664, 665, 665, 665, 666 }, { 672, 673, 673, 673, 674 } }
+          local cells = {}
+          for r, row in ipairs(rows) do
+            for c, id in ipairs(row) do cells[#cells + 1] = { c - 1, r - 1, { id } } end
+          end
+          return { name = "pcstairs", model = "pcstairs", anyFloor = true, secondary = { "02D4BE4" },
+                   match = cells, claim = cells, origin = { 0, 0 },
+                   -- the player climbs it: nine treads over z 5..77, 30 px in all (see the model in params.json)
+                   walk = { z0 = 5, z1 = 77, steps = 9, rise = 32 },
+                   -- THE FLOOR THE STAIRS LEAD TO: the half of the room north of the booth, reachable only by them.
+                   -- Cell rectangles { x0, y0, x1, y1 } relative to the model's NW cell; the booth's and the window
+                   -- wall's slabs and the booth's side pillars stay on the lobby floor as the cliff between the two.
+                   upper = { rise = 32, rects = {
+                     { 0, -12, 3, -1 }, { 4, -12, 4, -4 }, { 5, -12, 10, -2 }, { 11, -12, 11, -4 },
+                     { 12, -12, 16, 0 }, { 11, 0, 11, 0 } } } }
+        end)(),
+        -- THE TABLES WITH FOUR STOOLS ROUND THEM (N09, two: top 724/725 over its legs 732/733), and the terminal at
+        -- the counter's end (monitor 753 over keypad 752) (12e); the stools beside the TVs stay as they are
+        -- (the table's far edge is drawn in the two floor tiles 716/717 above its top, so the model claims them too)
+        { name = "pctable", model = "pctable", floor = { 641, 642 }, secondary = { "02D4BE4" },
+          match = { { 0, -1, { 716 } }, { 1, -1, { 717 } }, { 0, 0, { 724 } }, { 1, 0, { 725 } }, { 0, 1, { 732 } }, { 1, 1, { 733 } } },
+          claim = { { 0, -1, { 716 } }, { 1, -1, { 717 } }, { 0, 0, { 724 } }, { 1, 0, { 725 } }, { 0, 1, { 732 } }, { 1, 1, { 733 } } },
+          origin = { 0, -1 } },
+        { name = "pcterm", model = "pcterm", floor = { 641, 642 }, secondary = { "02D4BE4" },
+          match = { { 0, 0, { 753 } }, { 0, 1, { 752 } } },
+          claim = { { 0, 0, { 753 } }, { 0, 1, { 752 } } }, origin = { 0, 0 } },
+        -- THE POKEMON CENTER (N09): the healing machine (2 x 3, in the nurse's booth) and the blue PC
+        -- desk with its laptop (2 x 2)
+        { name = "healer", model = "healer", anyFloor = true, secondary = { "02D4BE4" },
+          match = { { 0, 0, { 684 } }, { 1, 0, { 685 } }, { 0, 1, { 682 } }, { 1, 1, { 683 } },
+                    { 0, 2, { 690 } }, { 1, 2, { 692 } } },
+          claim = { { 0, 0, { 684 } }, { 1, 0, { 685 } }, { 0, 1, { 682 } }, { 1, 1, { 683 } },
+                    { 0, 2, { 690 } }, { 1, 2, { 692 } } }, origin = { 0, 0 } },
+        { name = "pcdesk", model = "pcdesk", anyFloor = true, secondary = { "02D4BE4" },
+          match = { { 0, 0, { 758 } }, { 1, 0, { 766 } }, { 0, 1, { 762 } }, { 1, 1, { 764 } } },
+          claim = { { 0, 0, { 758 } }, { 1, 0, { 766 } }, { 0, 1, { 762 } }, { 1, 1, { 764 } } }, origin = { 0, 0 } },
+        -- RED'S BED (N01): armchair-like frame 651..653 over 659..661; the corner cells are floor (678 / 679: Hayden's two beds, side by side)
+        { name = "bed", model = "bed", floor = WOOD_C74, secondary = { "02D4C74" },
+          match = { { 0, 0, { 651 } }, { 1, 0, { 652 } }, { 2, 0, { 653, 678 } },
+                    { 0, 1, { 659 } }, { 1, 1, { 660 } }, { 2, 1, { 661, 679 } } },
+          claim = { { 0, 0, { 651 } }, { 1, 0, { 652 } }, { 2, 0, { 653, 678 } },
+                    { 0, 1, { 659 } }, { 1, 1, { 660 } }, { 2, 1, { 661, 679 } } }, origin = { 0, 0 } },
+      },
+    },
+  },
+  -- tree-labelled ids that are deliberately left to another pass (the test
+  -- asserts every OTHER tree/bush/trunk cell on every map is claimed)
+  unclaimed = { [768] = "house roof under a crown edge", [783] = "house roof under a crown edge",
+                [777] = "roof eave", [780] = "roof eave" },
+}
+-- every other room's potted plants, after the hand-measured patterns above
+-- A SECONDARY TILE NUMBER MEANS SOMETHING ELSE IN EVERY TOWN: 725 is a boulder in Pallet and plain snow on the snowy route, where it stood
+-- boulders all over the lake shore. The tree, boulder and remnant patterns above were measured in Pallet: their numbers from 640 up hold
+-- there only, and everybody else gets the same pattern without them.
+do
+  local l, out = T.primaries["02D4A94"].setpieces, {}
+  local function strip(cells)
+    local r = {}
+    for _, c in ipairs(cells or {}) do
+      local k = {}; for _, id in ipairs(c[3]) do if id < 640 then k[#k + 1] = id end end
+      if #k > 0 then r[#r + 1] = { c[1], c[2], k } end
+    end
+    return r
+  end
+  for _, q in ipairs(l) do
+    if not q.secondary and (q.name == 'tree' or q.name == 'boulder' or q.name == 'remnant') then
+      local a, b = {}, {}
+      for k, v in pairs(q) do a[k] = v; b[k] = v end
+      if q.name == 'boulder' then
+        for _, k in ipairs({ 'match', 'claim' }) do local ids = { 57, 64 }; for _, id in ipairs(q[k][1][3]) do ids[#ids + 1] = id end; a[k] = { { 0, 0, ids } }; b[k] = a[k] end
+      end
+      a.secondary = { '02D4AAC' }; b.match, b.claim = strip(b.match), strip(b.claim)
+      out[#out + 1] = a; out[#out + 1] = b
+    else out[#out + 1] = q end
+  end
+  T.primaries["02D4A94"].setpieces = out
+end
+-- THE SAME GYM IN THE OTHER NINE CITIES: four rows 444..479 of the primary's own art under a roof edge that differs from
+-- town to town (claimed where it is there; the scene copy MAP_G01_N112 is cut off above it).
+do
+  local grid = { { 444, 445, 446, 447, 464, 465, 466 }, { 452, 453, 454, 455, 472, 473, 474 }, { 460, 461, 462, 463, 471, 467, 476 }, { 468, 469, 470, 475, 477, 478, 479 } }
+  local q = { name = 'gymhall', model = 'gymhall', match = {}, claim = {}, origin = { 0, -1 },
+              avoid = { { 3, -1, { 749 } } } }   -- (Viridian's has its own pattern above: matched twice, two Gyms stood in one place)
+  for i, ids in ipairs({ { 436, 480, 658 }, { 437, 481, 666 }, { 429, 486, 671 }, { 438, 482, 669 }, { 439, 483, 670 } }) do q.claim[i] = { i, -1, ids } end
+  for r, row in ipairs(grid) do for c, id in ipairs(row) do
+    -- (its door is swapped while the story keeps it shut: 887 in Saffron)
+    if id ~= 475 then q.match[#q.match + 1] = { c - 1, r - 1, { id } } end
+    q.claim[#q.claim + 1] = { c - 1, r - 1, id == 475 and { 475, 887 } or { id } }
+  end end
+  local l = T.primaries['02D4A94'].setpieces; l[#l + 1] = q
+end
+for _, r in ipairs({ { '02D4B24', 679 }, { '02D4B54', 747 }, { '08A873C', 680 }, { '08A873C', 688 } }) do
+  thing(r[1], 'boulder', r[1] == '02D4B24' and 'boulder_a' or r[1] == '02D4B54' and 'boulder_b' or 'boulder_c', { { 0, 0, { r[2] } } })
+end
+-- THE GATEHOUSES at the edge of nearly every town: ends and a middle that repeats (models: gen_setpieces.lua, GATEHOUSES)
+do
+  local function pat(name, match, claim, origin) return { name = name, model = name, match = match, claim = claim, origin = origin or { 0, 0 } } end
+  local PLINTH = { 357, 339, 340, 359, 349, 350, 660, 662, 422, 423, 290, 291, 292 }
+  -- east-west.  p = columns left to right, each { row, ids }; `m` marks the cells that must be there
+  local function side(l, name, cols, need)
+    local match, claim = {}, {}
+    for x, col in ipairs(cols) do for y, ids in ipairs(col) do
+      ids = type(ids) == 'table' and ids or { ids }
+      if #ids > 0 then claim[#claim + 1] = { x - 1, y - 1, ids } end
+      if need[x] and need[x][y] then match[#match + 1] = { x - 1, y - 1, ids } end
+    end end
+    table.insert(l, 1, pat(name, match, claim))
+  end
+  local a, b = T.primaries['02D4A94'].setpieces, world2
+  local five = { true, true, true, true, true }
+  side(a, 'gate_m', { { 338, 337, 257, 263, 345, PLINTH } }, { five })
+  side(a, 'gate_w', { { {}, {}, 353, 351, 347, 349 }, { { 251, 687 }, 259, 256, 284, 336, PLINTH }, { 360, 368, 257, 263, 345, PLINTH } }, { nil, { nil, nil, true, true, true }, five })
+  side(a, 'gate_e', { { 361, 369, 257, 263, 345, PLINTH }, { { 252, 762 }, 260, 258, 285, 344, PLINTH }, { {}, {}, 356, 354, 348, 350 } }, { five, { nil, nil, true, true, true } })
+  side(b, 'gate2_m', { { 273, 281, 289, 297, 305, PLINTH } }, { five })
+  side(b, 'gate2_w', { { {}, 250, 264, 272, 280, 290 }, { 243, 251, 259, 296, 304, PLINTH }, { 244, 260, 289, 297, 305, PLINTH } }, { nil, five, five })
+  side(b, 'gate2_e', { { 245, 261, 289, 297, 305, PLINTH }, { 246, 254, 262, 298, 306, PLINTH }, { {}, 255, 278, 286, 235, 292 } }, { five, five })
+  -- north-south: anchored on the first of the four building columns, the plinth's column to its left
+  local EDGE = { 243, 244, 267, 268, 275, 276, 236, 282, 656, 657, 664, 665, 706, 707, 708, 709, 716, 717, 710, 711 }
+  local function long(name, rows, first, need)
+    local match, claim = {}, {}
+    for r, row in ipairs(rows) do
+      for c, ids in ipairs(row) do ids = type(ids) == 'table' and ids or { ids }
+        if #ids > 0 then claim[#claim + 1] = { c - 1, first + r - 1, ids } end
+        if need[r] and (c == 2 or c == 3) then match[#match + 1] = { c - 1, first + r - 1, ids } end end
+      claim[#claim + 1] = { -1, first + r - 1, EDGE }; claim[#claim + 1] = { 4, first + r - 1, EDGE }
+    end
+    table.insert(a, 1, pat(name, match, claim, { -1, first }))
+  end
+  local L, Rr = { 225, 362 }, { 235, 363 }
+  long('gate_ns', { { L, 226, 234, Rr } }, 0, { true })
+  long('gate_ns', { { { 259, 362 }, 368, 369, { 260, 363 } } }, 0, { true })          -- the longer front has one row more
+  a[1].match[#a[1].match + 1] = { 1, 2, { 263 } }
+  long('gate_n', { { 251, 360, 361, 252 }, { L, 226, 234, Rr } }, 0, { true, true })
+  long('gate_s', { { { 259, 362, 256 }, { 368, 257 }, { 369, 257 }, { 260, 363, 258 } }, { { 256, 284 }, { 257, 263 }, { 257, 263 }, { 258, 285 } }, { 264, 265, 265, 266 }, { 283, 272, 273, 274 }, { { 718 }, 280, 281, 261 } }, 0, { true, true, true })
+end
+-- SIDE LEDGES AND LEDGE CORNERS (201 and its ends are above); and the department store's escalators
+do
+  local a = T.primaries['02D4A94'].setpieces
+  for _, l in ipairs({ { 'ledge_side', 194 }, { 'ledge_top', 186 }, { 'ledge_outer', 202 }, { 'ledge_inner', 203 }, { 'ledge_innerw', 204 }, { 'ledge_sidew', 192 }, { 'ledge_outerw', 200 } }) do
+    local c = { { 0, 0, { l[2] } } }
+    table.insert(a, 1, { name = 'ledge', model = l[1], anyFloor = true, match = c, claim = c, origin = { 0, 0 } })
+  end
+  -- ROCK STAIRS ACROSS A RIDGE (190 191 top rail, 198 199 214 222 steps, 206 207 bottom rail): they climb sideways, from the ground on one
+  -- side to the ground on the other.  The volume pass stood each one up as a square block.
+  for _, mesa in ipairs({ true, false }) do
+    local c = { { 0, 0, { 190, 198, 206, 214, 191, 199, 207, 222 } } }
+    table.insert(a, 1, { name = 'sidestair', bank = { lift = 0, side = true, mesa = mesa and 24 or nil }, secondary = mesa and { '02D4AC4' } or nil, match = c, claim = c, origin = { 0, 0 } })
+  end
+  -- a stair or a cave mouth cut into the MIDDLE of a plateau lies on the plateau, not in a pit
+  local pit = { lift = 7, mesa = 24 }
+  local function inset(match, claim) table.insert(a, 1, { name = 'mesa', bank = pit, secondary = { '02D4AC4' }, match = match, claim = claim, origin = { 0, 0 } }) end
+  local three = { { 0, 0, { 307 } }, { 1, 0, { 308 } }, { 2, 0, { 309 } } }
+  inset({ three[1], three[2], three[3], { 1, 1, { 321 } } }, three)
+  inset({ three[1], three[2], three[3], { 1, 1, { 308 } }, { 1, 2, { 321 } } }, three)
+  inset({ { 0, 0, { 678 } }, { 1, 0, { 679 } }, { 1, 1, { 687 } }, { 0, 1, { 321 } } }, { { 0, 0, { 678 } }, { 1, 0, { 679 } }, { 2, 0, { 686 } }, { 1, 1, { 687 } } })
+  -- plain grass nobody may walk on (the strip behind a ledge) is still grass: enclosed, the volume pass stood it up as a green cube
+  -- ...and so is any other plain grass the map shuts in, on every map of both tilesets (`shut`: only where one cannot walk, at the
+  -- level of the ground beside it, so a grassy terrace keeps its height)
+  for _, l in ipairs({ { a, { 1, 2, 3, 34 } }, { world2, { 1, 2, 3, 55 } } }) do
+    local g = { { 0, 0, l[2] } }
+    l[1][#l[1] + 1] = { name = 'lawn', flat = true, shut = true, upright = true, open = true, remnant = true, match = g, claim = g, origin = { 0, 0 } }
+  end
+  -- CENTERS, MARTS AND SHOPS IN THE OTHER TOWNS: the same building where that town's street or trees are drawn into its top row
+  local function where(name, secondary, alts)
+    for _, q in ipairs(a) do if q.name == name and not q.town then
+      local n = { name = name, model = q.model, secondary = secondary, match = {}, claim = {}, origin = q.origin, town = true }
+      for _, k in ipairs({ 'match', 'claim' }) do for i, c in ipairs(q[k]) do
+        local ids = {}; for _, id in ipairs(c[3]) do ids[#ids + 1] = id end
+        for _, x in ipairs(alts) do if x[1] == c[1] and x[2] == c[2] then for j = 3, #x do ids[#ids + 1] = x[j] end end end
+        n[k][i] = { c[1], c[2], ids }
+      end end
+      table.insert(a, 1, n); return
+    end end
+    error(name)
+  end
+  where('center', { '02D4B0C', '02D4B3C' }, { { 1, 0, 145 }, { 2, 0, 145 }, { 3, 0, 145 }, { 4, 0, 655 } })
+  where('center', { '02D4B24' }, { { 0, 0, 676 }, { 1, 0, 677 }, { 2, 0, 677 }, { 3, 0, 677 }, { 4, 0, 678 } })
+  where('center', { '02D4B54' }, { { 0, 0, 672 }, { 1, 0, 673 }, { 2, 0, 673 }, { 3, 0, 673 }, { 4, 0, 674 } })
+  where('center', { '02D4B6C' }, { { 0, 0, 664 }, { 1, 0, 672 }, { 2, 0, 671 }, { 3, 0, 672 } })
+  where('martroof', { '02D4B24' }, { { 0, 0, 695 }, { 3, 0, 700 } })
+  where('greenroof', { '02D4AC4' }, { { 0, 3, 775 }, { 1, 3, 729 } })
+  -- PALLET'S HOUSE IN THE OTHER TOWNS: the same roof with that town's own street drawn into its corners, and one with a window
+  -- where the door would be
+  do
+    local h
+    for _, q in ipairs(a) do if q.name == 'house' and q.model == 'house' then h = q; break end end
+    local function town(secondary, alts, model)
+      local q = { name = 'house', model = model, secondary = secondary, match = {}, claim = {}, origin = h.origin }
+      for _, k in ipairs({ 'match', 'claim' }) do for i, c in ipairs(h[k]) do
+        local ids = {}; for _, id in ipairs(c[3]) do ids[#ids + 1] = id end
+        for _, x in ipairs(alts) do if x[1] == c[1] and x[2] == c[2] then for j = 3, #x do ids[#ids + 1] = x[j] end end end
+        if c[1] == 0 and c[2] == 3 then ids = model == 'house_shut' and { 458 } or ids end
+        q[k][i] = { c[1], c[2], ids }
+      end end
+      table.insert(a, 1, q)
+    end
+    for _, m in ipairs({ 'house', 'house_shut' }) do
+      town({ '02D4B9C' }, { { -1, 0, 833 }, { 2, 0, 834 }, { -1, 2, 829 }, { 2, 2, 835 }, { -1, 3, 837 }, { 2, 3, 836 } }, m)
+      town({ '02D4ADC' }, { { -1, 0, 742 }, { 2, 0, 756 }, { -1, 2, 747 }, { 2, 2, 749 }, { -1, 3, 748 }, { 2, 3, 750 } }, m)
+    end
+    town(nil, { { -1, 0, 432 }, { 2, 0, 435 } }, 'house_shut')
+  end
+  local function whole(name, rows)
+    local c = {}
+    for y, row in ipairs(rows) do for x, id in ipairs(row) do c[#c + 1] = { x - 1, y - 1, { id } } end end
+    rooms[#rooms + 1] = { name = 'escalator', model = name, anyFloor = true, secondary = { '02D4ECC' }, match = c, claim = c, origin = { 0, 0 } }
+  end
+  -- the smashed stones on the burgled museum's floor: small heaps, not upright logs
+  rooms[#rooms + 1] = { name = 'rubble', model = 'rubble', anyFloor = true, secondary = { '02D4C2C' }, match = { { 0, 0, { 767, 759 } } }, claim = { { 0, 0, { 767, 759 } } }, origin = { 0, 0 } }
+  -- the ruin's bare floor, where the map lets nobody walk: blank slabs stood up out of it
+  local ruin = { { 0, 0, { 641, 649 } } }
+  rooms[#rooms + 1] = { name = 'lawn', flat = true, shut = true, upright = true, open = true, remnant = true, secondary = { '02D4ECC' }, match = ruin, claim = ruin, origin = { 0, 0 } }
+  -- the grey sea rocks of the first tileset (one with a white face, one round), in the water and not on a block of it; and the brown
+  -- one on a frozen sea
+  for i, r in ipairs({ { 317, 318, 325, 326 }, { 278, 279, 286, 287 } }) do
+    local c = { { 0, 0, { r[1] } }, { 1, 0, { r[2] } }, { 0, 1, { r[3] } }, { 1, 1, { r[4] } } }
+    table.insert(a, 1, { name = 'searock', model = 'searock_grey' .. i, water = true, match = c, claim = c, origin = { 0, 0 } })
+  end
+  -- a street laid in the room tileset, under a tall building: it took the building's height
+  local street = { { 0, 0, { 720, 721, 728, 729, 363 } } }
+  rooms[#rooms + 1] = { name = 'street', flat = true, tread = true, upright = true, open = true, secondary = { '02D4B9C' }, match = street, claim = street, origin = { 0, 0 } }
+  whole('escal_up', { { 142, 142, 202 }, { 141, 209, 210 }, { 758, 757, 55 }, { 766, 765, 63 } })
+  whole('escal_down', { { 736, 737 }, { 744, 745 } })
+end
+for _, q in ipairs(shared) do
+  -- (before the catch-all `remnant`, which is swept last anyway)
+  for _, k in ipairs({ "02D4A94", "08C7BF4", "02D4BB4" }) do
+    if k ~= "02D4BB4" or q.secondary[1] == '02D4EFC' or q.secondary[1] == '08A0A44' then local l = T.primaries[k].setpieces; l[#l + 1] = q end
+  end
+end
+for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
+return T

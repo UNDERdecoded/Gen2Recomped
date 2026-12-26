@@ -1251,6 +1251,15 @@ end
 --       transition types, Black City / White Forest, seasons, battle bag.
 --       The per-version revision strings below still say which parts.
 local CACHE_FORMAT = "rom-cache-v361:"
+-- v269: Adventure Red's prologue cache no longer accepts FireRed scene-art
+-- aliases or the generic Emerald/Birch intro record, and missing sliced
+-- object rows no longer fall back to Red.  Keep this version bump scoped to
+-- Adventure Red so ordinary FireRed/Gen 2 caches do not re-import.
+-- v270: retain the patched cartridge's FC 01/02/03/04/05 dialogue colour
+-- selectors in generated text so Kid Red, Green and other authored lines use
+-- the ROM palette instead of the old one-colour fallback.
+-- v271: levels to 255 (the widened experience curves), Mega Evolution icons, battle windows, trainer pictures
+local ADVENTURE_RED_CACHE_FORMAT = "rom-cache-adventure-red-v273:"
 -- The completion marker is written under each version's cache prefix
 -- (rom-cache.complete for Red, blue/rom-cache.complete for Blue).
 local MARKER_PATH = "rom-cache.complete"
@@ -1258,6 +1267,9 @@ local MARKER_PATH = "rom-cache.complete"
 -- The marker a finished import writes for a version: the generation tag plus
 -- that version's ROM hash, so both a format bump and a swapped ROM invalidate.
 local function markerFor(version)
+  if version == "adventure_red" then
+    return ADVENTURE_RED_CACHE_FORMAT .. GameVersion.info(version).sha1
+  end
   -- Zelda (engine "zelda"): the game module's own cacheVersion + ROM hash
   if GameVersion.isZelda and GameVersion.isZelda(version) then
     return require("src.zelda.ZeldaImport").markerLine(version)
@@ -1964,6 +1976,36 @@ local function parseMarker(raw)
   end
   return head, absent
 end
+
+local function validateAdventureRedSliceCache()
+  local Slice = require("src.import.AdventureRedSlice")
+  local Data = require("src.core.Data")
+  local CacheFs = require("src.import.CacheFs")
+  local previousVersion, previousPrefix = GameVersion.get(), CacheFs.prefix
+  local ok, err = pcall(function()
+    -- Data's Adventure Red loader selects the version prefix itself.  Do not
+    -- leave the import prefix installed while it adds that same prefix.
+    CacheFs.prefix = ""
+    GameVersion.set("adventure_red")
+    Data:unloadGenerated()
+    Data:load()
+    local metadata = Data.constants and (Data.constants.adventure_red_prologue
+      or Data.constants.adventure_red_opening)
+    local config = metadata and Slice.fromMetadata(metadata)
+    if not config then error("prologue-slice metadata is missing") end
+    local complete, reason, missing = Slice.assertComplete(Data, config)
+    if not complete then
+      for _, resource in ipairs(missing or {}) do
+        require("src.core.Logger").warn("Adventure Red prologue slice missing: %s",
+          tostring(resource))
+      end
+      error(reason or "prologue-slice cache is incomplete")
+    end
+  end)
+  CacheFs.prefix = previousPrefix
+  GameVersion.set(previousVersion)
+  return ok, err
+end
 local COMMUNITY_URL = "https://discord.gg/VswK7HpYab"
 local TILT_RIPS_URL = "https://tiltrips.com/r/GEN2RECOMP/"
 -- Donations.  A plain PayPal checkout link, opened with the same
@@ -2262,6 +2304,20 @@ local REQUIRED_FILES_GEN4 = {
   -- now means one re-import covers both rather than two.
   "data/generated/gen4_models.lua",
 }
+-- Adventure Red currently imports the verified prologue slice, not the full
+-- FireRed asset universe.  These shared Gen 3 checks are valid for Emerald
+-- and for a complete FireRed import, but none is produced or needed by the
+-- accepted Adventure Red slice.  Treating them as ordinary missing files
+-- made a successful import look like an error on every launch.
+local VERSION_OMITTED_FILES = {
+  adventure_red = {
+    ["data/generated/scenes.lua"] = true,
+    ["assets/generated/battle/trainers/000.png"] = true,
+    ["assets/generated/icons/bulbasaur.png"] = true,
+    ["assets/generated/ui/summary_info.png"] = true,
+    ["assets/generated/intro/birch.png"] = true,
+  },
+}
 
 local function requiredFiles(version)
   -- a Zelda cache is judged by its module's isReady (readyReport), not a list
@@ -2371,6 +2427,8 @@ local PAL = {
   chipCrystalBot = { 38, 122, 150 },  -- #267a96
   chipFireRedTop = { 255, 124, 72 },  -- #ff7c48  FireRed
   chipFireRedBot = { 174, 48, 27 },   -- #ae301b
+  chipAdventureRedTop = { 214, 38, 38 },  -- #d62626  Adventure Red (manga red)
+  chipAdventureRedBot = { 110, 10, 10 },  -- #6e0a0a
   -- Emerald: the cartridge's own green, and deliberately deeper than Prism's
   -- mint so the two greens in the row are tellable apart at a glance rather
   -- than by reading their labels -- the same rule Polished Crystal's amethyst
@@ -2441,10 +2499,16 @@ local function missingRequiredFiles(version)
   CacheFs.prefix = GameVersion.cachePrefix(version)
   local missing = {}
   for _, path in ipairs(requiredFiles(version)) do
-    if not CacheFs.exists(path) then missing[#missing + 1] = path end
+    if not (VERSION_OMITTED_FILES[version] or {})[path]
+        and not CacheFs.exists(path) then
+      missing[#missing + 1] = path
+    end
   end
   for _, path in ipairs(VERSION_REQUIRED_FILES[version] or {}) do
-    if not CacheFs.exists(path) then missing[#missing + 1] = path end
+    if not (VERSION_OMITTED_FILES[version] or {})[path]
+        and not CacheFs.exists(path) then
+      missing[#missing + 1] = path
+    end
   end
   CacheFs.prefix = saved
   return missing
@@ -3795,6 +3859,7 @@ end
 -- _pollPickedFiles must stay armed so it consumes the file when it lands
 -- moments later (it clears pickPending itself once something is found).
 function RomImporter:focus(f)
+  if f then self._arSaveRead = nil end   -- re-read the volume label after playing
   -- back from a picker (releaseForPicker): the background game may return
   if f then
     pcall(function()
@@ -4334,6 +4399,14 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     collectgarbage("collect")
     BootTrace.mark(("import %s: extracted (%.0f MB lua)")
       :format(tostring(version), collectgarbage("count") / 1024))
+    if version == "adventure_red" then
+      local sliceOk, sliceError = validateAdventureRedSliceCache()
+      if not sliceOk then
+        CacheFs.prefix = ""
+        error("Adventure Red opening slice was not accepted: "
+              .. tostring(sliceError))
+      end
+    end
     end
     -- Written last: the marker is what isReady() checks, so it must only
     -- appear once the extraction has finished.
@@ -4382,6 +4455,7 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     self.status = "Ready"
     self.detail = "Starting " .. info.displayName .. "..."
     self.progress = 1
+    BootTrace.mark(("import %s: ready"):format(tostring(version)))
     if self.launcher then
       -- Stay on the launcher; the player presses Play to boot the new game.
       return
@@ -5720,6 +5794,11 @@ function RomImporter:update(dt)
     self._translationMessage=translation.message;self._settingsRowCache=nil
   end
   self.pulse = self.pulse + dt
+  local heroBox = self._arHeroBox
+  if heroBox and self._arVolumeObj and (self.tab == "adventure_red" or self._arOpening) then
+    self._arVolumeObj:prepare(heroBox.w, heroBox.h, heroBox.hot, heroBox.mx, heroBox.my)
+  end
+  self:_arAfterOpen()
   self:_updatePadCursor(dt)
   -- A drop that landed last frame is a COMPLETE drop now: LOVE hands over one
   -- file per call and gives no "that was the last one", so the first update
@@ -5938,7 +6017,7 @@ function RomImporter:gamepadpressed(_, button)
     if self.workState == "working" then return end
     local version = self.tab
     if GameVersion.VERSIONS[version] then
-      if self.ready[version] then self:play(version) else self:choose(version) end
+      if self.ready[version] then self:play(version, "key") else self:choose(version) end
     end
   end
 end
@@ -6004,12 +6083,76 @@ function RomImporter:joystickhat(joystick, hat, direction)
 end
 
 -- Player pressed Play on a game whose ROM is imported: hand off to boot.
-function RomImporter:play(version)
+function RomImporter:play(version, source)
   if self.workState == "working" then return end
   if not self.ready[version] then return end
+  if self._arOpening then
+    -- the Adventure Red book is opening: clicks wait, Start/A skips ahead
+    if source == "key" and self._arVolumeObj then
+      self._arVolumeObj:press("key")
+      self:_arAfterOpen()
+    end
+    return
+  end
+  local vol = version == "adventure_red" and self:_arVolume()
+  if vol and vol:press(source) then self._arOpening = version return end
+  self:_playNow(version)
+end
+
+function RomImporter:_playNow(version)
+  BootTrace.mark(("launcher: Play %s"):format(tostring(version)))
   self._handedOff = true
   resetPointerCursor(self)
+  if self._arVolumeObj then self._arVolumeObj:release() end
+  self._arVolumeObj = nil
   if self.onComplete then self.onComplete(version) end
+end
+
+-- ADVENTURE RED'S MANGA VOLUME (src/ui/AdventureRedVolume.lua) stands where
+-- Play is on that tab only.  nil when unavailable (old cache without the
+-- extracted title art): the green button is drawn and Play works as before.
+function RomImporter:_arVolume()
+  if self._arVolumeObj == nil then
+    local ok, Volume = pcall(require, "src.ui.AdventureRedVolume")
+    local vol = ok and Volume.new() or nil
+    self._arVolumeObj = (vol and vol:available()) and vol or false
+  end
+  return self._arVolumeObj or nil
+end
+
+-- THE HERO ROW'S HEIGHT, for every screen this app runs on: about 75% of
+-- the scrollable viewport, never wider than the panel (a 3:4 book on a
+-- portrait phone), and clamped to [260, 900] UI units.  A short landscape
+-- screen keeps the minimum and the page scrolls, as it does for any card.
+function RomImporter.arHeroHeight(w, h, s)
+  local want = math.min(h * 0.75, (w / 0.75) * 0.95)
+  return math.min(900 * s, math.max(260 * s, want))
+end
+
+-- LANDSCAPE: on a wide panel (16:9, 4:3 desktops, landscape tablets and
+-- phones) the book is the first thing you see: it takes the larger, left
+-- part of the panel at the full viewport height, and the cards stack in one
+-- compact column on the right (340..520 UI units) instead of spreading out.
+-- Returns nil when the panel is portrait-ish or too narrow for both; the
+-- stacked hero row is used then.
+function RomImporter.arWideLayout(w, viewportH, headerH, s)
+  if w < viewportH * 1.2 then return nil end
+  local gap = 28 * s
+  local cardW = math.min(520 * s, math.max(340 * s, w * 0.38))
+  local bookW = w - cardW - gap
+  local heroH = math.min(900 * s, math.max(260 * s, viewportH - headerH - 24 * s))
+  if bookW < 260 * s * 0.75 then return nil end
+  heroH = math.min(heroH, bookW / 0.75 + 40 * s)
+  return { heroH = heroH, bookW = bookW, cardW = cardW, gap = gap }
+end
+
+-- the boot, once the book's cover has finished opening (exactly once)
+function RomImporter:_arAfterOpen()
+  if self._arOpening and self._arVolumeObj and self._arVolumeObj:consumeOpened() then
+    local v = self._arOpening
+    self._arOpening = nil
+    self:_playNow(v)
+  end
 end
 
 -- "re-import" a column: drop it back to the choose/drop state so a fresh ROM
@@ -6654,6 +6797,7 @@ function RomImporter:draw()
   local paged, pageScroll, maxPage =
     RomImporter.pageScrollFor(naturalH, viewportH, self.pageScroll)
   self.pageScroll, self._pageMax = pageScroll, maxPage
+  self._viewportH = viewportH   -- the Adventure Red hero row sizes from it
   -- read by the hit tests; a scrolled control is live only inside the viewport
   pageBand = paged and { contentTop, oy + height } or nil
 
@@ -8191,7 +8335,7 @@ function RomImporter:keypressed(key)
     -- open its picker.  The mods tab has no keyboard action.
     local version = self.tab
     if GameVersion.VERSIONS[version] then
-      if self.ready[version] then self:play(version) else self:choose(version) end
+      if self.ready[version] then self:play(version, "key") else self:choose(version) end
     end
   end
 end
@@ -8314,10 +8458,42 @@ function RomImporter:_chipButton(x, y, label, opts)
   return rect
 end
 
+-- The Adventure Red manga volume, under the title and above the ROM card.
+-- The book IS Play: its rect becomes playButtonRect.
+function RomImporter:_arHero(vol, x, y, w, h)
+  local s, pulse = self._s, self.pulse
+  if not self._arSaveRead then
+    self._arSaveRead = true
+    local SaveData = require("src.core.SaveData")
+    local slot = SaveData.activeSlot("adventure_red")
+    vol:setSave(slot and SaveData.readSlot("adventure_red", slot) or nil)
+  end
+  love.graphics.setFont(self.playFont)
+  local captionH = self.playFont:getHeight() + 6 * s
+  local area = { x = x, y = y, width = w, height = h - captionH }
+  local hot = self:_hover(area)
+  local mx, my = love.mouse.getPosition()
+  -- the 3D pass runs in update (RomImporter:update -> vol:prepare), outside
+  -- the panel's scissor/stencil state; here the finished frame is only drawn
+  self._arHeroBox = { w = w, h = h - captionH, hot = hot,
+    mx = math.max(-1, math.min(1, (mx - (x + w / 2)) / (w / 2))),
+    my = math.max(-1, math.min(1, (my - (y + h / 2)) / (h / 2))) }
+  local rect = vol:blit(x, y, w, h - captionH)
+  if hot then   -- the launcher's own white sweep, over the book on hover
+    buttonShine(rect.x, rect.y, rect.width, rect.height, 6 * s, (pulse % 2.8) / 2.8)
+  end
+  col(PAL.playTop)
+  printfB(Strings("Play"), x, y + h - captionH, w, "center")
+  self.playButtonRect = { x = rect.x, y = rect.y, width = rect.width,
+                          height = rect.height + captionH }
+end
+
 -- The tall green Play button (ready) or a disabled placeholder.  Sets
 -- self.playButtonRect.
 function RomImporter:_playButton(x, y, w, h, gameName, ready, locked)
   local s, pulse = self._s, self.pulse
+  -- Adventure Red draws its Play (the manga volume) in the hero row
+  if ready and self.panelVersion == "adventure_red" and self:_arVolume() then return end
   local r = 12 * s
   love.graphics.setFont(self.playFont)
   if ready then
@@ -8593,6 +8769,12 @@ function RomImporter:_drawTabBar(x, y, w, h, chip)
     { id = "firered", letter = "FR", top = PAL.chipFireRedTop,
       bot = PAL.chipFireRedBot, under = PAL.chipFireRedTop,
       label = Strings("FIRERED"), ink = PAL.chipInkSilver },
+    -- Adventure Red follows FireRed, as in GameVersion.ORDER: it is a
+    -- FireRed hack, registered and importable, and without a chip it had no
+    -- way in from the launcher.  Its tab's Play is the manga volume.
+    { id = "adventure_red", letter = "AR", top = PAL.chipAdventureRedTop,
+      bot = PAL.chipAdventureRedBot, under = PAL.chipAdventureRedTop,
+      label = Strings("ADVENTURE RED"), ink = PAL.white },
     -- FireRed and Emerald sit after Crystal because they are cartridges, and
     -- the row runs cartridges in generation order and then the hacks -- the same rule
     -- GameVersion.ORDER follows, and the one polished_crystal_registration_test
@@ -8924,10 +9106,26 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   local headerH = math.max(self.gameNameFont:getHeight(), ph)
   local bodyTop = y + headerH + 14 * s
   local bodyH = math.max(0, (y + h) - bodyTop)
+  -- Adventure Red: the manga volume stands in a full-width row under the title
+  local arVol = (version == "adventure_red" and ready) and self:_arVolume() or nil
+  local arWide = arVol and RomImporter.arWideLayout(w, self._viewportH or h,
+    headerH + 14 * s, s) or nil
+  if arWide then
+    -- the book's column on the left; everything below lays out beside it
+    self:_arHero(arVol, x, bodyTop, arWide.bookW, arWide.heroH)
+    x = x + arWide.bookW + arWide.gap
+    w = arWide.cardW
+  elseif arVol then
+    local heroH = RomImporter.arHeroHeight(w, self._viewportH or h, s)
+    self:_arHero(arVol, x, bodyTop, w, heroH)
+    bodyTop = bodyTop + heroH + 14 * s
+    bodyH = math.max(0, (y + h) - bodyTop)
+  end
 
   -- responsive grid: two columns when they comfortably fit, else stacked
   local colGap = 18 * s
-  local twoCol = w >= (300 * s * 2 + colGap)
+  -- (beside the Adventure Red book the cards stay one compact column)
+  local twoCol = (not arWide) and w >= (300 * s * 2 + colGap)
   local colW = twoCol and (w - colGap) / 2 or w
   local leftX = x
   local rightX = twoCol and (x + colW + colGap) or x
@@ -8948,7 +9146,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   elseif version == "gold" then accent = PAL.chipGoldTop
   elseif version == "silver" then accent = PAL.chipSilverTop
   elseif version == "crystal" then accent = PAL.chipCrystalTop
-  elseif version == "firered" then accent = PAL.chipFireRedTop
+  elseif GameVersion.isFireRed(version) then accent = PAL.chipFireRedTop
   elseif version == "emerald" then accent = PAL.chipEmeraldTop
   elseif version == "platinum" then accent = PAL.chipPlatinumTop
   elseif version == "heartgold" then accent = PAL.chipHeartGoldTop
@@ -9091,6 +9289,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   local sfFolderH = (sfNotice and sfNotice.dir) and (self.hintFont:getHeight() + 4 * s) or 0
   local saveFilesH = pad + labelH + 10 * s + sfBtnH + 6 * s + sfHintH + sfFolderH + pad
   local playH = math.max(50 * s, self.playFont:getHeight() + 30 * s)
+  if arVol then playH = 0 end   -- the book above is Play
   -- Touch Controls editor entry (layout + permanent disable).  Drawn whenever
   -- the host supplied onEditTouchControls; height reserved only then so a
   -- scripted/headless importer without the callback stays compact.
@@ -9262,6 +9461,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   else
     bodyNaturalH = leftNaturalH + 12 * s + slotNaturalH
   end
+  if arWide then bodyNaturalH = math.max(bodyNaturalH, arWide.heroH) end
   return (bodyTop - y) + bodyNaturalH
 end
 

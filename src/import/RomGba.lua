@@ -130,7 +130,8 @@ end
 -- eighteen bytes that are not there yet and every long flat area of every
 -- sprite comes out as garbage.
 -- ---------------------------------------------------------------------------
-function RomGba:lz77(off)
+-- `lax`: a reference before the start gives zeros instead of refusing the stream (a hack's edited blob whose tail is bad)
+function RomGba:lz77(off, lax)
   local head = self:u32(off)
   if band(head, 0xFF) ~= 0x10 then
     return nil, ("not LZ77 at %08X (header %08X)"):format(off, head)
@@ -148,12 +149,12 @@ function RomGba:lz77(off)
         pc = pc + 2
         local length = rshift(b0, 4) + 3
         local disp = bor(lshift(band(b0, 0x0F), 8), b1) + 1
-        if disp > n then
+        if disp > n and not lax then
           return nil, ("LZ77 back-reference before the start at %08X"):format(off)
         end
         for _ = 1, length do
           n = n + 1
-          out[n] = out[n - disp]
+          out[n] = out[n - disp] or 0
         end
       else
         n = n + 1
@@ -172,11 +173,25 @@ end
 -- the low -- five bits each.  Scaling is * 255 / 31, not << 3: shifting leaves
 -- white at $F8F8F8 and every palette imperceptibly dark, which shows up as a
 -- seam wherever a sprite sits on a background the engine drew itself.
+--
+-- And it is ROUNDED, not floored: the original hardware (and BizHawk, which
+-- the pixel oracle runs) shows a 5-bit channel v as round(v * 255 / 31), i.e.
+-- 25 for 3, 33 for 4, 66 for 8.  Flooring (24, 32, 65) puts every colour of
+-- every palette one level off, which was 55-58% of the pixels in the Phase 9
+-- native-frame diff (scene_report: "differ by exactly 1 level").
 -- ---------------------------------------------------------------------------
+--
+-- ONLY WHERE A GAME ASKS FOR IT (`RomGba.rounded`, set by the Adventure Red
+-- import): the other cartridges keep the colours their caches already have.
+RomGba.rounded = false
+local function expand5(v5)
+  return math.floor(v5 * 255 / 31 + (RomGba.rounded and 0.5 or 0))
+end
+
 function RomGba.bgr555(word)
-  return math.floor(band(word, 31) * 255 / 31),
-         math.floor(band(rshift(word, 5), 31) * 255 / 31),
-         math.floor(band(rshift(word, 10), 31) * 255 / 31)
+  return expand5(band(word, 31)),
+         expand5(band(rshift(word, 5), 31)),
+         expand5(band(rshift(word, 10), 31))
 end
 
 -- 32 raw bytes -> sixteen {r,g,b} triples, 0-255.

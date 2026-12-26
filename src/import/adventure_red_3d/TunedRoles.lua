@@ -1,0 +1,72 @@
+-- The 3D maps were tuned on these readings.  The import has since rounded its
+-- colours more exactly, which reads these drawings differently, so the tuned
+-- reading is kept.  Keyed by owning tileset, then metatile; same fields as a
+-- role row: art, material, cap, face, kind, motif, axis, facing, ledge.
+return {
+  P02D4BB4 = {
+    [72] = '{"brow","manmade",4,12,"",false,"","S",false}',
+    [73] = '{"brow","manmade",4,12,"",false,"","S",false}',
+  },
+  S02D4AAC = {
+    [725] = '{"brow","rock",1,15,"",false,"","S",false}',
+    [775] = '{"surface","green",16,0,"",true,"","",false}',
+    [789] = '{"surface","green",16,0,"",true,"","",false}',
+  },
+  S02D4AC4 = {
+    [730] = '{"brow","manmade",0,2,"",false,"","",true}',
+    [741] = '{"brow","rock",4,5,"water",false,"","S",false}',
+    [743] = '{"brow","rock",4,5,"water",false,"","S",false}',
+    [745] = '{"surface","green",16,0,"",true,"","",false}',
+    [747] = '{"surface","green",16,0,"",true,"","",false}',
+    [749] = '{"surface","green",16,0,"",true,"","",false}',
+    [754] = '{"brow","green",12,1,"",false,"","S",false}',
+    [756] = '{"brow","green",12,1,"",false,"","S",false}',
+    [768] = '{"surface","green",16,0,"",false,"","",false}',
+    [774] = '{"surface","green",16,0,"",false,"","",false}',
+  },
+  S02D4BCC = {
+    [641] = '{"brow","manmade",0,6,"",false,"","",false}',
+    [644] = '{"face","manmade",0,16,"",false,"","",false}',
+    [652] = '{"face","manmade",0,16,"",false,"","",false}',
+    [662] = '{"brow","manmade",0,6,"",false,"","",false}',
+    [673] = '{"brow","manmade",1,15,"",false,"","S",false}',
+    [674] = '{"face","manmade",0,16,"",false,"","",true}',
+    [675] = '{"brow","manmade",1,15,"",false,"","S",true}',
+    [680] = '{"banded","manmade",0,6,"",false,"x","N",true}',
+    [681] = '{"brow","manmade",0,6,"",false,"","N",true}',
+    [682] = '{"brow","manmade",0,6,"",false,"","N",true}',
+    [696] = '{"brow","manmade",0,6,"",false,"","",false}',
+    [697] = '{"brow","rock",0,7,"",false,"","",false}',
+    [698] = '{"brow","manmade",0,6,"",false,"","",false}',
+    [699] = '{"brow","sand",0,4,"",false,"","",true}',
+    [704] = '{"brow","manmade",1,15,"",false,"","S",false}',
+  },
+  S02D4BE4 = {
+    [665] = '{"face","manmade",0,16,"",false,"","",false}',
+    [678] = '{"surface","sand",16,0,"",false,"","",false}',
+    [690] = '{"brow","manmade",0,1,"",false,"","",true}',
+    [692] = '{"brow","manmade",0,1,"",false,"","",true}',
+    [716] = '{"brow","sand",11,5,"",false,"","S",true}',
+    [717] = '{"brow","sand",11,5,"",false,"","S",true}',
+    [732] = '{"brow","manmade",0,14,"",false,"","N",true}',
+    [733] = '{"brow","manmade",0,14,"",false,"","N",true}',
+    [750] = '{"brow","rock",0,9,"",false,"","N",false}',
+  },
+  S02D4C74 = {
+    [654] = '{"surface","green",16,0,"",false,"","",false}',
+    [662] = '{"surface","green",16,0,"",false,"","",false}',
+  },
+  S02D4C8C = {
+    [672] = '{"brow","manmade",7,9,"",false,"","S",false}',
+    [673] = '{"brow","manmade",7,9,"",false,"","S",false}',
+    [680] = '{"brow","manmade",0,9,"",false,"","N",true}',
+    [681] = '{"brow","manmade",0,9,"",false,"","N",true}',
+    [690] = '{"brow","manmade",7,9,"",false,"","S",false}',
+    [691] = '{"brow","manmade",7,9,"",false,"","S",false}',
+    [696] = '{"brow","sand",1,3,"",false,"","N",false}',
+    [699] = '{"brow","manmade",0,12,"",false,"","N",false}',
+    [702] = '{"brow","sand",1,3,"",false,"","N",false}',
+    [704] = '{"brow","manmade",0,9,"",false,"","N",true}',
+    [706] = '{"brow","manmade",0,9,"",false,"","N",true}',
+  },
+}

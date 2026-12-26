@@ -1,0 +1,955 @@
+-- tools/adventure_red/voxel/gen_setpieces.lua   (headless; OUT = the profile dir)
+--   OUT=mods/DRAMATIC_SHAPE/data/adventure_red  python tools/run_lua_headless.py <this>
+-- Writes the Adventure Red set-piece profile:
+--   <OUT>/setpieces.lua                      the pattern table (copied from
+--                                            tools/adventure_red/voxel/setpiece_patterns.lua)
+--   <OUT>/models/<name>.setpiece.lua         one model per pattern: the authored Blender model
+--                                            when tools/blender/adventure_red_setpieces/models/ has it, else a placeholder
+--
+-- Phase 4 models are PLACEHOLDERS: a plain low-poly lathe ("blob") wearing the
+-- tree's own art by front projection -- world x is the art column, height is
+-- the art row -- so the shape is round and the texels are Adventure Red's.
+-- Phase 5 replaces them with Blender models in the same format.
+--
+-- MODEL FORMAT:
+--   { version = 1, name, footprint = { w, h },   -- cells; origin = NW cell
+--     tris = { { {x,y,z, mt,px,py}, {..}, {..} }, ... } }
+--   x east / y up / z south in world pixels from the footprint origin; each
+--   vertex's texel is (Adventure Red metatile id, pixel x, pixel y) and all
+--   three texels of a triangle lie in ONE 8x8 tile of ONE metatile (the atlas
+--   does not store a metatile's four tiles side by side), so every triangle is
+--   clipped on the 8 px art grid here.  No pixels are written.
+package.path = './?.lua;./?/init.lua;' .. package.path
+local OUT = assert(os.getenv('OUT'), 'set OUT'):gsub('\\', '/'):gsub('/*$', '')
+local patterns = dofile('tools/adventure_red/voxel/setpiece_patterns.lua')
+
+-- ---- serialisation --------------------------------------------------------
+local function num(v)
+  if v == math.floor(v) then return string.format('%d', v) end
+  return (string.format('%.3f', v):gsub('0+$', ''):gsub('%.$', ''))
+end
+local function ser(v, ind)
+  ind = ind or ''
+  if type(v) == 'number' then return num(v) end
+  if type(v) == 'string' then return string.format('%q', v) end
+  if type(v) == 'boolean' then return tostring(v) end
+  -- the sequence part only: `#` of a sparse id table may land past a hole
+  local keys, n = {}, 0
+  while v[n + 1] ~= nil do n = n + 1 end
+  for k in pairs(v) do if not (type(k) == 'number' and k >= 1 and k <= n and k == math.floor(k)) then keys[#keys + 1] = k end end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+  local flat = true
+  for i = 1, n do if type(v[i]) == 'table' then flat = false end end
+  if #keys == 0 and flat then
+    local parts = {}
+    for i = 1, n do parts[i] = ser(v[i]) end
+    return '{ ' .. table.concat(parts, ', ') .. ' }'
+  end
+  local out, ni = { '{' }, ind .. '  '
+  for i = 1, n do out[#out + 1] = ni .. ser(v[i], ni) .. ',' end
+  for _, k in ipairs(keys) do
+    local kk = type(k) == 'string' and k:match('^[%a_][%w_]*$') and k or ('[' .. ser(k) .. ']')
+    out[#out + 1] = ni .. kk .. ' = ' .. ser(v[k], ni) .. ','
+  end
+  out[#out + 1] = ind .. '}'
+  return table.concat(out, '\n')
+end
+local function write(path, header, value)
+  local f = assert(io.open(path, 'w'))
+  f:write(header, 'return ', ser(value), '\n')
+  f:close()
+end
+
+-- ---- clipping on the 8 px art grid ---------------------------------------
+-- A vertex is { x, y, z, u, v } with (u, v) in the art WINDOW's pixels.
+local function lerp(a, b, t)
+  local r = {}
+  for i = 1, 5 do r[i] = a[i] + (b[i] - a[i]) * t end
+  return r
+end
+-- split a convex polygon by the line (axis = 4 for u, 5 for v) == c
+local function split(poly, axis, c)
+  local lo, hi = {}, {}
+  for i = 1, #poly do
+    local a, b = poly[i], poly[i % #poly + 1]
+    local da, db = a[axis] - c, b[axis] - c
+    if da <= 0 then lo[#lo + 1] = a end
+    if da >= 0 then hi[#hi + 1] = a end
+    if (da < 0 and db > 0) or (da > 0 and db < 0) then
+      local p = lerp(a, b, da / (da - db))
+      p[axis] = c
+      lo[#lo + 1] = p; hi[#hi + 1] = p
+    end
+  end
+  return lo, hi
+end
+local function area3(a, b, c)
+  local ux, uy, uz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+  local vx, vy, vz = c[1] - a[1], c[2] - a[2], c[3] - a[3]
+  local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+  return math.sqrt(nx * nx + ny * ny + nz * nz) / 2
+end
+
+local function newModel(name, fw, fh, window)
+  local W, H = #window[1] * 16, #window * 16
+  local m = { version = 1, name = name, footprint = { w = fw, h = fh }, tris = {} }
+  -- add one triangle (three {x,y,z,u,v}), clipped and converted to texels
+  function m.add(a, b, c)
+    local polys = { { a, b, c } }
+    local function cut(axis, lines)
+      for _, cl in ipairs(lines) do
+        local nxt = {}
+        for _, p in ipairs(polys) do
+          local lo, hi = split(p, axis, cl)
+          if #lo >= 3 then nxt[#nxt + 1] = lo end
+          if #hi >= 3 then nxt[#nxt + 1] = hi end
+        end
+        polys = nxt
+      end
+    end
+    local ul, vl = {}, {}
+    for c8 = 8, W - 8, 8 do ul[#ul + 1] = c8 end
+    for c8 = 8, H - 8, 8 do vl[#vl + 1] = c8 end
+    cut(4, ul); cut(5, vl)
+    for _, p in ipairs(polys) do
+      local cu, cv = 0, 0
+      for _, q in ipairs(p) do cu, cv = cu + q[4], cv + q[5] end
+      cu, cv = cu / #p, cv / #p
+      local ta = math.min(W / 8 - 1, math.max(0, math.floor(cu / 8)))
+      local tb = math.min(H / 8 - 1, math.max(0, math.floor(cv / 8)))
+      local mcol, mrow = math.floor(ta / 2), math.floor(tb / 2)
+      local mt = window[mrow + 1][mcol + 1]
+      local function tex(q)
+        local px = math.min(16, math.max(0, q[4] - mcol * 16))
+        local py = math.min(16, math.max(0, q[5] - mrow * 16))
+        -- snap into this tile's closed range (float noise at a cut line)
+        px = math.min((ta % 2) * 8 + 8, math.max((ta % 2) * 8, px))
+        py = math.min((tb % 2) * 8 + 8, math.max((tb % 2) * 8, py))
+        return { q[1], q[2], q[3], mt, px, py }
+      end
+      for i = 2, #p - 1 do
+        if area3(p[1], p[i], p[i + 1]) > 1e-4 then
+          m.tris[#m.tris + 1] = { tex(p[1]), tex(p[i]), tex(p[i + 1]) }
+        end
+      end
+    end
+  end
+  return m
+end
+
+-- A LATHE round the plan centre (cx, cz): `prof` is { {y, r}, ... } bottom to
+-- top, `seg` segments, `vOf(y)` the art row for a height, `uOf(x)` the art
+-- column for a world x.  Bottom cap when the first radius is > 0 (its texel
+-- row `capV`); a final radius of 0 closes the top in a point.
+local function lathe(m, cx, cz, prof, seg, uOf, vOf, capV)
+  local ring = {}
+  for i, pr in ipairs(prof) do
+    ring[i] = {}
+    for k = 0, seg - 1 do
+      local th = (k + 0.5) / seg * 2 * math.pi
+      local x, z = cx + pr[2] * math.cos(th), cz + pr[2] * math.sin(th)
+      ring[i][k] = { x, pr[1], z, uOf(x), vOf(pr[1]) }
+    end
+  end
+  for i = 1, #prof - 1 do
+    for k = 0, seg - 1 do
+      local k2 = (k + 1) % seg
+      local a, b = ring[i][k], ring[i][k2]
+      local c, d = ring[i + 1][k2], ring[i + 1][k]
+      if prof[i + 1][2] > 0 then
+        m.add(a, b, c); m.add(a, c, d)
+      else
+        m.add(a, b, c)
+      end
+    end
+  end
+  if prof[1][2] > 0 and capV then
+    local y = prof[1][1]
+    local mid = { cx, y, cz, uOf(cx), capV }
+    for k = 0, seg - 1 do
+      local a, b = ring[1][k], ring[1][(k + 1) % seg]
+      m.add(mid, { b[1], b[2], b[3], b[4], capV }, { a[1], a[2], a[3], a[4], capV })
+    end
+  end
+end
+
+-- ---- the placeholders --------------------------------------------------------
+-- TREE: art window 19/20 over 27/28 over 35/36 (the open-ground tree, 32x48).
+-- Measured off the art: crown tip at row 2, widest (full 32 px) rows 23..25,
+-- crown base row 39; trunk rows 40..42 in columns 13..18.  Rows above 4 are
+-- mostly the tip's outline and the sky behind it, so the top never reads them.  The model stands
+-- on its 2x2 footprint (the tree's MIDDLE and BOTTOM rows; its top row is the
+-- crown's reach, not its ground), crown 1:1 in height (art row = 46 - y).
+local function tree()
+  local m = newModel('adventure red tree (placeholder)', 2, 2, { { 19, 20 }, { 27, 28 }, { 35, 36 } })
+  -- pulled in from the silhouette: the art's own outline (navy, 1-2 px) would
+  -- otherwise stretch over the side faces as dark stripes
+  local uOf = function(x) return math.min(32, math.max(0, 16 + (x - 16) * 0.82)) end
+  lathe(m, 16, 16, { { 0, 3 }, { 6, 3 } }, 8, uOf, function(y) return 42.9 - y * (2.8 / 6) end)
+  lathe(m, 16, 16, { { 6, 10 }, { 14, 13.5 }, { 22, 15.5 }, { 30, 14 }, { 37, 9.5 }, { 42, 4 }, { 44.5, 0 } },
+        8, uOf, function(y) return math.min(39.9, math.max(4.5, 46 - y)) end, 39.5)
+  return m
+end
+-- BUSH: art window 18 over 26 (16x32).  Crown rows 0..23 (full width rows
+-- 10..18), stump rows 24..29 in columns 5..10.  1x1 footprint.  Rows 0..2 are
+-- the outline, which the cap would wear as a dark disc: the top reads row 3 down.
+local function bush()
+  local m = newModel('adventure red bush (placeholder)', 1, 1, { { 18 }, { 26 } })
+  local uOf = function(x) return math.min(16, math.max(0, 8 + (x - 8) * 0.8)) end
+  lathe(m, 8, 8, { { 0, 2.5 }, { 6, 2.5 } }, 6, uOf, function(y) return 29.9 - y * (5.8 / 6) end)
+  lathe(m, 8, 8, { { 6, 4 }, { 9, 6.5 }, { 14, 7.5 }, { 22, 7.5 }, { 27, 5.5 }, { 30, 1.5 }, { 30.5, 0 } },
+        8, uOf, function(y) return math.min(23.9, math.max(3.5, 30 - y)) end, 23.5)
+  return m
+end
+
+-- GREENROOF: Viridian's green flat-roof buildings (primary 02D4A94 + secondary 02D4AC4): a 4 x 4 block of
+-- metatiles, the roof (green, with its orange rooftop box) in PLAN view over rows 704..707 / 712..715, then the
+-- facade rows 720..723 and 728 71 730 731 (window, door).  Art window: those 4 rows, 64 x 64 px; the roof is
+-- art rows 0..39 (the grey of the wall begins at 39) and the facade rows 39..64.  The model stands the roof
+-- as a flat top over the art's own depth (stretched to the wall plane) and the facade as the front wall 2 px
+-- into the door row, as the Pallet house does, so the door cell stays walkable in front of it.
+local function flatroof(name, window, VR, o)
+  o = o or {}
+  local m = newModel(name, o.fw or 4, o.fh or 4, window)
+  local H, ZW, W = o.H or 28, o.ZW or 50, o.W or 64
+  local function V(x, y, z, u, v) return { x, y, z, u, v } end
+  -- roof, facing up
+  if o.roofCrop then
+    -- THE ART'S BACK BAND IS NOT ROOF: the top rows of the window carry what the GBA draws BEHIND the building (the tree that
+    -- peeks over its back, the rooftop sign, the ground in the octagon's cut corners).  Painted flat on the roof plan they
+    -- read as a dark card and a green slab cutting the building's back.  The band wears one clean roof row instead, stretched
+    -- back over the same depth (the roof's stripes run front to back, so they simply carry on to the back edge).
+    local zc = ZW * o.roofCrop / VR
+    local A, B, C, D = V(0, H, 0, 0, o.roofCrop), V(W, H, 0, W, o.roofCrop), V(W, H, zc, W, o.roofCrop), V(0, H, zc, 0, o.roofCrop)
+    m.add(A, D, C); m.add(A, C, B)
+    A, B, C, D = V(0, H, zc, 0, o.roofCrop), V(W, H, zc, W, o.roofCrop), V(W, H, ZW, W, VR), V(0, H, ZW, 0, VR)
+    m.add(A, D, C); m.add(A, C, B)
+  else
+    local A, B, C, D = V(0, H, 0, 0, 0), V(W, H, 0, W, 0), V(W, H, ZW, W, VR), V(0, H, ZW, 0, VR)
+    m.add(A, D, C); m.add(A, C, B)
+  end
+  -- front wall (south), the facade art
+  local AH = o.AH or 64   -- the art's height
+  local function fv(y) return AH - (y / H) * (AH - VR) end
+  local P1, P2, P3, P4 = V(W, 0, ZW, W, fv(0)), V(W, H, ZW, W, fv(H)), V(0, H, ZW, 0, fv(H)), V(0, 0, ZW, 0, fv(0))
+  m.add(P1, P2, P3); m.add(P1, P3, P4)
+  -- the two sides wear the roof's edge column (vertical green stripes), the back is never seen
+  local function sv(y) return (o.svTop or 36) - (y / H) * (o.svSpan or 26) end
+  local E1, E2, E3, E4 = V(W, 0, 0, W - 1, sv(0)), V(W, H, 0, W - 1, sv(H)), V(W, H, ZW, W - 1, sv(H)), V(W, 0, ZW, W - 1, sv(0))
+  m.add(E1, E2, E3); m.add(E1, E3, E4)
+  local F1, F2, F3, F4 = V(0, 0, 0, 1, sv(0)), V(0, H, 0, 1, sv(H)), V(0, H, ZW, 1, sv(H)), V(0, 0, ZW, 1, sv(0))
+  m.add(F1, F3, F2); m.add(F1, F4, F3)
+  return m
+end
+local function greenroof()
+  return flatroof('adventure red green-roof building',
+                  { { 704, 705, 706, 707 }, { 712, 713, 714, 715 }, { 720, 721, 722, 723 }, { 728, 71, 730, 731 } }, 39)
+end
+-- GYMHALL: the Viridian Gym building (Gym grounds MAP_G05_N06, pair 02D4A94 + 02D4AC4): the 7 x 5 block 436.. / 479 --
+-- an octagonal roof in plan view (art rows 0..48, its top row carries the rooftop bush and sign) over the grey and blue
+-- facade band with the door (rows 48..80).  Same box as the flat-roof buildings: roof stretched over the plan, facade as
+-- the front wall 2 px into the door row.
+local function gymhall()
+  return flatroof('adventure red gym',
+                  { { 1, 436, 437, 749, 747, 745, 1 }, { 444, 445, 446, 447, 464, 465, 466 },
+                    { 452, 453, 454, 455, 472, 473, 474 }, { 460, 461, 462, 463, 471, 467, 476 },
+                    { 468, 469, 470, 475, 477, 478, 479 } }, 48,
+                  { fw = 7, fh = 5, W = 112, ZW = 66, H = 30, AH = 80, svTop = 78, svSpan = 28, roofCrop = 28 })
+end
+-- MARTROOF: the Poke Mart (primary tiles 156 143 138 151 / 139..142 / 147..150 / 155 8 157 158): a blue roof in
+-- plan view over rows 0..38 of the art, the grey facade and glass door below it -- the same box as the green roofs
+local function martroof()
+  return flatroof('adventure red mart',
+                  { { 156, 143, 138, 151 }, { 139, 140, 141, 142 }, { 147, 148, 149, 150 }, { 155, 8, 157, 158 } }, 38)
+end
+
+-- SHOWCASE: the Mart's glass display case, 3 rows of art (lid 670/671, glass front 678/679, base 686/687).
+-- The 2D art is the cabinet seen from the front over three cells; laid as a LOW box (H 20: the original's cabinets are
+-- tall, but a 32-high box showed a metre of plain grey lid and sides from the game's camera and the user asked for the
+-- display cases lying down like the counter), 15 px deep on the
+-- bottom row's cell and a half, its front wears the three art rows, its lid the grey top plate, its sides the
+-- cabinet's edge column.  `cols` = 2 for the whole case, 1 for the left half that a map edge leaves alone.
+local function showcase(cols)
+  local window = { {}, {}, {} }
+  local ids = { { 670, 671 }, { 678, 679 }, { 686, 687 } }
+  for r = 1, 3 do for c = 1, cols do window[r][c] = ids[r][c] end end
+  local m = newModel(cols == 2 and 'adventure red display case' or 'adventure red display case (left half)', cols, 3, window)
+  local W, H, Z0, Z1 = cols * 16, 20, 31, 46
+  local function V(x, y, z, u, v) return { x, y, z, u, v } end
+  local function fv(y) return 47 - (y / H) * 44 end
+  -- lid, facing up
+  -- (the art's grey shelf bar, one tile at a time at a fixed texel so the lid is a flat grey)
+  for c = 0, cols - 1 do
+    local x0, x1 = c * 16, c * 16 + 16
+    local u = cols == 2 and 16 or 11   -- the lid's white, off the outline
+    local A, B, C, D = V(x0, H, Z0, u, 6), V(x1, H, Z0, u, 6), V(x1, H, Z1, u, 6.5), V(x0, H, Z1, u, 6.5)
+    m.add(A, D, C); m.add(A, C, B)
+  end
+  -- front, facing south
+  local P1, P2, P3, P4 = V(W, 0, Z1, W, fv(0)), V(W, H, Z1, W, fv(H)), V(0, H, Z1, 0, fv(H)), V(0, 0, Z1, 0, fv(0))
+  m.add(P1, P2, P3); m.add(P1, P3, P4)
+  -- the two sides wear the cabinet's edge column
+  local ue = cols == 2 and W - 1 or 1   -- the left half has no right edge of its own: it wears the left one
+  local E1, E2, E3, E4 = V(W, 0, Z0, ue, fv(0)), V(W, H, Z0, ue, fv(H)), V(W, H, Z1, ue, fv(H)), V(W, 0, Z1, ue, fv(0))
+  m.add(E1, E2, E3); m.add(E1, E3, E4)
+  local F1, F2, F3, F4 = V(0, 0, Z0, 1, fv(0)), V(0, H, Z0, 1, fv(H)), V(0, H, Z1, 1, fv(H)), V(0, 0, Z1, 1, fv(0))
+  m.add(F1, F3, F2); m.add(F1, F4, F3)
+  return m
+end
+
+-- MART COUNTERS (G05_N03, secondary 02D4BCC).  The 2D art draws a glass-topped counter LYING in the room: the glass top (art rows
+-- zt0..zt1 of the window, a plan view with its green shine) then the yellow base's front (zt1..zb1).  It stands as a low box,
+-- H high: the top plate wears the glass art flat, the front wears the base, the ends the black outline column.
+local function counterbox(name, window, cols, rows, zt0, zt1, zb1, H)
+  local m = newModel(name, cols, rows, window)
+  local W = cols * 16
+  local function V(x, y, z, u, v) return { x, y, z, u, v } end
+  local X0, X1 = 1, W - 1
+  -- top, facing up (v from zt0 at the back to zt1 at the front)
+  local A, B, C, D = V(X0, H, zt0, X0, zt0), V(X1, H, zt0, X1, zt0), V(X1, H, zt1, X1, zt1), V(X0, H, zt1, X0, zt1)
+  m.add(A, D, C); m.add(A, C, B)
+  -- front: the base's art stretched over H
+  local function fv(y) return zb1 - 0.5 - (y / H) * (zb1 - zt1 - 1) end
+  local P1, P2, P3, P4 = V(X1, 0, zt1, X1, fv(0)), V(X1, H, zt1, X1, fv(H)), V(X0, H, zt1, X0, fv(H)), V(X0, 0, zt1, X0, fv(0))
+  m.add(P1, P2, P3); m.add(P1, P3, P4)
+  -- ends: the outline column
+  local E1, E2, E3, E4 = V(X1, 0, zt0, X1 - 0.5, fv(0)), V(X1, H, zt0, X1 - 0.5, fv(H)), V(X1, H, zt1, X1 - 0.5, fv(H)), V(X1, 0, zt1, X1 - 0.5, fv(0))
+  m.add(E1, E2, E3); m.add(E1, E3, E4)
+  local F1, F2, F3, F4 = V(X0, 0, zt0, X0 + 0.5, fv(0)), V(X0, H, zt0, X0 + 0.5, fv(H)), V(X0, H, zt1, X0 + 0.5, fv(H)), V(X0, 0, zt1, X0 + 0.5, fv(0))
+  m.add(F1, F3, F2); m.add(F1, F4, F3)
+  return m
+end
+local function martcounter()
+  return counterbox('adventure red mart counter', { { 699, 681, 682 }, { 688, 689, 690 } }, 3, 2, 9, 21, 27, 14)
+end
+local function martcase()
+  return counterbox('adventure red mart low case', { { 680, 682 }, { 688, 690 } }, 2, 2, 8, 20, 27, 14)
+end
+-- the REGISTER END: the clerk's unit, 3 rows of art (register 669, blue body 677, grey foot 685), as a box
+local function martregister()
+  local m = newModel('adventure red mart register', 1, 3, { { 669 }, { 677 }, { 685 } })
+  local function V(x, y, z, u, v) return { x, y, z, u, v } end
+  local H, Z0, Z1 = 30, 22, 36
+  local function fv(y) return 45 - (y / H) * 41 end
+  local P1, P2, P3, P4 = V(15, 0, Z1, 15, fv(0)), V(15, H, Z1, 15, fv(H)), V(1, H, Z1, 1, fv(H)), V(1, 0, Z1, 1, fv(0))
+  m.add(P1, P2, P3); m.add(P1, P3, P4)
+  local E1, E2, E3, E4 = V(15, 0, Z0, 14, fv(0)), V(15, H, Z0, 14, fv(H)), V(15, H, Z1, 14, fv(H)), V(15, 0, Z1, 14, fv(0))
+  m.add(E1, E2, E3); m.add(E1, E3, E4)
+  local F1, F2, F3, F4 = V(1, 0, Z0, 2, fv(0)), V(1, H, Z0, 2, fv(H)), V(1, H, Z1, 2, fv(H)), V(1, 0, Z1, 2, fv(0))
+  m.add(F1, F3, F2); m.add(F1, F4, F3)
+  local A, B, C, D = V(1, H, Z0, 2, 22), V(15, H, Z0, 14, 22), V(15, H, Z1, 14, 23), V(1, H, Z1, 2, 23)
+  m.add(A, D, C); m.add(A, C, B)
+  return m
+end
+
+-- FOREST TREE (Viridian Forest, pair 02D4DC4): the forest's own tree is a fat round crown 3 tiles wide and 2 tall
+-- (top row 643 640 644, base row 656 657 658; the top row's backdrop varies: 648..650, 651..653).  It stands as a
+-- squat lathe of the same art by front projection, like the Phase 4 tree, on its 3 x 2 footprint.
+local function foresttree()
+  local m = newModel('adventure red forest tree', 3, 2, { { 643, 640, 644 }, { 656, 657, 658 } })
+  -- the crown is 39 px wide in a 48 px span: stretch the art over a 30 px circle
+  local uOf = function(x) return math.min(42, math.max(6, 24 + (x - 24) * 1.15)) end
+  local vOf = function(y) return math.min(26, math.max(4, 31 - y * 0.8)) end
+  lathe(m, 24, 16, { { 0, 9 }, { 5, 13 }, { 13, 15 }, { 21, 14.5 }, { 27, 12 }, { 31, 8 }, { 34, 3 }, { 35, 0 } }, 10, uOf, vOf, 5)
+  return m
+end
+
+-- GYM STATUE (Viridian Gym, G05_N01): a Rhydon statue on its pedestal, drawn as one cell wide and three rows of art
+-- (head / torso / pedestal).  It stands as a slab W x D on its pedestal's cell, 44 high, the three art rows 1:1 on the
+-- front face, the pedestal's grey on the sides and a flat lid; the two cells above it are floor (claimed with it).
+local function statue(name, ids)
+  local m = newModel(name, 1, 1, { { ids[1] }, { ids[2] }, { ids[3] } })
+  -- the PEDESTAL: the art's bottom 20 rows (v 28..47) on a box 14 x 12, 20 high
+  local W0, W1, Z0, Z1, PH = 1, 15, 3, 14, 20
+  local function V(x, y, z, u, v) return { x, y, z, u, v } end
+  local function pv(y) return 47 - (y / PH) * 19 end
+  local P1, P2, P3, P4 = V(W1, 0, Z1, W1, pv(0)), V(W1, PH, Z1, W1, pv(PH)), V(W0, PH, Z1, W0, pv(PH)), V(W0, 0, Z1, W0, pv(0))
+  m.add(P1, P2, P3); m.add(P1, P3, P4)
+  local E1, E2, E3, E4 = V(W1, 0, Z0, 14, pv(0)), V(W1, PH, Z0, 14, pv(PH)), V(W1, PH, Z1, 14, pv(PH)), V(W1, 0, Z1, 14, pv(0))
+  m.add(E1, E2, E3); m.add(E1, E3, E4)
+  local F1, F2, F3, F4 = V(W0, 0, Z0, 2, pv(0)), V(W0, PH, Z0, 2, pv(PH)), V(W0, PH, Z1, 2, pv(PH)), V(W0, 0, Z1, 2, pv(0))
+  m.add(F1, F3, F2); m.add(F1, F4, F3)
+  -- the pedestal's top, flat, the bust stands on it
+  local A, B, C, D = V(W0, PH, Z0, 2, 30), V(W1, PH, Z0, 14, 30), V(W1, PH, Z1, 14, 31), V(W0, PH, Z1, 2, 31)
+  m.add(A, D, C); m.add(A, C, B)
+  -- the BUST: a lathe on the pedestal, the art's head and shoulders (v 6..28) wrapped by front projection
+  -- (shoulders wide, a neck, the round head), so it is a solid figure from every side, not a card
+  local cx, cz = 8, 8.5
+  local uOf = function(x) return math.min(16, math.max(0, 8 + (x - 8) * 1.1)) end
+  local vOf = function(y) return math.min(27.5, math.max(7.5, 28 - (y - PH) * 1.0)) end
+  lathe(m, cx, cz, { { PH, 6.5 }, { PH + 4, 7 }, { PH + 8, 5.5 }, { PH + 12, 5 }, { PH + 16, 5.5 }, { PH + 19, 3.5 }, { PH + 21, 0 } },
+        10, uOf, vOf, 28)
+  return m
+end
+
+-- ==== THE SECOND OUTDOOR PRIMARY (08C7BF4) ================================================================
+local function V(x, y, z, u, v) return { x, y, z, u, v } end
+local function quad(m, a, b, c, d) m.add(a, b, c); m.add(a, c, d) end
+local function both(m, a, b, c) m.add(a, b, c); m.add(a, c, b) end   -- thin leaves are seen from both sides
+-- CONIFER (112 113 / 120 121 / 128 129): a fir in four skirts of branches, each flaring out over the one below, on a short trunk
+local function conifer(window, vmax, trunkV)
+  local m = newModel('adventure red conifer', 2, 2, window or { { 112, 113 }, { 120, 121 }, { 128, 129 } })
+  vmax = vmax or 38
+  local uOf = function(x) return math.min(28, math.max(4, 16 + (x - 16) * 0.72)) end
+  lathe(m, 16, 16, { { 0, 3 }, { 7, 2.6 } }, 7, function(x) return 16 + (x - 16) * 0.5 end, function(y) return (trunkV or 44) - y * 0.3 end)
+  local function v(y) return math.min(vmax, math.max(5, 45 - y)) end
+  for _, t in ipairs({ { 6, 15, 19, 8 }, { 15, 12.5, 27, 6.5 }, { 23.5, 10, 35, 4.5 }, { 31, 7, 46, 0 } }) do
+    -- the skirt's rim turns under a little, so its lower edge reads as branches and not as a disc
+    lathe(m, 16, 16, { { t[1] + 1.5, t[2] * 0.55 }, { t[1], t[2] }, { t[1] + (t[3] - t[1]) * 0.45, t[2] * 0.68 + t[4] * 0.2 }, { t[3], t[4] } }, 9, uOf, v, vmax - 1)
+  end
+  return m
+end
+-- CYPRESS (122 over 130): the slim one-cell tree, a tapering flame on a stump
+local function cypress()
+  local m = newModel('adventure red cypress', 1, 1, { { 122 }, { 130 } })
+  local uOf = function(x) return math.min(13, math.max(3, 8 + (x - 8) * 0.7)) end
+  lathe(m, 8, 8, { { 0, 2.8 }, { 5, 2.4 } }, 7, uOf, function(y) return 29.5 - y * 0.6 end)
+  lathe(m, 8, 8, { { 4.5, 4 }, { 7, 6.4 }, { 13, 7.4 }, { 19, 6.6 }, { 25, 4.4 }, { 30, 1.8 }, { 32, 0 } }, 9, uOf,
+        function(y) return math.min(22.5, math.max(3, 27 - y * 0.8)) end, 21)
+  return m
+end
+-- PALM (365 366 / 363 364 / 314 322): a bent, tapering trunk and nine drooping fronds, each folded along its rib
+local function palm()
+  local m = newModel('adventure red palm', 2, 3, { { 365, 366 }, { 363, 364 }, { 314, 322 } })
+  local bx, bz, tx, tz, H = 16, 38, 17.5, 35, 32
+  local N, S = 5, 7
+  local function ring(i)
+    local t = i / N; local cx, cz, r = bx + (tx - bx) * t * t, bz + (tz - bz) * t, (i == 0 and 3.6 or 2.3 - 0.7 * t)
+    local o = {}
+    for k = 0, S - 1 do local a = k / S * 2 * math.pi; o[k] = V(cx + r * math.cos(a), H * t, cz + r * math.sin(a), 16 + 1.6 * math.cos(a), 38 - 16 * t) end
+    return o
+  end
+  for i = 0, N - 1 do local a, b = ring(i), ring(i + 1); for k = 0, S - 1 do local q = (k + 1) % S; quad(m, a[k], a[q], b[q], b[k]) end end
+  -- texels inside the drawn leaves: shaded near the heart, bright along the blade
+  local SHADE = { { 15, 11 }, { 23, 11 }, { 7, 10 }, { 9, 15 }, { 7, 10 } }
+  for f = 0, 8 do
+    local a = (f + 0.35) / 9 * 2 * math.pi; local ca, sa = math.cos(a), math.sin(a)
+    local R, up = 15 + (f % 3) * 1.2, 3.5 + (f % 2) * 2
+    local prev
+    for i = 0, 4 do
+      local t = i / 4; local r = R * t
+      local y = H + up * math.sin(t * math.pi * 0.62) * 1.5 - 13 * t * t * (0.75 + (f % 2) * 0.25)
+      local w = ({ 0.8, 3.0, 3.6, 2.6, 0 })[i + 1]
+      local uv = SHADE[i + 1]
+      local x, z = tx + ca * r, tz + sa * r
+      local cur = { V(x, y, z, uv[1], uv[2]), V(x - sa * w, y - w * 0.55, z + ca * w, uv[1] + 0.4, uv[2]), V(x + sa * w, y - w * 0.55, z - ca * w, uv[1], uv[2] + 0.4) }
+      if prev then
+        for s = 2, 3 do both(m, prev[1], prev[s], cur[s]); both(m, prev[1], cur[s], cur[1]) end
+      end
+      prev = cur
+    end
+  end
+  -- coconuts
+  for k = 0, 2 do local a = k * 2.1; lathe(m, tx + 2.4 * math.cos(a), tz + 2.4 * math.sin(a), { { H - 4, 0.6 }, { H - 2.6, 1.7 }, { H - 1, 0 } }, 5,
+      function() return 13.5 end, function() return 18.5 end, 18.5) end
+  return m
+end
+-- A NATURAL ROCK from a 2 x 2 drawing: a lathe whose radius wanders with the angle, the drawing worn by front projection
+local function rock(name, window, prof, H, vb, foam)
+  local m = newModel(name, 2, 2, window)
+  local S, ring = 12, {}
+  for i, pr in ipairs(prof) do
+    ring[i] = {}
+    for k = 0, S - 1 do
+      local th = (k + 0.5) / S * 2 * math.pi
+      local wob = 1 + 0.09 * math.sin(3 * th + i * 0.9) + 0.06 * math.sin(5 * th + 1.3 + i * 0.5)
+      local r = pr[2] * wob
+      local x, z = 16 + r * math.cos(th), 17 + r * 0.92 * math.sin(th)
+      ring[i][k] = V(x, pr[1], z, math.min(26, math.max(5, 16 + (x - 16) * 0.72)), math.min(vb, math.max(3.5, vb - pr[1] / H * (vb - 3))))
+    end
+  end
+  for i = 1, #prof - 1 do for k = 0, S - 1 do local q = (k + 1) % S
+    if prof[i + 1][2] > 0 then quad(m, ring[i][k], ring[i][q], ring[i + 1][q], ring[i + 1][k]) else m.add(ring[i][k], ring[i][q], ring[i + 1][k]) end end end
+  if foam then   -- the white water round its foot
+    for k = 0, S - 1 do local q = (k + 1) % S
+      local function out(v, g) return V(16 + (v[1] - 16) * g, 0.6, 17 + (v[3] - 17) * g, 29.5, 21) end
+      local a, b = ring[1][k], ring[1][q]
+      quad(m, out(a, 0.95), out(b, 0.95), out(b, 1.1), out(a, 1.1)); quad(m, out(a, 0.95), out(a, 1.1), out(b, 1.1), out(b, 0.95))
+    end
+  end
+  return m
+end
+local function searock()
+  return rock('adventure red sea rock', { { 486, 487 }, { 494, 495 } }, { { 0, 13.6 }, { 5, 13.8 }, { 11, 12.2 }, { 17, 9.8 }, { 22, 7 }, { 26, 3.6 }, { 27.5, 0 } }, 27.5, 27, true)
+end
+local function mound()
+  return rock('adventure red rock mound', { { 32, 33 }, { 312, 313 } }, { { 0, 14.6 }, { 4, 14.2 }, { 10, 12 }, { 16, 9 }, { 21, 6 }, { 24.5, 3 }, { 26, 0 } }, 26, 26, false)
+end
+-- RUBBLE (767): four broken stones lying about one cell, faceted, the biggest a hand high
+local function rubble()
+  local m = newModel('adventure red rubble', 1, 1, { { 767 } })
+  for n, s in ipairs({ { 5, 6, 4.2, 4.6 }, { 11.3, 5, 3.3, 3.4 }, { 10, 11, 4.4, 5 }, { 4, 12, 3, 2.8 } }) do
+    local cx, cz, r, h = s[1], s[2], s[3], s[4]
+    local function P(k, y, q)
+      local a = (k + n * 0.37) / 6 * 2 * math.pi
+      local w = 1 + 0.16 * math.sin(k * 2.1 + n)
+      return cx + r * q * w * math.cos(a), y, cz + r * 0.9 * q * w * math.sin(a)
+    end
+    -- (each stone wears the middle of a stone in the drawing, light on top and dark at the foot)
+    local function T(x, y, z, k) return V(x, y, z, 5.5 + (k % 3) * 0.7, 6.5 - y / h * 2.2) end
+    for k = 0, 5 do
+      local function at(kk, y, q) local x, yy, z = P(kk % 6, y, q); return T(x, yy, z, kk) end
+      quad(m, at(k + 1, 0, 1), at(k, 0, 1), at(k, h * 0.55, 0.92), at(k + 1, h * 0.55, 0.92))
+      quad(m, at(k + 1, h * 0.55, 0.92), at(k, h * 0.55, 0.92), at(k, h, 0.45), at(k + 1, h, 0.45))
+      both(m, at(k, h, 0.45), at(k + 1, h, 0.45), T(cx, h + 0.2, cz, k))
+    end
+  end
+  return m
+end
+-- HOUSE 2 (299.. / 331 214 333 334), the later towns' house, 83 of them: timber walls, a steep gabled roof whose front end is clipped
+-- into a small hip, eaves standing out over the walls. The drawing is the roof from above (rows 10..58) over the front (52..80).
+local function house2()
+  local m = newModel('adventure red steep-roofed house', 4, 5, { { 299, 300, 301, 302 }, { 307, 308, 309, 310 }, { 315, 316, 317, 318 }, { 323, 324, 325, 326 }, { 331, 214, 333, 334 } })
+  local ZF, ZB, E, K, R = 66, 10, 21, 35, 47   -- wall planes; heights of the eaves, the hip's foot and the ridge
+  -- front wall, then its gable up to the roof
+  quad(m, V(61, 0, ZF, 61, 79.9), V(61, 24, ZF, 61, 61), V(3, 24, ZF, 3, 61), V(3, 0, ZF, 3, 79.9))
+  quad(m, V(61, 24, ZF, 58, 61), V(42, K, ZF, 42, 56.5), V(22, K, ZF, 22, 56.5), V(3, 24, ZF, 6, 61))
+  -- side walls: the plank wall beside the window, once per 16 px of depth; the back the same
+  local function planks(x0, z0, x1, z1)
+    local n = 4
+    for i = 0, n - 1 do local a, b = i / n, (i + 1) / n
+      local ax, az, cx, cz = x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b
+      both(m, V(ax, 0, az, 47.5, 77), V(ax, 24, az, 47.5, 61), V(cx, 24, cz, 53.5, 61)); both(m, V(ax, 0, az, 47.5, 77), V(cx, 24, cz, 53.5, 61), V(cx, 0, cz, 53.5, 77))
+    end
+  end
+  planks(61, ZB, 61, ZF); planks(3, ZB, 3, ZF); planks(3, ZB, 61, ZB)
+  both(m, V(3, 24, ZB, 48, 66), V(61, 24, ZB, 53, 66), V(32, R - 2, ZB, 50, 62))
+  -- roof: left and right slopes (three courses each so the shingles keep their rows), the front hip, a fascia under the eaves
+  local z0, z1 = 5, 70
+  local function vt(u) return 12 + math.abs(u - 32) * 0.24 end                   -- the drawing's upper and lower roof edges
+  local function slope(sgn)
+    local X = function(d) return 32 + sgn * d end
+    local pts = { { 0, R, z1 - 15, 41 }, { 10, K + 2, z1 - 3, 50 }, { 32, E - 1, z1, 57 } }
+    for i = 1, 2 do local a, b = pts[i], pts[i + 1]
+      local function P(p, z, v) local u = X(math.min(p[1], 31.5)); return V(X(p[1]), p[2], z, math.min(63.5, math.max(0.5, u)), v) end
+      local n = 3
+      for j = 0, n - 1 do
+        local f, g = j / n, (j + 1) / n
+        local function at(p, t) return P(p, z0 + (p[3] - z0) * t, vt(X(p[1])) + (p[4] - vt(X(p[1]))) * t) end
+        local A, B, C, D = at(a, f), at(b, f), at(b, g), at(a, g)
+        both(m, A, B, C); both(m, A, C, D)
+      end
+    end
+  end
+  slope(1); slope(-1)
+  both(m, V(32, R, z1 - 15, 32, 42), V(42, K + 2, z1 - 3, 42, 51), V(22, K + 2, z1 - 3, 22, 51))
+  for _, q in ipairs({ { 0, E - 1, z1, 22, K + 2, z1 - 3 }, { 22, K + 2, z1 - 3, 42, K + 2, z1 - 3 }, { 42, K + 2, z1 - 3, 64, E - 1, z1 } }) do
+    local function F(x, y, z, v) return V(x, y, z, 32, v) end
+    local a, b, c, d = F(q[1], q[2], q[3], 52), F(q[4], q[5], q[6], 52), F(q[4], q[5] - 2.5, q[6], 53), F(q[1], q[2] - 2.5, q[3], 53)
+    both(m, a, b, c); both(m, a, c, d)
+  end
+  return m
+end
+
+-- ==== CAVES, WOODS, ROOMS ======================================================================
+-- a closed box: top art u0..u1 x v0..v1, the sides one art row band s0..s1 (bottom..top) over the same columns
+local function box(m, x0, x1, y0, y1, z0, z1, t, sd)
+  quad(m, V(x0, y1, z0, t[1], t[3]), V(x0, y1, z1, t[1], t[4]), V(x1, y1, z1, t[2], t[4]), V(x1, y1, z0, t[2], t[3]))
+  local function side(ax, az, bx, bz)
+    both(m, V(ax, y0, az, sd[1], sd[4]), V(bx, y0, bz, sd[2], sd[4]), V(bx, y1, bz, sd[2], sd[3]))
+    both(m, V(ax, y0, az, sd[1], sd[4]), V(bx, y1, bz, sd[2], sd[3]), V(ax, y1, az, sd[1], sd[3]))
+  end
+  side(x0, z1, x1, z1); side(x1, z1, x1, z0); side(x1, z0, x0, z0); side(x0, z0, x0, z1)
+end
+-- a crystal: a leaning six-sided prism with a cut point; its facets go round light, mid, dark in the drawing's own three teals
+local FACET = { { 10.5, 6.5 }, { 7.5, 2.8 }, { 7.6, 5.6 }, { 7.5, 14.6 }, { 10.5, 11.6 }, { 5.5, 3.5 } }
+local function shard(m, cx, cz, r, h, lx, lz, facet)
+  local function P(k, y, q) local a = (k + 0.3) / 6 * 2 * math.pi; local t = y / h; return cx + lx * t + r * q * math.cos(a), y, cz + lz * t + r * q * math.sin(a) end
+  for k = 0, 5 do
+    local f = (facet or FACET)[k + 1]
+    local function W(kk, y, q, d) local x, yy, z = P(kk, y, q); return V(x, yy, z, f[1] + d, f[2]) end
+    local a, b, c, d = W(k, 0, 0.85, 0), W(k + 1, 0, 0.85, .3), W(k + 1, h * 0.72, 1, .3), W(k, h * 0.72, 1, 0)
+    both(m, a, b, c); both(m, a, c, d)
+    both(m, d, c, V(cx + lx, h, cz + lz, f[1], f[2] + .3))
+  end
+end
+local function crystal()
+  local m = newModel('adventure red crystal', 1, 1, { { 663 } })
+  shard(m, 8, 8, 3.2, 17, 0.5, -1); shard(m, 4.2, 9.5, 2.3, 11, -2.2, 1); shard(m, 12, 9.2, 2.4, 12.5, 2.2, 0.6); shard(m, 7, 12.6, 1.8, 7.5, -0.6, 2.2); shard(m, 10.6, 4.6, 1.9, 9, 1, -2.2)
+  return m
+end
+local function crystal_big()
+  local m = newModel('adventure red crystal cluster', 2, 2, { { 663 } })
+  shard(m, 16, 15, 5.6, 40, 1.5, -2); shard(m, 8.5, 17, 4.2, 28, -4, 0.5); shard(m, 23.5, 17, 4.4, 31, 4.5, -0.5); shard(m, 12, 23, 3.2, 17, -2.5, 3.5)
+  shard(m, 20.5, 23.5, 3, 14.5, 2, 3.6); shard(m, 5, 22.5, 2.4, 11, -2.6, 2); shard(m, 27.5, 22, 2.6, 13, 3, 1.6); shard(m, 15, 7, 3.6, 22, -1, -3)
+  return m
+end
+-- CHERRY TREE: one big and four smaller clouds of blossom on a forked trunk
+-- the posts: round-topped, 6 wide and 14 high, two to a cell
+local function fence(posts)
+  return function()
+    local m = newModel('adventure red post fence', 1, 1, { { 41 } })
+    for _, p in ipairs(posts) do
+      local cx, cz = p[1] + 3, p[2] + 3
+      lathe(m, cx, cz, { { 0, 3 }, { 11.5, 3 }, { 13.2, 2.3 }, { 14, 0 } }, 8, function(x) return 4 + (x - cx) * 0.95 end,
+            function(y) return math.min(13.6, math.max(0.6, 14 - y)) end, 2.5)
+    end
+    return m
+  end
+end
+local PINK = { { 8, 10 }, { 5.5, 8 }, { 3.2, 11 }, { 3, 13 }, { 10.5, 8 }, { 8, 12.5 } }
+local function flame()
+  local m = newModel('adventure red crystal flame', 1, 1, { { 704 } })
+  shard(m, 8, 8, 4, 22, 0.4, -0.8, PINK); shard(m, 4, 9, 2.6, 14, -1.8, 0.6, PINK); shard(m, 12, 9, 2.6, 15.5, 1.8, 0.4, PINK)
+  shard(m, 8, 12.4, 2.4, 10, 0, 1.8, PINK); shard(m, 8.6, 4, 2.2, 12, 0.6, -1.6, PINK)
+  return m
+end
+local function cherry(window)
+  local m = newModel('adventure red cherry tree', 3, 2, window or { { 784, 785, 786 }, { 836, 793, 838 }, { 800, 801, 802 } })
+  lathe(m, 24, 17, { { 0, 4.4 }, { 4, 3 }, { 13, 2.6 }, { 17, 3.4 } }, 7, function(x) return 24 + (x - 24) * 0.3 end, function(y) return 41 - y * 0.05 end)
+  local function cloud(cx, cy, cz, r, h, v0)
+    local prof = {}
+    for i = 0, 6 do local a = -0.42 * math.pi + i / 6 * 0.92 * math.pi; prof[#prof + 1] = { cy + h * math.sin(a), i == 6 and 0 or r * math.cos(a) } end
+    -- the drawing's own light falls on every cloud: pale on top, wine red beneath
+    lathe(m, cx, cz, prof, 9, function(x) return math.min(38, math.max(10, 24 + (x - cx) * 0.75)) end,
+          function(y) return math.min(29.5, math.max(5, v0 - (y - cy) / h * 11)) end, 29)
+  end
+  cloud(24, 29, 15, 15, 13.5, 16); cloud(11.5, 22, 18, 9.5, 8, 19); cloud(36.5, 22.5, 18, 9.5, 8.2, 19); cloud(24, 20.5, 25, 9.5, 7, 20); cloud(24, 23, 6, 10, 8, 19)
+  return m
+end
+-- GRAVE: a round-shouldered headstone, the carved face on its front, standing on a two-stepped base
+local function grave(a, b)
+  return function()
+    local m = newModel('adventure red grave', 1, 2, { { a }, { b } })
+    box(m, 0.5, 15.5, 0, 3, 12, 28, { 1, 15, 17, 18 }, { 1, 15, 26, 28 }); box(m, 2, 14, 3, 5.5, 14, 25, { 2, 14, 16, 17 }, { 2, 14, 20, 21 })
+    local pts = { { 2.6, 5.5 }, { 2.6, 18 }, { 3.6, 21 }, { 5.8, 23 }, { 8, 23.6 }, { 10.2, 23 }, { 12.4, 21 }, { 13.4, 18 }, { 13.4, 5.5 } }
+    local zf, zb = 21.5, 16.5
+    local function F(p, z) return V(p[1], p[2], z, p[1], math.max(0.6, 15.4 - (p[2] - 5.5) * 0.82)) end
+    for i = 2, #pts - 1 do both(m, F(pts[1], zf), F(pts[i], zf), F(pts[i + 1], zf)); both(m, F(pts[1], zb), F(pts[i], zb), F(pts[i + 1], zb)) end
+    for i = 1, #pts - 1 do local p, q = pts[i], pts[i + 1]
+      local A, B, C, D = V(p[1], p[2], zf, 5.5, 4.5), V(q[1], q[2], zf, 6, 4.5), V(q[1], q[2], zb, 6, 5), V(p[1], p[2], zb, 5.5, 5)
+      both(m, A, B, C); both(m, A, C, D)
+    end
+    return m
+  end
+end
+-- STALAGMITE: a lumpy cone of the cave's green stone; the tall one has a second spike at its side
+local function stalagmite(id, tall)
+  return function()
+    local m = newModel('adventure red stalagmite', 1, 1, { { id } })
+    local function cone(cx, cz, r, h, ph)
+      local S, L, ring = 8, { { 0, 1 }, { 0.2, 0.86 }, { 0.5, 0.56 }, { 0.8, 0.26 }, { 1, 0 } }, {}
+      for i, l in ipairs(L) do ring[i] = {}
+        for k = 0, S - 1 do local a = k / S * 2 * math.pi; local rr = r * l[2] * (1 + 0.14 * math.sin(3 * a + i * 1.7 + ph))
+          ring[i][k] = V(cx + rr * math.cos(a), h * l[1], cz + rr * math.sin(a), 8 + rr / r * 4.5 * math.cos(a), 13.5 - l[1] * 9) end
+      end
+      for i = 1, #L - 1 do for k = 0, S - 1 do local q = (k + 1) % S; quad(m, ring[i][k], ring[i][q], ring[i + 1][q], ring[i + 1][k]) end end
+    end
+    if tall then cone(7.4, 8, 6.8, 27, 0); cone(12, 11, 3.4, 13, 2) else cone(8, 8, 6.8, 14, 1); cone(12.2, 11, 2.8, 7, 2) end
+    return m
+  end
+end
+-- TABLE: the checked cloth on a wooden top with an apron and four legs
+local function diningtable()
+  local m = newModel('adventure red table', 2, 2, { { 72, 73 }, { 80, 81 } })
+  box(m, 1, 31, 11, 13, 3, 27, { 1, 31, 1, 21.5 }, { 1, 31, 21.6, 23.4 })
+  box(m, 3, 29, 8, 11, 5, 25, { 3, 29, 24, 25 }, { 3, 29, 24.1, 25.6 })
+  for _, x in ipairs({ 3, 26 }) do for _, z in ipairs({ 5, 22 }) do box(m, x, x + 3, 0, 8, z, z + 3, { 3, 4, 26.5, 27 }, { 3, 4.5, 26.4, 28.4 }) end end
+  return m
+end
+-- STOOL: a cushion on four short legs
+local function stool(id)
+  return function()
+    local m = newModel('adventure red stool', 1, 1, { { id } })
+    box(m, 2.5, 13.5, 5, 8, 3.5, 13, { 4, 12, 5.5, 8 }, { 4, 12, 11.2, 12.4 })
+    for _, x in ipairs({ 3.5, 10.8 }) do for _, z in ipairs({ 4.5, 10.2 }) do box(m, x, x + 1.8, 0, 5, z, z + 1.8, { 3.4, 3.8, 13.4, 13.8 }, { 3.4, 3.9, 13.3, 14.2 }) end end
+    return m
+  end
+end
+
+local HEADER = '-- GENERATED by tools/adventure_red/voxel/gen_setpieces.lua: edit its inputs,\n'
+            .. '-- not this file. Geometry and metatile numbers only, no pixels.\n'
+os.execute(('mkdir "%s" 2>nul'):format((OUT .. '/models'):gsub('/', '\\')))
+-- Phase 12b: the INTERIOR labels travel in the same file, keyed by tileset PAIR
+-- (an interior's secondary ids mean different things in each pair):
+--   interiors = { [pair] = { [metatile] = kind } }   read by AdventureRedSetPieces.interior
+-- A pair is an interior when its labels name a back wall.
+do
+  local labels = dofile('src/import/adventure_red_3d/TileLabels.lua')
+  local interiors = {}
+  for pair, t in pairs(labels) do
+    local isInt = false
+    for _, e in pairs(t) do if e.kind == 'back_wall' then isInt = true break end end
+    if isInt then
+      local k = {}
+      for id, e in pairs(t) do k[id] = e.kind end
+      interiors[pair] = k
+    end
+  end
+  patterns.interiors = interiors
+end
+write(OUT .. '/setpieces.lua', HEADER, patterns)
+
+-- Phase 5: the AUTHORED Blender models (tools/blender/adventure_red_setpieces/models/,
+-- written by export_setpiece.py) are copied verbatim.  A model with no authored
+-- file falls back to the Phase 4 placeholder, so the profile always builds.
+local AUTHORED = 'tools/blender/adventure_red_setpieces/models/'
+local function authored(name)
+  local f = io.open(AUTHORED .. name .. '.setpiece.lua', 'rb')
+  if not f then return nil end
+  local src = f:read('*a'); f:close()
+  return src
+end
+-- ==== GATEHOUSES ================================================================================
+-- The building between a route and a town, in pieces that repeat for its length: its two ends and a one-cell middle.  Until now the volume
+-- pass raised its drawing cell by cell, a broken shell at every town's edge.  Measures from the art (6 rows of cells): roof rows 0..45,
+-- the wall under it 47..79, the green plinth 81..95.  E eaves, R ridge.
+local GATE_E, GATE_R = 26, 42
+-- one face, once: slopes and floors look up, walls look away from the building's middle (m.mid).  Drawn from both sides the two copies
+-- fought over the same place and striped the roof with shade.
+local function sheet3(m, a, b, c)
+  local ux, uy, uz, vx, vy, vz = b[1] - a[1], b[2] - a[2], b[3] - a[3], c[1] - a[1], c[2] - a[2], c[3] - a[3]
+  local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+  local len = math.sqrt(nx * nx + ny * ny + nz * nz); if len < 1e-6 then return end
+  local out = math.abs(ny) / len > 0.2 and ny or nx * (a[1] + b[1] + c[1] - 3 * m.mid[1]) + nz * (a[3] + b[3] + c[3] - 3 * m.mid[2])
+  if out >= 0 then m.add(a, b, c) else m.add(a, c, b) end
+end
+local function sheet4(m, a, b, c, d) sheet3(m, a, b, c); sheet3(m, a, c, d) end
+local function gateModel(name, w, h, rows) local m = newModel(name, w, h, rows); m.mid = { w * 8, h == 6 and 47 or 24 }; return m end
+-- the stretch x0..x1 of a gatehouse that runs east-west; X flips it for an east end; u0 = the art column of x0
+local function gateRun(m, X, x0, x1, u0, wallFrom)
+  local E, R = GATE_E, GATE_R; local u1 = u0 + (x1 - x0)
+  local function strip(ya, za, va, yb, zb, vb) sheet4(m, V(X(x0), ya, za, u0, va), V(X(x1), ya, za, u1, va), V(X(x1), yb, zb, u1, vb), V(X(x0), yb, zb, u0, vb)) end
+  strip(E, 13, 1, R, 36, 12); strip(R, 36, 13, R, 48, 19); strip(R, 48, 20, E, 81, 44)
+  strip(E, 81, 42, E - 3, 81, 44); strip(E, 13, 42, E - 3, 13, 44)
+  strip(E, 78, 47, 0, 78, 79.5); strip(E, 16, 47, 0, 16, 79.5)
+end
+local function gatePlinth(m, X, x0, x1, z0, z1, u0, u1, west)
+  local function P(x, y, z, u, v) return V(X(x), y, z, u, v) end
+  sheet4(m, P(x0, 3, z0, u0, 82), P(x1, 3, z0, u1, 82), P(x1, 3, z1, u1, 87), P(x0, 3, z1, u0, 87))
+  sheet4(m, P(x0, 3, z1, u0, 90), P(x1, 3, z1, u1, 90), P(x1, 0, z1, u1, 95), P(x0, 0, z1, u0, 95))
+  if west then sheet4(m, P(x0, 3, z0, u0, 90), P(x0, 3, z1, u0 + 1, 90), P(x0, 0, z1, u0 + 1, 95), P(x0, 0, z0, u0, 95)) end
+end
+local function gateMid(rows)
+  local m = gateModel('adventure red gatehouse, middle', 1, 6, rows); local function X(x) return x end
+  gateRun(m, X, 0, 16, 0); gatePlinth(m, X, 0, 16, 78, 94, 2, 14)
+  return m
+end
+-- an end with its door, awning and steps.  `rows`: 4 columns (porch, corner, hip, middle) of the drawing, then a row whose art at
+-- v 98..102 is the dark of a doorway.  flip = the east end: the art and the geometry are mirrored together.
+local function gateEnd(rows, flip, dark)
+  local E, R = GATE_E, GATE_R
+  local m = gateModel('adventure red gatehouse, ' .. (flip and 'east' or 'west') .. ' end', 3, 6, rows)
+  local add = m.add
+  if flip then m.add = function(a, b, c) local function f(p) return { p[1], p[2], p[3], 64 - p[4], p[5] } end add(f(a), f(b), f(c)) end end
+  local function X(x) return flip and 48 - x or x end
+  local function P(x, y, z, u, v) return V(X(x), y, z, u, v) end
+  gateRun(m, X, 44, 48, 44)
+  -- the hip over the door, and the two long slopes out to its corners
+  sheet4(m, P(13, E, 13, 22.5, 1), P(44, R, 36, 44, 12), P(44, R, 48, 44, 20), P(13, E, 81, 22.5, 44))
+  sheet3(m, P(13, E, 13, 22.5, 1), P(44, R, 36, 44, 12), P(44, E, 13, 44, 1))
+  sheet3(m, P(13, E, 81, 22.5, 44), P(44, R, 48, 44, 20), P(44, E, 81, 44, 44))
+  sheet4(m, P(13, E, 81, 23, 42), P(44, E, 81, 44, 42), P(44, E - 3, 81, 44, 44), P(13, E - 3, 81, 23, 44))
+  sheet4(m, P(13, E, 13, 24, 42), P(13, E, 81, 44, 42), P(13, E - 3, 81, 44, 44), P(13, E - 3, 13, 24, 44))
+  for _, z in ipairs({ 16, 78 }) do sheet4(m, P(17, E, z, 17, 47), P(44, E, z, 44, 47), P(44, 0, z, 44, 79.5), P(17, 0, z, 17, 79.5)) end
+  -- the end wall: windows either side of the door
+  local function wall(z0, z1, y0, y1, v0, v1) sheet4(m, P(17, y1, z0, 48.1, v0), P(17, y1, z1, 48.1 + (z1 - z0) * 0.98, v0), P(17, y0, z1, 48.1 + (z1 - z0) * 0.98, v1), P(17, y0, z0, 48.1, v1)) end
+  wall(16, 32, 0, E, 47, 79.5); wall(32, 48, 0, E, 47, 79.5); wall(64, 78, 0, E, 47, 79.5); wall(48, 64, 18, E, 47, 56)
+  sheet4(m, P(17, 18, 48, 34, dark[1]), P(17, 18, 64, 46, dark[1]), P(17, 0, 64, 46, dark[2]), P(17, 0, 48, 34, dark[2]))
+  -- awning, steps, plinth
+  sheet4(m, P(17, 24, 45, 15, 41), P(17, 24, 67, 15, 57), P(5, 19, 67, 6, 57), P(5, 19, 45, 6, 41))
+  sheet4(m, P(5, 19, 45, 9, 90), P(5, 19, 67, 15, 90), P(5, 16.5, 67, 15, 94), P(5, 16.5, 45, 9, 94))
+  sheet4(m, P(0, 0.4, 48, 0, 65), P(17, 0.4, 48, 15.9, 65), P(17, 0.4, 65, 15.9, 79), P(0, 0.4, 65, 0, 79))
+  gatePlinth(m, X, 8, 17, 70, 94, 9, 15, true); gatePlinth(m, X, 17, 48, 78, 94, 50, 62)
+  m.add = add
+  return m
+end
+-- the same building running north-south.  Columns: plinth, four of building, plinth.
+local GATE_NS = { { 267, 362, 368, 369, 363, 268 }, { 267, 256, 257, 257, 258, 268 }, { 267, 264, 265, 265, 266, 268 }, { 275, 283, 272, 273, 274, 276 },
+                  { 236, 236, 280, 281, 261, 282 }, { 267, 362, 226, 234, 363, 268 }, { 257, 257, 257, 257, 257, 257 }, { 263, 263, 263, 263, 263, 263 }, { 345, 345, 345, 345, 345, 345 } }
+local function gateLong(m, z0, z1, zr0, zr1, ze0, ze1)   -- walls z0..z1, ridge zr0..zr1, eaves ze0..ze1
+  local E, R = GATE_E, GATE_R
+  for _, s in ipairs({ 0, 1 }) do
+    local function P(x, y, z, u, v) return V(s == 0 and x or 96 - x, y, z, s == 0 and u or 96 - u, v) end
+    sheet4(m, P(13, E, ze0, 22.5, 88), P(44, R, zr0, 43.5, 88), P(44, R, zr1, 43.5, 89), P(13, E, ze1, 22.5, 89))
+    sheet4(m, P(44, R, zr0, 45, 88), P(48, R, zr0, 48, 88), P(48, R, zr1, 48, 89), P(44, R, zr1, 45, 89))
+    sheet4(m, P(13, E, ze0, 24, 26), P(13, E, ze1, 40, 26), P(13, E - 3, ze1, 40, 28), P(13, E - 3, ze0, 24, 28))
+    local z = z0
+    while z < z1 - 0.01 do local b = math.min(z1, z + 16); local w = (b - z) * 0.98
+      sheet4(m, P(17, E, z, 16.1, 111), P(17, E, b, 16.1 + w, 111), P(17, 0, b, 16.1 + w, 143.5), P(17, 0, z, 16.1, 143.5)); z = b end
+  end
+end
+local function gateSides(m, z0, z1, x1, front)
+  for _, s in ipairs({ 0, 1 }) do
+    local function P(x, y, z, u, v) return V(s == 0 and x or 96 - x, y, z, s == 0 and u or 96 - u, v) end
+    sheet4(m, P(8, 3, z0, 10, 88), P(x1, 3, z0, 15, 88), P(x1, 3, z1, 15, 89), P(8, 3, z1, 10, 89))
+    sheet4(m, P(8, 3, z0, 9, 66), P(8, 3, z1, 15, 66), P(8, 0, z1, 15, 71), P(8, 0, z0, 9, 71))
+    if front then sheet4(m, P(8, 3, z1, 9, 66), P(x1, 3, z1, 15, 66), P(x1, 0, z1, 15, 71), P(8, 0, z1, 9, 71))
+      local a, b, c, d = P(x1, 3, z0, 9, 66), P(x1, 3, z1, 15, 66), P(x1, 0, z1, 15, 71), P(x1, 0, z0, 9, 71)   -- (looks at the steps)
+      both(m, a, b, c); both(m, a, c, d) end
+  end
+end
+local function gateLongMid()
+  local m = gateModel('adventure red gatehouse, middle north-south', 6, 1, GATE_NS)
+  gateLong(m, 0, 16, 0, 16, 0, 16); gateSides(m, 0, 16, 17)
+  return m
+end
+local function gateFront(m, z, eave, ridge)   -- an end: hip, fascia and the wall under it with its doorway
+  local E, R = GATE_E, GATE_R
+  sheet4(m, V(13, E, eave, 22.5, 28), V(83, E, eave, 73, 28), V(52, R, ridge, 52.5, 4), V(44, R, ridge, 43.5, 4))
+  sheet4(m, V(13, E, eave, 24, 26), V(83, E, eave, 72, 26), V(83, E - 3, eave, 72, 28), V(13, E - 3, eave, 24, 28))
+  sheet4(m, V(17, E, z, 17, 129), V(79, E, z, 79, 129), V(79, 0, z, 79, 143.5), V(17, 0, z, 17, 143.5))
+  local d = z + (eave > z and 0.4 or -0.4)
+  sheet4(m, V(33, 18, d, 34, 51), V(63, 18, d, 62, 51), V(63, 0, d, 62, 55), V(33, 0, d, 34, 55))
+end
+local function gateSouth()
+  local m = gateModel('adventure red gatehouse, south end', 6, 5, GATE_NS)
+  gateLong(m, 0, 48, 0, 22, 0, 51); gateSides(m, 0, 48, 17); gateFront(m, 48, 51, 22)
+  -- the plinth's two front corners, the awning over the door, the steps
+  gateSides(m, 48, 62, 24, true)
+  sheet4(m, V(24, 24, 48, 26, 35), V(72, 24, 48, 70, 35), V(70, 19, 59, 68, 45), V(26, 19, 59, 28, 45))
+  sheet4(m, V(26, 19, 59, 30, 47), V(70, 19, 59, 66, 47), V(70, 16.5, 59, 66, 49), V(26, 16.5, 59, 30, 49))
+  sheet4(m, V(32, 0.4, 48, 33.5, 57), V(64, 0.4, 48, 63, 57), V(64, 0.4, 79, 63, 79), V(32, 0.4, 79, 33.5, 79))
+  return m
+end
+local function gateNorth()
+  local m = gateModel('adventure red gatehouse, north end', 6, 2, GATE_NS)
+  gateLong(m, 4, 32, 30, 32, 1, 32); gateSides(m, 4, 32, 17); gateFront(m, 4, 1, 30)
+  return m
+end
+local GATE_A = { { 251, 251, 360, 338 }, { 259, 259, 368, 337 }, { 353, 256, 257, 257 }, { 351, 284, 263, 263 }, { 347, 336, 345, 345 }, { 349, 357, 357, 357 }, { 273, 273, 273, 273 } }
+local GATE_AE = { { 338, 361, 252, 252 }, { 337, 369, 260, 260 }, { 257, 257, 258, 356 }, { 263, 263, 285, 354 }, { 345, 345, 344, 348 }, { 357, 357, 357, 350 }, { 273, 273, 273, 273 } }
+local GATE_B = { { 127, 243, 244, 273 }, { 250, 251, 260, 281 }, { 264, 259, 289, 289 }, { 272, 296, 297, 297 }, { 280, 304, 305, 305 }, { 290, 290, 290, 290 } }
+local GATE_BE = { { 273, 245, 246, 127 }, { 281, 261, 254, 255 }, { 289, 289, 262, 278 }, { 297, 297, 298, 286 }, { 305, 305, 306, 235 }, { 292, 292, 292, 292 } }
+-- ==== SIDE LEDGES AND LEDGE CORNERS =============================================================
+-- The hop ledge (201) turns corners and runs north-south too; those cells had no model and stood as brown blobs and green cubes.
+-- Same profile as the Blender ledge_m: { how far across the cell, height, art row }, so the pieces join it without a seam.
+local LIP = { { 0, 0, 8.2 }, { 2.5, 0, 8.2 }, { 3.92, 0.32, 8.2 }, { 5.34, 1.26, 8.2 }, { 6.76, 2.72, 8.2 }, { 8.18, 4.56, 8.2 }, { 9.6, 6.6, 8.2 }, { 10.51, 6.53, 9.43 },
+              { 11.43, 6.32, 10.46 }, { 12.34, 5.96, 11.49 }, { 13.26, 5.42, 12.51 }, { 14.17, 4.62, 13.54 }, { 15.09, 3.4, 14.57 }, { 16, 0, 15.6 } }
+-- kind: 'side' falls east; 'top' the same with its north end; 'outer' the corner of a high south-east; 'inner' round low ground in the south-east
+local function lipPiece(id, kind, flip)
+  local m = newModel('adventure red ledge ' .. id, 1, 1, { { id } })
+  local add = m.add
+  if flip then m.add = function(a, b, c) local function f(p) return { 16 - p[1], p[2], p[3], 16 - p[4], p[5] } end add(f(a), f(b), f(c)) end end
+  local zs = LIP
+  if kind == 'side' then zs = { { 0 }, { 16 } } elseif kind == 'top' then zs = { { 0 }, { 1 }, { 2 }, { 3 }, { 16 } } end
+  local function tri(a, b, c)   -- each { x index, z index }
+    local cx, cz = LIP[a[1]][1] + LIP[b[1]][1] + LIP[c[1]][1], zs[a[2]][1] + zs[b[2]][1] + zs[c[2]][1]
+    local byX = kind == 'side' or kind == 'top' or (kind == 'outer') == (cx > cz)
+    local p, flat = {}, true
+    for i, q in ipairs({ a, b, c }) do
+      local X, Z = LIP[q[1]], zs[q[2]]
+      local s = byX and X or Z
+      local h = s[2]; if kind == 'top' then h = math.min(h, 6.6 * math.min(1, Z[1] / 3)) end
+      if s[1] > 2.5 then flat = false end
+      local u, v = X[1], Z[1]
+      if byX then u = math.max(X[3], 9.6); v = kind == 'inner' and math.max(v, 9) or kind == 'top' and math.max(v, 1.5) or v
+      else v = Z[3]; u = kind == 'inner' and math.max(u, 9) or u end
+      p[i] = V(X[1], h, Z[1], math.min(math.max(u, 0.05), 15.9), math.min(math.max(v, 0.05), 15.9))
+    end
+    if not flat then sheet3(m, p[1], p[2], p[3]) end
+  end
+  m.mid = { 8, 8 }
+  for i = 1, #LIP - 1 do for j = 1, #zs - 1 do tri({ i, j }, { i + 1, j }, { i + 1, j + 1 }); tri({ i, j }, { i + 1, j + 1 }, { i, j + 1 }) end end
+  m.add = add
+  return m
+end
+-- ==== THE DEPARTMENT STORE'S ESCALATORS =========================================================
+-- one face looking towards (nx,ny,nz)
+local function face(m, nx, ny, nz, a, b, c, d)
+  local ux, uy, uz, vx, vy, vz = b[1] - a[1], b[2] - a[2], b[3] - a[3], c[1] - a[1], c[2] - a[2], c[3] - a[3]
+  if (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz >= 0 then m.add(a, b, c); m.add(a, c, d) else m.add(a, c, b); m.add(a, d, c) end
+end
+-- a rail from x0 to x1 whose foot climbs from y0 to y1, z0..z1 wide, h high.  t / s = art of its top and its side { u, v }
+local function rail(m, x0, x1, y0, y1, z0, z1, h, t, s)
+  local function P(x, y, z, a, k) return V(x, y, z, a[1] + (k or 0), a[2]) end
+  face(m, 0, 1, 0, P(x0, y0 + h, z0, t), P(x1, y1 + h, z0, t, 0.5), P(x1, y1 + h, z1, t, 0.5), P(x0, y0 + h, z1, t))
+  for _, z in ipairs({ z0, z1 }) do face(m, 0, 0, z == z0 and -1 or 1, P(x0, y0 + h, z, s), P(x1, y1 + h, z, s, 0.5), P(x1, y1, z, s, 0.5), P(x0, y0, z, s)) end
+  face(m, -1, 0, 0, P(x0, y0 + h, z0, s), P(x0, y0 + h, z1, s, 0.5), P(x0, y0, z1, s, 0.5), P(x0, y0, z0, s))
+  face(m, 1, 0, 0, P(x1, y1 + h, z0, s), P(x1, y1 + h, z1, s, 0.5), P(x1, y1, z1, s, 0.5), P(x1, y1, z0, s))
+end
+local function escalatorUp()
+  local m = newModel('adventure red escalator up', 3, 4, { { 142, 142, 202 }, { 141, 209, 210 }, { 758, 757, 55 }, { 766, 765, 63 } })
+  -- the wall behind it, low and deep as the store's other walls, then the mat
+  face(m, 0, 1, 0, V(0, 14, 4, 0.2, 2), V(48, 14, 4, 15.8, 2), V(48, 14, 31, 15.8, 18), V(0, 14, 31, 0.2, 18))
+  face(m, 0, 0, 1, V(0, 14, 31, 0.2, 18), V(48, 14, 31, 15.8, 18), V(48, 0, 31, 15.8, 31.5), V(0, 0, 31, 0.2, 31.5))
+  face(m, -1, 0, 0, V(0, 14, 4, 1, 18), V(0, 14, 31, 2, 18), V(0, 0, 31, 2, 31.5), V(0, 0, 4, 1, 31.5))
+  face(m, 0, 1, 0, V(0, 0.4, 32, 0.1, 32.1), V(16, 0.4, 32, 15.9, 32.1), V(16, 0.4, 64, 15.9, 63.9), V(0, 0.4, 64, 0.1, 63.9))
+  local Y0, Y1 = 1, 21
+  -- the moving steps: the band of the drawing, sheared as it is drawn
+  face(m, 0, 1, 0, V(17, Y0, 38, 19, 42.6), V(48, Y1, 38, 47, 29.6), V(48, Y1, 57, 47, 32.4), V(17, Y0, 57, 19, 45.4))
+  rail(m, 16, 48, Y0, Y1, 34, 38, 8, { 21, 27.5 }, { 23, 31.5 }); rail(m, 16, 48, Y0, Y1, 57, 61, 8, { 21, 50 }, { 23, 53 })
+  face(m, 0, 0, 1, V(16, Y0, 60.5, 38, 57), V(48, Y1, 60.5, 42, 57), V(48, 0, 60.5, 42, 60), V(16, 0, 60.5, 38, 60))
+  face(m, 1, 0, 0, V(47.8, Y1, 34.5, 38, 57), V(47.8, Y1, 60.5, 42, 57), V(47.8, 0, 60.5, 42, 60), V(47.8, 0, 34.5, 38, 60))
+  return m
+end
+local function escalatorDown()
+  local m = newModel('adventure red escalator down', 2, 2, { { 736, 737 }, { 744, 745 } })
+  local t, s = { 10, 3 }, { 10, 6 }
+  rail(m, 1, 5, 0, 0, 1, 30, 9, t, s); rail(m, 5, 31, 0, 0, 1, 6, 9, t, s); rail(m, 5, 31, 0, 0, 25, 30, 9, t, s)
+  face(m, 0, 1, 0, V(5, 0.5, 6, 5.5, 7.5), V(31, 0.5, 6, 30.5, 7.5), V(31, 0.5, 25, 30.5, 23.5), V(5, 0.5, 25, 5.5, 23.5))
+  return m
+end
+local placeholders = { ledge_side = function() return lipPiece(194, 'side') end, ledge_top = function() return lipPiece(186, 'top') end,
+                      ledge_outer = function() return lipPiece(202, 'outer') end, ledge_inner = function() return lipPiece(203, 'inner') end,
+                      ledge_innerw = function() return lipPiece(204, 'inner', true) end, ledge_sidew = function() return lipPiece(192, 'side', true) end,
+                      ledge_outerw = function() return lipPiece(200, 'outer', true) end, escal_up = escalatorUp, escal_down = escalatorDown,
+                      gate_w = function() return gateEnd(GATE_A, false, { 98, 102 }) end, gate_e = function() return gateEnd(GATE_AE, true, { 98, 102 }) end,
+                      gate_m = function() return gateMid({ { 338 }, { 337 }, { 257 }, { 263 }, { 345 }, { 357 } }) end,
+                      gate2_w = function() return gateEnd(GATE_B, false, { 57, 58 }) end, gate2_e = function() return gateEnd(GATE_BE, true, { 57, 58 }) end,
+                      gate2_m = function() return gateMid({ { 273 }, { 281 }, { 289 }, { 297 }, { 305 }, { 292 } }) end,
+                      gate_ns = gateLongMid, gate_s = gateSouth, gate_n = gateNorth,
+                      conifer = function() return conifer() end, conifer_snow = function() return conifer({ { 700, 701 }, { 708, 710 } }, 30.5, 31) end,
+                      crystal = crystal, crystal_big = crystal_big, cherry = function() return cherry() end, autumn = function() return cherry({ { 641, 642, 643 }, { 649, 650, 651 }, { 657, 658, 659 } }) end, flame = flame,
+                      fence_ew = fence({ { 1, 10 }, { 9, 10 } }), fence_w = fence({ { 1, 2 }, { 1, 10 } }), fence_e = fence({ { 9, 2 }, { 9, 10 } }),
+                      fence_cw = fence({ { 1, 2 }, { 1, 10 }, { 9, 10 } }), fence_ce = fence({ { 9, 2 }, { 1, 10 }, { 9, 10 } }), grave = grave(644, 652), grave_out = grave(687, 695),
+                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, gymhall = gymhall, martroof = martroof,
+                      showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
+                      foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
+                      gymstatue_a = function() return statue('gym statue a', { 659, 667, 673 }) end,
+                      gymstatue_b = function() return statue('gym statue b', { 660, 668, 673 }) end,
+                      gymstatue_c = function() return statue('gym statue c', { 658, 666, 673 }) end,
+                      gymstatue_d = function() return statue('gym statue d', { 657, 665, 673 }) end }
+-- models with no placeholder (Phase 7): the authored file or nothing
+for _, name in ipairs({ 'house', 'center', 'lab', 'boulder', 'ledge_w', 'ledge_m', 'ledge_e', 'mailbox', 'stairs', 'plaque',
+                     'plant', 'tv', 'bed', 'stair_up', 'stairwell', 'pc', 'healer', 'pcdesk', 'pcstairs', 'pctable', 'pcterm' }) do
+  local src = authored(name)
+  if src then
+    local f = assert(io.open(OUT .. '/models/' .. name .. '.setpiece.lua', 'wb'))
+    f:write(src); f:close()
+    print(('%s: authored model copied (%d bytes)'):format(name, #src))
+  else
+    print(('%s: NO authored model; patterns naming it place nothing'):format(name))
+  end
+end
+for name, make in pairs(placeholders) do
+  local src = authored(name)
+  if src then
+    local f = assert(io.open(OUT .. '/models/' .. name .. '.setpiece.lua', 'wb'))
+    f:write(src); f:close()
+    print(('%s: authored model copied (%d bytes)'):format(name, #src))
+  else
+    local m = make()
+    m.add, m.mid = nil, nil
+    write(OUT .. '/models/' .. name .. '.setpiece.lua', HEADER, m)
+    print(('%s: PLACEHOLDER, %d triangles'):format(name, #m.tris))
+  end
+end
+-- THE SAME THING IN THE SECOND PRIMARY'S COLOURS: a model re-dressed tile for tile where both tilesets draw it in the same layout
+local function redress(to, from, map)
+  local f = assert(io.open(OUT .. '/models/' .. from .. '.setpiece.lua', 'rb')); local src = f:read('*a'); f:close()
+  local m = assert(load(src))()
+  for _, t in ipairs(m.tris) do for _, v in ipairs(t) do v[4] = assert(map[v[4]], from .. ' tile ' .. tostring(v[4])) end end
+  write(OUT .. '/models/' .. to .. '.setpiece.lua', HEADER, m)
+  print(('%s: %s re-dressed, %d triangles'):format(to, from, #m.tris))
+end
+redress('boulder2', 'boulder', { [48] = 37, [56] = 29, [725] = 29 })
+redress('bed_cabin', 'bed', { [651] = 672, [652] = 674, [653] = 675, [659] = 680, [660] = 682, [661] = 684 })
+redress('bed_inn', 'bed', { [651] = 691, [652] = 692, [653] = 693, [659] = 699, [660] = 700, [661] = 701 })
+redress('bed_light', 'bed', { [651] = 680, [652] = 652, [653] = 682, [659] = 675, [660] = 676, [661] = 677 })
+redress('mailbox2', 'mailbox', { [97] = 215, [96] = 223 })
+redress('stairs2', 'stairs', { [307] = 232, [308] = 233, [309] = 234 })
+redress('plaque2', 'plaque', { [88] = 332 })
+redress('center2', 'center', { [144] = 123, [159] = 124, [146] = 125, [152] = 131, [153] = 132, [154] = 133, [160] = 139, [161] = 140, [162] = 140, [163] = 140, [164] = 141,
+  [168] = 147, [169] = 148, [170] = 149, [171] = 150, [172] = 151, [176] = 155, [177] = 156, [178] = 157, [179] = 158, [180] = 159 })
+redress('martroof2', 'martroof', { [156] = 164, [143] = 165, [138] = 166, [151] = 167, [139] = 172, [140] = 173, [141] = 174, [142] = 175, [147] = 180, [148] = 181,
+  [149] = 182, [150] = 183, [155] = 188, [8] = 189, [157] = 190, [158] = 191 })
+local function same(t) return setmetatable(t, { __index = function(_, k) return k end }) end
+redress('searock_grey1', 'searock', { [486] = 317, [487] = 318, [494] = 325, [495] = 326 })
+redress('searock_grey2', 'searock', { [486] = 278, [487] = 279, [494] = 286, [495] = 287 })
+redress('house2_shut', 'house2', same({ [214] = 333 }))
+redress('house_shut', 'house', same({ [457] = 458 }))
+for name, id in pairs({ boulder_crystal = 656, boulder_fire = 670, boulder_tunnel = 663, boulder_moss = 671, boulder_snow = 704, boulder_ice = 802, boulder_teal = 846,
+                        boulder_wood = 679, boulder_a = 679, boulder_b = 747, boulder_c = 680, boulder_gym = 605 }) do
+  redress(name, 'boulder', { [48] = id, [56] = id, [725] = id })
+end
