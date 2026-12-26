@@ -200,15 +200,9 @@ function V.profileRead(rel)
   local name = rel:match("^data/adventure_red/(gen3_%w+)%.lua$")
     or rel:match("^data/adventure_red/(gen3_behaviour_classes)%.lua$")
   if name then
-    local okC, CacheFs = pcall(require, "src.import.CacheFs")
-    local okG, Game = pcall(require, "src.core.GameVersion")
-    if okC and okG then
-      local prefix = CacheFs.prefix
-      CacheFs.prefix = Game.cachePrefix("adventure_red")
-      local okR, source = pcall(CacheFs.read, "data/generated/adventure_red_3d/" .. name .. ".lua")
-      CacheFs.prefix = prefix
-      if okR and source then return source end
-    end
+    local okM, tables = pcall(require, "src.import.AdventureRed3D")
+    local okR, source = pcall(function() return okM and tables.read(name) end)
+    if okR and source then return source end
   end
   return mod:read(rel)
 end

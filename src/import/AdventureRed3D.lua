@@ -270,6 +270,17 @@ local function readCache()
   return c
 end
 
+-- One finished table's source, for the 3D mod; nil when this player has not imported Adventure Red.
+function M.read(name)
+  if not tostring(name):match("^gen3_[%w_]+$") then return nil end
+  local CacheFs = require("src.import.CacheFs")
+  local prefix = CacheFs.prefix
+  CacheFs.prefix = require("src.core.GameVersion").cachePrefix("adventure_red")
+  local ok, source = pcall(CacheFs.read, M.DIR .. name .. ".lua")
+  CacheFs.prefix = prefix
+  return ok and source or nil
+end
+
 -- The three tables as Lua source, by name.
 function M.make(c, rom)
   local files = {}
