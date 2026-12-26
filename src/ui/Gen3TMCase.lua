@@ -293,8 +293,9 @@ function Gen3TMCase:discFor(row)
   if not (row and row.def and row.def.machine) then return nil end
   local m = row.def.machine
   local n = tonumber(m.number) or 1
-  local idx = (m.kind == "HM") and (n - 1) or (n - 1 + NUM_HMS)
-  local total = NUM_TMS + NUM_HMS
+  local hms, total = NUM_HMS, NUM_TMS + NUM_HMS
+  if n > NUM_TMS or require("src.core.GameVersion").get() == "adventure_red" then hms, total = 6, 126 end   -- 120 TMs + 6 HMs
+  local idx = (m.kind == "HM") and (n - 1) or (n - 1 + hms)
   local move = self.game.data.moves and self.game.data.moves[m.move]
   local typeRow = 0
   local alias = { FIGHT = "FIGHTING", ELECTR = "ELECTRIC", PSYCHC = "PSYCHIC", TYPE_09 = "MYSTERY" }
@@ -414,7 +415,8 @@ function Gen3TMCase:drawFireRed(art)
     if not sheet then return end
     g.draw(sheet, g.newQuad((off % 16) * 8, math.floor(off / 16) * 8, w, 12, sheet:getDimensions()), x, yy)
   end
-  icon(0xA8, 40, 8, 104); icon(0xC0, 40, 8, 116); icon(0xC8, 40, 8, 128); icon(0xE0, 40, 8, 140)
+  local labels = srec and srec.infoLabels or { 0xA8, 0xC0, 0xC8, 0xE0 }
+  for i = 1, 4 do icon(labels[i], 40, 8, 92 + 12 * i) end
   local move = row and not row.close and row.def and row.def.machine
                and self.game.data.moves and self.game.data.moves[row.def.machine.move]
   local function val(v, i) text(v, 56 + 7, 104 + 12 * i, dark, light) end

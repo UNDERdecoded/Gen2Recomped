@@ -110,11 +110,16 @@ function Gen3MainMenu.new(game, opts)
   self.info = nil
 
   local items = {}
-  if saveOnDisk() then
+  -- ADVENTURE RED: an autosave further on than the save is offered beside it (src/world/ArAutosave.lua)
+  if GameVersion.get() == "adventure_red" then
+    local ok, auto, save = pcall(require("src.core.SaveData").autosaveAhead)
+    if ok and auto then self.auto, self.autoOnly = auto, not save end
+  end
+  if saveOnDisk() or self.auto then
     items[#items + 1] = { key = "continue", label = Strings("CONTINUE") }
   end
   items[#items + 1] = { key = "newGame", label = Strings("NEW GAME") }
-  -- OPTION AND EXIT GAME ON EVERY GEN 3 MENU, FIRERED INCLUDED.
+  -- Keep OPTION and EXIT GAME on the launcher menus for other Gen 3 games.
   --
   -- FireRed's cartridge menu really is CONTINUE and NEW GAME only -- its
   -- OPTION lives in the START menu and a GBA has no "exit" -- and this was
@@ -149,8 +154,10 @@ function Gen3MainMenu:choose()
     self.game.stack:pop()
     return item.onSelect()
   end
-  if item.key == "continue" and GameVersion.get() == "firered" then
+  if item.key == "continue" and GameVersion.isFireRed() then
     -- the stats are already on the window; A loads straight away
+    if self.autoOnly then return self.onContinue and self.onContinue("auto") end
+    if self.auto then return self:askWhich() end
     if self.onContinue then self.onContinue() end
   elseif item.key == "continue" then
     local ok, loaded = pcall(require("src.core.SaveData").load)
@@ -172,6 +179,19 @@ function Gen3MainMenu:choose()
   elseif item.onSelect then
     item.onSelect()
   end
+end
+
+-- The two games CONTINUE can go on with, each with its play time.
+function Gen3MainMenu:askWhich()
+  local game = self.game
+  local function label(name, save)
+    local t = math.floor(require("src.core.SaveData").playSeconds(save))
+    return ("%s  %d:%02d"):format(name, math.floor(t / 3600), math.floor(t / 60) % 60)
+  end
+  local save = self.frlgSave
+  local rows = { { label = label(Strings("Autosave"), self.auto), onSelect = function() if self.onContinue then self.onContinue("auto") end end },
+    { label = save and label(Strings("My save"), save) or Strings("My save"), onSelect = function() if self.onContinue then self.onContinue() end end } }
+  game.stack:push(require("src.ui.Menu").new(game, rows, { tx = 8, ty = 4, maxVisible = #rows }))
 end
 
 -- Reported from play: "the ... main menu intro music/sounds arent playing".
@@ -320,7 +340,7 @@ function Gen3MainMenu:drawFireRed()
   g.setColor(1, 1, 1, 1)
   if self.frlgSave == nil then
     local ok, loaded = pcall(require("src.core.SaveData").load)
-    self.frlgSave = ok and loaded or false
+    self.frlgSave = ok and loaded or self.auto or false
   end
   local save = self.frlgSave
   local wins = self:frlgWindows()
@@ -361,7 +381,7 @@ function Gen3MainMenu:drawFireRed()
 end
 
 function Gen3MainMenu:draw()
-  if GameVersion.get() == "firered" then return self:drawFireRed() end
+  if GameVersion.isFireRed() then return self:drawFireRed() end
   -- the plain field the cartridge clears to, not the title art: the menu is
   -- its own screen and nothing shows through it
   -- the plain field runs the whole width of whatever surface this is on, so a

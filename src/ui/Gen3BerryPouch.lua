@@ -68,7 +68,8 @@ end
 
 local function isBerry(def)
   return def and (def.berry or def.pocket == "BERRY"
-                  or (def.id and tostring(def.id):find("BERRY")))
+                  or (not require("src.core.GameVersion").isAdventureRed()
+                      and def.id and tostring(def.id):find("BERRY")))
 end
 
 function Gen3BerryPouch:rebuild()

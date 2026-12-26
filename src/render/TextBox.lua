@@ -11,6 +11,7 @@ local Assets = require("src.render.Assets")
 local Font = require("src.render.Font")
 local Theme = require("src.ui.Theme")
 local Timing = require("src.core.Timing")
+local Assets = require("src.render.Assets")
 
 local TextBox = {}
 TextBox.__index = TextBox
@@ -19,6 +20,239 @@ TextBox.__index = TextBox
 -- construction time, so an unthemed boot stays byte-identical
 local BOX_TX, BOX_TY, BOX_TW, BOX_TH = 0, 12, 20, 6
 local MAX_COLS = 18
+
+-- Adventure Red's five-years-later garden uses the chapter's portrait layer
+-- above the map and behind the dialogue frame.  Keep this lookup here because
+-- the same TextBox is what the extracted Gen-3 scripts use; the map/version
+-- gate makes the presentation additive for every other game and scene.
+local function adventureRedPortrait(game, rawText, pageText, pageIndex)
+  local okVersion, GameVersion = pcall(require, "src.core.GameVersion")
+  if not okVersion or GameVersion.get() ~= "adventure_red" then return nil end
+  -- THE SCRIPT CHOOSES THE PORTRAIT.  On the cartridge every portrait line is
+  -- bracketed by callnative 09413889 / 09413911 with VAR_0x8004 = which of
+  -- the 234 portraits (each expression is its own entry) and VAR_0x8005 =
+  -- left or right.  With that table imported, show exactly what the script
+  -- put up -- no speaker-name guessing, and nothing when none is up.
+  local native = game and game.data and game.data.constants
+    and game.data.constants.adventureRedPortraits
+  if native and (native.count or 0) > 0 then
+    local st = game.overworld and game.overworld.adventureRedPortrait
+    if not st or st.index >= native.count then return nil end
+    return {
+      path = native.dir .. ("portrait_%03d.png"):format(st.index),
+      x = (st.side == 1) and (native.sideX or 160) or 0,
+      y = native.y or 32,
+      expression = tostring(st.index),
+      key = ("native:%d:%d"):format(st.index, st.side),
+    }
+  end
+  local map = game and game.overworld and game.overworld.map
+  if not map or (map.id ~= "MAP_G04_N05" and map.id ~= "MAP_G04_N06") then return nil end
+  local label = tostring(rawText or ""):match("^%s*([^:\n]+):")
+  if not label then return nil end
+  label = label:gsub("^%s+", ""):gsub("%s+$", "")
+  local manifest = game and game.data and game.data.adventureRedContent
+  local records = manifest and manifest.namespaces and manifest.namespaces.ui or {}
+  local function manifestPortrait(id, fallback, x, y)
+    local record = records and records[id]
+    local function hasMatch(rule, text)
+      if type(rule) ~= "table" or type(text) ~= "string" then return false end
+      local needles = rule.contains or rule.text or rule.match
+      if type(needles) == "string" then needles = { needles } end
+      if type(needles) ~= "table" then return false end
+      local haystack = text:lower()
+      for _, needle in ipairs(needles) do
+        if type(needle) == "string" and haystack:find(needle:lower(), 1, true) then
+          return true
+        end
+      end
+      return false
+    end
+    local expression = record and record.default_expression or nil
+    if record and type(record.expression_by_page) == "table" then
+      expression = record.expression_by_page[pageIndex]
+        or record.expression_by_page[tostring(pageIndex)] or expression
+    end
+    local textForRules = tostring(pageText or "")
+    if textForRules == "" then textForRules = tostring(rawText or "") end
+    if record and type(record.expression_rules) == "table" then
+      for _, rule in ipairs(record.expression_rules) do
+        if hasMatch(rule, textForRules) then
+          expression = rule.expression or expression
+          break
+        end
+      end
+    end
+    local variant = record and record.variants and record.variants[expression]
+    local path = (variant and variant.image) or (record and record.image) or fallback
+    return {
+      path = path,
+      x = (record and record.anchor and record.anchor.x) or x,
+      y = (record and record.anchor and record.anchor.y) or y,
+      expression = expression or "default",
+      key = id .. ":" .. (expression or "default"),
+    }
+  end
+  local playerName = game.save and game.save.player and game.save.player.name
+  local recordId
+  if label == "{PLAYER}" or label == "A" or label == "Red" or label == playerName then
+    recordId = "red.story_portrait"
+  elseif (label == "Green" or label == "???") and map.id == "MAP_G04_N06" then
+    -- The forest script calls Green `???` in the imported English text.
+    -- Its manifest binds the verified cartridge portrait and native anchor.
+    recordId = "green.story_portrait"
+  else
+    -- Mods can add another *.story_portrait record and declare its speaker
+    -- labels without editing this renderer. This is the extension point for
+    -- future scenes with several characters and several expression tracks.
+    for id, record in pairs(records) do
+      if type(record) == "table" and type(record.speaker_names) == "table" then
+        for _, speaker in ipairs(record.speaker_names) do
+          if speaker == label then recordId = id; break end
+        end
+      end
+      if recordId then break end
+    end
+  end
+  if recordId then
+    local record = records[recordId]
+    return manifestPortrait(recordId,
+                            record and record.image or "assets/generated/adventure_red/portraits/portrait_000.png",
+                            record and record.anchor and record.anchor.x or 160,
+                            record and record.anchor and record.anchor.y or 32)
+  end
+  return nil
+end
+
+-- The patched chapter printer can still resolve an authored speaker fallback
+-- for mod-written lines, but imported Adventure Red strings carry the
+-- cartridge's own dynamic colour command.  Resolve the fallback table from
+-- the manifest so a mod can add a speaker without editing this renderer; the
+-- ROM command remains authoritative whenever it is present.
+local function adventureRedSpeakerStyle(game, rawText)
+  local okVersion, GameVersion = pcall(require, "src.core.GameVersion")
+  if not okVersion or GameVersion.get() ~= "adventure_red" then return nil end
+  local label = tostring(rawText or ""):match("^%s*([^:\n]+):")
+  if not label then return nil end
+  label = label:gsub("^%s+", ""):gsub("%s+$", "")
+  local player = game.save and game.save.player and game.save.player.name
+  local manifest = game and game.data and game.data.adventureRedContent
+  local palettes = manifest and manifest.dialogue_palettes
+  if type(palettes) ~= "table" then return nil end
+  local mapId = game and game.overworld and game.overworld.map
+      and game.overworld.map.id
+  for _, palette in pairs(palettes) do
+    if type(palette) == "table" and type(palette.speakers) == "table" then
+      local mapAllowed = true
+      if type(palette.maps) == "table" then
+        mapAllowed = false
+        for _, allowedMap in ipairs(palette.maps) do
+          if allowedMap == mapId then mapAllowed = true; break end
+        end
+      end
+      if mapAllowed then
+        for _, speaker in ipairs(palette.speakers) do
+          if speaker == label or (speaker == "{PLAYER}" and player == label) then
+            if type(palette.text) == "table" and type(palette.shadow) == "table" then
+              return { text = palette.text, shadow = palette.shadow }
+            end
+            return nil
+          end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+-- FireRed's text printer writes a private control block into the string.  The
+-- Gen-3 importer preserves the colour/highlight/shadow selectors as low-byte
+-- markers so the visible prose stays unchanged.  Strip those markers before
+-- pagination and retain the palette selected for each authored page.  This is
+-- deliberately manifest-backed: Adventure Red's full bank comes from the
+-- patched cartridge, and a mod can replace the bank without editing the
+-- renderer.
+local function adventureRedTextControls(game, rawText)
+  if type(rawText) ~= "string" then return rawText, nil end
+  local okVersion, GameVersion = pcall(require, "src.core.GameVersion")
+  if not okVersion or GameVersion.get() ~= "adventure_red" then
+    return rawText, nil
+  end
+  local manifest = game and game.data and game.data.adventureRedContent
+  local palette = manifest and manifest.dialogue_palette
+  local colors = palette and palette.colors
+  if type(colors) ~= "table" then return rawText, nil end
+  local defaultText = tonumber(palette.default_text) or 2
+  local defaultShadow = tonumber(palette.default_shadow) or 3
+  local pageStyles, visible = {}, {}
+  local page, current = 1, nil
+  local function color(index)
+    local c = colors[tonumber(index)]
+    if type(c) ~= "table" then return nil end
+    return { c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1 }
+  end
+  local function ensure()
+    if not current then
+      current = { text = color(defaultText), shadow = color(defaultShadow) }
+    end
+    return current
+  end
+  local function savePage()
+    if current then
+      pageStyles[page] = { text = current.text, shadow = current.shadow }
+    end
+  end
+  local i = 1
+  while i <= #rawText do
+    local b = rawText:byte(i)
+    if b == 1 or b == 2 or b == 3 or b == 5 then
+      local index = rawText:byte(i + 1)
+      local c = color(index)
+      if c then
+        local style = ensure()
+        if b == 1 then style.text = c
+        elseif b == 3 then style.shadow = c
+        elseif b == 2 then style.highlight = c
+        -- Palette-bank selection (command 5) is retained by the importer,
+        -- but bank 0 is the only text bank in this cartridge.  Consuming it
+        -- here keeps the marker out of the visible line without inventing a
+        -- second, unverified bank.
+        end
+        savePage()
+        i = i + 2
+      else
+        visible[#visible + 1] = rawText:sub(i, i)
+        i = i + 1
+      end
+    elseif b == 4 then
+      local ink, _, shadow = rawText:byte(i + 1), rawText:byte(i + 2), rawText:byte(i + 3)
+      local inkColor, shadowColor = color(ink), color(shadow)
+      if inkColor or shadowColor then
+        local style = ensure()
+        if inkColor then style.text = inkColor end
+        if shadowColor then style.shadow = shadowColor end
+        savePage()
+        i = i + 4
+      else
+        visible[#visible + 1] = rawText:sub(i, i)
+        i = i + 1
+      end
+    else
+      visible[#visible + 1] = rawText:sub(i, i)
+      if b == 12 then
+        savePage()
+        page = page + 1
+        current = current and { text = current.text, shadow = current.shadow } or nil
+      end
+      i = i + 1
+    end
+  end
+  savePage()
+  -- a line with no colour command at all prints in the bank's default ink (the
+  -- cartridge's dark grey, 99,99,99 over 197,197,197), not the port's own
+  pageStyles.default = { text = color(defaultText), shadow = color(defaultShadow) }
+  return table.concat(visible), pageStyles
+end
 
 -- opts.choice: when the last page has typed out, a YES/NO ChoiceBox pops
 -- up over the still-visible text (YesNoChoicePokeCenter and friends);
@@ -89,10 +323,12 @@ function TextBox.new(game, text, onDone, opts)
   self.scrollDistance = tonumber(opts.scrollDistance)
   self.scrollStep = tonumber(opts.scrollStep)
   self.scrollHoldFrames = tonumber(opts.scrollHoldFrames)
-  self.textX = opts.textX or (self.boxTx + 1) * 8
+  self.textX = opts.textX or box.textX or (self.boxTx + 1) * 8
   self.drawFrame = opts.drawFrame ~= false
   self.signpost = opts.signpost == true
   self.fillColor = opts.fillColor
+  -- the inner-voice panel (Adventure Red native 08750021) has no portrait
+  self.noPortrait = opts.noPortrait == true
   self.textStyle = opts.style
   self.promptArrow = opts.promptArrow or box.promptArrow
   self.promptArrowAtPen = opts.promptArrowAtPen == true or box.promptArrowAtPen == true
@@ -102,6 +338,24 @@ function TextBox.new(game, text, onDone, opts)
   self.promptArrowImage = nil
   self.clipToBox = opts.clipToBox == true
   self.uiWidth, self.uiHeight = opts.uiWidth, opts.uiHeight
+  local visibleText, pageStyles = adventureRedTextControls(game, text)
+  self.sourceText = visibleText
+  self.pageStyles = pageStyles
+  self.storyPortrait = nil
+  -- A portrait belongs to the message its show-native was called for.  The
+  -- scripts show 913 times and hide only 592, and the cartridge (Viridian
+  -- Mart intro, Phase 10 oracle frame) has no picture on a later line that
+  -- did not ask for one -- so a line that opens without a fresh show clears
+  -- the last speaker's picture instead of wearing it.
+  do
+    local ow = game and game.overworld
+    local st = ow and ow.adventureRedPortrait
+    if st then
+      if st.fresh then st.fresh = nil else ow.adventureRedPortrait = nil end
+    end
+  end
+  self.adventureRedSpeakerStyle = adventureRedSpeakerStyle(game, visibleText)
+  self.storyPortraitImage = nil
   -- WHERE THE TWO LINES SIT, which stopped being a constant when the font
   -- stopped being 8 pixels tall.
   --
@@ -126,8 +380,10 @@ function TextBox.new(game, text, onDone, opts)
   -- never above the frame's own inner edge, however tall the face
   line1 = math.max(line1, (self.boxTy + 1) * 8)
   self.line1Y = opts.line1Y or line1
-  self.line2Y = opts.line2Y or (self.line1Y + pitch)
-  text = TextBox.substitute(game, text)
+  -- Adventure Red measures 15 between its two lines (Theme linePitch);
+  -- line 1 is placed by the 16-pixel pair above either way
+  self.line2Y = opts.line2Y or (self.line1Y + (tonumber(box.linePitch) or pitch))
+  text = TextBox.substitute(game, visibleText)
   self.pages = TextBox.paginate(text, self.maxCols,
                                 self.letterSpacing, self.maxPixels,
                                 opts.softWrap ~= false)
@@ -419,7 +675,31 @@ function TextBox:currentLine()
   return self.pages[self.pageIndex][self.lineIndex]
 end
 
+-- Portrait selection follows the page currently being displayed.  The
+-- cartridge's dialogue printer can keep one textbox open while it changes
+-- the speaker's expression; caching the first image at construction time
+-- made every later page look neutral.  Manifest rules may select by page
+-- number or by text markers, so a future scene can describe its expression
+-- beats without adding another renderer branch.
+function TextBox:refreshStoryPortrait()
+  if self.noPortrait then
+    self.storyPortrait, self.storyPortraitKey, self.storyPortraitImage = nil, nil, nil
+    return
+  end
+  local page = self.pages and self.pages[self.pageIndex]
+  local pageText = type(page) == "table" and table.concat(page, "\n") or ""
+  local portrait = adventureRedPortrait(self.game, self.sourceText,
+                                        pageText, self.pageIndex)
+  local key = portrait and (portrait.key or portrait.path) or nil
+  if key ~= self.storyPortraitKey then
+    self.storyPortrait = portrait
+    self.storyPortraitKey = key
+    self.storyPortraitImage = nil
+  end
+end
+
 function TextBox:beginLine()
+  self:refreshStoryPortrait()
   self.charIndex = 0
   self.codes = Font.encode(self:currentLine())
   if #self.shown >= 2 then
@@ -431,6 +711,17 @@ end
 
 function TextBox:update(dt)
   local input = self.game.input
+  -- nothing prints while an Adventure Red portrait show/hide has the
+  -- message box off screen (see TextBox:draw)
+  local ow = self.game.overworld
+  -- ...and the town's name sign runs its own task, so it leaves while people
+  -- are talking (the world below stands still under a box)
+  local sign = ow and ow.mapNameSign
+  if sign and sign.frlg and require("src.core.GameVersion").get() == "adventure_red" then
+    sign.frames = sign.frames - 1
+    if sign.frames <= 0 then ow.mapNameSign = nil end
+  end
+  if ow and (ow.adventureRedBoxBlank or 0) > 0 and not self.noPortrait then return end
   self.blink = (self.blink + 1) % 60
   -- A page or CONT advance blocks the whole box while the original's scroll
   -- and clear run (src/core/Timing.lua TEXT_SCROLL_PAIR / TEXT_PAGE_CLEAR).
@@ -570,10 +861,21 @@ function TextBox:update(dt)
   -- prints every frame like the original's held-button fast path
   local delay = (self.game.save.options and self.game.save.options.textSpeed) or 3
   if delay ~= 1 and delay ~= 3 and delay ~= 5 then delay = 3 end
+  -- Adventure Red prints at FireRed's own pace: sTextSpeedFrameDelays
+  -- (new_menu_helpers.c) is SLOW 8 / MID 4 / FAST 1, not the Game Boy
+  -- 5/3/1; the native field capture types one character every 4 frames.
+  if require("src.core.GameVersion").get() == "adventure_red" then
+    delay = ({ [5] = 8, [3] = 4, [1] = 1 })[delay]
+  end
   -- r147: a line the cartridge prints at a forced speed (src/ui/Gen2Save147.lua)
   if self.textSpeed147 then delay = self.textSpeed147 end
   if input:isDown("a") or input:isDown("b") then delay = 1 end
   self.charTimer = (self.charTimer or 0) + 1
+  -- Adventure Red's INSTANT TEXT option: the rest of the line this frame (src/world/ArQol.lua)
+  if not self.textSpeed147 and require("src.world.ArQol").on(self.game, "arInstantText") then
+    delay = 1
+    self.charTimer = math.max(1, #(self.codes or {}) - (self.charIndex or 0))
+  end
   while self.charTimer >= delay do
     self.charTimer = self.charTimer - delay
     if self.charIndex < #self.codes then
@@ -628,6 +930,32 @@ function TextBox:uiSize()
   return Theme.uiSize()
 end
 
+function TextBox:drawStoryPortrait()
+  local portrait = self.storyPortrait
+  if not portrait then return end
+  if self.storyPortraitImage == nil then
+    local ok, image = pcall(Assets.image, portrait.path)
+    self.storyPortraitImage = ok and image or false
+  end
+  if not self.storyPortraitImage then return end
+  local g = love.graphics
+  local image = self.storyPortraitImage
+  local filter = image.getFilter and { image:getFilter() } or nil
+  local oldBlend, oldAlpha = g.getBlendMode and g.getBlendMode()
+  local oldShader = g.getShader and g.getShader()
+  -- The overworld/voxel passes are allowed to leave a shader or a custom
+  -- blend mode active.  A story portrait is a straight-alpha pixel layer;
+  -- carrying either state into it produces dark fringes and muddy sleeves.
+  if g.setShader then g.setShader() end
+  if g.setBlendMode then g.setBlendMode("alpha") end
+  if image.setFilter then image:setFilter("nearest", "nearest") end
+  g.setColor(1, 1, 1, 1)
+  g.draw(image, portrait.x, portrait.y)
+  if filter and image.setFilter then image:setFilter(filter[1], filter[2]) end
+  if g.setBlendMode and oldBlend then g.setBlendMode(oldBlend, oldAlpha) end
+  if g.setShader then g.setShader(oldShader) end
+end
+
 function TextBox:draw()
   -- The dialogue box belongs against the bottom of the screen, not floating
   -- in the middle of a zoomed-out letterbox.  Declared per frame; the
@@ -641,6 +969,15 @@ function TextBox:draw()
     end
     r:setUIAnchor(x,y,w,h,"bottom")
   end
+  -- Adventure Red: the frames right after a portrait show/hide native
+  -- (Gen3Commands g3_adventure_portrait) have no message box on screen --
+  -- only the portrait, when one is up.
+  local ow = self.game and self.game.overworld
+  if ow and (ow.adventureRedBoxBlank or 0) > 0 and not self.noPortrait then
+    if ow.adventureRedPortrait then self:drawStoryPortrait() end
+    return
+  end
+  self:drawStoryPortrait()
   if self.drawFrame then
     if self.signpost and Font.drawSignpostBox then
       Font.drawSignpostBox(self.boxTx, self.boxTy, self.boxTw, self.boxTh)
@@ -649,9 +986,21 @@ function TextBox:draw()
     end
   elseif self.fillColor then
     local c = self.fillColor
-    love.graphics.setColor(c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1)
-    love.graphics.rectangle("fill", self.boxTx * 8, self.boxTy * 8,
-                            self.boxTw * 8, self.boxTh * 8)
+    -- a black translucent panel over the field is the cartridge's BLDALPHA
+    -- blend, which works on 5-bit channels: let the renderer do it that way
+    local done = false
+    local r = self.game and self.game.renderer
+    if r and r.quantDimWorld and (c[1] or 0) == 0 and (c[2] or 0) == 0
+       and (c[3] or 0) == 0 and c[4] and c[4] < 1
+       and require("src.core.GameVersion").get() == "adventure_red" then
+      done = r:quantDimWorld(self.boxTx * 8, self.boxTy * 8, self.boxTw * 8,
+                             self.boxTh * 8, math.floor((1 - c[4]) * 16 + 0.5))
+    end
+    if not done then
+      love.graphics.setColor(c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1)
+      love.graphics.rectangle("fill", self.boxTx * 8, self.boxTy * 8,
+                              self.boxTw * 8, self.boxTh * 8)
+    end
   end
   local oldScissor
   if self.clipToBox and love.graphics.getScissor then
@@ -662,7 +1011,24 @@ function TextBox:draw()
   love.graphics.setColor(0, 0, 0, 1)
   local facePushed = self.textFace and Font.hasFace and Font.hasFace(self.textFace)
                      and Font.pushFace(self.textFace)
-  if self.textStyle then Font.pushStyle(self.textStyle) end
+  -- A cartridge string may select a different ink on each authored page.
+  -- Soft-wrapped pages inherit the most recent authored selector; an explicit
+  -- speaker fallback is used only when the ROM supplied no selector at all.
+  local textStyle = self.pageStyles and self.pageStyles[self.pageIndex]
+  if not textStyle and self.pageStyles then
+    for p = (self.pageIndex or 1) - 1, 1, -1 do
+      if self.pageStyles[p] then textStyle = self.pageStyles[p]; break end
+    end
+  end
+  textStyle = textStyle or self.adventureRedSpeakerStyle or self.textStyle
+    or (self.pageStyles and self.pageStyles.default)
+  -- The native inner-voice palette changes the whole text bank to white.
+  -- Speaker selectors still occur in its strings, but refer to that changed
+  -- bank. The explicit panel palette must therefore win over normal colors.
+  if not self.drawFrame and self.fillColor and self.textStyle then
+    textStyle = self.textStyle
+  end
+  if textStyle then Font.pushStyle(textStyle) end
   if self.scrollPx and self.scrollPx > 0 then
     self.scrollPx = self.scrollPx - (self.scrollStep or 2)
     if self.scrollPx <= 0 then self.scrollPx = nil end
@@ -721,7 +1087,7 @@ function TextBox:draw()
                   (self.boxTx + self.boxTw - 2) * 8,
                   (self.boxTy + self.boxTh - 1) * 8 - 4)
   end
-  if self.textStyle then Font.popStyle() end
+  if textStyle then Font.popStyle() end
   if facePushed then Font.popFace() end
   if self.clipToBox then
     if oldScissor and oldScissor[1] ~= nil then

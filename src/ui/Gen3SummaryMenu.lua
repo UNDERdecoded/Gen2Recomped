@@ -1192,6 +1192,12 @@ function Gen3SummaryMenu:metPlace()
   local consts = self.game and self.game.data and self.game.data.constants
   local sections = consts and consts.gen3MapSections
   local name = sections and sections[index]
+  -- Adventure Red's place names are in its town map, as its map signs read them
+  if not name and require("src.core.GameVersion").isAdventureRed() then
+    local names = ((consts or {}).gen3FRLGRegionMap or {}).names
+    name = names and names[index]
+    name = type(name) == "string" and name:gsub("[\n\f\v]", " ") or nil
+  end
   return (type(name) == "string" and name ~= "") and name or nil
 end
 
@@ -1239,7 +1245,8 @@ function Gen3SummaryMenu:memoTemplate()
     return place and templates.hatched or templates.hatchedSomewhere
   end
   if not place then
-    -- a level but nowhere to put it
+    -- a level but nowhere to put it ("Met in  at Lv 5." on Adventure Red: its line has a slot for the place)
+    if require("src.core.GameVersion").isAdventureRed() then return templates.bare end
     return templates.metSomewhere
   end
   return templates.met
@@ -1752,7 +1759,99 @@ function Gen3SummaryMenu:frlgBar(key, x, y, tilesMid, fraction, partialSteps)
   end
 end
 
+-- Coordinates measured from the patched cartridge's summary windows.
+function Gen3SummaryMenu:drawAdventureRed(r)
+  local g=love.graphics
+  local mon,def=self.mon,self.def or {}
+  local detail=self.page==3 and (self.moveSelect or self.choose)
+  local pane=r.colors.pane;local header=r.colors.header
+  g.setColor(1,1,1,1)
+  local function image(key)
+    local img=self:frlgImage(key);if img then g.draw(img,0,0) end
+  end
+  image('base_movesInfo')
+  image(({'page_info','page_skills','page_moves'})[self.page])
+  if detail then image('page_movesInfo') end
+  Font.pushFace('small')
+  frlgText(self.pages[self.page],4,0,header)
+  frlgText(self.page==3 and (detail and '+Pick +Switch' or '+Page ADetail') or '+Page BCancel',168,0,header)
+  -- Native progress indicators are three 7px squares in the header.
+  for i=1,3 do
+    g.setColor(i==self.page and 0.85 or 0.4,i==self.page and 0.85 or 0.4,i==self.page and 0.85 or 0.4,1)
+    g.rectangle('line',105+(i-1)*16,5,6,6)
+    if i==self.page then g.rectangle('fill',107+(i-1)*16,7,2,2) end
+  end
+  g.setColor(1,1,1,1)
+  if not mon then Font.popFace();return end
+  local l=r.layout
+  frlgText(mon.nickname or def.name or mon.species,l.name.x,l.name.y,pane)
+  local mark=self:genderMark()
+  if mark then frlgText(mark,234,19,mark=='♀' and r.colors.female or r.colors.male) end
+  if not detail then
+    frlgText('Lv'..tostring(mon.level or 1),l.level.x,l.level.y,pane)
+    if self.pic then self:drawMon(self.picAnim and self.picAnim:image() or self.pic,l.pic.x,l.pic.y) end
+  else
+    local img,fh=require('src.ui.Gen3PartyMenu').iconFor({game=self.game},mon)
+    if img then local iw,ih=img:getDimensions();g.draw(img,g.newQuad(0,0,iw,fh,iw,ih),125,14) end
+    self:frlgTypeIcon(r,def.type1 or def.types and def.types[1],164,32)
+  end
+  if self.page==1 then
+    frlgText(def.dex and ('%03d'):format(def.dex) or '---',66,22,pane)
+    frlgText(def.name or mon.species,66,35,pane)
+    self:frlgTypeIcon(r,def.type1 or def.types and def.types[1],66,49)
+    local t2=def.type2 or def.types and def.types[2]
+    if t2 and t2~=(def.type1 or def.types and def.types[1]) then self:frlgTypeIcon(r,t2,102,49) end
+    frlgText(mon.ot or self.game.save.player.name,68,62,pane)
+    frlgText(('%05d'):format((tonumber(mon.otId or self.game.save.player.id) or 0)%65536),68,75,pane)
+    local held=mon.item and self.game.data.items[mon.item]
+    frlgText(held and held.name or r.text.itemNone or 'None',68,88,pane)
+    for i,line in ipairs(self:memoLines()) do frlgText(line,8,109+(i-1)*13,pane) end
+  elseif self.page==2 then
+    local stats=mon.stats or {}
+    frlgText(('%d/%d'):format(mon.hp or 0,stats.hp or 0),93,17,pane)
+    for i,key in ipairs({'attack','defense','spatk','spdef','speed'}) do frlgText(tostring(stats[key] or 0),88,35+(i-1)*13,pane) end
+    frlgText(tostring(mon.exp or 0),78,108,pane)
+    frlgText(self:abilityName(),28,123,pane)
+    local desc=self:abilityDescription()
+    if desc then frlgText(desc:gsub('\n',' '),4,138,pane) end
+    local frac=(mon.hp or 0)/math.max(1,stats.hp or 1)
+    self:frlgBar(frac<=0.2 and 'bar_hp_red' or frac<=0.5 and 'bar_hp_yellow' or 'bar_hp_green',66,29,6,frac,6)
+  else
+    for i,slot in ipairs(mon.moves or {}) do
+      local id=type(slot)=='table' and slot.id or slot
+      local move=self.game.data.moves[id]
+      if move then
+        local y=l.moves.y+(i-1)*l.moves.step
+        self:frlgTypeIcon(r,move.type,8,y)
+        frlgText(move.name,l.moves.x,y,r.colors.moves[1])
+        frlgText(('PP %d/%d'):format(type(slot)=='table' and slot.pp or move.pp,move.pp),66,y+13,r.colors.moves[1])
+      end
+    end
+    if detail then
+      local index=self.moveIndex or 1
+      local slot=(mon.moves or {})[index]
+      local move=self.game.data.moves[type(slot)=='table' and slot.id or slot]
+      if move then
+        frlgText(tostring(move.power and move.power>1 and move.power or '---'),184,59,pane)
+        frlgText(tostring(move.accuracy and move.accuracy>0 and move.accuracy or '---'),184,72,pane)
+        local y=88
+        local line=''
+        for word in (move.description or ''):gmatch('%S+') do
+          local nextLine=line=='' and word or line..' '..word
+          if Font.width(nextLine)>115 and line~='' then frlgText(line,122,y,pane);y=y+12;line=word
+          else line=nextLine end
+        end
+        if line~='' then frlgText(line,122,y,pane) end
+      end
+      g.setColor(1,1,1,1);g.polygon('fill',118,20+(index-1)*28,118,42+(index-1)*28,124,31+(index-1)*28)
+      frlgText('Cancel',42,132,header)
+    end
+  end
+  Font.popFace();g.setColor(1,1,1,1)
+end
+
 function Gen3SummaryMenu:drawFireRed(r)
+  if r.layout and r.layout.id=='adventure_red' then return self:drawAdventureRed(r) end
   local g = love.graphics
   local mon, def = self.mon, self.def or {}
   local data = self.game.data

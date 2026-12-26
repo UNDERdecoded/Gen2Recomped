@@ -14,6 +14,7 @@ local TouchControls = require("src.core.TouchControls")
 local ModLoader = require("src.mods.Loader")
 local ModRuntime = require("src.mods.Runtime")
 local Screens = require("src.ui.Screens")
+local BootTrace = require("src.core.BootTrace")
 
 local Game = {}
 
@@ -34,6 +35,7 @@ function Game:load()
   self.secondScreenOverworldPoketch=nil
   self.data = Data
   Data:load()
+  BootTrace.mark("Game.load: Data complete")
 
   -- Mods are a native engine subsystem.  They load after the verified ROM
   -- data exists, so mods can register or override the same definitions that
@@ -48,6 +50,7 @@ function Game:load()
   self.mods = ModLoader.new(self.loadWithoutMods and { noMods = true } or nil)
   self.mods:load(Data)
   self.modStatus = self.mods:status()
+  BootTrace.mark("Game.load: mods complete")
   -- AND THE MAP EDITOR'S OVERLAY AGAIN, ON TOP OF THE MERGE.
   --
   -- Data:load laid it down before this, and a content mod that patches a map
@@ -78,6 +81,7 @@ function Game:load()
   -- render pipelines dispatch off the merged dataset; point them at the
   -- one the mods just merged into before anything can draw a frame
   require("src.render.Pipelines").install(Data)
+  BootTrace.mark("Game.load: render data complete")
 
   self.input = Input
   Input:init()
@@ -95,27 +99,35 @@ function Game:load()
   -- the engine's own text, after the merge so a translation mod's catalog
   -- is already in Data.strings; empty on a mod-free boot and skipped
   require("src.core.Strings").load(Data)
+  BootTrace.mark("Game.load: services complete")
 
   self.stack = StateStack
   StateStack:init()
 
   self.save = SaveData.newGame(self:bootConfig())
+  BootTrace.mark("Game.load: newGame complete")
   -- seed=true keeps what entry chunks wrote through mod.save before any
   -- save existed; the skeleton fires save.created exactly once
   self:adoptSave(self.save, true)
+  BootTrace.mark("Game.load: adoptSave complete")
   ModRuntime.emit("save.created", { save = self.save })
+  BootTrace.mark("Game.load: save.created complete")
   -- apply the persisted audio + display options before anything plays
   self:applyOptions(self.save.options)
+  BootTrace.mark("Game.load: options complete")
 
   FixedStep:init(function(step) self:step(step) end)
   self.fixedStep = FixedStep
+  BootTrace.mark("Game.load: FixedStep complete")
 
   local OverworldState = require("src.world.OverworldController")
   self.overworld = OverworldState
+  BootTrace.mark("Game.load: OverworldController complete")
 
   -- Discord Rich Presence: map name / battle status on the player's profile.
   -- Soft-fail: missing Discord / IPC errors must never block boot.
   pcall(function() require("src.core.DiscordPresence").init(self) end)
+  BootTrace.mark("Game.load: DiscordPresence complete")
   pcall(function() require("src.online.discord.Discord").installGame(self) end) -- discord1: LINK > DISCORD, Social SDK
   -- The online screens' platform gate (src/ui/online/OnlineGate.lua): a
   -- device that cannot go online says so when LINK / a world / the GTS
@@ -147,6 +159,7 @@ function Game:load()
   -- documented way, and adds no keys -- `pairs(payload)` is unchanged.
   ModRuntime.emit("game.ready",
     setmetatable({ game = self }, { __index = self }))
+  BootTrace.mark("Game.load: game.ready complete")
 
   -- boot into the title screen (engine/movie/title.asm); NEW GAME runs
   -- the Oak speech + naming, CONTINUE restores the save.  The headless
@@ -176,6 +189,7 @@ function Game:load()
       StateStack:push(titleState)
     end
   end
+  BootTrace.mark("Game.load: title state complete")
 
   Logger.info("game loaded")
   -- Scaling bug reports (#87, #208) are unanswerable without these three
@@ -260,8 +274,9 @@ function Game:makeTitleState()
     onNewGame = function()
       require("src.runmodes.NewGameGate").run(self, function() startNewGame() end)
     end,
-    onContinue = function()
-      local loaded, recovered = SaveData.load()
+    onContinue = function(which)
+      local loaded, recovered
+      if which == "auto" then loaded = SaveData.loadAuto() else loaded, recovered = SaveData.load() end
       if loaded then
         self:restoreSave(loaded, recovered)
       end
@@ -384,6 +399,9 @@ function Game:_step(dt)
   end
   -- AN EMPTY STACK IS NOT A GAME.
   if self:ensureStack() then return end
+  if self.overworld and self.overworld.tickScriptEmotes then
+    self.overworld:tickScriptEmotes()
+  end
   -- CHAT / ZOOM IN / ZOOM OUT (src/core/HotActions.lua): read off this step's
   -- edges before the stack sees them, so a window it opens is the top screen
   do
@@ -691,7 +709,9 @@ function Game:update(dt)
   -- assumed.
   if collectgarbage then
     local close = FrameProfile.section("  update: gc step")
-    collectgarbage("step", 1)
+    local Pace = require("src.core.GcPace")
+    if require("src.core.GameVersion").get() == "adventure_red" then Pace.step()
+    else Pace.release(); collectgarbage("step", 1) end
     close()
   end
 end
@@ -1970,6 +1990,18 @@ function Game:writeSave()
     ModRuntime.emit("save.writing", { save = self.save, meta = self.save.meta })
   end
   return SaveData.save(self.save)
+end
+
+-- The same, into the autosave's own file beside the save (src/world/ArAutosave.lua).
+function Game:writeAutosave()
+  if ModRuntime.call("save.write", function() return true end, self) == false then return false end
+  if not (self.overworld and self.overworld.captureSave) then return false end
+  self.overworld:captureSave(self.save)
+  self.save.meta = SaveData.buildMeta(self.modStatus and self.modStatus.loaded, self.save.meta)
+  if ModRuntime.wants("save.writing") then
+    ModRuntime.emit("save.writing", { save = self.save, meta = self.save.meta })
+  end
+  return SaveData.autosave(self.save)
 end
 
 -- Persist options.lua only (Options menu / hotkeys 2-5).  Keeps settings

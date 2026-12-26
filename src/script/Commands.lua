@@ -348,7 +348,36 @@ function Commands.show_text(ctx, textId, subs, extraOpts)
   text = require("src.script.Gen2NumFill127").fill(ctx, text)
   local runner = ctx.runner
   if literal then text=TextBox.fromProse(text) end
+  -- Adventure Red's chapter card fades the childhood map to black before it
+  -- warps into the five-years-later garden.  The cartridge restores the
+  -- garden palette before the first portrait line; the imported script has no
+  -- explicit retail `fadescreen 0` at that boundary, so leaving the shared
+  -- fade veil in place makes every garden dialogue frame nearly black.  The
+  -- map/phase gate keeps this repair local to the verified handoff and leaves
+  -- other Adventure Red black-screen scenes untouched.
+  local gardenVeil = ctx.overworld and ctx.overworld.fadeOverlay
+  if (ctx.g3FadedOut or (gardenVeil and (gardenVeil.alpha or 0) > 0.01))
+      and ctx.overworld and ctx.overworld.map
+      and ctx.overworld.map.id == "MAP_G04_N05"
+      and require("src.core.GameVersion").get() == "adventure_red" then
+    ctx.g3FadedOut = nil
+    Commands.fade(ctx, "in", 12, "black")
+  end
   local opts
+  if ctx.adventureRedTextPalette then
+    -- The patched ROM swaps the message-window bank to white ink on a black
+    -- bottom panel (native 08750021: ink 7FFF-class, background and shadow
+    -- 0000) and alpha-blends it over the field.  Measured on the patched
+    -- cartridge: the panel covers
+    -- y 112-159 and lets the scene through at ~10/16, so the black overlay is
+    -- 6/16 opaque; a chapter card shows only black and ink (239,239,239),
+    -- with no light shadow -- the black shadow vanishes into the panel.
+    -- No portrait: the cartridge shows this panel bare for inner-voice lines
+    -- ("Damn it!! Someone beat me to it!") and the chapter cards.
+    local ink = 239 / 255
+    opts = {drawFrame=false, fillColor={0,0,0,6/16}, noPortrait=true,
+            style={text={ink,ink,ink,1}, shadow={0,0,0,0}}}
+  end
   if ctx.pendingCry then
     local species = ctx.pendingCry
     local waitForButton = ctx.pendingCryWait
@@ -483,6 +512,18 @@ end
 --- the cartridge does -- writes the flag, and lets the next map load place the
 --- objects.
 local function syncFlagObjects(ctx, name)
+  -- Adventure Red: `setflag` in a running scene leaves the people standing, `removeobject` takes them away one by one
+  -- (Green's fight in Saffron sets the flag of all four fighters first).  The map's own setup scripts still hide.
+  if not ctx.mapSetup and Flags.get(ctx.save, name) and require("src.core.GameVersion").get() == "adventure_red" then
+    -- ...but those out of sight are gone at once, and the rest when Red walks away from them
+    local world = ctx.overworld
+    if world and world.dropHeldOutOfSight and world.map and name ~= "FLAG_G3_0020" then
+      if not (world.heldFlags and world.heldFlags.mapId == world.map.id) then world.heldFlags = { mapId = world.map.id } end
+      world.heldFlags[name] = true
+      world:dropHeldOutOfSight()
+    end
+    return
+  end
   local ow = ctx.overworld
   if not (ow and ow.syncObjectVisibility and ow.map and ow.map.def) then return end
   if not ctx.mapCallback and require("src.core.GameVersion").isGen2() then
@@ -513,7 +554,16 @@ local function syncFlagObjects(ctx, name)
   end
 end
 
+-- Adventure Red's shared "starts hidden" flag: cleared, the next map loads with its hidden actors standing
+-- (OverworldController reads this); set again, they are hidden as usual.
+local function placeholderFlag(ctx, name, shown)
+  if name == "FLAG_G3_0020" and require("src.core.GameVersion").get() == "adventure_red" then
+    ctx.save.gen3PlaceholderShown = shown
+  end
+end
+
 function Commands.set_flag(ctx, name)
+  placeholderFlag(ctx, name, nil)
   if name == FLASH_FLAG then ctx.save.flashLit = true end
   Flags.set(ctx.save, name)
   refreshPlayerForm(ctx, name)
@@ -521,6 +571,7 @@ function Commands.set_flag(ctx, name)
 end
 
 function Commands.clear_flag(ctx, name)
+  placeholderFlag(ctx, name, true)
   if name == FLASH_FLAG then ctx.save.flashLit = nil end
   Flags.clear(ctx.save, name)
   refreshPlayerForm(ctx, name)
@@ -675,6 +726,7 @@ function Commands.start_battle(ctx, kind, a, b, opts)
     if a == "SNORLAX" then
       require("src.core.Sound").play(ctx.game and ctx.game.data, "Pokeflute")
     end
+    if opts and opts.ghost and not battle.dead then battle:makeGhost() end
     -- BATTLE_TYPE_LEGENDARY, which only the three legendary specials set.
     -- The transition reads it (see OverworldState:pushBattleTransition).
     if opts and opts.legendary then battle.legendary = true end
@@ -688,6 +740,7 @@ function Commands.start_battle(ctx, kind, a, b, opts)
     -- the beaten trainer's own line, printed on the battle screen before
     -- MoneyForWinningText rather than by the script afterwards
     battle.endBattleText = opts and opts.endBattleText or nil
+    battle.endBattleTextNative = opts and opts.endBattleTextNative or nil
     -- r143: the trainer's loss line (Gen 2 winlosstext; src/script/Gen2LossText143.lua)
     if opts and opts.lossText then battle.lossText = opts.lossText end
     -- IS THIS A DOUBLE BATTLE.
@@ -832,6 +885,17 @@ function Commands.start_battle(ctx, kind, a, b, opts)
       else
         ctx.overworld:afterBattle(result, battle)
       end
+    end
+    -- A LOST BATTLE ENDS THE SCRIPT.  On the cartridge CB2_EndScriptedBattle sends a lost battle (one that is not
+    -- BATTLE_TYPE_FIRST_BATTLE / CAN_LOSE) to CB2_WhiteOut, which warps to the heal location and never returns to the
+    -- script.  This port resumed the script after the whiteout warp, so the rest of the scene played on in the Pokemon
+    -- Center or the player's house.  (Adventure Red only: Gen 2 stops its own with `reloadmapafterbattle`.)
+    if result == "lose" and not battle.canLose and ctx.overworld
+       and require("src.core.GameVersion").get() == "adventure_red" then
+      ctx.scriptAbort = true
+      local ok, Gen3 = pcall(require, "src.script.Gen3Commands")
+      if ok and Gen3 and Gen3.g3_release then pcall(Gen3.g3_release, ctx)
+      elseif ctx.overworld.gen3UnfreezeObjects then pcall(ctx.overworld.gen3UnfreezeObjects, ctx.overworld) end
     end
     runner:resume()
   end
@@ -1373,7 +1437,10 @@ function Commands.give_pokemon(ctx, species, level, skipNickname, opts)
       or species
     ctx.game.boxMonNicks = name
     ctx.game.stringBuffer = tostring(boxNum)
-    if ctx.runner then
+    if require('src.core.GameVersion').get() == "adventure_red" then
+      -- ScrCmd_givemon says nothing: the script reads VAR_RESULT and does its own talking.  This label is Gen 1's, and
+      -- the box printed its name ("SentToBoxText") when Cinnabar's machine revived a fossil into the PC.
+    elseif ctx.runner then
       Commands.show_text(ctx, "_SentToBoxText")
     else
       local TextBox = require("src.render.TextBox")
@@ -1943,10 +2010,9 @@ function FadeOverlay:releaseVeil()
 end
 
 function FadeOverlay:draw()
-  -- A PALETTE FADE HAS NO OUTSIDE.  When nothing is drawn over the fade it is
-  -- painted as the renderer's whole-window veil, so the world bleeding past
-  -- the 240x160 surface darkens with it; with a box above it, it stays a
-  -- rectangle in the surface so the box remains readable.
+  -- A box above the fade keeps its ink, but the world outside the native UI
+  -- surface must still fade. Declare a window matte below the UI as well as
+  -- the native rectangle; a world override uses the same composition point.
   local r = self.game and self.game.renderer
   if r and self.game.stack:top() == self then
     r.screenVeil = { self.color == "white" and 1 or 0, self.alpha or 0 }
@@ -1954,6 +2020,9 @@ function FadeOverlay:draw()
     return
   end
   self:releaseVeil()
+  if r and require("src.core.GameVersion").isAdventureRed() then
+    r.sceneMatte = { self.color == "white" and 1 or 0, self.alpha or 0 }
+  end
   if self.color == "white" then
     love.graphics.setColor(1, 1, 1, self.alpha)
   else
@@ -1989,6 +2058,20 @@ function Commands.fade(ctx, dir, framesOrColor, colorOrFrames)
   local runner = ctx.runner
   local frames, color = parseFadeArgs(framesOrColor, colorOrFrames)
   local overlay = ow.fadeOverlay
+  -- A STALE OVERLAY: something emptied or rebuilt the stack (a save load, a
+  -- relocation) with `fadeOverlay` still naming a state that is no longer on it.
+  -- Nothing ticks that overlay, so its ramp never ends and the script waits for
+  -- ever (the Fashion Box fade parked this way).  Forget it and start afresh.
+  if overlay and require("src.core.GameVersion").isAdventureRed() then
+    local live = false
+    for _, state in ipairs(ctx.game.stack.states) do
+      if state == overlay then live = true break end
+    end
+    if not live then
+      overlay = nil
+      ow.fadeOverlay = nil
+    end
+  end
   if dir == "out" then
     if not overlay then
       overlay = FadeOverlay.new(ctx.game, ow, color)

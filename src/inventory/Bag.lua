@@ -52,13 +52,18 @@ function Bag.capacity(data)
   return DEFAULT_CAPACITY
 end
 
+local ADVENTURE_RED_POCKETS = { ITEM = 200, KEY_ITEM = 60, BALL = 28, TM_HM = 128, BERRY = 67 }
+
 -- The five pocket sizes a Gen 3 dataset carries, or nil for one that does
 -- not -- which is every Gen 1 and Gen 2 cache, and an older Gen 3 one.
 function Bag.gen3Pockets(data)
   data = data or require("src.core.Data")
   local record = data and data.constants and data.constants.gen3Bag
   local pockets = record and record.pockets
-  return (type(pockets) == "table" and next(pockets) ~= nil) and pockets or nil
+  if type(pockets) == "table" and next(pockets) ~= nil then return pockets end
+  -- a cache imported before the importer read them (RomExtractorGen3:adventureRedPocketSizes)
+  if require("src.core.GameVersion").get() == "adventure_red" then return ADVENTURE_RED_POCKETS end
+  return nil
 end
 
 -- Platinum's eight pockets and native ordinary/TM stack limits.
@@ -218,6 +223,12 @@ function Bag.add(save, id, qty, data)
          and not save.inventory.TM_CASE then
         if not Bag.add(save, "TM_CASE", 1, data) then return false end
       end
+      -- Adventure Red keeps that code (0809A0F4), and its second half: the first Berry brings the BERRY POUCH (0809A132).
+      local holder = Bag.AR_HOLDERS[pocket]
+      if holder and require("src.core.GameVersion").get() == "adventure_red" and not save.inventory[holder] then
+        if not Bag.add(save, holder, 1, data) then return false end
+        if holder == "BERRY_POUCH" and save.flags then save.flags.FLAG_G3_0847 = true end   -- FLAG_SYS_GOT_BERRY_POUCH
+      end
     elseif require("src.core.GameVersion").isGen2() then
       -- Gen2: each pocket has its own limit; TM/HM pocket is unlimited
       local pocket = pocketOf(id, data)
@@ -252,6 +263,7 @@ end
 -- refusing the repair would strand those machines forever.  Future Bag.add
 -- calls still enforce the cartridge capacity, so the repair cannot compound.
 function Bag.repairFireRedTMCase(save, data)
+  if require("src.core.GameVersion").get() == "adventure_red" then return Bag.repairAdventureRedHolders(save, data) end
   if require("src.core.GameVersion").get() ~= "firered" then return false end
   if type(save) ~= "table" or type(save.inventory) ~= "table" then return false end
   if save.inventory.TM_CASE then return false end
@@ -269,6 +281,23 @@ function Bag.repairFireRedTMCase(save, data)
 
   save.inventory.TM_CASE = 1
   -- Bag.order rebuilds/normalizes legacy order tables and appends TM_CASE once.
+  Bag.order(save)
+  return true
+end
+
+-- The key item each of the two inner pockets needs, and the same repair for Adventure Red saves made without them.
+Bag.AR_HOLDERS = { TM_HM = "TM_CASE", BERRIES = "BERRY_POUCH", BERRY = "BERRY_POUCH" }
+function Bag.repairAdventureRedHolders(save, data)
+  if type(save) ~= "table" or type(save.inventory) ~= "table" then return false end
+  data = data or require("src.core.Data")
+  if not Bag.gen3Pockets(data) then return false end
+  local missing = {}
+  for id, qty in pairs(save.inventory) do
+    local holder = (tonumber(qty) or 0) > 0 and Bag.AR_HOLDERS[pocketOf(id, data)]
+    if holder and not save.inventory[holder] then missing[holder] = true end
+  end
+  for holder in pairs(missing) do save.inventory[holder] = 1 end
+  if not next(missing) then return false end
   Bag.order(save)
   return true
 end

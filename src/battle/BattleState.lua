@@ -378,7 +378,8 @@ function BattleState:layoutGeometry()
   if self:gen3Layout() then
     return Gen3Battle.geometry(BattleState.CLASSIC_GEOMETRY,
                                self.data and self.data.constants,
-                               self:gen3SurfaceWidth())
+                               self:gen3SurfaceWidth(),
+                               self.data and self.data.adventureRedContent)
   end
   return BattleState.CLASSIC_GEOMETRY
 end
@@ -965,7 +966,7 @@ local CHARGE_TEXT = {
 -- PlaceMoveUsersName): battle texts naming the enemy mon print
 -- "Enemy " before the nickname; player-side mons never get it.
 local function displayName(b)
-  return b.isPlayer and b.name or ("Enemy " .. b.name)
+  return require("src.battle.BattleText").displayName(b)
 end
 
 -- Apply the "Enemy " prefix to a pre-built message from a module that
@@ -975,7 +976,8 @@ local function prefixEnemy(msg, battler)
   if battler.isPlayer then return msg end
   local s = msg:find(battler.name, 1, true)
   if not s then return msg end
-  return msg:sub(1, s - 1) .. "Enemy " .. msg:sub(s)
+  return msg:sub(1, s - 1) .. require("src.battle.BattleText").enemyPrefix()
+    .. msg:sub(s)
 end
 
 -- Level-up stats window (PrintStatsBox .LevelUpStatsBox: box (9,2)
@@ -983,7 +985,10 @@ end
 local StatBox = {}
 StatBox.__index = StatBox
 
-function StatBox.new(game, mon, onDone, level, before)
+-- `snap` ({old=, new=} stat tables for ONE level) makes it the Game Boy Advance's two-step window:
+-- first what each stat went up by (+N), then the new totals, each dismissed with A/B.  Without it
+-- (a Rare Candy from the bag) it is the single window of totals.
+function StatBox.new(game, mon, onDone, level, before, snap)
   -- POLISHED (round 137): PrintStatDifferences' two pages in place of this
   -- box when the stats before are known (src/ui/Gen2StatDiff137.lua)
   local okSD, sd137 = pcall(require("src.ui.Gen2StatDiff137").forStatBox, game, mon, onDone, level, before)
@@ -992,12 +997,17 @@ function StatBox.new(game, mon, onDone, level, before)
   -- (src/ui/Gen2StatBox139.lua)
   local okB, box139 = pcall(require("src.ui.Gen2StatBox139").forStatBox, game, mon, onDone)
   if okB and box139 then return box139 end
-  return setmetatable({ game = game, mon = mon, onDone = onDone }, StatBox)
+  return setmetatable({ game = game, mon = mon, onDone = onDone, snap = snap,
+                        phase = snap and "gain" or "totals", isStatBox = true }, StatBox)
 end
 
 function StatBox:update()
   local input = self.game.input
   if input:wasPressed("a") or input:wasPressed("b") then
+    if self.phase == "gain" then
+      self.phase = "totals"
+      return
+    end
     self.game.stack:pop()
     if self.onDone then self.onDone() end
   end
@@ -1005,19 +1015,30 @@ end
 
 function StatBox:draw()
   local s = self.mon.stats
+  local ar = GameVersion.isAdventureRed()
+  local function value(key)
+    if self.phase == "gain" and self.snap then
+      local d = (self.snap.new[key] or 0) - (self.snap.old[key] or 0)
+      return (d >= 0 and "+%d" or "%d"):format(d)
+    end
+    return ("%3d"):format(s[key] or 0)
+  end
   if s.spatk and s.spdef then
     -- Gen 2's box carries five rows, so it needs a wider frame than the
-    -- 11x10 pokered one to fit "SPCL.ATK" beside its value
-    Font.drawBox(5, 2, 15, 11)
+    -- 11x10 pokered one to fit "SPCL.ATK" beside its value.  The Game Boy Advance
+    -- hangs it on the screen's right edge.
+    local left = ar and 10 or 5  -- Adventure Red draws the 160-wide frame centred in 240: tile 10 puts the box flush right
+    Font.drawBox(left, 2, 15, 11)
     love.graphics.setColor(0, 0, 0, 1)
-    local rows = { { "ATTACK", s.attack }, { "DEFENSE", s.defense },
-                   { "SPCL.ATK", s.spatk }, { "SPCL.DEF", s.spdef },
-                   { "SPEED", s.speed } }
+    local rows = { { "ATTACK", "attack" }, { "DEFENSE", "defense" },
+                   { "SPCL.ATK", "spatk" }, { "SPCL.DEF", "spdef" },
+                   { "SPEED", "speed" } }
+    local x0, x1 = left * 8 + 8, left * 8 + 15 * 8 - 8
     for i, r in ipairs(rows) do
       local y = 24 + (i - 1) * 14
-      Font.draw(r[1], 48, y)
-      local value = ("%3d"):format(r[2])
-      Font.draw(value, 152 - #value * 8, y)
+      Font.draw(r[1], x0, y)
+      local v = value(r[2])
+      Font.draw(v, x1 - #v * 8, y)
     end
     love.graphics.setColor(1, 1, 1, 1)
     return
@@ -1247,7 +1268,7 @@ local function newBattle(game)
   -- records on a mod-free boot); an unknown save value falls back to the
   -- default with a notice instead of silently switching behavior
   local rulesets = game.data.rulesets or Rulesets
-  local selected = game.save.options and game.save.options.ruleset
+  local selected = require("src.battle.RulesetDefaults").chosen(game)
   -- THE FALLBACK IS THE CARTRIDGE'S, not Kanto's.  It used to read
   -- `constants.defaultRuleset or "gen1_faithful"`, and nothing has ever
   -- written that constant -- so Hoenn fought under Generation One's rules on
@@ -1449,6 +1470,12 @@ function BattleState.giveWildHeldItem(data, mon, rng, compoundEyes)
 end
 
 function BattleState.newWild(game, species, level, opts)
+  -- A Gen 3 wild table keeps a species the import has no record for as its raw number (Adventure
+  -- Red's Route 3 grass: 853).  The script path resolves those through the same stand-in table
+  -- (Gen3Commands.speciesId); the grass path did not, and died in Pokemon.new.
+  if type(species) == "number" and game.data.pokemon and game.data.pokemon[species] == nil then
+    species = require("src.script.Gen3Commands").speciesId(game.data, species)
+  end
   -- RUN MODES: the save's randomizer (src/runmodes/RunHooks.lua)
   species, opts = require("src.runmodes.RunHooks").wildSpecies(game, species, opts)
   local self = newBattle(game)
@@ -1511,6 +1538,8 @@ function BattleState.newWild(game, species, level, opts)
   -- kind of their own, because everything else about the fight -- the music,
   -- the intro line, the wild-mon held item roll -- is an ordinary wild one.
   self.noRun = opts and opts.noRun or nil
+  -- ADVENTURE RED'S BALL-DODGING WILD MON (VAR_0x8003 = 255 around the fight), which the ghost branch of the ball throw answers
+  self.noCatch = opts and opts.noCatch or nil
   self.canLose = opts and opts.canLose or nil
   -- ...AND A ROAMER IS THE SAME INDIVIDUAL EVERY TIME.  The cartridge keeps
   -- its personality and IVs and rebuilds from them, which is what makes a
@@ -1777,7 +1806,13 @@ local function buildTrainerParty(game, oppClass, partyIndex, partyDef)
     do
     -- Polished Crystal: a badge-scaled slot's real level (Gen2PolishedLevels)
     slot = require("src.pokemon.Gen2PolishedLevels").trainerSlot(game.data, game.save, slot)
-    local mon = Pokemon.new(game.data, slot.species, slot.level, nil, slot.form)
+    local species = slot.species
+    -- a Gen 3 party keeps a species the import has no record for as its raw number (Adventure Red's
+    -- Brock: 852); resolve it through the same stand-ins the script and wild paths use
+    if type(species) == "number" and game.data.pokemon and game.data.pokemon[species] == nil then
+      species = require("src.script.Gen3Commands").speciesId(game.data, species)
+    end
+    local mon = Pokemon.new(game.data, species, slot.level, nil, slot.form)
     -- fixed trainer DVs, recomputed stats.  A party slot that carries its OWN
     -- DVs and stat exp is a stored mon rather than a generated one -- the
     -- Battle Tower's opponents come out of BattleTowerMons with both -- so its
@@ -1952,6 +1987,14 @@ function BattleState.newTrainer(game, oppClass, partyIndex)
     self.trainerLabel = shownName
   end
   self.introText = Strings("%s wants\nto fight!", shownName)
+  if GameVersion.get()=='adventure_red' then
+    local content=self.data.adventureRedContent
+    local ui=content and content.namespaces and content.namespaces.ui
+    local native=ui and ui['battle.trainer_intro']
+    if native and type(native.template)=='string' then
+      self.introText=Strings(native.template:gsub('{TRAINER}',function() return shownName end))
+    end
+  end
   return self
 end
 
@@ -2260,12 +2303,21 @@ local function disguiseAsGhost(self)
   self.enemy.sprite = getImage("assets/generated/battle/front/ghost.png",
                                monPalette(self.data, self.enemy.mon.species))
   self.introText = Strings("The GHOST\nappeared!")
+  -- Adventure Red's Tower (special 1156): FireRed's own GHOST picture, already in colour, and FireRed's words
+  if require("src.core.GameVersion").get() == "adventure_red" then
+    local row = ((self.data or {}).constants or {}).adventureRedGhost
+    self.enemy.name = "Ghost"
+    self.enemy.sprite = row and row.image and getImage(row.image, nil, true) or self.ghostReal.sprite
+    self.introText = "The Ghost appeared!"
+    self.introText2 = "Darn!\nThe Ghost can't be ID'd!"
+  end
 end
 
 -- Pokémon Tower ghosts (engine/battle/core.asm): without the Silph Scope
 -- the enemy is "GHOST", you're too scared to attack, and balls fail.
 function BattleState:makeGhost()
   self.ghost = true
+  self.gen3Ghost = require("src.core.GameVersion").get() == "adventure_red" or nil
   disguiseAsGhost(self)
 end
 
@@ -2582,11 +2634,15 @@ end
 -- the bar had BEFORE the exp was applied, and it is pinned immediately rather
 -- than when the row runs, so the bar holds the old length through the "gained
 -- EXP. Points!" box instead of flashing the new one first.
-function BattleState:expBarNext(from)
-  self.expShown = from
-  self.expHold = 0
+function BattleState:expBarNext(from, target, keepFull)
+  if from then
+    self.expShown = from
+    self.expHold = 0
+  end
   self.nextInsert = (self.nextInsert or 0) + 1
-  table.insert(self.queue, self.nextInsert, { expBar = true })
+  -- `target` runs the bar to an explicit length instead of to wherever the exp now stands, and
+  -- `keepFull` leaves it standing there afterwards (a level's bar before the level-up line)
+  table.insert(self.queue, self.nextInsert, { expBar = true, target = target, keepFull = keepFull })
 end
 
 -- Queue a pure frame hold at the current insert point, the way the original
@@ -2628,6 +2684,15 @@ function BattleState:stepHPDrain()
         busy = true
       elseif b.shownHP ~= goal then
         local maxHP = math.max(1, b.mon.stats.hp)
+        if GameVersion.get()=='adventure_red' then
+          -- Native healthbar controller1444..1494:48 visible pixel steps
+          -- plus2 closing frames. Integer HP may span several bar pixels.
+          local delta=maxHP/48
+          b.shownHP=b.shownHP>goal and math.max(goal,b.shownHP-delta)
+            or math.min(goal,b.shownHP+delta)
+          if math.abs(b.shownHP-goal)<0.000001 then b.shownHP=goal end
+          b.draining=true;busy=true
+        else
         -- by SIDE, not by identity: in a double the right-hand player
         -- slot is not `self.player` and its bar still drains downward
         local playerSide = b.isPlayer == true
@@ -2645,11 +2710,12 @@ function BattleState:stepHPDrain()
         b.drainHold = math.max(0, cost - 1)
         b.draining = true
         busy = true
+        end
       elseif b.draining then
         -- .animateHPBarDone's final number print, one more pixel step and
         -- Delay3 (hp_bar.asm:132-135); this frame is the first of them
         b.draining = nil
-        b.drainHold = (require("src.battle.Gen2HPBar152").closingFrames(self.game, b.mon.stats and b.mon.stats.hp)
+        b.drainHold = GameVersion.get()=='adventure_red' and 1 or (require("src.battle.Gen2HPBar152").closingFrames(self.game, b.mon.stats and b.mon.stats.hp)
           or Timing.hpDrainClosingFrames(b.isPlayer == true)) - 1
         busy = true
       end
@@ -2691,7 +2757,7 @@ end
 function BattleState:stepExpBar()
   if not (self.player and self.expShown) then return false end
   local HudTiles = require("src.render.HudTiles")
-  local target = HudTiles.expBarPixels(self.data, self.player.mon)
+  local target = self.expTarget or HudTiles.expBarPixels(self.data, self.player.mon)
   -- round 139: AnimateExpBar.LoopLevels runs the bar to its end once per
   -- level and holds it there for "grew to level" (src/battle/Gen2LevelUp139.lua)
   if self.expTarget139 then
@@ -2701,7 +2767,14 @@ function BattleState:stepExpBar()
     end
     target = self.expTarget139
   end
-  if self.expShown == target then
+  if self.expTarget then
+    -- an explicit run (a level's bar up to full, or from empty to what is left over): no wrap
+    if self.expShown >= target then
+      if not self.expKeepFull then self.expShown = nil end
+      self.expTarget, self.expKeepFull = nil, nil
+      return false
+    end
+  elseif self.expShown == target then
     self.expShown = nil
     self.expLast152 = nil -- r152: the next fill is a new AnimateExpBar run
     return false
@@ -2792,6 +2865,7 @@ function BattleState:beginMsgLine()
 end
 
 function BattleState:updateQueue()
+  if self.nativeRain and self.nativeRain:isScriptActive() then return true end
   if self.waitingUI then
     if self.game.stack:top() ~= self then return true end
     self.waitingUI = nil
@@ -2812,6 +2886,10 @@ function BattleState:updateQueue()
     if self.gen3Anim:isDone() then
       self.gen3AnimPlaying = false
       self.gen3Anim:release()
+      if self.pendingHit then
+        self:applyHitFx(self.pendingHit)
+        self.pendingHit=nil
+      end
     end
   end
   -- ...and Sinnoh's, in the same place and for the same reason as the comment
@@ -2828,6 +2906,10 @@ function BattleState:updateQueue()
     anim:update()
     if anim.sound then
       require("src.core.Sound").playId(self.data, anim.sound)
+    end
+    if anim.releaseCry and not anim.monHidden and (anim.monScale or 0)>=1 then
+      anim.crySource=require('src.core.Sound').playCry(self.data,anim.releaseCry)
+      anim.releaseCry=nil
     end
     -- the trainer is gone by the time his Pokemon is out of the ball
     -- ...unless the trainer's own walk-off is still running (#407): the
@@ -2934,6 +3016,7 @@ function BattleState:updateQueue()
     end
     if item.expBar then
       self.expFilling = true
+      self.expTarget, self.expKeepFull = item.target, item.keepFull
       return true
     end
     if item.wait then
@@ -3106,7 +3189,9 @@ function BattleState:updateQueue()
                                      coarse or (anim.shake and 24 or 16))
         end
       end
-      if self.animPlaying then
+      if self.gen3AnimPlaying and GameVersion.get()=='adventure_red' then
+        self.pendingHit=item.hit
+      elseif self.animPlaying then
         -- the animation rows carry their own sounds (PlayAnimation
         -- plays each row's MoveSoundTable entry with its pitch/tempo
         -- modifiers); which side the pic effects target follows the
@@ -3794,6 +3879,8 @@ function BattleState:battleKind()
 end
 
 function BattleState:enter()
+  -- the enemy-name prefix (and Adventure Red's Wild/Foe) for this battle
+  require("src.battle.BattleText").begin(self)
   -- Out of useable POKéMON before the battle even starts.  pokered does not
   -- skip the battle: .checkAnyPartyAlive (engine/battle/core.asm:158-162)
   -- runs right after the intro and jumps to HandlePlayerBlackOut, so the
@@ -3852,7 +3939,7 @@ function BattleState:enter()
   -- FIRERED'S INTRO (battle_intro.c BattleIntroSlide1): the window opens out
   -- of the middle for 32 frames before anything moves, then both halves of
   -- the field and both battlers travel the whole 240 pixels at 2 a frame
-  if require("src.core.GameVersion").get() == "firered" and self:gen3Layout() then
+  if require("src.core.GameVersion").isFireRed() and self:gen3Layout() then
     self.introSlide = 120
     self.frlgIntro = { hold = 32, t = 0, light = nil }
   end
@@ -3909,6 +3996,11 @@ function BattleState:enter()
   end
   self.playerBackPic = getImage(backPath,backPalette,backTrueColor)
   self.showPlayerBack = self.playerBackPic ~= nil
+  -- ADVENTURE RED draws the back by outfit (VAR_0x4062, the frame copier's hook at 08161700), and its table of pictures is
+  -- blank: Blue, Green and every costume stand there unseen in the original (measured, 0x4062 = 1, 8, 22).  Only 0 is Red.
+  -- The pic still paces the intro, so it is left undrawn, not left out.
+  self.backUnseen = require("src.core.GameVersion").get() == "adventure_red" and self.game and self.game.save
+    and ((self.game.save.gen3Vars or {})[0x4062] or 0) ~= 0 or nil
   -- THE DS THROW (Gen4BackThrow / Gen5TrainerPics.backThrow): the strip the
   -- back plays at the send-out, found by the still's own path
   do
@@ -3978,6 +4070,7 @@ function BattleState:enter()
     table.insert(self.queue, { wait = Timing.TRAINER_INTRO_SFX_GAP })
   end
   self:say(self.introText)
+  if self.introText2 then self:say(self.introText2) end
   -- the unveil rides on that same box, before _InitBattleCommon clears the
   -- intro chrome below (#492)
   if self.scopeReveal then self:queueScopeReveal() end
@@ -4069,6 +4162,22 @@ function BattleState:enter()
       self.sendingOut = true
     end)
     self:say(self:sendOutText(self.player.name))
+    -- Adventure Red's controller at 0x2F7A0 completes the trainer command
+    -- only after its sprite callback becomes Dummy. The fifty-frame throw
+    -- must finish before the separate ball/Pokémon send-out command begins.
+    local nativeIntro = throws and GameVersion.get()=='adventure_red'
+      and self:gen3BackIntro()
+    if nativeIntro then
+      self:act(function()
+        self:slidePic('back',0,nativeIntro.dx,math.abs(nativeIntro.dx)/nativeIntro.frames)
+        local delta=math.floor(math.abs(nativeIntro.dx)*256/nativeIntro.frames)
+        if nativeIntro.dx<0 and delta%2==0 then delta=delta+1 end
+        self.picOff.back.nativeDelta,self.picOff.back.nativeFrame=delta,0
+        self.backWalkOff=nativeIntro.frames
+        if self.backThrow then self.backThrow.playing,self.backThrow.tick=true,0 end
+      end)
+      table.insert(self.queue,{wait=nativeIntro.frames})
+    end
     -- then the POOF plays and the mon appears with its cry
     -- (SendOutMon: message -> AnimateSendingOutMon -> PlayCry)
     table.insert(self.queue, { anim = "POOF_ANIM", attackerIsPlayer = false })
@@ -4077,9 +4186,15 @@ function BattleState:enter()
       self.sendingOut = false
       -- SendOutMon (core.asm:1757-1762): after the poof the mon grows
       -- out of the ball (AnimateSendingOutMon at hlcoord 4,11)
+      self.nativePlayerIntroSendOut=nativeIntro and true or nil
       self:startGrowIn(self.player)
-      require("src.core.Sound").playCry(self.data, self.player.mon.species)
-      HeldItems.onEntry(self, self.player)
+      self.nativePlayerIntroSendOut=nil
+      if self.gen3Ball and self.gen3Ball.releaseCry then
+        self:actNext(function() HeldItems.onEntry(self,self.player) end)
+      else
+        require("src.core.Sound").playCry(self.data, self.player.mon.species)
+        HeldItems.onEntry(self, self.player)
+      end
     end)
     self:markParticipant()
   end
@@ -4092,6 +4207,21 @@ function BattleState:enter()
   -- GROUDON's sun is up from turn one.  Appended rather than actNext'd:
   -- the intro is built linearly before the queue starts running.  Enemy
   -- first, then the player, which is the order they were sent out in.
+  -- OVERWORLD WEATHER SPEAKS FIRST.  FireRed's events before the first turn
+  -- run the overworld-weather script ahead of the switch-in abilities:
+  -- "It is raining." (battle string 272) with the rain animation.  Native
+  -- captures of the patched cartridge show it after "Go! POLIWHIRL!" in both
+  -- forest battles.  Adventure Red only; rain inherited from the map only.
+  local Weather = require("src.battle.Weather")
+  if require("src.core.GameVersion").get() == "adventure_red"
+     and Weather.nativeVisualWeather(self) == Weather.RAIN then
+    table.insert(self.queue, { fn = function()
+      self:sayNext(Strings("It is raining."))
+      self:actNext(function()
+        require("src.battle.AdventureRedRain").beginBattle(self)
+      end)
+    end })
+  end
   if not (self.safari or self.demo) then
     table.insert(self.queue, { fn = function()
       self:abilitySwitchIn(self.enemy)
@@ -4115,6 +4245,10 @@ function BattleState:exit()
   -- teardown (driver abort, mod screen replacement, etc.).
   self:restorePokedudeParty()
   require("src.core.Sound").stopLoop("Low_Health_Alarm")
+  if self.nativeRain then
+    self.nativeRain.active = false
+    self.nativeRain.drops = {}
+  end
   -- Free this battle's own GPU objects now rather than waiting on a GC
   -- finalizer: the two full-screen wavy-effect canvases (colorMode) and
   -- the AnimPlayer's per-instance tilesheet images/quads.  The shared
@@ -4334,6 +4468,7 @@ end
 function BattleState:tickFx()
   self.frame = self.frame + 1
   self:updateFx()
+  require("src.battle.AdventureRedRain").updateBattle(self)
 end
 
 -- The pic to actually draw for `battler` this frame: its Crystal animation
@@ -4795,6 +4930,8 @@ function BattleState:update(dt)
         return
       end
     end
+    -- Adventure Red: R throws the last ball used, or the first in the bag, at a wild Pokemon
+    if input:wasPressed("r") and require("src.world.ArQol").throwQuickBall(self) then return end
     if input:wasPressed("a") then
       local choice = self:menuActions()[self.menuIndex]
       -- PRISM (round 137): GUARD stands where PACK does in Pokemon-only mode;
@@ -4808,7 +4945,8 @@ function BattleState:update(dt)
         return
       end
       if choice == "fight" and self.ghost then
-        self:say(Strings("%s is too\nscared to move!", self.player.name))
+        self:say(self.gen3Ghost and ("%s is too scared to move!"):format(self.player.name)
+                 or Strings("%s is too\nscared to move!", self.player.name))
         self.phase = "messages"
         self.afterQueue = "menu"
         self:act(function()
@@ -4851,6 +4989,7 @@ function BattleState:update(dt)
     -- The wide layouts lay the four slots out as a 2x2 grid, so all four
     -- directions navigate it; nil means no direction was pressed and
     -- A / B / SELECT below behave the same in every layout.
+    self.arMoveInfo = input:isDown("l") and require("src.world.ArQol").active() or nil
     local grid = self:moveGridNavigate(self.moveIndex, #moves, input)
     if grid then
       self.moveIndex = grid
@@ -4858,6 +4997,8 @@ function BattleState:update(dt)
       self.moveIndex = self.moveIndex > 1 and self.moveIndex - 1 or #moves
     elseif input:wasPressed("down") then
       self.moveIndex = self.moveIndex < #moves and self.moveIndex + 1 or 1
+    elseif input:wasPressed("start") and require("src.battle.AdventureRedMega").press(self, chooser) then
+      return -- Adventure Red: Mega Evolution asked for, or taken back
     elseif input:wasPressed("select") then
       if self.moveSwapIndex then
         self:swapMoves(self.moveSwapIndex, self.moveIndex)
@@ -4867,6 +5008,7 @@ function BattleState:update(dt)
       end
     elseif input:wasPressed("b") then
       self.moveSwapIndex = nil
+      chooser.megaWanted = nil
       self.phase = "menu"
     elseif input:wasPressed("a") then
       if self.moveSwapIndex then
@@ -5503,7 +5645,12 @@ end
 
 -- the merged move_effects record for an effect id; the module records
 -- cover battles built without a loader
-function BattleState:effectRecord(effect)
+function BattleState:effectRecord(effect, move)
+  -- Adventure Red gives many moves a script of their own
+  if move and GameVersion.get() == "adventure_red" then
+    local own = require("src.battle.AdventureRedMoves").recordFor(move)
+    if own then return own end
+  end
   -- BLACK AND WHITE: every BW move's effect is a BW_* record, built from the
   -- cartridge's effect number and the move record's own fields
   -- (src/battle/Gen5MoveEffects.lua; Transform is BW_TRANSFORM)
@@ -6083,7 +6230,10 @@ function BattleState:resolveTurn(playerAction)
   -- slot reads its entry from `order` when it runs, after that resort
   -- (src/battle/Gen4MoveEffects.lua G4.reorderRest)
   if pClaw or eClaw then order.claw = pClaw and self.player or self.enemy end
+  local ar = GameVersion.get() == "adventure_red"
+  if ar then self:act(function() require("src.battle.AdventureRedMega").turn(self, order) end) end
   for slot, entry in ipairs(order) do
+    if ar and entry[1] then entry[1].plannedAction = entry[3] end -- SUCKER PUNCH reads it
     self:act(function()
       if self.g4fx then
         require("src.battle.Gen4MoveEffects").reorderRest(self, order, slot)
@@ -6103,6 +6253,13 @@ function BattleState:resolveTurn(playerAction)
       -- it, "hit himself" with the Arm Thrust aimed at nobody.
       if self.result then return end
       local target = entry[2]
+      if ar and entry[1] then
+        entry[1].plannedAction = nil
+        -- DRAGON TAIL or U-TURN changed the field since the turn was sorted: the one who left acts no more, and a move
+        -- meets whoever stands there now
+        if self:battlerAt(entry[1].position) ~= entry[1] then return end
+        if target and self:battlerAt(target.position) ~= target then target = self:battlerAt(target.position) end
+      end
       if target == nil then
         -- what the player aimed at, if they were asked; otherwise whoever
         -- is standing on the other side
@@ -6272,6 +6429,10 @@ local ABILITY_LABEL = {
 }
 
 local function abilityLabel(name)
+  -- Adventure Red prints its own ability names ("Poison Point")
+  local own = require("src.battle.BattleText").abilityName(
+    package.loaded["src.core.Data"], name)
+  if own then return own end
   return ABILITY_LABEL[name] or (tostring(name):gsub("_", " "))
 end
 
@@ -6301,6 +6462,7 @@ end
 -- and a GROUDON's sun is up from the first turn.
 function BattleState:abilitySwitchIn(battler)
   if not (battler and battler.mon and battler.mon.hp > 0) then return end
+  if self.healingWish then require("src.battle.AdventureRedMoves").arrived(self, battler) end
   -- PLATINUM / HGSS: Toxic Spikes come before Spikes (subscript_hazards_check)
   if self.g4fx then
     require("src.battle.Gen4MoveEffects").onSwitchIn(self, battler, "pre")
@@ -6328,6 +6490,7 @@ function BattleState:abilitySwitchIn(battler)
     if GameVersion.isGen4() then
       grounded = require("src.battle.Gen4MoveEffects").spikesLand(self, battler)
     end
+    if GameVersion.get() == "adventure_red" and Abilities.of(battler) == "MAGIC_GUARD" then grounded = false end
     if grounded then
       local max = (battler.mon.stats and battler.mon.stats.hp) or battler.mon.hp
       self:sayNext(Strings("%s is hurt\nby SPIKES!", displayName(battler)))
@@ -6462,6 +6625,14 @@ function BattleState:abilityOnContact(user, target, move)
                                         { secondary = true, user = target,
                                           source = act.ability })
     if #msgs == 0 then return end
+    -- Adventure Red: one cartridge line, "X's Poison Point\npoisoned Y!"
+    local pages = require("src.battle.BattleText").contactStatusPages(
+      self.data, act.status, displayName(target), abilityLabel(act.ability),
+      displayName(user))
+    if pages then
+      for _, page in ipairs(pages) do self:sayNext(page) end
+      return
+    end
     self:sayNext(Strings("%s's\n%s!", displayName(target),
                          abilityLabel(act.ability)))
     for _, m in ipairs(msgs) do self:sayNext(m) end
@@ -6571,7 +6742,7 @@ function BattleState:abilityAbsorb(target, move)
   local act = Abilities.absorbs(target, move)
   if not act then return false end
   -- MOTOR DRIVE / LIGHTNING ROD / STORM DRAIN / SAP SIPPER (Gen45Abilities)
-  if act.kind == "boost" then return require("src.battle.Gen45Abilities").absorbBoost(self, target, act) end
+  if act.kind == "boost" or act.kind == "shut" then return require("src.battle.Gen45Abilities").absorbBoost(self, target, act) end
   local who = displayName(target)
   self:sayNext(Strings("%s's\n%s!", who, abilityLabel(act.ability)))
   if act.kind == "flashFire" then
@@ -6815,7 +6986,38 @@ function BattleState:holdItemTrigger(battler, when)
   return true
 end
 
+-- ANOTHER OF THE FOE'S POKEMON STANDS IN, in the middle of a turn (Adventure Red: DRAGON TAIL, ROAR, the foe's own U-TURN)
+function BattleState:sendEnemyInto(pos, index)
+  local previous = self:battlerAt(pos)
+  local incoming = makeBattler(self.data, self.enemyParty[index], false)
+  if pos == BattleState.POS.OPPONENT_LEFT then self.enemyIndex = index end
+  self:placeBattler(pos, incoming)
+  local pass = previous and previous.batonPass
+  if pass then
+    for key, value in pairs(pass) do incoming[key] = value end
+    previous.batonPass = nil
+  end
+  if self.player then clearTrapping(self.player) end
+  self:syncSides()
+  Runtime.emit("battle.battler_switched", { battle = self, side = self.sides[2], battler = incoming, previous = previous })
+  self:abilitySwitchOut(previous)
+  self.aiUses = self:aiUsesFor()
+  markSeen(self.game, incoming.mon.species, incoming.mon)
+  self:markParticipant()
+  self.enemySendingOut = true
+  self:sayNext(Strings("%s sent\nout %s!", self:trainerLabel_(), incoming.name))
+  self:actNext(function()
+    self.enemySendingOut = false
+    self:startGrowIn(incoming)
+    require("src.core.Sound").playCry(self.data, incoming.mon.species)
+    HeldItems.onEntry(self, incoming)
+  end)
+  self:actNext(function() self:abilitySwitchIn(incoming) end)
+  return incoming
+end
+
 function BattleState:endOfTurn()
+  if GameVersion.get() == "adventure_red" then require("src.battle.AdventureRedMoves").turnEnded(self) end
   -- PRISM (round 137): the guard bit goes after the enemy's turn
   if self.player and self.player.prismGuard137 then self.player.prismGuard137 = nil end
   -- the same ret: a decided battle never reaches HandlePoisonBurnLeechSeed
@@ -6886,7 +7088,13 @@ function BattleState:endOfTurn()
   -- line prints, and a live sandstorm bites both sides for an eighth of max HP
   -- (player first, then enemy -- that order is the serial-connection one, not
   -- a speed check).
-  Weather.upkeep(self)
+  -- In Adventure Red singles the faint handler awards XP and sends the
+  -- replacement after this queued sweep. Map rain belongs after that
+  -- replacement, and a final KO proceeds directly to victory.
+  local deferNativeRain = GameVersion.get() == 'adventure_red'
+    and not self:isDouble() and self.enemy.mon.hp <= 0
+    and Weather.nativeVisualWeather(self) == Weather.RAIN
+  if not deferNativeRain then Weather.upkeep(self) end
   -- TRICK ROOM's count (SIDE_COND_CHECK_STATE_TRICK_ROOM): one off each turn,
   -- "The twisted dimensions returned to normal!" when it runs out
   if self.field and (self.field.trickRoom or 0) > 0 then
@@ -7538,8 +7746,11 @@ function BattleState:applyHitFx(hit)
       -- AnimationBlinkMon: 6 iterations of hide/5 frames/show/5 frames.
       -- This is the animation for every plain damaging move the player
       -- uses, and it ran at a third of its length.
-      self.fx.blink = { target = hit.blink, frames = Timing.BLINK_MON }
-      self.waitFrames = Timing.BLINK_MON
+      local native=GameVersion.get()=='adventure_red'
+      local frames=native and 32 or Timing.BLINK_MON
+      self.fx.blink = { target = hit.blink, frames = frames,
+        total=native and frames or nil,half=native and 4 or nil }
+      self.waitFrames = frames
     end
   elseif t == 5 then
     self.fx.shakeProg = fastShakeProg(2)
@@ -7972,7 +8183,11 @@ function BattleState:updateFx()
   -- the battle slot) until its owner clears the slot
   if self.picOff then
     for _, p in pairs(self.picOff) do
-      if p.x < p.to then
+      if p.nativeDelta then
+        p.nativeFrame=p.nativeFrame+1
+        local offset=math.floor(p.nativeDelta*p.nativeFrame/256)
+        p.x=p.nativeDelta%2==1 and -offset or offset
+      elseif p.x < p.to then
         p.x = math.min(p.to, p.x + p.step)
       elseif p.x > p.to then
         p.x = math.max(p.to, p.x - p.step)
@@ -8165,6 +8380,7 @@ function BattleState:executeAction(user, target, action)
   if user == self.enemy and self.kind == "wild" and GameVersion.isGen2()
      and (require("src.battle.Gen2Prism119").beforeEnemyAction(self)
           or require("src.battle.Gen2Flee120").beforeEnemyAction(self)) then return end
+  if require("src.battle.AdventureRedMega").beforeAction(self, user, target, action) then return end
   -- this battler's action is under way (Payback, Sucker Punch, Me First)
   user.actedTurn = self.turnCount
   -- A SWITCH NEEDS NO TARGET.  Everything else does, and with four on the
@@ -8194,7 +8410,7 @@ function BattleState:executeAction(user, target, action)
     -- ghost battles: the ghost never attacks; its whole turn is the
     -- GetOutText (ExecuteEnemyMove -> PrintGhostText, core.asm:5462-5463)
     if self.ghost and not user.isPlayer then
-      self:sayNext(self.data.text._GetOutText or Strings("GHOST: Get out...\nGet out..."))
+      self:sayNext(self.gen3Ghost and "Ghost: Get out…… Get out……" or self.data.text._GetOutText or Strings("GHOST: Get out...\nGet out..."))
       return
     end
     -- BATTLE PALACE: the nature's choice was not the move's group
@@ -8338,6 +8554,11 @@ function BattleState:executeAction(user, target, action)
     if self.g3x and require("src.battle.Gen4MoveEffectsExtra").beforeMove(self, user, action) then
       return
     end
+    do -- ADVENTURE RED: a traded Pokemon over the badges' level limit may have its own ideas
+      local instead = require("src.battle.AdventureRedObedience").check(self, user, target, action)
+      if instead == false then return end
+      action = instead or action
+    end
     -- HOENN / SINNOH: the Choice lock starts with the first move used
     if not self.bw then require("src.battle.Gen4MoveEffectsExtra").choiceLock(self, user, action) end
     -- ONE MOVE, POSSIBLY SEVERAL TARGETS.
@@ -8385,6 +8606,10 @@ function BattleState:executeAction(user, target, action)
     end
   end
   run()
+  if user.wantsSwitch and GameVersion.get() == "adventure_red" then
+    user.wantsSwitch = nil
+    require("src.battle.AdventureRedMoves").leave(self, user)
+  end
   -- after announce/anim/effect text (pokered DrawHUDsAndHPBars)
   self:actNext(function() self:syncShownStatus() end)
 end
@@ -8582,6 +8807,7 @@ local function primaryEffectFailed(msgs)
   if not msgs or #msgs == 0 then return true end
   local m = msgs[1]
   if m == "But, it failed!" or m == "Nothing happened!" then return true end
+  if #msgs == 1 and GameVersion.get() == "adventure_red" and (m:find("won't go", 1, true) or m:find("stats won't", 1, true)) then return true end
   if m:find("didn't affect", 1, true) then return true end
   if m:find("is unaffected", 1, true) then return true end
   if m:find("protected by MIST", 1, true) then return true end
@@ -8676,10 +8902,12 @@ function BattleState:performMove(user, target, moveInst, isCalled, suppressAnima
     Logger.warn("unknown move instance %s", tostring(moveInst.id))
     return
   end
+  local ArAbilities = require("src.battle.AdventureRedAbilities")
+  move = ArAbilities.asUsed(user, move) -- PIXILATE, NORMALIZE...
   -- who is swinging, for GRUDGE and DESTINY BOND to read back if this
   -- knocks someone out (see killerOf)
   self.lastAttacker = user
-  local record = self:effectRecord(move.effect)
+  local record = self:effectRecord(move.effect, move)
 
   -- charge release?
   local releasing = user.charging == moveInst and user.chargeReady
@@ -8783,6 +9011,7 @@ function BattleState:performMove(user, target, moveInst, isCalled, suppressAnima
     return
   end
 
+  ArAbilities.beforeMove(self, user, move)
   local ctx = EffectRegistry.makeCtx(self, user, target, move, moveInst, isCalled)
 
   -- Metronome / Mirror Move re-entry; a nil pick means the record
@@ -8868,6 +9097,17 @@ function BattleState:performMove(user, target, moveInst, isCalled, suppressAnima
     return
   end
 
+  -- Adventure Red: Soundproof, Overcoat, Sap Sipper... and Magic Bounce, which sends it back
+  local answer = ArAbilities.statusMove(self, user, target, move)
+  if answer == "stop" then return end
+  if answer == "bounce" then
+    ArAbilities.bouncing = true
+    local ok, err = pcall(self.performMove, self, target, user, { id = moveInst.id, pp = 1 }, true, nil, true)
+    ArAbilities.bouncing = nil
+    if not ok then error(err, 0) end
+    return
+  end
+
   -- fully custom resolution (Bide, Roar/Teleport, Mimic)
   if record and record.perform then
     record.perform(ctx)
@@ -8936,7 +9176,10 @@ function BattleState:performMove(user, target, moveInst, isCalled, suppressAnima
   end
 
   -- damaging pipeline, driven by the record's stage callbacks
+  local doll = target.substituteHP
+  if doll and ArAbilities.passesSubstitute(user, move) then target.substituteHP = nil else doll = nil end
   EffectRegistry.runDamaging(self, ctx, record)
+  if doll and target.mon.hp > 0 then target.substituteHP = doll end
   -- CHARGE is spent by the first Electric move that follows it, landed or
   -- not -- the cartridge clears the flag when the move resolves, not when
   -- it connects.
@@ -9130,6 +9373,12 @@ function BattleState:onFaint(battler)
   -- the faint slide + cry ride the queue (after the move animation and
   -- the HP-bar drain, pokered's order); the slide finishes before the
   -- faint text via a queued hold
+  -- Adventure Red keeps the cartridge's 16-frame slide.  The slide and HUD
+  -- removal come BEFORE "X fainted!" on the patched cartridge: native finish
+  -- trace frames 3832-3868 show Sandshrew slide away while "It's super
+  -- effective!" is still up, and the faint line prints over an empty field
+  -- The message is queued below.
+  local nativeFaint=GameVersion.get()=='adventure_red'
   self:actNext(function()
     battler.fainted = true
     local Sound = require("src.core.Sound")
@@ -9139,10 +9388,11 @@ function BattleState:onFaint(battler)
     -- SlideDownFaintedMonPic: PIC_HEIGHT (7) slide steps, each closing with
     -- DelayFrames 2 (core.asm:1186-1222).  The port held this one twice as
     -- long as hardware.
-    self.fx.faint = { battler = battler, frames = Timing.FAINT_SLIDE }
+    self.fx.faint = { battler = battler, frames = nativeFaint and 16 or Timing.FAINT_SLIDE,
+      total=nativeFaint and 16 or nil,native=nativeFaint or nil }
   end)
   self.nextInsert = (self.nextInsert or 0) + 1
-  table.insert(self.queue, self.nextInsert, { wait = Timing.FAINT_SLIDE })
+  table.insert(self.queue, self.nextInsert, { wait = nativeFaint and 16 or Timing.FAINT_SLIDE })
   if not battler.isPlayer and self.kind == "wild" then
     -- FaintEnemyPokemon .wild_win (core.asm:792-795): beating a wild
     -- mon calls EndLowHealthAlarm and starts MUSIC_DEFEATED_WILD_MON
@@ -9457,9 +9707,15 @@ function BattleState:awardExp(fallen)
       and HudTiles.expBarPixels(self.data, mon) or nil
     -- round 139: the HUD's level / HP before the gain (src/battle/Gen2LevelUp139.lua)
     local okPre, pre139 = pcall(require("src.battle.Gen2LevelUp139").capture, mon)
-    local levels, gained = Experience.apply(self.data, mon, foe.def,
+    local ar = GameVersion.isAdventureRed()   -- the level-up told the way its cartridge does
+    if ar then Experience.normalize(self.data, mon) end
+    local levelBefore = mon.level
+    local levels, gained, snapshots = Experience.apply(self.data, mon, foe.def,
                                             foe.mon.level, self.kind == "trainer",
                                             split, mon.traded)
+    -- the HUD keeps the old level until the "grew to" line, as the cartridge does
+    local hudBattler = (ar and self.player and mon == self.player.mon) and self.player or nil
+    if hudBattler and #levels > 0 then hudBattler.shownLevel = levelBefore end
     -- Track level-ups for EvolveAfterBattle (OverworldState:afterBattle ->
     -- Evolution.checkParty).  B-cancel leaves the mon at/above threshold;
     -- without this gate it re-triggers after every later fight (#213).
@@ -9490,13 +9746,15 @@ function BattleState:awardExp(fallen)
     end
     -- AnimateExpBar runs after the gained-EXP box and before the first
     -- GrewLevelText, so a level-up is the bar reaching the end and wrapping.
+    local barLength = HudTiles.geometry().expBarTiles * 8
+    local finalPixels = HudTiles.expBarPixels(self.data, mon)
     -- round 139: Gen 2 runs AnimateExpBar's per-level loop, one stats box and
     -- the move checks (src/battle/Gen2LevelUp139.lua); false leaves the rest
     local ok139, done139 = pcall(require("src.battle.Gen2LevelUp139").run, self, mon, name,
                                  levels, expBefore, okPre and pre139 or nil)
     if not ok139 then Logger.error("Gen2LevelUp139: %s", tostring(done139)) end
     done139 = ok139 and done139
-    if not done139 and expBefore and expBefore ~= HudTiles.expBarPixels(self.data, mon) then
+    if not done139 and expBefore and not (ar and #levels > 0) and expBefore ~= finalPixels then
       self:expBarNext(expBefore)
     end
     -- per level: GrewLevelText -> the stats window (PrintStatsBox) ->
@@ -9508,7 +9766,7 @@ function BattleState:awardExp(fallen)
     if not done139 then
       okL138, run138 = pcall(require("src.battle.Gen2LevelUp138").run, self, mon, name, levels)
     end
-    for _, lv in ipairs((okL138 and run138) and {} or levels) do
+    for levelIndex, lv in ipairs((okL138 and run138) and {} or levels) do
       -- experience.asm:248 fires per grew-level text
       require("src.world.PikachuFollower")
         .modifyHappiness(game.save, "LEVELUP", mon)
@@ -9517,12 +9775,29 @@ function BattleState:awardExp(fallen)
       if not require("src.pokemon.Gen2Friendship").levelUp(game.data,game.save,mon) then
         require("src.pokemon.Evolution").changeHappiness(mon, "LEVELUP")
       end
+      -- the bar runs up to FULL, the level goes up, then (after the line) the rest of the new level
+      -- fills in from empty -- and only then does the stat window open
+      if ar and expBefore then
+        if levelIndex == 1 then
+          self:expBarNext(expBefore, barLength, true)
+        else
+          self:actNext(function() self.expShown = 0; self.expHold = 0 end)
+          self:expBarNext(nil, barLength, true)
+        end
+      end
+      if hudBattler then
+        self:actNext(function() hudBattler.shownLevel = (lv < mon.level) and lv or nil end)
+      end
       -- r128: the cartridge's GrewToLevelText on Gen 2 (src/ui/Gen2RomLines128.lua)
       self:sayNext(require("src.ui.Gen2RomLines128").grewToLevel(game, name, lv)
         or Strings("%s grew\nto level %d!", name, lv))
+      if ar and expBefore and levelIndex == #levels then
+        self:actNext(function() self.expShown = 0; self.expHold = 0 end)
+        self:expBarNext(nil, finalPixels, false)
+      end
       self:uiNext(function()
         require("src.core.Sound").play(game.data, "Level_Up")
-        return StatBox.new(game, mon, nil, lv)
+        return StatBox.new(game, mon, nil, lv, nil, ar and snapshots and snapshots[levelIndex] or nil)
       end)
       -- After PrintStatsBox, experience.asm reloads the active battler's
       -- wBattleMon and runs DrawHUDsAndHPBars, so its HP bar reflects the
@@ -9783,6 +10058,18 @@ function BattleState:enemyMonFainted()
         end)
         self:actNext(function() self:abilitySwitchIn(self.player) end)
       end)
+      if GameVersion.get() == 'adventure_red'
+          and Weather.nativeVisualWeather(self) == Weather.RAIN then
+        -- A direct KO skips the ordinary residual sweep. Native rain still
+        -- runs after the replacement; a residual sweep already handled this
+        -- turn must not queue a second copy.
+        self:act(function()
+          if Weather.nativeVisualWeather(self) == Weather.RAIN
+              and self.nativeRainUpkeepTurn ~= (self.turnCount or 0) then
+            Weather.upkeep(self)
+          end
+        end)
+      end
       return
     end
     -- ComputeTrainerReward (0E:58D4) sets wBattleReward = the class's base
@@ -9828,6 +10115,11 @@ function BattleState:enemyMonFainted()
     local prize = (self.trainer.baseMoney or 0) * level
     if require("src.core.GameVersion").isGen2() then
       prize = prize * 4
+    end
+    -- Gen 3 pays twice for ONE trainer's double battle (GetTrainerMoneyToGive, BATTLE_TYPE_DOUBLE):
+    -- Adventure Red's Bridgette pays 1656, not 828.
+    if self.double and not self.trainerB and GameVersion.isAdventureRed() then
+      prize = prize * 2
     end
     prize = HeldItems.modifyPrize(self, prize)
     -- PLATINUM PAYS BY ITS OWN RULE, and a Sinnoh trainer record carries no
@@ -9879,13 +10171,18 @@ function BattleState:enemyMonFainted()
     -- _TrainerDefeatedText: "<PLAYER> defeated\nTRAINER!"
     self:sayNext(self:romText("_TrainerDefeatedText", "%s defeated\n%s!", self.game.save.player.name,
                                              self:trainerLabel_()))
+    local nativeVictorySlide = GameVersion.get() == 'adventure_red'
     self:actNext(function()
       self.showEnemyTrainer = self.trainerPic ~= nil
-      if self.showEnemyTrainer then self:slidePic("foe", 64, 16, 2) end
+      if self.showEnemyTrainer then
+        -- Patched controller 0x37F4A: center176+32, x2=96, step=-2.
+        self:slidePic('foe', nativeVictorySlide and 128 or 64,
+          nativeVictorySlide and 32 or 16, 2)
+      end
     end)
     -- the 24-frame scroll-in plus the DelayFrames 40 that follows it
     self.nextInsert = (self.nextInsert or 0) + 1
-    table.insert(self.queue, self.nextInsert, { wait = 64 })
+    table.insert(self.queue, self.nextInsert, { wait = nativeVictorySlide and 48 or 64 })
     if self.endBattleText then
       -- PrintEndBattleText prints one text box; a `para` (\f) inside it
       -- starts a fresh page, which is a message row of its own here (five
@@ -9897,6 +10194,7 @@ function BattleState:enemyMonFainted()
       -- TrainerNamePointers aims those entries at wTrainerName).  The tag
       -- prints once, so a `para` page carries no second copy (#566).
       local tag = self.trainer and self.trainer.name
+      if self.endBattleTextNative then tag = nil end -- ROM payload includes its speaker
       if require("src.core.GameVersion").isGen2() then tag = nil end -- GSC prints the line plainly
       for page in (self.endBattleText .. "\f"):gmatch("(.-)\f") do
         if page ~= "" then
@@ -9928,6 +10226,7 @@ function BattleState:enemyMonFainted()
   -- round 135: Prism's CheckPickup after a won battle (src/battle/Gen2PrismAbilities135.lua)
   -- (round 136: a trainer win already ran it ahead of the prize line)
   if not self.prismPickup136 then pcall(require("src.battle.Gen2PrismAbilities135").pickup, self) end
+  require("src.battle.AdventureRedAbilities").pickup(self)
   self.result = "win"
   -- PLATINUM / HGSS: the last foe going down in the same breath as the last
   -- of the player's own Pokemon (recoil, Explosion, a sandstorm tick) is a
@@ -11106,7 +11405,16 @@ function BattleState:gen3SendOut(battler)
     end
   end
   self.nextInsert = (self.nextInsert or 0) + 1
-  table.insert(self.queue, self.nextInsert, { wait = anim:estimate() })
+  local wait=anim:estimate()
+  local nativeIntro=self.nativePlayerIntroSendOut and battler==self.player
+  if nativeIntro then
+    anim.releaseCry=battler.mon.species
+  end
+  table.insert(self.queue, self.nextInsert, { wait = wait })
+  if nativeIntro then
+    self.nextInsert=self.nextInsert+1
+    table.insert(self.queue,self.nextInsert,{waitSound=function() return anim.crySource end})
+  end
   return true
 end
 
@@ -11510,6 +11818,7 @@ function BattleState:finish()
   -- tutorial returns to its menu.  Do the same before ordinary battle teardown
   -- validates or exposes game.save.party.
   self:restorePokedudeParty()
+  require("src.battle.AdventureRedMega").finished(self)
   if self.payDay and self.result == "win" then
     self.game.save.money = self.game.save.money + self.payDay
     require("src.core.Gen2Money124").cap(self.game) -- r124: Gen 2 MaxMoney
@@ -11696,6 +12005,9 @@ end
 function BattleState:fxHidden(battler)
   local fx = self.fx
   if fx and fx.blink and fx.blink.target == battler and fx.blink.frames > 0 then
+    if fx.blink.total then
+      return math.floor((fx.blink.total-fx.blink.frames)/(fx.blink.half or 4))%2==0
+    end
     return self.frame % 10 < 5
   end
   return false
@@ -11720,6 +12032,9 @@ function BattleState:fxFaintOffset(battler, scale)
   local fx = self.fx
   if self:fxFaintActive(battler) then
     scale = scale or (battler.isPlayer and 2 or 1)
+    if fx.faint.native then
+      return math.ceil(((fx.faint.total or 16)-fx.faint.frames)/2)*8*scale
+    end
     return (Timing.FAINT_SLIDE - fx.faint.frames) * Timing.FAINT_SLIDE_STEP * scale
   end
   return 0
@@ -13048,7 +13363,7 @@ function BattleState:drawPicsLayer(slide, sx, sy, onlySide, skipMenuClip)
   -- Left transparent columns (matted white) are pulled back so opaque
   -- pixels land where hardware's white-on-white columns left them.
   local hidePlayer = self.safari or self:demoHidesPlayer()
-  if onlySide ~= "enemy" and self.showPlayerBack and self.playerBackPic then
+  if onlySide ~= "enemy" and self.showPlayerBack and self.playerBackPic and not self.backUnseen then
     -- Red's (or the old man's) back pic until "Go!"; it stays up for
     -- the whole safari / catch-demo battle like the original
     local img = self:picImage(self.playerBackPic)
@@ -13088,7 +13403,9 @@ function BattleState:drawPicsLayer(slide, sx, sy, onlySide, skipMenuClip)
       love.graphics.draw(img, dx + slide + sx + self:picOffset("back"),
                          dy + sy, 0, s, s)
     end
-  elseif onlySide ~= "enemy"
+  end
+  if onlySide ~= "enemy"
+     and not (self.showPlayerBack and (self.playerBackPic or GameVersion.isAdventureRed()))
      and self.player and self.player.sprite and not hidePlayer
      and not self.sendingOut and not self:fxHidden(self.player)
      -- INSIDE THE BALL.  While the player's send-out ball is still in the
@@ -13339,7 +13656,7 @@ function BattleState:drawHUDs(slide)
       hudTile(0x6E, 112, 64) -- <LV>
       -- round 139: hudLevel139 / hudStats139 hold the level and max HP
       -- AnimateExpBar's PrintPlayerHUD shows mid level-up (Gen2LevelUp139)
-      Font.draw(tostring(self.player.hudLevel139 or self.player.mon.level), 120, 64)
+      Font.draw(tostring(self.player.hudLevel139 or self.player.shownLevel or self.player.mon.level), 120, 64)
     end
     end
     local hudStats = self.player.hudStats139 or self.player.mon.stats
@@ -13592,7 +13909,11 @@ end
 -- by a flat terrain picture.  Every other layer of this screen is already a
 -- method for exactly this reason.
 function BattleState:drawBattleField()
-  if self:gen3Layout() then return Gen3Battle.drawField(self) end
+  if self:gen3Layout() then
+    return require("src.battle.AdventureRedRain").withFade(self, function()
+      Gen3Battle.drawField(self)
+    end)
+  end
   if self:gen4Layout() then return Gen4Battle.drawField(self) end
   -- the classic and widescreen layouts paint their field inside their own
   -- draw, where it has always been

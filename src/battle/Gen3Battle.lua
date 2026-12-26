@@ -358,16 +358,41 @@ function Gen3Battle.windows(battle)
   -- that edge; the prompt starts on tile 0 and the four move slots sit
   -- against the left, so neither moves at all.
   local msg = frameOf(rec.message, nil)
+  if GameVersion.get()=='adventure_red' then msg=message end
+  local prompt=frameOf(rec.prompt,message)
+  local action=shiftBox(frameOf(rec.action,message),battle)
+  if GameVersion.get()=='adventure_red' and prompt then prompt.textX=prompt.textX+2 end -- its text begins two pixels in
+  local content=battle and battle.data and battle.data.adventureRedContent
+  local ui=content and content.namespaces and content.namespaces.ui
+  local textbox=ui and ui['menus.battle_textbox']
+  local offset=GameVersion.get()=='adventure_red' and textbox and textbox.layout
+    and textbox.layout.command_text_offset_y or 0
+  for _,window in ipairs({prompt,action}) do
+    window.row1=window.row1+offset;window.row2=window.row2+offset
+  end
   return {
-    message = msg and spanBox(msg, battle) or message,
-    prompt = frameOf(rec.prompt, message),
-    action = shiftBox(frameOf(rec.action, message), battle),
+    message = msg and (GameVersion.get()=='adventure_red' and msg
+      or spanBox(msg,battle)) or message,
+    prompt = prompt,
+    action = action,
     moves = moves,
   }
 end
 
 function Gen3Battle.strip(battle)
   local consts = battle and battle.data and battle.data.constants
+  if GameVersion.get()=='adventure_red' then
+    local windows=consts and consts.gen3BattleWindows
+    local native=windows and frameOf(windows.message,nil)
+    if native then
+      local content=battle.data.adventureRedContent
+      local ui=content and content.namespaces and content.namespaces.ui
+      local textbox=ui and ui['menus.battle_textbox']
+      local offset=textbox and textbox.layout and textbox.layout.message_text_offset_y or 0
+      native.row1=native.row1+offset;native.row2=native.row2+offset
+      return spanBox(native,battle)
+    end
+  end
   local win = consts and consts.gen3MessageWindow
   if type(win) ~= "table" or not (win.width and win.height) then
     return spanBox(STRIP_FALLBACK, battle)
@@ -466,6 +491,15 @@ local FR_DEEP_WATER = {
   FAST_WATER = true, DEEP_WATER = true, OCEAN_WATER = true,
 }
 
+-- The import only writes gen3Behaviours after a tally that needs Emerald's tables, so an Adventure Red cache has none, and
+-- every wild battle was fought on the PLAIN picture.  These are the numbers its importer gives the grounds asked about below.
+local AR_BEHAVIOURS = {
+  [0x02] = "TALL_GRASS", [0x0B] = "INDOOR_ENCOUNTER", [0x0C] = "MOUNTAIN_TOP", [0x10] = "POND_WATER", [0x12] = "DEEP_WATER",
+  [0x13] = "WATERFALL", [0x15] = "OCEAN_WATER", [0x17] = "SHALLOW_WATER", [0x21] = "SAND", [0x50] = "EASTWARD_CURRENT",
+  [0x51] = "WESTWARD_CURRENT", [0x52] = "NORTHWARD_CURRENT", [0x53] = "SOUTHWARD_CURRENT",
+  [0x5A] = "CYCLING_ROAD_PULL_DOWN_GRASS", [0x5B] = "FAST_WATER",
+}
+
 -- the name the import stage gave the behaviour under the player, or nil
 function Gen3Battle.behaviourUnder(game)
   local ow = game and game.overworld
@@ -479,6 +513,7 @@ function Gen3Battle.behaviourUnder(game)
   if not (ok and byte) then return nil end
   local names = game.data and game.data.constants
                 and game.data.constants.gen3Behaviours
+  if not names and GameVersion.get() == "adventure_red" then names = AR_BEHAVIOURS end
   return names and names[byte] or nil
 end
 
@@ -493,7 +528,7 @@ function Gen3Battle.terrainFor(game)
   local cy = player and (player.cellY or player.y)
   local behaviour = Gen3Battle.behaviourUnder(game)
 
-  if GameVersion.get() == "firered" then
+  if GameVersion.get() == "firered" or GameVersion.get() == "adventure_red" then
     -- BattleSetup_GetTerrainId, in source order.
     if behaviour == "TALL_GRASS"
        or behaviour == "CYCLING_ROAD_PULL_DOWN_GRASS" then
@@ -585,7 +620,10 @@ end
 --
 -- Returns the scene's own name, or nil for MAP_BATTLE_SCENE_NORMAL and for a
 -- cache imported before the stage existed.
-function Gen3Battle.sceneFor(game)
+function Gen3Battle.sceneFor(game, battle)
+  local rows = game and game.data and game.data.constants and game.data.constants.gen3BattleScenes
+  local class = battle and battle.kind == "trainer" and battle.trainer and tonumber(battle.trainer.class)
+  if class and type(rows) == "table" and rows.classes and rows.classes[class] then return rows.classes[class] end
   local ow = game and game.overworld
   local def = ow and ow.map and ow.map.def
   local index = def and tonumber(def.battleScene)
@@ -607,7 +645,7 @@ function Gen3Battle.backdrop(battle)
   local scenes = constants and constants.gen3BattleScenes
   local scene = battle and battle.gen3Scene
   if scene == nil then
-    scene = Gen3Battle.sceneFor(battle and battle.game) or false
+    scene = Gen3Battle.sceneFor(battle and battle.game, battle) or false
     if battle then battle.gen3Scene = scene end
   end
   if scene and type(scenes) == "table" and type(scenes.images) == "table" then
@@ -645,6 +683,17 @@ end
 -- Lives on Font now: the party screen needs exactly the same cut, and two
 -- copies of it would drift.
 local function fitName(text, pixels) return Font.fit(text, pixels) end
+
+-- Imported Adventure Red data can contain move ids that are not present in
+-- the retail FireRed move table. Keep those ids visible in the move chooser
+-- while the content manifest is completed instead of drawing a blank label
+-- or exposing a raw numeric value to the font layer.
+local function moveLabel(data, id)
+  local def = data and data.moves and data.moves[id]
+  if def and def.name then return def.name end
+  if type(id) == "number" then return ("MOVE_%03d"):format(id) end
+  return id or ""
+end
 
 local function saveScissor()
   if not love.graphics.getScissor then return nil end
@@ -822,7 +871,22 @@ local function hudExpStrip(record)
   local row = geo and geo.player
   local exp = row and row.exp
   if exp and exp.x and exp.y and exp.w then return exp end
+  -- THE IMPORT DID NOT FIND THE GROOVE on Adventure Red's player panel, so the EXP bar was
+  -- never drawn and never visibly filled.  Measured off the extracted panel
+  -- (battle/hud/player.png): the two-row dotted groove starts at (32, 35) and runs 64 pixels.
+  if require("src.core.GameVersion").get() == "adventure_red" then
+    return { x = 32, y = 35, w = 64, fallback = true }
+  end
   return nil
+end
+
+-- how many rows of the EXP ramp tile sit above the groove it fills (read off the empty frame
+-- by the import; 3 on the tile it makes) -- the import leaves it out with the groove.
+local function hudExpTop(record)
+  local top = record and record.bars and tonumber(record.bars.expTop)
+  if top then return top end
+  local place = hudExpStrip(record)
+  return (place and place.fallback) and 3 or 0
 end
 
 -- THE GENDER SYMBOL, and the ink the cartridge prints it in.
@@ -896,14 +960,15 @@ local function levelAt(battle, battler, x, y, text)
   elseif battler.shownStatus then
     Font.draw(battle:statusLabel({ status = battler.shownStatus }), x, y)
   else
-    Font.draw("Lv" .. tostring(battler.mon.level), x, y)
+    Font.draw("Lv" .. tostring(battler.shownLevel or battler.mon.level), x, y)
   end
 end
 
-local function drawStatusPanel(battle, battler, x, y, player)
+-- `small`: the double battle's own panel, a name, a level and the HP bar (no numbers, no EXP)
+local function drawStatusPanel(battle, battler, x, y, player, small)
   local record = hudRecord(battle)
   local images = record and record.images or {}
-  local panel = hudImage(player and images.player or images.opponent)
+  local panel = small or hudImage(player and images.player or images.opponent)
 
   if not panel then
     -- NO CARTRIDGE PANEL: a cache imported before the stage existed.  The old
@@ -987,7 +1052,17 @@ local function drawStatusPanel(battle, battler, x, y, player)
     local badge = statusBadge(record, battle, battler)
     local label = hudImage(record.bars and record.bars.label)
     love.graphics.setColor(1, 1, 1, 1)
-    if badge then
+    local leftBorder = hudImage(record.bars and record.bars.leftBorder)
+    if badge and not player and leftBorder
+       and GameVersion.get() == "adventure_red" then
+      -- UpdateStatusIconInHealthbox, foe side: the three status tiles go into
+      -- the healthbox at tile 0x11 (8,16), left of the bar -- not over it --
+      -- and the bar's "HP" tiles become transparent + its left border.
+      -- Drawing the 24-pixel badge on the 16-pixel label covered "HP" and
+      -- the start of the bar.
+      love.graphics.draw(badge, x + 8, y + 16)
+      love.graphics.draw(leftBorder, x + win.label.x + 8, y + win.label.y)
+    elseif badge then
       love.graphics.draw(badge, x + win.label.x, y + win.label.y)
     elseif label then
       love.graphics.draw(label, x + win.label.x, y + win.label.y)
@@ -1005,11 +1080,12 @@ local function drawStatusPanel(battle, battler, x, y, player)
     end
     -- "{LV_2}" then the number left-aligned, shifted right five pixels for
     -- every digit short of three
-    local digits = #tostring(battler.mon.level)
+    local digits = #tostring(battler.shownLevel or battler.mon.level)
     levelAt(battle, battler, x + win.level.x + 5 * (3 - digits),
-            y + win.level.y, "Lv" .. tostring(battler.mon.level))
+            y + win.level.y, "Lv" .. tostring(battler.shownLevel or battler.mon.level))
+    require("src.battle.AdventureRedMega").drawMark(battle, battler, x + win.level.x + 5 * (3 - digits) - 9, y + win.level.y + 3)
 
-    if player and win.hpCurrent and win.hpMax then
+    if player and not small and win.hpCurrent and win.hpMax then
       -- both right-aligned in three digit cells, the current one with its
       -- slash, exactly as ConvertIntToDecimalStringN pads them
       local cell = Font.width("0")
@@ -1019,7 +1095,7 @@ local function drawStatusPanel(battle, battler, x, y, player)
                 y + win.hpCurrent.y)
       Font.draw(max, x + win.hpMax.x + cell * (3 - #max), y + win.hpMax.y)
     end
-    if player then
+    if player and not small then
       local exp = hudImage(record.bars and record.bars.exp)
       local place = hudExpStrip(record)
       if exp and place then
@@ -1028,7 +1104,7 @@ local function drawStatusPanel(battle, battler, x, y, player)
           local okFill, value = pcall(battle.expFraction, battle)
           filledExp = (okFill and tonumber(value)) or 0
         end
-        local top = (record.bars and tonumber(record.bars.expTop)) or 0
+        local top = hudExpTop(record)
         drawRamp(exp, x + place.x, y + place.y - top, math.floor(place.w / 8),
                  math.floor(place.w * math.max(0, math.min(1, filledExp))))
       end
@@ -1105,7 +1181,7 @@ local function drawStatusPanel(battle, battler, x, y, player)
   -- the status has to displace it to, and Emerald shows both.
   local level = (not badge) and battler.shownStatus
     and battle:statusLabel({ status = battler.shownStatus })
-    or ("Lv" .. tostring(battler.mon.level))
+    or ("Lv" .. tostring(battler.shownLevel or battler.mon.level))
   local levelW = Font.width(level)
   -- THE GENDER SYMBOL, which goes on the end of the name and not in a slot
   -- of its own -- the cartridge appends it to the nickname before it prints.
@@ -1165,7 +1241,7 @@ local function drawStatusPanel(battle, battler, x, y, player)
       -- groove's top puts the bar under the groove.  The import reads that
       -- offset off the empty frame and proves it by the row count matching
       -- the groove's; with no offset in the record this draws where it did.
-      local top = (record.bars and tonumber(record.bars.expTop)) or 0
+      local top = hudExpTop(record)
       drawRamp(exp, x + place.x, y + place.y - top,
                math.floor(place.w / 8),
                math.floor(place.w * math.max(0, math.min(1, filled))))
@@ -1416,16 +1492,28 @@ Gen3Battle.HUD_PLACE_FALLBACK = {
 -- of the extra width, keeping the cartridge's own margin from each edge.  No
 -- new number: this is the same pair of places, measured from the same two
 -- edges, on a screen that has more room between them.
-function Gen3Battle.hudPlace(constants, which, height, extra)
+function Gen3Battle.hudPlace(constants, which, height, extra, content)
   local fb = Gen3Battle.HUD_PLACE_FALLBACK[which]
   local d = (which == "player") and math.floor(tonumber(extra) or 0) or 0
+  local ui = content and content.namespaces and content.namespaces.ui
+  local native = ui and ui['menus.battle_hud']
+  local anchor = native and native.layout and native.layout[which]
+  if GameVersion.get() == 'adventure_red' and anchor then
+    return anchor.x + d, anchor.y
+  end
   local coords = constants and constants.gen3BattlerCoords
   local key = which == "player" and "singlesPlayer" or "singlesOpponent"
   local pos = coords and coords.healthbox and coords.healthbox[key]
-  if not pos then return fb.x + d, fb.y end
-  -- pos1 is the sprite's CENTRE and a healthbox is two 64-wide sprites side
-  -- by side, so the panel's corner is pos1 minus half of the FIRST one
-  return pos.x - 32 + d, pos.y - math.floor((height or fb.height) / 2)
+  local x, y
+  if not pos then
+    x, y = fb.x + d, fb.y
+  else
+    -- pos1 is the sprite's CENTRE and a healthbox is two 64-wide sprites side
+    -- by side, so the panel's corner is pos1 minus half of the FIRST one
+    x, y = pos.x - 32 + d,
+      pos.y - math.floor((height or fb.height) / 2)
+  end
+  return x, y
 end
 
 local function healthboxAt(battle, key, panel, fx, fy)
@@ -1436,7 +1524,8 @@ local function healthboxAt(battle, key, panel, fx, fy)
     local okH, got = pcall(panel.getHeight, panel)
     if okH and type(got) == "number" then h = got end
   end
-  return Gen3Battle.hudPlace(constants, which, h, Gen3Battle.extra(battle))
+  return Gen3Battle.hudPlace(constants, which, h, Gen3Battle.extra(battle),
+    battle.data and battle.data.adventureRedContent)
 end
 
 local function drawHUDs(battle, slide)
@@ -1454,6 +1543,7 @@ local function drawHUDs(battle, slide)
       and not battle.showPlayerBack and slide == 0 then
     local x, y = healthboxAt(battle, "singlesPlayer",
                              hudImage(images.player), 112, 64)
+    require("src.battle.AdventureRedMega").drawButton(battle, battle.player, x, y + 1)
     drawStatusPanel(battle, battle.player, x, y, true)
   end
   -- ...AND THE OTHER TWO PANELS.
@@ -1468,11 +1558,14 @@ local function drawHUDs(battle, slide)
   -- EXP bar, which is why the cartridge ships five healthbox blobs and not
   -- two.
   if double and slide == 0 then
+    -- the Kanto cartridges (and Adventure Red) draw all four on the small panels
+    local version = GameVersion.get()
+    local small = version == "adventure_red" and images.playerDoubles and images.opponentDoubles
     local pairs_ = {
-      { pos = 0, key = "playerLeft",    img = images.player,        player = true },
+      { pos = 0, key = "playerLeft",    img = small and images.playerDoubles or images.player, player = true },
       { pos = 2, key = "playerRight",   img = images.playerDoubles
                                               or images.player,     player = true },
-      { pos = 1, key = "opponentLeft",  img = images.opponent,      player = false },
+      { pos = 1, key = "opponentLeft",  img = small and images.opponentDoubles or images.opponent, player = false },
       { pos = 3, key = "opponentRight", img = images.opponentDoubles
                                               or images.opponent,   player = false },
     }
@@ -1540,10 +1633,11 @@ local function drawHUDs(battle, slide)
           -- left-hand pair (44 and 32) and stay put.
           local edge = row.player and Gen3Battle.extra(battle) or 0
           local px, py = pos.x - 32 + edge, pos.y - math.floor(h / 2)
-          drawStatusPanel(battle, b, px, py, row.player)
+          if row.player then require("src.battle.AdventureRedMega").drawButton(battle, b, px, py - 2) end
+          drawStatusPanel(battle, b, px, py, row.player, small and panel or nil)
           if b == aimed and math.floor((battle.frame or 0) / 8) % 2 == 0 then
             love.graphics.setColor(1, 1, 0.3, 1)
-            love.graphics.rectangle("line", px - 1, py - 1, 66, h + 2)
+            love.graphics.rectangle("line", px - 1, py - 1, small and 104 or 66, h + 2)
             love.graphics.setColor(1, 1, 1, 1)
           end
         end
@@ -1955,6 +2049,7 @@ local function drawCommandMenu(battle)
   -- parked in battle.player as a placeholder -- so it is left unasked there,
   -- exactly as the classic layout leaves it.
   local record = Gen3Battle.menuRecord(battle)
+  if not battle.demo then require("src.ui.ArMoveHint").buttons(battle, s) end   -- Adventure Red: "R  Great Ball x3"
   if not battle.demo then
     -- THE QUESTION SITS ON THE TEAL HALF, so it takes the message's colours;
     -- the four actions sit in the framed box beside it and take the menu's.
@@ -2021,6 +2116,19 @@ local function drawMoveDetails(battle, move, panelDrawn)
   if not def then return end
   local maxPP = def.pp + (move.ppUps or 0) * math.floor(def.pp / 5)
   local x = (tx + 1) * 8
+  if GameVersion.get() == "adventure_red" and w.moves then
+    -- sTextOnWindowsInfo_Normal (0x3FEB64), windows 7 to 10: "PP" and "Type/" in the small face, the count in the
+    -- normal one ten pixels into a window three tiles on
+    shadowed(battle, "menu", function(dx, dy)
+      Font.draw(("%2d/%2d"):format(move.pp or 0, maxPP), x + 34 + dx, s.row1 + dy)
+      local faced = Font.pushFace("small")
+      Font.draw("PP", x + dx, s.row1 + dy)
+      Font.draw(fitName("Type/" .. tostring(TypeChart.displayName(def.type)):lower():gsub("^%l", string.upper), 64), x + dx, s.row2 + dy)
+      if faced then Font.popFace() end
+    end)
+    require("src.ui.ArMoveHint").mark(battle, move, x + 15, s.row1 + 3)
+    return
+  end
   shadowed(battle, "menu", function(dx, dy)
     Font.draw(("PP %2d/%2d"):format(move.pp or 0, maxPP), x + dx, s.row1 + dy)
     Font.draw(fitName(TypeChart.displayName(def.type), 56), x + dx, s.row2 + dy)
@@ -2055,14 +2163,13 @@ local function drawMoveGrid(battle, moves, selected)
   shadowed(battle, "menu", function(dx, dy)
     for i, move in ipairs(moves or {}) do
       local slot = slotAt(i)
-      local def = battle.data.moves[move.id]
       -- THE MOVE NAMES ARE SET IN FONT_NARROW (Emerald's battle text table
       -- gives B_WIN_MOVE_NAME_1..4 the narrow face), which is how THUNDERBOLT
       -- fits its eight-tile window on the cartridge; drawn in the dialogue face
       -- it was cut to "THUNDERBO.". A cache with no narrow face (FireRed's)
       -- draws exactly as it always did.
-      local faced = Font.pushFace("narrow")
-      Font.draw(fitName(def and def.name or move.id or "", 64),
+      local faced = Font.pushFace(GameVersion.get() == "adventure_red" and "small" or "narrow") -- windows 3 to 6 of the same table
+      Font.draw(fitName(moveLabel(battle.data, move.id), 64),
                 slot.textX + dx, slot.row1 + dy)
       if faced then Font.popFace() end
     end
@@ -2077,7 +2184,12 @@ local function drawMoveMenu(battle)
   -- and the second pass is for the partner; drawing `battle.player`'s moves
   -- both times is what made it look like the same question asked again.
   local chooser = (battle.menuBattler and battle:menuBattler()) or battle.player
+  if battle.arMoveInfo and chooser.curMoves[battle.moveIndex] then   -- Adventure Red: L held shows the move's page
+    local s = Gen3Battle.strip(battle)
+    return require("src.ui.ArMoveHint").page(battle, chooser.curMoves[battle.moveIndex], s)
+  end
   drawMoveGrid(battle, chooser.curMoves, battle.moveIndex)
+  require("src.ui.ArMoveHint").buttons(battle, Gen3Battle.strip(battle), true)
   if battle.moveSwapIndex then
     local w = Gen3Battle.windows(battle)
     local slot = w.moves and w.moves[battle.moveSwapIndex]
@@ -2121,7 +2233,8 @@ local function drawTargetPrompt(battle)
 end
 
 local function drawTextArea(battle)
-  if battle.phase == "messages" and (battle.current or battle.animPlaying) then
+  if battle.phase == "messages" and (battle.current or battle.animPlaying
+      or GameVersion.get()=='adventure_red') then
     drawMessageBox(battle)
   elseif battle.phase == "menu" then
     drawCommandMenu(battle)
@@ -2197,7 +2310,7 @@ Gen3Battle.ENEMY_REGION_DY =
 -- cuts the HUD layer on the row between them, both off these numbers.
 -- Absent: the cartridge's own width, which is what this answered before the
 -- option reached Hoenn.
-function Gen3Battle.geometry(classic, constants, width)
+function Gen3Battle.geometry(classic, constants, width, content)
   local c = classic or {}
   local ca = c.anchor or Gen3Battle.CLASSIC_ANCHOR
   local surface = math.floor(tonumber(width) or Gen3Battle.WIDTH)
@@ -2237,10 +2350,10 @@ function Gen3Battle.geometry(classic, constants, width)
     -- from the SAME hudPlace the drawing uses, so the published geometry and
     -- the screen cannot say different things
     hudRect = (function()
-      local ex, ey = Gen3Battle.hudPlace(constants, "opponent", 32, extra)
+      local ex, ey = Gen3Battle.hudPlace(constants, "opponent", 32, extra, content)
       -- the player's single-battle panel is the tall one, 64 rather than 32:
       -- it is the only healthbox with an EXP bar under it
-      local px, py = Gen3Battle.hudPlace(constants, "player", 64, extra)
+      local px, py = Gen3Battle.hudPlace(constants, "player", 64, extra, content)
       return { enemy = { ex, ey, 14 * 8, 4 * 8 },
                player = { px, py, 15 * 8, 5 * 8 } }
     end)(),
@@ -2570,10 +2683,16 @@ end
 -- It goes on over the ground and under the Pokemon, which is where the
 -- hardware's weather layer sits.
 function Gen3Battle.drawWeather(battle)
+  -- Adventure Red's map-rain script owns this battle layer and its exact
+  -- sprite lifetime. Keep the reconstructed Gen 3 weather field for every
+  -- other profile and for move-created weather.
+  if battle and battle.nativeRain and battle.nativeRain.active then return end
   -- both modules are resolved once and kept; this ran two requires and four
   -- pcalls on every battle frame, weather or not
   local Weather = weatherMod()
   if not (Weather and Weather.current) then return end
+  if require('src.core.GameVersion').get() == 'adventure_red'
+      and Weather.nativeVisualWeather(battle) == Weather.RAIN then return end
   local okW, current = pcall(Weather.current, battle)
   if not (okW and current) then return end
   local Gen3Weather = fieldWeatherMod()
@@ -2720,7 +2839,7 @@ function Gen3Battle.platforms(battle)
   local scenes = constants and constants.gen3BattleScenes
   local scene = battle and battle.gen3Scene
   if scene == nil then
-    scene = Gen3Battle.sceneFor(battle and battle.game) or false
+    scene = Gen3Battle.sceneFor(battle and battle.game, battle) or false
     if battle then battle.gen3Scene = scene end
   end
   if scene and type(scenes) == "table" and type(scenes.images) == "table" then
@@ -2737,6 +2856,20 @@ function Gen3Battle.platforms(battle)
     path = record.images[terrain] or record.images.PLAIN
   end
   local measured = path and measurePlatforms(path)
+  -- FireRed's plain field is deliberately dithered all the way to both
+  -- edges.  The generic scan above then sees the dither as one very wide
+  -- "platform" and returns two centres near the middle of the screen.  The
+  -- cartridge's sBattlerCoords table is the authoritative answer for this
+  -- terrain: foe 175.5, player 63.5.  Keep measurement for custom scenes and
+  -- other backdrops, but reject this impossible same-side pair before it
+  -- reaches picPlacement and puts the player's sprite under its HUD.
+  if measured and GameVersion.isAdventureRed() then
+    local foe, own = measured.opponent, measured.player
+    if not (foe and own and foe.x >= 140 and own.x <= 100
+            and foe.x - own.x >= 60) then
+      measured = nil
+    end
+  end
   local spots = measured or Gen3Battle.PLATFORM_FALLBACK
   -- BATTLE LAYOUT = WIDE: the background is drawn at fieldOffset rather than
   -- at 0 (Gen3Battle.drawField), and these places are measured in the
@@ -2793,6 +2926,36 @@ end
 -- species that never touch the ground.
 function Gen3Battle.picPlacement(battle, battler, img, path, scale)
   scale = scale or 1
+  if GameVersion.get() == 'adventure_red' then
+    local data=battle.data or {}
+    local constants=data.constants or {}
+    local species=battler.species or (battler.mon and battler.mon.species)
+    local def=data.pokemon and data.pokemon[species]
+    local pic=def and (battler.isPlayer and def.backPicCoords or def.frontPicCoords)
+    local coords=constants.gen3BattlerCoords
+    local row=coords and ((battle.isDouble and battle:isDouble()) and coords.doubles or coords.singles)
+    local position=tonumber(battler.position) or (battler.isPlayer and 0 or 1)
+    local centre=row and row[position+1]
+    if not species and position<2 then
+      local content=data.adventureRedContent
+      local ui=content and content.namespaces and content.namespaces.ui
+      local trainers=ui and ui['battle.trainer_positions']
+      local anchor=trainers and trainers[battler.isPlayer and 'player' or 'opponent']
+      if anchor then
+        return anchor.x+Gen3Battle.fieldOffset(battle)-img:getWidth()*scale/2,
+          anchor.y-img:getHeight()*scale/2
+      end
+    end
+    if pic and centre then
+      -- Native OBJ position: battler centre plus the species' own offset,
+      -- minus foe elevation and the sprite's centre-to-corner vector.
+      -- Transparent sprite padding is part of this coordinate system.
+      local elevation=not battler.isPlayer and constants.gen3Elevation
+      local lift=elevation and elevation[species] or 0
+      return centre.x + Gen3Battle.fieldOffset(battle) - img:getWidth()*scale/2,
+        centre.y + (pic.yOffset or 0) - lift - img:getHeight()*scale/2
+    end
+  end
   local spots = Gen3Battle.platforms(battle)
   local spot = battler.isPlayer and spots.player or spots.opponent
   -- AND IN A DOUBLE, WHICH OF THE TWO PLACES ON THAT SIDE.
@@ -3024,6 +3187,7 @@ function Gen3Battle.draw(battle)
   local g = love.graphics
   battle:drawBattleField()
   if battle.blankForAskName then return end
+  require("src.battle.AdventureRedRain").draw(battle)
 
   local fx = battle.fx
   local sx = (fx and fx.shakeX) or 0
@@ -3074,16 +3238,19 @@ function Gen3Battle.draw(battle)
   -- priority-2 OBJ battlers, so draw that copied layer before the pic pass;
   -- BattleState suppresses only the attacker-side OBJ sprites that monbg moved
   -- into BG1/BG2.
-  if battle.drawGen3MonBg then battle:drawGen3MonBg("pre") end
-  battle.wideRegion = true
-  local composited, residual = Gen3Battle.drawMoveOamObjects(battle, slide, sx, sy)
-  if not composited then
-    battle._gen3OamResidual = residual
-    battle:drawPicsLayer(slide, sx, sy, nil, true)
-  else
-    battle._gen3OamResidual = nil
+  local function drawBattlers()
+    if battle.drawGen3MonBg then battle:drawGen3MonBg("pre") end
+    battle.wideRegion = true
+    local composited, residual = Gen3Battle.drawMoveOamObjects(battle, slide, sx, sy)
+    if not composited then
+      battle._gen3OamResidual = residual
+      battle:drawPicsLayer(slide, sx, sy, nil, true)
+    else
+      battle._gen3OamResidual = nil
+    end
+    battle.wideRegion = nil
   end
-  battle.wideRegion = nil
+  require("src.battle.AdventureRedRain").withFade(battle, drawBattlers)
 
   -- MEMENTO forces every battler OBJ to priority 3 while its black copied BG
   -- remains priority 2.  The shadow therefore belongs above the Pokemon but

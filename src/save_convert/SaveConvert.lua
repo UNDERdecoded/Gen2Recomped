@@ -210,6 +210,20 @@ local function ensureData(gameVersion)
       if not layout then
         return nil, "this ROM cache has no Gen 3 save layout -- re-import the ROM"
       end
+      -- Adventure Red caches created before Pokedex import support do not carry this
+      -- part of the save layout.  The offsets are fixed by FireRed's own
+      -- SaveBlock structs and are also emitted by the current extractor.  Fill
+      -- them here as a compatibility bridge so an old app slot whose retained
+      -- rawImport bytes need migration can be repaired before the user has
+      -- re-imported the ROM; the next ROM import writes the same fields into
+      -- data/generated/save_layout.lua permanently.
+      if GameVersion.isAdventureRed(gameVersion) and type(layout.fields) == "table"
+         and type(layout.fields.pokedex) ~= "table" then
+        layout.fields.pokedex = {
+          nationalMagic = 0x01B, owned = 0x028, seen = 0x05C,
+          bytes = 0x34, count = 386, seen1 = 0x05F8, seen2 = 0x3A18,
+        }
+      end
       Gen3Save.setLayout(layout, layout.substructOrders, layout.fields, gameVersion)
       local cm = loadCacheTable(gameVersion, GEN3_CHARMAP[2])
                  or loadTable(GEN3_CHARMAP[1], GEN3_CHARMAP[2])

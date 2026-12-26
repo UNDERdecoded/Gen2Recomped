@@ -68,6 +68,19 @@ local OverworldState = { isOpaque = true, isOverworld = true }
 
 local Game -- set on enter (avoids circular require at load time)
 
+-- Select the era from original story state. A downstairs/town warp does not
+-- end the childhood flashback, and returning to the bedroom cannot rewind it.
+local function applyAdventureRedPlayerRole()
+  if GameVersion.get() ~= "adventure_red" then return end
+  local data = Game and Game.data
+  local field = data and data.field
+  if type(field) ~= "table" then return end
+  local phase, walkId = require("src.world.AdventureRedStoryPhase")
+    .applyPlayerRole(data, Game.save)
+  Logger.info("adventure red player role: %s -> %s",
+              phase, walkId)
+end
+
 -- AN EMPTY PLOT DRAWS NOTHING, asked once per entity per frame.  Written
 -- with `pcall(function() ... require(...) ... end)` this was a closure, a
 -- pcall frame and a package.loaded lookup for every entity on the map, sixty
@@ -336,8 +349,19 @@ local function objectVisible(save, mapId, obj)
   -- that flag is set (the Elm's Lab officer, the Cherrygrove rival, ...).
   -- obj.hidden already carries the new game state, so only an explicit
   -- set/clear by a script overrides it.
-  if obj.eventFlag and save.flags and save.flags[obj.eventFlag] ~= nil then
-    visible = not save.flags[obj.eventFlag]
+  -- Adventure Red's FLAG_G3_0020 is a shared "starts hidden" placeholder, not a
+  -- per-object flag: only the object's own spawn record counts (see addobject
+  -- in Gen3Commands).
+  local ownFlag = obj.eventFlag
+  local placeholder = ownFlag == "FLAG_G3_0020" and GameVersion.get() == "adventure_red"
+  if placeholder then
+    -- ...so such an object is there only while a script has spawned it
+    ownFlag = nil
+    local slot = save.gen3Spawned and save.gen3Spawned[mapId]
+    visible = (slot and obj.index and slot[obj.index]) == true
+  end
+  if ownFlag and save.flags and save.flags[ownFlag] ~= nil then
+    visible = not save.flags[ownFlag]
   end
   -- AN OBJECT THE MAP'S OWN SCRIPTS SPAWN IS NOT THERE UNTIL THEY DO.
   --
@@ -357,9 +381,9 @@ local function objectVisible(save, mapId, obj)
   local scripted = spawnList and spawnList[mapId]
   local spawnRestored = Game and Game.data and Game.data.map_scripts
                         and Game.data.map_scripts.restored
-  if scripted and obj.index and scripted[obj.index] then
+  if scripted and obj.index and scripted[obj.index] and not placeholder then
     -- an explicit toggle by a script wins; nothing else does
-    local told = obj.eventFlag and save.flags and save.flags[obj.eventFlag]
+    local told = ownFlag and save.flags and save.flags[ownFlag]
     local slot = save.gen3Spawned and save.gen3Spawned[mapId]
     local here = slot and obj.index and slot[obj.index]
     -- ...AND AN OBJECT THE MAP PUTS BACK ON ARRIVAL STARTS ON IT.
@@ -380,7 +404,7 @@ local function objectVisible(save, mapId, obj)
       visible = not told
     elseif here ~= nil then
       visible = here
-    elseif obj.eventFlag and GameVersion.get() == "firered" then
+    elseif ownFlag and GameVersion.isFireRed() then
       -- An object with its OWN hide flag is spawned at map load whenever
       -- that flag is clear; an addobject somewhere else on the map does not
       -- change that. FireRed's lab rival is exactly this: present from the
@@ -448,7 +472,8 @@ local function objectVisible(save, mapId, obj)
   if visible and obj.varSprite then
     local ok, filled = pcall(function()
       return require("src.script.Gen3Commands").objectSprite(save,
-                                                            obj.varSprite)
+                                                            obj.varSprite,
+                                                            obj.graphicsBank)
     end)
     if not (ok and filled) then visible = false end
   end
@@ -646,6 +671,8 @@ local function resolveGraphicsVar(save, obj)
     end
     return obj
   end
+  -- Sinnoh's rule only: in Kanto and Hoenn 101..117 are ordinary pictures
+  if GameVersion.isAdventureRed() then return obj end
   local first = GFX_VAR_FIRST
   if not id or id < first or id > first + (GFX_VAR_LAST - GFX_VAR_FIRST) then return obj end
   local vars = save and save.gen4Vars
@@ -895,6 +922,12 @@ function OverworldState.computeNeighbors(maps, rootId, hops, reachW, reachH)
     for dir, first in pairs(cur.def.connections or {}) do
     for _, conn in ipairs(first.list or { first }) do
       local destDef = NEIGHBOUR_DIRS[dir] and maps[conn.map]
+      -- A render-only strip is edge art for ONE map: the cartridge draws a
+      -- map's direct connections only, so placing a strip beside a
+      -- neighbour laid Route 1's rows over Pallet's own body.
+      if destDef and destDef.renderOnly and cur.def ~= rootDef then
+        destDef = nil
+      end
       if destDef and not placed[conn.map] then
         placed[conn.map] = true
         local ox, oy
@@ -909,7 +942,19 @@ function OverworldState.computeNeighbors(maps, rootId, hops, reachW, reachH)
           ox, oy = cur.def.width * cp, conn.offset * cp
         end
         ox, oy = cur.ox + ox, cur.oy + oy
-        if cur.hops + 1 <= hops or inReach(destDef, ox, oy) then
+        -- A map reached through ANOTHER map may not lie over the one the
+        -- player is on.  Adventure Red's garden joins both Pallet Town (east)
+        -- and Route 1 (north), and those two do not tile: placed two hops out,
+        -- Route 1's bottom rows covered Pallet's north-west corner with trees.
+        -- The cartridge draws direct connections only.
+        local covers = GameVersion.isAdventureRed() and cur.def ~= rootDef and rootDef
+          and ox < rootDef.width * blockPx(rootDef)
+          and ox + destDef.width * dp > 0
+          and oy < rootDef.height * blockPx(rootDef)
+          and oy + destDef.height * dp > 0
+        if covers then
+          placed[conn.map] = nil
+        elseif cur.hops + 1 <= hops or inReach(destDef, ox, oy) then
           table.insert(out, { id = conn.map, ox = ox, oy = oy })
           if cur.hops + 1 < hops or inReach(destDef, ox, oy) then
             table.insert(queue,
@@ -1022,6 +1067,7 @@ function OverworldState:enter(mapId, x, y, facing)
   self.camera = Camera.new()
   self.runner = ScriptRunner.new(Game, self)
   self.scriptMoves = {}
+  self.scriptEmotes = {}
   self.pendingScripts = {}
   self.parallelRunners = {}
   self.parallelQueue = {}
@@ -1092,6 +1138,7 @@ function OverworldState:stampClosedDoors()
 end
 
 function OverworldState:setMap(mapId, x, y, facing, opts)
+  self.fieldTint = self.fieldTintNext   -- Adventure Red's flashbacks (g3_field_tint)
   -- BLACK / WHITE'S ARRIVAL GUARD: the warp you land on stays disarmed until
   -- you step off it (see checkGen4EntranceWarp's gen5 branch)
   self.gen5ArrivalMap, self.gen5ArrivalX, self.gen5ArrivalY = mapId, x, y
@@ -1152,11 +1199,16 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
     end
   end
   local fromMapId = self.map and self.map.id
+  -- a map load frees every window and sprite, so a picture the script left up goes with the old map (Adventure Red's
+  -- Route 7 warps to Saffron under Golduck's; it stayed on top here and nothing below it ran any more)
+  if self.pokepicBox and GameVersion.get() == "adventure_red" then self.pokepicBox:remove() end
   -- the header being left, for Platinum's area sign (which compares names)
   local fromHeader = self.map and self.map.def and self.map.def.header
   if fromMapId then
     Runtime.emit("map.exited", { mapId = fromMapId, toMapId = mapId })
   end
+  -- Keep the original story era when the map creates or reuses the player.
+  applyAdventureRedPlayerRole()
   -- ambient choreography is per-map: parallel runners die here, and the
   -- departing map's queued scripts go with them unless the enqueuer
   -- asked to persist across the warp
@@ -1313,6 +1365,14 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   -- visit's patches have to go first: a Ruins of Alph wall that the callback
   -- closed would otherwise stay closed after the puzzle is solved.
   if self.map:clearBlockPatches() then self.map.renderer:rebuild() end
+  -- Adventure Red's patched upstairs bedroom arrives with the two upper TV
+  -- cells in their grass state in the exported layout.  The cartridge's live
+  -- tilemap uses the TV casing states; apply that scoped, source-ID-guarded
+  -- correction before the first frame is drawn.
+  if GameVersion.get() == "adventure_red" then
+    local fixed = require("src.world.AdventureRedVisuals").apply(self.map)
+    if fixed > 0 then self.map.renderer:rebuild() end
+  end
   -- STRENGTH deactivates on every real map load (home/overworld.asm
   -- EnterMap -> ResetUsingStrengthOutOfBattleBit clears BIT_STRENGTH_ACTIVE
   -- of wStatusFlags1).  setMap is the single choke point for every map-id
@@ -1534,9 +1594,12 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   -- templates are reloaded and only then are objects spawned from them, so a
   -- clear after the spawn would leave the stale placement standing for one
   -- more visit -- which for this report is the visit the player is in.
+  -- Adventure Red warps the player to the map he is already on in the middle of a scene (Cinnabar's Moltres), and the
+  -- cartridge loads the map afresh for it: templates, objects and all (measured in the patched ROM).
+  local arWarpHere = GameVersion.get() == "adventure_red" and fromMapId == mapId and not (opts and opts.via == "reload")
   if GameVersion.isGen3() and Game and Game.save
      and Game.save.gen3ObjectHomes
-     and (fromMapId ~= mapId or (opts and opts.via == "boot")) then
+     and (fromMapId ~= mapId or arWarpHere or (opts and opts.via == "boot")) then
     Game.save.gen3ObjectHomes[mapId] = nil
   end
 
@@ -1549,13 +1612,16 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   -- .loadSpriteData).
   if not ((opts and opts.seamless and self.npcPool)
       or (GameVersion.isGen3() and fromMapId == mapId and self.npcPool
-          and not (opts and opts.via == "boot"))) then
+          and not arWarpHere and not (opts and opts.via == "boot"))) then
     self.npcPool = {}
     -- LoadMapObjects re-reads every object_event from ROM, so a `moveobject`
     -- from the last visit does not survive the reload
     self.npcPlacement = nil
     self.npcResumeCell = nil
   end
+  -- LoadMapFromWarp clears the scratch flags BEFORE the new map's objects are looked at: a rock broken on Seafoam
+  -- Island (FLAG_G3_0011) otherwise took the rock with the same flag in the next cave with it
+  if GameVersion.get() == "adventure_red" and (fromMapId ~= mapId or arWarpHere) then self:clearGen3TempFlags() end
   self.npcs = {}
   -- LoadMapObjects is where the ROM evaluates the time-of-day mask, and the
   -- only place it does (LoadObjectMasks has one caller) -- so pin the period
@@ -1583,9 +1649,31 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
     -- ...and Gen 3's, which is the same idea for the same reason: a
     -- `removeobject` with no event flag behind it lasts as long as the map
     -- stays loaded and no longer.
-    if not (GameVersion.isGen3() and fromMapId == mapId
+    if not (GameVersion.isGen3() and fromMapId == mapId and not arWarpHere
             and not (opts and opts.via == "boot")) then
       Game.save.gen3SessionObjects = nil
+    end
+  end
+  -- Adventure Red's placeholder objects (FLAG_G3_0020) are spawned by a script
+  -- for one scene; a map load rebuilds every object struct from the map's own
+  -- table, which brings them back hidden.  Without this, the double of Red that
+  -- Oak's Lab spawns for its opening pan stood on the doorway for the rest of
+  -- the save.
+  if GameVersion.get() == "adventure_red" and not (opts and opts.via == "reload") then
+    -- a camera object does not survive a map load either
+    self.cameraAnchor = nil; self.cameraPan = nil
+    local slot = Game.save.gen3Spawned and Game.save.gen3Spawned[mapId]
+    -- ...unless the scene cleared the shared flag before it warped here: then the map loads with all of them standing
+    -- (Yellow's parents on the road north of Viridian, at the end of Chapter 26)
+    local shown = Game.save.gen3PlaceholderShown and true or nil
+    if shown and not slot then
+      Game.save.gen3Spawned = Game.save.gen3Spawned or {}
+      slot = {}; Game.save.gen3Spawned[mapId] = slot
+    end
+    if slot then
+      for _, obj in ipairs(self.map.def.objects or {}) do
+        if obj.eventFlag == "FLAG_G3_0020" and obj.index then slot[obj.index] = shown end
+      end
     end
   end
   -- MAPCALLBACK_OBJECTS: ROUTE_34 and DAY_CARE both re-derive their day-care
@@ -1654,6 +1742,12 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
     self.player.targetX, self.player.targetY = nil, nil
   else
     self.player = Player.new(Game.data, x, y, facing)
+  end
+  -- A warp reuses the Player instance.  Refresh it after the role selection
+  -- above so the sheet changes on the same frame as the map, with no stale
+  -- present-day/child renderer surviving the transition.
+  if self.player and self.player.refreshForm then
+    self.player:refreshForm(Game.data)
   end
   -- A SCRIPT WAITING ON A WALK THAT THIS MOVE JUST ENDED.
   --
@@ -1803,6 +1897,7 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   -- keepMusicOnce is the play_music opts.keep one-shot of the same bit
   local keepMusic = (opts and opts.keepMusic) or self.keepMusicOnce
   self.keepMusicOnce = nil
+  require("src.core.Music").setSaved(Game.data, nil, nil)
   if not keepMusic then
     require("src.core.Music").playMap(Game.data, mapId, Game.save.onBike,
                                       self.player.surfing)
@@ -2119,7 +2214,7 @@ function OverworldState:updateMapNameSignGen3()
   end
   -- FireRed's popup slides 12 frames in, holds 120, slides 12 out
   -- (Task_MapNamePopup); the other Gen 3 sign keeps the old timing
-  local frlg = GameVersion.get and GameVersion.get() == "firered"
+  local frlg = GameVersion.isFireRed and GameVersion.isFireRed()
   local text = Strings((name:gsub("[\n\f\v]", " ")))
   local width = 14
   -- MapNamePopupAppendFloorNum: " B1F" / " 5F" widen the window by 5 tiles,
@@ -3204,6 +3299,34 @@ function OverworldState:reassertEntities(why)
   end
 end
 
+-- ADVENTURE RED: outside the cartridge's view (9 cells left, 10 right, 7 up, 9 down of the camera cell), both now and at home,
+-- where the cartridge drops the object (RemoveObjectEventIfOutsideView).
+function OverworldState:outOfSight(npc, obj)
+  if not (npc and npc.cellX and self.player and self.player.cellX) then return false end
+  local pan = self.cameraPan or {}
+  local cx = self.player.cellX + math.floor((pan.ox or 0) / 16 + 0.5)
+  local cy = self.player.cellY + math.floor((pan.oy or 0) / 16 + 0.5)
+  local function seen(x, y) return x >= cx - 9 and x <= cx + 10 and y >= cy - 7 and y <= cy + 9 end
+  return not seen(npc.cellX, npc.cellY) and not seen(obj.x or npc.cellX, obj.y or npc.cellY)
+end
+
+-- ...and somebody whose hide flag a scene has set (they stay standing while in view) is gone for good once out of sight.
+function OverworldState:dropHeldOutOfSight()
+  local held = self.heldFlags
+  if not held then return end
+  local mapId, spawned = self.map.id, Game.save.gen3Spawned
+  if held.mapId ~= mapId then self.heldFlags = nil return end
+  for _, obj in ipairs(self.map.def.objects or {}) do
+    if obj.eventFlag and held[obj.eventFlag] and (Game.save.flags or {})[obj.eventFlag] then
+      local npc = self:npcByIndex(obj.index)
+      if npc and self:outOfSight(npc, obj) then
+        if spawned and spawned[mapId] then spawned[mapId][obj.index] = nil end
+        self:syncObjectVisibility(obj)
+      end
+    end
+  end
+end
+
 -- A GEN 4 OBJECT DRAWN FROM A GRAPHICS VAR, once the map's entry script has
 -- filled the var. The NPC list is built before that script runs (it is
 -- queued), so the object was built with the placeholder; the cartridge runs
@@ -3359,7 +3482,11 @@ function OverworldState:syncObjectVisibility(only)
       wanted[npc.id] = nil
     end
   end
+  -- `addobject` in FireRed spawns from the TEMPLATE: an object taken away and added again is back on its own cell
+  -- (measured in the patched ROM, Cinnabar's flames).  Kept to Adventure Red.
+  local fromTemplate = GameVersion.get() == "adventure_red"
   for _, obj in pairs(wanted) do
+    if fromTemplate then self.npcPool[("%s_obj_%d"):format(mapId, obj.index or -1)] = nil end
     local npc = pooledNPC(self.npcPool, Game.data, mapId, obj)
     npc.frozen = false
     npc.gen3ScriptFrozen = nil
@@ -3374,7 +3501,7 @@ function OverworldState:syncObjectVisibility(only)
     -- scenery or off the visible area entirely (an actor with dialogue and no
     -- body).
     local key = objectToggleKey(obj)
-    local at = key and ((self.npcPlacement and self.npcPlacement[key])
+    local at = key and not fromTemplate and ((self.npcPlacement and self.npcPlacement[key])
                         or self.npcResumeCell[key])
     if at then
       npc.cellX, npc.cellY = at.x, at.y
@@ -3550,6 +3677,7 @@ function OverworldState:animate(dt)
 end
 
 function OverworldState:update(dt)
+  require("src.world.ArQol").tick(Game, self)
   -- RUN MODES: the Nuzlocke rules' frame (no-op on a normal save)
   if Game and Game.save and (Game.save.runModes or (package.loaded["src.runmodes.RandomData"] or {}).applied) then
     require("src.runmodes.RunHooks").tick(Game)
@@ -3760,7 +3888,8 @@ function OverworldState:update(dt)
   -- script is about to overwrite; the cartridge cannot reach either, because
   -- map setup runs ON_TRANSITION before the field runs a single frame.
   if not self.runner:isRunning() and not self.transitioning
-     and not (self.pendingScripts and self.pendingScripts[1]) then
+     and not (self.pendingScripts and self.pendingScripts[1])
+     and not self:stillSteppingOut() then
     -- the map's own entry scripts have run by now, so the cast is settled
     if self.gen3CastReport then self:reportGen3Cast() end
     local frameHooks = mapScripts.get(self.map and self.map.id)
@@ -4261,6 +4390,7 @@ function OverworldState:update(dt)
     npc:update(self.map, cast)
   end
   require("src.world.PikachuFollower").update(Game, self)
+  require("src.world.Gen3CopyPlayer").update(Game, self)
   require("src.world.Gen4Follower").update(Game, self)
   require("src.world.HgssFollowMon").update(Game, self)
   do local SJ = package.loaded["src.world.HgssSinjohStage"]; if SJ and SJ.objects then pcall(SJ.update, Game, self) end end
@@ -4527,6 +4657,22 @@ function OverworldState:update(dt)
     self.camera.x = self.camera.x + pan.ox
     self.camera.y = self.camera.y + pan.oy
   end
+  self:stepAdventureRedRain()
+end
+
+-- ADVENTURE RED'S FIELD RAIN: one simulation step per field frame while the
+-- screen's weather is FireRed's rain (src/world/AdventureRedFieldRain.lua).
+-- Entering a rainy map starts a fresh set the way Rain_InitAll does.
+function OverworldState:stepAdventureRedRain()
+  if GameVersion.get() ~= "adventure_red" then return end
+  local FieldRain = require("src.world.AdventureRedFieldRain")
+  -- rain (3), thunderstorm (5) and downpour (13), each with its own drops
+  local weather = Game.save and tonumber(Game.save.gen3WeatherActive)
+  if not FieldRain.KINDS[weather] then self.adventureRedRain = nil return end
+  if not self.adventureRedRain or self.adventureRedRain.weather ~= weather then
+    self.adventureRedRain = FieldRain.new(weather)
+  end
+  self.adventureRedRain:step(math.floor(self.camera.x), math.floor(self.camera.y))
 end
 
 -- any direction currently held (hJoyHeld & PAD_CTRL_PAD)
@@ -4868,8 +5014,15 @@ function OverworldState:checkGen3ArrowWarp(dir)
   local p = self.player
   -- duck-typed map stubs (the editor, the save converter, a mod's fixture)
   -- may not carry the method; they are not Gen 3 maps either
-  if not self.map.arrowWarpDirAt then return false end
-  if self.map:arrowWarpDirAt(p.cellX, p.cellY) ~= dir then return false end
+  -- FireRed's TryArrowWarp also handles directional side stairs BEFORE
+  -- ordinary movement. The next cell may be walkable, so a collision-only
+  -- fallback cannot activate the bedroom's EE/right stair (Adventure Red).
+  local direction = GameVersion.isAdventureRed() and self.map.frlgWarpDirection
+    and self.map:frlgWarpDirection(p.cellX, p.cellY)
+  if not direction and self.map.arrowWarpDirAt then
+    direction = self.map:arrowWarpDirAt(p.cellX, p.cellY)
+  end
+  if direction ~= dir then return false end
   local w = self.map:warpAtCell(p.cellX, p.cellY)
   if not w then return false end
   self:takeWarp(w.def)
@@ -6331,6 +6484,12 @@ function OverworldState:crossConnection(dir, conn, scripted)
     Logger.warn("connection to unknown map %s", tostring(conn and conn.map))
     return false
   end
+  -- a render-only connection strip (imported for its edge rows, with none
+  -- of its objects or scripts) is refused like an unknown map
+  if dest.renderOnly then
+    Logger.warn("connection to render-only strip %s", tostring(dest.id))
+    return false
+  end
   conn = landed or conn
   local p = self.player
   -- pokered's collision check reads the NEIGHBOR strip's tile bytes, so
@@ -6485,6 +6644,9 @@ function OverworldState:runFrames()
       return nil
     end
     local flagId = (Game.data.constants or {}).gen3RunningShoesFlag
+    -- Adventure Red gives the shoes in other words, so the importer places no flag; its scripts use FireRed's own
+    -- FLAG_SYS_B_DASH ($82F), and take it away while Pikachu walks through Saffron
+    if not flagId and version == "adventure_red" then flagId = 0x82F end
     if flagId then
       local flag = ("FLAG_G3_%04X"):format(flagId)
       if not (Game.save.flags and Game.save.flags[flag]) then
@@ -6554,7 +6716,7 @@ function OverworldState:runFrames()
     return nil
   end
   if self.player and self.player.surfing then return nil end
-  if not (Game.input and Game.input:isDown("b")) then return nil end
+  if not (Game.input and require("src.world.ArQol").wantsRun(Game, Game.input:isDown("b"))) then return nil end
   self:noteRunGate("running")
   -- playing AS a Pokemon is Prism's own refusal and does not apply to Hoenn
   if not gen3 then
@@ -6632,7 +6794,14 @@ end
 -- by reading the three field-move scripts that check one (see
 -- fieldMoveGates).  A dataset with no placement charges nothing, so an older
 -- import still hands the moves over rather than refusing all eight.
+--
+-- ADVENTURE RED ASKS FOR THE HM, NOT THE BADGE.  Its party menu answers "badge held" for every move (08124620 is a plain `movs
+-- r0, #1`), and trees, rocks, boulders and water all check for the HM in the bag inside their own scripts.  The one badge test
+-- left standing is the waterfall's, on flag 0826 (0806D5B2).
 local function gen3BadgeHeld(moveId)
+  if GameVersion.get() == "adventure_red" then
+    return moveId ~= "WATERFALL" or (Game.save.flags and Game.save.flags.FLAG_G3_0826) == true
+  end
   local gate = Game.data.constants and Game.data.constants.gen3FieldMoves
   local entry = gate and gate[moveId]
   if not (entry and entry.badgeFlag) then return true end
@@ -6666,6 +6835,10 @@ local function partyKnowsVanilla(moveId)
     if badge and not Badges.has(Game.save, { id = badge }) then
       return nil
     end
+  end
+  -- the water's script (081A6AC8 -> 094416F5) asks for HM03 and shows the first party member; who knows SURF is not asked
+  if moveId == "SURF" and GameVersion.get() == "adventure_red" then
+    return (tonumber((Game.save.inventory or {}).HM03) or 0) > 0 and Game.save.party[1] or nil
   end
   for _, mon in ipairs(Game.save.party) do
     for _, mv in ipairs(mon.moves) do
@@ -7279,7 +7452,8 @@ end
 -- decision.  `src/script/Gen4Commands` owns the body; nothing else in this
 -- file needs to know it exists.
 function OverworldState:cameraTarget()
-  return self.gen4Camera or self.player
+  -- a Gen 3 camera object (SpawnCameraObject) anchors the view where it was spawned
+  return self.gen4Camera or (self.cameraPan and self.cameraAnchor) or self.player
 end
 
 function OverworldState:groundSin()
@@ -7292,6 +7466,13 @@ function OverworldState:groundSin()
 end
 
 function OverworldState:followCamera()
+  -- a parked camera object only lasts as long as the scene that moved it
+  if (self.cameraAnchor or self.cameraLeft) and not ((self.runner and self.runner:isRunning())
+      or (self.scriptMoves and #self.scriptMoves > 0)
+      or (self.pendingScripts and self.pendingScripts[1] ~= nil)) then
+    self.cameraAnchor = nil
+    self.cameraPan, self.cameraLeft = nil, nil
+  end
   local target = self:cameraTarget()
   local camera = self.camera
   camera.groundScale = self:groundSin()
@@ -7552,7 +7733,7 @@ function OverworldState:tryPcTile(fx, fy)
     -- cache produced before that stage from falling through to the old PC
     -- menu while still leaving other Gen 3 datasets data-driven.
     local pc = Game.data.constants and Game.data.constants.gen3PcBehaviour
-    if not pc and GameVersion.get() == "firered" then pc = 0x83 end
+    if not pc and GameVersion.isFireRed() then pc = 0x83 end
     if pc and self.map:cellBehaviour(fx, fy) == pc then
       -- ...AND WHAT IT OPENS IS THE CARTRIDGE'S OWN SCRIPT, not this port's
       -- PC menu.  EventScript_PC is what the field runs for this behaviour:
@@ -9308,6 +9489,7 @@ function OverworldState:clearGen3TempFlags()
   end
   -- FireRed's ClearTempFieldEventData also puts STRENGTH down on every map load
   if self:frlgBehaviours() then flags[VM.flagName(0x805)] = nil end
+  self.gen3AmountBoxes = nil
   return cleared
 end
 
@@ -9624,6 +9806,20 @@ end
 -- shade and the underwater bubbles are things you see and nothing more -- and
 -- the mapping from the field's sixteen to the battle's four comes from the
 -- import rather than being restated here.
+function OverworldState.battleWeatherFor(active, name, constants, version)
+  if not name and version == "adventure_red" and tonumber(active) == 3 then
+    name = "RAIN"
+  end
+  if not name then return nil end
+  local map = type(constants) == "table" and constants.gen3BattleWeather
+  local weather = map and map[name]
+  if weather then return weather end
+  if version == "adventure_red" and name == "RAIN" then
+    return require("src.battle.Weather").RAIN
+  end
+  return nil
+end
+
 function OverworldState:battleWeather()
   -- SINNOH GOES THROUGH THE SAME DOOR, and `Gen3Weather.forBattle`'s fallback
   -- is what carries it: the four names that mean something in a battle are
@@ -9641,15 +9837,19 @@ function OverworldState:battleWeather()
   -- 0x021AA69C; src/world/Gen5Weather.lua)
   if GameVersion.isGen5() then return require("src.world.Gen5Weather").battle(self) end
   if not GameVersion.isGen3() then return nil end
-  local name = self:weatherName(Game.save.gen3WeatherActive)
-  if not name then return nil end
+  local active = Game.save.gen3WeatherActive
+  local name = self:weatherName(active)
+  if not name then
+    return OverworldState.battleWeatherFor(active, nil,
+      Game.data.constants or {}, GameVersion.get())
+  end
   -- ...and a CYCLING route names a sequence rather than a weather, so ask it
   -- which step today is before looking the battle weather up.  Route 119 in
   -- the rain has to start a battle in the rain.
   name = require("src.world.Gen3Weather").resolve(name, 0,
                                                   self:gen3WeatherStage())
-  local map = (Game.data.constants or {}).gen3BattleWeather
-  return map and map[name] or nil
+  return OverworldState.battleWeatherFor(active, name,
+    Game.data.constants or {}, GameVersion.get())
 end
 
 -- THE WATER CURRENTS SOUTH OF PACIFIDLOG.
@@ -9731,6 +9931,17 @@ function OverworldState:tryFRLGMetatileScript(fx, fy)
   local b = self:frlgBehaviourAt(fx, fy)
   local s = b and B.scripts[b]
   if not s then return false end
+  -- Adventure Red's patched slice carries its own field text for furniture
+  -- behaviors such as the upstairs TV.  The retail FireRed script table can
+  -- still name the behavior, but its C-script address is outside the slice;
+  -- trying it first only emits a missing-script warning before the real
+  -- patched-ROM text handler runs.
+  if GameVersion.get() == "adventure_red" then
+    local mapped = Game and Game.data and Game.data.constants
+                  and Game.data.constants.gen3MetatileText
+                  and Game.data.constants.gen3MetatileText[b]
+    if mapped then return false end
+  end
   -- GetInteractedWaterScript: facing fast water with a SURF mon in the party
   if s.water and not (self.partyKnows and self:partyKnows("SURF")
                       and not self.player.surfing) then
@@ -10563,7 +10774,9 @@ function OverworldState:checkGen2Ice()
   end
   self.iceSlide = dir
   p.facing = dir
-  self:scriptMove(p, dir, 1, function() self:onStepComplete() end)
+  -- FireRed's slip is PlayerWalkFast, 8 frames a cell (measured in the patched ROM)
+  local rate = GameVersion.get() == "adventure_red" and 0.5 or nil
+  self:scriptMove(p, dir, 1, function() self:onStepComplete() end, nil, rate)
   return true
 end
 
@@ -10664,6 +10877,8 @@ function OverworldState:gen2SweetScentEncounter(deferFailure)
   local eligible
   if GameVersion.isGen3() then
     eligible = water or self.map:isEncounterCell(p.cellX, p.cellY)
+    local romKind = self.map:encounterKind(p.cellX, p.cellY)
+    if romKind ~= nil then eligible, water = romKind and true or false, romKind == "water" end
   else
     eligible = not self:gen2IsIce(p.cellX, p.cellY)
       and (water or self.map:isGrassCell(p.cellX, p.cellY)
@@ -11149,8 +11364,8 @@ end
 --   "no_place"    -> already surfing, nowhere to land (_SurfingNoPlaceToGetOffText)
 --   "no_water"    -> not facing water (_NoSurfingHereText)
 --   "ok"          -> facing water; caller may call trySurf(fx, fy)
-function OverworldState:useSurfFieldMove()
-  if not self:partyKnows("SURF") then return "no_badge" end
+function OverworldState:useSurfFieldMove(mon)
+  if not (mon or self:partyKnows("SURF")) then return "no_badge" end
   local p = self.player
   -- Gen 3's gate is the BADGE and the water, and nothing else: no forced
   -- bike, no Seafoam stair case, and the dismount is a step onto land rather
@@ -11237,6 +11452,7 @@ end
 -- reading the cartridge's own field-move scripts.  A dataset with no gate
 -- charges nothing rather than refusing everything.
 function OverworldState:gen3HasBadge(moveId)
+  if GameVersion.get() == "adventure_red" then return true end
   return gen3BadgeHeld(moveId)
 end
 
@@ -13025,6 +13241,14 @@ function OverworldState:showMapText(textConst, npc, onDone)
         end
       end
     end
+    -- GEN 3: THE OBJECT TALKED TO IS NAMED THE MOMENT THE BUTTON IS PRESSED
+    -- (gSpecialVar_LastTalked is set by the field's interaction code, before any script
+    -- runs), not by a `lock` somewhere inside it.  Kelly's script never locks, so her anger
+    -- bubble (`applymovement VAR_LAST_TALKED, emote_x`) landed on whichever object the
+    -- LAST locking script had named -- her Nidorino.
+    if GameVersion.isAdventureRed() and npc and npc.def and npc.def.index then
+      require("src.script.Gen3Commands").setVar(Game.save, 0x800F, npc.def.index)
+    end
     -- BLACK / WHITE'S is 0x8011: the nurse's `applymovement 0x8011` turns
     -- her, and the Cut tree's shared script removes `0x8011`
     if GameVersion.isGen5() and npc then
@@ -13084,7 +13308,14 @@ function OverworldState:showMapText(textConst, npc, onDone)
       Game.stack:push(TextBox.new(Game, TextBox.fromProse(textConst), onDone))
       return
     end
-    Logger.warn("no text for %s/%s", mapLabel, textConst)
+    -- Said once per map/text pair: a line with no text is asked again on
+    -- every press of A, which the log does not need repeated.
+    OverworldState.warnedOnce = OverworldState.warnedOnce or {}
+    local key = "text:" .. tostring(mapLabel) .. "/" .. tostring(textConst)
+    if not OverworldState.warnedOnce[key] then
+      OverworldState.warnedOnce[key] = true
+      Logger.warn("no text for %s/%s", mapLabel, textConst)
+    end
     if onDone then onDone() end
   end
 end
@@ -13585,6 +13816,9 @@ function OverworldState:checkCoordEventHere(again)
   local p = self.player
   if not (p and p.cellX) then return false end
   local key = ("%s:%d,%d"):format(self.map.id, p.cellX, p.cellY)
+  if self.arrivedOn == key then return false end
+  self.arrivedOn = nil
+  if self.heldFlags and self.coordFired ~= key then self:dropHeldOutOfSight() end
   if self.coordFired == key and not again then return false end
   self.coordFired = key
   return hooks.onStep(Game, self, p.cellX, p.cellY) and true or false
@@ -13725,8 +13959,17 @@ function OverworldState:gen3DrawElevation(e)
   local map = self.map
   if not (e and e.cellX and map and map.cellElevation) then return nil end
   local ok, at = pcall(map.cellElevation, map, e.cellX, e.cellY)
-  if not ok then return e.gen3Elevation end
-  e.gen3Elevation = Gen3Elevation.sticky(e.gen3Elevation, at)
+  local ar = GameVersion.isAdventureRed()
+  if not ok then return e.gen3Elevation or (ar and e.elevation) or nil end
+  -- The player does not have an object-event template, so its live level is
+  -- stored on `e.elevation` when a map is entered or a step lands.  Using
+  -- only `gen3Elevation` left the player at nil on ordinary ground; the top
+  -- layer then covered the whole body, which was the foliage/bridge symptom
+  -- seen after the Mew scene.  Seed the same sticky cartridge lookup from
+  -- the player's live level while preserving the NPC template path.
+  local held = e.gen3Elevation
+  if held == nil and ar then held = e.elevation end
+  e.gen3Elevation = Gen3Elevation.sticky(held, at)
   return e.gen3Elevation
 end
 
@@ -13868,7 +14111,7 @@ function OverworldState:onStepComplete()
   -- Hoenn ever wanted a rematch -- the whole POKéNAV MATCH CALL list would
   -- have shown a region of trainers with nothing to say.
   if GameVersion.isGen3() then
-    if GameVersion.get() == "firered" then
+    if GameVersion.isFireRed() then
       require("src.world.VsSeeker").step(Game.save)
     else
       require("src.script.MatchCall").step(Game.data, Game.save)
@@ -13876,7 +14119,8 @@ function OverworldState:onStepComplete()
     -- FireRed's own per-step counters (massage, resort, Birth Island, hidden
     -- item regrowth)
     local G3 = require("src.script.Gen3Commands")
-    if G3.frlgStep and self:frlgBehaviours() then
+    if G3.frlgStep and self:frlgBehaviours()
+       and not (GameVersion.isAdventureRed() and self:isDoorStep(p.cellX, p.cellY)) then
       G3.frlgStep({ save = Game.save, game = Game, overworld = self })
     end
   end
@@ -13931,7 +14175,7 @@ function OverworldState:onStepComplete()
   end
   -- Original Gen 2 friendship shares the egg step counter in stepEggs.
   -- Keep the existing walking rule for other datasets.
-  if GameVersion.get()=="emerald" then
+  if GameVersion.get()=="emerald" or GameVersion.get()=="adventure_red" then
     require("src.pokemon.Gen3Friendship").step(Game.data,Game.save,self.map and self.map.def)
   elseif GameVersion.isGen4() or GameVersion.isGen5() then
     -- Platinum's own rule: a coin flip, Luxury Ball, egg location and Soothe
@@ -14336,6 +14580,7 @@ function OverworldState:onStepComplete()
         local okT, T = pcall(require, "src.import.Gen4Text")
         g4line = okT and T.resolve(Game.data, hgss and 40 or 213, hgss and 65 or 79, Game) or nil
       end
+      if not g4line and require("src.world.ArQol").repelWoreOff(Game) then return end
       Game.stack:push(TextBox.new(Game, g4line or Strings("REPEL's effect\nwore off.")))
       return
     end
@@ -14422,10 +14667,14 @@ function OverworldState:onStepComplete()
                  and require("src.world.Gen5FieldRules").isDarkGrass(self.map, p.cellX, p.cellY) or false
   if bwDark then land = { grass = encDef.darkGrass } end
   local onWater = (p.surfing and self.map:isWaterCell(p.cellX, p.cellY)) or false
+  local romKind = self.map:encounterKind(p.cellX, p.cellY)
   if pikeWild or pyramidWild then
     -- ...on EVERY tile of the room: StandardWildEncounter's Pike and Pyramid
     -- arms ask no metatile behaviour, only whether this is a new tile
     enc = self:rollEncounter(land, "grass")
+  elseif romKind ~= nil then
+    if romKind == "water" and encDef and encDef.water then enc = self:rollEncounter({ grass = encDef.water }, "water")
+    elseif romKind == "grass" then enc = self:rollEncounter(land, "grass") end
   elseif p.surfing and encDef and encDef.water and self.map:isWaterCell(p.cellX, p.cellY) then
     enc = self:rollEncounter({ grass = encDef.water }, "water")
   -- DIVING OVER SEAWEED rolls the underwater map's water table: the diver is
@@ -15597,6 +15846,27 @@ end
 
 -- field.boot: where a save with no heal point of its own returns to.  The
 -- lastHeal record wins; otherwise the new game's own spawn cell.
+-- ADVENTURE RED'S RETURN POINT IS THREE SCRIPT VARS.  Every Center, Safe House and story map of the hack writes
+-- `setrespawn n` and then VAR 0x405A = map number * 256 + group, 0x405B = x, 0x405C = y, and the patched whiteout
+-- routine (080BFD54) warps exactly there; n only picks who heals.  Returns that point, and with `door` the town cell
+-- in front of that building (what Teleport wants), or nil when no script has set one yet.
+local function adventureRedHealPoint(door)
+  if GameVersion.get() ~= "adventure_red" then return nil end
+  local vars = Game.save.gen3Vars or {}
+  local function var(n) return tonumber(vars[n]) or 0 end
+  local where, maps = var(0x405A), Game.data.maps or {}
+  local id = ("MAP_G%02d_N%02d"):format(where % 256, math.floor(where / 256))
+  local def = where ~= 0 and maps[id]
+  if not def then return nil end
+  if not door then return { map = id, x = var(0x405B), y = var(0x405C) } end
+  if Map.isOutdoor(def) then return { map = id, x = var(0x405B), y = var(0x405C) } end
+  for _, w in ipairs(def.warps or {}) do
+    local town = maps[w.destMap]
+    local entry = town and Map.isOutdoor(town) and (town.warps or {})[tonumber(w.destWarp) or 0]
+    if entry then return { map = w.destMap, x = entry.x, y = entry.y + 1 } end
+  end
+end
+
 function OverworldState:healPoint(whiteout)
   -- GEN 3 ANSWERS THIS FROM ITS OWN TABLE.  `setrespawn` is the script
   -- command every Pokemon Centre in Hoenn runs on entry, and its argument is
@@ -15611,6 +15881,10 @@ function OverworldState:healPoint(whiteout)
     local index = tonumber(Game.save.gen3RespawnIndex
                            or c.gen3DefaultRespawnIndex or 0) or 0
     local row = list and list[index]
+    if whiteout or not row then
+      local own = adventureRedHealPoint(not whiteout)
+      if own then return own end
+    end
     -- a WHITEOUT lands in the healer's room where the cartridge names one
     -- (FireRed's sWhiteoutRespawnHealCenterMapIdxs); FLY and TELEPORT keep
     -- the outdoor point
@@ -15941,12 +16215,18 @@ function OverworldState:startWarpTo(mapId, x, y, facing, onDone, opts)
   self.transitioning = true
   local doorWarp = self.doorWarp
   self.doorWarp = nil
+  local scriptWarp = self.scriptWarp
+  self.scriptWarp = nil
   local arriveWarp = self.arriveWarp
   self.arriveWarp = nil
   local fromId = self.map.id
   local fromSection = self.map.def and self.map.def.regionMapSection
   Game.stack:push(Transition.new(Game, function()
     self:setMap(mapId, x, y, facing or "down", opts)
+    -- ARRIVING IS NOT A STEP.  The cartridge asks a floor script only of a completed step (tookStep), so a warp that lands on
+    -- one leaves it asleep until the player has walked off and back.  Adventure Red puts the window Green climbs through on
+    -- the very cell that flies him out again: asked on arrival, the two sent him to and fro for ever.
+    self.arrivedOn = GameVersion.get() == "adventure_red" and ("%s:%d,%d"):format(mapId, x, y) or nil
     self:noteGen2Spawn(fromId)
     -- FIRERED'S SIDE STAIRS (ExitStairsMovement): you land ON the stair tile
     -- facing away from it -- west off a right-hand stair, east off a left one
@@ -15965,7 +16245,7 @@ function OverworldState:startWarpTo(mapId, x, y, facing, onDone, opts)
     end
     -- FIRERED: a warp into a dungeon with a preview picture shows it first
     local section = self.map.def and self.map.def.regionMapSection
-    if section and section ~= fromSection and GameVersion.get() == "firered" then
+    if section and section ~= fromSection and GameVersion.isFireRed() then
       local Preview = require("src.world.Gen3MapPreviewFRLG")
       if Preview.record(Game, section) then
         local frlg = (Game.data.constants or {}).gen3FRLGRegionMap
@@ -16002,6 +16282,17 @@ function OverworldState:startWarpTo(mapId, x, y, facing, onDone, opts)
       self.player.spinFrames = 48
       self.player.spinTotal = 48
       self.player.spinDrop = true
+    end
+    local function lateStepOut()
+      local p, x, y, left = self.player, self.player.cellX, self.player.cellY, 30
+      self.fieldTasks = self.fieldTasks or {}
+      self.fieldTasks[#self.fieldTasks + 1] = function()
+        left = left - 1
+        if left <= 0 or p.moving or p.cellX ~= x or p.cellY ~= y or self.map.id ~= mapId then return true end
+        if self.transitioning or (self.runner and self.runner:isRunning()) or not self.map:isDoorTileCell(x, y) then return false end
+        if Collision.canMove(self.map, self.cast or self.entities, p, "down") then self:scriptMove(p, "down", 1) end
+        return true
+      end
     end
     if doorWarp then
       local outdoor = Map.isOutdoor(self.map.def)
@@ -16092,11 +16383,19 @@ function OverworldState:startWarpTo(mapId, x, y, facing, onDone, opts)
           -- and stepping off a door onto the door's own cell is exactly what
           -- the guard exists to stop.  It clears positionally the moment the
           -- player is somewhere else, which is what the walk does.
-          self:scriptMove(self.player, "down", 1)
+          if GameVersion.get() == "adventure_red" then self.steppingOut = 60 end
+          self:scriptMove(self.player, "down", 1, function() self.steppingOut = nil end)
         else
           self.player.facing = "down"
         end
+      elseif GameVersion.get() == "adventure_red" then
+        -- Adventure Red's map scripts put some doors down themselves (Blaine's lab).  The cartridge runs those before
+        -- it asks for a door; here they come a few frames later, so ask again for a moment.
+        lateStepOut()
       end
+    elseif scriptWarp then
+      -- a script's own warp onto a doorstep (the Dojo turning Red out) walks out of the door as well
+      lateStepOut()
     end
   end, function()
     self.transitioning = false
@@ -16467,11 +16766,26 @@ function OverworldState:gen3UnfreezeObjects()
   self.gen3Locked = nil
 end
 
-function OverworldState:scriptMove(entity, dir, tiles, onDone, keepFacing, rate)
+-- Walking out of a door on arrival: the cartridge keeps the field locked until that step has landed, so the map's frame
+-- table is only asked with the player on the cell below the door (Adventure Red's gate into Floral City tells the two
+-- ways in apart by that cell).  Counted down as well, so a step that never lands cannot hold a map's scripts for good.
+-- The walk in or out of a door: the field is locked for it, so the cartridge counts no step.  Adventure Red zeroes
+-- 0x4035, one of FireRed's per-step counters, on the cell in front of a door and asks for that zero in the room.
+function OverworldState:isDoorStep(cx, cy)
+  return (self.steppingOut or (self.map:cellBehaviour(cx, cy) == 0x69 and self.map:warpAtCell(cx, cy))) and true or false
+end
+
+function OverworldState:stillSteppingOut()
+  if not self.steppingOut then return false end
+  self.steppingOut = self.steppingOut > 1 and self.steppingOut - 1 or nil
+  return self.steppingOut ~= nil
+end
+
+function OverworldState:scriptMove(entity, dir, tiles, onDone, keepFacing, rate, jump, diag)
   if droppingMove(self, onDone) then return end
   table.insert(self.scriptMoves, {
     entity = entity, dir = dir, remaining = tiles, onDone = onDone,
-    keepFacing = keepFacing or nil,
+    keepFacing = keepFacing or nil, jump = jump or nil, diag = diag or nil,
     rate = (type(rate) == "number" and rate > 0 and rate ~= 1) and rate or nil,
   })
 end
@@ -16487,6 +16801,102 @@ end
 -- and a delay that BLOCKS the script runner would serialise the two walks it
 -- is there to separate. This one advances on the queue like a step, so the
 -- other actor keeps moving through it.
+function OverworldState.emoteAnchor(entity, camera)
+  if not GameVersion.isAdventureRed() then
+    local half = math.floor(((entity.sprite and entity.sprite.tileH) or 16) / 2)
+    return entity.px - camera.x, entity.py - camera.y - 12 - half
+  end
+  local sprite = entity.sprite or {}
+  local width, height = sprite.tileW or 16, sprite.tileH or 16
+  local bias = sprite.cellYBias
+  if bias == nil then bias = -4 end
+  -- the icon copies its owner's y2 (SpriteCB_TrainerIcons), so it rides a
+  -- cartridge-table hop with them
+  local lift = 0
+  if entity.hopArc and (entity.hopFrames or 0) > 0 then
+    lift = entity.hopArc[(entity.hopTotal or 16) - entity.hopFrames - 1] or 0
+  end
+  return entity.px - camera.x - (sprite.offsetX or 0) + width / 2 - 8,
+    entity.py - camera.y + bias - (sprite.offsetY or height - 16) + height / 2 - 24 + lift
+end
+
+function OverworldState:scriptEmote(entity, role, onDone)
+  if droppingMove(self, onDone) then return end
+  self.scriptEmotes = self.scriptEmotes or {}
+  -- Adventure Red: MovementAction_Emote*_Step0 starts the icon field effect
+  -- and returns TRUE, so the movement moves on at once while the icon plays
+  -- out by itself (the prologue TV "!" stays up through the hop after it).
+  local detached = GameVersion.get() == "adventure_red"
+  self.scriptEmotes[#self.scriptEmotes + 1] = {
+    npc = entity, role = role, frames = 60, totalFrames = 60,
+    onDone = not detached and onDone or nil,
+  }
+  -- ...but the movement itself still ends the usual way: the action returns
+  -- TRUE this frame and the step-end is taken on the next, so a following
+  -- waitmovement lets go two frames on (native: second "!" at -2 before
+  -- the TV hop).  A queued pause takes its first
+  -- tick on the frame it is queued, hence 3 for a 2-frame gap.
+  if detached and onDone then self:scriptPause(entity, 3, onDone) end
+end
+
+-- FireRed's landing dust (FLDEFF_DUST, GroundImpactDust): a jump that lands
+-- on ordinary ground puffs a 16x8 cloud centred 8,12 into the cell, three
+-- frames of 8, drawn over the jumper.  Started by the Adventure Red in-place
+-- hop (Gen3Commands "hop" step).
+function OverworldState:startGen3LandingDust(cellX, cellY)
+  local def = Game.data and Game.data.constants
+    and Game.data.constants.gen3GroundImpactDust
+  if not def then return end
+  self.gen3LandingDust = { x = cellX, y = cellY, age = 0, def = def }
+end
+
+function OverworldState:tickGen3LandingDust()
+  local d = self.gen3LandingDust
+  if not d then return end
+  d.age = d.age + 1
+  if d.age >= (d.def.frames or 3) * (d.def.frameTicks or 8) then
+    self.gen3LandingDust = nil
+  end
+end
+
+function OverworldState:drawGen3LandingDust(cam)
+  local d = self.gen3LandingDust
+  if not d then return end
+  if self.gen3DustImg == nil then
+    local ok, img = pcall(Assets.image, d.def.path)
+    self.gen3DustImg = ok and img or false
+  end
+  local img = self.gen3DustImg
+  if not img then return end
+  local frame = math.floor(d.age / (d.def.frameTicks or 8))
+  local iw, ih = img:getDimensions()
+  self.gen3DustQuads = self.gen3DustQuads or {}
+  local q = self.gen3DustQuads[frame]
+  if not q then
+    q = love.graphics.newQuad(frame * 16, 0, 16, 8, iw, ih)
+    self.gen3DustQuads[frame] = q
+  end
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(img, q, math.floor(d.x * 16 - cam.x),
+                     math.floor(d.y * 16 + 8 - cam.y))
+end
+
+function OverworldState:tickScriptEmotes()
+  self:tickGen3LandingDust()
+  if (self.adventureRedBoxBlank or 0) > 0 then
+    self.adventureRedBoxBlank = self.adventureRedBoxBlank - 1
+  end
+  local list = self.scriptEmotes or {}
+  for i = #list, 1, -1 do
+    local emote = list[i]
+    emote.frames = emote.frames - 1
+    if emote.frames <= 0 then
+      table.remove(list, i)
+      if emote.onDone then emote.onDone() end
+    end
+  end
+end
+
 function OverworldState:scriptPause(entity, frames, onDone)
   if droppingMove(self, onDone) then return end
   table.insert(self.scriptMoves, {
@@ -16521,6 +16931,13 @@ end
 -- single step landing on the new map.
 
 function OverworldState:releaseScriptMoves(newMapId)
+  local emotes = self.scriptEmotes or {}
+  self.scriptEmotes = {}
+  for _, emote in ipairs(emotes) do
+    self.droppingScriptMoves = true
+    if emote.onDone then pcall(emote.onDone) end
+    self.droppingScriptMoves = nil
+  end
   -- the first setMap of a session runs before the queue exists
   if type(self.scriptMoves) ~= "table" then return false end
   local queued = #self.scriptMoves
@@ -16593,6 +17010,23 @@ local function moveWalkerIsLive(self, mv)
     if npc == e then return true end
   end
   return false
+end
+
+-- another standing actor on (tx,ty), or nil.  An actor that is itself mid-step
+-- is about to leave, so it does not block.
+function OverworldState:scriptStepBlocker(mover, tx, ty)
+  local p = self.player
+  if p and p ~= mover and not p.moving and not p.hidden
+     and p.cellX == tx and p.cellY == ty then
+    return p
+  end
+  for _, n in ipairs(self.npcs or {}) do
+    if n ~= mover and not n.moving and n.cellX == tx and n.cellY == ty
+       and not n.hidden then
+      return n
+    end
+  end
+  return nil
 end
 
 function OverworldState:updateScriptMoves()
@@ -16675,7 +17109,10 @@ function OverworldState:updateScriptMoves()
         -- player's line above, an NPC's own stepFrames -- so a fast step is
         -- half of THAT rather than a number invented here.  Restored on the
         -- step after, so one fast leg does not make the rest of a scene fast.
-        if mv.rate then
+        if mv.rate and e ~= self.player and GameVersion.isAdventureRed() then
+          -- an NPC walks by NPC.update, which reads this one field and clears it when the step lands
+          e.scriptStepFrames = math.max(1, math.floor((e.stepFrames or 16) * mv.rate + 0.5))
+        elseif mv.rate then
           local base = (e == self.player and (e.stepFrames or 16))
                        or e.stepFrames or 16
           e.stepFramesPrev = e.stepFramesCur
@@ -16685,6 +17122,7 @@ function OverworldState:updateScriptMoves()
           e.stepFramesPrev = nil
         end
         local tx, ty = Collision.target(e.cellX, e.cellY, mv.dir)
+        if mv.diag then tx, ty = e.cellX + mv.diag[1], e.cellY + mv.diag[2] end
         -- A SCRIPTED WALK OFF THE MAP EDGE CROSSES THE SEAM, the way a walked
         -- one does.
         --
@@ -16768,10 +17206,26 @@ function OverworldState:updateScriptMoves()
                         tostring(self.map and self.map.id), tx, ty)
           end
           mv.remaining = 0
+        elseif GameVersion.get() == "adventure_red" and not mv.jump
+               and e ~= self.player and self:scriptStepBlocker(e, tx, ty) then
+          -- THE STEP IS REFUSED, NOT TAKEN THROUGH THE OTHER ACTOR.  Scenes such
+          -- as the Lab's "the Pokemon tackle Oak" and the Gym's Bulbasaur and
+          -- Machoke walk a creature into a person; drawn on one tile the two
+          -- sprites merged.  The walker turns to face the obstacle and the step
+          -- is spent (waitmovement still completes).  Jumps sail over.  The
+          -- PLAYER's scripted steps are left alone: the Lab's "step back, then jump
+          -- forward" recoil is choreographed against exactly where Red lands.
         else
           e.targetX, e.targetY = tx, ty
           e.moving = true
           e.progress = 0
+          if mv.jump and GameVersion.get() == "adventure_red" then
+            -- a jump is a hop over whoever stands between: the cartridge's
+            -- sJumpY_High arc, 16 frames a tile, so the sprite rises over the
+            -- other actor instead of sliding through it
+            e.hopArc = require("src.script.Gen3Commands").JUMP_Y_HIGH
+            e.hopFrames, e.hopTotal = 16, 16
+          end
         end
       end
       mv.remaining = mv.remaining - 1
@@ -16797,6 +17251,7 @@ function OverworldState:draw()
   Game.renderer:beginWorldPass()
   self:drawWorld()
   Game.renderer:endWorldPass()
+  if (self.fieldTint or 0) > 0 then Game.renderer:tintWorld(self.fieldTint) end
   self:drawUI()
 end
 
@@ -16993,9 +17448,10 @@ function OverworldState:gen3WorldFor(mapDef, map, tileset)
   if not (tileset and tonumber(tileset.blockTiles) == 2) then return nil end
 
   local TileRenderer = require("src.render.TileRenderer")
+  local lighting = TileRenderer.adventureRedLighting(data, mapDef and mapDef.id)
   local okSheets, record = pcall(TileRenderer.gen3SheetsFor, tileset, data,
                                  data and data.constants
-                                 and data.constants.gen3Layout)
+                                 and data.constants.gen3Layout, lighting)
   if not (okSheets and record and record.bottom) then
     if not gen3AtlasLogged[tostring(tileset.id)] then
       gen3AtlasLogged[tostring(tileset.id)] = true
@@ -17021,6 +17477,7 @@ function OverworldState:gen3WorldFor(mapDef, map, tileset)
     tileSize   = 16,
     generation = 3,
     metatileCount = record.metatiles,
+    lighting = lighting,
   }, { __index = tileset })
 
   local def = map and map.def or mapDef
@@ -17858,8 +18315,14 @@ function OverworldState:drawWorld()
   local override
   if not pipelineId then
     self.map.renderer:drawBorderFill(cam.x, bgY, vw, vh)
+    if self.map.renderer.drawGen3Backdrop then
+      self.map.renderer:drawGen3Backdrop(cam.x, bgY)
+    end
     self.map.renderer:draw(cam.x, bgY, vw, vh)
     for _, nb in ipairs(self.neighbors) do
+      if nb.map.renderer.drawGen3Backdrop then
+        nb.map.renderer:drawGen3Backdrop(cam.x - nb.ox, bgY - nb.oy)
+      end
       nb.map.renderer:drawMapOnly(cam.x - nb.ox, bgY - nb.oy, vw, vh)
     end
     -- the Mirage Tower on BG0, under the sprites (src/world/Gen3MirageTower)
@@ -18164,12 +18627,13 @@ function OverworldState:drawWorld()
     radarOne = nil
   end
 
-  local function fxEmote()
-    if not (self.emote and self.emote.npc) then return end
+  local function fxEmote(emote)
+    emote = emote or self.emote
+    if not (emote and emote.npc) then return end
     -- bubble = false is a silent hold (a Pikachu emotion that plays a
     -- cry with no bubble still pauses the world for its beat)
-    if self.emote.bubble == false then return end
-    local npc = self.emote.npc
+    if emote.bubble == false then return end
+    local npc = emote.npc
     -- SINNOH'S OWN BUBBLE, ON TOP OF THE HEAD, IN THE GROUND'S PROJECTION.
     --
     -- Reported from play: *"were missing the proper exclamation point above
@@ -18189,7 +18653,7 @@ function OverworldState:drawWorld()
     local g4ground = self.map and self.map.renderer and self.map.renderer.gen4Ground
     if g4emotes and g4ground and npc.sprite then
       local Gen4Emotes = require("src.import.Gen4Emotes")
-      local kind = (self.emote.bubble == "double" or self.emote.bubble == 2)
+      local kind = (emote.bubble == "double" or emote.bubble == 2)
         and g4emotes.double and "double" or "exclamation"
       -- BW's "?", note and "..." by name (Gen5MoveExec), when the cache has them
       local named = self.emote.bubble
@@ -18211,8 +18675,8 @@ function OverworldState:drawWorld()
         self.gen4EmoteImages[kind] = img
       end
       if img then
-        local age = math.max(0, (self.emote.totalFrames or Gen4Emotes.FRAMES)
-                                - (self.emote.frames or 0))
+        local age = math.max(0, (emote.totalFrames or Gen4Emotes.FRAMES)
+                                - (emote.frames or 0))
         -- HEARTGOLD / SOULSILVER: the cartridge's own anchor, 32 world units
         -- over the owner through the camera now drawing, the player
         -- included (src/world/Gen4EmoteDraw.lua); Platinum below, unchanged
@@ -18258,9 +18722,7 @@ function OverworldState:drawWorld()
     -- for both.  Stated as centres it falls out the same for either: the x
     -- offsets cancel whatever the sprite's width, and the y is the owner's
     -- half-height less the icon's eight plus the sixteen.
-    local half = math.floor(((npc.sprite and npc.sprite.tileH) or 16) / 2)
-    local ex = npc.px - cam.x
-    local ey = npc.py - cam.y - 12 - half
+    local ex, ey = OverworldState.emoteAnchor(npc, cam)
     local bubble = Game.data.field.emotionBubbles
     local drawn = false
 
@@ -18273,7 +18735,7 @@ function OverworldState:drawWorld()
     -- the Game Boy sheet and then to the box below, exactly as before.
     local icons = (Game.data.constants or {}).gen3Emotes
     if icons then
-      local role = GEN3_EMOTE_ROLES[self.emote.bubble or 1] or "exclamation"
+      local role = emote.role or GEN3_EMOTE_ROLES[emote.bubble or 1] or "exclamation"
       local record = icons[role]
       local path = record and record.image
       if path then
@@ -18285,8 +18747,7 @@ function OverworldState:drawWorld()
           self.gen3EmoteImages[path] = held
         end
         if held then
-          local age = math.max(0, (self.emote.totalFrames or 60)
-                                  - self.emote.frames)
+          local age = math.max(0, (emote.totalFrames or 60) - emote.frames)
           local frame = 0
           local left = age
           for _, step in ipairs(record.timeline or {}) do
@@ -18331,7 +18792,7 @@ function OverworldState:drawWorld()
       end)
       -- EXCLAMATION_BUBBLE is index 0 -> first crop; the emote command
       -- picks question/happy crops instead
-      local bi = self.emote.bubble or 1
+      local bi = emote.bubble or 1
       local rect = bubble.bubbles and bubble.bubbles[bi]
       if ok and img and rect then
         love.graphics.setColor(1, 1, 1, 1)
@@ -18630,6 +19091,9 @@ function OverworldState:drawWorld()
       self:eachEmote(function(e)
         if e.npc then at(fxEmote, e.npc.px + 8, e.npc.py + 16) end
       end)
+      for _, emote in ipairs(self.scriptEmotes or {}) do
+        at(function() fxEmote(emote) end, emote.npc.px + 8, emote.npc.py + 16)
+      end
       if self.flyAnim then
         at(fxBird, self.player.px + 8, self.player.py + 16)
       end
@@ -18650,6 +19114,20 @@ function OverworldState:drawWorld()
         if pt.active then radarOne = pt; at(fxRadarOne, pt.x * 16 + 8, pt.y * 16 + 16) end
       end
       radarOne = nil
+      -- Adventure Red's raindrops fall over the whole view, in front of the
+      -- scene like the flat path's OBJ pass: screen-space, not projected
+      if self.adventureRedRain then
+        local cv = love.graphics.getCanvas()
+        if cv then
+          local cw, ch = cv:getDimensions()
+          love.graphics.push()
+          love.graphics.scale(scale, scale)
+          love.graphics.setColor(1, 1, 1, 1)
+          self.adventureRedRain:drawOver(Game.data, math.floor(cam.x),
+                                         math.floor(cam.y), cw / scale, ch / scale)
+          love.graphics.pop()
+        end
+      end
     end
     override = Pipelines.drawWorld(pipelineId, ctx)
     -- world post-processes (a miniature-diorama blur, a colour grade) fold
@@ -18664,8 +19142,14 @@ function OverworldState:drawWorld()
       -- draw it now and fall through to the flat path below rather than
       -- compositing an empty canvas.
       self.map.renderer:drawBorderFill(cam.x, bgY, vw, vh)
+      if self.map.renderer.drawGen3Backdrop then
+        self.map.renderer:drawGen3Backdrop(cam.x, bgY)
+      end
       self.map.renderer:draw(cam.x, bgY, vw, vh)
       for _, nb in ipairs(self.neighbors) do
+        if nb.map.renderer.drawGen3Backdrop then
+          nb.map.renderer:drawGen3Backdrop(cam.x - nb.ox, bgY - nb.oy)
+        end
         nb.map.renderer:drawMapOnly(cam.x - nb.ox, bgY - nb.oy, vw, vh)
       end
     end
@@ -18760,6 +19244,27 @@ function OverworldState:drawWorld()
     -- The COLLISION GRID IS UNTOUCHED by any of this.  It is in map pixels and
     -- stays there; only the picture is projected, which is why a compressed
     -- world still walks the same.
+    -- ADVENTURE RED'S CLOCK TINTS SPRITES TOO.  The cartridge's day/night
+    -- hook darkens every OBJ palette row as well as the map's BG rows; map
+    -- art is baked tinted, so the shader is on for sprite draws only and off
+    -- around the top tile layer.  Nil everywhere else.
+    local spriteTint
+    if Game.data and Game.data.adventureRedContent and self.map then
+      local DayNight = require("src.world.AdventureRedDayNight")
+      spriteTint = DayNight.spriteShader(require("src.render.TileRenderer")
+        .adventureRedLighting(Game.data, self.map.id))
+    end
+    local function tintOn()
+      if spriteTint and love.graphics.getShader() == nil then
+        love.graphics.setShader(spriteTint)
+      end
+    end
+    local function tintOff()
+      if spriteTint and love.graphics.getShader() == spriteTint then
+        love.graphics.setShader()
+      end
+    end
+    tintOn()
     for _, g in ipairs(self.ghosts) do
       -- A GHOST GOES THROUGH THE FREE CAMERA TOO.
       --
@@ -18790,6 +19295,7 @@ function OverworldState:drawWorld()
       end
       if not drawn then g.npc:draw(cam.x - g.ox, cam.y - g.oy) end
     end
+    tintOff()
     -- HIDDEN MEANS HIDDEN, for the player as much as for anybody.
     --
     -- Two Gen 3 things write this and neither had a reader: the
@@ -18884,6 +19390,7 @@ function OverworldState:drawWorld()
           e.spriteOffset and e.spriteOffset.lift, e.spriteOffset and e.spriteOffset.oz)
         -- UNDER the sprite, and lifted by the same terrain rise it is, so a
         -- character on a slope keeps their feet on it.
+        tintOn()
         if shadows then
           if depth then
             spriteDepthGround:withSpriteDepth(depth, function()
@@ -18901,12 +19408,18 @@ function OverworldState:drawWorld()
           e:draw(cam.x, cam.y + riseOf(e))
         end
         if fogLeft then love.graphics.setColor(1, 1, 1, 1) end
+        tintOff()
         -- tall grass overdraws the sprite's feet (GB sprite priority);
         -- the overdraw is BG tiles, so it rides the shake offset too
         love.graphics.setColor(1, 1, 1, 1)
         if self.map:isGrassCell(e.cellX, e.cellY) then
-          if not self:drawGen3Grass(e.cellX, e.cellY, cam.x, bgY,
-                                    self:gen3GrassFrame(e, false)) then
+          -- the blades are an OBJ effect sprite, so the clock tints them like
+          -- any sprite (the map tile fallback below is baked tinted already)
+          tintOn()
+          local drewBlades = self:drawGen3Grass(e.cellX, e.cellY, cam.x, bgY,
+                                                self:gen3GrassFrame(e, false))
+          tintOff()
+          if not drewBlades then
             self.map.renderer:drawCellBottom(e.cellX, e.cellY, cam.x, bgY)
             if grassColors then
               self.map.renderer:markCellBottomRedraw(e.cellX, e.cellY,
@@ -18915,8 +19428,11 @@ function OverworldState:drawWorld()
           end
         end
         if e.targetX and self.map:isGrassCell(e.targetX, e.targetY) then
-          if not self:drawGen3Grass(e.targetX, e.targetY, cam.x, bgY,
-                                    self:gen3GrassFrame(e, true)) then
+          tintOn()
+          local drewBlades = self:drawGen3Grass(e.targetX, e.targetY, cam.x, bgY,
+                                                self:gen3GrassFrame(e, true))
+          tintOff()
+          if not drewBlades then
             self.map.renderer:drawCellBottom(e.targetX, e.targetY, cam.x, bgY)
             if grassColors then
               self.map.renderer:markCellBottomRedraw(e.targetX, e.targetY,
@@ -19158,6 +19674,7 @@ function OverworldState:drawWorld()
     if freeGround then
       self:eachEmote(fxEmote)
       emoteEarly = true
+      for i = #(self.scriptEmotes or {}), 1, -1 do fxEmote(self.scriptEmotes[i]) end
     end
     aim(self.map.renderer, 0, 0)
     self.map.renderer:drawAbove(cam.x, bgY, vw, vh)
@@ -19171,11 +19688,20 @@ function OverworldState:drawWorld()
     end
     for _, e in ipairs(onTop or {}) do drawEntity(e) end
 
+    -- field effects are OBJ sprites on the cartridge, so they take the tint
+    tintOn()
     fxHeal()
     fxDust()
     fxCutTree()
     fxWater()
     if not emoteEarly then self:eachEmote(fxEmote) end
+    if not emoteEarly then
+      -- newest first: equal priority/subpriority icons resolve by sprite slot
+      -- on the GBA, so an icon that is already up stays over a newer one
+      local scriptEmotes = self.scriptEmotes or {}
+      for i = #scriptEmotes, 1, -1 do fxEmote(scriptEmotes[i]) end
+    end
+    self:drawGen3LandingDust(cam)
     fxRadar()
     -- BLACK / WHITE: the phenomenon spot and the rod's lure (Gen5Phenomena)
     if GameVersion.isGen5() then
@@ -19191,6 +19717,13 @@ function OverworldState:drawWorld()
     fxRod()
     -- Smoke keeps the template's priority 0, above the ship and map layers.
     fxSSAnneSmoke()
+    -- Adventure Red's raindrops: OBJ priority 1, above the map's top layer,
+    -- and on an OBJ palette row the day/night hook tints
+    if self.adventureRedRain then
+      love.graphics.setColor(1, 1, 1, 1)
+      self.adventureRedRain:draw(Game.data, math.floor(cam.x), math.floor(cam.y))
+    end
+    tintOff()
   else
     -- === TILT PATH: ground-hugging FX stay on the projected ground, all
     -- standing things billboard upright over it in a separate pass. ======
@@ -19273,6 +19806,11 @@ function OverworldState:drawWorld()
       local fy = e.npc.py - cam.y + 16
       self:billboard(fx, fy, vw, vh, zoneColorsAt(zones, fx, fy), false, fxEmote)
     end)
+    for _, emote in ipairs(self.scriptEmotes or {}) do
+      local fx, fy = emote.npc.px - cam.x + 8, emote.npc.py - cam.y + 16
+      self:billboard(fx, fy, vw, vh, zoneColorsAt(zones, fx, fy), false,
+        function() fxEmote(emote) end)
+    end
     if self.flyAnim then
       local fx = self.player.px - cam.x + 8
       local fy = self.player.py - cam.y + 16
@@ -19448,6 +19986,7 @@ function OverworldState:drawUI()
   -- the text box, and a rain that fell in front of the dialogue would be
   -- the one thing on screen that could not be read through.
   self:drawFieldWeather()
+  if GameVersion.get() == "adventure_red" then require("src.world.ArAutosave").draw() end
   -- N's full-screen portrait, over the field and under the text box
   -- (src/world/Gen5NPortrait.lua)
   if self.gen5NPortrait then require("src.world.Gen5NPortrait").draw(self) end
@@ -19469,19 +20008,38 @@ function OverworldState:drawUI()
     local Font = require("src.render.Font")
     local left = self.mapNameSign.frames
     local shown = 144 - left
-    local pos = math.min(24, shown * 2, left * 2)
+    -- The cartridge moves the four-tile window through the full 32px
+    -- off-screen distance in twelve frames.  Capping this at one tile left
+    -- the frame one tile too high after the slide-in, clipping the small
+    -- face into the squashed strip reported in the Pallet Town banner.
+    local ar = GameVersion.isAdventureRed()
+    local pos = ar and math.min(32, shown * 3, left * 3)
+      or math.min(24, shown * 2, left * 2)
     love.graphics.push()
-    -- the frame's top row starts one tile above the interior, which lands at
-    -- y 0 once fully in
-    love.graphics.translate(0, pos - 32)
-    local inner = self.mapNameSign.width or 14
-    Font.drawBox(0, 0, inner + 2, 4)
+      love.graphics.translate(0, pos - 32)
+      local inner = self.mapNameSign.width or 14
+      -- The FireRed window is a 14x2 text area surrounded by a one-tile
+      -- frame.  Passing the text area itself to drawBox leaves only the
+      -- frame's two 8px rows, so the 15px cartridge glyph is clipped into a
+      -- squashed strip.  Give the renderer the complete 16x4 outer window
+      -- and place the text two pixels into its 14x2 interior.
+      Font.drawBox(0, 0, inner + 2, 4)
     love.graphics.setColor(98 / 255, 98 / 255, 98 / 255, 1)
     local name = self.mapNameSign.name
+    -- FireRed's map-name popup uses the compact FONT_SMALL face.  A normal
+    -- dialogue face is a 15px cell and its visible rows are clipped by the
+    -- popup's two-row interior, which is the squashed Pallet Town title seen
+    -- in the port.  Keep the face pushed through both measurement and draw so
+    -- the cartridge's five-pixel glyph widths and small cell are used.
+    local smallFace = ar and Font.pushFace and Font.pushFace("small")
+    -- FireRed's compact map-name face centers within 112 pixels and prints at
+    -- y=2 inside the 14x2 window. Keeping the small face active through both
+    -- measurement and draw prevents the title from being clipped vertically.
     local two = Font.beginTwoTone and Font.beginTwoTone({ 98 / 255, 98 / 255, 98 / 255, 1 },
                                                         { 214 / 255, 214 / 255, 206 / 255, 1 })
     local maxWidth = (inner == 14 and 112) or (inner == 19 and 152) or 176
     Font.draw(name, 8 + math.max(0, math.floor((maxWidth - Font.width(name)) / 2)), 8 + 2)
+    if smallFace then Font.popFace() end
     if two then Font.endTwoTone() end
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
@@ -19517,6 +20075,12 @@ function OverworldState:drawUI()
   -- `hidemoney` drops it; this only draws whatever is there.
   if self.gen4MoneyWindow then
     require("src.ui.Gen4MoneyWindow").draw(self.gen4MoneyWindow)
+  end
+  if self.gen3AmountBoxes then
+    for _, kind in ipairs({ "money", "coins" }) do
+      local panel = self.gen3AmountBoxes[kind]
+      if panel then require("src.ui.Gen3AmountBox").draw(panel) end
+    end
   end
   -- ...and the shard tutors' cost window (src/ui/Gen4ShardCostWindow.lua)
   if self.gen4ShardCostWindow then
@@ -19789,8 +20353,15 @@ end
 function OverworldState:gen3RunFieldScript(label, what)
   local rows = require("src.script.Gen3ScriptVM").compile(Game.data, label)
   if not rows then
-    Logger.warn("gen3 field %s: %s is not in this dataset -- it is due and "
-                .. "cannot be run", tostring(what), tostring(label))
+    -- Said once per label: a call that stays due is asked again on every
+    -- step, and a log line per step is spam, not information.
+    OverworldState.warnedOnce = OverworldState.warnedOnce or {}
+    local key = "field:" .. tostring(label)
+    if not OverworldState.warnedOnce[key] then
+      OverworldState.warnedOnce[key] = true
+      Logger.warn("gen3 field %s: %s is not in this dataset -- it is due and "
+                  .. "cannot be run", tostring(what), tostring(label))
+    end
     return false
   end
   self:queueScript(rows, { mapId = self.map and self.map.id })

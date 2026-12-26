@@ -112,6 +112,7 @@ function Damage.critRoll(ruleset, attacker, moveId, rng, highCrit, data)
     -- SCOPE LENS is +1 for anybody; LUCKY PUNCH and STICK are +2 and are
     -- dead weight on anything that is not a CHANSEY or a FARFETCH'D
     stage = stage + HoldItems.critStages(attacker)
+    stage = stage + require("src.battle.AdventureRedAbilities").critStages(attacker) -- SUPER LUCK
     local den = CRIT_STAGE_DEN[math.max(0, math.min(4, stage))] or 16
     return rng(1, den) == 1
   end
@@ -266,7 +267,10 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   -- HOENN (Ruby / Sapphire / Emerald / FireRed / LeafGreen): pokeemerald's
   -- CalculateBaseDamage order (src/battle/Gen4Damage.lua computeGen3;
   -- GEN3_OLD_DAMAGE=1 keeps the shared one)
-  if ruleset and ruleset.name == "gen3_emerald" and not Damage.gen3OldDamage then
+  -- (not Adventure Red: the hack splits physical / special per MOVE and has abilities, items and types that
+  -- routine does not know -- the shared formula reads all of them)
+  if ruleset and ruleset.name == "gen3_emerald" and not Damage.gen3OldDamage
+     and require("src.core.GameVersion").get() ~= "adventure_red" then
     return require("src.battle.Gen4Damage").computeGen3(ruleset, attacker, defender, move, opts)
   end
   -- BLACK / WHITE: the Gen 5 formula (INFERRED, src/battle/Gen4Damage.lua
@@ -338,6 +342,10 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   end
 
   local special = categoryOf(move) == "special"
+  -- ADVENTURE RED: the abilities it adds, and Hoenn's own arithmetic where the shared formula keeps the Game Boy's
+  -- (src/battle/AdventureRedAbilities.lua)
+  local Ar = require("src.battle.AdventureRedAbilities")
+  local ar = Ar.active()
   -- POKEMON PRISM (round 134): its damage engine's own terms -- the move-power
   -- fraction AbilityBasePowerBoosts / FlashFireBuff leave, the critical hit's
   -- multiplier (x3/2, Sniper's x9/4) in place of the doubled level and its
@@ -369,7 +377,8 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     local aStage, dStage = stageOf(attacker, atkStat), stageOf(defender, defStat)
     -- (Prism: CheckCriticalDiscardStatBoosts drops a lowered attack and a
     -- raised defence on a critical hit, and keeps the other two)
-    if crit and pr134 then aStage, dStage = math.max(0, aStage), math.min(0, dStage) end
+    -- (Hoenn too, and so Adventure Red)
+    if crit and (pr134 or ar) then aStage, dStage = math.max(0, aStage), math.min(0, dStage) end
     atk = Stats.applyStage(attacker.curStats[atkStat],
                            pcStages and 0 or aStage)
     dfn = Stats.applyStage(defender.curStats[defStat],
@@ -409,7 +418,7 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     if not crit then
       local screens = opts.screens
       if screens == nil and not opts.typeless then screens = defender end
-      if screens then
+      if screens and not (not opts.typeless and Ar.pastScreens(attacker)) then
         local up = (special and screens.lightScreen)
                    or (not special and screens.reflect)
         if up then
@@ -493,7 +502,7 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   if pcStages and pcStages.halve then
     -- (Polished Crystal's TruncateHL_BC halves both until they fit)
     atk, dfn = require("src.battle.Gen2PolishedHeld119").truncate(pcStages, atk, dfn)
-  elseif atk > 255 or dfn > 255 then
+  elseif not ar and (atk > 255 or dfn > 255) then -- a byte's worth: Game Boy only
     atk = math.max(1, math.floor(atk / 4))
     dfn = math.max(1, math.floor(dfn / 4))
   end
@@ -519,6 +528,10 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
   local power = move.power
   if opts.powerMultiplier and opts.powerMultiplier ~= 1 then
     power = math.max(1, math.floor(power * opts.powerMultiplier))
+  end
+  if ar and not opts.typeless then
+    power = Ar.power(attacker, defender, move, power, crit, opts)
+    atk = Ar.attack(attacker, defender, move, atk)
   end
   -- POLISHED CRYSTAL: ApplyDamageAbilities multiplies the level x power x
   -- attack PRODUCT before DamagePass3 divides it (and AteAbilities retypes
@@ -560,7 +573,7 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     d = math.floor(d * ruleset.spreadNum / ruleset.spreadDen)
   end
 
-  d = math.min(d, 997) + 2
+  d = (ar and d or math.min(d, 997)) + 2
 
   -- Held type boosters live inside BattleCommand_DamageCalc, before weather,
   -- STAB and effectiveness.  This placement matters because every stage floors
@@ -591,21 +604,36 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     end
     if stab and not pcOne then
       -- (Prism: Adaptability's x2, Naljo Fury's x5/2 -- pr134.stab)
+      if ar then
+        local n, den = Ar.stab(attacker)
+        d = math.floor(d * n / den)
+      else
       d = math.floor(d * (pr134 and pr134.stab[1] or 3) / (pr134 and pr134.stab[2] or 2))
+      end
     end
 
     -- type effectiveness: each TypeEffects row is applied to the
     -- running damage separately with its own floor (0.5*0.5 lands on
     -- floor(floor(d/2)/2), not d*0.25)
     mult = TypeChart.effectiveness(move.type, defender.curTypes)
+    local inverse = ar and Ar.inverse()
+    if inverse then
+      mult = 10
+      for _, m in ipairs(TypeChart.rows(move.type, defender.curTypes)) do mult = math.floor(mult * Ar.row(nil, nil, m, true) / 10) end
+    end
     -- FORESIGHT / ODOR SLEUTH: a GHOST that has been identified stops being
     -- immune to NORMAL and FIGHTING.  It does not become weak to them --
     -- the immunity simply becomes neutral -- so this reads the chart's
     -- answer and lifts a ZERO, rather than replacing the whole lookup.
-    local foresight = defender.identified
+    local foresight = (defender.identified or (ar and Ar.seesGhosts(attacker)))
       and (Abilities.normalizeType(move.type) == "NORMAL"
            or Abilities.normalizeType(move.type) == "FIGHTING")
-    if mult == 0 and foresight then mult = 10 end
+    if mult == 0 and foresight then
+      mult = 10
+      if ar then -- the other type still counts for the line
+        for _, m in ipairs(TypeChart.rows(move.type, defender.curTypes)) do if m ~= 0 then mult = math.floor(mult * m / 10) end end
+      end
+    end
     -- BLACK AND WHITE: RING TARGET, GRAVITY, SMACK DOWN and the IRON BALL
     -- lift a type immunity the way Foresight does -- the zero row is skipped
     -- and the rest of the chart still counts (src/battle/Gen5HoldItems.lua)
@@ -637,6 +665,7 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     for _, m in ipairs(TypeChart.rows(move.type, defender.curTypes)) do
       -- the identified GHOST's zero row is the one skipped; every other
       -- row a dual-typed Pokemon carries still applies
+      if ar and not (foresight and m == 0) then m = Ar.row(attacker, defender, m, inverse) end
       if not (foresight and m == 0) then d = math.floor(d * m / 10) end
     end
     end
@@ -657,6 +686,7 @@ function Damage.compute(ruleset, attacker, defender, move, opts)
     -- d unchanged on every other cartridge)
     d = require("src.battle.Gen2PolishedAbilityHooks").damage(attacker, defender, move, d,
       { data = opts.data, mult = mult, special = special, weather = opts.weather, stage = pcStage })
+    if ar then d = Ar.finish(attacker, defender, move, d) end
     -- FLASH FIRE, once something has lit it: every FIRE move this Pokemon
     -- makes is half again as strong for the rest of the battle.  The flag
     -- rides the battler, so it leaves when the Pokemon does.

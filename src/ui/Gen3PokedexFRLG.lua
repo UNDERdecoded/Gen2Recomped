@@ -27,6 +27,7 @@ local ROWS = 9          -- sListMenuTemplate_OrderedListMenu.maxShowed
 -- bar.
 local ROW_H = 14
 local KANTO_COUNT = 151
+local NATIONAL_COUNT = 386
 
 function Dex:uiSize() return W, H end
 function Dex:wantsFillScale() return true end
@@ -45,7 +46,8 @@ local function listing(game)
   local out, last = {}, 0
   for id, def in pairs(game.data.pokemon or {}) do
     local n = tonumber(def.dex)
-    if n and n >= 1 and (national or n <= KANTO_COUNT) then
+    local limit = national and (require("src.core.GameVersion").isAdventureRed() and NATIONAL_COUNT or math.huge) or KANTO_COUNT
+    if n and n >= 1 and n <= limit then
       out[n] = id
       if n > last then last = n end
     end

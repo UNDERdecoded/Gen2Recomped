@@ -80,6 +80,23 @@ end
 
 local imageCache = {}
 
+-- Adventure Red tints map palettes by the cartridge's real-time clock (see
+-- src/world/AdventureRedDayNight.lua for the ROM bands and exclusions).  The
+-- stage is baked into the metatile sheets per palette entry, the way the
+-- hardware writes PALRAM; nil means untinted.
+local function adventureRedLighting(data, mapId)
+  if not (data and data.adventureRedContent) then return nil end
+  return require("src.world.AdventureRedDayNight").lightingKey(data, mapId)
+end
+
+function TileRenderer.adventureRedLighting(data, mapId)
+  return adventureRedLighting(data, mapId)
+end
+
+local function paletteTransformFor(lighting)
+  return require("src.world.AdventureRedDayNight").paletteTransform(lighting)
+end
+
 local function getImage(path)
   if not imageCache[path] then
     imageCache[path] = Assets.image(path)
@@ -1022,6 +1039,9 @@ local function gen3Evict()
     for _, image in ipairs({ record.bottom, record.top }) do
       if image and image.release then pcall(image.release, image) end
     end
+    -- a renderer built earlier may still hold this record: keepGen3Sheets below
+    -- sees the mark and fetches the pair again instead of drawing a freed image
+    record.released = true
     gen3Sheets[oldest] = nil
     gen3Used[oldest] = nil
     count = count - 1
@@ -1141,9 +1161,9 @@ local function buildReflectionCover(record, tiles, statics, frames)
   record.coverFrames = frames
 end
 
-function TileRenderer.gen3SheetsFor(tilesetDef, data, layout)
+function TileRenderer.gen3SheetsFor(tilesetDef, data, layout, lighting)
   if not (tilesetDef and tilesetDef.blockTiles == 2) then return nil end
-  local key = tilesetDef.id
+  local key = (tilesetDef.id or '') .. '|' .. (lighting or 'day')
   gen3Clock = gen3Clock + 1
   gen3Used[key] = gen3Clock
   local hit = gen3Sheets[key]
@@ -1163,7 +1183,7 @@ function TileRenderer.gen3SheetsFor(tilesetDef, data, layout)
   local tiles = Gen3Tiles.new({
     primary = primary,
     secondary = tilesetDef.secondaryKey and store[tilesetDef.secondaryKey] or nil,
-  }, layout)
+  }, layout, { paletteTransform = paletteTransformFor(lighting) })
 
   -- ---- WHAT MOVES, AND WHERE ITS OTHER PICTURES GO ------------------------
   --
@@ -1462,10 +1482,13 @@ function TileRenderer.new(map, data)
   -- of one quad per 8x8 tile out of a single atlas.  When the bake is not
   -- available the renderer falls through to the tile path and the map draws
   -- as whatever its `blocks` table holds, which is blank rather than wrong.
+  self.gen3Lighting = TileRenderer.adventureRedLighting(data, map and map.id)
   self.gen3 = TileRenderer.gen3SheetsFor(map.tileset, data,
                                          data and data.constants
-                                         and data.constants.gen3Layout)
-  self.gen3Key = map.tileset and map.tileset.id
+                                         and data.constants.gen3Layout,
+                                         self.gen3Lighting)
+  self.gen3Key = (map.tileset and map.tileset.id or '') .. '|'
+                 .. (self.gen3Lighting or 'day')
   if self.gen3 then
     self.gen3Quads = TileRenderer.gen3QuadsFor(self.gen3)
   end
@@ -1551,6 +1574,7 @@ end
 -- read covers both, which is why there is no indoor special case here.
 local function bakeGen3BorderFill(self)
   if not (self.gen3 and self.gen3Quads) then return end
+  self:keepGen3Sheets()
   local border = self.map.def and self.map.def.border
   if type(border) ~= "string" or #border < 8 then return end
   local canvas = require("src.render.PixelCanvas").new(32, 32)
@@ -1644,6 +1668,8 @@ end
 -- tile the border block across the whole view (world-aligned so it
 -- meshes seamlessly with the ring batch)
 function TileRenderer:drawBorderFill(camX, camY, vw, vh)
+  -- the border is drawn before the window, so it asks about the clock first
+  self:refreshGen3Lighting()
   self:ensureBorderFill()
   if self.borderFillMode == "black" then
     love.graphics.setColor(0, 0, 0, 1)
@@ -1677,6 +1703,30 @@ function TileRenderer:drawBorderFill(camX, camY, vw, vh)
     self.borderQuad = q
   end
   love.graphics.draw(self.borderFill, q, 0, 0)
+end
+
+-- Gen 3 metatile sheets keep tile index 0 transparent.  The hardware shows
+-- the tileset's palette-0 colour through those pixels inside the map body;
+-- the repeating 2x2 border patch belongs only outside the body.  The world
+-- pass draws the border first, so paint this body-sized backdrop before the
+-- sheet batches.  Without it, transparent gaps in ordinary ground expose
+-- repeated tree-border halves and make the map look cut up at its edges.
+function TileRenderer:drawGen3Backdrop(camX, camY)
+  if not (self.gen3 and self.data and self.data.adventureRedContent) then return false end
+  local def = self.map and self.map.def
+  local blockTiles = tonumber(self.blockTiles) or 2
+  local width = tonumber(def and def.width)
+  local height = tonumber(def and def.height)
+  local backdrop = self.gen3.backdrop and self.gen3:backdrop()
+  if not (width and height and backdrop) then return false end
+  local r, g, b, a = love.graphics.getColor()
+  love.graphics.setColor((tonumber(backdrop[1]) or 0) / 255,
+                         (tonumber(backdrop[2]) or 0) / 255,
+                         (tonumber(backdrop[3]) or 0) / 255, 1)
+  love.graphics.rectangle("fill", -math.floor(camX), -math.floor(camY),
+                          width * blockTiles * 8, height * blockTiles * 8)
+  love.graphics.setColor(r, g, b, a)
+  return true
 end
 
 -- GB OBJ-to-BG priority: sprites show through BG color 0 and hide under
@@ -1808,7 +1858,53 @@ function TileRenderer:setWin(tx0, ty0, tx1, ty1)
   end
 end
 
+function TileRenderer:dropGen3Batches()
+  local function release(o) if o and o.release then pcall(o.release, o) end end
+  release(self.winBatch); self.winBatch = nil
+  release(self.winBatchTop); self.winBatchTop = nil
+  release(self.borderFill); self.borderFill = nil
+  self.borderFillMode = nil
+  self.win = nil
+end
+
+-- A MAP KEPT IN MEMORY CAN OUTLIVE ITS SHEETS.  The sheet cache is bounded, so
+-- a loaded map that has not been drawn for a while may hold a pair that was
+-- evicted (Cerulean -> Route 5 at sunset with the voxel mod on: the day pairs,
+-- the sunset pairs and the extra neighbours pass twelve).  Fetch it again.
+function TileRenderer:keepGen3Sheets()
+  if not (self.gen3 and self.gen3.released) then return end
+  local sheets = TileRenderer.gen3SheetsFor(self.map.tileset, self.data,
+    self.data and self.data.constants and self.data.constants.gen3Layout,
+    self.gen3Lighting)
+  if not sheets then return end
+  self.gen3 = sheets
+  self:dropGen3Batches()
+end
+
+-- THE CLOCK MOVES WHILE THE MAP STAYS LOADED.  Adventure Red's tint follows
+-- the hour, so a renderer whose baked stage is stale swaps to the sheets for
+-- the current one.  Same pair, same slot layout, so the quads stay valid;
+-- the batches and border fill were built from the old sheets and are rebuilt.
+function TileRenderer:refreshGen3Lighting()
+  if not (self.gen3 and self.data and self.data.adventureRedContent) then return end
+  local now = love.timer and love.timer.getTime and love.timer.getTime() or 0
+  if self.gen3LightingCheckedAt and now - self.gen3LightingCheckedAt < 1 then
+    return
+  end
+  self.gen3LightingCheckedAt = now
+  local lighting = TileRenderer.adventureRedLighting(self.data, self.map and self.map.id)
+  if lighting == self.gen3Lighting then return end
+  local sheets = TileRenderer.gen3SheetsFor(self.map.tileset, self.data,
+    self.data.constants and self.data.constants.gen3Layout, lighting)
+  if not sheets then return end
+  self.gen3Lighting, self.gen3 = lighting, sheets
+  self.gen3Key = (self.map.tileset.id or '') .. '|' .. (lighting or 'day')
+  self:dropGen3Batches()
+end
+
 function TileRenderer:ensureWindow(camX, camY, vw, vh)
+  self:refreshGen3Lighting()
+  self:keepGen3Sheets()
   local W, H = self.bodyTilesW, self.bodyTilesH
   vw = vw or W * 8 -- a nil view (headless draw) means the whole body
   vh = vh or H * 8
@@ -1894,13 +1990,29 @@ function TileRenderer:ensureWindow(camX, camY, vw, vh)
       for cx = cx0, cx1 - 1 do
         cells = cells + 1
         local id = map:blockAt(cx, cy)
-        local quad = id and self:gen3QuadFor(id)
-        if quad then
+        -- Some cartridge furniture metatiles intentionally have a transparent
+        -- lower layer and are composited over the room floor.  A scoped visual
+        -- override can retain that floor while keeping the live metatile id
+        -- (and its collision/behaviour) for the map itself.
+        local ov = map.gen3LayerOverrides
+          and map.gen3LayerOverrides[cx .. ":" .. cy]
+        local bottomId = ov and ov.bottom or id
+        local bottomOverlayId = ov and ov.bottomOverlay
+        local topId = ov and ov.top or id
+        local bottomQuad = bottomId and self:gen3QuadFor(bottomId)
+        local bottomOverlayQuad = bottomOverlayId
+          and self:gen3QuadFor(bottomOverlayId)
+        local topQuad = topId and self:gen3QuadFor(topId)
+        if bottomQuad or bottomOverlayQuad or topQuad then
           drew = drew + 1
           local wx, wy = cx * 16, cy * 16
-          self.winBatch:add(quad, wx, wy)
-          self.winBatchTop:add(quad, wx, wy)
-          if slots and slots[id] then moving = true end
+          if bottomQuad then self.winBatch:add(bottomQuad, wx, wy) end
+          if bottomOverlayQuad then
+            self.winBatch:add(bottomOverlayQuad, wx, wy)
+          end
+          if topQuad then self.winBatchTop:add(topQuad, wx, wy) end
+          if slots and (slots[bottomId] or slots[bottomOverlayId]
+                        or slots[topId]) then moving = true end
         end
       end
     end

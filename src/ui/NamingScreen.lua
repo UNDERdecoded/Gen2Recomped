@@ -69,8 +69,20 @@ local function playerIconFrame(game)
   if not (okReq and okReq2) then return nil end
   local sprites = data.sprites or {}
   local walkId = FieldDefaults.fieldValue(data, "playerSprites", "walk")
+  -- Adventure Red's questionnaire is a story screen, not a gender-select
+  -- FireRed screen.  The generic player-form table is still populated by the
+  -- base Gen 3 cache, so consulting it first can put the ten-years-ago child
+  -- sheet (or FireRed's Brendan sheet) in the name plate.  The ROM's
+  -- questionnaire role is the present-day Red outfit explicitly.
+  local okVersion, GameVersion = pcall(require, "src.core.GameVersion")
+  local adventureRed = okVersion and GameVersion.get() == "adventure_red"
+  if adventureRed and sprites.SPRITE_ADVENTURE_RED then
+    walkId = "SPRITE_ADVENTURE_RED"
+  end
   local ok, form = pcall(Sprites.playerForm, data)
-  if ok and form and form.walk and sprites[form.walk] then walkId = form.walk end
+  if (not adventureRed) and ok and form and form.walk and sprites[form.walk] then
+    walkId = form.walk
+  end
   local def = walkId and sprites[walkId]
   local img = def and loadIconImage(def.image)
   if not img then return nil end
@@ -91,11 +103,19 @@ local function monIconFrame(game, species, t)
   local def = data.pokemon and data.pokemon[species]
   local entry = (icons and icons.bySpecies and icons.bySpecies[species])
                 or (def and def.icon)
-  local path, frameH
+  local path, frameH, battleFallback
   if type(entry) == "table" then
     path, frameH = entry.image, tonumber(entry.frameHeight)
   elseif type(entry) == "string" then
     path = entry
+  end
+  -- Some Adventure Red caches predate the extracted party-icon bank.  The
+  -- nickname screen must still show the named Pokémon; use its verified
+  -- battle front sprite as a deterministic fallback rather than leaving the
+  -- plate empty.  It is scaled in drawIcon to the same 32px icon footprint.
+  if not path and def and require("src.core.GameVersion").isAdventureRed() then
+    path = def.spriteFront or def.spriteBack
+    battleFallback = path ~= nil
   end
   local okHook, hooked = pcall(function()
     return require("src.pokemon.Sprites").iconPath(data, nil, path, {})
@@ -103,7 +123,8 @@ local function monIconFrame(game, species, t)
   if okHook and type(hooked) == "string" then path = hooked end
   local img = loadIconImage(path)
   if not img then return nil end
-  frameH = frameH or tonumber(icons and icons.frameHeight) or 32
+  frameH = frameH or tonumber(icons and icons.frameHeight)
+                  or (battleFallback and img:getHeight() or 32)
   local iw, ih = img:getDimensions()
   frameH = math.min(frameH, ih)
   local frames = math.max(1, math.floor(ih / frameH))
@@ -844,12 +865,21 @@ function NamingScreen:drawFireRed(rec)
   -- the question and the typed name, on the plate BG3 already draws
   local entryInk = cc.entry and rgb(cc.entry[2]) or darkGray
   local entryShadow = cc.entry and rgb(cc.entry[3]) or { 0.84, 0.84, 0.81, 1 }
-  local title = self.title
-  if (self.game.data.constants or {}).gen3EmeraldNaming and self.kind == "mon" then
-    title = ((self.game.data.pokemon[self.species] or {}).name or "") .. Strings("'s nickname?")
+  local base
+  if require("src.core.GameVersion").get() == "adventure_red" then
+    text(self.title, 72 + 1, 32 + 1, entryInk, entryShadow)
+    -- The input strip is centred on the cartridge's 240px field.  The old
+    -- extra six-pixel nudge moved the arrow and every underscore right of the
+    -- ROM capture (the first arrow landed in the gap before the first slot).
+    base = math.floor((240 - self.maxLen * 8) / 2)
+  else
+    local title = self.title
+    if (self.game.data.constants or {}).gen3EmeraldNaming and self.kind == "mon" then
+      title = ((self.game.data.pokemon[self.species] or {}).name or "") .. Strings("'s nickname?")
+    end
+    text(title, 72, 33, entryInk, entryShadow)
+    base = math.floor((240 - self.maxLen * 8) / 2) + 6
   end
-  text(title, 72, 33, entryInk, entryShadow)
-  local base = math.floor((240 - self.maxLen * 8) / 2) + 6
   local underscore, arrow = self:frlgImage("underscore"), self:frlgImage("arrow")
   for i = 1, self.maxLen do
     local x = base + (i - 1) * 8
@@ -966,7 +996,10 @@ function NamingScreen:drawIcon()
     if img then
       local quad = love.graphics.newQuad(0, frame * frameH, iw, frameH,
                                          iw, img:getHeight())
-      g.draw(img, quad, 56 - math.floor(iw / 2), 40 - math.floor(frameH / 2))
+      local scale = math.min(1, 32 / math.max(iw, frameH))
+      g.draw(img, quad,
+             56 - math.floor(iw * scale / 2),
+             40 - math.floor(frameH * scale / 2), 0, scale, scale)
     end
   elseif self.kind == "rival" then
     local t = love.timer and love.timer.getTime() or 0

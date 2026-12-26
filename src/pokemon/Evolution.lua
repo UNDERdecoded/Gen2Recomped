@@ -181,6 +181,62 @@ Evolution.METHODS = {
   },
 }
 
+-- ADVENTURE RED'S OWN METHODS, 16 to 25 (jump table at 088B0000; the imported rows keep the number as `method`, found here as "AR_<n>").  All of
+-- them are asked at a level-up.  16 knows a Fairy move; 17 level with a Dark Pokemon in the party; 18/19 level and male/
+-- female; 20 level on a rainy map; 21/22 level at night/by day (night is 21:00-5:59); 23/24 holds the item at night/by day,
+-- which is used up; 25 knows the move.
+do
+  local function clock()
+    local hour = require("src.world.AdventureRedDayNight").currentHour()
+    return hour >= 21 or hour < 6
+  end
+  local function knows(game, mon, test)
+    local moves = game.data.moves or {}
+    for _, mv in ipairs(mon.moves or {}) do if moves[mv.id] and test(moves[mv.id]) then return true end end
+    return false
+  end
+  local function holds(game, mon, number)
+    local order = (game.data.constants or {}).itemOrder or {}
+    return Evolution.itemMatches(game, mon.item, order[tonumber(number) or 0])
+  end
+  local function grown(mon, evo) return (mon.level or 0) >= (tonumber(evo.param) or 0) end
+  local function gender(game, mon) return require("src.pokemon.Pokemon").genderOf(game.data, mon) end
+  local own = {
+    [16] = function(game, mon) return knows(game, mon, function(m) return m.type == "FAIRY" end) end,
+    [17] = function(game, mon, evo)
+      if not grown(mon, evo) then return false end
+      for _, other in ipairs((game.save or {}).party or {}) do
+        for _, t in ipairs((game.data.pokemon[other.species] or {}).types or {}) do if t == "DARK" then return true end end
+      end
+      return false
+    end,
+    [18] = function(game, mon, evo) return grown(mon, evo) and gender(game, mon) == "male" end,
+    [19] = function(game, mon, evo) return grown(mon, evo) and gender(game, mon) == "female" end,
+    [20] = function(game, mon, evo)
+      local map = game.overworld and game.overworld.map
+      local weather = map and map.def and tonumber(map.def.weather)
+      return grown(mon, evo) and (weather == 3 or weather == 5 or weather == 13)
+    end,
+    [21] = function(_, mon, evo) return grown(mon, evo) and clock() end,
+    [22] = function(_, mon, evo) return grown(mon, evo) and not clock() end,
+    [23] = function(game, mon, evo) return clock() and holds(game, mon, evo.param) end,
+    [24] = function(game, mon, evo) return not clock() and holds(game, mon, evo.param) end,
+    [25] = function(game, mon, evo)
+      return knows(game, mon, function(m) return m.index == tonumber(evo.param) end)
+    end,
+  }
+  for number, test in pairs(own) do
+    Evolution.METHODS["AR_" .. number] = {
+      check = function(game, mon, evo, trigger)
+        if trigger.kind ~= "levelup" or Evolution.holdsEverstone(game, mon) then return false end
+        return test(game, mon, evo)
+      end,
+      describe = function() return Strings("Special") end,
+      consumesHeldItem = number == 23 or number == 24,
+    }
+  end
+end
+
 -- Which cocoon this Wurmple is, or nil when the row does not apply yet.
 function Evolution.cocoon(game, mon, evo, trigger)
   if trigger.kind ~= "levelup" then return nil end
@@ -324,8 +380,12 @@ function Evolution.pendingFor(game, mon, trigger)
   -- Polished Crystal: a regional form's own evolutions (Gen2PolishedForms)
   def = require("src.pokemon.Gen2PolishedForms").def(data, mon, def)
   local methods = data.evolution_methods or Evolution.METHODS
+  -- Adventure Red's cartridge walks all its rows at a level-up and keeps the last that fits; everything else takes the first
+  local last = trigger.kind == "levelup" and require("src.core.GameVersion").get() == "adventure_red"
+  local target, row
   for _, evo in ipairs(def.evolutions or {}) do
-    local method = methods[evo.method]
+    local method = methods[evo.method] or (type(evo.method) == "number"
+      and require("src.core.GameVersion").isAdventureRed() and methods["AR_" .. evo.method])
     -- Black / White carry the method as a number (Gen45Evolution.nameOf)
     if method == nil and type(evo.method) == "number" then
       local name = require("src.pokemon.Gen45Evolution").nameOf(evo.method)
@@ -340,10 +400,13 @@ function Evolution.pendingFor(game, mon, trigger)
       else
         should = method.check(game, mon, evo, trigger)
       end
-      if should then return evo.species or evo.target, evo end
+      if should then
+        target, row = evo.species or evo.target, evo
+        if not last then break end
+      end
     end
   end
-  return nil
+  return target, row
 end
 
 -- Find a pending level evolution for a mon (nil if none).  Frozen v1
@@ -414,6 +477,7 @@ function Evolution.apply(game, mon, newSpecies, via, evo)
   if evo and evo.heldItem and Evolution.itemMatches(game, mon.item, evo.heldItem) then
     mon.item = nil
   end
+  if (via == 23 or via == 24) and require("src.core.GameVersion").isAdventureRed() then mon.item = nil end   -- Adventure Red's held-item evolutions use the item up
   local fromSpecies = mon.species
   local hpLost = mon.stats.hp - mon.hp
   mon.species = newSpecies

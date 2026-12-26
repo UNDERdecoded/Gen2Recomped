@@ -31,7 +31,11 @@ function Camera:follow(px, py, viewW, viewH)
   viewW, viewH = viewW or 160, viewH or 144
   local sin = tonumber(self.groundScale) or 1
   if not (sin > 0) then sin = 1 end
-  local centerX = self.spriteCenterX or 16
+  -- Adventure Red only: the GBA puts the player's cell at x = viewW/2 - 8
+  -- (112 of 240), measured against native captures of the patched cartridge
+  -- (best alignment dx=8).  Other games keep their established framing.
+  local centerX = (require("src.core.GameVersion").get() == "adventure_red" and 8)
+    or self.spriteCenterX or 16
   local centerY = self.spriteCenterY or 8
   self.x = px + centerX - viewW / 2
   self.y = py - (viewH / 2 - centerY) / sin

@@ -271,7 +271,7 @@ function Pokemon.new(data, species, level, rng, form)
     -- (Black / White too: the same personal byte, the same rules)
     happiness = ((require("src.core.GameVersion").isGen4() or require("src.core.GameVersion").isGen5())
                  and (def.baseFriendship or def.friendship or 70))
-      or require("src.core.GameVersion").get()=="emerald" and (def.friendship or 70)
+      or (require("src.core.GameVersion").get()=="emerald" or require("src.core.GameVersion").get()=="adventure_red") and (def.friendship or 70)
       or (require("src.core.GameVersion").isGen2()
       -- r126: the ROM's own store (src/pokemon/Gen2Happiness126.lua)
       and (require("src.pokemon.Gen2Happiness126").base(data) or require("src.pokemon.Evolution").BASE_HAPPINESS) or nil),

@@ -212,7 +212,7 @@ function DayCare.pendingLevel(data, slot)
   local def = require('src.pokemon.Gen4Forms').definition(data,mon)
   local exp = (mon.exp or 0) + (slot.steps or 0)
   local level = Growth.levelForExp(def and def.growthRate, exp)
-  if level > 100 then level = 100 end
+  if level >= 100 then level = math.max(100, mon.level or 1) end -- TryIncrementMonLevel stops at 100, even for a 160 (Adventure Red)
   return level, exp, def
 end
 

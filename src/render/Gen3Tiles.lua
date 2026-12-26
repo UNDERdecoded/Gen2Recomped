@@ -48,8 +48,9 @@ local byte = string.byte
 
 -- pair = { primary = <tileset record>, secondary = <tileset record or nil> }
 -- layout = the manifest's layout table (optional; defaults above are Emerald's)
-function Gen3Tiles.new(pair, layout)
+function Gen3Tiles.new(pair, layout, options)
   layout = layout or {}
+  options = options or {}
   local self = setmetatable({
     primary = pair.primary,
     secondary = pair.secondary,
@@ -60,6 +61,8 @@ function Gen3Tiles.new(pair, layout)
       or DEFAULTS.palettesInPrimary,
     layers = tonumber(layout.metatileLayers) or DEFAULTS.metatileLayers,
     tileCache = {},
+    paletteTransform = options.paletteTransform,
+    paletteCache = {},
   }, Gen3Tiles)
   return self
 end
@@ -121,7 +124,16 @@ end
 function Gen3Tiles:palette(index)
   local record = self:paletteBank(index)
   local pals = record and record.palettes
-  return pals and pals[index + 1] or nil
+  local base = pals and pals[index + 1] or nil
+  if not base or not self.paletteTransform then return base end
+  local hit = self.paletteCache[index]
+  if hit then return hit end
+  local out = {}
+  for i, color in ipairs(base) do
+    out[i] = self.paletteTransform(color, i - 1, index) or color
+  end
+  self.paletteCache[index] = out
+  return out
 end
 
 -- The colour the backdrop shows where nothing is drawn: palette 0, colour 0.
@@ -141,11 +153,13 @@ function Gen3Tiles:entries(metatile)
     local lo = byte(data, base + k * 2 + 1)
     local hi = byte(data, base + k * 2 + 2)
     local word = lo + hi * 256
+    local tile = word % 1024
+    local palette = math.floor(word / 4096) % 16
     out[k + 1] = {
-      tile = word % 1024,
+      tile = tile,
       flipX = math.floor(word / 1024) % 2 == 1,
       flipY = math.floor(word / 2048) % 2 == 1,
-      palette = math.floor(word / 4096) % 16,
+      palette = palette,
     }
   end
   return out
@@ -452,6 +466,18 @@ function Gen3Tiles:reflectionCoverLayer(metatile)
   return 1
 end
 
+-- Adventure Red's three-layer metatiles: the next metatile's first four tiles
+-- are this one's top layer (bit 8 of the packed attributes, set by the import;
+-- never set for any other game).  Returns that metatile's id, or nil.
+function Gen3Tiles:thirdLayer(metatile)
+  local record, local_ = self:metatileBank(metatile)
+  local data = record and record.attributes
+  local base = local_ * 2
+  if not (data and base + 2 <= #data) then return nil end
+  if byte(data, base + 2) % 2 == 1 then return metatile + 1 end
+  return nil
+end
+
 -- One metatile into one sheet slot, with the layer rules above.  Separate
 -- from bakeLayer because an animation frame redraws only the metatiles that
 -- move, into slots of their own past the end of the static sheet.
@@ -464,6 +490,8 @@ function Gen3Tiles:bakeMetatileInto(id, layer, slot, plot)
     if not self:topIsAbovePlayer(id) then
       self:drawLayer(id, 2, ox, oy, plot)
     end
+  elseif self:thirdLayer(id) then
+    self:drawLayer(self:thirdLayer(id), 1, ox, oy, plot)
   elseif self:topIsAbovePlayer(id) then
     self:drawLayer(id, layer, ox, oy, plot)
   end

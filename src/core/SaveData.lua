@@ -480,8 +480,9 @@ function SaveData.defaultOptions()
     -- is kept rather than pruned, so re-enabling the mod restores the mode
     -- the player left it in.
     pipelines = {},
-    -- Installation-wide one-time explanations, keyed by tutorial and option.
-    -- Keep these in shared launcher options so dismissals survive save slots.
+    -- Installation-wide one-time UI explanations, keyed by tutorial name
+    -- and then by the option the player has seen. These belong in the shared
+    -- options file so the tutorial stays dismissed across save slots.
     tutorials = {},
     -- Native mod enablement is an installation option, not save-slot data.
     -- Missing entries mean enabled so newly installed mods work by default.
@@ -611,9 +612,9 @@ function SaveData.saveOptions(opts, fs, gen)
     end
     opts.modOptions = merged
   end
-  -- Tutorial acknowledgements are append-only. Preserve flags written by a
-  -- newer options snapshot so saving stale in-memory options cannot show a
-  -- dismissed explanation again.
+  -- Tutorial acknowledgements are append-only flags. Preserve flags written
+  -- by a newer options snapshot so an older in-memory copy cannot make an
+  -- already-seen explanation appear again.
   if onDisk and type(onDisk.tutorials) == "table" then
     local merged = {}
     for tutorial, flags in pairs(onDisk.tutorials) do
@@ -697,7 +698,8 @@ function SaveData.loadOptions(fs)
   return SaveData.mergeOptions(data)
 end
 
--- Persist one installation-wide tutorial acknowledgement.
+-- Remember a tutorial step in the installation-wide options file. Returns
+-- the saved options table, or nil when the write failed.
 function SaveData.markTutorialSeen(tutorial, key, fs)
   if type(tutorial) ~= "string" or tutorial == ""
      or type(key) ~= "string" or key == "" then
@@ -1031,6 +1033,14 @@ function SaveData.listSlots(version)
                       recoveredFrom = from }
   end
   return out
+end
+
+-- One slot's decoded save, read-only (the launcher's Adventure Red volume
+-- reads the story phase).  nil when the slot holds nothing.
+function SaveData.readSlot(version, slotId)
+  version = version or GameVersion.get()
+  if not knownVersion(version) or not slotId then return nil end
+  return decodeSlot(persistFs(nil), version, slotId)
 end
 
 -- Give a registered slot a custom label (#205: "a way to name save slots so
@@ -1811,6 +1821,47 @@ function SaveData.load(version)
   return data, recovered
 end
 
+-- ------- the autosave: <save>.auto, never the player's own file
+
+function SaveData.autosave(data)
+  if type(data) ~= "table" or type(data.player) ~= "table" then return false end
+  local main = saveNames(data.version)
+  local fs, file, only = persistFs(nil), main .. ".auto", {}
+  for k, v in pairs(data) do if k ~= "options" then only[k] = v end end
+  ensureParentDir(fs, main)
+  -- another playthrough's autosave is moved aside once, not lost
+  local bytes = SaveSafety.read(fs, file)
+  local prev = bytes and data ~= SaveData._autosaved and SaveSafety.decodeSave(bytes)
+  if prev and not SaveSafety.samePlaythrough(prev, data) then pcall(fs.write, file .. ".old", bytes) end
+  local ok, err = SaveSafety.atomicWrite(fs, file, SaveSerializer.encode(only), { bak = file .. ".bak", decode = SaveSafety.decodeSave })
+  if not ok then Logger.warn("autosave failed: %s", tostring(err)) return false end
+  SaveData._autosaved = data
+  return true
+end
+
+-- The autosave when it is worth offering: there is no save, or the autosave is further on (or of another playthrough).
+function SaveData.autosaveAhead(version)
+  local main, bak = saveNames(version)
+  local fs = persistFs(nil)
+  local auto = fs and SaveSafety.decodeSave(SaveSafety.read(fs, main .. ".auto"))
+  if not auto then return nil end
+  local save = SaveSafety.decodeSave(SaveSafety.read(fs, main)) or SaveSafety.decodeSave(SaveSafety.read(fs, bak))
+  if save and SaveSafety.samePlaythrough(save, auto) and SaveSafety.playSeconds(auto) <= SaveSafety.playSeconds(save) then return nil end
+  return auto, save
+end
+
+function SaveData.loadAuto(version)
+  local main = saveNames(version)
+  local fs = persistFs(nil)
+  local data = SaveSafety.decodeSave(SaveSafety.read(fs, main .. ".auto"))
+  if not data then return nil end
+  markOpen(fs, main)
+  SaveData.runMigrations(data)
+  data.options = SaveData.optionsFor(version)
+  Logger.info("loaded autosave")
+  return data
+end
+
 -- ------- recovery tool (launcher Tools -> Restore a Save)
 
 local function fileTime(fs, file)
@@ -2116,6 +2167,108 @@ end
 -- locations fall back to the heal point.  Reclaims quarantined content
 -- whose id reappeared first.  On a mod-free save every membership test
 -- passes and the save comes back untouched.
+local function ensurePokedex(save)
+  if type(save.pokedex) ~= "table" then save.pokedex = {} end
+  local dex = save.pokedex
+  if type(dex.seen) ~= "table" then dex.seen = {} end
+  if type(dex.owned) ~= "table" then dex.owned = {} end
+  return dex
+end
+
+-- Imports made before the Gen 3 codec decoded Pokedex flags already exist as
+-- ordinary app slots.  Gen3Save retained the entire cartridge image in
+-- rawImport, so use that first: it is the only source that can recover
+-- historical sightings which are no longer represented by a Pokemon the
+-- player still owns.  Merge rather than replace, because the app slot may have
+-- gained registrations after the cartridge image was imported.
+--
+-- Very old/hand-edited slots may not retain rawImport.  For those, the only
+-- truthful recovery is the Pokemon that still exist in party/boxes.  Mark
+-- those Owned+Seen and nothing else; an egg is intentionally excluded because
+-- the cartridge does not register its species until it hatches.
+function SaveData.recoverGen3Pokedex(save, data)
+  if type(save) ~= "table" or type(data) ~= "table" then return nil end
+  local version = save.version or GameVersion.get()
+  if GameVersion.generation(version) ~= 3 then return nil end
+
+  local dex = ensurePokedex(save)
+  local result = { source = nil, seenAdded = 0, ownedAdded = 0 }
+  local function add(key, id)
+    if not (id and known(data.pokemon, id)) then return end
+    local into = dex[key]
+    if into[id] ~= true then
+      into[id] = true
+      if key == "seen" then result.seenAdded = result.seenAdded + 1
+      else result.ownedAdded = result.ownedAdded + 1 end
+    end
+  end
+  local function mergeImported(imported)
+    local from = imported and imported.pokedex
+    if type(from) ~= "table" then return false end
+    for id, value in pairs(from.seen or {}) do if value == true then add("seen", id) end end
+    for id, value in pairs(from.owned or {}) do
+      if value == true then add("owned", id); add("seen", id) end
+    end
+    if imported.nationalDex == true then save.nationalDex = true end
+    return true
+  end
+
+  local rawUsable = false
+  if save.gen3PokedexImported == nil and type(save.rawImport) == "string" then
+    local okConvert, SaveConvert = pcall(require, "src.save_convert.SaveConvert")
+    if okConvert and SaveConvert then
+      local okSize, want = pcall(SaveConvert.saveSizeFor, version)
+      if okSize and #save.rawImport == want then
+        rawUsable = true
+        local imported, err = SaveConvert.importSav(save.rawImport, version, version)
+        if imported and mergeImported(imported) then
+          save.gen3PokedexImported = true
+          result.source = "rawImport"
+        elseif err then
+          Logger.warn("Gen 3 Pokedex recovery from retained cartridge bytes failed: %s",
+                      tostring(err))
+        end
+      end
+    end
+  end
+
+  -- Preserve the cartridge recovery above, then add Pokemon acquired in the
+  -- recomp since that cartridge snapshot.  This is also the complete fallback
+  -- when no raw bytes survive.
+  local heldAdded = false
+  local function held(mon)
+    if type(mon) ~= "table" or mon.isEgg or not known(data.pokemon, mon.species) then
+      return
+    end
+    local before = dex.owned[mon.species] == true
+    add("owned", mon.species)
+    add("seen", mon.species)
+    if not before then heldAdded = true end
+  end
+  for _, mon in ipairs(save.party or {}) do held(mon) end
+  for _, box in ipairs(save.boxes or {}) do
+    if type(box) == "table" then
+      for slot, mon in pairs(box) do
+        if type(slot) == "number" then held(mon) end
+      end
+    end
+  end
+
+  -- Existing Owned entries imply Seen even when a hand-edited/older slot only
+  -- persisted one side of the pair.
+  for id, value in pairs(dex.owned) do
+    if value == true and known(data.pokemon, id) then add("seen", id) end
+  end
+
+  if result.source == nil and save.gen3PokedexImported == nil and not rawUsable then
+    save.gen3PokedexImported = "held-only"
+    result.source = "held-only"
+  elseif result.source == "rawImport" and heldAdded then
+    result.source = "rawImport+held"
+  end
+  return result
+end
+
 function SaveData.validate(save, data)
   Boxes.load(data) -- validate slots against this cartridge, never a prior preview
   local report = { lostMons = {}, lostItems = {}, remappedMaps = {},
@@ -2126,6 +2279,9 @@ function SaveData.validate(save, data)
   if save.playTime ~= nil and tonumber(save.playTime) == nil then
     save.playTime = SaveData.playSeconds(save)
     report.repairedPlayTime = true
+  end
+  if GameVersion.isAdventureRed(save.version) then
+    report.pokedexRecovery = SaveData.recoverGen3Pokedex(save, data)
   end
   reclaim(save, data, report)
   scrubMonList(save.party, "party", save, data, report)
@@ -2458,6 +2614,7 @@ function SaveData.newGame(boot)
       x = x,
       y = y,
       facing = boot.startFacing or "down",
+      gender = boot.playerGender,
       name = boot.playerName or "RED",
       rival = boot.rivalName or "BLUE",
       -- 16-bit trainer ID rolled at new game (wPlayerID, filled from

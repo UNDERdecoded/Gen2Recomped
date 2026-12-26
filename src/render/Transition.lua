@@ -91,7 +91,26 @@ function Transition:finish()
   if self.onDone then self.onDone() end
 end
 
+-- A RENDERER MAY ASK THE BLACK TO LAST UNTIL ITS WORLD IS BUILT.  `Transition.hold(game, frames)` answers true while the
+-- map just swapped in cannot be drawn yet; the veil then stays solid instead of lifting on a stand-in picture.  Nobody
+-- installs one in plain 2D, where a map is drawable the moment it is there.
+Transition.hold = nil
+
+function Transition:holds()
+  local hold = Transition.hold
+  if not hold or self.game.stack:top() ~= self then return false end
+  local ok, wait = pcall(hold, self.game, self.held or 0)
+  return ok and wait == true
+end
+
 function Transition:update(dt)
+  if self.held then
+    self.held = self.held + 1
+    if self:holds() then return end
+    self.held = nil
+    if (self.framesIn or 0) <= 0 then self:finish() end
+    return
+  end
   self.t = self.t + 1
   local len = (self.phase == "out") and self.frames or self.framesIn
   if self.t >= len then
@@ -99,6 +118,7 @@ function Transition:update(dt)
     if self.phase == "out" then
       self.phase = "in"
       if self.onMidpoint then self.onMidpoint() end
+      if self:holds() then self.held = 0 return end
       -- LoadGBPal restores the palettes in one write, so with no fade in the
       -- map is simply there on the next frame
       if (self.framesIn or 0) <= 0 then self:finish() end
@@ -111,6 +131,7 @@ end
 -- The veil alpha for this frame, exposed the way BattleReturn:alpha is so
 -- the staircase can be asserted without stubbing love.graphics.
 function Transition:alpha()
+  if self.held then return 1 end
   local len = (self.phase == "out") and self.frames or self.framesIn
   local a = fadeAlpha(self.t, len)
   if self.phase == "in" then a = 1 - a end

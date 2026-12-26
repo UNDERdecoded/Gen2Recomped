@@ -262,6 +262,12 @@ local function verdict(map, entities, mover, dir, tx, ty)
     if not landing then
       return false, "elevation"
     end
+    -- CanStopSurfing also wants the shore cell empty, asked at the SHORE's elevation: a swimmer's own (1) never matches
+    -- somebody standing on land (3), so without this he landed on top of them.  Kept to Adventure Red.
+    if require("src.core.GameVersion").get() == "adventure_red"
+       and Collision.occupied(entities, tx, ty, { elevation = 3 }) then
+      return false, "entity"
+    end
   end
   -- THE ACRO BIKE TILES ARE WALLS TO EVERYONE ELSE.
   --

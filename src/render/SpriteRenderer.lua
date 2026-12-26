@@ -513,7 +513,8 @@ function SpriteRenderer:poseFrame(facing, walkPhase, stepFlip)
   -- six-frame ones keep the Game Boy's mirror, which is all they can do.
   -- ...unless the sheet said so itself, flip included: see facingFrames.
   local own, ownMirror = SpriteRenderer.facingFrames(self.def, facing, walkPhase, stepFlip)
-  if own then return own, ownMirror or false end
+  -- (Adventure Red: an expanded sheet with one west-facing side picture; its east pose is the mirror)
+  if own then return own, ownMirror or (self.def.facingsMirrorRight == true and facing == "right") or false end
   local full = (tonumber(self.def.frames) or 0) >= FULL_WALK_FRAMES
   local stepping = self.def.walker and walkPhase == 1
   local frame

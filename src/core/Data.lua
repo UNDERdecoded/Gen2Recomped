@@ -8,6 +8,7 @@
 -- optional source-tree developer build.
 
 local Logger = require("src.core.Logger")
+local GameVersion = require("src.core.GameVersion")
 
 local Data = {}
 
@@ -1088,7 +1089,11 @@ end
 function Data:seedDefaults()
   local constants = self.constants
   for key, value in pairs(CONSTANT_DEFAULTS) do
-    if constants[key] == nil then constants[key] = copy(value) end
+    if constants[key] == nil then
+      -- a cartridge whose experience curves run past level 100 (Adventure Red: 255) levels to the end of them
+      if key == "levelCap" and (tonumber(constants.maxLevel) or 0) > 100 then value = constants.maxLevel end
+      constants[key] = copy(value)
+    end
   end
   -- derived, not literal: a dataset with a different roster gets the right
   -- upper bound without 151 being written down anywhere
@@ -1140,7 +1145,7 @@ function Data:seedDefaults()
       -- still gets SOMETHING rather than a screen with no images to draw.
       local core = self.constants and self.constants.gen3FRLGIntro
       local images = core and core.images
-      if V.get() == "firered" and type(images) == "table"
+      if V.isFireRed() and type(images) == "table"
          and images.gfBg and images.scene1Grass and images.scene3Bg then
         boot.screens.splash = "Gen3IntroFRLG"
       end
@@ -1168,6 +1173,7 @@ function Data:seedDefaults()
   -- when it was not is the ordering trap that works in the launcher and
   -- fails in a test.
   if self.isGen3Cache or require("src.core.GameVersion").isGen3() then
+    local isAdventureRed = GameVersion.get() == "adventure_red"
     local spawn = (self.constants or {}).gen3NewGameSpawn
     if boot.startMap == BOOT_DEFAULTS.startMap and type(spawn) == "table"
        and spawn.map then
@@ -1176,10 +1182,50 @@ function Data:seedDefaults()
       boot.startY = spawn.y or 0
       boot.startFacing = "down"
     end
-    if boot.playerName == BOOT_DEFAULTS.playerName then
+    if isAdventureRed then
+      -- Adventure Red's first story scene is staged on G04_N04.  The ROM's
+      -- own scene script then warps to G04_N01 for the ten-years-ago room
+      -- sequence.  The discovered NewGameInitData spawn names G04_N01, but
+      -- using that raw destination skips the opening scene entirely.
+      boot.startMap = "MAP_G04_N04"
+      boot.startX = 15
+      boot.startY = 9
+      boot.startFacing = "down"
+      -- The cartridge does not jump straight into the opening map.  Its
+      -- title screen goes directly to the player-name keyboard, followed by
+      -- the first-time and saga-skip questions.  Keep that route separate
+      -- from FireRed's Oak/Birch screens so Adventure Red never opens the
+      -- generic main menu here.
+      boot.screens.title = "AdventureRedTitle"
+      boot.screens.newGame = "AdventureRedStart"
+      boot.playerGender = "boy"
+      if boot.playerName == BOOT_DEFAULTS.playerName
+          or boot.playerName == "BRENDAN" then
+        boot.playerName = "RED"
+      end
+      if boot.rivalName == BOOT_DEFAULTS.rivalName
+          or boot.rivalName == "MAY" then
+        boot.rivalName = "GREEN"
+      end
+
+      -- Older caches copied retail FireRed's flag list. Use the original
+      -- patched opening state so later actors (04E9/04EB/04ED among them)
+      -- stay hidden until their scripts reveal them, including stone 0450.
+      -- Only initialize a fresh save; an existing save keeps its progress.
+      if boot.initialFlags == nil then
+        local opening = require('src.import.AdventureRedSlice').bootState()
+        boot.initialFlags = opening.flags
+        boot.initialFlagsSource = opening.source
+      end
+    end
+    -- Adventure Red has already selected its cartridge-native protagonist
+    -- defaults above.  The shared Emerald/Birch fallback must not overwrite
+    -- them after that branch has run, or a fresh save silently becomes
+    -- BRENDAN and every {PLAYER} line in the Red chapter is mislabeled.
+    if not isAdventureRed and boot.playerName == BOOT_DEFAULTS.playerName then
       boot.playerName = "BRENDAN"
     end
-    if boot.rivalName == BOOT_DEFAULTS.rivalName then
+    if not isAdventureRed and boot.rivalName == BOOT_DEFAULTS.rivalName then
       -- the other one: whichever the player does not choose is the rival,
       -- and BirchSpeech swaps the pair when the girl is picked
       boot.rivalName = "MAY"
@@ -1195,7 +1241,7 @@ function Data:seedDefaults()
     local frlgOak = (self.constants or {}).gen3FRLGOakSpeech
     if type(frlgOak) == "table" and type(frlgOak.text) == "table"
        and frlgOak.text.welcome then
-      if boot.screens.newGame == "BirchSpeech" then
+      if not isAdventureRed and boot.screens.newGame == "BirchSpeech" then
         boot.screens.newGame = "Gen3OakSpeechFRLG"
       end
       local frlgTitle = (self.constants or {}).gen3FRLGTitle
@@ -1203,8 +1249,10 @@ function Data:seedDefaults()
          and type(frlgTitle.images) == "table" and frlgTitle.images.mon then
         boot.screens.title = "Gen3TitleFRLG"
       end
-      if boot.playerName == "BRENDAN" then boot.playerName = "RED" end
-      if boot.rivalName == "MAY" then boot.rivalName = "GREEN" end
+      if not isAdventureRed then
+        if boot.playerName == "BRENDAN" then boot.playerName = "RED" end
+        if boot.rivalName == "MAY" then boot.rivalName = "GREEN" end
+      end
     end
     -- THE START MENU IS NOT THE GEN 2 ONE WITH DIFFERENT WORDS.  Its rows
     -- come off the cartridge (sStartMenuText, whose run IS the order), its
@@ -1309,6 +1357,42 @@ function Data:seedDefaults()
     -- terrace in the game.  Gen 3 says it in the metatile itself, so the
     -- tileset carries the behaviour-to-direction map and the field takes it
     -- from whichever pair the dataset shipped.
+    -- A COUNTER IN ADVENTURE RED IS FIRERED'S OWN, BEHAVIOUR 0x80.
+    --
+    -- The importer names the counter byte by counting which behaviour
+    -- people stand behind, and Adventure Red imports too few maps for that
+    -- vote to clear its floor ("talking across a counter is left off"), so
+    -- its tilesets carried no counterTiles and A did nothing in front of the
+    -- Pokemon Center nurse or a mart clerk.  The patched cartridge is
+    -- FireRed's map engine, so the byte is the one FireRed's cache names.
+    -- A list the cache did write is left alone.
+    if isAdventureRed then
+      for _, ts in pairs(self.tilesets or {}) do
+        if type(ts) == "table" and ts.collision
+           and (type(ts.counterTiles) ~= "table" or #ts.counterTiles == 0) then
+          ts.counterTiles = { 0x80 }
+        end
+      end
+    end
+    -- ADVENTURE RED'S THREE RESPAWN POINTS.
+    --
+    -- The cartridge's sHealLocations is FireRed's own table (1 Pallet, 2 Viridian, 3 Pewter ...) and its whiteout
+    -- table maps those to FireRed's Center rooms, but the hack's scripts number their own: setrespawn 1 in Red's
+    -- bedroom and the clearing west of Pallet, 2 in Pallet's Pokemon Center, 3 in Viridian's.  Read through
+    -- FireRed's table, a loss after healing in Pallet landed the player at the door of Viridian, a town they had
+    -- not been to.  A blackout goes where the script that last ran `setrespawn` stands: the player's house, the
+    -- Pallet Center, the Viridian Center (the nurse's counter, (8,15) facing the nurse).
+    if isAdventureRed and type(self.constants) == "table" then
+      self.constants.gen3HealLocations = {
+        { index = 1, map = "MAP_G03_N00", x = 15, y = 15, outdoor = true,
+          respawn = { map = "MAP_G04_N00", x = 8, y = 5 } },
+        { index = 2, map = "MAP_G03_N00", x = 15, y = 23, outdoor = true,
+          respawn = { map = "MAP_G04_N09", x = 8, y = 15 } },
+        { index = 3, map = "MAP_G03_N01", x = 4, y = 9, outdoor = true,
+          respawn = { map = "MAP_G05_N11", x = 8, y = 15 } },
+      }
+      self.constants.gen3DefaultRespawnIndex = 1
+    end
     if self.field.ledgeBehaviours == nil then
       for _, ts in pairs(self.tilesets or {}) do
         if type(ts) == "table" and ts.ledgeBehaviours then
@@ -1432,6 +1516,131 @@ function Data:seedDefaults()
           end
         end
       end
+
+      -- The expanded graphics table contains costumes. Default present-day
+      -- Red still comes from row 7 of the native table at 0x39FDB0. Its
+      -- front graphics at 0x35D268 and palette at 0x35B968 match the original
+      -- questionnaire exactly. The local sheet keeps all nine real walk
+      -- frames. The ten-years-ago actor uses expanded row 127 separately.
+    end
+
+    -- A pre-existing Adventure Red field.lua can have no gen3PlayerSprites
+    -- constants at all, so the merge above may not run.  Apply the verified
+    -- Red walking sheet independently of that optional importer table.  Keep
+    -- this synthetic id separate from the FireRed/Blue rows (24/26/27), which
+    -- are a different protagonist and were previously mistaken for Red.
+    if isAdventureRed and type(self.sprites) == "table" then
+      local redId = "SPRITE_ADVENTURE_RED"
+      local childId = "SPRITE_ADVENTURE_RED_CHILD"
+      -- These two IDs were introduced after older Adventure Red caches had
+      -- already been written.  Do not keep a stale image under the verified
+      -- role ID: that is how the questionnaire ended up showing child Red
+      -- (or a costume) even though it selected SPRITE_ADVENTURE_RED.
+      -- Normalize the built-in records here; the mod loader runs after this
+      -- stage and can still replace them deliberately.
+      local red = self.sprites[redId] or {}
+      red.id = redId
+      red.image = "assets/generated/adventure_red/red_player.png"
+      red.frames = 9
+      red.walker = true
+      red.frameWidth = 16
+      red.frameHeight = 32
+      red.trueColor = true
+      red.source = "ROM:gObjectEventGraphicsInfoPointers@0x39FDB0[7] present-day Red; images@0x3A0188 palette@0x35B968"
+      self.sprites[redId] = red
+
+      -- RED IN THE FIELD IS NATIVE ROW 0, NOT ROW 7.  Checked against the original ROM in BizHawk (2026-10-28): the player
+      -- walking Pallet's garden wears the plain red cap, and the Fashion Box's "Original" puts that cap back; row 7 (the
+      -- questionnaire's Red, SPRITE_ADVENTURE_RED above) is the cap with the white band that "FireRed & LeafGreen" gives.
+      -- The same table, the same palette (0x35B968), another row (src/import/AdventureRedArt.lua).
+      local original = self.sprites["SPRITE_ADVENTURE_RED_ORIGINAL"] or {}
+      original.id = "SPRITE_ADVENTURE_RED_ORIGINAL"
+      original.image = "assets/generated/adventure_red/red_player_original.png"
+      original.frames = 9
+      original.walker = true
+      original.frameWidth = 16
+      original.frameHeight = 32
+      original.trueColor = true
+      original.source = "ROM:gObjectEventGraphicsInfoPointers@0x39FDB0[0] Red; palette@0x35B968"
+      self.sprites["SPRITE_ADVENTURE_RED_ORIGINAL"] = original
+
+      local child = self.sprites[childId] or {}
+      child.id = childId
+      child.image = "assets/generated/adventure_red/red_child.png"
+      child.frames = 9
+      child.walker = true
+      child.frameWidth = 16
+      child.frameHeight = 32
+      child.trueColor = true
+      child.source = "ROM:gObjectEventGraphicsInfoPointers[127] ten-years-ago Red"
+      self.sprites[childId] = child
+      if child.facings == nil then
+        -- Expanded graphics row 127 is not laid out like the present-day
+        -- native row.  Its nine pictures are
+        --   stand down, stand up, stand side,
+        --   walk down 1/2, walk up 1/2, walk side 1/2.
+        -- The generic nine-frame order is down/up/side, then the three
+        -- walking facings, so using it made child Red flash between the
+        -- front and back pictures while moving.  Keep the ROM row intact and
+        -- publish its actual facing table to the shared renderer instead.
+        child.facings = {
+          down = { 0, 3, 4 },
+          up = { 1, 5, 6 },
+          left = { 2, 7, 8 },
+          right = { 2, 7, 8 },
+        }
+        -- Row 127 carries one real west-facing side picture.  The east
+        -- facing is the cartridge's X-flipped copy; keep that fact explicit
+        -- so the custom `facings` table does not suppress the mirror that the
+        -- generic six/nine-frame path already applies.
+        child.facingsMirrorRight = true
+      end
+      -- Older Adventure Red caches may already contain the synthetic row;
+      -- stamp the mapping onto those records too so a cache refresh cannot
+      -- resurrect the front/back walking glitch.
+      self.sprites[childId].facings = {
+        down = { 0, 3, 4 },
+        up = { 1, 5, 6 },
+        left = { 2, 7, 8 },
+        right = { 2, 7, 8 },
+      }
+      self.sprites[childId].facingsMirrorRight = true
+      self.field.playerSprites = self.field.playerSprites or {}
+      self.field.playerSprites.walk = redId
+      local forms = self.field.playerForms
+      if type(forms) ~= "table" then
+        forms = {}
+        self.field.playerForms = forms
+      end
+      if type(forms.boy) ~= "table" then forms.boy = {} end
+      forms.boy.walk = redId
+      -- The trainer card has its own cartridge front art.  It is a 64x64
+      -- gTrainerFrontPicTable entry, not a crop of the 16x32 overworld
+      -- walking sheet and not the story portrait.  The import
+      -- writes it from the player's own ROM (AdventureRedArt.lua).
+      local cardFallback = "assets/generated/adventure_red/red_trainer_card.png"
+      -- Preserve a freshly imported/generated card or an explicit mod
+      -- replacement.  Only repair the old walking-frame and story-portrait
+      -- values that older Adventure Red caches wrote here.
+      if forms.boy.card == nil
+          or forms.boy.card == "assets/adventure_red/red_card.png"
+          or forms.boy.card == "assets/adventure_red/red_story_portrait.png" then
+        forms.boy.card = cardFallback
+      end
+      if forms.boy.intro == nil
+          or forms.boy.intro == "assets/adventure_red/red_card.png"
+          or forms.boy.intro == "assets/adventure_red/red_story_portrait.png" then
+        forms.boy.intro = forms.boy.card
+      end
+      forms.boy.trueColor = true
+      self.field.playerPics = self.field.playerPics or {}
+      if self.field.playerPics.front == nil
+          or self.field.playerPics.front == "assets/adventure_red/red_card.png"
+          or self.field.playerPics.front == "assets/adventure_red/red_story_portrait.png" then
+        self.field.playerPics.front = forms.boy.card or cardFallback
+      end
+      self.field.playerPics.frontTrueColor = true
+      self.field.playerForms = forms
     end
   end
   -- SINNOH'S OWN DEFAULTS.
@@ -1960,7 +2169,8 @@ function Data:seedDefaults()
       end
     end
   end
-  if require("src.core.GameVersion").get() == "firered" then
+  -- (Adventure Red built its own rooms in these places: no Elite Four there)
+  if require("src.core.GameVersion").isFireRed() and require("src.core.GameVersion").get() ~= "adventure_red" then
     seedMapAliases(self.maps, FIRERED_STORY_MAP_ALIASES)
     preferMapAliases(self.maps, FIRERED_STORY_MAP_ALIASES)
     for mapId, textConst in pairs(FIRERED_STORY_OBJECT_TEXT) do
@@ -2032,6 +2242,22 @@ end
 local function loadModule(dir, name)
   if dir then
     local chunk, err = loadfile(dir .. "/" .. name .. ".lua")
+    if not chunk then return false, err end
+    return pcall(chunk)
+  end
+  -- Adventure Red must never inherit a missing module from the un-prefixed
+  -- FireRed/root cache.  CacheFs is an explicit versioned read here rather
+  -- than an additive require overlay, so a missing file remains missing.
+  if GameVersion.get() == "adventure_red" then
+    local CacheFs = require("src.import.CacheFs")
+    local saved = CacheFs.prefix
+    CacheFs.prefix = GameVersion.cachePrefix("adventure_red")
+    local raw = CacheFs.read("data/generated/" .. name .. ".lua")
+    CacheFs.prefix = saved
+    if not raw then
+      return false, "missing Adventure Red cache module " .. name
+    end
+    local chunk, err = load(raw, "adventure_red/data/generated/" .. name .. ".lua")
     if not chunk then return false, err end
     return pcall(chunk)
   end
@@ -2476,6 +2702,17 @@ function Data:load()
       end
     end
   end
+  if GameVersion.get() == "adventure_red" and isGen3Cache then
+    local boundary = self.constants and (self.constants.adventure_red_prologue
+      or self.constants.adventure_red_opening)
+    if type(boundary) ~= "table"
+        or (boundary.id ~= "adventure_red_prologue"
+            and boundary.id ~= "adventure_red_opening") then
+      error("Adventure Red cache has no prologue boundary metadata")
+    end
+    self._adventureRedSlice = boundary
+    self._adventureRedAssetRoot = os.getenv("POKEPORT_ASSET_DIR")
+  end
   -- Hand the cartridge's own battle tables to the two modules that would
   -- otherwise have to approximate them.  Both are no-ops on a Gen 1/Gen 2
   -- cache, which has neither key: Growth keeps its six polynomials and Stats
@@ -2527,6 +2764,20 @@ function Data:load()
     if ok and Theme and Theme.load then pcall(Theme.load, self) end
   end
 
+  -- Adventure Red's mod boundary is published after all imported maps and
+  -- sprites exist, but before ModLoader merges presentation registrations.
+  -- A cache with incomplete maps remains explicit and untrusted by the
+  -- manifest validator instead of borrowing another game's identities.
+  if require("src.core.GameVersion").get() == "adventure_red" then
+    local ok, Content = pcall(require, "src.import.AdventureRedContent")
+    if ok and Content and Content.fromData then
+      self.adventureRedContent = nil
+      local built, err = pcall(Content.fromData, self)
+      if built then self.adventureRedContent = err
+      else Logger.warn("Adventure Red content manifest unavailable: %s", tostring(err)) end
+    end
+  end
+
   Logger.info("generated data loaded (%d maps, %d species, %d moves)",
               (function() local n = 0 for _ in pairs(self.maps) do n = n + 1 end return n end)(),
               (function() local n = 0 for _ in pairs(self.pokemon) do n = n + 1 end return n end)(),
@@ -2542,6 +2793,7 @@ end
 --     those modules to a subsequent Play (see CacheFs.unmountVersion, which
 --     clears the matching read-path overlay).
 function Data:unloadGenerated()
+  self.adventureRedContent = nil
   -- THE LAST GAME'S DATA, ALL OF IT. `_pristineKeys` is taken at the END of a
   -- load, so it holds that game's own modules and only a mod's additions were
   -- ever stripped here. Data:load assigns what the NEXT game has and clears the

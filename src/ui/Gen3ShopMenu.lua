@@ -149,7 +149,12 @@ local function price(game, amount)
   if type(money) == "string" then
     return fill(money, { VAR1 = tostring(amount) })
   end
-  return ("\194\165%d"):format(amount)
+  -- Adventure Red's patched cartridge uses the Poké-dollar glyph carried by
+  -- its own charmap (the trainer card extracts it as ₽).  The generic Gen 3
+  -- fallback remains ¥ for datasets that do not provide a native money word.
+  local glyph = require("src.core.GameVersion").get() == "adventure_red"
+                and "₽" or "¥"
+  return (glyph .. "%d"):format(amount)
 end
 Gen3ShopMenu.price = price
 
@@ -620,7 +625,7 @@ function Gen3ShopMenu.sellItem(game, id, host)
           -- unlike sellPrice above this cannot be answered with one value
           -- in every slot; it has to know which cartridge it is.
           local soldVars
-          if require("src.core.GameVersion").get() == "firered" then
+          if require("src.core.GameVersion").isFireRed() then
             soldVars = { VAR1 = label, VAR3 = tostring(paid) }
           else
             soldVars = { VAR1 = tostring(paid), VAR2 = label }

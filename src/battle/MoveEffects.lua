@@ -36,7 +36,7 @@ local MoveEffects = {}
 -- pokered's <USER>/<TARGET> text macros print "Enemy " before the
 -- enemy mon's nickname (home/text.asm PlaceMoveUsersName)
 local function displayName(b)
-  return b.isPlayer and b.name or ("Enemy " .. b.name)
+  return require("src.battle.BattleText").displayName(b)
 end
 
 local STAT_LABEL = {
@@ -44,6 +44,28 @@ local STAT_LABEL = {
   special = "SPECIAL", accuracy = "ACCURACY", evasion = "EVADE",
   spatk = "SPCL.ATK", spdef = "SPCL.DEF",
 }
+
+-- ADVENTURE RED prints the Game Boy Advance's lines: its own stat names (the
+-- table at ROM 0x3FD5D0), "sharply"/"harshly" for two stages, and a line of
+-- its own for a stat that is already at the end of its range.
+local AR_STAT_LABEL = {
+  attack = "Attack", defense = "Defense", speed = "Speed",
+  special = "Sp. Atk", accuracy = "accuracy", evasion = "evasiveness",
+  spatk = "Sp. Atk", spdef = "Sp. Def",
+}
+
+-- nil for every other game: the caller goes on to its own wording
+local function arStageLines(who, stat, delta, moved)
+  if GameVersion.get() ~= "adventure_red" then return nil end
+  local name, label = displayName(who), AR_STAT_LABEL[stat] or tostring(stat)
+  if not moved then
+    return { Strings(delta > 0 and "%s's %s\nwon't go higher!"
+                     or "%s's %s\nwon't go lower!", name, label) }
+  end
+  local line = delta >= 2 and "%s's %s\nsharply rose!" or delta == 1 and "%s's %s\nrose!"
+    or delta == -1 and "%s's %s\nfell!" or "%s's %s\nharshly fell!"
+  return { Strings(line, name, label) }
+end
 
 -- ---------------------------------------------------------------------
 -- stat stages
@@ -71,7 +93,8 @@ local function changeStage(battle, who, stat, delta, fromEnemy)
   local cur = who.stages[stat] or 0
   local new = math.max(-6, math.min(6, cur + delta))
   if new == cur then
-    return { Strings("Nothing happened!") }
+    return arStageLines(who, stat, delta, false)
+      or { Strings("Nothing happened!") }
   end
   who.stages[stat] = new
   -- effects.asm:505-506: after any stat-stage change, modified stats are
@@ -80,6 +103,8 @@ local function changeStage(battle, who, stat, delta, fromEnemy)
   who.hazeStatReset = nil
   -- _MonsStatsRoseText/_MonsStatsFellText: "X's / STAT rose!"; the
   -- two-stage variants scroll "greatly" onto a third line
+  local lines = arStageLines(who, stat, delta, true)
+  if lines then return lines end
   if delta >= 2 then
     return { Strings("%s's\n%s\ngreatly rose!", displayName(who), STAT_LABEL[stat]) }
   elseif delta == 1 then
@@ -90,6 +115,16 @@ local function changeStage(battle, who, stat, delta, fromEnemy)
   return { Strings("%s's\n%s\ngreatly fell!", displayName(who), STAT_LABEL[stat]) }
 end
 MoveEffects.changeStage = changeStage
+
+-- A stage change that rides on a damaging move says nothing when the stat
+-- cannot move any further (SetMoveEffect drops the script it would have run).
+local function quietStage(battle, who, stat, delta, fromEnemy)
+  local before = who.stages[stat] or 0
+  local out = MoveEffects.changeStage(battle, who, stat, delta, fromEnemy)
+  if GameVersion.get() == "adventure_red" and (who.stages[stat] or 0) == before then return {} end
+  return out
+end
+MoveEffects.quietStage = quietStage
 
 local function statUp(stat, delta)
   return function(battle, user, target)
@@ -201,7 +236,7 @@ local function statDownSide(stat)
     -- (round 135: through the module field, marked as the foe's doing, so
     -- Prism's Simple / Contrary / Competitive see it -- Gen2PrismAbilities135)
     MoveEffects.foeCaused135 = true
-    local okSD, outSD = pcall(MoveEffects.changeStage, battle, target, stat, -1, false)
+    local okSD, outSD = pcall(quietStage, battle, target, stat, -1, false)
     MoveEffects.foeCaused135 = nil
     if not okSD then error(outSD, 0) end
     return outSD

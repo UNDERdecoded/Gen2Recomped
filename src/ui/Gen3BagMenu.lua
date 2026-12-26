@@ -144,13 +144,18 @@ local POCKET_KEYS = { "ITEM", "BALL", "TM_HM", "BERRY", "KEY_ITEM" }
 -- ...AND IT ASKS FOR THE WIDE SURFACE, like the title and the main menu, so
 -- the margins belong to this screen rather than to whatever is behind it.
 function Gen3BagMenu:uiSize()
+  -- FireRed's bag is composed on the exact 240x160 GBA surface.  The wider
+  -- Emerald presentation surface is useful for title/cloud scenery, but on
+  -- this screen it shifts the cartridge's fixed list and sprite geometry and
+  -- leaves the background margins at the wrong scale.
+  if self.frlg and require("src.core.GameVersion").isAdventureRed() then return GBA_W, GBA_H end
   return gen3Wide().uiSize()
 end
 function Gen3BagMenu:wantsFillScale() return true end
 
 function Gen3BagMenu:sgbPalettes()
   local P = require("src.render.PaletteFX")
-  local w = select(1, gen3Wide().uiSize())
+  local w = select(1, self:uiSize())
   return { P.trueColorZone(0, 0, math.ceil(w / 8) - 1,
                            math.ceil(GBA_H / 8) - 1) }
 end
@@ -192,6 +197,7 @@ function Gen3BagMenu.new(game, opts)
   self.battle = opts.battle
   self.itemPc = opts.itemPc and true or false
   self.pocket = 1
+  self.pocketAnim = nil
   self.index = 1
   self.top = 1
 
@@ -401,7 +407,7 @@ function Gen3BagMenu:rebuild()
   -- label is what produced the screenshot's incorrect CLOSE BAG entry.
   rows[#rows + 1] = {
     close = true,
-    label = self.frlg and Strings("CANCEL") or Strings("CLOSE BAG"),
+    label = self:isAdventureRedNative() and Strings("Cancel") or self.frlg and Strings("CANCEL") or Strings("CLOSE BAG"),
   }
   self.rows = rows
   self.index = math.min(self.index, #rows)
@@ -417,8 +423,17 @@ function Gen3BagMenu:selected() return self.rows[self.index] end
 
 function Gen3BagMenu:movePocket(delta)
   if self.lockPocket then return end
+  local old = self.pocket
   self.pocket = (self.pocket - 1 + delta) % #self.pockets + 1
   self.index, self.top = 1, 1
+  -- The cartridge gives the bag picture a short hand-off when a tab is
+  -- changed. Keep the old field for the first few frames and then settle on
+  -- the new pocket; rapid left/right input remains deterministic.
+  if self:isAdventureRedNative() and old ~= self.pocket then
+    self.pocketAnim = { from = old, to = self.pocket, frame = 0, frames = 8 }
+  else
+    self.pocketAnim = nil
+  end
   self:rebuild()
 end
 
@@ -782,6 +797,10 @@ function Gen3BagMenu:act(kind, id)
   local game = self.game
   local BagMenu = require("src.ui.BagMenu")
   if kind == "use" then
+    -- ADVENTURE RED'S OWN KEY ITEMS (Fashion Box, Lens, Evol Coral): the ROM's item function closes the bag first and
+    -- the screen or script stands over the field (src/ui/ArKeyItems.lua).  The Start menu only comes back where the ROM
+    -- brings it back, so the bag leaves WITHOUT calling its onCancel and hands that over instead.
+    if require("src.ui.ArKeyItems").use(game, id, function() game.stack:pop() end, self.onCancel) then return end
     local ok, err = pcall(BagMenu.useItem, game, nil, id, self)
     if not ok then
       Logger.warn("gen3 bag: %s could not be used: %s", tostring(id),
@@ -860,6 +879,12 @@ end
 function Gen3BagMenu:update(dt)
   -- the cursor blinks, so the screen counts frames (see drawRows)
   self.tick = (self.tick or 0) + 1
+  if self.pocketAnim then
+    self.pocketAnim.frame = self.pocketAnim.frame + 1
+    if self.pocketAnim.frame >= self.pocketAnim.frames then
+      self.pocketAnim = nil
+    end
+  end
   if self.script then self.script(self) end
   if self.noInput then return end
   local input = self.game.input
@@ -876,6 +901,14 @@ function Gen3BagMenu:update(dt)
   elseif input:wasPressed("left") then self:movePocket(-1)
   elseif input:wasPressed("a") then self:choose()
   elseif input:wasPressed("b") then self:close()
+  elseif input:wasPressed("start") and not (self.pcList or self.scriptRows) and require("src.world.ArQol").active() then
+    -- Adventure Red: START sorts this pocket, by name and then by the cartridge's own order
+    local want, items = self.pockets[self.pocket].key, self.game.data.items or {}
+    local how = require("src.world.ArQol").sortPocket(self.game, function(id) return pocketOf(items[id], id) == want end)
+    self.arSorted = { how == "name" and "Sorted by name" or "Sorted by kind", 70 }
+    self.index, self.top = 1, 1
+    Sound.play(self.game.data, "Press_AB")
+    self:rebuild()
   end
 end
 
@@ -1021,6 +1054,141 @@ function Gen3BagMenu:background()
   return ok and img or nil
 end
 
+-- Adventure Red's patched cartridge uses the compact red/grey bag seen in
+-- the native capture: a small pocket title, a white item list on the right,
+-- and the close row along the bottom.  The retail FireRed extraction still
+-- supplies the item table and text, but its description panel is a different
+-- screen.  Keeping this as a named variant prevents those two layouts from
+-- being mixed together.
+function Gen3BagMenu:isAdventureRedNative()
+  local r = self:screen()
+  return require("src.core.GameVersion").get() == "adventure_red"
+         and type(r) == "table" and r.variant == "adventure_red_native"
+end
+
+function Gen3BagMenu:drawAdventureRedNative()
+  local g = love.graphics
+  local r = self:screen()
+  local images = r.images or {}
+  local anim = self.pocketAnim
+  local pocketPaths = images.nativePockets
+  local function pathFor(index)
+    return (type(pocketPaths) == "table" and pocketPaths[index])
+           or images.native
+  end
+  -- Once the hand-off has settled, the field itself must use the selected
+  -- pocket. The previous code only changed `path` while `pocketAnim` was
+  -- alive, so the next frame silently snapped back to the Items artwork.
+  local path = pathFor(anim and anim.from or self.pocket)
+  local ok, field = false, nil
+  if type(path) == "string" then
+    ok, field = pcall(Assets.image, path)
+  end
+  if not ok or not field then
+    return false
+  end
+
+  g.setColor(1, 1, 1, 1)
+  if anim and anim.frames > 0 and type(pocketPaths) == "table" then
+    local t = math.max(0, math.min(1, anim.frame / anim.frames))
+    local okFrom, from = pcall(Assets.image, pathFor(anim.from))
+    local okTo, to = pcall(Assets.image, pathFor(anim.to))
+    if okFrom and from then g.setColor(1, 1, 1, 1 - t); g.draw(from, 0, 0) end
+    if okTo and to then g.setColor(1, 1, 1, t); g.draw(to, 0, 0) end
+    g.setColor(1, 1, 1, 1)
+  else
+    g.draw(field, 0, 0)
+  end
+
+  -- The field carries the stripes, bag, frames and the close row's arrow.
+  -- Every word on it is drawn here.
+  local pocket = self.pockets[self.pocket]
+  local title = pocket and pocket.name or "ITEMS"
+  local titleWords = {
+    ITEMS = "Items", KEY_ITEMS = "Key Items", ["KEY ITEMS"] = "Key Items", POKE_BALLS = "Poké Balls",
+    ["POKé BALLS"] = "Poké Balls", ["TMs & HMs"] = "TM Case",
+    ["TM & HM"] = "TM Case", TM_CASE = "TM Case", BERRY_POUCH = "Berry Pouch",
+  }
+  title = titleWords[tostring(title):upper()] or title
+  local small = Font.pushFace("small")
+  do
+    local two = Font.beginTwoTone({ 1, 1, 1, 1 }, { 99 / 255, 99 / 255, 99 / 255, 1 })
+    Font.draw(title, 8 + math.max(0, math.floor((72 - Font.width(title)) / 2)), 8)
+    if two then Font.endTwoTone() end
+  end
+
+  -- Preserve the captured list frame and repaint its interior.  The frame is
+  -- at (88,8)-(232,104) in the 240x160 GBA surface; a four-pixel inset keeps
+  -- the original one-tile border intact.
+  g.setColor(1, 1, 1, 1)
+  g.rectangle("fill", 92, 12, 136, 88)
+  g.rectangle("fill", 88, 12, 4, 88)
+  -- The cartridge leaves a pale rule at each list-row boundary.  Repainting
+  -- the interior above would otherwise erase the rules and make the list look
+  -- like a blank modern panel.
+  g.setColor(0.78, 0.84, 0.86, 1)
+  for y = 24, 88, 16 do
+    for x = 92, 224, 8 do g.line(x, y, x + 4, y) end
+  end
+  g.setColor(0, 0, 0, 1)
+  local L = r.list or {}
+  local pitch = math.max(8, tonumber(L.rowHeight) or 16)
+  local first = self.top
+  for i = 0, self:listRows() - 1 do
+    local row = self.rows[first + i]
+    if not row then break end
+    local y = 8 + i * pitch
+    local label = tostring(row.label or "")
+    Font.draw(label, 96, y)
+    if row.qty and not row.close and not row.important then
+      local qty = "x" .. tostring(row.qty)
+      Font.draw(qty, 224 - Font.width(qty), y)
+    end
+    if first + i == self.index then
+      -- The Adventure Red list cursor is a red row outline plus a small
+      -- right-pointing arrow.  Keeping the arrow in its own four-pixel cell
+      -- avoids the smushed glyph that came from the generic cursor atlas.
+      local y0 = 8 + i * pitch
+      g.setColor(0.90, 0.10, 0.10, 1)
+      g.setLineWidth(2)
+      g.rectangle("line", 88, y0, 144, pitch)
+      g.setLineWidth(1)
+      -- The cartridge cursor is a nine-row 1-2-3-4-5-4-3-2-1
+      -- right-pointing triangle.  Drawing those rows explicitly keeps its
+      -- one-pixel stair steps intact at the native 240x160 scale.
+      g.setColor(99 / 255, 99 / 255, 99 / 255, 1)
+      local arrow = { 1, 2, 3, 4, 5, 4, 3, 2, 1 }
+      for dy, width in ipairs(arrow) do
+        g.rectangle("fill", 89, y0 + 3 + dy, width, 1)
+      end
+      g.setColor(0, 0, 0, 1)
+    end
+  end
+  if small then Font.popFace() end
+  g.setColor(1, 1, 1, 1)
+  -- THE BOTTOM PANEL.  The field carries the close row's own arrow, so any other row covers it with the box's own dark.
+  local row = self.rows[self.index]
+  local said = self.message or (row and (row.close and Strings("Close Bag") or row.description))
+  if said or (row and not row.close) then
+    if row and not row.close then
+      g.setColor(49 / 255, 49 / 255, 49 / 255, 1)
+      g.rectangle("fill", 8, 124, 24, 24)
+      g.setColor(1, 1, 1, 1)
+      local icon, quad = self:itemIcon(row.id)
+      if icon then g.draw(icon, quad, 8, 124) end
+    end
+    local two = Font.beginTwoTone({ 1, 1, 1, 1 }, { 99 / 255, 99 / 255, 99 / 255, 1 })
+    local y = 115
+    for line in tostring(said or ""):gmatch("[^\n]+") do
+      Font.draw(line, 40, y)
+      y = y + 14
+    end
+    if two then Font.endTwoTone() end
+    g.setColor(1, 1, 1, 1)
+  end
+  return true
+end
+
 -- The 24x24 picture for one item, off the atlas the importer composes from
 -- gItemIconTable.  The slot IS the item's cartridge index, so there is no
 -- table to walk: icon n sits at (n % cols, n / cols).
@@ -1043,7 +1211,22 @@ function Gen3BagMenu:itemIcon(id, forcedIndex)
                                     size, size, iw, ih), size
 end
 
+-- Adventure Red: what START just did, for a second, under the bag's picture
+function Gen3BagMenu:drawSorted()
+  local note = self.arSorted
+  if not note then return end
+  note[2] = note[2] - 1
+  if note[2] <= 0 then self.arSorted = nil end
+  local S = require("src.ui.ArStyle")
+  local w; S.small(function() w = Font.width(note[1]) + 8 end)
+  S.chip(note[1], S.GREEN, math.floor((84 - w) / 2), 100)
+  love.graphics.setColor(1, 1, 1, 1)
+end
+
 function Gen3BagMenu:draw()
+  if self:isAdventureRedNative() then
+    if self:drawAdventureRedNative() then return self:drawSorted() end
+  end
   local inset = self.frlg and 0 or math.max(0, math.floor((ROW_PITCH - Font.glyphHeight()) / 2))
   local r = self:screen()
 
@@ -1058,7 +1241,12 @@ function Gen3BagMenu:draw()
   -- -- the left edge is the striped field, the right is the list panel's own
   -- border.
   local Gen3Wide = gen3Wide()
-  local surfaceW = select(1, Gen3Wide.uiSize())
+  -- FireRed's background is a native 240px field.  The old call queried
+  -- Gen3Wide directly even after uiSize() had selected the FRLG surface, so
+  -- the bag was translated into the wider Emerald canvas and every fixed
+  -- list/pocket coordinate appeared displaced.  Ask this screen for the
+  -- size it actually declared.
+  local surfaceW = select(1, self:uiSize())
   local margin = Gen3Wide.inset(surfaceW)
   if margin > 0 then
     local field = not self.pcList and self:background() or nil

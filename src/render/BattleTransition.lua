@@ -966,7 +966,7 @@ local function gen3Style(ctx)
   -- FireRed's two tables (battle_setup.c sBattleTransitionTable_Wild /
   -- _Trainer): column 0 when the foe is weaker than the lead.  Unlike the old
   -- shortcut, the ROW matters too: water/flash/cave each have their own pair.
-  if require("src.core.GameVersion").get() == "firered" then
+  if require("src.core.GameVersion").isFireRed() then
     local weaker = ctx.weaker
     if weaker == nil then weaker = not ctx.stronger end
     if ctx.trainer then

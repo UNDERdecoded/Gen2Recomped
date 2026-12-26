@@ -5,6 +5,8 @@
 local Assets = require("src.render.Assets")
 local Collision = require("src.world.Collision")
 local SpriteRenderer = require("src.render.SpriteRenderer")
+local GameVersion = require("src.core.GameVersion")
+local Logger = require("src.core.Logger")
 
 local NPC = {}
 NPC.__index = NPC
@@ -364,7 +366,9 @@ end
 local function gen3AssignedSprite(sprites, spriteId)
   if type(spriteId) ~= "string" then return nil end
   local id = tonumber(spriteId:match("^SPRITE_G3_(%d+)$"))
-  if not (id and id >= 240 and id <= 255) then return nil end
+  local bankSlot = id and id >= 0xFF00 and id <= 0xFF0F
+    and require('src.core.GameVersion').get() == 'adventure_red'
+  if not (bankSlot or (id and id >= 240 and id <= 255)) then return nil end
   local save
   pcall(function()
     local Game = require("src.core.Game")
@@ -372,7 +376,8 @@ local function gen3AssignedSprite(sprites, spriteId)
   end)
   local assigned
   pcall(function()
-    assigned = require("src.script.Gen3Commands").objectSprite(save, id - 240)
+    assigned = require("src.script.Gen3Commands").objectSprite(save,
+      bankSlot and id % 256 or id - 240, bankSlot and 255 or nil)
   end)
   assigned = tonumber(assigned)
   if not assigned then return nil end
@@ -452,6 +457,16 @@ local function resolveSpriteDef(data, spriteId)
     if spriteId == "SPRITE_FRUIT_TREE" or spriteId == "SPRITE_BUSH" then
       if sprites.SPRITE_RED then return sprites.SPRITE_RED end
     end
+  end
+  -- Adventure Red object ids are ROM-native.  A missing sliced row must be
+  -- visible as an unsupported asset, not silently replaced with FireRed's
+  -- generic Red sheet (which makes later maps look deceptively valid).
+  if GameVersion.get() == "adventure_red"
+      and type(spriteId) == "string"
+      and spriteId:match("^SPRITE_G3_%d+$") then
+    Logger.warn("Adventure Red sprite is outside the imported slice: %s", spriteId)
+    sprites.SPRITE_FALLBACK = sprites.SPRITE_FALLBACK or FALLBACK_SPRITE
+    return sprites.SPRITE_FALLBACK
   end
   -- Never pick a random sheet (pairs iteration used to hand Misty the tree).
   if sprites.SPRITE_RED and sprites.SPRITE_RED.image then return sprites.SPRITE_RED end
@@ -672,6 +687,7 @@ function NPC.new(data, mapId, objDef)
     self.roamDirs = ROAM_DIRS[objDef.range] or ROAM_DIRS.ANY_DIR
   end
   self.timer = love.math.random(30, 120)
+  require("src.world.Gen3CopyPlayer").adopt(self, objDef.movementType) -- Phase 30: types 53..56 follow the player
   -- Platinum / HGSS / BW: the object's own movement type (Gen4MovementTypes)
   self.g4Move = (not g3) and require("src.world.Gen4MovementTypes").attach(self, objDef) or nil
   return self
@@ -731,6 +747,7 @@ function NPC:setMovementType(data, movementType)
   self.progress = 0
   self.targetX, self.targetY = nil, nil
   self.px, self.py = self.cellX * 16, self.cellY * 16
+  require("src.world.Gen3CopyPlayer").adopt(self, id) -- Phase 30: types 53..56 follow the player (one switch there)
   return true
 end
 
@@ -784,7 +801,10 @@ function NPC:update(map, entities)
   -- follow the same rule without needing a second rebuild pass.
   self:updateElevation(map)
   -- a scripted jump's arc (src/script/Gen5MoveExec.lua), on the fixed step
-  if self.hopFrames and self.hopFrames > 0 then self.hopFrames = self.hopFrames - 1 end
+  if self.hopFrames and self.hopFrames > 0 then
+    self.hopFrames = self.hopFrames - 1
+    if self.hopFrames == 0 then self.hopArc = nil end   -- a cartridge jump table (Gen3Commands.JUMP_Y_HIGH)
+  end
   if self.shakeFrames then
     self.shakeFrames = self.shakeFrames - 1
     self.px = self.cellX * 16 + (math.floor(self.shakeFrames / 2) % 2 == 0 and 1 or -1)
@@ -806,9 +826,12 @@ function NPC:update(map, entities)
   -- (DoubleAddPikachuStepVectorToScreenPixelCoords), which is why the
   -- pixel span doubles while the frame count does not.  Nothing else sets
   -- either field, so every other object keeps the constant (#410, #409).
+  -- A SCRIPTED STEP'S OWN SPEED (walk_fast is half a normal step's frames), set by OverworldState:updateScriptMoves
+  -- for the one step and cleared when it lands.  Until now only the player honoured it, so a cutscene that walks
+  -- the player and an NPC with the same walk_fast action had the player lurching a tile and waiting for the NPC.
   -- scriptStepLen: a Black / White movement action's own step length
   -- (src/script/Gen5MoveExec.lua), only while that movement runs
-  local stepLen = self.scriptStepLen or self.stepFrames or STEP_FRAMES
+  local stepLen = self.scriptStepLen or self.scriptStepFrames or self.stepFrames or STEP_FRAMES
   local span = self.hopStep and 2 or 1
   if self.moving then
     -- A GEN 4 / BW LOCK HOLDS A WALKER WHERE IT STANDS, between tiles if
@@ -841,6 +864,7 @@ function NPC:update(map, entities)
       self.px, self.py = self.cellX * 16, self.cellY * 16
       self.moving = false
       self.hopStep = nil
+      self.scriptStepFrames = nil
       self.stepFlip = not self.stepFlip
       self:updateElevation(map)
       if self.gen4Paused then require("src.world.Gen4ObjectLock").landed(self) end
@@ -1004,7 +1028,9 @@ function NPC:pose()
   local py, hopping = self.py, false
   -- a scripted jump (Gen5MoveExec): the cartridge's arc on the Gen 4 ground,
   -- a plain sine elsewhere -- the player's own rule (Player:pose)
-  if self.hopFrames and self.hopFrames > 0 then
+  if self.hopArc and (self.hopFrames or 0) > 0 then
+    py = py + (self.hopArc[(self.hopTotal or 16) - self.hopFrames - 1] or 0) -- a cartridge jump table
+  elseif self.hopFrames and self.hopFrames > 0 then
     local lift = require("src.world.Gen4Jump").flatLift(self)
     if not lift then
       local t = 1 - self.hopFrames / (self.hopTotal or 32)
