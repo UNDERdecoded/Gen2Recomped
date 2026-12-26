@@ -50,6 +50,14 @@ end
 -- the draw order comparators, hoisted out of the frame
 local function byGhostY(a, b) return a.npc.py + a.oy < b.npc.py + b.oy end
 local function byEntityY(a, b) return a.py < b.py end
+-- Two people on ONE square: the cartridge's SortSprites keeps the sprite made first in front, and a map makes the
+-- player first, then its objects in order.  table.sort alone leaves equals in any order, so Chapter 24's Green
+-- stood on top of the Muk (the player's sprite there) that is swallowing him.
+local function byEntityAdventureRed(a, b)
+  if a.py ~= b.py then return a.py < b.py end
+  local function made(e) return e.def and tonumber(e.def.index) or 0 end   -- the player has no map object
+  return made(a) > made(b)
+end
 
 local function spriteRenderer()
   SpriteRendererMod = SpriteRendererMod or require("src.render.SpriteRenderer")
@@ -65,6 +73,11 @@ local function gen3Weather()
 end
 
 local OverworldState = { isOpaque = true, isOverworld = true }
+
+-- the 3D view asks for the same order (mods/DRAMATIC_SHAPE/lib/VoxelScene.lua)
+function OverworldState:sortAdventureRedCast()
+  if GameVersion.isAdventureRed() then table.sort(self.entities, byEntityAdventureRed) end
+end
 
 local Game -- set on enter (avoids circular require at load time)
 
@@ -18338,7 +18351,7 @@ function OverworldState:drawWorld()
   -- comparators are file-level: built inline they were two closures on every
   -- frame, and table.sort is unstable so the sorts themselves have to stay.
   table.sort(self.ghosts, byGhostY)
-  table.sort(self.entities, byEntityY)
+  table.sort(self.entities, GameVersion.isAdventureRed() and byEntityAdventureRed or byEntityY)
 
   -- === shared FX draw bodies ==========================================
   -- Each draws at flat world-canvas offsets; the tilt path wraps the

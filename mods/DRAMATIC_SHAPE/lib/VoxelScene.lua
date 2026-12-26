@@ -787,7 +787,7 @@ end
 -- `lift` raises the figure off the ground plane (ledge hops arc UP in 3D,
 -- where the 2D path could only slide the sprite north).
 local function drawEntity(sprite, px, py, facing, phase, flip, gh, colors,
-                          lift, stated)
+                          lift, stated, front)
   local def = sprite.def
   local tex = sprite:resolveImage()
   if colors and not def.trueColor then
@@ -830,7 +830,7 @@ local function drawEntity(sprite, px, py, facing, phase, flip, gh, colors,
   -- wide card was stored a half-width away from where it is drawn; pass the
   -- pair only where the anchor answered, so nothing else moves.
   Voxel3D.draw(mesh, tex, billboardMatrix(px, py, y, mirror, half, anchor),
-               billboardPull(),
+               billboardPull() + (front or 0),
                ShadowMap.snug(Voxel3D.casterMatrix(px, py, y, mirror,
                                                    anchor and half, anchor)))
   return true
@@ -1659,6 +1659,7 @@ local function posesOf(state, spriteColors)
       spent = spent + tick() - t0
     end
   end
+  if state.sortAdventureRedCast and state.entities then state:sortAdventureRedCast() end   -- two on one square
   for _, e in ipairs(state.entities or {}) do
     if not (state.flyAnim and e == state.player) then
       local sprite, vx, vy, facing, phase, flip = e:pose()
@@ -1679,6 +1680,16 @@ local function posesOf(state, spriteColors)
           me.isPlayer = true
         end
         spent = spent + tick() - t0
+      end
+    end
+  end
+  -- Adventure Red: of two cards on ONE square the later is in front, and equal depths would leave it to rounding
+  if state.sortAdventureRedCast and V.require("AdventureRedSetPieces").active() then
+    for i=1,n do
+      local p=posed[i]; p.front=nil
+      for k=1,i-1 do
+        local q=posed[k]
+        if q.px==p.px and q.py==p.py then p.front=(q.front or 0)+1 end
       end
     end
   end
@@ -1765,7 +1776,7 @@ local function drawCast(state, posed, atlasFor)
   for _, p in ipairs(posed) do
     if not (p.isPlayer and hideMe) then
       drawEntity(p.sprite, p.px, p.py, viewFacing(p), p.phase, p.flip, p.gh,
-                 p.colors, p.lift, p.frame)
+                 p.colors, p.lift, p.frame, p.front)
     end
   end
   -- back on for everything textured from the atlas again -- figures, grass
