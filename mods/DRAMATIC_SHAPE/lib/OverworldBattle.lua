@@ -1085,8 +1085,10 @@ function OverworldBattle.shotLine(arena)
   BC.orbit, BC.pitch = o, p
   if not (okS and type(spread) == "number") then return nil end
   local base = BC.rigFor(arena).frameH
-  local frame = (BC.still or not BC.steerable) and base
-                or base * BC.zoomGoal * spread
+  local frame
+  if BC.still then frame = base
+  elseif not BC.steerable then frame = BC.softSteer and base * spread or base
+  else frame = base * BC.zoomGoal * spread end
   if not (frame and frame > 0) then return nil end
   -- CELL is BattleArena's own 16, and FULL_W is the world width a full 7x7
   -- mon stands at -- also 16, which is the whole point of that constant: one
@@ -1306,6 +1308,8 @@ function OverworldBattle.update(dt)
   -- per frame rather than latched at battle start: the row is reachable
   -- from the mod manager's page mid-session.
   BattleCam.steerable = not OverworldBattle.backPinned()
+  -- (BACK SPRITES: the mouse and the stick still push the shot a little -- BattleCam.softSteer)
+  BattleCam.softSteer = (not BattleCam.steerable) and BattleCam.SOFT_STEER or nil
   -- the right stick, read as a rate before the rig is built from it: the
   -- wheel, the keys, the mouse and a drag all arrive as events and have
   -- already landed, but a stick is a HELD position and only a tick can

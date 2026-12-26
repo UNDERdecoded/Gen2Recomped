@@ -193,4 +193,9 @@ return {
   ["FUCHSIA_GYM"] = { x = 7, y = 6, shape = "narrow", cam = "wide" },
   ["PEWTER_GYM"] = { x = 4, y = 8, shape = "narrow", cam = "wide" },
   ["VIRIDIAN_GYM"] = { x = 10, y = 8, shape = "narrow", cam = "wide" },
+
+  -- ------- Adventure Red
+  -- Giovanni's forest behind the Viridian Gym: no spot there has a clear line for the lens (it sat inside a cliff and
+  -- neither Pokemon was seen). The fights are shot in Viridian Forest, the wood it is in the story.
+  ["MAP_G05_N10"] = { map = "MAP_G01_N00", x = 12, y = 5, shape = "wide" },
 }

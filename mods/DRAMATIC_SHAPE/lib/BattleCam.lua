@@ -207,6 +207,15 @@ BattleCam.zoomGoal = 1
 -- there under BACK SPRITES and two degrees is not a composition problem.
 BattleCam.steerable = true
 
+-- ...BUT THE MOUSE STILL WORKS UNDER BACK SPRITES, A LITTLE.  The paragraph above is right that there is no angle the
+-- pinned composition survives at the far stops, and withholding the steer outright left the mouse (and the stick)
+-- dead for anyone who plays with BACK SPRITES on -- "the mouse movement during 3D battle is not working".  So there
+-- the camera may be pushed as far as this fraction of the range and no further (the zoom stays locked): close to the
+-- solved shot the foe merely shifts against the pinned back pic, the way the drift already moves it.
+-- nil = no soft steer (the steer is simply on, or off for VR); set by OverworldBattle each frame.
+BattleCam.softSteer = nil
+BattleCam.SOFT_STEER = 0.3
+
 -- Hold the rig perfectly still (VR sets this while a session runs). The
 -- drift exists to give a FLAT screen the depth cue the picture cannot
 -- have; a headset gets real parallax from the player's own head, and a
@@ -253,9 +262,10 @@ end
 -- Both axes go through here, so the "nothing while BACK SPRITES holds the
 -- composition" rule and the two stops live in one place each.
 local function setAxis(key, goal)
-  if not BattleCam.steerable then return false end
+  local limit = BattleCam.steerable and 1 or BattleCam.softSteer
+  if not limit or limit <= 0 then return false end
   local was = BattleCam[key]
-  BattleCam[key] = math.max(0, math.min(1, goal))
+  BattleCam[key] = math.max(0, math.min(limit, goal))
   return BattleCam[key] ~= was
 end
 
@@ -440,7 +450,11 @@ BattleCam.ZOOM_MAX = BattleCam.zoomMax(BattleCam.DEFAULT_RIG)
 -- BattleScene asks this rather than multiplying for itself.
 function BattleCam.frameH(arena)
   local base = BattleCam.rigFor(arena).frameH
-  if BattleCam.still or not BattleCam.steerable then return base end
+  if BattleCam.still then return base end
+  if not BattleCam.steerable then
+    -- a soft steer opens the lens with the orbit (the pair stays in the frame) but the wheel stays locked
+    return BattleCam.softSteer and base * BattleCam.spread(arena) or base
+  end
   return base * BattleCam.zoom * BattleCam.spread(arena)
 end
 
@@ -464,6 +478,12 @@ function BattleCam.update(dt)
                           BattleCam.ORBIT_TIME)
   BattleCam.pitch = chase(BattleCam.pitch, BattleCam.pitchGoal, dt,
                           BattleCam.PITCH_TIME)
+  -- a goal set while the steer was free comes back inside a soft steer's reach
+  if not BattleCam.steerable then
+    local limit = BattleCam.softSteer or 0
+    if BattleCam.orbitGoal > limit then BattleCam.orbitGoal = limit end
+    if BattleCam.pitchGoal > limit then BattleCam.pitchGoal = limit end
+  end
   -- THE STEER IS SESSION STATE AND SURVIVES A BATTLE ENDING (reset() only
   -- zeroes the drift's phase; recentre() is the one that puts the shot back and
   -- nothing calls it). So a zoom pulled out to the long lens's stop OUTDOORS
@@ -513,7 +533,7 @@ function BattleCam.rig(arena, groundY, canonical)
   local fixed = BattleCam.still or canonical
   -- and the steer is withheld a second way, on its own: BACK SPRITES holds
   -- the composition and the DRIFT still runs under it (see steerable)
-  local steered = (not fixed) and BattleCam.steerable
+  local steered = (not fixed) and (BattleCam.steerable or (BattleCam.softSteer or 0) > 0)
 
   -- The drift, plus wherever the player has steered to. The steer is
   -- NEGATIVE because the rotation below runs the other way from the bearing

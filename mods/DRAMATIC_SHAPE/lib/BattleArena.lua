@@ -328,6 +328,75 @@ local function tileKey(tx, ty) return (ty + 64) * 4096 + (tx + 64) end
 -- tile shape, asks whether the cell is a stair and interpolates a flight --
 -- and the level test below asks for the same eighteen cells over and over as
 -- the search closes in on the player.
+local drawn = setmetatable({}, { __mode = "k" }) -- [S.objectQuads] = { n, tops }: read again only when quads were added
+local function drawnTops(S, w, h)
+  local quads = S.objectQuads or {}
+  local kept = drawn[quads]
+  if kept and kept.n == #quads then return kept.tops end
+  local tops, floor, min, max = {}, math.floor, math.min, math.max
+  for qi = 1, #quads do
+    local q = quads[qi]
+    local a, b, c, d = q[1], q[2], q[3], q[4] or q[3]
+    if type(a) == "table" and type(c) == "table" and a[3] and b[3] and c[3] and d[3] then
+      local y = max(a[2], b[2], c[2], d[2])
+      if y > 0 then
+        for cy = max(0, floor((min(a[3], b[3], c[3], d[3]) + 0.01) / CELL)), min(h - 1, floor((max(a[3], b[3], c[3], d[3]) - 0.01) / CELL)) do
+          for cx = max(0, floor((min(a[1], b[1], c[1], d[1]) + 0.01) / CELL)), min(w - 1, floor((max(a[1], b[1], c[1], d[1]) - 0.01) / CELL)) do
+            local i = cy * w + cx
+            if y > (tops[i] or 0) then tops[i] = y end
+          end
+        end
+      end
+    end
+  end
+  drawn[quads] = { n = #quads, tops = tops }
+  return tops
+end
+
+-- the drawn tops only the finished quads and the placed models know (see stageGrid): { [cell] = height }
+local function extraTops(map, S)
+  local w, h, top = map.widthCells, map.heightCells, {}
+  if S.setpieces then
+    for i, t in pairs(drawnTops(S, w, h)) do if t > (top[i] or 0) then top[i] = t end end
+  end
+  local cover = {}
+  for _, sp in ipairs(S.setpieces or {}) do
+    if sp.wx and sp.model and sp.model.tris then
+      local fx, fz = sp.wx % CELL, sp.wz % CELL
+      local byOff = cover[sp.model]
+      if not byOff then byOff = {}; cover[sp.model] = byOff end
+      local key = fx .. ":" .. fz
+      local cells = byOff[key]
+      if not cells then
+        local tops = {}
+        for _, t in ipairs(sp.model.tris) do
+          local a, b, c = t[1], t[2], t[3]
+          local hh = math.max(a[2], b[2], c[2])
+          for cy = math.floor((fz + math.min(a[3], b[3], c[3])) / CELL), math.floor((fz + math.max(a[3], b[3], c[3]) - 0.01) / CELL) do
+            for cx = math.floor((fx + math.min(a[1], b[1], c[1])) / CELL), math.floor((fx + math.max(a[1], b[1], c[1]) - 0.01) / CELL) do
+              local k = cy * 1024 + cx
+              if hh > (tops[k] and tops[k][3] or 0) then tops[k] = { cx, cy, hh } end
+            end
+          end
+        end
+        cells = {}
+        for _, c in pairs(tops) do cells[#cells + 1] = c end
+        byOff[key] = cells
+      end
+      local ox, oy = math.floor(sp.wx / CELL), math.floor(sp.wz / CELL)
+      for _, c in ipairs(cells) do
+        local cx, cy = ox + c[1], oy + c[2]
+        if cx >= 0 and cy >= 0 and cx < w and cy < h then
+          local t = (sp.base or 0) + c[3]
+          if t > (top[cy * w + cx] or 0) then top[cy * w + cx] = t end
+        end
+      end
+    end
+  end
+  return top
+end
+BattleArena.extraTops = extraTops
+
 local function stageGrid(map)
   local w, h = map.widthCells, map.heightCells
   local g = { w = w, h = h, top = {}, floor = {} }
@@ -407,6 +476,16 @@ local function stageGrid(map)
       end
     end
   end
+
+  -- ...AND ADVENTURE RED'S TREES ARE MODELS, in neither place.
+  --
+  -- In-game location: Route 17, the Jolteon and Vaporeon battles: the lens sat inside a tree and the whole fight was a
+  -- green wall.  Its trees, houses and boulders are `S.setpieces` (AdventureRedSetPieces), 314 on that map against one
+  -- round stamp.  Each knows where it stands (`wx`, `wz`, `base`); its drawn top per cell comes from its own triangles,
+  -- worked out once per model and sub-cell offset.  No other game has the list.
+  -- And what is neither model nor tile shape -- sloped hillsides, counters, inner walls -- is only in the finished quads.
+  -- At Viridian's west ledge, and in a gym corridor whose wall read 0, both Pokemon were cut off.  No other game does this.
+  for i, t in pairs(S.arenaTops or extraTops(map, S)) do if t > (top[i] or 0) then top[i] = t end end
   return g
 end
 
@@ -508,7 +587,8 @@ end
 -- nothing was.  Route 111 is the extreme: exactly ONE spot on a 40x140 route
 -- passed, a pond at the far south end, and it was the arena for a battle
 -- started anywhere on the map.
-function BattleArena.clearance(map, arena, g)
+-- With `count` it answers how MUCH is hidden instead: one for each of the six sightlines, ten for a lens inside something.
+function BattleArena.clearance(map, arena, g, count)
   local BattleCam = V.require("BattleCam")
   g = g or stageGrid(map)
   local floor = arenaFloor(g, map, arena)
@@ -516,9 +596,13 @@ function BattleArena.clearance(map, arena, g)
   -- ground, so it must not depend on the drift's phase or on where the
   -- player last swung the camera (see BattleCam.rig's third argument)
   local ok, rig = pcall(BattleCam.rig, arena, floor, true)
-  if not (ok and rig and rig.eye) then return true end
+  if not (ok and rig and rig.eye) then return not count or 0 end
   local eye = rig.eye
-  if not eyeOnMap(map, eye) then return false end
+  local hidden = 0
+  if not eyeOnMap(map, eye) then
+    if not count then return false end
+    hidden = hidden + 10
+  end
   -- ...AND OUT OF DOORS.
   --
   -- In-game location: Rustboro City.  `eyeOnMap` asks whether the seat is
@@ -535,16 +619,19 @@ function BattleArena.clearance(map, arena, g)
   -- the rays already make -- so ask it: whatever is drawn at the seat has to
   -- be BELOW the seat.
   if heightAt(g, eye[1], eye[3]) > eye[2] - BattleArena.CLEAR_EPS then
-    return false
+    if not count then return false end
+    hidden = hidden + 10
   end
   local H = BattleArena.MON_H
   for _, mark in ipairs({ arena.player, arena.enemy }) do
     for _, hy in ipairs({ 1, H * 0.5, H }) do
       if not lineClear(g, eye, mark[1], floor + hy, mark[2]) then
-        return false
+        if not count then return false end
+        hidden = hidden + 1
       end
     end
   end
+  if count then return hidden end
   return true
 end
 
@@ -625,11 +712,13 @@ end
 --   2. no tall grass, visible;
 --   3. tall grass round them but not on the two mon cells, visible;
 --   4. grass allowed (a field is a field), visible;
---   5. grass allowed, unproved -- still beats staging it a route away.
+--   5. the same two, visible, up to LOCAL_FAR cells off;
+--   6. grass allowed, unproved, the least hidden one -- still beats staging it a route away.
 -- The wide shape (a one-cell apron each side) before the narrow one within
 -- each pass.  Only when no pass finds anything -- a one-cell dead end, a
 -- doorway, a ledge -- does the old map-wide answer get asked.
 BattleArena.LOCAL_REACH = 2        -- cells the near mon may stand off the player
+BattleArena.LOCAL_FAR = 6          -- ...and how far when nowhere closer is in plain view (Lavender's back lanes)
 BattleArena.LOCAL_CAM = "wide"     -- the lens a local stage is shot through
 BattleArena.LOCAL_TURN_COST = { 0, 1.2, 1.2, 2.6 }
 
@@ -645,6 +734,8 @@ local LOCAL_PASSES = {
   { grass = "none",  level = false, clear = true },
   { grass = "apron", level = false, clear = true },
   { grass = "any",   level = false, clear = true },
+  { grass = "apron", level = false, clear = true, far = true },
+  { grass = "any",   level = false, clear = true, far = true },
   { grass = "any",   level = false, clear = false },
 }
 
@@ -752,7 +843,7 @@ function BattleArena.findLocal(map, fromX, fromY, facing, surfing, fishing)
     if not stage then stage = stageGrid(map) end
     return stage
   end
-  local R = BattleArena.LOCAL_REACH
+  local FAR = BattleArena.LOCAL_FAR
   local TURNS = { 0, 1, 3, 2 }
   -- the near mon's cell has to be one the player could WALK to from here --
   -- not the far side of a wall, a ledge or a counter (the stage footprint
@@ -766,8 +857,8 @@ function BattleArena.findLocal(map, fromX, fromY, facing, surfing, fishing)
       for _, d in ipairs(steps) do
         local nx, ny = c[1] + d[1], c[2] + d[2]
         local k = ny * 65536 + nx
-        if not reach[k] and math.abs(nx - fromX) <= R + 1
-           and math.abs(ny - fromY) <= R + 1
+        if not reach[k] and math.abs(nx - fromX) <= FAR + 1
+           and math.abs(ny - fromY) <= FAR + 1
            and cell(nx, ny, surfing or fishing) ~= 0 then
           reach[k] = true
           q[#q + 1] = { nx, ny }
@@ -776,6 +867,7 @@ function BattleArena.findLocal(map, fromX, fromY, facing, surfing, fishing)
     end
   end
   for _, pass in ipairs(LOCAL_PASSES) do
+    local R = pass.far and FAR or BattleArena.LOCAL_REACH
     for _, shape in ipairs(LOCAL_SHAPES) do
       local best, bestCost
       for turn = 1, 4 do
@@ -811,7 +903,13 @@ function BattleArena.findLocal(map, fromX, fromY, facing, surfing, fishing)
                 cand.cam = BattleArena.LOCAL_CAM
                 if pass.level then ok = BattleArena.levelled(map, cand, stageFor()) end
                 if ok and pass.clear then ok = BattleArena.clearance(map, cand, stageFor()) end
-                if ok then best, bestCost = cand, cost end
+                -- nothing near is in plain view: the LEAST hidden spot, and only then the nearest
+                if ok and pass.clear == false then
+                  local okH, hidden = pcall(BattleArena.clearance, map, cand, stageFor(), true)
+                  cand.hidden = (okH and tonumber(hidden)) or 0
+                  cost = cost + cand.hidden * 10
+                end
+                if ok and (not bestCost or cost < bestCost) then best, bestCost = cand, cost end
               end
             end
           end
@@ -844,6 +942,12 @@ function BattleArena.find(map, fromX, fromY, surfing, facing, fishing)
   -- the patch the encounter happened on, first (see findLocal)
   local okL, near = pcall(BattleArena.findLocal, map, fromX, fromY, facing,
                           surfing, fishing)
+  -- ...unless the fight could not be SEEN there (a corridor three cells wide, a path along the map's edge) and the map has
+  -- a clear spot somewhere else
+  if okL and near and (near.hidden or 0) >= 2 and not pick then
+    local okS, far = pcall(BattleArena.search, map, fromX, fromY, surfing)
+    if okS and far and BattleArena.clearance(map, far, stageGrid(map)) then far.map = map; return far end
+  end
   if okL and near then near.map = map; return near end
 
   -- the authored spot wins outright when the map has one and it still holds

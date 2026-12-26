@@ -75,7 +75,7 @@ local function battleLive()
   local ok, shot = pcall(function()
     return V.require("OverworldBattle").shot()
   end)
-  return (ok and shot and BattleCam.steerable) and true or false
+  return (ok and shot and (BattleCam.steerable or (BattleCam.softSteer or 0) > 0)) and true or false
 end
 
 CamControl.battleLive = battleLive

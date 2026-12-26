@@ -53,6 +53,10 @@ local Cache = {
 -- ignored outright rather than half-trusted; it can be deleted at leisure.
 local GEOM_REV = "dsvx-160-r4"
 local DIR = "dramatic_shape_voxel_cache/" .. GEOM_REV
+-- A READY-MADE CACHE beside the game: the same three files a map, made in advance (tools/adventure_red/voxel/bake_world.sh)
+-- and only ever read.  Its folder has another name because the save directory shadows the game's own: a stale entry there
+-- would hide the good one.
+local READY_DIR = "voxel_ready/" .. GEOM_REV
 local FLOATS_PER_VERTEX = 6
 local BYTES_PER_VERTEX = FLOATS_PER_VERTEX * 4
 local CHUNK_VERTS = 32766 -- multiple of six: never split a triangle/quad
@@ -344,8 +348,11 @@ local function signature(map, slot, masks)
     atlasSignature(map) }, "|")
 end
 
-local function paths(map, slot)
-  local stem = DIR .. "/" .. sanitize(map and map.id) .. "_" .. sanitize(slot)
+-- (a neighbour whose ring is cut against the maps drawn around it -- VoxelScene.masksWithLive -- is a mesh of its own:
+-- under the map's one name the two overwrote each other on every crossing)
+local function paths(map, slot, dir, masks)
+  local stem = (dir or DIR) .. "/" .. sanitize(map and map.id) .. "_" .. sanitize(slot)
+  if slot == "full" and masks and masks.variant then stem = stem .. "_v" .. maskSignature(masks) end
   return stem .. ".meta", stem .. ".terrain.bin", stem .. ".water.bin"
 end
 
@@ -360,6 +367,19 @@ local function parseMeta(text)
   local magic, sig, terrain, water = text:match("^(.-)\n(.-)\n(%d+)\n(%d+)\n?")
   if magic ~= "VXM2" then return nil end
   return sig, tonumber(terrain), tonumber(water)
+end
+
+-- the entry to read for this map, the player's own first: paths, or nothing when neither answers to the signature
+local function find(map, slot, masks)
+  local want
+  for _, dir in ipairs({ DIR, READY_DIR }) do
+    local metaPath, terrainPath, waterPath = paths(map, slot, dir, masks)
+    local meta = readAll(metaPath)
+    if meta then
+      want = want or signature(map, slot, masks)
+      if parseMeta(meta) == want then return meta, metaPath, terrainPath, waterPath, dir end
+    end
+  end
 end
 
 local function fileSize(path)
@@ -476,27 +496,20 @@ end
 -- the body hash is memoised per map.
 function Cache.has(map, slot, masks)
   if not runtimeAvailable() or not CACHEABLE[slot] then return false end
-  local metaPath = (paths(map, slot))
-  local meta = readAll(metaPath)
+  local meta = find(map, slot, masks)
   if not meta then return false end
-  local sig, terrainCount = parseMeta(meta)
-  return sig == signature(map, slot, masks)
-    and (tonumber(terrainCount) or 0) > 0
+  local _, terrainCount = parseMeta(meta)
+  return (tonumber(terrainCount) or 0) > 0
 end
 
 function Cache.load(map, slot, masks)
   if not runtimeAvailable() or not CACHEABLE[slot] then return false end
-  local metaPath, terrainPath, waterPath = paths(map, slot)
-  local meta = readAll(metaPath)
+  local meta, metaPath, terrainPath, waterPath, from = find(map, slot, masks)
   if not meta then
     Cache.misses = Cache.misses + 1
     return false
   end
   local sig, terrainCount, waterCount = parseMeta(meta)
-  if not sig or sig ~= signature(map, slot, masks) then
-    Cache.misses = Cache.misses + 1
-    return false
-  end
   -- A map with no terrain vertices is never a useful cache hit. Treat a
   -- truncated/half-written entry as a miss and rebuild normally instead of
   -- letting collision continue over an invisible cached world.
@@ -523,7 +536,7 @@ function Cache.load(map, slot, masks)
   -- Older entries have no block index. Their first read already measured
   -- safe bounds; retain that work for the next visit without deleting or
   -- rebuilding the cache, or changing its binary vertex streams.
-  if not terrainBlocks then
+  if not terrainBlocks and from == DIR then
     local t,w=meshBlockLines(terrain,"T"),meshBlockLines(water,"W")
     if t and w then
       local header=table.concat({"VXM2",sig,tostring(terrainCount),tostring(waterCount),""},"\n")
@@ -553,6 +566,7 @@ local function cacheCapBytes()
   if osName == "Android" or osName == "iOS" then
     return 1024 * 1024 * 1024 -- 1 GiB on mobile
   end
+  if os.getenv("VOXEL_BAKE") then return 16 * 1024 * 1024 * 1024 end -- bake_world.sh: the whole world at once
   return 3 * 1024 * 1024 * 1024 -- 3 GiB desktop
 end
 
@@ -575,6 +589,7 @@ local function prune()
       local stem = name:gsub("%.terrain%.bin$", "")
                        :gsub("%.water%.bin$", "")
                        :gsub("%.meta$", "")
+                       :gsub("%.shape%.bin$", "")
       local g = groups[stem] or { stem = stem, bytes = 0, time = math.huge }
       g.bytes = g.bytes + (tonumber(info.size) or 0)
       g.time = math.min(g.time, tonumber(info.modtime) or 0)
@@ -590,12 +605,76 @@ local function prune()
   for _, g in ipairs(order) do
     Budget.check()
     if total <= cap then break end
-    for _, suffix in ipairs({ ".meta", ".terrain.bin", ".water.bin" }) do
+    for _, suffix in ipairs({ ".meta", ".terrain.bin", ".water.bin", ".shape.bin" }) do
       Budget.check()
       pcall(love.filesystem.remove, DIR .. "/" .. g.stem .. suffix)
     end
     total = total - g.bytes
   end
+end
+
+-- ---------------------------------------------------------------- the map's shape analysis, and every map's edge
+--
+-- Beside the mesh lies the small part of the analysis the running game asks (lib/ShapeSnapshot.lua), so a map that is
+-- ready-made costs a few milliseconds instead of a second; and one table of every map's raw edge heights, so a map meets
+-- its neighbours right on the first build and nothing has to be built a second time for it (Structures.smoothGen3Seams).
+local Snapshot = V.require("ShapeSnapshot")
+
+local function shapeKey(map)
+  return table.concat({ GEOM_REV, bodySignature(map), rulesSignature(map), atlasSignature(map) }, "|")
+end
+local function shapePath(map, dir) return dir .. "/" .. sanitize(map and map.id) .. ".shape.bin" end
+
+local function readSealed(path, key)
+  local text = readAll(path)
+  if type(text) ~= "string" then return nil end
+  local cut = text:find("\n", 1, true)
+  if not cut or text:sub(1, cut - 1) ~= key then return nil end
+  local ok, raw = pcall(love.data.decompress, "string", "lz4", text:sub(cut + 1))
+  return ok and raw or nil
+end
+local function writeSealed(path, key, bytes)
+  if not pcall(love.filesystem.createDirectory, DIR) then return false end
+  return writeText(path, key .. "\n" .. love.data.compress("string", "lz4", bytes))
+end
+
+function Cache.loadShape(map)
+  if not runtimeAvailable() or not Snapshot.available then return nil end
+  local key
+  for _, dir in ipairs({ DIR, READY_DIR }) do
+    local path = shapePath(map, dir)
+    if fileSize(path) > 0 then
+      key = key or shapeKey(map)
+      local raw = readSealed(path, key)
+      if raw then Budget.check(); return Snapshot.decode(raw) end
+    end
+  end
+end
+
+function Cache.storeShape(map, S, extra)
+  if not runtimeAvailable() then return false, "no cache" end
+  local bytes, why = Snapshot.encode(S, extra)
+  if not bytes then return false, why end
+  return writeSealed(shapePath(map, DIR), shapeKey(map), bytes)
+end
+
+local function edgeKey() return "edges " .. GEOM_REV .. " " .. tostring(Cache.rulesTag) .. " " .. shapeSignature() end
+function Cache.storeEdges(part, edges)
+  return writeSealed(DIR .. "/edges_" .. part .. ".bin", edgeKey(), require("string.buffer").encode(edges))
+end
+function Cache.loadEdges()
+  local out, n = {}, 0
+  if not runtimeAvailable() or not Snapshot.available then return out, n end
+  for part = 1, 8 do
+    for _, dir in ipairs({ DIR, READY_DIR }) do
+      local raw = readSealed(dir .. "/edges_" .. part .. ".bin", edgeKey())
+      if raw then
+        for id, e in pairs(require("string.buffer").decode(raw)) do out[id] = e; n = n + 1 end
+        break
+      end
+    end
+  end
+  return out, n
 end
 
 -- `terrainSink` / `waterSink` are ChunkMesher's FFI sinks. They expose
@@ -611,7 +690,7 @@ function Cache.store(map, slot, masks, terrainSink, waterSink)
 
   local okDir = pcall(love.filesystem.createDirectory, DIR)
   if not okDir then return false end
-  local metaPath, terrainPath, waterPath = paths(map, slot)
+  local metaPath, terrainPath, waterPath = paths(map, slot, nil, masks)
   local okT, errT = terrainSink:writeRaw(terrainPath)
   if not okT then
     Cache.errors = Cache.errors + 1
