@@ -450,6 +450,10 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
         end
         -- LAVA AND ITS LIKE (`flat`): blocked ground the volume pass would raise into a wall. It keeps its own picture and lies level.
         if p.pattern.shut then S.arShut = S.arShut or {}; S.arShut[#S.arShut + 1] = c end
+        if p.pattern.name == "matfoot" then
+          S.arMat = S.arMat or {}
+          for d = 0, 3 do S.arMat[keyOf(c[1] * 2 + d % 2, c[2] * 2 + math.floor(d / 2))] = true end
+        end
         if p.pattern.flat then
           local fs
           -- (`flat = "water"`: it lies in the water round it, at the water's own level)

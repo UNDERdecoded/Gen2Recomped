@@ -775,5 +775,9 @@ for _, q in ipairs(shared) do
     if k ~= "02D4BB4" or q.secondary[1] == '02D4EFC' or q.secondary[1] == '08A0A44' then local l = T.primaries[k].setpieces; l[#l + 1] = q end
   end
 end
+-- THE LOWER HALF OF AN EXIT MAT (26, 27, 28: the edge of the room, half black) lies level with the floor. The volume pass raised it into
+-- a wall wearing the mat's stripes, so every door mat hung in pieces under the room (and the black below it, where another room follows). Only the rooms with no `interiors` list need it.
+rooms[#rooms + 1] = { name = 'matfoot', anyFloor = true, flat = true, shut = true, origin = { 0, 0 }, match = { { 0, 0, { 26, 27, 28 } } }, claim = { { 0, 0, { 26, 27, 28 } }, { 0, 1, { 8 } }, { 0, 2, { 8 } } },
+  secondary = { '02D4B84', '02D4C2C', '02D4C44', '02D4C5C', '02D4CA4', '02D4CEC', '02D4D04', '02D4D1C', '02D4D34', '02D4D4C', '02D4D64', '02D4D7C', '02D4D94', '02D4E6C', '02D4E9C', '02D4EB4', '02D4ECC', '02D4EFC', '02D4F14', '02D4F2C', '02D4F44', '02D4F5C', '02D4F74', '02D4F8C', '02D4FA4', '02D5034', '02D50C4', '08A0A44' } }
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
 return T

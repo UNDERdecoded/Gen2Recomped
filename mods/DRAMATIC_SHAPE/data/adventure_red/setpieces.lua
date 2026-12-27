@@ -10244,6 +10244,38 @@ return {
           origin = { 0, 0 },
           secondary = { "02D4ECC" },
         },
+        {
+          anyFloor = true,
+          claim = {
+            {
+              0,
+              0,
+              { 26, 27, 28 },
+            },
+            {
+              0,
+              1,
+              { 8 },
+            },
+            {
+              0,
+              2,
+              { 8 },
+            },
+          },
+          flat = true,
+          match = {
+            {
+              0,
+              0,
+              { 26, 27, 28 },
+            },
+          },
+          name = "matfoot",
+          origin = { 0, 0 },
+          secondary = { "02D4B84", "02D4C2C", "02D4C44", "02D4C5C", "02D4CA4", "02D4CEC", "02D4D04", "02D4D1C", "02D4D34", "02D4D4C", "02D4D64", "02D4D7C", "02D4D94", "02D4E6C", "02D4E9C", "02D4EB4", "02D4ECC", "02D4EFC", "02D4F14", "02D4F2C", "02D4F44", "02D4F5C", "02D4F74", "02D4F8C", "02D4FA4", "02D5034", "02D50C4", "08A0A44" },
+          shut = true,
+        },
       },
     },
     ["08C7BF4"] = {
