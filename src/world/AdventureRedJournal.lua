@@ -10,7 +10,7 @@ local M = {}
 -- THE ORANGE ISLANDS ARE NOT FINISHED YET.  While this is false the journal calls them "coming soon", the new game asks
 -- neither of its two questions (src/ui/AdventureRedStart.lua) and the harbour does not open the saga's first scene
 -- (Gen3ScriptVM.compile).  Set it to true and all of it comes back.
-M.ORANGE_READY = false
+M.ORANGE_READY = os.getenv("POKEPORT_ORANGE") == "1"   -- (only the test routes set it)
 M.ORANGE_DOOR = "S08CA262"          -- Vermilion Harbour: "Orange Archipelago Saga, Chapter 1"
 M.SOON = "The Orange Islands saga is still being made. It opens in a later version."
 

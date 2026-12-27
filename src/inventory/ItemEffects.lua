@@ -1509,6 +1509,12 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
     if refusal then return "failed", { refusal } end
     return "fish", rawItemId
   end
+  if require("src.world.ArFishing").isRod(rawItemId) then
+    if battle then
+      return "failed", { Strings("OAK: %s!\nThis isn't the\ntime to use that!", save.player.name) }
+    end
+    return "fish", rawItemId
+  end
   if itemId == "OLD_ROD" or itemId == "GOOD_ROD" or itemId == "SUPER_ROD" then
     if battle then
       return "failed", { Strings("OAK: %s!\nThis isn't the\ntime to use that!", save.player.name) }

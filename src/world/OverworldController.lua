@@ -7057,6 +7057,10 @@ function OverworldState:goFishing(rod)
     require("src.world.Gen4FishingTask").start(self, gen4Rod, enc)
     return
   end
+  local ArFishing = require("src.world.ArFishing")
+  if ArFishing.isRod(rod) then
+    return self:castLine(ArFishing.roll(Game.data, self.map.def, self.map.id, Game.save))
+  end
   local pool, always = fishingPool(Game.data, rod, self.map.id)
   local enc
   -- Gen2 carts answer from the ROM's own fish groups; `handled` is true as
@@ -7114,8 +7118,9 @@ function OverworldState:castLine(enc)
       self.fishing = nil
       self.player.fishing = nil
       local BattleState = require("src.battle.BattleState")
+      local ArFishing = require("src.world.ArFishing")   -- (no "hooked" line of its own there)
       local battle = BattleState.newWild(Game, enc.species, enc.level,
-        { hooked = true, nature = enc.nature, gender = enc.gender, form = enc.form })
+        { hooked = not ArFishing.active(), nature = enc.nature, gender = enc.gender, form = enc.form })
       if self:inSafariGame() then
         battle:makeSafari(Game.save.safari)
       end
@@ -14418,8 +14423,10 @@ function OverworldState:onStepComplete()
   if stepHook and stepHook(self, p.cellX, p.cellY) then return end
 
   -- hand-ported step triggers (Pallet intro, Saffron gate guards, ...)
+  -- (FireRed's TryStartStepBasedScript asks the coord event BEFORE the warp.  Adventure Red leans on it once: the Orange
+  -- blimp's door is a warp to the Vermilion pier with a script on it that picks the island the blimp has reached.)
   local hooks = mapScripts.get(self.map.id)
-  if not warpFirst and hooks and hooks.onStep then
+  if (not warpFirst or GameVersion.get() == "adventure_red") and hooks and hooks.onStep then
     if hooks.onStep(Game, self, p.cellX, p.cellY) then
       return
     end
