@@ -2,7 +2,7 @@
 --   options (OPTION screen): AUTO RUN, INSTANT TEXT, MOVE HINTS
 --   battle: hold L on the move list for the move's own page, R on the action menu throws a ball in a wild battle
 --   everywhere: AUTOSAVE (src/world/ArAutosave.lua);  Start menu: the Poké Finder (src/ui/ArFinder.lua)
---   field: a new Repel is offered when one wears off;  bag: START sorts the open pocket;  Start menu: JOURNAL and a clock
+--   field: a new Repel is offered when one wears off;  bag: START sorts the open pocket;  Start menu: JOURNAL (with a page of tips) and a clock
 local GameVersion = require("src.core.GameVersion")
 local M = {}
 
@@ -95,8 +95,27 @@ function M.textShown(ctx, id)
   if require("src.world.AdventureRedJournal").card(ctx.save, text) and M.on(ctx.game, "arAutosave") then require("src.world.ArAutosave").ask() end
 end
 
+-- THE WELCOME NOTE: once in a save's life, after the first second in which nothing else goes on, where the Journal is.  A save made
+-- before there was a note, or brought in from an emulator, hears it too.
+M.WELCOME = "Welcome to Adventure Red!\fPress Start and open the Journal\nto see what to do next.\fPress Left there for tips about\nfinding Pokémon, saves and more."
+M.WELCOME_WAIT = 60
+
+function M.welcome(game, ow)
+  local save = game.save
+  if not save or save.arWelcomed then return end
+  if os.getenv("POKEPORT_DRIVER") and not M.FORCE_WELCOME then return end   -- a test run presses its own buttons
+  local quiet = require("src.world.ArAutosave").quiet(game, ow)
+  -- walking about counts as quiet too (nobody stands still for it), but the note itself waits for the step to end
+  local walking = not quiet and ow.player and ow.player.moving and game.stack:top() == ow and not (ow.runner and ow.runner:isRunning())
+  M.still = (quiet or walking) and (M.still or 0) + 1 or 0
+  if not quiet or M.still < M.WELCOME_WAIT then return end
+  save.arWelcomed, M.still = true, 0
+  game.stack:push(require("src.render.TextBox").new(game, M.WELCOME))
+end
+
 --- Once a frame in the field.
 function M.tick(game, ow)
+  if M.active() then M.welcome(game, ow) end
   if M.active() and M.on(game, "arAutosave") then require("src.world.ArAutosave").tick(game, ow) end
 end
 

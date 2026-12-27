@@ -12,6 +12,7 @@ local r=J.rows(fresh,'kanto'); ok(r[1].title==J.KANTO[1][1] and r[2].title=='???
 ok(#J.rows(fresh,'orange')==1 and J.rows(fresh,'orange')[1].title=='COMING SOON','the Orange Islands are coming soon')
 for _,b in ipairs(J.rows(fresh,'bonus')) do assert(b.title=='???') end
 ok(J.goal(fresh)==88,'the first goal is Pallet Town')
+local tips=J.rows(fresh,'tips'); ok(#tips==#J.TIPS and tips[1].state=='tip' and not tips[1].place,'the tips page is there from the start')
 local dir=os.getenv('POKEPORT_DATA_DIR')
 if dir then   -- every title card of the ROM gives its chapter the name
   local texts=dofile(dir..'/text.lua'); local flat={}

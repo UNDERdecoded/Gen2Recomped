@@ -256,10 +256,28 @@ function M.bonusState(save, b, at)
   return (at or M.current(save)) >= b[3] and "open" or "later"
 end
 
+-- THE TIPS PAGE: what this port adds, for someone who was told none of it.  { title, text }; a text has three lines.
+M.TIPS = {
+  { "What to do next", "Your chapter has a red arrow in this journal. Press A on it to see the place on the map." },
+  { "Finding Pokémon", "Start menu, Finder: the wild Pokémon living where you stand, how common they are and their levels." },
+  { "In battle", "Arrows beside a move show how well it works. Hold L on a move to read about it." },
+  { "Catching faster", "In a wild battle, press R at the first menu to throw the ball you used last." },
+  { "Running", "With the Running Shoes, hold B to run. Auto Run in the Option menu turns that around: B walks." },
+  { "Faster text", "Turn on Instant Text in the Option menu to show each message at once." },
+  { "Autosave", "The game also saves by itself, beside your own save. Continue asks if the autosave is newer." },
+  { "A tidy bag", "Press Start in the bag to sort the open pocket. Press it again for another order." },
+  { "Seeing it in 3D", "With the Dramatic Shapes mod on, key 3 or Select+B changes the view. Key 8 is for 3D battles." },
+  { "Phone and PC saves", "The launcher can import a .sav file from an emulator, and export your save back to one." },
+}
+
 --- Rows of one page: { state, label, title, text, place }.  A chapter has its name once it has begun; until then it is ???,
 --- so nothing is given away.
 function M.rows(save, page)
   local at, rows = M.current(save), {}
+  if page == "tips" then
+    for i, t in ipairs(M.TIPS) do rows[i] = { state = "tip", label = ("%02d"):format(i), title = t[1], text = t[2] } end
+    return rows
+  end
   if page == "bonus" then
     for _, b in ipairs(M.BONUS) do
       if M.ORANGE_READY or b[3] <= #M.KANTO + 1 then

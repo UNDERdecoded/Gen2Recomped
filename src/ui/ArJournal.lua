@@ -1,5 +1,5 @@
 -- ADVENTURE RED'S JOURNAL SCREEN (Start menu > JOURNAL): how far the story is and what to do next.
--- LEFT/RIGHT turn the page (Kanto, Orange Islands, Bonus), UP/DOWN pick a chapter, A shows its place on the map, B closes.
+-- LEFT/RIGHT turn the page (Kanto, Orange Islands, Bonus, Tips), UP/DOWN pick a chapter, A shows its place on the map, B closes.
 -- Everything shown comes from src/world/AdventureRedJournal.lua, which reads the save's own story flags.
 local Font = require("src.render.Font")
 local S = require("src.ui.ArStyle")
@@ -8,7 +8,7 @@ local Journal = require("src.world.AdventureRedJournal")
 local ArJournal = {}
 ArJournal.__index = ArJournal
 
-ArJournal.PAGES = { { "kanto", "KANTO SAGA" }, { "orange", "ORANGE ISLANDS" }, { "bonus", "BONUS CHAPTERS" } }
+ArJournal.PAGES = { { "kanto", "KANTO SAGA" }, { "orange", "ORANGE ISLANDS" }, { "bonus", "BONUS CHAPTERS" }, { "tips", "TIPS" } }
 ArJournal.VISIBLE = 5
 local ROW0_Y, PITCH, TEXT_Y, TEXT_W = 34, 14, 118, 220
 
@@ -78,9 +78,10 @@ function ArJournal:update()
 end
 
 -- { colour of the page, icon and colour of a row's badge }
-local TONE = { kanto = { 0.80, 0.25, 0.24 }, orange = { 0.89, 0.50, 0.14 }, bonus = { 0.47, 0.34, 0.74 } }
-local BADGE = { done = { S.TICK, S.GREEN }, now = { S.PLAY, { 0.86, 0.30, 0.22 } }, open = { S.DOT, { 0.25, 0.48, 0.85 } }, locked = { S.LOCK, S.GREY } }
-local TAG = { done = "FINISHED", now = "WHAT TO DO NEXT", open = "YOU CAN START THIS", locked = "NOT YET" }
+local TONE = { kanto = { 0.80, 0.25, 0.24 }, orange = { 0.89, 0.50, 0.14 }, bonus = { 0.47, 0.34, 0.74 }, tips = { 0.16, 0.55, 0.62 } }
+local BADGE = { done = { S.TICK, S.GREEN }, now = { S.PLAY, { 0.86, 0.30, 0.22 } }, open = { S.DOT, { 0.25, 0.48, 0.85 } }, locked = { S.LOCK, S.GREY },
+  tip = { S.INFO, { 0.16, 0.55, 0.62 } } }
+local TAG = { done = "FINISHED", now = "WHAT TO DO NEXT", open = "YOU CAN START THIS", locked = "NOT YET", tip = "GOOD TO KNOW" }
 
 -- a page that is not made yet: an island in the evening sun and two words
 function ArJournal:drawSoon(tone)
@@ -112,6 +113,7 @@ function ArJournal:draw()
   end
   S.light(name, 18, 2, tone)
   local soon = self.rows[1].state == "soon"
+  if ArJournal.PAGES[self.page][1] == "tips" then self.done, self.total = self.index, #self.rows end   -- which tip this is
   local count = soon and "SOON" or ("%d/%d"):format(self.done, self.total)
   S.light(count, 224 - Font.width(count), 2, tone)
   for i = 1, #ArJournal.PAGES do S.panel(i == self.page and S.WHITE or S.shade(tone, 0.6), 100 + i * 10, 7, 6, 6, 1) end
