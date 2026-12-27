@@ -217,7 +217,7 @@ local function ensureData(gameVersion)
       -- rawImport bytes need migration can be repaired before the user has
       -- re-imported the ROM; the next ROM import writes the same fields into
       -- data/generated/save_layout.lua permanently.
-      if GameVersion.isAdventureRed(gameVersion) and type(layout.fields) == "table"
+      if require("src.core.GameVersion").isAdventureRed(gameVersion) and type(layout.fields) == "table"
          and type(layout.fields.pokedex) ~= "table" then
         layout.fields.pokedex = {
           nationalMagic = 0x01B, owned = 0x028, seen = 0x05C,
@@ -346,6 +346,16 @@ SaveConvert.mergeDefaults = mergeDefaults
 -- Public API
 -- ------------------------------------------------------------------
 
+-- ADVENTURE RED'S CARTRIDGE SAVE IS NOT READ YET.  The hack keeps story flags 0x900 and up (its scripts use 349 of them) outside
+-- the FireRed blocks this codec knows, and its bag does not fit FireRed's five arrays.  A half-read save would look right and
+-- then break the story, so both directions say so instead.
+local function notYet(gameVersion)
+  local ok, GameVersion = pcall(require, "src.core.GameVersion")
+  if ok and GameVersion.isAdventureRed(gameVersion) then
+    return "Adventure Red saves cannot be moved between this port and an emulator yet: part of the story progress would be lost"
+  end
+end
+
 -- importSav(bytes, version, gameVersion) -> saveTable, err
 -- bytes: the raw 32768-byte SRAM string. Validates size and the main-data
 -- checksum, decodes through the codec for that game's generation, and returns
@@ -358,6 +368,8 @@ function SaveConvert.importSav(bytes, version, gameVersion)
   if type(bytes) ~= "string" then
     return nil, "expected raw save bytes as a string"
   end
+  local no = notYet(gameVersion)
+  if no then return nil, no end
   local codec = codecFor(gameVersion)
   -- A DS save arrives in whatever wrapper its emulator writes (DeSmuME's
   -- .dsv footer, no$gba's header, a 1 MiB padded image); the codec reads the
@@ -428,6 +440,8 @@ function SaveConvert.exportSav(saveTable, gameVersion)
   if type(saveTable) ~= "table" then
     return nil, "expected a save table"
   end
+  local no = notYet(gameVersion)
+  if no then return nil, no end
   local data, derr = ensureData(gameVersion)
   if not data then return nil, derr end
   local ok, bytes = pcall(codecFor(gameVersion).encode, saveTable, data, nil,
