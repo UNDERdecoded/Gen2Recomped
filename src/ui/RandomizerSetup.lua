@@ -91,6 +91,12 @@ function RandomizerSetup:rows()
       if o.cat == cat.id then out[#out + 1] = { key = o.key, option = o, label = o.label, help = o.help } end
     end
   end
+  -- onlmods3: share the seed + options with a friend (same code = you can trade and battle online)
+  out[#out + 1] = { header = true, label = "PLAY WITH A FRIEND" }
+  out[#out + 1] = { key = "seedcode", label = "SEED CODE",
+    help = "Give this code to a friend: the same code means you can trade and battle online. A copies it." }
+  out[#out + 1] = { key = "enterseed", label = "ENTER SEED CODE",
+    help = "Type a friend's code to play their seed with their options (your Nuzlocke rules stay)." }
   if self.view then
     local rm = RunModes.get(self.game)
     out[#out + 1] = { key = "spoiler", label = "WRITE SPOILER LOG",
@@ -115,7 +121,45 @@ end
 function RandomizerSetup:value(row)
   if row.option then return RandomOptions.label(row.key, self:read(row.key)) end
   if row.key == "full" then return RandomOptions.isFull(self:source()) and "ON" or "" end
+  if row.key == "seedcode" then return self:seedCode() or "-" end -- onlmods3
   return ""
+end
+
+-- onlmods3: the share code of what this screen edits (a NEW GAME choice gets its seed now)
+function RandomizerSetup:seedCode()
+  local SeedCode = require("src.runmodes.SeedCode")
+  local rm = self:source()
+  if not self.view and type(self.choice) == "table" and self.choice.seed == nil then self.choice.seed = RunModes._rollSeed() end
+  if type(rm) ~= "table" or rm == RunModes.OFF then return nil end
+  return SeedCode.encode(rm)
+end
+
+-- onlmods3: take a decoded friend's code: their seed + every option, Nuzlocke keys untouched
+function RandomizerSetup:applySeed(dec)
+  local SeedCode = require("src.runmodes.SeedCode")
+  local rm
+  if self.view then
+    local save = self.game and self.game.save
+    if type(save) ~= "table" then return false end
+    if type(save.runModes) ~= "table" then save.runModes = { v = RunModes.VERSION } end
+    rm = save.runModes
+  else
+    rm = self.choice
+  end
+  local ok = SeedCode.applyTo(rm, dec)
+  if ok then RandomOptions.rev = RandomOptions.rev + 1 end
+  self.notice = { text = ok and "Seed code set. Same code = trade and battle together." or "Could not set the code.", timer = 3 }
+  return ok
+end
+
+function RandomizerSetup:enterSeed()
+  local SeedCode = require("src.runmodes.SeedCode")
+  local okL, LCE = pcall(require, "src.ui.online.LongCodeEntry")
+  if not (okL and self.game and self.game.stack) then return false end
+  LCE.open(self.game, { title = "ENTER SEED CODE", style = self.styleKind,
+    codec = { length = SeedCode.LENGTH, decode = SeedCode.decode, find = SeedCode.findInText },
+    onDone = function(dec) self:applySeed(dec) end })
+  return true
 end
 
 function RandomizerSetup:toggle(row, back)
@@ -173,6 +217,13 @@ function RandomizerSetup:press(button)
     if row.key == "done" then return self:close() end
     if row.key == "full" then return self:setAll(true) end
     if row.key == "none" then return self:setAll(false) end
+    if row.key == "enterseed" then return self:enterSeed() end -- onlmods3
+    if row.key == "seedcode" then -- onlmods3: copy the code
+      local code = self:seedCode()
+      local okC = code and love and love.system and love.system.setClipboardText and pcall(love.system.setClipboardText, code)
+      self.notice = { text = code and (okC and ("Copied " .. code) or ("Seed code: " .. code)) or "No seed yet.", timer = 3 }
+      return
+    end
     if row.key == "spoiler" then
       local ok, path, err = pcall(function() return require("src.runmodes.RandomData").writeSpoiler(self.game) end)
       self.notice = { text = (ok and path) and ("Saved: " .. tostring(path)) or ("Could not save: " .. tostring(err or path)), timer = 4 }
@@ -255,9 +306,14 @@ function RandomizerSetup:draw()
       local locked = self:locked(r)
       local color = locked and C.dim or C.ink
       if i == self.index then style:text(">", L.margin - 2, y, C.ink) end
-      style:text(r.label, L.margin + 6, y, color)
       local v = self:value(r)
-      if v ~= "" then style:text(v, W - L.margin - 4 - style:width(v), y, color) end
+      local vx = W - L.margin - 4 - style:width(v)
+      if r.key == "seedcode" and v ~= "" and vx < L.margin + 6 + style:width(r.label) + 4 then -- onlmods3: a narrow screen shows the code in place of the label
+        style:text(v, L.margin + 6, y, color)
+      else
+        style:text(r.label, L.margin + 6, y, color)
+        if v ~= "" then style:text(v, vx, y, color) end
+      end
     end
   end
   if self.scroll > 0 then style:text("^", W - L.margin, L.top + 2, C.ink) end

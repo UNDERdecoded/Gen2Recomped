@@ -141,7 +141,13 @@ local SHADER = [[
 #ifdef STAMP_INSTANCES
     vertex_position.xyz += StampOffset;
 #endif
+#ifdef VOXFIX_NO_SHADE
+    // voxfix1: fallback for a driver whose self-test showed the custom
+    // VertexShade attribute reading 0 (a black world): flat faces, real colour
+    vShade = 1.0;
+#else
     vShade = VertexShade;
+#endif
 #ifdef VOXEL_GRID
     // MODEL space, deliberately: every mesh here is built a unit per
     // voxel in its own frame, so the seams ride the model however it is
@@ -397,13 +403,31 @@ local DEPTH_FORMATS = { "depth24", "depth24stencil8", "depth32f", "depth16" }
 
 local function newDepth(w, h)
   if not (love.graphics and love.graphics.newCanvas) then return nil end
+  -- voxfix1: the self-test (Voxel3D.selfTest) can rule the readable depth
+  -- canvas out for the session when the picture drawn with it comes back
+  -- wrong; the internal buffer is then used, as on a driver with no format
+  if Voxel3D.noReadableDepth then return nil end
   local c = nil
+  local refused = {}
   for _, format in ipairs(DEPTH_FORMATS) do
+    -- voxfix3: dpiscale 1, like every colour canvas it is paired with (the
+    -- scene's PixelCanvas, the self-test's 8x8, planar/mirror below). LOVE
+    -- defaults a canvas's dpiscale to the display's, so on a phone (density
+    -- 2-3.5) this depth came out density x density times its colour -- and
+    -- setCanvas refused the pair ("All canvases must have the same pixel
+    -- dimensions"): the self-test then ruled readable depth out for the
+    -- session and every lake lost its reflection, on a canvas sized w*d x h*d.
     local ok, made = pcall(love.graphics.newCanvas, w, h,
-                           { format = format, readable = true })
-    if ok and made then c = made break end
+                           { format = format, readable = true, dpiscale = 1 })
+    if ok and made then c = made Voxel3D.depthFormat = format break end
+    refused[#refused + 1] = format .. " (" .. tostring(made) .. ")"   -- voxfix1
   end
-  if not c then return nil end
+  if not c then
+    V.require("GpuReport").fail("readable depth canvas", table.concat(refused, "; ")
+      .. " -- using the internal depth buffer, no water reflections")   -- voxfix1
+    return nil
+  end
+  if #refused > 0 then V.require("GpuReport").note("depth format", Voxel3D.depthFormat .. " after refusing " .. table.concat(refused, "; ")) end  -- voxfix1
   -- nearest: a depth is a distance, and a blend of two of them is a
   -- distance to nothing. The march wants the texel it landed on.
   pcall(c.setFilter, c, "nearest", "nearest")
@@ -456,14 +480,28 @@ function Voxel3D.shader(grid,instanced)
   if shaders[key] == nil then
     if grid and not derivativesOK() then
       shaders[key] = false
+      V.require("GpuReport").fail("shader derivatives", "getSupported().shaderderivatives is false -- voxel grid lines off")  -- voxfix1
     else
-      local src = grid and ("#define VOXEL_GRID 1\n" .. SHADER) or SHADER
-      if instanced then src="#define STAMP_INSTANCES 1\n"..src end
-      local ok, sh = pcall(love.graphics.newShader, V.require("GraphicsCompat").shader(src))
+      local ok, sh = pcall(love.graphics.newShader, Voxel3D.shaderSource(grid, instanced))  -- voxfix1
       shaders[key] = ok and sh or false
+      -- voxfix1: the driver's own words, not a silent `false`
+      if not ok then V.require("GpuReport").fail("scene shader compile (" .. tostring(key) .. ")", sh) end
     end
   end
   return shaders[key] or nil
+end
+
+-- voxfix1: the scene shader's full source for one variant. Separate so the
+-- self-test can compile a PRIVATE copy (it must not touch the uniforms of the
+-- live shader, whose values ShaderState caches) and so the no-shade fallback
+-- below is one define rather than a second copy of the shader.
+function Voxel3D.shaderSource(grid, instanced, noShade)
+  local src = grid and ("#define VOXEL_GRID 1\n" .. SHADER) or SHADER
+  if instanced then src = "#define STAMP_INSTANCES 1\n" .. src end
+  if noShade or (noShade == nil and Voxel3D.noShadeAttribute) then
+    src = "#define VOXFIX_NO_SHADE 1\n" .. src
+  end
+  return V.require("GraphicsCompat").shader(src)
 end
 
 -- Whether the 3D path can run at all. False on a headless test run (no
@@ -474,8 +512,169 @@ function Voxel3D.available()
           and love.graphics.setDepthMode) then
     return false
   end
-  return Voxel3D.shader() ~= nil
+  if Voxel3D.shader() == nil then return false end
+  -- voxfix1: a shader that COMPILES is not yet a picture that is RIGHT. The
+  -- player report this answers -- the whole world very dark and colourless on
+  -- one laptop, fine on another with the same ROM -- is a driver drawing the
+  -- scene wrongly without any call failing. One tiny test draw through the
+  -- real shader, read back, settles it before the player sees the world.
+  return Voxel3D.selfTest()
 end
+
+-- ---------------------------------------------------------------- voxfix1 --
+-- THE SELF-TEST. Draws one 8x8 quad through a private copy of the scene
+-- shader -- a known two-texel texture, a known face shade, the same depth
+-- target beginScene binds -- reads it back and compares. A wrong answer walks
+-- a fallback ladder, each rung a thing a driver can get wrong:
+--   1. the readable depth canvas  -> the internal depth buffer
+--   2. the VertexShade attribute  -> flat faces (VOXFIX_NO_SHADE)
+--   3. nothing left               -> voxel mode refused, with a note on
+--                                    screen and the reason in log.txt
+-- Runs once, the first time voxel mode is switched on (Pipelines only asks
+-- `available` while the level is above 0). A driver that will not read a
+-- canvas back cannot be judged; that is logged and the mode is allowed, as
+-- it was before this existed.
+Voxel3D.SELFTEST_TOLERANCE = 0.08
+local selfTest = { done = false, ok = true, why = nil }
+
+local function probePicture(readableDepth, noShade)
+  local g = love.graphics
+  local okS, sh = pcall(g.newShader, Voxel3D.shaderSource(false, false, noShade))
+  if not okS then return nil, "compile: " .. tostring(sh) end
+  local made = {}
+  local function own(o) made[#made + 1] = o return o end
+  local depthDone = false
+  local result, why
+  local okRun, err = pcall(function()
+    local W = 8
+    local color = own(g.newCanvas(W, W, { dpiscale = 1 }))
+    local depth = nil
+    if readableDepth then
+      depth = newDepth(W, W)
+      if not depth then error("no readable depth canvas") end
+      own(depth)
+    end
+    local px = love.image.newImageData(2, 1)
+    px:setPixel(0, 0, 0.8, 0.2, 0.2, 1)
+    px:setPixel(1, 0, 0.2, 0.4, 0.9, 1)
+    local tex = own(g.newImage(px))
+    tex:setFilter("nearest", "nearest")
+    local white = love.image.newImageData(1, 1)
+    white:setPixel(0, 0, 1, 1, 1, 1)
+    local blank = own(g.newImage(white))
+    local clearMask = love.image.newImageData(1, 1)
+    clearMask:setPixel(0, 0, 0, 0, 0, 0)
+    local mask = own(g.newImage(clearMask))
+    local s = 0.75
+    local mesh = own(g.newMesh(Voxel3D.FORMAT, {
+      { -1, -1, 0, 0, 0, s }, { 1, -1, 0, 1, 0, s }, { 1, 1, 0, 1, 1, s },
+      { -1, -1, 0, 0, 0, s }, { 1, 1, 0, 1, 1, s }, { -1, 1, 0, 0, 1, s },
+    }, "triangles", "static"))
+    mesh:setTexture(tex)
+    local I = Mat4.identity()
+    local function send(name, ...) pcall(sh.send, sh, name, ...) end
+    g.push("all")
+    local okDraw, drawErr = pcall(function()
+      g.setCanvas(depth and { color, depthstencil = depth } or { color, depth = true })
+      g.clear(0, 0, 0, 0, true, true)
+      g.setDepthMode("lequal", true)
+      g.setMeshCullMode("none")
+      g.setBlendMode("alpha", "alphamultiply")
+      g.setColor(1, 1, 1, 1)
+      g.origin()
+      g.setShader(sh)
+      send("vp", "row", I) send("model", "row", I) send("sunModel", "row", I) send("sunVP", "row", I)
+      send("eye", { 0, 0, 0 }) send("pull", 0) send("curve", { 0, 0, 0 }) send("mirror", { 0, 0 })
+      send("sunMap", blank) send("sunDark", 0) send("sunBias", 0) send("sunTexel", { 1, 1 })
+      send("ghost", 0) send("ghostColor", { 0, 0, 0 }) send("dayTint", { 1, 1, 1 })
+      send("glassMask", mask) send("glassSize", { 1, 1 }) send("glassNight", 0)
+      send("glassPhase", 0) send("glassGlint", 0) send("glassOn", 0)
+      g.draw(mesh)
+    end)
+    g.pop()
+    depthDone = true
+    if not okDraw then error("draw: " .. tostring(drawErr)) end
+    local okRead, data = pcall(color.newImageData, color)
+    if not okRead then result = "noreadback" why = tostring(data) return end
+    local lr, lg, lb = data:getPixel(1, 4)
+    local rr, rg, rb = data:getPixel(6, 4)
+    pcall(data.release, data)
+    local k = noShade and 1 or s
+    local want = { 0.8 * k, 0.2 * k, 0.2 * k, 0.2 * k, 0.4 * k, 0.9 * k }
+    local got = { lr, lg, lb, rr, rg, rb }
+    local worst = 0
+    for i = 1, 6 do worst = math.max(worst, math.abs(want[i] - got[i])) end
+    why = ("left %.2f,%.2f,%.2f right %.2f,%.2f,%.2f want %.2f,%.2f,%.2f / %.2f,%.2f,%.2f")
+      :format(lr, lg, lb, rr, rg, rb, want[1], want[2], want[3], want[4], want[5], want[6])
+    result = worst <= Voxel3D.SELFTEST_TOLERANCE
+  end)
+  for _, o in ipairs(made) do if o.release then pcall(o.release, o) end end
+  pcall(sh.release, sh)
+  if not okRun then return nil, tostring(err) end
+  return result, why
+end
+Voxel3D._probePicture = probePicture   -- named for the harness
+
+function Voxel3D.selfTest()
+  if selfTest.done then return selfTest.ok end
+  selfTest.done = true
+  local Report = V.require("GpuReport")
+  Report.describe()
+  if os.getenv and os.getenv("POKEPORT_VOXEL_SELFTEST") == "off" then
+    Report.note("self-test", "skipped (POKEPORT_VOXEL_SELFTEST=off)")
+    return true
+  end
+  local readable = (not Voxel3D.noReadableDepth) and newDepth(2, 2) or nil
+  if readable then pcall(readable.release, readable) end
+  local steps = {}
+  local function try(label, rd, ns)
+    local r, why = probePicture(rd, ns)
+    steps[#steps + 1] = label .. ": " .. (r == true and "ok" or r == "noreadback" and "no readback"
+      or (r == false and "WRONG PICTURE" or "error")) .. " (" .. tostring(why) .. ")"
+    return r
+  end
+  local r = try(readable and "readable depth" or "internal depth", readable ~= nil, false)
+  if r == true or r == "noreadback" then
+    Report.note("self-test", table.concat(steps, "; "))
+    return true
+  end
+  if readable then
+    r = try("internal depth", false, false)
+    if r == true then
+      Voxel3D.noReadableDepth = true
+      Voxel3D.invalidate()
+      Report.fail("self-test", table.concat(steps, "; ") .. " -- using the internal depth buffer")
+      return true
+    end
+  end
+  local flatDepth = readable ~= nil
+  r = try("flat faces", flatDepth, true)
+  if r ~= true and flatDepth then
+    flatDepth = false
+    r = try("flat faces, internal depth", false, true)
+  end
+  if r == true then
+    if readable and not flatDepth then Voxel3D.noReadableDepth = true end
+    Voxel3D.noShadeAttribute = true
+    for k in pairs(shaders) do
+      if shaders[k] and shaders[k].release then pcall(shaders[k].release, shaders[k]) end
+      shaders[k] = nil
+    end
+    Voxel3D.invalidate()
+    Report.fail("self-test", table.concat(steps, "; ") .. " -- face shading off (VertexShade)")
+    return true
+  end
+  selfTest.ok = false
+  selfTest.why = table.concat(steps, "; ")
+  Report.fail("self-test", selfTest.why .. " -- VOXEL MODE REFUSED on this GPU")
+  local okP, Pipelines = pcall(require, "src.render.Pipelines")
+  if okP and Pipelines.notice then
+    pcall(Pipelines.notice, "VOXEL MODE IS NOT SUPPORTED ON THIS GPU - see log.txt", 6)
+  end
+  return false
+end
+
+function Voxel3D.selfTestResult() return selfTest.done, selfTest.ok, selfTest.why end
 
 -- Build a mesh in the shared format. `verts` is the LOVE vertex list and
 -- `map` the triangle index list. Returns nil when meshes are unavailable,
@@ -911,6 +1110,54 @@ local function drawWorldDisc(w, h)
   end)
 end
 
+-- ---------------------------------------------------------------- voxfix3 --
+-- THE SCENE'S SIZE, FITTED TO WHAT THE GPU WILL MAKE. The world and battle
+-- passes render at the window's framebuffer PIXEL size (main.lua sceneSize,
+-- BattleScene.pixelSize), into dpiscale-1 canvases. A GPU caps a texture's
+-- side (getSystemLimits().texturesize: 4096 on many phones, 2048 is GLES3's
+-- floor) and may refuse less than that when memory is short. fitSize keeps
+-- the aspect and returns the size to render at plus the factor applied
+-- (1 = untouched); the engine stretches whatever comes back to the window.
+-- sideCap is lowered by canvasRefused, so a refusal is retried at half size
+-- on the next frame rather than failing the same way forever.
+Voxel3D.sideCap = nil           -- session cap on either side, nil = none
+Voxel3D.SIDE_FLOOR = 256        -- below this a scene is not worth drawing
+
+function Voxel3D.textureLimit()
+  local g = love.graphics
+  if not (g and g.getSystemLimits) then return nil end
+  local ok, lim = pcall(g.getSystemLimits)
+  local n = ok and lim and tonumber(lim.texturesize) or nil
+  return (n and n > 0) and n or nil
+end
+
+function Voxel3D.fitSize(w, h)
+  local max = Voxel3D.textureLimit()
+  if Voxel3D.sideCap then max = math.min(max or Voxel3D.sideCap, Voxel3D.sideCap) end
+  if not (max and (w > max or h > max)) then return w, h, 1 end
+  local k = max / math.max(w, h)
+  return math.max(1, math.floor(w * k)), math.max(1, math.floor(h * k)), k
+end
+
+function Voxel3D.canvasRefused(w, h, err)
+  local Report = V.require("GpuReport")
+  local side = math.floor(math.max(w, h) / 2)
+  if side >= Voxel3D.SIDE_FLOOR then
+    Voxel3D.sideCap = math.min(Voxel3D.sideCap or side, side)
+    Report.fail("scene canvas " .. w .. "x" .. h, tostring(err) .. " -- retrying at half size (side cap "
+      .. Voxel3D.sideCap .. ")")
+    return
+  end
+  if not Voxel3D.sizeRefusedNoted then   -- once: this is reached every frame from here on
+    Voxel3D.sizeRefusedNoted = true
+    Report.fail("scene canvas " .. w .. "x" .. h, tostring(err) .. " -- no smaller size left, 2D path kept")
+    local okP, Pipelines = pcall(require, "src.render.Pipelines")
+    if okP and Pipelines.notice then
+      pcall(Pipelines.notice, "VOXEL MODE: THIS GPU REFUSED THE 3D CANVAS - see log.txt", 6)
+    end
+  end
+end
+
 -- ----------------------------------------------------------------- scene --
 
 -- Begin the 3D pass into a `w` x `h` pixel canvas centred on world
@@ -934,7 +1181,14 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot)
   local slotHeld = slots[name]
   if not (slotHeld and slotHeld.w == w and slotHeld.h == h) then
     local ok, c = PixelCanvas.new(w, h)
-    if not ok then return false end
+    if not ok then
+      -- voxfix3: a refused scene canvas used to drop the mode to 2D every
+      -- frame with nothing said. Halve the session's side cap (the callers
+      -- size through Voxel3D.fitSize, so the NEXT frame asks for half) and
+      -- say why in log.txt; below the floor, refuse with a note on screen.
+      Voxel3D.canvasRefused(w, h, c)
+      return false
+    end
     c:setFilter("nearest", "nearest")
     if slotHeld then releaseSlot(slotHeld) end
     -- the depth canvas is sized with its colour, so a window resize
@@ -1235,7 +1489,9 @@ function Voxel3D.beginPlanar(planeY, paint)
   if not (active and canvas and held and activeShader) then return nil end
   if type(planeY) ~= "number" then return nil end
   if not held.planar then
-    local ok, c = pcall(love.graphics.newCanvas, held.w, held.h)
+    -- voxfix3: dpiscale 1 -- held.w/h are framebuffer PIXELS and this pairs
+    -- with planarDepth (newDepth, dpiscale 1); the default would be d^2 big
+    local ok, c = pcall(love.graphics.newCanvas, held.w, held.h, { dpiscale = 1 })
     if not (ok and c) then return nil end
     pcall(c.setFilter, c, "nearest", "nearest")
     -- CLAMP, and it matters: the water shader samples this by the water
@@ -1315,7 +1571,8 @@ end
 function Voxel3D.beginWater(paint)
   if not (active and canvas and held and held.depth) then return nil end
   if not held.mirror then
-    local ok, c = pcall(love.graphics.newCanvas, held.w, held.h)
+    -- voxfix3: dpiscale 1 -- bound with held.depth below, sized in pixels
+    local ok, c = pcall(love.graphics.newCanvas, held.w, held.h, { dpiscale = 1 })
     if not (ok and c) then return nil end
     pcall(c.setFilter, c, "nearest", "nearest")
     pcall(c.setWrap, c, "clamp", "clamp")

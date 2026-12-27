@@ -711,6 +711,7 @@ end
 -- PlusBoot.newSession ("-- items" line)
 function M.install(session)
   M.installBag()
+  pcall(function() require("src.colosseum.plus.items.CpwKeyIcons").install() end) -- cpwreck5: the wreck's key-item icons over the bag's square (outermost wrap)
   local ok51, I = pcall(require, "src.colosseum.field.Items51")
   if ok51 and type(I) == "table" and I.ext then
     local have = false

@@ -407,7 +407,7 @@ M.GYM_EXACT = { { 2, 45, 40, 72 }, { 72, 45, 94, 72 }, { 3, 5, 93, 45 }, { 40, 4
 
 -- flat_block(width, height, roof, cornice, facade_top[, unit[, brick[, rim[, x0[, x1]]]]][, kw])
 local FLAT_BLOCK_ARGS = { "width", "height", "roof", "cornice", "facade_top", "unit", "brick",
-  "rim", "x0", "x1" }
+  "rim", "x0", "x1", "pilaster" }   -- e3ds6: 3410f93 `pilaster` (absent = the old post)
 function M.flat_block(...)
   local o = args(FLAT_BLOCK_ARGS, select("#", ...), ...)
   local width, height, cornice, facade_top = o.width, o.height, o.cornice, o.facade_top
@@ -423,7 +423,9 @@ function M.flat_block(...)
   local b = o.brick
   if not (b and #b > 0) then b = { 8, facade_top, 16, facade_top + 16 } end
   local brick = Tile(b[1], b[2], b[3], b[4], nil, wall)
-  local pilaster = Tile(x0, facade_top, x0 + 8, facade_top + 16, nil, wall)
+  local pl = o.pilaster                                                      -- e3ds6
+  if not (pl and #pl > 0) then pl = { x0, facade_top, x0 + 8, facade_top + 16 } end -- e3ds6
+  local pilaster = Tile(pl[1], pl[2], pl[3], pl[4], nil, wall)               -- e3ds6
   local r = o.rim
   if not (r and #r > 0) then r = { 8, c0, 16, c1 } end
   local rim = Tile(r[1], r[2], r[3], r[4], nil, top)
@@ -2192,7 +2194,14 @@ function Jet:emit(mesh)
 end
 
 -- ── the other two thirds (py 2394-5129, 5130-7515) ───────────────────────
-for _, part in ipairs({ "voxel_building_specs_2", "voxel_building_specs_3" }) do
+-- e3ds6: under S.v2 (3410f93) the overlays install between the thirds: _v2a
+-- (part A's new / changed names) before part B, _v2b before part C.
+local PARTS = { "voxel_building_specs_2", "voxel_building_specs_3" }          -- e3ds6
+if S.v2 then                                                                 -- e3ds6
+  PARTS = { "voxel_building_specs_v2a", "voxel_building_specs_2", "voxel_building_specs_v2b",
+            "voxel_building_specs_v2c" }                                     -- e3ds7: 3410f93's part C
+end                                                                          -- e3ds6
+for _, part in ipairs(PARTS) do                                              -- e3ds6
   local ok, install = pcall(S.import, part)
   if ok then
     if type(install) == "function" then install(M) end
@@ -2200,5 +2209,24 @@ for _, part in ipairs({ "voxel_building_specs_2", "voxel_building_specs_3" }) do
     error(install, 0)
   end
 end
+
+-- e3ds8: EVER GRANDE: RETAIL. 3410f93 always builds on its patched tree
+-- (added.lua: the enlarged Ever Grande tileset, the Abandoned Ship and
+-- Meteor Falls tails). Where the tree is the ROM's own, the specs drawn with
+-- patch-only metatiles cannot be built (Python dies on them too, kit
+-- pydrv/retail8*.py): leave them out. The patch is told by the Ever Grande
+-- tileset's size (ROM 168 metatiles, patched 180).
+M.RETAIL_SKIP = { celebi_shrine = true, celebi_shrine_blue = true }          -- e3ds8
+function M.tree_has_patch(tree)                                              -- e3ds8
+  local mt = tree and tree.read and tree:read("data/tilesets/secondary/ever_grande/metatiles.bin")
+  return mt ~= nil and #mt >= 180 * 16
+end
+if S.v2 and S.tree and not M.tree_has_patch(S.tree) then                     -- e3ds8
+  local kept = {}
+  for _, spec in ipairs(M.SPECS) do
+    if not M.RETAIL_SKIP[spec.name] then kept[#kept + 1] = spec end
+  end
+  M.SPECS = kept
+end                                                                          -- e3ds8
 
 return M

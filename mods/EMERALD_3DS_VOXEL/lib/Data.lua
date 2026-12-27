@@ -1,5 +1,7 @@
 -- The four baked files, parsed: buildings.bin (VXB8), relief.bin (VXL4),
 -- regions.bin (VXR5) and signposts.bin (VXS3), plus layouts.lua.
+-- e3ds4: also VXB9 buildings, relief.bin's 3410f93 tail tables and the
+-- optional windowlights.bin (VXW1) of Emerald 3DS 3410f93 bakes.
 --
 -- Read exactly as Emerald 3DS's voxel_building.c / voxel_relief.c /
 -- voxel_regions.c / voxel_sign.c read them; every table is keyed by the
@@ -112,6 +114,7 @@ local function parseRelief(s)
   -- the cut-tile table: variants (a metatile with its background pixels
   -- cleared, atlas id 1152 + i) and the cut cells that use them
   local cuts, cutVariants = {}, {}
+  local faceTiles = {}                                               -- e3ds28: layout -> commonest cut wall
   if Bin.tag(s, #s - 4) == "CUTS" then
     local t = u32(s, #s - 8)
     local variants, cutCells = u16(s, t), u16(s, t + 2)
@@ -128,8 +131,74 @@ local function parseRelief(s)
         variant = u16(s, c + 4), foot = s16(s, c + 6) / 16, ground = u16(s, c + 8),
         wall = u16(s, c + 10), sides = u8(s, c + 12), flags = u8(s, c + 13) }
     end
+    -- e3ds28: each layout's commonest cliff wall (voxel_relief.c faceTile,
+    -- VoxelRelief_FaceTile): the cut cells in file order, a run per layout,
+    -- at most 8 kinds, the first of the most counted
+    local k = 0
+    while k < cutCells do
+      local lay, kinds, walls, counts = u16(s, o + k * 14), 0, {}, {}
+      while k < cutCells and u16(s, o + k * 14) == lay do
+        local wall = u16(s, o + k * 14 + 10)
+        k = k + 1
+        if wall < 0xFFFE then
+          local j = 1
+          while j <= kinds and walls[j] ~= wall do j = j + 1 end
+          if j > kinds and kinds < 8 then kinds = kinds + 1; walls[kinds] = wall; counts[kinds] = 0 end
+          if j <= kinds then counts[j] = counts[j] + 1 end
+        end
+      end
+      local best = 1
+      for j = 2, kinds do if counts[j] > counts[best] then best = j end end
+      if kinds > 0 then faceTiles[lay] = walls[best] end
+    end                                                              -- e3ds28
   end
-  return { s = s, layouts = layouts, cuts = cuts, cutVariants = cutVariants }
+  -- e3ds4: Emerald 3DS 3410f93's optional tables after the cuts (reliefbin.py
+  -- tail_tables), each "TAG", u16 n, u16 0, n records: EDGE edge fills (18),
+  -- UNDR ground under raised floors (58), OPEN open-air layouts (2), UPRT
+  -- cells standing upright in the leant world (4), STEP stair riser masks (6).
+  -- 3a1afea bakes have none: every table stays empty.
+  local edges, under, openAir, upright, steps = {}, {}, {}, {}, {}
+  if Bin.tag(s, #s - 4) == "CUTS" then
+    local t = u32(s, #s - 8)
+    local at, stop = t + 4 + u16(s, t) * 36 + u16(s, t + 2) * 14, #s - 8
+    local SIZE = { EDGE = 18, UNDR = 58, OPEN = 2, UPRT = 4, STEP = 6 }
+    while at + 8 <= stop and SIZE[Bin.tag(s, at)] do
+      local tag, n = Bin.tag(s, at), u16(s, at + 4)
+      local size = SIZE[tag]
+      for k = 0, n - 1 do
+        local r = at + 8 + k * size
+        if tag == "EDGE" then
+          local lay = u16(s, r)
+          local list = edges[lay]
+          if not list then list = {}; edges[lay] = list end
+          list[#list + 1] = { edge = u8(s, r + 2), flags = u8(s, r + 3), first = s16(s, r + 4),
+                              last = s16(s, r + 6), top = s16(s, r + 8),
+                              metatiles = { u16(s, r + 10), u16(s, r + 12), u16(s, r + 14), u16(s, r + 16) } }
+        elseif tag == "UNDR" then
+          local h = {}
+          for i = 0, 24 do h[i] = s16(s, r + 8 + 2 * i) end
+          under[u16(s, r) * 65536 + u8(s, r + 3) * 256 + u8(s, r + 2)] =
+            { tile = u16(s, r + 4), wall = u16(s, r + 6), heights = h }
+        elseif tag == "OPEN" then
+          openAir[u16(s, r)] = true
+        elseif tag == "UPRT" then
+          upright[u16(s, r) * 65536 + u8(s, r + 3) * 256 + u8(s, r + 2)] = true
+        else -- STEP
+          steps[u16(s, r) * 65536 + u8(s, r + 3) * 256 + u8(s, r + 2)] = u16(s, r + 4)
+        end
+      end
+      at = at + 8 + size * n
+    end
+  end
+  return { s = s, layouts = layouts, cuts = cuts, cutVariants = cutVariants,
+           edges = edges, under = under, openAir = openAir, upright = upright, steps = steps,  -- e3ds4
+           faceTiles = faceTiles }                                   -- e3ds28
+end
+
+-- e3ds28: VoxelRelief_FaceTile: a layout's commonest cut wall, -1 without
+function Data.faceTile(layout)
+  local f = Data.relief and Data.relief.faceTiles and Data.relief.faceTiles[layout]
+  return f or -1
 end
 
 -- Layouts whose relief this mod stands up instead of Emerald 3DS's (set by
@@ -210,13 +279,19 @@ end
 -- ---------------------------------------------------------- buildings.bin --
 
 local function parseBuildings(s)
-  if not s or Bin.tag(s, 0) ~= "VXB8" then return nil, "buildings.bin missing or not VXB8" end
+  -- e3ds4: VXB9 (Emerald 3DS 3410f93) adds u16 conditions, spans to the
+  -- header and their tables after the decks; VXB8 (3a1afea) bakes still read.
+  local tag = s and Bin.tag(s, 0)
+  if tag ~= "VXB8" and tag ~= "VXB9" then return nil, "buildings.bin missing or not VXB8/VXB9" end
+  local v9 = tag == "VXB9"                                           -- e3ds4
   local nPages, nModels, nPageModels = u16(s, 4), u16(s, 6), u16(s, 8)
   local nPlacements, heightBytes, nMasks = u16(s, 10), u16(s, 12), u16(s, 14)
   local nVertices, nVariants, nDecks = u32(s, 16), u16(s, 20), u16(s, 22)
-  local o = 24
-  local B = { s = s, pages = {}, models = {}, pageModels = {}, placements = {}, byLayout = {},
-              variants = {}, decks = {} }
+  local nConditions = v9 and u16(s, 24) or 0                         -- e3ds4
+  local nSpans = v9 and u16(s, 26) or 0
+  local o = v9 and 28 or 24
+  local B = { s = s, version = v9 and 9 or 8, pages = {}, models = {}, pageModels = {}, placements = {},
+              byLayout = {}, variants = {}, decks = {}, conditions = {}, spans = {} }  -- e3ds4
   for i = 0, nPages - 1 do
     local hw = u16(s, o + 2)
     B.pages[i] = { w = u16(s, o), h = hw % 32768, glow = hw >= 32768, offset = u32(s, o + 4) }
@@ -234,7 +309,8 @@ local function parseBuildings(s)
   end
   for i = 0, nPlacements - 1 do
     local p = { layout = u16(s, o), pageModel = u16(s, o + 2), x = u16(s, o + 4), y = u16(s, o + 6),
-                ground = u16(s, o + 8), extraCount = u16(s, o + 10), extraFirst = u32(s, o + 12) }
+                ground = u16(s, o + 8), extraCount = u16(s, o + 10), extraFirst = u32(s, o + 12),
+                index = i }                                          -- e3dsint1 (conditions' key)
     B.placements[i] = p
     local list = B.byLayout[p.layout]
     if not list then list = {}; B.byLayout[p.layout] = list end
@@ -257,9 +333,33 @@ local function parseBuildings(s)
     B.decks[d.layout * 65536 + d.y * 256 + d.x] = d
     o = o + 8
   end
+  -- e3ds4: conditions (a placement stands only while that cell of its
+  -- rectangle holds that metatile - a room piece's `when`), by placement
+  for _ = 1, nConditions do
+    local c = { placement = u16(s, o), metatile = u16(s, o + 2), x = u8(s, o + 4), y = u8(s, o + 5) }
+    local list = B.conditions[c.placement]
+    if not list then list = {}; B.conditions[c.placement] = list end
+    list[#list + 1] = c
+    o = o + 6
+  end
+  -- e3ds4: spans (a model hung between two cells of its rectangle: the
+  -- first's lift at x0 px, the second's at x1 - the cable car's cable), by model
+  for _ = 1, nSpans do
+    local sp = { model = u16(s, o), ax = s8(s, o + 2), ay = s8(s, o + 3), bx = s8(s, o + 4), by = s8(s, o + 5),
+                 x0 = s16(s, o + 6), x1 = s16(s, o + 8) }
+    local list = B.spans[sp.model]
+    if not list then list = {}; B.spans[sp.model] = list end
+    list[#list + 1] = sp
+    o = o + 12
+  end
   o = o + (4 - o % 4) % 4
   B.vertexBase, B.vertexCount = o, nVertices
   B.verts = Bin.floats(s, o)
+  -- e3ds4: VXB9's live-texel table ("ANIM" trailer: u32 its offset, then the
+  -- tag) - where it starts; the pages hold the static texels anyway
+  if v9 and #s >= 8 and Bin.tag(s, #s - 4) == "ANIM" then B.animAt = u32(s, #s - 8) end
+  -- e3ds4: page bit 15 is VXB9's "has a glass mask" (w*h L8 bytes after its texels)
+  if v9 then for _, P in pairs(B.pages) do P.glass = P.glow end end
   -- per layout, the cell -> (placement, height index) owner grid: the first
   -- placement in file order that owns the cell (a height byte other than 255)
   B.owner = {}
@@ -270,12 +370,35 @@ function Data.placements(layout)
   return Data.buildings and Data.buildings.byLayout[layout]
 end
 
+-- e3dsint1 (voxel_building.c PlacementLive): a placement with a condition
+-- (VXB9: a beam or switch a script turns with setmetatile) stands only while
+-- the cell (x, y) of its rectangle holds that metatile.  block(x, y) -> the
+-- map's metatile id (or nil); VXB8 bakes have no conditions: always true.
+function Data.placementLive(p, block)
+  local B = Data.buildings
+  local conds = B and p.index and B.conditions[p.index]
+  if not conds or not block then return true end
+  for _, c in ipairs(conds) do
+    if block(p.x + c.x, p.y + c.y) ~= c.metatile then return false end
+  end
+  return true
+end
+
+-- e3dsint1: the map's block reader for the owner grid below (set by
+-- Builder.build before its passes; the grid is worked out again for it)
+local liveBlock = {}
+function Data.setLiveBlock(layout, block)
+  liveBlock[layout] = block
+  if Data.buildings then Data.buildings.owner[layout] = nil end
+end
+
 local function ownerGrid(layout)
   local B = Data.buildings
   local grid = B.owner[layout]
   if grid then return grid end
   grid = {}
   for _, p in ipairs(B.byLayout[layout] or {}) do
+   if Data.placementLive(p, liveBlock[layout]) then                  -- e3dsint1
     local m = B.models[B.pageModels[p.pageModel].model]
     for cy = 0, m.h - 1 do
       for cx = 0, m.w - 1 do
@@ -286,6 +409,7 @@ local function ownerGrid(layout)
         end
       end
     end
+   end                                                               -- e3dsint1
   end
   B.owner[layout] = grid
   return grid
@@ -336,6 +460,82 @@ function Data.pageImage(page)
   return img
 end
 
+-- e3ds10: a VXB9 page's window-glass mask (w*h L8 texels in PICA order right
+-- after its RGBA5551 ones; ctr_voxel.c BuildingPageSlot.glow) as an Image
+-- whose red is the glass, or false for a page without one.  Made only when
+-- the night first needs it (lib/Night.lua), cached by page number.
+local glassImages = {}
+function Data.glassImage(page)
+  local hit = glassImages[page]
+  if hit ~= nil then return hit end
+  local B = Data.buildings
+  local P = B and B.pages[page]
+  if not (P and P.glass) then glassImages[page] = false return false end
+  local s, w, h = B.s, P.w, P.h
+  local at = P.offset + w * h * 2
+  local okD, data = pcall(love.image.newImageData, w, h)
+  if not okD then glassImages[page] = false return false end
+  local MORTON, bpr = Bin.MORTON, w / 8
+  local ffi = Bin.ffi
+  if ffi then
+    local src = ffi.cast("const uint8_t *", s) + at
+    local px = ffi.cast("uint8_t *", data:getFFIPointer())
+    for y = 0, h - 1 do
+      local by, my, row = math.floor(y / 8), (y % 8) * 8, y * w * 4
+      for x = 0, w - 1 do
+        local g = src[(by * bpr + math.floor(x / 8)) * 64 + MORTON[my + x % 8]]
+        local o = row + x * 4
+        px[o], px[o + 1], px[o + 2], px[o + 3] = g, g, g, 255
+      end
+    end
+  else
+    data:mapPixel(function(x, y)
+      local g = u8(s, at + (math.floor(y / 8) * bpr + math.floor(x / 8)) * 64 + MORTON[(y % 8) * 8 + x % 8]) / 255
+      return g, g, g, 1
+    end)
+  end
+  local ok, img = pcall(love.graphics.newImage, data)
+  if not ok then glassImages[page] = false return false end
+  img:setFilter("nearest", "nearest")
+  img:setWrap("clamp", "clamp")
+  glassImages[page] = img
+  return img
+end
+
+-- ------------------------------------------- windowlights.bin (e3ds4) --
+-- 3410f93's fifth file (gen_voxel_buildings write_window_lights): "VXW1",
+-- u32 count, count x 12 (u16 layout, i16 x0, x1, z map pixels, u8 depth,
+-- u8 low, u16 0), sorted by layout, z, x0. Optional: 3a1afea bakes have none.
+local function parseWindowLights(s)                                  -- e3ds4
+  if not s or Bin.tag(s, 0) ~= "VXW1" then return nil, "windowlights.bin not VXW1" end
+  local W = {}
+  for k = 0, u32(s, 4) - 1 do
+    local r = 8 + 12 * k
+    local lay = u16(s, r)
+    local list = W[lay]
+    if not list then list = {}; W[lay] = list end
+    list[#list + 1] = { x0 = s16(s, r + 2), x1 = s16(s, r + 4), z = s16(s, r + 6), depth = u8(s, r + 8),
+                        low = u8(s, r + 9) }
+  end
+  return W
+end
+Data.parseWindowLights = parseWindowLights
+
+function Data.windowLights(layout)                                   -- e3ds4
+  return Data.windowlights and Data.windowlights[layout]
+end
+function Data.uprightAt(layout, x, y)                                -- e3ds4
+  return Data.relief ~= nil and Data.relief.upright ~= nil
+    and Data.relief.upright[layout * 65536 + y * 256 + x] == true
+end
+function Data.stepMask(layout, x, y)                                 -- e3ds4
+  return Data.relief and Data.relief.steps and Data.relief.steps[layout * 65536 + y * 256 + x]
+end
+function Data.openAir(layout)                                        -- e3ds4
+  return Data.relief ~= nil and Data.relief.openAir ~= nil and Data.relief.openAir[layout] == true
+end
+Data.parseRelief, Data.parseBuildings = parseRelief, parseBuildings  -- e3ds4 (tests)
+
 -- --------------------------------------------------------------- the lot --
 
 function Data.load()
@@ -352,6 +552,8 @@ function Data.load()
   take("signposts.bin", parseSigns, "signs")
   take("relief.bin", parseRelief, "relief")
   take("buildings.bin", parseBuildings, "buildings")
+  local wl = readBaked("windowlights.bin")                           -- e3ds4: optional
+  Data.windowlights = wl and parseWindowLights(wl) or nil
   local layouts = readBaked("layouts.lua")
   if layouts then
     local chunk = load(layouts, "@generated/layouts.lua")
@@ -369,7 +571,10 @@ end
 function Data.reset()
   Data.ready, Data.why = nil, nil
   Data.regions, Data.signs, Data.relief, Data.buildings, Data.layouts = nil, nil, nil, nil, nil
+  Data.windowlights = nil  -- e3ds4
+  liveBlock = {}           -- e3dsint1
   pageImages = {}
+  glassImages = {}         -- e3ds10
 end
 
 return Data

@@ -1294,6 +1294,14 @@ end
 -- naming it here rather than importing the extractor keeps a render file off
 -- an import file.
 local GEN4_BACKDROP = { 24 / 255, 26 / 255, 34 / 255 }
+-- hgfollow1: the colour behind a Gen 4 / BW ground -- black for an indoor map
+-- (Gen4Ground.outdoors == false, AreaDataManager_IsOutdoorsLighting), the
+-- stand-in backdrop outdoors (where the sky panorama covers it anyway)
+local GEN4_INDOOR_BACKDROP = { 0, 0, 0 }   -- hgfollow1
+function TileRenderer.gen4Backdrop(ground)   -- hgfollow1
+  if ground and ground.outdoors == false then return GEN4_INDOOR_BACKDROP end
+  return GEN4_BACKDROP
+end
 
 -- Atlas slots are immutable and shared by every map using this baked pair.
 -- Keep their Quads with the sheet rather than recreate thousands at a seam.
@@ -2138,7 +2146,10 @@ function TileRenderer:drawWindow(camX, camY, vw, vh)
   if self.gen4Ground then
     local g = love.graphics
     local r, gr, b, a = g.getColor()
-    g.setColor(GEN4_BACKDROP[1], GEN4_BACKDROP[2], GEN4_BACKDROP[3], 1)
+    -- hgfollow1: an INDOOR map's void is black on the DS (HGSS / Platinum
+    -- rooms sit in black), not the stand-in's slate -- players saw it "gray"
+    local bd = TileRenderer.gen4Backdrop(self.gen4Ground)   -- hgfollow1
+    g.setColor(bd[1], bd[2], bd[3], 1)   -- hgfollow1
     g.rectangle("fill", 0, 0, vw or 0, vh or 0)
     g.setColor(r, gr, b, a)
     self.gen4Ground:draw(camX, camY, vw, vh)

@@ -8,7 +8,7 @@
 --   half-track's DISPATCH CONSOLE: VANE's last orders (the intel) -> IDRIS: the bounty.
 -- Scenes (SceneCam): the wash's first sight, the net dropping, ODRIC's reveal by the half-track, his flight, the dispatch
 -- read back at the board. The flats' room file (RAYQUAZA's) is not edited: everything there is joined here (roomAdds).
-local OFFER = { flag = "e14.done" }
+local OFFER = { all = { { flag = "e14.done" }, { credits = true } } } -- cpcred1: E14 moved before the credits; SQ56 (Lv 72-74) stays post-game
 local ASKED = { all = { OFFER, { flag = "sq56.asked" } } }
 local function scene(p, flag, shots, opts)
   if p.scenePlay then return p.scenePlay(flag, shots, opts) end

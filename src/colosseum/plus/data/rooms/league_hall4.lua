@@ -1,0 +1,87 @@
+-- COLOSSEUM+ CPLUS-LEAGUE-5 (tag "-- league5") room "plus:league_hall4": THE FOURTH HALL of the ORRE LEAGUE's run
+-- (COLOSSEUM_PLUS.md 50.4): from the STAR ROOM (south; locked behind while `league.e4_in` stands) to the RINGS (north;
+-- open). No healing - items only. Phenac's palms in their planters, the third member's plaque by a crystal, the
+-- REFLECTIVE floor with Realgam's glass pillars sunk through it (as hall1).
+-- ASSEMBLED BY REFERENCE (Phenac's sandstone / plaster, Realgam's carpet and glass pillars, the disc's door panels).
+local FLOOR = { room = "M1_out", mat = 1, px = { 193, 256, 253, 160 }, tile = 54 }
+local WALL = { room = "M1_out", mat = 1, px = { 0, 371, 193, 216 }, tile = 40 }
+local BAND = { room = "M1_out", mat = 1, px = { 193, 0, 333, 33 }, tile = 60, h = 6 }
+local TRIM = { room = "M1_out", mat = 1, px = { 193, 416, 253, 144 }, tile = 48 }
+local PLATE = { room = "M1_out", mat = 1, px = { 576, 0, 111, 187 }, tile = 40 }
+local CARPET = { room = "D4_tower_2F", mat = 119, px = { 0, 0, 256, 256 }, tile = 60 }
+local IN = { flag = "league.e4_in" }
+local BACK = { flag = "league.e4_in", is = false }
+return {
+  kind = "room",
+  id = "plus:league_hall4",
+  base = "M1_houseA_1F",
+  title = "ORRE LEAGUE - THE FOURTH HALL",
+  -- 1 = in from the STAR ROOM (south); 2 = back from the RINGS (north; only once the run was cleared)
+  entries = { { 0, 0, 120, 180 }, { 0, 0, -120, 0 } },
+  ground = {
+    seatProps = true,
+    kind = "hall", x0 = -58, z0 = -150, x1 = 58, z1 = 150,
+    wallH = 90,
+    south = { h = 9, gaps = { { -16, 16 } }, porch = 20 },
+    camCut = { h = 10, cope = "capb", capTex = WALL, capTint = { 150, 140, 120 } },
+    dress = { floor = FLOOR, wall = WALL, band = BAND, trim = TRIM, plate = PLATE },
+    gloss = { a = 0.6, depth = 72, under = { 40, 34, 30 } }, -- the E4 building's REFLECTIVE floor (as hall1)
+    light = { amb = { 0.44, 0.42, 0.42 }, pts = { { 0, 60, -110, 1.0, 0.7, 0.5 }, { 0, 50, 60, 0.7, 0.66, 1.0 } } },
+    polish = {
+      faces = false,
+      doorways = { { x = 0, z = -150, y = 0, f = 0, kind = "door", w = 24, h = 30, depth = 4 } }, -- the door ahead (north)
+      hall = {
+        surfaces = { carpet = CARPET },
+        cornice = { h = 8, d = 5, s = "band" },
+        skirting = { h = 6, d = 1.5, s = "plate" },
+        floor = { ao = { w = 14, a = 0.45 },
+          inlays = { { -14, -140, 14, 140, s = "carpet", tint = { 190, 60, 56 } },
+            { -22, -22, 22, 22, s = "plate", tint = { 150, 130, 210 }, frame = { w = 2.5, h = 0.8, s = "band" } } } }, -- the star-violet square behind
+        rim = { w = 60, s = "band", face = "wall", tint = { 204, 190, 160 } },
+        apron = { depth = 100, s = "floor", tint = { 190, 176, 150 } },
+      },
+    },
+  },
+  look = { glows = { { 0, 40, -146, 14, c = { 1.0, 0.7, 0.45 }, a = 0.35, pulse = 2 } } },
+  npcs = {},
+  triggers = {
+    { id = "h4_back", x = 0, y = 0, z = 136, w = 34, d = 10, script = "league.hall_back", uxHint = { icon = "hand" } },
+    { id = "h4_ahead", x = 0, y = 0, z = -138, w = 26, d = 10, script = "league.hall_ahead", uxHint = { icon = "hand" } },
+    { id = "h4_plaque", x = -36, y = 0, z = 0, w = 30, d = 30, script = "league.hall_plaque_4", uxHint = { icon = "look" } },
+  },
+  props = {
+    { id = "h4_col1", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -44, y = -33, z = -90, f = 0 }, -- (sunk: the baked reflection under the floor)
+    { id = "h4_col2", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = 44, y = -33, z = -90, f = 0 },
+    { id = "h4_col3", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -44, y = -33, z = 90, f = 0 },
+    { id = "h4_col4", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = 44, y = -33, z = 90, f = 0 },
+    { id = "h4_lamp_w", piece = "lights.lamp_stand", x = -30, y = 0, z = -140, f = 0 },
+    { id = "h4_lamp_e", piece = "lights.lamp_stand", x = 30, y = 0, z = -140, f = 0 },
+    -- the planters between the rooms: Phenac's palm in its round planter
+    { id = "h4_palm1", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -44, y = 0, z = -50, f = 0, scale = 0.7 },
+    { id = "h4_palm2", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 44, y = 0, z = -50, f = 0, scale = 0.7 },
+    { id = "h4_palm3", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -44, y = 0, z = 50, f = 0, scale = 0.7 },
+    { id = "h4_palm4", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 44, y = 0, z = 50, f = 0, scale = 0.7 },
+    { id = "h4_palm5", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -26, y = 0, z = -110, f = 0, scale = 0.6 },
+    { id = "h4_palm6", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 26, y = 0, z = -110, f = 0, scale = 0.6 },
+    { id = "h4_palm7", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -14, y = 0, z = 90, f = 0, scale = 0.6 }, -- br5b (near 22): an avenue pair on the runner's edges
+    { id = "h4_palm8", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 14, y = 0, z = 90, f = 0, scale = 0.6 },
+    -- the third member's plaque (A) by a crystal cluster, the challengers' statue, cases and benches
+    { id = "h4_plinth", piece = "original.badge_plinth", x = -40, y = 0, z = 0, f = 90 },
+    { id = "h4_crystal", piece = "legends.crystal_cluster", x = -42, y = 0, z = 22, f = 0, scale = 0.8 },
+    { id = "h4_statue", piece = "glasslab.statue", x = 40, y = 0, z = 0, f = 270, scale = 0.8 },
+    { id = "h4_case1", piece = "furnish.mart_case_pyrite", x = -48, y = 0, z = -24, f = 90, scale = 0.7 },
+    { id = "h4_case2", piece = "furnish.mart_case_pyrite", x = 48, y = 0, z = 24, f = 270, scale = 0.7 },
+    { id = "h4_bench1", piece = "original2.stone_bench", x = -46, y = 0, z = 122, f = 90 },
+    { id = "h4_bench2", piece = "original2.stone_bench", x = 46, y = 0, z = 122, f = 270 },
+    { id = "h4_glass_w", piece = "lights.glass_lamp", x = -30, y = 0, z = 136, f = 0 },
+    { id = "h4_glass_e", piece = "lights.glass_lamp", x = 30, y = 0, z = 136, f = 0 },
+    -- br5a density (the middle read empty): the hall's statue fountain on the runner, as hall1 (faces the way in; coll = its rim, scaled)
+    { id = "h4_fount", piece = "realgam2.statue_fountain", x = 0, y = 0, z = 6, f = 180, scale = 1.2, coll = { "cyl", r = 19 } },
+  },
+  doors = {
+    { id = "h4_in", x = 0, y = 0, z = 146, r = 5, to = { room = "plus:league_m3", entry = 2 }, when = BACK,
+      look = { room = "M4_out", set = 2, x = 0, y = 0, z = 150.8, f = 180 } },
+    { id = "h4_on", x = 0, y = 0, z = -146, r = 5, to = { room = "plus:league_m4", entry = 1 }, when = IN,
+      look = { room = "M4_out", set = 2, x = 0, y = 0, z = -150.8, f = 0 } },
+  },
+}

@@ -38,7 +38,8 @@ M.FACE_DEG = 55      -- the cone in front of Wes
 M.R = { crack = 10, boulder = 10.5, climb = 8, switch = 0, gate = 0, sign = 5, water = 0, deep = 0, shaft = 0, lever = 5, turn = 0, lantern = 3, lift = 0 }
 M.R.ice, M.R.fan, M.R.vent = -1, 7, -1 -- round 11: gyms 5-8 (hm/HmGym11): ice sheets and vents never block by this table, a fan housing does
 M.TURN_S = 0.9       -- s a turntable takes for its quarter turn (round 9)
-M.CLIMB_S = 1.6      -- s a ROCK CLIMB up or down a face takes (round 9)
+M.CLIMB_S = 3.4      -- s a ROCK CLIMB up or down a face takes (round 9; league4: 1.6 -> 3.4, a real climb up the face)
+M.CLIMB_LEGS = { 0.18, 0.84 } -- league4: the share of the climb at which Wes reaches the face / tops it
 M.DARK_R, M.FLASH_R = 22, 280
 M.FOG_R = 30         -- u of sight in a fog room (16.4)
 M.state = nil
@@ -631,7 +632,7 @@ function M.pressA(session)
   local o = M.facing(st, p)
   if o and (o.kind == "deep" or o.kind == "shaft") then o = nil end -- (a deep patch is reached on the water only)
   if o then
-    if o.kind == "boulder" and st.strength then
+    if o.kind == "boulder" and (st.strength or o.def.free) then -- cpmine5: a `free` boulder (loose rubble, an ore cart on rails) moves by hand, no HM
       if not o.move and not M.push(st, o, p.facing) then pcall(require("src.colosseum.plus.hm.Strength34").stuck, session, f, st, o) end -- strength34: a stuck boulder offers the reset
       return true
     end
@@ -862,7 +863,17 @@ function M.startClimb(st, f, o, up)
   local p = f.player
   local from = { p.x, p.y, p.z }
   local to = up and g.high or g.low
-  st.climb = { from = from, to = to, t = 0, up = up, face = { o.x, o.z }, yaw = deg(math.atan2(to[1] - from[1], to[3] - from[3])) }
+  -- league4 (user: "teleports the player through instead of up a cliff"): a real climb - the FOOT of the face (just out
+  -- from its front) and the LIP (the same line at the top); Wes walks to the foot, climbs the face hand over hand (the
+  -- jump pose set's reach / tuck keys alternating), mantles onto the ledge; coming down is the same backwards
+  -- (the obstacle's x / z is ON the face line: the foot 6 u out from it, the lip 5 u in on the ledge above)
+  local foot = { o.x + g.nx * 6, g.base, o.z + g.nz * 6 }
+  local lip = { o.x - g.nx * 5, g.top, o.z - g.nz * 5 }
+  local Pose = require("src.colosseum.plus.jump.JumpPose")
+  pcall(Pose.prepare, p, p.clip)
+  st.climb = { from = from, to = to, t = 0, up = up, face = { o.x, o.z }, foot = foot, lip = lip,
+    wall = deg(math.atan2(-g.nx, -g.nz)), -- (facing INTO the face)
+    yaw = deg(math.atan2(to[1] - from[1], to[3] - from[3])) }
   M.stats.climbs = (M.stats.climbs or 0) + 1
   log(("ROCK CLIMB %s %s: %.0f,%.0f,%.0f -> %.0f,%.0f,%.0f"):format(o.id, up and "up" or "down", from[1], from[2], from[3], to[1], to[2], to[3]))
 end
@@ -872,17 +883,44 @@ function M.updateClimb(st, f, dt)
   local p = f.player
   c.t = c.t + dt
   local u = math.min(1, c.t / M.CLIMB_S)
-  -- across the ground first, then the face (the steps: a little stair rhythm), then onto the ledge
-  local e = u * u * (3 - 2 * u)
-  local v = math.max(0, math.min(1, (u - 0.15) / 0.7))
-  local stairs = v + math.sin(v * math.pi * 8) * 0.025
-  p.x = c.from[1] + (c.to[1] - c.from[1]) * e
-  p.z = c.from[3] + (c.to[3] - c.from[3]) * e
-  p.y = c.from[2] + (c.to[2] - c.from[2]) * math.max(0, math.min(1, stairs))
-  p.facing = c.yaw
+  local Pose = require("src.colosseum.plus.jump.JumpPose")
+  local function lerp(a, b, k) return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k } end
+  local function ease(k) k = math.max(0, math.min(1, k)); return k * k * (3 - 2 * k) end
+  -- league4: three legs - walk to the face, CLIMB it (vertical, hugging the face), mantle over the lip (or the reverse)
+  local A, B = M.CLIMB_LEGS[1], M.CLIMB_LEGS[2]
+  local q
+  if c.foot then
+    local s0, s1 = c.up and c.foot or c.lip, c.up and c.lip or c.foot
+    if u < A then -- the approach: to the foot (up) / to the lip (down), turning to the face
+      q = lerp(c.from, s0, ease(u / A))
+      p.facing = c.up and c.wall or c.yaw
+      pcall(Pose.set, p, "crouch", "crouch", 0, 0)
+    elseif u < B then -- the face: hand over hand, a lift on each pull
+      local k = (u - A) / (B - A)
+      local pulls = math.max(2, math.floor(math.abs(s1[2] - s0[2]) / 10 + 0.5)) -- (one pull per ~10 u of face)
+      local ph = k * pulls
+      local step = (math.floor(ph) + ease((ph % 1) * 1.4)) / pulls -- (each pull: a quick lift, then a hold)
+      q = lerp(s0, s1, math.min(1, step))
+      p.facing = c.wall
+      local sw = 0.5 + 0.5 * math.sin(ph * math.pi * 2)
+      pcall(Pose.set, p, "launch", "tuck", sw, 0.85) -- (arms reaching up / knees drawn up, alternating)
+    else -- the mantle over the lip onto the ledge (up) / the step back from the foot (down)
+      local k = (u - B) / (1 - B)
+      q = lerp(s1, c.to, ease(k))
+      if c.up then q[2] = s1[2] + math.sin(math.min(1, k * 1.6) * math.pi) * 2 end
+      p.facing = c.up and c.yaw or c.wall
+      pcall(Pose.set, p, "land", "crouch", ease(k), 0.8 * (1 - ease(k)))
+    end
+  else
+    local e = ease(u)
+    q = lerp(c.from, c.to, e)
+    p.facing = c.yaw
+  end
+  p.x, p.y, p.z = q[1], q[2], q[3]
   f.camTarget = { p.x, p.y + 9, p.z }
   if u >= 1 then
     p.x, p.y, p.z = c.to[1], c.to[2], c.to[3]
+    pcall(Pose.clear, p)
     if f.partner then f.partner.x, f.partner.y, f.partner.z = p.x, p.y, p.z end -- (Rui comes along)
     st.climb = nil
   end

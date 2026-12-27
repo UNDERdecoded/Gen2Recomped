@@ -195,7 +195,12 @@ function Discord.playing()
   local v = okV and GV.get and GV.get() or nil
   if S.colo then
     local engine = (okV and GV.isXd and GV.isXd(v)) and "xd" or "colosseum"
-    return { engine = engine, version = v, label = gameLabel() or (engine == "xd" and "Pokemon XD" or "Pokemon Colosseum") }
+    local label = gameLabel() or (engine == "xd" and "Pokemon XD" or "Pokemon Colosseum")
+    -- onlmods7: a COLOSSEUM+ run (the runtime host's .plus session) says so: "Pokemon Colosseum+ - Phenac City"
+    -- cprename1: shown as "Pokemon Colosseum: Heart of Orre" (Discord, friends list); the engine / version ids stay "colosseum"
+    if engine == "colosseum" and type(S.colo) == "table" and type(S.colo.host) == "table" and S.colo.host.plus ~= nil
+       and not tostring(label):find("Heart of Orre", 1, true) then label = tostring(label) .. ": Heart of Orre" end
+    return { engine = engine, version = v, label = label }
   end
   if S.game then return { engine = "pokemon", version = v, label = gameLabel() } end
   return nil
@@ -260,6 +265,30 @@ function Discord.canHost(kind)
   return true
 end
 
+-- onlplaces1: where the player is, as the game names it (src/online/PlaceNames),
+-- for an audience ("discord" | "friends"); nil in the launcher, on a title
+-- screen with no map, or when a privacy mode hides it (PlaceNames.hidden)
+function Discord.place(audience)
+  local okP, Place = pcall(require, "src.online.PlaceNames")
+  if not okP then return nil end
+  if Place.hidden(audience) then return nil end
+  local p = Discord.playing()
+  if not p then return nil end
+  if p.engine ~= "pokemon" then
+    local f
+    pcall(function() f = S.colo and S.colo.field and S.colo:field() end)
+    if not f then return nil end
+    local okR, room = pcall(function() return require("src.colosseum.online.ColoPos").roomOf(f) end)
+    if not (okR and room) then return nil end
+    local okN, name = pcall(Place.coloRoom, f, room, p.engine)
+    return okN and name or nil
+  end
+  local okD, DP = pcall(require, "src.core.DiscordPresence")
+  local ps = okD and DP._state or {}
+  if ps.mapId == nil then return nil end
+  return ps.location
+end
+
 -- what the profile shows; the join secret is the code being shared, if any
 function Discord.activity()
   local okP, DP = pcall(require, "src.core.DiscordPresence")
@@ -270,9 +299,11 @@ function Discord.activity()
   if playing and playing.engine ~= "pokemon" then
     -- the Colosseum runtime keeps no DiscordPresence state: say what it is
     where = (S.colo and S.colo.field and S.colo:field()) and "Exploring" or "Playing"
+    where = Discord.place("discord") or where -- onlplaces1: the room's own place name (PlaceNames.coloRoom), not "Exploring" / a room id
     ps = {}
   else
     where = ps.location or "Title screen"
+    if ps.mapId ~= nil and Discord.place("discord") == nil then where = "Playing" end -- onlplaces1: privacy mode: the game only (details keep "<game> - ..." for friendGame)
   end
   local a = {
     details = label and (label .. " - " .. where) or "In the launcher",
@@ -942,7 +973,7 @@ end
 ---------------------------------------------------------------- settings
 
 Discord.SETTINGS_PATH = "discord/settings.json"
-Discord.SETTINGS_DEFAULT = { popups = true, friendOnline = false, quietInLinkBattle = true, shareFriends = false } -- dinv1: + shareFriends
+Discord.SETTINGS_DEFAULT = { popups = true, friendOnline = false, quietInLinkBattle = true, shareFriends = false, showLocation = true } -- dinv1: + shareFriends; onlmods5: + showLocation (SHOW MY LOCATION, PlaceNames.showLocation)
 
 function Discord.settings()
   if S.settings then return S.settings end

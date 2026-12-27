@@ -24,6 +24,7 @@
 
 local M = { ON = true, stats = { switches = 0, merged = 0, held = 0, fallbacks = 0 } }
 M.BODY = 0.5 -- a "body" clip drives at least this share of the skeleton's joints
+M.MODEL5 = not (os and os.getenv and os.getenv("XDSNAG5_POSE") == "0") -- xdsnag5: drop the held channels when the actor's model changes
 M.logged = {}
 
 local function A() return require("src.colosseum.HsdAnim") end
@@ -101,6 +102,15 @@ function M.clipFor(a)
   end
   local sk = skeleton(a)
   if not sk then return nil end
+  if M.MODEL5 and a._m22 ~= a.m then -- xdsnag5: a new MODEL (35.70 / XdCut9.player70, XdMich1.swapPlayer): the held channels belong to
+    -- the old skeleton (joint numbers differ: rinto_1000 60 joints -> rinto_1100 95) - M5_out's Michael close-up showed long red
+    -- hair ribbons (rinto_1100 j44/j46/j47/j51 given rinto_1000's held translations, up to 8 units off the head); the game's new
+    -- model gets fresh JObjs. Hold state dropped. XDSNAG5_POSE=0 = before.
+    if a._m22 ~= nil then M.stats.modelResets = (M.stats.modelResets or 0) + 1 end
+    a._m22 = a.m
+    a._h22, a._c22, a._c22m, a._f22, a._b22 = nil, nil, nil, nil, nil
+    a._spBase, a._spFrame = nil, nil -- models/ScenePose's held clip is the old model's too
+  end
   local c = a.clip
   local SP = require("src.colosseum.models.ScenePose")
   -- never a body motion yet: the model's body clip (logged once a model)

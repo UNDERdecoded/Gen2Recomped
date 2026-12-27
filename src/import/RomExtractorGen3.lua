@@ -38552,16 +38552,29 @@ function RomExtractorGen3:extractMoveAnimations()
         seenSpecs[key] = true
         specs[#specs + 1] = { when = when, ctx = ctx }
       end
-      for turn in pairs(selectors.moveTurns or {}) do
+      -- gen3t1: IN A FIXED ORDER.  Walked with bare pairs, the variant rows
+      -- (and so moves.lua) came out in hash order -- gen3_determinism saw
+      -- `when={arg=7,value=0}` and `value=1` swap under a reversed walk.
+      local function sortedKeys(t)
+        local keys = {}
+        for k in pairs(t or {}) do keys[#keys + 1] = k end
+        table.sort(keys, function(a, b)
+          if type(a) == type(b) then return a < b end
+          return tostring(a) < tostring(b)
+        end)
+        return keys
+      end
+      for _, turn in ipairs(sortedKeys(selectors.moveTurns)) do
         addSpec("turn:" .. tostring(turn), { moveTurn = turn },
                 { moveTurn = turn })
       end
       if selectors.twoTurn then
         addSpec("odd", { moveTurnOdd = true }, { moveTurn = 1 })
       end
-      for arg, values in pairs(selectors.args or {}) do
+      for _, arg in ipairs(sortedKeys(selectors.args)) do
+        local values = selectors.args[arg]
         local listed = {}
-        for value in pairs(values) do
+        for _, value in ipairs(sortedKeys(values)) do
           listed[#listed + 1] = value
           addSpec(("arg:%s:%s"):format(arg, value),
                   { arg = arg, value = value }, { args = { [arg] = value } })
@@ -39177,6 +39190,9 @@ function RomExtractorGen3:extractMoveAnimations()
               width = 96, height = 96, motion = "frozen_cube",
               explicitLife = 103, priority = 2, subpriority = 4,
               oamAffineMode = 0, oamShape = 0, oamSize = 3,
+              -- g3anim1: AnimTask_FrozenIceCube sits the cube on
+              -- gBattleAnimTarget, like every other non-self particle
+              target = true,
             }
           end
           row.hasEvents = true
@@ -40723,6 +40739,22 @@ function RomExtractorGen3:extractMoveAnimations()
   end
   for _, def in pairs(moves) do
     if type(def) == "table" then stripEventSites(def.anim) end
+  end
+  -- g3anim1: the proof record counts what was WRITTEN.  The running tallies
+  -- missed events added by later passes (GRUDGE's six flames, SHEER_COLD's
+  -- cube) and kept one a later pass replaced, so recount off the final records.
+  -- The coarse count likewise: a later pass that gives a move its real
+  -- reaction drops the coarse one, so count the coarse ones that are left.
+  animated, spawned, coarse = 0, 0, 0 -- g3anim1
+  for _, def in pairs(moves) do -- g3anim1
+    local a = type(def) == "table" and type(def.anim) == "table" and def.anim
+    local ev = a and a.events
+    if type(ev) == "table" and #ev > 0 then
+      animated = animated + 1
+      spawned = spawned + #ev
+    elseif a and (a.shake or a.flash) then
+      coarse = coarse + 1
+    end
   end
 
   self:write("moves", moves)
@@ -60203,7 +60235,16 @@ RomExtractorGen3.ASSET_STAGES = {
   "extractSummaryWindows",
   "extractSlotMachine",
   "extractTradeScene",
+  "extractE3dsArt",   -- e3ds23
 }
+
+-- e3ds23: STAGE: the SUNNY_CLOUDS cloud and the surfing rows' GET ON / OFF
+-- frames, for the Emerald 3DS voxel mod (src/import/Gen3E3dsArt.lua).
+-- Writes `gen3_e3ds_art`, weather/g3_cloud.png, overworld/g3_NNN_mount.png.
+function RomExtractorGen3:extractE3dsArt()   -- e3ds23
+  self:beginStage("Gen3 e3ds art")
+  require("src.import.Gen3E3dsArt").extract(self)
+end
 
 -- STAGE: the in-game trade sequence's art -- the wireless GBA, the signal
 -- rings, the platform, the balls, the link mon and every palette and table

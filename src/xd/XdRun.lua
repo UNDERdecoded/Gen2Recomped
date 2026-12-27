@@ -65,7 +65,7 @@ M.CATALOG = {
   { key = "shadow", label = "SHADOW POKeMON", help = "Shadow POKeMON species are randomized. They stay Shadow: snag and purify as usual." },
   { key = "trainers", label = "TRAINER POKeMON", help = "Every other trainer's POKeMON (story, Mt. Battle, Colosseums)." },
   { key = "spots", label = "POKe SPOT POKeMON", help = "The wild POKeMON that come to the POKe SPOTs." },
-  { key = "gifts", label = "STARTER POKeMON", help = "Your first POKeMON." },
+  { key = "gifts", label = "STARTER POKeMON", help = "Your first POKeMON, and the gift and trade POKeMON." }, -- xdgift1: XdGift1 applies it to 43.37's gifts too
   { key = "moves", label = "RANDOM MOVES", help = "Trainer, wild and starter POKeMON get random move sets (Shadow moves stay)." },
   { key = "items", label = "FIELD ITEMS", help = "Treasure boxes and item gifts (same pocket; key items stay)." }, -- xdrun2
   { key = "marts", label = "MART STOCK", help = "Shops sell random items of the same pocket; POKe BALLS stay." }, -- xdrun2
@@ -204,7 +204,7 @@ function M.newGame(cache, st, choice)
   if not st then return nil end
   M.cache = cache or M.cache
   M.ids(st)
-  local rm = M.recordOf(choice)
+  local rm = M.recordOf(choice, type(choice) == "table" and tonumber(choice.seed) or nil) -- onlmods4: a pasted SEED CODE's seed (else a new one)
   st.runModes = rm
   local d = cache and require("src.xd.XdBattle").data({ cache = cache })
   if rm and rm.random and rm.random.gifts and d then
@@ -867,6 +867,17 @@ function M.choiceRows(c, fixedNuz)
   end
   rows[#rows + 1] = { kind = "run", label = "RANDOMIZER: FULL", note = "Every randomizer option on.", valueFn = function() return "SET" end, run = function() c.random = M.full() end }
   rows[#rows + 1] = { kind = "run", label = "RANDOMIZER: ALL OFF", note = "Every randomizer option off.", valueFn = function() return "SET" end, run = function() c.random = {} end }
+  -- onlmods4: PLAY WITH A FRIEND - SEED CODE (copy) / PASTE SEED CODE (NEW GAME only), ColoRunSetup.seedRows'
+  -- logic in XD's row shape; the row's note shows what happened
+  local okS, CS = pcall(require, "src.colosseum.runmodes.ColoRunSetup")
+  if okS and CS.seedRows then
+    rows[#rows + 1] = { kind = "section", label = "PLAY WITH A FRIEND" }
+    for _, sr in ipairs(CS.seedRows(c, fixedNuz, M.KEYS)) do
+      local row = { kind = "run", label = sr.label, note = sr.help, valueFn = sr.value, greyFn = sr.grey }
+      row.run = function() sr.run(); if c._seedNote then row.note = c._seedNote end end
+      rows[#rows + 1] = row
+    end
+  end
   return rows
 end
 
@@ -1018,7 +1029,7 @@ function M.recordRows(field)
   end
   if not rm then return rows end
   M.stats.records = M.stats.records + 1
-  local c = { random = rm.random or {}, nuzlocke = rm.nuzlocke }
+  local c = { random = rm.random or {}, nuzlocke = rm.nuzlocke, seed = rm.seed } -- onlmods4: SEED CODE row shows the save's seed
   for _, k in ipairs(Rules.OPTS) do c[k] = rm.opts and rm.opts[k] end
   c.dupes = rm.opts and rm.opts.dupes -- xdrun2
   for _, r in ipairs(M.choiceRows(c, true)) do

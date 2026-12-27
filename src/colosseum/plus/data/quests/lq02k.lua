@@ -7,7 +7,8 @@
 -- ring out -> the WEATHER UNIT SIGNAL RUNNER camped up the road (a battle) -> back to TEO: the MAST KEY.
 -- Road content in ROAD units (x across, z along R3), joined to ROAD's room at load (`roadAdds`, LegendKeys.roadAdd) - the
 -- road files stay ROAD's. MIGRATION: a save already on the mesa (LQ02's keep flags) has the key without this quest.
-local GATE = { all = { { discFlag = 1101 }, { badges = 3 } } }
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq02.asked" }, { flag = "lq02k.asked" }, { credits = true } } } -- cpcred1 (Mew / Mewtwo first: see lq01.lua)
+local GATE = { all = { { discFlag = 1101 }, { badges = 3 }, FIRST } } -- cpcred1: + FIRST
 local KEPT = { all = { { flag = "lq02.asked", is = false }, { flag = "lq02.climbed", is = false }, { flag = "lq02.done", is = false } } }
 return {
   kind = "quest",

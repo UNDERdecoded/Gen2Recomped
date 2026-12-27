@@ -32,11 +32,26 @@ local function env(k) return os.getenv and os.getenv(k) end
 M.THROW22 = env("XD22THROW") ~= "0"
 M.GO22 = env("XD22GO") ~= "0"
 M.HUD22 = env("XD22HUD") ~= "0"
+-- xd40b24: WILD24 (XD24WILD=0 off): the player's THROW in a WILD battle gets the same code-built trainer shot.
+-- MEASURED (Dolphin, kit bfx12 frames/w24 = catch1's wc7 POKe SPOT start, no harness): the foe's intro shots D120..222,
+-- then D226 a CUT to a medium side shot of MICHAEL with "Go! EEVEE!" through his throw (D226..250), D254 the shot behind
+-- him as the ball flies, D270 the burst, D278 the OUT with EEVEE's box. The port skipped THROW22 in wild battles, so
+-- the camera stayed on the wild foe through the throw.
+M.WILD24 = env("XD24WILD") ~= "0"
+-- xd40b25: WILD25 (XD25WILD=0 off): GO22 / HUD22 in WILD (POKe SPOT) battles too. SEEN IN DOLPHIN (xd35d frames/spb3,
+-- the real POKe SPOT; kit bfx12 frames/w24): "A wild GLIGAR appeared!" with no box through the foe's pose (S125..245),
+-- then the cut to MICHAEL's throw with "Go! EEVEE!" and no box (S275 / D226), EEVEE's box from its OUT (S310 / D278).
+-- The port kept the wild line up through the throw / OPEN and typed "Go! EEVEE!" after the OUT. The wild queue is
+-- WILD line, appear 2 (pose, no throw), appear 1, GO line: the line after appear 1 is put up at its THROW like a trainer
+-- battle's; the foe (no OUT) shows no box until the command (Xd43Wild.hudHide already hides it in the intro).
+M.WILD25 = env("XD25WILD") ~= "0"
 M.stats = { throws = 0, lines = 0, outs = 0, hidden = 0 }
 
--- (pure) a trainer-battle intro?
+-- (pure) a trainer-battle intro? (xd40b25: or a wild battle's, WILD25)
 function M.intro(app)
-  return app ~= nil and app.xd17 ~= nil and app.xd17 ~= false and not app.xdWild and app.trainers ~= nil and not app.go22done
+  if not (app ~= nil and app.xd17 ~= nil and app.xd17 ~= false and not app.go22done) then return false end -- xd40b25
+  if app.xdWild then return M.WILD25 == true end -- xd40b25
+  return app.trainers ~= nil -- xd40b25
 end
 
 -- (pure) is st the THROW stage of a send-out (SendOut9.build: { id = row.throw, a = tr, motion = true })
@@ -52,7 +67,7 @@ end
 
 function M.onStage(self, so, st, s)
   if not (self and self.xd17) then return end
-  if M.THROW22 and s and M.isThrowStage(st) and not self.xdWild then
+  if M.THROW22 and s and M.isThrowStage(st) and (M.WILD24 or not self.xdWild) then -- xd40b24: wild battles too (WILD24)
     local lm = love and love.math
     local rs = lm and lm.getRandomState and lm.getRandomState() -- the shot's rolls keep the shared random stream (Xd40Cam.startOut)
     local ok, act = pcall(function() return require("src.xd.Xd40Cam").start(self, s, "throw") end)

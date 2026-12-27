@@ -447,6 +447,8 @@ end
 
 local function locationName(game, mapId)
   if not mapId then return nil end
+  -- onlplaces1: the game's own place name (src/online/PlaceNames: the map sign's / town map's), never a raw id ("MAP_G03_N09", "D01R0101") -- the region at worst
+  do local okP, name = pcall(function() return require("src.online.PlaceNames").cartridge(game, mapId) end); if okP and type(name) == "string" then return name end end -- onlplaces1
   local field = game and game.data and game.data.field
   local townMap = field and field.townMap
   local locations = townMap and (townMap.locations or townMap)
@@ -476,6 +478,11 @@ end
 -- app -- so this is only the tooltip, kept to the launcher's own name.
 DiscordPresence.LARGE_TEXT = "RetroRecomped"
 
+local function regionName() -- onlplaces1
+  local ok, r = pcall(function() return require("src.online.PlaceNames").region() end)
+  return ok and type(r) == "string" and r or "Kanto"
+end
+
 local function buildActivity()
   -- upd2: the launcher home, Colosseum / Colosseum+ and XD have no Game.lua
   -- event stream; src/online/discord/Discord.lua hands their activity in
@@ -495,14 +502,17 @@ local function buildActivity()
     return activity
   end
   local details, activityState
-  if state.activity == "battle" then
+  local hideAt = false -- onlplaces1: the privacy modes (PlaceNames.hidden) leave the place out
+  pcall(function() hideAt = require("src.online.PlaceNames").hidden("discord") and state.mapId ~= nil end)
+  if hideAt then details, activityState = state.activity == "battle" and (state.battleLabel or Strings("In battle")) or "Playing", state.activity == "battle" and "In battle" or "In game" -- onlplaces1
+  elseif state.activity == "battle" then
     details = state.battleLabel or Strings("In battle")
-    activityState = state.location and (state.location) or "Kanto"
+    activityState = state.location and (state.location) or regionName() -- onlplaces1: the game's region, not always Kanto
   elseif state.activity == "exploring" and state.location then
     details = state.location
     activityState = "Exploring the overworld"
   else
-    details = state.location or "Kanto"
+    details = state.location or regionName() -- onlplaces1
     activityState = "At the title screen"
   end
 

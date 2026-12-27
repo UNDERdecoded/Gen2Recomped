@@ -202,6 +202,7 @@ local FATAL_PART = { actives = true, bench = true }
 -- data differ: the host is the authority, WS5), or nil.  opts.mode, when a
 -- caller already knows (CompatRules.pair's `battle`), wins.
 function LinkBattle.modeFor(verdict, pair)
+  if type(pair) == "table" and pair.modMismatch then return nil end -- onlmods1: different gameplay mod sets never battle (ModSets)
   if type(pair) == "table" and (pair.battle == "lockstep" or pair.battle == "host") then
     if verdict == "refused" or verdict == "timecapsule" or verdict == "subset" then return nil end
     return pair.battle

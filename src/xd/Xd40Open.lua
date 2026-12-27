@@ -61,6 +61,8 @@ function M.install()
   end
   M.installJ16() -- xd40b20
   pcall(function() require("src.xd.Xd40Go").install() end) -- xd40b22: the THROW's code-built shot, the line at the throw, the boxes from OUT (Xd40Go)
+  pcall(function() require("src.xd.Xd40Turn").install() end) -- xd40b25: the recall line, the party page's held shot, the stat line with its flames (Xd40Turn)
+  pcall(function() require("src.xd.Xd40Text").install() end) -- xd40b26: battle lines printed whole, the switch's "Go!" line at its throw (Xd40Text)
 end
 
 -- xd40b21: THE SEND-OUT THROW. FROM CODE (start.dol in Dolphin RAM r19o, kit xd/bfx12 tmp/r21): the ball rows' getter

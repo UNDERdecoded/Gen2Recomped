@@ -458,6 +458,10 @@ function T.run()
     local okP, errP = pcall(function() require("selftest_privacy")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
     check(okP, "privacy section ran: " .. tostring(errP))
   end
+  do -- onlmods3: mod sets, CLASSIC Colosseum+ battle key, roomShare family admission, the map sig
+    local okM, errM = pcall(function() require("selftest_mods")(check, eq, { tmp = os.getenv("HUB_SELFTEST_TMP") }) end)
+    check(okM, "mods section ran: " .. tostring(errM))
+  end
 
   Util.clock = realClock
   Util.lanIP = realLanIP

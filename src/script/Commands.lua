@@ -1947,6 +1947,11 @@ function FadeOverlay:update(dt)
     local busy = (runner and runner.isRunning and runner:isRunning())
       or (ow.scriptMoves and #ow.scriptMoves > 0)
       or (ow.pendingScripts and ow.pendingScripts[1] ~= nil)
+      -- -- bwlifts4: ...or Black / White's queued arrival script (0x021,
+      -- Gen5PostWarp), which the field starts -- and which brings the
+      -- screen back itself (Driftveil's mine lift: 0x1B5 in S0047)
+      or (self.bwFade ~= nil and ow.gen5QueuedEntry ~= nil and ow.map ~= nil
+          and (ow.map.id ~= ow.gen5QueuedEntry.from or ow.gen5QueuedEntry.sameMap))  -- bwlifts4
     if busy and ow.update then
       ow:update(dt or 1 / 60)
     elseif runner then
@@ -1964,7 +1969,18 @@ function FadeOverlay:update(dt)
     -- bring the picture back and say why once.
     if not self.ramp and (self.alpha or 0) >= 1 and not busy then
       self.idleFrames = (self.idleFrames or 0) + 1
-      if self.idleFrames >= 120 then
+      -- -- bwlifts4: A BLACK / WHITE SCRIPT FADE (0x1AE, Gen5FadeCommands) LEFT
+      -- DOWN when its script ends is the field's to lift: the cartridge's
+      -- master brightness holds until something fades it back, and with the
+      -- script gone that is the field coming back (a warp's arrival, a screen
+      -- returning) -- INFERRED. So the field brings the picture back at once
+      -- (after a few ticks, for an arrival's own scripts to queue), at the
+      -- fade's own speed, rather than after the two-second watchdog.
+      if self.bwFade and self.idleFrames >= (self.bwFade.grace or 4) then  -- bwlifts4
+        self.ramp = { from = self.alpha, to = 0, frames = #self.bwFade.levelsIn, t = 0,
+                      levels = self.bwFade.levelsIn }
+        self.idleFrames = nil
+      elseif self.idleFrames >= 120 then
         Logger.warn("the screen has been faded out for two seconds with no "
                       .. "script running -- fading back in; whatever darkened "
                       .. "it never undid it")
@@ -1980,6 +1996,8 @@ function FadeOverlay:update(dt)
   ramp.t = ramp.t + 1
   local k = math.min(1, ramp.t / ramp.frames)
   self.alpha = ramp.from + (ramp.to - ramp.from) * k
+  -- -- bwlifts4: a ramp with its own levels (a cartridge's stepped fade)
+  if ramp.levels then self.alpha = ramp.levels[math.min(ramp.t, #ramp.levels)] or self.alpha end  -- bwlifts4
   if ramp.t >= ramp.frames then
     self.ramp = nil
     if ramp.to <= 0 then
@@ -2090,6 +2108,38 @@ function Commands.fade(ctx, dir, framesOrColor, colorOrFrames)
                      onDone = function() runner:resume() end }
     runner:yield()
   end
+end
+
+-- -- bwlifts4: fadeStart(ctx, dir, color, levels, bw) -- a fade that does NOT
+-- wait (Black / White's 0x1AD..0x1B0 start one and 0x1B1 waits for it,
+-- src/script/Gen5FadeCommands.lua): `levels` is the overlay's alpha tick by
+-- tick; `bw` (kept on the overlay as `bwFade`) carries the fade-in the field
+-- uses when the script leaves the screen down. "in" with no overlay up does
+-- nothing, as `fade` does. Answers the overlay (nil when there is none).
+function Commands.fadeStart(ctx, dir, color, levels, bw)  -- bwlifts4
+  local ow = ctx and ctx.overworld
+  if not ow then return nil end
+  local overlay = ow.fadeOverlay
+  if dir == "out" then
+    if not overlay then
+      overlay = FadeOverlay.new(ctx.game, ow, color)
+      ow.fadeOverlay = overlay
+      ctx.game.stack:push(overlay)
+    end
+  elseif not overlay then
+    return nil
+  end
+  overlay.color = color or overlay.color
+  overlay.bwFade = bw
+  overlay.idleFrames = nil
+  local n = math.max(1, #(levels or {}))
+  overlay.ramp = { from = overlay.alpha, to = dir == "out" and 1 or 0, frames = n, t = 0, levels = levels }
+  return overlay
+end
+-- fadeBusy(ow): a fade is still running (0x1B1's wait)
+function Commands.fadeBusy(ow)  -- bwlifts4
+  local overlay = ow and ow.fadeOverlay
+  return overlay ~= nil and overlay.ramp ~= nil
 end
 
 -- pan_camera <dx> <dy> <frames> | "reset": offset the world camera by

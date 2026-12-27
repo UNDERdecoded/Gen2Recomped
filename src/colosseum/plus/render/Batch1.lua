@@ -54,6 +54,7 @@ function M.candidate(a, f, canopy)
   if not ok then return false, why end
   if a.m.anims and a.clip then return false, "clip" end
   for _, p in ipairs(a.m.mesh.parts) do if p.translucent then return false, "translucent" end end
+  do local FF = package.loaded["src.colosseum.plus.fx.FlameFx"]; if FF and FF.kindOf and FF.kindOf(a) then return false, "flame" end end -- league4: a flame prop (the plaza's fire-bowl pylons) draws itself: its MOLTRES flame rides its draw (plus/fx/FlameFx)
   if canopy and type(a.plus) == "table" then
     local okC, CF = pcall(require, "src.colosseum.plus.legends.CanopyFade")
     if okC and CF.fades(a.plus) then return false, "canopy" end

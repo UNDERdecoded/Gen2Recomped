@@ -478,6 +478,49 @@ return function(M)
   M.BAND_FOOT = { E = { [0x07a] = true, [0x07d] = true, [0x092] = true },
                   W = { [0x07b] = true, [0x078] = true, [0x090] = true } }
 
+  -- 3410f93 cave_bands(c, pieces, flat): a cave's side strips as Meteor     -- e3dsterr1
+  -- Falls 1F_1R was modelled by hand (a ramp of one level up from the floor,
+  -- else a wall), and a cave's floor walked flat at its terrace's level.
+  function M.cave_bands(c, pieces, flat)                                     -- e3dsterr1
+    local cave_of = {}
+    local function cave(cell)
+      local lid = c.src:get(cell)[1]
+      local v = cave_of[lid]
+      if v == nil then v = M._is_cave(lid); cave_of[lid] = v end
+      return v
+    end
+    local keys = pieces:keys()
+    table.sort(keys)
+    for _, cell in ipairs(keys) do
+      local f = flat:get(cell)
+      if f ~= nil and not peq(pieces:get(cell), { "F", f }) and c:walked(cell)
+          and not c:is_stair(cell) and not c.keep:has(cell) and cave(cell) then
+        pieces:set(cell, { "F", f })
+      end
+    end
+    for _, cell in ipairs(keys) do
+      local p = pieces:get(cell)
+      local kind, top = p[1], p[2]
+      if not (c.keep:has(cell) or not cave(cell)) then
+        if CORNER_SET[(kind:match("^[^:]*"))] then
+          pieces:set(cell, { "S", top })
+        elseif kind == "W" or kind == "E" or kind == "W2" or kind == "E2" then
+          local w = kind:sub(1, 1) == "W"
+          local side = w and cell - DX or cell + DX
+          local low = pieces:get(side)
+          local floor_ = low ~= nil and low[1] == "F" and c.kind:get(side) ~= ROCK
+          if floor_ and abs(low[2] - (top - LEVEL)) < 0.5 and (kind == "W" or kind == "E") then
+            -- a ramp of one level up from the floor: kept
+          elseif floor_ and abs(low[2] - (top - 2 * LEVEL)) < 0.5 then
+            pieces:set(cell, { kind:sub(1, 1), top - LEVEL })
+          else
+            pieces:set(cell, { "F", top })
+          end
+        end
+      end
+    end
+  end
+
   function M.segments(c)
     local out = {}
     local bandv, K, srcv = c.band.vals, c.kind.vals, c.src.vals
@@ -1006,15 +1049,17 @@ return function(M)
   local function read_buildings()
     local b = S.tree:read("3ds_port/romfs/voxel/buildings.bin")
     if b == nil then return nil end
-    if b:sub(1, 4) ~= "VXB8" then return nil end
+    local v9 = S.v2 and b:sub(1, 4) == "VXB9"                                -- e3dsterr2: 3410f93 buildings.bin
+    if b:sub(1, 4) ~= "VXB8" and not v9 then return nil end
     local h6 = py.unpack_from("<6H", b, 4)
     local npages, nmodels, npm, nplaces, hbytes = h6[1], h6[2], h6[3], h6[4], h6[5]
-    local o = 24 + npages * 8
+    local head = v9 and 28 or 24                                             -- e3dsterr2 (VXB9: +conds, spans)
+    local o = head + npages * 8
     local models, model_heights = {}, {}
     for i = 0, nmodels - 1 do
       local r = py.unpack_from("<BBHIII", b, o + 16 * i)
       models[i] = { r[1], r[2] }
-      model_heights[i] = py.unpack_from("<I", b, 24 + npages * 8 + 16 * i + 12)[1]
+      model_heights[i] = py.unpack_from("<I", b, head + npages * 8 + 16 * i + 12)[1]  -- e3dsterr2 (head)
     end
     o = o + nmodels * 16
     local page_models = {}
@@ -1164,7 +1209,8 @@ return function(M)
       local cell, p = ks[idx], vs[idx]
       local k = K[cell]
       if (k == GROUND or k == UNKNOWN) and c:role(cell) ~= "tree" and p[1] == "F" and not c:house(cell)
-          and keptv[cell] == nil and keepp[cell] == nil and ledp[cell] == nil and bridp[cell] == nil then
+          and keptv[cell] == nil and keepp[cell] == nil and ledp[cell] == nil and bridp[cell] == nil
+          and not (c.rails and c.rails:has(cell)) then                         -- e3dsterr1
         local src = srcv[cell]
         if not (c:water(cell) and not c.roles_of[src[1]]:blocked(src[2], src[3])) then
           local e = nb_edge(c, pieces, flat, kept, cell - 1, "S", true)
@@ -1206,6 +1252,25 @@ return function(M)
         for _, n in ipairs(list) do pieces:set(n, cands[n]) end
       end
     end
+    if c.rails then                                                          -- e3dsterr1
+      -- 3410f93: a rail's posts, drawn in the cell south of it over the water:
+      -- the face under the rail, from the water up
+      local rails = c.rails
+      local ks2, vs2 = snapshot(pieces)
+      local order = {}
+      for i = 1, #ks2 do order[i] = i end
+      table.sort(order, function(a, b) return ks2[a] < ks2[b] end)
+      for _, i in ipairs(order) do
+        local cell, p = ks2[i], vs2[i]
+        local north, south = pv[cell - 1], pv[cell + 1]
+        if rails:has(cell - 1) and not rails:has(cell) and c:role(cell) == "fence"
+            and K[cell] == GROUND and keptv[cell] == nil and keepp[cell] == nil
+            and p[1] == "F" and north ~= nil and north[1] == "F" and south ~= nil and south[1] == "F"
+            and abs(north[2] - LEVEL - south[2]) < 0.5 and south[2] - 0.5 <= p[2] and p[2] <= north[2] + 0.5 then
+          pieces:set(cell, { "S", north[2] })
+        end
+      end
+    end
   end
 
   -- ── trees ─────────────────────────────────────────────────────────────
@@ -1218,6 +1283,19 @@ return function(M)
   M.OWN_TRUNKS = { gTileset_Dewford = set_of({ 0x23A, 0x243 }), gTileset_Fortree = set_of({ 0x253, 0x22A }),
                    gTileset_Mauville = set_of({ 0x226 }),
                    gTileset_Lavaridge = set_of({ 0x218, 0x21A, 0x3B8, 0x203 }) }
+  M.OWN_CARDS = {}                                                           -- e3dsterr1
+  if S.v2 then                                                               -- e3dsterr1
+    -- 3410f93: + the secret base's shrub (Routes 119/120), Rustboro, Ever Grande
+    M.OWN_TRUNKS = { gTileset_Dewford = set_of({ 0x23A, 0x243 }),
+                     gTileset_Fortree = set_of({ 0x253, 0x22A, 0x270, 0x271, 0x272, 0x278 }),
+                     gTileset_Mauville = set_of({ 0x226 }),
+                     gTileset_Lavaridge = set_of({ 0x218, 0x21A, 0x3B8, 0x203, 0x201, 0x2CC, 0x2CD }),
+                     gTileset_Rustboro = set_of({ 0x307 }), gTileset_EverGrande = set_of({ 0x26A }) }
+    -- a secondary tileset's large trees drawn as the General's cards (Jagged Pass)
+    M.OWN_CARDS = { gTileset_Lavaridge = set_of({ 0x2C0, 0x2C2, 0x2CE, 0x2C1, 0x2C3, 0x2CF, 0x2C8, 0x2CA, 0x2B6,
+                                                  0x2BF, 0x2C9, 0x2CB, 0x2B7, 0x2BE, 0x2D8, 0x2DA, 0x2E4, 0x2D9,
+                                                  0x2DB, 0x2E5, 0x2E0, 0x2E2, 0x2D6, 0x2E1, 0x2E3, 0x2D7 }) }
+  end
 
   function M.small_trunk(c, cell)
     local m = c:metatile(cell)
@@ -1227,7 +1305,9 @@ return function(M)
   end
 
   function M.tree_card(c, cell)
-    return M.TREE_CARDS[c:metatile(cell)] == true or M.small_trunk(c, cell)
+    if M.TREE_CARDS[c:metatile(cell)] == true or M.small_trunk(c, cell) then return true end
+    local own = M.OWN_CARDS[c.arts[c.src.vals[cell][1]].secondary]           -- e3dsterr1
+    return own ~= nil and own[c:metatile(cell)] == true                       -- e3dsterr1
   end
 
   -- behind_trees(c, flat, grids, pieces=None, marked=())
@@ -1356,7 +1436,17 @@ return function(M)
     return out
   end
 
-  function M.seam_faces(relief, members)
+  -- 3410f93 gr.map_topology() -> {links, alt} (one read of the maps); until  -- e3dsterr1
+  -- E3DS-RELIEF-1 ports it, the same two tables read as before
+  function M._topology()                                                     -- e3dsterr1
+    if gr.map_topology ~= nil then                -- (E3DS-RELIEF-1's returns links, alt)
+      local links, alt = gr.map_topology()
+      return { links, alt }
+    end
+    return { gr.map_links(), S.import("voxel_cells").alternate_layouts() }
+  end
+
+  function M.seam_faces(relief, members, topology)                           -- e3dsterr1 (+topology)
     local vrf = S.import("voxel_relief_fixes")
     local vc = S.import("voxel_cells")
     local size, at = {}, {}
@@ -1379,7 +1469,13 @@ return function(M)
       elseif edge == "left" then return 0, i end
       error("KeyError: " .. tostring(edge))
     end
-    local alt = vc.alternate_layouts()
+    local links, alt                                                         -- e3dsterr1
+    if S.v2 then                                                             -- e3dsterr1
+      local topo = topology or M._topology()
+      links, alt = topo[1], topo[2]
+    else
+      links, alt = gr.map_links(), vc.alternate_layouts()
+    end
     local same = {}
     for lid in pairs(at) do same[lid] = true end
     for k, v in pairs(alt) do
@@ -1387,7 +1483,7 @@ return function(M)
       if at[k] ~= nil then same[v] = true end
     end
     local out = pyx.odict()
-    for _, link in ipairs(gr.map_links()) do
+    for _, link in ipairs(links) do                                          -- e3dsterr1
       local a, b, direction, offset = link[1], link[2], link[3], link[4]
       if at[a] ~= nil and not same[b] then
         gr.layout_art(a)
@@ -1425,13 +1521,13 @@ return function(M)
   M.BACK_IN = 0.5
   M.FACE_LIT = 1.0
 
-  function M.seam_cells(c)
+  function M.seam_cells(c, links)                                            -- e3dsterr1 (+links)
     local size = {}
     for lid, art in pairs(c.arts) do size[lid] = { art.w, art.h } end
     local at = {}
     for _, mem in ipairs(c.members) do at[mem[1]] = { mem[2], mem[3] } end
     local out = pyx.xyset()
-    for _, link in ipairs(gr.map_links()) do
+    for _, link in ipairs(links or gr.map_links()) do                        -- e3dsterr1
       local a, b, direction, offset = link[1], link[2], link[3], link[4]
       if at[a] ~= nil then
         local w, h = size[a][1], size[a][2]
@@ -1469,7 +1565,7 @@ return function(M)
     return out
   end
 
-  function M.rough_fields(c, pieces, flat, kept)
+  function M.rough_fields(c, pieces, flat, kept, links)                      -- e3dsterr1 (+links)
     local K, keepp, keptv, bridp = c.kind.vals, c.keep.pos, kept.vals, c.bridges.pos
     local NUM_PRIMARY = vb.NUM_PRIMARY
     local function own_id(cell)
@@ -1482,7 +1578,7 @@ return function(M)
       local m = own_id(cell)
       return m ~= nil and m >= NUM_PRIMARY
     end
-    local seams = M.seam_cells(c)
+    local seams = M.seam_cells(c, links)                                     -- e3dsterr1
     local seamp = seams.pos
     local sets = {}
     for _, e in ipairs(vb._layouts_json()) do sets[e.id] = e.secondary_tileset end

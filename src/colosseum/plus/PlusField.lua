@@ -582,6 +582,7 @@ end
 function P:startNpc(e, why)
   local runner = self.s.runner
   local sp = self:speakerOf(e)
+  pcall(function() require("src.colosseum.plus.ux.QuestGivers").noteTalk(self.s, e) end) -- cpqflow1: talking to a quest's person gives it (the journal lists it from now: ux/QuestGivers)
   if e.talk then return runner:start(e.talk, { interactive = true, npc = e.id, speaker = sp }) end
   local t = self:content().trainers[e.trainer]
   if not t then self.s:toast("no + trainer " .. tostring(e.trainer), 4); return nil end
@@ -853,7 +854,7 @@ function P:draw()
   if L.barShown == false then return end -- bar: the top bar is hidden (Field.barShown)
   local fnt = f:font(13 * L.u)
   g.setFont(fnt)
-  local label = "COLOSSEUM+"
+  local label = "HEART OF ORRE" -- cprename1: the mode chip (short form)
   local w = fnt:getWidth(label) + 16 * L.u
   local x1 = L.w
   for _, b in ipairs(L.buttons) do if b.id ~= "back" and b.x < x1 then x1 = b.x end end

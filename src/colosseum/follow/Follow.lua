@@ -257,6 +257,18 @@ function M.build(f, m)
     hov = max(rig.ground or 0, (P.hover or 0.3) * rig.height)
     hov = min(hov, rig.height * 1.2, 22 / max(0.2, body.scale))
   end
+  -- cphover1: the seat by follow/FollowHover - a levitator floats a modest gap (not its whole battle height), a bird
+  -- whose idle has its wings folded stands on its feet and walks as a biped; the idle's lowest point over the clip
+  do
+    local okH, Hov = pcall(require, "src.colosseum.follow.FollowHover")
+    if okH and not Hov.OFF then
+      local seat = Hov.seat(rig, code, dex, Hov.lowOf(mm, idle))
+      body.seat = seat
+      body.ground = seat.low
+      hov = (Hov.capped(seat, body.scale))
+      if seat.cls == "ground" and code == "w" then body.code = "b"; code = "b" end -- (a perched bird walks, no flap)
+    end
+  end -- cphover1
   body.hover = hov
   body.gait = Gait.new(rig, code)
   body.gait.scale = body.scale

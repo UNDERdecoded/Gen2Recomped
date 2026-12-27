@@ -791,13 +791,46 @@ end
 -- for): the answer is a property of one map's block layout.
 local sealCache = setmetatable({}, { __mode = "k" })
 
-local function sealedCells(map)
+local function sealedCells(map, shapes)
   local hit = sealCache[map]
   if hit ~= nil then return hit or nil end
   local w, h = map.widthCells, map.heightCells
   if not (w and h and w > 0 and h > 0) then
     sealCache[map] = false
     return nil
+  end
+  -- voxfix3: THE FLOOD HOPS LEDGES, the way the player does. A strip of
+  -- field between two ledge rows is reached only by hopping DOWN into it, so
+  -- a flood over walkable cells alone never got there: Red's Route 1 had
+  -- ten cells of walkable grass south of its first ledge sealed as rock and
+  -- standing a whole course proud ("the blocks north of fences are raised
+  -- one"). A cell holding a `ledge` tile is crossed toward the side its lip
+  -- is drawn on -- the lip is the low edge, so that is the hop direction
+  -- (a Gen 1 ledge cell is turf over a lip row: hop south) -- and the cell
+  -- beyond it is reached. Only open cells are ever seeded, so rock stays rock.
+  local ledgeSides = {}
+  local function ledgeSide(cx, cy, dx, dy)
+    if cx < 0 or cy < 0 or cx >= w or cy >= h or not shapes then return false end
+    local k = cy * w + cx
+    local s = ledgeSides[k]
+    if s == nil then
+      s = false
+      local q = {}
+      for ty = 0, 1 do
+        for tx = 0, 1 do
+          local okT, t = pcall(Gen3.tileAt, map, cx * 2 + tx, cy * 2 + ty)
+          local sh = okT and t and shapes[t]
+          q[ty * 2 + tx] = (sh and sh.class == "ledge") and true or false
+        end
+      end
+      if q[0] or q[1] or q[2] or q[3] then
+        s = { n = q[0] or q[1], s = q[2] or q[3], w = q[0] or q[2], e = q[1] or q[3] }
+      end
+      ledgeSides[k] = s
+    end
+    if not s then return false end
+    if dy == 1 then return s.s elseif dy == -1 then return s.n
+    elseif dx == 1 then return s.e else return s.w end
   end
 
   local open, sealed = {}, {}
@@ -823,13 +856,28 @@ local function sealedCells(map)
   for cx = 0, w - 1 do seed(cx, 0); seed(cx, h - 1) end
   for cy = 0, h - 1 do seed(0, cy); seed(w - 1, cy) end
 
+  -- voxfix3: one step of the flood -- the four neighbours, plus the cell
+  -- beyond a neighbouring ledge in its hop direction (see ledgeSide above)
+  local DIRS = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+  local function spread(k)
+    local cx, cy = k % w, math.floor(k / w)
+    for _, d in ipairs(DIRS) do
+      local nx, ny = cx + d[1], cy + d[2]
+      if nx >= 0 and ny >= 0 and nx < w and ny < h then
+        seed(nx, ny)
+        local bx, by = nx + d[1], ny + d[2]
+        if not open[ny * w + nx] and bx >= 0 and by >= 0 and bx < w and by < h
+           and ledgeSide(nx, ny, d[1], d[2]) then
+          seed(bx, by)
+        end
+      end
+    end
+  end
+
   local head = 0
   while head < n do
     head = head + 1
-    local k = queue[head]
-    local cx, cy = k % w, math.floor(k / w)
-    seed(cx - 1, cy); seed(cx + 1, cy)
-    seed(cx, cy - 1); seed(cx, cy + 1)
+    spread(queue[head])   -- voxfix3 (was the four neighbours only)
   end
 
   -- a pocket with a door -- or with somebody STANDING in it -- is somewhere
@@ -866,10 +914,7 @@ local function sealedCells(map)
   end
   while head < n do
     head = head + 1
-    local k = queue[head]
-    local cx, cy = k % w, math.floor(k / w)
-    seed(cx - 1, cy); seed(cx + 1, cy)
-    seed(cx, cy - 1); seed(cx, cy + 1)
+    spread(queue[head])   -- voxfix3: hops ledges too
   end
 
   if next(sealed) == nil then sealed = false end
@@ -1151,7 +1196,7 @@ function TileShape.at(map, shapes, tile, tx, ty)
   end
   if map:isWaterCell(cx, cy) then return shapes.classes.water end
   -- the inside of a mountain: solid, whatever the cell claims (see above)
-  local sealed = sealedCells(map)
+  local sealed = sealedCells(map, shapes)   -- voxfix3: shapes, to see ledge tiles
   if sealed and sealed[cy * map.widthCells + cx] then
     return shapes.classes.wall
   end

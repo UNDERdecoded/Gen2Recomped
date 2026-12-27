@@ -243,7 +243,7 @@ local function dexScreen()
     if not (ww and ww > 0 and wh and wh > 0) then return nil end
     if not (dexCanvas and dexCanvas:getWidth() == ww
             and dexCanvas:getHeight() == wh) then
-      dexCanvas = love.graphics.newCanvas(ww, wh)
+      dexCanvas = love.graphics.newCanvas(ww, wh, { dpiscale = 1 })   -- voxfix3: ww x wh are PIXELS (Quest = Android density)
       pcall(dexCanvas.setFilter, dexCanvas, "nearest", "nearest")
     end
     local fbo = fboCache[dexCanvas]
@@ -753,7 +753,7 @@ function VR.mirror(sw, sh)
   if not (VR.active() and mirrorSrc) then return nil end
   if not (mirrorCanvas and mirrorCanvas:getWidth() == sw
           and mirrorCanvas:getHeight() == sh) then
-    local ok, c = pcall(love.graphics.newCanvas, sw, sh)
+    local ok, c = pcall(love.graphics.newCanvas, sw, sh, { dpiscale = 1 })   -- voxfix3: sceneSize PIXELS
     if not ok then return nil end
     mirrorCanvas = c
   end

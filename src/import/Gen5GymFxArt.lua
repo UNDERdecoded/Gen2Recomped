@@ -37,7 +37,51 @@
 
 local A = {}
 
-A.ARCS = { 122, 110, 135, 107, 138, 121, 162 }
+-- ...and arc 150, the Elite Four's ride models (ov56: m6r+1 / m6r+3 + BTP,
+-- BCA m6r+5 a room; src/world/Gen5GymFx.lua E4) and arc 157, the League
+-- lobby's (ov49, zone 137: the statue's platform m0, the stair path m24)  -- bwlifts2
+A.ARCS = { 122, 110, 135, 107, 138, 121, 162, 150, 157 }  -- bwlifts2
+
+-- -- bwlifts4: THE ELITE FOUR'S CAMERA PATHS, arc 150 m24 + r (READ FROM CODE:
+-- ov56 0x21F392C loads the member through 0x2011510; arm9 0x20116E0 /
+-- 0x201183C read it): u32 frames, three flag bytes (translation, rotation,
+-- scale present) and a pad, then per frame the present ones in the order
+-- scale, rotation (degrees), translation -- three IEEE floats each. Out:
+-- rec.cams[member] = { frames, rot = { x, y, z, ... }, trans = { x, y, z, ... } }
+-- (3 numbers a frame; absent parts nil).
+A.CAMS = { [150] = { 24, 25, 26, 27 } }  -- bwlifts4
+
+-- an IEEE single from 4 little-endian bytes (no string.unpack in LuaJIT)
+local function f32(s, o)  -- bwlifts4
+  local b1, b2, b3, b4 = s:byte(o + 1, o + 4)
+  local sign = b4 >= 128 and -1 or 1
+  local e = (b4 % 128) * 2 + math.floor(b3 / 128)
+  local m = ((b3 % 128) * 256 + b2) * 256 + b1
+  if e == 0 then return sign * m * 2 ^ -149 end
+  if e == 255 then return sign * math.huge end
+  return sign * (1 + m / 8388608) * 2 ^ (e - 127)
+end
+A.f32 = f32  -- bwlifts4
+
+function A.camPath(bytes)  -- bwlifts4
+  if type(bytes) ~= "string" or #bytes < 8 then return nil end
+  local n = bytes:byte(1) + bytes:byte(2) * 256 + bytes:byte(3) * 65536 + bytes:byte(4) * 16777216
+  local hasT, hasR, hasS = bytes:byte(5) ~= 0, bytes:byte(6) ~= 0, bytes:byte(7) ~= 0
+  local per = ((hasT and 3 or 0) + (hasR and 3 or 0) + (hasS and 3 or 0)) * 4
+  if n <= 0 or n > 4096 or per == 0 or #bytes < 8 + n * per then return nil end
+  local out = { frames = n, rot = hasR and {} or nil, trans = hasT and {} or nil }
+  for f = 0, n - 1 do
+    local o = 8 + f * per + (hasS and 12 or 0)
+    if hasR then
+      for k = 0, 2 do out.rot[f * 3 + k + 1] = f32(bytes, o + k * 4) end
+      o = o + 12
+    end
+    if hasT then
+      for k = 0, 2 do out.trans[f * 3 + k + 1] = f32(bytes, o + k * 4) end
+    end
+  end
+  return out
+end
 
 local function arcPath(n)
   return ("/a/%d/%d/%d"):format(math.floor(n / 100), math.floor(n / 10) % 10, n % 10)
@@ -137,6 +181,12 @@ function A.build(x)
           end)
           if not okN then rec.failed = rec.failed or {}; rec.failed[i] = tostring(errN) end
         end
+      end
+      -- the camera paths (-- bwlifts4), raw: m25 begins 10 02 00 00 (528
+      -- frames), which the LZ test would take for a compressed member
+      for _, i in ipairs(A.CAMS[n] or {}) do
+        local cam = A.camPath(arc:get(i))
+        if cam then rec.cams = rec.cams or {}; rec.cams[i] = cam end
       end
       out.arcs[n] = rec
     end)

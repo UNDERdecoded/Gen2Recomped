@@ -112,10 +112,12 @@ return {
     { id = "e14_flats_in", x = 0, y = 0, z = 370, w = 60, d = 12, script = "e14.flats_in", when = { flag = "e14.flats_scene", is = false } },
     { id = "e14_camp_aid", x = 296, y = 0, z = 176, w = 14, d = 12, script = "e14.first_aid", uxHint = "heal" },
   },
+  -- cpcred1 (E14 now comes BEFORE the credits, Mt. Battle's window): the flats roll R6's storm-country tables (ELECTRIKE /
+  -- MAGNEMITE / VOLTORB / GLIGAR ..., the main story's band) instead of R14's post-game ones; R14 itself still rolls those
   zones = {
-    { id = "e14_sand_w", x = -150, y = 0, z = 120, w = 120, d = 120, h = 30, table = "dex_roads.r14_sand", night = "dex_roads.r14_night", rate = 0.035 },
-    { id = "e14_sand_e", x = 140, y = 0, z = -150, w = 100, d = 90, h = 30, table = "dex_roads.r14_sand", night = "dex_roads.r14_night", rate = 0.035 },
-    { id = "e14_shards", x = -240, y = 0, z = -230, w = 110, d = 100, h = 30, table = "dex_roads.r14_sand", night = "dex_roads.r14_night", rate = 0.03 },
+    { id = "e14_sand_w", x = -150, y = 0, z = 120, w = 120, d = 120, h = 30, table = "dex_roads.r6_sand", night = "dex_roads.r6_night", rate = 0.035 }, -- cpcred1
+    { id = "e14_sand_e", x = 140, y = 0, z = -150, w = 100, d = 90, h = 30, table = "dex_roads.r6_sand", night = "dex_roads.r6_night", rate = 0.035 }, -- cpcred1
+    { id = "e14_shards", x = -240, y = 0, z = -230, w = 110, d = 100, h = 30, table = "dex_roads.r6_rock", night = "dex_roads.r6_night", rate = 0.03 }, -- cpcred1
   },
   props = (function(list) for _, p in ipairs(SCATTER) do list[#list + 1] = p end; return list end)({
     -- THE LABYRINTH's FACE: glass spires in a ring, fused walls between them, the gate's arch

@@ -85,6 +85,7 @@ local function actorDrawMirrored(a, vp, view, R)
   local w = MM.mul4(R, a:world())
   return mesh:draw(MM.mul4(vp, w), { flipY = -1, texMatrix = true, view = MM.mul4(view, w), lights = a.m.rec and a.m.rec.lights, noSort = true, noCull = true })
 end
+M.drawMirrored = actorDrawMirrored -- league4: hm/HmGround's polished floors draw the people and props mirrored under them
 function M.ghosts(f, vp, view, mirrors)
   if not (f and vp and view and mirrors and #mirrors > 0) then return 0 end
   local g = love.graphics

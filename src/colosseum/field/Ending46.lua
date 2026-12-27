@@ -63,9 +63,17 @@ function M.toTitle(f)
   local app = f and f.host
   local rt = app and app.opts and app.opts.host
   local okF, FE = pcall(require, "src.colosseum.front.FrontEnd")
-  if not (okF and FE and rt and app.opts and app.opts.cache) then return false end
+  if not (okF and FE and rt and app.opts and app.opts.cache) then M.stats.why = "no host / cache"; return false end -- cpchase1b: why (diagnosis)
   local okN, fe = pcall(FE.new, app.opts, require("src.colosseum"), rt)
-  if not (okN and fe) or fe.noFront then return false end
+  if not (okN and fe) or fe.noFront then -- cpchase1b (CPLUS-WRECK-6: false after a + run's post-montage save -> black screen):
+    -- retry with the runtime host's own new-game opts (the prologue's form: the field's opts can carry a + session's cache
+    -- wrapper the front end's importer can't read); only reached when the first try failed, so the vanilla path is unchanged
+    M.stats.why = okN and (fe and "no front doc" or "nil") or tostring(fe)
+    local o2 = { version = rt.version, cache = rt.cache or app.opts.cache, root = rt.cache or app.opts.cache, host = rt }
+    local ok2, fe2 = pcall(FE.new, o2, require("src.colosseum"), rt)
+    if not (ok2 and fe2) or fe2.noFront then return false end
+    fe = fe2; M.stats.retry = (M.stats.retry or 0) + 1
+  end
   pcall(function() require("src.colosseum.ColosseumMusic").stop() end)
   pcall(fe.go, fe, "title")
   rt.game = fe
@@ -92,7 +100,20 @@ function M.after(f)
   f.black46 = true
   M.ask(f, function()
     f.after46.asked = true
-    if not M.toTitle(f) then f.ended46 = true end
+    if not M.toTitle(f) then
+      f.ended46 = true
+      -- cpchase1b: no title could be built - start the game again from the runtime (as the prologue does without a front
+      -- end) instead of leaving the screen black; the save above is already written
+      pcall(function()
+        local rt = f.host and f.host.opts and f.host.opts.host
+        if rt and not rt.game46 then
+          rt.game46 = true
+          local real = require("src.colosseum")
+          local okG, g = pcall(real.newGame, { version = rt.version, cache = rt.cache or f.host.opts.cache, root = rt.cache or f.host.opts.cache, host = rt })
+          if okG and g then rt.game = g; M.stats.restart = (M.stats.restart or 0) + 1; if f.host.screen and f.host.screen.quit then pcall(f.host.screen.quit, f.host.screen) end end
+        end
+      end)
+    end
   end)
 end
 

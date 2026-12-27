@@ -338,7 +338,7 @@ end
 
 -- a loop split into runs by the camera's side: rock SOUTH of the walk (normal toward +z) = "low", else "tall".
 -- Each run keeps one point of overlap with the next so the shell has no slit.
-function M.runs(loop, southK)
+function M.runs(loop, southK, lowIn) -- league4: lowIn
   southK = southK or 0.42
   local n = #loop
   local cls, nzs = {}, {}
@@ -361,6 +361,15 @@ function M.runs(loop, southK)
       while len < m and cls[(i - 1 + len) % m + 1] == cls[i] do len = len + 1 end
       local prev = cls[(i - 2) % m + 1]
       if len < 6 and prev ~= cls[i] then for d = 0, len - 1 do cls[(i - 1 + d) % m + 1] = prev end end
+    end
+  end
+  -- league4 (`lowIn = { { x0, z0, x1, z1 } }`): a narrow passage's flanks are drawn LOW inside these boxes - the tall
+  -- 110 u faces either side of a 120 u throat stood between the camera and the walk as dark wedges (vr_lake's jet)
+  for _, b in ipairs(lowIn or {}) do
+    for i = 1, m do
+      local a, c = loop[i], loop[i + 1]
+      local mx, mz = (a[1] + c[1]) / 2, (a[2] + c[2]) / 2
+      if mx >= b[1] and mx <= b[3] and mz >= b[2] and mz <= b[4] then cls[i] = "low" end
     end
   end
   -- start at a class change so a run never wraps
@@ -444,7 +453,7 @@ function M.build(room)
     if sh.openEdge and onBorder(lp) then goto nextLoop end
     do
     local sm = M.smoothLoop(lp, sh)
-    for _, run in ipairs(M.runs(sm, sh.southK)) do faces[#faces + 1] = { kind = run.kind, pts = run.pts } end
+    for _, run in ipairs(M.runs(sm, sh.southK, sh.lowIn)) do faces[#faces + 1] = { kind = run.kind, pts = run.pts } end -- league4: lowIn
     end
     ::nextLoop::
   end

@@ -8,6 +8,7 @@
 -- no love.*. NOT hooked into XdImport (no cache bump): kit xd/xd29s toolsP/mirorb35.lua calls M.build on the disc's
 -- common_rel and writes M.PATH into a kit appdata only. At the v35 bump: one line in XdImport after Xd34Import -
 --   pcall(require("src.xd.XdMiror35Import").finish, self, self.commonRel4)
+-- xdcache35: HOOKED in cache 35 (that line is in XdImport after Xd34Import's finish).
 -- FROM CODE (start.dol): the DOL global 0x804E87FC ([r13 - 0x7624]; set by common_rel's prolog, sec 1 +0x7AC) points
 -- at a 0x6C-byte row read by the MIROR B. step 0x80295C0C / appear 0x80295F78 / radar 0x80296484:
 --   +0x00 u16 every (the walk ticks between rolls)   +0x02 u16 up (roll < up: level + 1)

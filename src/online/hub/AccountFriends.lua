@@ -131,7 +131,7 @@ end
 function F.list(ah, me, msg)
   local m = M(ah)
   local p = type(msg.presence) == "table" and msg.presence or {}
-  m.presence[me.id] = { at = ah.now(), game = clean(p.game, 40), world = clean(p.world, 40), joinable = p.joinable == true or nil }
+  m.presence[me.id] = { at = ah.now(), game = clean(p.game, 40), world = p.loc ~= false and clean(p.world, 40) or nil, joinable = p.joinable == true or nil } -- onlmods5: loc=false (SHOW MY LOCATION off) -> no place kept
   local out = {}
   local function add(id, state)
     local o = ah.store.accounts[id]

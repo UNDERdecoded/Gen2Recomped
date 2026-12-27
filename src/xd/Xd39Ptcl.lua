@@ -165,6 +165,7 @@ function M.start(s, recv, ref, joint)
   local sys = X.new(b, groups, { id = r.id }, 1e9)
   sys.bank40 = "xd39o7:" .. name
   sys.full13 = true -- xd39o13: the billboard width is the half-extent (Xd18Ptcl.FULL13, FROM CODE 0x8012EE9C)
+  sys.open21 = true -- xd39o21: the opening's banks take the TEV code rule (Xd18Ptcl.TEV21: colour x1, CLR1 only with row flag 0x02000000)
   sys.mirror = {} -- xd39o9: quarter pictures drawn mirrored on both axes (as Xd18Battle's)
   for gi, g in ipairs(groups or {}) do if g.quarter then sys.mirror[gi - 1] = 3 end end -- xd39o9
   if M.STABLE20 then sys.stable20 = true end -- xd39o20: equal-depth parts keep the bank's row order (ParticleDraw1 opt-in)

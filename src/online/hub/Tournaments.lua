@@ -120,6 +120,12 @@ end
 
 ---------------------------------------------------------------- lobby
 
+-- onlmods1: a client's ModSets.shortKey (8 hex) or "" for none / anything malformed
+function Tournaments.cleanModKey(v)
+  if type(v) ~= "string" or not v:match("^%x+$") or #v > 16 then return "" end
+  return v:lower()
+end
+
 function Tournaments:host(conn, msg)
   if conn.role then return end
   if self.count >= self.cfg.max then
@@ -133,6 +139,7 @@ function Tournaments:host(conn, msg)
     minLevel = int(msg.minLevel, 1, 100),
     maxLevel = int(msg.maxLevel, 1, 100),
     forceLevel = int(msg.forceLevel, 1, 100),
+    modKey = Tournaments.cleanModKey(msg.modKey), -- onlmods1: the creator's gameplay mod set ("" = none)
   }
   local participating = msg.participating ~= false
   if participating and not eligible(st, msg) then
@@ -177,6 +184,12 @@ function Tournaments:join(conn, msg)
   end
   if not eligible(t.settings, msg) then
     conn:send(ineligible(t.settings, "tournament_join_error"))
+    return
+  end
+  -- onlmods1: every player of a bracket battles every other, so all share one gameplay mod set
+  -- (cosmetic mods never count; an older client sends none = no gameplay mods)
+  if Tournaments.cleanModKey(msg.modKey) ~= (t.settings.modKey or "") then
+    conn:send({ type = "tournament_join_error", reason = "mods" })
     return
   end
   local entry = { conn = conn, name = uniqueName(t, cleanName(msg.name)) }

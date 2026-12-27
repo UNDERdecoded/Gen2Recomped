@@ -28,6 +28,7 @@ M.CREDITS_FLAG = 1144
 function M.test(c, ctx)
   if c == nil then return true end
   if c.clock ~= nil or c.phase ~= nil or c.raid ~= nil then return require("src.colosseum.plus.daynight.DayClock").test(c, ctx) end -- daynight1: the clock / phase / raid conditions (plus/daynight/DayClock)
+  if c.gem ~= nil or c.gems ~= nil then return require("src.colosseum.plus.legends.LegendGems").test(c, ctx) end -- cphome1: { gem = species | "lqNN" } / { gems = n } (legends/LegendGems)
   if c.all then
     for _, s in ipairs(c.all) do if not M.test(s, ctx) then return false end end
     return true
@@ -43,7 +44,11 @@ function M.test(c, ctx)
   end
   if c.visited then return ctx.visited and ctx.visited(c.visited) or false end
   if c.badges then local has = (ctx.badges and ctx.badges() or 0) >= c.badges; if c.is == false then return not has end return has end -- legends r9: { badges = n, is = false } = fewer than n
-  if c.discFlag then return ctx.discFlag and ctx.discFlag(c.discFlag) or false end
+  if c.discFlag then
+    local v = ctx.discFlag and ctx.discFlag(c.discFlag) or false
+    if c.is == false then return not v end -- cpcred1: { discFlag = n, is = false } = the disc flag still clear
+    return v and true or false
+  end
   if c.flag then
     local v = ctx.flag and ctx.flag(c.flag) or false
     if c.is == false then return not v end
@@ -60,6 +65,7 @@ end
 function M.why(c, ctx)
   if M.test(c, ctx) then return nil end
   if c.clock ~= nil or c.phase ~= nil or c.raid ~= nil then return require("src.colosseum.plus.daynight.DayClock").why(c, ctx) end -- daynight1
+  if c.gem ~= nil or c.gems ~= nil then return require("src.colosseum.plus.legends.LegendGems").why(c, ctx) end -- cphome1
   if c.all then
     for _, s in ipairs(c.all) do local w = M.why(s, ctx); if w then return w end end
     return nil

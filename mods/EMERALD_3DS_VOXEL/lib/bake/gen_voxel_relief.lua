@@ -13,6 +13,8 @@
 --   gen_voxel_relief_b.lua  Python solve() (193-401) and 2627-4331 (ledges,
 --                           layout_heights, cut/rim cells, cell_shapes,
 --                           export, main)
+--   gen_voxel_relief_v2.lua 3410f93's additions (caves, plain arts,      -- e3dsrel1
+--                           map_topology, UPRT/STEP), only when S.v2   -- e3dsrel1
 -- Each part is `local V, S = ...; return function(M) ... end`; every Python
 -- module-level name (constant, function, memo dict) is M.<same name>, read
 -- through M at call time across parts.
@@ -106,6 +108,10 @@ M._ART = {}
 M.ALIAS_TILESETS = set_of({ "gTileset_Lavaridge", "gTileset_Fallarbor" })
 M.ALIAS_LAYOUTS = set_of({ "LAYOUT_JAGGED_PASS", "LAYOUT_MT_CHIMNEY", "LAYOUT_LAVARIDGE_TOWN" })
 M.ALIAS_TERRACES = set_of({ "LAYOUT_ROUTE115", "LAYOUT_ROUTE114", "LAYOUT_ROUTE112" })
+if S.v2 then  -- e3ds4: 3410f93 reads Route 126's white rock (Mossdeep's) as the General's
+  M.ALIAS_TILESETS = set_of({ "gTileset_Lavaridge", "gTileset_Fallarbor", "gTileset_Mossdeep" })  -- e3ds4
+  M.ALIAS_TERRACES = set_of({ "LAYOUT_ROUTE115", "LAYOUT_ROUTE114", "LAYOUT_ROUTE112", "LAYOUT_ROUTE126" })  -- e3ds4
+end
 M.ALIAS_REFERENCE = "LAYOUT_ROUTE116"
 M._ALIAS = {}           -- lid -> false (None) or {alias, back, colour}
 M._TERRACE_ART = {}
@@ -743,6 +749,7 @@ local function install(name)
 end
 install("gen_voxel_relief_a")
 install("gen_voxel_relief_b")
+if S.v2 then S.import("gen_voxel_relief_v2")(M) end  -- e3dsrel1: 3410f93 caves, plain arts, topology, UPRT/STEP
 
 M.DRAWN = M.find_drawn()
 

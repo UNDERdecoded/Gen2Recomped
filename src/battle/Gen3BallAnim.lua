@@ -140,6 +140,19 @@ function Gen3BallAnim.new(data, opts)
     self.from = { x = self.to.x, y = self.to.y }
   end
   self.phaseFrame = 0
+  -- g3send2: THE BATTLE START'S BALL LEAVES THE HAND LATE.  The player's
+  -- intro throw (PlayerHandleIntroTrainerBallThrow) starts the trainer's
+  -- throw anim and walk-off and creates Task_StartSendOutAnim, which counts
+  -- 31 frames before StartSendOutAnim makes the ball.  `hold` is that count:
+  -- the ball is not there (whiteout 1) and nothing moves until it has run.
+  self.hold = math.max(0, math.floor(tonumber(opts.hold) or 0))   -- g3send2
+  if self.hold > 0 and self.phase == "throw" then
+    self.phase = "hold"                                            -- g3send2
+  end
+  -- g3send2: ...and A DOUBLE'S RIGHT-HAND BALL OPENS LATE: at the battle
+  -- start SpriteCB_ReleaseMon2FromBall waits 25 more frames (both sides)
+  -- before the release.  `releaseDelay` is that wait, on the ground, closed.
+  self.releaseDelay = math.max(0, math.floor(tonumber(opts.releaseDelay) or 0))
   self.done = false
   self.sound = nil
   -- what the screen reads
@@ -162,6 +175,7 @@ function Gen3BallAnim.new(data, opts)
   self.whiteout = 0
   self.shakeOffset = 0
   self.shakesShown = 0
+  if self.phase == "hold" then self.whiteout = 1 end   -- g3send2: no ball yet
   self.sound = self.sounds.throw
   -- A WILD POKEMON IS NEVER SENT OUT, so there is no ball to hang the
   -- sparkle on.  PrintBeginningBattleText's wild branch plays the shiny
@@ -236,6 +250,11 @@ end
 -- send-out paths reach -- the player's after its arc, the foe's after its
 -- wait (SpriteCB_ReleaseMonFromBall, 075D14).
 function Gen3BallAnim:openForRelease()
+  -- g3send2: the right-hand ball of a double's battle start waits first
+  if (self.releaseDelay or 0) > 0 and self.phase ~= "wait2" then
+    self.phase, self.phaseFrame = "wait2", 0
+    return
+  end
   self.phase, self.phaseFrame = "release", 0
   self.ballFrame = 3
   self.sound = self.sounds.open
@@ -247,6 +266,16 @@ end
 function Gen3BallAnim:update()
   if self.done then return false end
   local T = self.timing
+  -- g3send2: the intro's 31-frame wait before the ball exists (see `hold`);
+  -- the throw then starts from frame 0, throw sound and all
+  if self.phase == "hold" then
+    self.sound = nil
+    self.phaseFrame = self.phaseFrame + 1
+    if self.phaseFrame >= self.hold then
+      self.phase, self.phaseFrame, self.whiteout, self.frame = "throw", 0, 0, 0
+    end
+    return true
+  end
   -- THE THROW SOUND IS THE FIRST FRAME'S, not the constructor's: `sound` is
   -- what the caller plays for THIS frame and is cleared at the top of every
   -- one, so setting it in `new` meant it was cleared before anything read it.
@@ -309,6 +338,10 @@ function Gen3BallAnim:update()
     if self.phaseFrame >= ((send and send.foeWait) or 16) then
       self:openForRelease()
     end
+  elseif phase == "wait2" then   -- g3send2: SpriteCB_ReleaseMon2FromBall
+    if self.phaseFrame > self.releaseDelay then
+      self:openForRelease()
+    end
 
   -- ...and out it comes: the ball opens, throws its particle ring, and the
   -- Pokemon un-blends from the ball's OWN colour over fourteen frames --
@@ -326,6 +359,11 @@ function Gen3BallAnim:update()
     self.whiteout = t
     if self.phaseFrame >= n then
       self.monScale, self.monBlend, self.monRise = 1, 0, 0
+      -- g3send1: BATTLER_AFFINE_EMERGE has ended -- the frame
+      -- SpriteCB_PlayerMonFromBall launches the back animation and
+      -- Task_PlayCryWhenReleasedFromBall plays the cry.  The caller reads it
+      -- once (BattleState gen3BackAnimSendOut).
+      self.emerged = true   -- g3send1
       -- ...and IF IT SPARKLES, the animation is not over.  The cartridge runs
       -- the sparkle as its own task while the battle carries on; this engine
       -- has one object per send-out, so it holds the object open instead.
@@ -488,7 +526,8 @@ function Gen3BallAnim:estimate()
     local s = self.send
     local n = (self.sendOut == "opponent") and (s.foeWait or 16)
               or (s.frames or 25)
-    n = n + (s.fadeFrames or 14)
+    n = n + (s.fadeFrames or 14) + (self.hold or 0)   -- g3send2: + the intro's wait
+    if (self.releaseDelay or 0) > 0 then n = n + self.releaseDelay + 1 end   -- g3send2
     -- a shiny holds the screen for its own sparkle afterwards
     if self.shiny then n = n + Gen3BallAnim.shinyFrames() end
     return n

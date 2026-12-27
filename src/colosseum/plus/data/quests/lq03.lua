@@ -9,7 +9,8 @@
 -- legends/LegendField `legendDouse`) -> MOLTRES in the open doorway -> KILNER's double battle, SUNNY DAY as the doors
 -- open (LegendPhase start rule) -> snag (kilner2 = the rematch without MOLTRES after a snag-then-loss) / knock-out ->
 -- 3.7: a STOKER holds it once more (Lv 53) after Wes has left the depot and come back -> OLD HENNICK's CHARCOAL.
-local GATE = { all = { { discFlag = 1101 }, { badges = 3 } } }
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq03.asked" }, { flag = "lq03k.asked" }, { credits = true } } } -- cpcred1 (Mew / Mewtwo first: see lq01.lua)
+local GATE = { all = { { discFlag = 1101 }, { badges = 3 }, FIRST } } -- cpcred1: + FIRST
 -- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
 -- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
 -- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if

@@ -13,6 +13,28 @@ local BootTrace = require("src.core.BootTrace")
 -- required up here beside the rest of the launcher's own modules -- unlike
 -- src/mods/LauncherMods.lua, which reaches for love.filesystem and stays lazy.
 local ModGens = require("src.mods.ModGens")
+-- andimp1: required at boot so it is here when the game archive is not
+-- (src/core/SourceHealth.lua: Android purges <cache>/game.love).
+local SourceHealth = require("src.core.SourceHealth")
+
+-- andimp1: the import worker module (src/import/RomImportTask.lua) through a
+-- guarded require.  It is loaded lazily, on the first import -- which on
+-- Android is right after the Files picker returns, the moment the game archive
+-- is most likely to have been purged -- and a raise here was the reported
+-- "module 'src.import.RomImportTask' not found" crash.  When the archive is
+-- gone the player is told so (and _importSourceLost stops the caller from
+-- falling through to the in-process path, whose requires would fail the same
+-- way); any other failure returns nil so the caller's no-worker path runs.
+local function importTaskModule(self)
+  local mod, err = SourceHealth.require('src.import.RomImportTask')
+  if mod then return mod end
+  local why = SourceHealth.explain(err)
+  if why and self then
+    self._importSourceLost = true
+    if self.setError then pcall(self.setError, self, why) end
+  end
+  return nil, err, why
+end
 
 local RomImporter = {}
 RomImporter.__index = RomImporter
@@ -1367,6 +1389,8 @@ local function markerFor(version)
   -- gen5-windows-v1: the font record's `frames` (the menu window, /a/0/0/5 tileset 9
   -- palette 3) and the menu cursor glyph (`symbols`, src/import/Gen5Cursor.lua)
   -- gen5-gym-fx-v1: gen5_gym_fx (Gen5GymFxArt), the gym gimmicks' models
+  -- gen5-gym-fx-v2: ...and arc 150, the Elite Four's ride models (-- bwlifts2)
+  -- gen5-gym-fx-v3: ...and arc 150's camera paths m24..m27 (`cams`) (-- bwlifts4)
   -- gen5-building-anim-v1: the building packs' animations (Gen5BuildingAnim:
   -- set.animations / set.bw / BTP0 frames) and the 0x127..0x12E link names
   -- gen5-door-camera-v1: constants.gen5DoorCameras, the door camera's zone
@@ -1435,11 +1459,15 @@ local function markerFor(version)
   -- gen5-form-personal-v1: gen5_forms rows (personal 650+, reached through
   -- the species record's +0x1C, arm9 0x0201AFD4) carry their own learnsets
   -- from /a/0/1/8; read by Gen45FormData through Gen4Forms.definition
-  if version == "black" or version == "white" then revision = "gen5-form-personal-v1:gen5-form-sprites-v1:gen5-dex-area-v1:gen5-cgear-v1:gen5-field-parts-v11:gen5-script-link-v23:gen5-marts-bp-v1:gen5-door-camera-v1:gen5-building-anim-v1:gen5-npc-ranges-v1:gen5-gym-fx-v1:gen5-starter-v6:gen5-moveanim-v2:gen5-facilities-v1:gen5-musical-v2:gen5-field-fx-v1:gen5-title-v1:gen5-naming-v1:gen5-maps-v1:gen5-battle-bag-v1:gen5-town-map-v2:gen5-xtransceiver-v1:gen5-shop-art-v1:gen5-windows-v1:ds-back-throw-v1:gen5-encounter-fx-v4:gen5-floor-layers-v2:gen5-money-v12:gen5-egg-moves-v1:gen5-buyer-v1:gen5-egg-hatch-v1:" end
+  if version == "black" or version == "white" then revision = "gen5-form-personal-v1:gen5-form-sprites-v1:gen5-dex-area-v1:gen5-cgear-v1:gen5-field-parts-v11:gen5-script-link-v23:gen5-marts-bp-v1:gen5-door-camera-v1:gen5-building-anim-v1:gen5-npc-ranges-v1:gen5-gym-fx-v3:gen5-starter-v6:gen5-moveanim-v2:gen5-facilities-v1:gen5-musical-v2:gen5-field-fx-v1:gen5-title-v1:gen5-naming-v1:gen5-maps-v1:gen5-battle-bag-v1:gen5-town-map-v2:gen5-xtransceiver-v1:gen5-shop-art-v1:gen5-windows-v1:ds-back-throw-v1:gen5-encounter-fx-v4:gen5-floor-layers-v2:gen5-money-v12:gen5-egg-moves-v1:gen5-buyer-v1:gen5-egg-hatch-v1:" end  -- bwlifts4: gym-fx v3
   -- emerald-trade-scene-v3 / firered-trade-scene-v1: the in-game trade
   -- sequence's art (extractTradeScene, gen3_trade_art) -- without it special
   -- 257 falls back to the bare swap, so both Gen 3 caches re-import once
-  if version == "emerald" then revision = "emerald-trade-scene-v3:" end
+  -- e3ds23 emerald-e3ds-art-v1: gen3_e3ds_art (Gen3E3dsArt) -- the SUNNY_CLOUDS
+  -- cloud and the surfing rows' GET ON / OFF frames the voxel mod draws
+  -- e3ds27 emerald-e3ds-art-v2: + gen3_e3ds_art.backAnims (sSpeciesToBackAnimSet,
+  -- sBackAnimationIds, sBackAnimNatureModTable) for the voxel mod's IDLE TAUNTS
+  if version == "emerald" then revision = "emerald-trade-scene-v3:emerald-e3ds-art-v2:" end   -- e3ds27 (was e3ds23 v1)
   -- firered-multichoice-v2: constants.gen3Multichoice runs past FireRed's
   -- unreadable MULTICHOICE_48 (65 lists, was 48): the Direct Corner's TRADE /
   -- COLOSSEUM (50) and JOIN / LEAD (63) lists, the Seagallop ferries
@@ -2242,6 +2270,14 @@ local VERSION_REQUIRED_FILES = {
     "assets/generated/ui/item_pc_frlg.png",
     "assets/generated/ui/bag_male_item_pc.png",
   },
+  -- g3anim1 (user decision 2026-12-25): THE BATTLE FRONTIER'S WORDS.  Without
+  -- gen3_frontier_speech (268d72c8) nothing crashes, but every Frontier
+  -- trainer says "NAME: ...", the tents' and the Pike's NPC boxes come up
+  -- blank, the Tower's multi-partner candidates say nothing and the Pyramid's
+  -- post-battle hints vanish.  Emerald only: it is the only Gen 3 cartridge
+  -- with a Frontier, so a FireRed cache is never sent back to re-import for
+  -- it.  Read from the player's own ROM at import time; nothing shipped.
+  emerald = { "data/generated/gen3_frontier_speech.lua" }, -- g3anim1
 }
 
 -- WHAT A GEN 4 IMPORT MUST HAVE PRODUCED.
@@ -4242,7 +4278,11 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     -- ONE ARCHIVE PER VERSION where creating files is what costs (the PS5).
     -- Red's cache is never packed (see CacheFs "THE PACKED CACHE").
     local packed=CacheFs.packedMode() and info.cachePrefix~=''
-    local task=require('src.import.RomImportTask').new({action='extract',version=version,
+    -- andimp1: guarded; a vanished game archive is reported, not crashed on
+    local TaskMod, taskErr = SourceHealth.require('src.import.RomImportTask')
+    local lostWhy = not TaskMod and SourceHealth.explain(taskErr)
+    if lostWhy then CacheFs.releasePack(info.cachePrefix); dropStagedRom(); error(lostWhy, 0) end
+    local task=TaskMod and TaskMod.new({action='extract',version=version,
       generation=info.generation,module=colosseumImport and 'src.colosseum.ColosseumImport' or xdImport and 'src.xd.XdImport' or zeldaImport and 'src.zelda.ZeldaImport' or modules[info.generation],manifest=manifest,
       prefix=info.cachePrefix,root=CacheFs.root(),path=self.romPath,bytes=info.generation<4 and self.romData or nil,clear=true,recovery=self.importRecovery,
       packed=packed})
@@ -4483,7 +4523,9 @@ end
 function RomImporter:_beginRomProbe(bytes,path,name)
   self:_acknowledgeInterruptedImport()
   self.importRecovery=require('src.import.ImportRecovery').begin(name or path,nil,require('src.import.CacheFs').root())
-  local task=require('src.import.RomImportTask').new({action='verify',bytes=bytes,path=path,recovery=self.importRecovery})
+  local TaskMod=importTaskModule(self) -- andimp1: was the reported crash (RomImporter.lua:4398)
+  if not TaskMod then return self._importSourceLost and true or false end
+  local task=TaskMod.new({action='verify',bytes=bytes,path=path,recovery=self.importRecovery})
   if not task then return false end
   self.probeTask=task;self.probePath=path;self.probeName=name
   self.workState='working';self.importing=GameVersion.VERSIONS[self.tab] and self.tab or nil
@@ -4601,7 +4643,9 @@ function RomImporter:_scanRomSources(paths)
 end
 
 function RomImporter:_beginRomScan(paths)
-  local task=require('src.import.RomImportTask').new({action='scan',paths=paths,sizes=ROM_SIZES})
+  local TaskMod=importTaskModule(self) -- andimp1
+  if not TaskMod then return self._importSourceLost and true or false end
+  local task=TaskMod.new({action='scan',paths=paths,sizes=ROM_SIZES})
   if not task then return false end
   self.scanTask=task;self.workState='working';self.status='Checking cartridges'
   self.progress=0;self.detail='';self.importing=nil
@@ -4709,7 +4753,9 @@ function RomImporter:_advanceRomQueue()
   end
 
   q.index = (q.index or 0) + 1
-  if require('src.import.RomImportTask').available() then
+  local TaskMod = importTaskModule(self) -- andimp1
+  if self._importSourceLost then self._romQueue = nil; return end
+  if TaskMod and TaskMod.available() then
     q.active=nextUp
     -- A save-directory entry is named relative to the save directory, and the
     -- worker opens it with io.open, which resolves against the process's
@@ -5436,6 +5482,7 @@ function RomImporter:_importSave(version, source)
       .. GameVersion.info(version).displayName .. " ROM before importing a save." }
     return
   end
+  if require("src.ui.GcSaveUI").gameOf(version) then require("src.ui.GcSaveUI").takePick(self, version, source); return end -- gcsave2: an Android / iOS / desktop pick on the Colosseum / XD page (a GameCube save, or an export's base)
   local ok, res = require("src.import.SaveFileIO").importToSlot(source, version)
   if ok then
     self:_refreshSlots(version)
@@ -5452,8 +5499,7 @@ end
 function RomImporter:chooseSaveImport(version)
   if self.workState == "working" then return end
   if GameVersion.isZelda(version) then return end
-  if GameVersion.isColosseum and GameVersion.isColosseum(version) then return end
-  if GameVersion.isXd and GameVersion.isXd(version) then return end -- xd1: no .sav import / export for XD yet
+  if require("src.ui.GcSaveUI").gameOf(version) then return require("src.ui.GcSaveUI").chooseImport(self, version, { pickFile = pickFile, chooseFileByExt = chooseFileByExt }) end -- gcsave2: Colosseum / XD import a GameCube save (.gci / memory card)
   if self.ios and love.system.getPickedFile then
     self.iosPendingKind = "sav"
     self.iosPendingVersion = version
@@ -5552,8 +5598,7 @@ end
 function RomImporter:exportSave(version)
   if self.workState == "working" then return end
   if GameVersion.isZelda(version) then return end
-  if GameVersion.isColosseum and GameVersion.isColosseum(version) then return end
-  if GameVersion.isXd and GameVersion.isXd(version) then return end -- xd1: no .sav import / export for XD yet
+  if require("src.ui.GcSaveUI").gameOf(version) then return require("src.ui.GcSaveUI").chooseExport(self, version, { pickFile = pickFile, chooseFileByExt = chooseFileByExt, createFile = function(name) if not love.system.createFile then return false end releaseForPicker(); return love.system.createFile(name, love.filesystem.getSaveDirectory()) and true or false end }) end -- gcsave2: Colosseum / XD export a Dolphin .gci
   local ok, res = require("src.import.SaveFileIO").exportActiveSlot(version)
   if not ok then
     self.saveNotice[version] = { ok = false, text = tostring(res) }
@@ -6015,6 +6060,7 @@ function RomImporter:gamepadpressed(_, button)
   -- (sticks and dpad are position-independent) and click on nothing.
   local action = GamepadMap.mapGamepadButton(button)
   do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").gamepadpressed(self, button) end); if okD and usedD then return end end -- discord1: D-pad / A / B in the Discord menu
+  do local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").gamepadpressed(self, button) end); if okG and usedG then return end end -- gcsave2: the GameCube save import / export modal
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").gamepadpressed(self, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ modal / Y opens it
   if action == "a" then
     -- Instant click at the virtual pointer (same path as a mouse/touch tap).
@@ -7702,6 +7748,7 @@ function RomImporter:draw()
   end
 
   pcall(function() require("src.ui.colosseum.plus.PlusLauncher").draw(self) end) -- plus: the COLOSSEUM+ slot modal
+  pcall(function() require("src.ui.GcSaveUI").draw(self) end) -- gcsave2: the GameCube save import / export modal
   pcall(function() require("src.ui.online.DiscordBadge").draw(self) end) -- discord1: Discord chip (top right) + its menu
   -- Gamepad virtual cursor (drawn last so it sits above the CRT overlay).
   self:_drawPadCursor()
@@ -7783,6 +7830,7 @@ end
 
 function RomImporter:mousepressed(x, y, button)
   do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").mousepressed(self, x, y, button) end); if okD and usedD then return end end -- discord1: Discord chip / menu
+  do local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").mousepressed(self, x, y, button) end); if okG and usedG then return end end -- gcsave2: the GameCube save import / export modal
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").mousepressed(self, x, y, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ button / modal
   if self._rename then return end -- the rename modal swallows all clicks
   -- The add-index prompt swallows clicks too, except its PASTE button: a
@@ -8342,6 +8390,7 @@ function RomImporter:keypressed(key)
   if self.workState == "working" then return end
   do local okK, usedK = pcall(function() return require("src.ui.colosseum.GfxLauncherKeys").keypressed(self, key) end); if okK and usedK then return end end -- gfx: keyboard on the Colosseum graphics rows
   do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").keypressed(self, key) end); if okD and usedD then return end end -- discord1: F2 opens the Discord menu; arrows / Enter / Esc in it
+  do local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").keypressed(self, key) end); if okG and usedG then return end end -- gcsave2: the GameCube save import / export modal
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").keypressed(self, key) end); if okP and usedP then return end end -- plus: COLOSSEUM+ modal / P opens it
   do local okO, usedO = pcall(function() return require("src.ui.online.LauncherKeys10").keypressed(self, key) end); if okO and usedO then return end end -- online: PgUp / PgDn (Ctrl+Tab) change the sidebar section (keyboard reaches the Online Hub)
   if key == "return" or key == "space" or key == "kpenter" then
@@ -9174,6 +9223,8 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   elseif version == "renegadeplatinum" then accent = PAL.chipRenegadeTop
   elseif version == "colosseum" then accent = PAL.chipPlatinumTop
   elseif version == "xd" then accent = PAL.chipBlackTop -- xd1
+  -- the Zelda tabs wear chipEmerald (tab row above); same accent here -- tfail1
+  elseif version == "alttp" or version == "minishcap" then accent = PAL.chipEmeraldTop -- tfail1
   end
   local romState, romDetail, romBtnLabel, romBtnEnabled, romProgress
   if locked then
@@ -9279,6 +9330,7 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
       if sl.id == activeId and sl.exists then sfExportEnabled = true; break end
     end
     if zelda then sfImportEnabled, sfExportEnabled = false, false end
+    if zelda and info and info.engine ~= "zelda" then sfImportEnabled, sfExportEnabled = ready and true or false, (ready and require("src.ui.GcSaveUI").canExport(version)) and true or false end -- gcsave2: Colosseum / XD import / export GameCube saves
   end
   local sfNotice = (not locked) and self.saveNotice[version] or nil
   local sfHintText, sfHintCol
@@ -9286,6 +9338,8 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
     sfHintText, sfHintCol = sfNotice.text, (sfNotice.ok and PAL.green or PAL.red)
   elseif locked then
     sfHintText, sfHintCol = "Not available yet.", PAL.warning
+  elseif zelda and info and info.engine ~= "zelda" then
+    sfHintText, sfHintCol = require("src.ui.GcSaveUI").hint(version, self.android), PAL.warning -- gcsave2
   elseif zelda then
     sfHintText, sfHintCol = "Saves for this game live in the save slots.", PAL.warning
   elseif self.android then
@@ -9454,7 +9508,8 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   -- SAVE SLOT card (right column, or stacked below Play when single-column).
   -- Skip only when the version is absent from GameVersion (no save backend).
   local slotNaturalH = 0
-  if not locked then
+  local gcNoSlots = info ~= nil and (info.engine == "colosseum" or info.engine == "xd") -- gcsave3: Colosseum / XD keep their own saves (in-game slots, GameCube import/export in SAVE FILES) - no cartridge SAVE SLOT card ("0 slots")
+  if not locked and not gcNoSlots then -- gcsave3
     if twoCol then
       _, slotNaturalH = self:_drawSaveSlotPanel(version, rightX, bodyTop, colW, bodyH, paged)
     else

@@ -39,6 +39,32 @@
 local M = {}
 
 M.LINES = { ENTER = 20450, IS = 20451, CALLED = 20435 }
+-- xdsnag4: ONLY THE PLAYER's SIDE enters Reverse Mode. FROM CODE: 0x802266F4 mode 0 returns early unless 0x80203F20(mon)
+-- holds - 0x801F44B8(0, mon) finds the mon's trainer, 0x801FD2E0 (0x801FE2E8 -> 0x801FD36C) == 0 on it, i.e. the
+-- player's side (RECONSTRUCTED name of that trainer test). The port tested every battler with a shadowId, and the foes'
+-- Shadow POKeMON carry one (XdBattle's deck rows): a foe at a full gauge (level 0) rolled the table's level-0 chance (6 %
+-- in column 3) after each of its moves. Also read there: status 8 (0x802025F0(mon, 8)) blocks it too (ported, xdsnag5: M.awake5).
+-- XDSNAG4_REV=0 = before (any Shadow battler).
+M.PLAYER_ONLY4 = true
+do local e = os.getenv and os.getenv("XDSNAG4_REV"); if e == "0" then M.PLAYER_ONLY4 = false end end
+-- (pure) may battler m of battle b enter Reverse Mode by side (the player's side = b.sides[1])
+function M.sideOk4(b, m)
+  if not M.PLAYER_ONLY4 then return true end
+  for _, x in ipairs(b and b.sides and b.sides[1] and b.sides[1].party or {}) do if x == m then return true end end
+  for _, x in ipairs(b and b.sides and b.sides[1] and b.sides[1].active or {}) do if x == m then return true end end
+  return false
+end
+-- xdsnag5: STATUS 8 = SLEEP. 0x802266F4 mode 0 also returns when 0x802025F0(mon, 8) holds; the shared battle engine's
+-- status 8 is sleep (Colosseum's Hyper Mode entry 0x8022EDEC tests the same "not asleep (status 8)", and its mode 2 clears
+-- "sleep (8)" - src/colosseum/battle/Hyper45.lua), so an asleep Shadow POKeMON's turn ("fast asleep") never rolls the table.
+-- RECONSTRUCTED: the status-number mapping is Colosseum's (same engine); XD's own status table not re-read. XDSNAG5_REV=0 = before.
+M.SLEEP5 = true
+do local e = os.getenv and os.getenv("XDSNAG5_REV"); if e == "0" then M.SLEEP5 = false end end
+-- (pure) may battler m roll Reverse Mode by status (not asleep)
+function M.awake5(m)
+  if not M.SLEEP5 then return true end
+  return not (m and m.status == "slp")
+end
 M.STEP_UNITS = 7.0  -- xd9: READ - 0x8014F918 adds the move to an accumulator and fires a step each 7.0 units (r2 - 0x61C4)
 M.STEPS = 0x100     -- 0x801ED174: steps >= 0x100 -> action 1
 M.stats = { actions = 0, entries = 0, calls = 0, steps = 0 }
@@ -144,7 +170,7 @@ function M.install()
     local r = oAct(b, a, ev, say)
     local x = b.xd7
     local m = a and a.mon
-    if x and m and m.shadowId and R.alive(m) and not m.reverse7 then
+    if x and m and m.shadowId and R.alive(m) and not m.reverse7 and M.sideOk4(b, m) and M.awake5(m) then -- xdsnag4: the player's side only; xdsnag5: not asleep
       local mem = memberOf(m)
       local cur, max = (mem and mem.heart) or m.heartPts, (mem and mem.heartMax) or m.heartMax
       local row = x.rows and x.rows[m.shadowId]

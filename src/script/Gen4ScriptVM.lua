@@ -459,7 +459,9 @@ L.fadescreen = function(ins, s)
   emit(s, { "g4_fade", ins.args[3], ins.args[1], ins.args[2], ins.args[4] })
 end
 L.waitfadescreen = function(_, s) emit(s, { "g4_wait_fade" }) end
-L.waittime = function(ins, s) emit(s, { "wait", ins.args[1] }) end
+-- -- gen45wait1: FIELD FRAMES, not engine ticks -- the cartridge's script VM steps
+-- 30 times a second (Gen4Commands.g4_wait_frames has the trace and the switch)
+L.waittime = function(ins, s) emit(s, { "g4_wait_frames", ins.args[1] }) end
 
 L.addobject = function(ins, s) emit(s, { "g4_show_object", ins.args[1] }) end
 L.removeobject = function(ins, s) emit(s, { "g4_hide_object", ins.args[1] }) end
@@ -1658,8 +1660,9 @@ L.removepokemonpreview = rows("g4_pokemon_preview_remove", 0)
 -- ShakeObject <id, times, speed, x, z> / FlickerObject <id, times, delay>:
 -- MapObject_Shake / _Flicker -- held for as long as the cartridge's task
 -- runs (times x speed / times x delay frames)
-L.shakeobject = function(ins, s) emit(s, { "g4_object_effect_wait", ins.args[2], ins.args[3] }) end
-L.flickerobject = function(ins, s) emit(s, { "g4_object_effect_wait", ins.args[2], ins.args[3] }) end
+-- -- g45wait2: + which task (their lengths differ) and the object id
+L.shakeobject = function(ins, s) emit(s, { "g4_object_effect_wait", ins.args[2], ins.args[3], "shake", ins.args[1] }) end
+L.flickerobject = function(ins, s) emit(s, { "g4_object_effect_wait", ins.args[2], ins.args[3], "flicker", ins.args[1] }) end
 L.getpartymonnature = rows("g4_party_mon_nature", 2)
 L.buffernaturename = rows("g4_buffer_nature_name", 2)
 L.buffermonnicknamefrompc = rows("g4_buffer_pc_nickname", 2)
@@ -4434,6 +4437,9 @@ require("src.script.HgssPokeathlonCommands").install(L)
 require("src.script.HgssPokeathlonShops").install(L)
 -- Black / White's gym animations (0x185, 0x187-0x189): src/script/Gen5GymFxCommands.lua
 require("src.script.Gen5GymFxCommands").install(L)
+-- Black / White's script fades (0x1AD..0x1B0, 0x1B5..0x1B8, wait 0x1B1), the
+-- SE stop 0xA7 and the SE wait 0xA8: src/script/Gen5FadeCommands.lua  -- bwlifts4
+require("src.script.Gen5FadeCommands").install(L)  -- bwlifts4
 -- the lifts' ride and current-floor window (Platinum PlayElevatorAnimation /
 -- ShowCurrentFloor, HGSS ElevatorAnim / ElevatorCurFloorBox):
 -- src/script/Gen4LiftCommands.lua

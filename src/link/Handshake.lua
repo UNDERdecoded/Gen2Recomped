@@ -43,6 +43,8 @@ function Handshake.mods(game)
                         affectsLink = manifest.affects_link ~= false,
                         language = manifest.language == true,
                         runRules = manifest.run_rules == true }
+    mods[#mods].online = require("src.online.ModSets").classOf(manifest, mod) -- onlmods1: cosmetic / gameplay / offline (older builds ignore it)
+    if mods[#mods].online == "cosmetic" then mods[#mods].affectsLink = false end -- onlmods2: a (verified) cosmetic mod never enters the link fingerprint / linkModified, so a voxel / shader / HUD mod without "affects_link": false still meets, trades and battles lockstep as vanilla
   end
   table.sort(mods, function(a, b) return tostring(a.id) < tostring(b.id) end)
   return mods
@@ -186,6 +188,21 @@ function Handshake.onlineAllowed(game)
   return #Handshake.onlineBlockers(game) == 0
 end
 
+-- onlmods1: the OFFICIAL / relayed online gate since 2026-12-26 ("the official
+-- servers work with mods"): only mods whose manifest says "online":
+-- "offline-only" keep an install offline; cosmetic mods never matter and
+-- gameplay mods ride hello.modset and are matched per pair (ModSets).
+-- onlineAllowed above stays the strict vanilla test for code that wants it.
+function Handshake.officialBlockers(game) -- onlmods1
+  local ok, MS = pcall(require, "src.online.ModSets")
+  if not ok then return Handshake.onlineBlockers(game) end
+  return MS.blockers(game)
+end
+
+function Handshake.officialAllowed(game) -- onlmods1
+  return #Handshake.officialBlockers(game) == 0
+end
+
 -- the link features this build offers; a hello's list is intersected with
 -- the peer's (Handshake.features), so a client without `world` still trades
 Handshake.FEATURES = { "trade", "battle" }
@@ -221,14 +238,36 @@ function Handshake.hello(game, mode, opts)
     battleFingerprint = Fingerprint.battle(game and game.data, mods),
     nonce = opts and opts.nonce or nil,
     mapSet = opts and opts.mapSet or nil,
+    -- onlmods2: this build matches each map by RoomShare ("<id>~<sig>"), so a
+    -- world lets in a sister version with another map set (older builds
+    -- ignore the key; an older hello without it still needs the same set)
+    roomShare = (opts and opts.mapSet) and require("src.online.world.RoomShare").VERSION or nil,
     -- RUN MODES (src/runmodes/RunModes.lua): what kind of run the peer is
     -- playing (Nuzlocke / Soul Link / randomizer); nil on a normal save
     runModes = require("src.runmodes.RunModes").summary(game),
+    -- onlmods3: the randomizer's DATA signature (nil = vanilla data); trades /
+    -- battles need it equal (SeedCode.linkOk), seeing each other never does
+    runSig = (function()
+      local okS, SC = pcall(require, "src.runmodes.SeedCode")
+      local rm = game and game.save and game.save.runModes
+      return okS and SC.linkSig(rm) or nil
+    end)(),
     -- the online look (src/online/world/Avatar.lua): gender + `av`, so a link
     -- battle can show this player's own front pic in their colours.  Older
     -- builds ignore the key.
     look = Handshake.look(game),
+    -- onlmods1: the GAMEPLAY mod set (id + version + content hash; cosmetic
+    -- mods only as a count) two players are matched on (src/online/ModSets)
+    modset = Handshake.modset(game),
   }
+end
+
+function Handshake.modset(game) -- onlmods1
+  local ok, set = pcall(function()
+    local MS = require("src.online.ModSets")
+    return MS.wire(MS.build(game))
+  end)
+  return ok and set or nil
 end
 
 function Handshake.look(game)
@@ -322,6 +361,21 @@ local function decide(localHello, remoteHello)
   end
   if pair.timeCapsule then
     return "timecapsule", "time_capsule", pair
+  end
+  -- onlmods1: two current builds with different GAMEPLAY mod sets: trade
+  -- (every mon checked by the receiver), never a battle -- even when the
+  -- data fingerprint happens to agree (a stat editor writes no data)
+  if localHello.modset ~= nil and remoteHello.modset ~= nil then
+    local okMS, MS = pcall(require, "src.online.ModSets")
+    local okB, battleOk = false, false
+    if okMS and MS.battleCompatible then okB, battleOk = pcall(MS.battleCompatible, localHello, remoteHello) end -- onlmods2
+    if okMS and not MS.compatible(localHello, remoteHello) and okB and battleOk then
+      pair.modClassic = true -- onlmods2: only COLOSSEUM+-style entries differ: battle under the base game's rules, trades checked per mon
+    elseif okMS and not MS.compatible(localHello, remoteHello) then
+      pair.modMismatch, pair.battle = true, false
+      if (tonumber(localHello.gen) or 1) <= 2 then return "subset", "mod_mismatch", pair end
+      return "family", "mod_mismatch", pair
+    end
   end
   if remoteHello.fingerprint == localHello.fingerprint then
     return "full", nil, pair
@@ -434,6 +488,11 @@ function Handshake.describe(localHello, remoteHello, verdict, mode)
   local lines = {}
   local peer = (remoteHello and remoteHello.name) or "THEY"
   local _, reason = decide(localHello or {}, remoteHello)
+  if reason == "mod_mismatch" then -- onlmods1: name the gameplay mods that differ
+    local MS = require("src.online.ModSets")
+    local _, mdiff = MS.compatible(localHello, remoteHello)
+    return MS.describe(mdiff, mode, peer)
+  end
   if verdict == "refused" and reason == "peer_v2" then
     -- v3: a Gen 3+ game against an older build
     wrap(lines, "The other game is")

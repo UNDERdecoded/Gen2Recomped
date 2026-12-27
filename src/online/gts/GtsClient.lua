@@ -132,6 +132,7 @@ function GtsClient.new(opts)
     game = opts.game,
     tid = opts.tid,
     nationalDex = opts.nationalDex,
+    runSig = opts.runSig, -- onlmods4: randomizer DATA signature (SeedCode.linkSig; nil = vanilla data)
     onEvent = opts.onEvent,
     state = "connecting",
     pending = {},       -- rid -> { cb, at, type }
@@ -162,6 +163,11 @@ function GtsClient.forGame(game, opts)
     game = opts.game or GameVersion.get(),
     tid = tonumber(player.id) or tonumber(player.trainerId) or 0,
     nationalDex = CompatRules.hasNationalDex(save),
+    runSig = (function() -- onlmods4
+      local okS, SC = pcall(require, "src.runmodes.SeedCode")
+      local okL, sig = pcall(function() return okS and SC.linkSig(save and save.runModes) or nil end)
+      return okL and sig or nil
+    end)(),
     onEvent = opts.onEvent, log = opts.log,
   }
 end
@@ -193,7 +199,8 @@ function GtsClient:hello()
   self.state = "hello"
   self.helloAt = self.clock
   self:_send({ type = "gts_hello", player = self.player, name = self.name,
-               game = self.game, tid = self.tid, nationalDex = self.nationalDex == true })
+               game = self.game, tid = self.tid, nationalDex = self.nationalDex == true,
+               runSig = self.runSig }) -- onlmods4
 end
 
 function GtsClient:ready() return self.state == "ready" end
@@ -351,7 +358,13 @@ function GtsClient:_receive(msg)
   local MonCodec = require("src.online.MonCodec")
   local CompatRules = require("src.online.CompatRules")
   local myHello = { gen = MonCodec.genOf(self.data), game = self.game,
-                    family = CompatRules.familyOf(self.game), nationalDex = self.nationalDex }
+                    family = CompatRules.familyOf(self.game), nationalDex = self.nationalDex, runSig = self.runSig } -- onlmods4
+  if type(msg.fromHello) == "table" and not require("src.online.gts.GtsRules").runOk(msg.fromHello, myHello)
+     and msg.kind ~= "returned" then -- onlmods4: another randomizer's data (an own deposit coming back is fine)
+    self.claiming[id] = nil
+    self:_emit({ type = "mail_error", mailId = id, text = "That POKeMON comes from other randomizer data (another SEED CODE)." })
+    return
+  end
   if type(msg.fromHello) == "table" then
     local okR, whyR = CompatRules.canReceive(msg.mon, myHello, msg.fromHello)
     if not okR then

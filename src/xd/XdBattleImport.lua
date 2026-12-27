@@ -133,6 +133,8 @@ function B.deck(s)
       d.shadow[i] = { flags = byte(s, o + 1), catch = byte(s, o + 2), lv = byte(s, o + 3), mon = u32(s, o + 4),
         gauge = u16(s, o + 8), moves = { u16(s, o + 0x0C), u16(s, o + 0x0E), u16(s, o + 0x10), u16(s, o + 0x12) } }
       d.shadow[i].rev = byte(s, o + 0x15) -- xd7: +0x14 u8, the Reverse Mode chance column (0x8013EAD4 reads it through the Shadow record's +0x40; RECONSTRUCTED link)
+      d.shadow[i].used = byte(s, o + 4) -- xdcache35 (cache 35, xdpost2): +0x03 u8, bit 7 = the row is in use (0x8014BFA8 counts these for 43.64; XdPost2.shadowTotal)
+      d.shadow[i].miss = byte(s, o + 0x16) -- xdcache35 (cache 35, xdpost2): +0x15 u8, not 0 = marks a miss even when the player did not win (0x80209998 / 0x801F2434; XdPost2.marksMiss)
     end
   end
   return d

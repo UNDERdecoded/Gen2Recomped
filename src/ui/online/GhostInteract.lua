@@ -23,7 +23,25 @@ local REASONS = {
   ["not here"] = "%s is not here.", ["no answer"] = "%s didn't answer.",
   ["too soon"] = "Wait a moment first.", ["already asking"] = "You already asked someone.",
   left = "%s left.", cancelled = "Cancelled.",
+  ["mods differ"] = "%s has other gameplay mods: you can trade, but not battle.", -- onlmods1
+  ["seed differs"] = "%s plays another randomizer seed: trades and battles need the same SEED CODE (OPTIONS, RANDOMIZER).", -- onlmods3; onlmods6: no ">" (the Game Boy font has none: it drew a blank)
 }
+GhostInteract.REASONS = REASONS -- onlmods3: tests read the lines
+
+-- onlmods3: do this player and `pid` play different randomizer DATA? (roster `rs`; nil = vanilla data)
+function GhostInteract.seedDiffers(c, pid)
+  local me, them = c and c.members[c.you], c and c.members[pid]
+  if not (me and them) then return false end
+  return (me.rs or "") ~= (them.rs or "")
+end
+
+-- onlmods1: do this player and `pid` run different GAMEPLAY mod sets? (the host's
+-- w_join / roster carry each member's ModSets.shortKey as `mk`; cosmetic mods never count)
+function GhostInteract.modsDiffer(c, pid)
+  local me, them = c and c.members[c.you], c and c.members[pid]
+  if not (me and them) then return false end
+  return (me.mk or "") ~= (them.mk or "")
+end
 
 local function world() return require("src.online.world.OnlineWorld") end
 
@@ -48,6 +66,10 @@ function GhostInteract.open(game, pid)
   self.name = c:nameOf(pid)
   self.rows = { { label = "TRADE", mode = "trade" }, { label = "BATTLE", mode = "battle" },
                 { label = "CANCEL" } }
+  if GhostInteract.modsDiffer(c, pid) then -- onlmods1: say it up front; the host refuses the battle invite anyway
+    self.modsDiffer = true
+    self.rows[2].label = "BATTLE (MODS)"
+  end
   game.stack:push(self)
   -- onlinebusy1: a player talking to someone, in a scene, a battle or a
   -- menu is not asked: one short line, no menu
@@ -77,7 +99,7 @@ end
 
 function GhostInteract:say(text, seconds)
   self.message = text
-  self.messageLeft = seconds or 1.6
+  self.messageLeft = math.max(seconds or 1.6, #tostring(text or "") / 18) -- onlmods6: long refusals stay up long enough to read (A / B still close)
   self.rows = nil
 end
 
@@ -141,6 +163,8 @@ function GhostInteract:update(dt)
       local m = c.members[self.pid]
       if not m then self:say(("%s left."):format(self.name)) return end
       if m.busy then self:say(require("src.online.world.WorldBusy").line(self.name)) return end
+      if row.mode == "battle" and GhostInteract.modsDiffer(c, self.pid) then self:say(REASONS["mods differ"]:format(self.name), 2.6) return end -- onlmods1
+      if (row.mode == "battle" or row.mode == "trade") and GhostInteract.seedDiffers(c, self.pid) then self:say(REASONS["seed differs"]:format(self.name), 3.2) return end -- onlmods3
       if c:invite(self.pid, row.mode) then
         self.kind, self.mode = "waiting", row.mode
         self.seenAnswer = s.lastAnswer
@@ -170,14 +194,20 @@ function GhostInteract:draw()
   local lh = st:lineHeight()
   local boxW = math.min(W - 8, 152)
   local x = math.floor((W - boxW) / 2)
+  -- onlmods6: a long line (the SEED CODE / mods refusals) grows the box upward and stays on screen;
+  -- short ones keep the old 3-line spot
+  local function textY(text)
+    local h = WorldUi.textHeight and WorldUi.textHeight(st, boxW, text) or (lh * 3 + 12)
+    return math.max(2, math.min(H - (lh * 3 + 16), H - h - 4))
+  end
   if self.message then
-    WorldUi.drawText(st, x, H - (lh * 3 + 16), boxW, self.message)
+    WorldUi.drawText(st, x, textY(self.message), boxW, self.message) -- onlmods6
     return
   end
   if self.kind == "waiting" then
     local text = self.accepted and "Linking up..." or
       ("Waiting for %s...\n(B: cancel)"):format(self.name)
-    WorldUi.drawText(st, x, H - (lh * 3 + 16), boxW, text)
+    WorldUi.drawText(st, x, textY(text), boxW, text) -- onlmods6
     return
   end
   local title

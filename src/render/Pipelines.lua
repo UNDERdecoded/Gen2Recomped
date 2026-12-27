@@ -432,6 +432,76 @@ function Pipelines.update(dt)
       close()
     end
   end
+  Pipelines.watchWorldExit()   -- voxfix1
+end
+
+-- ------- voxfix1: BACK TO THE FLAT WORLD ON FRESH GPU OBJECTS
+--
+-- Player report (PC, Red / Yellow / Gold): after voxel mode was switched OFF
+-- the flat map came back scrambled -- tree tiles drawn over the walkable
+-- paths -- on one laptop, never on another with the same ROM. The flat path
+-- resumes on the tile atlas textures and window SpriteBatches it built before
+-- the 3D pass ran; on the failing driver one of those GPU objects no longer
+-- holds what it was built with after a session of 3D rendering, and nothing
+-- on the CPU side can see that. So the moment a world pipeline lets go of the
+-- world pass, the Game Boy map is rebuilt from scratch -- the same proven
+-- route a COLORS change takes (PaletteFX.setMode): every cached atlas and
+-- map dropped, the live map reloaded in place (player, NPCs and music kept).
+-- One map load, once per switch-off; nothing changes while the mode is on.
+local lastWorld = nil
+function Pipelines.refresh2D(reason)
+  local okG, GameVersion = pcall(require, "src.core.GameVersion")
+  if not (okG and (GameVersion.isGen1() or GameVersion.isGen2())) then return false end
+  local Game = package.loaded["src.core.Game"]
+  local ow = Game and Game.overworld
+  if not (ow and ow.map and ow.reloadMap) then return false end
+  local ok, err = pcall(function()
+    require("src.render.TileRenderer").invalidate()
+    require("src.world.MapLoader").invalidateAll()
+    ow:reloadMap(ow.map.id, "pipeline-off")
+  end)
+  Logger.info("world pass back to the flat map after %s: tiles rebuilt%s",
+              tostring(reason), ok and "" or (" -- FAILED: " .. tostring(err)))
+  return ok
+end
+
+function Pipelines.watchWorldExit()
+  local ok, now = pcall(Pipelines.worldPipeline)
+  if not ok then now = nil end
+  if lastWorld and not now then Pipelines.refresh2D(lastWorld) end
+  lastWorld = now
+end
+
+-- ------- voxfix1: A NOTE ON SCREEN when a mode the player switched on cannot
+-- run (e.g. voxel mode refused by its GPU self-test). Drawn over the finished
+-- frame by Renderer:endFrame; `notice(nil)` clears it.
+local noticeText, noticeUntil = nil, 0
+function Pipelines.notice(text, seconds)
+  noticeText = text
+  local now = love and love.timer and love.timer.getTime and love.timer.getTime() or 0
+  noticeUntil = now + (seconds or 5)
+end
+
+function Pipelines.noticeText()
+  if not noticeText then return nil end
+  local now = love and love.timer and love.timer.getTime and love.timer.getTime() or 0
+  if now > noticeUntil then noticeText = nil end
+  return noticeText
+end
+
+function Pipelines.drawNotice(w, h)
+  local text = Pipelines.noticeText()
+  if not text then return end
+  local g = love.graphics
+  local font = g.getFont()
+  local tw = font:getWidth(text)
+  local th = font:getHeight()
+  local x = math.floor((w - tw) / 2)
+  local y = math.floor(h - th * 3)
+  g.setColor(0, 0, 0, 0.8)
+  g.rectangle("fill", x - 8, y - 6, tw + 16, th + 12)
+  g.setColor(1, 1, 1, 1)
+  g.print(text, x, y)
 end
 
 -- A pipeline may run this frame when it is switched on, has not thrown, and

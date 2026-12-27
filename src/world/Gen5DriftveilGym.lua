@@ -93,17 +93,54 @@ local function publish(ow, run, save)
       if not run.levelSet[lvl] then lvl = run.bottom end
       -- (passable as well as hidden: the lifts' rail blockers are BURIED,
       -- which keeps a hidden object in the way -- Collision.entityAbsent)
+      -- -- bwdrift1: and back as they were, not shown: the rail blockers are
+      -- hidden-but-solid (buried), and clearing both drew each as a bare
+      -- sprite-0 box (the tan squares on every level visited a second time)
       if lvl ~= run.level then
         if not npc.hidden or not npc.passable then
+          run.hidden[npc] = run.hidden[npc] or { hidden = npc.hidden, passable = npc.passable } -- bwdrift1
           npc.hidden, npc.passable = true, true
-          run.hidden[npc] = true
         end
       elseif run.hidden[npc] then
-        npc.hidden, npc.passable = nil, nil
+        local was = run.hidden[npc] -- bwdrift1
+        if type(was) == "table" then npc.hidden, npc.passable = was.hidden, was.passable
+        else npc.hidden, npc.passable = nil, nil end
         run.hidden[npc] = nil
       end
     end
   end
+end
+
+-- -- bwdrift1: A TRAINER OF ANOTHER LEVEL DOES NOT SEE YOU. Black's sight test
+-- (ov21 0x21AE348's four direction tests) wants "the same grid height"; the
+-- port's checkTrainerSight has no height test on a Gen 5 map, so a trainer
+-- one level down (hidden here, as every person of another level is) spotted
+-- the player standing beside its cell on the level above -- trainer 16 (level
+-- 40, at (15,23)) from the arrival platform's (15,24), and five more cells
+-- (scratch_claude/gen5/bwdrift1 sight.lua). Asked by checkTrainerSight.
+-- -- bwdrift1: the level a cell is ground on -- the highest walkway over it,
+-- else a lift standing there, else Clay's floor (nil: none of them)
+function G.levelAt(gl, save, x, z, set, bottom)
+  if not (gl and x and z) then return nil end
+  local best
+  for _, s in ipairs(gl.strips or {}) do
+    if inside(s, x, z) and (not best or s.level > best) then best = s.level end
+  end
+  if best then return best end
+  for _, l in ipairs(gl.lifts or {}) do
+    if inside(l, x, z) then return G.liftHeight(save, l) end
+  end
+  return bottom
+end
+
+function G.offLevel(ow, npc) -- bwdrift1
+  local run = ow and ow.gen5LiftRun
+  if not (run and npc) then return false end
+  if run.hidden and run.hidden[npc] then return true end
+  local lvl = npc.def and npc.def.gen5Level
+  if lvl == nil then return false end
+  if not run.levelSet[lvl] then lvl = run.bottom end
+  return lvl ~= run.level
 end
 
 function G.attach(ow, save, continuing)
@@ -112,6 +149,13 @@ function G.attach(ow, save, continuing)
   if not (gl and save) then return nil end
   local set, bottom = levels(gl)
   local level = continuing and tonumber(save.bwClayLevel) or gl.start or 50
+  -- -- bwdrift1: a continue on a save that never carried the level (made
+  -- before it was kept, or converted from a cartridge save) stands the player
+  -- on the level whose walkway or lift is under them, not the lobby level --
+  -- which walled them in wherever they had saved below it
+  if continuing and save.bwClayLevel == nil and ow.player then
+    level = G.levelAt(gl, save, ow.player.cellX, ow.player.cellY, set, bottom) or level
+  end
   local run = { gl = gl, level = level, levelSet = set, bottom = bottom or -59 }
   -- the lifts' places on arrival (the entry script the overlay runs:
   -- Gen5Field reads its set / clear run into `initial`) -- not on a continue

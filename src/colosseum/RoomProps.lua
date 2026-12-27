@@ -110,7 +110,9 @@ function P.build(dat, env)
   for _, si in ipairs(order) do
     local set = sets[si]
     local show = env.branchVis and require("src.colosseum.models.BranchVis32").showJoints(dat, set) or nil -- xd32c: XD only (XdImport opts.branchVis32): the HIDDEN joints a BRANCH track shows
+    Scene._p4props = true -- xdplay4: shape-anim PObjs of a prop set are skipped (HsdScene SHAPE_SKIP_P4)
     local ok, res = pcall(Scene.fromJObj, dat, set.root, { texDecode = false, skin = true, showHidden = show })
+    Scene._p4props = nil -- xdplay4
     if ok and res and #res.meshes > 0 then
       local bytes, info = Cmdl.build(res, function(tex) return env.texture(tex.image) end)
       if info and info.joints and info.joints > 0 then

@@ -350,8 +350,8 @@ function WorldMenu:activate(row)
   elseif act == "start" then
     if self.hostPublic then
       local okH, Handshake = pcall(require, "src.link.Handshake")
-      if okH and not Handshake.onlineAllowed(self.game) then
-        self.notice = "An open world needs an\nunmodded game. Pick FRIENDS."
+      if okH and not (Handshake.officialAllowed or Handshake.onlineAllowed)(self.game) then -- onlmods1: only offline-only mods keep a world private
+        self.notice = "An offline-only mod is on.\nPick FRIENDS." -- onlmods1
         return
       end
     end

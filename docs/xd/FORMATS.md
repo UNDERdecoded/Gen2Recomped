@@ -2141,3 +2141,22 @@ run of the same battle with every sequence's record starts logged (out/log_m4b.t
   / 4.115; EARTHQUAKE 0x1D9 -> 0x1DA 0.540 / 0.496, -> hit 0x540 1.003 / 1.000; BRICK BREAK 0x3B9 -> hit 1.305 / 1.249.
   (The snag steps keep Xd40Bfx's measured units.) Dolphin's BRICK BREAK on METAGROSS played wzx_kawarawari_damage4
   (0x36D); the port plays wzx_kawarawari_damage (0x364): the damage..damage4 choice is not ported.
+
+## XD-NPCS-1: the save's field snapshot (sub-block 15) and CONTINUE's characters (-- xdnpc1)
+- Sub-block 15 of the decrypted slot (length 0xC800; RAM 0x8048A2C0 after CONTINUE) = the field the player saved in:
+  header 'ANSW' ... u16 room id at +0x18, then chunks; the 'FLOR' chunk (+0x2305 on the cards seen: 'FLOR', u32 0x5DC,
+  u32 0x15, ...) holds the field characters as 0x62-byte records (group u32 = the room's GIRI group, id u32 = REL row,
+  position, flags) after the player chars (0x64 / 0x65 / 0x68 / 0x69). Sub-block 1 (trainer) +0x93C holds x, y, z too.
+- RAM field characters: [r13 - 0x4264] base, [r13 - 0x4268] count, 0x1B0 each (lookup 0x80297854: +0 active,
+  +0x14 group, +0x18 id), +0xC 0x01010001 shown / 0x01000000 hidden, +0x80 / +0xA8 position.
+- Dolphin (kit xd/npc1): CONTINUE builds the characters FROM the FLOR records (a record's x edited in the card moved that
+  character in RAM); the header's room / magic are not checked. With the FLOR tag cleared the game builds the room from
+  its REL rows + setup (D7_out 990: group 0x8DC rows 0 / 1 = the port's two NPCs; M3_shrine_1F 280: group 0x46 rows 0 / 1
+  both hidden = the port's none). Cards exported over a base save from another room showed the base save's M5_labo_2F
+  characters (group 0x7C0) in every room; GcSave.patch now clears the FLOR tag when it writes an XD room (GcXdField).
+- The camera rule (Xd34Cam) at D7_out (44, 16): RAM A 237.591 / B 50 / C 1.593 = the port's 237.59 / 50 / 1.5927.
+- CONTINUE's spot = sub-block 1 +0x93C (a card with FLOR cleared and +0x93C = (470, 0, -3) continued at (470, 0, -3));
+  GcSave reads it as r.spot and writes it back, GcSavePort maps it to / from the port's at.x / y / z.
+- Side effect seen with FLOR cleared: the room's camera rows table ([r13 - 0x4D1C] count) stays 0 after CONTINUE, so the
+  camera is a default one (D7_out: A 0, B 30, fov 41.5) until the next floor load; rebuilding the FLOR records for the
+  room (instead of clearing the tag) would avoid it - the 0x62-byte record layout is not mapped yet.

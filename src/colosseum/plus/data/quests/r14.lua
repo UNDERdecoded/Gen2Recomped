@@ -4,7 +4,7 @@
 -- own turn-off. It opens with E14 THE GLASS LABYRINTH (`e14.asked` or `e14.done`). The road room (plus:road_r14) is joined at both
 -- ends by umbral/R13Road: its a end leads back onto R1 by this mouth, its b end into the labyrinth flats (roomAdds below: a gate at
 -- the flats' south-east, beside E14's own track to R1).
-local OPEN = { any = { { flag = "e14.asked" }, { flag = "e14.done" } } }
+local OPEN = { all = { { any = { { flag = "e14.asked" }, { flag = "e14.done" } } }, { credits = true } } } -- cpcred1: E14 is pre-credits now; the post-game road R14 (Lv 66-75) waits for the credits
 return {
   kind = "quest",
   id = "r14",

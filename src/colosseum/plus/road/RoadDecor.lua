@@ -145,6 +145,7 @@ local function place(st, f, content, ref, x, z, fdeg, scale, collide)
   a.roadDecor = true
   a.pieceRef = ref -- road6: which library piece (tests / the forest trees' proof)
   a.lodKeep = true
+  pcall(require("src.colosseum.plus.foliage.FieldFoliage").attach, f, a, ref, ("%.0f_%.0f"):format(wx, wz)) -- cptrees1: a C+ library tree draws as a leaf-card tree (plus/foliage/FieldFoliage; noMerge)
   if collide ~= false and m.piece and m.piece.coll and m.piece.coll.kind ~= "none" then
     local r = m.piece.coll.r or math.min(m.piece.coll.w or 6, m.piece.coll.d or 6)
     r = math.max(2, math.min(60, r))

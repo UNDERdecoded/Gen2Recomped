@@ -129,6 +129,25 @@ local function scanTargets(room, targets, win, entries)
         elseif o.kind == "water" and o.alive ~= false then
           local list, R0 = {}, (d.r or 24) + 10
           for a = 0, 330, 30 do list[#list + 1] = cellAt(o.x + math.sin(math.rad(a)) * R0, o.z + math.cos(math.rad(a)) * R0) end
+          -- league3: an OUTLINE pool (poly + holes, hm/HmSurf): its shores are along the outline (each vertex 10 u outward)
+          -- and round each island (each hole vertex 10 u inward) - the ring above misses a lake's islets and far shores
+          local function ring(P, out)
+            local cx, cz, n = 0, 0, 0
+            for _, v in ipairs(P) do local vx, vz = v.x or v[1], v.z or v[2]; if vx and vz then cx, cz, n = cx + vx, cz + vz, n + 1 end end
+            if n == 0 then return end
+            cx, cz = cx / n, cz / n
+            for _, v in ipairs(P) do
+              local vx, vz = v.x or v[1], v.z or v[2]
+              if vx and vz then
+                local dx, dz = vx - cx, vz - cz
+                local l = math.sqrt(dx * dx + dz * dz); if l < 1e-6 then l = 1 end
+                local s = out and 10 or -10
+                list[#list + 1] = cellAt(vx + dx / l * s, vz + dz / l * s)
+              end
+            end
+          end
+          if type(d.poly) == "table" then ring(d.poly, true) end
+          for _, hole in ipairs(type(d.holes) == "table" and d.holes or {}) do ring(hole, false) end
           join(list)
         end
       end

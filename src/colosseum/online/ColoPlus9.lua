@@ -129,6 +129,72 @@ function P.cleanHello(h)
   return { v = math.floor(h.v), light = h.light == true or nil }
 end
 
+-- onlmods1: COLOSSEUM+ is GAMEPLAY content (its rules, Shadow set, Light
+-- layer): while a + run is active the hello's modset carries this entry, so
+-- + and vanilla still share worlds and trade (every mon checked by
+-- ColoMonCodec.validate) but only battle a player with the same content.
+-- version = the engine build, hash = the + block's content id.
+P.MODSET_ID = "colosseum_plus" -- onlmods1
+function P.modsetEntry() -- onlmods1
+  if not P.active() then return nil end
+  local okV, Version = pcall(require, "src.core.Version")
+  local v = okV and Version.engine or "?"
+  local h = P.hello() or {}
+  local MS = require("src.online.ModSets")
+  return { id = P.MODSET_ID, version = tostring(v),
+           hash = MS.digest(("colosseum_plus|%s|hello%d|light=%s"):format(tostring(v), tonumber(h.v) or 1, tostring(h.light == true))):sub(1, 16) }
+end
+
+-- onlmods2 (USER 2026-12-26: "colloseum and colloseum+ should be able to play
+-- online together in maps they share"): a + player and a vanilla player
+-- BATTLE under the original game's rules -- the common set both machines
+-- compute alike (the lockstep hash): no Light layer (ColoLight9.battleLight
+-- is off unless both are +), no + battle phases (the link battle's object
+-- carries none of plusObey / plusPhase / umbralPhase / deoxysForms), and
+-- only what the disc has. A + move (PlusMoves 0x200.., the Light moves
+-- 0x210..) the original game can't represent keeps the battle from starting,
+-- with the POKeMON and the move named; + items never ride the wire
+-- (ColoMonCodec drops ids past 1023) and Shadow POKeMON stay out as always.
+P.PLUS_MOVE_LO, P.PLUS_MOVE_HI = 0x200, 0x2FF -- onlmods2: PlusMoves.BASE .. +0xFF
+
+function P.isPlusMove(id) -- onlmods2
+  return type(id) == "number" and id >= P.PLUS_MOVE_LO and id <= P.PLUS_MOVE_HI
+end
+
+-- onlmods2: a + move's screen name ("ROCK CLIMB", "GLEAM RUSH"; else "a COLOSSEUM+ move")
+function P.plusMoveName(id)
+  local nm
+  pcall(function()
+    local PM = require("src.colosseum.plus.PlusMoves")
+    for key, num in pairs(PM.NUM or {}) do if num == id then nm = key:upper():gsub("_", " ") end end
+  end)
+  if not nm then
+    pcall(function()
+      for _, row in ipairs(require("src.colosseum.plus.light.LightData").moves or {}) do
+        if row.num == id then nm = row.name end
+      end
+    end)
+  end
+  return nm
+end
+
+-- onlmods2: the first thing in `entries` ({ member, packet }, ColoLink.mine)
+-- the original game can't play, as the line to show; nil when all can go
+function P.classicBlock(entries, peerName)
+  for _, e in ipairs(entries or {}) do
+    local p = type(e) == "table" and e.packet or nil
+    for _, id in ipairs((p and p.mv) or {}) do
+      if P.isPlusMove(id) then
+        local who = (type(e.member) == "table" and e.member.name) or (p and p.nm) or "A POKeMON"
+        local mv = P.plusMoveName(id)
+        return ("%s knows %s, a HEART OF ORRE move the original game doesn't have. To battle %s, take it out of your party or teach it another move."):format(
+          tostring(who), mv and mv or "a HEART OF ORRE move", tostring(peerName or "this player")) -- cprename1
+      end
+    end
+  end
+  return nil
+end
+
 -- ------------------------------------------------------------ the Light ledger (no gameplay yet)
 
 -- the + run's ledger table (PlusBoot's session state when it has one; else this process's)

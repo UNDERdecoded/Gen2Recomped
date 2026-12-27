@@ -320,18 +320,38 @@ public class GameActivity extends SDLActivity {
         Log.d("GameActivity", "new gamePath: " + gamePath);
     }
 
+    // andimp1: WHERE THE RUNNING GAME LIVES. Stock love-android copies
+    // game.love into getCacheDir() and LOVE mounts that file for the whole
+    // session. Android may purge an app's cache directory at any time (low
+    // storage, "clear cache", cleaner / booster apps) -- typically while the
+    // player is away in the Files picker. PhysFS keeps the zip's directory in
+    // memory but re-opens the archive BY PATH for every file it reads, so after
+    // a purge every Lua module not yet loaded was "not found" (reported:
+    // src.import.LauncherArt in the launcher's draw, src.import.RomImportTask on
+    // return from the ROM picker). getNoBackupFilesDir() is app-private, never
+    // purged by the system and excluded from Auto Backup. Written to a .part
+    // and renamed, so a launch that dies mid-copy never mounts half a zip.
+    static final String GAME_ARCHIVE = "game.love";
+
     private void copyGameInsideArchive() {
         try {
-            // If we have a game.love in our assets folder copy it to the cache folder
-            // so that we can load it from native LÖVE code
             AssetManager assetManager = getAssets();
-            InputStream gameStream = assetManager.open("game.love");
-            String destinationFile = this.getCacheDir().getPath() + "/game.love";
+            InputStream gameStream = assetManager.open(GAME_ARCHIVE);
+            File destination = new File(getNoBackupFilesDir(), GAME_ARCHIVE);
+            File staged = new File(destination.getPath() + ".part");
 
-            if (copyAssetFile(gameStream, destinationFile))
-                gamePath = destinationFile;
-            else
-                gamePath = "game.love";
+            boolean copied = copyAssetFile(gameStream, staged.getPath());
+            boolean published = copied && (!destination.exists() || destination.delete())
+                && staged.renameTo(destination);
+            if (!published) staged.delete();
+            if (published) {
+                gamePath = destination.getPath();
+                // the copy older builds left in the purgeable cache: just space now
+                new File(getCacheDir(), GAME_ARCHIVE).delete();
+            } else {
+                // native LOVE falls back to reading the asset into memory
+                gamePath = GAME_ARCHIVE;
+            }
             storagePermissionUnnecessary = true;
         } catch (IOException e) {
             // There's no game.love in our assets

@@ -414,12 +414,17 @@ local applyFull
 -- is ALREADY in pixels per world pixel (Zoom.scale over Renderer:fitScale,
 -- which measures the drawable), so the closures ctx.drawFx runs were being
 -- scaled for a canvas 2.6x bigger than the one they drew into.
+-- voxfix3: ...and FITTED to the GPU's texture limit / the session's side cap
+-- (Voxel3D.fitSize). The third return is the factor applied (1 untouched); the
+-- FX overlay's display-pixel scale is multiplied by it, and the engine
+-- stretches the smaller canvas to the window like any other.
 local function sceneSize(ctx)
+  local pw, ph = ctx.width, ctx.height
   if love.graphics and love.graphics.getPixelDimensions then
-    local pw, ph = love.graphics.getPixelDimensions()
-    if pw and ph and pw > 0 and ph > 0 then return pw, ph end
+    local w, h = love.graphics.getPixelDimensions()
+    if w and h and w > 0 and h > 0 then pw, ph = w, h end
   end
-  return ctx.width, ctx.height
+  return Voxel3D.fitSize(pw, ph)
 end
 
 local voidFill = { last = nil }
@@ -575,7 +580,7 @@ mod.content.render_pipelines:register("voxel", {
     -- PIXEL resolution (see sceneSize) so the 3D pass is crisp rather than
     -- a magnified low-res image, while the FX closures keep drawing in
     -- world-pixel units.
-    local sw, sh = sceneSize(ctx)
+    local sw, sh, fit = sceneSize(ctx)   -- voxfix3: fit = GPU-limit factor (1 normally)
     -- With AA on, the whole pass runs into a canvas BIGGER than the window
     -- and is folded back down at the end (see AntiAlias).  Nothing between
     -- these two lines knows: every pass in the frame measures itself in the
@@ -602,13 +607,13 @@ mod.content.render_pipelines:register("voxel", {
       ctx.drawFx(function(wx, wy)
                    return Voxel3D.project(wx, Voxel3D.groundY or 0, wy)
                  end,
-                 ctx.scale * AntiAlias.factor())
+                 ctx.scale * AntiAlias.factor() * (fit or 1))   -- voxfix3
       -- the horde's readout rides the same overlay, over the FX: health,
       -- ammunition, the crosshair and the banners, sized in the same
       -- supersampled canvas pixels everything else here is drawn in. A
       -- headset never reaches this line (drawWorld returns the mirror
       -- above) -- lib/VR draws the same HUD onto each eye instead.
-      HordeHud.drawFlat(rw, rh, ctx.scale * AntiAlias.factor())
+      HordeHud.drawFlat(rw, rh, ctx.scale * AntiAlias.factor() * (fit or 1))   -- voxfix3
       Voxel3D.endOverlay()
     end
     -- and back to the window's own size, which is what the engine composites
@@ -953,6 +958,9 @@ schema[#schema + 1] = {
 
 mod.options:define(schema)
 V.gpuMeshing = mod.options:get("voxelGpuMeshing") ~= false
+-- voxfix1: every log.txt names the chip LOVE runs on (an Optimus laptop may
+-- pick its Intel iGPU or its NVIDIA card) and what the voxel path can use
+pcall(function() V.require("GpuReport").describe() end)
 -- Compile/validate the first compute dispatch while the mod is loading,
 -- rather than charging the driver's pipeline warm-up to a walking frame.
 if love.graphics.newComputeShader then

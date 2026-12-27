@@ -392,7 +392,7 @@ end
 function LinkState:offerVanillaRestart()
   local game = self.game
   local loader = game.mods
-  local mods = Handshake.onlineBlockers(game)
+  local mods = Handshake.officialBlockers and Handshake.officialBlockers(game) or Handshake.onlineBlockers(game) -- onlmods1: only "offline-only" mods block now
   local names = {}
   for i, mod in ipairs(mods) do
     if i > 2 then break end
@@ -401,7 +401,7 @@ function LinkState:offerVanillaRestart()
   local list = table.concat(names, ", ")
   if #mods > #names then list = list .. (" +%d"):format(#mods - #names) end
   local text = Strings(
-    "Online play runs\nvanilla for both\nplayers.\fTurn off %s\nand restart?", list)
+    "%s can't\nbe used online.\fTurn it off\nand restart?", list) -- onlmods1: the mod's own "offline-only" choice
   self.game.linkSession = nil
   Runtime.emit("link.ended", { reason = "error" })
   self:closeLinkJobs()
@@ -1083,8 +1083,8 @@ function LinkState:chooseMenu(id)
   elseif id == "join" then
     self:openJoinList()
   elseif id == "short" or id == "tournament" then
-    -- the relay meets strangers: vanilla play on both ends
-    if not Handshake.onlineAllowed(self.game) then
+    -- the relay meets strangers: gameplay mods are matched per pair (ModSets), only offline-only mods stop it -- onlmods1
+    if not Handshake.officialAllowed(self.game) then -- onlmods1
       self:offerVanillaRestart()
       return
     end
@@ -1453,7 +1453,7 @@ function LinkState:startJoin(invite)
       return self:fail(Strings("CAN'T JOIN"),
         Strings("Short codes use the relay, and the relay is off in the settings."))
     end
-    if not Handshake.onlineAllowed(self.game) then
+    if not Handshake.officialAllowed(self.game) then -- onlmods1
       self:offerVanillaRestart()
       return
     end

@@ -142,7 +142,9 @@ function O.valueText(e, doc)
   if e.id ~= "nextgen" and e.section == "NEXT-GEN" and not GS.get(doc, "nextgen") then s = s .. "  (MODE OFF)" end
   -- round 9: a row NEXT-GEN STYLE = REMASTER sets (until it is changed by hand)
   local R = GS.REMASTER and GS.REMASTER[e.id]
-  if R ~= nil and GS.get(doc, "nextgen") and GS.get(doc, "ngStyle") == "remaster" and (doc[e.id] == nil or doc[e.id] == GS.PERSONAL_DEFAULTS[e.id]) then
+  local okOs, osN = pcall(function() return love.system.getOS() end) -- ngdefault1: phones' own defaults
+  local pd = GS.personalDefaults and GS.personalDefaults(okOs and osN or "Windows") or GS.PERSONAL_DEFAULTS -- ngdefault1
+  if R ~= nil and GS.get(doc, "nextgen") and GS.get(doc, "ngStyle") == "remaster" and (doc[e.id] == nil or doc[e.id] == pd[e.id]) then
     s = "REMASTER: " .. GS.label(e.id, R)
   end
   -- round 6: the surface-map cache's size on disk

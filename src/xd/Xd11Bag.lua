@@ -130,6 +130,7 @@ function M.draw(ui, bag, L)
     local raw = okX and it and it.d and X20.pm(f, it.d)
     if raw then help = X20.flat(raw) end
   end
+  if u.battle1 and not id then help = text(f, 15010, "Return to the battle.") end -- xdbag1: the battle's bag (XdBag1; Dolphin bg2 f630)
   if u.help46 then help = u.help46 end -- xd46m: the item window's question (Xd46Bag)
   if u.move46 then help = text(f, 15021, "Move where?") end -- xd46m: MOVE (Xd46Bag)
   if #list > 0 and not u.help46 and not u.sell49 --[[ xd49m: not in the mart's SELL ]] then pcall(require("src.xd.Xd46Bag").drawMoveSort, ui, bag, L, ox, oy, s) end -- xd46m (xd47m: not under the item window / the quantity prompt - Dolphin t47 f661 / 841): X MOVE / R SORT (window 0x2C elements 199 .. 206)

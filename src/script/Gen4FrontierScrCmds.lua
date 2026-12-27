@@ -81,7 +81,12 @@ function Commands.fr_player_gfx(ctx, dest)
 end
 
 function Commands.fr_wait(ctx, frames)
-  ctx.runner.waitingFrames = math.max(1, tonumber(frames) or 1)
+  -- -- gen45wait1: the frontier VM's WaitTime (Pt ov104 0x0222FD18) is the field one's
+  -- shape (one count a run, done at 0) and every Gen 4 application steps at 30 Hz
+  -- (Gen4Commands.g4_wait_frames): field frames, plus the one-run tail
+  local n = math.max(1, tonumber(frames) or 1)
+  if Commands.g4FieldTicks then n = math.max(1, Commands.g4FieldTicks(n, 1)) end
+  ctx.runner.waitingFrames = n
   ctx.runner:yield()
 end
 
@@ -200,6 +205,9 @@ function Commands.fr_fade(ctx, fadeType, steps, framesPerStep)
   if not sc then return end
   local t = math.floor(tonumber(fadeType) or 0)
   local n = math.max(1, math.floor(tonumber(steps) or 6) * math.max(1, math.floor(tonumber(framesPerStep) or 1)))
+  -- -- g45wait2: the frontier's FadeScreen (Pt ov104 0x0222FF90) is StartScreenFade too, stepped
+  -- by the 30 Hz main loop: N + 2 passes (Gen4Commands.g4FadeLevels)
+  if Commands.G45_WAIT2 and Commands.g4FieldTicks then n = math.max(1, Commands.g4FieldTicks(n, 2)) end
   sc.fadeTarget = (t % 2 == 0) and 1 or 0
   sc.fadeStep = 1 / n
   sc.fade = sc.fade or 0

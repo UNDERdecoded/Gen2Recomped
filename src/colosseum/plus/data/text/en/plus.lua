@@ -12,9 +12,9 @@ return {
     tab_light = "LIGHT POKeMON appear after the base story. Nothing here yet.",
     tab_eras = "The ERAS (Celebi's journeys) come after the base story. Nothing here yet.",
     tab_lore = "Notes on Orre you find will gather here. Nothing here yet.",
-    first_notice = "COLOSSEUM+: see the P*DA JOURNAL for where + people wait (Phenac City, after the arrival).",
+    first_notice = "HEART OF ORRE: see the P*DA JOURNAL for where + people wait (Phenac City, after the arrival).", -- cprename1
     journal = "JOURNAL",
-    journal_desc = "COLOSSEUM+ quests: where they stand and what comes next.",
+    journal_desc = "HEART OF ORRE quests: where they stand and what comes next.", -- cprename1
     npc_fallback = "...Sorry, I've lost my train of thought. Come back a little later?", -- plusux1: a + person whose talk script is missing (plus/ux/ContentSafety)
   },
 }

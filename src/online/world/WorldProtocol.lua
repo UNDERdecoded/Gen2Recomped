@@ -106,7 +106,7 @@ P.REFUSALS = {
   family = "That world is for another game.",
   mapset = "That world's maps are not this game's.",
   refused = "The two games can't link.",
-  modded = "This world only lets in unmodded games.",
+  modded = "A mod that is offline-only is on: turn it off to join.", -- onlmods1: cosmetic + gameplay mods are let in (an older host still sends its own text)
   version = "Update the game to join this world.",
   closed = "The host closed the world.",
   timeout = "No answer from the host.",
@@ -203,11 +203,28 @@ function P.cleanName(s)
   return P.cleanText(s, P.NAME_MAX)
 end
 
+-- onlmods5: SHOW MY LOCATION off (w_hello / w_look `noloc`): the host tells
+-- only players on the same map where this member is; everyone else gets this
+-- map instead (no real map id looks like it: no ghost is drawn, PLAYERS says
+-- HIDDEN). Same string as PlaceNames.HIDDEN_MAP.
+P.HIDDEN_MAP = "?hidden" -- onlmods5
+
+-- onlmods5: `pos` as `viewer` may be told it (nil viewer / shown / same map: the real one)
+function P.posFor(m, viewer, same)
+  local pos = m and m.pos
+  if not (pos and m.noloc) or m == viewer then return pos end
+  local vp = viewer and viewer.pos
+  if vp and (same or function(a, b) return a == b end)(vp.m, pos.m) then return pos end
+  return { m = P.HIDDEN_MAP, x = 0, y = 0, f = "down", mv = "walk", d = pos.d, s = pos.s }
+end
+
 -- the public part of a member record (what other members are told)
-function P.publicMember(m)
-  return { pid = m.pid, name = m.name, tid = m.tid, look = m.look, pos = m.pos,
+function P.publicMember(m, viewer, same) -- onlmods5: + viewer / same (SHOW MY LOCATION: P.posFor)
+  return { pid = m.pid, name = m.name, tid = m.tid, look = m.look, pos = m.noloc and P.posFor(m, viewer or false, same) or m.pos, -- onlmods5
            host = m.pid == P.HOST_PID or nil, busy = m.busy or nil,
-           v = m.verified or nil } -- priv1: the name is the hub-verified account name (WorldVis)
+           v = m.verified or nil, -- priv1: the name is the hub-verified account name (WorldVis)
+           mk = m.mk or nil, -- onlmods1: short tag of the member's gameplay mod set (ModSets.shortKey; nil = none)
+           rs = m.rs or nil } -- onlmods3: the member's randomizer data signature (SeedCode.linkSig; nil = vanilla data)
 end
 
 return P

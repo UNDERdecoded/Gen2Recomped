@@ -591,6 +591,18 @@ function LH.worldFor(pong, version)
   local list = LH.hubWorlds(pong)
   if #list == 0 then return nil end
   if not version then return list[1].code, list[1] end
+  -- onlmods2: SISTER VERSIONS SHARE ONE WORLD (Gold / Silver / Crystal,
+  -- HG / SS, B / W, R / B / Y, R / S / E, FR / LG, D / P / Pt: CompatRules'
+  -- link family): the first world of our family in the hub's order, so a
+  -- hub with a "gold" and a "crystal" world still puts both players in one
+  -- (RoomShare matches each map; WorldHost lets the other map set in)
+  do
+    local okC, CR = pcall(require, "src.online.CompatRules")
+    local mine = okC and CR.familyOf(version) or nil
+    if mine then
+      for _, w in ipairs(list) do if w.game and CR.familyOf(w.game) == mine then return w.code, w end end
+    end
+  end
   for _, w in ipairs(list) do if w.game == version then return w.code, w end end
   local okV, GameVersion = pcall(require, "src.core.GameVersion")
   local fam = okV and GameVersion.family and GameVersion.family(version) or nil

@@ -298,6 +298,7 @@ function X6.natives(s, nat)
   end
   ar[16] = function(_, _, n) return arr(n)[A(n, 1)] or 0 end
   ar[17] = function(_, _, n) arr(n)[A(n, 1)] = A(n, 2); return 0 end
+  if require("src.xd.XdArr1").ON then require("src.xd.XdArr1").natives(s, nat) end -- xdarr1: class 7 FROM CODE (initial ARRY values, bounds, length / cursor); XDARR1=0 = the two above
 end
 
 -- ---- records: foes met, Shadow POKeMON snagged ------------------------------------------------
@@ -345,10 +346,15 @@ function X6.install(XS)
     return nat
   end
   pcall(function() require("src.xd.XdCut1").install(XS) end) -- xdcut1: 35.50 scripted walk / run speed (0x802996B0); XDCUT50=0 = before
+  pcall(function() require("src.xd.XdPlay1").install(XS) end) -- xdplay1: XD's talk test (0x802A3444) and press segment (0x8014FF50); XDPLAY1=0 = the Colosseum guess
+  pcall(function() require("src.xd.XdPlay2").install(XS) end) -- xdplay2: the follower / partner characters (GIRI group 0 0x65 / 0x68 / 0x69: models 0x80151C90, talk_follower 0x8029912C); XDPLAY2=0 = before
+  pcall(function() require("src.xd.XdFieldShadow1").install() end) -- xdshadow1: the field characters' cast shadows (the game's GSmodel shadow: room / follow light, 384 tex); XDFSHADOW1=0 = the port's blob
+  pcall(function() require("src.xd.XdFieldLight1").install() end) -- xdlight1: the field characters lit by the room's light sets (the game never loads a character DAT's own set; 0x800EDC74); XDFLIGHT1=0 = before
   local oLoad = XS.loadRoom
   XS.loadRoom = function(s, rec)
     if not s.shop then s.shop = X6.shop(s) end
     s.arr6, s.in27 = nil, nil
+    if require("src.xd.XdArr1").ON then s.arr6 = require("src.xd.XdArr1").lazy(s) end -- xdarr1: arrays seeded from the room script's ARRY on first look-up
     pcall(X6.floorSong, s, rec)
     local r = oLoad(s, rec)
     pcall(X6.hookBag, s)
@@ -407,7 +413,9 @@ function X6.install(XS)
         rr.species, rr.level, rr.snagged, rr.seen = m.species, m.level, true, true
         rr.room = battle.f.rec and battle.f.rec.archive
         st.snags[m.shadowId or 0] = rr
-        for _, mem in ipairs(st.party or {}) do
+        local mems = {}; for _, mem in ipairs(st.party or {}) do mems[#mems + 1] = mem end
+        for _, bx in ipairs(st.boxes or {}) do for _, mem in pairs(bx.mons or {}) do mems[#mems + 1] = mem end end -- xdpost3: a full party sends the snag to the PC (MIROR B. x2c: boxed MAKUHITA had no heart gauge -> never opened / purified)
+        for _, mem in ipairs(mems) do
           if mem.shadow == m.shadowId then
             if not mem.heart then mem.heart = m.heartPts end
             mem.heartMax = mem.heartMax or m.heartPts -- xd7: the full gauge (0x8013F00C)

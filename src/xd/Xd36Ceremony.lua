@@ -43,12 +43,28 @@ M.DIVE_CAM_RATE = tonumber(os.getenv and os.getenv("XD36DIVECAM") or "") -- kit 
 -- of the height, slightly above the centre; the purified view a little lower and closer) - RECONSTRUCTED (fitted by eye)
 M.CLOSE_AT = { 0, 16.7 + 8 + 19.2, 188.8, 0, 16.7 + 8, 0, 25 } -- xd36c10: 1.6 x farther (fitted when the members were 1.8 x; since r7 they are at the code's size, ~2.8 for TEDDIURSA, and filled the shot: Dolphin c3 +296 shows about a quarter of the height)
 M.AFTER_AT = { 0, 16.7 + 7 + 11.2, 166.4, 0, 16.7 + 7, 0, 25 } -- xd36c10: the same 1.6
+-- xd36c22: THE SPHERE = the x119 generator's particles (descriptor 16: size 7 -> 13 -> 24 over 95 frames, alpha 255; 14 its
+-- faint halo, alpha 50), NOT the rec-1 model (that is the crossing orbit arcs). Kit A/B (XD36HIDE22 model / ptcl / d14 / d16;
+-- kit chamber1 out/c22a_sbs_ab.jpg, out/c22b_d14d16.jpg). The particle draw multiplies a billboard's size by the generator's
+-- scale = CLS[size class] (0x801D42C4 -> 0x8016BB68; Xd37Fx.scaleFor): TEDDIURSA's class scale is 0.75, which the
+-- ceremony left out (sizes at the member's 2.77 only) - the sphere / streams were 1 / 0.75 = 1.33 x Dolphin's (c21: 1.07 ..
+-- 1.38 by eye). Sizes now x member scale x CLS; the places keep the member scale (the aura, Xd36Chamber.AURA_GENCLS, chose
+-- the other split by eye: places at CLS, sizes at the member's). FROM CODE: 0x801D42C4 = CLS (c12) and the draw's size x
+-- the generator scale (SeqPlayer1 fx r4); RECONSTRUCTED: the member scale on both (seen, c22d). XD36SEQCLS=0 = before.
+M.SEQ_CLS22 = not (os.getenv and os.getenv("XD36SEQCLS") == "0")
+function M.sizeScale22(k, cls) return (k or 1) * ((M.SEQ_CLS22 and tonumber(cls)) or 1) end -- (pure) xd36c22: the sequence particles' draw-size factor
+-- xd36c22: the sequence's type-4 colour record (target 1, 40,40,40 = 0.31) darkened the WHOLE hologram stage from +416 on,
+-- so its floor arcs (the white ring) and the ramp streak (white, C8F0FF slots) went grey. Dolphin c3 +416 .. +1000 keeps the
+-- ring and streak bright and the floor unchanged (out/c22_dring.jpg): the battle stage's colour (0x801D87B0: the room's
+-- model sets) is not the chamber's hologram. RECONSTRUCTED (seen). XD36STAGETINT=1 = before.
+M.STAGE_TINT22 = os.getenv and os.getenv("XD36STAGETINT") == "1" or false
+M.HIDE22 = os.getenv and os.getenv("XD36HIDE22") or nil -- xd36c22: kit A/B only - "model" hides the sequence's rec-1 model (opts.extra), "ptcl" its generators (drawSeq); nil = both drawn
 M.SEQ_LAYER2 = true -- xd36c11: the sequence's particles drawn into the members' layer (see M:draw)
 M.BOX_CENTRE = true -- xd36c11: the sequence's generators at the box centre (head flag 0x4000)
 M.SEQ_SCALE = true -- xd36c10: the sequence's generators at the member's scale (see M:draw)
 M.HOLO_PHASES = true -- xd36c10: the close look / purified view / line keep the hologram's layer (Dolphin c3: the POKeMON stays pale and see-through through the sequence too)
 M.MAX_SEQ = 30
-M.SEQ_DELAY = 40 -- xd36c12: wzx_relive_main starts ~40 frames after the overview returns (Dolphin c3: the sphere first shows at +416, the frame-170 streams are out at +601; r11 started it at +376 and ran ~40-45 frames early). RECONSTRUCTED (measured)
+M.SEQ_DELAY = tonumber(os.getenv and os.getenv("XD36SEQDELAY") or "") or 32 -- xdch23: 40 -> 32. Dolphin c3 dump frames one by one (kit xd/ch23 out/h3_dol_birth.jpg): the bubble fades in at +409 (none at +408); the port, filmed with one tick per drawn frame (FIXDT), started at +416 - the 40 was fitted on shots that landed 3-10 ticks late (c22d's "+416" was fr 426). XD36SEQDELAY=40 = before. -- xd36c12: wzx_relive_main starts ~40 frames after the overview returns (Dolphin c3: the sphere first shows at +416, the frame-170 streams are out at +601; r11 started it at +376 and ran ~40-45 frames early). RECONSTRUCTED (measured)
 -- xd36c3: READ (start.dol 0x80087EEC, the ceremony): sound 0x5A3; wait for the stage's second copy; song row 0x5A8 + SE 0x5A7;
 -- camera cam_r_hole_rl_rl_start from frame 0, not looped (0x801971C8); the stage's clip 3 (the port's clip 4: the port
 -- counts the game's clips from 1) once; 0x8001FE18 waits 0.3 s -> Michael hidden (0x800F7CBC(rinto, 0)); waits 6.0 s ->
@@ -258,8 +274,10 @@ function M:draw(L, ox, oy, s)
       local screen, tints, stageTint = SP().colours({ e.s })
       opts.tint, opts.stageTint, opts.screen = tints and tints[e.a], stageTint, screen
     end
+    if M.STAGE_TINT22 == false then opts.stageTint = nil end -- xd36c22: the hologram stage keeps its light through the sequence (see M.STAGE_TINT22)
     opts.extra = function(vp, view)
       if not e then return end
+      if M.HIDE22 == "model" then return end -- xd36c22 (kit A/B)
       local MM = require("src.colosseum.render.ModelMesh")
       local mon = Xm.mon(f, self.m.species)
       local k = mon and mon.scale36 or 1 -- the sequence's models at the hologram POKeMON's scale, about its feet
@@ -277,6 +295,13 @@ function M:draw(L, ox, oy, s)
   local e = self.e
   local drawSeq
   drawSeq = function(vp, ox, oy)
+    if M.HIDE22 == "ptcl" then return end -- xd36c22 (kit A/B)
+    local hid22 -- xd36c22 (kit A/B): HIDE22 "d<n>" draws the generator without descriptor n's particles
+    if type(M.HIDE22) == "string" and M.HIDE22:match("^d%d+$") then
+      local want = tonumber(M.HIDE22:sub(2)); hid22 = {}
+      for _, sy in ipairs(e.s.systems or {}) do for _, p in ipairs(sy.sys.particles or {}) do if p.d and p.d.idx == want then hid22[#hid22 + 1] = { p, p.size }; p.size = 0 end end end
+    end
+    if hid22 then local h = M.HIDE22; M.HIDE22 = nil; pcall(drawSeq, vp, ox, oy); M.HIDE22 = h; for _, t in ipairs(hid22) do t[1].size = t[2] end; return end
     e.app.vp = vp -- xd36c6: SeqPlayer1.P.draw reads the depth from app.vp (XD-BFX)
     e.app.project = function(_, _, _, px, py, pz)
       local cx = vp[1] * px + vp[2] * py + vp[3] * pz + vp[4]
@@ -289,6 +314,10 @@ function M:draw(L, ox, oy, s)
       local mon = Xm.mon(f, self.m.species)
       local k = mon and mon.scale36 or 1
       e.app.fx1seqs = e.app.fx1seqs or {}; e.s.genScale = k
+      if M.SEQ_CLS22 and mon then -- xd36c22: the draw size x CLS[size class] (see M.SEQ_CLS22)
+        if e.s._cls22 == nil then local okS, ks = pcall(function() return require("src.xd.Xd37Fx").scaleFor({ f = f }, { a = mon }) end); e.s._cls22 = okS and tonumber(ks) or 1 end
+        e.s.genSizeScale = M.sizeScale22(k, e.s._cls22)
+      end
       local CB = require("src.colosseum.battle.Cam36Battle")
       local jw = CB.jointWorld
       -- xd36c11: a sequence with head flag 0x4000 (wzx_relive_main) is placed at the battler's BOX CENTRE (as its camera,

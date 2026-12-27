@@ -44,6 +44,20 @@ P.ENTRIES = { { "shadow", "helpShadow" }, { "memo", "helpMemo" }, { "mailbox", "
 P.OPEN_FRAMES = 24
 P.FADE = 0.35
 
+-- xdnat12: the Shadow Monitor's "Spotted:" place = the room's place name (the common text's area name, Xd20MenuData.placeName,
+-- the same names as window 0x74's LOCATION column and GC-SAVES-10's Dolphin probe: 0x99 M6_out -> GATEON PORT). room = the
+-- archive name (snags[id].room) or a floor id (+0x16 of the save's record, mapped through f.rooms' field.rid). Never a raw id.
+function P.spotPlace(f, room) -- xdnat12
+  if type(room) == "number" then -- xdnat12: a floor id -> its room archive
+    local rid = room; room = nil
+    for _, rec in ipairs(f and f.rooms or {}) do if rec.field and rec.field.rid == rid and rec.archive == rec.name then room = rec.archive; break end end
+  end
+  if type(room) ~= "string" or room == "" then return "?" end
+  local ok, n = pcall(function() return require("src.xd.Xd20MenuData").placeName(f, room) end)
+  if ok and type(n) == "string" and n ~= "" then return n end
+  return "?" -- xdnat12: no area name in the cache -> "?" (as before for no room), never the archive id
+end
+
 local function plain(s, vars)
   s = s or ""
   vars = vars or {}
@@ -127,6 +141,63 @@ function P:shadowRows()
   for id, r in pairs(self.st.snags or {}) do out[#out + 1] = { id = id, r = r } end
   table.sort(out, function(a, b) return a.id < b.id end)
   return out
+end
+
+-- xdnat14: the Shadow Monitor as the game draws it (start.dol, record r = 0x80050DA4(row); state = byte 0 bits 5-7,
+-- 0x8014B2F4: 1 spotted, 2 met in battle, 3 snagged, 4 purified - GC-SAVES-11).
+--   * list row (window 0x6C... list, see gcsave11 sheet): the species' name only (no level); the HEART GAUGE column
+--     reads "Purified" (msg 15204) for state 4, the gauge for state 3, nothing for 1/2.
+--   * detail line 0x800504D8: species (+0x1A) 175 (TOGEPI, Hordel's) -> 15407; else state >= 3 -> 15203
+--     ("Spotted: \1M / Snagged from \1W!"), else 15205 ("Spotted: \1M / Snag failed!") - the SAME line for 1 and 2;
+--     room (+0x16) 0xB5 -> 15408. \1M (var 0x4D) = the room's area name (0x801204F0), none -> msg 15272;
+--     \1W (var 0x57) = the record's trainer name (+0x28).
+-- XDNAT14PDA=0 = the xdnat12 lines (15267 / 15268 / 15269, "SPOTTED" / "SNAGGED" tags, "Lv").
+P.NAT14 = os.getenv("XDNAT14PDA") ~= "0" -- xdnat14
+P.MSG.dSnagged, P.MSG.dPurified, P.MSG.dFailed, P.MSG.dPhenac = 15203, 15204, 15205, 15272 -- xdnat14
+P.MSG.dTogepi, P.MSG.dDownload = 15407, 15408 -- xdnat14
+P.TOGEPI, P.ROOM_DOWNLOAD = 175, 0xB5 -- xdnat14
+
+function P.shadowState(r) -- xdnat14: the record's state 1..4 for a port row
+  if type(r) ~= "table" then return 0 end
+  if r.purified then return 4 elseif r.snagged then return 3 elseif r.seen or r.missed then return 2 end
+  return 1
+end
+
+local function roomRid(f, room) -- xdnat14: an archive name -> its floor id (f.rooms' field.rid); a number stays
+  if type(room) == "number" then return room end
+  for _, rec in ipairs(f and f.rooms or {}) do if rec.archive == room and rec.field and rec.field.rid then return rec.field.rid end end
+  return nil
+end
+
+function P:trainerName(r) -- xdnat14: \1W = the name a card brought in (r.from), else the snagging battle's foe trainer
+  if type(r.from) == "string" and r.from ~= "" then return r.from end
+  local bid, d = tonumber(r.battle), self:battleData()
+  local row = bid and d and d.xd and d.xd.battles and d.xd.battles[bid]
+  local okB, XB = pcall(require, "src.xd.XdBattle")
+  for _, s in ipairs(row and row.sides or {}) do
+    if s.deck and s.deck > 0 and okB and XB.trainer then
+      local okT, t = pcall(XB.trainer, d, s.deck, s.trainer)
+      if okT and t and t.name and t.name ~= "?" and t.name ~= t.dbg then return plain(t.name) end
+    end
+  end
+  return ""
+end
+
+function P:shadowDetail(r) -- xdnat14: -> message id, vars (0x800504D8)
+  local st = P.shadowState(r)
+  local id = (r.species == P.TOGEPI) and P.MSG.dTogepi or (st >= 3 and P.MSG.dSnagged or P.MSG.dFailed)
+  if roomRid(self.f, r.room) == P.ROOM_DOWNLOAD then id = P.MSG.dDownload end
+  local place = P.spotPlace(self.f, r.room)
+  if place == "?" then place = self:msg(P.MSG.dPhenac) end
+  return id, { M = place, W = st >= 3 and self:trainerName(r) or "" }
+end
+
+function P:shadowRow(r) -- xdnat14: -> the row's name, the HEART GAUGE column's text
+  if not P.NAT14 then
+    return self:speciesName(r.species) .. "  Lv" .. tostring(r.level or "?"), r.purified and self:msg(P.MSG.purified) or r.snagged and "SNAGGED" or "SPOTTED"
+  end
+  local st = P.shadowState(r)
+  return self:speciesName(r.species), st == 4 and self:msg(P.MSG.dPurified) or nil
 end
 
 -- ---- the device / the portrait ---------------------------------------------------------------------
@@ -232,12 +303,15 @@ function P:a()
   if (pg.kind == "mailbox" or pg.kind == "mail") then
     if pg.reading then pg.reading = nil else pg.kind = "mail"; self:readMail(pg.sel) end
   end
+  if pg.kind == "shadow" and P.NAT14 and #self:shadowRows() > 0 then pg.detail = true end -- xdnat14: A = window 0x75 (the record's page)
+  if pg.kind == "shadow" and pg.detail then pcall(function() local X46 = require("src.xd.Xd46Pda"); local row16 = self:shadowRows()[pg.sel or 1]; if X46.NAT16NEW and row16 then X46.markViewed(self.st, row16.r) end end) end -- xdnat16: 0x8005102C - opening the row's page clears its "new" bit
 end
 
 function P:b()
   local pg = self.page
   if not pg then return self:close() end
   if pg.reading then pg.reading = nil; if self.opts and self.opts.mail then self.opts.mail = nil; self.page = nil end; return end
+  if pg.detail then pg.detail = nil; return end -- xdnat14: B on the record's page = back to the list
   self.page = nil
 end
 
@@ -258,6 +332,7 @@ function P:gamepadpressed(b)
 end
 function P:touchpressed(_, x, y)
   if self.phase ~= "open" then return true end
+  if self.page and self.page.detail then self:b(); return true end -- xdnat14: a tap on the record's page = back
   for i, r in ipairs(self.rects or {}) do
     if x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then
       local pg = self.page
@@ -602,12 +677,13 @@ function P:draw(L)
       if #list == 0 then self:tx(self:msg(P.MSG.noInfo), px + 14 * u, ly, 18 * u, { 1, 1, 1, 0.7 }) end
       for i, e in ipairs(list) do
         local r = e.r
-        local state = r.purified and self:msg(P.MSG.purified) or r.snagged and "SNAGGED" or "SPOTTED"
-        self:row(i, { x = px + 14 * u, y = ly + (i - 1) * lh, w = pw - 28 * u, h = lh - 4 * u }, self:speciesName(r.species) .. "  Lv" .. tostring(r.level or "?"), i == pg.sel, u, state)
+        local name, state = self:shadowRow(r) -- xdnat14: the game's list row (name only; HEART GAUGE column = Purified / gauge)
+        self:row(i, { x = px + 14 * u, y = ly + (i - 1) * lh, w = pw - 28 * u, h = lh - 4 * u }, name, i == pg.sel, u, state)
       end
       local e = list[pg.sel]
       if e then
-        help = self:msg(e.r.snagged and P.MSG.snagOk or (e.r.seen and P.MSG.snagFail) or P.MSG.spotted, { one = e.r.room or "?" })
+        if P.NAT14 then local id, vars = self:shadowDetail(e.r); help = self:msg(id, vars) -- xdnat14: 0x800504D8's line
+        else help = self:msg(e.r.snagged and P.MSG.snagOk or (e.r.seen and P.MSG.snagFail) or P.MSG.spotted, { one = P.spotPlace(self.f, e.r.room) }) end -- xdnat12: the place name (was the raw room id "M6_out")
       else help = self:msg(P.MSG.helpShadow) end
     end
   end

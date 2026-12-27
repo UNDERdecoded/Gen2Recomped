@@ -387,8 +387,16 @@ end
 local GATE_ALL = { 1, 1, 1, 1 }
 
 function Surf.sendFrame(sh, st)
+  if Surf.sendCache then Surf.sendCache[sh] = nil end -- ngdefault2: raw sends below: the per-part send cache starts over
   local s = st.surf or {}
-  local function send(name, ...) if sh:hasUniform(name) then sh:send(name, ...) end end
+  local GX = package.loaded["src.colosseum.render.gfx.Gfx"] -- ngdefault2: hasUniform once per shader + name (Gfx._hasU)
+  local hu = GX and GX._hasU and GX._hasU[sh]
+  if GX and GX._hasU and not hu then hu = {}; GX._hasU[sh] = hu end
+  local function send(name, ...)
+    local h = hu and hu[name]
+    if h == nil then h = sh:hasUniform(name) and true or false; if hu then hu[name] = h end end
+    if h then sh:send(name, ...) end
+  end
   send("ngPomOn", s.on and s.pom or 0)
   send("ngPomSteps", s.steps or 12)
   send("ngPomShSteps", (s.steps or 12) >= 16 and 8 or 6)
@@ -436,6 +444,29 @@ function Surf.isBackdrop(model)
   return b
 end
 
+-- ngdefault2: the per-part uniforms through a per-shader cache of the values last sent: a send that changes
+-- nothing is skipped (MEASURED phone proxy, JIT off: next-gen added ~3,000 Shader:send a frame, most of them
+-- here with the same values part after part). Only this file sends these names; Surf.sendFrame's raw sends
+-- (once per shader per frame) clear the shader's entry, so a frame always starts from what the GPU holds.
+local sendc = setmetatable({}, { __mode = "k" })
+Surf.sendCache = sendc
+local function cacheOf(sh) local c = sendc[sh]; if not c then c = {}; sendc[sh] = c end; return c end
+local function s1(sh, c, name, v) -- a number or an object (image)
+  if c[name] ~= v then c[name] = v; pcall(sh.send, sh, name, v) end
+end
+local function sv(sh, c, name, n, a, b, x, y) -- a vec2 / vec3 / vec4 of numbers
+  local o = c[name]
+  if o and o[1] == a and o[2] == b and (n < 3 or o[3] == x) and (n < 4 or o[4] == y) then return end
+  if not o then o = {}; c[name] = o end
+  o[1], o[2] = a, b
+  if n >= 3 then o[3] = x end
+  if n >= 4 then o[4] = y end
+  pcall(sh.send, sh, name, o)
+end
+Surf._s1, Surf._sv, Surf._cacheOf = s1, sv, cacheOf -- (tests)
+local mods = {} -- ngdefault2: modules looked up once (require per part cost time with JIT off)
+local function mod(name) local m = mods[name]; if not m then m = require(name); mods[name] = m end; return m end
+
 function Surf.bind(sh, img)
   local has = hasU[sh]
   if has == nil then
@@ -444,7 +475,7 @@ function Surf.bind(sh, img)
     hasU[sh] = has
   end
   if not has then return end
-  local okG, Gfx = pcall(require, "src.colosseum.render.gfx.Gfx")
+  local okG, Gfx = pcall(mod, "src.colosseum.render.gfx.Gfx") -- ngdefault2: mod (was require)
   local st = okG and Gfx.frame
   local s = st and st.surf
   local on = 0
@@ -454,16 +485,18 @@ function Surf.bind(sh, img)
   local m = img and TE and TE.maps and TE.maps[img]
   if m then stats.te = stats.te + 1 end
   -- round 6: the part being drawn and its material kind
-  local MC = require("src.colosseum.render.gfx.GfxMatClass")
+  local MC = mod("src.colosseum.render.gfx.GfxMatClass") -- ngdefault2
+  local Pbr2 = mod("src.colosseum.render.gfx.GfxPbr2") -- ngdefault2
   local part = st and st.drawModel and MC.partFor(st, img) or nil
   -- round 8: sky / backdrop models are drawn in the game's colour (GfxShaders ngShade's first line)
-  local bd = (st and st.ng and require("src.colosseum.render.gfx.GfxPbr2").backdrop(st, st.drawModel, Surf.isBackdrop)) and 1 or 0 -- pbr2: an XD room / stage is not a backdrop as a whole (its sky parts are: Sky23)
+  local bd = (st and st.ng and Pbr2.backdrop(st, st.drawModel, Surf.isBackdrop)) and 1 or 0 -- pbr2: an XD room / stage is not a backdrop as a whole (its sky parts are: Sky23)
   if bd == 0 and st and st.ng then local S23 = package.loaded["src.colosseum.models.Sky23"]; if S23 and S23.cur and S23.cur.sky23 then bd = 1 end end -- xd23 sky: a sky / panorama PART of a room (models/Sky23.isSky) is a backdrop too: the game's colour, no light / fog / maps / SSR
   if lastBd[sh] ~= bd then lastBd[sh] = bd; pcall(sh.send, sh, "ngBackdrop", bd) end
   local kind = "stone"
   if s and st.ng and st.drawModel then kind = MC.kindOf(st, part, img) end
   local P, Q, R = MC.uniforms(kind, st and st.eff)
-  local gate = { Q[3], Q[4], Q[2], 1 }
+  local g1, g2, g3, g4 = Q[3], Q[4], Q[2], 1 -- ngdefault2: the gate as four locals (was a new table per part)
+  local sc = cacheOf(sh) -- ngdefault2
   local charDraw = kind == "person" or kind == "pokemon"
   local vote
   if s and st.ng and img then
@@ -477,7 +510,7 @@ function Surf.bind(sh, img)
     local wantMap = s.on and ((st.drawEnv and Q[2] > 0) or (charDraw and s.char ~= "off" and Q[2] > 0))
     -- round 8: a SKY / backdrop model (taller than 900 units: Phenac's sky dome is 1,670) gets no surface
     -- map: the run-time relief of its cloud segments lit each panel differently (bright vertical seams)
-    if wantMap and (bd == 1 or require("src.colosseum.render.gfx.GfxPbr2").backdrop(st, st.drawModel, Surf.isBackdrop)) then wantMap = false; gate = { 0, 0, 0, 1 }; stats.backdrop = (stats.backdrop or 0) + 1 end -- xd23 sky: + bd (a sky part, models/Sky23); pbr2: GfxPbr2.backdrop (XD room / stage)
+    if wantMap and (bd == 1 or Pbr2.backdrop(st, st.drawModel, Surf.isBackdrop)) then wantMap = false; g1, g2, g3, g4 = 0, 0, 0, 1; stats.backdrop = (stats.backdrop or 0) + 1 end -- xd23 sky: + bd (a sky part, models/Sky23); pbr2: GfxPbr2.backdrop (XD room / stage); ngdefault2: Pbr2 (was require)
     if not s.mat and charDraw then wantMap = false end
     if wantMap then
       stats.env = stats.env + 1
@@ -487,7 +520,7 @@ function Surf.bind(sh, img)
         local mm = m and TE.active ~= false and TE.mapsFor(img)
         if mm and mm.nrm then map, enc = mm.nrm, 0; mw, mh = mm.nrm:getDimensions(); stats.store = stats.store + 1 end
       else
-        local H = require("src.colosseum.render.gfx.GfxHeight")
+        local H = mod("src.colosseum.render.gfx.GfxHeight") -- ngdefault2: mod (was require)
         -- round 7: battle stage floors get the STAGE map (wider, softer grooves; more fine detail)
         local hk = charDraw and "detail" or ((st.look and st.look.stage and st.kind == "battle") and "stage" or "groove")
         local rec = H.get(img, origW, hk, st.owner)
@@ -496,22 +529,24 @@ function Surf.bind(sh, img)
           local ws, wt = img:getWrap()
           pcall(map.setWrap, map, ws, wt)
           stats.runtime = stats.runtime + 1
-          if rec.vote then vote = { rec.vote.light and 1 or 0, rec.vote.tiled and 1 or 0, rec.vote.dark and 1 or 0 } end
+          if rec.vote then vote = rec.vote end -- ngdefault2: the record itself (was a new table per part; read at the send)
           -- not a tiled surface (signs, painted props): a flatter face
-          if rec.vote and rec.vote.tiled == false and not charDraw then gate[3] = gate[3] * 0.5; gate[1] = 0 end
+          if rec.vote and rec.vote.tiled == false and not charDraw then g3 = g3 * 0.5; g1 = 0 end -- ngdefault2: g1 / g3 (were gate[1] / gate[3])
         end
       end
       if map then
         on = 1
-        pcall(sh.send, sh, "ngSurfMap", map)
-        pcall(sh.send, sh, "ngSurfSize", { mw, mh })
-        pcall(sh.send, sh, "ngSurfEnc", enc)
-        local L7 = require("src.colosseum.render.gfx.GfxLook7")
-        pcall(sh.send, sh, "ngSurfDt", Surf.DEPTH_TEXELS * (s.depth or 1) * L7.depthK(st, kind) * require("src.colosseum.render.gfx.GfxPbr1").depthMul(st, kind) * mw / math.max(origW or mw, 1)) -- pbr1: depth per kind
+        -- ngdefault2: through the send cache (s1 / sv)
+        s1(sh, sc, "ngSurfMap", map)
+        sv(sh, sc, "ngSurfSize", 2, mw, mh)
+        s1(sh, sc, "ngSurfEnc", enc)
+        local L7 = mod("src.colosseum.render.gfx.GfxLook7")
+        s1(sh, sc, "ngSurfDt", Surf.DEPTH_TEXELS * (s.depth or 1) * L7.depthK(st, kind) * mod("src.colosseum.render.gfx.GfxPbr1").depthMul(st, kind) * mw / math.max(origW or mw, 1)) -- pbr1: depth per kind
       end
     elseif kind == "water" then
       -- water: no height map; the ripples need the texture's size (texel space)
-      pcall(sh.send, sh, "ngSurfSize", { img:getDimensions() })
+      local iw, ih = img:getDimensions() -- ngdefault2
+      sv(sh, sc, "ngSurfSize", 2, iw, ih)
     end
     -- water writes depth (screen-space reflections start on its surface)
     -- round 7: the opaque depth under the water, copied before the first water draw (GfxLook7)
@@ -520,21 +555,24 @@ function Surf.bind(sh, img)
     end
     if kind == "water" and s.water == "ssr" and s.mat then love.graphics.setDepthMode("lequal", true) end
   end
-  if img and math.min(img:getDimensions()) < 32 then gate[1] = 0 end -- strips / trims: no parallax
-  if not s or not s.mat then gate = GATE_ALL end
+  if img and math.min(img:getDimensions()) < 32 then g1 = 0 end -- strips / trims: no parallax (ngdefault2: g1)
+  if not s or not s.mat then g1, g2, g3, g4 = GATE_ALL[1], GATE_ALL[2], GATE_ALL[3], GATE_ALL[4] end -- ngdefault2
   if lastOn[sh] ~= on or on == 1 or s then
-    pcall(sh.send, sh, "ngSurfOn", on)
-    pcall(sh.send, sh, "ngSurfGate", gate)
+    s1(sh, sc, "ngSurfOn", on) -- ngdefault2: the send cache (s1 / sv) - same values, sends only on a change
+    sv(sh, sc, "ngSurfGate", 4, g1, g2, g3, g4)
     -- see-through parts (overlays, decals) keep their surface depth: pushed in
     -- by their own relief they would fail the depth test against the floor below
     -- (and so do strips: textures under 32 texels across are trims / lines laid over a floor)
     local zk = (part and part.translucent) and 0 or 1
     if img and math.min(img:getDimensions()) < 32 then zk = 0 end
-    pcall(sh.send, sh, "ngSurfZK", zk)
-    local P6 = require("src.colosseum.render.gfx.GfxPbr6")
-    P6.sendDraw(sh, P, Q, R, vote or { 0, 0, 0 })
-    require("src.colosseum.render.gfx.GfxPbr1").sendDraw(sh, st) -- pbr1: character draws (NPC brightness)
-    require("src.colosseum.render.gfx.GfxPbr3").sendDraw(sh, st, part) -- pbr3: the lights that can reach this part
+    s1(sh, sc, "ngSurfZK", zk)
+    -- (GfxPbr6.sendDraw's four sends, cached: ngMatP / ngMatQ vec4, ngMatR float, ngVote vec3)
+    sv(sh, sc, "ngMatP", 4, P[1], P[2], P[3], P[4])
+    sv(sh, sc, "ngMatQ", 4, Q[1], Q[2], Q[3], Q[4])
+    s1(sh, sc, "ngMatR", R)
+    if vote then sv(sh, sc, "ngVote", 3, vote.light and 1 or 0, vote.tiled and 1 or 0, vote.dark and 1 or 0) else sv(sh, sc, "ngVote", 3, 0, 0, 0) end
+    mod("src.colosseum.render.gfx.GfxPbr1").sendDraw(sh, st) -- pbr1: character draws (NPC brightness)
+    mod("src.colosseum.render.gfx.GfxPbr3").sendDraw(sh, st, part) -- pbr3: the lights that can reach this part
   end
   lastOn[sh] = on
   if s then Surf.stats.kinds = Surf.stats.kinds or {}; Surf.stats.kinds[kind] = (Surf.stats.kinds[kind] or 0) + 1 end

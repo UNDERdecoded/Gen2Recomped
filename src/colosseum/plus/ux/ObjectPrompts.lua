@@ -148,6 +148,20 @@ function M.isSea(def)
   return false
 end
 
+-- league3: a RANGER CALL that can stand in for the HM (RangerCall.standIn's rule: built, unlocked, the party lacks the move
+-- but holds the badge) or that clears the obstacle's kind lifts the padlock - A works there, the call answers
+function M.callCan(session, f, hmId, o)
+  local ok, r = pcall(function()
+    local u = require("src.colosseum.plus.hm.HmObstacles").canUse(session, f, hmId)
+    if u and (u.why == "no_badge" or u.why == "no_def") then return false end
+    local Calls = require("src.colosseum.plus.ranger.RangerCalls")
+    local c = hmId and Calls.forHm(hmId)
+    if not (c and Calls.BUILT[c.id]) then c = o and Calls.forKind(o.kind) end
+    return c ~= nil and Calls.BUILT[c.id] and Calls.unlocked(session.store, c.id) == true
+  end)
+  return ok and r == true
+end
+
 -- every live entry of the room on screen: { src, ref, hint, cell, x, y, z, box, live, locked, far, key }
 function M.collect(session, f)
   local pf = session.field
@@ -176,7 +190,7 @@ function M.collect(session, f)
         if type(x) == "number" and type(z) == "number" then
           local e = { src = "obstacle", ref = o, hint = h, cell = OH.cellOf(h), x = x, z = z, y = (o.y or 0) + (h.y or 20), far = h.far }
           e.box = (o.x == x and o.z == z) and obstacleBox(o, HO) or { x - 24, z - 24, x + 24, z + 24 }
-          if h.icon == "hm" then e.locked = not canHm(h.hm) end
+          if h.icon == "hm" then e.locked = not canHm(h.hm) and not M.callCan(session, f, h.hm, o) end -- league3: a ranger call stands in = no padlock
           if h.icon == "type" and o.def.lend == false then
             local okC, list = pcall(function() return require("src.colosseum.plus.puzzle.TypePuzzle").candidates(f, o.def) end)
             e.locked = okC and type(list) == "table" and #list == 0

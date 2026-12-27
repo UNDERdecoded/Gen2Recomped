@@ -30,7 +30,7 @@ return {
   base = "M1_houseA_1F",
   title = "RELIC CIRCLE",
   -- 1 = in from the echo hall (south)
-  entries = { { 0, 0, 182, 180 }, { 0, 0, 12, 0 } }, -- light4: 2 = back up the spiral from the RELIC DEPTHS (on the dais, south of the drum)
+  entries = { { 0, 0, 182, 180 }, { 0, 0, 12, 0 }, { -138, 0, 4, 90 } }, -- light4: 2 = back up the spiral from the RELIC DEPTHS (on the dais, south of the drum); -- cpgems1: 3 = back from the RESONANCE ALTAR (west rock)
   ground = {
     seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon", x0 = -180, z0 = -230, x1 = 180, z1 = 214,
@@ -204,9 +204,15 @@ return {
     { id = "l4_s11", piece = "mt_battle.fern_cluster_a", x = -100, y = 0, z = 190, f = 0, solid = false },
     { id = "l4_s12", piece = "mt_battle.fern_cluster_b", x = 104, y = 0, z = 196, f = 0, solid = false },
     { id = "l4_moss2", piece = "relic_forest.mound_moss", x = -150, y = 0, z = -20, f = 0, scale = 0.4, solid = false },
+    -- cpgems1: the RESONANCE ALTAR's doorway in the west rock (open frame, the Hollow's columns either side, lanterns)
+    { id = "gsh_door_frame", piece = "bk_north.door_frame", x = -166, y = 0, z = 4, f = 90, kit = { dw = 20, dh = 26, open = true }, when = { all = { { credits = true }, { flag = "gcut.gem_held" } } } }, -- (first look: at -178 the rock face hid it)
+    { id = "gsh_door_col_n", piece = "original3.ruin_column", x = -164, y = 0, z = -14, f = 90, scale = 1.3, when = { all = { { credits = true }, { flag = "gcut.gem_held" } } } },
+    { id = "gsh_door_col_s", piece = "original3.ruin_column", x = -164, y = 0, z = 22, f = 90, scale = 1.3, when = { all = { { credits = true }, { flag = "gcut.gem_held" } } } },
+    { id = "gsh_door_lamp", piece = "lights.barrel_lantern", x = -152, y = 0, z = 28, f = 0, solid = false, when = { all = { { credits = true }, { flag = "gcut.gem_held" } } } },
   },
   doors = {
     { id = "to_echo", x = 0, y = 0, z = 208, r = 10, to = { room = "plus:i4_echo", entry = 2 } },
     { id = "to_depths", x = 0, y = 0, z = -20, r = 15, to = { room = "plus:e9_well", entry = 1 }, when = { flag = "e9.asked" } }, -- light4: down the opened drum (E9)
+    { id = "to_gem_altar", x = -160, y = 0, z = 4, r = 9, to = { room = "plus:gem_altar", entry = 1 }, when = { all = { { credits = true }, { flag = "gcut.gem_held" } } } }, -- cpgems1: the RESONANCE ALTAR (after the credits, a legendary gem held)
   },
 }

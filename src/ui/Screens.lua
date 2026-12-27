@@ -125,6 +125,10 @@ local GEN3_ALIASES = {
     -- list these two declined the push, no screen opened, and the script that
     -- had just asked for a team compared VAR_RESULT against a stale value.
     chooseOrder = true, onOrder = true,
+    -- gen3t1: FireRed's POKe DUDE / Teachy TV drive this same screen with a
+    -- synthetic input script (bdc5d026).  They build it directly today; a
+    -- push through the alias must not decline it to the Game Boy list.
+    script = true, noInput = true,
   } },
   -- `choose` is the move-learn screen asking this one to pick the move to
   -- forget, which is where the cartridge asks it

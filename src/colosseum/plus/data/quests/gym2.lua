@@ -5,7 +5,7 @@ return {
   kind = "quest",
   id = "gym2",
   title = "Stand Rail Yard",
-  type = "side",
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { badges = 1 }, { discFlag = 1071 } } }, { flag = "hm.circuit_open" } } },
   where = { room = "S1_out", label = "gym2.where" },
   flags = { "met_hollis", "cache" },

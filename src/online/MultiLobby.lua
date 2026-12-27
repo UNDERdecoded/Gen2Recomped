@@ -252,7 +252,9 @@ function MultiLobby:admit(p, msg)
   local verdict, reason, pairInfo = Handshake.checkCompat(self.hello, theirs)
   local mode = LinkBattle.modeFor(verdict, pairInfo)
   local refuse
-  if not mode then
+  if not mode and reason == "mod_mismatch" then -- onlmods1
+    refuse = Strings("Can't battle:\ndifferent gameplay\nmods.")
+  elseif not mode then
     refuse = Strings("Can't battle with\nthat game.\n(%s)", tostring(reason or verdict))
   elseif tonumber(theirs.gen) ~= tonumber(self.hello.gen) then
     refuse = Strings("Multi battles need\ngames of one\ngeneration.")

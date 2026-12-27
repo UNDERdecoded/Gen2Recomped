@@ -308,6 +308,21 @@ function CM.clampBox(p)
   return box
 end
 
+CM._NONE = {} -- ngdefault2: "not sent yet in this draw" (CM:draw's per-part send cache)
+CM._UV1, CM._UV0 = { 1, 1 }, { 0, 0 } -- ngdefault2: the identity uv scale / offset, one table each (was two per part)
+CM._M4 = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } -- ngdefault2: CM:draw's scratch matrices
+CM._M3 = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
+CM._I3 = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+CM._LDIR = { -0.4, -0.8, -0.45 }
+CM._LD = { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 } } -- ngdefault2: the 4 light slots' scratch vec3s + names
+CM._LC = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
+CM._LDN = { "lightDir0", "lightDir1", "lightDir2", "lightDir3" }
+CM._LCN = { "lightCol0", "lightCol1", "lightCol2", "lightCol3" }
+function CM._partLess(a, b) -- ngdefault2: (was an inline closure in CM:draw) opaque first, translucent back to front
+  if a.translucent ~= b.translucent then return not a.translucent end
+  if a.translucent and a.depth ~= b.depth then return a.depth < b.depth end
+  return a.first < b.first
+end
 -- viewProj: 16 numbers row-major; opts: flipY, lightDir, lambert (0/1),
 -- texMatrix (bool: apply the material uv scale)
 function CM:draw(viewProj, opts)
@@ -319,16 +334,24 @@ function CM:draw(viewProj, opts)
   g.setShader(sh)
   if skin then skin:send(sh) end
   local vp = viewProj
-  sh:send("viewProj", "row", { { vp[1], vp[2], vp[3], vp[4] }, { vp[5], vp[6], vp[7], vp[8] },
-    { vp[9], vp[10], vp[11], vp[12] }, { vp[13], vp[14], vp[15], vp[16] } })
+  -- ngdefault2: the matrices through scratch tables (send copies the numbers at once; was 7 - 8 new tables a draw)
+  local M4, M3 = CM._M4, CM._M3
+  M4[1][1], M4[1][2], M4[1][3], M4[1][4] = vp[1], vp[2], vp[3], vp[4]
+  M4[2][1], M4[2][2], M4[2][3], M4[2][4] = vp[5], vp[6], vp[7], vp[8]
+  M4[3][1], M4[3][2], M4[3][3], M4[3][4] = vp[9], vp[10], vp[11], vp[12]
+  M4[4][1], M4[4][2], M4[4][3], M4[4][4] = vp[13], vp[14], vp[15], vp[16]
+  sh:send("viewProj", "row", M4)
   sh:send("flipY", opts.flipY or 1)
-  sh:send("lightDir", opts.lightDir or { -0.4, -0.8, -0.45 })
+  sh:send("lightDir", opts.lightDir or CM._LDIR)
   sh:send("lambert", opts.lambert or 0)
   local view = opts.view
   if view then
-    sh:send("viewRot", "row", { { view[1], view[2], view[3] }, { view[5], view[6], view[7] }, { view[9], view[10], view[11] } })
+    M3[1][1], M3[1][2], M3[1][3] = view[1], view[2], view[3]
+    M3[2][1], M3[2][2], M3[2][3] = view[5], view[6], view[7]
+    M3[3][1], M3[3][2], M3[3][3] = view[9], view[10], view[11]
+    sh:send("viewRot", "row", M3)
   else
-    sh:send("viewRot", "row", { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } })
+    sh:send("viewRot", "row", CM._I3)
   end
   -- lights: opts.lights = { amb = {r,g,b}, inf = { {dx,dy,dz,r,g,b} x<=3 } }
   local lights = opts.lights
@@ -336,8 +359,12 @@ function CM:draw(viewProj, opts)
     sh:send("ambLight", lights.amb or { 0.3, 0.3, 0.3 })
     for i = 0, 3 do -- xd39o19: + slot 3, only for a set marked four19 (XD battle: src/xd/Xd39BLight); else colour 0 as before
       local l = lights.inf and (i < 3 or lights.four19) and lights.inf[i + 1]
-      sh:send("lightDir" .. i, l and { l[1], l[2], l[3] } or { 0, 1, 0 })
-      sh:send("lightCol" .. i, l and { l[4], l[5], l[6] } or { 0, 0, 0 })
+      -- ngdefault2: scratch vec3s per slot (send copies them; were two new tables per light per draw)
+      local d, c = CM._LD[i + 1], CM._LC[i + 1]
+      if l then d[1], d[2], d[3], c[1], c[2], c[3] = l[1], l[2], l[3], l[4], l[5], l[6]
+      else d[1], d[2], d[3], c[1], c[2], c[3] = 0, 1, 0, 0, 0, 0 end
+      sh:send(CM._LDN[i + 1], d)
+      sh:send(CM._LCN[i + 1], c)
     end
   end
   local calls = 0
@@ -357,11 +384,7 @@ function CM:draw(viewProj, opts)
       if eye23 then p.sky23 = S23.isSky(p, eye23) or nil; if p.sky23 and p.translucent then p.depth = -1e30 end end -- xd23 sky: a sky / backdrop round the camera: drawn first of the translucent parts; NEXT-GEN draws it as a backdrop (models/Sky23)
     end
     for k = n + 1, #list do list[k] = nil end
-    table.sort(list, function(a, b)
-      if a.translucent ~= b.translucent then return not a.translucent end
-      if a.translucent and a.depth ~= b.depth then return a.depth < b.depth end
-      return a.first < b.first
-    end)
+    table.sort(list, CM._partLess) -- ngdefault2: one comparator for every draw (was a new closure per draw)
   end
   local parts = (view and not opts.noSort) and self.sorted or self.parts
   -- story77: opts.pass = "opa" / "xlu" draws only the opaque / the translucent parts, so a caller can
@@ -384,6 +407,11 @@ function CM:draw(viewProj, opts)
   local clampOk = CM.CLAMP_EMU ~= false and CM.hasClampBox(sh) -- and1
   local lastBox = nil -- and1
   local S23d = package.loaded["src.colosseum.models.Sky23"] -- xd23 sky
+  -- ngdefault2: the per-part uniforms below are sent only when they differ from the last part's in THIS draw
+  -- (no other code sends these names inside the loop; the next draw starts over). JIT-off phones: about half
+  -- of a model's per-part sends repeated the previous part's value.
+  local NONE = CM._NONE
+  local cDiff, cMask, cTex, cUvS, cUvO, cSph, cLit, cEnvOp = NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE
   for _, p in ipairs(parts) do
     if S23d then S23d.cur = p end -- xd23 sky: the part being drawn (GfxSurface's backdrop test)
     local zb = p.zBias or 0
@@ -415,35 +443,38 @@ function CM:draw(viewProj, opts)
       end
     end
     g.setMeshCullMode(cm)
-    sh:send("diffuse", p.diffuse)
-    sh:send("rgbMask", p.mask and 1 or 0)
+    local v -- ngdefault2: each send below only on a change (cDiff ... cEnvOp)
+    v = p.diffuse; if v ~= cDiff then cDiff = v; sh:send("diffuse", v) end
+    v = p.mask and 1 or 0; if v ~= cMask then cMask = v; sh:send("rgbMask", v) end
     if CM.partHook then CM.partHook(sh, p) end -- gfx: per-part uniforms (render/gfx/GfxTev: the TObj TEV colour stage)
     if p.image then
       local tw = CM.SAMPLER_WRAP_TEST -- and1: (debug only) force the sampler's wrap, to show the shader clamp alone
       pcall(p.image.setWrap, p.image, tw or p.wrapS, tw or p.wrapT)
       mesh:setTexture(p.image)
-      sh:send("useTexture", 1)
+      if cTex ~= 1 then cTex = 1; sh:send("useTexture", 1) end -- ngdefault2
     else
       mesh:setTexture()
-      sh:send("useTexture", 0)
+      if cTex ~= 0 then cTex = 0; sh:send("useTexture", 0) end -- ngdefault2
     end
     if clampOk then -- and1: GX CLAMP also in the shader (Android showed clamp-wrapped eyes / jewels repeated)
       local box = CM.clampBox(p)
       if box ~= lastBox then sh:send("uvClampBox", box); lastBox = box end
     end
     if opts.texMatrix then
-      sh:send("uvScale", p.uvScale); sh:send("uvOffset", p.uvOffset)
+      if p.uvScale ~= cUvS then cUvS = p.uvScale; sh:send("uvScale", cUvS) end -- ngdefault2
+      if p.uvOffset ~= cUvO then cUvO = p.uvOffset; sh:send("uvOffset", cUvO) end
     else
-      sh:send("uvScale", { 1, 1 }); sh:send("uvOffset", { 0, 0 })
+      if cUvS ~= CM._UV1 then cUvS = CM._UV1; sh:send("uvScale", cUvS) end -- ngdefault2: one shared { 1, 1 } / { 0, 0 }
+      if cUvO ~= CM._UV0 then cUvO = CM._UV0; sh:send("uvOffset", cUvO) end
     end
-    sh:send("sphereBase", opts.noEnv and 0 or p.sphere)
-    sh:send("lit", (lights and p.diffuseLit) and 1 or 0)
+    v = opts.noEnv and 0 or p.sphere; if v ~= cSph then cSph = v; sh:send("sphereBase", v) end -- ngdefault2
+    v = (lights and p.diffuseLit) and 1 or 0; if v ~= cLit then cLit = v; sh:send("lit", v) end
     if p.env and not opts.noEnv then
       pcall(p.env.setWrap, p.env, "clamp", "clamp")
       sh:send("envTex", p.env)
-      sh:send("envOp", p.envOp)
+      if p.envOp ~= cEnvOp then cEnvOp = p.envOp; sh:send("envOp", cEnvOp) end -- ngdefault2
     else
-      sh:send("envOp", 0)
+      if cEnvOp ~= 0 then cEnvOp = 0; sh:send("envOp", 0) end -- ngdefault2
     end
     mesh:setDrawRange(p.first, p.count)
     g.draw(mesh)

@@ -28,6 +28,10 @@ M.STANDARD = {
   ["outdoor town"] = { def = { 0.91, 18, 0 }, zoom = { 0.83, 18, 1 } },
   ["outdoor wild"] = { def = { 0.54, 36, 1 }, zoom = { 0.29, 36, 2 } },
   cave = { def = { 0.95, 33, 0 }, zoom = { 0.84, 33, 1 } },
+  -- cpaerie2c (USER 2026-12-26: the Aerie II "looks too cluttered ... should look like the inside of our cutscenes ship"): clean,
+  -- open sci-fi halls (the intro's round rooms, `densityClass = "scifi"`) - the open floor IS the look; only the landmark and
+  -- the near-spacing rules hold (walk share is not graded down to fill)
+  scifi = { def = { 0.95, 10, 1 }, zoom = { 0.95, 10, 1 } },
   interior = { def = { 0.62, 10, 1 }, zoom = { 0.51, 10, 2 } }, -- legends22: def walk 0.75 -> 0.62 (coordinator 2026-12-22: the q3 line passed empty Brood Works halls at 0.63-0.68; between the disc's median 0.54 and q3)
 }
 M.CAVE_COMPACT_MIN = 10

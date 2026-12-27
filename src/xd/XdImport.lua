@@ -183,7 +183,7 @@ function Import:_characters()
     for k, c in ipairs(Import.FIELD_SLOTS) do if clips and c < clips then slots[k] = c end end
     if name and self.clipFrames then slots[1] = Import.idleSlot(self.clipFrames[name], slots[1]) end -- round 2
     out[id] = { name = name, file = r.file, slots = slots, fl = r.flags,
-      radius = q(r.radius), height = q(r.run), stride = { q(r.walk), q(r.run) }, xdRow = id }
+      radius = q(r.radius), height = q(r.run), stride = { q(r.walk), q(r.run) }, xdRow = id, eyes = r.eyes, mouth = r.mouth } -- xdnat1: eyes only with XDNAT1ROW=1 (NEXT CACHE); xdnat2: mouth only with XDNAT2ROW=1 (NEXT CACHE)
     if self.titleIds[r.file] and (not hero or id < hero) then hero = id end
   end
   -- the Colosseum field's PLAYER is row 1: the hero's record is copied
@@ -213,7 +213,7 @@ Import.q3 = q3
 
 function Import.fieldRecord(floor, tables, bytes, text, links, opts)
   local X = require("src.xd.XdField")
-  local f = { rid = floor.rid, area = floor.area, giri = floor.giri, entries = {}, npcs = {}, marks = {},
+  local f = { rid = floor.rid, area = floor.area, kind = floor.kind, giri = floor.giri, entries = {}, npcs = {}, marks = {}, -- xdre40: + kind (floor row +0x01; XdNat12 gate 3)
     links = links or {}, text = text }
   for _, en in ipairs(tables.entries) do f.entries[#f.entries + 1] = { q3(en.x), q3(en.y), q3(en.z), f = en.facing } end
   local setup = bytes and X.setup(bytes, floor.giri, opts) or nil
@@ -474,6 +474,7 @@ function Import:run()
   self.xdRels22 = self.xdRels -- xd20 (r24 story): the room RELs kept for Xd22MovieImport's TV tables (they were nil by its finish: every TV table came out empty)
   self.xdRels, self.scriptBytes = nil, nil
   self.commonRel4 = self.commonRel -- xd4: kept for the battles' tables
+  pcall(function() local Story = require("src.save_convert.GcStory"); local d = Story.fromRel(self.commonRel4); if d then d.relOffset = nil; self:_write(Story.DOC, "return " .. Base.serialize(d) .. "\n") end end) -- gcsave3: V36 CANDIDATE (no cache bump): the script flag / value descriptor rows (common_rel) for GameCube save story conversion (GcStory, GcSaveUI)
   self.commonRel = nil
   pcall(self._writeTitle, self) -- xd3: the title's camera + picture sets (XdTitle)
   do -- xd4: the battles' data (XdBattleImport) + the menu screens' files (XdUiImport)
@@ -501,9 +502,11 @@ function Import:run()
     do local ok23, e23 = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.Xd23MapImport").finish(self, self.commonRel4, okD and dol or nil) end); if not ok23 then self.log[#self.log + 1] = "xd23 map: " .. tostring(e23) end end -- xd20 (r23 map): the destination rows, travel rows, vehicles (xd_r23)
     do local ok24, e24 = pcall(require("src.xd.Xd24StoryImport").finish, self, self.commonRel4); if not ok24 then self.log[#self.log + 1] = "xd24 story: " .. tostring(e24) end end -- xd20 (r24 story): the common script, the prize tables, the rows' whiteout byte, natures (xd_r24)
     if require("src.xd.XdShinyImport").ON then local okS4, eS4 = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.XdShinyImport").write(self, okD and dol or nil) end); if not okS4 then self.log[#self.log + 1] = "xdrun4 shiny: " .. tostring(eS4) end end -- xdrun4: V34 CANDIDATE (kit-only): xd_shiny1.lua
+    do local okG, eG = pcall(function() local okD, dol = pcall(self.disc.readDol, self.disc); return require("src.xd.XdGift1Import").finish(self, okD and dol or nil) end); if not okG then self.log[#self.log + 1] = "xdgift1: " .. tostring(eG) end end -- xdv37 (cache 37): xd_gift1.lua (XD-GIFTS-1: the gift POKeMON's nickname, gift 8 ELEKID)
     do local ok30, e30 = pcall(require("src.xd.Xd30Import").finish, self); if not ok30 then self.log[#self.log + 1] = "xd30: " .. tostring(e30) end end -- xd30c (cache 30): xd_r30.lua (the opening's banks, the lens flare raw, the logos)
     do local ok31, e31 = pcall(require("src.xd.Xd31Import").finish, self, self.commonRel4); if not ok31 then self.log[#self.log + 1] = "xd31: " .. tostring(e31) end end -- xd31c (cache 31): xd_r35.lua spots35 (the POKe SPOT tables, Xd35Spot.TABLES)
     do local ok34, e34 = pcall(require("src.xd.Xd34Import").finish, self); if not ok34 then self.log[#self.log + 1] = "xd34: " .. tostring(e34) end end -- xdcache34 (cache 34): xd_r45.lua (Xd45Kyogre paths + spray banks)
+    do local ok35, e35 = pcall(require("src.xd.XdMiror35Import").finish, self, self.commonRel4); if not ok35 then self.log[#self.log + 1] = "xd35 mirorb35: " .. tostring(e35) end end -- xdcache35 (cache 35): xd_mirorb35.lua (MIROR B.'s roaming table, DOL 0x804E87FC; XdPost2's rounds)
     self.commonRel4, self.decks4, self.pkx4, self.ui4 = nil, nil, nil, nil
   end
   self:_progress(n, n, "Writing index")

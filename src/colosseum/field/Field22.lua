@@ -143,7 +143,10 @@ function M.onLost(scripts, vm, th, id)
   local shop = scripts.shop
   if shop and shop.st then shop.st.money = math.floor((shop.st.money or 0) / 2) end
   require("src.colosseum.field.Field21").heal(scripts)
-  if vm and th then vm:kill(th, "whiteout") end
+  -- cbfx14: a caller may pass a stand-in VM without :kill (harness stubs { resume = fn }); end the thread the way VM:kill does
+  if vm and th then
+    if type(vm.kill) == "function" then vm:kill(th, "whiteout") else th.state = "done"; th.why = "whiteout" end -- cbfx14
+  end
   if scripts.cut then scripts.cut.locked = false end
   ev:startWarp({ k = "warp", to = rec.archive, e = (target.entry or 0) + 1, t = -1 })
   M.stats.whiteouts = M.stats.whiteouts + 1
@@ -195,7 +198,7 @@ function M.install(scripts, t)
   -- continuing: the spot the save was made at (once, in that room)
   local at = M.continued
   local f = scripts.f
-  if at and f and f.rec and f.rec.archive == at.room and f.player then
+  if at and at.x and f and f.rec and f.rec.archive == at.room and f.player then -- gcsave3: an imported GameCube save has a room, no spot (the room's own entry)
     local p = f.player
     p.x, p.y, p.z, p.facing = at.x, at.y, at.z, at.f
     f._continueAt = at -- round 24: the room's spawn runs after this install (field/Warp24 keeps the spot)

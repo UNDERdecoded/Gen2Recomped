@@ -102,6 +102,27 @@ end
 -- [r13 - 0x75AC], 0xFF), blend (BLEND, SRCALPHA, ONE) = ADDITIVE, z compare off, colour update on, alpha off. So the members
 -- add onto the stage (no depth against it, their own depth among themselves): the glow is that, not a tint.
 M.LAYER2 = true
+-- xdch23: THE WHOLE LAYER ORDER, READ (start.dol + Dolphin RAM, kit xd/ch23 tools/layers23.py on chamber1's c1.sav): the layer
+-- list (head r13-0x4178, flushed in list order by 0x802A8714 -> 0x802A8D28 per layer) is 9, 2, 0, 8, 4, 6, 7.
+--   9 = "model z layer" (0x802B7CD0 from 0x80089670, inserted BEFORE layer 2; flags 0x18 = clear colour + alpha after, NOT
+--       depth; no copy). Its only object is Michael (his layer bytes 00 09: object 0x378 made at 0x80088E10, 0x800F7664(obj, 2,
+--       {0, layer 9})). So Michael's DEPTH is in the buffer when layer 2 draws.
+--   2 = the members + their particles, depth-tested against Michael, copied to the RGBA8 texture (flag 0x200, mode 0), then
+--       colour + alpha + depth cleared (flags 0x38).
+--   0 = the stage + Michael (normal draw; fresh depth). 8 / 4 = the other scene layers.
+--   6 = 0x8008902C: the texture over the screen, TEV rgb = TEXC, a = TEXA x RASA, blend (BLEND, SRCALPHA, ONE), z off.
+-- Effect: a member (or a particle) BEHIND Michael is hidden in the layer - it does not shine through him. The port's layer
+-- started with an empty depth (r7..r22), so the back member's glow was added over Michael. XD36ZLAYER=0 = before.
+M.ZLAYER23 = not (os.getenv and os.getenv("XD36ZLAYER") == "0")
+-- xdch24: THE RING MEMBERS' FACING, READ (Dolphin RAM, kit xd/ch24 tools/memb24.py + jobj24.py on chamber1's c1 / c416 / c446):
+-- the module 0x807E76E0 keeps its character objects at +0x3A4 / +0x3B0 / +0x3BC (the members, layer bytes 02) and each
+-- member's JObj (+0xC, no parent) has rotation Y = -1.5708 on the pad at (0, 0, +45) and +1.5708 on the pad at (0, 0, -45),
+-- the same in the overview and through the ceremony: exactly the yaw of the stage's attach joints (port j147 -90, j148 +90;
+-- the attach copies the joint's rotation, 0x800F8110 flags 7). The port turned every ring member to face the middle (r2,
+-- by eye), so in the ceremony's fixed view (+316 .. +476) EEVEE showed its back and the member behind the middle column its
+-- lit front (bright) where Dolphin shows both side-on (EEVEE facing left, the back one in profile, dim / greyish).
+-- XD36JOINTYAW=0 = before. The Shadow POKeMON keeps its rule (pad 1 = its joint's yaw 0 on the ready stage).
+M.JOINT_YAW24 = not (os.getenv and os.getenv("XD36JOINTYAW") == "0")
 -- xd36c10: THE HOLOGRAM'S LIGHTS FROM CODE. The setup loads the stage file's own scene_data light sets (file id | 0x400 =
 -- the stage DAT 0x18D9 / 0x18DC / 0x18DF / 0x18E4, 0x80089768 -> 0x80243e38(data, "scene_data") +8; 0x80088D7C's loop keeps
 -- each LObj at module +0x348, count +0x368). The port's cache has no lights for the hologram archives, so the members were
@@ -571,7 +592,8 @@ function M.renderHolo(f, w, h, opts)
       if not wj then return nil end
       local x, y, z = wj[4], wj[8], wj[12]
       local sc = math.sqrt(wj[1] * wj[1] + wj[5] * wj[5] + wj[9] * wj[9]) * math.sqrt(wm[1] * wm[1] + wm[5] * wm[5] + wm[9] * wm[9]) -- xd36c3: the joint's scale (0x800F8110 flags 7)
-      return { wm[1] * x + wm[2] * y + wm[3] * z + wm[4], wm[5] * x + wm[6] * y + wm[7] * z + wm[8], wm[9] * x + wm[10] * y + wm[11] * z + wm[12], sc }
+      local yaw = math.deg(math.atan2(wm[1] * wj[3] + wm[2] * wj[7] + wm[3] * wj[11], wm[1] * wj[1] + wm[2] * wj[5] + wm[3] * wj[9])) -- xdch24: the joint's world yaw (M.JOINT_YAW24)
+      return { wm[1] * x + wm[2] * y + wm[3] * z + wm[4], wm[5] * x + wm[6] * y + wm[7] * z + wm[8], wm[9] * x + wm[10] * y + wm[11] * z + wm[12], sc, yaw }
     end
     local grp = G and G.list[math.max(1, n)]
     for i, j in ipairs(grp and grp.pads or {}) do pads.ring[i] = at(j) end
@@ -581,6 +603,7 @@ function M.renderHolo(f, w, h, opts)
     stage.m.mesh._x36hide = nil
   end
   local list = {}
+  M.stats.lastPads = pads -- xdch23: the pads this frame really used (kit logs: the +416 member height vs Dolphin RAM (0, 20, 0))
   if set and set.shadow and opts.hide ~= set.shadow then list[#list + 1] = { m = set.shadow, p = pads.mid, shadow = true } end
   -- xd36c2: the facing byte (+0x3D4, ROTATE) turns the RING round the Shadow POKeMON: member face + k stands on pad 1 + k, the
   -- faced one on pad 1, which the Shadow POKeMON faces (Dolphin, kit chamber1 frames/f0 .. f3: the byte 0 .. 3 moves the members
@@ -613,6 +636,13 @@ function M.renderHolo(f, w, h, opts)
     g.setCanvas({ mcv, depth = true })
     g.clear(0, 0, 0, 0, true, 1)
     layer2 = mcv
+    if M.ZLAYER23 then -- xdch23: layer 9 "model z layer" (Michael's 2nd layer byte) runs BEFORE layer 2 and keeps its depth
+      g.setColorMask(false, false, false, false) -- xdch23: its colour + alpha are cleared after it (flags 0x18), depth is not
+      drawMichael()
+      g.setColorMask(true, true, true, true)
+      g.setCanvas({ mcv, depth = true }) -- xdch23: (drawMichael may leave other state; the members draw into the same depth)
+      M.stats.zlayer = (M.stats.zlayer or 0) + 1
+    end
   end
   for _, it in ipairs(list) do
     local a = it.p and M.mon(f, it.m.species)
@@ -626,7 +656,7 @@ function M.renderHolo(f, w, h, opts)
         local fp = pads.ring[1] -- the faced member's pad (above)
         if fp then tx, tz = fp[1], fp[3] else tx, tz = a.x + math.sin(math.rad(stage and stage.facing or 0)), a.z + math.cos(math.rad(stage and stage.facing or 0)) end
       end
-      a.facing = (opts.faceYaw and opts.faceYaw(it)) or math.deg(math.atan2(tx - a.x, tz - a.z))
+      a.facing = (opts.faceYaw and opts.faceYaw(it)) or (M.JOINT_YAW24 and not it.shadow and it.p[5]) or math.deg(math.atan2(tx - a.x, tz - a.z)) -- xdch24: a ring member takes its attach joint's yaw (M.JOINT_YAW24)
       if a.clip then a.frame = ((opts.time or 0) * 60 * 0.5) % math.max(1, a.clip.frames) end
       local col = opts.colour and opts.colour[it.m]
       local rec = a.m.rec

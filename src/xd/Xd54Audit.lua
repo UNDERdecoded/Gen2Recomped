@@ -52,6 +52,30 @@ function M.focusFor(e)
   return nil
 end
 
+-- xd40b23 (XD BATTLE-FX r23): THE PICTURE'S SHOT IS XD'S CODE-BUILT SHOT. FROM CODE (start.dol in Dolphin RAM): every
+-- battle caller of the sequence start 0x801D06E8 passes the shot byte 1 (only 0x802330B8 / 0x802330C4 / 0x802331C0,
+-- outside the battle script, pass 0), so a status / stat sequence gets 0x801A6EA8's shot like a move's: the
+-- wzx_*_status heads carry no camera and flags 0x848 (kinds 3 / 2, distance bit 0x800 -> mode 0x100, a medium shot).
+-- MEASURED: Dolphin auS (sim battle, SWORDS DANCE): D36..D168 one held side shot (the SELF move's), a CUT at D172 to a
+-- closer held side shot of SALAMENCE for wzx_redup_status under "ATTACK sharply rose!" - not item 3's battler close-up
+-- (port run s23a: the huge close-up after every SELF move: SWORDS DANCE / GROWTH / AGILITY / DOUBLE TEAM / MEDITATE).
+-- Item 3's close-up stays the fallback when no shot starts. XD23STATUSSHOT=0: before.
+M.SHOT23 = not (os.getenv and os.getenv("XD23STATUSSHOT") == "0") -- xd40b23
+function M.statusShot(app, e) -- xd40b23
+  if not (M.SHOT23 and app and e and e.fx1seq) then return nil end
+  local s = e.fx1seq
+  local mname = "idle"
+  pcall(function()
+    local D = require("src.colosseum.battle.fx.SeqPlayer1").data(app.f)
+    local mnum = D and D.seqs and D.seqs[s.id] and D.seqs[s.id].motion
+    for k, v in pairs(require("src.colosseum.battle.BattleApp").MOTION or {}) do if v == mnum then mname = k end end
+  end)
+  local ok, act = pcall(function() return require("src.xd.Xd40Cam").start(app, s, mname) end)
+  if ok and act then M.stats.statusShot23 = (M.stats.statusShot23 or 0) + 1; return act end
+  if not ok then M.lastError23 = tostring(act) end
+  return nil
+end
+
 -- XdBattle's start: the battle row
 function M.attach(self, row)
   M.install()
@@ -65,7 +89,8 @@ function M.attach(self, row)
     self.next = function(s, ...)
       local r = o(s, ...)
       local mon = M.FOCUS and M.focusFor(s.cur)
-      if mon and s.xd17 then s.xd17.focus = { kind = "damage", mon = mon, t = s.t }; M.stats.focus = (M.stats.focus or 0) + 1 end
+      local shot23 = mon and s.xd17 and M.statusShot(s, s.cur) -- xd40b23: the picture's own code-built shot first
+      if mon and s.xd17 and not shot23 then s.xd17.focus = { kind = "damage", mon = mon, t = s.t }; M.stats.focus = (M.stats.focus or 0) + 1 end
       return r
     end
   end

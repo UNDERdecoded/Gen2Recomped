@@ -104,7 +104,7 @@ function V:rosterFor(member)
   local list = {}
   for pid, m in pairs(self.host.members) do
     if self:canSee(member, m) then
-      list[#list + 1] = P.publicMember(m)
+      list[#list + 1] = P.publicMember(m, member, require("src.online.world.RoomShare").same) -- onlmods5: hidden members' maps only to the same map
       member.seen[pid] = true
     end
   end
@@ -152,7 +152,7 @@ function V:refresh()
           local vis = self:canSee(a, b)
           if vis and not a.seen[pid] then
             a.seen[pid] = true
-            host:sendTo(a, { type = "w_join", member = P.publicMember(b), quiet = true })
+            host:sendTo(a, { type = "w_join", member = P.publicMember(b, a, require("src.online.world.RoomShare").same), quiet = true }) -- onlmods5: + viewer
             tellServices(self, a, b, true)
             changed = changed + 1
           elseif not vis and a.seen[pid] then

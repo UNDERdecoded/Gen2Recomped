@@ -156,9 +156,28 @@ function XD.findCharTable(s, known)
   return best - XD.CHAR_STRIDE, bestN + 1
 end
 
+-- xdnat1: NEXT CACHE candidate (off until a re-import round turns it on): the row's 4 eye parts +0x2F .. +0x32
+-- (signed bytes, -1 = none; 0x802A193C plays material clip 1 on them = the blink, src/xd/XdCut7)
+XD.ROW_EYES = os.getenv("XDNAT1ROW") ~= "0" -- xdnat1; xdv37: ON in cache 37 (XDNAT1ROW=0 = the v36 rows)
+-- xdnat2: (correction) 0x802A193C plays JOINT clip 1 (AnimJoint 1, + ShapeAnim 1 on flag-8 models; MatAnim NULL) on
+-- those 4 joints, not a material clip (src/xd/XdCut8). NEXT CACHE candidate with ROW_EYES: the row's 7 MOUTH parts
+-- +0x28 .. +0x2E (signed bytes, -1 = none; 35.96 = 0x802A16EC loops joint clip 2 on them)
+XD.ROW_MOUTH = os.getenv("XDNAT2ROW") ~= "0" -- xdnat2; xdv37: ON in cache 37 (XDNAT2ROW=0 = the v36 rows)
+
 function XD.charRow(s, o)
-  return { flags = s:byte(o + 1), file = u16(s, o + 4), walk = f32(s, o + 8), run = f32(s, o + 12),
+  local r = { flags = s:byte(o + 1), file = u16(s, o + 4), walk = f32(s, o + 8), run = f32(s, o + 12),
     radius = f32(s, o + 16), bytes = { s:byte(o + 2, o + 3) } }
+  if XD.ROW_EYES and #s >= o + 0x33 then -- xdnat1
+    local e = { s:byte(o + 0x30, o + 0x33) }
+    for i = 1, 4 do if e[i] >= 128 then e[i] = e[i] - 256 end end
+    r.eyes = e
+  end
+  if XD.ROW_MOUTH and #s >= o + 0x2F then -- xdnat2
+    local m = { s:byte(o + 0x29, o + 0x2F) } -- xdnat2
+    for i = 1, 7 do if m[i] >= 128 then m[i] = m[i] - 256 end end -- xdnat2
+    r.mouth = m -- xdnat2
+  end -- xdnat2
+  return r
 end
 
 -- { [row] = record } (row 0 blank: left out)

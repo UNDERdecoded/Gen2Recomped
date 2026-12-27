@@ -100,7 +100,19 @@ function MC.classify(info)
 end
 
 -- the uniforms of a kind: P (rough, metal, spec, sheen), Q (id, nrm, pom, relief), R (refl)
+-- ngdefault2: one answer per kind and settings table (was two new tables per part drawn; callers only read them)
+local uniCache = setmetatable({}, { __mode = "k" })
+local NOEFF = {}
 function MC.uniforms(kind, eff)
+  local byEff = uniCache[eff or NOEFF]
+  if not byEff then byEff = {}; uniCache[eff or NOEFF] = byEff end
+  local hit = byEff[kind or "?"]
+  if hit and hit.k == (MC.KIND[kind] or MC.KIND.stone) then return hit[1], hit[2], hit[3] end
+  local P, Q, R = MC.uniformsFresh(kind, eff)
+  byEff[kind or "?"] = { P, Q, R, k = MC.KIND[kind] or MC.KIND.stone }
+  return P, Q, R
+end
+function MC.uniformsFresh(kind, eff) -- ngdefault2: (the old MC.uniforms)
   local k = MC.KIND[kind] or MC.KIND.stone
   local id = MC.KIND_IDS[kind] or 0
   local nrm = k.nrm

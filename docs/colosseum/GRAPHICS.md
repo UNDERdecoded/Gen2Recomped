@@ -123,7 +123,7 @@ touch them.
 | COLOUR GRADE | ON / OFF | saturation +8 %, a mild S-curve, warm highlights / cool shadows, vignette | now | yes |
 | FXAA | ON / OFF | FXAA-style edge blend at the 3D resolution | now | yes |
 | SHARPEN | OFF / LOW / HIGH | the contrast-adaptive sharpen | now | yes |
-| NEXT-GEN MODE | ON / OFF | the rows below (desktop GPUs: readable depth + 2 render targets) | now | |
+| NEXT-GEN MODE | ON (default, every platform) / OFF | the rows below (needs readable depth + 2 render targets) | now | |
 | PER-PIXEL LIGHTING | ON / OFF | the key light per pixel, with shadows | now | |
 | SURFACE DETAIL | ON / OFF | bumps from texel brightness | now | |
 | SPECULAR | ON / OFF | Blinn-Phong with a guessed gloss | now | |
@@ -146,9 +146,37 @@ touch them.
 | post | none | none | bloom, NEUTRAL tone map, grade, sharpen LOW |
 
 Phones start on LOW. Desktops start on MEDIUM, which is the round-36 desktop
-picture plus MSAA 2x and blob shadows. NEXT-GEN is off by default. Turning it
-on forces MSAA off (the depth texture cannot be MSAA here) and FXAA on, keeps a
-tone map, and uses shadow maps unless SOFT SHADOW MAPS is OFF.
+picture plus MSAA 2x and blob shadows. NEXT-GEN is ON by default on every
+platform (ngdefault1, 2026-12-27: "Ship the game with next gen on even for
+phones"); a GPU without readable depth textures / 2 render targets still falls
+back to the preset picture (GfxCaps7.clamp). Phones and the Switch keep every
+next-gen effect at cheaper settings of the same effect (GfxSettings.PHONE_NG):
+SSAO LOW, reflections LOW, FXAA instead of TAA, PARALLAX without self-shadow at
+8 steps, room probe LOW, soft shadows on CHARACTERS (no contact hardening, no
+motion vectors), WATER SURFACE = FRESNEL + GLINT; the LOW preset's render size
+(720p cap x 75 %) sizes the next-gen buffers too. A settings file saved before
+this (version 1) moves to NEXT-GEN ON once - version-1 files saved every row,
+so an OFF left at the old default and an OFF chosen by hand look the same; the
+next save writes version 2 and turning it off again sticks. With NEXT-GEN on,
+MSAA is off (the depth texture cannot be MSAA here) and FXAA on (TAA on
+desktops), a tone map stays on, and shadow maps are used unless SOFT SHADOW
+MAPS is OFF. XD shares these settings (its own file, the same defaults).
+
+Next-gen shader warm-up and CPU cost (ngdefault2, 2026-12-27). The six next-gen
+scene variants (static + 5 skin buckets) are the big compiles (measured: 20 ms
+each with a warm driver cache, 0.47 - 0.92 s each cold on desktop GL, 2 - 5 s
+each through ANGLE). They are compiled ahead of the field: one per frame on the
+front end's title / top menu (Gfx.frontWarm), behind the LOADING screen when it
+is on (LoadSlice.warmList), and otherwise at the first field frame as before. On
+a slow-compile driver (OpenGL ES / ANGLE, or one variant measured at 250 ms or
+more) the field never waits for them: it draws with the classic shaders and blob
+shadows while one variant compiles per frame, then switches to next-gen by
+itself (Gfx.holdNg; the settings are not touched). The per-frame CPU cost of the
+next-gen path was cut without turning anything off: per-part uniforms go through
+send caches (GfxSurface.bind, CmdlMesh:draw - a send that would not change the
+value is skipped), hasUniform answers are kept per shader, material uniforms and
+draw matrices no longer make new tables per part, and the shadow pass skips
+field characters wholly outside the cascade (Gfx.shadowCull).
 
 ## What each effect really is
 

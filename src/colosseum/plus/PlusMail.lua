@@ -86,6 +86,9 @@ function M.text(c, doc, msgId, playerName)
   local m, q = M.mailOf(c, ref)
   if not m then return nil end
   local key = part == 0 and m.subject or (part == 1 and m.from or m.body)
+  local lit = (part == 0 and m.subjectLit) or (part == 1 and m.fromLit) or nil -- cpqflow1: a literal subject / sender (the MAIN quests' mails: their title)
+  if lit then return (tostring(lit):gsub("{player}", playerName or "WES")) end -- cpqflow1
+  if part == 2 and m.bodyLit then return (M.bodyText(m.bodyLit):gsub("{player}", playerName or "WES")) end -- cpqflow1: a literal body (the gyms' circuit mails)
   local s = Content.text(c, q.id, key, "en")
   if s == nil then return "[" .. tostring(key) .. "]" end
   if part == 2 then s = M.bodyText(s) elseif type(s) == "table" then s = table.concat(s, " ") end
@@ -131,18 +134,27 @@ function M.update(session, f, dt)
   if session.mailT < M.CHECK then return end
   session.mailT = 0
   local c, store, pf = session.watcher.content, session.store, session.field
+  pcall(function() require("src.colosseum.plus.ux.QuestGivers").migrate(session, f) end) -- cpqflow1: an old save's known offers count as given (once; no mail flood)
   local M27 = require("src.colosseum.field.Mail27")
   local due = {}
   for qid, q in pairs(c.quests or {}) do
     for _, m in ipairs(q.mails or {}) do
       local ref = qid .. "." .. m.id
       local sentKey = "plus.mail_" .. qid .. "_" .. m.id
-      if not store:var(sentKey) and pf:cond(m.when, f) then due[#due + 1] = { ref = ref, key = sentKey } end
+      if not store:var(sentKey) and not (m.qfSkip and store:quest(m.qfSkip) == "done") and pf:cond(m.when, f) then due[#due + 1] = { ref = ref, key = sentKey } end -- cpqflow1: (an announce mail never arrives for a quest already done: ux/QuestGivers)
     end
   end
   table.sort(due, function(a, b) return a.ref < b.ref end)
   for _, d in ipairs(due) do
-    local id = M.idFor(store.doc, d.ref)
+    local id, fresh = M.idFor(store.doc, d.ref)
+    -- cpqflow1: a fresh id the P*DA's list already holds (the list saves at once, the + state with the game save: a quit in
+    -- between left old ids in the list) moves up past them - else the new mail was refused as "already received"
+    if fresh and M27.state and M27.has then
+      local st27 = M27.state(f)
+      local guard = 0
+      while st27 and M27.has(st27, id) and guard < 0x1000 do id = id + 1; guard = guard + 1 end
+      store.doc.mailIds[d.ref] = id
+    end
     local ok = M27.receive(f, id)
     store:setVar(d.key, true)
     store.dirty = true

@@ -188,8 +188,18 @@ function Tournament:startHosting()
     format = self.settings.format,
     name = self.game.save.player.name,
     partySize = size, partyMinLevel = minL, partyMaxLevel = maxL,
+    modKey = Tournament.modKey(self.game), -- onlmods1: the hub admits only this gameplay mod set (nil: none)
   })
   self.stage = "registering"
+end
+
+-- onlmods1: the short public key of this install's gameplay mods (ModSets), nil when it has none
+function Tournament.modKey(game)
+  local ok, k = pcall(function()
+    local MS = require("src.online.ModSets")
+    return MS.shortKey(MS.build(game).key)
+  end)
+  return ok and k or nil
 end
 
 function Tournament:startJoining(code)
@@ -205,6 +215,7 @@ function Tournament:startJoining(code)
   self.net:send({
     type = "join_tournament", code = code, name = self.game.save.player.name,
     partySize = size, partyMinLevel = minL, partyMaxLevel = maxL,
+    modKey = Tournament.modKey(self.game), -- onlmods1
   })
   self.stage = "registering"
 end
@@ -218,6 +229,7 @@ local JOIN_ERROR_TEXT = {
   not_found = Strings.source("That code wasn't\nfound."),
   already_started = Strings.source("That tournament\nhas already begun."),
   expired = Strings.source("That code has\nexpired."),
+  mods = Strings.source("Your gameplay mods\ndon't match that\ntournament."), -- onlmods1
 }
 
 function Tournament:handleMessage(msg)

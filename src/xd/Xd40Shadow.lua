@@ -118,6 +118,14 @@ end
 -- (kind 5, set / goes on / each end of turn) start its sequence (Weather1.SEQ_ID[5] = 0x846 wzx_darkweather_all, FROM DATA:
 -- the weather animation 0x1E -> kind-4 0xDC, 0x8021125C) through Weather1.startFx, XD battles only, and only while
 -- Weather1's own hook is not installed (then it already plays it). XD's other weathers still have no rules / lines in XD battles (docs/xd/PLAN.md Round 40 ROUND 10).
+M.XDRULES1_WEATHER = not (os.getenv and os.getenv("XDRULES1") == "0") -- xdrules1
+-- xdrules1: only a weather whose sequence NAME (Weather1.SEQ, wzx_amagoi_all ...) is in XD's sequence data (never Colosseum's numeric fallback ids)
+function M.namedWeather(app, kind)
+  local okS, SP = pcall(require, "src.colosseum.battle.fx.SeqPlayer1")
+  local okW, W = pcall(require, "src.colosseum.battle.Weather1")
+  local D = okS and app and app.f and SP.data(app.f)
+  return (D and D.names and okW and W.SEQ and W.SEQ[kind] and D.names[W.SEQ[kind]] ~= nil) and true or false
+end
 function M.installSkyFx()
   local BA = require("src.colosseum.battle.BattleApp")
   if BA._xd40skyfx then return end
@@ -126,7 +134,7 @@ function M.installSkyFx()
   BA.next = function(self, ...)
     local r = oNext(self, ...)
     local e = self.cur
-    if e and e.t == "weather" and e.kind == M.SKY_KIND and e.what ~= "stop" and self.xd17 and not BA._weather1 then -- (the "stop" sequence id 1638 is Colosseum's: XD's end animation not traced)
+    if e and e.t == "weather" and (e.kind == M.SKY_KIND or (M.XDRULES1_WEATHER and M.namedWeather(self, e.kind))) and e.what ~= "stop" and self.xd17 and not BA._weather1 then -- xdrules1: RAIN DANCE / SUNNY DAY / SANDSTORM / HAIL now have rules in XD battles (battle/Effects3.installXd): their sequences too (Weather1.SEQ by name) -- (the "stop" sequence id 1638 is Colosseum's: XD's end animation not traced)
       local okW, W = pcall(require, "src.colosseum.battle.Weather1")
       if okW and W.startFx then local ok = pcall(W.startFx, self, e); if ok then M.stats.skyFx = (M.stats.skyFx or 0) + 1 end end
     end

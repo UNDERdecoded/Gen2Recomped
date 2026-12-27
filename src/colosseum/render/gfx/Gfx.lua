@@ -182,9 +182,15 @@ end
 -- keyed by stage (static / skin bucket) x targets (mrt: colour + normal for
 -- next-gen, single: the colour only) x shadow sampling (hardware PCF or not)
 local variants = {}
+Gfx.SLOW_COMPILE_MS = 250 -- ngdefault2: one scene variant compiling this long marks a slow-compile driver (ANGLE / phone GLES)
+Gfx.compileMs = {} -- ngdefault2: key -> ms of each variant compile (harnesses)
 local function compile(src, name)
   src = require("src.render.ClipSpaceCompat").shader(src)
+  local t0 = now() -- ngdefault2
   local ok, made = pcall(love.graphics.newShader, src)
+  local ms = (now() - t0) * 1000 -- ngdefault2
+  Gfx.compileMs[name] = ms
+  if ms >= Gfx.SLOW_COMPILE_MS then Gfx.stats.slowCompile = ms end -- ngdefault2
   if not ok then err("variant " .. name, made); return false end
   return made
 end
@@ -201,11 +207,16 @@ function Gfx.variantOpts(mrt, st)
     -- round 6: parallax depth written to the depth buffer (gl_FragDepth)
     pomz = (mrt and st and st.surf and st.surf.pomz and require("src.colosseum.render.gfx.GfxCaps7").probe().fragDepth ~= false) and true or false } -- tex r7: no gl_FragDepth on GLSL ES 1 (GfxCaps7)
 end
-function Gfx.variant(bucket, mrt, st)
-  local o = Gfx.variantOpts(mrt, st)
-  local key = tostring(bucket or "static") .. (o.mrt and "|m" or "|s") .. (o.hwPcf and "|h" or "|p")
+local function variantKey(bucket, o) -- ngdefault2: (was inline in Gfx.variant)
+  return tostring(bucket or "static") .. (o.mrt and "|m" or "|s") .. (o.hwPcf and "|h" or "|p")
     .. (o.rules and "|g" or "") .. (o.pcss and "|c" or "") .. (o.motion and "|v" or "") .. (o.aux and "|o" or "")
     .. (o.pomz and "|z" or "")
+end
+-- ngdefault2: whether this variant was built already (compiled or failed)
+function Gfx.hasVariant(bucket, mrt, st) return variants[variantKey(bucket, Gfx.variantOpts(mrt, st))] ~= nil end
+function Gfx.variant(bucket, mrt, st)
+  local o = Gfx.variantOpts(mrt, st)
+  local key = variantKey(bucket, o) -- ngdefault2
   local v = variants[key]
   if v == nil then
     local CM = require("src.colosseum.render.CmdlMesh")
@@ -260,6 +271,7 @@ function Gfx.prewarm(st)
   local key = Gfx.warmKey(st.mrt, st)
   if Gfx.warmed[key] then return 0 end
   Gfx.warmed[key] = true
+  if st.mrt and Gfx.stats.warmAheadKey and Gfx.stats.warmAheadKey ~= key then Gfx.stats.warmMiss = key end -- ngdefault2: the ahead-of-time set was not this frame's
   local t0 = now()
   local n = 0
   local okC, CS = pcall(require, "src.colosseum.render.CmdlSkin")
@@ -268,6 +280,108 @@ function Gfx.prewarm(st)
   Gfx.stats.warmMs = (now() - t0) * 1000
   Gfx.stats.warmed = (Gfx.stats.warmed or 0) + n
   return n
+end
+
+-- ---- ngdefault2: NEXT-GEN SHADER WARM-UP AHEAD OF THE FIELD ------------------------------------------
+-- (user 2026-12-27: next-gen ships ON on every platform.) The six next-gen scene variants (static + 5 skin
+-- buckets) are the big compiles (MEASURED desktop GL 19 - 22 ms each, the post shaders ~2 ms; Xbox / ANGLE
+-- 2 - 5 s each). They are compiled AHEAD of the field: on the front end's idle screens (title / top menu, one
+-- per frame), behind the LOADING screen when it is on (LoadSlice.warmList), and - on a slow-compile driver
+-- (OpenGL ES / ANGLE, or one variant measured >= SLOW_COMPILE_MS) - while the field already runs: until the
+-- set is complete the scene draws with the classic shaders + blob shadows (no stall), one variant compiled per
+-- frame, then next-gen switches on by itself. Every effect ends ON; nothing is turned off in the settings.
+-- the frame state the field's Gfx._bind will make for these settings (only what the variant key reads)
+function Gfx.predictState(eff)
+  eff = eff or Gfx.eff()
+  local want = Gfx.want(eff)
+  local c = Gfx.caps()
+  local st = { eff = eff, ng = want.ng and true or false }
+  st.mrt = st.ng
+  st.pcss = (st.ng and eff.ngPcss and c.depthTex) and true or false
+  if st.mrt and eff.ngMotion and eff.ngAa == "taa" and c.hdr then st.vel = true end
+  st.surf = require("src.colosseum.render.gfx.GfxSurface").frameState(st, eff, c)
+  if st.mrt and st.surf.aoMin and eff.ngSsao ~= "off" and (c.mrtCount or 4) >= (st.vel and 4 or 3) then st.aux = true end
+  return st
+end
+-- the next-gen variants still to compile for these settings: { { bucket, mrt, st, key } ... }, key
+function Gfx.warmJobs(eff)
+  if Gfx.disabled then return {} end
+  eff = eff or Gfx.eff()
+  if eff.shaderWarm == false then return {} end
+  local st = Gfx.predictState(eff)
+  if not st.ng then return {} end
+  local key = Gfx.warmKey(st.mrt, st)
+  if Gfx.warmed[key] then return {}, key end
+  local list = {}
+  local okC, CS = pcall(require, "src.colosseum.render.CmdlSkin")
+  if not Gfx.hasVariant(nil, st.mrt, st) then list[#list + 1] = { bucket = nil, mrt = st.mrt, st = st, key = key } end
+  for _, b in ipairs(okC and CS.BUCKETS or {}) do
+    if not Gfx.hasVariant(b, st.mrt, st) then list[#list + 1] = { bucket = b, mrt = st.mrt, st = st, key = key } end
+  end
+  if #list == 0 then Gfx.warmed[key] = true end
+  return list, key
+end
+-- compile queued variants: at least one, more while under maxMs; returns how many, and whether the set is done
+Gfx.warmQ = nil
+function Gfx.warmTick(maxMs)
+  local q = Gfx.warmQ
+  if not q then
+    local list, key = Gfx.warmJobs()
+    if #list == 0 then return 0, true end
+    q = { list = list, key = key, t0 = now(), n = #list }
+    Gfx.warmQ = q
+  end
+  local t0, n = now(), 0
+  while #q.list > 0 do
+    local j = table.remove(q.list, 1)
+    Gfx.variant(j.bucket, j.mrt, j.st)
+    n = n + 1
+    if (now() - t0) * 1000 >= (maxMs or 0) then break end
+  end
+  Gfx.stats.warmAhead = (Gfx.stats.warmAhead or 0) + n
+  if #q.list == 0 then
+    Gfx.warmed[q.key] = true
+    Gfx.warmQ = nil
+    Gfx.stats.warmAheadKey = q.key
+    pcall(function() require("src.colosseum.LoadLog").step(("next-gen shaders ready ahead: %d in %.1f s"):format(q.n, now() - q.t0)) end)
+    return n, true
+  end
+  return n, false
+end
+-- a driver whose compiles stall for seconds (OpenGL ES / ANGLE, or measured)
+Gfx.SLOW_FORCE = nil -- true / false: overrides the detection (tests, harnesses)
+function Gfx.slowCompile()
+  if Gfx.SLOW_FORCE ~= nil then return Gfx.SLOW_FORCE end
+  if Gfx.stats.slowCompile then return true end
+  local okP, p = pcall(function() return require("src.colosseum.render.gfx.GfxCaps7").probe() end)
+  if okP and type(p) == "table" and p.es then return true end
+  local r = tostring(Gfx.caps().renderer or "")
+  return r:find("ANGLE", 1, true) ~= nil or r:find("Direct3D", 1, true) ~= nil
+end
+-- the field's bind on a slow-compile driver: true = draw this frame without the next-gen variants (one more compiled)
+function Gfx.holdNg(eff)
+  if not Gfx.slowCompile() then return false end
+  local drawNo = Gfx._drawNo or 0
+  if Gfx._holdDraw == drawNo then return Gfx._holdLast end -- once per screen frame (a frame can bind twice)
+  Gfx._holdDraw = drawNo
+  local list = Gfx.warmQ and Gfx.warmQ.list or Gfx.warmJobs(eff)
+  if #list == 0 then Gfx._holdLast = false; return false end
+  local _, done = Gfx.warmTick(0)
+  Gfx._holdLast = not done
+  if not done then Gfx.stats.ngHeld = (Gfx.stats.ngHeld or 0) + 1 end
+  return not done
+end
+-- the front end's idle screens (title, top menu): one variant per frame (several per frame on a fast driver)
+Gfx.FRONT_WARM = { title = true, top = true, nlogo = true }
+function Gfx.frontWarm(host)
+  local gm = host and host.game
+  if not gm or gm.mode == "field" or not Gfx.FRONT_WARM[gm.state or ""] then return end
+  if Gfx._frontIdle and not Gfx.warmQ then
+    Gfx._frontIdle = Gfx._frontIdle - 1 -- (set done: looked at again every 60 frames - a settings change)
+    if Gfx._frontIdle > 0 then return end
+  end
+  local _, done = Gfx.warmTick(Gfx.slowCompile() and 0 or 8)
+  Gfx._frontIdle = done and 60 or nil
 end
 
 -- round-1 names (tools / tests)
@@ -309,6 +423,7 @@ local function vec3s(list, n, fill)
   return out
 end
 
+Gfx._hasU = setmetatable({}, { __mode = "k" }) -- ngdefault2: shader -> { uniform name -> bool }
 -- the per-frame uniforms, once per shader per frame
 local function sendFrame(sh, st)
   if st.sent[sh] then return end
@@ -319,7 +434,14 @@ local function sendFrame(sh, st)
     -- uniforms a variant does not use are optimised out (the single-target
     -- one has no normal / reflectivity output): skipped
     local raw = sh
-    sh = { send = function(_, name, ...) if raw:hasUniform(name) then raw:send(name, ...) end end }
+    -- ngdefault2: hasUniform answered once per shader and name (was ~360 C calls a frame on the phone proxy)
+    local hu = Gfx._hasU[raw]
+    if not hu then hu = {}; Gfx._hasU[raw] = hu end
+    sh = { send = function(_, name, ...)
+      local h = hu[name]
+      if h == nil then h = raw:hasUniform(name) and true or false; hu[name] = h end
+      if h then raw:send(name, ...) end
+    end }
     sh:send("ngOn", st.ng and 1 or 0)
     sh:send("ngLight", (st.ng and eff.ngLighting) and 1 or 0)
     sh:send("ngBump", (st.ng and eff.ngNormals) and 0.55 or 0)
@@ -489,6 +611,15 @@ function Gfx._bind(owner, kind)
   end
   local eff = Gfx.eff()
   local want = Gfx.want(eff)
+  -- ngdefault2: a slow-compile driver with next-gen variants still compiling: this frame classic + blob shadows
+  -- (scene canvas kept as it is: no re-make when next-gen comes on a few frames later)
+  if want.ng and (kind == "field" or kind == "battle" or kind == "event") then
+    local okH, held = pcall(Gfx.holdNg, eff)
+    if okH and held then
+      want = { ng = false, msaa = want.msaa, fmt = want.fmt, hdr = false, shadowMap = false,
+        blob = eff.shadows == "map" or eff.shadows == "blob" }
+    end
+  end
   local G = g()
   local w, h = c:getDimensions()
   local m = managed[c]
@@ -711,7 +842,7 @@ end
 local function casters(owner, kind)
   local list = {}
   local function add(a)
-    if a and not a.hidden and (a.fade == nil or a.fade > 0.5) and a.draw then list[#list + 1] = a end
+    if a and not a.hidden and (a.fade == nil or a.fade > 0.5) and a.draw and not a.noCast77 then list[#list + 1] = a end -- xdcatch17: XD battlers / trainers cast the game's own silhouette shadow (src/xd/Xd77BattlerShadow), not a second shadow-map one
   end
   if kind == "event" then
     local ev = owner._ev34
@@ -762,6 +893,37 @@ function Gfx.cascadeSet(st)
   if l < 1e-6 then fx, fz, l = 0, 1, 1 end
   local R1 = R * 2.2
   return { { r = R * 0.55, c = f }, { r = R1, c = { f[1] + fx / l * R1 * 0.45, f[2], f[3] + fz / l * R1 * 0.45 } } }
+end
+
+-- ngdefault2: a caster whose whole body is outside this cascade's square (seen along the light) puts nothing
+-- in the map: not drawn into it (it was posed and drawn for nothing; JIT-off phones). Distance across the
+-- light direction from the cascade centre vs the square's half side + the model's own radius (bounds x scale).
+Gfx.SHADOW_CULL = true
+function Gfx.casterRadius(a)
+  local r = a._ng2Rad
+  if r == nil then
+    r = 150
+    local info = a.m and a.m.mesh and a.m.mesh.info
+    local mn, mx = info and info.bmin, info and info.bmax
+    if mn and mx then
+      local dx, dy, dz = mx[1] - mn[1], mx[2] - mn[2], mx[3] - mn[3]
+      r = math.sqrt(dx * dx + dy * dy + dz * dz) * 0.5 + 20
+    end
+    a._ng2Rad = r
+  end
+  local s = type(a.scale) == "number" and math.abs(a.scale) or 1
+  return r * math.max(s, 1)
+end
+function Gfx.shadowCull(a, f, L, R)
+  if not Gfx.SHADOW_CULL or type(a) ~= "table" or type(a.x) ~= "number" or type(a.z) ~= "number" or not (f and L) then return false end
+  local vx, vy, vz = a.x - f[1], (type(a.y) == "number" and a.y or f[2]) - f[2], a.z - f[3]
+  local ll = math.sqrt(L[1] * L[1] + L[2] * L[2] + L[3] * L[3])
+  if ll < 1e-6 then return false end
+  local t = (vx * L[1] + vy * L[2] + vz * L[3]) / ll
+  local perp2 = vx * vx + vy * vy + vz * vz - t * t
+  local lim = R + Gfx.casterRadius(a)
+  if perp2 > lim * lim then Gfx.stats.shadowCulled = (Gfx.stats.shadowCulled or 0) + 1; return true end
+  return false
 end
 
 local shadowOnly -- whether a depth-only canvas works
@@ -821,7 +983,7 @@ function Gfx._shadowPass(st)
       end
       local cl = casters(st.owner, st.kind)
       for _, a in ipairs(cl) do
-        if not Gfx.lodSkip(a) then a:draw(avp, lv, opts) end
+        if not Gfx.lodSkip(a) and not (st.kind == "field" and Gfx.shadowCull(a, f, L, R)) then a:draw(avp, lv, opts) end -- ngdefault2: + shadowCull (field actors: world x / y / z)
       end
       if (st.kind == "field") and st.owner.props and st.owner.props.draw then st.owner.props:draw(avp, lv, opts) end
     end
@@ -1050,12 +1212,18 @@ function Gfx.installGlobal()
     st.drawPass = opts and opts.pass or nil -- pbr3 (r3b): XluPass77's "opa" / "xlu" draw binds only that pass's parts (GfxMatClass.partFor follows the same list)
     if st.ng and st.normal then
       local G = g()
-      if st.vel and st.aux then G.setCanvas({ st.scene, st.normal, st.vel, st.aux, depthstencil = st.depth })
-      elseif st.vel then G.setCanvas({ st.scene, st.normal, st.vel, depthstencil = st.depth })
-      elseif st.aux then G.setCanvas({ st.scene, st.normal, st.aux, depthstencil = st.depth })
-      else G.setCanvas({ st.scene, st.normal, depthstencil = st.depth }) end
+      -- ngdefault2: the two canvas sets made once per frame (were two new tables per model draw)
+      local mset = st._mrtSet
+      if not mset then
+        if st.vel and st.aux then mset = { st.scene, st.normal, st.vel, st.aux, depthstencil = st.depth }
+        elseif st.vel then mset = { st.scene, st.normal, st.vel, depthstencil = st.depth }
+        elseif st.aux then mset = { st.scene, st.normal, st.aux, depthstencil = st.depth }
+        else mset = { st.scene, st.normal, depthstencil = st.depth } end
+        st._mrtSet, st._oneSet = mset, { st.scene, depthstencil = st.depth }
+      end
+      G.setCanvas(mset)
       local ok, r = pcall(plainDraw, self, vp, opts)
-      G.setCanvas({ st.scene, depthstencil = st.depth })
+      G.setCanvas(st._oneSet)
       st.drawRoom = false
       st.drawModel, st.drawParts = nil, nil
       if not ok then error(r, 0) end
@@ -1274,7 +1442,7 @@ function Gfx._blobsDraw(st, vp, b, G)
   b.sh:send("viewProj", "row", GM.rows(vp))
   b.sh:send("flipY", -1)
   for _, a in ipairs(casters(st.owner, st.kind)) do
-    if a.x and not Gfx.lodSkip(a) then
+    if a.x and not Gfx.lodSkip(a) and not a.noBlob16 then -- xdcatch16: a sequence's scene model (XD's catch ball: a 6-unit dark disc under the shaking ball) opts out
       local r = math.max(3, (a.radius or 4) * 1.5)
       local y = (a.y or 0) + 0.35
       b.mesh:setVertices({ { a.x - r, y, a.z - r }, { a.x + r, y, a.z - r }, { a.x + r, y, a.z + r }, { a.x - r, y, a.z + r } })
@@ -1391,6 +1559,7 @@ function Gfx.install(host)
     -- round 3: the pad's rumble timeline (ColoRumble) and the animated room lights
     if Gfx._rumble then pcall(Gfx._rumble.update, dt) end
     Gfx.time = (Gfx.time or 0) + (dt or 0)
+    pcall(Gfx.frontWarm, h) -- ngdefault2: next-gen variants compiled on the front end's idle screens
     if Gfx.options then
       local O = Gfx.options
       if O.update then pcall(O.update, O, dt) end
@@ -1400,6 +1569,7 @@ function Gfx.install(host)
     return oUpdate(h, dt, ...)
   end
   host.draw = function(h, ...)
+    Gfx._drawNo = (Gfx._drawNo or 0) + 1 -- ngdefault2: screen frames (Gfx.holdNg: one compile per frame)
     Gfx.applyScales()
     local r = oDraw(h, ...)
     Gfx.disarmUpscale()

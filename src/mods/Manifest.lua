@@ -278,6 +278,12 @@ function Manifest.validate(raw, path)
   -- declared translations are not
   local affectsLink = profile ~= "content" and not language
   if type(raw.affects_link) == "boolean" then affectsLink = raw.affects_link end
+  -- onlmods1: "online": "cosmetic" | "gameplay" | "offline-only" (src/online/ModSets.lua); absent = ModSets' safe default
+  local online = nil -- onlmods1
+  if raw.online ~= nil then -- onlmods1
+    online = require("src.online.ModSets").normalize(raw.online) -- onlmods1
+    if not online then violation(false, raw.id, ("unknown online class %q"):format(tostring(raw.online))) end -- onlmods1
+  end -- onlmods1
 
   local function optionalFile(value, field)
     if value == nil then return nil end
@@ -332,6 +338,7 @@ function Manifest.validate(raw, path)
     -- a run-rules mod (Nuzlocke): judged by Handshake's rulesOnly check
     run_rules = raw.run_rules == true,
     affects_link = affectsLink,
+    online = online, -- onlmods1: cosmetic / gameplay / offline (nil: ModSets.declared decides)
     permissions = permissions,
     permissionSet = permissionSet,
     options_schema = optionalFile(raw.options_schema, "options_schema"),

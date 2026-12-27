@@ -6,6 +6,7 @@ return {
   kind = "quest",
   id = "test_ledger",
   title = "TEST: The Water Ledger",
+  type = "side", -- cpqflow1: every quest with steps names its journal tab (it was the default "side")
   placeholder = true,
   flags = { "met", "helped", "declined", "beat_corwin", "beat_brask" },
   giver = "tamsin",

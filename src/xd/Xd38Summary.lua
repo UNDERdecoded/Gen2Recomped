@@ -331,6 +331,14 @@ function M.drawModel(c, bag, m, e)
   local okr, cv = pcall(S.render, st, w, h)
   if not (okr and cv) then return false end
   local x, y = c.ox + e.x * c.s, c.oy + e.y * c.s
+  local S3 = require("src.xd.XdShadow3") -- xdparty3
+  if S3.ON and M.isShadow(m) then -- xdparty3: the game's look (Dolphin sh2 / sh3): the model untinted, blue-violet wisps over and round it
+    S3.aura(cv, x, y, w, h, c.alpha, c.s, false)
+    love.graphics.setColor(S3.TINT[1], S3.TINT[2], S3.TINT[3], c.alpha); love.graphics.draw(cv, x, y)
+    S3.aura(cv, x, y, w, h, c.alpha, c.s, true)
+    M.stats.models = M.stats.models + 1
+    return true
+  end -- xdparty3
   if M.isShadow(m) then M.aura(cv, x, y, w, h, c.alpha, c.s, false) end
   love.graphics.setColor(M.isShadow(m) and M.AURA_TINT[1] or 1, M.isShadow(m) and M.AURA_TINT[2] or 1, M.isShadow(m) and M.AURA_TINT[3] or 1, c.alpha)
   love.graphics.draw(cv, x, y)

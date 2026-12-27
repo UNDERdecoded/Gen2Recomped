@@ -1580,6 +1580,12 @@ function Renderer:endFrame(zones, worldZones)
       love.graphics.draw(composed, 0, 0)
     end
   end
+  -- voxfix1: a display mode the GPU refused says so on screen (Pipelines.notice)
+  if Pipelines.noticeText and Pipelines.noticeText() then
+    love.graphics.push("all")
+    pcall(Pipelines.drawNotice, ww, wh)
+    love.graphics.pop()
+  end
   self.worldActive = false
   self.uprightActive = false
   self.uiOverride = nil

@@ -536,7 +536,9 @@ function Sky.discImage(moon, twilight)
   if discBake.key == key and discBake.img then return discBake.img end
   local r, px = Sky.DISC_BAKE_R, Sky.DISC_BAKE_PX
   local size = (2 * r + 1) * px
-  local ok, canvas = pcall(love.graphics.newCanvas, size, size)
+  -- voxfix3: dpiscale 1 -- a texture of `size` texels, mapped by UV; the
+  -- display's density would only multiply its memory (d^2) on a phone
+  local ok, canvas = pcall(love.graphics.newCanvas, size, size, { dpiscale = 1 })
   if not (ok and canvas) then return nil end
   pcall(canvas.setFilter, canvas, "nearest", "nearest")
   local g = love.graphics

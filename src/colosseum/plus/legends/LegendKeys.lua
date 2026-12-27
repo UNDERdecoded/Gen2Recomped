@@ -225,6 +225,7 @@ function M.apply(c)
       if ok then M.stats.adds = M.stats.adds + 1 else M.stats.why[#M.stats.why + 1] = id .. ": " .. tostring(why) end
     end
   end
+  pcall(function() require("src.colosseum.plus.legends.LegendGems").apply(c) end) -- cphome1: JIRACHI / CELEBI's gem seals, DR. ISCA's gem + homecoming lines (legends/LegendGems)
   return M.stats
 end
 

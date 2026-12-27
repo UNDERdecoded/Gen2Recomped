@@ -12,7 +12,7 @@ return {
     later = "Back again? The ledger balances today. Thanks for your help, {player}.",
     again = "Changed your mind about the east fountain?",
     sign_annex = "A small storeroom. Crates of old ledgers are stacked to the ceiling.",
-    door_hint = "TEST: this storeroom is a COLOSSEUM+ room built on a house from the disc.",
+    door_hint = "TEST: this storeroom is a HEART OF ORRE room built on a house from the disc.", -- cprename1
     tamsin_name = "TAMSIN",
     step_meet = "Meet Tamsin by the plaza",
     step_help = "Check the east fountain",
@@ -30,7 +30,7 @@ return {
     brask_after = "TEST: ...you actually beat level {level}?",
     brask_beaten = "TEST: Leave me be. I'm still counting the bruises.",
     -- round 3: journal / mail / map
-    offer_hint = "Someone on the Phenac plaza is looking for help. (COLOSSEUM+ opens in Phenac City.)",
+    offer_hint = "Someone on the Phenac plaza is looking for help. (HEART OF ORRE opens in Phenac City.)", -- cprename1
     where_plaza = "Phenac City plaza, by the waterfall stairs",
     mail_invite_subject = "The fountains",
     mail_invite_body = {

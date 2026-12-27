@@ -100,6 +100,7 @@ GtsService.TEXT = {
   storage = "The GTS could not save. Nothing was traded.",
   bad = "The request was not understood.",
   egg = "An EGG can't be traded.",
+  seed = "That trainer plays with other randomizer data (another SEED CODE). GTS trades need the same code.", -- onlmods4
 }
 
 local function isInt(v, lo, hi)
@@ -413,7 +414,8 @@ function GtsService:_hello(s, msg, out)
   s.name = nameOk(msg.name, 12) and msg.name or "?"
   s.nationalDex = msg.nationalDex == true
   s.owner = ("%s|%s|%d"):format(player, game, s.tid)
-  s.hello = { gen = s.gen, game = game, family = family, nationalDex = s.nationalDex }
+  s.hello = { gen = s.gen, game = game, family = family, nationalDex = s.nationalDex,
+              runSig = GtsRules.cleanSig(msg.runSig) } -- onlmods4: randomizer DATA signature (nil = vanilla data)
   self:_expire(pool)
   local p = GtsPools.POOLS[pool]
   return reply(out, { type = "gts_welcome", v = GtsService.VERSION, pool = pool,
@@ -502,7 +504,8 @@ function GtsService:_search(s, msg, out)
   local hits = {}
   for _, dep in pairs(db.deposits) do
     if dep.owner ~= s.owner and GtsRules.matches(dep.info, q)
-       and CompatRules.canSend(dep.mon, dep.hello, s.hello) then
+       and CompatRules.canSend(dep.mon, dep.hello, s.hello)
+       and GtsRules.runOk(dep.hello, s.hello) then -- onlmods4: another randomizer's data stays out of the search
       hits[#hits + 1] = dep
     end
   end
@@ -531,6 +534,7 @@ function GtsService:_offer(s, msg, out)
   local info, why = self:validate(msg.mon, { pool = s.pool, game = s.game, role = "offer" })
   if not info then return refuse(out, msg, "invalid", GtsService.TEXT.invalid .. " (" .. tostring(why) .. ")") end
   if not GtsRules.matches(info, dep.want) then return refuse(out, msg, "nomatch") end
+  if not GtsRules.runOk(dep.hello, s.hello) then return refuse(out, msg, "seed") end -- onlmods4
   local ok1, why1 = CompatRules.canSend(msg.mon, s.hello, dep.hello)
   if not ok1 then return refuse(out, msg, "compat", why1) end
   local ok2, why2 = CompatRules.canSend(dep.mon, dep.hello, s.hello)

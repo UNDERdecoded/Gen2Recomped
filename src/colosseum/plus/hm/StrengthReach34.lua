@@ -159,6 +159,7 @@ M.obstacleShape = obstacleShape
 -- which HM crosses an obstacle (nil = not an HM matter: quest gates / type puzzles open by play)
 function M.needOf(room, o)
   if o.kind == "crack" then return "rock_smash" end
+  if (o.kind == "boulder" or o.kind == "crevice") and o.free then return nil end -- cpmine5: `free` boulders / their crevice: a no-HM puzzle (mine/MineSluice5 proves it)
   if o.kind == "boulder" or o.kind == "crevice" then return "strength" end
   if o.kind == "water" then return "surf" end
   if o.kind == "deep" then return "surf" end

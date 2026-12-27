@@ -48,6 +48,27 @@ XB.FIGHT_IDS = {
 -- the catch, the four shake results in Gen 3's order, not a Shadow, the CALL and its answer)
 for k, v in pairs({ [30467] = 20441, [30495] = 20448, [30496] = 20444, [30489] = 20445, [30490] = 20446, [30488] = 20447,
   [30466] = 20481, [30468] = 20432, [30470] = 20434, [30471] = 20435, [30474] = 20496 }) do XB.FIGHT_IDS[k] = v end -- xd7
+-- xdrules1: the lines of the move effects now ruled in XD battles (battle/Turns2, Weather1's rules, battle/Effects3), matched
+-- by their text on the two discs (Colosseum fight.lua 30xxx = XD fight_common 20xxx; XD moved "raised SP. DEF!" to 20460)
+for k, v in pairs({ [30015] = 20016, [30031] = 20029, [30032] = 20030, [30033] = 20031, [30037] = 20035, [30039] = 20037,
+  [30043] = 20041, [30053] = 20051, [30055] = 20053, [30064] = 20060, [30065] = 20061, [30066] = 20062, [30068] = 20064,
+  [30070] = 20066, [30071] = 20067, [30072] = 20460, [30074] = 20069, [30076] = 20071, [30077] = 20072, [30078] = 20073,
+  [30080] = 20075, [30089] = 20084, [30090] = 20085, [30091] = 20086, [30092] = 20087, [30093] = 20088, [30094] = 20089,
+  [30095] = 20090, [30097] = 20092, [30098] = 20093, [30099] = 20094, [30101] = 20096, [30102] = 20097, [30103] = 20098,
+  [30104] = 20099, [30105] = 20100, [30106] = 20101, [30107] = 20102, [30111] = 20106, [30112] = 20107, [30113] = 20108,
+  [30114] = 20109, [30115] = 20113, [30116] = 20111, [30117] = 20112, [30121] = 20116, [30122] = 20117, [30123] = 20118,
+  [30125] = 20120, [30126] = 20121, [30127] = 20122, [30128] = 20123, [30129] = 20124, [30130] = 20125, [30131] = 20126,
+  [30132] = 20127, [30133] = 20128, [30134] = 20129, [30135] = 20130, [30136] = 20131, [30137] = 20132, [30138] = 20133,
+  [30139] = 20134, [30140] = 20135, [30141] = 20136, [30143] = 20138, [30146] = 20141, [30147] = 20142, [30148] = 20143,
+  [30149] = 20144, [30150] = 20145, [30151] = 20146, [30152] = 20147, [30153] = 20148, [30155] = 20150, [30156] = 20151,
+  [30161] = 20155, [30162] = 20156, [30163] = 20157, [30169] = 20163, [30170] = 20164, [30171] = 20165, [30177] = 20170,
+  [30178] = 20171, [30179] = 20172, [30183] = 20176, [30186] = 20179, [30187] = 20180, [30188] = 20181, [30200] = 20193,
+  [30205] = 20198, [30206] = 20199, [30207] = 20200, [30208] = 20201, [30209] = 20202, [30229] = 20222, [30230] = 20223,
+  [30231] = 20224, [30278] = 20264, [30282] = 20268, [30284] = 20270, [30286] = 20272, [30287] = 20273, [30288] = 20274,
+  [30289] = 20275, [30290] = 20276, [30291] = 20277, [30292] = 20278, [30293] = 20279, [30294] = 20280, [30295] = 20281,
+  [30296] = 20282, [30297] = 20283, [30299] = 20284, [30301] = 20286, [30302] = 20287, [30303] = 20288, [30304] = 20289,
+  [30315] = 20299, [30378] = 20361, [30379] = 20362 }) do if XB.FIGHT_IDS[k] == nil then XB.FIGHT_IDS[k] = v end end -- xdrules1
+if XB.FIGHT_IDS[30459] == nil then XB.FIGHT_IDS[30459] = 20424 end -- xdmoves5: "<mon> can't be switched out!" (MEAN LOOK's switch block, Effects3; text-matched)
 XB.stats = { started = 0, won = 0, lost = 0, failed = 0 }
 
 local function clean(s) return ((s or ""):gsub("\1%z", " "):gsub("\1.", ""):gsub("[%z\2-\31]", "")) end
@@ -359,6 +380,8 @@ function XB.new(f, id, opts)
   pcall(require("src.xd.Xd49Idle").apply, self) -- xd49s: the idle camera's per-battle state; a wild intro = Xd40Cam's code-built shot of the 0x9F kime sequence (Dolphin RAM: state 2, held 4.000 s)
   pcall(require("src.xd.Xd54Audit").attach, self, row) -- xdaudit1: XD's status / stat-change pictures on; no EXP in the sim battle (Dolphin mvS1r / auS)
   pcall(require("src.xd.Xd39Krane").attach, self) -- xd39o: battle 224's KRANE held by CIPHER (0x80225F2C: model, snatch sequences, the ball lines)
+  pcall(require("src.xd.XdBag1").attach, self) -- xdbag1: the ITEM command opens the field's bag screen (XdBag1; XDBAG1=0 = the old list)
+  pcall(require("src.xd.XdParty2").attach, self) -- xdbag2: the POKeMON command / the KO pick open the field's party screen (XdParty2; XDPARTY2=0 = the old page)
   self.xdFoe, self.xdBattle = foe, row
   self.draw = function(me, L)
     local ok, err = pcall(BA.draw, me, L)

@@ -20,8 +20,15 @@ do
   if id and id ~= "Gen2Recomped" then pcall(require("src.core.GameVersion").set, id) end
 end
 local Data = require("src.core.Data")
-local okLoad, loadErr = pcall(Data.load, Data)
-T.check(okLoad, "dataset loads (" .. tostring(loadErr) .. ")")
+-- suite1: with no dataset at all (no POKEPORT_DATA_DIR, no developer
+-- data/generated -- git-ignored) the field checks still run and the
+-- dataset-bound sections from "randomizer" on are skipped with a reason.
+local NO_DATASET = require("tests.fs_io").datasetMissing()
+local okLoad, loadErr = true, nil
+if not NO_DATASET then
+  okLoad, loadErr = pcall(Data.load, Data)
+  T.check(okLoad, "dataset loads (" .. tostring(loadErr) .. ")")
+end
 local GameVersion = require("src.core.GameVersion")
 local gen = tonumber(Data.constants and Data.constants.gen) or GameVersion.generation() or 1
 
@@ -53,6 +60,12 @@ local vanilla = SaveData.newGame({})
 T.check(vanilla.runModes == nil, "a NEW GAME with nothing chosen has no runModes field")
 
 -- ------------------------------------------------------------ randomizer --
+if NO_DATASET then  -- suite1
+  print("runmodes: randomizer / seams / online / soul link SKIPPED -- no dataset "
+          .. "(set POKEPORT_DATA_DIR to an imported <game>/data/generated)")
+  T.finish("runmodes")
+  return
+end
 local pokemon = Data.pokemon or {}
 local pool = Randomizer.pool(pokemon, gen)
 T.check(#pool > 0, ("the species pool is not empty (gen %d, %d species)"):format(gen, #pool))

@@ -1227,7 +1227,12 @@ vec2 waveUV(vec2 tc, vec2 col) {
 // can afford it -- the colour is a colour, and tc/sc arrived through
 // LOVE's mediump plumbing whatever this signature says -- and the maths
 // below runs on the stage default the moment the values touch a local.
-vec4 effect(mediump vec4 color, Image tex, mediump vec2 tc, mediump vec2 sc) {
+// voxfix3: the RETURN type too. LOVE 11.5's GLES pixel header declares the
+// prototype under `precision mediump float`, and the `precision highp float`
+// above made a bare `vec4` return highp -- GLES 3.2 (seen in the phone
+// harness) refused "overloaded function declaration effect differs only in
+// return type", and every lake on a phone drew flat. Desktop GL ignores it.
+mediump vec4 effect(mediump vec4 color, Image tex, mediump vec2 tc, mediump vec2 sc) {
   // THE DEPTH TEST, done here because the buffer that would have done it is
   // detached for the length of this pass so it can be READ (see the header).
   // Same comparison, same buffer, same result: a building in front of a pond

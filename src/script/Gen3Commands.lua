@@ -1493,6 +1493,9 @@ local function gen3Toggle(ctx, target, visible, group, number)
     if npc then
       npc.moving, npc.marching = false, nil
       npc.targetX, npc.targetY = nil, nil
+      -- gen3t1: removed is gone, invisible-type or not -- Collision keeps an
+      -- unseen gen3Hidden object solid, a removed one must not be
+      npc.gen3Hidden = nil
       for i = #(ow.scriptMoves or {}), 1, -1 do
         if ow.scriptMoves[i].entity == npc then
           table.remove(ow.scriptMoves, i)

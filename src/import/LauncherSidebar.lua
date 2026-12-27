@@ -28,6 +28,8 @@
 local GameVersion = require("src.core.GameVersion")
 local Strings = require("src.core.Strings")
 local SaveData = require("src.core.SaveData")
+-- andimp1: lazy requires on the draw path go through SourceHealth.require
+local SourceHealth = require("src.core.SourceHealth")
 
 local Sidebar = {}
 
@@ -1065,7 +1067,7 @@ function Sidebar.install(RI)
     if not info then return false, "unknown game" end
     -- Pokemon tools on a Zelda cartridge: there is nothing for them to open
     if (info.engine == "zelda" or info.engine == "colosseum" or info.engine == "xd") and (tool.id == "map" or tool.id == "save" or tool.id == "translate" -- xd1: XD, as Colosseum
-        or tool.id == "saveImport" or tool.id == "saveExport") then
+        or ((tool.id == "saveImport" or tool.id == "saveExport") and info.engine == "zelda")) then -- gcsave2: Colosseum / XD import / export GameCube saves
       return false, Strings("not for this game")
     end
     if tool.needsReady or tool.id == "translate" or tool.id == "saveExport" then
@@ -1098,9 +1100,12 @@ function Sidebar.install(RI)
     self._sbArtCache = self._sbArtCache or {}
     local hit = self._sbArtCache[version]
     if hit == nil then
-      local Art = require("src.import.LauncherArt")
+      -- andimp1: this runs inside love.draw for every tile, so a module that
+      -- cannot be loaded (Android purged the game archive: SourceHealth) means
+      -- a tile without box art, not a crash screen.
+      local Art = SourceHealth.require("src.import.LauncherArt")
       hit = false
-      if love.filesystem.getInfo(Art.artFile(version)) then
+      if Art and love.filesystem.getInfo(Art.artFile(version)) then
         local ok, img = pcall(love.graphics.newImage, Art.artFile(version))
         if ok and img then img:setFilter("linear", "linear"); hit = img end
       end
@@ -1113,14 +1118,19 @@ function Sidebar.install(RI)
     self._sbMetaCache = self._sbMetaCache or {}
     local hit = self._sbMetaCache[version]
     if hit == nil then
-      hit = require("src.import.LauncherArt").meta(version) or false
+      local Art = SourceHealth.require("src.import.LauncherArt") -- andimp1: draw path, never a crash
+      hit = Art and Art.meta(version) or false
       self._sbMetaCache[version] = hit
     end
     return hit or nil
   end
 
   function RI:_sbScrape(version)
-    local Art = require("src.import.LauncherArt")
+    local Art, artErr = SourceHealth.require("src.import.LauncherArt") -- andimp1
+    if not Art then
+      self.settingsNotice = SourceHealth.explain(artErr) or (Strings("Could not scrape: ") .. tostring(artErr))
+      return false, false
+    end
     local gotArt, gotDesc, why = Art.scrape(version, Sidebar.consoleOf(version), self.romName and self.romName[version])
     if self._sbArtCache then self._sbArtCache[version] = nil end
     if self._sbMetaCache then self._sbMetaCache[version] = nil end
@@ -1681,6 +1691,7 @@ function Sidebar.install(RI)
 
   local origKey = RI.keypressed
   RI.keypressed = function(self, key, ...)
+    if self._gcSave then local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").keypressed(self, key) end); if okG and usedG then return end end -- gcsave2: the GameCube save modal takes Esc / Enter before the sidebar's back / page keys
     if self.sidebarMode and self.section == "walker" and self.walker and self.walker:keypressed(key) then return end
     if self.sidebarMode and self.section == "hub" and self.hubScreen and self.hubScreen:keypressed(key) then return end
     if self.sidebarMode and self._modSearchFocus then

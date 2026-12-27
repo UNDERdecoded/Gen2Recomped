@@ -584,6 +584,8 @@ function M.load(opts)
   do local okJ1, J1 = pcall(require, "src.colosseum.plus.jump.JumpSites"); if okJ1 then local okA, eA = pcall(J1.apply, c); if not okA then c.errors[#c.errors + 1] = "jump1: " .. tostring(eA) end end end -- jump1: the road jump sites + the two jump rooms (plus/jump/JumpSites)
   do local okDN, DN = pcall(require, "src.colosseum.plus.daynight.DayNight"); if okDN then local okA, eA = pcall(DN.apply, c); if not okA then c.errors[#c.errors + 1] = "daynight: " .. tostring(eA) end end end -- daynight1: day / night schedules, night people, night shifts, night tables, DN1's shards (plus/daynight)
   do local okEC, EC = pcall(require, "src.colosseum.plus.enemycamp.EnemyCamp"); if okEC then local okA, eA = pcall(EC.apply, c); if not okA then c.errors[#c.errors + 1] = "camp1: " .. tostring(eA) end end end -- camp1: the RUSTFANG RING's enemy camps on the roads - stops, flats, people, the cage / ladder triggers (plus/enemycamp)
+  do local okST, ST = pcall(require, "src.colosseum.plus.statue.StatueLink"); if okST then local okA, eA = pcall(ST.apply, c); if not okA then c.errors[#c.errors + 1] = "statues: " .. tostring(eA) end end end -- cpstat1: the statue pedestals + their A plaques in the gyms, the league, the enemy labs (plus/statue)
+  do local okQG, QG = pcall(require, "src.colosseum.plus.ux.QuestGivers"); if okQG then local okA, eA = pcall(QG.apply, c); if not okA then c.errors[#c.errors + 1] = "quest givers: " .. tostring(eA) end end end -- cpqflow1: the ANNOUNCE MAILS joined to the quests no person hands out (ux/QuestGivers)
   M.crossCheck(c)
   return c
 end

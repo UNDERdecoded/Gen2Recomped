@@ -88,6 +88,9 @@ end
 -- ------------------------------------------------------------ admission (host side)
 
 local function modded(hello)
+  -- onlmods1: the same rule as WorldHost's public worlds -- only an "offline-only" mod keeps a game out
+  local okW, WH = pcall(require, "src.online.world.WorldHost")
+  if okW and type(WH) == "table" and WH.modded then return WH.modded(hello) end -- onlmods1
   for _, mod in ipairs((hello and hello.mods) or {}) do
     if not (type(mod) == "table" and mod.language and not mod.affectsLink) then return true end
   end
@@ -412,9 +415,15 @@ end
 
 -- ------------------------------------------------------------ the players list
 
-function X.whereLabel(m)
+function X.whereLabel(m, co)
+  -- onlplaces1: the room's place name from this disc (src/online/PlaceNames.member), never the room id ("M1_out")
+  local okP, label = pcall(function()
+    local GV = require("src.core.GameVersion")
+    return require("src.online.PlaceNames").member(co, m, (GV.isXd and GV.isXd(GV.get())) and "xd" or "colosseum")
+  end)
+  if okP and type(label) == "string" then return label end
   local where = m and m.pos and m.pos.m or "-"
-  if where == X.UNION then where = "UNION ROOM" end
+  if where == X.UNION then where = "UNION ROOM" elseif where ~= "-" then where = "ORRE" end -- onlplaces1: no raw id even on a failure
   return where
 end
 
