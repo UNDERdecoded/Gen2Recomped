@@ -959,6 +959,15 @@ function Map:encounterKind(cx, cy)
   return k == "1" and "grass" or k == "2" and "water" or false
 end
 
+-- Adventure Red's DIVE patches: "dive" on deep water, "emerge" on a light patch of the sea floor, else nil
+function Map:divePatch(cx, cy)
+  local patches = self.tileset.divePatches
+  if not patches or not self:inBounds(cx, cy) then return nil end
+  local id = self:blockAt(cx, cy) or 0
+  local k = patches:sub(id + 1, id + 1)
+  return k == "1" and "dive" or k == "2" and "emerge" or nil
+end
+
 -- WHERE A WILD BATTLE CAN START, which is not the same question as "is this
 -- grass".
 --

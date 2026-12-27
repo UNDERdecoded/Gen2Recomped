@@ -1,4 +1,4 @@
--- Adventure Red: the Fishing Rod's roll, the bag menu's labels, the blimp door's order, and Orange closed for players.
+-- Adventure Red: the Fishing Rod's roll, the bag menu's labels, the blimp door's order, HM08 Dive, and Orange closed for players.
 package.path = './?.lua;./?/init.lua;' .. package.path
 local GameVersion = require('src.core.GameVersion')
 local which = 'adventure_red'; GameVersion.get = function() return which end
@@ -19,4 +19,13 @@ local function text(p) local f = assert(io.open(p, 'rb')); local s = f:read('*a'
 ok(text('src/world/OverworldController.lua'):find('(not warpFirst or GameVersion.get() == "adventure_red") and hooks and hooks.onStep', 1, true), 'the blimp door asks its script before the warp')
 ok(text('src/import/RomExtractorGen3.lua'):find('labels[i]:upper()', 1, true), 'bag labels are compared in capitals')
 ok(not require('src.world.AdventureRedJournal').ORANGE_READY, 'the Orange saga is closed for players')
+-- HM08 DIVE: the patch under the player decides, down on deep water and up from a light patch
+local Map = require('src.world.Map')
+local sea = setmetatable({ tileset = { divePatches = '012' }, def = { width = 3, height = 1 } }, { __index = Map })
+sea.blockAt = function(_, x) return x end; sea.inBounds = function(_, x, y) return x >= 0 and x < 3 and y == 0 end
+ok(sea:divePatch(0, 0) == nil and sea:divePatch(1, 0) == 'dive' and sea:divePatch(2, 0) == 'emerge' and sea:divePatch(3, 0) == nil, 'deep and light patches')
+sea.tileset = {}; ok(sea:divePatch(1, 0) == nil, 'no patches in a tileset without them')
+local src = text('src/world/OverworldController.lua')
+ok(src:find('if not under and patch == "dive" and me.surfing and links.dive', 1, true) and src:find('if under and patch == "emerge" and links.emerge', 1, true), 'down only from the surface, up only from the sea floor')
+ok(src:find('Game.save.inventory or {}).HM08', 1, true), 'HM08 in the bag is what it takes')
 print('ALL PASS ' .. n)

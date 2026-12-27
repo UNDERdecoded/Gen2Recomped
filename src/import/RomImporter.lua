@@ -1259,8 +1259,9 @@ local CACHE_FORMAT = "rom-cache-v361:"
 -- selectors in generated text so Kid Red, Green and other authored lines use
 -- the ROM palette instead of the old one-colour fallback.
 -- v271: levels to 255 (the widened experience curves), Mega Evolution icons, battle windows, trainer pictures
+-- v275: the DIVE patches of the sea and their lines
 -- v274: the bag menu of the ROM (key items on SELECT), and the song of Shangjuan Island
-local ADVENTURE_RED_CACHE_FORMAT = "rom-cache-adventure-red-v274:"
+local ADVENTURE_RED_CACHE_FORMAT = "rom-cache-adventure-red-v275:"
 -- The completion marker is written under each version's cache prefix
 -- (rom-cache.complete for Red, blue/rom-cache.complete for Blue).
 local MARKER_PATH = "rom-cache.complete"

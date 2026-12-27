@@ -5550,6 +5550,9 @@ function OverworldState:handleInput()
   local latch = self.joyLatch
   self.joyLatch = nil
 
+  -- Adventure Red: "Press B on a light patch to emerge from the water" (094D07E4 asks on the B press)
+  if input:wasPressed("b") and self.player.moving ~= true and GameVersion.get() == "adventure_red"
+     and self:gen3DiveHere() == "emerge" and self:tryDiveOW() then return end
   if input:wasPressed("a") or (latch and latch.a and input:isDown("a")) then
     self:interact()
     return
@@ -6853,6 +6856,10 @@ local function partyKnowsVanilla(moveId)
   if moveId == "SURF" and GameVersion.get() == "adventure_red" then
     return (tonumber((Game.save.inventory or {}).HM03) or 0) > 0 and Game.save.party[1] or nil
   end
+  -- DIVE too (094D04AA): HM08 in the bag, and the line names the second party member (its slot is the item check's answer, 1)
+  if moveId == "DIVE" and GameVersion.get() == "adventure_red" then
+    return (tonumber((Game.save.inventory or {}).HM08) or 0) > 0 and (Game.save.party[2] or Game.save.party[1]) or nil
+  end
   for _, mon in ipairs(Game.save.party) do
     for _, mv in ipairs(mon.moves) do
       if mv.id == moveId then return mon end
@@ -7852,6 +7859,12 @@ function OverworldState:interact()
   -- is that case, said so.
   if npc and GameVersion.isGen4() and npc.def and npc.def.scriptKind == "none"
      and (tonumber(npc.def.script) or 0) == 0 and self.map:signAtCell(fx, fy) then
+    npc = nil
+  end
+  -- Adventure Red: an object with no script does not answer, and A goes on to the ground (GetInteractedObjectEventScript is NULL).
+  -- One lies on the deep patch north of Pumello, over the way down.
+  if npc and npc.def and not npc.pikachuFollower and GameVersion.get() == "adventure_red" and npc.def.trainerType
+     and (tonumber(npc.def.script) or 0) == 0 then
     npc = nil
   end
   if npc then
@@ -11484,6 +11497,7 @@ local FRLG_FIELD_MOVE_TEXT = {
   STRENGTH = { ask = 0x1BE19A, used = 0x1BE1FA },
   ROCK_SMASH = { ask = 0x1BE09C },
   CUT = { ask = 0x1BDFE2, used = 0x1BDF94 },
+  DIVE = { ask = 0x1BE469, used = 0x1BE49B, cannot = 0x1BE42B, askUnder = 0x1BE4EF, cannotUnder = 0x1BE4A9 },   -- (Adventure Red)
 }
 
 function OverworldState:gen3FieldText(moveId, slot)
@@ -11528,6 +11542,15 @@ end
 
 function OverworldState:gen3DiveHere()
   if not GameVersion.isGen3() then return nil end
+  if GameVersion.get() == "adventure_red" then
+    local here, me = self.map, self.player
+    local patch = here and me and here:divePatch(me.cellX, me.cellY)
+    if not patch then return nil end
+    local under, links = here.def.mapType == "UNDERWATER", here.def.connections or {}
+    if under and patch == "emerge" and links.emerge then return "emerge", links.emerge.map end
+    if not under and patch == "dive" and me.surfing and links.dive then return "dive", links.dive.map end
+    return nil
+  end
   local rule = Game.data.constants and Game.data.constants.gen3Dive
   local def = self.map and self.map.def
   local p = self.player

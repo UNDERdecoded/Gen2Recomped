@@ -422,6 +422,19 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           end
           if best then break end
         end
+        -- A LOOSE ROCK LYING ON ROCK (`anyFloor`, a cliff top all round it) has no plain ground near: it keeps the stone
+        -- beside it as its floor.  The map's commonest ground made it a box of grass on the sea floor's cliffs.
+        if not best and p.pattern.anyFloor then
+          local near, nearN = {}, 0
+          for _, dd in ipairs(ctx.dirs4) do
+            local nk = keyOf((c[1] + dd[1]) * 2, (c[2] + dd[2]) * 2)
+            local ns, t = S.shapeAt[nk], S.tileAt[nk]
+            if ns and t and ns.class ~= "void" and ns.class ~= "water" and not S.setpiece[nk] then
+              near[t] = (near[t] or 0) + 1
+              if near[t] > nearN then best, nearN = t, near[t] end
+            end
+          end
+        end
         best = best or mapGround   -- never leave the boulder's own water-backed art as the floor
         -- A ROCK IN THE SEA (`water`): its cells become the water beside them, surface and all, so the waves run up to its foot
         -- (painted as ground they stood as a square plinth of still water).
