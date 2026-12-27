@@ -7057,6 +7057,10 @@ function OverworldState:goFishing(rod)
     require("src.world.Gen4FishingTask").start(self, gen4Rod, enc)
     return
   end
+  local ArFishing = require("src.world.ArFishing")
+  if ArFishing.isRod(rod) then
+    return self:castLine(ArFishing.roll(Game.data, self.map.def, self.map.id, Game.save))
+  end
   local pool, always = fishingPool(Game.data, rod, self.map.id)
   local enc
   -- Gen2 carts answer from the ROM's own fish groups; `handled` is true as
@@ -7114,8 +7118,9 @@ function OverworldState:castLine(enc)
       self.fishing = nil
       self.player.fishing = nil
       local BattleState = require("src.battle.BattleState")
+      local ArFishing = require("src.world.ArFishing")   -- (no "hooked" line of its own there)
       local battle = BattleState.newWild(Game, enc.species, enc.level,
-        { hooked = true, nature = enc.nature, gender = enc.gender, form = enc.form })
+        { hooked = not ArFishing.active(), nature = enc.nature, gender = enc.gender, form = enc.form })
       if self:inSafariGame() then
         battle:makeSafari(Game.save.safari)
       end

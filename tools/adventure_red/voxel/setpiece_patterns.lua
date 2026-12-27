@@ -139,12 +139,22 @@ do
     world2[#world2 + 1] = { name = 'fence', model = f[1], match = { { 0, 0, f[2] } }, claim = { { 0, 0, f[2] } }, origin = { 0, 0 } }
   end
   -- flowers grow on the ground, also where the map lets nobody walk
-  world2[#world2 + 1] = { name = 'flowers', flat = true, match = { { 0, 0, { 126, 127 } } }, claim = { { 0, 0, { 126, 127 } } }, origin = { 0, 0 } }
+  world2[#world2 + 1] = { name = 'flowers', flat = true, shut = true, match = { { 0, 0, { 126, 127 } } }, claim = { { 0, 0, { 126, 127 } } }, origin = { 0, 0 } }
   -- a whirlpool lies in the sea: blocked, it used to stand up as a white-streaked block
   world2[#world2 + 1] = { name = 'whirlpool', flat = 'water', match = { { 0, 0, { 134, 135, 142, 143 } } }, claim = { { 0, 0, { 134, 135, 142, 143 } } }, origin = { 0, 0 } }
   one('mailbox', { { 0, 0, { 215 } }, { 0, 1, { 223 } } })
   one('stairs', { { 0, 0, { 232 } }, { 1, 0, { 233 } }, { 2, 0, { 234 } } })
   one('plaque', { { 0, 0, { 332 } } })
+  -- these are all drawn standing on grass (2): it stays under them.  Deep in a wood there is no ground near to copy, and they took the
+  -- map's commonest, the sand of the shore.
+  -- (a palm's drawing says which: these have grass in their corners, those sand)
+  local palm = {}
+  for _, id in ipairs({ 83, 84, 91, 92, 96, 97, 99, 100, 107, 108, 109, 110, 303, 311, 335, 381, 389 }) do palm[id] = 2 end
+  for _, id in ipairs({ 314, 322, 363, 364, 365, 366 }) do palm[id] = 169 end
+  for _, q in ipairs(world2) do
+    if (q.name == 'tree' or q.name == 'bush' or q.name == 'fence') and not (q.secondary and q.secondary[1] == '02D4E24') then q.home = 2
+    elseif q.name == 'palm' then q.home = palm end
+  end
 end
 local rooms = {}
 each(rooms, { name = 'plant', model = 'plant', anyFloor = true, origin = { 0, 0 } }, { { 0, 0, 'plant_top' }, { 0, 1, 'plant_pot' } })
@@ -499,20 +509,6 @@ local T = {
           match = { { 0, 0, { 680 } }, { 1, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 690 } } },
           claim = { { 0, 0, { 680 } }, { 1, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 690 } } },
           origin = { 0, 0 } },
-        -- VIRIDIAN GYM STATUES (G05_N01, secondary 02D4CBC): head / torso / pedestal stacked three rows, in four variants
-        -- (the art behind the head differs: floor, wall, wall with sword)
-        { name = "gymstatue_a", model = "gymstatue_a", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 659 } }, { 0, 1, { 667 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 659 } }, { 0, 1, { 667 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
-        { name = "gymstatue_b", model = "gymstatue_b", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 660 } }, { 0, 1, { 668 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 660 } }, { 0, 1, { 668 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
-        { name = "gymstatue_c", model = "gymstatue_c", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 658 } }, { 0, 1, { 666 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 658 } }, { 0, 1, { 666 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
-        { name = "gymstatue_d", model = "gymstatue_d", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 657 } }, { 0, 1, { 665 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 657 } }, { 0, 1, { 665 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
         -- OAK'S LAB (N03): its shrubs (124 on the pale floor, 134 on the teal wall) over its pots (132, 133),
         -- stacked down the east wall.  The floor here is the pale secondary tiles, so any flat tile will do.
         { name = "plant", model = "plant", anyFloor = true,
@@ -663,15 +659,15 @@ do
   side(b, 'gate2_e', { { 245, 261, 289, 297, 305, PLINTH }, { 246, 254, 262, 298, 306, PLINTH }, { {}, 255, 278, 286, 235, 292 } }, { five, five })
   -- north-south: anchored on the first of the four building columns, the plinth's column to its left
   local EDGE = { 243, 244, 267, 268, 275, 276, 236, 282, 656, 657, 664, 665, 706, 707, 708, 709, 716, 717, 710, 711 }
-  local function long(name, rows, first, need)
+  local function long(name, rows, first, need, l, edge)
     local match, claim = {}, {}
     for r, row in ipairs(rows) do
       for c, ids in ipairs(row) do ids = type(ids) == 'table' and ids or { ids }
         if #ids > 0 then claim[#claim + 1] = { c - 1, first + r - 1, ids } end
         if need[r] and (c == 2 or c == 3) then match[#match + 1] = { c - 1, first + r - 1, ids } end end
-      claim[#claim + 1] = { -1, first + r - 1, EDGE }; claim[#claim + 1] = { 4, first + r - 1, EDGE }
+      claim[#claim + 1] = { -1, first + r - 1, edge or EDGE }; claim[#claim + 1] = { 4, first + r - 1, edge or EDGE }
     end
-    table.insert(a, 1, pat(name, match, claim, { -1, first }))
+    table.insert(l or a, 1, pat(name, match, claim, { -1, first }))
   end
   local L, Rr = { 225, 362 }, { 235, 363 }
   long('gate_ns', { { L, 226, 234, Rr } }, 0, { true })
@@ -679,6 +675,10 @@ do
   a[1].match[#a[1].match + 1] = { 1, 2, { 263 } }
   long('gate_n', { { 251, 360, 361, 252 }, { L, 226, 234, Rr } }, 0, { true, true })
   long('gate_s', { { { 259, 362, 256 }, { 368, 257 }, { 369, 257 }, { 260, 363, 258 } }, { { 256, 284 }, { 257, 263 }, { 257, 263 }, { 258, 285 } }, { 264, 265, 265, 266 }, { 283, 272, 273, 274 }, { { 718 }, 280, 281, 261 } }, 0, { true, true, true })
+  local E2 = { 250, 255, 258, 263, 270, 271, 274, 279, 282 }
+  long('gate2_ns', { { 251, 252, 253, 254 } }, 0, { true }, b, E2)
+  long('gate2_n', { { 243, 244, 245, 246 }, { 251, 252, 253, 254 } }, 0, { true, true }, b, E2)
+  long('gate2_s', { { 251, 260, 261, 254 }, { 259, 289, 289, 262 }, { 267, 268, 268, 269 }, { 275, 276, 277, 270 }, { { 283 }, 284, 285, { 283 } } }, 0, { true, true, true }, b, E2)
 end
 -- SIDE LEDGES AND LEDGE CORNERS (201 and its ends are above); and the department store's escalators
 do
@@ -703,7 +703,7 @@ do
   -- plain grass nobody may walk on (the strip behind a ledge) is still grass: enclosed, the volume pass stood it up as a green cube
   -- ...and so is any other plain grass the map shuts in, on every map of both tilesets (`shut`: only where one cannot walk, at the
   -- level of the ground beside it, so a grassy terrace keeps its height)
-  for _, l in ipairs({ { a, { 1, 2, 3, 34 } }, { world2, { 1, 2, 3, 55 } } }) do
+  for _, l in ipairs({ { a, { 1, 2, 3, 34 } }, { world2, { 1, 2, 3, 55, 8, 9, 10, 11, 12, 16, 17, 18, 24, 25, 26 } } }) do
     local g = { { 0, 0, l[2] } }
     l[1][#l[1] + 1] = { name = 'lawn', flat = true, shut = true, upright = true, open = true, remnant = true, match = g, claim = g, origin = { 0, 0 } }
   end
@@ -774,6 +774,60 @@ for _, q in ipairs(shared) do
   for _, k in ipairs({ "02D4A94", "08C7BF4", "02D4BB4" }) do
     if k ~= "02D4BB4" or q.secondary[1] == '02D4EFC' or q.secondary[1] == '08A0A44' then local l = T.primaries[k].setpieces; l[#l + 1] = q end
   end
+end
+-- THE LOWER HALF OF AN EXIT MAT (26, 27, 28: the edge of the room, half black) lies level with the floor. The volume pass raised it into
+-- a wall wearing the mat's stripes, so every door mat hung in pieces under the room (and the black below it, where another room follows). Only the rooms with no `interiors` list need it.
+rooms[#rooms + 1] = { name = 'matfoot', anyFloor = true, flat = true, shut = true, origin = { 0, 0 }, match = { { 0, 0, { 26, 27, 28 } } }, claim = { { 0, 0, { 26, 27, 28 } }, { 0, 1, { 8 } }, { 0, 2, { 8 } } },
+  secondary = { '02D4B84', '02D4C2C', '02D4C44', '02D4C5C', '02D4CA4', '02D4CEC', '02D4D04', '02D4D1C', '02D4D34', '02D4D4C', '02D4D64', '02D4D7C', '02D4D94', '02D4E6C', '02D4E9C', '02D4EB4', '02D4ECC', '02D4EFC', '02D4F14', '02D4F2C', '02D4F44', '02D4F5C', '02D4F74', '02D4F8C', '02D4FA4', '02D5034', '02D50C4', '08A0A44' } }
+-- THE STATUES beside gym doors and in halls: ears / body / plinth stacked in three rows (two for the museum's). The first list is the
+-- top cell in its variants (the art behind the ears differs)
+for _, r in ipairs({
+  { '02D4CA4', 'ca4', { 667, 647 }, 655, 663 }, { '02D4CBC', 'cbc', { 657, 658 }, { 665, 666 }, 673 }, { '02D4CEC', 'cec', { 698 }, 697, 696 },
+  { '02D4D04', 'd04', { 647, 654 }, { 645, 655 }, 653 }, { '02D4D04', 'd04b', { 689 }, 682, 690 }, { '02D4D1C', 'd1c', { 720, 723 }, 721, 722 },
+  { '02D4D34', 'd34', { 696 }, 697, 698 }, { '02D4D4C', 'd4c', { 701 }, 700, 699 }, { '02D4D64', 'd64', { 658 }, 657, 665 },
+  { '02D4D7C', 'd7c', { 657, 666 }, 656, 664 }, { '02D4E84', 'e84', { 647, 709 }, { 646, 710 }, 645 }, { '02D50C4', '0c4', { 724 }, 723, 731 },
+  { '02D4CBC', 'bust', { 659 }, 667, 673 }, { '02D4CBC', 'bust2', { 660 }, 668, 673 },
+  { '02D4F2C', 'eared', { 720 }, 676 }, { '02D4F2C', 'eared2', { 670, 672, 674 }, 680 },
+}) do
+  local g = {}
+  for i = 3, #r do g[#g + 1] = { 0, i - 3, type(r[i]) == 'table' and r[i] or { r[i] } } end
+  table.insert(rooms, 1, { name = 'statue', model = 'statue_' .. r[2], anyFloor = true, secondary = { r[1] }, match = g, claim = g, origin = { 0, #g - 1 } })
+end
+-- the same for the mats at the SIDE doors of the gate houses between routes and towns: their outer column hangs over the black
+local side = { { 0, 0, { 649, 657, 665, 652, 660, 668 } } }
+rooms[#rooms + 1] = { name = 'matfoot', anyFloor = true, flat = true, shut = true, origin = { 0, 0 }, match = side, claim = side, secondary = { '02D4E84' } }
+-- the ship's corridors and cabins: the near side of a room is only a thin trim on the floor's edge; standing up as a wall it hid the cabins' mats
+local trim = { { 0, 0, { 645, 646, 649, 659, 660 } } }
+rooms[#rooms + 1] = { name = 'matfoot', anyFloor = true, flat = true, shut = true, origin = { 0, 0 }, match = trim, claim = trim, secondary = { '02D4D94' } }
+-- the gate houses' floor squares lie flat behind the counters too, where nobody walks
+rooms[#rooms + 1] = { name = 'floor', flat = true, shut = true, upright = true, open = true, remnant = true, secondary = { '02D4E84' },
+                      match = { { 0, 0, { 641, 642 } } }, claim = { { 0, 0, { 641, 642 } } }, origin = { 0, 0 } }
+-- the staircases of the gate houses' two floors, and the ship's
+for _, r in ipairs({ { '02D4E84', 'stair_gate', { { 694, 695 }, { 697, 55 }, { 698, 63 } } }, { '02D4D94', 'stair_ship', { { 670, 671 }, { 678, 679 }, { 686, 687 } } } }) do
+  local q = block('stair_up', r[2], r[3]); q.secondary, q.anyFloor = { r[1] }, true
+  if r[1] == '02D4E84' then q.claim[#q.claim + 1] = { 1, -1, { 696 } } end
+  table.insert(rooms, 1, q)
+end
+-- the Gym's sign stood as a pillar as high as whatever rose behind it
+table.insert(T.primaries['02D4A94'].setpieces, 1, { name = 'gymsign', model = 'gymsign', anyFloor = true, match = { { 0, 0, { 215 } }, { 0, 1, { 223 } } },
+                                                   claim = { { 0, 0, { 215 } }, { 0, 1, { 223 } } }, origin = { 0, 0 } })
+-- (it and the mailbox are drawn on grass; beside a road they took the road's edge for their floor)
+for _, q in ipairs(T.primaries['02D4A94'].setpieces) do if q.name == 'gymsign' or q.name == 'mailbox' then q.home = 1 end end
+-- CELADON'S OWN BUILDINGS (secondary 02D4B3C)
+do
+  local function rows(from, w, h, swap) local o = {}; for y = 0, h - 1 do o[y + 1] = {}; for x = 0, w - 1 do local id = from + y * 8 + x; o[y + 1][x + 1] = swap[id] or id end end return o end
+  local flats = { { 641, 642, 643, 644, 646, 642, 643, 644, 645 }, { 649, 650, 651, 652, 654, 650, 651, 652, 653 }, { 657, 658, 659, 660, 662, 658, 659, 660, 661 },
+                  { 665, 666, 667, 668, 670, 666, 667, 668, 669 }, { 673, 674, 675, 676, 678, 674, 71, 676, 677 } }
+  local list = { block('flats', 'flats', flats, 71), block('hotel', 'hotel', rows(680, 6, 7, { [732] = 8 }), 8), block('arcade', 'arcade', rows(744, 7, 5, { [779] = 8 }), 8),
+                 block('arcade', 'arcade_small', { { 734, 745, 749, 750 }, { 760, 761, 765, 766 }, { 768, 769, 773, 774 }, { 776, 777, 777, 782 } }) }
+  for _, k in ipairs({ 'match', 'claim' }) do for _, c in ipairs(list[1][k]) do if c[3][1] == 643 and c[1] == 6 then c[3] = { 643, 656 } end end end
+  -- (the hotel's top edge has the street or the grass behind it)
+  local top = { { 680 }, { 681 }, { 682 }, { 683 }, { 684 }, { 685 } }
+  for _, q in ipairs(list) do if q.name == 'hotel' then
+    for i = #q.match, 1, -1 do if q.match[i][2] == 0 then table.remove(q.match, i) end end
+    for _, c in ipairs(q.claim) do if c[2] == 0 then c[3] = top[c[1] + 1] end end
+  end end
+  for _, q in ipairs(list) do q.secondary, q.anyFloor = { '02D4B3C' }, true; table.insert(T.primaries['02D4A94'].setpieces, 1, q) end
 end
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
 return T

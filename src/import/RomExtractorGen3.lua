@@ -32677,7 +32677,8 @@ function RomExtractorGen3:itemMenuActionsFireRed(constants, M)
   end
   local expect = { "USE", "TOSS", "REGISTER", "GIVE", "CANCEL", "USE" }
   for i, word in ipairs(expect) do
-    if labels[i] ~= word then
+    -- (Adventure Red writes the same words as "Use", "Toss", ...)
+    if labels[i]:upper() ~= word then
       Logger.warn("gen3 item menu (FRLG): action %d reads %q, not %q -- the bag "
                     .. "keeps the engine's own options", i - 1, labels[i], word)
       return

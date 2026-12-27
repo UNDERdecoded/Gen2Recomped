@@ -249,13 +249,7 @@ end
 -- an octagonal roof in plan view (art rows 0..48, its top row carries the rooftop bush and sign) over the grey and blue
 -- facade band with the door (rows 48..80).  Same box as the flat-roof buildings: roof stretched over the plan, facade as
 -- the front wall 2 px into the door row.
-local function gymhall()
-  return flatroof('adventure red gym',
-                  { { 1, 436, 437, 749, 747, 745, 1 }, { 444, 445, 446, 447, 464, 465, 466 },
-                    { 452, 453, 454, 455, 472, 473, 474 }, { 460, 461, 462, 463, 471, 467, 476 },
-                    { 468, 469, 470, 475, 477, 478, 479 } }, 48,
-                  { fw = 7, fh = 5, W = 112, ZW = 66, H = 30, AH = 80, svTop = 78, svSpan = 28, roofCrop = 28 })
-end
+-- (built further down, round, with its dome: gymDome)
 -- MARTROOF: the Poke Mart (primary tiles 156 143 138 151 / 139..142 / 147..150 / 155 8 157 158): a blue roof in
 -- plan view over rows 0..38 of the art, the grey facade and glass door below it -- the same box as the green roofs
 local function martroof()
@@ -354,31 +348,75 @@ local function foresttree()
   return m
 end
 
--- GYM STATUE (Viridian Gym, G05_N01): a Rhydon statue on its pedestal, drawn as one cell wide and three rows of art
--- (head / torso / pedestal).  It stands as a slab W x D on its pedestal's cell, 44 high, the three art rows 1:1 on the
--- front face, the pedestal's grey on the sides and a flat lid; the two cells above it are floor (claimed with it).
-local function statue(name, ids)
-  local m = newModel(name, 1, 1, { { ids[1] }, { ids[2] }, { ids[3] } })
-  -- the PEDESTAL: the art's bottom 20 rows (v 28..47) on a box 14 x 12, 20 high
-  local W0, W1, Z0, Z1, PH = 1, 15, 3, 14, 20
+-- STATUES: three figures, each modelled as its own solid parts (body, head, ears, arms, feet, tail) on a plinth, all wearing
+-- the statue's art by front projection.  Every room style has its own copy of the art, hence one model per style.
+-- A rounded part: centre c, radii r; u and v of the art are held inside `box` {u0, u1, v0, v1} so no floor shows on it.
+local function blob(m, c, r, box, vOf)
+  local SEG, RINGS = 8, 5
+  local function at(i, k)
+    local p, t = (i / RINGS - 0.5) * math.pi, (k + 0.5) / SEG * 2 * math.pi
+    local x, y, z = c[1] + r[1] * math.cos(p) * math.cos(t), c[2] + r[2] * math.sin(p), c[3] + r[3] * math.cos(p) * math.sin(t)
+    return { x, y, z, math.min(box[2], math.max(box[1], x)), math.min(box[4], math.max(box[3], vOf(y))) }
+  end
+  for i = 0, RINGS - 1 do for k = 0, SEG - 1 do
+    local a, b, d, e = at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k)
+    if i > 0 then m.add(a, b, d) end
+    if i < RINGS - 1 then m.add(a, d, e) end
+  end end
+end
+-- the plinth: a box H high; its front is art rows v0..v1, its lid rows l0..l1, its sides the front's own frame
+local function plinth(m, H, v0, v1, l0, l1)
   local function V(x, y, z, u, v) return { x, y, z, u, v } end
-  local function pv(y) return 47 - (y / PH) * 19 end
-  local P1, P2, P3, P4 = V(W1, 0, Z1, W1, pv(0)), V(W1, PH, Z1, W1, pv(PH)), V(W0, PH, Z1, W0, pv(PH)), V(W0, 0, Z1, W0, pv(0))
-  m.add(P1, P2, P3); m.add(P1, P3, P4)
-  local E1, E2, E3, E4 = V(W1, 0, Z0, 14, pv(0)), V(W1, PH, Z0, 14, pv(PH)), V(W1, PH, Z1, 14, pv(PH)), V(W1, 0, Z1, 14, pv(0))
-  m.add(E1, E2, E3); m.add(E1, E3, E4)
-  local F1, F2, F3, F4 = V(W0, 0, Z0, 2, pv(0)), V(W0, PH, Z0, 2, pv(PH)), V(W0, PH, Z1, 2, pv(PH)), V(W0, 0, Z1, 2, pv(0))
-  m.add(F1, F3, F2); m.add(F1, F4, F3)
-  -- the pedestal's top, flat, the bust stands on it
-  local A, B, C, D = V(W0, PH, Z0, 2, 30), V(W1, PH, Z0, 14, 30), V(W1, PH, Z1, 14, 31), V(W0, PH, Z1, 2, 31)
-  m.add(A, D, C); m.add(A, C, B)
-  -- the BUST: a lathe on the pedestal, the art's head and shoulders (v 6..28) wrapped by front projection
-  -- (shoulders wide, a neck, the round head), so it is a solid figure from every side, not a card
-  local cx, cz = 8, 8.5
-  local uOf = function(x) return math.min(16, math.max(0, 8 + (x - 8) * 1.1)) end
-  local vOf = function(y) return math.min(27.5, math.max(7.5, 28 - (y - PH) * 1.0)) end
-  lathe(m, cx, cz, { { PH, 6.5 }, { PH + 4, 7 }, { PH + 8, 5.5 }, { PH + 12, 5 }, { PH + 16, 5.5 }, { PH + 19, 3.5 }, { PH + 21, 0 } },
-        10, uOf, vOf, 28)
+  local X0, X1, Z0, Z1 = 0.5, 15.5, 2, 15.5
+  local function f(y) return v1 - (y / H) * (v1 - v0) end
+  local function q(a, b, c, d) m.add(a, b, c); m.add(a, c, d) end
+  q(V(X1, 0, Z1, X1, f(0)), V(X1, H, Z1, X1, f(H)), V(X0, H, Z1, X0, f(H)), V(X0, 0, Z1, X0, f(0)))
+  q(V(X1, 0, Z0, 1.5, f(0)), V(X1, H, Z0, 1.5, f(H)), V(X1, H, Z1, 14.5, f(H)), V(X1, 0, Z1, 14.5, f(0)))
+  q(V(X0, 0, Z1, 1.5, f(0)), V(X0, H, Z1, 1.5, f(H)), V(X0, H, Z0, 14.5, f(H)), V(X0, 0, Z0, 14.5, f(0)))
+  q(V(X0, 0, Z0, 1.5, f(0)), V(X0, H, Z0, 1.5, f(H)), V(X1, H, Z0, 14.5, f(H)), V(X1, 0, Z0, 14.5, f(0)))
+  q(V(X0, H, Z0, 2, l0), V(X0, H, Z1, 2, l1), V(X1, H, Z1, 14, l1), V(X1, H, Z0, 14, l0))
+end
+-- the sitting RHYDON of the gyms: ears at art row 13, eyes 20, paws 27, plinth from 29
+local function rhydon(ids)
+  local m = newModel('adventure red statue, rhydon', 1, 1, { { ids[1] }, { ids[2] }, { ids[3] } })
+  local H = 15; plinth(m, H, 32, 47.5, 29.2, 31.4)
+  local function v(y) return 28.2 - (y - H) * 0.86 end
+  blob(m, { 8, H + 6, 8 }, { 6, 6.8, 5 }, { 1.5, 14.5, 19, 28 }, v)
+  blob(m, { 8, H + 12, 9 }, { 4.6, 4.6, 4.4 }, { 3.6, 12.4, 14.5, 22 }, v)
+  blob(m, { 8, H + 10.6, 13 }, { 2.4, 1.8, 2 }, { 5.6, 10.4, 17, 20.5 }, v)
+  for _, d in ipairs({ -1, 1 }) do
+    local function u(a, b) if d < 0 then return a, b end return 16 - b, 16 - a end
+    local e0, e1 = u(3.4, 5.4); blob(m, { 8 + d * 3.8, H + 16.4, 8.2 }, { 1.4, 2.4, 1.2 }, { e0, e1, 14.4, 16.5 }, v)
+    local a0, a1 = u(1.4, 4); blob(m, { 8 + d * 5.8, H + 6.8, 9.6 }, { 2, 4, 2.6 }, { a0, a1, 19, 25 }, v)
+    local f0, f1 = u(2.6, 6); blob(m, { 8 + d * 3.8, H + 1.3, 12.4 }, { 2.4, 1.7, 2.6 }, { f0, f1, 26, 27.8 }, v)
+  end
+  blob(m, { 8, H + 2, 3.6 }, { 2.2, 2.2, 2.4 }, { 6, 10, 28.8, 29.2 }, v)
+  return m
+end
+-- the BUST of Viridian's gym: shoulders, neck, a round head
+local function bust(ids)
+  local m = newModel('adventure red statue, bust', 1, 1, { { ids[1] }, { ids[2] }, { ids[3] } })
+  local H = 15; plinth(m, H, 32, 47.5, 30.4, 31.6)
+  local function v(y) return 29.5 - (y - H) end
+  blob(m, { 8, H + 2.6, 8.4 }, { 7.2, 5, 4.4 }, { 2, 14, 23, 29.4 }, v)
+  blob(m, { 8, H + 7, 8.4 }, { 3, 3.4, 2.8 }, { 5, 11, 20, 24 }, v)
+  blob(m, { 8, H + 14.5, 8.8 }, { 5.4, 6.8, 5.2 }, { 3, 13, 10, 21.5 }, v)
+  return m
+end
+-- the long-eared one of the ruined museum, two rows of art on a low plinth
+local function eared(ids)
+  local m = newModel('adventure red statue, eared', 1, 1, { { ids[1] }, { ids[2] } })
+  local H = 7; plinth(m, H, 25.4, 31.5, 23.8, 24.8)
+  local function v(y) return 23.4 - (y - H) * 0.95 end
+  blob(m, { 8, H + 6, 8 }, { 4.8, 6.6, 4.4 }, { 3.6, 12.4, 12.5, 23 }, v)
+  blob(m, { 8, H + 15, 9 }, { 5, 5, 4.6 }, { 3.6, 12.4, 4, 12 }, v)
+  for _, d in ipairs({ -1, 1 }) do
+    local function u(a, b) if d < 0 then return a, b end return 16 - b, 16 - a end
+    local e0, e1 = u(3, 4.6); blob(m, { 8 + d * 4, H + 20.4, 8.4 }, { 1.4, 3.6, 1.2 }, { e0, e1, 1, 4 }, v)
+    local a0, a1 = u(2.4, 5); blob(m, { 8 + d * 4.8, H + 7, 9.8 }, { 1.7, 3.6, 2.2 }, { a0, a1, 13, 19 }, v)
+    local f0, f1 = u(3.4, 6.4); blob(m, { 8 + d * 3.2, H + 1.4, 11.8 }, { 2, 1.6, 2.8 }, { f0, f1, 20, 22.6 }, v)
+  end
+  blob(m, { 8, H + 2, 3.8 }, { 1.6, 1.8, 2 }, { 6, 10, 20, 22 }, v)
   return m
 end
 
@@ -722,7 +760,7 @@ local function gatePlinth(m, X, x0, x1, z0, z1, u0, u1, west)
 end
 local function gateMid(rows)
   local m = gateModel('adventure red gatehouse, middle', 1, 6, rows); local function X(x) return x end
-  gateRun(m, X, 0, 16, 0); gatePlinth(m, X, 0, 16, 78, 94, 2, 14)
+  gateRun(m, X, 0, 16, 0); gatePlinth(m, X, 0, 16, 78, 94, 2, 7)
   return m
 end
 -- an end with its door, awning and steps.  `rows`: 4 columns (porch, corner, hip, middle) of the drawing, then a row whose art at
@@ -744,19 +782,24 @@ local function gateEnd(rows, flip, dark)
   for _, z in ipairs({ 16, 78 }) do sheet4(m, P(17, E, z, 17, 47), P(44, E, z, 44, 47), P(44, 0, z, 44, 79.5), P(17, 0, z, 17, 79.5)) end
   -- the end wall: windows either side of the door
   local function wall(z0, z1, y0, y1, v0, v1) sheet4(m, P(17, y1, z0, 48.1, v0), P(17, y1, z1, 48.1 + (z1 - z0) * 0.98, v0), P(17, y0, z1, 48.1 + (z1 - z0) * 0.98, v1), P(17, y0, z0, 48.1, v1)) end
-  wall(16, 32, 0, E, 47, 79.5); wall(32, 48, 0, E, 47, 79.5); wall(64, 78, 0, E, 47, 79.5); wall(48, 64, 18, E, 47, 56)
-  sheet4(m, P(17, 18, 48, 34, dark[1]), P(17, 18, 64, 46, dark[1]), P(17, 0, 64, 46, dark[2]), P(17, 0, 48, 34, dark[2]))
+  wall(16, 32, 0, E, 47, 79.5); wall(32, 48, 0, E, 47, 79.5); wall(76, 78, 0, E, 47, 79.5); wall(48, 64, 18, E, 47, 56); wall(64, 76, 18, E, 47, 56)
+  sheet4(m, P(17, 18, 48, 34, dark[1]), P(17, 18, 76, 46, dark[1]), P(17, 0, 76, 46, dark[2]), P(17, 0, 48, 34, dark[2]))
   -- awning, steps, plinth
-  sheet4(m, P(17, 24, 45, 15, 41), P(17, 24, 67, 15, 57), P(5, 19, 67, 6, 57), P(5, 19, 45, 6, 41))
-  sheet4(m, P(5, 19, 45, 9, 90), P(5, 19, 67, 15, 90), P(5, 16.5, 67, 15, 94), P(5, 16.5, 45, 9, 94))
-  sheet4(m, P(0, 0.4, 48, 0, 65), P(17, 0.4, 48, 15.9, 65), P(17, 0.4, 65, 15.9, 79), P(0, 0.4, 65, 0, 79))
-  gatePlinth(m, X, 8, 17, 70, 94, 9, 15, true); gatePlinth(m, X, 17, 48, 78, 94, 50, 62)
+  sheet4(m, P(17, 24, 45, 15, 41), P(17, 24, 79, 15, 57), P(5, 19, 79, 6, 57), P(5, 19, 45, 6, 41))
+  sheet4(m, P(5, 19, 45, 9, 90), P(5, 19, 79, 15, 90), P(5, 16.5, 79, 15, 94), P(5, 16.5, 45, 9, 94))
+  -- (the steps are two squares deep, one for each lane of the road; only art rows 65..71 of them are clear of the awning and the plinth)
+  sheet4(m, P(0, 0.4, 48, 0, 65), P(17, 0.4, 48, 15.9, 65), P(17, 0.4, 77.5, 15.9, 71.5), P(0, 0.4, 77.5, 0, 71.5))
+  sheet4(m, P(0, 0.4, 77.5, 0.5, 77.2), P(17, 0.4, 77.5, 7.5, 77.2), P(17, 0.4, 80, 7.5, 79.6), P(0, 0.4, 80, 0.5, 79.6))
+  gatePlinth(m, X, 8, 17, 80, 94, 9, 15, true); gatePlinth(m, X, 17, 48, 78, 94, 57, 63)
   m.add = add
   return m
 end
 -- the same building running north-south.  Columns: plinth, four of building, plinth.
 local GATE_NS = { { 267, 362, 368, 369, 363, 268 }, { 267, 256, 257, 257, 258, 268 }, { 267, 264, 265, 265, 266, 268 }, { 275, 283, 272, 273, 274, 276 },
                   { 236, 236, 280, 281, 261, 282 }, { 267, 362, 226, 234, 363, 268 }, { 257, 257, 257, 257, 257, 257 }, { 263, 263, 263, 263, 263, 263 }, { 345, 345, 345, 345, 345, 345 } }
+-- (the second outdoor primary's drawing of it, row for row the same layout)
+local GATE_NS2 = { { 258, 251, 260, 261, 254, 263 }, { 258, 259, 289, 289, 262, 263 }, { 258, 267, 268, 268, 269, 263 }, { 274, 275, 276, 277, 270, 271 },
+                   { 282, 283, 284, 285, 283, 279 }, { 258, 251, 252, 253, 254, 263 }, { 289, 289, 289, 289, 289, 289 }, { 297, 297, 297, 297, 297, 297 }, { 305, 305, 305, 305, 305, 305 } }
 local function gateLong(m, z0, z1, zr0, zr1, ze0, ze1)   -- walls z0..z1, ridge zr0..zr1, eaves ze0..ze1
   local E, R = GATE_E, GATE_R
   for _, s in ipairs({ 0, 1 }) do
@@ -779,8 +822,8 @@ local function gateSides(m, z0, z1, x1, front)
       both(m, a, b, c); both(m, a, c, d) end
   end
 end
-local function gateLongMid()
-  local m = gateModel('adventure red gatehouse, middle north-south', 6, 1, GATE_NS)
+local function gateLongMid(art)
+  local m = gateModel('adventure red gatehouse, middle north-south', 6, 1, art or GATE_NS)
   gateLong(m, 0, 16, 0, 16, 0, 16); gateSides(m, 0, 16, 17)
   return m
 end
@@ -792,8 +835,8 @@ local function gateFront(m, z, eave, ridge)   -- an end: hip, fascia and the wal
   local d = z + (eave > z and 0.4 or -0.4)
   sheet4(m, V(33, 18, d, 34, 51), V(63, 18, d, 62, 51), V(63, 0, d, 62, 55), V(33, 0, d, 34, 55))
 end
-local function gateSouth()
-  local m = gateModel('adventure red gatehouse, south end', 6, 5, GATE_NS)
+local function gateSouth(art)
+  local m = gateModel('adventure red gatehouse, south end', 6, 5, art or GATE_NS)
   gateLong(m, 0, 48, 0, 22, 0, 51); gateSides(m, 0, 48, 17); gateFront(m, 48, 51, 22)
   -- the plinth's two front corners, the awning over the door, the steps
   gateSides(m, 48, 62, 24, true)
@@ -802,8 +845,8 @@ local function gateSouth()
   sheet4(m, V(32, 0.4, 48, 33.5, 57), V(64, 0.4, 48, 63, 57), V(64, 0.4, 79, 63, 79), V(32, 0.4, 79, 33.5, 79))
   return m
 end
-local function gateNorth()
-  local m = gateModel('adventure red gatehouse, north end', 6, 2, GATE_NS)
+local function gateNorth(art)
+  local m = gateModel('adventure red gatehouse, north end', 6, 2, art or GATE_NS)
   gateLong(m, 4, 32, 30, 32, 1, 32); gateSides(m, 4, 32, 17); gateFront(m, 4, 1, 30)
   return m
 end
@@ -880,6 +923,111 @@ local function escalatorDown()
   face(m, 0, 1, 0, V(5, 0.5, 6, 5.5, 7.5), V(31, 0.5, 6, 30.5, 7.5), V(31, 0.5, 25, 30.5, 23.5), V(5, 0.5, 25, 5.5, 23.5))
   return m
 end
+-- ==== BUILDINGS WITH A SHAPE OF THEIR OWN =================================================================
+-- a box; each face names the art it wears as { u0, u1, v0, v1 } (v0 at the top / the back); no back, it is never seen
+local function box(m, x0, x1, y0, y1, z0, z1, front, top, side)
+  m.mid = { (x0 + x1) / 2, (z0 + z1) / 2 }
+  local f, t, d = front, top, side
+  sheet4(m, V(x0, y1, z1, f[1], f[3]), V(x1, y1, z1, f[2], f[3]), V(x1, y0, z1, f[2], f[4]), V(x0, y0, z1, f[1], f[4]))
+  sheet4(m, V(x0, y1, z0, t[1], t[3]), V(x1, y1, z0, t[2], t[3]), V(x1, y1, z1, t[2], t[4]), V(x0, y1, z1, t[1], t[4]))
+  -- the sides repeat their piece of art every `d[5]` px of depth (once over the whole depth without it)
+  local z = z1
+  while z > z0 + 0.01 do
+    local b = math.max(z0, z - (d[5] or 1e6)); local uE = d[5] and d[1] + (d[2] - d[1]) * (z - b) / d[5] or d[2]
+    for _, x in ipairs({ x0, x1 }) do sheet4(m, V(x, y1, z, d[1], d[3]), V(x, y1, b, uE, d[3]), V(x, y0, b, uE, d[4]), V(x, y0, z, d[1], d[4])) end
+    z = b
+  end
+end
+-- two outlines of the same number of points joined by a band, and an outline closed on top; points are { x, y, z, u, v }
+local function band(m, A, B) for i = 1, #A do local j = i % #A + 1; sheet4(m, A[i], A[j], B[j], B[i]) end end
+local function lid(m, A)
+  local c = { 0, 0, 0, 0, 0 }
+  for _, p in ipairs(A) do for i = 1, 5 do c[i] = c[i] + p[i] / #A end end
+  for i = 1, #A do sheet3(m, c, A[i], A[i % #A + 1]) end
+end
+-- THE GYM of every Kanto city (primary 444..479, 7 x 5): a round hall, walls 23 high, a ribbed dome on it, a porch in front.  The art is
+-- the hall seen from the front and above, so it is laid on by that same view: down the picture for depth, up it for height.
+local function gymDome()
+  local m = newModel('adventure red gym', 7, 5, { { 444, 445, 446, 447, 464, 465, 466 }, { 444, 445, 446, 447, 464, 465, 466 },
+    { 452, 453, 454, 455, 472, 473, 474 }, { 460, 461, 462, 463, 471, 467, 476 }, { 468, 469, 470, 475, 477, 478, 479 } })
+  local CX, CZ, RX, RZ, N = 56, 34, 50, 31, 24
+  m.mid = { CX, CZ }
+  local function P(y, k, i)
+    local t = (i + 0.5) / N * 2 * math.pi
+    local x, z = CX + RX * k * math.cos(t), CZ + RZ * k * math.sin(t)
+    local u = math.min(105, math.max(7, x)); local e = math.min(u, 112 - u)
+    local v = 60 + 0.58 * (z - CZ) - 1.12 * y
+    return V(x, y, z, u, math.min(66 + math.min(11, e * 0.35), math.max(17 + math.max(0, 20 - e) * 0.8, v)))
+  end
+  local prof, prev = { { 0, 1 }, { 21, 1 }, { 23, 1.03 }, { 25, 0.97 }, { 32, 0.87 }, { 38, 0.7 }, { 42, 0.48 }, { 44, 0.22 } }, nil
+  for _, p in ipairs(prof) do
+    local ring = {}; for i = 0, N - 1 do ring[i + 1] = P(p[1], p[2], i) end
+    if prev then band(m, prev, ring) end
+    prev = ring
+  end
+  lid(m, prev)
+  for _, x in ipairs({ 0, 105 }) do local u = x == 0 and 1 or 107; box(m, x, x + 7, 6, 18, 27, 41, { u, u + 4, 41, 62 }, { u, u + 4, 41, 44 }, { u, u + 4, 46, 50 }) end
+  box(m, 43, 69, 0, 25, 56, 68, { 43.5, 68.5, 46, 79 }, { 46, 66, 46.5, 50 }, { 45, 47, 50, 60 })
+  return m
+end
+-- THE ROUND-ROOFED FLATS of Celadon (secondary 02D4B3C, 9 x 5, two houses side by side): walls with their corners cut, a ribbed roof
+-- with a rim, sloping up to a flat ridge
+local function flats()
+  local m = newModel('adventure red flats', 9, 5, { { 641, 642, 643, 644, 646, 642, 643, 644, 645 }, { 649, 650, 651, 652, 654, 650, 651, 652, 653 },
+    { 657, 658, 659, 660, 662, 658, 659, 660, 661 }, { 665, 666, 667, 668, 670, 666, 667, 668, 669 }, { 673, 674, 675, 676, 678, 674, 71, 676, 677 } })
+  for _, X in ipairs({ 8, 72 }) do
+    m.mid = { X + 31.5, 36 }
+    local function P(x, y, z, u, v) return V(X + x, y, z, X + u, v) end
+    local H = 32
+    for _, s in ipairs({ 0, 1 }) do
+      local function Q(x, y, z, u, v) if s == 1 then return P(63 - x, y, z, 63 - u, v) end return P(x, y, z, u, v) end
+      sheet4(m, Q(3, H, 8, 9, 46), Q(3, H, 54, 5, 46), Q(3, 0, 54, 5, 70), Q(3, 0, 8, 9, 70))
+      sheet4(m, Q(3, H, 54, 4, 46), Q(11, H, 66, 10, 46), Q(11, 0, 66, 10, 72), Q(3, 0, 54, 4, 68))
+    end
+    sheet4(m, P(11, H, 66, 11, 37), P(52, H, 66, 52, 37), P(52, 0, 66, 52, 79), P(11, 0, 66, 11, 79))
+    local rim, top = { { 0, 6 }, { 0, 55 }, { 9, 69 }, { 54, 69 }, { 63, 55 }, { 63, 6 } }, { { 9, 13 }, { 9, 50 }, { 15, 58 }, { 48, 58 }, { 54, 50 }, { 54, 13 } }
+    local V1, V2 = { 17, 31, 33.5, 33.5, 31, 17 }, { 13.5, 24, 26, 26, 24, 13.5 }
+    local low, high, ridge = {}, {}, {}
+    for i, p in ipairs(rim) do low[i] = P(p[1], H - 1, p[2], 5 + i * 0.1, 42.5); high[i] = P(p[1], H + 5, p[2], 5 + i * 0.1, 39.5) end
+    band(m, low, high)
+    for i, p in ipairs(rim) do high[i] = P(p[1], H + 5, p[2], math.min(61, math.max(2, p[1])), V1[i]) end
+    for i, p in ipairs(top) do ridge[i] = P(p[1], H + 12, p[2], p[1], V2[i]) end
+    band(m, high, ridge); lid(m, ridge)
+  end
+  return m
+end
+-- THE GYM'S SIGN in every Kanto city (primary 215 over 223): a grey board with a pale cap on two legs
+local function gymsign()
+  local m = newModel('adventure red gym sign', 1, 2, { { 215 }, { 223 } })
+  for _, x in ipairs({ 2, 10 }) do box(m, x, x + 4, 0, 6, 23, 26, { x, x + 4, 24.2, 29.8 }, { x, x + 4, 28, 29 }, { x + 1, x + 2, 25, 29 }) end
+  box(m, 0, 16, 5, 17, 22, 27, { 0, 16, 12.2, 24.8 }, { 1, 15, 13, 13.8 }, { 0.2, 0.8, 14, 24 })
+  box(m, 1, 15, 17, 19, 21.5, 27.5, { 5, 11, 9.2, 11.8 }, { 5, 11, 9.2, 11.8 }, { 5, 6, 9.2, 11.8 })
+  return m
+end
+-- THE HOTEL beside them (6 x 7): a tall block with its balconies, a stair tower with the golden ball standing out of the front, a porch
+local function hotel()
+  local rows = {}; for r = 0, 6 do rows[r + 1] = {}; for c = 0, 5 do rows[r + 1][c + 1] = 680 + r * 8 + c end end
+  rows[7][5] = 8
+  local m = newModel('adventure red hotel', 6, 7, rows)
+  box(m, 1, 95, 0, 48, 20, 98, { 1, 95, 47, 108 }, { 1, 95, 9, 46 }, { 4, 20, 49, 104, 20 })
+  box(m, 20, 53, 0, 60, 48, 101, { 20.5, 52, 33, 109 }, { 22, 51, 10, 30 }, { 22, 24, 60, 100 })
+  box(m, 55, 89, 0, 17, 98, 102, { 56, 88, 89, 110.5 }, { 58, 86, 90, 93 }, { 58, 60, 92, 105 })
+  return m
+end
+-- THE GAME CORNER, its hall (7 x 5) and the small one beside it (4 x 4): glass roofs, neon round the walls, an arch over the door
+local function arcade()
+  local m = newModel('adventure red game corner', 7, 5, { { 744, 745, 746, 747, 748, 749, 750 }, { 752, 753, 754, 755, 756, 757, 758 },
+    { 760, 761, 762, 763, 764, 765, 766 }, { 768, 769, 770, 771, 772, 773, 774 }, { 776, 777, 778, 8, 780, 781, 782 } })
+  box(m, 3, 109, 0, 28, 8, 66, { 3, 109, 47, 75.5 }, { 3, 109, 4, 45 }, { 96, 109, 49, 75.5, 14.5 })
+  box(m, 42, 70, 0, 30, 60, 69, { 42, 70, 45, 79 }, { 46, 66, 45.5, 48 }, { 43, 45, 60, 76 })
+  return m
+end
+local function arcadeSmall()
+  local m = newModel('adventure red game corner, small hall', 4, 4, { { 734, 745, 749, 750 }, { 760, 761, 765, 766 }, { 768, 769, 773, 774 }, { 776, 777, 777, 782 } })
+  box(m, 3, 61, 0, 26, 8, 50, { 3, 61, 31, 59.5 }, { 3, 61, 4, 29 }, { 48, 61, 33, 59.5, 14 })
+  return m
+end
+
 local placeholders = { ledge_side = function() return lipPiece(194, 'side') end, ledge_top = function() return lipPiece(186, 'top') end,
                       ledge_outer = function() return lipPiece(202, 'outer') end, ledge_inner = function() return lipPiece(203, 'inner') end,
                       ledge_innerw = function() return lipPiece(204, 'inner', true) end, ledge_sidew = function() return lipPiece(192, 'side', true) end,
@@ -888,18 +1036,32 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       gate_m = function() return gateMid({ { 338 }, { 337 }, { 257 }, { 263 }, { 345 }, { 357 } }) end,
                       gate2_w = function() return gateEnd(GATE_B, false, { 57, 58 }) end, gate2_e = function() return gateEnd(GATE_BE, true, { 57, 58 }) end,
                       gate2_m = function() return gateMid({ { 273 }, { 281 }, { 289 }, { 297 }, { 305 }, { 292 } }) end,
-                      gate_ns = gateLongMid, gate_s = gateSouth, gate_n = gateNorth,
+                      gate_ns = function() return gateLongMid() end, gate_s = function() return gateSouth() end, gate_n = function() return gateNorth() end,
+                      gate2_ns = function() return gateLongMid(GATE_NS2) end, gate2_s = function() return gateSouth(GATE_NS2) end, gate2_n = function() return gateNorth(GATE_NS2) end,
+                      gymsign = gymsign, flats = flats, hotel = hotel, arcade = arcade, arcade_small = arcadeSmall,
                       conifer = function() return conifer() end, conifer_snow = function() return conifer({ { 700, 701 }, { 708, 710 } }, 30.5, 31) end,
                       crystal = crystal, crystal_big = crystal_big, cherry = function() return cherry() end, autumn = function() return cherry({ { 641, 642, 643 }, { 649, 650, 651 }, { 657, 658, 659 } }) end, flame = flame,
                       fence_ew = fence({ { 1, 10 }, { 9, 10 } }), fence_w = fence({ { 1, 2 }, { 1, 10 } }), fence_e = fence({ { 9, 2 }, { 9, 10 } }),
                       fence_cw = fence({ { 1, 2 }, { 1, 10 }, { 9, 10 } }), fence_ce = fence({ { 9, 2 }, { 1, 10 }, { 9, 10 } }), grave = grave(644, 652), grave_out = grave(687, 695),
-                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, gymhall = gymhall, martroof = martroof,
-                      showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
+                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, martroof = martroof,
+                      gymhall = gymDome, showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
                       foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
-                      gymstatue_a = function() return statue('gym statue a', { 659, 667, 673 }) end,
-                      gymstatue_b = function() return statue('gym statue b', { 660, 668, 673 }) end,
-                      gymstatue_c = function() return statue('gym statue c', { 658, 666, 673 }) end,
-                      gymstatue_d = function() return statue('gym statue d', { 657, 665, 673 }) end }
+                      statue_ca4 = function() return rhydon({ 667, 655, 663 }) end,
+                      statue_cbc = function() return rhydon({ 657, 665, 673 }) end,
+                      statue_cec = function() return rhydon({ 698, 697, 696 }) end,
+                      statue_d04 = function() return rhydon({ 654, 645, 653 }) end,
+                      statue_d04b = function() return rhydon({ 689, 682, 690 }) end,
+                      statue_d1c = function() return rhydon({ 720, 721, 722 }) end,
+                      statue_d34 = function() return rhydon({ 696, 697, 698 }) end,
+                      statue_d4c = function() return rhydon({ 701, 700, 699 }) end,
+                      statue_d64 = function() return rhydon({ 658, 657, 665 }) end,
+                      statue_d7c = function() return rhydon({ 657, 656, 664 }) end,
+                      statue_e84 = function() return rhydon({ 647, 646, 645 }) end,
+                      statue_0c4 = function() return rhydon({ 724, 723, 731 }) end,
+                      statue_bust = function() return bust({ 659, 667, 673 }) end,
+                      statue_bust2 = function() return bust({ 660, 668, 673 }) end,
+                      statue_eared = function() return eared({ 720, 676 }) end,
+                      statue_eared2 = function() return eared({ 670, 680 }) end }
 -- models with no placeholder (Phase 7): the authored file or nothing
 for _, name in ipairs({ 'house', 'center', 'lab', 'boulder', 'ledge_w', 'ledge_m', 'ledge_e', 'mailbox', 'stairs', 'plaque',
                      'plant', 'tv', 'bed', 'stair_up', 'stairwell', 'pc', 'healer', 'pcdesk', 'pcstairs', 'pctable', 'pcterm' }) do
@@ -926,13 +1088,20 @@ for name, make in pairs(placeholders) do
   end
 end
 -- THE SAME THING IN THE SECOND PRIMARY'S COLOURS: a model re-dressed tile for tile where both tilesets draw it in the same layout
-local function redress(to, from, map)
+local function redress(to, from, map, mirror)
   local f = assert(io.open(OUT .. '/models/' .. from .. '.setpiece.lua', 'rb')); local src = f:read('*a'); f:close()
   local m = assert(load(src))()
   for _, t in ipairs(m.tris) do for _, v in ipairs(t) do v[4] = assert(map[v[4]], from .. ' tile ' .. tostring(v[4])) end end
+  if mirror then for _, t in ipairs(m.tris) do
+    for _, v in ipairs(t) do v[1], v[5] = m.footprint.w * 16 - v[1], 16 - v[5] end
+    t[2], t[3] = t[3], t[2]
+  end end
   write(OUT .. '/models/' .. to .. '.setpiece.lua', HEADER, m)
   print(('%s: %s re-dressed, %d triangles'):format(to, from, #m.tris))
 end
+-- the flight of the gate houses' upper floors, and the ship's, which climbs the other way: the same drawing mirrored
+redress('stair_gate', 'stair_up', { [46] = 694, [47] = 695, [54] = 697, [55] = 55, [62] = 698, [63] = 63 })
+redress('stair_ship', 'stair_up', { [46] = 671, [47] = 670, [54] = 679, [55] = 678, [62] = 687, [63] = 686 }, true)
 redress('boulder2', 'boulder', { [48] = 37, [56] = 29, [725] = 29 })
 redress('bed_cabin', 'bed', { [651] = 672, [652] = 674, [653] = 675, [659] = 680, [660] = 682, [661] = 684 })
 redress('bed_inn', 'bed', { [651] = 691, [652] = 692, [653] = 693, [659] = 699, [660] = 700, [661] = 701 })

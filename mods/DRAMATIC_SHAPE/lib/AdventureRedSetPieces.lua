@@ -399,6 +399,20 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       -- ... or one the pattern lists itself (`floor`: an interior's wood, or its rug)
       if type(p.pattern.floor) == "table" then fl = asSet(p.pattern.floor) end
       if p.pattern.anyFloor then fl = nil end
+      -- A BUILDING'S GROUND, for the cells with none within reach: the commonest beside its whole footprint.  The map's own commonest
+      -- laid sand under a house in the grass wherever the beach is large.
+      local beside
+      if S.outdoor and #p.cells >= 9 then
+        local bv, bn = {}, 0
+        for _, c in ipairs(p.cells) do for dy = -1, 1 do for dx = -1, 1 do
+          local nk = keyOf((c[1] + dx) * 2, (c[2] + dy) * 2)
+          local ns, t = S.shapeAt[nk], S.tileAt[nk]
+          if t and ns and ns.flat and ns.class == "ground" and not S.setpiece[nk] and (not floor or floor[math.floor(t / 4)]) then
+            bv[t] = (bv[t] or 0) + 1
+            if bv[t] > bn then beside, bn = t, bv[t] end
+          end
+        end end end
+      end
       for _, c in ipairs(p.cells) do
         -- the paling's vote: the commonest flat tile within three tiles
         local votes, best, bestN = {}, nil, 0
@@ -422,7 +436,20 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           end
           if best then break end
         end
-        best = best or mapGround   -- never leave the boulder's own water-backed art as the floor
+        -- A LOOSE ROCK LYING ON ROCK (`anyFloor`, a cliff top all round it) has no plain ground near: it keeps the stone
+        -- beside it as its floor.  The map's commonest ground made it a box of grass on the sea floor's cliffs.
+        if not best and p.pattern.anyFloor then
+          local near, nearN = {}, 0
+          for _, dd in ipairs(ctx.dirs4) do
+            local nk = keyOf((c[1] + dd[1]) * 2, (c[2] + dd[2]) * 2)
+            local ns, t = S.shapeAt[nk], S.tileAt[nk]
+            if ns and t and ns.class ~= "void" and ns.class ~= "water" and not S.setpiece[nk] then
+              near[t] = (near[t] or 0) + 1
+              if near[t] > nearN then best, nearN = t, near[t] end
+            end
+          end
+        end
+        best = best or beside or mapGround   -- never leave the boulder's own water-backed art as the floor
         -- A ROCK IN THE SEA (`water`): its cells become the water beside them, surface and all, so the waves run up to its foot
         -- (painted as ground they stood as a square plinth of still water).
         local wt, ws
@@ -437,6 +464,10 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
         end
         -- LAVA AND ITS LIKE (`flat`): blocked ground the volume pass would raise into a wall. It keeps its own picture and lies level.
         if p.pattern.shut then S.arShut = S.arShut or {}; S.arShut[#S.arShut + 1] = c end
+        if p.pattern.name == "matfoot" then
+          S.arMat = S.arMat or {}
+          for d = 0, 3 do S.arMat[keyOf(c[1] * 2 + d % 2, c[2] * 2 + math.floor(d / 2))] = true end
+        end
         if p.pattern.flat then
           local fs
           -- (`flat = "water"`: it lies in the water round it, at the water's own level)
@@ -472,7 +503,11 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           for dx = 0, 1 do
             local tk = keyOf(c[1] * 2 + dx, c[2] * 2 + dy)
             -- (false, not nil: a floor found nowhere near is filled in with the map's commonest ground later; nil left a hole)
-            S.ground[tk] = best or (meadow and meadow * 4 + dy * 2 + dx) or S.ground[tk] or false
+            -- (`home`: the metatile it is drawn standing on, whatever lies near)
+            local home = p.pattern.home
+            if type(home) == "table" then home = home[ctx.metaAt(c[1], c[2])] end
+            home = home and home * 4 + dy * 2 + dx
+            S.ground[tk] = home or best or (meadow and meadow * 4 + dy * 2 + dx) or S.ground[tk] or false
           end
         end
         end
@@ -482,6 +517,26 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     return
   end
 
+  -- THE WAY OUT OF A CAVE (a warp one leaves by walking down, behaviour 0x65): the rock on the near side stood in front of it, so the
+  -- way out could not be seen.  The two cells below it are opened, on the cave's own floor, as a passage through the rock.
+  if map.def.mapType == "UNDERGROUND" and map.cellBehaviour then
+    local W, H, coll = map.def.width, map.def.height, map.def.collisionCells or {}
+    for _, w in ipairs(map.def.warps or {}) do
+      if w.y > 0 and w.x < W and w.y < H and map:cellBehaviour(w.x, w.y) == 0x65 then
+        local from = S.shapeAt[keyOf(w.x * 2, w.y * 2 - 2)]
+        for y = w.y + 1, math.min(H - 1, w.y + 2) do
+          local s0 = S.shapeAt[keyOf(w.x * 2, y * 2)]
+          if coll[y * W + w.x + 1] == 0 or not (from and from.flat and from.class == "ground") or not s0 or s0.class == "void" then break end
+          S.arShut = S.arShut or {}; S.arShut[#S.arShut + 1] = { w.x, y }
+          S.arMat = S.arMat or {}
+          for dy = 0, 1 do for dx = 0, 1 do
+            local tk = keyOf(w.x * 2 + dx, y * 2 + dy)
+            S.arMat[tk], S.tileAt[tk] = true, S.tileAt[keyOf(w.x * 2 + dx, w.y * 2 - 2 + dy)] or S.tileAt[tk]
+          end end
+        end
+      end
+    end
+  end
   -- GRASS NOBODY MAY WALK ON LIES LEVEL with the ground beside it (`shut`): the passes between "claim" and here give enclosed ground
   -- a storey of its own, so it is settled now, from the nearest cell one can walk on.
   if S.arShut then
@@ -524,7 +579,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
   -- roof's first row (the 773/775 middle row, then roof tiles 768/783).  Standing the whole 2 x 2 model
   -- there put its dome through the roof's north slope, so such a tree is stood one row north, whole behind
   -- the house.
-  local BUILDING = { house = true, center = true, lab = true, greenroof = true, martroof = true, gymhall = true }
+  local BUILDING = { flats = true, hotel = true, arcade = true, house = true, center = true, lab = true, greenroof = true, martroof = true, gymhall = true }
   local bldg = {}
   for _, sp in ipairs(S.setpieces) do
     if BUILDING[sp.name] then

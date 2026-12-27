@@ -3,7 +3,7 @@
 local M = {}
 
 -- { key, name on the tab }
-M.WAYS = { { "grass", "GRASS" }, { "water", "SURF" }, { "OLD_ROD", "OLD ROD" }, { "GOOD_ROD", "GOOD ROD" }, { "SUPER_ROD", "SUPER ROD" }, { "rock", "SMASH" } }
+M.WAYS = { { "grass", "GRASS" }, { "water", "SURF" }, { "SUPER_ROD", "FISHING" }, { "rock", "SMASH" } }
 
 --- One table's slots, added up per species and sorted by share.
 function M.gather(slots, buckets, first, span)

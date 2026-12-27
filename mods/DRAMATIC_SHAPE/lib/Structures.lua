@@ -365,7 +365,7 @@ local GEN3_MAX_LAND = 32
 -- footprint is 0 rows for 341 of them, 1 for one, and 5 and 6 for the two
 -- that are towers: Silph Co and the BATTLE TOWER.  Both now stand (48 -> 128,
 -- 64 -> 144); every other building in either region is unmoved.
-Structures.SHAPE_REV = "g3-arworld-32"
+Structures.SHAPE_REV = "g3-arworld-49"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:
@@ -1153,6 +1153,19 @@ function Structures.stampGround(map, tx, ty)
       if ns and not S.skip[nk] and (ns.class == "bridge" or (ns.flat and gen3IsFloorClass(ns.class))) then
         local h = ns.h or 0
         if low == nil or h < low then low = h end
+      end
+    end
+    -- (rock on every side, a cliff top: the height most of its neighbours are built to)
+    if low == nil and nm == "boulder" then
+      local votes, bestN = {}, 0
+      for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+        local nk = keyOf((cx + d[1]) * 2, (cy + d[2]) * 2)
+        local ns, run = S.shapeAt[nk], S.runs and S.runs[nk]
+        if ns and not S.skip[nk] and ns.class ~= "void" and ns.class ~= "water" then
+          local h = run and run.h or ns.h or 0
+          votes[h] = (votes[h] or 0) + 1
+          if votes[h] > bestN or (votes[h] == bestN and h < low) then low, bestN = h, votes[h] end
+        end
       end
     end
     if low and low < z then z = low end
@@ -14433,7 +14446,8 @@ function Structures.forMap(map)
             for dy = 0, 1 do
               for dx = 0, 1 do
                 local kk = keyOf(c[1] * 2 + dx, c[2] * 2 + dy)
-                if S.runs[kk] == nil and not S.skip[kk] then
+                -- (Adventure Red: the foot of an exit mat and the black under it were laid flat for good, S.arMat)
+                if S.runs[kk] == nil and not S.skip[kk] and not (S.arMat and S.arMat[kk]) then
                   S.runs[kk] = theRun
                   restored = restored + 1
                 end
