@@ -37,6 +37,8 @@
 local Gx = require("src.colosseum.GxTexture")
 
 local Scene = {}
+Scene.SHAPE_SKIP_P4 = true -- xdplay4: shape-anim PObjs are not decoded (decodePObj); gcre38: in XD cache 38 (M6_out / M6_tower_top / ending_Scene04-05 prop sets); no Colosseum prop set has one (Colosseum stays 80)
+Scene.SHAPE_REST_L1 = true -- gcre39: ON in XD cache 39 (Colosseum has no shape-anim prop part, stays 80); xdlight1: NEXT CACHE candidate (XD only; prop sets only): a shape-anim PObj decoded at its REST shape instead of skipped - M6_out set 10 j10 / j11 = GATEON PORT's inner-basin water (see decodePObj)
 
 local GX_VA_PNMTXIDX, GX_VA_POS, GX_VA_NRM, GX_VA_CLR0, GX_VA_TEX0 = 0, 9, 10, 11, 13
 local POBJ_TYPE_ENVELOPE = 0x2000
@@ -122,6 +124,30 @@ local function attrList(dat, o)
   return list
 end
 
+-- xdlight1: a ShapeSet's rest picks { pos = fn(dlIndex) -> array index, nrm = fn or nil, shapes, verts } or nil
+-- (shape 0; each pick list holds one u8 / u16 per vertex - the index type of the desc's POS / NRM attr)
+function Scene.shapeRest(dat, ss)
+  if not ss then return nil end
+  local ns, nv = dat:u16(ss + 2), dat:u32(ss + 4)
+  if ns < 1 or nv < 1 or nv > 65535 then return nil end
+  local function picks(descP, listP, attr, count)
+    if not (descP and listP) then return nil end
+    local it
+    for _, a in ipairs(attrList(dat, descP)) do if a.attr == attr then it = a.itype end end
+    local l0 = dat:ptr(listP)
+    if not (l0 and (it == 2 or it == 3)) then return nil end
+    return function(i)
+      if i < 0 or i >= count then return i end
+      return it == 3 and dat:u16(l0 + i * 2) or dat:u8(l0 + i)
+    end
+  end
+  local pos = picks(dat:ptr(ss + 0x08), dat:ptr(ss + 0x0C), GX_VA_POS, nv)
+  if not pos then return nil end
+  local nn = dat:u32(ss + 0x10)
+  local nrm = (nn > 0 and nn <= 65535) and picks(dat:ptr(ss + 0x14), dat:ptr(ss + 0x18), GX_VA_NRM, nn) or nil
+  return { pos = pos, nrm = nrm, shapes = ns, verts = nv }
+end
+
 -- the size of a DIRECT attribute inside the display list
 local function directSize(a)
   if a.attr <= 8 then return 1 end
@@ -199,6 +225,23 @@ local function decodePObj(dat, pobj, worldOf, bindOf, jointWorld, mesh, stats, o
   local dl = dat:ptr(pobj + 0x10)
   if not dl or dlSize == 0 then return end
   local envelope = (flags % 0x4000) >= POBJ_TYPE_ENVELOPE and (flags % 0x4000) < 0x3000
+  -- xdplay4: a SHAPE-ANIM PObj (type 0x1000): +0x14 is its ShapeSet, not a joint, and its positions are the shape
+  -- set's blend - not decoded here. Read as a rigid PObj it came out as a 974-unit cone over XD's Gateon Port
+  -- (M6_out set 10 j10 / j11: a see-through blue streaked sheet over the junk shop; Dolphin shows nothing). Skipped
+  -- (Scene.SHAPE_SKIP_P4 = false: the old decode). Only while RoomProps.build decodes a room's prop set
+  -- (Scene._p4props): character / POKeMON models keep the old decode. Import change: XD cache 38 (-- gcre38).
+  -- xdlight1: HSD's ShapeSet (+0x14 of a shape-anim PObj): +0x02 u16 shape count, +0x04 u32 vertex count, +0x08 the
+  -- vertex desc, +0x0C a list of per-shape INDEX lists (one u8 / u16 per vertex, the POS attr's index type) into the
+  -- position array; the display list's POS index picks the entry of that list (pobj.c blends the shapes' picks into a
+  -- buffer the DL indexes). Read rigid, the DL index went straight into the position array: the 974-unit "cone".
+  -- SHAPE_REST_L1: shape 0 (the blend the file leaves at rest), owned by the PObj's joint; normals by the same rule.
+  local shape0
+  if Scene.SHAPE_REST_L1 and Scene._p4props and (flags % 0x4000) >= 0x1000 and (flags % 0x4000) < 0x2000 then
+    shape0 = Scene.shapeRest(dat, dat:ptr(pobj + 0x14))
+    if not shape0 then stats.shapeSkipped = (stats.shapeSkipped or 0) + 1; return end
+    stats.shapeRest = (stats.shapeRest or 0) + 1
+  end
+  if not shape0 and Scene.SHAPE_SKIP_P4 and Scene._p4props and (flags % 0x4000) >= 0x1000 and (flags % 0x4000) < 0x2000 then stats.shapeSkipped = (stats.shapeSkipped or 0) + 1; return end -- xdplay4; xdlight1: not when decoded at rest
   local envs = {}
   -- round 17: the owner joint's SKELETON_ROOT flag (see the single-weight rule below)
   local ownerRoot = not ownerJ or math.floor(dat:u32(ownerJ + 4) / 2) % 2 == 1
@@ -246,7 +289,7 @@ local function decodePObj(dat, pobj, worldOf, bindOf, jointWorld, mesh, stats, o
     end
   else
     -- type 0 with a joint: rigidly bound to that joint
-    local j = dat:ptr(pobj + 0x14)
+    local j = (not shape0) and dat:ptr(pobj + 0x14) or nil -- xdlight1: a shape-anim PObj's +0x14 is its ShapeSet
     if j then jointWorld = worldOf(j) end
     if skinOn and (j or ownerJ) then rigidInf = { j or ownerJ, 1 } end
   end
@@ -283,6 +326,7 @@ local function decodePObj(dat, pobj, worldOf, bindOf, jointWorld, mesh, stats, o
           o = o + directSize(at)
         elseif at.itype == 2 then idx = dat:u8(o); o = o + 1
         elseif at.itype == 3 then idx = dat:u16(o); o = o + 2 end
+        if shape0 and at.itype >= 2 then local sl = (at.attr == GX_VA_POS and shape0.pos) or (at.attr == GX_VA_NRM and shape0.nrm); if sl then idx = sl(idx) end end -- xdlight1: the rest shape's pick
         if at.itype >= 2 and at.data then src = at.data + idx * at.stride end
         if src and at.attr ~= GX_VA_PNMTXIDX and at.attr > 8 then
           local cb = COMP_BYTES[at.ctype] or 4
@@ -347,6 +391,8 @@ function Scene.fromJObj(dat, rootJObj, opts)
   local worlds = {}
   local texCache = {}
   local meshByKey = {}
+  local MA1 = require("src.colosseum.models.MatAnimSplit1") -- matanim1
+  local matSig1 = MA1.signatures(dat) -- matanim1: mobj -> material-animation signature (nil = nothing animated / MATANIM1=0)
   -- the skeleton (opts.skin): joints numbered depth-first, child before
   -- next -- the order the AnimJoint tree walks (HsdAnim). opts.skel is
   -- shared across a DAT's model sets so their joints get one numbering.
@@ -511,6 +557,8 @@ function Scene.fromJObj(dat, rootJObj, opts)
     if mobj then key = key .. require("src.colosseum.models.ZMode14").key(dat, mobj) end -- models r14: MObjs whose z mode / alpha test differ never share a material
     if curTag then key = key .. "|g" .. tostring(curTag) end -- models
     if gxl then key = key .. gxl.key end -- gfx: MObjs whose extra layers differ never share a material
+    local late1
+    if matSig1 then key, late1 = MA1.key(matSig1, meshByKey[key], mobj, key) end -- matanim1: an MObj whose material animation differs from the merged part's opens its own part (models/MatAnimSplit1)
     local m = meshByKey[key]
     if not m then
       m = { texture = tex, env = env, diffuse = diffuse, verts = {}, count = 0, renderMode = mobj and dat:u32(mobj + 4) or 0,
@@ -520,6 +568,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
       if gxl then m.layers, m.uvx = gxl.list, {} end -- gfx: extra layers + their per-vertex UVs (GfxLayersImport)
       m.translucent = diffuse[4] < 250 or (mobj and (dat:u32(mobj + 4) / 2 ^ 30) % 2 >= 1) or false
       meshByKey[key] = m
+      if matSig1 then m.asig1 = mobj and matSig1[mobj] or 0; if late1 then m.late1 = true; MA1.stats.splits = MA1.stats.splits + 1; if m.asig1 == 0 then MA1.stats.staticSplits = MA1.stats.staticSplits + 1 end end end -- matanim1
       result.meshes[#result.meshes + 1] = m
     end
     if mobj then m.mobjs = m.mobjs or {}; m.mobjs[mobj] = true end -- models: which MObjs a material holds (models/MatAnimImport)
@@ -590,6 +639,7 @@ function Scene.fromJObj(dat, rootJObj, opts)
   local kept = {}
   for _, m in ipairs(result.meshes) do if m.count > 0 then kept[#kept + 1] = m end end
   result.meshes = kept
+  if matSig1 then result.meshes = MA1.order(result.meshes) end -- matanim1: split-off parts after the old ones (material numbers kept)
   return result
 end
 
@@ -656,7 +706,7 @@ function Scene.decode(dat, opts)
     -- round 8: opts.skipRoots leaves a room's prop sets out (RoomProps)
     local r = (opts and opts.skipRoots and opts.skipRoots[j]) and { meshes = {}, textures = {}, stats = { joints = 0, pobjs = 0, textures = 0, formats = {} } }
       or Scene.fromJObj(dat, j, opts)
-    for _, m in ipairs(r.meshes) do merged.meshes[#merged.meshes + 1] = m end
+    for _, m in ipairs(r.meshes) do if m.late1 then merged.late1 = merged.late1 or {}; merged.late1[#merged.late1 + 1] = m else merged.meshes[#merged.meshes + 1] = m end end -- matanim1: split-off parts wait until every set's old parts are in
     for k, t in pairs(r.textures) do merged.textures[k] = t end
     merged.stats.joints = merged.stats.joints + r.stats.joints
     merged.stats.pobjs = merged.stats.pobjs + r.stats.pobjs
@@ -666,6 +716,8 @@ function Scene.decode(dat, opts)
     merged.stats.formats = merged.stats.formats or {}
     for f, c in pairs(r.stats.formats) do merged.stats.formats[f] = (merged.stats.formats[f] or 0) + c end
   end
+  for _, m in ipairs(merged.late1 or {}) do merged.meshes[#merged.meshes + 1] = m end -- matanim1
+  merged.late1 = nil -- matanim1
   return merged
 end
 

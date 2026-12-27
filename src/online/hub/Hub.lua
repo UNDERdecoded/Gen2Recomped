@@ -498,7 +498,17 @@ function Hub:writeStatus(final)
   Files.writeJson(self.cfg.dataDir .. "/status.json", s)
 end
 
-pcall(function() require("src.online.hub.DiscordHub").install(Hub) end) -- discord1: optional Discord service (config `discord`)
-pcall(function() require("src.online.hub.OutpostHub").install(Hub) end) -- build5: Colosseum+ outposts - bases + shared blueprints (config `outpost`)
-pcall(function() require("src.online.hub.AccountHub").install(Hub) end) -- acct1: Link Hub accounts - unique usernames, recovery codes (config `accounts`)
+-- hubfix1: a service that fails to load used to vanish silently (accounts did on the official hub: players saw
+-- "the Link Hub did not answer"); now the reason goes to stderr (journalctl -u linkhub) and Hub.serviceErrors
+Hub.serviceErrors = Hub.serviceErrors or {} -- hubfix1
+local function installService(name, mod) -- hubfix1
+  local ok, e = pcall(function() require(mod).install(Hub) end)
+  if not ok then
+    Hub.serviceErrors[name] = tostring(e)
+    io.stderr:write(("[linkhub] the %s service failed to load: %s\n"):format(name, tostring(e)))
+  end
+end
+installService("discord", "src.online.hub.DiscordHub") -- discord1: optional Discord service (config `discord`)
+installService("outpost", "src.online.hub.OutpostHub") -- build5: Colosseum+ outposts - bases + shared blueprints (config `outpost`)
+installService("accounts", "src.online.hub.AccountHub") -- acct1: Link Hub accounts - unique usernames, recovery codes (config `accounts`)
 return Hub

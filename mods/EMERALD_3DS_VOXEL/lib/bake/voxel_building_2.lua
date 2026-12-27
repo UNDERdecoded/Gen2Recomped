@@ -1199,8 +1199,15 @@ return function(M)
   end
 
   function PlanPrism:__init(name, plan, y0, y1, side, ...)
-    local o = kwargs({ "top", "shrink", "open_top", "inward" }, select("#", ...), ...)
+    local o = kwargs({ "top", "shrink", "open_top", "inward", "art", "repeat_up", "side_repeat" },   -- e3ds3
+                     select("#", ...), ...)
     self.name, self.plan = name, floats2(plan)
+    -- e3ds3 (3410f93): `repeat_up` (a number, or an array one per plan edge),
+    -- `side_repeat`, `art` (the texture: one-colour strips become one face).
+    -- Absent (every 3a1afea caller), emit is exactly the old one.
+    self.repeat_up = o.repeat_up      -- e3ds3
+    self.side_repeat = o.side_repeat  -- e3ds3
+    self.art = o.art                  -- e3ds3
     self.y0, self.y1, self.side = y0 + 0.0, y1 + 0.0, side
     -- `shrink`: the top's plan is the foot's scaled about its middle
     self.shrink = o.shrink or 1.0
@@ -1223,6 +1230,45 @@ return function(M)
   function PlanPrism:_quad(mesh, q, normal, shade, tag)
     ptri(mesh, { q[1], q[2], q[3] }, normal, shade, tag)
     ptri(mesh, { q[1], q[3], q[4] }, normal, shade, tag)
+  end
+
+  -- e3ds3 (3410f93): {u, v} of a texel of the tile when all of its rectangle
+  -- is one opaque colour in self.art, else nil
+  function PlanPrism:_plain_texel(tile)
+    local art = self.art
+    if art == nil then return nil end
+    local r = tile.rect
+    local tu0, tv0 = py.int(math.floor(r[1] + EPS)), py.int(math.floor(r[2] + EPS))
+    local tu1, tv1 = py.int(math.ceil(r[3] - EPS)), py.int(math.ceil(r[4] - EPS))
+    local W, H = art.width, art.height
+    if tu1 <= tu0 or tv1 <= tv0 or tu0 < 0 or tv0 < 0 or tu1 > W or tv1 > H then return nil end
+    if art.mode ~= "RGBA" then return nil end      -- len(first) < 4
+    local _, _, _, a0 = art:get(tu0, tv0)
+    if a0 < 128 then return nil end
+    local first = art:getrgb(tu0, tv0)
+    for v = tv0, tv1 - 1 do
+      for u = tu0, tu1 - 1 do
+        local _, _, _, a = art:get(u, v)
+        if a < 128 or art:getrgb(u, v) ~= first then return nil end
+      end
+    end
+    return { tu0 + 0.5, tv0 + 0.5 }
+  end
+
+  -- e3ds3 (3410f93): a clipped face (a convex polygon) as a fan, slivers left
+  -- out. Python's 3-argument math.hypot only meets a 1e-9 threshold here.
+  function PlanPrism:_fan(mesh, poly, normal, tag)
+    for k = 2, #poly - 1 do
+      local a, b, c = poly[1], poly[k], poly[k + 1]
+      local e10, e11, e12 = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+      local e20, e21, e22 = c[1] - a[1], c[2] - a[2], c[3] - a[3]
+      local cx_ = e11 * e22 - e12 * e21
+      local cy_ = e12 * e20 - e10 * e22
+      local cz_ = e10 * e21 - e11 * e20
+      if math.sqrt(cx_ * cx_ + cy_ * cy_ + cz_ * cz_) > 1e-9 then
+        ptri(mesh, { a, b, c }, normal, SHADE_ART, tag)
+      end
+    end
   end
 
   local function shoelace(pl)
@@ -1250,6 +1296,7 @@ return function(M)
     -- a wall taller than the drawing above its foot: the strip's rows
     -- repeat up it
     local tile = M.Tile(u0, pmax(0.0, foot - (y1 - y0)), u1, foot - 0.0)
+    local plain = self:_plain_texel(tile)   -- e3ds3 (3410f93)
     local cx = mean_of(pl, 1)
     local cz = mean_of(pl, 2)
     local k_ = self.shrink
@@ -1285,24 +1332,66 @@ return function(M)
           local pts = { { xa, y0, za }, { xb, y0, zb }, { uj[1], y1, uj[2] }, { ui[1], y1, ui[2] } }
           local q = {}
           for k = 1, 4 do local p = pts[k]; q[k] = v5(p, p[1], p[3] - p[2]) end
-          self:_quad(mesh, q, { nx, 0.0, nz }, SHADE_ART, tag_proj)
+          -- e3ds3 (3410f93): repeat_up, the drawing's first rows repeated
+          -- above the map's top edge
+          local period = self.repeat_up
+          if type(period) == "table" then period = period[i] end
+          local minv = math.min(q[1][5], q[2][5], q[3][5], q[4][5])
+          if not truthy(period) or minv >= -EPS then
+            self:_quad(mesh, q, { nx, 0.0, nz }, SHADE_ART, tag_proj)
+          else
+            local normal = { nx, 0.0, nz }
+            self:_fan(mesh, M.clip(q, 4, 0.0, true), normal, tag_proj)
+            local k = 0
+            while minv < -k * period - EPS do
+              local band = M.clip(M.clip(q, 4, -(k + 1) * period, true), 4, -k * period, false)
+              local shift = (k + 1) * period
+              local moved = {}
+              for j = 1, #band do
+                local p = band[j]
+                moved[j] = { p[1], p[2], p[3], p[4], p[5] + shift }
+              end
+              self:_fan(mesh, moved, normal, tag_proj)
+              k = k + 1
+            end
+          end
         else
-          -- dressed with the strip; rows counted so that the foot of the
-          -- wall takes the strip's foot
-          local ph = tile.rect[4] - tile.rect[2]
-          local off = pymod(-(y1 - y0), ph)
-          local face = { { 0.0, off }, { L, off }, { L, off + y1 - y0 }, { 0.0, off + y1 - y0 } }
           local shade = nx > 0.3 and SHADE_EAST or (nx < -0.3 and SHADE_WEST or SHADE_BACK)
           local normal = { nx, 0.0, nz }
-          for _, piece in ipairs(M.tile_pieces(face, tile, nil, nil)) do
+          if plain ~= nil then
+            -- e3ds3 (3410f93): one colour wherever the pieces would read: the face whole
+            local face = { { 0.0, y0 }, { L, y0 }, { L, y1 }, { 0.0, y1 } }
             local pts = {}
-            for k = 1, #piece do
-              local pc = piece[k]
-              local p = at(i, pc[1], y1 - (pc[2] - off))
-              pts[k] = v5(p, pc[3], pc[4])
-            end
+            for k = 1, 4 do pts[k] = v5(at(i, face[k][1], face[k][2]), plain[1], plain[2]) end
             for k = 2, #pts - 1 do
-              ptri(mesh, { pts[1], pts[k], pts[k + 1] }, normal, shade, tag_side)
+              ptri(mesh, { pts[1], pts[k], pts[k + 1] }, normal, shade, tag_side .. "~clamp")
+            end
+          else
+            local spans
+            if truthy(self.side_repeat) and y1 - y0 > foot then   -- e3ds3 (3410f93)
+              spans = { { y0, y0 + foot, M.Tile(u0, 0.0, u1, foot) },
+                        { y0 + foot, y1, M.Tile(u0, 0.0, u1, self.side_repeat + 0.0) } }
+            else
+              spans = { { y0, y1, tile } }
+            end
+            for _, sp in ipairs(spans) do
+              local ya, yb, t_ = sp[1], sp[2], sp[3]
+              -- dressed with the strip; rows counted so that the span's foot
+              -- takes the strip's foot
+              local ph = t_.rect[4] - t_.rect[2]
+              local off = pymod(-(yb - ya), ph)
+              local face = { { 0.0, off }, { L, off }, { L, off + yb - ya }, { 0.0, off + yb - ya } }
+              for _, piece in ipairs(M.tile_pieces(face, t_, nil, nil)) do
+                local pts = {}
+                for k = 1, #piece do
+                  local pc = piece[k]
+                  local p = at(i, pc[1], yb - (pc[2] - off))
+                  pts[k] = v5(p, pc[3], pc[4])
+                end
+                for k = 2, #pts - 1 do
+                  ptri(mesh, { pts[1], pts[k], pts[k + 1] }, normal, shade, tag_side)
+                end
+              end
             end
           end
         end
@@ -1588,6 +1677,33 @@ return function(M)
   -- ── PlanHip ────────────────────────────────────────────────────────────
   -- A hipped roof of four flat faces over the eave rectangle x0-x1, z0-z1 at
   -- height ye, its ridge from rx0 to rx1 at (rz, ry).
+  -- e3ds3 (3410f93): class Banded - a part whose faces read another band of
+  -- its texture: seen faces `offset` rows down, hidden ('~behind') `behind`.
+  local Banded = py.class("Banded")
+  M.Banded = Banded
+
+  function Banded:__init(part, offset, behind)
+    self.part, self.offset = part, offset + 0.0
+    if behind == nil then behind = offset end
+    self.behind = behind + 0.0
+    self.name = part.name or "banded"
+  end
+
+  function Banded:emit(mesh)
+    local tmp = M.Mesh()
+    self.part:emit(tmp)
+    for _, t in ipairs(tmp.tris) do
+      local tri, shade, tag = t[1], t[2], t[3]
+      local d = tag:find("~behind", 1, true) and self.behind or self.offset
+      local p = {}
+      for k = 1, 3 do
+        local q = tri[k]
+        p[k] = { q[1], q[2], q[3], q[4], q[5] + d }
+      end
+      mesh:tri(p[1], p[2], p[3], shade, tag)
+    end
+  end
+
   local PlanHip = py.class("PlanHip")
   M.PlanHip = PlanHip
 
@@ -1633,9 +1749,10 @@ return function(M)
   M.Card = Card
 
   function Card:__init(name, art, foot, ...)
-    local o = kwargs({ "voff", "base" }, select("#", ...), ...)
+    local o = kwargs({ "voff", "base", "span" }, select("#", ...), ...)   -- e3ds3: span
     self.name, self.art, self.foot, self.voff = name, art, foot + 0.0, o.voff or 0
     self.base = (o.base or 0) + 0.0
+    self.span = o.span   -- e3ds3 (3410f93): {u0, u1, v0} or nil
   end
 
   function Card:emit(mesh)
@@ -1660,6 +1777,10 @@ return function(M)
       end
       if rmin then break end
     end
+    if self.span ~= nil then   -- e3ds3 (3410f93)
+      local sp = self.span
+      cmin, cmax, rmin = math.min(sp[1], sp[2] - 1), math.max(sp[1], sp[2] - 1), sp[3]
+    end
     if cmin == nil then return end
     local u0, u1 = cmin + 0.0, (cmax + 1) + 0.0
     local v0, f, b = rmin + 0.0, self.foot, self.base
@@ -1677,6 +1798,32 @@ return function(M)
   -- ── Facet ──────────────────────────────────────────────────────────────
   -- A vertical wall along a line of the plan, its drawing projected (a
   -- room's chamfered corner).  a, b: its foot's ends (x, z); ha, hb heights.
+  -- e3ds3 (3410f93): class Ribbon - a strip running back across the plan,
+  -- from (za, ya) to (zb, yb), u0 to u1 wide, its drawing projected (a beam
+  -- of light from one post to the next).
+  local Ribbon = py.class("Ribbon")
+  M.Ribbon = Ribbon
+
+  function Ribbon:__init(name, u0, u1, za, ya, zb, yb, voff)
+    self.name, self.voff = name, voff or 0
+    self.u0, self.u1 = u0 + 0.0, u1 + 0.0
+    self.a, self.b = { za + 0.0, ya + 0.0 }, { zb + 0.0, yb + 0.0 }
+  end
+
+  function Ribbon:emit(mesh)
+    local za, ya, zb, yb = self.a[1], self.a[2], self.b[1], self.b[2]
+    local lo, hi
+    if zb - yb > za - ya then lo, hi = self.b, self.a else lo, hi = self.a, self.b end
+    local quad = { { self.u0, lo[2], lo[1] }, { self.u1, lo[2], lo[1] },
+                   { self.u1, hi[2], hi[1] }, { self.u0, hi[2], hi[1] } }
+    local pts = {}
+    for i = 1, 4 do
+      local p = quad[i]
+      pts[i] = { p[1], p[2], p[3], p[1], p[3] - p[2] + self.voff }
+    end
+    mesh:poly(pts, SHADE_ART, self.name .. ".ribbon~proj")
+  end
+
   local Facet = py.class("Facet")
   M.Facet = Facet
 
@@ -1847,6 +1994,23 @@ return function(M)
       owner[i] = false
     end
     self.color, self.depth, self.owner = color, depth, owner
+  end
+
+  -- e3ds3 (3410f93): lay a flat 16x16 tile on an empty, in-bounds part of the
+  -- raster (each texel one pixel, depth the centre of its row, no owner)
+  function Raster:draw_ground_tile(x, y, tex)
+    local color, depth = self.color, self.depth
+    for v = 0, 15 do
+      local row = (y + v) * self.w + x
+      local d = y + v + 0.5
+      for u = 0, 15 do
+        local r, g, b, alpha = tex:get(u, v)
+        if alpha >= 128 then
+          color[row + u + 1] = Image.rgb(r, g, b)
+          depth[row + u + 1] = d
+        end
+      end
+    end
   end
 
   -- verts: three {sx, sy, depth, invw, u, v}; larger depth is nearer.  u, v

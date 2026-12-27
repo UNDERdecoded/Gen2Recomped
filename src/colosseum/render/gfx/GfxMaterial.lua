@@ -33,6 +33,13 @@
 
 local M = {}
 M.stats = { parts = 0, encoded = 0, patched = 0 }
+-- xd40b32 (XD's recall lightning stayed lit ~40 ticks past Dolphin's): M.with re-encoded a part only when its diffuse
+-- TABLE changed. models/MatAnim keeps two buffers per part and swaps on every write, but a material animated by two
+-- (or more) MObj targets in one clip (wzx_monsterball_in#1's bolt material 13: targets 24 + 26) swaps twice a frame
+-- and ends on the same table with new values - the encoded copy stayed at the first alpha (0.62) while MatAnim's said
+-- 0 (kit xd/bfx12 run b32f: diffuse 0.00 / encoded 4.62). Now the values are compared too (4 numbers, no table made).
+-- XD32GMAT=0: the identity test only (before).
+M.VALS32 = not (os.getenv and os.getenv("XD32GMAT") == "0")
 
 -- render mode -> code (0 = both / both: round 2's product, nothing to encode)
 function M.code(rm)
@@ -134,7 +141,10 @@ function M.with(cm, fn, a1, a2, a3)
     local d = p.diffuse
     if d ~= p.gxDiffuse then
       -- a part whose diffuse was replaced after loading (a story fade): re-encode
-      if p._gxPlain ~= d then p._gxPlain = d; p.gxDiffuse = M.encode(d, p.gxCode) end
+      if p._gxPlain ~= d or (M.VALS32 and d and (p._gxA ~= d[4] or p._gxR ~= d[1] or p._gxG ~= d[2] or p._gxB ~= d[3])) then -- xd40b32: also when the SAME table's values changed
+        p._gxPlain = d; p.gxDiffuse = M.encode(d, p.gxCode)
+        if d then p._gxR, p._gxG, p._gxB, p._gxA = d[1], d[2], d[3], d[4] end -- xd40b32
+      end
       p.diffuse = p.gxDiffuse
     end
   end

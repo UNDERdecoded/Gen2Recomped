@@ -54,6 +54,7 @@ end
 
 -- after PlusField made the actor `a` for prop `e`
 function M.place(f, e, a)
+  pcall(require("src.colosseum.plus.foliage.FieldFoliage").attach, f, a, e.piece, e.id) -- cptrees1: a C+ library tree draws as a leaf-card tree (plus/foliage/FieldFoliage)
   local sh = M.shape(a.m, e)
   a.plusShape = sh
   a.height = math.max(4, sh.h or a.height or 10)

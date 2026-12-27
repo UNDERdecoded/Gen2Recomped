@@ -137,6 +137,14 @@ function U.text(ctx, s, x, y, color, opts)
 end
 
 -- the longest prefix of s (whole UTF-8 characters) that fits w
+-- onlmods5: "TOWN - KIND" values (PLAYERS list) shortened by PlaceNames.shorten; nil when nothing fits
+function U.placeFit(ctx, s, w, scale)
+  local ok, r = pcall(function()
+    return require("src.online.PlaceNames").shorten(tostring(s or ""), function(t) return U.textWidth(ctx, t, scale) <= w end)
+  end)
+  return ok and r or nil
+end
+
 function U.fit(ctx, s, w, scale)
   s = tostring(s or "")
   if U.textWidth(ctx, s, scale) <= w then return s end
@@ -181,7 +189,7 @@ function U.list(ctx, x, y, w, title, rows, sel, t, opts)
     local r = rows[i]
     local ry = y + top + k * lh
     local col = r.disabled and U.DIM or (r.color or U.WHITE)
-    local vtxt = r.value and U.fit(ctx, r.value, w * 0.38) -- r81: the label stops before the value's own left edge (the trade list's "METAGROSS" ran into "SHADOW")
+    local vtxt = r.value and ((r.place and U.placeFit(ctx, r.value, w * 0.38)) or U.fit(ctx, r.value, w * 0.38)) -- r81; onlmods5: a place shortens the place way first ("PHENAC CITY - PC"): the label stops before the value's own left edge (the trade list's "METAGROSS" ran into "SHADOW")
     local lw = r.value and math.min(w * 0.55, (w * 0.97 - 20 - U.textWidth(ctx, vtxt)) - 44 - 8) or (w - 70)
     U.text(ctx, U.fit(ctx, r.label, lw), x + 44, ry + 4, col)
     if r.value then

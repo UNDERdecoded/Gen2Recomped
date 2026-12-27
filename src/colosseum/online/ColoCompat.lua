@@ -81,11 +81,31 @@ function C.mapSet(game)
   return ok and MapSet.of(C.stubData()) or "colosseum:orre"
 end
 
+-- onlmods4: the running save's COLOSSEUM / XD run record (ColoRun / XdRun, only if this process loaded them:
+-- the hub thread never does) -> SeedCode.orreLinkSig. Seeing each other is never gated by it; trades /
+-- battles need it equal (WorldHost onInvite "seed differs", the same rule as the cartridge games).
+function C.runRecord(game)
+  local rm
+  pcall(function()
+    if game == C.XD and package.loaded["src.xd.XdRun"] then rm = package.loaded["src.xd.XdRun"].rm() end
+    if rm == nil and package.loaded["src.colosseum.runmodes.ColoRun"] then rm = package.loaded["src.colosseum.runmodes.ColoRun"].rm() end
+  end)
+  return type(rm) == "table" and rm or nil
+end
+
+function C.runSig(game)
+  local rm = C.runRecord(game)
+  if not rm then return nil end
+  local ok, sig = pcall(function() return require("src.runmodes.SeedCode").orreLinkSig(rm) end)
+  return ok and sig or nil
+end
+
 -- the world hello (Handshake v3 + the "world" feature), name = what the
 -- other players see. Built through Handshake.hello so the engine version,
 -- protocol and fingerprints are the ones every other game sends.
 function C.hello(name, look, game)
   C.register()
+  pcall(function() require("src.online.ModSets").addProvider("colosseum_plus", function() return require("src.colosseum.online.ColoPlus9").modsetEntry() end) end) -- onlmods1: a + run's content rides hello.modset
   game = (game == C.XD) and C.XD or nil -- hubw1: nil = Colosseum (every caller before hubw1)
   local fake = { data = C.stubData(game), save = { player = { name = name }, party = {}, options = {} } }
   local ok, h = pcall(function()
@@ -102,6 +122,7 @@ function C.hello(name, look, game)
   if game == C.XD then h.game, h.family = C.XD, C.XD end -- hubw1: ...or XD's
   h.name = name
   h.look = look
+  h.runSig = C.runSig(game) -- onlmods4: the run's randomizer DATA signature (nil = vanilla data; SeedCode.linkOk)
   h.features = h.features or {}
   local has = false
   for _, f in ipairs(h.features) do if f == "world" then has = true end end

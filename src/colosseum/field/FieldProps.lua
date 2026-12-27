@@ -126,10 +126,24 @@ function P:update(dt)
   end
 end
 
+-- xdch25: XD ONLY (an XD field: f.scripts is an XdFieldScripts): the room's moving parts (models/Ambient - its big sets)
+-- are drawn BEFORE the prop sets, as parts of the room. GATEON PORT (M6_out): big set 12 (the basin's walls down to
+-- y -130 + a black vertex-alpha sheet, mat 52) drawn after prop set 10's translucent basin water painted its opaque walls
+-- and its dark sheet over the water - the basin walls showed through and a dark wedge lay over the water / pier (not in
+-- Dolphin). P.AMB_FIRST25 = false (or XDCH25AMB=0) = before. Colosseum keeps its order.
+P.AMB_FIRST25 = not (os.getenv and os.getenv("XDCH25AMB") == "0")
+local function xdField25(f)
+  local XS = package.loaded["src.xd.XdFieldScripts"]
+  return f ~= nil and f.scripts ~= nil and XS ~= nil and getmetatable(f.scripts) == XS
+end
+P.xdField25 = xdField25
+
 function P:draw(vp, view, opts)
   local n = 0
+  local amb25 = self.ambient and P.AMB_FIRST25 and xdField25(self.f) -- xdch25
+  if amb25 then n = n + require("src.colosseum.models.Ambient").draw(self, vp, view, opts) end -- xdch25: the room's big sets first (XD)
   for _, a in ipairs(self.list) do n = n + (a:draw(vp, view, opts) or 0) end
-  if self.ambient then n = n + require("src.colosseum.models.Ambient").draw(self, vp, view, opts) end -- models
+  if self.ambient and not amb25 then n = n + require("src.colosseum.models.Ambient").draw(self, vp, view, opts) end -- models; xdch25: Colosseum / switch off: after the props, as before
   return n
 end
 

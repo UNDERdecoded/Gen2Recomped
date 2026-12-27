@@ -130,6 +130,9 @@ end
 -- The window in FRAMEBUFFER pixels, which is what the override blit works
 -- in. love.graphics.getDimensions is in LOVE units and differs from this by
 -- the display density on mobile.
+-- voxfix3: deliberately NOT fitted (letterbox() pairs it with the real
+-- Renderer:fitScale). The arena's canvases are dpiscale 1 (PixelCanvas,
+-- AntiAlias, BattleDOF), so a phone asks for its framebuffer size and no more.
 function BattleScene.pixelSize()
   if love.graphics.getPixelDimensions then
     local pw, ph = love.graphics.getPixelDimensions()

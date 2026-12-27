@@ -5,7 +5,7 @@ return {
   lines = {
     title = "Ashes on the Summit",
     where = "MT. BATTLE's SUMMIT - the crown",
-    offer_hint = "In a COLOSSEUM+ run, the moment every Shadow of the old story is purified, a rainbow over MT. BATTLE draws the Collector's crew first.",
+    offer_hint = "In a HEART OF ORRE run, the moment every Shadow of the old story is purified, a rainbow over MT. BATTLE draws the Collector's crew first.", -- cprename1
     done_hint = "HO-OH is free of the crew's chains.",
     rui_name = "RUI",
     cinder_name = "CINDER",

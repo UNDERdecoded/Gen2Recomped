@@ -59,6 +59,8 @@ function M.newSession(host, req, opts)
   -- round 8 (user feedback): the game's title / top menu first, a "+" beside the logo (plus/PlusFront)
   do local okF, PF = pcall(require, "src.colosseum.plus.PlusFront"); if okF then self.front = PF.wants(req); pcall(PF.install, self) end end
   pcall(function() require("src.colosseum.plus.prologue.Prologue").install(self, req) end) -- plus17: the PROLOGUE P1 (opt-in start "prologue"; plus/prologue)
+  pcall(function() require("src.colosseum.plus.intro.CpIntro").install(self, req) end) -- cpintro1: the opening cinematic THE AERIE (before the prologue / the opening movie; plus/intro, docs/colosseum/CPLUS_INTRO.md)
+  pcall(function() require("src.colosseum.plus.intro.CpCredits").install(self, req) end) -- cpcred1: E13/E14 before the credits (lines: plus/intro/CpcLore) + the post-credits montage after the disc's ending credits
   self.saveRules = require("src.colosseum.plus.PlusSaveRules").new(self)
   -- round 3: + mails on the P*DA, quest markers on the world map, where the + people are
   pcall(function() require("src.colosseum.plus.PlusMail").install() end)
@@ -70,6 +72,7 @@ function M.newSession(host, req, opts)
   -- round 8 (user feedback): HM01..HM08 as items in the bag's TMs pocket (hm/HmItems)
   pcall(function() require("src.colosseum.plus.hm.HmItems").install() end)
   pcall(function() require("src.colosseum.plus.items.PlusItems").install(self) end) -- items: + rows (LINK CORD, rods), REPELs / flutes / ESCAPE ROPE, fishing, + evolutions, placement (plus/items)
+  pcall(function() require("src.colosseum.plus.bag.BagUpgrade").install(self) end) -- cpbag1: pocket sizes in a + run (the disc's, full = to the PC) + the BAG UPGRADES crafted at a WORKBENCH (plus/bag)
   pcall(function() require("src.colosseum.plus.weather.Weather").install(self) end) -- weather: wind-blown sand, dust bunnies, area sandstorms (plus/weather)
   pcall(function() require("src.colosseum.plus.desert.DesertStorm").install(self) end) -- desert: the deep desert's storm wall, the DUST GOGGLES (plus/desert)
   pcall(function() require("src.colosseum.plus.ice.IceRegion").install(self) end) -- ice: THE NORTHREACH - the road north from Agate, snow, ice, blizzards, aurora (plus/ice)
@@ -218,7 +221,7 @@ function M.preBoot(host)
     Save.deactivate()
     local why = tostring(session)
     if host.extra then host.extra.module = { isReady = function() return true end,
-      newGame = function() error("COLOSSEUM+ could not start: " .. why, 0) end } end
+      newGame = function() error("HEART OF ORRE could not start: " .. why, 0) end } end -- cprename1
     return nil
   end
   M.active = session
@@ -236,7 +239,7 @@ function M.preBoot(host)
     local r = orig(h, dt)
     if h.plus and not h.error then
       local ok, err = pcall(h.plus.update, h.plus, dt)
-      if not ok then h.plus:toast("COLOSSEUM+ error: " .. tostring(err), 8) end
+      if not ok then h.plus:toast("HEART OF ORRE error: " .. tostring(err), 8) end -- cprename1
     end
     return r
   end)

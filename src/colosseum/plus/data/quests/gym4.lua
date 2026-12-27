@@ -4,7 +4,7 @@ return {
   kind = "quest",
   id = "gym4",
   title = "Phenac Pump Hall",
-  type = "side",
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { badges = 3 }, { discFlag = 1101 } } }, { flag = "hm.circuit_open" } } },
   where = { room = "M1_out", label = "gym4.where" },
   flags = { "met_ilka" },

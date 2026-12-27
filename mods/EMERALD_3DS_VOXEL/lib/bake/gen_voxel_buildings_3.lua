@@ -231,6 +231,8 @@ return function(M)
   local function own_ground() return M.OWN_GROUND or 0xFFFF end
 
   M.MAGIC = "VXB8"
+  M.CONSOLE_PAGES = 256
+  if S.v2 then M.MAGIC, M.CONSOLE_PAGES = "VXB9", 1024 end                 -- e3ds9 (3410f93)
   M.STATIC_TRIANGLES = 1000
   M.STATIC_REPEATED = 200
   M.STATIC_TIMES = 3
@@ -593,10 +595,11 @@ return function(M)
     local all = model.spec.patch_all
     local everywhere = all ~= nil and all[layout_id] ~= nil
     local out = {}
+    local bare = model.bare or {}     -- e3ds9: the relief's, drawn less the house
     for _, c in ipairs(odd) do
       local i, j = c[1], c[2]
       local k = py.key(i, j)
-      if chosen[k] == nil and (tops[j * w + i + 1] == 0 or everywhere) then out[k] = { i, j } end
+      if chosen[k] == nil and bare[k] == nil and (tops[j * w + i + 1] == 0 or everywhere) then out[k] = { i, j } end
     end
     return out
   end
@@ -703,8 +706,43 @@ return function(M)
     return out
   end
 
+  -- e3ds9 (3410f93): the metatiles of a layout whose upper layer is a
+  -- signpost's drawing (voxel_sign.c models it), read once per layout
+  M._SIGN_METATILES = {}
+  function M._sign_metatiles(layout_id)
+    local found = M._SIGN_METATILES[layout_id]
+    if found == nil then
+      local vc = S.import("voxel_cells")
+      local gsm = S.import("gen_voxel_sign_masks")
+      if M._MAP_EVENTS == nil then M._MAP_EVENTS = vc.MapEvents() end
+      local entry
+      for _, e in ipairs(vc.load_layouts()) do if e.id == layout_id then entry = e; break end end
+      if entry == nil then error("StopIteration: no layout " .. tostring(layout_id), 0) end
+      local layout = vc.Layout(entry, M._MAP_EVENTS)
+      local pair = vc.pair_for(layout.primary, layout.secondary)
+      found = {}
+      for y = 0, layout.h - 1 do
+        for x = 0, layout.w - 1 do
+          if layout:role_at(x, y) == "signpost" then
+            local m = layout:metatile(x, y)
+            if layout:draws_post_sign(m) then found[m] = true end
+            local _, head, head_ground = gsm.sign_record(layout, pair, x, y)
+            if S.import("voxel_sign_mask").any(head) and head_ground == layout:metatile(x, y - 1) then found[head_ground] = true end
+          end
+        end
+      end
+      M._SIGN_METATILES[layout_id] = found
+    end
+    return found
+  end
+
   function M.same_building_pixels(model, layout_id, metatile, i, j)
-    local ipx = cell_px(M._layout_art(layout_id), metatile)
+    local ipx
+    if S.v2 and M._sign_metatiles(layout_id)[metatile] then                 -- e3ds9: lower layer only
+      ipx = M._layout_art(layout_id):cell_image(metatile, { 0 })
+    else
+      ipx = cell_px(M._layout_art(layout_id), metatile)
+    end
     local art = model.art
     local ab, ib, W = art.buf, ipx.buf, art.width
     local owned = 0
@@ -900,7 +938,17 @@ return function(M)
                 end
               end
               if truthy(spec.patch_cells) then
-                odd = union_sorted(odd, spec.patch_cells)
+                local pcs = spec.patch_cells
+                if S.v2 then                                                 -- e3ds9
+                  -- only those of its own cells not bare (relief_bare)
+                  local bare = model.bare or {}
+                  pcs = {}
+                  for _, c in ipairs(spec.patch_cells) do
+                    local ck = py.key(c[1], c[2])
+                    if model.owned[ck] and not bare[ck] then pcs[#pcs + 1] = c end
+                  end
+                end
+                odd = union_sorted(odd, pcs)
                 setadd(spec, "patch_all", entry.id)
               end
               if truthy(spec.patch_own) then
@@ -1080,9 +1128,12 @@ return function(M)
     local img = layout:cell_image(layout:metatile(px + i, py_ + j))    -- a copy, RGBA
     if img.mode ~= "RGBA" then img = img:convert("RGBA") end
     local b = img.buf
+    -- e3ds9 (3410f93): and what the other pieces found here draw: theirs
+    local others = S.v2 and M._REUSED_PIXELS[layout.id] or nil
     for y = 0, 15 do
       for x = 0, 15 do
-        if drawn_at(model, i * 16 + x, j * 16 + y) then
+        if drawn_at(model, i * 16 + x, j * 16 + y)
+            or (others and others[py.key((px + i) * 16 + x, (py_ + j) * 16 + y)]) then
           local o = (y * 16 + x) * 4
           b[o], b[o + 1], b[o + 2], b[o + 3] = 0, 0, 0, 0
         end
@@ -1095,6 +1146,9 @@ return function(M)
   function M.placement_patches(model, name, layouts, px, py_, odd)
     local cells = {}
     for _, p in ipairs(model.spec.patches or {}) do cells[#cells + 1] = { p[1], p[2], p[3] } end
+    if S.v2 and model.spec.placed_patches then                               -- e3ds9
+      for _, p in ipairs(model.spec.placed_patches[py.key(px, py_)] or {}) do cells[#cells + 1] = { p[1], p[2], p[3] } end
+    end
     if #odd == 0 then return cells end
     local chosen = M._cell_grounds(model, name, px, py_)
     local patched = M.patched_cells(model, name, px, py_, odd)
@@ -1757,6 +1811,11 @@ return function(M)
       local m = models[index]
       local fp = M.find_placements(m, layouts_json)
       hook("find", m, fp)
+      -- e3ds9: ground_variants asks a bare model with no `at` for its
+      -- placements again, after the texture compaction changed its art
+      -- (Python re-runs find_placements: a copy matched by its pixels may
+      -- no longer match) -- such a model keeps its layout and masks for that
+      local again = S.v2 and m.bare and next(m.bare) ~= nil and m.spec.at == nil
       for _, r in ipairs(fp) do
         local lid, px, py_, ground, name, odd = r[1], r[2], r[3], r[4], r[5], r[6]
         local cells = M.placement_patches(m, name, layouts, px, py_, odd)
@@ -1766,11 +1825,13 @@ return function(M)
       end
       -- memory: no later call asks for this model's masks (report_grounds,
       -- their only other reader, is not run)
+      if not again then                                                      -- e3ds9
       M._EXPOSED[m] = nil
       M._COVERED[m] = nil
       -- memory: find_placements was the only reader of the model's layout
       -- art (with its block tables); the pages need the model's own art
       m.layout = nil
+      end                                                                    -- e3ds9
       if index % 16 == 0 then progress(0.07 * index / nmodels, "building placements") end
     end
     M.report_grounds(models, found)
@@ -1784,9 +1845,33 @@ return function(M)
 
     -- texture compaction, and the window glass that moves with it
     local voxel_night = S.import("voxel_night")
+    local outdoor_models                                                     -- e3ds9
+    if S.v2 then
+      -- glass is only lit outdoors (CtrGame_IsOutdoor): a drawing that
+      -- stands in no outdoor map keeps no mask
+      local outdoors = voxel_night.outdoor_layouts()
+      outdoor_models = {}
+      for _, rec in ipairs(found) do if outdoors[rec[7]] then outdoor_models[rec[2]] = true end end
+    end
     for index = 1, nmodels do
       local m = models[index]
-      local mask = voxel_night.building_mask(m.art, m.name)
+      local mask
+      if S.v2 then                                                           -- e3ds9
+        if outdoor_models[index] then
+          mask = voxel_night.building_mask(m.art, m.name, m.mesh.tris)
+        else
+          mask = ("\0"):rep(m.art.width * m.art.height)
+        end
+        -- where the lit glass throws its light on the ground (windowlights.bin)
+        m.spill = {}
+        if mask_any(mask) then
+          local mt = {}
+          for i = 0, #mask - 1 do mt[i] = mask:byte(i + 1) end
+          m.spill = S.import("voxel_windows").facade_spans(mt, m.mesh.tris, { m.art.width, m.art.height })
+        end
+      else
+        mask = voxel_night.building_mask(m.art, m.name)
+      end
       m.glass = nil
       local kept_art, kept_tris, kept_live = m.art, m.mesh.tris, m.live
       local before_art, before_tris = m.art:convert("RGBA"), copy_list(m.mesh.tris)
@@ -1796,7 +1881,13 @@ return function(M)
       if truthy(m.live) then M.live_after(m, before_art, before_tris) end
       if mask_any(mask) then
         local mimg = Image.frombytes("L", before_art.width, before_art.height, mask_bytes(mask))
-        local moved = M.glass_after(m, before_art, before_tris, mimg)
+        local tolerant = nil
+        if S.v2 then                                                         -- e3ds9
+          local nm = m.name
+          if nm:sub(-5) == "_bare" then nm = nm:sub(1, -6) end
+          tolerant = voxel_night.NIGHT_WINDOWS[nm] == nil
+        end
+        local moved = M.glass_after(m, before_art, before_tris, mimg, tolerant)
         if moved == nil then
           m.art, m.mesh.tris = kept_art, kept_tris
           if kept_live ~= nil then m.live = kept_live end
@@ -1850,9 +1941,13 @@ return function(M)
         or (ntris >= M.STATIC_REPEATED and most >= M.STATIC_TIMES)) and 0x80000000 or 0
       records[#records + 1] = py.pack("<BBHIII", w, h, m.ground_metatile, first, count + static, #heights)
       local tops = M.cell_heights(m)
+      -- e3ds9: nor a bare cell it draws nothing on (relief_bare)
+      local free = {}
+      for kk in pairs(m.bare or {}) do if dget(spec.quads, kk) == nil then free[kk] = true end end
       for i = 0, w * h - 1 do
         local t = tops[i + 1]
-        if m.owned[py.key(i % w, floor(i / w))] then heights[#heights + 1] = t
+        local ck = py.key(i % w, floor(i / w))
+        if m.owned[ck] and not free[ck] then heights[#heights + 1] = t
         else heights[#heights + 1] = 255 end
       end
       local quads = spec.quads
@@ -1990,22 +2085,50 @@ return function(M)
           nverts = nverts + nv / 6
         end
         placements[#placements + 1] = { lid, pm_of[rec[2]], rec[3], rec[4], rec[5], nverts - first, first }
+        local when = S.v2 and models[rec[2]].spec.when or nil                -- e3ds9: the condition
+        if when then placements[#placements].when = { when[3], when[1], when[2] } end
       end
       by_layout[lid] = nil
       progress(0.85 + 0.15 * li / #lids, "building pages")
     end
     sort_tuples(placements)
-    if #pages > 256 then
-      error(("SystemExit: %d texture pages: the console knows 256"):format(#pages), 0)
+    local conditions = {}                                                    -- e3ds9
+    for k, p in ipairs(placements) do
+      if p.when then conditions[#conditions + 1] = { k - 1, p.when[1], p.when[2], p.when[3] } end
+    end
+    if #pages > M.CONSOLE_PAGES then
+      error(("SystemExit: %d texture pages: the console knows %d"):format(#pages, M.CONSOLE_PAGES), 0)
     end
     local variants = M.ground_variants(models, layouts_json)
     local index_of = {}
     for k, e in ipairs(layouts_json) do if e.id ~= nil then index_of[e.id] = k end end
+    local spans = {}                                                         -- e3ds9
+    if S.v2 then
+      for k, m in ipairs(models) do
+        local sp = (m.spec or {}).span
+        if truthy(sp) then spans[#spans + 1] = { k - 1, sp[1], sp[2], sp[3], sp[4], sp[5], sp[6] } end
+      end
+      for _, d in ipairs(S.import("voxel_fortree").deck_table()) do deck_table[#deck_table + 1] = d end
+      for _, d in ipairs(S.import("voxel_props").beam_decks()) do deck_table[#deck_table + 1] = d end
+    end
     local decks = {}
     for _, d in ipairs(deck_table) do
       decks[#decks + 1] = { index_of[d[1]], d[3], d[2], d[4], d[5], d[6] }
     end
+    if S.v2 then                                                             -- e3ds9
+      -- a room piece that is stood on (`stand`): its top under its cells
+      for _, rec in ipairs(found) do
+        local st = models[rec[2]].spec.stand
+        if st then
+          for _, c in ipairs(st[1]) do
+            decks[#decks + 1] = { rec[1], rec[4] + c[2], rec[3] + c[1], st[2], st[2], 0 }
+          end
+        end
+      end
+    end
     sort_tuples(decks)
+    -- e3ds9: windowlights.bin's bytes, while the models are still here
+    local lights = S.v2 and M.window_lights(models, found) or nil
     -- memory: nothing below reads the models; let them go before the file
     -- is assembled (the caller's list is not used after export)
     for i = 1, nmodels do models[i] = nil end
@@ -2014,6 +2137,7 @@ return function(M)
 
     local head = M.MAGIC .. py.pack("<HHHHHHIHH", #pages, nmodels, #page_models, #placements,
       #heights, #masks, nverts, #variants, #decks)
+    if S.v2 then head = head .. py.pack("<HH", #conditions, #spans) end     -- e3ds9: VXB9
     local body = {}
     local blen = 0
     local function add(s) body[#body + 1] = s; blen = blen + #s end
@@ -2049,6 +2173,10 @@ return function(M)
     if #quarters % 2 == 1 then add("\0") end
     for _, v in ipairs(variants) do add(py.pack("<HHBB", v[1], v[2], v[3], 0)) end
     for _, d in ipairs(decks) do add(py.pack("<HBBBBBB", d[1], d[3], d[2], d[4], d[5], d[6], 0)) end
+    for _, c in ipairs(conditions) do add(py.pack("<HHBB", c[1], c[2], c[3], c[4])) end   -- e3ds9
+    for _, s in ipairs(spans) do                                             -- e3ds9
+      add(py.pack("<HbbbbhhH", s[1], s[2], s[3], s[4], s[5], s[6], s[7], 0))
+    end
     local table_size = 8 * #pages
     local fixed = #head + table_size + blen
     local pad = (-fixed) % 4
@@ -2102,11 +2230,46 @@ return function(M)
       hook("peak")
       tree:write(path, blob)
     end
+    if lights then                                                           -- e3ds9
+      tree:write((path:match("^(.*)/[^/]*$") or ".") .. "/windowlights.bin", lights)
+    end
     if V.log then
       V.log("gen_voxel_buildings: %d models, %d pages, %d placements, %d vertices, %d footprints, %.1f KiB",
         nmodels, #pages, #placements, nverts, #masks, size / 1024.0)
     end
     return blob
+  end
+
+  -- e3ds9 (3410f93 write_window_lights): windowlights.bin (VXW1), the
+  -- light the lit glass of every outdoor placement throws on the ground:
+  -- "VXW1", u32 count, then x 12 "<HhhhBBH", sorted by layout, z, x0
+  function M.window_lights(models, found)
+    local outdoors = S.import("voxel_night").outdoor_layouts()
+    local out = {}
+    for _, rec in ipairs(found) do
+      if outdoors[rec[7]] then
+        local px, py_ = rec[3], rec[4]
+        for _, s in ipairs(models[rec[2]].spill or {}) do
+          local x0, x1, z, low = s[1], s[2], s[3], s[4]
+          local depth = floor(pymin(28, math.max(14, 8 + 0.6 * (x1 - x0))))
+          local lo = low >= 0 and floor(low) or -floor(-low)       -- int(): toward zero
+          out[#out + 1] = { rec[1], py.round(px * 16 + x0), py.round(px * 16 + x1),
+            py.round(py_ * 16 + z), depth, math.max(0, pymin(255, lo)), 0, #out }
+        end
+      end
+    end
+    table.sort(out, function(a, b)          -- Python's stable sort by (lid, z, x0)
+      if a[1] ~= b[1] then return a[1] < b[1] end
+      if a[4] ~= b[4] then return a[4] < b[4] end
+      if a[2] ~= b[2] then return a[2] < b[2] end
+      return a[8] < b[8]
+    end)
+    local parts = { "VXW1", py.pack("<I", #out) }
+    for _, r in ipairs(out) do
+      parts[#parts + 1] = py.pack("<HhhhBBH", r[1], r[2], r[3], r[4], r[5], r[6], r[7])
+    end
+    if V.log then V.log("gen_voxel_buildings: %d window light(s)", #out) end
+    return concat(parts)
   end
 
   -- [(layout, metatile, quarters)]
@@ -2118,7 +2281,15 @@ return function(M)
     local blocks_of = {}
     local out, keys = {}, {}
     for _, m in ipairs(models) do
-      for _, a in ipairs(m.spec.at or {}) do
+      local at = m.spec.at or {}
+      if S.v2 and m.bare and next(m.bare) ~= nil and m.spec.at == nil then   -- e3ds9
+        -- a relief_bare model's bare cells, wherever it stands
+        at = {}
+        for _, r in ipairs(M.find_placements(m, layouts_json)) do
+          at[#at + 1] = { r[5], r[2], r[3] }
+        end
+      end
+      for _, a in ipairs(at) do
         local lid, px, py_ = a[1], a[2], a[3]
         local e = entry_of[lid]
         if blocks_of[lid] == nil then blocks_of[lid] = vb.read_u16(e.blockdata_filepath) end

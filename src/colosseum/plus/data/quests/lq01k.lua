@@ -8,7 +8,8 @@
 -- ORRE RANGERS lend one when nobody can - no soft-lock) -> back to CALLA, who reads the card: the WEATHER PASS. The trail
 -- gate then opens and LQ01 goes on as before.
 -- MIGRATION (LegendKeys): a save already up the trail (any of LQ01's keep flags) has the pass without this quest.
-local GATE = { all = { { discFlag = 2678 }, { badges = 2 } } }
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq01.asked" }, { flag = "lq01k.asked" }, { credits = true } } } -- cpcred1 (Mew / Mewtwo first: see lq01.lua)
+local GATE = { all = { { discFlag = 2678 }, { badges = 2 }, FIRST } } -- cpcred1: + FIRST
 local KEPT = { all = { { flag = "lq01.clue1", is = false }, { flag = "lq01.clue2", is = false }, { flag = "lq01.clue3", is = false },
   { flag = "lq01.hollow", is = false }, { flag = "lq01.done", is = false } } }
 return {

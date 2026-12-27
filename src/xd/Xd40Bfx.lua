@@ -72,7 +72,10 @@ function M.turnStage(self)
         if savedG then local g = M.tintVtx66(p, d, tint); if g then savedG[i] = g end end -- xdcatch6
       end
     end
+    local cr, cg, cb, ca -- xd40b25: DBL25 - MoveFx1 also sets the stage colour as the DRAW colour, which the stage's shader reads: x tint twice
+    if M.DBL25 then cr, cg, cb, ca = love.graphics.getColor(); love.graphics.setColor(1, 1, 1, ca) end -- xd40b25
     local ok, r = pcall(inner, me, M.mul(vp, R), o, ...)
+    if cr then love.graphics.setColor(cr, cg, cb, ca) end -- xd40b25
     for i, p in ipairs(plist) do if saved[i] then p.diffuse = saved[i] end end
     if savedG then for i, g in pairs(savedG) do local p = plist[i]; p.gxDiffuse, p._gxPlain = g[1], g[2] end end -- xdcatch6
     M.stats.tinted = (M.stats.tinted or 0) + 1
@@ -107,6 +110,30 @@ function M.stepTiming(self, e, s)
     local fr = h and h.cam and h.cam.frames
     if fr and fr > 0 then fr = fr * 60 / M.SNAG_CAM_RATE; s.waitLen = math.min(s.waitLen or s.len or fr, fr); M.stats.attackWait = s.waitLen end -- xd40b17: the camera's end in ticks
   end
+end
+
+-- 6b. (-- xd40b27) THE WILD BALL STEP LIVES TO ITS END MARKER (STEP27). MEASURED, port run k16c (XD-CATCH-16) c0096: the
+--     LAND sequence (wzx_yasei_ball_land_monster) was gone while its step still waited (Xd60Catch WAIT61: s.waitLen =
+--     the end marker, longer than the last record s.len) - SeqPlayer1 drops a sequence at s.len when nothing else keeps
+--     it, so for 1-2 frames before the SHAKE no sequence was live: no ball (a still model, drawn to s.len), no stage
+--     colour, and Xd17's idle camera eased out towards the wide shot (c0098 eye 26,17,34) before the shake's close shot
+--     cut in. Dolphin wc9 / wc12: the ball and the dimmed close shot on screen in every frame land -> shakes. Now the
+--     wild LAND / SHAKE / MISS step's sequence is kept to its marker from its start (as Xd60Catch JOINT16_61 does for the
+--     box steps). RECONSTRUCTED (the game holds the handle until 0x801D0230's wait ends). XD27STEP=0: before.
+M.STEP27 = not (os.getenv and os.getenv("XD27STEP") == "0") -- xd40b27
+function M.ballStep27(name) -- xd40b27 (pure): a wild catch's land / shake / miss sequence
+  local nm = tostring(name or "")
+  return nm:find("^wzx_yasei_") ~= nil and (nm:find("_ball_land_") or nm:find("_shake_") or nm:find("_miss_")) ~= nil
+end
+function M.stepHold27(self, e, s) -- xd40b27
+  if not (M.ON and M.STEP27 and s and s.def and M.ballStep27(s.def.name)) then return false end
+  local w = s.waitLen
+  if not w then
+    local ok, v = pcall(function() return require("src.colosseum.battle.fx.Fx8").waitLen(self.f, s) end)
+    if ok and type(v) == "number" and v > 0 then w = v end
+  end
+  if w and (s.len or 0) < w then s.len = w; M.stats.step27 = (M.stats.step27 or 0) + 1; return true end
+  return false
 end
 
 -- 13. (round 6, -- xd40b6) THE RECORDS' TIME UNIT ON THE SNAG STEPS: HALF TICKS (MEASURED, Dolphin sn9 vs the port's
@@ -195,6 +222,61 @@ M.THROW_RATE = 2 -- x the port's actor rate
 if M.RATE17 then M.THROW_RATE = 1 end -- xd40b17: clip 63 at the actor rate (0.5 a tick): sn9's "one frame a dumped frame" is 0.5 a tick
 M.PANEL_HIDE = true
 do local e = os.getenv and os.getenv("XD40NOHIDE"); if e then M.PANEL_HIDE = false end end -- kit A/B only (xd40b6)
+-- 8b. (XD-SNAGFX-1, -- xdsnag1) THE FORMING SHOT SHOWS THE ARM, THE BALL COMES WITH THE BURST. MEASURED (Dolphin sn9, the
+--     game's own dump; sheets scratch_claude/xd/snag1/out/sn9_zoom.jpg, snag1_sbs.jpg): through the starburst (record 2,
+--     D88..D118) the Snag Machine arm IS drawn - the open glove, palm ring to the lens, its dark finger plates spread
+--     round the ball, washed white by the burst's glow - and the fingers then close over the ball (D122..D136). The
+--     "flying panels" of the old notes are these finger plates; record 2 itself is only the burst (6 additive parts:
+--     glow / ring / ray quads + 3 glow spheres, dumped in the kit) and bank x595 only smoke + streaks. So the round-3
+--     hide of the thrower (8.) took the arm AND its plates away. Also: no ball is in the hand before the burst
+--     (D60..D84: the open glove is empty); the hand ball (the attach -1, role 7 record) appears inside the burst.
+--     Now: the thrower stays drawn, and the hand ball waits for the sequence's first burst-model record.
+--     RECONSTRUCTED: the ball's fade-in (Dolphin D94..D106 shows it half-clear) is a plain cut at the burst's start.
+--     XDSNAGFX1=0 = the round-3 / round-6 behaviour.
+M.SNAGFX1 = true
+do local e = os.getenv and os.getenv("XDSNAGFX1"); if e == "0" then M.SNAGFX1 = false end end -- xdsnag1
+-- (pure) the start (sequence ticks) of the burst: the earliest model record that is neither the hand ball (attach -1)
+-- nor riding a path (flags bit 0), or nil
+function M.formStart1(def, starts)
+  local best
+  for i, r in ipairs(def and def.recs or {}) do
+    if r.type == 2 and r.model and (r.attach or 0) ~= -1 and (r.flags or 0) % 2 == 0 and starts and starts[i] then
+      if not best or starts[i] < best then best = starts[i] end
+    end
+  end
+  return best
+end
+-- (pure) is e the hand ball (a still model on the thrower, attach -1, role 7, not riding)?
+function M.isHandBall1(e)
+  return e and e.r and e.r.attach == -1 and e.r.role == 7 and not e.ride and true or false
+end
+-- 8c. (XD-SNAGFX-2, -- xdsnag2) THE SNAG BALL AND ITS BURST ON THE GLOVE's PALM. MEASURED (kit xd/snag2 probe w1): the
+--     snag sequence hangs the hand ball (#12, role 7) and the burst (#2, role 1, + its x595 particles) on the thrower's
+--     motion-row slot 6 = joint 6 of pkx_rinto_1102, a skinless LOCATOR that stays at its own place (-16.6, 8.9, 56.7
+--     through clip frames 27..49) ~1.2 units beyond the open glove's fingers (j29..j31) - the port's ball sat right of
+--     the fingers, the shot (aimed at the palm) off-centre. Dolphin sn9 D93..D125: ball + burst centred on the palm ring.
+--     The same rig as the plain throw (Xd61Throw, FROM DATA there: trainer locators carry a POSITION RObj to the hand,
+--     not kept by the XD import) and Colosseum's Wes (battle/fx/Attach3: slot 6 -> joint 1 -> the snag hand). Here the
+--     thrower's skeleton gets that one position reference (Xd61Throw.target: the cache's RObjs when present, else the
+--     joint on the locator in the bind pose), so Place2 / Attach3 put #12 and #2 on the hand's final place.
+--     RECONSTRUCTED: the reference target where the cache has no RObjs (bind-pose twin). XDSNAGFX2=0 = before.
+M.SNAGFX2 = true
+do local e = os.getenv and os.getenv("XDSNAGFX2"); if e == "0" then M.SNAGFX2 = false end end -- xdsnag2
+-- (pure) a position-reference list for locator j (0-based) -> target t (0-based), in Rider35 / Attach3's 1-based form
+function M.snagRef2(j, t)
+  if not (j and t and j >= 0 and t >= 0 and j ~= t) then return nil end
+  return { { joint = j + 1, target = t + 1, flags = 1 } }
+end
+function M.snagHand2(app, s)
+  if not (M.SNAGFX2 and s and s.a and s.row and s.row.j and not s.hand2) then return end
+  s.hand2 = true
+  local sk = s.a.m and s.a.m.mesh and s.a.m.mesh.skin and s.a.m.mesh.skin.skeleton
+  if not sk or sk.cnst35 then return end
+  local j = s.row.j[6]
+  local okT, t = pcall(function() return require("src.xd.Xd61Throw").target(app and app.f, s.a, j) end)
+  local ref = okT and M.snagRef2(j, t) or nil
+  if ref then sk.cnst35 = ref; sk._fx3cnst = nil; M.stats.snagHand2 = (M.stats.snagHand2 or 0) + 1; M.stats.snagHandJ2 = t end
+end
 -- 10. (round 5, -- xd40b5) THE BALL's FLIGHT: wzx_snatch_attack_*'s ball #10 rides the path scene #6 (the ball's flight,
 --     keys 152 = the release .. 188) but its own keys span 2 ticks, so SeqPlayer1 showed it for 2 ticks and the hand's ball
 --     (#12, joint 6, still: to the sequence's end) stayed in Michael's hand through the follow shot. RECONSTRUCTED rule
@@ -285,11 +367,19 @@ function M.snagUpdate(self, t, r0)
           if e.gone40 then e.live = false end
         end
       end
+      if M.SNAGFX2 and s.def and tostring(s.def.name):find("^wzx_snatch_attack") then M.snagHand2(self, s) end -- xdsnag2: ball + burst on the palm (8c.)
+      if M.SNAGFX1 and s.def and tostring(s.def.name):find("^wzx_snatch_attack") then -- xdsnag1: no ball in the hand before the burst (8b.)
+        local t2 = M.formStart1(s.def, s.starts)
+        if t2 and clock < t2 then
+          for _, e in ipairs(s.models or {}) do if e.live and M.isHandBall1(e) then e.live = false; M.stats.handBall1 = (M.stats.handBall1 or 0) + 1 end end
+        end
+      end
     end
   end
   local r = t and t.r
   if r and self.throw37 == t then
     if not M.PANEL_HIDE then hide = false end -- xd40b6
+    if M.SNAGFX1 then hide = false end -- xdsnag1: the arm stays (8b.)
     if hide and not r.hidden then r.hidden = true; r.hid40 = true; M.stats.panelHide = (M.stats.panelHide or 0) + 1
     elseif not hide and r.hid40 then r.hidden = false; r.hid40 = nil end
   end
@@ -385,6 +475,11 @@ end
 
 -- the stage's colour now (0..1 a channel; nil = none / white)
 M.STAGE_TINT = true
+-- xd40b25: DBL25 (XD25DBL=0 off): the tinted stage draws under a WHITE draw colour. MEASURED (kit bfx12 r24d vs Dolphin
+-- audit1 auS, wzx_redup_status: target-1 keys 128 -> 58 -> 128 over f10 / f30 / f40): the port's stage fell to 0.20-0.22
+-- of its level on the rocks / floor (= (58/128)^2: this diffuse tint x MoveFx1's setColor of the same colour, which the
+-- stage's material shader reads) where Dolphin falls to ~0.37-0.57 (sRGB means, regions away from the flames).
+M.DBL25 = os.getenv("XD25DBL") ~= "0"
 function M.stageTint(app)
   local list = app and app.fx1seqs
   if not (list and #list > 0) then return nil end
@@ -440,6 +535,7 @@ function M.install()
       e.fx1seq.snag40 = true
       if e.step == "caught" then self.caught40 = true end -- xd40b3
       pcall(M.stepTiming, self, e, e.fx1seq)
+      pcall(M.stepHold27, self, e, e.fx1seq) -- xd40b27: the wild ball step's sequence to its end marker
     end
     pcall(M.snagging, self)
     return r

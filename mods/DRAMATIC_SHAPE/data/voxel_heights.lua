@@ -6799,8 +6799,20 @@ profile.tilesets.TilesetKanto = {
   -- 4117 times.  Both tile rows of the cell need the rule or the cell comes
   -- out half terrace and half ground, which carves as a broken hull -- hence
   -- the `rows = 2` twin.
+  --
+  -- voxfix3: ...EXCEPT where that $0E is the RAIL FENCE, $0E over $55 (see
+  -- `post` below). The turf in front of a picket is not a shelf: the rule
+  -- raised a whole course of walkable ground north of every Kanto fence --
+  -- Pallet's yards, Route 22's run -- which is the player report "the blocks
+  -- north of fences are raised one when they should be flat". The guards go
+  -- FIRST (first matching rule wins) and look one row further than the rule
+  -- they veto: the cell's bottom row sees $0E one below and $55 two below,
+  -- its top row $0E two below and $55 three below. A cliff-face $0E (never
+  -- over $55) still raises its shelf.
   when_below = {
-    [0x39] = { { below = { 0x0E }, class = "terrace" },
+    [0x39] = { { below = { 0x55 }, rows = 2, class = "ground" },   -- voxfix3
+               { below = { 0x55 }, rows = 3, class = "ground" },   -- voxfix3
+               { below = { 0x0E }, class = "terrace" },
                { below = { 0x0E }, rows = 2, class = "terrace" } },
   },
   -- No `post` pin.  $4F was read as a wooden rail because its cells carry

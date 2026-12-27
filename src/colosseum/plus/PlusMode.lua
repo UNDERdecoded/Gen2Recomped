@@ -49,10 +49,11 @@ M.STARTS = { "normal", "phenac" }
 M.DEV_STARTS = { phenac = true }
 
 -- what the launcher hands over: { slot = n, newGame = bool, start = "normal" | "phenac" }
-function M.request(slot, newGame, start)
+function M.request(slot, newGame, start, cinema) -- cpintro5: cinema = a CpiReplay entry id (CONTINUE boot that plays it first)
   if start ~= nil and start ~= "normal" and start ~= "phenac" and start ~= "prologue" then error("unknown COLOSSEUM+ start " .. tostring(start), 2) end
   if not newGame then start = nil end
   M.pending = { slot = math.floor(tonumber(slot) or 1), newGame = newGame and true or false, start = start }
+  if cinema ~= nil and not newGame then M.pending.cinema = tostring(cinema) end -- cpintro5
   M.slotDir(M.pending.slot) -- range check
   return M.pending
 end
@@ -89,7 +90,8 @@ function M.slots()
   for i = 1, M.SLOTS do
     local st = M.readTable(M.statePath(i))
     out[i] = { slot = i, used = st ~= nil, time = st and tonumber(st.time) or 0,
-      room = st and st.room or nil, savedAt = st and st.savedAt or nil, quests = st and st.questsDone or 0 }
+      room = st and st.room or nil, savedAt = st and st.savedAt or nil, quests = st and st.questsDone or 0,
+      flags = st and type(st.flags) == "table" and st.flags or nil } -- cpintro5: the CINEMATICS row's unlock flags
     -- story56: a slot is USED while any save file is in it - its + state unreadable or not - so a NEW GAME over it
     -- always asks; CONTINUE stays while the field save itself loads (the + state then starts again from that save)
     if not st then -- story56

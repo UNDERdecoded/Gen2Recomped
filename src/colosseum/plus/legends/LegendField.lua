@@ -232,6 +232,9 @@ function M.tick(session, f, dt)
   pcall(M.douse, session, f) -- legends r4
   pcall(M.roadPieces, f) -- legends r4
   pcall(function() require("src.colosseum.plus.legends.LegendKeys").tick(session) end) -- legends r5: key item rows + the migration rule
+  pcall(function() require("src.colosseum.plus.legends.LegendGems").tick(session, f, dt) end) -- cphome1: the legendaries' gems at their capture spots + HOMECOMING scenes (legends/LegendGems)
+  pcall(function() require("src.colosseum.plus.legends.Homecoming2").tick(session, f, dt) end) -- cphome2: the gem models (legends/GemView), the purified legendaries' homeward calls, MEWTWO's MASTER BALL rule
+  pcall(function() require("src.colosseum.plus.legends.GemCrafts").tick(session, f, dt) end) -- cpgems1: HOSK's gem charms (worn in the field), the RESONANCE ALTAR's sockets / statues, the signature charms in battle (legends/GemCrafts)
   local def = f and f.rec and f.rec.plusRoom and f.rec.plusRoom.legendShow
   if not def then return end
   if not f.npcs then return end

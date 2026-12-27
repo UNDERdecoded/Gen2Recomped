@@ -11,6 +11,9 @@ Image.__index = Image
 function Image:getDimensions() return self.w, self.h end
 function Image:getWidth() return self.w end
 function Image:getHeight() return self.h end
+-- small1: every LOVE Object has release(); tools/map-editor/MapView.lua frees a
+-- resized editor canvas with it (map_editor_shell crashed on the stub without it)
+function Image:release() return true end   -- small1
 
 -- read PNG dimensions from the file header (no decoder needed)
 local function pngSize(path)

@@ -6,7 +6,7 @@
 -- A NEW layout (hm/HmGround `cave` + league/LeagueShapes) ASSEMBLED BY REFERENCE (the Agate cave's rock; the Cipher lab's
 -- generator as the winch's motor; round 1's lantern posts; the freight line's crag wall as the shoring). Original data only.
 local ROCK = { room = "M3_cave_1F_1", mat = 2, px = { 0, 390, 256, 180 }, tile = 60 }
-local EARTH = { room = "M3_cave_1F_1", mat = 2, px = { 640, 580, 160, 120 }, tile = 40 }
+local EARTH = { room = "M3_cave_1F_1", mat = 2, px = { 640, 580, 160, 120 }, tile = 40, mirror = true } -- league4: mirrored repeat (user: square tiles, no blending)
 local MOSS = { room = "M3_cave_1F_1", mat = 2, px = { 4, 132, 248, 180 }, tile = 48 }
 local WINCH = { flag = "league.vd_winch" }
 return {
@@ -16,7 +16,7 @@ return {
   title = "VICTORY ROAD - BLIND DEEP",
   densityClass = "cave",
   -- 1 = in from the BOULDER GALLERY (south)
-  entries = { { 0, 0, 236, 180 } },
+  entries = { { 0, 0, 236, 180 }, { 0, 0, -246, 0 } }, -- league3: 2 = back up from the UNDERLAKE (south of the open shoring)
   dark = { radius = 22, flash = 300, pools = { { 0, 230, 30 }, { 62, -20, 26 }, { -20, -215, 26 } } },
   ground = {
     seatProps = true,
@@ -48,9 +48,9 @@ return {
   },
   zones = { { id = "vr_deep_wild", x = 20, y = 0, z = 20, w = 170, d = 150, h = 40, table = "league.vr3", rate = 0.08 } },
   obstacles = {
-    { id = "vd_winch", kind = "relay", x = 70, y = 0, z = -20, f = 270, r = 12, piece = "cipher_lab.generator", scale = 0.5, flag = "league.vd_winch", look = "league.vd_winch_look" },
+    { id = "vd_winch", kind = "relay", x = 70, y = 0, z = -20, f = 270, r = 12, piece = "jump1.winch", scale = 0.7, flag = "league.vd_winch", look = "league.vd_winch_look" }, -- league3: a real timber winch (was the lab generator + a cable reel standing off it)
     { id = "vd_cage", kind = "gate", x = -6, y = 0, z = -190, w = 108, d = 8, look = "league.vd_cage_look", when = WINCH, piece = "camp1.gate", scale = 1.0 },
-    { id = "vd_shoring", kind = "gate", x = 0, y = 0, z = -268, w = 70, d = 8, look = "league.vd_shoring_look", when = { flag = "league.vr_part2" }, piece = "legends.crag_wall", scale = 0.5 },
+    { id = "vd_shoring", kind = "gate", x = 0, y = 0, z = -268, w = 70, d = 8, look = "league.vd_shoring_look", when = { flag = "league.vr_part2" }, piece = "league3.shoring_boards", scale = 1.0 }, -- league3: the lagging + braces (an original model; was a flat crag wall) - sinks away when the crew opens it
   },
   npcs = {
     { id = "vd_psy", char = 47, x = -70, y = 0, z = -150, f = 90, trainer = "league.vr_psy_ilse", sight = 60, name = "league.vr_psy_ilse_name" },
@@ -61,7 +61,7 @@ return {
     { id = "vd_lan1", piece = "original3.lantern_post", x = -26, y = 0, z = 246, f = 0, solid = false },
     { id = "vd_lan2", piece = "original3.lantern_post", x = 26, y = 0, z = 246, f = 0, solid = false },
     { id = "vd_lan3", piece = "original3.lantern_post", x = 40, y = 0, z = -226, f = 0, solid = false },
-    { id = "vd_cable", piece = "crawler.cable", x = 40, y = 0, z = -50, f = 0, scale = 0.6 },
+    { id = "vd_shoring_frame", piece = "league3.shoring_frame", x = 0, y = 0, z = -268, f = 0, solid = false }, -- league3: the shoring set (posts, cap beam) stays when the way opens
     { id = "vd_crates", piece = "interiors.crate_stack_small", x = 50, y = 0, z = -250, f = 15, scale = 0.7 },
     { id = "vd_col1", piece = "original3.ruin_column", x = -130, y = 0, z = 60, f = 0, scale = 1.2 },
     { id = "vd_col2", piece = "original3.ruin_column", x = 150, y = 0, z = 10, f = 30, scale = 1.1 },
@@ -83,5 +83,6 @@ return {
   },
   doors = {
     { id = "vd_out", x = 0, y = 0, z = 282, r = 10, to = { room = "plus:vr_gallery", entry = 2 } },
+    { id = "vd_down", x = 0, y = 0, z = -290, r = 10, to = { room = "plus:vr_lake", entry = 1 }, when = { flag = "league.vr_part2" } }, -- league3: past the open shoring, down to the UNDERLAKE
   },
 }

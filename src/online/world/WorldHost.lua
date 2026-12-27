@@ -328,9 +328,9 @@ function WorldHost:count()
   return n
 end
 
-function WorldHost:roster()
+function WorldHost:roster(viewer) -- onlmods5: + viewer (SHOW MY LOCATION: hidden members' maps only to the same map)
   local list = {}
-  for _, m in pairs(self.members) do list[#list + 1] = P.publicMember(m) end
+  for _, m in pairs(self.members) do list[#list + 1] = P.publicMember(m, viewer, require("src.online.world.RoomShare").same) end -- onlmods5
   table.sort(list, function(a, b) return a.pid < b.pid end)
   return list
 end
@@ -369,11 +369,29 @@ end
 -- ------------------------------------------------------------ joining
 
 local function modded(hello)
+  -- onlmods1 (2026-12-26, "the official servers work with mods"): a public world
+  -- (the official hub's) admits cosmetic and gameplay mods alike -- gameplay
+  -- sets are matched per trade / battle (onInvite, ModSets); only a mod whose
+  -- author marked it "offline-only" keeps a game out
   for _, mod in ipairs((hello and hello.mods) or {}) do
-    if not (mod.language and not mod.affectsLink) then return true end
+    if type(mod) == "table" and mod.online == "offline" then return true end -- onlmods1
   end
   return false
 end
+WorldHost.modded = modded -- onlmods1
+
+-- onlmods1: the gameplay-set comparison of two members' hellos (nil hellos: compatible)
+-- onlmods2: for a BATTLE -- an entry that drops to the base game's rules
+-- against a player without it (COLOSSEUM+ vs the original, ModSets.CLASSIC)
+-- does not split them
+function WorldHost.sameMods(a, b)
+  local ok, MS = pcall(require, "src.online.ModSets")
+  if not ok then return true end
+  local okC, same = pcall(MS.battleCompatible or MS.compatible, a, b) -- onlmods2
+  return not okC or same
+end
+
+local function RoomShare() return require("src.online.world.RoomShare") end -- onlmods2: sister versions' maps (every use is below)
 
 -- the WS3 verdict without disturbing Handshake.session (a trade the host's
 -- own player has open reads it)
@@ -409,7 +427,7 @@ function WorldHost:admission(member, msg)
   member.verdict = verdict
   if verdict == "refused" then return "refused" end
   if mine.family and h.family ~= mine.family then return "family" end
-  if mine.mapSet and h.mapSet ~= mine.mapSet then return "mapset" end
+  if mine.mapSet and h.mapSet ~= mine.mapSet and not RoomShare().sisters(mine, h) then return "mapset" end -- onlmods2: sister versions (G/S/C, HG/SS, B/W ...) share a world; each map is matched by RoomShare
   if self.world.public and modded(h) then return "modded" end
   if type(msg.id) ~= "string" or not msg.id:match("^%x+$") or #msg.id > 64 then return "version" end
   if self.memberBook.bans[msg.id] then return "banned" end
@@ -444,7 +462,10 @@ function WorldHost:onHello(member, msg)
   member.tid = tonumber(msg.tid) and (math.floor(tonumber(msg.tid)) % 65536) or 0
   member.look = P.cleanLook(msg.look)
   member.pos = P.cleanPos(msg.pos)
+  member.noloc = msg.noloc == true or nil -- onlmods5: SHOW MY LOCATION off
   member.hello = msg.hello
+  do local rs = type(msg.hello) == "table" and msg.hello.runSig; member.rs = (type(rs) == "string" and rs:match("^%x%x%x%x%x%x%x%x$")) and rs or nil end -- onlmods3: randomizer data tag (8 hex) for the roster
+  pcall(function() local MS = require("src.online.ModSets") member.mk = MS.shortKey((MS.battleKey or function(s) return s.key end)(MS.fromHello(msg.hello))) end) -- onlmods1: the public tag of its gameplay mods (nil: none); onlmods2: the BATTLE set (COLOSSEUM+ vs the original battles under the original's rules)
   member.family = type(msg.hello) == "table" and msg.hello.family or nil
   member.game = type(msg.hello) == "table" and msg.hello.game or nil
   member.chat = Chat.bucket()
@@ -453,8 +474,16 @@ function WorldHost:onHello(member, msg)
   member.state = "in"
   self.members[member.pid] = member
   self:sendTo(member, { type = "w_welcome", you = member.pid,
-                        world = self:infoMessage().world, roster = self.vis and self.vis:rosterFor(member) or self:roster() }) -- priv1: only who it may see
+                        world = self:infoMessage().world, roster = self.vis and self.vis:rosterFor(member) or self:roster(member) }) -- priv1: only who it may see; onlmods5: + viewer
+  if member.noloc then -- onlmods5: each member is told the newcomer's map only when it is theirs
+    for _, m in pairs(self.members) do
+      if m ~= member and (not self.vis or self.vis:passes(m, { type = "w_join", member = { pid = member.pid } })) then
+        self:sendTo(m, { type = "w_join", member = P.publicMember(member, m, RoomShare().same) }, 0)
+      end
+    end
+  else
   self:broadcast({ type = "w_join", member = P.publicMember(member) }, 0, member)
+  end -- onlmods5
   self:emit({ kind = "join", pid = member.pid, name = member.name })
   Logger.info("world: %s joined as %d (%d/%d)", member.name, member.pid, self:count(), self.world.cap)
   if id then
@@ -552,12 +581,29 @@ function WorldHost:onPos(member, msg)
   if mapChanged then
     -- everyone learns where everyone is (the member list shows it), and the
     -- old map's players drop the ghost
+    if member.noloc then -- onlmods5: SHOW MY LOCATION off: the real map only to the new map's players; the rest (the old map's too, so its ghost goes) get P.HIDDEN_MAP
+      local hid = P.posFor(member, false)
+      local masked = { type = "w_pos", pid = member.pid, m = hid.m, x = hid.x, y = hid.y, f = hid.f, mv = hid.mv, d = hid.d, s = hid.s }
+      self:broadcast(out, 0, member, function(m) return m.pos ~= nil and RoomShare().same(m.pos.m, pos.m) end)
+      self:broadcast(masked, 0, member, function(m) return not (m.pos ~= nil and RoomShare().same(m.pos.m, pos.m)) end)
+    else
     self:broadcast(out, 0, member)
+    end -- onlmods5
+    -- onlmods5: leaving a map, a hidden member still standing on it goes back to HIDDEN for us
+    if old then
+      for _, m in pairs(self.members) do
+        local p = m.pos
+        if m ~= member and m.noloc and p and RoomShare().same(p.m, old.m) and not RoomShare().same(p.m, pos.m) and (not self.vis or self.vis:knows(member, m)) then
+          local hid = P.posFor(m, false)
+          self:sendTo(member, { type = "w_pos", pid = m.pid, m = hid.m, x = hid.x, y = hid.y, f = hid.f, mv = hid.mv, d = hid.d, s = hid.s })
+        end
+      end
+    end
     -- ...and the arrival learns where the players already on that map
     -- stand now (their in-map steps only went to that map)
     for _, m in pairs(self.members) do
       local p = m.pos
-      if m ~= member and p and p.m == pos.m and (not self.vis or self.vis:knows(member, m)) then -- priv1
+      if m ~= member and p and RoomShare().same(p.m, pos.m) and (not self.vis or self.vis:knows(member, m)) then -- priv1 / onlmods2: sister versions' same map (RoomShare)
         self:sendTo(member, { type = "w_pos", pid = m.pid, m = p.m, x = p.x, y = p.y,
                               f = p.f, mv = p.mv, d = p.d, s = p.s })
       end
@@ -568,7 +614,7 @@ function WorldHost:onPos(member, msg)
     -- where the player stands)
     local n = 0
     for _, m in pairs(self.members) do
-      if m ~= member and m.pos and m.pos.m == pos.m then n = n + 1 end
+      if m ~= member and m.pos and RoomShare().same(m.pos.m, pos.m) then n = n + 1 end -- onlmods2
     end
     if n > P.CROWD and pos.mv and pos.mv ~= 0 then
       local now = self.clock()
@@ -581,7 +627,7 @@ function WorldHost:onPos(member, msg)
     self:broadcast(out, 1, member, function(m)
       -- (sbusy: a trade / battle session; a player only talking to an NPC or
       -- in a menu keeps getting steps, so the ghosts are right when he is back)
-      return m.pos and m.pos.m == pos.m and not m.sbusy
+      return m.pos and RoomShare().same(m.pos.m, pos.m) and not m.sbusy -- onlmods2
     end)
   end
 end
@@ -593,6 +639,15 @@ function WorldHost:onLook(member, msg)
   -- sends the key, so its `ubusy` stays nil. Everyone else learns the
   -- combined busy (session or self-reported) on the same w_look.
   if msg.busy ~= nil then member.ubusy = (msg.busy == true) or nil end
+  if msg.noloc ~= nil and ((msg.noloc == true) or nil) ~= member.noloc then -- onlmods5: SHOW MY LOCATION turned off / on in the world: players on other maps get HIDDEN / the real map
+    member.noloc = (msg.noloc == true) or nil
+    local p = member.pos
+    if p then
+      local hid = P.posFor(member, false)
+      self:broadcast({ type = "w_pos", pid = member.pid, m = hid.m, x = hid.x, y = hid.y, f = hid.f, mv = hid.mv, d = hid.d, s = hid.s }, 0, member,
+                     function(m) return not (m.pos and RoomShare().same(m.pos.m, p.m)) end)
+    end
+  end
   local busy = (member.sbusy or member.ubusy) and true or false
   member.busy = busy or nil
   self:broadcast({ type = "w_look", pid = member.pid, look = member.look, busy = busy }, 0, member)
@@ -646,7 +701,12 @@ function WorldHost:onInvite(member, msg)
   -- the asker's own window makes it self-busy: only its session counts;
   -- the asked player counts busy either way (talking, a scene, a menu ...)
   if member.sbusy or to.busy then return no("busy") end
-  if not (member.pos and to.pos and member.pos.m == to.pos.m) then return no("too far") end
+  if msg.mode == "battle" and not WorldHost.sameMods(member.hello, to.hello) then return no("mods differ") end -- onlmods1: battles need one gameplay mod set (trades go ahead, every mon checked)
+  do -- onlmods3: randomizer DATA (seed + data options) must match for a trade or battle; seeing each other never depends on it
+    local okSC, SC = pcall(require, "src.runmodes.SeedCode")
+    if okSC and not SC.linkOk(member.hello, to.hello) then return no("seed differs") end
+  end
+  if not (member.pos and to.pos and RoomShare().same(member.pos.m, to.pos.m)) then return no("too far") end -- onlmods2
   for _, inv in pairs(self.invites) do
     if inv.from == member.pid then return no("already asking") end
     if inv.to == to.pid then return no("busy") end

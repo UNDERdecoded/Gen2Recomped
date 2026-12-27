@@ -29,6 +29,14 @@ M.WIDTH_K, M.CENTER_K = 10, 0.5 -- FROM CODE r2 - 0x62D0 / - 0x62CC
 M.U_AGE10 = true -- xd40b10: texture u from each point's life progress (see build)
 M.ROWKEY10 = true -- xd40b10: one strip per emitting node AND desc row (see build)
 M.COL11 = true -- xd40b11: the vertex colour = curve byte x the node's colour, no x 2 (see build)
+-- xd39o21, FROM RAM (Dolphin state l11d2, kit xd/open1 tools21/rib21.py, out/rib21_l11d2.txt): each ribbon particle's vertex pair
+-- carries u = its rank / (live - 1) with the OLDEST point at u 0 and the newest at u 1 (vA 0, vB 1; 34 points: 0, 1/33, ... 1), on
+-- strips of 17 / 34 points alike - the texture always spans the whole ribbon. Which end is which, from the alpha (every strip shares
+-- the ages): Dolphin u 0 -> 1 = alpha 100 ... 255 ... 10; the port's strips one frame on (g21c f1268, RIB21) oldest 86 ... newest 5.
+-- U_AGE10's u = life progress (newest ~0, the other way round) spanned only 0.03..0.07 on the young opening strips. U21 applies the
+-- RAM rule to the opening's banks (sys.open21, Xd39Ptcl); the battle banks keep U_AGE10 (follow-up: x528 vs Dolphin). XD21U=0 = before.
+M.U21 = not (os.getenv and os.getenv("XD21U") == "0")
+function M.u21(i, n) if n <= 1 then return 0 end return (i - 1) / (n - 1) end -- xd39o21: (pure) i = 1 the oldest (list sorted by spawn seq) -> u 0; i = n the newest -> u 1
 M.stats = { spawned = 0, strips = 0, verts = 0, drawn = 0 }
 
 local floor = math.floor
@@ -84,7 +92,8 @@ function M.build(sys, leaves, P)
         local x0, y0, z0 = q.x, q.y, q.z
         if st.center then x0, y0, z0 = x0 - wx * M.CENTER_K, y0 - wy * M.CENTER_K, z0 - wz * M.CENTER_K end
         local u = (i - 1) / (#list - 1)
-        if M.U_AGE10 then u = t end -- xd40b10: u = the point's life progress (the texture's bright head on the newest point: x528's 128 x 64 streak is bright at u 0, black past u ~0.5 - stretched head-to-tail over the whole trail, the oldest end got the head and most of the ribbon drew black). RECONSTRUCTED (0x801383FC's texture coordinates not traced)
+        if M.U_AGE10 and not (sys.open21 and M.U21) then u = t end -- xd39o21: the opening's banks use M.U21 (below) -- xd40b10: u = the point's life progress (the texture's bright head on the newest point: x528's 128 x 64 streak is bright at u 0, black past u ~0.5 - stretched head-to-tail over the whole trail, the oldest end got the head and most of the ribbon drew black). RECONSTRUCTED (0x801383FC's texture coordinates not traced)
+        if sys.open21 and M.U21 then u = M.u21(i, #list) end -- xd39o21
         local c1 = { math.min(255, r * cr), math.min(255, g * cg), math.min(255, b * cb), 255 * al }
         local c2 = { math.min(255, r2 * cr), math.min(255, g2 * cg), math.min(255, b2 * cb), 255 * al }
         verts[#verts + 1] = { x0, y0, z0, c1, u, 0 }

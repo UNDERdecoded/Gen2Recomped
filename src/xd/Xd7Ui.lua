@@ -288,6 +288,7 @@ function U.install(field)
     field.draw = function(f, ...) return require("src.xd.XdBattleHud").withDiscFont({ f = f }, oFieldDraw, f, ...) end
   end
   pcall(require("src.xd.Xd24Msg").installEvents, ev, field) -- xd20 (r24 menus): typing x 3 while A / B is held, no skip, the page sound 0x11
+  pcall(require("src.xd.XdNat9").installEvents, ev, field) -- xdnat9: the money window 0xD8 (40.67 / 40.68) drawn over the field
   local oDraw = ev.drawBox
   ev.drawBox = function(e, L)
     local ok = pcall(ui.drawTalk, ui, e, L)

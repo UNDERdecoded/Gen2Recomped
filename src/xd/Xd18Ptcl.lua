@@ -242,6 +242,8 @@ function Sys:emit(n, count)
           if okS then kid.spx, kid.spy, kid.spz, kid.svx, kid.svy, kid.svz = px, py, pz, vx, vy, vz
             kid.drag40, kid.acx40, kid.acy40, kid.acz40 = f32(s, n.row.at + 0xA0), f32(s, n.row.at + 0xAC), f32(s, n.row.at + 0xB0), f32(s, n.row.at + 0xB4) end -- xd40b9: the emitter's drag / acceleration (0x8012FC00)
         end
+      elseif c.type == 2 and M.MESH30 ~= false then -- xd40b30: a MESH row (class 0x80134E80, the 'rp' blocks: src/xd/Xd40Mesh30)
+        local okM, X = pcall(require, "src.xd.Xd40Mesh30"); if okM then local okS, errS = pcall(X.spawn, self, n, c, M); if not okS then M.stats.mesh30err = tostring(errS) end end
       elseif (c.type == 1 and #self.leaves - (self.rib40n or 0) < M.MAX_QUADS) or (c.type == 6 and (M.STRIP40 == false and #self.leaves < M.MAX_QUADS or M.STRIP40 ~= false and (self.rib40n or 0) < M.MAX_RIBBON40)) then -- xd40b10: ribbon points in their own pool (PSYCHIC x528 needs ~2,100: at 500 its trails froze ~0.5 s in)
         if c.type == 6 and M.STRIP40 ~= false then self.rib40n = (self.rib40n or 0) + 1 end -- xd40b10
         local a = c.at
@@ -264,6 +266,10 @@ function Sys:emit(n, count)
             if q.c1 and (q.c1 == 0 or q.c1 + 0x0C > #s) then q.c1 = nil end
             if q.c0 and (q.c0 == 0 or q.c0 + 0x0C > #s) then q.c0 = nil end
           end
+          if self.open21 and M.TEV21 ~= false and not M.envOn21(fl) then q.c1 = nil end -- xd39o21: no 0x02000000 = the 1-stage TEV (CLR1 unused)
+          if not self.open21 and M.ENV8 and q.c1 and not M.envOn21(fl) then q.c1 = nil; M.stats.env8 = (M.stats.env8 or 0) + 1 end -- xdmoves8: the same draw (0x8012E14C -> 0x80139274) for the battle banks: no 0x02000000 = no environment colour (EXPLOSION x80's user-side disc drew its env 5,101,255 = blue; Dolphin orange-red)
+          q.tev21 = self.open21 and M.TEV21 ~= false or nil -- xd39o21: x1 colour (the code rule, see M.TEV21; open21 = Xd39Ptcl's banks only)
+          if M.COL8 and not self.open21 and not (M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true)) then q.tev21 = true end -- xdmoves8: COL8 (A/B XD8COL=1) = the code's x1 for the battle banks too (not the aura bank)
         else
           q.tex, q.frames = texGroup(self, u32(s, a + 0x1C))
           q.w = f32(s, a + 4); q.h = q.w; q.wc = u32(s, a + 8); q.hc = q.wc
@@ -313,6 +319,18 @@ M.BLEND37 = true
 -- traced. The aura bank (AURA40) keeps the plain x2 its look was matched with. COL14 = false: the old rule.
 M.COL14 = true -- xd40b14
 function M.hueScale14(r, g, b) local mx = math.max(r, g, b, 1); return math.max(1, math.min(2, 255 / mx)) end -- xd40b14: (pure) the x2 kept below the clamp, the hue kept
+-- xd39o21, FROM CODE (the billboard draw 0x8012E14C -> TEV setup 0x80139274, GX state cache at -0x4C6C(r13); kit xd/open1
+-- out/dis20_tev.txt, out/sim21_tev.txt): the TEV does NOT double. Every path sets ColorOp/AlphaOp ADD, bias 0, SCALE_1 (clamp on the
+-- last stage). The call is 0x80139274(0, flags>>25 & 1, (flags & 0x100000) and (flags & 0xC00000) == 0xC00000) with flags = the
+-- billboard row's word 0. Bit 0x02000000 clear: 1 stage, TEXC x RASC (CLR0), TEXA x RASA. Set: stage 0 TEXC x CLR0 -> REG0, stage 1
+-- (chan COLOR1A1) REG0 + (1 - TEXC) x CLR1 = the PRIM / ENV lerp, alpha TEXA x CLR1A (= CLR0's alpha in RAM, live20). The vertex
+-- colours are the curve bytes x node / 128 (RAM: burst CLR0 247/158/94 = the curve bytes, node 128). So the code rule = x1, and the
+-- environment curve only when the row has 0x02000000 (every opening row with a c1 has it, every row without one lacks it: out/banks20.txt).
+-- TEV21 applies it to the opening's banks (sys.open21, set by Xd39Ptcl only); the battle banks keep COL14 (by-eye tuned; PSYCHIC's rings - follow-up).
+M.TEV21 = not (os.getenv and os.getenv("XD21TEV") == "0") -- xd39o21: XD21TEV=0 = before (COL14's lift)
+M.ENV8 = not (os.getenv and os.getenv("XD8ENV") == "0") -- xdmoves8: the env rule above (FROM CODE) for the battle banks too; the x1 / COL14 colour scale left as it was. XD8ENV=0 = before
+M.COL8 = not (os.getenv and os.getenv("XD8COL") == "0") -- xdmoves8: the battle billboards' colour bytes x1 (FROM CODE above) instead of COL14's lift -- xdmoves9: now the DEFAULT (XD8COL=0 = before): A/B vs Dolphin over 7 moves (kit xd/moves9 out/ab_1.jpg, ab_2.jpg: FLAMETHROWER, HYPER BEAM's burst, EXPLOSION orange like Dolphin mvS1r 200 / mvS2r 100..124 / 146 instead of yellow-white; PSYCHIC, FIRE BLAST, LEECH SEED, RAIN DANCE about equal); the aura bank keeps its x2
+function M.envOn21(fl) return math.floor((fl or 0) / 0x2000000) % 2 == 1 end -- xd39o21: (pure) the row's flag 0x02000000 = the TEV's second (CLR1) stage
 -- xd39o14, FROM CODE (the billboard draw 0x8012EE9C; kit xd/open1 out/dis13_bb.txt): only rows with flag 0x200 face the camera
 -- (right / up = the camera's 0x80447130 / 0x80447124, or world Y with 0x400). WITHOUT 0x200 the quad is FLAT in the node's frame:
 -- q = C_QUATRotAxisRad(Z, +0x50) x C_QUATRotAxisRad(Y, +0x4C) (0x800B38D8 / 0x800B3824), right = q X, up = q Y; when the
@@ -527,7 +545,8 @@ function Sys:update()
         local r0, g0, b0, r1, g1, b1 = 255, 255, 255, nil, nil, nil
         if q.c0 and q.c0 ~= 0 then r0, g0, b0 = M.colour(s, q.c0, t) end
         if q.c1 and q.c1 ~= 0 then r1, g1, b1 = M.colour(s, q.c1, t) end
-        if M.COL37 ~= false and not (M.COL14 and not (M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true))) then -- xd40b14: COL14 = no x2 except the aura bank (its AURA40 look was tuned with it) -- xd37b: the billboard's colour bytes are 0x80 = 1.0 like the node's (0x80132C94: x 2 / 256) - round 18 took them as 0xFF = 1.0 (the aura's flames at half brightness)
+        if q.tev21 then M.stats.tev21 = (M.stats.tev21 or 0) + 1 -- xd39o21: the TEV's SCALE_1: the colour bytes as they are (x node / 128 below)
+        elseif M.COL37 ~= false and not (M.COL14 and not (M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true))) then -- xd40b14: COL14 = no x2 except the aura bank (its AURA40 look was tuned with it) -- xd37b: the billboard's colour bytes are 0x80 = 1.0 like the node's (0x80132C94: x 2 / 256) - round 18 took them as 0xFF = 1.0 (the aura's flames at half brightness)
           if q.c0 and q.c0 ~= 0 then r0, g0, b0 = r0 * 2, g0 * 2, b0 * 2 end
           if r1 then r1, g1, b1 = r1 * 2, g1 * 2, b1 * 2 end
         elseif M.COL37 ~= false then -- xd40b14: x2 up to the brightest channel's 255 (the hue kept: FLAMETHROWER / HYPER BEAM orange, PSYCHIC's gold rings, not clamped white)
@@ -559,8 +578,9 @@ function Sys:update()
   self.particles = parts
   if #strips40 > 0 or self.strips40 then local okX, X = pcall(require, "src.xd.Xd40Strip"); self.strips40 = okX and X.build(self, strips40, M) or nil end -- xd40b8
   M.stats.quads = math.max(M.stats.quads, #parts)
+  if self.mesh30q or self.mesh30 then local okX, X = pcall(require, "src.xd.Xd40Mesh30"); if okX then local okS, errS = pcall(X.step, self, dt, M); if not okS then M.stats.mesh30err = tostring(errS); self.mesh30q, self.mesh30 = nil, nil end end end -- xd40b30
 end
 
-function Sys:done() return #self.nodes == 0 and #self.leaves == 0 and self.t > 0 end
+function Sys:done() return #self.nodes == 0 and #self.leaves == 0 and not self.mesh30q and self.t > 0 end -- xd40b30: + live meshes
 
 return M

@@ -967,5 +967,7 @@ return {
   },
 }
 end)()
+do local okM, MS = pcall(require, "src.colosseum.plus.mine.MineShapes"); if okM and type(MS) == "table" then for k, v in pairs(MS) do if M[k] == nil then M[k] = v end end end end -- cpmine2: THE BRIGHTVEIN's cave plans (mine/MineShapes: claim yard, B1 drifts, B1 haulage)
+do local okS, SS = pcall(require, "src.colosseum.plus.salv.SalvShapes"); if okS and type(SS) == "table" then for k, v in pairs(SS) do if M[k] == nil then M[k] = v end end end end -- cpsalv2: SKYFALL's LONG FURROW plans (salv/SalvShapes: trench, narrows, roost)
 do local okL, LS = pcall(require, "src.colosseum.plus.league.LeagueShapes"); if okL and type(LS) == "table" then for k, v in pairs(LS) do if M[k] == nil then M[k] = v end end end end -- league1: VICTORY ROAD's cave plans (league/LeagueShapes)
 return M

@@ -80,6 +80,19 @@ M.ImageFilter = Image.ImageFilter
 M.PORT = "3ds_port"
 M.OWN_GROUND = 0xFFFF
 M.MAX_VARIANTS = 128
+if S.v2 then                                                                 -- e3ds9
+  -- 3410f93: voxel_atlas.h VOXEL_VARIANTS 192; the modules its new code calls
+  M.MAX_VARIANTS = 192
+  M.voxel_fence = S.import("voxel_fence")
+  M.gen_voxel_sign_masks = S.import("gen_voxel_sign_masks")
+  M.voxel_fortree = S.import("voxel_fortree")
+  M.voxel_image = S.import("voxel_image")
+  M.voxel_cable = S.import("voxel_cable")
+  M.voxel_windows = S.import("voxel_windows")
+  M.voxel_floor = S.import("voxel_floor")
+end
+-- a colour no live texel of a flag draws (FLAG_BG, 3410f93), packed rgb    -- e3ds9
+M.FLAG_BG = 0xFF00FF
 
 -- ── helpers ──────────────────────────────────────────────────────────────
 
@@ -311,6 +324,13 @@ function M.component_specs(spec, layouts)
         or (comp.secondary ~= nil and entry.secondary_tileset ~= comp.secondary) then
       -- continue
     else
+      if S.v2 then                                                           -- e3ds9
+        -- and the metatiles of the secondary tileset that draw the same object
+        -- (`also`: the General's fence in the Battle Frontier's own tiles)
+        tiles = {}
+        for mt in pairs(comp.tiles) do tiles[mt] = true end
+        for mt in pairs((comp.also or {})[entry.secondary_tileset] or {}) do tiles[mt] = true end
+      end
       local blocks = vb.read_u16(entry.blockdata_filepath)
       local w, h = entry.width, entry.height
       local seen = {}
@@ -457,6 +477,46 @@ function M.prop_specs(spec)
         end
       end
     end
+    if S.v2 and obj.cut_floor then                                           -- e3ds9
+      -- the floor the tile draws round the object (a cave's rocks): the
+      -- pixels drawn as the lower layer draws them, reached from the
+      -- drawing's edge - a pixel of the rock in the floor's colour stays
+      local lower = {}
+      for _, q in quads:iter() do
+        local ci, cj = q[1], q[2]
+        local img = layout:cell_image(layout:metatile(cx0 + ci, cy0 + cj), { 0 })
+        for j = 0, 15 do
+          for i = 0, 15 do lower[key(ci * 16 + i, cj * 16 + j)] = { ci * 16 + i, cj * 16 + j, rgb_of(img, i, j) } end
+        end
+      end
+      local W, H = art.width, art.height
+      local floorset = {}
+      for k, p in pairs(lower) do
+        local x, y = p[1], p[2]
+        if alpha(art, x, y) >= 128 and rgb_of(art, x, y) == p[3] then floorset[k] = p end
+      end
+      local todo, seen = {}, {}
+      for k, p in pairs(floorset) do
+        local x, y = p[1], p[2]
+        local edge = x == 0 or x == W - 1 or y == 0 or y == H - 1
+        if not edge then
+          for _, q in ipairs({ { x - 1, y }, { x + 1, y }, { x, y - 1 }, { x, y + 1 } }) do
+            if 0 <= q[1] and q[1] < W and 0 <= q[2] and q[2] < H and alpha(art, q[1], q[2]) < 128 then edge = true; break end
+          end
+        end
+        if edge then todo[#todo + 1] = { x, y }; seen[k] = true end
+      end
+      -- (the cleared set is every floor pixel reached: order cannot matter)
+      while #todo > 0 do
+        local p = table.remove(todo)
+        local x, y = p[1], p[2]
+        art:put(x, y, 0, 0, 0, 0)
+        for _, q in ipairs({ { x - 1, y }, { x + 1, y }, { x, y - 1 }, { x, y + 1 } }) do
+          local qk = key(q[1], q[2])
+          if floorset[qk] and not seen[qk] then seen[qk] = true; todo[#todo + 1] = q end
+        end
+      end
+    end
     local drawing = art
     art = vb.Mound.with_ring(art, spec.ring or {})
     local variant
@@ -468,6 +528,7 @@ function M.prop_specs(spec)
     end
     local shape = spec.shape or "mound"
     local parts
+    local live   -- e3ds9: a flag's live texels
     if shape == "card" then
       local a = art
       local f
@@ -478,6 +539,36 @@ function M.prop_specs(spec)
       end
       f = f + 1
       parts = function() return { vb.Card("card", a, f) } end
+    elseif S.v2 and shape == "flag" then                                     -- e3ds9
+      -- a flag on its pole: a card at the pole's foot over the whole grid,
+      -- the cloth's texels following the game's animation ("live")
+      local gw = #grid[1]
+      local pcells = {}   -- present as {i, j} (its values are `true`; order moot)
+      for j = 0, #grid - 1 do
+        for i = 0, #grid[j + 1] - 1 do
+          if present[key(i, j)] then pcells[#pcells + 1] = { i, j } end
+        end
+      end
+      local foot
+      for _, pr in ipairs(pcells) do
+        local fv = oy * 8 + pr[2] * 8 + 8
+        if foot == nil or fv > foot then foot = fv end
+      end
+      local sp, d = { ox * 8, ox * 8 + gw * 8, oy * 8 }, drawing
+      parts = function() return { vb.Card("flag~live", d, foot, { span = sp }) } end
+      live = {}
+      local lo, hi = spec.live_tiles[1], spec.live_tiles[2]
+      for _, pr in ipairs(pcells) do
+        local i, j = pr[1], pr[2]
+        local t = grid[j + 1][i + 1]
+        local tile = type(t) == "table" and t[1] or t
+        if lo <= tile and tile < hi then
+          for k = 0, 63 do
+            local x, y = ox * 8 + i * 8 + k % 8, oy * 8 + j * 8 + floor(k / 8)
+            live[key(x, y)] = { x, y, M.FLAG_BG }
+          end
+        end
+      end
     elseif shape == "cylinder" then
       local c = spec.cylinder
       parts = function()
@@ -511,6 +602,7 @@ function M.prop_specs(spec)
       exact = spec.exact or { { 0, 0, w * 16, h * 16 } }, at = at, quads = quads,
       drawing = drawing, static = static, clip_art = clip_art,
     }
+    if S.v2 and shape == "flag" then out[#out].live_map = live end           -- e3ds9
   end
   return out
 end
@@ -584,7 +676,47 @@ function M.piece_spec(spec, comp, entry, blocks, w, h, cells, tiles, run)
   -- in-dict: `k in spec` on a SPECS dict (never stores None for these)
   if spec.ground_rgb ~= nil then out.ground_rgb = spec.ground_rgb end
   if spec.ground_fixed ~= nil then out.ground_fixed = spec.ground_fixed end
+  if S.v2 and out.ground_fixed == true then                                  -- e3ds9
+    -- a piece with a secondary tileset's metatiles (`also`) stands on
+    -- that tileset's own ground, not on the one the spec fixes
+    for _, c in ipairs(cells) do
+      if band(blocks[c[2] * w + c[1] + 1], 0x3FF) >= vc.NUM_PRIMARY then out.ground_fixed = false; break end
+    end
+  end
   return out
+end
+
+-- e3ds9 (3410f93): the map's pixels a building of its own keeps (its cells,
+-- or with `keep` only those rectangles of them); a fence sharing a cell with
+-- a building's wall leaves the wall to it. py.key(X, Y) -> {X, Y}
+M._KEPT = {}
+function M.kept_by_others(layout_id)
+  if M._KEPT[layout_id] == nil then
+    local out = {}
+    for _, s in ipairs(M.specs.SPECS) do
+      if s.layout == layout_id and s.rect ~= nil then
+        local x, y, w, h = s.rect[1], s.rect[2], s.rect[3], s.rect[4]
+        local owned = s.owned
+        if not truthy(owned) then
+          owned = {}
+          for i = 0, w - 1 do for j = 0, h - 1 do owned[key(i, j)] = { i, j } end end
+        end
+        local keep = s.keep
+        if not truthy(keep) then keep = { { 0, 0, w * 16, h * 16 } } end
+        for _, r in ipairs(keep) do
+          for v = r[2], r[4] - 1 do
+            for u = r[1], r[3] - 1 do
+              if owned[key(floor(u / 16), floor(v / 16))] then
+                out[key(x * 16 + u, y * 16 + v)] = { x * 16 + u, y * 16 + v }
+              end
+            end
+          end
+        end
+      end
+    end
+    M._KEPT[layout_id] = out
+  end
+  return M._KEPT[layout_id]
 end
 
 -- ── clip_to_art (py 226) ─────────────────────────────────────────────────
@@ -1303,12 +1435,30 @@ function M.register_piece(piece_spec, layout, art, hidden, loose, own)
   list_[#list_ + 1] = {
     spec = piece_spec, layout = layout.id, size = { w, h }, pixels = pixels,
     keys = grid, cells = cells, anchor = anchor,
-    loose = loose and n >= M.LOOSE_PIXELS,
+    loose = loose and (n >= M.LOOSE_PIXELS or (S.v2 and truthy(piece_spec.found))),  -- e3ds9
   }
 end
 
-function M.place_reused(layout, ground, pit)
+-- e3ds9 (3410f93): layout -> the room's pixels the pieces found again in it
+-- draw (none of them is laid flat round another as the map's paint)
+M._REUSED_PIXELS = {}
+
+-- e3ds9 (3410f93): `px` and every pixel beside one of them (key -> {x, y})
+function M._around(px)
+  local out = {}
+  for k, p in pairs(px) do
+    out[k] = p
+    local x, y = p[1], p[2]
+    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+      out[key(x + d[1], y + d[2])] = { x + d[1], y + d[2] }
+    end
+  end
+  return out
+end
+
+function M.place_reused(layout, ground, pit, modelled)   -- e3ds9: modelled (3410f93)
   pit = pit or {}
+  modelled = modelled or {}                              -- e3ds9
   local pixels, cells = {}, {}
   local painted = {}
   for _, c in ipairs(layout.blocks) do painted[band(c, 0x3FF)] = true end
@@ -1320,6 +1470,14 @@ function M.place_reused(layout, ground, pit)
         if r[1] <= q[1] and q[1] < r[3] and r[2] <= q[2] and q[2] < r[4] then inpit = true; break end
       end
       if inpit then break end
+    end
+    if not inpit and #modelled > 0 then                  -- e3ds9: the room's own there
+      for _, q in pairs(pts) do
+        for _, r in ipairs(modelled) do
+          if r[1] <= q[1] and q[1] < r[3] and r[2] <= q[2] and q[2] < r[4] then inpit = true; break end
+        end
+        if inpit then break end
+      end
     end
     if not inpit then
       local sp = p.spec
@@ -1340,6 +1498,11 @@ function M.place_reused(layout, ground, pit)
         for i = 0, w - 1 do cells[key(x + i, y + j)] = { x + i, y + j } end
       end
     end
+  end
+  if S.v2 then                                           -- e3ds9
+    local acc = M._REUSED_PIXELS[layout.id] or {}
+    for kk, q in pairs(pixels) do acc[kk] = q end
+    M._REUSED_PIXELS[layout.id] = acc
   end
   return pixels, cells
 end
@@ -2009,6 +2172,82 @@ function M.ball_fit(obj, base, seg, rings)
   end
 end
 
+-- e3ds9 (3410f93): `obj` (a row of little turned things, `pw` wide each,
+-- one behind another `ph` down) cut into one image to each. Python dict
+-- insertion orders kept (count / step), they break min()'s ties.
+function M.post_parts(obj, pw, ph)
+  local W, H = obj.width, obj.height
+  local own = {}
+  for v = 0, H - 1 do
+    for u = 0, W - 1 do
+      if alpha(obj, u, v) >= 128 then own[#own + 1] = { u, v } end
+    end
+  end
+  local count, corder = {}, {}
+  for _, p in ipairs(own) do
+    local i = floor(p[1] / pw)
+    if count[i] == nil then count[i] = 0; corder[#corder + 1] = i end
+    count[i] = count[i] + 1
+  end
+  local strips = {}
+  for _, i in ipairs(corder) do if 2 * count[i] >= pw * ph then strips[#strips + 1] = i end end
+  if #strips == 0 then for n, i in ipairs(corder) do strips[n] = i end end
+  local near = {}
+  for _, i in ipairs(corder) do
+    local best, bd
+    for _, j in ipairs(strips) do
+      local d = abs(j - i)
+      if bd == nil or d < bd then best, bd = j, d end
+    end
+    near[i] = best
+  end
+  local sstrips = {}
+  for n, s in ipairs(strips) do sstrips[n] = s end
+  table.sort(sstrips)
+  local out, okeys = {}, {}
+  for _, strip in ipairs(sstrips) do
+    local mine = {}
+    local top, foot
+    for _, p in ipairs(own) do
+      if near[floor(p[1] / pw)] == strip then
+        mine[#mine + 1] = p
+        if top == nil or p[2] < top then top = p[2] end
+        if foot == nil or p[2] > foot then foot = p[2] end
+      end
+    end
+    foot = foot + 1
+    local n = pmax(1, floor((foot - top) / ph))
+    local step, sorder = {}, {}
+    for _, p in ipairs(mine) do
+      local s = pmin(floor((p[2] - top) / ph), n - 1)
+      if step[s] == nil then step[s] = {}; sorder[#sorder + 1] = s end
+      local l = step[s]; l[#l + 1] = p
+    end
+    local kept = {}
+    for _, s in ipairs(sorder) do if 4 * #step[s] >= pw * ph then kept[#kept + 1] = s end end
+    if #kept == 0 then for m, s in ipairs(sorder) do kept[m] = s end end
+    for _, i in ipairs(sorder) do
+      local j, bd
+      for _, c in ipairs(kept) do
+        local d = abs(c - i)
+        if bd == nil or d < bd or (d == bd and c < j) then j, bd = c, d end
+      end
+      local ok = key(strip, j)
+      local img = out[ok]
+      if img == nil then
+        img = Image.new("RGBA", W, H, { 0, 0, 0, 0 })
+        out[ok] = img
+        okeys[#okeys + 1] = { strip, j }
+      end
+      for _, p in ipairs(step[i]) do img:put(p[1], p[2], obj:get(p[1], p[2])) end
+    end
+  end
+  table.sort(okeys, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+  local res = {}
+  for n, k in ipairs(okeys) do res[n] = out[key(k[1], k[2])] end
+  return res
+end
+
 function M.lathe_fit(obj, height, base, squash, bands, seg)
   squash, bands, seg = squash or 0.7, bands or 4, seg or 16
   local W, H = obj.width, obj.height
@@ -2308,6 +2547,29 @@ function M.side_image(pc, mine, filled, fpx, shell, foot)
   if side == "front" then return nil, nil end
   if side == "plain" then
     return M.plain_side(mine, fpx, py.int(pc.height), foot), {}
+  end
+  if S.v2 and side == "cell" then                                            -- e3ds9
+    -- the first whole cell of its own (a rock's grain), cells sorted (cy, cx)
+    local cs, seen = {}, {}
+    for _, p in pairs(mine) do
+      local cy, cx = floor(p[2] / 16), floor(p[1] / 16)
+      local ck = key(cy, cx)
+      if not seen[ck] then seen[ck] = true; cs[#cs + 1] = { cy, cx } end
+    end
+    table.sort(cs, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+    local found
+    for _, c in ipairs(cs) do
+      local cy, cx, all = c[1], c[2], true
+      for j = 0, 15 do
+        for i = 0, 15 do
+          if not mine[key(cx * 16 + i, cy * 16 + j)] then all = false; break end
+        end
+        if not all then break end
+      end
+      if all then found = c; break end
+    end
+    if not found then return nil, nil end
+    side = { found[2] * 16, found[1] * 16, found[2] * 16 + 16, found[1] * 16 + 16 }
   end
   local rects
   if type(side[1]) == "number" then rects = { side } else rects = side end

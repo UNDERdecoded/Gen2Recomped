@@ -551,8 +551,20 @@ function BA:draw3d(L)
     a:draw(vp, view, opts)
     pose = pose + (a.poseMs or 0)
   end
-  for _, a in pairs(self.trainers) do drawActor(a) end
+  -- xdsnag5: XD only - the move sequences' scene models (MoveFx1 lends them as trainers "fx1model<i>") draw AFTER the
+  -- battlers and the snag thrower (actors.srRui), as the game draws every OPA part before the XLU pass (render/XluPass77):
+  -- the snag burst's additive spheres (z compare, no z update) drawn first were painted over by the glove (Dolphin sn9
+  -- D88..D117: the glove washed white inside the burst; port: dark glove in a pink halo). BA.FXLATE5 = false (or XDSNAG5=0) = before.
+  if BA.FXLATE5 == nil then BA.FXLATE5 = not (os.getenv and os.getenv("XDSNAG5") == "0") end -- xdsnag5
+  local late5 = (self.xd17 and BA.FXLATE5) and {} or nil -- xdsnag5
+  for k, a in pairs(self.trainers) do
+    if late5 and type(k) == "string" and k:find("^fx1model%d") then late5[#late5 + 1] = k else drawActor(a) end -- xdsnag5
+  end
   for _, a in pairs(self.actors) do drawActor(a) end
+  if late5 and #late5 > 0 then -- xdsnag5: in the records' order
+    table.sort(late5, function(x, y) return tonumber(x:sub(9)) < tonumber(y:sub(9)) end)
+    for _, k in ipairs(late5) do drawActor(self.trainers[k]) end
+  end
   g.setColor(1, 1, 1, 1)
   require("src.colosseum.render.gfx.Gfx").finish(self, vp, view) -- gfx: shadows / post-processing
   g.setCanvas()

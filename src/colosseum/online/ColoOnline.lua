@@ -633,6 +633,7 @@ function CO:onLinkEvent(ev)
       if self.waiting then self:pop(self.waiting); self.waiting = nil end
       self.pendingFormat = nil
       local why = ev.reason == "busy" and "is busy right now." or "said no."
+      if ev.reason == "mods differ" then why = "plays with other gameplay mods: you can trade, but not battle." end -- onlmods1; onlmods2: COLOSSEUM+ vs the original now battle (original rules), only other mods differ here
       self:say(("%s %s"):format(tostring(CW().client() and CW().client():nameOf(ev.to) or "They"), why))
     end
   elseif ev.kind == "session" then
@@ -1128,7 +1129,10 @@ function CO:drawStatus(ctx, c)
     if okH and type(HP) == "table" and HP.pillRow and #items > 0 then
       do -- townfit2 (HUD-4: the portrait LINK pill was a 35x13 px target): with touch controls up the pills grow to >= 30 px tall on screen
         local okS, sr = pcall(Ui.toScreen, ctx, 0, 0, 10, Ui.lineHeight(ctx, scale) + 8)
-        if self.touchPills ~= false and HP.touchLayout and HP.touchLayout() and okS and sr and sr.h > 0 and sr.h < 30 then scale = math.min(scale * 2.5, scale * 30 / sr.h) end -- townfit2
+        -- small2 (SMALL-FIXES-2: with a pad / keys in phone portrait the row was 53x13 px, its text unreadable): a portrait
+        -- screen grows the pills the same way whatever the input
+        local portrait = love.graphics.getHeight() > love.graphics.getWidth() -- small2
+        if self.touchPills ~= false and (portrait or (HP.touchLayout and HP.touchLayout())) and okS and sr and sr.h > 0 and sr.h < 30 then scale = math.min(scale * 2.5, scale * 30 / sr.h) end -- townfit2 / small2
       end
       local rw, rh = 0, Ui.lineHeight(ctx, scale) + 8
       for _, it in ipairs(items) do rw = rw + Ui.textWidth(ctx, it.text, scale) + 20 end

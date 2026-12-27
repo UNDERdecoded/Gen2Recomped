@@ -20,6 +20,7 @@
 local V = ...
 local Data = V.require("Data")
 local Render = V.require("Render")
+local BattleFx = V.require("BattleFx")                               -- e3ds21: shadows, intro shot, sway, 3D BLUR
 
 local Battle = {}
 
@@ -348,6 +349,8 @@ function Battle.draw(battle)
   local t = R.targetFor(w, h, "battle")
   s.frames = s.frames + 1
   local x, z, ground, pitch, distance, fov, blend = cameraNow(s)
+  x, z = BattleFx.sway(battle, x, z, pitch, distance, fov)           -- e3ds21: BG3's scroll moves the scenery
+  s.intro = BattleFx.introOf(s.frames, os.getenv("E3DS_BATTLE_NOGLIDE") and 1 or math.min(1, s.frames / GLIDE_FRAMES))   -- e3ds21
 
   -- The 3DS frames its 400x240 screen at FOV 35 and lays the GBA picture on
   -- it at 1.4x, the picture's (120, 112) on the screen's (200, 192).  Here
@@ -355,6 +358,7 @@ function Battle.draw(battle)
   -- framing is a view whose height is the 3DS screen's in GBA pixels, centred
   -- on the GBA point the 3DS screen's centre shows.
   local left, top, kx, ky = pictureRect(battle, w, h)
+  s.geo, s.world = { left, top, kx, ky }, t.color                    -- e3ds21: for BattleFx.finish after the battle drew
   local tanField = math.tan(rad(35) / 2)
   local tanBattle = math.tan(rad(fov) / 2) * 1 / ((GAME_H / ZOOM) * ky)
   local cx = left + 120 * kx
@@ -372,6 +376,7 @@ function Battle.draw(battle)
 
   for _, e in ipairs(list) do V.require("Atlas").animate(e.inst.atlas, e.inst.map) end
   R.sceneBegin(t, sh, vp, viewM, distance / math.cos(rad(pitch)), cur.outdoor)
+  pcall(V.require("LightFx").battle, sh, cur, list)                  -- e3ds26: the field's dapples (CtrVoxel_Draw has no battle test)
   R.drawTerrain(sh, list, cur)
   love.graphics.setShader()
   love.graphics.setDepthMode()
@@ -385,11 +390,24 @@ end
 
 -- ------------------------------------------------------------ the seams --
 
-local function wanted()
+-- e3ds25: Emerald 3DS's 3D BATTLE (OPTIONS, settings.txt voxel_battle;
+-- upstream's own default is off, ours on: the 3D battles were already on with
+-- E3DS 3D).  E3DS_BATTLE3D25=0|1 pins it.
+Battle.KEY_3D, Battle.DEFAULT_3D = "battle3d", "on"
+function Battle.battle3d()
+  local env = os.getenv("E3DS_BATTLE3D25")
+  if env then return env ~= "0" end
+  local options = V.mod and V.mod.options
+  local value = options and options.get and options:get(Battle.KEY_3D)
+  return (value or Battle.DEFAULT_3D) ~= "off"
+end
+
+local function wanted(any3d)                                          -- e3ds25: any3d = whatever 3D BATTLE says
   local ok, Pipelines = pcall(require, "src.render.Pipelines")
   if not (ok and Pipelines.level("e3ds_voxel") > 0) then return false end
   local okV, GameVersion = pcall(require, "src.core.GameVersion")
   if not (okV and GameVersion.get() == "emerald") then return false end
+  if not any3d and not Battle.battle3d() then return false end      -- e3ds25: 3D BATTLE off = the GBA's scenery
   return Data.buildings ~= nil
 end
 Battle.wanted = wanted
@@ -404,13 +422,13 @@ local function quietDramaticShape()
   local innerBegin, innerFront = OB.begin, OB.wantsFront
   if type(innerBegin) == "function" then
     OB.begin = function(...)
-      if wanted() then return false end
+      if wanted(true) then return false end                          -- e3ds25: 3D BATTLE off keeps the GBA's scenery too
       return innerBegin(...)
     end
   end
   if type(innerFront) == "function" then
     OB.wantsFront = function(...)
-      if wanted() then return false end
+      if wanted(true) then return false end                          -- e3ds25
       return innerFront(...)
     end
   end
@@ -453,10 +471,26 @@ function Battle.install()
         session = nil
       end
       self.e3dsWorld = on or nil
-      return innerDraw(self, ...)
+      -- e3ds21: the battle records where it draws its battlers (contact
+      -- shadows), then the world's picture is finished over them: blur, glow,
+      -- shadows, the intro's shot; the cinema bars wait for render.hud
+      if not on then return innerDraw(self, ...) end
+      BattleFx.beginFrame(self)
+      local r1, r2, r3 = innerDraw(self, ...)
+      local s = session
+      if s and s.battle == self and s.world and s.geo then
+        local okF, final = pcall(BattleFx.finish, self, s.world, s.intro, s.geo)
+        if not okF then V.log("battle fx failed: %s", tostring(final)); final = s.world end
+        local g = game()
+        local renderer = g and g.renderer
+        if final and renderer and renderer.setWorldOverride then renderer:setWorldOverride(final) end
+      end
+      return r1, r2, r3
     end
     BattleState.__e3dsBattle = true
   end
+  BattleFx.install(BattleState)                                      -- e3ds21: where the battlers are drawn
+  V.require("BattleTaunt").install(BattleState)                      -- e3ds25: IDLE TAUNTS + SLOW FAINT
   local Gen3Battle = require("src.battle.Gen3Battle")
   if not rawget(Gen3Battle, "__e3dsBattle") then
     local innerField = Gen3Battle.drawField

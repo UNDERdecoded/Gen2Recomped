@@ -517,6 +517,7 @@ function S.poll(ah, me, msg)
   if p then
     p.access = acc
     p.secret = acc ~= "private" and cleanSecret(pin.secret) or nil
+    if pin.loc == false then p.world, p.noloc = nil, true else p.noloc = nil end -- onlmods5: SHOW MY LOCATION off: the hub keeps no place, so friends / PUBLIC GAMES never get one
   end
   -- friends whose MY GAME lets us in
   for _, e in ipairs(r.list or {}) do

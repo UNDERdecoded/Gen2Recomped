@@ -12483,6 +12483,7 @@ function OverworldState:checkTrainerSight()
     if isTrainer and not npc.moving
        and not self:trainerDefeated(npc)
        and not (hush and hush[npc])
+       and not (self.gen5LiftRun and require("src.world.Gen5DriftveilGym").offLevel(self, npc)) -- bwdrift1
        and (dsSight or trainerSpriteOnScreen(npc, p)) then
       local header = Game.data:trainerHeader(self.map.def.label, d.index)
       -- THE OBJECT'S OWN RANGE WINS OVER THE HEADER'S.
@@ -17802,6 +17803,9 @@ function OverworldState:drawWorld()
   -- draws with no map beneath it -- stays lit exactly like
   -- init_battle_variables.asm's `ld [wMapPalOffset], a` leaves the original.
   PaletteFX.setShadeMap(self.dark and PaletteFX.DARK_BGP or nil)
+  local presOver = package.loaded["src.online.world.Presence"] -- onlmods7: other players' name tags over the scenery (Presence.beginOverhead)
+  if type(presOver) ~= "table" or not presOver.beginOverhead then presOver = nil end -- onlmods7
+  if presOver then presOver.resetOverhead() end -- onlmods7
   -- advance the water/flower tile animation (runs under dialogs too).
   -- TileRenderer.tick uses wall-clock 60Hz steps so display refresh rate
   -- does not speed or slow the cycle (issue #4).
@@ -18713,6 +18717,7 @@ function OverworldState:drawWorld()
     -- the pipeline owns the whole frame; nothing else draws into the world
   elseif not tilt then
     -- === FLAT PATH: everything into the one world canvas, as before =====
+    if presOver and not freeGround then presOver.beginOverhead() end -- onlmods7: a free camera draws sprites in its own transform: tags stay in place there
     -- OBP-baked sprites replay after the zone pass in OG RED mode, so their
     -- grass feet-overdraw must replay over them too, colorized with the
     -- current map's palette (see PaletteFX.markSpriteRedraw).  SGB no longer
@@ -19191,6 +19196,7 @@ function OverworldState:drawWorld()
     fxRod()
     -- Smoke keeps the template's priority 0, above the ship and map layers.
     fxSSAnneSmoke()
+    if presOver then presOver.flushOverhead() end -- onlmods7: other players' tags / bubbles / emotes last, over every sprite and the map's top layer
   else
     -- === TILT PATH: ground-hugging FX stay on the projected ground, all
     -- standing things billboard upright over it in a separate pass. ======

@@ -3115,6 +3115,15 @@ function Gen3Battle.draw(battle)
   -- the ball rides with the pics rather than with the windows: it is thrown
   -- across the field, and a screen shake moves the field
   shaken(function() Gen3Battle.drawBall(battle) end)
+  -- g3send2: a double's second battle-start ball, drawn by the same code
+  if battle.gen3BallB then
+    shaken(function()
+      local main = battle.gen3Ball
+      battle.gen3Ball = battle.gen3BallB
+      pcall(Gen3Battle.drawBall, battle)
+      battle.gen3Ball = main
+    end)
+  end
   battle:drawAnimLayer()
   shaken(function() battle:drawTextArea() end)
 

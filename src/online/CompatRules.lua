@@ -79,6 +79,8 @@ CompatRules.TRANSFER = TRANSFER
 -- items, the Johto key items ...) do not exist in D/P/Pt
 CompatRules.DPPT_MAX_ITEM = 467
 CompatRules.KANTO_MAX_DEX = 151
+-- onlmods4: species whose non-zero forms first exist in Platinum (D/P can't hold them)
+CompatRules.PLATINUM_FORMS = { [479] = true, [487] = true, [492] = true }
 
 function CompatRules.familyOf(game)
   return CompatRules.FAMILY[tostring(game or ""):lower()]
@@ -217,6 +219,15 @@ function CompatRules.canSend(packed, localHello, remoteHello)
     local dex = tonumber(packed.dex)
     if not dex or dex > CompatRules.KANTO_MAX_DEX then
       return false, "needs NATIONAL DEX"
+    end
+  end
+  -- onlmods4: DIAMOND / PEARL can't hold Platinum's new forms (ROTOM's appliance forms, GIRATINA's ORIGIN
+  -- FORME, SHAYMIN's SKY FORME): a link trade greys them and the GTS search hides them from D/P
+  local rg = tostring(remoteHello.game or ""):lower()
+  if theirs == "dppt" and (rg == "diamond" or rg == "pearl") then
+    local dex = tonumber(packed.dex or packed.species)
+    if dex and CompatRules.PLATINUM_FORMS[dex] and (tonumber(packed.form) or 0) > 0 then
+      return false, "form not in that game"
     end
   end
   if theirs == "dppt" and mine == "hgss" then

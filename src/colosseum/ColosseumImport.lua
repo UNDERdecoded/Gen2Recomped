@@ -597,6 +597,7 @@ function Import:run()
   require("src.colosseum.import.Speed").finishing(self) -- speed: the finishing steps' progress (movies)
   -- round 5: where each room's triggers lead (common_rel's interaction table)
   if not self.opts.only then require("src.colosseum.FieldImport").finish(self, index.rooms) end
+  pcall(function() local Story = require("src.save_convert.GcStory"); local d = Story.fromRel(self.commonRel, Story.ROW_SIZE.colo); if d then d.relOffset = nil; self:_write(Story.DOCS.colo, "return " .. Import.serialize(d) .. "\n") end end) -- gcsave3: V80 CANDIDATE (no cache bump): the flag table's rows (common_rel, 8 bytes) for GameCube save story conversion (GcStory, GcSaveUI)
   self.commonRel = nil
   self:_progress(n, n, "Writing index")
   for _, list in pairs(index) do

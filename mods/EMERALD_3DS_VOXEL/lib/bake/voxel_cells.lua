@@ -38,6 +38,15 @@ M.NOT_POSTS = {
   gTileset_Slateport = { [0x2b9] = true, [0x2c7] = true, [0x32d] = true, [0x20c] = true,
                          [0x26b] = true, [0x26c] = true, [0x338] = true },
 }
+-- e3ds4: 3410f93 TREES - trees voxel_tree.c stands up whose drawing does not
+-- read as leaves (Jagged Pass / Mt Chimney ash trees, a green tree's trunk row)
+M.TREES = {}                                                         -- e3ds4
+for _, m in ipairs({ 0x2C0, 0x2C1, 0x2C2, 0x2C3, 0x2CE, 0x2CF, 0x2C8, 0x2C9, 0x2CA, 0x2CB,
+                     0x2B6, 0x2B7, 0x2BE, 0x2BF, 0x2E0, 0x2E1, 0x2E2, 0x2E3, 0x2D6, 0x2D7,
+                     0x2D8, 0x2D9, 0x2DA, 0x2DB, 0x2E4, 0x2E5, 0x2CC, 0x2CD }) do
+  M.TREES.gTileset_Lavaridge = M.TREES.gTileset_Lavaridge or {}
+  M.TREES.gTileset_Lavaridge[m] = true
+end
 -- The General tileset's mountain rock: range(0x064, 0x0c0)
 M.MOUNTAIN_ROCK_LO, M.MOUNTAIN_ROCK_HI = 0x064, 0x0c0
 local TREAD_ACROSS = 4.0
@@ -408,19 +417,47 @@ function Layout:free_post(x, y)
     return false
   end
   if m >= NUM_PRIMARY and self:mountain_drawn(m) then return false end
+  if S.v2 and m >= NUM_PRIMARY and self:rock_pixels(m) > 0 then      -- e3ds4
+    -- a corner of a mountain's outline: the mountain drawn on beside it
+    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 } }) do
+      if not self:off_map(x + d[1], y + d[2])
+          and self:mountain_drawn(self:metatile(x + d[1], y + d[2])) then return false end
+    end
+  end
   if self:covers(m) then return false end
+  -- e3ds4: the end of a fence's run (under a fence, drawn as its corner)
+  if S.v2 and y > 0 and self:blocked(x, y - 1) and not self:off_map(x, y - 1)
+      and self:role_at(x, y - 1) == "fence" then return false end   -- e3ds4
   if self:foliage(m) >= FOLIAGE or self:houses()[pk(x, y)] then return false end
   return not self:blocked(x, y - 1) or self:metatile(x, y - 1) ~= m
 end
 
 function Layout:mountain_drawn(metatile)
   local drawn = drawn_of(pair_for(self.primary, self.secondary), metatile)
+  if S.v2 then                                                       -- e3ds4
+    local n = 0
+    for _ in pairs(drawn) do n = n + 1 end
+    return n > 0 and 2 * self:rock_pixels(metatile) >= n
+  end
   local n, rock = 0, 0
   for _, c in pairs(drawn) do
     n = n + 1
     if M.ROCK_ALL[c] then rock = rock + 1 end
   end
   return n > 0 and 2 * rock >= n
+end
+
+-- e3ds4: how many of a metatile's pixels are in the mountain's colours
+-- (gen_voxel_relief.ROCK_ALL; a recoloured map's through alias_of's colour)
+function Layout:rock_pixels(metatile)                                -- e3ds4
+  local gr = S.import("gen_voxel_relief")
+  local alias = gr.alias_of(self.layout_id, gr._union(gr.ALIAS_LAYOUTS, gr.ALIAS_TERRACES))
+  local colour = alias and alias[3] or {}
+  local n = 0
+  for _, c in pairs(drawn_of(pair_for(self.primary, self.secondary), metatile)) do
+    if gr.ROCK_ALL[c] or (colour[c] ~= nil and gr.ROCK_ALL[colour[c]]) then n = n + 1 end
+  end
+  return n
 end
 
 -- set keyed post_metatile * 2048 + head_metatile + 1 (head nil -> -1)
@@ -465,7 +502,8 @@ function Layout:role_at(x, y)
     role = "signpost"
   elseif self:houses()[key] then
     role = "wall"
-  elseif self:foliage(self:metatile(x, y)) >= FOLIAGE then
+  elseif self:foliage(self:metatile(x, y)) >= FOLIAGE
+      or (S.v2 and (M.TREES[self.secondary] or {})[self:metatile(x, y)]) then  -- e3ds4
     role = "tree"
   elseif ((not self:blocked(x, y - 1) and not self:blocked(x, y + 1)
            and not self:off_map(x, y - 1) and not self:off_map(x, y + 1))
@@ -509,11 +547,13 @@ function M.post_metatiles(events)
   return events.posts
 end
 
-function M.alternate_layouts()
-  local used = {}
-  for _, name in ipairs(tree:listdir("data/maps")) do
-    local m = load_map(name)
-    if m and m.layout ~= nil then used[m.layout] = true end
+function M.alternate_layouts(used)  -- e3ds4: 3410f93 callers may pass the set {[id] = true}
+  if used == nil then
+    used = {}
+    for _, name in ipairs(tree:listdir("data/maps")) do
+      local m = load_map(name)
+      if m and m.layout ~= nil then used[m.layout] = true end
+    end
   end
   local size, order = {}, {}
   for _, e in ipairs(M.load_layouts()) do

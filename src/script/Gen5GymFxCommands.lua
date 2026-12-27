@@ -47,6 +47,54 @@ function M.install(L)
       if ow then pcall(require("src.world.Gen5GymFx").liftLanded, ow) end
     end
   end
+  -- THE SHAFT RIDE between Driftveil's lobby and mine (Gen5GymFx.shaftRide;
+  -- -- bwlifts1): 0x192 (the lobby car) / 0x191 (the mine's arrival lift)
+  -- are linked as `noop` -- in an old cache without their operand -- so the
+  -- op says whose row it is; 0x18A / 0x18B (unnamed, `bw_18A` / `bw_18B`)
+  -- put the car where the ride in starts. Zones other than 97 / 98 are
+  -- left as they were.
+  -- THE ELITE FOUR'S RIDE (0x1A2 <n>, Gen5GymFx.e4Ride; -- bwlifts2): the
+  -- ride model plays its frames with the room's sound cues while the script
+  -- waits, then the player stands on the member's floor. A cache without the
+  -- ride model keeps the old lift up the column (Gen4Commands.g4_bw_e4_lift).
+  local e4lift = okCommands and Commands and Commands.g4_bw_e4_lift
+  if e4lift and not M.wrappedE4 then  -- bwlifts2
+    M.wrappedE4 = true
+    Commands.g4_bw_e4_lift = function(ctx, n, ...)
+      local ow = ctx and ctx.overworld
+      local Fx = require("src.world.Gen5GymFx")
+      local okV, G4 = pcall(require, "src.script.Gen4Commands")
+      local v = math.floor((okV and G4.valueOf and G4.valueOf(ctx, n)) or tonumber(n) or 0)
+      local okF, frames = false, 0
+      if ow and ctx.runner and ctx.runner.yield then okF, frames = pcall(Fx.e4Ride, ow, ctx.save, v) end
+      if not (okF and frames and frames > 0) then return e4lift(ctx, n, ...) end
+      local tpf, at = Fx.TICKS_PER_FRAME, 0
+      for _, cue in ipairs(Fx.e4Cues(v - 1)) do
+        if cue[1] >= frames then break end  -- bwlifts2
+        if cue[1] > at then Commands.wait(ctx, (cue[1] - at) * tpf); at = cue[1] end
+        local name = cue[3] and "g4_stop_sound" or "g4_play_sound"
+        if Commands[name] then pcall(Commands[name], ctx, cue[2]) end
+      end
+      if frames > at then Commands.wait(ctx, (frames - at) * tpf) end
+      pcall(Fx.e4Land, ow)
+    end
+  end
+  -- THE LEAGUE'S STATUE (0x1BB, Gen5GymFx.stairRide; -- bwlifts2): the
+  -- platform sinks with the player, then the warp to zone 138 (30, 83) that
+  -- Gen4ScriptVM's bw_1BB already made
+  L.bw_1BB = function(_, s) emit(s, { "g5_league_stair" }) end  -- bwlifts2
+  L.bw_18A = L.bw_18A or function(_, s) emit(s, { "g5_shaft_place" }) end  -- bwlifts1
+  L.bw_18B = L.bw_18B or function(_, s) emit(s, { "g5_shaft_place" }) end  -- bwlifts1
+  local noop = L.noop
+  if noop and not M.wrappedNoop then  -- bwlifts1
+    M.wrappedNoop = true
+    L.noop = function(ins, s, ...)
+      if ins and (ins.op == 0x191 or ins.op == 0x192) and require("src.core.GameVersion").isGen5() then
+        return emit(s, { "g5_shaft_ride", ins.op })
+      end
+      return noop(ins, s, ...)
+    end
+  end
 end
 
 if okCommands and Commands then
@@ -60,8 +108,36 @@ if okCommands and Commands then
       Commands.wait(ctx, frames * require("src.world.Gen5GymFx").TICKS_PER_FRAME)
     end
   end
+  -- -- bwlifts1: the shaft ride's two commands (see M.install)
+  function Commands.g5_shaft_place(ctx)
+    local ow = ctx and ctx.overworld
+    if ow then pcall(require("src.world.Gen5GymFx").shaftPlace, ow) end
+  end
+  function Commands.g5_shaft_ride(ctx)
+    local ow = ctx and ctx.overworld
+    if not ow then return end
+    local okF, frames = pcall(require("src.world.Gen5GymFx").shaftRide, ow)
+    if okF and frames and frames > 0 and ctx.runner and ctx.runner.yield then
+      Commands.wait(ctx, frames * require("src.world.Gen5GymFx").TICKS_PER_FRAME)
+    end
+  end
   Commands.meta = Commands.meta or {}
   Commands.meta.g5_gym_fx_op = { blocking = true }
+  Commands.meta.g5_shaft_ride = { blocking = true }  -- bwlifts1
+  -- -- bwlifts2: 0x1BB, the statue's platform down, then zone 138
+  function Commands.g5_league_stair(ctx)
+    local ow = ctx and ctx.overworld
+    local Fx = require("src.world.Gen5GymFx")
+    local okF, frames = false, 0
+    if ow and ctx.runner and ctx.runner.yield then okF, frames = pcall(Fx.stairRide, ow) end
+    if okF and frames and frames > 0 then
+      if Commands.g4_play_sound then pcall(Commands.g4_play_sound, ctx, Fx.STAIR_SE) end
+      Commands.wait(ctx, frames * Fx.TICKS_PER_FRAME)
+      pcall(Fx.stairDone, ow)
+    end
+    return Commands.g4_warp(ctx, 138, 30, 83)
+  end
+  Commands.meta.g5_league_stair = { foreground = true, blocking = true }  -- bwlifts2
 end
 
 return M

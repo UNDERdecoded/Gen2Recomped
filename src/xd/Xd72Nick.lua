@@ -47,6 +47,11 @@ local function env(k) return os.getenv(k) end
 M.ON = true
 M.NICK72 = env("XDCATCH12_NICK") ~= "0"
 M.HOLD72 = env("XDCATCH12_HOLD") ~= "0"
+-- xdcatch14: BOXOFF14 - MEASURED Dolphin wc12 per frame (foe box region top right, line region bottom): the Gotcha line
+-- goes at 639, the prompt's box is up by 643, the foe's HP box goes at 655 = 16 frames (32 ticks) after the line, not
+-- with the prompt (BOXOFF72 hid it at once). RECONSTRUCTED: timed from the prompt's start. XDCATCH14_BOXOFF=0 = at once.
+M.BOXOFF14 = env("XDCATCH14_BOXOFF") ~= "0"
+M.BOXOFF14_TICKS = 32
 M.BOXOFF72 = env("XDCATCH12_BOXOFF") ~= "0"
 M.ASK_ID = 20357
 M.HOLD_WILD, M.HOLD_SNAG = 268, 258 -- ticks (MEASURED wc12 / sn9)
@@ -121,7 +126,8 @@ local function start(self, e)
   e.st72 = { stage = "ask", sel = 1, st = {}, t0 = now() }
   self.msg = { text = self:line(M.ASK_ID, { [0x16] = e.mon }), t = 0, talk39 = M.TALK13 or nil, talk13 = M.TALK13 and now() or nil, full = M.TALK13 or nil } -- xdcatch13: TALK13 (XdBattleHud's talk39 path draws the talk box; drawTalk wrapped below); MEASURED wc12 640: the whole prompt is already on the window's first fade-in frame (not typed)
   self.phase72 = e
-  if M.BOXOFF72 and e.mon then self.got62 = e.mon end -- MEASURED wc12: the caught foe's box (kept through the Gotcha line) is gone from the prompt (640 shown, 660 gone); Xd60Catch GOTBOX62's hide until the next command
+  if M.BOXOFF72 and e.mon and M.BOXOFF14 then self.boxoff14 = { mon = e.mon, t = self.t or 0 } -- xdcatch14: BOXOFF14 (Xd60Catch's Xd26Hud.box wrap hides it BOXOFF14_TICKS later)
+  elseif M.BOXOFF72 and e.mon then self.got62 = e.mon end -- MEASURED wc12: the caught foe's box (kept through the Gotcha line) is gone from the prompt (640 shown, 660 gone); Xd60Catch GOTBOX62's hide until the next command
   M.stats.asked = M.stats.asked + 1
 end
 

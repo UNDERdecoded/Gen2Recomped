@@ -1079,9 +1079,20 @@ function M.script(session, f, st, o)
       labels[#labels + 1] = words(session, "cancel")
       local i = p.choose and p.choose("g14.pump_ask", labels) or nil
       if not i or i > #(t.def.levels or { 0, 12, 24 }) then return end
-      if i == t.level then p.say("g14.pump_there"); return end
-      M.setTide(st, t, i)
-      p.wait(math.abs((t.to or t.h) - t.h) / M.TIDE_SPEED + 0.3)
+      -- cpmine5: a SLUICE (`pair = "<tide id>"`): one watergate between two basins - the paired basin goes to the mirrored
+      -- level (this one LOW = that one HIGH); "already there" only when neither basin would move
+      local t2 = d.pair and st.byId[d.pair]
+      if t2 and t2.kind ~= "tide" then t2 = nil end
+      local i2 = t2 and (#(t2.def.levels or { 0, 12, 24 }) + 1 - i) or nil
+      if i == t.level and not (t2 and i2 ~= t2.level) then p.say("g14.pump_there"); return end
+      if t2 and t2.to then p.say("g14.pump_busy"); return end
+      local h0 = t.h
+      if i ~= t.level then M.setTide(st, t, i) end
+      local far = math.abs((t.to or t.h) - h0)
+      if t2 and i2 ~= t2.level then local h2 = t2.h; M.setTide(st, t2, i2); far = math.max(far, math.abs((t2.to or t2.h) - h2)) end
+      if d.sound then sound(st, d.sound) end -- cpmine5: the rushing water / the gate's own sound
+      if d.flag then pcall(function() session.store:setFlag(d.flag, true) end) end -- cpmine5: the first turn latches a flag (journal / text)
+      p.wait(far / M.TIDE_SPEED + 0.3)
       return
     end
     if k == "mirror" then

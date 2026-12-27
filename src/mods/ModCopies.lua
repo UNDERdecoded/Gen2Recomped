@@ -468,6 +468,10 @@ function ModCopies.scan(fs, opts)
     local path = root .. "/" .. name
     local info = fs.getInfo(path)
     if info and opts.allow and not opts.allow(path) then info = nil end
+    -- small2: a dot-prefixed folder (LauncherMods' mods/.staging_<id>, an
+    -- install still copying or one that died mid-copy) is never a mod, so the
+    -- panel and the loader can not list or load it half-copied
+    if name:sub(1, 1) == "." then info = nil end
     if info and (info.type == "directory" or info.type == "symlink") then
       local raw = fs.read(path .. "/manifest.json")
       local manifest, err

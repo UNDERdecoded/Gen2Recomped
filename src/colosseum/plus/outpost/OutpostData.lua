@@ -307,5 +307,6 @@ require("src.colosseum.plus.outpost.OutpostData8").extend(M) -- build8: claim an
 require("src.colosseum.plus.outpost.OutpostData13").extend(M) -- build13: house kits, yard / town pieces, the game's own props by level (outpost/OutpostData13)
 require("src.colosseum.plus.outpost.OutpostData17").extend(M) -- build17: nine new node kinds (boulder, rich seam, coal, gravel, cactus, log, driftwood, quartz, scrap), the resource field's tables, the ice road gathers (outpost/OutpostData17)
 require("src.colosseum.plus.outpost.OutpostData14").extend(M) -- build14: OPEN / WARP doors, the rooms behind doors (shell rows), the collision audit's fixes (outpost/OutpostData14)
+pcall(function() require("src.colosseum.plus.bag.BagUpgrade").registerOutpost(M) end) -- cpbag1: the BAG UPGRADE I-V recipes (WORKBENCH; out "u:bag1".."u:bag5", plus/bag/BagUpgrade)
 
 return M

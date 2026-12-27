@@ -1261,3 +1261,236 @@ client is `plus/outpost/OutpostPeer1` (checks every base it receives).
 Details: COLOSSEUM_PLUS.md 43.47. An older host / hub simply has no
 `obase` service; the Link Hub needs WorldEmbed.lua + ObaseService.lua
 redeployed for its worlds.
+
+## Mods on the official Link Hub (onlmods1, 2026-12-26)
+
+USER: "we also want the official servers to work with mods". Before this, a
+public world (the official hub's) refused every non-translation mod, cosmetic
+voxels included, and short codes / tournaments asked to restart vanilla.
+Now (`src/online/ModSets.lua`):
+
+- Every mod has an ONLINE CLASS, manifest `"online": "cosmetic" | "gameplay"
+  | "offline-only"`. Without it: translations, run-rules mods and GRAPHICS /
+  AUDIO / UI categories are cosmetic, anything else gameplay. A cosmetic claim
+  is checked (a mod that writes species / moves / items / learnsets /
+  evolutions / rules records is gameplay).
+- Cosmetic mods never block or narrow anything. Gameplay mods (and an active
+  COLOSSEUM+ run) ride `hello.modset` (id + version + content hash; the key is
+  recomputed from the list, never trusted). Players meet, see each other, chat,
+  invite and TRADE whatever their sets (every POKeMON checked by the receiving
+  game: an unknown species / move is refused); they BATTLE only with the same
+  gameplay set (`Handshake` verdict reason `mod_mismatch`, `LinkBattle.modeFor`
+  nil, the world host answers a battle invite "mods differ", ColoLink refuses
+  a + vs vanilla battle). Tournaments: the hub admits only the creator's set.
+  Only an "offline-only" mod keeps a game out (restart prompt names it).
+- Presence: `publicMember.mk` = a short tag of the gameplay set; the walk-up
+  menu shows BATTLE (MODS) and says why.
+- Older clients: no `modset` = their `mods` array is read the old way on both
+  sides; older hosts keep their own rules. Hub files to redeploy:
+  src/online/ModSets.lua (new), src/link/Handshake.lua, src/online/world/
+  WorldHost.lua, src/online/world/WorldProtocol.lua, src/online/hub/
+  Tournaments.lua, src/online/hub/Config.lua (comment),
+  src/colosseum/online/ColoCross8.lua, ColoCompat.lua, ColoPlus9.lua,
+  ColoLink.lua (loaded by the hub's Colosseum world).
+
+## Sister versions, Colosseum+ battles, visual mods (onlmods2, 2026-12-26)
+
+USER: "colloseum and colloseum+ should be able to play online together in
+maps they share"; "If someone's using a voxel mod on our official servers they
+should still be able to see eachother"; "silver gold and crystal ... heartgold
+and soul silver, and black and white" should see each other.
+
+- COLOSSEUM + COLOSSEUM+ (same family, same world, already). Shared rooms come
+  from the data: a room is its record's name, the disc rooms (172 in cache 80)
+  exist in both, the 256 + rooms are `plus:<id>` (data/rooms; some borrow a
+  disc room's geometry but are still their own room), so a + player in a +
+  room is in none of the vanilla player's rooms (no ghost, no steps). They now
+  also BATTLE: `ModSets.CLASSIC = { colosseum_plus }` -- an entry a battle can
+  leave behind against a player without it (`battleCompatible`, `battleKey` =
+  the presence tag `mk`, the host's "mods differ" only for other gameplay
+  mods; Handshake `pair.modClassic`). The battle runs the ORIGINAL rules on
+  both machines (ColoLink `classic`: no Light layer; the link battle object
+  never carries the + battle phases); a + move (0x200.., Light moves 0x210..)
+  stops it with the POKeMON and move named (`ColoPlus9.classicBlock`; the
+  vanilla side names it too); the hub's packet check lets + move numbers
+  through so the two games decide. Two + players still need the same + build.
+- VISUAL MODS: `"online": "cosmetic"` in DRAMATIC_SHAPE, EMERALD_3DS_VOXEL and
+  HOENN_RELIEF; a verified cosmetic mod now also leaves the link fingerprint
+  alone (`Handshake.mods` affectsLink = false), so a third-party GRAPHICS mod
+  without `"affects_link": false` still battles lockstep with vanilla. Unknown
+  third-party mods keep onlmods1's default (category rule, claim check).
+- SISTER VERSIONS (`src/online/world/RoomShare.lua`): one world per link
+  family (CompatRules: R/B/Y, G/S/C, R/S/E, FR/LG, D/P/Pt, HG/SS, B/W). The
+  launcher picks the hub's first world of its family; the world host admits a
+  different map set when both hellos say `roomShare` and share the family
+  (older builds still need the same set). Positions name the map as
+  `<id>~<sig>`, sig = size + tileset + layout number of the map in the
+  sender's data; same id + same sig = same place (a sig-less older build or a
+  Colosseum room matches by id). A map the other version lacks or rebuilt is
+  never shown; block-only edits (Crystal's mobile counter) count as the same
+  ground. Measured on the user's caches: Gold/Crystal 368 shared (58 with
+  block edits), Crystal-only 21 (Battle Tower x5 + gate, Dragon Shrine, dept
+  store roof, the 3 mobile rooms, Poke Seer's house, 8 Ruins of Alph item /
+  word rooms, Wise Trio's room), Gold-only 1 (Tin Tower back entrance); HG/SS
+  540 identical; B/W 427 identical (Black City and White Forest are different
+  zone ids, so each version's own area is never shared); Red/Yellow 221
+  shared (27 with block edits), Red-only 1, Yellow-only 2. Place names, the
+  friends list and Discord come from each player's own game (the sig is
+  stripped for the PLAYERS list).
+- Hub files to redeploy (onlmods2): src/online/world/RoomShare.lua (new),
+  src/online/world/WorldHost.lua, src/online/ModSets.lua, src/link/Handshake.lua,
+  src/colosseum/online/ColoLink.lua, ColoPlus9.lua. Until then two current
+  builds of the same version still meet (same sig strings); a current and an
+  older build don't see each other on the map on an old hub.
+
+## Nuzlocke and randomizer with friends, settings never split the world (onlmods3, 2026-12-26)
+
+<!-- onlmods3 -->
+USER: "make sure the nuzlock and randomizer mods work too for people that want
+to play that with their friends"; "Make it so even if they have different
+settings they can still see eachother".
+
+- SEEING EACH OTHER never depends on settings or mod sets. A world admits
+  every player of its link family (vanilla, any randomizer seed, Nuzlocke /
+  Soul Link, cosmetic or gameplay mods); only an `"online": "offline-only"`
+  mod, another family, or a non-sister map set keeps someone out (unchanged).
+  Who is on the same map is the RoomShare map sig alone: a randomizer that
+  rebuilds a map (other size / tileset / layout) puts it elsewhere; anything
+  else is the same place, so walking, emotes, chat and presence reach across
+  settings.
+- ONLY LINK ACTIONS ARE GATED, and only where the two games would really
+  disagree. The randomizer is a save setting (save.runModes, OPTIONS ->
+  RANDOMIZER), not a mod. Its DATA options (`RandomOptions.DATA_KEYS`:
+  learnsets, TM / tutor compatibility, move power / accuracy / PP / type /
+  category, types, abilities, base stats, evolutions, held items, prices,
+  field items, trainer names) change the species / move tables, so two games
+  with different data would compute different damage and legal moves (a
+  lockstep battle desyncs) and show each other's POKeMON with the wrong types
+  and stats. `SeedCode.linkSig` = 8 hex digits of the seed + data options
+  (`hello.runSig`, roster `rs`; nil when no data option is on). The world host
+  refuses a TRADE or BATTLE invite between different signatures with
+  "seed differs" (the client says it first: "... trades and battles need the
+  same SEED CODE (OPTIONS > RANDOMIZER)"). Options that only pick what you
+  meet (wild, starters, statics, trainer teams, marts, relearner, starting
+  moves) put nothing on the wire: such a save links like vanilla. Different
+  GAMEPLAY mod sets still trade (every mon checked) but not battle
+  ("mods differ", onlmods1).
+- NUZLOCKE / SOUL LINK (the NUZLOCKE mod, `run_rules`) never joins the
+  gameplay mod set and never gates a link: two Nuzlocke players, or a Nuzlocke
+  player and a normal one, see, trade and battle. The rules stay on each side:
+  a fainted-for-good POKeMON is never offered to a trade / battle / GTS
+  (`RunModes.usable`), a received POKeMON goes through the mod's own
+  `pokemon.received` seam, link battles never touch the run's record.
+- SHARE A SEED: OPTIONS -> RANDOMIZER (and the NEW GAME randomizer screen) has
+  PLAY WITH A FRIEND: SEED CODE (14 symbols, e.g. `ABCD-EFGH-JKMN-PQ`, the
+  invite codes' alphabet with no 0/O/1/I/L and their check symbol; A copies
+  it) and ENTER SEED CODE (the invite-code entry screen with a seed codec: pad
+  grid, keyboard, touch / phone keyboard, paste out of a chat line). Entering
+  a code takes the friend's seed and every option; Nuzlocke / Soul Link keys
+  stay. Code layout: version, seed (7 base-31 symbols), the 24 options (mixed
+  radix, 5 symbols), check. A new option means code version 2.
+- EMERALD 3DS VOXELS (Zallax): `"online": "cosmetic"` in its manifest; at run
+  time it registers a render pipeline only (no gameplay registry), so the
+  claim verifies; its EVER GRANDE option (RETAIL / EMERALD 3DS) is a mod
+  option, not part of the manifest or any registry, so it cannot change the
+  class; a launcher copy (`EMERALD_3DS_VOXEL-1`, install_source_id) keeps the
+  manifest's `online` field. Same link fingerprint and battle key as vanilla.
+- Hub `--selftest` now has a MODS section (`tools/online-hub/selftest_mods.lua`):
+  cosmetic vs gameplay mod sets, the CLASSIC Colosseum+ battle key, the +
+  move packet check, roomShare family admission and the map sig, on a
+  loopback world. On the VPS after redeploying: `love tools/online-hub
+  --selftest` (or `luajit tools/online-hub/run.lua --selftest`) must end with
+  "LINK HUB SELFTEST: ALL PASSED".
+- Hub files to redeploy (onlmods3, on top of onlmods1/2): src/runmodes/SeedCode.lua
+  (new), src/online/world/WorldHost.lua, src/online/world/WorldProtocol.lua,
+  src/link/Handshake.lua, tools/online-hub/selftest.lua,
+  tools/online-hub/selftest_mods.lua (new). An old hub never refuses a
+  different-seed trade (the clients' own pre-check still does).
+
+## COLOSSEUM / XD randomizer, the GTS per family, interior place names (onlmods4, 2026-12-26)
+
+<!-- onlmods4 -->
+- COLOSSEUM / XD send `hello.runSig` too (`ColoCompat.runSig` -> `SeedCode.orreLinkSig`), same rule as the
+  cartridge games: only a randomizer option that changes SHARED data splits trades / battles. Every current
+  COLOSSEUM / XD option (Shadow / trainer / gift / POKe SPOT species, random move sets, items, marts, BST band,
+  keep legends) only picks what you meet, so `SeedCode.ORRE_DATA_KEYS` is empty and every run links with
+  everyone; seeing each other is never gated. The Colosseum link's own `c_hello` gate (`ColoRun.dataLinkAllowed`)
+  follows the same rule for trades and battles; co-op battles (`ColoCoop11`) keep the strict same-randomizer rule.
+- SEED CODE in both games' RUN MODES (NEW GAME) and RUN OPTIONS (running save): A copies the code (code version 2,
+  `SeedCode.encodeOrre`: seed + switches), PASTE SEED CODE (NEW GAME only) reads a friend's code from the clipboard.
+  A Game Boy / DS code is refused in COLOSSEUM / XD (and the other way) with a clear message. XD's NEW GAME now
+  keeps the chosen seed.
+- GTS: pools were already per family (G/S/C, D/P/Pt + HG/SS, B/W, R/S/E + FR/LG, R/B/Y). New: D/P can't hold
+  Platinum's forms (ROTOM appliance, GIRATINA ORIGIN, SHAYMIN SKY; `CompatRules.PLATINUM_FORMS`) - hidden from
+  their search, refused on offer, greyed in link trades. Randomizer data: `gts_hello.runSig`; another seed's
+  deposits are hidden from the search, an offer across it is refused (`gts_refused` code `seed`), and the client
+  refuses such a claimed mail. Deposits are never blocked.
+- Place names: interiors get their kind - "Goldenrod City - Pokemon Center", "Pyrite Town - Hotel" (Gen 1/2 map
+  ids, Gen 4 header labels PC/FS/GYM, R/S/E shared interior layouts, Colosseum / XD room ids). Gen 5 zones and
+  FR/LG layouts carry no kind (plain town name). `PLACES_NO_SUFFIX=1` turns it off. Client-only.
+- Hub files to redeploy (onlmods4, on top of onlmods1-3): src/runmodes/SeedCode.lua, src/online/CompatRules.lua,
+  src/online/gts/GtsService.lua, src/online/gts/GtsRules.lua, src/colosseum/online/ColoCompat.lua,
+  tools/online-hub/selftest_mods.lua.
+
+## SHOW MY LOCATION, FR/LG + B/W interiors, long place names (onlmods5, 2026-12-26)
+
+<!-- onlmods5 -->
+- SHOW MY LOCATION (a device setting, `Discord.settings().showLocation`, default ON = the old behaviour): a row in
+  the DISCORD menu and in FRIENDS > PRIVACY & GROUP. OFF hides where you are from every audience, on top of the
+  existing privacy modes (MY GAME PRIVATE / GROUP ONLY / FRIENDS ONLY still hide it as before):
+  - Discord shows "<game> - Playing" (`PlaceNames.hidden`).
+  - The Link Hub friends list / PUBLIC GAMES get no place: the game leaves it out and sends `presence.loc = false`;
+    the hub drops any place in such a presence (`AccountFriends.list`, `AccountSocial.poll`), so an old or
+    modified client can't leak it through the hub.
+  - A world (hub or player-hosted): the game says `noloc` in `w_hello` / `w_look`; the world host tells only the
+    players on the SAME map where you are (they need it to see you walk) and sends everyone else the map
+    `?hidden` (no ghost, PLAYERS says HIDDEN): at join, in rosters, on map changes, when someone leaves your map,
+    and when you flip the setting in the world. A player-hosted world's HOST still knows your map (it relays it).
+    An old world host ignores `noloc` (shows the place as before) until the hub is redeployed.
+- Interior kinds now also for FR/LG (shared layouts 6/7/11/21 house, 8/9 Pokemon Center, 10 Poke Mart) and B/W
+  Pokemon Centers (every one plays music 1060; most use matrix 13). Other Gen 5 zones stay plain. Client-only.
+- Long names fit: the cartridge world PLAYERS list no longer cuts every place at 14 characters; a row's place is
+  shortened the readable way when the row is narrow (`PlaceNames.shorten`: "AZALEA TOWN - PC", then "AZALEA - PC",
+  then the town) and never drawn over the name (`WorldUi.fitRow`); the Colosseum PLAYERS list does the same.
+- Hub files to redeploy (onlmods5, on top of onlmods1-4): src/online/hub/AccountFriends.lua,
+  src/online/hub/AccountSocial.lua, src/online/world/WorldHost.lua, src/online/world/WorldProtocol.lua,
+  src/online/world/WorldVis.lua, src/online/world/WorldClient.lua (hub worlds' shared code), tools/online-hub/selftest_mods.lua.
+
+## Two real windows on a loopback official hub (onlmods6, 2026-12-26)
+
+<!-- onlmods6 -->
+Checked with the real app (two LOVE windows, `POKEPORT_DRIVER` pressing buttons only) against `tools/online-hub` on
+127.0.0.1 (the official-server path: START > LINK > WORLDS > JOIN A WORLD > OFFICIAL SERVER, `OfficialHub` pointed at
+loopback in the test only; every other connect was refused by a test guard).
+- Gold + Crystal (hub world "crystal"): both in one world, Azalea Town is the same map for both (RoomShare), each sees
+  the other walk with a name tag; walk up + A = TRADE / BATTLE / CANCEL, ACCEPT on the other side, the trade screen and
+  the full trade animation run; the two mons swap.
+- Emerald + Emerald with EMERALD_3DS_VOXEL (3D on): the voxel mod is cosmetic, the gameplay sets match, both see each
+  other and the trade invite arrives.
+- Randomizer, different seeds (one also a Nuzlocke): both see each other; TRADE says "... plays another randomizer
+  seed: trades and battles need the same SEED CODE (OPTIONS, RANDOMIZER)." Fix: that line ran off the bottom of a
+  Game Boy screen and closed after 3 s - the walk-up window now grows the box upward to fit
+  (`WorldUi.textHeight`), keeps a long line up long enough to read, the cartridge-look frames keep a full tile clear
+  above and below the text, and the line no longer uses ">" (missing from the Game Boy font). Client-only: no hub
+  redeploy for onlmods6.
+- Not done yet: Colosseum + Colosseum+ in two windows; ghost name tags under the 3DS voxel view, and a tag hidden by a
+  tall object in front of the ghost.
+
+## Colosseum + Colosseum+ in two real windows, name tags over the scenery (onlmods7, 2026-12-26)
+
+<!-- onlmods7 -->
+- Played on a loopback official hub (two real app windows, every socket guarded to 127.0.0.1): KAI (vanilla) and MIA
+  (COLOSSEUM+ slot 1) both LINK > OFFICIAL WORLD, Phenac (M1_out): each sees the other walk; MIA's ESPEON given a +
+  move (ROCK CLIMB) -> KAI's BATTLE > SINGLE BATTLE / MIA's ACCEPT ends with the reason on both screens (MIA: the move
+  named, KAI: "Their ESPEON knows a COLOSSEUM+ move ..."); with it removed, a classic link battle in the 3D scene ran
+  turns in lockstep on both machines, then a give-up. PLAYERS on both: KAI / MIA (+) at PHENAC CITY.
+- Fix: the 2D link window's message box (`ColoLinkScreens` battle + trade) drew only 3 lines, so the + move refusal lost
+  its end and "A: OK"; it now grows upward to `S.MSG_MAX_LINES` (8).
+- Fix: Discord's activity for a COLOSSEUM+ run said "Pokemon Colosseum - ..."; now "Pokemon Colosseum+ - Phenac City"
+  (`Discord.playing`, the runtime host's `.plus`).
+- Fix (all cartridge games, flat field view): another player's name tag / chat bubble / emote / busy mark rode the
+  sprite's z-sorted draw, so a taller object in front (Littleroot's moving truck) or the map's top layer (roofs, tree
+  tops) hid it. They now draw last in the world pass, over the scenery and under the UI, like the cartridge's own
+  overlays (`Presence.beginOverhead / flushOverhead`, three lines in `OverworldController:drawWorld`); tilt billboards,
+  free cameras and pipeline mods keep drawing them in place (E3DS has its own `NameTag3D`).
+- Client-only: no hub redeploy for onlmods7. Test: tests/online_mods7_test.lua.

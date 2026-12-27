@@ -13,6 +13,7 @@
 --     caller passes 0x17D7). Never in battle 349 (0x15D, ZANGOOSE's first: 0x80209888). State 3 = snagged, 4 = purified
 --     (0x8014B2F4); a missed POKeMON snagged later is 3 as usual. PORT: st.snags[id].missed (Xd23Story.shadowState = 2).
 --     FITTED: the cache has no DDPK +0x15, so only a won battle marks a miss; the order stamp is a counter.
+--     xdcache35: cache 35 has +0x15 (row.miss) and +0x03 (row.used); a v34 cache keeps the fitted rules above.
 --   * WHO BRINGS IT BACK: MIROR B. The list (0x801FBB80): ids 0..127 in state 2 whose row's flags byte and POKeMON are
 --     not 0 (the sort 0x801FBA88 compares a boolean key, so the order stays the id order). The picker (0x801FB890):
 --     each listed id is taken when rand % 100 > 80 - 20 / count, never twice, up to 100 passes, until MODE are taken
@@ -35,6 +36,7 @@
 --     MIROR B. may have appeared!"; none: ticks = 0, level = max - 2. The esaba_* / M2_enter_1F / D4_tower_1F_1 scripts
 --     then field him (their preprocess compares value 1452 with their room id).
 --     The table is V35 CANDIDATE data (XdMiror35Import, xd_mirorb35.lua): without it the rounds do nothing.
+--     xdcache35: in cache 35 (XdImport writes xd_mirorb35.lua); on a v34 cache there is no table and no stand-in - no rounds.
 --   * 43.64 (0x801C265C -> 0x8014BFA8) = the count of in-use DDPK rows (+0x03 bit 7) - the port had the party count,
 --     which made every "all snagged / all purified" test (Hexa, MIROR B.'s under_taker, complete_relive_all, ...) pass
 --     early (MIROR B. stopped after his first spot battle). FITTED: a row counts when its +0x04 names a POKeMON.
@@ -46,6 +48,8 @@ M.MSG_APPEAR, M.MSG_LEAVE = 16004, 16005
 M.V_SPOT_TIER = 1500
 M.COLO_DECK, M.STORY_DECK = 6, 1
 M.PYRITE_ROOMS = { M2_enter_1F = true } -- FITTED: battle 115's field 31 room (the PYRITE COLOSSEUM)
+M.FIELD42 = os.getenv("XDPOST3_FIELD") ~= "0" -- xdpost3: 42.23's battle field (31 PYRITE / 33 REALGAM) for battle 115
+M.FIELD_PYRITE = 31 -- xdpost3: 42.23(31) in M2_enter_1F, 42.23(33) in D4_tower_1F_1 (colosiamu_battle_control)
 M.FLAGS = { pyrite = 993, realgamA = 2257, realgamB = 1004 } -- 0x80296060 [r13 - 0x7644 +0x94], 0x8029613C 0x8D1 / [+0x190]
 M.ROOM_NOT_PYRITE, M.ROOM_NOT_REALGAM = 113, 59 -- 0x71 / 0x3B
 M.SPOT_ROOMS = { 90, 91, 92 } -- 0x802FAEA8
@@ -97,14 +101,22 @@ end
 -- (pure) 43.64: the in-use Shadow rows
 function M.shadowTotal(dark)
   local n = 0
-  for id = 0, 255 do local r = dark and dark[id]; if r and (r.mon or 0) ~= 0 then n = n + 1 end end
+  for id = 0, 255 do
+    local r = dark and dark[id]
+    if r then
+      if r.used ~= nil then -- xdcache35: cache 35 has the row's +0x03 byte - bit 7 = in use (FROM DATA, 0x8014BFA8)
+        if r.used >= 0x80 then n = n + 1 end
+      elseif (r.mon or 0) ~= 0 then n = n + 1 end -- xdcache35: v34 cache fallback (FITTED: +0x04 names a POKeMON)
+    end
+  end
   return n
 end
 
--- (pure) does this battle mark a miss? (won, not 349, flags byte set, not snagged, state < 2)
+-- (pure) does this battle mark a miss? (not 349, flags byte set, (won or the row's +0x15 byte), state < 2)
 function M.marksMiss(st, id, row, battleId, won)
-  if battleId == M.NO_MISS or not won then return false end
+  if battleId == M.NO_MISS then return false end
   if not row or (row.flags or 0) == 0 then return false end
+  if not won and (row.miss or 0) == 0 then return false end -- xdcache35: +0x15 (cache 35) marks a miss without a win; a v34 row has no .miss -> won only
   return M.state(st, id) < 2
 end
 
@@ -265,6 +277,20 @@ function M.install(XS)
     if M.ON then
       nat[43] = nat[43] or {}
       nat[43][64] = function() local _, dark = darkOf(s.f); return dark and M.shadowTotal(dark) or 0 end
+      -- xdpost3: 42.23 (field) before the knockout's battles (M2_enter_1F colosiamu_battle_control 42.23(31), D4_tower_1F_1
+      -- 42.23(33)): the battle field the next battle is fought on. Unported before: battle 115 (MIROR B.) at REALGAM was
+      -- fought on its row's PYRITE COLOSSEUM stage (banner "PYRITE COLOSSEUM", run x3e). Kept on the scripts object; read
+      -- by the battle 115 / kind 16 wrapper below only. XDPOST3_FIELD=0 = before.
+      if M.FIELD42 then
+        nat[42] = nat[42] or {}
+        local o23 = nat[42][23]
+        nat[42][23] = function(vm, th, n)
+          local v = n and n.top and n.top(1)
+          s.field42 = v and tonumber(v.v) or nil
+          log(s, "42.23 battle field " .. tostring(s.field42))
+          return o23 and o23(vm, th, n) or 0
+        end
+      end
     end
     return nat
   end
@@ -290,7 +316,10 @@ function M.install(XS)
     local list = M.missedList(st, dark)
     local rnd = function(n) return math.random(0, math.max(1, n) - 1) end
     local arch = f.rec and f.rec.archive
-    local deckNo, idx, mode = M.teamFor(id, row.kind, { pyrite = arch and M.PYRITE_ROOMS[arch], tier = S().val(st, M.V_SPOT_TIER), missed = #list }, rnd)
+    local fld = M.FIELD42 and id == M.BATTLE_COLO and f.scripts and f.scripts.field42 or nil -- xdpost3: 42.23's field (nil = not called)
+    local pyr = arch and M.PYRITE_ROOMS[arch]
+    if fld then pyr = fld == M.FIELD_PYRITE end -- xdpost3: the field decides (0x801FB480 reads the battle's field), the room rule is the fallback
+    local deckNo, idx, mode = M.teamFor(id, row.kind, { pyrite = pyr, tier = S().val(st, M.V_SPOT_TIER), missed = #list }, rnd)
     local oT = XB.trainer
     XB.trainer = function(dd, dn, ix)
       local out = oT(dd, deckNo or dn, idx or ix)
@@ -304,7 +333,12 @@ function M.install(XS)
       end
       return out
     end
+    local oField = row.field
+    local dd0 = d and d.b18 and d.b18.fields
+    if fld and dd0 and dd0[fld] and dd0[fld].archive then row.field = fld end -- xdpost3: the stage of 42.23's field for this battle only (restored below)
     local ok, b, why = pcall(oNew, f, id, opts)
+    row.field = oField
+    if fld then f.scripts.field42 = nil; log(f.scripts, ("battle %d on field %d (42.23)"):format(id, fld)) end
     XB.trainer = oT
     M.stats.teams = M.stats.teams + 1
     if f.scripts then log(f.scripts, ("battle %d: MIROR B. deck %s trainer %s, %d missed listed"):format(id, tostring(deckNo), tostring(idx), #list)) end
@@ -342,7 +376,10 @@ function M.tickFor(s, st, t)
     rnd = function(n) return math.random(0, math.max(1, n) - 1) end,
     story = S().val(st, 964), room = s.rec and s.rec.field and s.rec.field.rid or 0,
     spotBusy = function(k) return (SP.spot(st, k).species or 0) ~= 0 end,
-    say = function(id) M.say(f, id) end,
+    say = function(id)
+      if id == M.MSG_APPEAR then pcall(function() require("src.xd.XdNat12").openFor(s, 3.0) end) end -- xdnat12: 0x80296410 / 0x8029667C open window 0xC1 around 16004 (the say's 3 s)
+      M.say(f, id)
+    end,
     missedAny = dark and #M.missedList(st, dark) > 0,
   })
   if ev then log(s, "MIROR B. " .. ev) end

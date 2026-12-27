@@ -5,7 +5,7 @@ return {
   kind = "quest",
   id = "gym1",
   title = "Pyrite Ore Hall",
-  type = "side",
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { flag = "hm.circuit_open" },
   where = { room = "M2_out", label = "gym1.where" },
   flags = { "met_brant" },

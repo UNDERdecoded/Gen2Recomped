@@ -173,11 +173,22 @@ function M.pathScale(p, fr) -- (pure) the uniform scale of path p at frame fr (0
 end
 function M.growRec(def) -- (pure) the first role-6 path record of a snag / catch sequence, and its index
   local nm = tostring(def and def.name or "")
-  if not (nm:find("^wzx_snatch_") or nm:find("^wzx_yasei_")) then return nil end
+  local ball18 = M.GROW18 and M.isBallGrow18(nm) -- xdcatch18: + the send-out OUT / recall IN rows
+  if not (nm:find("^wzx_snatch_") or nm:find("^wzx_yasei_") or ball18) then return nil end
   for i, r in ipairs(def.recs or {}) do
-    if r.type == 2 and r.path and not r.model and (r.role == 6 or r.role == 7) then return r, i end
+    if r.type == 2 and r.path and not r.model and (r.role == 6 or (r.role == 7 and not ball18)) then return r, i end
   end
   return nil
+end
+-- xdcatch18: GROW18 (XDCATCH18_GROW=0 off) - THE SEND-OUT / RECALL SCALE. FROM DATA (kit tools18/recs18.lua, cache v35):
+--   wzx_monsterball_out #4 = a type-2 role-6 path, no model, anchored on #1 (start 0 with #1): scale 0 at frame 0, .30 at 4,
+--   .57 at 6, .82 at 8, 1 from ~11 (44 frames) - the POKeMON grows out of the burst over ~22 ticks at 0.5 frame/tick;
+--   every wzx_*ball_in (recall) #N role 6 (49 frames): 1 to frame 28, .5 at 34, 0 from 40 (shrinks ~56..80 ticks);
+--   wzx_monsterball_downin #12 likewise. Before this the port showed the POKeMON full size at OUT's start.
+M.GROW18 = env("XDCATCH18_GROW") ~= "0"
+function M.isBallGrow18(nm) -- (pure)
+  nm = tostring(nm or "")
+  return nm:find("^wzx_%w+ball_out$") ~= nil or nm:find("^wzx_%w+ball_in$") ~= nil or nm:find("^wzx_%w+ball_downin$") ~= nil
 end
 function M.grow64(app, s, alive)
   local a = s and s.a
@@ -233,7 +244,7 @@ function M.pokeOutLeft(app, p) -- (ticks) how long the pending POKE OUT still ru
   for _, q in ipairs(app.fx1seqs or {}) do if q == s then live = true end end
   if not live then return 0 end
   local SP = require("src.colosseum.battle.fx.SeqPlayer1")
-  return (s.waitLen or s.len or 0) - (app.t - (s.t0 or app.t)) * SP.TICK
+  return (s.tail14 or s.waitLen or s.len or 0) - (app.t - (s.t0 or app.t)) * SP.TICK -- xdcatch14: tail14 = its length before TAIL14's hold
 end
 
 function M.isBoxStep(def)
@@ -295,6 +306,66 @@ end
 M.CAUGHT71 = env("XDCATCH11_CAUGHT") ~= "0"
 M.CAUGHT_EVENT71 = 0x57
 function M.isCaughtStep71(e) return e and e.t == "snagseq" and e.step == "caught" or false end
+
+-- 16. FULL14 / TAIL14 (XD-CATCH-14, -- xdcatch14) - THE CATCH RESULT LINES. MEASURED Dolphin catch1 dol/frames/sn14
+--    (battle 224's snag, HARNESS AID: the roll and the sure-catch path 0x80219460 patched to a 2-shake break-out; sheet
+--    out/sn14_break.jpg, out/sn14_text.jpg): cut to the ball 336, shake 1 337..370, shake 2 376..410, the miss burst
+--    416..430 (30 ticks, = the port's miss step), cut 431 to the POKE OUT with "Aargh! Almost had it!" WHOLE in its
+--    first frame (431; Dolphin wc12 505 / sn9 459: the Gotcha line too), the line gone at 531 (200 ticks), the next
+--    line 534. FROM CODE: the break-out lines and the Gotcha line go through the same 0x80237264 (MSG62, CAUGHT71).
+--    FULL14: a shake / break-out / Gotcha line (wild and snag) is drawn whole from its first frame (UsedBox10's way).
+--    TAIL14: the snag POKE OUT is 150 ticks (wzx_snatch_poke_out) but the game's line stays 200: the line is held
+--    TAIL14_TICKS more after the POKE OUT ends (FITTED on sn14; the wait's source is not traced - a cry or the line's own
+--    minimum?), and the POKE OUT sequence (its shot) lives on to the line's end (MEASURED sn14 499..530: the same shot
+--    until the line goes; the port cut to the idle camera). Wild break-outs unchanged (c3c/c4c matched).
+--    XDCATCH14_FULL=0 / XDCATCH14_TAIL=0 = before.
+M.FULL14 = env("XDCATCH14_FULL") ~= "0"
+M.TAIL14 = env("XDCATCH14_TAIL") ~= "0"
+M.TAIL14_TICKS = 50
+M.SNAG_LINES14 = { 20444, 20445, 20446, 20447 } -- 0x802F9048
+function M.isResultLine14(e, text) -- (pure) a shake / break-out / Gotcha line (wild or snag)?
+  if not (e and e.t == "msg") then return false end
+  if M.isGotchaLine(e, text) then return true end
+  for _, t in ipairs({ text and text.ALMOST or {}, M.WILD_LINES, M.SNAG_LINES14 }) do
+    for _, id in ipairs(t) do if e.id == id then return true end end
+  end
+  return false
+end
+-- 17. GEN15 / ORI15 (XD-CATCH-15, -- xdcatch15) - THE MISS BURST. MEASURED Dolphin catch1 sn14 419..427 vs port s15a
+--    (sheet out/s15a_miss.jpg): the snag miss burst (wzx_snatch_miss_*, record #2 = x164 GPT1 gen 8: rings 121..127 + gen
+--    128's gold sparkle beam) drew its rings at half Dolphin's size, and the beam ran sideways (screen left) instead of
+--    rising from the ball. (a) GEN15: the port scaled the generator by the battler's size class (Xd37Fx, 0x801D42C4:
+--    TEDDIURSA class -2 = 0.5); a WORLD step (head flag 4) keeps 1, as its camera does (0x801A70B8, Xd17Battle.target) -
+--    Dolphin's rings are 2.0x the port's at 0.5 (D423 ~0.53 vs P ~0.26 frame width). RECONSTRUCTED from the
+--    measurement (0x801DAD20's handler for a world head not traced). (b) ORI15: the record is role 7 anchored (flags
+--    bit 0) on path #1, so FROM CODE (0x801DB490, Xd40Ori's rule: role 7 = all from the joint; flags bit 0 = the anchor
+--    scene's joint, Place2) the generator takes the ball path's turn - FROM DATA a ~35-42 degree tilt about x, so gen
+--    128's beam velocity (0, 0.1, 0.3) rises up and toward the camera. Xd40Ori.matrix used the hidden POKeMON's joint
+--    instead (the beam went left). Now a world step's anchored generator is turned by its anchor path's joint at the
+--    path's frame, then the world turn (SeqPlayer1's ride rule; the XD cache has no Place2 table, so no fx2place).
+--    XDCATCH15_GEN=0 / XDCATCH15_ORI=0 = before.
+M.GEN15 = env("XDCATCH15_GEN") ~= "0"
+M.ORI15 = env("XDCATCH15_ORI") ~= "0"
+function M.anchorRot15(s, r) -- the 3x3 rows of the anchor path's joint at its frame, turned with s.a.facing (SeqPlayer1's ride rule), or nil
+  if not (s and r and r.type == 3 and (r.flags or 0) % 2 == 1 and (r.anchor or 0) > 0 and s.paths) then return nil end
+  local pth = s.paths[r.anchor] -- the XD cache has no Place2 table (fx2place): the path itself, as SeqPlayer1 rides it
+  local p = pth and pth.path
+  if not (p and p.m and p.frames) then return nil end
+  local fr = math.max(0, math.min(p.frames - 1, math.floor(((s.clock or 0) - (pth.t0 or 0)) * (s.pathRate40 or 0.5))))
+  local o, m = fr * 12, p.m
+  local function n(x, y, z) local l = math.sqrt(x * x + y * y + z * z); if l < 1e-9 then return 0, 0, 0 end; return x / l, y / l, z / l end
+  local c1x, c1y, c1z = n(m[o + 1] or 1, m[o + 5] or 0, m[o + 9] or 0)
+  local c2x, c2y, c2z = n(m[o + 2] or 0, m[o + 6] or 1, m[o + 10] or 0)
+  local c3x, c3y, c3z = n(m[o + 3] or 0, m[o + 7] or 0, m[o + 11] or 1)
+  local yaw = math.rad((s.a and s.a.facing) or 0)
+  local c, sn = math.cos(yaw), math.sin(yaw)
+  local function y(x, yy, z) return c * x + sn * z, yy, -sn * x + c * z end
+  local a1x, a1y, a1z = y(c1x, c1y, c1z)
+  local a2x, a2y, a2z = y(c2x, c2y, c2z)
+  local a3x, a3y, a3z = y(c3x, c3y, c3z)
+  return { { a1x, a2x, a3x }, { a1y, a2y, a3y }, { a1z, a2z, a3z } }
+end
+
 -- (pure) is this a world-placed (head flag 4) snag / catch step sequence?
 function M.isWorldStep(def)
   if not def then return false end
@@ -331,6 +402,15 @@ function M.install()
   pcall(function() require("src.xd.Xd72Nick").install() end) -- xdcatch12: NICK72 / HOLD72 (first: its eventDone sits inside GOTBOX62's, so the snag's box goes with the held line)
   local SP = require("src.colosseum.battle.fx.SeqPlayer1")
   local oUpdate, oDraw = SP.update, SP.draw
+  local oNew18 = SP.new
+  SP.new = function(app, ...) -- xdcatch18: GROW18 - the send-out's scale from the OUT's first drawn frame (the stage shows the POKeMON before the sequence's first update)
+    local s = oNew18(app, ...)
+    if M.ON and M.GROW64 and M.GROW18 and app and app.xd17 and s and s.def and s.a and M.isBallGrow18(s.def.name) then
+      pcall(M.grow64, app, s, true); M.stats.grow18 = (M.stats.grow18 or 0) + 1
+      if os.getenv and os.getenv("XDCATCH18_LOG") == "1" then local _, i = M.growRec(s.def); print(("xdcatch18 grow %s start %s k %s"):format(tostring(s.def.name), tostring(i and s.starts and s.starts[i]), tostring(s.a.grow64))) end
+    end
+    return s
+  end
   SP.update = function(app, s, ...)
     if M.ON and M.WAIT61 and app and app.xd17 and s and s.def and not s.wait61 then pcall(M.wait61, app, s) end -- xdcatch2
     if M.ON and M.JOINT16_61 and app and app.xd17 and s and s.waitLen and s.models and M.isBoxStep(s.def) then -- xdcatch2: the riding ball to the marker
@@ -339,6 +419,10 @@ function M.install()
     end
     if M.ON and M.HOLD68 and app and app.xd17 and s and s.waitLen and s.models and M.isBallStep68(s.def) then -- xdcatch8: HOLD68
       for _, e in ipairs(s.models) do if not e.still and e.t1 and e.t1 < s.waitLen then e.t1 = s.waitLen; M.stats.hold68 = (M.stats.hold68 or 0) + 1 end end
+    end
+    if M.ON and M.TAIL14 and app and app.xd17 and s and s.def and not s.tail14 and tostring(s.def.name or ""):find("^wzx_snatch_poke_out") then -- xdcatch14: TAIL14 - the POKE OUT's shot stays through the line's tail (MEASURED sn14 499..530: the same shot until the line goes)
+      s.tail14 = s.waitLen or s.len or 0
+      s.len = math.max(s.len or 0, s.tail14 + M.TAIL14_TICKS)
     end
     local alive, x2 = M.withWorld(app, s, oUpdate, ...)
     if M.ON and M.SHOW61 and app and app.xd17 and s and s.def and s.a then pcall(M.smalls61, s) end -- xdcatch2
@@ -359,6 +443,25 @@ function M.install()
     return oAnchor(app, s, r, ...)
   end
   SP.draw = function(app, s, ...) return M.withWorld(app, s, oDraw, ...) end
+  pcall(function() require("src.xd.Xd76BallShadow").install() end) -- xdcatch16: the ball's drop shadow in the land / shake / miss shots (XDCATCH16_SHADOW=0 = none)
+  do -- xdcatch15: GEN15 (a world step's generators at scale 1) + ORI15 (an anchored generator turned with its anchor scene)
+    local oGen = SP.genScale
+    SP.genScale = function(app, s, ...)
+      if M.ON and M.GEN15 and app and app.xd17 and s and M.isWorldStep(s.def) then M.stats.gen15 = (M.stats.gen15 or 0) + 1; return 1 end
+      return oGen(app, s, ...)
+    end
+    local okO, O = pcall(require, "src.xd.Xd40Ori")
+    if okO and O and O.matrix then
+      local oMat = O.matrix
+      O.matrix = function(app, s, r, ...)
+        if M.ON and M.ORI15 and app and app.xd17 and s and M.isWorldStep(s.def) then
+          local R = M.anchorRot15(s, r)
+          if R then M.stats.ori15 = (M.stats.ori15 or 0) + 1; return R end
+        end
+        return oMat(app, s, r, ...)
+      end
+    end
+  end
   do -- xdcatch2: ORDER61 (Xd18Battle.doBall calls M.steps through its module table)
     local X18 = require("src.xd.Xd18Battle")
     local oSteps = X18.steps
@@ -442,6 +545,10 @@ function M.install()
     if okH and H and H.box then
       local oBox = H.box
       H.box = function(me, doc, gu, win, m, ...)
+        if me and me.boxoff14 then -- xdcatch14: Xd72Nick BOXOFF14 (the box goes 32 ticks into the nickname prompt)
+          local N = package.loaded["src.xd.Xd72Nick"]
+          if ((me.t or 0) - me.boxoff14.t) * 60 >= ((N and N.BOXOFF14_TICKS) or 32) then me.got62 = me.boxoff14.mon; me.boxoff14 = nil end
+        end
         if me and me.got62 then
           if me.phase == "command" then me.got62 = nil
           elseif m == me.got62 then return end
@@ -460,12 +567,16 @@ function M.install()
     local p = self.pend62
     if not p then return oDone(self, e, dt, ...) end
     local left = M.pokeOutLeft(self, p)
+    if M.TAIL14 and p.e.step == "pokeOut" then -- xdcatch14: TAIL14 (the line and the POKE OUT's shot stay on; Snag9.onStepDone - which ends the sequence - after the tail)
+      if left <= 0 then p.tail14 = p.tail14 or self.t; left = M.TAIL14_TICKS - (self.t - p.tail14) * 60 end
+      if left > 0 then M.stats.tail14 = (M.stats.tail14 or 0) + 1 end
+    end
     if left > 0 and self.phase ~= "command" then
       if e.t == "msg" then oDone(self, e, dt, ...); M.stats.msgHolds62 = (M.stats.msgHolds62 or 0) + 1; return false end
       return oDone(self, e, dt, ...)
     end
     self.pend62 = nil -- the POKE OUT has played out
-    if p.e.step == "pokeOut" then pcall(function() require("src.colosseum.battle.fx.Snag9").onStepDone(self, p.e, p.s) end) end
+    if p.e.step == "pokeOut" and not p.done14 then pcall(function() require("src.colosseum.battle.fx.Snag9").onStepDone(self, p.e, p.s) end) end -- xdcatch14: not twice
     if self.show61 == p.e then
       local a = self.actors and self.actors[p.e.mon]
       if a and a.hidden then a.hidden = false; a.fade = 1; M.stats.show61Fallback = (M.stats.show61Fallback or 0) + 1 end
@@ -490,6 +601,16 @@ function M.install()
     end
     return oDone71(self, e, dt, ...)
   end
+  local oNext14 = BA.next -- xdcatch14: FULL14 (the result line whole from its first frame)
+  BA.next = function(self, ...)
+    local r = oNext14(self, ...)
+    if M.ON and M.FULL14 and self.xd17 and self.msg and M.isResultLine14(self.cur, require("src.colosseum.battle.Battle19").TEXT) then
+      self.msg.full = true -- drawn whole; m.t still runs, so the line's own done (typed time + BA.HOLD) is unchanged
+      M.stats.full14 = (M.stats.full14 or 0) + 1
+    end
+    return r
+  end
+  pcall(function() require("src.xd.Xd78Recall").install() end) -- xdcatch18: the switch's recall (IN) before the throw (XDCATCH18_RECALL=0 = none); last, so its SP.update sees GROW18's scale
 end
 
 return M

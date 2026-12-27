@@ -1237,6 +1237,15 @@ local function minimalErrorScreen(text)
 end
 
 function love.errorhandler(msg)
+  -- andimp1: a "module ... not found" for a file that IS in the build means the
+  -- game archive vanished while mounted (src/core/SourceHealth.lua -- Android
+  -- purging <cache>/game.love).  Say so in front of the trace, on screen and in
+  -- crash.txt.  Only the copy loaded at boot is used: nothing is required here.
+  local SH = package.loaded["src.core.SourceHealth"]
+  if type(SH) == "table" and SH.explain then
+    local okE, why = pcall(SH.explain, tostring(msg))
+    if okE and why then msg = why .. "\n\n" .. tostring(msg) end
+  end
   local trace = "gen2recomp error\n\n" .. tostring(msg)
   pcall(function()
     local parts = {

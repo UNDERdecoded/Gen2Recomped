@@ -26,7 +26,7 @@ return {
     step_vault = "Get past the night shift to the vault door at the end of the east hall",
     step_machine = "Take the SNAG MACHINE from its cage",
     -- the chapter card
-    card_1 = "COLOSSEUM+  PROLOGUE",
+    card_1 = "HEART OF ORRE  PROLOGUE", -- cprename1
     card_2 = "LAST JOB",
     card_3 = "Team Snagem's hideout, the day before it all began.",
     -- the first scene

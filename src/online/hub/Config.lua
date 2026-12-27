@@ -56,7 +56,7 @@ local DEFAULTS = {
     game = nil,              -- "platinum", "emerald", ...
     data = nil,              -- that game's <install>/data/generated
     cap = 16,                -- 2..1000 (a server/VPS hub; player-hosted worlds stay at 16)
-    public = true,           -- unmodded games only, chat filter on
+    public = true,           -- listed, chat filter on; modded games welcome (only "offline-only" mods refused) -- onlmods1
     filter = nil,            -- chat filter override (nil: on when public)
     gts = true,              -- members reach the hub GTS from inside the world
   },

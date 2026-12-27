@@ -32,6 +32,7 @@ STANDARD = {
     "outdoor wild": {"def": (0.54, 36, 1), "zoom": (0.29, 36, 2)},
     "cave":         {"def": (0.95, 33, 0), "zoom": (0.84, 33, 1)},
     "interior":     {"def": (0.62, 10, 1), "zoom": (0.51, 10, 2)},  # legends22: def walk 0.75 -> 0.62 (see rules.lua)
+    "scifi":        {"def": (0.95, 10, 1), "zoom": (0.95, 10, 1)},  # cpaerie2c: the clean round ship / lab rooms (see rules.lua)
 }
 CAVE_COMPACT_MIN = 10.0  # doc 23
 

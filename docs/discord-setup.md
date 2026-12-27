@@ -297,7 +297,8 @@ Opening `recomped://` links needs the OS to know the scheme:
 
 Every game has a DISCORD entry: Gen 1-5 in the LINK menu, Colosseum and
 Colosseum+ in their LINK menu (L), XD in START (before EXIT). It shows the
-same pages, drawn with that game's own font, windows, cursor and sounds:
+same pages, drawn with that game's own font, windows, cursor and sounds
+<!-- cprename1 --> (Colosseum+ is shown to players as "Pokemon Colosseum: Heart of Orre"; Discord's activity reads "Pokemon Colosseum: Heart of Orre - <place>"):
 
 * your Discord name (and picture where the game's screen has room);
 * FRIENDS: who is online, away, offline, and which game they are in;

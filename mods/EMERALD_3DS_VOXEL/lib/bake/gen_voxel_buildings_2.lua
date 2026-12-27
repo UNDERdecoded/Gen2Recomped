@@ -49,6 +49,7 @@ local Image = V.require("bake/Image")
 
 local floor = math.floor
 local fmt = string.format
+local bit = require("bit")   -- e3ds9 (bare_quarters)
 
 -- py.key(x, y) for the ints used here (never -0, < 2^53)
 local function pk(x, y) return x .. "|" .. y end
@@ -156,6 +157,25 @@ return function(M)
     end
     local grids = {}
     for k, pc in ipairs(pieces) do grids[k] = M._inside_grid(pc.shape, W, H) end
+    if S.v2 then                                                           -- e3ds9
+      -- a piece drawn from some tiles of the upper layer alone (`tiles`): a
+      -- beam over the floor and the posts it runs between, its pixels only
+      for k, pc in ipairs(pieces) do
+        if truthy(pc.tiles) then
+          local lo, hi = pc.tiles[1], pc.tiles[2]
+          local g = grids[k]   -- (a fresh grid: _inside_grid builds a new one)
+          for y = 0, H - 1 do
+            local row = g[y + 1]
+            for x = 0, W - 1 do
+              if row[x + 1] then
+                local src = layout:upper_source(x, y)
+                row[x + 1] = lo <= src[1] and src[1] <= hi and layout:tile_pixel(src[1], src[2]) ~= 0
+              end
+            end
+          end
+        end
+      end
+    end
     local ground = grid(W, H, false)
     local todo = {}
     for y = 1, H do
@@ -185,10 +205,35 @@ return function(M)
     end
     local shade = {}
     for _, m in ipairs(room.shade or {}) do
-      for _, c in ipairs(layout:cell_image(m):getdata()) do shade[hex_of_rgba(c)] = true end
+      if S.v2 and type(m) == "string" then shade[m] = true                 -- e3ds9: a colour alone
+      else
+        for _, c in ipairs(layout:cell_image(m):getdata()) do shade[hex_of_rgba(c)] = true end
+      end
+    end
+    local walls_at, floor_hexes                                            -- e3ds9
+    if S.v2 then
+      -- the room's shell, where a piece's copies never take a pixel
+      walls_at = grid(W, H, false)
+      for k, pc in ipairs(pieces) do
+        if truthy(pc.fill) or shell_named(pc.name) then
+          local g = grids[k]
+          for y = 1, H do
+            local wr, gr = walls_at[y], g[y]
+            for x = 1, W do if gr[x] then wr[x] = true end end
+          end
+        end
+      end
+      -- (the floor the terrain lays under a piece's cells)
+      floor_hexes = {}
+      for _, c in ipairs(layout:cell_image(room.ground[1]):getdata()) do floor_hexes[hex_of_rgba(c)] = true end
     end
     local owner = grid(W, H, false)
-    local reused, reused_cells = M.place_reused(layout, room.ground[1], room.pit or {})
+    local reused, reused_cells
+    if S.v2 then                                                           -- e3ds9: modelled
+      reused, reused_cells = M.place_reused(layout, room.ground[1], room.pit or {}, room.modelled or {})
+    else
+      reused, reused_cells = M.place_reused(layout, room.ground[1], room.pit or {})
+    end
     for _, p in pairs(reused) do owner[p[2] + 1][p[1] + 1] = -1 end
     local supports = M.find_supports(pieces, grids, W, H)
     local things = {}
@@ -212,6 +257,7 @@ return function(M)
       fp = fp, match = match, hexes = hexes, grids = grids, ground = ground, opened = opened,
       shade = shade, owner = owner, reused_cells = reused_cells, supports = supports,
       shapes_at = shapes_at, leaves = leaves,
+      walls_at = walls_at, floor_hexes = floor_hexes, variant_px = {},   -- e3ds9
     }
   end
 
@@ -327,6 +373,54 @@ return function(M)
     end
     -- set order: irrelevant (each pixel set once)
     for _, p in pairs(cand) do owner[p[2] + 1][p[1] + 1] = k end
+    if S.v2 and truthy(pc.at) and next(cand) ~= nil then                     -- e3ds9
+      -- the same piece again (`at`): where the room draws its pixels at
+      -- each place it stands, they are that copy's, no other piece's. With
+      -- `variants`, whatever it draws there round its own shape but the
+      -- floor (each copy textured as drawn where it stands). Every write
+      -- below is -1 or k by a test of the claims before it: order moot.
+      local cx0, cy0
+      for _, p in pairs(cand) do
+        if cx0 == nil or p[1] < cx0 then cx0 = p[1] end
+        if cy0 == nil or p[2] < cy0 then cy0 = p[2] end
+      end
+      cx0, cy0 = floor(cx0 / 16), floor(cy0 / 16)
+      local variants = truthy(pc.variants)
+      local around = cand
+      if variants then
+        around = {}
+        for kk, p in pairs(M._around(cand)) do
+          local x, y = p[1], p[2]
+          if 0 <= x and x < W and 0 <= y and y < H and inside[y + 1][x + 1] then around[kk] = p end
+        end
+      end
+      local floorish = hexset(pc.leave)
+      for c in pairs(R.shade) do floorish[c] = true end
+      if variants then
+        for _, p in pairs(around) do
+          local x, y = p[1], p[2]
+          if owner[y + 1][x + 1] == false and not ground[y + 1][x + 1] and not floorish[hexes[y + 1][x + 1]] then
+            owner[y + 1][x + 1] = k
+          end
+        end
+      end
+      local fp, walls_at = R.fp, R.walls_at
+      for _, a in ipairs(pc.at) do
+        local dx, dy = (a[1] - cx0) * 16, (a[2] - cy0) * 16
+        for _, p in pairs(around) do
+          local x, y = p[1], p[2]
+          local X, Y = x + dx, y + dy
+          if 0 <= X and X < W and 0 <= Y and Y < H and owner[Y + 1][X + 1] == false
+              and not walls_at[Y + 1][X + 1] then
+            local ok
+            if not variants then ok = fp[Y + 1][X + 1] == fp[y + 1][x + 1]
+            else ok = not ground[Y + 1][X + 1] and not floorish[hexes[Y + 1][X + 1]] end
+            if ok then owner[Y + 1][X + 1] = -1 end
+          end
+        end
+      end
+      if variants then R.variant_px[k] = { cx0, cy0, around, floorish } end
+    end
   end
 
   -- ── interior_specs (py 1747) ───────────────────────────────────────────
@@ -335,7 +429,9 @@ return function(M)
     local vb = vbm()
     local vrf = S.import("voxel_relief_fixes")
     local room = spec.interior
-    local layout = vb.LayoutArt(room.layout)
+    local layout
+    if S.v2 then layout = M.drawn_as(room.layout, room.draw)                 -- e3ds9
+    else layout = vb.LayoutArt(room.layout) end
     local W, H = layout.w * 16, layout.h * 16
     local full = Image.new("RGBA", W, H)
     for y = 0, layout.h - 1 do
@@ -492,14 +588,31 @@ return function(M)
       if found[1] == found[2] then return found[1] end
       return nil
     end
+    -- e3ds9 (3410f93): the cells a piece stands again in (`at`): its
+    -- copies', where no other piece lays the drawing; and `skip` cells
+    local copied = {}
+    if S.v2 then
+      for k0 = 0, #pieces - 1 do
+        local rect = rects[k0 + 1]
+        if rect then
+          for _, a in ipairs(pieces[k0 + 1].at or {}) do
+            for j = 0, rect[4] - rect[2] - 1 do
+              for i = 0, rect[3] - rect[1] - 1 do copied[pk(a[1] + i, a[2] + j)] = true end
+            end
+          end
+        end
+      end
+    end
     local decal_of = {}
     for k0 = 0, #pieces - 1 do
       local rect = rects[k0 + 1]
       if rect then
+        local skip = {}
+        if S.v2 then for _, c in ipairs(pieces[k0 + 1].skip or {}) do skip[pk(c[1], c[2])] = true end end
         for cy = rect[2], rect[4] - 1 do
           for cx = rect[1], rect[3] - 1 do
             local key = pk(cx, cy)
-            if decal_of[key] == nil then decal_of[key] = { cx, cy, k0 } end
+            if decal_of[key] == nil and not skip[key] and not copied[key] then decal_of[key] = { cx, cy, k0 } end
           end
         end
       end
@@ -514,6 +627,7 @@ return function(M)
       pieces = pieces, owner = owner, ground = ground, opened = opened, filled = filled,
       legs_of = legs_of, drawn = drawn, rects = rects, decal_of = decal_of,
       mark_under = mark_under, facts = facts, vb = vb,
+      R = R, hexes = hexes,                                                  -- e3ds9
     }
     local out = {}
     for k0 = 0, #pieces - 1 do
@@ -533,6 +647,83 @@ return function(M)
     local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
     local w, h = x1 - x0, y1 - y0
     local ox16, oy16 = x0 * 16, y0 * 16
+    -- e3ds9 (3410f93): a `variants` piece's ways of being drawn
+    local vp = S.v2 and ctx.R.variant_px[k0] or nil
+    local function variant_groups()
+      -- array of {key = values (false: None), places = {{ax, ay}...}} in
+      -- Python's dict insertion order (the places' order)
+      local W, H, hexes, R = ctx.W, ctx.H, ctx.hexes, ctx.R
+      local around, floorish = vp[3], vp[4]
+      if vp[5] == nil then
+        local s = {}
+        for _, p in pairs(around) do s[#s + 1] = p end
+        table.sort(s, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+        local rect = {}
+        for v = 0, h * 16 - 1 do for u = 0, w * 16 - 1 do rect[#rect + 1] = { ox16 + u, oy16 + v } end end
+        vp[5], vp[6] = s, rect
+      end
+      local groups, order = {}, {}
+      local places = { { x0, y0 } }
+      for _, a in ipairs(pc.at or {}) do places[#places + 1] = a end
+      for _, a in ipairs(places) do
+        local dx, dy = (a[1] - x0) * 16, (a[2] - y0) * 16
+        local key, ks = {}, {}
+        for _, p in ipairs(vp[5]) do
+          local X, Y = p[1] + dx, p[2] + dy
+          local v = false
+          if 0 <= X and X < W and 0 <= Y and Y < H then
+            local o = owner[Y + 1][X + 1]
+            if (o == k0 or o == -1) and not ground[Y + 1][X + 1] and not floorish[hexes[Y + 1][X + 1]] then
+              v = fp[Y + 1][X + 1]
+            end
+          end
+          key[#key + 1] = v; ks[#ks + 1] = tostring(v)
+        end
+        for _, p in ipairs(vp[6]) do
+          local X, Y = p[1] + dx, p[2] + dy
+          local v = false
+          if 0 <= X and X < W and 0 <= Y and Y < H then
+            local o = owner[Y + 1][X + 1]
+            local hx = hexes[Y + 1][X + 1]
+            if (o == false or ((o == k0 or o == -1) and floorish[hx]))
+                and (not ground[Y + 1][X + 1] or not R.floor_hexes[hx]) then
+              v = fp[Y + 1][X + 1]
+            end
+          end
+          key[#key + 1] = v; ks[#ks + 1] = tostring(v)
+        end
+        local sk = table.concat(ks, ",")
+        local g = groups[sk]
+        if g == nil then
+          g = { key = key, places = {} }
+          groups[sk] = g
+          order[#order + 1] = g
+        end
+        g.places[#g.places + 1] = { a[1], a[2] }
+      end
+      return order
+    end
+    local function variant_art(art_, key, shape_only)
+      local vart = art_:copy()
+      for v = 0, 2 * h * 16 - 1 do
+        for u = 0, art_.width - 1 do vart:put(u, v, 0, 0, 0, 0) end
+      end
+      local around, rect = vp[5], vp[6]
+      local n = #around
+      for i, p in ipairs(around) do
+        local c = key[i]
+        if c then put_packed(vart, p[1] - ox16, p[2] - oy16, c) end
+      end
+      for i, p in ipairs(rect) do
+        local c = key[n + i]
+        if c and not shape_only then
+          local lx, ly = p[1] - ox16, p[2] - oy16
+          put_packed(vart, lx, ly + h * 16, c)
+          if vart:getalpha(lx, ly) < 128 then put_packed(vart, lx, ly, c) end
+        end
+      end
+      return vart
+    end
     local obj = Image.new("RGBA", w * 16, h * 16, { 0, 0, 0, 0 })
     for _, p in pairs(mine) do put_packed(obj, p[1] - ox16, p[2] - oy16, fp[p[2] + 1][p[1] + 1]) end
     for _, v in pairs(fill) do put_packed(obj, v[1] - ox16, v[2] - oy16, v[3]) end
@@ -587,7 +778,9 @@ return function(M)
             put_packed(art, lx, ly, col)
             put_packed(art, lx, ly + h * 16, col)
           elseif o ~= false and o >= 0 and not truthy(pieces[o + 1].card) then
-            local under = ctx.mark_under(x, y)
+            local under
+            -- e3ds9 (3410f93): not on its foot's last row
+            if not S.v2 or (y + 1 < ctx.H and owner[y + 2][x + 1] ~= false) then under = ctx.mark_under(x, y) end
             if under ~= nil then put_packed(art, lx, ly + uo, under) end
           end
         end
@@ -609,6 +802,7 @@ return function(M)
       side = M.pick_side(obj, py.int(pc.height))
     end
     local parts, back
+    local live_map   -- e3ds9: an `anim` piece's live texels
     local ox, oz = ox16, oy16
     if truthy(pc.facet) then
       local a, b = pc.facet[1], pc.facet[2]
@@ -625,7 +819,63 @@ return function(M)
       else foot = maxy + 1 - oy16 end
       if pc.against == nil then back = pc.back else back = pc.against end
       if back ~= nil then back = back - oy16 - base_of(pc) end
-      if truthy(pc.card) then
+      -- e3ds9 (3410f93): `anim` (live texels over any frame's pixels),
+      -- `flat` (a block whose drawing is its plan), `ribbon`
+      local span, live_tag = nil, ""
+      if S.v2 and truthy(pc.anim) then
+        local frames = {}
+        for i, f in ipairs(pc.anim[1]) do frames[i] = vb.anim_frame(f, pc.anim[2]) end
+        local _, box = M.anim_box(layout, { ox16, oy16, x1 * 16, y1 * 16 }, pc.tiles, frames)
+        span = { box[1] - ox16, box[3] - ox16, box[2] - oy16 }
+        local voff = 2 * h * 16 + sh + th
+        live_map = {}
+        for v = box[2] - oy16, box[4] - oy16 - 1 do
+          for u = span[1], span[2] - 1 do
+            local t = layout:upper_source(ox16 + u, oy16 + v)[1]
+            if pc.tiles[1] <= t and t <= pc.tiles[2] then live_map[pk(u, voff + v)] = { u, v, M.LIVE_BG } end
+          end
+        end
+        live_tag = "~live"
+      end
+      local function lay_live(a)
+        for kk, e in pairs(live_map) do
+          local u, vv = kk:match("^(-?%d+)|(-?%d+)$")
+          u, vv = tonumber(u), tonumber(vv)
+          local src = layout:upper_source(ox16 + e[1], oy16 + e[2])
+          local index = layout:tile_pixel(src[1], src[2])
+          if index ~= 0 then
+            local c = layout:palette(src[3])[index]
+            a:put(u, vv, floor(c / 65536), floor(c / 256) % 256, c % 256, 255)
+          else
+            a:put(u, vv, 0, 0, 0, 0)
+          end
+        end
+      end
+      if S.v2 and truthy(pc.flat) then
+        local band = 2 * h * 16 + sh + th
+        art:paste(obj, { 0, band })
+        local ht = pc.height
+        local xa, xb, za, zb
+        for _, p in pairs(mine) do
+          local x, z = p[1] - ox16, p[2] - oy16
+          if xa == nil or x < xa then xa = x end
+          if xb == nil or x > xb then xb = x end
+          if za == nil or z < za then za = z end
+          if zb == nil or z > zb then zb = z end
+        end
+        parts = { vb.Ribbon(pc.name .. "_lid", xa, xb + 1, za, ht, zb + 1, ht, band + ht) }
+      elseif S.v2 and truthy(pc.ribbon) then
+        art:paste(obj, { 0, 2 * h * 16 + sh + th })
+        lay_live(art)
+        local a, b = pc.ribbon[1], pc.ribbon[2]
+        parts = { vb.Ribbon(pc.name .. live_tag, span[1], span[2], a[1] - oy16, a[2],
+                            b[1] - oy16, b[2], 2 * h * 16 + sh + th) }
+      elseif S.v2 and truthy(pc.card) then
+        art:paste(obj, { 0, 2 * h * 16 + sh + th })
+        if truthy(pc.anim) then lay_live(art) end
+        parts = { vb.Card(pc.name .. live_tag, obj, foot,
+                          { voff = 2 * h * 16 + sh + th, base = base_of(pc), span = span }) }
+      elseif truthy(pc.card) then
         art:paste(obj, { 0, 2 * h * 16 + sh + th })
         parts = { vb.Card(pc.name, obj, foot, { voff = 2 * h * 16 + sh + th, base = base_of(pc) }) }
       elseif truthy(pc.run) then
@@ -658,6 +908,31 @@ return function(M)
       elseif pc.round == "ball" then
         local cx, cz, rx, rz, profile = M.ball_fit(obj, base_of(pc))
         parts = { vb.ProjLathe(pc.name, cx, cz, profile, rz / rx, 16) }
+      elseif S.v2 and pc.round == "lathe" then                               -- e3ds9
+        if vp then
+          -- (its shape round every way it is drawn)
+          obj = obj:copy()
+          for _, g in ipairs(variant_groups()) do
+            M._alpha_composite(obj, variant_art(art, g.key, true):crop({ 0, 0, w * 16, h * 16 }))
+          end
+        end
+        if truthy(pc.posts) then
+          -- a row of little ones, each turned on its own pixels
+          local seg, bands = 12, 4
+          if truthy(pc.turn) then seg, bands = pc.turn[1], pc.turn[2] end
+          parts = {}
+          for n, post in ipairs(M.post_parts(obj, pc.posts[1], pc.posts[2])) do
+            local cx, cz, profile = M.lathe_fit(post, pc.height, base_of(pc), nil, bands, seg)
+            parts[#parts + 1] = vb.ProjLathe(fmt("%s_post%d", pc.name, n - 1), cx, cz, profile, 0.7, seg)
+          end
+        else
+          local sq = pc.squash
+          if not truthy(sq) then sq = 0.7 end
+          local seg, bands = 16, 4
+          if truthy(pc.turn) then seg, bands = pc.turn[1], pc.turn[2] end
+          local cx, cz, profile = M.lathe_fit(obj, pc.height, base_of(pc), sq, bands, seg)
+          parts = { vb.ProjLathe(pc.name, cx, cz, profile, sq, seg) }
+        end
       elseif pc.round == "lathe" then
         local cx, cz, profile = M.lathe_fit(obj, pc.height, base_of(pc))
         parts = { vb.ProjLathe(pc.name, cx, cz, profile, 0.7, 16) }
@@ -676,9 +951,16 @@ return function(M)
         if hem ~= nil then
           parts = M.table_parts(pc, obj, plan, hem - oy16, foot, back, top_tile, 2 * h * 16)
         else
-          local relief = vb.Relief(pc.name, obj, pc.height, side, nil, nil, foot, solid, back,
-                                   top_tile, pc.against ~= nil, nil, nil, nil, not shell, nil,
-                                   truthy(pc.through))
+          local relief
+          if S.v2 then                                                       -- e3ds9: flank
+            relief = vb.Relief(pc.name, obj, pc.height, side, nil, nil, foot, solid, back,
+                               top_tile, pc.against ~= nil, nil, truthy(pc.flank) and side or nil, nil,
+                               not shell, nil, truthy(pc.through), 1)
+          else
+            relief = vb.Relief(pc.name, obj, pc.height, side, nil, nil, foot, solid, back,
+                               top_tile, pc.against ~= nil, nil, nil, nil, not shell, nil,
+                               truthy(pc.through))
+          end
           if truthy(pc.base) then parts = { vb.Lifted(relief, base_of(pc)) }
           else parts = { relief } end
         end
@@ -704,6 +986,16 @@ return function(M)
         local u, v = p[1] - ox16, p[2] - oy16
         if v < cut then hidden_fill[pk(u, v)] = { u, v } end
       end
+    end
+    if vp then                                                               -- e3ds9
+      -- (the marks of every way it is drawn, each its own on its model)
+      cells = {}
+      for j = 0, h - 1 do for i = 0, w - 1 do cells[#cells + 1] = { x0 + i, y0 + j } end end
+      local marks = Image.new("RGBA", art.width, h * 16, { 0, 0, 0, 0 })
+      for _, g in ipairs(variant_groups()) do
+        M._alpha_composite(marks, variant_art(art, g.key):crop({ 0, h * 16, art.width, 2 * h * 16 }))
+      end
+      art:paste(marks, { 0, h * 16 })
     end
     local loc, loc_box = M.decal_cells(art, cells, { x0, y0 }, h * 16)
     if truthy(loc) then
@@ -748,8 +1040,69 @@ return function(M)
       end
       entry.lint = lint
     end
+    local placed = false                                                     -- e3ds9
+    if S.v2 then
+      -- `skip`: cells of its rectangle that stay the map's own
+      local owned
+      if truthy(pc.skip) then
+        local sk = {}
+        for _, c in ipairs(pc.skip) do sk[pk(c[1], c[2])] = true end
+        owned = {}
+        for j = 0, h - 1 do
+          for i = 0, w - 1 do
+            if not sk[pk(x0 + i, y0 + j)] then owned[pk(i, j)] = { i, j } end
+          end
+        end
+        entry.owned = owned   -- (an empty set too: build_one tests `~= nil`, as Python `is not None`)
+      end
+      if truthy(pc.when) or truthy(pc.at) or truthy(room.draw) or (owned ~= nil and next(owned) == nil) then
+        local g0 = room.ground[1]
+        local places = { { x0, y0 } }
+        for _, a in ipairs(pc.at or {}) do places[#places + 1] = { a[1], a[2] } end
+        entry.placed = {}
+        for i, a in ipairs(places) do entry.placed[i] = { room.layout, a[1], a[2], g0 } end
+        placed = true
+        local under, any = M.floor_under(layout, pc, g0, places, w, h)
+        if any then entry.placed_patches = under end
+      end
+      if truthy(pc.when) then entry.when = { pc.when[1] - x0, pc.when[2] - y0, pc.when[3] } end
+      if truthy(pc.stand) then
+        local sc = {}
+        for cy = y0, y0 + h - 1 do
+          for cx = x0, x0 + w - 1 do
+            if M._inside(pc.shape, cx * 16 + 8, cy * 16 + 8) then sc[#sc + 1] = { cx - x0, cy - y0 } end
+          end
+        end
+        entry.stand = { sc, py.int(pc.base + pc.height) }
+      end
+      if truthy(pc.anim) then entry.live_map = live_map end
+      if truthy(pc.found) then entry.found = true end
+      if truthy(room.draw) then entry.layout_art = layout end
+      if truthy(pc.flat) then entry.exact = {} end
+    end
     out[#out + 1] = entry
-    if not pc.alone then
+    if vp then                                                               -- e3ds9
+      -- `variants`: one model to each way it is drawn, the commonest first
+      local g0 = room.ground[1]
+      local groups = variant_groups()
+      local sorted = py.sorted(groups, function(g) return -#g.places end)
+      local base = out[#out]
+      out[#out] = nil
+      for n, g in ipairs(sorted) do
+        local model = {}
+        for kk, v in pairs(base) do model[kk] = v end
+        model.art = variant_art(art, g.key)
+        model.drawing = nil
+        model.placed = {}
+        for i, a in ipairs(g.places) do model.placed[i] = { room.layout, a[1], a[2], g0 } end
+        if n > 1 then model.name = fmt("%s_v%d", base.name, n - 1) end
+        model.placed_patches = nil
+        local under, any = M.floor_under(layout, pc, g0, g.places, w, h)
+        if any then model.placed_patches = under end
+        out[#out + 1] = model
+      end
+    end
+    if not pc.alone and not placed then                                      -- e3ds9: placed
       local hid, own = {}, {}
       for _, p in pairs(fill) do
         local u, v = p[1] - ox16, p[2] - oy16
@@ -774,6 +1127,140 @@ return function(M)
     local out = art:copy()
     for _, p in pairs(pixels) do out:put(p[1], p[2], 0, 0, 0, 0) end
     return out
+  end
+
+  -- ── e3ds9 (3410f93): room helpers ──────────────────────────────────────
+
+  -- the colour a live texel never draws (LIVE_BG), packed rgb
+  M.LIVE_BG = 0x010203
+
+  -- {pk(ax, ay) -> array of {i, j, image}}: under a piece put at `places`
+  -- (cells of its rectangle's corner), the floor as drawn there where that
+  -- is not `ground`'s - a cell's lower layer, if that is floor alone
+  function M.floor_under(layout, pc, ground, places, w, h)
+    local floorish = hexset(pc.leave)
+    for _, c in ipairs(layout:cell_image(ground):getdata()) do floorish[hex_of_rgba(c)] = true end
+    local plain = layout:cell_image(ground, { 0 }):convert("RGBA"):tobytes()
+    local under, any = {}, false
+    for _, a in ipairs(places) do
+      local ax, ay = a[1], a[2]
+      for j = 0, h - 1 do
+        for i = 0, w - 1 do
+          if 0 <= ax + i and ax + i < layout.w and 0 <= ay + j and ay + j < layout.h then
+            local mt = layout:metatile(ax + i, ay + j)
+            local lower = layout:cell_image(mt, { 0 }):convert("RGBA")
+            local sub = true
+            for _, c in ipairs(lower:getdata()) do
+              if not floorish[hex_of_rgba(c)] then sub = false; break end
+            end
+            if mt ~= ground and sub and lower:tobytes() ~= plain then
+              local kk = pk(ax, ay)
+              under[kk] = under[kk] or {}
+              local l = under[kk]
+              l[#l + 1] = { i, j, lower }
+              any = true
+            end
+          end
+        end
+      end
+    end
+    return under, any
+  end
+
+  -- a layout's drawing with the cells `draw` names ({pk(x, y) -> {x, y, mt}})
+  -- laid with those metatiles (the room as a script leaves it)
+  function M.drawn_as(layout_id, draw)
+    local layout = vbm().LayoutArt(layout_id)
+    if truthy(draw) then
+      local blocks = {}
+      for i, v in ipairs(layout.blocks) do blocks[i] = v end
+      layout.blocks = blocks
+      for _, d in pairs(draw) do
+        local i = d[2] * layout.w + d[1] + 1
+        blocks[i] = blocks[i] - (blocks[i] % 1024) + d[3]
+      end
+    end
+    return layout
+  end
+
+  function M.when_holds(model, layout, px, py_)
+    local when = model.spec.when
+    return not truthy(when) or layout:metatile(px + when[1], py_ + when[2]) == when[3]
+  end
+
+  -- the pixels of `shape` (a rectangle) drawn from the upper layer's `tiles`
+  -- (lo, hi) in any of the animation's `frames`, and their box
+  function M.anim_box(layout, shape, tiles, frames)
+    local x0, y0, x1, y1 = shape[1], shape[2], shape[3], shape[4]
+    local lo, hi = tiles[1], tiles[2]
+    local pts = {}
+    local bx0, by0, bx1, by1
+    for y = y0, y1 - 1 do
+      for x = x0, x1 - 1 do
+        local src = layout:upper_source(x, y)
+        local tile, pixel = src[1], src[2]
+        if lo <= tile and tile <= hi then
+          local hit = layout:tile_pixel(tile, pixel) ~= 0
+          if not hit then
+            for _, f in ipairs(frames) do
+              if layout:tile_pixel(tile, pixel, f) ~= 0 then hit = true; break end
+            end
+          end
+          if hit then
+            pts[pk(x, y)] = { x, y }
+            if bx0 == nil or x < bx0 then bx0 = x end
+            if by0 == nil or y < by0 then by0 = y end
+            if bx1 == nil or x > bx1 then bx1 = x end
+            if by1 == nil or y > by1 then by1 = y end
+          end
+        end
+      end
+    end
+    if bx0 == nil then
+      error(fmt("anim_box: no pixel of tiles %d-%d in (%d, %d, %d, %d)", lo, hi, x0, y0, x1, y1), 0)
+    end
+    return pts, { bx0, by0, bx1 + 1, by1 + 1 }
+  end
+
+  -- array of {i, j, quarters} of a `relief_bare` model's bare cells: the
+  -- quarters of the cell's upper layer that draw something (bit 2*row+col)
+  function M.bare_quarters(model)
+    local vc = S.import("voxel_cells")
+    local pair = vc.pair_for(model.layout.primary, model.layout.secondary)
+    local x, y = model.spec.rect[1], model.spec.rect[2]
+    local out = {}
+    for _, c in pairs(model.bare) do
+      local q = 0
+      for p in pairs(pair:layer_pixels(model.layout:metatile(x + c[1], y + c[2]), 1)) do
+        local px, py_ = p % 16, floor(p / 16)
+        q = bit.bor(q, bit.lshift(1, floor(py_ / 8) * 2 + floor(px / 8)))
+      end
+      if q ~= 0 then out[#out + 1] = { c[1], c[2], q } end
+    end
+    return out
+  end
+
+  -- Image.alpha_composite(dst, src) in place (Pillow's AlphaComposite.c)
+  function M._alpha_composite(dst, src)
+    local W, H = dst.width, dst.height
+    for y = 0, H - 1 do
+      for x = 0, W - 1 do
+        local sr, sg, sb, sa = src:get(x, y)
+        if sa ~= 0 then
+          local dr, dg, db, da = dst:get(x, y)
+          local blend = da * (255 - sa)
+          local outa255 = sa * 255 + blend
+          local coef1 = floor(sa * 255 * 255 * 128 / outa255)
+          local coef2 = 255 * 128 - coef1
+          local function ch(s, d)
+            local t = s * coef1 + d * coef2 + 0x80 * 128
+            return floor((floor(t / 256) + t) / 256 / 128)
+          end
+          local a = outa255 + 0x80
+          dst:put(x, y, ch(sr, dr), ch(sg, dg), ch(sb, db), floor((floor(a / 256) + a) / 256))
+        end
+      end
+    end
   end
 
   -- ── live texels (py 2290-2356) ─────────────────────────────────────────
@@ -859,11 +1346,11 @@ return function(M)
     model.live = out
   end
 
-  function M.glass_after(model, art, tris, mask)
+  function M.glass_after(model, art, tris, mask, tolerant)   -- e3ds9: tolerant (3410f93)
     local W, H = art.width, art.height
     local out = Image.new("L", model.art.width, model.art.height)
     local NW, NH = out.width, out.height
-    local wrote = {}
+    local wrote, dark = {}, {}                                 -- e3ds9
     local mt = model.mesh.tris
     local n = math.min(#tris, #mt)
     for i = 1, n do
@@ -877,11 +1364,15 @@ return function(M)
           local key = pk(x, y)
           local prev = wrote[key]
           if prev == nil then wrote[key] = g; prev = g end
-          if prev ~= g then return nil end
+          if prev ~= g then
+            if not tolerant then return nil end
+            dark[key] = { x, y }                               -- e3ds9
+          end
           out:put(x, y, g)
         end
       end
     end
+    for _, xy in pairs(dark) do out:put(xy[1], xy[2], 0) end   -- e3ds9 (order: moot, all 0)
     return out
   end
 
@@ -979,6 +1470,7 @@ return function(M)
     local lid = spec.layout
     if layouts[lid] == nil then layouts[lid] = vb.LayoutArt(lid) end
     local layout = layouts[lid]
+    if S.v2 and spec.layout_art then layout = spec.layout_art end            -- e3ds9
     local x, y, w, h = spec.rect[1], spec.rect[2], spec.rect[3], spec.rect[4]
     local owned = spec.owned
     local live = nil
@@ -1014,7 +1506,11 @@ return function(M)
       end
     end
     local parts
-    if has(spec, "relief") then
+    if S.v2 and has(spec, "relief") and truthy(spec.relief.posts) then       -- e3ds9
+      -- a fence of posts or logs (voxel_fence), judged against its drawing
+      art, parts, spec.drawing = M.voxel_fence.build(layout, spec, spec.relief.posts, M.kept_by_others(lid))
+      spec.exact = { { 0, 0, w * 16, h * 16 } }
+    elseif has(spec, "relief") then
       local relief = spec.relief
       local height = relief.height
       local side = M.pick_side(art, height, relief.side_longest or false)
@@ -1047,6 +1543,7 @@ return function(M)
       model.spec = spec
       M.clip_to_art(model)
     end
+    if S.v2 and truthy(spec.live_map) then live = spec.live_map end         -- e3ds9
     if truthy(live) then model.live = M.live_texels(spec, layout, art, live)
     else model.live = {} end
     if owned ~= nil then
@@ -1058,6 +1555,33 @@ return function(M)
     end
     model.spec = spec
     model.layout = layout
+    if S.v2 and truthy(spec.relief_bare) then                                -- e3ds9
+      -- the cells it stands over nothing of are the relief's (bare_quarters)
+      local tops = M.cell_heights(model)
+      local bare = {}
+      for kk, c in pairs(model.owned) do
+        if tops[c[2] * w + c[1] + 1] <= 0 then bare[kk] = c end
+      end
+      if spec.relief_bare ~= true then
+        local only = {}
+        for _, c in ipairs(spec.relief_bare) do only[pk(c[1], c[2])] = true end
+        for kk in pairs(bare) do if not only[kk] then bare[kk] = nil end end
+      end
+      model.bare = bare
+      -- {**quads, **bare_quarters}: a py.dict py.key(i, j) -> {i, j, q} (read
+      -- by key; ground_variants dedupes and sorts, so order is moot)
+      local merged = py.dict()
+      local old = spec.quads
+      if old ~= nil then
+        if old.keys and old.vals and old.n then
+          for kk, e in old:iter() do merged:set(kk, e) end
+        else
+          for kk, e in pairs(old) do merged:set(kk, e) end
+        end
+      end
+      for _, e in ipairs(M.bare_quarters(model)) do merged:set(pk(e[1], e[2]), e) end
+      spec.quads = merged
+    end
     models[#models + 1] = model
     if truthy(spec.bare_at) then
       local bare = {}
@@ -1115,6 +1639,7 @@ return function(M)
       if has(spec, "components") then extend(M.component_specs(spec, layouts))
       elseif has(spec, "kit") then extend(M.kit_specs(spec))
       elseif has(spec, "props") then extend(M.prop_specs(spec))
+      elseif S.v2 and has(spec, "cable_car") then extend(M.voxel_cable.specs(spec))   -- e3ds9
       elseif has(spec, "interior") then extend(M.interior_specs(spec))
       elseif has(spec, "bridge") then extend(S.import("voxel_bridge").block_specs(spec))
       else expanded[#expanded + 1] = spec end

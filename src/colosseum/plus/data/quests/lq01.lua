@@ -14,7 +14,10 @@ local function pipesCount(p)
   local n = (p.flag("pipe1") and 1 or 0) + (p.flag("pipe2") and 1 or 0) + (p.flag("pipe3") and 1 or 0)
   if n >= 3 then p.setFlag("pipes"); p.say("pipes_all") else p.say("pipes_left", { n = tostring(n) }) end
 end
-local GATE = { all = { { discFlag = 2678 }, { badges = 2 } } }
+-- cpcred1 (user 2026-12-26: Mew and Mewtwo are the FIRST legendaries rescued): + MEWTWO's LQ18 done first (E13 -> E14 open in
+-- Mt. Battle's window); a save that already began LQ01 / its key quest, or is past the credits, keeps its old gate
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq01.asked" }, { flag = "lq01k.asked" }, { credits = true } } } -- cpcred1
+local GATE = { all = { { discFlag = 2678 }, { badges = 2 }, FIRST } } -- cpcred1: + FIRST
 -- legends r9: TOBIN asks for LQ01 once his valley trail (chapter I5, quests/i5.lua) is walked - one Tobin, one ask at a time;
 -- a save that already asked LQ01 keeps it (the any's second half)
 local OFFER_L = { all = { GATE, { any = { { flag = "i5.done" }, { flag = "lq01.asked" } } } } }

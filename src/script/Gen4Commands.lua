@@ -377,13 +377,30 @@ local function lockedObject(ctx, id)
   end
   return nil
 end
+-- hgfollow1: on the WALKING POKEMON, Lock / Release and
+-- ToggleFollowingPokemonMovement 1 / 0 are the SAME switch -- MapObject_
+-- PauseMovement / UnpauseMovement on obj_partner_poke -- and this port keeps
+-- the toggle in save.hgssFollowMon.paused. Cherrygrove's Guide Gent tour (the
+-- Running Shoes gift, scr_seq_0850) ends `ToggleFollowingPokemonMovement 1 ...
+-- Release obj_partner_poke ... End` with no ReleaseAll: the Release is what
+-- frees the follower, and it only cleared the lock's half, so the follower
+-- stood frozen until the next map load.
+local function followerPause(ctx, npc, on)
+  if not (npc and npc.hgssFollowMon and ctx.save) then return end
+  ctx.save.hgssFollowMon = ctx.save.hgssFollowMon or {}
+  ctx.save.hgssFollowMon.paused = on or nil
+end
 function Commands.g4_lock(ctx, id)
   ctx.g4Locked = true
-  require("src.world.Gen4ObjectLock").lockOne(lockedObject(ctx, id))
+  local npc = lockedObject(ctx, id)   -- hgfollow1
+  require("src.world.Gen4ObjectLock").lockOne(npc)
+  followerPause(ctx, npc, true)   -- hgfollow1
 end
 function Commands.g4_release(ctx, id)
   ctx.g4Locked = false
-  require("src.world.Gen4ObjectLock").releaseOne(lockedObject(ctx, id))
+  local npc = lockedObject(ctx, id)   -- hgfollow1
+  require("src.world.Gen4ObjectLock").releaseOne(npc)
+  followerPause(ctx, npc, false)   -- hgfollow1
 end
 
 function Commands.g4_face_player(ctx)
@@ -1486,6 +1503,12 @@ end
 function Commands.g4_bw_elevator_pick(ctx, var)
   local i = tonumber(valueOf(ctx, var))
   ctx.bwElevatorPick = i and (ctx.bwElevator or {})[i + 1] or nil
+  -- -- bwlifts4: AND THE RIDE (READ FROM CODE, ov21 0x21B6B6C): 0x1CD looks
+  -- the floor up and starts the map change itself (0x21854B0, mode 1,
+  -- parked on with 0x215897C) -- under the 0x1AE fade, before 0x1AD brings
+  -- the new floor in; the 0xA7 after it is the SE stop (Gen5FadeCommands),
+  -- not the warp
+  if ctx.bwElevatorPick then return Commands.g4_bw_elevator_warp(ctx) end  -- bwlifts4
 end
 function Commands.g4_bw_elevator_warp(ctx)
   local f = ctx.bwElevatorPick
@@ -2116,6 +2139,13 @@ function Commands.g4_wait_move(ctx)
   if (ctx.g4Moving or 0) <= 0 then return end
   local runner = ctx.runner
   if not runner then return end
+  if Commands.G45_WAIT2 and (Commands.G4_WAIT_TICKS_PER_FRAME or 1) > 1 then  -- -- g45wait2
+    -- WaitMovement's callback (Pt 0x02040EFC) polls once a script run and the
+    -- next command goes on the following run: one field frame after the landing
+    local landed = false
+    ctx.g4MoveJoin = function() landed = true end
+    return Commands.g4WaitUntil(ctx, function() return landed or (ctx.g4Moving or 0) <= 0 end)
+  end
   ctx.g4MoveJoin = function() runner:resume() end
   runner:yield()
 end
@@ -2243,12 +2273,27 @@ function Commands.g4_wait_sound(ctx, soundId)
   local Sound=require('src.core.Sound')
   local id = valueOf(ctx, soundId)
   -- WaitSE names one effect. Unrelated effects must not keep an event locked.
+  if Commands.G45_WAIT2 then  -- -- g45wait2: polled once a script run, next command on the following run
+    return Commands.g4WaitUntil(ctx, function() return not Sound.isPlaying(id) end)
+  end
   ctx.runner.waitingCheck=function() return not Sound.isPlaying(id) end
   ctx.runner:yield()
 end
-Commands.g4_wait_fanfare = noop
+-- -- g45wait2: ScrCmd_WaitFanfare (Pt 0x020484D4, HG 0x02049320) polls until the
+-- fanfare is over; PlayFanfare (Pt 0x020484C4, HG 0x02049304) returns FALSE and
+-- does not wait (g4_fanfare below). Black / White keep the old pair.
+function Commands.g4_wait_fanfare(ctx)
+  if not (Commands.G45_WAIT2 and ctx and ctx.runner) then return end
+  if ctx.g4FanfareRunning then ctx.g4FanfareRunning = nil end
+  local Music = require("src.core.Music")
+  if not Music.oneShotPlaying() then return end
+  Commands.g4WaitUntil(ctx, function() return not Music.oneShotPlaying() end)
+end
 function Commands.g4_wait_cry(ctx)
   local Sound=require('src.core.Sound')
+  if Commands.G45_WAIT2 then  -- -- g45wait2: as WaitSE
+    return Commands.g4WaitUntil(ctx, function() return not Sound.anyPlaying('cry') end)
+  end
   ctx.runner.waitingCheck=function() return not Sound.anyPlaying('cry') end
   ctx.runner:yield()
 end
@@ -2276,7 +2321,13 @@ function Commands.g4_wait_animation(ctx, tag)
   ctx.runner.waitingCheck = function() return OneShot.finished(ow, tag) end
   ctx.runner:yield()
 end
-Commands.g4_wait_fade = noop
+-- -- g45wait2: ScrCmd_WaitFade (Pt 0x02042960): poll until the started fade is done
+function Commands.g4_wait_fade(ctx)
+  local ow = ctx and ctx.overworld
+  if not (ow and Commands.fadeBusy and Commands.fadeBusy(ow)) then return end
+  if not (Commands.G45_WAIT2 and (Commands.G4_WAIT_TICKS_PER_FRAME or 1) > 1) then return end
+  Commands.g4WaitUntil(ctx, function() return not Commands.fadeBusy(ow) end)
+end
 -- ...a no-op here (the battle has already handed the field back), except that
 -- on Black / White it is the field RELOADING: a 0x021 queued after it (N's
 -- Castle, M0556 S09D8: `returntofield; 40B6 = 4; queue entry 15; return`)
@@ -2298,6 +2349,10 @@ function Commands.g4_fanfare(ctx, songId)
   local before = Music.current()
   local data = ctx.game and ctx.game.data
   if not Music.playOnce(data, songId, before) then return end
+  if Commands.G45_WAIT2 and require("src.core.GameVersion").family() ~= "bw" then  -- -- g45wait2
+    ctx.g4FanfareRunning = true  -- the cartridge runs on; `waitfanfare` holds (g4_wait_fanfare)
+    return
+  end
   local runner = ctx.runner
   runner.waitingCheck = function()
     return not Music.oneShotPlaying()
@@ -2331,12 +2386,67 @@ end
 -- length is steps x framesPerStep (6, 18 or 36 frames across the corpus), and
 -- the colour is BGR555, where the only two values that occur are 0 (black) and
 -- 32767 = 0x7FFF (white).
+-- -- g45wait2: THE FADE'S OWN CLOCK, traced (kit scratch_claude/gen45/wait2 NOTES CKPT 1):
+-- ScrCmd_FadeScreen (Pt 0x02042918, HG 0x02043400) only STARTS the fade
+-- (StartScreenFade Pt 0x0200F174 / HG 0x0200FA24) and returns FALSE -- the
+-- script runs on; ScrCmd_WaitFade (Pt 0x02042960) is the wait (cb polls
+-- IsScreenFadeDone 0x0200F2AC). The fade is stepped by the MAIN LOOP (Pt
+-- 0x02000DFE -> 0x0200F27C, HG 0x02000E2E -> 0x0200FB2C), once per pass =
+-- 30 a second, and the brightness fade (Pt 0x02010238 init / 0x02010318 step)
+-- takes one pass to set the start level, steps x framesPerStep passes
+-- (counter++ ; at framesPerStep one level step), and one pass to free:
+-- N + 2 passes, N = steps x framesPerStep, the picture moving in `steps`
+-- even jumps. g4FadeLevels is that, per engine tick.
+Commands.G45_WAIT2 = os.getenv("GEN45_WAIT2") ~= "0"  -- -- g45wait2: switch (env GEN45_WAIT2=0 = old waits)
+function Commands.g4FadeLevels(dir, steps, framesPerStep)  -- -- g45wait2
+  local per = Commands.G4_WAIT_TICKS_PER_FRAME or 1
+  if per < 1 then per = 1 end
+  steps = math.max(1, math.floor(tonumber(steps) or 6))
+  framesPerStep = math.max(1, math.floor(tonumber(framesPerStep) or 1))
+  local from, to = 0, 1
+  if dir ~= "out" then from, to = 1, 0 end
+  local levels = {}
+  for pass = 1, steps * framesPerStep + 2 do
+    local done = math.min(steps, math.floor((pass - 1) / framesPerStep))
+    local a = from + (to - from) * done / steps
+    for _ = 1, per do levels[#levels + 1] = a end
+  end
+  return levels
+end
+local function g4FieldFades()  -- -- g45wait2: Sinnoh / Johto only (Black / White have their own, Gen5FadeCommands)
+  return Commands.G45_WAIT2 and (Commands.G4_WAIT_TICKS_PER_FRAME or 1) > 1
+     and Commands.fadeStart ~= nil
+     and require("src.core.GameVersion").family() ~= "bw"
+end
+-- -- g45wait2: after a wait callback answers TRUE the next command runs on the
+-- FOLLOWING script run (Pt 0x0203E778; gen45wait1 CKPT 1), so every
+-- poll-until-done wait ends one field frame after its condition
+function Commands.g4WaitUntil(ctx, check)  -- -- g45wait2
+  local runner = ctx and ctx.runner
+  if not runner then return end
+  local per = Commands.G45_WAIT2 and (Commands.G4_WAIT_TICKS_PER_FRAME or 1) or 1
+  local tail = per > 1 and per or 0
+  local met = false
+  runner.waitingCheck = function()
+    if not met then met = check() and true or false end
+    if not met then return false end
+    tail = tail - 1
+    return tail < 0
+  end
+  runner:yield()
+end
 function Commands.g4_fade(ctx, fadeType, steps, framesPerStep, colour)
   local t = math.floor(valueOf(ctx, fadeType) or 0)
+  local c = (math.floor(valueOf(ctx, colour) or 0) ~= 0) and "white" or "black"
+  if g4FieldFades() and ctx.overworld then  -- -- g45wait2: start it and run on; g4_wait_fade waits
+    local dir = (t % 2 == 0) and "out" or "in"
+    Commands.fadeStart(ctx, dir, c, Commands.g4FadeLevels(dir, valueOf(ctx, steps) or 6,
+                                                          valueOf(ctx, framesPerStep) or 1))
+    return
+  end
   local n = math.floor(valueOf(ctx, steps) or 6)
         * math.floor(valueOf(ctx, framesPerStep) or 1)
   if n < 1 then n = 1 end
-  local c = (math.floor(valueOf(ctx, colour) or 0) ~= 0) and "white" or "black"
   Commands.fade(ctx, (t % 2 == 0) and "out" or "in", n, c)
 end
 
@@ -6778,6 +6888,43 @@ function Commands.g4_saving_icon(ctx, on)
   if ctx.overworld then ctx.overworld.gen4SavingIcon = want or nil end
 end
 
+-- -- gen45wait1: THE SCRIPT VM'S CLOCK IS THE FIELD FRAME, 30 A SECOND, in all
+-- three cartridges (traced; kit scratch_claude/gen45/wait1 NOTES CKPT 1):
+--   * Platinum / HGSS: the main loop (arm9 0x02000D84 Pt, 0x02000DAC HG) runs
+--     the application once and then waits for TWO V-blanks (the first is
+--     skipped only when the application already overran one), so every
+--     application, the field included, steps 30 times a second. The script
+--     manager task (Pt 0x0203E9B8) runs each context once a field frame.
+--   * Black / White: the main loop waits one V-blank, but GAMESYSTEM_Main
+--     (arm9 0x02011FCC) runs events -- the script event among them -- only
+--     when the field's frame-split counter (gamedata +0x1C8/+0x1C9, set by the
+--     fieldmap at 0x0218873E) is 0, and the fieldmap's draw half resets it:
+--     events step on every other V-blank in the field.
+--   * WaitTime (op 0x003; Pt 0x0203F6D8, HG 0x020408A4, Black ov10 0x02159260)
+--     counts one per script run. The callback's TRUE only flips the context
+--     back to running and the next command goes on the FOLLOWING run (Pt
+--     0x0203E778, Black VM_Control 0x02011298); Black's callback also tests 0
+--     before it decrements. So the next command runs N+1 field frames after
+--     `waittime N` (Black N+2) -- in engine ticks 2(N+1) / 2(N+2).
+-- Counted as engine ticks, every scripted pause in a cutscene was half the
+-- cartridge's. G4_WAIT_TICKS_PER_FRAME is the switch: 1 restores the old count
+-- (no run tail either); the env var GEN45_WAIT_TICKS overrides it for A/B runs.
+Commands.G4_WAIT_TICKS_PER_FRAME = tonumber(os.getenv("GEN45_WAIT_TICKS") or "") or 2
+function Commands.g4FieldTicks(frames, tail)  -- -- gen45wait1
+  local n = math.floor(tonumber(frames) or 0)
+  local per = Commands.G4_WAIT_TICKS_PER_FRAME or 1
+  if per <= 1 then return n end
+  return (math.max(0, n) + (tail or 0)) * per
+end
+-- -- gen45wait1: `waittime N` (the lowering's row): N field frames plus the run tail above
+function Commands.g4_wait_frames(ctx, frames)
+  local n = math.floor(tonumber(frames) or 0)
+  local per = Commands.G4_WAIT_TICKS_PER_FRAME or 1
+  if per <= 1 or n <= 0 then return Commands.wait(ctx, n) end
+  local gen5 = require("src.core.GameVersion").family() == "bw"
+  return Commands.wait(ctx, Commands.g4FieldTicks(n, gen5 and 2 or 1))
+end
+
 -- `waitabpresstime <frames>` -- A or B, or the timeout, whichever comes first
 -- (`ScriptContext_DecrementABPressTimer`).  Var-or-literal, because the C
 -- reads it with `ScriptContext_GetVar`.
@@ -6788,6 +6935,9 @@ end
 function Commands.g4_wait_ab_press_time(ctx, frames)
   local left = math.floor(tonumber(valueOf(ctx, frames)) or 0)
   if left <= 0 then return end
+  -- -- gen45wait1: the timer is decremented by the script VM's wait callback, so it
+  -- counts field frames like `waittime` (see g4_wait_frames); the button is still read every tick
+  left = Commands.g4FieldTicks(left, 0)
   local runner = ctx.runner
   if not runner then return end
   local input = ctx.game and ctx.game.input
@@ -11094,7 +11244,26 @@ function Commands.g4_pokemon_preview_remove(ctx)
   box:remove()
 end
 -- the frames a MapObject_Shake / _Flicker task runs, held
-function Commands.g4_object_effect_wait(ctx, times, speed)
+-- -- g45wait2: TRACED (Platinum; HGSS has neither command). ScrCmd_ShakeObject
+-- (0x02045530) / ScrCmd_FlickerObject (0x020455C4) push a FIELD TASK under the
+-- script's (FieldTask_InitCall 0x02050944), so the script holds until it
+-- ends and goes on in the same field frame:
+--   shake 0x0205E268: angle += speed each frame, at >= 360 angle = 0 and
+--     times--, done at 0 -> times x ceil(360 / speed) frames
+--   flicker 0x0205E3AC: a phase ends when its counter (0..delay) passes delay,
+--     done after the phase where times was 0 -> (times + 1) x (delay + 1) frames
+-- Field frames are 30 a second (gen45wait1), so 2 ticks each.
+function Commands.g4ObjectEffectFrames(kind, times, speed)  -- -- g45wait2
+  local t = math.max(0, math.floor(tonumber(times) or 1))
+  local s = math.max(1, math.floor(tonumber(speed) or 1))
+  if kind == "flicker" then return (t + 1) * (s + 1) end
+  return math.max(1, t) * math.ceil(360 / s)
+end
+function Commands.g4_object_effect_wait(ctx, times, speed, kind, id)
+  if Commands.G45_WAIT2 and (kind == "shake" or kind == "flicker") then  -- -- g45wait2
+    local f = Commands.g4ObjectEffectFrames(kind, valueOf(ctx, times), valueOf(ctx, speed))
+    return Commands.wait(ctx, math.min(Commands.g4FieldTicks(f, 0), 1200))
+  end
   local n = math.max(1, math.floor(valueOf(ctx, times) or 1) * math.max(1, math.floor(valueOf(ctx, speed) or 1)))
   Commands.wait(ctx, math.min(n, 600))
 end

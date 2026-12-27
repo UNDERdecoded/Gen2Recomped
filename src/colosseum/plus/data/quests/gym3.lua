@@ -4,7 +4,7 @@ return {
   kind = "quest",
   id = "gym3",
   title = "Under Lamp Hall",
-  type = "side",
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { badges = 2 }, { discFlag = 1086 } } }, { flag = "hm.circuit_open" } } },
   where = { room = "M4_out", label = "gym3.where" },
   flags = { "met_odile" },

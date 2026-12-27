@@ -66,6 +66,37 @@ for _, m in ipairs({ 18, 28, 46, 48, 50, 73, 77, 78, 79, 81, 86, 92, 95, 103, 10
 M.K2X = not (os.getenv and os.getenv("XDMOVES4K2") == "0") -- xdmoves4
 M.K2X_MOVES = { [191] = true, [372] = true, [286] = true, [220] = true, [195] = true } -- xdmoves4
 M.K2SELF = { [195] = true } -- xdmoves4
+-- xdmoves6: the chained (foe's) kind 2 is held like the user's: the event waits for its end too. Before, eventDone let
+-- the line event finish the moment the foe's sequence started, so the next move's line + camera cut came at once and the
+-- chained rings played behind the next move (run x4 m3_220: horobinouta_damage@0, next line the same frame;
+-- Dolphin xm4_dol_perish_b: foe rings f304-388, the next move's line at f402). XDMOVES6HOLD=0 = before.
+M.K2HOLD6 = not (os.getenv and os.getenv("XDMOVES6HOLD") == "0") -- xdmoves6
+-- (pure) xdmoves6: the first live active battler (with an actor) on the side that does not hold `user`
+function M.foe6(self, user)
+  local sides = self and self.b and self.b.sides
+  if not sides then return nil end
+  for si = 1, 2 do
+    local sd, mine = sides[si], false
+    for _, m in ipairs(sd and sd.active or {}) do if m == user then mine = true end end
+    if sd and not mine then
+      for _, m in ipairs(sd.active or {}) do if (m.hp or 0) > 0 and self.actors and self.actors[m] then return m end end
+    end
+  end
+  return nil
+end
+-- xdmoves7: BOOM-class status moves (PERISH SONG: XD class 0x8022BEEC + a kind 2 the port plays, M.K2X_MOVES): the
+-- attack event unwaited and the kind 2 deferred to the end of the next line (BA:eventDone below). XDMOVES7BOOM=0 = before.
+M.BOOM7 = not (os.getenv and os.getenv("XDMOVES7BOOM") == "0")
+function M.boom7(self) -- (pure on self.fx1move) the current move is a BOOM-class move whose kind 2 the port starts
+  local mv = self and self.fx1move and self.fx1move.move
+  return type(mv) == "number" and M.K2X and M.K2X_MOVES[mv] == true and M.xdClass(mv) == M.XDC.BOOM or false
+end
+function M.boomDefer7(self, p, e, fn)
+  if not (M.BOOM7 and self and self.xd17 and e and M.boom7(self)) then return false end
+  e.xm7k2 = { p = p, fn = fn, att = p and p.xm1 and p.xm1.fx1seq }
+  M.stats.boom7defer = (M.stats.boom7defer or 0) + 1
+  return true
+end
 M.MISS_LINE = 30014
 M.NO_SEQ_LINES = { [30014] = true, [30019] = true, [30279] = true }
 local function noSeq(e) return e and e.t == "msg" and (M.NO_SEQ_LINES[e.id] or e.miss14) and true or false end
@@ -178,6 +209,7 @@ function M.install()
       if noSeq(e) then self.fx1pend = nil; M.stats.statusMiss = (M.stats.statusMiss or 0) + 1
       elseif M.firesOn(p, e) then
         self.fx1pend = nil
+        local function startK2(self, p) -- xdmoves7: the kind-2 start, now also called deferred (BOOM class: M.boomDefer7)
         local a = p.mon and self.actors and self.actors[p.mon]
         -- xdmoves4 (Dolphin mv0 p2): PERISH SONG's kind 2 plays on the USER first, then on the foe (chained in eventDone)
         if M.K2X and a and self.fx1move and M.K2SELF[self.fx1move.move] and p.user and self.actors[p.user] then
@@ -204,6 +236,8 @@ function M.install()
           if M.SHOT2 then okX, act = pcall(function() return require("src.xd.Xd40Cam").start(self, s, "damage") end) end
           if okX and act then M.stats.status2X40 = (M.stats.status2X40 or 0) + 1 end
         end
+        end -- startK2 (xdmoves7)
+        if not M.boomDefer7(self, p, e, startK2) then startK2(self, p) end -- xdmoves7
       end
     end
     local r = oEv(self, e, ...)
@@ -234,6 +268,31 @@ function M.install()
     local oDone = BA.eventDone
     function BA:eventDone(e, dt, ...)
       local done = oDone(self, e, dt, ...)
+      -- xdmoves7: BOOM class (0x8022BEEC, FROM CODE above: index 0 starts kind 1 UNWAITED, only loads kind 2): the attack
+      -- event ends as soon as kind 1 is running - the script goes straight on to the next line (PERISH SONG: Dolphin
+      -- xm4_dol_perish_a "All affected..." at f100, kind 1's orb f120-180 under it; the port held the line to kind 1's
+      -- end marker, f167 after the "used" line). The deferred kind 2 (M.boomDefer7) starts when that line is done and
+      -- kind 1 has reached its end marker (Dolphin: line gone f160, the user's rings f190+; RECONSTRUCTED: the index-1
+      -- call's own wait is not traced).
+      if M.BOOM7 and self.xd17 and e and not done and self.fx1pend and self.fx1pend.xm1 == e and M.boom7(self) and e.fx1seq then
+        M.stats.boom7att = (M.stats.boom7att or 0) + 1
+        return true
+      end
+      if M.BOOM7 and done and self.xd17 and e and e.xm7k2 then
+        local d = e.xm7k2
+        -- the line's own wait is over: its window closes (Xd40Text CLOSE27's mark) while the kind 2s play under no text
+        -- (Dolphin perish_a: text gone f160, the user's rings f190-220 with no window)
+        if e.t == "msg" and type(self.msg) == "table" then local okT, XT = pcall(require, "src.xd.Xd40Text"); if okT and XT.CLOSE27 then self.msg.closed27 = true end end
+        local SP = require("src.colosseum.battle.fx.SeqPlayer1")
+        local s1 = d.att
+        local need = s1 and (s1.waitLen or s1.len) or 0
+        if s1 and s1.t0 and (self.t - s1.t0) * SP.TICK < need and (self.t - s1.t0) < 12 then M.stats.boom7wait = (M.stats.boom7wait or 0) + 1; return false end
+        e.xm7k2 = nil
+        local okK, errK = pcall(d.fn, self, d.p)
+        if not okK then M.lastError = tostring(errK) end
+        M.stats.boom7k2 = (M.stats.boom7k2 or 0) + 1
+        return false
+      end
       -- xdmoves3: a DEFAULT status move (0x8022C46C) starts kind 1 WAITED (0x8022C5D4 flag 1) and only then kind 2:
       -- hold the attack event to the attacker sequence's end marker (Xd56Timing's waitLen) - the port's motion mark
       -- ended it earlier and the defender's sequence (fired at the next event) came early (THUNDER WAVE, run v5)
@@ -250,6 +309,13 @@ function M.install()
         local SP = require("src.colosseum.battle.fx.SeqPlayer1")
         if n.after and (self.t - n.after.t0) * SP.TICK < (n.after.len or 0) and (self.t - n.after.t0) < 12 then return false end
         self.xm4next = nil
+        -- xdmoves6: PERISH SONG's sim event names the USER as its target (run x6: both kind 2s played on EEVEE, the chained
+        -- shot framed the user); the second one belongs to the foe (Dolphin xm4_dol_perish_b f304-388: METAGROSS).
+        -- Singles: the first live active battler of the other side (doubles: the game's per-slot calls are not traced).
+        if M.K2HOLD6 and n.mon and n.mon == n.user then
+          local f6 = M.foe6(self, n.user)
+          if f6 then n.mon = f6; M.stats.k2foe6 = (M.stats.k2foe6 or 0) + 1 end
+        end
         local a = n.mon and self.actors and self.actors[n.mon]
         local ok, s = false, nil
         if a then ok, s = pcall(SP.new, self, n.id, a, self.actors[n.user]) end
@@ -262,8 +328,16 @@ function M.install()
           if seq and not C.OFF then pcall(C.start, self, a, n.mon.side or 2, seq, "damage") end
           if M.SHOT2 then pcall(function() return require("src.xd.Xd40Cam").start(self, s, "damage") end) end
           M.stats.k2chain = (M.stats.k2chain or 0) + 1
+          if M.K2HOLD6 then self.xm6hold = { s = s, t0 = self.t } end -- xdmoves6
           return false
         end
+      end
+      if done and self.xm6hold then -- xdmoves6: the chained foe sequence holds the event to its end (12 s cap, as the user's)
+        local h = self.xm6hold
+        local SP = require("src.colosseum.battle.fx.SeqPlayer1")
+        if M.K2HOLD6 and self.xd17 and (self.t - h.s.t0) * SP.TICK < (h.s.len or 0) and (self.t - h.t0) < 12 then
+          M.stats.k2hold6 = (M.stats.k2hold6 or 0) + 1; return false end
+        self.xm6hold = nil
       end
       if done and M.CLS2 and self.xd17 and e and e.fx5next and not C5.OFF then
         local n = e.fx5next

@@ -207,6 +207,11 @@ function M.natives(s, nat)
       local nm = M.speciesName(s.f, A(n, 2))
       if nm then s.codes = s.codes or {}; s.codes[A(n, 1)] = nm; return 0 end
     end
+    if A(n, 1) == 0x2D then -- xdpost3: code 0x2D = an item's name (Xd21Box.CODE.ITEM): the COLOSSEUM prize "we also present you with this [45]" printed "319" (colosiamu_result 40.28 (id, 45); run x3d)
+      local okS, shop = pcall(function() return s.shop or require("src.xd.Xd6Field").shop(s) end)
+      local nm = okS and shop and shop.itemName and shop:itemName(math.floor(A(n, 2)))
+      if nm then s.codes = s.codes or {}; s.codes[0x2D] = nm; return 0 end
+    end
     return o28 and o28(vm, th, n) or 0
   end
   local pk = cls(37)

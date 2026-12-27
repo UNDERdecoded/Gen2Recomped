@@ -102,7 +102,13 @@ end
 local function textureLimit()
   if not (love.graphics and love.graphics.getSystemLimits) then return nil end
   local ok, limits = pcall(love.graphics.getSystemLimits)
-  return (ok and limits and limits.texturesize) or nil
+  local max = (ok and limits and limits.texturesize) or nil
+  -- voxfix3: and the session's side cap, once a scene canvas was refused
+  -- (Voxel3D.canvasRefused halves it) -- expanding past it would ask again
+  local okV, Voxel3D = pcall(V.require, "Voxel3D")
+  local cap = okV and type(Voxel3D) == "table" and Voxel3D.sideCap or nil
+  if cap then max = math.min(max or cap, cap) end
+  return max
 end
 
 -- The size to render `w` x `h` display pixels at, and the size everything
@@ -149,7 +155,10 @@ local targets = {}
 local function targetFor(slot, w, h)
   local t = targets[slot]
   if not (t and t.w == w and t.h == h) then
-    local ok, c = pcall(love.graphics.newCanvas, w, h)
+    -- voxfix3: dpiscale 1 -- w x h are framebuffer PIXELS (sceneSize /
+    -- BattleScene.pixelSize); the default dpiscale made this fold target
+    -- density^2 too big on a phone (2400x1080 @2.75 -> 6600x2970)
+    local ok, c = pcall(love.graphics.newCanvas, w, h, { dpiscale = 1 })
     if not (ok and c) then return nil end
     -- nearest, like the canvas it stands in for: this one is composited a
     -- canvas pixel to a display pixel, and the smoothing has already happened

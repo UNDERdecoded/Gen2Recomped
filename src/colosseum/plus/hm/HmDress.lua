@@ -106,7 +106,11 @@ function M.resolve(f, s)
   local w, h = M.texSize(f, tex)
   local px = s.px or { 0, 0, w, h }
   M.stats.resolved = M.stats.resolved + 1
-  return { tex = tex, rect = M.rectUV(px, w, h), tile = s.tile or 32, h = s.h, aspect = (px[4] > 0) and px[3] / px[4] or 1, px = px, tw = w, th = h }
+  -- league4 (`mirror = true`, user: VR's ground "square, no smooth blending"): every other tile shows the rectangle
+  -- flipped, so a crop that is not seamless meets itself edge-to-edge (no hard square seams); M.face reads rect.mirror
+  local rect = M.rectUV(px, w, h)
+  if s.mirror then rect.mirror = true end
+  return { tex = tex, rect = rect, tile = s.tile or 32, h = s.h, aspect = (px[4] > 0) and px[3] / px[4] or 1, px = px, tw = w, th = h }
 end
 
 -- ---- tiled faces --------------------------------------------------------------------------------
@@ -128,6 +132,10 @@ function M.face(B, o, U, V, lu, lv, tu, tv, rect, n, c)
       local u0, u1 = r[1], r[1] + (r[2] - r[1]) * fu
       -- image v runs down: the tile's lower edge shows the rectangle's lower edge
       local vb, vt = r[4], r[4] - (r[4] - r[3]) * fv
+      if r.mirror then -- league4: mirrored repeat (odd tiles flipped: edges meet their own copy)
+        if i % 2 == 1 then u0, u1 = r[2], r[2] - (r[2] - r[1]) * fu end
+        if j % 2 == 1 then vb, vt = r[3], r[3] + (r[4] - r[3]) * fv end
+      end
       local p1, p2, p3, p4 = P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)
       local uvs = { { u0, vb }, { u1, vb }, { u1, vt }, { u0, vt } }
       local pts = { p1, p2, p3, p4 }
@@ -188,7 +196,19 @@ function M.build(f, def)
   local x0, z0, x1, z1 = def.x0, def.z0, def.x1, def.z1
   -- floor: one face over the room, tiles of the floor's own size (square in texels)
   local sf = S.floor
+  -- league4 (user: "a REFLECTIVE floor like Realgam Tower"): `gloss = { a = 0..1, depth = u, under = { r, g, b } }` draws
+  -- the room's floor as a polished, see-through sheet (its own translucent part, vertex alpha a) over a dark UNDER-FLOOR
+  -- `depth` below: the props' baked reflections (Realgam's pillars / fountains, sunk so their mirrored halves hang below
+  -- y 0) show through it as in the tower. The collision floor is unchanged.
+  local gl = type(def.gloss) == "table" and def.gloss or nil
+  if gl then
+    bufs.gloss = Models.buf()
+    M.face(bufs.gloss, { x0, 0, z0 }, { 1, 0, 0 }, { 0, 0, 1 }, x1 - x0, z1 - z0, sf.tile, sf.tile / math.max(0.05, sf.aspect), sf.rect, { 0, 1, 0 }, { 255, 255, 255, math.floor(255 * (gl.a or 0.6)) })
+    local u = gl.under or { 46, 40, 36 }
+    M.face(bufs.floor, { x0, -(gl.depth or 70), z0 }, { 1, 0, 0 }, { 0, 0, 1 }, x1 - x0, z1 - z0, sf.tile, sf.tile / math.max(0.05, sf.aspect), sf.rect, { 0, 1, 0 }, { u[1], u[2], u[3] })
+  else
   M.face(bufs.floor, { x0, 0, z0 }, { 1, 0, 0 }, { 0, 0, 1 }, x1 - x0, z1 - z0, sf.tile, sf.tile / math.max(0.05, sf.aspect), sf.rect, { 0, 1, 0 })
+  end -- league4: gloss
   -- plates (daises / mats) { x0, z0, x1, z1, h }
   local plateBufs = { wall = bufs.plate or bufs.wall, band = nil, trim = bufs.plate or bufs.floor }
   local plateS = { wall = S.plate or S.wall, trim = S.plate or S.floor }
@@ -243,6 +263,7 @@ function M.build(f, def)
     local B = bufs[k]
     if B and B.n > 0 then out[#out + 1] = { verts = B.v, tex = S[k].tex, surface = k }; tris = tris + B.n / 36 end
   end
+  if bufs.gloss then out[#out + 1] = { verts = bufs.gloss.v, tex = S.floor.tex, surface = "floor", translucent = true }; tris = tris + bufs.gloss.n / 36 end -- league4: the polished floor, drawn after the room
   M.stats.builds = M.stats.builds + 1
   return out, tris, #why > 0 and table.concat(why, "; ") or nil
 end

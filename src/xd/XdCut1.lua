@@ -79,6 +79,22 @@ function M.install(XS)
     pcall(M.natives, s, nat)
     return nat
   end
+  pcall(function() require("src.xd.XdCut2").install(XS) end) -- xdcut2: the head looks 35.42 / 43 / 45 / 83
+  pcall(function() require("src.xd.XdCut3").install(XS) end) -- xdcut3: clip sets 35.89 / 90, arrival ease 35.91 / 92, the head "!" 35.61, collision objects 46.16
+  pcall(function() require("src.xd.XdCut5").install(XS) end) -- xdcut5: character collision 35.62, route pause 35.66, room light place 44.21
+  pcall(function() require("src.xd.XdCut6").install(XS) end) -- xdcut6: camera natives 33.18 / 52 / 53 / 55 / 59 + 33.54 / 56's ease (XDCUT6=0 = before)
+  pcall(function() require("src.xd.XdLight1").install(XS) end) -- xdlight1: the room lights 44.20 / 21 / 22 / 23 drawn (XDLIGHT1=0 = before)
+  pcall(function() require("src.xd.XdCut7").install(XS) end) -- xdnat1: 35.94 / 95 eye blink, 35.103 motion rate, 35.104 walk / run stride (XDNAT1=0 = before)
+  pcall(function() require("src.xd.XdCut8").install(XS) end) -- xdnat2: 35.96 / 97 talking mouth, 35.74 / 52 ride a set joint, 35.108 scale, the joint-clip blink (XDNAT2=0 = before)
+  pcall(function() require("src.xd.XdCut9").install(XS) end) -- xdnat3: face-native state on hidden rows (stand-ins), the row follows 35.70's model (XDNAT3=0 = before)
+  pcall(function() require("src.xd.XdNat5").install(XS) end) -- xdnat5: room-set clips 45.19 / 20 / 21 / 26 + the lift control 38.25, so 35.74 riders move (XDNAT5=0 = before)
+  pcall(function() require("src.xd.XdNat6").install(XS) end) -- xdnat6: 0.137 random, 0.149 treasure objects, 35.23 make a character, 35.80 / 84 looks, 35.109, 42.26 battle texts, 35.83 pitch sign (XDNAT6=0 = before)
+  pcall(function() require("src.xd.XdNat7").install(XS) end) -- xdnat7: 43.54 partner follows, 40.60 map (install), 40.61 / 40.62, 35.106 set motion, 0.153 distance, 0.147 treasure reach (XDNAT7=0 = before)
+  pcall(function() require("src.xd.XdNat8").install(XS) end) -- xdnat8: 37.16 cry, 35.67 look, 35.112 spot shiny, 38.42 floor at a point, 45.35 lock, 43.24 rides, 40.67 / 68 money window, 43.29 / 30 money (XDNAT8=0 = before)
+  pcall(function() require("src.xd.XdNat10").install(XS) end) -- xdnat10: 59.20 Shadow record state, 0.139 value pattern, 47.17 current song, 42.42 pending battle value, 58.21 sequence wait (XDNAT10=0 = before)
+  pcall(function() require("src.xd.XdNat11").install(XS) end) -- xdnat11: 35.110 path-strip test (XDNAT11=0 = before)
+  pcall(function() require("src.xd.XdNat15").install(XS) end) -- xdnat15: 39.19 thread by name, 43.20 pending start, 43.50 stick ease, 33.37 / 33.60 camera, 38.61 TV stop, 35.100 route, 47.33 jingle, 48.19 rumble (XDNAT15=0 = before)
+  pcall(function() require("src.xd.XdNat16").install(XS) end) -- xdnat16: 42.37 / 42.36 pending whiteout byte, 42.40 lose payment + heal, 35.72 distance moved (XDNAT16=0 = before)
 end
 
 return M

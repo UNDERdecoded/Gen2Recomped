@@ -4,7 +4,7 @@ return {
   kind = "quest",
   id = "gym8",
   title = "Highmesa Wind Arena",
-  type = "side",
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { credits = true }, { badges = 7 } } }, { flag = "hm.circuit_open" } } },
   where = { room = "D1_out", label = "gym8.where" },
   flags = { "met_sayre" },

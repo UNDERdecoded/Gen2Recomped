@@ -51,10 +51,12 @@ function Model.new(opts)
   opts = opts or {}
   return {
     chars = {},
-    max = opts.max or InviteCode.MAX_LENGTH,
+    max = (opts.codec and opts.codec.length) or opts.max or InviteCode.MAX_LENGTH, -- onlmods3: a codec's fixed length
     myLanIp = opts.myLanIp,
     allowShort = opts.allowShort ~= false,
     allowDirect = opts.allowDirect ~= false,
+    -- onlmods3: another code over the same alphabet (e.g. SeedCode): { length = n, decode = fn(text) -> value | nil, why, reason }
+    codec = opts.codec,
   }
 end
 
@@ -114,6 +116,25 @@ function Model.paste(m, text)
   if type(text) ~= "string" or text == "" then
     return false, "The clipboard is empty."
   end
+  if m.codec then -- onlmods3: the codec finds its code in the text, else keep the alphabet's symbols
+    if m.codec.find then
+      local v, raw = m.codec.find(text)
+      if v then
+        Model.clear(m)
+        for i = 1, math.min(#raw, m.max) do m.chars[i] = raw:sub(i, i) end
+        return v
+      end
+    end
+    local kept = {}
+    for ch in text:upper():gmatch(".") do
+      if InviteCode.isSymbol(ch) and #kept < m.max then kept[#kept + 1] = ch end
+    end
+    if #kept == 0 then return false, "No code found in the clipboard." end
+    m.chars = kept
+    local v, why = m.codec.decode(table.concat(kept))
+    if v then return v end
+    return false, why
+  end
   local invite, raw = InviteCode.findInText(text, m.myLanIp)
   if invite and Model.accepts(m, invite) then
     Model.clear(m)
@@ -153,6 +174,12 @@ function Model.status(m)
   local n = #m.chars
   if n == 0 then return { state = "empty", count = 0 } end
   local text = Model.text(m)
+  if m.codec then -- onlmods3
+    if n < m.codec.length then return { state = "typing", count = n, need = m.codec.length } end
+    local v, why, reason = m.codec.decode(text)
+    if v then return { state = "ok", invite = v, count = n } end
+    return { state = "bad", message = why, reason = reason, count = n }
+  end
   if InviteCode.isValidLength(n) then
     local invite, why, reason = InviteCode.decode(text, m.myLanIp)
     if invite and Model.accepts(m, invite) then return { state = "ok", invite = invite, count = n } end
@@ -186,6 +213,7 @@ end
 function Model.submit(m)
   local n = #m.chars
   if n == 0 then return nil, "Enter the code your friend gave you.", "empty" end
+  if m.codec then return m.codec.decode(Model.text(m)) end -- onlmods3
   local invite, why, reason = InviteCode.decode(Model.text(m), m.myLanIp)
   if not invite then return nil, why, reason end
   if not Model.accepts(m, invite) then return nil, Model.refusal(m, invite), "kind" end
@@ -358,7 +386,7 @@ function LongCodeEntry:pressCell(i)
     if Model.insert(self.model, cell.id) then
       self.message = nil
       -- a full-length code that checks out: put the cursor on OK
-      if Model.status(self.model).state == "ok" and #self.model.chars == InviteCode.MAX_LENGTH then
+      if Model.status(self.model).state == "ok" and #self.model.chars == (self.model.codec and self.model.max or InviteCode.MAX_LENGTH) then -- onlmods3: a codec's length
         self.index = Grid.find(self.cells, "ok") or self.index
       end
     else

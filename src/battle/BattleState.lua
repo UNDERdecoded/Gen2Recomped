@@ -77,6 +77,22 @@ BattleState.isOpaque = true
 -- _EnemysWeakText extracts as "The enemy's weak!\nGet'm! " with nowhere
 -- to put the name -- so the engine's own wording stands in rather than
 -- printing a sentence with a hole in it.
+-- g3send2: THE HOENN BATTLE START, IN THE CARTRIDGE'S ORDER (pokeemerald /
+-- pokefirered battle_controller_player.c + _opponent.c, the same numbers in
+-- both).  The foe's trainer walks off right as his ball drops; the player's
+-- walks off left and the ball leaves the hand 31 frames in, so it opens
+-- after the trainer is gone (50) and the Pokemon emerges into an empty slot.
+-- G3SEND2=0 restores the earlier staging (ball at once, 40 px walk-off, foe
+-- trainer gone before the text).
+local function g3send2On() return os.getenv("G3SEND2") ~= "0" end   -- g3send2
+BattleState.g3send2On = g3send2On
+BattleState.G3_INTRO_BALL_HOLD = 31         -- Task_StartSendOutAnim tStartTimer < 31
+BattleState.G3_BACK_START_X = 80            -- PlayerHandleDrawTrainerPic xPos (single)
+BattleState.G3_FOE_TRAINER_START_X = 176    -- OpponentHandleDrawTrainerPic xPos (single)
+BattleState.G3_FOE_TRAINER_END_X = 280      -- OpponentHandleIntroTrainerBallThrow data[2]
+BattleState.G3_FOE_TRAINER_FRAMES = 35      -- ... data[0]
+BattleState.G3_SECOND_BALL_DELAY = 25       -- SpriteCB_ReleaseMon2FromBall data[0]++ > 24
+
 local function fromRom(data, label, fallback, ...)
   local text = data and data.text and data.text[label]
   if not text then return Strings(fallback, ...) end
@@ -2829,22 +2845,39 @@ function BattleState:updateQueue()
     if anim.sound then
       require("src.core.Sound").playId(self.data, anim.sound)
     end
+    -- g3send1: the emerge has ended -> back animation + the held cry
+    if anim.emerged and not anim.emergeSeen then
+      anim.emergeSeen = true
+      self:gen3EmergeDone(anim)
+    end
     -- the trainer is gone by the time his Pokemon is out of the ball
     -- ...unless the trainer's own walk-off is still running (#407): the
     -- cartridge frees that sprite at the end of the fifty frames, not when
     -- the ball opens, and cutting it short hides most of the throw
     if anim.sendOut == "player" and self.showPlayerBack
-        and anim.phase ~= "throw"
+        and anim.phase ~= "throw" and anim.phase ~= "hold"   -- g3send2
         and not (self.backWalkOff and self.backWalkOff > 0) then
       self.showPlayerBack = false
       self:slidePic("back")
     end
+    self:gen3BackAnimFlush()   -- g3send1
     if anim:isDone() then
       self.gen3BallPlaying = false
       -- a caught Pokemon leaves the ball resting on screen through the text,
       -- exactly as the Game Boy chain does
       if not anim.caught then self.gen3Ball = nil end
     end
+  end
+  -- g3send2: a double's second battle-start ball, on the same clock
+  local animB = self.gen3BallB
+  if animB then
+    animB:update()
+    if animB.sound then require("src.core.Sound").playId(self.data, animB.sound) end
+    if animB.emerged and not animB.emergeSeen then
+      animB.emergeSeen = true
+      self:gen3EmergeDone(animB)
+    end
+    if animB:isDone() then self.gen3BallB = nil end
   end
   -- a queued hold (faint slide, hit blink) counts down before the next row
   if self.waitFrames and self.waitFrames > 0 then
@@ -3069,8 +3102,12 @@ function BattleState:updateQueue()
         -- thirteen pixels fifty times, every second frame; the coarse
         -- fallback swung it two, for twenty-four frames.  The program is
         -- the same one the SE-driven shakes already run.
-        if anim and anim.heave and not self.animPlaying then
-          local h = anim.heave
+        -- g3anim1: imports since 83886395 write a LIST (`heaves`, one per
+        -- task call); older datasets carry the single `heave`.
+        local heaveRec = anim and (anim.heave -- g3anim1
+          or (type(anim.heaves) == "table" and anim.heaves[1]) or nil)
+        if heaveRec and not self.animPlaying then -- g3anim1
+          local h = heaveRec
           local amplitude = tonumber(h.amplitude) or 0
           local every = math.max(1, tonumber(h.every) or 2)
           local swings = math.max(1, tonumber(h.swings) or 1)
@@ -3987,7 +4024,25 @@ function BattleState:enter()
   -- battle -- not on a switch, and not when the beaten trainer's pic
   -- scrolls back in (#317, #282)
   self:act(function() self.introBalls = nil self.introBallsFrom = nil end)
-  if self.kind == "trainer" then
+  if self.kind == "trainer" and g3send2On() and self:gen3Layout()
+     and self:gen3ThrowsSendOut() then
+    -- g3send2: HOENN PRINTS "X sent out Y!" WITH THE TRAINER STILL THERE.
+    -- BattleIntroOpponent1SendsOutMonAnimation waits for the string to
+    -- finish and only then sends IntroTrainerBallThrow: the walk-off and the
+    -- ball start together after the text (gen3SendOut / foeLeave).
+    self:say(Strings("%s sent\nout %s!", self:trainerLabel_(), self.enemy.name))
+    self:act(function()
+      self.enemySendingOut = false
+      self:startGrowIn(self.enemy)
+      -- (no ball took the walk-off over: the trainer does not stay behind)
+      if self.showEnemyTrainer then
+        self.showEnemyTrainer = false
+        self:slidePic("foe")
+      end
+    end)
+    self:shinyAnimAppend(self.enemy, true)
+    queueEnemyCry()
+  elseif self.kind == "trainer" then
     -- EnemySendOutFirstMon (core.asm:1308-1310): SlideTrainerPicOffScreen
     -- walks the foe's pic off the RIGHT edge (hlcoord 18,0, a = 8 tiles,
     -- one tile every 2 frames) BEFORE TrainerSentOutText -- the pic does
@@ -4078,7 +4133,7 @@ function BattleState:enter()
       -- SendOutMon (core.asm:1757-1762): after the poof the mon grows
       -- out of the ball (AnimateSendingOutMon at hlcoord 4,11)
       self:startGrowIn(self.player)
-      require("src.core.Sound").playCry(self.data, self.player.mon.species)
+      self:sendOutCry(self.player)   -- g3send1: held for the emerge on a Gen 3 throw
       HeldItems.onEntry(self, self.player)
     end)
     self:markParticipant()
@@ -6240,7 +6295,7 @@ function BattleState:switchPlayerInto(pos, newMon)
     self.sendingOut = false
     -- SendOutMon (core.asm:1757-1762): poof, then the grow-in
     self:startGrowIn(incoming)
-    require("src.core.Sound").playCry(self.data, incoming.mon.species)
+    self:sendOutCry(incoming)   -- g3send1: held for the emerge on a Gen 3 throw
     HeldItems.onEntry(self, incoming)
   end)
   -- ABILITYEFFECT_ON_SWITCHIN, after the send-out and its cry: an
@@ -7813,6 +7868,13 @@ function BattleState:gen3BackIntro()
   if not self:gen3Layout() then return nil end
   local record = self:gen3BackRecord()
   local intro = record and record.intro
+  -- g3send2: a cache that did not read them (FireRed / LeafGreen: the
+  -- importer reads Emerald's two instructions only) gets the same two
+  -- numbers -- pokefirered's PlayerHandleIntroTrainerBallThrow is data[0] =
+  -- 50, data[2] = -40 too
+  if type(intro) ~= "table" and g3send2On() and record then
+    intro = { frames = 50, dx = -40 }
+  end
   if type(intro) ~= "table" then return nil end
   local n, dx = tonumber(intro.frames), tonumber(intro.dx)
   if not (n and dx) or n <= 0 or dx >= 0 then return nil end
@@ -7965,6 +8027,16 @@ function BattleState:updateFx()
       self.showPlayerBack = false
       self:slidePic("back")
       if self.backThrow then self.backThrow.playing = false end
+      self:gen3BackAnimFlush()   -- g3send1
+    end
+  end
+  -- g3send2: the foe's trainer is freed at the end of his walk
+  -- (SpriteCB_FreeOpponentSprite), thirty-five frames after his ball dropped
+  if self.foeLeave and self.foeLeave > 0 then
+    self.foeLeave = self.foeLeave - 1
+    if self.foeLeave == 0 then
+      self.foeLeave = nil
+      self:slidePic("foe")
     end
   end
   -- step each live trainer-pic slide toward its target; a landed program
@@ -9778,7 +9850,7 @@ function BattleState:enemyMonFainted()
         self:actNext(function()
           self.sendingOut = false
           self:startGrowIn(self.player)
-          require("src.core.Sound").playCry(self.data, self.player.mon.species)
+          self:sendOutCry(self.player)   -- g3send1: held for the emerge on a Gen 3 throw
           HeldItems.onEntry(self, self.player)
         end)
         self:actNext(function() self:abilitySwitchIn(self.player) end)
@@ -10214,7 +10286,7 @@ function BattleState:openReplacementMenu()
       self.sendingOut = false
       -- SendOutMon (core.asm:1757-1762): poof, then the grow-in
       self:startGrowIn(self.player)
-      require("src.core.Sound").playCry(self.data, self.player.mon.species)
+      self:sendOutCry(self.player)   -- g3send1: held for the emerge on a Gen 3 throw
       HeldItems.onEntry(self, self.player)
     end)
     self:actNext(function() self:abilitySwitchIn(self.player) end)
@@ -10998,6 +11070,9 @@ function BattleState:gen3ShinyBurst(battler)
 end
 
 function BattleState:gen3BallFor(battler)
+  -- g3send2: a double's second battle-start ball answers for its own battler
+  local animB = self.gen3BallB
+  if animB and battler and animB.battler == battler then return animB end
   local anim = self.gen3Ball
   if not anim then return nil end
   if anim.battler and anim.battler ~= battler then return nil end
@@ -11064,7 +11139,15 @@ function BattleState:gen3SendOut(battler)
   local cx = select(2, pcall(Gen3Battle.battlerCentre, self, battler))
   local cy = select(3, pcall(Gen3Battle.battlerCentre, self, battler))
   if type(cx) ~= "number" or type(cy) ~= "number" then return false end
+  -- g3send2: the battle start's throw (the trainer's back still up, and a
+  -- cache that read the walk-off) holds the ball for Task_StartSendOutAnim's
+  -- 31 frames; a switch-in / replacement has no trainer and throws at once
+  local introThrow = g3send2On() and self.showPlayerBack and battler == self.player
+                     and self:gen3BackIntro() or nil
+  local foeIntro = g3send2On() and battler == self.enemy and self.showEnemyTrainer
+                   and self.trainerPic and self:gen3Layout() or false
   local anim = Gen3BallAnim.new(self.data, {
+    hold = introThrow and BattleState.G3_INTRO_BALL_HOLD or nil,   -- g3send2
     -- WHICH BALL IT WAS CAUGHT IN.
     --
     -- Emerald sends a Pokemon out in the ball it was caught in, and the four
@@ -11096,7 +11179,12 @@ function BattleState:gen3SendOut(battler)
   if self.showPlayerBack and battler == self.player then
     local intro = self:gen3BackIntro()
     if intro then
-      self:slidePic("back", 0, intro.dx, math.abs(intro.dx) / intro.frames)
+      -- g3send2: data[2] = -40 is where the walk ENDS (InitAnimLinearTranslation
+      -- moves data[2] - x), from x = 80 (PlayerHandleDrawTrainerPic): a
+      -- hundred and twenty pixels, the trainer gone off the left edge
+      local travel = intro.dx
+      if g3send2On() then travel = intro.dx - BattleState.G3_BACK_START_X end
+      self:slidePic("back", 0, travel, math.abs(travel) / intro.frames)
       self.backWalkOff = intro.frames
       if self.backThrow then
         self.backThrow.playing, self.backThrow.tick = true, 0
@@ -11105,9 +11193,115 @@ function BattleState:gen3SendOut(battler)
       self:slidePic("back", 0, -72, 4)
     end
   end
+  -- g3send2: THE FOE'S TRAINER WALKS OFF AS HIS BALL GOES DOWN.
+  -- OpponentHandleIntroTrainerBallThrow: data[0] = 35, data[2] = 280 from
+  -- x = 176 -- a hundred and four pixels right over thirty-five frames -- and
+  -- Task_StartSendOutAnim (no wait on this side) drops the ball the same
+  -- frame.  The ball opens after 16, so for twenty frames the Pokemon comes
+  -- out while the trainer is still on screen: the slot is the Pokemon's from
+  -- here (showEnemyTrainer off) and the trainer is drawn over the walk
+  -- (`foeLeave`, drawPicsLayer).
+  if foeIntro then
+    local travel = BattleState.G3_FOE_TRAINER_END_X - BattleState.G3_FOE_TRAINER_START_X
+    self.showEnemyTrainer = false
+    self:slidePic("foe", 0, travel, travel / BattleState.G3_FOE_TRAINER_FRAMES)
+    self.foeLeave = BattleState.G3_FOE_TRAINER_FRAMES
+  end
+  -- g3send2: A DOUBLE'S BATTLE START THROWS BOTH.  Task_StartSendOutAnim
+  -- starts the right-hand battler's send-out on the same frame (player and
+  -- foe), and SpriteCB_ReleaseMon2FromBall holds that ball 25 frames more
+  -- before it opens.  Its cry plays as it comes out
+  -- (Task_PlayCryWhenReleasedFromBall); the queue holds for the later ball.
+  local hold = anim:estimate()
+  if (introThrow or foeIntro) and self:isDouble() then
+    local partner = self:battlerAt(battler == self.player and BattleState.POS.PLAYER_RIGHT
+                                   or BattleState.POS.OPPONENT_RIGHT)
+    local okB, bx, by = pcall(Gen3Battle.battlerCentre, self, partner)
+    if partner and partner.mon and okB and type(bx) == "number" and type(by) == "number" then
+      local animB = Gen3BallAnim.new(self.data, {
+        hold = introThrow and BattleState.G3_INTRO_BALL_HOLD or nil,
+        releaseDelay = BattleState.G3_SECOND_BALL_DELAY,
+        ball = self:gen3BallSheet(partner.mon),
+        sendOut = anim.sendOut, battler = partner, to = { x = bx, y = by },
+        shiny = require("src.pokemon.Pokemon").isShiny(partner.mon),
+      })
+      animB.cryOnEmerge = partner.mon.species
+      self.gen3BallB = animB
+      -- (the foe's lead cries from the queue right after its own hold, so
+      -- only the player's side holds the queue for the later ball)
+      if introThrow then hold = math.max(hold, animB:estimate()) end
+    end
+  end
   self.nextInsert = (self.nextInsert or 0) + 1
-  table.insert(self.queue, self.nextInsert, { wait = anim:estimate() })
+  table.insert(self.queue, self.nextInsert, { wait = hold })
   return true
+end
+
+-- g3send1: OUT OF THE BALL, THE PLAYER'S POKEMON MOVES.
+--
+-- SpriteCB_ReleaseMonFromBall starts BATTLER_AFFINE_EMERGE and hands the
+-- sprite to SpriteCB_PlayerMonFromBall, which waits for the affine anim to end
+-- and calls BattleAnimateBackSprite: the species' back set, the nature's pick
+-- of its three (src/pokemon/Gen3BackAnim.lua).  On that same frame
+-- Task_PlayCryWhenReleasedFromBall (state 0 waits for affineAnimEnded) plays
+-- the cry, so the order is ball opens -> Pokemon emerges -> back animation +
+-- cry, and the next message follows the send-out's hold.  Battle scene OFF
+-- (HITMARKER_NO_ANIMATIONS) skips the movement, never the cry.  A cache
+-- without the back sets (FireRed / LeafGreen, an older Emerald cache) moves
+-- nothing.  The foe's front animation is MonAnim's and is not touched here.
+function BattleState:gen3EmergeDone(anim)
+  local b = anim.battler
+  if anim.cryOnEmerge then
+    local species = anim.cryOnEmerge
+    anim.cryOnEmerge = nil
+    local src = require("src.core.Sound").playCry(self.data, species)
+    -- ...and the controller finishes only once it has stopped sounding
+    -- (SwitchIn_HandleSoundAndEnd / the intro's waitForCry +
+    -- IsCryPlayingOrClearCrySongs), so the next message waits for the cry,
+    -- not for the back animation (SpriteCallbackDummy_2 is never waited on)
+    if src and not self.waitingSound and os.getenv("G3SEND1_CRYWAIT") ~= "0" then
+      self.waitingSound, self.waitingSoundT = src, 0
+    end
+  end
+  if not (b and b.isPlayer) or not self:animationsOn() then return end
+  -- THE TRAINER STILL STANDS IN THE SLOT.  The battle start's walk-off (#407,
+  -- fifty frames from the throw) outlasts the throw + emerge (39), and every
+  -- renderer here draws the player's side as ONE picture -- the trainer's
+  -- back until the walk-off ends, then the Pokemon.  Started now, the first
+  -- dozen frames would play under the trainer; so it waits for the Pokemon to
+  -- be on screen (gen3BackAnimFlush).  On the cartridge both sprites are up at
+  -- once and it starts at the emerge (a known staging difference).
+  if self.showPlayerBack and os.getenv("G3SEND1_WAITTRAINER") ~= "0" then
+    self.gen3BackPending = b
+    return
+  end
+  local ok, Gen3BackAnim = pcall(require, "src.pokemon.Gen3BackAnim")
+  if ok and Gen3BackAnim then pcall(Gen3BackAnim.sendOut, self.data, b) end
+end
+
+-- g3send1: the held back animation, once the trainer's back is gone
+function BattleState:gen3BackAnimFlush()
+  local b = self.gen3BackPending
+  if not b or self.showPlayerBack then return end
+  self.gen3BackPending = nil
+  if b ~= self.player and b ~= self.ally then return end
+  local ok, Gen3BackAnim = pcall(require, "src.pokemon.Gen3BackAnim")
+  if ok and Gen3BackAnim then pcall(Gen3BackAnim.sendOut, self.data, b) end
+end
+
+-- g3send1: the send-out cry.  While a Gen 3 send-out ball is carrying this
+-- battler it is held for the emerge (above); anywhere else it plays now, as
+-- it always has.  G3SEND1_CRY=0 restores the old moment (at the throw).
+function BattleState:sendOutCry(battler)
+  local species = battler and battler.mon and battler.mon.species
+  if not species then return nil end
+  local anim = self.gen3BallPlaying and self.gen3Ball or nil
+  if anim and anim.send and anim.battler == battler and not anim.emerged
+     and os.getenv("G3SEND1_CRY") ~= "0" then
+    anim.cryOnEmerge = species
+    return nil
+  end
+  return require("src.core.Sound").playCry(self.data, species)
 end
 
 function BattleState:ballChain(tossAnim, caught, shakes, ball)
@@ -12907,6 +13101,18 @@ function BattleState:drawPicsLayer(slide, sx, sy, onlySide, skipMenuClip)
     g.intersectScissor(0, 0, 160, clipY)
     clipped = true
   end
+  -- g3send2: THE FOE'S TRAINER, STILL WALKING OFF while his Pokemon comes
+  -- out of the ball (foeLeave, gen3SendOut).  The slot is the Pokemon's; the
+  -- trainer is drawn first, behind it, by this same function's trainer
+  -- branch (placement, the second trainer, the slide offset all as before).
+  if onlySide ~= "player" and self.foeLeave and not self.showEnemyTrainer
+     and self.trainerPic and not self.__g3send2Leave then
+    self.__g3send2Leave, self.showEnemyTrainer = true, true
+    -- the CORE layer, not a mod's wrapper of it (DRAMATIC_SHAPE's shot mode
+    -- draws nothing through its wrapper while it bakes the side's card)
+    pcall(BattleState.coreDrawPicsLayer or self.drawPicsLayer, self, slide, sx, sy, "enemy", true)
+    self.__g3send2Leave, self.showEnemyTrainer = nil, false
+  end
   -- Enemy: front sprite in the 7x7 slot at hlcoord 12,0.
   if onlySide ~= "player" and self.showEnemyTrainer and self.trainerPic then
     -- the enemy trainer pic holds the mon slot until the send-out
@@ -13177,6 +13383,28 @@ function BattleState:drawPicsLayer(slide, sx, sy, onlySide, skipMenuClip)
          and not self:fxHidden(b)
          and not self:sideArriving(b.isPlayer, slide) then
         local img = self:picImage(b.sprite)
+        -- g3send2: a double's battle start throws this one its own ball
+        -- (gen3BallB): inside it, nothing; coming out, the release's scale
+        -- and blend toward the ball, as the left-hand pair are drawn
+        local ballB = img and self.gen3BallB and self:gen3BallFor(b) or nil
+        if ballB and ballB.monHidden then img = nil end
+        if img and ballB and (ballB.monScale or 1) < 1 then
+          local sc = BattleState.resolveBattleScale(
+            self.data, b.isPlayer and "back" or "front",
+            imagePathOf(img), b.mon and b.mon.species)
+          local x, y = Gen3Battle.picPlacement(self, b, img, imagePathOf(img), sc)
+          local eff = sc * math.max(0.01, ballB.monScale or 1)
+          local cx = x - slide + sx + img:getWidth() * sc / 2
+          local cy = y + sy + img:getHeight() * sc / 2 + (ballB.monRise or 0)
+          local t = math.max(0, math.min(1, ballB.monBlend or 0))
+          cx, cy = cx + (ballB.x - cx) * t, cy + (ballB.y - cy) * t
+          local colour = require("src.battle.Gen3BallAnim").colour(ballB)
+          love.graphics.setColor(1 - t * (1 - colour[1] / 255), 1 - t * (1 - colour[2] / 255),
+                                 1 - t * (1 - colour[3] / 255), 1)
+          love.graphics.draw(img, cx, cy, 0, eff, eff, img:getWidth() / 2, img:getHeight() / 2)
+          love.graphics.setColor(1, 1, 1, 1)
+          img = nil
+        end
         if img then
           love.graphics.setColor(1, 1, 1, 1)
           local sc = BattleState.resolveBattleScale(
@@ -13189,6 +13417,9 @@ function BattleState:drawPicsLayer(slide, sx, sy, onlySide, skipMenuClip)
     end
   end
 end
+-- g3send2: the core layer itself, for the walking foe trainer's re-entry
+-- (mods replace BattleState.drawPicsLayer with wrappers)
+BattleState.coreDrawPicsLayer = BattleState.drawPicsLayer
 
 -- the BG-tile UI: HUDs, pokeball rows, safari ball count.  Grayscale;
 -- the zone pass colors it in colorized mode.

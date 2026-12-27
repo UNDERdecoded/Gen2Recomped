@@ -150,9 +150,10 @@ function M.natives(s, nat)
     return 1
   end
   nat[40] = nat[40] or {}
-  nat[40][16] = function(_, th, n)
+  nat[40][16] = function(vm13, th, n) -- xdnat13: vm (was _)
     M.stats.n4016 = (M.stats.n4016 or 0) + 1
-    local r = s:message(th, A(n, 1), nil, true)
+    local ask13 = true; pcall(function() ask13 = require("src.xd.XdNat13").choice4016(vm13, th) end) -- xdnat13: YES / NO only when the script's next native is 40.21
+    local r = s:message(th, A(n, 1), nil, ask13) -- xdnat13: was true
     if r ~= require("src.xd.XdScriptVM").BLOCK then s.q23 = r end
     return r
   end

@@ -17,7 +17,7 @@ return {
   speakers = { driver = { name = "driver_name", npc = "crawl16_driver" } },
   roomAdds = {
     { room = "plus:e13_hold",
-      npcs = { { id = "crawl16_driver", char = 43, x = 44, y = 0, z = 196, f = 270, talk = "crawl16.talk_driver", name = "crawl16.driver_name", when = { flag = "e13.done" } } },
+      npcs = { { id = "crawl16_driver", char = 43, x = 44, y = 0, z = 196, f = 270, talk = "crawl16.talk_driver", name = "crawl16.driver_name", when = { all = { { flag = "e13.done" }, { credits = true } } } } }, -- cpcred1: E13 is pre-credits now; the driver's post-game runs wait for the credits
       doors = {
         { id = "to_road_r10", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:road_r10", entry = 6 }, when = { flag = "crawl16.at_r10" } },
         { id = "to_road_r14", x = 0, y = 0, z = 222, r = 10, to = { room = "plus:road_r14", entry = 6 }, when = { flag = "crawl16.at_r14" } },

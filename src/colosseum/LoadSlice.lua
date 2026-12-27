@@ -134,23 +134,23 @@ function S.installSeams(host)
     return r
   end end)
   wrap("src.colosseum.plus.PlusBoot", "newSession", function(o) return function(...)
-    S.step("COLOSSEUM+ session")
+    S.step("HEART OF ORRE session") -- cprename1: shown on the LOADING screen (display name; was "COLOSSEUM+ ...")
     local r = o(...)
-    S.step("COLOSSEUM+ session ready")
+    S.step("HEART OF ORRE session ready") -- cprename1
     return r
   end end)
   wrap("src.colosseum.plus.PlusContent", "load", function(o) return function(...)
-    S.step("COLOSSEUM+ content")
+    S.step("HEART OF ORRE content") -- cprename1
     local r = o(...)
-    S.step(("COLOSSEUM+ content: %d files, %d errors"):format(r and r.files and #r.files or 0, r and r.errors and #r.errors or 0))
+    S.step(("HEART OF ORRE content: %d files, %d errors"):format(r and r.files and #r.files or 0, r and r.errors and #r.errors or 0))
     return r
   end end)
   wrap("src.colosseum.plus.PlusField", "inject", function(o) return function(self, f, ...)
     -- (a re-inject of the same room - a model not ready yet, a changed condition - runs every second: not logged)
     local newRoom = self and f and f.rec ~= self.roomRef
-    if newRoom then S.step("COLOSSEUM+ room " .. tostring(f.rec and f.rec.name or "?")) end
+    if newRoom then S.step("HEART OF ORRE room " .. tostring(f.rec and f.rec.name or "?")) end -- cprename1
     local r = o(self, f, ...)
-    if newRoom then S.step("COLOSSEUM+ room ready") end
+    if newRoom then S.step("HEART OF ORRE room ready") end -- cprename1
     return r
   end end)
   wrap("src.colosseum.plus.assets.Pieces", "roomGeo", function(o) return function(cache, index, name, ...)
@@ -218,7 +218,7 @@ function S.text(L, t)
   local counts = {}
   if (L.models or 0) > 0 then counts[#counts + 1] = L.models .. " models" end
   if (L.textures or 0) > 0 then counts[#counts + 1] = L.textures .. " textures" end
-  if (L.pieces or 0) > 0 then counts[#counts + 1] = L.pieces .. " COLOSSEUM+ pieces" end
+  if (L.pieces or 0) > 0 then counts[#counts + 1] = L.pieces .. " HEART OF ORRE pieces" end -- cprename1
   counts[#counts + 1] = ("%.0f s"):format(secs)
   return tostring(L.coarse or L.label or "Loading"), table.concat(counts, "  ·  ")
 end
@@ -304,7 +304,8 @@ end
 S.BEAT = 60
 S.NOTICE_SECS = 12
 S.SETTLED = { "^load done", "^room ready", "^game built", "^after the load", "^shader warm%-up done", "^alive",
-  "^runtime ready", "^COLOSSEUM%+ room ready", "^COLOSSEUM%+ session ready", "^boot$" }
+  "^runtime ready", "^COLOSSEUM%+ room ready", "^COLOSSEUM%+ session ready", "^boot$",
+  "^HEART OF ORRE room ready", "^HEART OF ORRE session ready" } -- cprename1: the renamed steps (old logs keep matching)
 -- pure: prev = LoadLog.previous ({ last = the last log line }) -> the notice or nil
 function S.noticeFor(prev)
   if type(prev) ~= "table" or type(prev.last) ~= "string" then return nil end
@@ -429,10 +430,17 @@ function S.suspended() return S.cur ~= nil end
 -- as lite variants, render/gfx/GfxLiteEs) are compiled here instead, one per update, behind the loading screen
 -- ("Preparing graphics n / 6"). Same keys as the frame's (NEXT-GEN off: no MRT, no PCSS, no motion / AO / depth
 -- write), so the first draw finds them all cached. Nothing changes on desktop GL or with NEXT-GEN on.
+-- ngdefault2: with NEXT-GEN on (the shipped default) the list is Gfx.warmJobs - the next-gen variants not yet
+-- compiled (the front end's idle screens usually warmed them already), on every platform.
 function S.warmList(host)
   local okG, G = pcall(require, "src.colosseum.render.gfx.Gfx")
   if not okG or type(G) ~= "table" or G.disabled or type(G.variant) ~= "function" then return nil end
   local okE, eff = pcall(G.eff)
+  if okE and type(eff) == "table" and eff.nextgen and eff.shaderWarm ~= false and type(G.warmJobs) == "function" then
+    -- ngdefault2: NEXT-GEN on (the shipped default): its scene variants (the slow ones) behind the loading screen
+    local okJ, jobs = pcall(G.warmJobs, eff)
+    return (okJ and type(jobs) == "table" and #jobs > 0) and jobs or nil
+  end
   if not (okE and type(eff) == "table") or eff.nextgen or eff.shaderWarm == false then return nil end
   local okL, LE = pcall(require, "src.colosseum.render.gfx.GfxLiteEs")
   if not (okL and LE.active and LE.active()) then return nil end
@@ -461,9 +469,10 @@ local function warmStep(h)
   if item then
     local G = require("src.colosseum.render.gfx.Gfx")
     local t0 = now()
-    pcall(G.variant, item.bucket, false, { eff = G.eff() })
+    pcall(G.variant, item.bucket, item.mrt or false, item.st or { eff = G.eff() }) -- ngdefault2: + the next-gen jobs' mrt / state
     w.done = w.done + 1
     LoadLog.fineStep(("scene shader %s (%.0f ms)"):format(tostring(item.bucket or "static"), (now() - t0) * 1000))
+    if item.key and #w.list == 0 then G.warmed[item.key] = true end -- ngdefault2: the set is warm (the first frame's prewarm skips it)
   end
   if #w.list == 0 then
     LoadLog.step(("shaders ready: %d in %.1f s"):format(w.done, now() - w.t0))

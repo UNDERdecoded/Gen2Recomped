@@ -1,0 +1,33 @@
+-- COLOSSEUM+ asset library (CPLUS-MINE-3, 2026-12-26, "-- cpmine3"): ORIGINAL models for chapter I9 THE BRIGHTVEIN - Cipher's
+-- light-crystal mine under the Mine Road. Made headless in Blender by tools/colosseum_plus/assets/make_library_models_i9.py
+-- (seeded; no disc data). Used by the rooms plus:i9_* through assets/catalog/brightvein.lua.
+return {
+  kind = "models",
+  list = {
+    { id = "lib_i9_orecart", file = "models/lib_i9_orecart.glb", title = "LIB-I9: riveted steel ore tub on a four-wheel bogie, heaped with red ore and gold crystal chunks" },
+    { id = "lib_i9_orecart_empty", file = "models/lib_i9_orecart_empty.glb", title = "LIB-I9: the ore tub, empty" },
+    { id = "lib_i9_points", file = "models/lib_i9_points.glb", title = "LIB-I9: rail points lever (sleeper bed, quadrant, lever + counterweight, red target disc)" },
+    { id = "lib_i9_timberset", file = "models/lib_i9_timberset.glb", title = "LIB-I9: mine shoring set (splayed log posts, cap log, wedges, lagging boards)" },
+    { id = "lib_i9_lantern", file = "models/lib_i9_lantern.glb", title = "LIB-I9: miner's lantern hung from a timber post" },
+    { id = "lib_i9_crystal_s", file = "models/lib_i9_crystal_s.glb", title = "LIB-I9: gold light-crystal cluster, small" },
+    { id = "lib_i9_crystal_m", file = "models/lib_i9_crystal_m.glb", title = "LIB-I9: gold light-crystal cluster, medium" },
+    { id = "lib_i9_crystal_l", file = "models/lib_i9_crystal_l.glb", title = "LIB-I9: gold light-crystal cluster, large" },
+    { id = "lib_i9_spire", file = "models/lib_i9_spire.glb", title = "LIB-I9: tall gold light-crystal floor spire" },
+    { id = "lib_i9_scar", file = "models/lib_i9_scar.glb", title = "LIB-I9: a harvested crystal scar (grey stumps cut flat, drill holes)" },
+    { id = "lib_i9_prism", file = "models/lib_i9_prism.glb", title = "LIB-I9: rotatable prism mount (tripod, turntable, crystal pane)" },
+    { id = "lib_i9_sunlens", file = "models/lib_i9_sunlens.glb", title = "LIB-I9: the sunshaft lens (stone collar, brass ring, great lens)" },
+    { id = "lib_i9_seal", file = "models/lib_i9_seal.glb", title = "LIB-I9: crystal seal door (iron disc in a stone arch), dark" },
+    { id = "lib_i9_seal_lit", file = "models/lib_i9_seal_lit.glb", title = "LIB-I9: crystal seal door, lit gold" },
+    { id = "lib_i9_rig", file = "models/lib_i9_rig.glb", title = "LIB-I9: Cipher harvest rig (rail bogie, clamp arm, drill head)" },
+    -- cpmine4: the deep levels (B4 THE WORKS, B5 THE HEARTVEIN) - tools/colosseum_plus/assets/make_library_models_i9b.py
+    { id = "lib_i9_shadow_s", file = "models/lib_i9_shadow_s.glb", title = "LIB-I9: shadow crystal cluster (black-violet, red ember core), small" },
+    { id = "lib_i9_shadow_m", file = "models/lib_i9_shadow_m.glb", title = "LIB-I9: shadow crystal cluster, medium" },
+    { id = "lib_i9_press", file = "models/lib_i9_press.glb", title = "LIB-I9: the INVERSION PRESS (twin columns, ram, violet field ring, red core, chutes)" },
+    { id = "lib_i9_conveyor", file = "models/lib_i9_conveyor.glb", title = "LIB-I9: conveyor run with gold crystal riding it (60 u)" },
+    { id = "lib_i9_vat", file = "models/lib_i9_vat.glb", title = "LIB-I9: concentrate vat (riveted tank, violet sight glass, catwalk ring)" },
+    { id = "lib_i9_cradle", file = "models/lib_i9_cradle.glb", title = "LIB-I9: dosing cradle (bed under a glass canopy, violet feed line)" },
+    { id = "lib_i9_emitter", file = "models/lib_i9_emitter.glb", title = "LIB-I9: inversion emitter on a strut tripod (dish, violet lens, coils)" },
+    { id = "lib_i9_heartstone", file = "models/lib_i9_heartstone.glb", title = "LIB-I9: THE HEARTSTONE, gold root, two-thirds violet (~70 u)" },
+    { id = "lib_i9_heartstone_gold", file = "models/lib_i9_heartstone_gold.glb", title = "LIB-I9: THE HEARTSTONE relit, gold all the way up" },
+  },
+}

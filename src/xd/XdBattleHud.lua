@@ -239,6 +239,8 @@ function H.drawIn(me, L)
   local vx, vy, vw, vh = L.view.x, L.view.y, L.view.w, L.view.h
   local s = math.min(vw / H.BASE_W, vh / H.BASE_H)
   local ox, oy = vx + (vw - H.BASE_W * s) / 2, vy + (vh - H.BASE_H * s) / 2
+  do local okB1, dB1 = pcall(require("src.xd.XdBag1").draw, me, L); if okB1 and dB1 then return true end end -- xdbag1: the ITEM command opens the field's bag screen (XdBag1), the battle's windows off while it is up
+  do local okP2, dP2 = pcall(require("src.xd.XdParty2").draw, me, L); if okP2 and dP2 then return true end end -- xdbag2: the POKeMON command / the KO pick open the field's party screen (XdParty2), the battle's windows off while it is up
   if me.srHud == false then goto boxes23 end -- xd20 (r23 story): the Shadow spot scene's HUD off (0x801A274C .. 0x801A2678): no boxes / balls / turn
   do local okX, dX = pcall(require("src.xd.Xd26Hud").draw, me, ox, oy, s); if okX and dX then goto boxes23 end; if not okX then require("src.xd.Xd26Hud").stats.err = tostring(dX) end end -- xd20 (r26 menus): the HP boxes 0x37 / 0x38, the ball rows 0x42 / 0x44, the turn box 0xB5 from their elements (Xd26Hud)
   for i, m in ipairs(me.b.sides[2].active) do
@@ -288,6 +290,8 @@ function H.drawIn(me, L)
     end
   end
   local cmdUp = me.phase == "command" and me.cmd and true or false -- xd12: the game hides the line while its command windows are up
+  if not cmdUp then local okH, hid = pcall(function() return require("src.xd.Xd40Cam").msgHidden23(me) end); if okH and hid then cmdUp = true end end -- xd40b23: the "used" line's window closes with the move's animation
+  if not cmdUp then local okC, hc = pcall(function() return require("src.xd.Xd40Text").hidden27(me) end); if okC and hc then cmdUp = true end end -- xd40b27: a timed line's window closes when its event ends (CLOSE27)
   local drawn22 = false
   if not cmdUp and me.msg and me.msg.talk39 then local okT, dT = pcall(require("src.xd.Xd39Krane").drawTalk, me, ox, oy, s); drawn22 = okT and dT or false end -- xd39o: KRANE's window-2 line (20485) in the talk box
   if not cmdUp and H.MSGBOX22 and not drawn22 then -- xd20 (r22 menus): the message box in ONE measure (disc font widths = the drawing), 2-line pages, clipped (Xd22MsgBox)
@@ -295,7 +299,7 @@ function H.drawIn(me, L)
     local m = me.msg
     if okU and ui then
       local n
-      if m and m.text and not m.full then n = math.floor((m.t or 0) * (require("src.colosseum.battle.BattleApp").TYPE_SPEED or 50)) end
+      if m and m.text and not m.full and not m.whole26 then n = math.floor((m.t or 0) * (require("src.colosseum.battle.BattleApp").TYPE_SPEED or 50)) end -- xd40b26: whole26 = XD's battle line printed whole (Xd40Text)
       local okB = pcall(require("src.xd.Xd22MsgBox").draw, ui, m and m.text or "", n, ox, oy, s, { arrow = m and m.arrow41 or nil }) -- xd41m: a waiting page's arrow
       drawn22 = okB
     end
@@ -308,6 +312,7 @@ function H.drawIn(me, L)
   local msg = me.msg
   if msg and msg.text and not cmdUp and not drawn22 then
     local n = math.floor((msg.t or 0) * (require("src.colosseum.battle.BattleApp").TYPE_SPEED or 50))
+    if msg.whole26 then n = #msg.text end -- xd40b26: printed whole (Xd40Text)
     local text = msg.full and msg.text or msg.text:sub(1, n)
     do -- xd6: whole UTF-8 characters only (a cut e of POKeMON broke the draw)
       local okU, U8 = pcall(require, "utf8")
@@ -318,6 +323,7 @@ function H.drawIn(me, L)
   end
   -- the commands / the moves in the second bubble above the line
   local c = me.phase == "command" and me.cmd
+  if c and c.stage == "btarget" and package.loaded["src.xd.XdBag1"] and package.loaded["src.xd.XdBag1"].ON then g.setColor(1, 1, 1, 1); return true end -- xdbag2: the ball's foe pick = the boxes with the chosen foe's outlined (Xd48Hud.targetOf), no list
   if c and (c.stage == "bag" or c.stage == "btarget") then -- xd7: the ITEMS page (Battle19's bag stage: balls / medicine, counts)
     local list = c.stage == "btarget" and (c.bagItems or {}) or (c.items or {})
     local sel = c.stage == "btarget" and (c.bagSel or 1) or c.sel

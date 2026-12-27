@@ -123,7 +123,9 @@ function M.walk(ow, npc, dist, onDone)
     frames = require("src.import.Gen4Emotes").framesFor(def)
     local bw = def.gen5
     pcall(function()
-      require("src.core.Sound").play(Game.data, bw and "SEQ_SE_FLD_07" or "SEQ_SE_DP_DECIDE")
+      -- suite1: ow.game, not the bare global `Game` (never set in this
+      -- module's scope; the pcall swallowed the error and the bubble was silent)
+      require("src.core.Sound").play(ow.game and ow.game.data, bw and "SEQ_SE_FLD_07" or "SEQ_SE_DP_DECIDE")
     end)
   end
   if npc.buried then npc.buried, npc.hidden = nil, nil end

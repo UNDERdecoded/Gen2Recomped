@@ -338,7 +338,7 @@ return {
     [181] = { name = "Ampharos", index = 181, method = "evo", from = "Flaaffy", wildToo = { "tidewrack" } },
     [182] = { name = "Bellossom", index = 182, method = "wild", areas = { "timegrove" } },
     [183] = { name = "Marill", index = 183, method = "wild", areas = { "r1", "r4", "r5" } },
-    [184] = { name = "Azumarill", index = 184, method = "wild", areas = { "greenage" } },
+    [184] = { name = "Azumarill", index = 184, method = "wild", areas = { "greenage" }, alsoFrom = "Marill" }, -- cpdex1: greenage_river (SURF) is not in any room yet - the real route is MARILL Lv18 (plus/dex/DexAudit)
     [185] = { name = "Sudowoodo", index = 185, method = "disc_shadow" },
     [186] = { name = "Politoed", index = 186, method = "wild", areas = { "r5" } },
     [187] = { name = "Hoppip", index = 187, method = "wild", areas = { "r4" } },
@@ -447,7 +447,7 @@ return {
     [290] = { name = "Nincada", index = 301, method = "wild", areas = { "greenage", "r4" } },
     [291] = { name = "Ninjask", index = 302, method = "evo", from = "Nincada", wildToo = { "bloomvale" } },
     [292] = { name = "Shedinja", index = 303, method = "evo", from = "Nincada" },
-    [293] = { name = "Whismur", index = 370, method = "wild", areas = { "ru" } },
+    [293] = { name = "Whismur", index = 370, method = "wild", areas = { "ru" }, alsoParent = "Loudred" }, -- cpdex1: no room rolls RU's tables (the spur is not built) - the real route is a Day-Care egg from LOUDRED
     [294] = { name = "Loudred", index = 371, method = "wild", areas = { "ironhollow", "r7", "rustgate" } },
     [295] = { name = "Exploud", index = 372, method = "evo", from = "Loudred", wildToo = { "embersteppe" } },
     [296] = { name = "Makuhita", index = 335, method = "disc_shadow" },

@@ -638,7 +638,8 @@ return function(M)
           local nx, ny = x + f[1], y + f[2]
           if 0 <= nx and nx < t.w and 0 <= ny and ny < t.h then
             local other = cuts[vrf.cutkey(lay, nx, ny)]
-            if not (other ~= nil and other[1] ~= 0xFFFF) then
+            -- e3dsrel1: 3410f93 skips a cut neighbour only east/west/south (dy >= 0)
+            if not (other ~= nil and other[1] ~= 0xFFFF and (not S.v2 or f[2] >= 0)) then  -- e3dsrel1
               local g = t.cells[vrf.ck(nx, ny)]
               local lo = 0
               if g then
@@ -812,6 +813,9 @@ return function(M)
       local L, A = layouts[lid], M._ART[lid]
       local props = {}
       for _, c in pairs(voxel_props.cells_in(entries[lid])) do props[xy(c.x, c.y)] = true end
+      if S.v2 then  -- e3dsrel1: 3410f93 adds the cells of a beam on posts (voxel_props.beam_cells)
+        for _, c in pairs(voxel_props.beam_cells(entries[lid])) do props[xy(c[1], c[2])] = true end  -- e3dsrel1
+      end  -- e3dsrel1
       local keep = {}
       if M.alias_of(lid) then
         for c in M.ledge_cells(L):items() do keep[c] = true end

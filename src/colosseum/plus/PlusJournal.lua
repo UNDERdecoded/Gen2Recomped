@@ -74,7 +74,8 @@ function M.entries(c, store, tab, ctx)
     local qtype = q.type or "side"
     local st = store:quest(id)
     if not st and q.offer then
-      if ctx and ctx.cond then st = ctx.cond(q.offer) and "offered" or "locked" else st = "offered" end
+      if ctx and ctx.heard and not ctx.heard(id) then -- cpqflow1: not given yet (no mail arrived, its person not talked to): not listed (ux/QuestGivers)
+      elseif ctx and ctx.cond then st = ctx.cond(q.offer) and "offered" or "locked" else st = "offered" end
     end
     if qtype == want and st then
       local steps = {}
@@ -103,6 +104,42 @@ function M.entries(c, store, tab, ctx)
   return out
 end
 
+-- cpqflow1 (user 2026-12-27: "In a journal separate main quests and side quests"): each tab keeps its own type (entries()
+-- lists only quests whose type is the tab's - never mixed), its own colour (MAIN amber, SIDE sky blue: tab label, a band
+-- with the tab's header under the tabs, rows, the chosen quest's title) and its counts in the label: "MAIN done/known".
+M.TYPE_COL = { main = { 1, 0.70, 0.18 }, side = { 0.36, 0.80, 1 } }
+M.COUNT_EVERY = 0.5 -- seconds between recounts (the draw asks every frame)
+
+-- the done / known counts of a tab's quests (known = listed: started, or given and offered / locked) - pure, no people scan
+function M.counts(c, store, ctx)
+  local out = { main = { done = 0, known = 0 }, side = { done = 0, known = 0 } }
+  for id, q in pairs(c.quests or {}) do
+    local t = out[q.type or "side"]
+    if t then
+      local st = store:quest(id)
+      if not st and q.offer and not (ctx and ctx.heard and not ctx.heard(id)) then st = "offered" end
+      if st then t.known = t.known + 1; if st == "done" then t.done = t.done + 1 end end
+    end
+  end
+  return out
+end
+
+-- the tab bar's labels: MAIN / SIDE with their counts, the others as they are (cached COUNT_EVERY seconds)
+function M.tabLabels(c, store, ctx)
+  local now = (love and love.timer and love.timer.getTime and love.timer.getTime()) or os.clock()
+  local cc = M._countCache
+  if not cc or cc.c ~= c or cc.store ~= store or now - cc.t > M.COUNT_EVERY then
+    cc = { c = c, store = store, t = now, n = M.counts(c, store, ctx) }
+    M._countCache = cc
+  end
+  local out = {}
+  for name, ty in pairs(M.TAB_TYPE) do
+    local n = cc.n[ty]
+    if n then out[name] = ("%s %d/%d"):format(name, n.done, n.known) end
+  end
+  return out
+end
+
 -- round 3: the app's context for entries(): conditions through PlusField, people's status
 function M.ctx(session, f)
   local pf = session and session.field
@@ -113,9 +150,10 @@ function M.ctx(session, f)
     for _, q in pairs(c.quests or {}) do
       if q.where and q.where.room == room and q.where.label then return line(c, q.id, q.where.label) end
     end
-    return room
+    return (c.rooms and c.rooms[room] and c.rooms[room].title) or room -- cpqflow1: a + room's title, never its raw id ("in plus:sq15_wing" in run b)
   end
   return {
+    heard = function(qid) return require("src.colosseum.plus.ux.QuestGivers").heard(session.store, c, qid) end, -- cpqflow1
     cond = function(cnd) return pf:cond(cnd, f) end,
     why = function(cnd) return pf:condWhy(cnd, f) end,
     status = function(pp)
@@ -185,7 +223,7 @@ function M.attach(session, f)
     local orig = W.label
     W.label = function(w, id, ...)
       if id == M.ROW_M then return line(c(), "plus", "journal") or "JOURNAL" end
-      if id == M.DESC_M then return line(c(), "plus", "journal_desc") or "COLOSSEUM+ quests." end
+      if id == M.DESC_M then return line(c(), "plus", "journal_desc") or "HEART OF ORRE quests." end -- cprename1
       return orig(w, id, ...)
     end
   end
@@ -341,13 +379,25 @@ function M.draw(session, f, L)
   local th = ui:lineHeight(1)
   -- tabs
   local tx = 42
-  local gap = 22; do local sw = 0; for _, n in ipairs(M.TABS) do sw = sw + ui:textWidth(1, n) end; if 42 + sw + 22 * (#M.TABS - 1) > 608 then gap = math.max(8, math.floor((608 - 42 - sw) / (#M.TABS - 1))) end end -- weather2: 8 tabs fit the bar
-  local tsc = 1; do local sw = 0; for _, n in ipairs(M.TABS) do sw = sw + ui:textWidth(1, n) end; if 42 + sw + gap * (#M.TABS - 1) > 600 then tsc = math.max(0.4, (590 - 42 - gap * (#M.TABS - 1)) / sw) end end -- daynight1: 9+ tabs - the names shrink to fit the bar (WORLD / SIGNAL ...)
+  local labels = M.tabLabels(c, store, M.ctx(session, f)) -- cpqflow1: MAIN / SIDE carry their counts ("MAIN 3/12") and their own colour
+  local gap = 22; do local sw = 0; for _, n in ipairs(M.TABS) do sw = sw + ui:textWidth(1, labels[n] or n) end; if 42 + sw + 22 * (#M.TABS - 1) > 608 then gap = math.max(8, math.floor((608 - 42 - sw) / (#M.TABS - 1))) end end -- weather2: 8 tabs fit the bar
+  local tsc = 1; do local sw = 0; for _, n in ipairs(M.TABS) do sw = sw + ui:textWidth(1, labels[n] or n) end; if 42 + sw + gap * (#M.TABS - 1) > 600 then tsc = math.max(0.4, (590 - 42 - gap * (#M.TABS - 1)) / sw) end end -- daynight1: 9+ tabs - the names shrink to fit the bar (WORLD / SIGNAL ...)
   for i, name in ipairs(M.TABS) do
     local col = i == j.tab and GREEN or DIM
-    ui:text(1, name, tx, 112, { color = col, scale = tsc }) -- daynight1: (scale)
-    if i == j.tab then g.setColor(0.12, 0.94, 0, a); g.rectangle("fill", tx, 112 + th + 2, ui:textWidth(1, name) * tsc, 2) end -- daynight1: (x tsc)
-    tx = tx + ui:textWidth(1, name) * tsc + gap -- weather2: (was + 22) -- daynight1: (x tsc)
+    local tc = M.TYPE_COL[M.TAB_TYPE[name] or ""] -- cpqflow1: MAIN amber / SIDE sky blue, bright when chosen
+    if tc then col = i == j.tab and { tc[1], tc[2], tc[3], a } or { tc[1] * 0.6, tc[2] * 0.6, tc[3] * 0.6, a } end
+    local lab = labels[name] or name -- cpqflow1
+    ui:text(1, lab, tx, 112, { color = col, scale = tsc }) -- daynight1: (scale)
+    if i == j.tab then g.setColor(col[1], col[2], col[3], a); g.rectangle("fill", tx, 112 + th + 2, ui:textWidth(1, lab) * tsc, 2) end -- daynight1: (x tsc) -- cpqflow1: (the tab's colour, its label's width)
+    tx = tx + ui:textWidth(1, lab) * tsc + gap -- weather2: (was + 22) -- daynight1: (x tsc) -- cpqflow1: (label)
+  end
+  local tabCol = M.TYPE_COL[M.TAB_TYPE[M.TABS[j.tab]] or ""] -- cpqflow1: the MAIN / SIDE page's band under the tabs + its list marks
+  if tabCol then
+    g.setColor(tabCol[1], tabCol[2], tabCol[3], 0.16 * a); g.rectangle("fill", 30, 135, 580, math.floor(th * 0.8) + 4)
+    g.setColor(tabCol[1], tabCol[2], tabCol[3], 0.9 * a); g.rectangle("fill", 30, 135, 4, math.floor(th * 0.8) + 4)
+    local hdr = M.TAB_TYPE[M.TABS[j.tab]] == "main" and (line(c, "plus", "journal_main_hdr") or "MAIN STORY - the road the story takes")
+      or (M.TAB_TYPE[M.TABS[j.tab]] == "side" and (line(c, "plus", "journal_side_hdr") or "SIDE QUESTS - optional, at your pace")) or nil
+    if hdr then ui:text(1, hdr, 40, 137, { color = { tabCol[1], tabCol[2], tabCol[3], a }, scale = 0.8 }) end
   end
   if M.TABS[j.tab] == "SKY" or M.TABS[j.tab] == "WORLD" then -- weather2: the forecast (plus/weather/Weather2) -- daynight1: + WORLD (plus/daynight/DayNight)
     if M.TABS[j.tab] == "WORLD" then pcall(require("src.colosseum.plus.daynight.DayNight").drawJournal, session, f, ui, a, th) -- daynight1
@@ -371,7 +421,7 @@ function M.draw(session, f, L)
     return
   end
   -- the list
-  local y = 150
+  local y = tabCol and 162 or 150 -- cpqflow1: (below the MAIN / SIDE band)
   local ph = M.PLACEHOLDER[M.TABS[j.tab]]
   if ph then
     for _, l in ipairs(ui:wrap(1, line(c, "plus", ph) or "Nothing here yet.", 560) or {}) do ui:text(1, l, 42, y, { color = DIM }); y = y + th + 2 end
@@ -388,6 +438,7 @@ function M.draw(session, f, L)
     local q = list[i]
     local mark = q.state == "done" and "+" or (q.state == "locked" and "x" or (q.state == "offered" and "!" or (q.tracked and ">" or "-")))
     local col = i == j.sel and GREEN or WHITE
+    if tabCol and i ~= j.sel then col = q.state == "done" and DIM or { 0.55 + tabCol[1] * 0.45, 0.55 + tabCol[2] * 0.45, 0.55 + tabCol[3] * 0.45, a } end -- cpqflow1: (rows tinted in the tab's colour, done ones dim)
     local t = mark .. " " .. q.title
     while #t > 4 and ui:textWidth(1, t) > 255 do t = t:sub(1, -5) .. ".." end -- round 3: keep clear of the panel
     ui:text(1, t, 42, y, { color = col })
@@ -398,7 +449,7 @@ function M.draw(session, f, L)
   local q = list[j.sel]
   if q then
     local x, w = 310, 306
-    local yy = 150
+    local yy = tabCol and 162 or 150 -- cpqflow1
     local cut = false
     local function para(s, col)
       for _, l in ipairs(ui:wrap(1, s, w) or { s }) do
@@ -411,7 +462,7 @@ function M.draw(session, f, L)
         ui:text(1, l, x, yy, { color = col }); yy = yy + th + 2
       end
     end
-    para(q.title, GOLD)
+    para(q.title, tabCol and { tabCol[1], tabCol[2], tabCol[3], a } or GOLD) -- cpqflow1: (the title in the tab's colour)
     yy = yy + 4
     if q.giver then para("FROM  " .. tostring(q.giver), DIM) end
     if q.place then para("WHERE " .. tostring(q.place), DIM) end

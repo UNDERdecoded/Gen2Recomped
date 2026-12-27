@@ -782,7 +782,10 @@ function M.installA()
       return r
     end
   end
-  if E.pressA ~= M._aWrap then M._aPrev = E.pressA; E.pressA = M._aWrap end
+  -- cpwreck6: wrap ONCE per FieldEvents table. (Re-wrapping every tick put _aWrap back on top whenever another module wrapped
+  -- pressA after it - follow/Follow installs on the first tick with a player, which in a NEW GAME comes after the opening -
+  -- and then _aWrap -> that wrapper -> _aWrap ... : a stack overflow on every A press in the field.)
+  if E.pressA ~= M._aWrap and M._aE ~= E then M._aPrev = E.pressA; E.pressA = M._aWrap; M._aE = E end
 end
 
 -- jump2: no pad BUTTON jumps (LB is BUILD's THROW, RB its swing, X its menu, Y FLY, L3 / R3 its cycles): kept for the hook

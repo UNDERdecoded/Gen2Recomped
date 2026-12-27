@@ -230,6 +230,66 @@ local function rotN(b1, b2, b3, c, s)
   return q(rx), q(ny), q(rz)
 end
 
+-- league4 ZFIGHT-2 (user: "tables with cactuses ... flashing texture overlap", "and some others in the area"): a cut piece
+-- carries the disc's own coplanar layers - a decal / second material laid exactly on another face of the same model
+-- (the Pokemon Center / mart counters' panels, the crates' labels, a pot's base on its shelf), and an up-facing layer at
+-- its very base (a fountain's pool bottom, a case's foot plate, a stand's mat) that lies exactly ON the + room's floor.
+-- On the disc the draw order settles the tie; here the depth test flickers. The cut settles it the same way:
+--   * every up-facing triangle at the base (within M.ZBASE of the lowest point) is lifted M.ZLIFT u;
+--   * of two same-facing overlapping triangles in one plane (plus/zfight/ZScan, M.ZEPS apart at most) the LATER one (the
+--     disc's later draw - the layer on top) is pushed M.ZPUSH u along its normal.
+-- A fixed triangle gets vertices of its own (its neighbours do not stretch). verts = { { x, y, z, rest } } (0-based idx).
+P.ZFIX = true
+P.ZBASE, P.ZLIFT, P.ZEPS, P.ZPUSH = 0.06, 0.06, 0.03, 0.04
+P.stats.zfix = 0
+function P.zfix(verts, idx, baseY)
+  if not P.ZFIX or #idx < 3 then return 0 end
+  local list = {}
+  for i = 1, #idx - 2, 3 do
+    local a, b, c = verts[idx[i] + 1], verts[idx[i + 1] + 1], verts[idx[i + 2] + 1]
+    local ux, uy, uz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+    local vx, vy, vz = c[1] - a[1], c[2] - a[2], c[3] - a[3]
+    local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+    local l = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if l > 1e-6 then
+      nx, ny, nz = nx / l, ny / l, nz / l
+      list[#list + 1] = { a[1], a[2], a[3], b[1], b[2], b[3], c[1], c[2], c[3], nx = nx, ny = ny, nz = nz,
+        d = nx * a[1] + ny * a[2] + nz * a[3], area = l / 2, rank = 0, tag = i }
+    end
+  end
+  local push = {}
+  -- (the base: the disc's winding may face either way - a horizontal triangle at the base is lifted)
+  for _, t in ipairs(list) do
+    if math.abs(t.ny) > 0.95 and t[2] < baseY + P.ZBASE and t[5] < baseY + P.ZBASE and t[8] < baseY + P.ZBASE then
+      push[t.tag] = { 0, P.ZLIFT, 0 }
+    end
+  end
+  local okZ, ZS = pcall(require, "src.colosseum.plus.zfight.ZScan")
+  if okZ and #list > 1 then
+    local e0 = ZS.EPS_D
+    ZS.EPS_D = P.ZEPS
+    local okS, found = pcall(ZS.scan, list, { maxPairs = 100000 })
+    ZS.EPS_D = e0
+    if okS then
+      for _, p in ipairs(found or {}) do
+        local t = p[1].tag > p[2].tag and p[1] or p[2]
+        if not push[t.tag] then push[t.tag] = { t.nx * P.ZPUSH, t.ny * P.ZPUSH, t.nz * P.ZPUSH } end
+      end
+    end
+  end
+  local n = 0
+  for i, o in pairs(push) do
+    for k = 0, 2 do
+      local v = verts[idx[i + k] + 1]
+      verts[#verts + 1] = { v[1] + o[1], v[2] + o[2], v[3] + o[3], v[4] }
+      idx[i + k] = #verts - 1
+    end
+    n = n + 1
+  end
+  P.stats.zfix = P.stats.zfix + n
+  return n
+end
+
 -- g: P.geo; def: the piece record; opts.scale (multiplies def.scale)
 -- -> bytes, info { tris, verts, mats, bmin, bmax, pivot, matMap = { [new 1-based] = source 1-based } } | nil, why
 function P.cut(g, def, opts)
@@ -285,12 +345,15 @@ function P.cut(g, def, opts)
         local rest = bytes:sub(o + 13, o + 24) -- uv (8) + colour (4)
         local n1, n2, n3, n4 = byte(bytes, o + 25, o + 28)
         if yaw ~= 0 then n1, n2, n3 = rotN(n1, n2, n3, cy, sy) end
-        verts[#verts + 1] = f32le(x) .. f32le(y) .. f32le(z) .. rest .. char(n1, n2, n3, n4)
+        verts[#verts + 1] = { x, y, z, rest .. char(n1, n2, n3, n4) } -- league4: written after the z-fight pass (P.zfix)
       end
       idx[#idx + 1] = nv
     end
     cur.count = cur.count + 3
   end
+  local nFix = P.zfix(verts, idx, obn[2])
+  nvOut = #verts -- (the fixed triangles got vertices of their own)
+  for k, vv in ipairs(verts) do verts[k] = f32le(vv[1]) .. f32le(vv[2]) .. f32le(vv[3]) .. vv[4] end
   -- the file
   local isz = nvOut < 65536 and 2 or 4
   local nm, ntx = #mats, #m.textures
@@ -322,7 +385,7 @@ function P.cut(g, def, opts)
   P.stats.cuts = P.stats.cuts + 1
   P.stats.cutMs = P.stats.cutMs + ms
   return out, { tris = #tris, verts = nvOut, mats = nm, bmin = obn, bmax = obx, pivot = { ox, oy, oz }, matMap = matMap,
-    srcMin = bn, srcMax = bx, scale = sc, ms = ms }
+    srcMin = bn, srcMax = bx, scale = sc, ms = ms, zfix = nFix } -- league4: zfix = triangles set apart (P.zfix)
 end
 
 -- ---- collision shape of a placed piece ----------------------------------------------------------------

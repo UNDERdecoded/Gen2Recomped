@@ -74,6 +74,17 @@ C.THEMES[#C.THEMES + 1] = "cpol2" -- cpol2: polish 2 originals (quarry spur / co
 C.THEMES[#C.THEMES + 1] = "cpol4" -- cpol4: polish 4 originals (the isles' timber cliff stairs, the net shed; make_library_models_cpol4.py, data/models/library_cpol4.lua)
 C.THEMES[#C.THEMES + 1] = "raid31" -- legends31: the research camp's refractor + wall tent, the RAID BEACON (make_library_models_l31.py, data/models/library_l31.lua)
 C.THEMES[#C.THEMES + 1] = "ranger2" -- ranger2: the ranger posts' originals (the signal flare case; make_library_models_ranger2.py, data/models/library_ranger2.lua)
+C.THEMES[#C.THEMES + 1] = "league3" -- league3: Victory Road's timber shoring (make_library_models_league3.py, data/models/library_league3.lua)
+C.THEMES[#C.THEMES + 1] = "league4" -- league4: THE ORRE LEAGUE HALL - body, portal, dome, towers, grand stair, pylons (make_library_models_league4.py, data/models/library_league4.lua)
+C.THEMES[#C.THEMES + 1] = "league6" -- league6: THE HALL OF FAME - the mainframe, the healing machine, the data banks (make_library_models_league6.py, data/models/library_league6.lua)
+C.THEMES[#C.THEMES + 1] = "aerie" -- cpintro4: THE AERIE'S WRECK - breach (way in), hull section, rotor ring, tube dais, debris, console (make_library_models_cpintro4.py, data/models/library_cpintro4.lua; layout intro/CpiWreckLayout.lua)
+C.THEMES[#C.THEMES + 1] = "aerie2" -- cpaerie2: THE AERIE II moored over the Northreach - ship + detail, boarding lift, empty pod cradle, manifest holo table, record terminal (make_library_models_cpaerie2.py, data/models/library_cpaerie2.lua)
+C.THEMES[#C.THEMES + 1] = "aerie2b" -- cpaerie2b: RIMEWATCH STATION, the hunters' ice laboratory at the Aerie II's tether - station + detail, containment tank, server cabinets, tracking board (make_library_models_cpaerie2b.py, data/models/library_cpaerie2b.lua)
+C.THEMES[#C.THEMES + 1] = "brightvein" -- cpmine3: THE BRIGHTVEIN mine (chapter I9) - ore cart, points lever, shoring set, lantern, gold light crystals, spire, scar, prism mount, sun lens, crystal seal, harvest rig (make_library_models_i9.py, data/models/library_i9.lua)
+C.THEMES[#C.THEMES + 1] = "salvage" -- cpsalv2: SKYFALL CAMP - the AERIE rebuild's dry dock (hull + stages), camp kit, the furrow's puzzle pieces (make_library_models_salv.py, data/models/library_salv.lua)
+C.THEMES[#C.THEMES + 1] = "statues" -- cpstat1: STATUE PEDESTALS in eleven material families x round / square / tiered / ruin + brazier, light post (make_library_models_cpstat1.py, data/models/library_cpstat1.lua; plus/statue)
+C.THEMES[#C.THEMES + 1] = "crowns" -- cpplaces1: THE THREE CROWNS - the montage's own crown set pieces (library_cpworld3/4: perches, spikes, drifts, lightning mast, hunters' camp) as room pieces
+C.THEMES[#C.THEMES + 1] = "beastlands" -- cpplaces2: THE ROAMING LANDS - the intro / montage beast lands' trees, standing stones, ruins, boulders (library_cpworld2/3 at room size: data/models/library_cpplaces2.lua)
 C.KIT_PREFIX = "bk_"
 -- "picked": pieces made in the editor from the KIT picker's island (PropsBrowser hand-off), exported there
 C.ID = "^[%a_][%w_]*$"

@@ -365,7 +365,11 @@ local GEN3_MAX_LAND = 32
 -- footprint is 0 rows for 341 of them, 1 for one, and 5 and 6 for the two
 -- that are towers: Silph Co and the BATTLE TOWER.  Both now stand (48 -> 128,
 -- 64 -> 144); every other building in either region is unmoved.
-Structures.SHAPE_REV = "g3-event-islands-448"
+-- gen12-fence-flat-449 (voxfix3): Gen 1/2 ground north of a fence or a ledge
+-- no longer rises -- TileShape's sealed-pocket flood hops ledges, and Kanto's
+-- $39-over-$0E terrace rule skips the rail fence ($0E over $55). Bumped so a
+-- player's disk cache does not hand back the raised meshes.
+Structures.SHAPE_REV = "gen12-fence-flat-449"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:

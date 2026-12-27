@@ -211,7 +211,13 @@ function L:handle(msg)
     self.peerName = type(msg.name) == "string" and msg.name or self.peerName
     -- round 9: their COLOSSEUM+ block (nil: vanilla) and whether the Light layer would run
     self.peerPlus = Plus9().cleanHello(msg.plus)
+    if self.mode == "battle" and (self.myPlus ~= nil) ~= (self.peerPlus ~= nil) then -- onlmods2 (was onlmods1's "can't battle"): COLOSSEUM+ vs the original game battle under the ORIGINAL rules (ColoPlus9.classicBlock)
+      self.classic = true -- onlmods2: no Light layer, no + moves; both machines run the disc's BattleRules
+      local why = Plus9().classicBlock(self.mine, self.peerName) -- onlmods2: my + content the original game can't play
+      if why then return self:cancel(why) end
+    end
     self.lightOn = require("src.colosseum.online.ColoLight9").battleLight(self.myPlus, self.peerPlus, self.rules)
+    if self.classic then self.lightOn = false end -- onlmods2: the original rules, on both machines
     -- round 3: their battle model (a trainer model the disc has, else ours stands in)
     if type(msg.tm) == "string" and self.opts.knownModel and self.opts.knownModel(msg.tm) then self.peerModel = msg.tm end
   elseif t == "c_party" then
@@ -219,6 +225,13 @@ function L:handle(msg)
     local theirs = {}
     for i, p in ipairs(msg.mons) do
       local m, why = Codec.unpack(p, self.opts.data, { name = self.opts.speciesName })
+      if not m and type(p) == "table" and type(p.mv) == "table" then -- onlmods2: name a COLOSSEUM+ move this (original) game can't represent
+        for _, id in ipairs(p.mv) do
+          if Plus9().isPlusMove(id) and not (self.opts.data and self.opts.data.moves and self.opts.data.moves[id]) then
+            return self:cancel(("Their %s knows a HEART OF ORRE move the original game doesn't have. They can take it out of their party."):format(tostring(p.nm or ("POKeMON " .. i)))) -- cprename1
+          end
+        end
+      end
       if not m then return self:cancel(("Their POKeMON %d: %s"):format(i, tostring(why))) end
       if Codec.isShadow(m) then return self:cancel("They sent a SHADOW POKeMON.") end
       -- round 9: a Light block restores into a COLOSSEUM+ save only (ColoPlus9.restoreLight)
@@ -592,6 +605,19 @@ end
 -- Installed at run time (the game hosting a world: ColoWorld.hostWorld; the
 -- hub thread: ColoHubWorld.data), WorldHost.lua untouched.
 L.hostData = nil
+
+-- onlmods2: every move the host's (disc) data lacks is a COLOSSEUM+ move number
+function L.onlyPlusMovesMissing(p, data)
+  if not (type(p) == "table" and type(p.mv) == "table" and data and data.moves) then return false end
+  local okP, P9 = pcall(Plus9)
+  if not okP then return false end
+  for _, id in ipairs(p.mv) do
+    if not data.moves[id] and not P9.isPlusMove(id) then return false end
+  end
+  local okC = Codec.check(p)
+  return okC == true
+end
+
 function L.inspectColo(sess, from, msg)
   local t = msg.type
   if t == "c_party" then
@@ -599,6 +625,7 @@ function L.inspectColo(sess, from, msg)
     if type(mons) ~= "table" or #mons > 6 then return false, "bad party" end
     for i, p in ipairs(mons) do
       local ok, why = Codec.validate(p, L.hostData)
+      if not ok and why == "no such move" and L.onlyPlusMovesMissing(p, L.hostData) then ok = true end -- onlmods2: a COLOSSEUM+ move is the two players' business (the receiving game names it / refuses it), not a bad packet
       if not ok then return false, ("party slot %d: %s"):format(i, tostring(why)) end
       if Codec.isShadow(p) then return false, ("party slot %d: a SHADOW POKeMON"):format(i) end
     end

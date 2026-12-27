@@ -106,8 +106,13 @@ end
 -- The engine already took this view in one place -- a seam proxy is built with
 -- `passable = body.passable or body.hidden` -- so this is that rule applied
 -- where it was missing rather than a new one.
+-- gen3t1: AND SO IS AN INVISIBLE-TYPE OBJECT.  Gen 3's MOVEMENT_TYPE_INVISIBLE
+-- (NPC.gen3Hidden -- Route 119/120's Kecleon before the Devon Scope) is a
+-- live object the cartridge's DoesObjectCollideWithObjectAt never asks about
+-- invisibility for: it is unseen and it is in the way.  Only removeobject
+-- takes it away, and gen3Toggle clears gen3Hidden when it does.
 local function entityAbsent(e)
-  return e.hidden and not e.buried
+  return e.hidden and not e.buried and not e.gen3Hidden
 end
 Collision.entityAbsent = entityAbsent
 

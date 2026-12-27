@@ -109,12 +109,56 @@ function X.reverseChance(t, level, column)
   return t[r * 5 + c + 1] or 0
 end
 
+-- xdnat11 (NEXT CACHE candidate, switch XDNAT11F3 / X.MORE_FONTS, default OFF until the re-import round): start.dol
+-- also holds the fonts 3 (cell 18, at 0x355630 in the USA dol), 2 and 4 (cell 13): the same 0x18-byte header and 8-byte
+-- rows, but their first row is '!' (0x21; no space row), so UiAssets.findFonts' "space first" shape skips them. The
+-- money window (0xD8 / 0x102, message 0x434E = 0xFFFF 07 03 ..) prints in font 3 - a thinner, narrower digit face
+-- ("21,964" 56 px of glyph widths vs font 0's 65; ink 3 px higher). Only ids not found by findFonts, first block of each
+-- id (a later id-3 block at 0x3AEA94 is the Japanese table: codes 0x20, 0x3001, 0x4E00..). XD only (UiAssets untouched).
+X.MORE_FONTS = not (os.getenv and os.getenv("XDNAT11F3") == "0") -- xdnat11; xdre40: ON in XD cache v40 (was == "1", default off); XDNAT11F3=0 = off
+X.MORE_IDS = { [2] = true, [3] = true, [4] = true } -- xdnat11
+function X.moreFonts(dol, have) -- xdnat11: (pure) { id, cellW, cellH, count, glyphs = { [code] = { w, h, top, off } }, at }
+  local out = {}
+  if type(dol) ~= "string" then return out end
+  have = have or {}
+  local function u16(o) local a, b = byte(dol, o + 1, o + 2); return a * 256 + b end
+  for o = 0, #dol - 0x40, 4 do
+    if byte(dol, o + 1) == 0 then
+      local id, cw, ch = byte(dol, o + 2), byte(dol, o + 3), byte(dol, o + 4)
+      local count = u16(o + 8)
+      if X.MORE_IDS[id] and not have[id] and cw == ch and cw >= 8 and cw <= 40 and count >= 32 and count < 4096
+        and o + 0x18 + count * 8 < #dol then
+        local rows = o + 0x18
+        local data = rows + count * 8
+        local glyphs, ok, prev = {}, true, -1
+        for i = 0, count - 1 do
+          local r = rows + i * 8
+          local code, gw, gh, top, off = u16(r), byte(dol, r + 3), byte(dol, r + 4), byte(dol, r + 5), u16(r + 6)
+          if code <= prev or gw > cw + 2 or gh ~= ch or data + off + math.floor((gw + 1) / 2) * gh > #dol then ok = false; break end
+          prev = code
+          glyphs[code] = { w = gw, h = gh, top = top, off = data + off }
+        end
+        if ok and glyphs[0x41] and glyphs[0x30] then -- the English face: has 'A' and '0'
+          out[#out + 1] = { id = id, cellW = cw, cellH = ch, count = count, glyphs = glyphs, at = o }
+          have[id] = true
+        end
+      end
+    end
+  end
+  return out
+end
+
 -- the fonts: start.dol's, with the menu fonts' symbols (UiAssets / Ui17Import)
 function X.fonts(imp, dol)
   local U = require("src.colosseum.UiAssets")
   local TexCodec = require("src.colosseum.TexCodec")
   local out = {}
-  for _, f in ipairs(U.findFonts(dol)) do
+  local found = U.findFonts(dol) -- xdnat11
+  if X.MORE_FONTS then -- xdnat11: + fonts 2 / 3 / 4 (see X.moreFonts)
+    local have = {}; for _, f in ipairs(found) do have[f.id] = true end
+    for _, f in ipairs(X.moreFonts(dol, have)) do found[#found + 1] = f end
+  end
+  for _, f in ipairs(found) do -- xdnat11: was U.findFonts(dol)
     local src = dol
     pcall(function() src = require("src.colosseum.Ui17Import").extend(imp, f, dol) end)
     local rgba, W, H, boxes = U.fontAtlas(src, f)

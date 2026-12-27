@@ -44,6 +44,14 @@ local NO_FACE = 0xFFFE
 M.SIDE, M.DRAWN, M.UNIT2, M.LEVEL, M.WIDE = SIDE, DRAWN, UNIT2, LEVEL, WIDE
 M.BELT_SHIFT, M.BELT_MAX, M.EASE_SHIFT, M.EASE_MAX = BELT_SHIFT, BELT_MAX, EASE_SHIFT, EASE_MAX
 M.HEIGHT_MASK, M.NO_VARIANT, M.NONE16, M.NO_FACE = HEIGHT_MASK, NO_VARIANT, NONE16, NO_FACE
+-- e3ds4: 3410f93 tail tables (voxel_relief.c VoxelRelief_EdgeFill / _Under /
+-- _OpenAir) and the twin layouts that share fixes.
+M.EDGE_FMT, M.EDGE_BYTES = "<HBBhhh4H", 18                          -- e3ds4
+M.EDGES = { W = 1, E = 2, N = 4, S = 8 }
+M.EDGE_TOP, M.EDGE_WATER_SHIFT = 2, 4
+M.TWINS = { { "LAYOUT_ROUTE111_NO_MIRAGE_TOWER", "LAYOUT_ROUTE111" } }  -- (twin, first) in dict order
+M.UNDER_TAG, M.UNDER_FMT, M.UNDER_BYTES = "UNDR", "<HBBHH25h", 58
+M.OPEN_TAG, M.OPEN_BYTES = "OPEN", 2                                -- e3ds4
 
 local function ck(x, y) return y * 256 + x end
 local function unck(k) return k % 256, floor(k / 256) end
@@ -90,8 +98,9 @@ function M.parse(blob)
                      level = band(w, LEVEL) ~= 0, cells = cells }
   end
   local variants, cuts = {}, {}
+  local at  -- e3ds4: read on past the cuts (tail tables)
   if blob:sub(-4) == "CUTS" then
-    local at = py.unpack_from("<I", blob, #blob - 8)[1]
+    at = py.unpack_from("<I", blob, #blob - 8)[1]
     local nc = py.unpack_from("<HH", blob, at)
     local nv, ncut = nc[1], nc[2]
     at = at + 4
@@ -108,7 +117,39 @@ function M.parse(blob)
       at = at + 14
     end
   end
-  return { layouts = layouts, variants = variants, cuts = cuts }
+  -- e3ds4: 3410f93's tail tables after the cuts (absent in 3a1afea files):
+  -- "EDGE" edge fills, "UNDR" ground under raised floors, "OPEN" open-air
+  -- layouts. edges = array of 10-int arrays; under = {[cutkey] = {tile, wall,
+  -- 25 px}}; open_air = set {[layout] = true}.
+  local edges, under, open_air = {}, {}, {}                          -- e3ds4
+  if blob:sub(-4) == "CUTS" and blob:sub(at + 1, at + 4) == "EDGE" then
+    local n = py.unpack_from("<H", blob, at + 4)[1]
+    at = at + 8
+    for _ = 1, n do
+      edges[#edges + 1] = py.unpack_from(M.EDGE_FMT, blob, at)
+      at = at + M.EDGE_BYTES
+    end
+  end
+  if blob:sub(-4) == "CUTS" and blob:sub(at + 1, at + 4) == M.UNDER_TAG then
+    local n = py.unpack_from("<H", blob, at + 4)[1]
+    at = at + 8
+    for _ = 1, n do
+      local u = py.unpack_from(M.UNDER_FMT, blob, at)
+      local grid = {}
+      for j = 1, 25 do grid[j] = u[5 + j] end
+      under[cutkey(u[1], u[2], u[3])] = { u[4], u[5], grid }
+      at = at + M.UNDER_BYTES
+    end
+  end
+  if blob:sub(-4) == "CUTS" and blob:sub(at + 1, at + 4) == M.OPEN_TAG then
+    local n = py.unpack_from("<H", blob, at + 4)[1]
+    if n > 0 then
+      for _, l in ipairs(py.unpack_from("<" .. n .. "H", blob, at + 8)) do open_air[l] = true end
+    end
+    at = at + 8 + M.OPEN_BYTES * n
+  end
+  return { layouts = layouts, variants = variants, cuts = cuts, edges = edges, under = under,
+           open_air = open_air }                                     -- e3ds4
 end
 
 local CUT_DIR = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }
@@ -350,6 +391,37 @@ function M.pack(relief)
     local c = relief.cuts[k]
     tbl[#tbl + 1] = py.pack("<HBBHhHHBB", lay, x, y, c[1], c[2], c[3], c[4], c[5], c[6])
   end
+  -- e3ds4: 3410f93's tail tables, each only when it has rows (3a1afea reliefs have none)
+  local edges = relief.edges or {}                                   -- e3ds4
+  if #edges > 0 then
+    tbl[#tbl + 1] = "EDGE" .. py.pack("<HH", #edges, 0)
+    for _, e in ipairs(edges) do tbl[#tbl + 1] = py.pack_list(M.EDGE_FMT, e) end
+  end
+  local under = relief.under or {}
+  local ukeys = {}
+  for k in pairs(under) do ukeys[#ukeys + 1] = k end
+  if #ukeys > 0 then
+    -- sorted by (layout, y, x)
+    table.sort(ukeys, function(a, b)
+      local la, xa, ya = uncut(a)
+      local lb, xb, yb = uncut(b)
+      if la ~= lb then return la < lb end
+      if ya ~= yb then return ya < yb end
+      return xa < xb
+    end)
+    tbl[#tbl + 1] = M.UNDER_TAG .. py.pack("<HH", #ukeys, 0)
+    for _, k in ipairs(ukeys) do
+      local lay, x, y = uncut(k)
+      local u = under[k]
+      local vals = { lay, x, y, u[1], u[2] }
+      for j = 1, 25 do vals[5 + j] = max(-32768, min(32767, py.int(py.round(u[3][j])))) end
+      tbl[#tbl + 1] = py.pack_list(M.UNDER_FMT, vals)
+    end
+  end
+  local open_air = sorted_keys(relief.open_air or {})
+  if #open_air > 0 then
+    tbl[#tbl + 1] = M.OPEN_TAG .. py.pack("<HH", #open_air, 0) .. py.pack_list("<" .. #open_air .. "H", open_air)
+  end
   return blob .. table.concat(tbl) .. py.pack("<I", #blob) .. "CUTS"
 end
 
@@ -420,10 +492,101 @@ end
 
 local function int(v) return py.int(v) end
 
+-- e3ds4: a metatile of a layout's tilesets the console lays as water
+function M.is_water(entry, metatile)                                 -- e3ds4
+  local vc = S.import("voxel_cells")
+  local second = metatile >= vc.NUM_PRIMARY
+  local tileset = entry[second and "secondary_tileset" or "primary_tileset"]
+  local path = vc.ATTRIBUTES[tileset]
+  if path == nil then return false end
+  local tbl = vc.read_u16(path)
+  local i = metatile - (second and vc.NUM_PRIMARY or 0)
+  return i < #tbl and vc.WATER[band(tbl[i + 1], 0xFF)] ~= nil
+end
+
+-- e3ds4: a map's "edges" (the editor's edge fills) as relief.bin's rows
+function M.edge_rows(name, spec, index, entry)                       -- e3ds4
+  local rows = {}
+  for _, e in ipairs(isnull(spec.edges) and {} or spec.edges) do
+    local side = M.EDGES[tostring(isnull(e.edge) and "" or e.edge):upper()]
+    if side == nil or isnull(e.metatile) then
+      error(("ValueError: %s: edge fill needs an edge (W E N S) and a metatile"):format(name), 0)
+    end
+    local first, last = e.first, e.last
+    if isnull(first) then first, last = -1, -1
+    elseif isnull(last) then last = first end
+    local ms = e.metatile
+    if type(ms) ~= "table" then ms = { ms, ms, ms, ms } end
+    if #ms ~= 4 then error(("ValueError: %s: edge fill: one metatile or four"):format(name), 0) end
+    local m4 = {}
+    for q = 1, 4 do
+      if isnull(ms[q]) then error(("ValueError: %s: edge fill: one metatile or four"):format(name), 0) end
+      m4[q] = int(ms[q])
+    end
+    local flags = isnull(e.top) and 0 or M.EDGE_TOP
+    for q = 1, 4 do
+      if M.is_water(entry, m4[q]) then flags = bor(flags, lshift(1, M.EDGE_WATER_SHIFT + q - 1)) end
+    end
+    local top = e.top
+    if isnull(top) or top == 0 then top = 0 end
+    rows[#rows + 1] = { index, side, flags, int(min(first, last)), int(max(first, last)), int(top),
+                        m4[1], m4[2], m4[3], m4[4] }
+  end
+  return rows
+end
+
+-- e3ds4: the layout indices of the fixes' "open_air" list (a set)
+function M.open_air_layouts(fixes)                                   -- e3ds4
+  local names = fixes.open_air
+  if names == nil then names = {} end
+  if type(names) ~= "table" or names[json.KEYS] then
+    error("ValueError: open_air: a list of layout names", 0)
+  end
+  local out = {}
+  for _, name in ipairs(names) do
+    local index = type(name) == "string" and M.layout_index(name) or nil
+    if index == nil then error(("ValueError: open_air: %s is no layout"):format(tostring(name)), 0) end
+    out[index] = true
+  end
+  return out
+end
+
+-- e3ds4: the twins take the fixes of the first where they have none (dict(a, **b))
+local function with_twins(lays)                                      -- e3ds4
+  local keys, out = {}, {}
+  for _, k in ipairs(json.keys(lays)) do keys[#keys + 1] = k; out[k] = lays[k] end
+  for _, tw in ipairs(M.TWINS) do
+    local twin, first = tw[1], tw[2]
+    if out[first] ~= nil then
+      local a, b = out[first], out[twin] or json.object()
+      local merged, mk = {}, {}
+      for _, k in ipairs(json.keys(a)) do mk[#mk + 1] = k; merged[k] = a[k] end
+      for _, k in ipairs(json.keys(b)) do
+        if merged[k] == nil then mk[#mk + 1] = k end
+        merged[k] = b[k]
+      end
+      merged[json.KEYS] = mk
+      if out[twin] == nil then keys[#keys + 1] = twin end
+      out[twin] = merged
+    end
+  end
+  out[json.KEYS] = keys
+  return out
+end
+
 -- the fixes over a parsed relief, in place
 function M.apply(relief, fixes, report)
+  if S.v2 then                                                       -- e3ds4
+    relief.open_air = M.open_air_layouts(fixes)
+    if report then
+      local names = {}
+      for _, n in ipairs(fixes.open_air or {}) do names[M.layout_index(n)] = n end
+      for _, i in ipairs(sorted_keys(relief.open_air)) do report[#report + 1] = names[i] .. ": open air" end
+    end
+  end
   local pieces = fixes.pieces or {}
   local lays = fixes.layouts or {}
+  if S.v2 then lays = with_twins(lays) end                           -- e3ds4
   for _, name in ipairs(json.keys(lays)) do
     local spec = lays[name]
     local index = M.layout_index(name)
@@ -439,6 +602,12 @@ function M.apply(relief, fixes, report)
       if spec.base ~= nil then t.base = int(spec.base) end
       if spec.drawn ~= nil and spec.drawn ~= false and spec.drawn ~= json.null and spec.drawn ~= 0 then
         t.flags = bor(t.flags, DRAWN)
+      end
+      if S.v2 and spec.edges ~= nil then                             -- e3ds4
+        local kept = {}
+        for _, e in ipairs(relief.edges or {}) do if e[1] ~= index then kept[#kept + 1] = e end end
+        for _, r in ipairs(M.edge_rows(name, spec, index, entry)) do kept[#kept + 1] = r end
+        relief.edges = kept
       end
       if spec.belt ~= nil then
         local courses = floor(int(spec.belt) / 16)
@@ -472,6 +641,14 @@ function M.apply(relief, fixes, report)
                   if pc.metatile == m and pts == tileset_of(m)
                       and not (rect and not (rect[1] <= x and x < rect[3] and rect[2] <= y and y < rect[4])) then
                     local g = t.cells[ck(x, y)]
+                    -- e3ds4: a ledge stepped half a level or more keeps its lattice
+                    if S.v2 and cf.level == nil then                 -- e3ds4
+                      local lo, hi = 0, 0
+                      if g and #g > 0 then
+                        lo = min(g[1], g[5], g[21], g[25]); hi = max(g[1], g[5], g[21], g[25])
+                      end
+                      if hi - lo >= 8 then break end
+                    end
                     local lvl = cf.level
                     if lvl == nil then lvl = M.level_of(g) end
                     local out = {}
@@ -561,7 +738,8 @@ end
 -- the fixes over a relief.bin in the tree, in place
 function M.apply_file(path, fixes_path, quiet)
   local fixes = M.load_fixes(fixes_path)
-  if #json.keys(fixes.layouts or {}) == 0 then return end
+  if #json.keys(fixes.layouts or {}) == 0
+      and not (S.v2 and fixes.open_air and #fixes.open_air > 0) then return end  -- e3ds4
   local report = {}
   local relief = M.apply(M.parse(tree:must(path)), fixes, report)
   tree:write(path, M.pack(relief))

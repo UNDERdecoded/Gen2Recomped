@@ -115,6 +115,21 @@ local function http(url)
     local res = httpCh:demand(180)
     if type(res) ~= "table" then return nil, "the download did not answer in time" end
     if not res.ok then love.filesystem.remove(dest); return nil, res.err or "download failed" end
+  elseif cfg.transport == "https" then
+    -- e3ds2: LOVE 12's lua-https (HostShell's "https" transport, iOS): it
+    -- blocks only the calling thread, so this thread makes the call itself.
+    -- This branch was missing, so such a host could never fetch the assets.
+    local okReq, https = pcall(require, "https")
+    if not (okReq and type(https) == "table" and https.request) then
+      return nil, "lua-https is not available in the bake thread"
+    end
+    local okH, code, body = pcall(https.request, url, { method = "GET", headers = { ["User-Agent"] = cfg.userAgent } })
+    if not okH then return nil, tostring(code) end
+    code = tonumber(code) or 0
+    if code < 200 or code >= 300 or type(body) ~= "string" then
+      return nil, ("HTTP %d from %s"):format(code, url)
+    end
+    return body
   else
     return nil, cfg.transportWhy or "no network transport on this platform"
   end
@@ -255,6 +270,22 @@ local ok, err = xpcall(function()
     if not bytes then error({ code = "network", message = ("could not download %s (%s)"):format(name, tostring(why)) }) end
     trees[name] = bytes
   end
+  -- e3ds12: only the tree pictures' pin moved: write them and the stamp,
+  -- the bins stay as they are (BakeJob "trees" state)
+  if cfg.treesOnly then
+    local sha1 = hex(love.data.hash("sha1", rom))
+    rom, recipeBlob = nil, nil
+    love.filesystem.createDirectory("e3ds_voxel/trees")
+    love.filesystem.remove(DIR .. cfg.stampName)
+    for name, bytes in pairs(trees) do
+      assert(love.filesystem.write("e3ds_voxel/trees/" .. name, bytes))
+    end
+    assert(love.filesystem.write(DIR .. cfg.stampName, (cfg.stamp:gsub("{rom}", sha1))))
+    log("tree pictures fetched (%d), bins kept", #Bake.TREES)
+    progress(1, "done")
+    outCh:push({ kind = "done", rom = sha1 })
+    return
+  end
   progress(0.01, "Fetching Emerald 3DS's generator data")
   for _, rel in ipairs(Bake.ASSETS) do
     local bytes, why = fetch(rel, Bake.ASSET_COMMIT)
@@ -269,7 +300,9 @@ local ok, err = xpcall(function()
     rom = rom, recipe_blob = recipeBlob,
     inflate = function(bytes) return love.data.decompress("string", "zlib", bytes) end,
     fetch = fetch, progress = weighted(Bake), open = openPart,
+    evergrande = cfg.evergrande, added_blob = cfg.addedBlob,   -- e3ds5
   }
+  cfg.addedBlob = nil   -- e3ds5
   rom, recipeBlob = nil, nil    -- memory: Bake.run drops job.rom once read
   local sizes = Bake.run(job)
   job = nil

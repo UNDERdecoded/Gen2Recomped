@@ -104,9 +104,9 @@ return {
       area = "broodworks", chapter = "I5", gate = "Dakim beaten (2678) + the Day-Care open (I4)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "broodworks", quest = "MQH" },
     { id = "sh44", species = 283, dex = 258, name = "Mudkip", level = 38, holder = "Admin Thessaly (Cipher Brood Unit)", side = "cipher",
       area = "broodworks", chapter = "I5", gate = "Dakim beaten (2678) + the Day-Care open (I4)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "broodworks", quest = "MQH" },
-    { id = "sh45", species = 151, dex = 151, name = "Mew", level = 74, holder = "the Collector", side = "collector",
-      area = "crawler", chapter = "E13", gate = "E2-E8 major beats", moves = "boss", purify = "sealed", legend = true, quest = "LQ17", copies = "per_player", nuz = "crawler" },
-    { id = "sh46", species = 150, dex = 150, name = "Mewtwo", level = 78, holder = "Captain Vane (the retrieval team)", side = "collector",
+    { id = "sh45", species = 151, dex = 151, name = "Mew", level = 41 --[[cpcred1: was 74]], holder = "the Collector", side = "collector",
+      area = "crawler", chapter = "E13", gate = "before the credits: Mt. Battle's story (1071) + HM02 + badge 2 (cpcred1)", moves = "boss", purify = "sealed", legend = true, quest = "LQ17", copies = "per_player", nuz = "crawler" },
+    { id = "sh46", species = 150, dex = 150, name = "Mewtwo", level = 46 --[[cpcred1: was 78]], holder = "Captain Vane (the retrieval team)", side = "collector",
       area = "glasslab", chapter = "E14", gate = "E13 done", moves = "boss", purify = "sealed_radiant", legend = true, quest = "LQ18", copies = "per_player", nuz = "glasslab" },
     -- UMBRAL round 1 (2026-12-18): chapter E17 THE UMBRAL WORKS (COLOSSEUM_PLUS.md 21), the remnant's dark lab under the
     -- Cipher Lab's mesa: floor B1's holders (B2 / B3 rows come with their rooms). Gen 1-2 species (index = dex).
@@ -378,13 +378,13 @@ return {
     -- rayquaza5 (31.14): chapter E13 THE COLLECTOR's sand-crawler - appended after the last row (sh140, read right before writing).
     -- ELECTABUZZ / KINGLER / SLAKING / AMPHAROS: not a Shadow anywhere else (roster / legendaries / starters / the disc's 48 -
     -- kit rayquaza5 lua5/cand5.lua) - one Shadow per species. The Collector's SHADOW MEW stays sh45.
-    { id = "sh141", species = 125, dex = 125, name = "Electabuzz", level = 66, holder = "Crawler scout Nix (the SCOURED FLATS; E13)", side = "collector",
+    { id = "sh141", species = 125, dex = 125, name = "Electabuzz", level = 35 --[[cpcred1: was 66]], holder = "Crawler scout Nix (the SCOURED FLATS; E13)", side = "collector",
       area = "crawler", chapter = "E13", gate = "E2-E8 major beats + E17 done (the SHIPPING LEDGER): THE SCOURED FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "crawler" },
-    { id = "sh142", species = 99, dex = 99, name = "Kingler", level = 67, holder = "Deckhand Rook (the crawler's cargo hold; E13)", side = "collector",
+    { id = "sh142", species = 99, dex = 99, name = "Kingler", level = 36 --[[cpcred1: was 67]], holder = "Deckhand Rook (the crawler's cargo hold; E13)", side = "collector",
       area = "crawler", chapter = "E13", gate = "E2-E8 major beats + E17 done (the SHIPPING LEDGER): THE SCOURED FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "crawler" },
-    { id = "sh143", species = 366, dex = 289, name = "Slaking", level = 70, holder = "Brask (the crawler's engine deck; E13)", side = "cipher",
+    { id = "sh143", species = 366, dex = 289, name = "Slaking", level = 38 --[[cpcred1: was 70]], holder = "Brask (the crawler's engine deck; E13)", side = "cipher",
       area = "crawler", chapter = "E13", gate = "E2-E8 major beats + E17 done (the SHIPPING LEDGER): THE SCOURED FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "crawler" },
-    { id = "sh144", species = 181, dex = 181, name = "Ampharos", level = 70, holder = "Vesk (the crawler's top deck; E13)", side = "cipher",
+    { id = "sh144", species = 181, dex = 181, name = "Ampharos", level = 38 --[[cpcred1: was 70]], holder = "Vesk (the crawler's top deck; E13)", side = "cipher",
       area = "crawler", chapter = "E13", gate = "E2-E8 major beats + E17 done (the SHIPPING LEDGER): THE SCOURED FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "crawler" },
     -- kyogre10 (KYOGRE r10, TIDEWRACK ATOLL): APPENDED after the last row (sh144, read right before writing); KINGDRA not in the
     -- disc's 48 or any + row (grepped) - one Shadow per species. Fielded by SALVAGER DREDGE in the atoll's sea cave (tw).
@@ -411,9 +411,9 @@ return {
     -- rayquaza7 (31.18): chapter E14 THE GLASS LABYRINTH - APPENDED after the last row (sh151, read right before writing).
     -- NIDOKING / ESPEON: not a Shadow anywhere else (roster / legendaries / starters / the disc's 48 - kit rayquaza7
     -- lua5/cand7.lua) - one Shadow per species. The Collector's retrieval team; VANE's SHADOW MEWTWO stays sh46 (LQ18).
-    { id = "sh152", species = 34, dex = 34, name = "Nidoking", level = 72, holder = "Tracker Rhet (the Glass Labyrinth's gate; E14)", side = "collector",
+    { id = "sh152", species = 34, dex = 34, name = "Nidoking", level = 43 --[[cpcred1: was 72]], holder = "Tracker Rhet (the Glass Labyrinth's gate; E14)", side = "collector",
       area = "glasslab", chapter = "E14", gate = "E13 done (SUBJECT 150's tank): THE GLASS FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "glasslab" },
-    { id = "sh153", species = 196, dex = 196, name = "Espeon", level = 74, holder = "Psychic Cela (the Glass Labyrinth's folding room; E14)", side = "collector",
+    { id = "sh153", species = 196, dex = 196, name = "Espeon", level = 44 --[[cpcred1: was 74]], holder = "Psychic Cela (the Glass Labyrinth's folding room; E14)", side = "collector",
       area = "glasslab", chapter = "E14", gate = "E13 done (SUBJECT 150's tank): THE GLASS FLATS off R1", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "glasslab" },
     -- postgame7 (COLOSSEUM_PLUS.md 4 SQ56): E14's side quest HUNTER'S BOUNTY, the SCORCH WASH - APPENDED after the last row
     -- (sh153, read right before writing). TAUROS / SNORLAX: not a Shadow anywhere else (roster / legendaries / starters / the
@@ -464,5 +464,49 @@ return {
       area = "raids", chapter = "E12", gate = "the credits", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "raids" },
     { id = "sh168", species = 242, dex = 242, name = "Blissey", level = 64, holder = "none - a SHADOW RAID boss (the RAID BEACON)", side = "raid",
       area = "raids", chapter = "E12", gate = "the credits", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "raids" },
+    -- cpmine2: chapter I9 THE BRIGHTVEIN (Cipher's crystal mine under R4; trainers/i9.lua) - APPENDED after the last row (sh168,
+    -- read right before writing). PHANPY / MACHOP / ARON / NINCADA / GEODUDE / DUSKULL / KIRLIA / SHUPPET / ANORITH: a Shadow
+    -- nowhere else in the + data (tests/colosseum_cpmine2_test.lua); the disc's own rows are checked at run time (ShadowUnique).
+    { id = "sh169", species = 231, dex = 231, name = "Phanpy", level = 45, holder = "Surveyor Holt (R16 checkpoint)", side = "cipher",
+      area = "r16", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "r16" },
+    { id = "sh170", species = 66, dex = 66, name = "Machop", level = 46, holder = "Runner Pik (claim yard)", side = "cipher",
+      area = "i9_claim", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh171", species = 382, dex = 304, name = "Aron", level = 46, holder = "Hauler Brisco (B1)", side = "cipher",
+      area = "i9_workings", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh172", species = 301, dex = 290, name = "Nincada", level = 47, holder = "Harvester Lisk (B1)", side = "cipher",
+      area = "i9_workings", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh173", species = 74, dex = 74, name = "Geodude", level = 47, holder = "Mine guards Tanner & Osk (B1)", side = "cipher",
+      area = "i9_workings", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh174", species = 361, dex = 355, name = "Duskull", level = 48, holder = "Harvester Voska (B1 haulage)", side = "cipher",
+      area = "i9_haulage", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh175", species = 393, dex = 281, name = "Kirlia", level = 48, holder = "Scientist Aurien (B1 haulage)", side = "cipher",
+      area = "i9_haulage", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    -- cpmine3: B2 THE GLOWING GALLERIES / THE FAR GALLERY (plus:i9_galleries, plus:i9_gallery2) - SHUPPET / ANORITH / LILEEP
+    { id = "sh176", species = 377, dex = 353, name = "Shuppet", level = 49, holder = "Drill foreman Korvo (B2 galleries)", side = "cipher",
+      area = "i9_galleries", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh177", species = 390, dex = 347, name = "Anorith", level = 49, holder = "Crystal cutter Maeve (B2 far gallery)", side = "cipher",
+      area = "i9_gallery2", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh178", species = 388, dex = 345, name = "Lileep", level = 48, holder = "Harvester Dunn (B2 galleries)", side = "cipher",
+      area = "i9_galleries", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    -- cpsalv2: chapter SV SKYFALL (rebuilding the AERIE; trainers/salv.lua). Ids are positions (coordinator 2026-12-26: the next free
+    -- row at the moment of the edit). VIGOROTH / PRIMEAPE are a Shadow nowhere else (tests/colosseum_cpsalv2_test.lua).
+    { id = "sh179", species = 365, dex = 288, name = "Vigoroth", level = 46, holder = "Scrapking Judd (the Glass Narrows)", side = "scrappers",
+      area = "salv_narrows", chapter = "SV", gate = "Skyfall (the wreck done + disc 1086)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "salv" },
+    { id = "sh180", species = 57, dex = 57, name = "Primeape", level = 45, holder = "Cutter Rane (the Long Furrow)", side = "board",
+      area = "salv_trench", chapter = "SV", gate = "Skyfall (the wreck done + disc 1086)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "salv" },
+    -- cpmine4: THE BRIGHTVEIN's deep levels (B3 THE DROWNED SEAM, B4 THE WORKS, B5 THE HEARTVEIN; trainers/i9.lua) - the next free rows
+    -- at the edit. CHINCHOU / KABUTO / DROWZEE / PUPITAR / VIBRAVA / METAGROSS are a Shadow nowhere else (tests/colosseum_cpmine4_test.lua).
+    { id = "sh181", species = 170, dex = 170, name = "Chinchou", level = 49, holder = "Pump tech Oda (B3 drowned seam)", side = "cipher",
+      area = "i9_seam", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh182", species = 140, dex = 140, name = "Kabuto", level = 49, holder = "Pump tech Sall (B3 drowned seam)", side = "cipher",
+      area = "i9_seam", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh183", species = 96, dex = 96, name = "Drowzee", level = 50, holder = "Scientist Vell (B4 press hall)", side = "cipher",
+      area = "i9_press", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh184", species = 247, dex = 247, name = "Pupitar", level = 51, holder = "Refinery foreman Gramm (B4 cradle hall)", side = "cipher",
+      area = "i9_cradles", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh185", species = 333, dex = 329, name = "Vibrava", level = 52, holder = "Refiner-admin Cairn (B5 Heartvein)", side = "cipher",
+      area = "i9_heart", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    { id = "sh186", species = 400, dex = 376, name = "Metagross", level = 54, holder = "Refiner-admin Cairn (B5 Heartvein, the ace)", side = "cipher",
+      area = "i9_heart", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
   },
 }

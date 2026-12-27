@@ -35,6 +35,8 @@ M.JOINS = {
   ["plus:road_r11"] = { ends = { b = { room = "plus:saltwind_cove", key = "r11:cove_west" } }, flip = { [5] = true }, vista = "a" }, -- postgame15: R11 THE COAST ROAD: Phenac (a, native) -> Saltwind Cove's west gate
   ["plus:road_r12"] = { ends = { b = { room = "plus:e6_camp", key = "r12:camp_east" } }, flip = { [5] = true }, vista = "a" }, -- postgame15: R12 THE HIGHMESA CLIMB: Agate (a, native) -> the Windward Camp's east gate
   ["plus:road_r14"] = { ends = { a = { room = "plus:road_r1", key = "r14:to_road_r14" }, b = { room = "plus:e14_flats", key = "r14:flats_south" } }, flip = { [5] = true }, vista = "none" }, -- postgame15: R14 THE GLASS FLATS: R1's mouth -> the labyrinth flats (both + places, as R13)
+  ["plus:road_r15"] = { ends = { a = { room = "plus:road_r1", key = "r15:to_road_r15" }, b = { room = "plus:aerie_ruins", key = "r15:ruins_east" } }, flip = { [5] = true }, vista = "none" }, -- cpcred1: R15 THE CRASH ROAD: R1's mouth -> THE AERIE WRECK's ruins (both + places, as R14)
+  ["plus:road_r16"] = { ends = { a = { room = "plus:road_r4", key = "r16:to_road_r16" }, b = { room = "plus:i9_claim", key = "r16:claim_south" } }, flip = { [5] = true }, vista = "none" }, -- cpmine2: R16 THE BRIGHTVEIN CUT: R4's mouth -> the BRIGHTVEIN's claim yard (both + places, as R15)
 }
 function M.joinOf(st) local n = st and st.f and st.f.rec and st.f.rec.name; return n and M.JOINS[n] or nil, n end
 

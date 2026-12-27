@@ -407,7 +407,7 @@ function M.convert(bytes, opts)
               verts = {}, diffuse = { toSrgb(f[1]) * 255, toSrgb(f[2]) * 255, toSrgb(f[3]) * 255, (f[4] or 1) * 255 },
               texture = tex and { name = tex.name, wrapS = tex.wrapS, wrapT = tex.wrapT } or nil,
               translucent = mat.alphaMode == "BLEND",
-              renderMode = 4, -- DIFFUSE: lit by the model's light set (rec.lights) like the disc's people
+              renderMode = (type(mat.name) == "string" and mat.name:find("^lib_cph2_.-_[gv][le][oi][wn]$")) and 0 or 4, -- DIFFUSE: lit by the model's light set (rec.lights) like the disc's people -- cphome2: a gem's *_glow / *_vein material = unlit (shines at night too)
               cull = 0, -- both faces drawn (Blender's winding vs GX cull mapping: see CmdlMesh)
               skin = skinned and {} or nil,
             }

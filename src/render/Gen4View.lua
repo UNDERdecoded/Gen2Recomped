@@ -366,7 +366,10 @@ function Gen4View:follow(x, z, facing, baseY)
     local d = tonumber(scripted.distance) or 666.9
     local e = rad(tonumber(scripted.pitch) or 45)
     local o = scripted.offset or { 0, 0, 0 }
-    local tx, ty, tz = x + (o[1] or 0), baseY + (o[2] or 0), z + (o[3] or 0)
+    -- (`baseY` given: the offset's y is from that height, not the floor under
+    -- the followed point -- the Elite Four's ride camera, Gen5GymFx -- bwlifts4)
+    local by = tonumber(scripted.baseY) or baseY  -- bwlifts4
+    local tx, ty, tz = x + (o[1] or 0), by + (o[2] or 0), z + (o[3] or 0)  -- bwlifts4
     -- (and a yaw, which only BW's door camera records give: Gen5BuildingAnim)
     self.yaw = -rad(tonumber(scripted.yaw) or 0)
     self.x, self.y, self.z = tx - sin(self.yaw) * cos(e) * d, ty + sin(e) * d, tz + cos(self.yaw) * cos(e) * d

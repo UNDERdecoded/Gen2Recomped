@@ -121,9 +121,10 @@ function M.scan(list, opts)
   end
   local found, total = {}, 0
   local maxPairs = opts.maxPairs or 200
-  local seen = {}
   local CELL = M.CELL
-  local nList = #list + 1
+  -- -- tfail1: no global `seen` hash of pair keys (it made tidewrack_atoll's 155k triangles take ~110 s). A pair is
+  -- tested only in the ONE grid cell holding the min corner of its two in-plane boxes' overlap, and only if those boxes
+  -- overlap with positive width both ways (else the clipped area is 0, never > MIN_AREA). Same pairs, same totals.
   for _, b in pairs(buckets) do
     -- this bucket and the next offset bucket up (planes EPS_D apart fall into neighbours)
     local t0 = b[1]
@@ -134,20 +135,23 @@ function M.scan(list, opts)
     if #all > 1 then
       -- in-plane grid (cells keyed by one number)
       local grid = {}
-      for _, t in ipairs(all) do
+      local nb = #b                                   -- tfail1: all[1..nb] = this bucket, the rest = the one above
+      local U0, U1, V0, V1 = {}, {}, {}, {}           -- tfail1
+      for ti, t in ipairs(all) do                     -- tfail1
         local u0, u1 = min(t[i], t[3 + i], t[6 + i]), max(t[i], t[3 + i], t[6 + i])
         local v0, v1 = min(t[j], t[3 + j], t[6 + j]), max(t[j], t[3 + j], t[6 + j])
+        U0[ti], U1[ti], V0[ti], V1[ti] = u0, u1, v0, v1  -- tfail1
         for cu = floor(u0 / CELL), floor(u1 / CELL) do
           for cv = floor(v0 / CELL), floor(v1 / CELL) do
             local c = cu * 65536 + cv
             local g = grid[c]
             if not g then g = {}; grid[c] = g end
-            for _, u in ipairs(g) do
-              local lo, hi = t.idx, u.idx
-              if lo > hi then lo, hi = hi, lo end
-              local pk = lo * nList + hi
-              if not seen[pk] then
-                seen[pk] = true
+            for _, ui in ipairs(g) do                 -- tfail1: g holds indexes into all
+              -- two of the bucket above meet in that bucket's own pass -- tfail1
+              local ou0, ov0 = max(u0, U0[ui]), max(v0, V0[ui])  -- tfail1
+              if (ti <= nb or ui <= nb) and ou0 < min(u1, U1[ui]) and ov0 < min(v1, V1[ui])
+                and floor(ou0 / CELL) == cu and floor(ov0 / CELL) == cv then  -- tfail1
+                local u = all[ui]                     -- tfail1
                 if abs(u.d - t.d) <= M.EPS_D and t.nx * u.nx + t.ny * u.ny + t.nz * u.nz > M.SAME
                   -- two blended (translucent) surfaces never fight: no depth write, drawn in a fixed order
                   and not (t.xlu and u.xlu) and not (opts.skip and opts.skip(t, u))
@@ -161,7 +165,7 @@ function M.scan(list, opts)
                 end
               end
             end
-            g[#g + 1] = t
+            g[#g + 1] = ti                            -- tfail1
           end
         end
       end

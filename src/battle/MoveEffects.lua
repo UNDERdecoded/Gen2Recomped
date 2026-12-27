@@ -1655,14 +1655,7 @@ MoveEffects.DRAIN = {
   EFFECT_DREAM_EATER = true,
 }
 
-function MoveEffects.weatherModifier(weather, moveType, effect)
-  if not weather then return 1 end
-  local byType = Effects.WEATHER_TYPE_MODIFIERS[weather]
-  if byType and byType[moveType] then return byType[moveType] end
-  local byMove = Effects.WEATHER_MOVE_MODIFIERS[weather]
-  if byMove and byMove[effect] then return byMove[effect] end
-  return 1
-end
+-- small2: removed dead MoveEffects.weatherModifier (no callers; read an undefined Effects table)
 
 function MoveEffects.hitCount(effect, random)
   if effect == "EFFECT_MULTI_HIT" then
@@ -1702,7 +1695,7 @@ MoveEffects.STAT_NAMES = {
   accuracy = Strings.source("ACCURACY"), evasion = Strings.source("EVASION"),
 }
 
--- Stages clamp at ±6 (BattleCommand_StatUp's .CantRaise / .CantLower).
+-- Stages clamp at Â±6 (BattleCommand_StatUp's .CantRaise / .CantLower).
 MoveEffects.MAX_STAGE = 6
 
 

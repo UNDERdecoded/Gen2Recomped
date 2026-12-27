@@ -10,7 +10,9 @@
 -- THE FLOOR TABLE (common_rel; its prolog stores it in the DOL's slot
 -- FLOOR_SLOT, the row count through slot - 4; start.dol 0x80123198 walks it
 -- by +0x02 to find a room): 0x40-byte rows,
---   +0x00 u8 the area   +0x01 u8 ?   +0x02 u16 THE ROOM ID (the id the
+--   +0x00 u8 the area   +0x01 u8 THE KIND (xdre40: kept as floor.kind -> rec.field.kind; start.dol 0x801230D0 /
+--   XdNat12 gate 3: 1 = a field room, 2 = M1_water_colo / M2_earth_colo + battle stages 0x1F4+, 5/6/7 the 0x384+ floors)
+--   +0x02 u16 THE ROOM ID (the id the
 --   interaction table, warps and scripts use)
 --   +0x08 ADDR32 the room info slot   +0x0C ADDR32 the CHARACTERS record
 --   +0x10 ADDR32 the ENTRY POINTS record   +0x14 ADDR32 the BOXES record
@@ -68,7 +70,7 @@ function F.floors(commonRel)
   for i = 0, n - 1 do
     local o = off + i * F.ROW
     local rid = u16(commonRel, o + 2)
-    out[rid] = { rid = rid, row = i, area = commonRel:byte(o + 1), info = ptr[o + 8], npcs = ptr[o + 0x0C],
+    out[rid] = { rid = rid, row = i, area = commonRel:byte(o + 1), kind = commonRel:byte(o + 2), info = ptr[o + 8], npcs = ptr[o + 0x0C], -- xdre40: + kind (+0x01)
       entries = ptr[o + 0x10], boxes = ptr[o + 0x14], giri = u32(commonRel, o + 0x2C), w18 = u32(commonRel, o + 0x18) }
     count = count + 1
   end

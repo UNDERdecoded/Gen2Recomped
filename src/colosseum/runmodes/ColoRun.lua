@@ -749,9 +749,23 @@ function M.linkSummary(shop)
     for k, v in pairs(rm.random) do if v then keys[#keys + 1] = k end end
     table.sort(keys)
     s.rnd = tostring(require("src.runmodes.RunModes").hash(rm.seed, table.concat(keys, ",")))
+    s.rs = require("src.runmodes.SeedCode").orreLinkSig(rm) -- onlmods4
   end
+  if next(s) then s.rsv = 1 end -- onlmods4: this build gates link trades / battles on the DATA signature only (M.dataLinkAllowed)
   return next(s) and s or nil
 end
+
+-- onlmods4: may two runs link-trade / link-battle? The cartridge games' rule (SeedCode.linkOk): only a
+-- randomizer DATA difference splits them (SeedCode.ORRE_DATA_KEYS; none today), picks never do. An older
+-- build's summary (no rsv) keeps the old rule (it refuses us on its side anyway). Co-op (ColoCoop11) still
+-- uses M.linkAllowed: there the partner fights beside the host's run.
+function M.dataLinkAllowed(a, b)
+  local newA = a == nil or (type(a) == "table" and a.rsv ~= nil)
+  local newB = b == nil or (type(b) == "table" and b.rsv ~= nil)
+  if not (newA and newB) then return M.linkAllowed(a, b) end
+  return (type(a) == "table" and a.rs or nil) == (type(b) == "table" and b.rs or nil)
+end
+M.DATA_GATE_TEXT = "The other player's randomizer changes the game's data (another SEED CODE): you can see each other, but trades and battles need the same code."
 
 -- may two runs link-battle? A randomized run only with the same randomizer (seed + options)
 function M.linkAllowed(a, b)
@@ -776,9 +790,9 @@ function M.wrapLink(L)
     return o(self, msg)
   end end)
   wrap(L, "handle", function(o) return function(self, msg)
-    if type(msg) == "table" and msg.type == "c_hello" and self.mode == "battle" then
-      local okA = M.linkAllowed(M.linkSummary(), msg.rm)
-      if not okA then M.stats.linkGated = M.stats.linkGated + 1; return self:cancel(M.GATE_TEXT) end
+    if type(msg) == "table" and msg.type == "c_hello" and (self.mode == "battle" or self.mode == "trade") then -- onlmods4: trades too, data rule
+      local okA = M.dataLinkAllowed(M.linkSummary(), msg.rm)
+      if not okA then M.stats.linkGated = M.stats.linkGated + 1; return self:cancel(M.DATA_GATE_TEXT) end
     end
     return o(self, msg)
   end end)

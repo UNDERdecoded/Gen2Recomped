@@ -37,6 +37,35 @@ function WorldUi.nav(game, index, rows)
   return i
 end
 
+-- onlmods5: cut to w pixels with ".." (on a UTF-8 character boundary)
+function WorldUi.cut(st, s, w)
+  s = tostring(s or "")
+  if st:width(s) <= w then return s end
+  local out = ""
+  for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+    if st:width(out .. ch .. "..") > w then break end
+    out = out .. ch
+  end
+  return out .. ".."
+end
+
+-- onlmods5: a label + right-hand value in `avail` pixels: the value gets the room the label leaves (at
+-- least half), shortened the place way first (PlaceNames.shorten), then cut; the label is cut last
+function WorldUi.fitRow(st, label, value, avail)
+  label = tostring(label or "")
+  if value == nil then return WorldUi.cut(st, label, avail), nil end
+  local v = tostring(value)
+  local gap = 8
+  local vmax = math.max(math.floor(avail * 0.5), avail - st:width(label) - gap)
+  if st:width(v) > vmax then
+    local okP, sv = pcall(function()
+      return require("src.online.PlaceNames").shorten(v, function(s) return st:width(s) <= vmax end)
+    end)
+    v = (okP and sv) or WorldUi.cut(st, v, vmax)
+  end
+  return WorldUi.cut(st, label, avail - st:width(v) - gap), v
+end
+
 -- a framed list: title on top, one row per line, cursor on `index`.
 -- rows = { { label = "TRADE", value = "8" (right-aligned), disabled = bool } }
 function WorldUi.drawList(st, x, y, w, rows, index, title, opts)
@@ -64,9 +93,11 @@ function WorldUi.drawList(st, x, y, w, rows, index, title, opts)
       love.graphics.polygon("fill", x + 5, cy - 3, x + 5, cy + 3, x + 9, cy)
       love.graphics.setColor(1, 1, 1, 1)
     end
-    st:text(r.label, x + indent, ty, color)
-    if r.value then
-      local v = tostring(r.value)
+    -- onlmods5: a long value ("AZALEA TOWN - POKEMON CENTER") is shortened to the room the label leaves
+    -- (WorldUi.fitRow / PlaceNames.shorten), never drawn over the label or past the frame
+    local label, v = WorldUi.fitRow(st, r.label, r.value, w - indent - 8)
+    st:text(label, x + indent, ty, color)
+    if v then
       st:text(v, x + w - 8 - st:width(v), ty, r.valueColor or color)
     end
     ty = ty + rowH
@@ -74,26 +105,54 @@ function WorldUi.drawList(st, x, y, w, rows, index, title, opts)
   return h
 end
 
--- wrapped lines in a frame; returns the frame height
-function WorldUi.drawText(st, x, y, w, text, color)
-  local lh = st:lineHeight()
+-- the wrapped lines of `text` in a frame `w` wide (shared by drawText / textHeight)
+local function wrapLines(st, w, text) -- onlmods6
   local lines = {}
   for para in (tostring(text or "") .. "\n"):gmatch("(.-)\n") do
     for _, l in ipairs(st:wrap(para, w - 16)) do lines[#lines + 1] = l end
     if para == "" then lines[#lines + 1] = "" end
   end
-  local h = #lines * (lh + 1) + 12
+  return lines
+end
+
+-- onlmods6: the height drawText will use, so a caller can place a long message inside the screen
+-- (GhostInteract's SEED CODE refusal ran off the bottom of a Game Boy screen)
+-- onlmods6: the cartridge look draws its frame in whole 8 px tiles (CodeStyle:box snaps), so text 6 px in
+-- touched the top border tile and the last line sat on the bottom one: keep a full tile clear there
+local function pads(st, y)
+  if st.kind == "game" then
+    local top = math.floor((y or 0) / 8) * 8 -- where the snapped frame starts
+    return top + 8 - (y or 0), 16
+  end
+  return 6, 12
+end
+
+function WorldUi.textHeight(st, w, text)
+  local _, extra = pads(st, 0)
+  return #wrapLines(st, w, text) * (st:lineHeight() + 1) + extra
+end
+
+-- wrapped lines in a frame; returns the frame height
+function WorldUi.drawText(st, x, y, w, text, color)
+  local lh = st:lineHeight()
+  local lines = wrapLines(st, w, text) -- onlmods6
+  local top, extra = pads(st, y) -- onlmods6
+  local h = #lines * (lh + 1) + extra
   st:box(x, y, w, h)
-  for i, l in ipairs(lines) do st:text(l, x + 8, y + 6 + (i - 1) * (lh + 1), color) end
+  for i, l in ipairs(lines) do st:text(l, x + 8, y + top + (i - 1) * (lh + 1), color) end
   return h
 end
 
 -- a map's display name for the player list
 function WorldUi.mapName(game, mapId)
+  if mapId == require("src.online.world.WorldProtocol").HIDDEN_MAP then return "HIDDEN" end -- onlmods5: SHOW MY LOCATION off
+  do local okR, RS = pcall(require, "src.online.world.RoomShare"); if okR then mapId = RS.base(mapId) end end -- onlmods2: "<id>~<sig>" -> the map id
   local def = game and game.data and game.data.maps and mapId and game.data.maps[mapId]
   local name = def and (def.displayName or def.name or def.label)
+  -- onlplaces1: the place as the game names it (src/online/PlaceNames.cartridge: map sign / town map), never the map id
+  do local okP, n = pcall(function() return require("src.online.PlaceNames").cartridge(game, mapId) end); if okP and type(n) == "string" then name = n:upper() end end -- onlplaces1
   if type(name) ~= "string" or name == "" then name = tostring(mapId or "?") end
-  if #name > 14 then name = name:sub(1, 14) end
+  if #name > 40 then name = name:sub(1, 40) end -- onlmods5: was 14 ("AZALEA TOWN - " lost its building); drawList fits it to the row (fitRow)
   return name
 end
 
