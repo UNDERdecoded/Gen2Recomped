@@ -354,31 +354,75 @@ local function foresttree()
   return m
 end
 
--- GYM STATUE (Viridian Gym, G05_N01): a Rhydon statue on its pedestal, drawn as one cell wide and three rows of art
--- (head / torso / pedestal).  It stands as a slab W x D on its pedestal's cell, 44 high, the three art rows 1:1 on the
--- front face, the pedestal's grey on the sides and a flat lid; the two cells above it are floor (claimed with it).
-local function statue(name, ids)
-  local m = newModel(name, 1, 1, { { ids[1] }, { ids[2] }, { ids[3] } })
-  -- the PEDESTAL: the art's bottom 20 rows (v 28..47) on a box 14 x 12, 20 high
-  local W0, W1, Z0, Z1, PH = 1, 15, 3, 14, 20
+-- STATUES: three figures, each modelled as its own solid parts (body, head, ears, arms, feet, tail) on a plinth, all wearing
+-- the statue's art by front projection.  Every room style has its own copy of the art, hence one model per style.
+-- A rounded part: centre c, radii r; u and v of the art are held inside `box` {u0, u1, v0, v1} so no floor shows on it.
+local function blob(m, c, r, box, vOf)
+  local SEG, RINGS = 8, 5
+  local function at(i, k)
+    local p, t = (i / RINGS - 0.5) * math.pi, (k + 0.5) / SEG * 2 * math.pi
+    local x, y, z = c[1] + r[1] * math.cos(p) * math.cos(t), c[2] + r[2] * math.sin(p), c[3] + r[3] * math.cos(p) * math.sin(t)
+    return { x, y, z, math.min(box[2], math.max(box[1], x)), math.min(box[4], math.max(box[3], vOf(y))) }
+  end
+  for i = 0, RINGS - 1 do for k = 0, SEG - 1 do
+    local a, b, d, e = at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k)
+    if i > 0 then m.add(a, b, d) end
+    if i < RINGS - 1 then m.add(a, d, e) end
+  end end
+end
+-- the plinth: a box H high; its front is art rows v0..v1, its lid rows l0..l1, its sides the front's own frame
+local function plinth(m, H, v0, v1, l0, l1)
   local function V(x, y, z, u, v) return { x, y, z, u, v } end
-  local function pv(y) return 47 - (y / PH) * 19 end
-  local P1, P2, P3, P4 = V(W1, 0, Z1, W1, pv(0)), V(W1, PH, Z1, W1, pv(PH)), V(W0, PH, Z1, W0, pv(PH)), V(W0, 0, Z1, W0, pv(0))
-  m.add(P1, P2, P3); m.add(P1, P3, P4)
-  local E1, E2, E3, E4 = V(W1, 0, Z0, 14, pv(0)), V(W1, PH, Z0, 14, pv(PH)), V(W1, PH, Z1, 14, pv(PH)), V(W1, 0, Z1, 14, pv(0))
-  m.add(E1, E2, E3); m.add(E1, E3, E4)
-  local F1, F2, F3, F4 = V(W0, 0, Z0, 2, pv(0)), V(W0, PH, Z0, 2, pv(PH)), V(W0, PH, Z1, 2, pv(PH)), V(W0, 0, Z1, 2, pv(0))
-  m.add(F1, F3, F2); m.add(F1, F4, F3)
-  -- the pedestal's top, flat, the bust stands on it
-  local A, B, C, D = V(W0, PH, Z0, 2, 30), V(W1, PH, Z0, 14, 30), V(W1, PH, Z1, 14, 31), V(W0, PH, Z1, 2, 31)
-  m.add(A, D, C); m.add(A, C, B)
-  -- the BUST: a lathe on the pedestal, the art's head and shoulders (v 6..28) wrapped by front projection
-  -- (shoulders wide, a neck, the round head), so it is a solid figure from every side, not a card
-  local cx, cz = 8, 8.5
-  local uOf = function(x) return math.min(16, math.max(0, 8 + (x - 8) * 1.1)) end
-  local vOf = function(y) return math.min(27.5, math.max(7.5, 28 - (y - PH) * 1.0)) end
-  lathe(m, cx, cz, { { PH, 6.5 }, { PH + 4, 7 }, { PH + 8, 5.5 }, { PH + 12, 5 }, { PH + 16, 5.5 }, { PH + 19, 3.5 }, { PH + 21, 0 } },
-        10, uOf, vOf, 28)
+  local X0, X1, Z0, Z1 = 0.5, 15.5, 2, 15.5
+  local function f(y) return v1 - (y / H) * (v1 - v0) end
+  local function q(a, b, c, d) m.add(a, b, c); m.add(a, c, d) end
+  q(V(X1, 0, Z1, X1, f(0)), V(X1, H, Z1, X1, f(H)), V(X0, H, Z1, X0, f(H)), V(X0, 0, Z1, X0, f(0)))
+  q(V(X1, 0, Z0, 1.5, f(0)), V(X1, H, Z0, 1.5, f(H)), V(X1, H, Z1, 14.5, f(H)), V(X1, 0, Z1, 14.5, f(0)))
+  q(V(X0, 0, Z1, 1.5, f(0)), V(X0, H, Z1, 1.5, f(H)), V(X0, H, Z0, 14.5, f(H)), V(X0, 0, Z0, 14.5, f(0)))
+  q(V(X0, 0, Z0, 1.5, f(0)), V(X0, H, Z0, 1.5, f(H)), V(X1, H, Z0, 14.5, f(H)), V(X1, 0, Z0, 14.5, f(0)))
+  q(V(X0, H, Z0, 2, l0), V(X0, H, Z1, 2, l1), V(X1, H, Z1, 14, l1), V(X1, H, Z0, 14, l0))
+end
+-- the sitting RHYDON of the gyms: ears at art row 13, eyes 20, paws 27, plinth from 29
+local function rhydon(ids)
+  local m = newModel('adventure red statue, rhydon', 1, 1, { { ids[1] }, { ids[2] }, { ids[3] } })
+  local H = 15; plinth(m, H, 32, 47.5, 29.2, 31.4)
+  local function v(y) return 28.2 - (y - H) * 0.86 end
+  blob(m, { 8, H + 6, 8 }, { 6, 6.8, 5 }, { 1.5, 14.5, 19, 28 }, v)
+  blob(m, { 8, H + 12, 9 }, { 4.6, 4.6, 4.4 }, { 3.6, 12.4, 14.5, 22 }, v)
+  blob(m, { 8, H + 10.6, 13 }, { 2.4, 1.8, 2 }, { 5.6, 10.4, 17, 20.5 }, v)
+  for _, d in ipairs({ -1, 1 }) do
+    local function u(a, b) if d < 0 then return a, b end return 16 - b, 16 - a end
+    local e0, e1 = u(3.4, 5.4); blob(m, { 8 + d * 3.8, H + 16.4, 8.2 }, { 1.4, 2.4, 1.2 }, { e0, e1, 14.4, 16.5 }, v)
+    local a0, a1 = u(1.4, 4); blob(m, { 8 + d * 5.8, H + 6.8, 9.6 }, { 2, 4, 2.6 }, { a0, a1, 19, 25 }, v)
+    local f0, f1 = u(2.6, 6); blob(m, { 8 + d * 3.8, H + 1.3, 12.4 }, { 2.4, 1.7, 2.6 }, { f0, f1, 26, 27.8 }, v)
+  end
+  blob(m, { 8, H + 2, 3.6 }, { 2.2, 2.2, 2.4 }, { 6, 10, 28.8, 29.2 }, v)
+  return m
+end
+-- the BUST of Viridian's gym: shoulders, neck, a round head
+local function bust(ids)
+  local m = newModel('adventure red statue, bust', 1, 1, { { ids[1] }, { ids[2] }, { ids[3] } })
+  local H = 15; plinth(m, H, 32, 47.5, 30.4, 31.6)
+  local function v(y) return 29.5 - (y - H) end
+  blob(m, { 8, H + 2.6, 8.4 }, { 7.2, 5, 4.4 }, { 2, 14, 23, 29.4 }, v)
+  blob(m, { 8, H + 7, 8.4 }, { 3, 3.4, 2.8 }, { 5, 11, 20, 24 }, v)
+  blob(m, { 8, H + 14.5, 8.8 }, { 5.4, 6.8, 5.2 }, { 3, 13, 10, 21.5 }, v)
+  return m
+end
+-- the long-eared one of the ruined museum, two rows of art on a low plinth
+local function eared(ids)
+  local m = newModel('adventure red statue, eared', 1, 1, { { ids[1] }, { ids[2] } })
+  local H = 7; plinth(m, H, 25.4, 31.5, 23.8, 24.8)
+  local function v(y) return 23.4 - (y - H) * 0.95 end
+  blob(m, { 8, H + 6, 8 }, { 4.8, 6.6, 4.4 }, { 3.6, 12.4, 12.5, 23 }, v)
+  blob(m, { 8, H + 15, 9 }, { 5, 5, 4.6 }, { 3.6, 12.4, 4, 12 }, v)
+  for _, d in ipairs({ -1, 1 }) do
+    local function u(a, b) if d < 0 then return a, b end return 16 - b, 16 - a end
+    local e0, e1 = u(3, 4.6); blob(m, { 8 + d * 4, H + 20.4, 8.4 }, { 1.4, 3.6, 1.2 }, { e0, e1, 1, 4 }, v)
+    local a0, a1 = u(2.4, 5); blob(m, { 8 + d * 4.8, H + 7, 9.8 }, { 1.7, 3.6, 2.2 }, { a0, a1, 13, 19 }, v)
+    local f0, f1 = u(3.4, 6.4); blob(m, { 8 + d * 3.2, H + 1.4, 11.8 }, { 2, 1.6, 2.8 }, { f0, f1, 20, 22.6 }, v)
+  end
+  blob(m, { 8, H + 2, 3.8 }, { 1.6, 1.8, 2 }, { 6, 10, 20, 22 }, v)
   return m
 end
 
@@ -722,7 +766,7 @@ local function gatePlinth(m, X, x0, x1, z0, z1, u0, u1, west)
 end
 local function gateMid(rows)
   local m = gateModel('adventure red gatehouse, middle', 1, 6, rows); local function X(x) return x end
-  gateRun(m, X, 0, 16, 0); gatePlinth(m, X, 0, 16, 78, 94, 2, 14)
+  gateRun(m, X, 0, 16, 0); gatePlinth(m, X, 0, 16, 78, 94, 2, 7)
   return m
 end
 -- an end with its door, awning and steps.  `rows`: 4 columns (porch, corner, hip, middle) of the drawing, then a row whose art at
@@ -744,13 +788,15 @@ local function gateEnd(rows, flip, dark)
   for _, z in ipairs({ 16, 78 }) do sheet4(m, P(17, E, z, 17, 47), P(44, E, z, 44, 47), P(44, 0, z, 44, 79.5), P(17, 0, z, 17, 79.5)) end
   -- the end wall: windows either side of the door
   local function wall(z0, z1, y0, y1, v0, v1) sheet4(m, P(17, y1, z0, 48.1, v0), P(17, y1, z1, 48.1 + (z1 - z0) * 0.98, v0), P(17, y0, z1, 48.1 + (z1 - z0) * 0.98, v1), P(17, y0, z0, 48.1, v1)) end
-  wall(16, 32, 0, E, 47, 79.5); wall(32, 48, 0, E, 47, 79.5); wall(64, 78, 0, E, 47, 79.5); wall(48, 64, 18, E, 47, 56)
-  sheet4(m, P(17, 18, 48, 34, dark[1]), P(17, 18, 64, 46, dark[1]), P(17, 0, 64, 46, dark[2]), P(17, 0, 48, 34, dark[2]))
+  wall(16, 32, 0, E, 47, 79.5); wall(32, 48, 0, E, 47, 79.5); wall(76, 78, 0, E, 47, 79.5); wall(48, 64, 18, E, 47, 56); wall(64, 76, 18, E, 47, 56)
+  sheet4(m, P(17, 18, 48, 34, dark[1]), P(17, 18, 76, 46, dark[1]), P(17, 0, 76, 46, dark[2]), P(17, 0, 48, 34, dark[2]))
   -- awning, steps, plinth
-  sheet4(m, P(17, 24, 45, 15, 41), P(17, 24, 67, 15, 57), P(5, 19, 67, 6, 57), P(5, 19, 45, 6, 41))
-  sheet4(m, P(5, 19, 45, 9, 90), P(5, 19, 67, 15, 90), P(5, 16.5, 67, 15, 94), P(5, 16.5, 45, 9, 94))
-  sheet4(m, P(0, 0.4, 48, 0, 65), P(17, 0.4, 48, 15.9, 65), P(17, 0.4, 65, 15.9, 79), P(0, 0.4, 65, 0, 79))
-  gatePlinth(m, X, 8, 17, 70, 94, 9, 15, true); gatePlinth(m, X, 17, 48, 78, 94, 50, 62)
+  sheet4(m, P(17, 24, 45, 15, 41), P(17, 24, 79, 15, 57), P(5, 19, 79, 6, 57), P(5, 19, 45, 6, 41))
+  sheet4(m, P(5, 19, 45, 9, 90), P(5, 19, 79, 15, 90), P(5, 16.5, 79, 15, 94), P(5, 16.5, 45, 9, 94))
+  -- (the steps are two squares deep, one for each lane of the road; only art rows 65..71 of them are clear of the awning and the plinth)
+  sheet4(m, P(0, 0.4, 48, 0, 65), P(17, 0.4, 48, 15.9, 65), P(17, 0.4, 77.5, 15.9, 71.5), P(0, 0.4, 77.5, 0, 71.5))
+  sheet4(m, P(0, 0.4, 77.5, 0.5, 77.2), P(17, 0.4, 77.5, 7.5, 77.2), P(17, 0.4, 80, 7.5, 79.6), P(0, 0.4, 80, 0.5, 79.6))
+  gatePlinth(m, X, 8, 17, 80, 94, 9, 15, true); gatePlinth(m, X, 17, 48, 78, 94, 57, 63)
   m.add = add
   return m
 end
@@ -896,10 +942,22 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, gymhall = gymhall, martroof = martroof,
                       showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
                       foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
-                      gymstatue_a = function() return statue('gym statue a', { 659, 667, 673 }) end,
-                      gymstatue_b = function() return statue('gym statue b', { 660, 668, 673 }) end,
-                      gymstatue_c = function() return statue('gym statue c', { 658, 666, 673 }) end,
-                      gymstatue_d = function() return statue('gym statue d', { 657, 665, 673 }) end }
+                      statue_ca4 = function() return rhydon({ 667, 655, 663 }) end,
+                      statue_cbc = function() return rhydon({ 657, 665, 673 }) end,
+                      statue_cec = function() return rhydon({ 698, 697, 696 }) end,
+                      statue_d04 = function() return rhydon({ 654, 645, 653 }) end,
+                      statue_d04b = function() return rhydon({ 689, 682, 690 }) end,
+                      statue_d1c = function() return rhydon({ 720, 721, 722 }) end,
+                      statue_d34 = function() return rhydon({ 696, 697, 698 }) end,
+                      statue_d4c = function() return rhydon({ 701, 700, 699 }) end,
+                      statue_d64 = function() return rhydon({ 658, 657, 665 }) end,
+                      statue_d7c = function() return rhydon({ 657, 656, 664 }) end,
+                      statue_e84 = function() return rhydon({ 647, 646, 645 }) end,
+                      statue_0c4 = function() return rhydon({ 724, 723, 731 }) end,
+                      statue_bust = function() return bust({ 659, 667, 673 }) end,
+                      statue_bust2 = function() return bust({ 660, 668, 673 }) end,
+                      statue_eared = function() return eared({ 720, 676 }) end,
+                      statue_eared2 = function() return eared({ 670, 680 }) end }
 -- models with no placeholder (Phase 7): the authored file or nothing
 for _, name in ipairs({ 'house', 'center', 'lab', 'boulder', 'ledge_w', 'ledge_m', 'ledge_e', 'mailbox', 'stairs', 'plaque',
                      'plant', 'tv', 'bed', 'stair_up', 'stairwell', 'pc', 'healer', 'pcdesk', 'pcstairs', 'pctable', 'pcterm' }) do

@@ -499,20 +499,6 @@ local T = {
           match = { { 0, 0, { 680 } }, { 1, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 690 } } },
           claim = { { 0, 0, { 680 } }, { 1, 0, { 682 } }, { 0, 1, { 688 } }, { 1, 1, { 690 } } },
           origin = { 0, 0 } },
-        -- VIRIDIAN GYM STATUES (G05_N01, secondary 02D4CBC): head / torso / pedestal stacked three rows, in four variants
-        -- (the art behind the head differs: floor, wall, wall with sword)
-        { name = "gymstatue_a", model = "gymstatue_a", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 659 } }, { 0, 1, { 667 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 659 } }, { 0, 1, { 667 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
-        { name = "gymstatue_b", model = "gymstatue_b", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 660 } }, { 0, 1, { 668 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 660 } }, { 0, 1, { 668 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
-        { name = "gymstatue_c", model = "gymstatue_c", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 658 } }, { 0, 1, { 666 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 658 } }, { 0, 1, { 666 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
-        { name = "gymstatue_d", model = "gymstatue_d", anyFloor = true, secondary = { "02D4CBC" },
-          match = { { 0, 0, { 657 } }, { 0, 1, { 665 } }, { 0, 2, { 673 } } },
-          claim = { { 0, 0, { 657 } }, { 0, 1, { 665 } }, { 0, 2, { 673 } } }, origin = { 0, 2 } },
         -- OAK'S LAB (N03): its shrubs (124 on the pale floor, 134 on the teal wall) over its pots (132, 133),
         -- stacked down the east wall.  The floor here is the pale secondary tiles, so any flat tile will do.
         { name = "plant", model = "plant", anyFloor = true,
@@ -779,5 +765,25 @@ end
 -- a wall wearing the mat's stripes, so every door mat hung in pieces under the room (and the black below it, where another room follows). Only the rooms with no `interiors` list need it.
 rooms[#rooms + 1] = { name = 'matfoot', anyFloor = true, flat = true, shut = true, origin = { 0, 0 }, match = { { 0, 0, { 26, 27, 28 } } }, claim = { { 0, 0, { 26, 27, 28 } }, { 0, 1, { 8 } }, { 0, 2, { 8 } } },
   secondary = { '02D4B84', '02D4C2C', '02D4C44', '02D4C5C', '02D4CA4', '02D4CEC', '02D4D04', '02D4D1C', '02D4D34', '02D4D4C', '02D4D64', '02D4D7C', '02D4D94', '02D4E6C', '02D4E9C', '02D4EB4', '02D4ECC', '02D4EFC', '02D4F14', '02D4F2C', '02D4F44', '02D4F5C', '02D4F74', '02D4F8C', '02D4FA4', '02D5034', '02D50C4', '08A0A44' } }
+-- THE STATUES beside gym doors and in halls: ears / body / plinth stacked in three rows (two for the museum's). The first list is the
+-- top cell in its variants (the art behind the ears differs)
+for _, r in ipairs({
+  { '02D4CA4', 'ca4', { 667, 647 }, 655, 663 }, { '02D4CBC', 'cbc', { 657, 658 }, { 665, 666 }, 673 }, { '02D4CEC', 'cec', { 698 }, 697, 696 },
+  { '02D4D04', 'd04', { 647, 654 }, { 645, 655 }, 653 }, { '02D4D04', 'd04b', { 689 }, 682, 690 }, { '02D4D1C', 'd1c', { 720, 723 }, 721, 722 },
+  { '02D4D34', 'd34', { 696 }, 697, 698 }, { '02D4D4C', 'd4c', { 701 }, 700, 699 }, { '02D4D64', 'd64', { 658 }, 657, 665 },
+  { '02D4D7C', 'd7c', { 657, 666 }, 656, 664 }, { '02D4E84', 'e84', { 647, 709 }, { 646, 710 }, 645 }, { '02D50C4', '0c4', { 724 }, 723, 731 },
+  { '02D4CBC', 'bust', { 659 }, 667, 673 }, { '02D4CBC', 'bust2', { 660 }, 668, 673 },
+  { '02D4F2C', 'eared', { 720 }, 676 }, { '02D4F2C', 'eared2', { 670, 672, 674 }, 680 },
+}) do
+  local g = {}
+  for i = 3, #r do g[#g + 1] = { 0, i - 3, type(r[i]) == 'table' and r[i] or { r[i] } } end
+  table.insert(rooms, 1, { name = 'statue', model = 'statue_' .. r[2], anyFloor = true, secondary = { r[1] }, match = g, claim = g, origin = { 0, #g - 1 } })
+end
+-- the same for the mats at the SIDE doors of the gate houses between routes and towns: their outer column hangs over the black
+local side = { { 0, 0, { 649, 657, 665, 652, 660, 668 } } }
+rooms[#rooms + 1] = { name = 'matfoot', anyFloor = true, flat = true, shut = true, origin = { 0, 0 }, match = side, claim = side, secondary = { '02D4E84' } }
+-- the ship's corridors and cabins: the near side of a room is only a thin trim on the floor's edge; standing up as a wall it hid the cabins' mats
+local trim = { { 0, 0, { 645, 646, 649, 659, 660 } } }
+rooms[#rooms + 1] = { name = 'matfoot', anyFloor = true, flat = true, shut = true, origin = { 0, 0 }, match = trim, claim = trim, secondary = { '02D4D94' } }
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
 return T

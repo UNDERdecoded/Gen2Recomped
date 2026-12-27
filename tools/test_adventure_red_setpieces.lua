@@ -354,8 +354,8 @@ local EXPECT_INT = {
   -- Viridian: the Center is Pallet's layout and tileset (same furniture), the Mart's two display cases
   MAP_G05_N11 = { healer = 1, pcdesk = 1, pcstairs = 1, pcterm = 1, pctable = 2, plant = 6 },
   MAP_G05_N03 = { showcase = 1, showcase_half = 1, martcounter = 1, martregister = 1, martcase = 1 },
-  -- the Viridian Gym: Rhydon statues in four art variants
-  MAP_G05_N01 = { gymstatue_a = 2, gymstatue_b = 2, gymstatue_c = 6, gymstatue_d = 4 },
+  -- the Viridian Gym: Rhydon statues and busts
+  MAP_G05_N01 = { statue = 14 },
 }
 local INT = { 'MAP_G04_N00', 'MAP_G04_N01', 'MAP_G04_N02', 'MAP_G04_N03', 'MAP_G04_N07', 'MAP_G04_N08', 'MAP_G04_N09', 'MAP_G05_N11', 'MAP_G05_N03', 'MAP_G05_N01' }
 for _, id in ipairs(INT) do

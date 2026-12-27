@@ -499,6 +499,26 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     return
   end
 
+  -- THE WAY OUT OF A CAVE (a warp one leaves by walking down, behaviour 0x65): the rock on the near side stood in front of it, so the
+  -- way out could not be seen.  The two cells below it are opened, on the cave's own floor, as a passage through the rock.
+  if map.def.mapType == "UNDERGROUND" and map.cellBehaviour then
+    local W, H, coll = map.def.width, map.def.height, map.def.collisionCells or {}
+    for _, w in ipairs(map.def.warps or {}) do
+      if w.y > 0 and w.x < W and w.y < H and map:cellBehaviour(w.x, w.y) == 0x65 then
+        local from = S.shapeAt[keyOf(w.x * 2, w.y * 2 - 2)]
+        for y = w.y + 1, math.min(H - 1, w.y + 2) do
+          local s0 = S.shapeAt[keyOf(w.x * 2, y * 2)]
+          if coll[y * W + w.x + 1] == 0 or not (from and from.flat and from.class == "ground") or not s0 or s0.class == "void" then break end
+          S.arShut = S.arShut or {}; S.arShut[#S.arShut + 1] = { w.x, y }
+          S.arMat = S.arMat or {}
+          for dy = 0, 1 do for dx = 0, 1 do
+            local tk = keyOf(w.x * 2 + dx, y * 2 + dy)
+            S.arMat[tk], S.tileAt[tk] = true, S.tileAt[keyOf(w.x * 2 + dx, w.y * 2 - 2 + dy)] or S.tileAt[tk]
+          end end
+        end
+      end
+    end
+  end
   -- GRASS NOBODY MAY WALK ON LIES LEVEL with the ground beside it (`shut`): the passes between "claim" and here give enclosed ground
   -- a storey of its own, so it is settled now, from the nearest cell one can walk on.
   if S.arShut then
