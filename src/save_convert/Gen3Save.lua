@@ -2293,6 +2293,7 @@ local function engineMon(mon, cw, isParty)
   end
   return out
 end
+Gen3Save.engineMon = engineMon
 
 function Gen3Save.decode(bytes, data)
   local blocks, err = Gen3Save.readBlocks(bytes)

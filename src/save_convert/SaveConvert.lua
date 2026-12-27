@@ -164,6 +164,11 @@ local function codecFor(gameVersion)
 end
 SaveConvert.codecFor = codecFor
 
+local function isAdventureRed(gameVersion)
+  local ok, GameVersion = pcall(require, "src.core.GameVersion")
+  return ok and GameVersion.isAdventureRed(gameVersion)
+end
+
 local function ensureData(gameVersion)
   local key = gameVersion or "*"
   if not crosswalks[key] then
@@ -217,14 +222,14 @@ local function ensureData(gameVersion)
       -- rawImport bytes need migration can be repaired before the user has
       -- re-imported the ROM; the next ROM import writes the same fields into
       -- data/generated/save_layout.lua permanently.
-      if require("src.core.GameVersion").isAdventureRed(gameVersion) and type(layout.fields) == "table"
+      if isAdventureRed(gameVersion) and type(layout.fields) == "table"
          and type(layout.fields.pokedex) ~= "table" then
         layout.fields.pokedex = {
           nationalMagic = 0x01B, owned = 0x028, seen = 0x05C,
           bytes = 0x34, count = 386, seen1 = 0x05F8, seen2 = 0x3A18,
         }
       end
-      local Red = require("src.core.GameVersion").isAdventureRed(gameVersion) and require("src.save_convert.AdventureRedSave")
+      local Red = isAdventureRed(gameVersion) and require("src.save_convert.AdventureRedSave")
       if Red then layout = Red.layout(layout) end
       Gen3Save.setLayout(layout, layout.substructOrders, layout.fields, gameVersion)
       local cm = loadCacheTable(gameVersion, GEN3_CHARMAP[2])
@@ -232,6 +237,10 @@ local function ensureData(gameVersion)
                  or Red and Red.charmap() or nil
       Gen3Save.setCharmap(cm)
       gen3Key = key
+    end
+    if isAdventureRed(gameVersion) and not crosswalks[key].constants then   -- where each town's healer is
+      local path = "data/generated/constants.lua"
+      crosswalks[key].constants = loadCacheTable(gameVersion, path) or loadTable("data.generated.constants", path) or {}
     end
     return crosswalks[key]
   end
@@ -349,11 +358,6 @@ SaveConvert.mergeDefaults = mergeDefaults
 -- Public API
 -- ------------------------------------------------------------------
 
-local function isAdventureRed(gameVersion)
-  local ok, GameVersion = pcall(require, "src.core.GameVersion")
-  return ok and GameVersion.isAdventureRed(gameVersion)
-end
-
 -- importSav(bytes, version, gameVersion) -> saveTable, err
 -- bytes: the raw 32768-byte SRAM string. Validates size and the main-data
 -- checksum, decodes through the codec for that game's generation, and returns
@@ -396,7 +400,7 @@ function SaveConvert.importSav(bytes, version, gameVersion)
       local current = assert(Gen3Save.currentSlot(bytes))
       local blocks = assert(Gen3Save.readBlocks(bytes))
       Red.apply(decoded, Red.extra(bytes, current), Gen3Save.crosswalks(data), data,
-        (Gen3Save.encryptionKey(blocks.block2) or 0) % 65536)
+        (Gen3Save.encryptionKey(blocks.block2) or 0) % 65536, Gen3Save)
     end)
     if not okRed then return nil, "decode failed: " .. tostring(why) end
   end
@@ -446,13 +450,16 @@ function SaveConvert.exportSav(saveTable, gameVersion)
   if type(saveTable) ~= "table" then
     return nil, "expected a save table"
   end
-  -- Read, not written: the hack's extra save block and its big bag (AdventureRedSave.lua) have no writer yet, and a cartridge
-  -- save without them would have lost its items and part of the story.
-  if isAdventureRed(gameVersion) then
-    return nil, "Adventure Red saves can be imported, but not exported to an emulator yet"
-  end
   local data, derr = ensureData(gameVersion)
   if not data then return nil, derr end
+  if isAdventureRed(gameVersion or saveTable.version) then
+    local ok, bytes, lost = pcall(require("src.save_convert.AdventureRedSave").encode, saveTable, data, Gen3Save)
+    if not ok then return nil, "encode failed: " .. tostring(bytes) end
+    if lost and #lost > 0 then
+      return nil, "These items do not fit in the cartridge's bag, so nothing was exported: " .. table.concat(lost, ", ")
+    end
+    return bytes
+  end
   local ok, bytes = pcall(codecFor(gameVersion).encode, saveTable, data, nil,
     gameVersion or saveTable.version)
   if not ok then return nil, "encode failed: " .. tostring(bytes) end

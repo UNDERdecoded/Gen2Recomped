@@ -4049,6 +4049,15 @@ local function resetPointerCursor(self)
   love.mouse.setCursor(self.arrowCursor)
 end
 
+-- A FireRed cartridge grown past 16 MiB is a hack.  Adventure Red is the one this port plays, in one release only (the import
+-- reads fixed places in the ROM), so say which: "a clean US dump" would send its player the wrong way.
+function RomImporter.expandedFireRed(data, size)
+  if type(data) ~= "string" or size <= 16 * 1024 * 1024 or data:sub(0xAD, 0xAF) ~= "BPR" then return nil end
+  return "This looks like a FireRed ROM hack. Pokemon Adventures Red Chapter is supported in one version only: "
+    .. "Beta 15 with Expansion Fix Patch C, patched onto a clean US FireRed 1.0 (Squirrels) ROM. "
+    .. "Other releases of it, another FireRed as the base, and other hacks are not supported."
+end
+
 -- Verify + extract a ROM. The version is decided by the ROM's own SHA-1, so
 -- dropping any supported cart into any column always lands in the
 -- right one.
@@ -4081,6 +4090,8 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
       self:setError('Unsupported or incomplete Nintendo DS ROM. '..found.message)
       return
     end
+    local hack = RomImporter.expandedFireRed(data, size)
+    if hack then self:setError(hack) return end
     self:setError(("Unrecognized cartridge size: %.2f MiB. Supported sizes include "
       .. "1 MiB (Game Boy), 2 MiB (Game Boy Color), and 4-32 MiB (Game Boy Advance). DS cartridges are "
       .. "128 MiB (Platinum/HeartGold/SoulSilver) or 256 MiB (Black/White). "
@@ -4096,6 +4107,8 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
     -- A clean dump of ANOTHER retail revision (FireRed Rev 1, Crystal
     -- Australia, Platinum Europe ...) is not a patched cart: say which
     -- revision it is and that it is not supported yet (docs/rom-revisions.md).
+    local hack = RomImporter.expandedFireRed(data, verified and verified.size or #data)
+    if hack then self:setError(hack) return end
     local okRev, RomRevisions = pcall(require, "src.import.RomRevisions")
     local found = okRev and RomRevisions.describe(data, actualHash) or nil
     if found then

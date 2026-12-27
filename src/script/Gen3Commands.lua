@@ -1899,7 +1899,10 @@ function Commands.g3_adventure_swap_party(ctx)
   local party, kept = ctx.save.party or {}, ctx.save.arKeptParty or {}
   local out = {}
   for i = #party, 1, -1 do out[i], party[i] = party[i], nil end
-  for i, mon in ipairs(kept) do party[i] = mon end
+  local species = ctx.game and ctx.game.data and ctx.game.data.pokemon or {}
+  for i, mon in ipairs(kept) do   -- (a party that came with an imported save has no stats yet)
+    party[i] = require("src.pokemon.Stats").ensure(species[mon.species], mon)
+  end
   ctx.save.party, ctx.save.arKeptParty = party, out
 end
 

@@ -1198,7 +1198,10 @@ local function stampOT(save, mon, met)
   -- honour it -- otherwise the flag would be a port-only fiction the
   -- cartridge's own maths disagreed with.
   local Stats = require("src.pokemon.Stats")
-  if mon.shiny and mon.personality ~= nil
+  -- ...unless it came in a cartridge save, where the trainer's secret half counts too and it is shiny already
+  local whole = mon.shiny and mon.secretId and require("src.core.GameVersion").isAdventureRed()
+    and Stats.isShinyGen3(mon.personality, mon.otId + mon.secretId * 65536)
+  if mon.shiny and mon.personality ~= nil and not whole
      and not Stats.isShinyGen3(mon.personality, mon.otId) then
     mon.personality = Stats.shinyPersonality(mon.personality, mon.otId)
   end

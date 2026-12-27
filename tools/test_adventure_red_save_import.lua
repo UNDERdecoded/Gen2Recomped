@@ -39,4 +39,4 @@ assert(not save.pokedex.seen.MEGA and not save.pokedex.owned.OTHER, "a form that
 assert(save.inventory.POTION == 27 and save.inventory.POKE_BALL == 5, "the bag, unlocked with its key")
 assert(#unknown == 1 and unknown[1] == 999, "an unknown item is reported")
 assert(save.party[1].nickname == nil and save.party[2].nickname == "Sparky", "only a real nickname stays")
-print("Adventure Red save import OK")
+print("Adventure Red save import: PASS")
