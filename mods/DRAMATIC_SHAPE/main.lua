@@ -45,14 +45,14 @@ local mod = ...
 -- passed in as its vararg (`local V = ...`).
 
 local V = { mod = mod, path = mod.path }
--- Repeated Gen 3 hulls share immutable GPU meshes where the driver can draw
--- their offsets per instance. Other drivers keep the expanded vertex path.
+-- Repeated round hulls (trees, above all) share immutable GPU meshes where the
+-- driver can draw their offsets per instance. Other drivers keep the expanded
+-- vertex path. Every generation places them as stamps of a shared template.
 do
   local get=love and love.graphics and love.graphics.getSupported
   local ok,caps=false,nil
   if get then ok,caps=pcall(get) end
   V.sharedHulls=ok and caps and caps.instancing==true and love.graphics.drawInstanced~=nil
-    and require("src.core.GameVersion").isGen3()
 end
 -- ...and the loader's record carries a handle back, so a TEST DRIVER can
 -- reach the modules this mod actually loaded.
