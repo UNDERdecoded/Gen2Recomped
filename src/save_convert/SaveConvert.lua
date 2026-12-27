@@ -224,9 +224,12 @@ local function ensureData(gameVersion)
           bytes = 0x34, count = 386, seen1 = 0x05F8, seen2 = 0x3A18,
         }
       end
+      local Red = require("src.core.GameVersion").isAdventureRed(gameVersion) and require("src.save_convert.AdventureRedSave")
+      if Red then layout = Red.layout(layout) end
       Gen3Save.setLayout(layout, layout.substructOrders, layout.fields, gameVersion)
       local cm = loadCacheTable(gameVersion, GEN3_CHARMAP[2])
                  or loadTable(GEN3_CHARMAP[1], GEN3_CHARMAP[2])
+                 or Red and Red.charmap() or nil
       Gen3Save.setCharmap(cm)
       gen3Key = key
     end
@@ -346,14 +349,9 @@ SaveConvert.mergeDefaults = mergeDefaults
 -- Public API
 -- ------------------------------------------------------------------
 
--- ADVENTURE RED'S CARTRIDGE SAVE IS NOT READ YET.  The hack keeps story flags 0x900 and up (its scripts use 349 of them) outside
--- the FireRed blocks this codec knows, and its bag does not fit FireRed's five arrays.  A half-read save would look right and
--- then break the story, so both directions say so instead.
-local function notYet(gameVersion)
+local function isAdventureRed(gameVersion)
   local ok, GameVersion = pcall(require, "src.core.GameVersion")
-  if ok and GameVersion.isAdventureRed(gameVersion) then
-    return "Adventure Red saves cannot be moved between this port and an emulator yet: part of the story progress would be lost"
-  end
+  return ok and GameVersion.isAdventureRed(gameVersion)
 end
 
 -- importSav(bytes, version, gameVersion) -> saveTable, err
@@ -368,8 +366,6 @@ function SaveConvert.importSav(bytes, version, gameVersion)
   if type(bytes) ~= "string" then
     return nil, "expected raw save bytes as a string"
   end
-  local no = notYet(gameVersion)
-  if no then return nil, no end
   local codec = codecFor(gameVersion)
   -- A DS save arrives in whatever wrapper its emulator writes (DeSmuME's
   -- .dsv footer, no$gba's header, a 1 MiB padded image); the codec reads the
@@ -394,6 +390,16 @@ function SaveConvert.importSav(bytes, version, gameVersion)
 
   local ok, decoded = pcall(codec.decode, bytes, data, gameVersion)
   if not ok then return nil, "decode failed: " .. tostring(decoded) end
+  if isAdventureRed(gameVersion) then
+    local Red = require("src.save_convert.AdventureRedSave")
+    local okRed, why = pcall(function()
+      local current = assert(Gen3Save.currentSlot(bytes))
+      local blocks = assert(Gen3Save.readBlocks(bytes))
+      Red.apply(decoded, Red.extra(bytes, current), Gen3Save.crosswalks(data), data,
+        (Gen3Save.encryptionKey(blocks.block2) or 0) % 65536)
+    end)
+    if not okRed then return nil, "decode failed: " .. tostring(why) end
+  end
 
   -- checksum validation: decode records a warning rather than throwing (so it
   -- can still read a foreign/corrupt save), but for the runtime import path a
@@ -440,8 +446,11 @@ function SaveConvert.exportSav(saveTable, gameVersion)
   if type(saveTable) ~= "table" then
     return nil, "expected a save table"
   end
-  local no = notYet(gameVersion)
-  if no then return nil, no end
+  -- Read, not written: the hack's extra save block and its big bag (AdventureRedSave.lua) have no writer yet, and a cartridge
+  -- save without them would have lost its items and part of the story.
+  if isAdventureRed(gameVersion) then
+    return nil, "Adventure Red saves can be imported, but not exported to an emulator yet"
+  end
   local data, derr = ensureData(gameVersion)
   if not data then return nil, derr end
   local ok, bytes = pcall(codecFor(gameVersion).encode, saveTable, data, nil,
