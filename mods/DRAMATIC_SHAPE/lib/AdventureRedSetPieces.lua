@@ -399,6 +399,20 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       -- ... or one the pattern lists itself (`floor`: an interior's wood, or its rug)
       if type(p.pattern.floor) == "table" then fl = asSet(p.pattern.floor) end
       if p.pattern.anyFloor then fl = nil end
+      -- A BUILDING'S GROUND, for the cells with none within reach: the commonest beside its whole footprint.  The map's own commonest
+      -- laid sand under a house in the grass wherever the beach is large.
+      local beside
+      if S.outdoor and #p.cells >= 9 then
+        local bv, bn = {}, 0
+        for _, c in ipairs(p.cells) do for dy = -1, 1 do for dx = -1, 1 do
+          local nk = keyOf((c[1] + dx) * 2, (c[2] + dy) * 2)
+          local ns, t = S.shapeAt[nk], S.tileAt[nk]
+          if t and ns and ns.flat and ns.class == "ground" and not S.setpiece[nk] and (not floor or floor[math.floor(t / 4)]) then
+            bv[t] = (bv[t] or 0) + 1
+            if bv[t] > bn then beside, bn = t, bv[t] end
+          end
+        end end end
+      end
       for _, c in ipairs(p.cells) do
         -- the paling's vote: the commonest flat tile within three tiles
         local votes, best, bestN = {}, nil, 0
@@ -435,7 +449,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
             end
           end
         end
-        best = best or mapGround   -- never leave the boulder's own water-backed art as the floor
+        best = best or beside or mapGround   -- never leave the boulder's own water-backed art as the floor
         -- A ROCK IN THE SEA (`water`): its cells become the water beside them, surface and all, so the waves run up to its foot
         -- (painted as ground they stood as a square plinth of still water).
         local wt, ws
@@ -489,7 +503,11 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           for dx = 0, 1 do
             local tk = keyOf(c[1] * 2 + dx, c[2] * 2 + dy)
             -- (false, not nil: a floor found nowhere near is filled in with the map's commonest ground later; nil left a hole)
-            S.ground[tk] = best or (meadow and meadow * 4 + dy * 2 + dx) or S.ground[tk] or false
+            -- (`home`: the metatile it is drawn standing on, whatever lies near)
+            local home = p.pattern.home
+            if type(home) == "table" then home = home[ctx.metaAt(c[1], c[2])] end
+            home = home and home * 4 + dy * 2 + dx
+            S.ground[tk] = home or best or (meadow and meadow * 4 + dy * 2 + dx) or S.ground[tk] or false
           end
         end
         end
@@ -561,7 +579,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
   -- roof's first row (the 773/775 middle row, then roof tiles 768/783).  Standing the whole 2 x 2 model
   -- there put its dome through the roof's north slope, so such a tree is stood one row north, whole behind
   -- the house.
-  local BUILDING = { house = true, center = true, lab = true, greenroof = true, martroof = true, gymhall = true }
+  local BUILDING = { flats = true, hotel = true, arcade = true, house = true, center = true, lab = true, greenroof = true, martroof = true, gymhall = true }
   local bldg = {}
   for _, sp in ipairs(S.setpieces) do
     if BUILDING[sp.name] then

@@ -339,6 +339,20 @@ do
   end
 end
 
+-- the buildings the player reported broken: each stands as a model where the map draws it
+for id, want in pairs({ MAP_G03_N06 = { flats = 2, hotel = 1, arcade = 2, gymhall = 1 }, MAP_G03_N48 = { hotel = 3 }, MAP_G03_N79 = { flats = 1 },
+                        MAP_G03_N96 = { gate2_s = 1, greenroof = 3 }, MAP_G06_N29 = { gate2_s = 1, greenroof = 6 }, MAP_G03_N97 = { gate2_n = 1 } }) do
+  local v = maps[id]
+  local blocks, W, H = grid(v)
+  local got = {}
+  for _, p in ipairs(SP.find(SP.patternsFor(v.tileset, prof), function(cx, cy)
+    if cx < 0 or cy < 0 or cx >= W or cy >= H then return nil end
+    local i = (cy * W + cx) * 2 + 1
+    return (blocks:byte(i) + blocks:byte(i + 1) * 256) % 1024
+  end, 0, W - 1, 0, H - 1)) do got[p.pattern.name] = (got[p.pattern.name] or 0) + 1 end
+  for k, n in pairs(want) do check(got[k] == n, id .. ' ' .. k .. ' x' .. n .. ' (' .. tostring(got[k]) .. ')') end
+end
+
 -- ---- INTERIOR FURNITURE (Phase 12c): placements per interior map ----
 -- Red's room: the TV's top (655 / 663) is placed over the rug by a map script, so it is added here
 local SCRIPT = { MAP_G04_N01 = { ['6,4'] = 655, ['7,4'] = 663 } }
@@ -402,7 +416,7 @@ do
   local names = {}
   for _, pat in ipairs(ln or {}) do names[pat.name] = (names[pat.name] or 0) + 1 end
   check(names.bed == nil and names.tv == nil, 'the bed and TV patterns are limited to their own pair')
-  check((names.plant or 0) >= 2 and names.stair_up == 1 and names.table == 1 and (names.stool or 0) >= 2, 'the primary patterns apply on every interior pair')
+  check((names.plant or 0) >= 2 and names.stair_up == 2 and names.table == 1 and (names.stool or 0) >= 2, 'the primary patterns apply on every interior pair')
   local c74 = SP.patternsFor('TILESET_02D4BB4_02D4C74', prof)
   local got = {}
   for _, pat in ipairs(c74 or {}) do got[pat.name] = true end
@@ -438,21 +452,10 @@ do
   local gym = load('gymhall')
   check(gym ~= nil, 'the gymhall model loads')
   if gym then
-    local rows, backTris = {}, 0
-    for _, t in ipairs(gym.tris) do
-      local top, zmax = true, 0
-      for _, v in ipairs(t) do
-        if v[2] ~= 30 then top = false end
-        if v[3] > zmax then zmax = v[3] end
-      end
-      if top and zmax <= 38.6 then
-        backTris = backTris + 1
-        for _, v in ipairs(t) do rows[v[6]] = true end
-      end
-    end
-    local distinct = 0
-    for _ in pairs(rows) do distinct = distinct + 1 end
-    check(backTris > 0 and distinct == 1, 'Gym roof: the back band wears one art row (' .. backTris .. ' triangles, ' .. distinct .. ' rows)')
+    -- a round hall under a dome
+    local top = 0
+    for _, t in ipairs(gym.tris) do for _, v in ipairs(t) do top = math.max(top, v[2]) end end
+    check(top > 40, 'Gym: a dome, not a slab (' .. top .. ' high)')
   end
   for _, name in ipairs({ 'showcase', 'showcase_half', 'martcase', 'martcounter' }) do
     local m = load(name)
