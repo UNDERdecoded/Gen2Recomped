@@ -468,7 +468,14 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           S.arMat = S.arMat or {}
           for d = 0, 3 do S.arMat[keyOf(c[1] * 2 + d % 2, c[2] * 2 + math.floor(d / 2))] = true end
         end
-        if p.pattern.flat then
+        -- (`under`: what the thing is drawn in front of keeps standing, in its own clean picture: a plant before a machine)
+        local under = p.pattern.under and p.pattern.under[ctx.metaAt(c[1], c[2])]
+        if under then
+          for dy = 0, 1 do for dx = 0, 1 do
+            local tk = keyOf(c[1] * 2 + dx, c[2] * 2 + dy)
+            S.tileAt[tk], S.skip[tk], S.ground[tk] = under * 4 + dy * 2 + dx, nil, nil
+          end end
+        elseif p.pattern.flat then
           local fs
           -- (`flat = "water"`: it lies in the water round it, at the water's own level)
           local wet = p.pattern.flat == "water"
