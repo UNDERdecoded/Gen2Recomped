@@ -363,6 +363,13 @@ function Commands.show_text(ctx, textId, subs, extraOpts)
     ctx.g3FadedOut = nil
     Commands.fade(ctx, "in", 12, "black")
   end
+  -- A map's own scene starts, on the cartridge, only when the warp's fade-in is over.  Here a text box on top of a fade
+  -- that is still lifting stops it where it stands: Officer Jenny's thanks on Kinkan Island were spoken in a white fog.
+  if gardenVeil and gardenVeil.ramp and gardenVeil.ramp.to <= 0 and not gardenVeil.ramp.onDone
+      and ctx.game.stack:top() == gardenVeil and require("src.core.GameVersion").isAdventureRed() then
+    gardenVeil.ramp.onDone = function() runner:resume() end
+    runner:yield()
+  end
   local opts
   if ctx.adventureRedTextPalette then
     -- The patched ROM swaps the message-window bank to white ink on a black

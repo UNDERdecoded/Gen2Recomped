@@ -1011,6 +1011,14 @@ local function gymsign()
   box(m, 1, 15, 17, 19, 21.5, 27.5, { 5, 11, 9.2, 11.8 }, { 5, 11, 9.2, 11.8 }, { 5, 6, 9.2, 11.8 })
   return m
 end
+-- THE WOODEN SIGN of the second primary (46 over 54): a board with a pale cap on one post
+local function woodsign()
+  local m = newModel('adventure red wooden sign', 1, 2, { { 46 }, { 54 } })
+  box(m, 6.5, 9.5, 0, 5, 23.5, 25.5, { 6.5, 9.5, 25.8, 29.6 }, { 7, 9, 28, 29 }, { 7, 8, 26, 29 })
+  box(m, 0, 16, 5, 18, 23, 26, { 0, 16, 12.6, 25.4 }, { 1, 15, 13.4, 15 }, { 0.2, 0.8, 14, 24 })
+  box(m, 6.5, 9.5, 18, 21, 23.5, 25.5, { 6.5, 9.5, 9.4, 12.4 }, { 7, 9, 10, 11 }, { 7, 8, 9.6, 12 })
+  return m
+end
 -- THE HOTEL beside them (6 x 7): a tall block with its balconies, a stair tower with the golden ball standing out of the front, a porch
 local function hotel(second)
   local rows = {}; for r = 0, 6 do rows[r + 1] = {}; for c = 0, 5 do rows[r + 1][c + 1] = 680 + r * 8 + c end end
@@ -1048,7 +1056,7 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       gate2_ns = function() return gateLongMid(GATE_NS2) end, gate2_s = function() return gateSouth(GATE_NS2) end, gate2_n = function() return gateNorth(GATE_NS2) end,
                       greenroof2 = function() return greenroof2(false, 214) end, greenroof2_shut = function() return greenroof2(false, 832) end,
                       greenroof2_wide = function() return greenroof2(true, 214) end, greenroof2_wide_shut = function() return greenroof2(true, 832) end,
-                      gymsign = gymsign, flats = function() return flats() end, flats_one = function() return flats(true) end, hotel = function() return hotel() end, hotel2 = function() return hotel(true) end, arcade = arcade, arcade_small = arcadeSmall,
+                      gymsign = gymsign, woodsign = woodsign, flats = function() return flats() end, flats_one = function() return flats(true) end, hotel = function() return hotel() end, hotel2 = function() return hotel(true) end, arcade = arcade, arcade_small = arcadeSmall,
                       conifer = function() return conifer() end, conifer_snow = function() return conifer({ { 700, 701 }, { 708, 710 } }, 30.5, 31) end,
                       crystal = crystal, crystal_big = crystal_big, cherry = function() return cherry() end, autumn = function() return cherry({ { 641, 642, 643 }, { 649, 650, 651 }, { 657, 658, 659 } }) end, flame = flame,
                       fence_ew = fence({ { 1, 10 }, { 9, 10 } }), fence_w = fence({ { 1, 2 }, { 1, 10 } }), fence_e = fence({ { 9, 2 }, { 9, 10 } }),

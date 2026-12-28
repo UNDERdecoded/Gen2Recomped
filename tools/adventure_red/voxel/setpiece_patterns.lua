@@ -149,6 +149,8 @@ do
   -- a whirlpool lies in the sea: blocked, it used to stand up as a white-streaked block
   world2[#world2 + 1] = { name = 'whirlpool', flat = 'water', match = { { 0, 0, { 134, 135, 142, 143 } } }, claim = { { 0, 0, { 134, 135, 142, 143 } } }, origin = { 0, 0 } }
   one('mailbox', { { 0, 0, { 215 } }, { 0, 1, { 223 } } })
+  -- the wooden sign: between two houses (Kinkan Island) the volume pass made it, the boulder and the grass behind it one green lump
+  world2[#world2 + 1] = { name = 'woodsign', model = 'woodsign', anyFloor = true, home = 2, match = { { 0, 0, { 46 } }, { 0, 1, { 54 } } }, claim = { { 0, 0, { 46 } }, { 0, 1, { 54 } } }, origin = { 0, 0 } }
   one('stairs', { { 0, 0, { 232 } }, { 1, 0, { 233 } }, { 2, 0, { 234 } } })
   one('plaque', { { 0, 0, { 332 } } })
   -- these are all drawn standing on grass (2): it stays under them.  Deep in a wood there is no ground near to copy, and they took the
@@ -844,6 +846,15 @@ do
     for _, c in ipairs(q.claim) do if c[2] == 0 then c[3] = top[c[1] + 1] end end
   end end
   for _, q in ipairs(list) do q.secondary, q.anyFloor = { '02D4B3C' }, true; for _, l in ipairs({ T.primaries['02D4A94'].setpieces, world2 }) do table.insert(l, 1, q) end end
+end
+-- CITRON ISLAND'S SUMMIT (secondary 02D4FEC): the night sky, its stars and the red moon are blocked cells like the rock; joined to it
+-- they made one mass with the sky painted over all of it. The sky lies behind the hill, and the slope below the ledge falls away
+-- from the walker: neither rises. The terraces
+-- are drawn from the front with their edges in the picture, so they lie as drawn too.
+for _, r in ipairs({ { { 728, 729, 730, 736, 737, 738, 744, 745, 746, 752, 753, 754, 734, 735, 643,
+                          651, 652, 650, 653, 654, 659, 704, 712, 672, 673, 690, 691, 692, 698, 700 } } }) do
+  local c = { { 0, 0, r[1] } }
+  table.insert(T.primaries['02D4A94'].setpieces, 1, { name = 'sky', flat = true, shut = true, anyFloor = true, secondary = { '02D4FEC' }, rows = { MAP_G16_N04 = r[2] or 0 }, match = c, claim = c, origin = { 0, 0 } })
 end
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
 return T
