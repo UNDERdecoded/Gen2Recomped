@@ -517,6 +517,10 @@ function P:updateSight(f, set)
           local bearing = math.deg(math.atan2(dx, dz))
           local diff = (bearing - (a.facing or e.f or 0) + 540) % 360 - 180
           seen = math.abs(diff) <= P.SIGHT_CONE
+          if seen then -- pt_c2: no sight through walls (the disc's 169 wall test, field/SightWall)
+            local okW, wall = pcall(function() return require("src.colosseum.field.SightWall").blockedFor(f, a, p) end)
+            if okW and wall then seen = false end
+          end
           if seen and self.sightSeen[e.id] then seen = false; self.sightSeen[e.id] = true
           elseif seen then
             self.sightSeen[e.id] = true

@@ -1583,6 +1583,7 @@ function Gfx.installGlobal()
   end
   -- the field menu's OPTIONS entry (src/ui/colosseum/ColoOptionsMenu)
   pcall(function() require("src.ui.colosseum.ColoOptionsMenu").install() end)
+  pcall(function() require("src.colosseum.field.QuitToLauncher1").install() end) -- quit1: QUIT under EXIT (back to the launcher)
   -- round 3: the menus' 3D pictures (P*DA, summary / storage POKeMON) with MSAA
   pcall(function() require("src.colosseum.render.gfx.GfxPreview").install() end)
   Gfx.applyScales()

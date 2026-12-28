@@ -80,6 +80,7 @@ function Host:quit()
   self.quitting = true
   if self.game and self.game.quit then pcall(self.game.quit, self.game) end
   self.game = nil
+  pcall(function() require("src.colosseum.QuitMem1").release(self) end) -- cpqmem1: module references to this host / its last field let go (a HEART OF ORRE quit kept ~95 MB + its textures)
   collectgarbage("collect")
   if self.extra.onQuit then return self.extra.onQuit() end
   require("src.core.HostShell").toLauncher()

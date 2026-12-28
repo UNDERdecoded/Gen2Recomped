@@ -192,6 +192,14 @@ function MCache.save(owner, key, rec)
   return true
 end
 
+-- cpqmem1: a quit to the launcher - the loads' callbacks (they keep the quit game's field through GfxHeight's queue job)
+-- let go; poll() runs only in a Colosseum frame, so they would wait for the next launch. Saves keep going.
+function MCache.forgetLoads()
+  local n = 0
+  for _, j in pairs(jobs) do if j.op == "load" and (j.onDone or j.onFail) then j.onDone, j.onFail = nil, nil; n = n + 1 end end
+  return n
+end
+
 -- results from the worker (each frame, from GfxHeight.update)
 function MCache.poll()
   if not outCh then return end

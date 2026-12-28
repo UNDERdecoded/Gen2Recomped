@@ -51,6 +51,7 @@ function M.newSession(host, req, opts)
   do local okU, CS = pcall(require, "src.colosseum.plus.ux.ContentSafety"); if okU then pcall(CS.report, self, c) elseif #c.errors > 0 then self:toast(("COLOSSEUM+ data: %d error(s): %s"):format(#c.errors, c.errors[1]), 8) end end -- plusux1: content errors logged; their toast only in the developer view (plus/ux/ContentSafety)
   self.field = require("src.colosseum.plus.PlusField").new(self)
   self.runner = Script.newRunner(c, self.store, self.field:hostApi())
+  if not req.newGame then pcall(function() require("src.colosseum.plus.SaveSplit1").onBoot(self.store, c.quests, dir) end) end -- cpsplit1: an old split save (+ quest ahead of the game save) rolled back on CONTINUE (plus/SaveSplit1)
   pcall(function() require("src.colosseum.plus.ux.ContentSafety").install(self) end) -- plusux1: missing talk scripts / trainers -> a logged warning + a fallback line; error toasts dev-only
   if self.editorOn then self.editor = require("src.colosseum.plus.PlusEditor").new(self) end
   -- round 2: the P*DA's JOURNAL entry, the + save rules, the NEW GAME start option
@@ -210,6 +211,7 @@ function S:quit()
   pcall(function() self.saveRules:quit() end)
   Save.deactivate()
   if M.active == self then M.active = nil end
+  pcall(function() require("src.colosseum.QuitMem1").release(self.host, self) end) -- cpqmem1: the + modules' M.session / install-time refs to this session let go
 end
 
 -- ---- the seam ------------------------------------------------------------------------

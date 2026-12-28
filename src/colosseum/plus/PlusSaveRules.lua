@@ -25,6 +25,15 @@
 local M = {}
 M.PLUS_EVERY = 1.0 -- seconds between two at-rest checks for + state alone
 M.stats = { held = 0, flushed = 0, passed = 0, explicit = 0, plusWrites = 0, dropped = 0 }
+-- cpsplit1 (CPLUS-SAVESPLIT-1): ONE SNAPSHOT. The at-rest + write used to go out ALONE, while the game's field saves only on
+-- its own events (room entry, after a battle / purchase / heal / gift) - a story flag set mid-room by a scene (the Stand's
+-- 986) stayed unsaved until the next door. Quit there: the + quest it opened (P2, TESS) was kept, the disc flags rolled back
+-- (Willie / 986 replayed, TESS hidden). With M.PAIR the at-rest write (and a quit at rest with + changes) is a full
+-- automatic save of BOTH halves through the shop's save (SaveRules43 decides; the field's writes go through SaveQueue42 /
+-- SaveAsync54, the + half through PlusSaveAsync - both off the main thread, both crash-safe via SafeWrite55). An old save
+-- already split is repaired on CONTINUE by plus/SaveSplit1.
+M.PAIR = os.getenv("CPSPLIT1") ~= "0" -- cpsplit1 (switch: ON - verified in the real app 2026-12-28; env CPSPLIT1=0 = the old + -alone write)
+M.stats.paired, M.stats.pairQuit = 0, 0 -- cpsplit1
 
 local R = {}
 R.__index = R
@@ -55,6 +64,17 @@ function R:atRest(f)
   if sr and sc and sr.reason(sc) then return false end
   if f and f.battle then return false end
   return true
+end
+
+-- cpsplit1: an automatic save of both halves (the outermost shop.save below: the field's save, then + state with it);
+-- true when + state was written with it (false: no shop, the prologue's dropped saves, AUTOSAVE OFF, held)
+function R:pairSave()
+  local shop = self.shop
+  if not (M.PAIR and shop and shop.save) then return false end
+  local before = M.stats.plusWrites
+  local ok = pcall(shop.save, shop)
+  if ok and M.stats.plusWrites > before then M.stats.paired = M.stats.paired + 1; return true end
+  return false
 end
 
 function R:writePlus()
@@ -95,6 +115,19 @@ function R:attach(f)
     return unpack(r)
   end
   self.shop = shop
+  -- cpsplit1: the field quits (Shift+Esc, the window closed) at rest with unsaved + changes: both halves first (outermost,
+  -- so before SaveRules43's own quit); a quit in a scene / menu / + sequence keeps the last save of both, as before
+  if f.quit and not rawget(f, "_cpsplit1q") then
+    rawset(f, "_cpsplit1q", true)
+    local oQuit = f.quit
+    f.quit = function(fs, ...)
+      local srQ = SR43()
+      if M.PAIR and me.s.store.dirty and me:atRest(fs) and not (srQ and srQ.autosaveOff and srQ.autosaveOff()) then
+        if me:pairSave() then M.stats.pairQuit = M.stats.pairQuit + 1 end
+      end
+      return oQuit(fs, ...)
+    end
+  end
 end
 
 function R:update(dt, f)
@@ -112,6 +145,7 @@ function R:update(dt, f)
   if self.s.store.dirty and self.t >= M.PLUS_EVERY then
     self.t = 0
     if self:atRest(f) then -- road4: the at-rest write goes to a writer thread (plus/PlusSaveAsync: synced writes took 0.3-19 s)
+      if self:pairSave() then return end -- cpsplit1: both halves as one automatic save (the + half went with it)
       local okA, A = pcall(require, "src.colosseum.plus.PlusSaveAsync")
       if okA and A.save(self.s.store) then M.stats.plusWrites = M.stats.plusWrites + 1 else self:writePlus() end
     end

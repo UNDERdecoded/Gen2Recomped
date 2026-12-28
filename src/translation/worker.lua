@@ -56,7 +56,10 @@ local ok,err=xpcall(function()
   local bytes=love.filesystem.read(job.cachePath)
   if bytes then
    local valid,cache=pcall(Json.decode,bytes)
-   if valid and type(cache)=="table" and type(cache.catalog)=="table"then job.cache=cache.catalog end
+   -- -- tr1: a catalog made by an older plan (box lines translated one by
+   -- one) is translated again, once; the game keeps showing it meanwhile
+   if valid and type(cache)=="table" and type(cache.catalog)=="table"
+     and (tonumber(cache.plan) or 1)>=require("src.translation.Plan").VERSION then job.cache=cache.catalog end
   end
   local pending={}
   for _,text in ipairs(require("src.translation.Service").stringsIn(data))do if not job.cache[text]then pending[#pending+1]=text end end
@@ -153,9 +156,11 @@ local ok,err=xpcall(function()
   assert(translated,failure or "Offline translator ended without a result")
  end
  emit({kind="status",phase="save",message="Saving translated game text"})
- local catalog,fallback=require("src.translation.Plan").finish(job.plan,translated,true)
+ local Plan=require("src.translation.Plan")
+ local catalog,fallback=Plan.finish(job.plan,translated,true)
  for source,result in pairs(catalog)do job.cache[source]=result end
- local bytes=Json.encode({catalog=job.cache,source=job.source,target=job.target,format=1})
+ -- -- tr1: same catalog format; `plan` says which plan made it
+ local bytes=Json.encode({catalog=job.cache,source=job.source,target=job.target,format=1,plan=Plan.VERSION})
  assert(love.filesystem.write(job.cachePath..".tmp",bytes))
  local loaded=assert(love.filesystem.read(job.cachePath..".tmp"))
  assert(love.filesystem.write(job.cachePath,loaded))

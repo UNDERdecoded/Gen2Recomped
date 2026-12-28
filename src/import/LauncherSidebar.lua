@@ -2085,6 +2085,8 @@ function Sidebar.install(RI)
     return r
   end
 
+  -- quit1: the QUIT row (the rail's last, under Settings) + its confirm card (src/import/LauncherQuit1.lua)
+  pcall(function() require("src.import.LauncherQuit1").install(RI) end) -- quit1
   -- the sign-in code popup, over everything (installed last: drawn last,
   -- pressed first)
   require("src.import.LauncherCloudCode").install(RI)

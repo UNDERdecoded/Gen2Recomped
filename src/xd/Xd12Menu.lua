@@ -44,11 +44,13 @@ end
 -- has it in the same slot): the list the menu shows and keys (entries() stays the game's own)
 M.OPTIONS_ROW = true
 M.DISCORD_ROW = true -- discord4
+M.QUIT_ROW = true -- quit1
 M.TEXT.OPTIONS = { "title.system_tool", 17487 }
 function M.portEntries(hasPda)
   local l = M.entries(hasPda)
   if M.OPTIONS_ROW then table.insert(l, #l, "OPTIONS") end
   if M.DISCORD_ROW then table.insert(l, #l, "DISCORD") end -- discord4: the port's DISCORD row (src/ui/online/xd/XdDiscord.lua)
+  if M.QUIT_ROW then l[#l + 1] = "QUIT" end -- quit1: the port's QUIT row UNDER EXIT (back to the launcher; colosseum/field/QuitToLauncher1)
   return l
 end
 -- the action of a picked row (pure): the game's index (0x8005BFCC's mapping)
@@ -146,6 +148,7 @@ function M.key(bag, key)
   elseif e == "SAVE" then bag.ui = { kind = "save12", yes = true, back = u }
   elseif e == "OPTIONS" then M.openOptions(bag, u) -- xd20 (r22 menus)
   elseif e == "DISCORD" then pcall(function() require("src.ui.online.xd.XdDiscord").open(bag, u) end) -- discord4
+  elseif e == "QUIT" then require("src.colosseum.field.QuitToLauncher1").ask(bag) -- quit1: confirm (on NO), then back to the launcher
   else bag:close() end
   return true
 end

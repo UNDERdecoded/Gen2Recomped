@@ -34,6 +34,8 @@ function R.boot(version, extra)
   local quit = host.quit
   host.quit = function(self, ...)
     local r = { quit(self, ...) }
+    pcall(function() local XM = package.loaded["src.xd.XdMusic"]; if XM and XM.stop then XM.stop() end end) -- quit1: XD's song stops with the game (it played on over the launcher: one live source after QUIT)
+    pcall(function() local CA = package.loaded["src.colosseum.ColosseumAudio"]; if CA and CA.stopAll then CA.stopAll() end end) -- quit1: and any sound effect still sounding
     pcall(function() require("src.xd.Xd22Settings").deactivate() end) -- xd20 (r22 menus): Colosseum's documents back
     if Save.activeDir() == R.SAVE_DIR then Save.deactivate() end
     return unpack(r)

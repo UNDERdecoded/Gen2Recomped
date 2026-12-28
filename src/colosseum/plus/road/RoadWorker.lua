@@ -63,7 +63,14 @@ function M.serialize(t)
   local function ser(v, depth)
     if depth > 12 then error("segment record too deep") end
     local ty = type(v)
-    if ty == "number" then return string.format("%.17g", v) end
+    if ty == "number" then
+      -- cproadgnd2: inf / nan print as "inf" / "nan" (LuaJIT) or "1.#INF" (some C runtimes) - not Lua source; the
+      -- worker's loadstring then failed (or read a nil global) and the road had no ground. Written as expressions.
+      if v ~= v then return "(0/0)" end
+      if v == math.huge then return "math.huge" end
+      if v == -math.huge then return "(-math.huge)" end
+      return string.format("%.17g", v)
+    end
     if ty == "string" then return string.format("%q", v) end
     if ty == "boolean" then return tostring(v) end
     if ty == "table" then
@@ -100,8 +107,12 @@ function M.new(seg)
   if not okR then M.stats.failed = M.stats.failed + 1; return nil, tostring(e) end
   M._gen = M._gen + 1
   M.stats.started = M.stats.started + 1
-  return setmetatable({ th = th, req = req, res = res, gen = M._gen, inflight = {}, n = 0, ready = false, done = {} }, W)
+  return setmetatable({ th = th, req = req, res = res, gen = M._gen, inflight = {}, n = 0, ready = false, done = {},
+    startT = M.now(), lastMsgT = M.now(), errs = {}, errText = {} }, W) -- cproadgnd2: stall clock + per-chunk errors
 end
+
+-- cproadgnd2: one clock for the stall checks (love.timer in the game, os.clock in plain-Lua tests)
+function M.now() return (love and love.timer and love.timer.getTime) and love.timer.getTime() or os.clock() end
 
 local function key(cx, cz) return cx .. "," .. cz end
 
@@ -124,7 +135,8 @@ function W:poll(max)
   for _ = 1, max or 4 do
     local m = self.res:pop()
     if not m then break end
-    if m.kind == "ready" then self.ready = true
+    self.lastMsgT = M.now() -- cproadgnd2: any word from the thread restarts the stall clock
+    if m.kind == "ready" then self.ready = true; self.readyMs = (M.now() - (self.startT or M.now())) * 1000 -- cproadgnd2
     elseif m.kind == "fatal" then self.fatal = m.err; M.stats.errors = M.stats.errors + 1
     elseif m.gen ~= self.gen then M.stats.stale = M.stats.stale + 1
     else
@@ -138,17 +150,26 @@ function W:poll(max)
       else
         self.lastError = m.err
         M.stats.errors = M.stats.errors + 1
+        self.errs[k] = (self.errs[k] or 0) + 1 -- cproadgnd2: RoadStream builds a chunk the worker keeps failing on
+        self.errText[k] = m.err
       end
     end
   end
-  local te = self.th:getError()
-  if te then self.fatal = te end
+  local okE, te = pcall(self.th.getError, self.th)
+  if okE and te then self.fatal = te end
+  -- cproadgnd2: a thread that is not running and left nothing on the channel (never started, killed, or a platform
+  -- stand-in) answers nothing ever - RoadStream treats it like a fatal error
+  if not self.fatal and not self.quitting then
+    local okR, running = pcall(self.th.isRunning, self.th)
+    if okR and not running and self.res:getCount() == 0 then self.fatal = "worker thread stopped without an answer" end
+  end
   return out
 end
 
 function W:busy() return self.n > 0 end
 
 function W:quit()
+  self.quitting = true -- cproadgnd2
   pcall(function() self.req:clear(); self.req:push("quit") end)
   self.inflight = {}
 end

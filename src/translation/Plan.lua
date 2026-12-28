@@ -1,4 +1,6 @@
 -- Control codes and substitutions are literal segments, never model input.
+-- -- tr1: this is the first, line-by-line plan (v1).  The module returns the
+-- whole-message plan v2 (src/translation/PlanV2.lua); v1 stays as .P1.
 local P={}
 function P.build(strings,terms)
  local texts,index,entries={},{},{}
@@ -106,4 +108,8 @@ function P.finish(plan,translations,allowFallback)
  end
  return catalog,fallback
 end
-return P
+-- -- tr1: v2 (whole sentences, placeholders, re-wrap; src/translation/PlanV2)
+-- is the plan the worker uses; this line-by-line v1 stays reachable as .P1
+local V2=require("src.translation.PlanV2")
+V2.P1=P
+return V2

@@ -3,6 +3,7 @@ return {
   kind = "text", lang = "en", ns = "plus",
   lines = {
     got_item = "{player} received {item}!",
+    got_items = "{player} received {item} x{n}!", -- pt_h2: a gift of more than one (CORRA's two POKe BALLS read "POKe BALL!")
     wild_appeared = "A wild {mon} appeared!",
     fled = "Got away safely!",
     run_hint = "B / Esc  RUN",

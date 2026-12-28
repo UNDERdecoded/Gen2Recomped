@@ -365,11 +365,26 @@ function Gen5Save.encode(save, data, template, version)
     end
   end
 
-  local inv, items = save.inventory or {}, data.items or {}
+  local items = data.items or {}
+  -- BOTH KEY FORMS (-- g5evo3): an imported save keys the bag by number, but
+  -- every pickup, gift and Mart purchase in the port goes in as "ITEM_nnn"
+  -- (Gen4Commands itemKey). Only numbers were written, so an export dropped
+  -- every item the player got in the port. Both forms fold into one count.
+  local G5EVO3_BAGKEYS = Gen5Save.G5EVO3_BAGKEYS ~= false -- g5evo3
+  local inv = {} -- g5evo3: numeric id -> count, merged from both key forms
+  local function bagId(k) -- g5evo3
+    if type(k) == "number" then return k end
+    if G5EVO3_BAGKEYS and type(k) == "string" then return tonumber(k:match("^ITEM_(%d+)$")) end
+    return nil
+  end
+  for k, n in pairs(save.inventory or {}) do -- g5evo3
+    local id = bagId(k)
+    if id and id > 0 and id < 65536 and (tonumber(n) or 0) > 0 then inv[id] = (inv[id] or 0) + tonumber(n) end
+  end
   local pockets, placed = {}, {}
   for p = 0, 4 do pockets[p] = {} end
   local function place(id)
-    id = tonumber(id)
+    id = bagId(id) or tonumber(id) -- g5evo3
     if not id or placed[id] or (tonumber(inv[id]) or 0) <= 0 then return end
     local def = items[id]
     local pocket = def and tonumber(def.bwPocket) or 0

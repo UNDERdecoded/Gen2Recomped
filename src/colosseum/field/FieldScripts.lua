@@ -239,6 +239,7 @@ function S:loadRoom(rec)
   if not vm then self.status = "script: " .. tostring(err); return end
   self.vm = vm
   pcall(function() require("src.colosseum.field.SceneChain2").onRoomLoad(self, rec) end) -- cpcoopscene2: a room's scene chain kept whole (a missed entry scene / a blocked mid-scene continuation), before the setup reads the flags
+  pcall(function() require("src.colosseum.field.SceneResume3").onRoomLoad(self, rec) end) -- pt_h2: a save between two scenes of one visit (Phenac's arrival / gate) resumes the disc's way
   self.status = ("script %d functions"):format(vm.h.count)
   local t0 = love and love.timer and love.timer.getTime() or os.clock()
   self.inSetup = true

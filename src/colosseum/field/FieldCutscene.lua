@@ -579,9 +579,23 @@ function C:moveActor(a, dt)
       a.facing = (math.abs(dd) <= turn) and want or (a.facing + (dd > 0 and turn or -turn))
     end
   end
+  -- colift1 (user bug 2026-12-28, Pyrite building 4F fn 9: "they walk down the stairs but don't disappear down the stairs
+  -- when they should", "it takes forever"): a path leg whose point lies well UNDER the floor there (73 (-22, -22, -28):
+  -- the hunters' secret stair; the room's collision has no stair floor) follows its straight 3D line down, as the
+  -- disc's path does, with no floor snap and no character push - the first runner stood on the floor at the leg's end
+  -- (y 0) and held the second there for good, so 62 never returned and 50 never hid them.
+  local down3 = false
+  if C.PATH_DOWN and a.path and not a.move and type(tgt.y) == "number" then
+    if a.down3 ~= tgt then
+      local fy = self:floorY(tgt.x, a.y, tgt.z)
+      if tgt.y < fy - C.PATH_DOWN_DY and tgt.y < a.y - C.PATH_DOWN_DY then a.down3 = tgt; C.stats.pathDown = (C.stats.pathDown or 0) + 1 end
+    end
+    down3 = a.down3 == tgt
+  end
   if d <= stepLen then
     a.x, a.z = tgt.x, tgt.z
-    if not a.noFloor53 then a.y = self:floorY(a.x, a.y, a.z) end -- r53: bit 0x200 clear = no floor step
+    if down3 then a.y = tgt.y -- colift1
+    elseif not a.noFloor53 then a.y = self:floorY(a.x, a.y, a.z) end -- r53: bit 0x200 clear = no floor step
     if a.move then a.move = nil
     elseif a.path then
       a.pathIx = a.pathIx + 1
@@ -596,8 +610,8 @@ function C:moveActor(a, dt)
     -- native 151 turned them off for this character; a walk a wall holds
     -- for STALL seconds is placed at its target (logged)
     local coll = self.f.coll
-    if C.chars53 and not a.noChars53 then nx, nz = C.chars53(self, a, nx, nz) end -- r53: bit 0x400 = the other characters' circles (0x8010FDF8)
-    local through2 = C.PATH_THROUGH and a.path and not a.move and a.through2 == tgt -- cpflow2: this path leg goes on through the wall that held it
+    if C.chars53 and not a.noChars53 and not down3 then nx, nz = C.chars53(self, a, nx, nz) end -- r53: bit 0x400 = the other characters' circles (0x8010FDF8); colift1: not on a leg down under the floor
+    local through2 = (C.PATH_THROUGH and a.path and not a.move and a.through2 == tgt) or down3 -- cpflow2: this path leg goes on through the wall that held it; colift1: + a leg down under the floor
     if coll and not a.noWalls and not a.noWalls53 and C.WALK_WALLS and not through2 then -- r53: + bit 0x100 clear = no walls
       local px, pz = coll:pushWalls(nx, a.y, nz, a.radius or 4, a.height or 17)
       local ex, ez = tgt.x - px, tgt.z - pz
@@ -624,7 +638,8 @@ function C:moveActor(a, dt)
       nx, nz = px, pz
     end
     a.x, a.z = nx, nz
-    if not a.noFloor53 then a.y = self:floorY(a.x, a.y, a.z) end -- r53: bit 0x200 clear = no floor step
+    if down3 then a.y = a.y + (tgt.y - a.y) * math.min(1, stepLen / d) -- colift1: the straight 3D line down
+    elseif not a.noFloor53 then a.y = self:floorY(a.x, a.y, a.z) end -- r53: bit 0x200 clear = no floor step
     if h64x and C.heading64.after(self, a, tgt, d) then -- story64: farther than before the step -> on the target, the walk ends (0x80185B2C)
       a.move = nil
       if not a.path then a.role = nil; a:setRole("idle") end
@@ -639,6 +654,8 @@ C.KEEP_FACING63 = true -- story63: native 61's mode argument (0 = walk without t
 C.STALL = 1.0
 C.PATH_THROUGH = true    -- cpflow2: a held path leg goes on through the wall (see moveActor)
 C.PATH_THROUGH_T = 0.15  -- cpflow2: seconds held before it does (RECONSTRUCTED)
+C.PATH_DOWN = true       -- colift1: a path leg to a point under the floor walks its 3D line down (see moveActor)
+C.PATH_DOWN_DY = 12      -- colift1: u under the floor (and under the walker) that makes a leg go down (more than a raised floor's 8)
 
 -- the partner trails the player
 function C:followPartner(pa, dt)

@@ -33,6 +33,7 @@ M.BUFFERS = 8            -- the source's queue
 M.PRINT_CAP = 200
 M.ENABLED = true
 M.THREADED = true
+M.RESTART_DEAD = true -- pt_c2: a song whose thread left (no ping during a long load / an error) starts again (request + the exit message)
 M.MAIN_BUDGET_MS = 4     -- the fallback's render budget per frame
 M.FX_STOPS_MUSIC = false -- story62: an effect row asked for as music never stopped the song in the game (true = the old port rule)
 
@@ -147,6 +148,14 @@ function M.request(id, fadeMs, v, cache)
     pcall(require("src.colosseum.ColosseumAudio").play, id, cacheRef)
     return true, "fx"
   end
+  -- pt_c2 (user bug: no music in Miror B.'s hideout after loading a save, back only after a battle): the song's
+  -- thread can be gone (it leaves after IDLE s without a ping - a long CONTINUE / room load - or on an error) while
+  -- `cur` still names the song; the room's 104 of the SAME song then only "went on" in silence. Start it again.
+  if cur and cur.id == id and M.RESTART_DEAD and not thread and not engine then
+    M.stats.restarts = (M.stats.restarts or 0) + 1
+    say(("0x%x: the song's thread is gone - starting it again"):format(id))
+    cur = nil
+  end
   if cur and cur.id == id then
     M.stats.same = M.stats.same + 1
     M.volume(v and target * 127 or 127, 300)
@@ -248,7 +257,19 @@ function M.update(dt)
         if cur and (m.gen == nil or m.gen == cur.gen) then M.endedId, M.endedCount = cur.id, (M.endedCount or 0) + 1 end -- front: the title waits for its music's end (0x801666bc)
       elseif m.kind == "error" or m.kind == "exit" then
         say("thread " .. m.kind .. ": " .. tostring(m.why))
-        if m.kind == "exit" then thread = nil; banksSent = {} end
+        if m.kind == "exit" then
+          thread = nil; banksSent = {}
+          -- pt_c2: a song was playing when the thread left (no ping: a long load) - play it again at once
+          if M.RESTART_DEAD and cur and m.why ~= "quit" then
+            local again, v0 = cur, vol
+            M.stats.restarts = (M.stats.restarts or 0) + 1
+            say(("thread gone while 0x%x played: starting it again"):format(again.id or -1))
+            cur = nil
+            pcall(M.request, again.id, 0, nil, nil)
+            vol, volMs = v0, 0
+          end
+          return
+        end
       end
     end
   elseif engine and cur then

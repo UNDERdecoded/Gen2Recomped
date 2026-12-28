@@ -32,6 +32,55 @@ setmetatable(State, { __index = Base }); State.isOpaque = true
 
 local W, H = 256, 192
 local MON_X, MON_Y = 128, 96
+
+-- -- g5evo1: GEN5-EVO-ART-1, checked against overlay 195 (Black's ROM, read
+-- at run time only; scratch_claude/gen5/stones1/NOTES.md "GEN5-EVO-ART-1"):
+--   * THE MESSAGE WINDOW is BmpWin (x 1, y 19, 30 x 4) on main BG1
+--     (0x02205248) framed by ARM9 0x0201F5DC with frame TYPE 0 -- the table
+--     at 0x0209E8C8 makes that /a/0/0/5 tileset 9 palette 3, the system
+--     window (Font's `frames` nine-slice), not the field's talk window. The
+--     box is therefore tiles (0, 18) 32 x 6 on the 256 x 192 screen.
+--   * "What? X is evolving!" waits for A / B (state 5, 0x0220546C); only
+--     then does the view start, with the OLD FORM'S CRY first -- the cry was
+--     played under the text here before.
+--   * B is honoured only when the caller allows it (param +0x10, read at
+--     0x022043BC): a stone from the Bag passes no method, which Gen 4 / 5
+--     treat as forced (Gen45Evolution.forced, as EvolutionState does).
+--   * The two forms are MCSS objects (their fade to white is the MCSS
+--     palette fade 0x02015F50), so they move like everywhere else in BW:
+--     the old one until it is white, the new one from the fade back.
+-- G5EVO1=0 in the environment puts the old behaviour back (before / after runs).
+local G5EVO1 = os.getenv("G5EVO1") ~= "0"
+State.G5EVO1 = G5EVO1
+-- a composed screen, like the battle: its text box stays where the screen
+-- draws it instead of being pulled to the window's edge (Renderer
+-- setUIAnchor; with UI LAYOUT = DYNAMIC the box was half off the bottom)
+if G5EVO1 then State.holdsUIAnchors = true end
+State.BOX = { tx = 0, ty = 18, tw = 32, th = 6 }
+
+-- -- g5evo2: GEN5-EVO-ART-2, checked against the cartridge (/a/1/8/2) and
+-- melonDS 1.1 (scratch_claude/gen5/stones1/NOTES.md "GEN5-EVO-ART-2"):
+--   * THE BACKDROP IS THE 3D MODEL m8, drawn with its own VERTEX COLOURS. Its
+--     three shapes are half cylinders round the Pokemon, axis vertical: the
+--     outer one (node pasted01, texture demo_sinka03: plain white) carries
+--     the colour -- black at the top ring, brown, orange, yellow, white
+--     below -- which is the amber gradient; the middle one (pCylinder1,
+--     demo_sinka01, A5I3) the white streaks, translucent over it; the inner
+--     one (pasted1, untextured) is invisible until the climax. The camera is
+--     the effect module's (0, 0, 13) looking down -z.
+--   * m9 BTA scrolls both textures' V once a 100 frames, looped; at the
+--     climax m6 BCA / m7 BMA run forward 5 frames a frame (the outer
+--     cylinder stretches and rises, the streaks fade out, the inner white
+--     cylinder fades in), hold 3, then back 2 a frame to their rest.
+--   * The animations come with the cache (Gen5EvolutionArt `anims`, NEXT
+--     CACHE); an older cache draws the rest pose with the BTA's scroll rate.
+-- G5EVO2=0 puts GEN5-EVO-ART-1's flat strip back (before / after runs).
+local G5EVO2 = G5EVO1 and os.getenv("G5EVO2") ~= "0"
+State.G5EVO2 = G5EVO2
+-- -- g5evo2: eye (0,0,13) is the overlay's; the view (55 deg, aimed 1 unit low) was fitted against
+-- melonDS frames of the real scene (mean error 11/255 vs 22 at 30 deg), since the overlay's fovy word is a table index
+State.CAMERA = { eye = { 0, 0, 13 }, at = { 0, -1, 0 }, fov = 55, near = 1, far = 1024 }
+State.CLIMAX_STEP, State.CLIMAX_BACK, State.CLIMAX_HOLD = 5, 2, 3
 local GRID = 18
 local BEATS = { 530, 585, 640, 695 }
 local CLIMAX = 740
@@ -71,6 +120,14 @@ function State.new(game, mon, species, onDone, via, evo)
     return image(Sprites.path(game.data, id, "front", { mon = mon, kind = "evolution" }))
   end
   self.oldSprite, self.newSprite = front(mon.species), front(species)
+  -- -- g5evo1: the forms' own MCSS animation (Gen5MonAnimPlayer, as battle
+  -- and the egg hatch draw them); nil keeps the still picture
+  if State.G5EVO1 then
+    self.oldAnim, self.newAnim = State.anim(game, mon, mon.species), State.anim(game, mon, species)
+    -- a stone from the Bag passes no method: forced in Gen 4 / 5
+    local okF, F = pcall(require, "src.pokemon.Gen45Evolution")
+    if self.cancelable and okF and F.forced and F.forced(via) then self.cancelable = false end
+  end
   self.art = (game.data or {}).gen5_evolution or {}
   self.systems = {}
   self.white = 0                  -- the picture's fade toward white, 0..16
@@ -81,7 +138,55 @@ function State.new(game, mon, species, onDone, via, evo)
   return self
 end
 
+-- -- g5evo1: a live MCSS player for one form, started on its first frame
+-- (only the BW multi-cell player: anything else keeps the still picture)
+function State.anim(game, mon, species)
+  local okP, PicAnim = pcall(require, "src.pokemon.PicAnim")
+  if not okP then return nil end
+  local okN, p = pcall(PicAnim.new, game.data, species, mon, "front")
+  if not (okN and type(p) == "table" and p.liveMultiCell) then return nil end
+  p:start()
+  return p
+end
+
+-- -- g5evo1: which form moves now: the old one until it has gone white (and
+-- again once a stop has faded it back), the new one from its fade back on
+function State:moving()
+  local p = self.phase
+  if self.canceled then return "old" end
+  if p == nil or p == "opening" or (p == "whiten" and self.white < 16) then return "old" end
+  if p == "unwhite" or p == "hold" or p == "done" then return "new" end
+  return nil
+end
+
+-- one tick a drawn frame: the state is under a text box while the forms
+-- move (the opening line, the congratulations), when update() is not called
+function State:tickAnims()
+  local which = self:moving()
+  local a = (which == "old" and self.oldAnim) or (which == "new" and self.newAnim) or nil
+  if a then pcall(a.update, a, 1 / 60) end
+end
+
+function State:pic(which)
+  local a = (which == "new") and self.newAnim or self.oldAnim
+  if a then
+    local ok, img = pcall(a.image, a)
+    if ok and img then return img end
+  end
+  return (which == "new") and self.newSprite or self.oldSprite
+end
+
 function State:uiSize() return W, H end
+
+-- -- g5evo1: the whole DS screen is true colour. The base class's zone is the
+-- GBA's 240 x 160, so everything right of x 240 and below y 160 -- the lower
+-- half of the message window, its lines -- went through the shade remap and
+-- came out black (the "cut off" box)
+function State:sgbPalettes()
+  if not State.G5EVO1 then return Base.sgbPalettes(self) end
+  local P = require("src.render.PaletteFX")
+  return { P.trueColorZone(0, 0, W / 8 - 1, H / 8 - 1) }
+end
 function State:wantsFillScale() return true end
 
 -- -------------------------------------------------------------- the effect
@@ -119,17 +224,38 @@ end
 
 -- ------------------------------------------------------------------- flow
 
+-- -- g5evo1: the opts that put the text in BW's window: the 30 x 4 BmpWin
+-- at (1, 19) inside its frame, on this screen's own 256 x 192 surface (the
+-- shared box sat on the theme's geometry and ran off the bottom); the frame
+-- itself is drawn by draw() below the text
+function State.boxOpts()
+  local b = State.BOX
+  return { box = { tx = b.tx, ty = b.ty, tw = b.tw, th = b.th, maxCols = b.tw - 2 },
+           maxPixels = (b.tw - 2) * 8, uiWidth = W, uiHeight = H, drawFrame = false }
+end
+
 function State:say(role, onDone)
   local TextBox = require("src.render.TextBox")
-  self.game.stack:push(TextBox.new(self.game, State.text(self.game, role, self.oldName, self.newName), onDone))
+  local text = State.text(self.game, role, self.oldName, self.newName)
+  if not State.G5EVO1 then
+    self.game.stack:push(TextBox.new(self.game, text, onDone))
+    return
+  end
+  self.boxUp = true
+  self.game.stack:push(TextBox.new(self.game, text, function()
+    self.boxUp = false
+    if onDone then onDone() end
+  end, State.boxOpts()))
 end
 
 function State:begin()
   if self.began then return end
   self.began = true
   self.phase = "opening"
-  require("src.core.Sound").playCry(self.game.data, self.mon.species)
+  -- -- g5evo1: the old cry belongs to the view's start, after the line
+  if not State.G5EVO1 then require("src.core.Sound").playCry(self.game.data, self.mon.species) end
   self:say("evolving", function()
+    if State.G5EVO1 then require("src.core.Sound").playCry(self.game.data, self.mon.species) end
     local Music = require("src.core.Music")
     pcall(Music.play, self.game.data, Music.special(self.game.data, "evolution"))
     self.phase, self.t = "whiten", 0
@@ -165,6 +291,9 @@ function State:update()
   for _, sys in ipairs(self.systems) do if sys:update() then live[#live + 1] = sys end end
   self.systems = live
   self:tickSweep()
+  -- -- g5evo2: the backdrop's clock goes with the frame; draw() keeps it
+  -- going while a text box is on top and update() is not called
+  if State.G5EVO2 then self:tickClimax(); self.cylF = (self.cylF or 0) + 1; self.cylTicked = true end
 
   local p = self.phase
   if p == "whiten" then
@@ -188,6 +317,8 @@ function State:update()
       se(self, "SEQ_SE_SHDEMO_04")
       for i = 1, GRID * GRID do self.flip[i] = true end
       self.sweep = nil
+      -- -- g5evo2: the effect module's climax: BCA / BMA forward
+      if State.G5EVO2 then self.climax = { f = 0, dir = 1, hold = 0 } end
       self.phase, self.t = "settle", 0
     end
     if self.cancelable and self.game.input and self.game.input:wasPressed("b") then return self:stop() end
@@ -265,10 +396,153 @@ function State:drawCylinder()
   g.setColor(1, 1, 1, 1)
 end
 
+-- -- g5evo2: THE 3D BACKDROP (see the note at the top) ---------------------
+
+-- the climax clock: BCA / BMA frame 0..100, +5 a frame, 3 held, -2 back
+function State:tickClimax()
+  local c = self.climax
+  if not c then return end
+  local last = self:animFrames() - 1
+  if c.dir > 0 then
+    c.f = math.min(last, c.f + State.CLIMAX_STEP)
+    if c.f >= last then c.dir = 0 end
+  elseif c.dir == 0 then
+    c.hold = c.hold + 1
+    if c.hold >= State.CLIMAX_HOLD then c.dir = -1 end
+  else
+    c.f = math.max(0, c.f - State.CLIMAX_BACK)
+    if c.f <= 0 then self.climax = nil end
+  end
+end
+
+function State:animFrames()
+  local a = self.art.anims
+  return math.max(1, tonumber(a and a.motion and a.motion.frames) or 101)
+end
+
+function State:cylModel()
+  if self.cyl == nil then
+    local rec = self.art.model
+    local ok, m = false, nil
+    if rec then ok, m = pcall(require("src.render.Gen4Model").new, rec) end
+    self.cyl = (ok and m) or false
+    if self.cyl then
+      -- the materials' own alphas (the cache's: the inner cylinder's is 0),
+      -- which the BMA replaces at the climax
+      self.cylAlpha = {}
+      for i, shape in ipairs(self.cyl.shapes) do
+        local own = rec.shapes[i]
+        self.cylAlpha[i] = (own and own.alpha) or shape.alpha
+      end
+    end
+  end
+  return self.cyl or nil
+end
+
+-- a BMA record's alpha (0..31) for one material at `frame`, or nil
+local function bmaAlpha(records, name, frame)
+  for _, rec in ipairs(records or {}) do
+    if rec.kind == "BMA0" then
+      for _, t in ipairs(rec.colour or {}) do
+        if t.name == name and type(t.alpha) == "table" and t.alpha[1] then
+          local n = #t.alpha
+          return tonumber(t.alpha[math.max(1, math.min(n, frame + 1))])
+        end
+      end
+    end
+  end
+end
+
+-- the scroll: m9 BTA at its own frame (looped), or, on a cache without the
+-- animations, the same rate (one texture height a 100 frames) on both
+function State:cylMaterials(m)
+  local anims = self.art.anims
+  local f = self.cylF or 0
+  if anims and anims.records then
+    local bta
+    for _, rec in ipairs(anims.records) do if rec.kind == "BTA0" then bta = rec end end
+    if bta then
+      local period = math.max(1, (tonumber(bta.frames) or 101) - 1)
+      return require("src.render.Gen4TexAnim").materials({ bta }, f % period)
+    end
+  end
+  local out = {}
+  for _, shape in ipairs(m.shapes) do
+    if shape.image and shape.material then out[shape.material] = { uv = { 1, 0, 0, 1, 0, (f % 100) / 100 } } end
+  end
+  return out
+end
+
+function State:drawCylinder3D()
+  local m = self:cylModel()
+  if not m then return false end
+  local Model = require("src.render.Gen4Model")
+  if self.cylColour == nil then
+    local colour, depth = Model.newTarget(W, H)
+    self.cylColour, self.cylDepth = colour or false, depth
+  end
+  if not self.cylColour then return false end
+  local g = love.graphics
+  local cam = State.CAMERA
+  local flip = { 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }
+  local vp = Model.multiply(flip, Model.multiply(Model.perspective(math.rad(cam.fov), W / H, cam.near, cam.far),
+                                                 Model.lookAt(cam.eye, cam.at)))
+  local anims = self.art.anims
+  local cf = self.climax and math.floor(self.climax.f) or 0
+  local motion = anims and anims.motion
+  local pose
+  if motion and cf > 0 then
+    local Anim = require("src.import.Gen4Anim")
+    pose = m:posed(function(node)
+      local track = motion.tracks[node]
+      return track and Anim.unpackFrame(track, cf) or nil
+    end)
+  end
+  -- the BMA's alphas replace the materials' (the inner cylinder's own is 0)
+  for i, shape in ipairs(m.shapes) do
+    local a = anims and bmaAlpha(anims.records, shape.material, cf)
+    shape.alpha = a or self.cylAlpha[i]
+  end
+  local mats = self:cylMaterials(m)
+  g.push("all")
+  g.setCanvas({ self.cylColour, depthstencil = self.cylDepth })
+  g.clear(0, 0, 0, 1, true, true)
+  g.origin(); g.setScissor(); g.setColor(1, 1, 1, 1)
+  local soft, fog = Model.softAlpha, Model.depthFog
+  Model.depthFog = nil
+  -- opaque first with depth, then the translucent ones over them (the DS
+  -- sorts its translucent polygons after the opaque)
+  local all = m.shapes
+  local opaque, clear = {}, {}
+  for _, shape in ipairs(all) do
+    local a = tonumber(shape.alpha) or 31
+    if a <= 0 then -- alpha 0: nothing (the DS's wireframe never shows here)
+    elseif a >= 31 and not (shape.image and shape.texture == "demo_sinka01") then opaque[#opaque + 1] = shape
+    else clear[#clear + 1] = shape end
+  end
+  local ok, err = pcall(function()
+    Model.softAlpha = nil; m.shapes = opaque; m:draw(vp, pose, mats)
+    Model.softAlpha = true; m.shapes = clear; m:draw(vp, pose, mats)
+  end)
+  m.shapes = all
+  Model.softAlpha, Model.depthFog = soft, fog
+  g.pop()
+  if not ok then
+    require("src.core.Logger").warn("bw evolution: cylinder draw failed: %s", tostring(err))
+    self.cyl = false
+    return false
+  end
+  g.setColor(1, 1, 1, 1)
+  g.draw(self.cylColour, 0, 0)
+  return true
+end
+
 -- the two forms, tile by tile: a tile shows the new form once it has flipped
 function State:drawMorph()
   local g = love.graphics
   local old, new = self.oldSprite, self.newSprite
+  -- -- g5evo1: the moving forms where there are any
+  if State.G5EVO1 then old, new = self:pic("old") or old, self:pic("new") or new end
   if not old then return end
   local w, h = old:getDimensions()
   local size = math.min(w, h)
@@ -332,9 +606,15 @@ end
 
 function State:draw()
   local g = love.graphics
+  if State.G5EVO1 then self:tickAnims() end -- -- g5evo1
   g.setColor(0, 0, 0, 1)
   g.rectangle("fill", 0, 0, W, H)
-  if self.phase == "effect" or self.phase == "settle" then self:drawCylinder() end
+  if State.G5EVO2 then
+    -- -- g5evo2: the model, from the first frame to the last (a draw a frame)
+    if not self.cylTicked then self.cylF = (self.cylF or 0) + 1 end
+    self.cylTicked = false
+    if not self:drawCylinder3D() and (self.phase == "effect" or self.phase == "settle") then self:drawCylinder() end
+  elseif self.phase == "effect" or self.phase == "settle" then self:drawCylinder() end
   self:drawMorph()
   self:drawParticles()
   -- the letterbox, over everything but the text
@@ -343,6 +623,12 @@ function State:draw()
   g.rectangle("fill", 0, 0, W, bar)
   g.rectangle("fill", 0, H - bar, W, bar)
   g.setColor(1, 1, 1, 1)
+  -- -- g5evo1: the system window (frame type 0) round the text box's lines
+  if State.G5EVO1 and self.boxUp then
+    local b = State.BOX
+    pcall(require("src.render.Font").drawBox, b.tx, b.ty, b.tw, b.th, 1)
+    g.setColor(1, 1, 1, 1)
+  end
 end
 
 return State

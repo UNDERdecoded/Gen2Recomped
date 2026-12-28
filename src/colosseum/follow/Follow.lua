@@ -965,6 +965,22 @@ function M.talk(f)
   return true
 end
 
+-- pt_h2 (PLAYTEST-H2B, played: I2's old pump room - A at PUMP THREE's firebox / at ILKA with ESPEON beside Wes read
+-- "ESPEON looks at you, then sniffs the air." and the pump never asked): the follower's A hook is the outermost pressA
+-- wrap, so it took A before + obstacles, A-only looks and props, while the green A prompt (plus/ux/ObjectPrompts.aTarget,
+-- which walks PlusField's own A order with the follower LAST) showed on the pump. Now the hook asks that same order first:
+-- any other target there -> A goes on to it. M.OTHER_FIRST = false: the old order.
+M.OTHER_FIRST = true -- pt_h2
+function M.otherATarget(f) -- pt_h2
+  if not M.OTHER_FIRST then return false end
+  local OP = package.loaded["src.colosseum.plus.ux.ObjectPrompts"]
+  local st = OP and OP.aTarget and OP.state
+  if not (st and st.f == f and st.session) then return false end
+  local ok, tg = pcall(OP.aTarget, st.session, f, st.entries)
+  if ok and tg and not tg.follower then M.stats.yielded = (M.stats.yielded or 0) + 1; return true end
+  return false
+end
+
 -- ---- install (once): the palette wrap, A on the follower --------------------------------------------
 function M.install()
   if M.installed then return end
@@ -977,7 +993,7 @@ function M.install()
     E.pressA = function(self, ...)
       if not (self.phase or self.box or self.choiceBox) then
         local cut = self.f and self.f.scripts and self.f.scripts.cut
-        if not (cut and cut.locked) and not self:facingNpc() then
+        if not (cut and cut.locked) and not self:facingNpc() and not (M.otherATarget and M.otherATarget(self.f)) then -- pt_h2: a + object / look / obstacle in front comes first
           local ok, took = pcall(M.talk, self.f)
           if ok and took then return true end
         end

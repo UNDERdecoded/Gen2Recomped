@@ -122,6 +122,21 @@ function M.stream(values)
   return table.concat(out)
 end
 
+-- colift1 (NEXT CACHE candidate, switch off until the coordinator's re-import round): the spline's control points are
+-- in the SPLINE JObj's frame - M2_building_3F set 1's spline joint stands 70 u along z from the root and its points read
+-- (-0.2, y, -70): baked raw, the lift car sat 70 u behind the wall in every clip. With the switch on, the point goes
+-- through the spline joint's local T * Rz * Ry * Rx * S (the animated joint and the spline joint are siblings in every
+-- set probed). models/LiftPath1 corrects the cached bake at run time meanwhile (and measures 0 after a re-import).
+M.SPLINE_LOCAL = false
+function M.splineMatrix(dat, jobj)
+  local r = { dat:f32(jobj + 0x14), dat:f32(jobj + 0x18), dat:f32(jobj + 0x1C) }
+  local s = { dat:f32(jobj + 0x20), dat:f32(jobj + 0x24), dat:f32(jobj + 0x28) }
+  local t = { dat:f32(jobj + 0x2C), dat:f32(jobj + 0x30), dat:f32(jobj + 0x34) }
+  local o = {}
+  require("src.colosseum.Skeleton").trs(o, r[1], r[2], r[3], s[1], s[2], s[3], t[1], t[2], t[3])
+  return o
+end
+
 -- the translation tracks of one PATH FObj (`f`) under AObj `aobj` for walk joint `index`; nil when not resolvable
 function M.tracks(dat, aobj, f, index, A)
   local path = dat:ptr(aobj + 0x0C)
@@ -134,9 +149,11 @@ function M.tracks(dat, aobj, f, index, A)
   local ef = dat:f32(aobj + 4)
   local frames = math.max(1, floor((ef == ef and ef or 1) + 0.5))
   local xs, ys, zs = {}, {}, {}
+  local L = M.SPLINE_LOCAL and M.splineMatrix(dat, path) or nil -- colift1: NEXT CACHE candidate (off: the bake as cached)
   for fr = 0, frames do
     local t = A.evaluate(keys, fr) or 0
     local x, y, z = M.point(sp, M.param(sp, t))
+    if L then x, y, z = L[1] * x + L[2] * y + L[3] * z + L[4], L[5] * x + L[6] * y + L[7] * z + L[8], L[9] * x + L[10] * y + L[11] * z + L[12] end -- colift1
     xs[#xs + 1], ys[#ys + 1], zs[#zs + 1] = x, y, z
   end
   M.stats.paths = M.stats.paths + 1

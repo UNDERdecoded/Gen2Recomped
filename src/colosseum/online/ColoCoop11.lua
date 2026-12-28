@@ -216,6 +216,10 @@ function CC.onMsg(co, from, m)
   end
   if t == "co_call" then return CC.onCall(co, from, m) end
   local p = CC.pendingJoin
+  if t == "co_go" and B.COTEXT1 and not (p and m.bid == p.bid and from == p.from) and CC.team then -- cotext1: a battle this game no longer waits for (cancelled / timed out): say so, the host fights on at once instead of waiting ACT_WAIT for us
+    CC.team:sendTo(from, { type = "co_bye", bid = m.bid, why = "not joining" })
+    return
+  end
   if p and m.bid == p.bid and from == p.from then
     if t == "co_go" then return CC.startPartner(co, from, m)
     elseif t == "co_full" or t == "co_cancel" then

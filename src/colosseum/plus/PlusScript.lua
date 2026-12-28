@@ -269,6 +269,7 @@ local function api(self, th)
     local name = host.giveItem(id, n)
     if not name then return false end
     local got = self.content.text.en and self.content.text.en.plus and self.content.text.en.plus.got_item
+    if n > 1 and self.content.text.en.plus.got_items then got = self.content.text.en.plus.got_items end -- pt_h2: "x2" for a gift of more than one
     if got then
       block()
       host.text(M.pages(type(got) == "table" and got or { got }, vars({ item = name, n = n })), function() th.blocked = false end)

@@ -186,6 +186,7 @@ end
 
 -- a texCache for CmdlMesh.fromBytes: only the terrain's own names resolve
 local cacheObj
+TT._imgFail = {} -- cproadgnd2: kind -> first error text
 function TT.cache()
   if cacheObj then return cacheObj end
   local byName = {}
@@ -194,6 +195,17 @@ function TT.cache()
     local k = byName[name]
     if not k then return nil end
     local ok, img = pcall(TT.image, k)
+    if not ok and not TT._imgFail[k] then -- cproadgnd2: was silent (the ground drew untextured); log + one plain retry
+      TT._imgFail[k] = tostring(img)
+      pcall(function() require("src.core.Logger").warn("road ground: detail map %s (kind %d) failed: %s - retrying without mipmaps", tostring(name), k, tostring(img)) end)
+      local ok2, img2 = pcall(function()
+        local i = love.graphics.newImage(TT.imageData(k))
+        i:setFilter("linear", "linear"); i:setWrap("repeat", "repeat")
+        return i
+      end)
+      if ok2 and img2 then TT._img[k] = img2; return img2 end
+      pcall(function() require("src.core.Logger").warn("road ground: detail map %s retry failed: %s", tostring(name), tostring(img2)) end)
+    end
     return ok and img or nil
   end }
   return cacheObj
@@ -253,6 +265,10 @@ function TT.prewarmTake(k)
     if not pw.th:isRunning() and pw.ch:getCount() == 0 then pw.dead = "stopped"; break end
     pwDrain(pw, 0.5)
     if love.timer.getTime() - t0 > 20 then pw.dead = "timeout"; break end
+  end
+  if pw.dead and not pw.logged then -- cproadgnd2: the detail-map thread failed (the maps are made here instead)
+    pw.logged = true
+    pcall(function() require("src.core.Logger").warn("road ground: detail-map thread failed (%s) - making the maps on the main thread", tostring(pw.dead)) end)
   end
   local d = pw.got[k]
   if d then

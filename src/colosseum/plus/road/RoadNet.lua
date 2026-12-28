@@ -189,6 +189,65 @@ function M.allowed(mode, roads, here, dest, visited)
   return true
 end
 
+-- pt_c2 (PLAYTEST C2, coordinator decision): a place the story's map marker opens (vanilla would offer it) that
+-- NEITHER DRIVE (no built road from here) NOR FAST TRAVEL (a road place not visited yet, OR1) offers from here - e.g.
+-- Pyrite seen from D4_out after Phenac - gets a toast naming the road to ride. Fast-travel rules unchanged.
+-- pure: markers = { { name = room, flag = n } } (set markers only); returns the toast text or nil
+M.HINT_ON = true -- pt_c2
+function M.hintFor(roads, here, markers, visited, title) -- pt_c2
+  if not M.HINT_ON or not here then return nil end
+  local best
+  for _, mk in ipairs(markers or {}) do
+    local nm = mk.name
+    if nm and nm ~= here and not M.allowed("drive", roads, here, nm, visited) and not M.allowed("fast", roads, here, nm, visited)
+      and (not best or (mk.flag or 0) > (best.flag or 0)) then best = mk end
+  end
+  if not best then return nil end
+  local pick, pickFar, pickNear
+  for _, r in ipairs(roads or {}) do
+    for _, e in ipairs({ { r.a, r.b }, { r.b, r.a } }) do
+      local far, near = e[1], e[2]
+      if M.isEnd(far, best.name) then
+        local ok = visited and visited[near.place]
+        if not pick or (ok and not (visited and visited[pickNear.place])) then pick, pickFar, pickNear = r, far, near end
+      end
+    end
+  end
+  if not pick then return nil end
+  local tt = title or function(e) return e.title or e.place end
+  local dest, from = tt(pickFar), tt(pickNear)
+  local road = pick.title or pick.room
+  if visited and visited[pickNear.place] then
+    return ("%s: no road from here yet - FAST TRAVEL to %s, then DRIVE %s"):format(dest, from, road)
+  end
+  return ("%s: no road from here yet - DRIVE %s from %s"):format(dest, road, from)
+end
+
+-- pt_c2: the set world-map markers (vanilla's choosable places) as { name, flag } for hintFor
+function M.markers(f)
+  local okS, S = pcall(require, "src.colosseum.worldmap.WorldMapScreen")
+  local d = okS and S.data and select(2, pcall(S.data, f))
+  local WM = require("src.colosseum.worldmap.WorldMap")
+  local out = {}
+  for _, p in ipairs(type(d) == "table" and d.model and d.model.places or {}) do
+    if p.flag and p.flag ~= 0 and WM.isSet(f.flags, p.flag) then
+      local nm = M.floorName(f, p.floor)
+      if nm then out[#out + 1] = { name = nm, flag = p.flag } end
+    end
+  end
+  return out
+end
+
+-- pt_c2: the hint for the field's current place (nil outside a + run / when every marker is offered)
+function M.hint(s, f, here)
+  if not (s and f and here) then return nil end
+  local okT, T = pcall(require, "src.colosseum.plus.PlusStoryText")
+  local title = okT and T.endTitle and function(e) local t = T.endTitle(e, f); return t ~= "" and t or e.place end or nil
+  local ok, txt = pcall(M.hintFor, M.roads(s.watcher.content), here, M.markers(f), M.record(s.store).visited, title)
+  if ok and txt then M.stats.hints = (M.stats.hints or 0) + 1; return txt end
+  return nil
+end
+
 -- ---- the road record in the + save ------------------------------------------------------
 -- store.doc.road = { visited = { [room name] = true }, odometer, rideSteps, spot = {...}, migrated }
 function M.record(store)
@@ -285,13 +344,16 @@ function M.installEvents(E)
       self._plusTravel = { mode = "fast", here = here }
       M.pending = self._plusTravel
       M.stats.fast = M.stats.fast + 1
+      do local hint = M.hint(s, f, here); if hint then pcall(function() s:toast(hint, 6) end) end end -- pt_c2
       return oOpen(self, ...)
     end
     M.stats.choices = M.stats.choices + 1
     local me, args = self, { ... }
+    local hint = M.hint(s, f, here) -- pt_c2: a story place neither choice offers names its road instead
     self.armed = false
     self.choiceBox = { sel = 1, opts = M.OPTIONS, plus = true, cb = function(i)
       s.toastT, s.toastText = nil, nil
+      if hint and i ~= 2 then pcall(function() s:toast(hint, 5) end) end -- pt_c2: kept over the map it opens
       if i == 0 or i == 1 then
         me._plusTravel = { mode = i == 0 and "drive" or "fast", here = here }
         M.pending = me._plusTravel
@@ -303,7 +365,7 @@ function M.installEvents(E)
         me.armed = false
       end
     end }
-    pcall(function() s:toast("DRIVE the road, or FAST TRAVEL to a place already visited", 4) end)
+    pcall(function() s:toast(hint or "DRIVE the road, or FAST TRAVEL to a place already visited", hint and 6 or 4) end)
   end
 end
 
