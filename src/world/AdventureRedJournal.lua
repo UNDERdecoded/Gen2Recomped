@@ -78,7 +78,7 @@ M.ORANGE = {
   { "Snoring Snorlax", 0x36D, 0x377, "A Snorlax eats Grapefruit Island bare. Find a way to stop it." },
   { "The Grand Plan", 0x39B, 0x397, "Green is held in a cave on Murcott Island. Free him." },
   { "Royal Battle", 0x3A9, 0x3BE, "Take part in the festival on Mandarin Island." },
-  { "Empathy", 0x3BE, nil, "Speak to Green about Blue, then to Carly." },
+  { "Empathy", 0x3BE, 0x3CD, "Speak to Green at Mandarin's port, sail to Trovita Island and win over its Gym Leader Rudy." },
   { "Fair Child", 0x3E3, 0x3E4, "Meet Ash and Delia on Fairchild Island and join their picnic." },
   { "Bush Fire", 0x3F8, nil, "The forest is burning. Find Martin and beat Team Rocket's Grunts." },
   { "Urgent Supplies", 0x405, 0x1007, "Butwal Island's Pokémon Center runs short. Bring the supplies." },

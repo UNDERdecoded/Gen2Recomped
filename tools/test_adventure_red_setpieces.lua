@@ -416,7 +416,7 @@ do
   local names = {}
   for _, pat in ipairs(ln or {}) do names[pat.name] = (names[pat.name] or 0) + 1 end
   check(names.bed == nil and names.tv == nil, 'the bed and TV patterns are limited to their own pair')
-  check((names.plant or 0) >= 2 and names.stair_up == 2 and names.table == 1 and (names.stool or 0) >= 2, 'the primary patterns apply on every interior pair')
+  check((names.plant or 0) >= 2 and names.stair_up == 2 and names.table == 2 and (names.stool or 0) >= 2, 'the primary patterns (two tables: the usual one and the long one of Trovita) apply on every interior pair')
   local c74 = SP.patternsFor('TILESET_02D4BB4_02D4C74', prof)
   local got = {}
   for _, pat in ipairs(c74 or {}) do got[pat.name] = true end

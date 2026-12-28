@@ -167,4 +167,14 @@ pair("TILESET_02D4BB4_02D4CBC", with_primary({
   { "back_wall",      { 643, 648, 649, 651, 653, 654, 676, 677, 363 }, "grey wall with iron bars, its side pillars and the dark panel" },
   { "furniture",      { 657, 658, 659, 660, 665, 666, 667, 668, 673 }, "the Rhydon statues and their pedestals" },
 }))
+-- G25_N07 / N08: Trovita's passage and library, and the brown houses that share its tiles.  Labelled from the pixel art
+pair("TILESET_02D4BB4_02D4F74", with_primary({
+  { "floor",          { 641, 642, 644, 645, 646, 647, 648, 650, 651, 652, 660, 666, 679, 684, 699, 703, 706, 707, 708, 709, 710, 717, 718 }, "brown chequer and its patterned border" },
+  { "rug",            { 653, 654, 655, 661, 663, 669, 670, 671 }, "green rug" },
+  { "mat",            { 685, 686, 687 }, "red door mat" },
+  { "back_wall",      { 649, 657, 363, 674, 675 }, "cream wall under a dark top (674/675 with a cabinet's first row at the foot), 657 with its skirting, 363 the dark doorway" },
+  { "wall_furniture", { 643, 662, 680, 681, 694, 695, 676, 682, 683 }, "bookcases, against the wall (643/662) and free (694/695); glass-fronted cabinets" },
+  { "plant",          { 656, 658, 659, 664, 665, 667, 668, 672, 678, 692, 693, 700, 701, 702, 704, 705 } },
+  { "furniture",      { 677, 197, 199 }, "red stool, the long table's middle" },
+}))
 return out

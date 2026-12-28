@@ -8056,6 +8056,12 @@ function OverworldState:interact()
     return
   end
 
+  -- Adventure Red's whirlpools: its table of metatile scripts, the same slot
+  if GameVersion.isAdventureRed() and self:tryAdventureRedWhirlpool(fx, fy) then
+    interacted(self, fx, fy, "metatile")
+    return
+  end
+
   -- pokered has no overworld A-press hook for field moves: CUT and SURF
   -- (like FLY/FLASH/DIG/TELEPORT/STRENGTH) are only ever chosen from the
   -- party menu's per-mon field-move submenu (start_sub_menus.asm
@@ -9952,6 +9958,35 @@ function OverworldState:checkFRLGSpin()
   p.spinning = true
   p.facing = way
   self:scriptMove(p, way, 1, function() self:onStepComplete() end)
+  return true
+end
+
+-- ADVENTURE RED'S WHIRLPOOLS.  The hack keeps a table of A-press scripts by
+-- metatile behaviour (081A3000) and gives $FE the script at 096BAC70: without
+-- HM02 in the bag nothing at all, with it a question, "used Whirlpool!" and
+-- three fast steps the way the player faces, across the two-cell swirl (the
+-- cells are solid, and a scripted step does not ask).  No Pokemon has to know
+-- the move; the name in the line is the party's second, since the script
+-- hands the bag check's answer (1) on as the slot.
+local WHIRLPOOL, WHIRLPOOL_ITEM, WHIRLPOOL_STEPS = 0xFE, "HM02", 3
+function OverworldState:tryAdventureRedWhirlpool(fx, fy)
+  if self.map:cellBehaviour(fx, fy) ~= WHIRLPOOL then return false end
+  local save, p = Game.save, self.player
+  if (save.inventory[WHIRLPOOL_ITEM] or 0) < 1 then return false end
+  local mon = save.party[2] or save.party[1]
+  local def = mon and Game.data.pokemon[mon.species]
+  local name = mon and (mon.nickname or (def and def.name) or mon.species) or ""
+  Game.stack:push(TextBox.new(Game,
+    Strings("It's a huge swirl of water. Would\nyou like to use Whirlpool?"), nil,
+    { choice = function(yes)
+      if not yes then return end
+      Game.stack:push(TextBox.new(Game, Strings("%s used Whirlpool!", name), function()
+        self:gen3ShowFieldMove(mon, function()
+          pcall(function() require("src.core.Sound").play(Game.data, "SONG_0C0") end)
+          self:scriptMove(p, p.facing, WHIRLPOOL_STEPS, nil, nil, 0.5)
+        end)
+      end))
+    end }))
   return true
 end
 

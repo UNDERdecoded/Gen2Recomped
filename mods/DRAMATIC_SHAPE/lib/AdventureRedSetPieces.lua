@@ -1481,8 +1481,9 @@ function M.interior(S, map, x0, x1, y0, y1, phase, ctx)
     for _, w in ipairs(plan.walls) do w.h = runWin[w.a .. ":" .. w.wl] and WALL_H_WIN or WALL_H end
     -- a front block stands from the first art row that is not the wall drawn
     -- behind it (compared with the nearest pure back_wall cell on the same row)
+    -- (12 cells each way: Trovita's library is 22 wide, a row of bookcases with bare wall only at its ends)
     local function refWall(cx, cy)
-      for d = 1, 6 do
+      for d = 1, 12 do
         for _, x in ipairs({ cx - d, cx + d }) do
           if kindAt(x, cy) == "back_wall" then return x end
         end

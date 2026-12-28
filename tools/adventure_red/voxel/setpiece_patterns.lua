@@ -175,12 +175,13 @@ local function thing(sec, name, model, cells, o)
   end
   shared[#shared + 1] = q
 end
--- pink cherry trees: 3 x 3 drawn, one row shared with the next tree down
+-- pink cherry trees: 3 x 3 drawn, one row shared with the next tree down.  They stand on meadow only: with any floor beside them
+-- allowed, Mandarin Island's rows took the fringe of the path and its cliffs for their ground (grey stripes, a brown patch)
 do
   local T3 = { { 784, 787, 790, 795, 798, 803, 828, 856, 859, 800, 844 }, { 785, 788, 796, 804, 829, 857, 860, 801, 813 }, { 786, 789, 791, 797, 805, 830, 858, 861, 802, 846 } }
   thing('02D4B0C', 'tree', 'cherry', { { 0, 0, { 793 } }, { -1, 0, { 836, 792, 819 } }, { 1, 0, { 838, 794, 818 } },
     { -1, -1, T3[1], loose = 1 }, { 0, -1, T3[2], loose = 1 }, { 1, -1, T3[3], loose = 1 },
-    { -1, 1, T3[1], loose = 1 }, { 0, 1, T3[2], loose = 1 }, { 1, 1, T3[3], loose = 1 } }, { origin = { -1, 0 } })
+    { -1, 1, T3[1], loose = 1 }, { 0, 1, T3[2], loose = 1 }, { 1, 1, T3[3], loose = 1 } }, { origin = { -1, 0 }, anyFloor = false })
 end
 -- the same tree in autumn red
 do
@@ -250,6 +251,8 @@ for _, b in ipairs({ { '02D4D94', 'bed_cabin', { { 672 }, { 674 }, { 675 }, { 68
   room('bed', b[2], cells); rooms[#rooms].secondary = { b[1] }
 end
 room('table', 'table', { { 0, 0, { 72 } }, { 1, 0, { 73 } }, { 0, 1, { 80 } }, { 1, 1, { 81 } } })
+room('table', 'longtable', { { 0, 0, { 72 } }, { 1, 0, { 73 } }, { 0, 1, { 197 } }, { 1, 1, { 199 } }, { 0, 2, { 197 } }, { 1, 2, { 199 } }, { 0, 3, { 197 } }, { 1, 3, { 199 } },
+  { 0, 4, { 197 } }, { 1, 4, { 199 } }, { 0, 5, { 80 } }, { 1, 5, { 81 } } })
 room('stool', 'stool', { { 0, 0, { 35, 66, 208 } } })
 room('stool', 'stool_blue', { { 0, 0, { 75 } } })
 room('boulder', 'boulder_gym', { { 0, 0, { 597, 605, 619, 620 } } })
