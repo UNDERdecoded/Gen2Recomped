@@ -4628,6 +4628,11 @@ function OverworldState:update(dt)
     local here = self.map:cellElevation(self.player.cellX, self.player.cellY)
     if here and here ~= 0 and here ~= 15 then
       self.player.elevation = here
+    elseif here == 0 and require("src.core.GameVersion").get() == "adventure_red" then
+      -- a SCRIPTED step onto a 0 (the step out of a cave mouth) frees the level like a walked one does in
+      -- Map:elevationAfter: outside the cave on Orange Route 7 the player kept the doorway's 3 between two 4s, shut in
+      local from = self.elevationFrom
+      if not (from and from.map == self.map and self.map:isUnderBridgeCell(from.x, from.y)) then self.player.elevation = 0 end
     end
   end
   -- BLACK / WHITE: A SCRIPTED WALK INTO ANOTHER ZONE'S CHUNK hands over once
