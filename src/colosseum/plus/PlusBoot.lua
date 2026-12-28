@@ -120,6 +120,7 @@ function S:update(dt)
   self.runner:update(dt)
   do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR then pcall(PR.tick, self, f, dt) end end -- plus17: the prologue's first scene, card and hand-off to the opening
   self.field:update(dt)
+  pcall(function() require("src.colosseum.plus.ux.InputWatch1").tick(self, f, dt) end) -- cpflow1: input locked with nothing running -> logged (+ a dev-view toast), plus/ux/InputWatch1
   pcall(function() require("src.colosseum.plus.ux.QuestMarkers").tick(self, f, dt) end) -- plusux1: side-quest markers (plus/ux/QuestMarkers)
   -- round 4: the open-road test patch (a + room with `road =`: road/RoadPatch swaps terrain, collision, sky, the bike)
   do local okR, eR = pcall(require("src.colosseum.plus.road.RoadPatch").tick, self, f, dt); if not okR then self.roadError = tostring(eR) end end
@@ -142,7 +143,9 @@ function S:update(dt)
   -- round 3: + mails arrive at rest; the NEW GAME's notice once the field is up
   if f and self.field:idle(f) then
     pcall(require("src.colosseum.plus.PlusMail").update, self, f, dt)
-    if self.firstNotice and not (f.events and f.events.phase) then self:toast(self.firstNotice, 8); self.firstNotice = nil end
+    -- pt_h1: never in the prologue (Wes has no P*DA in Snagem's hideout; the notice speaks of Phenac) - held for the story;
+    -- and only on a field still on screen (the theft's hand-off frame swaps in the opening movie: no toast over the movie)
+    if self.firstNotice and not (f.events and f.events.phase) and self.prologue ~= true and self.field:field() == f then self:toast(self.firstNotice, 8); self.firstNotice = nil end
   end
   self.saveRules:update(dt, f)
   if self.toastT then self.toastT = self.toastT - dt; if self.toastT <= 0 then self.toastT, self.toastText = nil, nil end end

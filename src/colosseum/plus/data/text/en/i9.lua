@@ -218,6 +218,10 @@ return {
     cairn_reveal = { "The mother stone of the whole mountain. Every light crystal in Orre began here.", "When it turns, all of them turn. Every Snag Machine, every Shadow POKeMON - fed from one stone. Mine." },
     heart_rui = "Wes... I can feel it. It's still warm at the bottom. It isn't gone yet!",
     skarn_name = "WARDEN SKARN", skarn_intro = "Nobody walks into the Heartvein. Nobody walks out, either.", skarn_beaten = "...Go on, then. He's waiting.", skarn_after = "I guard the door. What happens inside is Cairn's business.",
+    -- cpmine7: three more B5 trainers (trainers/i9.lua ilse / voss / siding)
+    ilse_name = "CRYSTAL TECH ILSE", ilse_intro = "These are the last untouched crystals in the mountain. I'm cataloguing them before the emitters take them.", ilse_beaten = "You fight like the crystals sing. Annoyingly well.", ilse_after = "Once the stone turns, there's nothing left to catalogue. Maybe that's the point.",
+    voss_name = "EMITTER CHIEF VOSS", voss_intro = "Six emitters, one stone, and not one of them goes down on my watch!", voss_beaten = "My calibration... ruined...", voss_after = "If the emitters overload, this whole cavern comes down. Cairn knows that. He doesn't care.",
+    siding_name = "SIDING GUARDS PELL & ROOK", siding_intro = "PELL: Those carts are Cairn's way out. ROOK: And nobody touches the boss's carts!", siding_beaten = "PELL: He'll take a cart without us, won't he...", siding_after = "ROOK: The line runs straight up to the old portal. If the roof goes, that's the only way out.",
     cairn_intro = "You stopped my press. Impressive. But a mountain doesn't need a press to fall. Let me show you a truly closed heart.", cairn_beaten = "No... it's... my Metagross is... hesitating?", cairn_after = "Even if you beat me, the emitters still run. That stone is ninety percent mine.",
     relight_wait = "The HEARTSTONE throbs. CAIRN stands between you and it.",
     relight_look = "The HEARTSTONE. Under the violet, a warm gold light pulses - slow, like a heartbeat.",
@@ -230,6 +234,9 @@ return {
     collapse_cairn = "CAIRN scrambles into an ore cart and throws the brake! It shoots off down the siding!",
     collapse_go = "The ceiling's coming down! The other cart - Wes, get in!",
     cart_ride = "The cart screams up the haulage line through falling rock, Rui holding on for dear life - and bursts out into the sunset!",
+  ride_hint = "LEAN LEFT / RIGHT - dodge the falling rock!", -- cpmine7: THE ESCAPE (mine/MineCart7)
+  ride_clean = "Not a scratch! The cart bursts out of the portal into the sunset, Rui whooping all the way!", -- cpmine7
+  ride_out = "Battered but rolling, the cart bursts out of the portal into the sunset, Rui holding on for dear life!", -- cpmine7
     rhea_name = "DEPUTY RHEA",
     arrest_spill = "At the end of the line, CAIRN's cart lies on its side in the claim yard. He crawls out - right at a deputy's boots.",
     arrest_rhea = { "Refiner-Admin Cairn. You're under arrest for the theft of a mountain and every POKeMON you shut in it.", "The miners' statements are already on file. Nice work, you two." },

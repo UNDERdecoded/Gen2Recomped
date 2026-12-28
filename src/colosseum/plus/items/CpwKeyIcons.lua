@@ -97,12 +97,8 @@ function M.install()
             local GameUi = require("src.colosseum.field.GameUi")
             local ui = GameUi.get(self.f)
             if not (ui and ui.toScreen) then return end
-            local b = ui:toScreen(M.BOX)
-            local g = love.graphics
-            g.push("all")
-            local ib = ui:toScreen({ x = 452, y = 98, w = 76, h = 76 }) -- (the square, cleared of the pocket ball)
-            g.setColor(0.08, 0.1, 0.16, 0.92); g.rectangle("fill", ib.x + ib.w * 0.12, ib.y + ib.h * 0.12, ib.w * 0.76, ib.h * 0.76, 6, 6)
-            g.pop()
+            local b = require("src.colosseum.plus.legends.GemView").iconCard(ui) -- cpiconmap1: the shared framed card (was M.BOX 462, 108 over the pocket strip)
+            if not b then return end -- cpiconmap1
             M.drawIcon(key, b.x, b.y, math.min(b.w, b.h), love.timer.getTime())
             M.stats.draws = M.stats.draws + 1
           end)

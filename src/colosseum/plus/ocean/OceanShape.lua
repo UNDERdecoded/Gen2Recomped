@@ -187,8 +187,13 @@ function M.loops(grid, inside)
   local function Z(j) return z0 + j * c end
   local edges = {}   -- key "x,z" of the start corner -> list of { ex, ez (end corner indices) }
   local function key(a, b) return a .. "," .. b end
+  -- cpsalv5: loops start in scan order (was the first non-empty key of pairs(edges): LuaJIT seeds its string hash per
+  -- process, so the start corner - and with `simplify` the smoothed outline - changed run to run; colosseum_cpol2's
+  -- "cove cliff's sea foot" check failed about 1 run in 40)
+  local korder = {} -- cpsalv5
   local function add(ai, aj, bi, bj)
     local k = key(ai, aj)
+    if not edges[k] then korder[#korder + 1] = k end -- cpsalv5
     edges[k] = edges[k] or {}
     edges[k][#edges[k] + 1] = { ai, aj, bi, bj }
   end
@@ -204,9 +209,11 @@ function M.loops(grid, inside)
     end
   end
   local loops = {}
+  local kc = 1 -- cpsalv5: the scan-order cursor (lists only ever shrink: an emptied key never fills again)
   while true do
     local sk, list
-    for k, l in pairs(edges) do if #l > 0 then sk, list = k, l; break end end
+    while kc <= #korder and #edges[korder[kc]] == 0 do kc = kc + 1 end -- cpsalv5 (was pairs(edges))
+    if kc <= #korder then sk = korder[kc]; list = edges[sk] end -- cpsalv5
     if not sk then break end
     local e = table.remove(list, 1)
     local pts = { { X(e[1]), Z(e[2]) } }

@@ -50,7 +50,7 @@ return {
   },
   steps = {
     { id = "boss", text = "step_boss", flag = "asked", where = { room = "plus:p1_lounge", x = 26, z = 46 } },
-    { id = "yard", text = "step_yard", flag = "canyon", where = { room = "plus:p1_yard", x = -100, z = 540 } },
+    { id = "yard", text = "step_yard", flag = "canyon", where = { room = "plus:p1_yard", x = 110, z = 534 } }, -- cpprofix1 (the yard's gate moved out of the rock; was -100, 540)
     { id = "home", text = "step_home", flag = "homestead", where = { room = "plus:p1_canyon", x = 0, z = -220 } },
     { id = "brisk", text = "step_brisk", flag = "beat_brisk", where = { room = "plus:p1_canyon", x = 0, z = -150 } },
     { id = "report", text = "step_report", flag = "reported", where = { room = "plus:p1_lounge", x = 0, z = 44 } },

@@ -600,6 +600,7 @@ function P.cutModel(field, ref, def, theme, scale)
   if mesh then pcall(function() require("src.colosseum.models.TexAlpha").attach(mesh) end) end -- polish12 (user bug: the sanctuary pines lost their needles elsewhere): the base maps' ALPHAMAP rule, as CmdlMesh.load gives the home room (models/TexAlpha) - without it an opaque part was cut below texel alpha 0.3
   if mesh and def.twoSided then for _, pt in ipairs(mesh.parts or {}) do pt.cull = 0 end end -- offroad1 (user bug: "some of the big trees don't have their leaves"): a piece whose foliage plates are single-sided (the sanctuary pines' boughs / sprays, made for the disc's high camera) is drawn two-sided - from a road's low camera the plates were back faces, culled
   if mesh then pcall(function() require("src.colosseum.plus.zfight.ZBias").piece(mesh, info.bmax[2] - info.bmin[2]) end) end -- zfight1: a flat piece (rug, mat, grate) lies ON the floor: it wins the depth tie (plus/zfight/ZBias)
+  if mesh then pcall(function() require("src.colosseum.render.gfx.GfxMatClass").tagPiece(ref, mesh) end) end -- gfxperf3: the Mt. Battle bushes' untextured see-through parts are foliage, not glass (render/gfx/GfxMatClass.FOLIAGE_PIECES)
   local rec = { file = key, name = key, archive = "piece", piece = ref, bmin = info.bmin, bmax = info.bmax }
   local m = { rec = rec, mesh = mesh, err = merr, clips = {}, speeds = {}, tc = field.texCache, piece = { def = def, info = info, coll = P.collision(def, info, scale) } }
   field.models[key] = m

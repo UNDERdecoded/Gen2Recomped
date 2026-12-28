@@ -50,9 +50,13 @@ function M.buildWell(w)
     local yTop = top - (top - bot) * i / (n + 1)
     if (w.axis or "x") == "x" then
       local sx = x1 - (x1 - x0) * (i - 0.5) / (n + 1)
+      -- user bug 2026-12-27 "stairs ... pointed at the wall": `fromLow` starts the flight at the low-x (room) edge and
+      -- descends toward the high-x side, so the top step meets the floor you walk off instead of the outer wall
+      if w.fromLow then sx = x0 + (x1 - x0) * (i - 0.5) / (n + 1) end -- coordfix stairs
       RG.box(B, fr, sx, cz, bot, yTop, (x1 - x0) / (2 * (n + 1)), hd * 0.8, STEP, 0)
     else
       local sz = z1 - (z1 - z0) * (i - 0.5) / (n + 1)
+      if w.fromLow then sz = z0 + (z1 - z0) * (i - 0.5) / (n + 1) end -- coordfix stairs
       RG.box(B, fr, cx, sz, bot, yTop, hw * 0.8, (z1 - z0) / (2 * (n + 1)), STEP, 0)
     end
   end

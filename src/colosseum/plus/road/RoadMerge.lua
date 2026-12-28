@@ -290,6 +290,8 @@ function M.bakeMulti(members)
   local cm0 = order[1].m.mesh
   local obj = setmetatable({ info = cm0.info, parts = parts, mesh = mesh, vertices = nv, triangles = ni / 3, merged = true,
     cross = true, tevParts = cm0.tevParts }, CM)
+  obj.memberAt = setmetatable({}, { __mode = "k" }) -- cpres1: each member's vertex range (M.detach collapses one: a harvested decor node)
+  for k, a in ipairs(order) do obj.memberAt[a] = { bases[k], srcs[a.m.mesh].n } end
   M.stats.crossParts = (M.stats.crossParts or 0) + #parts
   return obj, { bx0, by0, bz0, bx1, by1, bz1 }
 end
@@ -417,6 +419,35 @@ function M.build(st)
   st.merge = { groups = groups, ms = (love.timer.getTime() - t0) * 1000 }
   M.stats.buildMs = st.merge.ms
   return #groups
+end
+
+-- cpres1 (CPLUS-RES-1): take one actor out of the road's baked decor - its vertices in the merged mesh are collapsed to one
+-- point (zero-area triangles: nothing drawn), so the actor can draw by itself (shake / shrink / hide: a harvested decor node,
+-- outpost/DecorNodes1). The rest of the batch is untouched. -> true when the actor is no longer in any baked mesh.
+function M.detach(st, a)
+  if not (st and a) then return false end
+  local ffi = require("ffi")
+  for _, mg in ipairs({ st.merge, st.mergeProps }) do
+    for _, g in ipairs(mg and mg.groups or {}) do
+      local r = g.obj and g.obj.memberAt and g.obj.memberAt[a]
+      if r then
+        local n = r[2]
+        local ok = pcall(function()
+          local bd = love.data.newByteData(n * 28)
+          local fp = ffi.cast("float*", bd:getFFIPointer())
+          for i = 0, n * 7 - 1 do fp[i] = 0 end
+          for i = 0, n - 1 do fp[i * 7], fp[i * 7 + 1], fp[i * 7 + 2] = a.x or 0, -1e4, a.z or 0 end
+          g.obj.mesh:setVertices(bd, r[1] + 1)
+          bd:release()
+        end)
+        if not ok then return false end
+        g.obj.memberAt[a] = nil
+        M.stats.detached = (M.stats.detached or 0) + 1
+        return true
+      end
+    end
+  end
+  return true -- (not in a baked mesh: it already draws alone)
 end
 
 -- road6 (draw calls): a group wholly behind the camera or wholly outside its side planes is not drawn (the scene

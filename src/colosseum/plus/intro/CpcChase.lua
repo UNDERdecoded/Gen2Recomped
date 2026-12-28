@@ -22,6 +22,10 @@ local Cam = require("src.colosseum.plus.intro.CpiCam")
 local Gfx = require("src.colosseum.plus.intro.CpiGfx")
 local World = require("src.colosseum.plus.intro.CpcWorld")
 local Beat = require("src.colosseum.plus.intro.CpcBeat")
+local Gait = require("src.colosseum.plus.intro.CpcGait") -- cpgait1: the realistic run / walk (Gait.OFF = the old stride, before sheets)
+local Clips = require("src.colosseum.plus.intro.CpcClips") -- cpgait2: authored walk / run / sprint clips (Gait.CLIPS = false = cpgait1's procedural gait)
+local Fx5 = require("src.colosseum.plus.intro.CpcFx5") -- cptrail5: weapon / explosion events for a recorder's sound mix (onFx nil in the game)
+-- cptrail7: the emit sites test Fx5.on() (a recorder hook OR the game's own effect player, CpcSfx7) - the game hears them too
 local M = {}
 local sin, cos, pi, min, max, abs, sqrt, floor = math.sin, math.cos, math.pi, math.min, math.max, math.abs, math.sqrt, math.floor
 local ramp = Cam.ramp
@@ -221,7 +225,20 @@ function M.build(id, beat, env)
     local a00, a11 = at3(P, t - 0.2), at3(P, t + 0.2)
     local ax, az = norm({ a0[1] - a00[1], 0, a0[3] - a00[3] }), norm({ a11[1] - a1[1], 0, a11[3] - a1[3] })
     local turn = (az[1] * ax[3] - az[3] * ax[1]) / 0.3
-    return { pos = p, fh = fh, f = f, sp = sp, k = min(1, sp / G.vfull), turn = turn, jy = jy }
+    -- cpgait1: a runner turns its body ahead of the path (the facing leads ~0.2 s), the ground's slope, the accel, the climb
+    local slope, acc = 0, 0
+    if run and not Gait.OFF and sp > 1 then
+      local pl = at3(P, t + 0.2)
+      local ld = norm({ pl[1] - p[1], 0, pl[3] - p[3] })
+      if (pl[1] - p[1]) ^ 2 + (pl[3] - p[3]) ^ 2 > 1 then fh = norm({ fh[1] * 0.6 + ld[1] * 0.4, 0, fh[3] * 0.6 + ld[3] * 0.4 }); f = fh end
+      slope = Gait.slope(TT and gAt or nil, p, fh, max(4, H * 0.3))
+      local q0, q1 = at3(P, t - 0.15), at3(P, t + 0.15)
+      local qa, qb = at3(P, t - 0.2), at3(P, t + 0.2)
+      local s0 = sqrt((q0[1] - qa[1]) ^ 2 + (q0[3] - qa[3]) ^ 2) / 0.05
+      local s1 = sqrt((qb[1] - q1[1]) ^ 2 + (qb[3] - q1[3]) ^ 2) / 0.05
+      acc = (s1 - s0) / 0.35
+    end
+    return { pos = p, fh = fh, f = f, sp = sp, k = min(1, sp / G.vfull), turn = turn, jy = jy, vy = v[2], slope = slope, acc = acc } -- cpgait1: + vy, slope, acc
   end
   -- craft i at t: position, facing, alive (downed craft fall burning)
   local kills = {}
@@ -291,6 +308,7 @@ function M.build(id, beat, env)
     -- the subject
     local spec = { who = s1.name, pos = { p[1], p[2], p[3] }, fwd = st.f, h = H, light = { 1.1, 1.1, 1.1 }, rate = 1, ground = true, measure = true }
     local roll = max(-0.6, min(0.6, st.turn * (run and 0.08 or 0.35)))
+    if run and not Gait.OFF then roll = Gait.bank(st.sp, st.turn, Gait.legLen(id, H), 0.18) end -- cpgait1: a centripetal lean, not a fixed share of the turn
     local role, once
     local slow = 1
     for ei, e in ipairs(C.ev) do
@@ -305,6 +323,7 @@ function M.build(id, beat, env)
           local tsd = { tgtS.fh[3], 0, -tgtS.fh[1] }
           local tgt = { tgtS.pos[1] + tsd[1] * miss, run and gAt(tgtS.pos[1] + tsd[1] * miss, tgtS.pos[3] + tsd[3] * miss) or tgtS.pos[2] + camH * 0.3, tgtS.pos[3] + tsd[3] * miss }
           local src = mem["src" .. ei] or { cr0.pos[1], cr0.pos[2] + 2, cr0.pos[3] }
+          if not mem["src" .. ei] and Fx5.on() then Fx5.emit("fire", e[4], src, 1) end -- cptrail5: the shot leaves the craft
           mem["src" .. ei] = src
           if CGx and q < 0.16 then CGx.flash(S, src, (e[4] == "net" or e[4] == "torpedo") and { 1.2, 1.8, 2.4 } or { 2.6, 1.6, 0.7 }, 60 * (1 - q * 5), 3) end -- cpcraft1: the muzzle flash lights the craft and the ground
           local hd = Cam.lerp3(src, tgt, q)
@@ -325,6 +344,7 @@ function M.build(id, beat, env)
           Beat._react(S, (e[4] == "net" or e[4] == "torpedo") and (wet and "water" or b.react) or (b.react or "dust"), at, S.low and 14 or 30, 1)
           if e[4] ~= "net" then for _ = 1, (S.low and 14 or 28) do Gfx.emit(S.pool, { pos = { at[1], at[2] + 2, at[3] }, vel = { rnd(-30, 30), rnd(5, 40), rnd(-30, 30) }, drag = 2, life = rnd(0.3, 0.7), size = rnd(1, 2.6), grow = 1.5, col = { 1, rnd(0.4, 0.8), 0.15, 1 }, add = true }) end end
           mem.chFlash, mem.chLines, mem.chShake = 0.5, 0.8, 1.2
+          if Fx5.on() then Fx5.emit("impact", e[4], at, 1) end -- cptrail5
           if S.sound and SND.zap then S.sound(SND.zap) end
         end
       elseif kind == "tether" then -- a grapple line from craft i onto the body; it fights it, the line snaps
@@ -340,6 +360,7 @@ function M.build(id, beat, env)
           mem["snap" .. ei] = true; M.stats.snaps = M.stats.snaps + 1
           for _ = 1, (S.low and 16 or 32) do Gfx.emit(S.pool, { pos = { p[1], p[2] + camH * 0.5, p[3] }, vel = { rnd(-40, 40), rnd(-10, 40), rnd(-40, 40) }, drag = 2.5, life = rnd(0.2, 0.5), size = rnd(0.4, 1.0), col = { 1, 0.85, 0.4, 1 }, add = true }) end
           mem.chStop, mem.chFlash, mem.chLines = 0.06, 0.4, 1
+          if Fx5.on() then Fx5.emit("snap", "tether", { p[1], p[2], p[3] }, 1) end -- cptrail5
           if S.sound and SND.clank then S.sound(SND.clank) end
         end
         if lt >= t0 + e[4] and lt < t0 + e[4] + 0.5 then role, once = "attack", true end
@@ -366,6 +387,7 @@ function M.build(id, beat, env)
           for _ = 1, (S.low and 24 or 50) do Gfx.emit(S.pool, { pos = { bp[1], bp[2], bp[3] }, vel = { rnd(-36, 36), rnd(-10, 40), rnd(-36, 36) }, drag = 1.6, life = rnd(0.4, 1.0), size = rnd(1.5, 4), grow = 1.8, col = { 1, rnd(0.4, 0.75), 0.15, 1 }, add = true }) end
           for _ = 1, (S.low and 8 or 16) do Gfx.emit(S.pool, { pos = { bp[1], bp[2], bp[3] }, vel = { rnd(-10, 10), rnd(4, 16), rnd(-10, 10) }, life = rnd(1.5, 2.6), size = rnd(3, 6), grow = 2.5, col = { 0.12, 0.11, 0.1, 0.5 } }) end
           mem.chStop, mem.chFlash, mem.chLines, mem.chShake, mem.chZoom = 0.08, 0.5, 1, 1.8, 0.22 -- (b2: 0.9 whited out LUGIA's grey sea)
+          if Fx5.on() then Fx5.emit("explode", "craft", bp, 1.4) end -- cptrail5: the craft goes down in a fireball
           if S.sound and SND.clank then S.sound(SND.clank) end
         end
       end
@@ -377,7 +399,24 @@ function M.build(id, beat, env)
     -- the body: banking, the runners' stride, its clips by role
     local up = norm({ sd[1] * sin(roll), cos(roll), sd[3] * sin(roll) })
     spec.up = up
-    if run then
+    if run and not Gait.OFF then -- cpgait1: the phase by distance (no skating), walk <-> run eased, knees / arms / sway / lean / slope
+      if not mem.chG or not mem.chT or lt < mem.chT then mem.chT = 0; mem.chG = Gait.fresh(id, H, state(0).sp) end
+      while mem.chT < lt do local h = min(1 / 60, lt - mem.chT); Gait.advance(mem.chG, h, state(mem.chT).sp, id, H); mem.chT = mem.chT + h end
+      mem.chPh = mem.chG.ph
+      local _, ju = jumpAt(lt)
+      local fxG, bG = Clips.biped(id, mem.chG, H, { acc = st.acc, slope = st.slope, jump = (st.jy > 0) and ju or nil, turn = st.turn }) -- cpgait2: the authored clips (CpcGait's procedural gait where a species has none)
+      if not M.OFF then spec.fx = fxG; spec.rigFix = id end
+      spec.fwd, spec.up = Gait.frame(fh, roll + bG.roll, bG.pitch)
+      spec.pos = { p[1] + sd[1] * bG.side, p[2] + bG.dy, p[3] + sd[3] * bG.side }
+      M.gaitDbg = ("ph %.2f w %.2f u %.2f sp %.1f roll %.2f pitch %.2f slope %.2f acc %.1f H %.1f"):format(mem.chG.ph, mem.chG.w, mem.chG.u, st.sp, roll + bG.roll, bG.pitch, st.slope, st.acc, H) -- (harness log)
+      local q = floor(mem.chPh * 2) -- (a foot strikes at each half cycle)
+      if mem.chStep and q > mem.chStep and mem.chG.w > 0.3 and st.jy == 0 then
+        Beat._react(S, b.react or "dust", { p[1], gAt(p[1], p[3]), p[3] }, S.low and 4 or 8, 1)
+        if mem.chG.u > 0.5 then shake = max(shake, H > 25 and 0.9 or 0.4) end
+      end
+      mem.chStep = q
+      if lt > tEnd - 0.6 then role = role or "idle" end
+    elseif run then
       if not mem.chT or lt < mem.chT then mem.chT, mem.chPh = 0, 0 end
       while mem.chT < lt do local h = min(1 / 60, lt - mem.chT); local s2 = state(mem.chT); mem.chPh = mem.chPh + h * G.hz * (0.3 + 0.7 * min(1, s2.sp / G.vfull)); mem.chT = mem.chT + h end
       local w = st.k * (1 - (st.jy > 0 and 0.6 or 0))
@@ -393,7 +432,9 @@ function M.build(id, beat, env)
       mem.chStep = q
       if lt > tEnd - 0.6 then role = role or "idle" end
     else
-      spec.rate = 1 + 0.4 * st.k
+      spec.rate = Gait.OFF and (1 + 0.4 * st.k) or Gait.flyRate(st.vy, st.sp, st.k) -- cpgait1: beats faster climbing, glides diving
+      local wfx, wRate = Gait.wings(id, st.vy, st.sp, st.k, st.turn) -- cpgait3: wings folded back in a dive, spread in a glide (the inner wing dips in a turn)
+      if wfx and #wfx > 0 and not M.OFF then spec.fx = wfx; spec.rigFix = id; spec.rate = spec.rate * wRate end
       if wet and not C.swim and p[2] < H * 1.6 and st.sp > 10 then -- the wake: spray off the sea under a low flyer
         for _ = 1, floor(50 * dt * (S.low and 0.5 or 1) + love.math.random()) do Gfx.emit(S.pool, { pos = { p[1] + rnd(-H, H) * 0.3, 0.4, p[3] + rnd(-H, H) * 0.3 }, vel = { -fh[1] * rnd(5, 20) + rnd(-8, 8), rnd(10, 26), -fh[3] * rnd(5, 20) + rnd(-8, 8) }, grav = 30, life = rnd(0.6, 1.1), size = rnd(1, 2.4), grow = 1.8, col = { 0.85, 0.92, 1.0, 0.45 } }) end
       end

@@ -64,8 +64,10 @@ M.RINGS = { 80, 110 } -- (first real-app look: 70 / 108 with heights to 46 read 
 M.GATHER = {
   { "lq01", 1, -105, 22 }, { "lq02", 1, -75, 22 }, { "lq03", 1, -45, 22 }, { "lq06", 1, -15, 20 }, { "lq07", 1, 15, 20 },
   { "lq13", 1, 45, 14 }, { "lq15", 1, 75, 14 }, { "lq14", 1, 105, 22 },
-  { "lq10", 2, -96, 26 }, { "lq04", 2, -68, 34 }, { "lq08", 2, -40, 36 }, { "lq09", 2, -13, 38 }, { "lq16", 2, 13, 36 },
-  { "lq05", 2, 40, 34 }, { "lq11", 2, 68, 26 }, { "lq12", 2, 96, 26 },
+  -- cpgems3 (real-app look, run b: the big flyers of the back arc overlapped - KYOGRE over RAYQUAZA): back arc spread to
+  -- +-120 deg (was +-96) and the flyers' heights staggered
+  { "lq10", 2, -120, 26 }, { "lq04", 2, -86, 30 }, { "lq08", 2, -52, 40 }, { "lq09", 2, -17, 30 }, { "lq16", 2, 17, 42 },
+  { "lq05", 2, 52, 30 }, { "lq11", 2, 86, 26 }, { "lq12", 2, 120, 26 },
 }
 M.FINAL = { { "lq18", -16, 32 }, { "lq17", 16, 16 } }      -- MEWTWO, MEW: x off the centre, height
 M.FINAL_LV = { lq18 = 80, lq17 = 75 }
@@ -290,8 +292,7 @@ function M.finalBattles(p, f)
   p.say("gcrest.end_3")
   set(store, "gcrest.done", true)
   pcall(store.setQuest, store, "gcrest", "done")
-  p.giveItem(68, 5)
-  p.say("items.got_row", { item = "RARE CANDY x5" })
+  p.giveItem(68, 5) -- (cpgems3: giveItem says its own "WES received" line - the second got_row line removed after the real-app run)
   M.stats.crest = M.stats.crest + 1
   sceneOff(p)
   return true
@@ -414,8 +415,7 @@ function M.pedLit(p, lq)
   p.speaker(nil)
   if item then
     p.say("gspirit.won", v)
-    p.giveItem(item, n)
-    p.say("items.got_row", { item = item == 71 and "PP MAX" or "RARE CANDY" })
+    p.giveItem(item, n) -- (cpgems3: giveItem says its own "WES received" line - no second got_row line)
     if fl(store, "gspirit.all") and store:quest("gspirit") ~= "done" then p.say("gspirit.all_done"); pcall(store.setQuest, store, "gspirit", "done") end
   else
     p.say("gspirit.lost", v)
@@ -576,6 +576,8 @@ function M.tick(session, f, dt)
   M._qt = (M._qt or 0) + (dt or 0)
   if M._qt >= 0.5 then M._qt = 0; pcall(M.syncQuests, session.store) end
   local ok, err = pcall(M.radarTick, session, f, dt)
+  if not ok then M.stats.err = tostring(err) end
+  ok, err = pcall(function() require("src.colosseum.plus.legends.GemCrafts3").tick(session, f, dt) end) -- cpgems3: the weather stones (sky, hour, hidden spots, the set gems)
   if not ok then M.stats.err = tostring(err) end
   if session.runner and session.runner.busy and session.runner:busy() then return end
   ok, err = pcall(M.tutorTick, session, f)

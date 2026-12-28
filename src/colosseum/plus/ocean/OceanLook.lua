@@ -518,6 +518,28 @@ local function drawVerts(v, tex)
   stream:setTexture(tex)
   love.graphics.draw(stream)
 end
+-- cptrees3: the rim / lake / open-sea vertex lists are built ONCE per room (s.rim / s.lake, never changed after) but were re-uploaded
+-- through the stream mesh EVERY frame (setVertices of thousands of Lua vertex tables: hollowmere's phone-proxy sampling profile,
+-- run t6 - 57 % of all samples, ~half from s.rim.v). Here they get a static mesh once (weak-keyed on the list; same length kept).
+M.STATIC = true
+local staticMesh = setmetatable({}, { __mode = "k" })
+local function drawStatic(v, tex)
+  if not M.STATIC then return drawVerts(v, tex) end
+  local n = #v
+  if n == 0 then return end
+  local e = staticMesh[v]
+  if not e or e.n ~= n then
+    local ok, mesh = pcall(love.graphics.newMesh, FMT, v, "triangles", "static")
+    if not ok or not mesh then return drawVerts(v, tex) end
+    if e and e.mesh then pcall(e.mesh.release, e.mesh) end
+    e = { mesh = mesh, n = n }
+    staticMesh[v] = e
+    M.stats.staticBuilds = (M.stats.staticBuilds or 0) + 1
+  end
+  e.mesh:setTexture(tex)
+  love.graphics.draw(e.mesh)
+end
+M._drawStatic = drawStatic -- cptrees3 (tests)
 local function ambOf(st)
   local light = st and st.light or {}
   local Ls = light.lights or {}
@@ -942,14 +964,14 @@ function M.draw3d(st, f, vp, view, vw, vh)
         g.setShader(ow); sendVP(ow, vp); ow:send("t", t); ow:send("noiseTex", noiseImage()); ow:send("sky", { sky[1], sky[2], sky[3] })
         ow:send("rise", 0); ow:send("openSea", 1); ow:send("obox", M.openBox(f, oc))
         g.setDepthMode("lequal", true); g.setBlendMode("alpha")
-        if s.rim.sea then drawVerts(s.rim.sea, noiseImage()) end
-        drawVerts(s.rim.v, noiseImage())
+        if s.rim.sea then drawStatic(s.rim.sea, noiseImage()) end -- cptrees3: static (built once per room)
+        drawStatic(s.rim.v, noiseImage())
         M.stats.openSea = (M.stats.openSea or 0) + 1
       else
       g.setShader(ss); sendVP(ss, vp); ss:send("amb", amb)
-      if s.rim.sea then g.setDepthMode("lequal", true); drawVerts(s.rim.sea, whiteImg()) end
+      if s.rim.sea then g.setDepthMode("lequal", true); drawStatic(s.rim.sea, whiteImg()) end -- cptrees3: static
       g.setDepthMode("lequal", true); g.setBlendMode("alpha")
-      drawVerts(s.rim.v, whiteImg())
+      drawStatic(s.rim.v, whiteImg())
       end
     end
   end
@@ -1040,7 +1062,7 @@ function M.draw3d(st, f, vp, view, vw, vh)
       local ed = s.lake.edges
       if #ed > 0 then local n = math.min(192, #ed); M.stats.lakeEdgesCut = math.max(0, #ed - 192); local ev = {}; for i = 1, n do ev[i] = ed[i] end; lk:send("edges", unpack(ev)); lk:send("ne", n) else lk:send("ne", 0) end
       g.setDepthMode("lequal", false); g.setBlendMode("alpha")
-      drawVerts(s.lake.v, noiseImage())
+      drawStatic(s.lake.v, noiseImage()) -- cptrees3: static (built once per room)
     end
   end
   -- kyogre16: KELP (oc.kelp = { { x, z, n?, len?, seed? } }): fronds rising to the surface and lying along it, swaying

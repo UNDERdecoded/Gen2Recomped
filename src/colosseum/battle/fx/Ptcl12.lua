@@ -260,7 +260,7 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen) {
 end
 
 -- draw st's particles through vp into the bound canvas (cw x ch pixels); depth = test against the bound depth buffer
-function M.drawVp(f, st, vp, cw, ch, game, depth)
+function M.drawVp(f, st, vp, cw, ch, game, depth, noz24) -- xdopen24: noz24 = drawn without the depth compare (GX z compare off)
   local recs, at = {}, {}
   local function project(x, y, z)
     local cx = vp[1] * x + vp[2] * y + vp[3] * z + vp[4]
@@ -275,6 +275,7 @@ function M.drawVp(f, st, vp, cw, ch, game, depth)
       if not row then row = {}; at[sx] = row end
       row[sy] = nz
       recs[#recs + 1] = { sx, sy, nz }
+      return sx, sy, w, nz -- xdopen24: + the vertex's own depth (Xd40Mesh30.VDEPTH24: one depth per mesh vertex)
     end
     return sx, sy, w
   end
@@ -302,7 +303,7 @@ function M.drawVp(f, st, vp, cw, ch, game, depth)
     if esh then pcall(esh.send, esh, "pz", pz) end
   end
   g.push("all")
-  g.setDepthMode("lequal", false)
+  g.setDepthMode(noz24 and "always" or "lequal", false) -- xdopen24: noz24
   local ok, err = pcall(function()
     if esh then PD.envShader = function() return esh end end
     g.setShader = function(sh2) if sh2 == nil then return oSetShader(dsh) end return oSetShader(sh2) end
@@ -319,8 +320,10 @@ function M.drawVp(f, st, vp, cw, ch, game, depth)
       return oRect(mode, x, y, rw, rh, ...)
     end
     oSetShader(dsh)
+    PD.vdepth24 = true -- xdopen24: depth test on - a mesh hook may draw each vertex at its own depth (Xd40Mesh30.VDEPTH24)
     M.draw(f, st, project, game, { screenW = cw })
   end)
+  PD.vdepth24 = nil -- xdopen24
   g.draw, g.rectangle, g.setShader, PD.envShader = oDraw, oRect, oSetShader, oEnv
   g.setShader()
   g.pop()
@@ -353,7 +356,7 @@ function M.flush()
   local cv = g.getCanvas()
   local cw, ch = cv and cv:getWidth() or g.getWidth(), cv and cv:getHeight() or g.getHeight()
   for _, e in ipairs(q) do
-    M.drawVp(e.f, e.st, e.vp, cw, ch, e.game, true)
+    M.drawVp(e.f, e.st, e.vp, cw, ch, e.game, true, e.noz24) -- xdopen24: + no depth compare for that system (Xd39Ptcl.NOZ24)
     if e.game then M.stats.battle = M.stats.battle + 1 else M.stats.field = M.stats.field + 1 end
   end
 end

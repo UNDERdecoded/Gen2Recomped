@@ -3,6 +3,7 @@
 return {
   kind = "quest",
   id = "gym3",
+  offerHint = "offer_hint", mailBody = "mail_open", -- cpsavemail1: hand-written journal/tracker line + the leader's own mail (was the generic circuit notice)
   title = "Under Lamp Hall",
   type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { badges = 2 }, { discFlag = 1086 } } }, { flag = "hm.circuit_open" } } },

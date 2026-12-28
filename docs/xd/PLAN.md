@@ -1045,6 +1045,101 @@ Tests: xd_round41_menus_test (23: + 3 xd43m), xd_round11_test (touch rows read f
   generator port: told, with this ceremony as its test case); the PC wallpaper (XD SUMMARY told); a full-revolution
   Dolphin capture (the run ended early twice).
 
+## Round 39 r30 XD OPENING (2026-12-27, -- xdopen30): scene 15's flame strips, the GS rule for battle banks (no cache change; kit on v42)
+- REPO Xd18Ptcl XD30SKIP / XD30ROWS (probe only, env unset = nothing): hide child rows of a named bank (offset or row index,
+  any type) / log each row once (index, offset, type, flags, turn, place, the mesh's rp turn / face / pivot).
+- Scene 15 (kit xd/open1 runs o30a..i): the blue streaks / wedges over LUGIA = tractorbeam_rel's 12 crossed flame strips
+  (rows 0x140C..0x27E0; model turn (0, -90 deg, 0), row turns about z, plane pivot +16). REPO Xd40Mesh30.RT30 (XD30RT=0 =
+  RT29): only the ROW turn is transposed; RT29 also transposed the model turn and swung the strips from +z to -z. Scene 11's
+  violet ring + flame column stay as Dolphin N1175; scene 15's wedges are gone (sheet out/o30_s15.jpg). LEFT: a narrower blue
+  column behind LUGIA's head in s15 (Dolphin: flame only near the ship); stacked pink rings vs Dolphin's single ring.
+  The purple haze = tractorbeam row 47 billboard + strips r5 / r6 (kept: hiding them loses Dolphin's tint).
+- REPO Xd40Mesh30.gs30 / GS30B (XD30GSB "1" | bank names | "0") / GS30ON: a battle bank's meshes take the opening's GS rule
+  (one cull FACE7, RT29/RT30 turns, MOVE23, PIVOT23). ON by default: HYPER BEAM x236 only - its beam now crosses the target on
+  both sides as Dolphin hb29 D161-201 (out/p30_hb.jpg). EXPLOSION x80 / x82 left off (no matching Dolphin view; out/p30_exp.jpg).
+- Scene 16: no legs below the sailors' shoulders in o30j (t 8-59) = Dolphin N1680 / N1720 - nothing to change.
+- Kit: OFFLINE THREAD FILTER switched to cplus/savemail1's (worker threads run; frame numbers drift per run: film by rig clip).
+- Test tests/xd_open30_test.lua (git add -f).
+
+## Round 39 r29 XD OPENING (2026-12-27, -- xdopen29): particle depth compare hand-back, GS cull + turns, airborne field shadow (no cache change; kit on v41)
+- REPO Xd39Ptcl.SW29 / reset29: the "always" a kind-4 billboard set leaked into the system's type-2 meshes (CTX26 sorts kind 4 last)
+  - scene 12's gold disc drew over the hull although the hull was in the depth buffer (kit probe DEPTH29). XD29SW=0 = before.
+- FROM CODE Xd40Mesh30.FACE29: GS lib culls back faces (only GXSetCullMode call: reset 0x802AB7CC, CULL_BACK) on one strip order
+  (0x802824E8, TRIANGLESTRIP); B1 +0x08 never decides it -> every opening mesh keeps FACE7. RT29 (RECONSTRUCTED by Dolphin frames):
+  opening mesh row / model turns transposed -> Dolphin's violet ring behind the ship (N1165/1175), scene 12 unchanged. XD29FACE / XD29RT.
+- XdFieldShadow1.AIR29: no decal for a caster with no room floor within 40 under its feet (SHADOW LUGIA s15's mid-air silhouette). XD29AIR.
+- LEFT: s15/16 blue streak/wedge backdrop vs Dolphin's starry purple haze; battle banks' FACE7 pairs / turns not re-checked (RT29B).
+  Test tests/xd_open29_test.lua; sheets kit xd/open1 out/o29_s12fix.jpg, o29_rt.jpg, o29_rt2.jpg, o29_s15.jpg.
+
+## Round 39 r28 XD OPENING (2026-12-27, -- xdopen28): near-plane depth rule; scene 12 / violet ring rows found (no cache change; kit on v41)
+- REPO Xd40Mesh30.NEAR28 (+ depthLine28, used by vdepthShader24 and Xd39Ptcl.vdEnvShader25): per-vertex depth no longer clamped at the
+  near side (HARDWARE RULE: GX clips at the near plane; the GPU clips at z = -w). XD28NEAR=0 = before. No visible change in scene 12.
+  Mesh30.parse keeps the B1 primitive (rp.prim28). Test tests/xd_open28_test.lua.
+- FOUND (kit xd/open1 NOTES_xdopen28.txt): LUGIA s15/16 is no longer dark (body ~ Dolphin's); left: blue backdrop/veil, field shadow.
+  Scene 12 gold streaks over the hull = shipsphere gold disc rows 0x3E8 / 0x440 (the hull does not occlude per-vertex-depth meshes in
+  the particle pass even at depth 0.9999). The violet ring (N1145-1185) = tractorbeam_rel rows 0x3208 / 0x3260 (ring 65x8, face 4),
+  culled by FACE23's sign: XD23FACE=0 shows it (and cleans scene 12) but puts pink ring bands (0x3074) round LUGIA in s15 - not flipped.
+
+## Round 39 r27 XD OPENING (2026-12-27, -- xdopen27): scene 16 water opaque (ALPHAMAP NONE on XLU parts) (no cache change; kit on v41)
+- FROM THE DISC (kit xd/open1 tools27/pe27): the near sea 0x2053's visible swell (J4, render mode 0x600060F2, no PEDesc = BLEND, 4 TObjs
+  MODULATE / ALPHAMAP NONE) has vertex alpha 1.0 round the sailors -> opaque in the game. The port multiplied the wave texel alpha in.
+  Xd39Lights.TEXA27 (XD27TEXA=0 before): the opening floor's XLU ALPHAMAP-NONE parts (room + near sea) get p.noTexA27 -> GfxLayers sends
+  gxlNoTexA 1 (flag never set for Colosseum). Bodies hidden below the shoulders, scene 17's sea has Dolphin's texture contrast.
+- FROM CODE 0x80251d38 / 0x80251d60: joint tracks 11 (node) / 12 (branch) show the joint when value > 0; material track 10 = transparency.
+  NEXT CACHE candidate: the near sea's hidden J2 (scene 7's fading sea piece) + its type-11 track are not imported (BranchVis32 reads 12 only).
+- Violet ring round the swirl (Dolphin N1145-1185): NOT tractorbeam row 47 (a quarter radial glow, size 150); next: the type-2 mesh domes.
+- Test tests/xd_open27_test.lua (git add -f).
+
+## Round 39 r26 XD OPENING (2026-12-27, -- xdopen26): 33.31 blocks, render-context order, sailors thrown (no cache change; kit on v41)
+<!-- xdopen26 -->
+- FROM CODE: the particle TEV (0x80139274, r21's decode) is SCALE_1 on every stage - the swirl/ring brightness gap is not a TEV x2/x4.
+- FROM CODE: GS render contexts come from 0x1C-byte tables (0x802B7F5C; r13-0x7E20/-0x7E1C/-0x7E18/-0x7E14), each linked after the
+  last (draw order = kind order) and every kind-4 record clears Z first (+0xE -> ctx flag 0x100 -> 0x802A8D28). Confirms r25's
+  "depth always" for kind-4 billboards; NEW Xd39Ptcl.CTX26 (XD26CTX=0 before): opening parts sort by context kind before depth
+  (ParticleDraw1 opt-in sys.ctx26, nil for Colosseum). Type-2 mesh rows (0x801348B4): kind 4 iff row flag 0x2, else kind 2 -
+  Xd40Mesh30.CTX26M (XD26CTXM=0; no opening mesh row has 0x2, inert there).
+- FROM CODE: 33.31 (1) = 0x80196F54 loops (yield 0x801034E8) until the scene camera ends. Xd15Opening.WAIT26 (XD26WAIT=0 before): it
+  now blocks, so play_sceneNN+1's set-up runs at scene NN's end - the sailors' clip 78 lines up with scene 13 and they are grabbed and
+  thrown over the rail as Dolphin N1305-1315 (kit xd/open1 out/o26_s13e.jpg). Xd16Opening.ROOT26 (XD26ROOT=0): a rider loses only its
+  REST root offset (the pilot unchanged). Test tests/xd_open26_test.lua (+ tests/xd_round15 line 108 accepts the block).
+- Left: Dolphin's big violet dome round the swirl (N1150-1180), LUGIA body tone s15/16, scene-12 gold streaks vs Dolphin's faint ring.
+
+## Round 39 r25 XD OPENING (2026-12-27, -- xdopen25): billboard render layers + flat-quad per-vertex depth (no cache change)
+- FROM CODE: the 3.2 billboard draw 0x8012E020 sets no z mode (0x80138C4C's compare-on LESS, no update); it runs once per GS render
+  context and draws a row only in the context kinds its flags name (k0 0x08000000, k1 0x20000000, k2 0x10000000 or none of
+  0xF8000800, k3 0x40000000, k4 0x800, k5 0x80000000; main 3D context = kind 2). shipsphere's rainbow rings (rows 5-7) and the
+  tractor-beam rings / r47 are kind 4. Xd18Ptcl.LAYER25 / layers25 + Xd39Ptcl.partHook25 (via a nil-default ParticleDraw1 hook):
+  kind-4-only billboards drawn without the scene depth (RECONSTRUCTED: kind 4's own set-up not traced). Dolphin N1200-1250: the
+  rings cross the hull - now the port too (kit xd/open1 out/o25_layer.jpg). Xd39Ptcl.VD25: flat quads per-grid-point depth (gold
+  rays over the hull, out/o25_vd_ab.jpg). Test tests/xd_open25_test.lua. Left: swirl size/brightness (r47 alive + kind 4 but a dim
+  56/18/120 additive; Dolphin's big violet arc ~N1165 - TEV scale?), LUGIA body tone s15/16, sailors s13/s16, battle ribbons.
+
+## Round 39 r24 XD OPENING (2026-12-27, -- xdopen24): per-vertex particle-mesh depth, ribbons in the node frame, z-off probes (no cache change)
+- Xd40Mesh30.VDEPTH24 (XD24VDEPTH=0 before): inside Ptcl12's depth-tested particle pass each type-2 mesh vertex carries its own clip
+  depth (VertexDepth attribute; Ptcl12.drawVp's projector returns it as a 4th value). Before, g.draw(mesh) had no x / y, so every mesh
+  took the last billboard's depth. Opening banks only (XD24VDEPTHB=1 battle). By eye vs Dolphin: no visible change in scene 12.
+- Xd40Strip.RIBLOCAL24 (XD24RIBLOCAL=0 before): ribbon points kept in the emitting node's frame and re-placed through its current
+  place / turn / scale each frame (0x801383FC as read in round 8). Opening only; small change, the purple swirl still too small / short.
+- Probes (default off): XD24NOZ (Xd39Ptcl: whole banks z-off) and XD24MNOZ (Xd40Mesh30: meshes z-off). Result: Dolphin's scene-12 rainbow
+  ring + gold streaks over the hull's near side come from BILLBOARD rows drawn without the z compare (per row, not per bank) - next.
+- Test tests/xd_open24_test.lua.
+
+## Round 39 r23 XD OPENING (2026-12-27, -- xdopen23): the tractor beam's column + rings, shipsphere's gold disc (no cache change)
+<!-- xdopen23 -->
+- DATA (kit xd/open1 tools23/mrows23.lua): lugiamouth has NO type-2 rows. tractorbeam_rel's: rows 19..43 = 12 crossed PLANES (the beam's blue flame body, node scale 10, axis = row 1's 60-degree tilt); row 55 = a pink ring (no texture, vertex colour 124/30/71) emitted by row 54 at 6 a second (life 1 s, drag 0.1, acceleration 0/0/150); rows 57/58 shock discs; row 60 an orange half-dome. shipsphere: two "4" discs (radius 20 x node 50, gold 234/192/83, radial UV 6 x 1, 4 s from 1.8 s after the beam).
+- Xd40Mesh30.MOVE23 (XD23MOVE=0 = before; MOVE23B = battle too): a mesh takes the emitter's spawn shape + drag / acceleration (0x80133D34 / 0x8012FC00, as Xd18Ptcl's child nodes). The rings now run down the beam to the ship (scenes 11 and 17 as Dolphin frames/o2 N1175 / N1555).
+- Xd40Mesh30.PIVOT23 (XD23PIVOT=0; PIVOT23B = battle): a plane's grid (B1 +0x38 0x1E) shifted by +0x44 (half its length) - the flame body from LUGIA down to the bridge, nothing above (RECONSTRUCTED sign, by the Dolphin frames).
+- Xd40Mesh30.CLIP23 (XD23CLIP=0): one vertex behind the eye dropped the WHOLE mesh; now only its triangles. Xd40Mesh30.FACE23 (XD23FACE=0): the opening's banks keep winding +1 - FACE7's -1 hid the single-"4" gold disc from the side Dolphin shows. Scene 11's end + scene 12: the gold-streaked sky round the hull (kit out/o23_final_a.jpg); scene 15's pink ring bands gone (out/o23_final_b.jpg).
+- STILL OFF: the gold disc is drawn behind the hull (Ptcl12's depth mode gives a mesh ONE depth; Dolphin draws it over the hull's left part); the purple swirl (billboards) fades ~s1887, earlier than Dolphin; scene 15/16 LUGIA dark (Dolphin purple; TURN20 A/B no change; lights p1 0.3/0.4/0.5, p2 white just below LUGIA); scene 13's lifted sailor; scene 16's swimming sailors.
+
+## Round 39 r22 XD OPENING (2026-12-27, -- xdopen22): scene 11's "early cut", the opening's type-2 mesh rows, battle ribbon u (no cache change)
+<!-- xdopen22 -->
+- NO CAMERA BUG: cam_light_11 has no cut. Frames 31..56 are a fast swing, with fov going 10 -> 55 over frames 29..62. The script, rig, camera, LUGIA's clip and the banks' own ticks run in lockstep (kit probe SYNC22). Dolphin's eye x at d1 / d2 puts its camera at frame 30.04 + bank tick / 2; the port's is 29.5 + tick / 2. Note that the l11 states are chained: d2 = bank tick 32.
+- WHY IT LOOKED EARLY: Dolphin's frame at d2 is covered by the tractor beam's TYPE-2 MESH rows (the dome), which the port skipped for the opening banks. Xd40Mesh30.OPEN22 now draws them (XD22MESH=0 = before), and Xd39Ptcl installs the mesh draw hook.
+- DOME LAYERS: the dome is 12 unkeyed face-pair models. Xd40Mesh30.FACE22 culls one face set per copy, as FACE7 does for the keyed models (XD22FACE=0 = before). Scene 15 goes from white-pink to purple.
+- BATTLE RIBBONS: Xd40Strip.U22 gives the battle banks u = rank / (n - 1), the same code rule as the opening's, from the same class 0x803FC350 (XD22U=0 = before). Not yet checked by eye in a battle against Dolphin.
+- STILL OFF: scene 11's blue / pink column from the burst down to the ship; scene 15's LUGIA purple light and its saturation; scene 12's gold glare; scene 13's lifted sailor; scene 16's swimming sailors.
+
 ## Round 39 r20 XD OPENING (2026-12-24, -- xd39o20): the +86 burst's white centre, OPA-then-XLU on every XD floor, scene lights in model space (no cache change)
 <!-- xd39o20 -->
 - BURST LIVE DATA (FROM RAM + CODE, kit xd/open1 tools20/live20.py on Dolphin state l11d2):
@@ -2297,6 +2392,37 @@ NPC in the port at story 990. NOT done: POKe SPOTs, MT. BATTLE past AREA 3, the 
 | 42.23 | `XdPost2` (native) | the knockout's battle field (31 PYRITE / 33 REALGAM) for battle 115's stage + deck (was unported: REALGAM's MIROR B. ran on the PYRITE COLOSSEUM stage). XDPOST3_FIELD=0 = before |
 | 40.28 code 0x2D | `Xd8Field` | an item's name (the COLOSSEUM prize line printed the id "319") |
 | tests | `tests/xd_post3_boxsnag_test.lua` (11), `tests/xd_post3_field_test.lua` (10) | boxed snag gauge + missed -> snagged -> purified; 42.23 field / deck / restore |
+
+## XD-POSTGAME-5 (2026-12-27): the BATTLE CD player, the BATTLE SIM lessons, deck POKeMON's held items (cache 40; NEXT CACHE candidate xd_bcd41) <!-- xdpost5 -->
+| piece | where | what |
+|---|---|---|
+| BATTLE CD table | `src/xd/XdBcdImport.lua` (NOT hooked: NEXT CACHE candidate, writes `data/generated/xd_bcd41.lua`) | FROM CODE: common_rel slot 0x804E89D4 (count r13 - 0x7450), 0x3C-byte rows (68 on the USA disc): +0x00 group bits (0x40 / 0x80, the REALGAM CD shops 16 .. 18), +0x01 the TURN LIMIT (0x801EF240 / 0x80209480), +0x02 style, +0x04 u16 field (0x8020CA8C, kinds 14 / 15), +0x08 / +0x0C the Virtual-deck sides (CD n = trainers 2n+1 "VdiskNN_p" / 2n+2 "_e"), +0x10 title, +0x14 / +0x18 description ids, +0x1C the CLEARED flag (1789 + n - 1). Row 0 = the opening sim, 56 .. 67 = the HQ LAB lessons; + the lesson list (slot 0x804E8804: u16 rows 56 .. 67, 0 = EXIT) |
+| CD player 38.51 / 38.52 / 38.53 / 38.60 | `src/xd/XdPost5.lua` (installed by `Xd28Post`, `XDPOST5=0` off) | FROM CODE (class 38 table 0x8040BD90; CD state 0x8043B070: +0x08 mode, +0x17 the CD, +0x18 the result): 38.51 the CD menu (floor 0x389), 38.52 the CD, 38.60 the CD battle (kind 14, 0x801F19CC (0xE); result 0x801F0E94), 38.53 the result. PORT: the choice box lists the bag's CDs (key items 533 + n) as "BATTLE CD nn" (the titles are textures uv_str_disk_00/01, in no message table); the battle is a synthetic row of the sim kind (the "_p" team, no EXP); turn limit: lost when `limit` turns end with the foe up; the cleared flag set on a win (FITTED: the floor code's setter not traced). Kit run p5b: D4_tower_1F_3 talk_112_info -> CD 07 -> MACHAMP lv 20 vs AGGRON lv 50 on field 59 -> 58115 / advice 58125 / 58093 |
+| BATTLE SIM lessons 40.57 | `XdPost5` | FROM CODE (0x801C374C -> 0x8005EEC8): window 0xB8 of the lesson rows' titles (57001 ..) + EXIT (57038); pick k -> k, EXIT / B -> -1; it sets battle 13 (0x801F19CC (0xD), kind 14) and the record's CD row (0x801F14C8); kinds 14 / 15 with a CD row take its sides and field (0x8020CA8C). M5_labo_2F ev_tutorial_flght_menu then 42.17 (13) / 42.18. BUG FIXED: the port fought battle 13 as stored (Vdisk01_e vs the player's own party, EXP given; kit run p5c); now the lesson row's Tutor teams in the sim kind (run p5d: RATTATA lv 10 vs MAKUHITA lv 8, then 57032 / 57058 / 57079; sheet kit `out/xdpost5_p5d_lesson.jpg`). The CD battle is likewise battle 14 (kind 15) + the CD row |
+| held items | `XdPost5` (wraps `XdBattle.trainer`, `XDPOST5_ITEMS=0` off) | FROM CODE: the trainer builder gives DPKM +0x04 (0x801FBD44 -> 0x801FC210 0x80140A5C (mon, item, 1)); the port gave none. USA disc: Virtual 49 / 278 rows, Colosseum 169 / 318, Imasugu 78 / 80, Story 24 / 822 |
+| not done | | the CD menu's own screen (floor 0x389 textures disk_vs / disk_clear / disk_miss), the CD shop swap 0x80063334 (shops 16 / 17 / 18 by the first three CDs' cleared flags), the CD unlock sources audit, gates, the full REALGAM knockout, the 16004 capture, Dolphin footage |
+| tests | `tests/xd_post5_test.lua` (33) | row reader, owned list / labels, battle row, turn limit, natives (menu, battle won / lost, flag), lessons + sim field, held items |
+## XD-POSTGAME-6 (2026-12-27): the knockout's prize money, the REALGAM CD shop swap, the CD cleared-flag setter (cache 41, no bump) <!-- xdpost6 -->
+| piece | where | what |
+|---|---|---|
+| knockout prize total 43.31 / 43.32 / 43.33 | `src/xd/XdPost6.lua` (installed by `Xd28Post`, `XDPOST6=0` off) | FROM CODE (class 43 table 0x8040BE60): 43.31 = 0x801C8194 value 0x319 (793) get, 43.32 = 0x801C816C set, 43.33 = 0x801C8128 add. The battle's prize command 0x8021A790 adds a bank kind's prize (battle kind +0x0A: kinds 3 / 5 / 6 / 7, factor 4) to value 793 instead of the wallet. M2_enter_1F / D4_tower_1F_1: info_reception_talk 43.32 (0) after 50454; colosiamu_result (flag 1852) 43.31 -> 40.28 code 75 -> 50457 "prize money of $..." -> 43.29 pays. BUG FIXED: 43.31 / 43.32 were unhandled and `Xd24Story.pay` only logged the banked prize, so the PYRITE / REALGAM prize line said $0 and paid nothing. Real app (kit xd29s run p6c, aids: the warp + the talk call): REALGAM's four battles 71 / 72 / 73 (kind 3) / 74 (kind 5) banked 1920 + 1600 + 2400 + 2400 = 8320, then 50457 / 50458 (TM49) / 50461 and the wallet +8320 |
+| REALGAM CD shop | `XdPost6.installShop` (wraps `Xd20MenuMart.open`) | FROM CODE 0x8006314C: shop id 16 is replaced by 0x80063334: shops 16 / 17 / 18 (ids at 0x803C25B4), each list's first three items - 533 = CD numbers, 0x8028C010 = CD row +0x1C cleared: any of shop 16's uncleared -> 16, else shop 17's -> 17, else 18. USA disc: 16 = CDs 2 / 3 / 4, 17 = 9 / 13 / 17, 18 = 25 / 26 / 30 |
+| CD cleared flag | (traced; `XdPost5` comment) | the battle's end 0x80209138, won branch: 0x801F1E80 (battle 14 / 15 with a CD row 0x801F14D8) -> 0x8028BFB8 (row, 1). The lessons (battle 13) never set it. The port's set-on-win matches |
+| gates | (scripts; checked) | REALGAM talk_107_info: flag 2257 clear -> 33036 (closed); the rest is data the port runs. MT. BATTLE D2_pc_1F's unported 40.35 / 40.77 / 40.78 are XD-CUTSCENES-10's class-40 talk natives |
+| CD sources (partial) | (kit xd29s `toolsP6/cdsrc.lua`) | 33 / 50 found: shops (9), treasure boxes (16), room scripts' 43.26 (8). CDs 14, 15, 21, 22, 24, 31, 34-41, 43, 45, 48: no direct source found yet |
+| tests | `tests/xd_post6_test.lua` (29) | natives, bank vs wallet, reception -> result, the shop pick, the Mart wrap, the off switch |
+
+## XD-POSTGAME-4 (2026-12-27): a trainer whose Shadow POKeMON is already gone; trainer rows checked (cache 40, no bump) <!-- xdpost4 -->
+| piece | where | what |
+|---|---|---|
+| trainer rows | (data; checked, kit xd29s `toolsP4/teams.lua`) | ZANGOOSE = DDPK 30 (flags 128) in Story trainer 147 (battles 349 / 441, slot 0); DRAGONITE = DDPK 80 (flags 0) in trainer 221 `mirabo_555_d_05` (battle 422: five LUDICOLO lv 57 + DRAGONITE); the Cipher Lab rows 3-7 / 14 (flags 0) in trainers 33-38 (240-245), 112-117 `M1_25x` (314-319) and 203-208 (404-409, lv 50). All come from the disc's deck rows at run time (XdBattle.trainer's mask rule) |
+| battle record 42.27-42.35 | `src/xd/XdPost4.lua` (installed by `Xd28Post`, `XDPOST4=0` off) | FROM CODE (class 42 table 0x8040BB10; record 0x804A1710): 42.30 (+0x0A/B/C), 42.33 (mode +0x0D, trainer = the argument's low byte +0x0E), 42.35 (+0x10); getters 42.27/28/29/31/32/34. The setup 0x801FAC88 / 0x801FAA5C: a Shadow slot whose record is state >= 2 is left out (+0x10 = 1), or becomes trainer +0x0E's POKeMON in the same slot (mode 1; trainer 0 = left out), or (mode 2) the whole party is trainer +0x0E's. 42.16 / 42.17 take the record for their battle; the runner clears it after |
+| GREEVIL | (script; real app) | D6_dome_2F ev_last_fight: 42.33 (1, 65737 -> 201) before 42.16 (402): GREEVIL's six Shadow POKeMON (trainer 200) - one already snagged comes as trainer 201 (`D6_999_03`)'s POKeMON in that slot, lv 50, plain. The port fielded the snagged POKeMON again as a Shadow POKeMON. Kit run p4a: "sent out MANECTRIC and SWELLOW!" then Shadow EXEGGUTOR (rows 75 / 78 gone by HARNESS AID). FITTED: the replacement's Shadow id (trainer +0x0E's slot 0) only when that slot is a Shadow slot |
+| snag-fail lines | (checked) | DOL 0x802F9048 = { 20444, 20445, 20446, 20447 } by checks passed (20445 "Oh, no! That one looked like it was securely snagged!"), wild 0x802F905C = { 20444, 20474, 20475, 20447 } - `Xd60Catch` already has both |
+| battle 423's floor | (code read) | 0x8020C9B0 replaces the row's field (row +0x06 from the field record +0x04) only for battle kinds 14 / 15; kind 16 (423) keeps its row's field 46. Dolphin footage of a POKe SPOT meeting still wanted |
+| REALGAM prize | (scripts; real app, kit run p4e) | D4_tower_1F_1 colo_control by value 1780: after the knockout (1780 = 2) link fn 1437 queues 43.20 = D4_out_2 carpet_move_2 (10) and moves to D4_out_2 (TRUDLY / FOLLY's BATTLE CD grumble there); on control the carpet brings the player back and colosiamu_result gives 50457 (money) / 50458 (item, TM19) / 50461. Works in the port - XD-POSTGAME-3's "no prize lines" was its harness stopping in D4_out_2 |
+| MIROR B.'s rounds | (real app, kit run p4e) | walking (the POKe SPOT tick = walked distance) with 1450 = 8 (HARNESS AID): roll -> appears at 91 (esaba_B); there FOLLY / MIROR B. 55011-55016 and battle 423 |
+| tests | `tests/xd_post4_test.lua` (20) | plan per mode / skip / state 2-4, apply on a stand-in deck, natives + 42.16 + battle start |
 ## XD-POSTGAME-1 (2026-12-24): MT. BATTLE past AREA 3, the 100-win run's rules and BATTLUS' prize natives; post-game inventory (cache 33, no bump) <!-- xdpost1 -->
 
 | Piece | File | What it does |

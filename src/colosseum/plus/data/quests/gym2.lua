@@ -4,6 +4,7 @@
 return {
   kind = "quest",
   id = "gym2",
+  offerHint = "offer_hint", mailBody = "mail_open", -- cpsavemail1: hand-written journal/tracker line + the leader's own mail (was the generic circuit notice)
   title = "Stand Rail Yard",
   type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { badges = 1 }, { discFlag = 1071 } } }, { flag = "hm.circuit_open" } } },

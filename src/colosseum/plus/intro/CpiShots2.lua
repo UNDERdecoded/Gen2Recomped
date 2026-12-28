@@ -246,10 +246,14 @@ function M.install(Sh, shots, H)
     S.set = function(R) for _, d in ipairs(drones) do drawDrone(R, A, d, Cam.norm(Cam.sub(d, p)), S.T) end end
     S.glass = function(R)
       if lat > 0 then addGlass(R, function()
-        R:lit(A.lattice, Cam.model(cageC, { sin(S.T * 0.7), 0.2, cos(S.T * 0.7) }, { 0, 1, 0 }, cageR), 0.3 * lat, 0.55)
+        local bb = R.bodies and R.bodies.mew -- cptrail5: centred on Mew's posed body this frame, never smaller than it
+        local cC, cR = cageC, cageR
+        if bb and bb.T == R.T then cC, cR = bb.c, max(cageR, bb.r) end
+        R:lit(A.lattice, Cam.model(cC, { sin(S.T * 0.7), 0.2, cos(S.T * 0.7) }, { 0, 1, 0 }, cR), 0.3 * lat, 0.55)
       end) end
     end
-    local mewSpec = { who = "mew", pos = p, fwd = Cam.sub(q, p), up = { 0.25 * sin(lt * 2), 1, 0 }, shadow = 0, light = { 0.7, 0.72, 0.85 }, clip = caught and M.CLIP.mew.curl or M.CLIP.mew.spin, rate = caught and 0 or 1.1 }
+    local mewSpec = { who = "mew", pos = p, fwd = Cam.sub(q, p), up = { 0.25 * sin(lt * 2), 1, 0 }, shadow = 0, light = { 0.7, 0.72, 0.85 }, clip = caught and M.CLIP.mew.curl or M.CLIP.mew.spin, rate = caught and 0 or 1.1,
+      bodyBox = true } -- cptrail5: the posed body box (the lattice centres on it)
     if caught then mewSpec.hold = M.CURL_HOLD; mewSpec.fwd = { 0, 0, -1 } end
     -- cpintro9 (USER: "custom animations ... actiony like a live action anime"): Mew BARREL-ROLLS through the volley (1.55,
     -- 2.75: a full turn about its flight line with a sideways jink away from the bolts), a speed ramp through the chase,
@@ -301,10 +305,13 @@ function M.install(Sh, shots, H)
           R:lit(A.beam.column, colM({ 0, irisY, 0 }, 13, irisY + 400), 0.07 * open, 1.0)
           R:lit(A.beam.column, colM({ 0, irisY, 0 }, 5, irisY + 400), 0.12 * open, 1.0)
         end
-        R:lit(A.lattice, Cam.model(Cam.add(cage, { 0, 4.5, 0 }), { sin(S.T * 0.5), 0, cos(S.T * 0.5) }, { 0, 1, 0 }, 8.2), 0.6, 1.0)
+        local bb = R.bodies and R.bodies.mew -- cptrail5: centred on Mew's posed body this frame, never smaller than it
+        local cC, cR = Cam.add(cage, { 0, 4.5, 0 }), 8.2
+        if bb and bb.T == R.T then cC, cR = bb.c, math.max(8.2, bb.r) end
+        R:lit(A.lattice, Cam.model(cC, { sin(S.T * 0.5), 0, cos(S.T * 0.5) }, { 0, 1, 0 }, cR), 0.6, 1.0)
       end)
     end
-    S.actors = { { who = "mew", pos = cage, fwd = { 0.3, 0, -1 }, shadow = 0, light = { 0.7, 0.85, 0.95 }, clip = M.CLIP.mew.curl, hold = M.CURL_HOLD, rate = 0 } }
+    S.actors = { { who = "mew", pos = cage, fwd = { 0.3, 0, -1 }, shadow = 0, light = { 0.7, 0.85, 0.95 }, clip = M.CLIP.mew.curl, hold = M.CURL_HOLD, rate = 0, bodyBox = true } } -- cptrail5: bodyBox
     local fl = S.mem.shut and (1 - ramp(lt, S.mem.shut, S.mem.shut + 0.3)) or 0
     S.shake = fl * 1.0
     S.grade = { bloom = 1.0, thresh = 0.66, lift = { 0.02, 0.02, 0.05 }, gain = { 1.0, 0.98, 1.0 }, sat = 1.02, vig = 0.5, flash = fl * 0.3, fade = 1 - ramp(lt, 0, 0.5) + ramp(lt, 4.5, 5.0) }

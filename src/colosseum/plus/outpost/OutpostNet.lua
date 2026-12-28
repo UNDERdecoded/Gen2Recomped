@@ -106,6 +106,7 @@ function M.encode2(room, base)
       for _, k in ipairs({ "rx", "ry", "rz" }) do local v = r2((t[k] or 0) % 360); if v ~= 0 then q[k] = v end end
       for _, k in ipairs({ "sx", "sy", "sz" }) do local v = r2(t[k] or 1); if v ~= 1 then q[k] = v end end
       q.mat, q.col, q.mx = p.mat, p.col, p.mx and true or nil
+      if D.BUILD[p.b].statue and tonumber(p.sp) then q.sp, q.sh = floor(tonumber(p.sp)), p.sh and true or nil end -- cpstat2: a statue's species index + purified flag (nothing personal)
       bp.pieces[#bp.pieces + 1] = q
     end
   end
@@ -126,6 +127,7 @@ function M.decode2(s)
   local base = { room = "plus:" .. room, x = cx, z = cz, pieces = {}, v2 = true }
   for i, q in ipairs(bp.pieces) do
     local p = { n = i, b = q.b, x = cx + q.x, z = cz + q.z, dy = q.dy, y = q.y, rx = q.rx, rz = q.rz, sx = q.sx, sy = q.sy, sz = q.sz, mat = q.mat, col = q.col, mx = q.mx }
+    p.sp, p.sh = q.sp, q.sh -- cpstat2
     local ry = (q.ry or 0) % 360
     if ry % 90 == 0 then p.r = floor(ry / 90) % 4 else p.ry = ry end
     base.pieces[#base.pieces + 1] = p

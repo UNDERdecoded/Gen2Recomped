@@ -39,6 +39,7 @@ function M.places(c, store, condFn, heardFn) -- cpqflow1: heardFn(qid) - an offe
   for id, q in pairs(c.quests or {}) do
     local st = store:quest(id)
     if not st and q.offer and (not condFn or condFn(q.offer)) and (not heardFn or heardFn(id)) then st = "offered" end -- cpqflow1: (heardFn)
+    if st and q.journal ~= nil and not require("src.colosseum.plus.PlusJournal").listable(q, condFn and { cond = condFn } or nil) then st = nil end -- cpqflow2: TEST quests marked only on a dev install
     if st and st ~= "done" then
       local seen = {}
       local function add(w)
@@ -91,8 +92,10 @@ function M.install()
     local r = oDraw(self, L, ...)
     local s = active()
     if s and self.state == "run" then
+      do local okS, errS = pcall(function() require("src.colosseum.plus.legends.SpotMarks").draw(s, self, L) end); if not okS then M.spotError = tostring(errS) end end -- cpiconmap1: learned gem / homecoming / call spots (under the quest marks)
       local ok, err = pcall(M.draw, s, self, L)
       if not ok then M.lastError = tostring(err) end
+      do local okS, errS = pcall(function() require("src.colosseum.plus.legends.SpotMarks").drawLate(s, self, L) end); if not okS then M.spotError = tostring(errS) end end -- cpiconmap1: the cursor place's spot list, over the quest marks
     end
     return r
   end
@@ -143,7 +146,8 @@ function M.draw(session, scr, L)
       g.polygon("fill", cx, cy - s, cx + s, cy, cx, cy + s, cx - s, cy)
       end -- mapmarks1
       if curEl and p.part == curEl then
-        ui:text(1, "+ " .. m.title, cx + 10, cy - 10, { color = { 1, 0.86, 0.35, 1 }, shadow = { 0, 0, 0, 0.7 } })
+        local tx = math.max(4, math.min(cx + 10, 636 - (ui:textWidth(1, "+ " .. m.title) or 0))) -- cpiconmap1: kept on screen (run b: a title off Outskirt Stand ran past the right edge)
+        ui:text(1, "+ " .. m.title, tx, cy - 10, { color = { 1, 0.86, 0.35, 1 }, shadow = { 0, 0, 0, 0.7 } })
       end
       shown = shown + 1
       M.stats.markers = M.stats.markers + 1

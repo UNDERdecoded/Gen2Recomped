@@ -18720,6 +18720,20 @@ the ore line boulders; I8 gates nothing - no condition reads i8.done; its stage-
 B2 NIM + the chime tablet, E14's mouth to the post-credits R14. The Realgam chain already needs badge 2 (E13's early offer),
 so STRENGTH is the most a pre-Realgam extra asks; SURF never. Test: `tests/colosseum_cpmine6_test.lua`.
 
+**MINE-7 (2026-12-27, "-- cpmine7"): THE ESCAPE, the LUMEN HEART, B5's trainers.** The collapse's text beat is now the short
+playable cart ride the user chose: after the relight the script warps to `plus:i9_escape` (a ride-only serpentine rail drift,
+`mine/MineShapes`, ~2300 u) and `mine/MineCart7` (`p.mineCart()`, one line in PlusScript) runs it: Wes and Rui in the empty
+cart, CAIRN in his laden cart ahead (pulling away at the end), a chase camera, LEFT / RIGHT (keys, pad, the touch stick via
+`F:readMove`) leans between the twin tracks, seven falling rocks land on one track ahead. A hit only shakes the cart and slows
+it (never below MIN_SPEED); there is no fail state and a 45 s cap backs it up, so every ride reaches the portal (~19 s). Then the
+claim yard, the arrest, the dawn and the MASTER BALL as before (the old text beat is the fallback). The LUMEN HEART now does what
+plan 3.6 says: Glow awards x1.2 (`LightField.give`) and a party Shadow's heart-counter drops x1.25 (`LightField.boostHearts`).
+B5 had two trainers; ILSE, VOSS and the SIDING GUARDS (a double) bring it to five - 33 in the mine, 16 Shadows, all unique.
+Build-right (offline): B5's STAR PIECE find sat inside the west chamber's crystal / wall (unreachable) - moved to -158,206; the
+heart and the escape scan clean; the remaining sweep rows are the shared cave camera's "c SOUTH" wall heights (LEGENDS rule).
+Real app (SPEED 1, harness aids logged): the whole B3 -> B5 path, CAIRN, the relight, the ride (18 s, real LEFT / RIGHT keys),
+the arrest, the dawn, the LUMEN HEART + the MASTER BALL, i9 done. Test: `tests/colosseum_cpmine7_test.lua`.
+
 ## 52. Chapter SV Skyfall - rebuilding the AERIE (CPLUS-SALVAGE, 2026-12-26, tag "-- cpsalv2")
 
 The user asked for a main mission at the wreck, mid-game, about recovering parts to rebuild the ship. The plan

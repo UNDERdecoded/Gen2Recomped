@@ -270,6 +270,7 @@ function CC.onCall(co, from, m)
   if not busy then busy = not (f and co:fieldFree(f)) or co.link ~= nil or CC.pendingJoin ~= nil or (f and f.battle ~= nil) end
   -- (the NUZLOCKE agent's RUN MODES / run panels hold the field)
   if not busy and f and f._nuzPanel and not f._nuzPanel.closed then busy = true end
+  if not busy and f and require("src.colosseum.online.ColoCoopScene1").watching(f) then busy = true end -- cpcoopscene1: a scene's watch (Wes hidden, a fade) is busy: no JOIN BATTLE? over it
   if not busy and #CB().bring(co:linkParty()) == 0 then busy = true end
   -- run rules (the NUZLOCKE agent's ColoRun): a randomized run joins the same randomizer only
   if not busy then

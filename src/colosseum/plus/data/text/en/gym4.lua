@@ -2,6 +2,9 @@
 return {
   kind = "text", lang = "en", ns = "gym4",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and ILKA's own mail (was the generic circuit notice)
+    offer_hint = "ILKA's PHENAC PUMP HALL in PHENAC CITY is pumping again. ELECTRIC types: charge the reservoir's generator and work the water level to reach her.",
+    mail_open = "THE UNDER's settled and the pumps are back on. The PUMP HALL in PHENAC is open - come and see if you can ride the current. - ILKA",
     -- plus14 (16.19): the reservoir - water levels, floating crates, the current, the generator (an ELECTRIC-type puzzle)
     pump_look = "A pump console wired to the reservoir: LOW, MIDDLE or HIGH water.",
     pump_dead = "The console's lamps are dark. The pumps have no power - the generator down in the reservoir is dead.",

@@ -93,6 +93,7 @@ function Place.titleCase(s)
     local letters = w:gsub("[^%a]", "")
     if w:gsub("%u%.", "") == "" then return w end -- S.S.
     if #letters <= 2 and not letters:find("[AEIOUaeiou]") and #letters > 0 and not w:find("%.") then return w end
+    if #letters >= 2 and letters:match("^[IVX]+$") then return w end -- cpqflow2: roman numerals stay capitals ("AERIE II" was "Aerie Ii" in the tracked-quest callout)
     return w:sub(1, 1) .. w:sub(2):lower()
   end))
 end

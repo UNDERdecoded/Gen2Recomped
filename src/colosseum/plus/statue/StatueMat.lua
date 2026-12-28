@@ -31,6 +31,24 @@ M.FAM = {
 M.ORDER = { "stone", "marble", "bronze", "steel", "gold", "sand", "ice", "crystal", "obsidian", "wood", "alloy" }
 
 function M.spec(fam) return M.FAM[fam] or M.FAM.stone end
+-- cpstat2: a PURIFIED statue (Orre Outpost decor) - the family's material with a violet sheen / rim (the Shadow it was, calm now)
+M.SHADOW_TINT = { 0.78, 0.5, 1.0 }
+M.SHADOW_RIM = 0.35 -- extra sheen strength (the rim term grows with it)
+local shadowSpec = {}
+function M.specOf(fam, shadow)
+  if not shadow then return M.spec(fam) end
+  local k = tostring(fam)
+  if not shadowSpec[k] then
+    local b = M.spec(fam)
+    local o = {}
+    for kk, v in pairs(b) do o[kk] = v end
+    local t = M.SHADOW_TINT
+    o.tint = { (b.tint[1] + t[1] * 2) / 3, (b.tint[2] + t[2] * 2) / 3, (b.tint[3] + t[3] * 2) / 3 }
+    o.env = math.min(1, b.env + M.SHADOW_RIM)
+    shadowSpec[k] = o
+  end
+  return shadowSpec[k]
+end
 
 -- pure (tests): the grain value (0..1 brightness, plus an optional colour) of a family's texture at pixel (x, y)
 local function hash(x, y, s) local n = math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453; return n - math.floor(n) end
@@ -85,16 +103,17 @@ local function grainImage(fam)
   if ok then M.stats.made = M.stats.made + 1 end
   return tex[fam] or nil
 end
-local function envImage(fam)
-  if env[fam] ~= nil then return env[fam] or nil end
+local function envImage(fam, shadow)
+  local key = shadow and (tostring(fam) .. "#sh") or fam -- cpstat2: the purified variant's own sheen map
+  if env[key] ~= nil then return env[key] or nil end
   local ok, img = pcall(function()
-    local sp = M.spec(fam)
+    local sp = M.specOf(fam, shadow) -- cpstat2
     local d = love.image.newImageData(64, 64)
     d:mapPixel(function(x, y) local r, g, b = M.envAt((x + 0.5) / 64, (y + 0.5) / 64, sp.env, sp.tint); return r, g, b, 1 end)
     return love.graphics.newImage(d)
   end)
-  env[fam] = ok and img or false
-  return env[fam] or nil
+  env[key] = ok and img or false -- cpstat2 (key)
+  return env[key] or nil
 end
 
 -- pure (tests): the light set in model space for an actor turned by `facing` degrees: key from up-front-left, a cool fill
@@ -110,23 +129,32 @@ function M.lights(fam, facing)
   return { amb = { a, a, a * 1.02 }, inf = { { k[1], k[2], k[3], sp.key, sp.key * 0.98, sp.key * 0.94 }, { fl[1], fl[2], fl[3], 0.22, 0.24, 0.28 } } }
 end
 
-local KEYS = { "image", "diffuse", "env", "envOp", "sphere", "translucent", "blend", "diffuseLit", "mask", "uvScale", "uvOffset", "tev", "layers", "noTexAlpha", "alphaCut", "zRec", "xluZ", "noZUpdate" }
+-- cpstat2 (+ the gx* fields): HOVER-1's leftover "Porygon2's red face part keeps its colour". The GAME RULES material path
+-- (render/gfx/GfxMaterial.with) re-encodes each part's diffuse with the part's GX colour source (gxCode): a VERTEX-source
+-- material (code cs = 2) takes the VERTEX colour and ignores the diffuse altogether - Porygon2's face part carries its red in
+-- its vertex colours, so the family colour never reached it. For the statue draw every encoded part's source is set to the
+-- MATERIAL colour + material alpha (code 1 + 3 x 1 = 4) and put back after (with GfxMaterial's cached encode fields).
+M.GX_CONST = 4
+local KEYS = { "image", "diffuse", "env", "envOp", "sphere", "translucent", "blend", "diffuseLit", "mask", "uvScale", "uvOffset", "tev", "layers", "noTexAlpha", "alphaCut", "zRec", "xluZ", "noZUpdate",
+  "gxCode", "gxDiffuse", "_gxPlain", "_gxR", "_gxG", "_gxB", "_gxA" } -- cpstat2: + gx*
+M.stats.gxForced = 0
 
 -- draw one statue actor (FieldActor fields: m, clip, frame, facing, world()) in the family's material
-function M.draw(a, vp, view, opts, fam)
+function M.draw(a, vp, view, opts, fam, shadow)
   local mesh = a.m and a.m.mesh
   if not mesh then return 0 end
   local MM = require("src.colosseum.render.ModelMesh") -- (mul4, as field/FieldActor)
   if mesh.skin then mesh:setPose(a.clip, a.frame) end
-  local sp = M.spec(fam)
+  local sp = M.specOf(fam, shadow) -- cpstat2: + the purified variant
   local w = a:world()
   local o = {}
   for k, v in pairs(opts or {}) do o[k] = v end
   o.view = MM.mul4(view, w)
   o.lights = M.lights(fam, a.facing)
   o.noSort, o.lambert, o.texMatrix, o.lights19, o.lights39 = true, 0, true, nil, nil
-  local img, ei = grainImage(fam), envImage(fam)
+  local img, ei = grainImage(fam), envImage(fam, shadow) -- cpstat2: + shadow
   local saved = {}
+  do local GM = package.loaded["src.colosseum.render.gfx.GfxMaterial"]; if GM and GM.with and mesh._gxList == nil then pcall(GM.with, mesh, function() end) end end -- cpstat2: the encoded-part list built from the model's OWN fields first (it is cached)
   local col = sp.col
   local alpha = col[4] or 1
   for i, p in ipairs(mesh.parts or {}) do
@@ -141,6 +169,10 @@ function M.draw(a, vp, view, opts, fam)
     p.uvScale, p.uvOffset = { 3, 3 }, { 0, 0 }
     p.tev, p.layers, p.noTexAlpha = nil, nil, nil
     p.alphaCut, p.zRec, p.xluZ, p.noZUpdate = 0.02, nil, true, nil
+    if M.GX_FIX ~= false and p.gxCode and p.gxCode ~= 0 then -- cpstat2 (M.GX_FIX = false: the old draw, for before / after frames): the material colour, never the vertex colour (GfxMaterial re-encodes it from this)
+      if p.gxCode ~= M.GX_CONST then M.stats.gxForced = M.stats.gxForced + 1 end
+      p.gxCode, p.gxDiffuse, p._gxPlain = M.GX_CONST, nil, nil
+    end
   end
   local ok, r = pcall(mesh.draw, mesh, MM.mul4(vp, w), o)
   for i, p in ipairs(mesh.parts or {}) do

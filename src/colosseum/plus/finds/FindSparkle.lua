@@ -302,6 +302,16 @@ local function floorY(f, x, z, y0)
   return y0 or 0
 end
 
+-- cphome3: opt-outs - M.skip = { fn(session, f, h) -> true: no floor twinkle for that find (it stays a find: A, dowsing) }
+M.skip = M.skip or {}
+function M.skipped(session, f, h)
+  for _, fn in ipairs(M.skip) do
+    local ok, v = pcall(fn, session, f, h)
+    if ok and v then M.stats.skipped = (M.stats.skipped or 0) + 1; return true end
+  end
+  return false
+end -- cphome3
+
 function M.tick(session, f, dt)
   M.stats.ticks = M.stats.ticks + 1
   if M.OFF then M.state = nil; return end
@@ -345,7 +355,7 @@ function M.tick(session, f, dt)
   for _, h in ipairs(st.list) do
     local okT, taken = pcall(store.flag, store, RF.flag(h.id))
     if okT and taken then st.gone[h.id] = true end
-    if not st.gone[h.id] then
+    if not st.gone[h.id] and not M.skipped(session, f, h) then -- cphome3: M.skip opt-outs (a floating gem over its find)
       live = live + 1
       local dx, dz = h.x - p.x, h.z - p.z
       local d2 = dx * dx + dz * dz

@@ -467,6 +467,21 @@ Surf._s1, Surf._sv, Surf._cacheOf = s1, sv, cacheOf -- (tests)
 local mods = {} -- ngdefault2: modules looked up once (require per part cost time with JIT off)
 local function mod(name) local m = mods[name]; if not m then m = require(name); mods[name] = m end; return m end
 
+-- gfxperf2: COLOSSEUM+ rooms (st.roomName "plus:...") reuse disc textures under their own light set (the canal draws
+-- Phenac's atlases): since Gfx.envWithLights they get the full run-time relief, and with the room's low sun the
+-- light-grout tiles read as raised tubes and the cobbles as cracked. Their surface depth (parallax, self-shadow and the
+-- bump normal all scale with ngSurfDt) x PLUS_DEPTH, light-grout maps (vote.light) x PLUS_LIGHT_GROUT on top. Disc rooms
+-- (Phenac itself) unchanged. Never 0: the relief stays on.
+Surf.PLUS_DEPTH = 0.6
+Surf.PLUS_LIGHT_GROUT = 0.6
+function Surf.plusDepthK(st, vote)
+  local rn = st and st.roomName
+  if type(rn) ~= "string" or rn:find("plus:", 1, true) ~= 1 then return 1 end
+  local k = Surf.PLUS_DEPTH
+  if vote and vote.light then k = k * Surf.PLUS_LIGHT_GROUT end
+  return math.max(0.05, k)
+end
+
 function Surf.bind(sh, img)
   local has = hasU[sh]
   if has == nil then
@@ -541,7 +556,8 @@ function Surf.bind(sh, img)
         sv(sh, sc, "ngSurfSize", 2, mw, mh)
         s1(sh, sc, "ngSurfEnc", enc)
         local L7 = mod("src.colosseum.render.gfx.GfxLook7")
-        s1(sh, sc, "ngSurfDt", Surf.DEPTH_TEXELS * (s.depth or 1) * L7.depthK(st, kind) * mod("src.colosseum.render.gfx.GfxPbr1").depthMul(st, kind) * mw / math.max(origW or mw, 1)) -- pbr1: depth per kind
+        s1(sh, sc, "ngSurfDt", Surf.DEPTH_TEXELS * (s.depth or 1) * L7.depthK(st, kind) * mod("src.colosseum.render.gfx.GfxPbr1").depthMul(st, kind) * mw / math.max(origW or mw, 1)
+          * Surf.plusDepthK(st, vote)) -- pbr1: depth per kind; gfxperf2: x the COLOSSEUM+ room factor
       end
     elseif kind == "water" then
       -- water: no height map; the ripples need the texture's size (texel space)
@@ -554,6 +570,10 @@ function Surf.bind(sh, img)
       require("src.colosseum.render.gfx.GfxLook7").copyDepth(st)
     end
     if kind == "water" and s.water == "ssr" and s.mat then love.graphics.setDepthMode("lequal", true) end
+  end
+  if on == 1 and st and st.drawEnv then -- gfxperf2: COLOSSEUM+ rooms: the relief light gain and the bump normal share follow the same factor
+    local pk = Surf.plusDepthK(st, vote)
+    if pk < 1 then g2, g3 = g2 * pk, g3 * pk end
   end
   if img and math.min(img:getDimensions()) < 32 then g1 = 0 end -- strips / trims: no parallax (ngdefault2: g1)
   if not s or not s.mat then g1, g2, g3, g4 = GATE_ALL[1], GATE_ALL[2], GATE_ALL[3], GATE_ALL[4] end -- ngdefault2
@@ -596,7 +616,9 @@ function Surf.frameStart(st)
       H.opts.localVote = eff.ngLocalVote ~= false -- round 7
       H.opts.paint = eff.ngPaintGuard ~= false -- round 8
       H.opts.pbr = require("src.colosseum.render.gfx.GfxPbr1").on(st) -- pbr1: bevelled height
-      H.update(H.BUDGET_MS, H.CAP)
+      local okC, caps = pcall(function() return mod("src.colosseum.render.gfx.Gfx").caps() end) -- gfxperf2: phones: smaller maps + build budget (never off)
+      local cap, budget = H.phoneLimits(okC and caps and caps.phone)
+      H.update(budget, cap) -- gfxperf2 (was H.BUDGET_MS, H.CAP)
     end
     Surf.buildMs = (love.timer.getTime() - t0) * 1000
   end

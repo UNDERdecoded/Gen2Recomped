@@ -231,7 +231,8 @@ function M.cutterTalk(p)
             M.cut(store, g.lq)
             if p.sound then pcall(p.sound, 0x3CA) end
             p.say("gcut.back", v)
-            p.say("gcut.made", v)
+            local okZ, shown = pcall(function() return require("src.colosseum.plus.legends.GemCrafts3").closeUp(p, f, g, "gcut.made", v) end) -- cpgems3: the new charm in close-up
+            if not (okZ and shown) then p.say("gcut.made", v) end
             p.say("items.got_row", { item = g.name .. " CHARM" })
             if firstWear then p.say("gcut.worn_now") end
             if fl(store, "gcut.all") then p.say("gcut.all_done"); pcall(store.setQuest, store, "gcut", "done") end
@@ -298,7 +299,8 @@ function M.pedTalk(p, lq)
   p.wait(0.6)
   p.say("gshrine.rise", v)
   p.say("gshrine.story_" .. lq, v)
-  p.say("gshrine.charm", v)
+  local okZ, shown = pcall(function() return require("src.colosseum.plus.legends.GemCrafts3").closeUp(p, f, g, "gshrine.charm", v) end) -- cpgems3: the new charm in close-up
+  if not (okZ and shown) then p.say("gshrine.charm", v) end
   p.say("items.got_row", { item = g.name .. " CHARM" })
   for _, sid in ipairs(info and info.sets or {}) do
     local okT, line = pcall(function() return require("src.colosseum.plus.PlusContent").text(s.watcher.content, "gshrine", "set_" .. sid, "en") end)

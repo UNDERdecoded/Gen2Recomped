@@ -37,7 +37,7 @@ return {
   title = "THE LONG FURROW - THE GLASS NARROWS",
   densityClass = "cave",
   -- 1 = in from the Trench (south), 2 = back down from the Roost (north)
-  entries = { { 0, 0, 300, 180 }, { 0, 0, -322, 0 } },
+  entries = { { 0, 0, 300, 180 }, { 0, 0, -322, 0 }, { 236, 0, 88, 216 } },   -- cpsalv7: 3 = back out of THE HUMMING HOLLOW (the side cave)
   ground = {
     seatProps = true,
     kind = "cave", x0 = -270, z0 = -360, x1 = 280, z1 = 330,
@@ -50,7 +50,8 @@ return {
       pts = { { -10, 50, 30, 0.7, 0.88, 1.0 }, { 0, 30, -260, 1.0, 0.76, 0.5 } } },
     terrain = { surfaces = { rock = ROCK, sand = SAND, glass = GLASS }, cliffs = { surface = "rock" } },
     polish = {
-      doorways = { { x = 0, z = -360, f = 0, kind = "rock", w = 40, h = 44, depth = 10 } },
+      doorways = { { x = 0, z = -360, f = 0, kind = "rock", w = 40, h = 44, depth = 10 },
+        { x = 268, z = 128, f = 220, kind = "rock", w = 30, h = 38, depth = 12 } },   -- cpsalv7: THE HUMMING HOLLOW's mouth in the side cave's nook
       rock = ROCK,
       faces = { inset = 5, peaks = 24, tint = { 206, 176, 148 } },
       scree = { n = 1.6, r = 7, h = 5 },
@@ -74,6 +75,7 @@ return {
   obstacles = {
     { id = "na_plug", kind = "crack", x = 20, y = 0, z = -30, f = 90 },               -- ROCK SMASH: leg 3's glass plug (required)
     { id = "na_sign", kind = "sign", x = 40, y = 0, z = 280, f = 0, look = "salv.sign_narrows", piece = "original3.signpost_old" },
+    { id = "na_hum", kind = "sign", x = 236, y = 0, z = 28, f = 270, look = "salv.sign_hum", piece = "original3.signpost_old" },   -- cpsalv7: the crew's marker at the side cave
   },
   npcs = {
     { id = "na_doyle", char = 108, x = 60, y = 0, z = 84, f = 270, trainer = "salv.doyle", sight = 70, name = "salv.doyle_name" },
@@ -84,12 +86,13 @@ return {
   },
   props = props,
   finds = {
-    { id = "na_f1", x = 254, z = 112, item = 109, n = 1, hidden = true },        -- STAR PIECE (the side cave)
+    { id = "na_f1", x = 232, z = 78, item = 109, n = 1, hidden = true },         -- STAR PIECE (the side cave; cpsalv7: was 254, 112 - the HOLLOW's door is in the nook now)
     { id = "na_f2", x = -110, z = -62, item = 21, n = 1 },                        -- HYPER POTION (leg 3's nook)
     { id = "na_f3", x = 96, z = -222, item = 25, n = 1 },                        -- MAX REVIVE (by JUDD's camp)
   },
   doors = {
     { id = "to_salv_trench", x = 0, y = 0, z = 322, r = 14, to = { room = "plus:salv_trench", entry = 2 } },
     { id = "to_salv_roost", x = 0, y = 0, z = -352, r = 12, to = { room = "plus:salv_roost", entry = 1 } },
+    { id = "to_salv_hollow", x = 262, y = 0, z = 120, r = 12, to = { room = "plus:salv_hollow", entry = 1 } },   -- cpsalv7: THE HUMMING HOLLOW (the side cave's nook)
   },
 }

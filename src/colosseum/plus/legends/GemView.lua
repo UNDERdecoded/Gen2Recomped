@@ -165,7 +165,17 @@ function M.tick(session, f, dt)
 end
 
 -- ---- hooks (installed once) -------------------------------------------------------------------------------------------
+-- cphome3: the floor twinkle (finds/FindSparkle) steps aside while this room's floating gem is drawn over its find
+function M.skipFind(session, f, h)
+  local st = M.state
+  local e = h and h.e
+  return (type(e) == "table" and e.gem ~= nil and st ~= nil and st.f == f and st.gem ~= nil and st.lq == e.gem) and true or false
+end
 function M.install()
+  if not M._skipIn then
+    local okF, FS = pcall(require, "src.colosseum.plus.finds.FindSparkle")
+    if okF and type(FS) == "table" and type(FS.skip) == "table" then FS.skip[#FS.skip + 1] = M.skipFind; M._skipIn = true end
+  end -- cphome3
   if LG.takeGem and LG.takeGem ~= M._take then
     local o = LG.takeGem
     M._take = function(s, f, g, ...)
@@ -218,13 +228,35 @@ function M.drawDim(vw, vh)
 end
 
 -- ---- the bag icon (items/CpwKeyIcons' hook calls this for a row that isn't its own) ------------------------------------
+M.ICON_BOX = { x = 28, y = 238, w = 80, h = 80 } -- cphome3: GameUi 640 x 480 units (above the description box, clear of Wes)
+-- cpiconmap1: the ONE icon card every KEY ITEMS picture sits on (gems here, GemCrafts3's charms + HEART CREST, items/CpwKeyIcons'
+-- AERIE LOG / PSI TRACE): the framed card at ICON_BOX, clear of the pocket strip. pure: the card + its inner square (GameUi units)
+M.ICON_PAD = 6 -- cpiconmap1
+function M.iconCardRects() -- cpiconmap1
+  local IB, p = M.ICON_BOX, M.ICON_PAD
+  return { x = IB.x, y = IB.y, w = IB.w, h = IB.h }, { x = IB.x + p, y = IB.y + p, w = IB.w - 2 * p, h = IB.h - 2 * p }
+end
+-- draws the card on ui (GameUi) -> the inner square in screen pixels { x, y, w, h } (nil: no ui) -- cpiconmap1
+function M.iconCard(ui)
+  if not (ui and ui.toScreen and love and love.graphics) then return nil end
+  local card, inner = M.iconCardRects()
+  local ib, b = ui:toScreen(card), ui:toScreen(inner)
+  local g = love.graphics
+  g.push("all")
+  g.setColor(0.08, 0.1, 0.16, 0.9); g.rectangle("fill", ib.x, ib.y, ib.w, ib.h, 8, 8)
+  g.setColor(0.78, 0.76, 0.92, 0.95); g.setLineWidth(math.max(1, ib.w / 40)); g.rectangle("line", ib.x, ib.y, ib.w, ib.h, 8, 8)
+  g.pop()
+  M.stats.cards = (M.stats.cards or 0) + 1
+  return b
+end
 function M.iconRect(i, frame)
   local C = M.ICON_CELL
   return (frame % 4) * C, (i - 1) * C, C, C
 end
 function M.bagIcon(bag, u, row)
   local g0 = M.BY_ROW[row or -1]
-  if not g0 or not (love and love.graphics) then return false end
+  if not g0 then local okC, r = pcall(function() return require("src.colosseum.plus.legends.GemCrafts3").bagIcon(bag, u, row) end); return okC and r or false end -- cpgems3: a CHARM's / the HEART CREST's icon
+  if not (love and love.graphics) then return false end
   local GameUi = require("src.colosseum.field.GameUi")
   local ui = GameUi.get(bag.f)
   if not (ui and ui.toScreen) then return false end
@@ -235,12 +267,12 @@ function M.bagIcon(bag, u, row)
   end
   if not M.icons then return false end
   local g = love.graphics
-  local ib = ui:toScreen({ x = 452, y = 98, w = 76, h = 76 })
-  local b = ui:toScreen({ x = 456, y = 102, w = 68, h = 68 })
+  -- cphome3: the square sits on its own card above the description box (window 0x59's text area 26, 343): the old spot
+  -- (452, 98 - FieldSkin's ICONBOX) now lies over the pocket strip and the list frame of the game's bag window
+  local b = M.iconCard(ui) -- cpiconmap1: the shared card (was drawn inline here)
   local i = M.INDEX[g0.lq]
   local fr = math.floor(now() / 0.45) % 4
   g.push("all")
-  g.setColor(0.08, 0.1, 0.16, 0.92); g.rectangle("fill", ib.x + ib.w * 0.08, ib.y + ib.h * 0.08, ib.w * 0.84, ib.h * 0.84, 6, 6)
   local c = M.COLOR[M.KEY[g0.lq]] or { 1, 1, 1 }
   g.setBlendMode("add"); g.setColor(c[1], c[2], c[3], 0.10 + 0.05 * sin(now() * 3)); g.circle("fill", b.x + b.w / 2, b.y + b.h / 2, b.w * 0.42, 32)
   g.setBlendMode("alpha"); g.setColor(1, 1, 1, 1)

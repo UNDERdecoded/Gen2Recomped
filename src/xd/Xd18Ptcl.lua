@@ -231,9 +231,46 @@ function Sys:spawnNode(row, parent)
 end
 
 -- `count` new leaves / nodes for each child of node instance n
+-- xdopen30 (probe only, env unset = nothing changes): XD30SKIP="tractorbeam:0x140C,0x15A0" = child rows at those bank offsets (any
+-- type; or "r47" = row index) of banks whose name contains the text before ':' are not emitted; XD30ROWS=1 prints each (bank, row,
+-- type) once at first emit (XD30ROWS=<file> appends there instead).
+do
+  local sk = os.getenv and os.getenv("XD30SKIP")
+  if sk and sk ~= "" then
+    local nm, rest = sk:match("^([^:]*):(.*)$"); M.SKIP30 = { name = nm or "", rows = {} }
+    for h in (rest or sk):gmatch("0x(%x+)") do M.SKIP30.rows[tonumber(h, 16)] = true end
+    for i in ((rest or sk) .. ","):gmatch("r(%d+)[,%s]") do M.SKIP30.idx = M.SKIP30.idx or {}; M.SKIP30.idx[tonumber(i)] = true end -- "r47" = row index 47 (b.rows)
+  end
+  M.ROWS30 = os.getenv and os.getenv("XD30ROWS") or nil; if M.ROWS30 == "" then M.ROWS30 = nil end -- "1" = print, else a file to append to
+end
+local function skip30(self, c) -- xdopen30 (probe only)
+  if M.ROWS30 then
+    self.rows30 = self.rows30 or {}
+    if not self.rows30[c.at] then
+      self.rows30[c.at] = true
+      if not self.ix30 then self.ix30 = {}; for i, rw in pairs(self.b and self.b.rows or {}) do self.ix30[rw] = i end end
+      local s, a = self.s, c.at
+      local line = ("ROWS30 %s r%s 0x%X type %d t %.2f fl 0x%X turn %.2f %.2f %.2f place %.1f %.1f %.1f"):format(tostring(self.bank40), tostring(self.ix30[c]), a, c.type or -1, self.t or 0,
+        u32(s, a), f32(s, a + 4), f32(s, a + 8), f32(s, a + 0x0C), f32(s, a + 0x10), f32(s, a + 0x14), f32(s, a + 0x18))
+      if c.type == 2 then local okM, X = pcall(require, "src.xd.Xd40Mesh30"); local rp = okM and X.rpFor and X.rpFor(self, u32(s, a + 0x4C)); if rp and rp.rot then line = line .. (" rp rot %.2f %.2f %.2f prim 0x%X face7 %s anim7 %s piv %s"):format(rp.rot[1], rp.rot[2], rp.rot[3], rp.prim or 0, tostring(rp.face7), tostring(rp.anim7 and true), tostring(rp.piv23)) end end
+      local fh = M.ROWS30 ~= "1" and io.open(M.ROWS30, "a"); if fh then fh:write(line, "\n"); fh:close() else print(line) end
+    end
+  end
+  local S = M.SKIP30
+  if not S or not tostring(self.bank40 or ""):find(S.name, 1, true) then return false end
+  if S.rows[c.at] then return true end
+  if S.idx then
+    if not self.ix30 then self.ix30 = {}; for i, rw in pairs(self.b and self.b.rows or {}) do self.ix30[rw] = i end end
+    return S.idx[self.ix30[c] or -1] and true or false
+  end
+  return false
+end
+M.skip30 = skip30
+
 function Sys:emit(n, count)
   local s = self.s
   for _, c in ipairs(n.kids) do
+    if (M.SKIP30 or M.ROWS30) and skip30(self, c) then goto skip30 end -- xdopen30 (probe only)
     for ci = 1, count do
       if c.type == 0 then
         local kid = self:spawnNode(c, n)
@@ -301,6 +338,7 @@ function Sys:emit(n, count)
         if q.tex then self.leaves[#self.leaves + 1] = q end
       end
     end
+    ::skip30:: -- xdopen30
   end
   n.emitted = n.emitted + count
 end
@@ -343,6 +381,27 @@ function M.envOn21(fl) return math.floor((fl or 0) / 0x2000000) % 2 == 1 end -- 
 -- are radial rays (the port drew both as camera-facing billboards: round rings, horizontal streaks = the pink wedge).
 -- Only for full13 systems (the opening's banks); battle unchanged. FLAT14 = false: every billboard faces the camera again.
 M.FLAT14 = true
+-- xdopen25, FROM CODE: THE BILLBOARD'S RENDER LAYER. The 3.2 billboard draw 0x8012E020 runs once per GS render context and
+-- first tests the context's kind (+0x28, fixed when the context is made: 0x802AAAC0 r4; the main 3D context is kind 2,
+-- 0x802A7410) against the row's flags: kind 0 = 0x08000000, 1 = 0x20000000, 2 = 0x10000000 OR none of 0xF8000800,
+-- 3 = 0x40000000, 4 = 0x800, 5 = 0x80000000 - a row draws only in the contexts it names. shipsphere's rainbow rings (rows
+-- 5 / 6 / 7, flags 0x0600AB88 / 0x0400AB88) are kind-4 rows; its centre glare (row 9, 0x1600A388) and gold rays (11 / 13 /
+-- 15) are kind 2. Dolphin (N1200-1250) draws the rings OVER the hull and hides the glare behind it. RECONSTRUCTED (the kind-4
+-- context's own set-up not traced): kind 4 = a layer drawn after the 3D scene without its depth - the port draws kind-4-only
+-- billboards with no depth compare (ParticleDraw1.partHook25 -> Xd39Ptcl). Opening banks only (full13). XD25LAYER=0 = before.
+M.LAYER25 = not (os.getenv and os.getenv("XD25LAYER") == "0")
+function M.layers25(fl) -- (pure) the context kinds a billboard row draws in: a set { [kind] = true }
+  fl = fl or 0
+  local L = {}
+  local function bit(m) return floor(fl / m) % 2 == 1 end
+  if bit(0x08000000) then L[0] = true end
+  if bit(0x20000000) then L[1] = true end
+  if bit(0x10000000) or (not bit(0x08000000) and not bit(0x10000000) and not bit(0x20000000) and not bit(0x40000000) and not bit(0x80000000) and not bit(0x800)) then L[2] = true end
+  if bit(0x40000000) then L[3] = true end
+  if bit(0x800) then L[4] = true end
+  if bit(0x80000000) then L[5] = true end
+  return L
+end
 -- xd40b16: the same rule for BATTLE systems (Xd18Battle.bank sets sys.flat16; drawn by Xd39Ptcl's hook through SeqPlayer1's
 -- system -> world map). FROM CODE as above (one billboard draw for every 3.2 system); the aura bank (AURA40, its look tuned
 -- by eye on camera-facing quads) is left camera-facing. Env XD16FLAT=0 = before (battle billboards all camera-facing).
@@ -569,6 +628,7 @@ function Sys:update()
           tex = q.tex, pose = q.frames > 1 and floor(t * q.frames) % q.frames or 0, rot = q.rot, flipS = q.mirror,
           col = col, colT = col, colN = 0, colR = 0, kind = 0x400 + (q.blend37 == "alpha" and 0 or q.blend37 == "sub" and 0x800000 or 0x400000) + (env and 0x80 or 0), texOn = true, -- xd37b: the billboard's blend word
           env = env, envT = env, envN = 0, envR = 0, primEnv = env and true or nil, mirror = M.mirrorFor18(self, q), flat14 = flat14, flat16 = (flat14 and self.flat16 and not aura) or nil } -- xd39o14: flat14 -- xd40b16: flat16 = a battle system's flat quad (M.FLAT16; the aura bank stays camera-facing)
+        if self.full13 and M.LAYER25 and q.fl14 then parts[#parts].lay25 = M.layers25(q.fl14) end -- xdopen25: the render layers the row draws in (M.layers25)
       end
       ::ribbon40::
     end

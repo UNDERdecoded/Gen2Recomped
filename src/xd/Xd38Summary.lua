@@ -404,6 +404,7 @@ function M.drawMain(c, bag, m, u)
   local mode = u.learn35 and "learn" or (u.held38 and "held") or (u.info38 and "info") or nil
   local shadow = M.isShadow(m)
   local aText = M.aButton(page, mode, shadow, u.canSwitch38 ~= false and not u.learn35)
+  if u.pick14 and page == 3 then aText = M.TXT.set end -- xdcut14: state 7 (0x80036174: 0x3C3B SET) - the MOVE DELETER's pick (mode 0x11)
   local DIGIT = { [0x80F] = 1, [0x80E] = 2, [0x80D] = 3, [0x80C] = 4 }
   local ACAP = { [0x811] = true, [0x812] = true, [0x815] = true }
   local MARK = { [0x817] = 8, [0x818] = 4, [0x819] = 2, [0x81A] = 1 }

@@ -196,5 +196,22 @@ return {
         { species = 110, level = 53, moves = { 188, 261, 85, 182 }, item = 200, nature = 15 },                        -- Weezing (Sludge Bomb, Will-O-Wisp, Thunderbolt, Protect; Leftovers) - Levitate
         { species = 384, level = 53, moves = { 231, 89, 157, 334 }, item = 142, nature = 3 },                        -- Aggron (Iron Tail, Earthquake, Rock Slide, Iron Defense; Sitrus)
         { species = 389, level = 53, moves = { 246, 202, 89, 275 }, item = 200, nature = 8 } } },                    -- Cradily (AncientPower, Giga Drain, Earthquake, Ingrain; Leftovers)
+    -- cpmine7: B5 had 2 trainers (rule: 5-7+ per level) -> three more on the way in: CRYSTAL TECH ILSE (the west chamber),
+    -- EMITTER CHIEF VOSS (the harvested east chamber), the SIDING GUARDS PELL & ROOK (a double by Cairn's carts). Lv 52-53.
+    { id = "ilse", name = "i9.ilse_name", model = "pkx_kenkyuin_a1", stage = CAVE, prize = 7800, lose = "whiteout", ai = 8, intro = "ilse_intro", beaten = "ilse_beaten", after = "ilse_after",
+      mons = { { species = 121, level = 52, moves = { 57, 94, 85, 105 }, item = 200, nature = 10 },                   -- Starmie (Surf, Psychic, Thunderbolt, Recover; Leftovers)
+        { species = 124, level = 52, moves = { 58, 94, 142, 182 }, item = 142, nature = 15 },                        -- Jynx (Ice Beam, Psychic, Lovely Kiss, Protect; Sitrus)
+        { species = 82, level = 52, moves = { 85, 86, 199, 192 }, item = 200, nature = 15 },                         -- Magneton (Thunderbolt, Thunder Wave, Lock-On, Zap Cannon; Leftovers)
+        { species = 230, level = 53, moves = { 57, 58, 349, 156 }, item = 141, nature = 3 } } },                     -- Kingdra (Surf, Ice Beam, Dragon Dance, Rest; Lum)
+    { id = "voss", name = "i9.voss_name", model = "pkx_agent_m_a4", stage = CAVE, prize = 8000, lose = "whiteout", ai = 8, intro = "voss_intro", beaten = "voss_beaten", after = "voss_after",
+      mons = { { species = 212, level = 53, moves = { 232, 14, 98, 280 }, item = 141, nature = 3 },                  -- Scizor (Metal Claw, Swords Dance, Quick Attack, Brick Break; Lum)
+        { species = 229, level = 52, moves = { 53, 185, 242, 182 }, item = 200, nature = 15 },                       -- Houndoom (Flamethrower, Faint Attack, Crunch, Protect; Leftovers)
+        { species = 248, level = 53, moves = { 157, 89, 242, 349 }, item = 142, nature = 3 },                        -- Tyranitar (Rock Slide, Earthquake, Crunch, Dragon Dance; Sitrus)
+        { species = 131, level = 52, moves = { 58, 85, 57, 109 }, item = 200, nature = 15 } } },                     -- Lapras (Ice Beam, Thunderbolt, Surf, Confuse Ray; Leftovers)
+    { id = "siding", name = "i9.siding_name", model = "pkx_agent_m_a4", stage = CAVE, prize = 7600, lose = "whiteout", ai = 8, double = true, intro = "siding_intro", beaten = "siding_beaten", after = "siding_after",
+      mons = { { species = 68, level = 52, moves = { 238, 157, 89, 182 }, item = 142, nature = 3 },                  -- Machamp (Cross Chop, Rock Slide, Earthquake, Protect; Sitrus)
+        { species = 103, level = 52, moves = { 76, 94, 79, 241 }, item = 205, nature = 15 },                         -- Exeggutor (SolarBeam, Psychic, Sleep Powder, Sunny Day; Miracle Seed)
+        { species = 130, level = 53, moves = { 57, 349, 89, 58 }, item = 141, nature = 3 },                          -- Gyarados (Surf, Dragon Dance, Earthquake, Ice Beam; Lum)
+        { species = 208, level = 52, moves = { 89, 231, 201, 182 }, item = 200, nature = 8 } } },                    -- Steelix (Earthquake, Iron Tail, Sandstorm, Protect; Leftovers)
   },
 }

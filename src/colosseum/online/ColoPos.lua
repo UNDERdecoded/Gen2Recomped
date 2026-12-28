@@ -123,15 +123,26 @@ function Pos.pickFloor(floors, upper, lastY)
 end
 
 -- room name, x, z, facing degrees, role ("idle" | "walk" | "run"), upper -> w_pos fields
-function Pos.encode(room, x, z, facing, role, upper)
+-- cpride1: role "bike" = riding (mv "bike": the world protocol keeps it; an old
+-- Colosseum viewer decodes it as "walk"). big = a C+ road (no floor over a
+-- floor, 20,480 u long): a place past +-LIMIT goes at 1/BIG scale with d's
+-- UPPER bit as the flag (it clamped at the edge before - the road's tags stopped)
+Pos.BIG = 8
+function Pos.encode(room, x, z, facing, role, upper, big)
   if type(room) ~= "string" or room == "" or #room > 48 then return nil end
   if type(x) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z then return nil end
+  if big then -- cpride1
+    upper = false
+    if math.abs(x) > Pos.LIMIT or math.abs(z) > Pos.LIMIT then x, z, upper = x / Pos.BIG, z / Pos.BIG, true end
+  end
+  local mv = (role == "run" and "run") or (role == "bike" and "bike") or "walk" -- cpride1
   return { m = room, x = clamp(x), y = clamp(z), f = Pos.quadrant(facing),
-           mv = role == "run" and "run" or "walk", d = Pos.dCode(facing, upper) }
+           mv = mv, d = Pos.dCode(facing, upper) }
 end
 
 -- a cleaned w_pos -> room, x, z, facing degrees, mv, upper
-function Pos.decode(p)
+-- cpride1: big = the viewer's room is a C+ road (Pos.bigField): UPPER = scaled; mv "bike" kept
+function Pos.decode(p, big)
   if type(p) ~= "table" or type(p.m) ~= "string" then return nil end
   local x, z = tonumber(p.x), tonumber(p.y)
   if not (x and z) then return nil end
@@ -139,7 +150,19 @@ function Pos.decode(p)
   if not facing then
     facing, upper = ({ down = 0, right = 90, up = 180, left = 270 })[p.f] or 0, false
   end
-  return p.m, x, z, facing, p.mv == "run" and "run" or "walk", upper
+  if big then -- cpride1
+    if upper then x, z = x * Pos.BIG, z * Pos.BIG end
+    upper = nil -- (a road's terrain has one floor: the ghost takes the ground under it)
+  end
+  local mv = (p.mv == "run" and "run") or (p.mv == "bike" and "bike") or "walk" -- cpride1
+  return p.m, x, z, facing, mv, upper
+end
+
+-- cpride1: is this field's room a C+ road (its own terrain, positions past the wire's +-LIMIT)?
+function Pos.bigField(f)
+  local rec = f and f.rec
+  local def = rec and rec.plusRoom
+  return type(def) == "table" and def.segment ~= nil and not (f and f._ev34)
 end
 
 -- round 3: the room a player is in: an event room (Event34: a train ride
@@ -156,6 +179,12 @@ function Pos.ofField(f)
   local rec = f and f.rec
   if not (p and rec and rec.name) then return nil end
   if f._ev34 then return Pos.encode(Pos.roomOf(f), p.x, p.z, p.facing, p.role, false) end
+  if Pos.bigField(f) then -- cpride1: a road: riding = "bike" (the hidden Wes rides along at the bike's place)
+    local R = package.loaded["src.colosseum.plus.road.RoadPatch"]
+    local st = R and R.state
+    local riding = st and st.f == f and st.mode == "ride"
+    return Pos.encode(rec.name, p.x, p.z, p.facing, riding and "bike" or p.role, false, true)
+  end
   local upper = Pos.isUpper(Pos.floors(f.coll, p.x, p.z), p.y)
   return Pos.encode(rec.name, p.x, p.z, p.facing, p.role, upper)
 end

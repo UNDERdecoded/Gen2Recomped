@@ -129,6 +129,7 @@ function M.install(scripts, t)
   if t then pcall(M.installSound, t) end
   pcall(function() require("src.colosseum.field.SnagList1").install() end) -- fixcore2: the Snag List's met flags
   if t then pcall(function() require("src.colosseum.models.SetHide114").install(scripts, t) end) end -- fixcore2: native 114 on a set with no animation (the construction lot's GEAR, models/SetHide114)
+  pcall(function() require("src.colosseum.field.ItemAsk208").install(scripts, t) end) -- cpitemuse1: native 208 = a spot that wants an item opens the bag on KEY ITEMS (the windmill's GEAR; field/ItemAsk208)
   pcall(function() require("src.colosseum.render.gfx.GfxGuardFc1").install() end) -- 9. NEXT GEN on OpenGL ES: no normal-based pass over an unwritten normal target
   if scripts then pcall(M.installPcSave, scripts) end
 end

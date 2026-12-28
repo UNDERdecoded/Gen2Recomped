@@ -173,6 +173,7 @@ function C:playClip(a, clip, loop)
   a.oneShot = not loop
   a.oneShotDone = false
   a.oneShotT = 0
+  a.waited53 = nil -- cpflow2
   return true
 end
 
@@ -182,6 +183,24 @@ function C:stand(a)
   a.oneShot = nil
   a.role = nil
   a:setRole("idle")
+end
+
+-- cpflow2: a scripted walk (61) / path (74) that STARTS after a one-shot clip has ENDED (51 + 53 wait, then the walk)
+-- is no longer held by that clip: the game picks the walker's clip from the distance moved (0x80185B90), so it walks /
+-- runs. The port kept role "script" (moveActor only re-picks the clip when not a.oneShot), so the walker slid on the
+-- clip's last frame (Duking's house M2_guild_1F_1 fn 4: SILVA slid out of the door on clip 15's end frame; also
+-- M1_out fn 5 row 2, M4_subway_B3 fn 5 / fn 6 row 0). Only a clip the script WAITED for (native 53 between the 51
+-- and the walk): a one-shot not waited for keeps its pose through the walks (D2_valley_1 fn 73: row 9's knock-back
+-- slide on clip 6, 53 only after its four 61s - unchanged).
+C.DONE_ONESHOT_WALK = true
+C.stats = { doneOneShotWalks = 0 }
+function C.walkHandOff(a)
+  if C.DONE_ONESHOT_WALK and a and a.role == "script" and a.oneShot and a.oneShotDone and a.waited53 then
+    a.oneShot, a.oneShotDone, a.waited53 = nil, nil, nil
+    C.stats.doneOneShotWalks = C.stats.doneOneShotWalks + 1
+    return true
+  end
+  return false
 end
 
 function C:busyActor(a)
@@ -360,6 +379,7 @@ function C:natives(t)
   end)
   h(N.CLIP_WAIT, function(_, th, a)
     local who = selfRef:who(a[2], a[3])
+    if who then who.waited53 = true end -- cpflow2: the script waited for this clip (C.walkHandOff)
     if not (who and who.oneShot and not who.oneShotDone) then return 0 end
     return selfRef:block(th, "clip", function() return not who.oneShot or who.oneShotDone end)
   end)
@@ -387,6 +407,7 @@ function C:natives(t)
   h(N.WALK, function(_, _, a)
     local who = selfRef:who(a[2], a[3])
     if who then
+      C.walkHandOff(who) -- cpflow2: an ended one-shot clip does not hold the walk
       who.path = nil
       who.move = { x = num(a[5]), y = num(a[6]), z = num(a[7]) }
       if C.KEEP_FACING63 and num(a[4]) == 0 then who.move.keepFacing63 = true end -- story63: mode 0 clears the turn flag +0x22 (0x8018AE94): the body keeps its facing
@@ -444,6 +465,7 @@ function C:natives(t)
   h(N.PATH_GO, function(_, _, a)
     local who = selfRef:who(a[2], a[3])
     if who and who.pathNext and #who.pathNext > 0 then
+      C.walkHandOff(who) -- cpflow2: an ended one-shot clip does not hold the path walk
       who.path, who.pathNext, who.move = who.pathNext, nil, nil
       who.pathIx = 1
     end
@@ -575,11 +597,23 @@ function C:moveActor(a, dt)
     -- for STALL seconds is placed at its target (logged)
     local coll = self.f.coll
     if C.chars53 and not a.noChars53 then nx, nz = C.chars53(self, a, nx, nz) end -- r53: bit 0x400 = the other characters' circles (0x8010FDF8)
-    if coll and not a.noWalls and not a.noWalls53 and C.WALK_WALLS then -- r53: + bit 0x100 clear = no walls
+    local through2 = C.PATH_THROUGH and a.path and not a.move and a.through2 == tgt -- cpflow2: this path leg goes on through the wall that held it
+    if coll and not a.noWalls and not a.noWalls53 and C.WALK_WALLS and not through2 then -- r53: + bit 0x100 clear = no walls
       local px, pz = coll:pushWalls(nx, a.y, nz, a.radius or 4, a.height or 17)
       local ex, ez = tgt.x - px, tgt.z - pz
       if not (C.stall63 and a.move) and math.sqrt(ex * ex + ez * ez) > d - stepLen * 0.25 then -- story63: a native-61 walk (a.move) takes the game's rule instead (paths: no counter in 0x8018524C)
         a.stallT = (a.stallT or 0) + dt
+        -- cpflow2 (RECONSTRUCTED): a scripted PATH (74) held by a wall ran in place with its run clip, then popped to the
+        -- point after C.STALL s (Pyrite building 4F fn 9: the two hunters at the secret stair, collision object 5 -
+        -- on until fn 11 - across their path). The game has no held counter for paths (0x8018524C) and its scene plays
+        -- through, so its path walker is not held there: after PATH_THROUGH_T s held, this leg goes on through the wall
+        -- with its walk / run clip. Native-61 walks keep the game's held rule (Stall63); the player is not affected.
+        if C.PATH_THROUGH and a.path and not a.move and a.stallT > C.PATH_THROUGH_T then
+          a.through2, a.stallT = tgt, 0
+          C.stats.pathThrough = (C.stats.pathThrough or 0) + 1
+          self:log("scripted path held by a wall: the leg goes on through it (cpflow2)")
+          px, pz = nx, nz
+        end
         if a.stallT > C.STALL then
           px, pz = tgt.x, tgt.z
           a.stallT = 0
@@ -603,6 +637,8 @@ end
 C.WALK_WALLS = true -- round 8
 C.KEEP_FACING63 = true -- story63: native 61's mode argument (0 = walk without turning, 0x8018AACC)
 C.STALL = 1.0
+C.PATH_THROUGH = true    -- cpflow2: a held path leg goes on through the wall (see moveActor)
+C.PATH_THROUGH_T = 0.15  -- cpflow2: seconds held before it does (RECONSTRUCTED)
 
 -- the partner trails the player
 function C:followPartner(pa, dt)

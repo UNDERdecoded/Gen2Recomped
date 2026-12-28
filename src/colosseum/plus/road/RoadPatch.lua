@@ -919,6 +919,7 @@ function R.draw3d(self, L)
       if not n.hidden and not n.merged and not Gfx.lodSkip(n) and not (lim and d2 > lim) then n:draw(vp, view, opts); tp = tp + (n.poseMs or 0) end
     end
     if self.player and not self.playerHidden then self.player:draw(vp, view, opts); tp = tp + (self.player.poseMs or 0) end
+    do local CPr = package.loaded["src.colosseum.online.ColoPresence"]; if CPr then pcall(CPr.draw3d, self, vp, view, opts) end end -- cpride1: the other players (online ghosts, riders on their bikes) - the road never ran the props' draw ColoPresence hangs on
     -- round 5: the partner on foot beside Wes (Field.draw3d draws it the same way; hidden while riding)
     do
       local pa = self.partner

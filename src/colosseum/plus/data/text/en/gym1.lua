@@ -3,6 +3,9 @@
 return {
   kind = "text", lang = "en", ns = "gym1",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and BRANT's own mail (was the generic circuit notice)
+    offer_hint = "BRANT HOLLOWAY's PYRITE ORE HALL in PYRITE TOWN is open. ROCK types: three quarry hands and a cave-in on the cart line stand between you and the foreman.",
+    mail_open = "Heard you took the PYRITE COLOSSEUM. The ORE HALL's open - come prove it on stone. Mind my quarry hands, and the cave-in on the second cart line. - BRANT",
     where = "PYRITE ORE HALL",
     badge_name = "STRATA BADGE",
     -- round 10 (user): the locked door's lines (gate: Pyrite visited + the Pyrite Colosseum won, disc flag 1033)

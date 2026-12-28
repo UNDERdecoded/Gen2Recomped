@@ -42,7 +42,8 @@ M.GEMS = {
   { lq = "lq01", species = 144, name = "ARTICUNO", snag = "sh12", room = "plus:lq01_chamber", npc = "lq01_halvard", key = "gem_rime", gem = "RIME GEM", item = 179, n = 1 },
   { lq = "lq02", species = 145, name = "ZAPDOS", snag = "sh15", room = "plus:lq02_mesa", npc = "lq02_liesel", key = "gem_storm", gem = "STORM GEM", item = 183, n = 1 },
   { lq = "lq03", species = 146, name = "MOLTRES", snag = "sh17", room = "plus:lq03_depot", npc = "lq03_kilner", key = "gem_ember", gem = "EMBER GEM", item = 196, n = 1 },
-  { lq = "lq04", species = 405, name = "GROUDON", snag = "sh27", room = "plus:lq04_rig", npc = "lq04_kessit", key = "gem_magma", gem = "MAGMA GEM", item = 186, n = 1 },
+  { lq = "lq04", species = 405, name = "GROUDON", snag = "sh27", room = "plus:lq04_rig", npc = "lq04_kessit", key = "gem_magma", gem = "MAGMA GEM", item = 186, n = 1,
+    cam = { 52, 30, -6 } }, -- cphome3: side-on close camera (the default one sat inside the rig's lava fall: an orange screen)
   { lq = "lq05", species = 404, name = "KYOGRE", snag = "sh29", room = "plus:lq05_cage", npc = "lq05_ondra", key = "gem_tide", gem = "TIDE GEM", item = 219, n = 1 },
   { lq = "lq06", species = 407, name = "LATIAS", snag = "sh30", room = "plus:saltwind_isles", npc = "lq06_hask", key = "gem_eon_rose", gem = "ROSE EON GEM", item = 191, n = 1 },
   { lq = "lq07", species = 408, name = "LATIOS", snag = "sh31", room = "plus:wreck_cabin", npc = "lq07_rell", key = "gem_eon_azure", gem = "AZURE EON GEM", item = 191, n = 1 },
@@ -104,7 +105,14 @@ function M.gemCount(store)
 end
 -- captured (snagged) or gone for good: the gem lies at the spot
 function M.left(store, g) return store and (fl(store, "shadow.snag_" .. g.snag) or fl(store, g.lq .. ".gone")) or false end
-function M.findable(store, g) return M.left(store, g) and not M.hasGem(store, g.lq) end
+-- cpfix1: HELD = any of the gem's owned marks: lgem.<lq>, its KEY ITEMS row (items.has_<key> - what the bag shows) or its
+-- find taken (roads2._find_lgem_<lq>, RoadFinds' generic pick). A gem only partly marked (e.g. the bag row given without
+-- lgem.<lq>) was still "findable": its sparkle + its travel-map GEM mark (legends/SpotMarks) stayed while the bag held it.
+function M.held(store, g)
+  if not (store and g) then return false end
+  return M.hasGem(store, g.lq) or fl(store, "items.has_" .. g.key) or fl(store, "roads2._find_" .. M.findId(g))
+end
+function M.findable(store, g) return M.left(store, g) and not M.held(store, g) end -- cpfix1: was not M.hasGem (lgem.<lq> only)
 
 -- PlusCond: { gem = species | "lqNN" } (that gem held), { gems = n } (at least n gems)
 function M.test(c, ctx)
@@ -203,6 +211,7 @@ function M.apply(c)
       if not ok then M.stats.iscaErr = tostring(err) end
     end
   end
+  pcall(function() require("src.colosseum.plus.legends.GemCrafts3").apply(c) end) -- cpgems3: the WEATHER STONES on their roads + their talks (legends/GemCrafts3)
   return true
 end
 
@@ -325,7 +334,8 @@ function M.takeGem(s, f, g)
   s.runner:start("lgem.found_" .. g.lq, { interactive = true, fn = function(p)
     p.lock()
     sceneOn(p)
-    cam(p, { px + 30, py + 34, pz + 42 }, { px, py + 4, pz }, 0)
+    local co = g.cam or { 30, 34, 42 } -- cphome3: a gem may name its own close camera offset (lq04: the lava fall stands behind Wes)
+    cam(p, { px + co[1], py + co[2], pz + co[3] }, { px, py + 4, pz }, 0)
     p.wait(0.5)
     p.speaker(nil)
     p.say("lgem.found", M.vars(store, g))
@@ -485,6 +495,9 @@ function M.tick(session, f, dt)
     if post then
       local pure = M.purifiedIn(party(f))
       if next(pure) and not store:flag("home1.seen_pure") then store:setFlag("home1.seen_pure", true); store.dirty = true end
+    end
+    for _, g in ipairs(M.GEMS) do -- cpfix1: a gem held by only some of its marks gets all of them (count / seals / bag agree)
+      if not M.hasGem(store, g.lq) and M.held(store, g) then M.grant(store, g); M.stats.completed = (M.stats.completed or 0) + 1 end
     end
     if store:var("lgem.count") ~= M.gemCount(store) then store:setVar("lgem.count", M.gemCount(store)) end
   end

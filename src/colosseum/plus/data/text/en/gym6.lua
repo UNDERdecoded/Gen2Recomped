@@ -2,6 +2,9 @@
 return {
   kind = "text", lang = "en", ns = "gym6",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and WREN's own mail (was the generic circuit notice)
+    offer_hint = "WREN ADAIR is back at the WINDWARD GYM on MT. BATTLE's plaza. FLYING types: get a rope over the chasm, then ride the updrafts to the summit.",
+    mail_open = "Back from gliding! The WINDWARD GYM on MT. BATTLE's plaza is open. Bring a flyer, trust the wind tunnels, and don't look down. - WREN",
     -- plus14 (16.19): the wind canyon - the rope chasm (a FLYING-type puzzle), updrafts, wind tunnels
     updraft_look = "A rising column of wind. Step into it and it lifts you.",
     tunnel_look = "Wind roars through a gap in the rock - it would carry anyone across the gorge.",

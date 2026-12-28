@@ -198,9 +198,26 @@ function M.update(lk, look, f, dt, U)
 end
 
 -- ---- drawing (inside LegendLook.draw3d's push; `tex` = its texture shader, already bound with viewProj) -------
+-- gfxperf3 (phone proxy GC audit, grove: M.draw made ~58 KB of vertex tables a frame - 4 new 9-number tables per light
+-- pool / dust mote / flag cell / bird): the vertices come from a pool reused every frame (U.stream copies them into its
+-- stream mesh at once - setVertices - and keeps none), the three vertex lists are reused too.
+local vpool, vpn = {}, 0 -- gfxperf3
+local function V(x, y, z, u, w, r, g, b, a) -- gfxperf3: a pooled vertex
+  vpn = vpn + 1
+  local t = vpool[vpn]
+  if not t then t = {}; vpool[vpn] = t end
+  t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9] = x, y, z, u, w, r, g, b, a
+  return t
+end
+local vlists = { {}, {}, {} } -- gfxperf3
+local function vlist(i) local l = vlists[i]; for n = #l, 1, -1 do l[n] = nil end; return l end -- gfxperf3
+local flagP = {} -- gfxperf3: the flag grid rows, reused
+M._vpoolSize = function() return #vpool end -- gfxperf3 (tests)
+
 function M.draw(lk, look, U, tex, view, amb, sun)
   local life = lk and lk.life
   if not life or not tex then return end
+  vpn = 0 -- gfxperf3
   local g = love.graphics
   local rx, ry, rz = view[1], view[2], view[3]
   local ux, uy, uz = view[5], view[6], view[7]
@@ -214,7 +231,7 @@ function M.draw(lk, look, U, tex, view, amb, sun)
     g.draw(life.decals)
   end
   -- the lamps' light pools (additive, flat on the ground)
-  local v = {}
+  local v = vlist(1) -- gfxperf3 (was {})
   local function q(a, b, c, d) v[#v + 1] = a; v[#v + 1] = b; v[#v + 1] = c; v[#v + 1] = a; v[#v + 1] = c; v[#v + 1] = d end
   for _, pl in ipairs(look.pools or {}) do
     if not (lk.off and lk.off[pl]) then
@@ -223,7 +240,7 @@ function M.draw(lk, look, U, tex, view, amb, sun)
       local a = (pl.a or 0.35) * (0.94 + 0.06 * sin(t * 2.3 + x))
       local y = U.gy(x, z) + 0.3
       local cr, cg, cb = c[1], c[2], c[3]
-      q({ x - r, y, z - r, 0, 0, cr, cg, cb, a }, { x + r, y, z - r, 1, 0, cr, cg, cb, a }, { x + r, y, z + r, 1, 1, cr, cg, cb, a }, { x - r, y, z + r, 0, 1, cr, cg, cb, a })
+      q(V(x - r, y, z - r, 0, 0, cr, cg, cb, a), V(x + r, y, z - r, 1, 0, cr, cg, cb, a), V(x + r, y, z + r, 1, 1, cr, cg, cb, a), V(x - r, y, z + r, 0, 1, cr, cg, cb, a)) -- gfxperf3: pooled vertices
     end
   end
   if #v > 0 then
@@ -232,7 +249,7 @@ function M.draw(lk, look, U, tex, view, amb, sun)
     U.stream(lk, v, U.puff())
   end
   -- flags, birds (alpha, depth tested; double sided - the caller turned culling off)
-  v = {}
+  v = vlist(2) -- gfxperf3 (was {})
   local wt = { 1, 1, 1 }
   local MPB = package.loaded["src.colosseum.plus.modelsplus.MpBuild3"] -- modelsplus3: the rebuilt flags / birds (plus/modelsplus/MpBuild3)
   for _, fl in ipairs(look.flags or {}) do
@@ -242,14 +259,14 @@ function M.draw(lk, look, U, tex, view, amb, sun)
     local ca, sa = cos(fa), sin(fa)
     local c, c2 = fl.c or { 180, 40, 40 }, fl.c2
     local COLS, ROWS = 6, 3
-    local P = {}
+    local P = flagP -- gfxperf3 (was {} + a new row table per row)
     for j = 0, ROWS do
-      P[j] = {}
+      P[j] = P[j] or {}
       for i = 0, COLS do
         local lu, ly, lw = M.flagPoint(fl, i / COLS, j / ROWS, t + fx * 0.01)
         local shadeK = 0.78 + 0.22 * sin(t * 3.1 * (fl.wind or 1) + i / COLS * 5.2 + 1.2)
         local cc = (c2 and j >= ROWS / 2 - 0.5 and j < ROWS / 2 + 0.5) and c2 or c
-        P[j][i] = { fx + lu * ca + lw * sa, fy + ly, fz - lu * sa + lw * ca, 0.5, 0.5, cc[1] * shadeK / 255, cc[2] * shadeK / 255, cc[3] * shadeK / 255, 1 }
+        P[j][i] = V(fx + lu * ca + lw * sa, fy + ly, fz - lu * sa + lw * ca, 0.5, 0.5, cc[1] * shadeK / 255, cc[2] * shadeK / 255, cc[3] * shadeK / 255, 1) -- gfxperf3: pooled
       end
     end
     for j = 0, ROWS - 1 do for i = 0, COLS - 1 do q(P[j][i], P[j][i + 1], P[j + 1][i + 1], P[j + 1][i]) end end
@@ -266,11 +283,12 @@ function M.draw(lk, look, U, tex, view, amb, sun)
       local fx, fz = cos(head), sin(head)       -- forward
       local sx, sz = -fz, fx                     -- side
       local lift = flap * s * 0.55
-      local body = { x + fx * s * 0.6, y, z + fz * s * 0.6, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1 }
-      local tail = { x - fx * s * 0.7, y, z - fz * s * 0.7, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1 }
-      local wl = { x + sx * s * 1.3 - fx * s * 0.2, y + lift, z + sz * s * 1.3 - fz * s * 0.2, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1 }
-      local wr = { x - sx * s * 1.3 - fx * s * 0.2, y + lift, z - sz * s * 1.3 - fz * s * 0.2, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1 }
       if not (MPB and MPB.bird(v, x, y, z, head, flap, s, col)) then -- modelsplus3
+      -- gfxperf3: the flat bird's four vertices only when it is drawn (pooled; were 4 new tables per bird even when MpBuild3 drew it)
+      local body = V(x + fx * s * 0.6, y, z + fz * s * 0.6, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1)
+      local tail = V(x - fx * s * 0.7, y, z - fz * s * 0.7, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1)
+      local wl = V(x + sx * s * 1.3 - fx * s * 0.2, y + lift, z + sz * s * 1.3 - fz * s * 0.2, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1)
+      local wr = V(x - sx * s * 1.3 - fx * s * 0.2, y + lift, z - sz * s * 1.3 - fz * s * 0.2, 0.5, 0.5, col[1] / 255, col[2] / 255, col[3] / 255, 1)
       v[#v + 1] = body; v[#v + 1] = tail; v[#v + 1] = wl
       v[#v + 1] = body; v[#v + 1] = wr; v[#v + 1] = tail
       end -- modelsplus3
@@ -284,17 +302,17 @@ function M.draw(lk, look, U, tex, view, amb, sun)
   end
   -- dust motes (soft dots, no depth write)
   if #life.dust > 0 then
-    v = {}
+    v = vlist(3) -- gfxperf3 (was {})
     local c = look.dust.c or { 1.0, 0.92, 0.78 }
     for _, p in ipairs(life.dust) do
       local fade = min(1, p.age / 0.8, (p.life - p.age) / 0.8)
       local a = (look.dust.a or 0.45) * fade
       local s = p.s
       local cr, cg, cb = c[1], c[2], c[3]
-      q({ p.x - rx * s - ux * s, p.y - ry * s - uy * s, p.z - rz * s - uz * s, 0, 1, cr, cg, cb, a },
-        { p.x + rx * s - ux * s, p.y + ry * s - uy * s, p.z + rz * s - uz * s, 1, 1, cr, cg, cb, a },
-        { p.x + rx * s + ux * s, p.y + ry * s + uy * s, p.z + rz * s + uz * s, 1, 0, cr, cg, cb, a },
-        { p.x - rx * s + ux * s, p.y - ry * s + uy * s, p.z - rz * s + uz * s, 0, 0, cr, cg, cb, a })
+      q(V(p.x - rx * s - ux * s, p.y - ry * s - uy * s, p.z - rz * s - uz * s, 0, 1, cr, cg, cb, a), -- gfxperf3: pooled vertices
+        V(p.x + rx * s - ux * s, p.y + ry * s - uy * s, p.z + rz * s - uz * s, 1, 1, cr, cg, cb, a),
+        V(p.x + rx * s + ux * s, p.y + ry * s + uy * s, p.z + rz * s + uz * s, 1, 0, cr, cg, cb, a),
+        V(p.x - rx * s + ux * s, p.y - ry * s + uy * s, p.z - rz * s + uz * s, 0, 0, cr, cg, cb, a))
     end
     tex:send("tint", k)
     g.setDepthMode("lequal", false); g.setBlendMode("alpha")

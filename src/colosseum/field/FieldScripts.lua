@@ -238,6 +238,7 @@ function S:loadRoom(rec)
   local vm, err = VM.new(bytes, { natives = self:natives(), name = rec.archive, log = function(l) self:log(l) end })
   if not vm then self.status = "script: " .. tostring(err); return end
   self.vm = vm
+  pcall(function() require("src.colosseum.field.SceneChain2").onRoomLoad(self, rec) end) -- cpcoopscene2: a room's scene chain kept whole (a missed entry scene / a blocked mid-scene continuation), before the setup reads the flags
   self.status = ("script %d functions"):format(vm.h.count)
   local t0 = love and love.timer and love.timer.getTime() or os.clock()
   self.inSetup = true
@@ -333,6 +334,7 @@ function S:update(dt)
   if self.cut then self.cut:update(dt) end -- round 7
   if self.shop then self.shop:update(dt) end
   self.vmMs = (self.vmMs or 0) * 0.9 + ((love and love.timer and love.timer.getTime() or os.clock()) - t0) * 1000 * 0.1
+  pcall(function() require("src.colosseum.field.SceneWatch2").tick(self, dt) end) -- cpcoopscene2: a stalled scene-only watch is retried, then released
   self:busy()
 end
 

@@ -60,13 +60,17 @@ function M.apply(c)
   for _, qid in ipairs(ids) do
     local q = c.quests[qid]
     if q.type == "main" and q.offer ~= nil and type(q.steps) == "table" and #q.steps > 0 and not (q.mails and #q.mails > 0) and not M.NO_AUTO[qid] then
-      local bodyKey = (M.textOk(c, qid, q.offerHint) and q.offerHint) or (M.textOk(c, qid, q.hint) and q.hint) or nil
+      local bodyKey = (M.textOk(c, qid, q.mailBody) and q.mailBody) or (M.textOk(c, qid, q.offerHint) and q.offerHint) or (M.textOk(c, qid, q.hint) and q.hint) or nil -- cpsavemail1: + q.mailBody (a giver's own mail text: the gym leaders)
       local bodyLit
       if not bodyKey and qid:match("^gym%d$") then -- the gyms have no hint line: the circuit's notice (title + its place line)
         local wl = type(q.where) == "table" and q.where.label
         local place = M.textOk(c, qid, wl) and c.text.en[(wl:match("^([^%.]+)%.") or qid)][wl:match("%.(.+)$") or wl] or nil
         if type(place) == "table" then place = table.concat(place, " ") end
         bodyLit = ("ORRE GYM CIRCUIT: %s%s now takes challengers. Its leader waits inside - beat the hall's trainers, then win the badge."):format(tostring(q.title or qid), place and (" (" .. place .. ")") or "")
+        -- cpqflow2: the same notice is the quest's offer hint, so an offered gym's JOURNAL entry and the tracked-quest callout
+        -- say what the mail said (they showed no line at all)
+        local en = c.text and c.text.en
+        if type(en) == "table" and type(en[qid]) == "table" and q.offerHint == nil then en[qid].qf_offer = bodyLit; q.offerHint = "qf_offer" end -- cpqflow2
       end
       if bodyKey or bodyLit then
         local fromKey

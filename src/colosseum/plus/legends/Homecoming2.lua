@@ -178,6 +178,7 @@ end
 function M.tick(session, f, dt)
   if M.OFF or not (session and session.store) then return end
   pcall(function() require("src.colosseum.plus.legends.GemView").tick(session, f, dt) end)
+  pcall(function() require("src.colosseum.plus.legends.CrownEcho").tick(session, f, dt) end) -- cphome3: the birds' echo at THE THREE CROWNS
   M.install()
   if not f then return end
   local store = session.store

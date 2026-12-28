@@ -225,6 +225,8 @@ function M.confirm(f)
   s.store.dirty = true
   sound(f, 0x44)
   if rec and rec.x then OP().burst(rec.x, rec.y + 2, rec.z, { 0.8, 0.7, 0.55 }, 10, 35) end
+  if P.build ~= "claim" then pcall(function() require("src.colosseum.plus.outpost.OutpostMade1").push("built", bd.name, { ["b:" .. bd.id] = 1 }, { ref = bd.piece, scale = bd.scale or 1, sound = false }) end) end -- cpopux1: the BUILT! toast (a kit used)
+  if bd.statue then M.stop(f); pcall(function() require("src.colosseum.plus.statue.StatueDecor").placed(f, p, rec) end); return end -- cpstat2: a statue pedestal - its POKeMON is chosen next (plus/statue/StatueDecor)
   if P.build == "claim" then
     s:toast("OUTPOST CLAIMED! Build inside the marked plot. Open the OUTPOST menu to craft and place.", 5)
     M.stop(f) -- build7

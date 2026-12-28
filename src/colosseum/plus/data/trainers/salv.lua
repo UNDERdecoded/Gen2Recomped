@@ -54,5 +54,27 @@ return {
         { species = 334, level = 47, moves = { 89, 337, 157, 126 }, item = 216, nature = 14 },                         -- Flygon (Earthquake, Dragon Claw, Rock Slide, Fire Blast; Dragon Fang)
         { species = 340, level = 47, moves = { 89, 53, 157, 182 }, item = 215, nature = 17 },                          -- Camerupt (Earthquake, Flamethrower, Rock Slide, Protect; Charcoal)
         { species = 248, level = 48, moves = { 157, 89, 242, 349 }, item = 141, nature = 3 } } },                      -- Tyranitar (Rock Slide, Earthquake, Crunch, Dragon Dance; Lum) - the ace
+    -- cpsalv7: THE SKYFALL CLIMB's summit lookout: the board's survey chief over the crated NAV ARRAY
+    { id = "marlo", name = "salv.marlo_name", model = "pkx_kenkyuin_a1", stage = SAND, prize = 6000, lose = "whiteout", ai = 8, intro = "marlo_intro", beaten = "marlo_after", after = "marlo_beaten",
+      mons = { { species = 208, level = 48, moves = { 89, 231, 157, 201 }, item = 200, nature = 3 },                    -- Steelix (Earthquake, Iron Tail, Rock Slide, Sandstorm; Leftovers)
+        { species = 171, level = 47, moves = { 57, 85, 58, 86 }, item = 142, nature = 15 },                            -- Lanturn (Surf, Thunderbolt, Ice Beam, Thunder Wave; Sitrus)
+        { species = 169, level = 48, moves = { 332, 188, 109, 98 }, item = 210, nature = 13 },                         -- Crobat (Aerial Ace, Sludge Bomb, Confuse Ray, Quick Attack; Sharp Beak)
+        { species = 82, level = 47, moves = { 85, 86, 199, 192 }, item = 208, nature = 15 },                           -- Magneton (Thunderbolt, Thunder Wave, Lock-On, Zap Cannon; Magnet)
+        { species = 230, level = 48, moves = { 57, 58, 239, 349 }, item = 200, nature = 3 } } },                       -- Kingdra (Surf, Ice Beam, Twister, Dragon Dance; Leftovers)
+    -- cpsalv7: JUDD's stall - the CAPSULE UNIT's rematch (his best, no Shadow now)
+    { id = "judd2", name = "salv.judd_name", model = "pkx_worker_m_a1", stage = SAND, prize = 4000, lose = "whiteout", ai = 8, intro = "judd2_intro", beaten = "judd2_after", after = "judd2_beaten",
+      mons = { { species = 366, level = 50, moves = { 216, 89, 247, 264 }, item = 186, nature = 3 },                    -- Slaking (Return, Earthquake, Shadow Ball, Focus Punch; Choice Band)
+        { species = 237, level = 49, moves = { 167, 229, 91, 98 }, item = 207, nature = 3 },                           -- Hitmontop (Triple Kick, Rapid Spin, Dig, Quick Attack; Black Belt)
+        { species = 334, level = 49, moves = { 89, 337, 157, 126 }, item = 216, nature = 14 },                         -- Flygon (Earthquake, Dragon Claw, Rock Slide, Fire Blast; Dragon Fang)
+        { species = 340, level = 49, moves = { 89, 53, 157, 182 }, item = 215, nature = 17 },                          -- Camerupt (Earthquake, Flamethrower, Rock Slide, Protect; Charcoal)
+        { species = 248, level = 50, moves = { 157, 89, 242, 349 }, item = 141, nature = 3 } } },                      -- Tyranitar (Rock Slide, Earthquake, Crunch, Dragon Dance; Lum)
+    -- cpsalv7: K4 THE ATTACK - the RECLAMATION UNIT's COMMANDER STRAKE + AGENT SORREL (a double: Levitate GENGAR beside RHYDON's quake)
+    { id = "strake", name = "salv.strake_sorrel_name", model = "pkx_kenkyuin_a1", stage = SAND, prize = 9600, boss = true, lose = "whiteout", ai = 8, double = true, intro = "strake_intro", beaten = "strake_after", after = "strake_beaten",
+      mons = { { species = 112, level = 50, moves = { 89, 157, 224, 231 }, item = 199, nature = 3 },                    -- Rhydon (Earthquake, Rock Slide, Megahorn, Iron Tail; Metal Coat)
+        { species = 94, level = 50, moves = { 247, 85, 95, 194 }, item = 200, nature = 10 },                           -- Gengar (Shadow Ball, Thunderbolt, Hypnosis, Destiny Bond; Leftovers) - Levitate
+        { species = 229, level = 50, moves = { 53, 242, 185, 269 }, item = 215, nature = 10 },                         -- Houndoom (Flamethrower, Crunch, Faint Attack, Taunt; Charcoal)
+        { species = 196, level = 50, moves = { 94, 247, 98, 234 }, item = 214, nature = 10 },                          -- Espeon (Psychic, Shadow Ball, Quick Attack, Morning Sun; TwistedSpoon)
+        { species = 230, level = 50, moves = { 57, 58, 239, 349 }, item = 141, nature = 3 },                           -- Kingdra (Surf, Ice Beam, Twister, Dragon Dance; Lum)
+        { species = 212, level = 50, moves = { 232, 14, 98, 332 }, item = 199, nature = 3 } } },                       -- Scizor (Metal Claw, Swords Dance, Quick Attack, Aerial Ace; Metal Coat) (cpsalv7: the chapter's band tops out at 50)
   },
 }

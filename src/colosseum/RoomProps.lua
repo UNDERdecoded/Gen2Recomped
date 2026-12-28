@@ -123,6 +123,7 @@ function P.build(dat, env)
         local rec = { set = si, file = file, joints = info.joints, skin = info.palette, verts = info.verts,
           bmin = info.bmin, bmax = info.bmax, tex = info.textures, mats = info.materials }
         if show then rec.vis32 = true end -- xd32c: its clips carry BRANCH visibility as scale tracks (a clip showing every joint is no "bind-pose clip": models/ScenePose)
+        if env.branchVis and require("src.xd.XdCnst8").CNST_IMPORT then local okC, cn = pcall(require("src.xd.XdCnst8").collect, dat, set.root); if okC and cn then rec.cnst = cn end end -- xdcut8: NEXT CACHE (XDCUT8CNST=1, XD only): the set's RObj position constraints (the crane's rider locator)
         if info.bmin and info.bmax then
           rec.center = { (info.bmin[1] + info.bmax[1]) / 2, (info.bmin[2] + info.bmax[2]) / 2, (info.bmin[3] + info.bmax[3]) / 2 }
         end

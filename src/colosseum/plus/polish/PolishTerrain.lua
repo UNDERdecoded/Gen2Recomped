@@ -37,6 +37,7 @@
 local M = {}
 M.stats = { builds = 0, faces = 0, scree = 0, tris = 0, ms = 0 }
 M.TUCK = 0.4 -- zfight1: how far behind the flat face a skin's tucked end sits (u)
+M.STRATA6 = true -- cpsalv6: rock skins carry the room's sandstone beds (ground.sculpt.strata; PolishSculpt.strataOf)
 M.SOFT = 0.38 -- polish2: patches / trails fade out over this share of their radius / width (false = round 1's hard outlines)
 local floor, min, max, abs, sqrt, cos, sin = math.floor, math.min, math.max, math.abs, math.sqrt, math.cos, math.sin
 local EPS = 0.01
@@ -126,8 +127,9 @@ local function ruv(r, fa, fb) return r[1] + (r[2] - r[1]) * fa, r[4] - (r[4] - r
 
 -- one rock skin over a segment: a grid of cells that never straddle a picture tile; each quad's own normal
 -- (so the field's light picks out the relief), vertex colour = base x noise x foot darkening (the disc's baked AO)
-local function skin(B, S, sg, seed, o)
+local function skin(B, S, sg, seed, o, stS, stSeed) -- cpsalv6: stS / stSeed = the room's sandstone beds (PolishSculpt.strataOf)
   local L, H = sg.a1 - sg.a0, sg.h
+  local SM = stS and require("src.colosseum.plus.polish.PolishSculpt").strataMul -- cpsalv6
   local tu = S.tile
   local tv = S.tile / max(0.05, S.aspect)
   local cuts = TT().cuts
@@ -156,7 +158,9 @@ local function skin(B, S, sg, seed, o)
       local k = 0.6 + 0.5 * TT().vnoise((sg.a0 + a) / 13, b / 11, seed + 11)
       k = k * (0.9 + 0.14 * math.sin(b / 4.5 + 2.5 * TT().vnoise((sg.a0 + a) / 40, 1, seed + 19)))
       local foot = 0.72 + 0.28 * min(1, b / 10)
-      col[i][j] = { min(255, floor(base[1] * k * foot)), min(255, floor(base[2] * k * foot)), min(255, floor(base[3] * k * foot)) }
+      local sr, sgc, sb = 1, 1, 1 -- cpsalv6: the sandstone beds (world y, the face up = 0: full share)
+      if SM then local pp = pts[i][j]; sr, sgc, sb = SM(stS, pp[1], pp[2], pp[3], 0, stSeed) end
+      col[i][j] = { min(255, floor(base[1] * k * foot * sr)), min(255, floor(base[2] * k * foot * sgc)), min(255, floor(base[3] * k * foot * sb)) } -- cpsalv6: * beds
     end
   end
   local want = sg.axis == "z" and { 0, 0, sg.out } or { sg.out, 0, 0 }
@@ -509,8 +513,10 @@ function M.extend(f, def, parts)
   local o = P.faces or {}
   local tris = 0
   local segs = M.segments(def, o)
+  local stS, stSeed -- cpsalv6: the sculpt's beds carried onto the skins (M.STRATA6 = false: the SALVAGE-5 look)
+  if M.STRATA6 then local okS, a, b = pcall(require("src.colosseum.plus.polish.PolishSculpt").strataOf, def); if okS then stS, stSeed = a, b end end
   for i, sg in ipairs(segs) do
-    tris = tris + skin(B, S, sg, i * 7 + 3, o)
+    tris = tris + skin(B, S, sg, i * 7 + 3, o, stS, stSeed) -- cpsalv6: + beds
     M.stats.faces = M.stats.faces + 1
   end
   if P.scree then

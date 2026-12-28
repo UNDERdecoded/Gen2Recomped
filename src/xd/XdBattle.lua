@@ -48,6 +48,7 @@ XB.FIGHT_IDS = {
 -- the catch, the four shake results in Gen 3's order, not a Shadow, the CALL and its answer)
 for k, v in pairs({ [30467] = 20441, [30495] = 20448, [30496] = 20444, [30489] = 20445, [30490] = 20446, [30488] = 20447,
   [30466] = 20481, [30468] = 20432, [30470] = 20434, [30471] = 20435, [30474] = 20496 }) do XB.FIGHT_IDS[k] = v end -- xd7
+XB.FIGHT_IDS[30017] = XB.FIGHT_IDS[30017] or 20018 -- cpfix1: "<0x10> makes GROUND moves miss with <0x1B>!" (LEVITATE; same text on both discs)
 -- xdrules1: the lines of the move effects now ruled in XD battles (battle/Turns2, Weather1's rules, battle/Effects3), matched
 -- by their text on the two discs (Colosseum fight.lua 30xxx = XD fight_common 20xxx; XD moved "raised SP. DEF!" to 20460)
 for k, v in pairs({ [30015] = 20016, [30031] = 20029, [30032] = 20030, [30033] = 20031, [30037] = 20035, [30039] = 20037,
@@ -95,7 +96,7 @@ function XB.data(f)
   local summary = { species = {} }
   for sp, r in pairs(doc.species) do
     party.species[sp] = { n = r.n, b = r.b }
-    summary.species[sp] = { t = r.t }
+    summary.species[sp] = { t = r.t, a = r.a } -- cpfix1: + the two abilities (BattleRules.abilityOf: LEVITATE)
   end
   local trainers, models = {}, {}
   for k, archive in pairs(doc.trainerModels or {}) do models[k + 1] = { archive = archive } end; models[0] = models[1] -- xd9: the game's table starts one row before the import's (0x801D92B0: base 0x8040CE88 + id * 8, an empty row falls back to row 1): EAGUN's 41 = pkx_logan, not the next row

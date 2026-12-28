@@ -96,6 +96,7 @@ function M.play(a, k, frame, loop)
   a.hold = not loop or nil
   a.state, a.after = "nat5", nil
   a.stop5 = nil
+  a.rate29 = nil -- xdcut10: 45.19's own rate 0.5 (45.29 sets its rate after this)
   if a.ambSet then a.paHeld = true; a.matFrame = nil end -- a big set: models/Ambient leaves it to PropAnim
   return c
 end
@@ -159,7 +160,7 @@ function M.natives(s, nat)
     if not isSet then return prev(o26, vm, th, n) end
     local LD = require("src.colosseum.models.LiftDoors")
     local x, y, z
-    if a then x, y, z = LD.jointPos(a, math.max(0, math.floor(argN(n, 2)))) end
+    if a then x, y, z = LD.jointPos(a, require("src.xd.XdCnst8").target(a, math.max(0, math.floor(argN(n, 2))))) end -- xdcut8: a constrained locator's place = its RObj target's (crane_move: the claw, D6_fort_5F)
     if not x then M.stats.miss = M.stats.miss + 1; return 0 end
     M.stats.pos26 = M.stats.pos26 + 1
     return VM.V(C.T.VECTOR, { x, y, z })

@@ -45,6 +45,7 @@ function M.capture(base, filter, name)
     q.mat, q.col, q.g = p.mat, p.col, p.g
     q.dy = p.dy -- build3
     q.mx = p.mx and true or nil -- build4: a mirrored piece
+    q.sp, q.sh = p.sp, p.sh -- cpstat2
     if q.g and base.groups and base.groups[q.g] then bp.groups[q.g] = { name = base.groups[q.g].name } end
     bp.pieces[#bp.pieces + 1] = q
   end
@@ -61,6 +62,7 @@ function M.encode(bp)
     if q.col then w[#w + 1] = "col=" .. q.col end
     if q.g then w[#w + 1] = "g=" .. q.g end
     if q.mx then w[#w + 1] = "mx=1" end -- build4
+    if tonumber(q.sp) then w[#w + 1] = "sp=" .. floor(tonumber(q.sp)); if q.sh then w[#w + 1] = "sh=1" end end -- cpstat2: a statue pedestal's POKeMON
     out[#out + 1] = table.concat(w, " ")
   end
   return table.concat(out, "\n") .. "\n"
@@ -85,6 +87,8 @@ function M.decode(text)
         elseif k == "col" then if not D.rgb(v) then return nil, "col " .. v end; q.col = v
         elseif k == "g" then q.g = tonumber(v)
         elseif k == "mx" then if v ~= "1" and v ~= "0" then return nil, "mx" end; q.mx = (v == "1") or nil -- build4
+        elseif k == "sp" then local n = tonumber(v); if not n or n ~= floor(n) or n < 1 or n > 999 then return nil, "sp" end; q.sp = n -- cpstat2
+        elseif k == "sh" then if v ~= "1" and v ~= "0" then return nil, "sh" end; q.sh = (v == "1") or nil -- cpstat2
         elseif k == "x" or k == "z" or k == "y" or k == "dy" or k == "rx" or k == "ry" or k == "rz" or k == "sx" or k == "sy" or k == "sz" then
           local n = tonumber(v); if not n or n ~= n or math.abs(n) > 1e5 then return nil, "num " .. k end; q[k] = n
         else return nil, "key " .. k end

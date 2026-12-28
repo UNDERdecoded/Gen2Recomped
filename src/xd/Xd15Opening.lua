@@ -108,11 +108,21 @@ function M.natives(s, nat)
     end
     return 0
   end
-  cls(33)[31] = function(_, _, n)
+  -- xdopen26, FROM CODE: 33.31 = 0x801BEC7C -> 0x80196F54 (arg != 0): it LOOPS until the scene camera's animation has ended
+  -- (0x800EBC18 on the mode-4 camera +0x18C / +0x190), yielding each frame (0x801034E8, the yield of 35.20's wait) - a BLOCK.
+  -- The port returned at once, so play_sceneNN+1's preamble ran at the START of scene NN: e.g. the sailors' clip 78 (35.17 in
+  -- play_scene13, 52 frames = scene 13) ran during scene 12 and was over before their scene (Dolphin frames/o2 N1280-1320:
+  -- grabbed, then thrown over the rail). WAIT26: 33.31 (1) waits while the camera 33.27 started is still running. XD26WAIT=0 = before.
+  M.WAIT26 = not (os.getenv and os.getenv("XD26WAIT") == "0")
+  cls(33)[31] = function(_, th, n)
     local on = A(n, 1) ~= 0
     local EvCam = require("src.colosseum.field.FieldEventCam")
     if not on then s.cut.evcam = nil; s.cut.xd39o5hold = nil; return 0 end -- xd39o5: the hold ends with the scene camera
     local c = s.xd15cam
+    if c and c.started and M.WAIT26 and th and s.cut.evcam == c.started then -- xdopen26: block until the scene camera ends
+      M.stats.wait26 = (M.stats.wait26 or 0) + 1
+      return s:wait(th, "cam31", nil, function(w) w.result = 1; return s.cut.evcam ~= c.started end)
+    end
     if c and c.started then return 1 end -- xd39o4: started by 33.27 (running, or played out: not again)
     if c and EvCam.start(s.cut, c.ref) then
       if c.frame and c.frame > 0 and s.cut.evcam then s.cut.evcam.t = c.frame end

@@ -61,6 +61,17 @@ function M.people(c, qid)
   return out
 end
 
+-- cpqflow2: a quest with `journal = cond` is listed (journal, counts, map) only while cond holds - the TEST quest's
+-- { dev = true }. Without an app context (tests, old callers) the gate holds only for a { dev = true } cond on a non-dev run.
+function M.listable(q, ctx)
+  local g = q and q.journal
+  if g == nil then return true end
+  if ctx and ctx.cond then return ctx.cond(g) and true or false end
+  local okC, Cond = pcall(require, "src.colosseum.plus.PlusCond")
+  if okC and Cond.test then local okT, v = pcall(Cond.test, g, ctx or {}); if okT then return v and true or false end end
+  return false
+end
+
 -- the quests on tab `tab` that the player knows of (a state set), sorted: active first, then by title.
 -- round 3: ctx (the app; optional in tests) = { cond = fn(cond) -> bool, why = fn(cond) -> text|nil,
 -- status = fn(person) -> text }: a quest with `offer` is listed before it starts (state "offered",
@@ -77,12 +88,14 @@ function M.entries(c, store, tab, ctx)
       if ctx and ctx.heard and not ctx.heard(id) then -- cpqflow1: not given yet (no mail arrived, its person not talked to): not listed (ux/QuestGivers)
       elseif ctx and ctx.cond then st = ctx.cond(q.offer) and "offered" or "locked" else st = "offered" end
     end
+    if st and not M.listable(q, ctx) then st = nil end -- cpqflow2: a quest's own `journal` gate (TEST quests: developer installs only)
     if qtype == want and st then
       local steps = {}
       for _, s in ipairs(q.steps or {}) do
         local done = s.flag and store:flag(id .. "." .. s.flag) or false
         if st == "done" then done = true end
-        steps[#steps + 1] = { text = line(c, id, s.text) or s.id, title = line(c, id, s.title), done = done }
+        steps[#steps + 1] = { text = line(c, id, s.text) or s.id, title = line(c, id, s.title), done = done,
+          line = line(c, id, s.text) or line(c, id, s.title) } -- cpqflow2: the step's own line (the tracker's callout says the same)
       end
       local giver
       local sp = q.giver and q.speakers and q.speakers[q.giver]
@@ -118,6 +131,7 @@ function M.counts(c, store, ctx)
     if t then
       local st = store:quest(id)
       if not st and q.offer and not (ctx and ctx.heard and not ctx.heard(id)) then st = "offered" end
+      if st and not M.listable(q, ctx) then st = nil end -- cpqflow2
       if st then t.known = t.known + 1; if st == "done" then t.done = t.done + 1 end end
     end
   end
@@ -469,14 +483,33 @@ function M.draw(session, f, L)
     local stTxt = q.state == "done" and "DONE" or (q.state == "locked" and "NOT YET" or (q.state == "offered" and "NEW" or (q.tracked and "TRACKED" or "ACTIVE")))
     para(stTxt, q.state == "done" and GREEN or WHITE)
     if q.locked then para("(" .. q.locked .. ")", DIM) end
-    -- round 3: who belongs to the quest and where they are (or why they are absent), first
-    if q.people and #q.people > 0 and q.state ~= "locked" then
-      yy = yy + 4
-      for _, pp in ipairs(q.people) do para(tostring(pp.name) .. ": " .. tostring(pp.status or pp.room), DIM) end
+    -- round 3: who belongs to the quest and where they are (or why they are absent) - cpqflow2: now AFTER the steps (run c:
+    -- a long "where" line pushed the current step out of the panel)
+    local function people()
+      if q.people and #q.people > 0 and q.state ~= "locked" then
+        yy = yy + 4
+        for _, pp in ipairs(q.people) do para(tostring(pp.name) .. ": " .. tostring(pp.status or pp.room), DIM) end
+      end
     end
+    if q.state == "locked" or q.state == "offered" then people() end -- cpqflow2: (no steps listed: as before)
     yy = yy + 6
     if q.state ~= "locked" and q.state ~= "offered" then
-      for k, s in ipairs(q.steps) do para((s.done and "[x] " or "[ ] ") .. (s.title or ("STEP %d"):format(k)), s.done and GREEN or WHITE) end
+      -- cpqflow2 (real app, run b: every step read "STEP 1 / STEP 2" - most quests have step lines, not titles, so the journal
+      -- never said what the tracked-quest callout said): done steps + the current one show their line; later ones stay
+      -- "STEP n" (no spoilers)
+      local curK
+      for k, s in ipairs(q.steps) do if not s.done then curK = k; break end end
+      local nDone = 0
+      for _, s in ipairs(q.steps) do if s.done then nDone = nDone + 1 end end
+      local fold = nDone > 2 and math.max(0, (curK or (#q.steps + 1)) - 2) or 0 -- a long quest: the early done steps fold into one row so the current one stays in the panel
+      if fold > 0 then para(("[x] %d steps done"):format(fold), GREEN) end
+      for k, s in ipairs(q.steps) do
+        if k > fold then
+          local lbl = (s.done or k == curK) and (s.line or s.title) or s.title
+          para((s.done and "[x] " or "[ ] ") .. tostring(lbl or ("STEP %d"):format(k)), s.done and GREEN or WHITE)
+        end
+      end -- cpqflow2
+      people() -- cpqflow2
     end
     if q.hint then yy = yy + 6; para(q.hint, WHITE) end
   end

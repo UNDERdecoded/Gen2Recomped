@@ -80,6 +80,11 @@ function M.pose(who, lt, cfg)
   else
     s.clip = CL.faint
     s.hold = min(M.FAINT_CAP[who] or 1, (lt - M.FAINT) / (M.DOWN - M.FAINT))
+    if M.FAINT5 ~= false then -- cptrail5 (USER: "some of the faint animations don't fully play through"): the capped faints froze
+      -- mid-fall at 62 % of the window; the phase now spans the WHOLE window and eases out into its last shown frame
+      local q = min(1, max(0, (lt - M.FAINT) / (M.DOWN - M.FAINT)))
+      s.hold = (M.FAINT_CAP[who] or 1) * (1 - (1 - q) * (1 - q))
+    end
     if M.GROUND == false then s.pos[2] = -(M.SINK[who] or 0) * smooth01(M.FAINT, M.DOWN, lt) end -- cpintro11: grounded on the posed paws now (the sink buried them)
   end
   M.action(s, who, lt, cfg, seq)
@@ -430,6 +435,26 @@ local function drawDrone(R, A, pos, away, t, S, o8)
 end
 M.drawDrone8 = drawDrone
 local function addGlass(fn) local g = love.graphics; g.setBlendMode("add"); fn(); g.setBlendMode("alpha") end
+-- cpgait4: the CAPTURE SHELLS round the beasts centre on the beast's POSED body box (CpIntro spec.bodyBox ->
+-- R.bodies[who] = { c, r } this frame, as Mew's lattice in CpiShots2 1.3 / 1.4) and grow so the whole body is inside
+-- (never smaller than the authored size). M.SHELL = false: the old fixed centres (before sheets).
+M.SHELL = true
+function M.shellM(R, who, c0, sx, sy, sz)
+  local bb = M.SHELL and R and R.bodies and R.bodies[who]
+  if bb and bb.T == R.T then
+    local c, r = bb.cm or bb.c, bb.r85 or bb.r -- (the robust box: stray joints don't swell it)
+    local k = max(1, 1.05 * r / max(1e-3, min(sx, sy, sz)))
+    M.shellStat = { who = who, c = c, r = r, rMax = bb.r, k = k } -- (harness log / tests)
+    return Cam.mul4(Cam.model(c, { 0, 0, 1 }, { 0, 1, 0 }, 1), { sx * k, 0, 0, 0, 0, sy * k, 0, 0, 0, 0, sz * k, 0, 0, 0, 0, 1 }), c
+  end
+  return Cam.mul4(Cam.model(c0, { 0, 0, 1 }, { 0, 1, 0 }, 1), { sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1 }), c0
+end
+-- cpgait4: the beast's posed body centre from the last draw (update-time targets: the tethers), else c0
+function M.bodyC(S, who, c0)
+  local bb = M.SHELL and S and S.bodies and S.bodies[who]
+  if bb and S.bodyT and (S.bodyT - bb.T) < 0.25 then local c = bb.cm or bb.c; return { c[1], c[2], c[3] } end
+  return c0
+end
 -- cpintro11: a soft CONTACT SHADOW under a grounded beast (three nested black discs, depth-tested, no depth write) at its
 -- posed contact point (CpIntro: a.contactW, last frame), stretched along its facing; it thins out as the beast is lifted
 local contactDisc
@@ -564,7 +589,7 @@ function M.install(Sh, shots, H)
       local anchors = { drones[2], drones[3], { 0, 70, -10 } }
       for i, d in ipairs(anchors) do
         local on = ramp(lt, M.CAP + (i - 1) * 0.12, M.CAP + 0.25 + (i - 1) * 0.12)
-        local tgt = { 0, 8 + lift, 0 }
+        local tgt = M.bodyC(S, "raikou", { 0, 8 + lift, 0 }) -- cpgait4: the tethers lock on its posed body
         ribbons[#ribbons + 1] = { pts = { d, Cam.lerp3(d, tgt, on) }, w = 1.0, col = { 0.4, 0.95, 1.0 }, a = 0.95 }
         ribbons[#ribbons + 1] = { pts = { d, Cam.lerp3(d, tgt, on) }, w = 2.6, col = { 0.2, 0.6, 1.0 }, a = 0.25 + 0.15 * sin(lt * 30 + i) }
       end
@@ -579,7 +604,8 @@ function M.install(Sh, shots, H)
         drawDrone(R, A, d, inw, S.T, S, { bank = { inw[1] * 0.28, 0, inw[3] * 0.28 }, dead = (i == 1 and lt > 1.45), seed = i * 1.7 })
       end end
     end
-    S.glass = function(R) if lift > 0 then addGlass(function() R:lit(A.lattice, Cam.mul4(Cam.model({ 0, 8 + lift, 0 }, { 0, 0, 1 }, { 0, 1, 0 }, 1), { 13, 0, 0, 0, 0, 10, 0, 0, 0, 0, 13, 0, 0, 0, 0, 1 }), 0.35 * ramp(lt, M.CAP + 0.5, M.CAP + 0.9), 0.8) end) end end
+    S.glass = function(R) if lift > 0 then addGlass(function() R:lit(A.lattice, (M.shellM(R, "raikou", { 0, 8 + lift, 0 }, 13, 10, 13)), 0.35 * ramp(lt, M.CAP + 0.5, M.CAP + 0.9), 0.8) end) end end -- cpgait4: centred on its posed body, fully round it
+    beast.bodyBox = true -- cpgait4
     S.actors = { beast }
     -- rain: long streaks, slanted, round the camera's view
     for _ = 1, (S.low and 4 or 10) do
@@ -675,6 +701,7 @@ function M.install(Sh, shots, H)
         Gfx.emit(S.pool, { pos = { cos(an) * 14, 1, sin(an) * 14 }, vel = { cos(an) * 40, rnd(2, 10), sin(an) * 40 }, life = 1.2, size = rnd(3, 6), grow = 2, drag = 1.5, col = { 0.25, 0.2, 0.2, 0.45 } }) end
     end
     local beast = M.pose("entei", lt, { fwd = { 0.5, 0, -1 }, light = { 1.1, 0.8, 0.7 }, roarEnd = 0.6, S = S, dust = { 0.24, 0.2, 0.18, 0.75 }, land = L.h }) -- cpintro9: ash; cpintro11: + land
+    beast.bodyBox = true -- cpgait4: the ambush lattice centres on its posed body
     S.actors = { beast }
     S.set = function(R)
       drawLand(R, L, S.T) -- cpworld8: + t
@@ -694,12 +721,12 @@ function M.install(Sh, shots, H)
         R:lit(B.cage.body, cm); R:lit(B.cage.glow, cm, 1, m.slam and (0.6 + 0.4 * sin(lt * 9)) or 0.2)
       end
     end
-    S.glass = function(R) if cageK > 0.01 then addGlass(function() R:lit(A.lattice, Cam.mul4(Cam.model({ 0, 9, 0 }, { 0, 0, 1 }, { 0, 1, 0 }, 1), { cageS, 0, 0, 0, 0, cageS * 0.8, 0, 0, 0, 0, cageS, 0, 0, 0, 0, 1 }), 0.5 * cageK, 0.9) end) end end
+    S.glass = function(R) if cageK > 0.01 then addGlass(function() R:lit(A.lattice, (M.shellM(R, "entei", { 0, 9, 0 }, cageS, cageS * 0.8, cageS)), 0.5 * cageK, 0.9) end) end end -- cpgait4: centred on its posed body, fully round it
     -- the nets' flight lines (NET0-NET1; cpintro7: was 0.5-1.0)
     local ribbons = {}
     if lt > NET0 and lt < NET1 then
       for i = 0, 3 do local la = i / 4 * 2 * pi + 0.6; local p = { cos(la) * 46, 6, sin(la) * 46 }
-        ribbons[#ribbons + 1] = { pts = { p, Cam.lerp3(p, { 0, 9, 0 }, ramp(lt, NET0, NET0 + 0.4)) }, w = 0.5, col = { 0.4, 0.9, 1.0 }, a = 0.8 } end
+        ribbons[#ribbons + 1] = { pts = { p, Cam.lerp3(p, M.bodyC(S, "entei", { 0, 9, 0 }), ramp(lt, NET0, NET0 + 0.4)) }, w = 0.5, col = { 0.4, 0.9, 1.0 }, a = 0.8 } end -- cpgait4: the nets fly at its posed body
     end
     if lt > NET1 and lt < BURN and love.math.random() < dt * 25 then -- the caged Entei's heat licks at the lattice
       local an = rnd(0, 2 * pi)
@@ -804,6 +831,7 @@ function M.install(Sh, shots, H)
       Gfx.emit(S.pool, { pos = { cos(an) * 60 * ice, 1, sin(an) * 60 * ice }, vel = { 0, rnd(4, 10), 0 }, life = 0.8, size = rnd(0.5, 1.1), col = { 0.85, 0.97, 1.0, 0.9 }, add = true })
     end
     local beast = M.pose("suicune", lt, { fwd = { -0.6, 0, -1 }, light = { 1.08, 1.12, 1.22 }, S = S, dust = { 0.82, 0.9, 0.98, 0.55 } }) -- cpintro9: spray
+    beast.bodyBox = true -- cpgait4: the freeze dome centres on its posed body (CpIntro skips the reflection's box)
     S.actors = ice < 0.5 and { Water.reflectSpec(beast, 0.5), beast } or { beast } -- the reflection first (the real one keeps the head anchor); none once the lake is ice
     local wat = { mesh = L.water, env = S.env, sky = S.sky, time = S.T or lt, deep = { 0.02, 0.07, 0.1 }, rings = rings,
       glowPos = { 0, 8, 0 }, glowCol = { 0.4 * aura, 0.8 * aura, 1.0 * aura }, alphaK = 0.78, low = S.low, ice = ice }
@@ -838,7 +866,17 @@ function M.install(Sh, shots, H)
         R:lit(A.lattice, Cam.mul4(Cam.model({ bu[4][1], 4, bu[4][3] }, { 0, 0, 1 }, { 0, 1, 0 }, 1), { 4.5, 0, 0, 0, 0, 5 * frost4, 0, 0, 0, 0, 4.5, 0, 0, 0, 0, 1 }), 0.45 * frost4, 0.8) end) end
       local ic = Cam.model({ 0, 0.15, 0 }, { 0, 0, 1 }, { 0, 1, 0 }, 1)
       if ice > 0 then R:lit(A.beam.column, Cam.mul4(ic, { 60 * ice, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 60 * ice, 0, 0, 0, 0, 1 }), 0.35, 0.45, { 0.75, 0.95, 1.0 }) end
-      if dome > 0 then addGlass(function() R:lit(A.lattice, Cam.mul4(Cam.model({ 0, 6, 0 }, { 0, 0, 1 }, { 0, 1, 0 }, 1), { 16, 0, 0, 0, 0, 13 * dome, 0, 0, 0, 0, 16, 0, 0, 0, 0, 1 }), 0.55 * dome, 0.9) end) end
+      if dome > 0 then addGlass(function() -- cpgait4: the freeze dome round its posed body (x / z centred on it, grown to hold it; it still rises out of the lake)
+        local bbS = M.SHELL and R.bodies and R.bodies.suicune
+        local mD = Cam.mul4(Cam.model({ 0, 6, 0 }, { 0, 0, 1 }, { 0, 1, 0 }, 1), { 16, 0, 0, 0, 0, 13 * dome, 0, 0, 0, 0, 16, 0, 0, 0, 0, 1 })
+        if bbS and bbS.T == R.T then
+          local cS, rS = bbS.cm or bbS.c, bbS.r85 or bbS.r
+          local rx, ry = max(16, 1.05 * rS), max(13, 1.05 * rS)
+          local cyD = 6 + (cS[2] - 6) * dome
+          mD = Cam.mul4(Cam.model({ cS[1], cyD, cS[3] }, { 0, 0, 1 }, { 0, 1, 0 }, 1), { rx, 0, 0, 0, 0, ry * dome, 0, 0, 0, 0, rx, 0, 0, 0, 0, 1 })
+          M.shellStat = { who = "suicune", c = cS, r = rS, rMax = bbS.r, k = rx / 16 }
+        end
+        R:lit(A.lattice, mD, 0.55 * dome, 0.9) end) end
     end
     -- the northern wind: two streamers spiralling round Suicune (its own aura), fading as it faints
     if aura > 0.35 then

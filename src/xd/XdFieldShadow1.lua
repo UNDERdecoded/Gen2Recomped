@@ -52,6 +52,22 @@ M.LIFT = 0.3 -- the decal over the feet: a room's drawn floor can sit a few tent
 
 local function S76() return require("src.xd.Xd76BallShadow") end
 
+-- xdopen29: THE RECEIVER IS THE ROOM, NOT THE AIR. The port lays each decal on a plane at the caster's feet (RECONSTRUCTED above:
+-- the game projects onto the room mesh). The opening's SHADOW LUGIA (scene 15: actor at y 746, 0-90 units from the eye, kit
+-- probe SHAD29 run o29e) got a hard silhouette on a plane in mid-air under it, where Dolphin (N1455..N1550) shows none - the
+-- game's projection falls on the room far below, out of the shot. AIR29: a caster with no walkable room floor within
+-- AIR_GAP under its feet (FieldCollision:floorAt; a room with no collision = no floor) draws no decal; it stays opted out of
+-- the port's blob / shadow map (the game has only this shadow). Walking characters (floor at their feet) unchanged.
+-- XD29AIR=0 = before.
+M.AIR29 = os.getenv == nil or os.getenv("XD29AIR") ~= "0"
+M.AIR_GAP = 40
+function M.onFloor29(f, a)
+  local coll = f and f.coll
+  if not (coll and coll.floorAt and a and a.x and a.z) then return false end
+  local ok, fy = pcall(coll.floorAt, coll, a.x, a.z, a.y or 0, 2)
+  return ok and fy ~= nil and (a.y or 0) - fy <= M.AIR_GAP
+end
+
 -- (pure) the room's shadow light in a GfxLightsImport record: its first black point light (x, y, z) or nil
 function M.roomLight(rec)
   if type(rec) ~= "table" or type(rec.pts) ~= "table" then return nil end
@@ -276,6 +292,7 @@ function M.prepare(f)
           local x, y, z, h = M.boundOf(c.a)
           local fy = (c.a.y or 0) + M.LIFT
           local sx, _, sz, t = S76().project(L[1], L[2], L[3], x, y, z, fy)
+          if sx and M.AIR29 and not M.onFloor29(f, c.a) then now[c.a] = true; sx = nil; M.stats.air29 = (M.stats.air29 or 0) + 1 end -- xdopen29: an airborne caster: no decal at its feet (M.AIR29), still opted out of the blob / shadow map
           if sx then
             item.members[#item.members + 1] = { sx = sx, sz = sz, fy = fy, a = c.a }
             hmax = math.max(hmax, h * t * 1.6)

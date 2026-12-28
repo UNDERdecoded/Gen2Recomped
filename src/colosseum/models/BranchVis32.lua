@@ -28,6 +28,23 @@
 local M = {}
 
 M.TYPE = 12
+-- xdre42 (XD cache 42): JOINT TRACK TYPE 11 = node visibility (FROM CODE 0x80251D38 / 0x80251D60: value > 0 shown, as
+-- BRANCH; kit xd/open1 NOTES_xdopen27 CKPT 1). The opening's near sea (opening_event 0x2053) J2 is HIDDEN with a type-11
+-- track - shown only in clip 0 (scene 7), fading by its material alpha track 10 (MatAnim: alpha = 1 - value). Only the
+-- CHARACTER-model path (charShow15 / charTracks15: XdImport + CHARVIS15) reads type 11; room prop sets (showJoints /
+-- addTracks for RoomProps) stay type 12 only. XDRE42VIS=0 = before.
+M.TYPE11 = 11
+M.VIS11 = not (os and os.getenv and os.getenv("XDRE42VIS") == "0")
+-- sysdolphin: NODE (11) sets / clears the HIDDEN flag of the joint ONLY (BRANCH: the joint + its subtree). The port shows /
+-- hides by scale, which would collapse a joint's children too, and its rewrite of a joint's own scale tracks stops at
+-- MAX_FRAMES - so type 11 is taken ONLY for a HIDDEN LEAF joint (JObj flags 0x10, no child, not an instance): a part the
+-- port never drew before (the near sea's J2 / J3). A shown joint with a NODE track keeps drawing as before (first build of
+-- v42 took every type-11 joint and rewrote ~120 character clips - too broad).
+function M.node11ok(dat, j)
+  if not j then return false end
+  local fl = dat:u32(j + 4)
+  return math.floor(fl / 0x10) % 2 == 1 and math.floor(fl / 0x1000) % 2 == 0 and not dat:ptr(j + 8)
+end
 M.THRESHOLD = 0.5
 M.MAX_FRAMES = 600 -- per-frame keys for clips up to this long (longer: keys at the original key times only)
 M.stats = { sets = 0, tracks = 0, shown = 0 }
@@ -53,7 +70,7 @@ function M.jointList(dat, root)
 end
 
 -- { [joint index] = true } for every joint that has a type-12 FObj in any of the set's clips
-function M.branchJoints(dat, set)
+function M.branchJoints(dat, set, vis11) -- xdre42: vis11 = also type-11 (node visibility) tracks (character path only)
   local out, any = {}, false
   for _, aj in ipairs(set.anims or {}) do
     local index, guard = 0, 0
@@ -66,7 +83,8 @@ function M.branchJoints(dat, set)
         local fg = 0
         while f and fg < 64 do
           fg = fg + 1
-          if dat:u8(f + 0x0C) == M.TYPE then out[index] = true; any = true end
+          local ty42 = dat:u8(f + 0x0C)
+          if ty42 == M.TYPE then out[index] = true; any = true elseif vis11 and ty42 == M.TYPE11 then out[index] = out[index] or M.TYPE11; any = true end -- xdre42: + type 11 when asked (value 11 = NODE only)
           f = dat:ptr(f)
         end
         local c = dat:ptr(n)
@@ -81,8 +99,8 @@ end
 
 -- { [JObj offset] = true }: the BRANCH joints, their subtrees, and the instanced children (and their subtrees) of
 -- instance joints in there; nil when the set has no BRANCH track
-function M.showJoints(dat, set)
-  local bj = set and set.root and M.branchJoints(dat, set)
+function M.showJoints(dat, set, vis11) -- xdre42: vis11 (character path only)
+  local bj = set and set.root and M.branchJoints(dat, set, vis11)
   if not bj then return nil end
   local list = M.jointList(dat, set.root)
   local show, guard = {}, 0
@@ -93,9 +111,10 @@ function M.showJoints(dat, set)
     local c = dat:ptr(j + 8)
     while c and guard < 4096 do sub(c); c = dat:ptr(c + 0x0C) end
   end
-  for i in pairs(bj) do
+  for i, kind in pairs(bj) do
     local j = list[i]
-    if j then show[j] = true; local c = dat:ptr(j + 8); while c and guard < 4096 do sub(c); c = dat:ptr(c + 0x0C) end end
+    if j and kind == M.TYPE11 then if M.node11ok(dat, j) then show[j] = true end -- xdre42: NODE = a hidden leaf joint only
+    elseif j then show[j] = true; local c = dat:ptr(j + 8); while c and guard < 4096 do sub(c); c = dat:ptr(c + 0x0C) end end
   end
   return show
 end
@@ -218,7 +237,7 @@ function M.charShow15(dat)
   if not okS then return nil end
   local all, any = {}, false
   for _, set in ipairs(sets or {}) do
-    local show = set.root and M.showJoints(dat, set)
+    local show = set.root and M.showJoints(dat, set, M.VIS11) -- xdre42: + type-11 node visibility
     if show then for j in pairs(show) do all[j] = true; any = true end end
   end
   return any and all or nil
@@ -258,9 +277,10 @@ function M.charTracks15(dat, set, byK, base, jointCount)
           while f and fg < 64 do
             fg = fg + 1
             local data, len = dat:ptr(f + 0x10), dat:u32(f + 4)
-            if dat:u8(f + 0x0C) == M.TYPE and data and len > 0 and 0x20 + data + len <= #dat.raw then
+            local ty42 = dat:u8(f + 0x0C)
+            if (ty42 == M.TYPE or (M.VIS11 and ty42 == M.TYPE11)) and data and len > 0 and 0x20 + data + len <= #dat.raw then -- xdre42: + type 11
               local ok, keys = pcall(A.decodeKeys, dat.raw, 0x20 + data, len, dat:u8(f + 0x0D), dat:u8(f + 0x0E))
-              if ok and #keys > 0 then found[#found + 1] = { joint = index, track = { start = dat:f32(f + 8), keys = keys } } end
+              if ok and #keys > 0 and (ty42 ~= M.TYPE11 or M.node11ok(dat, list[index])) then found[#found + 1] = { joint = index, track = { start = dat:f32(f + 8), keys = keys }, t11 = ty42 == M.TYPE11 } end -- xdre42: NODE only on a hidden leaf joint
             end
             f = dat:ptr(f)
           end
@@ -276,7 +296,7 @@ function M.charTracks15(dat, set, byK, base, jointCount)
         seen33[b.joint] = true; hasBy33[ci][b.joint] = true -- xd33c
         if j and g <= (jointCount or math.huge) then
           local vis = {}
-          for fr = 0, math.ceil(frames) do vis[fr] = (A.sample(b.track, fr) or 0) >= M.THRESHOLD and 1 or 0 end
+          for fr = 0, math.ceil(frames) do local v42 = A.sample(b.track, fr) or 0; vis[fr] = ((b.t11 and v42 > 0) or (not b.t11 and v42 >= M.THRESHOLD)) and 1 or 0 end -- xdre42: type 11 = value > 0 (FROM CODE)
           local own = {}
           for _, t in ipairs(clip.tracks or {}) do if t.joint == g and t.channel >= 7 and t.channel <= 9 then own[t.channel] = t end end
           for axis = 1, 3 do

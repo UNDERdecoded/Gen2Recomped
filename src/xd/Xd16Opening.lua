@@ -70,9 +70,17 @@ end
 -- RECONSTRUCTED: the game's attach code (35.51) is not read; the rule is the one that puts the pilot where the
 -- scene's camera looks (cam_light_10, 5 units off the joint).
 M.ROOT0 = true
+-- xdopen26: ROOT0 took joint 0's ANIMATED world place, so it also cancelled every rider clip's own root motion: the sailors'
+-- scene-13 clip 78 (52 frames = the scene; the two thrown over the rail into the beam, Dolphin frames/o2 N1300-1320) and
+-- scene-16 clip 80 (64 frames, the swim) were pinned to their rig joints standing on the deck / at the joint's height.
+-- FROM THE DATA: chopper_0100's 4,766-unit offset is in its REST pose (the pose it was modelled in); the sailors' rest root is
+-- at the origin. ROOT26 = subtract only the rest root offset (Skeleton.restWorld[1]); the clip's root motion stays.
+-- RECONSTRUCTED (35.51's attach code still not read). XD26ROOT=0 = before.
+M.ROOT26 = not (os.getenv and os.getenv("XD26ROOT") == "0")
 function M.rootOn(child)
   local sk = child.m and child.m.mesh and child.m.mesh.skin and child.m.mesh.skin.skeleton
   local w = sk and sk.world and sk.world[1]
+  if M.ROOT26 and sk and sk.restWorld and sk.restWorld[1] then w = sk.restWorld[1]; M.stats.root26 = (M.stats.root26 or 0) + 1 end -- xdopen26: the model's REST root offset only (M.ROOT26)
   if not w then return end
   local tx, ty, tz = w[4] or 0, w[8] or 0, w[12] or 0
   if tx * tx + ty * ty + tz * tz < 1 then child.lit39 = nil; return end

@@ -426,6 +426,7 @@ function M.clean(d)
             mat = (p.mat and D.MATERIAL[p.mat]) and p.mat or nil, col = D.rgb(p.col) and p.col or nil, g = num(p.g),
             dy = num(p.dy, -200, 400), -- build3: the editor's datum height
             mx = (p.mx == true or p.mx == 1) or nil } -- build4: a mirrored piece
+          if D.BUILD[p.b].statue then local sp = num(p.sp, 1, 999); q.sp = sp and floor(sp) or nil; q.sh = (q.sp and (p.sh == true or p.sh == 1)) or nil end -- cpstat2: a statue pedestal's POKeMON (disc species index) + purified flag
           base.pieces[#base.pieces + 1] = q
           base.seq = math.max(base.seq, q.n)
         end

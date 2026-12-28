@@ -126,6 +126,7 @@ function M.build(dat, env, skipRoots)
         env.write(file, env.compress(bytes))
         local rec = { set = set.index, file = file, joints = info.joints, skin = info.palette, verts = info.verts,
           bmin = info.bmin, bmax = info.bmax, tex = info.textures, mats = info.materials, ambient = true, moving = pl.moving }
+        if env.branchVis and require("src.xd.XdCnst8").CNST_IMPORT then local okC, cn = pcall(require("src.xd.XdCnst8").collect, dat, set.root); if okC and cn then rec.cnst = cn end end -- xdcut8: NEXT CACHE (XDCUT8CNST=1, XD only): the set's RObj position constraints (the crane's rider locator)
         if #clips > 0 then
           rec.anim = env.animDir .. id .. ".canm"
           env.write(rec.anim, env.compressAnim(Canm.build(clips, info.joints)))

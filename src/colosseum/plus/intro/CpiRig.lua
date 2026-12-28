@@ -344,6 +344,14 @@ local function partOf(rig, part)
     for k = h, #p do sub[#sub + 1] = p[k] end
     return { root = p[h], tip = p[#p], path = sub }
   end
+  if (part == "legLlow" or part == "legRlow") and rig[part:sub(1, 4)] then -- cpgait1: a biped's shin (the leg's path from its middle joint: the knee)
+    local p = rig[part:sub(1, 4)].path
+    if not p or #p < 3 then return nil end
+    local h = math.ceil(#p / 2)
+    local sub = {}
+    for k = h, #p do sub[#sub + 1] = p[k] end
+    return { root = p[h], tip = p[#p], path = sub }
+  end
   if part == "spine" then return { root = rig.spine, tip = rig.head, path = { rig.spine, rig.head } } end
   if part == "head" or part == "neck" then return { root = rig.neck, tip = rig.head, path = { rig.neck, rig.head } } end
   return rig[part]
@@ -379,6 +387,7 @@ function M.applyOps(sk, rig, ops)
             local ax = { v[2] * d[3] - v[3] * d[2], v[3] * d[1] - v[1] * d[3], v[1] * d[2] - v[2] * d[1] }
             local Q = axisAngle(ax, acos(cs) * (op[4] or 1))
             if Q then turn(world, P.root, last[P.root], Q, pv); nOps = nOps + 1 end
+            if Q and P.roots then for _, r in ipairs(P.roots) do if world[r] and last[r] then turn(world, r, last[r], Q, pv) end end end -- cptrail6: a wing of separate blade chains turns as one (CpcGait.WING_FAN)
           end
         end
       elseif kind == "whip" then -- a travelling wave down the chain: ang at the root, phase (radians) advancing with time
@@ -463,6 +472,7 @@ function M.before(a, spec, now, newClip, oldClip, oldFrame)
   local ops = spec.fx
   sk.cpOps = (ops and #ops > 0) and ops or nil
   sk.cpRig = sk.cpOps and M.rigOf(a) or nil
+  if sk.cpRig and spec.rigFix then pcall(require("src.colosseum.plus.intro.CpcGait").fixRig, sk.cpRig, spec.rigFix) end -- cpgait1: the runners' measured legs
   if sk.cpRig and sk.cpRig.repose then sk.cpRepose = a end -- cpintro10 (classified again after this frame's clip pose)
 end
 function M.after(a)

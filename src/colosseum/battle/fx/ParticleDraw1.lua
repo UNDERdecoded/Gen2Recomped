@@ -117,7 +117,8 @@ function M.draw(sys, project, groups, image, opts)
       end
     end
   end
-  if sys.stable20 then for i, it in ipairs(list) do it.i20 = i end; table.sort(list, function(a, b) if a.d ~= b.d then return a.d > b.d end; return a.i20 < b.i20 end) -- xd39o20: opt-in (XD opening banks, src/xd/Xd39Ptcl): equal depths keep the system's own order (the game draws each emitter's list in turn)
+  if sys.stable20 and sys.ctx26 then for i, it in ipairs(list) do it.i20 = i; it.c26 = sys.ctx26(it.p) or 0 end; table.sort(list, function(a, b) if a.c26 ~= b.c26 then return a.c26 < b.c26 end; if a.d ~= b.d then return a.d > b.d end; return a.i20 < b.i20 end) -- xdopen26: opt-in (XD opening banks only; sys.ctx26 nil for Colosseum): the GS render context's order first (0x802B7F5C links each context after the last: kind 4 after kind 2), then far first
+  elseif sys.stable20 then for i, it in ipairs(list) do it.i20 = i end; table.sort(list, function(a, b) if a.d ~= b.d then return a.d > b.d end; return a.i20 < b.i20 end) -- xd39o20: opt-in (XD opening banks, src/xd/Xd39Ptcl): equal depths keep the system's own order (the game draws each emitter's list in turn)
   else table.sort(list, function(a, b) return a.d > b.d end) end -- far first
   g.push("all")
   g.setBlendMode(opts.additive and "add" or "alpha")
@@ -205,6 +206,7 @@ function M.draw(sys, project, groups, image, opts)
         local a1, a2 = img:getFilter()
         if a1 ~= fmin or a2 ~= fmag then img:setFilter(fmin, fmag) end
       end
+      if M.partHook25 and p.lay25 then M.partHook25(g, p) end -- xdopen25: an XD opening billboard's render layer (Xd18Ptcl.layers25 -> Xd39Ptcl); nil for Colosseum
       if M.trailHook and M.trailHook(g, e, p, img, mir, fs, ft, project, world, penv and M.PRIM_ENV) then M.stats.drawn = M.stats.drawn + 1; goto continue end -- fx r11: trails / direction-aligned pictures (battle/fx/Trail11)
       local q = mir > 0 and M.mirrorQuad and M.mirrorQuad(img, mir)
       if q then

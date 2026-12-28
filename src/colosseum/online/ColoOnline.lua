@@ -407,6 +407,7 @@ function CO:noteText()
 end
 
 function CO:say(text)
+  if text and require("src.colosseum.online.ColoCoopScene1").holdSay(self, text) then return end -- cpcoopscene1: never over a scene (held, shown when the field is free)
   if text then self:push(Screens().info("LINK", text)) end
 end
 
@@ -621,8 +622,13 @@ function CO:onLinkEvent(ev)
       if c then pcall(c.answer, c, ev.iid, false) end
       return
     end
+    -- pt_o1: a trade / battle invite that lands as Wes starts a talk / scene (the busy flag is debounced: the host's busy
+    -- gate can miss it) waits until the field is free; the invite's own TTL (w_withdrawn) still takes it back
+    local CS1 = require("src.colosseum.online.ColoCoopScene1")
+    if CS1.PT_O1 and not CS1.mayOpen(self, self:field()) then self._ptInv = self._ptInv or {}; self._ptInv[#self._ptInv + 1] = ev; return end
     self:push(LinkScreens().invite(ev))
   elseif ev.kind == "withdrawn" then
+    for i = #(self._ptInv or {}), 1, -1 do if self._ptInv[i].iid == ev.iid then table.remove(self._ptInv, i) end end -- pt_o1
     for i = #self.stack, 1, -1 do
       local s = self.stack[i]
       if s.kind == "invite" and s.iid == ev.iid then table.remove(self.stack, i) end
@@ -686,6 +692,8 @@ function CO:fieldFree(f)
   if sh and sh.ui then return false end -- (FieldShop: ui while a mart / PC / heal is up)
   local cut = f.scripts and f.scripts.cut
   if cut and cut.drivesPlayer and cut:drivesPlayer(true) then return false end
+  local CS1 = require("src.colosseum.online.ColoCoopScene1") -- pt_o1: a scene's watch (Wes hidden by the scene, a fade, a + camera shot) holds the field for EVERY online window / key (a co-op invite, L / T / Y, a tap on a player)
+  if CS1.PT_O1 and CS1.watching(f) then return false end
   return true
 end
 
@@ -733,6 +741,8 @@ function CO:postUpdate(dt)
     -- round 7: MY LOOK on Wes himself (COLOSSEUM OPTIONS > WES WEARS, default off)
     local okS, errS = pcall(require("src.colosseum.online.ColoSelfLook").step, f, dt)
     if not okS and not self.selfWarned then self.selfWarned = true; log("self look: %s", tostring(errS)) end
+    local okR1, errR1 = pcall(require("src.colosseum.online.ColoRide1").step, f, dt) -- cpride1: MY LOOK on the road's bike
+    if not okR1 and not self.ride1Warned then self.ride1Warned = true; log("ride look: %s", tostring(errR1)) end
   end
   pcall(function() require("src.colosseum.online.ColoBusy").step(self, c) end) -- onlinebusy1: talk / scene / menu / battle = BUSY to the others
   local isIn = c ~= nil and c.state == "in"
@@ -746,9 +756,15 @@ function CO:postUpdate(dt)
   if self.link and top ~= self.linkScreen then pcall(self.link.update, self.link) end
   -- a world notice (kicked, closed, an invite we turned down) as a window
   -- (held while a battle is on screen: the battle says how its link ended)
-  local note = not (f and f.battle) and CW().popNotice() or nil
+  local CS1 = require("src.colosseum.online.ColoCoopScene1") -- cpcoopscene1: world / link notices wait while a scene / talk holds the field
+  CS1.flush(self, function(t) self:push(Screens().info("LINK", t)) end)
+  if self._ptInv and self._ptInv[1] and not self:top() and CS1.mayOpen(self, f) then -- pt_o1: a held trade / battle invite, once free
+    local ev = table.remove(self._ptInv, 1)
+    if self.link then local c0 = CW().client(); if c0 then pcall(c0.answer, c0, ev.iid, false) end else self:push(LinkScreens().invite(ev)) end
+  end
+  local note = not (f and f.battle) and CS1.mayOpen(self, f) and CW().popNotice() or nil
   if note then self:push(Screens().info("LINK", note)) end
-  local dnote = not (f and f.battle) and Direct().popNotice() or nil
+  local dnote = not (f and f.battle) and CS1.mayOpen(self, f) and Direct().popNotice() or nil
   if dnote then
     if self.directScreen then self:pop(self.directScreen); self.directScreen = nil end
     self:push(Screens().info("LINK", dnote))
@@ -887,6 +903,7 @@ function CO:ghostInFront(f)
     local dx, dz = npc.x - f.player.x, npc.z - f.player.z
     if math.sqrt(dx * dx + dz * dz) < gd then return nil end
   end
+  if require("src.colosseum.online.ColoCoopScene1").yieldA(f) then return nil end -- cpcoopscene1: the story first (an NPC faced at any distance, a press-A / item spot in reach)
   return g
 end
 
@@ -1012,7 +1029,13 @@ function CO:drawOver()
     local free = self:fieldFree(f)
     -- round 5: and on a ride (Event34's train: the others ride with Wes, tags by the event camera)
     local riding = f._ev34 ~= nil and not (f.bag and f.bag.ui) and not f.battle
-    if c and c.state == "in" and (free or riding) and not f.playerHidden then self:drawTags(ctx, f, L, c) end
+    -- cpride1: riding a C+ road hides the field's Wes (the bike carries him) - not a reason to hide the others' tags
+    -- (and the ride's own lock makes fieldFree false: on the bike the tags show unless a window / talk / battle is up)
+    local ev = f.events
+    local onBike = require("src.colosseum.online.ColoRide1").riding(f) and not f.battle and not (f.bag and f.bag.ui)
+      and not (ev and (ev.box or ev.choiceBox)) and not self:modal()
+    local hid = f.playerHidden; pcall(function() hid = require("src.colosseum.online.ColoCoopScene1").sceneHidden(f) end) -- pt_o1: first person (OutpostFirst16) keeps the others' name tags
+    if c and c.state == "in" and (free or riding or onBike) and (not hid or onBike) then self:drawTags(ctx, f, L, c) end
     if c and free then self:drawChatLog(ctx, c) end
     if free then self:drawStatus(ctx, c) else
       self.pills = {}

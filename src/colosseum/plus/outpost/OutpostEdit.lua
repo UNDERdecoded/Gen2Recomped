@@ -348,6 +348,7 @@ function M.check(ed, p)
   local base = ed.base
   local bd = D.BUILD[p.b]
   if not bd then return false, "none" end
+  if ed.gate and not M.pieceAt(base, p.n) then local need = require("src.colosseum.plus.outpost.OutpostStation1").need(base, bd); if need then return false, "station:" .. need end end -- cpopux1: a new editor piece needs its station (a WORKBENCH) in this outpost
   local b = M.bounds({ pieces = { p } }, { p.n })
   local P = tonumber(base.plot) or D.RULES.plot -- build8: a BIG CLAIM's own plot (base.plot)
   if b[1] < base.x - P - 0.5 or b[4] > base.x + P + 0.5 or b[3] < base.z - P - 0.5 or b[6] > base.z + P + 0.5 then return false, "plot" end
@@ -468,6 +469,12 @@ function M.run(ed, name, after, extra)
     if v and not p then count = count + 1 elseif not v and p then count = count - 1 end
   end
   if count > D.RULES.maxPieces then M.stats.refused = M.stats.refused + 1; return false, "full" end
+  if ed.gate then -- cpopux1: new pieces (place / paste / duplicate / builders / blueprints) need their station in this outpost
+    local St1 = require("src.colosseum.plus.outpost.OutpostStation1")
+    for n, v in pairs(after) do
+      if v and not before[n] then local s = St1.need(base, D.BUILD[v.b]); if s then M.stats.refused = M.stats.refused + 1; St1.stats.refused = St1.stats.refused + 1; return false, "station:" .. s end end
+    end
+  end
   local need = needOf(before, after)
   local ok, miss = spend(ed.o, need)
   if not ok then M.stats.refused = M.stats.refused + 1; return false, "mat:" .. tostring(miss) end
