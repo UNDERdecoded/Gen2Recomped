@@ -120,6 +120,12 @@ do
   also(world2[2], { { 0, 0, 437, 352 }, { 4, 0, 438, 353 }, { 0, 2, 354 }, { 4, 2, 362 }, { 0, 3, 360 }, { 4, 3, 361 } })
   also(world2[3], { { 0, 0, 432 }, { 3, 0, 433 }, { 0, 1, 856 }, { 3, 1, 857 } })
   world2[4] = also(block('house', 'house2_shut', { { 299, 300, 301, 302 }, { 307, 308, 309, 310 }, { 315, 316, 317, 318 }, { 323, 324, 325, 326 }, { 331, 333, 333, 334 } }), roof)
+  -- (the shut house goes first: the one with a door does not look at its door's cell, so it took these houses too and left the window to
+  -- the volume pass, which stood it up as a box before the wall)
+  table.insert(world2, 1, table.remove(world2, 4))
+  -- a cliff only two wide and two high is no cliff but a big round rock
+  table.insert(world2, 1, { name = 'mound', model = 'mound_cliff', anyFloor = true, origin = { 0, 0 }, match = { { 0, 0, { 5 } }, { 1, 0, { 7 } }, { 0, 1, { 21 } }, { 1, 1, { 23 } } },
+                            claim = { { 0, 0, { 5 } }, { 1, 0, { 7 } }, { 0, 1, { 21 } }, { 1, 1, { 23 } } } })
   local top, bot = { 'con_tl', 'con_tr', 'con_bl', 'con_br' }, { 'con_bl', 'con_br', 'con_tl', 'con_tr' }
   each(world2, { name = 'tree', model = 'conifer', origin = { 0, 0 } }, { { 0, 0, 'con_ml' }, { 1, 0, 'con_mr' } },
        { { 0, -1, top }, { 1, -1, top }, { 0, 1, bot }, { 1, 1, bot } })

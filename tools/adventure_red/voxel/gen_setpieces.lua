@@ -1126,6 +1126,7 @@ redress('martroof2', 'martroof', { [156] = 164, [143] = 165, [138] = 166, [151] 
 local function same(t) return setmetatable(t, { __index = function(_, k) return k end }) end
 redress('searock_grey1', 'searock', { [486] = 317, [487] = 318, [494] = 325, [495] = 326 })
 redress('searock_grey2', 'searock', { [486] = 278, [487] = 279, [494] = 286, [495] = 287 })
+redress('mound_cliff', 'mound', { [32] = 5, [33] = 7, [312] = 21, [313] = 23 })
 redress('house2_shut', 'house2', same({ [214] = 333 }))
 redress('house_shut', 'house', same({ [457] = 458 }))
 for name, id in pairs({ boulder_crystal = 656, boulder_fire = 670, boulder_tunnel = 663, boulder_moss = 671, boulder_snow = 704, boulder_ice = 802, boulder_teal = 846,
