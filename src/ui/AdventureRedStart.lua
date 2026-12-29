@@ -32,6 +32,30 @@ end
 function Start:uiSize() return W, H end
 function Start:wantsFillScale() return true end
 
+-- Beside the 240 x 160 plate the clouds go on: they repeat every 64 columns.
+-- (Renderer: this instead of pulling the outermost pixels out to the window's
+-- edge.)  x, y: where the plate stands in the window; sx, sy: its scale.
+local PERIOD = 64
+function Start:drawBackdrop(x, y, sx, sy, ww, wh)
+  if self.tile == nil then
+    local ok, img = pcall(function()
+      local part = love.image.newImageData(PERIOD, H)
+      part:paste(Assets.imageData(CLOUDS), 0, 0, 0, 0, PERIOD, H)
+      local i = love.graphics.newImage(part)
+      i:setFilter("nearest", "nearest")
+      i:setWrap("repeat", "mirroredrepeat")
+      return i
+    end)
+    self.tile = ok and img or false
+  end
+  if not self.tile then return false end
+  local left, top = math.ceil(x / sx / PERIOD) * PERIOD, math.ceil(y / sy / H / 2) * H * 2
+  local quad = love.graphics.newQuad(0, 0, left + math.ceil((ww - x) / sx), top + math.ceil((wh - y) / sy), PERIOD, H)
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(self.tile, quad, x - left * sx, y - top * sy, 0, sx, sy)
+  return true
+end
+
 function Start:sgbPalettes()
   local P = require("src.render.PaletteFX")
   return { P.trueColorZone(0, 0, math.ceil(W / 8) - 1,

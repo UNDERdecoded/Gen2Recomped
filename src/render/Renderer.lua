@@ -1444,7 +1444,12 @@ function Renderer:endFrame(zones, worldZones)
       fills = false
     end
     if fills and require("src.core.GameVersion").isGen3() then
-      self:bleedEdges(self.canvas, Ux, Uy, uox, uoy, ww, wh)
+      -- (a full-screen picture that can go on past its own edge draws that itself; only while nothing opaque covers it)
+      local stack = GameMod.stack
+      local base = stack and stack.states and stack.visibleBase and stack.states[stack:visibleBase()]
+      if not (base and base.drawBackdrop and base:drawBackdrop(uox, uoy, Ux, Uy, ww, wh)) then
+        self:bleedEdges(self.canvas, Ux, Uy, uox, uoy, ww, wh)
+      end
     end
     local uiSource=self.uiOverride or self.canvas
     local uiFactor=uiSource:getWidth()/uiw

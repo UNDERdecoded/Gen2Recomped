@@ -344,6 +344,10 @@ function Gen3MainMenu:drawFireRed()
   end
   local save = self.frlgSave
   local wins = self:frlgWindows()
+  -- Adventure Red: the cartridge's 240 columns stand in the middle of a wide window (at its left they lay under the D-pad)
+  local inset = GameVersion.get() == "adventure_red" and Gen3Wide.inset(width) or 0
+  g.push()
+  g.translate(inset, 0)
   for i, item in ipairs(self.items) do
     local w = wins[i]
     Font.drawBox(w.tx - 1, w.ty - 1, w.tw + 2, w.th + 2)
@@ -372,11 +376,12 @@ function Gen3MainMenu:drawFireRed()
     local top = (sel.ty - 1) * 8 + 2
     local bottom = (sel.ty + sel.th + 1) * 8 - 2
     g.setColor(0, 0, 0, 7 / 16)
-    g.rectangle("fill", 0, 0, width, top)
-    g.rectangle("fill", 0, bottom, width, GBA_H - bottom)
-    g.rectangle("fill", 0, top, 18, bottom - top)
-    g.rectangle("fill", 222, top, width - 222, bottom - top)
+    g.rectangle("fill", -inset, 0, width, top)
+    g.rectangle("fill", -inset, bottom, width, GBA_H - bottom)
+    g.rectangle("fill", -inset, top, 18 + inset, bottom - top)
+    g.rectangle("fill", 222, top, width - 222 - inset, bottom - top)
   end
+  g.pop()
   g.setColor(1, 1, 1, 1)
 end
 
