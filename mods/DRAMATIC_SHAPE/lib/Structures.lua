@@ -365,7 +365,7 @@ local GEN3_MAX_LAND = 32
 -- footprint is 0 rows for 341 of them, 1 for one, and 5 and 6 for the two
 -- that are towers: Silph Co and the BATTLE TOWER.  Both now stand (48 -> 128,
 -- 64 -> 144); every other building in either region is unmoved.
-Structures.SHAPE_REV = "g3-arworld-58"
+Structures.SHAPE_REV = "g3-arworld-80"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:
@@ -11487,7 +11487,7 @@ function Structures.matchAdventureRedRing(S, map)
         local cell = S.bankCells[math.floor(ey / 2) * 8192 + math.floor(ex / 2)]
         local es = S.shapeAt[keyOf(ex, ey)]
         local sh = S.shapeAt[keyOf(tx, ty)]
-        if cell and cell.mesa and sh and not sh.override and sh.class ~= "water" and sh.class ~= "void" then
+        if cell and cell.mesa and not cell.low and sh and not sh.override and sh.class ~= "water" and sh.class ~= "void" then
           -- the mountain goes on past its edge as nothing: no steps of border trees on a plateau
           S.shapeAt[keyOf(tx, ty)] = nil
           S.runs[keyOf(tx, ty)] = nil

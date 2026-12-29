@@ -285,7 +285,8 @@ thing('02D4FEC', 'lava', nil, { { 0, 0, { 647, 649, 666, 667, 668, 674, 676, 682
 -- loose rocks, each cave in its own stone
 for _, r in ipairs({ { '02D4E54', 'boulder_crystal', { 656, 669 } }, { '02D4FEC', 'boulder_fire', { 670, 675 } }, { '02D4E0C', 'boulder_tunnel', { 654, 655, 662, 663 } },
                      { '02D5034', 'boulder_moss', { 671, 679, 720 } }, { '02D4E24', 'boulder_snow', { 704, 719, 745, 747, 772, 782, 783, 793, 796 } },
-                     { '02D4E24', 'boulder_ice', { 787, 788, 802 } }, { '02D4D94', 'boulder_teal', { 845, 846 } }, { '02D4DC4', 'boulder_wood', { 679 } } }) do
+                     { '02D4E24', 'boulder_ice', { 787, 788, 802 } }, { '02D4D94', 'boulder_teal', { 845, 846 } }, { '02D4DC4', 'boulder_wood', { 679 } },
+                     { '02D4B6C', 'boulder_dark', { 696, 729 } } }) do   -- Cinnabar's black rocks: on the hill they stood up as stacks of barrels
   thing(r[1], 'boulder', r[2], { { 0, 0, r[3] } })
 end
 -- Mount Moon's green stalagmites, the tall (a tip on the cell above) before the short
@@ -491,6 +492,13 @@ local T = {
           match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
           claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
           origin = { 0, 0 } },
+        -- A RIDGE ONE CELL WIDE in every other town and route: the drawn border between two floors of one level.  The volume pass stood it up
+        -- as a wall two and three storeys high, with the stone stairs crossing it at its foot; it is the low crest it is on Route 1.  (`thin`:
+        -- not where two cells of rock lie side by side both ways -- that is a mountain, and keeps its courses.)
+        { name = "bank", bank = { lift = 7, mesa = 24 }, thin = { [321] = true, [313] = true },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 292, 293, 301 } } },
+          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 292, 293, 301 } } },
+          origin = { 0, 0 } },
         -- HOP LEDGES: the south-facing brown lip, modelled in Blender (a rounded crest,
         -- grass half rising to it, brown face falling to the ground, ends tapering).
         -- 187 west end, 201 middle, 188 east end; one cell each.
@@ -620,9 +628,7 @@ local T = {
                    -- THE FLOOR THE STAIRS LEAD TO: the half of the room north of the booth, reachable only by them.
                    -- Cell rectangles { x0, y0, x1, y1 } relative to the model's NW cell; the booth's and the window
                    -- wall's slabs and the booth's side pillars stay on the lobby floor as the cliff between the two.
-                   upper = { rise = 32, rects = {
-                     { 0, -12, 3, -1 }, { 4, -12, 4, -4 }, { 5, -12, 10, -2 }, { 11, -12, 11, -4 },
-                     { 12, -12, 16, 0 }, { 11, 0, 11, 0 } } } }
+                   upper = { rise = 32, rects = { { 0, -12, 4, -1 }, { 5, -12, 10, -2 }, { 11, -12, 16, 0 } } } }
         end)(),
         -- THE TABLES WITH FOUR STOOLS ROUND THEM (N09, two: top 724/725 over its legs 732/733), and the terminal at
         -- the counter's end (monitor 753 over keypad 752) (12e); the stools beside the TVs stay as they are
@@ -924,6 +930,46 @@ for _, r in ipairs({ { { 728, 729, 730, 736, 737, 738, 744, 745, 746, 752, 753, 
                           651, 652, 650, 653, 654, 659, 704, 712, 672, 673, 690, 691, 692, 698, 700 } } }) do
   local c = { { 0, 0, r[1] } }
   table.insert(T.primaries['02D4A94'].setpieces, 1, { name = 'sky', flat = true, shut = true, anyFloor = true, secondary = { '02D4FEC' }, rows = { MAP_G16_N04 = r[2] or 0 }, match = c, claim = c, origin = { 0, 0 } })
+end
+-- THE POKEMON CENTER (02D4BE4): its cushions, the balcony over the nurse's booth, and the narrow flight of the smaller ones
+do
+  local function one(name, id) local c = { { 0, 0, { id } } }; rooms[#rooms + 1] = { name = 'stool', model = name, floor = { 641, 642 }, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 } } end
+  one('pccushion_blue', 748); one('pccushion_yellow', 749)
+  local rows = { { 694, 695, 695, 695, 695, 695, 695, 704 }, { 686, 703, 687, 703, 687, 703, 687, 705 }, { 686, 643, 644, 698, 699, 643, 644, 705 }, { 686, 659, 0, 0, 652, 651, 647, 706, 695, 695, 695, 695, 695 },
+                 { 0, 0, 0, 0, 0, 0, 0, 703, 687, 703, 687, 703, 687 }, { 0, 0, 0, 0, 0, 0, 0, 643, 755, 756, 644, 643, 644 }, { 0, 0, 0, 0, 0, 0, 0, 0, 652, 651 } }
+  local c = {}; for y, r in ipairs(rows) do for x, id in ipairs(r) do if id ~= 0 then c[#c + 1] = { x - 1, y - 1, { id } } end end end
+  rooms[#rooms + 1] = { name = 'balcony', model = 'pcbalcony', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 } }
+  local function block(rows, sets) local o = {}; for y, r in ipairs(rows) do for x, id in ipairs(r) do o[#o + 1] = { x - 1, y - 1, sets and sets[id] or { id } } end end; return o end
+  c = { { 0, 0, { 754 } } }
+  rooms[#rooms + 1] = { name = 'pcterm', model = 'pccounterend', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = { { 0, 0, { 754 } }, { 0, 1, { 753 } } }, claim = c, origin = { 0, 0 } }
+  rooms[#rooms + 1] = { name = 'pcterm', model = 'pccounterend', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = { { 0, 0, { 647 } }, { 0, 1, { 754 } } }, claim = { { 0, 0, { 647 } } }, origin = { 0, 0 } }
+  c = block({ { 656, 657, 657, 658 }, { 680, 665, 665, 681 }, { 680, 665, 665, 681 }, { 664, 665, 665, 666 }, { 672, 673, 673, 674 } })
+  rooms[#rooms + 1] = { name = 'pcstairs', model = 'pcstairs_four', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 }, walk = { z0 = 5, z1 = 77, steps = 9, rise = 32 },
+                        upper = { rise = 32, rects = { { 0, -15, 3, -1 }, { 4, -15, 16, 0 } } } }
+  local glass, w1, w2 = { 687, 703 }, { 643, 644, 768, 769, 770 }, { 651, 652, 746, 776, 777, 778 }
+  local long = {}
+  for x = 0, 12 do long[#long + 1] = { x, 0, { 695 } }; long[#long + 1] = { x, 1, glass }; long[#long + 1] = { x, 2, w1 }; long[#long + 1] = { x, 3, w2 } end
+  local three = block({ { 768, 769, 770 }, { 776, 777, 778 }, { 784, 785, 786 }, { 792, 793, 794 } })
+  rooms[#rooms + 1] = { name = 'balcony', model = 'pcbalcony_long', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = long, claim = long, origin = { 0, 0 } }
+  rooms[#rooms + 1] = { name = 'pcmachine', model = 'pcmachine', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = three, claim = three, origin = { 0, 0 } }
+  c = {}; for y, r in ipairs({ { 0, 363, 0 }, { 680, 665, 681 }, { 680, 665, 681 }, { 664, 665, 666 }, { 672, 673, 674 } }) do for x, id in ipairs(r) do if id ~= 0 then c[#c + 1] = { x - 1, y - 1, { id } } end end end
+  rooms[#rooms + 1] = { name = 'pcstairs', model = 'pcstairs_slim', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 }, walk = { z0 = 16, z1 = 76, steps = 6, rise = 16 } }
+end
+-- KANTO'S ONE-OFF BUILDINGS (buildings.lua): the drawing's own tiles, or what a town draws there instead (`edge`: seen on the maps, see
+-- building_edges.lua)
+do
+  local dir = 'tools/adventure_red/voxel/'
+  local edges = dofile(dir .. 'building_edges.lua')
+  for n, b in ipairs(dofile(dir .. 'buildings.lua').list) do
+    for _, key in ipairs({ '02D4A94', '08C7BF4' }) do
+      local q = { name = 'townhouse', model = b.name, secondary = { b.secondary }, anyFloor = true, water = b.water, match = {}, claim = {}, origin = { 0, 0 }, home = b.home }
+      for y, row in ipairs(b.win) do for x, id in ipairs(row) do if id ~= 0 then
+        local ids = { id }; for _, e in ipairs((edges[n] or {})[y * 100 + x] or {}) do ids[#ids + 1] = e end
+        q.match[#q.match + 1] = { x - 1, y - 1, ids }; q.claim[#q.claim + 1] = { x - 1, y - 1, ids }
+      end end end
+      table.insert(T.primaries[key].setpieces, 1, q)
+    end
+  end
 end
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
 return T

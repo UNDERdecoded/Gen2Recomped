@@ -316,6 +316,21 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           end
           keep = p.pattern.shut or sh ~= nil and (sh.flat ~= true or (p.pattern.open and (sh.h or 0) ~= 0)) and sh.class ~= "void" and sh.class ~= "water"
         end
+        if keep and p.pattern.thin then
+          -- a ridge, not a mountain: no 2 x 2 block of rock has this cell in it (rock off the map is the edge cell beside it)
+          local MW, MH, coll = map.def.width, map.def.height, map.def.collisionCells or {}
+          local ids = asSet(p.pattern.match[1][3])
+          local function rock(x, y)
+            x, y = math.max(0, math.min(MW - 1, x)), math.max(0, math.min(MH - 1, y))
+            local m = ctx.metaAt(x, y)
+            return m and (ids[m] or p.pattern.thin[m]) and coll[y * MW + x + 1] ~= 0
+          end
+          local x, y = p.ax, p.ay
+          for _, d in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+            if rock(x + d[1], y) and rock(x, y + d[2]) and rock(x + d[1], y + d[2]) then keep = false end
+          end
+          if x < 0 or y < 0 or x >= MW or y >= MH then keep = false end
+        end
         if keep then kept[#kept + 1] = p end
         ::next::
       end
@@ -354,7 +369,19 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           for _, c in ipairs(p.cells) do
             S.bankCells[c[2] * 8192 + c[1]] = { mt = ctx.metaAt(c[1], c[2]), lift = p.pattern.bank.lift or 0,
                                                  ledge = p.pattern.bank.ledge, name = p.pattern.name,
-                                                 mesa = p.pattern.bank.mesa, steps = p.pattern.bank.steps, side = p.pattern.bank.side }
+                                                 mesa = p.pattern.bank.mesa, low = p.pattern.thin and true or nil, steps = p.pattern.bank.steps, side = p.pattern.bank.side }
+          end
+          -- (a drawn border stands on the ground: the wall it was read as is 48 or 64 high, and what lies past the map's edge took that)
+          if p.pattern.thin then
+            for _, c in ipairs(p.cells) do for dy = 0, 1 do for dx = 0, 1 do
+              local tk = keyOf(c[1] * 2 + dx, c[2] * 2 + dy)
+              if S.shapeAt[tk] then
+                local nu = {}
+                for k2, v2 in pairs(S.shapeAt[tk]) do nu[k2] = v2 end
+                nu.base, nu.h = 0, 0
+                S.shapeAt[tk], S.runs[tk] = nu, nil
+              end
+            end end end
           end
           body = body + 1
         end
@@ -627,7 +654,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
   -- roof's first row (the 773/775 middle row, then roof tiles 768/783).  Standing the whole 2 x 2 model
   -- there put its dome through the roof's north slope, so such a tree is stood one row north, whole behind
   -- the house.
-  local BUILDING = { flats = true, hotel = true, arcade = true, house = true, center = true, lab = true, greenroof = true, martroof = true, gymhall = true }
+  local BUILDING = { townhouse = true, flats = true, hotel = true, arcade = true, house = true, center = true, lab = true, greenroof = true, martroof = true, gymhall = true }
   local bldg = {}
   for _, sp in ipairs(S.setpieces) do
     if BUILDING[sp.name] then
@@ -635,6 +662,65 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       for cy = sp.oy, sp.oy + fh - 1 do
         for cx = sp.ox, sp.ox + fw - 1 do bldg[cy * 8192 + cx] = true end
       end
+    end
+  end
+  -- STONE STEPS ON A HILL (rail, step, rail).  They stand at the level of the floor they lead to, and where that is one level below and
+  -- another above they climb from the one to the other as the caves' flights do.  A flight in the rock found no plain ground beside it and
+  -- stood at 0, at the bottom of a shaft in the hillside, or level at the top of a wall.
+  do
+    local W, H, coll = map.def.width, map.def.height, map.def.collisionCells or {}
+    local step = {}
+    for i, sp in ipairs(S.setpieces) do if sp.name == "stairs" and S.outdoor then step[sp.oy * 8192 + sp.ox] = i end end
+    local gone = {}
+    for k, i in pairs(step) do
+      if not step[k - 8192] then
+        local ox, y0 = S.setpieces[i].ox, S.setpieces[i].oy
+        local y1 = y0
+        while step[(y1 + 1) * 8192 + ox] do y1 = y1 + 1 end
+        local function level(y)
+          if y < 0 or y >= H or ox + 1 < 0 or ox + 1 >= W or coll[y * W + ox + 2] ~= 0 then return nil end
+          local key = keyOf((ox + 1) * 2, y * 2)
+          -- a plateau (`mesa`): its height where rock lies on most sides of the cell, the ground on its rim (see the bank pass below)
+          local c = (S.bankCells or {})[y * 8192 + ox + 1]
+          if c then
+            local around = 0
+            for dy = -1, 1 do for dx = -1, 1 do
+              if (dx ~= 0 or dy ~= 0) and S.bankCells[(y + dy) * 8192 + ox + 1 + dx] then around = around + 1 end
+            end end
+            return (c.mesa and not c.low and around >= 5) and c.mesa or 0
+          end
+          if S.setpiece[key] or not S.shapeAt[key] then return nil end
+          local ok, h = pcall(ctx.topAt, (ox + 1) * 2, y * 2)
+          return ok and tonumber(h) or nil
+        end
+        local n, s = level(y0 - 1), level(y1 + 1)
+        if n and s and math.abs(n - s) > 6 then
+          for y = y0, y1 do
+            gone[step[y * 8192 + ox]] = true
+            for x = ox, ox + 2 do
+              S.bankCells = S.bankCells or {}
+              S.bankCells[y * 8192 + x] = { mt = ctx.metaAt(x, y), lift = 0, name = "stairs", steps = "ns", ends = { n, s } }
+            end
+          end
+        elseif n or s then
+          local z = n or s
+          if n and s then z = math.min(n, s) end
+          -- level on a plateau: part of its surface, as the hill's other flights are
+          if z > 0.5 and (S.bankCells or {})[(n and y0 - 1 or y1 + 1) * 8192 + ox + 1] then
+            for y = y0, y1 do
+              gone[step[y * 8192 + ox]] = true
+              for x = ox, ox + 2 do S.bankCells[y * 8192 + x] = { mt = ctx.metaAt(x, y), lift = 0, name = "stairs", mesa = z } end
+            end
+          elseif z > 0.5 then
+            for y = y0, y1 do S.setpieces[step[y * 8192 + ox]].level = z end
+          end
+        end
+      end
+    end
+    if next(gone) then
+      local kept = {}
+      for i, sp in ipairs(S.setpieces) do if not gone[i] then kept[#kept + 1] = sp end end
+      S.setpieces = kept
     end
   end
   for _, sp in ipairs(S.setpieces) do
@@ -654,7 +740,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
         if gy and (base == nil or gy < base) then base = gy end
       end
     end
-    base = base or 0
+    base = sp.level or base or 0
     local wx, wz = sp.ox * 16, sp.oy * 16
     if sp.name == "tree" then
       local nudged = false
@@ -823,6 +909,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       local cx, cy = k % 8192, math.floor(k / 8192)
       local ns = cell.steps == "ns"
       local h0, h1, a, b = flight(cx, cy, cell.steps)
+      if cell.ends then h0, h1 = cell.ends[1], cell.ends[2] end
       local at, n = (ns and cy or cx) - a, (b - a + 1) * 4
       local wx, wz = cx * 16, cy * 16
       local low = math.min(h0, h1)
@@ -911,7 +998,9 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       -- stood at 32 over a meadow at 0, a pale slab beside the path.
       local function beside(nx, ny, tx0, ty0, tx1, ty1)
         if cell.mesa and not ledgeH then
-          return (not bankAtC(nx, ny)) and 0 or nil
+          local c = bankAtC(nx, ny)
+          if c and c.ends and nx == cx then return ny > cy and c.ends[1] or c.ends[2] end      -- the top of a flight, or its foot
+          return (not c) and 0 or nil
         end
         return across(nx, ny, tx0, ty0, tx1, ty1)
       end
@@ -938,6 +1027,8 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       local bS = S.bankCells[(cy + 1) * 8192 + cx]
       local bW = S.bankCells[cy * 8192 + cx - 1]
       local bE = S.bankCells[cy * 8192 + cx + 1]
+      if bN and bN.ends then bN = nil end      -- (no crest across the head of a flight)
+      if bS and bS.ends then bS = nil end
       if bN then Nm = Nm + lift end
       if bS then Sm = Sm + lift end
       if bW then Wm = Wm + lift end
@@ -946,6 +1037,8 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       -- A RIDGE TWO CELLS WIDE IS ONE RIDGE: a corner with nothing but ridge round it is up with the crests beside it (left
       -- at the floor, Vermilion's double ridge ran as a row of teeth).
       local function inner(dx, dy)
+        local v = S.bankCells[(cy + dy) * 8192 + cx]
+        if v and v.ends then return false end
         return S.bankCells[cy * 8192 + cx + dx] and S.bankCells[(cy + dy) * 8192 + cx] and S.bankCells[(cy + dy) * 8192 + cx + dx]
       end
       if inner(-1, -1) then NW = NW + lift end
@@ -961,7 +1054,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       if cell.mesa and not ledgeH then
         local function thick(x, y)
           local c = bankAtC(x, y)
-          if not (c and c.mesa) then return false end
+          if not (c and c.mesa) or c.low then return false end      -- (`low`: a drawn border, never a plateau, however it winds)
           local n = 0
           for dy = -1, 1 do for dx = -1, 1 do
             if (dx ~= 0 or dy ~= 0) and bankAtC(x + dx, y + dy) then n = n + 1 end
@@ -993,7 +1086,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
             for k2, v2 in pairs(old) do nu[k2] = v2 end
             nu.base = 0
             -- the height the map's border apron meets at a mountain edge: the plateau, not the cliff's wall height
-            nu.h = Hh[2][2]
+            nu.h = cell.low and 0 or Hh[2][2]
             S.shapeAt[tk] = nu
           end
         end end
@@ -1015,7 +1108,8 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           local c3, u3, v3 = vtx(qy + 1, qx + 1)
           local c4, u4, v4 = vtx(qy + 1, qx)
           quads[#quads + 1] = { c1, c2, c3, c4, uv = { { u1, v1 }, { u2, v2 }, { u3, v3 }, { u4, v4 } },
-                                shade = shadeOf(c1, c2, c3) }
+                                -- (a level cell -- a flower bed -- is lit like the meadow round it, or the bed is a chequerboard)
+                                shade = (c1[2] == c2[2] and c1[2] == c3[2] and c1[2] == c4[2]) and 1.0 or shadeOf(c1, c2, c3) }
           tris = tris + 2
         end
       end
@@ -1202,6 +1296,17 @@ function M.planInterior(kindAt, W, H)
     end
     for r = s.a, e do taken[key(s.cx, r)] = true end
     plan.walls[#plan.walls + 1] = { cx = s.cx, a = s.a, e = e, b = s.b, wl = s.wl, ext = e > s.wl or nil, l0 = (e ~= e0) and e0 or nil }
+    -- A COUNTER THAT ENDS AGAINST THE WALL (the nurse's booth) hid the wall's last row: its column stood one cell further back than its
+    -- neighbours and left a black hole at each corner of the booth.  The slab stands on the run's line, in the art of the nearest whole column.
+    if e < s.wl and k(s.cx, e + 1) == "counter" and not (plan.walls[#plan.walls].ext) then
+      for d = 1, 4 do
+        for _, q in ipairs(segs) do
+          if q.a == s.a and q.wl == s.wl and q.b == q.wl and math.abs(q.cx - s.cx) == d and k(q.cx, q.wl) == "back_wall" and k(q.cx, q.a) == "back_wall" and not plan.walls[#plan.walls].artOf then
+            plan.walls[#plan.walls].artOf, plan.walls[#plan.walls].l0 = q.cx, s.wl
+          end
+        end
+      end
+    end
     -- ONE cell deep: the row just in front of the wall line (a stool or a table
     -- further out is free-standing furniture, not the wall's)
     if e == s.wl then
@@ -1789,7 +1894,7 @@ function M.interior(S, map, x0, x1, y0, y1, phase, ctx)
   end
   -- the south face of column cx at z, wearing the art rows [artTop, artBot) of
   -- that column 1:1 (artBot at the floor), cut on the 8 px tile grid
-  local function artFace(cx, z, base, artTop, artBot, fromH)
+  local function artFace(cx, z, base, artTop, artBot, fromH, artOf)
     local x0 = cx * 16
     local hidden = artBot - (fromH or 0)       -- art rows at or below this are behind what stands in front
     local y = artTop
@@ -1798,7 +1903,7 @@ function M.interior(S, map, x0, x1, y0, y1, phase, ctx)
       local cy = math.floor(y / 16)
       local py0, py1 = y - cy * 16, yn - cy * 16
       local qy = math.floor(py0 / 8)
-      local mt = metaAt(cx, cy)
+      local mt = metaAt(artOf or cx, cy)
       if mt then
         local hTop, hBot = base + (artBot - y), base + (artBot - yn)
         for q = 0, 1 do
@@ -1841,7 +1946,8 @@ function M.interior(S, map, x0, x1, y0, y1, phase, ctx)
       else
         column(w.cx, line, front - WALL_T, front - rel, base, wh, w.top, true)
       end
-      artFace(w.cx, front - rel, base, artFront - wh, artFront, hAt[hk(w.cx, line + 1)] or 0, artFront)
+      if w.artOf then artFront = front end
+      artFace(w.cx, front - rel, base, artFront - wh, artFront, hAt[hk(w.cx, line + 1)] or 0, w.artOf)
       -- the returns of the recess: the neighbouring wall's side faces, 2 px deep, wearing the cap colour
       if rel > 0 then
         local x0, x1 = w.cx * 16, w.cx * 16 + 16
