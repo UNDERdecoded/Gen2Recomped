@@ -49,7 +49,8 @@ local DOOR = { 457, 741, 71 }   -- Pallet's house door: the art id and the engin
 -- the player could step into among the crowns.  These are the Phase 1
 -- `grass` labels minus tall grass (src/import/adventure_red_3d/TileLabels.lua);
 -- the test asserts the list is a subset of them.
-local FLOOR = { 1, 2, 3, 5, 6, 13, 14, 21, 22, 23, 29, 30, 31, 37, 38, 39, 89,
+-- (nor 89, the grass under a cliff's foot: its brown line ran across the ground under a whole wood)
+local FLOOR = { 1, 2, 3, 5, 6, 13, 14, 21, 22, 23, 29, 30, 31, 37, 38, 39,
                 769, 770, 771, 772 }
 -- INTERIOR FLOORS (Phase 12c), from the Phase 12a interior labels of primary 02D4BB4: the wood a
 -- claimed cell is painted with, and the rug the TV stands on.  The C74 additions are Red's room's
@@ -204,6 +205,46 @@ do
   thing('02D5004', 'tree', 'autumn', { { 0, 0, { 650 } }, { -1, 0, { 649 } }, { 1, 0, { 651 } },
     { -1, -1, T3[1], loose = 1 }, { 0, -1, T3[2], loose = 1 }, { 1, -1, T3[3], loose = 1 },
     { -1, 1, T3[1], loose = 1 }, { 0, 1, T3[2], loose = 1 }, { 1, 1, T3[3], loose = 1 } }, { origin = { -1, 0 } })
+end
+-- trees on a town's paving (Saffron, Pewter): one pair of cells per tree, the row between two trees shared
+do
+  thing('02D4ADC', 'tree', 'tree_slate', { { 0, 0, { 753, 796 } }, { 1, 0, { 754 } }, { 0, -1, { 752, 781, 797 }, loose = 1 }, { 1, -1, { 751, 783 }, loose = 1 },
+    { 0, 1, { 779, 781, 797 }, loose = 1 }, { 1, 1, { 780, 783 }, loose = 1 } }, { home = 710 })
+  thing('02D4ADC', 'bush', 'bush', { { 0, 0, { 755, 786 } }, { 0, 1, { 785 }, loose = 1 } }, { home = 710 })
+  -- the same red mailbox in front of the houses there
+  thing('02D4ADC', 'mailbox', 'mailbox', { { 0, 0, { 719 } }, { 0, 1, { 718 } } }, { home = 710 })
+  thing('02D4ADC', 'mailbox', 'mailbox2', { { 0, 0, { 827 } }, { 0, 1, { 828 } } }, { home = 710 })
+  thing('02D4B9C', 'mailbox', 'mailbox', { { 0, 0, { 843 } }, { 0, 1, { 842 } } }, { home = 650 })
+  -- Pewter's slate-roofed house
+  for _, d in ipairs({ { 'house_slate2', { 829 } }, { 'house_slate', { 681, 71, 214, 457, 736, 741, 742, 749 } } }) do
+    local c = {}
+    for y, row in ipairs({ { { 648, 652, 788 }, { 649, 654 }, { 650, 660 }, { 651, 662 } }, { { 656, 790, 799 }, 657, 658, 659 }, { 664, 665, 666, 667 }, { 672, 673, 674, 675 }, { 680, 0, 682, 683 } }) do
+      for x, id in ipairs(row) do c[#c + 1] = id == 0 and { 1, 4, d[2] } or { x - 1, y - 1, type(id) == 'table' and id or { id }, loose = y == 1 and 1 or nil } end
+    end
+    thing('02D4ADC', 'house', d[1], c, { home = 710 })
+  end
+  -- single trees whose cells are drawn differently from the common ones: over tall grass, on Vermilion's paving; and a bush by the water
+  thing('02D4AF4', 'tree', 'tree', { { 0, 0, { 772 } }, { 1, 0, { 774 } }, { 0, 1, { 35, 9 }, loose = 1 }, { 1, 1, { 36, 10 }, loose = 1 } }, { home = 1 })
+  thing('02D4AF4', 'bush', 'bush', { { 0, 0, { 656 } } }, { home = 1 })
+  thing('02D4B24', 'tree', 'tree', { { 0, 0, { 734 } }, { 1, 0, { 735 } }, { 0, -1, { 726 }, loose = 1 }, { 1, -1, { 727 }, loose = 1 }, { 0, 1, { 9, 35 }, loose = 1 }, { 1, 1, { 10, 36 }, loose = 1 } },
+    { home = { [726] = 713, [727] = 713, [734] = 1, [735] = 1, [9] = 1, [10] = 1, [35] = 1, [36] = 1 } })
+  -- Fuchsia's and the Safari Zone's: a trunk drawn against the cliff's foot, and the right half beside a fold of the map
+  local l, r = { 9, 16, 19, 32, 35, 42 }, { 10, 20, 24, 33, 36, 43, 761 }
+  for _, c in ipairs({ { { 667 }, { 668 } }, { { 27 }, { 760 } } }) do
+    thing('02D4B54', 'tree', 'tree', { { 0, 0, c[1] }, { 1, 0, c[2] }, { 0, -1, l, loose = 1 }, { 1, -1, r, loose = 1 }, { 0, 1, l, loose = 1 }, { 1, 1, r, loose = 1 } }, { home = 1 })
+  end
+  local up, down = { { 832, 852 }, { 772, 844 } }, { { 848, 852 }, { 849, 844 } }
+  thing('02D4B9C', 'tree', 'tree_paved', { { 0, 0, { 840 } }, { 1, 0, { 841 } }, { 0, -1, up[1], loose = 1 }, { 1, -1, up[2], loose = 1 },
+    { 0, 1, down[1], loose = 1 }, { 1, 1, down[2], loose = 1 } }, { home = 650 })
+end
+-- SAFFRON'S BLUE RAILINGS: arches from the front, and the same ones end-on along a cell's side.  `home` = what each is drawn standing on
+for _, r in ipairs({ { 'rail_arch', { [685] = 650, [663] = 1, [671] = 649, [679] = 651, [708] = 1 } },
+                     { 'rail_arch_ld', { [684] = 650, [710] = 1 } }, { 'rail_arch_rd', { [686] = 650, [693] = 1 } },
+                     { 'rail_arch_lu', { [700] = 650 } }, { 'rail_arch_ru', { [702] = 650, [709] = 1 } },
+                     { 'rail_l', { [692] = 650, [703] = 642 } }, { 'rail_l_top', { [675] = 650, [648] = 642 } }, { 'rail_l_end', { [687] = 650 } },
+                     { 'rail_r', { [694] = 650, [701] = 1 } }, { 'rail_r_top', { [683] = 650, [640] = 642, [711] = 1 } }, { 'rail_r_end', { [695] = 650 } } }) do
+  local ids = {}; for id in pairs(r[2]) do ids[#ids + 1] = id end; table.sort(ids)
+  thing('02D4B9C', 'fence', r[1], { { 0, 0, ids } }, { home = r[2] })
 end
 -- the dark grid's crystal flames, and its glowing vines, which are drawn on the ground
 thing('08A873C', 'flame', 'flame', { { 0, 0, { 704, 727, 754 } }, { 0, -1, { 696, 719, 746 }, loose = 1 } })
@@ -642,6 +683,9 @@ do
       out[#out + 1] = a; out[#out + 1] = b
     else out[#out + 1] = q end
   end
+  -- a row of trees along the water's edge: their tips are drawn on the shore above (175 181), their bodies are cells of their own
+  table.insert(out, 1, { name = 'tree', model = 'tree', origin = { 0, 0 }, home = 1, match = { { 0, 0, { 182 } }, { 1, 0, { 183 } } },
+    claim = { { 0, 0, { 182 } }, { 1, 0, { 183 } }, { 0, 1, { 9, 35 } }, { 1, 1, { 10, 36 } } } })
   T.primaries["02D4A94"].setpieces = out
 end
 -- THE SAME GYM IN THE OTHER NINE CITIES: four rows 444..479 of the primary's own art under a roof edge that differs from
@@ -757,18 +801,19 @@ do
   do
     local h
     for _, q in ipairs(a) do if q.name == 'house' and q.model == 'house' then h = q; break end end
-    local function town(secondary, alts, model)
-      local q = { name = 'house', model = model, secondary = secondary, match = {}, claim = {}, origin = h.origin }
+    -- (`home`: the paving under it, where both its lower corners are drawn on that paving; the plain ones stay with the house on grass)
+    local function town(secondary, alts, model, home)
+      local q = { name = 'house', model = model, secondary = secondary, match = {}, claim = {}, origin = h.origin, home = home }
       for _, k in ipairs({ 'match', 'claim' }) do for i, c in ipairs(h[k]) do
         local ids = {}; for _, id in ipairs(c[3]) do ids[#ids + 1] = id end
-        for _, x in ipairs(alts) do if x[1] == c[1] and x[2] == c[2] then for j = 3, #x do ids[#ids + 1] = x[j] end end end
+        for _, x in ipairs(alts) do if x[1] == c[1] and x[2] == c[2] then if home and c[2] == 3 then ids = {} end; for j = 3, #x do ids[#ids + 1] = x[j] end end end
         if c[1] == 0 and c[2] == 3 then ids = model == 'house_shut' and { 458 } or ids end
         q[k][i] = { c[1], c[2], ids }
       end end
       table.insert(a, 1, q)
     end
     for _, m in ipairs({ 'house', 'house_shut' }) do
-      town({ '02D4B9C' }, { { -1, 0, 833 }, { 2, 0, 834 }, { -1, 2, 829 }, { 2, 2, 835 }, { -1, 3, 837 }, { 2, 3, 836 } }, m)
+      for _, home in ipairs({ false, 650 }) do town({ '02D4B9C' }, { { -1, 0, 833 }, { 2, 0, 834 }, { -1, 2, 829 }, { 2, 2, 835 }, { -1, 3, 837 }, { 2, 3, 836 } }, m, home or nil) end
       town({ '02D4ADC' }, { { -1, 0, 742 }, { 2, 0, 756 }, { -1, 2, 747 }, { 2, 2, 749 }, { -1, 3, 748 }, { 2, 3, 750 } }, m)
     end
     town(nil, { { -1, 0, 432 }, { 2, 0, 435 } }, 'house_shut')
@@ -847,7 +892,7 @@ end
 table.insert(T.primaries['02D4A94'].setpieces, 1, { name = 'gymsign', model = 'gymsign', anyFloor = true, match = { { 0, 0, { 215 } }, { 0, 1, { 223 } } },
                                                    claim = { { 0, 0, { 215 } }, { 0, 1, { 223 } } }, origin = { 0, 0 } })
 -- (it and the mailbox are drawn on grass; beside a road they took the road's edge for their floor)
-for _, q in ipairs(T.primaries['02D4A94'].setpieces) do if q.name == 'gymsign' or q.name == 'mailbox' then q.home = 1 end end
+for _, q in ipairs(T.primaries['02D4A94'].setpieces) do if not q.home and (q.name == 'gymsign' or q.name == 'mailbox') then q.home = 1 end end
 -- CELADON'S OWN BUILDINGS (secondary 02D4B3C, on either outdoor primary)
 do
   local function rows(from, w, h, swap) local o = {}; for y = 0, h - 1 do o[y + 1] = {}; for x = 0, w - 1 do local id = from + y * 8 + x; o[y + 1][x + 1] = swap[id] or id end end return o end
