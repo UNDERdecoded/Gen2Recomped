@@ -39,6 +39,7 @@ local Gen3StartMenu = {}
 Gen3StartMenu.__index = Gen3StartMenu
 
 local GBA_W, GBA_H = 240, 160
+local FIRERED_HELP_TUTORIAL = "fireredStartMenu"
 
 -- RECONSTRUCTED, not derived: the window sits in the top-left corner, and
 -- rows are two tiles apart like every other list on this cartridge.
@@ -113,6 +114,9 @@ local function rowEnabled(game, key)
     local ok, Flags = pcall(require, "src.script.Flags")
     return ok and Flags.hasPokedex(save) or false
   elseif key == "pokemon" then
+    -- Adventure Red clears FLAG_SYS_POKEMON_GET ($828, the flag BuildStartMenu
+    -- 0806EDB0 asks) while the player is somebody else, e.g. Green in Green's Tale.
+    if require("src.core.GameVersion").get() == "adventure_red" and (save.flags or {}).FLAG_G3_0828 ~= true then return false end
     return #(save.party or {}) > 0
   elseif key == "pokenav" then
     -- THE KEY WAS UNREACHABLE.  Gen 3 flags are spelled FLAG_G3_%04X here --
@@ -211,7 +215,8 @@ function Gen3StartMenu:markHelpSeen(key)
   if not key or self.seenHelp[key] then return end
   self.seenHelp[key] = true
   if self.helpRowKey == key then self.helpRowKey = nil end
-
+  -- Keep the current process in sync immediately; the dedicated writer also
+  -- reloads options.lua first so stale option snapshots cannot lose this bit.
   local save = self.game.save
   if save then
     if type(save.options) ~= "table" then save.options = {} end
@@ -246,7 +251,6 @@ function Gen3StartMenu:markCurrentHelpSeen()
 end
 
 local function sameRows(_, rows) return rows end
-
 -- The eight cartridge rows, plus the one this port adds.
 --
 -- MODS is not Emerald's and never will be, but it is the only way into the
@@ -298,6 +302,13 @@ function Gen3StartMenu:buildRows(game, labels, playerName)
   if #((game.save or {}).party or {}) > 0 then
     insertBeforeExit({ label = Strings("LINK"), key = "link",
                        help = Strings("Trade or battle\nwith a friend, by code or on your network.") })
+  end
+  -- ADVENTURE RED'S JOURNAL: the chapter being played and what to do next (src/ui/ArJournal.lua)
+  if require("src.world.ArQol").active() then
+    insertBeforeExit({ label = Strings("Journal"), key = "journal", screen = "ArJournal",
+                       help = Strings("See how far the story is\nand what to do next.") })
+    insertBeforeExit({ label = Strings("Finder"), key = "finder", screen = "ArFinder",
+                       help = Strings("See which wild Pokémon\nlive around you.") })
   end
   -- FireRed's help bar describes each row; remember which cartridge row
   -- each one is
@@ -682,6 +693,10 @@ function Gen3StartMenu:drawFireRed(record)
     self.displayedHelpKey = row.key
   else
     self.displayedHelpKey = nil
+  end
+
+  if require("src.world.ArQol").active() then
+    require("src.ui.ArClock").draw(self.game)
   end
 
   local n = #self.rows

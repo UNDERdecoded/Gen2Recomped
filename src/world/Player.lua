@@ -128,6 +128,13 @@ function Player.new(data, cx, cy, facing)
       -- is 8px above the cell (32 tall, feet on the cell) and the shadow's
       -- centre is (32/2 - 4) below that
       self.shadowImg, self.shadowGen3 = img, -4
+      if GameVersion.get() == "adventure_red" then
+        -- FldEff_Shadow: centre = owner centre + (32/2 - 4).  A Gen 3 object
+        -- has no cell bias, so the owner's centre is the cell top and the
+        -- 16x8 shadow's top is 8 below it -- its bottom row on the feet, as
+        -- the native capture shows.
+        self.shadowGen3 = 8
+      end
     end
   end
   -- FishingAnim (engine/overworld/player_animations.asm) patches tiles
@@ -775,6 +782,7 @@ function Player:update()
   -- not love.draw's display refresh (issue #4: >59fps ended early).
   if self.hopFrames and self.hopFrames > 0 then
     self.hopFrames = self.hopFrames - 1
+    if self.hopFrames == 0 then self.hopArc = nil end
   end
   if self.turnTimer > 0 then
     self.turnTimer = self.turnTimer - 1
@@ -917,19 +925,32 @@ end
 function Player:pose()
   local px, py = self.px, self.py
   local hopping = false
+  local hopPhase
   -- ledge hops arc (set for 2 cells by the ledge handler); surfing bobs
   if self.hopFrames and self.hopFrames > 0 then
     local total = self.hopTotal or 32
     -- update runs before draw, so remaining N means N steps already
     -- consumed this hop → t matches the old draw-side post-decrement phase
-    local t = 1 - self.hopFrames / total
-    -- Gen 4: the cartridge's jump table in world units, drawn up by what
-    -- that height is under the camera now drawing (src/world/Gen4Jump.lua)
-    local lift = require("src.world.Gen4Jump").flatLift(self)
-    if lift then
-      py = py - lift
+    if self.hopArc then
+      -- a cartridge jump table (e.g. FireRed's sJumpY_High for an in-place
+      -- jump), one entry per frame of the hop.  update() has already taken
+      -- this frame off, so the first drawn frame is entry 0
+      -- (DoJumpSpriteMovement: y2 = table[timer], then timer++).
+      local i = total - self.hopFrames - 1
+      py = py + (self.hopArc[i] or 0)
+      -- InitJumpRegular starts the walk animation (SetStepAnim...), so the
+      -- legs take one step: the stepping frame for 8, then standing
+      hopPhase = (i < 8) and 1 or 0
     else
-      py = py - math.floor(10 * math.sin(t * math.pi) + 0.5)
+      local t = 1 - self.hopFrames / total
+      -- Gen 4: the cartridge's jump table in world units, drawn up by what
+      -- that height is under the camera now drawing (src/world/Gen4Jump.lua)
+      local lift = require("src.world.Gen4Jump").flatLift(self)
+      if lift then
+        py = py - lift
+      else
+        py = py - math.floor(10 * math.sin(t * math.pi) + 0.5)
+      end
     end
     hopping = true
   elseif self.acroBike and self.acroTrick == "hop" then
@@ -967,7 +988,7 @@ function Player:pose()
     py = py + (self.bobTimer < 16 and 0 or 1)
   end
   local facing = self.facing
-  local phase = self:walkPhase()
+  local phase = hopPhase or self:walkPhase()
   -- a held animation (Gen 4's PauseAnimation movement action, NPC:pose's
   -- `sliding`): the standing frame through the walk
   if self.sliding then phase = 0 end

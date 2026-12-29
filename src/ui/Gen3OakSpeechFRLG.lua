@@ -592,8 +592,11 @@ function Speech:drawPikachu()
   drawLines((self.rec.pikachuPages or {})[self.page], 11, 37, 14, DARK, LIGHT,
             self.textAlpha)
   self:drawTopBar()
-  -- the body animates between two frames; the ears and eyes ride its frame
-  local frame = math.floor(self.pikaTimer / 30) % 2
+  self:drawPikachuAt(math.floor(self.pikaTimer / 30) % 2)
+end
+
+-- The three sprites of the page's Pikachu.  The body animates between two frames; the ears and eyes ride its frame.
+function Speech:drawPikachuAt(frame)
   local function sheet(key, x, y)
     local img, rec = self:image(key)
     if not img then return end

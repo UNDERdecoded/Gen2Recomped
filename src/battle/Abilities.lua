@@ -700,6 +700,8 @@ Abilities.FORECAST_TYPE = FORECAST_TYPE
 -- around the questions above and gated on the cartridge's generation
 -- (src/battle/Gen45Abilities.lua)
 require("src.battle.Gen45Abilities").install(Abilities)
+-- ...and Adventure Red's own, over both (src/battle/AdventureRedAbilities.lua)
+require("src.battle.AdventureRedAbilities").install(Abilities)
 -- round 132: Polished's contact-ability odds by the ROM (src/battle/Gen2PolishedContact132.lua)
 pcall(function() require("src.battle.Gen2PolishedContact132").install(Abilities) end)
 

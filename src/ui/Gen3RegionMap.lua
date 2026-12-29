@@ -188,6 +188,7 @@ function Gen3RegionMap.new(game, opts)
     fly = opts.fly and true or false,
     onFly = opts.onFly,
     onCancel = opts.onCancel,
+    atSection = opts.at,
     places = places(game),
     blink = 0,
   }, Gen3RegionMap)
@@ -511,6 +512,10 @@ end
 function Gen3RegionMap:initFireRed(frlg)
   self.frlg = frlg
   self.page = "kanto"
+  if require("src.world.ArQol").active() then   -- open on the place the player stands in, with the head on it
+    local map = self.game.overworld and self.game.overworld.map
+    self.here = map and map.def and tonumber(map.def.regionMapSection)
+  end
   local here = self.here
   local found
   for _, page in ipairs(FRLG_PAGES) do
@@ -536,6 +541,19 @@ function Gen3RegionMap:initFireRed(frlg)
   end
   self.canZoom = false
   self.frlgImages = {}
+  -- ADVENTURE RED: where the story goes on, and the place the journal asked for (opts.at)
+  if require("src.world.ArQol").active() and not self.area then
+    local goal = self.atSection or require("src.world.AdventureRedJournal").goal(self.game.save)
+    local grid = goal and frlg.sections.kanto
+    for layer = 1, grid and 2 or 0 do
+      for y = 1, FRLG_H do
+        for x = 1, FRLG_W do
+          if not self.goalAt and grid[layer] and grid[layer][y][x] == goal then self.goalAt = { x = x - 1, y = y - 1 } end
+        end
+      end
+    end
+    if self.goalAt and self.atSection then self.page = "kanto"; self.cx, self.cy = self.goalAt.x, self.goalAt.y end
+  end
   return self
 end
 
@@ -678,6 +696,14 @@ function Gen3RegionMap:drawFireRed()
   local icon = self:frlgImage((player and player.gender == "girl") and "icon_leaf" or "icon_red")
   if icon and self.iconAt and not self.area and (self.playerPage or "kanto") == self.page then
     g.draw(icon, 8 * self.iconAt.x + 28, 8 * self.iconAt.y + 28)
+  end
+  -- ...and a flag bobbing where the story goes on
+  if self.goalAt and self.page == "kanto" then
+    local x, y = 8 * self.goalAt.x + 36, 8 * self.goalAt.y + 30 - math.floor(self.blink / 15) % 2
+    local S = require("src.ui.ArStyle")
+    S.rect({ 0.12, 0.10, 0.16 }, x - 2, y - 8, 3, 14); S.rect({ 0.12, 0.10, 0.16 }, x, y - 9, 11, 9)
+    S.rect(S.WHITE, x - 1, y - 7, 1, 12); S.rect({ 0.93, 0.22, 0.20 }, x, y - 8, 9, 7); S.rect({ 1, 0.55, 0.45 }, x, y - 8, 9, 2)
+    g.setColor(1, 1, 1, 1)
   end
   -- the SWITCH button, once the Sevii pages are earned
   if self:frlgCanSwitch() then

@@ -320,8 +320,29 @@ Gen3ScriptOps.ON_WARP_INTO_MAP_TABLE = 4
 
 Gen3ScriptOps.OPCODE_COUNT = 228
 
-function Gen3ScriptOps.commandsFor(_version)
-  return Gen3ScriptOps.COMMANDS
+Gen3ScriptOps.RETAIL_SPEC = {
+  commands = Gen3ScriptOps.COMMANDS,
+  trainerBattleLength = Gen3ScriptOps.TRAINER_BATTLE_LENGTH,
+  trainerBattleScriptSlot = Gen3ScriptOps.TRAINER_BATTLE_SCRIPT_SLOT,
+  trainerBattleCantSlot = Gen3ScriptOps.TRAINER_BATTLE_CANT_SLOT,
+  terminators = Gen3ScriptOps.TERMINATORS,
+  warpYield = Gen3ScriptOps.WARP_YIELD,
+}
+
+local function versionId(version)
+  if type(version) == "table" then return version.id end
+  return version
+end
+
+function Gen3ScriptOps.specFor(version)
+  if versionId(version) == "adventure_red" then
+    return require("src.import.AdventureRedScriptOps").spec
+  end
+  return Gen3ScriptOps.RETAIL_SPEC
+end
+
+function Gen3ScriptOps.commandsFor(version)
+  return Gen3ScriptOps.specFor(version).commands
 end
 
 -- ---------------------------------------------------------------------------
@@ -497,6 +518,12 @@ Gen3ScriptOps.MOVEMENT_ACTIONS_FRLG = (function()
 end)()
 
 function Gen3ScriptOps.movementName(id, frlg)
+  if frlg == "adventure_red"
+     or (type(frlg) == "table" and frlg.id == "adventure_red") then
+    local profile = require("src.import.AdventureRedScriptOps")
+    local named = profile.movementActions and profile.movementActions[id]
+    if named then return named end
+  end
   local t = frlg and Gen3ScriptOps.MOVEMENT_ACTIONS_FRLG
             or Gen3ScriptOps.MOVEMENT_ACTIONS
   return t[id] or ("movement_%02X"):format(id)

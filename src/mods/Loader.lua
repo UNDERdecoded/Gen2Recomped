@@ -893,6 +893,10 @@ function Loader:_api(mod)
     -- a deep copy: what a mod does to its own view never reaches the loader
     manifest = Merge.deepCopy(mod.manifest),
     content = {},
+    -- Versioned cartridge identities are read-only to mods. They are
+    -- intentionally separate from writable registry content so a sprite pack
+    -- cannot silently redefine story phase or collision semantics.
+    contentManifest = nil,
     exports = {},
     DELETE = Registry.DELETE,
     events = {
@@ -1143,6 +1147,23 @@ function Loader:_api(mod)
     world = module.new(game, modId)
     return world
   end })
+  do
+    local game
+    if loader.game then
+      game = loader.game
+    else
+      local okGame, resolved = pcall(function() return loader:_game() end)
+      if okGame then game = resolved end
+    end
+    -- Give each mod its own snapshot. The resolver is read-only with respect
+    -- to the engine even when a mod mutates the returned table locally.
+    api.contentManifest = game and game.data and Merge.deepCopy(game.data.adventureRedContent) or nil
+    function api:resolveContent(namespace, id)
+      local Content = engineRequire("src.import.AdventureRedContent")
+      if not self.contentManifest then return nil, "Adventure Red content manifest is unavailable" end
+      return Content.resolve(self.contentManifest, namespace, id)
+    end
+  end
   return api
 end
 

@@ -40,6 +40,7 @@
 
 local Strings = require("src.core.Strings")
 
+local AR = require("src.battle.AdventureRedAbilities")
 local M = {}
 local floor = math.floor
 
@@ -340,6 +341,7 @@ end
 
 -- BattleState:abilitySwitchInEffect for the kinds this file adds
 function M.switchInEffect(battle, battler, act)
+  if act.kind == "download" and AR.active() then AR.download(battle, battler) return true end
   if act.kind == "download" then
     local def, spdef = 0, 0
     local G4D = require("src.battle.Gen4Damage")
@@ -377,6 +379,7 @@ end
 -- BattleState:abilityEndOfTurn, before the single Abilities.endOfTurn act:
 -- Slow Start's countdown and Bad Dreams
 function M.endOfTurn(battle, battler)
+  if AR.active() and battler and battler.mon and battler.mon.hp > 0 then return AR.endOfTurn(battle, battler) end
   if not g4plus() or not (battler and battler.mon and battler.mon.hp > 0) then return end
   local ab = of(battler)
   if ab == "SLOW_START" and (battler.g4SlowStart or 0) > 0
@@ -400,6 +403,7 @@ end
 
 -- BattleState:abilityAbsorb's "boost" kind (Motor Drive, Lightning Rod...)
 function M.absorbBoost(battle, target, act)
+  if AR.active() then return AR.absorb(battle, target, act) end
   battle:sayNext(Strings("%s's\n%s!", who(target), label(act.ability)))
   stage(battle, target, act.stat, 1)
   return true
@@ -486,6 +490,7 @@ end
 
 -- REGENERATOR (INFERRED): a third back on the way out
 function M.onSwitchOut(battle, b)
+  if AR.active() and b and b.mon then return AR.leaves(b) end
   if g5() and b and b.mon and b.mon.hp > 0 and of(b) == "REGENERATOR" then
     b.mon.hp = math.min(maxHP(b), b.mon.hp + floor(maxHP(b) / 3))
   end
@@ -502,7 +507,7 @@ end
 
 -- SKILL LINK: a 2-5 move always hits five times
 function M.skillLink(user, dist)
-  if g4plus() and of(user) == "SKILL_LINK" and type(dist) == "table" and #dist > 0 then
+  if (g4plus() or AR.active()) and of(user) == "SKILL_LINK" and type(dist) == "table" and #dist > 0 then
     local best = 0
     for _, n in ipairs(dist) do if n > best then best = n end end
     return best
@@ -512,6 +517,7 @@ end
 
 -- POISON HEAL: an eighth back instead of the poison's bite; nil = not it
 function M.poisonHeal(battler)
+  if AR.active() then return AR.residual(battler, "PSN") end
   if not g4plus() or of(battler) ~= "POISON_HEAL" then return nil end
   local mon = battler.mon
   if mon.hp >= maxHP(battler) then return {} end
@@ -734,9 +740,12 @@ function M.accuracy3(battle, move, user, target, accuracyRaw)
   if dab == "SAND_VEIL" and weatherOf(battle) == "SANDSTORM" then hitRate = floor(hitRate * 80 / 100) end
   local mtype = norm(move.type)
   local physical = not require("src.battle.Gen4Damage").GEN3_SPECIAL[mtype]
+  if move.category and require("src.core.GameVersion").get() == "adventure_red" then physical = move.category == "physical" end
   if aab == "HUSTLE" and physical then hitRate = floor(hitRate * 80 / 100) end
   local e, p = require("src.battle.HoldItems").effectOf(target)
   if e == "EVASION_UP" then hitRate = floor(hitRate * (100 - (p or 0)) / 100) end
+  hitRate = AR.hitRate(battle, move, user, target, hitRate)
+  if not hitRate then return true end
   local rng = (battle and battle.rng) or love.math.random
   return rng(1, 100) <= hitRate
 end

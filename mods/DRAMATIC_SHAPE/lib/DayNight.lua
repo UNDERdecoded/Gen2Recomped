@@ -284,8 +284,37 @@ end
 local tintCache = { key = nil, tint = nil }
 local NEUTRAL = { 1, 1, 1 }
 
+local baseTint
+
+-- Adventure Red's rain darkens the field: FireRed's WEATHER_RAIN applies gamma
+-- level 3 (13/16 of each channel) to the field palettes, so the flat world is
+-- darker in the rain (src/world/AdventureRedDayNight.lua).  The voxel world is
+-- multiplied by the same factor, whatever hour the dial shows.
+local RAIN_GAMMA = 13 / 16
+local rainTint = { 0, 0, 0 }
+
+function DayNight.raining()
+  if not DayNight.isAdventureRed() then return false end
+  local G = package.loaded["src.core.Game"]
+  return type(G) == "table" and G.save ~= nil
+         and tonumber(G.save.gen3WeatherActive) == 3
+end
+
 function DayNight.tint(outdoor, t)
+  local base = baseTint(outdoor, t)
+  if not outdoor or not DayNight.raining() then return base end
+  rainTint[1], rainTint[2], rainTint[3] =
+    base[1] * RAIN_GAMMA, base[2] * RAIN_GAMMA, base[3] * RAIN_GAMMA
+  return rainTint
+end
+
+baseTint = function(outdoor, t)
   if not outdoor then return NEUTRAL end
+  if (DayNight.setting:get() or "day") == "sync" and DayNight.isAdventureRed() then
+    local okD, ARD = pcall(require, "src.world.AdventureRedDayNight")
+    local stage = okD and ARD and ARD.stageForHour and ARD.stageForHour(DayNight.hours())
+    return DayNight.AR_TINTS[stage] or NEUTRAL
+  end
   t = t or DayNight.time()
   local key = math.floor(t % DayNight.CYCLE)
   if tintCache.key ~= key then
@@ -326,10 +355,32 @@ local function mode()
   return DayNight.setting:get() or "day"
 end
 
+-- ADVENTURE RED keeps the cartridge's own day/night: the patched ROM tints the
+-- field by the PC's hour in five steps (src/world/AdventureRedDayNight.lua: night
+-- keeps blue, dawn keeps green and blue, day is untinted, sunset keeps red, dusk
+-- keeps red and blue; every other channel is halved).  The voxel world follows
+-- the SAME stage and the same multiply, so 2D and 3D are one evening; the sun,
+-- moon and sky still ride the continuous dial.
+function DayNight.isAdventureRed()
+  local ok, GV = pcall(require, "src.core.GameVersion")
+  return ok and GV and GV.get and GV.get() == "adventure_red" or false
+end
+
+DayNight.AR_TINTS = {
+  night = { 0.5, 0.5, 1.0 }, dawn = { 0.5, 1.0, 1.0 }, sunset = { 1.0, 0.5, 0.5 },
+  dusk = { 1.0, 0.5, 1.0 }, day = { 1.0, 1.0, 1.0 },
+}
+
 -- Where SYNC reads the real clock: local hours, 0..24 with the minutes as
 -- fraction. A named seam rather than a bare os.date call, so the suite can
 -- hand it a fixed hour.
 function DayNight.hours()
+  -- Adventure Red verification runs pin the hour with POKEPORT_ARC_HOUR (the
+  -- 2D day/night reads it too), so the voxel world must as well
+  if DayNight.isAdventureRed() then
+    local pinned = tonumber(os.getenv("POKEPORT_ARC_HOUR"))
+    if pinned then return pinned % 24 end
+  end
   local d = os.date("*t")
   return d.hour + d.min / 60 + d.sec / 3600
 end

@@ -83,6 +83,8 @@ function DayTint.forFrame(renderer)
   if renderer.worldOverride then return nil end   -- a pipeline drew, and tinted
   if not renderer.worldActive then return nil end -- no world on screen at all
   if not outdoorNow() then return nil end
+  -- Adventure Red's flat world carries the cartridge's own tint already
+  if DayNight.isAdventureRed() then return nil end
   local tint = DayNight.tint(true)
   if not tint then return nil end
   local r, g, b = tint[1] or 1, tint[2] or 1, tint[3] or 1

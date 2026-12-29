@@ -72,6 +72,8 @@ local function gen45HMs(game)
 end
 
 local function hmMoves(game)
+  -- Adventure Red's IsMoveHm (08125A90) answers no for every move: any move can be forgotten
+  if require("src.core.GameVersion").get() == "adventure_red" then return {} end
   local machines = game and game.data and game.data.constants
                    and game.data.constants.machines
   if type(machines) ~= "table" then

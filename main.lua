@@ -16,6 +16,10 @@
 
 local editorMode = os.getenv("POKEPORT_EDITOR") == "1" or POKEPORT_EDITOR_MODE == true
 
+-- Provenance trace (tools/adventure_red/provenance_audit.lua): only a run that
+-- sets POKEPORT_ASSET_LOG loads the hook, so a normal boot is untouched.
+if os.getenv("POKEPORT_ASSET_LOG") then require("src.dev.AssetLog").install() end
+
 -- The pinned engine preview is a separate test channel. Stable self-update
 -- payloads must not replace its runtime compatibility changes underneath it.
 if love.filesystem.getInfo("love12_preview.lua", "file") then
@@ -276,6 +280,11 @@ local function bootGame(version)
   -- data, so data/generated + assets/generated resolve to that version's files.
   local GameVersion = require("src.core.GameVersion")
   GameVersion.set(version or os.getenv("POKEPORT_VERSION") or "red")
+  BootTrace.mark(("bootGame: begin %s"):format(GameVersion.get()))
+  if love.window and love.window.setTitle then
+    pcall(love.window.setTitle, "Starting " ..
+      GameVersion.info().displayName .. "...")
+  end
 
   -- ZELDA (engine "zelda") does not run on Game.lua: src/zelda/ZeldaRuntime
   -- stands in for `Game` and main.lua forwards the same callbacks to it. The
@@ -417,13 +426,19 @@ local function bootGame(version)
     love.window.setTitle(Version.title(
       GameVersion.info().displayName .. " (Gen 1 Recompilation Project)"))
   end
+  BootTrace.mark("bootGame: Game.load begin")
   Game = require("src.core.Game")
   Game:load()
+  BootTrace.mark("bootGame: Game.load complete")
   BootTrace.booted()
   if os.getenv("POKEPORT_AUTOPILOT") then
     autopilot = require("tests.autopilot")
   end
   local driverPath = os.getenv("POKEPORT_DRIVER")
+  -- scripted runs only: POKEPORT_MUTE=1 silences them (master volume 0)
+  if driverPath and os.getenv("POKEPORT_MUTE") == "1" and love.audio then
+    pcall(love.audio.setVolume, 0)
+  end
   if driverPath then
     local fn = assert(loadfile(driverPath))()
     driverCo = coroutine.create(fn)
@@ -500,6 +515,7 @@ end
 -- The music is this side's business, though: it is playing right now, and
 -- the launcher has its own.
 local function returnToLauncher()
+  require("src.core.GcPace").release()   -- Adventure Red paces the collector itself; everything else expects the normal one
   if Importer then return end
   pcall(function() require("src.core.Music").stop() end)
   -- The launcher's bottom-screen shelf starts fresh, and its canvas is not
@@ -827,6 +843,59 @@ function love.draw()
   if bootReport then return drawBootReport() end
   if editorMode then EditorApp.draw() return drawSecondPanel() end
   if TouchEditor then TouchEditor.draw() return drawSecondPanel() end
+  if Importer and os.getenv("POKEPORT_LAUNCHER_CAPTURE") then
+    -- DEV CAPTURE (tools/launcher_capture.ps1): render the launcher offscreen
+    -- on a chosen tab at the window's size, save timed frames (scrolling and
+    -- pressing Play on the way), then quit before the game boots.  Off unless
+    -- the env var is set; works with the display asleep.
+    if not launcherCapture then
+      local sw, sh = (os.getenv("POKEPORT_LAUNCHER_SIZE") or ""):match("^(%d+)x(%d+)$")
+      if sw then love.window.setMode(tonumber(sw), tonumber(sh), { resizable = true }) end
+    end
+    launcherCapture = launcherCapture or { t0 = love.timer.getTime(), done = {} }
+    local C = launcherCapture
+    local w, h = love.graphics.getDimensions()
+    local t = love.timer.getTime() - C.t0
+    if not C.canvas or C.canvas:getWidth() ~= w or C.canvas:getHeight() ~= h then
+      C.canvas = love.graphics.newCanvas(w, h)
+    end
+    local tab = os.getenv("POKEPORT_LAUNCHER_TAB")
+    if tab and tab ~= "" and Importer.tab ~= tab and not C.tabSet then
+      C.tabSet = true
+      Importer:_selectTab(tab)
+    end
+    -- the launcher's rounded cards clip through the stencil buffer
+    love.graphics.setCanvas({ C.canvas, stencil = true })
+    love.graphics.clear(0, 0, 0, 1)
+    Importer:draw()
+    love.graphics.setCanvas()
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(C.canvas)
+    local dir = os.getenv("POKEPORT_LAUNCHER_CAPTURE")
+    local function save(name)
+      local fh = io.open(dir .. "/" .. name .. ".png", "wb")
+      if fh then fh:write(C.canvas:newImageData():encode("png"):getString()); fh:close() end
+    end
+    local function at(sec, key, fn)
+      if t >= sec and not C.done[key] then C.done[key] = true fn() end
+    end
+    at(3, "idle", function() save("launcher_idle") end)
+    at(3.2, "scroll", function()
+      if Importer.wheelmoved then
+        love.mouse.setPosition(math.floor(w * 0.3), math.floor(h * 0.7))
+        Importer:wheelmoved(0, -6)
+      end
+    end)
+    at(3.8, "scrolled", function() save("launcher_scrolled") end)
+    at(4.0, "unscroll", function() if Importer.wheelmoved then Importer:wheelmoved(0, 12) end end)
+    at(4.4, "press", function() Importer:play(Importer.tab) end)
+    at(4.65, "opening", function() save("launcher_opening") end)
+    at(4.95, "open", function()
+      save("launcher_open")
+      love.event.quit(0)
+    end)
+    return drawSecondPanel()
+  end
   -- TV / CAST = TOP: the frame is drawn into a canvas, a copy goes to the
   -- cast display, and the phone gets its own picture (src/render/CastTop.lua).
   -- Inert -- one cached boolean -- unless TOP is live.
@@ -1379,6 +1448,9 @@ function love.run()
   if love.timer then love.timer.step() end
 
   local FrameCap = require("src.core.FrameCap")
+  local FramePacer = require("src.core.FramePacer")
+  local precisePacing = love.system and love.system.getOS
+    and love.system.getOS() == "Windows" or false
   local paced = pacingEnabled()
   -- The deadline the next present() should not beat.  Carried forward one
   -- budget per frame so pacing stays even instead of drifting with the
@@ -1509,8 +1581,9 @@ function love.run()
     elseif love.timer then
       if paced then
         -- Sleep out the remainder of the frame budget, measured from the
-        -- carried deadline, in small chunks so the OS timer stays
-        -- responsive.  vsync is untouched: when it already paces slower
+        -- carried deadline. Yield most of it once, then finish precisely;
+        -- repeated 1ms OS sleeps caused long walking frames on Windows.
+        -- vsync is untouched: when it already paces slower
         -- than the cap the remainder is <= 0 and this rounds to a no-op.
         local budget = 1 / FrameCap.current
         nextFrame = nextFrame + budget
@@ -1521,11 +1594,7 @@ function love.run()
         if now - nextFrame > budget then
           nextFrame = now
         end
-        while true do
-          local remaining = nextFrame - love.timer.getTime()
-          if remaining <= 0 then break end
-          love.timer.sleep(remaining < 0.001 and remaining or 0.001)
-        end
+        FramePacer.waitUntil(nextFrame, love.timer, precisePacing)
       else
         love.timer.sleep(0.001)
       end

@@ -33,7 +33,7 @@ end
 -- pokered's <USER>/<TARGET> text macros print "Enemy " before the enemy
 -- mon's nickname (home/text.asm PlaceMoveUsersName)
 local function displayName(b)
-  return b.isPlayer and b.name or ("Enemy " .. b.name)
+  return require("src.battle.BattleText").displayName(b)
 end
 EffectRegistry.displayName = displayName
 
@@ -343,7 +343,10 @@ function EffectRegistry.runDamaging(battle, ctx, record)
     -- the damage kept separately; battle.lastDamage is shared by both and
     -- cannot answer for it.  Cleared at the head of every turn.
     if dealt > 0 then
-      if require("src.battle.Damage").isSpecial(move.type) then
+      -- (Adventure Red splits physical from special by move, not by type)
+      local special = require("src.battle.Damage").isSpecial(move.type)
+      if require("src.core.GameVersion").get() == "adventure_red" and move.category then special = move.category == "special" end
+      if special then
         target.specialDamageTaken = (target.specialDamageTaken or 0) + dealt
       else
         target.physicalDamageTaken = (target.physicalDamageTaken or 0) + dealt
@@ -409,7 +412,8 @@ function EffectRegistry.runDamaging(battle, ctx, record)
 
   -- secondary side effects (blocked by fainting)
   if record and record.run and record.kind ~= "primary"
-     and target.mon.hp > 0 and totalDealt > 0 then
+     and target.mon.hp > 0 and totalDealt > 0
+     and not require("src.battle.AdventureRedAbilities").sheer(user, move) then
     for _, m in ipairs(record.run(ctx)) do
       battle:sayNext(m)
     end
@@ -439,6 +443,9 @@ function EffectRegistry.runDamaging(battle, ctx, record)
   if totalDealt > 0 and battle.abilityOnContact then
     battle:abilityOnContact(user, target, move)
   end
+
+  -- Adventure Red: Moxie, Aftermath, Gooey, Cursed Body, Mummy
+  require("src.battle.AdventureRedAbilities").afterHit(battle, user, target, move, totalDealt, target.substituteHP ~= nil or brokeSub)
 
   -- COLOR CHANGE, which runs on the same gate and just after it: a KECLEON
   -- that took damage becomes the type of the move that dealt it.  Only a

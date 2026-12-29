@@ -783,6 +783,7 @@ function Gen3MoveAnim:start(moveId, attackerIsPlayer, attackerPosition, targetPo
   self.attackerPosition = tonumber(attackerPosition)
   self.targetPosition = tonumber(targetPosition)
   self._battle = battle
+  self._waterStreamStates=nil
   self._transformApplied = nil
   self.frame = 0
   if self.voltTackle and battle then self:setupVoltTackle(battle) end
@@ -2548,6 +2549,7 @@ end
 -- callback's own count is what says when it goes.
 function Gen3MoveAnim:eventLife(event, sheet)
   if event and event.explicitLife then return event.explicitLife end
+  if event and event.callbackFamily=='water_stream' then return event.waitLife or 37 end
   if event and event.psychoBoost then return 224 end
   if event and event.motion == "orbit" and self.orbit then
     return PERISH_EVENT_LIFE
@@ -2915,6 +2917,33 @@ function Gen3MoveAnim:frlgCallbackState(event, age, battle)
     extra = extra or {}
     extra.x, extra.y = x, y
     return extra
+  end
+
+  if family=='water_stream' then
+    if age >= (event.waitLife or 37) then return nil end
+    local sx,sy=ax+aMirror*a(0),ay+a(1)
+    local ex,ey=linearPoint(sx,sy,tx,ty,20,20)
+    if age<20 then
+      local x,y=linearPoint(sx,sy,tx,ty,20,age+1)
+      return state(x,y,{frameOffset=0})
+    end
+    if age<=21 then return state(ex,ey,{frameOffset=0}) end
+    -- Native impact callback uses Random() for amplitude -16..-9 and
+    -- unsigned 8.8 drift 160..319; keep visual randomness separate from
+    -- battle damage/status randomness, and stable across repeated draws.
+    self._waterStreamStates=self._waterStreamStates or {}
+    local bounce=self._waterStreamStates[event]
+    if not bounce then
+      if not self._waterStreamRandom then
+        self._waterStreamRandom=love.math.newRandomGenerator(math.floor(love.timer.getTime()*1000000))
+      end
+      bounce={amplitude=-16+self._waterStreamRandom:random(0,7),speed=self._waterStreamRandom:random(160,319)}
+      self._waterStreamStates[event]=bounce
+    end
+    local step=age-21
+    local x=math.floor(bounce.speed*step/256)
+    if bounce.speed%2==1 then x=-x end
+    return state(ex+x,ey+gbaSin(self.sine,(step-1)*8,bounce.amplitude),{frameOffset=0})
   end
 
   if family == "volt_tackle_bolt_child" then

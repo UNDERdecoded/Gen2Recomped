@@ -147,6 +147,20 @@ function Theme.load(data)
     if interior >= 1 and (tonumber(box.maxCols) or 0) > interior then
       box.maxCols = interior
     end
+
+    -- Adventure Red's message frame does reach the GBA edges -- but the
+    -- extracted 28-tile template already gets it there: drawDialogueBox puts
+    -- one frame tile OUTSIDE the window on each side, so tx 1 / tw 28 draws
+    -- frame columns 0..29.  Widening to tx 0 / tw 30 (as this once did) moved
+    -- the frame 8px off both edges and left only one red pixel of each side
+    -- bar on screen.  Native frame:
+    -- x1 white, x2-3 dark, x4-8 red, x9-10 grey, interior from x11; text
+    -- origin x16; the two lines are 15px apart (line bottoms 131 and 146).
+    local okVersion, GameVersion = pcall(require, "src.core.GameVersion")
+    if okVersion and GameVersion.get() == "adventure_red" then
+      box.textX, box.maxCols = 16, 26
+      box.linePitch = 15
+    end
   end
 end
 

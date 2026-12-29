@@ -117,6 +117,11 @@ local function damageOverTime(template)
       dmg = math.max(1, math.floor(mon.stats.hp
                                    / rule(battle, "statusResidualDiv")))
     end
+    if mon.status == "BRN" then -- Adventure Red: MAGIC GUARD feels no burn, HEATPROOF half of one
+      local answer = require("src.battle.AdventureRedAbilities").residual(battler, "BRN")
+      if type(answer) == "table" then return answer end
+      if answer then dmg = math.max(1, math.floor(dmg / answer)) end
+    end
     mon.hp = math.max(0, mon.hp - dmg)
     return { Strings(template, name(battler)) }
   end
@@ -328,8 +333,11 @@ function Status.residual(battler, opponent, battle)
     -- the shared Toxic counter multiplies (and advances on) the seed
     -- drain too -- the Gen 1 Leech Seed glitch
     -- (HandlePoisonBurnLeechSeed_DecreaseOwnHP)
-    local dmg = math.max(1, math.floor(mon.stats.hp / 16))
-    if battler.toxicCounter then
+    local AR = require("src.battle.AdventureRedAbilities")
+    if AR.active() and require("src.battle.Abilities").of(battler) == "MAGIC_GUARD" then return msgs end
+    -- (Adventure Red, like Hoenn, takes an eighth and has no Toxic glitch)
+    local dmg = math.max(1, math.floor(mon.stats.hp / (AR.active() and 8 or 16)))
+    if battler.toxicCounter and not AR.active() then
       dmg = dmg * battler.toxicCounter
       battler.toxicCounter = battler.toxicCounter + 1
     end

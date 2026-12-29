@@ -18,6 +18,9 @@ return function(Gen3Commands)
   local VAR_RESULT = Gen3Commands.VAR_RESULT
   local BASE = 0x1000
   local function def(index, fn) S[BASE + index] = fn end
+  -- Adventure Red's own meaning for a number, kept apart so FireRed never sees it
+  Gen3Commands.AR_SPECIALS = Gen3Commands.AR_SPECIALS or {}
+  local function arDef(index, fn) Gen3Commands.AR_SPECIALS[BASE + index] = fn end
   local function alias(index, emerald)
     if S[emerald] then S[BASE + index] = S[emerald] end
   end
@@ -122,6 +125,10 @@ return function(Gen3Commands)
     local bag = (ctx.save or {}).inventory or {}
     if (bag.SILPH_SCOPE or 0) > 0 then
       Commands.g3_set_wild(ctx, 105, 30, 0)
+      Commands.g3_wild_battle(ctx)
+    elseif require("src.core.GameVersion").get() == "adventure_red" and ctx.g3Wild then
+      -- 0807F958: gBattleTypeFlags = $8000 (GHOST) over the mon `setwildbattle` made; it can only be run from
+      ctx.g3Ghost = true
       Commands.g3_wild_battle(ctx)
     else
       ctx.lastBattleResult = "run"
@@ -249,6 +256,15 @@ return function(Gen3Commands)
   end
   def(344, function(ctx)
     local which = var(ctx, 0x8004)
+    -- ADVENTURE RED rewrote list 0: VAR_0x8000 names one of its own lists and VAR_0x8001 counts its rows
+    local own = ((((ctx.game or {}).data or {}).constants or {}).gen3FRLGArt or {}).arLists
+    if which == 0 and own and own[var(ctx, 0x8000)] then
+      local rows = {}
+      for i = 1, var(ctx, 0x8001) do rows[i] = own[var(ctx, 0x8000)][i] end
+      local picked = Gen3Commands.listPick(ctx, rows, nil, 4)
+      setVar(ctx.save, VAR_RESULT, picked and (picked - 1) or 0x7F)
+      return picked and (picked - 1) or 0x7F
+    end
     ctx.save.frlgLastList = which
     return runList(ctx, which)
   end)
@@ -967,7 +983,8 @@ return function(Gen3Commands)
   end
 
   S[477] = function(ctx)
-    if require("src.core.GameVersion").get() ~= "firered" then
+    local version = require("src.core.GameVersion").get()
+    if version ~= "firered" and version ~= "adventure_red" then
       return emeraldChooseMonForMoveTutor and emeraldChooseMonForMoveTutor(ctx)
     end
     local game, runner = ctx.game, ctx.runner
@@ -1429,6 +1446,152 @@ return function(Gen3Commands)
   def(404, function(ctx)
     local fn = TT[var(ctx, 0x8004)]
     if fn then return fn(ctx) end
+  end)
+
+  -- ---- ADVENTURE RED'S PARTY EDIT (specials 6 and 23) ------------------------------------------------------
+  -- The patched ROM repurposes two FireRed special slots (gSpecials[6] and [23], code in the free space after the
+  -- vanilla ROM) as a party editor: [6] copies a party mon (slot VAR_0x8004) into a scratch struct and back, and
+  -- [23] writes move VAR_0x8006 into move slot VAR_0x8005 of that scratch mon (PP from the move's table row).  The
+  -- one script that uses them is the Viridian Gym scene, right after `givemon BULBASAUR, 11`:
+  --     getpartysize / subvar 1 -> VAR_0x8004 = the new Bulbasaur / special 6 / VAR_0x8005 = 3 / VAR_0x8006 = 76 /
+  --     special 23 / special 6
+  -- which puts SOLAR BEAM (move 76) into Bulbasaur's FOURTH move slot, the move the Machoke fight is won with.  The
+  -- scratch copy is not needed here: [23] edits the party mon directly and [6] has nothing left to do.
+  arDef(6, function() end)
+  arDef(23, function(ctx)
+    if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+    local data = ctx.game and ctx.game.data
+    local mon = ((ctx.save or {}).party or {})[var(ctx, 0x8004) + 1]
+    local slot, index = var(ctx, 0x8005), var(ctx, 0x8006)
+    if not (mon and data and data.moves and slot >= 0 and slot <= 3 and index > 0) then return end
+    local id
+    for key, mdef in pairs(data.moves) do
+      if type(mdef) == "table" and mdef.index == index then id = key break end
+    end
+    if not id then
+      Logger.warn("gen3 AR party edit: move %d is not in this dataset", index)
+      return
+    end
+    mon.moves = mon.moves or {}
+    local mdef = data.moves[id]
+    mon.moves[slot + 1] = { id = id, pp = mdef.pp or 0 }
+    -- a move list is dense: a slot written past the end closes up
+    local dense = {}
+    for i = 1, 4 do if mon.moves[i] then dense[#dense + 1] = mon.moves[i] end end
+    mon.moves = dense
+    Logger.info("gen3 AR party edit: %s learns %s in slot %d", tostring(mon.species), id, slot + 1)
+  end)
+
+  -- ---- ADVENTURE RED'S OTHER PARTY EDITS (specials 15, 19, 20, 24, 98) ------------------------------------------
+  -- Between two calls of [6] (above) the scratch mon is the party mon in VAR_0x8004; the edits go straight to it here.
+  --   [15] (08160735) byte VAR_0x8005 of the EV/condition block (0-5 EVs, 6-10 contest, 11 sheen) by VAR_0x8006
+  --   [19] (08160809) friendship by VAR_0x8005
+  --        for both, a value of 256 or more takes (value - 256) off; the byte stays in 0..255
+  --   [20] (08160845) the ball it was caught in = item number VAR_0x8005 (1-12)
+  --   [24] (08161011) answers with its species number
+  --   [98] (08161151) takes slot VAR_0x8004 out of the party; 0xF empties the party
+  local function edited(ctx)
+    if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+    return ((ctx.save or {}).party or {})[var(ctx, 0x8004) + 1]
+  end
+  local function nudge(old, value)
+    return math.max(0, math.min(255, (tonumber(old) or 0) + (value > 255 and 256 - value or value)))
+  end
+  local BLOCK = { [0] = "hp", "attack", "defense", "speed", "spatk", "spdef", "cool", "beauty", "cute", "smart", "tough", "sheen" }
+  arDef(15, function(ctx)
+    local mon, field = edited(ctx), var(ctx, 0x8005)
+    if not mon or not BLOCK[field] then return end
+    local where = field < 6 and "evs" or "contest"
+    mon[where] = mon[where] or {}
+    mon[where][BLOCK[field]] = nudge(mon[where][BLOCK[field]], var(ctx, 0x8006))
+  end)
+  arDef(19, function(ctx)
+    local mon = edited(ctx)
+    if not mon then return end
+    -- a Pokemon whose friendship has not moved yet has none stored: it stands at its species' starting value
+    local def = (data_(ctx).pokemon or {})[mon.species]
+    mon.friendship = nudge(mon.happiness or mon.friendship or (def and def.friendship) or 70, var(ctx, 0x8005))
+    mon.happiness = mon.friendship
+  end)
+  arDef(20, function(ctx)
+    local mon, ball = edited(ctx), var(ctx, 0x8005)
+    if mon and ball >= 1 and ball <= 12 then mon.ball = ((data_(ctx).constants or {}).itemOrder or {})[ball] or mon.ball end
+  end)
+  arDef(24, function(ctx)
+    local mon = edited(ctx)
+    return mon and Gen3Commands.speciesNumber(ctx, mon.species) or 0
+  end)
+  arDef(98, function(ctx)
+    if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+    local list, slot = party(ctx), var(ctx, 0x8004)
+    if slot == 0xF then for i = #list, 1, -1 do list[i] = nil end
+    elseif slot >= 0 and slot <= 5 and list[slot + 1] then table.remove(list, slot + 1) end
+  end)
+
+  -- ---- ADVENTURE RED'S PARTY STATUS AND HP EDITS (specials 100 and 102; Phase 26) ----------------------------
+  -- Two more repurposed null slots, read off the ROM (gSpecials[100] = 081611F9, [102] = 0816126D).  Both take the
+  -- party slot in VAR_0x8004 (0..5, or 0xF for the whole party; a slot of 6..14 does nothing here -- the
+  -- cartridge's own range check branches to itself):
+  --   [100] writes the low byte of VAR_0x8005 to the mon's status1 byte (party + 100*slot + 0x50): 0 clears,
+  --         bits 0-2 are sleep turns, 0x08 poison, 0x10 burn, 0x20 freeze, 0x40 paralysis, 0x80 bad poison.
+  --         Chapter 5's Viridian Forest scene (map G05_N10, 36 uses) freezes the whole party with it:
+  --         VAR_0x8004 = 0..5, VAR_0x8005 = 0x20.
+  --   [102] changes the mon's current HP (+0x56) by VAR_0x8005: added when VAR_0x8006 == 1 (capped at max HP,
+  --         +0x58), subtracted otherwise (floored at 0).
+  local STATUS_BITS = { { 0x08, "PSN" }, { 0x10, "BRN" }, { 0x20, "FRZ" }, { 0x40, "PAR" }, { 0x80, "PSN" } }
+  local function partySlots(ctx)
+    local slot = var(ctx, 0x8004)
+    local party = (ctx.save or {}).party or {}
+    if slot == 0xF then return party end
+    if slot >= 0 and slot <= 5 and party[slot + 1] then return { party[slot + 1] } end
+    return {}
+  end
+  arDef(100, function(ctx)
+    if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+    local value = var(ctx, 0x8005) % 256
+    for _, mon in ipairs(partySlots(ctx)) do
+      mon.status, mon.sleepTurns = nil, nil
+      if value % 8 > 0 then
+        mon.status, mon.sleepTurns = "SLP", value % 8
+      else
+        for _, bit in ipairs(STATUS_BITS) do
+          if value >= bit[1] and math.floor(value / bit[1]) % 2 == 1 then mon.status = bit[2] end
+        end
+      end
+    end
+  end)
+  arDef(102, function(ctx)
+    if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+    local amount, add = var(ctx, 0x8005), var(ctx, 0x8006) == 1
+    for _, mon in ipairs(partySlots(ctx)) do
+      local max = (mon.stats and mon.stats.hp) or mon.hp or 0
+      local hp = (mon.hp or 0) + (add and amount or -amount)
+      mon.hp = math.max(0, add and math.min(hp, max) or hp)
+    end
+  end)
+
+  -- ---- ADVENTURE RED'S SHINY FLAG AND D-PAD READ (specials 81 and 44; Phase 26) -------------------------------
+  -- [81] (08160CF9) sets bit 7 of the byte at 0203F480.  The hook at 081B14A0 (it jumps back into CreateMon's
+  -- personality code at 080406AD) clears the bit and rewrites the personality of the NEXT generated Pokemon so
+  -- that tid ^ sid ^ pid_hi ^ pid_lo < 8: the next wild Pokemon is shiny.  Chapter 2's closing Viridian Forest
+  -- Beedrill (S0813569) uses it right before `setwildbattle`.  Kept on the save (`arForceShiny`) and consumed by
+  -- the next scripted wild battle (g3_wild_battle); the cartridge consumes it at any CreateMon.
+  arDef(81, function(ctx)
+    if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+    if ctx.save then ctx.save.arForceShiny = true end
+  end)
+  -- [44] (081609A5) answers with the D-pad bits of REG_KEYINPUT: 1 up, 2 left, 3 down, 4 right, 5 up-left,
+  -- 6 up-right, 7 down-left, 8 down-right, 0 none or any other combination.  Pallet Town's S08035DA asks it
+  -- (`specialvar VAR_0x8006, 44`) to see whether Up is held.
+  arDef(44, function(ctx)
+    local input = ctx.game and ctx.game.input
+    if require("src.core.GameVersion").get() ~= "adventure_red" or not (input and input.isDown) then return 0 end
+    local u, d, l, r = input:isDown("up"), input:isDown("down"), input:isDown("left"), input:isDown("right")
+    if (u and d) or (l and r) then return 0 end   -- opposite pairs match no case in the ROM's switch
+    local row = u and 2 or (d and 3 or 1)
+    if row == 1 then return (l and 2) or (r and 4) or 0 end
+    if row == 2 then return (l and 5) or (r and 6) or 1 end
+    return (l and 7) or (r and 8) or 3
   end)
 
   Logger.info("gen3: FireRed specials served")

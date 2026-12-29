@@ -163,7 +163,11 @@ end
 
 local function displayName(holder)
   if not holder then return "POKéMON" end
-  if holder.name then return holder.isPlayer == false and ("Enemy " .. holder.name) or holder.name end
+  if holder.name then
+    return holder.isPlayer == false
+      and (require("src.battle.BattleText").enemyPrefix() .. holder.name)
+      or holder.name
+  end
   local mon = monOf(holder)
   return mon and (mon.nickname or mon.species) or "POKéMON"
 end

@@ -369,7 +369,7 @@ local GEN3_MAX_LAND = 32
 -- no longer rises -- TileShape's sealed-pocket flood hops ledges, and Kanto's
 -- $39-over-$0E terrace rule skips the rail fence ($0E over $55). Bumped so a
 -- player's disk cache does not hand back the raised meshes.
-Structures.SHAPE_REV = "gen12-fence-flat-449"
+Structures.SHAPE_REV = "gen12-fence-flat-449+arworld-49"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:
@@ -1006,6 +1006,111 @@ local function gen3SeaClaimZ(S, map, cx, cy)
   return best
 end
 
+-- THE GROUND UNDER A CLAIMED TREE (Adventure Red).  A claimed tree cell takes its ground from `base` or
+-- `standHeight`, which read the flat cells beside it -- and the CLIFFS beside it: a tree next to a bank stood on the
+-- bank's top (32) with the meadow between the trees at 0, so a grove beside a ridge stood on a pale plateau (Viridian,
+-- east of the river), and the three-cell frame of trees round a map has no flat neighbour at all, so its answer fell
+-- back to the cell's own wall height and the whole rim stood on a plateau with the clearing sunk in it (the Gym's
+-- grounds).  A tree stands on the commonest height of the unclaimed flat cells beside it, or, deep in a grove, on what
+-- the nearest tree that has such a neighbour stands on; never higher than its own answer.
+local function arGroveGroundZ(S, map, tx, ty)
+  local memo = S.arGroveZ
+  if not memo then memo = {} S.arGroveZ = memo end
+  local cx, cy = math.floor(tx / 2), math.floor(ty / 2)
+  local ck = cy * 8192 + cx
+  local hit = memo[ck]
+  if hit ~= nil then return hit or nil end
+  local mw = math.floor(tonumber(map.def and map.def.width) or 0)
+  local mh = math.floor(tonumber(map.def and map.def.height) or 0)
+  local function claimedWall(x, y)
+    if x < 0 or y < 0 or x >= mw or y >= mh then return false end
+    local kk = keyOf(x * 2, y * 2)
+    local nm = S.setpiece[kk]
+    return S.skip[kk] and (nm == "tree" or nm == "foresttree" or nm == "bush" or nm == "boulder")
+  end
+  -- is this cell's flat ground a SHORE: does water touch it?  A pond sits in a hollow and its bank is the low ground the
+  -- forest floor steps down to, so a tree on the rim must not take the bank's height for its own (Viridian Forest: the
+  -- trees round the pond stood sunk at 0 / -2 in a forest at 16, with a dark wall between them and the next column).
+  local function shore(x, y)
+    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+      local nx, ny = x + d[1], y + d[2]
+      if nx >= 0 and ny >= 0 and nx < mw and ny < mh then
+        local ws = S.shapeAt[keyOf(nx * 2, ny * 2)]
+        if ws and ws.class == "water" then return true end
+      end
+    end
+    return false
+  end
+  -- the commonest height of the unclaimed flat ground round a cell, nil when it has none.  Shore ground does not vote: a
+  -- tree whose only open neighbours are the bank stands on its own ground.
+  local function vote(x, y)
+    local v, best, bestN = {}, nil, 0
+    for dy = -1, 1 do
+      for dx = -1, 1 do
+        local nx, ny = x + dx, y + dy
+        if (dx ~= 0 or dy ~= 0) and nx >= 0 and ny >= 0 and nx < mw and ny < mh then
+          local nk = keyOf(nx * 2, ny * 2)
+          local ns = S.shapeAt[nk]
+          if not S.skip[nk] and ns and ns.flat and ns.class ~= "void" and ns.class ~= "water"
+             and ns.class ~= "wall" and ns.class ~= "cliff" then
+            local h = ns.h or 0
+            if not shore(nx, ny) then
+              v[h] = (v[h] or 0) + 1
+              if v[h] > bestN or (v[h] == bestN and best and h < best) then best, bestN = h, v[h] end
+            end
+          end
+        end
+      end
+    end
+    return best
+  end
+  local result = false
+  if claimedWall(cx, cy) then
+    result = vote(cx, cy) or false
+    if result == false then
+      local seen, q, qi = { [ck] = true }, { { cx, cy } }, 1
+      while qi <= #q and qi < 400 do
+        local c = q[qi]; qi = qi + 1
+        for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+          local nx, ny = c[1] + d[1], c[2] + d[2]
+          local nk = ny * 8192 + nx
+          if not seen[nk] and claimedWall(nx, ny) then
+            seen[nk] = true
+            local vv = vote(nx, ny)
+            if vv then result = vv; qi = #q + 1; break end
+            q[#q + 1] = { nx, ny }
+          end
+        end
+      end
+    end
+  end
+  memo[ck] = result
+  return result or nil
+end
+
+-- THE LEVEL A MAP'S MEADOW IS AT (Adventure Red): the commonest height of its unclaimed flat floor, found once per map.
+local function arMeadowZ(S, map)
+  local datum = S.arMeadowZ
+  if datum ~= nil then return datum or nil end
+  local mw = math.floor(tonumber(map.def and map.def.width) or 0)
+  local mh = math.floor(tonumber(map.def and map.def.height) or 0)
+  local hist, bestN = {}, 0
+  datum = false
+  for cy = 0, mh - 1 do
+    for cx = 0, mw - 1 do
+      local kk = keyOf(cx * 2, cy * 2)
+      local sh = S.shapeAt[kk]
+      if sh and not S.skip[kk] and not sh.override and sh.flat and gen3IsFloorClass(sh.class) then
+        local h = sh.h or 0
+        hist[h] = (hist[h] or 0) + 1
+        if hist[h] > bestN then bestN, datum = hist[h], h end
+      end
+    end
+  end
+  S.arMeadowZ = datum
+  return datum or nil
+end
+
 function Structures.stampGround(map, tx, ty)
   local S = cache[map.id]
   if not S then return nil end
@@ -1023,6 +1128,51 @@ function Structures.stampGround(map, tx, ty)
     -- on three courses above them -- three impossible steps that this pass
     -- created, on a map it was supposed to leave alone.
     z = Structures.standHeight(map, tx, ty) or 0
+  end
+  if z > 0 and S.setpiece and S.setpiece[k] and S.outdoor and not os.getenv("AR_NOGROVE") then
+    local rz = arGroveGroundZ(S, map, tx, ty)
+    -- ...but never below the level the map's meadow is at: the answer of a tree that only meets a hollow (a pond's bank,
+    -- an islet) is that hollow's height, and a rim of trees stood sunk in the forest's floor (16) with a wall between them
+    -- and the next column.
+    local datum = arMeadowZ(S, map)
+    if rz and rz < z then
+      if datum and rz < datum then rz = math.min(z, datum) end
+      z = rz
+    end
+  end
+  -- ...AND A TREE ON THE MEADOW'S RIM IS NOT SUNK BELOW IT: its cell stands at the meadow level (the wall height of the cell is
+  -- the level the forest floor is at) but its recorded base came out lower -- the pond's bank beside it
+  if S.setpiece and S.setpiece[k] and S.outdoor and not os.getenv("AR_NOGROVE") then
+    local datum = arMeadowZ(S, map)
+    if datum and z < datum and s and (s.h or 0) >= datum then z = datum end
+  end
+  -- ...AND A LOOSE THING RESTS ON THE FLOOR ONE WALKS ROUND IT ON (Adventure Red's set pieces): a rock drawn at the foot of a cliff
+  -- took the cliff's height and stood on a pillar of its own.  The lowest walkable floor touching it wins.
+  local nm = S.setpiece and S.setpiece[k]
+  if z > 0 and (nm == "boulder" or nm == "crystal" or nm == "grave" or nm == "stalagmite" or nm == "flame" or nm == "fence") then
+    local cx, cy, low = math.floor(tx / 2), math.floor(ty / 2), nil
+    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+      local nk = keyOf((cx + d[1]) * 2, (cy + d[2]) * 2)
+      local ns = S.shapeAt[nk]
+      if ns and not S.skip[nk] and (ns.class == "bridge" or (ns.flat and gen3IsFloorClass(ns.class))) then
+        local h = ns.h or 0
+        if low == nil or h < low then low = h end
+      end
+    end
+    -- (rock on every side, a cliff top: the height most of its neighbours are built to)
+    if low == nil and nm == "boulder" then
+      local votes, bestN = {}, 0
+      for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+        local nk = keyOf((cx + d[1]) * 2, (cy + d[2]) * 2)
+        local ns, run = S.shapeAt[nk], S.runs and S.runs[nk]
+        if ns and not S.skip[nk] and ns.class ~= "void" and ns.class ~= "water" then
+          local h = run and run.h or ns.h or 0
+          votes[h] = (votes[h] or 0) + 1
+          if votes[h] > bestN or (votes[h] == bestN and h < low) then low, bestN = h, votes[h] end
+        end
+      end
+    end
+    if low and low < z then z = low end
   end
   -- ...AND A CLAIM STANDING IN THE SEA IS NEVER PAINTED A COURSE ABOVE IT.
   -- Both answers above can be the one that overshoots -- `base` on a stand
@@ -1565,6 +1715,27 @@ function Structures.buildGen3TerraceLevels(S, map, g3c, x0, x1, y0, y1)
   -- opinion.
   if g3c and g3c.profile and g3c.profile.role_terraces == false then
     return true
+  end
+  -- ADVENTURE RED'S OPEN LAND WITH ONE STATED LEVEL IS LEVEL.  The Safari Zone states 3 for all its ground and 1 for its
+  -- sea; rebuilt from its cliffs and ledges the whole of it came out a course up, on a tall white wall over the water and
+  -- a course above the maps it joins.  (Pallet's, Viridian's and the forest's tilesets were settled by eye with this pass on.)
+  do
+    local okV, gv = pcall(require, "src.core.GameVersion")
+    if okV and gv and gv.get and gv.get() == "adventure_red" and S.outdoor and g3c and g3c.elevationAt then
+      local id = tostring(map.tileset and map.tileset.id)
+      if not (id:find("02D4AAC", 1, true) or id:find("02D4AC4", 1, true) or id:find("02D4DC4", 1, true)) then
+        local more = false
+        for cy = 0, H - 1 do
+          for cx = 0, W - 1 do
+            local okW, wk = pcall(map.isWalkableCell, map, cx, cy)
+            local e = okW and wk and g3c.elevationAt(cx, cy)
+            if e == 4 or e == 5 then more = true; break end
+          end
+          if more then break end
+        end
+        if not more then return true end
+      end
+    end
   end
 
   -- HOW MUCH RELIEF THIS MAP IS ALLOWED, WHICH THE CARTRIDGE ALREADY BOUNDS.
@@ -9195,6 +9366,15 @@ function Structures.standGen3Ledges(S, map, x0, x1, y0, y1)
     return rr ~= "ledge" and rr ~= "stair" and rr ~= "water"
   end
   local BANK_MAX = 8
+  -- ADVENTURE RED: a hop ledge raises NO ground behind it, only its own lip.
+  -- Eight cells back made a raised pad as wide as the ledge (Route 1: a 5 x 8
+  -- block of grass six pixels up with a vertical edge on three sides); one cell
+  -- back still left a slab with open sides.  The 2D game draws the field flat on
+  -- both sides of a hop ledge, so the ledge stays a low lip in level ground.
+  do
+    local okGV, GVb = pcall(require, "src.core.GameVersion")
+    if okGV and GVb and GVb.get and GVb.get() == "adventure_red" then BANK_MAX = 0 end
+  end
   local lipped, banked = 0, 0
   local bankedAt = {}
   local function bankRun(sx, sy, dx, dy, top)
@@ -10865,6 +11045,17 @@ function Structures.smoothGen3Seams(S, map)
     raw.west[cy] = zAt(0, cy)
     raw.east[cy] = zAt(W - 1, cy)
   end
+  if not Structures.gen3EdgeReady then           -- every map's edge, worked out ahead of time (VoxelDiskCache.loadEdges)
+    Structures.gen3EdgeReady = {}
+    local okC, C = pcall(V.require, "VoxelDiskCache")
+    local okE, edges = pcall(function() return C.loadEdges() end)
+    if okC and okE then
+      for id, e in pairs(edges) do
+        Structures.gen3EdgeReady[id] = true
+        if not Structures.gen3EdgeZ[id] then Structures.gen3EdgeZ[id] = e end
+      end
+    end
+  end
   Structures.gen3EdgeZ[tostring(map.id)] = raw
   Structures.gen3EdgeSeqN = (Structures.gen3EdgeSeqN or 0) + 1
   Structures.gen3EdgeSeq[tostring(map.id)] = Structures.gen3EdgeSeqN
@@ -11023,11 +11214,25 @@ function Structures.smoothGen3Seams(S, map)
       local pairKey = theirId .. "|" .. mineId
       if (Structures.gen3EdgeSeq[theirId] or 0)
          < (Structures.gen3EdgeSeq[mineId] or 0)
-         and not Structures.gen3SeamPaired[pairKey] then
+         and not Structures.gen3SeamPaired[pairKey]
+         and not Structures.gen3EdgeReady[mineId] then
         Structures.gen3SeamPaired[pairKey] = true
         Structures.gen3SeamDirty[theirId] = true
       end
       local n = (side.axis == "y") and H or W
+      local arOther
+      do
+        local okA, AR = pcall(V.require, "AdventureRedSetPieces")
+        local od = okA and AR.active and AR.active() and data.maps[c.map]
+        if od and od.collisionCells then
+          arOther = function(j, edge)
+            local ow, oh = od.width, od.height
+            local ox, oy = j, j
+            if edge == "west" then ox = 0 elseif edge == "east" then ox = ow - 1 elseif edge == "north" then oy = 0 else oy = oh - 1 end
+            return ox >= 0 and oy >= 0 and ox < ow and oy < oh and od.collisionCells[oy * ow + ox + 1] ~= 0
+          end
+        end
+      end
       for i = 0, n - 1 do
         Budget.tick()
         local cx, cy
@@ -11040,6 +11245,9 @@ function Structures.smoothGen3Seams(S, map)
         end
         local mine = raw[side.mine][i]
         local theirs = nb[side.theirs][i - off]
+        -- (Adventure Red: a wall or a tree at the neighbour's edge is not a floor to meet halfway; the lone path cell in front of it
+        -- stood up as a small step)
+        if arOther and arOther(i - off, side.theirs) then theirs = nil end
         if mine and theirs and mine ~= theirs then
           local gap = mine - theirs
           if gap < 0 then gap = -gap end
@@ -11183,6 +11391,11 @@ function Structures.standGen3Apron(S, map)
           local ey0 = (ty < 0) and 0 or (ty >= th and th - 1 or ty)
           local es0 = S.shapeAt[keyOf(ex0, ey0)]
           local ez0 = es0 and es0.h
+          -- (a claimed tree at the edge: the ground it stands on, not its wall height)
+          if S.setpiece and S.setpiece[keyOf(ex0, ey0)] and S.skip[keyOf(ex0, ey0)] then
+            local okZ, zz = pcall(Structures.stampGround, map, ex0, ey0)
+            if okZ and type(zz) == 'number' then ez0 = zz end
+          end
           if ez0 == nil and S.synthZ then
             ez0 = S.synthZ[math.floor(ey0 / 2) * 8192 + math.floor(ex0 / 2)]
           end
@@ -11206,6 +11419,10 @@ function Structures.standGen3Apron(S, map)
           local ey = (ty < 0) and 0 or (ty >= th and th - 1 or ty)
           local es = S.shapeAt[keyOf(ex, ey)]
           local ez = es and es.h
+          if S.setpiece and S.setpiece[keyOf(ex, ey)] and S.skip[keyOf(ex, ey)] then
+            local okZ, zz = pcall(Structures.stampGround, map, ex, ey)
+            if okZ and type(zz) == 'number' then ez = zz end
+          end
           if ez == nil and S.synthZ then
             ez = S.synthZ[math.floor(ey / 2) * 8192 + math.floor(ex / 2)]
           end
@@ -11230,6 +11447,37 @@ function Structures.standGen3Apron(S, map)
             .. "abut", tostring(map.id), moved)
     end
   end
+end
+
+-- THE BORDER BESIDE A MOUNTAIN EDGE MEETS THE PLATEAU (Adventure Red).  The ring's tree hulls took their height from the
+-- edge cell's wall height before the mesa pass settled that cell, so the border beside Viridian's north-west mountain stood
+-- in steps of 48 / 32 / 16 round a plateau at 24: a staircase of pale blocks.  Each ring tile takes the height of the
+-- edge cell it abuts when that cell is a mesa cell.
+function Structures.matchAdventureRedRing(S, map)
+  if not S.isGen3 or not S.outdoor or not S.bankCells or not next(S.bankCells) then return 0 end
+  local tw = math.floor(tonumber(map.def and map.def.width) or 0) * 2
+  local th = math.floor(tonumber(map.def and map.def.height) or 0) * 2
+  if tw <= 0 or th <= 0 then return 0 end
+  local n = 0
+  for ty = -RING, th + RING - 1 do
+    for tx = -RING, tw + RING - 1 do
+      if tx < 0 or ty < 0 or tx >= tw or ty >= th then
+        local ex = (tx < 0) and 0 or (tx >= tw and tw - 1 or tx)
+        local ey = (ty < 0) and 0 or (ty >= th and th - 1 or ty)
+        local cell = S.bankCells[math.floor(ey / 2) * 8192 + math.floor(ex / 2)]
+        local es = S.shapeAt[keyOf(ex, ey)]
+        local sh = S.shapeAt[keyOf(tx, ty)]
+        if cell and cell.mesa and sh and not sh.override and sh.class ~= "water" and sh.class ~= "void" then
+          -- the mountain goes on past its edge as nothing: no steps of border trees on a plateau
+          S.shapeAt[keyOf(tx, ty)] = nil
+          S.runs[keyOf(tx, ty)] = nil
+          S.skip[keyOf(tx, ty)] = nil
+          n = n + 1
+        end
+      end
+    end
+  end
+  return n
 end
 
 -- A BORDER OF ROCK IS THE MOUNTAIN THE MAP IS CUT OUT OF.
@@ -11921,6 +12169,42 @@ function Structures.terraceAt(map, cellX, cellY)
   return S.synthZ[cellY * 8192 + cellX]
 end
 
+--- THE HEIGHT A WALKER STANDS AT ON A SET-PIECE SURFACE (Adventure Red's Pokemon Center staircase), or nil.
+--- `S.walkAt[cy * 8192 + cx]` is registered by the set-piece stand phase for every cell of a model whose
+--- pattern carries `walk` ({ z0, z1, steps, rise } in px south of the model's NW corner, treads climbing
+--- north).  The answer is a ramp through the middles of the treads, evaluated at the walker's middle line,
+--- so the player rises step by step instead of walking inside the model.
+function Structures.walkSurface(map, cx, cy, py, px)
+  local S = cache[map.id]
+  local w = S and S.walkAt and S.walkAt[cy * 8192 + cx]
+  if not w then return nil end
+  if w.flat then return w.flat end          -- a cell of an upper floor: one height
+  if w.grid then                            -- sloped ground: its 3 x 3 corner heights, read where the feet are
+    local u = math.max(0, math.min(1.999, ((px or cx * 16) + 8 - cx * 16) / 8))
+    local v = math.max(0, math.min(1.999, ((py or cy * 16) + 8 - cy * 16) / 8))
+    local i, j = math.floor(u), math.floor(v)
+    local a, b = w.grid[j + 1], w.grid[j + 2]
+    u, v = u - i, v - j
+    return (a[i + 1] * (1 - u) + a[i + 2] * u) * (1 - v) + (b[i + 1] * (1 - u) + b[i + 2] * u) * v
+  end
+  if w.ramp then                            -- a cave's flight: evenly from the floor at its north end to the one at its south
+    local t = ((py or cy * 16) + 8 - w.oz) / w.len
+    return w.h0 + (w.h1 - w.h0) * math.max(0, math.min(1, t))
+  end
+  local z = (py or cy * 16) + 8 - w.oz
+  local d = (w.z1 - w.z0) / w.steps
+  local hLast, hFirst = w.rise / w.steps, w.rise            -- the south-most and the north-most tread
+  local zLast, zFirst = w.z0 + d * (w.steps - 0.5), w.z0 + d * 0.5
+  local h
+  if z < zFirst then
+    h = w.rise                               -- past the top: the upper floor
+  else
+    h = hLast + (zLast - z) * (hFirst - hLast) / (zLast - zFirst)
+  end
+  if h < 0 then h = 0 elseif h > w.rise then h = w.rise end
+  return w.base + h
+end
+
 function Structures.stairAt(map, tx, ty)
   local S = cache[map.id]
   if not (S and S.stair) then return false end
@@ -12298,6 +12582,7 @@ function Structures.forMap(map)
   local tileset = map.tileset
   local shapes = TileShape.forMap(map)
   local void = voidTiles(tileset)
+  local arSea = tostring(tileset.id or ""):find("^TILESET_02D4A94_") and V.require("AdventureRedSetPieces").active()
   local perRow = geomOf(tileset)
 
   local def = map.def
@@ -12924,6 +13209,8 @@ function Structures.forMap(map)
            and not (gen3Roof and gen3Roof[k]) and pavedWall(tx, ty) then
           s = shapes.classes.ground
         end
+        -- Adventure Red's tile 0 (see the pin in Gen3.classAt) is a clear square with the sea behind it: it wears the sea's own tile
+        if arSea and tile and tile < 4 then tile = tile + 4 * 113 end
         shapeAt[k], tileAt[k] = s, tile
       end
     end
@@ -13223,6 +13510,9 @@ function Structures.forMap(map)
     -- sprite carve form a cluster over the east-west arm and stand a second
     -- set of posts inside the modelled ones.
     if S.paling and S.paling[k] then return false end
+    -- ...NOR AN ADVENTURE RED SET PIECE, for the paling's reason: the model
+    -- already stands there and the run would be the slab it replaces.
+    if S.setpiece and S.setpiece[k] then return false end
     -- ...NOR A HULL.  A cell modelled by `Structures.buildGen3Hulls`
     -- is open sea with a boat standing on it, and its own metatile is
     -- the boat: read as structure it is the twelve cells of cliff the
@@ -13281,6 +13571,10 @@ function Structures.forMap(map)
   -- `buildVolume` and can never be given the run that makes the flat strip.
   -- The posts themselves are STOOD much later -- see the second call.
   Structures.buildGen3Palings(S, map, x0, x1, y0, y1, "claim")
+  -- ...and Adventure Red's set pieces (trees, bushes), for the same two
+  -- reasons; stood at the end beside the posts.
+  Structures.buildAdventureRedSetPieces(S, map, x0, x1, y0, y1, "claim")
+  Structures.buildAdventureRedUpperFloor(S, map)   -- after the claim (it needs the pieces), before anything is stood
 
   -- ---- basins: an authored fountain CLAIMS its cells ----
   -- RustboroCity's water fountain, (27..29, 38..40).  Here for exactly the
@@ -13480,6 +13774,7 @@ function Structures.forMap(map)
   -- 4 of Route 120's still stood proud of their own terrace with only the
   -- first call.
   Structures.standGen3Ledges(S, map, x0, x1, y0, y1)
+  Structures.flattenAdventureRedGround(S, map, x0, x1, y0, y1)
 
   -- ---- NOTHING STAYS BURIED.
   --
@@ -13549,6 +13844,7 @@ function Structures.forMap(map)
   -- time instead: MauvilleCity's posts stood at y 0..11 while the town's own
   -- ground is at 16, a fence buried to its neck.
   Structures.buildGen3Palings(S, map, x0, x1, y0, y1, "stand")
+  Structures.buildAdventureRedSetPieces(S, map, x0, x1, y0, y1, "stand")
 
   -- ---- basins: the kerb, the water and the jet, on the finished floor ----
   -- RustboroCity's water fountain again, and LAST for the paling's own
@@ -13894,6 +14190,7 @@ function Structures.forMap(map)
       Structures.buildGrass(S, map, 0, tw - 1, 0, th - 1, data)
       Structures.buildFlowers(S, map, tw, th, x0, x1, y0, y1, data)
     end
+    Structures.buildAdventureRedBeach(S, map, tw, th)
     if S.isGen3 then S._plantsAfterGround = plants else plants() end
 
   end
@@ -14012,6 +14309,8 @@ function Structures.forMap(map)
   -- still being written when that pass returns, and a second call afterwards
   -- moved 2,396 tiles.  So it runs where every pass has spoken: here.
   if S.isGen3 then pcall(Structures.gen3ApplyFloor, S, map) end
+  -- (again: the floor pass writes the role terrace's heights back over the shapes)
+  if S.isGen3 and S.outdoor then pcall(Structures.flattenAdventureRedGround, S, map, 0, (map.def.width or 0) * 2, 0, (map.def.height or 0) * 2) end
   -- ...AND THE LIPS LAST OF ALL.
   --
   -- `gen3ApplyFloor` moves every non-run tile to `synthZ`, which is right for
@@ -14042,6 +14341,7 @@ function Structures.forMap(map)
     pcall(Structures.smoothGen3Seams, S, map)
     -- ...and the apron last, so it copies a finished edge.
     pcall(Structures.standGen3Apron, S, map)
+    pcall(Structures.matchAdventureRedRing, S, map)
     -- ...and where the border patch is ROCK the apron is a mountainside and
     -- not a plate, standing a course a cell out from the rim it abuts.
     pcall(Structures.standGen3RockApron, S, map)
@@ -14150,7 +14450,8 @@ function Structures.forMap(map)
             for dy = 0, 1 do
               for dx = 0, 1 do
                 local kk = keyOf(c[1] * 2 + dx, c[2] * 2 + dy)
-                if S.runs[kk] == nil and not S.skip[kk] then
+                -- (Adventure Red: the foot of an exit mat and the black under it were laid flat for good, S.arMat)
+                if S.runs[kk] == nil and not S.skip[kk] and not (S.arMat and S.arMat[kk]) then
                   S.runs[kk] = theRun
                   restored = restored + 1
                 end
@@ -16599,6 +16900,17 @@ local TERRACE_EDGE = 3           -- cells of map border a tier may not touch
 --- arrived on".
 function Structures.buildGen3ElevationGround(S, map, x0, x1, y0, y1)
   if not S.isGen3 then return end
+  -- ADVENTURE RED'S LABELLED INTERIORS ARE ONE FLOOR.  Red's room states its
+  -- bed row at a second elevation, and taken as a level it stood the bed and the
+  -- floor beside it on a 16 px platform running out past the room's west wall.
+  -- No interior the labels cover has a second floor level, so none is built.
+  if not S.outdoor then
+    local okR, SP = pcall(V.require, "AdventureRedSetPieces")
+    if okR and type(SP) == "table" and SP.interiorKinds
+       and SP.interiorKinds(map.tileset and map.tileset.id) then
+      return
+    end
+  end
   local okG, g3c = pcall(Gen3.forMap, map)
   if not (okG and g3c) then return end
   -- Runs on EVERY Gen 3 map now, not only pinned ones: ranked elevation is
@@ -16610,6 +16922,8 @@ function Structures.buildGen3ElevationGround(S, map, x0, x1, y0, y1)
   local W = math.floor(tonumber(map.def.width) or 0)
   local H = math.floor(tonumber(map.def.height) or 0)
 
+  local okGV, GVe = pcall(require, "src.core.GameVersion")
+  local arWorld = okGV and GVe and GVe.get and GVe.get() == "adventure_red"
   -- rank the walkable elevations the map actually uses
   local seen = {}
   for cy = 0, H - 1 do
@@ -16618,7 +16932,9 @@ function Structures.buildGen3ElevationGround(S, map, x0, x1, y0, y1)
       local okW, wk = pcall(map.isWalkableCell, map, cx, cy)
       if okW and wk then
         local okE, e = pcall(g3c.elevationAt, cx, cy)
-        if okE and e and e ~= 15 and e ~= 0 then seen[e] = true end
+        -- (Adventure Red: 1 is the sea, which can be walked while it is surfed, and 2 and 6 and up are leftovers under its
+        -- buildings.  Counted as storeys they stood whole maps a course or two over their own water, on tall white walls.)
+        if okE and e and e ~= 15 and e ~= 0 and not (arWorld and (e < 3 or e > 5)) then seen[e] = true end
       end
     end
   end
@@ -16800,6 +17116,68 @@ function Structures.buildGen3ElevationGround(S, map, x0, x1, y0, y1)
             .. "%d level(s), %d tile(s) set", tostring(map.id), #order, n)
     end
   end
+end
+
+-- ADVENTURE RED'S OUTDOORS HAVE ONE GROUND LEVEL.  The cartridge states one walkable elevation outdoors (3; 4 is the log
+-- bridge's deck, 1 the water), so a walkable meadow cell is never a storey above its neighbours.  The role flood gave a
+-- pocket of meadow beside a ridge (Viridian's garden, (40, 11)) a terrace of its own at 32, a pale slab beside the path.
+-- After every other height pass, such a floor cell that is not claimed stands on the ground, 0.
+function Structures.flattenAdventureRedGround(S, map, x0, x1, y0, y1)
+  if not S.isGen3 or not S.outdoor then return 0 end
+  if os.getenv("AR_NOFLAT") then return 0 end
+  local okSP, SPm = pcall(V.require, "AdventureRedSetPieces")
+  if not (okSP and type(SPm) == "table" and SPm.patternsFor and SPm.patternsFor(map.tileset and map.tileset.id)) then
+    return 0
+  end
+  local okG, g3c = pcall(Gen3.forMap, map)
+  if not (okG and g3c and g3c.elevationAt) then return 0 end
+  local mw = math.floor(tonumber(map.def.width) or 0)
+  local mh = math.floor(tonumber(map.def.height) or 0)
+  local function eachGround(fn)
+    for cy = math.max(0, math.floor(y0 / 2)), math.min(mh - 1, math.floor(y1 / 2)) do
+      for cx = math.max(0, math.floor(x0 / 2)), math.min(mw - 1, math.floor(x1 / 2)) do
+        local okW, wk = pcall(map.isWalkableCell, map, cx, cy)
+        local okE, e = pcall(g3c.elevationAt, cx, cy)
+        if okW and wk and okE and e == 3 then fn(cx, cy) end
+      end
+    end
+  end
+  -- the level the map's walkable meadow is at: its commonest height (0 in Viridian, 16 in the forest)
+  local hist, datum, best = {}, 0, 0
+  eachGround(function(cx, cy)
+    local sh = S.shapeAt[keyOf(cx * 2, cy * 2)]
+    if sh and not sh.override and sh.flat and gen3IsFloorClass(sh.class) and not S.skip[keyOf(cx * 2, cy * 2)] then
+      local h = sh.h or 0
+      hist[h] = (hist[h] or 0) + 1
+      if hist[h] > best then best, datum = hist[h], h end
+    end
+  end)
+  -- ...and every such cell that is not at it stands there (a pocket of meadow beside a ridge had a terrace of 32 of its own)
+  local n = 0
+  eachGround(function(cx, cy)
+    local ck = cy * 8192 + cx
+    if S.synthZ and S.synthZ[ck] and S.synthZ[ck] ~= datum and not S.skip[keyOf(cx * 2, cy * 2)] then
+      local k0 = S.shapeAt[keyOf(cx * 2, cy * 2)]
+      if k0 and k0.flat and gen3IsFloorClass(k0.class) then S.synthZ[ck] = datum end
+    end
+    for dy = 0, 1 do
+      for dx = 0, 1 do
+        local kk = keyOf(cx * 2 + dx, cy * 2 + dy)
+        local old = S.shapeAt[kk]
+        if old and not old.override and old.flat and (old.h or 0) ~= datum and gen3IsFloorClass(old.class)
+           and not S.skip[kk] and not S.runs[kk] then
+          local nu = {}
+          for k2, v2 in pairs(old) do nu[k2] = v2 end
+          nu.h = datum
+          nu.base = datum
+          S.shapeAt[kk] = nu
+          n = n + 1
+        end
+      end
+    end
+  end)
+  if os.getenv('AR_DEBUGFLAT') then print('FLAT', map.id, 'datum', datum, 'set', n, 'range', x0, x1, y0, y1) end
+  return n
 end
 
 function Structures.gradeGen3Terrain(S, map, x0, x1, y0, y1)
@@ -22546,7 +22924,9 @@ function Structures.buildWaterRocks(S, map, x0, x1, y0, y1)
   for _, rc in ipairs(rocks) do
     local cx, cy = rc[1], rc[2]
     if cx * 2 + 1 >= x0 and cx * 2 <= x1
-       and cy * 2 + 1 >= y0 and cy * 2 <= y1 then
+       and cy * 2 + 1 >= y0 and cy * 2 <= y1
+       -- (a rock Adventure Red already stood as a model)
+       and not (S.setpiece and S.setpiece[keyOf(cx * 2, cy * 2)]) then
       local sh = S.shapeAt[keyOf(cx * 2, cy * 2)]
       local my = (sh and sh.h) or 0
       -- The same 2x2 rock drawing is repeated along rivers. Its hull depends
@@ -23207,6 +23587,68 @@ function Structures.buildGen3Hulls(S, map, x0, x1, y0, y1, phase)
             tostring(map.id), sites * 2, built, sites)
     end
   end
+end
+
+-- ---- set pieces: ADVENTURE RED's authored models (lib/AdventureRedSetPieces) --
+--
+-- A tree or bush Adventure Red draws is stood as a model and its cells are
+-- CLAIMED, in the paling's two phases and for the paling's two reasons:
+-- claimed before the cylinders and the region flood, so neither the lathe
+-- nor `buildVolume` raises the slab a forest wall used to be; stood last, on
+-- the floor `stampGround` settles only after every height pass.  The module
+-- answers nothing unless Adventure Red is running and its profile carries
+-- `setpieces.lua`, so no other game reaches past its first line.
+local SetPieces = nil
+function Structures.buildAdventureRedUpperFloor(S, map)
+  if not S.isGen3 or S.outdoor then return end
+  if SetPieces == nil then
+    local okR, mod = pcall(V.require, "AdventureRedSetPieces")
+    SetPieces = okR and mod or false
+  end
+  if not (SetPieces and SetPieces.upperFloor) then return end
+  SetPieces.upperFloor(S, map, {
+    keyOf = keyOf,
+    log = function(...)
+      local okL, Logger = pcall(require, "src.core.Logger")
+      if okL and Logger and Logger.info then pcall(Logger.info, ...) end
+    end,
+  })
+end
+
+function Structures.buildAdventureRedSetPieces(S, map, x0, x1, y0, y1, phase)
+  if not S.isGen3 then return end
+  if SetPieces == nil then
+    local okR, mod = pcall(V.require, "AdventureRedSetPieces")
+    SetPieces = okR and mod or false
+  end
+  if not SetPieces then return end
+  local okC, g3c = pcall(Gen3.forMap, map)
+  if not (okC and g3c and type(g3c.metatileAt) == "function") then return end
+  local perRow, atlasW, atlasH = geomOf(map.tileset)
+  local ctx = {
+    keyOf = keyOf, dirs4 = DIRS4, geom = { perRow, atlasW, atlasH },
+    metaAt = g3c.metatileAt,
+    stampGround = function(tx, ty) return Structures.stampGround(map, tx, ty) end,
+    -- the visible top at one tile: a run's top, else the shape's own height (a
+    -- raised flower bed, a floor); a cliff's column is not a floor, so nil
+    topAt = function(tx, ty)
+      local k = keyOf(tx, ty)
+      local r = S.runs[k]
+      if r and type(r.h) == "number" then return r.h end
+      local sh = S.shapeAt[k]
+      if sh and sh.class ~= "cliff" and sh.class ~= "void" and type(sh.h) == "number" then return sh.h end
+      return nil
+    end,
+    log = function(...)
+      local okL, Logger = pcall(require, "src.core.Logger")
+      if okL and Logger and Logger.info then pcall(Logger.info, ...) end
+    end,
+    -- the baked atlas: an interior reads its colours and furniture tops off it
+    atlas = function() return Gen3.atlasDataForTileset(map.tileset) end,
+  }
+  SetPieces.build(S, map, x0, x1, y0, y1, phase, ctx)
+  -- Phase 12b: an interior's low back wall and furniture blocks, from its labels
+  if SetPieces.interior then SetPieces.interior(S, map, x0, x1, y0, y1, phase, ctx) end
 end
 
 function Structures.buildGen3Palings(S, map, x0, x1, y0, y1, phase)
@@ -24898,6 +25340,8 @@ function Structures.buildCylinders(S, map, x0, x1, y0, y1, groundTiles)
       -- above: drop the shape rather than branch, so every arm below is
       -- untouched.
       if S.paling and S.paling[k] then s = nil end
+      -- ...and an Adventure Red set piece is already a model
+      if S.setpiece and S.setpiece[k] then s = nil end
       -- ...and a hull cell is sea, not a log end.  (g3-ketch-280.)
       if S.hull and S.hull[k] then s = nil end
 
@@ -26073,12 +26517,13 @@ function Structures.buildBookcases(S, map, x0, x1, y0, y1, data, perRow)
     local ty = y1
     while ty >= y0 do
       local s = S.shapeAt[keyOf(tx, ty)]
-      if s and s.art == "bookcase" then
+      -- (a cell a set piece took -- the Poke Mart's glass cases -- is its model's, not a shelf)
+      if s and s.art == "bookcase" and not (S.setpiece and S.setpiece[keyOf(tx, ty)]) then
         -- the contiguous pinned run above this front row
         local north = ty
         while north > y0 do
           local ns = S.shapeAt[keyOf(tx, north - 1)]
-          if ns and ns.art == "bookcase" then north = north - 1 else break end
+          if ns and ns.art == "bookcase" and not (S.setpiece and S.setpiece[keyOf(tx, north - 1)]) then north = north - 1 else break end
         end
         -- ranks of at most four drawn rows, southmost first
         local front = ty
@@ -29571,7 +30016,8 @@ function Structures.extractObjects(S, map, region, data, perRow, force)
   local sprite = {}
   for _, c in ipairs(region.tiles) do
     Budget.tick()
-    if S.paling and S.paling[keyOf(c[1], c[2])] then
+    if (S.paling and S.paling[keyOf(c[1], c[2])])
+       or (S.setpiece and S.setpiece[keyOf(c[1], c[2])]) then
       -- A PALING IS NOT A SPRITE.  `structural` already keeps a modelled
       -- fence cell out of the region flood, so this is belt and braces for
       -- the FORCED pools, which are seeded from `shapeAt` rather than from
@@ -31068,6 +31514,14 @@ function Structures.buildGen3GrassMats(S, map, x0, x1, y0, y1)
   if not (perRow and atlasW and atlasH) then return end
   local quads = S.grassQuads
   local INSET = 0.05
+  -- ADVENTURE RED'S MAT IS ONE PIXEL, NOT FOUR.  MEASURED on G04_N06's grass field
+  -- with the player standing in it: at 4 the mat (drawn over the characters with
+  -- the same camera-ward pull) hides the whole sprite but the cap; at 2 the head
+  -- and face; at 1 everything down to the waist, which is the Game Boy's
+  -- grass-over-the-feet look; at 0.5 almost the whole sprite.
+  local okGV, GV = pcall(require, "src.core.GameVersion")
+  local lift = (okGV and GV.get and GV.get() == "adventure_red") and 1 or GRASS_MAT
+  local arTipGrass = okGV and GV.get and GV.get() == "adventure_red"
 
   -- pass one: the mat tiles and the ground each one stands on.  The height is
   -- read the way ChunkMesher.heightAt reads it -- the shared column run FIRST,
@@ -31105,6 +31559,23 @@ function Structures.buildGen3GrassMats(S, map, x0, x1, y0, y1)
       local k = keyOf(tx, ty)
       local gz = mat[k]
       local tile = gz and S.tileAt[k]
+      -- ADVENTURE RED: tall grass 11/12 is the grass patch's last row, whose lower tiles carry the crown tip
+      -- of the tree below it.  The tree stands as a model, so the mat wears the grass above the tip instead.
+      if tile and arTipGrass then
+        local cx, cy = math.floor(tx / 2), math.floor(ty / 2)
+        local okM, m = pcall(g3c.metatileAt, cx, cy)
+        if okM and (m == 11 or m == 12) then
+          -- BOTH HALVES of the cell carry a crown tip.  Wear the same tile of the plain grass cell above
+          -- (54) when there is one; else the tile above in the cell, as before.
+          local okA, ma = pcall(g3c.metatileAt, cx, cy - 1)
+          local up = okA and ma == 54 and S.tileAt[keyOf(tx, ty - 2)] or nil
+          if up then
+            tile = up
+          elseif ty % 2 == 1 and S.tileAt[keyOf(tx, ty - 1)] then
+            tile = S.tileAt[keyOf(tx, ty - 1)]
+          end
+        end
+      end
       if tile then
         local ax = (tile % perRow) * 8
         local ay = math.floor(tile / perRow) * 8
@@ -31114,7 +31585,7 @@ function Structures.buildGen3GrassMats(S, map, x0, x1, y0, y1)
         local vB = (ay + 8 - INSET) / atlasH
         local wx, wz = tx * 8, ty * 8
         local x1w, z1w = wx + 8, wz + 8
-        local top = gz + GRASS_MAT
+        local top = gz + lift
         quads[#quads + 1] = {
           { wx, top, wz }, { x1w, top, wz },
           { x1w, top, z1w }, { wx, top, z1w },
@@ -31163,6 +31634,195 @@ function Structures.buildGen3GrassMats(S, map, x0, x1, y0, y1)
         end
       end
     end
+  end
+end
+
+--- THE BEACH ON A SHORE CELL (Adventure Red).
+---
+--- IN-GAME LOCATION: MAP_G03_N67's sand islands.  FireRed's shore metatiles are
+--- water by behaviour -- you surf up to them -- but most of their pixels are
+--- sand.  They stand as water at the sea's recess, so the beach drew as a
+--- ragged mat four pixels under the sand plate beside it, with a grey skirt
+--- between the two.  Emerald paints its beaches on land metatiles, which is
+--- why Hoenn never shows this.
+---
+--- The cell stays water (the sea has to be there under it, and surfing, collision
+--- and every water pass see what they always saw).  Its sand pixels are lifted
+--- to the height of the sand plate beside it as thin slabs -- the same per-pixel
+--- reading the tall-grass tufts use -- with the water pixels left as sea.  A
+--- pixel is sand when it is warm (red clearly over blue), so foam and the
+--- sea's own blues stay water.
+local BEACH_SHARE = 0.15       -- the share of a metatile's pixels that are land
+function Structures.buildAdventureRedBeach(S, map, tw, th)
+  if not (S.isGen3 and S.outdoor) then return end
+  -- the OPAQUE atlas: the shape surface `pixels()` answers carves the ground
+  -- colours out to alpha 0, which is exactly the sand this reads
+  local okD, data = pcall(Gen3.atlasDataForTileset, map.tileset)
+  if not (okD and data and data.getPixel) then return end
+  local okGV, GV = pcall(require, "src.core.GameVersion")
+  if not (okGV and GV.get and GV.get() == "adventure_red") then return end
+  local okG, g3c = pcall(Gen3.forMap, map)
+  if not (okG and g3c and g3c.metatileAt) then return end
+  local perRow, atlasW, atlasH = geomOf(map.tileset)
+  if not (perRow and atlasW and atlasH) then return end
+  local quads = S.objectQuads
+  -- per-corner shades: a TABLE is taken as given, where a number would be run
+  -- through the mesher's ground-contact darkening (anything near y = 0 goes dark)
+  local function flatTop() local t = OBJ_SHADE.top return { t, t, t, t } end
+  local function flatSide() local t = OBJ_SHADE.side return { t, t, t, t } end
+
+  -- LAND IS ANYTHING THAT IS NOT THE SEA: not blue-over-red (the sea's own
+  -- blues) and not white (its foam).  Sand, and the grass of a grass islet's shore.
+  local function landPixel(tile, ix, iy)
+    local ax = (tile % perRow) * 8
+    local ay = math.floor(tile / perRow) * 8
+    local r, g, b, a = data:getPixel(ax + ix, ay + iy)
+    return a > 0 and (b - r) < 0.3 and math.min(r, g, b) < 0.9
+  end
+
+  local function tileHeight(k)
+    local run = S.runs[k]
+    if run and run.h then return run.h end
+    local s = S.shapeAt[k]
+    return s and s.h or 0
+  end
+  local function groundLike(k)
+    local s = S.shapeAt[k]
+    return s and s.class == "ground" and not S.skip[k]
+  end
+
+  -- pass one: the shore cells, and the plate height each lifts to
+  local beach, shoreTiles, shareOf = {}, 0, {}
+  local W, H = math.floor(tw / 2), math.floor(th / 2)
+  for cy = 0, H - 1 do
+    for cx = 0, W - 1 do
+      Budget.tick()
+      local k0 = keyOf(cx * 2, cy * 2)
+      local s0 = S.shapeAt[k0]
+      if s0 and s0.class == "water" and not S.skip[k0] then
+        local okM, m = pcall(g3c.metatileAt, cx, cy)
+        local share = shareOf[m or -1]
+        if okM and m and share == nil then
+          local n = 0
+          for dy = 0, 1 do
+            for dx = 0, 1 do
+              local t = S.tileAt[keyOf(cx * 2 + dx, cy * 2 + dy)]
+              if t then
+                for iy = 0, 7 do
+                  for ix = 0, 7 do
+                    if landPixel(t, ix, iy) then n = n + 1 end
+                  end
+                end
+              end
+            end
+          end
+          share = n / 256
+          shareOf[m] = share
+        end
+        if share and share >= BEACH_SHARE then
+          local top
+          for dy = -1, 1 do
+            for dx = -1, 1 do
+              if dx ~= 0 or dy ~= 0 then
+                local nk = keyOf((cx + dx) * 2, (cy + dy) * 2)
+                if groundLike(nk) then
+                  local h = tileHeight(nk)
+                  if top == nil or h > top then top = h end
+                end
+              end
+            end
+          end
+          if top then
+            for ty = cy * 2, cy * 2 + 1 do
+              for tx = cx * 2, cx * 2 + 1 do
+                beach[keyOf(tx, ty)] = { top = top, water = tileHeight(keyOf(tx, ty)) }
+                shoreTiles = shoreTiles + 1
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  if shoreTiles == 0 then return end
+
+  -- is the pixel at (ix, iy) of tile (tx, ty) standing at `top`?  Off the
+  -- tile it asks the neighbour: another beach tile by its own pixel, a plate
+  -- at the same height as solid, anything else as open
+  local function standing(tx, ty, ix, iy, top)
+    if ix < 0 then tx, ix = tx - 1, 7 elseif ix > 7 then tx, ix = tx + 1, 0 end
+    if iy < 0 then ty, iy = ty - 1, 7 elseif iy > 7 then ty, iy = ty + 1, 0 end
+    local k = keyOf(tx, ty)
+    local b = beach[k]
+    if b then
+      local t = S.tileAt[k]
+      return t ~= nil and b.top == top and landPixel(t, ix, iy)
+    end
+    return groundLike(k) and tileHeight(k) >= top - 0.5
+  end
+
+  local count = 0
+  for k, b in pairs(beach) do
+    local tile = S.tileAt[k]
+    local top, low = b.top, b.water
+    if tile and low < top then
+      local ty = math.floor(k / 4096) - 64
+      local tx = (k % 4096) - 64
+      local ax = (tile % perRow) * 8
+      local ay = math.floor(tile / perRow) * 8
+      for iy = 0, 7 do
+        local ix = 0
+        while ix < 8 do
+          if landPixel(tile, ix, iy) then
+            local ix2 = ix
+            while ix2 + 1 < 8 and landPixel(tile, ix2 + 1, iy) do ix2 = ix2 + 1 end
+            local wx0, wx1 = tx * 8 + ix, tx * 8 + ix2 + 1
+            local wz0, wz1 = ty * 8 + iy, ty * 8 + iy + 1
+            local u0, u1 = (ax + ix + 0.05) / atlasW, (ax + ix2 + 0.95) / atlasW
+            local v0, v1 = (ay + iy + 0.05) / atlasH, (ay + iy + 0.95) / atlasH
+            quads[#quads + 1] = {
+              { wx0, top, wz0 }, { wx1, top, wz0 }, { wx1, top, wz1 }, { wx0, top, wz1 },
+              uv = { { u0, v0 }, { u1, v0 }, { u1, v1 }, { u0, v1 } },
+              shade = flatTop(),
+            }
+            count = count + 1
+            -- the edge of the slab, pixel by pixel, down to the sea
+            local v = (ay + iy + 0.5) / atlasH
+            for px = ix, ix2 do
+              local wa, wb = tx * 8 + px, tx * 8 + px + 1
+              local u = (ax + px + 0.5) / atlasW
+              local uv4 = { { u, v }, { u, v }, { u, v }, { u, v } }
+              if not standing(tx, ty, px, iy + 1, top) then            -- south
+                quads[#quads + 1] = { { wa, low, wz1 }, { wb, low, wz1 }, { wb, top, wz1 }, { wa, top, wz1 },
+                                      uv = uv4, shade = flatSide() }
+              end
+              if not standing(tx, ty, px, iy - 1, top) then            -- north
+                quads[#quads + 1] = { { wb, low, wz0 }, { wa, low, wz0 }, { wa, top, wz0 }, { wb, top, wz0 },
+                                      uv = uv4, shade = flatSide() }
+              end
+            end
+            if not standing(tx, ty, ix - 1, iy, top) then              -- west
+              local u = (ax + ix + 0.5) / atlasW
+              quads[#quads + 1] = { { wx0, low, wz0 }, { wx0, low, wz1 }, { wx0, top, wz1 }, { wx0, top, wz0 },
+                                    uv = { { u, v }, { u, v }, { u, v }, { u, v } }, shade = flatSide() }
+            end
+            if not standing(tx, ty, ix2 + 1, iy, top) then             -- east
+              local u = (ax + ix2 + 0.5) / atlasW
+              quads[#quads + 1] = { { wx1, low, wz1 }, { wx1, low, wz0 }, { wx1, top, wz0 }, { wx1, top, wz1 },
+                                    uv = { { u, v }, { u, v }, { u, v }, { u, v } }, shade = flatSide() }
+            end
+            ix = ix2 + 1
+          else
+            ix = ix + 1
+          end
+        end
+      end
+    end
+  end
+  local okL, Logger = pcall(require, "src.core.Logger")
+  if okL and Logger and Logger.info then
+    pcall(Logger.info, "gen3 shapes: %s lifted %d beach run(s) on %d shore tile(s)",
+          tostring(map.id), count, shoreTiles)
   end
 end
 
@@ -32054,7 +32714,7 @@ function Structures.buildGen3Joinery(S, map)
     for cx = 0, W - 1 do
       local k = keyOf(cx * 2, cy * 2)
       local s = S.shapeAt[k]
-      local h = s and not s.override and not S.skip[k] and JOINERY_H[s.class]
+      local h = s and not s.override and not S.skip[k] and not (S.setpiece and S.setpiece[k]) and JOINERY_H[s.class]
       if h then
         local okM, m = pcall(g3c.metatileAt, cx, cy)
         if okM and type(m) == "number" then
@@ -33531,6 +34191,15 @@ function Structures.buildGen3Joinery(S, map)
     end
   end
   return built
+end
+
+-- A ready-made analysis without its quads (ShapeSnapshot): enough to play on, not to build a mesh from.
+function Structures.known(mapId) return cache[mapId] and true or false end
+function Structures.isLight(mapId) local S = cache[mapId]; return S and S.light or false end
+function Structures.adopt(mapId, S)
+  if cache[mapId] then return end
+  S.objectQuads = S.objectQuads or {}
+  cache[mapId] = S
 end
 
 function Structures.beginRebuild(mapId)

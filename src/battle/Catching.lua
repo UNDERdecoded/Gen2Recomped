@@ -97,7 +97,9 @@ local function registerGen3(registry, data, owner)
           -- the DIVE BALL asks the MAP, not the battle: the cartridge reads
           -- GetCurrentMapType and compares it against MAP_TYPE_UNDERWATER
           underwater = (ow and ow.map and ow.map.def
-                        and ow.map.def.mapType == record.underwaterType)
+                        and (ow.map.def.mapType == record.underwaterType
+                             or (require("src.core.GameVersion").isAdventureRed()
+                                 and ow.map.def.mapType == "UNDERWATER")))
                        or (ow and ow.diving) or false,
         }, ctx.rng)
       end,

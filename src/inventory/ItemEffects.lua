@@ -1312,7 +1312,7 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
   end
 
   if itemId == "RARE_CANDY" or gen4LevelUp then
-    if not target or target.level >= 100 then
+    if not target or target.level >= (data.constants and data.constants.levelCap or 100) then
       return "failed", { Strings("It won't have\nany effect.") }
     end
     local Growth = require("src.pokemon.Growth")
@@ -1509,6 +1509,12 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
     if refusal then return "failed", { refusal } end
     return "fish", rawItemId
   end
+  if require("src.world.ArFishing").isRod(rawItemId) then
+    if battle then
+      return "failed", { Strings("OAK: %s!\nThis isn't the\ntime to use that!", save.player.name) }
+    end
+    return "fish", rawItemId
+  end
   if itemId == "OLD_ROD" or itemId == "GOOD_ROD" or itemId == "SUPER_ROD" then
     if battle then
       return "failed", { Strings("OAK: %s!\nThis isn't the\ntime to use that!", save.player.name) }
@@ -1684,6 +1690,7 @@ function ItemEffects.use(data, save, itemId, target, battle, moveIndex, ow)
   if itemId == "REPEL" or itemId == "SUPER_REPEL" or itemId == "MAX_REPEL" then
     local steps = itemId == "REPEL" and 100 or itemId == "SUPER_REPEL" and 200 or 250
     save.repelSteps = steps
+    save.arLastRepel = itemId -- Adventure Red offers the same kind again (src/world/ArQol.lua)
     return "consumed", { Strings("%s used\n%s!", save.player.name, name) }
   end
 

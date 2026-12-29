@@ -179,6 +179,8 @@ function ScriptRunner:exec(script, ctx)
   local data = self.game and self.game.data
   local pc = 1
   while pc <= #script do
+    -- a lost battle (Commands.start_battle) ends the script where it stands
+    if ctx.scriptAbort then break end
     local row = script[pc]
     local name = row[1]
     -- THE ROW THE RUNNER IS STANDING ON, kept so a script that parks and

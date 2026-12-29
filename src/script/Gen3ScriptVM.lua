@@ -256,7 +256,15 @@ L.drawboxtext = L.nop
 -- space, so they are recognised and inert rather than dropped.
 L.returnram = L["return"] or L.nop
 L.loadbyte = L.nop
-L.writebytetoaddr = L.nop
+-- ...except the one address the hack's follower objects read (Phase 30): the direction of the player's last step, 0x02036E35.
+L.writebytetoaddr = function(ir, s)
+  if tonumber(ir[3]) == 0x02036E35 and require('src.core.GameVersion').get() == 'adventure_red' then
+    emit(s, { 'g3_copy_dir', ir[2] })
+  -- ...and gGlobalFieldTintMode: 1 grey, 2 sepia (the flashbacks), read whenever a map loads its palettes
+  elseif tonumber(ir[3]) == 0x02036E28 and require('src.core.GameVersion').get() == 'adventure_red' then
+    emit(s, { 'g3_field_tint', ir[2] })
+  end
+end
 L.loadbytefromaddr = L.nop
 L.setptrbyte = L.nop
 L.copylocal = L.nop
@@ -265,10 +273,46 @@ L.compare_local_to_local = L.nop
 L.compare_local_to_value = L.nop
 L.compare_local_to_addr = L.nop
 L.compare_addr_to_local = L.nop
-L.compare_addr_to_value = L.nop
+-- ...but Adventure Red reads its cartridge clock this way: 0x03005542 is the
+-- hour (0-23) and 0x03005541 the weekday (0 = Sunday), both plain numbers.
+-- The day/night people of Pewter, Cerulean, Routes 2/22/24/25 hang on it.
+L.compare_addr_to_value = function(ir, s)
+  local address = tonumber(ir[2])
+  if (address == 0x03005542 or address == 0x03005541)
+     and require('src.core.GameVersion').get() == 'adventure_red' then
+    emit(s, { 'g3_compare_clock', address == 0x03005542 and 'hour' or 'weekday', ir[3] })
+  end
+end
 L.compare_addr_to_addr = L.nop
 L.comparehiddenvar = L.nop
-L.callnative = L.nop
+L.callnative = function(ir, s)
+  local address = tonumber(ir[2])
+  if require('src.core.GameVersion').get() == 'adventure_red' then
+    if address == 0x08750021 or address == 0x08750139 then
+      emit(s, { 'g3_adventure_text_native', address })
+    elseif address == 0x09413889 then
+      -- show the dialogue portrait VAR_0x8004 on side VAR_0x8005
+      emit(s, { 'g3_adventure_portrait', true })
+    elseif address == 0x09413911 then
+      emit(s, { 'g3_adventure_portrait', false })
+    elseif address == 0x09407BD1 then
+      -- Adventure Red's prologue uses this patched native while the screen
+      -- is black.  It reads the two scratch vars written immediately before
+      -- the call and moves the player to the next scene staging cell.
+      emit(s, { 'g3_adventure_red_scene_reposition', 0x8002, 0x8003 })
+    elseif address == 0x09A6BAC9 then
+      emit(s, { 'g3_adventure_party_slot', true })     -- VAR_RESULT = slot of species VAR_0x8004, eggs skipped, 255 if none
+    elseif address == 0x0944F29D then
+      emit(s, { 'g3_adventure_party_slot', false })    -- the same, eggs counted
+    elseif address == 0x09A6BA9D then
+      emit(s, { 'g3_adventure_evolve' })               -- the evolution scene: slot VAR_RESULT into species VAR_0x8005
+    elseif address == 0x09441641 then
+      emit(s, { 'g3_adventure_remove_slot' })          -- take slot VAR_0x8004 out of the party
+    elseif address == 0x0944FF05 then
+      emit(s, { 'g3_adventure_swap_party' })           -- swap the party with the kept one (Green's and Blue's chapters)
+    end
+  end
+end
 L.gotonative = L.nop
 L.nop1 = L.nop
 L.nop_e3 = L.nop
@@ -510,7 +554,14 @@ L.compare_var_to_value = function(ir, s) emit(s, { "g3_compare_value", ir[2], ir
 L.compare_var_to_var = function(ir, s) emit(s, { "g3_compare_var", ir[2], ir[3] }) end
 L.random = function(ir, s) emit(s, { "g3_random", ir[2] }) end
 L.specialvar = function(ir, s) emit(s, { "g3_special", ir[3], ir[2] }) end
-L.special = function(ir, s) emit(s, { "g3_special", ir[2] }) end
+L.special = function(ir, s)
+  -- Adventure Red's special 37 (0816096C): the loaded string becomes line VAR_0x8006 of its own choice menu
+  if ir[2] == 4133 and require("src.core.GameVersion").get() == "adventure_red" then
+    emit(s, { "g3_adventure_choice_text", s.lastText })
+    return
+  end
+  emit(s, { "g3_special", ir[2] })
+end
 
 -- items, money, party ------------------------------------------------------
 
@@ -527,15 +578,16 @@ L.getpartysize = function(_, s) emit(s, { "g3_party_size" }) end
 L.addmoney = function(ir, s) emit(s, { "g3_add_money", ir[2] }) end
 L.removemoney = function(ir, s) emit(s, { "g3_add_money", -(tonumber(ir[2]) or 0) }) end
 L.checkmoney = function(ir, s) emit(s, { "g3_check_money", ir[2] }) end
-L.showmoneybox = L.nop
-L.hidemoneybox = L.nop
-L.updatemoneybox = L.nop
+-- drawn for Adventure Red only (Gen3Commands gates it); a fourth operand of 0 is the ROM's "do draw"
+L.showmoneybox = function(ir, s) emit(s, { "g3_amount_box", "money", "show", ir[2], ir[3], ir[4] }) end
+L.hidemoneybox = function(_, s) emit(s, { "g3_amount_box", "money", "hide" }) end
+L.updatemoneybox = function(ir, s) emit(s, { "g3_amount_box", "money", "update", nil, nil, ir[4] }) end
 L.checkcoins = function(ir, s) emit(s, { "g3_check_coins", ir[2] }) end
 L.addcoins = function(ir, s) emit(s, { "g3_add_coins", ir[2] }) end
 L.removecoins = function(ir, s) emit(s, { "g3_add_coins", -(tonumber(ir[2]) or 0) }) end
-L.showcoinsbox = L.nop
-L.hidecoinsbox = L.nop
-L.updatecoinsbox = L.nop
+L.showcoinsbox = function(ir, s) emit(s, { "g3_amount_box", "coins", "show", ir[2], ir[3] }) end
+L.hidecoinsbox = function(_, s) emit(s, { "g3_amount_box", "coins", "hide" }) end
+L.updatecoinsbox = function(_, s) emit(s, { "g3_amount_box", "coins", "update" }) end
 L.pokemart = function(ir, s) emit(s, { "g3_mart", ir[2] }) end
 -- THE TWO DECORATION COUNTERS.  Ten of them across Hoenn -- five floors of
 -- the Lilycove department store, the Slateport market's stalls and the
@@ -668,7 +720,7 @@ L.playbgm = function(ir, s)
   local song = songLabel(ir[2])
   if song then emit(s, { "play_music", song }) end
 end
-L.savebgm = L.nop
+L.savebgm = function(ir, s) emit(s, { "g3_save_bgm", songLabel(ir[2]) or false }) end
 L.fadedefaultbgm = function(_, s) emit(s, { "play_default_music" }) end
 L.fadenewbgm = function(ir, s)
   local song = songLabel(ir[2])
@@ -677,7 +729,8 @@ end
 L.fadeoutbgm = function(_, s) emit(s, { "stop_music" }) end
 L.fadeinbgm = function(_, s) emit(s, { "play_default_music" }) end
 L.playmoncry = function(ir, s) emit(s, { "play_cry", ir[2] }) end
-L.waitmoncry = L.nop
+-- waitmoncry: SetupNativeScript(IsCryFinished) -- block while a cry is playing (Phase 26)
+L.waitmoncry = function(_, s) emit(s, { "g3_wait_cry" }) end
 
 -- screen, field, world -----------------------------------------------------
 
@@ -701,7 +754,8 @@ L.opendoor = function(ir, s) emit(s, { "g3_door", "open", ir[2], ir[3] }) end
 L.closedoor = function(ir, s) emit(s, { "g3_door", "close", ir[2], ir[3] }) end
 L.setdooropen = function(ir, s) emit(s, { "g3_door", "set_open", ir[2], ir[3] }) end
 L.setdoorclosed = function(ir, s) emit(s, { "g3_door", "set_closed", ir[2], ir[3] }) end
-L.waitdooranim = L.nop
+-- waitdooranim: SetupNativeScript(IsDoorAnimationStopped) -- block while the door task runs (Phase 26)
+L.waitdooranim = function(_, s) emit(s, { "g3_wait_door" }) end
 L.resetweather = function(_, s) emit(s, { "g3_weather", 0 }) end
 L.setweather = function(ir, s) emit(s, { "g3_weather", ir[2] }) end
 -- doweather is NOT a nop: it is the half of the pair that takes effect.
@@ -809,6 +863,12 @@ function Gen3ScriptVM.compile(data, entry)
   if not (scripts and type(entry) == "string" and scripts[entry]) then return nil end
 
   compiled[scripts] = compiled[scripts] or {}
+  do -- Adventure Red: the harbour does not open a saga that is not finished
+    local J = require("src.core.GameVersion").get() == "adventure_red" and require("src.world.AdventureRedJournal")
+    if J and entry == J.ORANGE_DOOR and not J.ORANGE_READY then
+      return { { "g3_lock" }, { "ar_coming_soon" }, { "g3_release" } }
+    end
+  end
   local hit = compiled[scripts][entry]
   if hit ~= nil then return hit or nil end
 
@@ -836,6 +896,9 @@ function Gen3ScriptVM.compile(data, entry)
     local label = order[index]
     index = index + 1
     emit(state, { "label", label })
+    if label == "S1496C73" and require("src.core.GameVersion").get() == "adventure_red" then
+      emit(state, { "g3_adventure_story_script", label })
+    end
     -- lastText does NOT survive across script boundaries: a callstd at the
     -- top of one script must not print the line the previous one loaded
     state.lastText = nil
@@ -949,11 +1012,11 @@ local function contributionFor(data, mapId, entry, mapDef)
       -- map, and a save loaded into the same map has to be asked again
       for _, g in ipairs(onFrame) do g.armed = nil end
       for _, rows in ipairs(onEnter) do
-        queue(overworld, rows, { mapId = mapId })
+        queue(overworld, rows, { mapId = mapId, mapSetup = true })
       end
       for _, g in ipairs(onWarpIn) do
         if Gen3Commands.getVar(game.save, g.var) == g.value then
-          queue(overworld, g.rows, { mapId = mapId })
+          queue(overworld, g.rows, { mapId = mapId, mapSetup = true })
           break
         end
       end

@@ -47,6 +47,7 @@ local Status = require("src.battle.Status")
 local StatusRegistry = require("src.battle.StatusRegistry")
 local Strings = require("src.core.Strings")
 local Weather = require("src.battle.Weather")
+local GameVersion = require("src.core.GameVersion")
 
 local Gen3MoveEffects = {
   primary = {},
@@ -69,8 +70,13 @@ local function changeStage(battle, who, stat, delta, fromEnemy)
                                                        delta, fromEnemy)
 end
 
+local function quietStage(battle, who, stat, delta, fromEnemy)
+  return require("src.battle.MoveEffects").quietStage(battle, who, stat,
+                                                      delta, fromEnemy)
+end
+
 local function displayName(b)
-  return b.isPlayer and b.name or ("Enemy " .. b.name)
+  return require("src.battle.BattleText").displayName(b)
 end
 
 local function maxHpOf(battler)
@@ -86,6 +92,7 @@ end
 
 -- Raise or lower several of the user's or target's stats in one move, which
 -- is the shape most of Hoenn's new status moves take.
+local AR = require("src.battle.AdventureRedAbilities")
 local function stagesOn(who, rows)
   return function(battle, user, target)
     local subject = (who == "user") and user or target
@@ -93,11 +100,19 @@ local function stagesOn(who, rows)
     local moved = false
     for _, row in ipairs(rows) do
       local before = subject.stages[row[1]] or 0
+      AR.lowersItself = who == "user" and subject or nil
       append(out, changeStage(battle, subject, row[1], row[2], who ~= "user"))
+      AR.lowersItself = nil
       if (subject.stages[row[1]] or 0) ~= before then moved = true end
     end
     -- one "Nothing happened!" for the whole move rather than one per stat
-    if not moved then return { Strings("Nothing happened!") } end
+    if not moved then
+      if GameVersion.get() == "adventure_red" then
+        return { Strings(rows[1][2] > 0 and "%s's stats won't\ngo any higher!"
+                         or "%s's stats won't\ngo any lower!", displayName(subject)) }
+      end
+      return { Strings("Nothing happened!") }
+    end
     local kept = {}
     for _, line in ipairs(out) do
       if tostring(line):find("Nothing happened", 1, true) == nil then
@@ -107,6 +122,8 @@ local function stagesOn(who, rows)
     return kept
   end
 end
+
+Gen3MoveEffects.stagesOn = stagesOn -- src/battle/AdventureRedMoves.lua builds its own from these two
 
 local function confuse(battle, target, pierceSub)
   if target.confusedTurns or (target.substituteHP and not pierceSub) then
@@ -439,13 +456,17 @@ local function selfCost(rows)
   return {
     afterDamage = function(ctx)
       for _, row in ipairs(rows) do
-        for _, m in ipairs(ctx.changeStage(ctx.user, row[1], row[2], false)) do
+        AR.lowersItself = ctx.user
+        local lines = quietStage(ctx.battle, ctx.user, row[1], row[2], false)
+        AR.lowersItself = nil
+        for _, m in ipairs(lines) do
           ctx.say(m)
         end
       end
     end,
   }
 end
+Gen3MoveEffects.selfCost = selfCost
 F.SUPERPOWER_EFFECT = selfCost({ { "attack", -1 }, { "defense", -1 } })
 F.OVERHEAT_EFFECT = selfCost({ { "spatk", -2 } })
 
@@ -649,7 +670,7 @@ local function sideStage(who, stat, delta, fallback)
     if battle.rng(0, 255) >= chance then return {} end
     local subject = (who == "user") and user or target
     if who ~= "user" and subject.substituteHP then return {} end
-    return changeStage(battle, subject, stat, delta, who ~= "user")
+    return quietStage(battle, subject, stat, delta, who ~= "user")
   end
 end
 S.SP_ATK_DOWN_HIT_EFFECT = sideStage("target", "spatk", -1, 128)

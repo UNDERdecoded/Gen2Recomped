@@ -81,4 +81,16 @@ function RulesetDefaults.defaultFor(game)
   return RulesetDefaults.FALLBACK
 end
 
+-- What this save has CHOSEN, or nil.  SaveData writes "gen1_faithful" into the options of every new save, so on
+-- Adventure Red (a FireRed hack) nobody's choice was read as a choice and every battle ran on Generation One's rules:
+-- ice that never thaws, the 1/256 miss, opponents with endless PP.  There the stamp only counts once the player has
+-- turned the RULESET row in the options (OptionsMenu writes `rulesetChosen`).
+function RulesetDefaults.chosen(game)
+  local options = game and game.save and game.save.options
+  local id = options and options.ruleset
+  if id == "gen1_faithful" and not options.rulesetChosen
+     and require("src.core.GameVersion").get() == "adventure_red" then return nil end
+  return id
+end
+
 return RulesetDefaults

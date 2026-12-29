@@ -34,7 +34,16 @@ function ChoiceBox.new(game, onChoose, opts)
   self.ty = (opts and opts.ty) or box.ty
   self.tw = (opts and opts.tw) or box.tw
   self.th = (opts and opts.th) or box.th
+  if require("src.core.GameVersion").isAdventureRed() then self.uiSize = ChoiceBox.arUiSize end
   return self
+end
+
+-- THE SURFACE THIS BOX IS LAID OUT FOR.  A state that does not say is a Game Boy screen and Game:draw
+-- centres it in a wider surface -- forty pixels to the right on a Hoenn cartridge -- which pushed
+-- the YES/NO box (tile 20, laid out for the 240-wide field) off the right edge: "ES / YD / NC".
+-- It sits over the dialogue box, so it asks for the dialogue box's own surface (TextBox:uiSize).
+function ChoiceBox:arUiSize()
+  return require("src.ui.Theme").uiSize()
 end
 
 function ChoiceBox:update(dt)

@@ -295,6 +295,11 @@ local SPACE = 0x7F
 -- Safe before Font.load: with no charmap it falls back to UTF-8 lead-byte
 -- boundaries, which is all a headless paginate needs.
 function Font.split(text)
+  -- Imported battle data may retain an unresolved numeric move/species id.
+  -- Font is a presentation boundary: keep that diagnostic value visible as
+  -- text instead of letting Lua's string operators take the game down.
+  if text == nil then text = ""
+  elseif type(text) ~= "string" then text = tostring(text) end
   local spans = {}
   local i, n = 1, #text
   while i <= n do
@@ -348,6 +353,8 @@ end
 -- render as space (and are reported once).
 local reported = {}
 function Font.encode(text)
+  if text == nil then text = ""
+  elseif type(text) ~= "string" then text = tostring(text) end
   if FALLBACK.enabled then
     local codes = {}
     local i, n = 1, #text
@@ -730,6 +737,8 @@ end
 Font.localize = localize
 
 function Font.width(text)
+  if text == nil then text = ""
+  elseif type(text) ~= "string" then text = tostring(text) end
   text = localize(text)
   local w = 0
   for _, code in ipairs(Font.encode(text)) do
@@ -746,10 +755,12 @@ end
 -- name beside a level -- the healthbox, the party screen -- needs this, and
 -- two copies of it would drift.
 function Font.fit(text, pixels)
+  if text == nil then text = ""
+  elseif type(text) ~= "string" then text = tostring(text) end
   text = localize(text)
   local spans = Font.split(text or "")
   local n = Font.spansFitting(spans, pixels)
-  if n >= #spans then return text or "" end
+  if n >= #spans then return text end
   local out = {}
   for i = 1, math.max(0, n - 1) do
     out[#out + 1] = (text or ""):sub(spans[i].from, spans[i].to)
@@ -760,6 +771,8 @@ end
 -- Draw a plain single-line string at pixel (x, y).  Returns the width
 -- drawn, which is #codes * 8 for every fixed-width page.
 function Font.draw(text, x, y)
+  if text == nil then text = ""
+  elseif type(text) ~= "string" then text = tostring(text) end
   text = localize(text)
   if FALLBACK.enabled and not require("src.translation.UnicodeFont").active() then
     love.graphics.setFont(FALLBACK.font)

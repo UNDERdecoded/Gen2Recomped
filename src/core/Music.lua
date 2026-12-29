@@ -9,6 +9,7 @@
 
 local Logger = require("src.core.Logger")
 local Runtime = require("src.mods.Runtime")
+local GameVersion = require("src.core.GameVersion")
 
 local Music = {}
 
@@ -219,12 +220,44 @@ local SPECIAL = {
   meetMale = "Music_MeetMaleTrainer",
 }
 
+-- Adventure Red's patched cartridge keeps the FireRed song table, but its
+-- generated role table is intentionally empty because the source ROM is a
+-- story hack rather than stock FireRed.  These labels are taken from that
+-- patched ROM's own song index/cache; they are not imported from base
+-- FireRed assets.  Keep them here as a runtime fallback until a future
+-- extractor can prove the roles from the hack's scripts directly.
+-- Native power-on trace of the patched cartridge (2026-10-11,
+-- the original): the intro starts song 278
+-- (SONG_116) and the title screen starts song 349 (SONG_15D, one of the five
+-- songs the hack appended), which keeps playing through naming, the
+-- questionnaire and the opening confrontation.
+local ADVENTURE_RED_SPECIAL = {
+  title = "SONG_15D",
+  intro = "SONG_116",
+}
+
+local ADVENTURE_RED_BATTLE = {
+  wild = "SONG_12A",
+  trainer = "SONG_129",
+  gym = "SONG_128",
+  final = "SONG_12B",
+  rival = "SONG_12B",
+  elite = "SONG_12B",
+}
+
 -- the label a scene role resolves to; call sites keep their own presence
 -- guard on the resolved label
 function Music.special(data, key)
   local special = data and data.audio and data.audio.special
   local label = special and special[key]
   if label ~= nil then return label end
+  if GameVersion.get() == "adventure_red" then
+    local patched = ADVENTURE_RED_SPECIAL[key]
+    if patched and data and data.audio and data.audio.songs
+       and data.audio.songs[patched] then
+      return patched
+    end
+  end
   -- HEARTGOLD / SOULSILVER name the two SEQ_GS_BICYCLE / SEQ_GS_NAMINORI
   -- (pokeheartgold sndseq.h), which a cache imported before Gen4Audio knew
   -- that spelling left out of `special`
@@ -242,6 +275,12 @@ end
 
 local function songDef(data, song)
   return data and data.audio and data.audio.songs and data.audio.songs[song]
+end
+
+function Music.adventureRedBattleSong(data, kind)
+  if GameVersion.get() ~= "adventure_red" then return nil end
+  local song = ADVENTURE_RED_BATTLE[kind] or ADVENTURE_RED_BATTLE.wild
+  return songDef(data, song) and song or nil
 end
 
 -- which mod put this label in the registry, for attributed failure logs
@@ -333,6 +372,19 @@ function Music.play(data, song, loop, ctx)
   -- below has to compare against
   if not song or song == state.current then return end
   local def = songDef(data, song)
+  -- Song 0 is the empty song: m4aSongNumStart(0) leaves the BGM player with
+  -- nothing to play, which is how Adventure Red's scripts silence a scene
+  -- (`playbgm 0`, 43 sites).  It is a stop, not a broken song.
+  -- A map whose header names song 0 keeps whatever is playing, as before:
+  -- only a script's request silences (native: the title song carries on
+  -- into the opening map, whose header music is 0).
+  if def and GameVersion.get() == "adventure_red" and def.trackCount == 0
+     and not def.chip and not def.file and not def.tracks
+     and not (ctx and ctx.reason == "map") then
+    Music.stop()
+    state.current = song
+    return
+  end
   if not def or state.failed[song] then return end
   local wantLoop = loop ~= false
   local src, loopSrc, isChip, err = startSong(data, def, wantLoop)
@@ -450,6 +502,16 @@ end
 
 -- overworld map theme; onBike/surfing override outdoor themes with the
 -- bike/surf songs and restore the map theme when they end
+-- SAVED MUSIC (Adventure Red's `savebgm`, 0806B121): the song a map plays instead of its header's, until the next map load
+-- clears it.  A map's arrival script names it after setMap has already started the header's song, so that one is swapped.
+function Music.setSaved(data, mapId, song)
+  local was = effectiveMapSong(data, state.mapSong)
+  state.saved = song and { map = mapId, song = song } or nil
+  if song and songDef(data, song) and was and state.current == was then
+    Music.playMap(data, mapId, state.onBike, state.surfing)
+  end
+end
+
 function Music.playMap(data, mapId, onBike, surfing)
   local song = data and data.audio and data.audio.mapSongs
     and mapId and data.audio.mapSongs[mapId] or nil
@@ -458,6 +520,7 @@ function Music.playMap(data, mapId, onBike, surfing)
     local hour = tonumber(os.date('%H')) or 12
     if hour < 4 or hour >= 20 then song = nights[mapId] end
   end
+  if state.saved and state.saved.map == mapId and songDef(data, state.saved.song) then song = state.saved.song end
   state.mapSong = song
   state.onBike = not not onBike
   state.surfing = not not surfing
@@ -495,8 +558,12 @@ function Music.playBattle(data, kind, trainerId)
     Music.play(data, kind, nil, { reason = "battle", kind = kind, trainerId = trainerId })
     return
   end
-  if b then
-    Music.play(data, b[kind] or b.wild, nil,
+  local song = b and (b[kind] or b.wild)
+  if not song and GameVersion.get() == "adventure_red" then
+    song = Music.adventureRedBattleSong(data, kind)
+  end
+  if song then
+    Music.play(data, song, nil,
       { reason = "battle", kind = kind, trainerId = trainerId })
   end
 end
@@ -509,6 +576,15 @@ end
 function Music.playVictory(data, kind, trainerId)
   local b = data.audio and data.audio.battle
   local jingle = (type(kind) == "number" and kind) or (b and b[kind .. "Win"])
+  if not jingle and GameVersion.get()=='adventure_red' and kind=='trainer' then
+    -- Live patched-ROM trace switches from song297/header086D9694 to
+    -- song310/header086E56E4 before the trainer's defeat/reward dialogue.
+    jingle='SONG_136'
+  elseif not jingle and GameVersion.get()=='adventure_red' and kind=='wild' then
+    -- Native song log (2026-10-11): after "Wild Rattata/Mew fainted!" the
+    -- patched cartridge switches from 298 to 311 before the Exp. text.
+    jingle='SONG_137'
+  end
   if jingle and songDef(data, jingle) then
     Music.play(data, jingle, nil,
       { reason = "victory", kind = kind, trainerId = trainerId })

@@ -10,6 +10,7 @@
 -- ExtraWarpCheck (home/overworld.asm).
 
 local Runtime = require("src.mods.Runtime")
+local GameVersion = require("src.core.GameVersion")
 
 local Warp = {}
 
@@ -177,7 +178,7 @@ function Warp.extraCheck(map, carpets, cx, cy, dir)
   -- to ExtraWarpCheck made plain-floor script destinations live whenever they
   -- happened to sit at a map edge.
   local GameVersion = require("src.core.GameVersion")
-  if GameVersion.get() == "firered" then return false end
+  if GameVersion.isFireRed() then return false end
   local Collision = require("src.world.Collision")
   local facingEdge =
     (dir == "up" and cy == 0)
@@ -262,6 +263,17 @@ local GEN4_WARP_NONE = 0xFFFF
 
 local function resolve(data, warpDef, lastMap, backupWarp, save)
   local destMap = warpDef.destMap
+  -- The patched Adventure Red map table uses MAP_G00_N00 as a real-looking
+  -- sentinel for script-owned/unused doors.  It is present in the imported
+  -- cache, so the old "map is missing" guard below never ran and the
+  -- out-of-range warp branch selected its first placeholder door.  That is
+  -- the source of the reported Center/house/forest teleports.  Treat the
+  -- sentinel as unresolved before any fallback can choose a coordinate.
+  if GameVersion.get() == "adventure_red" and destMap == "MAP_G00_N00" then
+    require("src.core.Logger").warn(
+      "adventure_red: refusing sentinel warp destination %s", destMap)
+    return nil
+  end
 
   -- TURNBACK CAVE REPOINTS ITS OWN EXITS, every time a room loads.
   --
@@ -356,6 +368,16 @@ local function resolve(data, warpDef, lastMap, backupWarp, save)
   if tonumber(warpDef.destHeader) == 0xFFFF and tostring(destMap):match("^Z%d+$") then return nil end
   local destDef = data.maps[destMap]
   if not destDef then
+    -- Adventure Red's patched map table deliberately uses MAP_G00_N00 as a
+    -- sentinel for script-owned/unused doors.  Falling back to the first warp
+    -- of the last loaded map makes those doors teleport into a house, forest,
+    -- or another unrelated scene.  Leave the player in place until the
+    -- story slice supplies a real destination instead.
+    if GameVersion.get() == "adventure_red" then
+      require("src.core.Logger").warn(
+        "adventure_red: refusing warp to unavailable map %s", tostring(destMap))
+      return nil
+    end
     -- Gen2 alias not yet resolved: warn and stay at current position
     require("src.core.Logger").warn("warp to unknown map %s (alias not resolved)", tostring(destMap))
     local fallback = (lastMap and lastMap.id) or destMap

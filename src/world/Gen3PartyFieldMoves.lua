@@ -3,6 +3,12 @@
 -- screen has already checked the chosen member and supplies that member's slot.
 local Field={}
 local cache=setmetatable({}, {__mode="k"})
+-- Adventure Red's trees (gfx 95) and rocks (gfx 96) carry the hack's own scripts, which ask for the HM instead of a party move.
+local AR_GFX={CUT=95,ROCK_SMASH=96}
+local function adventureRed() return require("src.core.GameVersion").get()=="adventure_red" end
+local function matches(def,move,property)
+  return def[property] or (adventureRed() and tonumber(def.graphicsId)==AR_GFX[move])
+end
 function Field.template(data,move,script)
   local cached=cache[data]
   if not cached then cached={};cache[data]=cached end
@@ -17,11 +23,18 @@ function Field.template(data,move,script)
   for _,map in pairs(data.maps or {}) do
     for _,object in ipairs(type(map)=="table" and map.objects or {}) do
       local at=tonumber(object.script)
-      if object[property] and at and (not script or at==tonumber(script)) and not seen[at] then
+      if matches(object,move,property) and at and (not script or at==tonumber(script)) and not seen[at] then
         seen[at]=true
         local rows=require("src.script.Gen3ScriptVM").compile(data,("S%07X"):format(at))
         local checked,asked=false,false
         for i,row in ipairs(rows or {}) do
+          -- (its HM check is a subroutine, laid out behind the effect; the generic script is the one that asks yes or no)
+          if adventureRed() and asked and row[1]=="g3_field_effect" then
+            local tail={}
+            for n=i,#rows do tail[#tail+1]=rows[n] end
+            cached[key]=tail
+            return tail
+          end
           if row[1]=="g3_check_party_move" and row[2]==entry.move then checked=true end
           if row[1]=="ask" then asked=true end
           if checked and asked and row[1]=="g3_field_effect"
@@ -57,7 +70,7 @@ function Field.target(ow,move)
   local npc=ow:npcAtCell(x,y)
   local d=npc and npc.def
   local property=move=="CUT" and "cuttable" or move=="ROCK_SMASH" and "smashable"
-  if not (d and property and d[property] and not npc.moving) then return nil end
+  if not (d and property and matches(d,move,property) and not npc.moving) then return nil end
   local a=tonumber(ow.player.elevation) or 0
   local b=tonumber(npc.elevation or d.elevation) or 0
   if a~=0 and b~=0 and a~=b then return nil end

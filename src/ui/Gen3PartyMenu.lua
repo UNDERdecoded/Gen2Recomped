@@ -355,6 +355,7 @@ function Gen3PartyMenu:useStrength(mon)
   local ow = self.game.overworld
   if ow then ow.strengthActive = true end
   local flag = (self.game.data.constants or {}).gen3StrengthFlag
+    or require("src.core.GameVersion").get() == "adventure_red" and 0x805 or nil
   if flag then
     self.game.save.flags = self.game.save.flags or {}
     self.game.save.flags[("FLAG_G3_%04X"):format(flag)] = true
@@ -395,7 +396,7 @@ end
 function Gen3PartyMenu:surfUsableBy(mon)
   local ow = self.game.overworld
   return self:knowsFieldMove(mon, "SURF") and ow and ow.useSurfFieldMove
-    and not ow.player.surfing and ow:useSurfFieldMove() == "ok"
+    and not ow.player.surfing and ow:useSurfFieldMove(mon) == "ok"
 end
 
 function Gen3PartyMenu:waterfallUsableBy(mon)
@@ -1107,12 +1108,17 @@ local function loadImage(path)
 end
 
 local function isFireRed(game)
+  if require('src.core.GameVersion').get() == 'adventure_red' then return false end
   local record = ((game and game.data and game.data.constants) or {}).gen3StartMenu
   return record and record.layout == "frlg" or false
 end
 
 -- The FireRed cancel window and Poké Ball belong at the cartridge's lower
 -- right coordinates. Clear Emerald's baked-in Cancel art before drawing it.
+-- FireRed draws a six-by-two-tile Cancel window at (24,17) and puts its
+-- Poké Ball sprite at (198,148). The extracted party background is
+-- Emerald-derived, so first copy a clean strip of that same background over
+-- its differently placed Emerald Cancel art.
 function Gen3PartyMenu:drawFireRedCancel(bg, images, party, ball)
   local g = love.graphics
   if bg then
@@ -1125,6 +1131,9 @@ function Gen3PartyMenu:drawFireRedCancel(bg, images, party, ball)
   end
 
   Font.drawBox(24, 17, 6, 2)
+  -- The party-ball sheet is the same two-frame 32px sprite used behind each
+  -- member. Reuse its open frame for the selected Cancel target; synthesize a
+  -- small Poké Ball if an older cache has no sheet.
   ball = ball or loadImage(images.ball)
   local drewBall = false
   if ball then
@@ -1156,6 +1165,8 @@ function Gen3PartyMenu:drawFireRedCancel(bg, images, party, ball)
     g.setLineWidth(lineWidth)
   end
 
+  -- FireRed's window text starts three pixels into the six-tile window. Draw
+  -- it after the sprite so the label remains readable where the layers meet.
   g.setColor(0, 0, 0, 1)
   local label = Strings("CANCEL")
   local lx = FIRERED_CANCEL.x + 3
@@ -1433,9 +1444,11 @@ function Gen3PartyMenu:drawMember(mon, panel, selected, inset)
 
   -- (FireRed's DisplayPartyPokemonBarDetail prints every field in FONT_SMALL,
   -- the lead panel's name included)
-  local frlg = require("src.core.GameVersion").get() == "firered"
+  local frlg = require("src.core.GameVersion").isFireRed()
   local faced = (not panel.wide or frlg) and Font.pushFace("small") or nil
   love.graphics.setColor(0, 0, 0, 1)
+  local nativeInk = rec and rec.layout == 'adventure_red'
+    and Font.beginTwoTone({1,1,1,1},{0.38,0.38,0.38,1})
 
   local nx, ny = at("name")
   Font.draw(Font.fit(name, rects.name.width + 16), nx, ny)
@@ -1494,6 +1507,7 @@ function Gen3PartyMenu:drawMember(mon, panel, selected, inset)
     Font.draw(slash, sx, my)
     Font.draw(text, math.min(sx - Font.width(text), hx + rects.hp.width), hy)
   end
+  if nativeInk then Font.endTwoTone() end
   if faced then Font.popFace() end
 
   -- ---- the bar -----------------------------------------------------------
@@ -1566,6 +1580,7 @@ function Gen3PartyMenu:draw()
       local isEgg = mon.isEgg == true
       local art = panel.wide and (isEgg and wideEgg or wide)
                              or (isEgg and narrowEgg or narrow)
+      if panel.selected and not isEgg and images.selected then art=loadImage(images.selected) end
       if art then
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.draw(art, panel.x, panel.y)
@@ -1589,7 +1604,23 @@ function Gen3PartyMenu:draw()
   -- Emerald's CANCEL art is in the field map; FireRed draws its own window
   -- and selector at the cartridge coordinates over a cleared strip.
   local cancel = rec and rec.cancel
-  if isFireRed(self.game) then
+  if rec and rec.layout == 'adventure_red' then
+    -- The window is part of the field; the ball and the word go on top.
+    if ball then
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.draw(ball, ballQuad(ball, false), 182, 132)
+    end
+    Font.pushFace('small')
+    local two=Font.beginTwoTone({1,1,1,1},{0.38,0.38,0.38,1})
+    Font.draw(Strings('Cancel'),202,138)
+    if two then Font.endTwoTone() end
+    Font.popFace()
+    if not self.submenu and not (self.tmhm or self.chooseOrder) then
+      Font.drawBox(0,16,23,4)
+      love.graphics.setColor(0.25,0.25,0.25,1)
+      Font.draw(Strings('Choose Pokémon or Cancel.'),4,138)
+    end
+  elseif isFireRed(self.game) then
     self:drawFireRedCancel(bg, images, party, ball)
   elseif bg and cancel then
     love.graphics.setColor(0, 0, 0, 1)
@@ -1643,6 +1674,8 @@ end
 function Gen3PartyMenu:drawSubmenu(inset)
   local sub = self.submenu
   if not sub then return end
+  local native=(self:record() or {}).layout=='adventure_red'
+  if native then Font.pushFace('small') end
   local widest = 0
   for _, row in ipairs(sub) do
     widest = math.max(widest, Font.width(row.label))
@@ -1654,12 +1687,14 @@ function Gen3PartyMenu:drawSubmenu(inset)
   Font.drawBox(tx, ty, tw, th)
   love.graphics.setColor(0, 0, 0, 1)
   for i, row in ipairs(sub) do
+    local label=native and (row.label:sub(1,1):upper()..row.label:sub(2):lower()) or row.label
     local ry = (ty + 1) * 8 + (i - 1) * 16 + inset
-    Font.draw(row.label, (tx + 2) * 8, ry)
+    Font.draw(label, (tx + 2) * 8, ry)
     if i == self.subIndex then
       Font.drawCode(Theme.cursor, (tx + 1) * 8, ry)
     end
   end
+  if native then Font.popFace() end
   love.graphics.setColor(1, 1, 1, 1)
 end
 

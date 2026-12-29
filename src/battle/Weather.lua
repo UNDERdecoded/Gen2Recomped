@@ -102,6 +102,17 @@ function Weather.raw(battle)
   return field and field.weather or nil
 end
 
+-- The native FireRed weather-visual script is selected by where weather came
+-- from, not just by its current battle value. Rain Dance shares the same
+-- damage state but runs a different visual script and duration.
+function Weather.nativeVisualWeather(battle)
+  if battle and battle.fieldWeatherFromMap == Weather.RAIN
+     and Weather.raw(battle) == Weather.RAIN then
+    return Weather.RAIN
+  end
+  return nil
+end
+
 function Weather.suppressor(battle)
   if not battle then return nil end
   local Abilities = require("src.battle.Abilities")
@@ -135,6 +146,9 @@ function Weather.start(battle, id, permanent)
   field.weather = id
   field.weatherTurns = Weather.TURNS
   field.weatherPermanent = permanent == true or nil
+  -- Map setup records its origin after this setter. Later moves/abilities
+  -- replace that origin together with the weather state.
+  battle.fieldWeatherFromMap = nil
   -- ...AND CASTFORM CHANGES WITH THE SKY.  Every path that sets the weather
   -- comes through here, so the FORECAST check goes here too rather than
   -- being remembered at each of them.
@@ -152,6 +166,7 @@ function Weather.clear(battle)
   if not field then return end
   field.weather, field.weatherTurns = nil, nil
   field.weatherPermanent = nil
+  battle.fieldWeatherFromMap = nil
   if battle.forecastAll then battle:forecastAll() end
 end
 
@@ -278,7 +293,7 @@ end
 
 -- pokered/pokecrystal's <USER> macro prints "Enemy " before the foe's nickname
 local function displayName(b)
-  return b.isPlayer and b.name or ("Enemy " .. b.name)
+  return require("src.battle.BattleText").displayName(b)
 end
 
 local function maxHpOf(battler)
@@ -335,7 +350,25 @@ function Weather.upkeep(battle)
   end
 
   local line = CONTINUE_TEXT[weather]
-  if line then battle:sayNext(Strings(line)) end
+  if weather == Weather.RAIN
+      and require('src.core.GameVersion').get() == 'adventure_red' then
+    line = 'Rain continues to fall.'
+  end
+  if line then
+    battle:sayNext(Strings(line))
+    -- FireRed queues its general rain script after the weather line has
+    -- finished. Use the battle's insertion point so queue/text completion
+    -- drives the start; do not estimate a character delay in frames.
+    if weather == Weather.RAIN
+       and require("src.core.GameVersion").get() == "adventure_red"
+       and Weather.nativeVisualWeather(battle) == Weather.RAIN
+       and battle.actNext then
+      battle.nativeRainUpkeepTurn = battle.turnCount or 0
+      battle:actNext(function()
+        require("src.battle.AdventureRedRain").beginBattle(battle)
+      end)
+    end
+  end
   if weather ~= Weather.SANDSTORM and weather ~= Weather.HAIL then return end
   -- ...and nobody is scoured while a CLOUD NINE or an AIR LOCK is out.  The
   -- message above still prints -- the storm is still there -- but it does

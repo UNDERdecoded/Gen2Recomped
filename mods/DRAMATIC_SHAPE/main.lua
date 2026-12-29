@@ -182,6 +182,53 @@ function V.optional(name)
 end
 
 local dataFiles = {}
+-- THE ADVENTURE RED PACK.  A mod cannot read another mod's folder (mod:read stays
+-- inside its own), so the installable `AdventureRed_DramaticShapes_Pack` hands its
+-- profile files to this mod through `mod.exports.lib.registerProfile(files)`: a
+-- table of `data/adventure_red/...lua` sources it read from its OWN folder.  Where a
+-- pack has registered, V.profileRead answers from it; otherwise from this mod's own
+-- data/adventure_red/ (the developer's local profile).  Lua sources only: nothing
+-- else is accepted, so no pixels can arrive this way.
+local profileFiles = nil
+function V.profileRead(rel)
+  if profileFiles then
+    local hit = profileFiles[rel]
+    if hit then return hit end
+  end
+  -- the tables the import makes from the player's own ROM
+  -- (src/import/AdventureRed3D.lua)
+  local name = rel:match("^data/adventure_red/(gen3_%w+)%.lua$")
+    or rel:match("^data/adventure_red/(gen3_behaviour_classes)%.lua$")
+  if name then
+    local okM, tables = pcall(require, "src.import.AdventureRed3D")
+    local okR, source = pcall(function() return okM and tables.read(name) end)
+    if okR and source then return source end
+  end
+  return mod:read(rel)
+end
+function V.registerProfile(files, info)
+  if type(files) ~= "table" then return false, "no files" end
+  local accepted, n = {}, 0
+  for rel, src in pairs(files) do
+    if type(rel) == "string" and type(src) == "string"
+       and rel:match("^data/adventure_red/[%w_/%.]+%.lua$") and not rel:find("..", 1, true) then
+      accepted[rel] = src
+      n = n + 1
+    end
+  end
+  if n == 0 then return false, "no data/adventure_red/*.lua files" end
+  profileFiles = accepted
+  V.profileInfo = type(info) == "table" and info or {}
+  -- anything already built from the local profile is stale
+  for k in pairs(dataFiles) do dataFiles[k] = nil end
+  do
+    local okC, CM = pcall(V.require, "ChunkMesher")
+    if okC and CM and CM.setCacheRulesTag then CM.setCacheRulesTag(V.arProfileTag()) end
+  end
+  local okS, SP = pcall(V.require, "AdventureRedSetPieces")
+  if okS and type(SP) == "table" and SP.reset then SP.reset() end
+  return true, n
+end
 -- Tables keyed by EMERALD's own identities -- map numbers, tileset ROM
 -- addresses, metatile ids, map names.  Another Gen 3 cartridge shares the
 -- key shapes and none of the meanings (FireRed's MAP_G05_N04 is Viridian's
@@ -194,12 +241,40 @@ local EMERALD_KEYED = {
   gen3_metatiles = { version = 1, roles = {} },
   gen3_terraces = { version = 1, maps = {} },
   gen3_palings = { version = 1 },
+  -- Adventure Red's own behaviour -> class table (data/adventure_red/,
+  -- generated from the patched ROM's raw bytes); no other game has one
+  gen3_behaviour_classes = { version = 1, behaviour = {} },
+  -- Adventure Red's set-piece patterns (lib/AdventureRedSetPieces); its
+  -- models live beside it in data/adventure_red/models/
+  setpieces = { version = 1, primaries = {} },
 }
 function V.data(name)
   local hit = dataFiles[name]
   if hit ~= nil then return hit end
   local okV, GameVersion = pcall(require, "src.core.GameVersion")
   local version = okV and GameVersion.get and GameVersion.get() or nil
+  -- Adventure Red is intentionally isolated from Emerald/FireRed mapping
+  -- tables. Until its generated renderer profile exists, expose an explicit
+  -- empty capability record rather than borrowing another cartridge's ids.
+  if version == "adventure_red" and EMERALD_KEYED[name] then
+    local rel = ("data/%s/%s.lua"):format(version, name)
+    local value
+    local packSrc = V.profileRead(rel)
+    if packSrc then
+      local chunk, err = load(packSrc, "@" .. rel)
+      if not chunk then error(("DRAMATIC_SHAPE: %s did not compile: %s"):format(rel, tostring(err)), 0) end
+      value = chunk(V)
+    else
+      local empty = EMERALD_KEYED[name]
+      value = { version = empty.version,
+        source = "Adventure Red content manifest; renderer mapping pending" }
+      for key, item in pairs(empty) do
+        if key ~= "version" then value[key] = item end
+      end
+    end
+    dataFiles[name] = value
+    return value
+  end
   if EMERALD_KEYED[name] and version and version ~= "emerald"
      and okV and GameVersion.generation(version) == 3 then
     local rel = ("data/%s/%s.lua"):format(version, name)
@@ -215,6 +290,18 @@ function V.data(name)
   end
   dataFiles[name] = value
   return value
+end
+
+-- Stable identity access for future Adventure Red geometry adapters. The
+-- content snapshot is supplied by the loader and is never an engine write
+-- path; unresolved records remain explicit instead of falling back to a
+-- different cartridge.
+V.contentManifest = mod.contentManifest
+function V.content(namespace, id)
+  if type(mod.resolveContent) == "function" then
+    return mod:resolveContent(namespace, id)
+  end
+  return nil, "content manifest resolver is unavailable"
 end
 
 -- ------- a previous load's engine wraps come off first
@@ -242,6 +329,32 @@ local VoxelScene = V.require("VoxelScene")
 local NativeGen4 = V.require('NativeGen4')
 local TiltShift = V.require("TiltShift")
 local ChunkMesher = V.require("ChunkMesher")
+-- ADVENTURE RED: the voxel mesh on disk depends on the profile (set-piece patterns and
+-- models, tile tables), which neither the map body nor SHAPE_REV can see.  A changed
+-- model left the cached mesh standing -- old models, boulders half drawn twice.  So
+-- the cache key carries a hash of the profile's own text: editing a model, a pattern
+-- or a table, or installing the pack, misses the cache by itself.
+function V.arProfileTag()
+  local h = 5381
+  local function add(str)
+    for i = 1, #str do h = (h * 33 + str:byte(i)) % 4294967291 end
+  end
+  local names = { "gen3_maps", "gen3_behaviour_classes", "gen3_metatiles", "gen3_palings",
+                  "gen3_terraces", "setpieces", "models/tree.setpiece", "models/bush.setpiece",
+                  "models/house.setpiece", "models/center.setpiece", "models/lab.setpiece",
+                  "models/boulder.setpiece", "models/ledge_w.setpiece", "models/ledge_m.setpiece",
+                  "models/ledge_e.setpiece", "models/mailbox.setpiece", "models/stairs.setpiece",
+                  "models/plaque.setpiece", "edits" }
+  for _, n in ipairs(names) do
+    local src = V.profileRead(("data/adventure_red/%s.lua"):format(n))
+    -- (without line endings: Git writes the same file as CRLF in one checkout and LF in another, and the ready-made files were refused)
+    if src then add(n); add((src:gsub("\r", ""))) end
+  end
+  return ("ar-%x"):format(h)
+end
+if require('src.core.GameVersion').get() == 'adventure_red' then
+  ChunkMesher.setCacheRulesTag(V.arProfileTag())
+end
 -- LEDGE TERRACES moves the ground, so every built mesh goes: the disk cache
 -- already keys on it (VoxelDiskCache.shapeSignature), this drops the copies
 -- in memory and the queue, and the world rebuilds around the player.
@@ -923,6 +1036,28 @@ local function bakeMapFor(id)
     return nil, "Map.new failed: " .. tostring(mapOrErr)
   end
   return mapOrErr
+end
+
+-- THE DOOR STAYS SHUT UNTIL THE ROOM IS BUILT.  A map without its mesh is drawn by the flat 2D path, so every arrival used
+-- to open on a flat picture that snapped into relief a moment (on a big route, several seconds) later.  The warp's black
+-- now lasts until the terrain is there, and while it does the mesher has the whole frame.  HOLD_CAP is wall clock: a map
+-- that cannot be built must still be let in.
+local HOLD_CAP = 12
+do
+  local Transition = require("src.render.Transition")
+  local since, sinceMap
+  Transition.builds = ChunkMesher.pending   -- how many maps are still being built (for test drivers)
+  Transition.hold = function(game)
+    local ow = game and game.overworld
+    if not (ow and ow.map and Voxel.active()) then return false end
+    if ow.map.def and ow.map.def.generation == 4 then return false end
+    if not ChunkMesher.awaiting(ow.map) then since = nil return false end
+    local now = love.timer.getTime()
+    if not since or sinceMap ~= ow.map.id then since, sinceMap = now, ow.map.id end
+    if now - since < HOLD_CAP then return true end
+    since = nil
+    return false
+  end
 end
 
 local function prebakeStatusText()

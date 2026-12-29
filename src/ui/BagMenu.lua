@@ -472,6 +472,7 @@ local function useOn(game, battle, id, target, list, moveIndex, picker)
     end
     consume(game, id)
     list:close()
+    if require("src.core.GameVersion").isAdventureRed() then game.save.arLastBall = id end -- Adventure Red: R throws it again (src/world/ArQol.lua)
     -- Catching/AnimPlayer key off the Gen1 ball ids
     battle:throwBall(ItemEffects.alias(id, game.data.items[id]))
     return
@@ -810,7 +811,8 @@ local function pickTargetAndUse(game, battle, id, list)
   local opts = {
     pickOnly = true,
     -- r145: UseItem's party line, PARTYMENUACTION_HEALING_ITEM (Gen2PartyText145)
-    partyText145 = 1,
+    -- (Adventure Red: a Gold/Silver line its own party screen does not know, and would decline)
+    partyText145 = not require("src.core.GameVersion").isAdventureRed() and 1 or nil,
     -- HP medicine animates its bar with the picker still up (#252).  Only
     -- out of battle: the in-battle tail closes the bag list underneath
     -- first, which needs the picker already gone.
@@ -1090,7 +1092,8 @@ local function giveItem(game, id, onChanged)
   require("src.ui.Screens").push(game, "PartyMenu", {
     pickOnly = true,
     -- r145: GiveItem's party line, PARTYMENUACTION_GIVE_ITEM (Gen2PartyText145)
-    partyText145 = 8,
+    -- (Adventure Red: a Gold/Silver line its own party screen does not know, and would decline)
+    partyText145 = not require("src.core.GameVersion").isAdventureRed() and 8 or nil,
     onSwitch = function(mon) handOver(game, mon, id, onChanged) end,
   })
 end
@@ -1419,6 +1422,7 @@ function BagMenu.useRegistered(game)
     game.save.registeredItem = nil
     return false
   end
+  if require("src.ui.ArKeyItems").use(game, id) then return true end
   useItem(game, nil, id, { close = function() end, items = {}, index = 1 })
   return true
 end

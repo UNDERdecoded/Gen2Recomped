@@ -127,6 +127,7 @@ end
 
 function RomExtractorGen3.new(romData, version, manifest, progress)
   local swapped = RomExtractorGen3.applyAddressMap((manifest or {}).addressMap)
+  local scriptSpec = Gen3ScriptOps.specFor(version)
   -- the opcode table differs past $C6 on FireRed: { [opcode] = {name, spec} }
   local cmds = (manifest or {}).scriptCommands
   if type(cmds) == "table" then
@@ -134,8 +135,8 @@ function RomExtractorGen3.new(romData, version, manifest, progress)
       local op = tonumber(key)
       if op and type(row) == "table" then
         RomExtractorGen3._pristine[#RomExtractorGen3._pristine + 1] =
-          { Gen3ScriptOps.COMMANDS, op + 1, Gen3ScriptOps.COMMANDS[op + 1] }
-        Gen3ScriptOps.COMMANDS[op + 1] = { row[1], row[2] }
+          { scriptSpec.commands, op + 1, scriptSpec.commands[op + 1] }
+        scriptSpec.commands[op + 1] = { row[1], row[2] }
         swapped = swapped + 1
       end
     end
@@ -146,6 +147,9 @@ function RomExtractorGen3.new(romData, version, manifest, progress)
     Logger.info("gen3: %d Emerald-keyed stage addresses remapped for %s",
                 swapped, tostring(version and version.id or version))
   end
+  local adventureRed = version == "adventure_red"
+    or (type(version) == "table" and version.id == "adventure_red")
+  RomGba.rounded = adventureRed
   return setmetatable({
     rom = RomGba.new(romData),
     version = version,
@@ -155,6 +159,8 @@ function RomExtractorGen3.new(romData, version, manifest, progress)
     progress = progress,
     stage = 0,
     counts = {},
+    _adventureRedSlice = adventureRed
+      and require("src.import.AdventureRedSlice").prologue() or nil,
   }, RomExtractorGen3)
 end
 
@@ -184,6 +190,48 @@ end
 function RomExtractorGen3:layoutValue(key, default)
   local v = tonumber(self.layout[key])
   return v or default
+end
+
+function RomExtractorGen3:isAdventureRedSlice()
+  return self._adventureRedSlice ~= nil
+end
+
+-- Adventure Red's hook at 08160E90 resolves a 16-bit graphics identity
+-- through the table-of-tables at 081A2000. Bank zero is the native cast;
+-- bank one is the expanded cast. Equal low bytes are different sprites.
+function RomExtractorGen3:objectGraphicsInfo(id)
+  local table_ = self:symbol('gObjectEventGraphicsInfoPointers')
+  if self:isAdventureRedSlice() then
+    local banks = self:need('adventureRedObjectGraphicsBanks', 'object graphics banks')
+    local bank = math.floor(id / 256)
+    if not banks or bank > 3 then return nil end
+    table_ = self.rom:pointer(banks + bank * 4)
+    id = id % 256
+    -- only the native table has a limit (08160E90): the expanded banks sit back to back, 152 rows each, and a script may name
+    -- row 184 of bank 1 for row 32 of bank 2
+    if bank == 0 and id >= self:layoutValue('objectEventGfxCount', 0) then return nil end
+  end
+  return table_ and self.rom:pointer(table_ + id * 4)
+end
+
+function RomExtractorGen3:adventureRedRequired(category, key)
+  return self._adventureRedSlice
+    and require("src.import.AdventureRedSlice").isRequired(
+      self._adventureRedSlice, category, key)
+    or false
+end
+
+function RomExtractorGen3:writeAdventureRedSliceMetadata()
+  if not self._adventureRedSlice then return end
+  local constants = self._constants or {}
+  local Slice = require("src.import.AdventureRedSlice")
+  local metadata = Slice.metadata(Slice.sync(self._adventureRedSlice, self))
+  constants.adventure_red_prologue = metadata
+  -- Keep the old key for caches/tools written during the opening-slice
+  -- migration.  New loaders prefer the explicit prologue key.
+  constants.adventure_red_opening = metadata
+  self._constants = constants
+  self:write("constants", constants)
 end
 
 -- ---------------------------------------------------------------------------
@@ -309,6 +357,11 @@ function RomExtractorGen3:charmap()
   for key, glyph in pairs(self.manifest.charmap or {}) do
     local code = tonumber(key)
     if code then map[code] = glyph end
+  end
+  -- "façade", and the arrows of the road signs (F9 00-03, the same four pictures the font keeps at 79-7C)
+  if self:isAdventureRedSlice() then
+    map[0x19] = "ç"
+    map[0x79], map[0x7A], map[0x7B], map[0x7C] = "↑", "↓", "←", "→"
   end
   self._charmap = map
   return map
@@ -445,10 +498,37 @@ function RomExtractorGen3:readText(off, maxBytes, spacers)
       if cmd == 0x0C then                     -- was never a string
         -- ESCAPE: the operand is a literal byte, control code or not
         out[#out + 1] = map[self.rom:u8(off + i + 2)] or ""
+      elseif self:isAdventureRedSlice()
+          and (cmd == 0x01 or cmd == 0x02 or cmd == 0x03
+               or cmd == 0x05) then
+        -- The patched Adventure Red scripts use FireRed's printer controls to
+        -- select the foreground, highlight, shadow, or palette slot.  The
+        -- old reader consumed these bytes and lost the speaker colour before
+        -- the runtime ever saw the line.  Keep a private two-byte marker in
+        -- the extracted text; TextBox removes it from the visible string and
+        -- applies the cartridge palette at draw time.  LuaWriter escapes the
+        -- marker bytes when it writes the generated module.
+        local value = self.rom:u8(off + i + 2)
+        out[#out + 1] = string.char(cmd, value or 0)
+      elseif self:isAdventureRedSlice() and cmd == 0x04 then
+        -- colour + highlight + shadow in one command.  The runtime font has
+        -- two baked tones, but retaining all three indices keeps the source
+        -- data intact and lets a future three-tone font/mod consume them.
+        local a = self.rom:u8(off + i + 2) or 0
+        local h = self.rom:u8(off + i + 3) or 0
+        local s = self.rom:u8(off + i + 4) or 0
+        out[#out + 1] = string.char(cmd, a, h, s)
       elseif spacers and spacers[cmd] then
         out[#out + 1] = spacers[cmd]
       end
       i = i + 2 + operands
+    elseif b == 0xF9 and self:isAdventureRedSlice() then
+      local n = self.rom:u8(off + i + 1)
+      if n > 3 then return nil end
+      out[#out + 1] = map[0x79 + n]
+      i = i + 2
+    elseif b >= 0x79 and b <= 0x7C and self:isAdventureRedSlice() then
+      return nil   -- an arrow only comes as F9 nn in a text; a bare one is graphics data
     else
       local glyph = map[b]
       if glyph == nil then return nil end
@@ -2984,8 +3064,12 @@ function RomExtractorGen3:surfWave(taskAt, useMuddyPalette)
   local colors = {}
   for i = 0, S.PAL_BYTES / 2 - 1 do
     local v = praw[i * 2 + 1] + praw[i * 2 + 2] * 256
-    colors[i] = { (v % 32) * 8, (math.floor(v / 32) % 32) * 8,
-                  (math.floor(v / 1024) % 32) * 8 }
+    if self:isAdventureRedSlice() then
+      colors[i] = { RomGba.bgr555(v) }
+    else
+      colors[i] = { (v % 32) * 8, (math.floor(v / 32) % 32) * 8,
+                    (math.floor(v / 1024) % 32) * 8 }
+    end
   end
   -- one 512x256 picture out of a tilemap that is two screenblocks wide.  A
   -- BG's colour 0 is the transparent one, and here it is what lets the field
@@ -3729,6 +3813,13 @@ function RomExtractorGen3:animCallbackFamily(callback)
   if not callback then return nil end
   callback = callback - (callback % 2)
   self._animCallbackFamilyCache = self._animCallbackFamilyCache or {}
+  local water = (self.manifest or {}).adventureRedWaterGun
+  if water and callback==water.callback
+      and self.rom:u16(callback+10)==0x2014
+      and self.rom:u16(callback+12)==0x85E0
+      and self.rom:u16(callback+0x130)==0x2801 then
+    return {family='water_stream',initialMirror=true}
+  end
   if self._animCallbackFamilyCache[callback] ~= nil then
     return self._animCallbackFamilyCache[callback] or nil
   end
@@ -3915,7 +4006,9 @@ function RomExtractorGen3:extractConstants()
   local abilityNames = self:names("gAbilityNames",
     self:layoutValue("abilityNameLength", 13), numAbilities, "constants")
 
-  local constants = { source = "ROM:Emerald" }
+  local constants = {
+    source = self:isAdventureRedSlice() and "ROM:FireRed" or "ROM:Emerald",
+  }
 
   -- WHERE A NEW GAME STARTS, and it is not a constant anywhere on the
   -- cartridge -- it is the argument list of WarpToTruck, the only call to
@@ -3925,8 +4018,12 @@ function RomExtractorGen3:extractConstants()
   -- resolves it to.  The discovery pass follows all of that and hands over
   -- the group, the number and the halved layout dimensions; naming the map
   -- the way the map stage names it is all that is left to do here.
-  -- ...and the intro that runs before the player ever reaches it
-  constants.gen3Intro = self:introRecord()
+  -- ...and the intro that runs before the player ever reaches it.  This is
+  -- Professor Birch's Emerald intro, which Adventure Red must never inherit
+  -- merely because the generic Gen 3 extractor is shared.
+  if not self:isAdventureRedSlice() then
+    constants.gen3Intro = self:introRecord()
+  end
 
   -- WHICH ROWS OF THE GRAPHICS TABLE THE PLAYER WEARS.  Not marked anywhere
   -- on the cartridge, but their shape is: one 16x32 walking sprite followed
@@ -4058,6 +4155,53 @@ function RomExtractorGen3:extractConstants()
       Logger.warn("gen3 player sprites: the boy's or the girl's block does "
                     .. "not name a bicycle and a surfing row, so the player "
                     .. "keeps one sheet everywhere")
+    end
+  end
+
+  -- Adventure Red does not publish FireRed's boy/girl avatar table.  Rows
+  -- 0..2 are the generic movement block used by the cartridge's object
+  -- table. The expanded rows are costumes; default Red comes from native
+  -- table 0x39FDB0 row 7, info 0x3A4564. Its local nine-frame sheet uses
+  -- images 0x3A0188 and palette 0x35B968, verified pixel-for-pixel against
+  -- the original questionnaire. Expanded row 127 is the younger actor.
+  if self:isAdventureRedSlice() and gfxTable then
+    local gfxCount = self:layoutValue("objectEventGfxCount", 0)
+    local function adventureInfoRow(id)
+      if id < 0 or id >= gfxCount then return nil end
+      local at = self.rom:pointer(gfxTable + id * 4)
+      if not at then return nil end
+      local flags = self.rom:u8(at + GEN3_GFX_INFO_FLAGS)
+      return {
+        palette = self.rom:u16(at + GEN3_GFX_INFO_PALETTE),
+        width = self.rom:u16(at + GEN3_GFX_INFO_WIDTH),
+        tracks = self.rom:u8(at + GEN3_GFX_INFO_TRACKS),
+        noReflection = flags >= GEN3_GFX_NO_REFLECTION,
+      }
+    end
+    local walk = adventureInfoRow(0)
+    local bike = adventureInfoRow(1)
+    local surf = adventureInfoRow(2)
+    local nativeRed = self.rom:pointer(0x39FDB0 + 7 * 4)
+    local redImages = nativeRed and self.rom:pointer(nativeRed + 28)
+    if walk and bike and surf
+        and nativeRed == 0x3A4564 and redImages == 0x3A0188
+        and self.rom:u16(nativeRed + GEN3_GFX_INFO_WIDTH) == 16
+        and self.rom:pointer(redImages) == 0x35D268
+        and walk.width == 16 and bike.width == 32 and surf.width == 16
+        and walk.palette == bike.palette and walk.palette == surf.palette
+        and bike.tracks == GEN3_GFX_TRACKS_BIKE and surf.noReflection then
+      constants.gen3PlayerSprites = {
+        boy = "SPRITE_ADVENTURE_RED",
+        boyBike = "SPRITE_G3_001",
+        boySurf = "SPRITE_G3_002",
+        presentDayWalk = "SPRITE_ADVENTURE_RED",
+        tenYearsAgoWalk = "SPRITE_G3_127",
+        source = "ROM:gObjectEventGraphicsInfoPointers@0x39FDB0[7] present-day; expanded[127] ten-years-ago; [1..2] movement Adventure Red",
+      }
+      Logger.info("Adventure Red player sprites: native present-day walk 7, "
+                  .. "ten-years-ago walk 127, bike 1, surf 2")
+    else
+      Logger.warn("Adventure Red player sprite rows 0..2 failed shape checks")
     end
   end
 
@@ -5742,6 +5886,12 @@ function RomExtractorGen3:extractConstants()
   -- The names are the same ones the script VM gives a flag, so a script that
   -- later clears one of these and the object it uncovers cannot drift apart.
   local hide = self.manifest.newGame and self.manifest.newGame.hideFlags
+  if self:isAdventureRedSlice() then
+    local opening = require('src.import.AdventureRedSlice').bootState()
+    constants.gen3NewGameFlags = {flags=opening.flags, source=opening.source,
+                                 confidence=opening.confidence, romSha1=opening.romSha1}
+    hide = nil -- the retail-derived manifest list is not this cartridge's boot
+  end
   if type(hide) == "table" and #hide > 0 then
     local names = {}
     for i, flag in ipairs(hide) do
@@ -6250,6 +6400,12 @@ function RomExtractorGen3:extractMoves()
       accuracy = self.rom:u8(o + 3),
       pp = self.rom:u8(o + 4),
       secondaryChance = percent,
+      -- Adventure Red keeps the modern physical / special / status split in the
+      -- row's eleventh byte (Bite 0, Flamethrower 1, Growl 2); FireRed leaves
+      -- that byte as padding and splits by type, so nobody else gets this.
+      category = self:isAdventureRedSlice()
+        and ({ [0] = "physical", [1] = "special", [2] = "status" })[self.rom:u8(o + 10)]
+        or nil,
       target = self.rom:u8(o + 6),
       priority = self.rom:s8(o + 7),
       flags = flags,
@@ -6495,10 +6651,13 @@ function RomExtractorGen3:extractPokemon()
     -- first", so it has to be dropped rather than carried
     if self.rom:u8(o + 23) == 0 then def.abilities[2] = nil end
 
-    if dexBase and i <= 411 then
+    if dexBase and i <= count then
       def.dex = self.rom:u16(dexBase + (i - 1) * 2)
     end
 
+    -- a row with no learnset pointer (BAD EGG, the UNOWN letter pictures) is an
+    -- empty list, not a missing one: whoever builds that Pokemon walks it
+    def.learnset, def.level1Moves = {}, {}
     if learnBase then
       local p = self.rom:pointer(learnBase + i * 4)
       if p then
@@ -6508,8 +6667,11 @@ function RomExtractorGen3:extractPokemon()
           if word == 0xFFFF then break end
           local level = math.floor(word / 512)
           local move = word % 512
-          moves[#moves + 1] = { level = level,
+          -- move 0 is an empty row (four of Adventure Red's lists end in some)
+          if move ~= 0 then
+            moves[#moves + 1] = { level = level,
                                 move = self._moveIds and self._moveIds[move] or move }
+          end
         end
         if #moves > 0 then
           def.learnset = moves
@@ -7167,6 +7329,9 @@ end
 -- (`jump2_down` is two tiles, which the derivation cannot see) and the two
 -- agree on direction everywhere they overlap, which is what the suite checks.
 function RomExtractorGen3:movementName(id)
+  if self:isAdventureRedSlice() then
+    return Gen3ScriptOps.movementName(id, "adventure_red")
+  end
   if (self.manifest or {}).frlgItemMenu ~= nil then
     return Gen3ScriptOps.movementName(id, true)
   end
@@ -8934,6 +9099,12 @@ function RomExtractorGen3:surfBlob()
   end
   local palettes = self:fieldEffectPalettes(hit.run.at, hit.run.count)
   local chosen, chosenTag = nil, nil
+  -- FireRed's template names no palette of its own (tag FFFF): FldEff_SurfBlob draws it with palette 0, the player's.  Adventure
+  -- Red's picture there is a Snorlax in Red's own colours, which no single hue describes.
+  if self:isAdventureRedSlice() and rom:u16(rom:pointer(hit.run.at + hit.index * 4) + 2) == 0xFFFF then
+    chosen, chosenTag = RomGba.palette(rom:bytes(0x35B968, 32)), 0x1100   -- the native cast's Red (AdventureRedSlice walk_palette)
+    palettes = {}
+  end
   for tag, colors in pairs(palettes) do
     local dominant, ok = nil, true
     for index in pairs(usedIndex) do
@@ -9066,7 +9237,18 @@ function RomExtractorGen3:extractOverworldSprites()
   local palTable = self:symbol("sObjectEventSpritePalettes")
   if not (table_ and palTable) then return end
   local count = self:layoutValue("objectEventGfxCount", 0)
+  if self:isAdventureRedSlice() then count = 4 * 256 end
   local palCount = self:layoutValue("objectEventPaletteCount", 0)
+  -- Adventure Red has native and expanded graphics banks. The full graphics
+  -- identity selects a bank; palettes still use the shared tag table below.
+  if self:isAdventureRedSlice() then
+    palCount = 0
+    while palCount < 512 do
+      local data = self.rom:pointer(palTable + palCount * 8)
+      if not data then break end
+      palCount = palCount + 1
+    end
+  end
   if count < 1 or palCount < 1 then return end
   local palettes = self:objectGfxPalettes(palTable, palCount)
 
@@ -9076,10 +9258,11 @@ function RomExtractorGen3:extractOverworldSprites()
   -- the next array, in eight-byte entries.  The last array in the run has no
   -- next, and the per-sprite walk below falls back for it.
   local runs = {}
+  local arrayStarts = {}   -- every row's array address (see the AR fallback)
   do
-    local starts, seen = {}, {}
+    local starts, seen = {}, arrayStarts
     for id = 0, count - 1 do
-      local info = self.rom:pointer(table_ + id * 4)
+      local info = self:objectGraphicsInfo(id)
       local images = info and self.rom:pointer(info + 28)
       if images and not seen[images] then
         seen[images] = true
@@ -9096,8 +9279,18 @@ function RomExtractorGen3:extractOverworldSprites()
   local out, walkers, still, failed = {}, 0, 0, 0
   local pixels = {}
   for id = 0, count - 1 do
-    local info = self.rom:pointer(table_ + id * 4)
-    local ok = pcall(function()
+    local selected = not self:isAdventureRedSlice()
+      or self:adventureRedRequired("overworldGfxIds", id)
+      or (self._adventureRedGfxIds and self._adventureRedGfxIds[id])
+      or id == 383 -- bank one, child avatar row 127
+      -- THE FASHION BOX'S LATER OUTFITS: VAR_0x4054 = 256, 260, 264, 268, 272, 276 name the walking sheets of Date, Special,
+      -- XXXXXXXXX, Rocket, Traditional and Alola (src/ui/ArFashionBox.lua); no Chapter 2 map stands one of them up.
+      or (id >= 256 and id <= 276 and id % 4 == 0)
+      -- THE LATER CHAPTERS' LEADS: rows the story scripts write to VAR_0x4054 that no map stands up as an object.
+      or id == 440 or id == 441 or id == 448 or id == 457 or id == 462 or id == 477 or id == 504 or id == 551 or id == 663
+    if selected then
+      local info = self:objectGraphicsInfo(id)
+      local ok = pcall(function()
       if not info then error("row is not a pointer") end
       local width = self.rom:u16(info + 8)
       local images = self.rom:pointer(info + 28)
@@ -9138,6 +9331,26 @@ function RomExtractorGen3:extractOverworldSprites()
           if self.rom:u16(images + available * 8 + 4) ~= frameBytes then break end
           if frameAt ~= at + available * frameBytes then break end
           available = available + 1
+        end
+        -- ADVENTURE RED REPOINTS FRAMES AND MOVES ARRAYS.  Mayla (row 88)
+        -- keeps vanilla MOM's array at 0x3A2908, but entries 3-8 now point at
+        -- new walking art (0x3ACC08...) instead of repeating her three
+        -- standing pictures, and the arrays that used to follow hers were
+        -- relocated -- so there is no next start to measure against and the
+        -- contiguity walk above stops at 3: she slid around standing still.
+        -- Count the valid entries instead (a pointer and this sprite's frame
+        -- size, never into another row's array), and only as far as a
+        -- walker's nine when the row has the standard facing table.
+        if self:isAdventureRedSlice() and anims and self:facingAnchor(anims) then
+          local n = 0
+          while n < 9 do
+            local entry = images + n * 8
+            if n > 0 and arrayStarts[entry] then break end
+            if not self.rom:pointer(entry)
+               or self.rom:u16(entry + 4) ~= frameBytes then break end
+            n = n + 1
+          end
+          if n > available then available = n end
         end
       end
       -- ...and whatever the length says, a frame still has to BE one: a valid
@@ -9342,7 +9555,8 @@ function RomExtractorGen3:extractOverworldSprites()
         -- exactly like the walking one -- and the same length as it -- so the
         -- same renderer draws it
         run = runCells and (key .. "_RUN") or nil,
-        source = ("ROM:gObjectEventGraphicsInfoPointers[%d]"):format(id),
+        source = ("ROM:gObjectEventGraphicsInfoPointers[%d]"):format(id)
+          .. (self:isAdventureRedSlice() and (" info@%07X"):format(info) or ""),
       }
       if runCells then
         out[key .. "_RUN"] = {
@@ -9361,7 +9575,8 @@ function RomExtractorGen3:extractOverworldSprites()
       if #order >= #GEN3_OW.POSE and not poseFrames then walkers = walkers + 1
       else still = still + 1 end
     end)
-    if not ok then failed = failed + 1 end
+      if not ok then failed = failed + 1 end
+    end
     if id % 32 == 0 then self:tick("Gen3 overworld sprites", id, count) end
   end
 
@@ -9437,7 +9652,7 @@ function RomExtractorGen3:extractOverworldSprites()
   do
     local okRefl, reflErr = pcall(function()
       for id, cell in pairs(pixels) do
-        local info = self.rom:pointer(table_ + id * 4)
+        local info = self:objectGraphicsInfo(id)
         local tag, own = self:reflectionPaletteFor(info)
         local colors = tag and palettes[tag]
         if colors then
@@ -9743,7 +9958,16 @@ function RomExtractorGen3:extractOverworldSprites()
     end
 
     -- ---- ...and the blades that cover your feet --------------------------
-    local grass = blob and self:tallGrassEffect(blob)
+    -- The grass only needs WHERE the template table is, not the blob's colours.
+    -- In Adventure Red no field-effect palette reads as the blob's one hue, so
+    -- surfBlob() answers nil, and with it went the grass: the player standing in
+    -- tall grass showed legs the cartridge's blades hide (Phase 10).  FireRed's
+    -- table is read where it is known to be, as surfBlob does.
+    local grassTable = blob
+    if not grassTable and (self.manifest or {}).frlgItemMenu ~= nil then
+      grassTable = { table = 0x3A0010, count = 36 }
+    end
+    local grass = grassTable and self:tallGrassEffect(grassTable)
     if grass then
       local record = {
         image = "assets/generated/overworld/g3_tall_grass.png",
@@ -9817,7 +10041,8 @@ function RomExtractorGen3:extractOverworldSprites()
   -- that looks real, so a slot no script had filled yet resolved BY NAME to a
   -- stranger with an image, instead of falling through to the stand-in.
   local substituted = 0
-  local realRows = math.min(count, GEN3_OW.GFX_VARS)
+  local realRows = self:isAdventureRedSlice() and count
+    or math.min(count, GEN3_OW.GFX_VARS)
   for id = realRows, count - 1 do
     out[("SPRITE_G3_%03d"):format(id)] = nil
   end
@@ -9858,6 +10083,9 @@ end
 -- ---------------------------------------------------------------------------
 
 function RomExtractorGen3:extractIntroSprites()
+  if self:isAdventureRedSlice() then
+    return
+  end
   self:beginStage("Gen3 intro sprites")
   local intro = self.manifest.introSprites
   if type(intro) ~= "table" or type(intro.birch) ~= "table" then
@@ -9899,6 +10127,7 @@ end
 -- ---------------------------------------------------------------------------
 
 function RomExtractorGen3:introRecord()
+  if self:isAdventureRedSlice() then return nil end
   local birch = (self.manifest.introSprites or {}).birch
   if type(birch) ~= "table" then return nil end
   local lines = {}
@@ -9946,18 +10175,40 @@ function RomExtractorGen3:extractTrainerSprites()
   -- which indexes actually produced a file, so a trainer whose art failed is
   -- left with no path rather than one pointing at nothing
   local pathFor = {}
-  -- FireRed's table runs to 148 pictures (0x4A0 bytes), Emerald's to 93
+  -- FireRed's table runs to 148 pictures (0x4A0 bytes), Emerald's to 93.
+  -- Keep this decision above the Adventure Red slice filter: the slice usually
+  -- omits battle trainers, but the cartridge's own Red/Leaf front pictures
+  -- are still required by the trainer card and name-entry intro.
   local frlg = (self.manifest or {}).frlgItemMenu ~= nil
-  for i = 0, (frlg and 147 or 92) do
-    local ok = pcall(function()
-      local raw, colors = self:decodeSprite(pics, i, pals)
-      if not raw then return end
-      self:saveImage(self:spriteImage(raw, colors, 1, 8, 8),
-                     ("battle/trainers/%03d.png"):format(i))
-      written = written + 1
-      pathFor[i] = ("assets/generated/battle/trainers/%03d.png"):format(i)
-    end)
-    if not ok then Logger.warn("gen3 trainer pic %d failed", i) end
+  local wantedPics
+  if self:isAdventureRedSlice() then
+    -- EVERY trainer's picture. This was filtered to the opening's trainers
+    -- (adventureRedRequired "trainerIds") from when only the prologue was
+    -- imported: 625 of 855 -- Giovanni, Sabrina, the League -- fought as an
+    -- empty spot. The hack's table holds 219 pictures (rows 0..218).
+    wantedPics = {}
+    for _, trainer in pairs(self._trainers or {}) do
+      if type(trainer) == "table" and trainer.picIndex then
+        wantedPics[trainer.picIndex] = true
+      end
+    end
+    if frlg then
+      wantedPics[135] = true -- cartridge Red
+      wantedPics[136] = true -- cartridge Leaf
+    end
+  end
+  for i = 0, (self:isAdventureRedSlice() and 218 or frlg and 147 or 92) do
+    if not wantedPics or wantedPics[i] then
+      local ok = pcall(function()
+        local raw, colors = self:decodeSprite(pics, i, pals)
+        if not raw then return end
+        self:saveImage(self:spriteImage(raw, colors, 1, 8, 8),
+                       ("battle/trainers/%03d.png"):format(i))
+        written = written + 1
+        pathFor[i] = ("assets/generated/battle/trainers/%03d.png"):format(i)
+      end)
+      if not ok then Logger.warn("gen3 trainer pic %d failed", i) end
+    end
   end
 
   -- ...AND THE PATH ONTO EVERY TRAINER ROW.
@@ -10117,6 +10368,13 @@ local GEN3_MONEY_SCALE = 4
 function RomExtractorGen3:extractTrainerMoney()
   self:beginStage("Gen3 trainer money")
   local rom = self.rom
+  local native = self.version == "adventure_red"
+    and (self.manifest or {}).adventureRedTrainerMoney or nil
+  if native and (not tonumber(native.table) or not tonumber(native.pointer)
+      or rom:u32(native.pointer) ~= 0x08000000 + native.table) then
+    Logger.warn("Adventure Red trainer money: native table pointer mismatch")
+    return
+  end
   local classes = (self._constants or {}).trainerClasses
   if type(classes) ~= "table" then
     Logger.warn("gen3 trainer money: the trainer classes have to be read first")
@@ -10150,8 +10408,8 @@ function RomExtractorGen3:extractTrainerMoney()
       -- whose third and fourth bytes are not zero is some other table
       if rom:u8(o + 2) ~= 0 or rom:u8(o + 3) ~= 0 then return rows, nil end
       if class >= classCount or seen[class] then return rows, nil end
-      if value == 0 or value > GEN3_MONEY_MAX_VALUE then return rows, nil end
-      if not used[class] then return rows, nil end
+      if value == 0 or value > (native and 255 or GEN3_MONEY_MAX_VALUE) then return rows, nil end
+      if not native and not used[class] then return rows, nil end
       seen[class] = true
       rows[#rows + 1] = { class = class, value = value }
       o = o + GEN3_MONEY_STRIDE
@@ -10160,8 +10418,16 @@ function RomExtractorGen3:extractTrainerMoney()
   end
 
   local found, at = nil, 0
+  if native then
+    local rows, fallback = runAt(native.table)
+    if #rows ~= native.rows or fallback ~= native.fallback then
+      Logger.warn("Adventure Red trainer money: native table shape mismatch")
+      return
+    end
+    found = {at=native.table, rows=rows, fallback=fallback}
+  end
   local romData, stringByte = rom.data, string.byte
-  while at < rom.size - GEN3_MONEY_MIN * GEN3_MONEY_STRIDE do
+  while not native and at < rom.size - GEN3_MONEY_MIN * GEN3_MONEY_STRIDE do
     -- the cheap test first: a row's last two bytes are zero and its class is
     -- one a trainer has
     if stringByte(romData, at + 3) == 0 and stringByte(romData, at + 4) == 0
@@ -10201,20 +10467,20 @@ function RomExtractorGen3:extractTrainerMoney()
   end
   local aqua = paid("TEAM AQUA")
   local magma = paid("TEAM MAGMA")
-  if aqua and magma and aqua ~= magma then
+  if not native and aqua and magma and aqua ~= magma then
     Logger.warn("gen3 trainer money: the two teams pay differently (%d and "
                   .. "%d), which cannot be right", aqua, magma)
     return
   end
   local leader, youngster = paid("LEADER"), paid("YOUNGSTER")
-  if leader and youngster and leader <= youngster then
+  if not native and leader and youngster and leader <= youngster then
     Logger.warn("gen3 trainer money: a LEADER pays no more than a YOUNGSTER "
                   .. "(%d vs %d), so this run is not the money table",
                 leader, youngster)
     return
   end
   local champion = paid("CHAMPION")
-  if champion then
+  if not native and champion then
     for name, value in pairs(byName) do
       if value > champion then
         Logger.warn("gen3 trainer money: %s pays more than the CHAMPION (%d "
@@ -10281,7 +10547,8 @@ function RomExtractorGen3:extractTutorMoves()
   local constants = self._constants or {}
   constants.tutorMoves = list
   if frlg and self._pokemon then
-    local learnsets = base + count * 2
+    -- Adventure Red moved the masks away from behind the list (pointer at 08120C30)
+    local learnsets = self:symbol("sTutorLearnsets") or base + count * 2
     local compatible, none = 0, 0
     for _, def in pairs(self._pokemon) do
       if def.index then
@@ -11340,7 +11607,7 @@ RomExtractorGen3.MULTI = {
 }
 
 function RomExtractorGen3:multichoiceText(at)
-  local text, used = self:readText(at, RomExtractorGen3.MULTI.TEXT_MAX)
+  local text, used = self:readText(at, RomExtractorGen3.MULTI.TEXT_MAX, self:isAdventureRedSlice() and { [0x13] = "  " } or nil)
   if not (text and used and used > 1 and text ~= "") then return nil end
   -- a control byte in the middle of a menu label means this is not a label
   if text:find("[%z\1-\8\11\12\14-\31]") then return nil end
@@ -11809,6 +12076,10 @@ function RomExtractorGen3:extractEmotes()
   self:beginStage("Gen3 emotes")
   local E = RomExtractorGen3.EMOTE
   local rom = self.rom
+  local roles = self:isAdventureRedSlice() and {
+    { 'exclamation', 0 }, { 'question', 33 }, { 'x', 46 },
+    { 'smile', 64 }, { 'double_exclamation', 66 },
+  } or E.ROLES
 
   -- Emoticons use SpriteFrameImage[], so ANIMCMD_FRAME's imageValue indexes
   -- the image table directly (sprite.c RequestSpriteFrameImageCopy).
@@ -11900,7 +12171,7 @@ function RomExtractorGen3:extractEmotes()
   end
 
   local icons, seen = {}, {}
-  for _, role in ipairs(E.ROLES) do
+  for _, role in ipairs(roles) do
     local icon, why = iconFor(role[2])
     if not icon then
       Logger.warn("gen3 emotes: effect %d (%s) %s -- the bubble is left "
@@ -12006,7 +12277,7 @@ function RomExtractorGen3:extractEmotes()
     effects = {},
     source = ("ROM:gFieldEffectScriptPointers %07X, effects %d/%d/%d, "
               .. "the heart's palette %07X, OBJ slot 0 %s")
-             :format(E.SCRIPTS, E.ROLES[1][2], E.ROLES[2][2], E.ROLES[3][2],
+             :format(E.SCRIPTS, roles[1][2], roles[2][2], roles[3][2],
                      palette or 0,
                      slot0At and ("%07X"):format(slot0At) or "not found"),
   }
@@ -12059,12 +12330,14 @@ function RomExtractorGen3:extractEmotes()
   for _, icon in ipairs(icons) do
     if icon.slot0 then onSlot0[#onSlot0 + 1] = icon.role end
   end
-  Logger.info("Gen3 emotes: %d icons (%s), 16x16 off field effects %d/%d/%d; "
-                .. "%s ride OBJ palette slot 0 -- white on black, not the "
-                .. "heart's tan",
-              drawn, table.concat({ icons[1].role, icons[2].role,
-                                    icons[3].role }, ", "),
-              icons[1].effect, icons[2].effect, icons[3].effect,
+  local names, effects = {}, {}
+  for _, icon in ipairs(icons) do
+    names[#names + 1] = icon.role
+    effects[#effects + 1] = tostring(icon.effect)
+  end
+  Logger.info("Gen3 emotes: %d icons (%s), 16x16 off field effects %s; "
+                .. "%s ride OBJ palette slot 0",
+              drawn, table.concat(names, ', '), table.concat(effects, '/'),
               #onSlot0 > 0 and table.concat(onSlot0, " and ") or "none")
 end
 
@@ -12090,15 +12363,27 @@ function RomExtractorGen3:extractFieldEffects()
                 .. "healing machine", distinct, heal)
 end
 
+-- ADVENTURE RED HAS 120 TMs AND 6 HMs.  ItemIdToBattleMoveId (08125A78) jumps to 094A4860: the number is item - 289, or
+-- item - 317 from item 375 on, into its own move table.  CanMonLearnTMHM (08043C2C) jumps to 094C7BE8: 16 bytes a species.
+-- Both jumps are checked, so a build without them falls back to the stock layout (and its own "do not match" warning).
+function RomExtractorGen3:machineLayout()
+  local rom = self.rom
+  local ok = self:isAdventureRedSlice() and rom:u32(0x125A7C) == 0x094A4861 and rom:u32(0x043C44) == 0x094C7BE9
+  if not ok then return { moves = nil, learn = nil, tms = 50, count = 58, stride = 8 } end
+  local moves, learn = rom:u32(0x14A4884) - 0x08000000, rom:u32(0x14C7C2C) - 0x08000000
+  return { moves = moves, learn = learn, tms = 120, count = 126, stride = 16 }
+end
+
 function RomExtractorGen3:extractMachines()
   self:beginStage("Gen3 machines")
-  local base = self:need("gTMHMMoves", "machines")
+  local layout = self:machineLayout()
+  local base = layout.moves or self:need("gTMHMMoves", "machines")
   if not (base and self._moveIds) then return end
   local machines = {}
-  for i = 0, 57 do
+  for i = 0, layout.count - 1 do
     local move = self.rom:u16(base + i * 2)
-    local kind = i < 50 and "TM" or "HM"
-    local number = i < 50 and (i + 1) or (i - 49)
+    local kind = i < layout.tms and "TM" or "HM"
+    local number = i < layout.tms and (i + 1) or (i - layout.tms + 1)
     machines[i + 1] = {
       kind = kind, number = number,
       id = ("%s_%02d"):format(kind, number),
@@ -12131,7 +12416,8 @@ function RomExtractorGen3:extractMachines()
   table.sort(pocket, function(a, b) return a.index < b.index end)
   local run = #pocket == #machines
   for i = 2, #pocket do
-    if pocket[i].index ~= pocket[i - 1].index + 1 then run = false end
+    local gap = (layout.moves and pocket[i].index == 375) and 29 or 1   -- Adventure Red's second block of TMs
+    if pocket[i].index ~= pocket[i - 1].index + gap then run = false end
   end
   if not run then
     Logger.warn("gen3 machines: %d machine items for %d machines, %s -- not "
@@ -12153,14 +12439,14 @@ function RomExtractorGen3:extractMachines()
   -- learn machine n.  ItemEffects walks `speciesDef.tmhm` before it teaches
   -- anything, and a Gen 3 species had none at all -- which is not merely a
   -- refusal, it is an ipairs over nil.
-  local learn = self:symbol("gTMHMLearnsets")
+  local learn = layout.learn or self:symbol("gTMHMLearnsets")
   if learn and self._pokemon then
     local taught, none = 0, 0
     for _, def in pairs(self._pokemon) do
       if def.index then
         local moves = {}
-        for k = 0, 7 do
-          local b = self.rom:u8(learn + def.index * 8 + k)
+        for k = 0, layout.stride - 1 do
+          local b = self.rom:u8(learn + def.index * layout.stride + k)
           for bit = 0, 7 do
             if math.floor(b / 2 ^ bit) % 2 == 1 then
               local m = machines[k * 8 + bit + 1]
@@ -12179,7 +12465,7 @@ function RomExtractorGen3:extractMachines()
     Logger.warn("gen3: gTMHMLearnsets is not in the manifest -- no species "
                   .. "can be taught a machine move")
   end
-  Logger.info("Gen3 machines: 50 TMs + 8 HMs")
+  Logger.info("Gen3 machines: %d TMs + %d HMs", layout.tms, layout.count - layout.tms)
 end
 
 
@@ -12376,7 +12662,9 @@ function RomExtractorGen3:extractDexEntries()
   -- pose pairs sit four bytes later
   local frlg = (self.manifest or {}).frlgItemMenu ~= nil
   local frontCoords = coords
-  if frlg and type(self.rom.data) == "string" then
+  local isAdventureRed = self.version == 'adventure_red'
+    or (type(self.version) == 'table' and self.version.id == 'adventure_red')
+  if frlg and not isAdventureRed and type(self.rom.data) == "string" then
     -- The old FireRed manifest label for gMonFrontPicCoords points at the BACK
     -- table.  Do not change the long-standing `picCoords` field here (that is a
     -- separate placement concern), but locate both real tables for tasks that
@@ -12499,7 +12787,8 @@ function RomExtractorGen3:extractTrainerClasses()
   local base = self:need("gTrainerClassNames", "trainer classes")
   if not base then return end
   local names = {}
-  for i = 0, 66 do names[i] = self:readString(base + i * 13, 13) end
+  local count=tonumber((self.manifest or {}).trainerClassCount) or 67
+  for i = 0, count-1 do names[i] = self:readString(base + i * 13, 13) end
   local constants = self._constants or {}
   constants.trainerClasses = names
   self:write("constants", constants)
@@ -12541,7 +12830,7 @@ function RomExtractorGen3:extractTrainerClasses()
   end
   Logger.info("Gen3 trainer classes: %d (0 = %s); %d trainers named, %d left "
                 .. "with a number the table does not cover",
-              67, tostring(names[0]), named, missed)
+              count, tostring(names[0]), named, missed)
 end
 
 
@@ -12828,9 +13117,26 @@ function RomExtractorGen3:extractMapLayouts()
     end
     if i % 32 == 0 then self:tick("Gen3 map layouts", i, count) end
   end
+  -- every layout, before any slice filtering: a selected map's CONNECTION
+  -- strip is drawn from a layout the slice does not otherwise import
+  self._allLayoutRecords = out
+  if self:isAdventureRedSlice() then
+    local filtered, selectedTilesets, selectedCells = {}, {}, 0
+    for _, layoutId in ipairs(self._adventureRedSlice.layoutIds or {}) do
+      local layout = out[layoutId]
+      if layout then
+        filtered[layoutId] = layout
+        selectedCells = selectedCells + (layout.width * layout.height)
+        if layout.primaryTileset then selectedTilesets[layout.primaryTileset] = true end
+        if layout.secondaryTileset then selectedTilesets[layout.secondaryTileset] = true end
+      end
+    end
+    out, tilesets, cells = filtered, selectedTilesets, selectedCells
+  end
   self._tilesetAddresses = tilesets
   self._layoutRecords = out
-  out._romInfo = { source = "RomExtractorGen3", layoutCount = count,
+  out._romInfo = { source = "RomExtractorGen3", layoutCount = self:isAdventureRedSlice()
+                     and #(self._adventureRedSlice.layoutIds or {}) or count,
                    metatileCells = cells }
   self:write("map_layouts", out)
   Logger.info("Gen3 map layouts: %d layouts, %d metatile cells", count, cells)
@@ -13029,6 +13335,7 @@ function RomExtractorGen3:mapHeaderList()
   local base = self:symbol("gMapGroups")
   if not base then return nil end
   local groups = self:layoutValue("numMapGroups", 34)
+  local explicitCounts = (self.layout or {}).mapGroupCounts
   local starts = {}
   for g = 0, groups - 1 do
     starts[g + 1] = self.rom:pointer(base + g * 4)
@@ -13036,8 +13343,10 @@ function RomExtractorGen3:mapHeaderList()
   end
   local list = {}
   for g = 1, groups do
+    local count = type(explicitCounts) == "table" and tonumber(explicitCounts[g])
     local stop = starts[g + 1] or base
-    for n = 0, math.floor((stop - starts[g]) / 4) - 1 do
+    if not count then count = math.floor((stop - starts[g]) / 4) end
+    for n = 0, count - 1 do
       local header = self.rom:pointer(starts[g] + n * 4)
       if header then
         list[#list + 1] = { group = g - 1, number = n, header = header }
@@ -13058,9 +13367,19 @@ function RomExtractorGen3:mapEvents(off)
 
   local objects, warps, coords, signs = {}, {}, {}, {}
   for i = 0, counts.object - 1 do
+    if not objectsAt then break end
     local o = objectsAt + i * 24
     local range = rom:u8(o + 10)
     local graphicsId = rom:u8(o + 1)
+    local graphicsBank
+    if self:isAdventureRedSlice() then
+      graphicsBank = rom:u8(o + 3)
+      graphicsId = graphicsId + graphicsBank * 256
+      if graphicsBank <= 3 then
+        self._adventureRedGfxIds = self._adventureRedGfxIds or {}
+        self._adventureRedGfxIds[graphicsId] = true
+      end
+    end
     local localId = rom:u8(o)
     local flag = rom:u16(o + 20)
     objects[i + 1] = {
@@ -13084,6 +13403,7 @@ function RomExtractorGen3:mapEvents(off)
       -- cheap, so it is asserted rather than assumed.
       index = localId,
       graphicsId = graphicsId,
+      graphicsBank = graphicsBank,
       -- ...and the id the ENGINE resolves art by.  NPC.resolveSpriteDef
       -- looks the object's `sprite` up in data.sprites and falls back to
       -- SPRITE_RED when it misses -- so before this every object event in
@@ -13100,7 +13420,8 @@ function RomExtractorGen3:mapEvents(off)
       -- room -- a Team Magma grunt outside your house, twelve of them in your
       -- bedroom. Marking it here lets the engine tell "this object's art has
       -- not been assigned yet" from "this object looks like that".
-      varSprite = graphicsId >= 240 and (graphicsId - 240) or nil,
+      varSprite = graphicsBank == 255 and (graphicsId % 256)
+        or (graphicsId >= 240 and graphicsId <= 255 and (graphicsId - 240) or nil),
       kind = rom:u8(o + 2),
       x = rom:s16(o + 4), y = rom:s16(o + 6),
       elevation = rom:u8(o + 8),
@@ -13148,6 +13469,7 @@ function RomExtractorGen3:mapEvents(off)
     }
   end
   for i = 0, counts.warp - 1 do
+    if not warpsAt then break end
     local o = warpsAt + i * 8
     warps[i + 1] = {
       x = rom:s16(o), y = rom:s16(o + 2), elevation = rom:u8(o + 4),
@@ -13166,6 +13488,7 @@ function RomExtractorGen3:mapEvents(off)
     }
   end
   for i = 0, counts.coord - 1 do
+    if not coordsAt then break end
     local o = coordsAt + i * 16
     coords[i + 1] = {
       x = rom:s16(o), y = rom:s16(o + 2), elevation = rom:u8(o + 4),
@@ -13174,6 +13497,7 @@ function RomExtractorGen3:mapEvents(off)
     }
   end
   for i = 0, counts.bg - 1 do
+    if not bgAt then break end
     local o = bgAt + i * 12
     local kind = rom:u8(o + 5)
     local sign = {
@@ -13316,7 +13640,7 @@ function RomExtractorGen3:extractMaps()
   -- coord event or map-script slot reaches which label.
   local scriptIndex = {}
 
-  local function root(ptr) if ptr then roots[ptr] = true end end
+  local function root(ptr) if ptr and ptr > 0 then roots[ptr] = true end end
   local function label(ptr) return ptr and ("S%07X"):format(ptr) or nil end
 
   for index, entry in ipairs(list) do
@@ -13546,11 +13870,71 @@ function RomExtractorGen3:extractMaps()
     if index % 32 == 0 then self:tick("Gen3 maps", index, #list) end
   end
 
+  local mapCount = #list
+  if self:isAdventureRedSlice() then
+    local filtered, filteredIndex = {}, {}
+    self._adventureRedGfxIds = {[383] = true}
+    for _, mapId in ipairs(self._adventureRedSlice.mapIds or {}) do
+      if out[mapId] then
+        filtered[mapId] = out[mapId]
+        for _, object in ipairs(out[mapId].objects or {}) do
+          if object.graphicsBank <= 3 then
+            self._adventureRedGfxIds[object.graphicsId] = true
+          end
+        end
+        if scriptIndex[mapId] then filteredIndex[mapId] = scriptIndex[mapId] end
+        mapCount = mapCount + 0
+      end
+    end
+    -- CONNECTION STRIPS.  The cartridge copies a connected map's edge rows
+    -- into the current map's grid and draws them with the current map's
+    -- tilesets, so Pallet's south edge shows MAP_G03_N67 even though no
+    -- Chapter 1 route enters it.  Without the strip the renderer falls back
+    -- to the 2x2 border patch, whose tree phase does not meet the map's own
+    -- treeline: the half-cut trees along the south edge.  A strip carries
+    -- the target's ROM blocks only -- no objects, warps or scripts -- and
+    -- `renderOnly` keeps crossing it exactly as refused as an unknown map.
+    local all = self._allLayoutRecords or {}
+    for _, mapId in ipairs(self._adventureRedSlice.mapIds or {}) do
+      local def = filtered[mapId]
+      for dir, edge in pairs(def and def.connections or {}) do
+        local plane = dir == "north" or dir == "south" or dir == "east"
+          or dir == "west"
+        for _, conn in ipairs(plane and (edge.list or { edge }) or {}) do
+          local target = out[conn.map]
+          local layout = target and all[target.layoutId]
+          if target and not filtered[conn.map] and layout and layout.blocks
+             and self._tilesetAddresses
+             and self._tilesetAddresses[layout.primaryTileset]
+             and self._tilesetAddresses[layout.secondaryTileset] then
+            filtered[conn.map] = {
+              id = conn.map, group = target.group, number = target.number,
+              layoutId = target.layoutId, source = target.source,
+              width = layout.width, height = layout.height,
+              blocks = layout.blocks, border = layout.border,
+              collisionCells = layout.collisionCells,
+              elevationCells = layout.elevationCells,
+              borderBlock = layout.border and (layout.border:byte(1)
+                + layout.border:byte(2) * 256) % 1024 or 0,
+              tileset = self:tilesetPairKey(layout.primaryTileset,
+                                            layout.secondaryTileset),
+              blockPx = 16, outdoor = target.outdoor, mapType = target.mapType,
+              objects = {}, warps = {}, coordEvents = {}, signs = {},
+              mapScripts = {}, connections = {},
+              renderOnly = true, stripOf = mapId,
+            }
+          end
+        end
+      end
+    end
+    out, scriptIndex, mapCount = filtered, filteredIndex,
+      #(self._adventureRedSlice.mapIds or {})
+  end
   self._scriptRoots = roots
   self._mapScriptIndex = scriptIndex
   out._romInfo = {
     source = "RomExtractorGen3",
-    mapCount = #list,
+    mapCount = mapCount,
     groupCount = self:layoutValue("numMapGroups", 34),
     connectionCount = connected,
     warpCount = warpCount,
@@ -13561,15 +13945,17 @@ function RomExtractorGen3:extractMaps()
   self:rekeyEncounters(out)
   self:buriedMovement(out)
   Logger.info("Gen3 maps: %d maps, %d objects, %d warps, %d with connections",
-              #list, objectCount, warpCount, connected)
+              mapCount, objectCount, warpCount, connected)
 end
 
 -- ---------------------------------------------------------------------------
 -- STAGE: map scripts
 --
--- Walks every script reachable from the map headers -- object events, bg
--- events, coord events and both kinds of map script -- following call/goto so
--- that subroutines shared between maps are decoded once.  See
+-- Walks scripts reachable from the map headers -- object events, bg events,
+-- coord events and both kinds of map script -- following call/goto so that
+-- subroutines shared between maps are decoded once.  Adventure Red defaults
+-- to the six-map opening slice recorded below; the full ROM pass is opt-in.
+-- See
 -- src/import/Gen3ScriptOps.lua for where the operand widths come from.
 --
 -- A warp does not end a script, it yields; the map change then tears the
@@ -13578,20 +13964,52 @@ end
 -- bytecode, so WARP_YIELD stops there.
 -- ---------------------------------------------------------------------------
 
+-- The maps whose scripts are walked: the same list the maps come from.
+RomExtractorGen3.ADVENTURE_RED_OPENING_MAPS = {}
+for _, id in ipairs(require("src.import.AdventureRedMaps").mapIds) do
+  RomExtractorGen3.ADVENTURE_RED_OPENING_MAPS[id] = true
+end
+
+function RomExtractorGen3:adventureRedOpeningRoots()
+  local roots = {}
+  local index = self._mapScriptIndex or {}
+  local function collect(value)
+    if type(value) == "string" then
+      local hex = value:match("^S([0-9A-Fa-f]+)$")
+      local target = hex and tonumber(hex, 16)
+      if target and target > 0 then roots[target] = true end
+    elseif type(value) == "table" then
+      for _, child in pairs(value) do collect(child) end
+    end
+  end
+  for mapId in pairs(RomExtractorGen3.ADVENTURE_RED_OPENING_MAPS) do
+    collect(index[mapId])
+  end
+  return roots
+end
+
 function RomExtractorGen3:decodeScriptAt(start, queue)
-  local rom, ops = self.rom, Gen3ScriptOps.COMMANDS
+  local profile = Gen3ScriptOps.specFor(self.version)
+  local rom, ops = self.rom, profile.commands
   local lines, o, previous = {}, start, nil
-  for _ = 1, 4096 do
+  -- The opening inventory contains valid scripts longer than 128 commands.
+  -- Keep the established bounded walk, but use the same 4096-command ceiling
+  -- as retail extraction now that the slice has a verified opcode profile.
+  local commandLimit = 4096
+  for _ = 1, commandLimit do
     local op = rom:u8(o)
     local command = ops[op + 1]
-    if not command then
+    if profile.unresolvedBoundaries and profile.unresolvedBoundaries[o] then
+      return lines, nil
+    end
+    if not command or command[2] == nil then
       return lines, ("unknown opcode $%02X at %07X"):format(op, o)
     end
     local name, spec = command[1], command[2]
     local at, args = o + 1, {}
     if spec == "*" then
       local kind = rom:u8(at)
-      local length = Gen3ScriptOps.TRAINER_BATTLE_LENGTH[kind]
+      local length = profile.trainerBattleLength[kind]
       if not length then
         return lines, ("trainerbattle type %d at %07X"):format(kind, o)
       end
@@ -13604,11 +14022,11 @@ function RomExtractorGen3:decodeScriptAt(start, queue)
       -- the type and the trainer were kept, so every gym leader's "you win"
       -- script was thrown away unread: the badge, the TM, the words.  The
       -- last pointer is that script, and queueing it is what makes it exist.
-      local slot = Gen3ScriptOps.TRAINER_BATTLE_SCRIPT_SLOT[kind]
+      local slot = profile.trainerBattleScriptSlot[kind]
       local base = o + Gen3ScriptOps.TRAINER_BATTLE_HEADER
       if slot then
         local target = rom:pointer(base + (slot - 1) * 4)
-        if target then
+        if target and target > 0 then
           args[3] = ("S%07X"):format(target)
           if queue then queue[#queue + 1] = target end
         end
@@ -13619,7 +14037,7 @@ function RomExtractorGen3:decodeScriptAt(start, queue)
       -- names this slot so it is rewritten with all the others.  `false`
       -- rather than nil in the script slot keeps the operand at a fixed
       -- index for the two double types that have no win script.
-      local cant = Gen3ScriptOps.TRAINER_BATTLE_CANT_SLOT[kind]
+      local cant = profile.trainerBattleCantSlot[kind]
       if cant then
         local cantAt = base + (cant - 1) * 4
         -- `pointer` to VALIDATE, `u32` to STORE.  pointer answers a flat
@@ -13670,12 +14088,12 @@ function RomExtractorGen3:decodeScriptAt(start, queue)
           args[#args + 1] = word
           at = at + 4
           local target = self.rom:pointer(at - 4)
-          if queue and target and (name == "call" or name == "goto"
+          if queue and target and target > 0 and (name == "call" or name == "goto"
                         or name == "goto_if" or name == "call_if") then
             queue[#queue + 1] = target
           end
           -- the other bytecode language rides in on these two operands
-          if target and (name == "applymovement"
+          if target and target > 0 and (name == "applymovement"
                          or name == "applymovementat") then
             self._movementRoots = self._movementRoots or {}
             self._movementRoots[target] = true
@@ -13702,13 +14120,13 @@ function RomExtractorGen3:decodeScriptAt(start, queue)
     end
     lines[#lines + 1] = { address = o, op = op, name = name, args = args }
     o = at
-    if Gen3ScriptOps.TERMINATORS[op] then return lines, nil end
-    if op == 0x27 and previous and Gen3ScriptOps.WARP_YIELD[previous] then
+    if profile.terminators[op] then return lines, nil end
+    if op == 0x27 and previous and profile.warpYield[previous] then
       return lines, nil
     end
     previous = op
   end
-  return lines, ("ran past 4096 commands from %07X"):format(start)
+  return lines, ("ran past %d commands from %07X"):format(commandLimit, start)
 end
 
 
@@ -16932,9 +17350,9 @@ function RomExtractorGen3:extractRotatingGates()
         colors = {}
         for i = 0, G.PAL_ENTRIES - 1 do
           local c = rom:u16(paletteAt + i * 2)
-          colors[i + 1] = { (c % 32) * 8,
-                            (math.floor(c / 32) % 32) * 8,
-                            (math.floor(c / 1024) % 32) * 8 }
+          colors[i + 1] = self:isAdventureRedSlice() and { RomGba.bgr555(c) }
+            or { (c % 32) * 8, (math.floor(c / 32) % 32) * 8,
+                 (math.floor(c / 1024) % 32) * 8 }
         end
         -- ...and the art has to live inside it.  Every index the eight sheets
         -- use has to be an entry of this palette, and the set has to be small
@@ -18019,16 +18437,55 @@ end
 
 function RomExtractorGen3:extractMapScripts()
   self:beginStage("Gen3 map scripts")
-  local roots = self._scriptRoots
+  local allRoots = self._scriptRoots
+  local roots = allRoots
   if not roots then
     Logger.warn("gen3: no script roots -- run extractMaps first")
     return
   end
-  if self:isFireRedManifest() then
+  local isAdventureRed = self.version == "adventure_red"
+    or (type(self.version) == "table" and self.version.id == "adventure_red")
+  local fullScripts = os.getenv("POKEPORT_ADVENTURE_RED_FULL_SCRIPTS") == "1"
+  if isAdventureRed and not fullScripts then
+    roots = self:adventureRedOpeningRoots()
+    if next(roots) == nil then
+      Logger.warn("Gen3 map scripts: Adventure Red opening map roots were not "
+                  .. "available; extraction deferred")
+      roots = allRoots
+    else
+      local count = 0
+      for _ in pairs(roots) do count = count + 1 end
+      Logger.info("Gen3 map scripts: Adventure Red opening slice selected; "
+                  .. "%d map roots", count)
+    end
+  end
+  if isAdventureRed and not fullScripts and next(roots) == nil then
+    local deferred = {
+      source = "RomExtractorGen3",
+      scripts = {},
+      movements = {},
+      spawned = {},
+      maps = {},
+      marts = {},
+      decorMarts = {},
+      info = { rootCount = 0, scriptCount = 0, commandCount = 0,
+               failureCount = 0, deferred = true },
+    }
+    self._scriptPool = deferred
+    self:write("map_scripts", deferred)
+    Logger.warn("Gen3 map scripts: Adventure Red script extraction deferred; "
+                .. "opening map roots are unavailable")
+    return
+  end
+  if self:isFireRedManifest() and (not isAdventureRed or fullScripts) then
     -- the metatile scripts only C names (GetInteractedMetatileScript)
     for _, s in ipairs(RomExtractorGen3.FRLG_METATILE_SCRIPTS) do
       roots[self:frlgScriptStart(s.at)] = true
     end
+  end
+  if isAdventureRed then
+    -- scripts only an ITEM'S field-use function names (literal pools): the EVOL CORAL and the SHINY CHARM
+    roots[0x71FBF8], roots[0x7241CC] = true, true
   end
   local queue = {}
   for ptr in pairs(roots) do queue[#queue + 1] = ptr end
@@ -18042,7 +18499,12 @@ function RomExtractorGen3:extractMapScripts()
   local scripts, movements = {}, {}
   local seen, commands, failures = {}, 0, {}
   local count = 0
-  while #queue > 0 do
+  local isAdventureRed = self.version == "adventure_red"
+    or (type(self.version) == "table" and self.version.id == "adventure_red")
+  -- a bound against a runaway walk, not a budget: the whole cartridge is
+  -- well under it
+  local maxRoots = isAdventureRed and not fullScripts and 60000 or math.huge
+  while #queue > 0 and count < maxRoots do
     local start = table.remove(queue)
     if not seen[start] then
       seen[start] = true
@@ -18118,7 +18580,12 @@ function RomExtractorGen3:extractMapScripts()
   local ARRIVAL_CALLBACKS = { [1] = true, [3] = true, [5] = true, [6] = true,
                               [7] = true }
   local spawned, restored = {}, {}
-  do
+  -- Adventure Red's expanded script graph is several times larger than the
+  -- stock FireRed graph.  The optional reverse-link pass below follows every
+  -- pointer-looking operand again for each map; on this hack that turns into
+  -- a quadratic walk and can hold the importer for minutes.  Keep the script
+  -- pool and map roots (the required data) and defer this cosmetic linkage.
+  if rootCount <= 5000 then
     local index = self._mapScriptIndex or {}
     for mapId, entry in pairs(index) do
       local roots, seen, ids = {}, {}, {}
@@ -18206,6 +18673,13 @@ function RomExtractorGen3:extractMapScripts()
       if next(ids) then spawned[mapId] = ids end
       if next(backIds) then restored[mapId] = backIds end
     end
+  else
+    Logger.warn("Gen3 map scripts: skipped spawned-object linkage for %d roots",
+                rootCount)
+  end
+  if #queue > 0 then
+    Logger.warn("Gen3 map scripts: capped Adventure Red at %d roots; %d remain",
+                count, #queue)
   end
 
   local out = {
@@ -18258,6 +18732,10 @@ function RomExtractorGen3:extractMapScripts()
   if #failures > 0 then
     Logger.warn("Gen3 map scripts: %d of %d scripts did not decode; first: %s",
                 #failures, count, failures[1])
+    if isAdventureRed then
+      Logger.info("Gen3 map scripts: undecoded: %s",
+                  table.concat(failures, "; "))
+    end
   end
   Logger.info("Gen3 map scripts: %d scripts, %d commands from %d roots",
               count, commands, rootCount)
@@ -22226,6 +22704,8 @@ local GEN3_METATILE_LINES = {
 function RomExtractorGen3:metatileScriptText(scripts)
   local text = self._text
   if not (type(text) == "table" and type(scripts) == "table") then return end
+  local isAdventureRed = self.version == "adventure_red"
+    or (type(self.version) == "table" and self.version.id == "adventure_red")
 
   -- every text key the region's scripts can print
   local referenced = {}
@@ -22263,6 +22743,28 @@ function RomExtractorGen3:metatileScriptText(scripts)
           hits = hits + 1
           hitKey = key
         end
+      end
+    end
+    -- The patched Adventure Red cartridge rewrites FireRed's TV line from
+    -- "There's a movie on TV" to "There's a Pokémon on TV".  That C-only
+    -- line is absent from the map-script pool, so the ordinary retail phrase
+    -- matcher refuses it and leaves behaviour $86 without a text key.  Use
+    -- the patched ROM's own unreferenced TV string as the unique candidate;
+    -- this branch is deliberately version-gated and never consults a
+    -- FireRed fallback or an external asset.
+    if isAdventureRed and row.behaviour == "TELEVISION" and hits == 0 then
+      local candidates = {}
+      for key, line in pairs(text) do
+        if type(line) == "string" and not referenced[key] then
+          local upper = line:upper():gsub("\n", " ")
+          if upper:find("ON TV", 1, true)
+              and (upper:find("POK", 1, true) or upper:find("MOVIE", 1, true)) then
+            candidates[#candidates + 1] = key
+          end
+        end
+      end
+      if #candidates == 1 then
+        hits, hitKey = 1, candidates[1]
       end
     end
     if value and hits == 1 then
@@ -23010,7 +23512,7 @@ function RomExtractorGen3:waterfallTerrain(tilesetPairs)
         while cy < H do
           local b = behaviourAt(cx, cy)
           local last = cy
-          while behaviourAt(cx, last + 1) == b do last = last + 1 end
+          while last + 1 < H and behaviourAt(cx, last + 1) == b do last = last + 1 end
           local joins = (last - cy + 1) >= 2
                         and swimmable(cx, cy - 1) and swimmable(cx, last + 1)
           if b then
@@ -24945,7 +25447,7 @@ function RomExtractorGen3:iceBehaviours(tilesetPairs, pads, holes)
 
   constants.gen3Ice = {
     slide = slide, thin = thin, cracked = cracked,
-    thinMap = thin and stat[thin].bestMap or nil,
+    thinMap = thin and stat[thin] and stat[thin].bestMap or nil,
     fallThrough = fallThrough,
     holeBelow = holeBelow,
     fallTrigger = fallTrigger,
@@ -24953,6 +25455,11 @@ function RomExtractorGen3:iceBehaviours(tilesetPairs, pads, holes)
     byName = adopted,
   }
   self._constants = constants
+  if self:isAdventureRedSlice() then     -- what follows is Hoenn's
+    Logger.info("Gen3 ice: you slide on $20 (%d cells) and $26 is thin (%d cells)",
+                stat[0x20] and stat[0x20].cells or 0, stat[0x26] and stat[0x26].cells or 0)
+    return thin, slide, cracked
+  end
   -- ...and the ash, which is the same kind of finding one stage along
   self:ashGrass(tilesetPairs)
   -- ...and the floor that gives way, which is the same finding again
@@ -26579,7 +27086,10 @@ function RomExtractorGen3:martLists(scripts)
       -- something they are not.
       if ir[1] == "pokemart" then
         local at = tonumber(ir[2])
-        if at and at >= 0x08000000 and not seen[at] then
+        -- a data table walked as a script can spell `pokemart` with any four
+        -- bytes behind it: an address outside the cartridge is not a shop
+        if at and at >= 0x08000000 and at - 0x08000000 + 128 <= self.rom.size
+           and not seen[at] then
           seen[at] = true
           local off = at - 0x08000000
           local list, ok = {}, false
@@ -27064,6 +27574,23 @@ end
 
 function RomExtractorGen3:extractTilesets()
   self:beginStage("Gen3 tilesets")
+  local isAdventureRed = self.version == "adventure_red"
+    or (type(self.version) == "table" and self.version.id == "adventure_red")
+  if isAdventureRed and not self:isAdventureRedSlice()
+      and os.getenv("POKEPORT_ADVENTURE_RED_FULL_TILESETS") ~= "1" then
+    self._tilesets = {}
+    -- Keep the required module shape loadable while the ROM-specific tile
+    -- pair pass is deferred.  Data.lua treats these as required Gen 3 data,
+    -- so an empty table is safer than falling back to another game's cache.
+    self:write("tilesets", {})
+    self:write("map_tilesets", {
+      _romInfo = { source = "RomExtractorGen3", deferred = true },
+    })
+    self:write("icons", {})
+    Logger.warn("Gen3 tilesets: Adventure Red tileset extraction deferred; "
+                .. "set POKEPORT_ADVENTURE_RED_FULL_TILESETS=1 for the full pass")
+    return
+  end
   local addresses = self._tilesetAddresses
   if not addresses then
     Logger.warn("gen3: no tileset addresses -- run extractMapLayouts first")
@@ -27095,7 +27622,11 @@ function RomExtractorGen3:extractTilesets()
     for _, off in ipairs({ 16, 20 }) do
       local cand = rom:pointer(a + off)
       local sp = (metaAt and cand) and (cand - metaAt) or -1
-      if sp > 0 and sp % 16 == 0 then
+      -- An expanded hack can leave a callback pointer in the first slot;
+      -- treating the gap to it as an attribute span creates hundreds of
+      -- thousands of fake metatiles.  FireRed tilesets stay well below this
+      -- bound, so reject that false shape and try the sibling slot.
+      if sp > 0 and sp % 16 == 0 and sp / 16 <= 4096 then
         attrAt, span, metatiles = cand, sp, sp / 16
         break
       end
@@ -27115,6 +27646,9 @@ function RomExtractorGen3:extractTilesets()
         -- metatile composition and attributes, as byte strings for the same
         -- reason the blockdata is: 73 tilesets come to about 26,000 metatiles
         local comp, attrs = {}, {}
+        -- ADVENTURE RED: which wild list each metatile rolls (attribute bits 24-26: 0 none, 1 land, 2 water), one digit per
+        -- metatile.  Its caves, mansion floors and sea floor do not follow the behaviour byte (see encounterTiles below).
+        local kinds = self:isAdventureRedSlice() and {} or nil
         for m = 0, metatiles - 1 do
           for t = 0, 7 do
             local v = rom:u16(metaAt + m * 16 + t * 2)
@@ -27136,6 +27670,18 @@ function RomExtractorGen3:extractTilesets()
             local layer = math.floor(raw32 / 2 ^ (A.layerShift or 29))
                           % ((A.layerMask or 3) + 1)
             av = beh + layer * 4096
+            if kinds then kinds[m + 1] = tostring(math.floor(raw32 / 2 ^ 24) % 8) end
+            -- ADVENTURE RED DRAWS THREE LAYERS where an attribute's top nibble
+            -- is 3: the hack's engine then takes the FIRST four tiles of the
+            -- NEXT metatile as a third layer above the sprites (metatile 750 is
+            -- the Pokemon Centre's wall beam, 751 the plant's leaves in front
+            -- of it).  $1 alone, common in the field tileset, is not that.
+            -- Carried in bit 8, which neither the behaviour byte nor the layer
+            -- nibble uses; Gen3Tiles:thirdLayer reads it.
+            if self:isAdventureRedSlice()
+               and math.floor(raw32 / 2 ^ 28) % 16 == 3 then
+              av = av + 256
+            end
           else
             av = rom:u16(attrAt + m * 2)
           end
@@ -27165,13 +27711,17 @@ function RomExtractorGen3:extractTilesets()
           tiles = table.concat(pixels),
           metatiles = table.concat(comp),
           attributes = table.concat(attrs),
+          encounterKinds = kinds and table.concat(kinds) or nil,
           callback = rom:u32(a + (attrAt == rom:pointer(a + 16) and 20 or 16)),
           image = "assets/generated/tilesets/" .. key:lower() .. ".png",
           source = ("ROM:Tileset@%07X"):format(a),
         }
-        self:saveImage(
-          self:tilesetSheet(raw, palettes, math.floor(#raw / 32)),
-          "tilesets/" .. key:lower() .. ".png")
+        if not isAdventureRed
+            and os.getenv("POKEPORT_SKIP_TILESET_IMAGES") ~= "1" then
+          self:saveImage(
+            self:tilesetSheet(raw, palettes, math.floor(#raw / 32)),
+            "tilesets/" .. key:lower() .. ".png")
+        end
         written = written + 1
       end)
       if not ok then
@@ -27255,6 +27805,7 @@ function RomExtractorGen3:extractTilesets()
         -- 16px cells, while a metatile IS one 16px cell.  blockCells = 1 is
         -- what tells Map:cellTile to index it that way.
         local collision = {}
+        local kinds = primary.encounterKinds and {} or nil
         for id = 0, metatiles - 1 do
           -- the same split, for the same reason: an id at or above the
           -- boundary is the secondary's, counted from the boundary
@@ -27264,6 +27815,10 @@ function RomExtractorGen3:extractTilesets()
           end
           local at = local_ * 2 + 1
           local word = 0
+          if kinds then
+            local k = (src.encounterKinds or ""):sub(local_ + 1, local_ + 1)
+            kinds[id + 1] = k ~= "" and k or "0"
+          end
           if src.attributes and at + 1 <= #src.attributes then
             word = src.attributes:byte(at) + src.attributes:byte(at + 1) * 256
           end
@@ -27378,6 +27933,7 @@ function RomExtractorGen3:extractTilesets()
           grassTiles = frlg and { 0x02, 0x03, 0x5A } or { 0x02, 0x03 },
           encounterTiles = frlg and { 0x02, 0x03, 0x06, 0x08, 0x0B, 0x24, 0x5A }
                            or { 0x02, 0x03, 0x06, 0x08, 0x0B, 0x24 },
+          encounterKinds = kinds and table.concat(kinds) or nil,
           -- 2x2 tiles per metatile, and the metatile IS the collision cell
           blockTiles = 2,
           blockCells = 1,
@@ -27402,6 +27958,49 @@ function RomExtractorGen3:extractTilesets()
         }
       end
     end
+  end
+  -- The opening slice only needs the pair records used by its six maps.
+  -- Write that base registry before the optional behaviour derivations below;
+  -- a malformed non-opening terrain probe must not erase the usable native
+  -- pair table or force Data.lua to inherit FireRed's tilesets.
+  if self:isAdventureRedSlice() then
+    local provisional = {}
+    for key, pair in pairs(pairs_) do provisional[key] = pair end
+    provisional._romInfo = { source = "RomExtractorGen3",
+                             pairCount = pairCount, provisional = true }
+    self:write("tilesets", provisional)
+    local constants = self._constants or {}
+    constants.gen3Layout = {
+      tilesInPrimary = self:layoutValue("tilesInPrimary", 512),
+      metatilesInPrimary = self:layoutValue("metatilesInPrimary", 512),
+      palettesInPrimary = self:layoutValue("palettesInPrimary", 6),
+      metatileLayers = self:layoutValue("metatileLayers", 2),
+    }
+    self._constants = constants
+    self:write("constants", constants)
+    self:write("icons", {})
+    Logger.info("Gen3 tileset pairs: %d (opening slice base registry)", pairCount)
+    -- WHAT THE SPECIAL FLOORS DO.  The hack kept FireRed's field code, so the same readers apply; each runs
+    -- guarded, because the base registry above must survive a reader that does not fit the patched maps.
+    local function read(name, ...)
+      local ok, first, second = pcall(self[name], self, pairs_, ...)
+      if not ok then Logger.warn("gen3 floors: %s failed: %s", name, tostring(first)) return nil end
+      return first, second
+    end
+    -- (Not run: the PC, step-warp, bike, escalator, current, forced-movement and Lavaridge readers find nothing here,
+    -- and the step-warp one would open the bare landing cells of holes. MB_FALL_WARP is the only hole.)
+    read("counterBehaviour")
+    read("wallBehaviours")
+    read("waterfallTerrain")
+    read("iceBehaviours")
+    read("noRunBehaviours")
+    for _, pair in pairs(pairs_) do
+      if type(pair) == "table" and pair.collision then pair.warpHoleBehaviours = { 0x66 } end
+    end
+    pairs_._romInfo = { source = "RomExtractorGen3", pairCount = pairCount }
+    self:write("tilesets", pairs_)
+    self:write("constants", self._constants or constants)
+    return
   end
   -- before the write: this one adds a field to every pair
   local counterTile = self:counterBehaviour(pairs_)
@@ -27591,12 +28190,17 @@ function RomExtractorGen3:extractBattleTables()
     local order = self.layout.growthRateOrder
       or { "MEDIUM_FAST", "ERRATIC", "FLUCTUATING", "MEDIUM_SLOW", "FAST", "SLOW" }
     local maxLevel = self:layoutValue("maxLevel", 100)
+    -- Adventure Red's expansion widened every curve to 256 entries (levels 0..255);
+    -- reading it at the retail 101-entry stride put the SECOND curve's tail in the
+    -- first curve's slot and gave every non-Medium-Fast species a level-5 Pokemon
+    -- worth 137,795 exp, which is why nothing ever levelled up.
+    local rowLength = self:layoutValue("experienceRowLength", maxLevel + 1)
     local tables = {}
     for row, name in ipairs(order) do
       local curve = {}
       for level = 0, maxLevel do
         -- 1-based by LEVEL, so curve[1] is the exp needed for level 1
-        curve[level + 1] = self.rom:u32(expBase + (row - 1) * (maxLevel + 1) * 4
+        curve[level + 1] = self.rom:u32(expBase + (row - 1) * rowLength * 4
                                         + level * 4)
       end
       tables[name] = curve
@@ -28245,6 +28849,25 @@ function RomExtractorGen3:extractSaveLayout()
       boxMonSize = 80, boxNames = 33604, boxNameLength = 9,
       boxWallpapers = 33730,
     })
+
+    -- Adventure Red reads its Pokedex through a table of its own: SaveBlock2
+    -- holds it and SaveBlock1 mirrors Seen twice.  Dex bits are indexed by
+    -- NATIONAL dex number (nationalDexNo - 1), not by the internal species
+    -- index; owned starts at +0x28, seen at +0x5C, and it closes at +0x90.
+    if self:isAdventureRedSlice() then
+      if type(fields.pokedex) ~= "table" then fields.pokedex = {} end
+      local dex = fields.pokedex
+      fillMissing(dex, {
+        nationalMagic = 0x01B, owned = 0x028, seen = 0x05C,
+        bytes = 0x34, count = 386, seen1 = 0x05F8, seen2 = 0x3A18,
+      })
+      if dex.owned + dex.bytes ~= dex.seen
+         or dex.seen + dex.bytes ~= 0x090
+         or dex.seen1 + dex.bytes > (save.saveBlock1Size or 0)
+         or dex.seen2 + dex.bytes > (save.saveBlock1Size or 0) then
+        error("gen3 FireRed save layout: Pokedex fields do not fit their save blocks")
+      end
+    end
   end
   if type(save) ~= "table" or type(orders) ~= "table" then
     Logger.warn("gen3: the manifest carries no save layout -- save import "
@@ -28345,8 +28968,9 @@ function RomExtractorGen3:extractSaveLayout()
   local POCKET_ORDER = { "ITEM", "KEY_ITEM", "BALL", "TM_HM", "BERRY" }
   if fields.bag and fields.bag.capacities then
     local pockets, ok = {}, true
+    local caps = self:isAdventureRedSlice() and self:adventureRedPocketSizes() or fields.bag.capacities
     for i, id in ipairs(POCKET_ORDER) do
-      local cap = fields.bag.capacities[i]
+      local cap = caps[i]
       if not cap then ok = false break end
       pockets[id] = cap
     end
@@ -28704,32 +29328,54 @@ function RomExtractorGen3:extractAudioImage()
   local topVoice = {}                 -- voicegroup -> highest VOICE selected
   local loops = {}                    -- song -> does any track jump backwards
   local walked, notes = 0, 0
+  -- Adventure Red's expanded table (352 songs) carries one slot whose track
+  -- does not walk (SONG_15B, 347, unused by any imported script).  There a
+  -- song that does not walk is left out on its own instead of costing every
+  -- song its image; other games keep the strict all-or-nothing rule.
+  local skipBad = self:isAdventureRedSlice()
   for id, song in pairs(songs) do
     if type(song) == "table" and song.tracks then
       local group = song.voicegroup
+      -- walk the whole song first; commit its spans only if every track walks
+      local spans, voices, loopsHere, songNotes, failed = {}, {}, false, 0, nil
       for _, track in ipairs(song.tracks) do
         local last = track
         local ok, at, why = M4A.walk(read, track, function(pc, cmd, argsAt, next_)
           if next_ > last then last = next_ end
           if cmd == 0xBD and group then
             local v = read(argsAt)
-            if v and v > (topVoice[group] or -1) then topVoice[group] = v end
+            if v and v > (voices[group] or -1) then voices[group] = v end
           elseif cmd == 0xB2 then
             -- GOTO: the only way a track goes round again
-            loops[id] = true
+            loopsHere = true
           elseif cmd >= 0xD0 or cmd == 0xCF then
-            notes = notes + 1
+            songNotes = songNotes + 1
           end
           local _ = pc
         end, pointerAt)
         if not ok then
-          Logger.warn("gen3 music data: %s track at %07X does not walk (%s at "
-                        .. "%07X) -- no image is written", id, track,
-                      tostring(why), at or 0)
-          return
+          failed = { track = track, why = why, at = at }
+          break
         end
-        cover(track, last)
-        walked = walked + 1
+        spans[#spans + 1] = { track, last }
+      end
+      if failed and not skipBad then
+        Logger.warn("gen3 music data: %s track at %07X does not walk (%s at "
+                      .. "%07X) -- no image is written", id, failed.track,
+                    tostring(failed.why), failed.at or 0)
+        return
+      elseif failed then
+        Logger.warn("gen3 music data: %s track at %07X does not walk (%s at "
+                      .. "%07X) -- that song is left out", id, failed.track,
+                    tostring(failed.why), failed.at or 0)
+        song.unplayable = true
+      else
+        for _, s in ipairs(spans) do cover(s[1], s[2]); walked = walked + 1 end
+        for g, v in pairs(voices) do
+          if v > (topVoice[g] or -1) then topVoice[g] = v end
+        end
+        if loopsHere then loops[id] = true end
+        notes = notes + songNotes
       end
     end
   end
@@ -29054,6 +29700,44 @@ function RomExtractorGen3:extractPlayerBackPicFireRed()
   Logger.info("Gen3 player back pic (FRLG): RED %d frames, LEAF %d frames, "
                 .. "OLD MAN for the catching demo",
               images[FRLG_BACK.RED].frames, images[FRLG_BACK.LEAF].frames)
+  local native=(self.manifest or {}).trainerBackAnimation
+  if type(native)=='table' then
+    local function animation(at,frames)
+      if not at then return nil end
+      local out={}
+      for _=1,16 do
+        local index,hold=rom:u16(at),rom:u16(at+2)
+        if index==0xFFFF then return out end
+        if not index or not hold or index>=frames or hold>63 then return nil end
+        out[#out+1]={index,hold};at=at+4
+      end
+    end
+    local anims,valid={},true
+    for k=0,FRLG_BACK.COUNT-1 do
+      local table_=rom:pointer(native.table+k*4)
+      local image=images[k]
+      local rest=table_ and image and animation(rom:pointer(table_),image.frames)
+      local throw=table_ and image and animation(rom:pointer(table_+4),image.frames)
+      if not rest or #rest~=1 or not throw or #throw<2 then valid=false;break end
+      for _,pose in ipairs(throw) do if pose[2]<1 then valid=false end end
+      anims[k]={rest=rest[1][1],throw=throw}
+    end
+    local instruction=rom:u16(native.framesInstruction)
+    local frames=instruction and instruction-instruction%256==0x2100 and instruction%256
+    local dx=self:thumbLiteral(native.dxLiteralInstruction)
+    if dx and dx>=0x8000 then dx=dx-0x10000 end
+    if valid and frames and frames>0 and dx and dx<0 and dx>-240 then
+      self._constants=self._constants or {}
+      self._constants.gen3TrainerBack={images=images,count=FRLG_BACK.COUNT,
+          anims=anims,throwAnim=1,
+          intro={frames=frames,dx=dx-(native.startX or 0),targetX=dx,startX=native.startX},source=native.source}
+      self:write('constants',self._constants)
+      Logger.info('Gen3 native player throw: %d pose records, %d frames, dx=%d',
+        FRLG_BACK.COUNT,frames,dx)
+    else
+      Logger.warn('Gen3 native player throw: back animation/timing record failed validation')
+    end
+  end
 end
 
 function RomExtractorGen3:extractPlayerBackPic()
@@ -31238,7 +31922,9 @@ function RomExtractorGen3:extractBattleMenu()
   end
 
   -- ---- the menu itself ----------------------------------------------------
-  local needle = encode("FIGHT")
+  local isAdventureRed = self.version == 'adventure_red'
+    or (type(self.version) == 'table' and self.version.id == 'adventure_red')
+  local needle = encode(isAdventureRed and 'Fight' or 'FIGHT')
   if not needle then
     Logger.warn("gen3 battle menu: this charmap cannot spell the first entry")
     return
@@ -31991,7 +32677,8 @@ function RomExtractorGen3:itemMenuActionsFireRed(constants, M)
   end
   local expect = { "USE", "TOSS", "REGISTER", "GIVE", "CANCEL", "USE" }
   for i, word in ipairs(expect) do
-    if labels[i] ~= word then
+    -- (Adventure Red writes the same words as "Use", "Toss", ...)
+    if labels[i]:upper() ~= word then
       Logger.warn("gen3 item menu (FRLG): action %d reads %q, not %q -- the bag "
                     .. "keeps the engine's own options", i - 1, labels[i], word)
       return
@@ -33004,18 +33691,11 @@ end
 -- It is also the only explanation of an ability anywhere: nothing else in
 -- Emerald tells you what OVERGROW means.
 --
--- FOUND THE SAME WAY THE MOVE DESCRIPTIONS ARE -- a run of consecutive
--- pointers that all land on text -- with one difference that matters.  There
--- are 354 moves and only 78 abilities, and 78 is short enough that several
--- longer runs elsewhere in the cartridge contain one: the sweep finds seven
--- runs at least that long.  So the length is required to be EXACT, and on
--- this cartridge exactly one run is 78 pointers and no more.
---
--- AND THEN IT IS PROVED, by something a wrong table cannot pass by accident:
--- the three starter abilities say which type they power up, and they have to
--- say the right one.  OVERGROW is GRASS, BLAZE is FIRE, TORRENT is WATER.  A
--- run of the right length in the wrong place fails all three; a run read one
--- entry out of step fails at least two.
+-- FOUND AS AN ORDERED SPAN, anchored at WATER_ABSORB's ability index. Scan
+-- aligned ROM words for pointers to terminated text, then test only possible
+-- table starts. The three starter descriptions prove the ordering, and the
+-- anchor description proves Water Absorb's slot. Both checks are case
+-- insensitive because FireRed's native descriptions use title case.
 -- ---------------------------------------------------------------------------
 
 -- ability -> the word its own description must contain.  Three, so a
@@ -33046,48 +33726,53 @@ function RomExtractorGen3:extractAbilityDescriptions()
   local map = self:charmap()
 
   -- the same "is this a sentence" test the move descriptions use: terminated,
-  -- a sentence long, and mostly letters rather than mostly control bytes
+  -- a sentence long, and mostly letters rather than mostly control bytes.
+  -- Cache by target because pointer-rich ROM regions can share strings.
+  local textTargets = {}
   local function looksLikeText(p)
-    if not p or p + 8 >= rom.size then return false end
+    if not p then return false end
+    if textTargets[p] ~= nil then return textTargets[p] end
+    if p + 8 >= rom.size then textTargets[p] = false; return false end
     local n, letters = 0, 0
     while n < 220 do
+      if p + n >= rom.size then textTargets[p] = false; return false end
       local b = rom:u8(p + n)
       if b == 0xFF then break end
       local glyph = map[b]
       if glyph and glyph:match("%a") then letters = letters + 1 end
       n = n + 1
     end
-    if n < 8 or n >= 220 then return false end
-    return letters * 2 >= n
+    if n < 8 or n >= 220 then textTargets[p] = false; return false end
+    local result = letters * 2 >= n
+    textTargets[p] = result
+    return result
   end
 
-  local runs = {}
-  local at = 0
-  while at < rom.size - 4 do
-    if looksLikeText(rom:pointer(at)) then
-      local n, o = 0, at
-      while o < rom.size - 4 and looksLikeText(rom:pointer(o)) do
-        n = n + 1
-        o = o + 4
-      end
-      -- EXACTLY as long as the cartridge has abilities.  "At least" finds
-      -- seven runs here; "exactly" finds one.
-      if n == count then runs[#runs + 1] = { at = at, n = n } end
-      at = o
-    else
-      at = at + 4
+  -- Start from pointers that could name Water Absorb's description.  This
+  -- keeps discovery proportional to the ROM's aligned pointer words, rather
+  -- than decoding up to 220 bytes at every aligned ROM address.  Every
+  -- candidate is still validated as a complete, count-sized ordered span
+  -- and by the three independent starter-description proofs below.
+  local indexOf = {}
+  for i, id in ipairs(order) do indexOf[id] = i end
+  local anchorIndex = indexOf.WATER_ABSORB
+  if not anchorIndex then
+    Logger.warn("gen3 ability descriptions: Water Absorb is not named, so "
+                  .. "no ordered table can be anchored")
+    return
+  end
+  local displacement = (anchorIndex - 1) * 4
+  local starts = {}
+  for pointerAt = 0, rom.size - 4, 4 do
+    local target = rom:pointer(pointerAt)
+    if target and looksLikeText(target) then
+      local start = pointerAt - displacement
+      if start >= 0 then starts[start] = true end
     end
   end
 
-  if #runs ~= 1 then
-    Logger.warn("gen3 ability descriptions: %d runs are exactly %d pointers "
-                  .. "long, so none is used", #runs, count)
-    return
-  end
-  local run = runs[1]
-
-  local function textAt(index)
-    local ptr = rom:pointer(run.at + (index - 1) * 4)
+  local function textAtOffset(pointerAt)
+    local ptr = rom:pointer(pointerAt)
     if not ptr then return nil end
     local ok, text = pcall(self.readText, self, ptr, 256)
     if ok and type(text) == "string" and #text > 0 then return text end
@@ -33095,13 +33780,52 @@ function RomExtractorGen3:extractAbilityDescriptions()
     return okRaw and raw or nil
   end
 
+  local runs = {}
+  for start in pairs(starts) do
+    local n, at = 0, start
+    while n < count and at <= rom.size - 4
+        and looksLikeText(rom:pointer(at)) do
+      n = n + 1
+      at = at + 4
+    end
+    if n == count then
+      local anchorText = textAtOffset(start + displacement)
+      local anchorUpper = type(anchorText) == "string" and anchorText:upper()
+      local matches = anchorUpper and anchorUpper:find("WATER", 1, true)
+        and anchorUpper:find("HP", 1, true)
+      if matches then
+        for _, proof in ipairs(GEN3_ABILITY_PROOF) do
+          local proofIndex = indexOf[proof.id]
+          local proofText = proofIndex
+            and textAtOffset(start + (proofIndex - 1) * 4)
+          if type(proofText) ~= "string"
+              or not proofText:upper():find(proof.word, 1, true) then
+            matches = false
+            break
+          end
+        end
+      end
+      if matches then runs[#runs + 1] = { at = start, n = n } end
+    end
+  end
+
+  if #runs ~= 1 then
+    Logger.warn("gen3 ability descriptions: %d spans passed the %d-entry "
+                  .. "native-table checks, so none is used", #runs, count)
+    return
+  end
+  local run = runs[1]
+
+  local function textAt(index)
+    return textAtOffset(run.at + (index - 1) * 4)
+  end
+
   -- THE PROOF, before anything is written
-  local indexOf = {}
-  for i, id in ipairs(order) do indexOf[id] = i end
   for _, proof in ipairs(GEN3_ABILITY_PROOF) do
     local i = indexOf[proof.id]
     local text = i and textAt(i)
-    if not (type(text) == "string" and text:find(proof.word, 1, true)) then
+    if not (type(text) == "string"
+            and text:upper():find(proof.word, 1, true)) then
       Logger.warn("gen3 ability descriptions: %s's sentence does not mention "
                     .. "%s (%q), so the run at %07X is not the table",
                   proof.id, proof.word, tostring(text), run.at)
@@ -33129,6 +33853,306 @@ function RomExtractorGen3:extractAbilityDescriptions()
               written, count, run.at, GEN3_ABILITY_PROOF[1].id,
               tostring(abilities[GEN3_ABILITY_PROOF[1].id]
                        and abilities[GEN3_ABILITY_PROOF[1].id].description))
+end
+
+-- ---------------------------------------------------------------------------
+-- STAGE: Adventure Red's own battle message strings
+-- ---------------------------------------------------------------------------
+--
+-- The battle engine authors Game Boy-era English ("Enemy X", "EXP. Points",
+-- "change POKéMON?").  The patched cartridge prints its own table instead:
+-- 355 pointers at 083FDF3C (the FireRed battle string table, indexed by
+-- string id - 12), whose wording the hack edited ("Exp. Points", "Pokémon",
+-- "is about to use X.").  The Wild/Foe prefixes are the two strings the
+-- buffer expander at 080D7B78 points at.  Battle buffer codes ($FD xx) are
+-- kept as "{Bxx}" tokens for the runtime to fill.  Adventure Red only.
+RomExtractorGen3.ADVENTURE_RED_BATTLE_STRINGS = {
+  TABLE = 0x3FDF3C, COUNT = 355, FIRST_ID = 12,
+  PREFIX_WILD = 0x3FD555, PREFIX_FOE = 0x3FD55B, BOOSTED = 0x3FB283,
+  -- messages FireRed builds in code rather than through the table, each at
+  -- the string the buffer expander's literal pool points to
+  SPECIAL = {
+    usedMove = 0x3FD57B,       -- pool 080D7650: "{B0F} used\n{B01}"
+    wildAppeared = 0x3FD284,   -- pool 080D7420: "Wild {B06} appeared!\p"
+  },
+}
+
+function RomExtractorGen3:battleStringAt(off)
+  local map = self:charmap()
+  local out, i = {}, 0
+  while i < 512 do
+    local b = self.rom:u8(off + i)
+    if b == EOS then return table.concat(out) end
+    if b == NEWLINE then out[#out + 1] = "\n"; i = i + 1
+    elseif b == TEXT_SCROLL then out[#out + 1] = "\v"; i = i + 1
+    elseif b == TEXT_PAGE then out[#out + 1] = "\f"; i = i + 1
+    elseif b == TEXT_PLACEHOLDER then
+      out[#out + 1] = ("{B%02X}"):format(self.rom:u8(off + i + 1)); i = i + 2
+    elseif b == TEXT_EXTENDED then
+      local cmd = self.rom:u8(off + i + 1)
+      local operands = EXTENDED_OPERANDS[cmd]
+      if not operands then return nil end
+      i = i + 2 + operands   -- printer controls (pauses, sounds) are dropped
+    else
+      local glyph = map[b]
+      if glyph == nil then return nil end
+      out[#out + 1] = glyph; i = i + 1
+    end
+  end
+  return nil
+end
+
+function RomExtractorGen3:extractAdventureRedBattleStrings()
+  if not self:isAdventureRedSlice() then return end
+  self:beginStage("Adventure Red battle strings")
+  local T = RomExtractorGen3.ADVENTURE_RED_BATTLE_STRINGS
+  local strings, decoded = {}, 0
+  for i = 0, T.COUNT - 1 do
+    local ptr = self.rom:u32(T.TABLE + i * 4)
+    local text = ptr and ptr >= 0x08000000 and self:battleStringAt(ptr - 0x08000000)
+    if text then strings[T.FIRST_ID + i] = text; decoded = decoded + 1 end
+  end
+  local wild = self:battleStringAt(T.PREFIX_WILD)
+  local foe = self:battleStringAt(T.PREFIX_FOE)
+  assert(wild == "Wild " and foe == "Foe ",
+         "Adventure Red battle prefixes not at the verified offsets")
+  local constants = self._constants or {}
+  local special = {}
+  for name, at in pairs(T.SPECIAL) do special[name] = self:battleStringAt(at) end
+  constants.adventureRedBattleStrings = {
+    strings = strings, special = special, wildPrefix = wild, foePrefix = foe,
+    boosted = self:battleStringAt(T.BOOSTED),
+    source = ("ROM:battle string table %07X, %d of %d decoded"):format(
+      T.TABLE, decoded, T.COUNT),
+  }
+  self._constants = constants
+  self:write("constants", constants)
+  Logger.info("Adventure Red battle strings: %d of %d decoded", decoded, T.COUNT)
+  self:extractAdventureRedFieldRain()
+  self:extractAdventureRedGhost()
+  self:extractAdventureRedMega()
+  self:extractAdventureRedPortraits()
+  self:extractAdventureRedTitle()
+  require("src.import.AdventureRedArt").extract(self)
+end
+
+-- DIALOGUE PORTRAITS.  The scripts show a portrait with callnative 09413889
+-- after setting VAR_0x8004 (portrait index) and VAR_0x8005 (side), and hide
+-- it with 09413911.  The native routine indexes a table at 09413948 of
+-- {LZ77 tiles, LZ77 palette} pairs, decompresses the 10x10-tile image to BG0
+-- and the palette to BG palette 13, in a window at tile (20 * side, 4).
+-- Every entry is exported; the script picks which one is on screen.
+RomExtractorGen3.ADVENTURE_RED_PORTRAITS = { TABLE = 0x1413948, MAX = 512 }
+
+function RomExtractorGen3:extractAdventureRedPortraits()
+  if not self:isAdventureRedSlice() then return end
+  if not (ImageWriter and ImageWriter.blank) then return end
+  local P = RomExtractorGen3.ADVENTURE_RED_PORTRAITS
+  local count = 0
+  for i = 0, P.MAX - 1 do
+    local tiles = self.rom:pointer(P.TABLE + i * 8)
+    local pal = self.rom:pointer(P.TABLE + i * 8 + 4)
+    if not (tiles and pal) then break end
+    local okT, raw = RomExtractorGen3.lz77ok(self.rom, tiles)
+    local okP, palRaw = RomExtractorGen3.lz77ok(self.rom, pal)
+    if not (okT and okP and #raw >= 3200 and #palRaw >= 32) then break end
+    local colors = RomGba.palette(palRaw)
+    local px = RomGba.tiles4bpp(raw, 10, 10)
+    local image = ImageWriter.blank(80, 80)
+    for y = 1, 80 do
+      for x = 1, 80 do
+        local c = px[y][x] ~= 0 and colors[px[y][x] + 1]
+        if c then image:setPixel(x - 1, y - 1, c[1] / 255, c[2] / 255, c[3] / 255, 1) end
+      end
+    end
+    self:saveImage(image, ("adventure_red/portraits/portrait_%03d.png"):format(i))
+    count = i + 1
+  end
+  local constants = self._constants or {}
+  constants.adventureRedPortraits = {
+    count = count, dir = "assets/generated/adventure_red/portraits/",
+    size = 80, sideX = 160, y = 32,
+    source = ("ROM:portrait table %07X, %d entries"):format(P.TABLE, count),
+  }
+  self._constants = constants
+  self:write("constants", constants)
+  Logger.info("Adventure Red portraits: %d exported", count)
+end
+
+-- THE TITLE ILLUSTRATION (Red, the logo, "Adventure Red Chapter"): BG0 of
+-- the title screen, 256-colour, found from a native VRAM/PALRAM capture and
+-- matched 1.0 against it.
+-- Also printed on the launcher's manga volume (src/ui/AdventureRedVolume*.lua).
+RomExtractorGen3.ADVENTURE_RED_TITLE = {
+  TILES = 0x1401944,          -- LZ77, 600 8bpp tiles
+  MAP = 0x1406ABC, MAP_W = 32, -- LZ77, 32x20 entries
+  PALETTE = 0xEAB6C4, COLORS = 201, -- raw BGR555
+}
+
+function RomExtractorGen3:extractAdventureRedTitle()
+  if not self:isAdventureRedSlice() then return end
+  if not (ImageWriter and ImageWriter.blank) then return end
+  local T = RomExtractorGen3.ADVENTURE_RED_TITLE
+  local rom = self.rom
+  local okT, tiles = RomExtractorGen3.lz77ok(rom, T.TILES)
+  local okM, map = RomExtractorGen3.lz77ok(rom, T.MAP)
+  local palRaw = rom:bytes(T.PALETTE, T.COLORS * 2)
+  if not (okT and okM and palRaw and #map >= T.MAP_W * 20 * 2) then
+    Logger.warn("adventure red title: ROM data missing") return
+  end
+  local colors = {}
+  for i = 0, T.COLORS - 1 do
+    colors[i] = { RomGba.bgr555(palRaw[i * 2 + 1] + palRaw[i * 2 + 2] * 256) }
+  end
+  local image = ImageWriter.blank(240, 160)
+  for y = 0, 159 do
+    for x = 0, 239 do
+      local i = (math.floor(y / 8) * T.MAP_W + math.floor(x / 8)) * 2 + 1
+      local e = map[i] + map[i + 1] * 256
+      local tile, hf, vf = e % 1024, math.floor(e / 1024) % 2, math.floor(e / 2048) % 2
+      local ix, iy = x % 8, y % 8
+      if hf == 1 then ix = 7 - ix end
+      if vf == 1 then iy = 7 - iy end
+      local c = colors[tiles[tile * 64 + iy * 8 + ix + 1] or 0] or colors[0]
+      image:setPixel(x, y, c[1] / 255, c[2] / 255, c[3] / 255, 1)
+    end
+  end
+  self:saveImage(image, "adventure_red/title.png")
+  local constants = self._constants or {}
+  constants.adventureRedVolume = {
+    title = "assets/generated/adventure_red/title.png",
+    mew = "assets/generated/battle/front/mew.png",
+    portrait = "assets/generated/adventure_red/portraits/portrait_003.png",
+    font = "assets/generated/fonts/gen3_normal.png",
+    texts = { prologue = "TEXT_8028F4", ["1"] = "TEXT_80341D", ["2"] = "TEXT_80AB43" },
+    source = ("ROM:title tiles %07X map %07X palette %07X"):format(T.TILES, T.MAP, T.PALETTE),
+  }
+  self._constants = constants
+  self:write("constants", constants)
+  Logger.info("Adventure Red title illustration exported")
+end
+
+-- FIELD RAIN.  The forest (weather 3) rains on the cartridge with FireRed's
+-- weather sprites: 0x600 bytes of 4bpp tiles = six 16x32 frames (falling
+-- drop, then splash frames +8/+32/+40 tiles), and the default weather sprite
+-- palette.  Located in the patched ROM from a native VRAM/PALRAM capture of
+-- the forest: the VRAM OBJ tiles 40-87 match
+-- the ROM bytes exactly, and the only ROM palette whose night tint equals the
+-- native OBJ palette 3 is the one below.
+RomExtractorGen3.ADVENTURE_RED_FIELD_RAIN = { TILES = 0x3C55C0, PALETTE = 0x3C2CE0 }
+
+-- ADVENTURE RED'S BAG IS BIGGER THAN FIRERED'S.  SetBagPocketsPointers (08099E44) jumps to 094C95A4, which moves the
+-- five pockets to their own block and stores each size as `movs r0, #n / strb r0, [r1, #..]`.
+RomExtractorGen3.ADVENTURE_RED_POCKET_SIZES = { 0x14C95A8, 0x14C95B0, 0x14C95B8, 0x14C95C0, 0x14C95CA }
+
+function RomExtractorGen3:adventureRedPocketSizes()
+  local sizes = {}
+  for i, at in ipairs(RomExtractorGen3.ADVENTURE_RED_POCKET_SIZES) do
+    if self.rom:u8(at + 1) ~= 0x20 then Logger.warn("adventure red bag: no movs r0 at %07X", at) return nil end
+    sizes[i] = self.rom:u8(at)
+  end
+  return sizes
+end
+
+-- The battle GHOST (sGhostPalette / gGhostFrontPic, literals at 080346B8 and 080346C0): 64x64, 4bpp, both LZ77.
+RomExtractorGen3.ADVENTURE_RED_GHOST = { TILES = 0xE93B38, PALETTE = 0xE93B14 }
+
+function RomExtractorGen3:extractAdventureRedGhost()
+  if not self:isAdventureRedSlice() then return end
+  if not (ImageWriter and ImageWriter.blank) then return end
+  local G = RomExtractorGen3.ADVENTURE_RED_GHOST
+  local okT, tiles = RomExtractorGen3.lz77ok(self.rom, G.TILES)
+  local okP, raw = RomExtractorGen3.lz77ok(self.rom, G.PALETTE)
+  if not (okT and okP and #tiles >= 0x800) then Logger.warn("adventure red ghost: ROM data missing") return end
+  local colors, px = RomGba.palette(raw), RomGba.tiles4bpp(tiles, 8, 8)
+  local image = ImageWriter.blank(64, 64)
+  for y = 1, 64 do
+    for x = 1, 64 do
+      local c = px[y][x] ~= 0 and colors[px[y][x] + 1]
+      if c then image:setPixel(x - 1, y - 1, c[1] / 255, c[2] / 255, c[3] / 255, 1) end
+    end
+  end
+  self:saveImage(image, "adventure_red/ghost.png")
+  local constants = self._constants or {}
+  constants.adventureRedGhost = { image = "assets/generated/adventure_red/ghost.png",
+    source = ("ROM:ghost tiles %07X, palette %07X"):format(G.TILES, G.PALETTE) }
+  self._constants = constants
+  self:write("constants", constants)
+end
+
+-- MEGA EVOLUTION's two pictures (sprite tables at 0x1F015C8): the 32x32 badge beside the healthbox, in the three shades
+-- its callback 0x1F00E88 gives it, and the 8x8 mark beside the level. The four colours of its outline never change.
+RomExtractorGen3.ADVENTURE_RED_MEGA = { BUTTON = 0x1F012CC, BUTTON_PAL = 0x1F012AC, MARK = 0x1F0123C, MARK_PAL = 0x1F0121C, KEEP = 0x1F015A4 }
+
+function RomExtractorGen3:extractAdventureRedMega()
+  if not self:isAdventureRedSlice() then return end
+  if not (ImageWriter and ImageWriter.blank) then return end
+  local G = RomExtractorGen3.ADVENTURE_RED_MEGA
+  local okB, button = RomExtractorGen3.lz77ok(self.rom, G.BUTTON)
+  local okM, mark = RomExtractorGen3.lz77ok(self.rom, G.MARK)
+  if not (okB and okM and #button >= 512 and #mark >= 32) then Logger.warn("adventure red mega: ROM data missing") return end
+  local keep = {}
+  for i = 0, 3 do keep[self.rom:u16(G.KEEP + 2 * i)] = true end
+  local function shade(state, raw)
+    local r, g, b = raw % 32, math.floor(raw / 32) % 32, math.floor(raw / 1024) % 32
+    if state == 2 and not keep[raw] then
+      r, g, b = math.floor((r * 32 + (31 - r) * 12 + 16) / 32), math.floor((g * 32 + (31 - g) * 12 + 16) / 32), math.floor((b * 32 + (31 - b) * 12 + 16) / 32)
+    elseif state == 3 and not keep[raw] then
+      r = math.floor((r * 76 + g * 150 + b * 30 + 128) / 256); g, b = r, r
+    end
+    return math.floor(r * 255 / 31 + 0.5) / 255, math.floor(g * 255 / 31 + 0.5) / 255, math.floor(b * 255 / 31 + 0.5) / 255, 1
+  end
+  local function paint(image, px, size, atX, pal, state)
+    for y = 1, size do for x = 1, size do
+      local c = px[y][x]
+      if c ~= 0 then image:setPixel(atX + x - 1, y - 1, shade(state, self.rom:u16(pal + 2 * c))) end
+    end end
+  end
+  local strip, px = ImageWriter.blank(96, 32), RomGba.tiles4bpp(button, 4, 4)
+  for state = 1, 3 do paint(strip, px, 32, (state - 1) * 32, G.BUTTON_PAL, state) end
+  self:saveImage(strip, "adventure_red/mega_button.png")
+  local first = {}; for i = 1, 32 do first[i] = mark[i] end
+  local small = ImageWriter.blank(8, 8)
+  paint(small, RomGba.tiles4bpp(first, 1, 1), 8, 0, G.MARK_PAL, 1)
+  self:saveImage(small, "adventure_red/mega_mark.png")
+  local constants = self._constants or {}
+  constants.adventureRedMega = { button = "assets/generated/adventure_red/mega_button.png", mark = "assets/generated/adventure_red/mega_mark.png",
+    source = ("ROM:mega badge %07X, mark %07X"):format(G.BUTTON, G.MARK) }
+  self._constants = constants
+  self:write("constants", constants)
+end
+
+function RomExtractorGen3:extractAdventureRedFieldRain()
+  if not self:isAdventureRedSlice() then return end
+  if not (ImageWriter and ImageWriter.blank) then return end
+  local R = RomExtractorGen3.ADVENTURE_RED_FIELD_RAIN
+  local raw = self.rom:bytes(R.TILES, 0x600)
+  local colors = RomGba.palette(self.rom:bytes(R.PALETTE, 32))
+  if not (raw and colors) then return end
+  local image = ImageWriter.blank(16 * 6, 32)
+  for frame = 0, 5 do
+    local slice = {}
+    for i = 1, 256 do slice[i] = raw[frame * 256 + i] end
+    local px = RomGba.tiles4bpp(slice, 2, 4)
+    for y = 1, 32 do
+      for x = 1, 16 do
+        local c = px[y][x] ~= 0 and colors[px[y][x] + 1]
+        if c then
+          image:setPixel(frame * 16 + x - 1, y - 1, c[1] / 255, c[2] / 255,
+                         c[3] / 255, 1)
+        end
+      end
+    end
+  end
+  self:saveImage(image, "adventure_red/field_rain.png")
+  local constants = self._constants or {}
+  constants.adventureRedFieldRain = {
+    image = "assets/generated/adventure_red/field_rain.png",
+    frameWidth = 16, frameHeight = 32, frames = 6,
+    source = ("ROM:rain tiles %07X, weather palette %07X"):format(R.TILES, R.PALETTE),
+  }
+  self._constants = constants
+  self:write("constants", constants)
 end
 
 -- ---------------------------------------------------------------------------
@@ -34850,6 +35874,7 @@ function RomExtractorGen3:extractMoveDescriptions()
     if not p or p + 8 >= rom.size then return false end
     local n, letters = 0, 0
     while n < 220 do
+      if p + n >= rom.size then return false end   -- (a pointer into the last bytes: Adventure Red has one)
       local b = rom:u8(p + n)
       if b == 0xFF then break end
       -- A BYTE THIS CHARMAP DOES NOT NAME IS NOT A REJECTION.  Two of the
@@ -34887,7 +35912,10 @@ function RomExtractorGen3:extractMoveDescriptions()
     return
   end
   local run = runs[1]
-  if run.n ~= count then
+  -- ADVENTURE RED NAMES MORE MOVES THAN IT DESCRIBES: 511 sentences for 527 rows, the last sixteen of them unused.  They are
+  -- in the moves' own order (356 is AIR SLASH's), so the ones that are there are used.
+  local short = (self.version == "adventure_red" or type(self.version) == "table" and self.version.id == "adventure_red") and run.n < count and count - run.n <= 24
+  if run.n ~= count and not short then
     Logger.warn("gen3 move descriptions: the run is %d long and the cartridge "
                   .. "names %d moves, so it is not one description per move",
                 run.n, count)
@@ -34895,7 +35923,7 @@ function RomExtractorGen3:extractMoveDescriptions()
   end
 
   local written, unnamed = 0, {}
-  for i = 1, count do
+  for i = 1, run.n do
     -- ONE PER NAMED MOVE, in the same order.  `moveOrder` starts at the first
     -- real move -- move 0 is "no move" and is not in it -- so the first
     -- pointer is the first named move's, which is POUND's.
@@ -35511,6 +36539,8 @@ GEN3_ANIM.SLASH_TAG = 10183
 function RomExtractorGen3:animScriptRead(entry, branchCtx, visualLife)
   local rom = self.rom
   branchCtx = branchCtx or {}
+  local water = (self.manifest or {}).adventureRedWaterGun
+  local delayOverhead = water and entry==water.script and water.delayOverhead or 0
   -- A VISITED SET PER INVOCATION, not one for the whole walk.
   --
   -- Reported from play: "ice beam doesnt look right".  It was two frames of
@@ -35966,6 +36996,9 @@ function RomExtractorGen3:animScriptRead(entry, branchCtx, visualLife)
         toX, toY, localLinear = 0, 0, "target"
         manualRotation = "teal_alert"
       end
+    elseif familyName == 'water_stream' and argc==2 then
+      motion='frlg_callback'
+      selectedHeld,selectedLoops,forceSelectedAnim={{0,1}},true,true
     elseif familyName == "water_droplet" and argc == 5 then
       local v = rawSigned(5)
       if v >= RomExtractorGen3.ANIM_MOTION.MIN_FRAMES
@@ -36103,6 +37136,7 @@ function RomExtractorGen3:animScriptRead(entry, branchCtx, visualLife)
       callbackExact = motion == "frlg_callback" or nil,
       terminalArc = family and family.terminalArc or nil,
       waitLife = orbitShape and orbitShape.waitLife
+                 or (self:isAdventureRedSlice() and familyName == 'water_stream' and 37)
                  or (familyName == "ice_ball" and 49)
                  or (familyName == "leech_seed" and 110)
                  or (familyName == "sludge_projectile" and 41)
@@ -36184,7 +37218,9 @@ function RomExtractorGen3:animScriptRead(entry, branchCtx, visualLife)
         end
         if not step then clean = false return t end
         if GEN3_ANIM.SOUND_OPS[op] and not sound then sound = rom:u16(p + 1) end
-        if op == GEN3_ANIM.DELAY and record then t = t + rom:u8(p + 1) end
+        if op == GEN3_ANIM.DELAY and record then
+          t = t + rom:u8(p + 1) + delayOverhead
+        end
         if record then
           if op == 0x10 then
             local argIndex = rom:u8(p + 1)
@@ -37239,6 +38275,7 @@ function RomExtractorGen3:extractMoveAnimations()
             list[#list + 1] = { at = one.at, sheet = slot, _site = one.site,
                                 width = one.width, height = one.height,
                                 callbackFamily = one.callbackFamily,
+                                waitLife = self:isAdventureRedSlice() and one.waitLife or nil,
                                 args = one.args,
                                 x = one.x, y = one.y,
                                 from = one.from, motion = one.motion,
@@ -37409,6 +38446,7 @@ function RomExtractorGen3:extractMoveAnimations()
           list[#list + 1] = { at = one.at, sheet = slot, _site = one.site,
                               width = one.width, height = one.height,
                               callbackFamily = one.callbackFamily,
+                              waitLife = self:isAdventureRedSlice() and one.waitLife or nil,
                               args = one.args,
                               x = one.x, y = one.y,
                               from = one.from, motion = one.motion,
@@ -39860,6 +40898,15 @@ function RomExtractorGen3:extractPartyActions()
   for o = 0, rom.size - 4, 4 do
     if rom:u32(o) == want then hit, hits = o, hits + 1 end
   end
+  -- ADVENTURE RED'S TABLE stands at 0845A618 (FireRed's place): eighteen fixed rows, no TOSS, then the field moves off its own
+  -- move names.  FLASH, the first of them, points at an empty string: the hack took it out.
+  local ar = self:isAdventureRedSlice()
+  local KEYS = A.KEYS
+  if ar then
+    KEYS = {}
+    for i = 1, 18 do KEYS[i] = A.KEYS[i] end
+    hit, hits = 0x45A618 + A.SHIFT_ROW * A.STRIDE, 1
+  end
   if hits ~= 1 then
     Logger.warn("gen3 party actions: %d pointers to the SHIFT string, not "
                 .. "one -- the party screen keeps the ten words it had", hits)
@@ -39869,7 +40916,7 @@ function RomExtractorGen3:extractPartyActions()
   if base < 0 then return end
 
   local rows, funcs = {}, {}
-  for i = 0, #A.KEYS - 1 + A.MAX_FIELD_MOVES do
+  for i = 0, #KEYS - 1 + A.MAX_FIELD_MOVES do
     local o = base + i * A.STRIDE
     local text = rom:pointer(o)
     local func = rom:u32(o + 4)
@@ -39879,11 +40926,11 @@ function RomExtractorGen3:extractPartyActions()
     -- rom:pointer already hands back a FLAT offset
     rows[i] = self:readString(text, 24)
     funcs[i] = { text = text, func = func }
-    if rows[i] == nil or rows[i] == "" then break end
+    if rows[i] == nil or (rows[i] == "" and not (ar and i == 18)) then break end
   end
 
   local labels = {}
-  for i, key in ipairs(A.KEYS) do
+  for i, key in ipairs(KEYS) do
     local word = rows[i - 1]
     if not word then
       Logger.warn("gen3 party actions: row %d (%s) did not read back -- the "
@@ -39903,15 +40950,15 @@ function RomExtractorGen3:extractPartyActions()
   -- ...and the field moves, which are every row after the fixed ones that
   -- shares CursorCb_FieldMove
   local fieldMoves = {}
-  local first = funcs[#A.KEYS]
+  local first = funcs[#KEYS]
   if first and moveNames then
     local stride = self:layoutValue("moveNameLength", 13)
     local shared = first.func
-    for i = #A.KEYS, #A.KEYS + A.MAX_FIELD_MOVES do
+    for i = #KEYS, #KEYS + A.MAX_FIELD_MOVES do
       local row = funcs[i]
       if not (row and row.func == shared) then break end
       local delta = row.text - moveNames
-      if delta >= 0 and delta % stride == 0 then
+      if delta >= 0 and delta % stride == 0 and rows[i] ~= "" then
         local index = math.floor(delta / stride)
         fieldMoves[#fieldMoves + 1] = {
           move = (self._moveIds and self._moveIds[index]) or index,
@@ -39967,14 +41014,14 @@ function RomExtractorGen3:extractPartyActions()
     messages = messages,
     source = ("ROM:sPartyMenuActions %07X (%d rows, %d field moves off "
               .. "gMoveNames %07X, sActionStringTable %07X)")
-             :format(base, #A.KEYS, #fieldMoves, moveNames or 0, msgFrom or 0),
+             :format(base, #KEYS, #fieldMoves, moveNames or 0, msgFrom or 0),
   }
   self._constants = constants
   self:write("constants", constants)
   local said = 0
   for _ in pairs(messages or {}) do said = said + 1 end
   Logger.info("Gen3 party actions: %d words, %d field moves and %d lines "
-              .. "off %07X", #A.KEYS - 1, #fieldMoves, said, base)
+              .. "off %07X", #KEYS - 1, #fieldMoves, said, base)
 end
 
 -- ---------------------------------------------------------------------------
@@ -40394,6 +41441,9 @@ RomExtractorGen3.BALLS = {
 function RomExtractorGen3:extractBalls()
   self:beginStage("Gen3 balls")
   local B = RomExtractorGen3.BALLS
+  -- FireRed's code sits elsewhere: sBallCatchBonuses 08250892 (read at 0802D620) and the switch at 0802D54C, same rules and
+  -- numbers.  Without them every catch in Adventure Red ran Gen 1's sum and no special ball did anything.
+  if self:isAdventureRedSlice() then B = setmetatable({ BONUS = 0x250892, JUMP = 0x2D54C }, { __index = B }) end
   local rom = self.rom
   local constants = self._constants or {}
   local order = constants.itemOrder
@@ -41072,10 +42122,12 @@ RomExtractorGen3.DATA_STAGES = {
   "extractStarterSelect",
   "extractNamingKeyboard", "extractBattleMenu", "extractSummaryText",
   "extractHoennDex", "extractTilesetAnimations", "extractSafari",
-  "extractTrainerMemo", "extractAbilityDescriptions",
+  "extractTrainerMemo", "extractAdventureRedBattleStrings",
+  "extractBattleWindows", -- before the ability descriptions, where Adventure Red's import stops asking for optional stages
+  "extractMoveDescriptions", -- (likewise: the move pages and Adventure Red's L page in battle read them)
+  "extractAbilityDescriptions",
   "extractMonAnims", "extractCries", "extractReflections", "extractElevation",
-  "extractBattleWindows",
-  "extractMoveDescriptions", "extractContestMoves",
+  "extractContestMoves",
   "extractContests", "extractPokeblocks", "extractRoulette",
   -- ...and easy chat BEFORE the Mauville house, because the BARD's half of
   -- that record is six easy chat words and the stage checks them
@@ -41186,6 +42238,9 @@ local MON_ICON_EXTRA_ENTRIES = 28   -- the EGG and 27 more UNOWN forms
 local MON_ICON_PALETTE_COUNT = 6
 
 function RomExtractorGen3:iconTableBase(declared, indices, count)
+  -- Adventure Red expands this run; the hash-pinned native lookup base
+  -- cannot be inferred from the original species-count boundary.
+  if self:isAdventureRedSlice() then return declared, true end
   local rom = self.rom
   local expected = count + 1 + MON_ICON_EXTRA_ENTRIES   -- species 0..count
   -- walk back to the first word of the run this address sits in
@@ -41243,8 +42298,8 @@ function RomExtractorGen3:extractMonIcons()
   do
     local at = indices + count + 1
     at = at + ((4 - at % 4) % 4)
-    local found
-    for probe = at, at + 512, 4 do
+    local found = self:symbol('gMonIconPalettes')
+    for probe = at, (found and at - 4 or at + 512), 4 do
       local first = self.rom:pointer(probe)
       local second = self.rom:pointer(probe + 8)
       if first and second then
@@ -41261,11 +42316,14 @@ function RomExtractorGen3:extractMonIcons()
     for i = 0, 15 do
       local ptr = self.rom:pointer(found + i * 8)
       local tag = self.rom:u16(found + i * 8 + 4)
-      -- the run ends where the tags stop counting up
-      if not ptr or (i > 0 and tag ~= self.rom:u16(found + (i - 1) * 8 + 4) + 1) then
+      -- Adventure Red's expanded table omits unused tags; the tag still
+      -- identifies the palette, rather than its position in the table.
+      local explicit = self:symbol('gMonIconPalettes') ~= nil
+      if not ptr or tag < self.rom:u16(found + 4)
+         or (not explicit and i > 0 and tag ~= self.rom:u16(found + (i - 1) * 8 + 4) + 1) then
         break
       end
-      palettes[i] = RomGba.palette(self.rom:bytes(ptr, 32))
+      palettes[tag - self.rom:u16(found + 4)] = RomGba.palette(self.rom:bytes(ptr, 32))
     end
     if #palettes < 1 and not palettes[0] then
       Logger.warn("gen3 party icons: the palette table has no entries")
@@ -42113,6 +43171,11 @@ function RomExtractorGen3:extractBattleBackgrounds()
         local okT, tiles = RomExtractorGen3.lz77ok(rom, rom:pointer(o))
         local okM, tmap = RomExtractorGen3.lz77ok(rom, rom:pointer(o + 4))
         local okP, praw = RomExtractorGen3.lz77ok(rom, rom:pointer(o + 16))
+        -- Adventure Red recoloured BUILDING's palette and broke the blob after colour 33; the picture uses the first 32
+        if not okP and self:isAdventureRedSlice() then
+          local ok, raw = pcall(rom.lz77, rom, rom:pointer(o + 16), true)
+          if ok and type(raw) == "table" then okP, praw = true, raw end
+        end
         if not (okT and okM and okP) then return end
         local colors = {}
         for k = 0, math.floor(#praw / 2) - 1 do
@@ -42133,6 +43196,17 @@ function RomExtractorGen3:extractBattleBackgrounds()
         order = FRLG_NAMES, images = images, paletteSlot = GEN3_TERRAIN_PAL_SLOT,
         source = ("ROM:sBattleTerrainTable %07X, %d rows"):format(FRLG_TABLE, #FRLG_NAMES),
       }
+      -- THE MAP'S OWN ROOM (GetBattleTerrainOverride, 0800FC2C): the header's battle scene through the eight
+      -- {scene, terrain} rows at 0824EFC4, and the two trainer classes it asks about first, 84 LEADER and 90 CHAMPION
+      if self:isAdventureRedSlice() then
+        local order = { [1] = "NORMAL" }
+        for i = 0, 7 do
+          local scene, terrain = rom:u8(0x24EFC4 + i * 4), rom:u8(0x24EFC5 + i * 4)
+          order[scene + 1] = FRLG_NAMES[terrain + 1]
+        end
+        constants.gen3BattleScenes = { order = order, images = images, classes = { [84] = "LEADER", [90] = "CHAMPION" },
+          source = "ROM:sMapBattleSceneMapping 024EFC4" }
+      end
       self._constants = constants
       self:write("constants", constants)
     end
@@ -44589,6 +45663,23 @@ function RomExtractorGen3:extractBagScreenFireRed()
              :format(B.GFX, B.TILEMAP, B.ITEM_PC_TILEMAP, B.PALETTE,
                      B.FEMALE_BANK0, B.WINDOWS),
   }
+  -- Adventure Red's patched cartridge replaces the retail FireRed bag
+  -- presentation with the compact red/grey screen captured in the native
+  -- BizHawk reference.  Keep the extracted FRLG tables for geometry and
+  -- item data, but expose the reference field as an explicit variant so the
+  -- renderer does not silently fall back to the retail-looking description
+  -- panel.
+  if self:isAdventureRedSlice() then
+    record.variant = "adventure_red_native"
+    record.images.native = "assets/generated/adventure_red/ui/bag_items.png"
+    -- The bag picture changes with the pocket (AdventureRedArt.lua).
+    record.images.nativePockets = {
+      [1] = "assets/generated/adventure_red/ui/bag_items.png",
+      -- Adventure Red's native order is ITEMS -> KEY ITEMS -> POKé BALLS.
+      [2] = "assets/generated/adventure_red/ui/bag_key_items.png",
+      [3] = "assets/generated/adventure_red/ui/bag_balls.png",
+    }
+  end
   local constants = self._constants or {}
   constants.gen3BagScreen = record
   self._constants = constants
@@ -46277,7 +47368,8 @@ function RomExtractorGen3:extractFireRedSummary()
   pcall(function()
     local p = colours(S.MENU_INFO_TYPES_PAL, 16)
     -- stored as 256 8x8 tiles in row order, not as a scanline bitmap
-    local raw = rom:bytes(S.MENU_INFO, 0x2000)
+    -- Adventure Red draws the icons from its own sheet (BlitMenuInfoIcon's two pointers, 08107DAC and 08107DB0)
+    local raw = rom:bytes(self:isAdventureRedSlice() and rom:u32(0x107DB0) - 0x08000000 or S.MENU_INFO, 0x2000)
     local px = RomGba.tiles4bpp(raw, 16, 16)
     local img = ImageWriter.blank(128, 128)
     for y = 1, 128 do
@@ -46328,6 +47420,7 @@ function RomExtractorGen3:extractFireRedSummary()
   end
   local constants = self._constants or {}
   constants.gen3FRLGSummary = {
+    layout = self:isAdventureRedSlice() and {id='adventure_red',pic={x=172,y=44},name={x=164,y=18},level={x=164,y=31},moves={x=42,y=18,step=28}} or nil,
     images = images, text = text,
     colors = {
       pane = { c(types[14]), c(types[10]) }, header = { c(header[1]), c(header[2]) },
@@ -46343,9 +47436,26 @@ function RomExtractorGen3:extractFireRedSummary()
       DRAGON = 0xA0, DARK = 0x8C,
       -- the move table's own six-letter spellings
       FIGHT = 0x64, ELECTR = 0x40, PSYCHC = 0x84, TYPE_09 = 0xA4,
+      FAIRY = self:isAdventureRedSlice() and 0xA8 or nil,
     },
+    -- TYPE, POWER, ACCURACY, PP: rows 19-22 of the same table
+    infoLabels = self:isAdventureRedSlice() and { 0xC0, 0xC8, 0xE0, 0xE8 } or nil,
     source = "ROM:pokemon_summary_screen.c gSummaryScreen_* and sprite parts",
   }
+  local nativeOptions = (self.manifest.screenText or {}).adventureRedOptions
+  if self:isAdventureRedSlice() and nativeOptions then
+    local keys={'textSpeed','battleScene','battleStyle','sound','buttonMode','frame'}
+    local rows={}
+    for i,key in ipairs(keys) do
+      local row={key=key,label=self:readText(nativeOptions.labels[i],32)}
+      if nativeOptions.choices[i] then
+        row.values={}
+        for j,at in ipairs(nativeOptions.choices[i]) do row.values[j]=self:readText(at,24) end
+      else row.value=self:readText(nativeOptions.type,16) end
+      rows[i]=row
+    end
+    constants.gen3Options={layout='adventure_red',rows=rows,cancel=self:readText(nativeOptions.cancel,16),source='ROM:Adventure Red option labels and choices'}
+  end
   self._constants = constants
   self:write("constants", constants)
   local n = 0
@@ -47135,7 +48245,7 @@ end
 -- medium shadow, two raw 8x8 tiles in gFieldEffectObjectPalette0, centred
 -- (height/2 - 4) below the jumper's own centre, which the hop's y2 never moves.
 -- ---------------------------------------------------------------------------
-RomExtractorGen3.FRLG_FIELD_SHADOW = { PIC = 0x398068, PAL = 0x398FA8 }
+RomExtractorGen3.FRLG_FIELD_SHADOW = { PIC = 0x398068, PAL = 0x398FA8, DUST = 0x399008 }
 
 function RomExtractorGen3:extractFireRedFieldShadow()
   self:beginStage("Gen3 FireRed field shadow")
@@ -47145,6 +48255,44 @@ function RomExtractorGen3:extractFireRedFieldShadow()
   local ok, err = pcall(function()
     local raw = rom:bytes(S.PAL, 32)
     local pal = {}
+    -- Adventure Red: the jump-landing dust (FLDEFFOBJ_GROUND_IMPACT_DUST,
+    -- template via gFieldEffectObjectTemplatePointers[9]): three 16x8 frames
+    -- in the general field-effect palette ($1004, this PAL).
+    if self:isAdventureRedSlice() then
+      local p0 = {}
+      for i = 0, 15 do p0[i] = { RomGba.bgr555(raw[i * 2 + 1] + raw[i * 2 + 2] * 256) } end
+      local dust = ImageWriter.blank(48, 8)
+      for f = 0, 2 do
+        local dpx = RomGba.tiles4bpp(rom:bytes(S.DUST + f * 64, 64), 2, 1)
+        for y = 1, 8 do
+          for x = 1, 16 do
+            local c = dpx[y][x] ~= 0 and p0[dpx[y][x]]
+            if c then dust:setPixel(f * 16 + x - 1, y - 1, c[1] / 255, c[2] / 255, c[3] / 255, 1) end
+          end
+        end
+      end
+      self:saveImage(dust, "field_frlg/ground_impact_dust.png")
+      local constants = self._constants or {}
+      constants.gen3GroundImpactDust = {
+        path = "assets/generated/field_frlg/ground_impact_dust.png",
+        frames = 3, frameTicks = 8,
+        source = "ROM:gFieldEffectObjectPic_GroundImpactDust 0x399008",
+      }
+      self._constants = constants
+    end
+    -- Adventure Red: the shadow template has paletteTag TAG_NONE, so it is
+    -- drawn in OBJ palette slot 0 -- the player's ($1100), whose colour 15
+    -- is the grey the native capture shows (165,165,165), not palette 0's
+    -- black.
+    local E = RomExtractorGen3.EMOTE
+    local base = self:isAdventureRedSlice() and self:symbol("sObjectEventSpritePalettes")
+    if base then
+      for i = 0, E.OBJ_PAL_COUNT - 1 do
+        local at = rom:pointer(base + i * 8)
+        if not at then break end
+        if rom:u16(base + i * 8 + 4) == E.OBJ_PAL_SLOT0 then raw = rom:bytes(at, 32) break end
+      end
+    end
     for i = 0, 15 do pal[i] = { RomGba.bgr555(raw[i * 2 + 1] + raw[i * 2 + 2] * 256) } end
     local px = RomGba.tiles4bpp(rom:bytes(S.PIC, 64), 2, 1)
     local img = ImageWriter.blank(16, 8)
@@ -47430,6 +48578,11 @@ end
 RomExtractorGen3.FRLG_ART = {
   FOSSILS = { kabutops = { TILES = 0x3E0FA0, PAL = 0x3E17A0 },
               aerodactyl = { TILES = 0x3E0780, PAL = 0x3E0F80 } },
+  -- Adventure Red's own (see "adventure red lists" / "adventure red lens")
+  AR_LISTS = { TABLE = 0x1B00000, COUNT = 7, ROWS = 24 },
+  AR_LENS = { FRAME = 0x470D6C, PAL_HELP = 0x47190C, PAL_PANEL = 0x1A6CAE0, CURSOR = 0x3D2BEC, CURSOR_PAL = 0x3CE7F0,
+              HELP = { x = 1, y = 17, w = 28, h = 2 }, PARTY = { x = 17, y = 5, w = 12, h = 10 },
+              STATS = { x = 1, y = 5, w = 14, h = 10 } },
   DIPLOMA = { GFX = 0x4147C0, MAP = 0x4154E8, PAL = 0x415954, PALSIZE = 0x40,
               TEXT = { player = 0x41B60E, document = 0x41B618, gameFreak = 0x41B684,
                        national = 0x41B68E, kanto = 0x41B698 } },
@@ -47511,6 +48664,18 @@ end
 
 -- A tilemap of mapCols columns composed over w x h tiles, flips and palette
 -- banks honoured (bank n reads colors[16n + index] of the loaded run).
+-- A 64-wide background's map lies in VRAM as two 32x32 screens, one after the other: the same entries in rows of 64.
+function RomExtractorGen3.frlgScreenRows(map)
+  local out = {}
+  for y = 0, 31 do
+    for x = 0, 63 do
+      local from, to = (math.floor(x / 32) * 1024 + y * 32 + x % 32) * 2, (y * 64 + x) * 2
+      out[to + 1], out[to + 2] = map[from + 1] or 0, map[from + 2] or 0
+    end
+  end
+  return out
+end
+
 function RomExtractorGen3.frlgTilemap(tiles, map, mapCols, w, h, colors, opts)
   opts = opts or {}
   local image = ImageWriter.blank(w * 8, h * 8)
@@ -47620,6 +48785,67 @@ function RomExtractorGen3:extractFireRedExtraArt()
     end
   end)
 
+  -- ADVENTURE RED: the names of its scrolling lists (ListMenu, special 0x158; VAR_0x8000 = which, VAR_0x8001 = rows) and
+  -- the LENS screen (item 46, routine 09A6BC3C): the diploma's page under two see-through black panels and a message box.
+  if self:isAdventureRedSlice() then
+    try("adventure red lists", function()
+      local L = A.AR_LISTS
+      rec.arLists = {}
+      for id = 0, L.COUNT - 1 do
+        local names, at = {}, rom:pointer(L.TABLE + id * 4)
+        for row = 0, L.ROWS - 1 do
+          local ptr = at and rom:pointer(at + row * 4)
+          local ok, name = pcall(self.readText, self, ptr or -1, 60)
+          if not (ptr and ok and name) then break end
+          names[row + 1] = (name:gsub("^%s+", ""):gsub("%s+$", ""))
+        end
+        rec.arLists[id] = names
+      end
+    end)
+    try("adventure red lens", function()
+      local D, L = A.DIPLOMA, A.AR_LENS
+      local okG, tiles = RomExtractorGen3.lz77ok(rom, D.GFX)
+      local okM, map = RomExtractorGen3.lz77ok(rom, D.MAP)
+      if not (okG and okM) then error("did not decompress") end
+      map = RomExtractorGen3.frlgScreenRows(map)
+      local full = frlgTilemap(tiles, map, 64, 30, 20, frlgColors(rom, D.PAL, 32), { opaque = true })
+      -- the nine frame tiles around a window, in tiles; `see` = BLDALPHA's 15/16 of the window over 10/16 of the page
+      local function frame(win, palAt, see)
+        local colors = frlgColors(rom, palAt, 16)
+        local sheet = rom:bytes(L.FRAME, 9 * 32)
+        for ty = -1, win.h do
+          for tx = -1, win.w do
+            local t = (ty < 0 and 0 or ty == win.h and 6 or 3) + (tx < 0 and 0 or tx == win.w and 2 or 1)
+            local inside = ty >= 0 and ty < win.h and tx >= 0 and tx < win.w
+            for py = 0, 7 do
+              for px = 0, 7 do
+                local byte = sheet[t * 32 + py * 4 + math.floor(px / 2) + 1]
+                local idx = inside and 1 or ((px % 2 == 0) and byte % 16 or math.floor(byte / 16))
+                if idx ~= 0 then
+                  local c, x, y = colors[idx], (win.x + tx) * 8 + px, (win.y + ty) * 8 + py
+                  local r, g, b = c[1] / 255, c[2] / 255, c[3] / 255
+                  if see then
+                    local r0, g0, b0 = full:getPixel(x, y)
+                    r, g, b = math.min(1, r * 15 / 16 + r0 * 10 / 16), math.min(1, g * 15 / 16 + g0 * 10 / 16),
+                              math.min(1, b * 15 / 16 + b0 * 10 / 16)
+                  end
+                  full:setPixel(x, y, r, g, b, 1)
+                end
+              end
+            end
+          end
+        end
+      end
+      frame(L.HELP, L.PAL_HELP)
+      frame(L.PARTY, L.PAL_PANEL, true)
+      frame(L.STATS, L.PAL_PANEL, true)
+      rec.arLens = {
+        page = save(full, "ar_lens"),
+        cursor = save(frlgSheet(rom:bytes(L.CURSOR, 32 * 32), 4, 4, 2, frlgColors(rom, L.CURSOR_PAL, 16)), "ar_lens_cursor"),
+      }
+    end)
+  end
+
   try("diploma", function()
     local D = A.DIPLOMA
     local okG, tiles = RomExtractorGen3.lz77ok(rom, D.GFX)
@@ -47627,6 +48853,7 @@ function RomExtractorGen3:extractFireRedExtraArt()
     if not (okG and okM) then error("did not decompress") end
     Logger.info("gen3 frlg diploma: %d tile bytes, %d map bytes", #tiles, #map)
     local colors = frlgColors(rom, D.PAL, 32)
+    if self:isAdventureRedSlice() then map = RomExtractorGen3.frlgScreenRows(map) end
     local full = frlgTilemap(tiles, map, 64, 64, 20, colors, { opaque = true })
     local function crop(x)
       local out = ImageWriter.blank(240, 160)
@@ -48707,7 +49934,7 @@ function RomExtractorGen3:extractPartyMenu()
         RomExtractorGen3.partyTile(bg, tiles, colors, tid, bank,
                   (cell % P.BG_COLS) * 8, math.floor(cell / P.BG_COLS) * 8,
                   math.floor(e / 1024) % 2 == 1,
-                  math.floor(e / 2048) % 2 == 1)
+                  math.floor(e / 2048) % 2 == 1, self:isAdventureRedSlice())
       end
     end
     self:saveImage(bg, "party/bg.png")
@@ -48823,7 +50050,7 @@ function RomExtractorGen3:extractPartyMenu()
       window = { x = rom:u8(o + 1) * 8, y = rom:u8(o + 2) * 8,
                  width = rom:u8(o + 3) * 8, height = rom:u8(o + 4) * 8,
                  palette = rom:u8(o + 5) },
-      wide = rom:u8(o + 3) == P.PANELS[1].cols,
+      wide = not self:isAdventureRedSlice() and rom:u8(o + 3) == P.PANELS[1].cols,
     }
     if i < 6 then
       -- CreateSprite coordinates are CENTRES; the corner is half the sprite
@@ -48865,6 +50092,7 @@ function RomExtractorGen3:extractPartyMenu()
 
   local constants = self._constants or {}
   constants.gen3PartyMenu = {
+    layout = self:isAdventureRedSlice() and 'adventure_red' or nil,
     images = images,
     panels = panels,
     slots = slots,
@@ -48877,6 +50105,14 @@ function RomExtractorGen3:extractPartyMenu()
     source = ("bg %07X/%07X/%07X, windows %07X, sprites %07X")
              :format(P.BG_GFX, P.BG_TILEMAP, P.BG_PAL, P.WINDOWS, P.COORDS),
   }
+  if self:isAdventureRedSlice() then
+    local p='assets/generated/adventure_red/ui/'
+    images.bg=p..'party_background.png'
+    images.wide=p..'party_normal.png';images.narrow=images.wide
+    images.selected=p..'party_selected.png'
+    images.wideEgg=p..'party_egg.png';images.narrowEgg=images.wideEgg
+    images.empty=p..'party_empty.png';images.ball=p..'party_ball.png'
+  end
   self._constants = constants
   self:write("constants", constants)
 
@@ -48984,7 +50220,21 @@ function RomExtractorGen3:extractBattlerCoords()
   -- ...and the healthbox pairs, read back out of the instructions that load
   -- them so a wrong address is caught rather than copied.
   local boxes = {}
-  for name, want in pairs(C.HEALTHBOX) do
+  -- Adventure Red's copy of the routine (048328): only the double battle's four, a pixel off Emerald's.
+  -- Without them no health box was drawn in a double battle at all.  The single ones keep their measured places.
+  if not self:isAdventureRedSlice() then boxes = nil end
+  for name, at in pairs({ playerLeft = 0x4836A, playerRight = 0x48370, opponentLeft = 0x48376, opponentRight = 0x4837C }) do
+    local okX, movX = pcall(rom.u16, rom, at)
+    local okY, movY = pcall(rom.u16, rom, at + 2)
+    if boxes and okX and okY and math.floor(movX / 256) * 256 == C.MOV_R5 and math.floor(movY / 256) * 256 == C.MOV_R4 then
+      boxes[name] = { x = movX % 256, y = movY % 256 }
+    else
+      boxes = nil
+    end
+  end
+  local own = boxes ~= nil
+  boxes = boxes or {}
+  for name, want in pairs(own and {} or C.HEALTHBOX) do
     local movX = rom:u16(want.at)
     local movY = rom:u16(want.at + 2)
     if movX ~= C.MOV_R5 + want.x or movY ~= C.MOV_R4 + want.y then
@@ -49916,12 +51166,14 @@ function RomExtractorGen3:extractBattleHud()
     self:saveImage(playerImg, "battle/hud/player.png")
     self:saveImage(opponentImg, "battle/hud/opponent.png")
     if playerDoubles then
-      self:saveImage(self:healthboxImage(playerDoubles.raw, boxColors),
-                     "battle/hud/player_doubles.png")
+      local img = self:healthboxImage(playerDoubles.raw, boxColors)
+      if W.ENABLED and self:isAdventureRedSlice() then RomExtractorGen3.blankHudWindows(img, { W.player.blank[1], W.player.blank[2] }, boxColors, W.PAPER) end
+      self:saveImage(img, "battle/hud/player_doubles.png")
     end
     if opponentDoubles then
-      self:saveImage(self:healthboxImage(opponentDoubles.raw, boxColors),
-                     "battle/hud/opponent_doubles.png")
+      local img = self:healthboxImage(opponentDoubles.raw, boxColors)
+      if W.ENABLED and self:isAdventureRedSlice() then RomExtractorGen3.blankHudWindows(img, W.opponent.blank, boxColors, W.PAPER) end
+      self:saveImage(img, "battle/hud/opponent_doubles.png")
     end
     if safari then
       self:saveImage(self:healthboxImage(safari.raw, boxColors),
@@ -50007,6 +51259,16 @@ function RomExtractorGen3:extractBattleHud()
                                  barColors),
                    "battle/hud/hp_label.png")
     bars.label = "assets/generated/battle/hud/hp_label.png"
+    -- the bar's own left end (element 65, B_INTERFACE_GFX_HP_BAR_LEFT_BORDER),
+    -- drawn in place of the "HP" mark's second tile while a foe carries a
+    -- status (UpdateStatusIconInHealthbox).  A literal, not a file-level
+    -- local: this chunk is at Lua's 200-local limit.
+    if self:isAdventureRedSlice() then
+      self:saveImage(self:hudImage(elements, 65 * 32 + 1, 1, 1,
+                                   barColors),
+                     "battle/hud/hp_left_border.png")
+      bars.leftBorder = "assets/generated/battle/hud/hp_left_border.png"
+    end
   end)
   local _ = okBars
 
@@ -50271,11 +51533,14 @@ function RomExtractorGen3:extractItemIcons()
     end
     rows[i] = row
   end
-  if clean ~= I.COUNT then
+  if clean ~= I.COUNT and not (I.ALLOW_PARTIAL and clean >= I.COUNT * 0.95) then
     Logger.warn("gen3 item icons: %d of %d pairs at %07X decompress to a "
                   .. "24x24 icon and a palette -- not the icon table, so the "
                   .. "bag keeps its empty cell", clean, I.COUNT, I.AT)
     return
+  end
+  if clean ~= I.COUNT then
+    Logger.warn('gen3 item icons: retaining %d verified Adventure Red icons; %d invalid streams remain blank', clean, I.COUNT-clean)
   end
   local sheets, palettes = 0, 0
   for _ in pairs(blobs) do sheets = sheets + 1 end
@@ -50291,6 +51556,7 @@ function RomExtractorGen3:extractItemIcons()
     local image = ImageWriter.blank(cols * I.SIZE, atlasRows * I.SIZE)
     for i = 0, I.COUNT - 1 do
       local row = rows[i]
+      if row then
       local colors = {}
       for c = 0, 15 do
         local r, g, b =
@@ -50303,6 +51569,7 @@ function RomExtractorGen3:extractItemIcons()
       for t = 0, I.TILES - 1 do
         RomExtractorGen3.partyTile(image, row.tiles, colors, t, 0,
                                    ox + (t % 3) * 8, oy + math.floor(t / 3) * 8)
+      end
       end
     end
     self:saveImage(image, "ui/item_icons.png")
@@ -54846,7 +56113,10 @@ function RomExtractorGen3:extractBallAnims()
   -- Refused rather than guessed: a ball thrown to the wrong place is worse
   -- than the grow-in the port already had, and the screen falls back to that
   -- when this is absent.
-  local S = B.SEND
+  local S = {}
+  for key,value in pairs(B.SEND) do S[key]=value end
+  local nativeSend=(self.manifest or {}).ballSendOut
+  for key,value in pairs(nativeSend and nativeSend.instructions or {}) do S[key]=value end
   local timing = {}
   for k, v in pairs(B.TIMING) do timing[k] = v end
   do
@@ -54858,7 +56128,8 @@ function RomExtractorGen3:extractBallAnims()
     local arc = self:thumbLiteral(S.AT_ARC)
     local rise = self:thumbLiteral(S.AT_RISE)
     local send = {
-      from = { x = imm(S.AT_HAND_X, S.MOV_R0), y = imm(S.AT_HAND_Y, S.MOV_R0) },
+      from = { x = imm(S.AT_HAND_X, S.MOV_HAND_X or S.MOV_R0),
+               y = imm(S.AT_HAND_Y, S.MOV_HAND_Y or S.MOV_R0) },
       frames = imm(S.AT_FRAMES, S.MOV_R0),
       targetOffsetY = imm(S.AT_TARGET_DY, S.ADD_R0),
       foeOffsetY = imm(S.AT_FOE_DY, S.ADD_R0),
@@ -54876,6 +56147,7 @@ function RomExtractorGen3:extractBallAnims()
                and send.arc and send.riseStep and send.foeWait > 0
                and send.targetOffsetY == send.foeOffsetY
     if ok then
+      send.source=nativeSend and nativeSend.source or nil
       timing.sendOut = send
     else
       Logger.warn("gen3 ball animation: the send-out numbers do not read "
@@ -58986,9 +60258,23 @@ function RomExtractorGen3:extractTradeScene()
 end
 
 function RomExtractorGen3:run()
+  local isAdventureRed = self.version == "adventure_red"
+    or (type(self.version) == "table" and self.version.id == "adventure_red")
+  local deferOptional = isAdventureRed
+    and os.getenv("POKEPORT_ADVENTURE_RED_FULL_ASSETS") ~= "1"
+  local deferData = false
   self._deferConstants = true
   for _, stage in ipairs(RomExtractorGen3.DATA_STAGES) do
-    self[stage](self)
+    -- Loss recovery is required gameplay data even in the opening slice.
+    if not (deferOptional and deferData)
+        or (isAdventureRed and stage == "extractHealLocations") then
+      self[stage](self)
+    end
+    if deferOptional and stage == "extractAbilityDescriptions" then
+      deferData = true
+      Logger.warn("gen3: Adventure Red optional data stages deferred after "
+                  .. "ability descriptions")
+    end
   end
   for _, stage in ipairs(RomExtractorGen3.ASSET_STAGES) do
     local ok, err = pcall(self[stage], self)
@@ -58996,11 +60282,14 @@ function RomExtractorGen3:run()
       Logger.warn("gen3 %s failed: %s", stage, tostring(err))
     end
   end
+  self:writeAdventureRedSliceMetadata()
   self._deferConstants = false
   if self._pendingConstants then
     self:write("constants", self._pendingConstants)
     self._pendingConstants = nil
   end
+  -- last, because it reads the maps and tilesets written above
+  if isAdventureRed then require("src.import.AdventureRed3D").write(self.rom) end
   if self.progress then
     self.progress(STAGE_COUNT, STAGE_COUNT, "Ready", 1, 1)
   end

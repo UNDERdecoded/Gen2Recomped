@@ -164,6 +164,11 @@ local function codecFor(gameVersion)
 end
 SaveConvert.codecFor = codecFor
 
+local function isAdventureRed(gameVersion)
+  local ok, GameVersion = pcall(require, "src.core.GameVersion")
+  return ok and GameVersion.isAdventureRed(gameVersion)
+end
+
 local function ensureData(gameVersion)
   local key = gameVersion or "*"
   if not crosswalks[key] then
@@ -210,11 +215,32 @@ local function ensureData(gameVersion)
       if not layout then
         return nil, "this ROM cache has no Gen 3 save layout -- re-import the ROM"
       end
+      -- Adventure Red caches created before Pokedex import support do not carry this
+      -- part of the save layout.  The offsets are fixed by FireRed's own
+      -- SaveBlock structs and are also emitted by the current extractor.  Fill
+      -- them here as a compatibility bridge so an old app slot whose retained
+      -- rawImport bytes need migration can be repaired before the user has
+      -- re-imported the ROM; the next ROM import writes the same fields into
+      -- data/generated/save_layout.lua permanently.
+      if isAdventureRed(gameVersion) and type(layout.fields) == "table"
+         and type(layout.fields.pokedex) ~= "table" then
+        layout.fields.pokedex = {
+          nationalMagic = 0x01B, owned = 0x028, seen = 0x05C,
+          bytes = 0x34, count = 386, seen1 = 0x05F8, seen2 = 0x3A18,
+        }
+      end
+      local Red = isAdventureRed(gameVersion) and require("src.save_convert.AdventureRedSave")
+      if Red then layout = Red.layout(layout) end
       Gen3Save.setLayout(layout, layout.substructOrders, layout.fields, gameVersion)
       local cm = loadCacheTable(gameVersion, GEN3_CHARMAP[2])
                  or loadTable(GEN3_CHARMAP[1], GEN3_CHARMAP[2])
+                 or Red and Red.charmap() or nil
       Gen3Save.setCharmap(cm)
       gen3Key = key
+    end
+    if isAdventureRed(gameVersion) and not crosswalks[key].constants then   -- where each town's healer is
+      local path = "data/generated/constants.lua"
+      crosswalks[key].constants = loadCacheTable(gameVersion, path) or loadTable("data.generated.constants", path) or {}
     end
     return crosswalks[key]
   end
@@ -368,6 +394,16 @@ function SaveConvert.importSav(bytes, version, gameVersion)
 
   local ok, decoded = pcall(codec.decode, bytes, data, gameVersion)
   if not ok then return nil, "decode failed: " .. tostring(decoded) end
+  if isAdventureRed(gameVersion) then
+    local Red = require("src.save_convert.AdventureRedSave")
+    local okRed, why = pcall(function()
+      local current = assert(Gen3Save.currentSlot(bytes))
+      local blocks = assert(Gen3Save.readBlocks(bytes))
+      Red.apply(decoded, Red.extra(bytes, current), Gen3Save.crosswalks(data), data,
+        (Gen3Save.encryptionKey(blocks.block2) or 0) % 65536, Gen3Save)
+    end)
+    if not okRed then return nil, "decode failed: " .. tostring(why) end
+  end
 
   -- checksum validation: decode records a warning rather than throwing (so it
   -- can still read a foreign/corrupt save), but for the runtime import path a
@@ -416,6 +452,15 @@ function SaveConvert.exportSav(saveTable, gameVersion)
   end
   local data, derr = ensureData(gameVersion)
   if not data then return nil, derr end
+  if isAdventureRed(gameVersion or saveTable.version) then
+    local ok, bytes, lost = pcall(require("src.save_convert.AdventureRedSave").encode, saveTable, data, Gen3Save)
+    if not ok then return nil, "encode failed: " .. tostring(bytes) end
+    if lost and #lost > 0 then
+      return nil, "These items do not fit in the cartridge's bag, so nothing was exported: " .. table.concat(lost, ", ")
+    end
+    return bytes
+  end
+  local ok, bytes = pcall(codecFor(gameVersion).encode, saveTable, data, nil,
   -- -- savexp3: a Gen 4 save written FROM SCRATCH (no imported cartridge image)
   -- needs the field's map objects (Gen4Save.writeMapObjects): the map headers
   -- and event lists are read for this export and not added to the shared

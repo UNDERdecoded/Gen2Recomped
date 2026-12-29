@@ -895,10 +895,13 @@ function Gen3Save.crosswalks(data)
   -- Pokedex bits use national numbers, while party and box records use the
   -- cartridge's internal species index. Keep this mapping separate so a
   -- save's dex flags are attached to the right species.
-  local pokemonDex = {}
+  local pokemonByDex, pokemonDex = {}, {}
   for id, def in pairs((data and data.pokemon) or {}) do
     local dex = type(def) == "table" and tonumber(def.dex)
-    if dex and dex >= 1 then pokemonDex[id] = math.floor(dex) end
+    if dex and dex >= 1 then
+      pokemonByDex[math.floor(dex)] = id
+      pokemonDex[id] = math.floor(dex)
+    end
   end
   local movesByIndex, movesIndex = byIndex(data and data.moves)
   local itemsByIndex, itemsIndex = byIndex(data and data.items)
@@ -922,7 +925,7 @@ function Gen3Save.crosswalks(data)
     end
   end
   return { pokemonByIndex = pokemonByIndex, pokemonIndex = pokemonIndex,
-           pokemonDex = pokemonDex,
+           pokemonByDex = pokemonByDex, pokemonDex = pokemonDex,
            movesByIndex = movesByIndex, movesIndex = movesIndex,
            itemsByIndex = itemsByIndex, itemsIndex = itemsIndex,
            -- ...and the records themselves, because writing the bag back
@@ -935,6 +938,47 @@ function Gen3Save.crosswalks(data)
            mapsByGroupNumber = mapsByGroupNumber, mapsHaveGroups = haveGroups,
            decorationCategory = decorationCategory,
            speciesDefs = (data and data.pokemon) or {} }
+end
+
+-- FireRed stores Pokedex bits by NATIONAL dex number.  The engine's dex tables
+-- are keyed by dataset species id, so convert through def.dex instead of the
+-- Gen 3 internal species index (which diverges after Celebi).
+--
+-- FRLG also mirrors Seen into two SaveBlock1 arrays.  Match the cartridge's
+-- getter: a Seen bit is accepted only when all available copies agree; Owned
+-- additionally requires Seen.  A layout without mirrors (another Gen 3 game)
+-- can still describe a single canonical Seen array.
+function Gen3Save.readPokedex(blocks, cw)
+  local f = need("the Pokedex")
+  local p = f.pokedex
+  local out = { seen = {}, owned = {} }
+  if type(p) ~= "table" then return out end
+  local bytes = math.floor(tonumber(p.bytes) or 0)
+  local count = math.floor(tonumber(p.count) or bytes * 8)
+  if bytes <= 0 or count <= 0 then return out end
+
+  local function has(source, at, n)
+    if not (source and at) then return nil end
+    local bit = n - 1
+    local byte = math.floor(bit / 8)
+    if byte >= bytes then return false end
+    return math.floor(u8(source, at + byte) / 2 ^ (bit % 8)) % 2 == 1
+  end
+
+  for n = 1, count do
+    local id = cw.pokemonByDex and cw.pokemonByDex[n]
+    if id then
+      local seen = has(blocks.block2, p.seen, n)
+      local seen1 = has(blocks.block1, p.seen1, n)
+      local seen2 = has(blocks.block1, p.seen2, n)
+      local agreed = seen == true
+        and (seen1 == nil or seen1 == true)
+        and (seen2 == nil or seen2 == true)
+      if agreed then out.seen[id] = true end
+      if agreed and has(blocks.block2, p.owned, n) then out.owned[id] = true end
+    end
+  end
+  return out
 end
 
 -- Names are the cartridge's own encoding.  A byte with no glyph is left as a
@@ -2284,6 +2328,7 @@ local function engineMon(mon, cw, isParty)
   end
   return out
 end
+Gen3Save.engineMon = engineMon
 
 function Gen3Save.decode(bytes, data)
   local blocks, err = Gen3Save.readBlocks(bytes)
@@ -2314,7 +2359,7 @@ function Gen3Save.decode(bytes, data)
     gen3Vars = {},
     party = {},
     boxes = {},
-    pokedex = { seen = {}, owned = {} },
+    pokedex = Gen3Save.readPokedex(blocks, cw),
     currentBox = Gen3Save.currentBox(blocks.storage) or 1,
     -- this project keeps play time as a single float of SECONDS
     playTime = player.playTime.hours * 3600 + player.playTime.minutes * 60
@@ -2389,6 +2434,18 @@ function Gen3Save.decode(bytes, data)
       and save.flags[flagName] == true
       and save.gen3Vars[pdx.nationalVarId] == pdx.nationalVarValue
   end
+
+  -- FRLG's national mode is deliberately a three-part check on cartridge:
+  -- Pokedex.nationalMagic == B9, VAR_NATIONAL_DEX == 6258 and
+  -- FLAG_SYS_NATIONAL_DEX (0x840) set.  Keep that exact gate so a partially
+  -- edited cartridge save does not get promoted to National mode here.
+  local p = f.pokedex
+  if type(p) == "table" and p.nationalMagic then
+    save.nationalDex = u8(blocks.block2, p.nationalMagic) == 0xB9
+      and Gen3Save.var(blocks.block1, 0x404E) == 0x6258
+      and Gen3Save.flag(blocks.block1, 0x0840) == true
+  end
+  if type(p) == "table" then save.gen3PokedexImported = true end
 
   -- ...AND WHAT IS GROWING IN HOENN'S EIGHTY-EIGHT PLOTS.  A cache from
   -- before the berry block was derived carries no offset for it; then this

@@ -129,6 +129,9 @@ function Gen3Options.new(game, opts)
     end
   end
   self.cartridgeRows = #self.rows
+  if record and record.layout=='adventure_red' then
+    self.rows[#self.rows+1]={key='nativeCancel',label=self.cancelLabel}
+  end
 
   -- THE ENGINE'S OWN SETTINGS, appended.
   --
@@ -225,7 +228,7 @@ function Gen3Options:cycle(row, delta)
     return
   end
   local save = self.game.save
-  if not (save and row.binding) then return end
+  if not (save and row and row.binding) then return end
   save.options = save.options or {}
   local bind = row.binding
   if row.key == "frame" then
@@ -295,6 +298,7 @@ function Gen3Options:update(dt)
   elseif input:wasPressed("left") then
     self:cycle(row, -1)
   elseif input:wasPressed("a") then
+    if row and row.key=='nativeCancel' then return self:close() end
     if self.index > #self.rows then return self:close() end
     if row and row.engine and row.engine.activate then
       return pcall(row.engine.activate, self.game)
@@ -384,8 +388,36 @@ function Gen3Options:drawFireRed()
   g.setColor(1, 1, 1, 1)
 end
 
+function Gen3Options:drawAdventureRed()
+  local g=love.graphics
+  g.setColor(0,0,0,1);g.rectangle('fill',0,0,240,160)
+  g.setColor(0,0.48,0.77,1);g.rectangle('fill',0,0,240,16)
+  Font.pushFace('small')
+  local function text(s,x,y,red)
+    local ink=red and {0.90,0.03,0.03,1} or {0.25,0.25,0.25,1}
+    local two=Font.beginTwoTone(ink,red and {1,0.74,0.45,1} or {0.83,0.83,0.83,1})
+    Font.draw(s,x,y);if two then Font.endTwoTone() end
+  end
+  local two=Font.beginTwoTone({1,1,1,1},{0.38,0.38,0.38,1})
+  Font.draw('+Pick +Switch BCancel',112,0)
+  if two then Font.endTwoTone() end
+  Font.drawBox(1,2,28,4);text('Option',24,26)
+  Font.drawBox(1,6,28,14)
+  for slot=1,7 do
+    local i=self.scroll+slot;local row=self.rows[i]
+    local y=58+(slot-1)*13
+    if i==self.index then g.setColor(0.9,0.87,0.87,1);g.rectangle('fill',16,y-1,208,13) end
+    if row then
+      text(row.label,24,y)
+      if row.key~='nativeCancel' then text(self:valueText(row),146,y,true) end
+    elseif i==#self.rows+1 then text(self.cancelLabel,24,y) end
+  end
+  Font.popFace();g.setColor(1,1,1,1)
+end
+
 function Gen3Options:draw()
-  if require("src.core.GameVersion").get() == "firered" then return self:drawFireRed() end
+  if (self.game.data.constants.gen3Options or {}).layout=='adventure_red' then return self:drawAdventureRed() end
+  if require("src.core.GameVersion").isFireRed() then return self:drawFireRed() end
   love.graphics.setColor(0.30, 0.44, 0.64, 1)
   love.graphics.rectangle("fill", 0, 0, GBA_W, GBA_H)
 

@@ -30,6 +30,8 @@ local function effectiveSpeed(battler, battle)
       end
     end
   end
+  -- Adventure Red's TAILWIND doubles the whole side for four turns
+  if battle and battle.tailwind and (battle.tailwind[battler.isPlayer and "player" or "enemy"] or 0) > 0 then spd = spd * 2 end
   -- paralysis quarters speed (the status record's statPenalty);
   -- hazeStatReset suppresses it because Haze (haze.asm ResetStats)
   -- copied the unmodified speed over the quartered battle stat, lifting
@@ -90,6 +92,12 @@ function TurnOrder.firstMover(a, aMove, b, bMove, rng, invertTie, battle, data)
   local G45 = require("src.battle.Gen45Abilities")
   pa, pb = pa + G45.priorityBonus(a, aMove), pb + G45.priorityBonus(b, bMove)
   if pa ~= pb then return pa > pb end
+  -- Adventure Red: PRANKSTER and GALE WINGS go first inside the bracket
+  do
+    local AR = require("src.battle.AdventureRedAbilities")
+    local fa, fb = AR.goesFirst(a, aMove), AR.goesFirst(b, bMove)
+    if fa ~= fb then return fa end
+  end
 
   -- BattleCommand_CheckTurn/Quick Claw: priority classes are resolved first.
   -- When both holders have Quick Claw, the cartridge checks them serially and

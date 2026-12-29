@@ -136,6 +136,7 @@ function Gen3Commands.g3_sign_message(ctx, enabled)
 end
 
 function Gen3Commands.g3_show_text(ctx, text, signOverride)
+  require("src.world.ArQol").textShown(ctx, text)
   return Commands.show_text(ctx, text, nil, Gen3Commands._frlgFieldTextOpts(ctx, signOverride))
 end
 
@@ -242,8 +243,14 @@ Gen3Commands.VAR_OBJ_GFX_LAST = VAR_OBJ_GFX_LAST
 -- cartridge's own SaveBlock without going through setVar, so a save carried
 -- in from a real game already knows who is standing where and would
 -- otherwise arrive with every one of these people missing.
-function Gen3Commands.objectSprite(save, slot)
+function Gen3Commands.objectSprite(save, slot, graphicsBank)
   slot = tonumber(slot)
+  -- Adventure Red's FF bank reads a complete 16-bit graphics identity from
+  -- vars 4080..408F. These are separate from retail's F0..FF sprite slots.
+  if save and graphicsBank == 255 and slot and slot >= 0 and slot <= 15
+      and require('src.core.GameVersion').get() == 'adventure_red' then
+    return getVar(save, 0x4080 + slot)
+  end
   if not (save and slot and slot >= 0
           and slot <= VAR_OBJ_GFX_LAST - VAR_OBJ_GFX_FIRST) then
     return nil
@@ -340,6 +347,23 @@ end
 
 function Commands.g3_setvar(ctx, id, value)
   setVar(ctx.save, id, tonumber(value) or 0)
+  -- Adventure Red: VAR_0x4054 is the avatar's graphics id (see AdventureRedStoryPhase.applyPlayerRole); a scene that
+  -- changes it changes who walks, at once
+  if tonumber(id) == 0x4054 and Gen3Commands.refreshAdventureRedRole then Gen3Commands.refreshAdventureRedRole(ctx) end
+end
+
+function Gen3Commands.refreshAdventureRedRole(ctx)
+  if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+  local data = ctx.game and ctx.game.data
+  require("src.world.AdventureRedStoryPhase").applyPlayerRole(data, ctx.save)
+  local player = ctx.overworld and ctx.overworld.player
+  if data and player and player.refreshForm then player:refreshForm(data) end
+end
+
+function Commands.g3_adventure_story_script(ctx, label)
+  if require("src.core.GameVersion").get() ~= "adventure_red" then return end
+  require("src.world.AdventureRedStoryPhase").enterScript(ctx.save, label)
+  Gen3Commands.refreshAdventureRedRole(ctx)
 end
 
 function Commands.g3_addvar(ctx, id, delta)
@@ -384,6 +408,15 @@ end
 
 function Commands.g3_compare_value(ctx, id, value)
   setResult(ctx, compare(getVar(ctx.save, id), tonumber(value) or 0))
+end
+
+-- Adventure Red's cartridge clock, which this port takes from the PC (see
+-- src/world/AdventureRedDayNight.lua for the decision and the test pin).
+function Commands.g3_compare_clock(ctx, field, value)
+  local DayNight = require("src.world.AdventureRedDayNight")
+  local now = field == "hour" and DayNight.currentHour()
+              or DayNight.currentWeekday()
+  setResult(ctx, compare(now, tonumber(value) or 0))
 end
 
 function Commands.g3_compare_var(ctx, a, b)
@@ -530,8 +563,30 @@ function Gen3Commands.repairFireRedLeagueFlags(save)
   return changed
 end
 
+-- `writebytetoaddr <n> -> 0x02036E35`: seeds the byte Adventure Red's copy-player objects (types 53..56) walk by
+-- (src/world/Gen3CopyPlayer.lua).
+function Commands.g3_copy_dir(ctx, value)
+  require("src.world.Gen3CopyPlayer").set(value)
+end
+
+-- `writebytetoaddr <n> -> 0x02036E28` (gGlobalFieldTintMode): the next map to load is drawn grey (1) or sepia (2); 0 ends it.
+function Commands.g3_field_tint(ctx, value)
+  if ctx.overworld then ctx.overworld.fieldTintNext = tonumber(value) or 0 end
+end
+
+-- ADVENTURE RED: the harbour while the Orange Islands are not made yet (AdventureRedJournal.ORANGE_READY)
+function Commands.ar_coming_soon(ctx)
+  Commands.show_text(ctx, "The boat to the Orange Islands does not sail yet.\fThe Orange Islands Saga is\ncoming soon!")
+  local back = { up = "down", down = "up", left = "right", right = "left" }
+  local p = ctx.overworld and ctx.overworld.player
+  if p then Commands.move_player(ctx, back[p.facing] or "up", 1) end
+end
+
 function Commands.g3_set_flag(ctx, name)
   Commands.set_flag(ctx, name)
+  if name == "FLAG_G3_0021" or name == "FLAG_G3_002A" then
+    Gen3Commands.refreshAdventureRedRole(ctx)
+  end
   if require("src.core.GameVersion").get() ~= "firered" then return end
   if name == "FLAG_G3_04B8" then
     Commands.set_flag(ctx, "EVENT_BEAT_LORELEIS_ROOM_TRAINER_0")
@@ -747,6 +802,29 @@ local MOVE_TILES = {
   jump = 1, jump2 = 2, jump_in_place = 0,
 }
 
+-- The Adventure Red cache can predate the importer profile and therefore
+-- still contain the honest raw labels `movement_B2` ... `movement_C9`.
+-- Resolve those labels at runtime too: this keeps an existing user cache
+-- playable while a reimport is optional, and the table remains scoped to the
+-- Adventure Red cartridge rather than changing stock FireRed semantics.
+Gen3Commands.ADVENTURE_RED_MOVEMENT_ALIASES = {
+  movement_AE = "walk_back_down",  movement_AF = "walk_back_up",
+  movement_B0 = "walk_back_left",  movement_B1 = "walk_back_right",
+  movement_B2 = "walk_back_slow_down",  movement_B3 = "walk_back_slow_up",
+  movement_B4 = "walk_back_slow_left",  movement_B5 = "walk_back_slow_right",
+  movement_B6 = "walk_back_fast_down",  movement_B7 = "walk_back_fast_up",
+  movement_B8 = "walk_back_fast_left",  movement_B9 = "walk_back_fast_right",
+  -- hops BACKWARDS: the helper at 08F80904 faces the named way, then moves (dir - 1) XOR 1
+  movement_BA = "jump2_back_down",  movement_BB = "jump2_back_up",
+  movement_BC = "jump2_back_left",  movement_BD = "jump2_back_right",
+  movement_BE = "jump_back_down",  movement_BF = "jump_back_up",
+  movement_C0 = "jump_back_left",  movement_C1 = "jump_back_right",
+  movement_C2 = "walkdiag_down_sw",  movement_C3 = "walkdiag_up_nw",
+  movement_C4 = "walkdiag_left_sw",  movement_C5 = "walkdiag_right_se",
+  movement_C6 = "walkdiag_down_se",  movement_C7 = "walkdiag_up_ne",
+  movement_C8 = "walkdiag_left_nw",  movement_C9 = "walkdiag_right_ne",
+}
+
 -- ...AND HOW FAST, which was being thrown away.
 --
 -- Reported from play: "Birch just going at a light pace".  He is not supposed
@@ -766,6 +844,9 @@ local MOVE_TILES = {
 -- multiply is the cartridge's own.
 -- On the module table, not a file-scope local: this file is at Lua's
 -- 200-local ceiling and one more name there is a compile error.
+-- FireRed sJumpY_High: per-frame Y offset of an in-place jump
+Gen3Commands.JUMP_Y_HIGH = { [0]=-4, -6, -8, -10, -11, -12, -12, -12,
+  -11, -10, -9, -8, -6, -4, 0, 0 }
 Gen3Commands.MOVE_SPEED = {
   walk_slow = 2.0, walk = 1.0, walk_fast = 0.5, walk_fastest = 0.25,
   jump = 1.0, jump2 = 1.0,
@@ -775,18 +856,51 @@ local startMovement
 
 local function movementSteps(rows)
   local steps = {}
-  local pending, count, pendingRate = nil, 0, 1.0
+  local pending, count, pendingRate, pendingJump = nil, 0, 1.0, false
   local function flush()
     if pending and count > 0 then
       steps[#steps + 1] = { kind = "walk", dir = pending, count = count,
-                            rate = pendingRate }
+                            rate = pendingRate, jump = pendingJump or nil }
     end
-    pending, count, pendingRate = nil, 0, 1.0
+    pending, count, pendingRate, pendingJump = nil, 0, 1.0, false
   end
   for _, row in ipairs(rows) do
     local name = row[1]
+    if require("src.core.GameVersion").get() == "adventure_red" then
+      -- Old imports labelled the patched backward actions as ordinary walks.
+      -- Their retained raw opcode is authoritative even in those caches.
+      local raw = tonumber(row[2])
+      if raw and raw >= 0xAE and raw <= 0xC9 then
+        name = Gen3Commands.ADVENTURE_RED_MOVEMENT_ALIASES[
+          ('movement_%02X'):format(raw)]
+      end
+      name = Gen3Commands.ADVENTURE_RED_MOVEMENT_ALIASES[name] or name
+    end
+    local diagFace, diagVec = name:match("^walkdiag_(%a+)_(%a+)$")
+    local DIAG = { sw = {-1, 1}, se = {1, 1}, nw = {-1, -1}, ne = {1, -1} }
     local kind, dir = name:match("^(.-)_(%a+)$")
-    if kind and dir and DIRECTIONS4[dir] and MOVE_TILES[kind] then
+    if diagFace and DIRECTIONS4[diagFace] and DIAG[diagVec] then
+      -- a diagonal step: faces `diagFace`, moves one tile along the vector
+      flush()
+      local last = steps[#steps]
+      if last and last.diag and last.dir == diagFace and last.diag[1] == DIAG[diagVec][1]
+         and last.diag[2] == DIAG[diagVec][2] then
+        last.count = last.count + 1
+      else
+        steps[#steps + 1] = { kind = "walk", dir = diagFace, count = 1, rate = 1.0,
+                              diag = DIAG[diagVec] }
+      end
+    elseif (kind == 'jump_back' or kind == 'jump2_back') and DIRECTIONS4[dir] then
+      flush()
+      local opposite = {down='up',up='down',left='right',right='left'}
+      steps[#steps+1] = {kind='walk',dir=opposite[dir],facing=dir,
+        count=kind == 'jump2_back' and 2 or 1,keepFacing=true,rate=1,jump=true}
+    elseif (kind == 'walk_back' or kind == 'walk_back_slow' or kind == 'walk_back_fast') and DIRECTIONS4[dir] then
+      flush()
+      local opposite = {down='up',up='down',left='right',right='left'}
+      steps[#steps+1] = {kind='walk',dir=opposite[dir],facing=dir,
+        count=1,keepFacing=true,rate=kind == 'walk_back_fast' and 0.5 or 1}
+    elseif kind and dir and DIRECTIONS4[dir] and MOVE_TILES[kind] then
       local tiles = MOVE_TILES[kind]
       if tiles > 0 then
         -- consecutive identical steps coalesce: the engine's move verbs take
@@ -794,11 +908,21 @@ local function movementSteps(rows)
         -- Only steps at the SAME SPEED coalesce, or a run that starts slow
         -- would be flattened into one pace -- which is the bug above.
         local rate = Gen3Commands.MOVE_SPEED[kind] or 1.0
-        if pending == dir and pendingRate == rate then count = count + tiles
-        else flush(); pending, count, pendingRate = dir, tiles, rate end
+        -- a jump sails over whoever stands between; a walk is stopped by them
+        -- (see scriptStepBlocker), so the two never merge into one run
+        local isJump = (kind == "jump" or kind == "jump2")
+          and require("src.core.GameVersion").isAdventureRed()
+        if pending == dir and pendingRate == rate and pendingJump == isJump then count = count + tiles
+        else flush(); pending, count, pendingRate, pendingJump = dir, tiles, rate, isJump end
       else
         flush()
         steps[#steps + 1] = { kind = "face", facing = dir }
+        if kind == 'jump_in_place'
+            and require("src.core.GameVersion").get() == "adventure_red" then
+          -- the cartridge hops in place (sJumpY_High, 16 frames); dropping it
+          -- left the prologue TV reaction static
+          steps[#steps + 1] = { kind = "hop" }
+        end
       end
     elseif kind == "face" and DIRECTIONS4[dir] then
       flush()
@@ -844,12 +968,13 @@ local function movementSteps(rows)
       steps[#steps + 1] = { kind = "lockFacing",
                             on = (name == "lock_facing") }
     elseif name:match("^emote_") then
-      -- the bubble itself is a sprite this port has not extracted, so the
-      -- BEAT is kept and the picture is not: a scene that pauses where the
-      -- cartridge pauses still reads, where one that skips the pause runs
-      -- its next line on top of the moment it was reacting to
       flush()
-      steps[#steps + 1] = { kind = "pause", frames = 32 }
+      local role = name:sub(7)
+      if role == 'reveal_trainer' or not require("src.core.GameVersion").isAdventureRed() then
+        steps[#steps + 1] = { kind = 'pause', frames = 32 }
+      else
+        steps[#steps + 1] = { kind = 'emote', role = role }
+      end
     else
       -- an action the port has no equivalent for: skip the step rather than
       -- guess at it, and let the rest of the movement still play.  It is
@@ -865,6 +990,7 @@ local function movementSteps(rows)
   flush()
   return steps
 end
+Gen3Commands.movementSteps = movementSteps -- for tests
 
 local function movementKey(index) return index or "player" end
 
@@ -882,6 +1008,15 @@ local CAMERA_DELTA = {
 local function cameraMove(ctx, ow, steps)
   local pan = ow.cameraPan or { ox = 0, oy = 0 }
   ow.cameraPan = pan
+  -- THE CAMERA OBJECT STANDS WHERE THE PLAYER STOOD when it first moves and the view follows IT,
+  -- so a player who walks off during the pan leaves the view behind.  (Oak's Lab: Red walks
+  -- out, then the view pans to Squirtle.  With the view riding on the player the pan ended past
+  -- the lab's east wall.)  Cleared again when the player is placed, on a map load, and when the
+  -- script ends (OverworldState:followCamera), so a view can never be left parked.
+  if Gen3Commands.adventureRedCameraQuirk() and not ow.cameraAnchor and not ctx.g3CameraDetached
+     and ow.player and ow.player.px and ow.player.py then
+    ow.cameraAnchor = { px = ow.player.px, py = ow.player.py }
+  end
   local at = 0
   local state = { done = false, entity = false, index = GEN3_CAMERA_OBJECT_ID }
   local key = "camera"
@@ -916,9 +1051,12 @@ local function cameraMove(ctx, ow, steps)
       return
     end
     local count = step.count or 1
+    -- a detached view (see SPECIALS[278]) lets the camera object walk -- the
+    -- step still costs its frames -- without moving the picture
+    local still = ctx.g3CameraDetached and 0 or 1
     pan.fromX, pan.fromY = pan.ox, pan.oy
-    pan.toX = pan.ox + delta[1] * GEN3_CAMERA_TILE * count
-    pan.toY = pan.oy + delta[2] * GEN3_CAMERA_TILE * count
+    pan.toX = pan.ox + delta[1] * GEN3_CAMERA_TILE * count * still
+    pan.toY = pan.oy + delta[2] * GEN3_CAMERA_TILE * count * still
     pan.t = 0
     pan.frames = GEN3_CAMERA_FRAMES * count
     pan.onDone = advance
@@ -1037,6 +1175,12 @@ function Commands.g3_move(ctx, target, movementLabel, group, number)
 
   local entity = index and ow:npcByIndex(index) or (not index and ow.player)
   if not entity then return end
+  -- ...and once it is up it stays where it was put while the PLAYER walks off: Yellow leaves for the forest and the view
+  -- waits on the road for the parents (Adventure Red, S0885E29).
+  if entity == ow.player and ctx.g3CameraObject and not ctx.g3CameraDetached and not ow.cameraAnchor
+     and Gen3Commands.adventureRedCameraQuirk() and ow.cameraPan and entity.px and entity.py then
+    ow.cameraAnchor = { px = entity.px, py = entity.py }
+  end
   return startMovement(ctx, ow, entity, index, movementLabel, rows)
 end
 
@@ -1077,9 +1221,24 @@ function startMovement(ctx, ow, entity, index, movementLabel, rows)
       -- step.rate is the frame multiplier the action's own name carries
       -- (walk_fast is half a normal step's frames); nil for anything that
       -- never had one, which scriptMove reads as the ordinary pace.
-      ow:scriptMove(entity, step.dir, step.count, advance, nil, step.rate)
+      if step.facing then entity.facing = step.facing end
+      ow:scriptMove(entity, step.dir, step.count, advance, step.keepFacing, step.rate, step.jump, step.diag)
     elseif step.kind == "pause" then
       ow:scriptPause(entity, step.frames, advance)
+    elseif step.kind == "hop" then
+      entity.hopArc = Gen3Commands.JUMP_Y_HIGH
+      entity.hopFrames, entity.hopTotal = 16, 16
+      -- JUMP_FINISHED sets landingJump; the ground effect it triggers on
+      -- ordinary ground is the dust puff
+      -- (native capture: dust frames at +16..+23, +24..+31, +32..+39)
+      ow:scriptPause(entity, 16, function()
+        if ow.startGen3LandingDust and entity.cellX then
+          ow:startGen3LandingDust(entity.cellX, entity.cellY)
+        end
+        advance()
+      end)
+    elseif step.kind == 'emote' then
+      ow:scriptEmote(entity, step.role, advance)
     elseif step.kind == "march" then
       if ow.marchInPlace then ow:marchInPlace(entity, advance) else advance() end
     elseif step.kind == "visible" then
@@ -1269,7 +1428,26 @@ local function gen3Toggle(ctx, target, visible, group, number)
     return
   end
   local save = ctx.save
-  if save and obj.eventFlag then
+  -- SOMEBODY OUT OF SIGHT IS NOT REMOVED, and their flag is not set: RemoveObjectEventByLocalIdAndMap (ROM:005E4C8) looks for
+  -- the live object first, and the cartridge drops those outside the view (9 cells left, 10 right, 7 up, 9 down).  Adventure
+  -- Red relies on it: Silph Co's ground floor removes Green while Red is at the stairs, 12 cells away, and Chisao on 5F, who
+  -- opens the barricade, carries the same flag.
+  if not visible and group == nil and require("src.core.GameVersion").get() == "adventure_red" and ow and ow.player
+     and not (save and save.gen3Spawned and save.gen3Spawned[mapId] and save.gen3Spawned[mapId][index]) then
+    if ow.outOfSight and ow:outOfSight(ow.npcByIndex and ow:npcByIndex(index), obj) then return end
+  end
+  -- ADVENTURE RED'S PLACEHOLDER FLAG.  Dozens of its scene objects, on many
+  -- maps, carry FLAG_G3_0020 only to start hidden; each is then spawned by an
+  -- `addobject` of its own.  On the cartridge addobject never touches a flag,
+  -- but writing the object's flag here cleared 0x20 for ALL of them at once --
+  -- the Oak's Lab doorway filled with the later scenes' crowd the moment the
+  -- first scene spawned one actor.  The per-object spawn record below is the
+  -- whole truth for these objects.
+  local placeholderFlag = require("src.core.GameVersion").get() == "adventure_red"
+    and obj.eventFlag == "FLAG_G3_0020"
+  -- `removeobject` does set the object's flag, so it ends what a `clearflag 0x20` began
+  if placeholderFlag and save and not visible then save.gen3PlaceholderShown = nil end
+  if save and obj.eventFlag and not placeholderFlag then
     save.flags = save.flags or {}
     -- EXPLICIT BOTH WAYS, not "set or absent".  An object the map's own
     -- scripts spawn starts hidden whatever its flag says (see objectVisible),
@@ -1431,6 +1609,11 @@ function Commands.g3_place(ctx, target, x, y)
   player.px, player.py = cx * 16, cy * 16
   player.moving = false
   player.targetX, player.targetY = nil, nil
+  -- a placed player takes the view with them: a parked camera object would leave it behind
+  if ctx.overworld.cameraAnchor then
+    ctx.overworld.cameraAnchor = nil
+    if ctx.overworld.cameraPan then ctx.overworld.cameraPan.ox, ctx.overworld.cameraPan.oy = 0, 0 end
+  end
   local map = ctx.overworld.map
   if map and map.cellElevation then
     player.elevation = map:cellElevation(cx, cy) or player.elevation
@@ -1641,13 +1824,105 @@ end
 -- give_pokemon reached `data.pokemon[155]`, which is nil on a Gen 3 cache, and
 -- every `givemon` in Hoenn died on the lookup.  The whole-cartridge smoke test
 -- is what surfaced it: 805 raises across four verbs, all of them this.
+-- Adventure Red's patched ROM carries species past the cartridge's 412 (its
+-- own species table is not imported).  Chapter 2 names exactly one of them:
+-- 1334, "Jiggly Mic", the Jigglypuff the Lab loses and the player chases
+-- through Pallet.  It is a Jigglypuff in every way the story shows (sprite,
+-- text, level 8 wild fight), so it stands in as Jigglypuff (internal #39).
+--
+-- CHAPTERS 3-5 NAME TWO MORE (Phase 26):
+--   853  "Kangaskid" -- the baby Kangaskhan in Route 3's grass table (the Chapter 3 rescue).  The
+--        wild table keeps the raw number, so a grass step on Route 3 died on `unknown species 853`
+--        (BattleState.newWild).  ROM base stats 50/50/95/35/50/50, catch rate 255, Normal.  Stands
+--        in as Kangaskhan (#115): same family, sprite and cry, but its stats are NOT Kangaskid's.
+--   1082 "Pika" -- the Pewter Pikachu (`setwildbattle`/`givemon 0x43A`, Lv 15; Chapter 4).  ROM base
+--        stats 45/80/50/120/90/60, Electric.  Stands in as Pikachu (#25); the Speed Boost / Volt
+--        Tackle of the walkthrough are NOT reproduced.
+-- Both are the same kind of stand-in as 1334: the species table is the cartridge's 412, and the
+-- records past it (its name table runs to 1334) are not imported.
+--
+-- CHAPTER 5 NAMES ONE MORE (Phase 29):
+--   852  "Geotrio" -- the second member of Brock's party (trainers 10 and 455, Lv17; the walkthrough's
+--        "Lv17 Geotrio").  ROM base stats 60/95/115/10/45/45, Rock/Ground, catch rate 10 (gBaseStats at
+--        23084964, 28 bytes each).  Stands in as Graveler (#75, 55/95/115/35/45/45, the same type pair and
+--        nearly the same stats): the Geodude line, its sprite and cry.  The trainer party kept the raw
+--        number, so Brock's fight died in Pokemon.new on `unknown species 852` and was skipped
+--        (no prize, no trainer flag).
+--
+-- CHAPTERS 6-7 AND BONUS 1-2 (Phase 27).  Names from the patched ROM's gSpeciesNames (11 bytes each, at
+-- 0x804F84) and stats from gBaseStats (23084964, 28 bytes each); the species table is still the 412:
+--   1207 "MagikarpF" -- Jun Jun's "Feebas" (Bonus 1).  Its base stats are byte-for-byte Magikarp's
+--        (20/10/55/80/15/20, Water, catch rate 255): the walkthrough calls it "a humble Level 15 Magikarp PAINTED to
+--        resemble a Feebas".  Stands in as Magikarp (#129); only the painted sprite is not reproduced.
+--   848  "Sarapi" -- on all four Mt. Moon wild tables (Lv 9-21).  A species of the hack: Bug, 35/90/25/25/65/25,
+--        catch rate 190, ability Magic Guard.  NO Gen 1-4 species has those stats: Paras (#46, Mt. Moon native,
+--        Bug/Grass, 35/70/55/25/45/55) is the stand-in, so its name, sprite and cry are Paras'.
+--   849  "Marin" -- Route 24 (Lv 40, later chapter), Water, 125/50/65/55/50/135, Wonder Guard.  Stands in as
+--        Azumarill (#184, 100/50/80/50/50/80 in the ROM), the closest Water record; Wonder Guard is NOT reproduced.
+--   1328 "Butterfrep", 1329 "Butterfreo" -- Louie's two Pokemon on Route 24 (trainer 32, Lv20): Bug/Flying,
+--        60/35/70/85/80/100 and 70/35/60/85/90/90 against Butterfree's 60/45/50/70/80/80.  Stand in as Butterfree (#12).
+--   1173 "Starmie O" -- Misty's trainer record 30 (Lv255 in the ROM).  Stands in as Starmie (#121).
+-- The same kind of stand-in as 1334; the species past 412 need a Phase 20-style import to be the real thing.
+Gen3Commands.ADVENTURE_RED_SPECIES_STAND_IN = {}   -- empty since the import carries all 1,460 species (2026-12-22)
+
 local function speciesId(data, n)
   n = tonumber(n)
   if not n then return nil end
   local order = data and data.constants and data.constants.speciesOrder
-  return (order and order[n]) or n
+  local mapped = order and order[n]
+  if not mapped and Gen3Commands.ADVENTURE_RED_SPECIES_STAND_IN[n]
+     and require("src.core.GameVersion").get() == "adventure_red" then
+    mapped = order and order[Gen3Commands.ADVENTURE_RED_SPECIES_STAND_IN[n]]
+  end
+  return mapped or n
 end
 Gen3Commands.speciesId = speciesId
+
+-- Adventure Red's party routines, read off the patched ROM (callnative targets).
+-- 09A6BAC8 / 0944F29C: the slot (from 0) of the first party member of species
+-- VAR_0x8004, 255 when there is none, into VAR_RESULT.  The first skips eggs.
+function Commands.g3_adventure_party_slot(ctx, skipEggs)
+  local wanted, slot = speciesId(ctx.game and ctx.game.data, getVar(ctx.save, 0x8004)), 255
+  for i, mon in ipairs(ctx.save.party or {}) do
+    if mon.species == wanted and not (skipEggs and (mon.isEgg or mon.egg)) then slot = i - 1; break end
+  end
+  setVar(ctx.save, 0x800D, slot)
+end
+
+-- 09441640: removes slot VAR_0x8004 and closes the gap; a party of one, or a
+-- slot past the end, is left alone.
+function Commands.g3_adventure_remove_slot(ctx)
+  local party, slot = ctx.save.party or {}, tonumber(getVar(ctx.save, 0x8004)) or 255
+  if #party >= 2 and slot < #party then table.remove(party, slot + 1) end
+end
+
+-- 0944FF04: swaps the party with the one kept beside the save (0203C220), so another hero can play a chapter with
+-- their own Pokemon and Red gets his back.
+function Commands.g3_adventure_swap_party(ctx)
+  local party, kept = ctx.save.party or {}, ctx.save.arKeptParty or {}
+  local out = {}
+  for i = #party, 1, -1 do out[i], party[i] = party[i], nil end
+  local species = ctx.game and ctx.game.data and ctx.game.data.pokemon or {}
+  for i, mon in ipairs(kept) do   -- (a party that came with an imported save has no stats yet)
+    party[i] = require("src.pokemon.Stats").ensure(species[mon.species], mon)
+  end
+  ctx.save.party, ctx.save.arKeptParty = party, out
+end
+
+-- 09A6BA9C: EvolutionScene(slot VAR_RESULT, species VAR_0x8005, can be stopped),
+-- then back to the field.  The field script stands still while the scene runs.
+function Commands.g3_adventure_evolve(ctx)
+  local mon = (ctx.save.party or {})[(tonumber(getVar(ctx.save, 0x800D)) or 255) + 1]
+  local data = ctx.game and ctx.game.data
+  local into = speciesId(data, getVar(ctx.save, 0x8005))
+  if not (mon and data and data.pokemon[into]) then return end
+  local runner, done, waiting = ctx.runner, false, false
+  require("src.pokemon.Evolution").evolve(ctx.game, mon, into, function()
+    done = true
+    if waiting and runner and runner.resume then runner:resume() end
+  end)
+  if not done and runner then waiting = true; runner:yield() end
+end
 
 function Commands.g3_give_pokemon(ctx, species, level, item)
   -- ScrCmd_givemon reads all three through VarGet, so any of them may name a
@@ -1752,7 +2027,32 @@ end
 
 function Commands.g3_add_coins(ctx, amount)
   local save = ctx.save
-  if save then save.coins = math.max(0, (save.coins or 0) + (tonumber(amount) or 0)) end
+  amount = tonumber(amount) or 0
+  -- the cartridge reads the number through VarGet (0806C74C, 0806C784): Adventure Red's prize clerks pass VAR_TEMP_2, the
+  -- price, and taking 0x4002 coins emptied the case
+  if math.abs(amount) >= 0x4000 and require("src.core.GameVersion").get() == "adventure_red" then
+    local price = tonumber(getVar(save, math.abs(amount))) or 0
+    amount = amount < 0 and -price or price
+  end
+  if save then save.coins = math.max(0, (save.coins or 0) + amount) end
+end
+
+function Commands.g3_save_bgm(ctx, song)
+  local ow = ctx.overworld
+  if not (ow and ow.map) or require("src.core.GameVersion").get() ~= "adventure_red" then return end
+  require("src.core.Music").setSaved(ctx.game.data, ow.map.id, song or nil)
+end
+
+function Commands.g3_amount_box(ctx, kind, what, x, y, skip)
+  local ow = ctx.overworld
+  if not ow or require("src.core.GameVersion").get() ~= "adventure_red" or (tonumber(skip) or 0) ~= 0 then return end
+  local boxes = ow.gen3AmountBoxes or {}
+  ow.gen3AmountBoxes = boxes
+  local open = boxes[kind]
+  if what == "hide" then boxes[kind] = nil return end
+  if what == "update" and not open then return end
+  boxes[kind] = require("src.ui.Gen3AmountBox").panel(ctx.game, kind, open and what == "update" and open.x or x,
+                                                      open and what == "update" and open.y or y)
 end
 
 -- OPENING A SHOP.
@@ -2025,7 +2325,7 @@ function Commands.g3_trainer_battle(ctx, kind, trainerId, winScript, cantText,
   -- A loss without it is an ordinary whiteout. Ending the script on a win,
   -- as the other modes do, skipped Oak's lab's EndRivalBattle -- the heal,
   -- Blue leaving and the scene var -- so the trigger fought him again.
-  if k == 9 and require("src.core.GameVersion").get() == "firered" then
+  if k == 9 and require("src.core.GameVersion").isFireRed() then
     -- FireRed's extractor puts sRivalBattleFlags in instruction ir[6], the
     -- same operand position used by intro text for other battle kinds.
     -- This early-rival command carries no shared intro/defeat text operands.
@@ -2069,7 +2369,7 @@ function Commands.g3_trainer_battle(ctx, kind, trainerId, winScript, cantText,
   -- only for the battle while leaving the script's normal text and flags in
   -- control. Types 5 and 7 are its single and double rematch records.
   local vsNpc, vsTrainer
-  if require("src.core.GameVersion").get() == "firered" and (k == 5 or k == 7) then
+  if require("src.core.GameVersion").isFireRed() and (k == 5 or k == 7) then
     vsNpc = ctx.npc
     vsTrainer = require("src.world.VsSeeker").rematchFor(ctx.save,
                                                             ctx.game.overworld, vsNpc)
@@ -2142,14 +2442,46 @@ function Commands.g3_trainer_battle(ctx, kind, trainerId, winScript, cantText,
   if type(introText) == "string" then
     Commands.show_text(ctx, introText)
   end
-  startTrainer(ctx, vsTrainer or ctx.g3Trainer,
-               isDouble and { double = true, trainerB = partner } or nil)
-  if ctx.lastBattleResult == "lose" then
-    -- CB2_EndTrainerBattle routes an ordinary trainer defeat directly to
-    -- CB2_WhiteOut.  The map script is not resumed, so none of the bytes after
-    -- trainerbattle -- including post-win text and movement -- may execute.
-    -- The one FireRed can-lose trainer battle is handled above (kind 9 with
-    -- RIVAL_BATTLE_HEAL_AFTER).
+  local battleOpts = isDouble and { double = true, trainerB = partner } or nil
+  local nativeDefeatText = require("src.core.GameVersion").get() == "adventure_red"
+                          and type(defeatText) == "string"
+  if nativeDefeatText then
+    -- The patched trainerbattle defeat pointer belongs to the victory
+    -- printer, before prize money. Its payload already includes the speaker.
+    local data = ctx.game.data
+    local text = data.text and data.text[defeatText]
+    if not text and ctx.overworld then
+      text = data:resolveText(ctx.overworld.map.def.label, defeatText)
+    end
+    if not text then
+      text = require("src.render.TextBox").fromProse(defeatText)
+    end
+    battleOpts = battleOpts or {}
+    battleOpts.endBattleText = require("src.render.TextBox").substitute(ctx.game, text)
+    battleOpts.endBattleTextNative = true
+  end
+  startTrainer(ctx, vsTrainer or ctx.g3Trainer, battleOpts)
+  -- CB2_EndTrainerBattle routes an ordinary trainer defeat directly to
+  -- CB2_WhiteOut.  The map script is not resumed, so none of the bytes after
+  -- trainerbattle -- including post-win text and movement -- may execute.
+  -- The one FireRed can-lose trainer battle is handled above (kind 9 with
+  -- RIVAL_BATTLE_HEAL_AFTER).
+  -- FIRERED ORDINARY TRAINER LOSSES DO NOT RETURN TO THE MAP SCRIPT.
+  --
+  -- CB2_EndTrainerBattle (pokefirered src/battle_setup.c) sends every
+  -- non-early-rival loss straight to CB2_WhiteOut and returns.  The script
+  -- context therefore never executes the byte after `trainerbattle`.  We
+  -- already perform the whiteout in OverworldState:afterBattle; this is the
+  -- missing second half: abandon the still-running script instead of letting
+  -- its victory/cutscene tail race the warp.
+  --
+  -- Cerulean's rival is the concrete failure: its mode-3
+  -- trainerbattle_no_intro is followed by the Fame Checker scene.  Falling
+  -- through on a loss set VAR_MAP_SCENE_CERULEAN_CITY_RIVAL=1 and handed out
+  -- the Fame Checker while the player was blacking out.  The early-rival
+  -- can-lose/tutorial mode returned above and is intentionally unaffected.
+  if ctx.lastBattleResult == "lose"
+     and require("src.core.GameVersion").isFireRed() then
     return "end"
   end
   if vsTrainer and ctx.lastBattleResult == "win" then
@@ -2166,7 +2498,8 @@ function Commands.g3_trainer_battle(ctx, kind, trainerId, winScript, cantText,
   end
   -- The defeat line plays when the player wins. Keeping this after battle
   -- result handling also prevents duplicate trainer speech around the battle.
-  if ctx.lastBattleResult == "win" and type(defeatText) == "string" then
+  if ctx.lastBattleResult == "win" and type(defeatText) == "string"
+      and not nativeDefeatText then
     Commands.show_text(ctx, defeatText)
   end
   if ctx.lastBattleResult == "win" and not FALL_THROUGH_KINDS[k] then
@@ -2268,6 +2601,32 @@ function Commands.g3_wild_battle(ctx, legendary)
     return
   end
   local opts = wild.item and { heldItem = wild.item } or nil
+  -- ADVENTURE RED'S SCRIPTED WILD BATTLES CARRY TWO FLAGS IN SCRATCH VARIABLES.  The patched ROM hooks the
+  -- battle engine itself: TryRunFromBattle (0801687E -> 09A6BC08) answers "cannot flee" while VAR_0x8001's low
+  -- byte is 0xFF, and Cmd_handleballthrow (0802D44x -> 09A6BBE4) takes the ghost's ball dodge while
+  -- VAR_0x8003's low byte is 0xFF.  The scripts set them just before `setwildbattle` and clear them after
+  -- the fight (Mew, the Kangaskhan, the story's Spearow and Machoke, ...), so they are read here, once.
+  if require("src.core.GameVersion").get() == "adventure_red" and ctx.save then
+    local noRun = (tonumber(getVar(ctx.save, 0x8001)) or 0) % 256 == 255
+    local noCatch = (tonumber(getVar(ctx.save, 0x8003)) or 0) % 256 == 255
+    if noRun or noCatch then
+      opts = opts or {}
+      opts.noRun = noRun or nil
+      opts.noCatch = noCatch or nil
+      Logger.info("gen3: scripted wild battle %s lv%s flags: noRun=%s noCatch=%s", tostring(wild.species), tostring(wild.level), tostring(noRun), tostring(noCatch))
+    end
+  end
+  -- special 81 (Adventure Red): the next generated Pokemon is shiny
+  if ctx.save and ctx.save.arForceShiny then
+    ctx.save.arForceShiny = nil
+    opts = opts or {}
+    opts.shiny = true
+  end
+  if ctx.g3Ghost then
+    ctx.g3Ghost = nil
+    opts = opts or {}
+    opts.ghost = true
+  end
   if legendary then
     opts = opts or {}
     opts.legendary = true
@@ -2312,6 +2671,8 @@ end
 
 function Commands.g3_warp(ctx, group, number, warpId, x, y)
   local id = mapKey(group, number)
+  ctx.g3Warped = true
+  if ctx.overworld and require("src.core.GameVersion").get() == "adventure_red" then ctx.overworld.scriptWarp = true end
   -- THE PYRAMID FLOOR'S (1, 1) IS NOBODY'S CELL: the layout puts the player on
   -- the entrance square's exit tile (GenerateBattlePyramidFloorLayout)
   if id == "MAP_G26_N26" and require("src.core.GameVersion").get() == "emerald" then
@@ -2741,14 +3102,74 @@ function Commands.g3_set_layout(ctx, layoutId)
   end
 end
 
+-- opendoor / closedoor / setdooropen / setdoorclosed x, y.
+--
+-- THE CARTRIDGE (read off the patched ROM, handlers 0806C5D5 and 0806C62D): both take two halfword
+-- operands (VarGet, +7 for the map border) and start FieldAnimateDoorOpen / Close, a 4-frame task of
+-- 4 ticks per frame (the door animation frame tables at 0835B488 / 0835B49C: duration 4, four rows),
+-- 16 ticks in all; opendoor first plays the door sound (SE 0x12 for an ordinary door; the sliding
+-- door's 0xF1 needs the metatile and is not resolved here).  `waitdooranim` blocks while that task
+-- runs.  setdooropen / setdoorclosed draw the end state with no task.
+--
+-- WHAT IS HERE: the door's logical state (ow.g3Doors["x,y"] = "open" | "closed"), the sound (Adventure
+-- Red only) and the 16-tick wait.  The animated door TILES are not drawn: this port's renderer has no
+-- door overlay for Gen 3, so the sprite does not swing; the script timing is the cartridge's.
+Gen3Commands.DOOR_ANIM_TICKS = 16
+
 function Commands.g3_door(ctx, action, x, y)
   local ow = ctx.overworld
   if not ow then return end
-  if action == "open" or action == "set_open" then
-    if ow.openDoorAt then ow:openDoorAt(tonumber(x), tonumber(y)) end
-  elseif ow.closeDoorAt then
-    ow:closeDoorAt(tonumber(x), tonumber(y))
+  x, y = tonumber(x), tonumber(y)
+  local opening = action == "open" or action == "set_open"
+  ow.g3Doors = ow.g3Doors or {}
+  ow.g3Doors[tostring(x) .. "," .. tostring(y)] = opening and "open" or "closed"
+  if action == "open" or action == "close" then
+    local now = (ctx.game and ctx.game.save and ctx.game.save.playTime) or 0
+    ow.g3DoorAnimUntil = now + Gen3Commands.DOOR_ANIM_TICKS / 60
+    if action == "open" and require("src.core.GameVersion").get() == "adventure_red" then
+      pcall(Commands.play_sound, ctx, "SONG_012")
+    end
   end
+  if opening then
+    if ow.openDoorAt then ow:openDoorAt(x, y) end
+  elseif ow.closeDoorAt then
+    ow:closeDoorAt(x, y)
+  end
+end
+
+-- waitdooranim: SetupNativeScript(IsDoorAnimationStopped) -- true once no door task is running.
+function Commands.g3_wait_door(ctx)
+  if not require("src.core.GameVersion").isAdventureRed() then return end
+  local ow = ctx.overworld
+  local runner = ctx.runner
+  local function over()
+    local until_ = ow and ow.g3DoorAnimUntil
+    if not until_ then return true end
+    local now = (ctx.game and ctx.game.save and ctx.game.save.playTime) or 0
+    if now >= until_ then ow.g3DoorAnimUntil = nil; return true end
+    return false
+  end
+  if over() or not runner then return end
+  runner.waitingCheck = over
+  runner:yield()
+end
+
+-- waitmoncry: SetupNativeScript(IsCryFinished) -- blocks only while a cry is playing.  `playmoncry` queues
+-- the cry for the next message box (Commands.play_cry); a wait that follows it plays it now and waits it out.
+function Commands.g3_wait_cry(ctx)
+  if not require("src.core.GameVersion").isAdventureRed() then return end
+  local species = ctx.pendingCry
+  local runner = ctx.runner
+  if not species or not runner then return end
+  ctx.pendingCry, ctx.pendingCryWait = nil, nil
+  local ok, src = pcall(function()
+    return require("src.core.Sound").playCry(ctx.game.data, species)
+  end)
+  if not ok or not src or not src.isPlaying then return end
+  local function over() return not src:isPlaying() end
+  if over() then return end
+  runner.waitingCheck = over
+  runner:yield()
 end
 
 -- setweather / resetweather.  SetSav1Weather: it sets what the region WILL
@@ -2912,6 +3333,10 @@ function Commands.g3_field_effect(ctx, id)
   -- this one in every such script is `waitfieldeffect`, so the script is
   -- meant to be held until it has passed.
   local moveName = id and Gen3Commands.fieldMoveEffects(data)[id] or nil
+  -- FldEff_UseStrength writes the user's nickname into gStringVar1 itself, and "{VAR1} used Strength!" is the next line
+  if id == 40 and require("src.core.GameVersion").get() == "adventure_red" then
+    Commands.g3_buffer(ctx, 0, "party", (ctx.g3FieldEffectArgs or {})[0] or 0)
+  end
   if moveName and runner then
     local mon = Gen3Commands.fieldMoveMon(ctx,
                                           moveName ~= true and moveName or nil)
@@ -3117,12 +3542,27 @@ local function askChoices(ctx, options, opts)
 end
 
 
+-- special 37 (0816096C): sMultichoiceLists' RAM line [VAR_0x8006] = the script's loaded string; lines past 6 are ignored
+function Commands.g3_adventure_choice_text(ctx, textId)
+  local line = tonumber(getVar(ctx.save, 0x8006)) or 0
+  if line > 6 or not ctx.game then return end
+  local text = (ctx.game.data.text or {})[textId] or textId or ""
+  ctx.game.adventureChoices = ctx.game.adventureChoices or {}
+  ctx.game.adventureChoices[line + 1] = require("src.render.TextBox").substitute(ctx.game, text)
+end
+
 function Commands.g3_multichoice(ctx, listId, ignoreB, default)
   local id = tonumber(listId)
   local data = ctx.game and ctx.game.data
   local lists = data and data.constants and data.constants.gen3Multichoice
   local options = id and type(lists) == "table" and lists[id + 1] or nil
   local game, runner = ctx.game, ctx.runner
+  -- ADVENTURE RED'S OWN MENUS: lists 32-37 are 2-7 lines read from RAM (0203F4A0), which special 37 fills just before.
+  -- Unshown, the Tower's "What kind of Pokemon uses ... ?" asked for ever.
+  if id and id >= 32 and id <= 37 and game and require("src.core.GameVersion").get() == "adventure_red" then
+    options = {}
+    for i = 1, id - 30 do options[i] = (game.adventureChoices or {})[i] or "" end
+  end
   if not (type(options) == "table" and #options > 0
           and game and game.stack and runner) then
     -- no list, or nowhere to show it: keep the old definite answer so the
@@ -3236,6 +3676,76 @@ function Commands.g3_fade_screen(ctx, mode)
   end
 end
 
+-- The patched cartridge writes palette bank 15 at 08750021: foreground
+-- becomes 7FFF, the frame/background and shadow become 0000. 08750139
+-- restores the normal bank. These are palette changes, not replacement text
+-- or a different story phase (ROM 0750020..07501xx, paired original captures).
+-- Adventure Red's portrait natives (09413889 show / 09413911 hide): the
+-- script stores the portrait index in VAR_0x8004 and the side in VAR_0x8005
+-- just before the call; the picture stays up until the hide call.
+function Commands.g3_adventure_portrait(ctx, show)
+  if require('src.core.GameVersion').get() ~= 'adventure_red' then return end
+  local ow = ctx and ctx.overworld
+  if not ow then return end
+  if show then
+    ow.adventureRedPortrait = {
+      index = tonumber(getVar(ctx.save, 0x8004)) or 0,
+      side = tonumber(getVar(ctx.save, 0x8005)) or 0,
+      fresh = true,   -- consumed by the next message (TextBox.new)
+    }
+  else
+    ow.adventureRedPortrait = nil
+  end
+  -- Both natives rebuild the BG the message window lives on, and the native
+  -- capture shows the message box gone
+  -- for 2 frames after a show (portrait already up) and 1 after a hide.
+  ow.adventureRedBoxBlank = show and 2 or 1
+end
+
+function Commands.g3_adventure_text_native(ctx, address)
+  if require('src.core.GameVersion').get() ~= 'adventure_red' then return end
+  if tonumber(address) == 0x08750021 then
+    ctx.adventureRedTextPalette = true
+  elseif tonumber(address) == 0x08750139 then
+    ctx.adventureRedTextPalette = nil
+  end
+end
+
+-- The patched prologue calls 09407BD1 after storing the destination cell in
+-- VAR_0x8002/VAR_0x8003.  On the cartridge this runs under a black fade, so
+-- the player and camera are both already at the next scene location when the
+-- fade is lifted.  Dropping the native left the recomp at the Poliwag pond
+-- while the later actors and dialogue continued in place.
+function Commands.g3_adventure_red_scene_reposition(ctx, xVar, yVar)
+  if require('src.core.GameVersion').get() ~= 'adventure_red' then return end
+  local ow = ctx and ctx.overworld
+  local player = ow and ow.player
+  local x, y = getVar(ctx and ctx.save, xVar), getVar(ctx and ctx.save, yVar)
+  if not (player and tonumber(x) and tonumber(y)) then return end
+
+  -- Reuse the already-correct OBJ_EVENT_ID_PLAYER placement path, then snap
+  -- the camera while the fade is still active.  The native is a staged move,
+  -- not a map load: actor/session state remains on the current map for the
+  -- following removeobject/addobject rows in the original script.
+  Commands.g3_place(ctx, 0xFF, tonumber(x), tonumber(y))
+  player.progress = 0
+  player.animClock = 0
+  player.turnTimer = 0
+  if player.stepFlip ~= nil then player.stepFlip = false end
+  if ow.groundSin then ow.camera.groundScale = ow:groundSin() end
+  local camera = ow.camera
+  if camera and camera.follow then
+    local game = ctx.game
+    local vw, vh
+    if game and game.renderer and game.renderer.worldViewSize then
+      vw, vh = game.renderer:worldViewSize()
+    end
+    camera:follow(player.px, player.py, vw, vh)
+  end
+  if ow.noteCellChange then ow:noteCellChange() end
+  Logger.info("adventure red: scene native moved player to %d,%d", x, y)
+end
+
 -- sound.c sFanfares: how many frames WaitFanfare holds for each jingle.  The
 -- rendered song can run far past this (its tail is silence), so the frame
 -- count is the cartridge's answer to "is the fanfare over".  Keyed by
@@ -3253,8 +3763,11 @@ function Commands.g3_play_fanfare(ctx, song, number)
     return
   end
   local frames
-  if require("src.core.GameVersion").get() == "firered" then
+  if require("src.core.GameVersion").isFireRed() then
+    -- PlayFanfare: a song that is not in sFanfares (ROM 0x083AC9A0, ten entries) holds for the default 80 frames.
+    -- Adventure Red's Kangaskhan cure (S08140A1) plays song 0, a silent track: waiting for "the song" never ended.
     frames = Gen3Commands.FRLG_FANFARE_FRAMES[tonumber(number) or -1]
+      or (require("src.core.GameVersion").isAdventureRed() and 80 or nil)
   end
   ctx.g3Fanfare = { started = (ctx.game.save and ctx.game.save.playTime) or 0,
                     seconds = frames and frames / 60 or nil }
@@ -3283,7 +3796,37 @@ function Commands.g3_wait_fanfare(ctx)
   runner:yield()
 end
 
+-- ADVENTURE RED'S FASHION BOX, the moment between the fanfare and the fade back: the outfit's variables, the avatar
+-- redrawn, and the Start menu that was open before the bag is put back UNDER the black fade so it comes up with the
+-- picture (src/ui/ArFashionBox.lua `rows`; the original does exactly this, measured in BizHawk).
+function Commands.g3_fashion_apply(ctx, index)
+  local Box = require("src.ui.ArFashionBox")
+  Box.wear(ctx.game, index)
+  local reopen = ctx.fashionReopen
+  if not reopen then return end
+  local states = ctx.game.stack.states
+  reopen()
+  local menu = states[#states]
+  local overlay = ctx.overworld and ctx.overworld.fadeOverlay
+  if overlay and menu and menu ~= overlay then
+    for i = #states - 1, 1, -1 do
+      if states[i] == overlay then
+        table.remove(states)
+        table.insert(states, i, menu)
+        break
+      end
+    end
+  end
+end
+
 function Commands.g3_wait_state(ctx)
+  -- CB2_ReturnToFieldContinueScript fades the field in and only THEN runs the script on.  Here a text box stops the overworld's
+  -- update, so a fade that is merely started stands still under it: Misty spoke on a black screen after the Gyarados was named.
+  if ctx.g3FadedOut and not ctx.g3Warped and ctx.overworld and ctx.overworld.fadeOverlay
+     and require("src.core.GameVersion").get() == "adventure_red" then
+    ctx.g3FadedOut = nil
+    Commands.fade(ctx, "in", ctx.overworld.fadeOverlay.color or "black")
+  end
   Gen3Commands.restoreFade(ctx)
   -- ...and, as on the cartridge, wait for whichever running effect calls
   -- ScriptContext_Enable first: a camera shake, the Orb (src/world/Gen3ScreenFx)
@@ -3294,6 +3837,9 @@ function Commands.g3_wait_state(ctx)
     end)
     if parked then runner:yield() end
   end
+  -- A script does not outlive its warp: CB2_LoadMap runs ScriptContext_Init, so nothing after `warp / waitstate` is
+  -- reached, not even the caller of a `call` (Lavender's S0830C32 would go on to replay Green's arrival).
+  if ctx.g3Warped and require("src.core.GameVersion").get() == "adventure_red" then return "end" end
 end
 
 -- ---------------------------------------------------------------------------
@@ -5113,14 +5659,55 @@ Gen3Commands.CAMERA_OBJECT = GEN3_CAMERA_OBJECT_ID
 Gen3Commands.SPECIALS[278] = function(ctx)
   local ow = ctx.overworld
   if not ow then return end
+  -- SPAWNING A CAMERA THAT ALREADY EXISTS.  FireRed's SpawnCameraObject
+  -- fails to spawn a second camera object and then reads gObjectEvents[16]
+  -- -- past the array, which is gPlayerAvatar (02037078), whose spriteId is
+  -- the player's -- so the view re-attaches to the PLAYER at its current
+  -- offset and later camera-object steps no longer move it.  Adventure Red's
+  -- Mew/Green scene calls it three times; measured on the patched cartridge
+  -- the view moves the player's walk plus ONE camera step, not all six
+  -- Adventure Red only.
+  if ctx.g3CameraObject and Gen3Commands.adventureRedCameraQuirk() then
+    -- the view goes back to the player WITHOUT jumping: keep what is on
+    -- screen now as the player's offset
+    local anchor, p = ow.cameraAnchor, ow.player
+    if anchor and p and ow.cameraPan then
+      ow.cameraPan.ox = anchor.px + (ow.cameraPan.ox or 0) - p.px
+      ow.cameraPan.oy = anchor.py + (ow.cameraPan.oy or 0) - p.py
+      ow.cameraAnchor = nil
+    end
+    ctx.g3CameraDetached = true
+    return
+  end
   ow.cameraPan = ow.cameraPan or { ox = 0, oy = 0 }
+  -- (The anchor is taken when the camera object first MOVES -- see cameraMove -- not here:
+  -- Adventure Red's scene natives spawn the camera object and then teleport the player under
+  -- a fade, expecting the view to go with them.)
   ctx.g3CameraObject = true
+end
+
+function Gen3Commands.adventureRedCameraQuirk()
+  return require("src.core.GameVersion").get() == "adventure_red"
 end
 
 Gen3Commands.SPECIALS[279] = function(ctx)
   ctx.g3CameraObject = nil
+  ctx.g3CameraDetached = nil
   local ow = ctx.overworld
-  if ow then ow.cameraPan = nil end
+  -- The cartridge only hands the view back to the player's sprite: it follows from where it stands, it does not jump.
+  -- Emerald and FireRed always walk the camera home first; Adventure Red often leaves it (the League's semi-final is
+  -- watched from the stands with the view on the arena), and expects it to stay.  Let go when the scene is over
+  -- (OverworldState:followCamera).
+  local pan, player = ow and ow.cameraPan, ow and ow.player
+  if pan and player and player.px and Gen3Commands.adventureRedCameraQuirk() then
+    local anchor = ow.cameraAnchor or player
+    local ox, oy = anchor.px + (pan.ox or 0) - player.px, anchor.py + (pan.oy or 0) - player.py
+    ow.cameraAnchor = nil
+    ow.cameraLeft = (ox ~= 0 or oy ~= 0) or nil
+    ow.cameraPan = ow.cameraLeft and { ox = ox, oy = oy } or nil
+    return
+  end
+  if ow then ow.cameraPan = nil; ow.cameraAnchor = nil end
 end
 
 -- 254: THE MAP, FROM A SCRIPT.
@@ -6363,6 +6950,8 @@ local function speciesNumber(ctx, id)
   return 0
 end
 
+Gen3Commands.speciesNumber = speciesNumber
+
 local function speciesName(ctx, id)
   local data = ctx.game and ctx.game.data
   local def = data and data.pokemon and data.pokemon[id]
@@ -7296,6 +7885,7 @@ Gen3Commands.RESULT_SPECIALS = RESULT_SPECIALS
 function Commands.g3_special(ctx, index, destVar)
   local id = tonumber(index) or 0
   local fn = Gen3Commands.SPECIALS[id]
+  if require("src.core.GameVersion").isAdventureRed() then fn = (Gen3Commands.AR_SPECIALS or {})[id] or fn end
   if fn then
     local result = fn(ctx)
     if destVar then
@@ -8642,7 +9232,7 @@ local function currentTrainer(ctx)
 end
 
 Gen3Commands.SPECIALS[60] = function(ctx)
-  if require("src.core.GameVersion").get() == "firered" then
+  if require("src.core.GameVersion").isFireRed() then
     local data = ctx.game and ctx.game.data
     local id = currentTrainer(ctx)
     if not (data and id) then return 0 end
@@ -8664,7 +9254,7 @@ Gen3Commands.SPECIALS[60] = function(ctx)
 end
 
 Gen3Commands.SPECIALS[61] = function(ctx)
-  if require("src.core.GameVersion").get() == "firered" then
+  if require("src.core.GameVersion").isFireRed() then
     return require("src.world.VsSeeker").isReady(ctx.save,
       ctx.game and ctx.game.overworld, ctx.npc) and 1 or 0
   end

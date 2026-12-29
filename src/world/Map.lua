@@ -830,6 +830,9 @@ function Map:patchedImpassable(cx, cy)
   if cx < 0 or cy < 0 or cx >= self.def.width or cy >= self.def.height then
     return false
   end
+  -- Adventure Red puts a DOOR down with the impassable bit set (Blaine's lab once the key has turned).  Every shipped
+  -- door is impassable too: TryDoorWarp asks the behaviour of the cell faced, $69, not whether it can be stood on.
+  if GameVersion.get() == "adventure_red" and self:cellBehaviour(cx, cy) == 0x69 and self:warpAtCell(cx, cy) then return false end
   if self.shutCells and self.shutCells[cx .. ":" .. cy] then return true end
   local patched = self.collisionPatch[cy * self.def.width + cx + 1]
   return patched ~= nil and patched ~= 0
@@ -942,6 +945,18 @@ function Map:isGrassCell(cx, cy)
   -- BLACK / WHITE: its own behaviour numbers (src/world/Gen5FieldRules.lua)
   if self.def and self.def.gen5 then return require("src.world.Gen5FieldRules").isGrass(self, cx, cy) end
   return self.grassTiles[self:cellTile(cx, cy)] or false
+end
+
+-- WHICH WILD LIST THIS CELL ROLLS, where the tileset carries the ROM's own per-metatile answer (Adventure Red): "grass",
+-- "water" or false, whether or not the player is surfing -- StandardWildEncounter asks the metatile's encounter type.  Under
+-- Route 19 Red WALKS on seaweed that rolls the water list.  nil: this tileset does not say, use the rules below.
+function Map:encounterKind(cx, cy)
+  local kinds = self.tileset.encounterKinds
+  if not kinds then return nil end
+  if not self:inBounds(cx, cy) then return false end
+  local id = self:blockAt(cx, cy) or 0
+  local k = kinds:sub(id + 1, id + 1)
+  return k == "1" and "grass" or k == "2" and "water" or false
 end
 
 -- WHERE A WILD BATTLE CAN START, which is not the same question as "is this
@@ -1170,7 +1185,7 @@ local FRLG_ARRIVAL_WARP = {
 -- or nil when the cell is not one of FireRed's directional warps.
 function Map:frlgWarpDirection(cx, cy)
   if not self.tileset.behaviourBytes then return nil end
-  if GameVersion.get() ~= "firered" then return nil end
+  if not GameVersion.isFireRed() then return nil end
   local b = self:cellBehaviour(cx, cy)
   return b and FRLG_DIRECTIONAL_WARP[b] or nil
 end
@@ -1308,7 +1323,7 @@ function Map:isWarpTileCell(cx, cy)
   -- not name stopped firing.  The tileset now states the rule instead of the
   -- engine inferring it from a gap.
   if self.tileset.warpsAreEvents then
-    if GameVersion.get() == "firered" then
+    if GameVersion.isFireRed() then
       if not self:warpAtCell(cx, cy) then return false end
       local b = self:cellBehaviour(cx, cy)
       return b ~= nil and FRLG_ARRIVAL_WARP[b] == true

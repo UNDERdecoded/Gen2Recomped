@@ -897,6 +897,26 @@ GameVersion.VERSIONS = {
     hasRunning = true,
   },
 
+  -- Pokémon Adventures Red Chapter is a FireRed-based ROM hack.  It keeps
+  -- the Gen 3 engine and save format, but its expanded ROM has its own
+  -- manifest and cache namespace so importing it cannot contaminate vanilla
+  -- FireRed data.
+  adventure_red = {
+    id = "adventure_red",
+    generation = 3,
+    label = "Adventure Red",
+    displayName = "Pokemon Adventures Red Chapter",
+    launcherName = "Adventure Red",
+    sha1 = "b787edeb95f8b606ff33caaab3b257f24db6825c",
+    manifest = "tools/rom_manifest_adventure_red.json",
+    cachePrefix = "adventure_red/",
+    saveSuffix = "_adventure_red",
+    importable = true,
+    experimental = true,
+    experimentalLabel = "ALPHA",
+    hasRunning = true,
+  },
+
   emerald = {
     id = "emerald",
     generation = 3,
@@ -1231,7 +1251,7 @@ GameVersion.VERSIONS = {
 -- put a Game Boy Advance game behind two Game Boy Color hacks, and broke the
 -- ordering rule tests/polished_crystal_registration_test.lua asserts.
 GameVersion.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal",
-                      "firered", "emerald", "platinum",
+                      "firered", "adventure_red", "emerald", "platinum",
                       "heartgold", "soulsilver", "black", "white",
                       "alttp", "minishcap", "colosseum",
                       "xd", -- xd1: Pokemon XD after Colosseum (GameCube)
@@ -1371,6 +1391,7 @@ end
 -- after a battle.
 function GameVersion.moneySign(fallback)
   if GameVersion.isGen4() then return "$" end
+  if GameVersion.get()=='adventure_red' then return fallback or '\226\130\189' end
   return fallback or "\194\165"
 end
 
@@ -1396,6 +1417,16 @@ end
 
 function GameVersion.isSilver()
   return GameVersion.current == "silver"
+end
+
+function GameVersion.isAdventureRed(id)
+  return (id or GameVersion.current) == "adventure_red"
+end
+
+-- FireRed itself, or a hack that keeps its engine
+function GameVersion.isFireRed(id)
+  id = id or GameVersion.current
+  return id == "firered" or id == "adventure_red"
 end
 
 -- Crystal shares the Gen2 engine with Gold/Silver but not its script opcode

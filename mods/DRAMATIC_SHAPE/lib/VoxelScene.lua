@@ -207,6 +207,9 @@ local function groundAt(map, cellX, cellY, elev, px, py, neighbors)
      and not (ChunkMesher.pair(map, false) or ChunkMesher.pair(map, true)) then
     return 0
   end
+  -- a set piece with a walkable surface (the Pokemon Center staircase) answers for its own cells
+  local walk = Structures.walkSurface(map, cellX, cellY, py, px)
+  if walk then return walk end
   local shapes = TileShape.forMap(map)
   -- the same full resolution the mesher draws with, NOT the raw tile table:
   -- on Gen 2 map:cellTile answers a COLLISION CLASS rather than a tile id,
@@ -608,6 +611,14 @@ local function frameFor(def, facing, phase, flip, stated)
   if def.monIcon then
     return math.floor((love.timer and love.timer.getTime() or 0) * 4) % 2, false
   end
+  -- A SHEET THAT PUBLISHES ITS OWN FACINGS (ten-years-ago Red's row 127) is
+  -- read through them, as SpriteRenderer:poseFrame reads them. The generic
+  -- tables below put its walk-up frame on the walk-down picture and its
+  -- walk-side frame on a back picture, so the card flicked front/back/side.
+  local own = SR.facingFrames(def, facing, phase, flip)
+  if own then
+    return own, def.facingsMirrorRight == true and facing == "right"
+  end
   if (def.frames or 1) > 1 then
     frame = (def.walker and phase == 1) and SR.WALK[facing]
             or SR.STAND[facing]
@@ -717,8 +728,20 @@ local function billboardMatrix(px, py, y, mirror, half, anchor)
   return Mat4.mul(m, Mat4.translate(-half, 0, 0))
 end
 
+-- ADVENTURE RED'S TREES STAND ON THE ROW BEFORE THE FIRST PATH ROW and their crowns lean over it, so a figure
+-- standing on that row (the trainers on Pallet's sand patch) was behind the crown by a few pixels of depth and
+-- drew under it.  Cards get a further camera-ward pull there, scaled in from the top-down rung (where the
+-- crown is not over the row) to 35 degrees and more.  30 px is the smallest whole step that clears the row at
+-- 35 degrees; a figure behind a house is still dozens of pixels deeper than that.
+local arPull = nil
 local function billboardPull()
-  return VoxelScene.pull(math.max(leanAngle(), 0.05))
+  local a = math.max(leanAngle(), 0.05)
+  if arPull == nil then
+    local okG, GV = pcall(require, "src.core.GameVersion")
+    arPull = okG and GV.get and GV.get() == "adventure_red" or false
+  end
+  local extra = arPull and 30 * math.min(1, a / 0.61) or 0
+  return VoxelScene.pull(a) + extra
 end
 
 -- An authored FIGURE's card -- a person the tileset draws INTO a piece of
@@ -773,7 +796,7 @@ end
 -- `lift` raises the figure off the ground plane (ledge hops arc UP in 3D,
 -- where the 2D path could only slide the sprite north).
 local function drawEntity(sprite, px, py, facing, phase, flip, gh, colors,
-                          lift, stated)
+                          lift, stated, front)
   local def = sprite.def
   local tex = sprite:resolveImage()
   if colors and not def.trueColor then
@@ -816,7 +839,7 @@ local function drawEntity(sprite, px, py, facing, phase, flip, gh, colors,
   -- wide card was stored a half-width away from where it is drawn; pass the
   -- pair only where the anchor answered, so nothing else moves.
   Voxel3D.draw(mesh, tex, billboardMatrix(px, py, y, mirror, half, anchor),
-               billboardPull(),
+               billboardPull() + (front or 0),
                ShadowMap.snug(Voxel3D.casterMatrix(px, py, y, mirror,
                                                    anchor and half, anchor)))
   return true
@@ -1007,6 +1030,60 @@ function VoxelScene.masksFor(map, state)
   return masks
 end
 
+-- A NEIGHBOUR'S RING MUST ALSO BE CUT AGAINST THE MAPS THE FRAME DRAWS AROUND IT.
+--
+-- `masksFor` answers from the neighbour's OWN connection list, and a connection
+-- is not always declared from both ends: Adventure Red's MAP_G04_N05 lists
+-- MAP_G03_N19 to its north, but N19 does not list N05.  N19's ring (border
+-- trees, 96 px deep) then stood over N05's top six rows -- rows of trees on the
+-- clearing, over Red and the Poliwhirl in the Chapter 1 garden scene.  So the
+-- rectangles of the player's map and of every other drawn neighbour, in this
+-- neighbour's own pixels, are added where the list does not already hold them.
+-- Nothing is added when the connection is symmetric, so those cache keys are
+-- unchanged.
+local liveMaskMemo = {}
+function VoxelScene.masksWithLive(nb, state)
+  local own = VoxelScene.masksFor(nb.map, state)
+  if not own then return nil end
+  local key = tostring(nb.map.id) .. "@" .. tostring(state.map.id)
+  for _, o in ipairs(state.neighbors or {}) do key = key .. "|" .. tostring(o.map.id) end
+  local hit = liveMaskMemo[key]
+  if hit and hit.own == own then return hit.masks end
+  local function pxOf(m)
+    return tonumber(m.def and m.def.blockPx)
+           or (tonumber(m.tileset and m.tileset.blockTiles) or 4) * 8
+  end
+  local out, added = {}, false
+  for i, r in ipairs(own) do out[i] = r end
+  local function covered(x0, y0, x1, y1)
+    for _, r in ipairs(out) do
+      if r[1] <= x0 and r[2] <= y0 and r[3] >= x1 and r[4] >= y1 then return true end
+    end
+    return false
+  end
+  local function consider(m, ox, oy)
+    local px = pxOf(m)
+    local x0, y0 = ox - nb.ox, oy - nb.oy
+    local x1, y1 = x0 + m.def.width * px, y0 + m.def.height * px
+    -- (only what the ring, 96 px deep, can reach: a body further off cuts nothing, and naming it here only made a second
+    -- file of the same mesh)
+    local npx = pxOf(nb.map)
+    local near = x1 > -112 and y1 > -112 and x0 < nb.map.def.width * npx + 112 and y0 < nb.map.def.height * npx + 112
+    if near and not covered(x0, y0, x1, y1) then
+      out[#out + 1] = { x0, y0, x1, y1 }
+      added = true
+    end
+  end
+  consider(state.map, 0, 0)
+  for _, o in ipairs(state.neighbors or {}) do
+    if o ~= nb then consider(o.map, o.ox, o.oy) end
+  end
+  if added then out.variant = true end
+  local masks = added and out or own
+  liveMaskMemo[key] = { own = own, masks = masks }
+  return masks
+end
+
 -- Map data is static for the run, so the answer is too; this exists for a
 -- host that swaps the cartridge under us (the dev console's map reload).
 function VoxelScene.forgetMasks()
@@ -1144,7 +1221,7 @@ function VoxelScene.prefetch(state, requestOnly)
   local p=state.player
   local px,py=(p and p.px or 0)+8,(p and p.py or 0)+8
   for i, nb in ipairs(state.neighbors or {}) do
-    local nbMasks = VoxelScene.masksFor(nb.map, state)
+    local nbMasks = VoxelScene.masksWithLive(nb, state)
     local blockPx=tonumber(nb.map.def.blockPx) or (tonumber(nb.map.tileset.blockTiles) or 4)*8
     local dx=math.max(nb.ox-px,0,px-nb.ox-nb.map.def.width*blockPx)
     local dy=math.max(nb.oy-py,0,py-nb.oy-nb.map.def.height*blockPx)
@@ -1552,7 +1629,16 @@ local function putPose(n,sprite,px,py,facing,phase,flip,gh,frame,lift,colors,isP
   poseList[n]=p
   return p
 end
+-- THE FIRST LOOK AT A CHARACTER'S GROUND IS THE DEAR ONE (it reads the scenery round the cell): when a neighbouring town came into
+-- view all its people were measured in one frame, 25 ms of it.  Adventure Red measures a few a frame; the rest appear a frame later.
+local measured = setmetatable({}, { __mode = "k" })
+local function maySee(e, spent)
+  if measured[e] or spent < 0.002 then measured[e] = true; return true end
+  return not V.require("AdventureRedSetPieces").active()
+end
 local function posesOf(state, spriteColors)
+  local spent = 0
+  local tick = love.timer.getTime
   local colors = spriteColors(state.map)
   local posed,n,previous=poseList,0,#poseList
   local me = nil
@@ -1566,7 +1652,8 @@ local function posesOf(state, spriteColors)
     local gmap = g.map or state.map
     local ready = not Gen3.mapIsGen3(gmap)
       or ChunkMesher.pair(gmap, false) or ChunkMesher.pair(gmap, true)
-    if ready and not castHides(g.npc) then
+    if ready and not castHides(g.npc) and maySee(g.npc, spent) then
+      local t0 = tick()
       n=n+1
       putPose(n,sprite,vx+g.ox,g.npc.py+g.oy,facing,phase,flip,
         -- ...on the drawing its cell became, where that is a berry plot (see
@@ -1578,13 +1665,16 @@ local function posesOf(state, spriteColors)
         -- the frame this entity's drawing states, when it states one; nil
         -- leaves frameFor answering exactly the facing table it always did
         statedFrame(gmap, g.npc),g.npc.py-vy,spriteColors(gmap),nil)
+      spent = spent + tick() - t0
     end
   end
+  if state.sortAdventureRedCast and state.entities then state:sortAdventureRedCast() end   -- two on one square
   for _, e in ipairs(state.entities or {}) do
     if not (state.flyAnim and e == state.player) then
       local sprite, vx, vy, facing, phase, flip = e:pose()
       sprite=V.require('PolishedFruitSprite').sprite(state.map,e,sprite)
-      if not castHides(e, e == state.player) then
+      if not castHides(e, e == state.player) and (e == state.player or maySee(e, spent)) then
+        local t0 = tick()
         n=n+1
         local p=putPose(n,sprite,vx,e.py,facing,phase,flip,
           plantedOn(state.map, e,
@@ -1598,6 +1688,17 @@ local function posesOf(state, spriteColors)
           -- reads the same list and deliberately does not check the mark
           me.isPlayer = true
         end
+        spent = spent + tick() - t0
+      end
+    end
+  end
+  -- Adventure Red: of two cards on ONE square the later is in front, and equal depths would leave it to rounding
+  if state.sortAdventureRedCast and V.require("AdventureRedSetPieces").active() then
+    for i=1,n do
+      local p=posed[i]; p.front=nil
+      for k=1,i-1 do
+        local q=posed[k]
+        if q.px==p.px and q.py==p.py then p.front=(q.front or 0)+1 end
       end
     end
   end
@@ -1684,7 +1785,7 @@ local function drawCast(state, posed, atlasFor)
   for _, p in ipairs(posed) do
     if not (p.isPlayer and hideMe) then
       drawEntity(p.sprite, p.px, p.py, viewFacing(p), p.phase, p.flip, p.gh,
-                 p.colors, p.lift, p.frame)
+                 p.colors, p.lift, p.frame, p.front)
     end
   end
   -- back on for everything textured from the atlas again -- figures, grass
@@ -2021,9 +2122,16 @@ local function drawSurfBlob(state, me)
   if not (okTex and tex) then return end
   local fw = math.floor(tonumber(blob.frameWidth) or 32)
   local fh = math.floor(tonumber(blob.frameHeight) or 32)
+  local adventureRed = require("src.core.GameVersion").get() == "adventure_red"
+  -- its sheet has two frames a facing, swapped every 48 (Player:drawSurfBlob)
+  if adventureRed and (blob.frames or 1) >= 6 then
+    frame = frame * 2 + math.floor(love.timer.getTime() * 60 / 48) % 2
+  end
   local mesh = surfBlobMesh(tex, frame, fw, fh)
   if not mesh then return end
   local y = me.gh + (me.lift or 0) + Voxel3D.SHADOW_EPS
+  -- the relief stands up to WAVE_HEIGHT over the sheet and hid Adventure Red's mount altogether: lie it on the crests
+  if adventureRed then y = y + (tonumber(Water.WAVE_HEIGHT) or 5) end
   -- the same world rectangle the flat path blits into: top-left at the
   -- player's own (px, py) plus surfBlobCard's offsets, fw x fh across. For
   -- Emerald's 32-square blob those offsets are -8, -8 (DERIVED), i.e. the
@@ -2031,6 +2139,8 @@ local function drawSurfBlob(state, me)
   -- cell middle drawEntity anchors the player's card to (footAnchor = 8).
   local x0 = me.px + offX
   local z0 = me.py + offY
+  -- the card stands on the cell's middle, so a picture lying under it has to move north for Red to sit IN it as in the flat game
+  if adventureRed then z0 = z0 - 9 end
   -- local (x, y, 0) -> (x, 0, -y) under rotateX(-pi/2), so translating to the
   -- SOUTH edge lands local y = 0 there and local y = fh on the north edge
   local model = Mat4.mul(Mat4.translate(x0, y, z0 + fh),

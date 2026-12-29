@@ -80,6 +80,18 @@ function Experience.awardEVs(mon, yield)
   end
 end
 
+-- A Pokemon whose stored exp does not sit inside its own level's band (a save written while
+-- Adventure Red's expanded experience tables were read at the retail stride) is put back at
+-- the bottom of that band, so it can level up again instead of waiting for thousands of exp.
+function Experience.normalize(data, mon)
+  if not require("src.core.GameVersion").isAdventureRed() then return end
+  local speciesDef = require('src.pokemon.Gen4Forms').definition(data, mon)
+  if not (speciesDef and speciesDef.growthRate) then return end
+  local lo = Growth.expForLevel(speciesDef.growthRate, mon.level, data.growth_rates)
+  local hi = Growth.expForLevel(speciesDef.growthRate, mon.level + 1, data.growth_rates)
+  if (mon.exp or 0) < lo or (mon.level < (data.constants and data.constants.levelCap or 100) and mon.exp >= hi) then mon.exp = lo end
+end
+
 -- Applies exp/stat exp; returns the list of levels gained plus the raw
 -- exp delta (wExpAmountGained, printed by _ExpPointsText -- captured
 -- before the max-level cap, experience.asm:92-100).
@@ -131,10 +143,11 @@ function Experience.apply(data, mon, defeatedDef, level, isTrainer,
   end
   -- Lucky Egg is a per-recipient x1.5 held-item boost in Generation II.
   gained = HeldItems.modifyExperience(data, mon, gained)
+  Experience.normalize(data, mon)
   mon.exp = mon.exp + gained
 
   local cap = consts and consts.levelCap or 100
-  local levels = {}
+  local levels, snapshots = {}, {}
   local newLevel = Growth.levelForExp(speciesDef.growthRate, mon.exp, cap,
                                       data.growth_rates)
   while mon.level < math.min(newLevel, cap) do
@@ -151,6 +164,8 @@ function Experience.apply(data, mon, defeatedDef, level, isTrainer,
     -- round 137: Polished's level-up window shows this level's difference
     pcall(function() require("src.ui.Gen2StatDiff137").note(mon, mon.level, old, mon.stats) end)
     table.insert(levels, mon.level)
+    -- what the level-up window needs: the stats before and after THIS level
+    snapshots[#snapshots + 1] = { old = old, new = mon.stats }
     if Runtime.wants("pokemon.level_up") then
       Runtime.emit("pokemon.level_up", {
         mon = mon, level = mon.level, prevLevel = mon.level - 1,
@@ -158,7 +173,7 @@ function Experience.apply(data, mon, defeatedDef, level, isTrainer,
       })
     end
   end
-  return levels, gained
+  return levels, gained, snapshots
 end
 
 -- Moves learned when reaching exactly `level`.

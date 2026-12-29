@@ -45,6 +45,18 @@ local missing = {}    -- format-arity complaints, reported once each
 function Strings.load(data)
   local t = data and data.strings
   catalog = nil
+  -- A cartridge that ships its own battle wording (Adventure Red) supplies
+  -- base entries; a mod's translation of the same source still wins.
+  local ok, base = pcall(function()
+    return require("src.battle.BattleText").catalog(data)
+  end)
+  if ok and type(base) == "table" and next(base) then
+    local merged = {}
+    for k, v in pairs(base) do merged[k] = v end
+    if type(t) == "table" then for k, v in pairs(t) do merged[k] = v end end
+    catalog = merged
+    return
+  end
   if type(t) ~= "table" then return end
   for _ in pairs(t) do
     catalog = t

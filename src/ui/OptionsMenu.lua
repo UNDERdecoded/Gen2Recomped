@@ -75,7 +75,7 @@ local function rulesetIndex(game, ids)
   -- The same fallback the battle uses, from the same place.  When these two
   -- disagreed the row showed GEN 1 FAITHFUL on a cartridge that was about to
   -- fight under it -- which was true, and was the bug rather than the display.
-  local cur = game.save.options.ruleset
+  local cur = require("src.battle.RulesetDefaults").chosen(game)
               or require("src.battle.RulesetDefaults").defaultFor(game)
   for i, id in ipairs(ids) do
     if id == cur then return i end
@@ -319,6 +319,7 @@ local function buildRows(game)
         if #ids == 0 then return false end
         local i = rulesetIndex(g, ids)
         g.save.options.ruleset = ids[wrapIndex(i - 1 + dir, #ids) + 1]
+        g.save.options.rulesetChosen = true
         return true
       end },
     -- the port's own extra shiny roll; see SHINY_ODDS above
@@ -924,6 +925,8 @@ local function buildRows(game)
     end
     rows = merged
   end
+  -- Adventure Red's conveniences, right after TEXT SPEED's neighbours (src/world/ArQol.lua)
+  for i, row in ipairs(require("src.world.ArQol").optionRows()) do table.insert(rows, 1 + i, row) end
   return rows
 end
 

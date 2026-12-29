@@ -80,6 +80,11 @@ local V = ...
 local Budget=V.require("BuildBudget")
 
 local Gen3 = {}
+-- the secondaries Adventure Red draws its towns, routes and forests with
+Gen3.adventureRedOpen = {}
+for id in ("02D4AAC 02D4AC4 02D4ADC 02D4AF4 02D4B0C 02D4B24 02D4B3C 02D4B54 02D4B6C 02D4B84 02D4B9C 02D4DC4 02D507C 02D504C 02D5064"):gmatch("%x+") do
+  Gen3.adventureRedOpen[id] = true
+end
 
 -- 16x16 metatiles per sheet row -- Gen3Tiles.SHEET_COLS.  Read from the
 -- engine when it will answer and pinned here so a headless test needs no host.
@@ -744,6 +749,28 @@ local function spec()
   if specCache ~= nil and specBase == s and specConst == consts then
     return specCache
   end
+  -- ADVENTURE RED READS ITS OWN BEHAVIOUR TABLE, NOTHING ELSE.  Its rows are
+  -- generated from the patched ROM's raw bytes (tools/adventure_red/voxel/
+  -- gen_behaviour_classes.lua); Emerald's rows and the FireRed overlay are
+  -- never merged in (user rule: no Emerald data or values in Adventure Red).
+  local okGV, GV = pcall(require, "src.core.GameVersion")
+  if okGV and GV.get and GV.get() == "adventure_red" then
+    local okA, ar = pcall(V.data, "gen3_behaviour_classes")
+    local merged = {}
+    for k, v in pairs(s) do merged[k] = v end
+    merged.behaviour = (okA and type(ar) == "table" and type(ar.behaviour) == "table")
+      and ar.behaviour or {}
+    -- ...AND ITS OWN METATILE PINS.  A raw meaning the importer folded to
+    -- 0x00 (Adventure Red's wooden signposts carry MB_SIGNPOST, which has no
+    -- cache slot) cannot be a behaviour row without reclassing all ordinary
+    -- ground, so the generator pins those metatiles by tileset name instead.
+    -- The shared table's own pins are keyed by Emerald/FireRed tileset names
+    -- and never match `adventure_red_*`, so they are dropped, not merged.
+    merged.metatiles = (okA and type(ar) == "table" and type(ar.pins) == "table")
+      and ar.pins or {}
+    specBase, specConst, specCache = s, consts, merged
+    return merged
+  end
   local frlg = consts.gen3FRLGBehaviours
   if type(frlg) ~= "table" then
     -- EMERALD, AND EVERY OTHER CARTRIDGE.  The same table object the data
@@ -1033,8 +1060,22 @@ function Gen3.forMap(map)
   local collisionCells = def.collisionCells
 
   local elevHeight, levels = nil, 0
+  local arFlat4 = false
   if elevationCells then
     elevHeight, levels = buildElevationRanks(elevationCells)
+    -- A FEW CELLS OF LEVEL 4 IN A ROOM ARE NOT A STEP: Adventure Red marks the floor round a bed or a counter so that a
+    -- person there is drawn over the furniture. Read as a course they stood floor cubes in 40 rooms and sank the beds.
+    -- Its real raised floors (the theatre, halls with a flight of stairs) have 50 cells and more; the rooms, 16 at most.
+    if elevHeight[4] and elevHeight[ELEV_DEFAULT] and tostring(def.tileset or ""):find("^TILESET_02D4BB4_") then
+      local okV, gv = pcall(require, "src.core.GameVersion")
+      if okV and gv.get and gv.get() == "adventure_red" then
+        local n = 0
+        for i = 1, #elevationCells do
+          if elevationCells[i] == 4 and (not collisionCells or collisionCells[i] == 0) then n = n + 1 end
+        end
+        if n <= 24 then elevHeight[4] = elevHeight[ELEV_DEFAULT]; arFlat4 = true end
+      end
+    end
   end
 
   local ctx = {
@@ -1197,10 +1238,64 @@ function Gen3.forMap(map)
     return (collisionCells[i] or 0) ~= 0
   end
 
+  -- ADVENTURE RED'S LOG BRIDGE: the patched ROM marks the deck cells of Viridian's river crossing elevation 4 (a level
+  -- of its own, walkable, with open ramp cells either end), not the cartridge's multi-level 15.  Outdoors an
+  -- unblocked elevation-4 cell is a deck, and reads as one.
+  local arDeck = nil
+  -- A PATCH OF LEVEL 4 OR 5 IN THE OPEN IS NOT A PLATFORM.  Adventure Red marks bits of level cave floor (round a hole, under
+  -- a bridge) with the next elevation so that people there are drawn over something.  A real shelf is walled in by rock and
+  -- entered by a stair; these patches run into the floor beside them on most sides, or continue the very same drawing.
+  local arPatch = nil
+  local function patches()
+    local out = {}
+    local gv = package.loaded["src.core.GameVersion"]
+    if not (gv and gv.get and gv.get() == "adventure_red") then return out end
+    local seen = {}
+    local function open(i) return not (collisionCells and (collisionCells[i] or 0) ~= 0) end
+    for i = 1, width * height do
+      local e = elevationCells[i]
+      if (e == 4 or e == 5) and not seen[i] and open(i) then
+        local comp, at, rim, ways, same = { i }, 1, 0, 0, 0
+        seen[i] = true
+        while comp[at] do
+          local j = comp[at]; at = at + 1
+          local x, y = (j - 1) % width, math.floor((j - 1) / width)
+          for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            local nx, ny = x + d[1], y + d[2]
+            local q = nx >= 0 and ny >= 0 and nx < width and ny < height and ny * width + nx + 1
+            if q and open(q) and elevationCells[q] == e then
+              if not seen[q] then seen[q] = true; comp[#comp + 1] = q end
+            else
+              rim = rim + 1
+              if q and open(q) then
+                ways = ways + 1
+                if ctx.metatileAt(x, y) == ctx.metatileAt(nx, ny) then same = same + 1 end
+              end
+            end
+          end
+        end
+        if ways * 2 >= rim or (ways >= 4 and same * 2 >= ways) then for _, j in ipairs(comp) do out[j] = true end end
+      end
+    end
+    return out
+  end
   function ctx.elevationAt(cx, cy)
     if not elevationCells then return nil end
     local i = indexOf(cx, cy)
-    return i and elevationCells[i] or nil
+    local e = i and elevationCells[i] or nil
+    if (e == 4 or e == 5) and not ctx.outdoor then
+      arPatch = arPatch or patches()
+      if arPatch[i] then return ELEV_DEFAULT end
+    end
+    if e == 4 then
+      if arFlat4 then return ELEV_DEFAULT end   -- (see where the levels are ranked)
+      if arDeck == nil then
+        local gv = package.loaded["src.core.GameVersion"]
+        arDeck = (gv and gv.get and gv.get() == "adventure_red") and ctx.outdoor and true or false
+      end
+      if arDeck and not (collisionCells and (collisionCells[i] or 0) ~= 0) then return ELEV_MULTI end
+    end
+    return e
   end
 
   -- --- the height field ---------------------------------------------------
@@ -1492,6 +1587,12 @@ function Gen3.forMap(map)
       if m ~= nil then
         local b = ctx.attributes(m)
         lift = (ctx.bridgeLift and ctx.bridgeLift[b]) or 1
+      end
+      -- Adventure Red's log bridge (a deck read from elevation 4, see elevationAt) lies on the banks it joins: the
+      -- logs ARE its height, so it takes no course of lift of its own
+      do
+        local i4 = indexOf(cx, cy)
+        if i4 and elevationCells and elevationCells[i4] == 4 then lift = 0 end
       end
       h = best + lift * COURSE
       -- A CAUSEWAY MAP measures everything from the drawing's own flat
@@ -2534,6 +2635,8 @@ function Gen3.forMap(map)
     -- ring test that demanded water on all twelve sides failed on exactly the
     -- rocks the report is about.  Outside the body there is no answer, so
     -- take none: the ring is what the MAP says around it.
+    local okGVr, GVr = pcall(require, "src.core.GameVersion")
+    local isAdventureRed = okGVr and GVr.get and GVr.get() == "adventure_red"
     local function waterCell(cx, cy)
       if cx < 0 or cy < 0 or cx >= width or cy >= height then return true end
       local m = ctx.metatileAt(cx, cy)
@@ -2549,7 +2652,15 @@ function Gen3.forMap(map)
       -- what is excluded is a cell the ROM names as something in particular
       -- (a ledge, a waterfall, a door), because that is not a rock.
       local bn = behaviourNames[ctx.attributes(m)]
-      if bn ~= nil and bn ~= "ground" and bn ~= "grass" then return false end
+      -- ADVENTURE RED: the LOWER ROW of a sea boulder (metatiles 325/326, 286/287)
+      -- is drawn against the sea and carries the sea's own behaviour byte, while
+      -- its upper row (317/318, 278/279) is MB_NORMAL.  The 2x2 test then failed
+      -- on every grey boulder -- 27 of N67's 43 -- which stayed a blocked-cell
+      -- slab wearing a square of tile-art water: the light-blue halos.  A
+      -- BLOCKED cell with water behaviour is a rock cell there; the water ring
+      -- test below still demands open sea around the group.
+      local seaRock = bn == "water" and isAdventureRed
+      if bn ~= nil and bn ~= "ground" and bn ~= "grass" and not seaRock then return false end
       local st = art.stats[m]
       -- drawn, and not foliage: a bush in a pond is still a bush
       return (st and st.solid > 0.4 and not st.leafy and not st.overhead)
@@ -3548,6 +3659,21 @@ function Gen3.forMap(map)
       blocked = (stB and stB.solid > 0.5) and true or false
     else
       blocked = ctx.blockedAt(cx, cy)
+      -- A WARP INDOORS IS WHERE YOU STEP, WHATEVER THE COLLISION BIT SAYS.
+      --
+      -- IN-GAME LOCATION: Adventure Red's opening scene, MAP_G04_N04 (15, 8):
+      -- a warp on a plain-grass metatile whose collision bit is set.  The
+      -- engine lets the player onto a warp cell, but the rule below reads a
+      -- blocked MB_NORMAL cell as "a wall wearing ground art" and stood a 16px
+      -- pale block in the middle of the meadow that the flat game never draws.
+      -- Indoors only, and never a door behaviour (a door rises with its wall).
+      -- Adventure Red only: FireRed's own interiors measured identical without it.
+      if blocked and not ctx.outdoor and ctx.warpCells()[cy * 8192 + cx]
+         and not doorBehaviour[ctx.attributes(m)]
+         and package.loaded["src.core.GameVersion"]
+         and package.loaded["src.core.GameVersion"].get() == "adventure_red" then
+        blocked = false
+      end
     end
     -- ELEV_MULTI IS THE CARTRIDGE SAYING "DECK", AND IT IS A FACT ABOUT
     -- THE CELL, NOT ABOUT THE METATILE.
@@ -3837,6 +3963,20 @@ function Gen3.forMap(map)
   -- Birth, Navel Rock) INDOOR -- so Faraway Island's jungle was meshed as a
   -- room: every tree on a dirt plinth a course over the path.
   if profile.outdoor ~= nil then ctx.outdoor = profile.outdoor and true or false end
+  -- ...and Adventure Red types two dozen town squares, gardens and shores INDOOR, so their houses, fences and gravestones
+  -- were walled up like a room's: the town and route tilesets say what they are (its caves use other secondaries).
+  if not ctx.outdoor and (def.mapType == "INDOOR" or def.mapType == "NONE") then
+    local prim, sec = tostring(def.tileset or ""):match("^TILESET_(%x+)_(%x+)$")
+    if (prim == "02D4A94" or prim == "08C7BF4") and Gen3.adventureRedOpen[sec] then
+      local okV, gv = pcall(require, "src.core.GameVersion")
+      if okV and gv.get and gv.get() == "adventure_red" then ctx.outdoor = true end
+    end
+  end
+  -- ...and Adventure Red types three of its houses ROUTE: the building tileset says what they are.
+  if ctx.outdoor and def.mapType == "ROUTE" and tostring(def.tileset or ""):find("^TILESET_02D4BB4_") then
+    local okV, gv = pcall(require, "src.core.GameVersion")
+    if okV and gv.get and gv.get() == "adventure_red" then ctx.outdoor = false end
+  end
   -- METATILE PINS, primary then secondary then the map: most general to most
   -- specific, each overlaying the last, the same order as the profile itself.
   local pins = nil
@@ -3853,6 +3993,12 @@ function Gen3.forMap(map)
   end
   if spec_ and spec_.map_metatiles then
     addPins(spec_.map_metatiles[ctx.mapName])
+  end
+  -- ...and tile 0 of Adventure Red's first tileset is DRAWN as sea: Cinnabar's bay is 2086 of them, and read as "nothing here" the sky
+  -- showed through it.
+  if tostring(def.tileset or ""):find("^TILESET_02D4A94_") then
+    local okV, gv = pcall(require, "src.core.GameVersion")
+    if okV and gv.get and gv.get() == "adventure_red" then addPins({ [0] = "water" }) end
   end
   ctx.pins = pins
   -- ...AND THE ART A TILESET CLAIMS AS A BUILDING'S OWN.

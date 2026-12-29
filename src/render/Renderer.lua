@@ -273,6 +273,62 @@ function Renderer:setWorldBounds(w, h)
   self.worldBoundsW, self.worldBoundsH = w, h
 end
 
+-- A black overlay the way the GBA blends it: BLDALPHA over black is
+-- floor(v5 * evb / 16) on each 5-bit channel of what is under it, then the
+-- hardware's 5-to-8-bit expansion.  Drawing a translucent black rectangle
+-- instead blends in 8-bit float and comes out 2-7 levels brighter in the
+-- Adventure Red inner-voice panel (Phase 10, measured against the cartridge).
+-- It reads the finished WORLD canvas, so it only applies where that canvas is
+-- 1:1 with the UI surface (Adventure Red's 240x160 field at FIT); anything
+-- else returns false and the caller draws its rectangle as before.
+local dimShader
+function Renderer:quantDimWorld(x, y, w, h, evb)
+  local wc = self.worldCanvas
+  if not wc or wc:getWidth() ~= 240 or wc:getHeight() ~= 160 then return false end
+  if dimShader == nil then
+    local ok, sh = pcall(love.graphics.newShader, [[
+      extern float evb;
+      vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+        vec4 p = Texel(tex, tc);
+        vec3 n = floor(floor(p.rgb * 31.0 + 0.5) * evb / 16.0);
+        vec3 k = floor(n * 255.0 / 31.0 + 0.5);
+        return vec4((k + 0.25) / 255.0, p.a);
+      }
+    ]])
+    dimShader = ok and sh or false
+  end
+  if not dimShader then return false end
+  if not self.dimTmp then
+    self.dimTmp = love.graphics.newCanvas(240, 160)
+    self.dimTmp:setFilter("nearest", "nearest")
+  end
+  x, y = math.max(0, math.floor(x)), math.max(0, math.floor(y))
+  w, h = math.min(240 - x, math.floor(w)), math.min(160 - y, math.floor(h))
+  if w <= 0 or h <= 0 then return true end
+  local prevCanvas, prevShader = love.graphics.getCanvas(), love.graphics.getShader()
+  local r, g, b, a = love.graphics.getColor()
+  local prevBlend, prevAlpha = love.graphics.getBlendMode()
+  local scx, scy, scw, sch = love.graphics.getScissor()
+  love.graphics.setScissor()
+  love.graphics.push("transform")
+  love.graphics.origin()
+  love.graphics.setBlendMode("replace", "premultiplied")
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.setCanvas(self.dimTmp)
+  love.graphics.draw(wc, 0, 0)
+  love.graphics.setCanvas(wc)
+  love.graphics.setShader(dimShader)
+  dimShader:send("evb", evb)
+  love.graphics.draw(self.dimTmp, love.graphics.newQuad(x, y, w, h, 240, 160), x, y)
+  love.graphics.setShader(prevShader)
+  love.graphics.pop()
+  love.graphics.setCanvas(prevCanvas)
+  love.graphics.setBlendMode(prevBlend, prevAlpha)
+  love.graphics.setScissor(scx, scy, scw, sch)
+  love.graphics.setColor(r, g, b, a)
+  return true
+end
+
 function Renderer:worldViewSize()
   local _, _, pw, ph = displayMetrics()
   local sp = Zoom.scale(self:fitScale())
@@ -281,6 +337,20 @@ function Renderer:worldViewSize()
   -- so unfloored FX/sprite math cannot phase-shimmer against the tile layer.
   if vw % 2 ~= 0 then vw = vw + 1 end
   if vh % 2 ~= 0 then vh = vh + 1 end
+  -- The Adventure Red slice is a GBA cartridge scene: its field camera is
+  -- 240x160 pixels at FIT.  The desktop fill calculation above would grow
+  -- that to 256x192 on a 1024x768 window, exposing object-event feet above
+  -- the native camera and making the result differ from the patched ROM.  Use
+  -- the active GBA UI surface as the viewport at FIT; explicit survey zoom
+  -- still keeps the wider view for connected-map inspection.
+  local okVersion, GameVersion = pcall(require, "src.core.GameVersion")
+  if okVersion and GameVersion.get() == "adventure_red"
+     and Zoom.offset == 0 then
+    local uw, uh = self:uiSize()
+    vw, vh = math.min(vw, uw), math.min(vh, uh)
+    if vw % 2 ~= 0 then vw = vw - 1 end
+    if vh % 2 ~= 0 then vh = vh - 1 end
+  end
   if Tilt.active() then
     local g = Tilt.viewGrowth()
     vw, vh = math.ceil(vw * g), math.ceil(vh * g)
@@ -344,6 +414,8 @@ function Renderer:beginFrame(transparent)
   -- fade in from white after a battle) -- covers the window, not just the
   -- 160x144 letterbox
   self.screenVeil = nil
+  -- Script fade under dialogue, redeclared by its live owner every frame.
+  self.sceneMatte = nil
   -- edge-anchored UI regions, re-declared by their elements each frame
   self.uiAnchors = nil
   -- last frame's trueColor rects and sprite redraws go before anything
@@ -479,6 +551,57 @@ function Renderer:beginWorldPass()
   PaletteFX.setPass("world")
   love.graphics.setCanvas(self.worldCanvas)
   love.graphics.clear(1, 1, 1, 1)
+end
+
+-- FireRed's field tint over the finished world picture: 1 TintPalette_GrayScale (08071544), 2 TintPalette_SepiaTone (080715F4).
+-- The 2D canvas goes through the cartridge's 5-bit steps; a pipeline's own picture (voxel) keeps its smooth shades and is
+-- copied first, since the pipeline may hand the same canvas over again next frame.
+local tintShader
+function Renderer:tintWorld(mode)
+  if tintShader == nil then
+    local ok, sh = pcall(love.graphics.newShader, [[
+      extern float sepia;
+      extern float steps;
+      vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+        vec4 p = Texel(tex, tc);
+        vec3 n = p.rgb * 31.0;
+        if (steps > 0.5) n = floor(n + 0.5);
+        float g = dot(n, vec3(76.0, 151.0, 29.0)) / 256.0;
+        if (steps > 0.5) g = floor(g + 0.001);
+        vec3 k = vec3(g);
+        if (sepia > 0.5) k = vec3(min(31.0, g * 307.0 / 256.0), g, g * 15.0 / 16.0);
+        if (steps > 0.5) k = (floor(floor(k + 0.001) * 255.0 / 31.0 + 0.5) + 0.25) / 255.0; else k = k / 31.0;
+        return vec4(k, p.a);
+      }
+    ]])
+    tintShader = ok and sh or false
+  end
+  if not tintShader then return end
+  self.tintTmp = self.tintTmp or {}
+  local prevCanvas, prevShader = love.graphics.getCanvas(), love.graphics.getShader()
+  local r, g, b, a = love.graphics.getColor()
+  local prevBlend, prevAlpha = love.graphics.getBlendMode()
+  local scx, scy, scw, sch = love.graphics.getScissor()
+  love.graphics.setScissor(); love.graphics.push("transform"); love.graphics.origin()
+  love.graphics.setBlendMode("replace", "premultiplied"); love.graphics.setColor(1, 1, 1, 1)
+  tintShader:send("sepia", mode == 2 and 1 or 0)
+  local function through(canvas, key, steps)
+    local w, h = canvas:getDimensions(); local tmp = self.tintTmp[key]
+    if not tmp or tmp:getWidth() ~= w or tmp:getHeight() ~= h then
+      if tmp then tmp:release() end
+      tmp = PixelCanvas.new(w, h, "nearest"); self.tintTmp[key] = tmp
+    end
+    tintShader:send("steps", steps); love.graphics.setCanvas(tmp); love.graphics.setShader(tintShader); love.graphics.draw(canvas, 0, 0)
+    return tmp
+  end
+  if self.worldOverride then
+    local tmp = through(self.worldOverride, "override", 0); tmp:setFilter(self.worldOverride:getFilter()); self.worldOverride = tmp
+  elseif self.worldCanvas then
+    local tmp = through(self.worldCanvas, "world", 1)
+    love.graphics.setShader(); love.graphics.setCanvas(self.worldCanvas); love.graphics.draw(tmp, 0, 0)
+  end
+  love.graphics.setShader(prevShader); love.graphics.pop(); love.graphics.setCanvas(prevCanvas)
+  love.graphics.setBlendMode(prevBlend, prevAlpha); love.graphics.setScissor(scx, scy, scw, sch); love.graphics.setColor(r, g, b, a)
 end
 
 function Renderer:endWorldPass()
@@ -1243,6 +1366,21 @@ function Renderer:endFrame(zones, worldZones)
     weather(ww / Ux, wh / Uy)
     love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
+  end
+
+  -- Script dialogue can sit above a held palette fade. Cover the final world
+  -- after weather and any renderer override, before readable UI is blitted.
+  -- Reset draw state here so a world callback cannot clip this window matte.
+  local matte = self.sceneMatte
+  if matte and matte[2] > 0 then
+    love.graphics.push("all")
+    love.graphics.origin()
+    love.graphics.setScissor()
+    love.graphics.setShader()
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(matte[1], matte[1], matte[1], matte[2])
+    love.graphics.rectangle("fill", 0, 0, ww, wh)
+    love.graphics.pop()
   end
 
   -- UI: anchored regions against their screen edges, the rest in the classic

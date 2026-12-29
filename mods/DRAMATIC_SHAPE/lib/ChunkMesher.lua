@@ -738,6 +738,7 @@ end
 local function runGeometry(map, bodyOnly, masks, sink, waterSink, stampsOnly)
   -- every BUILT mesh passes through here...
   recordBox(map)
+  if not stampsOnly and Structures.isLight(map.id) then Structures.invalidate(map.id) end
   local push = sink.push
   local waterPush = waterSink and waterSink.push or nil
   local tileset = map.tileset
@@ -2773,6 +2774,27 @@ local function runGeometry(map, bodyOnly, masks, sink, waterSink, stampsOnly)
     return scUV
   end
 
+  -- A SET PIECE IS KEPT OR DROPPED WHOLE.  Its quads carry `grp` (the piece).  In the full variant a piece
+  -- anchored in the body stays whole, and a BORDER piece (`grp.ring`: it stands outside the map) drops whole
+  -- when any of its quads touches a neighbour's body -- its crown overhangs its footprint, so the overhang
+  -- alone can lie over the neighbour.  Judged quad by quad, the quads clear of the mask stayed on the seam
+  -- as floating scraps of a border tree.
+  local grpInfo = {}
+  if not bodyOnly then
+    for _, q in ipairs(S.objectQuads) do
+      local g = q.grp
+      if g then
+        local info = grpInfo[g]
+        if not info then info = { over = false, touch = false }; grpInfo[g] = info end
+        local x0 = math.min(q[1][1], q[2][1], q[3][1], q[4][1])
+        local x1 = math.max(q[1][1], q[2][1], q[3][1], q[4][1])
+        local z0 = math.min(q[1][3], q[2][3], q[3][3], q[4][3])
+        local z1 = math.max(q[1][3], q[2][3], q[3][3], q[4][3])
+        if x1 > 0 and x0 < bw and z1 > 0 and z0 < bh then info.over = true end
+        if maskedClosed(x0, z0, x1, z1) then info.touch = true end
+      end
+    end
+  end
   if not stampsOnly then
   for _, q in ipairs(S.objectQuads) do
     Budget.tick()
@@ -2785,8 +2807,9 @@ local function runGeometry(map, bodyOnly, masks, sink, waterSink, stampsOnly)
     -- the edge keep-rules entirely: its eave legitimately overhangs the
     -- boundary plane into the neighbour's airspace, and no variant of
     -- the neighbour will ever draw that geometry
+    local gi = q.grp and grpInfo[q.grp]
     if q.own or outwardOnEdge(q, x0, z0, x1, z1)
-       or keepQuad(x0, z0, x1, z1) then
+       or (gi and (not q.grp.ring or not gi.touch)) or (not gi and keepQuad(x0, z0, x1, z1)) then
       push({ q[1], q[2], q[3], q[4] }, quadUV(q), groundShades(q, q.shade))
     end
   end
@@ -2996,6 +3019,10 @@ function ChunkMesher.bake(map, slot, masks)
   local waterSink = newSink()
   local okGeom, err = pcall(runGeometry, map, slot == "body", masks, sink, waterSink)
   if not okGeom then return false, tostring(err) end
+  if slot == "full" and not (masks and masks.variant) then   -- (first: a map whose mesh is there counts as done)
+    local okS, done, why = pcall(ChunkMesher.storeShape, map)
+    if not (okS and (done or why == "not this game")) then return false, "shape: " .. tostring(okS and why or done) end
+  end
   local okStore, stored = pcall(DiskCache.store, map, slot, masks, sink, waterSink)
   if not okStore then return false, tostring(stored) end
   return stored and true or false, stored and nil or "store declined"
@@ -3228,6 +3255,11 @@ local function loadCachedTerrain(job)
   -- one a cull most needs to cover
   recordBox(job and job.map)
   if not DiskCache or (job and job.rebuild) then return nil end
+  if DiskCache.loadShape and Gen3.mapIsGen3(job.map) and not Structures.known(job.id)
+     and DiskCache.has(job.map, job.slot, job.masks) then
+    local okS, S = pcall(DiskCache.loadShape, job.map)
+    if okS and S then Structures.adopt(job.id, S) end
+  end
   local okLoad, hit, terrain, water =
     pcall(DiskCache.load, job.map, job.slot, job.masks)
   if not okLoad or not hit then return nil end
@@ -3237,6 +3269,14 @@ end
 local function storeTerrain(job, sink, waterSink)
   if not DiskCache then return end
   pcall(DiskCache.store, job.map, job.slot, job.masks, sink, waterSink)
+end
+
+-- the small part of the analysis, beside the mesh (Adventure Red: no other game has a ready-made world yet)
+function ChunkMesher.storeShape(map)
+  if not (DiskCache and DiskCache.storeShape and V.require("AdventureRedSetPieces").active()) then return false, "not this game" end
+  local S = Structures.forMap(map)
+  if S.light then return false, "light" end
+  return DiskCache.storeShape(map, S, { arenaTops = V.require("BattleArena").extraTops(map, S) })
 end
 
 local function runJob(job)
@@ -3260,6 +3300,11 @@ local function runJob(job)
   -- its supporting map analysis is ready. Existing cache files are reusable;
   -- only the GPU upload/submission layout changes.
   local cachedTerrain, cachedWater = loadCachedTerrain(job)
+  -- a map whose analysis came off the disk has not carved its scenery yet; the first character drawn on it did, in one 20 to 40 ms frame
+  if cachedTerrain ~= nil and Gen3.mapIsGen3(map) and V.require("AdventureRedSetPieces").active() then
+    pcall(function() local ctx = Gen3.forMap(map); if ctx and ctx.sceneryAt then ctx.sceneryAt(0, 0) end end)
+    Budget.check()
+  end
   if cachedTerrain ~= nil then
     if (gen[job.id] or 0) ~= job.gen then
       if cachedTerrain and cachedTerrain.release then
@@ -3299,12 +3344,17 @@ local function runJob(job)
   -- synchronously on the first visible frame, bypassing this budget.
   local terrain,water=cachedTerrain,cachedWater
   if cachedTerrain == nil then
+    if not transaction and Structures.isLight(job.id) then
+      transaction=Structures.beginRebuild(job.id)
+      cleanup=Budget.own({release=function() transaction.release() end})
+    end
     local sink = newSink(map)
     local waterSink = newSink()
     runGeometry(map, job.slot == "body", job.masks, sink, waterSink)
     -- Persist BEFORE finish(): the sink still owns the raw stream, and
     -- writing it costs no GPU upload. A failed write is not a build failure.
     storeTerrain(job, sink, waterSink)
+    if job.slot == "full" and not (job.masks and job.masks.variant) then pcall(ChunkMesher.storeShape, map) end
     local mesh = sink.finish()
     water = waterSink.finish()
     if (gen[job.id] or 0) ~= job.gen then
@@ -3371,6 +3421,13 @@ function ChunkMesher.request(map, bodyOnly, masks, urgent, distance)
   job.drawable = c and (c.full or c.body) and true or false
   job.seamRefresh = c and c.stale and c.stale.seam or false
   return (c and c[slot]) or nil
+end
+
+-- Is this map still on its way: nothing to draw yet, and a build that has not given up?
+function ChunkMesher.awaiting(map)
+  if not map or ChunkMesher.pair(map, false) or ChunkMesher.pair(map, true) then return false end
+  local c = cache[map.id]
+  return not (c and c.full == false)
 end
 
 function ChunkMesher.pending()
