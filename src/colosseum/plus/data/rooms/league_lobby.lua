@@ -46,7 +46,8 @@ return {
             { -18, -124, 18, -120, s = "plate", tint = GOLD },                                                       -- the door's gold sill
             { -150, -40, -96, 40, s = "plate", tint = { 200, 214, 222 }, frame = { w = 2.5, h = 0.8, s = "band" } },  -- the healing counter's mat (west)
             { 96, -40, 150, 40, s = "plate", tint = { 222, 206, 176 }, frame = { w = 2.5, h = 0.8, s = "band" } },    -- the supply counter's mat (east)
-            { -40, -20, 40, 20, s = "plate", tint = GOLD, frame = { w = 2.5, h = 0.8, s = "band" } },                -- the statue's ring
+            { 60, 58, 116, 114, s = "plate", tint = GOLD, frame = { w = 2.5, h = 0.8, s = "band" } },                -- the statue's ring
+            { -126, 38, -78, 100, s = "carpet", tint = { 120, 150, 190 }, frame = { w = 2.5, h = 0.8, s = "band" } }, -- cpmap1: the waiting corner's rug (table + chairs), across from the statue
           } },
         rim = { w = 110, s = "band", face = "wall", tint = { 204, 190, 160 } },
         apron = { depth = 140, s = "floor", tint = { 190, 176, 150 } },
@@ -62,35 +63,26 @@ return {
     { id = "lb_clerk", char = 42, x = 146, y = 0, z = 0, f = 270, talk = "league.lb_clerk", name = "league.shop_name" },
     { id = "lb_vet", char = 29, x = -70, y = 0, z = 80, f = 90, talk = "league.lb_vet", name = "league.lb_vet_name" },
     { id = "lb_fan", char = 13, x = 66, y = 0, z = -70, f = 270, talk = "league.lb_fan", name = "league.lb_fan_name" },
-    { id = "lb_reporter", char = 23, x = 80, y = 0, z = 90, f = 180, talk = "league.lb_reporter", name = "league.lb_reporter_name" },
+    { id = "lb_reporter", char = 23, x = 66, y = 0, z = 36, f = 25, talk = "league.lb_reporter", name = "league.lb_reporter_name" },
   },
   triggers = {
     { id = "lb_in", x = 0, y = 0, z = 120, w = 60, d = 16, script = "league.lobby_in", walkIn = true, when = { flag = "league.lobby", is = false } },
     { id = "lb_great", x = 0, y = 0, z = -118, w = 26, d = 10, script = "league.great_door", uxHint = { icon = "hand" } },
-    { id = "lb_statue_look", x = 0, y = 0, z = 0, w = 84, d = 84, script = "league.lb_statue", uxHint = { icon = "look" } }, -- (league4: past the statue's r 30 collider, A reaches it from its rim)
-    { id = "lb_pc_fame", x = -130, y = 0, z = -50, w = 16, d = 22, script = "league.fame_terminal", uxHint = { icon = "look" }, when = { flag = "league.champion" } }, -- league6: the PC shows the HALL OF FAME records
+    { id = "lb_statue_look", x = 88, y = 0, z = 86, w = 72, d = 72, script = "league.lb_statue", uxHint = { icon = "clue" } }, -- coordfix lobbyclear: "look" is no ObjectHints icon, A never answered -- (league4: past the statue's r 30 collider, A reaches it from its rim)
+    { id = "lb_pc_fame", x = -130, y = 0, z = -50, w = 16, d = 22, script = "league.fame_terminal", uxHint = { icon = "clue" }, when = { flag = "league.champion" } }, -- league6: the PC shows the HALL OF FAME records
   },
   props = {
     -- WEST: the HEALING COUNTER (the nurse behind it, the machine), a terminal, waiting chairs
     { id = "lb_heal", piece = "furnish.pc_counter_white", x = -122, y = 0, z = -27, f = 90, scale = 0.9 },   -- (two wings, the nurse between - br4a: she stood inside one counter)
     { id = "lb_heal_n", piece = "furnish.pc_counter_white", x = -122, y = 0, z = 27, f = 90, scale = 0.9 },
-    -- br4a density (def walk 0.75): benches round the statue, cases and planters by the columns
-    { id = "lb_seat1", piece = "original2.stone_bench", x = -30, y = 0, z = 40, f = 0 },
-    { id = "lb_seat2", piece = "original2.stone_bench", x = 30, y = 0, z = 40, f = 0 },
-    { id = "lb_bust3", piece = "glasslab.statue", x = -26, y = 0, z = -34, f = 0, scale = 0.6 },  -- br4b (def walk 0.69)
-    { id = "lb_bust4", piece = "glasslab.statue", x = 26, y = 0, z = -34, f = 0, scale = 0.6 },
-    { id = "lb_case3", piece = "furnish.mart_case_pyrite", x = -86, y = 0, z = -70, f = 90, scale = 0.7 },
-    { id = "lb_case4", piece = "furnish.mart_case_pyrite", x = 104, y = 0, z = 64, f = 270, scale = 0.7 },
-    { id = "lb_case1", piece = "furnish.mart_case_pyrite", x = -76, y = 0, z = 10, f = 90, scale = 0.7 },
-    { id = "lb_case2", piece = "furnish.mart_case_pyrite", x = 76, y = 0, z = 10, f = 270, scale = 0.7 },
-    { id = "lb_plant5", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -72, y = 0, z = 58, f = 0, scale = 0.8 }, -- lobby1: from -76,50 (its pot 1 u off the west chair) -- lobby1
-    { id = "lb_plant6", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 72, y = 0, z = 58, f = 0, scale = 0.8 },  -- lobby1: mirrored -- lobby1
-    { id = "lb_plant7", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -76, y = 0, z = -40, f = 0, scale = 0.8 },
-    { id = "lb_plant8", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 76, y = 0, z = -40, f = 0, scale = 0.8 },
+    -- coordfix lobbyclear (user 2026-12-29: "the e4 room is pretty cluttered without a clear path to the entrance into the e4 ... adjust the room
+    -- remove some stuff"): the runner is open from the portal to the GREAT DOOR - the fountain statue moved off it to the south-east bay, its
+    -- benches, busts and palms gone; the display cases and ten of the fourteen palms gone, so both counters show from the door
     { id = "lb_pc", piece = "furnish.pc_terminal", x = -144, y = 0, z = -50, f = 90, scale = 0.9 },
     { id = "lb_chair1", piece = "furnish.pc_chair", x = -90, y = 0, z = 50, f = 0 },
     { id = "lb_chair2", piece = "furnish.pc_chair", x = -110, y = 0, z = 50, f = 0 },
     { id = "lb_table", piece = "furnish.pc_table", x = -100, y = 0, z = 76, f = 0, scale = 0.9 },
+    { id = "lb_plinth_w", piece = "original.badge_plinth", x = -142, y = 0, z = 70, f = 90 }, -- cpmap1: the west side by the entrance was bare next to the statue's
     -- EAST: the SUPPLY COUNTER, its stands
     -- user: "fix the mart's placement" - the wings stood out in the room (x 126, 20 u off the wall): now flush with the
     -- east wall (x 140 +- 14 to 154), the disc's own east-side orientation (f 0), the clerk in the gap between them
@@ -99,7 +91,7 @@ return {
     { id = "lb_goods1", piece = "furnish.mart_stand_white_a", x = 144, y = 0, z = -72, f = 270, scale = 0.75 },
     { id = "lb_goods2", piece = "furnish.mart_stand_white_b", x = 144, y = 0, z = 72, f = 270, scale = 0.75 },
     -- the middle: the CHALLENGERS' STATUE (a fountain on the runner), glass columns down both sides, banners by the door
-    { id = "lb_statue", piece = "realgam2.statue_fountain", x = 0, y = 0, z = 0, f = 180, scale = 1.6, coll = { "cyl", r = 19 } }, -- (league4 br4d: NOT sunk - its lower half is the basin, not a reflection) -- (user: the SUDOWOODO faces the entrance, south; user: "walk til I'm inside it" - the catalog's r 13 sat well inside the 38 u basin: r 19 = its rim)
+    { id = "lb_statue", piece = "realgam2.statue_fountain", x = 88, y = 0, z = 86, f = 180, scale = 1.6, coll = { "cyl", r = 19 } }, -- (league4 br4d: NOT sunk - its lower half is the basin, not a reflection) -- (user: the SUDOWOODO faces the entrance, south; user: "walk til I'm inside it" - the catalog's r 13 sat well inside the 38 u basin: r 19 = its rim)
     { id = "lb_col1", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.3, x = -50, y = -36, z = -80, f = 0 }, -- (user: the dark lower half is the tower's baked REFLECTION - Realgam's floor at the cut's y 41.5: sunk 27.5 x 1.3 below our floor)
     { id = "lb_col2", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.3, x = 50, y = -36, z = -80, f = 0 },
     { id = "lb_col3", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.3, x = -50, y = -36, z = -20, f = 0 },
@@ -116,7 +108,6 @@ return {
     { id = "lb_bust_w", piece = "glasslab.statue", x = -100, y = 0, z = -80, f = 0, scale = 0.7 },
     { id = "lb_bust_e", piece = "glasslab.statue", x = 100, y = 0, z = -80, f = 0, scale = 0.7 },
     { id = "lb_bench1", piece = "original2.stone_bench", x = -90, y = 0, z = 110, f = 0 },
-    { id = "lb_bench2", piece = "original2.stone_bench", x = 100, y = 0, z = 110, f = 0 },
     { id = "lb_palm_w", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -132, y = 0, z = 122, f = 0 }, -- lobby1: from -136,126 (fronds into the west wall) -- lobby1
     { id = "lb_palm_e", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 132, y = 0, z = 122, f = 0 },  -- lobby1 -- lobby1
     -- user: "no palm trees" (the corner pair sat out of frame) / "in the planters like Phenac": Phenac's own palm in its
@@ -130,14 +121,8 @@ return {
     -- Moved off the pillar rows to open floor (pot >= 6 u clear of every base, fronds clear of every pillar / bust):
     -- palm_1/2 from +-28,104 (pot 2.5 u off col7/8) to the south bays by the parapet; palm_5/6 from +-28,-98 and
     -- plant1/2 from +-28,-60 (fronds in col1/2, pots by the lamp stands / busts) to flank the side busts in the north bays
-    { id = "lb_palm_1", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -64, y = 0, z = 130, f = 0 }, -- lobby1
-    { id = "lb_palm_2", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 64, y = 0, z = 130, f = 0 },  -- lobby1
     { id = "lb_palm_5", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -74, y = 0, z = -102, f = 0 }, -- lobby1
     { id = "lb_palm_6", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 74, y = 0, z = -102, f = 0 },  -- lobby1
-    { id = "lb_plant1", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -126, y = 0, z = -102, f = 0 }, -- lobby1
-    { id = "lb_plant2", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 126, y = 0, z = -102, f = 0 },  -- lobby1
-    { id = "lb_palm_3", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -28, y = 0, z = 66, f = 0 },   -- (was an empty planter: Phenac's palm in it)
-    { id = "lb_palm_4", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 28, y = 0, z = 66, f = 0 },
     { id = "lb_glass_w", piece = "lights.glass_lamp", x = -30, y = 0, z = 134, f = 0 },
     { id = "lb_glass_e", piece = "lights.glass_lamp", x = 30, y = 0, z = 134, f = 0 },
   },

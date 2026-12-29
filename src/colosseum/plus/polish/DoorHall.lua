@@ -465,7 +465,8 @@ function M.draw3d(f, vp, view, opts)
   for _, e in ipairs(list) do
     local a, o = e.a, e.hall
     local far = (e.px - ct[1]) ^ 2 + (e.pz - ct[3]) ^ 2 > M.FAR * M.FAR
-    if not a.hidden and not far and M.inView(vp, e.px, (e.py or (o and o.y) or 0) + 11, e.pz) then
+    if not a.hidden and not a._sceneClearA and not far and M.inView( -- townfit4: a disc scene hides our buildings (polish/SceneClearA) - their doors stood alone in the picture
+vp, e.px, (e.py or (o and o.y) or 0) + 11, e.pz) then
       local front = false                     -- (seen from outside only: a door in the wall next to the camera keeps the game's clear pane, so it never hides Wes)
       if o and sh then
         local eu, ev = M.toLocal(o, ex, ez)
@@ -500,7 +501,8 @@ function M.draw3d(f, vp, view, opts)
       end
       M.inPass = true
       local ok, er
-      if e.leaves and front then ok, er = pcall(drawLeaves, e, vp, view, opts) elseif e.draw0 and o and M.FOLD[tostring(e.def.look.room) .. "/" .. tostring(e.def.look.set)] then ok, er = pcall(drawFolded, e, vp, view, opts) elseif e.draw0 and o then ok, er = pcall(drawFitted, e, vp, view, opts) elseif e.draw0 then ok, er = pcall(e.draw0, a, vp, view, opts) else ok = true end
+      if o and not front and o.nz > -0.5 then ok = true  -- (from behind: it stands in a wall; only a door in the wall by the camera shows its pane)
+      elseif e.leaves and front then ok, er = pcall(drawLeaves, e, vp, view, opts) elseif e.draw0 and o and M.FOLD[tostring(e.def.look.room) .. "/" .. tostring(e.def.look.set)] then ok, er = pcall(drawFolded, e, vp, view, opts) elseif e.draw0 and o then ok, er = pcall(drawFitted, e, vp, view, opts) elseif e.draw0 then ok, er = pcall(e.draw0, a, vp, view, opts) else ok = true end
       M.inPass = false
       if not ok then M.stats.drawErr = tostring(er) end
     end

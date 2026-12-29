@@ -55,7 +55,7 @@ return {
     { id = "lib_salv_barrels_cps3", file = "models/lib_salv_barrels_cps3.glb", title = "LIB-SALV3: fuel drums, one tipped, an oil stain" },
     { id = "lib_salv_lanterns_cps3", file = "models/lib_salv_lanterns_cps3.glb", title = "LIB-SALV3: a string of camp lanterns on three poles" },
     { id = "lib_salv_tarp_cps3", file = "models/lib_salv_tarp_cps3.glb", title = "LIB-SALV3: a tarp draped over stacked gear, tied down" },
-    { id = "lib_salv_strata_cps3", file = "models/lib_salv_strata_cps3.glb", title = "LIB-SALV3: an overhanging strata ledge with rubble" },
+    { id = "lib_salv_strata_cps3", file = "models/lib_salv_strata_cps3_cpm4.glb", title = "LIB-SALV3: an overhanging strata ledge with rubble" }, -- cpmodel4
     { id = "lib_salv_crystal_cps3", file = "models/lib_salv_crystal_cps3.glb", title = "LIB-SALV3: a fulgurite glass crystal cluster on a clinker base" },
     { id = "lib_salv_drift_cps3", file = "models/lib_salv_drift_cps3.glb", title = "LIB-SALV3: a wind-sculpted sand drift" },
     { id = "lib_salv_nestb_cps3", file = "models/lib_salv_nestb_cps3.glb", title = "LIB-SALV3: a SKARMORY nest of torn Aerie plates, cable and rods, two eggs" },

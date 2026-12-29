@@ -15,6 +15,10 @@
 local Cam = require("src.colosseum.plus.intro.CpiCam")
 local M = {}
 M.stats = { meshes = 0, shaderFails = 0, particles = 0 }
+-- droid604: OpenGL ES: every shader of the opening and the credits' montage in highp whoever plays them (the game's runtime has
+-- done this already; a player built on its own drew the ground and the lower picture black: fp16 squares of distances over 256 u).
+-- Does nothing on desktop GL or when it is on already.
+pcall(function() if love and love.graphics then require("src.colosseum.render.gfx.GfxEsPrecision").install() end end)
 local sin, cos, sqrt, pi, floor, min, max = math.sin, math.cos, math.sqrt, math.pi, math.floor, math.min, math.max
 
 local function compile(name, src)
@@ -126,7 +130,12 @@ vec4 position(mat4 tp, vec4 vp) {
 uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 ambTop; uniform vec3 ambBot; uniform vec3 eye;
 uniform vec3 fogCol; uniform float fogDen; uniform float alphaMul; uniform float emitMul;
 uniform vec3 pPos[4]; uniform vec3 pCol[4]; uniform float clipY; uniform vec3 tint;
+uniform LOVE_HIGHP_OR_MEDIUMP float cutZ; uniform LOVE_HIGHP_OR_MEDIUMP vec4 cutHole; uniform float cutLow; // cptc1: polish/CutAway1's hole round Wes (0 = none)
 vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 sc) {
+  if (cutZ > 0.0 && gl_FragCoord.z < cutZ) {
+    vec2 cq = (sc / love_ScreenSize.xy - cutHole.xy) * cutHole.zw; float cd = dot(cq, cq);
+    if (cq.y < cutLow && (cd < 0.75 || (cd < 1.0 && mod(floor(sc.x) + floor(sc.y), 2.0) < 0.5))) discard;
+  }
   if (vW.y < clipY) discard; // the desert floor is drawn by the sky pass: nothing shows below the sand
   vec3 n = normalize(vN);
   vec3 v = normalize(eye - vW);
@@ -172,6 +181,8 @@ function M.beginLit(env)
   for i = 1, 4 do local p = env.points and env.points[i]; pp[i] = p and p[1] or { 0, -9999, 0 }; pc[i] = p and p[2] or { 0, 0, 0 } end
   sh:send("pPos", unpack(pp)); sh:send("pCol", unpack(pc))
   sh:send("alphaMul", 1); sh:send("emitMul", 1); sh:send("clipY", env.clipY or -1e9)
+  local cu = env.cut -- cptc1
+  if sh:hasUniform("cutZ") then sh:send("cutZ", cu and cu[6] or 0); if cu then sh:send("cutHole", { cu[1], cu[2], cu[3], cu[4] }); sh:send("cutLow", cu[5]) end end
   return sh
 end
 M.IDENT = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }

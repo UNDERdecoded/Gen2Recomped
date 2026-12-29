@@ -91,6 +91,7 @@ return {
     { id = "e3_rock_a", piece = "desert.rock_pair_low", x = 70, y = 0, z = 10, f = 30, scale = 0.6 },
   },
   look = {
+    rails = { { -13.6, -96, 69.6, -144, gauge = 7.2, w = 1.0 } }, railTex = { room = "M2_out", mat = 7, px = { 912, 562, 110, 80 }, tile = 24 }, -- cprail1: rails on the dig cart's sleepers (they lay bare), out to the winch
     glows = { { -96, 30, -74, 22, c = { 1.0, 0.8, 0.5 }, a = 0.22 }, { 54, 30, -190, 22, c = { 1.0, 0.8, 0.5 }, a = 0.22 } },
     mist = { { 0, -60, 90, y = 2, c = { 0.55, 0.5, 0.45 }, a = 0.10 } },
   },

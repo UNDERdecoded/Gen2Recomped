@@ -51,7 +51,7 @@ local room = {
     { id = "tube", x = -100, y = 0, z = 106, w = 10, d = 5, script = "dh1.tube_down" },
   },
   obstacles = {
-    { id = "lab_sign", kind = "sign", x = -60, y = 0, z = 70, f = 0, look = "dh1.sign_lab", piece = "original3.village_sign" },
+    { id = "lab_sign", kind = "sign", x = -60, y = 0, z = 70, f = 0, look = "dh1.sign_lab", piece = "labkit.lab_sign" }, -- cpmodel2: the steel lab board (was the wooden village sign), same spot
   },
   npcs = {
     { id = "dh1_analyst", char = 31, x = 60, y = 0, z = 20, f = 270, trainer = "dh1.analyst", sight = 50, name = "dh1.analyst_name" },

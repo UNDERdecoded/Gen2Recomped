@@ -438,6 +438,7 @@ function F:update(dt)
   -- camera follow (smoothed)
   local tx, ty, tz = p.x, p.y + (self.camHeight or F.FIRST_CAMERA.height), p.z -- xd34s: a room's own look height (Xd34Cam)
   if self.camFollow7 then local X10 = package.loaded["src.xd.XdCut10"]; if X10 then tx, ty, tz = X10.target(self, tx, ty, tz) end end -- xdcut7: XD's follow camera (33.18 / 33.33 / 33.62; src/xd/XdCut10; Colosseum never sets it)
+  do local CE3 = package.loaded["src.colosseum.plus.polish.CamEdge3"]; if CE3 then tx, tz = CE3.hold(self, tx, tz) end end -- cpmap3: a + room's ends hold the camera (plus/polish/CamEdge3; disc rooms and XD: untouched)
   local c = self.camTarget
   local s = 1 - math.exp(-dt * 8)
   c[1], c[2], c[3] = c[1] + (tx - c[1]) * s, c[2] + (ty - c[2]) * s, c[3] + (tz - c[3]) * s
@@ -636,6 +637,7 @@ function F:draw3d(L)
   local before = g.getStats()
   local vp, view = self:camera(vw, vh)
   self.viewProj, self.viewMat = vp, view
+  if self._plusCut then require("src.colosseum.plus.polish.CutAway1").frame(self, vp, view, vw, vh) end -- cptc1: Heart of Orre sessions only (set by PlusField:inject): see-through round Wes when a roof / building hides him
   local opts = { flipY = -1, texMatrix = true, lights39 = self.lights39 } -- xd39o3: a scene file's lights (src/xd/Xd39Lights) for every character
   if self.room then
     self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = self.noCull, pass = require("src.colosseum.render.XluPass77").first(self), lights = self.lights39 }) -- xd39o3: + the scene file's lights (nil = as before) -- story77: opaque parts now, translucent after the actors (render/XluPass77)

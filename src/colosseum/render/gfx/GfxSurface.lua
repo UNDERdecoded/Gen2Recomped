@@ -472,6 +472,7 @@ local function mod(name) local m = mods[name]; if not m then m = require(name); 
 -- light-grout tiles read as raised tubes and the cobbles as cracked. Their surface depth (parallax, self-shadow and the
 -- bump normal all scale with ngSurfDt) x PLUS_DEPTH, light-grout maps (vote.light) x PLUS_LIGHT_GROUT on top. Disc rooms
 -- (Phenac itself) unchanged. Never 0: the relief stays on.
+Surf.PULL_KEEPS_DEPTH = true -- droid602 (Surf.bind)
 Surf.PLUS_DEPTH = 0.6
 Surf.PLUS_LIGHT_GROUT = 0.6
 function Surf.plusDepthK(st, vote)
@@ -569,7 +570,7 @@ function Surf.bind(sh, img)
     if kind == "water" and s.mat and st.look and st.look.copy and not st.look.copied then
       require("src.colosseum.render.gfx.GfxLook7").copyDepth(st)
     end
-    if kind == "water" and s.water == "ssr" and s.mat then love.graphics.setDepthMode("lequal", true) end
+    if kind == "water" and s.water == "ssr" and s.mat then love.graphics.setDepthMode("lequal", true); mod("src.colosseum.render.CmdlMesh")._zSet6 = true end -- droid60: + _zSet6 (the part loop's kept depth state is out of date)
   end
   if on == 1 and st and st.drawEnv then -- gfxperf2: COLOSSEUM+ rooms: the relief light gain and the bump normal share follow the same factor
     local pk = Surf.plusDepthK(st, vote)
@@ -585,6 +586,9 @@ function Surf.bind(sh, img)
     -- (and so do strips: textures under 32 texels across are trims / lines laid over a floor)
     local zk = (part and part.translucent) and 0 or 1
     if img and math.min(img:getDimensions()) < 32 then zk = 0 end
+    -- droid602: and what lies ON another surface with a depth pull (plus/zfight/ZBias: a runner, a mat, a band): its relief
+    -- (hundreds of times the pull) sank it into the league lobby's polished floor, which showed through in patches
+    if Surf.PULL_KEEPS_DEPTH and part and (part.zBias or 0) > 0 then zk = 0 end
     s1(sh, sc, "ngSurfZK", zk)
     -- (GfxPbr6.sendDraw's four sends, cached: ngMatP / ngMatQ vec4, ngMatR float, ngVote vec3)
     sv(sh, sc, "ngMatP", 4, P[1], P[2], P[3], P[4])

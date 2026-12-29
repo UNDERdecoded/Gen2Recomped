@@ -86,6 +86,7 @@ function M.newSession(host, req, opts)
   pcall(function() require("src.colosseum.plus.modelsplus.MpInstall3").install() end) -- modelsplus3: the rebuilt puzzle kinds + BuildKit fences / LegendLife birds + flags (plus/modelsplus)
   pcall(function() require("src.colosseum.plus.modelsplus.MpInstall4").install() end) -- modelsplus4: the rebuilt blob / bridge / ramp puzzle kinds, climb face, lift, belt, vent (plus/modelsplus)
   pcall(function() require("src.colosseum.plus.fx.FlameFx").install() end) -- flamefx1: flames from MOLTRES's head generators (plus/fx/FlameFx)
+  pcall(function() require("src.colosseum.plus.fx.FieldFx").install() end) -- cpfxp1: our field effects' painter (smash, push, flash, smoke, puzzles, landing dust, splashes)
   pcall(function() require("src.colosseum.plus.summon.SummonField").install(self) end) -- summon1: THE SUMMONING SIGNAL - tomes, the signal (an outpost buildable), summon battles, special eggs (plus/summon)
   pcall(function() require("src.colosseum.plus.enemycamp.EnemyCamp").install(self) end) -- camp1: the enemy camps' trainer levels follow the party (plus/enemycamp)
   if req.newGame then

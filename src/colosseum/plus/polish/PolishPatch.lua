@@ -206,6 +206,7 @@ local function aisle(pre, rows, extra)
   for i, r in ipairs(rows) do -- { piece, |x|, z, f (east one; the west one mirrored) , scale? }
     local x, z, f = r[2], r[3], r[4] or 0
     local ex = r[5] and { scale = r[5] } or nil
+    if r[1] == "realgam2.glass_pillar" then ex = { scale = 1.3, y = -36 } end -- cpmap1 (user: "the pillars darker parts are supposed to be under the floor"): sunk 27.5 x scale, 36 u stand
     out[#out + 1] = P(pre .. i .. "w", r[1], -x, z, (360 - f) % 360, ex)
     out[#out + 1] = P(pre .. i .. "e", r[1], x, z, f, ex)
   end
@@ -262,6 +263,21 @@ M.ROOMS["plus:i5_ridge"] = { tweak = function(rec)
   s.camH = 10
   g.sculpt = s
 end }
+
+-- cpfloor1: a floor whose picture was a WALL (the lab's upright girders with black gaps): laid flat and repeated it read as
+-- rows of squares. The lab stands on deck plates (a look knob: the record's floor picture only). gym2_yard's floor has the
+-- same fault but must come from Outskirt Stand's own rooms (tests/colosseum_plus9_test.lua): open
+local function floorOf(s)
+  return function(rec)
+    local g = rec.ground
+    if type(g) ~= "table" or type(g.dress) ~= "table" then return end
+    local d = {}
+    for k, v in pairs(g.dress) do d[k] = v end
+    d.floor = s
+    g.dress = d
+  end
+end
+M.ROOMS["plus:lq04_lab"] = M.ROOMS["plus:lq04_lab"] or { tweak = floorOf({ room = "M4_subway_B1", mat = 10, px = { 130, 386, 125, 125 }, tile = 40 }) }
 
 function M.apply(rec)
   pcall(function() require("src.colosseum.plus.polish.PolishSculpt").tag(rec) end) -- polish14: the room id on its ground (the sculpted rock's cover by room)

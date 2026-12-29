@@ -11,18 +11,20 @@ return {
   kind = "overlay",
   room = "D1_out",
   buildings = {
-    { id = "gym8", style = "realgam", kit = "shell_hall", wing = false, x = -128, y = 0, z = 200, f = 0, w = 44, d = 28, floors = 2, windows = 2,
-      sign = { w = 30, h = 8, y = 34 },
-      door = { stepIn = true, at = 0, to = { room = "plus:gym8_arena", entry = 1 }, when = GYM_OPEN },
+    -- townfit5: -128,200 f 0 -> 94,106 f 330: its door stood ON the way out (plane at z 210), walking to it opened the world map. Now in the
+    -- compound's open east yard, its back corner in the laser fence, its front to the gate; one floor, so the way to the yard's north end stays in view
+    { id = "gym8", style = "realgam", kit = "shell_hall", wing = false, x = 94, y = 0, z = 106, f = 330, w = 44, d = 28, floors = 1, windows = 2,
+      sign = false,
+      door = { stepIn = true, at = 0, to = { room = "plus:gym8_arena", entry = 1 }, when = GYM_OPEN, hole = 10 }, -- townfit5: hole (the fence runs behind it)
       parts = {
-        { piece = "original.gym_sign", x = -24, z = 24, f = 0 }, -- cpdoor1: clear of the doorway (was -18; the lamps were at its jambs, -10 / 10)
-        { piece = "original2.gym_emblem", x = 0, y = 50, z = 14.6, f = 0 },
+        { piece = "original.gym_sign", x = -31, z = 17, f = 0 }, -- cpdoor1: clear of the doorway (was -18; the lamps were at its jambs, -10 / 10)
+        { piece = "original2.gym_emblem", x = 0, y = 29.5, z = 14.6, f = 0 }, -- townfit5: on the one-storey front (was y 50)
         { piece = "lights.street_lamp", x = -13, z = 20, f = 0 },
         { piece = "lights.street_lamp", x = 13, z = 20, f = 0 },
         { piece = "original.badge_plinth", x = 18, z = 24, f = 0 },
       } },
   },
   npcs = {
-    { id = "sable", char = 50, x = -90, y = 0, z = 236, f = 270, talk = "hm_fly.talk_sable", name = "hm_fly.sable_name", when = { credits = true } },
+    { id = "sable", char = 50, x = 52, y = 0, z = 104, f = 315, talk = "hm_fly.talk_sable", name = "hm_fly.sable_name", when = { credits = true } },
   },
 }

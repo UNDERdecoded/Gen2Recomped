@@ -17,7 +17,7 @@
 -- plus/lava/LavaShape fill = "rock" through polish/PolishShape (umbral/E14Side applies it at content load), the land past the
 -- edges prologue/P1Backdrop's "canyon".
 local SAND = { room = "M1_out", mat = 1, px = { 746, 42, 84, 84 }, tile = 40 }
-local ROCK = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 56 }
+local ROCK = { room = "D2_valley_1", mat = 1, px = { 566, 20, 245, 300 }, tile = 64 } -- cpmap2: smooth weathered stone (Mt. Battle's valley walls, tinted sandstone below): the old dark red rubble picture read like the ground and hid the lanes
 local DIRT = { room = "M2_out", mat = 7, px = { 532, 498, 244, 116 }, tile = 64 }
 local DUST = { room = "D2_out", mat = 3, px = { 560, 10, 250, 400 }, tile = 52 }        -- postgame8: Mt. Battle's dust (grain, pebbles, tone) as the base
 local CRUST = { room = "D2_valley_1", mat = 1, px = { 566, 20, 245, 300 }, tile = 44 }   -- postgame8: the valley floor as a sun-baked HARDPAN crust
@@ -37,8 +37,9 @@ return {
     seatProps = true,
     kind = "canyon", x0 = -260, z0 = -450, x1 = 260, z1 = 350, wallH = 0.6,   -- postgame7: z0 -450 (was -370): an 80 u band of north cliff behind the camp
     dress = { floor = DUST, wall = ROCK, trim = ROCK, plate = DIRT },   -- postgame8: DUST (was the flat beige SAND)
+    landEdge = { h = { 60, 70 }, tint = { 255, 208, 164 }, cover = "dust", coverTint = { 214, 172, 132 }, seed = 56 }, -- cpmap2: sandstone cliffs (polish/LandEdge2)
     levels = {
-      { -260, -208, 260, -100, 20 },   -- T1: the snare terrace
+      { -260, -208, 260, -100, 20 },  -- T1: the snare terrace
       { -260, -450, 260, -250, 40 },   -- T2: the chief's camp (the band to T1 is the west stair and rock)
     },
     ramps = {
@@ -90,12 +91,12 @@ return {
     },
   },
   -- the land round the wash (prologue/P1Backdrop): the desert's red ground and a low ring of rock - no void past the edges
-  backdrop = { kind = "mesas", x0 = -260, z0 = -450, x1 = 260, z1 = 350, rim = 120, southTop = -2,   -- postgame8: umbral/WashBackdrop (banks in strata, the plain, mesas on the horizon)
+  backdrop = { land = true, --[[ cpmap2 ]] kind = "mesas", x0 = -260, z0 = -450, x1 = 260, z1 = 350, rim = 120, southTop = -2,   -- postgame8: umbral/WashBackdrop (banks in strata, the plain, mesas on the horizon)
     levels = { { -260, -208, 260, -100, 20 }, { -260, -450, 260, -250, 40 } } },
   shape = {
     cell = 6, fill = "rock", every = 3, tall = 84, low = 12,   -- (postgame9: crags 0 - a crag spire on the camera side boxed the zoomed camera in on a played save) (84: the north cliff stands over the camp, the land past it hidden from the scene cameras)
     crags = 0, seed = 563, run = 150,   -- (postgame9: `run` - LavaRock's face rises over 150 u, so a THIN rock tongue between two lanes stays low (it drew 77 u tall and walled the camera off a lane north of it); the deep north cliff still climbs)
-    rockTint = { 236, 200, 176 },
+    rockTint = { 255, 206, 160 }, -- cpmap2 (was 236, 200, 176)
     rockY = { { -260, -250, 260, -100, 20 }, { -260, -450, 260, -250, 40 } },
     open = { { 6, -100, 44, -50 }, { -190, -250, -140, -208 } },   -- the two stairs
     paths = {

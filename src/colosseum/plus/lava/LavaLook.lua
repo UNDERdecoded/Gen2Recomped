@@ -163,11 +163,14 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 #endif
 ]]
 -- lit vertex colour (steel, wheels, gauges); alpha < 1 marks EMISSIVE colour (not darkened by the ambient)
+local CUT = require("src.colosseum.plus.polish.CutAway1") -- townfit6: the hole round Wes (opened by deeplab/DeepLook for its shutters)
 local SH_SOLID = VS .. [[
 #ifdef PIXEL
+]] .. CUT.DECL .. [[
 uniform vec3 amb;
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
+]] .. CUT.HIT .. [[
     vec3 lit = color.rgb * (amb * 1.3 + vec3(0.30, 0.22, 0.18));
     vec3 c = mix(color.rgb, lit, step(0.999, color.a));
     return vec4(c, 1.0);

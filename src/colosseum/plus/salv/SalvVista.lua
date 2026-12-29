@@ -293,7 +293,7 @@ function M.env(st, f, vp)
   local spec = st.spec
   local room = st.rec and st.rec.plusRoom
   local clr = spec.fogCol or (room and room.ground and room.ground.clear) or { 0.8, 0.7, 0.6 }
-  return { vp = vp, eye = eye, flipY = -1, sunDir = norm(M.SUN), sunCol = spec.sunCol or { 1.0, 0.86, 0.66 }, ambTop = spec.ambTop or { 0.46, 0.46, 0.54 },
+  return { cut = require("src.colosseum.render.CmdlMesh").cut, --[[ cptc1: polish/CutAway1 ]] vp = vp, eye = eye, flipY = -1, sunDir = norm(M.SUN), sunCol = spec.sunCol or { 1.0, 0.86, 0.66 }, ambTop = spec.ambTop or { 0.46, 0.46, 0.54 },
     ambBot = spec.ambBot or { 0.34, 0.26, 0.2 }, fogCol = { clr[1], clr[2], clr[3] }, fogDen = spec.fogDen or 0.00042, points = {}, clipY = -1e9 }
 end
 

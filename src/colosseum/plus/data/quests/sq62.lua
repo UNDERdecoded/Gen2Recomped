@@ -36,7 +36,7 @@ return {
   offer = { flag = "e17.done" },
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "D1_out", x = 150, z = 250, label = "sq62.where" },
+  where = { room = "D1_out", x = 2, z = 186, label = "sq62.where" },
   giver = "florist",
   flags = { "florist", "miner", "weaver", "done" },
   speakers = {
@@ -45,9 +45,9 @@ return {
     weaver = { name = "weaver_name", npc = "sq62_weaver" },
   },
   steps = {
-    { id = "florist", text = "step_florist", flag = "florist", where = { room = "D1_out", x = 96, z = 250 } },
-    { id = "miner", text = "step_miner", flag = "miner", where = { room = "D1_out", x = 186, z = 256 } },
-    { id = "weaver", text = "step_weaver", flag = "weaver", where = { room = "D1_out", x = 214, z = 236 } },
+    { id = "florist", text = "step_florist", flag = "florist", where = { room = "D1_out", x = -8, z = 174 } },
+    { id = "miner", text = "step_miner", flag = "miner", where = { room = "D1_out", x = 12, z = 174 } },
+    { id = "weaver", text = "step_weaver", flag = "weaver", where = { room = "D1_out", x = -104, z = 174 } },
   },
   scripts = {
     talk_florist = function(p) owner(p, "florist") end,

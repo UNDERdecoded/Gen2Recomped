@@ -149,6 +149,7 @@ function SaveFileIO.importToSlot(source, version)
     return false, "could not write the imported save: " .. tostring(writeErr)
   end
   SaveData.setActiveSlot(version, slotId)
+  pcall(function() require("src.achievements.Gen15").markSave(version, save, "imported") end) -- ach1: casual
   return true, slotId
 end
 

@@ -129,6 +129,7 @@ function Game:load()
   pcall(function() require("src.core.DiscordPresence").init(self) end)
   BootTrace.mark("Game.load: DiscordPresence complete")
   pcall(function() require("src.online.discord.Discord").installGame(self) end) -- discord1: LINK > DISCORD, Social SDK
+  pcall(function() require("src.achievements.Gen15").installGame(self) end) -- ach1: achievements (src/achievements)
   -- The online screens' platform gate (src/ui/online/OnlineGate.lua): a
   -- device that cannot go online says so when LINK / a world / the GTS
   -- opens, the Switch asks about homebrew risk once, Windows gets a one-time

@@ -11,7 +11,7 @@ return {
   kind = "overlay",
   room = "D2_out",
   props = {
-    { id = "p6_trail_arch", piece = "desert.rock_arch", x = -91, y = 0, z = 80, f = 90, scale = 0.62, solid = false },
-    { id = "p6_trail_lamp", piece = "lights.barrel_lantern", x = -78, y = 0, z = 106, f = 0 },
+    { id = "p6_trail_arch", piece = "desert.rock_arch", x = -91, y = 0, z = 25, f = 90, scale = 0.62, solid = false }, -- townfit5: with the trail's mouth
+    { id = "p6_trail_lamp", piece = "lights.barrel_lantern", x = -76, y = 0, z = 36.5, f = 0 },
   },
 }

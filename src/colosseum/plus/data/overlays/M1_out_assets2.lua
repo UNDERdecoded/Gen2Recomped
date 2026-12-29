@@ -21,13 +21,15 @@ return {
     -- townfit3: off the ring road for good (it left 10 u of a 49-55 u way, stood on one of the town's palm planters and over the
     -- canal): on the upper terrace's west lawn beside the stadium walk, facing the camera; no lane loses width (the west nook
     -- at -120,78 was tried: a town roof hides Wes there)
-    { id = "gym4", style = "phenac", kit = "shell_hall", wing = false, x = -91, y = 33, z = -167, f = 0, w = 30, d = 22, floors = 2, windows = 1, -- townfit3
+    { id = "gym4", style = "phenac", kit = "shell_hall", wing = false, x = -96.8, y = 33, z = -162.5, f = 15, w = 28, d = 20, floors = 2, windows = 1, -- townfit3
+      -- townfit4 (was -91,-167 facing 0, 30 x 22): turned a little and away from the palm, so the walking camera sees the whole door,
+      -- frame and lamps past the town house's corner; the terrace wall runs through its back only (hole: the doorway ends before it)
       sign = { w = 24, h = 8, y = 32 },
-      door = { stepIn = true, at = 0, to = { room = "plus:gym4_pumps", entry = 1 }, when = GYM_OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym4_pumps", entry = 1 }, when = GYM_OPEN, hole = 10 }, -- townfit4: hole
       parts = {
-        { piece = "original2.gym_emblem", x = 0, y = 44, z = 11.6, f = 0 }, -- townfit3: z 13.6 (22 deep now); the standing gym sign is gone (the sign band and the emblem name the hall)
-        { piece = "lights.glass_lamp", x = -11, z = 13, f = 0 }, -- townfit3: tight to the front (was 10 / 18)
-        { piece = "lights.glass_lamp", x = 11, z = 13, f = 0 }, -- townfit3
+        { piece = "original2.gym_emblem", x = 0, y = 44, z = 10.6, f = 0 }, -- townfit4: 20 deep now -- townfit3: z 13.6 (22 deep now); the standing gym sign is gone (the sign band and the emblem name the hall)
+        { piece = "lights.glass_lamp", x = -11, z = 12, f = 0 }, -- townfit3: tight to the front (was 10 / 18) -- townfit4
+        { piece = "lights.glass_lamp", x = 11, z = 12, f = 0 }, -- townfit3 -- townfit4
       } },
     -- the Canal Terrace gate (the south plaza's west rim, facing the fountain): a Phenac arch with the city's door panel
     -- polish5 (user 2026-12-18: "just a lone door with no building around the entrance"): the arch's free-standing door

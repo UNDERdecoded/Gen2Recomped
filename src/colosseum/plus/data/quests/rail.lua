@@ -40,7 +40,7 @@ return {
   offer = OPEN,
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "M2_out", x = -20, z = 100, label = "rail.where" },
+  where = { room = "M2_out", x = 4, z = 150, label = "rail.where" }, -- cprail1: HOLT's spot (was -20,100, before the office moved)
   giver = "holt",
   flags = { "asked", "cleared", "done", "riding", "hijack", "hijack_on", "last_hijack", "nitro", "first_ride", "welcomed", "view_seen" }, -- cpol2: view_seen (RailScript: the train watched from outside once)
   speakers = {
@@ -55,7 +55,7 @@ return {
   },
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "plus:lq03_depot", x = -90, z = 92 } },
-    { id = "clear", text = "step_clear", flag = "done", where = { room = "M2_out", x = -20, z = 100 } },
+    { id = "clear", text = "step_clear", flag = "done", where = { room = "M2_out", x = 4, z = 150 } }, -- cprail1
   },
   -- IRONHOLLOW RAIL DEPOT: the line's office by the yard (no edit to the depot's file)
   roomAdds = {

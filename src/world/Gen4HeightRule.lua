@@ -184,6 +184,12 @@ function R.gen5Blocks(map, mover, tx, ty)
   -- own code (Gen5DragonGym), not by fixed heights -- the zones the importer
   -- keeps the layers of apart (Gen5Field.LAYERS_APART)
   if R.GEN5_MOVING[tonumber(def.header) or -1] then return false end
+  -- a tile with two floors: the one nearest the mover's own height (Gen5StackFloors) -- bwsf1
+  local stack = def.gen5Stack
+  if stack then
+    local says = require("src.world.Gen5StackFloors").blocks(stack, mover, tx, ty)
+    if says ~= nil then return says end
+  end
   local slopes = def.gen5SlopeTiles or {}
   local fk, tk = mover.cellX .. "," .. mover.cellY, tx .. "," .. ty
   if slopes[fk] or slopes[tk] then return false end

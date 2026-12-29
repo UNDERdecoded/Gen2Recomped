@@ -32,12 +32,13 @@ return {
       { 70, -50, 170, -28, 40 },                        -- and one from the east
       { -170, -182, -16, -160, 50 }, { 16, -182, 170, -160, 50 },   -- the NARROWS (the rock in the gap)
     },
-    blocks = { { -150, -130, -90, -70 } },              -- the lava pool
+    floorTint = { 150, 152, 162 }, -- cpmap2: cooled basalt underfoot, the red stays in the walls and the lava
+    blocks = { { -164, -140, -84, -64 }, { -158, 92, -92, 168 } }, -- the lava pool -- cpmap2: wider, and a second one in view of the way in
     levels = { { 100, 90, 170, 200, 16 } },             -- the east ledge
     ramps = { { 64, 120, 100, 150, 0, 16, axis = "x" } },
     clear = { 0.06, 0.03, 0.025 },
     light = { amb = { 0.42, 0.36, 0.33 }, inf = { { 0.2, 0.9, 0.3, 0.46, 0.38, 0.32 } },
-      pts = { { -120, 10, -100, 1.0, 0.45, 0.15, k = { 1, 0.006, 0.0002 } }, { 0, 30, 190, 0.6, 0.5, 0.4, k = { 1, 0.006, 0.0002 } } } },
+      pts = { { -120, 10, -100, 1.0, 0.45, 0.15, k = { 1, 0.006, 0.0002 } }, { -122, 14, 130, 1.0, 0.45, 0.15, k = { 1, 0.006, 0.0002 } }, --[[ cpmap2 ]] { 0, 30, 190, 0.6, 0.5, 0.4, k = { 1, 0.006, 0.0002 } } } },
     terrain = {
       surfaces = { rock = ROCK, bank = { room = "D2_magma_1", mat = 1, px = { 816, 340, 208, 150 }, tile = 40 },
         ash = { room = "D2_magma_1", mat = 1, px = { 566, 20, 240, 300 }, tile = 36 } },
@@ -58,11 +59,12 @@ return {
     },
   },
   fx = {
-    lava = { { -150, -130, -90, -70, 0, flow = { 1, 0.3, 0.4 } } },
+    lava = { { -164, -140, -84, -64, 0, flow = { 1, 0.3, 0.4 } }, { -158, 92, -92, 168, 0, flow = { 0.3, 1, 0.3 } } }, -- cpmap2
     vents = { { -100, 0, -60 }, { 120, 16, 180, dark = true } },
     embers = 6,
     haze = { 1, 0.4, 0.15, 0.035 },
   },
+  look = { cam = { dist = 205, pitch = 0.64 } }, -- cpmap2
   doors = {
     { id = "cave_out", x = 0, y = 0, z = 242, r = 10, to = { room = "plus:cinderstep", entry = 9 } },
     { id = "to_cave2", x = 0, y = 0, z = -214, r = 10, to = { room = "plus:cinder_cave2", entry = 1 } },

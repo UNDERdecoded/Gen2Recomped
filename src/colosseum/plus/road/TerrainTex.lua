@@ -176,6 +176,7 @@ function TT.image(k)
   local i = TT._img[k]
   if i then return i end
   if k == 7 and require("src.colosseum.plus.road.Foliage1").ON then i = require("src.colosseum.plus.road.Foliage1").image(TT.imageData(k)); TT._img[k] = i; return i end -- foliage1: coverage-kept mip levels, clamped
+  if TT._data[k] == nil then i = require("src.colosseum.plus.polish.FloorTex2").image(TT, k); if i then TT._img[k] = i; return i end end -- cpfloor2: the wide GPU-painted pictures (polish/FloorTex2)
   i = love.graphics.newImage(TT.imageData(k), { mipmaps = true })
   i:setFilter("linear", "linear")
   pcall(i.setMipmapFilter, i, "linear")
@@ -222,7 +223,8 @@ require("love.filesystem")
 pcall(require, "love.timer")
 local ok, err = pcall(function()
   local TT = require("src.colosseum.plus.road.TerrainTex")
-  for k = 1, 7 do out:push({ k = k, data = TT.imageData(k) }) end -- polish5: + kind 5 snow; offroad1: + kind 6 grass; offroad3: + 7 cover
+  local wide = require("src.colosseum.plus.polish.FloorTex2").ON -- cpfloor2: 1-6 are painted on the GPU when first drawn (polish/FloorTex2)
+  for k = 1, 7 do out:push({ k = k, data = (k == 7 or not wide) and TT.imageData(k) or nil }) end -- polish5: + kind 5 snow; offroad1: + kind 6 grass; offroad3: + 7 cover
   local okB, BF = pcall(require, "src.colosseum.plus.road.RoadBiomeFx")
   if okB and BF.decalData then out:push({ k = "decal", data = BF.decalData() }) end
   if okB and BF.noiseData then out:push({ k = "noise", data = BF.noiseData() }) end

@@ -643,6 +643,11 @@ end
 -- multiplied into the vertex colours when the mesh is built; re-baking a mesh
 -- that still carries dawn's colours at noon would change nothing.
 function Gen4Ground:applyLight()
+  -- BLACK / WHITE: the shader lights the meshes, by the clock (Gen5Light); nothing is baked, so no band to change -- bwlight1
+  if self.def and self.def.gen5 then
+    self.shade, self.lightBand, self.nightness = nil, 0, require("src.render.Gen5Light").nightness(self.def)
+    return
+  end
   local now = os.date("*t")
   local shade, template, index =
     Gen4Shade.forMap(self.arealight, self.lightMember, now.hour, now.min)
@@ -1116,6 +1121,27 @@ function Gen4Ground:animationsFor(index, archive)
   return list, images
 end
 
+-- BLACK / WHITE'S DEAD VERTEX COLOURS.  -- bwsf2
+-- Reported from play: Castelia's streets and buildings drew mostly black, day
+-- and night. Their display lists set a near-black COLOR and then a NORMAL
+-- before every vertex, and the DS replaces the first by what the lights make
+-- of the second. READ from all 649 chunks and every building: a shape whose
+-- material has a light on takes its colour from the NORMAL alone, with not
+-- one exception; those with none on have only COLOR, their baked light. This
+-- port has no area light for these games yet (/a/0/6/1 is not imported), so
+-- the lit ones draw as their pictures are, like all the lit shapes that
+-- stored no colour. A cache too old to carry the light mask is left as it was.
+Gen4Ground.PACKED_DEAD = true
+-- ...and lit by the map's own light where the import has it: the material's colours (Gen5Light.material), or nil -- bwlight1
+function Gen4Ground.gen5Lit(def, shape)
+  if not (shape.mat and Gen4Ground.packedDead(def, shape)) then return nil end
+  local Light = require("src.render.Gen5Light")
+  return Light.lights(def) and Light.material(shape.mat) or nil
+end
+function Gen4Ground.packedDead(def, shape)
+  return Gen4Ground.PACKED_DEAD and def and def.gen5 and (tonumber(shape.lights) or 0) > 0 or nil
+end
+
 -- ONE BUILDING, by its member index.  `false` is cached for a model that does
 -- not resolve, so a chunk with fifty copies of a broken model asks once.
 -- `archive` names WHICH archive `index` belongs to.  Absent means the buildings,
@@ -1188,6 +1214,8 @@ function Gen4Ground:building(index, archive)
       -- decoder's resting normal lit them by the map's light at about half
       -- brightness. (Buildings keep deciding from their vertex colours.)
       unlit = field and s.unlit or nil,
+      gen5Lit = Gen4Ground.gen5Lit(self.def, s), -- bwlight1
+      packedDead = Gen4Ground.packedDead(self.def, s), -- bwsf2
     }
   end
   if #shapes == 0 then
@@ -1631,6 +1659,8 @@ function Gen4Ground:modelFor(land)
         unlit = s.unlit,
         -- the material's light mask (Gen4ModelPack `lights`, Gen4Shade)
         lights = s.lights,
+        gen5Lit = Gen4Ground.gen5Lit(self.def, s), -- bwlight1
+        packedDead = Gen4Ground.packedDead(self.def, s), -- bwsf2
       }
     end
   end
@@ -1652,7 +1682,13 @@ function Gen4Ground:modelFor(land)
   end
   -- the round walls of Celestial Tower are drawn from inside only (Gen5TowerStairs.CULL) -- bwcel1
   local cull = self.def and self.def.gen5TowerFloor and require("src.world.Gen5TowerStairs").CULL or nil
-  return Gen4Model.new({ name = ("chunk%d"):format(land), cullFaces = cull,
+  -- ...and those the turning view of a rail map stands behind (Gen5RailCamera.CULL) -- bwsf1
+  local twoSided
+  if not cull and self.def and self.def.gen5Rail then
+    local RC = require("src.world.Gen5RailCamera")
+    if RC.ENABLED and RC.CULL[tonumber(self.def.header) or -1] then cull, twoSided = "back", RC.bothSides end
+  end
+  return Gen4Model.new({ name = ("chunk%d"):format(land), cullFaces = cull, twoSided = twoSided,
                          posScale = record.posScale, shapes = shapes,
                          -- WHERE THE CHUNK'S SHAPES STAND.
                          --
@@ -2201,9 +2237,11 @@ function Gen4Ground:livePass(camX, camY, vw, vh, yCut)
                 end
               end
               if not skip then
+                Gen4Model.placeTurn = object.rotY -- bwlight1
                 building:draw(Gen4Model.multiply(mvp, placement(object)),
                               self:oneShotPose(object, building),
                               mats, cut, spread)
+                Gen4Model.placeTurn = nil -- bwlight1
               end
             end
           end
@@ -2678,6 +2716,7 @@ function Gen4Ground:drawFree(vw, vh)
   -- (every projection this frame is asked at `tw`/`th`; see Gen4View)
   view.pixelScale = scale
   local vp = view:matrix(tw, th)
+  do local lx, ly, lz = view:forward() Gen4Model.lookWay = { lx, ly, lz } end -- bwlight1: for the light's shine (Gen5Light)
   -- THE DS'S DEPTH FOG (Gen4DepthFog), on this pass's own projection
   do
     local cfg = (view.mode == "field3d") and view.config or nil
@@ -2744,9 +2783,11 @@ function Gen4Ground:drawFree(vw, vh)
                 print("[bounds] placement " .. table.concat(pl, ","), "chunk", cx, cy)
               end
               Gen4Model.drawTint = object.live and object.live.tint or nil
+              Gen4Model.placeTurn = object.rotY -- bwlight1: the light falls on a turned building from the same side
               building:draw(Gen4Model.multiply(mvp, placement(object)),
                             self:oneShotPose(object, building),
                             mats, nil, nil)
+              Gen4Model.placeTurn = nil -- bwlight1
               Gen4Model.drawTint = nil
             end
           end
@@ -3220,7 +3261,19 @@ function Gen4Ground:freeEntity(mapX, mapY, camX, camY, rise, draw, depthLift, po
     local k = 1 - math.min(1, pose.dark)
     g.setColor(dr * k, dg * k, db * k, da)
   end
+  -- BLACK / WHITE'S HOUR ON THE CHARACTER (Gen5Light.people) -- bwlight1
+  local hr, hg, hb, ha
+  if self.def and self.def.gen5 then
+    local Light = require("src.render.Gen5Light")
+    local now = Light.now()
+    if now then
+      hr, hg, hb, ha = g.getColor()
+      local lr, lg, lb = Light.people(now, self.view3d and self.view3d.mode == "field3d" and Gen4Model.lookWay or nil)
+      g.setColor(hr * lr, hg * lg, hb * lb, ha)
+    end
+  end
   draw()
+  if hr then g.setColor(hr, hg, hb, ha) end -- bwlight1
   if dr then g.setColor(dr, dg, db, da) end
   g.pop()
   if fogShader then fogShader:send("spriteFog", { 0, 0, 0, 0 }) end
@@ -4363,6 +4416,19 @@ function Gen4Ground:draw(camX, camY, vw, vh)
   -- pass: it picks its own chunks (around the camera, not around a viewport
   -- rectangle) and it is the one caller that does not want the height spread.
   if self.view3d and self.view3d:isFree() and not self.liveOff then
+    -- on Celestial Tower's stairs the view turns with the climb (Gen5TowerStairs.angles) -- bwsf1
+    local View = require("src.render.Gen4View")
+    local flight = self.def and self.def.gen5TowerFlight
+    local turned = flight and require("src.world.Gen5TowerStairs").angles(flight, self.view3d.config)
+    if not turned and self.def and self.def.gen5Rail and self.view3d.mode == "field3d" then -- every other rail: Gen5RailCamera
+      local RC = require("src.world.Gen5RailCamera")
+      local p = RC.player
+      if p and p.px then
+        turned = RC.angles(self.def, self.view3d.config, p, self:groundY(p.px + (p.shiftPx or 0) + 8, p.py + 8))
+      end
+    end
+    if turned then View.surfaceAngles = turned
+    elseif View.surfaceAngles and (View.surfaceAngles.stairs or View.surfaceAngles.turns) then View.surfaceAngles = nil end
     -- PLACE IT FROM THE CAMERA WE ALREADY HAVE, when nothing else has.
     --
     -- `camX/camY` is the viewport's corner and the overworld keeps the player
@@ -5057,6 +5123,14 @@ function Gen4Ground:heightAtPixel(px, py)
     local h = require("src.world.Gen5TowerStairs").heightAt(flight, tonumber(px) or 0, tonumber(py) or 0)
     if h then return h end
   end
+  -- Village Bridge's deck, the League's ramps (Gen5RailFloors) -- bwvb1
+  local floorHook = self.def and self.def.gen5HeightHook
+  local floorY = floorHook and floorHook(tonumber(px) or 0, tonumber(py) or 0)
+  if floorY then return floorY end
+  -- the second floor of a tile that has two, for whoever is on it (Gen5StackFloors) -- bwsf1
+  local stack = self.def and self.def.gen5Stack
+  local secondY = stack and stack.live and require("src.world.Gen5StackFloors").heightAt(stack, tonumber(px) or 0, tonumber(py) or 0)
+  if secondY then return secondY end
   local ramp = self.def and self.def.gen5SlopeTiles and self:bwSlopeHeight(tonumber(px) or 0, tonumber(py) or 0)
   if ramp then return ramp end
   local list = self:heightsAtPixel(px, py)

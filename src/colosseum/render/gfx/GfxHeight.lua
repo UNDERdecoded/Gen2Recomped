@@ -328,6 +328,7 @@ end
 
 -- ---- temporary canvases (pooled by size, dropped when the queue has been empty a while) ----------
 local pool = {}
+local poolMB, poolSize = 0, nil -- droid602: what the pool holds; the map size it was last used for
 local idleFrames = 0
 local function tmpFormat()
   local ok, f = pcall(love.graphics.getCanvasFormats, true)
@@ -345,12 +346,28 @@ local function tmp(name, w, h, wrapS, wrapT)
     c = made
     c:setFilter("nearest", "nearest")
     pool[key] = c
+    poolMB = poolMB + w * h * (fmt == "rgba16f" and 8 or 4) / 1048576 -- droid602
   end
   pcall(c.setWrap, c, wrapS, wrapT)
   return c
 end
 function H.releasePool()
   for k, c in pairs(pool) do pcall(c.release, c); pool[k] = nil end
+  poolMB, poolSize = 0, nil -- droid602
+end
+-- droid602 (CPLUS-MODELS-3's report: ~690 MB more texture memory after some room loads, GLES and desktop alike): one 2048 x
+-- 2048 map took nine full-size work canvases of 32 MB and their halving chains, every other map size its own set, and all
+-- of it stayed until the queue had been empty for 120 frames. TIGHT: a map takes six (H.build: a canvas is used again once
+-- its content was read for the last time - the same passes in the same order, the same map); another size's set is dropped
+-- first once more than POOL_MB is held; a set over POOL_MB goes after POOL_IDLE empty frames.
+H.TIGHT = true
+H.POOL_MB = 48
+H.POOL_IDLE = 6
+function H.poolMB() return poolMB end
+local function poolFor(w, h)
+  local size = w .. "x" .. h
+  if H.TIGHT and poolSize and poolSize ~= size and poolMB > H.POOL_MB then H.releasePool() end
+  poolSize = size
 end
 
 -- the map size for an image: its own size, the long side capped; an image at
@@ -387,6 +404,7 @@ local function tableFor(kind) return (kind == "detail" and H.dmaps) or (kind == 
 -- the map record of an image, or nil (queued: ready in a later frame);
 -- kind = "groove" (rooms, stages, props) or "detail" (people, POKeMON);
 -- owner = the screen (its cache: the disk cache)
+H.NATIVE = setmetatable({}, { __mode = "k" }) -- cpfloor2: pictures we paint at full sharpness ourselves (polish/FloorTex2): their maps stay their size (else 2 x a side: 22 MB each)
 function H.get(img, origW, kind, owner)
   kind = kind or "groove"
   local t = tableFor(kind)
@@ -512,6 +530,7 @@ function H.build(img, origW, cap, kind)
   local G = love.graphics
   kind = kind or "groove"
   local iw, ih = img:getDimensions()
+  if H.NATIVE[img] then cap = math.min(cap or H.CAP, math.max(iw, ih)) end -- cpfloor2
   local w, h = H.sizeFor(iw, ih, cap, origW)
   local wrapS, wrapT = img:getWrap()
   local radii, k = H.radii(w, origW or iw)
@@ -528,7 +547,9 @@ function H.build(img, origW, cap, kind)
   -- 1. luminance (the image's own filter, linear for the downscale)
   local fMin, fMag = img:getFilter()
   pcall(img.setFilter, img, "linear", "linear")
-  local lum = tmp("lum", w, h, wrapS, wrapT)
+  poolFor(w, h) -- droid602
+  local tight = H.TIGHT -- droid602
+  local lum = tmp((tight and (origW or iw) >= iw and H.opts.denoise) and "a" or "lum", w, h, wrapS, wrapT) -- droid602: before the denoise pass the raw one may lie in "a" (written next in step 2)
   run(lum, sh.LUM, img, { paint = (H.opts.paint ~= false and kind ~= "detail") and 1 or 0 })
   pcall(img.setFilter, img, fMin, fMag)
   local px = { 1 / w, 1 / h }
@@ -536,7 +557,7 @@ function H.build(img, origW, cap, kind)
   -- 1b. round 6: denoise the originals (edge-aware)
   local denoised = false
   if orig and H.opts.denoise then
-    local dn = tmp("dn", w, h, wrapS, wrapT)
+    local dn = tmp(tight and "lum" or "dn", w, h, wrapS, wrapT) -- droid602
     run(dn, sh.DENOISE, lum, { px = px, sigma = 0.05 })
     lum = dn
     denoised = true
@@ -546,7 +567,7 @@ function H.build(img, origW, cap, kind)
   local outs = {}
   for i, r in ipairs(radii) do
     run(a, sh.DE, lum, { dir = { px[1], 0 }, radius = r })
-    local de = tmp("de" .. i, w, h, wrapS, wrapT)
+    local de = tmp("de" .. (tight and "" or i), w, h, wrapS, wrapT) -- droid602: only the last radius's is read again
     run(de, sh.DE, a, { dir = { 0, px[2] }, radius = r })
     run(b, sh.CO, de, { dir = { px[1], 0 }, radius = r })
     local co = tmp("co" .. i, w, h, wrapS, wrapT)
@@ -575,7 +596,7 @@ function H.build(img, origW, cap, kind)
   grooves.pol = H.polarity(vote)
   grooves.grooveOn = kind == "detail" and 0 or 1
   run(b, sh.GROOVE, lum, grooves)
-  local pbrDone = H.opts.pbr and kind ~= "detail" and require("src.colosseum.render.gfx.GfxPbr1").height(run, b, a, tmp("pb", w, h, wrapS, wrapT), px, math.max(1.5, H.REACH * k * (stage and 1.5 or 1)), k, kind, lum) -- pbr1: bevelled height + detail
+  local pbrDone = H.opts.pbr and kind ~= "detail" and require("src.colosseum.render.gfx.GfxPbr1").height(run, b, a, tmp(tight and "co1" or "pb", w, h, wrapS, wrapT), px, math.max(1.5, H.REACH * k * (stage and 1.5 or 1)), k, kind, lum) -- pbr1: bevelled height + detail
   if not pbrDone then run(a, sh.LINE, b, { px = px, reach = math.max(1.5, H.REACH * k * (stage and 1.5 or 1)),
     detail = (kind == "detail" and 1) or (stage and H.STAGE.detail) or H.DETAIL }) end
   -- 4. bevel blur (about half an original texel)
@@ -614,7 +635,7 @@ function H.update(budgetMs, cap)
   if MCache then MCache.poll() end
   if #H.queue == 0 then
     idleFrames = idleFrames + 1
-    if idleFrames == 120 then H.releasePool() end
+    if idleFrames == 120 or (H.TIGHT and idleFrames == H.POOL_IDLE and poolMB > H.POOL_MB) then H.releasePool() end -- droid602
     H.stats.pending = 0
     return 0
   end

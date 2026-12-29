@@ -361,6 +361,7 @@ local GEN4_PREFIXED = { "gen4_menus", "gen4_graphics", "gen4_intro",
                         -- world is drawn unlit -- which is how the four above it
                         -- were found, one report at a time.
                         "gen4_arealight",
+                        "gen5_area_light", -- bwlight1: Black / White's (Gen5AreaLight, read by Gen5Light)
                         -- WHICH OF BANK 617'S 2,497 LINES EACH TRAINER SPEAKS.
                         -- The lines themselves are in `text` and always were;
                         -- this is the index, and without it loaded

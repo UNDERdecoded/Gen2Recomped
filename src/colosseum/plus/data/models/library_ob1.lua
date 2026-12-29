@@ -20,10 +20,10 @@ return {
     { id = "lib_wall_door_ob1", file = "models/lib_wall_door_ob1.glb", title = "LIB-OB1: Timber wall with an open doorway" },
     { id = "lib_roof_tin_ob1", file = "models/lib_roof_tin_ob1.glb", title = "LIB-OB1: Tin lean-to roof 32 x 32" },
     { id = "lib_fence_ob1", file = "models/lib_fence_ob1.glb", title = "LIB-OB1: Ranch fence (32 u)" },
-    { id = "lib_lamp_post_ob1", file = "models/lib_lamp_post_ob1.glb", title = "LIB-OB1: Powered lantern post" },
+    { id = "lib_lamp_post_ob1", file = "models/lib_lamp_post_ob1_cpm4.glb", title = "LIB-OB1: Powered lantern post" }, -- cpmodel4
     { id = "lib_chest_ob1", file = "models/lib_chest_ob1.glb", title = "LIB-OB1: Storage chest" },
     { id = "lib_cot_ob1", file = "models/lib_cot_ob1.glb", title = "LIB-OB1: Camp cot" },
-    { id = "lib_nest_ob1", file = "models/lib_nest_ob1.glb", title = "LIB-OB1: POKeMON bed (woven fibre nest)" },
+    { id = "lib_nest_ob1", file = "models/lib_nest_ob1_cpm3.glb", title = "LIB-OB1: POKeMON bed (woven fibre nest)" }, -- cpmodel3
     { id = "lib_signboard_ob1", file = "models/lib_signboard_ob1.glb", title = "LIB-OB1: Signboard with a little light" },
     { id = "lib_berry_plot_ob1", file = "models/lib_berry_plot_ob1.glb", title = "LIB-OB1: Berry plot" },
     { id = "lib_pc_terminal_ob1", file = "models/lib_pc_terminal_ob1.glb", title = "LIB-OB1: Outpost PC terminal" },

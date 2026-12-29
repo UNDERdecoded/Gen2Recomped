@@ -9233,7 +9233,8 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
   elseif version == "gold" then accent = PAL.chipGoldTop
   elseif version == "silver" then accent = PAL.chipSilverTop
   elseif version == "crystal" then accent = PAL.chipCrystalTop
-  elseif GameVersion.isFireRed(version) then accent = PAL.chipFireRedTop
+  elseif version == "adventure_red" then accent = PAL.chipAdventureRedTop -- ach2b: its own chip's colour, not FireRed's
+  elseif version == "firered" then accent = PAL.chipFireRedTop -- ach2b: was isFireRed(version), Adventure Red has its own line now
   elseif version == "emerald" then accent = PAL.chipEmeraldTop
   elseif version == "platinum" then accent = PAL.chipPlatinumTop
   elseif version == "heartgold" then accent = PAL.chipHeartGoldTop
@@ -13138,5 +13139,6 @@ require("src.import.LauncherRestore").install(RomImporter)
 require("src.import.LauncherPad").install(RomImporter)
 pcall(function() require("src.ui.colosseum.plus.PlusPage").install(RomImporter) end) -- launcher1: GameCube > Pokemon ROM hacks > COLOSSEUM+ (src/ui/colosseum/plus/PlusPage.lua)
 pcall(function() require("src.import.LauncherPower").install(RomImporter) end) -- launcherpower1: idle mode + LAUNCHER ANIMATIONS (src/import/LauncherPower.lua, src/core/LauncherIdle.lua)
+pcall(function() require("src.achievements.LauncherPage").install(RomImporter) end) -- ach1: the ACHIEVEMENTS section + the bar on a game's page
 
 return RomImporter

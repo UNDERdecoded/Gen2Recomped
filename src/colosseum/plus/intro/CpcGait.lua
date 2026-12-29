@@ -261,7 +261,13 @@ function M.advance(st, dt, v, who, H, reachQ)
   st.u = st.u + (tu - st.u) * e
   st.s = (st.s or M.sprint(who, H, v)) + (M.sprint(who, H, v) - (st.s or M.sprint(who, H, v))) * e -- cpgait2: the sprint share, eased
   local ph0 = st.ph -- cptrail4
+  if st.f2 then -- cpcanim2: the placed feet (CpcAct) set the pace: the trunk's clips, footfalls and dust follow their phase, never backwards
+    local e2 = (st.ph2 - st.ph) % 1
+    if e2 > 0.5 then e2 = e2 - 1 end
+    st.ph = st.ph + max(0, st.f2 * dt + e2 * min(1, 8 * dt))
+  else
   st.ph = st.ph + v * dt / max(1e-3, M.cycleOf(who, H, st.u, reachQ, st.s)) -- cpgait2: cycleOf (the clips' stride where authored)
+  end
   st.t4 = (st.t4 or 0) + dt -- cptrail4: time since the state's start (a footfall's moment for M.onStep)
   M.transit(st, dt, v, L) -- cpgait4: the start / stop clip clocks
   if M.onStep and st.w > 0.3 then -- cptrail4: footfall events for a recorder's sound mix (nil in the game: nothing runs)

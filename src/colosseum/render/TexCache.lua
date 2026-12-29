@@ -64,6 +64,7 @@ function TC:_load(hash)
   if not rec then return nil end
   local c = self.cache
   if rec.k == "dxt" then
+    if not self.dxt then local img, bytes = require("src.colosseum.tex.TexAhead63").take(self, hash, "a"); if img then return img, bytes end end -- droid603: decoded ahead by a thread
     local s = c:read(TC.DIR .. hash .. ".dds")
     if not s then return nil end
     local skip = (self.quality == "half" and (rec.mips or 1) > 1) and 1 or 0
@@ -81,6 +82,7 @@ function TC:_load(hash)
       end
       local cd = love.image.newCompressedData(love.filesystem.newFileData(file, "t.dds"))
       local img = love.graphics.newImage(cd)
+      require("src.colosseum.render.gfx.GfxDroid60").solid[img] = true -- droid602: no see-through texel (the shadow pass needs no texture for it)
       return img, #file - 128
     end
     local levels = ddsLevels(s)

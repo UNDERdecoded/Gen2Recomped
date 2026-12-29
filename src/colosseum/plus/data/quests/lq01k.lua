@@ -21,15 +21,15 @@ return {
   offer = { all = { GATE, KEPT } },
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "D2_out", x = -70, z = 64, label = "lq01k.where" },
+  where = { room = "D2_out", x = -58, z = 14, label = "lq01k.where" },
   giver = "calla",
   flags = { "asked", "case", "key", "migrated" },
   speakers = { calla = { name = "calla_name", npc = "lq01k_calla" }, courier = { name = "courier_name", npc = "lq01k_courier" } },
   steps = {
-    { id = "ask", text = "step_ask", flag = "asked", where = { room = "D2_out", x = -70, z = 64 } },
+    { id = "ask", text = "step_ask", flag = "asked", where = { room = "D2_out", x = -58, z = 14 } },
     { id = "courier", text = "step_courier", flag = "beat_courier", where = { room = "D2_out", x = -20, z = 30 } },
     { id = "thaw", text = "step_thaw", flag = "case", where = { room = "D2_out", x = -34, z = 30 } },
-    { id = "key", text = "step_key", flag = "key", where = { room = "D2_out", x = -70, z = 64 } },
+    { id = "key", text = "step_key", flag = "key", where = { room = "D2_out", x = -58, z = 14 } },
   },
   typePuzzles = {
     { id = "cold_case", wired = true, obstacle = "lq01k_case", type = "FIRE", room = "D2_out", at = "the courier's cold case",

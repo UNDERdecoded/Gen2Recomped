@@ -51,8 +51,8 @@ M.ROOMS = {
   },
   -- ---- the ORRE LEAGUE: the plain glass statues become POKeMON statues; a pair at each Elite Four member ------------------
   ["plus:league_lobby"] = {
-    { id = "lg_espeon", fam = "marble", shape = "round", species = 196, x = -26, y = 0, z = -34, f = 10, scale = 0.85, replace = { piece = "glasslab.statue", x = -26, z = -34 } },
-    { id = "lg_umbreon", fam = "marble", shape = "round", species = 197, x = 26, y = 0, z = -34, f = -10, scale = 0.85, replace = { piece = "glasslab.statue", x = 26, z = -34 } },
+    { id = "lg_espeon", fam = "marble", shape = "round", species = 196, x = -100, y = 0, z = -80, f = 20, scale = 0.95, replace = { piece = "glasslab.statue", x = -100, z = -80 } },
+    { id = "lg_umbreon", fam = "marble", shape = "round", species = 197, x = 100, y = 0, z = -80, f = -20, scale = 0.95, replace = { piece = "glasslab.statue", x = 100, z = -80 } },
   },
   ["plus:league_hall1"] = {
     { id = "lh_heracross", fam = "bronze", shape = "round", species = 214, x = -33, y = 0, z = 27, f = 60, scale = 0.75, replace = { piece = "glasslab.statue", x = -36, z = 30 } },

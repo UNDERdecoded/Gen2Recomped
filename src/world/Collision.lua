@@ -122,6 +122,7 @@ function Collision.occupied(entities, cx, cy, ignore)
     -- Castelia Gym's honey walls, Gen5Field)
     if e ~= ignore and e.of ~= ignore and not e.passable and not entityAbsent(e)
        and not (ignore and e.gen5Flight ~= ignore.gen5Flight) -- bwcel1: one on Celestial Tower's stairs, one on the floor under them
+       and not (e.gen5FloorOn and ignore and require("src.world.Gen5StackFloors").apart(e, ignore)) -- bwsf1: one on a bridge, one under it
        and not (e.def and e.def.passable)
        and Collision.sameElevation(e, ignore) then
       if entityBlocks(e, cx, cy) then

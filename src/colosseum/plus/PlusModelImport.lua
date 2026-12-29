@@ -812,11 +812,26 @@ end
 M.FOLIAGE2_OLD = { ["models/lib_dry_grass.glb"] = "models/lib_dry_grass_r4.glb", ["models/lib_desert_shrub.glb"] = "models/lib_desert_shrub_r4.glb", ["models/lib_prickly_pear.glb"] = "models/lib_prickly_pear_r4.glb", ["models/lib_reeds.glb"] = "models/lib_reeds_r4.glb" } -- foliage2: FOLIAGE2OFF=1 = the round-4 plant files
 M.CPMODEL1 = os.getenv("CPMODEL1OFF") ~= "1" -- cpmodel1: the re-made props (files *_cpm1.glb); false / CPMODEL1OFF=1 = each one's older file, same ids and bounds
 function M.CPMODEL1_OLD(file) return (tostring(file):gsub("_cpm1%.glb$", ".glb")) end -- cpmodel1
+M.CPMODEL2 = os.getenv("CPMODEL2OFF") ~= "1" -- cpmodel2: the second batch (files *_cpm2.glb) and its far versions (assets/PieceLod); false / CPMODEL2OFF=1 = the older files, same ids and bounds
+function M.CPMODEL2_OLD(file) return (tostring(file):gsub("_lod_cpm2%.glb$", ".glb"):gsub("_cpm2%.glb$", ".glb")) end -- cpmodel2
+M.CPMODEL2_NEW = { lib_lab_sign = true, lib_lab_column = true, lib_lab_scanner = true, lib_lab_core = true, lib_lab_crate = true, lib_sick_bed = true, lib_lab_column_lod = true, lib_lab_scanner_lod = true, lib_lab_core_lod = true, lib_sick_bed_lod = true } -- cpmodel2: pieces with no older file
+M.CPMODEL3 = os.getenv("CPMODEL3OFF") ~= "1" -- cpmodel3: the third batch (files *_cpm3.glb) and the far versions made with it (of MODELS-1's pieces too); false / CPMODEL3OFF=1 = the older files, same ids and bounds
+function M.CPMODEL3_OLD(file) return (tostring(file):gsub("_lod_cpm3%.glb$", ".glb"):gsub("_cpm3%.glb$", ".glb")) end -- cpmodel3
+M.CPMODEL4 = os.getenv("CPMODEL4OFF") ~= "1" -- cpmodel4: the fourth batch (files *_cpm4.glb) and its far versions; false / CPMODEL4OFF=1 = the older files, same ids and bounds
+function M.CPMODEL4_OLD(file) return (tostring(file):gsub("lib_sign_cells_cpm4%.glb$", "lib_sign_cells_cpm3.glb"):gsub("_lod_cpm4%.glb$", ".glb"):gsub("_cpm4%.glb$", ".glb")) end -- cpmodel4
+M.CPMODEL3_NEW = { lib_sign_dock = true, lib_sign_slides = true, lib_sign_cells = true, lib_sign_hall = true, lib_sign_tower = true } -- cpmodel3: pieces with no older file
+M.CPCMOD2 = os.getenv("CPCMOD2OFF") ~= "1" -- cpcmod2: the AERIE wreck's loose pieces (*_cc2.glb) + the THREE CROWNS perches (lib_perch*_cpw8.glb) and their far versions; false / CPCMOD2OFF=1 = the older files, same ids and bounds
+M.CPCMOD2_FILES = { ["models/lib_perch_cpw8.glb"] = "models/lib_perch_cpw3.glb", ["models/lib_perch_snow_cpw8.glb"] = "models/lib_perch_snow_cpw3.glb", ["models/lib_perch_storm_cpw8.glb"] = "models/lib_perch_storm_cpp2.glb", ["models/lib_perch_ember_cpw8.glb"] = "models/lib_perch_ember_cpp2.glb" } -- cpcmod2
+function M.CPCMOD2_OLD(file) file = tostring(file); return M.CPCMOD2_FILES[(file:gsub("_lod_cpw8%.glb$", "_cpw8.glb"))] or (file:gsub("_lod_cc2%.glb$", "_ci5.glb"):gsub("_cc2%.glb$", "_ci5.glb")) end -- cpcmod2
 function M.prepare(def, env)
   env = env or {}
   local base = env.base or "src/colosseum/plus/data/"
   local file = (os.getenv("FOLIAGE2OFF") == "1" and M.FOLIAGE2_OLD[def.file]) or def.file -- foliage2
+  if not M.CPMODEL4 then file = M.CPMODEL4_OLD(file) end -- cpmodel4
+  if not M.CPMODEL3 and not M.CPMODEL3_NEW[def.id] then file = M.CPMODEL3_OLD(file) end -- cpmodel3
+  if not M.CPCMOD2 then file = M.CPCMOD2_OLD(file) end -- cpcmod2
   if not M.CPMODEL1 then file = M.CPMODEL1_OLD(file) end -- cpmodel1
+  if not M.CPMODEL2 and not M.CPMODEL2_NEW[def.id] then file = M.CPMODEL2_OLD(file) end -- cpmodel2
   local glb = env.readGlb and env.readGlb(base .. file) or fsRead(base .. file) -- foliage2: file (was def.file)
   if not glb then return nil, { "missing " .. base .. tostring(file) } end -- foliage2
   local sha = M.sha1(glb)
@@ -916,6 +931,7 @@ function M.fieldModel(field, id, content, env)
           return i
         end)
         tc.images[t.name] = ok and img or false
+        if ok and img then local D62 = require("src.colosseum.render.gfx.GfxDroid60"); if D62.pngSolid(t.bytes) then D62.solid[img] = true end end -- droid602
         if not ok then log(id .. ": texture " .. t.name .. ": " .. tostring(img)) end
       end
     end

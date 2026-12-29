@@ -891,7 +891,9 @@ function M.draw(session)
   if not (f and f.layout) then return end
   local g = love.graphics
   local L = f:layout()
-  if #M.parts > 0 and f.viewProj then
+  local FX9 = package.loaded["src.colosseum.plus.fx.FieldFx"] -- cpfxp1: the dust was painted in the 3D pass (behind walls and people too)
+  if FX9 and FX9.jumpFrame then FX9.jumpFrame = nil
+  elseif #M.parts > 0 and f.viewProj then
     local img
     local FW = package.loaded["src.colosseum.follow.Follow"]
     if FW and FW.smokeImage then local okI, im = pcall(FW.smokeImage); if okI then img = im end end

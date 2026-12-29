@@ -849,8 +849,14 @@ function M.tick(session, f, dt)
       local k = max(0, n.shake or 0) / 0.35
       local sy, sxz = n.sc * (1 - 0.22 * k), n.sc * (1 + 0.12 * k)
       local a = n.actor
-      local W0 = S.matrix({ sx = sxz, sy = sy, sz = sxz }, n.x + sx, n.baseY or a.y, n.z, a.facing or 0)
-      a.world = function() return W0 end
+      -- droid602: a node at rest keeps its matrix (four tables a node a frame were made: 88 KB a frame on ROAD R1)
+      local k6, x6, y6, r6 = n.w602, n.x + sx, n.baseY or a.y, a.facing or 0
+      if not (k6 and k6[1] == sxz and k6[2] == sy and k6[3] == x6 and k6[4] == y6 and k6[5] == n.z and k6[6] == r6) then
+        local W0 = S.matrix({ sx = sxz, sy = sy, sz = sxz }, x6, y6, n.z, r6)
+        k6 = { sxz, sy, x6, y6, n.z, r6, function() return W0 end }
+        n.w602 = k6
+      end
+      a.world = k6[7]
       if n.mark then n.mark.world = a.world; n.mark.hidden = n.mark.obHide and "outpost" or nil end -- build3: the ribbon shrinks / shakes with its tree
       n.scale = n.sc
     end

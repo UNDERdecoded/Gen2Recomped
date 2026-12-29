@@ -309,6 +309,7 @@ function M.install(R)
   end
 
   function Host:_menuTick()
+    if require("src.achievements.ZeldaHost").listOpen() then return end -- ach4: the achievement list lies over this menu
     local m = self.menu
     if m.noteT then m.noteT = m.noteT - 1; if m.noteT <= 0 then m.note, m.noteT = nil, nil end end
     if m.capture then

@@ -129,7 +129,7 @@ function A.build(x)
           local okM, errM = pcall(function()
             local parsed = Nsbmd.parse(bytes)
             local model = parsed and parsed.models and parsed.models[1]
-            local packed = model and Pack.pack(model)
+            local packed = model and Pack.pack(model, true) -- bwlight1: with the materials' colours
             if not packed then return end
             local at = bytes:find("TEX0", 1, true)
             local tex = at and Models.parse(bytes, at - 1)

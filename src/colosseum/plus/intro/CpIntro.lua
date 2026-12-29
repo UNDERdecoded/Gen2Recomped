@@ -26,6 +26,7 @@ local Shots = require("src.colosseum.plus.intro.CpiShots")
 local Skin = require("src.colosseum.plus.intro.CpiSkin") -- cpintro2
 local Audio = require("src.colosseum.plus.intro.CpiAudio") -- cpintro6
 local Rig = require("src.colosseum.plus.intro.CpiRig") -- cpintro9: the custom bone layer
+local Act = require("src.colosseum.plus.intro.CpcAct") -- cpcanim2: the POKeMON's acting layer
 local Anime = require("src.colosseum.plus.intro.CpiAnime") -- cpintro9: hit-stop, impact frames, speed lines
 local Trail4 = require("src.colosseum.plus.intro.CpiTrail4") -- cptrail4: Mew / Mewtwo trails from rig joints
 
@@ -82,6 +83,7 @@ local function loadActor(pf, species, height)
       if a.clip and mdl.mesh.skin then mdl.mesh:setPose(a.clip, 0); require("src.colosseum.plus.intro.CpiGround").lowY(a) end
     end)
   end
+  Act.warm(a) -- cpcanim2: its rig, here in the load queue
   return a
 end
 
@@ -329,11 +331,13 @@ function P:drawActor(spec, vp, view, skin)
   local mesh = a.m.mesh
   a.rate = spec.rate
   if mesh.skin then Rig.before(a, spec, self.T, a.clip, oldClip, oldFrame) end -- cpintro9: custom bone ops + clip crossfade
+  local act = mesh.skin and a.species and a.clip and Act.draw(self, a, spec, k, w) or nil -- cpcanim3: + w -- cpcanim2: placed feet, eyes, breath, follow-through (CpcAct)
   if mesh.skin and a.clip then mesh:setPose(a.clip, a.frame) end
   if mesh.skin then Rig.after(a) end -- cpintro9 (the ops are applied inside the pose: nothing stays on the skeleton)
   local lowY, gcx, gcz
+  local placed = act and act.w and act.plant > 0.998 -- cpcanim2: (the placed feet know the ground: no search for the lowest point)
   if spec.ground and mesh.skin then -- cpintro11 (the user: "Raikou looks like he's floating"): the feet on pos from THIS pose's
-    local okG, y0, cx0, cz0 = pcall(require("src.colosseum.plus.intro.CpiGround").lowY, a) -- lowest skinned vertex, not the bind box
+    local okG, y0, cx0, cz0 = pcall(placed and Act.none or require("src.colosseum.plus.intro.CpiGround").lowY, a) -- lowest skinned vertex, not the bind box
     if okG and y0 then
       lowY, gcx, gcz = y0, cx0, cz0
       local d = (-lowY * k) - lift
@@ -347,6 +351,7 @@ function P:drawActor(spec, vp, view, skin)
     for j = 1, sk.n do local q = sk.world[j]; if q then x0, x1, z0, z1 = math.min(x0, q[4]), math.max(x1, q[4]), math.min(z0, q[12]), math.max(z1, q[12]) end end
     if x1 >= x0 then
       local dx, dz = (x0 + x1) / 2 - a.fit.cx, (z0 + z1) / 2 - a.fit.cz
+      if act and act.gripped and act.pinX then dx, dz = act.pinX, act.pinZ end -- cpcanim3: (measured before the legs reached for their spots)
       w[4], w[8], w[12] = w[4] - (w[1] * dx + w[3] * dz), w[8] - (w[5] * dx + w[7] * dz), w[12] - (w[9] * dx + w[11] * dz)
     end
   end
@@ -355,6 +360,11 @@ function P:drawActor(spec, vp, view, skin)
     a.contactW = { w[1] * x + w[2] * y + w[3] * z + w[4], w[5] * x + w[6] * y + w[7] * z + w[8], w[9] * x + w[10] * y + w[11] * z + w[12] }
     spec.contactW = a.contactW
   end
+  if act and act.w then -- cpcanim2: the matrix the feet were placed with + the contact point under the body
+    w = Act.matrix(act, spec, w)
+    if not spec.reflection and not lowY then a.contactW = { act.x, act.y + (act.jy or 0), act.z }; spec.contactW = a.contactW end
+  end
+  a.drawW = w -- cpcanim2 (harness probe)
   local lights = a.rec.lights
   if not lights and self.actors.mewtwo then lights = self.actors.mewtwo.rec.lights end -- cpintro2: captors borrow the battle model's rig
   if lights and spec.light then

@@ -226,7 +226,7 @@ do
   put(room.props, "research_prop1", 1310, 5440, 179)
   put(room.props, "research_prop2", 1169, 5350, 269)
   put(room.props, "research_prop3", 1340, 5530, 269)
-  put(room.props, "research_prop4", 1359, 5350, 269)
+  put(room.props, "research_prop4", 1400, 5425, 269) -- townfit4: was 1359,5350, right before the rest house's door; now between the two fronts
   put(room.npcs, "research_folk1", 1187, 5458, 0)
   put(room.npcs, "research_folk2", 1307, 5530, 0)
   put(room.npcs, "research_folk3", 1210, 5380, 0)

@@ -81,6 +81,7 @@ function P3.measure(parts, get)
     end
     if c then p.reach3 = math.sqrt(e2) end
     if x1 >= x0 then p.ext3 = { x1 - x0, y1 - y0, z1 - z0 } end
+    if x1 >= x0 then p.bb60 = { x0, y0, z0, x1, y1, z1, p.first or 1, p.count or 0 } end -- droid60: the part's exact box + what it was measured for (GfxDroid60 CULL)
   end
 end
 

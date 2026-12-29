@@ -38,7 +38,7 @@ return {
   title = "DRIFT BAY",
   -- 1 = in from the docking ring (south mag-deck); 2 = back from the spine (deoxys2: the north mag-deck, by the hatch)
   entries = { { 0, 0, 182, 180 }, { 84, 0, -222, 0 } },
-  ground = { portalsE = { { x = 84, z = -250, w = 18, h = 25, frame = 9, face = 0, kind = "steel", depth = 12 } }, -- polishE: visible doorways (polish/PolishPortalE)
+  ground = { portalsE = { { x = 84, z = -238, w = 18, h = 25, frame = 9, face = 0, kind = "steel", depth = 6 } }, -- townfit6: was z -250 depth 12 = inside the 12 u wall (its face is z -238): the hatch could not be seen -- polishE: visible doorways (polish/PolishPortalE)
     kind = "hall", camCut = { h = 12 }, -- deoxys1: the POLISH audit's c SOUTH rows - walls south of a walk drawn as low shelves (collision unchanged)
     x0 = -154, z0 = -250, x1 = 154, z1 = 210,
     wallH = 80,
@@ -74,7 +74,8 @@ return {
   },
   space = {
     sky = { stars = 1400, seed = 14, earth = { dir = { -0.5, 0.35, -1 }, size = 16, sun = { 0.8, 0.3, 0.55 } }, sun = { dir = { 0.9, 0.5, -0.6 }, size = 2.5 } },
-    windows = { { x0 = -140, x1 = -24, z = -238, y0 = 18, y1 = 62, earth = 0.3 }, { x0 = 24, x1 = 140, z = -238, y0 = 18, y1 = 62, earth = 0.8 } },
+    windows = { { x0 = -140, x1 = -24, z = -238, y0 = 18, y1 = 62, earth = 0.3 }, -- townfit6: the east window (24..140) ran straight across the hatch at x 84: two windows, one each side of it
+      { x0 = 4, x1 = 58, z = -238, y0 = 18, y1 = 62, earth = 0.7 }, { x0 = 110, x1 = 144, z = -238, y0 = 18, y1 = 62, earth = 0.9 } },
     stage = 2,
     crates = CRATES,
     drift = { { x0 = -154, z0 = -196, x1 = 154, z1 = 140 } },
@@ -126,6 +127,6 @@ return {
   },
   doors = {
     { id = "to_dock", x = 0, y = 0, z = 228, r = 10, to = { room = "plus:lq14_dock", entry = 2 } },
-    { id = "to_spine", x = 84, y = 0, z = -236, r = 8, stepIn = true, _bld = "polishE", look = { room = "M4_out", set = 2, x = 84, y = 0, z = -240, f = 0 }, to = { room = "plus:lq14_spine", entry = 1 }, when = { flag = "lq14.welds" } }, -- deoxys2 -- polishE: the game's door panel (hm/HmDoor; shut while locked) - Wes stops, it opens, he walks in (polish/DoorStepB)
+    { id = "to_spine", x = 84, y = 0, z = -236, r = 8, stepIn = true, _bld = "polishE", look = { room = "M4_out", set = 2, x = 84, y = 0, z = -235.6, f = 0 --[[ townfit6: was z -240, behind the wall's face ]] }, to = { room = "plus:lq14_spine", entry = 1 }, when = { flag = "lq14.welds" } }, -- deoxys2 -- polishE: the game's door panel (hm/HmDoor; shut while locked) - Wes stops, it opens, he walks in (polish/DoorStepB)
   },
 }

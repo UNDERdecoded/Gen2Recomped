@@ -126,11 +126,25 @@ local function placed(vp, x, y, z, s)
 end
 M.placed = placed
 
+-- townfit6 (the "yellow flash" at the League plaza's door): a flame level with the camera, out of the picture beside it: its glow's size on
+-- the screen goes with 1 / depth, so it washed the whole picture red, then yellow, while Wes walked the last 30 u to the door. A flame
+-- closer than NEAR_CUT to the eye's plane is not drawn, one closer than NEAR_SIDE only while its middle is on (or just off) the picture.
+M.NEAR_CUT, M.NEAR_SIDE = 12, 90
+function M.beside(vp, x, y, z)
+  local w = vp[13] * x + vp[14] * y + vp[15] * z + vp[16]
+  if w >= M.NEAR_SIDE then return false end
+  if w < M.NEAR_CUT then return true end
+  local cx = vp[1] * x + vp[2] * y + vp[3] * z + vp[4]
+  local cy = vp[5] * x + vp[6] * y + vp[7] * z + vp[8]
+  return math.abs(cx) > w * 1.15 or math.abs(cy) > w * 1.35
+end
+
 -- queue one flame for the 3D pass's end (Ptcl12's queue, drawn depth-tested before Gfx.finish)
 function M.queue(fl, vp, x, y, z, scale)
   if not (fl and vp) then return end
   local P = require("src.colosseum.battle.fx.Ptcl12")
   if #fl.sys.particles == 0 or #P.queue >= 32 then return end
+  if M.beside(vp, x, y, z) then M.stats.beside = (M.stats.beside or 0) + 1; return end -- townfit6
   P.queue[#P.queue + 1] = { st = fl, vp = placed(vp, x, y, z, scale or fl.scale), f = fl.f, game = false }
   M.stats.queued = M.stats.queued + 1
 end

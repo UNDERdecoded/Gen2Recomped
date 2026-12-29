@@ -85,6 +85,7 @@ C.THEMES[#C.THEMES + 1] = "salvage" -- cpsalv2: SKYFALL CAMP - the AERIE rebuild
 C.THEMES[#C.THEMES + 1] = "statues" -- cpstat1: STATUE PEDESTALS in eleven material families x round / square / tiered / ruin + brazier, light post (make_library_models_cpstat1.py, data/models/library_cpstat1.lua; plus/statue)
 C.THEMES[#C.THEMES + 1] = "crowns" -- cpplaces1: THE THREE CROWNS - the montage's own crown set pieces (library_cpworld3/4: perches, spikes, drifts, lightning mast, hunters' camp) as room pieces
 C.THEMES[#C.THEMES + 1] = "beastlands" -- cpplaces2: THE ROAMING LANDS - the intro / montage beast lands' trees, standing stones, ruins, boulders (library_cpworld2/3 at room size: data/models/library_cpplaces2.lua)
+C.THEMES[#C.THEMES + 1] = "labkit" -- cpmodel2: LAB AND CLINIC - steel lab sign, three lab landmarks, a transit case, a sick bed (data/models/library_cpmodel2.lua)
 C.KIT_PREFIX = "bk_"
 -- "picked": pieces made in the editor from the KIT picker's island (PropsBrowser hand-off), exported there
 C.ID = "^[%a_][%w_]*$"
@@ -259,6 +260,7 @@ function C.load(read, dir)
       elseif t.def.model or t.def.kit or t.def.disc then st.errors[#st.errors + 1] = e.ref .. ".disc: " .. ref .. " is not a disc cut" end
     end
   end
+  pcall(function() require("src.colosseum.plus.assets.TrueColl").apply(st.byRef) end) -- cpcoll1: the true solid sizes of our own models (typed boxes were twice the piece)
   C.state = st
   return st
 end

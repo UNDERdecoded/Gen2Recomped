@@ -275,8 +275,8 @@ return {
     { id = "cp4_stair_cliff", piece = "cpol4.cliff_stair", x = -152, y = 3, z = 88, f = 0, solid = false, seat = false, noSeat = true },
     { id = "cp4_stair_knoll", piece = "cpol4.knoll_stair", x = -192, y = 24, z = -88, f = 0, solid = false, seat = false, noSeat = true },
     { id = "cp3_h_crag", piece = "desert.rock_pair_tall", x = -206, y = 24, z = 22, f = 200, scale = 0.8, coll = { "cyl", r = 11 } },
-    { id = "cp3_h_gorse1", piece = "mt_battle.bush_c", x = -200, y = 24, z = 48, f = 40, scale = 1.4 },
-    { id = "cp3_h_gorse2", piece = "mt_battle.bush_a", x = -236, y = 24, z = -44, f = 0, scale = 1.3 },
+    { id = "cp3_h_gorse1", piece = "mt_battle.bush_c", x = -200, y = 24, z = 48, f = 40, scale = 1.4, solid = false }, -- cpmap3: it shut a 27 u way
+    { id = "cp3_h_gorse2", piece = "mt_battle.bush_a", x = -236, y = 24, z = -44, f = 0, scale = 1.3, solid = false }, -- cpmap3: 27 u of a 72 u way left
     { id = "cp3_h_gorse3", piece = "mt_battle.bush_b", x = -214, y = 24, z = -6, f = 70, scale = 1.3 },
     -- cpol3: and at the stair's foot - a bleached log washed up east of it, a barnacled rock west of it (the way from the
     -- stair down the beach to the landing stays open)

@@ -163,7 +163,7 @@ function M.state(S, who, lt, land)
     if dl > 1 then fx, fz = fx * 0.6 + dx / dl * 0.4, fz * 0.6 + dz / dl * 0.4; local l = sqrt(fx * fx + fz * fz); fx, fz = fx / l, fz / l end
   end
   local g = m.chG
-  return { pos = { x, land and land(x, z) or 0, z }, fwd = { fx, 0, fz }, sp = sp, k = (GOn and g) and g.w or min(1, sp / G.vfull), ph = m.chPh, turn = turn, g = g and g.u or nil, go = g and g.go or nil } -- cpgait1: k = the eased gait weight, g = 0 walk .. 2 gallop (cpgait4: go = the start clip's phase)
+  return { pos = { x, land and land(x, z) or 0, z }, fwd = { fx, 0, fz }, sp = sp, k = (GOn and g) and g.w or min(1, sp / G.vfull), ph = m.chPh, turn = turn, g = g and g.u or nil, go = g and g.go or nil, G = GOn and g or nil } -- cpgait1: k = the eased gait weight, g = 0 walk .. 2 gallop (cpgait4: go = the start clip's phase)
 end
 
 -- ---- the gallop (CpiRig ops over the idle clip) ------------------------------------------------------------------------------
@@ -269,6 +269,11 @@ function M.runner(who, st, o)
   local f = st.fwd
   local up = { f[1] * pitch, 1, f[3] * pitch }
   s.up = Anime.rollUp(f, bank, Cam.norm(up))
+  if st.G and not Anime.OFF then -- cpcanim2: the placed feet (CpcAct) run this track; the leap, the skid and a rear keep their own poses
+    local ja = j and Gait.smooth(0, 0.14, j) * (1 - Gait.smooth(0.86, 1, j)) or 0
+    local kK = (o.k and st.k > 0.05) and min(1, o.k / st.k) or 1
+    s.step = { x = st.pos[1], y = st.pos[2], z = st.pos[3], face = math.atan2(f[1], f[3]), v = st.sp, jy = jy, w = (1 - ja) * (1 - Gait.smooth(0, 0.35, o.brake or 0)) * kK, G = st.G }
+  end
   if o.clip then s.clip, s.rate, s.once = o.clip, o.rate or 1, true end
   return s
 end

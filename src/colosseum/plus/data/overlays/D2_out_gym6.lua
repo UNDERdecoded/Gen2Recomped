@@ -11,25 +11,27 @@ return {
   kind = "overlay",
   room = "D2_out",
   buildings = {
-    { id = "gym6", style = "agate", kit = "shell_hall", wing = false, x = 64, y = 0, z = 124, f = 0, w = 44, d = 28, floors = 1, windows = 2, -- polish9: one storey (two = 65 u, as high as the default camera: walking the plaza north of it the camera stood inside the hall and the plaza behind was hidden; LEGENDS r9 note)
+    -- townfit5: 64,124 f 0 -> 85,13 f 315, 44 -> 30 wide: it stood 50 u past the way out (plane at z 75: walking there opened the world map).
+    -- Now its back is in the canyon wall on the plaza's east lawn, across from the old trail's mouth
+    { id = "gym6", style = "agate", kit = "shell_hall", wing = false, x = 85, y = 0, z = 13, f = 315, w = 30, d = 28, floors = 1, windows = 2, -- polish9: one storey (two = 65 u, as high as the default camera: walking the plaza north of it the camera stood inside the hall and the plaza behind was hidden; LEGENDS r9 note)
       sign = false, -- (the Agate kit's sign board is the village PC's lettering: the gym sign stands at the door instead)
-      door = { stepIn = true, at = 15, to = { room = "plus:gym6_wind", entry = 1 }, when = GYM_OPEN },
+      door = { stepIn = true, at = 0, to = { room = "plus:gym6_wind", entry = 1 }, when = GYM_OPEN, hole = 7 }, -- townfit5: hole (the canyon wall and its fern are behind it)
       parts = {
-        { piece = "original.gym_sign", x = -10, z = 24, f = 0 },
+        { piece = "original.gym_sign", x = -27, z = 15, f = 0 }, -- townfit5: sign, lamps, plinth clear of the narrower front's door
         { piece = "original2.gym_emblem", x = 0, y = 29.5, z = 14.6, f = 0 }, -- polish9: on the one-storey front's parapet (was y 50)
-        { piece = "lights.street_lamp", x = 25, z = 20, f = 0 },
-        { piece = "lights.street_lamp", x = 5, z = 20, f = 0 },
-        { piece = "original.badge_plinth", x = -20, z = 24, f = 0 },
+        { piece = "lights.street_lamp", x = 13.5, z = 18, f = 0 },
+        { piece = "lights.street_lamp", x = -13.5, z = 18, f = 0 },
+        { piece = "original.badge_plinth", x = -29, z = 29, f = 0 },
       } },
   },
   npcs = {
-    { id = "tobin", char = 15, x = 22, y = 0, z = 156, f = 90, talk = "hm_defog.talk_tobin", name = "hm_defog.tobin_name", when = { credits = true } },
+    { id = "tobin", char = 15, x = 46, y = 0, z = 34, f = 330, talk = "hm_defog.talk_tobin", name = "hm_defog.tobin_name", when = { credits = true } },
   },
   props = {
     { id = "tobin_bell", piece = "lights.barrel_lantern", x = -70, y = 0, z = 40, f = 0, scale = 0.5, when = { all = { ASKED, { flag = "hm_defog.bell", is = false } } } },
   },
   triggers = {
     { id = "bell", x = -70, y = 0, z = 50, w = 16, d = 12, script = "hm_defog.bell", when = ASKED },
-    { id = "flock", x = 80, y = 0, z = 30, w = 20, d = 16, script = "hm_defog.flock", when = ASKED },
+    { id = "flock", x = 76, y = 0, z = 63, w = 18, d = 10, script = "hm_defog.flock", when = ASKED },
   },
 }

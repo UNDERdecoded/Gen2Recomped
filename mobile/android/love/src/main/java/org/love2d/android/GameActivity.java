@@ -216,6 +216,20 @@ public class GameActivity extends SDLActivity {
         embed = getResources().getBoolean(R.bool.embed);
         needToCopyGameInArchive = embed;
 
+        // ach1: RecompLauncher's session for this start ("tcp:<port>:<key>", this
+        // device only), read by src/achievements/Transport.lua as an environment
+        // variable like on the desktop. Never logged.
+        try {
+            String rlSession = getIntent() != null ? getIntent().getStringExtra("RL_SESSION") : null;
+            if (rlSession != null && rlSession.startsWith("tcp:")) {
+                android.system.Os.setenv("RL_SESSION", rlSession, true);
+            } else {
+                android.system.Os.unsetenv("RL_SESSION");
+            }
+        } catch (Exception e) {
+            Log.d("GameActivity", "no launcher session");
+        }
+
         if (!embed) {
             Intent intent = getIntent();
             handleIntent(intent);

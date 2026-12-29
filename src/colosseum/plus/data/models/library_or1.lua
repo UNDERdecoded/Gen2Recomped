@@ -9,7 +9,7 @@ return {
     { id = "lib_or1_dead_tree", file = "models/lib_or1_dead_tree.glb", title = "LIB-OR1: Dead desert tree" },
     { id = "lib_or1_scrub_patch", file = "models/lib_or1_scrub_patch.glb", title = "LIB-OR1: Scrub / dry grass / pebble patch" },
     { id = "lib_or1_rock_scatter", file = "models/lib_or1_rock_scatter.glb", title = "LIB-OR1: Half-buried rock scatter" },
-    { id = "lib_or1_snow_rock", file = "models/lib_or1_snow_rock.glb", title = "LIB-OR1: Snow-capped boulder group" },
+    { id = "lib_or1_snow_rock", file = "models/lib_or1_snow_rock_cpm3.glb", title = "LIB-OR1: Snow-capped boulder group" }, -- cpmodel3
     { id = "lib_or1_snow_pine", file = "models/lib_or1_snow_pine.glb", title = "LIB-OR1: Snow-laden conifer" },
     { id = "lib_or1_ruin_arch", file = "models/lib_or1_ruin_arch.glb", title = "LIB-OR1: Broken sandstone arch" },
     { id = "lib_or1_fence_posts", file = "models/lib_or1_fence_posts.glb", title = "LIB-OR1: Ranch fence posts" },

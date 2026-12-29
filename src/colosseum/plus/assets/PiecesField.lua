@@ -24,6 +24,7 @@ M.stats = { models = 0, failed = 0, boxes = 0 }
 function M.model(plusField, f, e)
   local content = plusField and plusField.content and plusField:content() or nil
   local ok, m, why = pcall(Pieces.fieldModel, f, e.piece, tonumber(e.scale) or 1, content, e) -- assets round 2: e (a kit piece's overrides)
+  M.state.content = content -- cpmodel2: for the far version (assets/PieceLod)
   if not ok then M.stats.failed = M.stats.failed + 1; return nil, nil, "piece " .. tostring(e.piece) .. ": " .. tostring(m) end
   if not m then M.stats.failed = M.stats.failed + 1; return nil, nil, "piece " .. tostring(e.piece) .. ": " .. tostring(why) end
   M.stats.models = M.stats.models + 1
@@ -55,6 +56,7 @@ end
 -- after PlusField made the actor `a` for prop `e`
 function M.place(f, e, a)
   pcall(require("src.colosseum.plus.foliage.FieldFoliage").attach, f, a, e.piece, e.id) -- cptrees1: a C+ library tree draws as a leaf-card tree (plus/foliage/FieldFoliage)
+  pcall(require("src.colosseum.plus.assets.PieceLod").attach, f, a, e, M.state.content) -- cpmodel2: a thinner far version, when the library has one
   local sh = M.shape(a.m, e)
   a.plusShape = sh
   a.height = math.max(4, sh.h or a.height or 10)
@@ -181,6 +183,7 @@ end
 function M.frame(f)
   local st = M.state
   if f and st.room and st.room == f.rec and f.npcs ~= st.npcs then st.npcs = f.npcs; dropGone(f, st) end
+  pcall(require("src.colosseum.plus.assets.PieceLod").frame, f) -- cpmodel2
   M.tick(f)
 end
 
@@ -189,7 +192,7 @@ function M.refresh(f, e, a)
   local st = M.state
   local id = "piece_" .. tostring(e.id)
   if st.boxes[id] then st.boxes[id] = nil; if st.coll then st.coll:setDyn(id, nil) end end
-  for k in pairs(st.boxes) do if k:sub(1, #id + 2) == id .. "_c" then st.boxes[k] = nil; if st.coll then st.coll:setDyn(k, nil) end end end -- (round 2b: turned-box circles)
+  for k in pairs(st.boxes) do if k:sub(1, #id + 2) == id .. "_c" or k:sub(1, #id + 2) == id .. "_b" --[[ cpcoll1: + a "boxes" shape's parts ]] then st.boxes[k] = nil; if st.coll then st.coll:setDyn(k, nil) end end end -- (round 2b: turned-box circles)
   if a then M.place(f, e, a) end
 end
 

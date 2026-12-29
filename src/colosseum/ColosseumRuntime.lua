@@ -56,7 +56,8 @@ function R.boot(version, extra)
   pcall(function() require("src.colosseum.front.Input13").install(self) end) -- front r13: button mapping + GameCube touch controls (installed LAST: the outermost input wrap)
   pcall(function() require("src.colosseum.render.gfx.GfxLiteEs").install() end) -- xbox1: OpenGL ES (Xbox / ANGLE): next-gen-off scene shaders without the next-gen code (5x faster compiles)
   pcall(function() require("src.colosseum.LoadSlice").install(self) end) -- xbox1: long loads spread over frames behind a LOADING screen (outermost update / draw / input wrap)
-  pcall(function() require("src.colosseum.LoadLog").step("runtime ready" .. (self.plus and " (COLOSSEUM+)" or "")) end) -- xbox1
+  pcall(function() require("src.achievements.GcHost").install(self) end) -- ach3: achievements (Colosseum, Heart of Orre, XD)
+  pcall(function() require("src.colosseum.LoadLog").step("runtime ready".. (self.plus and " (COLOSSEUM+)" or "")) end) -- xbox1
   return self
 end
 

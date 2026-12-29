@@ -214,7 +214,9 @@ function M.propShape(p)
   if type(c) == "table" and c[1] == "box" and c.w then
     local w, d = (c.w or 4) * sc, (c.d or 4) * sc
     if floor(((p.f or 0) % 180 + 45) / 90) % 2 == 1 then w, d = d, w end
-    return { p.x - w, p.z - d, p.x + w, p.z + d }
+    local q, ox, oz = floor(((p.f or 0) + 45) / 90) % 4, (c.x or 0) * sc, (c.z or 0) * sc -- cpcoll1: the box's own middle, turned as assets/Pieces.boxAt turns it
+    if q == 1 then ox, oz = oz, -ox elseif q == 2 then ox, oz = -ox, -oz elseif q == 3 then ox, oz = -oz, ox end
+    return { p.x + ox - w, p.z + oz - d, p.x + ox + w, p.z + oz + d }
   end
   local b = def.box
   if type(b) ~= "table" or not b[6] then return { x = p.x, z = p.z, r = 4 } end

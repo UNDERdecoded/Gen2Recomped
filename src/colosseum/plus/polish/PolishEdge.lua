@@ -184,6 +184,8 @@ function M.apply(rec)
   pcall(function() require("src.colosseum.plus.polish.PolishPatch").apply(rec) end) -- polish10: look patches kept out of generated room files (polish/PolishPatch)
   pcall(function() require("src.colosseum.plus.polish.PolishStruct").apply(rec) end) -- polish11: structure passes (polish/PolishStruct)
   pcall(function() require("src.colosseum.plus.polish.PolishWater").apply(rec) end) -- polish12: natural pool / dive outlines (polish/PolishWater)
+  pcall(function() require("src.colosseum.plus.polish.Declutter1").apply(rec) end) -- cpmap1: the strewn filler thinned out, room by room (polish/Declutter1)
+  pcall(function() require("src.colosseum.plus.polish.RoomLook2").apply(rec) end) -- cpmap2: a room's own camera, light and materials (polish/RoomLook2)
   local g = rec and rec.ground
   if not g or g._edge8 or not (g.x0 and g.x1 and g.z1) then return false end
   local done = false

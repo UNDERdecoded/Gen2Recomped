@@ -13,6 +13,7 @@
 local ROCK = { room = "D2_valley_1", mat = 1, px = { 566, 20, 245, 300 }, tile = 56 }
 local ASH = { room = "D2_magma_1", mat = 1, px = { 566, 20, 240, 300 }, tile = 30 }
 local DUST = { room = "D2_out", mat = 3, px = { 560, 10, 250, 400 }, tile = 60 }
+local BASALT = { room = "D2_magma_1", mat = 1, px = { 820, 10, 200, 320 }, tile = 60 } -- cpmap2
 local Y = 20 -- ENTEI'S SHELF
 local props = {
   -- the drop skiff on the landing
@@ -40,7 +41,7 @@ local props = {
   { id = "ra_d7", piece = "beastlands.dead_a", x = -96, y = Y, z = -262, f = 160 },
   { id = "ra_d8", piece = "beastlands.dead_b", x = 112, y = Y, z = -266, f = 340 },
   -- obsidian blades and boulders
-  { id = "ra_ob1", piece = "crowns.obsidian_a", x = -262, y = 0, z = -280, f = 40 },
+  { id = "ra_ob1", piece = "crowns.obsidian_a", x = -218, y = 0, z = -196, f = 40 }, -- cpmap2: on the lava's bank (was where the pool lies)
   { id = "ra_ob2", piece = "crowns.obsidian_b", x = 282, y = 0, z = -282, f = 220 },
   { id = "ra_ob3", piece = "crowns.obsidian_b", x = 150, y = 0, z = 28, f = 100, scale = 0.8 },
   { id = "ra_ob4", piece = "crowns.obsidian_a", x = -152, y = 0, z = 8, f = 300, scale = 0.8 },
@@ -69,27 +70,39 @@ return {
   ground = {
     seatProps = true,
     kind = "canyon", x0 = -320, z0 = -320, x1 = 320, z1 = 300, wallH = 0.6,
-    dress = { floor = ASH, wall = ROCK, trim = ROCK, plate = DUST },
+    -- cpmap2: the rock and the ground were one brown: grey ash underfoot, the mountain's dark red basalt round it (polish/LandEdge2)
+    dress = { floor = DUST, wall = BASALT, trim = BASALT, plate = DUST }, -- cpmap2 (was ASH / ROCK)
+    landEdge = { h = { 52, 62 }, tint = { 236, 200, 186 }, coverTint = { 120, 110, 108 }, seed = 21 }, -- cpmap2
     levels = { { -140, -320, 140, -170, Y } },
     ramps = { { -24, -170, 24, -100, Y, 0 } },
-    blocks = { { -320, 262, 320, 300 } },   -- (behind the camera, not walked)
+    -- cpmap2: THE CALDERA'S OVERFLOW, the steppe's landmark: a lavafall down the north-west cliff into a pool, and the run it burns south
+    blocks = { { -320, 262, 320, 300 }, { -320, -320, -196, -232 }, { -320, -232, -252, -86 } },   -- (behind the camera, not walked)
     clear = { 0.2, 0.12, 0.09 },
     light = { amb = { 0.42, 0.33, 0.3 }, inf = { { 0.25, 0.85, 0.4, 0.86, 0.6, 0.44 } }, fog = { 480, 1900, 0.24, 0.15, 0.11 } },
     terrain = {
-      surfaces = { rock = ROCK, ash = ASH, dust = DUST },
+      surfaces = { rock = BASALT, ash = ASH, dust = DUST, bank = { room = "D2_magma_1", mat = 1, px = { 816, 340, 208, 150 }, tile = 40 } }, -- cpmap2
+      sink = 6, -- cpmap2: the lava below its banks
       cliffs = { surface = "rock" },
       lumps = { { x = -150, z = 200, r = 20, h = 8 }, { x = 170, z = 110, r = 18, h = 7 }, { x = -290, z = 90, r = 22, h = 10 }, { x = 290, z = 60, r = 20, h = 9 } },
     },
-    polish = { edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 18, clear = { 0 }, apron = { s = "floor", tint = { 120, 100, 92 }, hold = 0.5 } },
-      faces = { inset = 5, peaks = 22, tint = { 120, 100, 96 } }, scree = { n = 6, r = 8, h = 7 },
+    polish = { faces = false, -- cpmap2: no box lip along the camera's side, no steps past it: the ash runs on (landEdge)
       patches = {
         { x = 0, y = Y, z = -236, r = 80, s = "dust", tint = { 60, 40, 36 } },     -- ENTEI's scorch on the shelf
-        { x = -250, z = -36, r = 60, s = "dust", tint = { 70, 50, 44 } },          -- the vents' cinder aprons
-        { x = 252, z = -22, r = 60, s = "dust", tint = { 70, 50, 44 } },
-        { x = 0, z = 60, r = 140, s = "ash", tint = { 150, 140, 136 } },           -- pale ash drifted over the flats
-      } },
+        { x = 252, z = -22, r = 60, s = "dust", tint = { 84, 66, 60 } },           -- the vent's cinder apron
+        { x = -214, z = -150, r = 62, s = "dust", tint = { 78, 58, 52 } },         -- cpmap2: scorched ground along the lava
+        { x = -160, z = -262, r = 50, s = "dust", tint = { 78, 58, 52 } },
+        { x = 130, z = 130, r = 96, s = "dust", tint = { 186, 180, 178 } },        -- cpmap2: pale ash drifted against the rocks
+        { x = -170, z = 150, r = 88, s = "dust", tint = { 178, 172, 172 } },
+      },
+      trails = { { pts = { { 0, 290 }, { 6, 200 }, { -14, 110 }, { 4, 20 }, { 0, -96 } }, w = 34, s = "dust", lift = 0.6, tint = { 128, 112, 106 } } }, -- cpmap2: the way up to the shelf
+    },
   },
-  backdrop = { kind = "mesas", x0 = -320, z0 = -320, x1 = 320, z1 = 300, rim = 70, southTop = -2, levels = { { -140, -320, 140, -170, Y } } },
+  fx = { -- cpmap2: town/TownFx
+    lava = { { -320, -320, -196, -232, 0, flow = { 0.3, 1, 0.35 } }, { -320, -232, -252, -86, 0, flow = { 0, 1, 0.5 } } },
+    falls = { { -292, -236, -312, 74, 0, face = 1, reach = 22 } },
+    embers = 14,
+  },
+  backdrop = { land = true, kind = "mesas", x0 = -320, z0 = -320, x1 = 320, z1 = 300, rim = 70, southTop = -2, levels = { { -140, -320, 140, -170, Y } } },
   look = {
     cam = { dist = 330, pitch = 0.62 },
     embers = { rate = 30, x0 = -320, z0 = -320, x1 = 320, z1 = 220, y = 0, top = 140 },

@@ -18963,3 +18963,50 @@ theyre actually opening"; later "doors look like theyre visible through walls".
 * **Outpost house kits** (`outpost/OutpostDoorHall1`): the painted front doors are real leaves now, own and visited bases.
 * **Check:** `buildright/doors.lua` (BR_AUDITS `doors`, graded from doors.tsv): OPENING, PERSON, LEAF, HIDDEN (a door must not draw
   with a wall between it and the camera, shut and open). Test `tests/colosseum_cpdoor1_test.lua`.
+
+## CPLUS-FLOORTEX-1: grounds that no longer read as repeating squares (2026-12-29, tag `-- cpfloor1`)
+
+User: "audit all original area floor textures for textures that dont blend well and look like theyre repeating squares of the
+texture".
+
+* **Cause.** An assembled room laid one crop of a disc atlas once per 20 - 64 u tile (hm/HmDress): the crop's edges do not meet,
+  and every tile shows the same stains.
+* **`polish/FloorTex1`** (switch `ON`; `ground.floorTex = false` opts a room out), the last step of `HmGround.dressParts`: ground
+  triangles wear a sheet baked on the GPU when the room loads (3 - 15 ms each, nothing per frame), kept in the room's TexCache.
+  "mix" pictures (sand, rock, grass, concrete) are pieced together from overlapping, flipped, slightly turned pieces and laid by
+  world position with the repeat wrap; "keep" pictures (straight joints found, or listed in `PICTURES`) stay whole tiles, their
+  crop edges blended and wide stains evened. A broad soft shade in the vertex colours on both. Sheets: 2048 at most, 1024 on phones.
+* **Straight cuts** (`FloorTex1.build`): terrain paths, blobs and plates up to 1.2 u high of a "mix" picture are soft grounds with
+  an uneven outline. Tiled paving keeps its edge. The records and the collision are unchanged.
+* **Check:** `buildright/floor.lua` (`--audits floor`; no warp; BR_ROOMS=all, FL_OFF=1, FL_SHEETS=1) -> floor.tsv, score 5 .. 1;
+  1 or 2 fails. Test `tests/colosseum_floor1_test.lua`. A new room passes by itself: list a picture in `PICTURES` only when the
+  joint rule reads it wrongly.
+
+## CPLUS-MAPS-1: open runners, shut doors, less filler (2026-12-29, tag `-- cpmap1`)
+
+User: "all of the maps and areas in the game are revamped to fit the game as well without being too cluttered". This overrides the
+density numbers of section 22 where they ask for filler: **open ground, clear sight lines, one landmark** beat strewn props.
+
+* **Shut doors** (`hm/HmDoor` `M.keepsShut`): a gated door of an assembled room that wears our bronze / steel leaves stands shut and
+  solid while its `when` does not hold (it used to be an empty black doorway). Opt out: `look.gone = true`. The Glass Labyrinth keeps
+  its own still panes.
+* **Reflective floors** (`polish/GlossFloor1`): mirror images in batches, only what the camera can see, 200 u round the look point
+  (`gloss.reach` overrides), no mirror image for banners high on a wall; the last pass asks only props with a translucent part.
+* **`realgam2.glass_pillar`** carries its reflection in its lower half: y = floor - 27.5 x scale, always. In caves use
+  `legends.crystal_cluster`, never this pillar.
+* **`polish/Declutter1`**: the filler of the listed rooms thinned when the content loads (off the trails, gathered at the foot of real
+  things, `keep` / `same` / `any`; `over` = leaves hung over a forest; `drop` / `move` by id). Rocks beside a quest thing, find, trigger
+  or obstacle stay. Add a room there instead of editing generated room files.
+* Halls and lobbies: nothing solid within 14 u of the line door -> door (`tests/colosseum_cpmap1_test.lua`).
+
+## CPLUS-TRAINERCULL-1: the trainer met is the trainer fought; see-through from outside (2026-12-29, tag `-- cptc1`)
+
+* **The field person decides the battle model** (`polish/TrainerLook1`, last step of `PlusContent.load`): `PAIR` = the 71 field characters
+  (`npc.char`) with a battle model of the same person. For a new trainer pick a char of `PAIR`; `model` in data/trainers only counts for
+  a trainer nobody meets. `CHAR` changes the field person, `WHO` links an npc neither the name nor the speaker finds, `SAME` another
+  place of the same person. `tests/colosseum_tc1_test.lua` fails on any mismatch.
+* **`polish/OneSide1`**: an assembled room's walls, rock and overhangs are drawn from the side their normals show. A builder's normals
+  must point into the room (walls) or out of the solid (rocks). Keep a part two-sided with `twoSided = true`, a room with
+  `ground.oneSide = false`.
+* **`polish/CutAway1`**: while a solid hides Wes from the camera, a hole round him opens in what is nearer than he is (rooms, roads, the
+  disc's rooms in a Heart of Orre session; never in plain Colosseum or XD). People and leaves are not cut.

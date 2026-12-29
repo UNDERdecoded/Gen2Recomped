@@ -287,7 +287,7 @@ function M.env(st, f, vp)
   local pts = {}
   for i, p in ipairs(rd.pts or {}) do if i <= 4 then pts[i] = { { p[1], p[2], p[3] }, { p[4], p[5], p[6] } } end end
   if rd.damage then pts = require("src.colosseum.plus.aerie.AerieWreck").envPts(rd, st.t or 0) end -- cpwround1: the red pulse / neon drop-outs
-  return { vp = vp, eye = eye, flipY = -1, sunDir = { -0.2, -1, -0.3 }, sunCol = { 0.22, 0.24, 0.3 }, ambTop = rd.ambTop or { 0.3, 0.25, 0.42 },   -- (rd2 vs the intro frames: a violet fill, as the lab's)
+  return { cut = require("src.colosseum.render.CmdlMesh").cut, --[[ cptc1: polish/CutAway1 ]] vp = vp, eye = eye, flipY = -1, sunDir = { -0.2, -1, -0.3 }, sunCol = { 0.22, 0.24, 0.3 }, ambTop = rd.ambTop or { 0.3, 0.25, 0.42 },   -- (rd2 vs the intro frames: a violet fill, as the lab's)
     ambBot = { 0.06, 0.06, 0.09 }, fogCol = { 0.02, 0.02, 0.04 }, fogDen = rd.fog or 0.0004, points = pts }
 end
 

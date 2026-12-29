@@ -23,13 +23,17 @@ return {
     -- townfit3: -108,52 f15 (40 x 28) stood in the open plaza: 0 u of its 60 u way was left beside it and from behind it filled
     -- 55% of the picture (Wes gone). Now against the north street's back wall, facing the camera, on the way to the Colosseum:
     -- nobody walks behind it, no lane loses width (a front in the west wall at -134,-83 was tried: a town building hid it)
-    { id = "gym1", style = "pyrite", kit = "shell_hall", wing = false, x = 2, y = 0, z = -338, f = 0, w = 36, d = 24, floors = 2, windows = 2, -- townfit3
-      sign = { w = 30, h = 8, y = 34 },
+    { id = "gym1", style = "pyrite", kit = "shell_hall", wing = false, x = 10, y = 0, z = -322, f = 0, w = 22, d = 24, floors = 1, windows = 2, -- townfit3
+      -- townfit6: 26 -> 22 wide, two storeys -> one: its east wall stood 5 u inside the disc's gate block at the bridge's mouth and the tall wall
+      -- filled half the picture of whoever walked onto the bridge (the door and the front keep their place)
+      -- townfit4 (was 2,-338, 36 wide): the disc's generator stood over the left third of the front. Forward out of the alcove and
+      -- narrowed to stand between the generator and the north road's mouth: the whole front is free, back and sides stay in the gap
+      sign = false, -- townfit6: the emblem over the door names it (was a 22 x 8 band at y 34, over the roof now) -- townfit4: 30 wide
       door = { stepIn = true, at = 0, to = { room = "plus:gym1_hall", entry = 1 }, when = GYM_OPEN },
       parts = {
-        { piece = "original2.gym_emblem", x = 0, y = 50, z = 12.6, f = 0 }, -- townfit3: z 14.6 (the shell is 24 deep now)
-        { piece = "lights.street_lamp", x = -14, z = 14, f = 0 }, -- townfit3: tight to the front (was 10 / 20)
-        { piece = "lights.street_lamp", x = 14, z = 14, f = 0 }, -- townfit3
+        { piece = "original2.gym_emblem", x = 0, y = 29.5, z = 12.6, f = 0 }, -- townfit6: y 50 (one storey now) -- townfit3: z 14.6 (the shell is 24 deep now)
+        { piece = "lights.street_lamp", x = -10.5, z = 14, f = 0 }, -- townfit3: tight to the front (was 10 / 20) -- townfit4: 26 wide now -- townfit6: 22
+        { piece = "lights.street_lamp", x = 10.5, z = 14, f = 0 }, -- townfit3 -- townfit4
         -- townfit3: the standing sign, the badge plinth, the crates and the barrels are gone (they stood in the way in front; the
         -- hall's own sign band and emblem name it)
       } },
@@ -38,7 +42,7 @@ return {
     -- GATEHOUSE in Pyrite's riveted iron and plank (bk_pyrite), 8 u further back so its door keeps the arch's spot
     -- townfit3: 70,158 f345 (40 x 24) closed the way from the canyon up into town once its walls were solid, and stood on a
     -- townsman; 28 x 18 now, set into the east cliff beside the same spot
-    { id = "market_gate", style = "pyrite", kit = "shell_hut", x = 79, y = 0, z = 132, f = 345, w = 28, d = 18, windows = 1, -- townfit3 (97,161 was tried: out of the camera's sight)
+    { id = "market_gate", style = "pyrite", kit = "shell_hut", x = 76, y = 0, z = 126, f = 338, w = 26, d = 18, windows = 1, -- townfit4: was 79,132 f345 28 wide: the rock cut into the front's right corner -- townfit3 (97,161 was tried: out of the camera's sight)
       door = { stepIn = true, at = 0, to = { room = "plus:pyrite_market", entry = 1 } },
       parts = {
         { piece = "bk_pyrite.sign", x = 0, y = 6, z = 10, f = 0, kit = { w = 22, h = 7, y = 16 } }, -- townfit3: over the door (was a post 30 u to its side)

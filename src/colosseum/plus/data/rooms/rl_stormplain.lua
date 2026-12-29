@@ -91,16 +91,19 @@ return {
       lumps = { { x = -150, z = 200, r = 22, h = 8 }, { x = 170, z = 10, r = 26, h = 7 }, { x = -260, z = -10, r = 24, h = 9 }, { x = 260, z = -120, r = 22, h = 8 },
         { x = -40, z = 40, r = 30, h = 4 }, { x = 220, z = 220, r = 20, h = 6 } },
     },
-    polish = { edge = { h = 5, s = "wall", cap = "trim", face = "wall", drop = 18, clear = { 0 }, apron = { s = "floor", tint = { 150, 170, 120 }, hold = 0.5 } },
-      faces = { inset = 5, peaks = 14, tint = { 150, 156, 140 } }, scree = { n = 4, r = 8, h = 6 },
+    landEdge = { h = { 40, 58 }, tint = { 196, 204, 204 }, coverTint = { 118, 142, 96 }, seed = 33 }, -- cpmap2: grey storm cliffs, grass on their ledges (polish/LandEdge2)
+    polish = { faces = false, -- cpmap2: no box lip along the camera's side: the grass runs on
+      trails = { { pts = { { 0, 290 }, { 8, 200 }, { -16, 120 }, { 10, 40 }, { 0, -72 } }, w = 30, s = "dust", lift = 0.6, tint = { 150, 146, 138 } } }, -- cpmap2: the trodden way to the knoll
       patches = {
+        { x = 6, z = 212, r = 62, s = "dust", tint = { 140, 138, 130 } },          -- cpmap2: the landing, scoured by the skiff
+        { x = -60, y = Y, z = -288, r = 30, s = "dust", tint = { 96, 96, 104 } },  -- cpmap2: burnt round the mast
         { x = 0, y = Y, z = -236, r = 70, s = "dust", tint = { 70, 72, 80 } },     -- RAIKOU's scorched mark on the knoll
         { x = -40, z = 20, r = 120, s = "grass", tint = { 132, 150, 92 } },        -- wind-flattened grass (lighter streak)
         { x = 200, z = -150, r = 90, s = "grass", tint = { 96, 116, 70 } },        -- wet hollows (darker)
         { x = -220, z = 120, r = 90, s = "grass", tint = { 100, 120, 72 } },
       } },
   },
-  backdrop = { kind = "mesas", x0 = -320, z0 = -320, x1 = 320, z1 = 300, rim = 60, southTop = -2, levels = { { -120, -320, 120, -150, Y } } },
+  backdrop = { land = true, kind = "mesas", --[[ cpmap2 ]] x0 = -320, z0 = -320, x1 = 320, z1 = 300, rim = 60, southTop = -2, levels = { { -120, -320, 120, -150, Y } } },
   look = {
     cam = { dist = 330, pitch = 0.62 },
     rain = { rate = 110, x0 = -320, z0 = -320, x1 = 320, z1 = 240, top = 170, slant = 26 },

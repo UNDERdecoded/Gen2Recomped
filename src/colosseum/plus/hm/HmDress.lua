@@ -273,11 +273,12 @@ function M.mesh(f, parts)
   local Cmdl = require("src.colosseum.CmdlFormat")
   local meshes = {}
   for _, p in ipairs(parts) do
-    meshes[#meshes + 1] = { verts = p.verts, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0, texture = { name = p.tex, wrapS = 0, wrapT = 0 } }
+    meshes[#meshes + 1] = { verts = p.verts, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = p.cull or 0, --[[ cptc1: polish/OneSide1 ]] texture = { name = p.tex, wrapS = p.wrap or 0, wrapT = p.wrap or 0 } } -- cpfloor1: p.wrap = 1 (repeat) on a ground sheet (polish/FloorTex1)
     if p.translucent then meshes[#meshes].translucent = true end -- polish2: soft-edged ground patches / foam (vertex alpha)
   end
   local bytes = Cmdl.build({ meshes = meshes }, function(t) return t and t.name or nil end)
   local cm, err = require("src.colosseum.render.CmdlMesh").fromBytes(bytes, f.texCache)
+  if cm then cm._tc1bytes = bytes end -- cptc1: polish/CutAway1 makes its ray grid from these once, when first asked, and drops them
   if cm then pcall(function() require("src.colosseum.plus.zfight.ZBias").apply(cm, parts) end) end -- zfight1: layer ranks: a layer lying ON another wins its depth tie (plus/zfight/ZBias)
   return cm, err
 end

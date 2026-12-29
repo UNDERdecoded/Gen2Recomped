@@ -47,6 +47,7 @@ local function loadCast(pf, species)
   a.k = 17 / math.max(1, mh) -- the player scales by spec.h / 17 (CpiShots2: H.npc)
   a.baseY = rec.bmin and rec.bmin[2] or 0
   a.info, a.nClips = info, nClips -- cpwreck3: the motion table (CpcBeat.register: clips by role)
+  require("src.colosseum.plus.intro.CpcAct").warm(a) -- cpcanim2: its rig, here in the load queue
   return a
 end
 M.loadCast = loadCast

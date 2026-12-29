@@ -257,11 +257,11 @@ function M.flare(a, f)
   if not (a and pl) then return 0 end
   local P = a.parts or {}
   local y0 = (pl.y or 0) + 14
-  P[#P + 1] = { x = pl.x, y = y0, z = pl.z, vx = 0, vy = 118, vz = 0, s = 4.2, c = { 0.62, 1, 0.58 }, life = 0.7 }
+  P[#P + 1] = { x = pl.x, y = y0, z = pl.z, vx = 0, vy = 118, vz = 0, s = 4.2, c = { 0.62, 1, 0.58 }, life = 0.7, look = "mote" } -- cpfxp1: look = its picture
   for i = 1, 10 do
     local ang = i * 2.399
     P[#P + 1] = { x = pl.x, y = y0 - i * 1.2, z = pl.z, vx = cos(ang) * (6 + i), vy = 110 - i * 7, vz = sin(ang) * (6 + i),
-      s = 1.6 + (i % 3) * 0.6, c = (i % 2 == 0) and { 0.85, 1, 0.8 } or { 0.36, 0.86, 0.42 }, life = 0.5 + (i % 4) * 0.05 }
+      look = "spark", s = 1.6 + (i % 3) * 0.6, c = (i % 2 == 0) and { 0.85, 1, 0.8 } or { 0.36, 0.86, 0.42 }, life = 0.5 + (i % 4) * 0.05 }
   end
   a.parts = P
   return #P

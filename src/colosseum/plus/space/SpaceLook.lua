@@ -119,12 +119,15 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) { return Texel(tex, vUv) * 
 #endif
 ]]
 -- painted metal: the vertex colour, a faint noise grain and the room's light
+local CUT = require("src.colosseum.plus.polish.CutAway1") -- townfit6: the hole round Wes goes through this module's own steel too
 local SH_LIT = VS .. [[
 #ifdef PIXEL
+]] .. CUT.DECL .. [[
 uniform vec3 tint;
 uniform Image noiseTex;
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
+]] .. CUT.HIT .. [[
     float n = Texel(noiseTex, vWorld.xz / 21.0 + vWorld.y / 33.0).r;
     return vec4(color.rgb * tint * (0.9 + 0.2 * n), color.a);
 }
@@ -1393,8 +1396,10 @@ function M.draw3d(st, f, vp, view, vw, vh)
     shL:send("noiseTex", noise)
     shL:send("tint", tint)
     g.setDepthMode("lequal", true); g.setBlendMode("alpha")
+    CUT.send(shL) -- townfit6
     if s.steel then g.draw(s.steel) end
     if s.steel2 then g.draw(s.steel2) end -- deoxys2
+    CUT.send(shL, true) -- townfit6: closed again for whatever else draws with it
     -- deoxys2: the spin sections' rings (turning / aligned), per frame
     if s.spin and #s.spin > 0 then
       local v = {}

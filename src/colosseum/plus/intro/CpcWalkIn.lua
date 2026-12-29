@@ -144,6 +144,7 @@ function M.apply(spec, who, H, lt, d, mem, key, gAt)
   local G = m.G
   local q = clamp(lt / max(T, 1e-3), 0, 1)
   local brake = smooth(0.55, 0.95, q) * (1 - smooth(T, T + 0.45, lt)) -- the skid / plant over the last of the approach
+  spec.step = { x = p[1], y = p[2], z = p[3], face = math.atan2(fh[1], fh[3]), v = v, w = (M.KIND[who] == "quad") and 1 - smooth(0, 0.35, brake) or 1, G = m.G } -- cpcanim2: its feet are placed on the ground (CpcAct); the skid keeps its pose
   if M.KIND[who] == "quad" then
     if not CH then return false end
     local brakeQ = clamp((lt - 0.55 * T) / max(1e-3, 0.45 * T + 0.45), 0, 1) -- cpgait4: the skid clip's phase (monotonic: skid -> settle square)

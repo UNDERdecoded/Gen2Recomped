@@ -230,7 +230,7 @@ return {
     { id = "p2_s5", piece = "mt_battle.bush_a", x = 14, y = 0, z = 142, f = 0 }, -- polish2
     { id = "p2_s6", piece = "mt_battle.fern_cluster_a", x = 142, y = 0, z = 112, f = 0, coll = "none" }, -- polish2
     { id = "p2_s7", piece = "original2.produce_crates", x = 98, y = 0, z = -14, f = 0 }, -- polish2
-    { id = "p2_s8", piece = "outskirt.crate_weathered_a", x = -86, y = 0, z = -16, f = 10 }, -- polish2
+    { id = "p2_s8", piece = "outskirt.crate_weathered_a", x = -56, y = 0, z = -46, f = 10 }, -- polish2 -- townfit4: was -86,-16: it stood across the rest house's front; now in the gap behind
     { id = "p1_dg0", piece = "original3.dry_grass", x = -212, y = 0, z = 190, f = 0, coll = "none" }, -- polish1: dune grass
     { id = "p1_dg1", piece = "original3.dry_grass", x = -196, y = 0, z = 200, f = 0, coll = "none" }, -- polish1: dune grass
     { id = "p1_dg2", piece = "original3.dry_grass", x = 206, y = 0, z = 185, f = 0, coll = "none" }, -- polish1: dune grass

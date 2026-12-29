@@ -899,6 +899,7 @@ function R.draw3d(self, L)
       vp = MM.mul4(MM.perspective(math.rad(st.fov), vw / vh, 2, self.far or 4000), view)
     end
     self.viewProj, self.viewMat = vp, view
+    require("src.colosseum.plus.polish.CutAway1").frame(self, vp, view, vw, vh) -- cptc1: see-through round Wes when a building hides him
     local opts = { flipY = -1, texMatrix = true }
     if st then pcall(require("src.colosseum.plus.road.RoadDecor").light, st) end -- ROAD round 1: library pieces under the clock's light
     if st then local okS, eS = pcall(require("src.colosseum.plus.road.RoadSky").draw, st, self, view, vw, vh); if not okS then require("src.colosseum.plus.road.RoadSky").stats.err = tostring(eS) end end -- road7: the road's sky (gradient, sun / moon, stars, clouds, haze; road/RoadSky)

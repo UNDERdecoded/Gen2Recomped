@@ -64,7 +64,7 @@ return {
     { id = "lq05_lock_console", kind = "sign", x = 30, y = 0, z = 122, f = 0, look = "lq05.lock_look", piece = "signage.wall_terminal" },
   },
   npcs = {
-    { id = "lq05_orrin", char = 27, x = 0, y = 12, z = -170, f = 0, trainer = "lq05.orrin", sight = 70, name = "lq05.orrin_name" },
+    { id = "lq05_orrin", char = 27, x = 0, y = 12, z = -144, f = 0, --[[ cpmap3: 42 u from the hatch (was z -170: 16 u) ]] trainer = "lq05.orrin", sight = 70, name = "lq05.orrin_name" },
   },
   triggers = {
     { id = "lq05_dome_in", x = 0, y = 0, z = 176, w = 60, d = 14, h = 30, script = "lq05.arrive_dome", when = { flag = "lq05.seen_dome", is = false } },

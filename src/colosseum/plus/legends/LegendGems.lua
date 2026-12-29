@@ -379,6 +379,7 @@ function M.spawn(f, sp, x, y, z, facing)
     return { c, 0, sn, self.x, 0, sc, 0, self.y, -sn, 0, c, self.z, 0, 0, 0, 1 }
   end
   a.radius, a.homecoming = 0, sp
+  pcall(function() require("src.colosseum.plus.intro.CpcFieldAct").attach(a, sp, sc, f) end) -- cpcanim3: planted feet, breath, eyes on Wes
   f.npcs = f.npcs or {}
   f.npcs[#f.npcs + 1] = a
   pcall(function() require("src.colosseum.battle.fx.Ptcl12").attachField(a, f, archive) end)
@@ -408,6 +409,7 @@ function M.homecoming(session, f, g, m)
     p.speaker(nil)
     p.say("home1.out", { mon = g.name })
     pcall(function() require("src.colosseum.field.Evo31").cry(f, g.species) end)
+    pcall(function() require("src.colosseum.plus.intro.CpcFieldAct").stir(a, 1) end) -- cpcanim3: its head goes up with the cry
     p.wait(1.0)
     if p.sceneShake then pcall(p.sceneShake, 0.35, 0.8) end
     cam(p, { ax + 50, py + 18, az + 30 }, { ax, py + 18, az }, 2.0)

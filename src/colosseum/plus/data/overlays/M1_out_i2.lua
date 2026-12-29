@@ -18,12 +18,15 @@ return {
     -- polish7 fix across the plaza - narrowed 34 -> 26 and set toward the inner canal, so a walk runs past its outer side
     -- townfit3: off the ring road (it left 10-15 u of a 49-55 u way): the upper terrace's east side, the pump hall's
     -- opposite number, facing the camera (156,209 was tried: the canal wall hid it)
-    { id = "i2_gate", style = "phenac", kit = "shell_hut", x = 117, y = 33, z = -164, f = 0, w = 24, d = 18, windows = 1, -- townfit3
+    { id = "i2_gate", style = "phenac", kit = "shell_hut", x = 104.8, y = 33, z = -165.4, f = 323, w = 24, d = 14, windows = 1, -- townfit3
+      -- townfit4 (user: "the door is kind of cut off should be rotated a bit"; was 117,-164 facing 0, 18 deep): the terrace's canal
+      -- wall runs slantwise and swallowed the front's right side. Now the back lies ALONG that wall (143 / 323 deg) and the whole
+      -- front - door, frame, canopy, both lamps - looks out over the open paving
       sign = { w = 22, h = 6, y = 24 },
-      door = { stepIn = true, at = 0, to = { room = "plus:i2_intake", entry = 1 }, when = ASKED },
+      door = { stepIn = true, at = 0, to = { room = "plus:i2_intake", entry = 1 }, when = ASKED, hole = 8 }, -- townfit4: hole (the wall behind must not cross the doorway)
       parts = {
-        { piece = "lights.glass_lamp", x = -10, z = 11, f = 0 }, -- legends r8: inside the narrowed front -- townfit3: 24 x 18 now
-        { piece = "lights.glass_lamp", x = 10, z = 11, f = 0 }, -- townfit3 (the pipe is gone: it stood in the way)
+        { piece = "lights.glass_lamp", x = -10, z = 9, f = 0 }, -- legends r8: inside the narrowed front -- townfit3: 24 x 18 now -- townfit4: 14 deep
+        { piece = "lights.glass_lamp", x = 10, z = 9, f = 0, solid = false }, -- townfit4: not solid (the way in past the town house's corner) -- townfit3 (the pipe is gone: it stood in the way) -- townfit4
       } },
   },
   npcs = {
@@ -41,7 +44,7 @@ return {
   obstacles = {},
   triggers = {
     -- the gatehouse door before ILKA asks: the closed line (on the door's own spot)
-    { id = "i2_gate_closed", x = 117, y = 33, z = -149, w = 8, d = 8, -- townfit3: follows the gate's door (was 68,293)
+    { id = "i2_gate_closed", x = 97, y = 33, z = -155, w = 8, d = 8, -- townfit4: before the turned door (was 117,-149) -- townfit3: follows the gate's door (was 68,293)
  script = "i2.gate_closed", when = { all = { OFFER, { flag = "i2.asked", is = false } } } },
     -- SQ14: four coins where the plaza's water ran low
     { id = "sq14_coin1", x = -44, y = 0, z = 270, w = 14, d = 14, script = "sq14.coin1", when = { flag = "sq14.asked" } },

@@ -77,7 +77,7 @@ function E:afterMove(dt)
   require("src.colosseum.field.Cross69").frame(self) -- story69: the move's segment this frame (walk-into rows: 0x801101B4)
   if self.noteT > 0 then self.noteT = self.noteT - dt; if self.noteT <= 0 then self.note = nil end end
   if self.box then self:updateBox(dt) end
-  if self.phase then return self:updateFade(dt) end
+  if self.phase then require("src.colosseum.tex.TexAhead63").tick(self); return self:updateFade(dt) end -- droid603: + the next room's textures decoded ahead
   if require("src.colosseum.field.DoorHold66").step(self, dt) then return end -- story66: a come-near door holds the pass for its clip, then the walk-into row (native 31 order)
   local cut = self.f.scripts and self.f.scripts.cut
   if cut and cut:drivesPlayer() then return end -- round 7: no doors during a scene / a scripted walk
@@ -130,6 +130,7 @@ function E:updateFade(dt)
   if self.phase == "out" then
     self.fade = math.min(1, self.fade + dt / E.FADE)
     if self.fade >= 1 then
+      if require("src.colosseum.tex.TexAhead63").hold(self) then return end -- droid603: black while its textures still decode (taken off Black67's hold)
       local t = self.target
       self.f:loadRoom(t.ix, t.entry)
       if not t.entry then self:arriveAtLift(t) end
@@ -137,6 +138,7 @@ function E:updateFade(dt)
       self.armed = false -- step off the arrival plane first
       self.phase = "in"
       require("src.colosseum.field.Black67").start(self, self.f.rec and self.f.rec.archive) -- story67: black while the floor loads (floor task modes 3 / 1)
+      require("src.colosseum.tex.TexAhead63").loaded(self) -- droid603
     end
   elseif self.phase == "in" then
     if require("src.colosseum.field.Black67").holding(self, dt) then return end -- story67

@@ -328,16 +328,24 @@ def lib_rope_coil():
 def lib_stone_bench():
     rnd = random.Random(SEEDC + 20); B = Builder(); m = B.mat(matc("lime"))
     fs = slab(B, (0, 0, 5.15), (20, 6.4, 1.3), m, W1, bev=0.42, segs=2, jit=0.05, rnd=rnd)
-    slab(B, (0, 0, 4.25), (17.6, 5.0, 0.6), m, G8, bev=0.2, segs=1)
+    B.box((0, 0, 4.25), (17.6, 5.0, 0.6), G8, m)
     prof = [(2.5, 0), (2.5, 0.7), (1.95, 0.95), (1.45, 1.6), (1.35, 2.5), (1.6, 3.2), (2.25, 3.6), (2.35, 4.1)]      # a scrolled leg, seen from the end
     for sx in (-1, 1):
         x0, x1 = sx * 7.6 - 1.25, sx * 7.6 + 1.25
         for i in range(len(prof) - 1):
             (a, z), (b, y) = prof[i], prof[i + 1]
             for q in ([(x0, -a, z), (x1, -a, z), (x1, -b, y), (x0, -b, y)], [(x1, a, z), (x0, a, z), (x0, b, y), (x1, b, y)], [(x1, -a, z), (x1, a, z), (x1, b, y), (x1, -b, y)], [(x0, a, z), (x0, -a, z), (x0, -b, y), (x0, b, y)]): B.quad(q, W1, m)
-        for f in (-1, 1):                                            # a carved boss on each leg's face
+        for f in (sx,):                                              # a carved boss on each leg's outer face
             lathe(B, [(0.95, 0), (0.95, 0.2), (0.55, 0.42), (0.0, 0.42)], 10, m, W9, frame((sx * 7.6 + f * 1.22, 0, 2.2), (f, 0, 0)), caps=(False, False))
-    for f in (-1, 1): B.box((0, f * 3.12, 5.15), (17.4, 0.3, 0.28), G6, m)                      # the groove along the seat's edge
+    # the seat is seen from above: a raised border round a sunk panel, a carved sun in the middle and a lozenge either side
+    RM, IN, MK = (1.0, 0.96, 0.88, 1), (0.60, 0.52, 0.42, 1), (1.12, 1.06, 0.94, 1); zt = 5.83
+    B.quad([(-8.9, -2.25, zt), (8.9, -2.25, zt), (8.9, 2.25, zt), (-8.9, 2.25, zt)], IN, m)
+    for c, s in (((0, -2.45, zt), (18.6, 0.5, 0.3)), ((0, 2.45, zt), (18.6, 0.5, 0.3)), ((-9.1, 0, zt), (0.5, 4.6, 0.3)), ((9.1, 0, zt), (0.5, 4.6, 0.3)), ((-3.1, 0, zt), (0.4, 4.4, 0.24)), ((3.1, 0, zt), (0.4, 4.4, 0.24))):
+        fs = B.box(c, s, RM, m); B.bm.normal_update(); bmesh.ops.delete(B.bm, geom=[f for f in fs if f.normal.z < -0.9], context="FACES")
+    lathe(B, [(0.8, zt), (0.65, zt + 0.16), (0, zt + 0.2)], 10, m, MK, caps=(False, False))
+    for k in range(8):
+        a = k / 8 * TAU; o = Vector((math.cos(a), math.sin(a), 0)); t = Vector((-o.y, o.x, 0)); z = Vector((0, 0, zt + 0.05)); tri_fan(B, [z + o * 1.0 - t * 0.32, z + o * 1.9, z + o * 1.0 + t * 0.32], m, MK)
+    for x in (-6.1, 6.1): tri_fan(B, [(x - 2.1, 0, zt + 0.06), (x, -1.2, zt + 0.06), (x + 2.1, 0, zt + 0.06), (x, 1.2, zt + 0.06)], m, MK); tri_fan(B, [(x - 1.1, 0, zt + 0.1), (x, -0.62, zt + 0.1), (x + 1.1, 0, zt + 0.1), (x, 0.62, zt + 0.1)], m, IN)
     B.box((0, 0, 1.9), (13.4, 1.1, 1.0), W9, m)                       # stretcher
     fit(B, (-10, 0, -3.2), (10, 5.8, 3.2)); B.finish("lib_stone_bench", ao=0.42, reach=5.0)
 
@@ -350,17 +358,25 @@ def lib_ruin_column():
     z = 4.6; r = 4.15
     for d, h in enumerate((6.6, 6.2, 6.6)):                          # three fluted drums, each a hair off the last
         M = Matrix.Translation(Vector((rnd.uniform(-0.22, 0.22), rnd.uniform(-0.22, 0.22), 0))) @ Matrix.Rotation(d * 0.05, 4, "Z")
-        if d < 2: lathe(B, [(r * 0.96, z), (r, z + 0.25), (r * 0.985, z + h - 0.25), (r * 0.95, z + h)], S, m, W1 if d % 2 == 0 else W9, M, rf=fl, smooth=False)
+        if d < 2:
+            fs, rg = lathe(B, [(r * 0.90, z), (r, z + 0.4), (r * 0.985, z + h - 0.4), (r * 0.90, z + h)], S, m, W1, M, rf=fl)
+            for i, ring in enumerate(rg):                            # shaded flutes, a dark joint between the drums
+                for k, v in enumerate(ring): tint(B, v, ((0.45, 0.40, 0.36) if i in (0, 3) else ((1.12, 1.08, 1.0) if k % 2 else (0.52, 0.47, 0.42))))
         else:                                                        # the broken top: a jagged slope with the core showing
             fs, rg = lathe(B, [(r * 0.95, z), (r * 0.98, z + 0.3), (r * 0.97, z + h * 0.55), (r * 0.80, z + h * 0.8), (r * 0.42, z + h * 0.72)], S, m, W1, M, rf=fl, smooth=False)
             for i in (2, 3, 4):
                 for k, v in enumerate(rg[i]):
                     a = k / S * TAU; v.co.z += (2.6 * math.cos(a - 0.6) + rnd.uniform(-0.8, 0.8)) * (0.5 if i == 2 else 1.0)
-                    if i > 2: tint(B, v, (1.12, 1.08, 1.0))
+                    tint(B, v, (1.2, 1.16, 1.08) if i > 2 else ((1.12, 1.08, 1.0) if k % 2 else (0.52, 0.47, 0.42)))
         z += h; r *= 0.975
+    for s0, h0, tw in ((-2.2, 15.5, 1.5), (-0.7, 9.0, -1.1)):         # a dry vine climbing the near side, leaves both ways
+        P = [Vector((math.cos(s0 + tw * t) * 4.35, math.sin(s0 + tw * t) * 4.35, 4.2 + h0 * t)) for t in [k / 7 for k in range(8)]]; tube(B, P, 0.16, m, (0.44, 0.36, 0.26, 1), seg=4, caps=False)
+        for k, p in enumerate(P):
+            o = Vector((p.x, p.y, 0)).normalized(); t = Vector((-o.y, o.x, 0))
+            for s in (-1, 1): tri_fan(B, [p + o * 0.1, p + t * s * 0.6 + o * 0.35 + Vector((0, 0, 0.55)), p + t * s * 1.45 + o * 0.3 + Vector((0, 0, 0.1)), p + t * s * 0.7 + o * 0.35 - Vector((0, 0, 0.45))], m, (0.46, 0.62, 0.30, 1) if (k + s) % 3 else (0.62, 0.70, 0.34, 1))
     M = frame((10.2, -7.2, 3.6), (-0.42, -0.90, 0.02))                # the fallen drum, a little sunk
     lathe(B, [(3.95, 0), (3.9, 6.9)], S, m, W1, M, rf=fl, smooth=False)
-    for k in range(7):
+    for k in range(5):
         a = rnd.uniform(-1.9, 0.5); q = rnd.uniform(6.5, 11); rock_mass(B, (math.cos(a) * q, math.sin(a) * q, 0), (rnd.uniform(0.6, 1.5), rnd.uniform(0.6, 1.2)), rnd.uniform(0.5, 1.2), m, W9, rnd, sub=1, amp=0.3, facet=False)
     fit(B, (-6, 0, -6), (13.8, 24, 13)); B.finish("lib_ruin_column", ao=0.4, reach=5.0)
 
@@ -545,13 +561,16 @@ def lib_fallen_log():
     for i, ring in enumerate(rg):
         for k, v in enumerate(ring):
             c = Vector(pts[i]); v.co = c + (v.co - c) * (1 + 0.10 * noise.noise(Vector((i * 0.8, k * 0.9, 3))) + (0.10 if i == 0 else 0))
-            if i in (0, N - 1): v.co.x += rnd.uniform(-0.5, 0.5)
             if (k + i // 3) % 2 and 0 < i < N - 1: v.co = c + (v.co - c) * 0.90; tint(B, v, (0.62, 0.60, 0.58))     # deep furrows in the bark
             if v.co.z < 0: v.co.z = 0
-    for ring, s, dx in ((rg[0], -1, 0.9), (rg[-1], 1, 0.0)):        # one end sawn, the other hollow and rotten
-        cap(B, ring if s > 0 else ring[::-1], mr, W1 if s > 0 else G7, 5.4)
-    lathe(B, [(1.5, 0), (1.3, 0.05), (0.0, 0.06)], 9, mr, (0.16, 0.12, 0.10, 1), frame((-14.15, 0, 2.5), (-1, 0, 0)), caps=(False, False))
-    B.bm.normal_update(); moss(B, fs, 0.34, 7.0, col=(0.52, 0.94, 0.34))
+    for i, s, R in ((0, -1, 2.45), (N - 1, 1, 2.10)):                # both ends sawn: a round collar of pale bare wood past the bark, the year rings on its face
+        c = Vector(pts[i]); M = frame(c, (s, 0, 0)); SAP = (1.0, 0.94, 0.80, 1)
+        lathe(B, [(R * 1.07, -0.5), (R * 1.09, 0.1), (R * 0.93, 0.16)], 16, mb, (0.70, 0.62, 0.56, 1), M, caps=(False, False))      # the thick lip of the bark
+        fc, _ = lathe(B, [(R * 0.93, 0.1), (R * 0.93, 1.25), (R * 0.86, 1.4)], 16, mr, SAP, M, caps=(False, False))
+        for f in fc:
+            for l in f.loops: l[B.uv].uv = (0.5 + 0.55 * (l[B.uv].uv.x % 1.0 - 0.5), 0.62)                                     # (plain sapwood: one ring of the map)
+        face_disc(B, c + Vector((s * 1.4, 0, 0)), R * 0.87, mr, W1, 16, out=(s, 0, 0))
+    B.bm.normal_update(); moss(B, fs, 0.30, 7.0, col=(0.52, 0.94, 0.34))
     for x, a, L in ((-7.5, 0.7, 0.9), (1.5, -1.0, 0.7), (8.2, 0.9, 1.1)):       # snapped branch stubs
         d = Vector((0.35, math.sin(a), math.cos(a))); p = Vector((x, 0, 2.4)); tube(B, [p + d * 1.6, p + d * (2.0 + L * 0.5), p + d * (1.9 + L)], [0.75, 0.5, 0.34], mb, W1, seg=6, ulen=12);
     for x, z, r in ((-10.4, 2.9, 1.0), (-9.3, 2.1, 0.8), (-10.9, 1.9, 0.62), (4.0, 2.6, 0.9), (5.0, 1.9, 0.7)):                             # shelf fungus on the near side

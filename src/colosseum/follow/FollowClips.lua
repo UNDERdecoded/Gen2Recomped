@@ -504,6 +504,17 @@ function C.clipList(m, info)
   end
   return list
 end
+function C.standOf(m, sk, rig, list, idleIx, idleClip, dex) -- fgait2: FollowStand's search with the model's skin reader
+  local skin = m.mesh.skin
+  if not (skin.basePtr and skin.skinPtr and skin.n) then return nil, "no skin" end
+  local ffi = require("ffi")
+  local vf, sp = ffi.cast("const float*", skin.basePtr), skin.skinPtr
+  local function getV(v)
+    local o, s = v * 7, v * 8
+    return vf[o], vf[o + 1], vf[o + 2], sp[s], sp[s + 1], sp[s + 2], sp[s + 3], sp[s + 4], sp[s + 5], sp[s + 6], sp[s + 7]
+  end
+  return require("src.colosseum.follow.FollowStand").find(sk, rig, list, idleIx, idleClip, dex, getV, skin.n, coroutine.running() and coroutine.yield or nil)
+end
 function C.job(m, info, rig, code, idleIx, idleClip, opts)
   local key = (m.rec and m.rec.file or tostring(m)) .. "|" .. tostring(idleIx)
   if C.cache[key] ~= nil then local r = C.cache[key]; return function() return r end end
@@ -512,6 +523,10 @@ function C.job(m, info, rig, code, idleIx, idleClip, opts)
   local co = coroutine.create(function()
     local list = C.clipList(m, info)
     local res = C.survey(sk, rig, list, idleIx, idleClip, code, coroutine.yield, opts)
+    if opts and opts.stand and not res.walk then -- fgait2: a sitter's standing frame (follow/FollowStand)
+      local okS, s, why = pcall(C.standOf, m, sk, rig, list, idleIx, idleClip, opts.dex)
+      if okS then res.stand, res.standWhy = s, why else res.standWhy = tostring(s) end
+    end
     sk:pose(nil, 0)
     return res
   end)

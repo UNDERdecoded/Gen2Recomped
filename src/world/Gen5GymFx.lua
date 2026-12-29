@@ -91,6 +91,9 @@ function M.litModel(arc, member, shade)  -- bwlifts3
     local sh = {}
     for k, v in pairs(s) do sh[k] = v end
     sh.lightKnown = true
+    -- (read since: the field's own light, where the import has it -- Gen5Light) -- bwlight1
+    local Light = require("src.render.Gen5Light")
+    if sh.mat and Light.ENABLED and Light.data() then sh.gen5Lit = Light.material(sh.mat) end
     shapes[i] = sh
   end
   copy.shapes, copy.shade = shapes, shade

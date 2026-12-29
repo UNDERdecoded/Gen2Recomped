@@ -17,10 +17,10 @@ return {
     { id = "lib_fallen_log", file = "models/lib_fallen_log_cpm1.glb", title = "LIB3: Mossy fallen log" }, -- cpmodel1
     { id = "lib_basalt_rock", file = "models/lib_basalt_rock_mp2.glb", title = "LIB3: Basalt rock" }, -- modelsplus2: the rebuilt basalt columns
     { id = "lib_lava_vent", file = "models/lib_lava_vent_mp2.glb", title = "LIB3: Cinder vent" }, -- modelsplus2: the rebuilt cinder vent
-    { id = "lib_kelp_tall", file = "models/lib_kelp_tall.glb", title = "LIB3: Tall kelp stand" },
+    { id = "lib_kelp_tall", file = "models/lib_kelp_tall_cpm4.glb", title = "LIB3: Tall kelp stand" }, -- cpmodel4
     { id = "lib_barnacle_rock", file = "models/lib_barnacle_rock_cpm1.glb", title = "LIB3: Barnacle rock" }, -- cpmodel1
     { id = "lib_ship_bow", file = "models/lib_ship_bow.glb", title = "LIB3: Sunken ship's bow" },
-    { id = "lib_village_sign", file = "models/lib_village_sign.glb", title = "LIB5: Village signpost (board on posts)" }, -- polish2 (make_library_models5.py)
+    { id = "lib_village_sign", file = "models/lib_village_sign_cpm3.glb", title = "LIB5: Village signpost (board on posts)" }, -- cpmodel3: re-made (make_library_models_cpmodel3.py) -- polish2 (make_library_models5.py)
     { id = "lib_lantern_post", file = "models/lib_lantern_post.glb", title = "LIB5: Lantern post" }, -- polish2
     { id = "lib_laundry_line", file = "models/lib_laundry_line.glb", title = "LIB6: Laundry line" }, -- road6 (make_library_models6.py)
     { id = "lib_workbench", file = "models/lib_workbench.glb", title = "LIB6: Workbench on trestles" }, -- road6

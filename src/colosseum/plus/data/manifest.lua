@@ -278,6 +278,8 @@ return {
     "models/library_cpworld2.lua", -- cpworld2: THE MONTAGE NATURE KIT (forest / pine / snow pine / dead trees + LODs, fern, bush, moss, boulders; intro/CpcWorld.lua)
     "models/library_cpworld3.lua", -- cpworld3: THE MONTAGE SET-PIECE KIT (cottage, lighthouse, boats, containers, wrecks, sub, crawler, camp, vault gear, shrine, ruins, stones, carved face, coral, spikes, drifts, plumes, perches; intro/CpcWorld.lua)
     "models/library_cpworld4.lua", -- cpworld4: THE MONTAGE SET-PIECE KIT 2 (lamp posts, fence posts, buoys, ridge tents, scope, telescope, radio dish, weather mast, lightning mast + stub, radio mast; intro/CpcWorld.lua)
+    "models/library_cpcmod2.lua", -- cpcmod2: THE CUTSCENE KIT, PASS 10 (perches, sea stacks, buttes, the sky spire, meteorite + crystals, observatory, freighter, containers, vents, spring stone, each with a LOD; intro/CpcWorld.lua W.CUT10)
+    "models/library_cpcmod1.lua", -- cpcmod1: THE CUTSCENE KIT, PASS 9 (net launcher, carrier, telescope, REGI portal + plinth, Ho-Oh's gate / banners / lanterns / stage, each with a LOD; intro/CpcWorld.lua W.CUT9)
     "models/library_cpplaces1.lua", -- cpplaces1: the montage's crown models again at THREE CROWNS room size (same .glb files)
     "models/library_cpplaces2.lua", -- cpplaces2: the montage's nature / ruin models again at ROAMING LANDS room size (same .glb files)
     "models/library_cpaerie2.lua", "text/en/cpaerie2.lua", "text/en/cpaerie2_items.lua", "quests/cpaerie2.lua", "quests/cpaerie2k.lua", "trainers/cpaerie2.lua", "rooms/aerie2_hold.lua", "rooms/aerie2_deck.lua",
@@ -293,7 +295,10 @@ return {
     "text/en/sq71.lua", "text/en/sq72.lua", "text/en/sq73.lua", "text/en/i9_items.lua", "quests/sq71.lua", "quests/sq72.lua", "quests/sq73.lua", "quests/i9k.lua", -- cpmine4: the mine's side quests (given by the freed miners OLIN / TOMAS / BETTE when talked to) + the LUMEN HEART key
     "models/library_salv.lua", "text/en/salv.lua", "quests/salv.lua", "trainers/salv.lua", "encounters/salv.lua", "rooms/salv_camp.lua", "rooms/salv_trench.lua", "rooms/salv_narrows.lua", "rooms/salv_roost.lua", "rooms/salv_climb.lua", --[[ cpsalv3c: + THE SKYFALL CLIMB (R15's mouth -> the camp) ]]
      "rooms/salv_hollow.lua", "quests/salvk.lua", "text/en/salv_items.lua", --[[ cpsalv7: THE HUMMING HOLLOW (the POWER CELLS) + the AERIE PASS key ]] -- cpsalv2: chapter SV SKYFALL (rebuilding the AERIE; DR. ISCA's call = a P*DA mail, quests/salv.lua `mails`) - SKYFALL CAMP + the DRY DOCK (assets/catalog/salvage.lua), THE LONG FURROW (trench, narrows, roost)
-    "models/library_cpstat1.lua", "text/en/cpstat1.lua", -- cpstat1: STATUE PEDESTALS (assets/catalog/statues.lua) + the plaques; placed by plus/statue/StatueLink, the POKeMON on top by StatueField
+    "models/library_cpmodel4.lua", -- cpmodel4: far versions of the fourth batch's pieces (assets/PieceLod)
+    "models/library_cpmodel3.lua", -- cpmodel3: steel signs DOCK / SLIDES / CELLS / HALL / TOWER (assets/catalog/labkit.lua) + far versions (assets/PieceLod)
+    "models/library_cpmodel2.lua", -- cpmodel2: lab / clinic pieces (assets/catalog/labkit.lua) + far versions of library pieces (assets/PieceLod)
+    "models/library_cpstat1.lua","text/en/cpstat1.lua", -- cpstat1: STATUE PEDESTALS (assets/catalog/statues.lua) + the plaques; placed by plus/statue/StatueLink, the POKeMON on top by StatueField
     "text/en/qflow1.lua", -- cpqflow1: the ANNOUNCE MAILS that give the quests no person hands out (plus/ux/QuestGivers)
     "text/en/crowns.lua", "quests/crowns.lua", "rooms/three_crowns.lua", -- cpplaces1: THE THREE CROWNS (the montage's birds' crowns as a walkable place; KIT's drop skiff from the AERIE II; assets/catalog/crowns.lua)
     "text/en/roamlands.lua", "text/en/roamlands_mapmarks.lua", "quests/roamlands.lua", "rooms/rl_stormplain.lua", "rooms/rl_ashen.lua", "rooms/rl_mirrorlake.lua", -- cpplaces2: THE ROAMING LANDS (the intro's beast lands as walkable places; KIT's skiff menu; FLY markers; assets/catalog/beastlands.lua)

@@ -211,6 +211,7 @@ function M.boxes(spec)
 end
 
 function M.build(spec)
+  if spec.land then return nil end -- cpmap2: `land` = the room draws its own cliffs, far ridge + ground past the edge (polish/LandEdge2)
   local RG = require("src.colosseum.plus.road.RoadGate")
   local fr = require("src.colosseum.plus.road.RoadFrame").new(0)
   local B = { v = {}, n = 0 }

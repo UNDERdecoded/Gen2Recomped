@@ -145,7 +145,7 @@ local R2 = {
     { id = "scrapyard_lamp4", piece = "lights.street_lamp", x = 880, y = -77, z = 2020, f = 1 },
     { id = "scrapyard_prop1", piece = "original2.scrap_pile", x = 820, y = -77, z = 1840, f = 1 },
     { id = "scrapyard_prop2", piece = "snagem.wreck_hull", x = 900, y = -77, z = 2000, f = 31 },
-    { id = "scrapyard_prop3", piece = "snagem.hideout_engine", x = 880, y = -77, z = 1770, f = 1 },
+    { id = "scrapyard_prop3", piece = "snagem.hideout_engine", x = 880, y = -77, z = 1770, f = 1, scale = 0.16 }, -- cpdoor1: scale 0.16 (as everywhere else; at 1.0 the engine is 310 x 260 u and stood over the bunkhouse's and the HQ's doors)
     { id = "scrapyard_prop4", piece = "snagem.scrap_block", x = 740, y = -77, z = 2050, f = 1 },
     { id = "scrapyard_sign", piece = "signage.signpost", x = 70, y = -77, z = 1730, f = 271 },
     { id = "scrapyard_fence_250_100", piece = "bk_snagem.fence", x = 610, y = -77, z = 1600, f = 91 },
@@ -377,7 +377,7 @@ do
   room.props[#room.props + 1] = { id = "scrapyard_r6_vehicle", piece = "snagem.wreck_hull", x = 665, y = -77, z = 2090, f = 180 }
   put(room.props, "scrapyard_prop1", 820, 1840, 269)
   put(room.props, "scrapyard_prop2", 820, 1760, 239)
-  put(room.props, "scrapyard_prop3", 866.71, 1786.17, 269)
+  put(room.props, "scrapyard_prop3", 848, 1826, 269) -- cpdoor1: between the bunkhouse and the HQ, clear of both doors (was 866.71, 1786.17)
   put(room.props, "scrapyard_prop4", 850, 1920, 269)
   put(room.npcs, "scrapyard_folk1", 670, 1860, 0)
   put(room.npcs, "scrapyard_folk2", 847, 1952, 0)

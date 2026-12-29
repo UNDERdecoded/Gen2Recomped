@@ -11,6 +11,7 @@ against the build-right bar:
   walkway  DISC rooms with an overlay: the free width across every disc route with / without our pieces, every quest state
            at once (walkway.tsv findings, walkway_rooms.tsv the per-town table)  -- townfit3
   sightline DISC rooms with an overlay: same-camera frames with / without our pieces - what they cover  -- townfit3
+  floor    assembled rooms: does the ground read as repeating squares (repeat, tile lines, identical stains; no warp)  -- cpfloor1
 
 PASS = no scan HIT, no sweep HIGH, no sweep "a REACH" MED, no "c SOUTH" MED, density inside the standard, no walkway HIGH
 or narrowed LANE, no sightline HIGH.
@@ -92,9 +93,25 @@ def grade(out, rooms_hint=None, audits=None):
     doors = read_tsv(os.path.join(out, "doors.tsv"))  # cpdoor1: a thing in a doorway, a leaf out of its opening, a door drawn through a wall
     for row in doors or []:
         add(row["room"], row["sev"] != "HIT", "doors %s %s: %s" % (row["check"], row["door"], row["detail"]))
+    floors = read_tsv(os.path.join(out, "floor.tsv"))  # cpfloor1: a ground that reads as repeating squares (score 5 good .. 1 bad, 0 = no dressed floor)
+    for row in floors or []:
+        add(row["room"], int(row["score"]) not in (1, 2), "floor score %s (%s, %s, tile %s u): repeat %s seam %s stain %s" % (
+            row["score"], row["mode"], row["picture"], row["tile"], row["repeat"], row["seam"], row["stain"]))
+    facade = read_tsv(os.path.join(out, "facade.tsv"))  # townfit4: a building's whole front free of walls, banks and props, with a way to it, in view
+    for row in facade or []:
+        add(row["room"], row["grade"] != "HIGH", "facade %s %s: strip %s%% free, doorway %s%%, cut left %s right %s u, seen %s%%, way %s: %s" % (
+            row["building"], row["grade"], row["strip"], row["doorway"], row["left"], row["right"], row["seen"], row["reach"], row["in_the_way"]))
+    npcrows = read_tsv(os.path.join(out, "npcrows.tsv"))  # townfit4: a disc person's spot (any story state) inside or against one of our pieces
+    for row in npcrows or []:
+        add(row["room"], row["grade"] != "HIGH", "npcrows row %s %s %s at %s,%s: %s (gap %s)" % (
+            row["row"], row["kind"], row["check"], row["x"], row["z"], row["piece"], row["gap"]))
+    reach = read_tsv(os.path.join(out, "reach.tsv"))  # cprail1: everything of ours in a disc room reachable on foot without touching a way out
+    for row in reach or []:
+        add(row["room"], row["grade"] != "HIGH", "reach %s %s %s at %s,%s: %s" % (
+            row["id"], row["kind"], row["grade"], row["x"], row["z"], row["why"]))
     for r in rooms_hint or []:
         res.setdefault(r, {"fail": [], "info": []})
-    tables = {"scan": scan, "density": dens, "sweep": sweep, "walkway": walkway, "sightline": sight, "doors": doors}  # townfit3, cpdoor1
+    tables = {"reach": reach, "facade": facade, "npcrows": npcrows, "floor": floors, "scan": scan, "density": dens, "sweep": sweep, "walkway": walkway, "sightline": sight, "doors": doors}  # townfit3, cpdoor1
     for name in [n for n in (audits or [n for n, t in tables.items() if t is not None] or ["scan"]) if n in tables]:  # (view = frames only)
         if tables.get(name) is None:
             for r in res.values():
@@ -148,7 +165,7 @@ def main():
         if os.path.isdir(bak):
             sys.exit("%s exists (a previous run did not restore it?) - restore or move it first" % bak)
         shutil.copytree(slot, bak)
-    for t in ("scan.tsv", "density.tsv", "sweep.tsv", "walkway.tsv", "walkway_rooms.tsv", "sightline.tsv", "doors.tsv", "DONE.txt"):  # townfit3, cpdoor1
+    for t in ("scan.tsv", "density.tsv", "sweep.tsv", "walkway.tsv", "walkway_rooms.tsv", "sightline.tsv", "doors.tsv", "floor.tsv", "facade.tsv", "npcrows.tsv", "reach.tsv", "reach_rooms.tsv", "DONE.txt"):  # townfit3, cpdoor1
         if os.path.exists(os.path.join(out, t)):
             os.remove(os.path.join(out, t))
     env = dict(os.environ)

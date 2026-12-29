@@ -231,7 +231,8 @@ function M.prebuildStep(sets, list, low, budgetMs)
   while love.timer.getTime() < deadline do
     if not P.co then -- the next place the list needs that is not built yet
       local id, keep
-      while P.i <= #list and not id do
+      if not P.kit and (P.first or P.i > #list) and World.stepLoads then P.kit = true; if not sets.cpcKit3 then P.co = coroutine.create(function() World.kit(sets, low) end) end end -- cpcmod1: the captors' kit (launcher, carrier) right after the first place, spread the same way (it was built at the first beat's cut)
+      while not P.co and P.i <= #list and not id do
         local s = list[P.i]; P.i = P.i + 1
         local pr = s and s.params
         local pid = pr and (pr.chasePlace or pr.place)
@@ -240,13 +241,17 @@ function M.prebuildStep(sets, list, low, budgetMs)
           keep = s.keep or (pr.chaseOf and M.shots[pr.chaseOf] and M.shots[pr.chaseOf].keep)
         end
       end
+      if not P.co then -- cpcmod1: (the kit's own coroutine)
       if not id then P.done = true; return true end
-      P.id = id
+      P.id = id; P.first = true -- cpcmod1
       P.co = coroutine.create(function() M.place(sets, id, low, keep) end)
+      end
     end
     World._co = { th = P.co, deadline = deadline }
+    if World.stepLoads then World.stepLoads(true) end -- cpcmod1
     local okR, eR = coroutine.resume(P.co)
     World._co = nil
+    if World.stepLoads then World.stepLoads(false) end -- cpcmod1
     if not okR then M.err = "prebuild: " .. tostring(eR); P.co = nil
     elseif coroutine.status(P.co) == "dead" then P.co = nil; M.stats = M.stats or {}; M.stats.prebuilt = (M.stats.prebuilt or 0) + 1 end
   end
@@ -524,6 +529,38 @@ function M.beastShot(id) local b = M.BEASTS[id]; return b and M.beat(b) or nil e
 
 -- cpwreck3: THE MANIFEST - the carrier's hold: the sixteen in their pods, two rings of them turning past the camera
 M.MANIFEST = { "groudon", "kyogre", "latias", "latios", "lugia", "regirock", "regice", "registeel", "rayquaza", "jirachi", "deoxys", "celebi", "hooh", "articuno", "zapdos", "moltres" }
+-- cpcanim3: a body wider than its pod stuck out of the glass. Its posed box is measured once (CpCredits.measure, the shot's first
+-- frame, still black); one that does not fit is drawn smaller and centred in its pod, the others stay as they were
+function M.podFit(S, spec, mid, R, a)
+  if M.PODFIT == false then return end
+  local fit = S.mem.podFit or {}; S.mem.podFit = fit
+  local q = fit[spec.who]
+  local c, s = -cos(a), -sin(a) -- (the way it faces)
+  if q == nil then
+    local b = S.mem.bnd and S.mem.bnd[spec.who]
+    local o = S.mem.podAt and S.mem.podAt[spec.who]
+    if not (b and o) then
+      S.mem.podAt = S.mem.podAt or {}
+      S.mem.podAt[spec.who] = { spec.pos[1], spec.pos[2], spec.pos[3], c, s }
+      spec.measure = true
+      return
+    end
+    local pad = spec.h * 0.18
+    local dx, dy, dz = b[4] - b[1] - 2 * pad, b[5] - b[2] - 2 * pad, b[6] - b[3] - 2 * pad
+    local k = min(1, 0.85 * R / max(1e-3, 0.5 * math.sqrt(dx * dx + dy * dy + dz * dz) * 0.85))
+    if k > 0.97 then q = false
+    else
+      local ox, oy, oz = (b[1] + b[4]) / 2 - o[1], (b[2] + b[5]) / 2 - o[2], (b[3] + b[6]) / 2 - o[3]
+      q = { k = k, f = ox * o[4] + oz * o[5], y = oy, s = ox * o[5] - oz * o[4] }
+    end
+    fit[spec.who] = q
+  end
+  if q then
+    local f, sd = q.f * q.k, q.s * q.k
+    spec.pos[1], spec.pos[2], spec.pos[3] = mid[1] - (f * c + sd * s), mid[2] - q.y * q.k, mid[3] - (f * s - sd * c)
+    spec.h = spec.h * q.k
+  end
+end
 shots.manifest = { id = "manifest", name = "THE MANIFEST", dur = 5.4, run = function(S, lt, dt)
   local d = 5.4
   local u = lt / d
@@ -546,6 +583,7 @@ shots.manifest = { id = "manifest", name = "THE MANIFEST", dur = 5.4, run = func
     local R = h * 0.75 + 3
     local mid = { pos[1], pos[2] + h * 0.5, pos[3] }
     S.actors[#S.actors + 1] = { who = nm, pos = pos, fwd = { -cos(a), 0, -sin(a) }, h = h, light = { 0.5, 0.85, 1.2 }, rate = 0.08 }
+    M.podFit(S, S.actors[#S.actors], mid, R, a) -- cpcanim3: the long ones (KYOGRE, RAYQUAZA) inside their pods
     podsO[#podsO + 1] = { mid, R }
     podsG[#podsG + 1] = { mid, R }
   end

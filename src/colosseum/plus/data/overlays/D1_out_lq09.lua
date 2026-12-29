@@ -30,7 +30,8 @@ return {
   },
   obstacles = {
     -- the SAND DRIFT the crew dragged into the trail's mouth: FLYING scours it away (the RANGERS' loan otherwise)
-    { id = "lq09_drift", kind = "type", thing = "sand_drift", x = -166, y = 0, z = 118, f = 90,
+    { id = "lq09_drift", kind = "type", thing = "sand_drift", x = -166, y = 0, z = 118, f = 90, w = 30, -- townfit6: 38 -> 30 (it still covers the trail's mouth, z 109..127) -- townfit5: w (was the kit's 50: it closed the yard's way round it)
+
       flag = "lq09k.cleared", look = "lq09k.drift_look", hint = "lq09k.drift_hint", solvedLine = "lq09k.drift_done", doneLook = "lq09k.drift_after",
       when = KEEP },
     { id = "lq09_trail_sign", kind = "sign", x = -146, y = 0, z = 96, f = 270, look = "lq09k.trail_sign", piece = "original3.signpost_old", when = KEEP },

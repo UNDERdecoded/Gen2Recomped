@@ -736,5 +736,22 @@ jirachi, deoxys, celebi, hooh, orre6 (4.6), aerie2 (about 101 s).
 | suicune (4.4) | THE MIRRORLAKE / THE ROAMING LANDS - THE NORTH WIND'S SPRING | SUICUNE | night spring, mist on the water |
 
 * status (cpcred1): all 13 shots built; tests tests/colosseum_cpcred1_test.lua. (cpwreck2: 19 shots; tests/colosseum_cpwreck2_test.lua)
+* CPLUS-CUTMODELS-1 (cpcmod1, 2026-12-29): the worst props, scored in their real shots, re-made as original models: the net
+  launcher, the carrier, the pier telescope, the REGI portal + plinth, Ho-Oh's gate, banners, lanterns and stage
+  (tools/colosseum_plus/assets/make_library_models_cpcmod1.py -> lib_*_cpw9.glb, library_cpcmod1.lua). Same spots, sizes, tops
+  and lamps; each has a `_lod` for the low preset. Switch: CpcWorld.CUT9 (env CPCMOD1OFF=1 = the older pieces). Budgets as
+  before: a place stays under 60k vertices high and 26k low; no extra draw calls. Test: tests/colosseum_cpcmod1_test.lua.
+* CPLUS-CUTMODELS-2 (cpcmod2, 2026-12-29): the places themselves - the birds' perches (also walkable in THE THREE CROWNS), LUGIA's
+  sea stacks, RAYQUAZA's crown / pillar / serpent / buttes, DEOXYS' meteorite + crystals, the observatory + railing, LATIOS'
+  freighter + containers, MOLTRES' vents + smoke, SUICUNE's stone; lava cracks, scorch marks, foam and water glints are tapered
+  strokes on the surface instead of bars (tools/colosseum_plus/assets/make_library_models_cpcmod2.py -> lib_*_cpw8.glb,
+  library_cpcmod2.lua). The AERIE wreck's loose crates / scatter / glass are re-made too (lib_aerie_*_cc2.glb). Switches:
+  CpcWorld.CUT10 and PlusModelImport.CPCMOD2 (env CPCMOD2OFF=1 = the older pieces). Same seeded layout (the old rnd calls are
+  kept), same budgets, no extra draw calls. Test: tests/colosseum_cpcmod2_test.lua.
+* **The POKeMON's acting layer (cpcanim2):** plus/intro/CpcAct.lua, called for every POKeMON CpIntro's P:drawActor draws. A runner's
+  shot hands it `spec.step` (track, facing, speed) and follow/FollowStride places its feet; the authored trunk clips follow the same
+  phase. In its idle a legged one stands on planted feet (weight shift, breath, lunges and recoils over them); all of them watch
+  `S.foes`, and head and tail follow through. A shot's own leg poses, leaps and skids stay. Switch: CpcAct.ON (env CPCANIM2=0 =
+  as before). Test: tests/colosseum_cpcanim2_test.lua.
 * next: place sets as real models (the caldera, the observatory dome, the spire), a capture-specific clip per species, music
   by ear, a PlusLauncher replay row next to the opening's, a phone timing. -- cpcred1

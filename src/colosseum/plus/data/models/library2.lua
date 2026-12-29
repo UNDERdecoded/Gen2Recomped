@@ -19,10 +19,10 @@ return {
     { id = "lib_buoy", file = "models/lib_buoy.glb", title = "LIB2: Buoy" },
     { id = "lib_anchor", file = "models/lib_anchor.glb", title = "LIB2: Anchor" },
     { id = "lib_produce_crates", file = "models/lib_produce_crates_cpm1.glb", title = "LIB2: Produce crates" }, -- cpmodel1
-    { id = "lib_canvas_awning", file = "models/lib_canvas_awning.glb", title = "LIB2: Striped canvas awning" },
-    { id = "lib_roof_tank", file = "models/lib_roof_tank.glb", title = "LIB2: Rooftop water tank" },
+    { id = "lib_canvas_awning", file = "models/lib_canvas_awning_cpm3.glb", title = "LIB2: Striped canvas awning" }, -- cpmodel3
+    { id = "lib_roof_tank", file = "models/lib_roof_tank_cpm2.glb", title = "LIB2: Rooftop water tank" }, -- cpmodel2
     { id = "lib_neon_frame", file = "models/lib_neon_frame.glb", title = "LIB2: Neon sign frame" },
-    { id = "lib_mailbox_post", file = "models/lib_mailbox_post.glb", title = "LIB2: Mailbox signpost" },
+    { id = "lib_mailbox_post", file = "models/lib_mailbox_post_cpm2.glb", title = "LIB2: Mailbox signpost" }, -- cpmodel2: re-made (make_library_models_cpmodel2.py)
     { id = "lib_climb_face_v2", file = "models/lib_climb_face_v2.glb", title = "LIB2: Climb face v2 (ROCK CLIMB, calmer strata)" },
     { id = "lib_palm_short_v2", file = "models/lib_palm_short_v2_mp3.glb", title = "LIB2: Short palm v2 (lighter)" }, -- modelsplus3: the rebuilt palm, v2 colours
     { id = "lib_coast_cliff", file = "models/lib_coast_cliff.glb", title = "LIB2: coastal cliff segment" },

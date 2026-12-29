@@ -27,6 +27,7 @@ return {
     },
     blocks = { { -180, 60, 100, 90 }, { 140, 60, 180, 90 } },       -- the LAVA CHANNEL (the walkway x 100..140)
     plates = { { 98, 56, 142, 94, 1.4 } },                          -- the smelters' METAL WALKWAY
+    floorTint = { 150, 152, 162 }, -- cpmap2: cooled basalt underfoot
     clear = { 0.06, 0.03, 0.025 },
     light = { amb = { 0.42, 0.36, 0.33 }, inf = { { 0.2, 0.9, 0.3, 0.46, 0.38, 0.32 } },
       pts = { { -60, 10, 75, 1.0, 0.45, 0.15, k = { 1, 0.005, 0.00015 } }, { 160, 10, 75, 1.0, 0.45, 0.15, k = { 1, 0.005, 0.00015 } } } },
@@ -57,6 +58,7 @@ return {
     embers = 10,
     haze = { 1, 0.4, 0.15, 0.04 },
   },
+  look = { cam = { dist = 215, pitch = 0.62 } }, -- cpmap2: the channel and its walkway in view from the way in
   doors = {
     { id = "cave_out", x = 0, y = 0, z = 282, r = 10, to = { room = "plus:cinder_cave1", entry = 2 } },
     { id = "to_cave3", x = 0, y = 0, z = -254, r = 10, to = { room = "plus:cinder_cave3", entry = 1 } },

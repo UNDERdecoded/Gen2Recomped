@@ -236,6 +236,7 @@ M.GLOSS = {
   { "gantry", -0.84 }, { "desk", -0.8 }, { "generator", -0.78 }, { "crawler", -0.74 }, { "floodrig", -0.8 },
   { "mast", -0.78 }, { "radiomast", -0.78 }, { "dish", -0.8 }, { "telescope", -0.3 }, { "buoy", -0.3 }, { "lamppost", -0.76 },
   { "fence", -0.76 }, { "lighthouse", -0.18 }, { "thunderspike", -0.3 },
+  { "seacan", -0.7 }, { "freighter", -0.6 }, { "seastack", -0.16 }, { "meteor", -0.3 }, { "obsdome", -0.3 }, { "springstone", -0.3 }, -- cpcmod2
 }
 function M.glossOf(id)
   for _, q in ipairs(M.GLOSS) do if id:find(q[1], 1, true) then M.stats.glossKit = M.stats.glossKit + 1; return q[2] end end

@@ -145,6 +145,7 @@ M.NOT_IN_XD = {
   -- shinyOdds: shown in XD since xdrun1 (src/xd/XdRun: Shadow / POKe SPOT / starter rolls through runmodes/Shiny1) -- xdrun1
   dayCycle = "HEART OF ORRE day / night only (plus/daynight/DayClock)", -- daynight2 -- cprename1
   xpRate = "HEART OF ORRE EXP only (plus/XpRate1)", -- cpxp1
+  -- achievements / achievementList: shown since src/achievements/lists/xd.lua -- ach4
 }
 function M.shown(id) return M.NOT_IN_XD[id] == nil end
 

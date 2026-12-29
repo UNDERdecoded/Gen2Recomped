@@ -3,8 +3,9 @@
 -- For every + door that wears a panel in each room of BR_ROOMS:
 --   OPENING  a prop stands in the doorway or right before it (its own building's frame, canopy and shell excepted)
 --   PERSON   somebody stands in the doorway
+--   CUT      a wall, bank or solid thing over the frame / the steps, per side in u (LOOK: turn or move the building)
 --   LEAF     the moving leaf leaves its opening (over the wall, out of a side wall), or does not move at all
---   SEEN     from right in front the door is not on the picture
+--   SEEN     from right in front the door is not on the picture (LOOK: the audit's camera spot may be blocked - check by eye)
 --   HIDDEN   with a wall between the camera and the door (from behind and from the side) the door still draws: two frames of a
 --            still scene, with and without the doors, must be the same picture there - shut and open
 -- Audits only: FIXTURE warps, camera and door state set by hand. BR_DOORSHOTS=1 keeps the frames (front, side, behind).
@@ -73,6 +74,19 @@ for room in (os.getenv("BR_ROOMS") or ""):gmatch("%S+") do
     if not (okU and up) then break end
     H.key("escape", 20)
   end
+  -- (and anything else over the whole picture, e.g. the world map: the picture must follow the camera)
+  for try = 1, 6 do
+    local y0 = f.camYaw
+    local p1 = grab(); f.camYaw = (y0 or 0) + 1.2; wait(20); local p2 = grab(); f.camYaw = y0; wait(20)
+    local c, tot = 0, 0
+    if p1 and p2 then for y = 60, p1:getHeight() - 60, 24 do for x = 60, p1:getWidth() - 60, 24 do
+      local r1, g1, b1 = p1:getPixel(x, y); local r2, g2, b2 = p2:getPixel(x, y)
+      tot = tot + 1; if math.abs(r1 - r2) + math.abs(g1 - g2) + math.abs(b1 - b2) > 0.06 then c = c + 1 end
+    end end end
+    if c > tot * 0.12 then break end
+    if try == 6 then row(room, "-", "BLIND", "HIT", "something covers the picture: nothing seen in this room") end
+    L("doors: " .. room .. " the picture does not follow the camera (" .. c .. " of " .. tot .. "): escape"); H.key("escape", 30)
+  end
   local st = HD.state
   for _, e in ipairs(st and st.rec == f.rec and st.list or {}) do
     local d, o = e.def, e.hall
@@ -113,6 +127,27 @@ for room in (os.getenv("BR_ROOMS") or ""):gmatch("%S+") do
           end
         end
       end
+      -- CUT: a wall, a bank or a solid thing reaches over the frame / the steps (each side: how far in from the frame's edge)
+      do
+        local W2, worst = o.w / 2 + 2, { [-1] = 0, [1] = 0 }
+        local bank, at = 0, { [-1] = 0, [1] = 0 }
+        for v = 6, 20, 2 do for k = 0, 12 do
+          local u = -W2 + k * W2 / 6
+          local x, z = DH.toWorld(o, u, v)
+          local okP, px, pz = pcall(f.coll.pushWalls, f.coll, x, o.y + 1, z, 2, 15)
+          local okF, y = pcall(f.coll.floorAt, f.coll, x, z, o.y + 12, 30)
+          local blocked = okP and type(px) == "number" and (px - x) ^ 2 + (pz - z) ^ 2 > 0.6
+          local cx, cz = DH.toWorld(o, 0, 18)      -- (a bank is higher than the ground he comes over)
+          local okC, y1 = pcall(f.coll.floorAt, f.coll, cx, cz, o.y + 12, 30)
+          local high = okF and okC and type(y) == "number" and type(y1) == "number" and y - math.max(o.y, y1) or -99
+          if high > 3 then blocked = true; bank = math.max(bank, high) end
+          if blocked then local s = u < 0 and -1 or 1; local inn = W2 - math.abs(u) + 0.01; if inn > worst[s] then worst[s], at[s] = inn, v end end
+        end end
+        for _, s in ipairs({ -1, 1 }) do if worst[s] > 1 then
+          row(room, d.id, "CUT", "LOOK", ("%s side (looking at the door): %.0f of %.0f u of the frame / steps, %d u before it%s; faces %.0f deg"):format(s < 0 and "left" or "right", worst[s], W2, at[s],
+            bank > 3 and (", the ground %.0f u over the sill"):format(bank) or "", math.deg(math.atan2(o.nx, o.nz)) % 360))
+        end end
+      end
       -- the leaf
       if e.leaves then
         local L0 = e.leaves.L
@@ -147,8 +182,9 @@ for room in (os.getenv("BR_ROOMS") or ""):gmatch("%S+") do
             DH.skip = true; hold(4); local a0 = grab(); DH.skip = false
             hold(4); local a2 = grab()
             DH.skip = true; hold(4); local a3 = grab(); DH.skip = false
+            save(a0, ("%s_%s_front_closed_without.png"):format(room:gsub("%W", "_"), d.id))
             local c = diff(a1, a0, a2, a3, doorRect(o))
-            row(room, d.id, "SEEN", c < 60 and "HIT" or "OK", ("front: %d px come and go with the door"):format(c))
+            row(room, d.id, "SEEN", c < 60 and "LOOK" or "OK", ("front: %d px come and go with the door"):format(c))
           end
           if view[4] == 1 then
             DH.skip = true; hold(4); local a0 = grab(); DH.skip = false
@@ -158,7 +194,8 @@ for room in (os.getenv("BR_ROOMS") or ""):gmatch("%S+") do
             local c = diff(a1, a0, a2, a3, doorRect(o))
             -- (from the side the leaf may stand a hair before a solid wall: a sliver is right)
             local lim = (view[1] == "side") and 260 or 30
-            row(room, d.id, "HIDDEN", (c > lim) and "HIT" or "OK", ("%s %s: %d px come and go with the door"):format(view[1], state, c))
+            row(room, d.id, "HIDDEN", (c > lim) and ((o.nz < -0.5 and view[1] == "behind") and "INFO" or "HIT") or "OK", -- (INFO: a door in the low wall by the camera, seen through its own gap)
+ ("%s %s: %d px come and go with the door"):format(view[1], state, c))
           end
         end
       end

@@ -54,9 +54,10 @@ return {
   },
   props = {
     { id = "l_lamp", piece = "lights.glass_lamp", x = 0, y = 40, z = -118, f = 0, scale = 2.2 },
-    { id = "l_m1", piece = "realgam2.glass_pillar", x = -44, y = 40, z = -104, f = 0, scale = 0.35 },
-    { id = "l_m2", piece = "realgam2.glass_pillar", x = 0, y = 40, z = -168, f = 0, scale = 0.35 },
-    { id = "l_m3", piece = "realgam2.glass_pillar", x = 44, y = 40, z = -104, f = 0, scale = 0.35 },
+    -- cpmap1: the lamp's three MIRRORS on their mounts (were small marble pillars standing on their dark baked reflection)
+    { id = "l_m1", piece = "brightvein.prism", x = -44, y = 40, z = -104, f = 60, coll = { "cyl", r = 3 } },
+    { id = "l_m2", piece = "brightvein.prism", x = 0, y = 40, z = -168, f = 0, coll = { "cyl", r = 3 } },
+    { id = "l_m3", piece = "brightvein.prism", x = 44, y = 40, z = -104, f = 300, coll = { "cyl", r = 3 } },
     { id = "k_desk", piece = "interiors.desk", x = 30, y = 0, z = 20, f = 0 },
     { id = "k_bed", piece = "interiors.bed_teal", x = -50, y = 0, z = 70, f = 90 },
     { id = "k_shelf", piece = "interiors.tv_bookcase", x = 44, y = 0, z = 70, f = 270 },

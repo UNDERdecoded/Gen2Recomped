@@ -12,7 +12,7 @@
 --      magnetically (the TYPE PUZZLE kit; the ORRE RANGERS lend a MAGNEMITE);
 --   4) the stage (30) behind the barrier that drops when the three yard workers are beaten.
 -- After the badge: a STRENGTH boulder closes the west bay's tool corner (the METAL COAT chest).
-local DECK = { room = "S1_shop_1F", mat = 1, px = { 2, 210, 188, 126 }, tile = 46 }
+local DECK = { room = "S1_shop_1F", mat = 1, px = { 564, 623, 91, 135 }, tile = 26 } -- cpfloor2: one clean riveted plate of the shop's own wall (was two plates, { 2, 210, 188, 126 }: their rust streak and brown patches came back in every tile)
 local SIDING = { room = "S1_out", mat = 3, px = { 120, 858, 128, 137 }, tile = 34 }
 local STRIP = { room = "S1_shop_1F", mat = 1, px = { 0, 563, 150, 50 }, tile = 48 }
 local TURNPIT = { room = "S1_out", mat = 3, px = { 667, 627, 181, 175 }, tile = 72 }

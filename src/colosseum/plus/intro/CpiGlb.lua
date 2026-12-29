@@ -56,6 +56,7 @@ function M.load(id)
           if not idx then idx = {}; for k = 1, nv do idx[k] = k - 1 end end
           local vs = {}
           for k = 0, nv - 1 do
+            if k % 96 == 0 and M.onStep then M.onStep() end -- cpcmod1: a spread build (CpcWorld.tick) may pause here
             local x, y, z = pos[k * 3 + 1] * S[1], pos[k * 3 + 2] * S[2], pos[k * 3 + 3] * S[3]
             x, y, z = qrot(R, x, y, z)
             x, y, z = x + T[1], y + T[2], z + T[3]
@@ -88,7 +89,8 @@ function M.add(geo, id, x, y, z, rotDeg, scale, opts)
   local k = scale or 1
   local tint, emit, sink = opts.tint, opts.emit or 0, (opts.sink or 0)
   local v = geo.v
-  for _, t in ipairs(m.tris) do
+  for n, t in ipairs(m.tris) do
+    if n % 128 == 0 and M.onStep then M.onStep() end -- cpcmod1
     for i = 1, 3 do
       local p = t[i]
       local px, py, pz = p[1] * k, (p[2] - sink) * k, p[3] * k

@@ -27,6 +27,7 @@ local function inSpans(list, z) for _, s in ipairs(list or {}) do if z >= s[1] a
 
 -- the line's height at a road point (RoadTrack's lineY, mirrored: its local is not exported)
 function M.lineY(seg, tr, x, z)
+  if seg.trackY then return seg.trackY(z) end -- cprail1: the line's own grade (road/RoadTrack.install)
   local fr = seg.frame
   local y
   for _, pf in ipairs(tr.profile or {}) do

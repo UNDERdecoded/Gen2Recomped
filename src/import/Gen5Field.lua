@@ -260,7 +260,7 @@ function F.buildingPacks(rom, kind, save)
       local id = pk.ids[i]
       local parsed = Nsbmd.parse(bmd)
       local model = parsed and parsed.models and parsed.models[1]
-      local packed = model and Pack.pack(model)
+      local packed = model and Pack.pack(model, true) -- bwlight1: with the materials' colours
       if packed and id then
         local written = {}
         for _, shape in ipairs(packed.shapes) do
@@ -423,7 +423,7 @@ function F.build(x, save)
     if chunk and chunk.permissions then rawPerms[c] = chunk.permissions end
     local set = chunk and Nsbmd.parse(chunk.model)
     local model = set and set.models and set.models[1]
-    local packed = model and Pack.pack(model)
+    local packed = model and Pack.pack(model, true) -- bwlight1: with the materials' colours
     if packed and Pack.verify(model, packed) then
       local perms = chunk.permissions and F.permissions(chunk.permissions) or nil
       permissions[c] = perms

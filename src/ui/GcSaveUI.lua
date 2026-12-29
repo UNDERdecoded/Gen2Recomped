@@ -277,6 +277,10 @@ function M.runImport(imp, m)
   local sum, why = Port().import(m.choice, fs, prefix, ctx)
   M.close(imp)
   if not sum then notice(imp, m.version, false, "Could not import: " .. tostring(why) .. "."); return false end
+  pcall(function() -- ach3: an imported save's achievements carry the casual mark
+    local card = fs.load(prefix .. Port().FILES[m.game].card)()
+    require("src.achievements.GcHost").imported(m.game == "xd" and "xd" or prefix ~= "" and "cplus" or "colosseum", card.tid)
+  end)
   notice(imp, m.version, true, summaryText(m.game, sum, m.target))
   M.lastImport = { version = m.version, prefix = prefix, sum = sum }
   return true

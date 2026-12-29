@@ -408,6 +408,10 @@ function M.build(id, beat, env)
       if not M.OFF then spec.fx = fxG; spec.rigFix = id end
       spec.fwd, spec.up = Gait.frame(fh, roll + bG.roll, bG.pitch)
       spec.pos = { p[1] + sd[1] * bG.side, p[2] + bG.dy, p[3] + sd[3] * bG.side }
+      if not M.OFF then -- cpcanim2: the placed feet (CpcAct) run this track; the leap keeps its own clip
+        local ja = (st.jy > 0 and ju) and Gait.smooth(0, 0.14, ju) * (1 - Gait.smooth(0.86, 1, ju)) or 0
+        spec.step = { x = p[1], y = p[2] - st.jy, z = p[3], face = math.atan2(fh[1], fh[3]), v = st.sp, jy = st.jy, w = 1 - ja, roll = roll - Gait.bank(st.sp, st.turn, Gait.legLen(id, H), 0.18), G = mem.chG }
+      end
       M.gaitDbg = ("ph %.2f w %.2f u %.2f sp %.1f roll %.2f pitch %.2f slope %.2f acc %.1f H %.1f"):format(mem.chG.ph, mem.chG.w, mem.chG.u, st.sp, roll + bG.roll, bG.pitch, st.slope, st.acc, H) -- (harness log)
       local q = floor(mem.chPh * 2) -- (a foot strikes at each half cycle)
       if mem.chStep and q > mem.chStep and mem.chG.w > 0.3 and st.jy == 0 then
@@ -442,6 +446,11 @@ function M.build(id, beat, env)
     end
     if role and role ~= "idle" then Beat.pose(spec, role, once) end
     S.actors = { spec }
+    local foes = mem.foes or {}; mem.foes = foes -- cpcanim2: whom it looks at (CpcAct): the live craft
+    local nF = 0
+    for _, cr0 in ipairs(crafts) do if cr0.alive then nF = nF + 1; foes[nF] = cr0.pos end end
+    for i = nF + 1, #foes do foes[i] = nil end
+    S.foes = foes
     if cuE then -- cpchase2: the close-up plays slow (CpcClose.RATE); its rush (or a drone's lock-on chirp) once
       slow = min(slow, Close.RATE)
       if not mem.chCuSnd then mem.chCuSnd = true; if S.sound then S.sound(cuCr.veh == "drone" and M.SE_LOCKON or M.SE_WHOOSH, 0.35) end end

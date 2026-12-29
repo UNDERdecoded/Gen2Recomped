@@ -927,6 +927,7 @@ local function buildRows(game)
   end
   -- Adventure Red's conveniences, right after TEXT SPEED's neighbours (src/world/ArQol.lua)
   for i, row in ipairs(require("src.world.ArQol").optionRows()) do table.insert(rows, 1 + i, row) end
+  pcall(function() for i, row in ipairs(require("src.achievements.Gen15").optionRows(game)) do table.insert(rows, 1 + i, row) end end) -- ach1: ACHIEVEMENTS switch + list, under MY LOOK
   return rows
 end
 

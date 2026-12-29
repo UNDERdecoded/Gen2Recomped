@@ -165,6 +165,8 @@ function M.noiseData()
   local N = 128
   local d = love.image.newImageData(N, N)
   local B = require("src.colosseum.plus.road.RoadBiome")
+  local F2 = require("src.colosseum.plus.polish.FloorTex2")
+  if F2.ON then B = F2 end -- cpfloor2: the scrambled hash (lava, smoke and spray had the linear one's rows)
   local function tile(x, y, cell, seed)
     -- tileable: wrap the lattice
     local fx, fy = x / cell, y / cell

@@ -198,6 +198,7 @@ end
 -- bake members of ANY models into one mesh, parts merged by material key -> CmdlMesh-like object, box
 function M.bakeMulti(members)
   local ffi = require("ffi")
+  local F2 = require("src.colosseum.plus.polish.FloorTex2") -- cpfloor2
   local srcs, nv, ni = {}, 0, 0
   local order = {}
   for _, a in ipairs(members) do
@@ -221,12 +222,15 @@ function M.bakeMulti(members)
     local m11, m12, m13, m14 = w[1], w[2], w[3], w[4]
     local m21, m22, m23, m24 = w[5], w[6], w[7], w[8]
     local m31, m32, m33, m34 = w[9], w[10], w[11], w[12]
+    local slab, half = F2.slab(a) -- cpfloor2: laid floor pieces (foundations, boards): not one and the same tile over and over
+    if half then m11, m21, m31, m13, m23, m33 = -m11, -m21, -m31, -m13, -m23, -m33 end
     for i = 1, src.n do
       local s = src.v[i]
       local x, y, z = s[1], s[2], s[3]
       local wx = m11 * x + m12 * y + m13 * z + m14
       local wy = m21 * x + m22 * y + m23 * z + m24
       local wz = m31 * x + m32 * y + m33 * z + m34
+      local k = slab and slab(wx, wz) or 1
       if wx < bx0 then bx0 = wx end; if wx > bx1 then bx1 = wx end
       if wy < by0 then by0 = wy end; if wy > by1 then by1 = wy end
       if wz < bz0 then bz0 = wz end; if wz > bz1 then bz1 = wz end
@@ -234,7 +238,7 @@ function M.bakeMulti(members)
       fp[o], fp[o + 1], fp[o + 2] = wx, wy, wz
       fp[o + 3], fp[o + 4] = s[4] or 0, s[5] or 0
       local ob = o * 4 + 20
-      bp[ob], bp[ob + 1], bp[ob + 2], bp[ob + 3] = b(s[6] or 1), b(s[7] or 1), b(s[8] or 1), b(s[9] or 1)
+      bp[ob], bp[ob + 1], bp[ob + 2], bp[ob + 3] = b((s[6] or 1) * k), b((s[7] or 1) * k), b((s[8] or 1) * k), b(s[9] or 1) -- cpfloor2: * k
       local nx, ny, nz = (s[10] or 0.5) * 2 - 1, (s[11] or 1) * 2 - 1, (s[12] or 0.5) * 2 - 1
       local tx, ty, tz = m11 * nx + m12 * ny + m13 * nz, m21 * nx + m22 * ny + m23 * nz, m31 * nx + m32 * ny + m33 * nz
       local l = math.sqrt(tx * tx + ty * ty + tz * tz)
@@ -517,11 +521,12 @@ function M.propSig(list)
 end
 function M.props(st, f)
   if not M.ENABLED or not (st and f and f.npcs) then return end
+  local D60 = package.loaded["src.colosseum.render.gfx.GfxDroid60"] -- droid60: a prop that moves (the tide) stays an actor: it had the whole set baked again every frame
   local list = {}
   for _, a in ipairs(f.npcs) do
     a.merged = nil
     if rawget(a, "_mergeDraw") then rawset(a, "draw", nil); rawset(a, "_mergeDraw", nil) end -- road5: back to its own draw (re-marked below)
-    if not a.hidden and a ~= st.rider and a.x and not a.trainer and not a.talk and M.mergeable(a) and not (a.m.anims and a.clip) then list[#list + 1] = a end
+    if not a.hidden and a ~= st.rider and a.x and not a.trainer and not a.talk and M.mergeable(a) and not (a.m.anims and a.clip) and not (D60 and D60.mover(a)) then list[#list + 1] = a end
   end
   local sig = M.propSig(list)
   local pm = st.mergeProps

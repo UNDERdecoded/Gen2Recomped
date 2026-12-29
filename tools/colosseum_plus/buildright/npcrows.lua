@@ -85,6 +85,10 @@ local function spotsOf()
       for _, c in ipairs(ok and calls or {}) do
         local a, k = c.args, nil
         if c.native == PLACE or c.native == PATH_ADD then k = 3 elseif c.native == WALK then k = 4 end
+        -- townfit6: WES himself (global 100): where a disc script sets him down he must stand free too - the Stand's rail office stood over one
+        if c.native == PLACE and a[1] == 0 and a[2] == 100 and type(a[3]) == "number" and type(a[4]) == "number" and type(a[5]) == "number" and math.abs(a[3]) < 5000 and math.abs(a[5]) < 5000 then
+          list[#list + 1] = { row = 0, kind = "WES", x = a[3], y = a[4], z = a[5], n = { id = "wes", msg = "fn " .. tostring(fn) } }
+        end
         if k and type(a[2]) == "number" and type(a[k]) == "number" and type(a[k + 1]) == "number" and type(a[k + 2]) == "number" then
           local row = math.floor(a[2]) + 1
           local x, y, z = a[k], a[k + 1], a[k + 2]

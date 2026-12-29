@@ -7,11 +7,11 @@ return {
     { id = "lib_i9_orecart", file = "models/lib_i9_orecart.glb", title = "LIB-I9: riveted steel ore tub on a four-wheel bogie, heaped with red ore and gold crystal chunks" },
     { id = "lib_i9_orecart_empty", file = "models/lib_i9_orecart_empty.glb", title = "LIB-I9: the ore tub, empty" },
     { id = "lib_i9_points", file = "models/lib_i9_points.glb", title = "LIB-I9: rail points lever (sleeper bed, quadrant, lever + counterweight, red target disc)" },
-    { id = "lib_i9_timberset", file = "models/lib_i9_timberset.glb", title = "LIB-I9: mine shoring set (splayed log posts, cap log, wedges, lagging boards)" },
-    { id = "lib_i9_lantern", file = "models/lib_i9_lantern.glb", title = "LIB-I9: miner's lantern hung from a timber post" },
-    { id = "lib_i9_crystal_s", file = "models/lib_i9_crystal_s.glb", title = "LIB-I9: gold light-crystal cluster, small" },
-    { id = "lib_i9_crystal_m", file = "models/lib_i9_crystal_m.glb", title = "LIB-I9: gold light-crystal cluster, medium" },
-    { id = "lib_i9_crystal_l", file = "models/lib_i9_crystal_l.glb", title = "LIB-I9: gold light-crystal cluster, large" },
+    { id = "lib_i9_timberset", file = "models/lib_i9_timberset_cpm4.glb", title = "LIB-I9: mine shoring set (splayed log posts, cap log, wedges, lagging boards)" }, -- cpmodel4
+    { id = "lib_i9_lantern", file = "models/lib_i9_lantern_cpm4.glb", title = "LIB-I9: miner's lantern hung from a timber post" }, -- cpmodel4
+    { id = "lib_i9_crystal_s", file = "models/lib_i9_crystal_s_cpm4.glb", title = "LIB-I9: gold light-crystal cluster, small" }, -- cpmodel4
+    { id = "lib_i9_crystal_m", file = "models/lib_i9_crystal_m_cpm4.glb", title = "LIB-I9: gold light-crystal cluster, medium" }, -- cpmodel4
+    { id = "lib_i9_crystal_l", file = "models/lib_i9_crystal_l_cpm4.glb", title = "LIB-I9: gold light-crystal cluster, large" }, -- cpmodel4
     { id = "lib_i9_spire", file = "models/lib_i9_spire.glb", title = "LIB-I9: tall gold light-crystal floor spire" },
     { id = "lib_i9_scar", file = "models/lib_i9_scar.glb", title = "LIB-I9: a harvested crystal scar (grey stumps cut flat, drill holes)" },
     { id = "lib_i9_prism", file = "models/lib_i9_prism.glb", title = "LIB-I9: rotatable prism mount (tripod, turntable, crystal pane)" },
@@ -25,7 +25,7 @@ return {
     { id = "lib_i9_press", file = "models/lib_i9_press.glb", title = "LIB-I9: the INVERSION PRESS (twin columns, ram, violet field ring, red core, chutes)" },
     { id = "lib_i9_conveyor", file = "models/lib_i9_conveyor.glb", title = "LIB-I9: conveyor run with gold crystal riding it (60 u)" },
     { id = "lib_i9_vat", file = "models/lib_i9_vat.glb", title = "LIB-I9: concentrate vat (riveted tank, violet sight glass, catwalk ring)" },
-    { id = "lib_i9_cradle", file = "models/lib_i9_cradle.glb", title = "LIB-I9: dosing cradle (bed under a glass canopy, violet feed line)" },
+    { id = "lib_i9_cradle", file = "models/lib_i9_cradle_cpm3.glb", title = "LIB-I9: dosing cradle (bed under a glass canopy, violet feed line)" }, -- cpmodel3
     { id = "lib_i9_emitter", file = "models/lib_i9_emitter.glb", title = "LIB-I9: inversion emitter on a strut tripod (dish, violet lens, coils)" },
     { id = "lib_i9_heartstone", file = "models/lib_i9_heartstone.glb", title = "LIB-I9: THE HEARTSTONE, gold root, two-thirds violet (~70 u)" },
     { id = "lib_i9_heartstone_gold", file = "models/lib_i9_heartstone_gold.glb", title = "LIB-I9: THE HEARTSTONE relit, gold all the way up" },

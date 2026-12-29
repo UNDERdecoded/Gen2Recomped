@@ -447,9 +447,15 @@ function M.hook(a)
       if r then r.repose = nil end
       self.cpRig = r
     end
+    local dirty = false -- cpcanim2
     if self.cpOps and self.cpRig and #self.cpOps > 0 then
-      if M.applyOps(self, self.cpRig, self.cpOps) > 0 then self:_palette() end
+      dirty = M.applyOps(self, self.cpRig, self.cpOps) > 0
     end
+    if self.cpAct then -- cpcanim2: the acting layer (CpcAct), over the ops
+      local ok, r = pcall(require("src.colosseum.plus.intro.CpcAct").apply, self, self.cpAct)
+      if ok then dirty = dirty or r else require("src.colosseum.plus.intro.CpcAct").stats.err = tostring(r) end
+    end
+    if dirty then self:_palette() end
     return pal
   end
   if not sk.chanHook then sk.chanHook = blendHook end
@@ -478,6 +484,7 @@ end
 function M.after(a)
   local sk = a.m and a.m.mesh and a.m.mesh.skin and a.m.mesh.skin.skeleton
   if sk then sk.cpOps, sk.cpRig, sk.cpBlend, sk.cpRepose = nil, nil, nil, nil end -- cpintro10: + cpRepose
+  if sk then sk.cpAct = nil end -- cpcanim2
 end
 
 return M

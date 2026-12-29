@@ -143,7 +143,7 @@ return {
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "S1_out", x = 150, z = 44 } },
     { id = "c1", text = "step_c1", flag = "c1", where = { room = "S1_out", x = 190, z = 46 } },
-    { id = "c2", text = "step_c2", flag = "c2", where = { room = "M2_out", x = 58, z = -324 } }, -- townfit3: the icehouse moved
+    { id = "c2", text = "step_c2", flag = "c2", where = { room = "M2_out", x = 60, z = -316.5 } }, -- townfit4 -- townfit3: the icehouse moved
     { id = "c3", text = "step_c3", flag = "c3", where = { room = "plus:road_r5", x = 300, z = 1800 } },
     { id = "c4", text = "step_c4", flag = "c4", where = { room = "plus:road_r5", x = 320, z = 24900 } },
     { id = "c5", text = "step_c5", flag = "c5", where = { room = "M2_out", x = -110, z = -238 } }, -- townfit3: the sump moved

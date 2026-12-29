@@ -523,6 +523,7 @@ local function returnToLauncher()
   pcall(function() require("src.ui.LauncherSecondScreen").forget() end)
   autopilot, driverCo = nil, nil
   Game = nil
+  pcall(function() require("src.achievements.Achievements").leave() end) -- ach1: write + close the session
   pcall(function() require("src.online.discord.Discord").leftGame() end) -- upd1: Discord stops saying "in <game>"
   -- The game's mods come off the engine before the launcher (and the plain-
   -- game backdrop it boots) runs on it, and before the next Play loads them
@@ -600,6 +601,7 @@ end
 
 function love.load(args)
   pcall(function() require("src.ui.online.DiscordToast").install() end) -- discord4: Discord ticking + the invite popup over every screen
+  pcall(function() require("src.achievements.Overlay").install() end) -- ach1: the achievement engine's tick, popup and in-game list
   BootTrace.mark("love.load enter")
   GraphicsStack.install()
   pcall(function() require('src.core.SwitchAudioCheck').run() end)
@@ -1382,6 +1384,7 @@ function love.quit()
     return EditorApp.quit() -- return true to abort quit
   end
   walkerTick("quit")
+  pcall(function() local Ach = package.loaded["src.achievements.Achievements"]; if Ach then Ach.leave() end end) -- ach1: the last unlock reaches the disk
   -- Colosseum (story56): the running game's own quit (its saves), then every queued save write waited for and the
   -- writer threads joined - LOVE does not wait for a running thread at exit, so queued saves were cut (a lost slot)
   if package.loaded["src.colosseum.field.QuitFlush56"] then pcall(package.loaded["src.colosseum.field.QuitFlush56"].processQuit) end -- story56

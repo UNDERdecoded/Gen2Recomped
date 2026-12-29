@@ -517,6 +517,12 @@ function Sidebar.install(RI)
       g.rectangle("line", cx - r, cy - r * 0.6, r * 2, r * 1.2, r * 0.5, r * 0.5)
       g.line(cx - r * 0.55, cy, cx - r * 0.15, cy); g.line(cx - r * 0.35, cy - r * 0.2, cx - r * 0.35, cy + r * 0.2)
       g.circle("fill", cx + r * 0.35, cy - r * 0.1, r * 0.11); g.circle("fill", cx + r * 0.6, cy + r * 0.12, r * 0.11)
+    elseif kind == "achievements" then -- ach1: a cup
+      g.polygon("fill", cx - r * 0.5, cy - r * 0.8, cx + r * 0.5, cy - r * 0.8, cx + r * 0.35, cy, cx, cy + r * 0.2, cx - r * 0.35, cy)
+      g.arc("line", "open", cx - r * 0.5, cy - r * 0.42, r * 0.32, math.pi * 0.5, math.pi * 1.5)
+      g.arc("line", "open", cx + r * 0.5, cy - r * 0.42, r * 0.32, -math.pi * 0.5, math.pi * 0.5)
+      g.rectangle("fill", cx - r * 0.09, cy + r * 0.1, r * 0.18, r * 0.45)
+      g.rectangle("fill", cx - r * 0.45, cy + r * 0.55, r * 0.9, r * 0.22)
     elseif kind == "walker" then
       -- two footprints
       g.ellipse("fill", cx - r * 0.38, cy + r * 0.28, r * 0.24, r * 0.36)

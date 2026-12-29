@@ -165,7 +165,7 @@ function M.build(def, rail)
   local last
   for _, l in ipairs(track) do if l.line == r.line then last = l.from + r.along end end
   if not last then return nil end
-  local F = { track = track, last = last, warp = warp, cells = {}, top = {},
+  local F = { track = track, rail = rail, last = last, warp = warp, cells = {}, top = {},
     foot = { floor.foot[1], floor.foot[2] } }
   local first = track[1]
   local fx = first.cx + first.ra * math.cos(first.ta)
@@ -215,6 +215,15 @@ function M.attach(def, rails)
   if not floor or def.gen5TowerFloor then return def and def.gen5TowerFlight end
   if type(def.blocks) ~= "string" then return nil end
   def.gen5TowerFloor = true
+  -- the other floors with it: a way down reads its landing off the floor below
+  -- before that floor is loaded, so after a save loaded higher up the first
+  -- descent still found the old cell (4F's (17,21), off the stairs)  -- bwvb1
+  local G = package.loaded["src.core.Game"]
+  local maps = G and G.data and G.data.maps
+  for z in pairs(M.FLOORS) do
+    local other = maps and maps[("Z%03d"):format(z)]
+    if other and other ~= def and not other.gen5TowerFloor then M.attach(other, rails) end
+  end
   if not floor.foot then return nil end
   rails = rails or generated("gen5_rails")
   local file = def.gen5Rail and def.gen5Rail.file
@@ -272,7 +281,12 @@ function M.step(ow, F, x, y)
   local p = ow.player
   if not p then return false end
   if not p.gen5Flight then
-    if x == F.first[1] and y == F.first[2] then p.gen5Flight = F; remember(ow, true) end
+    if x == F.first[1] and y == F.first[2] then
+      p.gen5Flight = F
+      F.view = type(F.view) == "table" and F.view or "floor" -- bwsf1: the view turns from the floor's
+      p.gen5StairFacing = p.facing
+      remember(ow, true)
+    end
     return false
   end
   if x == F.foot[1] and y == F.foot[2] then p.gen5Flight = nil; remember(ow, false) return false end
@@ -316,6 +330,21 @@ function M.arrival(def, x, y, facing, boot, held)
   if F and y == M.PARK and x < (F.parked or 0) then
     return F.landing[1], F.landing[2], F.landingFacing, true
   end
+  if F and not boot then
+    -- the same way down by its raw cell, read before this floor was attached:
+    -- 3F's (13,8) is wall behind the stairwell hole, where the player stood
+    -- off the stairs with nowhere to go (reported with a picture)  -- bwsf1
+    -- (4F's strip runs over the cell the climb from 3F arrives by: that one
+    -- is the ordinary warp's)
+    local raw, own = false, false
+    for _, w in ipairs(def.warps or {}) do
+      if w.gen5RawX == x and w.gen5RawY == y then raw = true end
+      if not w.rail and w.x == x and w.y == y then own = true end
+    end
+    if raw and not own then return F.landing[1], F.landing[2], F.landingFacing, true end
+    -- the map loaded again under a player on the stairs  -- bwsf1
+    if held and held.map == def.id and held.x == x and held.y == y and F.cells[key(x, y)] then return x, y, facing, true end
+  end
   if boot then
     if not F then return x, y, facing, false end
     if held and held.map == def.id and held.x == x and held.y == y and F.cells[key(x, y)] then return x, y, facing, true end
@@ -357,6 +386,8 @@ function M.sync(ow, onFlight)
   M.player = p
   if not p then return end
   p.gen5Flight = onFlight and F or nil
+  p.gen5StairFacing = nil -- bwsf1: set down on the stairs, the view is where it belongs at once
+  if F then F.view = nil end
   if F and map.warpAtCell and not map.gen5TowerWrapped then
     map.gen5TowerWrapped = true
     local warpAt, behaviour = map.warpAtCell, map.cellBehaviour
@@ -388,6 +419,220 @@ function M.heightAt(F, px, py)
   if math.abs(px - (p.px + (p.shiftPx or 0) + 8)) > M.NEAR or math.abs(py - (p.py + 8)) > M.NEAR then return nil end
   local at = M.project(F.track, px, py)
   return math.max(0, at.y)
+end
+
+-- ---- the view that turns with the climb ---------------------------------  -- bwsf1
+--
+-- READ FROM THE ROM (ov21, Black): a rail's points and lines each name a
+-- camera record -- the cache's `shapes`: point i has record i, a line the one
+-- in its fifth word -- and a table of routines (0x021DDDB8) by its kind sets
+-- the field camera's pitch, yaw and distance as the player goes along:
+--   1  pitch, yaw, distance as given
+--   2  the line's two points' records, blended by how far along it is, the
+--      angles the short way round
+--   8  pitch, distance; the yaw is the bearing from a given centre
+--   9  the yaw is the line's own direction plus a given angle; pitch, distance
+-- The eye stands at +(sin yaw, cos yaw) of what it looks at. On all four
+-- flights the yaw at the foot is 0, the floor's own view, so the picture
+-- turns from there: from outside the wall on 1F and 3F, from the room's side
+-- on 2F and 4F.
+-- THE KEYS (the line's third word): one key climbs the whole flight -- left
+-- on 1F and 3F, right on 2F and 4F -- its opposite goes down, and the other
+-- two change lanes.
+M.TURN = true
+M.EASE = 0.18          -- the walked tiles zigzag about the rail; the view does not follow each one
+local TURN = 65536
+local KEYS = { "up", "right", "down", "left" }
+local AGAINST = { up = "down", down = "up", left = "right", right = "left" }
+
+local function short(d) return (d + TURN / 2) % TURN - TURN / 2 end
+local function bearing(x, z) return math.atan2(x, z) / (2 * math.pi) * TURN end
+
+-- the record's answer at `step` along the flight with the player at (px, py):
+-- pitch, yaw (65536 a turn), distance; or nil
+function M.cameraAt(F, step, px, py)
+  local rail, line = F.rail, nil
+  if not (rail and rail.shapes) then return nil end
+  for _, l in ipairs(F.track) do line = l if step <= l.from + l.steps then break end end
+  local raw = rail.lines[line.line]
+  local cam = raw and raw.raw and rail.shapes[raw.raw[5]]
+  if not cam then return nil end
+  local t = math.max(0, math.min(1, (step - line.from) / line.steps))
+  if cam[1] == 1 then return cam[2], cam[3], cam[4] end
+  if cam[1] == 2 then
+    local a, b = rail.shapes[raw.a], rail.shapes[raw.b]
+    if not (a and b) then return nil end
+    return a[2] + short(b[2] - a[2]) * t, a[3] + short(b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t
+  end
+  if cam[1] == 8 then return cam[2], bearing(px - cam[4] / 4096, py - cam[5] / 4096), cam[3] end
+  if cam[1] == 9 then
+    -- the way it runs is to the place ONE STEP ON (0x021B8050), not the arc's
+    -- own tangent: compared with the real game over 1F's whole flight, the
+    -- tangent stood 3.5 degrees behind  -- bwsf2
+    local x, z = M.railAt(F, step)
+    local nx, nz = M.railAt(F, step + 1)
+    return cam[3], bearing(x - nx, z - nz) + cam[2], cam[4]
+  end
+  return nil
+end
+
+-- the rail's middle at a step; under 0 the flat pad the flight starts from  -- bwsf2
+function M.railAt(F, step)
+  local l
+  for _, k in ipairs(F.track) do l = k if step <= k.from + k.steps then break end end
+  if step < 0 and F.foot and F.first then
+    local x, z = l.cx + l.ra * math.cos(l.ta), l.cz + l.ra * math.sin(l.ta)
+    return x - (F.foot[1] - F.first[1]) * M.RUN * step, z - (F.foot[2] - F.first[2]) * M.RUN * step
+  end
+  local t = (step - l.from) / l.steps
+  local th, r = l.ta + l.turn * t, l.ra + (l.rb - l.ra) * math.max(0, math.min(1, t))
+  return l.cx + r * math.cos(th), l.cz + r * math.sin(th)
+end
+
+-- how far onto the pad's last step the player is (-1 at the foot's tile, 0 on
+-- the flight's first), or nil: the game's view already turns there  -- bwsf2
+function M.padStep(F, px, py)
+  local dx, dy = F.foot[1] - F.first[1], F.foot[2] - F.first[2]
+  local ax, ay = px - (F.first[1] * 16 + 8), py - (F.first[2] * 16 + 8)
+  local along = (ax * dx + ay * dy) / 16
+  if math.abs(dx) + math.abs(dy) ~= 1 or along <= 0 or along >= 1 or math.abs(ax * dy - ay * dx) > 1 then return nil end
+  return -along
+end
+
+-- the key that climbs this flight (none on a cache without the records: the
+-- view stays fixed there and the keys mean what they did)
+local function rail_ok(F) return F.rail.shapes and next(F.rail.shapes) ~= nil end
+function M.climbKey(F)
+  local raw = F.rail and F.rail.lines[F.track[1].line]
+  return raw and raw.raw and rail_ok(F) and KEYS[raw.raw[3]] or nil
+end
+
+-- Gen4View.surfaceAngles for the frame, or nil off the stairs. `cfg`: the
+-- floor's own camera, whose pitch the angle is given against
+function M.angles(F, cfg)
+  local p = M.player
+  if not (M.ENABLED and M.TURN and F and p and p.px) then return nil end
+  local floorTilt = (cfg and tonumber(cfg.pitch) or 38.8) / 360 * TURN
+  local floorFar = cfg and tonumber(cfg.distance) or 236
+  if p.gen5Flight ~= F then
+    -- off at the foot: back to the floor's own view
+    local V = F.view
+    local px, py = p.px + (p.shiftPx or 0) + 8, p.py + 8
+    local pad = M.padStep(F, px, py)   -- bwsf2
+    local pitch, yaw, dist
+    if pad then pitch, yaw, dist = M.cameraAt(F, pad, px, py) end
+    if pitch then
+      if type(V) ~= "table" then V = { stairs = true, turn = 0, tilt = floorTilt, far = floorFar } F.view = V end
+      V.turn = V.turn + short(yaw - V.turn) * M.EASE
+      V.tilt = V.tilt + (pitch - V.tilt) * M.EASE
+      V.far = V.far + (dist / 4096 - V.far) * M.EASE
+      V.yaw, V.pitch, V.distance = V.turn * 360 / TURN, (floorTilt - V.tilt) * 360 / TURN, V.far
+      return V
+    end
+    if type(V) ~= "table" then return nil end
+    V.turn = short(V.turn) * (1 - M.EASE)
+    V.tilt = V.tilt + (floorTilt - V.tilt) * M.EASE
+    V.far = V.far + (floorFar - V.far) * M.EASE
+    if math.abs(V.turn) < 40 then F.view = nil return nil end
+    V.yaw, V.pitch, V.distance = V.turn * 360 / TURN, (floorTilt - V.tilt) * 360 / TURN, V.far
+    return V
+  end
+  if F.view == "floor" then F.view = { stairs = true, turn = 0, tilt = floorTilt, far = floorFar } end
+  local px, py = p.px + (p.shiftPx or 0) + 8, p.py + 8
+  local step = math.max(0, M.project(F.track, px, py).step)
+  local pitch, yaw, dist = M.cameraAt(F, step, px, py)
+  if not pitch then return nil end
+  local V = F.view
+  if not V then
+    V = { stairs = true, turn = yaw, tilt = pitch, far = dist / 4096 }
+    F.view = V
+  else
+    V.turn = V.turn + short(yaw - V.turn) * M.EASE
+    V.tilt = V.tilt + (pitch - V.tilt) * M.EASE
+    V.far = V.far + (dist / 4096 - V.far) * M.EASE
+  end
+  V.yaw = V.turn * 360 / TURN
+  V.pitch = (cfg and tonumber(cfg.pitch) or V.tilt * 360 / TURN) - V.tilt * 360 / TURN
+  V.distance = V.far
+  return V
+end
+
+-- the world direction a press means to a player on the flight
+function M.pressed(F, p, dir)
+  local climb = M.TURN and F and M.climbKey(F)
+  if not (climb and p and p.gen5Flight == F and DIRS[dir]) then return dir end
+  p.gen5StairFacing = dir
+  local here = M.project(F.track, p.cellX * 16 + 8, p.cellY * 16 + 8)
+  if p.cellX == F.first[1] and p.cellY == F.first[2] and dir == AGAINST[climb] then
+    for d, v in pairs(DIRS) do if p.cellX + v[1] == F.foot[1] and p.cellY + v[2] == F.foot[2] then return d end end
+  end
+  local along = dir == climb and 1 or dir == AGAINST[climb] and -1 or nil
+  local _, exact = M.cameraAt(F, math.max(0, here.step), p.cellX * 16 + 8, p.cellY * 16 + 8)
+  local yaw = (type(F.view) == "table" and F.view.turn or exact or 0) / TURN * 2 * math.pi
+  -- (away from the eye is up)
+  local side = dir == "up" and -1 or 1
+  local wx, wz = math.sin(yaw) * side, math.cos(yaw) * side
+  local best, bestScore
+  for _, d in ipairs(KEYS) do
+    local v = DIRS[d]
+    local nx, ny = p.cellX + v[1], p.cellY + v[2]
+    local k = key(nx, ny)
+    if F.cells[k] or F.top[k] then
+      local to = M.project(F.track, nx * 16 + 8, ny * 16 + 8)
+      local gain = to.step - here.step
+      local score
+      if along then
+        if gain * along > 0.2 then score = gain * along - (math.abs(to.off) - math.abs(here.off)) / 40 end
+      else
+        local lane = v[1] * wx + v[2] * wz
+        if lane > 0.5 then score = lane - math.abs(gain) * 0.4 end
+      end
+      if score and (not bestScore or score > bestScore) then best, bestScore = d, score end
+    end
+  end
+  -- the lane ends where the turn bulges: over towards the middle one
+  if not best and along then
+    for _, d in ipairs(KEYS) do
+      local nx, ny = p.cellX + DIRS[d][1], p.cellY + DIRS[d][2]
+      if F.cells[key(nx, ny)] then
+        local to = M.project(F.track, nx * 16 + 8, ny * 16 + 8)
+        local nearer = math.abs(here.off) - math.abs(to.off)
+        if nearer > 4 and (to.step - here.step) * along > -0.4 and (not bestScore or nearer > bestScore) then best, bestScore = d, nearer end
+      end
+    end
+  end
+  -- the bottom step, off the middle lane: over to the row that meets the floor
+  if not best and along == -1 and here.step < 2.5 then
+    local from = math.abs(p.cellX - F.first[1]) + math.abs(p.cellY - F.first[2])
+    for _, d in ipairs(KEYS) do
+      local nx, ny = p.cellX + DIRS[d][1], p.cellY + DIRS[d][2]
+      if F.cells[key(nx, ny)] and math.abs(nx - F.first[1]) + math.abs(ny - F.first[2]) < from then best = d break end
+    end
+  end
+  if best then return best end
+  -- nowhere that way: the wall it points at
+  local wall, dot
+  if along then
+    for _, d in ipairs(KEYS) do
+      local v = DIRS[d]
+      local to = M.project(F.track, (p.cellX + v[1]) * 16 + 8, (p.cellY + v[2]) * 16 + 8)
+      local g = (to.step - here.step) * along
+      if not dot or g > dot then wall, dot = d, g end
+    end
+  else
+    for _, d in ipairs(KEYS) do
+      local g = DIRS[d][1] * wx + DIRS[d][2] * wz
+      if not dot or g > dot then wall, dot = d, g end
+    end
+  end
+  return wall
+end
+
+-- which way the player is seen facing on the stairs: the key's
+function M.shownFacing(p)
+  local F = p and p.gen5Flight
+  if not (M.TURN and F and F.track and F.view and M.climbKey(F)) then return nil end
+  return p.gen5StairFacing or AGAINST[M.climbKey(F)]
 end
 
 return M

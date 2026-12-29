@@ -42,6 +42,9 @@ S.SCHEMA = {
   { section = "DISPLAY", id = "renderScale", label = "RENDER SCALE", preset = true,
     values = { 0.5, 0.6, 0.75, 0.85, 1.0, 1.25, 1.5, 2.0 },
     note = "Times the window (or the 3D RESOLUTION cap). Above 100% is supersampling." },
+  { section = "DISPLAY", id = "autoScale", label = "AUTO RENDER SCALE", values = { "auto", "off", "on" }, -- droid60 (render/gfx/GfxAuto60)
+    labels = { auto = "AUTO (PHONES ONLY)", off = "OFF", on = "ON" },
+    note = "Only when a place misses the frame rate cap for a second: the 3D picture gets a little smaller (6% steps, never under 70%) and grows back. Menus stay sharp and no effect is turned off." },
   { section = "DISPLAY", id = "upscale", label = "UPSCALE", preset = true, values = { "bilinear", "sharpen", "fsr", "nearest" },
     labels = { bilinear = "SMOOTH", sharpen = "SMOOTH + SHARPEN", fsr = "EDGE-ADAPTIVE (FSR1-STYLE)", nearest = "PIXELS" },
     note = "How a scene drawn below window size is enlarged. SHARPEN and EDGE-ADAPTIVE are hand-written filters, not AI." },
@@ -265,7 +268,7 @@ for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 
 S.PRESETS = {
   -- phone: the round-36 phone path (75% scale, half-size textures) minus a bit
-  low = { resolution = 720, renderScale = 0.75, upscale = "bilinear", fpsCap = 30,
+  low = { resolution = 720, renderScale = 0.75, upscale = "bilinear", fpsCap = 60, -- droid60: was 30 (USER 2026-12-29: 60 frames on Android with next-gen on)
     texQuality = "half", filter = "bilinear", anisotropy = 1, mipmaps = true,
     msaa = 0, shadows = "off", shadowRes = 512, cascades = 1, drawDistance = 0.6, lod = 300, particles = 0.5,
     roomLights = true, fog = true, lightAnim = true, previewAa = 0,
@@ -321,6 +324,7 @@ S.REMASTER = {
   ngReliefBoost = 1.0, ngSurfDepth = 0.5, ngParallax = "parallax", ngSsao = "low",
   ngProbe = "low", ngCharShade = true, ngStageDetail = false,
 }
+S.PERSONAL_DEFAULTS.autoScale = "auto" -- droid60: AUTO RENDER SCALE (phones / the Switch only)
 S.PERSONAL_DEFAULTS.heatShimmer = true -- weather2: the HEAT SHIMMER row (on)
 
 -- pbr round 1: with SURFACE RELIEF MODEL = DEPTH + PER-PIXEL LIGHT (GfxPbr1 sets the depth per material

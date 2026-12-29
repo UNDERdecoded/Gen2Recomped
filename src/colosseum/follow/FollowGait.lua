@@ -97,6 +97,13 @@ function G.cptsOf(l) -- cpsalv5
   return c
 end
 
+-- fgait2: the second gait (follow/FollowStride: placed feet, bending knees) moves a state once it has been stepped - not
+-- the battle clips' own keyed legs, not in water, not with FollowStride.ON = false (then: this file's gait, as before)
+G.Stride = require("src.colosseum.follow.FollowStride")
+G.Stride.G = G
+function G.v2on(st) local v = st.v2; return v and v.on and G.Stride.ON and st.mode == "land" and not st.keys end
+function G.track(st, x, z, facing, y) if st.v2 then G.Stride.track(st, x, z, facing, y) end end -- fgait2: the body's place, before G.step
+
 -- a new gait state for a rig (FollowRig.analyze) and a plan letter
 function G.new(rig, code, opts)
   local st = { rig = rig, code = G.PLAN[code] and code or "b", phase = 0, clock = 0, walk = 0, run = 0, mode = "land", scale = 1 }
@@ -255,6 +262,7 @@ function G.new(rig, code, opts)
   end
   st.small = rig and rig.height < G.SMALL_H and st.P.swing ~= nil and st.legged -- (leg-less: their own waddle bob)
   if opts and opts.keys then G.setKeys(st, opts.keys, opts.keysRun) end -- follow5
+  do local okV, v = pcall(G.Stride.new, st); if okV then st.v2 = v or nil else G.lastError = "stride: " .. tostring(v) end end -- fgait2
   return st
 end
 
@@ -462,7 +470,11 @@ function G.step(st, dt, dist, speed, walkSpeed, runSpeed)
   local k = 1 - math.exp(-dt / 0.12)
   st.walk = st.walk + (tw - st.walk) * k
   st.run = st.run + (tr - st.run) * k
-  if st.sit then st.stand = (st.stand or 0) + (tw - (st.stand or 0)) * (1 - math.exp(-dt / G.SIT_BLEND)) end
+  if st.sit then
+    st.stillT = moving and 0 or (st.stillT or 99) + dt -- fgait3: it waits on its feet a moment before it sits down again (the placed feet hold it)
+    local ts = (tw == 0 and st.v2 and G.Stride and G.Stride.ON and st.stillT < G.Stride.SIT_WAIT and (st.stand or 0) > 0.5) and 1 or tw
+    st.stand = (st.stand or 0) + (ts - (st.stand or 0)) * (1 - math.exp(-dt / (ts == 0 and 1.6 * G.SIT_BLEND or G.SIT_BLEND)))
+  end
   local runK = (st.legged and P.swing) and (sin(rad(P.swing[2])) / sin(rad(P.swing[1]))) or 1.35
   local stride = st.stride * (st.scale or 1) * (1 + (runK - 1) * st.run)
   if st.mode ~= "land" then stride = stride * 0.7 end
@@ -474,6 +486,7 @@ function G.step(st, dt, dist, speed, walkSpeed, runSpeed)
   st.phase = (st.phase + dist / max(0.5, stride)) % 1
   st.clock = (st.clock + dt * (P.clock or 0.5) * (1 + st.walk * 0.8)) % 1
   st.speed = speed
+  if st.v2 and dt > 0 then st.v2.on = true; if G.v2on(st) then G.Stride.step(st, dt, dist, speed) end end -- fgait2
 end
 
 -- follow5: the contact rule as a function (keyed legs): no contact point below its idle height; in the stance the
@@ -501,6 +514,7 @@ end
 function G.apply(sk, st)
   local P, rig = st.P, st.rig
   if not (rig and sk and sk.world) then return end
+  if G.v2on(st) then return G.Stride.apply(sk, st) end -- fgait2
   local w, r = st.walk, st.run
   local swim = st.mode ~= "land"
   if w < 0.01 and not swim and not P.wave then return end
@@ -760,6 +774,7 @@ end
 
 -- the body's motion for the model matrix: dy (u, model space before scale), pitch, roll, yaw (rad), sy, sxz (scale)
 function G.body(st)
+  if G.v2on(st) then local B = st.v2.B; return B[1], B[2], B[3], B[4], B[5], B[6], B[7], B[8], B[9] end -- fgait2: + forward offset (u), length scale
   local P, rig = st.P, st.rig
   local h = rig and rig.height or 6
   local w, r = st.walk, st.run
@@ -852,6 +867,7 @@ end
 G.LEGGED_IDLE = 0.0
 function G.clipRate(st)
   local P = st.P
+  if st.v2 and P.swing and st.legged and G.v2on(st) then return 1 - (1 - (st.v2.own.idle or G.Stride.IDLE_RATE)) * st.v2.w end -- fgait2: the idle breathes on
   if P.flap then return 1 + (P.flap - 1) * st.walk end
   if P.swing and st.legged then return 1 - (1 - G.LEGGED_IDLE) * st.walk end
   return 1
@@ -862,6 +878,21 @@ function G.install()
   local S = require("src.colosseum.Skeleton")
   if S._follow1 then return end
   S._follow1 = true
+  local oCompute, Stand = S._compute, require("src.colosseum.follow.FollowStand") -- fgait2: a sitter walks in its standing pose
+  S._compute = function(self, ...)
+    local st = self.follow1
+    if st and st.v2 and st.v2.pose and G.v2on(st) then local ok, err = pcall(Stand.blend, self, st); if not ok then G.lastError = tostring(err) end end
+    return oCompute(self, ...)
+  end
+  local oPose = S.pose -- fgait2: while the second gait has the legs whole, their joints under the hips are not posed first
+  S.pose = function(self, clip, frame)
+    local st = self.follow1
+    local v = st and st.v2
+    self.skip2 = (v and v.skip and v.w >= 0.999 and not self.ik and G.v2on(st)) and v.skip or nil
+    local r = oPose(self, clip, frame)
+    self.skip2 = nil
+    return r
+  end
   local oPal = S._palette
   S._palette = function(self, ...)
     local st = self.follow1

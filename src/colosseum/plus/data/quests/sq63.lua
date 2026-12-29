@@ -17,7 +17,7 @@ return {
   flags = { "asked", "done" },
   speakers = { tamsin = { name = "tamsin_name", npc = "sq63_tamsin" }, tamsin_stone = { name = "tamsin_name", npc = "sq63_tamsin_stone" } },
   steps = {
-    { id = "ask", text = "step_ask", flag = "asked", where = { room = "D1_out", x = 122, z = 230 } },
+    { id = "ask", text = "step_ask", flag = "asked", where = { room = "D1_out", x = 102, z = 180 } },
     { id = "stone", text = "step_stone", flag = "done", where = { room = "M3_shrine_1F", x = -16, z = 34 } },
   },
   scripts = {

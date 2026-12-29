@@ -203,12 +203,15 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 #endif
 ]]
 -- LIT surfaces with a baked shade in the vertex colour (the steel rings, caps, pod bases, trench lips)
+local CUT = require("src.colosseum.plus.polish.CutAway1") -- townfit6: the hole round Wes goes through this module's own steel too
 local SH_LIT = VS .. [[
 #ifdef PIXEL
+]] .. CUT.DECL .. [[
 uniform vec3 tint;
 uniform Image noiseTex;
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
+]] .. CUT.HIT .. [[
     float n = Texel(noiseTex, vWorld.xz / 17.0 + vWorld.y / 29.0).r;
     return vec4(color.rgb * tint * (0.86 + 0.28 * n), color.a);
 }
@@ -1102,7 +1105,9 @@ function M.draw3d(st, f, vp, view, vw, vh)
     shL:send("noiseTex", noise)
     shL:send("tint", { min(1.3, amb[1] + sun[4] * 0.6 + 0.2), min(1.3, amb[2] + sun[5] * 0.6 + 0.2), min(1.35, amb[3] + sun[6] * 0.6 + 0.25) })
     g.setDepthMode("lequal", true); g.setBlendMode("alpha")
+    CUT.send(shL) -- townfit6
     if u.steel then g.draw(u.steel) end
+    CUT.send(shL, true) -- townfit6: closed again for whatever else draws with it
     if def.wheels and #def.wheels > 0 then
       local wv = {}
       for _, w in ipairs(def.wheels) do M.wheelVerts(wv, w, u.wheelAng[w.id] or 0) end

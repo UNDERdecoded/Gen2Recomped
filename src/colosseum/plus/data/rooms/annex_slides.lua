@@ -64,19 +64,22 @@ local room = {
     { id = "belt_c", kind = "belt", x = 0, y = 0, z = -100, f = 0, len = 200, w = 60, speed = 80 },
     { id = "slider_gen", kind = "type", thing = "generator", x = -100, y = 0, z = 140, f = 0, flag = "dh1.belt_power",
       act = { belts = { "belt_w" } }, look = "dh1.gen_look", hint = "dh1.gen_hint", doneLook = "dh1.gen_done" },
-    { id = "slides_sign", kind = "sign", x = 40, y = 0, z = 186, f = 0, look = "dh1.sign_slides", piece = "original3.village_sign" },
+    { id = "slides_sign", kind = "sign", x = 40, y = 0, z = 186, f = 0, look = "dh1.sign_slides", piece = "labkit.sign_slides" }, -- cpmodel3: a steel SLIDES board, same spot
   },
   npcs = {
     { id = "dh1_researcher", char = 29, x = -70, y = 0, z = -150, f = 90, trainer = "dh1.researcher", sight = 50, name = "dh1.researcher_name" },
   },
   props = {
     -- glass pillars on the dividers' ends, capsule pedestals and lab pods in the lobby, the landing's urns
-    { id = "pil_1", piece = "realgam2.glass_pillar", x = -142, y = 24, z = 100, f = 0, solid = false },
-    { id = "pil_2", piece = "realgam2.glass_pillar", x = -54, y = 24, z = 100, f = 0, solid = false },
-    { id = "pil_3", piece = "realgam2.glass_pillar", x = 54, y = 24, z = 100, f = 0, solid = false },
-    { id = "pil_4", piece = "realgam2.glass_pillar", x = 142, y = 24, z = 100, f = 0, solid = false },
-    { id = "pil_5", piece = "realgam2.glass_pillar", x = -54, y = 24, z = -100, f = 0, solid = false },
-    { id = "pil_6", piece = "realgam2.glass_pillar", x = 54, y = 24, z = -100, f = 0, solid = false },
+    -- cpmap1 (user: "the pillars darker parts are supposed to be under the floor"): the dark half is the tower's baked
+    -- reflection. They stand on the hall's floor before the dividers' ends (z 100 -> 110), sunk 27.5 x 1.3: 36 u of white
+    -- pillar show (they hung half over the dividers' edges at y 24, the dark halves in the open)
+    { id = "pil_1", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, x = -142, y = -36, z = 110, f = 0, scale = 1.3 },
+    { id = "pil_2", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, x = -54, y = -36, z = 110, f = 0, scale = 1.3 },
+    { id = "pil_3", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, x = 54, y = -36, z = 110, f = 0, scale = 1.3 },
+    { id = "pil_4", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, x = 142, y = -36, z = 110, f = 0, scale = 1.3 },
+    { id = "pil_5", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, x = -54, y = -36, z = -110, f = 0, scale = 1.3 },
+    { id = "pil_6", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, x = 54, y = -36, z = -110, f = 0, scale = 1.3 },
     { id = "ped_e", piece = "realgam2.capsule_pedestal", x = 110, y = 0, z = 150, f = 0 },
     { id = "cap_e", piece = "realgam2.tower_capsule", x = 110, y = 17, z = 160, f = 0, solid = false },
     { id = "pod_1", piece = "realgam2.lab_pod", x = 120, y = 0, z = -170, f = 0 },

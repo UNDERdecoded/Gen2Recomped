@@ -358,6 +358,31 @@ end
 -- Field.lua pushes Wes out of every actor's circle (his radius + the actor's): floor pieces (slabs, belts, rails, water,
 -- pits, beams) must never push - a radius of minus his own makes the sum 0
 function M.NO_PUSH(f) return -((f and f.player and f.player.radius) or 4) end
+-- cprail1: stretch i of a cart's path { { x, y, z }, ... }: the way across the track (x, z; 1 u of rail offset) at its two ends,
+-- halved between neighbouring stretches so both rails run on through the bend. Pure (tests)
+function M.railEnds(path, i)
+  local function n(k)
+    local a, b = path[k], path[k + 1]
+    if not (a and b) then return nil end
+    local dx, dz = b[1] - a[1], b[3] - a[3]
+    local l = sqrt(dx * dx + dz * dz)
+    if l < 1e-6 then return nil end
+    return dz / l, -dx / l
+  end
+  local hx, hz = n(i)
+  if not hx then hx, hz = 1, 0 end
+  local function join(k)
+    local ox, oz = n(k)
+    if not ox then return hx, hz end
+    local mx, mz = ox + hx, oz + hz
+    local d = (mx * hx + mz * hz)
+    if d < 0.4 then return hx, hz end -- (a turn back on itself: square ends)
+    return mx / d, mz / d
+  end
+  local ax, az = join(i - 1)
+  local bx, bz = join(i + 1)
+  return ax, az, bx, bz
+end
 -- the actors we add besides the obstacle's own (rails, chevrons, beams, the water, tiles)
 local function listActor(st, a)
   local f = st.f
@@ -444,24 +469,25 @@ function M.build(st, session, f)
               local l = sqrt(dx * dx + dz * dz)
               local yaw = math.atan2(dx, dz)
               local n = math.max(1, floor(l / 8))
-              for k = 0, n do
+              for k = 0, i < #path - 1 and n - 1 or n do -- cprail1: one sleeper at a bend, not two through each other
                 local t = k / n
                 local x2, y2, z2 = a[1] + dx * t, (a[2] or 0) + ((b[2] or 0) - (a[2] or 0)) * t, a[3] + dz * t
-                box(B, x2, z2, y2 - 0.2, y2 + 0.5, 6.5, 1.2, P.tie, -yaw)
+                box(B, x2, z2, y2 - 0.2, y2 + 0.5, 6.5, 1.2, P.tie, yaw) -- cprail1: square to the rails (was -yaw: mirrored, slanted on every stretch that isn't straight north / east)
                 -- trestle legs under a raised stretch
-                if y2 > 3 and k % 2 == 0 then box(B, x2, z2, 0, y2 - 0.2, 1, 1, P.tie, -yaw) end
+                if y2 > 3 and k % 2 == 0 then box(B, x2, z2, 0, y2 - 0.2, 1, 1, P.tie, yaw) end -- cprail1
               end
+              -- cprail1: the rails MITRED at the path's bends (each stretch ended square: a gap on the outside of a bend, two
+              -- rails crossing on the inside)
+              local ax0, az0, ax1, az1 = M.railEnds(path, i)
               for s = -1, 1, 2 do
-                local ox, oz = cos(yaw) * 4.2 * s, -sin(yaw) * 4.2 * s
                 local steps = math.max(1, floor(l / 6))
+                local function at(t, off)
+                  local mx, mz = ax0 + (ax1 - ax0) * t, az0 + (az1 - az0) * t
+                  return { a[1] + dx * t + mx * off, (a[2] or 0) + ((b[2] or 0) - (a[2] or 0)) * t + 1.5, a[3] + dz * t + mz * off }
+                end
                 for k = 0, steps - 1 do
                   local t0, t1 = k / steps, (k + 1) / steps
-                  local xa, za = a[1] + dx * t0 + ox, a[3] + dz * t0 + oz
-                  local xb, zb = a[1] + dx * t1 + ox, a[3] + dz * t1 + oz
-                  local ya = (a[2] or 0) + ((b[2] or 0) - (a[2] or 0)) * t0 + 0.5
-                  local yb = (a[2] or 0) + ((b[2] or 0) - (a[2] or 0)) * t1 + 0.5
-                  Models.quad(B, { xa - cos(yaw) * 0.6, ya + 1.0, za + sin(yaw) * 0.6 }, { xb - cos(yaw) * 0.6, yb + 1.0, zb + sin(yaw) * 0.6 },
-                    { xb + cos(yaw) * 0.6, yb + 1.0, zb - sin(yaw) * 0.6 }, { xa + cos(yaw) * 0.6, ya + 1.0, za - sin(yaw) * 0.6 }, 0, 1, 0, P.rail)
+                  Models.quad(B, at(t0, 4.2 * s - 0.6), at(t1, 4.2 * s - 0.6), at(t1, 4.2 * s + 0.6), at(t0, 4.2 * s + 0.6), 0, 1, 0, P.rail)
                 end
               end
             end

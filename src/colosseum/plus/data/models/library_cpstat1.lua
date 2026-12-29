@@ -15,7 +15,7 @@ for _, fm in ipairs(FAMS) do
   for _, sh in ipairs({ "round", "square", "tiered", "ruin" }) do
     if sh ~= "ruin" or RUINS[fm[1]] then
       local id = "lib_cps1_" .. fm[1] .. "_" .. sh
-      list[#list + 1] = { id = id, file = "models/" .. id .. ".glb", title = "LIB-CPS1: statue pedestal, " .. fm[2] .. ", " .. SHAPES[sh] .. " (front plaque)" }
+      list[#list + 1] = { id = id, file = "models/" .. id .. ((fm[1] == "steel" and sh ~= "ruin") and "_cpm2" or "") .. ".glb", --[[ cpmodel2: the three steel ones with a picture of their own (the plain grey one was refused as a disc match) ]] title = "LIB-CPS1: statue pedestal, " .. fm[2] .. ", " .. SHAPES[sh] .. " (front plaque)" }
     end
   end
 end

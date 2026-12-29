@@ -76,7 +76,9 @@ end
 function P:condCtx(f)
   local me = self
   f = f or self:field()
-  return {
+  local kept = self._ctx602 -- droid602: one table a field (was a new table + five functions for every condition asked: 45 KB a frame in Phenac)
+  if kept and self._ctxF602 == f then return kept end
+  local ctx = {
     flag = function(k) return me.s.store:flag(k) end,
     story = function() return me:storyPoint(f) end,
     discFlag = function(id) local fl = f and f.flags; return fl and fl.test and fl:test(id) or false end,
@@ -88,6 +90,8 @@ function P:condCtx(f)
     badges = function() return require("src.colosseum.plus.hm.HmCore").badgeCount(me.s.store) end,
     dev = function() local okM, PM = pcall(require, "src.colosseum.plus.PlusMode"); return okM and PM.editorEnabled() or false end, -- polish6
   }
+  self._ctx602, self._ctxF602 = ctx, f -- droid602
+  return ctx
 end
 
 -- round 3: a condition in words (the editor's status list, the journal): nil when it holds
@@ -194,6 +198,7 @@ function P:modelFor(f, e)
 end
 
 function P:inject(f)
+  f._plusCut = true -- cptc1: this field belongs to a Heart of Orre session (polish/CutAway1)
   self:removeActors(f)
   local set = self:roomSet(f)
   self.npcIndex = {}

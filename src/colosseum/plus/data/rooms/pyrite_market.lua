@@ -116,7 +116,7 @@ return {
     { id = "sq22_moll", char = 53, x = 30, y = 0, z = -72, f = 0, talk = "sq22.talk_moll", name = "sq22.moll_name", when = { flag = "i3.asked" } }, -- legends26: SQ22 ALLEY RUMBLE's giver
   },
   doors = {
-    { id = "to_pyrite", x = 0, y = 0, z = 194, r = 10, to = { room = "M2_out", entry = 1, building = "market_gate", at = { 72, 158.1, 345 } } }, -- townfit3: follows the gate (was 62,187)
+    { id = "to_pyrite", x = 0, y = 0, z = 194, r = 10, to = { room = "M2_out", entry = 1, building = "market_gate", at = { 65.9, 151, 338 } } }, -- townfit4: turned with the gate -- townfit3: follows the gate (was 62,187)
     { id = "to_alleys", x = 52, y = 5, z = -180, r = 7, to = { room = "plus:sq22_alleys", entry = 1 }, when = { flag = "sq22.asked" } }, -- legends26: SQ22 ALLEY RUMBLE
   },
   triggers = { { id = "sq22_alley_card", x = 52, y = 5, z = -174, w = 14, d = 8, script = "sq22.door_closed", when = { flag = "sq22.asked", is = false }, uxHint = { icon = "hand" } } }, -- legends26: the passage's closed line (A)

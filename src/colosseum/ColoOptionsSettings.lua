@@ -70,6 +70,7 @@ S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "autosave", label 
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "snagList", label = "SNAG LIST", values = { "shadow", "dex" }, labels = { shadow = "SHADOW ONLY", dex = "FULL POKeDEX" }, works = true, note = "The P*DA's SNAG LIST. SHADOW ONLY: the game's list of the SHADOW POKeMON met / snagged / purified. FULL POKeDEX: every POKeMON seen or caught in this save (for randomized runs). HEART OF ORRE always shows the full POKeDEX." } -- fixcore2: field/SnagList1 -- cprename1
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "dayCycle", label = "DAY/NIGHT CYCLE", values = { "normal", "real" }, labels = { normal = "NORMAL", real = "REAL CLOCK" }, works = true, note = "HEART OF ORRE: NORMAL - a game day of 24 hours passes in 3 real hours (it keeps running a little while the game is closed). REAL CLOCK - day and night follow your device's clock." } -- daynight2: plus/daynight/DayClock -- cprename1
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "xpRate", label = "EXP RATE", values = { "normal", "fast" }, labels = { normal = "NORMAL", fast = "FAST" }, works = true, note = "HEART OF ORRE: NORMAL keeps your team near the trainers' levels. FAST is the old, quicker levelling." } -- cpxp1: plus/XpRate1
+pcall(function() require("src.achievements.GcHost").optionRows(S) end) -- ach3: ACHIEVEMENTS + ACHIEVEMENT LIST (rows with live / run: not kept in this document)
 S.BY_ID = {}
 for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 
@@ -109,6 +110,8 @@ function S.normalize(doc)
 end
 
 function S.get(doc, id)
+  local live = S.BY_ID[id] and S.BY_ID[id].live -- ach3
+  if live then return live() end -- ach3
   local v = doc and doc[id]
   if v == nil then v = S.DEFAULTS[id] end
   return v
@@ -200,6 +203,7 @@ function S.doc() return S.load() end
 function S._reset(doc) current = doc end
 
 function S.stepAndSave(id, dir)
+  if S.BY_ID[id] and S.BY_ID[id].run then return S.BY_ID[id].run(dir) end -- ach3
   S.step(S.load(), id, dir)
   S.save()
   S.apply(id)

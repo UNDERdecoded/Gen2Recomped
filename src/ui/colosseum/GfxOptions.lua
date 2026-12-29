@@ -70,6 +70,7 @@ function O:rebuild()
         last = e.section
       end
       rows[#rows + 1] = { e = e }
+      if e.id == "perf" then for _, a in ipairs(O.LOG60) do rows[#rows + 1] = { action = a[1], label = a[2], note = a[3] } end end -- droid60: the frame log
     end
     pcall(function() require("src.colosseum.tex.TexEnhance").optionRows(rows, O) end) -- tex: ENHANCED TEXTURES row
   elseif pg.id == "online" then
@@ -105,7 +106,24 @@ function O.online()
   return ok and type(CO) == "table" and CO.current or nil
 end
 
+-- droid60: the 60 s frame log (render/gfx/GfxRec60): rows under PERFORMANCE OVERLAY, here and in the launcher
+O.LOG60 = {
+  { "rec60", "RECORD 60 S LOG", "Closes this screen and notes 60 seconds of frame times while you play. No names, folders or save data are written." },
+  { "share60", "SHARE LAST LOG", "Sends the newest log through the system's share sheet (a computer: copied to the clipboard)." },
+  { "file60", "SAVE LOG TO FILES", "Android: choose a folder (Downloads, Drive ...) for the newest log. Elsewhere it is in the game's save folder, perf/." },
+}
+function O.log60(id) -- the share / file rows; the line to show
+  local R = require("src.colosseum.render.gfx.GfxRec60")
+  if id == "share60" then return R.share() end
+  return R.export()
+end
+
 function O:runAction(r)
+  if r.action == "rec60" then -- droid60
+    self:close()
+    require("src.colosseum.render.gfx.Gfx").startRecord()
+    return
+  elseif r.action == "share60" or r.action == "file60" then self.note = O.log60(r.action); return end -- droid60
   local co = O.online()
   if not co then self.note = "Online is not available here."; return end
   local ok, e = pcall(function()
@@ -468,6 +486,10 @@ function O.launcherRows(ri, add)
     -- lines in RomImporter:_entryLabel / _stepSetting
     add({ kind = "option", scope = "coloGfx", label = e.label, gfxId = e.id, row = { id = e.id, label = e.label } })
   end
+  for i = 2, 3 do -- droid60: the newest frame log, from the launcher (recording needs the game running)
+    local a = O.LOG60[i]
+    add({ kind = "action", label = "FRAME LOG: " .. a[2], value = i == 2 and "SHARE" or "SAVE", action = "coloGfx", log60 = a[1], note = O._note60 or a[3] })
+  end
   add({ kind = "action", label = "RESET TO PRESET", value = "RESET", action = "coloGfx", gfxReset = true,
     note = "Puts every preset row back to the chosen preset's values (CUSTOM goes back to MEDIUM)." })
 end
@@ -487,7 +509,8 @@ end
 
 function O.launcherAction(ri, entry)
   if not entry then return end
-  if entry.gfxReset then
+  if entry.log60 then O._note60 = O.log60(entry.log60) -- droid60: its line replaces the row's note
+  elseif entry.gfxReset then
     O.resetToPreset()
   elseif entry.gfxId then
     GS.stepAndSave(entry.gfxId, 1)

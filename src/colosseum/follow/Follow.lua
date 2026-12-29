@@ -110,7 +110,19 @@ local function pkxData(f)
   if f._follow1Pkx ~= nil then return f._follow1Pkx or nil end
   local ok, v = pcall(f.cache.loadLua, f.cache, require("src.colosseum.PkxImport").PATH)
   f._follow1Pkx = ok and type(v) == "table" and v or false
+  if not f._follow1Pkx and (package.loaded["src.xd.XdBattle"] or package.loaded["src.xd.XdApp"]) then -- fgait3 (seen in the app: WALKING POKEMON = ON showed nothing in XD): XD keeps its species -> model table (the same shape) in its battle data
+    local okX, d = pcall(function() return require("src.xd.XdBattle").data(f) end)
+    local pk = okX and type(d) == "table" and d.pkx
+    if type(pk) == "table" and pk.species then f._follow1Pkx = pk end
+  end
   return f._follow1Pkx or nil
+end
+M.pkxData = pkxData
+-- fgait3: a species' ordinary model; XD: a Shadow LUGIA's dark one (xd/Xd28Dark's rule)
+local function baseArchive(d, m)
+  local dk = package.loaded["src.xd.Xd28Dark"]
+  if dk and dk.archive then local ok, a = pcall(dk.archive, d, m); if ok and a then return a end end
+  return require("src.colosseum.field.FieldSummary17").archiveFor(d, m.species, m.pid or 0)
 end
 local function findRec(f, archive)
   for _, rec in ipairs(f.index and f.index.pokemon or {}) do if rec.archive == archive then return rec end end
@@ -185,11 +197,17 @@ function M.recFor(f, m)
     local okR, rare = pcall(function() return require("src.colosseum.battle.Shiny1Look").rareFor(f, m.species) end)
     if okR and rare then archive = rare end
   end
-  local base = S17.archiveFor(d, m.species, m.pid or 0)
+  local base = baseArchive(d, m) -- fgait3
   archive = archive or base
   local wrec = M.discWalker(f, base)
   if wrec and not (shiny and archive ~= base) then return wrec end
   return archive and findRec(f, archive)
+end
+
+-- fgait3: has this species a standing frame picked by eye (FollowStand.PICK)? (SNORLAX lies, its rig does not read as sitting)
+function M.standPick(dex)
+  local ok, N = pcall(require, "src.colosseum.follow.FollowStand")
+  return ok and N.PICK[dex or 0] ~= nil
 end
 
 function M.build(f, m)
@@ -203,7 +221,7 @@ function M.build(f, m)
     local okR, rare = pcall(function() return require("src.colosseum.battle.Shiny1Look").rareFor(f, m.species) end)
     if okR and rare then archive = rare end
   end
-  local base = S17.archiveFor(d, m.species, m.pid or 0)
+  local base = baseArchive(d, m) -- fgait3
   archive = archive or base
   local code, swims, dex = Plans.of(m.species)
   local body = { member = m, species = m.species, dex = dex, code = code, swims = swims, archive = archive, shiny = shiny,
@@ -272,6 +290,7 @@ function M.build(f, m)
   body.hover = hov
   body.gait = Gait.new(rig, code)
   body.gait.scale = body.scale
+  body.gait.ground = body.ground -- fgait2: the model height that stands on the floor
   -- follow5 (user 2026-12-22: "check their battle animations to see if there are good walking poses"): the battle
   -- clips are surveyed for a walk (follow/FollowClips: a clip cut that loops as a walk, else the legs' own poses); the
   -- job runs a few ms a frame (M.tickInner), the generated gait walks meanwhile and stays where nothing is found
@@ -279,7 +298,8 @@ function M.build(f, m)
     local okC, Clips = pcall(require, "src.colosseum.follow.FollowClips")
     if okC and M.BATTLE_CLIPS ~= false then
       local sit = body.gait.sit
-      local okJ, job = pcall(Clips.job, mm, info, rig, code, idleIx, idle, { sitLift = sit and not sit.pitch and sit.lift or 0, noKeys = (sit and sit.pitch) and true or nil })
+      local okJ, job = pcall(Clips.job, mm, info, rig, code, idleIx, idle, { sitLift = sit and not sit.pitch and sit.lift or 0, noKeys = (sit and sit.pitch) and true or nil,
+        stand = (rig.sitting or (sit and (sit.pitch or not sit.crouch)) or M.standPick(dex)) and true or nil, dex = dex }) -- fgait2: + a sitter's standing frame; fgait3: + one picked by eye
       if okJ then body.clipJob = job; if M.SYNC_CLIPS then M.clipStep(body, nil) end end
     end
   end
@@ -312,6 +332,7 @@ function M.clipStep(body, budget)
     if M.keysFor(body.gait, sk, res, body.actor and body.actor.clip or nil, body.dex) then M.stats.keyWalks = (M.stats.keyWalks or 0) + 1
     else M.stats.genWalks = (M.stats.genWalks or 0) + 1 end
   else M.stats.genWalks = (M.stats.genWalks or 0) + 1 end
+  if res.stand and body.gait then local okS, on = pcall(require("src.colosseum.follow.FollowStand").apply, body.gait, res.stand); if okS and on then M.stats.stands = (M.stats.stands or 0) + 1; M.standScale(body, res.stand) elseif not okS then M.lastError = "stand: " .. tostring(on) end end -- fgait2
   if res.idle and res.idleBind and body.actor then
     local FA = require("src.colosseum.field.FieldActor")
     local c = FA.clip(body.m, res.idle)
@@ -322,9 +343,20 @@ end
 -- follow6: a survey result's poses on a gait - the walk check (Gait.verifyKeys) runs once per model and gait scale and
 -- its outcome (the measured stride / strokes, the cadence it walks at) is kept on the result, so another body of the
 -- same model (a wild one - follow/FollowWild -, another player's follower) walks the same. -> keyed?
+-- fgait3: one much taller standing than lying (SNORLAX) still fits the doors and does not hide Wes: the follower's size
+-- limit by its standing height (a wild one, whose size is WildField's, has no body.scale of ours and is left alone)
+function M.standScale(body, stand)
+  local h = stand and stand.rig and stand.rig.height
+  if not (h and body.scale and body.rig and h > 1.25 * body.rig.height) then return end
+  if h * body.scale > M.MAX_H then
+    body.scale = M.MAX_H / h
+    if body.gait then body.gait.scale = body.scale end
+  end
+end
 function M.keysFor(gait, sk, res, idleClip, dex)
   local Clips = require("src.colosseum.follow.FollowClips")
   if not (gait and res and res.keys) or Clips.AUDIT_OUT[dex or 0] then return false end
+  if gait.v2 and Gait.Stride.ON and Gait.Stride.OVER_KEYS then return false end -- fgait2: placed feet and bending knees look better than the clips' blended leg poses (film: all 25 keyed species)
   if not Gait.setKeys(gait, res.keys, res.keysRun) then return false end
   if not sk then return true end -- (no skeleton to check on: as given)
   res.vc = res.vc or {}
@@ -343,7 +375,7 @@ end
 
 -- ---- the actor's matrix ------------------------------------------------------------------------
 -- row-major 4x4: T(x, y, z) * Ry(facing + yaw) * Rx(pitch) * Rz(roll) * S(sxz, sy, sxz) * T(0, lift, 0)
-function M.matrix(x, y, z, facingDeg, yaw, pitch, roll, s, sy, sxz, lift, side)
+function M.matrix(x, y, z, facingDeg, yaw, pitch, roll, s, sy, sxz, lift, side, fwd, sz) -- fgait2: + fwd (u ahead), sz (length scale)
   local fy = math.rad(facingDeg) + (yaw or 0)
   local cy, sy_ = cos(fy), sin(fy)
   local cp, sp = cos(pitch or 0), sin(pitch or 0)
@@ -358,6 +390,13 @@ function M.matrix(x, y, z, facingDeg, yaw, pitch, roll, s, sy, sxz, lift, side)
   local kx, ky = s * (sxz or 1), s * (sy or 1)
   local l = lift or 0
   local sd = side or 0 -- FOLLOW r2: a sideways offset in the model's own x (a serpent's slither)
+  if fwd or sz then -- fgait2
+    local kz, fd = kx * (sz or 1), s * (fwd or 0)
+    return { r11 * kx, r12 * ky, r13 * kz, x + r12 * ky * l + r11 * kx * sd + r13 * fd,
+             r21 * kx, r22 * ky, r23 * kz, y + r22 * ky * l + r21 * kx * sd + r23 * fd,
+             r31 * kx, r32 * ky, r33 * kz, z + r32 * ky * l + r31 * kx * sd + r33 * fd,
+             0, 0, 0, 1 }
+  end
   return { r11 * kx, r12 * ky, r13 * kx, x + r12 * ky * l + r11 * kx * sd,
            r21 * kx, r22 * ky, r23 * kx, y + r22 * ky * l + r21 * kx * sd,
            r31 * kx, r32 * ky, r33 * kx, z + r32 * ky * l + r31 * kx * sd,
@@ -484,6 +523,7 @@ function M.animate(fo, dt, moved)
   local g = b.gait
   g.mode = fo.mode or "land"
   if b.clipJob then M.clipStep(b, M.CLIP_BUDGET) end -- follow5
+  Gait.track(g, fo.x, fo.z, fo.facing, fo.y) -- fgait2: the feet stay where they stand
   Gait.step(g, dt, moved or 0, sp, 30, 70)
   -- follow5: a clip cut that loops as a walk plays by the distance walked (one loop per stride: the feet do not skate)
   local cw = b.clipWalk
@@ -519,15 +559,15 @@ function M.worldOf(fo)
   if b.disc then
     return M.matrix(fo.x, fo.y, fo.z, fo.facing or 0, 0, 0, 0, s, 1, 1, 0)
   end
-  local dy, pitch, roll, yaw, sy, sxz, side = Gait.body(b.gait)
-  if b.clipWalk and b.clipWalk.on then dy, pitch, roll, yaw, sy, sxz, side = 0, 0, 0, 0, 1, 1, 0 end -- follow5: the clip moves the body
+  local dy, pitch, roll, yaw, sy, sxz, side, fwd, sz = Gait.body(b.gait) -- fgait2: + fwd, sz
+  if b.clipWalk and b.clipWalk.on then dy, pitch, roll, yaw, sy, sxz, side, fwd, sz = 0, 0, 0, 0, 1, 1, 0, nil, nil end -- follow5: the clip moves the body
   local extra = 0
   if fo.hop then extra = (b.rig.height or 6) * 0.35 * sin(pi * min(1, (0.45 - fo.hop) / 0.45)) end
   local base = fo.mode == "surf" and -(b.rig.height or 6) * 0.25 or (b.hover or 0)
   if fo.mode == "dive" then base = (b.rig.height or 6) * 0.3 end
   -- the model's lowest point (or its hover) on the floor: lift = -ground + base + bob (model units, scaled)
   local lift = -(b.ground or 0) + base + dy + extra
-  return M.matrix(fo.x, fo.y, fo.z, fo.facing or 0, yaw, pitch, roll, s, sy, sxz, lift, side)
+  return M.matrix(fo.x, fo.y, fo.z, fo.facing or 0, yaw, pitch, roll, s, sy, sxz, lift, side, fwd, sz) -- fgait2
 end
 
 -- is the follower's box on screen? (vp row-major 4x4)
@@ -622,6 +662,39 @@ function M.drawFollower(f, fo, vp, view, opts)
   -- 2D effects over the 3D (depth not tested: small, short)
   local okFx, errFx = pcall(M.drawFx, f, fo, vp, h)
   if not okFx then M.fxError = tostring(errFx) end
+end
+
+-- fgait3 (seen in the app: WES, RUI and the townsfolk cast shadows, the follower none): the shown followers as shadow casters
+-- for render/gfx/Gfx.casters - the body in its walking pose, no effects. M.SHADOWS = false: none, as before
+M.SHADOWS = true
+local function casterDraw(c, vp, view, opts)
+  local fo = c.fo
+  local b = fo.body
+  if not (b and b.actor and fo.x) then return end
+  local a, W = b.actor, M.worldOf(fo)
+  local sk = a.m.mesh and a.m.mesh.skin and a.m.mesh.skin.skeleton
+  a.world = function() return W end
+  if sk and b.gait and not (b.clipWalk and b.clipWalk.on) then sk.follow1 = b.gait end
+  local ok, err = pcall(a.draw, a, vp, view, opts)
+  if sk then sk.follow1 = nil end
+  a.world = nil
+  if not ok then M.lastError = "shadow: " .. tostring(err) end
+end
+local function castOne(fo, add)
+  local b = fo and fo.body
+  if not (b and b.actor and b.actor.m and fo.visible and fo.x) then return end
+  local c = fo.caster
+  if not c then c = { fo = fo, draw = casterDraw }; fo.caster = c end
+  c.x, c.y, c.z, c.m = fo.x, fo.y, fo.z, b.actor.m
+  c.radius = max(2, min(9, 0.35 * max(b.rig.width or 4, min(b.rig.length or 4, 2 * (b.rig.width or 4))) * (b.scale or 1)))
+  add(c)
+end
+function M.shadowCasters(f, add)
+  if not M.SHADOWS then return end
+  local st = M.state
+  if st and st.f == f then castOne(st.fo, add) end
+  local Net = package.loaded["src.colosseum.follow.FollowNet"]
+  if Net and Net.models == f.models then for _, e in pairs(Net.ghosts) do castOne(e.fo, add) end end
 end
 
 function M.drawFx(f, fo, vp, h)

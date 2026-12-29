@@ -75,7 +75,7 @@ return {
     -- the rusted CATWALK over the shaft (TYPE PUZZLE: STEEL)
     { id = "i6_plate", kind = "type", thing = "metal_plate", x = 0, y = 0, z = -30, f = 0, w = 28, d = 20, flag = "i6.plate",
       look = "i6.plate_look", hint = "i6.plate_hint", solvedLine = "i6.plate_solved", doneLook = "i6.plate_done" },
-    { id = "tower_sign", kind = "sign", x = 40, y = 0, z = 100, f = 0, look = "i6.tower_sign", piece = "original3.village_sign" },
+    { id = "tower_sign", kind = "sign", x = 40, y = 0, z = 100, f = 0, look = "i6.tower_sign", piece = "labkit.sign_tower" }, -- cpmodel3: a steel TOWER board, same spot
   },
   npcs = {
     { id = "i6_vance", char = 29, x = 0, y = 0, z = -110, f = 0, trainer = "i6.vance", sight = 50, name = "i6.vance_name" },

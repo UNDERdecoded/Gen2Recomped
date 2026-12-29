@@ -293,7 +293,7 @@ do
   room.props[#room.props + 1] = { id = "rustgate_r6_x3", piece = "original2.roof_tank", x = -1204, y = 9, z = 10700, f = 90 }
   put(room.props, "rustgate_prop1", -1360, 10560, 91)
   put(room.props, "rustgate_prop2", -1220.19, 10622.32, 91)
-  put(room.props, "rustgate_prop3", -1396, 10470, 121)
+  put(room.props, "rustgate_prop3", -1430, 10425, 121) -- townfit4: was -1396,10470, in the mart's front strip; now between the two fronts
   put(room.props, "rustgate_prop4", -1390, 10650, 91)
   put(room.npcs, "rustgate_folk1", -1223.21, 10541.38, 180)
   put(room.npcs, "rustgate_folk2", -1355, 10470, 180)

@@ -4,7 +4,7 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_league_hall_lg4", file = "models/lib_league_hall_lg4.glb", title = "LIB-LEAGUE4: League Hall body (sandstone block, marble pilasters, teal glass bays, frieze, cornice, attic)" },
+    { id = "lib_league_hall_lg4", file = "models/lib_league_hall_lg4_cpm4.glb", title = "LIB-LEAGUE4: League Hall body (sandstone block, marble pilasters, teal glass bays, frieze, cornice, attic)" }, -- cpmodel4
     { id = "lib_league_portal_lg4", file = "models/lib_league_portal_lg4.glb", title = "LIB-LEAGUE4: League Hall portal (marble frontispiece, door opening, bronze arch, gold medallion, pediment, lamps)" },
     { id = "lib_league_dome_lg4", file = "models/lib_league_dome_lg4.glb", title = "LIB-LEAGUE4: League Hall glass dome (colonnaded drum, bronze-banded glass, lantern, spire, beacon)" },
     { id = "lib_league_tower_lg4", file = "models/lib_league_tower_lg4.glb", title = "LIB-LEAGUE4: League Hall corner tower (setback shaft, slit windows, glass lantern room, cap, banner)" },

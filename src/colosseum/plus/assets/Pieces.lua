@@ -413,7 +413,8 @@ function P.collision(def, info, scale)
       return { kind = "box", w = max(1, (info.bmax[1] - info.bmin[1]) / 2 * 0.92), d = max(1, (info.bmax[3] - info.bmin[3]) / 2 * 0.92), h = h,
         cx = (info.bmax[1] + info.bmin[1]) / 2, cz = (info.bmax[3] + info.bmin[3]) / 2 }
     end
-    return { kind = "box", w = (c.w or 4) * scale, d = (c.d or 4) * scale, h = h, cx = (c.x or 0) * scale, cz = (c.z or 0) * scale }
+    return { kind = "box", w = (c.w or 4) * scale, d = (c.d or 4) * scale, h = h, cx = (c.x or 0) * scale, cz = (c.z or 0) * scale,
+      r = c.road and c.road * scale or nil } -- cpcoll1: r = the one circle a ROAD gives the piece (road/RoadDecor; assets/TrueColl)
   end
   -- auto: a cylinder inside the footprint (a palm's crown does not block, its trunk does: set r)
   if not info then return { kind = "cyl", r = 4, h = h } end

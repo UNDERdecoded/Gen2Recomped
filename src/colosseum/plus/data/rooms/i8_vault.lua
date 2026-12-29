@@ -50,6 +50,7 @@ return {
     },
   },
   look = {
+    rails = { { -150, -176, 150, -176, y = 1.6 } }, railTex = PLATE, -- cprail1: the siding's rails
     pools = { { 0, 120, 30, c = { 1.0, 0.8, 0.5 }, a = 0.3 }, { -110, -110, 30, c = { 1.0, 0.35, 0.28 }, a = 0.3 }, { 110, -110, 30, c = { 0.75, 0.9, 1.0 }, a = 0.26 },
       { 0, -170, 40, c = { 0.9, 0.75, 0.5 }, a = 0.24 } },
     dust = { rate = 9, x0 = -150, z0 = -200, x1 = 150, z1 = 160, h = 26, c = { 1.0, 0.85, 0.6 }, a = 0.36, wind = 2 },
@@ -89,7 +90,8 @@ return {
     { id = "v_red", piece = "lights.red_light_bar", x = -124, y = 30, z = -124, f = 0, solid = false },
     { id = "v_tube", piece = "lights.tube_light_b", x = 0, y = 50, z = -196, f = 0, solid = false },
     { id = "v_barrels", piece = "pyrite.barrel_group", x = -120, y = 0, z = -40, f = 0, solid = false },
-    { id = "v_ties", piece = "legends.track_ties", x = 0, y = 0, z = -184, f = 90, solid = false },
+    { id = "v_ties", piece = "legends.track_ties", x = -80, y = 0.6, z = -176, f = 0, solid = false }, -- cprail1: the siding UNDER its four box cars, wall to wall (one piece lay crosswise, 0,-184 f 90)
+    { id = "v_ties_b", piece = "legends.track_ties", x = 80, y = 0.6, z = -176, f = 0, solid = false }, -- cprail1
   },
   doors = {
     { id = "to_line", x = 0, y = 0, z = 182, r = 10, to = { room = "plus:i8_oreline", entry = 2 } },

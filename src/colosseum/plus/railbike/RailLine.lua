@@ -26,9 +26,9 @@ M.FORCE_HIJACK = nil                 -- tests / the harness: true = the next rid
 -- the stations, in timetable order (the line's order along the map). `at` = the arrival spot { x, z, facing } in the room;
 -- `minutes` = the timetable's run time from the line's first stop (the ride's text; the board's list)
 M.STATIONS = {
-  { id = "outskirt", title = "OUTSKIRT STAND", room = "S1_out", at = { -106, 46, 180 }, minutes = 0 },
-  { id = "phenac", title = "PHENAC CITY", room = "M1_out", at = { -112, 362, 180 }, minutes = 25 },
-  { id = "pyrite", title = "PYRITE TOWN", room = "M2_out", at = { 24, 110, 180 }, minutes = 55 },
+  { id = "outskirt", title = "OUTSKIRT STAND", room = "S1_out", at = { 34, 8, 180 }, minutes = 0 }, -- cprail1: with the office (was -106,46: inside gym 2)
+  { id = "phenac", title = "PHENAC CITY", room = "M1_out", at = { -36, 312, 180 }, minutes = 25 }, -- cprail1: inside the gate (was -112,362: outside the city wall)
+  { id = "pyrite", title = "PYRITE TOWN", room = "M2_out", at = { 24, 168, 180 }, minutes = 55 }, -- cprail1: in front of the office (was 24,110: behind its back wall)
   { id = "ironhollow", title = "IRONHOLLOW DEPOT", room = "plus:lq03_depot", at = { -54, 114, 180 }, minutes = 80, open = { discFlag = 1101 } },
   { id = "agate", title = "AGATE VILLAGE", room = "M3_out", at = { -130, 182, 90 }, minutes = 105, halt = true },
 }

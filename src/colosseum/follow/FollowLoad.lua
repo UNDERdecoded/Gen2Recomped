@@ -137,6 +137,7 @@ local function finishTex(j, hash, img)
       local okI, gi = pcall(love.graphics.newImage, img, { mipmaps = true })
       if okI and gi then
         gi:setFilter("linear", "linear"); pcall(gi.setMipmapFilter, gi, "linear")
+        do local G63 = package.loaded["src.colosseum.render.gfx.Gfx"]; if G63 and G63.filterImage and not G63.disabled then pcall(G63.filterImage, gi) end end -- droid603: the settings' sharpness, as TexCache.get's (it hung on which loader came first)
         tc.images[hash] = gi
         tc.loads = (tc.loads or 0) + 1
         L.stats.tex = L.stats.tex + 1
@@ -195,6 +196,7 @@ local function step(j)
         end
       end
     end
+    if not require("src.colosseum.tex.TexAhead63").ready(tc, j.tex) then j.tex = {}; return false end -- droid603: the enhanced ones read + decoded by threads first (0.1 - 0.2 s frames after the fade)
     j.texWant = #j.tex
     j.stage = "tex"
     for _, hash in ipairs(j.tex) do

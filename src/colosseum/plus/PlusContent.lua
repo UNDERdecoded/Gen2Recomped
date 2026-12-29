@@ -587,6 +587,7 @@ function M.load(opts)
   do local okEC, EC = pcall(require, "src.colosseum.plus.enemycamp.EnemyCamp"); if okEC then local okA, eA = pcall(EC.apply, c); if not okA then c.errors[#c.errors + 1] = "camp1: " .. tostring(eA) end end end -- camp1: the RUSTFANG RING's enemy camps on the roads - stops, flats, people, the cage / ladder triggers (plus/enemycamp)
   do local okST, ST = pcall(require, "src.colosseum.plus.statue.StatueLink"); if okST then local okA, eA = pcall(ST.apply, c); if not okA then c.errors[#c.errors + 1] = "statues: " .. tostring(eA) end end end -- cpstat1: the statue pedestals + their A plaques in the gyms, the league, the enemy labs (plus/statue)
   do local okQG, QG = pcall(require, "src.colosseum.plus.ux.QuestGivers"); if okQG then local okA, eA = pcall(QG.apply, c); if not okA then c.errors[#c.errors + 1] = "quest givers: " .. tostring(eA) end end end -- cpqflow1: the ANNOUNCE MAILS joined to the quests no person hands out (ux/QuestGivers)
+  do local okTL, TL = pcall(require, "src.colosseum.plus.polish.TrainerLook1"); if okTL then local okA, eA = pcall(TL.apply, c); if not okA then c.errors[#c.errors + 1] = "trainer look: " .. tostring(eA) end end end -- cptc1: the battle model = the person met in the field (polish/TrainerLook1)
   M.crossCheck(c)
   return c
 end

@@ -645,6 +645,7 @@ function M.emit(a, fx, burst)
     local c = spec.c[1 + math.floor(rnd() * #spec.c)]
     local p = { x = at[1] + (rnd() - 0.5) * (fx.w or 16), y = at[2] + 2 + rnd() * (fx.h or 10), z = at[3] + (rnd() - 0.5) * (fx.w or 16) * 0.5,
       vx = vx, vy = spec.up * (0.5 + rnd()), vz = vz, s = spec.s * (0.7 + rnd() * 0.6), c = c, life = spec.life * (0.7 + rnd() * 0.5), dust = spec.dust or nil }
+    p.look = fx.kind -- cpfxp1: its own picture (fx/FieldFx.LOOK: flames, drops, leaves, crystals ...)
     if spec.ring then p.x, p.z, p.y = at[1], at[3], at[2] + 8 end
     if spec.swirl then p.vx, p.vz = p.vx * 0.4 + cos(an + 1.6) * 30, p.vz * 0.4 + sin(an + 1.6) * 30 end
     a.parts[#a.parts + 1] = p

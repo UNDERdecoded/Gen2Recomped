@@ -6,12 +6,12 @@ return {
   kind = "overlay",
   room = "M2_out",
   buildings = {
-    { id = "e2_c2_icehouse", style = "pyrite", kit = "shell_hut", x = 58, y = 0, z = -339, f = 0, w = 28, d = 18, windows = 1, -- townfit3: 60,-294 (36 x 22) stood out in the street -> against its north wall
+    { id = "e2_c2_icehouse", style = "pyrite", kit = "shell_hut", x = 60, y = 0, z = -331.5, f = 0, w = 28, d = 18, windows = 1, -- townfit4: was 58,-339 (the road wall cut its left corner and showed inside the doorway) -- townfit3: 60,-294 (36 x 22) stood out in the street -> against its north wall
       sign = { w = 22, h = 6, y = 22 },
       door = { stepIn = true, at = 0, to = { room = "plus:e2_coldstore", entry = 1 }, when = OPEN },
       parts = {
-        { piece = "cipher_lab.machine_pipes", x = -20, z = 5, f = 0, scale = 0.40, solid = false }, -- townfit3: tight to the smaller shell
-        { piece = "lights.barrel_lantern", x = -12, z = 12, f = 0, scale = 1.00, solid = false }, -- townfit3 (the crates are gone: they stood in the street)
+        -- townfit6: the chiller's pipes (x -20) are gone: they stood in the mouth of the bridge, before the disc's gate block; the lantern on the far side
+        { piece = "lights.barrel_lantern", x = 12, z = 12, f = 0, scale = 1.00, solid = false }, -- townfit3 (the crates are gone: they stood in the street)
       } },
   },
   npcs = {
@@ -19,7 +19,7 @@ return {
     { id = "sq46_voss", char = 29, x = 40, y = 0, z = -240, f = 180, talk = "sq46.talk_voss", name = "sq46.voss_name", when = { flag = "sq46.asked" } }, -- postgame2: SQ46
   },
   triggers = {
-    { id = "e2_c2_locked", x = 58, y = 0, z = -324, w = 10, d = 8, -- townfit3: follows the icehouse door (was 60,-277)
+    { id = "e2_c2_locked", x = 60, y = 0, z = -316.5, w = 10, d = 8, -- townfit4: with the icehouse -- townfit3: follows the icehouse door (was 60,-277)
  script = "e2.locked", when = { all = { { flag = "e1.done" }, { flag = "e2.c1", is = false } } } },
   },
 }

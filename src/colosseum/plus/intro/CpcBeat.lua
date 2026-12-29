@@ -462,6 +462,15 @@ function M.build(b, env)
     local live = {}
     for _, dn in ipairs(drones) do if dn.alive then live[#live + 1] = dn end end
     local tgt = { c[1], c[2], c[3] }
+    local foes = mem.foes or {}; mem.foes = foes -- cpcanim2: whom the legendary watches (CpcAct): the hunters' POKeMON, the live drones, the carrier
+    do
+      local nF = 0
+      for _, sh in ipairs(b.shadows or {}) do nF = nF + 1; foes[nF] = { sh.at[1], sh.at[2] + heightOf(sh) * 0.6, sh.at[3] } end
+      for k = 1, min(2, #live) do nF = nF + 1; foes[nF] = live[k].pos end
+      if shipPos then nF = nF + 1; foes[nF] = shipPos end
+      for i = nF + 1, #foes do foes[i] = nil end
+      S.foes = foes
+    end
     -- ===== STAGE 1: FIGHT =====
     local hitNow = false
     if u < tF then
@@ -607,7 +616,7 @@ function M.build(b, env)
       end
     end
     for si, sh in ipairs(b.shadows or {}) do -- the hunters' Shadow Pokemon (dark violet light, a black-violet aura)
-      local spec = { who = sh.name, pos = { sh.at[1], sh.at[2], sh.at[3] }, fwd = fwdOf(sh.face or 0), h = heightOf(sh), light = { 0.55, 0.35, 0.8 }, rate = 1, ground = true } -- cpwreck6: ground
+      local spec = { who = sh.name, pos = { sh.at[1], sh.at[2], sh.at[3] }, fwd = fwdOf(sh.face or 0), h = heightOf(sh), light = { 0.55, 0.35, 0.8 }, rate = 1, ground = true, foes = { tgt } } -- cpwreck6: ground; cpcanim2: its eyes on the legendary
       if u < tF then
         for wi, w in ipairs(CA) do if (b.attack and b.attack[wi]) == "shadow" and u >= w[1] and u < w[2] then pose(spec, (si % 2 == 1) and "special" or "attack", true) end end
         local w2 = LA[2]

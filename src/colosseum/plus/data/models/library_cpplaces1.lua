@@ -5,10 +5,12 @@
 -- per placement). Pieces: assets/catalog/crowns.lua; room: data/rooms/three_crowns.lua.
 local L = { kind = "models", list = {} }
 local function add(id, file, scale, title) L.list[#L.list + 1] = { id = id, file = "models/" .. file .. ".glb", scale = scale, title = "LIB-CPPLACES1: " .. title } end
-add("lib_cr_perch_snow_cpp1", "lib_perch_snow_cpw3", 24, "the RIMEFROST perch at room size (montage model x24)")
-add("lib_cr_perch_cpp1", "lib_perch_cpw3", 24, "the storm / fire perch at room size (x24)")
-add("lib_cr_perch_storm_cpp1", "lib_perch_storm_cpp2", 24, "the THUNDERHEAD perch, dark storm slate (recoloured copy, make_perch_tints_cpp2.py; x24)") -- cpplaces2
-add("lib_cr_perch_ember_cpp1", "lib_perch_ember_cpp2", 24, "the EMBER perch, scorched basalt (recoloured copy, make_perch_tints_cpp2.py; x24)") -- cpplaces2
+-- cpcmod2: the perches re-made (make_library_models_cpcmod2.py), same radius and top + far versions; PlusModelImport.CPCMOD2 = false -> the older files
+add("lib_cr_perch_snow_cpp1", "lib_perch_snow_cpw8", 24, "the RIMEFROST perch at room size (montage model x24)") -- cpcmod2
+add("lib_cr_perch_cpp1", "lib_perch_cpw8", 24, "the storm / fire perch at room size (x24)") -- cpcmod2
+add("lib_cr_perch_storm_cpp1", "lib_perch_storm_cpw8", 24, "the THUNDERHEAD perch, dark storm slate (x24)") -- cpplaces2 cpcmod2
+add("lib_cr_perch_ember_cpp1", "lib_perch_ember_cpw8", 24, "the EMBER perch, scorched basalt (x24)") -- cpplaces2 cpcmod2
+for _, k in ipairs({ "snow_", "", "storm_", "ember_" }) do add("lib_cr_perch_" .. k .. "cpp1_lod", "lib_perch_" .. k .. "lod_cpw8", 24, "far version of the perch (x24)") end -- cpcmod2
 add("lib_cr_icespire_a_cpp1", "lib_icespire_a_cpw3", 34, "ice crystal cluster A (x34)")
 add("lib_cr_icespire_b_cpp1", "lib_icespire_b_cpw3", 24, "ice crystal cluster B (x24)")
 add("lib_cr_thunderspike_a_cpp1", "lib_thunderspike_a_cpw3", 30, "storm-rock spike A (x30)")

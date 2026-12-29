@@ -114,7 +114,7 @@ local function libParts(id)
   if fs and fs.getInfo then
     Glb = Glb or require("src.colosseum.plus.intro.CpiGlb")
     local list = {}
-    for _, suf in ipairs({ "", "_b", "_c", "_d" }) do
+    for _, suf in ipairs({ "", "_b", "_c", "_d", "_e", "_f", "_g", "_h" }) do -- cpcmod1: up to 8 parts (the _cpw9 hero props)
       local nm = (suf == "") and id or id:gsub("(_cpw%d)$", suf .. "%1") -- cpworld3: _cpw2 and _cpw3 parts
       if fs.getInfo(Glb.DIR .. nm .. ".glb") then list[#list + 1] = nm elseif suf == "" then break end
     end
@@ -269,6 +269,70 @@ end
 W.LIB3 = true
 W.stats3 = { set = 0, old = 0, ids = {} }
 W.LIB4 = true -- cpworld4: the second set-piece kit (library_cpworld4: lamp / fence posts, buoys, ridge tents, scopes, dish, masts); false -> the old primitives
+-- cpcmod1 (user 2026-12-29: "lets make sure the models in the cutscene are revamped as well"): THE CUTSCENE KIT, PASS 9
+-- (library_cpcmod1.lua, tools/colosseum_plus/assets/make_library_models_cpcmod1.py, lib_*_cpw9.glb): the net launcher, the
+-- carrier, the pier telescope, the REGI vaults' portal + plinth, Ho-Oh's gate / banners / lanterns / stage. Same origins, sizes
+-- and lamp spots as the pieces they stand in for. W.CUT9 = false (env CPCMOD1OFF=1) or a missing file -> the older ones.
+W.CUT9 = os.getenv("CPCMOD1OFF") ~= "1"
+W.NEW9 = { lib_telescope_cpw4 = "lib_telescope_cpw9" }
+function W.set9(g, e, id, x, y, z, yaw, k, ky, tint, low, em) return W.CUT9 and W.set3(g, e, id, x, y, z, yaw, k, ky, tint, low, em) or false end
+-- cpcmod2: THE CUTSCENE KIT, PASS 10 (library_cpcmod2.lua, tools/colosseum_plus/assets/make_library_models_cpcmod2.py,
+-- lib_*_cpw8.glb): the birds' perches, LUGIA's stacks, RAYQUAZA's spire + buttes, DEOXYS' meteorite + crystals, the observatory,
+-- LATIOS' freighter + containers, the vents + smoke, SUICUNE's stone; plus tapered foam / glints, lava
+-- cracks and scorch marks that lie on the ground. Same spots, sizes and seeded layout. W.CUT10 = false (env CPCMOD2OFF=1) or a
+-- missing file -> the older ones.
+W.CUT10 = os.getenv("CPCMOD2OFF") ~= "1"
+W.NEW10 = { lib_perch_cpw3 = "lib_perch_cpw8", lib_perch_snow_cpw3 = "lib_perch_snow_cpw8", lib_wreck_stern_cpw3 = "lib_freighter_stern_cpw8", lib_wreck_bow_cpw3 = "lib_freighter_bow_cpw8",
+  lib_container_a_cpw3 = "lib_seacan_a_cpw8", lib_container_b_cpw3 = "lib_seacan_b_cpw8", lib_smoke_cpw3 = "lib_ventplume_cpw8" }
+function W.set10(g, e, id, x, y, z, yaw, k, ky, tint, low, em) return W.CUT10 and W.set3(g, e, id, x, y, z, yaw, k, ky, tint, low, em) or false end
+function W.new10(id) local n = W.CUT10 and W.NEW10[id]; if n and libParts(n) then return n end end
+local function raw10(g, p, n, c, em) g.v[#g.v + 1] = { p[1], p[2], p[3], n[1], n[2], n[3], c[1], c[2], c[3], em or 0 } end
+local UP10 = { 0, 1, 0 }
+-- a tapered stroke lying on the ground: pts = { x, y, z, half width, colour }; drawn as a strip with pointed ends
+function W.stroke10(g, pts, em)
+  local L, R = {}, {}
+  for i, p in ipairs(pts) do
+    local a, b = pts[max(1, i - 1)], pts[min(#pts, i + 1)]
+    local dx, dz = b[1] - a[1], b[3] - a[3]; local l = max(1e-4, sqrt(dx * dx + dz * dz)); dx, dz = dx / l * p[4], dz / l * p[4]
+    L[i], R[i] = { p[1] - dz, p[2], p[3] + dx }, { p[1] + dz, p[2], p[3] - dx }
+  end
+  for i = 1, #pts - 1 do
+    local c0, c1 = pts[i][5], pts[i + 1][5]
+    if pts[i][4] > 1e-3 then raw10(g, L[i], UP10, c0, em); raw10(g, R[i], UP10, c0, em); raw10(g, R[i + 1], UP10, c1, em) end
+    if pts[i + 1][4] > 1e-3 then raw10(g, L[i], UP10, c0, em); raw10(g, R[i + 1], UP10, c1, em); raw10(g, L[i + 1], UP10, c1, em) end
+  end
+end
+-- a jagged lava crack from (x0, z0) to (x1, z1): a charred lip (g) round a hot core (e) with one side branch; no rnd calls
+function W.lava10(g, e, at, x0, z0, x1, z1, w)
+  if not W.CUT10 then return false end
+  local dx, dz = x1 - x0, z1 - z0; local L = max(1, sqrt(dx * dx + dz * dz)); local nx, nz = -dz / L, dx / L
+  local n = max(6, min(16, floor(L / 5.5))); local h = hash2(x0, z0, 97); w = w * 0.75
+  local function line(ax, az, bx, bz, m, k)
+    local lip, core = {}, {}
+    for i = 0, m do local t = i / m
+      local j = (i == 0 or i == m) and 0 or (((h * 7 + i * i * 13 + i * 5) % 11 - 5) / 5 * 0.5 + sin(i * 0.9 + h)) * min(3.4, L * 0.045)
+      local x, z = ax + (bx - ax) * t + nx * j, az + (bz - az) * t + nz * j
+      local f = (0.35 + 0.65 * sin(pi * min(1, t * 1.15 + 0.08))) * (0.75 + ((h + i * 5) % 7) / 14) * k
+      if i == m then f = 0 end
+      local y = at(x, z)
+      lip[#lip + 1] = { x, y + 0.22, z, w * 2.3 * f, { 0.07, 0.035, 0.03 } }
+      core[#core + 1] = { x, y + 0.34, z, w * f, (i % 2 == 0) and { 1.0, 0.5, 0.12 } or { 0.92, 0.3, 0.05 } }
+    end
+    W.stroke10(g, lip); W.stroke10(e, core, 0.85)
+    return core
+  end
+  local c = line(x0, z0, x1, z1, n, 1)
+  local b = c[2 + h % max(1, n - 3)]; local s = (h % 2 == 0) and 1 or -1
+  line(b[1], b[3], b[1] + dx / L * L * 0.22 + nx * s * L * 0.2, b[3] + dz / L * L * 0.22 + nz * s * L * 0.2, 4, 0.6)
+  return true
+end
+local function mesh9(id, em) -- a kit model as one mesh (em = the baked vertices' emissive); nil when it can't be drawn
+  local P = W.CUT9 and W.LIB and libParts(id)
+  if not P then return nil end
+  local g = Gfx.geo()
+  for _, nm in ipairs(P) do Glb.add(g, nm, 0, 0, 0, 0, 1, { emit = em }) end
+  return g:count() > 0 and g:mesh() or nil
+end
 local function has3(id) if id:find("_cpw4$") then return W.LIB and W.LIB3 and W.LIB4 and libParts(id) end; --[[ cpworld4: the cpw4 props sit on the cpw3 layer (LIB3 = false = all old primitives) ]] return W.LIB and W.LIB3 and libParts(id) end
 local function used3(id) W.stats3.set = W.stats3.set + 1; W.stats3.ids[id] = (W.stats3.ids[id] or 0) + 1 end
 W.has3 = has3
@@ -315,7 +379,10 @@ end
 function W.set3(g, e, id, x, y, z, yaw, k, ky, tint, low, em)
   if not has3(id) then W.stats3.old = W.stats3.old + 1; return false end
   local pid = W.libPick(id, low)
+  if W.CUT9 and W.NEW9[id] and libParts(W.NEW9[id]) then pid = W.libPick(W.NEW9[id], low) end -- cpcmod1: the re-made model at the same spot
+  local n10 = W.new10(id); if n10 then pid = W.libPick(n10, low) end -- cpcmod2
   if not W.libBake(g, pid, x, y, z, yaw, k, ky, tint) then return false end
+  if pid:find("_cpw8$") then local t10 = pid:gsub("(_cpw8)$", "_trim%1"); if libParts(t10) then W.libBake(g, t10, x, y, z, yaw, k, ky, tint) end end -- cpcmod2: its metalwork
   local gid = e and glowOf(pid, id)
   if gid then W.libBake(e, gid, x, y, z, yaw, k, ky, nil, em or 0.95) end
   used3(id)
@@ -324,7 +391,9 @@ end
 function W.frame3(g, e, id, o, fwd, up, k, ky, tint, low, em) -- the same through a frame (tilted wrecks, leaning spikes)
   if not has3(id) then W.stats3.old = W.stats3.old + 1; return false end
   local pid = W.libPick(id, low)
+  local n10 = W.new10(id); if n10 then pid = W.libPick(n10, low) end -- cpcmod2
   if not W.libBakeFrame(g, pid, o, fwd, up, k, ky, tint) then return false end
+  if pid:find("_cpw8$") then local t10 = pid:gsub("(_cpw8)$", "_trim%1"); if libParts(t10) then W.libBakeFrame(g, t10, o, fwd, up, k, ky, tint) end end -- cpcmod2
   local gid = e and glowOf(pid, id)
   if gid then W.libBakeFrame(e, gid, o, fwd, up, k, ky, nil, em or 0.95) end
   used3(id)
@@ -374,6 +443,24 @@ local function heightAt(T, x, z)
   return h + (T.base or 0)
 end
 W.heightAt = heightAt
+-- cpcmod2: DEOXYS' crystals (lit, facet-shaded) from p0 to p1; and a scorch mark burnt into the ground, fading outward
+W.TELE10 = { [1] = true, [4] = true }
+function W.shard10(e, p0, p1, r0, low)
+  if not W.CUT10 then return false end
+  local id = W.libPick(hash2(p0[1], p0[3], 2) == 0 and "lib_starshard_a_cpw8" or "lib_starshard_b_cpw8", low)
+  if not libParts(id) then return false end
+  local ax = Cam.sub(p1, p0); local L = sqrt(ax[1] ^ 2 + ax[2] ^ 2 + ax[3] ^ 2)
+  local up = Cam.scale(ax, 1 / max(1e-3, L)); local f = Cam.norm(Cam.cross({ 0, 0, 1 }, up))
+  return W.libBakeFrame(e, id, p0, f, up, r0 * 7.5, L, nil, 0.85)
+end
+function W.scorch10(g, T, x0, z0, x1, z1, w, low)
+  local n, P = low and 4 or 8, {}
+  local h = hash2(x0, z0, 31)
+  for i = 0, n do local t = i / n; local x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+    local gc = mix(T.low, T.high, 0.25)
+    P[i + 1] = { x, heightAt(T, x, z) + 0.45, z, w * (1 - t) ^ 0.7 * (i == 0 and 0.3 or (0.75 + ((h + i * 7) % 5) * 0.1)), mix({ 0.075, 0.06, 0.07 }, gc, t * 0.9) } end
+  W.stroke10(g, P)
+end
 -- cpworld4 (USER: "Some landscapes still loook low poly and ice and other things that should have reflections don't"): the
 -- landscape pass (CpcLand4: LOD rings, smooth + detail normals, material blends, gullies / strata, ridged far ranges, gloss
 -- codes) and the reflective shader (CpcGfx4, drawn by CpcBeat / CpcChase). false -> the cpworld3 look.
@@ -504,7 +591,8 @@ function D.isles(g, e, T, low) -- islets, the lighthouse isle, the wreck on the 
   end
 end
 function D.shoals(g, e, T, low) -- sea stacks round the whirl
-  ringAt(low and 6 or 11, 180, 480, function(x, z) local h = rnd(40, 110); W.prism(g, { x, -30, z }, { x + rnd(-6, 6), h, z + rnd(-6, 6) }, rnd(14, 26), rnd(6, 12), low and 6 or 8, { 0.14, 0.15, 0.17 }, 0) end)
+  ringAt(low and 6 or 11, 180, 480, function(x, z) local h = rnd(40, 110); local p1, r0, r1 = { x + rnd(-6, 6), h, z + rnd(-6, 6) }, rnd(14, 26), rnd(6, 12) -- cpcmod2: (same rnd calls)
+    if not W.set10(g, nil, ({ "lib_seastack_a_cpw8", "lib_seastack_b_cpw8", "lib_seastack_c_cpw8" })[hash2(x, z, 3) + 1], x, -30, z, yawOf(x, z), r0 * 1.1, h + 30, { 0.4, 0.42, 0.47 }, low) then W.prism(g, { x, -30, z }, p1, r0, r1, low and 6 or 8, { 0.14, 0.15, 0.17 }, 0) end end) -- cpcmod2: sculpted stacks
   -- cpwreck6: the whirl's foam rings, spray at the stacks' feet, gull-roost caps, a snapped channel marker, drifting wreckage
   for k = 1, (low and 2 or 4) do -- cpwreck6: foam - broken, uneven streaks spiralling in (r2: full rings read as drawn circles)
     local R0, n = 70 + k * 55, low and 18 or 34
@@ -514,7 +602,11 @@ function D.shoals(g, e, T, low) -- sea stacks round the whirl
         local r0, r1 = R0 - s * 0.9 + rnd(-6, 6), R0 - (s + 1) * 0.9 + rnd(-6, 6)
         local w0, w1 = rnd(1.5, 4.5), rnd(1.5, 4.5)
         local y = 0.45 + k * 0.05
-        e:quad({ cos(a0) * (r0 - w0), y, sin(a0) * (r0 - w0) }, { cos(a1) * (r1 - w1), y, sin(a1) * (r1 - w1) }, { cos(a1) * (r1 + w1), y, sin(a1) * (r1 + w1) }, { cos(a0) * (r0 + w0), y, sin(a0) * (r0 + w0) }, { 0.5, 0.56, 0.6 }, 0.16)
+        if W.CUT10 then -- cpcmod2: a curved streak that thins out at both ends, broken by its own holes
+          local P, m, am = {}, low and 3 or 5, a1 - a0
+          for i = 0, m do local t = i / m; local a, r = a0 + am * t, r0 + (r1 - r0) * t; P[i + 1] = { cos(a) * r, y, sin(a) * r, (w0 + (w1 - w0) * t) * sin(pi * t) * (0.55 + 0.25 * sin(i * 2.4 + s)), { 0.5, 0.56, 0.6 } } end
+          W.stroke10(e, P, 0.16)
+        else e:quad({ cos(a0) * (r0 - w0), y, sin(a0) * (r0 - w0) }, { cos(a1) * (r1 - w1), y, sin(a1) * (r1 - w1) }, { cos(a1) * (r1 + w1), y, sin(a1) * (r1 + w1) }, { cos(a0) * (r0 + w0), y, sin(a0) * (r0 + w0) }, { 0.5, 0.56, 0.6 }, 0.16) end -- cpcmod2
       end
     end
   end
@@ -543,10 +635,15 @@ function D.vaults(g, e, T, low) -- the three vault doors (dotted glyphs), pillar
 end
 function D.spire(g, e, T, low) -- the sky pillar's tiers, broken rings, floating rocks, a cloud sea
   local seg = low and 10 or 16
-  for k = 0, 6 do local y0 = -400 + k * 90; g:cyl(0, -140, 30 - k * 1.2, 28 - k * 1.2, y0, y0 + 84, seg, { 0.4, 0.31, 0.26 }, 0, false); g:cyl(0, -140, 33 - k * 1.2, 33 - k * 1.2, y0 + 84, y0 + 90, seg, { 0.3, 0.24, 0.22 }, 0, false) end
-  g:cyl(0, -140, 44, 44, 218, 224, seg, { 0.42, 0.33, 0.28 }, 0, true)
-  for k = 1, 8 do local a = k / 8 * 2 * pi; W.prism(g, { cos(a) * 40, 224, -140 + sin(a) * 40 }, { cos(a) * 40, 224 + rnd(6, 18), -140 + sin(a) * 40 }, 3, 2.6, 6, { 0.36, 0.28, 0.24 }, 0) end
-  e:torus(0, 225, -140, 30, 0.6, low and 24 or 40, 4, { 0.6, 1.0, 0.7 }, 0.9)
+  local crown10 = W.set10(g, e, "lib_skycrown_cpw8", 0, 224, -140, 0, 1, 1, nil, low, 0.9) -- cpcmod2: the carved crown + the two tiers that stand over the cloud sea (the rest is under it) + the serpent
+  if crown10 then
+    W.set3(g, nil, "lib_skytier_cpw8", 0, 140, -140, 0, 22.8 / 30, 0.76, nil, low); W.set3(g, nil, "lib_skytier_cpw8", 0, 50, -140, 0.2, 24 / 30, 1, nil, true)
+    W.set3(g, nil, "lib_skyserpent_cpw8", 0, 0, -140, 0, 1, 1, nil, low)
+  end
+  if not crown10 then for k = 0, 6 do local y0 = -400 + k * 90; g:cyl(0, -140, 30 - k * 1.2, 28 - k * 1.2, y0, y0 + 84, seg, { 0.4, 0.31, 0.26 }, 0, false); g:cyl(0, -140, 33 - k * 1.2, 33 - k * 1.2, y0 + 84, y0 + 90, seg, { 0.3, 0.24, 0.22 }, 0, false) end end -- cpcmod2
+  if not crown10 then g:cyl(0, -140, 44, 44, 218, 224, seg, { 0.42, 0.33, 0.28 }, 0, true) end -- cpcmod2
+  for k = 1, 8 do local a = k / 8 * 2 * pi; local hp = rnd(6, 18); if not crown10 then W.prism(g, { cos(a) * 40, 224, -140 + sin(a) * 40 }, { cos(a) * 40, 224 + hp, -140 + sin(a) * 40 }, 3, 2.6, 6, { 0.36, 0.28, 0.24 }, 0) end end -- cpcmod2: (the rnd call kept)
+  if not crown10 then e:torus(0, 225, -140, 30, 0.6, low and 24 or 40, 4, { 0.6, 1.0, 0.7 }, 0.9) end -- cpcmod2
   ringAt(low and 5 or 10, 120, 320, function(x, z) W.rock(g, x, rnd(140, 300), z - 140, rnd(8, 20), 0.7, { 0.38, 0.3, 0.25 }, rnd(0, 60), low and 6 or 8) end)
   g:cyl(0, 0, 1800, 1800, 60, 61, low and 16 or 28, { 0.86, 0.66, 0.6 }, 0, true) -- the cloud sea (the sky's own clouds sit below it)
 end
@@ -555,15 +652,21 @@ function D.observatory(g, e, T, low) -- the dome on its drum, telescopes, a rail
   -- cpwreck6: the dome moved from behind every camera (z -160: never in frame, and the framing pull-back put the last shot's
   -- eye inside its skin - a flat violet wall) to beyond the rail (z +250), its observing slot facing the stage
   local DZ = 250
+  local dome10 = W.set10(g, e, "lib_obsdome_cpw8", 0, 0, DZ, 0, 1, 1, nil, low, 0.95) -- cpcmod2: the ribbed dome, its shutter open on the great telescope
+  if not dome10 then -- cpcmod2
   g:cyl(0, DZ, 96, 96, -10, 24, seg, { 0.5, 0.5, 0.54 }, 0, false)
   g:sphere(0, 24, DZ, 92, seg, low and 6 or 10, { 0.62, 0.62, 0.68 }, 0, 0, pi / 2)
   g:box(-10, 60, DZ - 94, 10, 120, DZ - 80, { 0.12, 0.12, 0.16 }, 0)
   e:torus(0, 24, DZ, 96, 1.2, seg, 6, { 1.0, 0.95, 0.6 }, 1)
+  end -- cpcmod2
   for k = 1, (low and 2 or 4) do local x = -60 + k * 30
-    if not (not low and W.set3(g, nil, "lib_telescope_cpw4", x, 0, 30, 1.107, 1, 1, nil, low)) then -- cpworld4: the kit's pier telescope (same aim)
+    if not ((not low or (W.CUT9 and libParts("lib_telescope_lod_cpw9"))) and W.set3(g, nil, "lib_telescope_cpw4", x, 0, 30, 1.107, 1, 1, nil, low or (dome10 and W.TELE10[k]))) then -- cpcmod2: the two that never come near the lens use their lighter model (pays for the dome) -- cpworld4: the kit's pier telescope (same aim)
       W.prism(g, { x, 0, 30 }, { x, 10, 30 }, 1, 1, 6, { 0.3, 0.3, 0.34 }, 0); W.prism(g, { x, 10, 30 }, { x + 4, 18, 22 }, 2.2, 1.6, 8, { 0.8, 0.8, 0.84 }, 0) end end
+  local rail10 = dome10 and W.has3("lib_obsrail_cpw8") -- cpcmod2: turned posts + moulded rail, 28 units a piece
+  if rail10 then for k = 0, 8 do W.set3(g, nil, "lib_obsrail_cpw8", -126 + k * 28, 0, 81, 0, 1, 1, nil, low) end else -- cpcmod2
   for k = -8, 8 do g:box(k * 14 - 1, 0, 80, k * 14 + 1, 9, 82, { 0.4, 0.4, 0.44 }, 0) end
   g:box(-120, 8, 80, 120, 9.5, 82, { 0.5, 0.5, 0.54 }, 0)
+  end -- cpcmod2
   -- cpwreck6: a radio dish on its yoke, steps up to the drum's door, lamp posts on the rail, a keeper's hut, a weather mast
   if not kept(170, 170) then -- cpwreck6: dish (bowl underside + rim + feed arm + the receiver's lamp), aimed at the sky
     local dx, dz = 170, 170
@@ -587,8 +690,10 @@ function D.observatory(g, e, T, low) -- the dome on its drum, telescopes, a rail
     for k = -2, 2 do e:box(ax + k * 14 - 4, 12, az + 26, ax + k * 14 + 4, 20, az + 26.6, { 1.0, 0.82, 0.5 }, 0.85) end
     for k = 0, 3 do local a = k / 4 * 2 * pi + 0.4; W.prism(g, { ax - 24 + cos(a) * 5, 30, az + sin(a) * 5 }, { ax - 24, 96, az }, 0.5, 0.3, 4, { 0.36, 0.36, 0.4 }, 0) end
     e:sphere(ax - 24, 98, az, 1.8, 6, 4, { 1.0, 0.25, 0.2 }, 1)
+    if rail10 then for k = 0, 7 do W.set3(g, nil, "lib_obsrail_cpw8", -112 + k * 28, 0, -99, 0, 1, 0.9, nil, true) end else -- cpcmod2
     for k = -6, 6 do g:box(k * 18 - 1, 0, -100, k * 18 + 1, 8, -98, { 0.36, 0.36, 0.4 }, 0) end
     g:box(-110, 7, -100, 110, 8.5, -98, { 0.46, 0.46, 0.5 }, 0)
+    end -- cpcmod2
     for k = -1, 1, 2 do local x = k * 70; if not W.lamp4(g, e, x, 0, -104, 30, low) then W.prism(g, { x, 0, -104 }, { x, 30, -104 }, 0.9, 0.7, 6, { 0.26, 0.26, 0.3 }, 0); e:sphere(x, 31, -104, 2.4, 6, 4, { 1.0, 0.9, 0.62 }, 1) end end -- cpworld4: kit lamp posts
   end
   if not kept(-170, 10) then -- cpwreck6: the keeper's hut (walls, pitched roof, a lit window) and a weather mast with its vane
@@ -603,8 +708,9 @@ function D.observatory(g, e, T, low) -- the dome on its drum, telescopes, a rail
   end
 end
 function D.starfall(g, e, T, low) -- the meteorite in the crater, violet crystals, the bent radio mast
-  if not W.set3(g, nil, "lib_perch_cpw3", 0, -34, 0, 1.3, 26, 26 * 0.7, { 0.14 * 1.7, 0.1 * 1.7, 0.16 * 1.7 }) then W.rock(g, 0, -34, 0, 26, 0.7, { 0.14, 0.1, 0.16 }, 9, low and 8 or 12) end -- cpworld3: the meteorite as a sculpted kit perch (same footprint / top)
-  ringAt(low and 10 or 24, 20, 200, function(x, z) local y = ground(T, x, z); W.prism(e, { x, y - 2, z }, { x + rnd(-6, 6), y + rnd(8, 26), z + rnd(-6, 6) }, rnd(1.5, 3.5), 0, 5, { 0.85, 0.3, 1.0 }, 0.85) end)
+  if not W.set10(g, e, "lib_meteor_cpw8", 0, -34, 0, 1.3, 26, 26 * 0.7, { 0.62, 0.6, 0.66 }, low, 0.9) and not W.set3(g, nil, "lib_perch_cpw3", 0, -34, 0, 1.3, 26, 26 * 0.7, { 0.14 * 1.7, 0.1 * 1.7, 0.16 * 1.7 }) then W.rock( --[[ cpcmod2: the meteorite ]]g, 0, -34, 0, 26, 0.7, { 0.14, 0.1, 0.16 }, 9, low and 8 or 12) end -- cpworld3: the meteorite as a sculpted kit perch (same footprint / top)
+  ringAt(low and 10 or 24, 20, 200, function(x, z) local y = ground(T, x, z); local p1 = { x + rnd(-6, 6), y + rnd(8, 26), z + rnd(-6, 6) }; local r0 = rnd(1.5, 3.5) -- cpcmod2: (same rnd calls)
+    if not W.shard10(e, { x, y - 2, z }, p1, r0, low) then W.prism(e, { x, y - 2, z }, p1, r0, 0, 5, { 0.85, 0.3, 1.0 }, 0.85) end end)
   do local my = ground(T, -150, -120) -- cpworld4: the kit's bent radio mast (red / white lattice, aviation lamps)
     if not W.set3(g, e, "lib_radiomast_cpw4", -150, my, -120, -0.38, 1, (162 - my) / 166, nil, true, 1) then -- (the lod model on both presets: it stands far back)
       W.prism(g, { -150, my, -120 }, { -140, 160, -116 }, 5, 2, 4, { 0.5, 0.5, 0.55 }, 0)
@@ -612,7 +718,8 @@ function D.starfall(g, e, T, low) -- the meteorite in the crater, violet crystal
   -- cpwreck6: the impact's scorch streaks, ejecta boulders on the rim, smouldering fragments, and an abandoned survey camp
   for k = 1, (low and 8 or 16) do local a = k / (low and 8 or 16) * 2 * pi + rnd(-0.15, 0.15); local r0, r1 = rnd(30, 50), rnd(140, 230) -- cpwreck6: scorch
     local x0, z0, x1, z1 = cos(a) * r0, sin(a) * r0, cos(a) * r1, sin(a) * r1
-    if not kept(x1, z1) then W.prism(g, { x0, ground(T, x0, z0) + 0.3, z0 }, { x1, ground(T, x1, z1) + 0.3, z1 }, rnd(5, 9), 0.5, 3, { 0.05, 0.04, 0.05 }, 0) end end
+    if not kept(x1, z1) then local w0 = rnd(5, 9) -- cpcmod2: (same rnd call)
+      if W.CUT10 then W.scorch10(g, T, x0, z0, x1, z1, w0, low) else W.prism(g, { x0, ground(T, x0, z0) + 0.3, z0 }, { x1, ground(T, x1, z1) + 0.3, z1 }, w0, 0.5, 3, { 0.05, 0.04, 0.05 }, 0) end end end -- cpcmod2: burnt into the ground (the prisms stood up as black spikes)
   ringAt(low and 8 or 18, 200, 290, function(x, z) W.rock(g, x, ground(T, x, z), z, rnd(6, 16), 0.7, { 0.2, 0.17, 0.18 }, rnd(0, 50), low and 6 or 8) end) -- cpwreck6: ejecta
   ringAt(low and 6 or 14, 40, 180, function(x, z) local y = ground(T, x, z); W.rock(g, x, y, z, rnd(2, 4), 0.7, { 0.12, 0.08, 0.12 }, rnd(0, 20), 5); e:sphere(x, y + 1, z, rnd(1, 2), 6, 3, { 1.0, 0.45, 0.2 }, 0.8) end) -- cpwreck6: smouldering fragments
   do -- cpwreck6: the survey camp on the crater's west lip (two ridge tents, crates, a lamp post, a tripod scope), left in a hurry
@@ -649,29 +756,35 @@ function D.grove(g, e, T, low) -- the old forest, the relic shrine, glowing root
 end
 function D.summit(g, e, T, low) -- Mt. Battle's summit stage: a ring of stones, banner poles, the old torii
   local seg = low and 20 or 36
-  g:cyl(0, 0, 70, 74, -2, 2, seg, { 0.5, 0.44, 0.38 }, 0, true)
+  if not W.set9(g, nil, "lib_summitstage_cpw9", 0, 0, 0, 0, 1, 1, nil, low) then g:cyl(0, 0, 70, 74, -2, 2, seg, { 0.5, 0.44, 0.38 }, 0, true) end -- cpcmod1: the paved stage (same radius + top)
   for k = 1, (low and 8 or 14) do local a = k / (low and 8 or 14) * 2 * pi; W.rock(g, cos(a) * 82, 0, sin(a) * 82, rnd(5, 8), 1.4, { 0.42, 0.37, 0.32 }, k, 6) end
+  if not W.set9(g, nil, "lib_summitgate_cpw9", 0, 0, 0, 0, 1, 1, nil, low) then -- cpcmod1: the lacquered gate (posts + bars where the old ones stood)
   for k = -1, 1, 2 do W.prism(g, { k * 30, 0, -96 }, { k * 30, 56, -96 }, 3, 2.6, 8, { 0.7, 0.18, 0.12 }, 0) end
   g:box(-42, 52, -99, 42, 57, -93, { 0.7, 0.18, 0.12 }, 0); g:box(-36, 44, -98, 36, 47, -94, { 0.7, 0.18, 0.12 }, 0)
+  end
   ringAt(low and 6 or 12, 120, 260, function(x, z) W.rock(g, x, ground(T, x, z), z, rnd(8, 20), 0.6, { 0.4, 0.34, 0.3 }, rnd(0, 40), 7) end)
   -- cpwreck6: banner poles round the stage (long cloth banners, red / gold), stone lanterns with lit fire boxes, the stair down,
   -- and prayer streamers strung across the torii
   for k = 1, (low and 4 or 8) do local a = k / (low and 4 or 8) * 2 * pi + 0.2; local x, z = cos(a) * 104, sin(a) * 104 -- cpwreck6: banner
     if not kept(x, z) then
       local y = ground(T, x, z)
+      if W.set9(g, nil, (k % 2 == 0) and "lib_summitbanner_a_cpw9" or "lib_summitbanner_b_cpw9", x, y, z, -(a + pi / 2), 1, 1, nil, low) then rnd(-2, 2) else -- cpcmod1: kit banner (the seeded call kept)
       W.prism(g, { x, y, z }, { x, y + 48, z }, 1.1, 0.9, 6, { 0.36, 0.24, 0.16 }, 0)
       local tx, tz = -sin(a) * 7, cos(a) * 7 -- (the cloth hangs along the ring, a slight sway baked in)
       local col = (k % 2 == 0) and { 0.72, 0.16, 0.1 } or { 0.82, 0.62, 0.22 }
       local sw = rnd(-2, 2)
       g:quad({ x, y + 46, z }, { x + tx, y + 46, z + tz }, { x + tx + sw, y + 16, z + tz }, { x + sw * 0.6, y + 16, z }, col, 0)
       g:quad({ x + sw * 0.6, y + 16, z }, { x + tx + sw, y + 16, z + tz }, { x + tx, y + 46, z + tz }, { x, y + 46, z }, shade(col, 0.8), 0)
+      end -- cpcmod1
     end
   end
   for k = 1, (low and 2 or 4) do local x = (k % 2 == 0 and 1 or -1) * (40 + floor((k - 1) / 2) * 24); local z = -112 -- cpwreck6: stone lanterns by the torii
     local y = ground(T, x, z)
+    if not W.set9(g, e, "lib_stonelantern_cpw9", x, y, z, 0.26, 1, 1, nil, low, 0.9) then -- cpcmod1: kit stone lantern
     g:box(x - 4, y, z - 4, x + 4, y + 3, z + 4, { 0.5, 0.46, 0.42 }, 0); W.prism(g, { x, y + 3, z }, { x, y + 12, z }, 1.6, 1.4, 6, { 0.5, 0.46, 0.42 }, 0)
     g:box(x - 4, y + 12, z - 4, x + 4, y + 18, z + 4, { 0.46, 0.42, 0.38 }, 0); e:box(x - 2.5, y + 13, z - 4.2, x + 2.5, y + 17, z + 4.2, { 1.0, 0.7, 0.35 }, 0.9)
     W.prism(g, { x, y + 18, z }, { x, y + 23, z }, 6.5, 0.4, 4, { 0.36, 0.33, 0.3 }, 0)
+    end -- cpcmod1
   end
   for k = 0, (low and 4 or 8) do local z = 78 + k * 7; local y = -2 - k * 3.4; g:box(-20, y - 3.4, z, 20, y, z + 7, { 0.46, 0.4, 0.34 }, 0) end -- cpwreck6: the stair down the south face
   for k = 0, (low and 5 or 10) do local t = k / (low and 5 or 10); local x = -30 + 60 * t; local y = 50 - sin(t * pi) * 6 -- cpwreck6: streamers on the torii rope
@@ -698,7 +811,7 @@ function D.rime(g, e, T, low) -- ice spires, snow drifts, a frozen tarn, the bir
       g:tri({ cos(a0) * r0, y0, sin(a0) * r0 }, { cos(a1) * (r1 + 4), y0 - 0.25, sin(a1) * (r1 + 4) }, { cos(a0) * (r0 + 4), y0 - 0.25, sin(a0) * (r0 + 4) }, { 0.66, 0.74, 0.84 }, -0.16, { 0, 1, 0 })
     end
   end
-  if not W.set3(g, nil, "lib_perch_snow_cpw3", 0, -2, 0, 0.9, 20, 16.7) then -- cpworld3: the kit's perch (same footprint, rock top 16.8, cap top 20.6)
+  if not W.set3(g, nil, "lib_perch_snow_cpw3", 0, -2, 0, 0.9, 20, 16.7, nil, low) then -- cpworld3: the kit's perch (same footprint, rock top 16.8, cap top 20.6)
     W.rock(g, 0, -2, 0, 20, 1.0, { 0.4, 0.46, 0.56 }, 4, low and 7 or 10); g:sphere(0, 15, 0, 16, 10, 3, { 0.78, 0.82, 0.9 }, 0, 0, pi / 2, 0.35) -- cpwreck4: cap dimmed
   end
 end
@@ -706,7 +819,7 @@ function D.thunder(g, e, T, low) -- the storm ridge: jagged spikes, scorched roc
   ringAt(low and 10 or 22, 60, 300, function(x, z) local y = ground(T, x, z); local p1 = { x + rnd(-10, 10), y + rnd(18, 60), z + rnd(-10, 10) }; local r0, r1 = rnd(5, 11), rnd(0, 1.5) -- cpworld3: kit storm-rock spikes
     if not W.spike3(g, "thunderspike", { x, y - 3, z }, p1, r0) then W.prism(g, { x, y - 3, z }, p1, r0, r1, 5, { 0.22, 0.22, 0.26 }, 0, { 0.16, 0.16, 0.2 }) end end)
   ringAt(low and 5 or 10, 40, 160, function(x, z) e:cyl(x, z, rnd(4, 8), rnd(4, 8), 0.1, 0.4, 10, { 1.0, 0.9, 0.4 }, 0.35, true, ground(T, x, z)) end)
-  if not W.set3(g, nil, "lib_perch_cpw3", 0, -4, 0, 2.1, 22, 22 * 0.9, { 0.26 * 1.6, 0.26 * 1.6, 0.3 * 1.6 }) then W.rock(g, 0, -4, 0, 22, 0.9, { 0.26, 0.26, 0.3 }, 7, low and 7 or 10) end -- cpworld3: kit perch
+  if not W.set3(g, nil, "lib_perch_cpw3", 0, -4, 0, 2.1, 22, 22 * 0.9, { 0.26 * 1.6, 0.26 * 1.6, 0.3 * 1.6 }, low) then W.rock(g, 0, -4, 0, 22, 0.9, { 0.26, 0.26, 0.3 }, 7, low and 7 or 10) end -- cpworld3: kit perch
   do local my = ground(T, -90, -60) -- cpworld4: the kit's lattice lightning mast (platform at y 60 where the cables hang)
     if not W.set3(g, e, "lib_mast_cpw4", -87, my, -59, 0.2, 1, (92 - my) / 92, nil, low, 1) then
       W.prism(g, { -90, my, -60 }, { -84, 90, -58 }, 3, 1.5, 4, { 0.3, 0.3, 0.32 }, 0); e:sphere(-84, 92, -58, 2.2, 6, 4, { 1.0, 0.95, 0.5 }, 1) end end
@@ -736,13 +849,15 @@ function D.emberrim(g, e, T, low) -- the fire rim: obsidian spikes, lava seams, 
   ringAt(low and 9 or 20, 60, 280, function(x, z) local y = ground(T, x, z); local p1 = { x + rnd(-6, 6), y + rnd(14, 44), z + rnd(-6, 6) }; local r0 = rnd(4, 9) -- cpworld3: kit obsidian blade clusters
     if not W.spike3(g, "obsidian", { x, y - 2, z }, p1, r0 * 1.6) then W.prism(g, { x, y - 2, z }, p1, r0, 0, 5, { 0.06, 0.04, 0.05 }, 0) end end)
   for k = 1, (low and 5 or 9) do local a = k / 9 * 2 * pi + 0.3; local r0 = rnd(30, 60); local x0, z0 = cos(a) * r0, sin(a) * r0; local x1, z1 = cos(a + 0.2) * (r0 + 90), sin(a + 0.2) * (r0 + 90)
-    if not keptK((x0 + x1) / 2, (z0 + z1) / 2, 0.8) then W.prism(e, { x0, ground(T, x0, z0) - 0.3, z0 }, { x1, ground(T, x1, z1) - 0.3, z1 }, 1.5, 0.7, 4, { 0.95, 0.36, 0.06 }, 0.85) end end -- cpworld1: thinner, sunk, off the lens (MOLTRES's frames had flat yellow slabs)
-  if not W.set3(g, nil, "lib_perch_cpw3", 0, -3, 0, 4.2, 22, 22 * 0.9, { 0.18 * 1.6, 0.1 * 1.6, 0.08 * 1.6 }) then W.rock(g, 0, -3, 0, 22, 0.9, { 0.18, 0.1, 0.08 }, 5, low and 7 or 10) end -- cpworld3: kit perch
+    if not keptK((x0 + x1) / 2, (z0 + z1) / 2, 0.8) and not W.lava10(g, e, function(x, z) return ground(T, x, z) end, x0, z0, x1, z1, 1.5) then W.prism(e, --[[ cpcmod2: jagged cracks ]] { x0, ground(T, x0, z0) - 0.3, z0 }, { x1, ground(T, x1, z1) - 0.3, z1 }, 1.5, 0.7, 4, { 0.95, 0.36, 0.06 }, 0.85) end end -- cpworld1: thinner, sunk, off the lens (MOLTRES's frames had flat yellow slabs)
+  if not W.set3(g, nil, "lib_perch_cpw3", 0, -3, 0, 4.2, 22, 22 * 0.9, { 0.18 * 1.6, 0.1 * 1.6, 0.08 * 1.6 }, low) then W.rock(g, 0, -3, 0, 22, 0.9, { 0.18, 0.1, 0.08 }, 5, low and 7 or 10) end -- cpworld3: kit perch
   -- cpwreck6: smoking vents (cones with a glowing throat, smoke puffs climbing), basalt shelves, embers on the ground
   ringAt(low and 4 or 8, 90, 260, function(x, z) local y = ground(T, x, z); local r = rnd(10, 18); local h = rnd(10, 20) -- cpwreck6: vent
+    local v10 = W.set10(g, nil, "lib_lavavent_cpw8", x, y - 2, z, yawOf(x, z), r * 1.15, h + 2, { 0.5, 0.42, 0.42 }, low) -- cpcmod2: a crusted cone with an open throat
+    if v10 then e:cyl(x, z, r * 0.27, r * 0.25, h * 0.86 - 0.5, h * 0.86, low and 6 or 10, { 1.0, 0.5, 0.12 }, 1, true, y) else -- cpcmod2
     g:cyl(x, z, r, r * 0.35, -2, h, low and 8 or 12, { 0.1, 0.06, 0.05 }, 0, false, y)
-    e:cyl(x, z, r * 0.36, r * 0.3, h - 0.5, h + 0.2, low and 8 or 12, { 1.0, 0.5, 0.12 }, 1, true, y)
-    local smoked = W.set3(g, nil, "lib_smoke_cpw3", x, y + h, z, yawOf(x, z), r * 1.5, low and 30 or 44, { 0.36, 0.3, 0.3 }) -- cpworld3: a soft kit smoke column
+    e:cyl(x, z, r * 0.36, r * 0.3, h - 0.5, h + 0.2, low and 8 or 12, { 1.0, 0.5, 0.12 }, 1, true, y) end -- cpcmod2
+    local smoked = W.set3(g, nil, "lib_smoke_cpw3", x, y + h, z, yawOf(x, z), r * 1.5, low and 30 or 44, { 0.36, 0.3, 0.3 }, low) -- cpworld3: a soft kit smoke column
     for s = 1, (low and 2 or 4) do local ox, oz = rnd(-3, 3), rnd(-3, 3); if not smoked then g:sphere(x + ox + s * 2, y + h + s * 9, z + oz, r * (0.3 + s * 0.12), 7, 4, { 0.16, 0.13, 0.13 }, 0, -pi / 2, pi / 2, 0.75) end end end)
   ringAt(low and 5 or 10, 70, 220, function(x, z) local y = ground(T, x, z); local w = rnd(10, 22); W.prism(g, { x, y - 3, z }, { x, y + rnd(3, 8), z }, w, w * 0.92, 6, { 0.09, 0.06, 0.06 }, 0, { 0.14, 0.08, 0.07 }) end) -- cpwreck6: basalt shelves
   ringAt(low and 10 or 24, 30, 200, function(x, z) e:sphere(x, ground(T, x, z) + 0.6, z, rnd(0.8, 1.8), 5, 3, { 1.0, 0.4, 0.08 }, 0.9) end) -- cpwreck6: embers
@@ -759,10 +874,10 @@ function D.ashen(g, e, T, low) -- burnt trunks, a ruined wall line, glowing crac
     W.prism(g, { x, y - 1, z }, { x + rnd(-6, 6), y + rnd(28, 66), z + rnd(-6, 6) }, rnd(2.5, 4.5), rnd(0.5, 1.5), 6, { 0.08, 0.06, 0.05 }, 0) end)
   for k = 0, (low and 5 or 9) do local x = -80 + k * 18; local h = 10 + ((k * 37) % 23) -- cpworld3: kit ruined masonry (tall ones with the arched window)
     if not W.set3(g, nil, h > 20 and "lib_ruinwall_b_cpw3" or "lib_ruinwall_a_cpw3", x, ground(T, x, -90) - 1, -88, 0, 1, (h + 1) / (h > 20 and 26 or 14)) then g:box(x, ground(T, x, -90) - 1, -92, x + 16, ground(T, x, -90) + h, -84, { 0.3, 0.26, 0.22 }, 0) end end
-  ringAt(low and 6 or 12, 30, 170, function(x, z) local a = rnd(0, pi); W.prism(e, { x, ground(T, x, z) + 0.2, z }, { x + cos(a) * 20, ground(T, x + cos(a) * 20, z + sin(a) * 20) + 0.2, z + sin(a) * 20 }, 0.8, 0.3, 4, { 1.0, 0.4, 0.12 }, 0.9) end)
+  ringAt(low and 6 or 12, 30, 170, function(x, z) local a = rnd(0, pi); if W.lava10(g, e, function(ax, az) return ground(T, ax, az) end, x, z, x + cos(a) * 26, z + sin(a) * 26, 0.8) then return end; W.prism(e, --[[ cpcmod2: cracks ]] { x, ground(T, x, z) + 0.2, z }, { x + cos(a) * 20, ground(T, x + cos(a) * 20, z + sin(a) * 20) + 0.2, z + sin(a) * 20 }, 0.8, 0.3, 4, { 1.0, 0.4, 0.12 }, 0.9) end)
 end
 function D.mirrorlake(g, e, T, low) -- the stone in the spring, reeds, ring stones, the far pines
-  g:cyl(0, 0, 26, 30, -2, 1.2, low and 12 or 24, { 0.22, 0.26, 0.3 }, 0, true)
+  if not W.set10(g, e, "lib_springstone_cpw8", 0, 0, 0, 0.4, 1, 1, { 0.6, 0.62, 0.64 }, low, 0.6) then g:cyl(0, 0, 26, 30, -2, 1.2, low and 12 or 24, { 0.22, 0.26, 0.3 }, 0, true) end -- cpcmod2: the carved spring stone (same top)
   ringAt(low and 16 or 40, 150, 230, function(x, z) W.tuft(g, x, -2, z, rnd(8, 16), 4, { 0.26, 0.36, 0.2 }, 0.15) end)
   ringAt(low and 6 or 10, 60, 110, function(x, z) W.rock(g, x, -3, z, rnd(4, 8), 0.8, { 0.3, 0.34, 0.4 }, rnd(0, 30), 6) end)
   ringAt(low and 10 or 24, 260, 420, function(x, z, i) local hh = rnd(40, 70) -- cpworld2: the far shore's conifers from the kit (LOD; every other slot)
@@ -782,13 +897,17 @@ function D.reef(g, e, T, low) -- the freighter's broken hull on the reef, coral 
     g:box(-200, -10, -150, -20, 16, -110, { 0.28, 0.16, 0.12 }, 0, f); g:box(-190, 16, -146, -60, 22, -114, { 0.34, 0.3, 0.26 }, 0, f)
     g:box(-150, 22, -140, -120, 44, -120, { 0.4, 0.36, 0.3 }, 0, f); W.prism(g, { -90, 16, -130 }, { -96, 70, -128 }, 2, 1.6, 6, { 0.3, 0.26, 0.22 }, 0)
   end
-  if not W.frame3(g, nil, "lib_wreck_bow_cpw3", { 108, -6, -186 }, { 1, 0.1, 0.12 }, { 0, 1, -0.24 }, 0.62, 0.62, nil, low) then g:box(60, -10, -200, 150, 6, -170, { 0.26, 0.15, 0.11 }, 0) end
+  if not W.frame3(g, W.new10("lib_wreck_bow_cpw3") and e or nil, --[[ cpcmod2: + its mast lamp ]] "lib_wreck_bow_cpw3", { 108, -6, -186 }, { 1, 0.1, 0.12 }, { 0, 1, -0.24 }, 0.62, 0.62, nil, low) then g:box(60, -10, -200, 150, 6, -170, { 0.26, 0.15, 0.11 }, 0) end
   W.prism(g, { 90, -4, 80 }, { 90, 8, 80 }, 3, 2, 8, { 0.8, 0.2, 0.15 }, 0); e:sphere(90, 9, 80, 1.4, 6, 3, { 1, 0.3, 0.2 }, 1)
 end
 local function vaultRoom(g, e, T, low, glow, door)
+  if not W.set9(g, nil, "lib_vaultplinth_cpw9", 0, 0, 0, 0, 1, 1, { 0.42 + door[1] * 0.35, 0.42 + door[2] * 0.35, 0.42 + door[3] * 0.35 }, low) then -- cpcmod1: the carved plinth (same radius + top)
   g:cyl(0, 0, 26, 28, 0, 8, low and 12 or 20, { 0.22, 0.2, 0.18 }, 0, true) -- the plinth
+  end
   e:torus(0, 8.2, 0, 24, 0.5, low and 20 or 36, 4, glow, 0.9)
+  if not W.set9(g, nil, "lib_vaultdoor_cpw9", 0, 0, 0, 0, 1, 1, { door[1] * 1.7, door[2] * 1.7, door[3] * 1.7 }, low) then -- cpcmod1: the bonded-stone portal (the lit dots below sit in its sockets)
   g:box(-26, 0, -84, 26, 70, -74, door, 0); g:box(-20, 0, -75, 20, 56, -73, { 0.14, 0.13, 0.12 }, 0)
+  end
   for r = 0, 3 do for c = 0, 4 do if (r * 3 + c) % 4 ~= 1 then e:sphere(-12 + c * 6, 14 + r * 10, -72.6, 1.4, 6, 3, glow, 1) end end end
   ringAt(low and 8 or 14, 170, 260, function(x, z) W.prism(g, { x, 0, z }, { x, 260, z }, rnd(10, 16), rnd(8, 12), 7, { 0.16, 0.14, 0.12 }, 0) end)
   ringAt(low and 10 or 24, 50, 240, function(x, z) W.prism(g, { x, 250, z }, { x, 250 - rnd(20, 70), z }, rnd(3, 7), 0, 5, { 0.18, 0.16, 0.14 }, 0) end)
@@ -1075,14 +1194,16 @@ end
 
 function X.spire(g, e, T, low) -- cpworld1: mesas through the cloud sea, a serpent relief round the pillar, broken arches, grapple cables
   ringAt(low and 4 or 8, 620, 950, function(x, z) local h = rnd(140, 260); local w = rnd(50, 90) -- mesa tops above the clouds
+    if W.set10(g, nil, hash2(x, z, 2) == 0 and "lib_mesa_a_cpw8" or "lib_mesa_b_cpw8", x, 0, z, yawOf(x, z), w, h + 6, { 0.72, 0.76, 0.84 }, low) then return end -- cpcmod2: banded buttes with talus and scrub
     g:cyl(x, z, w, w * 0.8, 0, h, low and 7 or 10, { 0.4, 0.3, 0.25 }, 0, true, 0)
     g:cyl(x, z, w * 0.82, w * 0.75, h, h + 6, low and 7 or 10, { 0.3, 0.38, 0.2 }, 0, true, 0) end)
-  do local prev -- the serpent relief climbing the pillar (green stone)
+  local crown10 = W.CUT10 and W.has3("lib_skycrown_cpw8") -- cpcmod2: (D.spire drew the serpent, the arches and the shackles with the crown)
+  if not crown10 then local prev -- the serpent relief climbing the pillar (green stone)
     for k = 0, (low and 18 or 36) do local t = k / (low and 18 or 36); local a = t * 5 * pi; local y = -120 + t * 330; local r = 31 - t * 6
       local p = { cos(a) * r, y, -140 + sin(a) * r }
       if prev then W.prism(g, prev, p, 3.2, 3.2, 5, { 0.26, 0.42, 0.3 }, 0) end; prev = p end
   end
-  for k = 0, 1 do local a = 0.6 + k * 2.6 -- broken arches on the crown's edge
+  for k = 0, crown10 and -1 or 1 do local a = 0.6 + k * 2.6 -- broken arches on the crown's edge -- cpcmod2
     local x, z = cos(a) * 38, -140 + sin(a) * 38
     local c, s = -sin(a) * 8, cos(a) * 8
     W.prism(g, { x - c, 224, z - s }, { x - c, 224 + 24, z - s }, 2.2, 2, 6, { 0.4, 0.31, 0.26 }, 0)
@@ -1091,7 +1212,8 @@ function X.spire(g, e, T, low) -- cpworld1: mesas through the cloud sea, a serpe
   end
   for k = 1, (low and 2 or 4) do local a = k / 4 * 2 * pi + 0.3 -- the hunters' grapple lines hooked on the crown, falling away below
     local p0 = { cos(a) * 44, 224, -140 + sin(a) * 44 }
-    g:box(p0[1] - 2, 222, p0[3] - 2, p0[1] + 2, 226, p0[3] + 2, { 0.2, 0.2, 0.22 }, 0)
+    if crown10 then p0 = { cos(a) * 47.4, 221.6, -140 + sin(a) * 47.4 } else -- cpcmod2: through the shackle's eye
+    g:box(p0[1] - 2, 222, p0[3] - 2, p0[1] + 2, 226, p0[3] + 2, { 0.2, 0.2, 0.22 }, 0) end -- cpcmod2
     W.prism(g, p0, { cos(a) * 120, 80, -140 + sin(a) * 120 }, 0.3, 0.3, 3, { 0.15, 0.15, 0.16 }, 0)
   end
 end
@@ -1245,7 +1367,8 @@ function W.build(id, low, keep)
       local a, r = rnd(0, 2 * pi), rnd(30, 500)
       local x, z = cos(a) * r, sin(a) * r
       local L, wdt = rnd(8, 26), rnd(0.4, 1.2)
-      hl:quad({ x - L, 0.3, z - wdt }, { x + L, 0.3, z - wdt }, { x + L, 0.3, z + wdt }, { x - L, 0.3, z + wdt }, Wt.hi, 0.6)
+      if W.CUT10 then hl:quad({ x - L, 0.3, z }, { x, 0.3, z - wdt }, { x + L, 0.3, z }, { x, 0.3, z + wdt }, Wt.hi, 0.6) else -- cpcmod2: slim lens shapes (the square bars read as planks)
+      hl:quad({ x - L, 0.3, z - wdt }, { x + L, 0.3, z - wdt }, { x + L, 0.3, z + wdt }, { x - L, 0.3, z + wdt }, Wt.hi, 0.6) end -- cpcmod2
     end
     out.water, out.glint, out.waterA = w:mesh(), hl:mesh(), Wt.a
     out.verts = out.verts + w:count() + hl:count()
@@ -1471,11 +1594,22 @@ end
 function W.kit(sets, low)
   if not sets.cpcKit3 then
     local ok, k = pcall(function() return { drone = drone(low), ship = ship(low), net = net(low), pod = pod(low), crystal = crystal(low), launcher = launcher(low), ring = ring(low) } end)
-    sets.cpcKit3 = ok and k or {}
+    if ok and W.CUT9 then -- cpcmod1: the kit's launcher and carrier (LOD models on the low preset); any missing part -> the code-built one above
+      local l = low and "_lod" or ""
+      local okK, eK = pcall(function()
+        local b, gl = mesh9("lib_netlauncher" .. l .. "_cpw9"), mesh9("lib_netlauncher" .. l .. "_glow_cpw9", 1)
+        if b and gl then k.launcher = { body = b, glow = gl } end
+        local h, t, g2 = mesh9("lib_carrier" .. l .. "_cpw9"), mesh9("lib_carrier" .. l .. "_trim_cpw9"), mesh9("lib_carrier" .. l .. "_glow_cpw9", 1)
+        if h and t and g2 then k.ship = { hull = h, trim = t, glow = g2 } end
+      end)
+      if not okK then W.err = tostring(eK) end
+    end
+    sets.cpcKit3 = sets.cpcKit3 or (ok and k or {}) -- cpcmod1: (a shot may have built it while a spread build was paused)
     if not ok then W.err = tostring(k) end
   end
   return sets.cpcKit3
 end
+function W.stepLoads(on) require("src.colosseum.plus.intro.CpiGlb").onStep = on and function() if W._co then W.tick() end end or nil end -- cpcmod1: model files give the frame back too while a spread build runs
 W.parts = { drone = drone, ship = ship, net = net, pod = pod, crystal = crystal, launcher = launcher, ring = ring }
 -- cpwreck4: THE AERIE II (the hunters' carrier) look, exported for CPLUS-AERIE2-1 (the ship as a playable place): build it with
 -- W.parts.ship(low) -> { hull, trim, glow } (unit = 1, front = -z, radius 44, deck top ~ y 30, bay ring at y -12 / r 10); the

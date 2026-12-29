@@ -265,7 +265,7 @@ function M.build(f, e, sink)
   end
   local TT = require("src.colosseum.plus.road.TerrainTex")
   local fr = st and st.frame
-  local U = (TT.UV_UNITS_K and TT.UV_UNITS_K[1]) or TT.UV_UNITS or 128
+  local U = require("src.colosseum.plus.polish.FloorTex2").units(TT, 1) -- cpfloor2 (was TT.UV_UNITS_K[1]: the picture's own span)
   local function uv(lx, lz)
     local wx, wz = toWorld(lx, lz)
     if fr then wx, wz = fr:toLocal(wx, wz) end

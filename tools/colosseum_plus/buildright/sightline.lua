@@ -17,18 +17,35 @@ local STEP = tonumber(os.getenv("SIGHT_STEP") or "") or 72
 local COVER, COVER_HI = 0.22, 0.38
 local GAP, PX = 60, 6 -- (colour distance that counts, sample step in pixels)
 local FC = require("src.colosseum.field.FieldCollision")
-if os.getenv("WALK_LIVE") ~= "1" then pf.cond = function() return true end; pf.condWhy = function() return nil end; pf.idle = function() return false end end -- (idle: our walk-in triggers / doors must not fire)
+-- townfit4: why it read 0% partway through long runs: every `when` was forced true DURING an arrival, which started the room's
+-- story scenes (their own camera), and Wes set down on a town's way out opened the world map, which then stayed over every later
+-- picture. Now: forced only once the room has settled, no + scene and no world map starts, no disc door takes Wes
+local liveC, liveW, liveI = pf.cond, pf.condWhy, pf.idle
+local function force(on)
+  if os.getenv("WALK_LIVE") == "1" then return end
+  if on then pf.cond = function() return true end; pf.condWhy = function() return nil end; pf.idle = function() return false end -- (idle: our walk-in triggers / doors must not fire)
+  else pf.cond, pf.condWhy, pf.idle = liveC, liveW, liveI end
+end
+H.plus.runner.start = function() return false end
+if f.events then f.events.openMap = function() end end
+pcall(function() require("src.colosseum.plus.scene.SceneTour").OFF = true end)
 pf.startWild = function() return nil end
 if pf.updateSight then pf.updateSight = function() end end
 pcall(function() require("src.colosseum.plus.weather.Weather2").OFF = true end)
 pcall(H.clock, os.getenv("CLOCK") or "13:00")
+local function hour() pcall(function() local DC = require("src.colosseum.plus.daynight.DayClock"); DC.setGameMinute(DC.parse(os.getenv("CLOCK") or "13:00")) end) end -- townfit6: the clock file alone changed nothing (a "night" run was filmed at noon)
+hour()
 local out = io.open(OUT .. "sightline.tsv", "wb")
 out:write("room\tspot\tx\tz\tcheck\tgrade\tdetail\n")
 
 local function grab()
   local got
-  love.graphics.captureScreenshot(function(img) got = img end)
-  for _ = 1, 30 do if got then break end; wait(1) end
+  for _ = 1, 4 do -- townfit4: a minimised window draws nothing (no picture, an old view matrix): bring it back and ask again
+    if love.window.isMinimized() or not love.graphics.isActive() then love.window.restore(); L("sightline: window brought back"); wait(20) end
+    love.graphics.captureScreenshot(function(img) got = img end)
+    for _ = 1, 30 do if got then break end; wait(1) end
+    if got then break end
+  end
   return got
 end
 local function save(img, name) if not img then return end; local fh = io.open(OUT .. name, "wb"); if fh then fh:write(img:encode("png"):getString()); fh:close() end end
@@ -46,7 +63,8 @@ end
 
 local function spot(room, name)
   local p = f.player
-  setSpeed(1); wait(70)
+  hour(); setSpeed(1); wait(70) -- townfit6: hour
+  for _ = 1, 60 do local ev = f.events; if not (ev and (ev.phase or (tonumber(ev.fade) or 0) > 0.02)) then break end; wait(5) end -- townfit6: still fading in
   -- a BLIND spot = our pieces were not on screen at all (a disc scene hides them: polish/SceneClearA; not injected yet): such
   -- a frame would read "0% covered" and pass, so it is a finding of its own
   local SC = require("src.colosseum.plus.polish.SceneClearA")
@@ -66,11 +84,12 @@ local function spot(room, name)
   wait(3); local v1 = grab()
   wait(3); local v2 = grab()
   f.npcs = npcs; pf.inject = inj
+  wait(3); local withQ = grab() -- townfit6: our pieces once more: a picture still fading in (Phenac's arrival 8 read "56% covered") is not a cover
   local okL, La = pcall(f.layout, f)
   local V, vp = okL and La and La.view, f.viewProj
   if not (withP and v1 and v2 and V and vp) then out:write(("%s\t%s\t%.0f\t%.0f\tSHOT\tHIGH\tno picture\n"):format(room, name, p.x, p.z)); return end
   local W, Hh = withP:getDimensions()
-  local function covered(x, y) return differ(withP, v1, x, y) and not differ(v1, v2, x, y) end
+  local function covered(x, y) return differ(withP, v1, x, y) and not differ(v1, v2, x, y) and not (withQ and differ(withP, withQ, x, y)) end
   local n, c = 0, 0
   for y = math.max(0, math.floor(V.y)), math.min(Hh - 1, math.floor(V.y + V.h) - 1), PX do
     for x = math.max(0, math.floor(V.x)), math.min(W - 1, math.floor(V.x + V.w) - 1), PX do
@@ -137,8 +156,11 @@ local function put(x, y, z)
   p.x, p.y, p.z = x, y, z
 end
 local function go(room, e)
+  force(false)
   pcall(H.warpTo, room, e); H.unbox()
   if H.busyNow() then pcall(H.drive, "sightline", { choice = function(o) return #o end }, 2000); H.settle(150) end
+  if f.coll then f.coll.triggers = function() return {} end end -- townfit4 (this room's copy only)
+  force(true); pf.dirty = true; wait(30)
   return f.rec and f.rec.name == room
 end
 
@@ -152,12 +174,14 @@ for room in (os.getenv("BR_ROOMS") or ""):gmatch("%S+") do
     -- the walk: floor flooded out from the arrivals on a coarse grid
     if STEP > 0 and first and go(room, 1) then
       local base = f.coll.hmBase or f.coll
-      local g, G = {}, STEP / 6
+      local G = 8 -- townfit6: the flood on an 8 u grid whatever STEP is (at 24 u it never got past Phenac's gate: 5 spots for the town)
+      local EV = math.max(1, math.floor(STEP / G + 0.5))
+      local g = {}
       local q, h, spots = { { 0, 0, first[2] } }, 1, {}
       g["0,0"] = true
       while q[h] do
         local c = q[h]; h = h + 1
-        if c[1] % 6 == 0 and c[2] % 6 == 0 and h > 2 then spots[#spots + 1] = { first[1] + c[1] * G, c[3], first[3] + c[2] * G } end
+        if c[1] % EV == 0 and c[2] % EV == 0 and h > 2 then spots[#spots + 1] = { first[1] + c[1] * G, c[3], first[3] + c[2] * G } end
         for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
           local i, j = c[1] + d[1], c[2] + d[2]
           local k = i .. "," .. j

@@ -94,7 +94,7 @@ return {
     { id = "i6_term_e", room = "D1_garage_1F", set = 3, x = 40, y = 0, z = -140, f = 0, mode = "loop", clip = 1 },
   },
   obstacles = {
-    { id = "hall_sign", kind = "sign", x = 60, y = 0, z = 130, f = 0, look = "i6.station_sign", piece = "original3.village_sign" },
+    { id = "hall_sign", kind = "sign", x = 60, y = 0, z = 130, f = 0, look = "i6.station_sign", piece = "labkit.sign_hall" }, -- cpmodel3: a steel HALL board, same spot
   },
   npcs = {
     { id = "i6_rowe", char = 25, x = 0, y = 0, z = -74, f = 0, trainer = "i6.rowe", sight = 50, name = "i6.rowe_name" },

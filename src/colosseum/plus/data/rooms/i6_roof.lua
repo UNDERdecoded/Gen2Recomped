@@ -75,7 +75,7 @@ return {
     grade = { 0.98, 0.96, 0.98, 0.04, vignette = 0.2 },
   },
   obstacles = {
-    { id = "roof_sign", kind = "sign", x = -40, y = 0, z = 140, f = 0, look = "i6.station_sign", piece = "original3.village_sign" },
+    { id = "roof_sign", kind = "sign", x = -40, y = 0, z = 140, f = 0, look = "i6.station_sign", piece = "labkit.sign_tower" }, -- cpmodel3: the steel TOWER board, same spot
   },
   npcs = {
     { id = "i6_sable", char = 113, x = 30, y = 0, z = -80, f = 0, talk = "i6.talk_sable", name = "i6.sable_name", when = { flag = "i6.cut", is = false } },

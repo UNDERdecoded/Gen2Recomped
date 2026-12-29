@@ -1225,6 +1225,19 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
       if self.ndsWarpLanding then self.ndsWarpLanding = { mapId, x, y } end
     end
   end
+  -- ...and Village Bridge's deck over the river, the League's ramps (Gen5RailFloors) -- bwvb1
+  if liftDef and liftDef.gen5 and require("src.world.Gen5RailFloors").floorOf(liftDef) then
+    local RF, booting = require("src.world.Gen5RailFloors"), opts and opts.via == "boot"
+    RF.attach(liftDef)
+    local ax, ay, af, up = RF.arrival(liftDef, x, y, facing, booting, Game.save and Game.save.gen5TowerFlight,
+                                      booting and Game.save and Game.save.player and Game.save.player.surfing)
+    towerFlight = up
+    if ax ~= x or ay ~= y then
+      x, y, facing = ax, ay, af
+      self.gen5ArrivalX, self.gen5ArrivalY = x, y
+      if self.ndsWarpLanding then self.ndsWarpLanding = { mapId, x, y } end
+    end
+  end
   local fromMapId = self.map and self.map.id
   -- a map load frees every window and sprite, so a picture the script left up goes with the old map (Adventure Red's
   -- Route 7 warps to Saffron under Golduck's; it stayed on top here and nothing below it ran any more)
@@ -1773,6 +1786,14 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   -- on or off Celestial Tower's stairs (Gen5TowerStairs) -- bwcel1
   if self.player.gen5Flight or (liftDef and liftDef.gen5TowerFlight) then
     require("src.world.Gen5TowerStairs").sync(self, towerFlight)
+  end
+  if liftDef and liftDef.gen5Deck then require("src.world.Gen5RailFloors").sync(self, towerFlight) end -- bwvb1
+  -- the second floor of tiles that have two: Route 11's bridge and the path under it (Gen5StackFloors) -- bwsf1
+  if liftDef and liftDef.gen5 then
+    require("src.world.Gen5StackFloors").sync(self, opts and opts.via == "boot" and Game.save and Game.save.gen5Floor)
+    local RC = require("src.world.Gen5RailCamera") -- the rail maps' own cameras
+    RC.player = self.player
+    RC.reset(liftDef)
   end
   -- A warp reuses the Player instance. Refresh it after the role selection
   -- above so the sheet changes on the same frame as the map, with no stale
@@ -7621,8 +7642,20 @@ end
 -- mid-swap or a ground built before this existed must cost a dropped rotation,
 -- never a dropped step.
 function OverworldState:walkDirection(dir)
+  -- Celestial Tower's stairs: one key climbs the whole turn (Gen5TowerStairs.pressed) -- bwsf1
+  local flight = self.map and self.map.def and self.map.def.gen5TowerFlight
+  if flight and self.player and self.player.gen5Flight == flight then
+    return require("src.world.Gen5TowerStairs").pressed(flight, self.player, dir)
+  end
   local ground = self.map and self.map.renderer and self.map.renderer.gen4Ground
   local view = ground and ground.view3d
+  -- the other rail maps, under the view the game turns for them (Gen5RailCamera) -- bwsf1
+  if view and view.mode == "field3d" and self.player and self.map.def and self.map.def.gen5RailCam then
+    return require("src.world.Gen5RailCamera").pressed(self.map.def, self.player, dir, function(d, x, y)
+      local from = x and { cellX = x, cellY = y, surfing = self.player.surfing } or self.player
+      return (Collision.canMove(self.map, x and {} or self.entities or {}, from, d))
+    end)
+  end
   if not (view and view.screenToWorld) then return dir end
   local ok, out = pcall(view.screenToWorld, view, dir)
   return (ok and out) or dir
@@ -7814,8 +7847,11 @@ end
 
 function OverworldState:interact()
   local p = self.player
-  if p.gen5Flight then return end -- bwcel1: nobody to talk to on Celestial Tower's stairs; the floor's people are below
   local fx, fy = p:facingCell()
+  if p.gen5Flight then -- bwcel1: nobody to talk to on Celestial Tower's stairs; the floor's people are below
+    local n = self:npcAtCell(fx, fy) -- bwvb1: ...but Village Bridge has people of its own up on the deck
+    if not (n and n.gen5Flight == p.gen5Flight) then return end
+  end
 
   -- ONLINE WORLDS (src/online/world/Presence.lua, docs/online-design.md 2.8):
   -- another player standing in front answers A with TRADE / BATTLE / CANCEL.
@@ -7862,6 +7898,8 @@ function OverworldState:interact()
   if npc and GameVersion.isGen3() and not Collision.sameElevation(p, npc) then
     npc = nil
   end
+  if npc and npc.gen5Flight ~= p.gen5Flight then npc = nil end -- bwvb1: one up on Village Bridge, one under it
+  if npc and npc.gen5FloorOn and require("src.world.Gen5StackFloors").apart(npc, p) then npc = nil end -- bwsf1: the same on any two-floor tile
   -- GEN 4: AN OBJECT WITH NO SCRIPT ON A BG EVENT'S TILE YIELDS TO IT. The
   -- cartridge's facing object only answers at the player's height
   -- (field_control.c -> sub_0203DC64 -> sub_0203DBD4), and the ones set on a
@@ -12738,6 +12776,7 @@ function OverworldState:checkTrainerSight()
        and not self:trainerDefeated(npc)
        and not (hush and hush[npc])
        and not (self.gen5LiftRun and require("src.world.Gen5DriftveilGym").offLevel(self, npc)) -- bwdrift1
+       and not (npc.gen5FloorOn and require("src.world.Gen5StackFloors").apart(npc, p)) -- bwsf1: over or under a bridge
        and (dsSight or trainerSpriteOnScreen(npc, p)) then
       local header = Game.data:trainerHeader(self.map.def.label, d.index)
       -- THE OBJECT'S OWN RANGE WINS OVER THE HEADER'S.
@@ -19405,7 +19444,11 @@ function OverworldState:drawWorld()
             -- this character, so one standing beside a first-person eye shows
             -- the side the eye can see.
             local saved = e.facing
-            e.facing = freeGround:shownFacing(saved, e.px, e.py)
+            e.facing = e == self.player and e.gen5Flight and freeGround:freeMode() == "field3d"
+              and require("src.world.Gen5TowerStairs").shownFacing(e) -- bwsf1: the key's own way on the tower's stairs
+              or e == self.player and freeGround:freeMode() == "field3d" and self.map.def and self.map.def.gen5RailCam
+              and require("src.world.Gen5RailCamera").shownFacing(self.map.def, e) -- ...and along a rail's bend
+              or freeGround:shownFacing(saved, e.px, e.py)
             -- ...IN THE FIELD'S FOG, as the live pass tints them (gymFog):
             -- the gyms' and the weathers' depth fog at the character's depth
             -- on this camera, but not a model the fog leaves out (Hearthome's
@@ -20437,6 +20480,8 @@ function OverworldState:captureSave(save)
   -- so the original saves and restores the surf state; setMap's boot path
   -- reads this back (#536).
   save.player.surfing = self.player.surfing and true or false
+  -- on the second floor of a two-floor tile (Black / White: Gen5StackFloors) -- bwsf1
+  if self.map.def and self.map.def.gen5 then save.gen5Floor = require("src.world.Gen5StackFloors").note(self) end
 
   -- WHERE EVERYBODY ELSE IS STANDING, which Gen 4 saves and Gen 1-3 do not.
   --

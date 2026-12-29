@@ -159,6 +159,7 @@ function R.boot(version, extra)
 
   local ok, err = xpcall(function() self:_start() end, debug.traceback)
   if not ok then self:_fail("could not start", err) end
+  pcall(function() require("src.achievements.ZeldaHost").install(self) end) -- ach4: achievements
   return self
 end
 
@@ -561,6 +562,7 @@ function Host:_menuRows()
       rows[#rows + 1] = { id = "game:" .. tostring(r.id), label = tostring(r.label), value = r.value and tostring(r.value) or nil, gameId = r.id }
     end
   end
+  pcall(function() require("src.achievements.ZeldaHost").rows(rows) end) -- ach4: ACHIEVEMENTS + ACHIEVEMENT LIST
   rows[#rows + 1] = { id = "quit", label = "QUIT TO LAUNCHER" }
   return rows
 end
@@ -598,6 +600,8 @@ function Host:_menuStep(row, dir)
     self:_call("menuOption", row.gameId, dir or 1)
   elseif row.id == "cast" then
     pcall(function() require("src.ui.CastDisplay").step(dir or 1) end)
+  elseif row.id == "ach" or row.id == "achList" then -- ach4
+    pcall(function() require("src.achievements.ZeldaHost").step(row) end)
   end
 end
 

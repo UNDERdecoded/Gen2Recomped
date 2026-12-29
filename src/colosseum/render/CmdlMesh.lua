@@ -71,6 +71,9 @@ uniform vec3 lightDir;
 uniform float useTexture;
 uniform float lambert;
 uniform float alphaCut;
+uniform LOVE_HIGHP_OR_MEDIUMP float cutZ; // cptc1: CutAway1's hole round Wes: nearer than this depth ...
+uniform LOVE_HIGHP_OR_MEDIUMP vec4 cutHole; // ... inside this ellipse (centre, 1 / radii, canvas parts)
+uniform float cutLow; // ... and above his feet
 uniform float rgbMask;
 // round 3: sphere-mapped reflection maps (HSD TObj coord REFLECTION)
 uniform mat3 viewRot;
@@ -105,6 +108,11 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
         else { c.rgb = mix(c.rgb, e, 0.5); }
     }
     if (c.a < alphaCut) { discard; }
+    if (cutZ > 0.0 && gl_FragCoord.z < cutZ) { // cptc1: Heart of Orre only (plus/polish/CutAway1; 0 = off everywhere else)
+        vec2 cq = (screen / love_ScreenSize.xy - cutHole.xy) * cutHole.zw;
+        float cd = dot(cq, cq);
+        if (cq.y < cutLow && (cd < 0.75 || (cd < 1.0 && mod(floor(screen.x) + floor(screen.y), 2.0) < 0.5))) { discard; }
+    }
     if (lit > 0.5) {
         vec3 li = ambLight + lightCol0 * max(dot(n, lightDir0), 0.0)
             + lightCol1 * max(dot(n, lightDir1), 0.0) + lightCol2 * max(dot(n, lightDir2), 0.0)
@@ -263,6 +271,7 @@ function CM:_centroids(bytes, m)
       if n > 0 then p.centroid = { sx / n, sy / n, sz / n } end
     end
   end
+  self._bb60mesh = self.mesh -- droid60: the mesh the parts' boxes (bb60, GfxPbr3.measure) belong to
   pcall(require("src.colosseum.models.Sky23").measure, self.parts, function(k) local v = m.indexSize == 2 and i16[k] or i32[k]; if v < m.vertexCount then return vf[v * 7], vf[v * 7 + 1], vf[v * 7 + 2] end end) -- xd23 sky: every part's centre / reach / shell (models/Sky23)
   pcall(require("src.colosseum.render.gfx.GfxPbr3").measure, self.parts, function(k) local v = m.indexSize == 2 and i16[k] or i32[k]; if v < m.vertexCount then return vf[v * 7], vf[v * 7 + 1], vf[v * 7 + 2] end end) -- pbr3: every part's exact reach from its centre (per-part light culling, render/gfx/GfxPbr3)
 end
@@ -353,6 +362,14 @@ function CM:draw(viewProj, opts)
   local skin = self.skin
   local sh = skin and skin:shader() or CM.shader()
   if not (sh and self.mesh) then return 0 end
+  -- droid60: savings with the same picture (render/gfx/GfxDroid60; CM.D60 is nil outside the installed renderer)
+  local d6, cull6 = CM.D60, nil
+  if d6 and d6.CULL and not skin then
+    local Gx6 = package.loaded["src.colosseum.render.gfx.Gfx"]
+    cull6 = d6.model(self, viewProj, Gx6 and Gx6.frame and Gx6.frame.inShadow)
+    if cull6 == "out" then return 0 end
+  end
+  local u6 = d6 and d6.uni(sh) or nil -- (nil with UNI off: every value is sent, and what was kept is forgotten)
   local g = love.graphics
   g.setShader(sh)
   if skin then skin:send(sh) end
@@ -364,16 +381,27 @@ function CM:draw(viewProj, opts)
   M4[3][1], M4[3][2], M4[3][3], M4[3][4] = vp[9], vp[10], vp[11], vp[12]
   M4[4][1], M4[4][2], M4[4][3], M4[4][4] = vp[13], vp[14], vp[15], vp[16]
   sh:send("viewProj", "row", M4)
+  if u6 then -- droid60: only what this shader does not already hold
+    local fy, lb = opts.flipY or 1, opts.lambert or 0
+    if u6.flipY ~= fy then u6.flipY = fy; sh:send("flipY", fy) end
+    if not d6.same(u6, "ldir", opts.lightDir or CM._LDIR, 3) then sh:send("lightDir", opts.lightDir or CM._LDIR) end
+    if u6.lambert ~= lb then u6.lambert = lb; sh:send("lambert", lb) end
+  else
   sh:send("flipY", opts.flipY or 1)
   sh:send("lightDir", opts.lightDir or CM._LDIR)
   sh:send("lambert", opts.lambert or 0)
+  end
   local view = opts.view
   if view then
     M3[1][1], M3[1][2], M3[1][3] = view[1], view[2], view[3]
     M3[2][1], M3[2][2], M3[2][3] = view[5], view[6], view[7]
     M3[3][1], M3[3][2], M3[3][3] = view[9], view[10], view[11]
-    sh:send("viewRot", "row", M3)
+    if not u6 or not (d6.same(u6, "vr1", M3[1], 3) and d6.same(u6, "vr2", M3[2], 3) and d6.same(u6, "vr3", M3[3], 3)) then -- droid60
+      if u6 then d6.same(u6, "vr2", M3[2], 3); d6.same(u6, "vr3", M3[3], 3) end -- (and may have stopped at the first row that differed)
+      sh:send("viewRot", "row", M3)
+    end
   else
+    if u6 then u6.vr1 = nil end -- droid60
     sh:send("viewRot", "row", CM._I3)
   end
   -- lights: opts.lights = { amb = {r,g,b}, inf = { {dx,dy,dz,r,g,b} x<=3 } }
@@ -432,7 +460,25 @@ function CM:draw(viewProj, opts)
   -- with the surface under it instead of flickering; every other part (all vanilla models) draws with 0
   local zbOk = sh.hasUniform and sh:hasUniform("zBias")
   local lastZb = 0
-  if zbOk then sh:send("zBias", 0) end
+  local h62, ta62 = u6 and d6.UNI2 and u6 or nil, nil -- droid602: alphaCut / zBias / uvClampBox are kept between draws too
+  if h62 then
+    lastCut = h62.cut
+    local TA = package.loaded["src.colosseum.models.TexAlpha"]
+    ta62 = TA and not TA.OFF and CM.partHook == TA.hook62 and TA or nil
+    if TA then TA.held62 = ta62 ~= nil end
+  elseif u6 then u6.cut, u6.zb, u6.box = nil, nil, nil end
+  if zbOk and not (h62 and h62.zb == 0) then sh:send("zBias", 0) end
+  if CM.cut or CM._cutOn then -- cptc1: the hole round Wes (plus/polish/CutAway1); never in plain Colosseum / XD (CM.cut stays nil)
+    local cu = CM.cut
+    if cu and (skin or opts.noCut) then cu = nil end
+    if cu then local Gx = package.loaded["src.colosseum.render.gfx.Gfx"]; if Gx and Gx.frame and Gx.frame.inShadow then cu = nil end end
+    CM._cutOn = CM._cutOn or setmetatable({}, { __mode = "k" })
+    if CM._cutOn[sh] ~= (cu or false) and (cu or CM._cutOn[sh]) and sh.hasUniform and sh:hasUniform("cutZ") then
+      sh:send("cutZ", cu and cu[6] or 0)
+      if cu then sh:send("cutHole", { cu[1], cu[2], cu[3], cu[4] }); sh:send("cutLow", cu[5]) end
+      CM._cutOn[sh] = cu or false
+    end
+  end
   if self.hasSway then local F1 = package.loaded["src.colosseum.plus.road.Foliage1"]; if F1 and sh.hasUniform and sh:hasUniform("windFade") then F1.send(sh) end end -- foliage1: the road cover's wind / fade (a mesh marked by RoadOffroad1.markNoCast)
   local clampOk = CM.CLAMP_EMU ~= false and CM.hasClampBox(sh) -- and1
   local lastBox = nil -- and1
@@ -442,20 +488,51 @@ function CM:draw(viewProj, opts)
   -- of a model's per-part sends repeated the previous part's value.
   local NONE = CM._NONE
   local cDiff, cMask, cTex, cUvS, cUvO, cSph, cLit, cEnvOp = NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE
-  for _, p in ipairs(parts) do
+  if u6 then -- droid60: start from what the shader holds from the last draw (the tables are compared number by number below)
+    if u6.mask ~= nil then cMask = u6.mask end; if u6.tex ~= nil then cTex = u6.tex end; if u6.sph ~= nil then cSph = u6.sph end
+    if u6.lit ~= nil then cLit = u6.lit end; if u6.envOp ~= nil then cEnvOp = u6.envOp end
+  end
+  local st6 = d6 and d6.STATE or false -- droid60: GPU state set only when it changes
+  local zF6, zW6, bM6, bA6, cM6
+  if d6 and d6.SHRUN and not opts.noBlend and opts.noCull then -- droid602: the shadow passes: only what writes depth, solid neighbours in one draw
+    local Gx62 = package.loaded["src.colosseum.render.gfx.Gfx"]
+    if Gx62 and Gx62.frame and Gx62.frame.inShadow then parts = d6.shadowRuns(self, parts, cull6 == "some", CM.Z14 ~= false); cull6 = nil end
+  end
+  local out6, frame6 -- droid60: the parts outside the picture; the frame whose part counter follows this loop (GfxMatClass.partFor)
+  if cull6 == "some" then
+    out6 = d6.markParts(parts, self._out60 or {}); self._out60 = out6
+    local Gx6 = package.loaded["src.colosseum.render.gfx.Gfx"]
+    frame6 = Gx6 and Gx6.frame
+    if frame6 and frame6.drawModel ~= self then frame6 = nil end
+  end
+  for i6, p in ipairs(parts) do
+    if out6 and out6[i6] then -- droid60: no pixel of it can show
+      if frame6 then frame6.drawPartIx = (frame6.drawPartIx or 0) + 1 end
+      goto next6
+    end
+    do
     if S23d then S23d.cur = p end -- xd23 sky: the part being drawn (GfxSurface's backdrop test)
     local zb = p.zBias or 0
     if zbOk and zb ~= lastZb then sh:send("zBias", zb); lastZb = zb end
     local xlu = p.translucent and not opts.noBlend
     local z14 = CM.Z14 ~= false -- models r14 (CM.Z14 = false: the old rule, for comparisons)
     local cut = xlu and ((z14 and p.alphaCut) or 0.02) or 0.3
+    if ta62 and p._ta then cut = p.noTexAlpha and -1 or (p.translucent and ((z14 and p.alphaCut) or 0.02) or 0.3) end -- droid602: what TexAlpha's hook would send after it
     if cut ~= lastCut then
       lastCut = cut
       sh:send("alphaCut", cut)
     end
-    if z14 and p.zRec then g.setDepthMode(p.zFunc, p.zWrite) -- models r14: palm fronds / hair / cloth (XLU that still updates z) write depth as on the disc (models/ZMode14)
+    if st6 then -- droid60: the same three rules as below, each GPU call only on a change inside this draw
+      local zf, zw = "lequal", (not xlu or (z14 and p.xluZ == true)) and not p.noZUpdate
+      if z14 and p.zRec then zf, zw = p.zFunc, p.zWrite end
+      if zf ~= zF6 or zw ~= zW6 then zF6, zW6 = zf, zw; g.setDepthMode(zf, zw) end
+      local bm, ba = "alpha", "alphamultiply"
+      if p.blend and not opts.noBlend then bm = p.blend; if bm == "multiply" or (CM.ADD_ONE39 and bm == "add" and p.peSrc == 1) then ba = "premultiplied" end end
+      if bm ~= bM6 or ba ~= bA6 then bM6, bA6 = bm, ba; g.setBlendMode(bm, ba) end
+    elseif z14 and p.zRec then g.setDepthMode(p.zFunc, p.zWrite) -- models r14: palm fronds / hair / cloth (XLU that still updates z) write depth as on the disc (models/ZMode14)
     else g.setDepthMode("lequal", (not xlu or (z14 and p.xluZ == true)) and not p.noZUpdate) end
-    if p.blend and not opts.noBlend then g.setBlendMode(p.blend, (p.blend == "multiply" or (CM.ADD_ONE39 and p.blend == "add" and p.peSrc == 1)) and "premultiplied" or "alphamultiply") -- xd39s: GX add with source factor ONE (XD only: CM.ADD_ONE39, src/xd/init.lua) - XD D2_valley_1's red tower lights (diffuse 255,0,0 alpha 128) added at half strength read pink, Dolphin bright red
+    if st6 then -- droid60: set above
+    elseif p.blend and not opts.noBlend then g.setBlendMode(p.blend, (p.blend == "multiply" or (CM.ADD_ONE39 and p.blend == "add" and p.peSrc == 1)) and "premultiplied" or "alphamultiply") -- xd39s: GX add with source factor ONE (XD only: CM.ADD_ONE39, src/xd/init.lua) - XD D2_valley_1's red tower lights (diffuse 255,0,0 alpha 128) added at half strength read pink, Dolphin bright red
     else g.setBlendMode("alpha") end
     -- round 4: the PObjs' GX cull mode. GX's front faces wind the other
     -- way round from GL's (as Dolphin maps it): drawn into a canvas with
@@ -472,10 +549,11 @@ function CM:draw(viewProj, opts)
         else cm = back and "back" or "front" end
       end
     end
-    g.setMeshCullMode(cm)
+    if not st6 or cm ~= cM6 then cM6 = cm; g.setMeshCullMode(cm) end -- droid60
     local v -- ngdefault2: each send below only on a change (cDiff ... cEnvOp)
-    v = p.diffuse; if v ~= cDiff then cDiff = v; sh:send("diffuse", v) end
+    v = p.diffuse; if v ~= cDiff then cDiff = v; if not (u6 and d6.same(u6, "diff", v, 4)) then sh:send("diffuse", v) end end -- droid60: u6
     v = p.mask and 1 or 0; if v ~= cMask then cMask = v; sh:send("rgbMask", v) end
+    if p._ta then bM6 = nil end -- droid60: models/TexAlpha's hook sets its own blend for such a part
     if CM.partHook then CM.partHook(sh, p) end -- gfx: per-part uniforms (render/gfx/GfxTev: the TObj TEV colour stage)
     if p.image then
       local tw = CM.SAMPLER_WRAP_TEST -- and1: (debug only) force the sampler's wrap, to show the shader clamp alone
@@ -488,14 +566,14 @@ function CM:draw(viewProj, opts)
     end
     if clampOk then -- and1: GX CLAMP also in the shader (Android showed clamp-wrapped eyes / jewels repeated)
       local box = CM.clampBox(p)
-      if box ~= lastBox then sh:send("uvClampBox", box); lastBox = box end
+      if box ~= lastBox then lastBox = box; if not (h62 and d6.same(h62, "box", box, 4)) then sh:send("uvClampBox", box) end end -- droid602: h62
     end
     if opts.texMatrix then
-      if p.uvScale ~= cUvS then cUvS = p.uvScale; sh:send("uvScale", cUvS) end -- ngdefault2
-      if p.uvOffset ~= cUvO then cUvO = p.uvOffset; sh:send("uvOffset", cUvO) end
+      if p.uvScale ~= cUvS then cUvS = p.uvScale; if not (u6 and d6.same(u6, "uvs", cUvS, 2)) then sh:send("uvScale", cUvS) end end -- ngdefault2; droid60: u6
+      if p.uvOffset ~= cUvO then cUvO = p.uvOffset; if not (u6 and d6.same(u6, "uvo", cUvO, 2)) then sh:send("uvOffset", cUvO) end end
     else
-      if cUvS ~= CM._UV1 then cUvS = CM._UV1; sh:send("uvScale", cUvS) end -- ngdefault2: one shared { 1, 1 } / { 0, 0 }
-      if cUvO ~= CM._UV0 then cUvO = CM._UV0; sh:send("uvOffset", cUvO) end
+      if cUvS ~= CM._UV1 then cUvS = CM._UV1; if not (u6 and d6.same(u6, "uvs", cUvS, 2)) then sh:send("uvScale", cUvS) end end -- ngdefault2: one shared { 1, 1 } / { 0, 0 }
+      if cUvO ~= CM._UV0 then cUvO = CM._UV0; if not (u6 and d6.same(u6, "uvo", cUvO, 2)) then sh:send("uvOffset", cUvO) end end
     end
     v = opts.noEnv and 0 or p.sphere; if v ~= cSph then cSph = v; sh:send("sphereBase", v) end -- ngdefault2
     v = (lights and p.diffuseLit) and 1 or 0; if v ~= cLit then cLit = v; sh:send("lit", v) end
@@ -506,16 +584,29 @@ function CM:draw(viewProj, opts)
     else
       if cEnvOp ~= 0 then cEnvOp = 0; sh:send("envOp", 0) end -- ngdefault2
     end
+    if CM._zSet6 then CM._zSet6 = nil; zF6 = nil end -- droid60: GfxSurface.bind set a depth mode of its own (water)
     mesh:setDrawRange(p.first, p.count)
     g.draw(mesh)
     calls = calls + 1
+    end
+    ::next6:: -- droid60
+  end
+  if u6 then -- droid60: the draw ran to its end: what the shader holds now
+    if cMask ~= NONE then u6.mask = cMask end; if cTex ~= NONE then u6.tex = cTex end; if cSph ~= NONE then u6.sph = cSph end
+    if cLit ~= NONE then u6.lit = cLit end; if cEnvOp ~= NONE then u6.envOp = cEnvOp end
+    u6.ok = true
   end
   if S23d then S23d.cur = nil end -- xd23 sky
-  if clampOk and lastBox ~= CM.CLAMP_OFF then sh:send("uvClampBox", CM.CLAMP_OFF) end -- and1: other draws with this shader start unclamped
+  if h62 then -- droid602: what the shader holds now (a depth pull left on is not kept: plus/lights/NightLights sends its own)
+    h62.cut, h62.zb = lastCut, lastZb == 0 and zbOk and 0 or nil
+    local TA = package.loaded["src.colosseum.models.TexAlpha"]; if TA then TA.held62 = false end
+  end
+  if clampOk and lastBox ~= CM.CLAMP_OFF and not (h62 and d6.same(h62, "box", CM.CLAMP_OFF, 4)) then sh:send("uvClampBox", CM.CLAMP_OFF) end -- and1: other draws with this shader start unclamped
   g.setDepthMode()
   g.setBlendMode("alpha")
   g.setMeshCullMode("none")
-  g.setShader()
+  if d6 and d6.keepShader and d6.SHADER then d6.shPend = true -- droid60: put back before anything else draws (Gfx's canvas hooks)
+  else g.setShader() end
   return calls
 end
 

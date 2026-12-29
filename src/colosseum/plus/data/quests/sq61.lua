@@ -29,7 +29,7 @@ return {
     { id = "page1", text = "step_page1", flag = "page1", where = { room = "plus:e17_control", x = -128, z = -40 } },
     { id = "page2", text = "step_page2", flag = "page2", where = { room = "plus:e17_core", x = -150, z = 126 } },
     { id = "page3", text = "step_page3", flag = "page3", where = { room = "plus:e17_chamber", x = -90, z = -186 } },
-    { id = "burn", text = "step_burn", flag = "done", where = { room = "D1_out", x = 122, z = 230 } },
+    { id = "burn", text = "step_burn", flag = "done", where = { room = "D1_out", x = 102, z = 180 } },
   },
   scripts = {
     page1 = function(p) page(p, 1) end,

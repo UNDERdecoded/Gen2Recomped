@@ -109,7 +109,7 @@ return {
     { id = "i3_term_e", room = "D1_garage_1F", set = 3, x = 60, y = 0, z = -160, f = 0, mode = "loop", clip = 1 },
   },
   obstacles = {
-    { id = "lab_sign", kind = "sign", x = -60, y = 0, z = 150, f = 0, look = "i3.lab_sign", piece = "original3.village_sign" },
+    { id = "lab_sign", kind = "sign", x = -60, y = 0, z = 150, f = 0, look = "i3.lab_sign", piece = "labkit.lab_sign" }, -- cpmodel2: the steel lab board, same spot
     { id = "lift", kind = "sign", x = 126, y = 0, z = -126, f = 0, look = "i3.lift_look", piece = "cipher_lab.fan_frame" },
   },
   npcs = {

@@ -580,6 +580,7 @@ function App.save()
   end
   local ok, err = SaveIO.save(S.path, S.save)
   if ok then
+    pcall(function() require("src.achievements.Gen15").markSave(S.save.version, S.save, "editor") end) -- ach1: casual
     S.dirty = false
     S._quitArmed = false
     Ops.disarm(S)

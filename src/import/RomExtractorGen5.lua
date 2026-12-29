@@ -305,6 +305,12 @@ function X:extractField()
   self:write("gen5_rails", out.rails or {})
   self:write("gen4_terrain", out.terrain)
   self:write("gen5_zones", out.zones)
+  -- the area lights by hour and season (/a/0/6/1, src/import/Gen5AreaLight.lua). No version tag is raised for it: an
+  -- import from before it stays good and is drawn as it was, a new import brings the light -- bwlight1
+  do
+    local okL, light, why = pcall(require("src.import.Gen5AreaLight").build, self.rom)
+    if okL and light then self:write("gen5_area_light", light) else print("Gen5AreaLight failed: " .. tostring(okL and why or light)) end
+  end
   -- THE FIELD EFFECTS (/a/0/7/5, src/import/Gen5FieldEffects.lua): the "!"
   -- and its siblings as gen4_emotes, the phenomena / lure / ripple pictures,
   -- and the surf mount model in the fldeff set Gen4Ground reads

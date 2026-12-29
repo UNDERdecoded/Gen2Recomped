@@ -608,6 +608,7 @@ function M.draw3d(gst, f, vp, view, vw, vh)
   g.setBlendMode("alpha")
   g.setColor(1, 1, 1, 1)
   local env = M.env(st, f, vp)
+  env.cut = require("src.colosseum.render.CmdlMesh").cut -- cptc1: polish/CutAway1
   local sh = Gfx.beginLit(env)
   if sh then
     if L.rock and not M.HIDE_CRATER then Gfx.drawLit(sh, L.rock); Gfx.drawLit(sh, L.mouth) end

@@ -11,16 +11,16 @@ return {
   offer = { flag = "i3.asked" },
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "M2_out", x = -96, z = 150, label = "sq19.where" },
+  where = { room = "M2_out", x = 80, z = 178, label = "sq19.where" }, -- cprail1: DELL's own spot, here and in the steps (was -96,150: no ground there)
   giver = "dell",
   flags = { "asked", "s1", "s2", "s3", "samples", "done" },
   speakers = { dell = { name = "dell_name", npc = "sq19_dell" } },
   steps = {
-    { id = "ask", text = "step_ask", flag = "asked", where = { room = "M2_out", x = -96, z = 150 } },
+    { id = "ask", text = "step_ask", flag = "asked", where = { room = "M2_out", x = 80, z = 178 } },
     { id = "s1", text = "step_s1", flag = "s1", where = { room = "plus:i3_adit", x = -86, z = -70 } },
     { id = "s2", text = "step_s2", flag = "s2", where = { room = "plus:i3_haulage", x = 140, z = 20 } },
     { id = "s3", text = "step_s3", flag = "s3", where = { room = "plus:i3_gallery", x = -126, z = -190 } },
-    { id = "back", text = "step_back", flag = "done", where = { room = "M2_out", x = -96, z = 150 } },
+    { id = "back", text = "step_back", flag = "done", where = { room = "M2_out", x = 80, z = 178 } },
   },
   scripts = {
     talk_dell = function(p)

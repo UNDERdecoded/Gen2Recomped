@@ -23,8 +23,13 @@ return {
     { id = "lib_aerie_debris_det_ci5", file = "models/lib_aerie_debris_det_ci5.glb", title = "LIB-CPINTRO5: debris detail (I-beam girder + braces, pod fins / nozzle rings, bolts, rods, cables, glass)" },
     { id = "lib_aerie_console_det_ci5", file = "models/lib_aerie_console_det_ci5.glb", title = "LIB-CPINTRO5: console detail (cracked screen, keys, vents, torn panel, cable bundle)" },
     { id = "lib_aerie_crater_ci5", file = "models/lib_aerie_crater_ci5.glb", title = "LIB-CPINTRO5: scorched impact trench with fused glass and low sand berms (~180 x 70 u, walkable)" },
-    { id = "lib_aerie_scatter_ci5", file = "models/lib_aerie_scatter_ci5.glb", title = "LIB-CPINTRO5: small debris scatter (plates, pipe, rods, I-beam stub, bolts, glass; ~44 x 30 u, low)" },
-    { id = "lib_aerie_crates_ci5", file = "models/lib_aerie_crates_ci5.glb", title = "LIB-CPINTRO5: three half-buried lab cargo crates, one torn open (~40 x 26 u)" },
-    { id = "lib_aerie_shards_ci5", file = "models/lib_aerie_shards_ci5.glb", title = "LIB-CPINTRO5: tube-glass fragments and a broken dais ring piece in the sand (~50 x 36 u)" },
+    -- cpcmod2 (judged in their rooms by models3: pale lumps, flat plates, white slabs): re-made by make_library_models_cpcmod2.py at
+    -- the same spots and sizes + far versions (assets/PieceLod); PlusModelImport.CPCMOD2 = false -> the _ci5 files
+    { id = "lib_aerie_scatter_ci5", file = "models/lib_aerie_scatter_cc2.glb", title = "LIB-CPINTRO5: small debris scatter (torn hull skin, flanged pipe, I-beam, grille, cables, bolts, glass; ~44 x 30 u, low)" }, -- cpcmod2
+    { id = "lib_aerie_crates_ci5", file = "models/lib_aerie_crates_cc2.glb", title = "LIB-CPINTRO5: three half-buried lab cargo crates, one torn open (~40 x 26 u)" }, -- cpcmod2
+    { id = "lib_aerie_shards_ci5", file = "models/lib_aerie_shards_cc2.glb", title = "LIB-CPINTRO5: tube-glass fragments and a broken dais ring piece in the sand (~50 x 36 u)" }, -- cpcmod2
+    { id = "lib_aerie_scatter_ci5_lod", file = "models/lib_aerie_scatter_lod_cc2.glb", title = "LIB-CPCMOD2: far version of the debris scatter" }, -- cpcmod2
+    { id = "lib_aerie_crates_ci5_lod", file = "models/lib_aerie_crates_lod_cc2.glb", title = "LIB-CPCMOD2: far version of the crates" }, -- cpcmod2
+    { id = "lib_aerie_shards_ci5_lod", file = "models/lib_aerie_shards_lod_cc2.glb", title = "LIB-CPCMOD2: far version of the tube glass" }, -- cpcmod2
   },
 }

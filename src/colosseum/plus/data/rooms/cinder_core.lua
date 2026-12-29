@@ -23,7 +23,10 @@ return {
       trim = { room = "D2_magma_1", mat = 1, px = { 820, 10, 200, 320 }, tile = 60 },
       plate = { room = "D2_magma_1", mat = 1, px = { 180, 884, 236, 76 }, tile = 30 },
     },
-    walls = { { -260, 200, -170, 300, 60 }, { 170, 200, 260, 300, 60 } },
+    -- cpmap2: the causeway is a CAUSEWAY: the side lakes come in to 100 u (they lay 150 u off, out of the picture: a bare red
+    -- floor from wall to wall), the porch's shoulders with them; dark cooled basalt underfoot so the lava carries the light
+    floorTint = { 142, 146, 158 },
+    walls = { { -260, 200, -116, 300, 60 }, { 116, 200, 260, 300, 60 } }, -- cpmap2 (was 170)
     levels = {
       { -260, -320, 260, -296, 110 },                 -- the high RIM the falls pour from
       { -60, -110, 60, -30, 12 },                     -- the PLATEAU
@@ -33,7 +36,7 @@ return {
       { -260, -296, -40, -160 }, { 40, -296, 260, -160 },   -- the north LAKE (the spit x -40..40 between)
       { -40, -296, 40, -262 },                              -- the spit's end: the middle fall's pool
       { -40, -214, -12, -196 }, { 12, -214, 40, -196 },     -- the runnel across the spit (the span x -12..12)
-      { -260, -160, -150, 200 }, { 150, -160, 260, 200 },   -- the side lakes
+      { -260, -160, -100, 200 }, { 100, -160, 260, 200 },   -- the side lakes -- cpmap2 (was 150)
     },
     plates = { { -14, -218, 14, -192, 1.4 } },        -- the metal span over the runnel
     clear = { 0.11, 0.035, 0.02 },
@@ -51,12 +54,13 @@ return {
       bridges = { { -14, -218, 14, -192, 1.4, axis = "z" } },
       -- (polish4: the ground-cover patches moved to ground.polish - soft outlines)
       lumps = {
-        { x = -120, z = 170, r = 16, h = 12 }, { x = 120, z = 150, r = 14, h = 10 }, { x = -130, z = -130, r = 12, h = 9 },
-        { x = 130, z = -120, r = 13, h = 10 }, { x = -34, z = -252, r = 7, h = 6 }, { x = 34, z = -256, r = 6, h = 5 },
-        { x = -110, z = 60, r = 10, h = 7 }, { x = 110, z = 40, r = 9, h = 6 },
+        { x = -92, z = 172, r = 14, h = 12 }, { x = 93, z = 148, r = 12, h = 10 }, { x = -92, z = -130, r = 11, h = 9 }, -- cpmap2: at the lakes' new edges
+        { x = 92, z = -122, r = 12, h = 10 }, { x = -34, z = -252, r = 7, h = 6 }, { x = 34, z = -256, r = 6, h = 5 },
+        { x = -94, z = 66, r = 9, h = 7 }, { x = 94, z = 44, r = 9, h = 6 },
         -- polish4: crags standing out of the lakes along their edges (the lakes' straight lines broken; drawn only, in the lava)
-        { x = -162, y = -9, z = 150, r = 9, h = 19 }, { x = -170, y = -9, z = 60, r = 12, h = 25 }, { x = -160, y = -9, z = -40, r = 8, h = 17 }, { x = -175, y = -9, z = -120, r = 13, h = 29 },
-        { x = 164, y = -9, z = 170, r = 10, h = 21 }, { x = 172, y = -9, z = 80, r = 12, h = 27 }, { x = 160, y = -9, z = -10, r = 8, h = 18 }, { x = 176, y = -9, z = -110, r = 12, h = 25 },
+        { x = -110, y = -9, z = 118, r = 9, h = 19 }, { x = -122, y = -9, z = 30, r = 12, h = 25 }, { x = -109, y = -9, z = -44, r = 8, h = 17 }, { x = -128, y = -9, z = -110, r = 13, h = 29 }, -- cpmap2
+        { x = 112, y = -9, z = 186, r = 10, h = 21 }, { x = 122, y = -9, z = 94, r = 12, h = 27 }, { x = 110, y = -9, z = -6, r = 8, h = 18 }, { x = 126, y = -9, z = -86, r = 12, h = 25 }, -- cpmap2
+        { x = -176, y = -9, z = 74, r = 13, h = 33 }, { x = 184, y = -9, z = -52, r = 15, h = 36 }, -- cpmap2: out in the lakes
         { x = -120, y = -9, z = -172, r = 10, h = 21 }, { x = -220, y = -9, z = -175, r = 14, h = 31 }, { x = 110, y = -9, z = -170, r = 9, h = 19 }, { x = 210, y = -9, z = -178, r = 14, h = 33 },
         { x = -236, y = -9, z = 120, r = 16, h = 39 }, { x = 240, y = -9, z = 20, r = 16, h = 43 },
       },
@@ -67,7 +71,7 @@ return {
     polish = {
       faces = { inset = 10, peaks = 44, tint = { 204, 172, 160 } }, scree = { n = 3.2, r = 11, h = 10 },
       fit = true,
-      patches = { { x = 0, z = 150, r = 70, s = "ash", tint = { 120, 104, 98 } }, { x = 0, z = -236, r = 22, s = "ash", tint = { 110, 96, 90 } }, { x = -90, z = 90, r = 40, s = "ash", tint = { 132, 110, 102 } }, { x = 100, z = 110, r = 36, s = "ash", tint = { 126, 104, 98 } }, { x = 0, y = 12, z = -70, r = 40, s = "ash", tint = { 128, 108, 100 } } },
+      patches = { { x = 0, z = 150, r = 70, s = "ash", tint = { 120, 104, 98 } }, { x = 0, z = -236, r = 22, s = "ash", tint = { 110, 96, 90 } }, { x = -62, z = 90, r = 36, s = "ash", tint = { 112, 96, 92 } }, { x = 66, z = 110, r = 32, s = "ash", tint = { 108, 92, 90 } }, --[[ cpmap2 ]] { x = 0, y = 12, z = -70, r = 40, s = "ash", tint = { 128, 108, 100 } } },
       hall = { rim = { w = 150, s = "rock", face = "wall", tint = { 150, 108, 92 } }, apron = { depth = 520, hold = 0.55, s = "rock", tint = { 150, 108, 94 } } },
     },
   },
@@ -75,14 +79,15 @@ return {
     lava = {
       { -260, -296, -40, -160, 0, flow = { 0.3, 1, 0.35 } }, { 40, -296, 260, -160, 0, flow = { -0.3, 1, 0.35 } },
       { -40, -214, 40, -196, 0, flow = { 1, 0, 0.9 } }, { -40, -296, 40, -262, 0, flow = { 0, 1, 0.4 } },
-      { -260, -160, -150, 200, 0, flow = { 0, 1, 0.25 } }, { 150, -160, 260, 200, 0, flow = { 0, 1, 0.25 } },
+      { -260, -160, -100, 200, 0, flow = { 0, 1, 0.25 } }, { 100, -160, 260, 200, 0, flow = { 0, 1, 0.25 } }, -- cpmap2
       { -200, -320, -140, -296, 110, flow = { 0, 1, 1 } }, { -20, -320, 20, -296, 110, flow = { 0, 1, 1 } }, { 140, -320, 200, -296, 110, flow = { 0, 1, 1 } },
     },
     falls = { { -200, -140, -296, 110, 0, face = 1, reach = 40 }, { -20, 20, -296, 110, 0, face = 1, reach = 26 }, { 140, 200, -296, 110, 0, face = 1, reach = 40 } }, -- polish4: a wider arc (reach 18 / 14 read as flat sheets from the default camera; the feet stay in the lake / the middle pool)
-    vents = { { -100, 0, 120 }, { 90, 0, -40, dark = true }, { -70, 12, -90, dark = true }, { 60, 0, 230 } },
+    vents = { { -70, 0, 120 }, { 80, 0, -40, dark = true }, --[[ cpmap2 ]] { -70, 12, -90, dark = true }, { 60, 0, 230 } },
     embers = 40,
     haze = { 1, 0.36, 0.12, 0.07 },
   },
+  look = { cam = { dist = 235, pitch = 0.6 } }, -- cpmap2: the causeway between its lakes, the falls ahead (it showed 60 u of floor)
   doors = {
     { id = "cave_out", x = 0, y = 0, z = 322, r = 10, to = { room = "plus:cinder_cave3", entry = 2 } },
   },
@@ -93,9 +98,9 @@ return {
   props = {
     { id = "core_box1", model = "t_box_00", x = -40, y = 12, z = -90, f = 0, solid = true },
     { id = "core_box2", model = "t_box_00", x = 0, y = 0, z = -248, f = 180, solid = true },
-    { id = "core_basalt_a", piece = "original3.basalt_rock", x = -140, y = 0, z = 230, f = 20 },
-    { id = "core_basalt_b", piece = "original3.basalt_rock", x = 140, y = 0, z = 240, f = 200 },
-    { id = "core_vent_a", piece = "original3.lava_vent", x = -100, y = 0, z = 120, f = 0 },
+    { id = "core_basalt_a", piece = "original3.basalt_rock", x = -94, y = 0, z = 226, f = 20 }, -- cpmap2
+    { id = "core_basalt_b", piece = "original3.basalt_rock", x = 94, y = 0, z = 222, f = 200 }, -- cpmap2
+    { id = "core_vent_a", piece = "original3.lava_vent", x = -70,y = 0, z = 120, f = 0 },
     { id = "core_vent_b", piece = "original3.lava_vent", x = 60, y = 0, z = 230, f = 0 },
   },
   finds = {

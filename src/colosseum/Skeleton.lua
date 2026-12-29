@@ -106,12 +106,58 @@ local IDENT = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 }
 local Eff = require("src.colosseum.models.HsdEffector") -- models: IK effectors
 local Scl = require("src.colosseum.models.HsdScl") -- models: HSD's parent-scale compensation (0x801A3600 / 0x801A8884)
 S.classicalOnly = false -- models: true = the pre-models classical T * R * S
+local P62 = require("src.colosseum.render.gfx.GfxPose62") -- droid602: cheaper poses, the same numbers
+
+-- droid602: S:_compute with P62.LOCAL: a joint whose nine channel values are its last pose's, under a parent whose scale
+-- did not change, keeps its local matrix (six sines / cosines and up to forty products a joint). kept[i] = the nine values
+-- localM[i] was built from; moved[i] = the joint's scl may differ from the last pose's
+function S:_locals62()
+  local joints, localM, chan, scl, has = self.joints, self.localM, self.chan, self.scl, self.hasScl
+  local kept, moved, skip = self.kept62, self.moved62, self.skip2
+  if not kept or self.classical62 ~= S.classicalOnly then
+    kept, moved = {}, {}
+    for i = 1, self.n do kept[i] = {} end
+    self.kept62, self.moved62, self.classical62 = kept, moved, S.classicalOnly
+  end
+  for i = 1, self.n do
+    local k = kept[i]
+    if skip and skip[i] then k[1] = nil; moved[i] = true
+    else
+      local c = chan[i]
+      local p = joints[i].parent
+      local up = p and p > 0 and p < i
+      local c1, c2, c3, c4, c5, c6, c7, c8, c9 = c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9]
+      local sc = k[1] == nil or k[7] ~= c7 or k[8] ~= c8 or k[9] ~= c9 or (up and moved[p]) or false
+      if sc or k[1] ~= c1 or k[2] ~= c2 or k[3] ~= c3 or k[4] ~= c4 or k[5] ~= c5 or k[6] ~= c6 then
+        local l = localM[i]
+        trs(l, c1, c2, c3, c7, c8, c9, c4, c5, c6)
+        local ps = (up and has[p]) and scl[p] or nil
+        if ps and not S.classicalOnly then Scl.compensate(l, ps) end
+        if sc then has[i] = Scl.scl(joints[i].flags, c7, c8, c9, ps, scl[i]) ~= nil end
+        k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9] = c1, c2, c3, c4, c5, c6, c7, c8, c9
+      end
+      moved[i] = sc
+    end
+  end
+end
 
 function S:_compute()
   local joints, world, localM, chan = self.joints, self.world, self.localM, self.chan
   local scl, has = self.scl, self.hasScl -- models
   if not scl then scl, has = {}, {}; for i = 1, self.n do scl[i] = { 1, 1, 1 } end; self.scl, self.hasScl = scl, has end -- models
-  for i = 1, self.n do
+  local skip = self.skip2 -- fgait2: whole branches a follower's gait places itself this frame (follow/FollowGait; nil otherwise)
+  if P62.LOCAL then -- droid602: (the loop below with its local matrices made above, only where they changed)
+    self:_locals62()
+    for i = 1, self.n do if not (skip and skip[i]) then
+      local p = joints[i].parent
+      local w = p and p > 0 and p < i and world[p]
+      mul34(world[i], w or IDENT, localM[i])
+      if w and joints[i].ikLen and not S.classicalOnly then Eff.place(world[i], w, joints[i].ikLen, has[p] and scl[p][1] or nil) end
+    end end
+    return
+  end
+  self.kept62 = nil -- droid602
+  for i = 1, self.n do if not (skip and skip[i]) then
     local c = chan[i]
     local l = localM[i]
     trs(l, c[1], c[2], c[3], c[7], c[8], c[9], c[4], c[5], c[6])
@@ -126,7 +172,7 @@ function S:_compute()
     if joints[i].ikLen and p and p > 0 and p < i and not S.classicalOnly then -- models: the IK effector's place (HsdEffector, 0x8019DA78)
       Eff.place(world[i], world[p], joints[i].ikLen, has[p] and scl[p][1] or nil)
     end
-  end
+  end end
 end
 
 -- models: after SkeletonIK turned the chains (it rebuilds subtrees as parent x local), put the
@@ -149,6 +195,24 @@ end
 local tmp = {}
 function S:_palette()
   local pal, world, inv = self.pal, self.world, self.invRest
+  if P62.LOCAL then -- droid602: mul34 straight into the palette (the same products and sums; it went through a scratch matrix)
+    local list = self.palette
+    for k = 1, self.np do
+      local j = list[k]
+      local a, b = world[j], inv[j]
+      if a then
+        local o = k * 12
+        local b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12 = b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12]
+        local x, y, z = a[1], a[2], a[3]
+        pal[o - 11], pal[o - 10], pal[o - 9], pal[o - 8] = x * b1 + y * b5 + z * b9, x * b2 + y * b6 + z * b10, x * b3 + y * b7 + z * b11, x * b4 + y * b8 + z * b12 + a[4]
+        x, y, z = a[5], a[6], a[7]
+        pal[o - 7], pal[o - 6], pal[o - 5], pal[o - 4] = x * b1 + y * b5 + z * b9, x * b2 + y * b6 + z * b10, x * b3 + y * b7 + z * b11, x * b4 + y * b8 + z * b12 + a[8]
+        x, y, z = a[9], a[10], a[11]
+        pal[o - 3], pal[o - 2], pal[o - 1], pal[o] = x * b1 + y * b5 + z * b9, x * b2 + y * b6 + z * b10, x * b3 + y * b7 + z * b11, x * b4 + y * b8 + z * b12 + a[12]
+      end
+    end
+    return
+  end
   for k = 1, self.np do
     local j = self.palette[k]
     local w, iv = world[j], inv[j]
@@ -170,15 +234,17 @@ function S:pose(clip, frame)
     c[7], c[8], c[9] = j.s[1], j.s[2], j.s[3]
   end
   if clip then
-    for ji, tracks in pairs(clip.tracks) do
-      local c = chan[ji]
+    local skip = self.skip2 -- fgait2
+    if P62.ON then P62.sample(clip, frame, chan, skip) -- droid602: the same values, each channel's keys walked once
+    else for ji, tracks in pairs(clip.tracks) do
+      local c = not (skip and skip[ji]) and chan[ji]
       if c then
         for ch, tr in pairs(tracks) do
           local v = A.evaluate(tr.keys, frame + tr.start)
           if v and v == v then c[ch] = v end
         end
       end
-    end
+    end end -- droid602
   end
   if self.chanHook then pcall(self.chanHook, self, chan, clip, frame) end -- strength2: a procedural pose over the clip (plus/hm/WesPush34)
   self:_compute()

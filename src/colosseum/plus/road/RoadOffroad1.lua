@@ -674,6 +674,7 @@ end
 function M.colourInstall(s, def, T)
   local seed = (s.seed or 11) + 1900
   local snowK = s.texk or {}
+  local vnoise = require("src.colosseum.plus.polish.FloorTex2").ON and vnoiseN or vnoise -- cpfloor2: colour only - the linear hash drew its patches as squares in rows
   s.colourVar = function(c, x, z, k)
     local b = 0.92 + 0.14 * vnoise(x, z, 820, seed) + 0.04 * (vnoise(x, z, 260, seed + 1) - 0.5)
     local r, g, bb = c[1] * b, c[2] * b, c[3] * b
