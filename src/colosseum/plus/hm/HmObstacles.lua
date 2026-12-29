@@ -35,6 +35,7 @@ M.CELL = 24          -- a STRENGTH push (u)
 M.PUSH_S = 0.35      -- s a push takes / s of walking into a boulder before it moves
 M.REACH = 15         -- u beyond an obstacle's radius that A reaches
 M.FACE_DEG = 55      -- the cone in front of Wes
+M.NPC_FIRST_H2 = true -- pt_h2: a faced person nearer than the obstacle takes A first (false = obstacles always first)
 M.R = { crack = 10, boulder = 10.5, climb = 8, switch = 0, gate = 0, sign = 5, water = 0, deep = 0, shaft = 0, lever = 5, turn = 0, lantern = 3, lift = 0 }
 M.R.ice, M.R.fan, M.R.vent = -1, 7, -1 -- round 11: gyms 5-8 (hm/HmGym11): ice sheets and vents never block by this table, a fan housing does
 M.TURN_S = 0.9       -- s a turntable takes for its quarter turn (round 9)
@@ -631,6 +632,24 @@ function M.pressA(session)
   end
   local o = M.facing(st, p)
   if o and (o.kind == "deep" or o.kind == "shaft") then o = nil end -- (a deep patch is reached on the water only)
+  -- pt_h2 (PLAYTEST-H2F, switch M.NPC_FIRST_H2): a person Wes faces who stands NEARER than the obstacle is talked to
+  -- first. Played: at WHIT (Pyrite, 18,224) A from the south read the braked ore cart's look - its 12 u footprint box
+  -- (GymMech14 rider, 0..24 x 226..250) was 12 u ahead inside the cone while WHIT stood 6 u away - and I3 never started.
+  if o and M.NPC_FIRST_H2 then
+    local okN, n = pcall(function() return f.events and f.events.facingNpc and f.events:facingNpc() end)
+    if okN and n and n.x and n.z then
+      local dn = sqrt((n.x - p.x) ^ 2 + (n.z - p.z) ^ 2) - (n.radius or 4)
+      local doo
+      local s = o.p14box or ((o.kind == "gate" or o.kind == "climb" or o.kind == "turn") and (shapeOf(o) or { o.x - 20, o.z - 4, o.x + 20, o.z + 4 }))
+      if s then
+        local cx, cz = math.max(s[1], math.min(s[3], p.x)), math.max(s[2], math.min(s[4], p.z))
+        doo = sqrt((cx - p.x) ^ 2 + (cz - p.z) ^ 2)
+      else
+        doo = sqrt((o.x - p.x) ^ 2 + (o.z - p.z) ^ 2) - (M.R[o.kind] or 8)
+      end
+      if dn < doo then M.stats.npcFirst = (M.stats.npcFirst or 0) + 1; return false end
+    end
+  end
   if o then
     if o.kind == "boulder" and (st.strength or o.def.free) then -- cpmine5: a `free` boulder (loose rubble, an ore cart on rails) moves by hand, no HM
       if not o.move and not M.push(st, o, p.facing) then pcall(require("src.colosseum.plus.hm.Strength34").stuck, session, f, st, o) end -- strength34: a stuck boulder offers the reset

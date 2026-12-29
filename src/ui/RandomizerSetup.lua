@@ -305,7 +305,7 @@ function RandomizerSetup:draw()
     else
       local locked = self:locked(r)
       local color = locked and C.dim or C.ink
-      if i == self.index then style:text(">", L.margin - 2, y, C.ink) end
+      if i == self.index then style:cursor(L.margin - 2, y, C.ink) end -- coordfix i419
       local v = self:value(r)
       local vx = W - L.margin - 4 - style:width(v)
       if r.key == "seedcode" and v ~= "" and vx < L.margin + 6 + style:width(r.label) + 4 then -- onlmods3: a narrow screen shows the code in place of the label

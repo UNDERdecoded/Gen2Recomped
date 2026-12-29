@@ -381,7 +381,14 @@ function Atlas.uv(atlas, id)
   end
   local c = atlas.cols
   local x, y = (slot % c) * 16, math.floor(slot / c) * 16
-  return x / atlas.width, y / atlas.height, (x + 16) / atlas.width, (y + 16) / atlas.height
+  -- flick2: a cell's UVs sat exactly on its borders, so a fragment whose centre fell on a tile edge (nearest filter)
+  -- could fetch the NEIGHBOUR cell's texel; a transparent one is discarded (shader t.a < 0.5) and the black clear
+  -- showed through: a 1 px black line along a whole tile row / column for one frame as the camera moved (probe
+  -- gfx/flick2 e5: Oldale PC row 388). Pulled in by UV_INSET texels - far below one texel, so no texel moves.
+  local k = Atlas.SEAM_INSET2 and Atlas.UV_INSET or 0
+  return (x + k) / atlas.width, (y + k) / atlas.height, (x + 16 - k) / atlas.width, (y + 16 - k) / atlas.height
 end
+Atlas.SEAM_INSET2 = true -- flick2: false = the cell borders as before
+Atlas.UV_INSET = 1 / 64  -- flick2: texels
 
 return Atlas

@@ -134,6 +134,29 @@ function M:forget(index)
   return G3.forget(self, index)
 end
 
+-- -- g345learn1: THE MOVE LEARNED INTO A FREE SLOT, in the cartridge's words
+-- (a TM / HM, a Rare Candy, an evolution's move, a level-up in a battle): the
+-- same "learned" line this screen ends on -- the party bank in the field
+-- (Platinum 453 line 61, HGSS 300 line 62), the battle bank in a battle
+-- (368 / 197 line 1202). nil off a Gen 4 cache or with no line in it, so the
+-- caller keeps its own; reached through Gen5MoveLearnMenu.learnedLine, which
+-- every free-slot caller already asks. G345LEARN1=0 = nil (the old line).
+function M.learnedLine(game, monName, moveName, battle)
+  if os.getenv("G345LEARN1") == "0" then return nil end
+  local data = game and game.data
+  local gen4 = data and data.isGen4Cache
+  if not gen4 then
+    local okV, V = pcall(require, "src.core.GameVersion")
+    gen4 = okV and V.generation and V.get and V.generation(V.get()) == 4
+  end
+  if not gen4 then return nil end
+  local o = setmetatable({ game = game, family = family(data), battle = battle and true or false }, M)
+  o.monName = function() return tostring(monName) end
+  o.moveName = function() return tostring(moveName) end
+  local okR, s = pcall(o.romText, o, "learned")
+  return (okR and type(s) == "string" and s ~= "") and s or nil
+end
+
 function M:finish(learned)
   local TextBox = require("src.render.TextBox")
   local game = self.game

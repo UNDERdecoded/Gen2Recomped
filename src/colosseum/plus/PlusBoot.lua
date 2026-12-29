@@ -123,6 +123,7 @@ function S:update(dt)
   self.field:update(dt)
   pcall(function() require("src.colosseum.plus.ux.InputWatch1").tick(self, f, dt) end) -- cpflow1: input locked with nothing running -> logged (+ a dev-view toast), plus/ux/InputWatch1
   pcall(function() require("src.colosseum.plus.ux.QuestMarkers").tick(self, f, dt) end) -- plusux1: side-quest markers (plus/ux/QuestMarkers)
+  do local okQB, eQB = pcall(function() require("src.colosseum.plus.ux.QuestBeacon").tick(self, f, dt) end); if not okQB then self.beaconError = tostring(eQB) end end -- qmark1: the tracked quest's waypoint (plus/ux/QuestBeacon)
   -- round 4: the open-road test patch (a + room with `road =`: road/RoadPatch swaps terrain, collision, sky, the bike)
   do local okR, eR = pcall(require("src.colosseum.plus.road.RoadPatch").tick, self, f, dt); if not okR then self.roadError = tostring(eR) end end
   -- round 7: original-geometry rooms (`ground =`, hm/HmGround: gym halls, the HM test canyon / cave)
@@ -154,6 +155,7 @@ end
 
 function S:draw()
   self.field:draw()
+  do local QB = package.loaded["src.colosseum.plus.ux.QuestBeacon"]; if QB then pcall(QB.draw, self) end end -- qmark1: the tracked quest's waypoint over the finished field frame (through walls / ground)
   do
     local f = self.field:field()
     if f then pcall(require("src.colosseum.plus.PlusJournal").draw, self, f, f:layout()) end

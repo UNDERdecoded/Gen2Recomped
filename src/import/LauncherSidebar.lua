@@ -1727,7 +1727,7 @@ function Sidebar.install(RI)
   -- one played (or the override / video / nothing the settings ask for)
   function RI:_sbBackdropWant()
     local opts = options(self)
-    local mode = opts.launcherBackground or "game"
+    local mode = opts.launcherBackground or "off" -- coordfix bgoff: no game menu behind the launcher unless the player turns it on
     if mode == "off" then return nil end
     if mode == "video" then return "video" end
     -- the backdrop boots a POKEMON game's main menu; a Zelda one has none
@@ -1912,7 +1912,8 @@ function Sidebar.install(RI)
       add({ kind = "action", label = "SYNC ALL SAVES", value = "SYNC NOW", action = "sbCloudSyncAll" })
   end
 
-  Sidebar.DEFAULTS = { launcherLayout = "sidebar", launcherBackground = "game", launcherBgMusic = "on",
+  -- coordfix bgoff: the background (a game's main menu running behind the launcher) is off by default
+  Sidebar.DEFAULTS = { launcherLayout = "sidebar", launcherBackground = "off", launcherBgMusic = "on",
                        cloudFolder = "off", cloudService = "folder" }
 
   local origRows = RI._launcherSettingsRows

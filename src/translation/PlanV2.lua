@@ -81,9 +81,64 @@ function P.hasWords(s)
 end
 -- a model output that is clearly not a translation: one character repeated
 -- ("???????..."), or far longer than anything the source could become
+-- small1: the longest run of one unit (1-6 characters, by character, not by
+-- byte) repeated back to back, spaces left out and Latin case folded:
+-- "¡¡¡¡¡ ¡¡¡" -> 8 (unit "¡"), "いやいやいや…" -> the "いや" count.
+-- Returns the longest run's repeats and unit length in characters, then a
+-- table {[L]=most repeats of any L-character unit}.
+function P.loopRepeat(text)
+ local cs={}
+ -- (an ellipsis character counts as its three dots: "…" in the source, "......" from the model is no loop)
+ local t=tostring(text or ""):gsub("\226\128\166","..."):gsub("\226\128\165",".."):gsub("\226\139\175","...")
+ for c in t:gmatch(CHAR)do
+  if not c:match("^%s$") then cs[#cs+1]=(#c==1) and c:lower() or c end
+ end
+ local n=#cs
+ local best,bestL,byL=1,1,{}
+ for L=1,6 do
+  byL[L]=1
+  local i=1
+  while i+L<=n do
+   local rep=1
+   local j=i+L
+   while j+L-1<=n do
+    local same=true
+    for k=0,L-1 do if cs[j+k]~=cs[i+k] then same=false break end end
+    if not same then break end
+    rep=rep+1;j=j+L
+   end
+   if rep>byL[L] then byL[L]=rep end
+   if rep>best then best,bestL=rep,L end
+   if rep>1 then i=i+(rep-1)*L else i=i+1 end
+  end
+ end
+ return best,bestL,byL
+end
+-- small1: a model stuck in a loop.  One character 5+ times or a longer unit
+-- 4+ times, unless the source repeats as much itself ("Zzzzz", "Hahahaha",
+-- "......" stay fine).  Every model's output passes restore() -> here, so a
+-- caught loop gives the paragraph back in English.
+-- P.SMALL1 = false (or TRANSLATE_SMALL1=0): only the old byte test.
+P.SMALL1=os.getenv("TRANSLATE_SMALL1")~="0"
+function P.looped(text,source)
+ local _,_,byL=P.loopRepeat(text)
+ local srep=nil
+ for L=1,6 do
+  local rep=byL[L] or 1
+  local need=(L==1) and 5 or 4
+  if rep>=need then
+   srep=srep or P.loopRepeat(source or "")
+   if srep<3 then srep=1 end -- (a doubled letter, "see", is no repeat in the source)
+   local allowed=(srep<=1) and need-1 or math.max(need-1,srep*2+2)
+   if rep>allowed then return true end
+  end
+ end
+ return false
+end
 function P.degenerate(text,source)
  local run=text:match("([^%s])%1%1%1%1%1%1%1%1%1")
  if run and not source:find(run:rep(10),1,true) then return true end
+ if P.SMALL1 and P.looped(text,source) then return true end      -- small1
  return ulen(text)>ulen(source)*4+20
 end
 local STICK={["、"]=true,["。"]=true,["！"]=true,["？"]=true,["」"]=true,["』"]=true,["）"]=true,["ー"]=true,

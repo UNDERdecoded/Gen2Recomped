@@ -23,6 +23,7 @@ local Draw = require("src.colosseum.render.Ps35Draw")
 local M = {}
 M.ROOT = 0
 M.stats = { journeys = 0, particles = 0, drawn = 0, ms = 0 }
+M.NEAR_FADE = true -- flick1: the dust fades out as it nears the camera (render/Ps35Draw.nearFade); false = as before
 
 local function doc(f)
   return require("src.colosseum.battle.Ps35Battle").doc(f)
@@ -85,7 +86,7 @@ function M.attach(j, f)
     if ui then
       g.push("all")
       g.setDepthMode()
-      Draw.draw(e.sys, project, e.groups, function(file) return ui:image(file) end, { world = world })
+      Draw.draw(e.sys, project, e.groups, function(file) return ui:image(file) end, { world = world, nearFade = M.NEAR_FADE and ch or nil }) -- flick1: + nearFade (the view height: render/Ps35Draw.nearFade - COLOSSEUM+'s chase camera rides into this dust)
       g.pop()
     end
     M.stats.ms = (love.timer.getTime() - t0) * 1000

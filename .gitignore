@@ -153,6 +153,8 @@ mobile/ios/bundle_id.local
 !/tests/runmodes_test.lua
 !/tests/firered_launcher_driver.lua
 /mods/*
+# the deprecated gen2recomped-online mod (id gen2online): never committed, even if /mods/* changes
+/mods/gen2recomped-online/
 /Claude outputs/*
 # Screenshots rendered from a ROM are never committed.
 /docs/images/

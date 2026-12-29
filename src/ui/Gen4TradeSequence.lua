@@ -2004,7 +2004,26 @@ function Screen:draw()
 
   local SS = require("src.ui.SecondScreen")
   local dual = SS.mode and SS.mode(self.game) ~= "off" and SS.draw
+  -- -- g345learn1: in SWAP (one screen, the default without a panel) SS.draw
+  -- puts the bottom engine at (0, 0) over the top one, so the whole trade
+  -- (send-off, tube, fly-by, reveal) was covered by the bottom screen's
+  -- picture. As Gen4SpearPillarCutscene / Gen4EvolutionState (g4stone1): a
+  -- second screen only where it has a panel of its own; in SWAP the raised
+  -- bottom screen is shown INSTEAD of the top. G345LEARN1=0 = the old gate.
+  -- One screen shows the MAIN engine whichever DS screen `disp` puts it on
+  -- (the 3D, the Pokemon and the message window: the send-off's are on the
+  -- cartridge's bottom screen, the receive's on its top), as "off" always
+  -- did; swapped to the bottom screen it shows the sub engine.
+  local swapUp = false
+  if dual and os.getenv("G345LEARN1") ~= "0" then
+    local mode = SS.mode(self.game)
+    if not (SS.separateMode and SS.separateMode(mode)) then
+      dual = false
+      swapUp = mode == "swap" and SS.raised and SS.raised(self.game) or false
+    end
+  end
   local top = dual and self:topEngine() or "main"
+  if swapUp then top = "sub" end -- g345learn1
   local bottom = top == "main" and "sub" or "main"
   g.setColor(1, 1, 1, 1)
   drawLayer(self.canvases[top], self.bright[top], false)

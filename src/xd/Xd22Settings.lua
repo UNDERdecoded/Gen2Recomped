@@ -140,6 +140,7 @@ M.NOT_IN_XD = {
   ambVol = "XD plays no room ambience loops (Colosseum's native 105 bus has no XD caller)",
   questMarkers = "HEART OF ORRE side quests only", -- cprename1
   objectIcons = "HEART OF ORRE field objects only (levers, valves, HM obstacles)", -- cprename1
+  questBeacon = "HEART OF ORRE tracked quests only (XD has no quest tracking)", -- qmark1
   snagList = "the Colosseum P*DA's SNAG LIST (XD's P*DA has the Shadow Monitor instead)",
   -- shinyOdds: shown in XD since xdrun1 (src/xd/XdRun: Shadow / POKe SPOT / starter rolls through runmodes/Shiny1) -- xdrun1
   dayCycle = "HEART OF ORRE day / night only (plus/daynight/DayClock)", -- daynight2 -- cprename1

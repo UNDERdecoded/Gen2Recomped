@@ -108,7 +108,10 @@ function Service.update()
    if not msg then break end
    local event=Json.decode(msg)
    Service.progress=event.kind=="progress" and event or nil
-   if event.kind=="done" and event.noop then
+   if event.kind=="done" and event.bigInstalled then -- -- tr3
+    Service.status="complete";Service.message="Bigger translation model installed: "..tostring(event.bigInstalled)..". Translate a game again to use it."
+    Service.thread=nil;Service.progress={done=1,total=1,phase="complete"}
+   elseif event.kind=="done" and event.noop then
     -- every string was already cached: nothing was translated, so say nothing
     Service.status="idle";Service.message=nil;Service.progress=nil;Service.thread=nil
    elseif event.kind=="done" then
@@ -132,6 +135,7 @@ function Service.update()
  if Service.notBefore and love.timer.getTime()<Service.notBefore then return end
  local job=table.remove(Service.queue,1)
  if not job then return end
+ if job.version=="bigmodel" then return Service._startBigInstall(job) end -- -- tr3
  local target,source=Languages.resolve(job.options,job.version)
  if job.version=="launcher"then target=job.options.launcherLanguage or "en";source="en"end
  if job.version=="launcher" and target=="en"then return end
@@ -154,6 +158,8 @@ function Service.update()
   end
  end
  love.filesystem.createDirectory("translations/fonts")
+ -- -- tr3: the worker skips lines a pack covers; it reads the compiled layer only
+ if job.version~="launcher" then pcall(function() require("src.translation.Packs").compile(job.version,target) end) end
  local font,url=Languages.font(target)
  -- "checking" until the worker reports real work: a job whose strings are all
  -- cached ends without ever showing progress
@@ -169,13 +175,43 @@ function Service.update()
    hardware=job.options.translationHardware or "auto",
    android=android,bridge=android and type(love.system.translateOffline)=="function",
    cachePath=path(job.version,source,target),font=font,fontUrl=url,
+   version=job.version, -- -- tr2: the worker skips lines a higher layer (official) has
+   -- -- tr3: the optional bigger model (nil unless installed and not switched off)
+   big=(not android and job.version~="launcher") and (function() local ok,b=pcall(function() return require("src.translation.BigModel").request(job.options,source,target,love.filesystem.getSaveDirectory()) end);return ok and b or nil end)() or nil,
    helper=love.filesystem.getSourceBaseDirectory().."/translation/rom-translate"..
      (love.system.getOS()=="Windows" and ".exe" or "")}))
+end
+-- -- tr3: download + install the bigger model the player confirmed in the
+-- launcher (BigModel.CANDIDATES entry with an approved url + sha256); the
+-- desktop helper does the fetch, checks the hash and unpacks it
+function Service.enqueueBigModel(candidate)
+ local BigModel=require("src.translation.BigModel")
+ if not (candidate and BigModel.downloadable(candidate) and BigModel.supported()) then return false end
+ for _,job in ipairs(Service.queue)do if job.version=="bigmodel"then return true end end
+ Service.queue[#Service.queue+1]={version="bigmodel",candidate=candidate,options={}}
+ return true
+end
+function Service._startBigInstall(job)
+ local c=job.candidate
+ Service.version="bigmodel";Service.status="working";Service.progress=nil
+ Service.message="Downloading "..tostring(c.name)
+ Service.channel=love.thread.getChannel("rom.translation.progress");Service.channel:clear()
+ love.thread.getChannel("rom.translation.stop"):clear();Service.bridgeJob=nil
+ love.filesystem.createDirectory(require("src.translation.BigModel").ROOT)
+ Service.thread=love.thread.newThread("src/translation/worker.lua")
+ Service.thread:start(Json.encode({installBig={id=c.id,name=c.name,family=c.family,url=c.url,sha256=c.sha256,bytes=c.approxBytes},
+   helper=love.filesystem.getSourceBaseDirectory().."/translation/rom-translate"..(love.system.getOS()=="Windows" and ".exe" or "")}))
 end
 function Service.install(data,version,options)
  Service.launcherActive=false
  local target,source=Languages.resolve(options,version)
  Service.catalog=target~="original" and readCache(version,source,target) or {}
+ -- -- tr2: official lines from the player's own localized copy (and later
+ -- packs) go on top of the machine's: official > pack > machine
+ if target~="original" then
+  pcall(function() require("src.translation.Packs").compile(version,target) end) -- -- tr3: packs dropped in since the last run
+  Service.catalog,Service.layerCounts=require("src.translation.Layers").build(version,source,target,Service.catalog)
+ end
  Service.language=target
  if not require("src.translation.UnicodeFont").configure(target) then
   Service.catalog={};return

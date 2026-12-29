@@ -178,10 +178,16 @@ local function byId(list, id) for _, e in ipairs(list or {}) do if e.id == id th
 function M.apply(c)
   if M.OFF or type(c) ~= "table" or type(c.rooms) ~= "table" then return false end
   M.installZones()
+  -- cpqmem1 (round 2): "placed" is per room record (weak keys), not a flag on the module's STONES spec: each HEART OF ORRE
+  -- launch loads a NEW content catalog, so a relaunch in the same run got no stones / triggers / finds, and the spec's
+  -- s._placed = room kept the FIRST launch's whole catalog (~57 MB) for good. Switch: CPQMEM1=0 = the old flag.
+  local perRoom = M.PLACED_PER_ROOM ~= false and os.getenv("CPQMEM1") ~= "0"
+  if perRoom and not M._placedIn then M._placedIn = setmetatable({}, { __mode = "k" }) end
   for _, s in ipairs(M.STONES) do
     local room = c.rooms[s.road]
     local seg = room and room.segment
-    if type(seg) == "table" and not s._placed then
+    local done = (perRoom and room and M._placedIn[room] and M._placedIn[room][s.id]) or (not perRoom and s._placed) -- cpqmem1
+    if type(seg) == "table" and not done then
       seg.decor = seg.decor or {}
       seg.decor.place = seg.decor.place or {}
       for _, p in ipairs(M.PIECE) do
@@ -196,7 +202,7 @@ function M.apply(c)
       if not byId(room.finds, M.findId(s)) then
         room.finds[#room.finds + 1] = { id = M.findId(s), x = s.find.x, z = s.find.z, item = s.find.item, n = s.find.n or 1, hidden = true, gstone = s.id }
       end
-      s._placed = room
+      if perRoom then M._placedIn[room] = M._placedIn[room] or {}; M._placedIn[room][s.id] = true else s._placed = room end -- cpqmem1
       M.stats.stones = M.stats.stones + 1
     end
   end

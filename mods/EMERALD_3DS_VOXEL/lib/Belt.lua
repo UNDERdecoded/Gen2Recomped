@@ -39,6 +39,20 @@ local SIDE = 5                -- VOXEL_RELIEF_SIDE
 function Belt.on() return os.getenv("E3DS_BELT28") ~= "0" end
 function Belt.followsEdge() return os.getenv("E3DS_BORDEREDGE28") ~= "0" end
 
+-- e3dsin1: a room (voxel_world.c: indoor = MAP_TYPE_INDOOR || MAP_TYPE_SECRET_BASE).
+-- The engine's map data names the types without the prefix ("INDOOR",
+-- "SECRET_BASE"), so the old test never matched: every room got the belt,
+-- its black border blocks stood round it at the edge's level -- a black
+-- wall south of the room over its front rows, and black blocks through the
+-- side walls (flickering where their faces met).  Upstream: no belt indoors.
+-- Belt.E3DSIN1 = false (or E3DS_IN1=0): the old test.
+Belt.E3DSIN1 = os.getenv("E3DS_IN1") ~= "0"
+function Belt.indoorType(t)
+  if t == "MAP_TYPE_INDOOR" or t == "MAP_TYPE_SECRET_BASE" then return true end
+  if not Belt.E3DSIN1 then return false end
+  return t == "INDOOR" or t == "SECRET_BASE"
+end
+
 -- ------------------------------------------------------------ the world --
 
 local function u16(s, o) return s:byte(o + 1) + s:byte(o + 2) * 256 end
@@ -62,7 +76,7 @@ function Belt.world(list, hooks)
     W.insts[i] = {
       inst = inst, x = e.ox or 0, y = e.oy or 0, w = inst.width or 0, h = inst.height or 0,
       layout = layout, id = g and (tonumber(g) * 256 + tonumber(n)) or 65535,
-      indoor = def.mapType == "MAP_TYPE_INDOOR" or def.mapType == "MAP_TYPE_SECRET_BASE",
+      indoor = Belt.indoorType(def.mapType),                         -- e3dsin1 (was the MAP_TYPE_ names only)
       prim = L.primary, sec = L.secondary, border = border,
       -- (Lua places a neighbour at its base plus the seam's dy / dz: its
       -- VoxelRelief_Base in the current map's frame, per axis)

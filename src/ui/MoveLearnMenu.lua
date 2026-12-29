@@ -42,11 +42,40 @@ local function gen2ItemHMs(game)
   return any and out or nil
 end
 
+-- -- g345learn1: GEN 4 AND 5 have no constants.machines either, and their
+-- moves are NUMBERS -- so the name list below never matched one and an HM
+-- (CUT = 15 ...) could be forgotten on Platinum, HGSS and Black / White.
+--   Black / White: items carry machine = { hm = true, move = n } (HM01-06)
+--   Platinum / HGSS: constants.tmhmMoves is sTMHMMoves, 92 TMs then 8 HMs
+-- G345LEARN1=0 = the old name list.
+local function gen45HMs(game)
+  if os.getenv("G345LEARN1") == "0" then return nil end
+  local okV, V = pcall(require, "src.core.GameVersion")
+  local gen = okV and V.generation and V.get and V.generation(V.get())
+  if gen ~= 4 and gen ~= 5 then return nil end
+  local data = game.data
+  local out, any = {}, false
+  for _, def in pairs(data.items or {}) do
+    local m = type(def) == "table" and def.machine
+    if type(m) == "table" and (m.hm == true or m.kind == "HM") and m.move then
+      out[m.move] = true
+      any = true
+    end
+  end
+  local list = data.constants and data.constants.tmhmMoves
+  if not any and type(list) == "table" and #list == 100 then
+    for i = 93, 100 do
+      if list[i] then out[list[i]] = true; any = true end
+    end
+  end
+  return any and out or nil
+end
+
 local function hmMoves(game)
   local machines = game and game.data and game.data.constants
                    and game.data.constants.machines
   if type(machines) ~= "table" then
-    return (game and game.data and gen2ItemHMs(game)) or HM_MOVES
+    return (game and game.data and (gen2ItemHMs(game) or gen45HMs(game))) or HM_MOVES -- g345learn1
   end
   local out, any = {}, false
   for _, entry in pairs(machines) do

@@ -17,6 +17,28 @@ local Ps = require("src.colosseum.Ps35")
 local M = {}
 M.stats = { drawn = 0, noImage = 0 }
 
+-- flick1 (USER BUG 2026-12-28 "black flickering ... driving"): THE NEAR-CAMERA FADE. A camera-facing quad is sized
+-- size / depth, so a particle flying at the camera grows without bound and, the frame after, is behind it and gone:
+-- COLOSSEUM+'s chase camera rides behind the bike and the journey's dust jet (field/Bike35) streams back into it - one
+-- frame covered by a dust quad bigger than the screen (2.5-6.5 % darker, 10-26 times a minute at speed), then none.
+-- A caller that opts in (opts.nearFade = its view height in pixels) gets each particle's alpha faded out while its
+-- quad grows from FADE_FROM to FADE_TO view heights (gone past FADE_TO), so it thins away over several frames as it
+-- nears the camera instead of popping. Opt-in only (the battles' deliberate screen-filling effects keep theirs).
+M.NEAR_FADE = true -- flick1: false = the old draw (no fade) for every caller
+M.FADE_FROM = 0.5
+M.FADE_TO = 2.0
+M.stats.nearFaded, M.stats.nearCulled = 0, 0
+-- the alpha factor for a quad `side` pixels high in a view `viewH` pixels high (1 = untouched, 0 = not drawn)
+function M.nearFade(side, viewH)
+  if not M.NEAR_FADE or not viewH or viewH <= 0 then return 1 end
+  local cov = side / viewH
+  if cov <= M.FADE_FROM then return 1 end
+  if cov >= M.FADE_TO then M.stats.nearCulled = M.stats.nearCulled + 1; return 0 end
+  M.stats.nearFaded = M.stats.nearFaded + 1
+  local u = (M.FADE_TO - cov) / (M.FADE_TO - M.FADE_FROM)
+  return u * u * (3 - 2 * u) -- smoothstep: no kink where the fade starts
+end -- flick1
+
 -- project(x, y, z) -> sx, sy (pixels) or nil; groups[texGroup + 1] = { frames = { file... } };
 -- image(file) -> a love Image; world(p) -> x, y, z (default p.x, p.y, p.z)
 function M.draw(sys, project, groups, image, opts)
@@ -45,9 +67,10 @@ function M.draw(sys, project, groups, image, opts)
     local frames = grp and grp.frames
     local file = frames and #frames > 0 and frames[math.min(#frames, (p.pose or 0) + 1)]
     local img = file and image(file)
-    if img and e.px > 0.2 then
+    local nf = (img and e.px > 0.2 and opts.nearFade) and M.nearFade(e.px * 2, opts.nearFade) or 1 -- flick1
+    if img and e.px > 0.2 and nf > 0 then -- flick1: + nf
       local r, gg, b, a = Ps.colour(p)
-      g.setColor(r, gg, b, a)
+      g.setColor(r, gg, b, a * nf) -- flick1: * nf
       local w, h = img:getWidth(), img:getHeight()
       local sz = e.px * 2
       g.draw(img, e.sx, e.sy, p.rot or 0, (p.flipS and -1 or 1) * sz / w, (p.flipT and -1 or 1) * sz / h, w / 2, h / 2)

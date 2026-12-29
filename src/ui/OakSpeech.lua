@@ -673,8 +673,10 @@ function OakSpeech:runStep(step)
     self.picTrueColor = self.demoTrueColor
     self:revealPic("wipe", function()
       Sound.playCry(self.game.data, self.demoSpecies)
+      -- coordfix i419: Strings() translates a source TEXT, so a symbol name went
+      -- to the screen as "_OakSpeechText2A"; read the game's own line instead
       local text = step.textKey and self:stepText(step)
-                   or Strings("_OakSpeechText2A")
+                   or textOr(self.game, "_OakSpeechText2A")
       self:sayText(text, function() self:advance() end)
     end)
   elseif kind == "name" then

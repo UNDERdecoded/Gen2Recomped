@@ -1052,7 +1052,8 @@ function System:draw(originX, originY, drawTexture)
                 (originY or 0) + (p.by or 0) - p.y * U, p.scaleX or p.scale,
                 p.scaleY or p.scale, p.alpha,
                 ((p.rotation or 0) % 65536) * 2 * math.pi / 65536,
-                modulate(p.colour, p.emitterColour), p.tileS, p.tileT)
+                modulate(p.colour, p.emitterColour), p.tileS, p.tileT,
+                p) -- -- g5evo4: the particle itself (velocity for directional billboards); callers may ignore it
     drawn = drawn + 1
   end
   return drawn

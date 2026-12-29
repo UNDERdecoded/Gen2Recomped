@@ -7,7 +7,8 @@ return {
   room = "M2_out",
   npcs = {
     -- townfit1: the well group moved ~24 u north-east: its ring / bucket stood on LQ12's WINDING HOUSE corner and winch (68,222)
-    { id = "e4_gret", char = 53, x = 98, y = 0, z = 204, f = 0, talk = "e4.well_pyrite", name = "e4.gret_name", when = OPEN },
+    { id = "e4_gret", char = 53, x = 87, y = 0, z = 207, f = 0, -- phwall1: 98,204 -> 87,207 (4 u inside a wall: the wallin audit)
+ talk = "e4.well_pyrite", name = "e4.gret_name", when = OPEN },
   },
   props = {
     -- the old well: a ring of flat stones, a dry bucket; KESSIT DRILLING's line: its collar post and the pipe running east

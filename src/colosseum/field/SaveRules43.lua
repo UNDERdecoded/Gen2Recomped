@@ -103,23 +103,50 @@ function M.track(scripts)
   local s = st(scripts)
   if s.vm ~= vm then s.vm, s.ref, s.inSeq, s.dirtyVm = vm, copy(vm.globals), false, nil end
   if s.dirtyVm == vm then return end
-  if M.sequenceThread(vm) then s.inSeq = true; return end
+  if M.sequenceThread(vm) then
+    if not s.inSeq and M.SG() then s.fc0 = M.SG().flagCount(scripts.flags) end -- s1res1: story-flag changes so far
+    s.inSeq = true; return
+  end
   if s.inSeq then
+    local SG = M.SG() -- s1res1: field/ScratchGlobals1 (switch SG.ON, env S1RES1=0 = off)
+    local differs = M.differs(s.ref, vm.globals)
+    local okSG, retry = false, false -- s1res1
+    if differs and SG then local _; okSG, _, retry = SG.accept(vm, s.ref, vm.globals) end -- s1res1
+    if retry then return end -- s1res1: the scene's function hasn't returned yet - still "sequence end", asked again next frame
     s.inSeq = false
-    if M.differs(s.ref, vm.globals) then
+    local flagged = SG and s.fc0 ~= nil and SG.flagCount(scripts.flags) ~= s.fc0 -- s1res1
+    s.fc0 = nil -- s1res1
+    if differs then
+      if okSG then -- s1res1: only the scene's own scratch globals changed
+        M.stats.resumed = (M.stats.resumed or 0) + 1
+      else
       s.dirtyVm = vm
       M.stats.sequences = M.stats.sequences + 1
       return
+      end -- s1res1
     end
+    -- s1res1: the sequence set story flags and left the room in order: an automatic save lands once at rest (a quit right
+    -- after the scene keeps it; before, nothing asked for a save until the next room entry / battle / purchase)
+    if flagged and SG.SAVE_AFTER and scripts.shop and scripts.shop.save and not M.autosaveOff() then s.pending = true; SG.stats.saves = SG.stats.saves + 1 end
   end
   s.ref = copy(vm.globals)
+end
+
+-- s1res1: the scratch-global judge (nil when off)
+function M.SG()
+  local ok, m = pcall(require, "src.colosseum.field.ScratchGlobals1")
+  if ok and type(m) == "table" and m.ON then return m end
+  return nil
 end
 
 -- a talk / plane function is about to start (its first step runs at once)
 function M.beginSequence(scripts)
   M.track(scripts)
   local s = st(scripts)
-  if s.vm == scripts.vm then s.inSeq = true end
+  if s.vm == scripts.vm then
+    if not s.inSeq and M.SG() then s.fc0 = M.SG().flagCount(scripts.flags) end -- s1res1
+    s.inSeq = true
+  end
 end
 
 -- fixcore1: the OPTIONS row AUTOSAVE (ColoOptionsSettings "autosave", default ON); OFF = only the game's own saves

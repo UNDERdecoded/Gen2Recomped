@@ -8,6 +8,7 @@ return {
   npcs = {
     { id = "dnr_phenac_mart_g1", char = 80, x = -62, y = 0, z = 68, f = 90, trainer = "dnraid.pm_g1", sight = 60, name = "dnraid.lookout_name", when = RAID },
     { id = "dnr_phenac_mart_g2", char = 81, x = -62, y = 0, z = 116, f = 90, trainer = "dnraid.pm_g2", sight = 60, name = "dnraid.lookout_name", when = RAID },
-    { id = "dnr_phenac_mart_witness", char = 13, x = -14, y = 0, z = 100, f = 270, talk = "dnraid.witness_pm", name = "dnraid.witness_pm_name", when = RAID },
+    { id = "dnr_phenac_mart_witness", char = 13, x = -5, y = 0, z = 100, f = 270, -- phwall1: -14,100 -> -5,100 (1 u into a wall: the wallin audit)
+ talk = "dnraid.witness_pm", name = "dnraid.witness_pm_name", when = RAID },
   },
 }

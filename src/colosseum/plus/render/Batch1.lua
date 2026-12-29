@@ -120,7 +120,8 @@ M._source = source
 -- is baked into its vertices (M.UVBAKE), minus uvScale / uvOffset (the batch part draws with { 1, 1 } / { 0, 0 })
 M.UVBAKE = true
 local SKIP = { first = true, count = true, centroid = true, depth = true, src = true, _maStamp = true, _maRest = true,
-  c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, _p3 = true, sorted = true, sky23 = true }
+  c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, _p3 = true, sorted = true, sky23 = true,
+  dome1 = true } -- sky1: Sky23's dome measure (model space) is not render state
 local function valKey(v)
   local t = type(v)
   if t == "number" then return ("%.5g"):format(v) end

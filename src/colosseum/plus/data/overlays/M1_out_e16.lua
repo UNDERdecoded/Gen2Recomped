@@ -9,7 +9,8 @@ return {
   npcs = {
     { id = "e16_linde", char = 53, x = -62, y = 0, z = 152, f = 0, talk = "e16.talk_linde", name = "e16.linde_name", when = OPEN },
     -- the SURVEY CLERK keeps the board (A: the SQ54 menu - REPORT, TASKS, TODAY)
-    { id = "e16_clerk", char = 55, x = -82, y = 0, z = 134, f = 0, talk = "sq54.board", name = "sq54.clerk_name", when = OPEN },
+    { id = "e16_clerk", char = 55, x = -70, y = 0, z = 134, f = 0, -- phwall1: -82,134 -> -70,134 (3 u inside a wall: the wallin audit)
+ talk = "sq54.board", name = "sq54.clerk_name", when = OPEN },
   },
   triggers = {
     { id = "e16_bench_at_phenac", x = -66, y = 0, z = 212, w = 16, d = 12, h = 30, script = "e16.bench_phenac", when = OPEN, uxHint = "clue" },

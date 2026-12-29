@@ -116,6 +116,21 @@ function Glossary.read(target)
   return nil
 end
 
+-- -- tr2: the glossary the machine pass protects, lowest first:
+-- the hand-made Gen 1/2 list (GlossaryHand, needs official spellings) <
+-- PokeAPI's tables (`base`) < the names read from the player's own official
+-- localized copy (`official`, Official.names).
+function Glossary.combine(target, base, official)
+  local terms = {}
+  local okH, Hand = pcall(require, "src.translation.GlossaryHand")
+  if okH and Hand then for s, v in pairs(Hand.terms(target)) do terms[s] = v end end
+  for s, v in pairs(base or {}) do terms[s] = v end
+  -- the same UPPER spellings Glossary.build protects, then the exact ones
+  for s, v in pairs(official or {}) do terms[s:upper()] = v end
+  for s, v in pairs(official or {}) do terms[s] = v end
+  return terms
+end
+
 -- The terms for `target`, downloading and building them on first use.
 -- `emit` reports progress the worker's way. Errors when the download fails:
 -- translating without the official names would bake machine-made names into

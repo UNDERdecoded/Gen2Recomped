@@ -743,6 +743,8 @@ function CO:postUpdate(dt)
     if not okS and not self.selfWarned then self.selfWarned = true; log("self look: %s", tostring(errS)) end
     local okR1, errR1 = pcall(require("src.colosseum.online.ColoRide1").step, f, dt) -- cpride1: MY LOOK on the road's bike
     if not okR1 and not self.ride1Warned then self.ride1Warned = true; log("ride look: %s", tostring(errR1)) end
+    local okL1, errL1 = pcall(require("src.colosseum.online.ColoLiftView1").step, f, dt) -- pt_o1: the partner's lift ride opens / closes the capsule doors here too
+    if not okL1 and not self.lift1Warned then self.lift1Warned = true; log("lift view: %s", tostring(errL1)) end
   end
   pcall(function() require("src.colosseum.online.ColoBusy").step(self, c) end) -- onlinebusy1: talk / scene / menu / battle = BUSY to the others
   local isIn = c ~= nil and c.state == "in"

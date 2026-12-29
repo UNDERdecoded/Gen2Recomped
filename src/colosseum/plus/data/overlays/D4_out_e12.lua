@@ -6,9 +6,11 @@ return {
   kind = "overlay",
   room = "D4_out",
   npcs = {
-    { id = "e12_clerk", char = 55, x = 30, y = -14, z = 180, f = 270, talk = "e12.talk_clerk", name = "e12.clerk_name", when = OPEN },
+    { id = "e12_clerk", char = 55, x = 27, y = -14, z = 164, f = 270, -- phwall1: 30,180 -> 27,164 (8 u inside a wall: the wallin audit)
+ talk = "e12.talk_clerk", name = "e12.clerk_name", when = OPEN },
     -- postgame5: DR. FENWICK and his FOSSIL REVIVER, east of the cup board
-    { id = "e12_fenwick", char = 20, x = 70, y = -14, z = 176, f = 270, talk = "e12.talk_fenwick", name = "e12.fenwick_name", when = OPEN },
+    { id = "e12_fenwick", char = 20, x = 84, y = -14, z = 182, f = 225, -- phwall1: 70,176 f270 -> 84,182 f225 (10 u inside a wall: the wallin audit; now beside his reviver, off its look spot)
+ talk = "e12.talk_fenwick", name = "e12.fenwick_name", when = OPEN },
   },
   triggers = {
     { id = "e12_reviver_look", x = 84, y = -14, z = 170, w = 8, d = 12, script = "e12.look_reviver", when = OPEN, uxHint = "clue" }, -- postgame5

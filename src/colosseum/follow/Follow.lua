@@ -576,12 +576,19 @@ local function billboard(vp, x, y, z, size, r, g, b, a, add)
   if cv and cv.getDimensions then W, H = cv:getDimensions() else W, H = G.getDimensions() end
   local sx, sy = (cx / cw * 0.5 + 0.5) * W, (0.5 - cy / cw * 0.5) * H
   local px = abs(vp[6]) * size / cw * 0.5 * H
+  if M.NEAR_FADE2 then -- flick2: the near-camera fade (render/Ps35Draw.nearFade, CPLUS-FLICKER-1): a puff/glow the chase camera rides into grows to a screen-filling quad for one frame, then is behind it - fade it out instead of popping
+    local okN, PD = pcall(require, "src.colosseum.render.Ps35Draw")
+    local nf = okN and PD.nearFade and PD.nearFade(px * 2, H) or 1
+    if nf <= 0 then return end
+    a = a * nf
+  end -- flick2
   G.setBlendMode(add and "add" or "alpha")
   G.setColor(r, g, b, a)
   G.draw(img, sx, sy, 0, px * 2 / img:getWidth(), px * 2 / img:getHeight(), img:getWidth() / 2, img:getHeight() / 2)
 end
 
 M.billboard = billboard
+M.NEAR_FADE2 = true -- flick2: billboard() fades quads that grow past half the view (false = the old pop)
 
 -- draw one follower (inside the field's 3D pass)
 function M.drawFollower(f, fo, vp, view, opts)

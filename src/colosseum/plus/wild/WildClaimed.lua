@@ -12,6 +12,8 @@
 -- A row with `near` stands by that + NPC's actor (in a road room its world copy), and is absent while the owner is;
 -- `at` is a fixed room point (the disc towns, beside their + people's spots). Never more than WildRules.CLAIMED_CAP a room.
 
+local WILDCLAIMED_POOCH_H2 = true -- pt_h2: WHIT's POOCHYENA off the adit mouth / out of WHIT's talk reach (false = old spot)
+
 return {
   -- HOLLOWMERE (the crater town on the mere)
   { id = "hm_wingull", room = "plus:hollowmere", sp = 309, owner = "the OLD DIVER", near = "mere_folk2", off = { -10, 30 }, wander = 40,
@@ -64,7 +66,11 @@ return {
     line = "It eyes the coins in your pocket. MARA QUILL says it's honest... mostly." },
   { id = "py_murkrow", room = "M2_out", sp = 198, owner = "ASSAYER DELL", at = { 20, 140 }, wander = 30,
     line = "It caws from above. ASSAYER DELL trained it to spot shiny ore." },
-  { id = "py_poochyena", room = "M2_out", sp = 286, owner = "WHIT", at = { 4, 236 }, wander = 22,
+  -- pt_h2 (PLAYTEST-H2F, switch WILDCLAIMED_POOCH_H2 below): its old spot (4,236) is the RUSTGATE adit mouth itself (door
+  -- i3_adit_mouth 2,238 r 8 + the ore-cart rails, moved there by townfit1) and its 22 u wander reached WHIT (18,224): A at
+  -- WHIT talked to the dog and I3 never started (h2j8). Now south-east of WHIT, clear of the mouth, rails and LQ12's ODELL.
+  { id = "py_poochyena", room = "M2_out", sp = 286, owner = "WHIT", at = WILDCLAIMED_POOCH_H2 and { 30, 248 } or { 4, 236 },
+    wander = WILDCLAIMED_POOCH_H2 and 10 or 22,
     line = "It growls, then sits when WHIT whistles. It follows him everywhere." },
   { id = "ag_bellossom", room = "M3_out", sp = 182, owner = "CARPENTER BRAM", at = { -38, 36 }, wander = 18,
     line = "It dances on the lawn. CARPENTER BRAM's grandchildren taught it." },

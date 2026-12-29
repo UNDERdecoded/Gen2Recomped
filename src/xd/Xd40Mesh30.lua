@@ -268,6 +268,14 @@ M.REC8 = env("XD8REC") ~= "0" -- keep the xdmoves7 record keys (anim7) on keyed 
 --   faded x82 tex 3 / 5 (the domes) by their unread record's alpha curve; x82 tex 10 / 11 (the growing discs, 7-key ch-15
 --   curves) and tex 14 (13 keys) stayed at full alpha all along. XD9A1=0: before.
 M.A1F9 = env("XD9A1") ~= "0"
+-- xdopen34, FROM CODE (the GS draw 0x80288D30..0x80289008 + the UV builder 0x802846A8): A1 +0x11 == 1 with +0x12 == 0 lerps
+-- the keys' per-ROW float list (A2 +0x228 u16 count, +0x22C offset from the 'rp' block; 0x8027F078: (1 - t) x A + t x B) and
+-- adds row r's value to every U of that row (the B1 UVs; then the texture matrix) - a U twist per latitude row. (+0x15 == 1
+-- with +0x16 == 0 = the column / row UV lists +0x220 / +0x224 instead of B1's, not ported; +0x11 and +0x12 both 1 feeds the
+-- vertex rebuild 0x802862E8, not ported.) EXPLOSION's domes x80 tex 2 / 5, x82 tex 3 / 5: rows 0.36 .. 0 -> 0.40 .. 0.
+-- Scale: NO per-axis scale tracks exist on those domes (keys 1,1,1, no ch 0-2 curves; node rows 1 / 1.5 uniform).
+-- XD34ROWU=1 = on (default OFF until judged against Dolphin).
+M.ROWU34 = env("XD34ROWU") == "1"
 local CH8 = { 0, 1, 2, 9, 10, 11, 22, 23, 30, 31, 38, 39, 40, 41 }
 if M.A1F9 then CH8 = { 0, 1, 2, 9, 10, 11, 12, 13, 14, 15, 22, 23, 30, 31, 38, 39, 40, 41 } end -- xdmoves9: + colour 1 (A2 +0x40)
 function M.keys8(s, off, size, res)
@@ -303,6 +311,12 @@ function M.keys8(s, off, size, res)
     key.v[30], key.v[31] = f32(s, q + 0x7C), f32(s, q + 0x80)
     for i = 0, 3 do key.v[38 + i] = byte(s, q + 0x9C + i + 1) end
     for i = 0, 3 do key.v[12 + i] = byte(s, q + 0x40 + i + 1) end -- xdmoves9: colour 1 bytes (ch 15 = the vertex alpha scale)
+    if M.ROWU34 and byte(s, a1 + 0x11 + 1) == 1 and byte(s, a1 + 0x12 + 1) == 0 then -- xdopen34: the per-row U shift list (see M.ROWU34)
+      local nr, ro = u16(s, q + 0x228), u32(s, q + 0x22C)
+      if nr > 0 and nr <= 256 and ro >= 0x40 and ro + nr * 4 <= size then
+        key.rowu = {}; for i = 0, nr - 1 do key.rowu[i + 1] = f32(s, off + ro + i * 4) end
+      end
+    end
     for _, ch in ipairs(CH8) do
       local n, o = byte(s, q + 0xBC + ch + 1), u32(s, q + 0x104 + ch * 4)
       if n and n > 0 and o >= 0x40 and o + n * 8 <= size then
@@ -358,6 +372,10 @@ function M.eval8(rp, age)
     out[ch] = v
   end
   if not K.colAnim then for i = 38, 41 do out[i] = ks[1].v[i] end end
+  if A.rowu then -- xdopen34: the per-row U shifts, key A -> B by the key t (0x8027F078; M.ROWU34)
+    local rb = B.rowu or A.rowu
+    out.rowu = {}; for i = 1, #A.rowu do out.rowu[i] = (1 - t) * A.rowu[i] + t * (rb[i] or A.rowu[i]) end
+  end
   return out
 end
 -- (pure) the texture matrix applied to one UV (s = scale, t = shift; order 0: s x (uv - t), else s x uv - t)
@@ -531,6 +549,7 @@ function M.step(sys, dt, P)
             if m23 then x, y, z = x + m23.x, y + m23.y, z + m23.z end -- xdopen23: the mesh's own travel in the emitting node's frame (M.MOVE23)
             x, y, z = P.apply(q.nR, x * q.ns[1], y * q.ns[2], z * q.ns[3])
             local tu, tv = v[8], v[9]
+            if ev and ev.rowu then tu = tu + (ev.rowu[math.floor((i - 1) / rp.cols) + 1] or 0) end -- xdopen34: the row's U shift before the texture matrix (M.ROWU34)
             if ev then tu, tv = M.uv8(ev, rp.keys8.order, tu, tv) end -- xdmoves8: the texture matrix (UV scale / shift)
             verts[i] = { q.nwx + x, q.nwy + y, q.nwz + z, math.min(1, v[4] / 255 * kr), math.min(1, v[5] / 255 * kg), math.min(1, v[6] / 255 * kb), math.min(1, (va9 or v[7]) / 255 * vs9) * ca, tu, tv } -- xdmoves9: va9 / vs9
           end
@@ -597,6 +616,10 @@ M.RT30 = env("XD30RT") ~= "0"
 -- runs p30a off / p30b all / p30c x236 only). EXPLOSION's domes (x80 / x82) NOT flipped: Dolphin's EXP146 view (outside the dome)
 -- does not match the port's camera (inside it) closely enough to judge (out/p30_exp.jpg).
 M.GS30ON = { ["/x236."] = true } -- xdopen30: banks flipped on after the Dolphin check
+-- xdopen34: EXPLOSION x80 / x82 on - judged on Dolphin's own battle 14 (SALAMENCE vs METAGROSS; rounds 32 / 33 had filmed
+-- battle 224): on = the tilted lens disc + rainbow ring at the user (Dolphin 146), the sweeping fire wall (156 / 166), the low
+-- orange streak (206) and the tall see-through oval at the foe (216); off = a full opaque sphere each time. XD34GS=0 = before.
+if env("XD34GS") ~= "0" then M.GS30ON["/x80."] = true; M.GS30ON["/x82."] = true end -- xdopen34
 do
   local g = env("XD30GSB")
   if g == "0" then M.GS30B = false
@@ -645,6 +668,19 @@ function M.clipTris23(tris, bad)
   return out
 end
 
+-- xdopen35, FROM THE HARDWARE RULE (GX expands an I8 texel to R = G = B = A = I; the port's own GX decoder GxTexture does the same,
+-- (v, v, v, v)) + the 3.2 / GS draw's TEV modulate (texel colour x raster colour, texel alpha x raster alpha) and the additive
+-- SRCALPHA / ONE blend: a GS mesh adds colour x I x alpha x I. The mesh path built its I8 pictures as (1, 1, 1, I), so it added
+-- colour x alpha x I - 1/I times too bright wherever the profile is dim (I ~ 0.2-0.4 on tractorbeam_rel's strips / EXPLOSION's
+-- domes): scene 15's blue haze round the camera (the 12 crossed strips' near ends straddle the eye in the port AND in Dolphin -
+-- RAM s35d: same anchor (LUGIA's char place), identity generator turn, the same 60-degree node axis and camera ~70 u off) and the
+-- whiter EXPLOSION fire. I8RGB35 = the texel's colour is I too. XD35I8=0 = before.
+M.I8RGB35 = env("XD35I8") ~= "0"
+function M.texel35(i) -- (pure) an I8 texel (0..255) -> r, g, b, a in 0..1 (M.I8RGB35)
+  local c = (i or 0) / 255
+  if M.I8RGB35 then return c, c, c, c end
+  return 1, 1, 1, c
+end
 local images = setmetatable({}, { __mode = "k" })
 local function imageFor(rp)
   local tex = rp.tex
@@ -653,7 +689,7 @@ local function imageFor(rp)
   if img ~= nil then return img or nil end
   local ok, res = pcall(function()
     local d = love.image.newImageData(tex.w, tex.h)
-    for y = 0, tex.h - 1 do for x = 0, tex.w - 1 do d:setPixel(x, y, 1, 1, 1, (tex.i8[y * tex.w + x + 1] or 0) / 255) end end
+    for y = 0, tex.h - 1 do for x = 0, tex.w - 1 do d:setPixel(x, y, M.texel35(tex.i8[y * tex.w + x + 1])) end end -- xdopen35: M.texel35 (was 1, 1, 1, I)
     local im = love.graphics.newImage(d)
     im:setWrap("clamp", "clamp")
     return im

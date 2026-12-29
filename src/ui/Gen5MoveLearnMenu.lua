@@ -74,7 +74,7 @@ function M:forget(index)
     local U = require("src.inventory.Gen5ItemUse")
     local line = U.line(self.game.data, ("TEXT_G5S_%04d_%05d"):format(M.HM_LINE[1], M.HM_LINE[2]), nil,
                         Strings("HM moves can't be\nforgotten now."))
-    self.game.stack:push(require("src.render.TextBox").new(self.game, line))
+    self.game.stack:push(require("src.render.TextBox").new(self.game, line, G3.reaskAfterHm(self))) -- g345learn1: re-ask, not stuck
     return false
   end
   return G3.forget(self, index)
@@ -105,7 +105,12 @@ M.LEARNED_BATTLE = { 14, 688 }
 
 function M.learnedLine(game, monName, moveName, battle)
   local okV, V = pcall(require, "src.core.GameVersion")
-  if not (okV and V.isGen5 and V.isGen5()) then return nil end
+  if not (okV and V.isGen5 and V.isGen5()) then
+    -- -- g345learn1: Platinum / HGSS answer in their own words (Gen4MoveLearnMenu)
+    local ok4, G4 = pcall(require, "src.ui.Gen4MoveLearnMenu")
+    if ok4 and G4.learnedLine then return G4.learnedLine(game, monName, moveName, battle) end
+    return nil
+  end
   local at = battle and M.LEARNED_BATTLE or M.LEARNED_FIELD
   local U = require("src.inventory.Gen5ItemUse")
   local text = U.line(game and game.data, ("TEXT_G5S_%04d_%05d"):format(at[1], at[2]),

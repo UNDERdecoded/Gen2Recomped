@@ -1245,6 +1245,11 @@ function Gen3Save.patchBoxMon(bytes, off, changes)
 
   if changes.species then setU16("growth", 0, changes.species) end
   if changes.heldItem then setU16("growth", 2, changes.heldItem) end
+  if not changes.heldItem and type(changes.heldTakenKnown) == "table" then -- savexp1
+    local at = slotOf.growth + 2
+    local cur = plain[at + 1] + plain[at + 2] * 256
+    if cur ~= 0 and changes.heldTakenKnown[cur] ~= nil then setU16("growth", 2, 0) end
+  end
   if changes.experience then setU32("growth", 4, changes.experience) end
   if changes.friendship then setU8("growth", 9, changes.friendship) end
   if changes.moves then
@@ -1301,7 +1306,15 @@ end
 local function boxChanges(mon, cw)
   local changes = { friendship = mon.happiness, experience = mon.exp }
   if cw and mon.species then changes.species = cw.pokemonIndex[mon.species] end
-  if cw and mon.item then changes.heldItem = cw.itemsIndex[mon.item] end
+  if cw and mon.item then changes.heldItem = cw.itemsIndex[mon.item]
+  elseif cw and mon.item == nil and Gen3Save.SAVEXP1_HELD ~= false then
+    -- -- savexp1: TAKEN in the port. Only "set when held" was written, so the
+    -- record kept the item it was imported with -- the export had it held
+    -- AND back in the bag. Cleared in patchBoxMon, and only when the record's
+    -- item is one the import would have read into mon.item (an id the
+    -- crosswalk knows), so an unknown item the port never saw is kept.
+    changes.heldTakenKnown = cw.itemsByIndex
+  end
   if mon.moves then
     changes.moves, changes.pp = {}, {}
     for k, mv in ipairs(mon.moves) do
@@ -1334,6 +1347,7 @@ local function boxChanges(mon, cw)
   end
   return changes
 end
+Gen3Save._boxChanges = boxChanges -- savexp1: for tests/save_export1_test.lua
 
 -- ...and the fields a PATCH never has to supply because the record already
 -- carries them, which a record built from nothing does.  Kept apart from
@@ -1810,6 +1824,7 @@ function Gen3Save.applyBlocks(blocks, save, cw)
   -- empty -- an empty slot is a save that loads, and a fabricated record is
   -- one that may not.
   local unwritable = nil
+  local spillPc = nil -- savexp2: bag items a full pocket sends to the PC, in order
   local storage = blocks.storage
   local st = f.storage
   if save.boxes and st and storage then
@@ -1989,13 +2004,21 @@ function Gen3Save.applyBlocks(blocks, save, cw)
           if #into < bagLayout.capacities[pocket] then
             into[#into + 1] = { index = index,
                                 count = math.floor(save.inventory[id]) }
+          elseif Gen3Save.SAVEXP2_SPILL ~= false and bagLayout.pcItems
+                 and def.pocket ~= "KEY_ITEM" then
+            -- -- savexp2: what the bag can't carry belongs in the PC's item
+            -- box on this cartridge (the player deposits it there), so a
+            -- full pocket sends the rest to the PC; only what the PC can't
+            -- hold either is named in `unwritable` below
+            spillPc = spillPc or {}
+            spillPc[#spillPc + 1] = id
           else
             -- A POCKET THAT IS FULL IS SAID OUT LOUD rather than spilled into
             -- the next array, which is a different pocket and would put
             -- berries among the TMs.
             unwritable = unwritable or {}
             unwritable[#unwritable + 1] =
-              { what = "item", id = id,
+              { what = "item", id = id, count = save.inventory[id], -- savexp2: count
                 reason = ("the %s pocket holds %d and is full")
                          :format(def.pocket, bagLayout.capacities[pocket]) }
           end
@@ -2026,16 +2049,25 @@ function Gen3Save.applyBlocks(blocks, save, cw)
   end
 
   -- ...AND THE PC'S FIFTY SLOTS, whose quantities are stored plain
-  if type(save.pcItems) == "table" and bagLayout and bagLayout.pcItems then
+  if (type(save.pcItems) == "table" or spillPc) and bagLayout and bagLayout.pcItems then
+    -- -- savexp2: the PC's own items, then (by count, one slot an item) the
+    -- bag's overflow: an item the PC already keeps takes the extra count
+    local pcCount = {}
+    for id, count in pairs(save.pcItems or {}) do pcCount[id] = tonumber(count) or 0 end
+    local spilled = {}
+    for _, id in ipairs(spillPc or {}) do
+      if not (pcCount[id] and pcCount[id] > 0) then spilled[#spilled + 1] = id end
+      pcCount[id] = (pcCount[id] or 0) + math.floor(save.inventory[id])
+    end
     local placed, sequence = {}, {}
     for _, id in ipairs(save.pcOrder or {}) do
-      if not placed[id] and (save.pcItems[id] or 0) > 0 then
+      if not placed[id] and (pcCount[id] or 0) > 0 then
         placed[id] = true
         sequence[#sequence + 1] = id
       end
     end
     local rest = {}
-    for id, count in pairs(save.pcItems) do
+    for id, count in pairs(save.pcItems or {}) do
       if not placed[id] and (tonumber(count) or 0) > 0 then
         rest[#rest + 1] = id
       end
@@ -2044,13 +2076,16 @@ function Gen3Save.applyBlocks(blocks, save, cw)
       return (cw.itemsIndex[a] or 0) < (cw.itemsIndex[b] or 0)
     end)
     for _, id in ipairs(rest) do sequence[#sequence + 1] = id end
+    for _, id in ipairs(spilled) do -- savexp2: the bag's overflow, after the PC's own
+      if not placed[id] then placed[id] = true; sequence[#sequence + 1] = id end
+    end
     for slot = 0, (bagLayout.pcItemCount or 0) - 1 do
       local o = bagLayout.pcItems + slot * bagLayout.itemSlotSize
       local id = sequence[slot + 1]
       local index = id and cw.itemsIndex[id]
       if index then
         local n = math.max(0, math.min(65535,
-                                       math.floor(save.pcItems[id] or 0)))
+                                       math.floor(pcCount[id] or 0))) -- savexp2
         b1 = put(b1, o, b16(index % 65536) .. b16(n))
       else
         b1 = put(b1, o, b16(0) .. b16(0))
@@ -2059,7 +2094,7 @@ function Gen3Save.applyBlocks(blocks, save, cw)
     for i = (bagLayout.pcItemCount or 0) + 1, #sequence do
       unwritable = unwritable or {}
       unwritable[#unwritable + 1] =
-        { what = "item", id = sequence[i],
+        { what = "item", id = sequence[i], count = pcCount[sequence[i]], -- savexp2: count
           reason = ("the PC holds %d items and is full")
                    :format(bagLayout.pcItemCount or 0) }
     end

@@ -85,6 +85,48 @@ local GRID = 18
 local BEATS = { 530, 585, 640, 695 }
 local CLIMAX = 740
 local START = 0
+-- -- g5evo3: GEN5-EVO-ART-3, checked against melonDS (Black; a Rare Candy
+-- Tepig and a Leaf Stone Pansage, scratch_claude/gen5/stones1/out/mel/s7, s8):
+--   * THE START IS NOT A WHITE SILHOUETTE FOR LONG. Emitter 1 (texture 1,
+--     the soft glow, 50 frames, scale 1.78 x 1 -> 1.96 -> 1.19, alpha in and
+--     out) is a white ball BEHIND the form, ~95 px across; the form, white
+--     after the opening's fade, comes back to colour under it (two frames a
+--     step) and is whitened again from about clock WHITE_FROM (by eye from
+--     the emulator bursts: in colour near clock 250, white by about 285 --
+--     APPROXIMATE, the overlay's own frames for both were not read).
+--   * The particles are drawn in this scene's view (PX_PER_UNIT), not the
+--     battle's 32 px a unit: they were half size and spread twice as far.
+-- G5EVO3=0 puts GEN5-EVO-ART-2's silhouette start back (before / after runs).
+local G5EVO3 = G5EVO2 and os.getenv("G5EVO3") ~= "0"
+State.G5EVO3 = G5EVO3
+State.WHITE_FROM = 254
+-- -- g5evo4: GEN5-EVO-ART-4, timed against melonDS at 12 fps (Black, a Rare
+-- Candy Tepig, scratch_claude/gen5/evo4/NOTES.md; frames after the button
+-- that closes the opening line):
+--   * START: the view plays the old cry and WAITS for it to end (view state
+--     1 polls the cry), then the BGM starts, then the whitening AND the
+--     effect (particles, the frame clock) start together: the cartridge's
+--     Tepig stays still in colour for 72 frames. The port started all three
+--     at the close and the effect 24 frames after the whitening.
+--   * CLIMAX at effect clock 714 (melonDS: the 3D layer goes white at frame
+--     786 = clock 714), not at 740 (that is SE 05 only); the clock keeps
+--     running after it, so emitter 7 (THE YELLOW RING, clock 755) and 8 (783)
+--     fire -- the port stopped the clock at 740 and never drew them -- and
+--     the new form fades in from clock 750, two frames a step.
+--   * THE RAYS (emitter 6) are directional billboards: each one drawn along
+--     its own direction from the centre, one end at the particle (polygonY
+--     1); the port drew them all upright, a single vertical streak.
+--   * CANCEL: B plays the climax animation (the 3D layer flashes white, +5 /
+--     3 held / -2 back), the form returns to colour while it goes back, the
+--     particles stop spawning and fade over 30 frames; the old cry at its
+--     end and "stopped evolving" 22 frames later. The port had no flash.
+--   * After the reveal: 30 frames, the new cry, its end, then the line.
+-- G5EVO4=0 puts GEN5-EVO-ART-3's timing back.
+local G5EVO4 = G5EVO3 and os.getenv("G5EVO4") ~= "0"
+State.G5EVO4 = G5EVO4
+State.CLIMAX4, State.UNWHITE4 = 714, 750
+State.CRY_FALLBACK, State.CRY_TAIL, State.CRY_MAX = 64, 8, 240
+State.CANCEL_LINE, State.CANCEL_FADE = 22, 30
 
 local function image(path)
   if type(path) ~= "string" then return nil end
@@ -155,8 +197,27 @@ function State:moving()
   local p = self.phase
   if self.canceled then return "old" end
   if p == nil or p == "opening" or (p == "whiten" and self.white < 16) then return "old" end
+  if State.G5EVO3 and p == "effect" and self.white < 16 then return "old" end -- -- g5evo3: in colour, still moving
   if p == "unwhite" or p == "hold" or p == "done" then return "new" end
+  if p == "crywait" then return "old" end -- -- g5evo4
+  if p == "newcry" then return "new" end -- -- g5evo4
   return nil
+end
+
+-- -- g5evo4: has the cry (crySrc, from Sound.playCry) ended, CRY_TAIL frames
+-- ago (the BGM's start)? With no source (no audio, no cry) a fixed wait:
+-- the cartridge's Tepig took 72 frames from the closing button to the white.
+function State:cryWaitDone()
+  local src = self.crySrc
+  if src then
+    local ok, playing = pcall(src.isPlaying, src)
+    if ok and playing and self.t < State.CRY_MAX then return false end
+    self.cryEnd = self.cryEnd or self.t
+    if self.t - self.cryEnd < State.CRY_TAIL then return false end
+    self.cryEnd, self.crySrc = nil, nil
+    return true
+  end
+  return self.t >= State.CRY_FALLBACK + State.CRY_TAIL
 end
 
 -- one tick a drawn frame: the state is under a text box while the forms
@@ -198,6 +259,12 @@ function State:emit(ids)
     if sys then
       sys:start(97 + id)
       sys.emitterX, sys.emitterY = 0, 0
+      sys.g5id = id -- -- g5evo3: which emitter (1 = the glow ball, drawn behind the form)
+      -- -- g5evo4: drawType (flags bits 4-5) 1 = directional billboard, and its polygon offset
+      local fl = State.G5EVO4 and ((self.art.emitters[id + 1] or {}).fields or {}) or nil
+      if fl and math.floor((tonumber(fl.flags) or 0) / 16) % 4 == 1 then
+        sys.g5dir, sys.g5polyY = true, tonumber(fl.polygonY) or 0
+      end
       self.systems[#self.systems + 1] = sys
     end
   end
@@ -255,6 +322,12 @@ function State:begin()
   -- -- g5evo1: the old cry belongs to the view's start, after the line
   if not State.G5EVO1 then require("src.core.Sound").playCry(self.game.data, self.mon.species) end
   self:say("evolving", function()
+    -- -- g5evo4: the cry first, and nothing else until it has ended (update's "crywait")
+    if State.G5EVO4 then
+      self.crySrc = require("src.core.Sound").playCry(self.game.data, self.mon.species)
+      self.phase, self.t = "crywait", 0
+      return
+    end
     if State.G5EVO1 then require("src.core.Sound").playCry(self.game.data, self.mon.species) end
     local Music = require("src.core.Music")
     pcall(Music.play, self.game.data, Music.special(self.game.data, "evolution"))
@@ -264,6 +337,25 @@ end
 
 function State:stop()
   self.phase, self.t, self.canceled = "cancel", 0, true
+  -- -- g5evo4: the cartridge's cancel flash = the climax animation; the
+  -- particles stop spawning and fade (update / drawParticles) instead of going at once
+  if State.G5EVO4 then
+    self.climax = { f = 0, dir = 1, hold = 0 }
+    for _, sys in ipairs(self.systems) do
+      -- spawning only: copies of its emitters whose life has run out (the
+      -- live particles keep the shared originals)
+      for slot, e in ipairs(sys.emitters or {}) do
+        local c, fl = {}, {}
+        for k, v in pairs(e) do c[k] = v end
+        for k, v in pairs(e.fields or {}) do fl[k] = v end
+        fl.startDelay, fl.emitterLifeTime = 0, 1
+        c.fields = fl
+        sys.emitters[slot] = c
+      end
+    end
+    self.flip, self.sweep = {}, nil
+    return
+  end
   self.systems = {}
   self.flip = {}
   self.sweep = nil
@@ -296,24 +388,55 @@ function State:update()
   if State.G5EVO2 then self:tickClimax(); self.cylF = (self.cylF or 0) + 1; self.cylTicked = true end
 
   local p = self.phase
-  if p == "whiten" then
+  -- -- g5evo4: the effect's clock runs from the whitening to the end (the
+  -- effect phase below keeps its own step; the ring at 755 and 783 come after the climax)
+  if State.G5EVO4 and self.clock and p ~= "effect" and p ~= "cancel" and p ~= "done" then
+    local c = self.clock
+    for _, row in ipairs(self.art.schedule or {}) do
+      if row[1] == c and c > START then self:emit(row[2]) end
+    end
+    if c == CLIMAX then se(self, "SEQ_SE_SHDEMO_05") end
+    self.clock = c + 1
+  end
+  if p == "crywait" then
+    -- -- g5evo4: the old cry to its end, then the BGM, then whitening + effect together
+    if self:cryWaitDone() then
+      local Music = require("src.core.Music")
+      pcall(Music.play, self.game.data, Music.special(self.game.data, "evolution"))
+      self.phase, self.t, self.clock = "whiten", 0, START
+      for _, row in ipairs(self.art.schedule or {}) do
+        if row[1] == START then self:emit(row[2]) end
+      end
+      se(self, "SEQ_SE_SHDEMO_01")
+    end
+  elseif p == "whiten" then
     -- one sixteenth a frame, then 8 frames
     if self.white < 16 then self.white = self.white + 1 ; self.t = 0
     elseif self.t >= 8 then
+      if State.G5EVO4 then self.phase = "effect" -- -- g5evo4: the clock is already running
+      else
       self.phase, self.clock = "effect", START
       se(self, "SEQ_SE_SHDEMO_01")
+      end
     end
   elseif p == "effect" then
     local c = self.clock
     for _, row in ipairs(self.art.schedule or {}) do
       if row[1] == c then self:emit(row[2]) end
     end
+    -- -- g5evo3: back to colour under the glow ball, two frames a step, then
+    -- white again from WHITE_FROM for the trade of forms
+    if State.G5EVO3 and c < State.WHITE_FROM and c % 2 == 0 and self.white > 0 then
+      self.white = self.white - 1
+    elseif State.G5EVO3 and c >= State.WHITE_FROM and (c - State.WHITE_FROM) % 2 == 0 and self.white < 16 then
+      self.white = self.white + 1
+    end
     if c == 90 then se(self, "SEQ_SE_SHDEMO_02") end
     for _, b in ipairs(BEATS) do
       if c == b then self:beat(); se(self, "SEQ_SE_SHDEMO_03") end
     end
-    if c == CLIMAX then
-      se(self, "SEQ_SE_SHDEMO_05")
+    if c == (State.G5EVO4 and State.CLIMAX4 or CLIMAX) then
+      if not State.G5EVO4 then se(self, "SEQ_SE_SHDEMO_05") end -- -- g5evo4: SE 05 at 740 (the clock above)
       se(self, "SEQ_SE_SHDEMO_04")
       for i = 1, GRID * GRID do self.flip[i] = true end
       self.sweep = nil
@@ -324,16 +447,50 @@ function State:update()
     if self.cancelable and self.game.input and self.game.input:wasPressed("b") then return self:stop() end
     self.clock = c + 1
   elseif p == "settle" then
-    if self.t >= 30 then self.phase, self.t = "unwhite", 0 end
+    -- -- g5evo4: the new form fades in at clock 750, with the ring
+    if State.G5EVO4 then
+      if self.clock >= State.UNWHITE4 then self.phase, self.t = "unwhite", 0 end
+    elseif self.t >= 30 then self.phase, self.t = "unwhite", 0 end
   elseif p == "unwhite" then
     -- two frames a step back from white
     if self.t % 2 == 0 and self.white > 0 then self.white = self.white - 1 end
     if self.white == 0 then self.phase, self.t = "hold", 0 end
   elseif p == "hold" then
-    if self.t >= 30 then
+    if self.t >= 30 and State.G5EVO4 then
+      -- -- g5evo4: the new cry, and the line once it has ended
+      self.crySrc = require("src.core.Sound").playCry(self.game.data, self.newSpecies)
+      self.phase, self.t = "newcry", 0
+    elseif self.t >= 30 then
       require("src.core.Sound").playCry(self.game.data, self.newSpecies)
       self.phase = "done"
       self:finish()
+    end
+  elseif p == "newcry" then
+    if self:cryWaitDone() then
+      self.phase = "done"
+      self:finish()
+    end
+  elseif p == "cancel" and State.G5EVO4 then
+    -- -- g5evo4: the flash (climax animation) out and back; the form back to
+    -- colour on the way back (16 steps over its 50 frames); the particles fade
+    if self.t >= State.CANCEL_FADE then self.systems = {} end
+    local cl = self.climax
+    if cl and cl.dir < 0 and self.t % 3 == 0 and self.white > 0 then self.white = self.white - 1 end
+    if not cl then
+      if self.white > 0 and self.t % 2 == 0 then self.white = self.white - 1 end
+      if not self.cancelEnd then
+        self.cancelEnd = self.t
+        pcall(require("src.core.Music").restoreMap, self.game.data)
+        require("src.core.Sound").playCry(self.game.data, self.mon.species)
+      end
+      if self.white == 0 and self.t - self.cancelEnd >= State.CANCEL_LINE and not self.stoppedSaid then
+        self.stoppedSaid = true
+        self.phase = "done"
+        self:say("stopped", function()
+          self.game.stack:pop()
+          if self.onDone then self.onDone() end
+        end)
+      end
     end
   elseif p == "cancel" then
     if self.white > 0 then
@@ -553,9 +710,20 @@ function State:drawMorph()
   if sh then sh:send("amount", self.white / 16); g.setShader(sh) end
   g.setColor(1, 1, 1, 1)
   self.cellQuads = self.cellQuads or {}
+  -- -- g5evo4: the tiles' flight (State:orbit), drawn back to front
+  local fly = State.G5EVO4 and self:orbiting()
+  local list = {}
   for ty = 0, GRID - 1 do
     for tx = 0, GRID - 1 do
       local i = ty * GRID + tx + 1
+      local dx, dy, s, depth = 0, 0, 1, 0
+      if fly then dx, dy, s, depth = self:orbit(i, tx, ty, cell, size) end
+      list[#list + 1] = { i = i, tx = tx, ty = ty, dx = dx, dy = dy, s = s, d = depth }
+    end
+  end
+  if fly then table.sort(list, function(a, b) return a.d < b.d end) end
+  for _, t in ipairs(list) do
+    local i, tx, ty = t.i, t.tx, t.ty
       local img = (self.flip[i] and new) or old
       local iw, ih = img:getDimensions()
       local key = tostring(img) .. i
@@ -564,25 +732,110 @@ function State:drawMorph()
         q = g.newQuad(tx * cell, ty * cell, cell, cell, iw, ih)
         self.cellQuads[key] = q
       end
+      if fly then
+        g.draw(img, q, x0 + (tx + 0.5) * cell + t.dx, y0 + (ty + 0.5) * cell + t.dy, 0, t.s, t.s, cell / 2, cell / 2)
+      else
       g.draw(img, q, x0 + tx * cell, y0 + ty * cell)
-    end
+      end
   end
   g.setShader(prevShader)
 end
 
-function State:drawParticles()
+-- -- g5evo4: THE TILES FLY. melonDS (out/mel/s1 e0/e1): from about clock 100
+-- the 18 x 18 tiles leave the form, top rows first, and swing out into a
+-- tall turning column of horizontal bars round the vertical axis (the view's
+-- 3D tile quads); they go white with the form from WHITE_FROM and gather
+-- into the new form's silhouette between clock 555 and 600. A visual match
+-- by eye (the view's own paths, FUN_02207868 / tables _02208E38/_02208E4C,
+-- are not decoded): ORBIT_* below.
+State.ORBIT_FROM, State.ORBIT_RISE, State.ORBIT_GATHER, State.ORBIT_HOME = 90, 45, 555, 600
+State.ORBIT_STRETCH = 2.0       -- the column's height over the form's
+State.ORBIT_TURN = 100          -- frames a turn
+function State:orbiting()
+  local c = self.clock
+  return c ~= nil and (self.phase == "whiten" or self.phase == "effect") and c >= State.ORBIT_FROM
+    and c < State.ORBIT_HOME
+end
+
+local function ease(k) k = math.max(0, math.min(1, k)) return k * k * (3 - 2 * k) end
+
+function State:orbit(i, tx, ty, cell, size)
+  self.orb = self.orb or {}
+  local rnd = love.math.random
+  -- a ROW stays a bar: a flat strip at its own distance from the axis,
+  -- turning round it; its tiles leave one by one (top first) to join it
+  local row = self.orb[-ty - 1]
+  if not row then
+    row = { r = 8 + rnd() * 18, lift = (rnd() - 0.5) * 10, a0 = rnd() * 2 * math.pi }
+    self.orb[-ty - 1] = row
+  end
+  local o = self.orb[i]
+  if not o then
+    o = { rel = State.ORBIT_FROM + (ty / (GRID - 1)) * 40 + rnd() * 15 }
+    self.orb[i] = o
+  end
+  local c = self.clock
+  local hx, hy = (tx + 0.5) * cell - size / 2, (ty + 0.5) * cell - size / 2
+  if c < o.rel then return 0, 0, 1, 0 end
+  local k = ease((c - o.rel) / State.ORBIT_RISE)
+  -- the strip's turn (0 at its release: tiles start where they are)
+  local ang = (row.a0 + 2 * math.pi * (c - State.ORBIT_FROM) / State.ORBIT_TURN) * k
+  local ca, sa = math.cos(ang), math.sin(ang)
+  local x = hx * ca + row.r * k * sa
+  local y = hy + ((hy * State.ORBIT_STRETCH - 14 + row.lift) - hy) * k
+  local depth = (row.r * k * ca - hx * sa) / 40
+  local s = 1 + (0.25 + 0.12 * math.max(-1, math.min(1, depth))) * k -- a little larger in flight
+  if c >= State.ORBIT_GATHER then
+    local g = ease((c - State.ORBIT_GATHER) / (State.ORBIT_HOME - State.ORBIT_GATHER))
+    x, y, s, depth = x + (hx - x) * g, y + (hy - y) * g, s + (1 - s) * g, depth * (1 - g)
+  end
+  return x - hx, y - hy, s, depth
+end
+
+-- -- g5evo3: the particles sit in THIS scene's 3D view, not the battle's 32 px
+-- a unit: (0, 0, 13) at 55 degrees is 96 / (13 tan 27.5) = 14.19 px a unit at
+-- z 0, and a particle of scale s is a quad 2 s units across (the glow ball,
+-- 1.78 x 1.96 at its largest, measured ~95 px wide on melonDS; 99 here).
+State.PX_PER_UNIT = 96 / (13 * math.tan(math.rad(27.5)))
+function State:drawParticles(which)
   local g = love.graphics
   self.particleImages = self.particleImages or {}
+  local G3 = State.G5EVO3
+  local k = State.PX_PER_UNIT / require("src.battle.Gen4ParticleSystem").UNITS_TO_PIXELS
   for _, sys in ipairs(self.systems) do
-    sys:draw(MON_X, MON_Y, function(texture, x, y, sx, sy, alpha, rotation, colour, tileS, tileT)
+    local behind = G3 and sys.g5id == 1
+    if (which == "behind") == (behind and true or false) then
+    sys:draw(MON_X, MON_Y, function(texture, x, y, sx, sy, alpha, rotation, colour, tileS, tileT, part)
       local rec = self.art.images and self.art.images[("particle_%d"):format(texture)]
       if not (rec and rec.path) then return end
       local img = self.particleImages[rec.path]
       if img == nil then img = image(rec.path) or false; self.particleImages[rec.path] = img end
       if not img then return end
       local iw, ih = img:getDimensions()
+      if G3 then -- -- g5evo3: this view's units and quad size
+        x, y = MON_X + (x - MON_X) * k, MON_Y + (y - MON_Y) * k
+        -- both branches below draw iw * sx pixels across (tiled or not)
+        sx = 2 * State.PX_PER_UNIT * (sx or 1) / iw
+        sy = 2 * State.PX_PER_UNIT * (sy or 1) / ih
+      end
       local c = colour or { 255, 255, 255 }
+      -- -- g5evo4: a cancel fades the particles out over CANCEL_FADE frames
+      if State.G5EVO4 and self.phase == "cancel" then
+        alpha = (tonumber(alpha) or 1) * math.max(0, 1 - self.t / State.CANCEL_FADE)
+      end
       g.setColor(c[1] / 255, c[2] / 255, c[3] / 255, math.max(0, math.min(1, tonumber(alpha) or 1)))
+      -- -- g5evo4: a directional billboard lies along its own direction from
+      -- the centre (velocity, else position), its polygon offset (polygonY 1)
+      -- putting one end at the particle: the rays
+      if G3 and sys.g5dir and part then
+        local dx, dy = tonumber(part.vx) or 0, tonumber(part.vy) or 0
+        if dx * dx + dy * dy < 1e-12 then dx, dy = tonumber(part.x) or 0, tonumber(part.y) or 0 end
+        if dx * dx + dy * dy > 1e-12 then
+          local oy = ih * (1 + math.max(-1, math.min(1, sys.g5polyY or 0))) / 2
+          g.draw(img, x, y, math.atan2(dx, dy), sx or 1, sy or 1, iw / 2, oy)
+          return
+        end
+      end
       -- a quarter-circle texture repeated 2 x 2 with the flip bits set is a
       -- whole glow or ring (the DS texture's flipS / flipT), as Platinum's
       -- scene draws them
@@ -600,6 +853,7 @@ function State:drawParticles()
         g.draw(img, x, y, rotation or 0, sx or 1, sy or 1, iw / 2, ih / 2)
       end
     end)
+    end -- g5evo3: behind / in front
   end
   g.setColor(1, 1, 1, 1)
 end
@@ -615,6 +869,7 @@ function State:draw()
     self.cylTicked = false
     if not self:drawCylinder3D() and (self.phase == "effect" or self.phase == "settle") then self:drawCylinder() end
   elseif self.phase == "effect" or self.phase == "settle" then self:drawCylinder() end
+  if State.G5EVO3 then self:drawParticles("behind") end -- -- g5evo3: the glow ball, behind the form
   self:drawMorph()
   self:drawParticles()
   -- the letterbox, over everything but the text
