@@ -229,7 +229,7 @@ for _, id in ipairs(ids) do
   end
 end
 
-local MESA_N01 = 300
+local MESA_N01 = 293
 -- ---- VIRIDIAN (pair 02D4AC4, which has no tile labels): the buildings and the mountain's rock ----
 -- MAP_G03_N01: the green flat-roof buildings, the teal house (the Pallet house with Viridian's door 71 and roof
 -- corners) and the Center (roof row 736..738) are stood as models, and the mountain's rock tiles are NOT banks

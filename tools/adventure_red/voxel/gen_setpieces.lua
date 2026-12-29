@@ -1269,6 +1269,63 @@ function placeholders.pcmachine()
   return m
 end
 placeholders.pccushion_blue, placeholders.pccushion_yellow, placeholders.pcbalcony, placeholders.pcstairs_slim = cushion(748), cushion(749), balcony, slimstairs
+-- A CAVE MOUTH (288 289 290 / 296 297 298): an arch of rock standing out of the cliff, a dark passage in it.  Its flanks carry on the
+-- two terraces of the cliff beside it (the banks' own profile, so nothing opens at the joins).
+placeholders.cavemouth = function()
+  local m = newModel('adventure red cave mouth', 3, 2, { { 288, 289, 290 }, { 296, 297, 298 } }); m.mid = { 24, 12 }
+  local prof = { { 0, 40 }, { 8, 40 }, { 16, 24 }, { 24, 24 }, { 32, 0 } }
+  for _, f in ipairs({ { 0, 11 }, { 37, 48 } }) do
+    for i = 1, #prof - 1 do
+      local a, b = prof[i], prof[i + 1]
+      sheet4(m, V(f[1], a[2], a[1], f[1], a[1]), V(f[2], a[2], a[1], f[2], a[1]), V(f[2], b[2], b[1], f[2], b[1]), V(f[1], b[2], b[1], f[1], b[1]))
+      local x = f[1] == 0 and 0 or 48; local u, w = x == 0 and 1 or 41, x == 0 and 6 or 46      -- the outer side, seen where the cave stands free
+      sheet4(m, V(x, a[2], a[1], u, 17), V(x, b[2], b[1], w, 17), V(x, 0, b[1], w, 27), V(x, 0, a[1], u, 27))
+    end
+  end
+  for x = 0, 32, 16 do sheet4(m, V(x, 40, 0, 1, 16), V(x + 16, 40, 0, 9, 16), V(x + 16, 0, 0, 9, 27), V(x, 0, 0, 1, 27)) end
+  local F, B, T = 27, 13, 36                         -- the front of the arch, the dark at its back, its crown
+  local function Y(v) return T * (31 - v) / 31 end
+  -- the crown runs back into the hill, its front edge rounded off
+  sheet4(m, V(11, 40, 6, 17, 1), V(37, 40, 6, 31, 1), V(37, T, F - 4, 31, 5), V(11, T, F - 4, 17, 5))
+  sheet4(m, V(11, T, F - 4, 11, 1), V(37, T, F - 4, 37, 1), V(35, Y(4), F, 35, 4), V(13, Y(4), F, 13, 4))
+  for _, s in ipairs({ { 11, 13, 16, 20 }, { 37, 35, 32, 28 } }) do
+    local o, e, i, c = s[1], s[2], s[3], s[4]
+    sheet4(m, V(e, Y(4), F, e, 4), V(i, Y(4), F, i, 4), V(i, 0, F, i, 30), V(e, 0, F, e, 30))
+    sheet4(m, V(o, T, F - 4, o, 1), V(e, Y(4), F, e, 4), V(e, 0, F, e, 30), V(o, 0, F - 4, o, 30))
+    sheet4(m, V(o, T, F - 4, e, 3), V(o, 40, 6, i, 3), V(o, 0, 6, i, 28), V(o, 0, F - 4, e, 28))
+    sheet3(m, V(i, Y(9), F, i, 8), V(c, Y(9), F, c, 8), V(i, Y(14), F, i, 8.9))
+    -- the passage: its walls in the dark of the drawing's own outline
+    local d = o == 11 and 14.2 or 33.2
+    for _, z in ipairs({ F }) do both(m, V(i, Y(9), z, d, 24), V(i, 0, z, d, 27), V(i, 0, B, d + 0.6, 27)); both(m, V(i, Y(9), z, d, 24), V(i, 0, B, d + 0.6, 27), V(i, Y(9), B, d + 0.6, 24)) end
+  end
+  sheet4(m, V(16, Y(4), F, 16, 4), V(32, Y(4), F, 32, 4), V(32, Y(9), F, 32, 8), V(16, Y(9), F, 16, 8))
+  sheet4(m, V(16, Y(9), B, 20, 13), V(32, Y(9), B, 28, 13), V(32, 0, B, 28, 22), V(16, 0, B, 20, 22))
+  both(m, V(16, Y(9), F, 20, 13), V(32, Y(9), F, 28, 13), V(32, Y(9), B, 28, 18)); both(m, V(16, Y(9), F, 20, 13), V(32, Y(9), B, 28, 18), V(16, Y(9), B, 20, 18))
+  sheet4(m, V(11, 0.4, B, 19, 25), V(37, 0.4, B, 29, 25), V(37, 0.4, 32, 29, 31), V(11, 0.4, 32, 19, 31))
+  return m
+end
+-- A SMALL CAVE DOOR one cell wide (718 in the volcano's black rock, beside it the cliff 721; Seafoam's 758 and 753): a frame of the cliff
+-- with the dark in it, its top running back into the hill
+local function cavehole(cliff, door, dark)
+  return function()
+    local m = newModel('adventure red cave door', 1, 1, { { cliff, door } }); m.mid = { 8, 6 }
+    local F, B, T, O = 15, 4, 21, 16
+    sheet4(m, V(-1, 17, -1, 0, 0), V(17, 17, -1, 15.9, 0), V(16, T, 8, 15.9, 5), V(0, T, 8, 0, 5))
+    sheet4(m, V(0, T, 8, 0, 1), V(16, T, 8, 15.9, 1), V(15, T - 2, F, 15.9, 4), V(1, T - 2, F, 0, 4))
+    for _, q in ipairs({ { 0, 1, 3.5, 0, 3.5 }, { 16, 15, 12.5, 15.9, 12.5 } }) do
+      local o, e, i, u, w = q[1], q[2], q[3], q[4], q[5]
+      sheet4(m, V(e, T - 2, F, u, 2), V(i, T - 2, F, w, 2), V(i, 0, F + 0.5, w, 14), V(e, 0, F + 0.5, u, 14))
+      sheet4(m, V(o, T, 8, u, 1), V(e, T - 2, F, w, 2), V(e, 0, F + 0.5, w, 14), V(o, 0, 8, u, 14))
+      sheet4(m, V(o, 17, -1, u, 1), V(o, T, 8, w, 1), V(o, 0, 8, w, 14), V(o, 0, -1, u, 14))
+      both(m, V(i, O, F, 20, dark), V(i, 0, F, 20, dark + 3), V(i, 0, B, 28, dark + 3)); both(m, V(i, O, F, 20, dark), V(i, 0, B, 28, dark + 3), V(i, O, B, 28, dark))
+    end
+    sheet4(m, V(3.5, T - 2, F, 3.5, 2), V(12.5, T - 2, F, 12.5, 2), V(12.5, O, F, 12.5, 6), V(3.5, O, F, 3.5, 6))
+    sheet4(m, V(3.5, O, B, 20, dark), V(12.5, O, B, 28, dark), V(12.5, 0, B, 28, dark + 3), V(3.5, 0, B, 20, dark + 3))
+    sheet4(m, V(0, 0.3, B, 18, dark), V(16, 0.3, B, 30, dark), V(16, 0.3, 16, 30, 15.5), V(0, 0.3, 16, 18, 15.5))
+    return m
+  end
+end
+placeholders.cavehole, placeholders.cavehole_snow = cavehole(721, 718, 3), cavehole(753, 758, 5)
 -- the one-off buildings of Kanto's towns
 for name, make in pairs(dofile('tools/adventure_red/voxel/buildings.lua').build({ newModel = newModel, V = V, sheet3 = sheet3, sheet4 = sheet4, band = band, lid = lid, box = box, both = both, lathe = lathe })) do placeholders[name] = make end
 -- models with no placeholder (Phase 7): the authored file or nothing

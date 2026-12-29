@@ -447,6 +447,35 @@ local T = {
           match = { { 0, 0, { 48, 56, 725 } } },
           claim = { { 0, 0, { 48, 56, 725 } } },
           origin = { 0, 0 } },
+        -- SEAFOAM'S SNOW AND CINNABAR'S VOLCANO: hills drawn as contour lines with ground between them (`hills`: AdventureRedSetPieces.hills; the
+        -- first pattern carries the tiles, the others belong to it).  Open air only: the caves under them share the tiles.
+        { name = "hills", secondary = { "02D4E24" }, hills = { flat = { 671, 672, 673, 680, 681, 690, 651, 657, 667, 674, 682, 683, 712, 713, 714, 715, 716, 720, 722, 723, 724, 725, 728, 729, 730, 731, 732, 733, 767, 755, 756, 757, 719, 745, 747, 704, 787, 788, 0, 780 }, line = { 734, 736, 738, 740, 742, 744, 746, 748, 750, 751, 752, 753, 754, 726, 727, 758 }, steps = { 762, 763, 764 }, step = 16, west = { 736, 744, 740, 734, 750, 752 }, east = { 738, 746, 748, 742, 751, 754 }, south = { 752, 753, 754, 758, 762, 763, 764 } }, always = true, bank = { lift = 0, mesa = 16 },
+          match = { { 0, 0, { 671, 672, 673, 680, 681, 690, 651, 657, 667, 674, 682, 683, 712, 713, 714, 715, 716, 720, 722, 723, 724, 725, 728, 729, 730, 731, 732, 733, 767, 755, 756, 757, 734, 736, 738, 740, 742, 744, 746, 748, 750, 751, 752, 753, 754, 726, 727, 780 } } }, claim = { { 0, 0, { 671, 672, 673, 680, 681, 690, 651, 657, 667, 674, 682, 683, 712, 713, 714, 715, 716, 720, 722, 723, 724, 725, 728, 729, 730, 731, 732, 733, 767, 755, 756, 757, 734, 736, 738, 740, 742, 744, 746, 748, 750, 751, 752, 753, 754, 726, 727, 780 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4E24" }, hills = true, always = true, blank = true, bank = { lift = 0, mesa = 16, mt = 671 },
+          match = { { 0, 0, { 0 } } }, claim = { { 0, 0, { 0 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4E24" }, hills = true, always = true, bank = { lift = 0, mesa = 16 },   -- (the grass along the shore)
+          match = { { 0, 0, { 89 } } }, claim = { { 0, 0, { 89 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4E24" }, hills = true, bank = { steps = 'ns' },
+          match = { { 0, 0, { 762, 763, 764 } } }, claim = { { 0, 0, { 762, 763, 764 } } }, origin = { 0, 0 } },
+        { name = "hillrock", secondary = { "02D4E24" }, hills = true, rock = true, model = "boulder_snow", bank = { lift = 0, mesa = 16, mt = 671 },
+          match = { { 0, 0, { 719, 745, 747, 704 } } }, claim = { { 0, 0, { 719, 745, 747, 704 } } }, origin = { 0, 0 } },
+        { name = "hillrock", secondary = { "02D4E24" }, hills = true, rock = true, model = "boulder_ice", bank = { lift = 0, mesa = 16, mt = 651 },
+          match = { { 0, 0, { 787, 788 } } }, claim = { { 0, 0, { 787, 788 } } }, origin = { 0, 0 } },
+        { name = "cavehole", secondary = { "02D4E24" }, hills = true, rock = true, model = "cavehole_snow", bank = { lift = 0, mesa = 16, mouth = true },
+          match = { { 0, 0, { 758 } } }, claim = { { 0, 0, { 758 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4B6C" }, hills = { flat = { 713, 79, 688 }, line = { 699, 700, 709, 710, 711, 712, 714, 715, 716, 717, 719, 720, 721, 722, 727, 718 }, steps = { 724, 725, 726 }, step = 10, top = 120, count = true }, bank = { lift = 0, mesa = 10 },
+          match = { { 0, 0, { 713, 79, 699, 700, 709, 710, 711, 712, 714, 715, 716, 717, 719, 720, 721, 722, 727 } } }, claim = { { 0, 0, { 713, 79, 699, 700, 709, 710, 711, 712, 714, 715, 716, 717, 719, 720, 721, 722, 727 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4B6C" }, hills = true, bank = { steps = 'ns' },
+          match = { { 0, 0, { 724, 725, 726 } } }, claim = { { 0, 0, { 724, 725, 726 } } }, origin = { 0, 0 } },
+        { name = "hillrock", secondary = { "02D4B6C" }, hills = true, rock = true, model = "boulder_dark", bank = { lift = 0, mesa = 10, mt = 713 },
+          match = { { 0, 0, { 688 } } }, claim = { { 0, 0, { 688 } } }, origin = { 0, 0 } },
+        { name = "cavehole", secondary = { "02D4B6C" }, hills = true, rock = true, model = "cavehole", bank = { lift = 0, mesa = 10, mouth = true },
+          match = { { 0, 0, { 718 } } }, claim = { { 0, 0, { 718 } } }, origin = { 0, 0 } },
+        -- A CAVE MOUTH in the brown cliffs: an arch of rock with its passage (a model standing in the bank; see `mouth` in the stand pass)
+        { name = "cavemouth", bank = { lift = 0, mesa = 24, mouth = true }, rock = true, model = "cavemouth",
+          match = { { 0, 0, { 288 } }, { 1, 0, { 289 } }, { 2, 0, { 290 } }, { 0, 1, { 296 } }, { 1, 1, { 297 } }, { 2, 1, { 298 } } },
+          claim = { { 0, 0, { 288 } }, { 1, 0, { 289 } }, { 2, 0, { 290 } }, { 0, 1, { 296 } }, { 1, 1, { 297 } }, { 2, 1, { 298 } } },
+          origin = { 0, 0 } },
         -- CLIFF BANKS (Phase 9): the brown ridge tiles are the SLANTED GROUND that
         -- carries a lower terrace up to a higher one (or a low crest between two
         -- level grounds).  No model: AdventureRedSetPieces builds each cell as a
@@ -461,8 +490,8 @@ local T = {
         -- 301 the corners and slopes, 77 the boulder-on-rock).  A wide mass of them stands as a PLATEAU (`mesa`, see
         -- AdventureRedSetPieces: the inside level at 24, the rim cell a one-cell slope); a one-cell ridge stays a crest.
         { name = "mesa", bank = { lift = 7, mesa = 24 }, secondary = { "02D4AC4" },
-          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
-          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332, 305, 295, 194, 202, 203 } } },
+          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332, 305, 295, 194, 202, 203 } } },
           origin = { 0, 0 } },
         -- CINNABAR'S BROWN HILL is the same plateau; the black rocks lying on it (729) stand on its top (`rock`: a model on a bank cell)
         { name = "mesa", bank = { lift = 7, mesa = 24 }, secondary = { "02D4B6C" },
@@ -476,10 +505,18 @@ local T = {
         -- A RIDGE ONE CELL WIDE in every other town and route: the drawn border between two floors of one level.  The volume pass stood it up
         -- as a wall two and three storeys high, with the stone stairs crossing it at its foot; it is the low crest it is on Route 1.  (`thin`:
         -- not where two cells of rock lie side by side both ways -- that is a mountain, and keeps its courses.)
-        { name = "bank", bank = { lift = 7, mesa = 24 }, thin = { [321] = true, [313] = true },
-          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 292, 293, 301 } } },
-          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 292, 293, 301 } } },
-          origin = { 0, 0 } },
+        -- (`mass`: where it IS a mountain it is built in terraces, one for each contour line drawn; `top`: tiles never a ridge)
+        { name = "bank", bank = { lift = 7, mesa = 24 }, thin = { [77] = true }, mass = true, top = { [321] = true, [313] = true },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 332, 300, 292, 293, 301, 295, 305, 321, 313 } } }, claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 332, 300, 292, 293, 301, 295, 305, 321, 313 } } }, origin = { 0, 0 } },
+        -- (a mountain's round shoulder over the sea; the same two tiles are the top of a sea rock, so only with rock below them)
+        { name = "bank", bank = { lift = 7, mesa = 24 }, thin = { [329] = true, [320] = true, [322] = true, [312] = true, [314] = true, [315] = true, [316] = true, [328] = true, [330] = true, [323] = true, [324] = true, [294] = true, [331] = true, [332] = true, [300] = true, [292] = true, [293] = true, [301] = true, [295] = true, [305] = true, [321] = true, [313] = true, [77] = true, [278] = true, [279] = true }, wet = { [278] = 321, [279] = 321 }, mass = true, top = { [321] = true, [313] = true },
+          match = { { 0, 0, { 278, 279 } }, { 0, 1, { 312, 313, 314, 320, 321, 322 } } }, claim = { { 0, 0, { 278, 279 } } }, origin = { 0, 0 } },
+        -- the loose rocks on a mountain
+        { name = "mesarock", bank = { lift = 7, mesa = 24, mt = 321 }, rock = true, model = "boulder",
+          match = { { 0, 0, { 77 } } }, claim = { { 0, 0, { 77 } } }, origin = { 0, 0 } },
+        -- ...and a sign standing on it
+        { name = "mesarock", bank = { lift = 7, mesa = 24, mt = 321 }, rock = true, model = "plaque",
+          match = { { 0, 0, { 88 } }, { 0, 1, { 321 } } }, claim = { { 0, 0, { 88 } } }, origin = { 0, 0 } },
         -- HOP LEDGES: the south-facing brown lip, modelled in Blender (a rounded crest,
         -- grass half rising to it, brown face falling to the ground, ends tapering).
         -- 187 west end, 201 middle, 188 east end; one cell each.
@@ -500,6 +537,12 @@ local T = {
         -- flower cell (4 / 49) on a blocked strip beside the cliffs was built as an
         -- upright box with the flower art stretched down its sides.  Only where it was
         -- built upright (`upright`), it becomes sloped ground like the ridge beside it.
+        -- PALE LAWN AND THE GRASS UNDER A CLIFF lie on the ground, also where nobody may walk (they stood up as green blocks)
+        { name = "lawn", flat = true, shut = true, upright = true, open = true,
+          match = { { 0, 0, { 21, 22, 23, 29, 30, 31, 37, 38, 39, 89 } } }, claim = { { 0, 0, { 21, 22, 23, 29, 30, 31, 37, 38, 39, 89 } } }, origin = { 0, 0 } },
+        { name = "tallgrass", flat = true, like = true, shut = true, upright = true,
+          match = { { 0, 0, { 54 } } }, claim = { { 0, 0, { 54 } } }, origin = { 0, 0 } },
+        { name = "lawn", flat = true, dry = { 1, 2, 3, 4, 49 }, match = { { 0, 0, { -1 } } }, claim = { { 0, 0, { -1 } } }, origin = { 0, 0 } },
         { name = "bank", bank = { lift = 0 }, upright = true,
           match = { { 0, 0, { 4, 49 } } }, claim = { { 0, 0, { 4, 49 } } }, origin = { 0, 0 } },
         -- STONE STAIRS through a ridge (307 rail | 308 steps | 309 rail), and the metal
@@ -508,6 +551,9 @@ local T = {
         { name = "stairs", model = "stairs", anyFloor = true,
           match = { { 0, 0, { 307 } }, { 1, 0, { 308 } }, { 2, 0, { 309 } } },
           claim = { { 0, 0, { 307 } }, { 1, 0, { 308 } }, { 2, 0, { 309 } } }, origin = { 0, 0 } },
+        -- (and flights of any other width, cell by cell: see STONE STEPS ON A HILL)
+        { name = "steps", bank = { lift = 0, steps = "ns" }, anyFloor = true,
+          match = { { 0, 0, { 307, 308, 309 } } }, claim = { { 0, 0, { 307, 308, 309 } } }, origin = { 0, 0 } },
         { name = "plaque", model = "plaque", anyFloor = true,
           match = { { 0, 0, { 88 } } }, claim = { { 0, 0, { 88 } } }, origin = { 0, 0 } },
         -- HALF A TREE CUT BY THE MAP EDGE: the border patch tiles 27/28 by
