@@ -306,6 +306,8 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       local kept = {}
       for _, p in ipairs(placed) do
         local keep = true
+        -- (`rows`: only on that map, and only from that row down)
+        if p.pattern.rows and p.ay < (p.pattern.rows[tostring(map.id)] or math.huge) then goto next end
         if p.pattern.upright then
           local sh = S.shapeAt[keyOf(p.ax * 2, p.ay * 2)]
           if p.pattern.shut then
@@ -361,6 +363,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           S.setpieces[#S.setpieces + 1] = { model = m, name = p.pattern.name,
                                             ox = p.ox, oy = p.oy, walk = p.pattern.walk, upper = p.pattern.upper,
                                             ring = not inBody }
+          p.sp = S.setpieces[#S.setpieces]
           if inBody then body = body + 1 else ring = ring + 1 end
         end
       end
@@ -391,6 +394,39 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     -- a map with none of the primary's plain ground on it at all (an island of conifers on sand, Orange's shores) still
     -- grows its trees on meadow: the first id of the list.  Without it the cells had no floor and the sky showed through.
     local meadow = not mapGround and floorFirst
+    -- A BOULDER ON TOP OF A CAVE'S ROCK (the group it lies in is shut in by rock on every side): its cell is rock like the rest, and
+    -- it stands on that. Claimed like a boulder on the floor it became a pit in the rock with the boulder at the bottom.
+    if not S.outdoor then
+      local rockAt = {}
+      for _, p in ipairs(accepted) do if p.pattern.name == "boulder" and p.sp and #p.cells == 1 then rockAt[p.cells[1][2] * 8192 + p.cells[1][1]] = p end end
+      local coll, seen = map.def.collisionCells or {}, {}
+      for k0 in pairs(rockAt) do if not seen[k0] then
+        local group, shut, from, i = { k0 }, true, nil, 1
+        seen[k0] = true
+        while group[i] do
+          local x, y = group[i] % 8192, math.floor(group[i] / 8192)
+          for _, d in ipairs(ctx.dirs4) do
+            local nx, ny = x + d[1], y + d[2]
+            local nk, tk = ny * 8192 + nx, keyOf(nx * 2, ny * 2)
+            if rockAt[nk] then if not seen[nk] then seen[nk] = true; group[#group + 1] = nk end
+            else
+              local ns = S.shapeAt[tk]
+              if nx < 0 or ny < 0 or nx >= W or ny >= H or coll[ny * W + nx + 1] == 0 or S.setpiece[tk] or not ns or ns.flat or ns.class == "void" or ns.class == "water" then shut = false
+              else from = from or { nx, ny } end
+            end
+          end
+          i = i + 1
+        end
+        if shut and from then for _, k in ipairs(group) do
+          local x, y, p = k % 8192, math.floor(k / 8192), rockAt[k]
+          for dy = 0, 1 do for dx = 0, 1 do
+            local tk, nk = keyOf(x * 2 + dx, y * 2 + dy), keyOf(from[1] * 2 + dx, from[2] * 2 + dy)
+            S.shapeAt[tk], S.tileAt[tk], S.skip[tk], S.ground[tk], S.setpiece[tk] = S.shapeAt[nk], S.tileAt[nk], nil, nil, nil
+          end end
+          p.sp.onRock, p.onRock = from, true
+        end end
+      end end
+    end
     for _, p in ipairs(accepted) do
       -- a pattern may say its floor is whatever lies beside it (`anyFloor`: a
       -- boulder on sand): then the vote counts every flat ground tile (the meadow
@@ -413,7 +449,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           end
         end end end
       end
-      for _, c in ipairs(p.cells) do
+      for _, c in ipairs(p.onRock and {} or p.cells) do
         -- the paling's vote: the commonest flat tile within three tiles
         local votes, best, bestN = {}, nil, 0
         for r = 1, 3 do
@@ -642,6 +678,10 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       if sy < 0 and sy + fh > 0 then sy = -fh end
       if sy < mh and sy + fh > mh and sy >= mh - fh then sy = mh end
       wx, wz = sx * 16, sy * 16
+    end
+    if sp.onRock and ctx.topAt then
+      local okT, h = pcall(ctx.topAt, sp.ox * 2, sp.oy * 2)
+      base = okT and tonumber(h) or base
     end
     sp.wx, sp.wz, sp.base = wx, wz, base -- where it finally stands (BattleArena keeps the battle lens out of it)
   end

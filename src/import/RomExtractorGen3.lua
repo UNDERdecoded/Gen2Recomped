@@ -7896,8 +7896,10 @@ function RomExtractorGen3:extractFont()
   -- anyway; what is lost is the small-caps rendering of POKeBLOCK in the few
   -- strings that use it, and what is gained is every other word in Hoenn.
   local ligature = self:ligatureCodes()
+  -- (self:charmap(), not the bare manifest table: Adventure Red's decoder knows five characters more, and without
+  -- their rows here "façade" and every arrow on a road sign were drawn as a gap)
   local charmap, dropped = {}, 0
-  for key, seq in pairs(self.manifest.charmap or {}) do
+  for key, seq in pairs(self:charmap()) do
     local code = tonumber(key)
     if code and code < count and seq ~= "" then
       if ligature[code] then
