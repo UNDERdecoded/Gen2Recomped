@@ -1110,24 +1110,33 @@ end
 local function emit(m, sp, atlasW, atlasH)
   local W = m.W
   local quads = { voxels = 0, shell = 0 }
-  local cell = {}                        -- (y, z, x) -> sprite pixel index
-
   local zmin, zmax, ytop = m.zmin, m.zmax, m.ytop
   local zn = zmax - zmin + 1
-  local function ci(x, y, z)
-    if x < 0 or x >= W or y < 0 or y > ytop or z < zmin or z > zmax then
-      return nil
-    end
-    return cell[(y * zn + (z - zmin)) * W + x]
+
+  -- (y, z, x) -> sprite pixel index, or false. One empty voxel of margin on
+  -- every side, so a neighbour is always `cell[at + step]`: no function and no
+  -- bounds test. That lookup, made up to thirteen times a voxel, was most of
+  -- the time a town took to come up on a device without the JIT.
+  local X1, Z1 = 1, W + 2
+  local Y1 = Z1 * (zn + 2)
+  local cell = {}
+  for at = 1, Y1 * (ytop + 3) do cell[at] = false end
+  local function rowAt(y, z)              -- the index of (x = 0, y, z)
+    return (y + 1) * Y1 + (z - zmin + 1) * Z1 + 2
   end
+  local voxel = m.at
+  local filled = {}                       -- rowAt -> anything in that row
   for y = 0, ytop do
     Budget.check()
     for z = zmin, zmax do
-      local base = (y * zn + (z - zmin)) * W
+      local row = rowAt(y, z)
       for x = 0, W - 1 do
-        local v = m.at(x, y, z)
-        cell[base + x] = v
-        if v then quads.voxels = quads.voxels + 1 end
+        local v = voxel(x, y, z)
+        if v then
+          cell[row + x] = v
+          filled[row] = true
+          quads.voxels = quads.voxels + 1
+        end
       end
     end
   end
@@ -1137,11 +1146,14 @@ local function emit(m, sp, atlasW, atlasH)
   for y = 0, ytop do
     Budget.check()
     for z = zmin, zmax do
-      for x = 0, W - 1 do
-        if ci(x, y, z) and not (ci(x + 1, y, z) and ci(x - 1, y, z)
-            and ci(x, y + 1, z) and ci(x, y - 1, z)
-            and ci(x, y, z + 1) and ci(x, y, z - 1)) then
-          quads.shell = quads.shell + 1
+      local row = rowAt(y, z)
+      if filled[row] then
+        for at = row, row + W - 1 do
+          if cell[at] and not (cell[at + X1] and cell[at - X1]
+              and cell[at + Y1] and cell[at - Y1]
+              and cell[at + Z1] and cell[at - Z1]) then
+            quads.shell = quads.shell + 1
+          end
         end
       end
     end
@@ -1163,15 +1175,15 @@ local function emit(m, sp, atlasW, atlasH)
 
   -- How far a run of exposed faces reaches from `x`, and whether it is a
   -- strip (texels marching along the atlas) or flat (one texel repeated).
-  local function runX(y, z, dx, dy, dz, x)
-    local i0 = ci(x, y, z)
+  -- `at` is the cell's index and `out` the step to the voxel its face looks at.
+  local function runX(at, out, x)
+    local i0 = cell[at]
     local strip, n = nil, 1
     local cap = runCap(x)
     while n < cap do
-      local nx = x + n
-      local i = ci(nx, y, z)
-      if not i or ci(nx + dx, y + dy, z + dz) then break end
-      local prev = ci(nx - 1, y, z)
+      local i = cell[at + n]
+      if not i or cell[at + n + out] then break end
+      local prev = cell[at + n - 1]
       if sp.ay[i] ~= sp.ay[prev] then break end
       local d = sp.ax[i] - sp.ax[prev]
       if d == 1 then
@@ -1194,10 +1206,11 @@ local function emit(m, sp, atlasW, atlasH)
     for y = 0, ytop do
       Budget.check()
       for z = zmin, zmax do
-        local x = 0
+        local row = rowAt(y, z)
+        local x = filled[row] and 0 or W
         while x < W do
-          if ci(x, y, z) and not ci(x, y, z + d) then
-            local i, strip, n = runX(y, z, 0, 0, d, x)
+          if cell[row + x] and not cell[row + x + d * Z1] then
+            local i, strip, n = runX(row + x, d * Z1, x)
             local u0, u1, v0, v1 = uvOf(i, strip, n)
             local zf = d == 1 and (z + 1) or z
             if d == 1 then
@@ -1226,10 +1239,11 @@ local function emit(m, sp, atlasW, atlasH)
       -- the underside of the bottom layer is the ground it stands on
       if not (d == -1 and y == 0) then
         for z = zmin, zmax do
-          local x = 0
+          local row = rowAt(y, z)
+          local x = filled[row] and 0 or W
           while x < W do
-            if ci(x, y, z) and not ci(x, y + d, z) then
-              local i, strip, n = runX(y, z, 0, d, 0, x)
+            if cell[row + x] and not cell[row + x + d * Y1] then
+              local i, strip, n = runX(row + x, d * Y1, x)
               local u0, u1, v0, v1 = uvOf(i, strip, n)
               local yf = d == 1 and (y + 1) or y
               if d == 1 then
@@ -1255,15 +1269,17 @@ local function emit(m, sp, atlasW, atlasH)
   for _, d in ipairs({ 1, -1 }) do
     for y = 0, ytop do
       Budget.check()
+      local first = rowAt(y, zmin)
       for x = 0, W - 1 do
         local z = zmin
         while z <= zmax do
-          local i = ci(x, y, z)
-          if i and not ci(x + d, y, z) then
+          local at = first + x + (z - zmin) * Z1
+          local i = cell[at]
+          if i and not cell[at + d] then
             local n, cap = 1, runCap(z)
             while n < cap and z + n <= zmax do
-              local j = ci(x, y, z + n)
-              if j ~= i or ci(x + d, y, z + n) then break end
+              local j = cell[at + n * Z1]
+              if j ~= i or cell[at + n * Z1 + d] then break end
               n = n + 1
             end
             local u0, u1, v0, v1 = uvOf(i, false, n)
