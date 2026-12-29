@@ -764,10 +764,16 @@ do
     end end
     error(name)
   end
+  -- Pewter's and Saffron's Centers and Marts: every edge cell is drawn on the town's paving
+  local function edges(l) local o = {}; for y, r in ipairs(l) do for x, id in ipairs(r) do if id ~= 0 then o[#o + 1] = { x - 1, y - 1, id } end end end; return o end
+  where('center', { '02D4ADC' }, edges({ { 757, 758, 758, 758, 759 }, { 760, 0, 0, 0, 761 }, { 768, 0, 0, 0, 769 }, { 762, 0, 0, 0, 765 }, { 770, 771, 0, 772, 773 } })); a[1].home = 710
+  where('center', { '02D4B9C' }, edges({ { 846, 847, 847, 847, 855 }, { 854, 0, 0, 0, 783 }, { 850, 0, 0, 0, 851 }, { 856, 0, 0, 0, 858 }, { 864, 865, 0, 866, 857 } })); a[1].home = 650
   where('center', { '02D4B0C', '02D4B3C' }, { { 1, 0, 145 }, { 2, 0, 145 }, { 3, 0, 145 }, { 4, 0, 655 } })
   where('center', { '02D4B24' }, { { 0, 0, 676 }, { 1, 0, 677 }, { 2, 0, 677 }, { 3, 0, 677 }, { 4, 0, 678 } })
   where('center', { '02D4B54' }, { { 0, 0, 672 }, { 1, 0, 673 }, { 2, 0, 673 }, { 3, 0, 673 }, { 4, 0, 674 } })
   where('center', { '02D4B6C' }, { { 0, 0, 664 }, { 1, 0, 672 }, { 2, 0, 671 }, { 3, 0, 672 } })
+  where('martroof', { '02D4ADC' }, edges({ { 778, 0, 0, 767 }, { 776, 0, 0, 777 }, { 763, 0, 0, 764 }, { 774, 0, 775, 766 } })); a[1].home = 710
+  where('martroof', { '02D4B9C' }, edges({ { 873, 0, 0, 870 }, { 869, 0, 0, 862 }, { 868, 0, 0, 863 }, { 867, 0, 872, 871 } })); a[1].home = 650
   where('martroof', { '02D4B24' }, { { 0, 0, 695 }, { 3, 0, 700 } })
   where('greenroof', { '02D4AC4' }, { { 0, 3, 775 }, { 1, 3, 729 } })
   -- PALLET'S HOUSE IN THE OTHER TOWNS: the same roof with that town's own street drawn into its corners, and one with a window
