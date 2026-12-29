@@ -209,6 +209,13 @@ function Font.load(data)
   -- r149: Polished's "&", quotes, note, heart ... (src/render/Gen2Glyphs149.lua)
   pcall(function() require("src.render.Gen2Glyphs149").fill(data, state.byFirstByte, bucket) end)
 
+  -- Adventure Red: "façade" and the arrows of its road signs are in the font sheet, only the match table leaves them out
+  if type(data) == "table" and require("src.core.GameVersion").get() == "adventure_red" then
+    for seq, code in pairs({ ["ç"] = 0x19, ["↑"] = 0x79, ["↓"] = 0x7A, ["←"] = 0x7B, ["→"] = 0x7C }) do
+      if not seqCode(seq) then bucket({ seq = seq, code = code }) end
+    end
+  end
+
   for _, entries in pairs(state.byFirstByte) do
     table.sort(entries, function(a, b) return #a.seq > #b.seq end)
   end

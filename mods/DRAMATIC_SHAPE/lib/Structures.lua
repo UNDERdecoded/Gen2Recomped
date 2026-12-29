@@ -365,7 +365,7 @@ local GEN3_MAX_LAND = 32
 -- footprint is 0 rows for 341 of them, 1 for one, and 5 and 6 for the two
 -- that are towers: Silph Co and the BATTLE TOWER.  Both now stand (48 -> 128,
 -- 64 -> 144); every other building in either region is unmoved.
-Structures.SHAPE_REV = "g3-arworld-50a6"
+Structures.SHAPE_REV = "g3-arworld-51"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:
@@ -589,6 +589,30 @@ end
 --
 -- Outdoors this never runs -- out there the surround is a real place, and
 -- TileRenderer.borderBlockFor already says what is in it.
+-- ADVENTURE RED'S ROOMS have the black border, so no shell is built and nobody named the plain panel their walls are topped with: the
+-- windows and pictures of the wall lay on its top a second time.  The commonest upright quad of the first two rows of cells is that panel.
+local function arWallPanel(map, shapes, outdoor)
+  if outdoor or not Gen3.isGen3(map.tileset) then return nil end
+  local okGV, GV = pcall(require, "src.core.GameVersion")
+  if not (okGV and GV.get and GV.get() == "adventure_red") then return nil end
+  local void = voidTiles(map.tileset) or {}
+  for cy = 0, 1 do
+    local counts, best = {}, nil
+    for cx = 0, map.def.width - 1 do
+      local s = TileShape.at(map, shapes, Gen3.tileAt(map, cx * 2, cy * 2 + 1), cx * 2, cy * 2 + 1)
+      if s and s.art == "upright" and not s.authored then
+        local q = { Gen3.tileAt(map, cx * 2, cy * 2), Gen3.tileAt(map, cx * 2 + 1, cy * 2), Gen3.tileAt(map, cx * 2, cy * 2 + 1), Gen3.tileAt(map, cx * 2 + 1, cy * 2 + 1) }
+        if not (void[q[1]] or void[q[2]] or void[q[3]] or void[q[4]]) then
+          counts[q[1]] = (counts[q[1]] or 0) + 1
+          if not best or counts[q[1]] > counts[best[1]] then best = q end
+        end
+      end
+    end
+    -- (`rows`: only the room's own north wall wears it; machines and shelves further in are walls to this file too)
+    if best and counts[best[1]] >= 2 then best.rows = 6; return best end
+  end
+end
+
 local function indoorShell(map, shapes, outdoor)
   local def = map.def
   if outdoor == nil then outdoor = Map.isOutdoor(def) end
@@ -13242,7 +13266,7 @@ function Structures.forMap(map)
   -- from the whole-map sweep because the map has no wall band at all, and a
   -- cave's rock really is drawn from above.
   S = { shapeAt = shapeAt, tileAt = tileAt, outdoor = outdoor,
-        gen3RoomWallTop = (shell ~= nil and not caveShell) and shell or nil,
+        gen3RoomWallTop = (shell ~= nil and not caveShell) and shell or (not shell and arWallPanel(map, shapes, outdoor)) or nil,
         g3Swap = g3Swap, gen3Levels = g3Levels,
         gen3Roof = gen3Roof, isGen3 = isGen3 or nil,
         hideBareRing = hullRingOnly or nil,
@@ -13771,6 +13795,7 @@ function Structures.forMap(map)
   -- first call.
   Structures.standGen3Ledges(S, map, x0, x1, y0, y1)
   Structures.flattenAdventureRedGround(S, map, x0, x1, y0, y1)
+  Structures.levelAdventureRedMouths(S, map)
 
   -- ---- NOTHING STAYS BURIED.
   --
@@ -17112,6 +17137,44 @@ function Structures.buildGen3ElevationGround(S, map, x0, x1, y0, y1)
             .. "%d level(s), %d tile(s) set", tostring(map.id), #order, n)
     end
   end
+end
+
+-- THE ROCK ABOVE A CAVE MOUTH.  The steps of a cliff are counted up from the first cell one can walk on.  In a doorway's column that is the
+-- doorway, a row further up than beside it, so the whole column stood a step lower: a grey slot in every ledge over the door (Mount
+-- Navel).  Each cell there stands as its two neighbours do, where they agree.  Adventure Red only.
+function Structures.levelAdventureRedMouths(S, map)
+  local okGV, GV = pcall(require, "src.core.GameVersion")
+  if not (S.isGen3 and S.outdoor and okGV and GV.get and GV.get() == "adventure_red") then return 0 end
+  local n = 0
+  local function at(cx, cy)
+    local k = keyOf(cx * 2, cy * 2); local sh, r = S.shapeAt[k], S.runs[k]
+    if not sh or (S.setpiece and S.setpiece[k]) or S.skip[k] or sh.class ~= "wall" or (r and r.gen3Bld) then return nil end
+    return (r and r.h) or sh.h or 0
+  end
+  for _, w in ipairs(map.def.warps or {}) do
+    if at(w.x - 1, w.y) and at(w.x + 1, w.y) then
+      for cy = w.y - 1, math.max(0, w.y - 8), -1 do
+        local l, r, h = at(w.x - 1, cy), at(w.x + 1, cy), at(w.x, cy)
+        if not (l and r and h) then break end
+        local side = -1
+        if l == r and l > h then
+          if S.synthZ then S.synthZ[cy * 8192 + w.x] = S.synthZ[cy * 8192 + w.x + side] end
+          for dy = 0, 1 do for dx = 0, 1 do
+            local k, from = keyOf(w.x * 2 + dx, cy * 2 + dy), keyOf((w.x + side) * 2 + dx, cy * 2 + dy)
+            local run = S.runs[from]
+            -- (its picture ends with the cell itself: the row under it holds the top of the door's arch, which came out on every ledge)
+            if run and run.front and run.north and run.front > cy * 2 + 1 then
+              local nu = {}; for k2, v2 in pairs(run) do nu[k2] = v2 end
+              nu.front = cy * 2 + 1; nu.extent = nu.front - nu.north + 1; run = nu
+            end
+            S.shapeAt[k], S.runs[k] = S.shapeAt[from], run
+          end end
+          n = n + 1
+        end
+      end
+    end
+  end
+  return n
 end
 
 -- ADVENTURE RED'S OUTDOORS HAVE ONE GROUND LEVEL.  The cartridge states one walkable elevation outdoors (3; 4 is the log

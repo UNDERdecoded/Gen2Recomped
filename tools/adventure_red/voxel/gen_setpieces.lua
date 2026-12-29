@@ -443,6 +443,17 @@ local function conifer(window, vmax, trunkV)
   end
   return m
 end
+-- the same tree full of fruit (Grapefruit Island: 649 / 651): round fruit in the drawing's own orange, all round the skirts
+local function conifer_fruit()
+  local m = conifer({ { 112, 113 }, { 120, 121 }, { 128, 129 }, { 649, 651 } })
+  for _, f in ipairs({ { 12, 11.5, 0.5 }, { 12, 11.5, 1.75 }, { 11, 12, 3.1 }, { 12, 11.5, 4.4 }, { 11, 12, 5.6 },
+                       { 21, 9.2, 1.1 }, { 21, 9.2, 2.5 }, { 20, 9.6, 3.8 }, { 21, 9.2, 5.1 }, { 29, 7, 0.6 }, { 29, 7, 2 }, { 29, 7, 4.1 } }) do
+    local cx, cz, prof = 16 + f[2] * math.cos(f[3]), 16 + f[2] * math.sin(f[3]), {}
+    for i = 0, 4 do local a = -math.pi / 2 + i / 4 * math.pi; prof[#prof + 1] = { f[1] + 2.5 * math.sin(a), (i == 0 or i == 4) and 0 or 2.5 * math.cos(a) } end
+    lathe(m, cx, cz, prof, 6, function(x) return 10.5 + (x - cx) * 0.5 end, function(y) return 58.5 - (y - f[1]) * 0.6 end)
+  end
+  return m
+end
 -- CYPRESS (122 over 130): the slim one-cell tree, a tapering flame on a stump
 local function cypress()
   local m = newModel('adventure red cypress', 1, 1, { { 122 }, { 130 } })
@@ -1057,11 +1068,11 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       greenroof2 = function() return greenroof2(false, 214) end, greenroof2_shut = function() return greenroof2(false, 832) end,
                       greenroof2_wide = function() return greenroof2(true, 214) end, greenroof2_wide_shut = function() return greenroof2(true, 832) end,
                       gymsign = gymsign, woodsign = woodsign, flats = function() return flats() end, flats_one = function() return flats(true) end, hotel = function() return hotel() end, hotel2 = function() return hotel(true) end, arcade = arcade, arcade_small = arcadeSmall,
-                      conifer = function() return conifer() end, conifer_snow = function() return conifer({ { 700, 701 }, { 708, 710 } }, 30.5, 31) end,
+                      conifer = function() return conifer() end, conifer_fruit = conifer_fruit, conifer_snow = function() return conifer({ { 700, 701 }, { 708, 710 } }, 30.5, 31) end,
                       crystal = crystal, crystal_big = crystal_big, cherry = function() return cherry() end, autumn = function() return cherry({ { 641, 642, 643 }, { 649, 650, 651 }, { 657, 658, 659 } }) end, flame = flame,
                       fence_ew = fence({ { 1, 10 }, { 9, 10 } }), fence_w = fence({ { 1, 2 }, { 1, 10 } }), fence_e = fence({ { 9, 2 }, { 9, 10 } }),
                       fence_cw = fence({ { 1, 2 }, { 1, 10 }, { 9, 10 } }), fence_ce = fence({ { 9, 2 }, { 1, 10 }, { 9, 10 } }), grave = grave(644, 652), grave_out = grave(687, 695),
-                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, martroof = martroof,
+                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), stool_yellow = stool(653), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, martroof = martroof,
                       gymhall = gymDome, showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
                       foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
                       statue_ca4 = function() return rhydon({ 667, 655, 663 }) end,

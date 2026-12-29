@@ -175,7 +175,8 @@ function DayCare.withdraw(save, which)
   local slot = breed[which]
   breed[which] = nil
   breed.steps = 0
-  if require("src.core.GameVersion").get() == "emerald" then
+  local version = require("src.core.GameVersion").get()
+  if version == "emerald" or version == "adventure_red" then
     -- TakeSelectedPokemonMonFromDaycareShiftSlots retains the pending egg
     -- and moves the second resident, including its earned steps, into slot 1.
     if which == DayCare.MAN and breed[DayCare.LADY] then

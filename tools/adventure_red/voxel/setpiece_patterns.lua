@@ -129,6 +129,16 @@ do
   local top, bot = { 'con_tl', 'con_tr', 'con_bl', 'con_br' }, { 'con_bl', 'con_br', 'con_tl', 'con_tr' }
   each(world2, { name = 'tree', model = 'conifer', origin = { 0, 0 } }, { { 0, 0, 'con_ml' }, { 1, 0, 'con_mr' } },
        { { 0, -1, top }, { 1, -1, top }, { 0, 1, bot }, { 1, 1, bot } })
+  -- the trees full of fruit on Grapefruit Island: the same tree by its own two middle tiles, looked for first
+  for i = #world2, 1, -1 do local q = world2[i]
+    if q.name == 'tree' and q.secondary and q.secondary[1] == '02D504C' then
+      local f = {}; for k, v in pairs(q) do f[k] = v end
+      local l, r = { 649, 665 }, { 651, 667 }
+      f.model, f.match = 'conifer_fruit', { { 0, 0, l }, { 1, 0, r } }
+      f.claim = { { 0, 0, l }, { 1, 0, r } }; for c = 3, #q.claim do f.claim[c] = q.claim[c] end
+      table.insert(world2, i, f)
+    end
+  end
   each(world2, { name = 'bush', model = 'cypress', origin = { 0, 0 } }, { { 0, 0, 'cyp_top' } }, { { 0, 1, { 'cyp_foot' } } })
   each(world2, { name = 'palm', model = 'palm', anyFloor = true, origin = { 0, 0 } },
        { { 0, 0, 'palm_tl' }, { 1, 0, 'palm_tr' }, { 0, 1, 'palm_ml' }, { 1, 1, 'palm_mr' }, { 0, 2, 'palm_bl' }, { 1, 2, 'palm_br' } })
@@ -146,6 +156,8 @@ do
   end
   -- flowers grow on the ground, also where the map lets nobody walk
   world2[#world2 + 1] = { name = 'flowers', flat = true, shut = true, match = { { 0, 0, { 126, 127 } } }, claim = { { 0, 0, { 126, 127 } } }, origin = { 0, 0 } }
+  -- a beach the map lets nobody walk on is a beach all the same, not a block of sand (Kinnow's south shore)
+  world2[#world2 + 1] = { name = 'sand', flat = true, shut = true, upright = true, match = { { 0, 0, { 169 } } }, claim = { { 0, 0, { 169 } } }, origin = { 0, 0 } }
   -- a whirlpool lies in the sea: blocked, it used to stand up as a white-streaked block
   world2[#world2 + 1] = { name = 'whirlpool', flat = 'water', match = { { 0, 0, { 134, 135, 142, 143 } } }, claim = { { 0, 0, { 134, 135, 142, 143 } } }, origin = { 0, 0 } }
   one('mailbox', { { 0, 0, { 215 } }, { 0, 1, { 223 } } })
@@ -158,7 +170,7 @@ do
   -- (a palm's drawing says which: these have grass in their corners, those sand)
   local palm = {}
   for _, id in ipairs({ 83, 84, 91, 92, 96, 97, 99, 100, 107, 108, 109, 110, 303, 311, 335, 381, 389 }) do palm[id] = 2 end
-  for _, id in ipairs({ 314, 322, 363, 364, 365, 366 }) do palm[id] = 169 end
+  for _, id in ipairs({ 314, 322, 363, 364, 365, 366 }) do palm[id] = 169 end ; palm[442], palm[443] = 59, 59   -- (the last two: a crown over the grass at a ledge's rim)
   for _, q in ipairs(world2) do
     if (q.name == 'tree' or q.name == 'bush' or q.name == 'fence') and not (q.secondary and q.secondary[1] == '02D4E24') then q.home = 2
     elseif q.name == 'palm' then q.home = palm end
@@ -166,6 +178,7 @@ do
 end
 local rooms = {}
 each(rooms, { name = 'plant', model = 'plant', anyFloor = true, origin = { 0, 0 } }, { { 0, 0, 'plant_top' }, { 0, 1, 'plant_pot' } })
+for _, q in ipairs(rooms) do if q.secondary and q.secondary[1] == '02D4ECC' then q.under = { [680] = 650, [681] = 651 } end end   -- (before a machine)
 -- THINGS OF ONE SECONDARY TILESET, wherever it is used (caves, the pink wood, the snow, the graveyard)
 local shared = {}
 local function thing(sec, name, model, cells, o)
@@ -254,6 +267,7 @@ end
 room('table', 'table', { { 0, 0, { 72 } }, { 1, 0, { 73 } }, { 0, 1, { 80 } }, { 1, 1, { 81 } } })
 room('stool', 'stool', { { 0, 0, { 35, 66, 208 } } })
 room('stool', 'stool_blue', { { 0, 0, { 75 } } })
+rooms[#rooms + 1] = { name = 'stool', model = 'stool_yellow', secondary = { '02D4F44' }, anyFloor = true, match = { { 0, 0, { 653 } } }, claim = { { 0, 0, { 653 } } }, origin = { 0, 0 } }   -- (Grapefruit's motel)
 room('boulder', 'boulder_gym', { { 0, 0, { 597, 605, 619, 620 } } })
 local T = {
   version = 1,

@@ -1062,7 +1062,7 @@ F.FUTURE_SIGHT_EFFECT = {
     end
     local dmg = ctx.computeDamage({ rng = ctx.rng })
     side.futureSight = { turns = 3, damage = math.max(1, dmg),
-                         move = ctx.move.id }
+                         move = require("src.core.GameVersion").get() == "adventure_red" and ctx.move.name or ctx.move.id }
     ctx.say(Strings("%s foresaw\nan attack!", displayName(ctx.user)))
   end,
 }
