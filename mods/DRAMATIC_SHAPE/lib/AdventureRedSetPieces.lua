@@ -1333,6 +1333,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           local nu = {}
           for k2, v2 in pairs(old) do nu[k2] = v2 end
           nu.base, nu.h = low, low
+          if h0 == h1 and low > 0.5 then nu.base, nu.h = low - 2, low - 2 end      -- (level treads: the ground's own art flickered through them)
           if cell.hill then
             nu.base, nu.h, S.runs[tk] = -4, -4, nil
             if S.synthZ then S.synthZ[k] = -4 end
