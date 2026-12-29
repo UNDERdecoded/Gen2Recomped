@@ -274,211 +274,249 @@
     {
       "id": "red",
       "name": "Pokémon Red",
+      "console": "gb",
       "args": [
         "--play=red",
         "--rom={input:red}"
       ],
       "inputs": [
         "red"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "blue",
       "name": "Pokémon Blue",
+      "console": "gb",
       "args": [
         "--play=blue",
         "--rom={input:blue}"
       ],
       "inputs": [
         "blue"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "yellow",
       "name": "Pokémon Yellow",
+      "console": "gb",
       "args": [
         "--play=yellow",
         "--rom={input:yellow}"
       ],
       "inputs": [
         "yellow"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "gold",
       "name": "Pokémon Gold",
+      "console": "gbc",
       "args": [
         "--play=gold",
         "--rom={input:gold}"
       ],
       "inputs": [
         "gold"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "silver",
       "name": "Pokémon Silver",
+      "console": "gbc",
       "args": [
         "--play=silver",
         "--rom={input:silver}"
       ],
       "inputs": [
         "silver"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "crystal",
       "name": "Pokémon Crystal",
+      "console": "gbc",
       "args": [
         "--play=crystal",
         "--rom={input:crystal}"
       ],
       "inputs": [
         "crystal"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "firered",
       "name": "Pokémon FireRed",
+      "console": "gba",
       "args": [
         "--play=firered",
         "--rom={input:firered}"
       ],
       "inputs": [
         "firered"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "emerald",
       "name": "Pokémon Emerald",
+      "console": "gba",
       "args": [
         "--play=emerald",
         "--rom={input:emerald}"
       ],
       "inputs": [
         "emerald"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "platinum",
       "name": "Pokémon Platinum",
+      "console": "ds",
       "args": [
         "--play=platinum",
         "--rom={input:platinum}"
       ],
       "inputs": [
         "platinum"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "heartgold",
       "name": "Pokémon HeartGold",
+      "console": "ds",
       "args": [
         "--play=heartgold",
         "--rom={input:heartgold}"
       ],
       "inputs": [
         "heartgold"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "soulsilver",
       "name": "Pokémon SoulSilver",
+      "console": "ds",
       "args": [
         "--play=soulsilver",
         "--rom={input:soulsilver}"
       ],
       "inputs": [
         "soulsilver"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "black",
       "name": "Pokémon Black",
+      "console": "ds",
       "args": [
         "--play=black",
         "--rom={input:black}"
       ],
       "inputs": [
         "black"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "white",
       "name": "Pokémon White",
+      "console": "ds",
       "args": [
         "--play=white",
         "--rom={input:white}"
       ],
       "inputs": [
         "white"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "alttp",
       "name": "The Legend of Zelda: A Link to the Past & Four Swords",
+      "console": "gba",
       "args": [
         "--play=alttp",
         "--rom={input:alttp}"
       ],
       "inputs": [
         "alttp"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "minishcap",
       "name": "The Legend of Zelda: The Minish Cap",
+      "console": "gba",
       "args": [
         "--play=minishcap",
         "--rom={input:minishcap}"
       ],
       "inputs": [
         "minishcap"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "colosseum",
       "name": "Pokémon Colosseum",
+      "console": "gc",
       "args": [
         "--play=colosseum",
         "--rom={input:colosseum}"
       ],
       "inputs": [
         "colosseum"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "prism",
       "name": "Pokémon Prism",
+      "console": "gbc",
       "args": [
         "--play=prism",
         "--rom={input:prism}"
       ],
       "inputs": [
         "prism"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "polishedcrystal",
       "name": "Pokémon Polished Crystal",
+      "console": "gbc",
       "args": [
         "--play=polishedcrystal",
         "--rom={input:polishedcrystal}"
       ],
       "inputs": [
         "polishedcrystal"
-      ]
+      ],
+      "opens": "game"
     },
     {
       "id": "renegadeplatinum",
       "name": "Pokémon Renegade Platinum",
+      "console": "ds",
       "args": [
         "--play=renegadeplatinum",
         "--rom={input:renegadeplatinum}"
       ],
       "inputs": [
         "renegadeplatinum"
-      ]
+      ],
+      "opens": "game"
     }
   ],
   "saves": [
