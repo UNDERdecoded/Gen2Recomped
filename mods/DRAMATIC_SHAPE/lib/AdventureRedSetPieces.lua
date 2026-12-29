@@ -871,6 +871,9 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     local function thick(x, y)
       local c = S.bankCells[y * 8192 + x]
       if not (c and c.mesa) or c.low or c.steps then return false end
+      -- (a landing one row deep, a flight above it and a flight below it, is a terrace as well)
+      local up, dn = ctx.metaAt(x, y - 1), ctx.metaAt(x, y + 1)
+      if c.mt == 321 and up and dn and up >= 307 and up <= 309 and dn >= 307 and dn <= 309 then return true end
       if c.mouth then return true end
       -- (part of the mountain wherever a block of two by two cells of rock has it in it; rock off the map is the edge cell beside it)
       local function rock(ax, ay)
