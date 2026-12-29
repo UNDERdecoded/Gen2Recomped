@@ -130,7 +130,7 @@ return {
       scene(p, "claim_scene", {
         { on = { "cy_headframe", "cy_conveyor" }, frame = "wide", secs = 2.2 },
         { on = "cy_adit", frame = "medium", push = 0.5, secs = 1.6 },
-        { on = "cy_crates", frame = "medium", say = "claim_crates" },
+        { on = "cy_crates", frame = "medium", from = 20, dist = 150, elev = 24, say = "claim_crates" }, -- cpmine8 (re-film m8c: the medium preset hugged the crate - one crate face filled the frame)
         { on = { "player", "rui" }, frame = "two", say = "claim_rui", who = "rui" },
       }, { skip = true })
     end,
@@ -284,6 +284,8 @@ return {
     -- dies, the cradles open (the CHIMECHO gift), the blast door to the Heartvein unlocks. Every step can be looked at again;
     -- the coolant valves can be thrown back and forth; the override takes a LIGHT / RADIANT lead or the SUNSHARD (B2's lens).
     press_in = function(p)
+      -- cpmine8: C3 THE REFINERY as a fully animated 3D cinematic (plus/mine/MineCine8); the SceneCam scene is the fallback
+      if not p.flag("press_scene") and p.mineCine and p.mineCine("c3") then p.setFlag("press_scene"); return end -- cpmine8
       scene(p, "press_scene", {
         { on = "player", frame = "medium", secs = 1.0, say = "press_in" },
         { on = { "pr_conv1", "pr_press" }, frame = "wide", push = 0.4, secs = 2.0 },
@@ -378,6 +380,11 @@ return {
       if not p.yesno("relight_ask") then return end
       p.lock()
       local light = p.lightLead and (p.lightLead() or 0) >= 1
+      -- cpmine8: C5 COLLAPSE (the relight, the overload, the cave-in, CAIRN's cart) as a 3D cinematic (plus/mine/MineCine8);
+      -- the two SceneCam scenes stay as the fallback
+      local cine = p.mineCine and p.mineCine("c5", { light = light }) -- cpmine8
+      if cine then if p.fade then p.fade("out", 0) end; p.setFlag("relit") -- cpmine8
+      else -- cpmine8
       scene(p, nil, {
         { on = { "player", "rui" }, frame = "two", say = light and "relight_light" or "relight_rui", who = "rui" },
         { on = "ht_stone", frame = "wide", push = 0.5, secs = 1.8, say = "relight_wave" },
@@ -388,8 +395,13 @@ return {
         { on = { "ht_cart", "player" }, frame = "wide", shake = 1.2, say = "collapse_cairn" },
         { on = { "player", "rui" }, frame = "two", shake = 0.8, say = "collapse_go", who = "rui" },
       }, { skip = false })
+      end -- cpmine8
       if p.fade then p.fade("out", 0.6) end
-      p.say("cart_ride")
+      -- cpmine7: THE ESCAPE - the short playable cart ride (plus:i9_escape, mine/MineCart7: lean between the twin tracks, a
+      -- falling rock only shakes the cart; it always reaches the portal). The text beat stays as the fallback.
+      local rode, hits = false, nil
+      if p.mineCart then rode, hits = p.mineCart() end
+      if rode then p.speaker(nil); p.say(hits == 0 and "ride_clean" or "ride_out") else p.say("cart_ride") end
       if p.warp then p.warp("plus:i9_claim", 1) end
       if p.fade then p.fade("in", 0.8) end
       scene(p, nil, {

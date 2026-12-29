@@ -64,6 +64,12 @@ add("cl_lamp4", "original3.lantern_post", 210, 104, -300, 270, 1.0, false)
 add("cl_anchor4", "salvage.anchor", 200, 104, -262, 200, 1.0, false)
 add("cl_rock4a", "desert.boulder_g", 70, 104, -390, 10, 0.9, true)
 add("cl_scrap4", "salvage.scrap", 230, 104, -360, 140, 0.7, false)
+-- cpsalv7: the RECLAMATION UNIT's survey cache on the summit lookout - the crew's crated NAV ARRAY (stolen off the camp's sled
+-- line) and a survey tripod light; SURVEY CHIEF MARLO guards it (quests/salv.lua nav_crate). The crate goes once Wes
+-- has hooked it to ANSO's line.
+local NAVHERE = { all = { { flag = "salv.p_nav", is = false }, { flag = "salv.fit_nav", is = false } } }
+add("cl_navcrate", "salvage.crates", -38, 104, -352, 20, 0.7, true, NAVHERE)
+add("cl_navlight", "salvage.worklight", -52, 104, -318, 120, 0.7, false)
 return {
   kind = "room",
   outdoors = true,
@@ -160,9 +166,11 @@ return {
   },
   npcs = {
     { id = "cl_desh", char = 43, x = -170, y = 48, z = 60, f = 270, talk = "salv.talk_desh", name = "salv.desh_name" },
+    { id = "cl_marlo", char = 108, x = 14, y = 104, z = -330, f = 90, trainer = "salv.marlo", sight = 56, name = "salv.marlo_name" },   -- cpsalv7: the survey cache's guard
   },
   triggers = {
     { id = "salv_climb_in", x = 60, y = 0, z = 380, w = 60, d = 16, h = 30, script = "salv.climb_in", walkIn = true },
+    { id = "salv_nav_crate", x = -22, y = 104, z = -340, w = 16, d = 14, h = 30, script = "salv.nav_crate", walkIn = false },   -- cpsalv7: the NAV ARRAY's crate
   },
   zones = { { id = "salv_cl_wild", x = 0, y = 80, z = -118, w = 90, d = 34, h = 40, table = "dex_salv.trench_sand", rate = 0.05 } },
   props = props,

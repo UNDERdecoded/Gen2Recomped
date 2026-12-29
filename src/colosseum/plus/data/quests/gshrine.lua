@@ -32,7 +32,9 @@ return {
   speakers = { sefa = { name = "i4.sefa_name" } },
   mails = {
     { id = "sefa", from = "sefa_from", subject = "mail_subject", body = "mail_body", when = { all = { POST, { flag = "gcut.gem_held" } } } },
-    { id = "crest", from = "sefa_from", subject = "mail_crest_subject", body = "mail_crest_body", when = { flag = "gshrine.crest" } },
+    -- cpqflow2: SEFA's "Eighteen lights" mail arrived in the same breath as her gcrest mail (two mails, one sender, one
+    -- moment): its lines now open gcrest's mail "Mt. Battle is calling" (text/en/gcrest.lua mail_body), the one mail that
+    -- gives THE HEART OF ORRE. (Was: { id = "crest", ..., when = { flag = "gshrine.crest" } }.)
   },
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "plus:relic_circle", x = -170, z = 4 } },

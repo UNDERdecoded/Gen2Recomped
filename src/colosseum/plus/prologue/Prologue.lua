@@ -267,6 +267,22 @@ function M.wrapFront()
     end
     return r
   end
+  -- cpprofix1 (user 2026-12-28: "after the capture cutscenes it auto plays the normal intro cutscene instead of waiting til I
+  -- plant the charge"): the RUN MODES panel (runmodes/ColoRun) starts the movie from its own callback with the go it wrapped
+  -- (inside this wrapper), so the check above never saw it and the whole opening played before the prologue. Whatever path
+  -- starts it, NEW GAME's opening movie on screen while the prologue is due hands over at once (before it is drawn).
+  local oUpd = FE.update
+  FE.update = function(self, dt, ...)
+    local st = self.st
+    local a = st and st.arg
+    if not self.next and not self.left and self.state == "movie" and type(a) == "table" and a.name == "openingdemo" and a.after == "story"
+      and M.active() then
+      M.stats.heldMovies = M.stats.heldMovies + 1
+      M.stats.heldLate = (M.stats.heldLate or 0) + 1 -- cpprofix1
+      return self:handoff(true)
+    end
+    return oUpd(self, dt, ...)
+  end -- cpprofix1
 end
 
 -- ---- saves: dropped while the prologue runs (PlusSaveRules) -------------------------------------------
@@ -320,8 +336,43 @@ function M.roomDoors(f)
   return n
 end
 
+-- cpprofix1 (user 2026-12-27: "In the prologue a cheer constantly plays audio in the background instead of music"): the P1
+-- rooms ran no music of their own (a + room on a disc base runs no room script, so no native 104 / 105 and no loop stop):
+-- whatever the front end left sounding carried on - the opening movie's crowd-cheer cue loops (0x1D6 / 0x449, started
+-- when the movie played before the prologue) and nothing else. Each P1 room now names its song (`music`, `musicNight`
+-- once JORY's whisper starts the night shift; "road" = the world map's song the + roads play): on entering a room (and
+-- when the night starts) every looping effect stops and the room's song plays (the same song again only carries on).
+M.ROAD_SONG = "road"
+function M.songFor(def, store)
+  if type(def) ~= "table" then return nil end
+  local id = def.music
+  if def.musicNight ~= nil and store and store:flag("p1.whisper") then id = def.musicNight end
+  if id == M.ROAD_SONG then
+    local okW, WM = pcall(require, "src.colosseum.worldmap.WorldMap")
+    id = okW and type(WM) == "table" and WM.MUSIC or nil
+  end
+  return type(id) == "number" and id or nil
+end
+function M.roomMusic(session, f)
+  local def = f and f.rec and f.rec.plusRoom
+  local id = M.songFor(def, session and session.store)
+  local key = tostring(f and f.rec) .. "|" .. tostring(id)
+  if M._musicKey == key then return false end
+  M._musicKey = key
+  if not id then return false end
+  local okA, Audio = pcall(require, "src.colosseum.ColosseumAudio")
+  local n = okA and Audio.stopLoops and Audio.stopLoops() or 0
+  M.stats.loopsStopped = (M.stats.loopsStopped or 0) + (tonumber(n) or 0)
+  local okM, Mu = pcall(require, "src.colosseum.ColosseumMusic")
+  if okM and Mu and Mu.request then pcall(Mu.request, id, 1200, 127, f.cache) end
+  M.stats.songs = (M.stats.songs or 0) + 1
+  M.stats.lastSong = id
+  return true
+end -- cpprofix1
+
 function M.tick(session, f, dt)
   if f then pcall(M.roomDoors, f) end
+  if f and M.active(session) then pcall(M.roomMusic, session, f) end -- cpprofix1: the P1 room's own song, no leftover loops
   do -- round 18: the in-engine scenes' camera / shake / Wes's scripted walk (prologue/PrologueScene); none crosses a room change
     local SC = package.loaded["src.colosseum.plus.prologue.PrologueScene"]
     if SC then
@@ -388,6 +439,15 @@ function M.handoff(session)
   st.doc.room, st.doc.cont = nil, nil -- (no + room to continue in: the story starts at the opening)
   session.prologue = false
   session.prologueDone = true
+  -- cpprofix1 (user 2026-12-28: "After planting the charge ... I get a black screen instead of it moving along"): the theft
+  -- scene ends on p.fade("out") and the hand-off follows; the + field's black veil (PlusField fadeA = 1) belongs to the
+  -- session, not the room, so it stayed over the opening's fresh field after the movie - the story ran under a black
+  -- screen. The veil is lifted here (the opening movie covers the cut), and a held fade / warp callback is dropped.
+  do
+    local pfx = session.field
+    if type(pfx) == "table" then pfx.fade, pfx.fadeA, pfx.afterWarpCb, pfx.pendingWarp = nil, 0, nil, nil end
+    M.stats.veilLifted = (M.stats.veilLifted or 0) + 1
+  end -- cpprofix1
   pcall(st.save, st)
   -- the + save rules forget the prologue field's shop (a held save must not land after the hand-off)
   if session.saveRules then session.saveRules.pending = false; session.saveRules.shop = nil end

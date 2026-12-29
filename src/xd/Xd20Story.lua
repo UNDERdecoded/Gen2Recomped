@@ -391,6 +391,14 @@ function M.natives(s, nat)
       local arr = n.top(2)
       local bytes = vm and vm.bytes13 or (s.vm and s.vm.bytes13)
       local ids = (arr and arr.t == 7) and require("src.xd.Xd13Heal").array(bytes, arr.v) or {}
+      if arr and arr.t == 7 and os.getenv("XDCUT16") ~= "0" then pcall(function() -- xdcut16: the runtime array (7.17 fills it first: M1_pc_B1 trade_pokemon's TRADE / INFO / EXIT showed "0 0 0")
+        local A1 = require("src.xd.XdArr1")
+        if not A1.ON then return end
+        local t = A1.array(s, vm or s.vm, arr.v)
+        local rt = {}
+        for i = 0, 15 do local v = t[i]; if type(v) == "number" and v ~= 0 then rt[i + 1] = math.floor(v) elseif i >= #ids then break else rt[i + 1] = ids[i + 1] end end
+        if next(rt) and rt[1] then ids = rt end
+      end) end
       local count = math.max(0, math.min(A(n, 3), #ids))
       local opts = {}
       for i = 1, count do

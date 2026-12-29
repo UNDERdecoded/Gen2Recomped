@@ -180,6 +180,21 @@ end
 M.START_WIN = { [5] = 0x57, [4] = 0x58 }
 M.START_ROW_CB = 0x8005B3D8
 M.CURSOR_ANIM = 0x141
+-- quit1: Xd22Start.augment puts each port row's copy of EXIT's row AT EXIT's place (EXIT moves down);
+-- QUIT goes UNDER EXIT, so the last copy's text slot and EXIT's swap: the copy (one row up) shows EXIT
+-- (disc text 17051), the moved original shows the caller's last label (QUIT). Rows by picture part stay
+-- in order. Pure (chain = Xd21Win.chain's { {i, e}, ... }).
+function M.quitUnderExit(chain, quitText)
+  local exitText = require("src.xd.Xd22Start").EXIT_TEXT
+  local copyEl, exitEl
+  for _, c in ipairs(chain) do
+    if c.e.part == 0 and c.e.text == quitText then copyEl = c end
+    if c.e.part == 0 and c.e.text == exitText and not c.opt22 then exitEl = c end
+  end
+  if not (copyEl and exitEl) then return false end
+  copyEl.e.text, exitEl.e.text = exitText, quitText
+  return true
+end
 function M.startWin(f, n, u, opt22)
   local W = require("src.xd.Xd21Win")
   local doc = W.doc(f and f.cache)
@@ -189,6 +204,7 @@ function M.startWin(f, n, u, opt22)
   if u and u.win21 and u.win21.id == id and (u.win21.opt22 or false) == (opt22 or false) then return u.win21 end
   local chain22 = opt22 and require("src.xd.Xd22Start").augment(W.chain(doc, id)) or nil -- xd20 (r22 menus)
   for k = 2, extra do chain22 = chain22 and require("src.xd.Xd22Start").augment(chain22, nil, 0x7FF22 + k - 1) or nil end -- discord4: one more copied row per port row
+  if chain22 and extra >= 1 and require("src.xd.Xd12Menu").QUIT_ROW then M.quitUnderExit(chain22, 0x7FF22 + extra - 1) end -- quit1: the last copied row is QUIT, UNDER EXIT
   if opt22 and not chain22 then return nil end
   local inst = W.open(doc, id, { chain = chain22 })
   if inst then inst.opt22 = opt22 or nil end -- xd20 (r22 menus)

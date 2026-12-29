@@ -176,7 +176,7 @@ M.FUEL = { coal = 2, wood = 1 } -- (charcoal lasts two smelts)
 M.BUILDS = {
   { id = "claim", name = "CLAIM MARKER", piece = "outbuild1.claim_post", w = 10, d = 10, h = 30, grid = 8, layer = "object", solid = true, act = "claim", unique = true },
   { id = "workbench", name = "WORKBENCH", piece = "outbuild1.workbench", w = 30, d = 14, h = 16, grid = 8, layer = "object", solid = true, act = "bench" },
-  { id = "foundation", name = "STONE FOUNDATION", piece = "outbuild1.foundation", w = 32, d = 32, h = 4, grid = 32, layer = "floor", solid = false },
+  { id = "foundation", name = "STONE FOUNDATION", piece = "outbuild1.foundation", w = 32, d = 32, h = 4, grid = 32, layer = "floor", solid = false, walkH = 1.5 }, -- cpopux1: walkH = the slab's real top (lib_foundation_ob1: 1.54 u above its origin; the 4 u box floated Wes)
   { id = "floor_plank", name = "PLANK FLOOR", piece = "outbuild1.floor_plank", w = 32, d = 32, h = 2, grid = 32, layer = "floor", solid = false },
   { id = "wall_timber", name = "TIMBER WALL", piece = "outbuild1.wall_timber", w = 32, d = 4, h = 26, grid = 32, layer = "wall", solid = true },
   { id = "wall_adobe", name = "ADOBE WALL", piece = "outbuild1.wall_adobe", w = 32, d = 5, h = 26, grid = 32, layer = "wall", solid = true },
@@ -307,6 +307,7 @@ require("src.colosseum.plus.outpost.OutpostData8").extend(M) -- build8: claim an
 require("src.colosseum.plus.outpost.OutpostData13").extend(M) -- build13: house kits, yard / town pieces, the game's own props by level (outpost/OutpostData13)
 require("src.colosseum.plus.outpost.OutpostData17").extend(M) -- build17: nine new node kinds (boulder, rich seam, coal, gravel, cactus, log, driftwood, quartz, scrap), the resource field's tables, the ice road gathers (outpost/OutpostData17)
 require("src.colosseum.plus.outpost.OutpostData14").extend(M) -- build14: OPEN / WARP doors, the rooms behind doors (shell rows), the collision audit's fixes (outpost/OutpostData14)
+pcall(function() require("src.colosseum.plus.statue.StatueDecor").extend(M) end) -- cpstat2: the POKeMON STATUE pedestals as DECOR (one per family x shape, unlocked through play; plus/statue/StatueDecor)
 pcall(function() require("src.colosseum.plus.bag.BagUpgrade").registerOutpost(M) end) -- cpbag1: the BAG UPGRADE I-V recipes (WORKBENCH; out "u:bag1".."u:bag5", plus/bag/BagUpgrade)
 
 return M

@@ -26,6 +26,11 @@ M.FIRST_ID = 0xF000
 M.MSG_BASE = 0x7F0000
 M.LINE = 40           -- body characters per line (the e-mail page's width)
 M.CHECK = 1.0         -- seconds between checks
+-- cpsavemail1: PACING. When several mails fall due together (the story credits open the post-game: gyms 5-8, the raid,
+-- the gem chain ... ~10 at once) they used to arrive one a second. Now, after an arrival, the next waiting mail comes at
+-- the next room entry or after M.PACE_S seconds at rest in the same room, whichever is first - same order (sorted refs),
+-- same givers; a single mail at its story moment still arrives at once (the last arrival was long ago).
+M.PACE_S = 45
 M.stats = { sent = 0, rows = 0, texts = 0 }
 
 local function active()
@@ -60,6 +65,7 @@ function M.mailOf(c, ref)
   local qid, mid = tostring(ref):match("^([^%.]+)%.(.+)$")
   local q = qid and c.quests[qid]
   for _, m in ipairs(q and q.mails or {}) do if m.id == mid then return m, q end end
+  if qid == "cpstat2" then local okS, SD = pcall(require, "src.colosseum.plus.statue.StatueDecor"); if okS then local m = SD.mailRecord(mid); if m then return m, SD.MAIL_Q end end end -- cpstat2: the outpost statue unlock mails (no quest: plus/statue/StatueDecor)
   return nil
 end
 
@@ -129,7 +135,15 @@ function M.install()
 end
 
 -- ---- delivery (PlusField at rest) ----------------------------------------------------------------
+-- cpsavemail1: may another mail arrive now? (pure: tests) - none yet this session, a new room, or PACE_S at rest
+function M.paced(session, room)
+  if not session.mailLastT then return true end
+  if room ~= session.mailLastRoom then return true end
+  return (session.mailClock or 0) - session.mailLastT >= M.PACE_S
+end
+
 function M.update(session, f, dt)
+  session.mailClock = (session.mailClock or 0) + (dt or 0) -- cpsavemail1: time at rest (this runs only when the field is idle)
   session.mailT = (session.mailT or 0) + dt
   if session.mailT < M.CHECK then return end
   session.mailT = 0
@@ -144,7 +158,10 @@ function M.update(session, f, dt)
       if not store:var(sentKey) and not (m.qfSkip and store:quest(m.qfSkip) == "done") and pf:cond(m.when, f) then due[#due + 1] = { ref = ref, key = sentKey } end -- cpqflow1: (an announce mail never arrives for a quest already done: ux/QuestGivers)
     end
   end
+  pcall(function() for _, d in ipairs(require("src.colosseum.plus.statue.StatueDecor").dueMails(session, f)) do due[#due + 1] = d end end) -- cpstat2: the statue pedestal unlocks (plus/statue/StatueDecor)
   table.sort(due, function(a, b) return a.ref < b.ref end)
+  local roomP = f and f.rec and f.rec.name -- cpsavemail1
+  if #due > 0 and not M.paced(session, roomP) then M.stats.paced = (M.stats.paced or 0) + 1; return end -- cpsavemail1: wait (next room / PACE_S)
   for _, d in ipairs(due) do
     local id, fresh = M.idFor(store.doc, d.ref)
     -- cpqflow1: a fresh id the P*DA's list already holds (the list saves at once, the + state with the game save: a quit in
@@ -160,6 +177,7 @@ function M.update(session, f, dt)
     store.dirty = true
     if ok then
       M.stats.sent = M.stats.sent + 1
+      session.mailLastT, session.mailLastRoom = session.mailClock, roomP -- cpsavemail1
       M.last = { ref = d.ref, id = id }
       pcall(function() require("src.colosseum.field.Mail28").notify(f) end)
     end

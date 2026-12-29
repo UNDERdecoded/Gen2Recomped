@@ -100,6 +100,7 @@ end
 function M.pickKey(f, key)
   local p = f.evo30Pick
   if not p then return false end
+  if p.del14 then return require("src.xd.XdCut14").pickKey14(f, p, key) end -- xdcut14: the MOVE DELETER's mode 0x11 (four rows, A = the slot)
   local n = #(p.m.moves or {}) + 1
   local function sound(id) pcall(function() require("src.xd.Xd20Menu").play(f, id) end) end
   if key == "up" or key == "w" then p.sel = (p.sel - 2) % n + 1; sound(M.SND.MOVE)
@@ -148,6 +149,7 @@ function M.drawPick(f, L)
   if not (okU and ui and ui.g) then return false end
   p.bag = p.bag or { f = f, ui = { kind = "summary", page = 3, party20 = { p.m }, mon = 1, learn35 = p }, party = function() return { p.m } end }
   p.bag.ui.learn35 = p
+  if p.del14 then require("src.xd.XdCut14").pickUi14(p) end -- xdcut14: mode 0x11 = the normal four-row MOVES page with the cursor (info layout), A SET
   local ok, err = pcall(require("src.xd.Xd11Summary").draw, ui, p.bag, L) -- screen space, as Xd7Ui.drawBag calls it
   if not ok then M.err = err end
   return ok

@@ -131,7 +131,7 @@ function M.build(st, f)
     if budget <= 0 then M.stats.skipped = M.stats.skipped + 1; break end
     local cx, cz = b.x + asg.dx, b.z + asg.dz
     local g = { id = e.id, name = e.name, fr = On.isFriend(e.id), cx = cx, cz = cz, actors = {}, n = 0, top = 30, peer = e.peer, solid = solid }
-    local datum = Op.datum(st, { x = cx, z = cz })
+    local datum = Op.datum(st, { x = cx, z = cz, pieces = b.pieces, seatDx = asg.dx, seatDz = asg.dz }) -- cpres1: + the pieces (outpost/OutpostSeat1 seats the lowest storey)
     g.y = datum
     local recs = {} -- obase1: { p, a } for the walk / collision index
     for _, p in ipairs(b.pieces) do
@@ -163,6 +163,7 @@ function M.build(st, f)
           recs[#recs + 1] = { p = q, a = a, b = p.b } -- obase1 (q has no build id: it rides beside)
           g.actors[#g.actors + 1] = a
           if solid then g.vb3 = g.vb3 or {}; g.vb3[#g.vb3 + 1] = { a = a, p = p, bd = bd, dy = (a.y or datum) - datum } end -- obase3: the static pieces are baked into per-base batches (outpost/OutpostVisitBatch3)
+          if solid and bd.statue and p.sp then local okSt, sa = pcall(function() local qs = {}; for k, v in pairs(q) do qs[k] = v end; qs.sp, qs.sh = p.sp, p.sh; return require("src.colosseum.plus.statue.StatueDecor").statueFor(st, f, a, qs, bd) end); if okSt and sa then g.actors[#g.actors + 1] = sa end end -- cpstat2: the owner's POKeMON statue (none when this cache lacks the model: the pedestal alone)
           g.n = g.n + 1
           budget = budget - 1
           g.top = max(g.top, (a.y - datum) + (bd.h or 14) * (p.sy or 1))

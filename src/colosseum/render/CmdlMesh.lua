@@ -318,6 +318,29 @@ CM._LD = { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 }, { 0, 1, 0 } } -- ngdefault2: t
 CM._LC = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
 CM._LDN = { "lightDir0", "lightDir1", "lightDir2", "lightDir3" }
 CM._LCN = { "lightCol0", "lightCol1", "lightCol2", "lightCol3" }
+-- gfxperf3 (phone proxy, grove: 20,110 Shader:send a frame, 9 of every model draw = the ambient + 4 light slots, the same
+-- room light set on the same frame shader draw after draw): the 27 numbers last sent per shader are kept; a draw whose
+-- light set has the same numbers on the same shader sends none of them. Only CM:draw sends these uniform names
+-- (ambLight / lightDir0-3 / lightCol0-3). CM.LIGHT_CACHE = false = every draw sends them again.
+CM.LIGHT_CACHE = true
+local lightSent = setmetatable({}, { __mode = "k" }) -- gfxperf3: shader -> { 27 numbers }
+CM._lightSent = lightSent -- gfxperf3 (tests)
+CM.stats = CM.stats or {}
+local AMB0 = { 0.3, 0.3, 0.3 }
+local function lightsSame(lc, lights) -- gfxperf3: lc already holds exactly what `lights` would send
+  local a = lights.amb or AMB0
+  if lc[1] ~= a[1] or lc[2] ~= a[2] or lc[3] ~= a[3] then return false end
+  local inf = lights.inf
+  for i = 0, 3 do
+    local l = inf and (i < 3 or lights.four19) and inf[i + 1]
+    local o = 4 + i * 6
+    if l then
+      if lc[o] ~= l[1] or lc[o + 1] ~= l[2] or lc[o + 2] ~= l[3] or lc[o + 3] ~= l[4] or lc[o + 4] ~= l[5] or lc[o + 5] ~= l[6] then return false end
+    elseif lc[o] ~= 0 or lc[o + 1] ~= 1 or lc[o + 2] ~= 0 or lc[o + 3] ~= 0 or lc[o + 4] ~= 0 or lc[o + 5] ~= 0 then return false end
+  end
+  return true
+end
+CM._lightsSame = lightsSame -- gfxperf3 (tests)
 function CM._partLess(a, b) -- ngdefault2: (was an inline closure in CM:draw) opaque first, translucent back to front
   if a.translucent ~= b.translucent then return not a.translucent end
   if a.translucent and a.depth ~= b.depth then return a.depth < b.depth end
@@ -355,8 +378,13 @@ function CM:draw(viewProj, opts)
   end
   -- lights: opts.lights = { amb = {r,g,b}, inf = { {dx,dy,dz,r,g,b} x<=3 } }
   local lights = opts.lights
-  if lights then
-    sh:send("ambLight", lights.amb or { 0.3, 0.3, 0.3 })
+  local lc = lights and CM.LIGHT_CACHE and lightSent[sh] -- gfxperf3
+  local lightsHeld = lc and lightsSame(lc, lights) -- gfxperf3: this shader already holds these numbers (`lights` stays: the parts' "lit" reads it)
+  if lightsHeld then CM.stats.lightSkips = (CM.stats.lightSkips or 0) + 1 end
+  if lights and not lightsHeld then
+    local amb = lights.amb or AMB0 -- gfxperf3 (was a new { 0.3, 0.3, 0.3 } per draw without .amb)
+    sh:send("ambLight", amb)
+    if CM.LIGHT_CACHE then lc = lc or {}; lightSent[sh] = nil; lc[1], lc[2], lc[3] = amb[1], amb[2], amb[3] end -- gfxperf3 (kept only once every slot is sent)
     for i = 0, 3 do -- xd39o19: + slot 3, only for a set marked four19 (XD battle: src/xd/Xd39BLight); else colour 0 as before
       local l = lights.inf and (i < 3 or lights.four19) and lights.inf[i + 1]
       -- ngdefault2: scratch vec3s per slot (send copies them; were two new tables per light per draw)
@@ -365,7 +393,9 @@ function CM:draw(viewProj, opts)
       else d[1], d[2], d[3], c[1], c[2], c[3] = 0, 1, 0, 0, 0, 0 end
       sh:send(CM._LDN[i + 1], d)
       sh:send(CM._LCN[i + 1], c)
+      if lc then local o = 4 + i * 6; lc[o], lc[o + 1], lc[o + 2], lc[o + 3], lc[o + 4], lc[o + 5] = d[1], d[2], d[3], c[1], c[2], c[3] end -- gfxperf3
     end
+    if lc then lightSent[sh] = lc end -- gfxperf3
   end
   local calls = 0
   local mesh = self.mesh
@@ -391,7 +421,7 @@ function CM:draw(viewProj, opts)
   -- draw every model's opaque parts before any translucent one (the game's OPA-then-XLU order; the
   -- Realgam slot balls: the room's XLU balls write no depth, the props drawn after painted over them)
   if opts.pass then parts = require("src.colosseum.render.XluPass77").filter(parts, opts.pass) end
-  if self.hasNoCast then local Gx = package.loaded["src.colosseum.render.gfx.Gfx"]; if Gx and Gx.frame and Gx.frame.inShadow then local o = {}; for _, p in ipairs(parts) do if not p.noCast then o[#o + 1] = p end end; parts = o end end -- offroad3: parts marked noCast (the road's ground cover / blend overlays) stay out of the shadow pass
+  if self.hasNoCast then local Gx = package.loaded["src.colosseum.render.gfx.Gfx"]; if Gx and Gx.frame and Gx.frame.inShadow then local o = self._ncl or {}; self._ncl = o; for k = #o, 1, -1 do o[k] = nil end; for _, p in ipairs(parts) do if not p.noCast then o[#o + 1] = p end end; parts = o end end -- offroad3: parts marked noCast (the road's ground cover / blend overlays) stay out of the shadow pass; cpsalv6: one list kept on the mesh, refilled each shadow pass (was a new table per draw per shadow pass)
   -- MATERIAL SUBSET (round 2): opaque parts first with an alpha test (cut-
   -- outs), depth written; then translucent parts (MObj render mode bit 30
   -- XLU, or material alpha < 1) alpha-blended with the depth test on and

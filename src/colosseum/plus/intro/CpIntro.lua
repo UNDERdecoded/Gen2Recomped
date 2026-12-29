@@ -27,6 +27,7 @@ local Skin = require("src.colosseum.plus.intro.CpiSkin") -- cpintro2
 local Audio = require("src.colosseum.plus.intro.CpiAudio") -- cpintro6
 local Rig = require("src.colosseum.plus.intro.CpiRig") -- cpintro9: the custom bone layer
 local Anime = require("src.colosseum.plus.intro.CpiAnime") -- cpintro9: hit-stop, impact frames, speed lines
+local Trail4 = require("src.colosseum.plus.intro.CpiTrail4") -- cptrail4: Mew / Mewtwo trails from rig joints
 
 local M = {}
 M.OFF = false
@@ -166,6 +167,7 @@ function M.new(pf, opts)
     self.beastQ = nil
   end
   self.sound = function(id, gain) pcall(function() local sh = self:shot(); gain = Audio.trim(sh and sh.id, id, gain); require("src.colosseum.ColosseumAudio").play(id, pf and pf.cache, gain) end) end -- cpintro6: + gain -- cpintro15: per-effect trims (CpiAudio.TRIM)
+  do local snd0 = self.sound; self.sound = function(id, gain) local F5 = package.loaded["src.colosseum.plus.intro.CpcFx5"]; if F5 and F5.onFx then F5.emit("se", id, nil, gain) end; return snd0(id, gain) end end -- cptrail5: a shot's sound for a recorder (onFx nil in the game)
   self.S = { mem = {}, pool = self.pool, low = self.low, sound = self.sound, sets = self.sets, T = 0, fit = self.fit, heads = self.heads }
   self.post = {}
   M.stats.plays = M.stats.plays + 1
@@ -228,6 +230,7 @@ function P:update(dt)
     self.S.prevId = sh.id -- cpintro12: the shot that just ended (a fight hard-cuts in only after its own chase)
     self.pool.list = {}
     self.hist, self.centers = {}, {}
+    self.hist4, self.anch4 = {}, {} -- cptrail4: no trail carried across a cut
     sh = self:shot()
     if not sh then self.done = true; M.stats.finished = M.stats.finished + 1; return true end
   end
@@ -244,6 +247,7 @@ function P:update(dt)
   if S.anime and S.anime.hits then Anime.step(self, S, 0) end -- cpintro9: (a shot change's first frame) nothing lost
   S.anime = nil -- cpintro9: the per-frame accents (lines, glints, smear) are set again by the shot
   S.centers = self.centers
+  S.bodies, S.bodyT = self.bodies, self.T -- cpgait4: the posed body boxes from the last draw (bodyBox actors: capture shells / tether targets)
   local okRun, errRun = pcall(sh.run, S, self.lt, sdt)
   if not okRun then M.stats.err = tostring(errRun) end
   -- the actors' trail history (their posed centres, from the last draw; a shot's ribbon may name an actor)
@@ -251,7 +255,10 @@ function P:update(dt)
   for _, spec in ipairs(S.actors or {}) do
     local c = self.centers and self.centers[spec.who]
     if c then local h = self.hist[spec.who] or {}; self.hist[spec.who] = h; h[#h + 1] = c; if #h > 90 then table.remove(h, 1) end end
+    local an4 = self.anch4 and self.anch4[spec.who] -- cptrail4: the anchors' histories (fresh draws only, like the centres)
+    if an4 then self.hist4 = self.hist4 or {}; Trail4.push(self.hist4, spec.who, an4, Shots.H[spec.who]) end
   end
+  self.anch4 = {} -- cptrail4
   self.centers = {} -- only centres from a fresh draw join a trail (no stale point from an earlier shot or a skipped frame)
   return false
 end
@@ -380,6 +387,41 @@ function P:drawActor(spec, vp, view, skin)
     self.centers = self.centers or {}
     self.centers[spec.who] = Cam.lerp3(rp, spec.headW, 0.35)
   end
+  if spec.bodyBox and sk and not spec.reflection then -- cptrail5: the POSED joint box in world space (a shot asks for it: the
+    -- capture spheres centre on it and fit round it each frame - the user: Mew's sphere "isn't around him like it should be")
+    local x0, y0, z0, x1, y1, z1 = 1e9, 1e9, 1e9, -1e9, -1e9, -1e9
+    local pts = {}
+    for j = 1, sk.n do
+      local q = sk.world[j]
+      if q then
+        local p = Shots.apply(w, { q[4], q[8], q[12] })
+        pts[#pts + 1] = p
+        x0, y0, z0 = math.min(x0, p[1]), math.min(y0, p[2]), math.min(z0, p[3])
+        x1, y1, z1 = math.max(x1, p[1]), math.max(y1, p[2]), math.max(z1, p[3])
+      end
+    end
+    if x1 >= x0 then
+      local c, r = { (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 }, 0
+      for _, p in ipairs(pts) do local dx, dy, dz = p[1] - c[1], p[2] - c[2], p[3] - c[3]; r = math.max(r, math.sqrt(dx * dx + dy * dy + dz * dz)) end
+      r = r + 0.12 * (spec.h or Shots.H[spec.who] or 10) -- (the skin reaches past the joints)
+      self.bodies = self.bodies or {}
+      self.bodies[spec.who] = { c = c, r = r, T = self.T }
+      -- cpgait4: a ROBUST box too (the beasts' skeletons carry stray / effect joints far off the body - Raikou's max radius
+      -- swelled its capture shell to twice its size): the trimmed box's centre and the 85th-percentile radius + the skin margin
+      local xs, ys, zs = {}, {}, {}
+      for k2, p in ipairs(pts) do xs[k2], ys[k2], zs[k2] = p[1], p[2], p[3] end
+      table.sort(xs); table.sort(ys); table.sort(zs)
+      local lo, hi = math.max(1, math.floor(#pts * 0.08 + 0.5)), math.max(1, math.ceil(#pts * 0.92)) -- (the trimmed box: 8 % off each end per axis)
+      local cm = { (xs[lo] + xs[hi]) / 2, (ys[lo] + ys[hi]) / 2, (zs[lo] + zs[hi]) / 2 }
+      local ds = {}
+      for k2, p in ipairs(pts) do local dx, dy, dz = p[1] - cm[1], p[2] - cm[2], p[3] - cm[3]; ds[k2] = math.sqrt(dx * dx + dy * dy + dz * dz) end
+      table.sort(ds)
+      self.bodies[spec.who].cm = cm
+      self.bodies[spec.who].r85 = (ds[math.max(1, math.floor(#ds * 0.85))] or 0) + 0.12 * (spec.h or Shots.H[spec.who] or 10)
+    end
+  end
+  local okT4, eT4 = pcall(Trail4.capture, self, a, spec, w) -- cptrail4: the trail anchors (core / tail tip / hands) of this pose
+  if not okT4 then Trail4.stats.err = tostring(eT4) end
   spec.feetW = { spec.pos[1], spec.pos[2], spec.pos[3] }
   spec.topW = { spec.pos[1] + up[1] * Shots.H[spec.who], spec.pos[2] + up[2] * Shots.H[spec.who], spec.pos[3] + up[3] * Shots.H[spec.who] }
 end
@@ -489,7 +531,11 @@ function P:draw(x, y, w, h)
   g.setShader()
   for _, rb in ipairs(S.ribbons or {}) do
     local pts = rb.pts
-    if rb.actor then
+    local x4 = rb.actor and Trail4.ON and Trail4.expand(self.hist4, rb, eye, Shots.H[rb.actor]) -- cptrail4: anchored trails replace the centre line
+    if x4 then
+      for _, q in ipairs(x4) do Gfx.drawRibbon(q.pts, eye, vp, q.w, q.col, q.a) end
+      pts = nil
+    elseif rb.actor then
       local h = self.hist and self.hist[rb.actor] or {}
       pts = {}
       for i = math.max(1, #h - (rb.len or 40) + 1), #h do pts[#pts + 1] = h[i] end

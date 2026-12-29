@@ -429,6 +429,7 @@ function F:update(dt)
   -- triggers touched (round 5: doors / exits)
   self.touching = self.coll:triggers(p.x, p.y, p.z, p.radius + 1, p.height)
   if self.events then self.events:afterMove(dt) end
+  if self.events and self.events.black67 and not self.events.phase then require("src.colosseum.field.Black67").stale(self.events) end -- cpflow1: a hold left by a skipped fade-in (the + road's hand-off) no longer freezes the floor's scripts
   if self.scripts and not (self.events and self.events.black67) then self.scripts:update(dt) end -- story67: the floor's main starts with the fade in (0x80100B24 state 4)
   if self.props then self.props:update(dt) end -- round 8
   p = self.player -- a door may have loaded another room
@@ -436,6 +437,7 @@ function F:update(dt)
   do local okC, C99 = pcall(require, "src.colosseum.field.Cam99"); if okC then pcall(C99.step, self, dt) end end -- r99: a disc room's camera rows / natives 127 / 147-150 (field/Cam99)
   -- camera follow (smoothed)
   local tx, ty, tz = p.x, p.y + (self.camHeight or F.FIRST_CAMERA.height), p.z -- xd34s: a room's own look height (Xd34Cam)
+  if self.camFollow7 then local X10 = package.loaded["src.xd.XdCut10"]; if X10 then tx, ty, tz = X10.target(self, tx, ty, tz) end end -- xdcut7: XD's follow camera (33.18 / 33.33 / 33.62; src/xd/XdCut10; Colosseum never sets it)
   local c = self.camTarget
   local s = 1 - math.exp(-dt * 8)
   c[1], c[2], c[3] = c[1] + (tx - c[1]) * s, c[2] + (ty - c[2]) * s, c[3] + (tz - c[3]) * s

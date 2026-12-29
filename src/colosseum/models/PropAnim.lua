@@ -144,10 +144,11 @@ function M.step(P, dt)
     local c = a.clip
     if c then
       local last = clipFrames(c)
+      local rk = a.rate29 or 1 -- xdcut10: XD 45.29's script rate (x 0.5 a tick); nil (= 1) for every Colosseum set
       if a.loop then
-        a.frame = (a.frame + dt * M.RATE) % math.max(1, last + (M.END64 and 0 or 1)) -- story64: the loop period stays c.frames
+        a.frame = (a.frame + dt * M.RATE * rk) % math.max(1, last + (M.END64 and 0 or 1)) -- story64: the loop period stays c.frames
       else
-        a.frame = math.min(last, a.frame + dt * M.RATE)
+        a.frame = math.min(last, a.frame + dt * M.RATE * rk)
         if a.frame >= last and not a.hold then
           a.state = a.after or a.state
           if a.state == "closed" and not a.doorRow then a.clip = false; a.frame = 0 end

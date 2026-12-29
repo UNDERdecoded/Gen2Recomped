@@ -76,6 +76,17 @@ H.STAGE = { radiusK = 2.5, gate = { 0.016, 0.06 }, detail = 0.22, v = 2 } -- v: 
 H.smaps = setmetatable({}, { __mode = "k" }) -- img -> STAGE map record
 H.dmaps = setmetatable({}, { __mode = "k" }) -- img -> DETAIL map record (people, POKeMON)
 
+-- gfxperf2: PHONES (USER: "we want the bump maps and light beams on even on phones" - cheaper, never off): the map side
+-- capped at PHONE_CAP (a 2048 map is 22 MB and one build is the whole frame's GPU work on a phone; 1024 = a quarter of
+-- both) and a smaller build budget per frame (still at least one map a frame). The disk cache key follows the cap used.
+H.PHONE_CAP = 1024
+H.PHONE_BUDGET_MS = 3
+function H.phoneLimits(phone)
+  if phone then return math.min(H.PHONE_CAP, H.CAP), math.min(H.PHONE_BUDGET_MS, H.BUDGET_MS) end
+  return H.CAP, H.BUDGET_MS
+end
+H.curCap = nil -- gfxperf2: the cap of the last H.update (cacheKey's map size)
+
 H.maps = setmetatable({}, { __mode = "k" }) -- img -> map record | "pending" | false
 H.queue = {}
 H.stats = { built = 0, ms = 0, lastMs = 0, pending = 0, bytes = 0, errors = 0 }
@@ -591,13 +602,14 @@ function H.cacheKey(img, origW, kind)
   local hash = MCache and MCache.hashOf[img]
   if not hash then return nil end
   local iw, ih = img:getDimensions()
-  local w, h = H.sizeFor(iw, ih, H.CAP, origW)
+  local w, h = H.sizeFor(iw, ih, H.curCap or H.CAP, origW) -- gfxperf2: the cap in use (phones: PHONE_CAP)
   local flags = H.sig(kind)
   return ("%s_%dx%d_%s_%d"):format(hash, w, h, flags, H.VERSION)
 end
 
 -- build queued maps within the budget (at least one); call at a frame's start
 function H.update(budgetMs, cap)
+  H.curCap = cap -- gfxperf2
   local MCache = package.loaded["src.colosseum.render.gfx.GfxMapCache"]
   if MCache then MCache.poll() end
   if #H.queue == 0 then

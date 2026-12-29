@@ -2,6 +2,9 @@
 return {
   kind = "text", lang = "en", ns = "gym8",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and the Elder's own mail (was the generic circuit notice)
+    offer_hint = "The Elders have opened the HIGHMESA WIND ARENA on the LAB MESA. DRAGON types: read the tablet, wake the four dragons in order, then face ELDER SAYRE.",
+    mail_open = "The tower's shadow is gone. The HIGHMESA WIND ARENA stands open to one who carries seven badges. Climb the three tiers and read the tablet. - ELDER SAYRE",
     -- plus14 (16.19): the trial of the four dragons, the dragon seal (a DRAGON-type puzzle)
     tablet = { "The Elders' tablet. A verse is cut into the stone:", "\"First the EMBER wakes the sky; the STORM answers; the STONE holds fast; last, the TIDE carries all to the summit.\"" },
     statue_ember = "A stone dragon with flames carved around its jaws. EMBER, the plaque says.",

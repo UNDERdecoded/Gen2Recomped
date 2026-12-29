@@ -120,7 +120,8 @@ M._source = source
 -- is baked into its vertices (M.UVBAKE), minus uvScale / uvOffset (the batch part draws with { 1, 1 } / { 0, 0 })
 M.UVBAKE = true
 local SKIP = { first = true, count = true, centroid = true, depth = true, src = true, _maStamp = true, _maRest = true,
-  c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, _p3 = true, sorted = true, sky23 = true }
+  c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, _p3 = true, sorted = true, sky23 = true,
+  dome1 = true } -- sky1: Sky23's dome measure (model space) is not render state
 local function valKey(v)
   local t = type(v)
   if t == "number" then return ("%.5g"):format(v) end
@@ -534,7 +535,23 @@ local function sigOf(members)
 end
 
 -- ---- member bookkeeping -------------------------------------------------------------------------------------------------
-local function snap(a) return { a.x, a.y, a.z, a.facing, a.m, a.scale } end
+local function snap(a, s) s = s or {}; s[1], s[2], s[3], s[4], s[5], s[6] = a.x, a.y, a.z, a.facing, a.m, a.scale; return s end -- cpsalv5: s = refill in place
+-- cpsalv5: the per-frame draw options / view x rotation in tables kept on the batch (were new each draw; obj:draw reads
+-- them at once and keeps nothing)
+local function optsInto(g, slot, opts) -- cpsalv5
+  local o = g[slot]
+  if not o then o = {}; g[slot] = o else for k in pairs(o) do o[k] = nil end end
+  if opts then for k, v in pairs(opts) do o[k] = v end end
+  return o
+end
+local function mul4into(g, a, b) -- cpsalv5 (ModelMesh.mul4 into g._vr)
+  local o = g._vr
+  if not o then o = {}; g._vr = o end
+  for r = 0, 3 do for c = 0, 3 do
+    o[r * 4 + c + 1] = a[r * 4 + 1] * b[c + 1] + a[r * 4 + 2] * b[4 + c + 1] + a[r * 4 + 3] * b[8 + c + 1] + a[r * 4 + 4] * b[12 + c + 1]
+  end end
+  return o
+end
 local function moved(a, s) return a.x ~= s[1] or a.y ~= s[2] or a.z ~= s[3] or a.facing ~= s[4] or a.m ~= s[5] or a.scale ~= s[6] end
 
 local function dissolve(g)
@@ -556,8 +573,7 @@ local function arm(g)
       rawset(a, "draw", function(_, vp, view, opts)
         local obj = g.obj
         if g.dead or not (obj and obj.mesh) then return 0 end
-        local o = {}
-        for kk, v in pairs(opts or {}) do o[kk] = v end
+        local o = optsInto(g, "_ao", opts) -- cpsalv5 (was a new table per shadow / spot pass)
         o.view, o.noSort = view, true
         return obj:draw(vp, o) or 0
       end)
@@ -590,17 +606,19 @@ function M.prepare(f)
   end
   st.frame = st.frame + 1
   -- members still as baked?
-  local live = {}
+  local live = st.spare or {} -- cpsalv5: two lists swapped frame to frame (was a new one each frame)
+  for k = #live, 1, -1 do live[k] = nil end -- cpsalv5
   for _, g in ipairs(st.groups) do
     local bad, re = false, false -- batch2: re = a dyn batch to re-stream
     for i, a in ipairs(g.members) do
-      if g.dyn and a.m == g.snaps[i][5] and moved(a, g.snaps[i]) then re = true; g.snaps[i] = snap(a) -- batch2: a mover of a streaming batch
+      if g.dyn and a.m == g.snaps[i][5] and moved(a, g.snaps[i]) then re = true; snap(a, g.snaps[i]) -- cpsalv5 (in place) -- batch2: a mover of a streaming batch
       elseif moved(a, g.snaps[i]) then bad = true; st.moving[a] = true -- (it moves: a bobbing buoy, a swaying sign - batch2: next plan puts it in a streaming batch)
       elseif a.hidden or a.fade ~= nil or (rawget(a, "draw") ~= nil and not rawget(a, "_b1Draw")) then bad = true end
     end
     if re and not bad and not M.restream(g) then bad = true end -- batch2
     if bad then dissolve(g); M.stats.dissolved = M.stats.dissolved + 1; st.nextPlan = math.min(st.nextPlan, st.frame + 2) else live[#live + 1] = g end
   end
+  st.spare = st.groups -- cpsalv5
   st.groups = live
   local n = #f.npcs
   if n ~= st.n or f.npcs[1] ~= st.first or f.npcs[n] ~= st.last then st.n, st.first, st.last = n, f.npcs[1], f.npcs[n]; st.nextPlan = math.min(st.nextPlan, st.frame) end
@@ -616,12 +634,30 @@ function M.replan(st, f)
   st.why = why
   local have = {}
   for _, g in ipairs(st.groups) do have[g.key] = g end
+  -- cpsalv5: the same members under a NEW key (the key carries tostring(rec.lights): a light set rebuilt as a new table
+  -- renamed every group it lit, and each was re-baked on every plan - the camp's ~5 bakes a plan). The bake holds no
+  -- light (Batch1.draw reads the rep's lights each frame), so a live batch of exactly these members is kept, re-keyed.
+  local bySig = {}
+  for _, g in ipairs(st.groups) do bySig[g.sig] = g; if g.psig then bySig[g.psig] = g end end
   local keep, t0 = {}, love.timer.getTime()
   local wanted = {}
   for _, p in ipairs(plan) do
     local sig = sigOf(p.members)
     local g = have[p.key]
-    if g and g.sig == sig then keep[#keep + 1] = g; wanted[g] = true
+    if not (g and (g.sig == sig or g.psig == sig)) then -- cpsalv5: re-key a live batch of exactly these members
+      local g2 = bySig[sig]
+      if g2 and not wanted[g2] and not g2.dead and (g2.dyn or false) == (p.dyn or false) then
+        if g and g ~= g2 and not wanted[g] then dissolve(g); wanted[g] = true end
+        g2.key = p.key; g = g2; M.stats.rekeyed = (M.stats.rekeyed or 0) + 1
+      end
+    end
+    local mineSig -- cpsalv5: the plan's members less those another live batch holds (what a bake would take now)
+    if g and g.psig and g.sig ~= sig and g.psig ~= sig then
+      local mine = {}
+      for _, a in ipairs(p.members) do local b = rawget(a, "_b1"); if b == nil or b == g then mine[#mine + 1] = a end end
+      mineSig = sigOf(mine)
+    end
+    if g and (g.sig == sig or g.psig == sig or (mineSig ~= nil and g.psig == mineSig)) then keep[#keep + 1] = g; wanted[g] = true -- cpsalv5: psig = the list it was baked from (members held by another batch, or with no source, left out made the two differ: the SALVAGE-5 GC audit saw ~4 of the camp's groups re-baked on every plan, 24 bakes / 240 frames)
     else
       if g then dissolve(g); wanted[g] = true end
       -- members of another live batch keep theirs (a batch only takes free actors)
@@ -630,7 +666,7 @@ function M.replan(st, f)
       if #free >= M.MIN then
         local ok, obj, box, order = pcall(M.bake, free, p.dyn) -- batch2: p.dyn = a streaming batch
         if ok and obj then
-          local ng = { key = p.key, sig = sigOf(order), obj = obj, box = box, members = order, snaps = {}, rep = order[1], dyn = p.dyn or nil } -- batch2: dyn
+          local ng = { key = p.key, sig = sigOf(order), psig = sigOf(free), --[[ cpsalv5: psig ]] obj = obj, box = box, members = order, snaps = {}, rep = order[1], dyn = p.dyn or nil } -- batch2: dyn
           for i, a in ipairs(order) do ng.snaps[i] = snap(a) end
           arm(ng)
           keep[#keep + 1] = ng
@@ -706,9 +742,8 @@ function M.draw(f, vp, view, opts)
               if flip and not s.diffuseLit and not s.keepUnlit then p.diffuseLit = true else p.diffuseLit = s.diffuseLit end
             end
           end
-          local o = {}
-          for k, v in pairs(opts or {}) do o[k] = v end
-          o.view, o.noSort, o.lights = (view and g.obj.rot) and require("src.colosseum.render.ModelMesh").mul4(view, g.obj.rot) or view, true, lights -- (viewRot = view x the members' rotation, as each member's own draw)
+          local o = optsInto(g, "_o", opts) -- cpsalv5 (was a new table + mul4's new matrix per batch per frame)
+          o.view, o.noSort, o.lights = (view and g.obj.rot) and mul4into(g, view, g.obj.rot) or view, true, lights -- (viewRot = view x the members' rotation, as each member's own draw)
           local ok, r = pcall(g.obj.draw, g.obj, vp, o)
           if ok then calls = calls + (r or 0) else M.lastError = tostring(r) end
           drawn = drawn + 1

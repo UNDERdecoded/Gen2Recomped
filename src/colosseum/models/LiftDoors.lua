@@ -297,6 +297,11 @@ function M.step(E, dt)
     if clipDone(st.a) then
       local x, _, z = M.jointPos(st.a, st.row.joint)
       x, z = x or p.x, z or p.z
+      do -- colift1: off the car onto the floor (a car that ends a few u off the floor - 1F's ends 4.6 u under it)
+        local c = f.coll
+        local okF, fy = pcall(function() return c and c.floorAt and c:floorAt(x, z, p.y + 12, 30) end)
+        if okF and type(fy) == "number" then p.y = fy end
+      end
       if r and r.a then
         -- mode 0x82 with Rui: Wes put at the joint + 5 on z, Rui at - 5, both walk out 25 (Rui 0.2 s later)
         p.x, p.z = x, z + M.OUT_DZ
@@ -326,6 +331,16 @@ function M.step(E, dt)
 end
 
 function M.busy(f) return f and f._lift6 ~= nil end
+
+-- colift1: a lift link's car - the spline joint's offset (walk-in / ride / arrival spot on the real car, not 70 u behind
+-- the wall) and the ride clip turned the travel's way (dir 0 = up, 1 = down); models/LiftPath1
+M.CAR_PATH = true
+function M.carPath(a, ride, dir)
+  if not M.CAR_PATH then return end
+  local LP = require("src.colosseum.models.LiftPath1")
+  LP.prepare(a)
+  if ride and ride >= 0 then LP.orient(a, ride, LP.up(dir)) end
+end
 
 -- the link's parameters (rec.field.links row with the same trigger, function 12)
 local function domeParams(f, k)
@@ -365,6 +380,7 @@ function M.depart(E, k, warp)
   local ride
   if rideMode then ride = rideMode == 5 and row.clip5 or row.clip6
   else ride = (dir or 0) == 0 and row.clip5 or row.clip6 end
+  if k.k == "lift" then pcall(M.carPath, a, ride, dir) end -- colift1: the car's spline offset + its ride the travel's way (models/LiftPath1)
   local st = { phase = "open", a = a, row = row, ride = ride, k = k, warp = warp, dir = dir, t = 0, p = p }
   f._lift6 = st
   st.rui = ruiFor(f, st)
@@ -393,6 +409,7 @@ function M.arrive(E, t)
   local a, row = doorActor(f, toLift)
   if not a then M.stats.skipped = M.stats.skipped + 1; return end
   local ride = pend.dir == 0 and row.clip5 or row.clip6
+  pcall(M.carPath, a, ride, pend.dir) -- colift1: the arrival rises / sinks the travel's way, on the car's real spot
   PA().hold(a, row.close, true) -- native 96 state 3 (shut at once)
   local st = { phase = "aride", a = a, row = row, ride = ride, t = 0 }
   if pend.rui then

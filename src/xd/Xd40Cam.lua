@@ -523,6 +523,20 @@ M.HOLD23 = not (os.getenv and os.getenv("XD23HOLD") == "0") -- xd40b23
 -- sequence started before the last command phase began does not drive the camera from then on (the menu included;
 -- only seqCam's choice - the sequence itself plays on). XD23CMD=0: before.
 M.CMD23 = not (os.getenv and os.getenv("XD23CMD") == "0") -- xd40b23
+-- xdbd1: THE ONE-FRAME CANYON VIEW when the command menu opens (FLICKER-3 x2 f4161; kit xd/bd1 r2 f2426 / f3276, two
+-- wild battles: eye (4, 16, -555 / -731) fov 55 for ONE frame between the wild intro's kime shot and the first idle
+-- shot). MEASURED (bd1.tsv per frame): the phase turns "command" INSIDE BattleApp.update; the command start (cmdT23)
+-- was stamped only at the NEXT update's start, so for that frame's draw the stage fly-over wzx_colo_intro_<arena>
+-- (world-placed, frame ~94 / 300, hidden behind the kime shot the whole intro) passed the CMD23 filter and drove the
+-- view: the fly-over far out over the canyon. Xd49Idle.active said no for the same reason (no idle shot picked that
+-- frame). Now the command phase's start counts from the frame the phase turned (the update it turned in), so the stale
+-- camera is filtered at once and the idle shot is picked the same frame. XDBD1_CMD=0: as before.
+M.CMDNOW_BD1 = not (os.getenv and os.getenv("XDBD1_CMD") == "0") -- xdbd1
+function M.cmdStart(self) -- xdbd1: the command phase's start time (nil outside the CMD23 rule's reach)
+  if not self then return nil end
+  if M.CMDNOW_BD1 and self.phase == "command" and self.phase23 ~= "command" then return self.t end -- turned this update (cmdT23 is stamped at the next one)
+  return self.cmdT23
+end
 -- xd40b23: THE MESSAGE WINDOW DURING A MOVE. MEASURED (Dolphin auS, by eye on kit bfx12's box
 -- crops tmp/r23/sd_box*.jpg, tw_box.jpg): "SALAMENCE used SWORDS DANCE!" up D36..D110, gone at D113 (the swords from
 -- ~D84, i.e. the window stays ~27 dumped frames = ~54 ticks into the effect); "used THUNDER WAVE!" up D1269..D1352,
@@ -664,7 +678,8 @@ function M.install()
     local oSeqCam = X17.seqCam
     X17.seqCam = function(self, ...)
       local cam, frame, s = oSeqCam(self, ...)
-      if cam and M.CMD23 and s and self and self.cmdT23 and (s.t0 or 0) < self.cmdT23 then
+      local c23 = M.cmdStart(self) -- xdbd1 (was self.cmdT23)
+      if cam and M.CMD23 and s and self and c23 and (s.t0 or 0) < c23 then
         M.stats.staleCam23 = (M.stats.staleCam23 or 0) + 1
         return nil
       end

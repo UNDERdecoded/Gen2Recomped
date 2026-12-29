@@ -2,6 +2,9 @@
 return {
   kind = "text", lang = "en", ns = "gym2",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and HOLLIS's own mail (was the generic circuit notice)
+    offer_hint = "HOLLIS VARGA's STAND RAIL YARD at the OUTSKIRT STAND takes challengers. STEEL types: ride the belts, work the magnet crane and bridge the pits.",
+    mail_open = "Crew's back from the mountain road and the yard's running again. Come down to the OUTSKIRT STAND - belts, crane and three of my workers first. - HOLLIS",
     -- plus14 (16.19): the freight depot - belts, the magnet crane, the steel plate (a STEEL-type puzzle)
     desk_look = "A crane control desk. Its levers run the magnet crane along the roof rail.",
     stop_west = "THE WEST PIT",

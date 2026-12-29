@@ -322,17 +322,21 @@ function M.emit(pool, p)
   return p
 end
 function M.step(pool, dt)
-  local keep = {}
-  for _, p in ipairs(pool.list) do
+  -- cpsalv4: compacted in place (was a new `keep` table every frame: per-frame garbage on the field's SKYFALL draw)
+  local list, w = pool.list, 0
+  local n = #list
+  for i = 1, n do
+    local p = list[i]
     p.age = p.age + dt
     if p.age < p.life then
       local dr = math.exp(-(p.drag or 0) * dt)
       p.vel[1], p.vel[2], p.vel[3] = p.vel[1] * dr, (p.vel[2] - (p.grav or 0) * dt) * dr, p.vel[3] * dr
       p.pos[1], p.pos[2], p.pos[3] = p.pos[1] + p.vel[1] * dt, p.pos[2] + p.vel[2] * dt, p.pos[3] + p.vel[3] * dt
-      keep[#keep + 1] = p
+      w = w + 1
+      list[w] = p
     end
   end
-  pool.list = keep
+  for i = w + 1, n do list[i] = nil end
 end
 local function pushQuad(v, c, r, u, s, col, a)
   local rx, ry, rz, ux, uy, uz = r[1] * s, r[2] * s, r[3] * s, u[1] * s, u[2] * s, u[3] * s
@@ -342,30 +346,71 @@ local function pushQuad(v, c, r, u, s, col, a)
   local p4 = { c[1] - rx + ux, c[2] - ry + uy, c[3] - rz + uz, 0, 1, col[1], col[2], col[3], a }
   v[#v + 1] = p1; v[#v + 1] = p2; v[#v + 1] = p3; v[#v + 1] = p1; v[#v + 1] = p3; v[#v + 1] = p4
 end
+-- cpsalv4: drawPool reuses its vertex tables and two streaming meshes (was: 4 new tables per particle + two new meshes per
+-- frame - the SKYFALL field's GC spikes). Same vertices, same order, same blend passes.
+local FXV = { a = { arr = {}, store = {}, mesh = nil, cap = 0 }, b = { arr = {}, store = {}, mesh = nil, cap = 0 } }
+local function putV(B, i, x, y, z, tu, tv, col, a)
+  local t = B.store[i]
+  if not t then t = {}; B.store[i] = t end
+  t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9] = x, y, z, tu, tv, col[1], col[2], col[3], a
+  B.arr[i] = t
+end
+local function putQuad(B, n, c, r, u, s, col, a)
+  local rx, ry, rz, ux, uy, uz = r[1] * s, r[2] * s, r[3] * s, u[1] * s, u[2] * s, u[3] * s
+  local x1, y1, z1 = c[1] - rx - ux, c[2] - ry - uy, c[3] - rz - uz
+  local x2, y2, z2 = c[1] + rx - ux, c[2] + ry - uy, c[3] + rz - uz
+  local x3, y3, z3 = c[1] + rx + ux, c[2] + ry + uy, c[3] + rz + uz
+  local x4, y4, z4 = c[1] - rx + ux, c[2] - ry + uy, c[3] - rz + uz
+  putV(B, n + 1, x1, y1, z1, 0, 0, col, a); putV(B, n + 2, x2, y2, z2, 1, 0, col, a); putV(B, n + 3, x3, y3, z3, 1, 1, col, a)
+  putV(B, n + 4, x1, y1, z1, 0, 0, col, a); putV(B, n + 5, x3, y3, z3, 1, 1, col, a); putV(B, n + 6, x4, y4, z4, 0, 1, col, a)
+  return n + 6
+end
+local function flushFx(B, n, mode)
+  local arr = B.arr
+  for i = n + 1, #arr do arr[i] = nil end
+  if n == 0 then return end
+  if not B.mesh or n > B.cap then
+    if B.mesh then B.mesh:release() end
+    B.cap = math.max(n, B.cap * 2, 600)
+    B.mesh = love.graphics.newMesh(M.FX_FORMAT, B.cap, "triangles", "stream")
+  end
+  B.mesh:setVertices(arr)
+  B.mesh:setDrawRange(1, n)
+  love.graphics.setBlendMode(mode)
+  love.graphics.draw(B.mesh)
+end
+local SR, SU = { 0, 0, 0 }, { 0, 0, 0 }
 -- draw the pool's particles (two batches: alpha then additive), camera right / up given
 function M.drawPool(pool, vp, camR, camU)
   local sh = M.fxShader()
   if not sh or #pool.list == 0 then return 0 end
   local g = love.graphics
-  local va, vb = {}, {}
+  local na, nb = 0, 0
+  local A, Bb = FXV.a, FXV.b
   for _, p in ipairs(pool.list) do
     local k = p.age / p.life
     local fade = (p.fadeIn and min(1, p.age / p.fadeIn) or 1) * (1 - k * k)
     local s = p.size * (1 + (p.grow or 0) * k)
     local r, u = camR, camU
-    if p.spin then local a = p.spin * p.age; local ca, sa = cos(a), sin(a); r = { camR[1] * ca + camU[1] * sa, camR[2] * ca + camU[2] * sa, camR[3] * ca + camU[3] * sa }; u = { camU[1] * ca - camR[1] * sa, camU[2] * ca - camR[2] * sa, camU[3] * ca - camR[3] * sa } end
+    if p.spin then
+      local a = p.spin * p.age; local ca, sa = cos(a), sin(a)
+      SR[1], SR[2], SR[3] = camR[1] * ca + camU[1] * sa, camR[2] * ca + camU[2] * sa, camR[3] * ca + camU[3] * sa
+      SU[1], SU[2], SU[3] = camU[1] * ca - camR[1] * sa, camU[2] * ca - camR[2] * sa, camU[3] * ca - camR[3] * sa
+      r, u = SR, SU
+    end
     if p.stretch then -- a shard / spark stretched along its velocity
       local vel = Cam.norm(p.vel)
       r = Cam.scale(vel, p.stretch); u = Cam.norm(Cam.cross(vel, Cam.cross(camR, camU)))
     end
     local col = p.col
-    pushQuad(p.add and vb or va, p.pos, r, u, s, col, (col[4] or 1) * fade)
+    if p.add then nb = putQuad(Bb, nb, p.pos, r, u, s, col, (col[4] or 1) * fade)
+    else na = putQuad(A, na, p.pos, r, u, s, col, (col[4] or 1) * fade) end
   end
   g.setShader(sh)
   sendMat(sh, "viewProj", vp); sh:send("flipY", -1); sh:send("ribbon", 0)
   g.setDepthMode("lequal", false)
-  if #va > 0 then local m = love.graphics.newMesh(M.FX_FORMAT, va, "triangles", "stream"); g.setBlendMode("alpha"); g.draw(m); m:release() end
-  if #vb > 0 then local m = love.graphics.newMesh(M.FX_FORMAT, vb, "triangles", "stream"); g.setBlendMode("add"); g.draw(m); m:release() end
+  flushFx(A, na, "alpha")
+  flushFx(Bb, nb, "add")
   g.setBlendMode("alpha")
   g.setShader()
   M.stats.particles = #pool.list

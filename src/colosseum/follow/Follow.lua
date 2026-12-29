@@ -576,12 +576,19 @@ local function billboard(vp, x, y, z, size, r, g, b, a, add)
   if cv and cv.getDimensions then W, H = cv:getDimensions() else W, H = G.getDimensions() end
   local sx, sy = (cx / cw * 0.5 + 0.5) * W, (0.5 - cy / cw * 0.5) * H
   local px = abs(vp[6]) * size / cw * 0.5 * H
+  if M.NEAR_FADE2 then -- flick2: the near-camera fade (render/Ps35Draw.nearFade, CPLUS-FLICKER-1): a puff/glow the chase camera rides into grows to a screen-filling quad for one frame, then is behind it - fade it out instead of popping
+    local okN, PD = pcall(require, "src.colosseum.render.Ps35Draw")
+    local nf = okN and PD.nearFade and PD.nearFade(px * 2, H) or 1
+    if nf <= 0 then return end
+    a = a * nf
+  end -- flick2
   G.setBlendMode(add and "add" or "alpha")
   G.setColor(r, g, b, a)
   G.draw(img, sx, sy, 0, px * 2 / img:getWidth(), px * 2 / img:getHeight(), img:getWidth() / 2, img:getHeight() / 2)
 end
 
 M.billboard = billboard
+M.NEAR_FADE2 = true -- flick2: billboard() fades quads that grow past half the view (false = the old pop)
 
 -- draw one follower (inside the field's 3D pass)
 function M.drawFollower(f, fo, vp, view, opts)
@@ -965,6 +972,22 @@ function M.talk(f)
   return true
 end
 
+-- pt_h2 (PLAYTEST-H2B, played: I2's old pump room - A at PUMP THREE's firebox / at ILKA with ESPEON beside Wes read
+-- "ESPEON looks at you, then sniffs the air." and the pump never asked): the follower's A hook is the outermost pressA
+-- wrap, so it took A before + obstacles, A-only looks and props, while the green A prompt (plus/ux/ObjectPrompts.aTarget,
+-- which walks PlusField's own A order with the follower LAST) showed on the pump. Now the hook asks that same order first:
+-- any other target there -> A goes on to it. M.OTHER_FIRST = false: the old order.
+M.OTHER_FIRST = true -- pt_h2
+function M.otherATarget(f) -- pt_h2
+  if not M.OTHER_FIRST then return false end
+  local OP = package.loaded["src.colosseum.plus.ux.ObjectPrompts"]
+  local st = OP and OP.aTarget and OP.state
+  if not (st and st.f == f and st.session) then return false end
+  local ok, tg = pcall(OP.aTarget, st.session, f, st.entries)
+  if ok and tg and not tg.follower then M.stats.yielded = (M.stats.yielded or 0) + 1; return true end
+  return false
+end
+
 -- ---- install (once): the palette wrap, A on the follower --------------------------------------------
 function M.install()
   if M.installed then return end
@@ -977,7 +1000,7 @@ function M.install()
     E.pressA = function(self, ...)
       if not (self.phase or self.box or self.choiceBox) then
         local cut = self.f and self.f.scripts and self.f.scripts.cut
-        if not (cut and cut.locked) and not self:facingNpc() then
+        if not (cut and cut.locked) and not self:facingNpc() and not (M.otherATarget and M.otherATarget(self.f)) then -- pt_h2: a + object / look / obstacle in front comes first
           local ok, took = pcall(M.talk, self.f)
           if ok and took then return true end
         end

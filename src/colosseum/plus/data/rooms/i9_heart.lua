@@ -77,6 +77,11 @@ return {
   npcs = {
     { id = "ht_skarn", char = 43, x = 20, y = 0, z = 140, f = 180, trainer = "i9.skarn", sight = 60, name = "i9.skarn_name" },
     { id = "ht_cairn", char = 23, x = 0, y = 0, z = -170, f = 0, trainer = "i9.cairn", sight = 90, name = "i9.cairn_name", when = { flag = "i9.relit", is = false } },
+    -- cpmine7: B5's other trainers (5 on this level now): the two crystal side chambers + the cart siding (a double)
+    -- (br7: ILSE at -176,188 stood inside crystal_l's collider -> -132,220)
+    { id = "ht_ilse", char = 23, x = -132, y = 0, z = 220, f = 270, trainer = "i9.ilse", sight = 50, name = "i9.ilse_name" },
+    { id = "ht_voss", char = 43, x = 168, y = 0, z = 160, f = 270, trainer = "i9.voss", sight = 50, name = "i9.voss_name" },
+    { id = "ht_siding", char = 43, x = 240, y = 0, z = -284, f = 200, trainer = "i9.siding", sight = 50, name = "i9.siding_name" },
   },
   triggers = {
     { id = "i9_heart_in", x = 0, y = 0, z = 240, w = 50, d = 16, script = "i9.heart_in", walkIn = true },
@@ -84,7 +89,7 @@ return {
   },
   props = props,
   finds = {
-    { id = "ht_f1", x = -206, z = 196, item = 109, n = 2 },                    -- STAR PIECE x2 (the untouched west chamber)
+    { id = "ht_f1", x = -158, z = 206, item = 109, n = 2 },                    -- STAR PIECE x2 (the untouched west chamber) -- cpmine7: was -206,196 inside the crystal / wall (br7: unreachable)
   },
   doors = {
     { id = "to_cradles", x = 0, y = 0, z = 300, r = 12, to = { room = "plus:i9_cradles", entry = 2 } },

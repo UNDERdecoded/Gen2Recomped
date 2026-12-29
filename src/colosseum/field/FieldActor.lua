@@ -166,6 +166,33 @@ function A:world()
   return { c, 0, s, self.x,  0, 1, 0, self.y,  -s, 0, c, self.z,  0, 0, 0, 1 }
 end
 
+-- cpsalv5 (SALVAGE-5 GC audit: FieldActor's draw made four tables an actor a pass - the world matrix, the options and two
+-- mul4 products - about 0.4 MB a frame in SKYFALL CAMP): the same numbers into tables kept on the actor (mesh:draw reads
+-- them at once and keeps none; A:world() still returns a new table for other callers)
+local function worldInto(self, o) -- cpsalv5
+  local wf = rawget(self, "world") -- cptrees2: an actor's OWN world function wins as it did through self:world() (outpost nodes shrink / shake, camp captives at field size, fitted ribbons)
+  if wf then local W = wf(self); if type(W) == "table" and W[16] then for i = 1, 16 do o[i] = W[i] end; return o end end
+  local m = self.rot39
+  if m then
+    o[1], o[2], o[3], o[4], o[5], o[6], o[7], o[8] = m[1], m[2], m[3], self.x, m[4], m[5], m[6], self.y
+    o[9], o[10], o[11], o[12], o[13], o[14], o[15], o[16] = m[7], m[8], m[9], self.z, 0, 0, 0, 1
+    return o
+  end
+  local r = math.rad(self.facing)
+  local c, s = math.cos(r), math.sin(r)
+  o[1], o[2], o[3], o[4], o[5], o[6], o[7], o[8] = c, 0, s, self.x, 0, 1, 0, self.y
+  o[9], o[10], o[11], o[12], o[13], o[14], o[15], o[16] = -s, 0, c, self.z, 0, 0, 0, 1
+  return o
+end
+local function mul4into(o, a, b) -- cpsalv5: ModelMesh.mul4 into o
+  for r = 0, 3 do
+    local a1, a2, a3, a4 = a[r * 4 + 1], a[r * 4 + 2], a[r * 4 + 3], a[r * 4 + 4]
+    for c = 1, 4 do o[r * 4 + c] = a1 * b[c] + a2 * b[4 + c] + a3 * b[8 + c] + a4 * b[12 + c] end
+  end
+  return o
+end
+A._mul4into = mul4into -- cpsalv5 (tests)
+
 -- vp, view: the camera's row-major matrices; opts as CmdlMesh:draw.
 function A:draw(vp, view, opts)
   local mesh = self.m.mesh
@@ -173,14 +200,17 @@ function A:draw(vp, view, opts)
   local t0 = love.timer.getTime()
   if mesh.skin then mesh:setPose(self.clip, self.frame) end
   self.poseMs = (love.timer.getTime() - t0) * 1000
-  local w = self:world()
-  local o = {}
+  local sc = rawget(self, "_c5") -- cpsalv5: { w, o, mv, mvp } scratch
+  if not sc then sc = { {}, {}, {}, {} }; rawset(self, "_c5", sc) end
+  local w = worldInto(self, sc[1]) -- cpsalv5 (was self:world())
+  local o = sc[2] -- cpsalv5 (was {})
+  for k in pairs(o) do o[k] = nil end -- cpsalv5
   for k, v in pairs(opts or {}) do o[k] = v end
-  o.view = MM.mul4(view, w)
+  o.view = mul4into(sc[3], view, w) -- cpsalv5 (was MM.mul4(view, w))
   o.lights = (o.lights39 and (o.lights39.at and o.lights39:at(self.lit39 and self.lit39[1] or self.x, (self.lit39 and self.lit39[2] or self.y or 0) + 10, self.lit39 and self.lit39[3] or self.z) or o.lights39)) or self.m.rec.lights -- xd39o3: a scene file's lights win, seen from the character (XD's opening: src/xd/Xd39Lights); xd39o5: lit39 = where a re-rooted rider's body is (Xd16Opening.rootOn)
   if o.lights19 then local l19 = o.lights19(self, w); if l19 then o.lights = l19 end end -- xd39o19: XD battle - the stage's light set in this actor's model space (src/xd/Xd39BLight; nil in Colosseum)
   o.noSort = true
-  return mesh:draw(MM.mul4(vp, w), o)
+  return mesh:draw(mul4into(sc[4], vp, w), o) -- cpsalv5 (was MM.mul4(vp, w))
 end
 
 return A

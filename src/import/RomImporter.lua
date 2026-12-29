@@ -38,6 +38,7 @@ end
 
 local RomImporter = {}
 RomImporter.__index = RomImporter
+RomImporter.CPQMEM_WHEEL = os.getenv("CPQMEM1") ~= "0" -- cpqmem1: one mouse-wheel wrap for every launcher (false = old per-launcher chain)
 
 -- love.system.pickFile is a NATIVE BRIDGE, not part of LÖVE: it exists only on
 -- builds that compiled one (Android, and iOS builds patched by
@@ -1459,7 +1460,10 @@ local function markerFor(version)
   -- gen5-form-personal-v1: gen5_forms rows (personal 650+, reached through
   -- the species record's +0x1C, arm9 0x0201AFD4) carry their own learnsets
   -- from /a/0/1/8; read by Gen45FormData through Gen4Forms.definition
-  if version == "black" or version == "white" then revision = "gen5-form-personal-v1:gen5-form-sprites-v1:gen5-dex-area-v1:gen5-cgear-v1:gen5-field-parts-v11:gen5-script-link-v23:gen5-marts-bp-v1:gen5-door-camera-v1:gen5-building-anim-v1:gen5-npc-ranges-v1:gen5-gym-fx-v3:gen5-starter-v6:gen5-moveanim-v2:gen5-facilities-v1:gen5-musical-v2:gen5-field-fx-v1:gen5-title-v1:gen5-naming-v1:gen5-maps-v1:gen5-battle-bag-v1:gen5-town-map-v2:gen5-xtransceiver-v1:gen5-shop-art-v1:gen5-windows-v1:ds-back-throw-v1:gen5-encounter-fx-v4:gen5-floor-layers-v2:gen5-money-v12:gen5-egg-moves-v1:gen5-buyer-v1:gen5-egg-hatch-v1:" end  -- bwlifts4: gym-fx v3
+  -- -- g5evo3 gen5-evolution-anim-v1: gen5_evolution.anims (Gen5EvolutionArt:
+  -- the cylinder's BTA scroll, BCA climax, BMA climax alphas) for the
+  -- evolution scene; both BW caches re-import once
+  if version == "black" or version == "white" then revision = "gen5-form-personal-v1:gen5-form-sprites-v1:gen5-dex-area-v1:gen5-cgear-v1:gen5-field-parts-v11:gen5-script-link-v23:gen5-marts-bp-v1:gen5-door-camera-v1:gen5-building-anim-v1:gen5-npc-ranges-v1:gen5-gym-fx-v3:gen5-starter-v6:gen5-moveanim-v2:gen5-facilities-v1:gen5-musical-v2:gen5-field-fx-v1:gen5-title-v1:gen5-naming-v1:gen5-maps-v1:gen5-battle-bag-v1:gen5-town-map-v2:gen5-xtransceiver-v1:gen5-shop-art-v1:gen5-windows-v1:ds-back-throw-v1:gen5-encounter-fx-v4:gen5-floor-layers-v2:gen5-money-v12:gen5-egg-moves-v1:gen5-buyer-v1:gen5-egg-hatch-v1:gen5-evolution-anim-v1:" end  -- bwlifts4: gym-fx v3; g5evo3: evolution-anim v1
   -- emerald-trade-scene-v3 / firered-trade-scene-v1: the in-game trade
   -- sequence's art (extractTradeScene, gen3_trade_art) -- without it special
   -- 257 falls back to the bare swap, so both Gen 3 caches re-import once
@@ -2065,9 +2069,10 @@ local CREDITS = {
     by = "UNDERdecoded",
     links = { { label = "DONATE", url = DONATE_URL } },
   },
-  red = { by = "bryanthaboi / boisclub", links = {} },
-  blue = { by = "bryanthaboi / boisclub", links = {} },
-  yellow = { by = "bryanthaboi / boisclub", links = {} },
+  -- coordfix credit: the user had "bryanthaboi" replaced with Ceedrack on the launcher footer
+  red = { by = "Ceedrack", links = {} },
+  blue = { by = "Ceedrack", links = {} },
+  yellow = { by = "Ceedrack", links = {} },
   firered = {
     by = "Tranzue",
     links = {
@@ -3823,7 +3828,24 @@ function RomImporter.new(onComplete, opts)
   -- no-ops while the Importer is live and resumes feeding the game after
   -- handoff).  Only the interactive launcher installs this; the scripted /
   -- import-only paths (launcher = false) leave the handler untouched.
-  if self.launcher and love and love.wheelmoved then
+  if self.launcher and love and love.wheelmoved and RomImporter.CPQMEM_WHEEL ~= false then -- cpqmem1: ONE wrap for every launcher
+    -- (each return to the launcher wrapped the last wrap again: the chain kept EVERY old launcher alive - its 16 fonts,
+    -- logo / art images, meshes, shaders: +15 MB textures per game quit). The wrap reaches the live launcher through a
+    -- weak slot, and a launcher that comes back finds its own wrap still installed and only takes the slot.
+    local W = RomImporter._cpqWheel
+    if not W then W = setmetatable({}, { __mode = "v" }); RomImporter._cpqWheel = W end
+    W.imp = self
+    if love.wheelmoved ~= W.fn then
+      local prevWheel = love.wheelmoved
+      local fn = function(dx, dy)
+        local imp = W.imp
+        if imp and not imp._handedOff then pcall(imp.wheelmoved, imp, dx, dy) end
+        if prevWheel then return prevWheel(dx, dy) end
+      end
+      W.fn = fn
+      love.wheelmoved = fn
+    end
+  elseif self.launcher and love and love.wheelmoved then -- cpqmem1: switch off (RomImporter.CPQMEM_WHEEL = false) = the old chain
     local prevWheel = love.wheelmoved
     love.wheelmoved = function(dx, dy)
       if not self._handedOff then pcall(self.wheelmoved, self, dx, dy) end
@@ -5599,11 +5621,13 @@ function RomImporter:exportSave(version)
   if self.workState == "working" then return end
   if GameVersion.isZelda(version) then return end
   if require("src.ui.GcSaveUI").gameOf(version) then return require("src.ui.GcSaveUI").chooseExport(self, version, { pickFile = pickFile, chooseFileByExt = chooseFileByExt, createFile = function(name) if not love.system.createFile then return false end releaseForPicker(); return love.system.createFile(name, love.filesystem.getSaveDirectory()) and true or false end }) end -- gcsave2: Colosseum / XD export a Dolphin .gci
-  local ok, res = require("src.import.SaveFileIO").exportActiveSlot(version)
+  local ok, res, leftOut = require("src.import.SaveFileIO").exportActiveSlot(version) -- savexp2: leftOut
   if not ok then
     self.saveNotice[version] = { ok = false, text = tostring(res) }
     return
   end
+  -- -- savexp2: what the cartridge could not hold is said on the export notice
+  local leftText = (type(leftOut) == "table" and leftOut.text and leftOut.text ~= "") and (" " .. leftOut.text) or ""
   if self.android then
     local rel = res:match("exports[/\\][^/\\]+$")
     local data = rel and love.filesystem.read(rel)
@@ -5625,16 +5649,16 @@ function RomImporter:exportSave(version)
       self.pickPending = true
       self.pickTimer = 0
       self.saveNotice[version] = { ok = true,
-        text = "Pick where to save " .. suggested .. "..." }
+        text = "Pick where to save " .. suggested .. "..." .. leftText } -- savexp2
     else
       self.androidPendingExportVersion = nil
       self.saveNotice[version] = { ok = true,
-        text = "Exported inside the app folder (picker unavailable)." }
+        text = "Exported inside the app folder (picker unavailable)." .. leftText } -- savexp2
     end
     return
   end
   local dir = res:match("^(.*)[/\\][^/\\]+$")
-  self.saveNotice[version] = { ok = true, text = "Exported to " .. res, dir = dir }
+  self.saveNotice[version] = { ok = true, text = "Exported to " .. res .. leftText, dir = dir } -- savexp2
 end
 
 -- Delete a save slot from the registry and disk, then refresh the panel.  If the
@@ -9781,9 +9805,24 @@ function RomImporter:_settingsRows()
     note="Applies to "..tostring(translationVersion)..". The ROM's text is "..(function() local c=languages.romLanguage(translationVersion);for _,v in ipairs(languages)do if v[1]==c then return v[2] end end;return "English" end)()..". Play after translation finishes; ORIGINAL ROM TEXT restores the imported wording."})
   add({kind="option",scope="translation",version=translationVersion,label="LANGUAGE",
     row={id="target",values=values,labels=labels}})
+  -- -- tr2: official text from the player's own localized copy, a choice next
+  -- to machine translation (DS games; Gen 1-3 use official names + machine)
+  local okOff,Official=pcall(require,"src.translation.Official")
+  if okOff and Official.supported(translationVersion) then
+    local have=Official.installed(translationVersion)
+    local lines={}
+    for _,e in ipairs(have)do lines[#lines+1]=Official.describe(e)end
+    add({kind="action",label="USE OFFICIAL TEXT FROM MY COPY",value="CHOOSE FILE",action="officialText",version=translationVersion,
+      note=(#lines>0 and ("In use: "..table.concat(lines,"; ")..". ") or "")
+        .."Pick your own copy of this game in another language (.nds). Its own dialogue is used line by line; machine translation fills only what it lacks. The text stays on this device."})
+    if #have>0 then
+      add({kind="action",label="STOP USING OFFICIAL TEXT",value="REMOVE",action="officialTextRemove",version=translationVersion})
+    end
+  end
   add({kind="action",label="TRANSLATE THIS GAME",value="START",action="translateGame",version=translationVersion})
   add({kind="progress",label="TRANSLATION STATUS"})
   if self.settingsPage=="translation"then
+    self:_translationPackRows(add,translationVersion) -- -- tr3
     add({kind="action",label="BACK TO SETTINGS",value="BACK",action="settingsBack"})
     return rows
   end
@@ -10411,6 +10450,131 @@ function RomImporter:_drawTranslationProgress(x,y,w,s)
   return 2*self.hintFont:getHeight()+24*s
 end
 
+-- -- tr3: COMMUNITY PACKS + THE OPTIONAL BIGGER MODEL, on the game's
+-- translation page (src/translation/Packs.lua, BigModel.lua)
+function RomImporter:_translationPackRows(add,version)
+  local okP,Packs=pcall(require,"src.translation.Packs")
+  if not okP or not version then return end
+  local target=require("src.translation.Languages").resolve(self:_settings(),version)
+  local report=nil
+  if target~="original" then
+    local okR,r=pcall(function() return require("src.link.Json").decode(love.filesystem.read(Packs.reportPath(version,target)) or "") end)
+    report=okR and type(r)=="table" and r or nil
+  end
+  add({kind="section",label="COMMUNITY TRANSLATION PACKS",
+    note="Hand-made lines for this game, from a pack file you put in translations/packs in your save folder. "
+      .."A pack beats machine translation; official text from your own copy still wins. Every line is checked "
+      .."(codes, placeholders, box width) before it is used."})
+  local any=false
+  for _,p in ipairs(Packs.list())do
+    if (p.ok and p.pack.game==version) or not p.ok then
+      any=true
+      local note=Packs.describe(p)
+      if p.ok and target~="original" and p.pack.language~=target then note=note.." Not the language chosen above, so not in use." end
+      for _,st in ipairs(report and report.packs or {})do
+        if st.file==p.file and p.enabled then
+          note=note..(" In use: %d lines; %d rejected (details: %s)."):format(st.applied or 0,st.rejected or 0,Packs.reportPath(version,target))
+        end
+      end
+      add({kind="action",label=tostring(p.ok and p.pack.name or p.file):upper():sub(1,40),
+        value=(not p.ok) and "INVALID" or (p.enabled and "ON" or "OFF"),
+        action=p.ok and "packToggle" or "none",packId=p.id,version=version,note=note})
+    end
+  end
+  if not any then
+    add({kind="action",label="NO PACKS FOR THIS GAME YET",value="",action="none",
+      note="Packs are .json files (\"kind\": \"rom-translation-pack\"). EXPORT STARTER PACK writes one to begin from."})
+  end
+  add({kind="action",label="OPEN PACKS FOLDER",value="OPEN",action="packFolder",version=version})
+  add({kind="action",label="EXPORT STARTER PACK",value="EXPORT",action="packExport",version=version,
+    note="Writes every line of this game with its current translation (blank where there is none) to translations/packs/export, for translators."})
+  local okB,BigModel=pcall(require,"src.translation.BigModel")
+  if not okB or not BigModel.supported() then return end
+  add({kind="section",label="BIGGER OFFLINE MODEL (OPTIONAL)",
+    note="A larger model translates long sentences, and the ones the standard model gets wrong, better. It is a big download, "
+      .."only made when you confirm it; the standard models stay the default."})
+  local m=BigModel.installed()
+  if m then
+    local on=(self:_settings().translationBigModel or "auto")~="off"
+    add({kind="action",label="USE BIGGER MODEL",value=on and "ON" or "OFF",action="bigModelToggle",
+      note=m.name.." is installed. Used for long and failed sentences the next time a game is translated."})
+    add({kind="action",label="REMOVE BIGGER MODEL",value="REMOVE",action="bigModelRemove",bigId=m.id})
+  else
+    for _,c in ipairs(BigModel.CANDIDATES)do
+      add({kind="action",label=("DOWNLOAD "..c.name):upper(),value="~"..BigModel.mb(c.approxBytes).." MB",
+        action="bigModelDownload",bigId=c.id,
+        note="Source: "..c.source..". Licence: "..c.licence..". "
+          ..(BigModel.downloadable(c) and "Press twice to confirm." or "Not downloadable in this build yet: its download source is waiting for the project's approval.")})
+    end
+  end
+end
+
+-- -- tr3: the pack / bigger-model actions (two presses confirm a download or removal)
+function RomImporter:_translationPackAction(entry)
+  local action=entry.action
+  local now=love.timer and love.timer.getTime and love.timer.getTime() or os.time()
+  local function armed(key)
+    local a=self._tr3Arm
+    if a and a.key==key and now-a.t<10 then self._tr3Arm=nil;return true end
+    self._tr3Arm={key=key,t=now};return false
+  end
+  if action=="packToggle" then
+    local Packs=require("src.translation.Packs")
+    local on=not Packs.isEnabled(entry.packId)
+    Packs.setEnabled(entry.packId,on)
+    local target=require("src.translation.Languages").resolve(self:_settings(),entry.version)
+    local _,report=Packs.compile(entry.version,target)
+    self.settingsNotice=(on and "Pack switched on." or "Pack switched off.")
+      ..(report and (" %d pack lines in use for this game, %d rejected."):format(report.applied or 0,report.rejected or 0) or "")
+  elseif action=="packFolder" then
+    local Packs=require("src.translation.Packs")
+    love.filesystem.createDirectory(Packs.DIR)
+    local dir=love.filesystem.getSaveDirectory().."/"..Packs.DIR
+    if love.system and love.system.openURL then pcall(love.system.openURL,fileUrl(dir)) end
+    self.settingsNotice="Packs folder: "..dir
+  elseif action=="packExport" then
+    local L=require("src.translation.Languages")
+    local target,source=L.resolve(self:_settings(),entry.version)
+    local okE,rel,stats=pcall(require("src.translation.Packs").exportStarter,entry.version,source,target)
+    if okE and rel and type(stats)=="table" then
+      self.settingsNotice=("Starter pack written: %s/%s (%d lines: %d machine, %d pack, %d to do; %d official lines left blank).")
+        :format(love.filesystem.getSaveDirectory(),rel,stats.lines,stats.machine,stats.pack,stats.todo,stats.official)
+    else
+      self.settingsNotice=okE and tostring(stats or "Could not export.") or ("Could not export: "..tostring(rel))
+    end
+  elseif action=="bigModelToggle" then
+    local opts=self:_settings()
+    opts.translationBigModel=((opts.translationBigModel or "auto")=="off") and "auto" or "off"
+    pcall(function() require("src.core.SaveData").saveOptions(opts) end)
+    self.settingsNotice=opts.translationBigModel=="off" and "The bigger model is off; the standard models translate everything."
+      or "The bigger model is on for long and failed sentences. Translate the game again to use it."
+  elseif action=="bigModelRemove" then
+    if armed("rm:"..tostring(entry.bigId)) then
+      require("src.translation.BigModel").remove(entry.bigId)
+      self.settingsNotice="Bigger model removed."
+    else
+      self.settingsNotice="Press REMOVE again within 10 seconds to delete the bigger model from this device."
+    end
+  elseif action=="bigModelDownload" then
+    local BigModel=require("src.translation.BigModel")
+    local c=BigModel.candidate(entry.bigId)
+    if not c then return end
+    if not BigModel.downloadable(c) then
+      self._tr3Arm=nil
+      self.settingsNotice=c.name.." can't be downloaded in this build yet: its download source is waiting for the project's approval."
+    elseif armed("dl:"..c.id) then
+      if require("src.translation.Service").enqueueBigModel(c) then
+        self.settingsNotice="Downloading "..c.name.." (about "..BigModel.mb(c.approxBytes).." MB). Progress appears below."
+      else
+        self.settingsNotice="The bigger model can't be downloaded on this device."
+      end
+    else
+      self.settingsNotice=BigModel.confirmText(c).." Press DOWNLOAD again within 10 seconds to start."
+    end
+  end
+  self._settingsRowCache=nil
+end
+
 function RomImporter:_openTranslationSettings(version)
   self._translationSettingsVersion=version or self:_savedropTarget()
   self.settingsOpen=true
@@ -10435,6 +10599,38 @@ function RomImporter:_settingsAction(entry)
     else
       require("src.translation.Service").enqueue(entry.version,self:_settings())
       self.settingsNotice="Translation queued. Its progress will appear below; start the game when translation is ready."
+    end
+    self._settingsRowCache=nil
+  elseif action=="packToggle" or action=="packFolder" or action=="packExport" or action=="bigModelToggle"
+      or action=="bigModelRemove" or action=="bigModelDownload" then -- -- tr3
+    self:_translationPackAction(entry)
+  elseif action=="officialText" or action=="officialTextRemove" then -- -- tr2
+    local Official=require("src.translation.Official")
+    local opts=self:_settings()
+    if action=="officialTextRemove" then
+      for _,e in ipairs(Official.installed(entry.version))do Official.remove(entry.version,e.language)end
+      self.settingsNotice="Official text removed for this game. Machine translation (if any) is used again."
+    else
+      local path=chooseFileByExt({"nds"},"copy of this game in another language (.nds)")
+      if not path or path=="" then
+        self.settingsNotice="No file chosen. (Choosing a file needs the desktop launcher for now.)"
+      else
+        local okI,meta,why=pcall(Official.importFile,path,entry.version,require("src.translation.Languages").romLanguage(entry.version))
+        if not okI then meta,why=nil,"Could not read that copy: "..tostring(meta) end
+        if not meta then
+          self.settingsNotice=why
+        else
+          -- the game now shows this language; the machine fills only the lines
+          -- the official copy lacks
+          opts.translationPerGame=opts.translationPerGame or {}
+          opts.translationPerGame[entry.version]=opts.translationPerGame[entry.version] or {}
+          opts.translationPerGame[entry.version].target=meta.language
+          pcall(function() require("src.core.SaveData").saveOptions(opts) end)
+          require("src.translation.Service").enqueue(entry.version,opts)
+          self.settingsNotice=("Official %s text found: %d of %d lines (%d%%). Machine translation fills the rest."):format(
+            Official.LANGUAGE_NAME[meta.language] or meta.language,meta.paired or 0,meta.lines or 0,math.floor((meta.coverage or 0)*100+0.5))
+        end
+      end
     end
     self._settingsRowCache=nil
   elseif action == "touchLayout" then

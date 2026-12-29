@@ -216,6 +216,8 @@ def translate(request):
             fetch(request["fontUrl"], font, phase="font", message="Downloading language font")
     if not texts or source == target:
         return texts
+    if request.get("big"):  # -- tr3: optional bigger model for long / failed lines
+        return translate_with_big(request, texts, request["big"])
     root = Path(request["models"])
     stages = [(source, target)] if source == "en" or target == "en" else [(source, "en"), ("en", target)]
     for stage, (from_code, to_code) in enumerate(stages):
@@ -256,12 +258,139 @@ def translate(request):
         del engine
     return texts
 
+# -- tr3: THE OPTIONAL BIGGER MODEL (NLLB-200 / M2M-100 in CTranslate2 format).
+# The player downloads one from the launcher after seeing its size and licence
+# (src/translation/BigModel.lua); it lives in <models>/big/<id>/ with a
+# bigmodel.json {id, family, model, tokenizer}.  request["big"]:
+#   dir, family, model, tokenizer, src, tgt  -- the model and its language tokens
+#   route  -- 1-based indices of the texts it takes (the long ones)
+#   only   -- second pass: every text is for the bigger model; a text it can't
+#             do comes back null (the worker keeps the first result)
+BIG_FAMILIES = ("nllb", "m2m100")
+
+def _inside(base, rel):
+    path = (base / rel).resolve()
+    if not path.is_relative_to(base.resolve()):
+        raise ValueError("Invalid bigger-model path")
+    return path
+
+def big_translate(big, texts, request, ct2=None, spm=None):
+    if ct2 is None:
+        import ctranslate2 as ct2
+    if spm is None:
+        import sentencepiece as spm
+    if big.get("family") not in BIG_FAMILIES:
+        raise RuntimeError("Unknown bigger-model family")
+    base = Path(big["dir"])
+    model_dir = _inside(base, big.get("model", "model"))
+    tokenizer = _inside(base, big.get("tokenizer", "sentencepiece.model"))
+    if not (model_dir / "model.bin").is_file() or not tokenizer.is_file():
+        raise RuntimeError("The bigger model is not installed completely")
+    src, tgt = big["src"], big["tgt"]
+    emit(kind="status", phase="load", message="Loading the bigger translation model")
+    processor = spm.SentencePieceProcessor(model_file=str(tokenizer))
+    engine, device = make_engine(ct2, model_dir, request)
+    out = []
+    size = 32 if device == "cuda" else 8
+    for start in range(0, len(texts), size):
+        batch = texts[start:start + size]
+        # NLLB and M2M-100 both read: <source language> pieces </s>, and
+        # write <target language> first
+        tokens = [[src] + processor.encode(text, out_type=str) + ["</s>"] for text in batch]
+        results = engine.translate_batch(tokens, target_prefix=[[tgt]] * len(batch), beam_size=4,
+            max_batch_size=1024, batch_type="tokens", max_decoding_length=512)
+        for result in results:
+            pieces = list(result.hypotheses[0])
+            if pieces and pieces[0] == tgt:
+                pieces = pieces[1:]
+            out.append(processor.decode_pieces(pieces).replace("\u2581", " ").strip())
+        emit(kind="progress", phase="translate", message="Translating long sentences (bigger model)",
+             done=len(out), total=len(texts), unit="segments")
+    del engine
+    return out
+
+def translate_with_big(request, texts, big, ct2=None, spm=None, small=None):
+    small = small or (lambda subset: translate(dict(request, texts=subset, big=None, font=None)))
+    if big.get("only"):
+        try:
+            got = big_translate(big, texts, request, ct2, spm)
+            return [text if text else None for text in got]
+        except Exception as error:
+            emit(kind="status", phase="load", message="Bigger model unavailable: " + str(error).splitlines()[0])
+            return [None] * len(texts)
+    route = sorted({int(i) - 1 for i in big.get("route") or [] if 1 <= int(i) <= len(texts)})
+    result = [None] * len(texts)
+    if route:
+        try:
+            got = big_translate(big, [texts[i] for i in route], request, ct2, spm)
+            for i, text in zip(route, got):
+                result[i] = text or None
+        except Exception as error:
+            emit(kind="status", phase="load",
+                 message="Bigger model unavailable; using the standard model: " + str(error).splitlines()[0])
+    rest = [i for i in range(len(texts)) if result[i] is None]
+    if rest:
+        for i, text in zip(rest, small([texts[i] for i in rest])):
+            result[i] = text
+    return result
+
+def install_big(request, fetcher=None):
+    big = request["big"]
+    ident = big.get("id", "")
+    if not re.fullmatch(r"[A-Za-z0-9_.\-]+", ident) or ".." in ident:
+        raise ValueError("Invalid bigger-model id")
+    expected = str(big.get("sha256", "")).lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError("The bigger model has no approved checksum")
+    root = Path(request["models"]) / "big"
+    root.mkdir(parents=True, exist_ok=True)
+    archive = root / (ident + ".zip")
+    (fetcher or fetch)(big["url"], archive, message="Downloading bigger translation model")
+    staging = None
+    try:
+        digest = hashlib.sha256()
+        with archive.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected:
+            raise ValueError("The downloaded model does not match its checksum")
+        staging = Path(tempfile.mkdtemp(prefix="unpack-", dir=root))
+        emit(kind="status", phase="install", message="Installing bigger translation model")
+        with zipfile.ZipFile(archive) as package:
+            if sum(i.file_size for i in package.infolist()) > 4 * 1024 * 1024 * 1024:
+                raise ValueError("Translation model is too large")
+            for member in package.infolist():
+                if not (staging / member.filename).resolve().is_relative_to(staging.resolve()):
+                    raise ValueError("Invalid model archive path")
+            package.extractall(staging)
+        meta_path = next(staging.rglob("bigmodel.json"))
+        info = json.loads(meta_path.read_text(encoding="utf-8"))
+        if info.get("family") not in BIG_FAMILIES:
+            raise ValueError("Unknown bigger-model family")
+        base = meta_path.parent
+        if not (_inside(base, info.get("model", "model")) / "model.bin").is_file() \
+                or not _inside(base, info.get("tokenizer", "sentencepiece.model")).is_file():
+            raise ValueError("The bigger model archive is incomplete")
+        dest = root / ident
+        if dest.exists():
+            shutil.rmtree(dest)
+        base.replace(dest)
+        return dest
+    finally:
+        if staging:
+            shutil.rmtree(staging, ignore_errors=True)
+        archive.unlink(missing_ok=True)
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--request", required=True)
     args = parser.parse_args()
     try:
         request = json.loads(Path(args.request).read_text(encoding="utf-8"))
+        if request.get("op") == "installBig":  # -- tr3
+            install_big(request)
+            emit(kind="done", translations=[])
+            return 0
         emit(kind="done", translations=translate(request))
     except Exception as error:
         emit(kind="error", message=str(error))

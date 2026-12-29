@@ -107,8 +107,20 @@ local function now(session) return session and session.store and session.store.d
 
 -- ---- awards -------------------------------------------------------------------------------------
 -- base points to one member (gated by the unlock); returns the points added
+M.LUMEN = 1.2 -- cpmine7: the LUMEN HEART (i9.lumen, quests/i9k; plan 3.6 (a), user-approved): Glow +20 %
+M.lumenCarry = setmetatable({}, { __mode = "k" }) -- cpmine7: per-member fractions (not saved)
+M.LUMEN_HEART = 1.25 -- cpmine7: the LUMEN HEART: heart-counter drops x1.25 (M.boostHearts)
 function M.give(session, m, base, why, party)
   if not M.unlocked(session and session.store) then return 0 end
+  do -- cpmine7: the LUMEN HEART in the bag -> every award x1.2 (fractions carried per member, so 1-point steps gain too)
+    local st = session and session.store
+    local ok, has = pcall(function() return st and st:flag("i9.lumen") end)
+    if ok and has and type(m) == "table" and (tonumber(base) or 0) > 0 then
+      local b = base * M.LUMEN + (M.lumenCarry[m] or 0)
+      base = math.floor(b); M.lumenCarry[m] = b - base
+      M.stats.lumen = (M.stats.lumen or 0) + 1
+    end
+  end
   local n = Rules.add(m, base, party or partyOf(session.field and session.field:field()))
   if n > 0 then
     M.stats.awards, M.stats.glow = M.stats.awards + 1, M.stats.glow + n
@@ -300,6 +312,10 @@ end
 function M.boostHearts(f)
   local party = partyOf(f)
   local x = Rules.heartBoost(party)
+  do -- cpmine7: the LUMEN HEART (i9.lumen; plan 3.6 (b)): a party Shadow's heart opens 25 % faster (sooner ready for the Relic Stone)
+    local ok, has = pcall(function() local B = require("src.colosseum.plus.PlusBoot"); return B.active and B.active.store and B.active.store:flag("i9.lumen") end)
+    if ok and has then x = x * M.LUMEN_HEART end
+  end
   for _, m in ipairs(party) do
     if Rules.isShadow(m) and m.heart then
       local prev = m.lightHeartPrev

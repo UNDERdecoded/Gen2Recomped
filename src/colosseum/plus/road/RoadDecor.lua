@@ -150,7 +150,9 @@ local function place(st, f, content, ref, x, z, fdeg, scale, collide)
     local r = m.piece.coll.r or math.min(m.piece.coll.w or 6, m.piece.coll.d or 6)
     r = math.max(2, math.min(60, r))
     st.coll:addCircle(wx, wz, r)
+    a.collCircle = st.coll.circles and st.coll.circles[#st.coll.circles] -- cpres1: the piece's own collider (scaled with it; parked while a harvested node regrows)
   end
+  do local okS, RS = pcall(require, "src.colosseum.plus.road.RoadSolid1"); if okS and RS.ON then pcall(RS.after, st, a, m, ref, wx, wz, collide) end end -- cpres1: big rocks / trunks with no catalog collider get one (road/RoadSolid1)
   st.decor[#st.decor + 1] = a
   -- road3: decor is NOT a field person any more (f.npcs): the field's walk step tested Wes against every one of the
   -- ~300-600 pieces per sub-step (Move33.tryMove) and animated each - 20+ ms a frame walking on the seabed. The road draws

@@ -76,7 +76,7 @@ function Pr.makeGhost(f, pid, member)
   local okM, m0 = pcall(Actor().model, f, rec)
   if not okM or not m0 or not m0.mesh then return nil end
   local m, colour, undressed = Pr.dressed(f, m0, parts, tint)
-  local room, x, z, facing, mv, upper = Pos.decode(member.pos)
+  local room, x, z, facing, mv, upper = Pos.decode(member.pos, Pos.bigField(f)) -- cpride1: a road's scaled places, mv "bike"
   if not room then return nil end
   local p = f.player
   -- round 3: the floor the sender is on (lowest / upper: ColoPos's UPPER bit)
@@ -95,6 +95,28 @@ end
 -- onlinebusy1 (user: "other players' walking looks choppy"): interpolated,
 -- buffered ghost motion (ColoGhostMotion); false = round 1's glide
 Pr.SMOOTH = true
+
+-- cptrail5 (user: "the online players aren't playing wes' proper walking
+-- animation"): a ghost plays the clips of its table row's walk / run slots
+-- (the ones the local Wes plays, FieldActor.roleClip), and the clip advances
+-- with the ground it covers: rate = smoothed speed / the speed that clip is
+-- authored for at rate 1 (Path44.speeds of the row = the game's own walk
+-- (s 1) and run (s 2) speeds, Wes 17.4 / 43.3 u/s), clamped GAIT_MIN..MAX so
+-- a slow arrival or a catch-up never freezes or blurs the legs. Idle = 1.
+-- false = the old fixed rate (the clip ran at Wes's rate whatever the speed).
+Pr.GAIT5 = true
+Pr.GAIT_MIN, Pr.GAIT_MAX = 0.55, 1.6
+function Pr.gaitRate(a, role, speed)
+  if role ~= "walk" and role ~= "run" then return 1 end
+  local okP, P = pcall(require, "src.colosseum.field.Path44")
+  local w, r
+  if okP and P and P.speeds then local okS, w0, r0 = pcall(P.speeds, a); if okS then w, r = w0, r0 end end
+  local fps = (okP and P and P.FPS) or 60
+  local nominal = w and ((role == "run" and r or w) * fps)
+    or require("src.colosseum.field.FieldActor").DEFAULT_SPEED[role]
+  if not (nominal and nominal > 0 and speed) then return 1 end
+  return math.max(Pr.GAIT_MIN, math.min(Pr.GAIT_MAX, speed / nominal))
+end
 
 local function angDiff(a, b)
   local d = (b - a) % 360
@@ -148,7 +170,7 @@ function Pr.update(f, members, dt)
     if g then
       g.name = m.name and (m.name .. (m.v and "+" or "")) or g.name -- priv1: + = the Link Hub verified this name
       g.busy = m.busy
-      local room, x, z, facing, mv, upper = Pos.decode(m.pos)
+      local room, x, z, facing, mv, upper = Pos.decode(m.pos, Pos.bigField(f)) -- cpride1
       if room and m.pos.s ~= g.lastS then
         g.tx, g.tz, g.tf, g.mv, g.lastS, g.heardAt, g.upper = x, z, facing, mv, m.pos.s, now(), upper
         if g.motion then require("src.colosseum.online.ColoGhostMotion").push(g.motion, st.clock, x, z, facing, mv) end
@@ -164,10 +186,12 @@ function Pr.update(f, members, dt)
   for _, g in pairs(st.ghosts) do
     local a = g.actor
     if GM and g.motion then
-      local x, z, facing, role = GM.step(g.motion, st.clock, dt)
+      local x, z, facing, role, speed = GM.step(g.motion, st.clock, dt)
       a.x, a.z, a.facing = x, z, facing
       a.y = floorFor(f, a.x, a.z, a.y, g.upper)
       a:setRole(role)
+      if Pr.GAIT5 then a.rate = Pr.gaitRate(a, role, speed) end -- cptrail5: Wes's own walk / run clip, paced to the ground speed
+      if g.mv == "bike" then pcall(require("src.colosseum.online.ColoRide1").update, f, g, dt, speed) end -- cpride1: a rider's bike
       a:update(dt)
       goto continue
     end
@@ -239,7 +263,13 @@ function Pr.draw3d(f, vp, view, opts)
       a.world = nil
     else
       gh.onRide = nil
-      pcall(a.draw, a, vp, view, opts)
+      -- cpride1: a rider (mv "bike") on a road: its bike + its look in the riding pose (ColoRide1)
+      local okB, drawn = false, false
+      if gh.mv == "bike" then okB, drawn = pcall(require("src.colosseum.online.ColoRide1").drawGhost, f, gh, vp, view, opts) end
+      if not (okB and drawn) then
+        if c then g.setColor(c[1], c[2], c[3], 1) else g.setColor(1, 1, 1, 1) end
+        pcall(a.draw, a, vp, view, opts)
+      end
     end
   end
   g.setColor(1, 1, 1, 1)
@@ -256,6 +286,8 @@ function Pr.attach(f)
   local orig = props.draw
   props.draw = function(pp, vp, view, opts, ...)
     local r = orig(pp, vp, view, opts, ...)
+    local RPd = package.loaded["src.colosseum.plus.road.RoadPatch"]
+    if RPd and RPd.state and RPd.state.f == f and rawget(f, "draw3d") == RPd.draw3d then return r end -- cpride1: a road's pass draws the ghosts itself
     local ok, err = pcall(Pr.draw3d, f, vp, view, opts)
     if not ok and not f._coloGhostWarned then
       f._coloGhostWarned = true
@@ -330,6 +362,7 @@ function Pr.tags(f, L, client)
   for pid, g in pairs(Pr.ghosts(f)) do
     local a = g.actor
     local top = a.y + (a.height or 17) + Pr.NAME_LIFT
+    if g.mv == "bike" then top = top + require("src.colosseum.online.ColoRide1").TAG_LIFT end -- cpride1: over the rider on the bike
     local sx, sy, depth
     if g.onRide and g.rideTop and f._ev34 then
       -- round 4: riding (the event scene's own camera)

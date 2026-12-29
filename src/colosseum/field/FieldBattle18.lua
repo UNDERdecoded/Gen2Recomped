@@ -88,6 +88,7 @@ function M.start(scripts, vm, th, id, kind)
   local shop = scripts.shop
   local party = shop and shop.st and shop.st.party
   local BA = require("src.colosseum.battle.BattleApp")
+  pcall(function() require("src.colosseum.battle.DemoBattleC5").install(BA) end) -- pt_c5: watched battles (no player side, e.g. 525 EAGUN v SKRUB)
   local okb, b, err = pcall(BA.new, f, id, {
     party = party,
     seed = M.seed,
@@ -96,6 +97,11 @@ function M.start(scripts, vm, th, id, kind)
       pcall(battle.release, battle)
       M.last = { id = id, result = result, turns = battle.stats.turns, log = battle.log }
       if result == "won" then M.stats.won = M.stats.won + 1 else M.stats.lost = M.stats.lost + 1 end
+      if battle.demoC5 then -- pt_c5: a watched battle: the result for the script only (no win flag, no whiteout, no heal; Wes's party untouched)
+        scripts.lastBattle = result
+        if vm == scripts.vm then vm:resume(th, (kind ~= 152 or result == "won") and 0 or 1) end
+        return
+      end
       if result == "won" then pcall(require("src.colosseum.field.BattleWin77").onWon, f, id, scripts.flags) end -- story77: the battle's win flag (0x8020DAD0)
       scripts.lastBattle = result
       -- round 25: native 152 runs the same after-battle code (0x8020DAD0) as 102: its losses white out too (the row's byte +2)

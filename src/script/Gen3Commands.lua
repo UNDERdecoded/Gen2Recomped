@@ -3024,6 +3024,52 @@ end
 --
 -- The swap goes through Map:applyGen3Layout, which patches the cells that
 -- differ rather than editing the shared map def -- see the note there.
+--
+-- emsky1: THE PLAYER IS PLACED AFTER THE SWAP ON THE CARTRIDGE, BEFORE IT HERE.
+--
+-- Reported from play: "After visiting rayquaza, I get stuck at the entrance of
+-- the cove headed to sky pillar."  Route 131's header layout (47) is open sea
+-- where Sky Pillar's island stands; its ON_TRANSITION always names layout 319
+-- (LAYOUT_ROUTE131_SKY_PILLAR), which draws the island and the cave mouth at
+-- (36,6) -- the arrival cell of SkyPillar_Entrance's exit warp.  The cartridge
+-- runs ON_TRANSITION inside the map load, before the player object exists, so
+-- the player is created standing on the island (elevation 3) and
+-- FieldCB_DefaultWarpExit sees the cave mouth (a non-animated door) and walks
+-- them one step south.  Here ON_TRANSITION is queued and drained a frame or
+-- more after setMap, so arrival read the SEA's elevation (1) under the cave
+-- mouth and the door check saw water: after the swap the player stood at
+-- level 1 on a level-3 island, and every step around was refused by the
+-- elevation rule.  Nobody meets it on the way in -- the cave is entered from
+-- the water -- and the way out is only ever walked after Rayquaza leaves.
+--
+-- So once the swap lands, the player is re-seated as though they had arrived
+-- on the new layout: the level of the cell they stand on, and, if they are
+-- still on the arrival cell and the swap turned it into a door, the step out
+-- of it.  A save made standing there (the soft lock) loads into the same
+-- ON_TRANSITION and is mended by the same lines.
+Gen3Commands.EMSKY1 = true   -- emsky1: false = the old order (stuck at Route 131's cave mouth)
+
+function Gen3Commands.reseatAfterLayout(ow, map, wasDoor)   -- emsky1
+  local p = ow and ow.player
+  if not (p and p.cellX and map and map.cellElevation) or p.moving then return end
+  local e = map:cellElevation(p.cellX, p.cellY)
+  if e and e ~= 0 and e ~= 15 and e ~= p.elevation then
+    Logger.info("setmaplayoutindex: %s re-seats the player at (%d,%d) from "
+                  .. "level %s to %d", tostring(map.id), p.cellX, p.cellY,
+                tostring(p.elevation), e)
+    p.elevation = e
+  end
+  local entry = ow.warpEntryCell
+  if wasDoor or not (entry and entry.x == p.cellX and entry.y == p.cellY) then return end
+  if not (map.isDoorTileCell and map:isDoorTileCell(p.cellX, p.cellY)) then return end
+  local okC, Collision = pcall(require, "src.world.Collision")
+  if okC and Collision.canMove(map, ow.cast or ow.entities, p, "down") and ow.scriptMove then
+    ow:scriptMove(p, "down", 1)
+  else
+    p.facing = "down"
+  end
+end
+
 function Commands.g3_set_layout(ctx, layoutId)
   local ow = ctx.overworld
   local map = ow and ow.map
@@ -3039,7 +3085,14 @@ function Commands.g3_set_layout(ctx, layoutId)
     return
   end
   if not map.applyGen3Layout then return end
+  -- emsky1: what the arrival cell was before the swap (door or not)
+  local p = ow.player
+  local wasDoor = Gen3Commands.EMSKY1 and p and p.cellX and map.isDoorTileCell
+                  and map:isDoorTileCell(p.cellX, p.cellY) or false   -- emsky1
   local changed, why = map:applyGen3Layout(layout)
+  if Gen3Commands.EMSKY1 and changed and changed > 0 then             -- emsky1
+    Gen3Commands.reseatAfterLayout(ow, map, wasDoor)                   -- emsky1
+  end                                                                  -- emsky1
   if changed == nil then
     Logger.warn("setmaplayoutindex: %s could not take layout %d -- %s",
                 tostring(map.id), id, tostring(why))

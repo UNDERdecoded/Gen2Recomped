@@ -15,6 +15,9 @@ return {
   -- round 3: listed in the JOURNAL from the arrival in Phenac on (before Tamsin is met),
   -- with where her people stand (journal + world map marker) and her mails
   offer = { story = 995 },
+  -- cpqflow2: a TEST quest never reaches a player's journal, map or P*DA (as polish6 did for its annex door): listed only on a
+  -- developer install (PlusJournal reads `journal`, PlusCond { dev = true }: colosseum_plus/dev/editor.txt)
+  journal = { dev = true }, -- cpqflow2
   offerHint = "offer_hint",
   where = { room = "M1_out", x = -62, z = 92, label = "where_plaza" },
   steps = {
@@ -23,8 +26,8 @@ return {
     { id = "corwin", title = "step_corwin", flag = "beat_corwin", where = { room = "M1_out", x = -40, z = 120 } },
   },
   mails = {
-    { id = "invite", from = "tamsin_name", subject = "mail_invite_subject", body = "mail_invite_body", when = { story = 995 } },
-    { id = "thanks", from = "tamsin_name", subject = "mail_thanks_subject", body = "mail_thanks_body", when = { flag = "test_ledger.helped" } },
+    { id = "invite", from = "tamsin_name", subject = "mail_invite_subject", body = "mail_invite_body", when = { all = { { story = 995 }, { dev = true } } } }, -- cpqflow2: dev only
+    { id = "thanks", from = "tamsin_name", subject = "mail_thanks_subject", body = "mail_thanks_body", when = { all = { { flag = "test_ledger.helped" }, { dev = true } } } }, -- cpqflow2: dev only
   },
   speakers = {
     tamsin = { name = "tamsin_name", npc = "tamsin" },

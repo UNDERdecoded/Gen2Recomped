@@ -51,6 +51,7 @@ function M.newSession(host, req, opts)
   do local okU, CS = pcall(require, "src.colosseum.plus.ux.ContentSafety"); if okU then pcall(CS.report, self, c) elseif #c.errors > 0 then self:toast(("COLOSSEUM+ data: %d error(s): %s"):format(#c.errors, c.errors[1]), 8) end end -- plusux1: content errors logged; their toast only in the developer view (plus/ux/ContentSafety)
   self.field = require("src.colosseum.plus.PlusField").new(self)
   self.runner = Script.newRunner(c, self.store, self.field:hostApi())
+  if not req.newGame then pcall(function() require("src.colosseum.plus.SaveSplit1").onBoot(self.store, c.quests, dir) end) end -- cpsplit1: an old split save (+ quest ahead of the game save) rolled back on CONTINUE (plus/SaveSplit1)
   pcall(function() require("src.colosseum.plus.ux.ContentSafety").install(self) end) -- plusux1: missing talk scripts / trainers -> a logged warning + a fallback line; error toasts dev-only
   if self.editorOn then self.editor = require("src.colosseum.plus.PlusEditor").new(self) end
   -- round 2: the P*DA's JOURNAL entry, the + save rules, the NEW GAME start option
@@ -120,7 +121,9 @@ function S:update(dt)
   self.runner:update(dt)
   do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR then pcall(PR.tick, self, f, dt) end end -- plus17: the prologue's first scene, card and hand-off to the opening
   self.field:update(dt)
+  pcall(function() require("src.colosseum.plus.ux.InputWatch1").tick(self, f, dt) end) -- cpflow1: input locked with nothing running -> logged (+ a dev-view toast), plus/ux/InputWatch1
   pcall(function() require("src.colosseum.plus.ux.QuestMarkers").tick(self, f, dt) end) -- plusux1: side-quest markers (plus/ux/QuestMarkers)
+  do local okQB, eQB = pcall(function() require("src.colosseum.plus.ux.QuestBeacon").tick(self, f, dt) end); if not okQB then self.beaconError = tostring(eQB) end end -- qmark1: the tracked quest's waypoint (plus/ux/QuestBeacon)
   -- round 4: the open-road test patch (a + room with `road =`: road/RoadPatch swaps terrain, collision, sky, the bike)
   do local okR, eR = pcall(require("src.colosseum.plus.road.RoadPatch").tick, self, f, dt); if not okR then self.roadError = tostring(eR) end end
   -- round 7: original-geometry rooms (`ground =`, hm/HmGround: gym halls, the HM test canyon / cave)
@@ -142,7 +145,9 @@ function S:update(dt)
   -- round 3: + mails arrive at rest; the NEW GAME's notice once the field is up
   if f and self.field:idle(f) then
     pcall(require("src.colosseum.plus.PlusMail").update, self, f, dt)
-    if self.firstNotice and not (f.events and f.events.phase) then self:toast(self.firstNotice, 8); self.firstNotice = nil end
+    -- pt_h1: never in the prologue (Wes has no P*DA in Snagem's hideout; the notice speaks of Phenac) - held for the story;
+    -- and only on a field still on screen (the theft's hand-off frame swaps in the opening movie: no toast over the movie)
+    if self.firstNotice and not (f.events and f.events.phase) and self.prologue ~= true and self.field:field() == f then self:toast(self.firstNotice, 8); self.firstNotice = nil end
   end
   self.saveRules:update(dt, f)
   if self.toastT then self.toastT = self.toastT - dt; if self.toastT <= 0 then self.toastT, self.toastText = nil, nil end end
@@ -150,6 +155,7 @@ end
 
 function S:draw()
   self.field:draw()
+  do local QB = package.loaded["src.colosseum.plus.ux.QuestBeacon"]; if QB then pcall(QB.draw, self) end end -- qmark1: the tracked quest's waypoint over the finished field frame (through walls / ground)
   do
     local f = self.field:field()
     if f then pcall(require("src.colosseum.plus.PlusJournal").draw, self, f, f:layout()) end
@@ -207,6 +213,7 @@ function S:quit()
   pcall(function() self.saveRules:quit() end)
   Save.deactivate()
   if M.active == self then M.active = nil end
+  pcall(function() require("src.colosseum.QuitMem1").release(self.host, self) end) -- cpqmem1: the + modules' M.session / install-time refs to this session let go
 end
 
 -- ---- the seam ------------------------------------------------------------------------

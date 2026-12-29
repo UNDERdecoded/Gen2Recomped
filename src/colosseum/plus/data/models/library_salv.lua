@@ -65,5 +65,23 @@ return {
     { id = "lib_salv_ropebridgeb_cps3c", file = "models/lib_salv_ropebridgeb_cps3c.glb", title = "LIB-SALV3C: the rope bridge's rigging (hand ropes, suspenders, end posts, stakes, back-stays)" },
     { id = "lib_salv_hoist_cps3c", file = "models/lib_salv_hoist_cps3c.glb", title = "LIB-SALV3C: the crew's timber rope hoist over a 36 u well, sheave, cables, counterweight cage" },
     { id = "lib_salv_anchor_cps3c", file = "models/lib_salv_anchor_cps3c.glb", title = "LIB-SALV3C: a climbing anchor (eye-bolt in rock, coiled fixed rope, crew pennant)" },
+    -- cpsalv4 (USER: "Skyfall needs a lot more polish as well no low poly models"): the last 14 cps2 camp / furrow pieces rebuilt in
+    -- high detail, same footprints (tools/colosseum_plus/assets/make_library_models_salv4.py); crane + tractor split a / b (64 KB cap)
+    { id = "lib_salv_crane_cps4", file = "models/lib_salv_crane_cps4.glb", title = "LIB-SALV4: the gantry crane's legs (box-section A-frames, lattice, rails on sleepers, wheeled bogies)" },
+    { id = "lib_salv_craneb_cps4", file = "models/lib_salv_craneb_cps4.glb", title = "LIB-SALV4: the gantry crane's top (truss girder, hazard bands, trolley, twin-fall hook block, cab, motor box, beacon)" },
+    { id = "lib_salv_board_cps4", file = "models/lib_salv_board_cps4.glb", title = "LIB-SALV4: THE PARTS BOARD (planked panel in a frame, six slots with part reliefs, lamp housings, chalk shelf, clipboard)" },
+    { id = "lib_salv_lamp_cps4", file = "models/lib_salv_lamp_cps4.glb", title = "LIB-SALV4: a lit green board lamp in its housing" },
+    { id = "lib_salv_mast_cps4", file = "models/lib_salv_mast_cps4.glb", title = "LIB-SALV4: the radio mast (lattice, rest platform, dish + feed, yagi, guys, generator with tank + exhaust)" },
+    { id = "lib_salv_tent_cps4", file = "models/lib_salv_tent_cps4.glb", title = "LIB-SALV4: a wall tent (sagging panelled canvas, rolled door flap, patches, guys + pegs)" },
+    { id = "lib_salv_tentb_cps4", file = "models/lib_salv_tentb_cps4.glb", title = "LIB-SALV4: the mess tent (scalloped awning, trestle table with mugs + pot, benches, lantern)" },
+    { id = "lib_salv_tractor_cps4", file = "models/lib_salv_tractor_cps4.glb", title = "LIB-SALV4: the tractor's running gear (track loops of link plates, sprockets, idlers, road wheels, fenders)" },
+    { id = "lib_salv_tractorb_cps4", file = "models/lib_salv_tractorb_cps4.glb", title = "LIB-SALV4: the tractor's body (louvred hood, grille, lamps, roll cage + seat + canopy, winch drum + hook, cans)" },
+    { id = "lib_salv_winch_cps4", file = "models/lib_salv_winch_cps4.glb", title = "LIB-SALV4: ANSO's winch (channel skid, flanged drum with cable, gearbox, finned motor, control box, crank, stakes)" },
+    { id = "lib_salv_rib_cps4", file = "models/lib_salv_rib_cps4.glb", title = "LIB-SALV4: a fallen hull rib (swept I-section, flanged lightening holes, rivets, seam plates, torn end, drift)" },
+    { id = "lib_salv_cage_cps4", file = "models/lib_salv_cage_cps4.glb", title = "LIB-SALV4: a counterweight cage (angle-iron posts, mesh sides, hazard band, lifting eye, chain)" },
+    { id = "lib_salv_stack_cps4", file = "models/lib_salv_stack_cps4.glb", title = "LIB-SALV4: the HULL PLATING stack (curved gold-edged plates on a pallet, straps, corner guards, tag)" },
+    { id = "lib_salv_shelter_cps4", file = "models/lib_salv_shelter_cps4.glb", title = "LIB-SALV4: a half-buried curved hull plate (thick skin, seams, rivets, torn top, ribs behind, drift)" },
+    { id = "lib_salv_fin_cps4", file = "models/lib_salv_fin_cps4.glb", title = "LIB-SALV4: a loose STABILIZER FIN (tapered, gold leading edge, torn root bracket, light housing, sand)" },
+    { id = "lib_salv_nest_cps4", file = "models/lib_salv_nest_cps4.glb", title = "LIB-SALV4: the SKARMORY nest (jagged torn plates leaning in, rods + cable, sand bowl, down, steel feathers)" },
   },
 }

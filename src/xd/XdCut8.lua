@@ -238,7 +238,7 @@ function M.stepActor(s, a, dt)
   local r = a.ride74
   if r then
     local LD = require("src.colosseum.models.LiftDoors")
-    local jx, jy, jz = LD.jointPos(r.act, r.joint)
+    local jx, jy, jz = LD.jointPos(r.act, r.pj or r.joint) -- xdcut8: r.pj = the joint's RObj target (XdCnst8)
     if jx then a.x, a.y, a.z = M.rideStep(r, a.x, a.y, a.z, jx, jy, jz) end
   end
 end
@@ -310,9 +310,11 @@ function M.natives(s, nat)
       local joint = math.max(0, math.floor(argN(n, 2)))
       local LD = require("src.colosseum.models.LiftDoors")
       local jx, jy, jz
-      if act then jx, jy, jz = LD.jointPos(act, joint) end
+      local pj = act and require("src.xd.XdCnst8").target(act, joint) or joint -- xdcut8: a constrained locator rides its target (crane claw)
+      if act then jx, jy, jz = LD.jointPos(act, pj) end
+      if s.log and pj ~= joint then s:log(("xdcut8: 35.74 set %s joint %d rides joint %d (RObj)"):format(tostring(M.setOf(argN(n, 1))), joint, pj)) end -- xdcut8
       if jx then
-        a.ride74 = { act = act, joint = joint, off = { (a.x or 0) - jx, (a.y or 0) - jy, (a.z or 0) - jz } } -- CODE: keeps its world place
+        a.ride74 = { act = act, joint = joint, pj = pj, off = { (a.x or 0) - jx, (a.y or 0) - jy, (a.z or 0) - jz } } -- CODE: keeps its world place; xdcut8: + pj
         a.move, a.path = nil, nil
         M.stats.ride = M.stats.ride + 1
       else

@@ -4,7 +4,9 @@
 -- plus/legends/GemCrafts2 over finds/FindSparkle's registry). Three finds made with the radar's help complete it; the
 -- radar keeps working after.
 local POST = { credits = true }
-local GIVE = { all = { POST, { flag = "gcut.gem_held" } } }
+-- cpqflow2: SEFA's mail says she "measured it in the Hollow" - it comes after Wes's first offering at the RESONANCE ALTAR
+-- (gshrine.first), not in the same breath as her altar mail + HOSK's mail (4 mails at once before).
+local GIVE = { all = { POST, { flag = "gcut.gem_held" }, { flag = "gshrine.first" } } } -- cpqflow2
 return {
   kind = "quest",
   id = "gradar",

@@ -4,16 +4,17 @@ return {
   kind = "overlay",
   room = "M1_out",
   npcs = {
-    { id = "tamsin", char = 25, x = -62, y = 0, z = 92, f = 270, talk = "test_ledger.talk_tamsin", name = "test_ledger.tamsin_name" },
+    { id = "tamsin", char = 25, x = -62, y = 0, z = 92, f = 270, talk = "test_ledger.talk_tamsin", name = "test_ledger.tamsin_name", when = { dev = true } }, -- coordfix testnpc: user "remove the test characters" -> developer-only (like annex_door)
     -- TEST (round 2): a + trainer, a real battle on talk or when he sees Wes
-    { id = "corwin", char = 7, x = -40, y = 0, z = 120, f = 180, trainer = "test_ledger.corwin", sight = 30,
-      name = "test_ledger.corwin_name" },
+    { id = "corwin", char = 7, x = -30, y = 0, z = 122, f = 180, -- phwall1: -40,120 -> -30,122 (he stood 14 u inside the plaza's palm planter: the wallin audit)
+ trainer = "test_ledger.corwin", sight = 30,
+      name = "test_ledger.corwin_name", when = { dev = true } }, -- coordfix testnpc
     -- TEST (round 3): a + trainer whose loss is a real whiteout; talk only (no sight)
-    { id = "brask", char = 7, x = -90, y = 0, z = 100, f = 90, trainer = "test_ledger.brask", name = "test_ledger.brask_name" },
+    { id = "brask", char = 7, x = -90, y = 0, z = 100, f = 90, trainer = "test_ledger.brask", name = "test_ledger.brask_name", when = { dev = true } }, -- coordfix testnpc
   },
   zones = {
     -- TEST (round 2): wild encounters while walking here
-    { id = "sand_patch", x = -80, y = 0, z = 128, w = 8, d = 8, table = "test_ledger.sand", rate = 0.25 },
+    { id = "sand_patch", x = -80, y = 0, z = 128, w = 8, d = 8, table = "test_ledger.sand", rate = 0.25, when = { dev = true } }, -- coordfix testnpc
   },
   doors = {
     -- TEST: a + door into the + room "plus:test_annex" (opens once Tamsin was helped)

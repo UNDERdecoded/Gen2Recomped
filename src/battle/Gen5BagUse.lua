@@ -439,7 +439,10 @@ local function pickTarget(game, battle, id, def, list, showMessages)
     end
     pcall(function() require("src.core.Sound").play(game.data, "Heal_HP") end)
     local msgs = { usedLine(game, def, id) }
-    for _, m in ipairs(out) do msgs[#msgs + 1] = m end
+    -- coordfix revive: the Revive path returns one line (a string), the rest a list
+    if type(out) == "table" then
+      for _, m in ipairs(out) do msgs[#msgs + 1] = m end
+    elseif out ~= nil then msgs[#msgs + 1] = out end
     spend(game, battle, id, list, msgs)
   end
   local opts = {

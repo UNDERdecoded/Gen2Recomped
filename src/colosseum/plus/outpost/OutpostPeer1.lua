@@ -81,6 +81,7 @@ function M.sanitize(base, plot)
       if type(p.mat) == "string" and #p.mat <= 24 then q.mat = p.mat end
       if type(p.col) == "string" and #p.col <= 24 then q.col = p.col elseif type(p.col) == "number" then q.col = num(p.col) end
       q.mx = p.mx and true or nil
+      if D.BUILD[p.b].statue and num(p.sp, 1, 999) then q.sp = floor(num(p.sp, 1, 999)); q.sh = p.sh and true or nil end -- cpstat2: a statue's species index + purified flag
       if p.dk == "w" or p.dk == "o" then q.dk = p.dk end -- (BUILD-14: a door's kind, warp / open)
       if type(p.uid) == "string" and #p.uid <= 24 then q.uid = p.uid elseif type(p.uid) == "number" then q.uid = num(p.uid) end
       out.pieces[#out.pieces + 1] = q

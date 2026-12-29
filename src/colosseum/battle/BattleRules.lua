@@ -142,7 +142,53 @@ function R.effectiveness(b, mvType, def)
   local t1, t2 = def.types[1], def.types[2]
   e = e * (t.eff[t1] or 1)
   if t2 ~= t1 then e = e * (t.eff[t2] or 1) end
+  if e > 0 and R.levitates(mvType, def) then R.cpfix1.levitate = R.cpfix1.levitate + 1; return 0 end -- cpfix1: LEVITATE (Gen 3 typecalc)
   return e
+end
+
+-- cpfix1: a battler's ability id (Gen 3 numbers). The battler's / its member's own, else the species row's pair
+-- (BattleApp.src's `abilities` = the summary's a = { a1, a2 }; a2 by the personality's low bit when it has one - the
+-- rule battle/fx/Boom8 and battle/Weather1 use), else the species tables those two hold for the running battle.
+R.LEVITATE, R.TYPE_GROUND = 26, 4
+R.cpfix1 = { levitate = 0 }
+function R.abilityOf(m)
+  if type(m) ~= "table" then return nil end
+  if type(m.ability) == "number" then return m.ability end
+  local src = type(m.src) == "table" and m.src or {}
+  if type(src.ability) == "number" then return src.ability end
+  local mem = type(src.member) == "table" and src.member or nil
+  if mem and type(mem.ability) == "number" then return mem.ability end
+  local a = type(src.abilities) == "table" and src.abilities or nil
+  if not a then
+    local W, B8 = package.loaded["src.colosseum.battle.Weather1"], package.loaded["src.colosseum.battle.fx.Boom8"]
+    local sp = m.species or src.species
+    for _, S in ipairs({ type(W) == "table" and W.summary or false, type(B8) == "table" and B8.summary or false }) do
+      local row = S and S.species and sp and S.species[sp]
+      if row and type(row.a) == "table" then a = row.a; break end
+    end
+  end
+  if not a then return nil end
+  local pid = (mem and mem.pid) or src.pid
+  if type(pid) == "number" and pid % 2 == 1 and (a[2] or 0) ~= 0 then return a[2] end
+  return (a[1] or 0) ~= 0 and a[1] or nil
+end
+
+-- cpfix1: Gen 3's LEVITATE: a GROUND move does not touch the holder (typecalc: MISSED | DOESN'T AFFECT, the miss
+-- line "<0x10> makes GROUND moves miss with <0x1B>!" = 30017). No Mold Breaker in Gen 3.
+function R.levitates(mvType, def)
+  return mvType == R.TYPE_GROUND and R.abilityOf(def) == R.LEVITATE
+end
+R.TEXT_GROUND_MISS = 30017
+function R.abilityName(id)
+  local okB, B8 = pcall(require, "src.colosseum.battle.fx.Boom8")
+  local S = okB and B8.summary or nil
+  local W = package.loaded["src.colosseum.battle.Weather1"]
+  S = S or (type(W) == "table" and W.summary) or nil
+  local key = S and S.abilities and S.abilities[id]
+  local common = (okB and B8.common) or (type(W) == "table" and W.common) or nil
+  local s = key and common and common[key]
+  if type(s) == "string" then return (s:gsub("\1.", ""):gsub("[%z\2-\31]", "")) end
+  return id == R.LEVITATE and "LEVITATE" or ("ABILITY " .. tostring(id))
 end
 
 -- Gen 3 damage: returns damage, effectiveness, critical
@@ -381,6 +427,7 @@ function R.act(b, a, ev, say)
             local critChance = e == R.EFFECTS.highCrit and 8 or 16
             dmg, eff, crit = R.damage(b, m, d, mv, { spread = spread, crit = b.rand(critChance) == 0 })
           end
+          if eff == 0 and R.levitates(mv.type, d) then say(R.TEXT_GROUND_MISS, { [0x10] = d, [0x1B] = { name = R.abilityName(R.LEVITATE) } }); break end -- cpfix1
           if eff == 0 then say(30019, { [0x10] = d }); break end
           ev[#ev + 1] = { t = "motion", mon = d, motion = "damage", eff = eff, hit = true } -- xdaud4: the hit's effectiveness (XD's hit sound 0x540 / 0x541 / 0x544)
           if crit then say(30257) end

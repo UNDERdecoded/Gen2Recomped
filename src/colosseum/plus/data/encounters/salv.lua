@@ -26,5 +26,16 @@ return {
     { id = "roost_leader", area = "salv_roost", method = "static", time = "any", stage = "S1_out_bf", mons = {
       { species = 227, dex = 227, min = 48, max = 48, weight = 100 }, -- Skarmory (the flock leader; catchable)
     } },
+    -- cpsalv7: THE HUMMING HOLLOW (rooms/salv_hollow.lua) - the static-charged west branch; the CELL RACK's guardian
+    { id = "hollow_static", area = "salv_hollow", method = "walk", time = "any", stage = "S1_out_bf", mons = {
+      { species = 81, dex = 81, min = 42, max = 45, weight = 26 },    -- Magnemite
+      { species = 337, dex = 309, min = 42, max = 45, weight = 24 },  -- Electrike
+      { species = 101, dex = 101, min = 43, max = 46, weight = 20 },  -- Electrode
+      { species = 82, dex = 82, min = 44, max = 46, weight = 16 },    -- Magneton
+      { species = 26, dex = 26, min = 44, max = 46, weight = 14 },    -- Raichu
+    } },
+    { id = "hollow_guard", area = "salv_hollow", method = "static", time = "any", stage = "S1_out_bf", mons = {
+      { species = 338, dex = 310, min = 48, max = 48, weight = 100 }, -- Manectric (the rack's guardian; catchable)
+    } },
   },
 }

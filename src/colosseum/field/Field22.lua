@@ -72,7 +72,8 @@ function M.writeFile(scripts)
   local r = scripts.restart22 or {}
   local at = scripts.at22
   local s = ("return { floor = %s, from = %s, entry = %s"):format(tostring(r.floor), tostring(r.from), tostring(r.entry))
-  if at then s = s .. (", at = { room = %q, x = %.3f, y = %.3f, z = %.3f, f = %.1f }"):format(at.room, at.x, at.y, at.z, at.f) end
+  if at then s = s .. (", at = { room = %q, x = %.3f, y = %.3f, z = %.3f, f = %.1f%s }"):format(at.room, at.x, at.y, at.z, at.f,
+    (at.prev and (", prev = %d"):format(at.prev) or "") .. (at.entry and (", entry = %d"):format(at.entry) or "")) end -- cpcoopscene2: + the room it was entered from / the entry (native 94 / 180 after a continue)
   pcall(love.filesystem.write, M.SAVE, s .. " }\n")
 end
 
@@ -189,7 +190,8 @@ function M.install(scripts, t)
       local f, p = scripts.f, scripts.f and scripts.f.player
       if ok and p and f.rec then
         M.restart(scripts)
-        scripts.at22 = { room = f.rec.archive, x = p.x, y = p.y, z = p.z, f = p.facing or 0 }
+        scripts.at22 = { room = f.rec.archive, x = p.x, y = p.y, z = p.z, f = p.facing or 0,
+          prev = type(f.prevRid) == "number" and f.prevRid or nil, entry = type(f.entryIx) == "number" and f.entryIx or nil } -- cpcoopscene2: EntryKeep (field/SceneChain2)
         M.writeFile(scripts)
       end
       return ok
@@ -202,6 +204,7 @@ function M.install(scripts, t)
     local p = f.player
     p.x, p.y, p.z, p.facing = at.x, at.y, at.z, at.f
     f._continueAt = at -- round 24: the room's spawn runs after this install (field/Warp24 keeps the spot)
+    pcall(function() require("src.colosseum.field.SceneChain2").onContinue(f, at) end) -- cpcoopscene2: the room it was entered from / entry back (native 94 / 180); a scene-only spot = an origin arrival
     M.continued = nil
   end
 end

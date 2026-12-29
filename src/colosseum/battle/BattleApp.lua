@@ -91,6 +91,7 @@ function BA.src(d, sp, level, moves, extra)
   local row = d.party.species and d.party.species[sp]
   local srow = d.summary and d.summary.species and d.summary.species[sp]
   local s = { name = speciesName(d, sp), species = sp, level = level, base = row and row.b, types = srow and srow.t or { 0, 0 }, moves = moves }
+  s.abilities = srow and type(srow.a) == "table" and srow.a or nil -- cpfix1: the species' two abilities (BattleRules.abilityOf: LEVITATE)
   for k, v in pairs(extra or {}) do s[k] = v end
   return s
 end

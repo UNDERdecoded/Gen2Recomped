@@ -31,6 +31,35 @@ local function bridgeDownload(url,rel)
 end
 local ok,err=xpcall(function()
  local save=love.filesystem.getSaveDirectory()
+ -- -- tr3: install the bigger model the player confirmed (Service.enqueueBigModel)
+ if job.installBig then
+  local Shell=require("src.core.HostShell")
+  assert(Shell.canSpawnProcess(),"The bigger model needs the desktop translator")
+  local f=io.open(job.helper,"rb")
+  if f then f:close() else
+   local name=love.system.getOS()=="Windows" and "rom-translate.exe" or "rom-translate"
+   assert(love.filesystem.getInfo("translations/bin/"..name),"Translate a game once first (it sets up the offline translator), then download the bigger model")
+   job.helper=save.."/translations/bin/"..name
+  end
+  local request={op="installBig",models=save.."/translations/models",big=job.installBig}
+  assert(love.filesystem.write("translations/request.json",Json.encode(request)))
+  local pipe=assert(require("src.translation.DesktopProcess").open(job.helper,save.."/translations/request.json"),"Could not start offline translator")
+  local finished,failure=false,nil
+  for line in pipe:lines()do
+   local valid,event=pcall(Json.decode,line)
+   if valid and type(event)=="table"then
+    if event.kind=="done"then finished=true
+    elseif event.kind=="error"then failure=event.message
+    else emit(event)end
+   end
+  end
+  pipe:close()
+  assert(finished,failure or "The bigger model could not be installed")
+  -- an older bundled helper answers "done" without knowing the op
+  assert(require("src.translation.BigModel").installed(),"This build's offline translator can't install the bigger model yet")
+  emit({kind="done",fallback=0,bigInstalled=job.installBig.name})
+  return
+ end
  if not job.plan then
   emit({kind="status",message="Preparing extracted text on this device"})
   local data={}
@@ -56,7 +85,10 @@ local ok,err=xpcall(function()
   local bytes=love.filesystem.read(job.cachePath)
   if bytes then
    local valid,cache=pcall(Json.decode,bytes)
-   if valid and type(cache)=="table" and type(cache.catalog)=="table"then job.cache=cache.catalog end
+   -- -- tr1: a catalog made by an older plan (box lines translated one by
+   -- one) is translated again, once; the game keeps showing it meanwhile
+   if valid and type(cache)=="table" and type(cache.catalog)=="table"
+     and (tonumber(cache.plan) or 1)>=require("src.translation.Plan").VERSION then job.cache=cache.catalog end
   end
   local pending={}
   for _,text in ipairs(require("src.translation.Service").stringsIn(data))do if not job.cache[text]then pending[#pending+1]=text end end
@@ -72,9 +104,27 @@ local ok,err=xpcall(function()
   -- official names, downloaded from PokeAPI and built on this device the first
   -- time a language is used (the project ships none of them)
   -- (only when there is something to translate, and not for the launcher's UI)
+  -- -- tr2: lines the player's official localized copy (or a pack) already
+  -- has are not machine-translated; their official names become the glossary
+  local officialNames={}
+  if job.version and not job.launcher then
+   local Layers=require("src.translation.Layers")
+   local covered=Layers.covered(job.version,job.source,job.target)
+   if next(covered) then
+    local kept={}
+    for _,text in ipairs(pending)do if not covered[text]then kept[#kept+1]=text end end
+    pending=kept
+    local okO,officialCatalog=pcall(function()return (require("src.translation.Official").read(job.version,job.target))end)
+    if okO and officialCatalog then officialNames=require("src.translation.Official").names(data,officialCatalog) end
+   end
+  end
   local terms={}
   if #pending>0 and not job.launcher then
-   terms=require("src.translation.Glossary").ensure(job.target,emit,job.android and bridgeDownload or nil)
+   local Glossary=require("src.translation.Glossary")
+   -- with official names in hand, an existing PokeAPI list is used but not downloaded
+   local base=next(officialNames) and (Glossary.read(job.target) or {})
+     or Glossary.ensure(job.target,emit,job.android and bridgeDownload or nil)
+   terms=Glossary.combine(job.target,base,officialNames)
   end
   job.plan=require("src.translation.Plan").build(pending,terms)
   data=nil;collectgarbage("collect")
@@ -138,24 +188,50 @@ local ok,err=xpcall(function()
   else f:close() end
   local request={source=job.source,target=job.target,texts=texts,hardware=job.hardware or "auto",
     models=save.."/translations/models",font=job.font,fontUrl=job.fontUrl,fonts=save.."/translations/fonts"}
-  assert(love.filesystem.write("translations/request.json",Json.encode(request)))
-  local pipe=assert(require("src.translation.DesktopProcess").open(job.helper,save.."/translations/request.json"),"Could not start offline translator")
+  -- -- tr3: an installed bigger model takes the long paragraphs (job.big from
+  -- BigModel.request; the helper falls back to the small model line by line)
+  local BigModel=job.big and require("src.translation.BigModel") or nil
+  local route=BigModel and BigModel.route(texts) or nil
+  if BigModel then local b={};for k,v in pairs(job.big)do b[k]=v end;b.route=route;request.big=b end
+  local function runHelper(req)
+   assert(love.filesystem.write("translations/request.json",Json.encode(req)))
+   local pipe=assert(require("src.translation.DesktopProcess").open(job.helper,save.."/translations/request.json"),"Could not start offline translator")
+   local failure,out
+   for line in pipe:lines()do
+    local valid,event=pcall(Json.decode,line)
+    if valid and type(event)=="table"then
+     if event.kind=="done"then out=event.translations
+     elseif event.kind=="error"then failure=event.message
+     else emit(event)end
+    end
+   end
+   pipe:close()
+   return out,failure
+  end
   local failure
-  for line in pipe:lines()do
-   local valid,event=pcall(Json.decode,line)
-   if valid and type(event)=="table"then
-    if event.kind=="done"then translated=event.translations
-    elseif event.kind=="error"then failure=event.message
-    else emit(event)end
+  translated,failure=runHelper(request)
+  assert(translated,failure or "Offline translator ended without a result")
+  -- -- tr3: paragraphs the planner would give back in English get a second try
+  -- on the bigger model; a result is kept only when it passes the same checks
+  if BigModel and #translated==#texts then
+   local again=BigModel.failedIndices(texts,translated,route)
+   if #again>0 then
+    emit({kind="status",phase="translate",message="Retrying "..#again.." sentences with the bigger model"})
+    local subset={}
+    for k,i in ipairs(again)do subset[k]=texts[i]end
+    local b={};for k,v in pairs(job.big)do b[k]=v end;b.only=true;b.route=nil
+    local retry=runHelper({source=job.source,target=job.target,texts=subset,hardware=job.hardware or "auto",
+      models=save.."/translations/models",big=b})
+    if type(retry)=="table" then BigModel.merge(texts,translated,again,retry) end
    end
   end
-  pipe:close()
-  assert(translated,failure or "Offline translator ended without a result")
  end
  emit({kind="status",phase="save",message="Saving translated game text"})
- local catalog,fallback=require("src.translation.Plan").finish(job.plan,translated,true)
+ local Plan=require("src.translation.Plan")
+ local catalog,fallback=Plan.finish(job.plan,translated,true)
  for source,result in pairs(catalog)do job.cache[source]=result end
- local bytes=Json.encode({catalog=job.cache,source=job.source,target=job.target,format=1})
+ -- -- tr1: same catalog format; `plan` says which plan made it
+ local bytes=Json.encode({catalog=job.cache,source=job.source,target=job.target,format=1,plan=Plan.VERSION})
  assert(love.filesystem.write(job.cachePath..".tmp",bytes))
  local loaded=assert(love.filesystem.read(job.cachePath..".tmp"))
  assert(love.filesystem.write(job.cachePath,loaded))

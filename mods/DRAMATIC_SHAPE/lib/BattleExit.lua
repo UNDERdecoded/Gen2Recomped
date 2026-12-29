@@ -48,6 +48,34 @@ BattleExit.isOpaque = false
 BattleExit.ID = "voxel_battle_exit"
 BattleExit.FRAMES = 12
 
+-- flick3: THE SHUTTER CLOSES TO WHITE WHEN THE ENGINE OPENS FROM WHITE.  The cut
+-- below only fades the map back up itself when the overworld is on top; on a won /
+-- fled battle BattleState:finish has just pushed the engine's own return
+-- (Transition.battleReturn: a white hold, then the cartridge's fade in from
+-- white -- Crystal's MapSetupScript_ReloadMap = FadeMapMusicAndPalettes, which
+-- rotates the palettes to WHITE, ClearBGPalettes, ..., FadeInFromWhite).  So a
+-- black shutter ended on a near-black frame followed at once by a full-white one
+-- (pr4: mean 0.27 -> 0.02 over 12 frames, then 1.0): a dark flash on every battle
+-- exit with voxels on.  With the switch on the shutter's colour is white whenever
+-- the engine's white return follows (anything but a loss: the blackout keeps its
+-- own black warp fade), so the exit reads battle -> white -> map, as the cartridge.
+BattleExit.WHITE_SHUTTER3 = true   -- flick3
+function BattleExit.shutterWhite(battle)   -- flick3
+  if not BattleExit.WHITE_SHUTTER3 then return false end
+  return not (battle and battle.result == "lose")
+end
+
+-- flick4: A LOSS'S BLACK SHUTTER HOLDS UNTIL THE BLACKOUT WARP IS DONE.  On a loss the
+-- cut lands on OverworldState:warpToHealPoint's own warp fade (Transition, phase "out"),
+-- which starts from a LIT map and stairs down to black over 24 frames.  So the exit read
+-- battle -> black (shutter, 0.28 -> 0.02) -> lit field for 8 frames (0.38) -> black again
+-- -> the heal point (Red r9/r11, every loss with voxels on): a dark-lit-dark flash.
+-- With the switch on, the shutter stays closed (full black) while that warp fade is on the
+-- stack; the warp's own midpoint still moves the player and the map appears when it ends,
+-- on the same frame as before.
+BattleExit.HOLD_BLACK4 = true   -- flick4
+BattleExit.HOLD_MAX4 = 180      -- flick4: frames; never hold longer than this, whatever the taker does
+
 -- The fade in progress, or nil. Kept here rather than on the state so the
 -- endFrame wrap has one place to look and nothing can go stale the frame after
 -- the state leaves the stack.
@@ -58,6 +86,16 @@ local live = nil
 -- every other frame the game ever draws.
 function BattleExit.veil()
   if not live then return nil end
+  if live.phase == "hold" then   -- flick4: black while the blackout's warp fade is on the stack
+    local hs = live.game and live.game.stack and live.game.stack.states
+    local takerOn = false
+    for i = #(hs or {}), 1, -1 do
+      if hs[i] == live.taker then takerOn = true break end
+    end
+    live.holdT = (live.holdT or 0) + 1
+    if not takerOn or live.holdT > BattleExit.HOLD_MAX4 then live = nil; return nil end
+    return 1, 0
+  end
   -- A fade can be taken off the stack by something that is not the fade: a
   -- script or a shot driver popping down to the overworld, a state teardown.
   -- Then it is not running, whatever its counter says -- and a veil left behind
@@ -73,7 +111,7 @@ function BattleExit.veil()
   if not onStack then live = nil; return nil end
   local a = live.t / live.frames
   if live.phase == "in" then a = 1 - a end
-  return math.max(0, math.min(1, a))
+  return math.max(0, math.min(1, a)), live.white and 1 or 0   -- flick3: + the shutter's grey level (1 white, 0 black)
 end
 
 local function framesFor(game)
@@ -94,6 +132,7 @@ end
 function BattleExit.start(battle, onMidpoint)
   local game = battle.game
   local self = BattleExit.new(game, battle, onMidpoint)
+  self.white = BattleExit.shutterWhite(battle)   -- flick3
   live = self
   game.stack:push(self)
   return self
@@ -133,6 +172,13 @@ function BattleExit:update()
   -- the transition from here, so this one ends at the cut instead of fading in
   -- over the top of it. The flag goes back too, so a second finish() that does
   -- leave gets its own fade.
+  local taker = stack:top()   -- flick4: a loss's warp fade (Transition, still fading OUT from the lit map)
+  if BattleExit.HOLD_BLACK4 and not self.white and type(taker) == "table"
+     and getmetatable(taker) == require("src.render.Transition") and taker.phase == "out" then
+    self.phase = "hold"; self.taker = taker; self.holdT = 0   -- live stays set: veil() holds black
+    if self.battle then self.battle.dramaticShapeLeaving = nil end
+    return
+  end
   live = nil
   if self.battle then self.battle.dramaticShapeLeaving = nil end
 end
@@ -193,15 +239,16 @@ installSeams = function()
     local inner = Renderer.endFrame
     function Renderer:endFrame(zones, worldZones)
       inner(self, zones, worldZones)
-      local a = BattleExit.veil()
+      local a, grey = BattleExit.veil()   -- flick3: grey = the shutter's colour
       if not a or a <= 0 then return end
+      grey = grey or 0
       -- The composite is on the screen by now, in LOVE units, so one rect over
       -- the window darkens the world, the letterbox bars, the text box and
       -- anything a present pass put on top, all by the same amount. Left to
       -- last on purpose: this is a shutter closing on the finished frame, not a
       -- layer inside it.
       local w, h = love.graphics.getDimensions()
-      love.graphics.setColor(0, 0, 0, a)
+      love.graphics.setColor(grey, grey, grey, a)   -- flick3 (was 0, 0, 0)
       love.graphics.rectangle("fill", 0, 0, w, h)
       love.graphics.setColor(1, 1, 1, 1)
     end

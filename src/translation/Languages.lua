@@ -6,7 +6,8 @@ local L={
  {"fi","Finnish"},{"el","Greek"},{"ro","Romanian"},{"hu","Hungarian"},
  {"tr","Turkish"},{"nb","Norwegian"},{"bg","Bulgarian"},
  {"sk","Slovak"},{"sl","Slovenian"},{"ca","Catalan"},
- {"uk","Ukrainian"},{"ru","Russian"},{"ja","Japanese"},{"zh","Chinese (Simplified)"}}
+ {"uk","Ukrainian"},{"ru","Russian"},{"ja","Japanese"},{"zh","Chinese (Simplified)"},
+ {"ko","Korean"}} -- -- tr2: Korean, for official text from a Korean DS copy
 function L.choices(inherit)
  local values,labels={},{}
  if inherit then values[1]="inherit";labels.inherit="Use launcher language" end
@@ -55,7 +56,7 @@ function L.romLanguage(version)
  return "en"
 end
 function L.font(target)
- if target=="ja" or target=="zh" then
+ if target=="ja" or target=="zh" or target=="ko" then -- -- tr2: the CJK OTF carries Hangul too
   return "NotoSansCJK-Regular.otf","https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf"
  end
  return "NotoSans-Regular.ttf","https://raw.githubusercontent.com/notofonts/noto-fonts/main/hinted/ttf/NotoSans/NotoSans-Regular.ttf"

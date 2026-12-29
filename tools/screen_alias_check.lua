@@ -103,10 +103,18 @@ ok(Screens.resolveId(game, "SummaryMenu",
 -- `choose` STILL falls through, deliberately: Gen4SummaryMenu assigns
 -- self.choose and never reads it, so serving it there would be a screen with
 -- no way to pick a move.  Asserted so the fallthrough stays a decision.
-ok(Screens.resolveId(game, "SummaryMenu", { mon = mon, choose = true })
-     == "SummaryMenu",
-   "`choose` is now served by the Gen 4 summary, which assigns self.choose "
-   .. "and never reads it -- the player would have no way to pick")
+-- -- g4stone1: Gen4SummaryMenu answers `choose` now (SUMMARY_MODE_SELECT_MOVE,
+-- tests/gen4_stones1_test.lua), so it is served; G4STONE1=0 keeps the old fallthrough
+if os.getenv("G4STONE1") == "0" then
+  ok(Screens.resolveId(game, "SummaryMenu", { mon = mon, choose = true })
+       == "SummaryMenu",
+     "`choose` is now served by the Gen 4 summary, which assigns self.choose "
+     .. "and never reads it -- the player would have no way to pick")
+else
+  ok(Screens.resolveId(game, "SummaryMenu", { mon = mon, choose = { move = 1 } })
+       == "Gen4SummaryMenu",
+     "`choose` is not served by the Gen 4 summary, which answers it (g4stone1)")
+end
 
 -- ---------------------------------------------------------------------------
 section("2. the fallback can read what a declined push hands it")

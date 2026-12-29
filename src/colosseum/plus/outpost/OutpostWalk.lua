@@ -34,6 +34,7 @@ M.stats = { builds = 0, floorHits = 0, pushes = 0, refused = 0, surfaces = 0, bo
 --     head (its underside over him) does not. Wes already standing inside one is let out.
 M.PLAIN7 = true
 M.SIDES7 = true
+M.FLOORS_ALWAYS = true -- cpopux1: a floor-layer piece is a walk surface whether it is land-seated or a datum piece
 M.BODY = 15          -- the body height a surface's underside must clear
 M.seat = {}          -- [piece n] = the seat height above the datum (build7)
 local floor, max, min, abs, sqrt, sin, cos, rad = math.floor, math.max, math.min, math.abs, math.sqrt, math.sin, math.cos, math.rad
@@ -59,12 +60,12 @@ function M.index(base)
     if bd and (p.dy or seat) then
       local t = E.T(p)
       if seat then t.y = seat end
-      local bdWalk = bd.walk or (seat and bd.layer == "floor" and "flat") -- build7: round-1 foundations / plank floors walk too
+      local bdWalk = bd.walk or ((seat or M.FLOORS_ALWAYS) and bd.layer == "floor" and "flat") -- build7: round-1 foundations / plank floors walk too -- cpopux1: also as datum pieces (a VISITED base's kit foundation came in with dy and no seat: no top, Wes walked through it)
       local upright = abs(t.rx) < 1 and abs(t.rz) < 1
       local a = rad(t.ry)
       local c, s = cos(a), sin(a)
       if bdWalk and upright then
-        local it = { x = t.x, z = t.z, c = c, s = s, hx = bd.w / 2 * t.sx, hz = bd.d / 2 * t.sz, y = t.y, h = bd.h * t.sy, ramp = bdWalk == "ramp", n = p.n }
+        local it = { x = t.x, z = t.z, c = c, s = s, hx = bd.w / 2 * t.sx, hz = bd.d / 2 * t.sz, y = t.y, h = (bd.walkH or bd.h) * t.sy, ramp = bdWalk == "ramp", n = p.n } -- cpopux1: walkH = the model's real top (the kit foundation's slab is 1.5 u, not its 4 u box)
         local r = sqrt(it.hx * it.hx + it.hz * it.hz)
         put(idx.surf, it, t.x - r, t.z - r, t.x + r, t.z + r)
         idx.ns = idx.ns + 1

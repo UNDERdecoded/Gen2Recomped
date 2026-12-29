@@ -257,6 +257,30 @@ function BakeJob.start(rom, full)                                         -- e3d
     return false, BakeJob.message
   end
   love.filesystem.createDirectory("e3ds_voxel/cache")
+  -- coordfix e3dsbundle: Zallax's tree pictures and generator files ship in
+  -- the mod (bundled/<commit>/<rel>, his permission); seed the bake cache
+  -- from them so the thread finds every one there and never downloads
+  if BakeJob.BUNDLED ~= false then
+    pcall(function()
+      local Bake = V.require("bake/Bake")
+      local want = {}
+      for _, name in ipairs(Bake.TREES) do want[#want + 1] = { Bake.TREE_COMMIT, Bake.TREE_DIR .. name } end
+      for _, rel in ipairs(Bake.ASSETS) do want[#want + 1] = { Bake.ASSET_COMMIT, rel } end
+      local seeded = 0
+      for _, w in ipairs(want) do
+        local key = w[1] .. "/" .. w[2]
+        local dest = "e3ds_voxel/cache/" .. key
+        if not love.filesystem.getInfo(dest, "file") then
+          local bytes = V.mod:read("bundled/" .. key)
+          if bytes then
+            love.filesystem.createDirectory(dest:match("^(.*)/[^/]*$"))
+            if love.filesystem.write(dest, bytes) then seeded = seeded + 1 end
+          end
+        end
+      end
+      if seeded > 0 then V.log("seeded %d bundled Emerald 3DS files into the bake cache", seeded) end
+    end)
+  end
   -- e3ds5: EVER GRANDE: EMERALD 3DS bakes with the added-content file
   local evergrande, addedBlob = BakeJob.everGrande(), nil
   if evergrande == "e3ds" then

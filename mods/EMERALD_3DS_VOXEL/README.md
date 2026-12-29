@@ -58,9 +58,12 @@ switch **E3DS 3D** on (OPTIONS, or press **0**):
    3DS voxels… 42%* and the row reads *E3DS 3D (BUILDING)*; the game stays
    playable, drawn flat. When it finishes the voxels switch on by themselves.
    It takes a few minutes on a desktop (longer on a phone).
-3. The first build downloads Emerald 3DS's own tree art and two generator
-   files (about 4 MB, from its GitHub repository at a pinned commit; cached
-   in `e3ds_voxel/cache/`, so a rebuild needs no network). <!-- e3dsint1 -->
+3. Emerald 3DS's own tree art and two generator files (about 4 MB, at the
+   pinned commit) ship with the mod in `bundled/<commit>/`, shared with
+   Zallax's permission under his licence, so the build needs no network. They
+   are copied into `e3ds_voxel/cache/` when a build starts; only a mod
+   missing them falls back to fetching them from his GitHub repository.
+   <!-- e3dsint1 --> <!-- coordfix e3dsbundle -->
 
 The results land in the save folder's `e3ds_voxel/` with a stamp naming the
 bake's version, the ROM's SHA-1 and the pinned commits; a newer mod whose

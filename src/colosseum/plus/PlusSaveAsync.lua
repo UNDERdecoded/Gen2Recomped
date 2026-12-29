@@ -74,6 +74,44 @@ local function start()
   return th or nil
 end
 
+-- cpsavemail1: the newest queued bytes per path not yet acknowledged (the rescue below writes them if the worker is gone)
+local pendQ = {}
+M.stats.rescued = 0
+-- cpsavemail1: THE WORKER IS GONE (a thread error, a worker that ended or never ran) with writes queued: before, they were
+-- dropped (th = false / done = sent). Now they are written here on the main thread in queue order the way the worker
+-- writes them (SafeWrite55 into the proven save folder; never PhysFS's in-place write over a + save that is there), the
+-- request channel is cleared, and later saves of this session stay synchronous (th = false).
+local function rescue(why)
+  local list = {}
+  for _, p in pairs(pendQ) do if p.n > done then list[#list + 1] = p end end
+  table.sort(list, function(a, b) return a.n < b.n end)
+  if req then pcall(function() req:clear() end) end
+  pendQ = {}; done = sent; th = false; M.lastData = {}
+  local okSW, SW = pcall(require, "src.colosseum.field.SafeWrite55")
+  if not okSW or type(SW) ~= "table" or not SW.put then SW = nil end
+  local bad = 0
+  for _, p in ipairs(list) do
+    local ok, keep = false, false
+    if p.dir and SW then
+      local okP, r = pcall(SW.put, p.dir, p.path, p.data)
+      if not (okP and r) then okP, r = pcall(SW.put, p.dir, p.path, p.data) end
+      ok = okP and r == true
+      if not ok and SW.exists and SW.exists(p.dir .. "/" .. p.path) then keep = true end
+    end
+    if not ok and not keep then
+      local PS = package.loaded["src.colosseum.plus.PlusSave"]
+      local w = (PS and PS.rawWrite) or (love and love.filesystem and love.filesystem.write)
+      local okW, r = pcall(w, p.path, p.data)
+      ok = okW and r ~= false
+    end
+    if not ok then bad = bad + 1; M.stats.errors = M.stats.errors + 1; M.lastError = "rescue write failed: " .. tostring(p.path) end
+  end
+  M.stats.rescued = M.stats.rescued + #list
+  M.lastRescue = tostring(why) .. " (" .. #list .. " file(s), " .. bad .. " failed)"
+  pcall(function() require("src.core.Logger").info("colosseum+ save writer: %s", M.lastRescue) end)
+  return bad == 0
+end
+
 local function drain()
   while ack do
     local r = ack:pop()
@@ -81,7 +119,10 @@ local function drain()
     done = math.max(done, r.n or done)
     if not r.ok then M.stats.errors = M.stats.errors + 1; M.lastError = r.err end
   end
-  if th and th.getError then local e = th:getError(); if e then M.lastError = e; th = false end end
+  local e -- cpsavemail1
+  if th and th.getError then e = th:getError(); if e then M.lastError = e; th = false end end -- cpsavemail1: (e kept)
+  for p, q in pairs(pendQ) do if q.n <= done then pendQ[p] = nil end end -- cpsavemail1
+  if sent > done and th ~= nil and (e or th == false or (th.isRunning and not th:isRunning())) then rescue(e and "thread error" or "worker not running") end -- cpsavemail1
 end
 
 -- the default io only (a store with test io writes synchronously)
@@ -118,7 +159,9 @@ function M.save(store)
   if not okS then return sync(store) end
   sent = sent + 1
   M.lastData[store.path] = data -- road5: what the disk is about to hold (reads of this file while it is queued)
-  req:push({ path = store.path, data = data, n = sent, dir = M.fastDir(store.path) })
+  local dirQ = M.fastDir(store.path) -- cpsavemail1
+  pendQ[store.path] = { path = store.path, data = data, n = sent, dir = dirQ } -- cpsavemail1
+  req:push({ path = store.path, data = data, n = sent, dir = dirQ }) -- cpsavemail1: (dirQ)
   store.writes = (store.writes or 0) + 1
   store.dirty = false
   M.stats.queued = M.stats.queued + 1
@@ -127,8 +170,8 @@ end
 
 -- wait until every queued write has landed (before a synchronous write / at quit)
 function M.flush()
+  drain() -- cpsavemail1: first (a worker gone with writes queued: rescued here; was after the th check - they were dropped)
   if not th then return true end
-  drain()
   if done >= sent then return true end
   M.stats.flushes = M.stats.flushes + 1
   local t0 = love.timer and love.timer.getTime and love.timer.getTime() or os.clock()
@@ -140,7 +183,7 @@ function M.flush()
     end
     local now = love.timer and love.timer.getTime and love.timer.getTime() or os.clock()
     if now - t0 > M.FLUSH_S then return false end
-    if th and th.getError and th:getError() then th = false; return false end
+    if th and ((th.getError and th:getError()) or (th.isRunning and not th:isRunning())) then drain(); return done >= sent end -- cpsavemail1: rescue (was th = false; return false - dropped)
   end
   return true
 end
@@ -150,7 +193,7 @@ function M.pending() drain(); return sent - done end
 -- story56: the process quit (field/QuitFlush56): LOVE does not wait for a running thread, so the writer is told to end
 -- after the jobs already queued and waited for; true when it is gone (a later save starts a new one)
 function M.stop(timeout) -- story56
-  if not th then return true end -- story56
+  if not th then drain(); return true end -- story56; cpsavemail1: (drain: a gone worker's writes rescued)
   req:push("quit") -- story56
   local tm = love.timer -- story56
   local t0, lim = tm and tm.getTime() or os.clock(), timeout or 120 -- story56

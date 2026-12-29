@@ -108,6 +108,10 @@ function M.install(XS)
   pcall(function() require("src.xd.XdPg1Mt").install(XS) end) -- xdpost1: MT. BATTLE's 100-win run (43.37 gifts, 43.52, 43.55 / 43.56 party snapshot, 43.60 ribbons)
   pcall(function() require("src.xd.XdGift1").install(XS) end) -- xdgift1: the gift / trade POKeMON 43.37 ids 7 .. 14 (TOGEPI, HORDEL's ELEKID, DUKING's trades), 43.45 own-OT test, 43.69 clear slot (XDGIFTS1=0 off)
   pcall(function() require("src.xd.XdPost2").install(XS) end) -- xdpost2: missed Shadows (state 2), MIROR B.'s teams (115 / 423) + rounds, 43.64 = the Shadow rows (XDPOST2=0 off)
+  pcall(function() require("src.xd.XdPost4").install(XS) end) -- xdpost4: the battle record 42.27-42.35 (GREEVIL's snagged Shadow slots -> trainer 201's POKeMON; XDPOST4=0 off)
+  pcall(function() require("src.xd.XdPost5").install(XS) end) -- xdpost5: the BATTLE CD player 38.51 / 38.52 / 38.53 / 38.60 (xd_bcd41.lua; XDPOST5=0 off)
+  pcall(function() require("src.xd.XdPost6").install(XS) end) -- xdpost6: the knockout prize total 43.31 / 43.32 / 43.33 = value 793 (XDPOST6=0 off)
+  pcall(function() require("src.xd.XdPost7").install(XS) end) -- xdpost7: 43.67 the give with a kind (BATTLE CD 35; XDPOST7=0 off)
 end
 
 return M

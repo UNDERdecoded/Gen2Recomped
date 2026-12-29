@@ -13,7 +13,8 @@ return {
     step_mewtwo = "Answer MEWTWO's challenge",
     step_mew = "Answer MEW's challenge",
     mail_subject = "Mt. Battle is calling",
-    mail_body = { "Wes - the crest isn't just humming any more. It's pulling. Every page of the archive points the same way: the top of MT. BATTLE.",
+    mail_body = { "Wes - the whole Hollow hummed this morning. The elders felt it in Agate. Eighteen lights - the archive says that has never happened.", -- cpqflow2: the old gshrine crest mail's lines, one SEFA mail now
+      "And the crest isn't just humming any more. It's pulling. Every page of the archive points the same way: the top of MT. BATTLE.",
       "I'll wait for you on the plaza. Bring the crest - and nothing of the gems is needed but that they're with you. - SEFA" },
     busy = { "SEFA is looking up at the summit." },
     sefa_intro = { "You came. Feel that? The crest's been pulling me up the mountain since this morning.",

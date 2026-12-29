@@ -603,8 +603,41 @@ end
 function M.shadeOpts(def)
   local sun = opt(def, "sun", M.SUN)
   local l = sqrt(sun[1] ^ 2 + sun[2] ^ 2 + sun[3] ^ 2)
+  local st = opt(def, "strata", nil) -- cpsalv5
   return { lx = sun[1] / l, ly = sun[2] / l, lz = sun[3] / l, rim = opt(def, "rim", 0.7), ao = opt(def, "ao", 0.5),
-    cover = M.coverOf(def) }
+    cover = M.coverOf(def), strata = (M.STRATA5 and type(st) == "table") and st or nil } -- cpsalv5: strata
+end
+
+-- cpsalv5 (USER: "Skyfall needs a lot more polish"; SALVAGE-5 item 1, THE LONG FURROW's rock): ground.sculpt.strata =
+-- { period = u, amp = 0..1, seam = 0..1, wave = u, warm = { r, g, b }, cool = { r, g, b } } - SANDSTONE BEDS on the steep
+-- faces: beds `period` u thick whose line wanders `wave` u, each bed its own brightness (amp) and alternately warm / cool,
+-- a dark seam under each bed (seam) and the bed's top lip a little brighter. Baked into the vertex colour (no draw cost).
+M.STRATA5 = true -- cpsalv5 (false = the kit's "before")
+function M.strataMul(S, x, y, z, up, seed) -- cpsalv5: -> r, g, b multipliers (1, 1, 1 off the faces)
+  local face = smooth((0.82 - up) / 0.3)
+  if face <= 0 then return 1, 1, 1 end
+  local yy = y + (S.wave or 4) * (2 * vnoise(x / 45, z / 45, seed + 41) - 1)
+  local u = yy / (S.period or 16)
+  local bed = floor(u)
+  return M.bedMul(S, bed, u - bed, face, seed) -- cpsalv6 (the bed's colour split out for the sliced faces)
+end
+function M.bedMul(S, bed, fr, face, seed) -- cpsalv6: bed index + the fraction up it (0 foot .. 1 top), face share 0..1
+  local k = 1 + (S.amp or 0.5) * 0.36 * (hash2(bed, 7, seed + 43) - 0.5)
+  k = k * (1 - (S.seam or 0.3) * (1 - smooth(fr / 0.12)))          -- the seam at the bed's foot
+  k = k * (1 + 0.08 * smooth((fr - 0.82) / 0.18))                   -- the bed's weathered lip
+  local wc = (bed % 2 == 0) and (S.warm or { 1.06, 1.0, 0.92 }) or (S.cool or { 0.92, 0.92, 0.96 })
+  local r = 1 + face * (k * wc[1] - 1)
+  local g = 1 + face * (k * wc[2] - 1)
+  local b = 1 + face * (k * wc[3] - 1)
+  return r, g, b
+end
+-- cpsalv6: a room's strata table + the sculpt seed (nil when off) - the sliced tall faces (M.sliceTri) and polish/PolishTerrain's
+-- rock skins bed with the SAME beds (SALVAGE-6 r2: the Furrow's walls on screen are this surface, the skins are hidden behind it)
+function M.strataOf(def) -- cpsalv6
+  if not (M.STRATA5 and type(def) == "table") then return nil end
+  local st = opt(def, "strata", nil)
+  if type(st) ~= "table" then return nil end
+  return st, opt(def, "seed", 3)
 end
 
 -- one vertex: p (position), n (normal), cv (its height over the mean of its 4 neighbours: + = a convex edge / crest,
@@ -631,6 +664,7 @@ function M.shade(sh, p, n, cv, seed, capd)
   -- warm / cool colour masses
   local w = vnoise(x / 60, z / 60, seed + 31)
   local r, g, b = k * (1 + 0.07 * w), k * (1 + 0.015 * w), k * (1 - 0.07 * w)
+  if sh.strata then local sr, sg, sb = M.strataMul(sh.strata, x, y, z, up, seed); r, g, b = r * sr, g * sg, b * sb end -- cpsalv5: sandstone beds
   -- cover on tops and ledges (patchy), lit by the same light
   local cov = 0
   local C = sh.cover
@@ -824,6 +858,85 @@ function M.boulders(def)
   return out
 end
 
+-- cpsalv6 (SALVAGE-6 item 1, USER: "Skyfall needs a lot more polish"): THE BEDS MADE VISIBLE. The sculpted surface is a
+-- height field: a tall face is ONE triangle from its foot to its top (THE TRENCH: ~1000 tris spanning 20-90 u), so beds
+-- sampled at its corners never showed (SALVAGE-5's b/a looked the same; SALVAGE-6 r2: a strata x5 run still unbanded, while
+-- a magenta tint and sculpt = false proved the walls on screen ARE this surface). A face taller than 0.8 bed is cut by
+-- level planes at each bed's foot and the end of its seam (the planes follow the bed line's wander at the face's centre);
+-- every new corner takes the corners' shade (beds divided out) blended, times the beds at its own height. Build time only;
+-- the low preset keeps the unsliced faces. M.SLICE6 = false: as before.
+M.SLICE6 = true -- cpsalv6
+local function lowGfx6() local ok, TFX = pcall(require, "src.colosseum.plus.town.TownFx"); return ok and TFX.lowGfx and TFX.lowGfx() or false end -- cpsalv6
+function M.sliceTri(e, fu, fv, St, seed) -- cpsalv6: -> { piece = { { p, n, u, v, m }, ... }, ... } or nil (not tall)
+  local per = St.period or 16
+  local y1, y2, y3 = e[1][2], e[2][2], e[3][2]
+  local lo, hi = min(y1, y2, y3), max(y1, y2, y3)
+  if hi - lo <= per * (M.SLICE6_MIN or 1.5) then return nil end -- (shorter faces already carry the beds at their corners)
+  local cx, cz = (e[1][1] + e[2][1] + e[3][1]) / 3, (e[1][3] + e[2][3] + e[3][3]) / 3
+  local off = (St.wave or 4) * (2 * vnoise(cx / 45, cz / 45, seed + 41) - 1)
+  local cuts = {}
+  for k = floor((lo + off) / per), floor((hi + off) / per) + 1 do -- one cut at each bed's foot (each slab coloured as its own bed)
+    local c = k * per - off
+    if c > lo + 0.3 and c < hi - 0.3 then cuts[#cuts + 1] = c end
+  end
+  if #cuts == 0 then return nil end
+  table.sort(cuts)
+  local poly = {}
+  for q = 1, 3 do
+    local m = e.mul and e.mul[q]
+    local mm
+    if m then
+      local sr, sg, sb = M.strataMul(St, e[q][1], e[q][2], e[q][3], m[6] or 0, seed)
+      mm = { m[1] / max(1e-3, sr), m[2] / max(1e-3, sg), m[3] / max(1e-3, sb), m[4], m[5], m[6] }
+    end
+    poly[q] = { p = e[q], n = e[q + 3], u = fu[q], v = fv[q], m = mm, k = e[q + 6] }
+  end
+  local function lerp(a, b, t)
+    local p = { a.p[1] + (b.p[1] - a.p[1]) * t, a.p[2] + (b.p[2] - a.p[2]) * t, a.p[3] + (b.p[3] - a.p[3]) * t }
+    local n = { a.n[1] + (b.n[1] - a.n[1]) * t, a.n[2] + (b.n[2] - a.n[2]) * t, a.n[3] + (b.n[3] - a.n[3]) * t }
+    local l = sqrt(n[1] * n[1] + n[2] * n[2] + n[3] * n[3]); if l > 1e-9 then n[1], n[2], n[3] = n[1] / l, n[2] / l, n[3] / l end
+    local m
+    if a.m and b.m then m = {}; for i = 1, 6 do m[i] = a.m[i] + (b.m[i] - a.m[i]) * t end end
+    return { p = p, n = n, u = a.u + (b.u - a.u) * t, v = a.v + (b.v - a.v) * t, m = m, k = (a.k or 1) + ((b.k or 1) - (a.k or 1)) * t }
+  end
+  local function split(pl, c) -- -> below, above
+    local bl, ab = {}, {}
+    for i = 1, #pl do
+      local a, b = pl[i], pl[i % #pl + 1]
+      local ya, yb = a.p[2], b.p[2]
+      if ya <= c then bl[#bl + 1] = a end
+      if ya >= c then ab[#ab + 1] = a end
+      if (ya < c and yb > c) or (ya > c and yb < c) then local q = lerp(a, b, (c - ya) / (yb - ya)); bl[#bl + 1] = q; ab[#ab + 1] = q end
+    end
+    return bl, ab
+  end
+  local out, rest = {}, poly
+  for _, c in ipairs(cuts) do
+    local bl, ab = split(rest, c)
+    if #bl >= 3 then out[#out + 1] = bl end
+    rest = ab
+    if #rest < 3 then break end
+  end
+  if #rest >= 3 then out[#out + 1] = rest end
+  local res = {}
+  for _, pc in ipairs(out) do -- each slab its OWN bed (a hard line between beds: seam-dark foot .. lit lip), corners copied
+    local ys = 0; for _, q in ipairs(pc) do ys = ys + q.p[2] end
+    local bed = floor((ys / #pc + off) / per)
+    local np = {}
+    for i, q in ipairs(pc) do
+      local c = { p = q.p, n = q.n, u = q.u, v = q.v, k = q.k }
+      if q.m then
+        local fr = max(0, min(1, (q.p[2] + off) / per - bed))
+        local sr, sg, sb = M.bedMul(St, bed, fr, smooth((0.82 - (q.m[6] or 0)) / 0.3), seed)
+        c.mb = { q.m[1] * sr, q.m[2] * sg, q.m[3] * sb, q.m[4], q.m[5], q.m[6] }
+      end
+      np[i] = c
+    end
+    res[#res + 1] = np
+  end
+  return res
+end
+
 -- the dressed rock as a part (HmGround.dressParts: one "-- polish12" line); S = the rock picture (hm/HmDress.resolve)
 function M.part(def, S, tint)
   local t0 = os.clock()
@@ -837,8 +950,26 @@ function M.part(def, S, tint)
   local base = { base0[1] * M.BRIGHT, base0[2] * M.BRIGHT, base0[3] * M.BRIGHT } -- (polish14: the lit rims / tops need headroom over the tint)
   local C = M.coverOf(def)
   local v, n = {}, 0
+  local St6, seed6 = nil, nil -- cpsalv6: the beds sliced into the tall faces
+  if M.SLICE6 and not lowGfx6() then St6, seed6 = M.strataOf(def) end
+  local sliced = 0 -- cpsalv6
+  local function putQ(q) -- cpsalv6: one sliced corner
+    local p, nn = q.p, q.n
+    v[n + 1], v[n + 2], v[n + 3] = p[1], p[2], p[3]
+    v[n + 4], v[n + 5] = r[1] + (r[2] - r[1]) * q.u, r[4] - (r[4] - r[3]) * q.v
+    if q.mb then v[n + 6], v[n + 7], v[n + 8] = colourOf(q.mb, base, C, 1, M.COVER_IN_ROCK)
+    else local k = q.k or 1; v[n + 6], v[n + 7], v[n + 8] = min(255, floor(base[1] * k)), min(255, floor(base[2] * k)), min(255, floor(base[3] * k)) end
+    v[n + 9] = 255
+    v[n + 10], v[n + 11], v[n + 12] = nn[1], nn[2], nn[3]
+    n = n + 12
+  end
   for _, e in ipairs(list) do
     local fu, fv = triUV(e, tu, tv)
+    local pieces = St6 and M.sliceTri(e, fu, fv, St6, seed6) -- cpsalv6
+    if pieces then -- cpsalv6: fan each slab (corner order kept: the triangle's winding)
+      sliced = sliced + 1
+      for _, pc in ipairs(pieces) do for k = 2, #pc - 1 do putQ(pc[1]); putQ(pc[k]); putQ(pc[k + 1]) end end
+    else -- cpsalv6 (the unsliced triangle, as before)
     for q = 1, 3 do
       local p, nn, k = e[q], e[q + 3], e[q + 6]
       v[n + 1], v[n + 2], v[n + 3] = p[1], p[2], p[3]
@@ -850,9 +981,11 @@ function M.part(def, S, tint)
       v[n + 10], v[n + 11], v[n + 12] = nn[1], nn[2], nn[3]
       n = n + 12
     end
+    end -- cpsalv6
   end
   M.stats.builds = M.stats.builds + 1
   M.stats.tris = #list
+  M.stats.sliced6, M.stats.verts6 = sliced, n / 12 -- cpsalv6
   M.stats.ms = (os.clock() - t0) * 1000
   return { verts = v, tex = S.tex, surface = "polish_sculpt" }, list
 end

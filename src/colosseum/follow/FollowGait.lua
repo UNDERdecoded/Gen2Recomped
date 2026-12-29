@@ -84,6 +84,19 @@ local function applySub(sk, j, e, T)
 end
 G.applySub = applySub
 
+-- cpsalv5: a leg's contact points without new tables each frame - l.cpts, else ONE cached { { cx, cy, cz } } kept up to
+-- date in place, else a shared empty list (callers only read it)
+G._NOPTS = {} -- cpsalv5
+function G.cptsOf(l) -- cpsalv5
+  if l.cpts then return l.cpts end
+  if not l.cx then return G._NOPTS end
+  local c = l._cpts1
+  if not c then c = { { 0, 0, 0 } }; l._cpts1 = c end
+  local q = c[1]
+  q[1], q[2], q[3] = l.cx, l.cy, l.cz
+  return c
+end
+
 -- a new gait state for a rig (FollowRig.analyze) and a plan letter
 function G.new(rig, code, opts)
   local st = { rig = rig, code = G.PLAN[code] and code or "b", phase = 0, clock = 0, walk = 0, run = 0, mode = "land", scale = 1 }
@@ -608,7 +621,7 @@ function G.apply(sk, st)
       if hw and st.keys and not swim then -- follow5: the battle clips' own leg poses
         local fw0 = l.cx and sk.world[l.foot]
         local pys = G._pys
-        local cpts = l.cpts or (l.cx and { { l.cx, l.cy, l.cz } }) or {}
+        local cpts = G.cptsOf(l) -- cpsalv5 (was l.cpts or (l.cx and { { l.cx, l.cy, l.cz } }) or {}: two new tables a leg a frame)
         if fw0 then for k, c in ipairs(cpts) do pys[k] = fw0[5] * c[1] + fw0[6] * c[2] + fw0[7] * c[3] + fw0[8] end end
         local stance = G.keyLeg(sk, st, li, l, (st.phase + (l.phase or 0)) % 1, w, r) and w > 0.5
         G.contact(sk, l, fw0, cpts, pys, stance)
@@ -642,7 +655,7 @@ function G.apply(sk, st)
         -- the contact / toe / heel heights before the step (the idle's)
         local fw0 = l.cx and sk.world[l.foot]
         local pys = G._pys
-        local cpts = l.cpts or (l.cx and { { l.cx, l.cy, l.cz } }) or {}
+        local cpts = G.cptsOf(l) -- cpsalv5 (was l.cpts or (l.cx and { { l.cx, l.cy, l.cz } }) or {})
         if fw0 then
           for k, c in ipairs(cpts) do pys[k] = fw0[5] * c[1] + fw0[6] * c[2] + fw0[7] * c[3] + fw0[8] end
         end

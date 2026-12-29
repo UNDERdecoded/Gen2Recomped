@@ -79,13 +79,76 @@ function M.measure(parts, get)
         end
       end
       p.c23, p.extent, p.near23 = { cx, cy, cz }, math.sqrt(e2), math.sqrt(m2)
+      if M.DOME then M.measureDome(p, get, step, last) end -- sky1
     end
   end
+end
+
+-- sky1 (SKY-SCREENDOOR-1, user 2026-12-28: "Skyboxes with the graphical improvements on look like they have a screen
+-- door effect"): XD's M5_out sky is a DOME (a hemisphere over the room: 432 indices, reach 3,165). Its vertices' MEAN
+-- centre sits high inside the cap, next to the apex (nearest vertex 425 = 0.13 x reach), so the shell test above called
+-- it "not sky": NEXT-GEN lit it per pixel and built run-time surface maps (relief / parallax / AO) from the sky picture's
+-- texels - a fine regular grid over the whole sky (the screen door), darker than the game's sky. The dome is a shallow
+-- spherical CAP (rim 6,000 wide at y 0, apex 1,323 up): the sphere through rim and apex (R = (a^2 + h^2) / 2h = 4,063,
+-- centre 2,740 below the ground) holds every vertex at R - a shell round the eye, which is inside that sphere.
+-- Kept to big caps that open downward and whose samples all lie on that sphere (a ground / water plane, a hill or a
+-- building does not), so floors stay lit. M.DOME = false = the old test only.
+M.DOME = true
+M.DOME_MIN = 1200   -- the smallest cap sphere of a sky (XD / Colosseum outdoor skies: 1,695 .. 13,534; rooms are smaller)
+M.DOME_TALL = 0.1   -- the cap's height / its larger horizontal size at least (a hemisphere 0.5; M5_out 0.22; a plane 0)
+M.DOME_TOL = 0.15   -- a sample may lie this share of the cap's height INSIDE the rim-apex sphere ...
+M.DOME_BULGE = 0.45 -- ... or this much OUTSIDE it (M5_out's dome is flatter than a sphere cap: 0 .. 0.28 outside);
+                    -- M.DOME_SHARE of the samples must (flat / sloped terrain lies inside, a box's corners far outside)
+M.DOME_SHARE = 0.9
+function M.measureDome(p, get, step, last)
+  local x0, y0, z0, x1, y1, z1 = math.huge, math.huge, math.huge, -math.huge, -math.huge, -math.huge
+  for k = (p.first or 1) - 1, last, step do
+    local x, y, z = get(k)
+    if x then
+      if x < x0 then x0 = x end; if x > x1 then x1 = x end
+      if y < y0 then y0 = y end; if y > y1 then y1 = y end
+      if z < z0 then z0 = z end; if z > z1 then z1 = z end
+    end
+  end
+  p.dome1 = nil
+  if x1 < x0 then return end
+  if M.DEBUG then p.bb1 = { x0, y0, z0, x1, y1, z1 } end -- (harness logs only)
+  local wide = math.max(x1 - x0, z1 - z0)
+  local h = y1 - y0
+  if wide <= 0 or h <= 0 or h < M.DOME_TALL * wide then return end
+  local a = wide / 2
+  local R = (a * a + h * h) / (2 * h)
+  if R < M.DOME_MIN then return end
+  local cx, cy, cz = (x0 + x1) / 2, y1 - R, (z0 + z1) / 2
+  local n, on = 0, 0
+  for k = (p.first or 1) - 1, last, step do
+    local x, y, z = get(k)
+    if x then
+      n = n + 1
+      local d = math.sqrt((x - cx) ^ 2 + (y - cy) ^ 2 + (z - cz) ^ 2)
+      local dev = (d - R) / h -- (in cap heights: a flat patch is up to 1 INSIDE at its middle)
+      if dev >= -M.DOME_TOL and dev <= M.DOME_BULGE then on = on + 1 end
+      if M.DEBUG then p._dev = p._dev or {}; p._dev[#p._dev + 1] = dev end
+    end
+  end
+  if M.DEBUG and p._dev then table.sort(p._dev); local q = p._dev; p.domeDbg = ("R %.0f h %.0f on %d/%d dev/h min %.2f p10 %.2f p50 %.2f p90 %.2f max %.2f"):format(R, h, on, n, q[1], q[math.max(1, math.floor(#q * 0.1))], q[math.max(1, math.floor(#q * 0.5))], q[math.max(1, math.floor(#q * 0.9))], q[#q]); p._dev = nil end -- (harness logs only)
+  if n >= 8 and on >= M.DOME_SHARE * n then p.dome1 = { cx, cy, cz, R, y1, h } end -- (sphere centre, radius, apex y, cap height)
+end
+
+-- sky1 (pure): does a measured cap { cx, cy, cz, R, apexY } hold the eye - inside its sphere AND well under its apex (a sky
+-- is far over the camera; a terrain patch the camera looks down on never is)
+M.DOME_ABOVE = 0.5 -- the apex at least this x the cap's height above the eye
+function M.domeHolds(d1, eye)
+  local dx, dy, dz = eye[1] - d1[1], eye[2] - d1[2], eye[3] - d1[3]
+  if dx * dx + dy * dy + dz * dz >= d1[4] * d1[4] then return false end
+  return (d1[5] or -math.huge) - eye[2] >= M.DOME_ABOVE * (d1[6] or 0)
 end
 
 -- (pure) a sky / backdrop part for this eye: a shell round the eye
 function M.isSky(p, eye)
   if not M.ON or not (p and p.c23 and p.extent and p.near23 and eye) then return false end
+  local d1 = M.DOME and p.dome1 -- sky1: a sky cap round the eye (M.measureDome)
+  if d1 and M.domeHolds(d1, eye) then return true end
   if p.extent < M.MIN_EXTENT or p.near23 < M.SHELL * p.extent then return false end
   local c = p.c23
   local dx, dy, dz = eye[1] - c[1], eye[2] - c[2], eye[3] - c[3]

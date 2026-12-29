@@ -21,6 +21,9 @@ return {
     -- "shutter" was only its texture - the two middle bays cut out (both faces) for a real doorway
     { -10.4, 0.15, 44.2, 7.3, 26.3, 44.6 }, { -10.4, 0.15, 48.5, 7.3, 26.3, 48.9 } } },
   title = "SNAGEM HIDEOUT",
+  -- cpprofix1: the room's song (prologue/Prologue.roomMusic): the disc's own Snagem hideout song (S2_out_2 / S2_building_2F_2
+  -- ask for 0x3FA ev_snatch_song on entry) by day; the night shift's break-in under the disc's DUNGEON song (0x3D1)
+  music = 0x3FA, musicNight = 0x3D1,
   backdrop = { kind = "none", around = "auto" }, -- polish13: the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
   entries = { { 44, 0, -112, 270 }, { 2, 0, 30, 180 }, { -2, 0, -104, 0 } },
   doors = {
@@ -32,10 +35,10 @@ return {
     { id = "p1_jory", char = 90, x = 34, y = 0, z = -100, f = 120, talk = "p1.talk_jory", name = "p1.jory_name" },
     { id = "p1_hand1", char = 108, x = 30, y = 0, z = -66, f = 270, talk = "p1.talk_spar1", name = "p1.hand_name", when = DAY },
     { id = "p1_doorman", char = 108, x = 50, y = 0, z = -60, f = 270, talk = "p1.vault_shut", name = "p1.grunt_name", when = DAY },
-    { id = "sq02_cask", char = 108, x = 10, y = 0, z = 8, f = 270, talk = "sq02.talk_cask", name = "sq02.cask_name", when = DAY },
+    { id = "sq02_cask", char = 108, x = 6, y = 0, z = 7, f = 270, talk = "sq02.talk_cask", name = "sq02.cask_name", when = DAY }, -- cpprofix1 (was 10, 8: his shoulder in the south hall's east wall)
     { id = "sq02_marill", char = 121, x = -8, y = 0, z = 22, f = 90, talk = "sq02.cage", name = "sq02.marill_name", when = { flag = "sq02.freed", is = false } },
     -- the night shift (sight trainers; P1's trainers): the south hall watches the cross from behind, the vault's guard stands at the vault door (the east hall's end)
-    { id = "p1_guard_w", char = 108, x = 8, y = 0, z = -12, f = 180, trainer = "p1.guard_w", sight = 40, name = "p1.guard_name", when = NIGHT },
+    { id = "p1_guard_w", char = 108, x = 5, y = 0, z = -14, f = 180, trainer = "p1.guard_w", sight = 40, name = "p1.guard_name", when = NIGHT }, -- cpprofix1 (was 8, -12: half in the east wall)
     { id = "p1_guard_n", char = 108, x = 2, y = 0, z = -118, f = 180, trainer = "p1.guard_n", sight = 40, name = "p1.guard_name", when = NIGHT },
     { id = "p1_guard_v", char = 108, x = 52, y = 0, z = -58, f = 270, trainer = "p1.guard_v", sight = 36, name = "p1.guard_name", when = NIGHT },
   },

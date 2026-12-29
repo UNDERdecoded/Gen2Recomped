@@ -235,6 +235,10 @@ function Gen5Save.decode(bytes, data, version)
   local Pos = B + OFS.position
   local zone = buf:u32(Pos + 0x80)
   local gx, gz = math.floor(buf:u16(Pos + 0x86) / 16), math.floor(buf:u16(Pos + 0x8E) / 16)
+  -- -- savexp3: fx32 is 20.12, so sixteen units a tile is 0x10000 a tile: the
+  -- high half IS the tile (the cartridge's own saves: tile 4 = 0x00048000,
+  -- matching the player's MapObject record x 4). /16 put every import at 0,0.
+  if Gen5Save.SAVEXP3 ~= false then gx, gz = buf:u16(Pos + 0x86), buf:u16(Pos + 0x8E) end
   local Gen4Save = require("src.save_convert.Gen4Save")
   local mapId, lx, ly = Gen4Save.portLocation(data, zone, gx, gz)
   if mapId then
@@ -297,8 +301,23 @@ local function blankImage(ctx)
   buf:set8(OFS.trainer, 1); buf:set8(OFS.trainer + 1, 2)
   buf:set8(OFS.trainer + 0x1E, 2); buf:set8(OFS.trainer + 0x1F, ctx.gameId)
   buf:set32(OFS.dex, Gen5Save.DEX_MAGIC)
+  -- -- savexp3: THE SAVE'S OWN FOOTER. After the block-CRC table (0x23F00,
+  -- 0x8C bytes) the cartridge keeps a footer that says "a save exists": a
+  -- save count, the size of everything it covers (0x23F9C), the BW magic
+  -- 0x31053527, a block id 0 and the table's CRC (0x23F9A, written by
+  -- commit); the rest of the 0x100 page stays erased (0xFF). A first-boot
+  -- image has none of it, so a from-scratch export showed NO CONTINUE on the
+  -- cartridge (SAVE-EXPORT-3, melonDS) -- the title menu reads this footer.
+  if Gen5Save.SAVEXP3 ~= false then
+    buf:set32(0x23F8C, 1)
+    buf:set32(0x23F90, 0x23F9C)
+    buf:set32(0x23F94, Gen5Save.MAGIC)
+    buf:set16(0x23F98, 0)
+    buf:fill(0x23F9C, 0x24000 - 0x23F9C, 0xFF)
+  end
   return buf
 end
+Gen5Save.MAGIC = 0x31053527 -- savexp3
 
 function Gen5Save.encode(save, data, template, version)
   version = version or (save and save.version)
@@ -365,11 +384,26 @@ function Gen5Save.encode(save, data, template, version)
     end
   end
 
-  local inv, items = save.inventory or {}, data.items or {}
+  local items = data.items or {}
+  -- BOTH KEY FORMS (-- g5evo3): an imported save keys the bag by number, but
+  -- every pickup, gift and Mart purchase in the port goes in as "ITEM_nnn"
+  -- (Gen4Commands itemKey). Only numbers were written, so an export dropped
+  -- every item the player got in the port. Both forms fold into one count.
+  local G5EVO3_BAGKEYS = Gen5Save.G5EVO3_BAGKEYS ~= false -- g5evo3
+  local inv = {} -- g5evo3: numeric id -> count, merged from both key forms
+  local function bagId(k) -- g5evo3
+    if type(k) == "number" then return k end
+    if G5EVO3_BAGKEYS and type(k) == "string" then return tonumber(k:match("^ITEM_(%d+)$")) end
+    return nil
+  end
+  for k, n in pairs(save.inventory or {}) do -- g5evo3
+    local id = bagId(k)
+    if id and id > 0 and id < 65536 and (tonumber(n) or 0) > 0 then inv[id] = (inv[id] or 0) + tonumber(n) end
+  end
   local pockets, placed = {}, {}
   for p = 0, 4 do pockets[p] = {} end
   local function place(id)
-    id = tonumber(id)
+    id = bagId(id) or tonumber(id) -- g5evo3
     if not id or placed[id] or (tonumber(inv[id]) or 0) <= 0 then return end
     local def = items[id]
     local pocket = def and tonumber(def.bwPocket) or 0
@@ -377,6 +411,17 @@ function Gen5Save.encode(save, data, template, version)
     placed[id] = true
     local list = pockets[pocket]
     list[#list + 1] = { id, math.min(tonumber(inv[id]), 999) }
+    -- -- savexp2: no PC item box in B/W either -- what a pocket or a slot
+    -- can't hold is NAMED (unwritable, what = "item") for the export screen
+    if Gen5Save.SAVEXP2_LEFTOUT ~= false then
+      if #list > POCKETS[pocket][2] then
+        unwritable[#unwritable + 1] = { what = "item", id = id, count = tonumber(inv[id]),
+          reason = ("the pocket holds %d kinds and is full"):format(POCKETS[pocket][2]) }
+      elseif tonumber(inv[id]) > 999 then
+        unwritable[#unwritable + 1] = { what = "item", id = id, count = tonumber(inv[id]) - 999,
+          reason = "a bag slot holds 999" }
+      end
+    end
   end
   for _, id in ipairs(save.bagOrder or {}) do place(id) end
   local rest = {}
@@ -445,6 +490,10 @@ function Gen5Save.encode(save, data, template, version)
     buf:set32(Pos + 0x80, zone)
     buf:set32(Pos + 0x84, (gx * 16 + 8) * 65536)
     buf:set32(Pos + 0x8C, (gz * 16 + 8) * 65536)
+    if Gen5Save.SAVEXP3 ~= false then -- savexp3: fx32 20.12 -> tile centre = tile * 0x10000 + 0x8000
+      buf:set32(Pos + 0x84, (gx * 16 + 8) * 4096)
+      buf:set32(Pos + 0x8C, (gz * 16 + 8) * 4096)
+    end
   end
 
   return commit(buf, B), (#unwritable > 0) and unwritable or nil

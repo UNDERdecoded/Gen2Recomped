@@ -32,6 +32,7 @@ add("sc_scaffold", "salvage.scaffold", DX, DZ, 0, 1.0, false, fit("plating", fal
 add("sc_scaffold_b", "salvage.scaffold_b", DX, DZ, 0, 1.0, false, fit("plating"))
 add("sc_scaffold_bb", "salvage.scaffold_bb", DX, DZ, 0, 1.0, false, fit("plating"))
 add("sc_crane", "salvage.crane", DX + 236, DZ + 20, 340, 1.0, false)   -- cpsalv3b: clear of the rotor ring's sweep (R 247 round the lens); cpsalv3 had DX + 134
+add("sc_crane_b", "salvage.crane_b", DX + 236, DZ + 20, 340, 1.0, false)   -- cpsalv4: the cps4 crane's top half (same transform)
 -- cpsalv3: the dock yard's working kit (work lights on the hull, the bench + welder, crates, drums, a tarp) and the camp's lanterns
 add("sc_wl1", "salvage.worklight", -96, -112, 30, 1.0, true)
 add("sc_wl2", "salvage.worklight", 92, -90, 330, 1.0, true)
@@ -57,8 +58,16 @@ add("sc_tent3", "salvage.tent", -120, 170, 350, 0.9, true)
 add("sc_mess", "salvage.tent_b", 230, 120, 270, 1.0, true)
 add("sc_fire", "original.campfire", 160, 150, 0, 1.0, false)
 add("sc_cot", "glasslab.crates", 196, 70, 90, 0.7, true)
+-- cpsalv8: build-right density (outdoor wild def walk 0.59 > 0.54 at the camp's spot 178, 58): more of the crew's camp east of the yard
+add("sc_tent8", "salvage.tent", 100, 132, 200, 1.0, true)
+add("sc_crates8", "salvage.crates", 262, 84, 100, 1.0, true)
+add("sc_drums8", "salvage.barrels", 150, -24, 70, 1.0, true)
+add("sc_tarp8", "salvage.tarp", 182, -66, 20, 1.0, true)
+add("sc_bench8", "salvage.bench", 108, 78, 10, 1.0, true)   -- (br8b: walk 0.548 still > 0.54) a workbench under the lantern string
+add("sc_light8", "salvage.worklight", 76, 92, 140, 1.0, true)
 add("sc_mast", "salvage.mast", -262, -170, 30, 1.0, true)
 add("sc_tractor", "salvage.tractor", -290, -205, 60, 1.0, true)   -- cpsalv3b: was -150, -250 (under the whole lens now)
+add("sc_tractor_b", "salvage.tractor_b", -290, -205, 60, 1.0, false)   -- cpsalv4: the cps4 tractor's body half (same transform)
 -- cpsalv3b: the wreck's torn rotor ring (aerie.ring) is gone from the skyline - the ship's own ring is back on her at the core stage
 add("sc_debris1", "aerie.debris", -300, -420, 40, 0.8, true)   -- cpsalv3b: was -330, -290
 add("sc_debris2", "aerie.debris_det", 340, 240, 150, 0.6, false)
@@ -103,6 +112,16 @@ do
     end
   end
 end
+-- cpsalv7: THE FLIGHT CORE's way up (placed after the rim draws so the rim stays as it was): the crew's COOLANT MANIFOLD on the
+-- crater's west wall (three vent valves + the gauge board: vent the hottest line first - quests/salv.lua valve_*), and the
+-- DIG SHAFT's winch on the east side, where the core comes up out of the sand once the lines are vented (core_lift)
+add("cv_valve1", "legends2.vent_valve", -262, -280, 90, 1.2, true)
+add("cv_valve2", "legends2.vent_valve", -284, -335, 90, 1.2, true)
+add("cv_valve3", "legends2.vent_valve", -262, -390, 90, 1.2, true)
+add("cv_gauges", "crawler.gauge_panel", -236, -236, 0, 1.4, true)   -- (s7b real app: at -306, -335 its A press hit valve 2's trigger - moved to the manifold's south end)
+add("cv_pipes", "crawler.pipe_run", -310, -300, 90, 0.8, false)
+add("cv_winch", "jump1.winch", 244, -334, 270, 0.7, true)
+add("cv_shaft", "salvage.barrels", 270, -300, 0, 0.7, true)
 -- cpsalv3b (USER 2026-12-27: the saucer's room "have an opening in the roof so it looks like it can get out with god rays coming
 -- down" + "Keep skyfall camp make it more like a mountain your climbing"): the camp keeps its open shelf; north of it the ship
 -- rests in a CRATER CHAMBER inside the mountain - layered rock walls leaning in to an overhang, a rock arch over the mouth, the
@@ -183,7 +202,11 @@ return {
       { 30, 96, DZ + 10, 6, c = { 1.0, 0.95, 0.75 }, a = 0.5, pulse = 11 }, { -64, 84, DZ + 6, 5, c = { 1.0, 0.9, 0.7 }, a = 0.45, pulse = 13 },   -- cpsalv3: welding sparks on the shell
       { -96, 34, -112, 18, c = { 1.0, 0.95, 0.8 }, a = 0.22 }, { 92, 34, -90, 18, c = { 1.0, 0.95, 0.8 }, a = 0.22 },   -- cpsalv3: the work lights' heads
       { 140, 22, 40, 22, c = { 1.0, 0.8, 0.45 }, a = 0.18 }, { -230, 22, 120, 22, c = { 1.0, 0.8, 0.45 }, a = 0.18 },   -- cpsalv3: the lantern strings
-      { 160, 8, 150, 20, c = { 1.0, 0.55, 0.2 }, a = 0.4, pulse = 5 } },           -- the cook-fire
+      { 160, 8, 150, 20, c = { 1.0, 0.55, 0.2 }, a = 0.4, pulse = 5 },           -- the cook-fire
+      -- cpsalv7: the coolant manifold (hot orange until the lines are vented, then cold blue) and the dig shaft's glow once the core is up
+      { -268, 30, -335, 34, c = { 1.0, 0.5, 0.2 }, a = 0.22, pulse = 3, when = { all = { { flag = "salv.lead_core" }, { flag = "salv.core_vented", is = false } } } },
+      { -268, 30, -335, 30, c = { 0.5, 0.85, 1.0 }, a = 0.22, when = { flag = "salv.core_vented" } },
+      { 244, 20, -334, 26, c = { 0.55, 0.9, 1.0 }, a = 0.3, pulse = 2, when = { all = { { flag = "salv.core_vented" }, { flag = "salv.fit_core", is = false } } } } },
     grade = { 1.05, 0.95, 0.84, 0.05, vignette = 0.45 },
   },
   props = props,
@@ -194,16 +217,28 @@ return {
     { id = "sc_tully", char = 23, x = 186, y = 0, z = 110, f = 270, talk = "salv.talk_tully", name = "salv.tully_name" },
     { id = "sc_kit", char = 30, x = -8, y = 0, z = -60, f = 180, talk = "salv.talk_kit", name = "salv.kit_name" },
     { id = "sc_judd", char = 43, x = 232, y = 0, z = -40, f = 270, talk = "salv.talk_judd", name = "salv.judd_stall_name", when = { flag = "salv.beat_judd" } },
+    -- cpsalv7: FIRST LIGHT's attackers (the RECLAMATION UNIT) on the dock yard while the finale runs (quests/salv.lua finale)
+    { id = "sc_strake", char = 108, x = 40, y = 0, z = 10, f = 180, talk = "salv.finale", name = "salv.strake_name", when = { all = { { flag = "salv.k4_scene" }, { flag = "salv.done", is = false } } } },
+    { id = "sc_sorrel", char = 75, x = -20, y = 0, z = 16, f = 180, talk = "salv.finale", name = "salv.sorrel_name", when = { all = { { flag = "salv.k4_scene" }, { flag = "salv.done", is = false } } } },
   },
   obstacles = {
     { id = "sc_sign", kind = "sign", x = 340, y = 0, z = 100, f = 270, look = "salv.sign_mouth", piece = "original3.signpost_old" },
   },
   triggers = {
-    { id = "salv_camp_in", x = 320, y = 0, z = 40, w = 40, d = 120, script = "salv.camp_in", walkIn = true, when = { flag = "salv.k1_scene", is = false } },
+    -- cpsalv5 (SALVAGE-4 audit: a disc mail / news box on arrival held the field busy while Wes crossed the 80 u strip, so K1
+    -- waited until he walked back over it): the strip now reaches east over entry 1 (370, 40) - K1 runs on the first idle
+    -- frame after the arrival (and after any box) wherever Wes stands in the mouth (was x = 320, w = 40)
+    { id = "salv_camp_in", x = 322, y = 0, z = 40, w = 72, d = 120, script = "salv.camp_in", walkIn = true, when = { flag = "salv.k1_scene", is = false } }, -- cpsalv5
     { id = "salv_board", x = BX, y = 0, z = BZ + 12, w = 22, d = 10, script = "salv.board", walkIn = false },
     { id = "salv_dock", x = DX + 30, y = 0, z = DZ + 48, w = 60, d = 10, script = "salv.dock", walkIn = false },
     { id = "salv_mast", x = -250, y = 0, z = -150, w = 16, d = 12, script = "salv.mast", walkIn = false },
     { id = "salv_tractor", x = -290, y = 0, z = -177, w = 30, d = 10, script = "salv.tractor", walkIn = false },   -- cpsalv3b: with the tractor (was -150, -222)
+    -- cpsalv7: the coolant manifold's three valves, the gauge board, the dig shaft's winch (quests/salv.lua: the FLIGHT CORE)
+    { id = "salv_valve1", x = -246, y = 0, z = -280, w = 22, d = 26, script = "salv.valve_1", walkIn = false },
+    { id = "salv_valve2", x = -268, y = 0, z = -335, w = 22, d = 26, script = "salv.valve_2", walkIn = false },
+    { id = "salv_valve3", x = -246, y = 0, z = -390, w = 22, d = 26, script = "salv.valve_3", walkIn = false },
+    { id = "salv_gauges", x = -236, y = 0, z = -224, w = 18, d = 10, script = "salv.gauges", walkIn = false },   -- (s7b: was -290, -312 beside valve 2)
+    { id = "salv_core_lift", x = 226, y = 0, z = -334, w = 20, d = 26, script = "salv.core_lift", walkIn = false },
   },
   finds = {
     { id = "sc_f1", x = -300, z = 150, item = 24, n = 2, f = 90 },                -- REVIVE x2 (behind the tents)

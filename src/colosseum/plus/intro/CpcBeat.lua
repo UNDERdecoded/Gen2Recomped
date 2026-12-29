@@ -21,6 +21,9 @@
 local Cam = require("src.colosseum.plus.intro.CpiCam")
 local Gfx = require("src.colosseum.plus.intro.CpiGfx")
 local World = require("src.colosseum.plus.intro.CpcWorld")
+local Fx5 = require("src.colosseum.plus.intro.CpcFx5") -- cptrail5: weapon / explosion events for a recorder's sound mix (onFx nil in the game)
+local okWalkIn, WalkIn = pcall(require, "src.colosseum.plus.intro.CpcWalkIn") -- cpgait3: the hunters' Shadow Pokemon walk / bound in onto their marks
+if not okWalkIn or type(WalkIn) ~= "table" then WalkIn = nil end
 local M = {}
 local sin, cos, pi, min, max, abs, floor, sqrt = math.sin, math.cos, math.pi, math.min, math.max, math.abs, math.floor, math.sqrt
 local ramp, smoother = Cam.ramp, Cam.smoother
@@ -122,7 +125,20 @@ M.FAINT_CAP = { raikou = 0.62, entei = 0.62, registeel = 0.8, regice = 0.82, deo
 M.FAINT_FROM = { kyogre = 0.66, latias = 0.66, latios = 0.66, zapdos = 0.66, rayquaza = 0.66, celebi = 0.75, jirachi = 0.66, lugia = 0.55 }
 -- a species whose faint clip carries the body far off its origin slumps with its hurt clip instead (r4: HO-OH left the net)
 M.FAINT_ROLE = { hooh = "damage" }
-local function faintPhase(who, q) local a, b = M.FAINT_FROM[who] or 0, M.FAINT_CAP[who] or 1; return a + (b - a) * q end
+-- cptrail5 (USER: "some of the faint animations don't fully play through"): the faints of REGISTEEL / REGICE / DEOXYS now
+-- play to their last frame (lying on the back is the faint's real end; the capture device closes round it after), the
+-- phase EASES OUT into the last frame (no freeze mid-fall), and every faint finishes before the capture flash (FAINT_END)
+-- and holds its final pose. RAIKOU / ENTEI keep the user's "looks sideways" cap. M.FAINT5 = false: the old timing / caps.
+M.FAINT5 = true
+M.FAINT_CAP5 = { raikou = 0.62, entei = 0.62, hooh = 0.6 }
+M.FAINT_SECS = 1.3 -- the faint's own length on screen (s) where the beat leaves room
+M.FAINT_END = 0.9  -- (u) the struggle captures' faint is over by here (their flash / the cut follows)
+local function faintPhase(who, q)
+  local cap = M.FAINT5 and M.FAINT_CAP5 or M.FAINT_CAP
+  local a, b = M.FAINT_FROM[who] or 0, cap[who] or 1
+  if M.FAINT5 then q = math.max(0, math.min(1, q)); q = 1 - (1 - q) * (1 - q) end -- cptrail5: ease out into the last frame
+  return a + (b - a) * q
+end
 M.faintPhase = faintPhase
 -- set a spec's clip by role (nil role / unknown role = idle)
 local function pose(spec, role, once)
@@ -434,7 +450,7 @@ function M.build(b, env)
         local q = ramp(u, downT, downT + 0.1, Cam.easeIn)
         local fy = Cam.lerp(y, ground + 2, q)
         dn.pos = { pos[1] + (u - downT) * 30, fy, pos[3] }
-        if mem.downAt == nil then mem.downAt = { pos[1], y, pos[3] } end
+        if mem.downAt == nil then mem.downAt = { pos[1], y, pos[3] }; if Fx5.on() then Fx5.emit("explode", "drone", mem.downAt, 0.8) end end -- cptrail5
         dn.pos = { mem.downAt[1] + q * 18, fy, mem.downAt[3] + q * 10 }
         dn.a = a + (u - downT) * 40 * (1 - q)
         dn.alive = false
@@ -482,6 +498,10 @@ function M.build(b, env)
         local style = b.attack and b.attack[wi] or "volley"
         if on then
           local hit = ramp(p, 0.72, 0.8) * (1 - ramp(p, 0.95, 1))
+          if Fx5.on() then -- cptrail5 / cptrail7 (on: recorder or game player): the attack's sound moments (window start: fire / charge; the cannon's release at 0.62)
+            if not mem["f5" .. wi] then mem["f5" .. wi] = true; Fx5.emit("fire", style == "cannon" and "charge" or style, shipPos or tgt, #live) end
+            if style == "cannon" and p >= 0.62 and not mem["f5c" .. wi] then mem["f5c" .. wi] = true; Fx5.emit("fire", "cannon", shipPos, 2) end
+          end
           if style == "volley" or style == "ambush" then
             for k, dn in ipairs(live) do
               local ph = (p * 6 + k * 0.37) % 1
@@ -546,7 +566,7 @@ function M.build(b, env)
             end
           end
           if hit > 0 then hitNow = true; shake = max(shake, 1.2 * hit) end
-          if p > 0.74 and not mem["ca" .. wi] then mem["ca" .. wi] = true; if S.sound and SND.zap then S.sound(SND.zap) end end
+          if p > 0.74 and not mem["ca" .. wi] then mem["ca" .. wi] = true; if Fx5.on() then Fx5.emit("impact", style, tgt, style == "cannon" and 2 or 1) end; if S.sound and SND.zap then S.sound(SND.zap) end end -- cptrail5: impact event
         end
       end
     end
@@ -560,18 +580,23 @@ function M.build(b, env)
       if s.turn then spec.fwd = fwdOf((s.face or 0) + s.turn * smoother(ramp(u, 0.04, 0.3))) end
       local role, once
       if u < tF then
-        for _, w in ipairs(LA) do if u >= w[1] and u < w[2] then role, once = w[3], true end end
+        for lw, w in ipairs(LA) do if u >= w[1] and u < w[2] then role, once = w[3], true
+          if not mem["r7" .. i .. "_" .. lw] then mem["r7" .. i .. "_" .. lw] = true; if Fx5.on() then Fx5.emit(w[3] == "special" and "special" or "roar", s.name, sj.pos, (sj.h or 12) / 12) end end end end -- cptrail7: the legendary's attack (roar) / special move (psychic burst)
         for _, w in ipairs(CA) do local h0 = w[1] + (w[2] - w[1]) * 0.74; if u >= h0 and u < h0 + 0.06 then role, once = "damage", true end end
       elseif struggle then
         if u < 0.7 then role = "damage"; spec.hold = 0.45
         elseif u < 0.77 then role, once = "special", true
-        elseif u < 0.8 then role, once = "damage", true
+        elseif not M.FAINT5 and u < 0.8 then role, once = "damage", true
+        elseif M.FAINT5 then role = "faint"; spec.hold = faintPhase(s.name, ramp(u, 0.77, math.min(0.77 + M.FAINT_SECS / d, M.FAINT_END))) -- cptrail5: over (and held) before the flash / the cut
         else role = "faint"; spec.hold = faintPhase(s.name, ramp(u, 0.8, 0.8 + 1.3 / d)) end
       else
         -- the faint is driven by phase (hold), never past the species' cap: some faints roll onto the side late (FAINT_CAP)
-        if u < tF + 0.05 then role, once = "damage", true else role = M.FAINT_ROLE[s.name] or "faint"; spec.hold = faintPhase(s.name, ramp(u, tF + 0.05, tF + 0.05 + 1.3 / d)) end
+        local fe = tF + 0.05 + (M.FAINT5 and M.FAINT_SECS or 1.3) / d
+        if M.FAINT5 then fe = math.min(fe, tFl - 0.04) end -- cptrail5: the faint is over before the capture flash
+        if u < tF + 0.05 then role, once = "damage", true else role = M.FAINT_ROLE[s.name] or "faint"; spec.hold = faintPhase(s.name, ramp(u, tF + 0.05, fe)) end
       end
       pose(spec, role, once)
+      if role == "faint" and (spec.hold or 0) >= 0.55 and not mem["ft7" .. i] then mem["ft7" .. i] = true; if Fx5.on() then Fx5.emit("faint", s.name, sj.pos, (sj.h or 12) / 12) end end -- cptrail7: the body hits the ground
       if b.capture == "freeze" and u > tK then local f = ramp(u, tK, tFl); spec.light = { 1.1 - 0.5 * f, 1.1 - 0.2 * f, 1.1 + 0.4 * f }; spec.rate = 1 - f end
       if u > tFl then spec.rate = 0.05 end
       S.actors[#S.actors + 1] = spec
@@ -588,8 +613,13 @@ function M.build(b, env)
         local w2 = LA[2]
         if si == 1 and u >= w2[1] + (w2[2] - w2[1]) * 0.55 and u < w2[2] + 0.05 then pose(spec, "damage", true) end
       end
+      if WalkIn and WalkIn.active(sh.name) then -- cpgait3: it ARRIVES (comes in along its facing, brakes onto its mark, settles into the idle)
+        local TTw = World.TERRAIN[b.place]
+        local okW, eW = pcall(WalkIn.apply, spec, sh.name, spec.h, lt, d, mem, "walkIn" .. si, TTw and function(x, z) return World.heightAt(TTw, x, z) end or nil)
+        if not okW then M.err = tostring(eW) end
+      end
       S.actors[#S.actors + 1] = spec
-      if love.math.random() < dt * (S.low and 10 or 22) then Gfx.emit(S.pool, { pos = { sh.at[1] + rnd(-4, 4), sh.at[2] + rnd(0, spec.h), sh.at[3] + rnd(-4, 4) }, vel = { 0, rnd(4, 9), 0 }, life = 0.9, size = rnd(1, 2), grow = 1.5, col = { 0.4, 0.1, 0.55, 0.7 }, add = true }) end
+      if love.math.random() < dt * (S.low and 10 or 22) then Gfx.emit(S.pool, { pos = { spec.pos[1] + rnd(-4, 4), spec.pos[2] + rnd(0, spec.h), spec.pos[3] + rnd(-4, 4) }, vel = { 0, rnd(4, 9), 0 }, life = 0.9, size = rnd(1, 2), grow = 1.5, col = { 0.4, 0.1, 0.55, 0.7 }, add = true }) end -- cpgait3: the aura follows the walk-in (was sh.at)
     end
     if hitNow then impact(S, tgt, { 1, 0.8, 0.5 }, 40, dt) end
     -- cpwreck5: the live-action-anime layer (CpcAnime: hit-stop / slow motion, body motion over the clips, agents keyed by hand)
@@ -604,6 +634,7 @@ function M.build(b, env)
     local R0 = H * 0.75 + spread + 6
     if u >= tK then
       local p = ramp(u, tK, tFl)
+      if not mem.cap7 then mem.cap7 = true; if Fx5.on() then Fx5.emit("capture", cap, cc, H / 12) end end -- cptrail7: the capture device closes in
       if cap == "lattice" or cap == "struggle" then
         local first = (cap == "struggle") and u < 0.72
         local rad = Cam.lerp(H * 3 + 60, R0, smoother(cap == "struggle" and ramp(u, tK, 0.68) or p))
@@ -614,7 +645,7 @@ function M.build(b, env)
             (cap == "struggle" and u >= 0.72) and { 1.0, 0.8, 0.35 } or nil }
         end
         if cap == "struggle" and u >= 0.7 and u < 0.74 then -- it breaks: the first lattice bursts into shards
-          if not mem.burst then mem.burst = true; if S.sound and SND.clank then S.sound(SND.clank) end end
+          if not mem.burst then mem.burst = true; if S.sound and SND.clank then S.sound(SND.clank) end; if Fx5.on() then Fx5.emit("burst", cap, cc, H / 12) end end -- cptrail7: + the shards
           flash = max(flash, 0.5 * (1 - ramp(u, 0.7, 0.74))); shake = max(shake, 2.6)
           for _ = 1, floor(260 * dt + 1) do local a, e = rnd(0, 2 * pi), rnd(-1, 1); local dv = { cos(a) * sqrt(1 - e * e), e, sin(a) * sqrt(1 - e * e) }
             Gfx.emit(S.pool, { pos = Cam.add(cc, Cam.scale(dv, R0)), vel = Cam.scale(dv, rnd(40, 90)), drag = 1.5, grav = 30, life = rnd(0.6, 1.2), size = rnd(0.5, 1.1), col = { 0.5, 1.0, 1.0, 1 }, add = true }) end
@@ -665,7 +696,8 @@ function M.build(b, env)
         if love.math.random() < dt * 50 then Gfx.emit(S.pool, { pos = Cam.add(cc, { rnd(-R0, R0), rnd(-R0, R0) * 0.8, rnd(-R0, R0) }), vel = { 0, rnd(-2, 2), 0 }, life = 1.2, size = rnd(0.3, 0.8), col = { 0.85, 0.95, 1.0, 1 }, add = true }) end
         ribbons[#ribbons + 1] = { pts = { Cam.add(gr, liftV), Cam.add(cc, liftV), Cam.add(cc, Cam.add(liftV, { 0, H * 2 + 40, 0 })) }, w = R0 * 1.4, col = { 0.6, 0.9, 1.0 }, a = 0.16 * grow }
       end
-      if u > tFl - 0.02 and not mem.flashed then mem.flashed = true; if S.sound and SND.clank then S.sound(SND.clank) end end
+      if u > tFl - 0.02 and not mem.flashed then mem.flashed = true; if S.sound and SND.clank then S.sound(SND.clank) end; if Fx5.on() then Fx5.emit("lock", cap, cc, 1) end end -- cptrail7: + the lock sting
+      if u > tFl and not mem.lift7 then mem.lift7 = true; if Fx5.on() then Fx5.emit("lift", cap, cc, 1) end end -- cptrail7: the winch column
       flash = max(flash, max(0, 1 - abs(u - tFl) * d * 4) * 0.8)
       shake = max(shake, max(0, 1 - abs(u - tFl) * d * 3) * 1.2)
       if u > tFl then -- the winch column up into the carrier / the shaft
@@ -699,6 +731,7 @@ function M.build(b, env)
       end
       dn.k, dn.t, dn.seed = droneK, lt, k * 1.7
       local beamOn = u < tF and k <= 2 and (u > (CA[1][1] or 0.17) - 0.04)
+      if beamOn and dn.alive and not mem["bm7" .. k] then mem["bm7" .. k] = true; if Fx5.on() then Fx5.emit("beam", "drone", dn.pos, 1) end end -- cptrail7: the scan beams switch on
       M.droneFx(S, dn, dt, beamOn and tgt or nil, 0.08 * ramp(u, (CA[1][1] or 0.17) - 0.04, (CA[1][1] or 0.17)))
     end
     S.sky = {}
@@ -715,6 +748,7 @@ function M.build(b, env)
       local bx, bz = c0[1] + cos(a) * r, c0[3] + sin(a) * r
       local TT = World.TERRAIN[b.place]
       mem.boltAt = { bx, TT and World.heightAt(TT, bx, bz) or ground, bz }
+      if Fx5.on() then Fx5.emit("thunder", "storm", mem.boltAt, 1) end -- cptrail7
     end
     if mem.bolt then
       mem.bolt = mem.bolt - dt; flash = max(flash, mem.bolt > 0 and 0.3 or 0)

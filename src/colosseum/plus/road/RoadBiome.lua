@@ -91,6 +91,20 @@ M.BIOMES = {
   mesa = { relief = 60, cell = 1600, ridge = 0.8, bias = 20, pal = { [4] = { 186, 102, 72 } } },
   salt = { relief = -10, cell = 900, ridge = 0, bias = 0, pal = { [1] = { 214, 206, 186 }, [2] = { 226, 220, 204 } } },
 }
+-- cproadgnd1 (CPLUS-ROADGROUND-1, user 2026-12-28: "looks like the roads desert isnt loading the ground" - the off-road land a
+-- flat pale plane, no sand texture, no shading): the SALT palette sat at the top of the range. Terrain.mesh divides a palette
+-- by the detail maps' mean (TerrainTex.MEAN 0.86) so map x colour averages the palette: 226 / 0.86 = 263 -> every channel
+-- clamped at 255, the vertex colour pure white - and the clock's sun (amb + sun > 1) then clipped every texel of the map to
+-- the same white: no ripples, no crust, no light / shade, only the shadows left (R11's salt marsh, R14's glass flats and any
+-- road whose region blends to salt). The same hue x 0.875: no channel clamps any more and the dimmest one keeps the headroom
+-- the desert sand's ripples read in; still the palest ground of the desert (brighter than its sand and hardpan).
+-- CANDIDATE ONLY, OFF: the round could not reproduce the user's frame (every road, both NEXT-GEN settings, HIGH rows, long
+-- rides: the land always textured and lit), and on R11 / R14 at 72 % this palette made no visible change - so the salt clamp
+-- is not shown to be the user's cause. SALT_READ = true wears the headroom palette (tests/colosseum_cproadgnd1).
+M.SALT_READ = false
+M.SALT_PAL_OLD = M.BIOMES.salt.pal
+M.SALT_PAL = { [1] = { 188, 181, 163 }, [2] = { 198, 193, 178 } }
+if M.SALT_READ then M.BIOMES.salt.pal = M.SALT_PAL end
 M.BLEND = 1400
 
 -- a prepared regions list: { { def, kind, B, z0, z1, blend } }

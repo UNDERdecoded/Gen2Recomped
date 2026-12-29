@@ -377,7 +377,7 @@ function L.partHook(sh, p)
   end
   if not h then return end
   if h.noTexA then
-    local v = (p.noTexAlpha and L.alphaNone) and 1 or 0
+    local v = ((p.noTexAlpha or p.noTexA27) and L.alphaNone) and 1 or 0 -- xdopen27: + p.noTexA27 (set only by XD's Xd39Lights.texA27 on the opening floor's XLU parts; nil for Colosseum)
     if h.lastNoTexA ~= v then sh:send("gxlNoTexA", v); h.lastNoTexA = v end
   end
   local layers = L.enabled and p.layers or nil

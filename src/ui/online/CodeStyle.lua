@@ -98,6 +98,22 @@ function CodeStyle:text(text, x, y, color)
   g().setColor(1, 1, 1, 1)
 end
 
+-- coordfix i419: the menu cursor.  A cartridge font has no ">" glyph (Red's
+-- charmap draws it blank), so in the game's look draw the game's own cursor
+-- tile (Theme.cursor, the "▶" every menu uses); ">" only for the neutral font
+function CodeStyle:cursor(x, y, color)
+  if self.kind == "game" and self.Font.drawCode then
+    local okT, Theme = pcall(require, "src.ui.Theme")
+    if okT and type(Theme) == "table" and type(Theme.cursor) == "number" then
+      self:setColor(color or INK)
+      g().setColor(1, 1, 1, 1)
+      self.Font.drawCode(Theme.cursor, math.floor(x), math.floor(y))
+      return
+    end
+  end
+  self:text(">", x, y, color)
+end
+
 function CodeStyle:textCentered(text, cx, y, color)
   self:text(text, cx - self:width(text) / 2, y, color)
 end

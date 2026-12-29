@@ -579,17 +579,40 @@ local function decodeItemList(bytes, off, capacity, cw)
     local qty = u8(bytes, off + i * 2 + 1)
     local id = cw.itemsByIndex[idByte]
     if id then
-      inventory[id] = qty
-      order[#order + 1] = id
+      -- -- savexp2: the cartridge keeps an item past 99 as a SECOND stack
+      -- (AddItemToInventory fills one slot to 99 and opens another); each
+      -- stack overwrote the last and added the id to the order again, so
+      -- a round trip showed two entries and kept one stack's count
+      if GenSave.SAVEXP2 ~= false and inventory[id] then
+        inventory[id] = inventory[id] + qty
+      else
+        inventory[id] = qty
+        order[#order + 1] = id
+      end
     end
   end
   return inventory, order
 end
 
-local function encodeItemList(buf, off, capacity, inventory, order, cw)
+-- left (-- savexp2, optional): { { id =, count = } } for what found no slot
+local function encodeItemList(buf, off, capacity, inventory, order, cw, left)
   local i = 0
   local seen = {}
   local function put(id, qty)
+    if GenSave.SAVEXP2 ~= false and qty and qty > 0 and cw.itemsIndex[id] then -- savexp2
+      -- stacks of 99, one slot each, as the cartridge keeps them
+      local rest = math.floor(qty)
+      while rest > 0 and i < capacity do
+        local q = math.min(rest, 99)
+        setByte(buf, off + i * 2, cw.itemsIndex[id])
+        setByte(buf, off + i * 2 + 1, q)
+        i = i + 1
+        rest = rest - q
+      end
+      seen[id] = true
+      if rest > 0 and left then left[#left + 1] = { id = id, count = rest } end
+      return
+    end
     if i >= capacity or not qty or qty <= 0 then return end
     local idByte = cw.itemsIndex[id]
     if not idByte then return end
@@ -828,10 +851,32 @@ function GenSave.encode(save, data, template)
   for id, qty in pairs(save.inventory or {}) do
     if not BADGE_BY_BIT_SET[id] then bagInventory[id] = qty end
   end
-  local bagN = encodeItemList(buf, O.bagItems, 20, bagInventory, save.bagOrder, cw)
+  -- -- savexp2: what the twenty bag slots can't hold goes to the PC's item
+  -- box (where the cartridge keeps what the bag can't carry); only what the
+  -- PC can't hold either is named (2nd return, { what = "item" } rows)
+  local bagLeft = {}
+  local bagN = encodeItemList(buf, O.bagItems, 20, bagInventory, save.bagOrder, cw, bagLeft)
   setByte(buf, O.numBagItems, bagN)
-  local pcN = encodeItemList(buf, O.pcItems, 50, save.pcItems or {}, save.pcOrder, cw)
+  local pcInv, pcOrd = save.pcItems or {}, save.pcOrder
+  if #bagLeft > 0 then
+    pcInv, pcOrd = {}, {}
+    for id, n in pairs(save.pcItems or {}) do pcInv[id] = n end
+    for _, id in ipairs(save.pcOrder or {}) do pcOrd[#pcOrd + 1] = id end
+    for id in pairs(save.pcItems or {}) do pcOrd[#pcOrd + 1] = id end
+    for _, row in ipairs(bagLeft) do
+      if not pcInv[row.id] then pcOrd[#pcOrd + 1] = row.id end
+      pcInv[row.id] = (tonumber(pcInv[row.id]) or 0) + row.count
+    end
+  end
+  local pcLeft = {}
+  local pcN = encodeItemList(buf, O.pcItems, 50, pcInv, pcOrd, cw, pcLeft)
   setByte(buf, O.numPcItems, pcN)
+  local unwritable = nil
+  for _, row in ipairs(pcLeft) do
+    unwritable = unwritable or {}
+    unwritable[#unwritable + 1] = { what = "item", id = row.id, count = row.count,
+      reason = "the bag and the PC's item box are full" }
+  end
 
   local events = data.eventFlags
   if events and save.flags then
@@ -975,7 +1020,7 @@ function GenSave.encode(save, data, template)
   setByte(outBuf, O.boxBank3Checksum,
           checksum(out, O.box7, O.box7 + 6 * BOX_REGION_SIZE))
 
-  return table.concat(outBuf)
+  return table.concat(outBuf), unwritable -- savexp2: items neither bag nor PC could hold
 end
 
 return GenSave

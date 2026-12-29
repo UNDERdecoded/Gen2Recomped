@@ -132,6 +132,7 @@ function M.play(pl, name, gain)
   if not id or M.OFF then return false end
   do local sh = pl and pl.shot and pl:shot(); gain = M.trim(sh and sh.id, id, gain) end -- cpintro15
   M.stats.se = M.stats.se + 1
+  do local F5 = package.loaded["src.colosseum.plus.intro.CpcFx5"]; if F5 and F5.onFx then F5.emit("se", id, nil, gain) end end -- cptrail5: a cue's sound for a recorder (onFx nil in the game)
   local ok = pcall(function() require("src.colosseum.ColosseumAudio").play(id, cacheOf(pl), gain) end)
   return ok
 end

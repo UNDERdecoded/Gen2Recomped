@@ -214,7 +214,7 @@ function M.spikesOn(b, ev, i0)
       local n = b.t2 and b.t2.spikes and b.t2.spikes[e.side or e.mon.side] or 0
       local m = e.mon
       local flying = m.types and (m.types[1] == 2 or m.types[2] == 2) -- type 2 = FLYING (Gen 3 order)
-      if n > 0 and not flying and m.ability ~= 26 then -- 26 = LEVITATE
+      if n > 0 and not flying and (R.abilityOf and R.abilityOf(m) or m.ability) ~= 26 then -- 26 = LEVITATE -- cpfix1: the species' ability too (BattleRules.abilityOf)
         local frac = ({ 8, 6, 4 })[math.min(3, n)]
         local extra = {}
         extra[#extra + 1] = { t = "msg", id = L.SPIKES_HURT, vars = { [0x1E] = m } }

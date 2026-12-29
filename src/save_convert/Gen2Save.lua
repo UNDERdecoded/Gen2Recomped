@@ -855,8 +855,15 @@ local function decodePairList(bytes, off, capacity, cw, inventory, order)
     if idByte == 0xFF or idByte == 0 then break end
     local id = cw.itemsByIndex[idByte]
     if id then
-      inventory[id] = u8(bytes, off + i * 2 + 1)
-      order[#order + 1] = id
+      -- -- savexp2: past 99 the cartridge opens a SECOND stack of the same
+      -- item (PutItemInPocket); each one overwrote the last count and put
+      -- the id in the order again -- two bag entries after a round trip
+      if Gen2Save.SAVEXP2 ~= false and inventory[id] then
+        inventory[id] = inventory[id] + u8(bytes, off + i * 2 + 1)
+      else
+        inventory[id] = u8(bytes, off + i * 2 + 1)
+        order[#order + 1] = id
+      end
     end
   end
 end
@@ -916,8 +923,29 @@ local function pocketOf(cw, id)
   return def and def.pocket or nil
 end
 
-local function encodePairList(buf, off, capacity, ids, inventory, cw)
+-- left (-- savexp2, optional): { { id =, count = } } for what found no slot
+local function encodePairList(buf, off, capacity, ids, inventory, cw, left)
   local n = 0
+  if Gen2Save.SAVEXP2 ~= false then -- savexp2: 99 a stack, one slot each, as the cartridge keeps them
+    local seen = {}
+    for _, id in ipairs(ids) do
+      local idx, qty = cw.itemsIndex[id], tonumber(inventory[id])
+      if idx and qty and qty > 0 and not seen[id] then
+        seen[id] = true
+        local rest = math.floor(qty)
+        while rest > 0 and n < capacity do
+          local q = math.min(rest, 99)
+          setByte(buf, off + n * 2, idx)
+          setByte(buf, off + n * 2 + 1, q)
+          n = n + 1
+          rest = rest - q
+        end
+        if rest > 0 and left then left[#left + 1] = { id = id, count = rest } end
+      end
+    end
+    setByte(buf, off + n * 2, 0xFF)
+    return n
+  end
   for _, id in ipairs(ids) do
     if n >= capacity then break end
     local idx = cw.itemsIndex[id]
@@ -932,11 +960,14 @@ local function encodePairList(buf, off, capacity, ids, inventory, cw)
   return n
 end
 
-local function encodeIdList(buf, off, capacity, ids, cw)
+local function encodeIdList(buf, off, capacity, ids, cw, left) -- savexp2: left
   local n = 0
   for _, id in ipairs(ids) do
-    if n >= capacity then break end
-    local idx = cw.itemsIndex[id]
+    if n >= capacity then
+      if left and cw.itemsIndex[id] then left[#left + 1] = { id = id, count = 1 } end -- savexp2
+      if not left then break end
+    end
+    local idx = n < capacity and cw.itemsIndex[id] -- savexp2: n < capacity (was the break above)
     if idx then
       setByte(buf, off + n, idx)
       n = n + 1
@@ -1373,9 +1404,14 @@ function Gen2Save.encode(save, data, template, gameVersion)
   for _, id in ipairs(save.bagOrder or {}) do place(id) end
   for id in pairs(inventory) do place(id) end
 
-  setByte(buf, O.numItems, encodePairList(buf, O.items, MAX_ITEMS, pockets.ITEM, inventory, cw))
-  setByte(buf, O.numKeyItems, encodeIdList(buf, O.keyItems, MAX_KEY_ITEMS, pockets.KEY_ITEM, cw))
-  setByte(buf, O.numBalls, encodePairList(buf, O.balls, MAX_BALLS, pockets.BALL, inventory, cw))
+  -- -- savexp2: a full ITEM / BALL pocket sends the rest to the PC's item box
+  -- (where the cartridge keeps what the bag can't carry); a key item, and
+  -- what the PC can't hold either, is named in the 2nd return
+  local bagLeft, keyLeft = {}, {}
+  setByte(buf, O.numItems, encodePairList(buf, O.items, MAX_ITEMS, pockets.ITEM, inventory, cw, bagLeft))
+  setByte(buf, O.numKeyItems, encodeIdList(buf, O.keyItems, MAX_KEY_ITEMS, pockets.KEY_ITEM, cw,
+    Gen2Save.SAVEXP2 ~= false and keyLeft or nil))
+  setByte(buf, O.numBalls, encodePairList(buf, O.balls, MAX_BALLS, pockets.BALL, inventory, cw, bagLeft))
   for slot = 0, NUM_TMS + NUM_HMS - 1 do
     local id = machineItemId(cw, slot)
     local qty = id and inventory[id] or 0
@@ -1394,7 +1430,28 @@ function Gen2Save.encode(save, data, template, gameVersion)
   for id in pairs(pcItems) do
     if not pcSeen[id] then pcOrder[#pcOrder + 1] = id; pcSeen[id] = true end
   end
-  setByte(buf, O.numPCItems, encodePairList(buf, O.pcItems, MAX_PC_ITEMS, pcOrder, pcItems, cw))
+  if #bagLeft > 0 then -- savexp2: the bag's overflow joins the PC (a copy; the save is not touched)
+    local merged = {}
+    for id, n in pairs(pcItems) do merged[id] = n end
+    for _, row in ipairs(bagLeft) do
+      if not pcSeen[row.id] then pcOrder[#pcOrder + 1] = row.id; pcSeen[row.id] = true end
+      merged[row.id] = (tonumber(merged[row.id]) or 0) + row.count
+    end
+    pcItems = merged
+  end
+  local pcLeft = {}
+  setByte(buf, O.numPCItems, encodePairList(buf, O.pcItems, MAX_PC_ITEMS, pcOrder, pcItems, cw, pcLeft))
+  local unwritable = nil -- savexp2
+  for _, row in ipairs(keyLeft) do
+    unwritable = unwritable or {}
+    unwritable[#unwritable + 1] = { what = "item", id = row.id, count = row.count,
+      reason = ("the KEY ITEMS pocket holds %d and is full"):format(MAX_KEY_ITEMS) }
+  end
+  for _, row in ipairs(pcLeft) do
+    unwritable = unwritable or {}
+    unwritable[#unwritable + 1] = { what = "item", id = row.id, count = row.count,
+      reason = "the bag and the PC's item box are full" }
+  end
 
   -- party
   local party = save.party or {}
@@ -1488,7 +1545,7 @@ function Gen2Save.encode(save, data, template, gameVersion)
              checksumBuf(buf, O.extraStart, O.extraEnd))
   end
 
-  return table.concat(buf)
+  return table.concat(buf), unwritable -- savexp2: items neither bag nor PC could hold
 end
 
 return Gen2Save

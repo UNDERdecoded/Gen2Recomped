@@ -82,9 +82,21 @@ local function image(path)
   if ok and img then img:setFilter('nearest', 'nearest'); return img end
 end
 
+-- -- g4stone1: a stone used from the Bag reaches here with no method
+-- (BagMenu: Evolution.evolve(game, target, evolveTo)), and the base class
+-- only refuses B for "TRADE" / "ITEM" -- so B stopped a Bag stone on
+-- Platinum and HGSS. The cartridge offers B for a level-up evolution only;
+-- Gen45Evolution.forced (nil = forced in Gen 4 / 5) is the rule EvolutionState
+-- and Gen5EvolutionState already follow. G4STONE1=0 = the old cancelable stone.
+State.G4STONE1 = os.getenv("G4STONE1") ~= "0"
+
 function State.new(game, mon, species, onDone, via, evo)
   local self = Base.new(game, mon, species, onDone, via, evo)
   setmetatable(self, State)
+  if State.G4STONE1 and self.cancelable then -- -- g4stone1
+    local okF, F = pcall(require, "src.pokemon.Gen45Evolution")
+    if okF and F.forced and F.forced(via) then self.cancelable = false end
+  end
   local function front(id)
     return image(require('src.pokemon.Sprites').path(game.data, id, 'front', { mon = mon, kind = 'evolution' }))
   end
@@ -455,7 +467,17 @@ function State:draw()
   if self.box then pcall(self.box.draw, self.box) end
   g.setColor(1, 1, 1, 1)
   local SS = require('src.ui.SecondScreen')
-  if self.bottom and SS.mode and SS.mode(self.game) ~= 'off' and SS.draw then
+  -- -- g4stone1: in SWAP (one screen, the default without a panel) the bottom
+  -- screen is drawn at (0, 0) over the top one -- so the Poketch's "unavailable"
+  -- picture covered the whole scene: no Pokemon, no particles, no "What? X is
+  -- evolving!", only a Poke Ball pattern. Drawn now only where the bottom screen
+  -- has a panel of its own, or in SWAP when the player has swapped to it.
+  local mode = SS.mode and SS.mode(self.game)
+  local shown = mode ~= 'off'
+  if State.G4STONE1 and shown then
+    shown = (SS.separateMode and SS.separateMode(mode)) or (mode == 'swap' and SS.raised and SS.raised(self.game))
+  end
+  if self.bottom and shown and SS.draw then
     SS.draw(self.game, function()
       g.setColor(1, 1, 1, 1)
       g.draw(self.bottom, 0, 0)

@@ -73,6 +73,7 @@ CB.BRING = 3            -- POKeMON each player brings
 CB.JOIN_WAIT = 20       -- seconds the host's gate waits for a JOIN
 CB.ACT_WAIT = 90        -- seconds the host waits for the partner's choice before the AI takes over
 CB.TURN_WAIT = 120      -- seconds the partner waits for the host's turn before giving up
+CB.COTEXT1 = true       -- cotext1: a mate who cancels / never opens the battle is dropped at once (hostMsg co_no, ColoCoop11 co_go)
 CB.TRAINER_X = 26
 CB.HOST, CB.PARTNER = 1, 2 -- owner indices on the side (m.coopOwner / m.coopFor), never pids
 CB.stats = { calls = 0, joins = 0, solo = 0, turns = 0, acts = 0, adopted = 0, dropped = 0, snagSkipped = 0, errors = 0 }
@@ -791,6 +792,8 @@ function CB.hostMsg(b, from, m)
     end
   elseif m.type == "co_bye" then
     CB.mateGone(b, "left the battle")
+  elseif m.type == "co_no" and CB.COTEXT1 then -- cotext1: the mate cancelled the join (its "Joining..." CANCEL) after the gate took the JOIN: they never open the battle - fight on now, not after ACT_WAIT (90 s of a battle that looks frozen)
+    CB.mateGone(b, "didn't join")
   elseif m.type == "co_ko" then
     require("src.colosseum.online.ColoCoopOwn").msg(b, m) -- onlinebusy1: the partner's replacement pick
   end

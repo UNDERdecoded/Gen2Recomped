@@ -337,6 +337,20 @@ function RomRevisions.acceptedRow(sha1)
   return nil
 end
 
+-- -- g4cut1: a tool that is TOLD which version a file is (a headless import's
+-- VERSION) must not trust that over the file's own hash. Renegade Platinum
+-- keeps Platinum Rev 1's header, so a "platinum" import of the hack silently
+-- loads the hack's move table (Cut GRASS / 60 / 25 PP), its "???" slot 9 left
+-- as MYSTERY instead of FAIRY. Returns nil when they agree (or the hash is
+-- unknown), else the version the hash belongs to and a sentence saying so.
+RomRevisions.G4CUT1 = true
+function RomRevisions.versionMismatch(version, sha1)
+  if not RomRevisions.G4CUT1 or type(sha1) ~= "string" then return nil end
+  local game, row = RomRevisions.acceptedRow(sha1:lower())
+  if not game or game == version then return nil end
+  return game, ("this file is %s (SHA-1 %s), not %s"):format(row.label, sha1:lower(), tostring(version))
+end
+
 -- Explain a file that GameVersion did NOT accept.  `bytes` needs only the
 -- first 0x200 bytes; `sha1` is the hex digest the importer already computed.
 -- Returns nil when the file is not a recognisable Pokemon cartridge (the

@@ -94,10 +94,11 @@ function M.indexOf(dex)
   return (s and s.index) or dex
 end
 
-local function modelFor(f, sp)
-  sp = M.indexOf(sp) -- cphover1
+local function modelFor(f, sp, isIndex)
+  if not isIndex then sp = M.indexOf(sp) end -- cphover1 (cpstat2: an outpost statue already holds the disc index, as the party does)
   local S = require("src.colosseum.field.FieldSummary17")
-  local d = S.data(f)
+  local okD, d = pcall(S.data, f) -- cpstat2: no cache at all (a visitor's / a test's field) = no statue, never an error
+  if not okD then return nil end
   local archive = d and S.archiveFor(d, sp, 0)
   local rec = archive and S.record(f, archive)
   if not rec then return nil end
@@ -106,10 +107,43 @@ local function modelFor(f, sp)
   return m, archive, d
 end
 
+-- cpstat2 (HOVER-1's leftover: "statue stems for levitators (they rest on their lowest point instead)"): a species that
+-- floats in its battle pose (national dex) stands on a slim STEM - the family's own round pedestal drawn thin, in the statue
+-- material - so it hovers over the pedestal as the POKeMON does, instead of resting its lowest point on the top.
+M.LEVITATE = { [81] = true, [82] = true, [92] = true, [93] = true, [109] = true, [110] = true, [137] = true, [151] = true, [200] = true,
+  [201] = true, [233] = true, [251] = true, [292] = true, [337] = true, [338] = true, [343] = true, [344] = true, [353] = true,
+  [355] = true, [358] = true, [374] = true, [375] = true, [380] = true, [381] = true, [385] = true }
+M.STEM = 0.3       -- the stem's height as a share of the statue height
+M.STEM_R = 0.16    -- the stem's width as a share of the round pedestal's (10.5 u -> ~1.7 u)
+M.STEM_TOP = 18    -- the round pedestal model's top (catalog statues.<fam>_round `top`)
+-- pure (tests): the national dex of a statue entry (an outpost statue holds the disc index)
+function M.dexOf(s)
+  if not (s and s.species) then return nil end
+  if s.isIndex then return require("src.colosseum.plus.statue.StatueDecor").dexOf(s.species) end
+  return tonumber(s.species)
+end
+function M.levitates(s) local dex = M.dexOf(s); return dex ~= nil and M.LEVITATE[dex] == true end
+-- pure (tests): the stem's height for a statue of height h
+function M.stemHeight(s) return M.levitates(s) and (s.h or M.H) * M.STEM or 0 end
+-- the stem: a draw table for StatueMat (m, facing, world) or nil (no library model)
+local function stemFor(f, s, top, hs)
+  local okC, content = pcall(function() return require("src.colosseum.plus.PlusBoot").active.watcher.content end)
+  local ok, m = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, "statues." .. tostring(s.fam or "stone") .. "_round", 1, okC and content or nil)
+  if not (ok and m and m.mesh) then return nil end
+  local r = math.rad(s.f or 0)
+  local k = M.STEM_R * (s.scale or 1)
+  local sy = hs / M.STEM_TOP
+  local c, sn = math.cos(r) * k, math.sin(r) * k
+  local W = { c, 0, sn, s.x, 0, sy, 0, top, -sn, 0, c, s.z, 0, 0, 0, 1 }
+  return { m = m, facing = s.f or 0, world = function() return W end, cpStem = true }
+end
+
 -- one statue actor (s: species, fam, x, z, f, h; top = the world height of the pedestal's top; half = its half width)
 function M.make(f, s, top, half)
-  local mdl, archive, d = modelFor(f, s.species)
+  local mdl, archive, d = modelFor(f, s.species, s.isIndex) -- cpstat2: + isIndex
   if not mdl then M.stats.missing = M.stats.missing + 1; return nil end
+  local stem, hs = nil, M.stemHeight(s) -- cpstat2: a levitator's stem
+  if hs > 0 then stem = stemFor(f, s, top, hs); if stem then top = top + hs else hs = 0 end end
   local A = require("src.colosseum.field.FieldActor")
   local a = A.new(mdl, nil, s.x, top, s.z, s.f or 0)
   local info = d and d.models and d.models[archive]
@@ -139,8 +173,13 @@ function M.make(f, s, top, half)
     return { c, 0, sn, self.x + ox, 0, sc, 0, self.y, -sn, 0, c, self.z + oz, 0, 0, 0, 1 }
   end -- cphover1 (+ ox / oz)
   a.update = function() end -- frozen
-  a.draw = function(self, vp, view, opts) return require("src.colosseum.plus.statue.StatueMat").draw(self, vp, view, opts, s.fam) end
+  a.draw = function(self, vp, view, opts)
+    local SM = require("src.colosseum.plus.statue.StatueMat")
+    if stem then pcall(SM.draw, stem, vp, view, opts, s.fam, s.shadow) end -- cpstat2: the levitator's stem
+    return SM.draw(self, vp, view, opts, s.fam, s.shadow) -- cpstat2: + the purified rim
+  end
   a.radius, a.cpStatue, a.cpScale, a.cpFam, a.cpSpecies = 0, true, sc, s.fam, s.species
+  a.cpStem, a.cpStemH, a.cpShadow, a.cpTop = stem, hs, s.shadow, top -- cpstat2
   M.stats.shown = M.stats.shown + 1
   return a
 end

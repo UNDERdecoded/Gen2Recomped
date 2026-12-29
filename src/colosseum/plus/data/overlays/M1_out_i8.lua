@@ -8,9 +8,10 @@ return {
   room = "M1_out",
   npcs = {
     -- town1: z 250 -> 254: the spot was 2 u inside the plaza kiosk's wall (spawn-guard scan, 2026-12-23)
-    { id = "sq42_ossie", char = 30, x = 60, y = 0, z = 254, f = 180, talk = "sq42.talk_ossie", name = "sq42.ossie_name", when = OFFER },
+    { id = "sq42_ossie", char = 30, x = 50, y = 0, z = 247, f = 180, -- phwall1: 60,254 -> 50,247 (still 2.8 u inside the plaza kiosk's wall: the wallin audit)
+ talk = "sq42.talk_ossie", name = "sq42.ossie_name", when = OFFER },
   },
   triggers = {
-    { id = "sq43_crate", x = 126, y = 0, z = 280, w = 14, d = 10, script = "sq43.crate", when = OFFER },
+    { id = "sq43_crate", x = 108, y = 0, z = 262, w = 14, d = 10, script = "sq43.crate", when = OFFER }, -- phwall1: 126,280 -> 108,262 (with the parcels crate, out of the east ring wall: on the crate's walk side)
   },
 }

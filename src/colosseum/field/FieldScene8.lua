@@ -168,7 +168,11 @@ function S8.install(scripts, t)
     if d > S8.SIGHT or math.abs(p.y - who.y) > 20 then return 0 end
     local bearing = math.deg(math.atan2(dx, dz))
     local diff = ((bearing - (who.facing or 0) + 180) % 360) - 180
-    return math.abs(diff) <= S8.SIGHT_DEG and 1 or 0
+    if math.abs(diff) > S8.SIGHT_DEG then return 0 end
+    -- pt_c2: 0x80186284's last test - the sight line through the walls (0x8010F188; field/SightWall)
+    local okW, wall = pcall(function() return require("src.colosseum.field.SightWall").blockedFor(f, who, p) end)
+    if okW and wall then return 0 end
+    return 1
   end)
   h(151, function(_, _, a)
     local who = cut:who(a[2], a[3])

@@ -119,6 +119,7 @@ M["plus:i9_galleries"] = spec({
 -- the water) - the far bank and the B3 cage lift; an east dead end off the ledge (a hidden find).
 M["plus:i9_gallery2"] = spec({
   keepProps = { "^g2_" },
+  sculpt = { over = -1, zoomH = 40 }, camCut = { h = 9 }, -- cpmine8: build-right c SOUTH MED (17 rows): the camera-side rock lower (default cam < 12 u over Wes, zoom cam band < 13 %) (m8d: over 2 left 10 def-cam rows at 13 u)
   cave = { cell = 10, wallH = 110, seed = 905, rough = 0.45, jag = { amp = 13, scale = 32 }, lip = { 0.25, 0.55 },
     -- cpmine5: THE SLUICE CROSSING's push lanes stay clean floor (the trench column x 0 + the shore row z -78 from the bay)
     keep = { { -14, -212, 14, -20 }, { -252, -92, 10, -22 }, { 0, -66, 108, -42 } },
@@ -214,6 +215,7 @@ M["plus:i9_cradles"] = spec({
 -- north; the ore-cart siding north-east where the escape starts.
 M["plus:i9_heart"] = spec({
   keepProps = { "^ht_" },
+  sculpt = { over = 2, zoomH = 40 }, camCut = { h = 9 }, -- cpmine8: build-right c SOUTH MED (~23 zoom-cam rows): the camera-side rock lower (m8d: zoomH 44 left one row at 13 %)
   cave = { cell = 12, wallH = 150, seed = 909, rough = 0.46, jag = { amp = 14, scale = 40 }, lip = { 0.25, 0.55 },
     paths = {
       { pts = { { 0, 300 }, { -30, 240 }, { 20, 180 }, { -10, 120 } }, w = { 60, 66, 70, 80 } },                                    -- the winding way in
@@ -224,6 +226,24 @@ M["plus:i9_heart"] = spec({
     chambers = { { 0, -40, 170 }, { -186, 176, 44 }, { 186, 146, 44 }, { 250, -262, 50 } },
     nooks = { { -150, -180, 20 }, { 160, 60, 18 }, { -200, 30, 18 } },
     pillars = { { -120, 60, 14 }, { 110, -10, 12 } },
+  },
+})
+
+-- cpmine7: THE ESCAPE (plus:i9_escape): the haulage line out of the collapsing Heartvein - one long serpentine rail drift,
+-- four switchback passes up to the portal (south, +z) and the sunset. Ride-only (mine/MineCart7 drives the cart along
+-- paths[1]; no door, no walking): the twin-track bed is as wide as the lean (MineCart7.LANE).
+M["plus:i9_escape"] = spec({
+  keepProps = { "^es_" },
+  sculpt = { over = 2, zoomH = 40 }, -- cpmine8: build-right c SOUTH MED (zoom-cam rows at 50 u over Wes)
+  cave = { cell = 12, wallH = 120, seed = 917, rough = 0.36, jag = { amp = 10, scale = 36 }, lip = { 0.25, 0.55 },
+    paths = {
+      { pts = { { 250, -300 }, { 200, -250 }, { 0, -240 }, { -200, -250 }, { -260, -200 }, { -250, -130 }, { -180, -100 },
+          { 0, -90 }, { 180, -80 }, { 255, -30 }, { 250, 40 }, { 180, 70 }, { 0, 70 }, { -180, 80 }, { -255, 130 }, { -250, 200 },
+          { -180, 240 }, { 0, 240 }, { 120, 250 }, { 165, 280 }, { 178, 306 } },
+        w = { 70, 64, 62, 64, 72, 72, 66, 62, 64, 72, 72, 66, 62, 64, 72, 72, 66, 62, 64, 70, 76 } },
+    },
+    chambers = { { 250, -290, 44 } },
+    nooks = { { 0, -270, 14 }, { 0, 100, 14 }, { -234, -262, 18 }, { -230, 80, 18 } }, -- (the outer rail of two bends)
   },
 })
 

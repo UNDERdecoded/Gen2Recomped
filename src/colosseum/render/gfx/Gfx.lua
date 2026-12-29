@@ -61,6 +61,88 @@ local function err(where, e)
 end
 Gfx._err = err
 
+-- gfxperf2: SCRATCH MATRICES. Per-frame / per-draw intermediates go through reused tables instead of a new 16-number
+-- table each (measured desktop HIGH: 200 - 760 KB of garbage a frame in Phenac / canal / grove / salv_camp; GC cycles
+-- 13 - 17 per 240 frames in Phenac / grove). Only matrices that are consumed at once (sent to a shader, multiplied,
+-- copied by CmdlMesh.draw) use them: a matrix handed to a caster's / prop's draw as ITS vp / view stays a new table
+-- (OutpostPerf.frame and FieldFoliage cache per vp TABLE). mul4i(o, a, b): o = a x b, o must not be a or b.
+Gfx.SCRATCH = true -- gfxperf2: false = every matrix a new table again (tests / A-B runs)
+local function mul4i(o, a, b) -- gfxperf2
+  for r = 0, 12, 4 do
+    local a1, a2, a3, a4 = a[r + 1], a[r + 2], a[r + 3], a[r + 4]
+    o[r + 1] = a1 * b[1] + a2 * b[5] + a3 * b[9] + a4 * b[13]
+    o[r + 2] = a1 * b[2] + a2 * b[6] + a3 * b[10] + a4 * b[14]
+    o[r + 3] = a1 * b[3] + a2 * b[7] + a3 * b[11] + a4 * b[15]
+    o[r + 4] = a1 * b[4] + a2 * b[8] + a3 * b[12] + a4 * b[16]
+  end
+  return o
+end
+Gfx._mul4i = mul4i -- gfxperf2 (tests)
+local function orthoi(o, l, r, b, t, n, f) -- gfxperf2: GfxMath.ortho into o
+  o[1], o[2], o[3], o[4] = 2 / (r - l), 0, 0, -(r + l) / (r - l)
+  o[5], o[6], o[7], o[8] = 0, 2 / (t - b), 0, -(t + b) / (t - b)
+  o[9], o[10], o[11], o[12] = 0, 0, -2 / (f - n), -(f + n) / (f - n)
+  o[13], o[14], o[15], o[16] = 0, 0, 0, 1
+  return o
+end
+local function m16() return { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } end -- gfxperf2
+local IDO = GM.ortho(-1, 1, -1, 1, -1, 1) -- gfxperf2: sendFrame's "no map" matrix, made once (never written)
+local ROWS = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } -- gfxperf2: Shader:send "row" scratch (send copies)
+local function rowsi(m) -- gfxperf2: GfxMath.rows into the scratch (consume before the next call)
+  if not Gfx.SCRATCH then return GM.rows(m) end
+  local R = ROWS
+  R[1][1], R[1][2], R[1][3], R[1][4] = m[1], m[2], m[3], m[4]
+  R[2][1], R[2][2], R[2][3], R[2][4] = m[5], m[6], m[7], m[8]
+  R[3][1], R[3][2], R[3][3], R[3][4] = m[9], m[10], m[11], m[12]
+  R[4][1], R[4][2], R[4][3], R[4][4] = m[13], m[14], m[15], m[16]
+  return R
+end
+Gfx._rowsi = rowsi -- gfxperf2 (tests)
+-- gfxperf2: the CmdlMesh.draw wrapper's scratch per nesting depth (a draw inside a draw gets its own): opts copies, jittered vp
+local drawDepth, drawOpts, drawVps = 0, {}, {}
+function Gfx._drawDepth() return drawDepth end -- gfxperf2 (tests)
+
+-- gfxperf3: LAZY MRT. A next-gen model draw binds the model set (scene + normal [+ velocity / aux]) and used to put
+-- the scene-only set back after EVERY model draw: 2 canvas switches per model (phone proxy, grove: setCanvas 675 a
+-- frame, ~12 % of the CPU frame; on a phone's tiled GPU each switch is a render-pass break). Now the model set stays
+-- bound across back-to-back model draws; the scene-only set goes back right before anything else draws or touches the
+-- canvas state (love.graphics draw / clear / push / pop / getCanvas / stencil / Canvas:renderTo hooks; a setCanvas
+-- just drops it) and at the frame's finish. Gfx.LAZY_MRT = false = the old switch-back after every model draw.
+Gfx.LAZY_MRT = true
+local mrtPend, mrtDepth, mrtHooked, mrtRealSet = nil, 0, false, nil
+local function mrtResolve() -- gfxperf3: the scene-only set back (what the old code bound right after the model draw)
+  local s = mrtPend
+  if s then
+    mrtPend = nil
+    if s._oneSet then (mrtRealSet or love.graphics.setCanvas)(s._oneSet) end
+  end
+end
+Gfx._mrtResolve = mrtResolve
+function Gfx._mrtPending() return mrtPend end -- gfxperf3 (tests)
+function Gfx._mrtTestPend(st) mrtPend = st end -- gfxperf3 (tests: as a model draw leaves it)
+function Gfx.mrtKeep(st) if mrtHooked then mrtPend = st end; return mrtHooked end -- cptrees3: a leaf-card tree draw takes / leaves the lazy model set like a model draw
+local MRT_HOOKS = { "draw", "drawInstanced", "drawLayer", "rectangle", "circle", "ellipse", "arc", "polygon", "line", "points",
+  "print", "printf", "clear", "discard", "stencil", "push", "pop", "getCanvas", "captureScreenshot", "present" }
+local function mrtHook(sceneCanvas) -- gfxperf3: once, at the first lazy model draw (wraps whatever is installed by then)
+  if mrtHooked then return end
+  mrtHooked = true
+  local G = love.graphics
+  mrtRealSet = G.setCanvas
+  for _, nm in ipairs(MRT_HOOKS) do
+    local o = G[nm]
+    if type(o) == "function" then G[nm] = function(...) if mrtPend then mrtResolve() end return o(...) end end
+  end
+  local oSet = G.setCanvas
+  G.setCanvas = function(...) mrtPend = nil; return oSet(...) end
+  pcall(function() -- Canvas:renderTo binds in C: the model set must not be what it restores to
+    local mt = getmetatable(sceneCanvas)
+    local idx = mt and mt.__index
+    local oR = type(idx) == "table" and rawget(idx, "renderTo")
+    if type(oR) == "function" then rawset(idx, "renderTo", function(...) if mrtPend then mrtResolve() end return oR(...) end) end
+  end)
+end
+Gfx._mrtHook = mrtHook -- gfxperf3 (tests)
+
 -- ---- effective settings (cached until a change) ------------------------------------------
 local effCache
 Gfx.override = nil -- { id = value } on top of the settings (measuring harnesses)
@@ -113,6 +195,19 @@ function Gfx.want(eff)
   local shadowMap = eff.shadows == "map" and c.depthTex and not (ng and eff.ngShadows == "off")
   return { ng = ng, msaa = ng and 0 or msaa, fmt = (ng and c.hdr) and "rgba16f" or "normal", hdr = ng and c.hdr,
     shadowMap = shadowMap, blob = eff.shadows == "blob" or (eff.shadows == "map" and not shadowMap) }
+end
+
+-- gfxfieldng1: a model drawn WITH its own light set is a person / POKeMON only when it has a skeleton. The
+-- COLOSSEUM+ rooms (HmGround's room model), every converted COLOSSEUM+ prop (PlusModelImport gives each a light
+-- set) and XD's scene-lit rooms (lights39) are static meshes with a light set: before this they were classed
+-- "person" (GfxMatClass: no surface map, no parallax / relief, character sheen) - next-gen looked the same as
+-- off in every COLOSSEUM+ room. opts.env = true / false forces it; Gfx.PROP_ENV = false = the old rule.
+Gfx.PROP_ENV = true
+function Gfx.envWithLights(model, opts)
+  if opts and opts.env ~= nil then return opts.env == true end
+  if Gfx.PROP_ENV == false or type(model) ~= "table" then return false end
+  if model.skin or model.skinError then return false end
+  return true
 end
 
 -- ---- settings changed ----------------------------------------------------------------------
@@ -253,6 +348,20 @@ function Gfx.variant(bucket, mrt, st)
     if not src then err("variant " .. key, why); v = false else v = compile(src, key) end
     variants[key] = v
   end
+  return v or nil
+end
+-- gfxperf2: the variant a frame's draws ask for, looked up once per frame per (mrt, bucket): Gfx.variant builds a
+-- variantOpts table + key string per call and was called per model draw (grove: 330 KB of garbage a frame in
+-- CmdlMesh.shader alone). Everything variantOpts reads is fixed for the frame (st.mrt / pcss / vel / aux / surf, the
+-- caps, the settings). A miss still goes through Gfx.variant (its wrappers: GfxLiteEs, GfxGuardFc1).
+function Gfx.frameVariant(bucket, mrt, st)
+  if not (st and Gfx.SCRATCH) then return Gfx.variant(bucket, mrt, st) end
+  local vc = st._vc
+  if not vc then vc = { m = {}, s = {} }; st._vc = vc end
+  local t = mrt and vc.m or vc.s
+  local k = bucket or 0
+  local v = t[k]
+  if v == nil then v = Gfx.variant(bucket, mrt, st) or false; t[k] = v end
   return v or nil
 end
 -- round 8: SHADER WARM-UP: every variant of the current option set (static + every skin bucket) in one
@@ -424,6 +533,7 @@ local function vec3s(list, n, fill)
 end
 
 Gfx._hasU = setmetatable({}, { __mode = "k" }) -- ngdefault2: shader -> { uniform name -> bool }
+Gfx._sendWrap = setmetatable({}, { __mode = "k" }) -- gfxperf2: shader -> its send wrapper (sendFrame)
 -- the per-frame uniforms, once per shader per frame
 local function sendFrame(sh, st)
   if st.sent[sh] then return end
@@ -437,11 +547,16 @@ local function sendFrame(sh, st)
     -- ngdefault2: hasUniform answered once per shader and name (was ~360 C calls a frame on the phone proxy)
     local hu = Gfx._hasU[raw]
     if not hu then hu = {}; Gfx._hasU[raw] = hu end
-    sh = { send = function(_, name, ...)
-      local h = hu[name]
-      if h == nil then h = raw:hasUniform(name) and true or false; hu[name] = h end
-      if h then raw:send(name, ...) end
-    end }
+    local wrap = Gfx._sendWrap[raw] -- gfxperf2: the send wrapper made once per shader (was a table + closure per shader per frame)
+    if not wrap then
+      wrap = { send = function(_, name, ...)
+        local h = hu[name]
+        if h == nil then h = raw:hasUniform(name) and true or false; hu[name] = h end
+        if h then raw:send(name, ...) end
+      end }
+      Gfx._sendWrap[raw] = wrap
+    end
+    sh = wrap
     sh:send("ngOn", st.ng and 1 or 0)
     sh:send("ngLight", (st.ng and eff.ngLighting) and 1 or 0)
     sh:send("ngBump", (st.ng and eff.ngNormals) and 0.55 or 0)
@@ -451,11 +566,11 @@ local function sendFrame(sh, st)
     sh:send("ngKeyDir", st.keyView or { 0, 1, 0 })
     sh:send("ngKeyCol", st.keyCol or { 1, 1, 1 })
     sh:send("ngUpView", st.upView or { 0, 1, 0 })
-    local id = GM.ortho(-1, 1, -1, 1, -1, 1)
-    sh:send("ngToLight0", "row", GM.rows(st.toLight and st.toLight[1] or id))
-    sh:send("ngToLight1", "row", GM.rows(st.toLight and (st.toLight[2] or st.toLight[1]) or id))
+    local id = Gfx.SCRATCH and IDO or GM.ortho(-1, 1, -1, 1, -1, 1) -- gfxperf2: IDO / rowsi (were 1 + 3 x 5 new tables per shader per frame)
+    sh:send("ngToLight0", "row", rowsi(st.toLight and st.toLight[1] or id))
+    sh:send("ngToLight1", "row", rowsi(st.toLight and (st.toLight[2] or st.toLight[1]) or id))
     sh:send("ngCascades", st.cascades or 1)
-    sh:send("ngInvProj", "row", GM.rows(st.invProj or GM.inverse(GM.perspective(1, 1, 2, 4000))))
+    sh:send("ngInvProj", "row", rowsi(st.invProj or GM.inverse(GM.perspective(1, 1, 2, 4000))))
     sh:send("ngShadowMap", st.shadowTex or (st.pcss and Gfx.dummyImage() or Gfx.dummyShadow()))
     sh:send("ngShadowTexel", { 1 / (st.shadowRes or 1024), 1 / (st.shadowRes or 1024) })
     sh:send("ngShadowBias", st.shadowBias or 0.0012)
@@ -499,7 +614,7 @@ local function sendFrame(sh, st)
     sh:send("ngPcssK", st.pcssK or { 0, 0 })
     local sp = st.spot
     sh:send("ngSpotIdx", sp and sp.idx or -1)
-    sh:send("ngToSpot", "row", GM.rows(sp and sp.toSpot or id))
+    sh:send("ngToSpot", "row", rowsi(sp and sp.toSpot or id)) -- gfxperf2: rowsi
     sh:send("ngSpotMap", sp and sp.tex or Gfx.dummyImage())
     sh:send("ngSpotTexel", sp and { 1 / sp.res, 1 / sp.res } or { 1, 1 })
     sh:send("ngSpotBias", sp and sp.bias or 0.002)
@@ -524,7 +639,7 @@ local function sendDraw(sh, st)
   -- round 3: this draw's last-frame camera x model (motion vectors)
   if st.vel and sh:hasUniform("ngPrevVP") then
     local m = st.drawMotion
-    pcall(sh.send, sh, "ngPrevVP", "row", GM.rows(m and m.prev or st.drawVp or st.vp))
+    pcall(sh.send, sh, "ngPrevVP", "row", rowsi(m and m.prev or st.drawVp or st.vp)) -- gfxperf2: rowsi (was 5 new tables per draw)
     if sh:hasUniform("ngHasVel") then pcall(sh.send, sh, "ngHasVel", m and 1 or 0) end
   end
 end
@@ -592,6 +707,8 @@ end
 
 function Gfx._bind(owner, kind)
   Gfx.frame = nil
+  drawDepth = 0 -- gfxperf2: a frame starts at depth 0 whatever the last one did
+  if mrtPend then mrtResolve() end; mrtDepth = 0 -- gfxperf3: an unfinished frame's model set: put back what the old code had bound
   if kind == "battle" and not Gfx._hud10 then -- round 10: HUD LAYOUT (GfxHud10)
     Gfx._hud10 = true
     pcall(function() local Hd = require("src.colosseum.render.gfx.GfxHud10"); Hd.install(); Hd.apply_settings(Gfx.eff()) end)
@@ -839,8 +956,10 @@ function Gfx.isOutdoor(name)
 end
 
 -- casters for the shadow map
-local function casters(owner, kind)
-  local list = {}
+local riderO, riderV, riderVp = {}, m16(), m16() -- gfxperf2: the journey rider's shadow draw scratch (opts, view x W, vp x W)
+local function casters(owner, kind, out)
+  local list = out or {} -- gfxperf2: out = a reused list (the shadow pass), cleared here
+  if out then for i = #out, 1, -1 do out[i] = nil end end
   local function add(a)
     if a and not a.hidden and (a.fade == nil or a.fade > 0.5) and a.draw and not a.noCast77 then list[#list + 1] = a end -- xdcatch17: XD battlers / trainers cast the game's own silhouette shadow (src/xd/Xd77BattlerShadow), not a second shadow-map one
   end
@@ -861,6 +980,15 @@ local function casters(owner, kind)
       list[#list + 1] = { x = nil, draw = function(_, vp, view, opts)
         local W = j:pathMatrix()
         if not W then return end
+        if Gfx.SCRATCH then -- gfxperf2: shadow-pass only (CmdlMesh.draw copies the numbers at once): scratch opts + matrices
+          local o = riderO
+          for k in pairs(o) do o[k] = nil end
+          for k, v in pairs(opts or {}) do o[k] = v end
+          o.view = mul4i(riderV, view, W)
+          o.noSort = true
+          r.m.mesh:draw(mul4i(riderVp, vp, W), o)
+          return
+        end
         local o = {}
         for k, v in pairs(opts or {}) do o[k] = v end
         o.view = GM.mul4(view, W)
@@ -876,6 +1004,11 @@ local function casters(owner, kind)
       and owner.scripts.cut:partnerShown() then add(owner.partner) end
   for _, a in pairs(owner.trainers or {}) do add(a) end
   for _, a in pairs(owner.actors or {}) do add(a) end
+  do -- cptrees2: the ROAD's leaf-card trees (road decor, plus/foliage/FieldFoliage) cast too - only hero / mid ones (an impostor casts nothing); shadowCull trims them per cascade
+    local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]
+    local rs = RP and RP.state
+    if rs and rs.f == owner and rs.decor then for _, a in ipairs(rs.decor) do local t = a.cpTree; if t and t.tier ~= "far" and not a.merged then add(a) end end end
+  end
   return list
 end
 Gfx._casters = casters
@@ -914,7 +1047,7 @@ function Gfx.casterRadius(a)
   local s = type(a.scale) == "number" and math.abs(a.scale) or 1
   return r * math.max(s, 1)
 end
-function Gfx.shadowCull(a, f, L, R)
+function Gfx.shadowCull(a, f, L, R, phone) -- gfxperf3: + phone (the small / far static props rule below)
   if not Gfx.SHADOW_CULL or type(a) ~= "table" or type(a.x) ~= "number" or type(a.z) ~= "number" or not (f and L) then return false end
   local vx, vy, vz = a.x - f[1], (type(a.y) == "number" and a.y or f[2]) - f[2], a.z - f[3]
   local ll = math.sqrt(L[1] * L[1] + L[2] * L[2] + L[3] * L[3])
@@ -923,10 +1056,33 @@ function Gfx.shadowCull(a, f, L, R)
   local perp2 = vx * vx + vy * vy + vz * vz - t * t
   local lim = R + Gfx.casterRadius(a)
   if perp2 > lim * lim then Gfx.stats.shadowCulled = (Gfx.stats.shadowCulled or 0) + 1; return true end
+  if phone and Gfx.PHONE_SHADOW_SMALL and Gfx.phoneSmallFar(a, f, R) then Gfx.stats.shadowPhoneCulled = (Gfx.stats.shadowPhoneCulled or 0) + 1; return true end -- gfxperf3
   return false
+end
+-- gfxperf3: PHONES leave SMALL STATIC props far from the shadow focus out of the shadow map (phone proxy, grove: ~170
+-- shadow draws a redrawn frame, 3/4 of them bushes / stones placed as field actors). A caster with no skeleton (not a
+-- person / POKeMON) whose radius (Gfx.casterRadius: half its box diagonal + 20) is under PHONE_SHADOW_SMALL, standing
+-- further than PHONE_SHADOW_NEAR x the cascade radius from the focus (on the ground plane), casts nothing there; big
+-- props (trees, houses, walls) and everything near the player keep their shadows. nil PHONE_SHADOW_SMALL = off.
+Gfx.PHONE_SHADOW_SMALL = 60
+Gfx.PHONE_SHADOW_NEAR = 0.45
+function Gfx.phoneSmallFar(a, f, R)
+  local m = a.m
+  if type(m) ~= "table" or not m.mesh or m.mesh.skin or a.cpTree then return false end -- (FieldFoliage trees pick their own shadow tier)
+  if Gfx.casterRadius(a) >= Gfx.PHONE_SHADOW_SMALL then return false end
+  local dx, dz = a.x - f[1], a.z - f[3]
+  local near = (Gfx.PHONE_SHADOW_NEAR or 0.45) * R
+  return dx * dx + dz * dz > near * near
 end
 
 local shadowOnly -- whether a depth-only canvas works
+-- gfxperf2: the shadow pass's scratch: tl[n] = st.toLight for n cascades (sendFrame reads [1] / [2] the same frame)
+local shadowScratch = { lp = m16(), lvp = { m16(), m16() }, A = m16(), cl = {}, tl = { { m16() }, { m16(), m16() } } }
+Gfx._shadowScratch = shadowScratch -- gfxperf2 (tests)
+Gfx.PHONE_SHADOW_EVERY = 2 -- gfxperf2: phones redraw the shadow map every 2nd frame (1 = every frame)
+local shadowKeep = { frame = -1 } -- gfxperf2: the last drawn shadow map's state (owner kept weakly below)
+setmetatable(shadowKeep, { __mode = "v" }) -- gfxperf2: no screen / map kept alive by it
+Gfx._shadowKeep = shadowKeep -- gfxperf2 (tests)
 function Gfx._shadowPass(st)
   st.shadowPending = false
   if not st.cam then return end
@@ -942,6 +1098,23 @@ function Gfx._shadowPass(st)
   local hw = Gfx.hwPcf() and not st.pcss
   pcall(tex.setDepthSampleMode, tex, hw and "lequal" or nil)
   local L = st.keyWorld
+  -- gfxperf2: PHONES redraw the shadow map every PHONE_SHADOW_EVERY frames (measured phone proxy, grove: the shadow
+  -- pass = 15 % of the frame, ~420 extra draws). In between, the kept map is used with its kept light matrices x THIS
+  -- frame's inverse camera (the map is world-anchored, texel-snapped): static shadows stay exact, moving characters'
+  -- shadows are one frame behind (their pose already is: CM.setPose). Same map / size / room / light only.
+  local keep = shadowKeep
+  local every = (caps.phone and Gfx.SCRATCH) and (Gfx.PHONE_SHADOW_EVERY or 1) or 1
+  local fno = Gfx.frameNo or 0
+  if every > 1 and keep.tex == tex and keep.n == n and keep.owner == st.owner and keep.roomName == st.roomName and keep.kind == st.kind
+      and keep.L1 == L[1] and keep.L2 == L[2] and keep.L3 == L[3] and fno > keep.frame and fno - keep.frame < every then
+    st.toLight = shadowScratch.tl[n]
+    for i = 1, n do mul4i(st.toLight[i], keep.lvp[i], st.invVp or GM.inverse(st.vp)) end
+    st.shadowTex, st.shadowReady, st.cascades = tex, true, n
+    st.pcf, st.shadowBias, st.pcssK = keep.pcf, keep.bias, keep.pcssK
+    Gfx.stats.shadowReused = (Gfx.stats.shadowReused or 0) + 1
+    Gfx.stats.cascades = n
+    return
+  end
   G.push("all")
   local ok = false
   if shadowOnly ~= false then
@@ -954,7 +1127,8 @@ function Gfx._shadowPass(st)
   end
   G.clear(false, false, true)
   st.inShadow = true
-  st.toLight = {}
+  local SC = Gfx.SCRATCH and shadowScratch -- gfxperf2: lp / lvp / A / toLight through per-cascade scratch (were 4 + 1 new tables per cascade per frame)
+  st.toLight = SC and SC.tl[n] or {}
   local okd, e = pcall(function()
     for i, cs in ipairs(set) do
       local R, f = cs.r, cs.c
@@ -965,12 +1139,22 @@ function Gfx._shadowPass(st)
       local ox, oy = GM.transform(lv, f[1], f[2], f[3])
       lv[4] = lv[4] - (ox - math.floor(ox / tx) * tx)
       lv[8] = lv[8] - (oy - math.floor(oy / tx) * tx)
-      local lp = GM.ortho(-R, R, -R, R, 1, D * 2.2)
-      local lvp = GM.mul4(lp, lv)
+      local lp, lvp, A, avp
+      if SC then -- gfxperf2: scratch (avp and lv stay new tables: they are the casters' / props' vp and view)
+        lp = orthoi(SC.lp, -R, R, -R, R, 1, D * 2.2)
+        lvp = mul4i(SC.lvp[i], lp, lv)
+        mul4i(st.toLight[i], lvp, st.invVp or GM.inverse(st.vp))
+        A = SC.A
+        A[1], A[4] = 1 / n, (2 * (i - 1) + 1) / n - 1
+        avp = GM.mul4(A, lvp)
+      else
+      lp = GM.ortho(-R, R, -R, R, 1, D * 2.2)
+      lvp = GM.mul4(lp, lv)
       st.toLight[i] = GM.mul4(lvp, st.invVp or GM.inverse(st.vp))
       -- into its slot of the map: x squeezed to 1/n of the width
-      local A = { 1 / n, 0, 0, (2 * (i - 1) + 1) / n - 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }
-      local avp = GM.mul4(A, lvp)
+      A = { 1 / n, 0, 0, (2 * (i - 1) + 1) / n - 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }
+      avp = GM.mul4(A, lvp)
+      end
       G.setScissor((i - 1) * res, 0, res, res)
       local opts = { flipY = -1, texMatrix = true, noCull = true }
       -- round 9: ROOM SHADOWS = GAME: rooms / stages keep the game's painted shadows
@@ -981,12 +1165,13 @@ function Gfx._shadowPass(st)
           if room and (st.eff.ngShadows == "all" or not st.ng) then room:draw(avp, { flipY = -1, texMatrix = true, view = lv, noCull = true, noSort = true }) end
         end
       end
-      local cl = casters(st.owner, st.kind)
+      local cl = casters(st.owner, st.kind, SC and SC.cl or nil) -- gfxperf2: + the reused list
       for _, a in ipairs(cl) do
-        if not Gfx.lodSkip(a) and not (st.kind == "field" and Gfx.shadowCull(a, f, L, R)) then a:draw(avp, lv, opts) end -- ngdefault2: + shadowCull (field actors: world x / y / z)
+        if not Gfx.lodSkip(a) and not (st.kind == "field" and Gfx.shadowCull(a, f, L, R, caps.phone)) then a:draw(avp, lv, opts) end -- gfxperf3: + caps.phone -- ngdefault2: + shadowCull (field actors: world x / y / z)
       end
       if (st.kind == "field") and st.owner.props and st.owner.props.draw then st.owner.props:draw(avp, lv, opts) end
     end
+    if SC then for k = #SC.cl, 1, -1 do SC.cl[k] = nil end end -- gfxperf2: the reused list holds no actor past the pass
   end)
   G.setScissor()
   st.inShadow = false
@@ -1010,6 +1195,12 @@ function Gfx._shadowPass(st)
     pk[i] = (D * 2.2) * 0.021 / (2 * cs.r / res)
   end
   st.pcssK = { pk[1] or 0, pk[2] or pk[1] or 0 }
+  if SC then -- gfxperf2: what a phone's next frame may reuse (lvp = the scratch per cascade, kept until the next redraw)
+    local kp = shadowKeep
+    kp.tex, kp.n, kp.owner, kp.roomName, kp.kind, kp.frame = tex, n, st.owner, st.roomName, st.kind, Gfx.frameNo or 0
+    kp.L1, kp.L2, kp.L3, kp.lvp = L[1], L[2], L[3], shadowScratch.lvp
+    kp.pcf, kp.bias, kp.pcssK = st.pcf, st.shadowBias, st.pcssK
+  end
   Gfx.stats.shadowMs = (now() - t0) * 1000
   Gfx.stats.cascades = n
 end
@@ -1092,7 +1283,7 @@ function Gfx.installGlobal()
     local st = Gfx.frame
     if st and st.useVariant and not st.inShadow then
       if not st.warmChecked then st.warmChecked = true; pcall(Gfx.prewarm, st) end -- round 8
-      local v = Gfx.variant(nil, st.mrt, st)
+      local v = Gfx.frameVariant(nil, st.mrt, st) -- gfxperf2: once per frame per bucket (was Gfx.variant per draw)
       if v then sendFrame(v, st); sendDraw(v, st); return v end
     end
     if rulesOn(st) then
@@ -1105,7 +1296,7 @@ function Gfx.installGlobal()
     local st = Gfx.frame
     if st and st.useVariant and not st.inShadow and self.mode == "gpu" then
       local b = CS.bucketFor and CS.bucketFor(self.np)
-      local v = b and Gfx.variant(b, st.mrt, st)
+      local v = b and Gfx.frameVariant(b, st.mrt, st) -- gfxperf2: once per frame per bucket
       if v then sendFrame(v, st); sendDraw(v, st); return v end
     end
     if self.mode == "gpu" and rulesOn(st) then
@@ -1194,15 +1385,31 @@ function Gfx.installGlobal()
     -- lights, on the materials the game lights (graphics round 2)
     st.drawRoom = false
     st.drawEnv = not (opts and opts.lights) -- round 5: room / stage / props (surface maps)
+    if not st.drawEnv and Gfx.envWithLights(self, opts) then st.drawEnv = true end -- gfxfieldng1: COLOSSEUM+ rooms / props (and XD scene-lit rooms) bring their own light set: still the room, not a person
+    -- gfxperf2: the room-lights opts copy and the jittered vp go through per-nesting-depth scratch (were a new opts
+    -- table + a new 16-number table per model draw); CmdlMesh.draw reads / copies both at once and keeps neither
+    local sd = Gfx.SCRATCH and (drawDepth + 1) or nil
+    if sd then drawDepth = sd end
     if st.roomLights and not (opts and opts.lights) then
-      local o = {}
+      local o
+      if sd then
+        o = drawOpts[sd]
+        if not o then o = {}; drawOpts[sd] = o end
+        for k in pairs(o) do o[k] = nil end
+      else o = {} end
       for k, v in pairs(opts or {}) do o[k] = v end
       o.lights = st.roomLights
       opts = o
       st.drawRoom = true
     end
     -- TAA: the whole scene a sub-pixel off, a different offset each frame
-    if st.jitter then vp = GM.mul4(st.jitter, vp) end
+    if st.jitter then
+      if sd then
+        local jm = drawVps[sd]
+        if not jm then jm = m16(); drawVps[sd] = jm end
+        vp = mul4i(jm, st.jitter, vp)
+      else vp = GM.mul4(st.jitter, vp) end
+    end
     -- round 6: the parts this draw will bind (GfxMatClass.partFor follows them in order)
     -- (CmdlMesh.draw sorts self.sorted itself when it has a view: resolved at the first bind)
     st.drawModel = self
@@ -1221,17 +1428,32 @@ function Gfx.installGlobal()
         else mset = { st.scene, st.normal, depthstencil = st.depth } end
         st._mrtSet, st._oneSet = mset, { st.scene, depthstencil = st.depth }
       end
-      G.setCanvas(mset)
+      local lazy = Gfx.LAZY_MRT -- gfxperf3: the model set stays bound to the next model draw (mrtHook puts it back)
+      if lazy and not mrtHooked then mrtHook(st.scene) end
+      if lazy and mrtPend == st then mrtPend = nil -- gfxperf3: still bound since the last model draw: no switch
+      else
+        mrtPend = nil
+        G.setCanvas(mset)
+        Gfx.stats.mrtBinds = (Gfx.stats.mrtBinds or 0) + 1 -- gfxperf3
+      end
+      Gfx.stats.mrtDraws = (Gfx.stats.mrtDraws or 0) + 1 -- gfxperf3
+      mrtDepth = mrtDepth + 1
       local ok, r = pcall(plainDraw, self, vp, opts)
-      G.setCanvas(st._oneSet)
+      mrtDepth = mrtDepth - 1
+      if lazy then
+        if mrtDepth <= 0 then mrtDepth = 0; mrtPend = st end -- gfxperf3: a nested draw leaves the set bound for its caller's parts
+      else G.setCanvas(st._oneSet) end
       st.drawRoom = false
       st.drawModel, st.drawParts = nil, nil
+      if sd then drawDepth = sd - 1 end -- gfxperf2
       if not ok then error(r, 0) end
       return r
     end
-    local r = plainDraw(self, vp, opts)
+    local ok2, r = pcall(plainDraw, self, vp, opts) -- gfxperf2: pcall so the scratch depth is always given back
     st.drawRoom = false
     st.drawModel, st.drawParts = nil, nil
+    if sd then drawDepth = sd - 1 end -- gfxperf2
+    if not ok2 then error(r, 0) end
     return r
   end
 
@@ -1361,6 +1583,7 @@ function Gfx.installGlobal()
   end
   -- the field menu's OPTIONS entry (src/ui/colosseum/ColoOptionsMenu)
   pcall(function() require("src.ui.colosseum.ColoOptionsMenu").install() end)
+  pcall(function() require("src.colosseum.field.QuitToLauncher1").install() end) -- quit1: QUIT under EXIT (back to the launcher)
   -- round 3: the menus' 3D pictures (P*DA, summary / storage POKeMON) with MSAA
   pcall(function() require("src.colosseum.render.gfx.GfxPreview").install() end)
   Gfx.applyScales()
@@ -1463,6 +1686,7 @@ function Gfx.finish(owner, vp, view)
 end
 
 function Gfx._finish(st, vp, view)
+  if mrtPend then mrtResolve() end -- gfxperf3: the scene-only set back before the frame's own passes
   if st.profile then -- the scene pass (shadow + spot passes + every model draw), GPU-synced
     pcall(function() require("src.colosseum.render.gfx.GfxPost").sync(true) end)
     Gfx.stats.sceneMs = (now() - st.t0) * 1000

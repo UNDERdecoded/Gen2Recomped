@@ -95,6 +95,14 @@ function M.install(XS)
   pcall(function() require("src.xd.XdNat11").install(XS) end) -- xdnat11: 35.110 path-strip test (XDNAT11=0 = before)
   pcall(function() require("src.xd.XdNat15").install(XS) end) -- xdnat15: 39.19 thread by name, 43.20 pending start, 43.50 stick ease, 33.37 / 33.60 camera, 38.61 TV stop, 35.100 route, 47.33 jingle, 48.19 rumble (XDNAT15=0 = before)
   pcall(function() require("src.xd.XdNat16").install(XS) end) -- xdnat16: 42.37 / 42.36 pending whiteout byte, 42.40 lose payment + heal, 35.72 distance moved (XDNAT16=0 = before)
+  pcall(function() require("src.xd.XdCut10").install(XS) end) -- xdcut7: the follow camera 33.17 / 18 / 21 / 33 / 62 / 63 + 33.26 / 33.39 (XDCUT7CAM=0 = before)
+  pcall(function() require("src.xd.XdSnd8").install(XS) end) -- xdcut8: sound natives 47.23 / 24 / 25 / 27 / 31 + 45.31 (XDCUT8SND=0 = before)
+  pcall(function() require("src.xd.XdCut11").install(XS) end) -- xdcut9: 38.41 lift ride with characters, 38.23 floor link + door sound, 38.57 / 38.66 chamber checks (XDCUT9=0 = before)
+  pcall(function() require("src.xd.XdCut12").install(XS) end) -- xdcut10: 35.44 look at a point, 35.18 clip restart, 35.64 clip blend, 35.77 idle, 35.113 route off, 45.29 set clip + rate, 0.159 fps, 49.19 mail screen, 45.25 logged (XDCUT10=0 = before)
+  pcall(function() require("src.xd.XdCut13").install(XS) end) -- xdcut11: 45.16 temporary model spawn (character-row files) + 0.158 its CHARACTER value + 45.17 release (XDCUT11=0 = before)
+  pcall(function() require("src.xd.XdCut14").install(XS) end) -- xdcut12: MT. BATTLE 40.35 move deleter's slot picker + 40.77 / 40.78 the MEW tutor's quiz (XDCUT12=0 = before)
+  pcall(function() require("src.xd.XdCut15").install(XS) end) -- xdcut15: the MOVE TUTOR (M3_cave_1F_2 TEACHER LADY): 40.65 list window 0xE5, 40.66 / 40.69 taught flags, 40.79 party screen, 37.36 / 37.37 / 0.152 (XDCUT15=0 = before)
+  pcall(function() require("src.xd.XdCut16").install(XS) end) -- xdcut16: window 0xAF from data (40.58), 40.42 GBA trade no-link outcome, 40.63 photo continue (XDCUT16=0 = before)
 end
 
 return M

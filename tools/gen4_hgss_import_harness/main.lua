@@ -17,6 +17,20 @@ function love.load()
     local version = os.getenv("VERSION") or "heartgold"
     local root = assert(os.getenv("CACHE_ROOT"), "set CACHE_ROOT to the install folder")
     local rom = assert(os.getenv("ROM"), "set ROM to the cartridge path")
+    -- -- g4cut1: the file's own hash wins over VERSION (the launcher routes a
+    -- dropped cart by SHA-1 the same way). A Renegade Platinum file imported
+    -- as "platinum" gave kits the hack's moves under Platinum's name.
+    -- ALLOW_VERSION_MISMATCH=1 = the old trust-VERSION behaviour.
+    if os.getenv("ALLOW_VERSION_MISMATCH") ~= "1" then
+      local fh = assert(io.open(rom, "rb"), "cannot open ROM " .. rom)
+      local bytes = fh:read("*a"); fh:close()
+      local hex = love.data.encode("string", "hex", love.data.hash("sha1", bytes))
+      bytes = nil; collectgarbage()
+      local other, why = require("src.import.RomRevisions").versionMismatch(version, hex)
+      print(("[g4cut1] ROM sha1 %s, VERSION=%s, hash says %s"):format(hex, version, tostring(other or version)))
+      assert(not other, "VERSION mismatch: " .. tostring(why)
+        .. " -- set VERSION=" .. tostring(other) .. " (or ALLOW_VERSION_MISMATCH=1)")
+    end
     local GameVersion = require("src.core.GameVersion")
     GameVersion.set(version)
     local info = GameVersion.info and GameVersion.info(version) or {}

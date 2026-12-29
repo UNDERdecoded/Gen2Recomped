@@ -66,6 +66,51 @@ M.KITS = {
 M.KITS.snow = { n = { 2, 4 }, spread = 140, step = 460, off = { 190, 1500 }, far = 2400, items = {
   { "offroad1.snow_rock", 4, 0.8, 1.6 }, { "offroad1.snow_pine", 4, 0.8, 1.3 }, { "original3.basalt_rock", 1.5, 1.0, 1.6 }, { "desert.stone_c", 2, 1.0, 1.4, false },
   { "original3.fallen_log", 1, 1, 1, false } } }
+-- cpres1 (CPLUS-RES-1, user 2026-12-28: "more resources throughout the desert and road areas ... place more shrubs for scrub fiber
+-- they should be very common same as trees ... some of the trees with no branches minable for wood"): every kit gains SCRUB
+-- (offroad1.scrub_patch - a baked static piece, cheap on phones - plus the leaf-card desert shrub), BARE TRUNKS
+-- (offroad1.bare_trunk: no branches) and, on the wooded kits, more trees; clusters grow by `n` and come a little closer along
+-- the road (`step`). Every one of these is a harvest node (outpost/DecorNodes1). M.RES1 = false restores the old kits.
+M.RES1 = true
+M.RES1_ADD = {
+  desert = { n = 2, step = 0.75, items = { { "offroad1.scrub_patch", 8, 0.9, 1.3, false }, { "original.desert_shrub", 3, 1, 1.4, false }, { "offroad1.bare_trunk", 2, 0.85, 1.25 },
+    { "offroad1.dead_tree", 1, 0.9, 1.2 }, { "desert.boulder_d", 1.5, 1.0, 1.5 } } },
+  dunes = { n = 2, step = 0.75, items = { { "offroad1.scrub_patch", 6, 0.9, 1.3, false }, { "original.desert_shrub", 2, 1, 1.4, false }, { "offroad1.bare_trunk", 1.2, 0.8, 1.15 } } },
+  mesa = { n = 1, step = 0.8, items = { { "offroad1.scrub_patch", 3, 0.9, 1.3, false }, { "original.desert_shrub", 1.5, 1, 1.4, false }, { "offroad1.bare_trunk", 1.2, 0.9, 1.3 },
+    { "desert.boulder_b", 1, 1.0, 1.5 } } },
+  salt = { n = 1, step = 0.9, items = { { "offroad1.scrub_patch", 2.5, 0.8, 1.2, false }, { "offroad1.bare_trunk", 0.8, 0.8, 1.1 }, { "desert.boulder_e", 1, 1.0, 1.4 } } },
+  foothill = { n = 2, step = 0.8, items = { { "offroad1.scrub_patch", 3, 0.9, 1.3, false }, { "original.desert_shrub", 1.5, 1, 1.4, false }, { "offroad1.bare_trunk", 1.2, 0.9, 1.3 },
+    { "original3.orre_pine", 1.5, 0.9, 1.3 } } },
+  volcanic = { n = 1, step = 0.9, items = { { "offroad1.scrub_patch", 1.5, 0.8, 1.1, false }, { "offroad1.bare_trunk", 1.5, 0.9, 1.3 } } },
+  grass = { n = 1, step = 0.85, items = { { "mt_battle.bush_a", 2, 1.2, 1.6 }, { "offroad1.scrub_patch", 2, 0.9, 1.2, false }, { "original3.orre_oak", 1.5, 0.9, 1.3 },
+    { "original3.orre_pine", 1, 0.9, 1.3 }, { "offroad1.bare_trunk", 0.8, 0.9, 1.2 } } },
+  forest = { n = 1, step = 0.9, items = { { "mt_battle.bush_b", 2, 1.2, 1.6 }, { "offroad1.bare_trunk", 1, 1.0, 1.4 }, { "original3.fallen_log", 0.8, 1, 1, false } } },
+  snow = { n = 1, step = 0.9, items = { { "offroad1.snow_pine", 1.5, 0.8, 1.3 }, { "offroad1.bare_trunk", 1, 0.8, 1.2 }, { "offroad1.scrub_patch", 1, 0.8, 1.1, false } } },
+}
+function M.applyRes1()
+  if not M.RES1 or M._res1 then return end
+  M._res1 = true
+  M._res1Orig = {}
+  for name, add in pairs(M.RES1_ADD) do
+    local K = M.KITS[name]
+    if K then
+      M._res1Orig[name] = { n = K.n, step = K.step, count = #K.items }
+      for _, it in ipairs(add.items) do K.items[#K.items + 1] = it end
+      if add.n then K.n = { K.n[1] + add.n, K.n[2] + add.n } end
+      if add.step then K.step = math.floor(K.step * add.step) end
+    end
+  end
+end
+-- the old kits again (tests / the before-after frame-time runs)
+function M.undoRes1()
+  if not M._res1 then return end
+  for name, o in pairs(M._res1Orig or {}) do
+    local K = M.KITS[name]
+    if K then K.n, K.step = o.n, o.step; for i = #K.items, o.count + 1, -1 do K.items[i] = nil end end
+  end
+  M._res1, M._res1Orig, M._relicKits = false, nil, {}
+end
+M.applyRes1()
 -- rare roadside LANDMARKS of the desert (one every `every` u, alternating sides): a wreck, a ruin, a signpost
 M.LANDMARKS = {
   every = 2600,
@@ -468,6 +513,8 @@ function M.place(st, f, content, place)
           return { c * s, 0, sn * s, self.x, 0, s, 0, self.y, -sn * s, 0, c * s, self.z, 0, 0, 0, 1 }
         end
       end
+      a.decScale = scale -- cpres1: the collider grows with the piece (it was left at scale 1: Wes walked into big rocks); DecorNodes1 reads the scale
+      if a.collCircle and abs(scale - 1) > 0.01 then a.collCircle.r = math.max(2, math.min(60, a.collCircle.r * scale)) end
       if sp.vent then st.vents[#st.vents + 1] = { x = a.x, y = a.y + 7 * scale, z = a.z } end
     end
   end

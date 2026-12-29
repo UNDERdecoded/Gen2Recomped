@@ -182,6 +182,32 @@ function Builder.layoutOf(map)
   return def and def.layoutId
 end
 
+-- small1: is the map built (and lit) as outdoors?  The engine's maps.lua
+-- spells the types without the prefix ("INDOOR", "SECRET_BASE"), so the old
+-- tests (== "MAP_TYPE_INDOOR" only) never matched and an indoor layout listed
+-- in relief_fixes.json "open_air" would have been lit as outdoors.  Emerald
+-- 3DS's rule (voxel_world.c / ctr_voxel.c: indoor = MAP_TYPE_INDOOR ||
+-- MAP_TYPE_SECRET_BASE, lighting = !indoor): a room is never lit as outdoors;
+-- "open_air" lifts only a cave (Navel Rock's top) to the sun and HIGH's shadow
+-- map.  The ROM types Faraway Island, Birth Island and Navel Rock's foot as
+-- INDOOR: they stay rooms (as before, and as upstream).
+-- Builder.SMALL1 = false (or E3DS_SMALL1=0): the old tests.
+Builder.SMALL1 = os.getenv("E3DS_SMALL1") ~= "0"                    -- small1
+function Builder.outdoorFor(def, layout)                             -- small1
+  def = def or {}
+  local room
+  if Builder.SMALL1 then room = Belt.indoorType(def.mapType)
+  else room = def.mapType == "MAP_TYPE_INDOOR" end
+  local outdoor = def.outdoor ~= false and not room
+  if def.outdoor == false then outdoor = false end
+  -- e3ds26: a cave under the open sky (relief_fixes.json "open_air", Navel
+  -- Rock's top) is built as any map outdoors: the baked sun, HIGH's shadow
+  -- map (ctr_voxel.c: lighting = !indoor; the map only for !Underground)
+  if not outdoor and not room and Data.openAir(layout)
+     and os.getenv("E3DS_OPENAIR26") ~= "0" then outdoor = true end -- e3ds26
+  return outdoor
+end
+
 -- `map` is the engine's Map (blockAt, def, renderer); returns the instance
 -- record the renderer draws, or nil when the map cannot be built.
 function Builder.build(map)
@@ -192,13 +218,7 @@ function Builder.build(map)
   if not atlas then return nil end
   local L = Data.layouts and Data.layouts[layout] or {}
   local W, H = def.width or 0, def.height or 0
-  local outdoor = def.outdoor ~= false and def.mapType ~= "MAP_TYPE_INDOOR"
-  if def.outdoor == false then outdoor = false end
-  -- e3ds26: a cave under the open sky (relief_fixes.json "open_air", Navel
-  -- Rock's top) is built as any map outdoors: the baked sun, HIGH's shadow
-  -- map (ctr_voxel.c: lighting = !indoor; the map only for !Underground)
-  if not outdoor and def.mapType ~= "MAP_TYPE_INDOOR" and Data.openAir(layout)
-     and os.getenv("E3DS_OPENAIR26") ~= "0" then outdoor = true end -- e3ds26
+  local outdoor = Builder.outdoorFor(def, layout)                    -- small1 (was the inline MAP_TYPE_INDOOR tests below)
   local trees = outdoor and L.primary == "gTileset_General"
   local dewford = L.secondary == "gTileset_Dewford"
   local sec = L.secondary                                            -- e3ds12
@@ -1837,7 +1857,7 @@ end
 function Builder.belt28(inst, reach, list)
   local map, atlas = inst.map, inst.atlas
   local def = map and map.def or {}
-  if def.mapType == "MAP_TYPE_INDOOR" or def.mapType == "MAP_TYPE_SECRET_BASE" then return nil end
+  if Belt.indoorType(def.mapType) then return nil end                -- e3dsin1 (was the MAP_TYPE_ names only)
   if not (type(def.border) == "string" and #def.border >= 8) then return nil end
   AMBIENT = inst.high and Shadow.AMBIENT_HIGH or Shadow.AMBIENT_LOW
   local clock = love and love.timer and love.timer.getTime

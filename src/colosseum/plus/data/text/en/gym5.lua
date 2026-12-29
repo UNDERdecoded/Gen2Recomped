@@ -2,6 +2,9 @@
 return {
   kind = "text", lang = "en", ns = "gym5",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and TAMAR's own mail (was the generic circuit notice)
+    offer_hint = "TAMAR ASHBY's EMBER STATION at the top of the CINDERSTEP has reopened. FIRE types: time the steam vents and beat her three surveyors.",
+    mail_open = "The mountain's calm and the station's open again. Climb the CINDERSTEP with your CURRENT BADGE, and count the vents' breaths on the way in. - T. ASHBY",
     where = "EMBER STATION (CINDERSTEP)",
     badge_name = "CINDER BADGE",
     closed_badge = { "The EMBER STATION's door is barred.", "A notice: \"Survey crews only. Circuit challengers: bring the CURRENT BADGE from PHENAC. - T. ASHBY\"" },

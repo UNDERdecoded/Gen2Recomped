@@ -3,6 +3,9 @@
 -- read, build and privately modify this file; you may not redistribute it or
 -- use it commercially without the author's written permission.
 -- Original code. -- cptrees1
+-- CPLUS-TREES-2 (-- cptrees2): + the disc's whole trees a C+ room places (DISC_SPECIES), the outpost's felling nodes (own world:
+-- shrink / shake) and ribbons (fitted to the trunk), per-species leaf look (needles brighter, scrub less saturated), the night
+-- (NightLights' night factor + nearby lamps), a desktop mid cap; road trees cast shadows (render/gfx/Gfx casters).
 --
 -- THE FIELD'S LEAF-CARD TREES (CPLUS-TREES-1, 2026-12-27). USER: "Search for any other original trees in the game and give them
 -- the same treatment as we did celebis room" (the montage grove: intro/CpcFoliage). Every tree / bush the Colosseum+ data places
@@ -35,10 +38,31 @@ M.SPECIES = {
   ["original2.palm_short_v2"] = { sp = "palm", h = 44, light = true },
   ["offroad1.dead_tree"] = { sp = "dead", h = 46 },
   ["original.desert_shrub"] = { sp = "scrub", h = 13 },
+  ["offroad1.bare_trunk"] = { sp = "snag", h = 40 }, -- cpres1: a bare trunk, no branches (a wood node: outpost/DecorNodes1)
 }
+-- cptrees2: the DISC's trees where a C+ ROOM places them by reference (PiecesField; not the roads' forests - road6's user
+-- decision keeps the Relic Forest's own trees there): the whole trees only (no canopy / bough / bush / fern parts), the
+-- species that fits the model. M.DISC_REF = false turns it off (the disc model draws as before).
+M.DISC_REF = true
+M.DISC_SPECIES = {
+  ["relic_forest.tree_pine_a"] = { sp = "pine", h = 132 }, ["relic_forest.tree_pine_b"] = { sp = "pine", h = 132 },
+  ["relic_forest.tree_pine_c"] = { sp = "pine", h = 132 }, ["relic_forest.tree_pine_d"] = { sp = "pine", h = 132 },
+  ["relic_forest.tree_tall_a"] = { sp = "pine", h = 192 }, ["relic_forest.tree_tall_b"] = { sp = "pine", h = 180 },
+  ["relic_forest.tree_tall_c"] = { sp = "pine", h = 178 }, ["relic_forest.tree_tall_d"] = { sp = "pine", h = 165 },
+  ["agate.spire_tree_a"] = { sp = "pine", h = 81 }, ["agate.spire_tree_b"] = { sp = "pine", h = 123 },
+  ["phenac.palm"] = { sp = "palm", h = 54 },
+}
+-- cptrees2: the outpost's FELLING RIBBONS (outbuild3.mark_*: a band around the old glb trunk, drawn as its own model with the
+-- tree) are fitted to the leaf-card tree's trunk (x / z scaled to its radius at the band's height): { r = band radius, y = band middle }
+M.MARKS = { ["outbuild3.mark_oak"] = { r = 3.0, y = 8.4 }, ["outbuild3.mark_pine"] = { r = 2.0, y = 7.4 } }
+-- cptrees2 look (top-down field camera): needle species brighter, the desert scrub less saturated (sage, not lawn green)
+M.LOOK = { pine = { tint = { 1.34, 1.28, 1.12 }, sat = 1 }, snowpine = { tint = { 1.3, 1.28, 1.24 }, sat = 0.95 }, scrub = { tint = { 1.02, 1.0, 0.96 }, sat = 0.74 },
+  palm = { tint = { 1.04, 1.03, 1.0 }, sat = 0.92 } }
+M.LOOK_DEF = { tint = { 1, 1, 1 }, sat = 1 }
+M.CROWN = { pine = 40, snowpine = 40, palm = 46, oak = 40 } -- cptrees2: crown half-width per 100 u of height (the disc footprint fit)
 M.SMALL = { scrub = true }
 -- tier radii (horizontal distance from the camera target, field units) and caps; hysteresis on leaving a tier
-M.R = { hero = 170, mid = 560, heroSmall = 120, midSmall = 340, heroMax = 6 }
+M.R = { hero = 170, mid = 560, heroSmall = 120, midSmall = 340, heroMax = 6, midMax = 12 } -- cptrees2: midMax (the disc forests C+ rooms place: 40+ pines)
 M.R_LOW = { hero = 0, mid = 230, heroSmall = 0, midSmall = 150, heroMax = 0, midMax = 10 }
 M.HYST = 1.12
 M.BUILD_MS = 10   -- mesh builds per frame (ms) before the rest wait (they draw a cheaper built tier or the original)
@@ -356,7 +380,39 @@ end
 -- ==== meshes (cached by id) ===============================================================================================
 local FMT = { { "VertexPosition", "float", 3 }, { "VertexNormal", "float", 3 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "byte", 4 } }
 M.cache = {}
-M.OWN = { palm = growPalm, dead = growDead, scrub = growScrub }
+-- cpres1 (CPLUS-RES-1): the BARE TRUNK - a dead trunk with no limbs: a weathered, slightly leaning column with a split / snapped
+-- top and surface roots (normalised ~100 u tall like the others; drawn at the piece's height). Bark only (no leaf cards).
+local function growSnag(B, tier, R)
+  local H = 100
+  local far = tier == "far"
+  local bark = { 0.46, 0.41, 0.36 }
+  local sides = far and 5 or (tier == "hero" and 10 or 7)
+  local pts, rr = {}, {}
+  local nseg = far and 3 or 7
+  local tw, lean = R(0, 2 * pi), R(4, 9)
+  local top = R(0.82, 0.98)
+  for i = 0, nseg do
+    local t = i / nseg
+    pts[#pts + 1] = { sin(tw) * lean * t * t + sin(t * 3.1 + tw) * 1.2 * t, -2 + t * H * top, cos(tw) * lean * t * t + cos(t * 2.7 + tw) * 1.0 * t }
+    rr[#rr + 1] = 6.4 * (1 - 0.38 * t) + (i == 0 and 2.4 or 0)
+  end
+  tube(B, pts, rr, sides, bark, 0, 0.03, (not far) and function(a, t) return 1 + 0.08 * sin(a * 5 + t * 11) + (t < 0.1 and 0.3 * max(0, sin(a * 4)) or 0) end or nil)
+  if not far then
+    -- the snapped top: two short splinters
+    local tp = pts[#pts]
+    for k = 1, 2 do
+      local a = tw + k * pi + R(-0.5, 0.5)
+      local d = norm({ cos(a) * 0.25, 1, sin(a) * 0.25 })
+      tube(B, { tp, add(tp, mul(d, R(6, 11))) }, { 2.2, 0.3 }, 4, bark, 0.03, 0.08)
+    end
+    for k = 1, 4 do -- surface roots
+      local a = k / 4 * 2 * pi + R(-0.3, 0.3)
+      local rp = limbPath({ cos(a) * 4, 1.5, sin(a) * 4 }, { cos(a), -0.2, sin(a) }, R(10, 15), 3, { 0, -0.4, 0 }, R, 0.15)
+      tube(B, rp, { 2.6, 1.6, 0.9, 0.2 }, 5, bark, 0, 0)
+    end
+  end
+end
+M.OWN = { palm = growPalm, dead = growDead, scrub = growScrub, snag = growSnag } -- cpres1: + snag
 
 function M.available()
   return M.ON and love and love.graphics and love.graphics.newMesh and CF().available() and true or false
@@ -417,6 +473,61 @@ function M.meshFor(sp, tier, var, light, budgetOk)
   return res
 end
 
+-- ==== cptrees3: CAMERA-OCCLUSION FADE (like legends/CanopyFade for the disc trees, done in the foliage shader) ===============
+-- Two screen-door cuts (4x4 ordered dither, no blending), both zero in the shadow pass (the dappled shade stays whole):
+--   * NEAR CUT: leaf pixels nearer the eye than CF_NEAR[1] x the eye-to-Wes distance go, thinning in up to CF_NEAR[2] x
+--     (a crown between the high camera and the walk never fills the view - TREES-2 run a1, lq15_grove);
+--   * WES CUT: inside an ellipse round Wes's screen silhouette and IN FRONT of him (window depth): leaves lose up to
+--     CF_LEVEL of their pixels, bark CF_BARK (thinned, never gone) - a tree hiding Wes shows him.
+M.CF_ON = true
+M.CF_NEAR = { 0.6, 0.92 } -- (run t2 sweep: 0.5..1.05 near-identical in the forest rooms; the bubble below does the forest work)
+M.CF_LEVEL = 0.72
+M.CF_BARK = 0.45
+M.FAST = true -- cptrees3: per-frame caches in drawActor (preset check, jittered viewProj, light / look uniforms only on a change)
+M._look = setmetatable({}, { __mode = "k" })
+M.CANOPY_ROOMS = true -- cptrees3: the LEGENDS forest rooms (ground.canopyFade) convert too (the fade above replaces CanopyFade's)
+M.CF_DECL = [[
+uniform vec4 cfA; uniform vec3 cfW; uniform vec2 cfR; uniform vec3 cfB; // cptrees3: (leaf, bark level, near r0, r1), Wes px + depth, radii, bubble (rx, ry, level)
+float cfB2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+bool cfCut(vec2 sc, bool bark) {
+  float lvl = 0.0;
+  if (cfA.w > 0.0) { lvl = (bark ? 0.85 : 1.0) * (1.0 - clamp((length(eye - vW) - cfA.z) / max(cfA.w - cfA.z, 1.0), 0.0, 1.0)); }
+  float el = bark ? cfA.y : cfA.x;
+  if (el > 0.0 && gl_FragCoord.z < cfW.z) {
+    vec2 d = (sc - cfW.xy) / max(cfR, vec2(1.0)); float e = dot(d, d);
+    lvl = max(lvl, el * clamp((2.25 - e) / 1.25, 0.0, 1.0));
+    if (cfB.z > 0.0) { vec2 q = (sc - cfW.xy) / max(cfB.xy, vec2(1.0)); lvl = max(lvl, (bark ? 0.8 : 1.0) * cfB.z * clamp((1.0 - dot(q, q)) / 0.6, 0.0, 1.0)); } // (limbs crossing over Wes thin too, a little less)
+  }
+  if (lvl <= 0.0) { return false; }
+  float b = cfB2(0.5 * sc) * 0.25 + cfB2(sc);
+  return b < lvl;
+}
+]]
+local CF_ZERO = { 0, 0, 0, 0 }
+local function eyeOfView(v) -- (the eye of a row-major view: rotation + translation; same as eyeOf below)
+  return { -(v[1] * v[4] + v[5] * v[8] + v[9] * v[12]), -(v[2] * v[4] + v[6] * v[8] + v[10] * v[12]), -(v[3] * v[4] + v[7] * v[8] + v[11] * v[12]) }
+end
+-- the cut's uniforms for this frame: cfA, cfW, cfR (zeros = off). f = the field, vp / view = the frame's matrices, W / H = target px
+-- 4th result: the forest BUBBLE (ground.canopyFade rooms: tall disc pines all round the walk) - leaf pixels in front of Wes within
+-- CF_BUBBLE x the target height of him thin by up to CF_BUBBLE_LEVEL (full inside 40 % of the radius); { 0, 0, 0 } elsewhere
+M.CF_BUBBLE = 0.4        -- (run t3 sweep 0.26/0.8 .. 0.44/0.92: the wider one reads the walk best)
+M.CF_BUBBLE_LEVEL = 0.9
+local CF_NOB = { 0, 0, 0 }
+function M.cfFor(f, vp, view, W, H, shadow)
+  if shadow or not M.CF_ON then return CF_ZERO, { 0, 0, 0 }, { 1, 1 }, CF_NOB end
+  local p = f and f.player
+  if not (p and p.x and type(vp) == "table" and type(view) == "table") then return CF_ZERO, { 0, 0, 0 }, { 1, 1 }, CF_NOB end
+  local gr = f.rec and f.rec.plusRoom and f.rec.plusRoom.ground
+  local bub = CF_NOB
+  if gr and gr.canopyFade and H then local r = H * M.CF_BUBBLE; bub = { r, r, M.CF_BUBBLE_LEVEL } end
+  local CFd = require("src.colosseum.plus.legends.CanopyFade")
+  local wes, rad = CFd.silhouette(vp, { x = p.x, y = p.y or 0, z = p.z }, W, H)
+  local e = eyeOfView(view)
+  local dw = sqrt((e[1] - p.x) ^ 2 + (e[2] - (p.y or 0) - 17) ^ 2 + (e[3] - p.z) ^ 2)
+  local a = { wes and M.CF_LEVEL or 0, wes and M.CF_BARK or 0, dw * M.CF_NEAR[1], dw * M.CF_NEAR[2] }
+  return a, wes or { 0, 0, 0 }, rad or { 1, 1 }, wes and bub or CF_NOB
+end
+
 -- ==== the shader: CpcFoliage's source + linear fog + the next-gen targets ==================================================
 M.shaders = {}
 function M.source(mrt)
@@ -425,10 +536,18 @@ function M.source(mrt)
   src, n = src:gsub("float f = 1%.0 %- exp%(%-fogDen %* length%(eye %- vW%)%);",
     "float f = fogLin.z > 0.5 ? clamp((length(eye - vW) - fogLin.x) / max(fogLin.y - fogLin.x, 0.001), 0.0, 1.0) : 1.0 - exp(-fogDen * length(eye - vW));", 1)
   if n ~= 1 then return nil, "no fog line" end
-  src, n = src:gsub("uniform float trans; uniform float clipY;", "uniform float trans; uniform float clipY; uniform vec3 fogLin; uniform mat4 viewM; uniform float bright;", 1)
+  src, n = src:gsub("uniform float trans; uniform float clipY;", "uniform float trans; uniform float clipY; uniform vec3 fogLin; uniform mat4 viewM; uniform float bright; uniform vec3 leafTint; uniform float leafSat;", 1)
   if n ~= 1 then return nil, "no pixel uniforms" end
+  -- cptrees2: per-species leaf tint / saturation (bark untouched)
+  src, n = src:gsub("vec3 base = t%.rgb %* vC%.rgb;", "vec3 base = t.rgb * vC.rgb; if (vBark < 0.5) { base *= leafTint; base = mix(vec3(dot(base, vec3(0.299, 0.587, 0.114))), base, leafSat); }", 1)
+  if n ~= 1 then return nil, "no base colour" end
   src, n = src:gsub("vec3 col = base %* %(amb %+ sunCol %* wrap %+ pl%);", "vec3 col = base * (amb + sunCol * wrap + pl) * bright;", 1)
   if n ~= 1 then return nil, "no light sum" end
+  -- cptrees3: the camera-occlusion screen door (M.CF_DECL) right after the alpha cut
+  src, n = src:gsub("vec4 effect%(vec4 colour, Image tex, vec2 uv, vec2 sc%) {", function(s) return M.CF_DECL .. s end, 1)
+  if n ~= 1 then return nil, "no effect() (cf)" end
+  src, n = src:gsub("if %(t%.a < 0%.42%) discard;", function(s) return s .. "\n  if (cfCut(sc, vBark > 0.5)) discard;" end, 1)
+  if n ~= 1 then return nil, "no alpha cut (cf)" end
   if not mrt then return src end
   src, n = src:gsub("vec4 effect%(vec4 colour, Image tex, vec2 uv, vec2 sc%) {", "vec4 baseFx(vec4 colour, Image tex, vec2 uv, vec2 sc) {", 1)
   if n ~= 1 then return nil, "no effect()" end
@@ -517,12 +636,31 @@ M.boxHeight = boxHeight
 function M.attach(f, a, ref, id)
   if not M.ON or type(a) ~= "table" then return false end
   local spec = M.SPECIES[tostring(ref)]
+  local disc = false
+  if not spec and M.DISC_REF and not a.roadDecor then -- cptrees2: a disc tree a C+ room places
+    local g = f and f.rec and f.rec.plusRoom and f.rec.plusRoom.ground
+    -- (a LEGENDS forest room - ground.canopyFade - keeps the disc trees: legends/CanopyFade thins them where they hide Wes;
+    -- a leaf-card crown there would cover the high camera's view - run a1, lq15_grove)
+    if M.CANOPY_ROOMS or not (g and g.canopyFade) then spec = M.DISC_SPECIES[tostring(ref)]; disc = spec ~= nil end -- cptrees3: M.CANOPY_ROOMS (the shader's occlusion fade)
+  end
+  if not spec and M.MARKS[tostring(ref)] then -- cptrees2: a felling ribbon fits its leaf-card tree's trunk
+    a.cpMark = M.MARKS[tostring(ref)]
+    rawset(a, "draw", M.drawMark)
+    return true
+  end
   if not spec then return false end
   local h = boxHeight(a.m)
   if not h or h < spec.h * 0.4 or h > spec.h * 2.6 then h = spec.h end -- (a stray box: the species' own height)
   local hs = hash(tostring(id or "") .. ref .. tostring(a.x) .. tostring(a.z))
   a.cpTree = { ref = ref, sp = spec.sp, light = spec.light, f = f, h = h * (0.9 + (hs % 1000) / 1000 * 0.24), var = M.VARIANTS[1 + hs % #M.VARIANTS],
     phase = (hs % 6283) / 1000, tier = "far", room = f and f.rec }
+  if disc then -- cptrees2: a disc tree keeps its footprint: the crown's x / z fitted to the piece's box (no wider than it was)
+    local info = a.m and a.m.piece and a.m.piece.info
+    local b0, b1 = info and info.bmin, info and info.bmax
+    local half = (type(b0) == "table" and type(b1) == "table" and b1[1] and b0[1]) and max(b1[1] - b0[1], b1[3] - b0[3]) * 0.5 or nil
+    local crown = (M.CROWN[spec.sp] or 40) * a.cpTree.h / 100
+    a.cpTree.wk = half and max(0.5, min(1, half / max(1, crown))) or 1
+  end
   a.noMerge = true
   rawset(a, "draw", M.drawActor)
   M.live[a] = a.cpTree
@@ -571,7 +709,91 @@ local function lightOf(a, st)
     local k = (col[1] + col[2] + col[3]) / 3 / 0.9
     at = { M.DEF.ambTop[1] * k, M.DEF.ambTop[2] * k, M.DEF.ambTop[3] * k }; ab = { M.DEF.ambBot[1] * k, M.DEF.ambBot[2] * k, M.DEF.ambBot[3] * k }
   end
+  -- cptrees2 NIGHT: the room's night (lights/NightLights: the road / outdoor-area clock) - the road's night prop set as the other
+  -- pieces get it, else the day light dimmed like the characters (NightLights.CHAR_DIM by the night factor)
+  local NL = package.loaded["src.colosseum.plus.lights.NightLights"]
+  local cur = NL and NL.cur
+  if cur and a.cpTree and cur.f == a.cpTree.f and (cur.k or 0) > 0.001 then
+    local set = cur.propSetO or cur.propSet
+    if set and set.inf and set.inf[1] then
+      local l = set.inf[1]
+      dir = norm({ l[1], l[2], l[3] }); col = { l[4], l[5], l[6] }
+      local am = set.amb
+      if am then at = { am[1] * 1.05 + 0.02, am[2] * 1.05 + 0.025, am[3] * 1.05 + 0.04 }; ab = { am[1] * 0.6, am[2] * 0.58, am[3] * 0.6 } end
+    else
+      local d, k = NL.CHAR_DIM or { 0.4, 0.45, 0.62 }, cur.k
+      local m1, m2, m3 = 1 + (d[1] - 1) * k, 1 + (d[2] - 1) * k, 1 + (d[3] - 1) * k
+      col = { col[1] * m1, col[2] * m2, col[3] * m3 }; at = { at[1] * m1, at[2] * m2, at[3] * m3 }; ab = { ab[1] * m1, ab[2] * m2, ab[3] * m3 }
+    end
+  end
   return dir, col, at, ab
+end
+M.lightOf = lightOf -- cptrees2 (tests)
+-- cptrees2: the night's lamp lights near a tree (NightLights' selected point lights, up to 4 within reach) -> pp, pc | nil
+local ZP, ZC = { { 0, -9999, 0 }, { 0, -9999, 0 }, { 0, -9999, 0 }, { 0, -9999, 0 } }, { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
+M.LAMP_REACH = 260
+function M.lampsNear(a)
+  local NL = package.loaded["src.colosseum.plus.lights.NightLights"]
+  local cur = NL and NL.cur
+  if not (cur and a.cpTree and cur.f == a.cpTree.f and cur.pts and #cur.pts > 0 and (cur.k or 0) > 0.001) then return nil end
+  local pp, pc, n = nil, nil, 0
+  local R2 = M.LAMP_REACH * M.LAMP_REACH
+  for _, p in ipairs(cur.pts) do
+    if n < 4 and p[1] and (p[1] - a.x) ^ 2 + (p[3] - a.z) ^ 2 < R2 then
+      if not pp then pp, pc = { ZP[1], ZP[2], ZP[3], ZP[4] }, { ZC[1], ZC[2], ZC[3], ZC[4] } end
+      n = n + 1
+      pp[n] = { p[1], p[2], p[3] }; pc[n] = { p[4] * 1.6, p[5] * 1.6, p[6] * 1.6 }
+    end
+  end
+  return pp, pc
+end
+
+-- cptrees2: a felling ribbon (outbuild3.mark_*) drawn with its x / z fitted to its tree's leaf-card trunk at the band's height
+local function hostOf(a)
+  local h = a.cpMarkHost
+  if h and M.live[h] then return h end
+  a.cpMarkHost = nil
+  local best, bd
+  for t in pairs(M.live) do
+    local d = (t.x - a.x) ^ 2 + (t.z - a.z) ^ 2
+    if d < 4 and (not bd or d < bd) then best, bd = t, d end
+  end
+  a.cpMarkHost = best
+  return best
+end
+M.TRUNK = { oak = { r = 4.6, top = 33, taper = 0.35 }, pine = { r = 3.4, top = 102, taper = 0.92, add = 0.12 }, snowpine = { r = 3.4, top = 102, taper = 0.92, add = 0.12 } }
+-- the band's x / z scale for its host tree (1 = unchanged)
+function M.markScale(a, host)
+  local st = host and host.cpTree
+  local T = st and M.TRUNK[st.sp]
+  local mk = a.cpMark
+  if not (T and mk) then return 1 end
+  local fm
+  for _, tier in ipairs({ "mid", "hero", "far" }) do local c = M.cache[st.sp .. "_" .. tier .. "_" .. st.var .. (st.light and "L" or "")]; if c then fm = c; break end end
+  local ymax = fm and fm.ymax or (st.sp == "oak" and 96 or 104)
+  local s = st.h / ymax
+  local yl = mk.y / max(1e-3, s)
+  local t = min(1, max(0, yl / T.top))
+  local rw = (T.r * (1 - T.taper * t) + (T.add or 0)) * s
+  return max(0.35, min(2.5, (rw * 1.1 + 0.12) / mk.r))
+end
+function M.drawMark(a, vp, view, opts)
+  local A = require("src.colosseum.field.FieldActor")
+  local host = M.ON and hostOf(a)
+  if not host then return A.draw(a, vp, view, opts) end
+  local k = M.markScale(a, host)
+  if abs(k - 1) < 0.02 then return A.draw(a, vp, view, opts) end
+  local own = rawget(a, "world")
+  local base = own or getmetatable(a) and getmetatable(a).__index and getmetatable(a).__index.world
+  if type(base) ~= "function" then return A.draw(a, vp, view, opts) end
+  rawset(a, "world", function(self)
+    local W = base(self)
+    return { W[1] * k, W[2], W[3] * k, W[4], W[5] * k, W[6], W[7] * k, W[8], W[9] * k, W[10], W[11] * k, W[12], W[13], W[14], W[15], W[16] }
+  end)
+  local ok, r = pcall(A.draw, a, vp, view, opts)
+  rawset(a, "world", own)
+  if not ok then error(r, 0) end
+  return r
 end
 
 function M.drawActor(a, vp, view, opts)
@@ -588,7 +810,11 @@ function M.drawActor(a, vp, view, opts)
   local tier = st.tier or "far"
   if shadow and tier == "far" then return 0 end -- (an impostor casts nothing: its cluster cards would cast squares; far trees sit past the cascades)
   if shadow and tier == "hero" then tier = "mid" end -- the shadow map: a hero casts its mid tier (a mid stays mid: the far cluster cards' quads would cast square shadows)
-  local low = M.isLow()
+  local low
+  if M.FAST then -- cptrees3: the preset check once per frame (pcall + Gfx.eff per tree before)
+    if M._lowF ~= fno then M._lowF = fno; M._low = M.isLow() end
+    low = M._low
+  else low = M.isLow() end
   local budget = (M.frameBuild or 0) < (low and M.BUILD_MS_LOW or M.BUILD_MS)
   local fm = M.meshFor(st.sp, tier, st.var, st.light, budget)
   if not fm and tier ~= "far" then fm = M.meshFor(st.sp, tier == "hero" and "mid" or "far", st.var, st.light, budget) end
@@ -602,6 +828,13 @@ function M.drawActor(a, vp, view, opts)
   local sx = sin(now * 0.55 + st.phase) * wamp + sin(now * 1.3 + st.phase * 2) * wamp * 0.35
   local sz = cos(now * 0.47 + st.phase * 1.7) * wamp * 0.6
   local model = { c * s, sx * s, sn * s, a.x, 0, s, 0, a.y or 0, -sn * s, sz * s, c * s, a.z, 0, 0, 0, 1 }
+  local wfn = rawget(a, "world") -- cptrees2: an actor's own world (the outpost's felling nodes shrink / shake as they are worked)
+  if type(wfn) == "function" then
+    local okW, W = pcall(wfn, a)
+    if okW and type(W) == "table" and W[16] then model = mul4(W, { s, sx * s, 0, 0, 0, s, 0, 0, 0, sz * s, s, 0, 0, 0, 0, 1 }) end
+  end
+  local wk = st.wk -- cptrees2: a disc tree's footprint fit (x / z)
+  if wk and wk ~= 1 then model[1], model[5], model[9], model[3], model[7], model[11] = model[1] * wk, model[5] * wk, model[9] * wk, model[3] * wk, model[7] * wk, model[11] * wk end
   -- cull (main pass): the trunk's middle against the frustum with a generous radius
   if not (opts and opts.noCull) then
     local cy = (a.y or 0) + st.h * 0.5
@@ -622,18 +855,49 @@ function M.drawActor(a, vp, view, opts)
   local sh = M.shader(kind)
   if not sh and kind ~= "plain" then kind, mrtSet = "plain", nil; sh = M.shader("plain") end
   if not sh then M.stats.fallback = M.stats.fallback + 1; return A.draw(a, vp, view, opts) end
-  local vpj = (fr and fr.jitter and not shadow) and mul4(fr.jitter, vp) or vp
+  local vpj
+  if M.FAST and fr and fr.jitter and not shadow then -- cptrees3: one jittered viewProj per frame (a new table per tree re-sent every uniform per tree)
+    if M._vpjV ~= vp or M._vpjJ ~= fr.jitter then M._vpjV, M._vpjJ, M._vpj = vp, fr.jitter, mul4(fr.jitter, vp) end
+    vpj = M._vpj
+  else vpj = (fr and fr.jitter and not shadow) and mul4(fr.jitter, vp) or vp end
+  local lref = a.m and a.m.rec and a.m.rec.lights
+  -- cptrees3 LAZY MRT: the frame's own model set (render/gfx/Gfx gfxperf3) - taken as a model draw takes it and left bound for the
+  -- next model draw; no push("all") / pop (both resolve the lazy set). Before: 3-4 framebuffer switches per tree (push resolve,
+  -- own set, pop, the next model's re-bind) - the phone cost of a dense tree room.
+  local lazy = M.FAST and mrtSet and Gfx.LAZY_MRT and Gfx.mrtKeep and Gfx._mrtPending and fr._mrtSet and #fr._mrtSet == #mrtSet and fr._mrtSet[1] == fr.scene
+  local saved
+  local keep = false
+  if lazy then -- (the set still bound since the last model draw, or the frame's scene canvas bound: else another pass's canvas - old path)
+    if Gfx._mrtPending() == fr then keep = true
+    else local c1 = g.getCanvas(); if c1 ~= fr.scene then lazy = false end end
+  end
   local ok, e = pcall(function()
-    g.push("all")
-    if mrtSet then g.setCanvas(mrtSet) end
+    if lazy then
+      if keep then Gfx.mrtKeep(nil); M.stats.lazyKeep = (M.stats.lazyKeep or 0) + 1
+      else g.setCanvas(fr._mrtSet); M.stats.lazyBind = (M.stats.lazyBind or 0) + 1 end
+      local cr, cg, cb, ca = g.getColor()
+      local bm, bam = g.getBlendMode()
+      local dm, dwr = g.getDepthMode()
+      saved = { g.getShader(), cr, cg, cb, ca, bm, bam, dm, dwr, g.getMeshCullMode() }
+    else
+      g.push("all")
+    end
+    if mrtSet and not lazy then g.setCanvas(mrtSet) end
     g.setShader(sh)
     g.setColor(1, 1, 1, 1)
     g.setBlendMode("alpha")
     g.setDepthMode("lequal", true)
     g.setMeshCullMode("none")
     local sk = sentKey[sh]
-    if not sk or sk.vp ~= vpj or sk.fno ~= fno or sk.a ~= (a.m and a.m.rec and a.m.rec.lights) then
-      sentKey[sh] = { vp = vpj, fno = fno, a = a.m and a.m.rec and a.m.rec.lights }
+    if M.FAST and sk and sk.vp == vpj and sk.fno == fno and sk.a ~= lref then -- cptrees3: only the light changed (another piece's light set)
+      sk.a = lref
+      local dir, col, at, ab = lightOf(a, fr)
+      send(sh, "sunDir", dir); send(sh, "sunCol", col); send(sh, "ambTop", at); send(sh, "ambBot", ab)
+      M.stats.lightSends = (M.stats.lightSends or 0) + 1
+    end
+    if not sk or sk.vp ~= vpj or sk.fno ~= fno or sk.a ~= lref then
+      M.stats.frameSends = (M.stats.frameSends or 0) + 1 -- cptrees3 (profiling)
+      sentKey[sh] = { vp = vpj, fno = fno, a = lref }
       sendMat(sh, "viewProj", vpj)
       send(sh, "flipY", (opts and opts.flipY) or -1)
       local dir, col, at, ab = lightOf(a, fr)
@@ -652,13 +916,34 @@ function M.drawActor(a, vp, view, opts)
       send(sh, "bright", M.BRIGHT)
       if view and kind ~= "plain" then sendMat(sh, "viewM", view) end
       send(sh, "time", now)
+      do -- cptrees3: the camera-occlusion cut (zero in the shadow pass)
+        local cvW, cvH
+        if mrtSet and fr.scene.getDimensions then cvW, cvH = fr.scene:getDimensions()
+        else local cv = g.getCanvas(); if type(cv) == "userdata" and cv.getDimensions then cvW, cvH = cv:getDimensions() else cvW, cvH = g.getDimensions() end end
+        local ca, cw, cr, cb = M.cfFor(st.f, vp, view, cvW, cvH, shadow)
+        send(sh, "cfA", ca); send(sh, "cfW", cw); send(sh, "cfR", cr); send(sh, "cfB", cb)
+        if ca[1] > 0 or ca[4] > 0 then M.stats.cfSends = (M.stats.cfSends or 0) + 1 end
+      end
     end
     sendMat(sh, "model", model)
+    local lk = M.LOOK[st.sp] or M.LOOK_DEF -- cptrees2: per-species leaf look + the night's lamps near this tree
+    if not M.FAST or M._look[sh] ~= lk then M._look[sh] = lk; send(sh, "leafTint", lk.tint); send(sh, "leafSat", lk.sat) end -- cptrees3: only on a change
+    local lp, lc = nil, nil
+    if not shadow then lp, lc = M.lampsNear(a) end
+    if lp then send(sh, "pPos", unpack(lp)); send(sh, "pCol", unpack(lc)); M.lampDirty = sh; M.stats.lamps = (M.stats.lamps or 0) + 1
+    elseif M.lampDirty == sh then send(sh, "pPos", unpack(ZP)); send(sh, "pCol", unpack(ZC)); M.lampDirty = nil end
     g.draw(fm.mesh)
-    g.pop()
+    if not lazy then g.pop() end
   end)
+  if lazy then -- cptrees3: the state back, the model set left bound (lazy) for the next model draw / the frame's resolve
+    if saved then
+      g.setShader(saved[1]); g.setColor(saved[2], saved[3], saved[4], saved[5]); g.setBlendMode(saved[6], saved[7])
+      g.setDepthMode(saved[8], saved[9]); g.setMeshCullMode(saved[10])
+    end
+    if not Gfx.mrtKeep(fr) and fr._oneSet then g.setCanvas(fr._oneSet) end -- (no lazy hooks installed: the scene-only set back now)
+  end
   if not ok then
-    pcall(g.pop)
+    if not lazy then pcall(g.pop) end
     M.stats.err = "draw: " .. tostring(e)
     M.stats.fallback = M.stats.fallback + 1
     st.failed = true

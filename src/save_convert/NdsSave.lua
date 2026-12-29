@@ -383,6 +383,52 @@ local BALL_NAMES = {
   QUICK_BALL = 15, CHERISH_BALL = 16,
 }
 
+-- -- savexp2: ball NAMES the port records that BALL_NAMES lacks. The Bug-Catching
+-- Contest (BattleState:bugContestBall, shared by Gen 2 and HGSS) sets lastBall
+-- "PARK_BALL" even where the contest ball is HGSS's Sport Ball (item 499, ball
+-- byte 24: HGSS's contest Pokemon are stored in a Sport Ball), so a contest
+-- catch exported as a Poke Ball. Only HGSS has the contest; elsewhere the name
+-- keeps the old Poke Ball fallback (Pal Park keeps the Gen 3 ball, never 500).
+-- NdsSave.SAVEXP2 = false brings back the old fallback.
+local SAVEXP2_BALLS = { -- savexp2
+  FAST_BALL = 492, LEVEL_BALL = 493, LURE_BALL = 494, HEAVY_BALL = 495, LOVE_BALL = 496,
+  FRIEND_BALL = 497, MOON_BALL = 498, SPORT_BALL = 499, DREAM_BALL = 576,
+}
+function NdsSave.ballNameId(v, ctx) -- savexp2
+  if NdsSave.SAVEXP2 == false or type(v) ~= "string" then return nil end
+  if v == "PARK_BALL" then return (ctx and ctx.gen == 4 and ctx.family == "hgss") and 499 or nil end
+  return SAVEXP2_BALLS[v]
+end
+
+-- -- savexp1: the port's bag / held / ball key "ITEM_nnn" -> the item id (the
+-- import side keys by number, the port by name; an export needs the number).
+-- NdsSave.SAVEXP1 = false brings back the old number-only reads.
+function NdsSave.itemNum(v)
+  if NdsSave.SAVEXP1 == false then return nil end
+  if type(v) == "number" then return v end
+  if type(v) ~= "string" then return nil end
+  local n = tonumber(v:match("^ITEM_(%d+)$"))
+  if n and n > 0 and n < 65536 then return n end
+  return nil
+end
+
+-- -- savexp1: the port's ribbon ids (src/ui/Gen4RibbonData.lua, the cartridge's
+-- RibbonData order) -> { record offset, bit }: 0x24 = Sinnoh ribbons I
+-- (Sinnoh Champ, then Ability .. Premier), 0x3C = the Hoenn ribbons (twenty
+-- contest ribbons, then Champion, Winning .. World), 0x60 = Sinnoh contest.
+-- Ribbons the port awards (Hall of Fame, Battle Tower) live only in
+-- mon.ribbons, so an export from ndsRaw alone left them off.
+function NdsSave.ribbonBit(id)
+  id = tonumber(id)
+  if not id or id < 0 or id > 79 or id % 1 ~= 0 then return nil end
+  if id == 0 then return 0x3C, 20 end
+  if id <= 20 then return 0x3C, id - 1 end
+  if id <= 31 then return 0x3C, id end
+  if id == 32 then return 0x24, 0 end
+  if id <= 52 then return 0x60, id - 33 end
+  return 0x24, id - 52
+end
+
 local STATUS_BITS = { PSN = 0x08, BRN = 0x10, FRZ = 0x20, PAR = 0x40, TOX = 0x80 }
 
 -- What the species record says its abilities are, as ids in slot order.
@@ -548,7 +594,9 @@ function NdsSave.encodeMon(mon, ctx, size)
   w32(0x00, pid)
   w16(0x04, 0)
   w16(0x08, species)
-  w16(0x0A, tonumber(mon.item or mon.heldItem) or 0)
+  -- -- savexp1: a held item given from the port's bag is its bag key "ITEM_nnn"
+  -- (tonumber gave nil -> the exported Pokemon held nothing)
+  w16(0x0A, tonumber(mon.item or mon.heldItem) or NdsSave.itemNum(mon.item or mon.heldItem) or 0)
   local otFull = tonumber(mon.otId) or tonumber(ctx.player.id) or 0
   local tid = otFull % 65536
   local sid = math.floor(otFull / 65536) % 65536
@@ -578,6 +626,19 @@ function NdsSave.encodeMon(mon, ctx, size)
   for i, k in ipairs(STAT_KEYS) do w8(0x17 + i, math.min(255, tonumber(evs[k]) or 0)) end
   local contest = mon.contest or {}
   for i, k in ipairs(CONTEST_KEYS) do w8(0x1D + i, tonumber(contest[k]) or t[0x1D + i]) end
+  -- -- savexp1: ribbons the port awarded (mon.ribbons[id] = true) are ADDED to
+  -- the record's own bits (never cleared: the base keeps every ribbon the
+  -- cartridge gave). Gen 4 only; Gen 5's ids are not this table.
+  if gen == 4 and NdsSave.SAVEXP1 ~= false and type(mon.ribbons) == "table" then
+    for id, on in pairs(mon.ribbons) do
+      local off, bit = NdsSave.ribbonBit(id)
+      if on and off then
+        local byte = off + math.floor(bit / 8)
+        local mask = 2 ^ (bit % 8)
+        if math.floor((t[byte] or 0) / mask) % 2 == 0 then t[byte] = (t[byte] or 0) + mask end
+      end
+    end
+  end
   -- moves
   for i = 1, 4 do
     local m = (mon.moves or {})[i]
@@ -652,7 +713,10 @@ function NdsSave.encodeMon(mon, ctx, size)
     if egg then w16(0x7E, egg) end
   end
   w8(0x82, tonumber(mon.pokerus or mon.gen4Pokerus) or t[0x82])
-  local ballId = tonumber(mon.ball) or BALL_NAMES[tostring(mon.ball or "")] or 4
+  -- -- savexp1: a Pokemon caught in the port records the thrown ball's bag key
+  -- ("ITEM_003"), which fell through to a Poke Ball on export
+  local ballId = tonumber(mon.ball) or BALL_NAMES[tostring(mon.ball or "")] or NdsSave.itemNum(mon.ball)
+    or NdsSave.ballNameId(mon.ball, ctx) or 4 -- savexp2: PARK_BALL / apricorn names
   local ballByte = itemToBall(ballId)
   if gen == 4 and ballByte >= 17 then
     w8(0x83, 4); w8(0x86, ballByte)

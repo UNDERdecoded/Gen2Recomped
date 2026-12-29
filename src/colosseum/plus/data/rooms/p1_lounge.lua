@@ -15,10 +15,11 @@ return {
   visual = "S2_bossroom_1",
   discColl = { ceiling = 20, translucentFloors = true }, -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him)
   title = "SNAGEM HIDEOUT LOUNGE",
+  music = 0x3FA, musicNight = 0x3D1, -- cpprofix1: the hideout's song by day, the night shift's at night (prologue/Prologue.roomMusic)
   -- (the user's bug "the upstairs floor is see through": the lounge's stairwell is a hole in the disc model with nothing
   -- drawn under it - the cutscene room never needed the flight below - so the camera looked through the floor into the
   -- clear colour; prologue/P1Backdrop's `well` builds the shaft, its landing and the steps down under the hole)
-  backdrop = { kind = "well", x0 = 16, z0 = -42, x1 = 40, z1 = -16, top = 0, depth = 30, steps = 7, axis = "x" , around = "auto" }, -- polish13: + the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
+  backdrop = { kind = "well", x0 = 16, z0 = -42, x1 = 40, z1 = -16, top = 0, depth = 30, steps = 7, axis = "x", fromLow = true, around = "auto" }, -- polish13: + the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
   entries = { { 8, 0, -40, 180 } },
   arrive = "p1.lounge_first", -- round 18: the room's first-sight scene (prologue/Prologue.tick starts it once the fade is in)
   doors = {

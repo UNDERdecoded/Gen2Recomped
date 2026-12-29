@@ -121,7 +121,8 @@ end
 
 local SOOT, BURN, ASH = { 0.07, 0.065, 0.07 }, { 0.17, 0.12, 0.1 }, { 0.42, 0.4, 0.4 }
 local INSIDE, WHITE2, GUN2 = { 0.045, 0.05, 0.06 }, { 0.8, 0.82, 0.87 }, { 0.17, 0.19, 0.23 }
-M.BREACH = { a = rad(112), r0 = 0.6 * R, r1 = 0.86 * R, ha = 0.17 }
+M.BREACH = { a = rad(104), r0 = 0.5 * R, r1 = 0.9 * R, ha = 0.25 }   -- cpsalv4: bigger + turned to the field camera (was a 112, r 0.6-0.86 R, ha 0.17)
+M.STEAM = { { 0.78, rad(60) }, { 0.93, rad(78) }, { 0.7, rad(25) } }   -- cpsalv4: punched holes that vent steam in bursts
 
 -- the crash damage (until HULL PLATING), in the ship's frame
 function M.buildDamage(Gfx, C, low)
@@ -135,43 +136,73 @@ function M.buildDamage(Gfx, C, low)
     local w = rnd(0.035, 0.1)   -- (d1: the 0.02..0.06 streaks barely read from the field camera)
     patch(g, r0, r1, a - w, a + w, ({ ASH, BURN, SOOT })[k % 3 + 1], 0, true, 0.6 + 0.05 * (k % 3), 3, 1)
   end
-  -- the breach: the hull torn open (dark inside), the ring frames and ribs across it, torn teeth round its edge, cables
+  -- cpsalv4 (SALVAGE-3B handoff: "a bigger, deeper breach facing the camera, smoke wisps until plating"): the breach is a torn
+  -- oval whose plating is peeled UP and OUT into jagged petals. The hull is the cutscenes' mesh and stays whole, so the hole's
+  -- depth is built upward: petal outsides (white root -> sooted tip), scorched inner walls falling to a near-black floor, the
+  -- ring frames + deck beams across it (some snapped and bent up), embers glowing inside, cables sagging in. Smoke / steam /
+  -- sparks rise from it in M.tick. (cpsalv3b: a flat dark patch, frames under the shell, small teeth round a sector)
   local B = M.BREACH
-  patch(g, B.r0, B.r1, B.a - B.ha, B.a + B.ha, INSIDE, 0, true, 0.45, 3, 5)
-  for _, rr in ipairs({ B.r0 + 12, (B.r0 + B.r1) / 2, B.r1 - 12 }) do -- ring frames (arcs of beams)
-    local n = low and 4 or 7
+  local rc, hr = (B.r0 + B.r1) / 2, (B.r1 - B.r0) / 2
+  local N = low and 18 or 34
+  local outline = {}
+  for i = 0, N - 1 do
+    local t = i / N * 2 * pi
+    local j = 1 + rnd(-0.16, 0.16) + 0.1 * sin(t * 3 + 1.3)
+    local tall = (i % 2 == 0) and rnd(7, 15) or rnd(2, 6)
+    outline[i + 1] = { r = rc + cos(t) * hr * j, a = B.a + sin(t) * B.ha * j, t = t, h = tall, L = tall * rnd(0.5, 0.9) }
+  end
+  local function quadc(a, b, c, d, ca, cb, cc, cd, e)   -- a quad with a colour per corner (Geo:quad = tri A B C + tri A C D)
+    g:quad(a, b, c, d, ca, e)
+    local v, n = g.v, #g.v
+    local cols = { ca, cb, cc, ca, cc, cd }
+    for q = 1, 6 do local vv, cq = v[n - 6 + q], cols[q]; vv[7], vv[8], vv[9] = cq[1], cq[2], cq[3] end
+  end
+  local FLOOR, EMBER = { 0.02, 0.022, 0.026 }, { 1.0, 0.42, 0.1 }
+  for _, o in ipairs(outline) do
+    local dR, dA = cos(o.t), sin(o.t)                          -- outward in (r, a)
+    o.B = P(o.r, o.a, true, 0.5)                               -- the root on the shell
+    o.T = P(o.r + dR * o.L, o.a + dA * o.L / o.r, true, 0.5 + o.h)   -- the torn tip, up and out
+    o.F = P(rc + (o.r - rc) * 0.86, B.a + (o.a - B.a) * 0.86, true, 1.0)   -- the inner wall's foot (over the scorch fans' 0.6-0.7)
+  end
+  local Cc = P(rc, B.a, true, 1.0)
+  for i = 1, N do
+    local o, q = outline[i], outline[i % N + 1]
+    local tip = (i % 3 == 0) and WHITE2 or ASH
+    quadc(o.B, q.B, q.T, o.T, WHITE2, WHITE2, i % 2 == 0 and BURN or tip, i % 2 == 0 and tip or BURN, 0)   -- the peeled petal
+    quadc(o.T, q.T, q.F, o.F, BURN, BURN, INSIDE, INSIDE, 0)                                              -- scorched inner wall
+    g:tri(o.F, q.F, Cc, FLOOR, 0, { 0, 1, 0 })                                                            -- the dark floor
+  end
+  for fi, rr in ipairs({ rc - hr * 0.55, rc, rc + hr * 0.55 }) do -- ring frames across the hole (some snapped, bent up)
+    local n = low and 5 or 9
+    local span = B.ha * 0.85 * sqrt(max(0, 1 - ((rr - rc) / hr) ^ 2))
     for i = 0, n - 1 do
-      local a0 = B.a - B.ha * 0.95 + 2 * B.ha * 0.95 * i / n
-      local a1 = B.a - B.ha * 0.95 + 2 * B.ha * 0.95 * (i + 1) / n
-      beam(g, P(rr, a0, true, -1.5), P(rr, a1, true, -1.5), 3.2, i % 2 == 0 and C.gunmetal or GUN2, 0)
+      local a0 = B.a - span + 2 * span * i / n
+      local a1 = B.a - span + 2 * span * (i + 1) / n
+      if rnd() > 0.22 then beam(g, P(rr, a0, true, 2.5 + fi), P(rr, a1, true, 2.5 + fi), 3.0, i % 2 == 0 and C.gunmetal or GUN2, 0)
+      else beam(g, P(rr, a0, true, 2.5 + fi), P(rr + rnd(-6, 6), a0 + (a1 - a0) * 0.6, true, 2.5 + fi + rnd(6, 12)), 2.6, GUN2, 0) end
     end
   end
-  for i = 0, low and 3 or 6 do -- radial ribs
-    local a = B.a - B.ha * 0.85 + 2 * B.ha * 0.85 * i / (low and 3 or 6)
-    beam(g, P(B.r0 + 2, a, true, -1), P(B.r1 - 2, a, true, -1), 2.6, C.gunmetal, 0)
+  for i = 0, low and 3 or 6 do -- deck beams (radial) over the floor
+    local u = i / (low and 3 or 6)
+    local a = B.a - B.ha * 0.75 + 2 * B.ha * 0.75 * u
+    local wr = hr * 0.85 * sqrt(max(0.05, 1 - (2 * u - 1) ^ 2))
+    beam(g, P(rc - wr, a, true, 1.6), P(rc + wr, a, true, 1.6), 2.4, C.gunmetal, 0)
   end
-  for i = 0, low and 10 or 22 do -- torn teeth round the hole, bent up and out
-    local u = i / (low and 10 or 22)
-    local a, r, outA, outR
-    local side = i % 4
-    if side == 0 then a, r, outA, outR = B.a - B.ha + 2 * B.ha * u, B.r0, 0, -1
-    elseif side == 1 then a, r, outA, outR = B.a - B.ha + 2 * B.ha * u, B.r1, 0, 1
-    elseif side == 2 then a, r, outA, outR = B.a - B.ha, B.r0 + (B.r1 - B.r0) * u, -1, 0
-    else a, r, outA, outR = B.a + B.ha, B.r0 + (B.r1 - B.r0) * u, 1, 0 end
-    local p1, p2 = P(r, a - 0.012, true, 0.5), P(r, a + 0.012, true, 0.5)
-    local m = { (p1[1] + p2[1]) / 2, (p1[2] + p2[2]) / 2, (p1[3] + p2[3]) / 2 }
-    local L = rnd(5, 13)
-    local tip = { m[1] + (cos(a) * outR - sin(a) * outA) * L, m[2] + rnd(2, 8), m[3] + (sin(a) * outR + cos(a) * outA) * L }
-    g:tri(p1, p2, tip, i % 2 == 0 and WHITE2 or SOOT, 0)
+  for i = 1, low and 6 or 14 do -- embers glowing in the dark (emissive)
+    local c = P(rc + rnd(-0.6, 0.6) * hr, B.a + rnd(-0.6, 0.6) * B.ha, true, 1.3)
+    local s, q0 = rnd(1.5, 4), rnd(0, pi)
+    g:quad({ c[1] + cos(q0) * s, c[2], c[3] + sin(q0) * s }, { c[1] + cos(q0 + 2) * s, c[2], c[3] + sin(q0 + 2) * s },
+      { c[1] + cos(q0 + 3.4) * s * 0.7, c[2] + 0.3, c[3] + sin(q0 + 3.4) * s * 0.7 }, { c[1] + cos(q0 + 4.6) * s, c[2], c[3] + sin(q0 + 4.6) * s },
+      i % 3 == 0 and { 1.0, 0.7, 0.25 } or EMBER, 1)
   end
-  for i = 0, low and 2 or 4 do -- cable bundles hanging into the hole
-    local a = B.a - B.ha * 0.6 + B.ha * 1.2 * i / 4
-    local p = P(B.r0 + 20 + i * 9, a, true, -1)
-    local q = { p[1], p[2] - rnd(14, 26), p[3] }
-    beam(g, p, q, 1.1, i % 2 == 0 and { 0.12, 0.12, 0.13 } or { 0.75, 0.2, 0.15 }, 0)
+  for i = 0, low and 2 or 5 do -- cable bundles from the torn rim, sagging into the hole
+    local o = outline[1 + (i * 5) % N]
+    local mid = { (o.T[1] + Cc[1]) / 2, Cc[2] + 1.5, (o.T[3] + Cc[3]) / 2 }
+    local col = i % 2 == 0 and { 0.12, 0.12, 0.13 } or { 0.75, 0.2, 0.15 }
+    beam(g, o.T, mid, 1.1, col, 0); beam(g, mid, { mid[1] + rnd(-6, 6), mid[2] + 0.5, mid[3] + rnd(-6, 6) }, 1.1, col, 0)
   end
-  -- punched holes: a dark disc with bent-in petals
-  for _, h in ipairs({ { 0.78, rad(60), 9 }, { 0.9, rad(140), 7 }, { 0.5, rad(80), 10 }, { 0.7, rad(25), 6 }, { 0.88, rad(95), 8 }, { 0.45, rad(150), 7 } }) do
+  -- punched holes: a dark disc with bent-in petals (cpsalv4: the two inside the wider breach moved: 0.88/95 -> 0.93/78)
+  for _, h in ipairs({ { 0.78, rad(60), 9 }, { 0.9, rad(140), 7 }, { 0.5, rad(80), 10 }, { 0.7, rad(25), 6 }, { 0.93, rad(78), 8 }, { 0.45, rad(150), 7 } }) do
     local r, a, s = h[1] * R, h[2], h[3]
     local c = P(r, a, true, 0.7)
     local n = low and 6 or 9
@@ -186,7 +217,8 @@ function M.buildDamage(Gfx, C, low)
     end
   end
   -- buckled plates lifted off the shell, hanging by a corner
-  for _, b in ipairs({ { 0.74, rad(98), 0.5 }, { 0.82, rad(128), -0.45 }, { 0.68, rad(70), 0.6 }, { 0.93, rad(45), -0.35 } }) do
+  -- cpsalv4: the first was 0.74/98 (inside the wider breach)
+  for _, b in ipairs({ { 0.66, rad(132), 0.5 }, { 0.82, rad(128), -0.45 }, { 0.68, rad(70), 0.6 }, { 0.93, rad(45), -0.35 } }) do
     local r, a = b[1] * R, b[2]
     local p = P(r, a, true, 4)
     plate(g, p, 20, 13, 1.0, a, b[3], WHITE2, 0)
@@ -504,6 +536,43 @@ function M.tick(session, f, dt)
       local rr = cr.Rh + 6
       Gfx.emit(pool, { pos = { (st.sa.x or 0) + cos(a) * rr, (cr.H or 300) - 2, (st.sa.z or 0) + sin(a) * rr }, vel = { 0, -6, 0 }, grav = 40, life = 4,
         size = 1.0, col = { 0.78, 0.62, 0.44, 0.7 } })
+    end
+  end
+  -- cpsalv4: until HULL PLATING the breach smokes (both presets; fewer on low), two punched holes vent steam in bursts and the
+  -- torn wiring throws a short spray of sparks now and then (high only for steam)
+  local plated = M.FIT_ALL ~= nil and M.FIT_ALL or M.fitted(st.store, "plating")
+  M.stats.smoke = (pool and L and L.dmg and not plated and not M.NO_FX) and true or false
+  if M.stats.smoke then
+    local rnd01 = love.math.random
+    local model = st.model or M.model(st.sa); st.model = model
+    local B, d = M.BREACH, dt or 0
+    st.smoke = (st.smoke or 0) + d * (st.low and 2.2 or 5)
+    while st.smoke >= 1 do
+      st.smoke = st.smoke - 1
+      local p = M.apply(model, P((B.r0 + B.r1) / 2 + (rnd01() - 0.5) * (B.r1 - B.r0) * 0.6, B.a + (rnd01() - 0.5) * B.ha * 1.2, true, 3))
+      local g0 = 0.16 + rnd01() * 0.14
+      Gfx.emit(pool, { pos = p, vel = { 3 + rnd01() * 3, 9 + rnd01() * 7, (rnd01() - 0.5) * 3 }, drag = 0.25, life = 7 + rnd01() * 4,
+        size = 5 + rnd01() * 4, grow = 3.2, fadeIn = 0.8, spin = (rnd01() - 0.5) * 0.6, col = { g0, g0 * 0.95, g0 * 0.92, st.low and 0.42 or 0.34 } })
+    end
+    st.steamT = (st.steamT or 0) + d
+    if not st.low and (st.steamT % 3.4) < 0.9 then
+      st.steam = (st.steam or 0) + d * 10
+      while st.steam >= 1 do
+        st.steam = st.steam - 1
+        local h = M.STEAM[1 + floor(rnd01() * #M.STEAM)]
+        local p = M.apply(model, P(h[1] * R, h[2], true, 1))
+        Gfx.emit(pool, { pos = p, vel = { (rnd01() - 0.5) * 4, 16 + rnd01() * 8, 4 + rnd01() * 4 }, drag = 1.2, life = 1.6 + rnd01() * 0.8, size = 2.0, grow = 3.5,
+          col = { 0.92, 0.93, 0.95, 0.4 } })
+      end
+    end
+    st.sparkT = (st.sparkT or 1) - d
+    if st.sparkT <= 0 then
+      st.sparkT = 1.5 + rnd01() * 3
+      local c = M.apply(model, P(B.r0 + (B.r1 - B.r0) * 0.35, B.a + B.ha * 0.4, true, 8))
+      for _ = 1, st.low and 4 or 10 do
+        Gfx.emit(pool, { pos = { c[1], c[2], c[3] }, vel = { (rnd01() - 0.5) * 30, 14 + rnd01() * 20, (rnd01() - 0.5) * 30 }, grav = 60, life = 0.5 + rnd01() * 0.5,
+          size = 0.6, stretch = 2.2, add = true, col = { 1.0, 0.8, 0.4, 1 } })
+      end
     end
   end
   if pool then Gfx.step(pool, dt or 0); M.stats.particles = #pool.list end

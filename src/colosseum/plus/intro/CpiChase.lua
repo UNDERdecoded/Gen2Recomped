@@ -30,6 +30,8 @@ local Land = require("src.colosseum.plus.intro.CpiBeastLand")
 local Water = require("src.colosseum.plus.intro.CpiWater")
 local Anime = require("src.colosseum.plus.intro.CpiAnime")
 local Sh4 = require("src.colosseum.plus.intro.CpiShots4")
+local Gait = require("src.colosseum.plus.intro.CpcGait") -- cpgait1: distance-driven stride, walk / trot / gallop
+local Clips = require("src.colosseum.plus.intro.CpcClips") -- cpgait2: the beasts' authored walk / trot / gallop clips
 local Craft = require("src.colosseum.plus.intro.CpiCraft") -- cpintro12: the hunter craft models (CpiCraft.USE = false -> the code-built ones below)
 local M = {}
 local sin, cos, pi, min, max, abs, sqrt, floor = math.sin, math.cos, math.pi, math.min, math.max, math.abs, math.sqrt, math.floor
@@ -139,19 +141,29 @@ function M.state(S, who, lt, land)
   local P, G = M.PATH[who], M.GAIT[who]
   local x, z, fx, fz, sp = track(P, lt)
   local m = S.mem
-  if not m.chT or lt < m.chT then m.chT, m.chPh = 0, 0 end
+  local H = Sh4.H[who] or 12 -- cpgait1: the stride by distance (no skating) + walk / trot / gallop by speed (CpcGait)
+  local GOn = not Gait.OFF
+  if not m.chT or lt < m.chT then m.chT, m.chPh = 0, 0; m.chG = GOn and Gait.fresh(who, H, select(5, track(P, 0))) or nil end
   local t = m.chT
   while t < lt do
     local h = min(1 / 60, lt - t)
     local _, _, _, _, s2 = track(P, t)
-    m.chPh = m.chPh + h * G.hz * (0.35 + 0.65 * min(1, s2 / G.vfull))
+    if GOn and m.chG then Gait.advance(m.chG, h, s2, who, H, G.reach); m.chPh = m.chG.ph
+    else m.chPh = m.chPh + h * G.hz * (0.35 + 0.65 * min(1, s2 / G.vfull)) end
     t = t + h
   end
   m.chT = lt
   local _, _, ax, az = track(P, lt - 0.12)
   local _, _, bx, bz = track(P, lt + 0.12)
   local turn = (az * bx - ax * bz) / 0.24
-  return { pos = { x, land and land(x, z) or 0, z }, fwd = { fx, 0, fz }, sp = sp, k = min(1, sp / G.vfull), ph = m.chPh, turn = turn }
+  if GOn and sp > 1 then -- cpgait1: the body turns ahead of the path (the facing leads ~0.2 s)
+    local lx, lz = at(P, lt + 0.2)
+    local dx, dz = lx - x, lz - z
+    local dl = sqrt(dx * dx + dz * dz)
+    if dl > 1 then fx, fz = fx * 0.6 + dx / dl * 0.4, fz * 0.6 + dz / dl * 0.4; local l = sqrt(fx * fx + fz * fz); fx, fz = fx / l, fz / l end
+  end
+  local g = m.chG
+  return { pos = { x, land and land(x, z) or 0, z }, fwd = { fx, 0, fz }, sp = sp, k = (GOn and g) and g.w or min(1, sp / G.vfull), ph = m.chPh, turn = turn, g = g and g.u or nil, go = g and g.go or nil } -- cpgait1: k = the eased gait weight, g = 0 walk .. 2 gallop (cpgait4: go = the start clip's phase)
 end
 
 -- ---- the gallop (CpiRig ops over the idle clip) ------------------------------------------------------------------------------
@@ -164,30 +176,59 @@ function M.gait(who, ph, k, o)
   local j = o.jump and sin(min(1, max(0, o.jump)) * pi) or 0
   local br = o.brake or 0
   local w = max(k, j, br)
+  -- cpgait4: the authored STOP (skid) clip under the brake (phase o.brakeQ, else the brake itself) and the START clip
+  -- (o.go 0..1: gather + push-off) where the species has them (CpcClips.quadT)
+  local sq = (br > 0 and not Gait.OFF) and Clips.quadT(who, "stop", o.brakeQ or br) or nil
+  local sw = sq and min(1, 4 * br) or 0
+  local gq = (o.go and not sq and not Gait.OFF) and Clips.quadT(who, "start", o.go) or nil
+  local gw = gq and (Gait.smooth(0, 0.08, o.go) * (1 - Gait.smooth(0.6, 1, o.go))) or 0
+  w = max(w, gw)
   if w < 0.02 then return fx end
+  local row = (o.g and not Gait.OFF) and Gait.quadRow(o.g) or nil -- cpgait1: walk / trot / gallop footfalls, linear stance (no skating)
+  local cq, _, cReach = nil, nil, nil
+  if o.g then cq, _, cReach = Clips.quad(who, ph, o.g, max(-1, min(1, (o.turn or 0) / 1.2)) * k) end -- cpgait2: the authored walk / trot / gallop clips
   for _, L in ipairs(M.LEGS) do
     local part, off = L[1], L[2]
     local a = 2 * pi * (ph + off)
     local zr, fold = sin(a) * G.reach, G.fold * max(0, cos(a))
+    if row then local zq, lq = Gait.quadLeg(part, ph, row); zr, fold = Gait.quadTan(zq, G.reach * row.reach), G.fold * row.fold * lq end
+    if cq and cq[part .. ".z"] then zr, fold = Gait.quadTan(cq[part .. ".z"], G.reach * cReach), G.fold * max(0, cq[part .. ".fold"] or 0) end -- cpgait2
     local fore = part:sub(1, 4) == "fore"
     local dz, dy = zr, -1
     if j > 0 then -- the leap: fore legs reaching out ahead, hind legs stretched back
       local jz, jy, jf = fore and 1.1 or -1.2, fore and -0.55 or -0.5, fore and 0.7 or 0.15
       dz, dy, fold = dz + (jz - dz) * j, dy + (jy - dy) * j, fold + (jf - fold) * j
     end
-    if br > 0 then -- the skid: fore legs braced out ahead, hind legs under the body
+    if sq and sq[part .. ".z"] then -- cpgait4: the authored skid (fore braced ahead, hind tucked under the sinking hips, then square)
+      local zS = Gait.quadTan(sq[part .. ".z"], G.reach * (cReach or 1))
+      dz, fold = dz + (zS - dz) * sw, fold + (G.fold * max(0, sq[part .. ".fold"] or 0) - fold) * sw
+    elseif br > 0 then -- the skid: fore legs braced out ahead, hind legs under the body
       local bz = fore and 0.75 or 0.3
       dz, dy, fold = dz + (bz - dz) * br, dy, fold * (1 - br)
+    end
+    if gq and gq[part .. ".z"] and gw > 0 then -- cpgait4: the start (gather, push-off)
+      local zS = Gait.quadTan(gq[part .. ".z"], G.reach * (cReach or 1))
+      dz, fold = dz + (zS - dz) * gw, fold + (G.fold * max(0, gq[part .. ".fold"] or 0) - fold) * gw
     end
     fx[#fx + 1] = { "aim", part, { 0, dy, dz }, w }
     if fold > 0.01 then fx[#fx + 1] = { "bend", part .. "low", fold * w, { 1, 0, 0 } } end
   end
   local zh = sin(2 * pi * M.LEGS[1][2] + 2 * pi * ph)
-  local spine = G.spine * zh * k * (1 - j) - 0.12 * j + 0.1 * br
+  local spine = G.spine * zh * k * (1 - j) * (row and row.spine or 1) - 0.12 * j + 0.1 * br -- cpgait1: (a walk / trot barely flexes the back)
+  if cq then spine = (cq["spine.x"] or 0) * k * (1 - j) - 0.12 * j + 0.1 * br end -- cpgait2: gathered flex / extended stretch
+  if sq then spine = spine - 0.1 * br + (sq["spine.x"] or 0) * sw end -- cpgait4: the skid's rounded back (the clip replaces the flat 0.1)
+  if gq then spine = spine + (gq["spine.x"] or 0) * gw end -- cpgait4
   fx[#fx + 1] = { "bend", "spine", spine, { 1, 0, 0 } }
-  fx[#fx + 1] = { "bend", "head", -0.6 * spine + (o.headDip or 0), { 1, 0, 0 } }
+  if cq then
+    fx[#fx + 1] = { "bend", "spine", (cq["spine.y"] or 0) * (1 - j), { 0, 1, 0 } } -- cpgait2: the front body into the turn
+    fx[#fx + 1] = { "bend", "head", (cq["head.x"] or 0) * k * (1 - j) - 0.6 * (spine - (cq["spine.x"] or 0) * k * (1 - j)) + (o.headDip or 0), { 1, 0, 0 } } -- (the baked head.x holds the gaze against the stride; the leap / skid as before)
+    if (cq["head.y"] or 0) ~= 0 then fx[#fx + 1] = { "bend", "head", cq["head.y"], { 0, 1, 0 } } end
+  else
+    fx[#fx + 1] = { "bend", "head", -0.6 * spine + (o.headDip or 0), { 1, 0, 0 } }
+  end
   if o.look and o.look ~= 0 then fx[#fx + 1] = { "bend", "head", o.look, { 0, 1, 0 } } end
-  fx[#fx + 1] = { "bend", "tail", G.tail * w, { 1, 0, 0 } }
+  fx[#fx + 1] = { "bend", "tail", (cq and (cq["tail.x"] or 0) or G.tail) * w + (sq and (sq["tail.x"] or 0) * sw or 0) + (gq and (gq["tail.x"] or 0) * gw or 0), { 1, 0, 0 } } -- cpgait2: the tail lift from the clip (cpgait4: + the skid / start lift)
+  if cq and (cq["tail.y"] or 0) ~= 0 then fx[#fx + 1] = { "bend", "tail", cq["tail.y"] * w, { 0, 1, 0 } } end -- cpgait2: the sway (+ out of the turn)
   fx[#fx + 1] = { "whip", "tail", 0.18 * w, ph * 2 * pi, { 1, 0, 0 } }
   if who == "suicune" then -- the ribbons and cape stream (CpiRig.quad; no-ops where absent)
     fx[#fx + 1] = { "whip", "ribbonL", 0.16 * w, ph * 2 * pi * 1.5, { 1, 0, 0 } }
@@ -204,12 +245,27 @@ function M.runner(who, st, o)
   local H = Sh4.H[who] or 12
   local s = { who = who, pos = { st.pos[1], st.pos[2], st.pos[3] }, fwd = st.fwd, light = o.light, h = H, ground = true, shadow = 0 }
   local j = o.jump
+  if o.g == nil then o.g = st.g end -- cpgait1
+  if o.turn == nil then o.turn = st.turn end -- cpgait2: the clips' turn overlay
+  if o.go == nil then o.go = st.go end -- cpgait4: the start clip's phase (CpcGait.transit)
   s.fx = M.gait(who, st.ph, o.k or st.k, o)
   local bob = H * G.bob * (o.k or st.k) * max(0, sin(4 * pi * st.ph + 0.6)) * (1 - (o.brake or 0))
+  if o.g and not Gait.OFF then -- cpgait1: the suspension only while every foot is up (the gallop's flight), none at a walk
+    local row, fl = Gait.quadRow(o.g), 1
+    for _, part in ipairs(Gait.LEGS) do local _, lq = Gait.quadLeg(part, st.ph, row); fl = min(fl, lq) end
+    bob = H * G.bob * 1.6 * (o.k or st.k) * row.bob * fl * (1 - (o.brake or 0))
+  end
+  local cq = o.g and Clips.quad(who, st.ph, o.g) or nil -- cpgait2: the clip's suspension rise + body rock (nose down over the fore stance)
+  if cq then bob = H * 1.6 * max(0, cq["body.dy"] or 0) * (o.k or st.k) * (1 - (o.brake or 0)) end
   local jy = j and (o.jumpH or 10) * 4 * j * (1 - j) or 0
   s.pos[2] = s.pos[2] + bob + jy
   local bank = max(-0.28, min(0.28, -st.turn * 0.22 * st.k))
   local pitch = j and (0.35 * (0.5 - j)) or (-0.12 * (o.brake or 0))
+  if cq and not j then pitch = pitch - (cq["body.pitch"] or 0) * (o.k or st.k) * (1 - (o.brake or 0)) end -- cpgait2 (+ here = nose down)
+  local sq = ((o.brake or 0) > 0 and not Gait.OFF and not j) and Clips.quadT(who, "stop", o.brakeQ or o.brake) or nil -- cpgait4: the skid clip's hips sinking / rear-down rock
+  if sq then local sw = min(1, 4 * o.brake); pitch = pitch + 0.12 * o.brake - (sq["body.pitch"] or 0) * sw end -- (no body drop: the tucked legs already lower the hips over planted feet; a drop sank the paws - cpchase1a ground check)
+  local gq = (o.go and not sq and not Gait.OFF and not j) and Clips.quadT(who, "start", o.go) or nil -- cpgait4: the start's crouch / push
+  if gq then local gw = Gait.smooth(0, 0.08, o.go) * (1 - Gait.smooth(0.6, 1, o.go)); pitch = pitch - (gq["body.pitch"] or 0) * gw; s.pos[2] = s.pos[2] + H * max(0, gq["body.dy"] or 0) * gw end -- (only the push-off's rise: a crouch drop would sink the paws)
   local f = st.fwd
   local up = { f[1] * pitch, 1, f[3] * pitch }
   s.up = Anime.rollUp(f, bank, Cam.norm(up))
@@ -400,7 +456,10 @@ local function strides(S, st, who, col, n)
   return false
 end
 local function jumpU(B, lt) if lt >= B.jump[1] and lt <= B.jump[2] then return (lt - B.jump[1]) / (B.jump[2] - B.jump[1]) end end
-local function brakeK(B, lt) return ramp(lt, B.brake, B.brake + 0.5) end
+local function brakeK(B, lt)
+  if M.BRAKE5 == false then return ramp(lt, B.brake, B.brake + 0.5) end
+  local q = ramp(lt, B.brake, B.brake + 0.7); return q * q * (3 - 2 * q) -- cptrail5: an eased skid onto the mark (was a linear 0.5 s snap)
+end
 local function camSet(S, eye, at, fov, roll) S.cam = { eye = eye, at = at, fov = fov or 45, roll = roll or 0 } end
 local function shake(S, amp) local h = Anime.handheld(S.T or 0, amp); return h end
 
