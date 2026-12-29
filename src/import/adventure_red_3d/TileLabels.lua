@@ -177,4 +177,18 @@ pair("TILESET_02D4BB4_02D4F74", with_primary({
   { "plant",          { 656, 658, 659, 664, 665, 667, 668, 672, 678, 692, 693, 700, 701, 702, 704, 705 } },
   { "furniture",      { 677, 197, 199 }, "red stool, the long table's middle" },
 }))
+-- The hotels, inns and restaurants with a red carpet (twenty rooms of Kanto and the Orange Islands).  Labelled from the pixel art
+-- The plants, tables, stools, beds, counters and shelves are stood as models by the set-piece patterns.
+pair("TILESET_02D4BB4_02D4F44", with_primary({
+  { "floor",          { 641, 649, 654, 655, 660, 661, 662 }, "red carpet; 649 in the wall's shadow; 654/655/660-662 with the far edge of a table or counter" },
+  { "mat",            { 643, 644, 645 }, "red door mat" },
+  { "rug",            { 674, 682, 698, 706, 709, 712 }, "pink mats at the foot of the stairs" },
+  { "back_wall",      { 642, 650, 715, 716, 723, 724, 717, 719, 725, 727, 145, 153 }, "striped wall under a dark top and its skirting; 153 the bedrooms' green doors, 145 the lift's; 715/716/723/724 its ends; 717/719/725/727 beside the lift" },
+  { "window",         { 663, 671, 718 }, "blue window; 718 the lift's lamp" },
+  { "wall_furniture", { 675, 679, 683, 684, 685, 686, 687, 694, 695, 728, 729, 736, 737 }, "cooker, fridges, drinks machine, bookcases" },
+  { "stairs",         { 656, 664, 665, 672, 673, 680, 681, 697, 702, 703, 704, 705, 708, 710, 711, 713, 721, 722 }, "red-banister stairs, up and down" },
+  { "plant",          { 648, 651, 652, 666 } },
+  { "furniture",      { 646, 647, 653, 657, 658, 659, 669, 670, 676, 677, 678, 688, 689, 690, 667, 668 }, "tables, stools, counters" },
+  { "bed",            { 691, 692, 693, 699, 700, 701 } },
+}))
 return out

@@ -8062,7 +8062,7 @@ function OverworldState:interact()
   end
 
   -- Adventure Red's whirlpools: its table of metatile scripts, the same slot
-  if GameVersion.isAdventureRed() and self:tryAdventureRedWhirlpool(fx, fy) then
+  if GameVersion.isAdventureRed() and (self:tryAdventureRedWhirlpool(fx, fy) or self:tryAdventureRedMetatileLine(fx, fy)) then
     interacted(self, fx, fy, "metatile")
     return
   end
@@ -9963,6 +9963,25 @@ function OverworldState:checkFRLGSpin()
   p.spinning = true
   p.facing = way
   self:scriptMove(p, way, 1, function() self:onStepComplete() end)
+  return true
+end
+
+-- The same table (081A3000) gives two more behaviours a line and nothing else: $FF, the barricades (094D1663), and $FD,
+-- the bombs (096C7819), where the player says it, with portrait 2 on the right.
+local METATILE_LINES = {
+  [0xFF] = { text = "Maybe there's a switch or key to\nunlock this barricade." },
+  [0xFD] = { text = "%s: It's a bomb!", portrait = { index = 2, side = 1 } },
+}
+function OverworldState:tryAdventureRedMetatileLine(fx, fy)
+  local line = METATILE_LINES[self.map:cellBehaviour(fx, fy) or 0]
+  if not line then return false end
+  local text = Strings(line.text)
+  if line.portrait then
+    self.adventureRedPortrait = { index = line.portrait.index, side = line.portrait.side, fresh = true }
+    local player = Game.save.player or {}
+    text = text:format(player.name or Game.save.playerName or "")
+  end
+  Game.stack:push(TextBox.new(Game, text, function() if line.portrait then self.adventureRedPortrait = nil end end))
   return true
 end
 
@@ -17278,6 +17297,11 @@ function OverworldState:updateScriptMoves()
         -- off the map is let through, so one walked OUT of it (Twinleaf's
         -- guitarist, above) is still refused.
         if offMapStep and GameVersion.isGen4() and not self.map:inBounds(e.cellX, e.cellY) then
+          offMapStep = false
+        end
+        -- ADVENTURE RED walks people over a border that has another map behind it: Blue leaves Mandarin's west side to the
+        -- right, into the next map, and stopped one step short of it. Where nothing lies behind the border it is still refused.
+        if offMapStep and GameVersion.isAdventureRed() and self.map.connection and self.map:connection(COMPASS[mv.dir]) then
           offMapStep = false
         end
         if offMapStep then

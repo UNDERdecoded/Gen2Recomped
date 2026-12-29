@@ -394,25 +394,30 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     -- a map with none of the primary's plain ground on it at all (an island of conifers on sand, Orange's shores) still
     -- grows its trees on meadow: the first id of the list.  Without it the cells had no floor and the sky showed through.
     local meadow = not mapGround and floorFirst
-    -- A BOULDER ON TOP OF A CAVE'S ROCK (the group it lies in is shut in by rock on every side): its cell is rock like the rest, and
-    -- it stands on that. Claimed like a boulder on the floor it became a pit in the rock with the boulder at the bottom.
+    -- A BOULDER, A STALAGMITE OR A CRYSTAL ON TOP OF A CAVE'S ROCK (the group it lies in is shut in by rock on every side): its cells are
+    -- rock like the rest, and it stands on that. Claimed like one on the floor it became a pit in the rock with the thing at the bottom.
     if not S.outdoor then
+      local ON_ROCK = { boulder = true, stalagmite = true, crystal = true }
       local rockAt = {}
-      for _, p in ipairs(accepted) do if p.pattern.name == "boulder" and p.sp and #p.cells == 1 then rockAt[p.cells[1][2] * 8192 + p.cells[1][1]] = p end end
+      for _, p in ipairs(accepted) do if ON_ROCK[p.pattern.name] and p.sp then for _, c in ipairs(p.cells) do rockAt[c[2] * 8192 + c[1]] = p end end end
       local coll, seen = map.def.collisionCells or {}, {}
       for k0 in pairs(rockAt) do if not seen[k0] then
         local group, shut, from, i = { k0 }, true, nil, 1
         seen[k0] = true
+        local function join(nk) if not seen[nk] then seen[nk] = true; group[#group + 1] = nk end end
         while group[i] do
           local x, y = group[i] % 8192, math.floor(group[i] / 8192)
+          for _, c in ipairs(rockAt[group[i]].cells) do join(c[2] * 8192 + c[1]) end   -- (a thing of several cells goes up whole)
           for _, d in ipairs(ctx.dirs4) do
             local nx, ny = x + d[1], y + d[2]
             local nk, tk = ny * 8192 + nx, keyOf(nx * 2, ny * 2)
-            if rockAt[nk] then if not seen[nk] then seen[nk] = true; group[#group + 1] = nk end
+            local beyond = nx < 0 or ny < 0 or nx >= W or ny >= H   -- (the edge of the map says neither yes nor no)
+            if beyond then
+            elseif rockAt[nk] then join(nk)
             else
               local ns = S.shapeAt[tk]
-              if nx < 0 or ny < 0 or nx >= W or ny >= H or coll[ny * W + nx + 1] == 0 or S.setpiece[tk] or not ns or ns.flat or ns.class == "void" or ns.class == "water" then shut = false
-              else from = from or { nx, ny } end
+              if coll[ny * W + nx + 1] == 0 or S.setpiece[tk] or not ns or ns.flat or ns.class == "void" or ns.class == "water" then shut = false
+              elseif not from or ny * 8192 + nx < from[2] * 8192 + from[1] then from = { nx, ny } end   -- (the same cell every time, whatever order pairs() gives)
             end
           end
           i = i + 1

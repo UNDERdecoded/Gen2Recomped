@@ -249,7 +249,7 @@ for _, r in ipairs({ { '02D4E54', 'boulder_crystal', { 656, 669 } }, { '02D4FEC'
 end
 -- Mount Moon's green stalagmites, the tall (a tip on the cell above) before the short
 thing('02D4BFC', 'stalagmite', 'stalagmite_tall', { { 0, 0, { 666, 668, 696 } }, { 0, -1, { 663, 667, 697 }, loose = 1 } })
-thing('02D4BFC', 'stalagmite', 'stalagmite', { { 0, 0, { 659, 684, 688, 695, 704 } } })
+thing('02D4BFC', 'stalagmite', 'stalagmite', { { 0, 0, { 659, 684, 688, 695, 703, 704 } } })
 -- firs under snow
 do
   local a, b = { 700, 717, 128, 708 }, { 701, 718, 129, 710 }
@@ -271,6 +271,7 @@ room('table', 'longtable', { { 0, 0, { 72 } }, { 1, 0, { 73 } }, { 0, 1, { 197 }
 room('stool', 'stool', { { 0, 0, { 35, 66, 208 } } })
 room('stool', 'stool_blue', { { 0, 0, { 75 } } })
 rooms[#rooms + 1] = { name = 'stool', model = 'stool_yellow', secondary = { '02D4F44' }, anyFloor = true, match = { { 0, 0, { 653 } } }, claim = { { 0, 0, { 653 } } }, origin = { 0, 0 } }   -- (Grapefruit's motel)
+rooms[#rooms + 1] = { name = 'stool', model = 'stool_red', secondary = { '02D4F44' }, anyFloor = true, match = { { 0, 0, { 677, 678 } } }, claim = { { 0, 0, { 677, 678 } } }, origin = { 0, 0 } }   -- (the same inns' red ones)
 room('boulder', 'boulder_gym', { { 0, 0, { 597, 605, 619, 620 } } })
 local T = {
   version = 1,
