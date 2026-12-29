@@ -702,6 +702,14 @@ local function diningtable()
   for _, x in ipairs({ 3, 26 }) do for _, z in ipairs({ 5, 22 }) do box(m, x, x + 3, 0, 8, z, z + 3, { 3, 4, 26.5, 27 }, { 3, 4.5, 26.4, 28.4 }) end end
   return m
 end
+-- the long table of Trovita's hideout, six cells deep: the same table drawn out
+local function longtable()
+  local m, d = newModel('adventure red long table', 2, 6, { { 72, 73 }, { 197, 199 }, { 197, 199 }, { 197, 199 }, { 197, 199 }, { 80, 81 } }), 64
+  box(m, 1, 31, 11, 13, 3, 27 + d, { 1, 31, 1, 21.5 + d }, { 1, 31, 21.6 + d, 23.4 + d })
+  box(m, 3, 29, 8, 11, 5, 25 + d, { 3, 29, 24 + d, 25 + d }, { 3, 29, 24.1 + d, 25.6 + d })
+  for _, x in ipairs({ 3, 26 }) do for _, z in ipairs({ 5, 22 + d / 2, 22 + d }) do box(m, x, x + 3, 0, 8, z, z + 3, { 3, 4, 26.5 + d, 27 + d }, { 3, 4.5, 26.4 + d, 28.4 + d }) end end
+  return m
+end
 -- STOOL: a cushion on four short legs
 local function stool(id)
   return function()
@@ -1072,7 +1080,7 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       crystal = crystal, crystal_big = crystal_big, cherry = function() return cherry() end, autumn = function() return cherry({ { 641, 642, 643 }, { 649, 650, 651 }, { 657, 658, 659 } }) end, flame = flame,
                       fence_ew = fence({ { 1, 10 }, { 9, 10 } }), fence_w = fence({ { 1, 2 }, { 1, 10 } }), fence_e = fence({ { 9, 2 }, { 9, 10 } }),
                       fence_cw = fence({ { 1, 2 }, { 1, 10 }, { 9, 10 } }), fence_ce = fence({ { 9, 2 }, { 1, 10 }, { 9, 10 } }), grave = grave(644, 652), grave_out = grave(687, 695),
-                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), stool_yellow = stool(653), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, martroof = martroof,
+                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, longtable = longtable, stool = stool(66), stool_blue = stool(75), stool_yellow = stool(653), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, martroof = martroof,
                       gymhall = gymDome, showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
                       foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
                       statue_ca4 = function() return rhydon({ 667, 655, 663 }) end,
