@@ -180,14 +180,14 @@ end
 -- mostly the tip's outline and the sky behind it, so the top never reads them.  The model stands
 -- on its 2x2 footprint (the tree's MIDDLE and BOTTOM rows; its top row is the
 -- crown's reach, not its ground), crown 1:1 in height (art row = 46 - y).
-local function tree()
-  local m = newModel('adventure red tree (placeholder)', 2, 2, { { 19, 20 }, { 27, 28 }, { 35, 36 } })
+local function tree(window)
+  local m = newModel('adventure red tree (placeholder)', 2, 2, window or { { 19, 20 }, { 27, 28 }, { 35, 36 } })
   -- pulled in from the silhouette: the art's own outline (navy, 1-2 px) would
   -- otherwise stretch over the side faces as dark stripes
   local uOf = function(x) return math.min(32, math.max(0, 16 + (x - 16) * 0.82)) end
   lathe(m, 16, 16, { { 0, 3 }, { 6, 3 } }, 8, uOf, function(y) return 42.9 - y * (2.8 / 6) end)
-  lathe(m, 16, 16, { { 6, 10 }, { 14, 13.5 }, { 22, 15.5 }, { 30, 14 }, { 37, 9.5 }, { 42, 4 }, { 44.5, 0 } },
-        8, uOf, function(y) return math.min(39.9, math.max(4.5, 46 - y)) end, 39.5)
+  lathe(m, 16, 16, { { 5, 9 }, { 12, 14.8 }, { 19, 15.6 }, { 28, 12 }, { 38, 5.6 }, { 46, 0 } },
+        8, uOf, function(y) return math.min(39.9, math.max(3.2, 45.4 - y * 0.93)) end, 39.5)
   return m
 end
 -- BUSH: art window 18 over 26 (16x32).  Crown rows 0..23 (full width rows
@@ -589,6 +589,49 @@ local function box(m, x0, x1, y0, y1, z0, z1, t, sd)
   end
   side(x0, z1, x1, z1); side(x1, z1, x1, z0); side(x1, z0, x0, z0); side(x0, z0, x0, z1)
 end
+-- SAFFRON'S BLUE RAILING: an arch of tube with a bar across it, on a kerb stone, its front laid on 1:1 from the drawing (685); `cx`, z0, z1:
+-- the row of the same arches seen end-on along the cell's side
+local function railing(arch, cx, z0, z1)
+  -- each face once, turned up or to the front (a town has a hundred of these)
+  local function both(m, a, b, c)
+    local ux, uy, uz, vx, vy, vz = b[1] - a[1], b[2] - a[2], b[3] - a[3], c[1] - a[1], c[2] - a[2], c[3] - a[3]
+    local ny, nz = uz * vx - ux * vz, ux * vy - uy * vx
+    if ny < -0.01 or (math.abs(ny) <= 0.01 and nz < 0) then m.add(a, c, b) else m.add(a, b, c) end
+  end
+  local function box(m, x0, x1, y0, y1, z0, z1, t, sd)
+    local function side(ax, az, bx, bz)
+      both(m, V(ax, y0, az, sd[1], sd[4]), V(bx, y0, bz, sd[2], sd[4]), V(bx, y1, bz, sd[2], sd[3]))
+      both(m, V(ax, y0, az, sd[1], sd[4]), V(bx, y1, bz, sd[2], sd[3]), V(ax, y1, az, sd[1], sd[3]))
+    end
+    both(m, V(x0, y1, z0, t[1], t[3]), V(x0, y1, z1, t[1], t[4]), V(x1, y1, z1, t[2], t[4])); both(m, V(x0, y1, z0, t[1], t[3]), V(x1, y1, z1, t[2], t[4]), V(x1, y1, z0, t[2], t[3]))
+    side(x0, z1, x1, z1); side(x1, z1, x1, z0); side(x1, z0, x0, z0); side(x0, z0, x0, z1)
+  end
+  return function()
+    local m = newModel('adventure red railing', 1, 1, { { 685 } })
+    local BLUE, DARK = { 6.3, 9.7, 3.2, 3.8 }, { 6.3, 9.7, 7.2, 7.8 }
+    if arch then
+      local O = { { 0.1, 12.4 }, { 0.1, 5.2 }, { 1.2, 3 }, { 4, 1.1 }, { 12, 1.1 }, { 14.8, 3 }, { 15.9, 5.2 }, { 15.9, 12.4 } }
+      local I = { { 3.9, 12.4 }, { 3.9, 7 }, { 4.6, 6 }, { 6, 4.95 }, { 10, 4.95 }, { 11.4, 6 }, { 12.1, 7 }, { 12.1, 12.4 } }
+      local ZF, ZB = 13, 10.4
+      local function P(p, z) return V(p[1], 13 - p[2], z, p[1], p[2]) end
+      local function rim(p, q, c) local function R(a, z, u, v) return V(a[1], 13 - a[2], z, u, v) end
+        both(m, R(p, ZF, c[1], c[3]), R(q, ZF, c[2], c[3]), R(q, ZB, c[2], c[4])); both(m, R(p, ZF, c[1], c[3]), R(q, ZB, c[2], c[4]), R(p, ZB, c[1], c[4])) end
+      for i = 1, #O - 1 do
+        for _, z in ipairs({ ZF, ZB }) do both(m, P(O[i], z), P(O[i + 1], z), P(I[i + 1], z)); both(m, P(O[i], z), P(I[i + 1], z), P(I[i], z)) end
+        rim(O[i], O[i + 1], BLUE); rim(I[i], I[i + 1], DARK)
+      end
+      box(m, 3.9, 12.1, 3.1, 5.9, 11, 12.6, { 4.2, 11.8, 8.2, 8.8 }, { 4.1, 11.9, 7.1, 9.9 })
+      box(m, 0.4, 15.6, 0, 1, 9, 15.4, { 4.5, 11.5, 13.9, 14.9 }, { 4.5, 11.5, 14.1, 14.9 })
+    end
+    if cx then
+      local side = { 6.3, 9.7, 1.1, 4.9 }
+      box(m, cx - 1.6, cx + 1.6, 9.2, 11.9, z0, z1, BLUE, side); box(m, cx - 0.9, cx + 0.9, 4.2, 6, z0, z1, { 6.3, 9.7, 8.2, 8.8 }, { 6.3, 9.7, 7.1, 9.9 })
+      for _, z in ipairs({ 2, 10 }) do if z >= z0 and z <= z1 then box(m, cx - 1.3, cx + 1.3, 0, 9.4, z, z + 2.6, BLUE, { 0.1, 3.9, 8.1, 11.9 }) end end
+      if z1 == 14 then box(m, cx - 1.3, cx + 1.3, 0, 9.4, 11.4, 14, BLUE, { 0.1, 3.9, 8.1, 11.9 }) end
+    end
+    return m
+  end
+end
 -- a crystal: a leaning six-sided prism with a cut point; its facets go round light, mid, dark in the drawing's own three teals
 local FACET = { { 10.5, 6.5 }, { 7.5, 2.8 }, { 7.6, 5.6 }, { 7.5, 14.6 }, { 10.5, 11.6 }, { 5.5, 3.5 } }
 local function shard(m, cx, cz, r, h, lx, lz, facet)
@@ -945,6 +988,47 @@ local function lid(m, A)
   for _, p in ipairs(A) do for i = 1, 5 do c[i] = c[i] + p[i] / #A end end
   for i = 1, #A do sheet3(m, c, A[i], A[i % #A + 1]) end
 end
+-- PEWTER'S HOUSE (4 x 5): one long slate roof, its ridge off the middle, a log chimney through it; the wall and the gable are the drawing 1:1
+local function houseSlate(door)
+  local m = newModel('adventure red slate-roofed house', 4, 5, { { 648, 649, 650, 651 }, { 656, 657, 658, 659 }, { 664, 665, 666, 667 }, { 672, 673, 674, 675 }, { 680, door or 71, 682, 683 } })
+  local ZF, ZB, Z0, Z1, RX = 66, 10, 6, 70, 44
+  m.mid = { 32, 38 }
+  local function roofY(x) return x <= RX and 15.5 + x * 0.5 or 37.5 - (x - RX) * 0.5 end
+  local function W(x, y, z) return V(x, y, z, x, math.max(43, 77.4 - y)) end
+  for _, q in ipairs({ { 3.6, 12 }, { 12, 22 }, { 22, 32 }, { 32, RX }, { RX, 52 }, { 52, 60.4 } }) do
+    local a, b = q[1], q[2]
+    sheet4(m, W(a, roofY(a) - 2.4, ZF), W(b, roofY(b) - 2.4, ZF), W(b, 0, ZF), W(a, 0, ZF))
+  end
+  -- the plank wall of the sides and the back, once per 7 px
+  local function planks(x0, z0, x1, z1, h0, h1)
+    local n = math.max(1, math.floor((math.abs(x1 - x0) + math.abs(z1 - z0)) / 8))
+    for i = 0, n - 1 do local a, b = i / n, (i + 1) / n
+      local ax, az, bx, bz, ha, hb = x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, h0 + (h1 - h0) * a, h0 + (h1 - h0) * b
+      sheet4(m, V(ax, ha, az, 54, 54), V(bx, hb, bz, 60, 54), V(bx, 0, bz, 60, 77), V(ax, 0, az, 54, 77))
+    end
+  end
+  planks(3.6, ZB, 3.6, ZF, roofY(3.6) - 1, roofY(3.6) - 1); planks(60.4, ZB, 60.4, ZF, roofY(60.4) - 1, roofY(60.4) - 1)
+  planks(3.6, ZB, RX, ZB, roofY(3.6) - 1, roofY(RX) - 1); planks(RX, ZB, 60.4, ZB, roofY(RX) - 1, roofY(60.4) - 1)
+  -- the roof: the drawing's own bands between its back and its front edge
+  local function edge(x, r, l, e) return x <= RX and r + (RX - x) / RX * (l - r) or r + (x - RX) / (64 - RX) * (e - r) end
+  local function R(x, t, tv) local u = math.min(63, math.max(1, x)); local v0, v1 = edge(x, 5.6, 26, 16), edge(x, 40.4, 61, 51); return V(x, roofY(x), Z0 + (Z1 - Z0) * t, u, v0 + (v1 - v0) * tv) end
+  for _, q in ipairs({ { 0, 8.6 }, { 8.6, 24.4, true }, { 24.4, RX }, { RX, 64 } }) do
+    local n = 4
+    for i = 0, n - 1 do
+      local a, b = i / n, (i + 1) / n; local va, vb = a, b
+      if q[3] then va, vb = i % 2 == 0 and 0.5 or 0.75, i % 2 == 0 and 0.75 or 1 end      -- (the chimney is drawn in the upper half)
+      sheet4(m, R(q[1], a, va), R(q[2], a, va), R(q[2], b, vb), R(q[1], b, vb))
+    end
+  end
+  -- its pale edge board in front, dark ones along the eaves and behind
+  local function board(x0, x1, z) local function B(x, d) return V(x, roofY(x) - d, z, math.min(63, math.max(1, x)), edge(x, 41.6, 62, 52) + d) end
+    both(m, B(x0, 0), B(x1, 0), B(x1, 3)); both(m, B(x0, 0), B(x1, 3), B(x0, 3)) end
+  board(0, RX, Z1); board(RX, 64, Z1); board(0, RX, Z0); board(RX, 64, Z0)
+  for _, x in ipairs({ 0, 64 }) do local y = roofY(x); both(m, V(x, y, Z0, 5, 30), V(x, y, Z1, 5, 34), V(x, y - 3, Z1, 5, 34)); both(m, V(x, y, Z0, 5, 30), V(x, y - 3, Z1, 5, 34), V(x, y - 3, Z0, 5, 30)) end
+  box(m, 10, 23, 17, 37, 20, 33, { 10.4, 22.6, 12.6, 28 }, { 10.2, 22.8, 12.6, 22.6 }, { 10.4, 22.6, 12.6, 28 })
+  m.mid = { 32, 38 }
+  return m
+end
 -- THE GYM of every Kanto city (primary 444..479, 7 x 5): a round hall, walls 23 high, a ribbed dome on it, a porch in front.  The art is
 -- the hall seen from the front and above, so it is laid on by that same view: down the picture for depth, up it for height.
 local function gymDome()
@@ -1043,7 +1127,10 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       crystal = crystal, crystal_big = crystal_big, cherry = function() return cherry() end, autumn = function() return cherry({ { 641, 642, 643 }, { 649, 650, 651 }, { 657, 658, 659 } }) end, flame = flame,
                       fence_ew = fence({ { 1, 10 }, { 9, 10 } }), fence_w = fence({ { 1, 2 }, { 1, 10 } }), fence_e = fence({ { 9, 2 }, { 9, 10 } }),
                       fence_cw = fence({ { 1, 2 }, { 1, 10 }, { 9, 10 } }), fence_ce = fence({ { 9, 2 }, { 1, 10 }, { 9, 10 } }), grave = grave(644, 652), grave_out = grave(687, 695),
-                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, martroof = martroof,
+                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = function() return tree() end, tree_paved = function() return tree({ { 832, 772 }, { 840, 841 }, { 848, 849 } }) end,
+                      house_slate = function() return houseSlate() end, house_slate2 = function() return houseSlate(829) end, tree_slate = function() return tree({ { 752, 751 }, { 753, 754 }, { 779, 780 } }) end,
+                      rail_arch = railing(true), rail_arch_ld = railing(true, 2, 11.5, 16), rail_arch_rd = railing(true, 14, 11.5, 16), rail_arch_lu = railing(true, 2, 0, 11.5), rail_arch_ru = railing(true, 14, 0, 11.5),
+                      rail_l = railing(false, 2, 0, 16), rail_l_top = railing(false, 2, 2, 16), rail_l_end = railing(false, 2, 0, 14), rail_r = railing(false, 14, 0, 16), rail_r_top = railing(false, 14, 2, 16), rail_r_end = railing(false, 14, 0, 14), bush = bush, greenroof = greenroof, martroof = martroof,
                       gymhall = gymDome, showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
                       foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
                       statue_ca4 = function() return rhydon({ 667, 655, 663 }) end,
@@ -1075,7 +1162,7 @@ for _, name in ipairs({ 'house', 'center', 'lab', 'boulder', 'ledge_w', 'ledge_m
   end
 end
 for name, make in pairs(placeholders) do
-  local src = authored(name)
+  local src = name ~= 'tree' and authored(name)   -- (the tree of the drawing is a pointed fir: the older round one is left aside)
   if src then
     local f = assert(io.open(OUT .. '/models/' .. name .. '.setpiece.lua', 'wb'))
     f:write(src); f:close()
