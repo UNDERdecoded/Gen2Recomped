@@ -367,7 +367,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
         if p.pattern.bank then
           -- a BANK pattern has no model: its cells become sloped ground in "stand"
           for _, c in ipairs(p.cells) do
-            S.bankCells[c[2] * 8192 + c[1]] = { mt = ctx.metaAt(c[1], c[2]), lift = p.pattern.bank.lift or 0,
+            S.bankCells[c[2] * 8192 + c[1]] = { mt = p.pattern.bank.mt or ctx.metaAt(c[1], c[2]), lift = p.pattern.bank.lift or 0,
                                                  ledge = p.pattern.bank.ledge, name = p.pattern.name,
                                                  mesa = p.pattern.bank.mesa, low = p.pattern.thin and true or nil, steps = p.pattern.bank.steps, side = p.pattern.bank.side }
           end
@@ -383,6 +383,8 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
               end
             end end end
           end
+          -- (`rock`: a loose rock lying on a plateau: the plateau's own cell, with the model on it)
+          if p.pattern.rock and m then S.setpieces[#S.setpieces + 1] = { model = m, name = p.pattern.name, ox = p.ox, oy = p.oy, onMesa = p.pattern.bank.mesa } end
           body = body + 1
         end
         if m then
@@ -580,6 +582,18 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
             -- (false, not nil: a floor found nowhere near is filled in with the map's commonest ground later; nil left a hole)
             -- (`home`: the metatile it is drawn standing on, whatever lies near)
             local home = p.pattern.home
+            -- (`rowHome`: a tower too deep for one ground, a street behind and a lawn before: each row the ground beside it)
+            if p.pattern.rowHome then
+              local own = {}
+              for _, o in ipairs(p.cells) do if o[2] == c[2] then own[o[1]] = true end end
+              for _, d in ipairs({ -1, 1 }) do
+                local x = c[1] + d
+                while own[x] do x = x + d end
+                local nk = keyOf(x * 2, c[2] * 2)
+                local ns = S.shapeAt[nk]
+                if type(home) ~= "table" and not S.setpiece[nk] and ns and ns.flat and ns.class == "ground" then home = { [ctx.metaAt(c[1], c[2])] = ctx.metaAt(x, c[2]) } end
+              end
+            end
             if type(home) == "table" then home = home[ctx.metaAt(c[1], c[2])] end
             home = home and home * 4 + dy * 2 + dx
             S.ground[tk] = home or best or (meadow and meadow * 4 + dy * 2 + dx) or S.ground[tk] or false
@@ -724,6 +738,14 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     end
   end
   for _, sp in ipairs(S.setpieces) do
+    if sp.onMesa then
+      local around = 0
+      for dy = -1, 1 do for dx = -1, 1 do
+        local c = (dx ~= 0 or dy ~= 0) and S.bankCells[(sp.oy + dy) * 8192 + sp.ox + dx]
+        if c and c.mesa and not c.low then around = around + 1 end
+      end end
+      sp.level = around >= 5 and sp.onMesa or 0
+    end
     local m = sp.model
     local fw, fh = m.footprint.w or 1, m.footprint.h or 1
     -- the LOWEST floor painted under the footprint: a model cannot step,

@@ -286,12 +286,14 @@ thing('02D4FEC', 'lava', nil, { { 0, 0, { 647, 649, 666, 667, 668, 674, 676, 682
 for _, r in ipairs({ { '02D4E54', 'boulder_crystal', { 656, 669 } }, { '02D4FEC', 'boulder_fire', { 670, 675 } }, { '02D4E0C', 'boulder_tunnel', { 654, 655, 662, 663 } },
                      { '02D5034', 'boulder_moss', { 671, 679, 720 } }, { '02D4E24', 'boulder_snow', { 704, 719, 745, 747, 772, 782, 783, 793, 796 } },
                      { '02D4E24', 'boulder_ice', { 787, 788, 802 } }, { '02D4D94', 'boulder_teal', { 845, 846 } }, { '02D4DC4', 'boulder_wood', { 679 } },
-                     { '02D4B6C', 'boulder_dark', { 696, 729 } } }) do   -- Cinnabar's black rocks: on the hill they stood up as stacks of barrels
+                     { '02D4B6C', 'boulder_dark', { 696 } } }) do   -- Cinnabar's black rocks (729, on the hill: see `mesa`)
   thing(r[1], 'boulder', r[2], { { 0, 0, r[3] } })
 end
 -- Mount Moon's green stalagmites, the tall (a tip on the cell above) before the short
 thing('02D4BFC', 'stalagmite', 'stalagmite_tall', { { 0, 0, { 666, 668, 696 } }, { 0, -1, { 663, 667, 697 }, loose = 1 } })
 thing('02D4BFC', 'stalagmite', 'stalagmite', { { 0, 0, { 659, 684, 688, 695, 703, 704 } } })
+-- the laboratory's round posts, whose feet are drawn on the grass before it: grass (the model has its own)
+thing('02D4B6C', 'remnant', nil, { { 0, 0, { 697, 698, 701, 702 } } }, { home = 1 })
 -- firs under snow
 do
   local a, b = { 700, 717, 128, 708 }, { 701, 718, 129, 710 }
@@ -488,6 +490,11 @@ local T = {
           match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
           claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
           origin = { 0, 0 } },
+        -- CINNABAR'S BROWN HILL is the same plateau; the black rocks lying on it (729) stand on its top (`rock`: a model on a bank cell)
+        { name = "mesa", bank = { lift = 7, mesa = 24 }, secondary = { "02D4B6C" },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332 } } }, claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332 } } }, origin = { 0, 0 } },
+        { name = "mesa", bank = { lift = 7, mesa = 24, mt = 321 }, rock = true, model = "boulder_dark", secondary = { "02D4B6C" },
+          match = { { 0, 0, { 729 } } }, claim = { { 0, 0, { 729 } } }, origin = { 0, 0 } },
         { name = "bank", bank = { lift = 7 }, secondary = { "02D4AAC", "02D4B24", "02D4DC4" },
           match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
           claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
@@ -962,7 +969,7 @@ do
   local edges = dofile(dir .. 'building_edges.lua')
   for n, b in ipairs(dofile(dir .. 'buildings.lua').list) do
     for _, key in ipairs({ '02D4A94', '08C7BF4' }) do
-      local q = { name = 'townhouse', model = b.name, secondary = { b.secondary }, anyFloor = true, water = b.water, match = {}, claim = {}, origin = { 0, 0 }, home = b.home }
+      local q = { name = 'townhouse', model = b.name, secondary = { b.secondary }, anyFloor = true, water = b.water, match = {}, claim = {}, origin = { 0, 0 }, home = b.home, rowHome = b.rowHome }
       for y, row in ipairs(b.win) do for x, id in ipairs(row) do if id ~= 0 then
         local ids = { id }; for _, e in ipairs((edges[n] or {})[y * 100 + x] or {}) do ids[#ids + 1] = e end
         q.match[#q.match + 1] = { x - 1, y - 1, ids }; q.claim[#q.claim + 1] = { x - 1, y - 1, ids }

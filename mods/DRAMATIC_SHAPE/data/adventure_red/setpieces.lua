@@ -3058,6 +3058,7 @@ return {
           model = "b_silph",
           name = "townhouse",
           origin = { 0, 0 },
+          rowHome = true,
           secondary = { "02D4B9C" },
         },
         {
@@ -21802,6 +21803,55 @@ return {
         {
           bank = {
             lift = 7,
+            mesa = 24,
+          },
+          claim = {
+            {
+              0,
+              0,
+              { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332 },
+            },
+          },
+          match = {
+            {
+              0,
+              0,
+              { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332 },
+            },
+          },
+          name = "mesa",
+          origin = { 0, 0 },
+          secondary = { "02D4B6C" },
+        },
+        {
+          bank = {
+            lift = 7,
+            mesa = 24,
+            mt = 321,
+          },
+          claim = {
+            {
+              0,
+              0,
+              { 729 },
+            },
+          },
+          match = {
+            {
+              0,
+              0,
+              { 729 },
+            },
+          },
+          model = "boulder_dark",
+          name = "mesa",
+          origin = { 0, 0 },
+          rock = true,
+          secondary = { "02D4B6C" },
+        },
+        {
+          bank = {
+            lift = 7,
           },
           claim = {
             {
@@ -24301,14 +24351,14 @@ return {
             {
               0,
               0,
-              { 696, 729 },
+              { 696 },
             },
           },
           match = {
             {
               0,
               0,
-              { 696, 729 },
+              { 696 },
             },
           },
           model = "boulder_dark",
@@ -24362,6 +24412,27 @@ return {
           name = "stalagmite",
           origin = { 0, 0 },
           secondary = { "02D4BFC" },
+        },
+        {
+          anyFloor = true,
+          claim = {
+            {
+              0,
+              0,
+              { 697, 698, 701, 702 },
+            },
+          },
+          home = 1,
+          match = {
+            {
+              0,
+              0,
+              { 697, 698, 701, 702 },
+            },
+          },
+          name = "remnant",
+          origin = { 0, 0 },
+          secondary = { "02D4B6C" },
         },
         {
           anyFloor = true,
@@ -31417,6 +31488,7 @@ return {
           model = "b_silph",
           name = "townhouse",
           origin = { 0, 0 },
+          rowHome = true,
           secondary = { "02D4B9C" },
         },
         {
@@ -48183,14 +48255,14 @@ return {
             {
               0,
               0,
-              { 696, 729 },
+              { 696 },
             },
           },
           match = {
             {
               0,
               0,
-              { 696, 729 },
+              { 696 },
             },
           },
           model = "boulder_dark",
@@ -48244,6 +48316,27 @@ return {
           name = "stalagmite",
           origin = { 0, 0 },
           secondary = { "02D4BFC" },
+        },
+        {
+          anyFloor = true,
+          claim = {
+            {
+              0,
+              0,
+              { 697, 698, 701, 702 },
+            },
+          },
+          home = 1,
+          match = {
+            {
+              0,
+              0,
+              { 697, 698, 701, 702 },
+            },
+          },
+          name = "remnant",
+          origin = { 0, 0 },
+          secondary = { "02D4B6C" },
         },
         {
           anyFloor = true,
