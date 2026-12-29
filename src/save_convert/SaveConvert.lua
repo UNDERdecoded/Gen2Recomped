@@ -460,7 +460,6 @@ function SaveConvert.exportSav(saveTable, gameVersion)
     end
     return bytes
   end
-  local ok, bytes = pcall(codecFor(gameVersion).encode, saveTable, data, nil,
   -- -- savexp3: a Gen 4 save written FROM SCRATCH (no imported cartridge image)
   -- needs the field's map objects (Gen4Save.writeMapObjects): the map headers
   -- and event lists are read for this export and not added to the shared

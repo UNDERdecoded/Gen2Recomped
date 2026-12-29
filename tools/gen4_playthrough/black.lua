@@ -620,12 +620,25 @@ B[#B + 1] = { name = "mistralton: cedric juniper",
 -- floors to the roof (Z342, M0684), Skyla (coord 1 at (15,17), 0x40BA == 0,
 -- S0013) -> 1; the bell (sign 1 at (16,10), S00D1 .. S01F6) rung: 0x40BA ->
 -- 2, and the person in Mistralton's gym door stands aside (flag 0x2AE)
+-- (the flights are walked by hand: they lie over the floor, Gen5TowerStairs,
+-- and the planner only knows the floor -- bwcel1)
+local tower = { { "do", trainUp }, { "teleport", "Z337", 43, 20, "left" }, { "coord", 2 },
+                { "until", function(r) return r:var(0x40E7) >= 1 end, 30000 }, settle, { "warpto", "Z338" } }
+for _, f in ipairs({ { 14, 25, "l3 u2 l2 u2 l2 u9 r2 u3 r3 u1 r1", "Z339" }, { 15, 8, "r4 d2 r2 d2 r2 d8 l2 d2 l2", "Z340" },
+                     { 16, 22, "l4 u2 l2 u9 r1 u1 r2", "Z341" }, { 14, 10, "r5 d2 r2 d6 l1 d2 l3", "Z342" } }) do
+  tower[#tower + 1] = { "walkto", f[1], f[2] }
+  for d, n in f[3]:gmatch("(%a)(%d+)") do
+    tower[#tower + 1] = { "step", ({ l = "left", r = "right", u = "up", d = "down" })[d], tonumber(n) }
+  end
+  tower[#tower] = { "hold", tower[#tower][2], 400, ["until"] = function(r) return r:map() == f[4] end }
+  tower[#tower + 1] = settle
+end
+for _, s in ipairs({ { "coord", 1 }, { "until", function(r) return r:var(0x40BA) >= 1 end, 30000 }, settle,
+                     { "sign", 1 }, { "until", function(r) return r:var(0x40BA) >= 2 end, 30000 }, settle }) do
+  tower[#tower + 1] = s
+end
 B[#B + 1] = { name = "celestial tower: skyla at the bell",
-  steps = { { "do", trainUp }, { "teleport", "Z337", 43, 20, "left" }, { "coord", 2 },
-            { "until", function(r) return r:var(0x40E7) >= 1 end, 30000 }, settle,
-            { "warpto", "Z338" }, { "warpto", "Z339" }, { "warpto", "Z340" }, { "warpto", "Z341" }, { "warpto", "Z342" },
-            { "coord", 1 }, { "until", function(r) return r:var(0x40BA) >= 1 end, 30000 }, settle,
-            { "sign", 1 }, { "until", function(r) return r:var(0x40BA) >= 2 end, 30000 }, settle },
+  steps = tower,
   expect = function(r) return r:var(0x40E7) >= 1 and r:var(0x40BA) >= 2 and r:flag(0x2AE) end,
   why = "0x40E7 >= 1, 0x40BA >= 2, flag 0x2AE", budget = 160000 }
 

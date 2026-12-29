@@ -69,6 +69,7 @@ S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "followers", label
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "autosave", label = "AUTOSAVE", values = { false, true }, labels = ON_OFF, works = true, note = "ON: the game also saves by itself (entering a room, after a battle, a purchase, a gift) once nothing is going on. OFF: only a PC's SAVE (and the game's own save points) saves - quitting keeps the last save. COLOSSEUM and HEART OF ORRE." } -- fixcore1: field/SaveRules43 + plus/PlusSaveRules ask it -- cprename1
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "snagList", label = "SNAG LIST", values = { "shadow", "dex" }, labels = { shadow = "SHADOW ONLY", dex = "FULL POKeDEX" }, works = true, note = "The P*DA's SNAG LIST. SHADOW ONLY: the game's list of the SHADOW POKeMON met / snagged / purified. FULL POKeDEX: every POKeMON seen or caught in this save (for randomized runs). HEART OF ORRE always shows the full POKeDEX." } -- fixcore2: field/SnagList1 -- cprename1
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "dayCycle", label = "DAY/NIGHT CYCLE", values = { "normal", "real" }, labels = { normal = "NORMAL", real = "REAL CLOCK" }, works = true, note = "HEART OF ORRE: NORMAL - a game day of 24 hours passes in 3 real hours (it keeps running a little while the game is closed). REAL CLOCK - day and night follow your device's clock." } -- daynight2: plus/daynight/DayClock -- cprename1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "xpRate", label = "EXP RATE", values = { "normal", "fast" }, labels = { normal = "NORMAL", fast = "FAST" }, works = true, note = "HEART OF ORRE: NORMAL keeps your team near the trainers' levels. FAST is the old, quicker levelling." } -- cpxp1: plus/XpRate1
 S.BY_ID = {}
 for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 
@@ -83,6 +84,7 @@ S.DEFAULTS.followers = "auto" -- follow1: WALKING POKEMON (follow/Follow): on in
 S.DEFAULTS.autosave = true -- fixcore1: AUTOSAVE on by default (as before)
 S.DEFAULTS.snagList = "shadow" -- fixcore2: SNAG LIST shadow only (the game's)
 S.DEFAULTS.dayCycle = "normal" -- daynight2: DAY/NIGHT CYCLE - NORMAL (a 24 h game day = 3 real hours) by default (plus/daynight/DayClock)
+S.DEFAULTS.xpRate = "normal" -- cpxp1: EXP RATE - NORMAL by default (plus/XpRate1)
 
 local function valid(e, v)
   for _, x in ipairs(e.values) do if x == v then return true end end

@@ -12535,6 +12535,21 @@ PROVIDED as hook lines to RAYQUAZA r1), eight PROVIDED white-town pieces for KYO
 library colour fix (MODELS+ .glb files re-exported). In-app before / after at SPEED 1 in gym7_ice, e3_dig, i1_trail,
 e2_rootcellar, gym5_ember, gym8_arena, cinder_cave3, gym2_yard and five LQ09 rooms; portrait 600 x 1300 after-shots.
 
+### 30.6 CPLUS-MODELS-1 (2026-12-28, tag "-- cpmodel1"): the library's plain props re-made
+
+User: "go through ... all of our original models and make them as polished and detailed as possible". Every library `.glb` was
+rendered and scored 1-5, weighed by how often the player meets it (kit table `cplus/models1/POLISH_TABLE.tsv`; the next round
+continues from it). Re-made, 20: rope coil, stone bench, ruin column, barnacle rock, coral rock, net rack, gauge panel, gym
+emblem, field telescope, barrel cactus, fallen log, campfire, rowboat, fish crates, produce crates, standing stone, bones, gym
+sign, badge plinth, vent valve.
+
+* `tools/colosseum_plus/assets/make_library_models_cpmodel1.py` -> `lib_<name>_cpm1.glb`; the library entries keep their ids and
+  point at the new files. Switch: `PlusModelImport.CPMODEL1` (`CPMODEL1OFF=1` = the older files, which stay in the repo).
+* `fit()` gives each one the older file's exact bounds, so collision boxes, lights and placements are untouched.
+* < 64 KB a file: a smooth surface keeps one baked shade per vertex (`_finish_shared`) and COLOR_0 is normalized u8.
+* The campfire's `fire` part must stay FIRST and hold only the flame: `FlameFx` leaves that part out and burns its own flame.
+* Test `tests/colosseum_cpmodel1_test.lua` (new: `git add -f`).
+
 ## 31. LQ09 Tethered Sky - HIGHMESA and the SPIRE (RAYQUAZA round 1, 2026-12-19)
 
 User direction (2026-12-18) for the legendary lairs: enemy captivity, a DIFFICULT LAB TAKEOVER that needs Light / Radiant
@@ -18927,3 +18942,24 @@ next tier); crafting toasts the new sizes.
 **Giver.** RONA, the Pyrite outfitter, writes a P*DA mail (quest `bagup`, mail only) at BUILDER LEVEL 3 (an old save already
 past it: at the next session) or the first time a pocket overflows into the PC.
 **Test:** `tests/colosseum_cpbag1_test.lua`.
+
+## CPLUS-DOORS-1: the + buildings' doors really open (2026-12-28, tag `-- cpdoor1`)
+
+User: "the doors to our original buildings need to open and close and not have objects behind the doors etc so it looks like
+theyre actually opening"; later "doors look like theyre visible through walls".
+
+* **`polish/DoorHall`** (hooked by hm/HmDoor, PlusField's door pass and one draw line before Wes in field/Field, hm/HmGround,
+  road/RoadPatch): every door with a panel (`look`) shows a lit hall through its opening, in the wall and floor pictures of the
+  room it leads to (`ground.dress`, by reference). ONE pass with the ordinary depth test: never a pass that clears or ignores
+  depth (the first version did; doors showed through canopies and walls). `CPLUS_DOORHALL=0` = everything as before.
+* **Kit buildings have a real hole** (assets/BuildKit shell `door.hole`, set by assets/Buildings): band, wall and pilaster strips
+  are cut at the doorway, a dark box stands behind. In a room's solid wall the hall is a picture in the doorway, the leaf before it.
+* **Leaves.** The game's panels stay where they read as doors; the clear glass pane (M4_out/2) and the two that never move
+  (D1_out/2, /3) wear `lib_leaf_steel_cpd1`, the League `lib_leaf_bronze_cpd1`, the wreck a hinged plank. Every leaf folds up at its
+  own jamb: none leaves its opening. A panel seen from behind (a south door by the camera) stays the clear pane. `look.w / h`
+  (opening), `look.hall = false`, `look.leaf` override.
+* **Wes** walks over the threshold before the room changes, comes out of the open door, and it shuts behind him.
+* **Road buildings** had no visible door at all: their panel's place was never turned into world units (road/RoadFrame).
+* **Outpost house kits** (`outpost/OutpostDoorHall1`): the painted front doors are real leaves now, own and visited bases.
+* **Check:** `buildright/doors.lua` (BR_AUDITS `doors`, graded from doors.tsv): OPENING, PERSON, LEAF, HIDDEN (a door must not draw
+  with a wall between it and the camera, shut and open). Test `tests/colosseum_cpdoor1_test.lua`.

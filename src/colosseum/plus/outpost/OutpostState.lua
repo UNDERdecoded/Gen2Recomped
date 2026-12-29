@@ -21,7 +21,8 @@ M.VERSION = 1
 
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
-function M.fresh() return { v = M.VERSION, bag = {}, tools = {}, kits = {}, nodes = {}, bases = {}, stats = { gathered = 0, crafted = 0, placed = 0 } } end
+local Xp1 = require("src.colosseum.plus.outpost.OutpostXp1") -- obxp1
+function M.fresh() return { v = M.VERSION, bag = {}, tools = {}, kits = {}, nodes = {}, bases = {}, stats = { gathered = 0, crafted = 0, placed = 0, xpv = Xp1.ON and Xp1.V or nil } } end -- obxp1: xpv = the XP curve this record counts on
 
 -- the record inside a store (created on first use); store = PlusSave's store ({ doc, dirty })
 function M.of(store)
@@ -129,7 +130,7 @@ function M.craft(o, r, at)
   M.take(o, r.need)
   M.add(o, r.out[1], r.out[2] or 1)
   o.stats.crafted = (o.stats.crafted or 0) + 1
-  M.addXp(o, D.XP.craft, "craft")
+  M.addXp(o, Xp1.craftXp(r), "craft") -- obxp1: by what it is made of (was D.XP.craft for anything)
   return true
 end
 
@@ -369,7 +370,7 @@ function M.place(o, base, bd, x, z, r, opts)
   if not opts.free then M.add(o, "b:" .. bd.id, -1) end
   if bd.machine then base.machines[p.n] = { q = {}, out = {}, fuel = 0, prog = 0, real = os.time() } end
   o.stats.placed = (o.stats.placed or 0) + 1
-  if not opts.free then M.addXp(o, D.XP.place, "place") end
+  if not opts.free and not Xp1.ON then M.addXp(o, D.XP.place, "place") end -- obxp1: a placement is paid once, by the "place" event (OutpostProgress.event -> OutpostXp1.placed)
   return p
 end
 
@@ -397,12 +398,13 @@ local function str(v, n) return type(v) == "string" and #v <= (n or 64) and v or
 function M.clean(d)
   local o = M.fresh()
   if type(d) ~= "table" then return o end
+  o.stats.xpv = nil -- obxp1: only the save itself says which curve its XP is on (its stats, below)
   for k, v in pairs(type(d.bag) == "table" and d.bag or {}) do if D.MAT[k] then o.bag[k] = floor(num(v, 0, D.BAG_MAX) or 0); if o.bag[k] == 0 then o.bag[k] = nil end end end
   for k, v in pairs(type(d.tools) == "table" and d.tools or {}) do
     local id = M.toolId(k)
     if D.TOOL[id] and v then o.tools[id] = (v == true) and D.TOOL[id].dur or floor(num(v, 0, D.TOOL[id].dur) or 0) end
   end
-  if type(d.unlocked) == "table" then o.unlocked = {}; for k, v in pairs(d.unlocked) do if D.RECIPE[k] and v then o.unlocked[k] = true end end end
+  if type(d.unlocked) == "table" then o.unlocked = {}; for k, v in pairs(d.unlocked) do if (D.RECIPE[k] or (D.BUILD[k] and D.BUILD[k].lvl14)) and v then o.unlocked[k] = true end end end -- obxp1: + a WARP DOOR tier bought with a token (it has no recipe: the unlock was lost at every load)
   if type(d.missions) == "table" then local okP, P = pcall(require, "src.colosseum.plus.outpost.OutpostProgress"); if okP then o.missions = P.clean(d.missions) end end
   if type(d.equip) == "string" and D.TOOL[d.equip] then o.equip = d.equip end
   for k, v in pairs(type(d.kits) == "table" and d.kits or {}) do if D.BUILD[k] then local n = floor(num(v, 0, 999) or 0); if n > 0 then o.kits[k] = n end end end
@@ -453,6 +455,7 @@ function M.clean(d)
       o.bases[room] = base
     end
   end
+  Xp1.onLoad(o) -- obxp1: an older save's XP -> the same level and share of the bar on the slower curve, once (o.stats.xpv)
   return o
 end
 

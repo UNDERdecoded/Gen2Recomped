@@ -309,7 +309,8 @@ function CC.onCall(co, from, m)
       local BA = require("src.colosseum.battle.BattleApp")
       model = require("src.colosseum.online.ColoLinkBattle").myModel(f2, BA.data(f2))
     end)
-    T:sendTo(from, { type = "co_join", bid = m.bid, party = CB().packAll(list, data), model = model })
+    T:sendTo(from, { type = "co_join", bid = m.bid, party = CB().packAll(list, data), model = model,
+      xp = require("src.colosseum.plus.XpRate1").mine() }) -- cpxp1: this player's EXP RATE (nil outside Heart of Orre)
     CC.stats.joined = CC.stats.joined + 1
     CC.pendingJoin = { bid = m.bid, from = from, name = name, at = love.timer.getTime(), list = list }
     CC.pendingJoin.screen = c:push(Scr().wait(name, function(c2)

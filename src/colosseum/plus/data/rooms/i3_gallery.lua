@@ -57,7 +57,7 @@ return {
       },
     },
     polish = {
-      doorways = { { x = 0, z = -240, f = 0, kind = "door", w = 15, h = 22, depth = 3, s = "iron", s2 = "conc" },
+      doorways = { { x = 0, z = -240, f = 0, kind = "door", w = 15, h = 22, depth = 10, s = "iron", s2 = "conc" }, -- cpdoor1: depth 10 (was 3: the rock wall's bulge stood across half the doorway)
         { x = -146, z = -184, f = 90, kind = "mine", w = 15, h = 22, depth = 3, s = "wood", s2 = "wood" },
         { x = 148, z = -172, f = 270, kind = "mine", w = 15, h = 22, depth = 3, s = "wood", s2 = "wood" } }, -- legends25: the OLD ORE LINE's timber set in the head's east wall (SQ18; f 270 = facing west, into the head) -- legends22: the old No. 1 drift's timber set (SQ17) -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = { inset = 5, peaks = 22, tint = { 206, 182, 162 } },

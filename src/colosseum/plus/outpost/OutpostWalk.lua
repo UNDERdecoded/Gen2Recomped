@@ -191,6 +191,14 @@ end
 -- the function it calls; inChain walks it from the instance's own function. install runs every tick (Outpost.tick3) and costs a
 -- few table looks when nothing changed; each key is re-wrapped on its own, so a surviving wrap is never doubled.
 M.WRAP = M.WRAP or setmetatable({}, { __mode = "k" })
+-- obuild2: JUMP_SIDES2 - while Wes is in a jump (WesJump.st), the flight planner's ground queries (yFrom = the arc's ground, Wes
+-- himself up in the air) also refuse a built surface's side out of step reach (SIDES7): the flight no longer walks into a
+-- foundation / deck at ground level and lands inside it; JumpPhys.BUILT_LAND2 puts it on top when the arc clears it.
+M.JUMP_SIDES2 = true
+function M.jumping()
+  local WJ = package.loaded["src.colosseum.plus.jump.WesJump"]
+  return WJ and WJ.st ~= nil and true or false
+end
 function M.inChain(coll, key, mine)
   if not mine then return false end
   local fn, n = rawget(coll, key), 0
@@ -213,12 +221,13 @@ function M.install(st)
     if not M.inPlot(c.base, lx, lz, 40) then return y, t end
     local cx, cz -- build7: Wes's own moves (a yFrom near his feet) get SIDES7 with his current spot as the way out
     local pl = c.st.f and c.st.f.player
-    if yFrom and pl and abs(yFrom - (pl.y or 0)) < 8 then cx, cz = c.st.frame:toLocal(pl.x, pl.z) end
+    if yFrom and pl and abs(yFrom - (pl.y or 0)) < 8 then cx, cz = c.st.frame:toLocal(pl.x, pl.z)
+    elseif M.JUMP_SIDES2 and yFrom and pl and M.jumping() then cx, cz = c.st.frame:toLocal(pl.x, pl.z) end -- obuild2: a jump's planner (Wes up in his arc, the ground far below) gets SIDES7 too
     local fy, onLand = M.floor(c.idx, lx, lz, y - c.datum, (yFrom or y) - c.datum, up, cx, cz)
     if not fy then return nil, t end
     M.stats.floorHits = M.stats.floorHits + 1
     if onLand and abs(fy + c.datum - y) < 0.01 then return y, t end
-    return fy + c.datum, { nx = 0, ny = 1, nz = 0, attr = t and t.attr, kind = t and t.kind }
+    return fy + c.datum, { nx = 0, ny = 1, nz = 0, attr = t and t.attr, kind = t and t.kind, ob2 = (not onLand) or nil } -- obuild2: ob2 = a built surface (JumpPhys.BUILT_LAND2)
   end; coll._ob3floor = coll.floorAt; M.WRAP[coll.floorAt] = oFloor end
   if needP then coll.pushWalls = function(self, x, y, z, r, h)
     x, z = oPush(self, x, y, z, r, h)

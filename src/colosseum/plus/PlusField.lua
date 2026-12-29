@@ -350,7 +350,7 @@ function P:update(dt)
   self:updateFade(dt)
   -- round 7: field obstacles of this room (hm/HmObstacles: rocks, boulders, switches, gates, dark rooms)
   do local okH, eH = pcall(require("src.colosseum.plus.hm.HmObstacles").update, self.s, f, dt); if not okH then self.hmError = tostring(eH) end end
-  pcall(require("src.colosseum.plus.assets.PiecesField").tick, f) -- assets1: library pieces' box colliders in the current collision
+  pcall(require("src.colosseum.plus.assets.PiecesField").frame, f) -- assets1: library pieces' box colliders in the current collision -- townfit3: .tick -> .frame (also drops the boxes of pieces that went)
   pcall(require("src.colosseum.plus.town.TownSpawn").tick, self, f) -- town1: + people of the disc towns (and Wes's arrival) out of walls / buildings / props (plus/town/TownSpawn)
   pcall(require("src.colosseum.plus.PlusShadow").install, f) -- r11: + Shadow rows for the party's purification (field side)
   do local U = require("src.colosseum.plus.PlusUnder11"); pcall(U.install); pcall(U.tick, self.s, f) end -- r11: the Under as a + FAST TRAVEL place once visited
@@ -361,6 +361,7 @@ function P:update(dt)
     if not okD then self.doorError = tostring(eD) end
   end
   pcall(require("src.colosseum.plus.polish.DoorStepB").update, self, f, self:roomSet(f), dt) -- polishB: stop -> open -> walk in at a `stepIn` door (polish/DoorStepB)
+  pcall(require("src.colosseum.plus.polish.DoorHall").update, self, f, self:roomSet(f), dt) -- cpdoor1: Wes walks over the threshold / out of the door he came through (polish/DoorHall)
   pcall(require("src.colosseum.plus.polish.SceneClearA").tick, self, f) -- polishA: a disc scene in a disc town plays without the + overlay pieces (the Stand truck drove into gym 2; polish/SceneClearA)
   pcall(require("src.colosseum.plus.sewer.Sewer").tick, self, f, dt) -- sewer1: Phenac's water off while I2's Waterworks are broken (drained / refilled on screen), the Waterworks' falls (plus/sewer)
   pcall(require("src.colosseum.plus.ux.TouchText").tick, self, f) -- touchtext1: no text on walking into a thing (A only), no SURF ask on bumping water (ux/TouchText)
@@ -386,6 +387,7 @@ function P:update(dt)
       local dx, dz = p.x - d.x, p.z - d.z
       local inD = self:cond(d.when, f) and dx * dx + dz * dz <= (d.r or P.DOOR_R) ^ 2 and math.abs(p.y - d.y) < (d.h or P.TRIGGER_H) -- round 8: d.h (a road door on uneven terrain)
       if inD and d.look then local okW, rdy = pcall(require("src.colosseum.plus.polish.PolishDoorWalkC").ready, d, f); if okW and rdy == false then inD = false; any = true; d = { x = d.x, y = d.y, z = d.z } end end -- polishC: stop -> the panel opens -> walk in (d: a stand-in, no locked lines while held)
+      if d.look then local okG, g = pcall(require("src.colosseum.plus.polish.DoorHall").gate, d, f, inD and self.armedDoors); if okG and g == true then inD = true elseif okG and g == false then inD = false; any = true; d = { x = d.x, y = d.y, z = d.z } end end -- cpdoor1: over the threshold first - the room change comes once Wes is in the hall (polish/DoorHall)
       -- round 10 (user): a LOCKED gym's door says why (once per approach): "The ... is locked." + what opens it
       if not inD and d.when ~= nil and dx * dx + dz * dz <= (d.r or P.DOOR_R) ^ 2 and math.abs(p.y - d.y) < (d.h or P.TRIGGER_H) then
         local pages = self:lockedLines(d, f)

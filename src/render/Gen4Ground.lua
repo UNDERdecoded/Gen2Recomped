@@ -1650,7 +1650,9 @@ function Gen4Ground:modelFor(land)
   if terrain.unlitKnown then
     for _, sh in ipairs(shapes) do sh.lightKnown = true end
   end
-  return Gen4Model.new({ name = ("chunk%d"):format(land),
+  -- the round walls of Celestial Tower are drawn from inside only (Gen5TowerStairs.CULL) -- bwcel1
+  local cull = self.def and self.def.gen5TowerFloor and require("src.world.Gen5TowerStairs").CULL or nil
+  return Gen4Model.new({ name = ("chunk%d"):format(land), cullFaces = cull,
                          posScale = record.posScale, shapes = shapes,
                          -- WHERE THE CHUNK'S SHAPES STAND.
                          --
@@ -5049,6 +5051,12 @@ function Gen4Ground:bwSlopeField()
 end
 
 function Gen4Ground:heightAtPixel(px, py)
+  -- Celestial Tower's flights lie over the floor: the player on one stands at its height (Gen5TowerStairs) -- bwcel1
+  local flight = self.def and self.def.gen5TowerFlight
+  if flight then
+    local h = require("src.world.Gen5TowerStairs").heightAt(flight, tonumber(px) or 0, tonumber(py) or 0)
+    if h then return h end
+  end
   local ramp = self.def and self.def.gen5SlopeTiles and self:bwSlopeHeight(tonumber(px) or 0, tonumber(py) or 0)
   if ramp then return ramp end
   local list = self:heightsAtPixel(px, py)

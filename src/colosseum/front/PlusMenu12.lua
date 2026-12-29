@@ -126,6 +126,7 @@ function M.touch(self, L, x, y)
     end
   end
   for _, b in ipairs(boxes) do if inside(b, sx, sy) then return true end end -- the frames: nothing
+  if self.padUp and self.padUp() then return true end -- coordfix menupad: the on-screen B leaves
   self:keypressed("escape")
   return true
 end

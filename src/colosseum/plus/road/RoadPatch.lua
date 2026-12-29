@@ -918,6 +918,7 @@ function R.draw3d(self, L)
       local lim = pfar2 and ((afar2 and n.plus and n.plusKind == "npcs" and n.plus.routine and not n.plus.talk and not n.plus.trainer) and afar2 or pfar2)
       if not n.hidden and not n.merged and not Gfx.lodSkip(n) and not (lim and d2 > lim) then n:draw(vp, view, opts); tp = tp + (n.poseMs or 0) end
     end
+    do local DH = package.loaded["src.colosseum.plus.polish.DoorHall"]; if DH then pcall(DH.draw3d, self, vp, view, opts) end end -- cpdoor1: the road buildings' doors: hall + panel (the road never drew the field's props, so its doors had no leaf at all; polish/DoorHall)
     if self.player and not self.playerHidden then self.player:draw(vp, view, opts); tp = tp + (self.player.poseMs or 0) end
     do local CPr = package.loaded["src.colosseum.online.ColoPresence"]; if CPr then pcall(CPr.draw3d, self, vp, view, opts) end end -- cpride1: the other players (online ghosts, riders on their bikes) - the road never ran the props' draw ColoPresence hangs on
     -- round 5: the partner on foot beside Wes (Field.draw3d draws it the same way; hidden while riding)

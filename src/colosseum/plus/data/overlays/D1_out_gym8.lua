@@ -15,10 +15,10 @@ return {
       sign = { w = 30, h = 8, y = 34 },
       door = { stepIn = true, at = 0, to = { room = "plus:gym8_arena", entry = 1 }, when = GYM_OPEN },
       parts = {
-        { piece = "original.gym_sign", x = -18, z = 24, f = 0 },
+        { piece = "original.gym_sign", x = -24, z = 24, f = 0 }, -- cpdoor1: clear of the doorway (was -18; the lamps were at its jambs, -10 / 10)
         { piece = "original2.gym_emblem", x = 0, y = 50, z = 14.6, f = 0 },
-        { piece = "lights.street_lamp", x = -10, z = 20, f = 0 },
-        { piece = "lights.street_lamp", x = 10, z = 20, f = 0 },
+        { piece = "lights.street_lamp", x = -13, z = 20, f = 0 },
+        { piece = "lights.street_lamp", x = 13, z = 20, f = 0 },
         { piece = "original.badge_plinth", x = 18, z = 24, f = 0 },
       } },
   },

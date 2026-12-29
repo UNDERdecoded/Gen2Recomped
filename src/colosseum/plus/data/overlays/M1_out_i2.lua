@@ -16,13 +16,14 @@ return {
   buildings = {
     -- legends r8 (coordinator / POLISH r7: the door front was in a walled-off pocket of the canal ring): mirrored on gym 4's
     -- polish7 fix across the plaza - narrowed 34 -> 26 and set toward the inner canal, so a walk runs past its outer side
-    { id = "i2_gate", style = "phenac", kit = "shell_hut", x = 76.8, y = 0, z = 277, f = 330, w = 26, d = 24, windows = 1,
+    -- townfit3: off the ring road (it left 10-15 u of a 49-55 u way): the upper terrace's east side, the pump hall's
+    -- opposite number, facing the camera (156,209 was tried: the canal wall hid it)
+    { id = "i2_gate", style = "phenac", kit = "shell_hut", x = 117, y = 33, z = -164, f = 0, w = 24, d = 18, windows = 1, -- townfit3
       sign = { w = 22, h = 6, y = 24 },
       door = { stepIn = true, at = 0, to = { room = "plus:i2_intake", entry = 1 }, when = ASKED },
       parts = {
-        { piece = "lights.glass_lamp", x = -11, z = 13, f = 0 }, -- legends r8: inside the narrowed front
-        { piece = "lights.glass_lamp", x = 11, z = 13, f = 0 },
-        { piece = "bk_phenac.pipe", x = 11, z = 0, f = 0 },
+        { piece = "lights.glass_lamp", x = -10, z = 11, f = 0 }, -- legends r8: inside the narrowed front -- townfit3: 24 x 18 now
+        { piece = "lights.glass_lamp", x = 10, z = 11, f = 0 }, -- townfit3 (the pipe is gone: it stood in the way)
       } },
   },
   npcs = {
@@ -40,7 +41,8 @@ return {
   obstacles = {},
   triggers = {
     -- the gatehouse door before ILKA asks: the closed line (on the door's own spot)
-    { id = "i2_gate_closed", x = 68, y = 0, z = 293, w = 8, d = 8, script = "i2.gate_closed", when = { all = { OFFER, { flag = "i2.asked", is = false } } } },
+    { id = "i2_gate_closed", x = 117, y = 33, z = -149, w = 8, d = 8, -- townfit3: follows the gate's door (was 68,293)
+ script = "i2.gate_closed", when = { all = { OFFER, { flag = "i2.asked", is = false } } } },
     -- SQ14: four coins where the plaza's water ran low
     { id = "sq14_coin1", x = -44, y = 0, z = 270, w = 14, d = 14, script = "sq14.coin1", when = { flag = "sq14.asked" } },
     { id = "sq14_coin2", x = 130, y = 0, z = 252, w = 14, d = 14, script = "sq14.coin2", when = { flag = "sq14.asked" } },

@@ -86,7 +86,24 @@ function M.place(f, e, a)
     st.boxes["piece_" .. tostring(e.id)] = Pieces.boxAt(sh, a.x, a.z, a.facing)
   end
   M.stats.boxes = M.stats.boxes + 1
+  st.owner = st.owner or setmetatable({}, { __mode = "v" }) -- townfit3: box id prefix -> its actor (tick drops the boxes of actors that went)
+  st.owner["piece_" .. tostring(e.id)] = a
+  st.fresh = true -- townfit3: tick registered boxes only when the collision object changed: in a disc town the FIRST boxed piece was solid, every later building walk-through
   M.tick(f)
+end
+
+-- townfit3: the piece a box id belongs to ("piece_<id>", "piece_<id>_c12", "piece_<id>_b1")
+local function boxOwner(k) return (k:gsub("_[cb]%d+$", "")) end
+
+-- townfit3: the actor list was rebuilt (a quest flag flipped a `when`): the boxes of pieces that are gone go too
+local function dropGone(f, st)
+  local own = st.owner or {}
+  local live = {}
+  for _, a in ipairs(f.npcs or {}) do live[a] = true end
+  for k in pairs(st.boxes) do
+    local a = own[k] or own[boxOwner(k)]
+    if not (a and live[a]) then st.boxes[k] = nil; if st.coll then st.coll:setDyn(k, nil) end end
+  end
 end
 
 -- LIGHT (assets round 1, played): a disc room's own geometry carries its light baked into the vertex
@@ -154,10 +171,17 @@ function M.tick(f)
   end
   if not next(st.boxes) then return end
   local c = roomColl(f, true)
-  if c and c ~= st.coll then
-    st.coll = c
+  if c and (c ~= st.coll or st.fresh) then -- townfit3: st.fresh = a box placed since the last pass
+    st.coll, st.fresh = c, nil
     for id, b in pairs(st.boxes) do c:setDyn(id, b) end
   end
+end
+
+-- townfit3: once per frame from PlusField.update, before M.tick (not from M.place: there the actor is not in the list yet)
+function M.frame(f)
+  local st = M.state
+  if f and st.room and st.room == f.rec and f.npcs ~= st.npcs then st.npcs = f.npcs; dropGone(f, st) end
+  M.tick(f)
 end
 
 -- the editor moved / removed a prop: refresh its box

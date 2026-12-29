@@ -644,6 +644,7 @@ function M.tick(f, dt, st)
     end
     return
   end
+  do local okH, eH = pcall(function() require("src.colosseum.plus.outpost.OutpostDoorHall1").tick(f, dt, st, busy and {} or M.doorList) end); if not okH then M.lastError = "door hall " .. tostring(eH) end end -- cpdoor1: the house kits' front doors really open (outpost/OutpostDoorHall1)
   if busy then return end
   if M.cool and M.cool > 0 then M.cool = M.cool - dt; return end
   M.doorsT = (M.doorsT or 0) - dt
@@ -651,6 +652,7 @@ function M.tick(f, dt, st)
   for _, d in ipairs(M.doorList) do
     if abs(lx - d.p.x) < 40 and abs(lz - d.p.z) < 40 and abs((p.y - d.datum) - seatOf(d)) < 14 then
       if M.entering(d, lx, lz, face, pv and pv[1], pv and pv[2]) then
+        do local DH1 = package.loaded["src.colosseum.plus.outpost.OutpostDoorHall1"]; if DH1 and DH1.waits(d) then break end end -- cpdoor1: once the door stands open
         M.transit(f, function() M.enter(f, st, d) end)
         break
       end

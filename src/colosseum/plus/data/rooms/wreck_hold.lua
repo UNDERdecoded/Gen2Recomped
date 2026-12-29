@@ -20,7 +20,7 @@ return {
     clear = { 0.02, 0.03, 0.04 },
     -- kyogre11 (build-right: no warp on a blank wall): the cabin door framed in the aft bulkhead (polish/DoorwayB) with a door
     -- panel that opens as Wes comes (hm/HmDoor) and the stop -> open -> walk-in (polish/DoorStepB)
-    polish = { doorways = { { x = -40, z = -183, y = 12, f = 0, kind = "door", w = 26, h = 30, depth = 4, s = "wall", s2 = "floor" } } },
+    polish = { doorways = { { x = -40, z = -183, y = 12, f = 0, kind = "door", w = 26, h = 30, depth = 9, s = "wall", s2 = "floor" } } }, -- cpdoor1: depth 9 (was 4: the hull's curve stood in the doorway)
     light = { amb = { 0.36, 0.38, 0.42 }, inf = { { 0.2, 0.9, 0.3, 0.4, 0.42, 0.46 } },
       pts = { { -40, 40, 100, 1.0, 0.7, 0.4, k = { 1, 0.004, 0.0001 } }, { -40, 40, -120, 1.0, 0.7, 0.4, k = { 1, 0.004, 0.0001 } }, { 70, 30, 0, 0.4, 0.6, 0.9, k = { 1, 0.004, 0.0001 } } } },
   },

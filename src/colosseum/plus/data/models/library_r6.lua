@@ -12,7 +12,7 @@ return {
     { id = "lib_cr_crane", file = "models/lib_cr_crane.glb", title = "LIB-R6: crawler roof crane" },
     { id = "lib_cr_deck_crane", file = "models/lib_cr_deck_crane.glb", title = "LIB-R6: deck crane" },
     { id = "lib_cr_deck_rail", file = "models/lib_cr_deck_rail.glb", title = "LIB-R6: deck railing section" },
-    { id = "lib_cr_gauge_panel", file = "models/lib_cr_gauge_panel.glb", title = "LIB-R6: gauge panel" },
+    { id = "lib_cr_gauge_panel", file = "models/lib_cr_gauge_panel_cpm1.glb", title = "LIB-R6: gauge panel" }, -- cpmodel1: re-made (make_library_models_cpmodel1.py)
     { id = "lib_cr_hatch", file = "models/lib_cr_hatch.glb", title = "LIB-R6: raised deck hatch" },
     { id = "lib_cr_hull_bow", file = "models/lib_cr_hull_bow.glb", title = "LIB-R6: crawler bow: glacis, dozer blade, insignia" },
     { id = "lib_cr_hull_section", file = "models/lib_cr_hull_section.glb", title = "LIB-R6: crawler hull section (35 u)" },

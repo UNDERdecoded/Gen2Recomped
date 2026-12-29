@@ -31,6 +31,7 @@
 -- again, so an editor export that wrote them is harmless.
 
 local M = {}
+M.HOLE = os.getenv("CPLUS_DOORHALL") ~= "0" -- cpdoor1: a building's doorway is a real hole in its front wall
 M.PREFIX = "bld_"
 M.SPOT_BASE = 200          -- overlay spot numbers start above any disc room's entry count
 M.spots = {}               -- [disc room] = { [n] = { x, y, z, f } }  (filled by expansion)
@@ -105,6 +106,7 @@ function M.shellKit(b, st)
     local dl = st and st.style and st.style.door
     local look = b.door.look ~= false and dl ~= nil
     k.door = { at = b.door.at or 0, open = look or nil, w = dl and dl.w or nil, h = dl and dl.h or nil }
+    if look and M.HOLE and type(b.door.look) ~= "table" then local _, d = M.dims(b, st); k.door.hole = math.max(8, math.min(24, d - 2)) end -- cpdoor1: a real hole in the front wall (BuildKit), this deep (polish/DoorHall's hall stands in it)
   end
   return k
 end
@@ -145,6 +147,7 @@ function M.expandOne(b, rec, out)
     if dl and dr.look ~= false then
       local px, pz = M.toWorld(b, at, d / 2 + 0.9)
       door.look = { room = dl.room, set = dl.set, x = r1(px), y = y, z = r1(pz), f = ((b.f or 0) + (dl.f0 or 0)) % 360 }
+      if M.HOLE and b.shell ~= false then door.look.hole, door.look.w, door.look.h = math.max(8, math.min(24, d - 2)), dl.w, dl.h end -- cpdoor1
     end
     if type(dr.look) == "table" and dr.look.room and dr.look.set then local px, pz = M.toWorld(b, dr.look.x or at, dr.look.z or (d / 2 + 0.9)); door.look = { room = dr.look.room, set = dr.look.set, x = r1(px), y = y + (dr.look.y or 0), z = r1(pz), f = ((b.f or 0) + (dr.look.f0 or 0)) % 360 } end -- polishA: a door's own panel (a disc building by reference: its own door set, in the building's frame)
     out.doors[#out.doors + 1] = door

@@ -254,6 +254,7 @@ return {
     "models/library_rb1.lua", "text/en/rail.lua", "text/en/bike.lua", "text/en/railbike_items.lua", "trainers/rail.lua", "quests/rail.lua", "quests/bike.lua", "quests/bike2.lua", "rooms/rail_car.lua", "overlays/M2_out_rail.lua", "overlays/M1_out_rail.lua", "overlays/S1_out_rail.lua", "overlays/M3_out_rail.lua", -- railbike1: THE ORRE RAIL LINE (stations, the passenger car, the CIPHER hijack) + BIKE TUNING (TALLY's workshop, the DIRT TRACK yards, time trials; plus/railbike, COLOSSEUM_PLUS.md 42)
     "models/library_ob2.lua", -- build2: ORRE OUTPOSTS' tools (4 kinds x 6 tiers) and gem / star veins (make_library_models_ob2.py, plus/outpost)
     "models/library_ob3.lua", -- build3: ORRE OUTPOSTS' editor kit + the nodes' new looks (make_library_models_ob3.py, plus/outpost)
+    "models/library_cpdoor1.lua", -- cpdoor1: sliding door leaves (steel, League bronze) for the + buildings' doors (make_library_models_cpdoor1.py, polish/DoorHall)
     "models/library_ob4.lua", -- build4: ORRE OUTPOSTS' animated door (frame + hinged leaf; make_library_models_ob4.py, plus/outpost)
     "models/library_ob1.lua", -- build1: ORRE OUTPOSTS' original pieces (nodes, buildables, machines, power; make_library_models_ob1.py, plus/outpost)
     "models/library_b13.lua", -- build13: ORRE OUTPOSTS' house kits and yard / town pieces (make_library_models_b13.py, plus/outpost)

@@ -46,6 +46,8 @@ M.MISSIONS = {
   { id = "ms_place30", kind = "milestone", title = "OUTPOST BUILDER", text = "Place 30 pieces.", goal = { ev = "place", key = "any", n = 30 }, reward = { xp = 150, token = 1 } },
   { id = "ms_iron20", kind = "milestone", title = "IRONWORKS", text = "Collect 20 IRON BARS from furnaces.", goal = { ev = "collect", key = "metal", n = 20 }, reward = { xp = 200, token = 1 } },
 }
+local Xp1 = require("src.colosseum.plus.outpost.OutpostXp1") -- obxp1
+Xp1.scaleMissions(M.MISSIONS) -- obxp1: the rewards' XP for the slower curve
 M.MISSION = {}
 for i, m in ipairs(M.MISSIONS) do m.ix = i; M.MISSION[m.id] = m end
 M.DAILY_N = 2
@@ -85,6 +87,7 @@ end
 
 local function matches(goal, ev, key)
   if goal.ev ~= ev then return false end
+  if goal.key == "any" and Xp1.ON then return key == nil or key == "any" end -- obxp1: every piece / catch also sends one "any" event; its own key (a build, each type) counted it 2-3 times (30 pieces after 15, 2 catches after 1)
   if not goal.key or goal.key == "any" then return true end
   if goal.any then return type(key) == "string" and key:sub(1, #goal.key) == goal.key end
   if type(key) == "table" then for _, k in ipairs(key) do if k == goal.key then return true end end return false end
@@ -94,6 +97,10 @@ end
 -- an event -> the missions it completed (list)
 function M.event(o, ev, key, n, nowReal)
   M.stats.events = M.stats.events + 1
+  if Xp1.ON and ev == "place" and key == "any" then -- obxp1: pieces put down by the placement mode or the editor: XP (and the mission count) only for those past your outposts' largest size so far
+    n = Xp1.placed(o, n or 1)
+    if n <= 0 then return {} end
+  end
   local ms = M.state(o)
   local done = {}
   for _, m in ipairs(M.active(o, nowReal)) do

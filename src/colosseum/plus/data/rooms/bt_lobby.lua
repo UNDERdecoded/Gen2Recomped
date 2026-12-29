@@ -56,7 +56,8 @@ return {
     glows = { { 0, 50, -116, 16, c = { 1.0, 0.85, 0.5 }, a = 0.4, pulse = 3 }, { 116, 40, 10, 12, c = { 0.45, 1.0, 0.6 }, a = 0.35, pulse = 2 } },
   },
   npcs = {
-    { id = "bt_host", char = 9, x = 0, y = 8, z = -106, f = 0, talk = "bt.talk_host", name = "bt.host_name" },
+    { id = "bt_host", char = 9, x = 22, y = 8, z = -104, f = 0, -- cpdoor1: beside the arena door (stood in it, x 0 z -106)
+ talk = "bt.talk_host", name = "bt.host_name" },
     { id = "bt_clerk", char = 42, x = -112, y = 0, z = -13, f = 180, talk = "bt.talk_clerk", name = "bt.clerk_name" },
     { id = "bt_medic", char = 39, x = 96, y = 0, z = 90, f = 270, talk = "bt.talk_medic", name = "bt.medic_name" },
     { id = "bt_fan_1", char = 13, x = -84, y = 0, z = 40, f = 90, talk = "bt.talk_fan", name = "bt.fan_name" },

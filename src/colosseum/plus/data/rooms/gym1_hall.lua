@@ -179,7 +179,7 @@ return {
   },
   doors = {
     -- the way out: the open doorway in the low south wall (the game's interiors), back out of the ore tower's door
-    { id = "hall_out", x = 0, y = 0, z = 292, r = 10, to = { room = "M2_out", entry = 1, building = "gym1", at = { -99.7, 82.9, 15 } } }, -- out of the Ore Hall building (assets r2; spot assets r3)
+    { id = "hall_out", x = 0, y = 0, z = 292, r = 10, to = { room = "M2_out", entry = 1, building = "gym1", at = { 2, -308, 0 } } }, -- out of the Ore Hall building (assets r2; spot assets r3)
     { id = "quarry_trail", x = 130, y = 48, z = -258, r = 9, to = { room = "plus:hm_lab", entry = 2 } },
   },
 }

@@ -305,6 +305,8 @@ local function liftAt(base, p, bd)
   end
   return best
 end
+M.liftAt = liftAt -- obuild2 (OutpostPlace.snapLevel)
+M.SEAT2 = true    -- obuild2: a placed piece's p.seatY (its level above the datum, OutpostPlace.SNAP2) seats it (false = the land, as before)
 
 -- build12 (BUILD-9's after-run: Wes rose only 4.6 u on a stair flight): a placement-mode flight sits at the land under its
 -- MIDDLE, so on land falling toward its foot the bottom step floated above the ground - higher than a step - and
@@ -327,7 +329,8 @@ function M.spawnPiece(st, f, base, p)
   if not bd then return nil end
   if bd.game then local B13 = require("src.colosseum.plus.outpost.OutpostB13"); if not B13.available(f, bd) then return nil end; pcall(B13.measure, f, bd) end -- build13: a game prop: hidden when its model is missing, real bounds first
   local a = placeActor(st, f, bd.piece, p.x, p.z, (p.r or 0) * 90, bd.scale or 1, liftAt(base, p, bd))
-  if a and not p.dy and bd.walk == "ramp" and M.RAMP_FOOT12 and liftAt(base, p, bd) == 0 then a.y = M.rampFootY(st, p, bd, a.y) end -- build12: a stair flight's foot meets the land
+  if a and p.seatY and not p.dy and M.SEAT2 then a.y = M.datum(st, base) + p.seatY + liftAt(base, p, bd); M.stats.seat2 = (M.stats.seat2 or 0) + 1 -- obuild2: a snapped piece stands at its neighbours' level (OutpostPlace.SNAP2), not the land at its middle
+  elseif a and not p.dy and bd.walk == "ramp" and M.RAMP_FOOT12 and liftAt(base, p, bd) == 0 then a.y = M.rampFootY(st, p, bd, a.y) end -- build12: a stair flight's foot meets the land
   local rec = { p = p, bd = bd, actor = a, circles = {} }
   if a then rec.x, rec.y, rec.z = a.x, a.y, a.z end
   -- the piece model (doc 43.10): a free transform (lift, 3-axis turn, size per axis) -> its own world matrix; a colour /

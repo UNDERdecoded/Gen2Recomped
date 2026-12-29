@@ -1211,6 +1211,20 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
       if self.ndsWarpLanding then self.ndsWarpLanding = { mapId, x, y } end
     end
   end
+  -- ...and Celestial Tower's flights laid over its floors (Gen5TowerStairs) -- bwcel1
+  local towerFlight = false
+  if liftDef and liftDef.gen5 and require("src.world.Gen5TowerStairs").floorOf(liftDef) then
+    local TS = require("src.world.Gen5TowerStairs")
+    TS.attach(liftDef)
+    local ax, ay, af, up = TS.arrival(liftDef, x, y, facing, opts and opts.via == "boot",
+                                      Game.save and Game.save.gen5TowerFlight)
+    towerFlight = up
+    if ax ~= x or ay ~= y then
+      x, y, facing = ax, ay, af
+      self.gen5ArrivalX, self.gen5ArrivalY = x, y
+      if self.ndsWarpLanding then self.ndsWarpLanding = { mapId, x, y } end
+    end
+  end
   local fromMapId = self.map and self.map.id
   -- a map load frees every window and sprite, so a picture the script left up goes with the old map (Adventure Red's
   -- Route 7 warps to Saffron under Golduck's; it stayed on top here and nothing below it ran any more)
@@ -1756,7 +1770,11 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   else
     self.player = Player.new(Game.data, x, y, facing)
   end
-  -- A warp reuses the Player instance.  Refresh it after the role selection
+  -- on or off Celestial Tower's stairs (Gen5TowerStairs) -- bwcel1
+  if self.player.gen5Flight or (liftDef and liftDef.gen5TowerFlight) then
+    require("src.world.Gen5TowerStairs").sync(self, towerFlight)
+  end
+  -- A warp reuses the Player instance. Refresh it after the role selection
   -- above so the sheet changes on the same frame as the map, with no stale
   -- present-day/child renderer surviving the transition.
   if self.player and self.player.refreshForm then
@@ -7796,6 +7814,7 @@ end
 
 function OverworldState:interact()
   local p = self.player
+  if p.gen5Flight then return end -- bwcel1: nobody to talk to on Celestial Tower's stairs; the floor's people are below
   local fx, fy = p:facingCell()
 
   -- ONLINE WORLDS (src/online/world/Presence.lua, docs/online-design.md 2.8):
@@ -12602,6 +12621,7 @@ end
 
 function OverworldState:checkTrainerSight()
   if self.player.moving or self.engaging then return end
+  if self.player.gen5Flight then return end -- bwcel1: on Celestial Tower's stairs, over the trainers' floor
   if Game.stack:top() ~= self then return end
   local p = self.player
   -- A TRAINER WHOSE APPROACH ENDED WITHOUT A BATTLE MUST NOT RE-APPROACH

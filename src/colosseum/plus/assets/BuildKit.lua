@@ -161,7 +161,7 @@ function Gb:litFace(o, w, h)
 end
 -- round 2b: a wall run cut into PANELS (texture variants wall / wall2 / wall3 in a pattern, a pilaster strip between
 -- panels): breaks the one-rectangle repeat of long walls. o = start corner, U = unit along, len, y0..y1, n = normal
-function Gb:panelRun(o, U, len, y0, y1, n, panel, seed)
+function Gb:panelRun(o, U, len, y0, y1, n, panel, seed, hole) -- cpdoor1: hole = { from, to (along), top }
   panel = panel or 26
   local cnt = math.max(1, math.floor(len / panel + 0.5))
   local pw = len / cnt
@@ -169,18 +169,27 @@ function Gb:panelRun(o, U, len, y0, y1, n, panel, seed)
   for i = 0, cnt - 1 do
     local k = pattern[((i + (seed or 0)) % #pattern) + 1]
     local a = { o[1] + U[1] * pw * i, y0, o[3] + U[3] * pw * i }
-    self:face(k, a, U, { 0, 1, 0 }, pw, y1 - y0, n, y0 < 0.5 and K.SHADE.foot or 1)
+    local s0, s1 = pw * i, pw * (i + 1)
+    local cut = hole and hole[1] < s1 and hole[2] > s0 and hole[3] > y0 -- cpdoor1
+    if not cut then self:face(k, a, U, { 0, 1, 0 }, pw, y1 - y0, n, y0 < 0.5 and K.SHADE.foot or 1)
+    else -- cpdoor1: the panel left of, right of and over the doorway
+      local h0, h1, top = math.max(s0, hole[1]), math.min(s1, hole[2]), math.min(y1, hole[3])
+      local function part(u0, u1, v0, v1) self:face(k, { o[1] + U[1] * u0, v0, o[3] + U[3] * u0 }, U, { 0, 1, 0 }, u1 - u0, v1 - v0, n, 1) end
+      part(s0, h0, y0, y1); part(h1, s1, y0, y1); part(h0, h1, top, y1)
+    end
+    local py0 = y0 -- cpdoor1: the strip at a joint over the doorway starts at its lintel
+    if hole and i > 0 and s0 > hole[1] - 2.6 and s0 < hole[2] + 2.6 then py0 = math.max(y0, math.min(y1 - 0.1, hole[3] + 2.6)) end
     if i > 0 then
       -- a pilaster strip (trim) proud of the wall at the panel joint
       local cx, cz = a[1] + n[1] * 0.5, a[3] + n[3] * 0.5
       local hx, hz = math.abs(U[1]) * 0.9 + math.abs(n[1]) * 0.5, math.abs(U[3]) * 0.9 + math.abs(n[3]) * 0.5
-      self:box("trim", cx - hx, y0, cz - hz, cx + hx, y1, cz + hz, nil, { noTop = true })
+      self:box("trim", cx - hx, py0, cz - hz, cx + hx, y1, cz + hz, nil, { noTop = true })
     end
   end
 end
 -- the four sides of a block x0..x1, z0..z1 as panel runs, y0..y1 (front = +z)
-function Gb:panelBlock(x0, z0, x1, z1, y0, y1, panel, seed)
-  self:panelRun({ x0, y0, z1 }, { 1, 0, 0 }, x1 - x0, y0, y1, { 0, 0, 1 }, panel, seed)
+function Gb:panelBlock(x0, z0, x1, z1, y0, y1, panel, seed, hole)
+  self:panelRun({ x0, y0, z1 }, { 1, 0, 0 }, x1 - x0, y0, y1, { 0, 0, 1 }, panel, seed, hole and { hole[1] - x0, hole[2] - x0, hole[3] }) -- cpdoor1: hole
   self:panelRun({ x1, y0, z0 }, { -1, 0, 0 }, x1 - x0, y0, y1, { 0, 0, -1 }, panel, (seed or 0) + 1)
   self:panelRun({ x1, y0, z1 }, { 0, 0, -1 }, z1 - z0, y0, y1, { 1, 0, 0 }, panel, (seed or 0) + 2)
   self:panelRun({ x0, y0, z0 }, { 0, 0, 1 }, z1 - z0, y0, y1, { -1, 0, 0 }, panel, (seed or 0) + 3)
@@ -208,7 +217,14 @@ function SH.door_frame(G, p)
   G:box("trim", x - dw / 2 - fr, 0, 0, x - dw / 2, dh + fr, 1.4)
   G:box("trim", x + dw / 2, 0, 0, x + dw / 2 + fr, dh + fr, 1.4)
   G:box("trim", x - dw / 2 - fr, dh, 0, x + dw / 2 + fr, dh + fr + 1, 1.6)
-  if not p.open then G:face("door", { x - dw / 2, 0, 0.35 }, { 1, 0, 0 }, { 0, 1, 0 }, dw, dh, { 0, 0, 1 })
+  if p.hole then -- cpdoor1: no picture of a doorway: a dark box behind the hole in the wall (just outside polish/DoorHall's hall, which covers it near by)
+    local bx, by, bz = dw / 2 + 4.3, dh + 4.3, p.hole + 0.3
+    G:face("door", { x - bx, 0, -bz }, { 1, 0, 0 }, { 0, 1, 0 }, 2 * bx, by, { 0, 0, 1 }, 0.16)
+    G:face("door", { x - bx, 0, -0.05 }, { 0, 0, -1 }, { 0, 1, 0 }, bz, by, { 1, 0, 0 }, 0.14)
+    G:face("door", { x + bx, 0, -bz }, { 0, 0, 1 }, { 0, 1, 0 }, bz, by, { -1, 0, 0 }, 0.14)
+    G:face("door", { x - bx, by, -bz }, { 1, 0, 0 }, { 0, 0, 1 }, 2 * bx, bz, { 0, -1, 0 }, 0.1)
+    G:face("door", { x - bx, -0.3, -0.05 }, { 1, 0, 0 }, { 0, 0, -1 }, 2 * bx, bz, { 0, 1, 0 }, 0.16)
+  elseif not p.open then G:face("door", { x - dw / 2, 0, 0.35 }, { 1, 0, 0 }, { 0, 1, 0 }, dw, dh, { 0, 0, 1 })
   else G:face("door", { x - dw / 2, 0, 0.12 }, { 1, 0, 0 }, { 0, 1, 0 }, dw, dh, { 0, 0, 1 }, 0.16) end -- a dark doorway (the game's door panel stands in it)
   -- a step
   G:box("floor", x - dw / 2 - fr, 0, 0, x + dw / 2 + fr, 1.2, 4)
@@ -421,11 +437,21 @@ function SH.shell(G, p)
     return -w / 2 + s, -d / 2 + s, w / 2 - s, fz
   end
   -- foot band of the ground floor
-  G:box("band", -w / 2, 0, -d / 2, w / 2, bh, d / 2, "trim", { noTop = true })
+  -- cpdoor1: a door that really opens stands in a real HOLE of the ground floor's front (band, wall and pilaster strips cut)
+  local hole
+  if type(p.door) == "table" and p.door.open and p.door.hole then
+    local at, hw = p.door.at or 0, (p.door.w or K.DOOR.w) / 2
+    hole = { at - hw, at + hw, p.door.h or K.DOOR.h }
+  end
+  G:box("band", -w / 2, 0, -d / 2, w / 2, bh, d / 2, "trim", { noTop = true, noFront = hole ~= nil })
+  if hole then
+    G:face("band", { -w / 2, 0, d / 2 }, { 1, 0, 0 }, { 0, 1, 0 }, hole[1] + w / 2, bh, { 0, 0, 1 }, K.SHADE.foot)
+    G:face("band", { hole[2], 0, d / 2 }, { 1, 0, 0 }, { 0, 1, 0 }, w / 2 - hole[2], bh, { 0, 0, 1 }, K.SHADE.foot)
+  end
   for k = 1, floors do
     local x0, z0, x1, z1 = rectOf(k)
     local y0, y1 = (k == 1) and bh or (k - 1) * fh + 1.4, k * fh
-    G:panelBlock(x0, z0, x1, z1, y0, y1, panel, k)
+    G:panelBlock(x0, z0, x1, z1, y0, y1, panel, k, k == 1 and hole or nil)
     -- the cornice of this floor; a ledge / terrace where the next floor steps in or out
     local nx0, nz0, nx1, nz1
     if k < floors then nx0, nz0, nx1, nz1 = rectOf(k + 1) end
@@ -473,7 +499,7 @@ function SH.shell(G, p)
   local door = p.door
   if door ~= false then
     door = type(door) == "table" and door or {}
-    G:translate(0, 0, d / 2, function() SH.door_frame(G, { at = door.at or 0, open = door.open, dw = door.w, dh = door.h }) end)
+    G:translate(0, 0, d / 2, function() SH.door_frame(G, { at = door.at or 0, open = door.open, dw = door.w, dh = door.h, hole = door.open and door.hole or nil }) end)
     -- a little canopy over the door
     if p.canopy ~= false then G:translate(door.at or 0, 0, d / 2, function() SH.awning(G, { w = (door.w or K.DOOR.w) + 8, d = 6, y = math.min(fh - 1, (door.h or K.DOOR.h) + 6), drop = 2, posts = false }) end) end
   end

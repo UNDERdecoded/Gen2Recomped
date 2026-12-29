@@ -195,7 +195,7 @@ return {
     { id = "gal_crates", piece = "pyrite.crate_stack_a", x = -110, y = 16, z = -164, f = 0 },
   },
   doors = {
-    { id = "to_phenac", x = 0, y = 0, z = 202, r = 10, to = { room = "M1_out", entry = 1, building = "i2_gate", at = { 61.8, 303, 330 } } }, -- legends r8: the gatehouse moved (M1_out_i2.lua)
+    { id = "to_phenac", x = 0, y = 0, z = 202, r = 10, to = { room = "M1_out", entry = 1, building = "i2_gate", at = { 117, -137, 0 } } }, -- legends r8: the gatehouse moved (M1_out_i2.lua)
     { id = "to_tunnels", x = 0, y = 16, z = -172, r = 10, to = { room = "plus:i2_tunnels", entry = 1 }, when = { flag = "i2.pump1" },
       look = { room = "M1_out", set = 1, x = 0, y = 16, z = -178.8, f = 0 }, stepIn = true, _bld = "polishB" }, -- polishB: Phenac's door panel opens, Wes walks in (polish/DoorStepB); _bld = shut while locked (hm/HmDoor)
   },

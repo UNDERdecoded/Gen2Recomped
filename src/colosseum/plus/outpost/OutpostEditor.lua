@@ -430,6 +430,7 @@ function M.placeGhost(f)
   if M.plan then
     local ok, w = E.build(M.ed, M.plan.list, M.plan.name)
     if M.result(f, ok, w, M.plan.name .. ": " .. #M.plan.list .. " PIECES") then M.stats.placed = M.stats.placed + #M.plan.list
+      pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").event(M.o, "place", "any", #M.plan.list) end) -- obxp1: the wall / roof / floor builders count for OUTPOST BUILDER and XP as single pieces and blueprints do
       pcall(function() require("src.colosseum.plus.outpost.OutpostMade1").push("built", M.plan.name, E.last and E.last.need or {}, { n = #M.plan.list, sound = false }) end) end -- cpopux1: the BUILT! toast
     if ok and it and it.builder == "roof" then M.mode = "select" end
     return ok
@@ -846,7 +847,7 @@ function M.tick(f, dt)
   f._ownCam = true -- build4
   if M.msgT then M.msgT = M.msgT - dt; if M.msgT <= 0 then M.msgT, M.msgText = nil, nil end end
   local c = M.cam
-  local still = (M.radial or M.palFocus) and true or false -- cpopux1 (user: "the radial menu when open still moves the camera"): the radial / the pad palette own the sticks, keys and drags; the camera holds
+  local still = (M.radial or M.palFocus or M.panFocus or (M.field and M.field.pad)) and true or false -- opad1: + the pad's PANEL focus / a field set by pad -- cpopux1 (user: "the radial menu when open still moves the camera"): the radial / the pad palette own the sticks, keys and drags; the camera holds
   -- keyboard camera
   if not M.field and not still then
     if isDown("q") then c.yaw = c.yaw - dt * 1.8 end
@@ -902,7 +903,8 @@ function M.tick(f, dt)
   M.cx, M.cy = cx, cy
   if M.grab then
     local ox, oy, oz, ddx, ddy, ddz = M.ray(cx, cy)
-    local x, z = ox and E.rayPlane(ox, oy, oz, ddx, ddy, ddz, M.grab.py)
+    local x, z -- opad1: was `local x, z = ox and E.rayPlane(...)` - `and` keeps ONE value, z was nil and the grab errored every frame (pad GRAB / pick up never moved anything)
+    if ox then x, z = E.rayPlane(ox, oy, oz, ddx, ddy, ddz, M.grab.py) end
     if x then
       local mvx, mvz = x - M.grab.px, z - M.grab.pz
       if M.ed.gridOn then mvx, mvz = floor(mvx / M.ed.grid + 0.5) * M.ed.grid, floor(mvz / M.ed.grid + 0.5) * M.ed.grid end
@@ -1505,7 +1507,9 @@ function M.draw(f, L, sc)
   Sk.text(f, costLine, L.view.x + L.view.w * 0.55, by + 8, { scale = sc * 0.8, align = "right", w = L.view.w * 0.45 - 24, color = Sk.COL.text })
   G.setFont(fs); rgb(G, COL.dim)
   local hint
-  if M.palFocus then hint = "PALETTE: D-PAD / L-STICK pick  LB RB category  A take it  B / START back" -- cpopux1
+  local P1 = package.loaded["src.colosseum.plus.outpost.OutpostPad1"] -- opad1: a pad in use -> OutpostPad1 draws the glyph prompts here instead
+  if P1 and P1.ON and M.pad then hint = "" -- opad1
+  elseif M.palFocus then hint = "PALETTE: D-PAD / L-STICK pick  LB RB category  A take it  B / START back" -- cpopux1
   elseif M.radial and M.pad then hint = "RADIAL: STICK aim  A pick  LB RB page (EDIT / TOOLS)  B close   (the camera holds)" -- cpopux1
   elseif M.pad then hint = "PAD: L-stick move  R-stick orbit  LT RT zoom  A " .. (M.mode == "dig" and "dig" or (M.mode == "select" and "select" or "place")) .. "  X place/select/dig  LB RB turn  D-pad " .. ((M.mode == "select" and #ed.sel > 0) and "nudge / raise" or "piece / level") .. "  START palette  Y radial  BACK undo  B back" -- cpopux1
   elseif M.touchMode then hint = "TOUCH: tap place/select  drag the selection  1 finger orbit  2 fingers pan / pinch zoom / twist  RADIAL for more"
@@ -1536,4 +1540,5 @@ end
 -- taps): while the editor is open the touch overlay hides (front/Input13.holds, as the OUTPOST menu); the editor has its own
 -- touch controls (toolbar incl. EXIT, 1-finger orbit, 2-finger pan / pinch / twist, RADIAL)
 pcall(function() require("src.colosseum.front.Input13").holds.outpostEditor = function() return M.on == true end end)
+do local okP1, P1 = pcall(require, "src.colosseum.plus.outpost.OutpostPad1"); if okP1 and type(P1) == "table" and P1.install then P1.install(M) end end -- opad1: the pad layout 2 (OutpostPad1.ON) wraps padPress / tick / draw / cmd
 return M

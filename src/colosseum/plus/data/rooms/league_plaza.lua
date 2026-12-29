@@ -137,7 +137,8 @@ return {
   },
   doors = {
     { id = "lp_back", x = -190, y = 0, z = 236, r = 12, to = { room = "plus:vr_exit", entry = 2 } },
-    { id = "lp_door", stepIn = true, look = { room = "M4_out", set = 2, x = 0, y = P, z = -256, f = 0 }, x = 0, y = P, z = -246, r = 12,
+    { id = "lp_door", stepIn = true, look = { room = "M4_out", set = 2, x = 0, y = P, z = -247, f = 0, w = 28, h = 36 }, x = 0, y = P, z = -246, r = 12, -- cpdoor1: in the portal's 28 x 36 opening (was z -256, inside the hall's body: never seen)
+
       to = { room = "plus:league_lobby", entry = 1 } },
   },
   finds = {

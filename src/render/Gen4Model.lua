@@ -1882,6 +1882,7 @@ function Gen4Model.new(record)
 
   local self = setmetatable({}, Gen4Model)
   self.name = record.name
+  self.cullFaces = record.cullFaces -- "back" / "front" / nil = both sides drawn (Celestial Tower's walls: Gen5TowerStairs) -- bwcel1
   self.posScale = record.posScale or 1
   self.scalingRule = record.scalingRule
   self.bounds = record.bounds
@@ -2628,7 +2629,7 @@ function Gen4Model:draw(viewProjection, pose, materials, yCut, spread, depthComp
   -- from either side, and culling them uniformly loses the far wall of the
   -- briefcase.  With a depth buffer the cost of drawing both is a few
   -- overdrawn pixels.
-  g.setMeshCullMode("none")
+  g.setMeshCullMode(self.cullFaces or "none") -- bwcel1
   g.setColor(1, 1, 1, 1)
   if shaderCuts then
     shader:send("yCut", tonumber(yCut) or NO_CUT)

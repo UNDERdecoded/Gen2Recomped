@@ -37,6 +37,7 @@ function M.open(f, opts)
   M.m.cam = { f.camYaw, f.camPitch, f.camDist } -- cpopux1: the field camera stays put while the menu is open (M.tick)
   M.trig = { held = true } -- cpopux1: a trigger already down when the menu opens waits for its release
   M.stats.opens = M.stats.opens + 1
+  for _, g in pairs(M.grids or {}) do g.dirty = true end -- obuild2: the kept card lists (OutpostCards.LIST_TTL2) start fresh
   sound(f, 0x3CA)
 end
 
@@ -166,7 +167,7 @@ function M.rows(f)
         desc = "LB / RIGHT CLICK / THROW sends it; near a node its type can work, it harvests.", act = function() Th.cycle(f) end }
     end
     do local lv = S.levelOf(o.xp or 0); rows[#rows + 1] = { text = ("BUILDER LEVEL %d"):format(lv), right = ("%d / %d XP"):format(o.xp or 0, S.xpFor(lv + 1)), on = false,
-      desc = "XP for gathering, crafting, placing (wild wins, catches, snags and missions next round). Levels unlock recipes." } end
+      desc = "XP for gathering, crafting, building your outposts bigger, wild wins, catches, snags and missions. Levels unlock recipes." } end
     for _, mt in ipairs(D.MATS) do
       local n = o.bag[mt.id] or 0
       if n > 0 then rows[#rows + 1] = { text = mt.name, right = "x" .. n, on = false, desc = mt.desc, mat = mt.id, count = n } end
@@ -882,7 +883,9 @@ function M.drawCards(f, L, sc)
   -- the grid (+ chips, search, detail)
   local legendH = phone and 0 or floor(22 * sc) -- build10
   local area = { x0 + 14 * sc, y0 + th + 18 * sc, W0 - 28 * sc, H0 - th - 30 * sc - legendH }
+  Cards.budget = Cards.THUMB_BUDGET2 and { ms = 0, n = 0 } or nil -- obuild2: the new-thumbnail budget covers the UNLOCK tab's level rows too (OutpostUnlock13 draws in place of Cards.draw)
   local okC, eC = pcall(Cards.draw, g, f, area, sc, now)
+  Cards.budget = nil -- obuild2
   if not okC then OP().lastError = "cards " .. tostring(eC) end
   -- the stick drives the grid (repeat-limited)
   pcall(function()

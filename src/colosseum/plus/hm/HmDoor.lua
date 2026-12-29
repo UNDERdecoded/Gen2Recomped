@@ -75,6 +75,7 @@ function M.build(session, f, doors)
       else M.stats.missing = M.stats.missing + 1 end
     end
   end
+  pcall(function() require("src.colosseum.plus.polish.DoorHall").attach(session, f, st) end) -- cpdoor1: a lit hall behind each panel, the leaf set inside the opening (polish/DoorHall)
   return st
 end
 
@@ -123,6 +124,8 @@ function M.update(session, f, set, cond)
     if shown then
       local dx, dz = p.x - e.px, p.z - e.pz
       local dist = math.sqrt(dx * dx + dz * dz)
+      local DH = package.loaded["src.colosseum.plus.polish.DoorHall"] -- cpdoor1
+      if DH and DH.holdShut(e, p) then dist = (dist < M.CLOSE_R + 1) and M.CLOSE_R + 1 or dist elseif DH and DH.holdOpen(a) then dist = math.min(dist, M.OPEN_R) end -- cpdoor1: it shuts behind Wes as he comes out (until he leaves or turns back to it), and stays open while he walks through
       if dist <= M.OPEN_R and math.abs(p.y - e.py) < 30 and a.state ~= "open" and a.state ~= "opening" then
         a.state = "opening"
         P:play(a, ciOpen, "open")

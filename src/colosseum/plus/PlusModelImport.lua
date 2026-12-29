@@ -810,10 +810,13 @@ end
 -- repo data dir (love.filesystem), converts unless the save cache has this SHA-1,
 -- guards against the disc, writes the save cache. -> conv or nil, errors
 M.FOLIAGE2_OLD = { ["models/lib_dry_grass.glb"] = "models/lib_dry_grass_r4.glb", ["models/lib_desert_shrub.glb"] = "models/lib_desert_shrub_r4.glb", ["models/lib_prickly_pear.glb"] = "models/lib_prickly_pear_r4.glb", ["models/lib_reeds.glb"] = "models/lib_reeds_r4.glb" } -- foliage2: FOLIAGE2OFF=1 = the round-4 plant files
+M.CPMODEL1 = os.getenv("CPMODEL1OFF") ~= "1" -- cpmodel1: the re-made props (files *_cpm1.glb); false / CPMODEL1OFF=1 = each one's older file, same ids and bounds
+function M.CPMODEL1_OLD(file) return (tostring(file):gsub("_cpm1%.glb$", ".glb")) end -- cpmodel1
 function M.prepare(def, env)
   env = env or {}
   local base = env.base or "src/colosseum/plus/data/"
   local file = (os.getenv("FOLIAGE2OFF") == "1" and M.FOLIAGE2_OLD[def.file]) or def.file -- foliage2
+  if not M.CPMODEL1 then file = M.CPMODEL1_OLD(file) end -- cpmodel1
   local glb = env.readGlb and env.readGlb(base .. file) or fsRead(base .. file) -- foliage2: file (was def.file)
   if not glb then return nil, { "missing " .. base .. tostring(file) } end -- foliage2
   local sha = M.sha1(glb)

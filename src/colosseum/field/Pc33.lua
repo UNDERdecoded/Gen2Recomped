@@ -465,7 +465,11 @@ function M.patchShop(S)
     return oKey(self, key)
   end
   function S:touchpressed(L, x, y)
-    if self.pc33 then return self:keypressed("return") end
+    if self.pc33 then
+      local F17 = require("src.colosseum.field.FieldShop17") -- coordfix marttap: beside the on-screen buttons a tap is nothing
+      if F17.TAP_ROWS and F17.padUp() then return true end
+      return self:keypressed("return")
+    end
     return oTouch(self, L, x, y)
   end
   function S:busy(...)

@@ -17,10 +17,10 @@ return {
     -- EDGE of the lower lawn west of the cave ravine (y 40, its back against the house terrace's bank, z 40): the lawn opens
     -- in front of it, the path from the south entrance meets the lawn west of it, nothing walks behind or past it; the door
     -- faces the default camera (south)
-    { id = "dc_gate", style = "agate", kit = "shell_hut", x = -66, y = 40, z = 52, f = 0, w = 30, d = 22, windows = 1,
+    { id = "dc_gate", style = "agate", kit = "shell_hut", x = -62, y = 40, z = 47, f = 0, w = 22, d = 14, windows = 1, -- townfit3: -66,52 (30 x 22) left 21 u of a 44 u path -> smaller, tight to the bank (-46,91 was tried: it covered the cave mouth)
       door = { stepIn = true, at = 0, to = { room = "plus:agate_daycare", entry = 1 } },
       parts = {
-        { piece = "agate.stump", x = 20, z = 13, f = 0, scale = 0.5 },
+        -- townfit3: the stump beside the door is gone (it stood in the path)
       } },
   },
 }

@@ -7,7 +7,7 @@ return {
   list = {
     { id = "lib_obs_dome", file = "models/lib_obs_dome.glb", title = "LIB-L14: Mesa Observatory (sandstone drum, white dome, open slit)" },
     { id = "lib_telescope", file = "models/lib_telescope.glb", title = "LIB-L14: The great telescope on its pier" },
-    { id = "lib_scope_small", file = "models/lib_scope_small.glb", title = "LIB-L14: Field telescope on a tripod" },
+    { id = "lib_scope_small", file = "models/lib_scope_small_cpm1.glb", title = "LIB-L14: Field telescope on a tripod" }, -- cpmodel1: re-made (make_library_models_cpmodel1.py)
     { id = "lib_sighting_stone", file = "models/lib_sighting_stone.glb", title = "LIB-L14: Survey sighting stone (ring sight)" },
     { id = "lib_meteorite", file = "models/lib_meteorite.glb", title = "LIB-L14: Fallen meteorite" },
   },

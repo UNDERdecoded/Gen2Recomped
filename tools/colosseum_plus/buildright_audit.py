@@ -8,8 +8,12 @@ against the build-right bar:
            PROP, WATER, REACH (a play gate - puzzle gate, STRENGTH boulder, mound, HM rock - open = GATED, not a hit)
   density  the density standard (doc 22) per room class: walk, near, landmarks (+ shape: compactness for caves, doc 23)
   sweep    the sweep audit (doc 19.22): a REACH, b FLAT, c SOUTH, d LANE, e VOID
+  walkway  DISC rooms with an overlay: the free width across every disc route with / without our pieces, every quest state
+           at once (walkway.tsv findings, walkway_rooms.tsv the per-town table)  -- townfit3
+  sightline DISC rooms with an overlay: same-camera frames with / without our pieces - what they cover  -- townfit3
 
-PASS = no scan HIT, no sweep HIGH, no sweep "a REACH" MED, no "c SOUTH" MED, density inside the standard.
+PASS = no scan HIT, no sweep HIGH, no sweep "a REACH" MED, no "c SOUTH" MED, density inside the standard, no walkway HIGH
+or narrowed LANE, no sightline HIGH.
 
 Usage (PowerShell or bash; absolute paths):
   python tools/colosseum_plus/buildright_audit.py --appdata D:/my_kit/appdata --out D:/my_kit/out/br1 \
@@ -77,9 +81,20 @@ def grade(out, rooms_hint=None, audits=None):
         sev, cls = row["sev"], row["class"]
         bad = sev == "HIGH" or (sev == "MED" and (cls.startswith("a ") or cls.startswith("c ")))
         add(row["room"], not bad, "sweep %s %s %s: %s" % (cls, sev, row["where"], row["detail"]))
+    walkway = read_tsv(os.path.join(out, "walkway.tsv"))  # townfit3: our pieces on a disc town's paths
+    for row in walkway or []:
+        add(row["room"], row["grade"] != "HIGH" and row["check"] != "LANE", "walkway %s %s at %s,%s width %s -> %s: %s" % (
+            row["check"], row["grade"], row["x"], row["z"], row["disc_w"], row["now_w"], row["pieces"]))
+    sight = read_tsv(os.path.join(out, "sightline.tsv"))  # townfit3: our pieces over a disc town's views
+    for row in sight or []:
+        add(row["room"], row["grade"] != "HIGH", "sightline %s %s %s at %s,%s: %s" % (
+            row["check"], row["grade"], row["spot"], row["x"], row["z"], row["detail"]))
+    doors = read_tsv(os.path.join(out, "doors.tsv"))  # cpdoor1: a thing in a doorway, a leaf out of its opening, a door drawn through a wall
+    for row in doors or []:
+        add(row["room"], row["sev"] != "HIT", "doors %s %s: %s" % (row["check"], row["door"], row["detail"]))
     for r in rooms_hint or []:
         res.setdefault(r, {"fail": [], "info": []})
-    tables = {"scan": scan, "density": dens, "sweep": sweep}
+    tables = {"scan": scan, "density": dens, "sweep": sweep, "walkway": walkway, "sightline": sight, "doors": doors}  # townfit3, cpdoor1
     for name in [n for n in (audits or [n for n, t in tables.items() if t is not None] or ["scan"]) if n in tables]:  # (view = frames only)
         if tables.get(name) is None:
             for r in res.values():
@@ -133,7 +148,7 @@ def main():
         if os.path.isdir(bak):
             sys.exit("%s exists (a previous run did not restore it?) - restore or move it first" % bak)
         shutil.copytree(slot, bak)
-    for t in ("scan.tsv", "density.tsv", "sweep.tsv", "DONE.txt"):
+    for t in ("scan.tsv", "density.tsv", "sweep.tsv", "walkway.tsv", "walkway_rooms.tsv", "sightline.tsv", "doors.tsv", "DONE.txt"):  # townfit3, cpdoor1
         if os.path.exists(os.path.join(out, t)):
             os.remove(os.path.join(out, t))
     env = dict(os.environ)

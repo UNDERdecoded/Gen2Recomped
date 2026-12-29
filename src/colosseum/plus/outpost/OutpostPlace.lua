@@ -110,6 +110,58 @@ function M.focus(f, dt)
   t[1], t[2], t[3] = c[1], c[2], c[3]
 end
 
+-- obuild2 (user 2026-12-28: "placing like walls, floors etc should snap at the same height"): SNAP2. Every placement-mode piece sat
+-- on the land under its own middle, so on bumpy land a row of walls / a floor of foundations stepped up and down (kit: floors 4.1 u,
+-- walls 3.3 u apart over six cells). A piece placed ON a floor piece (its middle over the floor's footprint) now takes that floor's
+-- level (+ the usual lift on top); a floor / wall / roof placed NEXT to the base's floors / walls / roofs (footprints within
+-- SNAP2_NEAR u) takes the nearest one's level (a floor's when tied). Where nothing is near, or the land is more than SNAP2_MAX off
+-- that level, it follows the land as before (free placement). The level is kept on the piece as p.seatY (above the base's datum).
+M.SNAP2 = true
+M.SNAP2_NEAR = 6
+M.SNAP2_MAX = 10
+M.SNAP2_LAYERS = { floor = true, wall = true, roof = true }
+M.SNAP2_BURY = true -- a floor that would be buried at its middle (the land above its top) follows the land instead
+-- a placed piece's level above the datum: an editor piece's dy, a snapped one's seatY, else its actor's y less its lift
+function M.levelOf(st, base, q)
+  if q.dy then return (q.dy < 2000) and q.dy or nil end -- (an interior's pocket storey is no neighbour)
+  if q.seatY then return q.seatY end
+  local rec = OP().pieces[q.n]
+  local qd = D.BUILD[q.b]
+  if not (rec and rec.y and qd and st) then return nil end
+  return rec.y - OP().datum(st, base) - (OP().liftAt and OP().liftAt(base, q, qd) or 0) - (q.y or 0)
+end
+-- the level `bd` at (lx, lz) turned r snaps to, or nil (free: the land). landY = the land at its middle above the datum.
+function M.snapLevel(st, base, bd, lx, lz, r, landY)
+  if not (M.SNAP2 and base and bd) then return nil end
+  local fp = S.footprint(bd, lx, lz, r)
+  local onLv, nearLv, nearGap, nearFloor
+  for _, q in ipairs(base.pieces or {}) do
+    local qd = D.BUILD[q.b]
+    if qd and q.b ~= "claim" and M.SNAP2_LAYERS[qd.layer] then
+      local qf = S.footprint(qd, q.x, q.z, q.r, q)
+      local inside = qd.layer == "floor" and lx >= qf[1] and lx <= qf[3] and lz >= qf[2] and lz <= qf[4]
+      if inside or M.SNAP2_LAYERS[bd.layer] then
+        local lv = M.levelOf(st, base, q)
+        if lv and inside then
+          if not onLv or lv > onLv then onLv = lv end -- (stacked on the highest floor under its middle)
+        elseif lv then
+          local gx, gz = max(0, qf[1] - fp[3], fp[1] - qf[3]), max(0, qf[2] - fp[4], fp[2] - qf[4])
+          local gap = sqrt(gx * gx + gz * gz)
+          if gap <= M.SNAP2_NEAR and (not nearGap or gap < nearGap - 0.01 or (abs(gap - nearGap) <= 0.01 and qd.layer == "floor" and not nearFloor)) then
+            nearGap, nearLv, nearFloor = gap, lv, qd.layer == "floor"
+          end
+        end
+      end
+    end
+  end
+  local lv = onLv or nearLv
+  if not lv then return nil end
+  if landY and abs(landY - lv) > M.SNAP2_MAX then M.stats.snapFree = (M.stats.snapFree or 0) + 1; return nil end
+  -- (a floor whose top would lie under the land at its middle stays on the land: it would be buried out of sight - after2's sheet)
+  if landY and M.SNAP2_BURY and bd.layer == "floor" and not onLv and landY - lv > (bd.walkH or bd.h or 2) then M.stats.snapFree = (M.stats.snapFree or 0) + 1; return nil end
+  return lv
+end
+
 local function o_base()
   local o = OP().state()
   return o, OP().st and S.base(o, OP().roomName(OP().st))
@@ -169,6 +221,12 @@ function M.update(f)
   local gx, gz = st.frame:toWorld(P.lx, P.lz)
   P.wx, P.wz = gx, gz
   P.wy = (st.coll:sample(gx, gz) or pl.y) + (bd.layer == "roof" and (bd.y or 26) or 0)
+  P.seatY = nil -- obuild2: SNAP2 - on / next to the base's pieces: their level (the ghost shows it; M.confirm keeps it on the piece)
+  if M.SNAP2 and base and P.build ~= "claim" then
+    local datum = OP().datum(st, base)
+    local lv = M.snapLevel(st, base, bd, P.lx, P.lz, P.r, (st.coll:sample(gx, gz) or pl.y) - datum)
+    if lv then P.seatY = lv; P.wy = datum + lv + (OP().liftAt and OP().liftAt(base, { x = P.lx, z = P.lz, r = P.r }, bd) or 0) end
+  end
   pcall(require("src.colosseum.plus.outpost.OutpostDoor14").placeHook, P, st, bd) -- build14: inside a room the ghost stands on its floor, inside its walls
 end
 
@@ -217,6 +275,7 @@ function M.confirm(f)
   end
   local p = S.place(o, base, bd, P.lx, P.lz, P.r, require("src.colosseum.plus.outpost.OutpostDoor14").placeOpts()) -- build14: placed inside a room = on its floor (dy)
   if not p then return end
+  if P.seatY and not p.dy then p.seatY = P.seatY; M.stats.snapped = (M.stats.snapped or 0) + 1 end -- obuild2: SNAP2's level (Outpost.spawnPiece seats it)
   local rec = OP().spawnPiece(st, f, base, p)
   pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").event(o, "place", bd.id, 1); require("src.colosseum.plus.outpost.OutpostProgress").event(o, "place", "any", 1) end) -- build2: missions
   P.undo[#P.undo + 1] = p.n
@@ -256,6 +315,12 @@ end
 
 function M.pad(f, b)
   if b == "a" then M.confirm(f); return true end
+  do local okP1, P1 = pcall(require, "src.colosseum.plus.outpost.OutpostPad1"); P1 = okP1 and P1 or nil -- opad1: pad layout 2 - D-pad LEFT / RIGHT turn back / on (as the editor), LB turns back
+    if P1 and P1.ON and M.p and (b == "dpleft" or b == "dpright" or b == "leftshoulder") then
+      if b == "dpright" then M.turn(f) else M.p.r = (M.p.r + 3) % 4; sound(f, 0x44) end
+      return true
+    end
+  end
   if b == "rightshoulder" or b == "leftshoulder" then M.turn(f); return true end
   if b == "y" then M.undo(f); return true end
   if b == "b" or b == "x" then M.stop(f); return true end -- build7

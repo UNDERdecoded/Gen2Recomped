@@ -29,7 +29,7 @@ return {
   doors = {
     { id = "up_n", x = -7, y = -4, z = -122, r = 9, h = 16, to = { room = "plus:p1_lounge", entry = 1 } },
     { id = "out_s", x = -1.5, y = 0, z = 40, r = 7, to = { room = "plus:p1_yard", entry = 1 }, when = DAY,
-      look = { room = "S2_building_1F_2", set = 3, x = -1.5, y = 0, z = 45.4, f = 0 }, stepIn = true, _bld = "fixplus2" }, -- FIX-PLUS r2: the hideout's own double door (its set 3, as on the cross's side arms) in the cut doorway (hm/HmDoor), Wes stops, it opens, he walks out (polish/DoorStepB); shut, not gone, at night
+      look = { room = "S2_building_1F_2", set = 3, x = -1.5, y = 0, z = 45.4, f = 0, hall = false }, stepIn = true, _bld = "fixplus2" }, -- FIX-PLUS r2: the hideout's own double door (its set 3, as on the cross's side arms) in the cut doorway (hm/HmDoor), Wes stops, it opens, he walks out (polish/DoorStepB); shut, not gone, at night
   },
   npcs = {
     { id = "p1_jory", char = 90, x = 34, y = 0, z = -100, f = 120, talk = "p1.talk_jory", name = "p1.jory_name" },

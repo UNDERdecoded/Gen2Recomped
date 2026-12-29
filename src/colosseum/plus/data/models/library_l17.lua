@@ -5,7 +5,7 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_standing_stone", file = "models/lib_standing_stone.glb", title = "LIB-L17: The first standing stone (carved leaf ring)" },
+    { id = "lib_standing_stone", file = "models/lib_standing_stone_cpm1.glb", title = "LIB-L17: The first standing stone (carved leaf ring)" }, -- cpmodel1: re-made (make_library_models_cpmodel1.py)
     { id = "lib_stone_sledge", file = "models/lib_stone_sledge.glb", title = "LIB-L17: Cut stone on a log sledge" },
     { id = "lib_wind_pump", file = "models/lib_wind_pump.glb", title = "LIB-L17: Ranch wind pump" },
     { id = "lib_first_pump", file = "models/lib_first_pump.glb", title = "LIB-L17: Phenac's first pump" },

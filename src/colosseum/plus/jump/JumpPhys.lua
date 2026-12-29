@@ -31,6 +31,12 @@ M.VY = 4 * M.H / M.T             -- u/s at take-off
 M.MAX_UP = 26     -- the highest ledge a jump lands on (design rule: <= the peak - 4)
 M.MAX_DROP = 36   -- the deepest drop a jump may land at (a chasm is deeper: no jump into it)
 M.STEP = 5        -- the field's step (FieldCollision.STEP)
+-- obuild2 (user 2026-12-28: "if I jump on some foundations it still makes me phase through them ... as if it's preferring the
+-- ground over the foundations"): a WALK-mode jump followed the ground within a step only, so a built top more than a step up
+-- (an outpost foundation / deck on lower land) was never landed on - the flight walked into its side at ground level or
+-- stopped at it. BUILT_LAND2: while the arc's feet are above such a top (a floor the outpost walk index answers, ft.ob2), the
+-- flight goes onto it and comes down on it - the highest walkable surface at / below the feet wins. Natural ground is unchanged.
+M.BUILT_LAND2 = true
 M.DT = 1 / 120
 M.MAX_TIME = 1.8
 
@@ -247,28 +253,58 @@ function M.fly(env, s)
   local T = 2 * M.VY / M.G
   local gy = s.gy or y0
   local STEP = M.STEP
+  local ab, raisedOn = gy, false -- obuild2: the arc's own ground (BUILT_LAND2: it stays while Wes comes down onto a built top)
   local pts = { { t, x, gy + max(0, arcY(t)), z, vx, vz, M.VY - M.G * t } }
+  local function builtTop(nx, nz, still) -- obuild2: a built top (an outpost foundation / floor / deck: floorAt's ft.ob2) under the arc's feet -> its y
+    if not M.BUILT_LAND2 then return nil end
+    local feet = ab + max(0, arcY(t))
+    local over = still and 0.01 or STEP -- (a move: a top out of step reach - the walk rule has the rest; held still / a re-plan: any top above the arc's ground - a re-plan's ground is y less the arc, under a top Wes is already on)
+    if feet <= gy + over then return nil end
+    local okB, by, bt = pcall(c.floorAt, c, nx, nz, feet - 50, 50) -- (the highest floor at / below the feet; as one 50 u reach so the walk index's no-drop rule - a step, not a fall - does not refuse a top far under the apex)
+    if okB and by and type(bt) == "table" and bt.ob2 and by > gy + over and by <= feet + 0.01 then
+      local okP2, px2, pz2 = pcall(c.pushWalls, c, nx, by, nz, r, h) -- (clear to stand up there)
+      if okP2 and abs(px2 - nx) <= 0.3 and abs(pz2 - nz) <= 0.3 then M.builtLand2 = (M.builtLand2 or 0) + 1; return by end
+    end
+    return nil
+  end
+  do local by0 = builtTop(x, z, true); if by0 then gy, raisedOn = by0, true end end -- obuild2: a re-plan made over a built top (the feet still above it)
   while t < T - 1e-9 do
     t = min(T, t + dt)
+    local moved = false -- obuild2
     if vx ~= 0 or vz ~= 0 then
       local fyAt = {}
       local function blocked(nx, nz)
         local okP, px, pz = pcall(c.pushWalls, c, nx, gy, nz, r, h)
+        local by = builtTop(nx, nz) -- obuild2 (BUILT_LAND2)
+        if by then fyAt[1], fyAt[2], fyAt[3], fyAt[4] = nx, nz, by, true; return false end
         if not okP or abs(px - nx) > 0.3 or abs(pz - nz) > 0.3 then return true end
         local okF, fy, ft = pcall(c.floorAt, c, nx, nz, gy, STEP)
         if not okF or not fy or not M.walkableT(ft, kind) or fy < gy - 40 then return true end
         for _, n in ipairs(env.cyls or {}) do
           if (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then return true end
         end
-        fyAt[1], fyAt[2], fyAt[3] = nx, nz, fy
+        fyAt[1], fyAt[2], fyAt[3], fyAt[4] = nx, nz, fy, false -- obuild2: [4] = a BUILT_LAND2 raise
         return false
       end
       local hit
       x, z, vx, vz, hit = slide(blocked, x, z, vx, vz, dt)
       stopped = stopped or hit
-      if fyAt[1] == x and fyAt[2] == z then gy = fyAt[3] end
+      if fyAt[1] == x and fyAt[2] == z then
+        local ny = fyAt[3]
+        if M.BUILT_LAND2 then -- obuild2: the arc's ground follows the walked ground, not a built top it came down onto
+          if fyAt[4] then raisedOn = true
+          elseif raisedOn and ny <= ab + 0.01 then raisedOn, ab = false, ny -- (back down to the arc's own ground: no pop - a ground between it and the top keeps the arc as it is)
+          elseif not raisedOn then ab = ny end
+        else ab = ny end
+        gy = ny
+        moved = true
+      end
     end
-    pts[#pts + 1] = { t, x, gy + max(0, arcY(t)), z, vx, vz, M.VY - M.G * t }
+    if not moved and not raisedOn then -- obuild2: still (a stopped / steered-still flight) over a built top: it is the ground (else the arc fell through it to the land)
+      local by = builtTop(x, z, true)
+      if by then gy, raisedOn = by, true end
+    end
+    pts[#pts + 1] = { t, x, max(gy, ab + max(0, arcY(t))), z, vx, vz, M.VY - M.G * t } -- obuild2: (ab = gy unless raised: as before)
   end
   pts[#pts][3] = gy
   return true, { mode = "walk", pts = pts, T = t, land = { x, gy, z }, why = stopped and "stopped" or "walked", stopped = stopped }

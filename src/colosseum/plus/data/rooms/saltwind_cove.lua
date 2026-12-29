@@ -209,7 +209,7 @@ return {
     { id = "rope_a", piece = "original2.rope_coil", x = 100, y = 0, z = -76, f = 0 },
     { id = "anchor", piece = "original2.anchor", x = -190, y = 0, z = -70, f = 0 },
     { id = "mailbox", piece = "original2.mailbox_post", x = 150, y = 0, z = 60, f = 0 },
-    { id = "awning_store", piece = "original2.canvas_awning", x = 50, y = 0, z = 0, f = 0, scale = 0.8 },
+    { id = "awning_store", piece = "original2.canvas_awning", x = 28, y = 0, z = -6, f = 0, scale = 0.8 }, -- cpdoor1: over the shop's window (was x 50, z 0: 12..16 u high right across the doorway)
     { id = "tank_tower", piece = "original2.roof_tank", x = 165, y = 88, z = -40, f = 0, scale = 0.8 },
     { id = "crates_a", piece = "pyrite.crate_pair", x = -100, y = 0, z = -74, f = 0 },
     { id = "barrels_a", piece = "pyrite.barrel_group", x = 140, y = 0, z = -74, f = 0 },

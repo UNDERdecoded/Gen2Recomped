@@ -653,6 +653,7 @@ function G.draw3d(self, L)
   for _, n in ipairs(self.npcs) do
     if not n.hidden and not (B1 and rawget(n, "_b1") and not baseOnly) and not Gfx.lodSkip(n) then n:draw(vp, view, aopts) end -- batch1: batched props drawn above -- league4: aopts
   end
+  if not baseOnly then local DH = package.loaded["src.colosseum.plus.polish.DoorHall"]; if DH then pcall(DH.draw3d, self, vp, view, opts) end end -- cpdoor1: the halls behind the + doors, their leaves in them (polish/DoorHall)
   if self.player and not self.playerHidden then self.player:draw(vp, view, aopts) end -- league4: aopts
   if gloss then -- league4: the polished floor, then the actors' translucent parts
     -- the REFLECTIONS (as Realgam Tower's floor): Wes, the people and the props drawn again mirrored in y = 0, under the

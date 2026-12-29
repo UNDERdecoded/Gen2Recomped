@@ -773,6 +773,7 @@ function CB.hostBattle(f, battleId, opts, origNew, mate, myParty, data)
   if not b then return nil, err end
   ctx.copies = CB.addShadowCopies(b, 2)
   attach(b, ctx)
+  pcall(function() local X1 = require("src.colosseum.plus.XpRate1"); ctx.xpRate1 = X1.mine(); X1.stamp(b, ctx.xpRate1, mate.xp) end) -- cpxp1: each player's EXP RATE on their own POKeMON
   b.runTurn = hostRunTurn
   b.update = hostUpdate
   ctx.hostPackets = packAll(hostList, data)
@@ -927,6 +928,7 @@ function CB.partnerBattle(f, msg, hostPid, hostName, myList, data, onDone)
   if not b then if plusRestore then pcall(plusRestore) end return nil, err end
   ctx.copies = CB.addShadowCopies(b, 2)
   attach(b, ctx)
+  pcall(function() local X1 = require("src.colosseum.plus.XpRate1"); X1.stamp(b, msg.xp, msg.xpMate) end) -- cpxp1: the rates the host uses (none = the original numbers)
   b.runTurn = partnerRunTurn
   b.update = partnerUpdate
   if plusSpec then require("src.colosseum.online.ColoCoopWild").dress(b, plusSpec, nil, "partner") end
@@ -990,7 +992,7 @@ function CB.gate(f, battleId, opts, origNew, ask)
   end
   function g.join(pid, msg)
     if g.finished then return end
-    local mate = { pid = pid, name = ask.mates[pid], packets = msg.party, model = msg.model, bid = g.bid }
+    local mate = { pid = pid, name = ask.mates[pid], packets = msg.party, model = msg.model, bid = g.bid, xp = msg.xp } -- cpxp1: xp
     local ok, b, ctx = pcall(CB.hostBattle, f, battleId, opts, origNew, mate, ask.party, ask.data)
     if not (ok and b) then
       CB.send(pid, { type = "co_cancel", bid = g.bid, why = "failed" })
@@ -1001,7 +1003,8 @@ function CB.gate(f, battleId, opts, origNew, ask)
     CB.stats.joins = CB.stats.joins + 1
     if ask.after then pcall(ask.after, b, "coop") end -- onlinebusy1: a + wild battle's dressing (ColoCoopWild)
     CB.send(pid, { type = "co_go", bid = g.bid, battle = battleId, host = ctx.hostPackets, model = ask.model,
-                   name = ask.name, seed = opts.seed, plus = ask.plusSpec })
+                   name = ask.name, seed = opts.seed, plus = ask.plusSpec,
+                   xp = ctx.xpRate1, xpMate = msg.xp }) -- cpxp1: both players' EXP RATE (nil outside Heart of Orre)
     for other in pairs(ask.mates) do
       if other ~= pid and g.answers[other] ~= false then CB.send(other, { type = "co_full", bid = g.bid }) end
     end

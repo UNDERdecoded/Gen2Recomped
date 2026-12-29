@@ -644,6 +644,7 @@ function F:draw3d(L)
   local tp = 0
   local XL16 = package.loaded["src.xd.Xd39Xlu16"]; local ao16 = XL16 and XL16.opa(self, opts) or nil -- xd39o16: XD's opening floors: the actors' OPA parts now, their XLU parts after the room's XLU (src/xd/Xd39Xlu16; nil = as before, Colosseum never loads it)
   for _, n in ipairs(self.npcs) do n:draw(vp, view, ao16 or opts); tp = tp + (n.poseMs or 0) end
+  do local DH = package.loaded["src.colosseum.plus.polish.DoorHall"]; if DH then pcall(DH.draw3d, self, vp, view, opts) end end -- cpdoor1: + sessions: the halls behind the + doors, their leaves in them (plus/polish/DoorHall)
   if self.player and not self.playerHidden then self.player:draw(vp, view, ao16 or opts); tp = tp + (self.player.poseMs or 0) end
   -- round 7: the partner (FieldCutscene)
   local pa = self.partner
