@@ -413,6 +413,26 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     end
     local placed = M.find(list, metaAt, cx0, cx1, cy0, cy1)
     placed = M.releaseEdited(placed, map.def)
+    -- NO ROCK HIDES A FOOTBRIDGE.  A cliff that falls away under a deck was read as one that climbs in front of it, and stood 48 high
+    -- between the eye and whoever crossed (Rind Island's nest).  In the later maps' sheet it lies level, the plank ends with it.
+    local elev = map.def.elevationCells
+    if elev and tostring(map.tileset and map.tileset.id):find("TILESET_08C7BF4", 1, true) then
+      local W, H, coll = map.def.width, map.def.height, map.def.collisionCells or {}
+      local ROCK, taken = asSet({ 506, 778, 15, 14, 13, 22, 21, 23, 293 }), {}
+      for _, p in ipairs(placed) do for _, c in ipairs(p.cells) do taken[c[2] * 8192 + c[1]] = true end end
+      local pat = { name = "deckrock", flat = true, shut = true }
+      for i = 1, W * H do
+        local m = elev[i] == 4 and coll[i] == 0 and ctx.metaAt((i - 1) % W, math.floor((i - 1) / W))
+        if m == 504 or m == 505 then      -- (planks: a plateau of rock has the same level number)
+          local x, y = (i - 1) % W, math.floor((i - 1) / W) + 1
+          while y < H and coll[y * W + x + 1] ~= 0 and ROCK[ctx.metaAt(x, y)] and not taken[y * 8192 + x] do
+            taken[y * 8192 + x] = true
+            placed[#placed + 1] = { pattern = pat, ax = x, ay = y, ox = x, oy = y, cells = { { x, y } } }
+            y = y + 1
+          end
+        end
+      end
+    end
     -- `upright` patterns (a flower bed the volume pass stood up as a wall): kept only
     -- where the cell was really built upright; a flat flower bed is left alone
     do

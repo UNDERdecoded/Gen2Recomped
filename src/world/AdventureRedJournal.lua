@@ -80,15 +80,15 @@ M.ORANGE = {
   { "Royal Battle", 0x3A9, 0x3BE, "Take part in the festival on Mandarin Island." },
   { "Empathy", 0x3BE, 0x3CD, "Speak to Green at Mandarin's port, sail to Trovita Island and win over its Gym Leader Rudy." },
   { "Fair Child", 0x3E3, 0x3E4, "Meet Ash and Delia on Fairchild Island and join their picnic." },
-  { "Bush Fire", 0x3F8, nil, "The forest is burning. Find Martin and beat Team Rocket's Grunts." },
+  { "Bush Fire", nil, 0x3FA, "The forest is burning. Find Martin and beat Team Rocket's Grunts." },
   { "Urgent Supplies", 0x405, 0x1007, "Butwal Island's Pokémon Center runs short. Bring the supplies." },
-  { "Killer Hotel", 0x1018, nil, "Stay at Kumquat Island's hotel, then face Luana." },
+  { "Killer Hotel", 0x1018, 0x1021, "Stay at Kumquat Island's hotel, then face Luana." },
   { "Rampage", 0x1030, 0x103D, "Rudy calls: the Pokémon of Trovita Island are raging in a storm. Go there." },
-  { "Coma", 0x103D, nil, "Prof. Ivy is in trouble on Valencia Island." },
-  { "Missingno", nil, 0x103E, "Find the way out of the broken world." },
-  { "Always Behind You", 0x103E, 0x1069, "Return to Kumquat Island and take Route 13." },
-  { "Orange League", 0x1089, nil, "Enter the Orange League on Pumello Island." },
-  { "Pokémon Association", nil, 0x10C2, "Storm the Pokémon Association's headquarters and climb Pumello's summit." },
+  { "Coma", 0x103D, 0x105D, "Prof. Ivy is in trouble on Valencia Island." },
+  { "Missingno", 0x105D, 0x103E, "Find the way out of the broken world." },
+  { "Always Behind You", 0x103E, 0x1078, "Return to Kumquat Island and take Route 13." },
+  { "Orange League", 0x1087, 0x109F, "Enter the Orange League on Pumello Island." },
+  { "Pokémon Association", 0x109F, 0x10C2, "Storm the Pokémon Association's headquarters and climb Pumello's summit." },
 }
 
 -- { number, title, from (main chapter, Kanto 1-29, Orange 30-54), begun, over, where it starts, night only }
@@ -183,8 +183,6 @@ function M.current(save)
   local list, at = M.main(), 1
   for i, c in ipairs(list) do
     if has(save, c.off) then at = i + 1 elseif has(save, c.on) and i > at then at = i end
-    -- the last chapter's opening scene sets no flag of its own: it takes one away (0422), long set by then
-    if i == #list and at == i - 1 and has(save, 0x1089) and not has(save, 0x422) then at = i end
   end
   return at
 end
@@ -226,7 +224,7 @@ function M.card(save, text)
   if not n or text:find("Epilogue", 1, true) then return false end
   local list, at = M.main(), M.current(save)
   -- (the end card of a chapter can carry the next one's name, and the ROM calls the 9th chapter "8": the title decides)
-  local flat = text:gsub("[^%a]", ""):lower()
+  local flat = text:match("Chapter %d+ %- (.*)"):gsub("[^%a]", ""):lower()
   local found
   for pass = 1, 2 do
     for i = math.max(1, at - 1), math.min(#list, at + 2) do

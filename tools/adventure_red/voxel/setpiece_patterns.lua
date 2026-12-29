@@ -162,6 +162,7 @@ do
   -- a whirlpool lies in the sea: blocked, it used to stand up as a white-streaked block
   world2[#world2 + 1] = { name = 'whirlpool', flat = 'water', match = { { 0, 0, { 134, 135, 142, 143 } } }, claim = { { 0, 0, { 134, 135, 142, 143 } } }, origin = { 0, 0 } }
   one('mailbox', { { 0, 0, { 215 } }, { 0, 1, { 223 } } })
+  world2[#world2].home = 2
   -- the wooden sign: between two houses (Kinkan Island) the volume pass made it, the boulder and the grass behind it one green lump
   world2[#world2 + 1] = { name = 'woodsign', model = 'woodsign', anyFloor = true, home = 2, match = { { 0, 0, { 46 } }, { 0, 1, { 54 } } }, claim = { { 0, 0, { 46 } }, { 0, 1, { 54 } } }, origin = { 0, 0 } }
   one('stairs', { { 0, 0, { 232 } }, { 1, 0, { 233 } }, { 2, 0, { 234 } } })
@@ -761,6 +762,8 @@ do
   end end
   local l = T.primaries['02D4A94'].setpieces; l[#l + 1] = q
 end
+-- Rind Island's marsh (the cyborgs' nest): mud and reeds nobody walks on, but ground, not a wall round the footbridge
+thing('02D4B54', 'marsh', nil, { { 0, 0, { 688, 689, 690, 695, 696, 697, 698, 704, 705, 706, 712, 723, 780, 781 } } }, { flat = true })
 for _, r in ipairs({ { '02D4B24', 679 }, { '02D4B54', 747 }, { '08A873C', 680 }, { '08A873C', 688 } }) do
   thing(r[1], 'boulder', r[1] == '02D4B24' and 'boulder_a' or r[1] == '02D4B54' and 'boulder_b' or 'boulder_c', { { 0, 0, { r[2] } } })
 end
@@ -1025,4 +1028,9 @@ do
   end
 end
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
+-- plain grass is tile 1 of the first outdoor sheet and tile 2 of the second: what both share stood on a strip of garbled tiles there
+do
+  local l = T.primaries['08C7BF4'].setpieces
+  for i, q in ipairs(l) do if q.home == 1 then local c = {}; for k, v in pairs(q) do c[k] = v end; c.home = 2; l[i] = c end end
+end
 return T
