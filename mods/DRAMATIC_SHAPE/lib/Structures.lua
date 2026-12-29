@@ -369,7 +369,7 @@ local GEN3_MAX_LAND = 32
 -- no longer rises -- TileShape's sealed-pocket flood hops ledges, and Kanto's
 -- $39-over-$0E terrace rule skips the rail fence ($0E over $55). Bumped so a
 -- player's disk cache does not hand back the raised meshes.
-Structures.SHAPE_REV = "gen12-fence-flat-449+arworld-111"
+Structures.SHAPE_REV = "gen12-fence-flat-449+arworld-113"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:
