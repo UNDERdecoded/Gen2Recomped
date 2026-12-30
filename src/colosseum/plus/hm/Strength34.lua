@@ -443,6 +443,14 @@ local function finishFill(st, d)
   pcall(function() st.session:toast(c.def.toast or "The boulder dropped into the crevice and filled it!", 2.5) end)
 end
 
+-- pure: does an actor stand up from the floor (3), or lie on it (0: a plate, a rug, a decal)? pitfix1
+M.FLAT_U = 2.5
+function M.stands(a)
+  local rec = a and a.m and a.m.rec
+  local b1 = rec and rec.bmax
+  return type(b1) == "table" and type(b1[2]) == "number" and b1[2] < M.FLAT_U and 0 or 3
+end
+
 -- ---- per frame (HmObstacles.update hook) ----------------------------------------------------------------------------
 function M.update(session, f, st, dt)
   local s = st.s34
@@ -460,18 +468,20 @@ function M.update(session, f, st, dt)
   -- strength3: the pits draw LAST among the room's actors (their opening is cut in the depth buffer: a floor-level
   -- prop drawn after it showed over the chasm - played: the ore line's pale rail plates); Wes and Rui draw after anyway
   if s.pitSet and next(s.pitSet) and f.npcs and #f.npcs > 0 then
-    -- in order: everything else, then the pits (1), then fills / rims (2)
+    -- in order: what lies flat on the floor (0), then the pits (1), then fills / rims (2), then all that STANDS (3) - pitfix1 (user
+    -- 2026-12-30: "the pit the strength boulder is pushed into is the thing showing through the boulder"): a boulder, a person or a
+    -- POKeMON drawn before a pit had the opening cut out of it wherever it stood in front of the hole
     local ok, seen2, last = true, false, 0
     for _, a2 in ipairs(f.npcs) do
-      local r = s.pitSet[a2] or 0
+      local r = s.pitSet[a2] or M.stands(a2)
       if r < last then ok = false; break end
       last = r
     end
     if not ok then
-      local lists = { [0] = {}, {}, {} }
-      for _, a2 in ipairs(f.npcs) do local r = s.pitSet[a2] or 0; local l = lists[r]; l[#l + 1] = a2 end
+      local lists = { [0] = {}, {}, {}, {} }
+      for _, a2 in ipairs(f.npcs) do local r = s.pitSet[a2] or M.stands(a2); local l = lists[r]; l[#l + 1] = a2 end
       for k = #f.npcs, 1, -1 do f.npcs[k] = nil end
-      for r = 0, 2 do for _, a2 in ipairs(lists[r]) do f.npcs[#f.npcs + 1] = a2 end end
+      for r = 0, 3 do for _, a2 in ipairs(lists[r]) do f.npcs[#f.npcs + 1] = a2 end end
       M.stats.pitsLast = (M.stats.pitsLast or 0) + 1
     end
   end

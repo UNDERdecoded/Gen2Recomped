@@ -287,6 +287,7 @@ function M.follow(cut, pa, dt)
   -- 0x801887D8, whose normalised speed (walk +0x34 / run +0x38 of her object) picks the clip: idle < 0.4, walk
   -- < 1.5, else RUN (Path44's rule). The stick cap of 1.0 is this 1.0 unit, not "walk only" (round 49's reading).
   if M.CODE60 and w and r then speed = M.STEP60 * 60 end
+  do local RS = package.loaded["src.colosseum.plus.shoes.RunShoes"]; if RS and RS.active then speed = speed * RS.SPEED end end -- shoes1: Rui keeps up with the RUNNING SHOES
   local tp = st.trail[#st.trail]
   if M.HYBRID66 then -- story66
     if tp and (st.blk66 or 0) > 0 then tp = M.CRUMB67 and M.crumb67(f, pa, st.trail) or M.crumb66(pa, st.trail); M.stats.crumb66 = (M.stats.crumb66 or 0) + 1 end -- story66 (story67: crumb67)

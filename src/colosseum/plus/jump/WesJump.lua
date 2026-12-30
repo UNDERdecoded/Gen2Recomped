@@ -38,6 +38,8 @@ M.KEYS = { j = true }
 M.PAD = {} -- jump2: no pad button (LB = BUILD's THROW); the pad jump is a tap of the left trigger (M.ltTick)
 M.CROUCH_T = 0.12
 M.LAND_T = 0.20
+M.RISE_T = 0.10        -- ride2: s the body takes out of the crouch
+M.TAIL_T = 0.20        -- ride2: s the landing pose fades on after his feet are free again
 M.CROUCH_DROP = 0.13   -- H units: the body's dip at the take-off
 M.LAND_DROP = 0.17
 M.TAKEOFF_SOUND = 0x3C5  -- the disc's short sound the bike's JUMP plays (by reference)
@@ -482,6 +484,7 @@ function M.tick(session, f, dt)
     M.st = nil
     st = nil
   end
+  M.tailStep(f, dt) -- ride2
   if st then
     M.step(st, dt)
     M.preview = nil
@@ -561,6 +564,7 @@ function M.step(st, dt)
     p.y = st.y0 - M.CROUCH_DROP * H * Pose.ease(u)
     if M.AIR_STEER then p.facing = st.turnFrom + angDiff(st.turnFrom or 0, st.facing or 0) * Pose.ease(u) end -- jump2: turned, not snapped
     if p.setRole then p:setRole("idle") end
+    pcall(Pose.smooth, p, true) -- ride2
     pcall(Pose.set, p, "crouch", "crouch", 0, Pose.ease(u), nil, 0, (M.AIR_STEER and st.plan.mode ~= "hop") and 0.06 * Pose.ease(u) or 0)
     camFollow(f, st, dt, st.y0)
     if u >= 1 then
@@ -580,7 +584,8 @@ function M.step(st, dt)
       x, y, z, vx, vz, vy, fl = M.steer(st, f, dt, x, y, z, vx, vz, vy)
       u = min(1, st.t / max(1e-3, fl.T))
     end
-    p.x, p.y, p.z = x, y, z
+    -- ride2: up out of the crouch (the dip was gone in one frame: a pop of 2 u); the arc and its height are the plan's
+    p.x, p.y, p.z = x, y - M.CROUCH_DROP * H * (1 - Pose.ease(st.t / M.RISE_T)), z
     if M.AIR_STEER then
       local sp = sqrt(vx * vx + vz * vz)
       -- (a drift backward is a back-pedal: no spin round in the air)
@@ -637,7 +642,7 @@ function M.step(st, dt)
       -- jump2: from the pose the air left off at into the landing squash (no pop), then the clip back
       local q = st.pose
       local kc = Pose.ease(u / 0.3)
-      pcall(Pose.set, p, q[1], q[2], q[3], 1 - Pose.ease((u - 0.4) / 0.6), "land", max(q[4] == "land" and q[5] or 0, kc), (st.lean or 0) * (1 - u))
+      pcall(Pose.set, p, q[1], q[2], q[3], 1 - (1 - M.TAIL_W) * Pose.ease((u - 0.35) / 0.65), "land", max(q[4] == "land" and q[5] or 0, kc), (st.lean or 0) * (1 - u)) -- ride2: (was all gone at u 1)
     else
       local A, B, k = Pose.timeline("land", u)
       pcall(Pose.set, p, A, B, k, 1 - Pose.ease((u - 0.4) / 0.6))
@@ -645,12 +650,27 @@ function M.step(st, dt)
     camFollow(f, st, dt, land[2])
     if u >= 1 then
       p.y = land[2]
-      pcall(Pose.clear, p)
+      if M.AIR_STEER and st.pose then M.tail = { p = p, f = f, t = 0, q = st.pose } else pcall(Pose.smooth, p, false); pcall(Pose.clear, p) end -- ride2
       if f.autoMove == st.auto then f.autoMove = nil end
       M.st = nil
       M.after = { t = 0.35, camY = st.camY }
     end
   end
+end
+
+-- ride2: the last of the landing pose fades into his walk (input is his already)
+M.TAIL_W = 0.34
+function M.tailStep(f, dt)
+  local a = M.tail
+  if not a then return end
+  a.t = a.t + (dt or 0)
+  local gone = a.f ~= f or not f or f.player ~= a.p
+  if gone or M.st or a.t >= M.TAIL_T then
+    M.tail = nil
+    if not M.st then pcall(Pose.smooth, a.p, false); pcall(Pose.clear, a.p) end
+    return
+  end
+  pcall(Pose.set, a.p, a.q[1], a.q[2], a.q[3], M.TAIL_W * (1 - Pose.ease(a.t / M.TAIL_T)), "land", 1, 0)
 end
 
 -- a walk off a road jump block / a ledge in a jump room: eased into a fall (the field put Wes on the land below at once)

@@ -35,6 +35,23 @@ A.ROLES = { idle = 1, walk = 2, run = 3 }
 A.DEFAULT_SPEED = { walk = 30, run = 70 }
 
 -- one shared model per cached file: { mesh, anims, clips = {[i] = decoded}, rec }
+-- rest1 (user 2026-12-30: "azurill was playing the knockback animation make sure they arent doing that ... check other animations
+-- for that as well"): a POKeMON's own table names its RESTING motion (.pkx motion 0). Every POKeMON on the field without a character
+-- row used the rule for people below - the first clip of 30+ frames - which for some species is a hit, a cry or an attack.
+-- -> the clip number of its rest | nil (not a POKeMON's battle model, no table)
+function A.restOf(field, rec, n)
+  local arch = rec and rec.archive
+  if type(arch) ~= "string" or arch:sub(1, 4) ~= "pkx_" then return nil end
+  local ok, v = pcall(function()
+    local d = require("src.colosseum.follow.Follow").pkxData(field)
+    local info = d and d.models and d.models[arch]
+    local mr = info and info.mot and info.mot[0]
+    return mr and mr.a and mr.a[1]
+  end)
+  if ok and type(v) == "number" and v >= 0 and v + 1 <= (n or 0) then return v + 1 end
+  return nil
+end
+
 function A.model(field, rec)
   field.models = field.models or {}
   local m = field.models[rec.file]
@@ -46,6 +63,7 @@ function A.model(field, rec)
     local parsed
     if bytes then parsed, aerr = Canm.parse(bytes) end
     m.anims, m.animErr = parsed, aerr
+    m.rest = parsed and A.restOf(field, rec, #parsed.clips) or nil -- rest1
   end
   field.models[rec.file] = m
   return m
@@ -72,6 +90,7 @@ function A.roleClip(m, row, role)
   local v = row and row.slots and row.slots[slot]
   if v and v >= 0 and v + 1 <= n then return v + 1 end
   if role ~= "idle" then return A.roleClip(m, row, "idle") end
+  if m.rest and m.rest <= n then return m.rest end -- rest1: a POKeMON rests as its own table says
   for i, c in ipairs(m.anims.clips) do if (c.frames or 0) >= 30 then return i end end
   return 1
 end

@@ -409,6 +409,7 @@ M.LIGHTS = { amb = { 0.5, 0.48, 0.45 }, inf = { { 0.35, 0.8, 0.45, 0.62, 0.6, 0.
 
 -- a field actor model for kind (+ size args); cached per field and key
 function M.model(field, kind, a1)
+  do local ok, alt = pcall(function() return require("src.colosseum.plus.hm.SmashRock").kind(field, kind, a1) end); if ok and alt then return alt end end -- smash2: the climbing face, rock falls, drifts
   local fn = K[kind]
   if not fn then return nil, "no obstacle kind " .. tostring(kind) end
   field = field or {}

@@ -406,6 +406,7 @@ function F:update(dt)
     if not xv then local okc, cv, cr = pcall(require("src.colosseum.field.ColoWalk1").playerSpeed, self, p, mag, walk); if okc and cv then xv, role = cv, cr or role end end -- colowalk1: Colosseum's player speed from 0x8012E388 / 0x80188214 (src/colosseum/field/ColoWalk1)
     p:setRole(role)
     local speed = xv or Actor.clipSpeed(p.m, p.clipIx) or Actor.DEFAULT_SPEED[role]
+    do local RS = package.loaded["src.colosseum.plus.shoes.RunShoes"]; if RS then local okR, v = pcall(RS.apply, self, p, speed, walk or role == "walk"); if okR and v then speed = v end end end -- shoes1: HEART OF ORRE's RUNNING SHOES (hold B)
     self.speed = speed
     -- turn toward the stick, move along the facing once roughly aligned
     local want = math.deg(math.atan2(dx, dz))
@@ -422,7 +423,8 @@ function F:update(dt)
         if not self:tryMove(mx, 0) and not self:tryMove(0, mz) then self.blocked = self.blocked + 1 end
       end
     end
-  elseif not (self.scripts and self.scripts.cut and self.scripts.cut:drivesPlayer(true)) then -- round 7: scenes animate Wes
+  else do local RS = package.loaded["src.colosseum.plus.shoes.RunShoes"]; if RS then RS.rest(p) end end end -- shoes1
+  if mag <= 0.15 and not (self.scripts and self.scripts.cut and self.scripts.cut:drivesPlayer(true)) then -- round 7: scenes animate Wes
     p:setRole("idle")
     self.speed = 0
   end

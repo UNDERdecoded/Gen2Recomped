@@ -242,6 +242,7 @@ local function step(j)
     if j.mesh and rec.anim and j.mesh.skin and j.canm then
       local parsed, aerr = Canm.parse(j.canm)
       m.anims, m.animErr = parsed, aerr
+      m.rest = parsed and require("src.colosseum.field.FieldActor").restOf(f, rec, #parsed.clips) or nil -- rest1
     end
     if f.models == j.models then f.models[rec.file] = m end
     j.stage = "done"

@@ -122,6 +122,7 @@ local function makeActor(st, o)
   if o.def.model == false then return end -- polish7: drawn by the room itself (a fountain piece's own pool): no flat disc on top
   local m = Models.model(f, modelKind(o), arg)
   if o.kind == "sign" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1, st.session and st.session.watcher and st.session.watcher.content); if pm and pm.mesh then m = pm end end) end -- polish1: a sign may wear a disc signpost / board piece (the plain box board stays the fallback) -- polish2: + content passed (an ORIGINAL library model needs the models data)
+  if o.kind == "crack" and not o.def.piece then local sm = require("src.colosseum.plus.hm.SmashRock").model(f, o.id, o); if sm and sm.mesh then m = sm end end -- smash2
   if o.kind == "boulder" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1); if pm and pm.mesh then m = pm end end) end -- legends: a STRENGTH boulder may wear a disc rock piece (lq01 trail)
   if o.kind == "gate" and o.def.piece then pcall(function() local pm = require("src.colosseum.plus.assets.Pieces").fieldModel(f, o.def.piece, tonumber(o.def.scale) or 1, st.session and st.session.watcher and st.session.watcher.content); if pm and pm.mesh then m = pm end end) end -- legends r3: a trail gate may wear a disc piece (legends/LegendRoad) -- polishE: + content (an ORIGINAL library model, the station shutter, needs the models data)
   if not (m and m.mesh) then o.err = m and m.err or "no mesh"; return end
@@ -437,6 +438,7 @@ function M.update(session, f, dt)
   end
   -- round 9: pressure plates react to Wes's feet
   if st.hasPlates then M.checkSwitches(st) end
+  pcall(require("src.colosseum.plus.hm.SmashRock").update, dt) -- smash2
   -- round 9: ROCK CLIMB in progress (Wes up / down a face)
   if st.climb then M.updateClimb(st, f, dt) end
   do local ok11, e11 = pcall(require("src.colosseum.plus.hm.HmGym11").update, session, f, st, dt); if not ok11 then M.gym11Error = tostring(e11) end end -- round 11: ice / fans / vents
@@ -515,6 +517,7 @@ end
 function M.smash(st, o)
   o.alive = false
   setCollider(st, o)
+  if o.kind == "crack" and not o.def.piece then pcall(require("src.colosseum.plus.hm.SmashRock").burst, st, o) end -- smash2: it bursts
   removeActor(st, o)
   M.stats.smashed = M.stats.smashed + 1
   log("smashed " .. o.id)
@@ -739,7 +742,8 @@ function M.script(session, f, st, o)
       p.say("hm.used", { mon = mon, move = hmTitle })
       Anim.start(f, u.member, { o.x, o.y, o.z }, "push")
       p.wait(Anim.HIT_AT)
-      M.startClimb(st, f, o, up)
+      Anim.stop() -- ride2: it is the one that climbs
+      M.startClimb(st, f, o, up, u.member)
       p.wait(M.CLIMB_S + 0.1)
       Anim.stop()
       p.say(up and "hm.climb_done" or "hm.climb_down_done", { mon = mon })
@@ -877,7 +881,7 @@ function M.climbUp(st, o)
   return (p.y or 0) < g.top - 3
 end
 
-function M.startClimb(st, f, o, up)
+function M.startClimb(st, f, o, up, member) -- ride2: + the POKeMON that carries him
   local g = climbGeom(o)
   local p = f.player
   local from = { p.x, p.y, p.z }
@@ -894,6 +898,7 @@ function M.startClimb(st, f, o, up)
     wall = deg(math.atan2(-g.nx, -g.nz)), -- (facing INTO the face)
     yaw = deg(math.atan2(to[1] - from[1], to[3] - from[3])) }
   M.stats.climbs = (M.stats.climbs or 0) + 1
+  pcall(require("src.colosseum.plus.hm.Ride2").climbOn, st.climb, f, member) -- ride2
   log(("ROCK CLIMB %s %s: %.0f,%.0f,%.0f -> %.0f,%.0f,%.0f"):format(o.id, up and "up" or "down", from[1], from[2], from[3], to[1], to[2], to[3]))
 end
 
@@ -914,6 +919,7 @@ function M.updateClimb(st, f, dt)
       q = lerp(c.from, s0, ease(u / A))
       p.facing = c.up and c.wall or c.yaw
       pcall(Pose.set, p, "crouch", "crouch", 0, 0)
+      if c.ride2 then pcall(require("src.colosseum.plus.hm.Ride2").climbStep, c, "in", u / A, q, dt) end -- ride2
     elseif u < B then -- the face: hand over hand, a lift on each pull
       local k = (u - A) / (B - A)
       local pulls = math.max(2, math.floor(math.abs(s1[2] - s0[2]) / 10 + 0.5)) -- (one pull per ~10 u of face)
@@ -923,12 +929,14 @@ function M.updateClimb(st, f, dt)
       p.facing = c.wall
       local sw = 0.5 + 0.5 * math.sin(ph * math.pi * 2)
       pcall(Pose.set, p, "launch", "tuck", sw, 0.85) -- (arms reaching up / knees drawn up, alternating)
+      if c.ride2 then pcall(require("src.colosseum.plus.hm.Ride2").climbStep, c, "wall", math.min(1, step), q, dt, pulls) end -- ride2
     else -- the mantle over the lip onto the ledge (up) / the step back from the foot (down)
       local k = (u - B) / (1 - B)
       q = lerp(s1, c.to, ease(k))
       if c.up then q[2] = s1[2] + math.sin(math.min(1, k * 1.6) * math.pi) * 2 end
       p.facing = c.up and c.yaw or c.wall
       pcall(Pose.set, p, "land", "crouch", ease(k), 0.8 * (1 - ease(k)))
+      if c.ride2 then pcall(require("src.colosseum.plus.hm.Ride2").climbStep, c, "over", k, q, dt) end -- ride2
     end
   else
     local e = ease(u)
@@ -940,6 +948,7 @@ function M.updateClimb(st, f, dt)
   if u >= 1 then
     p.x, p.y, p.z = c.to[1], c.to[2], c.to[3]
     pcall(Pose.clear, p)
+    pcall(require("src.colosseum.plus.hm.Ride2").climbOff, c) -- ride2
     if f.partner then f.partner.x, f.partner.y, f.partner.z = p.x, p.y, p.z end -- (Rui comes along)
     st.climb = nil
   end

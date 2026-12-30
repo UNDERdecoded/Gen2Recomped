@@ -49,6 +49,7 @@ function R.boot(version, extra)
     self.game = mod.newGame({ version = self.version, cache = self.cache, root = self.cache, host = self })
   end, debug.traceback)
   if not ok then self:_fail("could not start", err) end
+  pcall(function() require("src.colosseum.ColoSpeed").install(self) end) -- speed1: OPTIONS GAME SPEED (inside online / graphics / input: those stay once a frame)
   pcall(function() require("src.colosseum.online.ColoOnline").install(self) end) -- online
   pcall(function() require("src.colosseum.render.gfx.Gfx").install(self) end) -- gfx: graphics settings (frame cap, overlay, GFX screen)
   pcall(function() require("src.colosseum.tex.TexEnhance").install(self) end) -- tex: enhanced textures + baked maps
@@ -93,7 +94,7 @@ function Host:update(dt)
   if self.quitting then return end
   if not self._panelOff then self._panelOff = select(2, pcall(require, "src.ui.LauncherSecondScreen")); if type(self._panelOff) == "table" then pcall(self._panelOff.dark, true) end -- coordfix panelbg: a second display (AYN Thor) goes dark: Colosseum, Heart of Orre, XD
   elseif type(self._panelOff) == "table" then pcall(self._panelOff.dark) end
-  do local p = self:_pad41(); if p and not self.rawPadOwner then -- r41: sticks -> menu D-pad presses (another owner: skipped)
+  do local p = self:_pad41(); if p and not self.rawPadOwner and not self._speedSub then -- speed1: once a frame -- r41: sticks -> menu D-pad presses (another owner: skipped)
     local g = self.game
     local menu = not (g and g.mode == "viewer") and require("src.colosseum.PadInput41").menuUp(g and (g.screen or g))
     pcall(p.update, p, dt, nil, menu) end end

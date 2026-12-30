@@ -378,11 +378,11 @@ function M.drawHole(a, vp)
 end
 
 -- ---- models (cached per field / room; textured when the room has a dress) ---------------------------------------------
-function M.model(f, key, build, zAlways)
+function M.model(f, key, build, zAlways, stone) -- smash2: + stone, a skin of the caller's own
   f = f or {}
   if f.hmModelsRoom ~= f.room then f.hmModels = nil; f.hmModelsRoom = f.room end
   f.hmModels = f.hmModels or {}
-  local sk = M.skin(f)
+  local sk = stone or M.skin(f)
   local k = "s34L/" .. key .. "@" .. tostring(sk and sk.tex or "-") .. tostring(f.texCache)
   if f.hmModels[k] then return f.hmModels[k] end
   local B = build(sk)
@@ -392,7 +392,8 @@ function M.model(f, key, build, zAlways)
   if sk then
     local ok, m2 = pcall(function()
       local Cmdl = require("src.colosseum.CmdlFormat")
-      local bytes = Cmdl.build({ meshes = { { verts = B.v, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0, texture = { name = sk.tex, wrapS = 0, wrapT = 0 } } } },
+      local bytes = Cmdl.build({ meshes = { { verts = B.v, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0, texture = { name = sk.tex, wrapS = 0, wrapT = 0 } },
+        B.extra and { verts = B.extra.v, diffuse = { 255, 255, 255, 255 }, renderMode = 4, cull = 0 } or nil } }, -- smash2: + a part in plain colours (a crack's lines)
         function(t) return t and t.name or nil end)
       return require("src.colosseum.render.CmdlMesh").fromBytes(bytes, f.texCache)
     end)
@@ -418,7 +419,7 @@ end
 
 local function seedOf(s) local n = 0; for i = 1, #tostring(s) do n = (n * 31 + tostring(s):byte(i)) % 9973 end; return n + 1 end
 M.seedOf = seedOf
-function M.boulder(f, id) local sd = seedOf(id); return M.model(f, "boulder/" .. sd, function(sk) return M.boulderBuf(sk, sd) end) end
+function M.boulder(f, id) local sd = seedOf(id); return M.model(f, "boulder/" .. sd, function(sk) return M.boulderBuf(sk, sd) end, nil, require("src.colosseum.plus.hm.SmashRock").stone(f)) end -- smash2: + a stone where the room has none (was plain grey)
 local function openKey(o) return (o.n and "n" or "") .. (o.e and "e" or "") .. (o.s and "s" or "") .. (o.w and "w" or "") end
 function M.pit(f, id, open) local sd = seedOf(id); return M.model(f, "pit/" .. sd .. "/" .. openKey(open), function(sk) return M.pitBuf(sk, sd, open) end) end
 function M.rim(f, id, open) local sd = seedOf(id); return M.model(f, "rim/" .. sd .. "/" .. openKey(open), function(sk) return M.rimBuf(sk, sd, open) end) end
