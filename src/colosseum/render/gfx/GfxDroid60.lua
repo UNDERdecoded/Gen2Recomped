@@ -220,7 +220,7 @@ function D.shadowRuns(self, parts, test, z14)
     if zw and not (test and D.partOut(p)) then
       local img = p.image
       if not xlu and not (z14 and p.zRec and p.zFunc ~= "lequal") and (not img or solid[img] or p.noTexAlpha) and not p.layers and not p.mask and not p.blend
-          and (p.zBias or 0) == 0 and p.diffuse[4] >= 1 then
+          and (p.zBias or 0) < 1e-4 and p.diffuse[4] >= 1 then -- cpzf2: (was == 0) a depth rank (plus/zfight/ZBias: 5e-5 at most) orders ties in the picture; a shadow needs none
         local cutless = p.noTexAlpha or false
         if run and run.noTexAlpha == cutless and run.first + run.count == p.first then run.count = run.count + p.count
         else

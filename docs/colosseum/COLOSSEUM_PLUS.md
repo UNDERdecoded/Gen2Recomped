@@ -13878,6 +13878,19 @@ shows frame N | frame N+1 | the pixels no 1-2 px pan shift explains, before (top
 
 What remains in those counts is Wes's idle animation or animated lava, not fighting.
 
+### 36.4 CPLUS-ZFIGHT-2 (tag cpzf2, 2026-12-29): measured in the real app
+Kit: scratch_claude/cplus/zfight2. app/zf.lua is the flicker tour: time stands still, the camera moves by 1/40 pixel in 4 steps, the pixels that swap
+are counted and every triangle under them is named (layer or piece, distance between the two). Causes and rules:
+- OUR OWN .glb MODELS had faces of one facing in one plane, or two sheets back to back (456 files). tools/colosseum_plus/fixglb.py sets them apart
+  (0.015 - 0.28 u; the smaller face on top, whole boxes stretched so no edge opens; no new vertices). Run it on every new model;
+  tests/colosseum_cpzf2_test.lua counts what is left (ZF2_PART=1..4 = every file).
+- plus/zfight/ZFlat: flat faces in one plane of a room's dressed parts set 0.03 u apart, once per room build (same-rank overlaps 4378 -> 19).
+- plus/zfight/ZBias: two layers 0.125 rank apart (2 depth steps) still flashed: 0.3 up to 40 layers; band 1 / trim 1.5 / plate 2; our standing models
+  0.5 over bare floor and wall (ZBias.prop), flat pieces 15.
+- A pass that draws a room's own triangles AGAIN (lava/LavaGlow) must pull by more than the highest rank (5.4e-5).
+- Not the cause: GfxSurface.SINK_MAX (the same places flash with next-gen off).
+- Left alone: M3_shop_1F, one view, next-gen off (two faces of the disc's own room); fine pictures that sparkle far away (texture, not depth).
+
 ### 19.49 ZFIGHT round 1 (2026-12-19): coplanar overlaps found by a scanner and fixed at the root (details in 36)
 | Item | State |
 |---|---|

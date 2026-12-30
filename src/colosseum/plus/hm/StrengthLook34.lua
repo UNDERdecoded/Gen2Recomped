@@ -412,6 +412,7 @@ function M.model(f, key, build, zAlways)
   local m = { rec = { file = "plus_hm:" .. k, name = "plus_hm:" .. k, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = Models.LIGHTS },
     mesh = mesh, err = why, clips = {}, speeds = {}, tris = B.n / 36, ring = B.ring }
   f.hmModels[k] = m
+  pcall(require("src.colosseum.plus.zfight.ZBias").prop, m.mesh) -- cpzf2
   return m
 end
 

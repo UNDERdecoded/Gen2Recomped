@@ -314,10 +314,12 @@ local function ownModel(field, key, build, translucent)
   build(B)
   if B.n == 0 then return nil end
   local lo, hi = Models.bounds(B)
+  if not translucent then pcall(function() require("src.colosseum.plus.zfight.ZFlat").apply({ { surface = key, verts = B.v } }) end) end -- cpzf2
   local mesh, why = Models.mesh(B, translucent)
   m = { rec = { file = "plus_hm:" .. key, name = "plus_hm:" .. key, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = Models.LIGHTS },
     mesh = mesh, err = why, clips = {}, speeds = {}, tris = B.n / 36 }
   field.hmModels[key] = m
+  pcall(require("src.colosseum.plus.zfight.ZBias").prop, m.mesh) -- cpzf2
   return m
 end
 M.ownModel = ownModel
@@ -352,6 +354,7 @@ local function waterModel(field, w, d)
   local m = { rec = { file = "plus_hm:" .. key, name = "plus_hm:" .. key, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = Models.LIGHTS },
     mesh = mesh, clips = {}, speeds = {}, tris = B.n / 36 }
   field.hmModels[key] = m
+  pcall(require("src.colosseum.plus.zfight.ZBias").prop, m.mesh) -- cpzf2
   return m
 end
 
@@ -512,7 +515,7 @@ function M.build(st, session, f)
         local len, w = d.len or 100, d.w or 30
         local m = ownModel(st.f, ("g14_chev/%d/%d"):format(len, w), function(B)
           for z = 10, len - 24, 20 do
-            for s = -1, 1, 2 do box(B, s * w * 0.18, z + 4, 1.7, 1.95, w * 0.2, 1.1, P.chevron, s * 0.6, false) end
+            for s = -1, 1, 2 do box(B, s * w * 0.18, z + 4, 1.7, 2.0, w * 0.2, 1.1, P.chevron, s * 0.6, false) end -- cpzf2: 2.0 (was 1.95 = the belt's own top)
           end
         end)
         o.chev = newActor(st, o, m, o.x, (o.y or 0), o.z, o.f)

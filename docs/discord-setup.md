@@ -34,6 +34,7 @@ repository; they are environment variables on the hub's server only.
    http://127.0.0.1:53134/discord/callback
    http://127.0.0.1:53135/discord/callback
    http://127.0.0.1:53136/discord/callback
+   discord-1541283827459170324:/authorize/callback     (Android: opens the app itself, DiscordReturnActivity)
    ```
    (the game listens on the first free one of these ports for the browser's
    return; `src/online/discord/Auth.lua`, `Auth.PORTS`). **Android uses the

@@ -578,6 +578,7 @@ function P.fieldModel(field, ref, scale, content, e)
       local info = { bmin = m.rec.bmin or { -4, 0, -4 }, bmax = m.rec.bmax or { 4, 8, 4 } }
       m.piece = { def = def, info = info, coll = P.collision(def, info, 1), original = true }
     end
+    if m.mesh and not m.zf2 then m.zf2 = true; pcall(function() local b0, b1 = m.rec.bmin, m.rec.bmax; require("src.colosseum.plus.zfight.ZBias").piece(m.mesh, b0 and b1 and b1[2] - b0[2] or 99) end) end -- cpzf2: our own models have a depth rank too
     return m
   end
   return P.cutModel(field, ref, def, theme, scale)

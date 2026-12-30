@@ -716,9 +716,24 @@ function Sidebar.install(RI)
     local bottom = rail.y + rail.h - (self.readyFont or self.hintFont):getHeight() - 24 * s
     local x, w = rail.x + 12 * s, rail.w - 24 * s
     if paypalLink then
+      -- coordfix support: "Support the launcher" in the biggest font it fits in,
+      -- else the short label; one small line under it when the rail has the room
+      local label, font = paypalLink.long or paypalLink.label, self.hintFont
+      if font:getWidth(Strings(label)) > w - 12 * s then font = self.warningFont or font end
+      if font:getWidth(Strings(label)) > w - 12 * s then label, font = paypalLink.label, self.hintFont end
+      local note, nf = paypalLink.note and Strings(paypalLink.note), self.warningFont or self.hintFont
+      if note then
+        local _, lines = nf:getWrap(note, w)
+        local nh = #lines * nf:getHeight()
+        if #lines <= 2 and bottom - nh - 4 * s - font:getHeight() - 12 * s > (rail.navBottom or 0) + 10 * s then
+          g.setFont(nf); col(P.detail)
+          g.printf(note, x, bottom - nh, w, "center")
+          bottom = bottom - nh - 4 * s
+        end
+      end
       local dh = self.hintFont:getHeight() + 12 * s
-      local r = self:_chipButton(x, bottom - dh, paypalLink.label,
-        { font = self.hintFont, w = w, h = dh, kind = "accent" })
+      local r = self:_chipButton(x, bottom - dh, label,
+        { font = font, w = w, h = dh, kind = "accent" })
       if r then
         r.url, r.pinned = paypalLink.url, true
         self.donateButtons = self.donateButtons or {}
@@ -1463,8 +1478,9 @@ function Sidebar.install(RI)
       local body = tostring(it.body or ""):gsub("\r", "")
       if it.kind == "release" then body = Sidebar.trimReleaseBody(body) end
       -- coordfix news: the newest release shows its detailed notes, older ones a few lines
-      local long = it.kind == "release" and not self._newsLongShown
-      if it.kind == "release" then self._newsLongShown = true end
+      -- (the newest one that HAS notes: a small follow-up release without any must not hide them)
+      local long = it.kind == "release" and not self._newsLongShown and body:find("%S") ~= nil
+      if long then self._newsLongShown = true end
       local maxChars, maxLines = long and 4000 or 700, long and 60 or 8
       if #body > maxChars then
         body = body:sub(1, maxChars):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. " ..."

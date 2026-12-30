@@ -93,6 +93,7 @@ local function ownModel(field, key, build)
   m = { rec = { file = "plus_hm:" .. key, name = "plus_hm:" .. key, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = Models.LIGHTS },
     mesh = mesh, err = why, clips = {}, speeds = {}, tris = B.n / 36 }
   field.hmModels[key] = m
+  pcall(require("src.colosseum.plus.zfight.ZBias").prop, m.mesh) -- cpzf2
   return m
 end
 function M.jetModel(field, r)

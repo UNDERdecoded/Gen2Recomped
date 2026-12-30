@@ -241,6 +241,7 @@ local function closeServer()
   st.server = nil
   if st.listener then pcall(st.listener.stop) end -- adl2: the listener thread
   st.listener = nil
+  st.link, st.linkAt = nil, nil -- coordfix dlink
 end
 
 local function fail(why)
@@ -307,8 +308,90 @@ Auth.useListenThread = function()
   return platformOs() == "Android" and love ~= nil and love.thread ~= nil
 end
 
+---------------------------------------------------------------- the app's own link (Android)
+-- coordfix dlink: "this site can't be reached". With the browser in front
+-- Android may freeze the whole process, the listener thread with it, so nobody
+-- answers on 127.0.0.1. An APK that has DiscordReturnActivity (it sets
+-- RR_DISCORD_RETURN) asks Discord to open discord-<app id>:/authorize/callback
+-- instead: that activity leaves the reply in the app's private storage and
+-- brings the game back. What the exchange needs (verifier, state) waits beside
+-- it, so a sign-in also finishes when Android ended the game meanwhile.
+-- A try that never came back makes the next one use 127.0.0.1 as before.
+Auth.LINK_EVERY = 0.25
+Auth.linkFile = function()
+  if platformOs() ~= "Android" then return nil end
+  local p = os.getenv("RR_DISCORD_RETURN")
+  return p and p ~= "" and p or nil
+end
+function Auth.linkRedirect() return "discord-" .. DiscordApi.APP_ID .. ":/authorize/callback" end
+local function slurp(path)
+  local f = io.open(path, "rb")
+  if not f then return nil end
+  local s = f:read(4096)
+  f:close()
+  return s
+end
+local function pendingPath(file) return file .. ".pending" end
+local function dropLink(file)
+  if file then pcall(os.remove, file) pcall(os.remove, pendingPath(file)) end
+end
+local function keepPending(file, flow, social)
+  local f = io.open(pendingPath(file), "wb")
+  if not f then return false end
+  f:write(DiscordApi.form({ state = flow.state, verifier = flow.verifier, at = tostring(os.time()), social = social and "1" or "0" }))
+  f:close()
+  return true
+end
+
+local function startLink(flow, scopes, file)
+  dropLink(file)
+  if not keepPending(file, flow, st.social) then return false end
+  st.link, st.linkOpen, st.redirect = file, true, Auth.linkRedirect()
+  st.url = DiscordApi.authorizeUrl({ redirectUri = st.redirect, scopes = scopes, state = flow.state, challenge = flow.challenge })
+  st.phase = "browser"
+  st.opened = Auth.openURL(st.url)
+  if st.opened then
+    pcall(Auth.notify, "Discord sign-in", "Approve on Discord's page. You come back here by yourself.", "toast")
+  else
+    pcall(Auth.notify, "Discord sign-in", "Couldn't open the browser. Tap the Discord button > OPEN THE PAGE AGAIN.", "warn")
+  end
+  pcall(Auth.notify, "Discord sign-in", ("browser %s, waiting for the app link"):format(st.opened and "opened" or "NOT opened"), "info")
+  return true
+end
+
+-- the reply the link left, or nil. A reply that is not this sign-in's (any app
+-- can open the link) is thrown away and changes nothing
+local function takeLink(file, state)
+  local q = slurp(file)
+  if not q then return nil end
+  pcall(os.remove, file)
+  local p = DiscordApi.parseQuery(q)
+  if p.state ~= state or not (p.code or p.error) then return nil end
+  return { code = p.code, state = p.state, error = p.error }
+end
+
+-- once per start: Android ended the game while the page was up
+local function resumeLink()
+  if st.linkResumed then return end
+  st.linkResumed = true
+  local file = Auth.linkFile()
+  local text = file and slurp(pendingPath(file))
+  if not text then return end
+  local p = DiscordApi.parseQuery(text)
+  local age = os.time() - (tonumber(p.at) or 0)
+  if not (p.state and p.verifier) or age < 0 or age > Auth.GIVE_UP_AFTER or not slurp(file) then dropLink(file) return end
+  st.flow = { state = p.state, verifier = p.verifier }
+  st.via, st.phase, st.social = "direct", "browser", p.social == "1"
+  st.link, st.linkOpen, st.redirect = file, true, Auth.linkRedirect()
+  st.startedAt = Auth.clock()
+  st.lastTick = st.startedAt
+end
+
 local function startDirect(flow, scopes, auto)
   local srv, port
+  local file = Auth.linkFile()                                    -- coordfix dlink
+  if file and not st.linkOpen and startLink(flow, scopes, file) then return true end
+  st.linkOpen = nil
   if Auth.useListenThread() then -- adl2
     local h, why = Auth.listenThread(Auth.PORTS, Auth.CALLBACK_PATH, flow.state)
     if h then st.listener, port = h, h.port
@@ -388,6 +471,18 @@ local function acceptReply(params)
 end
 
 local function pollListener()
+  if st.link then -- coordfix dlink
+    local now = Auth.clock()
+    if now < (st.linkAt or 0) then return end
+    st.linkAt = now + Auth.LINK_EVERY
+    local m = takeLink(st.link, st.flow.state)
+    if m then
+      st.linkOpen = nil
+      dropLink(st.link)
+      acceptReply(m)
+    end
+    return
+  end
   -- adl2: the thread answered the browser already; take what it heard
   local lt = st.listener
   if lt then
@@ -492,11 +587,13 @@ function Auth.signIn(opts)
   st.diag = nil -- adl1
   st.lastTick, st.resumedAt, st.pasteHinted, st.port = st.startedAt, nil, nil, nil -- adl2
   st.pairCode, st.pairUrl = nil, nil -- xbi1
+  st.linkResumed = true -- coordfix dlink: a new sign-in replaces one left from the last start
   if via == "direct" then return startDirect(flow, scopes, opts.via == nil) end -- adl1: auto -> may fall back
   return startHub(flow, scopes)
 end
 
 function Auth.cancel()
+  if st.link then local f = st.link; pcall(os.remove, f) pcall(os.remove, f .. ".pending") end -- coordfix dlink
   closeServer()
   if st.task and st.task.cancel then pcall(st.task.cancel, st.task) end
   st.phase, st.job, st.task, st.flow, st.url, st.shortUrl, st.why = "out", nil, nil, nil, nil, nil, nil
@@ -548,6 +645,7 @@ function Auth.update(dt)
       end
     end
   end
+  if not st.flow then resumeLink() end -- coordfix dlink
   -- direct: the listener, then the exchange
   if st.via == "direct" and st.flow then
     if st.phase == "browser" then
@@ -559,7 +657,9 @@ function Auth.update(dt)
       pollListener()
       if st.phase == "browser" and st.resumedAt and not st.pasteHinted and t - st.resumedAt > Auth.RESUME_HINT_AFTER then
         st.pasteHinted = true
-        pcall(Auth.notify, "Discord sign-in", "Still waiting for Discord. If the browser said it couldn't reach 127.0.0.1, "
+        pcall(Auth.notify, "Discord sign-in", st.link -- coordfix dlink
+          and "Still waiting for Discord. If its page showed an error, choose CANCEL SIGN-IN and sign in again: that try uses the other way back."
+          or "Still waiting for Discord. If the browser said it couldn't reach 127.0.0.1, "
           .. "copy its address, then Discord button > PASTE BROWSER ADDRESS.", "toast")
       end
     end

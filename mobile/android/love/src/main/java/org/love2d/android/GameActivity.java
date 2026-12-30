@@ -229,6 +229,14 @@ public class GameActivity extends SDLActivity {
         } catch (Exception e) {
             Log.d("GameActivity", "no launcher session");
         }
+        // coordfix dlink: where DiscordReturnActivity leaves Discord's reply; that it
+        // is set tells src/online/discord/Auth.lua this APK can catch the link
+        try {
+            android.system.Os.setenv("RR_DISCORD_RETURN",
+                DiscordReturnActivity.replyFile(this).getPath(), true);
+        } catch (Exception e) {
+            Log.d("GameActivity", "no discord link");
+        }
 
         if (!embed) {
             Intent intent = getIntent();

@@ -568,6 +568,7 @@ function G.dressParts(f, def)
   if parts then local okL, pL = pcall(require("src.colosseum.plus.legends.LegendLook").extend, f, def, parts); if okL and pL then parts = pL end end -- legends r2: rocks in the room's disc rock (legends/LegendLook)
   if parts then local okE2, pE2 = pcall(require("src.colosseum.plus.polish.LandEdge2").extend, f, def, parts); if okE2 and pE2 then parts = pE2 end end -- cpmap2: where a map ends: the land's cliffs, no floor hanging past the rock (polish/LandEdge2)
   if parts then local okT, pT = pcall(require("src.colosseum.plus.polish.FloorTex1").extend, f, def, parts); if okT and pT then parts = pT end end -- cpfloor1: the ground on wide wrapping sheets, no squares (polish/FloorTex1; last: every ground layer is in)
+  if parts then pcall(function() require("src.colosseum.plus.zfight.ZFlat").apply(parts) end) end -- cpzf2: faces in one plane set apart by a hair (plus/zfight/ZFlat)
   return parts, tris, why
 end
 

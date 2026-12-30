@@ -2072,7 +2072,11 @@ local UD_URL = "https://discord.gg/VswK7HpYab"
 local CREDITS = {
   default = {
     by = "UNDERdecoded",
-    links = { { label = "DONATE", url = DONATE_URL } },
+    -- coordfix support: the money is for the LAUNCHER, not for the games, and the
+    -- button says so ("Yes change the buttons"). `long` + `note`: the side rail
+    -- (LauncherSidebar:_sbDrawRailFoot); `label`: the classic layout's corner.
+    links = { { label = "SUPPORT", long = "Support the launcher",
+                note = "Optional. All games stay free.", url = DONATE_URL } },
   },
   -- coordfix credit: the user had "bryanthaboi" replaced with Ceedrack on the launcher footer
   red = { by = "Ceedrack", links = {} },
