@@ -41,7 +41,7 @@ function M.outsider(member, me, who)
   if who == "all" then return true end
   if member.traded then return true end
   if member.otId and me and me.tid and member.otId ~= me.tid then return true end
-  if type(member.ot) == "string" and member.ot ~= "" and me and type(me.ot) == "string" and member.ot:upper() ~= me.ot:upper() then return true end
+  if type(member.ot) == "string" and member.ot ~= "" and me and type(me.ot) == "string" and member.ot:upper() ~= me.ot:upper() and member.ot:upper() ~= "WES" then return true end
   return false
 end
 
@@ -76,7 +76,7 @@ function M.context()
   local Core = require("src.colosseum.plus.hm.HmCore")
   local who
   pcall(function() who = s.watcher.content.hmsObey end) -- hm/hms.lua `obey = "traded" | "all"`
-  local me = { ot = "WES" }
+  local me = { ot = require("src.colosseum.PlayerName").get() } -- myname1
   -- Wes's own id: the port's own POKeMON carry it (54041 in a played save; the P*DA card's id is a separate
   -- random number), so the most common otId of the party stands for Wes's
   do

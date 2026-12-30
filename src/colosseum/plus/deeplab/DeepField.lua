@@ -66,7 +66,7 @@ M.rectOf = rectOf
 local function say(session, f, key, vars)
   if not (f and f.events) or f.events.box or f.events.choiceBox then return end
   vars = vars or {}
-  if vars.player == nil then local okE, E = pcall(require, "src.colosseum.field.FieldEvents"); vars.player = okE and E.PLAYER_NAME or "WES" end
+  if vars.player == nil then vars.player = require("src.colosseum.PlayerName").get() --[[ myname1 ]] end
   local okT, s = pcall(function() return require("src.colosseum.plus.PlusContent").text(session.watcher.content, M.NS, key, "en") end)
   local lines = (okT and s) and (type(s) == "table" and s or { s }) or { key }
   local okP, pages = pcall(function() return require("src.colosseum.plus.PlusScript").pages(lines, vars) end)

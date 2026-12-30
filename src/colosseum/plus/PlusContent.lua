@@ -706,6 +706,7 @@ function M.text(c, ns, key, lang)
     if list then local alt = require("src.colosseum.plus.PlusStoryText").pick(list); if alt ~= nil then s = alt end end
   end
   if s ~= nil then s = require("src.colosseum.front.PlusMenu10").gameText(s) end -- front r10: the game's POKéMON spelling
+  s = require("src.colosseum.PlayerName").fix(s) -- myname1
   return s, full
 end
 

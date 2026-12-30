@@ -237,6 +237,13 @@ end
 function BA:push(e) self.queue[#self.queue + 1] = e end
 
 function BA:line(id, vars)
+  if not self.xd and type(vars) == "table" and vars[0x13] == "WES" then -- myname1: the lines call the player WES: his own name (XD: XdBattle)
+    local s1 = self.b and self.b.sides and self.b.sides[1]
+    local v = {}
+    for k, x in pairs(vars) do v[k] = x end
+    v[0x13] = s1 and type(s1.name) == "string" and s1.name ~= "WES" and s1.name or require("src.colosseum.PlayerName").get()
+    vars = v
+  end
   local s = T.format(self.ctx, id, vars, not self.xd) -- r90: page breaks (XD: its own line code)
   if not s then return "" end
   self.stats.lines = self.stats.lines + 1

@@ -184,7 +184,7 @@ function E:openText(id, speaker, onClose)
   if not s then self:say({ ("Message %d is not in this room's text."):format(id or -1) }); return false end
   -- round 8: names (the player's, the partner's, the speaker's: FieldNames)
   -- and the values native 132 set for this message
-  local vars = { player = E.PLAYER_NAME }
+  local vars = { player = require("src.colosseum.PlayerName").get() } -- myname1
   local okN, v = pcall(require("src.colosseum.field.FieldNames").vars, self.f, self.speaker, self.msgCodes)
   if okN and v then vars = v end
   self.speaker, self.msgCodes = nil, nil

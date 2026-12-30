@@ -31,6 +31,7 @@ S.__index = S
 M.Session = S
 
 function S:toast(text, secs)
+  text = require("src.colosseum.PlayerName").fix(text) -- myname1
   self.toastText, self.toastT = tostring(text), secs or 3
   pcall(function() require("src.core.Logger").info("colosseum+ %s", tostring(text)) end)
 end

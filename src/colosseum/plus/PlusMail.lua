@@ -86,6 +86,7 @@ end
 function M.text(c, doc, msgId, playerName)
   if type(msgId) ~= "number" or msgId < M.MSG_BASE or msgId >= M.MSG_BASE + 0x4000 then return nil end
   local n = msgId - M.MSG_BASE
+  local function who() return playerName or require("src.colosseum.PlayerName").get() end -- myname1
   local id, part = M.FIRST_ID + math.floor(n / 4), n % 4
   local ref = M.refOf(doc, id)
   if not ref then return nil end
@@ -93,12 +94,12 @@ function M.text(c, doc, msgId, playerName)
   if not m then return nil end
   local key = part == 0 and m.subject or (part == 1 and m.from or m.body)
   local lit = (part == 0 and m.subjectLit) or (part == 1 and m.fromLit) or nil -- cpqflow1: a literal subject / sender (the MAIN quests' mails: their title)
-  if lit then return (tostring(lit):gsub("{player}", playerName or "WES")) end -- cpqflow1
-  if part == 2 and m.bodyLit then return (M.bodyText(m.bodyLit):gsub("{player}", playerName or "WES")) end -- cpqflow1: a literal body (the gyms' circuit mails)
+  if lit then return (tostring(lit):gsub("{player}", who)) end -- cpqflow1
+  if part == 2 and m.bodyLit then return (M.bodyText(require("src.colosseum.PlayerName").fix(m.bodyLit)):gsub("{player}", who)) end -- cpqflow1: a literal body (the gyms' circuit mails)
   local s = Content.text(c, q.id, key, "en")
   if s == nil then return "[" .. tostring(key) .. "]" end
   if part == 2 then s = M.bodyText(s) elseif type(s) == "table" then s = table.concat(s, " ") end
-  return (s:gsub("{player}", playerName or "WES"))
+  return (s:gsub("{player}", who))
 end
 
 -- ---- the wrappers (once) ----------------------------------------------------------------------

@@ -632,8 +632,7 @@ function P:hostApi()
   function h.log(s) pcall(function() require("src.core.Logger").info("colosseum+ %s", s) end) end
   function h.lang() return "en" end
   function h.playerName()
-    local ok, E = pcall(require, "src.colosseum.field.FieldEvents")
-    return ok and E.PLAYER_NAME or "WES"
+    return require("src.colosseum.PlayerName").get() -- myname1
   end
   function h.text(pages, done, speaker)
     local f = F()

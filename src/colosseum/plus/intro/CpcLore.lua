@@ -93,7 +93,7 @@ function M.install()
         M.stats.swapped = M.stats.swapped + 1
         local okG, PM = pcall(require, "src.colosseum.front.PlusMenu10")
         if okG and type(alt) == "string" and PM.gameText then alt = PM.gameText(alt) end
-        s = alt
+        s = require("src.colosseum.PlayerName").fix(alt) -- myname1
       end
     end
     return s, full

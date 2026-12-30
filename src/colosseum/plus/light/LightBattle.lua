@@ -68,7 +68,7 @@ function M.say(b, ev, s)
   b.lightTexts = b.lightTexts or {}
   b.lightN = (b.lightN or 0) + 1
   local id = M.TEXT_PREFIX .. tostring(b.lightN) .. "_" .. tostring(b.lightSerial or 0)
-  b.lightTexts[id] = s
+  b.lightTexts[id] = require("src.colosseum.PlayerName").fix(s) -- myname1
   local tbl = b.lightFight
   if tbl then rawset(tbl, id, s) end
   for t in pairs(M.fights) do rawset(t, id, s) end -- (a link battle's text proxy falls through to the data's table)

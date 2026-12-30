@@ -78,6 +78,7 @@ function M.save(player, partner)
   local function q(s) return s and ("%q"):format(s) or "nil" end
   local ok = pcall(love.filesystem.write, M.FILE, ("return { player = %s, partner = %s }\n"):format(q(t.player), q(t.partner)))
   if ok then M.stats.saved = M.stats.saved + 1 end
+  require("src.colosseum.PlayerName").forget() -- myname1
   return ok
 end
 
