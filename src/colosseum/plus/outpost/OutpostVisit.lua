@@ -29,6 +29,7 @@ M.PHONE_BUDGET = 260
 M.GHOST = { 0.74, 0.88, 1.0, 0.5 }
 M.BATCHED = true -- build6: the pieces baked into per-base batches drawn by the ghost shader (outpost/OutpostGhost); false = round 5's tinted single draws
 M.SOLID = true -- obase1 (user 2026-12-23: "don't have them ghosted"): visited bases are ordinary SOLID pieces (the road's own draw path, their colours / materials) that Wes walks on and is stopped by (outpost/OutpostVisitSolid1); the name plate stays. false = build6's ghost batches
+M.SEAT3 = true -- obuild3: visited kit pieces at their owner's heights (false = on the land under each piece, as before)
 M.MARK_NEAR = 900
 M.ghosts = {}     -- { id, name, fr, cx, cz, y, top, actors, n, cut }
 M.st, M.room, M.built = nil, nil, -1
@@ -131,7 +132,7 @@ function M.build(st, f)
     if budget <= 0 then M.stats.skipped = M.stats.skipped + 1; break end
     local cx, cz = b.x + asg.dx, b.z + asg.dz
     local g = { id = e.id, name = e.name, fr = On.isFriend(e.id), cx = cx, cz = cz, actors = {}, n = 0, top = 30, peer = e.peer, solid = solid }
-    local datum = Op.datum(st, { x = cx, z = cz })
+    local datum = Op.datum(st, { x = cx, z = cz, pieces = b.pieces, seatDx = asg.dx, seatDz = asg.dz }) -- cpres1: + the pieces (outpost/OutpostSeat1 seats the lowest storey)
     g.y = datum
     local recs = {} -- obase1: { p, a } for the walk / collision index
     for _, p in ipairs(b.pieces) do
@@ -147,6 +148,12 @@ function M.build(st, f)
           a.lodKeep, a.drawFar = true, solid and 2600 or 1600
           if solid then a.obVisit = true; pcall(function() Op.tagKinds(f, a.m) end) end -- obase1
           local q = { x = px, z = pz, r = p.r, ry = p.ry, rx = p.rx, rz = p.rz, sx = p.sx, sy = p.sy, sz = p.sz, mx = p.mx, y = p.y }
+          if M.SEAT3 and not p.dy then -- obuild3: a kit piece stands as on its owner's screen (Outpost.spawnPiece): its snapped level, the lift of the floor under it / a roof's height, a stair's foot on the land - it stood on the bare land under its own middle
+            local lift = Op.liftAt and Op.liftAt(b, p, bd) or 0
+            if p.seatY then a.y = datum + p.seatY + lift; M.stats.seat3 = (M.stats.seat3 or 0) + 1
+            elseif bd.walk == "ramp" and Op.RAMP_FOOT12 and Op.rampFootY and lift == 0 then a.y = Op.rampFootY(st, q, bd, a.y)
+            else a.y = a.y + lift end
+          end
           if p.dy then
             a.y = datum + p.dy
             local W0 = S.matrix(q, a.x, a.y, a.z, dir)
@@ -163,6 +170,7 @@ function M.build(st, f)
           recs[#recs + 1] = { p = q, a = a, b = p.b } -- obase1 (q has no build id: it rides beside)
           g.actors[#g.actors + 1] = a
           if solid then g.vb3 = g.vb3 or {}; g.vb3[#g.vb3 + 1] = { a = a, p = p, bd = bd, dy = (a.y or datum) - datum } end -- obase3: the static pieces are baked into per-base batches (outpost/OutpostVisitBatch3)
+          if solid and bd.statue and p.sp then local okSt, sa = pcall(function() local qs = {}; for k, v in pairs(q) do qs[k] = v end; qs.sp, qs.sh = p.sp, p.sh; return require("src.colosseum.plus.statue.StatueDecor").statueFor(st, f, a, qs, bd) end); if okSt and sa then g.actors[#g.actors + 1] = sa end end -- cpstat2: the owner's POKeMON statue (none when this cache lacks the model: the pedestal alone)
           g.n = g.n + 1
           budget = budget - 1
           g.top = max(g.top, (a.y - datum) + (bd.h or 14) * (p.sy or 1))
@@ -186,6 +194,31 @@ function M.build(st, f)
   M.stats.built = M.stats.built + 1
 end
 
+-- obuild3: a visitor's base is raised when its disc pieces are ready (assets/PieceStore3's worker), WAIT3 s at most - cutting
+-- them inside the build held the frame for each new source room
+M.WAIT3 = 5
+function M.piecesReady(f, room, dt, hubOn)
+  if M.WAIT3 <= 0 then return true end
+  M.waitT = (M.waitT or 0) + (dt or 0)
+  if M.waitT > M.WAIT3 then M.waitT = 0; return true end
+  local pending = false
+  local ok = pcall(function()
+    local PS = require("src.colosseum.plus.assets.PieceStore3")
+    if not (PS.ON and PS.ASYNC) then return end
+    local asked = {}
+    local Peer = require("src.colosseum.plus.outpost.OutpostPeer1")
+    for _, e in ipairs(Peer.merge(Peer.roadBases(room), hubOn and On.roadBases(room) or {})) do
+      for _, p in ipairs(e.base and e.base.pieces or {}) do
+        local bd = D.BUILD[p.b]
+        if bd and bd.piece and not asked[bd.piece] then asked[bd.piece] = true; if PS.want(f, bd.piece, bd.scale or 1) == "pending" then pending = true end end
+      end
+    end
+  end)
+  if ok and pending then return false end
+  M.waitT = 0
+  return true
+end
+
 -- per frame (Outpost.tick's "-- build5" line): the queue, the road's bases, your own base's sync
 function M.tick(f, dt)
   if not M.ON then return end
@@ -206,7 +239,7 @@ function M.tick(f, dt)
   if not hubOn and not Peer.enabled() then if #M.ghosts > 0 then M.clear(); M.built = -1 end; return end -- obase1: the hub off (or none) no longer hides the world players' bases
   if hubOn then On.wantRoad(room) end
   local ver = On.version .. ":" .. Peer.version -- obase1
-  if M.st ~= st or M.built ~= ver then
+  if (M.st ~= st or M.built ~= ver) and M.piecesReady(f, room, dt, hubOn) then -- obuild3: (its disc pieces cut by the worker first)
     M.built = ver
     local ok, e = pcall(M.build, st, f)
     if not ok then Op.lastError = "visit " .. tostring(e) end
@@ -220,7 +253,7 @@ function M.tick(f, dt)
     local base = o and S.base(o, room)
     if base and #base.pieces > 0 then
       local sx = 0
-      for _, p in ipairs(base.pieces) do sx = sx + (p.x or 0) * 3 + (p.z or 0) * 7 + (p.dy or 0) * 11 + (p.ry or (p.r or 0) * 90) + (p.sx or 1) + (p.sy or 1) * 2 + #tostring(p.col or "") + #tostring(p.mat or "") end
+      for _, p in ipairs(base.pieces) do sx = sx + (p.x or 0) * 3 + (p.z or 0) * 7 + (p.dy or 0) * 11 + (p.ry or (p.r or 0) * 90) + (p.sx or 1) + (p.sy or 1) * 2 + #tostring(p.col or "") + #tostring(p.mat or "") + ((not p.dy and p.seatY) or 0) * 13 end -- obuild3: + seatY
       On.syncBase(room, base, #base.pieces .. ":" .. floor(sx * 100))
       M.stats.syncs = M.stats.syncs + 1
     end

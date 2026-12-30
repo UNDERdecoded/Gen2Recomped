@@ -127,7 +127,7 @@ return {
   },
   npcs = {
     { id = "e8_gaul", char = 20, x = -60, y = 0, z = 110, f = 90, trainer = "e8.gaul", sight = 60, name = "e8.gaul_name", when = ASKED },
-    { id = "sq67_dustin", char = 12, x = 80, y = 0, z = 196, f = 270, talk = "sq67.talk_dustin", name = "sq67.dustin_name", when = ASKED },
+    { id = "sq67_dustin", char = 12, x = 74, y = 0, z = 172, f = 0, --[[ cpmap3: beside the lane's mouth (was 80,196: 21 u of a 49 u lane left) ]] talk = "sq67.talk_dustin", name = "sq67.dustin_name", when = ASKED },
   },
   triggers = {
     { id = "e8_basin_in", x = 0, y = 0, z = 238, w = 40, d = 14, script = "e8.basin_in", when = ASKED },

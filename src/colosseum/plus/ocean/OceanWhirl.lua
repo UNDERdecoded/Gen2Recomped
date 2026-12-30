@@ -90,8 +90,28 @@ end
 
 -- the whirlpools drawn (verts for OceanLook's solid pass: the funnel; and the additive foam): built per frame
 local function quad(v, a, b, c, d) v[#v + 1] = a; v[#v + 1] = b; v[#v + 1] = c; v[#v + 1] = a; v[#v + 1] = c; v[#v + 1] = d end
+-- cpfxp3: the foam and the whitecaps keep their vertex tables from frame to frame (WHIRL SHOALS made 1.4 MB of new ones a frame: a
+-- collector's stop every second on a phone) and work each corner's angle out once. Same corners, same order, same light.
+local function kept() return { v = {}, q = {}, n = 0, had = 0 } end -- cpfxp3
+local FOAM, CAPS = kept(), kept()
+local function start(B) B.n = 0 end
+local function put(p, x, y, z, r, g, b) p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9] = x, y, z, 0, 0, r, g, b, 1 end
+local function four(B) -- the next quad's corners a, b, c, d (in the list as a b c a c d)
+  local n = B.n + 1
+  B.n = n
+  local q = B.q[n]
+  if not q then q = { {}, {}, {}, {} }; B.q[n] = q end
+  if n > B.had then
+    local v, i = B.v, (n - 1) * 6
+    v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5], v[i + 6] = q[1], q[2], q[3], q[1], q[3], q[4]
+    B.had = n
+  end
+  return q
+end
+local function done(B) for i = B.had * 6, B.n * 6 + 1, -1 do B.v[i] = nil end; B.had = B.n; return B.v end
 function M.verts(oc, t, y0, noSolid)
-  local solid, foam = {}, {}
+  local solid = {} -- cpfxp3 (foam: kept)
+  start(FOAM) -- cpfxp3
   y0 = y0 or 0.9
   for wi, w in ipairs(oc.whirls or {}) do
     local R, N = w.r, 40
@@ -114,32 +134,45 @@ function M.verts(oc, t, y0, noSolid)
     for arm = 0, 4 do
       local base = arm / 5 * 2 * pi + rot
       local steps = 16
+      local ca, sa = cos(base), sin(base) -- cpfxp3 (to the end of this loop)
       for i = 0, steps - 1 do
         local u0, u1 = i / steps, (i + 1) / steps
         local r0, r1 = R * (1 - u0 * 0.9), R * (1 - u1 * 0.9)
-        local a0, a1 = base + u0 * 3.4, base + u1 * 3.4
-        local function Y(r) return y0 + 0.3 end
+        local a1 = base + u1 * 3.4
+        local cb, sb = cos(a1), sin(a1)
+        local y = y0 + 0.3 + 0.3
         local wdt = 5 * (1 - u0 * 0.6)
         local k = 0.32 * (1 - u0 * 0.7)
-        local function P(r, a, off, kk) return { w.x + cos(a) * (r + off), Y(r) + 0.3, w.z + sin(a) * (r + off), 0, 0, kk, kk * 1.05, kk * 1.08, 1 } end
-        quad(foam, P(r0, a0, -wdt, k), P(r1, a1, -wdt * 0.8, k), P(r1, a1, wdt * 0.8, 0), P(r0, a0, wdt, 0))
+        local q = four(FOAM)
+        put(q[1], w.x + ca * (r0 - wdt), y, w.z + sa * (r0 - wdt), k, k * 1.05, k * 1.08)
+        put(q[2], w.x + cb * (r1 - wdt * 0.8), y, w.z + sb * (r1 - wdt * 0.8), k, k * 1.05, k * 1.08)
+        put(q[3], w.x + cb * (r1 + wdt * 0.8), y, w.z + sb * (r1 + wdt * 0.8), 0, 0, 0)
+        put(q[4], w.x + ca * (r0 + wdt), y, w.z + sa * (r0 + wdt), 0, 0, 0)
+        ca, sa = cb, sb
       end
     end
+    local ca, sa = 1, 0 -- cpfxp3 (to the end of this loop)
     for i = 0, N - 1 do
-      local a0, a1 = i / N * 2 * pi, (i + 1) / N * 2 * pi
+      local a1 = (i + 1) / N * 2 * pi
+      local cb, sb = cos(a1), sin(a1)
       local k = 0.2 + 0.1 * sin(t * 3 + i * 0.7 + wi)
-      local function P(r, a, kk) return { w.x + cos(a) * r, y0 + 0.5, w.z + sin(a) * r, 0, 0, kk, kk * 1.05, kk * 1.1, 1 } end
-      quad(foam, P(R * 0.92, a0, k), P(R * 0.92, a1, k), P(R * 1.06, a1, 0), P(R * 1.06, a0, 0))
+      local q = four(FOAM)
+      put(q[1], w.x + ca * R * 0.92, y0 + 0.5, w.z + sa * R * 0.92, k, k * 1.05, k * 1.1)
+      put(q[2], w.x + cb * R * 0.92, y0 + 0.5, w.z + sb * R * 0.92, k, k * 1.05, k * 1.1)
+      put(q[3], w.x + cb * R * 1.06, y0 + 0.5, w.z + sb * R * 1.06, 0, 0, 0)
+      put(q[4], w.x + ca * R * 1.06, y0 + 0.5, w.z + sa * R * 1.06, 0, 0, 0)
+      ca, sa = cb, sb
     end
   end
-  return solid, foam
+  return solid, done(FOAM) -- cpfxp3 (the list is the caller's until the next call)
 end
 
 -- the storm's sea: whitecaps (short foam streaks) rolling with the wind over the whole room (additive, per frame)
-function M.swell(oc, t, y0)
-  local v = {}
+function M.swell(oc, t, y0, after) -- cpfxp3: after = true: put behind the foam of the last M.verts (one list, one draw)
   local sw = oc.swell
-  if not sw then return v end
+  local CAPS = after and FOAM or CAPS -- cpfxp3
+  if not after then start(CAPS) end -- cpfxp3
+  if not sw then return done(CAPS) end -- cpfxp3
   local g = oc._grid
   local x0, z0 = g and g.x0 or -500, g and g.z0 or -500
   local x1, z1 = g and (g.x0 + g.nx * g.c) or 500, g and (g.z0 + g.nz * g.c) or 500
@@ -159,10 +192,14 @@ function M.swell(oc, t, y0)
     local k = 0.34 * sin(ph * pi)
     local len, wid = 7 + h1 * 9, 0.8 + h2 * 0.8
     local y = (y0 or 0.9) + 0.35
-    local function P(a, b, kk) return { bx + px * a + ux * b, y, bz + pz * a + uz * b, 0, 0, kk, kk * 1.04, kk * 1.08, 1 } end
-    quad(v, P(-len, -wid, 0), P(len, -wid, 0), P(len * 0.6, wid, k), P(-len * 0.6, wid, k))
+    local q = four(CAPS) -- cpfxp3 (to the end of this loop)
+    local ax, az, wx, wz = px * len, pz * len, ux * wid, uz * wid
+    put(q[1], bx - ax - wx, y, bz - az - wz, 0, 0, 0)
+    put(q[2], bx + ax - wx, y, bz + az - wz, 0, 0, 0)
+    put(q[3], bx + ax * 0.6 + wx, y, bz + az * 0.6 + wz, k, k * 1.04, k * 1.08)
+    put(q[4], bx - ax * 0.6 + wx, y, bz - az * 0.6 + wz, k, k * 1.04, k * 1.08)
   end
-  return v
+  return done(CAPS) -- cpfxp3
 end
 
 return M

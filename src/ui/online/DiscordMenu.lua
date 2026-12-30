@@ -148,6 +148,7 @@ function M:rows()
       local rec = okA and Acc.current() or nil
       out[#out + 1] = { label = self.narrow and "HUB NAME" or "LINK HUB NAME", value = rec and M.abbrev(rec.name, n) or "NONE", act = "acctname" }
     end
+    out[#out + 1] = { label = self.narrow and "MY LOCATION" or "SHOW MY LOCATION", value = onOff(D().settings().showLocation ~= false), act = "toggle", key = "showLocation" } -- onlmods5: Discord, Link Hub friends and world PLAYERS (PlaceNames.showLocation)
     out[#out + 1] = { label = "POPUPS", go = "popups" }
     if st.signedIn then out[#out + 1] = { label = "SIGN OUT", act = "signout" } end
     out[#out + 1] = { label = "BACK", back = true }
@@ -464,6 +465,10 @@ function M:press(row)
     self.note = ok and "Finishing the sign-in..." or (why and tostring(why) or self.note)
   elseif act == "signout" then A.signOut() self.note = "Signed out."
   elseif act == "toggle" then local s = Dc.settings() Dc.setSetting(row.key, not s[row.key])
+    if row.key == "showLocation" then -- onlmods5
+      self.note = s.showLocation and "Friends see where you are." or "Your place is hidden: friends see only the game."
+      pcall(function() require("src.online.accounts.Friends").refresh() end)
+    end
     if row.key == "shareFriends" then -- dinv1: share now / wipe now
       local HI = require("src.online.discord.HubInvites")
       if not HI.active() then self.note = "LINK TO THE HUB first: your phone gets the list through it."

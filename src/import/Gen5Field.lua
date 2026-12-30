@@ -260,7 +260,7 @@ function F.buildingPacks(rom, kind, save)
       local id = pk.ids[i]
       local parsed = Nsbmd.parse(bmd)
       local model = parsed and parsed.models and parsed.models[1]
-      local packed = model and Pack.pack(model)
+      local packed = model and Pack.pack(model, true) -- bwlight1: with the materials' colours
       if packed and id then
         local written = {}
         for _, shape in ipairs(packed.shapes) do
@@ -362,6 +362,7 @@ function F.build(x, save)
 
   -- chunks: packed models and translated permissions
   local blob = Terrain.newBlob()
+  blob.edges = true -- keep how a picture ends: 237 chunk shapes mirror theirs, 11 more only one way -- bwlight2
   local terrainChunks, permissions, lands, refused, heightsOf = {}, {}, {}, {}, {}
   -- what each tile's height value means (src/import/Gen5Heights.lua)
   local heightTable = F.HeightValues.build(rom) or {}
@@ -423,7 +424,7 @@ function F.build(x, save)
     if chunk and chunk.permissions then rawPerms[c] = chunk.permissions end
     local set = chunk and Nsbmd.parse(chunk.model)
     local model = set and set.models and set.models[1]
-    local packed = model and Pack.pack(model)
+    local packed = model and Pack.pack(model, true) -- bwlight1: with the materials' colours
     if packed and Pack.verify(model, packed) then
       local perms = chunk.permissions and F.permissions(chunk.permissions) or nil
       permissions[c] = perms
@@ -489,8 +490,10 @@ function F.build(x, save)
   --   not negated as Platinum's is)   12 u16 the half field of view (0x0E38
   --   = 20 degrees)   20 VecFx32 look-at offset (the default lifts it 4)
   -- The default's distance and FOV give 1.1 pixels a unit, the scale
-  -- Platinum's rows give. NOT DECODED: the near / far planes (the u16 at
-  -- 0x1A -- 0x40 on the default -- is taken as far = that x 16, near 16).
+  -- Platinum's rows give. 14 / 18 fx32 the near and far planes: 1 and 1024 on
+  -- the default, 5 and 1026 in Castelia, 19 and 2594 on Skyarrow Bridge -- the
+  -- projection the real game holds in RAM has the same. The weathers' fog is
+  -- reckoned through them (Gen4DepthFog). -- bwlight2
   local cameras = {}
   local camBytes = rom:read("/a/0/6/0")
   local camArc = camBytes and Narc.parse(camBytes)
@@ -507,7 +510,7 @@ function F.build(x, save)
         distance = cu16(o) + cu16(o + 2) * 65536,
         pitch = cu16(o + 4) * 360 / 65536, projection = "perspective",
         halfFov = cu16(o + 0x12) * 360 / 65536,
-        near = 16, far = math.max(cu16(o + 0x1A), 32) * 16,
+        near = cs32(o + 0x14), far = cs32(o + 0x18), -- bwlight2
         offset = { x = cs32(o + 0x20), y = cs32(o + 0x24), z = cs32(o + 0x28) } }
     end
   end

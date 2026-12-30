@@ -216,6 +216,19 @@ local function getCanvas(res)
   if canvas and canvasRes == res then return canvas end
   local ok, c = V.require("PixelCanvas").new(res, res)
   if not (ok and c) then
+    -- voxfix3: a refused big rung is retried one rung down next frame
+    -- (fit reads maxRes) instead of losing the sun pass for the session;
+    -- only the bottom rung's refusal is sticky. Said in log.txt either way.
+    local lower = nil
+    for i = #ShadowMap.SIZES, 1, -1 do
+      if ShadowMap.SIZES[i] < res then lower = ShadowMap.SIZES[i] break end
+    end
+    V.require("GpuReport").fail("shadow map canvas " .. res, tostring(c)
+      .. (lower and (" -- retrying at " .. lower) or " -- sun shadows off"))
+    if lower then
+      ShadowMap.maxRes = lower
+      return nil
+    end
     canvas = false
     return nil
   end
@@ -228,6 +241,7 @@ local function getCanvas(res)
   ready = false
   return canvas
 end
+ShadowMap._getCanvas = getCanvas   -- voxfix3: named for the harness
 
 -- A 1x1 opaque white image. The main pass's shader always declares the
 -- shadow sampler, so something has to be bound even on the frames (and the
@@ -280,8 +294,115 @@ function ShadowMap.available()
   -- Probe once. Resizing an existing canvas to the smallest rung here made
   -- begin() enlarge it again, releasing/allocating two textures every frame
   -- and invalidating an otherwise reusable shadow. fit() owns later sizing.
-  return getShader() ~= nil and (canvas or getCanvas(ShadowMap.SIZES[1])) ~= nil
+  if not (getShader() ~= nil and (canvas or getCanvas(ShadowMap.SIZES[1])) ~= nil) then return false end
+  -- voxfix2: the map must also come out RIGHT (ShadowMap.selfCheck); a wrong
+  -- one leaves the sun pass off for the session -- decal shadows, lit world
+  if not ShadowMap.selfCheck() then return false end   -- voxfix2
+  return true
 end
+
+-- ---------------------------------------------------------------- voxfix2 --
+-- THE SHADOW SELF-CHECK. Voxel3D.selfTest proves the scene shader draws the
+-- right colours, but it binds a blank sun map, so it says nothing about the
+-- sun pass. A driver that writes the packed depth wrongly, or samples the
+-- map back as zeros, puts EVERY surface "behind something": the whole world
+-- dims by SHADOW_ALPHA with no call failing -- the player report's dark
+-- world again, by another road. So, once, before the first real pass: write
+-- one known depth (0.5) over the left half of a tiny map through the real
+-- sun shader, then read it back through the main pass's own unpack (the same
+-- `sunDepth` text) and compare against two fragment depths, 0.25 (in front:
+-- lit) and 0.75 (behind: shadowed). The right half was only cleared, which
+-- must read "nothing occludes". A wrong answer = no sun pass this session
+-- (VoxelScene then draws the flat decal shadows, as on a driver without the
+-- canvas) and a line in log.txt; a driver that cannot read a canvas back or
+-- errors in the probe cannot be judged and keeps the map, as before.
+local READER = [[
+  uniform Image sunMap;
+  // the two-channel pack ShadowMap writes: high byte, then low
+  float sunDepth(vec2 uv) {
+    vec4 c = Texel(sunMap, uv);
+    return c.r + c.g * (1.0 / 255.0);
+  }
+  vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+    float d = sunDepth(tc);
+    return vec4(step(0.75, d), step(0.25, d), 0.0, 1.0);
+  }
+]]
+local check = { done = false, ok = true }
+
+-- One probe: true (right), false (wrong) or nil (cannot judge), + detail.
+function ShadowMap._probe()
+  local g = love.graphics
+  local sh = getShader()
+  if not sh then return nil, "no sun shader" end
+  local okR, reader = pcall(g.newShader, V.require("GraphicsCompat").shader(READER))
+  if not okR then return nil, "reader compile: " .. tostring(reader) end
+  local made = { reader }
+  local function own(o) made[#made + 1] = o return o end
+  local result, why
+  local okRun, err = pcall(function()
+    local W = 8
+    local okM, map = V.require("PixelCanvas").new(W, W)
+    if not (okM and map) then error("no map canvas") end
+    own(map)
+    map:setFilter("nearest", "nearest")
+    local out = own(g.newCanvas(W, W, { dpiscale = 1 }))
+    -- the left half of clip space, at clip z 0 -> vDepth 0.5
+    local quad = own(g.newMesh({ { -1, -1, 0, 0 }, { 0, -1, 1, 0 }, { 0, 1, 1, 1 }, { -1, 1, 0, 1 } }, "fan", "static"))
+    g.push("all")
+    local okDraw, drawErr = pcall(function()
+      g.setCanvas({ map, depth = true })
+      g.clear(1, 1, 0, 1, true, true)          -- what begin() clears to
+      g.setDepthMode("lequal", true)
+      g.setMeshCullMode("none")
+      g.setBlendMode("replace", "premultiplied")
+      g.origin()
+      g.setColor(1, 1, 1, 1)
+      g.setShader(sh)
+      ShaderState.send(sh, "lightVP", "row", IDENTITY)
+      ShaderState.send(sh, "model", "row", IDENTITY)
+      ShaderState.send(sh, "sprite", 0)
+      g.draw(quad)
+      g.setDepthMode()
+      g.setCanvas(out)
+      g.clear(0, 0, 0, 1)
+      g.setShader(reader)
+      pcall(reader.send, reader, "sunMap", map)
+      g.draw(map, 0, 0)
+    end)
+    g.pop()
+    if not okDraw then error("draw: " .. tostring(drawErr)) end
+    local okRead, data = pcall(out.newImageData, out)
+    if not okRead then result = "noreadback" why = tostring(data) return end
+    local lr, lg = data:getPixel(1, 4)
+    local rr, rg = data:getPixel(6, 4)
+    pcall(data.release, data)
+    why = ("written half behind/front %.0f/%.0f (want 0/1), cleared half %.0f/%.0f (want 1/1)"):format(lr, lg, rr, rg)
+    result = lr < 0.5 and lg > 0.5 and rr > 0.5 and rg > 0.5
+  end)
+  for _, o in ipairs(made) do if o.release then pcall(o.release, o) end end
+  if not okRun then return nil, tostring(err) end
+  if result == "noreadback" then return nil, "no readback (" .. tostring(why) .. ")" end
+  return result, why
+end
+
+function ShadowMap.selfCheck()
+  if check.done then return check.ok end
+  check.done = true
+  if os.getenv and os.getenv("POKEPORT_VOXEL_SELFTEST") == "off" then return true end
+  local Report = V.require("GpuReport")
+  local r, why = ShadowMap._probe()
+  if r == false then
+    check.ok = false
+    shader, stampShader = false, false   -- sticky: begin()/instanceShader() say no too
+    Report.fail("shadow self-check", tostring(why) .. " -- sun shadows off, flat drop shadows instead")
+    return false
+  end
+  Report.note("shadow self-check", (r and "ok (" or "not judged (") .. tostring(why) .. ")")
+  return true
+end
+-- the harness re-arms it (tests; a hot reload)
+function ShadowMap._resetSelfCheck() check.done, check.ok = false, true end
 
 -- The map to sample, or the blank stand-in. Never nil once the main pass
 -- has a shader at all, because an unbound sampler is a driver-dependent
@@ -406,6 +527,18 @@ local function fit(cx, cy, vw, vh)
   -- rim.  nil at HIGH, where this loop is exactly what it always was.
   local resCap = caps().shadowRes
   if resCap and res > resCap then res = resCap end
+  -- voxfix3: and never past a rung this GPU refused (getCanvas lowers
+  -- maxRes) or past its texture limit (2048, GLES3's floor, always fits)
+  if ShadowMap.maxRes and res > ShadowMap.maxRes then res = ShadowMap.maxRes end
+  do
+    local okL, lim = pcall(love.graphics.getSystemLimits)
+    local tex = okL and lim and tonumber(lim.texturesize) or nil
+    if tex and res > tex then
+      for i = #ShadowMap.SIZES, 1, -1 do
+        if ShadowMap.SIZES[i] <= tex then res = ShadowMap.SIZES[i] break end
+      end
+    end
+  end
   ShadowMap.res = res
 
   -- the box's SIZE is fixed (the sun and the view size are), so snapping

@@ -368,6 +368,7 @@ function F:update(dt)
   pcall(require("src.colosseum.field.HoOh73").tick, self, dt) -- story73: the disc's HO-OH gift after a CONTINUE (0x800886D0)
   -- camera turn / zoom (keyboard, right stick)
   local k = love.keyboard.isDown
+  local camY0, camP0 = self.camYaw, self.camPitch -- coordfix camground: before the player's input
   if k("q") then self.camYaw = self.camYaw - dt * 1.8 end
   if k("e") then self.camYaw = self.camYaw + dt * 1.8 end
   if k("=") or k("kp+") then self.camDist = self.camDist * (1 - dt * 1.2) end
@@ -387,6 +388,7 @@ function F:update(dt)
   do local cy, cp, cz = require("src.colosseum.PadInput41").camera() -- r41: triggers zoom, a raw pad's 2nd stick turns
     self.camYaw, self.camPitch = self.camYaw + cy * dt * 2, self.camPitch + cp * dt * 1.2
     if cz ~= 0 then self.camDist = self.camDist * (1 + cz * dt * 1.2) end end
+  if self.camAdjust then pcall(self.camAdjust, self, camY0, camP0) end -- coordfix camground: CAMERA SPEED / INVERT on the input alone
   self.camPitch = math.max(0.12, math.min(1.35, self.camPitch))
   self.camDist = math.max(25, math.min(600, self.camDist))
   -- movement, camera-relative
@@ -429,6 +431,7 @@ function F:update(dt)
   -- triggers touched (round 5: doors / exits)
   self.touching = self.coll:triggers(p.x, p.y, p.z, p.radius + 1, p.height)
   if self.events then self.events:afterMove(dt) end
+  if self.events and self.events.black67 and not self.events.phase then require("src.colosseum.field.Black67").stale(self.events) end -- cpflow1: a hold left by a skipped fade-in (the + road's hand-off) no longer freezes the floor's scripts
   if self.scripts and not (self.events and self.events.black67) then self.scripts:update(dt) end -- story67: the floor's main starts with the fade in (0x80100B24 state 4)
   if self.props then self.props:update(dt) end -- round 8
   p = self.player -- a door may have loaded another room
@@ -436,9 +439,12 @@ function F:update(dt)
   do local okC, C99 = pcall(require, "src.colosseum.field.Cam99"); if okC then pcall(C99.step, self, dt) end end -- r99: a disc room's camera rows / natives 127 / 147-150 (field/Cam99)
   -- camera follow (smoothed)
   local tx, ty, tz = p.x, p.y + (self.camHeight or F.FIRST_CAMERA.height), p.z -- xd34s: a room's own look height (Xd34Cam)
+  if self.camFollow7 then local X10 = package.loaded["src.xd.XdCut10"]; if X10 then tx, ty, tz = X10.target(self, tx, ty, tz) end end -- xdcut7: XD's follow camera (33.18 / 33.33 / 33.62; src/xd/XdCut10; Colosseum never sets it)
+  do local CE3 = package.loaded["src.colosseum.plus.polish.CamEdge3"]; if CE3 then tx, tz = CE3.hold(self, tx, tz) end end -- cpmap3: a + room's ends hold the camera (plus/polish/CamEdge3; disc rooms and XD: untouched)
   local c = self.camTarget
   local s = 1 - math.exp(-dt * 8)
   c[1], c[2], c[3] = c[1] + (tx - c[1]) * s, c[2] + (ty - c[2]) * s, c[3] + (tz - c[3]) * s
+  pcall(require("src.colosseum.field.CamGround").guard, self, dt) -- coordfix camground: never under the ground (field/CamGround)
   -- pulled in front of a wall that would hide the player (fast in, slow out)
   local want = self.camDist
   if self.occ and not self.noOcclusion then
@@ -634,6 +640,7 @@ function F:draw3d(L)
   local before = g.getStats()
   local vp, view = self:camera(vw, vh)
   self.viewProj, self.viewMat = vp, view
+  if self._plusCut then require("src.colosseum.plus.polish.CutAway1").frame(self, vp, view, vw, vh) end -- cptc1: Heart of Orre sessions only (set by PlusField:inject): see-through round Wes when a roof / building hides him
   local opts = { flipY = -1, texMatrix = true, lights39 = self.lights39 } -- xd39o3: a scene file's lights (src/xd/Xd39Lights) for every character
   if self.room then
     self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, noCull = self.noCull, pass = require("src.colosseum.render.XluPass77").first(self), lights = self.lights39 }) -- xd39o3: + the scene file's lights (nil = as before) -- story77: opaque parts now, translucent after the actors (render/XluPass77)
@@ -642,6 +649,7 @@ function F:draw3d(L)
   local tp = 0
   local XL16 = package.loaded["src.xd.Xd39Xlu16"]; local ao16 = XL16 and XL16.opa(self, opts) or nil -- xd39o16: XD's opening floors: the actors' OPA parts now, their XLU parts after the room's XLU (src/xd/Xd39Xlu16; nil = as before, Colosseum never loads it)
   for _, n in ipairs(self.npcs) do n:draw(vp, view, ao16 or opts); tp = tp + (n.poseMs or 0) end
+  do local DH = package.loaded["src.colosseum.plus.polish.DoorHall"]; if DH then pcall(DH.draw3d, self, vp, view, opts) end end -- cpdoor1: + sessions: the halls behind the + doors, their leaves in them (plus/polish/DoorHall)
   if self.player and not self.playerHidden then self.player:draw(vp, view, ao16 or opts); tp = tp + (self.player.poseMs or 0) end
   -- round 7: the partner (FieldCutscene)
   local pa = self.partner

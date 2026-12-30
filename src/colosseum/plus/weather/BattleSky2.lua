@@ -15,6 +15,7 @@
 
 local M = {}
 M.OFF = false
+M.NONE = {} -- cpfxp3
 M.COUNT = { rain = 150, hail = 70, sand = 60 }
 M.stats = { draws = 0, kinds = {} }
 
@@ -55,6 +56,57 @@ M.kindOf = kindOf
 
 local NAME = { [1] = "sun", [2] = "rain", [3] = "sand", [4] = "hail" }
 
+-- cpfxp3: the second look: three depths (the far ones small, slow and faint, a few near ones quick and large), sand as torn sheets with grains
+-- drawn out in them, hail as lit stones (fx/FieldFx' own pictures). One batch, one draw, as before; the counts are the same.
+local quads -- cpfxp3
+local function atlas() -- cpfxp3
+  local K = package.loaded["src.colosseum.plus.fx.FieldFx"]
+  if M.PLAIN or not (K and K.on()) then return nil end
+  local img = K.kit().img
+  if not quads then
+    local iw, ih = img:getDimensions()
+    local cw, ch = iw / 8, ih / 3
+    local function q(c) return love.graphics.newQuad((c % 8) * cw, math.floor(c / 8) * ch, cw, ch, iw, ih) end
+    quads = { w = cw, pellet = q(K.CELL.pellet), gust = q(K.CELL.gust), streak = q(K.CELL.streak), puff = q(K.CELL.puff2) }
+  end
+  return img
+end
+local min = math.min -- cpfxp3
+local function second(S, img, name, v, w, h, sc, dt, a) -- cpfxp3
+  local sb, parts = S.sb, S.parts
+  local c, H = quads.w, quads.w / 2
+  local rain = name == "rain"
+  for i, p in ipairs(parts) do
+    local d = p.d
+    if not d then d = i % 9 == 0 and 1.7 or (i % 3 == 0 and 1 or 0.62); p.d = d end
+    local al = d > 1.5 and 0.7 or (d > 0.9 and 1 or 0.6)
+    if rain then
+      p.y = p.y + 1050 * sc * p.v * d * dt; p.x = p.x - 250 * sc * p.v * d * dt
+      if p.y > h then p.y = p.y - h - 60 * sc; p.x = math.random() * (w + 260 * sc) end
+      if p.x < -20 then p.x = p.x + w + 40 end
+      sb:setColor(0.8, 0.87, 0.97, 0.55 * al * a)
+      sb:add(v.x + p.x, v.y + p.y, 0.234, (0.45 + 0.35 * d) * sc, (0.75 + 0.9 * d) * p.s * sc, 2, 16)
+    elseif name == "hail" then
+      p.y = p.y + 620 * sc * p.v * d * dt; p.x = p.x - 90 * sc * d * dt
+      if p.y > h then p.y = p.y - h - 20 * sc; p.x = math.random() * (w + 60 * sc) end
+      local z = 6.2 * p.s * d * sc / c
+      sb:setColor(0.95, 0.98, 1, 0.92 * al * a)
+      sb:add(quads.pellet, v.x + p.x, v.y + p.y, 0.15 + p.s * 5, z, z * 1.12, H, H)
+    else
+      p.x = p.x + 620 * sc * p.v * d * dt; p.y = p.y + (24 * math.sin(S.t * 2 + p.s * 9) + 10) * sc * dt
+      local wide = i <= 9 and 420 or 60
+      if p.x > w + wide * sc then p.x = -wide * sc; p.y = math.random() * h end
+      if i <= 9 then -- a torn sheet of dust
+        local k = 0.8 + 0.5 * math.sin(S.t * 0.9 + i * 2.1)
+        sb:setColor(0.88, 0.72, 0.47, 0.5 * k * a)
+        sb:add(quads.gust, v.x + p.x, v.y + p.y, 0.03, (300 + 260 * p.s) * sc / c, (52 + 40 * p.s) * sc / c, H, H)
+      else -- grains drawn out along the wind
+        sb:setColor(0.96, 0.84, 0.6, min(1, 1.25 * al) * a)
+        sb:add(quads.streak, v.x + p.x, v.y + p.y, 1.5708 + 0.04, (3 + 3 * d) * sc / c, (34 + 46 * p.s) * d * sc / c, H, H)
+      end
+    end
+  end
+end
 function M.draw(app, L)
   if M.OFF then return end
   local k = kindOf(app)
@@ -103,10 +155,14 @@ function M.draw(app, L)
     g.rectangle("fill", v.x, v.y, w, h)
   end
   if n > 0 then
-    S.sb = S.sb or g.newSpriteBatch(name == "rain" and streakImg or dotImg, 200, "stream")
+    local img = atlas() -- cpfxp3
+    if S.sb and S.new ~= (img ~= nil) then S.sb = nil end -- cpfxp3
+    S.new = img ~= nil -- cpfxp3
+    S.sb = S.sb or g.newSpriteBatch(name == "rain" and streakImg or img or dotImg, 200, "stream") -- cpfxp3 (img)
     S.sb:clear()
     local sc = h / 480
-    for _, p in ipairs(parts) do
+    if img then second(S, img, name, v, w, h, sc, dt, a) end -- cpfxp3
+    for _, p in ipairs(img and M.NONE or parts) do -- cpfxp3 (was parts)
       if name == "rain" then
         p.y = p.y + 900 * sc * p.v * dt; p.x = p.x - 220 * sc * p.v * dt
         if p.y > h then p.y = p.y - h - 40 * sc; p.x = math.random() * (w + 200 * sc) end
@@ -123,7 +179,8 @@ function M.draw(app, L)
       end
     end
     g.setBlendMode("alpha")
-    if name == "rain" then g.setColor(0.8, 0.86, 0.96, 0.4 * a)
+    if img then g.setColor(1, 1, 1, 1) -- cpfxp3
+    elseif name == "rain" then g.setColor(0.8, 0.86, 0.96, 0.4 * a)
     elseif name == "hail" then g.setColor(0.97, 0.98, 1, 0.85 * a)
     else g.setColor(0.86, 0.72, 0.5, 0.45 * a) end
     g.draw(S.sb)

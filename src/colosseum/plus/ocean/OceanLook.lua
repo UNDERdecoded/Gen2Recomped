@@ -63,10 +63,13 @@ function M.boxVerts(v, b, c, f, cx, cz, a)
   return v
 end
 -- a camera-facing sprite (view's right / up) at (x, y, z), size s, colour c (r, g, b, a)
+local NG9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp3
 function M.sprite(v, view, x, y, z, s, c)
+  local near = NG9.nearK(x, y, z, s) -- cpfxp3: never over the whole picture when the camera is close
+  if near <= 0 then return v end -- cpfxp3
   local rx, ry, rz = view[1], view[2], view[3]
   local ux, uy, uz = view[5], view[6], view[7]
-  local function P(a, b) return { x + (rx * a + ux * b) * s, y + (ry * a + uy * b) * s, z + (rz * a + uz * b) * s, (a + 1) / 2, (1 - b) / 2, c[1], c[2], c[3], c[4] } end
+  local function P(a, b) return { x + (rx * a + ux * b) * s, y + (ry * a + uy * b) * s, z + (rz * a + uz * b) * s, (a + 1) / 2, (1 - b) / 2, c[1], c[2], c[3], (c[4] or 1) * near } end -- cpfxp3 (near)
   quad(v, P(-1, 1), P(1, 1), P(1, -1), P(-1, -1))
   return v
 end
@@ -518,6 +521,28 @@ local function drawVerts(v, tex)
   stream:setTexture(tex)
   love.graphics.draw(stream)
 end
+-- cptrees3: the rim / lake / open-sea vertex lists are built ONCE per room (s.rim / s.lake, never changed after) but were re-uploaded
+-- through the stream mesh EVERY frame (setVertices of thousands of Lua vertex tables: hollowmere's phone-proxy sampling profile,
+-- run t6 - 57 % of all samples, ~half from s.rim.v). Here they get a static mesh once (weak-keyed on the list; same length kept).
+M.STATIC = true
+local staticMesh = setmetatable({}, { __mode = "k" })
+local function drawStatic(v, tex)
+  if not M.STATIC then return drawVerts(v, tex) end
+  local n = #v
+  if n == 0 then return end
+  local e = staticMesh[v]
+  if not e or e.n ~= n then
+    local ok, mesh = pcall(love.graphics.newMesh, FMT, v, "triangles", "static")
+    if not ok or not mesh then return drawVerts(v, tex) end
+    if e and e.mesh then pcall(e.mesh.release, e.mesh) end
+    e = { mesh = mesh, n = n }
+    staticMesh[v] = e
+    M.stats.staticBuilds = (M.stats.staticBuilds or 0) + 1
+  end
+  e.mesh:setTexture(tex)
+  love.graphics.draw(e.mesh)
+end
+M._drawStatic = drawStatic -- cptrees3 (tests)
 local function ambOf(st)
   local light = st and st.light or {}
   local Ls = light.lights or {}
@@ -942,14 +967,14 @@ function M.draw3d(st, f, vp, view, vw, vh)
         g.setShader(ow); sendVP(ow, vp); ow:send("t", t); ow:send("noiseTex", noiseImage()); ow:send("sky", { sky[1], sky[2], sky[3] })
         ow:send("rise", 0); ow:send("openSea", 1); ow:send("obox", M.openBox(f, oc))
         g.setDepthMode("lequal", true); g.setBlendMode("alpha")
-        if s.rim.sea then drawVerts(s.rim.sea, noiseImage()) end
-        drawVerts(s.rim.v, noiseImage())
+        if s.rim.sea then drawStatic(s.rim.sea, noiseImage()) end -- cptrees3: static (built once per room)
+        drawStatic(s.rim.v, noiseImage())
         M.stats.openSea = (M.stats.openSea or 0) + 1
       else
       g.setShader(ss); sendVP(ss, vp); ss:send("amb", amb)
-      if s.rim.sea then g.setDepthMode("lequal", true); drawVerts(s.rim.sea, whiteImg()) end
+      if s.rim.sea then g.setDepthMode("lequal", true); drawStatic(s.rim.sea, whiteImg()) end -- cptrees3: static
       g.setDepthMode("lequal", true); g.setBlendMode("alpha")
-      drawVerts(s.rim.v, whiteImg())
+      drawStatic(s.rim.v, whiteImg())
       end
     end
   end
@@ -1040,7 +1065,7 @@ function M.draw3d(st, f, vp, view, vw, vh)
       local ed = s.lake.edges
       if #ed > 0 then local n = math.min(192, #ed); M.stats.lakeEdgesCut = math.max(0, #ed - 192); local ev = {}; for i = 1, n do ev[i] = ed[i] end; lk:send("edges", unpack(ev)); lk:send("ne", n) else lk:send("ne", 0) end
       g.setDepthMode("lequal", false); g.setBlendMode("alpha")
-      drawVerts(s.lake.v, noiseImage())
+      drawStatic(s.lake.v, noiseImage()) -- cptrees3: static (built once per room)
     end
   end
   -- kyogre16: KELP (oc.kelp = { { x, z, n?, len?, seed? } }): fronds rising to the surface and lying along it, swaying
@@ -1131,7 +1156,7 @@ function M.draw3d(st, f, vp, view, vw, vh)
     end
     local ad = shader("add", SH_ADD)
     if ad then
-      for _, q in ipairs(OW.swell(oc, t, wy)) do fv[#fv + 1] = q end
+      fv = OW.swell(oc, t, wy, true) -- cpfxp3 (one list; it was copied over)
       if #fv > 0 then
         g.setShader(ad); sendVP(ad, vp)
         g.setDepthMode("lequal", false); g.setBlendMode("add")
@@ -1213,7 +1238,16 @@ function M.draw3d(st, f, vp, view, vw, vh)
       if since and since >= 0 and since < 3 then
         local R = 20 + since * 120
         local a = 0.5 * (1 - since / 3)
-        for q = 0, 23 do
+        local K9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: the ping = one thin ring of light with a fainter one behind it (24 separate dots)
+        for q = 0, K9.on() and 47 or -1 do -- cpfxp2
+          local a0, a1 = q / 48 * 2 * pi, (q + 1) / 48 * 2 * pi -- cpfxp2
+          for w = 0, 1 do -- cpfxp2
+            local R2 = R - w * (9 + since * 6) -- cpfxp2
+            local x0, z0, x1, z1 = b.x + cos(a0) * R2, b.z + sin(a0) * R2, b.x + cos(a1) * R2, b.z + sin(a1) * R2 -- cpfxp2
+            if R2 > 6 then K9.sprite("seg", (x0 + x1) / 2, 10, (z0 + z1) / 2, 2.2 + since, 0.3, 0.35, 0.92, 1, a * (w == 0 and 1.6 or 0.7), q, (x1 - x0) / 2, 0, (z1 - z0) / 2) end -- cpfxp2
+          end -- cpfxp2
+        end -- cpfxp2
+        for q = 0, K9.on() and -1 or 23 do -- cpfxp2 (was 0, 23)
           local a0 = q / 24 * 2 * pi
           M.sprite(v, view, b.x + cos(a0) * R, 10, b.z + sin(a0) * R, 5, { 0.3 * a, 0.9 * a, 1.0 * a, 0.9 })
         end
@@ -1244,7 +1278,14 @@ function M.draw3d(st, f, vp, view, vw, vh)
           local ph = (hash(k, pi2, 4) + t * 0.35) % 1
           local x = pk[1] + (hash(k, pi2, 5) - 0.5) * (pk[3] or 18) * 0.8 + sin(t * 2 + k) * 1.5
           local z = pk[2] + (hash(k, pi2, 6) - 0.5) * (pk[3] or 18) * 0.8
+          local K9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: real bubbles, swelling, winding up (soft dots)
+          if K9.on() then -- cpfxp2
+            local h = hash(k, pi2, 14) -- cpfxp2
+            K9.sprite("bubble", x + sin(ph * 21 + k) * 1.4, 2 + ph * 60, z + cos(ph * 18 + k * 2) * 1.4, (0.5 + h * h * 1.5) * (0.7 + 0.6 * ph), ph, 1, 1, 1, 0.95, k) -- cpfxp2
+            if k % 2 == 0 then K9.sprite("bubble", x + (h - 0.5) * 6 + sin(ph * 26 + k) * 0.8, 2 + ((ph + 0.45) % 1) * 54, z + (0.5 - h) * 5, 0.35 + h * 0.4, (ph + 0.45) % 1, 1, 1, 1, 0.8, k + 40) end -- cpfxp2
+          else -- cpfxp2
           M.sprite(v, view, x, 2 + ph * 60, z, 1.6 + ph * 1.4, { 0.55, 0.85, 1.0, 0.55 * (1 - ph) })
+          end -- cpfxp2
         end
         M.sprite(v, view, pk[1], 3, pk[2], (pk[3] or 18) * 0.9, { 0.25, 0.55, 0.7, 0.35 })
       end
@@ -1257,7 +1298,15 @@ function M.draw3d(st, f, vp, view, vw, vh)
         local fx, fy, fz = M.fallPoint(fl, hash(k, fi, 12), 1)
         local ox, oz = 0, 3
         if fl.axis == "z" then ox, oz = 3 * (fl.dir or 1), 0 else oz = 3 * (fl.dir or 1) end
+        local K9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: billows of spray that break up, drops thrown off the foot (round balls)
+        if K9.on() then -- cpfxp2
+          local h, n9 = hash(k, fi, 13), floor(hash(k, fi, 11) + t * 0.6) -- cpfxp2
+          K9.sprite("mist", fx + ox * (1 + ph), fy + 1.5 + ph * 9, fz + oz * (1 + ph), 6.5 + 3.5 * h, ph, 0.93, 0.97, 1, 1, k + n9 * 10, 0, 0, 0, ph) -- cpfxp2
+          local dx = (h - 0.5) * 16 -- cpfxp2
+          K9.sprite("water", fx + ox * (1 + 2 * ph) + dx * ph, fy + 1 + 15 * ph * (1.15 - ph) * 2, fz + oz * (1 + 2 * ph), 0.55 + 0.4 * h, ph, 0.9, 0.96, 1, 0.9, k + n9 * 10, dx, 40 * (0.57 - ph), oz) -- cpfxp2
+        else -- cpfxp2
         M.sprite(v, view, fx + ox, fy + ph * 10, fz + oz, 5 + ph * 7, { 0.9, 0.95, 1.0, 0.45 * (1 - ph) })
+        end -- cpfxp2
       end
     end
     -- kyogre2: the sky shafts (the crater's opening): soft vertical columns of light, brighter high, gone at the floor
@@ -1338,6 +1387,25 @@ function M.drawScreen(st, f, vw, vh)
     -- the sonar's beacons read THROUGH the dark (they are the answer to the ping): drawn over it, small and cyan
     if oc.sonar and oc.sonar.lines then
       g.setBlendMode("add")
+      for _, b in ipairs(NG9.OFF and {} or oc.sonar.buoys or {}) do -- cpfxp3: the ping's ring runs out through the dark too (the dark painted over it: nobody ever saw it)
+        local since = s.ping[b.line] and (s.t - s.ping[b.line]) or nil
+        if since and since >= 0 and since < 3 then
+          local a = (1 - since / 3) ^ 1.5
+          for w = 0, 1 do
+            local R = 20 + since * 120 - w * (9 + since * 6)
+            local px, py
+            for q = 0, R > 6 and 48 or -1 do
+              local an = q / 48 * 2 * pi
+              local qx, qy = project(s, b.x + cos(an) * R, 10, b.z + sin(an) * R)
+              if qx and px then
+                g.setLineWidth(max(2, vh / 110)); g.setColor(0.06 * a, 0.3 * a, 0.4 * a, w == 0 and 0.8 or 0.35); g.line(px, py, qx, qy)
+                g.setLineWidth(max(1, vh / 420)); g.setColor(0.4 * a, 0.95 * a, a, w == 0 and 0.9 or 0.35); g.line(px, py, qx, qy)
+              end
+              px, py = qx, qy
+            end
+          end
+        end
+      end -- cpfxp3
       local nb = 0
       for name, ln in pairs(oc.sonar.lines) do
         local since = s.ping[name] and (s.t - s.ping[name]) or nil

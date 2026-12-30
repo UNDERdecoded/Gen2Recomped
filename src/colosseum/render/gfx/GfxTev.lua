@@ -106,6 +106,7 @@ end
 local has = setmetatable({}, { __mode = "k" })  -- shader -> has the uniforms
 local lastOn = setmetatable({}, { __mode = "k" }) -- shader -> its last part had a stage
 local OFF = { 0, 0, 0, 0 }
+local held62 = setmetatable({}, { __mode = "k" }) -- droid602: shader -> the five values last sent
 local bv, av, cv, dv, sv = { 0, 0, 0, 1 }, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 1 }
 
 function T.partHook(sh, p)
@@ -124,11 +125,25 @@ function T.partHook(sh, p)
     cv[4] = term.cTexel or 1
     dv[1], dv[2], dv[3], dv[4] = D[1], D[2], D[3], term.sub and -1 or 1
     sv[1], sv[2] = T.BIAS[term.bias or 0] or 0, T.SCALE[term.scale or 0] or 1
+    local D62 = package.loaded["src.colosseum.render.gfx.GfxDroid60"] -- droid602: only what this shader does not hold (sent from here alone)
+    if D62 and D62.UNI2 then
+      local u = held62[sh]; if not u then u = {}; held62[sh] = u end
+      if not D62.same(u, "b", bv, 4) then sh:send("tevB", bv) end
+      if not D62.same(u, "a", av, 3) then sh:send("tevA", av) end
+      if not D62.same(u, "c", cv, 4) then sh:send("tevC", cv) end
+      if not D62.same(u, "d", dv, 4) then sh:send("tevD", dv) end
+      if not D62.same(u, "s", sv, 2) then sh:send("tevS", sv) end
+      lastOn[sh] = true
+      T.stats.sent = T.stats.sent + 1
+      return
+    end
+    held62[sh] = nil
     sh:send("tevB", bv); sh:send("tevA", av); sh:send("tevC", cv); sh:send("tevD", dv); sh:send("tevS", sv)
     lastOn[sh] = true
     T.stats.sent = T.stats.sent + 1
   elseif lastOn[sh] then
     sh:send("tevB", OFF)
+    if held62[sh] then held62[sh].b = nil end -- droid602
     lastOn[sh] = false
   end
 end

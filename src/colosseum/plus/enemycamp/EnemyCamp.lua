@@ -545,8 +545,11 @@ function M.tick(session, f, dt)
       local x, y, z = k.ground(D.CAMPFIRE_AT[1], D.CAMPFIRE_AT[2])
       local list = k.fx
       if #list < 120 then
+        local FX9 = package.loaded["src.colosseum.plus.fx.FieldFx"] -- cpfxp2: the camp's fire is drawn from the clock (FieldFx.campfire): no dots made for it
+        if not (FX9 and FX9.on()) then -- cpfxp2
         list[#list + 1] = { x = x + (math.random() - 0.5) * 3, y = y + 6, z = z + (math.random() - 0.5) * 3, vy = 12, vx = 2, t = 0, life = 2.6, col = { 0.42, 0.4, 0.38 }, size = 6, grow = 1.6 }
         list[#list + 1] = { x = x, y = y + 3, z = z, vy = 16, vx = (math.random() - 0.5) * 6, vz = (math.random() - 0.5) * 6, t = 0, life = 0.7, col = { 1, 0.55, 0.15 }, size = 3.2, add = true }
+        end -- cpfxp2
         if not broken then
           local gx, gy, gz = k.ground(D.CAGE_AT[1], D.CAGE_AT[2])
           if c.cage == "energy" then
@@ -699,14 +702,23 @@ function M.draw3d(st, f, vp, view, opts)
   local G = love.graphics
   G.push("all")
   G.setDepthMode("lequal", false)
+  local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: the camp's fire, the locks' sparks, the break's flames / chips / leaves through the painter
+  local new = FX9.on() -- cpfxp2
   for _, k in pairs(rt.camps) do
-    for _, e in ipairs(k.fx or {}) do
+    if new then -- cpfxp2
+      if not k.fireAt then local x, y, z = k.ground(D.CAMPFIRE_AT[1], D.CAMPFIRE_AT[2]); k.fireAt = { x, y + 1, z } end -- cpfxp2
+      local q, p = k.fireAt, f.player -- cpfxp2
+      if p and (p.x - q[1]) ^ 2 + (p.z - q[3]) ^ 2 < 1000 * 1000 then FX9.campfire(q[1], q[2], q[3], rt.t or 0, 1) end -- cpfxp2
+      FX9.list(k.fx) -- cpfxp2
+      for _, a in ipairs(k.arcs or {}) do FX9.arc(a.pts, a.col, 1 - a.t / a.life) end -- cpfxp2: inside the picture, not over it
+    end -- cpfxp2
+    for _, e in ipairs(new and FX9.NONE or k.fx or {}) do -- cpfxp2 (was k.fx or {})
       local u = e.t / e.life
       local a = (e.faint or (e.add and 0.9 or 0.55)) * (1 - u)
       FW.billboard(vp, e.x, e.y, e.z, (e.size or 3) * (1 + (e.grow or 0) * u), e.col[1], e.col[2], e.col[3], a, e.add)
     end
     -- camp2: ELECTRIC arcs (jagged lines between points on the bars), drawn twice: a wide soft glow and a white core
-    for _, arc in ipairs(k.arcs or {}) do
+    for _, arc in ipairs(new and FX9.NONE or k.arcs or {}) do -- cpfxp2 (was k.arcs or {})
       local pts = {}
       for _, q in ipairs(arc.pts) do local sx, sy = proj(vp, q[1], q[2], q[3]); if sx then pts[#pts + 1] = sx; pts[#pts + 1] = sy end end
       if #pts >= 4 then

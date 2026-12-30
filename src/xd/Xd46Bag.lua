@@ -226,6 +226,8 @@ function M.drawItem(ui, bag, L)
   -- place and size, the rows at Dolphin's pitch (b46 f420: frame x 368 .. 621, y 211 .. 327, rows 25.5 apart)
   local fr = M.FRAME
   local x0, y0, w, h = fr[1], fr[2], fr[3], fr[4]
+  local rows1 = u.rows1 or M.ROWS -- xdbag1: the battle's item window lists USE / CANCEL, bottom where the field's is (Dolphin bg3 f880: y 264 .. 332)
+  if u.rows1 then local cut = (#M.ROWS - #rows1) * M.PITCH; y0, h = y0 + cut, h - cut end -- xdbag1
   local wh = { 255, 255, 255, 255 }
   local cw = w - 64
   for _, p in ipairs({
@@ -235,7 +237,7 @@ function M.drawItem(ui, bag, L)
     W.drawPart(f, d, p[1], p[2], p[3], p[4], p[5], wh, ox0, oy0, s)
   end
   local now = love.timer.getTime()
-  for k, key in ipairs(M.ROWS) do
+  for k, key in ipairs(rows1) do -- xdbag1: rows1 (was M.ROWS)
     local ry = y0 + M.ROW0 + (k - 1) * M.PITCH
     if k == u.sel then
       W.drawCapsule(f, d, 195, x0 + M.CAP_DX, ry, M.CAP_W, 255, true, now, ox0, oy0, s)

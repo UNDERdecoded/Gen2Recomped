@@ -216,6 +216,10 @@ function CC.onMsg(co, from, m)
   end
   if t == "co_call" then return CC.onCall(co, from, m) end
   local p = CC.pendingJoin
+  if t == "co_go" and B.COTEXT1 and not (p and m.bid == p.bid and from == p.from) and CC.team then -- cotext1: a battle this game no longer waits for (cancelled / timed out): say so, the host fights on at once instead of waiting ACT_WAIT for us
+    CC.team:sendTo(from, { type = "co_bye", bid = m.bid, why = "not joining" })
+    return
+  end
   if p and m.bid == p.bid and from == p.from then
     if t == "co_go" then return CC.startPartner(co, from, m)
     elseif t == "co_full" or t == "co_cancel" then
@@ -270,6 +274,7 @@ function CC.onCall(co, from, m)
   if not busy then busy = not (f and co:fieldFree(f)) or co.link ~= nil or CC.pendingJoin ~= nil or (f and f.battle ~= nil) end
   -- (the NUZLOCKE agent's RUN MODES / run panels hold the field)
   if not busy and f and f._nuzPanel and not f._nuzPanel.closed then busy = true end
+  if not busy and f and require("src.colosseum.online.ColoCoopScene1").watching(f) then busy = true end -- cpcoopscene1: a scene's watch (Wes hidden, a fade) is busy: no JOIN BATTLE? over it
   if not busy and #CB().bring(co:linkParty()) == 0 then busy = true end
   -- run rules (the NUZLOCKE agent's ColoRun): a randomized run joins the same randomizer only
   if not busy then
@@ -304,7 +309,8 @@ function CC.onCall(co, from, m)
       local BA = require("src.colosseum.battle.BattleApp")
       model = require("src.colosseum.online.ColoLinkBattle").myModel(f2, BA.data(f2))
     end)
-    T:sendTo(from, { type = "co_join", bid = m.bid, party = CB().packAll(list, data), model = model })
+    T:sendTo(from, { type = "co_join", bid = m.bid, party = CB().packAll(list, data), model = model,
+      xp = require("src.colosseum.plus.XpRate1").mine() }) -- cpxp1: this player's EXP RATE (nil outside Heart of Orre)
     CC.stats.joined = CC.stats.joined + 1
     CC.pendingJoin = { bid = m.bid, from = from, name = name, at = love.timer.getTime(), list = list }
     CC.pendingJoin.screen = c:push(Scr().wait(name, function(c2)

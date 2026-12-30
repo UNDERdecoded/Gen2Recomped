@@ -207,6 +207,24 @@ end
 
 -- ---- the composite ---------------------------------------------------------------------------------------------------------
 local MM -- render/ModelMesh (row-major 4 x 4 helpers)
+-- cpsalv5 (SALVAGE-5 GC pass): the stage draw's per-piece options + matrices in tables kept on the piece (mesh:draw reads
+-- them at once and keeps none; were four new tables a piece a pass)
+local function c5opts(it, opts) -- cpsalv5
+  local o = it._c5o
+  if not o then o = {}; it._c5o = o else for k in pairs(o) do o[k] = nil end end
+  for k, v in pairs(opts) do o[k] = v end
+  return o
+end
+local function c5mul(it, slot, a, b) -- cpsalv5: MM.mul4(a, b) into it[slot]
+  local o = it[slot]
+  if not o then o = {}; it[slot] = o end
+  for r = 0, 3 do
+    local a1, a2, a3, a4 = a[r * 4 + 1], a[r * 4 + 2], a[r * 4 + 3], a[r * 4 + 4]
+    for c = 1, 4 do o[r * 4 + c] = a1 * b[c] + a2 * b[4 + c] + a3 * b[8 + c] + a4 * b[12 + c] end
+  end
+  return o
+end
+M._c5mul = c5mul -- cpsalv5 (tests)
 local function placeMatrix(x, y, z, yawDeg, s)
   local a = math.rad(yawDeg or 0)
   local c, sn = math.cos(a) * s, math.sin(a) * s
@@ -466,16 +484,15 @@ function M.build(ba, name)
     local useB2 = type(B1) == "table" and not B1.OFF and me.b2 -- batch2
     if useB2 then -- batch2
       for _, b in ipairs(me.b2) do -- batch2
-        local o = {}; for k, v in pairs(opts) do o[k] = v end -- batch2
-        if opts.view then o.view = b.rot and MM.mul4(opts.view, b.rot) or opts.view end; o.noSort = true -- batch2
+        local o = c5opts(b, opts) -- cpsalv5 (was a new table per batch per pass)
+        if opts.view then o.view = b.rot and c5mul(b, "_c5v", opts.view, b.rot) or opts.view end; o.noSort = true -- batch2; cpsalv5: in place
         calls = calls + (b.obj:draw(vp, o) or 0) -- batch2
       end -- batch2
     end -- batch2
     for _, it in ipairs(useB2 and me.b2single or me.inst) do -- batch2: (B1.OFF / no batches: every piece as before)
-      local o = {}
-      for k, v in pairs(opts) do o[k] = v end
-      if opts.view then o.view = MM.mul4(opts.view, it.M) end
-      calls = calls + (it.mesh:draw(MM.mul4(vp, it.M), o) or 0)
+      local o = c5opts(it, opts) -- cpsalv5 (was {} + a copy: with the two mul4s, four new tables a piece a pass)
+      if opts.view then o.view = c5mul(it, "_c5v", opts.view, it.M) end -- cpsalv5 (was MM.mul4)
+      calls = calls + (it.mesh:draw(c5mul(it, "_c5p", vp, it.M), o) or 0) -- cpsalv5 (was MM.mul4)
     end
     pcall(drawGlint, me, vp, opts) -- snow2
     pcall(drawSnow, me, vp, opts)

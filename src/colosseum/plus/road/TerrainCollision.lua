@@ -96,6 +96,7 @@ function TC:addCircle(x, z, r) self.circles[#self.circles + 1] = { x = x, z = z,
 -- them all - LOW + JIT off 32 ms an update on the seabed). Buckets of TC.CELL u by each circle's reach; rebuilt when
 -- the list grows (addCircle appends; RoadEvents only shrinks / parks a circle, which its own fields still answer).
 TC.CELL, TC.GRID_MIN = 256, 48
+local max1 = math.max
 function TC:circleGrid()
   local cs = self.circles
   local gr = self._cgrid
@@ -103,7 +104,7 @@ function TC:circleGrid()
   local cell, floor = TC.CELL, math.floor
   gr = { n = #cs, list = cs, b = {}, big = {} }
   for _, c in ipairs(cs) do
-    local reach = (c.r or 0) + 32 -- (+ the largest body radius tested)
+    local reach = max1(c.r or 0, c.r0 or 0) + 32 -- (+ the largest body radius tested)
     if reach > cell * 2 then gr.big[#gr.big + 1] = c
     else
       for gx = floor((c.x - reach) / cell), floor((c.x + reach) / cell) do
@@ -122,6 +123,7 @@ function TC:circleGrid()
 end
 local EMPTY = {}
 local function pushCircle(c, x, z, r)
+  if c.r <= 0 then return x, z end -- collfit1: a parked circle (a mined rock's) left an unseen post
   local dx, dz = x - c.x, z - c.z
   local rr = c.r + r
   local d2 = dx * dx + dz * dz
@@ -144,7 +146,7 @@ function TC:pushWalls(x, y, z, r, h)
     local dx, dz = x - c.x, z - c.z
     local rr = c.r + r
     local d2 = dx * dx + dz * dz
-    if d2 < rr * rr then
+    if d2 < rr * rr and c.r > 0 then -- collfit1
       local d = math.sqrt(d2)
       if d < 1e-4 then dx, dz, d = 1, 0, 1 end
       x, z = c.x + dx / d * rr, c.z + dz / d * rr

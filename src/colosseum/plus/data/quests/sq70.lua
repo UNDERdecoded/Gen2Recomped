@@ -7,7 +7,7 @@
 --   evidence -> the ROOST's stair: the DRAGON SEAL (a DRAGON-type's cry) -> POACHER GRAFF (+ Shadow DRAGONITE sh151) ->
 --   the SALAMENCE comes home to the roost (the scene) -> SOLVEIG: a DRAGON FANG.
 -- Battles on the rift floor: ace trainers VARO and ILSE.
-local OFFER = { flag = "e14.done" }
+local OFFER = { all = { { flag = "e14.done" }, { credits = true } } } -- cpcred1: E14 moved before the credits; SQ70 (Lv 73) stays post-game
 local function scene(p, flag, shots, opts)
   if p.scenePlay then return p.scenePlay(flag, shots, opts) end
   if flag and p.flag(flag) then return false end

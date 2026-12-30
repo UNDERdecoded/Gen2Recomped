@@ -233,7 +233,7 @@ function CS:pose(clip, frame)
   local pal = self.skeleton:pose(clip, frame)
   if self.mode == "gpu" then
     local p = self.bonePtr
-    for i = 1, self.np * 12 do p[i - 1] = pal[i] end
+    for i = 0, self.np * 12 - 1, 4 do p[i], p[i + 1], p[i + 2], p[i + 3] = pal[i + 1], pal[i + 2], pal[i + 3], pal[i + 4] end -- droid602: a matrix row a turn (was a number)
   else
     self:_skinCpu(pal)
   end

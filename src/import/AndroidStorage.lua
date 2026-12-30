@@ -17,6 +17,10 @@
 
 local A = {}
 
+-- andimp1: required HERE, at boot, while the game archive is still readable --
+-- the check below runs exactly when it may not be any more.
+local SourceHealth = require("src.core.SourceHealth")
+
 local function bridge(name)
   local sys = love and love.system
   return sys and type(sys[name]) == "function" and sys[name] or nil
@@ -73,6 +77,32 @@ function A.focus(importer, f)
   importer:setDataDir(path)
 end
 
+-- andimp1: A.sourceLost(importer) -> true when the game's own files can no
+-- longer be read (Android purged <cache>/game.love, or a mounted update payload
+-- was deleted).  Recovers with ONE process restart -- a fresh process re-copies
+-- the archive -- and never loops: a second loss within RESTART_GAP seconds
+-- shows the explanation instead.  Saves and the imported cache live in the
+-- save directory, which is untouched.
+A.RESTART_MARK = "source_lost_restart.txt"
+A.RESTART_GAP = 120
+function A.sourceLost(importer)
+  local isBroken, why = SourceHealth.broken()
+  if not isBroken then return false end
+  print("source health: game files unreadable on focus -- " .. tostring(why))
+  local now = os.time()
+  local last = tonumber(love.filesystem.read(A.RESTART_MARK) or "")
+  local HostShell = package.loaded["src.core.HostShell"]
+  if not (last and now - last < A.RESTART_GAP) and HostShell and HostShell.restart then
+    pcall(love.filesystem.write, A.RESTART_MARK, tostring(now))
+    importer.status = "Restarting"
+    importer.detail = SourceHealth.MESSAGE
+    pcall(HostShell.restart)
+    return true
+  end
+  if importer.setError then pcall(importer.setError, importer, SourceHealth.MESSAGE) end
+  return true
+end
+
 -- wired into the launcher (RomImporter's tail): the boot check from update,
 -- the re-apply from focus, and an ask after a folder change that failed
 function A.install(RI)
@@ -83,6 +113,11 @@ function A.install(RI)
   end
   local origFocus = RI.focus
   RI.focus = function(self, f, ...)
+    -- andimp1: back from the picker (or any app switch) with the game archive
+    -- gone from under us -- see src/core/SourceHealth.lua.  Everything past
+    -- this point would die on its first lazy require (the reported crash), so
+    -- stop here and recover instead.
+    if f and isAndroid() and A.sourceLost(self) then return end
     local r = origFocus and origFocus(self, f, ...)
     pcall(A.focus, self, f)
     return r

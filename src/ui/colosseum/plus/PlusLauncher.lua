@@ -23,7 +23,7 @@
 local M = {}
 
 M.VERSION = "colosseum"
-M.LABEL = "COLOSSEUM+"
+M.LABEL = "HEART OF ORRE" -- cprename1: COLOSSEUM: HEART OF ORRE (short form on the tool-row button)
 M.FRESH = 0.3 -- seconds a drawn button stays clickable (the card is on screen)
 
 local function Mode() return require("src.colosseum.plus.PlusMode") end
@@ -67,13 +67,22 @@ function M.rows(m)
     local s = m.slots[m.slot]
     if s.used and s.canContinue ~= false then out[#out + 1] = { id = "continue", label = "CONTINUE", detail = s.damaged and "+ progress unreadable: the game save goes on" or Mode().formatTime(s.time) } end -- story56: (a slot whose + state is cut but whose game save loads still continues)
     out[#out + 1] = { id = "new", label = "NEW GAME", detail = s.used and "starts this slot over" or nil }
+    if s.used and s.canContinue ~= false then out[#out + 1] = { id = "cinema", label = "CINEMATICS", detail = "watch the HEART OF ORRE cutscenes again" } end -- cpintro5 -- cprename1
+    out[#out + 1] = { id = "back", label = "BACK" }
+  elseif m.state == "cine" then -- cpintro5: the CpiReplay entries (locked ones stay listed, greyed)
+    local okR, R = pcall(require, "src.colosseum.plus.intro.CpiReplay")
+    local flags = m.slots[m.slot] and m.slots[m.slot].flags
+    for _, e in ipairs(okR and R.list() or {}) do
+      local open = R.unlocked(e, flags)
+      out[#out + 1] = { id = "cine_entry", cine = e.id, label = e.label, locked = not open or nil, detail = open and e.detail or ("LOCKED - " .. tostring(e.fn and (e.detail or "not seen yet") or "coming later")) }
+    end
     out[#out + 1] = { id = "back", label = "BACK" }
   elseif m.state == "start" then
     out[#out + 1] = { id = "start_prologue", label = "YES", detail = "PROLOGUE: LAST JOB - Wes's last night in Team Snagem, then the game's own opening" } -- plus18: NEW GAME asks "Play the prologue first?"
     out[#out + 1] = { id = "start_normal", label = "NO", detail = "THE OPENING - the game's own opening, as a new game" } -- plus18
     if Mode().editorEnabled() then out[#out + 1] = { id = "start_phenac", label = "DEV: START AT PHENAC", detail = "test start (developers): Phenac City, story at the arrival" } end -- plus17: (the dev start only with the editor's gate)
   elseif m.state == "confirm" then
-    out[#out + 1] = { id = "yes", label = "YES, START OVER", detail = ("slot %d's COLOSSEUM+ progress is erased"):format(m.slot) }
+    out[#out + 1] = { id = "yes", label = "YES, START OVER", detail = ("slot %d's HEART OF ORRE progress is erased"):format(m.slot) } -- cprename1
     out[#out + 1] = { id = "no", label = "NO" }
   end
   return out
@@ -84,15 +93,16 @@ function M.back(imp)
   if not m then return end
   if m.state == "slots" then M.close(imp)
   elseif m.state == "start" then m.state, m.sel = "slot", 1
+  elseif m.state == "cine" then m.state, m.sel = "slot", 1 -- cpintro5
   elseif m.state == "slot" then m.state, m.sel = "slots", m.slot
   else m.state, m.sel = "slot", 1 end
   m.confirmed = nil
 end
 
-function M.launch(imp, slot, newGame, start)
-  Mode().request(slot, newGame, start)
+function M.launch(imp, slot, newGame, start, cinema) -- cpintro5: cinema = a CpiReplay id
+  Mode().request(slot, newGame, start, cinema)
   M.close(imp)
-  M.launched = { slot = slot, newGame = newGame, start = start }
+  M.launched = { slot = slot, newGame = newGame, start = start, cinema = cinema }
   imp:play(M.VERSION)
   -- play() refused (not ready / busy): drop the request so a later vanilla Play stays vanilla
   if not imp._handedOff then Mode().take() end
@@ -104,6 +114,8 @@ function M.choose(imp, row)
   if row.id == "back" or row.id == "no" then return M.back(imp) end
   if row.id == "slot" then m.slot, m.state, m.sel = row.slot, "slot", 1; return end
   if row.id == "continue" then return M.launch(imp, m.slot, false) end
+  if row.id == "cinema" then m.state, m.sel = "cine", 1; return end -- cpintro5
+  if row.id == "cine_entry" then if row.locked then return end; return M.launch(imp, m.slot, false, nil, row.cine) end -- cpintro5
   -- round 2: NEW GAME's start choice (the dev start only with the editor's gate)
   local function newGame()
     m.state, m.sel = "start", 2; do return end -- plus18: the question "Play the prologue first?" (YES / NO; the cursor on NO, as the game's own YES / NO opens) -- plus17: always the start choice (THE OPENING / PROLOGUE: LAST JOB; the dev start only with the editor's gate)
@@ -195,7 +207,7 @@ function M.draw(imp)
   g.setLineWidth(1)
   local y = py + 16 * s
   g.setFont(titleF)
-  g.printf(m.state == "confirm" and "START OVER?" or (m.state == "start" and "Play the prologue first?" or (m.state == "slot" and ("COLOSSEUM+  SLOT %d"):format(m.slot) or "COLOSSEUM+")), px, y, pw, "center") -- plus18: (the NEW GAME question)
+  g.printf(m.state == "cine" and "CINEMATICS" or (m.state == "confirm" and "START OVER?" or (m.state == "start" and "Play the prologue first?" or (m.state == "slot" and ("HEART OF ORRE  SLOT %d"):format(m.slot) or "HEART OF ORRE"))), px, y, pw, "center") -- cprename1 -- plus18: (the NEW GAME question) -- cpintro5: CINEMATICS
   y = y + titleF:getHeight() + 6 * s
   g.setFont(hintF)
   g.setColor(0.8, 0.85, 1, 1)
@@ -209,7 +221,7 @@ function M.draw(imp)
     g.setColor(sel and 0.95 or 0.18, sel and 0.72 or 0.22, sel and 0.18 or 0.36, sel and 1 or 0.9)
     g.rectangle("fill", rect.x, rect.y, rect.width, rect.height, 10 * s, 10 * s)
     g.setFont(rowF)
-    g.setColor(sel and 0.08 or 1, sel and 0.05 or 1, sel and 0.02 or 1, 1)
+    g.setColor(sel and 0.08 or 1, sel and 0.05 or 1, sel and 0.02 or 1, r.locked and 0.45 or 1) -- cpintro5: a locked cinematic is greyed
     g.print(r.label, rect.x + 16 * s, rect.y + 8 * s)
     if r.detail then
       g.setFont(hintF)

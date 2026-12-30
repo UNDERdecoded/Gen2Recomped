@@ -416,6 +416,7 @@ function C.syncVersions(target, versions)
   local st = C.loadState(store.kind)
   local tally = { uploaded = 0, downloaded = 0, ["kept both"] = 0, new = 0, failed = 0 }
   for _, v in ipairs(versions) do
+    pcall(function() require("src.achievements.Store").syncCloud(store, v) end) -- ach1: merged both ways, nothing earned is lost
     for _, s in ipairs(SaveData.listSlots(v) or {}) do
       local what = C.syncSlot(store, st, v, s.id)
       if what and tally[what] then tally[what] = tally[what] + 1

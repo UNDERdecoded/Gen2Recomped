@@ -130,6 +130,10 @@ return function(M)
   M.ANCHOR_MIN = 12
   M.TWIN_MATCH = 0.85
   M.HEAD_MATCH = 0.6
+  -- 3410f93: the cave tilesets whose ledges between two levels are curtains   -- e3dsterr1
+  M.CURTAINS = { gTileset_MeteorFalls = true }                                  -- e3dsterr1
+  -- (3410f93's twin() rewrite - bit masks, candidates indexed once - is a      -- e3dsterr1
+  -- speed-up with the same result: M.twin below is unchanged)                  -- e3dsterr1
 
   local GROUND, TOP, ROCK, UNKNOWN, LEVEL = "G", "T", "R", "?", 16
 
@@ -402,6 +406,57 @@ return function(M)
     return res
   end
 
+  -- 3410f93 water_twins(art, roles): the metatiles a map draws pixel for     -- e3dsterr1
+  -- pixel as one of its water tiles, blocked, no water's behaviour (Route
+  -- 119's river under the rails). A plain {[m] = true} (membership only).
+  function M.water_twins(art, roles)                                         -- e3dsterr1
+    local cells, order = {}, {}
+    for y = 0, art.h - 1 do
+      for x = 0, art.w - 1 do
+        local m = art:metatile(x, y)
+        local at = cells[m]
+        if at == nil then at = {}; cells[m] = at; order[#order + 1] = m end
+        at[#at + 1] = { x, y }
+      end
+    end
+    local wet = {}
+    for _, m in ipairs(order) do
+      local all = true
+      for _, p in ipairs(cells[m]) do
+        if roles:role_at(p[1], p[2]) ~= "water" then all = false; break end
+      end
+      if all then wet[T.str(art, m)] = true end
+    end
+    local out = {}
+    for _, m in ipairs(order) do
+      if wet[T.str(art, m)] and M.drawn_rock_pixels(art, m) == 0 then
+        local ok = true
+        for _, p in ipairs(cells[m]) do
+          local r = roles:role_at(p[1], p[2])
+          if r ~= "cliff" and r ~= "shelf" and r ~= "fence" then ok = false; break end
+        end
+        if ok then out[m] = true end
+      end
+    end
+    return out
+  end
+
+  -- 3410f93 caves (gen_voxel_relief's CaveArt / is_cave: E3DS-RELIEF-1's     -- e3dsterr1
+  -- port). Until gr.is_cave exists no layout is a cave (outdoor groups are
+  -- not caves either way). E3DS-RELIEF-1's CaveArt: art:get_cells() ->
+  -- {[xy] = General metatile}, art:get_lips() -> {[xy] = true}.
+  function M._is_cave(lid)                                                   -- e3dsterr1
+    return gr.is_cave ~= nil and gr.is_cave(lid) == true
+  end
+  function M._cave_field(art, name)                                          -- e3dsterr1
+    local get = art["get_" .. name]
+    if get == nil then return nil end
+    return get(art)
+  end
+  function M._elev(art, x, y)                                                -- e3dsterr1
+    return floor(art.blocks[y * art.w + x + 1] / 4096)
+  end
+
   -- ── class Cells ────────────────────────────────────────────────────────
 
   local Cells = py.class("Cells")
@@ -420,6 +475,107 @@ return function(M)
       end
     end
     return s
+  end
+
+  -- 3410f93 Cells.__init's cave bridge (Victory Road's): the deck's tiles    -- e3dsterr1
+  -- (walked at gr.BRIDGE_ELEVATION, grown by the tiles drawn against them
+  -- most times) and the deck's cells (over and under, on along each run).
+  -- Returns decks ({[m] = true} or nil when empty), deck_cells (xy set).
+  function T.cave_decks(art, roles)                                          -- e3dsterr1
+    local BE = gr.BRIDGE_ELEVATION
+    local w, h = art.w, art.h
+    local own, elev = {}, {}
+    for y = 0, h - 1 do
+      for x = 0, w - 1 do
+        own[xy(x, y)] = art:own_metatile(x, y)
+        elev[xy(x, y)] = M._elev(art, x, y)
+      end
+    end
+    local decks, any = {}, false
+    for p, m in pairs(own) do
+      if elev[p] == BE then decks[m] = true; any = true end
+    end
+    local grown = any
+    while grown do
+      local yes, all = {}, {}
+      for p, m in pairs(own) do
+        if not decks[m] then
+          local x, y = unxy(p)
+          local touch = false
+          for _, n in ipairs({ xy(x - 1, y), xy(x + 1, y), xy(x, y - 1), xy(x, y + 1) }) do
+            local nm = own[n]
+            if nm ~= nil and decks[nm] then touch = true; break end
+          end
+          all[m] = (all[m] or 0) + 1
+          if touch then yes[m] = (yes[m] or 0) + 1 end
+        end
+      end
+      grown = false
+      for m, n in pairs(all) do
+        local t = yes[m] or 0
+        if 2 * t > n then decks[m] = true; grown = true end
+      end
+    end
+    local deck_cells = pyx.xyset()
+    if not any then return nil, deck_cells end
+    local function blocked(p) local x, y = unxy(p); return roles:blocked(x, y) end
+    local core, core_list = {}, {}
+    for y = 0, h - 1 do
+      for x = 0, w - 1 do
+        local p = xy(x, y)
+        if elev[p] == BE and not blocked(p) then core[p] = true; core_list[#core_list + 1] = p end
+      end
+    end
+    table.sort(core_list)
+    for _, p in ipairs(core_list) do deck_cells:add(p) end
+    local seen = {}
+    for _, start in ipairs(core_list) do
+      if not seen[start] then
+        local run, todo = pyx.xyset(), { start }
+        run:add(start)
+        while #todo > 0 do
+          local p = todo[#todo]; todo[#todo] = nil
+          local px, py_ = unxy(p)
+          for _, q in ipairs({ xy(px + 1, py_), xy(px - 1, py_), xy(px, py_ + 1), xy(px, py_ - 1) }) do
+            if core[q] and not run:has(q) then run:add(q); todo[#todo + 1] = q end
+          end
+        end
+        local x0, x1, y0, y1
+        for p in run:iter() do
+          seen[p] = true
+          local x, y = unxy(p)
+          if x0 == nil or x < x0 then x0 = x end
+          if x1 == nil or x > x1 then x1 = x end
+          if y0 == nil or y < y0 then y0 = y end
+          if y1 == nil or y > y1 then y1 = y end
+        end
+        local ax, ay = 1, 0
+        if not (x1 - x0 >= y1 - y0) then ax, ay = 0, 1 end
+        local sx, sy = ay, ax
+        local under = {}
+        for p in run:iter() do
+          local x, y = unxy(p)
+          for _, q in ipairs({ xy(x + sx, y + sy), xy(x - sx, y - sy) }) do
+            if own[q] ~= nil and not run:has(q) and not blocked(q) then under[elev[q]] = true end
+          end
+        end
+        under[0], under[BE] = nil, nil
+        for p in run:iter() do
+          local x, y = unxy(p)
+          for _, d in ipairs({ 1, -1 }) do
+            local qx, qy = x + d * ax, y + d * ay
+            local q = xy(qx, qy)
+            while own[q] ~= nil and not deck_cells:has(q) and decks[own[q]] and not blocked(q)
+                and not under[elev[q]] do
+              deck_cells:add(q)
+              qx, qy = qx + d * ax, qy + d * ay
+              q = xy(qx, qy)
+            end
+          end
+        end
+      end
+    end
+    return decks, deck_cells
   end
 
   function Cells:__init(members)
@@ -446,6 +602,16 @@ return function(M)
     end
     self.bridge_codes = codes
     self.bridges = pyx.xyset()
+    local v2 = S.v2                                                          -- e3dsterr1
+    local rail_codes = {}                                                    -- e3dsterr1
+    if v2 then                                                               -- e3dsterr1
+      self.cave_decks = pyx.xyset()   -- a cave's bridges, across their run
+      for k, v in pairs(MB) do
+        if k:sub(-5) == "_RAIL" then rail_codes[v] = true end
+      end
+      self.rails = pyx.xyset()        -- a bike's rail over the water: level
+      self.wet = {}                   -- lid -> M.water_twins
+    end
     local falls = MB.MB_WATERFALL
     self.falls = pyx.xyset()
     local puddle = MB.MB_PUDDLE
@@ -459,13 +625,40 @@ return function(M)
       self.arts[lid] = art
       local roles = gr.open_roles(lid)
       self.roles_of[lid] = roles
+      local cave = v2 and M._is_cave(lid)                                    -- e3dsterr1
+      if v2 then self.wet[lid] = M.water_twins(art, roles) end               -- e3dsterr1
       local ledges = gr.ledge_cells(roles)
+      if cave and M.CURTAINS[art.secondary] then                             -- e3dsterr1
+        -- Meteor Falls' curtains of rock: a face, not a ledge (gr.CaveArt)
+        local cc = M._cave_field(art, "cells")
+        local kept = pyx.odict()
+        for k, v in ledges:items() do
+          local kx, ky = unxy(k)
+          if art:own_metatile(kx, ky) < vb.NUM_PRIMARY or cc[xy(kx, ky)] ~= gr.CAVE_FACE then
+            kept:set(k, v)
+          end
+        end
+        ledges = kept
+      end
       local entry
       for _, e in ipairs(layouts) do
         if e.id == lid then entry = e; break end
       end
       if entry == nil then error("StopIteration: no layout " .. tostring(lid)) end
       local props = voxel_props.cells_in(entry)
+      local beams, decks, deck_cells                                         -- e3dsterr1
+      if v2 then                                                             -- e3dsterr1
+        -- the cells of a beam on posts (the Acro Bike's rails): the model's
+        beams = voxel_props.beam_cells(entry)
+        local merged = {}
+        for kk, vv in pairs(props) do merged[kk] = vv end
+        for kk, vv in pairs(beams) do merged[kk] = vv end
+        props = merged
+        if cave then decks, deck_cells = T.cave_decks(art, roles) end
+        for _, p in pairs(beams) do
+          self.prop_of:set(xy(p[1] + ox, p[2] + oy), { lid, "beam" })
+        end
+      end
       for k, f in ipairs(voxel_props.find(entry)) do
         for p in T.cells_of(f[1], f[2], f[3]):iter() do
           local px, py_ = unxy(p)
@@ -487,7 +680,12 @@ return function(M)
               self.jumps:set(cell, copy)
             end
             local beh = roles:behaviour(x, y)
-            if codes[beh] then self.bridges:add(cell) end
+            if codes[beh] or (decks and deck_cells:has(lk)) then             -- e3dsterr1
+              self.bridges:add(cell)
+              if decks then self.cave_decks:add(cell) end                    -- e3dsterr1
+            end
+            -- (rails that are a model: their ends over the rock are the rock's)
+            if v2 and rail_codes[beh] and next(beams) == nil then self.rails:add(cell) end  -- e3dsterr1
             if beh == falls then self.falls:add(cell) end
             if beh == puddle then self.puddles:add(cell) end
             if isledge or beh == berry or gr.DIRT[m] then self.keep:add(cell) end
@@ -632,6 +830,13 @@ return function(M)
     local t = cn.T / 256.0
     local f = cn.F / 256.0
     local role = roles:role_at(lx, ly)
+    if self.wet then                                                         -- e3dsterr1
+      local lid = s[1]
+      if self.wet[lid][own] then role = "water" end
+      if role == "ledge" and not self.ledges:has(cell) and M._is_cave(lid) then
+        role = "cliff"      -- a cave's curtain: the face it is read as (gr.CaveArt)
+      end
+    end
     if role == "water" and roles:blocked(lx, ly) and M.drawn_copy(art, m) ~= m then
       m, role = M.drawn_copy(art, m), "cliff"
     end
@@ -696,6 +901,11 @@ return function(M)
     if k == TOP or k == ROCK or (self.walked_tops:has(cell) and MOUNTAIN[m]) then
       if M.rim_pixels(art, m) >= 3 or cn.G4 >= 12 then self.rim:add(cell) end
     end
+    if self.wet and art.get_lips ~= nil then                                 -- e3dsterr1
+      -- a cave's lip, walked too: the terrace's back (CaveArt)
+      local lips = M._cave_field(art, "lips")
+      if lips[xy(lx, ly)] then self.rim:add(cell) end
+    end
   end
 
   function Cells:art(cell)
@@ -731,7 +941,15 @@ return function(M)
   function Cells:role(cell)
     if self.puddles and self.puddles:has(cell) then return "floor" end
     local s = self.src:get(cell)
+    local wet = self.wet and self.wet[s[1]]                                  -- e3dsterr1
+    if wet and wet[self.arts[s[1]]:metatile(s[2], s[3])] then return "water" end  -- e3dsterr1
     return self.roles_of[s[1]]:role_at(s[2], s[3])
+  end
+
+  -- 3410f93: the collision map's elevation (0: any)                         -- e3dsterr1
+  function Cells:elevation(cell)                                             -- e3dsterr1
+    local s = self.src:get(cell)
+    return M._elev(self.arts[s[1]], s[2], s[3])
   end
 
   function Cells:water(cell)
@@ -907,7 +1125,10 @@ return function(M)
           local e = xy(x, y + 1 + k)
           local cells = {}
           for i = 0, k - 1 do cells[#cells + 1] = xy(x, y + 1 + i) end
-          if flat(e) and not c.rim:has(e) then runs[#runs + 1] = { "S", hi, cells, e } end
+          -- (3410f93: not down to a cave's bridge - the deck hides the floor)  -- e3dsterr1
+          if flat(e) and not c.rim:has(e) and not (c.cave_decks and c.cave_decks:has(e)) then
+            runs[#runs + 1] = { "S", hi, cells, e }
+          end
         end
       end
     end
@@ -936,7 +1157,229 @@ return function(M)
     return runs
   end
 
-  function M.terraces(c, runs)
+  -- membership in a Python set/dict passed in as a pyx set, pyx.odict, a
+  -- plain table keyed by the value, or nil (empty)
+  function T.has(s, k)                                                       -- e3dsterr1
+    if s == nil then return false end
+    local h = s.has
+    if type(h) == "function" then return h(s, k) end
+    return s[k] ~= nil and s[k] ~= false
+  end
+
+  -- 3410f93 terraces(c, runs, loose=()): kept-apart terraces tracked by     -- e3dsterr1
+  -- their roots; a cave's elevations never share a terrace; a cave's
+  -- bridge meets the ground only across its run; forced (rank < 0) joins.
+  function T.terraces_v2(c, runs, loose)                                     -- e3dsterr1
+    local kind = c.kind
+    local BE = gr.BRIDGE_ELEVATION
+    local uf, order = {}, {}
+    local apart = {}
+    local function apart_of(a)
+      local s = apart[a]
+      if s == nil then s = {}; apart[a] = s end
+      return s
+    end
+    for _, r in ipairs(runs) do
+      local hi, lo = r[2], r[4]
+      apart_of(hi)[lo] = true
+      apart_of(lo)[hi] = true
+    end
+    local function find(a)
+      local p = uf[a]
+      if p == nil then uf[a] = a; order[#order + 1] = a; return a end
+      while p ~= a do
+        local g = uf[p]
+        uf[a] = g
+        a = g
+        p = uf[a]
+      end
+      return a
+    end
+    local cave_of = {}
+    local function is_cave_cell(cell)
+      local lid = c.src:get(cell)[1]
+      local v = cave_of[lid]
+      if v == nil then v = M._is_cave(lid); cave_of[lid] = v end
+      return v
+    end
+    local function same_map(a, b) return c.src:get(a)[1] == c.src:get(b)[1] end
+    local decks = c.cave_decks
+    -- the elevations a cave's terrace is walked at
+    local elevs = {}
+    for cell, k in kind:items() do
+      if k == GROUND and c:walked(cell) and not decks:has(cell) then
+        local e = c:elevation(cell)
+        if e ~= 0 and e ~= BE and is_cave_cell(cell) then elevs[cell] = { [e] = true } end
+      end
+    end
+    local function set_eq(a, b)
+      for k in pairs(a) do if not b[k] then return false end end
+      for k in pairs(b) do if not a[k] then return false end end
+      return true
+    end
+    local function join(a, b, force)
+      local ra, rb = find(a), find(b)
+      if ra == rb then return end
+      local ea, eb = elevs[ra], elevs[rb]
+      if ea and eb and not set_eq(ea, eb) and not (force and c:walked(a) and c:walked(b)) then return end
+      if ea or eb then
+        local u = {}
+        for k in pairs(ea or {}) do u[k] = true end
+        for k in pairs(eb or {}) do u[k] = true end
+        elevs[ra] = u
+      end
+      if not force and apart[ra] and apart[ra][rb] then return end
+      uf[rb] = ra
+      local ob = apart[rb]
+      apart[rb] = nil
+      if ob then
+        for other in pairs(ob) do
+          if other == ra then
+            apart_of(ra)[rb] = nil
+          elseif other ~= rb then
+            apart_of(other)[rb] = nil
+            apart_of(other)[ra] = true
+            apart_of(ra)[other] = true
+          end
+        end
+      end
+    end
+    -- a cave's bridge meets the ground only at its ends, across its run
+    local across = {}
+    do
+      local starts = {}
+      for p in decks:iter() do starts[#starts + 1] = p end
+      table.sort(starts)
+      for _, start in ipairs(starts) do
+        if across[start] == nil then
+          local deck, todo, list = { [start] = true }, { start }, { start }
+          while #todo > 0 do
+            local p = todo[#todo]; todo[#todo] = nil
+            local x, y = unxy(p)
+            for _, n in ipairs({ xy(x + 1, y), xy(x - 1, y), xy(x, y + 1), xy(x, y - 1) }) do
+              if decks:has(n) and not deck[n] then deck[n] = true; todo[#todo + 1] = n; list[#list + 1] = n end
+            end
+          end
+          local x0, x1, y0, y1
+          for _, p in ipairs(list) do
+            local x, y = unxy(p)
+            if x0 == nil or x < x0 then x0 = x end
+            if x1 == nil or x > x1 then x1 = x end
+            if y0 == nil or y < y0 then y0 = y end
+            if y1 == nil or y > y1 then y1 = y end
+          end
+          local d = (x1 - x0 >= y1 - y0) and { 0, 1 } or { 1, 0 }
+          for _, p in ipairs(list) do across[p] = d end
+        end
+      end
+    end
+    local function over(a, b)
+      local ia, ib = across[a] ~= nil, across[b] ~= nil
+      if ia == ib then return false end
+      local ax, ay = unxy(a)
+      local bx, by = unxy(b)
+      local d = across[a] or across[b]
+      return d[1] == bx - ax and d[2] == by - ay
+    end
+    local edges = {}
+    -- the floor walked under a cave's bridge, either side of its deck
+    for p, d in pairs(across) do
+      local px, py_ = unxy(p)
+      local a = xy(px - d[1], py_ - d[2])
+      if across[a] == nil then
+        local bx, by = px, py_
+        while across[xy(bx, by)] ~= nil do bx, by = bx + d[1], by + d[2] end
+        local b = xy(bx, by)
+        if kind:get(a) == GROUND and kind:get(b) == GROUND and c:walked(a) and c:walked(b)
+            and c:elevation(a) == c:elevation(b) then
+          edges[#edges + 1] = { -1, a, b }
+        end
+      end
+    end
+    local rim, walked_tops, falls = c.rim, c.walked_tops, c.falls
+    for cell, k in kind:items() do
+      if k == TOP or k == GROUND or k == UNKNOWN then
+        find(cell)
+        local x, y = unxy(cell)
+        for dir = 1, 2 do
+          local n = dir == 1 and xy(x + 1, y) or xy(x, y + 1)
+          local south = dir == 2
+          local nk = kind:get(n)
+          local skip = false
+          if k == TOP and nk == GROUND and south and is_cave_cell(cell) and same_map(n, cell) then
+            -- a cave's rock top touching the floor walked south of it: one level
+            local g = n
+            if c:walked(g) and not c:water(g) and not decks:has(g) and not over(cell, n)
+                and not (south and rim:has(n)) then
+              edges[#edges + 1] = { -1, cell, n }
+            end
+            skip = true
+          elseif k == TOP then
+            if nk ~= TOP or (south and rim:has(n)) then skip = true
+            elseif c:on_top(cell) ~= c:on_top(n) then skip = true end
+          elseif nk ~= GROUND and nk ~= UNKNOWN then
+            skip = true
+          elseif south and walked_tops:has(n) and rim:has(n) then
+            skip = true
+          end
+          if not skip and (c:tree_on_rock(cell) or c:tree_on_rock(n))
+              and ((c:drawn_on(cell) == "G") ~= (c:drawn_on(n) == "G")) then
+            skip = true
+          end
+          if not skip and over(cell, n) then skip = true end
+          if not skip then
+            local ma, mb = c:metatile(cell), c:metatile(n)
+            local wa, wb = c:water(cell), c:water(n)
+            if falls:has(cell) and not falls:has(n) and south then
+              skip = true
+            elseif T.has(loose, cell) and not decks:has(n) then
+              skip = true
+            else
+              local rank
+              if k == GROUND and nk == GROUND and c:walked(cell) and c:walked(n)
+                  and is_cave_cell(cell) and same_map(n, cell)
+                  and not (south and rim:has(n))
+                  and (function()
+                    local ea, eb = c:elevation(cell), c:elevation(n)
+                    return ea == 0 or eb == 0 or ea - eb == 0 or decks:has(cell) ~= decks:has(n)
+                  end)() then
+                rank = -1
+              elseif k == TOP and nk == TOP and is_cave_cell(cell) and same_map(n, cell) then
+                rank = -1
+              elseif (wa and wb) or (k == GROUND and nk == GROUND and c:walked(cell) and c:walked(n)) then
+                rank = 0
+              elseif ma < 0x200 and mb < 0x200 then
+                rank = 1
+              else
+                rank = 2
+              end
+              if walked_tops:has(cell) ~= walked_tops:has(n) then rank = 3 end
+              if wa ~= wb then rank = rank + 3 end
+              edges[#edges + 1] = { rank, cell, n }
+            end
+          end
+        end
+      end
+    end
+    table.sort(edges, function(p, q)
+      if p[1] ~= q[1] then return p[1] < q[1] end
+      if p[2] ~= q[2] then return p[2] < q[2] end
+      return p[3] < q[3]
+    end)
+    for _, e in ipairs(edges) do join(e[2], e[3], e[1] < 0) end
+    local tg, comp = pyx.odict(), pyx.odict()
+    for _, cell in ipairs(order) do
+      if kind:get(cell) == UNKNOWN then tg:set(cell, find(cell)) end
+    end
+    c.tree_ground = tg
+    for _, cell in ipairs(order) do
+      if kind:get(cell) ~= UNKNOWN then comp:set(cell, find(cell)) end
+    end
+    return comp
+  end
+
+  function M.terraces(c, runs, loose)
+    if c.cave_decks then return T.terraces_v2(c, runs, loose) end            -- e3dsterr1
     local kind = c.kind
     local uf, order = {}, {}
     local apart, apart_order = {}, {}

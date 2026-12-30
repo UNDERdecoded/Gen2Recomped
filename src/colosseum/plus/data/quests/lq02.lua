@@ -5,7 +5,8 @@
 -- shows NOT YET in the journal on saves without the gate, and its rooms are reached by the editor / warp only.
 -- Round 2: the junctions as a power-ROUTING puzzle (rooms/lq02_mesa.lua), type puzzles wired, the storm look, ZAPDOS shown,
 -- the 3.7 re-snag (a WEATHER UNIT engineer, Lv 51); the way in is ROAD r5's R3 door (to_lq02_mesa).
-local GATE = { all = { { discFlag = 1101 }, { badges = 3 } } }
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq02.asked" }, { flag = "lq02k.asked" }, { credits = true } } } -- cpcred1 (Mew / Mewtwo first: see lq01.lua)
+local GATE = { all = { { discFlag = 1101 }, { badges = 3 }, FIRST } } -- cpcred1: + FIRST
 -- legends12 (user 2026-12-18: cutscenes at the beats that deserve them): a short field scene in the game's style - the
 -- scene lock, letterbox bars, the scene camera (plus/space/SpaceScene: p.sceneCam / p.sceneEnd) along `shots`, the "!"
 -- over a person, lines; once per `flag` (none can be replayed, so no skip; SpaceScene lets the camera go by itself if

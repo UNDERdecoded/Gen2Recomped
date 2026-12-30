@@ -187,6 +187,9 @@ function M.dress(room)
       end
     end
   end
+  if type(ck.swap) == "table" then -- cpmap5 (polish/RoomLook5): a strewn piece of several disc draws -> one of ours of the same use (same spot, same id)
+    for _, p in ipairs(room.props) do local s = p._cellKit and ck.swap[p.piece]; if s then p.piece, p.scale = s[1], s[2] end end
+  end
   -- ground wear + dust (only if the room brought none)
   if not room.look.decals then
     local d = {}

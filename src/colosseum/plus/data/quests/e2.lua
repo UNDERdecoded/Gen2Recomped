@@ -143,10 +143,10 @@ return {
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "S1_out", x = 150, z = 44 } },
     { id = "c1", text = "step_c1", flag = "c1", where = { room = "S1_out", x = 190, z = 46 } },
-    { id = "c2", text = "step_c2", flag = "c2", where = { room = "M2_out", x = 60, z = -278 } },
+    { id = "c2", text = "step_c2", flag = "c2", where = { room = "M2_out", x = 60, z = -316.5 } }, -- townfit4 -- townfit3: the icehouse moved
     { id = "c3", text = "step_c3", flag = "c3", where = { room = "plus:road_r5", x = 300, z = 1800 } },
     { id = "c4", text = "step_c4", flag = "c4", where = { room = "plus:road_r5", x = 320, z = 24900 } },
-    { id = "c5", text = "step_c5", flag = "c5", where = { room = "M2_out", x = -100, z = -220 } },
+    { id = "c5", text = "step_c5", flag = "c5", where = { room = "M2_out", x = -110, z = -238 } }, -- townfit3: the sump moved
     { id = "c6", text = "step_c6", flag = "c6", where = { room = "plus:road_r2", x = 304, z = 24900 } },
     { id = "c7", text = "step_c7", flag = "c7", where = { room = "plus:road_r1", x = 330, z = 18560 } },
     { id = "c8", text = "step_c8", flag = "c8", where = { room = "D1_out", x = -150, z = -64 } },

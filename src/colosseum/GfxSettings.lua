@@ -24,7 +24,7 @@
 local S = {}
 
 S.PATH = "colosseum_gfx.lua"
-S.VERSION = 1
+S.VERSION = 2 -- ngdefault1: 2 = NEXT-GEN MODE on by default everywhere (a version-1 file moves to ON once: S.migrate)
 
 local ON_OFF = { [false] = "OFF", [true] = "ON" }
 
@@ -42,6 +42,9 @@ S.SCHEMA = {
   { section = "DISPLAY", id = "renderScale", label = "RENDER SCALE", preset = true,
     values = { 0.5, 0.6, 0.75, 0.85, 1.0, 1.25, 1.5, 2.0 },
     note = "Times the window (or the 3D RESOLUTION cap). Above 100% is supersampling." },
+  { section = "DISPLAY", id = "autoScale", label = "AUTO RENDER SCALE", values = { "auto", "off", "on" }, -- droid60 (render/gfx/GfxAuto60)
+    labels = { auto = "AUTO (PHONES ONLY)", off = "OFF", on = "ON" },
+    note = "Only when a place misses the frame rate cap for a second: the 3D picture gets a little smaller (6% steps, never under 70%) and grows back. Menus stay sharp and no effect is turned off." },
   { section = "DISPLAY", id = "upscale", label = "UPSCALE", preset = true, values = { "bilinear", "sharpen", "fsr", "nearest" },
     labels = { bilinear = "SMOOTH", sharpen = "SMOOTH + SHARPEN", fsr = "EDGE-ADAPTIVE (FSR1-STYLE)", nearest = "PIXELS" },
     note = "How a scene drawn below window size is enlarged. SHARPEN and EDGE-ADAPTIVE are hand-written filters, not AI." },
@@ -116,7 +119,7 @@ S.SCHEMA = {
     note = "People further than this from the camera's target are not drawn." },
   { section = "SCENE", id = "particles", label = "PARTICLES", preset = true, values = { 0.25, 0.5, 0.75, 1.0 } },
   { section = "SCENE", id = "heatShimmer", label = "HEAT SHIMMER (MIRAGE)", values = { true, false }, labels = ON_OFF, -- weather2: COLOSSEUM+ extreme-heat areas (plus/weather/WeatherPost2)
-    note = "The heat shimmer and mirage pools over the hottest COLOSSEUM+ flats (never on LOW)." },
+    note = "The heat shimmer and mirage pools over the hottest HEART OF ORRE flats (never on LOW)." }, -- cprename1
   { section = "SCENE", id = "fov", label = "FIELD OF VIEW", values = { 35, 40, 45, 50, 55, 60, 70 },
     note = "The walking camera (45 is the port's default); scene and battle cameras keep the game's own." },
 
@@ -137,7 +140,7 @@ S.SCHEMA = {
     labels = { [0] = "OFF", [0.25] = "LOW", [0.5] = "HIGH" } },
 
   { section = "NEXT-GEN", id = "nextgen", label = "NEXT-GEN MODE", values = { false, true }, labels = ON_OFF,
-    note = "Desktop GPUs. Adds the effects below on top of the preset; each one can be turned off." },
+    note = "On by default on every platform (phones and the Switch start with cheaper settings of the same effects; phones and tablets with 4 GB of memory start with it off). Adds the effects below on top of the preset; each one can be turned off." }, -- ngdefault1
   -- graphics round 9
   { section = "NEXT-GEN", id = "ngStyle", label = "NEXT-GEN STYLE", values = { "remaster", "enhanced" },
     labels = { remaster = "REMASTER (FAITHFUL)", enhanced = "ENHANCED (ROWS AS SET)" },
@@ -265,7 +268,7 @@ for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 
 S.PRESETS = {
   -- phone: the round-36 phone path (75% scale, half-size textures) minus a bit
-  low = { resolution = 720, renderScale = 0.75, upscale = "bilinear", fpsCap = 30,
+  low = { resolution = 720, renderScale = 0.75, upscale = "bilinear", fpsCap = 60, -- droid60: was 30 (USER 2026-12-29: 60 frames on Android with next-gen on)
     texQuality = "half", filter = "bilinear", anisotropy = 1, mipmaps = true,
     msaa = 0, shadows = "off", shadowRes = 512, cascades = 1, drawDistance = 0.6, lod = 300, particles = 0.5,
     roomLights = true, fog = true, lightAnim = true, previewAa = 0,
@@ -284,7 +287,7 @@ S.PRESETS = {
 }
 
 S.PERSONAL_DEFAULTS = { vsync = "on", uiScale = 1.0, perf = "off", fov = 45,
-  nextgen = false, ngLighting = true, ngNormals = true, ngSpecular = true, ngShadows = "all",
+  nextgen = true, ngLighting = true, ngNormals = true, ngSpecular = true, ngShadows = "all", -- ngdefault1: NEXT-GEN MODE ships ON (USER 2026-12-27), phones too (S.PHONE_NG)
   ngSsao = "high", ngSsr = "high", ngDof = true, ngExposure = 1.0, ngAa = "taa", ngParticles = true, ngAmbient = true,
   -- graphics round 3
   matColours = "game", ptBlend = "game",
@@ -321,6 +324,7 @@ S.REMASTER = {
   ngReliefBoost = 1.0, ngSurfDepth = 0.5, ngParallax = "parallax", ngSsao = "low",
   ngProbe = "low", ngCharShade = true, ngStageDetail = false,
 }
+S.PERSONAL_DEFAULTS.autoScale = "auto" -- droid60: AUTO RENDER SCALE (phones / the Switch only)
 S.PERSONAL_DEFAULTS.heatShimmer = true -- weather2: the HEAT SHIMMER row (on)
 
 -- pbr round 1: with SURFACE RELIEF MODEL = DEPTH + PER-PIXEL LIGHT (GfxPbr1 sets the depth per material
@@ -337,6 +341,46 @@ function S.defaultPreset(os_)
   return (S.isPhone(os_) or os_ == "NX") and "low" or "medium"
 end
 
+-- ngdefault1 (USER 2026-12-27: "Ship the game with next gen on even for phones we want the bump maps and light beams
+-- on even on phones"): NEXT-GEN MODE is on for every platform. Phones and the Switch keep EVERY next-gen effect
+-- (per-pixel lighting, surface detail / parallax bumps, specular, room-light highlights, spot lights, soft shadows,
+-- SSAO, reflections, water, particles) at cheaper settings of the same effect - never off. The LOW preset still sets
+-- the render size (720p cap x 75%), so the next-gen buffers are that size too.
+S.PHONE_NG = { ngSsao = "low", ngSsr = "low", ngAa = "fxaa", ngPomSteps = 8, ngProbe = "low", ngParallax = "parallax",
+  ngShadows = "characters", ngPcss = false, ngMotion = false, ngWaterLook = "fresnel" }
+function S.isLowPlatform(os_) return S.isPhone(os_) or os_ == "NX" end
+-- lowmem1: a phone / tablet with 4 GB or less (src/core/LowMem) starts with NEXT-GEN MODE off, asked for by the user for
+-- exactly such a tablet. A file from before moves to OFF once (d.light4 marks it): turned on again there, it stays on.
+function S.isLight(os_)
+  local ok, v = pcall(function() return S.isPhone(os_) and require("src.core.LowMem").small() end)
+  return ok and v == true
+end
+-- the personal defaults for a platform (desktop: PERSONAL_DEFAULTS; phones / the Switch: + PHONE_NG)
+function S.personalDefaults(os_)
+  if not S.isLowPlatform(os_) then return S.PERSONAL_DEFAULTS end
+  local t = {}
+  for k, v in pairs(S.PERSONAL_DEFAULTS) do t[k] = v end
+  for k, v in pairs(S.PHONE_NG) do t[k] = v end
+  if S.isLight(os_) then t.nextgen = false end -- lowmem1
+  return t
+end
+
+-- ngdefault1: a settings file written before version 2 moves to NEXT-GEN ON once. Version-1 files saved every row
+-- (S.encode writes them all), so a NEXT-GEN MODE = OFF left at the old default cannot be told apart from one the
+-- player turned off: both move to ON; the next save writes version 2, so turning it off again sticks. On phones / the
+-- Switch, next-gen rows still at the OLD desktop default take the cheaper phone values. d = the normalized doc.
+function S.migrate(doc, d, os_)
+  if type(doc) ~= "table" or (tonumber(doc.version) or 1) >= 2 then return d, false end
+  d.nextgen = true
+  if S.isLowPlatform(os_) then
+    for k, v in pairs(S.PHONE_NG) do
+      if doc[k] == nil or doc[k] == S.PERSONAL_DEFAULTS[k] then d[k] = v end
+    end
+  end
+  d.version = S.VERSION
+  return d, true
+end
+
 local function valid(e, v)
   for _, x in ipairs(e.values) do if x == v then return true end end
   return false
@@ -346,8 +390,9 @@ S.valid = valid
 -- a fresh document
 function S.defaults(os_)
   local d = { version = S.VERSION, preset = S.defaultPreset(os_), custom = {} }
-  for k, v in pairs(S.PERSONAL_DEFAULTS) do d[k] = v end
+  for k, v in pairs(S.personalDefaults(os_)) do d[k] = v end -- ngdefault1: phones / the Switch: PHONE_NG
   for k, v in pairs(S.PRESETS[d.preset]) do d.custom[k] = v end
+  if S.isLight(os_) then d.light4 = true end -- lowmem1
   return d
 end
 
@@ -368,12 +413,15 @@ function S.normalize(doc, os_)
       if e and e.preset and valid(e, v) then d.custom[k] = v end
     end
   end
+  S.migrate(doc, d, os_) -- ngdefault1
+  if d.light4 and doc.light4 ~= true then d.nextgen = false end -- lowmem1: once
   return d
 end
 
 -- the values the renderer reads (a flat table: every schema id but preset)
 function S.effective(doc, os_)
   doc = doc or S.defaults(os_)
+  local pd = S.personalDefaults(os_) -- ngdefault1
   local out = {}
   local p = doc.preset ~= "custom" and S.PRESETS[doc.preset] or nil
   for _, e in ipairs(S.SCHEMA) do
@@ -385,7 +433,7 @@ function S.effective(doc, os_)
         out[e.id] = v
       else
         local v = doc[e.id]
-        if v == nil then v = S.PERSONAL_DEFAULTS[e.id] end
+        if v == nil then v = pd[e.id] end -- ngdefault1: the platform's defaults
         out[e.id] = v
       end
     end
@@ -396,7 +444,7 @@ function S.effective(doc, os_)
   -- (the HDR target needs one). Each effect keeps its own switch.
   if out.nextgen and out.ngStyle == "remaster" then
     for k, v in pairs(S.REMASTER) do
-      if (doc[k] == nil or doc[k] == S.PERSONAL_DEFAULTS[k]) and not (S.REMASTER_PBR_KEEP[k] and out.ngPbr ~= "r9") then out[k] = v end -- pbr1: the new relief model keeps SURFACE DEPTH (GfxPbr1 sets depth per kind)
+      if (doc[k] == nil or doc[k] == pd[k]) and not (S.REMASTER_PBR_KEEP[k] and out.ngPbr ~= "r9") then out[k] = v end -- pbr1: the new relief model keeps SURFACE DEPTH (GfxPbr1 sets depth per kind)
     end
   end
   if out.nextgen then

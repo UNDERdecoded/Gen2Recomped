@@ -77,7 +77,8 @@ function E:afterMove(dt)
   require("src.colosseum.field.Cross69").frame(self) -- story69: the move's segment this frame (walk-into rows: 0x801101B4)
   if self.noteT > 0 then self.noteT = self.noteT - dt; if self.noteT <= 0 then self.note = nil end end
   if self.box then self:updateBox(dt) end
-  if self.phase then return self:updateFade(dt) end
+  if self.phase == "out" then local G4 = package.loaded["src.colosseum.plus.assets.GlbStore4"]; if G4 then pcall(G4.hold, self, false) end end -- hitch1: the next room's own models asked for (a + run only)
+  if self.phase then require("src.colosseum.tex.TexAhead63").tick(self); return self:updateFade(dt) end -- droid603: + the next room's textures decoded ahead
   if require("src.colosseum.field.DoorHold66").step(self, dt) then return end -- story66: a come-near door holds the pass for its clip, then the walk-into row (native 31 order)
   local cut = self.f.scripts and self.f.scripts.cut
   if cut and cut:drivesPlayer() then return end -- round 7: no doors during a scene / a scripted walk
@@ -130,6 +131,8 @@ function E:updateFade(dt)
   if self.phase == "out" then
     self.fade = math.min(1, self.fade + dt / E.FADE)
     if self.fade >= 1 then
+      do local G4 = package.loaded["src.colosseum.plus.assets.GlbStore4"]; if G4 then local okH, h4 = pcall(G4.hold, self, true); if okH and h4 then return end end end -- hitch1: black while the worker still makes them (the load froze for that time)
+      if require("src.colosseum.tex.TexAhead63").hold(self) then return end -- droid603: black while its textures still decode (taken off Black67's hold)
       local t = self.target
       self.f:loadRoom(t.ix, t.entry)
       if not t.entry then self:arriveAtLift(t) end
@@ -137,6 +140,7 @@ function E:updateFade(dt)
       self.armed = false -- step off the arrival plane first
       self.phase = "in"
       require("src.colosseum.field.Black67").start(self, self.f.rec and self.f.rec.archive) -- story67: black while the floor loads (floor task modes 3 / 1)
+      require("src.colosseum.tex.TexAhead63").loaded(self) -- droid603
     end
   elseif self.phase == "in" then
     if require("src.colosseum.field.Black67").holding(self, dt) then return end -- story67
@@ -180,7 +184,7 @@ function E:openText(id, speaker, onClose)
   if not s then self:say({ ("Message %d is not in this room's text."):format(id or -1) }); return false end
   -- round 8: names (the player's, the partner's, the speaker's: FieldNames)
   -- and the values native 132 set for this message
-  local vars = { player = E.PLAYER_NAME }
+  local vars = { player = require("src.colosseum.PlayerName").get() } -- myname1
   local okN, v = pcall(require("src.colosseum.field.FieldNames").vars, self.f, self.speaker, self.msgCodes)
   if okN and v then vars = v end
   self.speaker, self.msgCodes = nil, nil

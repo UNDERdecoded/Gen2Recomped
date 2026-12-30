@@ -78,7 +78,27 @@ function M.save(player, partner)
   local function q(s) return s and ("%q"):format(s) or "nil" end
   local ok = pcall(love.filesystem.write, M.FILE, ("return { player = %s, partner = %s }\n"):format(q(t.player), q(t.partner)))
   if ok then M.stats.saved = M.stats.saved + 1 end
+  require("src.colosseum.PlayerName").forget() -- myname1
   return ok
+end
+
+-- myname2: the name typed at NEW GAME goes to the run's own files. Every newGameFiles calls it (plus/PlusFront has its own for
+-- a Heart of Orre slot, which left it out: the name was lost and every screen fell back to WES)
+function M.commit(FE)
+  if not (FE and FE._name60Pending) then return false end
+  M.save(FE._name60Pending, nil)
+  FE._name60Pending = nil
+  return true
+end
+
+-- myname2: a Heart of Orre run with a save and no name in its slot
+function M.askAgain(fe)
+  if M.OFF or not (fe and fe.W and fe.ui) or fe.noFront then return false end
+  local okS, Save = pcall(require, "src.colosseum.plus.PlusSave")
+  if not (okS and Save.activeDir and Save.activeDir()) then return false end
+  if not (love and love.filesystem and love.filesystem.getInfo("colosseum_field_state.lua")) then return false end
+  local t = M.load()
+  return not (t and t.player)
 end
 
 -- ---- the state machine (no love.* here: tests drive it) ---------------------------------------
@@ -437,8 +457,26 @@ function M.installFront(FE)
   -- the typed name is written after the old run's files moved away (handoff -> newGameFiles -> the field)
   FE.newGameFiles = function(...)
     local r = oFiles(...)
-    if FE._name60Pending then M.save(FE._name60Pending, nil); FE._name60Pending = nil end
+    M.commit(FE)
     return r
+  end
+  -- myname2: Heart of Orre games begun before the name was kept there: the name is asked once, on the way into a CONTINUE
+  local oHand = FE.handoff
+  FE.handoff = function(self, newGame, ...)
+    if not newGame and not self.left and not self._name60e and M.askAgain(self) then
+      local me, W, rest = self, self.W, { ... }
+      local e = M.new({ kind = 0, text = function(id) return W:text(id) end, sound = function(id) me:sound(id) end,
+        done = function(name)
+          me._name60e = nil
+          M.save(name, nil)
+          M.stats.asked2 = (M.stats.asked2 or 0) + 1
+          if me.fade then me.fade.a, me.fade.to = 0, 0 end
+          me:handoff(newGame, (unpack or table.unpack)(rest))
+        end })
+      self._name60e = e
+      return
+    end
+    return oHand(self, newGame, ...)
   end
   local function host(self)
     return { pf = self.pf, W = self.W, ui = self.ui, drawAsk = function(a) self:drawAsk(a) end }

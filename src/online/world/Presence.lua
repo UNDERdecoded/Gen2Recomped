@@ -69,9 +69,20 @@ function Presence.localPos(game, ow)
   elseif p.running then mv = "run" end
   local d = tonumber(p.stepFramesCur) or tonumber(p.stepFrames) or 16
   if not p.moving then d = tonumber(p.stepFrames) or 16 end
-  return { m = tostring(ow.map.id), x = math.floor(x or 0), y = math.floor(y or 0),
+  return { m = Presence.wireMap(game, ow), x = math.floor(x or 0), y = math.floor(y or 0), -- onlmods2: "<id>~<sig>" (RoomShare)
            f = P.FACINGS[p.facing] and p.facing or "down", mv = mv,
            d = math.max(1, math.min(64, math.floor(d))) }
+end
+
+-- onlmods2: this player's map on the wire: "<id>~<sig>", sig = the map's
+-- ground in this version's data (RoomShare), so a sister version (Gold /
+-- Crystal, HG / SS, B / W ...) shows us only where its map is the same
+function Presence.wireMap(game, ow)
+  local id = tostring(ow.map.id)
+  local maps = game and game.data and game.data.maps
+  local def = (maps and (maps[ow.map.id] or maps[id])) or ow.map
+  local ok, m = pcall(function() return require("src.online.world.RoomShare").tag(id, def) end)
+  return ok and m or id
 end
 
 function Presence.localLook(game, ow)
@@ -256,6 +267,10 @@ local function makeGhost(game, ow, pid, member)
   local baseDraw = NPC.draw
   npc.draw = function(self, camX, camY)
     baseDraw(self, camX, camY)
+    -- onlmods7: in the flat field view the overhead art waits for the end of the world pass (over the
+    -- scenery: a truck / roof / tree in front no longer hides the name tag); other views draw it here
+    local q = Presence.overQueue
+    if q then q[#q + 1] = { ghost, self, camX, camY } love.graphics.setColor(1, 1, 1, 1) return end
     local okO, err = pcall(drawOverhead, ghost, self, camX, camY)
     if not okO and not Presence.warned then
       Presence.warned = true
@@ -264,6 +279,30 @@ local function makeGhost(game, ow, pid, member)
     love.graphics.setColor(1, 1, 1, 1)
   end
   return ghost
+end
+
+-- onlmods7: OVERHEAD ART ABOVE THE SCENERY. A ghost's name tag / chat bubble / emote / busy mark rode the
+-- sprite's own z-sorted draw, so anything drawn after it -- a taller object event in front (Littleroot's moving
+-- truck), the map's top layer (roofs, tree tops) -- covered the tag. Like the cartridge's own overlays (the "!"
+-- over a trainer, the name window) they now always draw on top of the field, under the UI: the flat world pass
+-- opens the queue (beginOverhead), every ghost draw adds to it, and the end of the pass draws it (flushOverhead).
+-- Views that place sprites inside their own transform (tilt billboards, free cameras, pipeline mods) never open
+-- it and keep drawing in place. resetOverhead (top of every world pass) drops a queue a failed frame left open.
+Presence.overQueue = nil
+function Presence.resetOverhead() Presence.overQueue = nil end
+function Presence.beginOverhead() Presence.overQueue = {} end
+function Presence.flushOverhead()
+  local q = Presence.overQueue
+  Presence.overQueue = nil
+  for _, it in ipairs(q or {}) do
+    local okO, err = pcall(drawOverhead, it[1], it[2], it[3], it[4])
+    if not okO and not Presence.warned then
+      Presence.warned = true
+      require("src.core.Logger").warn("world: overhead draw failed: %s", tostring(err))
+    end
+  end
+  love.graphics.setColor(1, 1, 1, 1)
+  return q and #q or 0
 end
 
 local function inList(list, e)
@@ -520,14 +559,15 @@ function Presence.update(client, game)
     end
   end
   -- ghosts
-  local mapId = tostring(ow.map.id)
+  local mapId = Presence.wireMap(game, ow) -- onlmods2: our "<id>~<sig>"
+  local same = require("src.online.world.RoomShare").same -- onlmods2: a sister version's player only where its map is ours
   for pid, g in pairs(Presence.ghosts) do
     local m = client.members[pid]
-    if not m or not m.pos or m.pos.m ~= mapId then dropGhost(ow, pid) end
+    if not m or not m.pos or not same(m.pos.m, mapId) then dropGhost(ow, pid) end -- onlmods2
   end
   ow.entities = ow.entities or {}
   for pid, m in pairs(client.members) do
-    if pid ~= client.you and m.pos and m.pos.m == mapId then
+    if pid ~= client.you and m.pos and same(m.pos.m, mapId) then -- onlmods2
       local g = Presence.ghosts[pid]
       if not g then
         g = makeGhost(game, ow, pid, m)

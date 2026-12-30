@@ -176,16 +176,18 @@ function M.step(s, dt)
   if st.set then
     local y, p, d = f.camYaw or st.set[1], f.camPitch or st.set[2], f.camDist or st.set[3]
     st.oy = st.oy + (y - st.set[1])
-    st.op = st.op + (p - clampP(st.set[2]))
+    st.op = require("src.colosseum.field.CamGround").offset(st.op, p, clampP(st.set[2]), st.base) -- coordfix camground
     if clampD(st.set[3]) > 0 then st.od = st.od * (d / clampD(st.set[3])) end
   end
   local v = M.tick(st, f.player.x, f.player.z, dt or 0)
   if not v then return end
   local yaw, pitch, dist, fov = M.toPort(v)
-  f.camYaw, f.camPitch, f.camDist = yaw + st.oy, pitch + st.op, dist * st.od
+  st.base = pitch
+  f.camYaw, f.camPitch, f.camDist = yaw + st.oy, st.op == 0 and pitch or clampP(pitch + st.op), dist * st.od -- coordfix camground
   f.camHeight, f.camFov = M.LOOK_HEIGHT, fov
   if not st.set then f.camDistEff = f.camDist end -- the room's first frame: no zoom-in from the last room's camera
   st.set = { f.camYaw, f.camPitch, f.camDist }
+  st.rec = f.rec; f._camSet = st -- coordfix camground
   M.stats.frames = M.stats.frames + 1
   M.stats.last = { yaw = yaw, pitch = pitch, dist = dist, fov = fov, A = v[1], B = v[2], C = v[3], cur = st.cur }
 end

@@ -13,16 +13,19 @@ return {
   id = "plus:p1_lounge",
   base = "S2_building_1F_2",
   visual = "S2_bossroom_1",
-  discColl = { ceiling = 20, translucentFloors = true }, -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him)
+  discColl = { ceiling = 20, translucentFloors = true, flight = "down" }, -- cpstair1: flight (prologue/P1Stairs) -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him)
   title = "SNAGEM HIDEOUT LOUNGE",
+  music = 0x3FA, musicNight = 0x3D1, -- cpprofix1: the hideout's song by day, the night shift's at night (prologue/Prologue.roomMusic)
   -- (the user's bug "the upstairs floor is see through": the lounge's stairwell is a hole in the disc model with nothing
   -- drawn under it - the cutscene room never needed the flight below - so the camera looked through the floor into the
   -- clear colour; prologue/P1Backdrop's `well` builds the shaft, its landing and the steps down under the hole)
-  backdrop = { kind = "well", x0 = 16, z0 = -42, x1 = 40, z1 = -16, top = 0, depth = 30, steps = 7, axis = "x" , around = "auto" }, -- polish13: + the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
-  entries = { { 8, 0, -40, 180 } },
+  -- cpstair1 (user: "not facing the right way"): the flight starts at the shaft's open NORTH edge and goes down along z in
+  -- the disc's own shaft (`flight`, prologue/P1Stairs; the old well's boxes ran across it from the east wall)
+  backdrop = { kind = "well", x0 = 16, z0 = -42, x1 = 40, z1 = -16, top = 0, depth = 30, flight = "down", around = "auto" }, -- polish13: + the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
+  entries = { { 25.5, 0, -52, 180 } }, -- cpstair1: at the head of the flight, facing away from it (was 8, -40: behind the railing)
   arrive = "p1.lounge_first", -- round 18: the room's first-sight scene (prologue/Prologue.tick starts it once the fade is in)
   doors = {
-    { id = "down_e", x = 28, y = -15, z = -29, r = 13, h = 32, -- plus18: the whole stairwell (a step into it is the way down)
+    { id = "down_e", x = 25.7, y = -17, z = -20, r = 15, h = 15, -- cpstair1: some five steps down the flight (was plus18: the whole stairwell, a fall into the shaft)
       to = { room = "plus:p1_hall", entry = 3 } },
   },
   npcs = {

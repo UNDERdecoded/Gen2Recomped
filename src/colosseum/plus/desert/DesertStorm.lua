@@ -305,6 +305,15 @@ local function hazeColour(light)
   return H[1] * math.min(1, amb[1] + sun[4] * 0.8), H[2] * math.min(1, amb[2] + sun[5] * 0.8), H[3] * math.min(1, amb[3] + sun[6] * 0.8)
 end
 
+function M.drawMask(vw, vh) -- cpfxp3: (the same frame of the goggles, over fx/SandSheet3's sand)
+  local C, g = M.cur, love.graphics
+  if not C then return end
+  if not maskImg then maskImg = M.makeMask() end
+  g.push("all"); g.setShader(); g.setDepthMode("always", false); g.origin(); g.setBlendMode("alpha")
+  g.setColor(1, 1, 1, sstep(0.12, 0.45, C.k))
+  g.draw(maskImg, 0, 0, 0, vw / maskImg:getWidth(), vh / maskImg:getHeight())
+  g.pop()
+end
 -- the dense blowing sand + the goggles, screen space inside the road's canvas (after Weather.draw3d)
 function M.draw3d(st, field, vp, view, vw, vh)
   local C = M.cur
@@ -323,6 +332,8 @@ function M.draw3d(st, field, vp, view, vw, vh)
   local fwd = (wind.x * -math.sin(yaw) + wind.z * -math.cos(yaw))
   local th = C.thick
   local hr, hg, hb = hazeColour(st.light)
+  local S3 = require("src.colosseum.plus.fx.SandSheet3") -- cpfxp3: the wall of dust through the storm's one painter; the goggles over it
+  if S3.on() then S3.put(0, th, side, wind.x, wind.z, hr, hg, hb, C.goggles and M.drawMask or nil); M.state = S; return 0 end -- cpfxp3
   g.push("all")
   g.setShader()
   g.setDepthMode("always", false)

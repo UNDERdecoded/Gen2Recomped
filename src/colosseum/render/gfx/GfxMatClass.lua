@@ -33,7 +33,8 @@
 
 local MC = {}
 
-MC.KIND_IDS = { stone = 0, metal = 1, water = 2, glass = 3, wood = 4, ground = 5, person = 6, pokemon = 7, panel = 8 }
+MC.KIND_IDS = { stone = 0, metal = 1, water = 2, glass = 3, wood = 4, ground = 5, person = 6, pokemon = 7, panel = 8,
+  foliage = 9 } -- gfxperf2: foliage (no shader branch of its own: matte, no reflections, no parallax)
 MC.KIND_NAMES = {}
 for k, v in pairs(MC.KIND_IDS) do MC.KIND_NAMES[v] = k end
 
@@ -50,9 +51,25 @@ MC.KIND = {
   ground  = { rough = 0.92, metal = 0,   spec = 0.35, sheen = 0,    nrm = 0.8,  pom = 1, relief = 1,   refl = 0 },
   person  = { rough = 0.6,  metal = 0,   spec = 0.7,  sheen = 1.0,  nrm = 0.45, pom = 0, relief = 0,   refl = 0 },
   pokemon = { rough = 0.72, metal = 0,   spec = 0.45, sheen = 0.25, nrm = 0.3,  pom = 0, relief = 0,   refl = 0 },
+  foliage = { rough = 0.85, metal = 0,   spec = 0.3,  sheen = 0,    nrm = 0.3,  pom = 0, relief = 0,   refl = 0 }, -- gfxperf2
 }
 
 MC.LAB_ROOMS = { "labo", "garage" }
+MC.FOLIAGE_A = 0.75 -- gfxperf2: a translucent part whose texture's mean alpha is below this is a cut-out card, not glass
+-- gfxperf3: MODELS whose untextured see-through parts are foliage, not glass (by model, never by colour: M1_out's
+-- disc room has the same grey 0.70 / alpha 0.50 parts as real panes). The grove's 62 "glass" glints (KIND probe,
+-- GP2_KINDS + owner) were all the Mt. Battle bush pieces' untextured translucent parts (plus/assets/Pieces cut models
+-- "piece:mt_battle.bush_a..e", 10/5/9/4/11 of the 39 owners logged). Pieces.cutModel calls MC.tagPiece.
+MC.FOLIAGE_PIECES = { ["mt_battle.bush_a"] = true, ["mt_battle.bush_b"] = true, ["mt_battle.bush_c"] = true,
+  ["mt_battle.bush_d"] = true, ["mt_battle.bush_e"] = true }
+function MC.tagPiece(ref, mesh) -- -> parts tagged (part.ngKind = "foliage": MC.kindOf honours it first)
+  if not (ref and MC.FOLIAGE_PIECES[ref] and mesh and mesh.parts) then return 0 end
+  local n = 0
+  for _, p in ipairs(mesh.parts) do
+    if p.translucent and p.image == nil and p.ngKind == nil then p.ngKind = "foliage"; n = n + 1 end
+  end
+  return n
+end
 
 -- ---- pure helpers (tests) ------------------------------------------------------------------------
 -- mean colour -> hue (degrees), saturation (max - min) / max, luminance
@@ -86,6 +103,9 @@ function MC.classify(info)
     -- glass: a light, grey pane (dark see-through parts are shading decals)
     local tl = 0.299 * t[1] + 0.587 * t[2] + 0.114 * t[3]
     if not info.hasImage and tl >= 0.5 then return "glass" end
+    -- gfxperf2: a CUT-OUT card (mean texel alpha under FOLIAGE_A: leaves, grass, decals) is not a pane: its mean colour
+    -- is washed out by the clear texels' grey, so it read as glass and glinted (the grove's pale cyan leaves)
+    if s and s.sat < 0.2 and s.lum * tl >= 0.5 and (s.a or 1) < MC.FOLIAGE_A then return "foliage" end
     if s and s.sat < 0.2 and s.lum * tl >= 0.5 then return "glass" end
   end
   if s then
@@ -100,7 +120,19 @@ function MC.classify(info)
 end
 
 -- the uniforms of a kind: P (rough, metal, spec, sheen), Q (id, nrm, pom, relief), R (refl)
+-- ngdefault2: one answer per kind and settings table (was two new tables per part drawn; callers only read them)
+local uniCache = setmetatable({}, { __mode = "k" })
+local NOEFF = {}
 function MC.uniforms(kind, eff)
+  local byEff = uniCache[eff or NOEFF]
+  if not byEff then byEff = {}; uniCache[eff or NOEFF] = byEff end
+  local hit = byEff[kind or "?"]
+  if hit and hit.k == (MC.KIND[kind] or MC.KIND.stone) then return hit[1], hit[2], hit[3] end
+  local P, Q, R = MC.uniformsFresh(kind, eff)
+  byEff[kind or "?"] = { P, Q, R, k = MC.KIND[kind] or MC.KIND.stone }
+  return P, Q, R
+end
+function MC.uniformsFresh(kind, eff) -- ngdefault2: (the old MC.uniforms)
   local k = MC.KIND[kind] or MC.KIND.stone
   local id = MC.KIND_IDS[kind] or 0
   local nrm = k.nrm

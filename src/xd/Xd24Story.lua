@@ -77,7 +77,8 @@ function M.pay(app)
   if not prize or prize <= 0 then return end
   if bank then
     M.stats.banked = M.stats.banked + prize
-    if sc and sc.log then pcall(sc.log, sc, ("xd24 prize %d banked (battle kind %s: the running total, not the wallet)"):format(prize, tostring(row.kind))) end
+    local okB, tot = pcall(function() return require("src.xd.XdPost6").bank((sc and sc.state) or require("src.xd.XdState").get(), prize) end) -- xdpost6: 0x801C8128 = value 793 (the knockout prize total)
+    if sc and sc.log then pcall(sc.log, sc, ("xd24 prize %d banked (battle kind %s: the running total, not the wallet) -> total %s"):format(prize, tostring(row.kind), tostring(okB and tot))) end -- xdpost6: + total
     return
   end
   local St = require("src.xd.XdState")

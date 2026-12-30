@@ -43,7 +43,8 @@ end
 -- the command being chosen, if it is the target stage: the targeted foe
 function M.targetOf(me)
   local c = me and me.phase == "command" and me.cmd
-  if not (c and c.stage == "target" and c.foes) then return nil end
+  local ball2 = c and c.stage == "btarget" and package.loaded["src.xd.XdBag1"] and package.loaded["src.xd.XdBag1"].ON -- xdbag2: the ball's foe pick (doubles) outlines the foe's box like a move's target (RECONSTRUCTED: XD's ball pick not filmed)
+  if not (c and (c.stage == "target" or ball2) and c.foes) then return nil end
   return c.foes[c.sel or 1]
 end
 

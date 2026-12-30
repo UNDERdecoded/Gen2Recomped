@@ -238,6 +238,14 @@ find "$STAGE" -type f \( \
 # EMERALD_3DS_VOXEL's lib/bake (and its recipe) is how a release, which has
 # no Python and no generated/, builds the voxels from the player's ROM in
 # game: without it the E3DS 3D row draws nothing.
+# e3dsint1: the bake follows Emerald 3DS 3410f93 now, so a few of the files
+# that path needs (added content, the v2 relief/specs, reliefbin, windows,
+# the CC BY-NC-SA licence) are on the contract too: a checkout that lacks
+# them fails the build instead of shipping a bake that dies in game.
+# e3dsaud1: so are the renderer files lib/Render.lua requires unconditionally
+# (Fly, FlySky, Night, NightFx, Shadow): without one the 3D row fails to load.
+# e3ds18: and Weather3D, FlashLight (the 3D weather, a dark cave's light).
+# e3ds19: and WaterFx, Cave (reflections + glitter, the cave's light + veil).
 for required in main.lua conf.lua src/core/Version.lua \
                 tools/save-editor/App.lua tools/save-editor/Kit.lua \
                 tools/save-editor/panels/Party.lua \
@@ -256,6 +264,36 @@ for required in main.lua conf.lua src/core/Version.lua \
                 mods/EMERALD_3DS_VOXEL/lib/BakeThread.lua \
                 mods/EMERALD_3DS_VOXEL/lib/bake/Bake.lua \
                 mods/EMERALD_3DS_VOXEL/lib/bake/recipes/BPEE.vtree \
+                mods/EMERALD_3DS_VOXEL/lib/bake/recipes/added.vtree \
+                mods/EMERALD_3DS_VOXEL/lib/bake/added.lua \
+                mods/EMERALD_3DS_VOXEL/lib/bake/gen_voxel_relief_v2.lua \
+                mods/EMERALD_3DS_VOXEL/lib/bake/voxel_building_specs_v2c.lua \
+                mods/EMERALD_3DS_VOXEL/lib/bake/reliefbin.lua \
+                mods/EMERALD_3DS_VOXEL/lib/bake/voxel_windows.lua \
+                mods/EMERALD_3DS_VOXEL/lib/TreeArt.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Fly.lua \
+                mods/EMERALD_3DS_VOXEL/lib/FlySky.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Night.lua \
+                mods/EMERALD_3DS_VOXEL/lib/NightFx.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Shadow.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Weather3D.lua \
+                mods/EMERALD_3DS_VOXEL/lib/FlashLight.lua \
+                mods/EMERALD_3DS_VOXEL/lib/WaterFx.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Cave.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Swoop.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Diorama.lua \
+                mods/EMERALD_3DS_VOXEL/lib/BattleFx.lua \
+                mods/EMERALD_3DS_VOXEL/lib/LightFx.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Swaps.lua \
+                mods/EMERALD_3DS_VOXEL/lib/CardPush.lua \
+                mods/EMERALD_3DS_VOXEL/lib/CutDiag.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Belt.lua \
+                mods/EMERALD_3DS_VOXEL/lib/NameTag3D.lua \
+                mods/EMERALD_3DS_VOXEL/lib/Clouds.lua \
+                mods/EMERALD_3DS_VOXEL/lib/BattleTaunt.lua \
+                mods/EMERALD_3DS_VOXEL/lib/BackAnim.lua \
+                mods/EMERALD_3DS_VOXEL/lib/SpriteFilter.lua \
+                mods/EMERALD_3DS_VOXEL/LICENSE-PORT.md \
                 mods/NUZLOCKE/manifest.json \
                 mods/NUZLOCKE/main.lua \
                 mods/NUZLOCKE/lib/Rules.lua \

@@ -27,7 +27,16 @@
 local M = {}
 
 local function E() return require("src.pokemon.Evolution") end
-local function num(v) return tonumber(v) or 0 end
+-- -- g5stones1: the Bag's keys (and a held item) are "ITEM_085", the rows'
+-- param the number 85 -- tonumber("ITEM_085") is nil, so every stone used
+-- from the Bag compared 0 with 85 and said "It won't have any effect."
+-- (Black / White: Pansage + Leaf Stone; Platinum / HGSS the same row shape)
+local function num(v)
+  local n = tonumber(v)
+  if n then return n end
+  n = type(v) == "string" and v:match("^ITEM_(%d+)$")
+  return tonumber(n) or 0
+end
 local function levelOf(mon) return num(mon.level) end
 local function friendship(game, mon)
   local v = tonumber(mon.happiness or mon.friendship)

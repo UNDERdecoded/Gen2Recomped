@@ -119,6 +119,12 @@ public class SecondDisplayHost extends ContentProvider {
 
   private static final int HOST_INTERVAL_MS = 1000;
   private static final int FRAME_POLL_MS = 16;
+  // launcherpower2: a panel whose picture has not changed for a second is asked
+  // for a new one less often (each look opens frame.bin)
+  private static final int FRAME_POLL_QUIET_MS = 48;
+  private static final int FRAME_QUIET_AFTER_MS = 1000;
+  private volatile long lastFrameAt = 0;
+  private long lastAcceptLog = 0;
 
   private Context appContext;
   private final Handler ui = new Handler(Looper.getMainLooper());
@@ -492,7 +498,8 @@ public class SecondDisplayHost extends ContentProvider {
 
           panel = presentation;
           if (panel != null) readFrameOnce(panel);
-          try { Thread.sleep(FRAME_POLL_MS); }
+          boolean quiet = android.os.SystemClock.uptimeMillis() - lastFrameAt > FRAME_QUIET_AFTER_MS;
+          try { Thread.sleep(quiet ? FRAME_POLL_QUIET_MS : FRAME_POLL_MS); } // launcherpower2
           catch (InterruptedException e) { return; }
         }
       }
@@ -635,8 +642,13 @@ public class SecondDisplayHost extends ContentProvider {
       lastVisibleReject = 5;
       haveAcceptedFrame = true;
       panel.post(w, h, rgba);
-      Log.i(TAG, "FRAME ACCEPT seq=" + seq + " size=" + w + "x" + h
-          + " bytes=" + len + " path=" + f.getAbsolutePath());
+      // launcherpower2: once a second at most; it was a line for every frame
+      lastFrameAt = android.os.SystemClock.uptimeMillis();
+      if (lastFrameAt - lastAcceptLog >= 1000) {
+        lastAcceptLog = lastFrameAt;
+        Log.i(TAG, "FRAME ACCEPT seq=" + seq + " size=" + w + "x" + h
+            + " bytes=" + len + " path=" + f.getAbsolutePath());
+      }
     } catch (Throwable t) {
       Log.e(TAG, "readFrameOnce failed", t);
     } finally {

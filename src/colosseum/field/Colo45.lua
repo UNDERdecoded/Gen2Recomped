@@ -32,6 +32,7 @@
 
 local M = {}
 M.ENABLED = true
+M.CLIP_PENDING = true -- colift1: setup clips (native 51) of rows not yet standing are kept for them
 M.STEP_Z = 25.0
 M.riders = setmetatable({}, { __mode = "k" })
 M.pending = {}
@@ -111,6 +112,21 @@ function M.install(scripts, t)
         return o74(vm, th, a, recv)
       end
     end
+    -- colift1 (user bug 2026-12-28: "at the top of the mirror b hideout after defeating the two trainers Silva is
+    -- already standing"): a clip given to a row before the field places it (the room's SETUP: M2_building_4F fn 2,
+    -- native 51 (row 3, clip 6, loop) = Silva down, hurt) was dropped like the paths above - the row stood up in its
+    -- idle clip. Kept and played once the row stands (Colo45.update), for this room only.
+    local o51 = t[51]
+    if o51 and M.CLIP_PENDING then
+      t[51] = function(vm, th, a, recv)
+        local who, row = rowOf(a)
+        if not who and row then
+          M.clipPending = M.clipPending or {}
+          M.clipPending[row] = { clip = num(a[4]), loop = num(a[6]) ~= 0, rec = cut and cut.f and cut.f.rec }
+        elseif who and row and M.clipPending then M.clipPending[row] = nil end
+        return o51(vm, th, a, recv)
+      end
+    end
     for _, n in ipairs({ 59, 61 }) do
       local o = t[n]
       if o then t[n] = function(vm, th, a, recv)
@@ -144,6 +160,20 @@ function M.character(f, a, res, wait)
 end
 
 function M.update(f, dt)
+  for row, p in pairs(M.clipPending or {}) do -- colift1: a setup clip handed to the row once it stands
+    if p.rec ~= (f and f.rec) then M.clipPending[row] = nil
+    else
+      for _, n in ipairs(f and f.npcs or {}) do
+        if n.row == row then
+          local cut = f.scripts and f.scripts.cut
+          if cut and cut.playClip then cut:playClip(n, p.clip, p.loop) end
+          M.clipPending[row] = nil
+          M.stats.clipsGiven = (M.stats.clipsGiven or 0) + 1
+          break
+        end
+      end
+    end
+  end
   for row, p in pairs(M.pathPending or {}) do
     if p.go then
       for _, n in ipairs(f and f.npcs or {}) do

@@ -176,7 +176,9 @@ function TT.image(k)
   local i = TT._img[k]
   if i then return i end
   if k == 7 and require("src.colosseum.plus.road.Foliage1").ON then i = require("src.colosseum.plus.road.Foliage1").image(TT.imageData(k)); TT._img[k] = i; return i end -- foliage1: coverage-kept mip levels, clamped
+  if TT._data[k] == nil then i = require("src.colosseum.plus.polish.FloorTex2").image(TT, k); if i then TT._img[k] = i; return i end end -- cpfloor2: the wide GPU-painted pictures (polish/FloorTex2)
   i = love.graphics.newImage(TT.imageData(k), { mipmaps = true })
+  if k ~= 7 then pcall(function() require("src.colosseum.render.gfx.GfxDroid60").solid[i] = true end) end -- droid604: the land maps return no alpha = 1 (7 = the cover's shapes)
   i:setFilter("linear", "linear")
   pcall(i.setMipmapFilter, i, "linear")
   i:setWrap("repeat", "repeat")
@@ -186,6 +188,7 @@ end
 
 -- a texCache for CmdlMesh.fromBytes: only the terrain's own names resolve
 local cacheObj
+TT._imgFail = {} -- cproadgnd2: kind -> first error text
 function TT.cache()
   if cacheObj then return cacheObj end
   local byName = {}
@@ -194,6 +197,17 @@ function TT.cache()
     local k = byName[name]
     if not k then return nil end
     local ok, img = pcall(TT.image, k)
+    if not ok and not TT._imgFail[k] then -- cproadgnd2: was silent (the ground drew untextured); log + one plain retry
+      TT._imgFail[k] = tostring(img)
+      pcall(function() require("src.core.Logger").warn("road ground: detail map %s (kind %d) failed: %s - retrying without mipmaps", tostring(name), k, tostring(img)) end)
+      local ok2, img2 = pcall(function()
+        local i = love.graphics.newImage(TT.imageData(k))
+        i:setFilter("linear", "linear"); i:setWrap("repeat", "repeat")
+        return i
+      end)
+      if ok2 and img2 then TT._img[k] = img2; return img2 end
+      pcall(function() require("src.core.Logger").warn("road ground: detail map %s retry failed: %s", tostring(name), tostring(img2)) end)
+    end
     return ok and img or nil
   end }
   return cacheObj
@@ -210,7 +224,8 @@ require("love.filesystem")
 pcall(require, "love.timer")
 local ok, err = pcall(function()
   local TT = require("src.colosseum.plus.road.TerrainTex")
-  for k = 1, 7 do out:push({ k = k, data = TT.imageData(k) }) end -- polish5: + kind 5 snow; offroad1: + kind 6 grass; offroad3: + 7 cover
+  local wide = require("src.colosseum.plus.polish.FloorTex2").ON -- cpfloor2: 1-6 are painted on the GPU when first drawn (polish/FloorTex2)
+  for k = 1, 7 do out:push({ k = k, data = (k == 7 or not wide) and TT.imageData(k) or nil }) end -- polish5: + kind 5 snow; offroad1: + kind 6 grass; offroad3: + 7 cover
   local okB, BF = pcall(require, "src.colosseum.plus.road.RoadBiomeFx")
   if okB and BF.decalData then out:push({ k = "decal", data = BF.decalData() }) end
   if okB and BF.noiseData then out:push({ k = "noise", data = BF.noiseData() }) end
@@ -253,6 +268,10 @@ function TT.prewarmTake(k)
     if not pw.th:isRunning() and pw.ch:getCount() == 0 then pw.dead = "stopped"; break end
     pwDrain(pw, 0.5)
     if love.timer.getTime() - t0 > 20 then pw.dead = "timeout"; break end
+  end
+  if pw.dead and not pw.logged then -- cproadgnd2: the detail-map thread failed (the maps are made here instead)
+    pw.logged = true
+    pcall(function() require("src.core.Logger").warn("road ground: detail-map thread failed (%s) - making the maps on the main thread", tostring(pw.dead)) end)
   end
   local d = pw.got[k]
   if d then

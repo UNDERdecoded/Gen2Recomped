@@ -2,6 +2,9 @@
 return {
   kind = "text", lang = "en", ns = "gym7",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and MAREN's own mail (was the generic circuit notice)
+    offer_hint = "MAREN TULL's SALTWIND ICE HOUSE in SALTWIND COVE is open for the season. ICE types: slide true, melt the drift, freeze a walkway over the channel.",
+    mail_open = "Season's open at the ICE HOUSE in SALTWIND COVE. On my ice you go where you're pointed - so pick the pillar that stops you. - MAREN",
     -- plus14 (16.19): the sliding hall's snow pile (FIRE), the thin ice, the frozen channel (ICE)
     step_snow = "Slide to the gap in the north wall (a FIRE-type POKeMON can melt the snow pile in the way)",
     step_thin = "Cross the thin ice without stepping back",

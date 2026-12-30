@@ -170,7 +170,11 @@ local function turnTo(cur, want, maxStep) local d = angDiff(cur or 0, want); if 
 local function cylinders(f)
   local out = {}
   for _, n in ipairs(f.npcs or {}) do
-    if (n.radius or 0) > 0 and not n.hidden and n.x then out[#out + 1] = { n.x, n.z, n.radius, -1e6, 2e6 } end -- (nobody is jumped over: a person stops the body at any height)
+    if (n.radius or 0) > 0 and not n.hidden and n.x then -- (a person stops the body at any height; obuild3: unless the feet clear his head - `top`, JumpPhys.OVER3)
+      local okH, H = pcall(Pose.heightOf, n)
+      H = max((okH and tonumber(H)) or 0, n.height or 17)
+      out[#out + 1] = { n.x, n.z, n.radius, -1e6, 2e6, y = n.y, top = n.y and n.y + H or nil }
+    end
   end
   -- ROAD-HM's unbroken road cracks / drifts (their colliders do not reach the road's collision: RoadHm1.BLOCK_R)
   local HO = package.loaded["src.colosseum.plus.hm.HmObstacles"]
@@ -782,7 +786,10 @@ function M.installA()
       return r
     end
   end
-  if E.pressA ~= M._aWrap then M._aPrev = E.pressA; E.pressA = M._aWrap end
+  -- cpwreck6: wrap ONCE per FieldEvents table. (Re-wrapping every tick put _aWrap back on top whenever another module wrapped
+  -- pressA after it - follow/Follow installs on the first tick with a player, which in a NEW GAME comes after the opening -
+  -- and then _aWrap -> that wrapper -> _aWrap ... : a stack overflow on every A press in the field.)
+  if E.pressA ~= M._aWrap and M._aE ~= E then M._aPrev = E.pressA; E.pressA = M._aWrap; M._aE = E end
 end
 
 -- jump2: no pad BUTTON jumps (LB is BUILD's THROW, RB its swing, X its menu, Y FLY, L3 / R3 its cycles): kept for the hook
@@ -888,7 +895,9 @@ function M.draw(session)
   if not (f and f.layout) then return end
   local g = love.graphics
   local L = f:layout()
-  if #M.parts > 0 and f.viewProj then
+  local FX9 = package.loaded["src.colosseum.plus.fx.FieldFx"] -- cpfxp1: the dust was painted in the 3D pass (behind walls and people too)
+  if FX9 and FX9.jumpFrame then FX9.jumpFrame = nil
+  elseif #M.parts > 0 and f.viewProj then
     local img
     local FW = package.loaded["src.colosseum.follow.Follow"]
     if FW and FW.smokeImage then local okI, im = pcall(FW.smokeImage); if okI then img = im end end

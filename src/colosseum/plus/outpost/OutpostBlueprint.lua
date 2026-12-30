@@ -45,6 +45,7 @@ function M.capture(base, filter, name)
     q.mat, q.col, q.g = p.mat, p.col, p.g
     q.dy = p.dy -- build3
     q.mx = p.mx and true or nil -- build4: a mirrored piece
+    q.sp, q.sh = p.sp, p.sh -- cpstat2
     if q.g and base.groups and base.groups[q.g] then bp.groups[q.g] = { name = base.groups[q.g].name } end
     bp.pieces[#bp.pieces + 1] = q
   end
@@ -61,10 +62,19 @@ function M.encode(bp)
     if q.col then w[#w + 1] = "col=" .. q.col end
     if q.g then w[#w + 1] = "g=" .. q.g end
     if q.mx then w[#w + 1] = "mx=1" end -- build4
+    if tonumber(q.sp) then w[#w + 1] = "sp=" .. floor(tonumber(q.sp)); if q.sh then w[#w + 1] = "sh=1" end end -- cpstat2: a statue pedestal's POKeMON
     out[#out + 1] = table.concat(w, " ")
+  end
+  -- obuild3: a shared BASE's snapped heights (bp.seats[i] = piece i's level above the datum, u): one "group" line, because an
+  -- older client refuses a whole base over an unknown key=value but reads any group line as a group's name and moves on
+  if bp.seats and next(bp.seats) then
+    local w = {}
+    for i = 1, #bp.pieces do local v = tonumber(bp.seats[i]); if v then w[#w + 1] = ("%d:%d"):format(i, floor(v * 100 + 0.5)) end end
+    if #w > 0 then out[#out + 1] = ("group %d S1 %s"):format(M.SEAT_GROUP, table.concat(w, ",")) end
   end
   return table.concat(out, "\n") .. "\n"
 end
+M.SEAT_GROUP = 990003 -- obuild3: (no base numbers its groups that high)
 
 function M.decode(text)
   if type(text) ~= "string" or #text > 400000 then return nil, "text" end
@@ -76,7 +86,13 @@ function M.decode(text)
   for i = 2, #lines do
     local l = lines[i]
     local g, gname = l:match("^group (%d+) ?(.*)$")
-    if g then bp.groups[tonumber(g)] = { name = gname }
+    if g and tonumber(g) == M.SEAT_GROUP and gname:sub(1, 3) == "S1 " then -- obuild3: the snapped heights
+      bp.seats = {}
+      for i2, v in gname:sub(4):gmatch("(%d+):(%-?%d+)") do
+        i2, v = tonumber(i2), tonumber(v)
+        if i2 >= 1 and i2 <= M.MAX_PIECES and v >= -20000 and v <= 40000 then bp.seats[i2] = v / 100 end
+      end
+    elseif g then bp.groups[tonumber(g)] = { name = gname }
     else
       local q = {}
       for k, v in l:gmatch("(%w+)=(%S+)") do
@@ -85,6 +101,8 @@ function M.decode(text)
         elseif k == "col" then if not D.rgb(v) then return nil, "col " .. v end; q.col = v
         elseif k == "g" then q.g = tonumber(v)
         elseif k == "mx" then if v ~= "1" and v ~= "0" then return nil, "mx" end; q.mx = (v == "1") or nil -- build4
+        elseif k == "sp" then local n = tonumber(v); if not n or n ~= floor(n) or n < 1 or n > 999 then return nil, "sp" end; q.sp = n -- cpstat2
+        elseif k == "sh" then if v ~= "1" and v ~= "0" then return nil, "sh" end; q.sh = (v == "1") or nil -- cpstat2
         elseif k == "x" or k == "z" or k == "y" or k == "dy" or k == "rx" or k == "ry" or k == "rz" or k == "sx" or k == "sy" or k == "sz" then
           local n = tonumber(v); if not n or n ~= n or math.abs(n) > 1e5 then return nil, "num " .. k end; q[k] = n
         else return nil, "key " .. k end

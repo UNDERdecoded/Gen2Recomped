@@ -599,8 +599,15 @@ end
 -- Keep nearby faces together, including forests emitted after the ground.
 -- Each batch has tight bounds instead of spanning the whole map. All UVs,
 -- heights and triangles stay unchanged; this is only a submission layout.
+--
+-- Gen 1 and Gen 2 maps take it where their hulls can be shared: the batch
+-- that owns the shared hulls is this one.
+local function spatial(map)
+  return map and (V.sharedHulls or Gen3.mapIsGen3(map))
+end
+
 local function newSink(map,omitHulls,span)
-  if not (map and Gen3.mapIsGen3(map)) then return plainSink() end
+  if not spatial(map) then return plainSink() end
   span=span or 128
   local children, order = {}, {}
   local lastX, lastZ, lastChild
@@ -2933,7 +2940,7 @@ local function runGeometry(map, bodyOnly, masks, sink, waterSink, stampsOnly)
 end
 
 function ChunkMesher.restoreHulls(map,slot,masks,terrain)
-  if not (V.sharedHulls and terrain and Gen3.mapIsGen3(map)) then return end
+  if not (V.sharedHulls and terrain and spatial(map)) then return end
   local hulls=V.require("HullBatch").new()
   terrain.hullOwner=hulls;terrain.stamps=hulls.stamps;Budget.disown(hulls)
   local collector={push=function()end,pushStamp=function()return true end,

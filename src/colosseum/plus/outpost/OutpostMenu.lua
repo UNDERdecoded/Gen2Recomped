@@ -34,7 +34,10 @@ function M.open(f, opts)
   if opts.panel then M.m.panel = { kind = opts.panel, n = opts.n, sel = 1, scroll = 0 }; M.m.direct = true end
   M.lock = { 0, 0, 0, false }
   f.autoMove = M.lock
+  M.m.cam = { f.camYaw, f.camPitch, f.camDist } -- cpopux1: the field camera stays put while the menu is open (M.tick)
+  M.trig = { held = true } -- cpopux1: a trigger already down when the menu opens waits for its release
   M.stats.opens = M.stats.opens + 1
+  for _, g in pairs(M.grids or {}) do g.dirty = true end -- obuild2: the kept card lists (OutpostCards.LIST_TTL2) start fresh
   sound(f, 0x3CA)
 end
 
@@ -93,6 +96,7 @@ function M.rows(f)
   local o = OP().state()
   local rows = {}
   local b = base()
+  if m.panel and m.panel.kind == "statue" then local okS, rS = pcall(function() return require("src.colosseum.plus.statue.StatueDecor").panelRows(f, m, o) end); if okS and rS then return rS end; m.panel = nil end -- cpstat2: a statue pedestal's POKeMON choice (plus/statue/StatueDecor)
   if m.panel and m.panel.kind == "machine" then
     local rec = OP().pieces[m.panel.n]
     local mm = b and b.machines[m.panel.n]
@@ -163,7 +167,7 @@ function M.rows(f)
         desc = "LB / RIGHT CLICK / THROW sends it; near a node its type can work, it harvests.", act = function() Th.cycle(f) end }
     end
     do local lv = S.levelOf(o.xp or 0); rows[#rows + 1] = { text = ("BUILDER LEVEL %d"):format(lv), right = ("%d / %d XP"):format(o.xp or 0, S.xpFor(lv + 1)), on = false,
-      desc = "XP for gathering, crafting, placing (wild wins, catches, snags and missions next round). Levels unlock recipes." } end
+      desc = "XP for gathering, crafting, building your outposts bigger, wild wins, catches, snags and missions. Levels unlock recipes." } end
     for _, mt in ipairs(D.MATS) do
       local n = o.bag[mt.id] or 0
       if n > 0 then rows[#rows + 1] = { text = mt.name, right = "x" .. n, on = false, desc = mt.desc, mat = mt.id, count = n } end
@@ -196,6 +200,8 @@ function M.rows(f)
               pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").event(o, "craft", r.id, 1) end)
               pcall(function() require("src.colosseum.plus.outpost.OutpostTools").craftPose(f) end)
               local p = f.player; OP().float(p.x, p.y + 24, p.z, "MADE: " .. OP().matName(r.out[1]), { 0.6, 1, 0.9 })
+              pcall(function() local ref, scl = M.previewRef(r); local mm = M.MAT_MODEL[r.out[1]]; if not ref and mm then ref, scl = mm[1], mm[2] end
+                require("src.colosseum.plus.outpost.OutpostMade1").push("made", OP().matName(r.out[1]), r.need, { ref = ref, scale = scl, mat = r.out[1], n = r.out[2] or 1, sound = false }) end) -- cpopux1: the MADE! toast (name, model, what it took)
             else sound(f, 0x47) end
           end }
       end
@@ -207,7 +213,7 @@ function M.rows(f)
         local need = D.repairCost(t.id)
         rows[#rows + 1] = { text = "REPAIR " .. t.name, right = needText(need, o) .. ("  (%d / %d)"):format(left, t.dur), on = bench and S.has(o, need),
           desc = "Restores it to full at a WORKBENCH: half its head's materials.", act = function()
-            local okR = S.repair(o, t.id); if okR then sound(f, 0x3CA); OP().store().dirty = true; require("src.colosseum.plus.outpost.OutpostTools").stats.repairs = require("src.colosseum.plus.outpost.OutpostTools").stats.repairs + 1 else sound(f, 0x47) end end }
+            local okR = S.repair(o, t.id); if okR then sound(f, 0x3CA); OP().store().dirty = true; pcall(function() require("src.colosseum.plus.outpost.OutpostMade1").push("repaired", t.name, need, { ref = t.model, scale = 2.2, sound = false }) end); --[[ cpopux1 ]] require("src.colosseum.plus.outpost.OutpostTools").stats.repairs = require("src.colosseum.plus.outpost.OutpostTools").stats.repairs + 1 else sound(f, 0x47) end end }
       end
     end
   elseif tab == "UNLOCK" then
@@ -329,6 +335,7 @@ function M.turntable(f, ref, scale, x, y, w, h)
   local g = love.graphics
   M.tt = M.tt or {}
   local okP, m = true, M.tt[ref]
+  if m == nil then local okW, w = pcall(function() return require("src.colosseum.plus.assets.PieceStore3").want(f, ref, scale or 1) end); if okW and w == "pending" then return end end -- obuild3: the worker is cutting it
   if m == nil then okP, m = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, ref, scale or 1, OP().session().watcher.content); m = (okP and m and m.mesh) and m or false; M.tt[ref] = m end
   if not m then return end
   local cw, ch = math.floor(w), math.floor(h)
@@ -385,6 +392,42 @@ local function tab(f, d)
   sound(f, 0x44)
 end
 
+M.tab = tab -- cpopux1
+
+-- cpopux1 (user 2026-12-28: "use the triggers to move from bag craft build base etc and the bumpers to move between all
+-- houses walls etc like it is already so we don't have to use Y"): per frame while the menu is open (Outpost.tick3) -
+--   * LT / RT (the gamepad's trigger AXES, pressed past TRIG_ON, released under TRIG_OFF) = previous / next TAB; a trigger
+--     held when the menu opened waits for its release; the on-screen keyboard keeps them
+--   * the field camera stays where it was (the right stick / the triggers' zoom / Q E under the menu do not move it)
+M.TRIG_ON, M.TRIG_OFF = 0.6, 0.3
+M.stats.trigTabs = 0
+function M.trigEdge(lt, rt)
+  local tg = M.trig or {}
+  M.trig = tg
+  if tg.held then if lt < M.TRIG_OFF and rt < M.TRIG_OFF then tg.held = nil end; return 0 end
+  local d = 0
+  if lt >= M.TRIG_ON and not tg.l then tg.l = true; d = -1 elseif lt < M.TRIG_OFF then tg.l = nil end
+  if rt >= M.TRIG_ON and not tg.r then tg.r = true; d = 1 elseif rt < M.TRIG_OFF then tg.r = nil end
+  return d
+end
+function M.tick(f, dt)
+  local m = M.m
+  if not m then M.trig = nil; return end
+  if m.cam and f == m.f then f.camYaw, f.camPitch, f.camDist = m.cam[1] or f.camYaw, m.cam[2] or f.camPitch, m.cam[3] or f.camDist end
+  local lt, rt = 0, 0
+  pcall(function()
+    for _, j in ipairs(love.joystick.getJoysticks()) do
+      if j:isGamepad() then lt, rt = math.max(lt, j:getGamepadAxis("triggerleft") or 0), math.max(rt, j:getGamepadAxis("triggerright") or 0) end
+    end
+  end)
+  local d = M.trigEdge(lt, rt)
+  local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]
+  if d ~= 0 and not (K and K.active()) and not m.panel then
+    tab(f, d); m.t0 = love.timer.getTime(); M.stats.trigTabs = M.stats.trigTabs + 1
+    pcall(function() require("src.colosseum.ColoInput9").note("pad") end)
+  end
+end
+
 local function act(f)
   local m = M.m
   local rows = M.rows(f)
@@ -411,6 +454,7 @@ function M.pad(f, b)
   elseif b == "dpdown" then move(f, 1)
   elseif b == "dpleft" or b == "leftshoulder" then tab(f, -1)
   elseif b == "dpright" or b == "rightshoulder" then tab(f, 1)
+  elseif b == "triggerleft" then tab(f, -1) elseif b == "triggerright" then tab(f, 1) -- cpopux1
   elseif b == "a" then act(f)
   elseif b == "b" or b == "x" or b == "start" then back(f) end
   return true
@@ -820,7 +864,9 @@ function M.drawCards(f, L, sc)
   local tx = x0 + 44 * sc -- (clear of the title bar's swoosh)
   local cw = floor(84 * sc)
   local closeW = floor(78 * sc)
-  local tw = min(floor(110 * sc), floor((W0 - 70 * sc - closeW) / #M.TABS))
+  local okD0, dev0 = pcall(function() return require("src.colosseum.plus.ux.ObjectPrompts").device() end) -- cpopux1
+  local padTabs = okD0 and dev0 == "pad" -- cpopux1: room for the LT / RT plates at the tab row's ends
+  local tw = min(floor(110 * sc), floor((W0 - (padTabs and 120 or 70) * sc - closeW) / #M.TABS))
   for i, t in ipairs(M.TABS) do
     local on = i == m.tab
     -- build6 (r5 review: the tab labels were dim text on the bright title-bar art, unreadable): each tab is its own dark
@@ -831,10 +877,16 @@ function M.drawCards(f, L, sc)
     tx = tx + tw
   end
   M.hits.close = Sk.button(f, x0 + W0 - closeW - 12 * sc, y0 + 10 * sc, closeW, th - 4 * sc, "CLOSE", sc * 0.85)
+  if padTabs then -- cpopux1: the trigger plates at the tab row's ends (LT before the first tab, RT after the last)
+    Sk.button(f, x0 + 8 * sc, y0 + 10 * sc, 34 * sc, th - 4 * sc, "LT", sc * 0.8, true)
+    Sk.button(f, tx + 4 * sc, y0 + 10 * sc, 34 * sc, th - 4 * sc, "RT", sc * 0.8, true)
+  end
   -- the grid (+ chips, search, detail)
   local legendH = phone and 0 or floor(22 * sc) -- build10
   local area = { x0 + 14 * sc, y0 + th + 18 * sc, W0 - 28 * sc, H0 - th - 30 * sc - legendH }
+  Cards.budget = Cards.THUMB_BUDGET2 and { ms = 0, n = 0 } or nil -- obuild2: the new-thumbnail budget covers the UNLOCK tab's level rows too (OutpostUnlock13 draws in place of Cards.draw)
   local okC, eC = pcall(Cards.draw, g, f, area, sc, now)
+  Cards.budget = nil -- obuild2
   if not okC then OP().lastError = "cards " .. tostring(eC) end
   -- the stick drives the grid (repeat-limited)
   pcall(function()
@@ -850,9 +902,10 @@ function M.drawCards(f, L, sc)
   -- the legend
   local okD, dev = pcall(function() return require("src.colosseum.plus.ux.ObjectPrompts").device() end)
   dev = okD and dev or "key"
-  local legend = dev == "pad" and "D-PAD / STICK pick   LB RB categories   Y next tab   A do   B back   (in menus the shoulders page; the field's LB throw / RB swing wait)"
+  local legend = dev == "pad" and "LT RT tabs   LB RB categories   D-PAD / STICK pick   A do   B back   L3 search" -- cpopux1: the triggers page the tabs (was Y)
     or (dev == "touch" and "TAP a card, again (or its button) to do   DRAG to scroll   tap a tab / category")
-    or "ARROWS / WASD pick   Q E categories   TAB next tab (1-7 a tab)   / search   ENTER do   ESC back   WHEEL scroll"
+    or "ARROWS / WASD pick   Q E categories   TAB next tab (1-" .. #M.TABS .. " a tab)   / search   ENTER do   ESC back   WHEEL scroll" -- ocraft1: the tabs counted
+  if tab == "CRAFT" or tab == "SUPPLIES" then legend = legend .. (dev == "pad" and "   Y how many" or (dev ~= "touch" and "   R how many" or "")) end -- ocraft1: x1 / x5 / MAX
   if not phone then Sk.text(f, legend, x0 + 14 * sc, y0 + H0 - legendH - 4 * sc, { scale = sc * 0.72, color = Sk.COL.dim, w = W0 - 28 * sc, fit = true }) end
   G.pop()
   do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then pcall(K.draw, f, L, sc) end end -- build5: the on-screen keyboard over the grid
@@ -877,7 +930,8 @@ function M.cardPad(f, b)
   local Cards = require("src.colosseum.plus.outpost.OutpostCards")
   if b == "leftstick" then require("src.colosseum.plus.outpost.OutpostOsk").open("SEARCH", g.search or "", 24, function(t) if t then g.search = t:lower(); g.sel, g.scroll = 1, 0 end end); return true end -- build5: L3 = SEARCH by the on-screen keyboard
   if b == "b" or b == "x" or b == "start" then require("src.colosseum.plus.outpost.OutpostSkin").sound(f, "cancel"); back(f); return true end
-  if b == "y" then tab(f, 1); return true end
+  if b == "triggerleft" or b == "triggerright" then tab(f, b == "triggerleft" and -1 or 1); M.m.t0 = love.timer.getTime(); return true end -- cpopux1: the triggers page the TABS (a pad / touch overlay that sends them as buttons; real triggers: M.tick)
+  if b == "y" then return true end -- cpopux1: Y no longer pages the tabs (the triggers do)
   Cards.pad(g, f, b)
   return true
 end

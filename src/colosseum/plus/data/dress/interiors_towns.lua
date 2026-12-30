@@ -10,6 +10,9 @@ return {
     { kind = "dress", room = "plus:phenac_canal_shop", furnish = "mart" },
     { kind = "dress", room = "plus:pyrite_market_shop", furnish = "mart_scrap" },
     { kind = "dress", room = "plus:pyrite_market_house", furnish = "scrap_room" },
+    -- cpmap2: HOLLOWMERE's two were never furnished (bare sand walls, a desk): a real POKeMON CENTER and MART as in the other towns
+    { kind = "dress", room = "plus:hollowmere_house", furnish = "pc" },
+    { kind = "dress", room = "plus:hollowmere_stores", furnish = "mart" },
     { kind = "dress", room = "plus:saltwind_pc", furnish = "pc" },
     { kind = "dress", room = "plus:saltwind_mart", furnish = "mart_wood" }, -- polish1: the cove store in wood (it was the canal mart's white Phenac copy)
     { kind = "dress", room = "plus:saltwind_house", furnish = "agate_home" },

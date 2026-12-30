@@ -30,6 +30,7 @@ local SP = require("src.colosseum.battle.fx.SeqPlayer1")
 
 local M = {}
 M.OFF = false
+M.SEQGATE14 = os.getenv("CBFX14_SEQGATE") ~= "0" -- cbfx14: a motion event with a timed sequence ends at the sequence's type-1 timer (0 = old max(mark, timer))
 M.stats = { attack = 0, damage = 0, missing = 0, waits = 0, ms = 0, live = 0, maxLive = 0 }
 
 local function wzx(self) return require("src.colosseum.battle.Wzx33").data(self.f) end
@@ -162,6 +163,18 @@ function M.install(BA)
 
   function BA:eventDone(e, dt)
     local done = oDone(self, e, dt)
+    -- cbfx14: FROM CODE the wait (0x802085C4 -> 0x801DA94C) is on the SEQUENCE only, and a type-1 timer's end
+    -- (0x801D842C, Fx8 waitLen) ends it even before the attacker's motion row word / hit mark. So a motion event with
+    -- a timed sequence ends at waitLen, not at max(motion mark, waitLen). Dolphin m3 EQ: attack shot f386 -> first
+    -- damage shot f470 = 168 t (wzx_jisin_attack waitLen 170); the port waited ESPEON's attack mark (211 t).
+    -- (Colosseum's start.dol only; XD battles keep the old wait until checked against XD's code)
+    if M.SEQGATE14 and not M.OFF and not (self.xd or self.xdBattle) and e.t == "motion" and e.motion ~= "faint" and not e.done and e.fx1seq and e.fx1seq.waitLen then -- cbfx14
+      local s = e.fx1seq
+      local age = self.t - s.t0
+      if age * SP.TICK < s.waitLen and age < SP.MAX_TIME then M.stats.waits = M.stats.waits + 1; return false end
+      M.stats.seqGate14 = (M.stats.seqGate14 or 0) + (done and 0 or 1) -- cbfx14: ended before the motion's own wait
+      return true
+    end
     if done and e.fx1seq and not e.done then
       -- 0x802085C4 (wait 1): the attacker's sequence plays out before the battle goes on
       local s = e.fx1seq

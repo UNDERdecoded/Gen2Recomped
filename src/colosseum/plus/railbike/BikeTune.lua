@@ -487,7 +487,7 @@ function M.segment(st, dt)
   local lv = M.levels(stor)
   if newBest then
     rec.best, rec.dir, rec.day = T.t, T.from == "a" and "ab" or "ba", os.date("%Y-%m-%d")
-    rec.line = M.encode(M.trialRecord(T.road, rec.dir, T.t, lv, rec.day, "WES"))
+    rec.line = M.encode(M.trialRecord(T.road, rec.dir, T.t, lv, rec.day, require("src.colosseum.PlayerName").get()))
     stor:setVar("bike.best_" .. T.road, math.floor(T.t * 10 + 0.5) / 10)
     stor:setVar("bike.day_" .. T.road, rec.day)
     stor:setVar("bike.line_" .. T.road, rec.line)

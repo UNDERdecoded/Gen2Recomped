@@ -407,7 +407,7 @@ function M.convert(bytes, opts)
               verts = {}, diffuse = { toSrgb(f[1]) * 255, toSrgb(f[2]) * 255, toSrgb(f[3]) * 255, (f[4] or 1) * 255 },
               texture = tex and { name = tex.name, wrapS = tex.wrapS, wrapT = tex.wrapT } or nil,
               translucent = mat.alphaMode == "BLEND",
-              renderMode = 4, -- DIFFUSE: lit by the model's light set (rec.lights) like the disc's people
+              renderMode = (type(mat.name) == "string" and mat.name:find("^lib_cph2_.-_[gv][le][oi][wn]$")) and 0 or 4, -- DIFFUSE: lit by the model's light set (rec.lights) like the disc's people -- cphome2: a gem's *_glow / *_vein material = unlit (shines at night too)
               cull = 0, -- both faces drawn (Blender's winding vs GX cull mapping: see CmdlMesh)
               skin = skinned and {} or nil,
             }
@@ -756,8 +756,13 @@ function M.guard(conv, env)
           n = n + 1
           if n > M.GUARD_MAX_TEXTURES then st.capped = true; st.notes[#st.notes + 1] = "texture " .. t.name .. ": compared the first " .. M.GUARD_MAX_TEXTURES; break end
           st.textures = st.textures + 1
-          local okD, d = pcall(discRgba, env.cache, hash, rec)
-          if okD and d and #d >= w * h * 4 and thumbDiff(mine, thumb(d, w, h)) < 3 then
+          local th4 = env.thumbs4 and env.thumbs4[hash] -- hitch1: the worker (assets/GlbStore4) decodes each disc texture once for all models
+          if th4 == nil then
+            local okD, d = pcall(discRgba, env.cache, hash, rec)
+            th4 = okD and d and #d >= w * h * 4 and thumb(d, w, h) or false
+            if env.thumbs4 then env.thumbs4[hash] = th4 end
+          end
+          if th4 and thumbDiff(mine, th4) < 3 then -- hitch1
             return false, ("texture %s matches disc texture %s"):format(tostring(t.image or t.name), hash), st
           end
         end
@@ -810,10 +815,46 @@ end
 -- repo data dir (love.filesystem), converts unless the save cache has this SHA-1,
 -- guards against the disc, writes the save cache. -> conv or nil, errors
 M.FOLIAGE2_OLD = { ["models/lib_dry_grass.glb"] = "models/lib_dry_grass_r4.glb", ["models/lib_desert_shrub.glb"] = "models/lib_desert_shrub_r4.glb", ["models/lib_prickly_pear.glb"] = "models/lib_prickly_pear_r4.glb", ["models/lib_reeds.glb"] = "models/lib_reeds_r4.glb" } -- foliage2: FOLIAGE2OFF=1 = the round-4 plant files
+M.CPMODEL1 = os.getenv("CPMODEL1OFF") ~= "1" -- cpmodel1: the re-made props (files *_cpm1.glb); false / CPMODEL1OFF=1 = each one's older file, same ids and bounds
+function M.CPMODEL1_OLD(file) return (tostring(file):gsub("_cpm1%.glb$", ".glb")) end -- cpmodel1
+M.CPMODEL2 = os.getenv("CPMODEL2OFF") ~= "1" -- cpmodel2: the second batch (files *_cpm2.glb) and its far versions (assets/PieceLod); false / CPMODEL2OFF=1 = the older files, same ids and bounds
+function M.CPMODEL2_OLD(file) return (tostring(file):gsub("_lod_cpm2%.glb$", ".glb"):gsub("_cpm2%.glb$", ".glb")) end -- cpmodel2
+M.CPMODEL2_NEW = { lib_lab_sign = true, lib_lab_column = true, lib_lab_scanner = true, lib_lab_core = true, lib_lab_crate = true, lib_sick_bed = true, lib_lab_column_lod = true, lib_lab_scanner_lod = true, lib_lab_core_lod = true, lib_sick_bed_lod = true } -- cpmodel2: pieces with no older file
+M.CPMODEL3 = os.getenv("CPMODEL3OFF") ~= "1" -- cpmodel3: the third batch (files *_cpm3.glb) and the far versions made with it (of MODELS-1's pieces too); false / CPMODEL3OFF=1 = the older files, same ids and bounds
+function M.CPMODEL3_OLD(file) return (tostring(file):gsub("_lod_cpm3%.glb$", ".glb"):gsub("_cpm3%.glb$", ".glb")) end -- cpmodel3
+M.CPMODEL4 = os.getenv("CPMODEL4OFF") ~= "1" -- cpmodel4: the fourth batch (files *_cpm4.glb) and its far versions; false / CPMODEL4OFF=1 = the older files, same ids and bounds
+function M.CPMODEL4_OLD(file) return (tostring(file):gsub("lib_sign_cells_cpm4%.glb$", "lib_sign_cells_cpm3.glb"):gsub("_lod_cpm4%.glb$", ".glb"):gsub("_cpm4%.glb$", ".glb")) end -- cpmodel4
+M.CPMODEL5 = os.getenv("CPMODEL5OFF") ~= "1" -- cpmodel5: the fifth batch (files *_cpm5.glb: the ORRE RAIL's car, the coast, the mine, the boards) and its far versions; false / CPMODEL5OFF=1 = the older files, same ids and bounds
+function M.CPMODEL5_OLD(file) return (tostring(file):gsub("_lod_cpm5%.glb$", ".glb"):gsub("_cpm5%.glb$", ".glb")) end -- cpmodel5
+M.CPMODEL6 = os.getenv("CPMODEL6OFF") ~= "1" -- cpmodel6: the sixth batch (files *_cpm6.glb: AERIE II's machines, the road gate, the observatory, the stall, the pylon + nine pieces whose blocks had lost their colour) and its far versions; false / CPMODEL6OFF=1 = the older files, same ids and bounds
+function M.CPMODEL6_OLD(file) return (tostring(file):gsub("_lod_cpm6b?%.glb$", ".glb"):gsub("_cpm6b?%.glb$", ".glb")) end -- cpmodel6 (6b: a second try under a new name)
+M.CPMODEL7 = os.getenv("CPMODEL7OFF") ~= "1" -- cpmodel7: the seventh and last batch (files *_cpm7.glb: the AERIE wreck's dais and debris, the statues' pedestals, the roads' scrub, rocks and trees) and its far versions; false / CPMODEL7OFF=1 = the older files, same ids and bounds
+function M.CPMODEL7_OLD(file) return (tostring(file):gsub("_lod_cpm7%.glb$", ".glb"):gsub("_cpm7%.glb$", ".glb")) end -- cpmodel7
+M.CPMODEL3_NEW = { lib_sign_dock = true, lib_sign_slides = true, lib_sign_cells = true, lib_sign_hall = true, lib_sign_tower = true } -- cpmodel3: pieces with no older file
+M.CPCMOD2 = os.getenv("CPCMOD2OFF") ~= "1" -- cpcmod2: the AERIE wreck's loose pieces (*_cc2.glb) + the THREE CROWNS perches (lib_perch*_cpw8.glb) and their far versions; false / CPCMOD2OFF=1 = the older files, same ids and bounds
+M.CPCMOD2_FILES = { ["models/lib_perch_cpw8.glb"] = "models/lib_perch_cpw3.glb", ["models/lib_perch_snow_cpw8.glb"] = "models/lib_perch_snow_cpw3.glb", ["models/lib_perch_storm_cpw8.glb"] = "models/lib_perch_storm_cpp2.glb", ["models/lib_perch_ember_cpw8.glb"] = "models/lib_perch_ember_cpp2.glb" } -- cpcmod2
+function M.CPCMOD2_OLD(file) file = tostring(file); return M.CPCMOD2_FILES[(file:gsub("_lod_cpw8%.glb$", "_cpw8.glb"))] or (file:gsub("_lod_cc2%.glb$", "_ci5.glb"):gsub("_cc2%.glb$", "_ci5.glb")) end -- cpcmod2
+M.convert4 = M.convert -- hitch1: (GlbStore4 asks whether another one was put in its place)
+M.STAT4 = true -- hitch1: a model used again in this session: its .glb is not read and hashed again while size and date are the same
 function M.prepare(def, env)
   env = env or {}
   local base = env.base or "src/colosseum/plus/data/"
   local file = (os.getenv("FOLIAGE2OFF") == "1" and M.FOLIAGE2_OLD[def.file]) or def.file -- foliage2
+  if not M.CPMODEL7 then file = M.CPMODEL7_OLD(file) end -- cpmodel7
+  if not M.CPMODEL6 then file = M.CPMODEL6_OLD(file) end -- cpmodel6
+  if not M.CPMODEL5 then file = M.CPMODEL5_OLD(file) end -- cpmodel5
+  if not M.CPMODEL4 then file = M.CPMODEL4_OLD(file) end -- cpmodel4
+  if not M.CPMODEL3 and not M.CPMODEL3_NEW[def.id] then file = M.CPMODEL3_OLD(file) end -- cpmodel3
+  if not M.CPCMOD2 then file = M.CPCMOD2_OLD(file) end -- cpcmod2
+  if not M.CPMODEL1 then file = M.CPMODEL1_OLD(file) end -- cpmodel1
+  if not M.CPMODEL2 and not M.CPMODEL2_NEW[def.id] then file = M.CPMODEL2_OLD(file) end -- cpmodel2
+  local stat4 -- hitch1
+  if M.STAT4 and not env.readGlb and love and love.filesystem and love.filesystem.getInfo then
+    local okS, fi = pcall(love.filesystem.getInfo, base .. file)
+    stat4 = okS and fi and fi.modtime and fi.size and (base .. file .. "|" .. fi.modtime .. "|" .. fi.size) or nil
+    local h4 = stat4 and M.state.converted[def.id]
+    if h4 and h4.stat4 == stat4 and h4.opt == ("scale=%s loop=%s"):format(tostring(def.scale or 1), tostring(def.loop ~= false)) then h4.mtime = fi.modtime; return h4 end
+  end
   local glb = env.readGlb and env.readGlb(base .. file) or fsRead(base .. file) -- foliage2: file (was def.file)
   if not glb then return nil, { "missing " .. base .. tostring(file) } end -- foliage2
   local sha = M.sha1(glb)
@@ -848,6 +889,15 @@ function M.prepare(def, env)
       end
     end
   end
+  if not conv and env.peek4 then return nil, { "not converted yet" } end -- hitch1: (GlbStore4.want only asks)
+  if not conv and not M.WORKER4 and not env.settled4 and M.convert == M.convert4 then -- hitch1: made by the worker thread where that saves a long frame (assets/GlbStore4)
+    local okG, G4 = pcall(require, "src.colosseum.plus.assets.GlbStore4")
+    if okG and G4.ON then
+      local okS, r, e4 = pcall(G4.settle, M, def, env)
+      if okS and r == "saved" then env.settled4 = true; return M.prepare(def, env) end
+      if okS and r == "failed" then return nil, e4 end
+    end
+  end
   if not conv then
     local errs
     local t0 = os.clock()
@@ -876,6 +926,7 @@ function M.prepare(def, env)
   conv.def = def
   conv.opt = opt
   conv.mtime = env.mtime
+  conv.stat4 = stat4 -- hitch1
   M.state.converted[def.id] = conv
   return conv
 end
@@ -913,6 +964,7 @@ function M.fieldModel(field, id, content, env)
           return i
         end)
         tc.images[t.name] = ok and img or false
+        if ok and img then local D62 = require("src.colosseum.render.gfx.GfxDroid60"); if D62.pngSolid(t.bytes) then D62.solid[img] = true end end -- droid602
         if not ok then log(id .. ": texture " .. t.name .. ": " .. tostring(img)) end
       end
     end
@@ -920,7 +972,7 @@ function M.fieldModel(field, id, content, env)
   local CmdlMesh = require("src.colosseum.render.CmdlMesh")
   local mesh, merr = CmdlMesh.fromBytes(conv.cmdl, tc)
   local rec = { file = key, name = "plus:" .. id, archive = "plus", plus = true, bmin = conv.bmin, bmax = conv.bmax,
-    lights = M.LIGHTS, anim = conv.canm and key or nil }
+    lights = M.LIGHTS, anim = conv.canm and key or nil, cmdl1 = conv.cmdl } -- collfit1: (Pieces.fieldModel reads the outline, then lets it go)
   m = { rec = rec, mesh = mesh, err = merr, clips = {}, speeds = {} }
   if mesh and conv.canm and mesh.skin then
     local parsed, aerr = Canm.parse(conv.canm)

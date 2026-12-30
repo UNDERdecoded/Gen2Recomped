@@ -25,9 +25,9 @@ return {
     { id = "crag_spur", model = "plus:lib_crag_spur", title = "Mountain buttress (granite)", tags = { "cliff", "rock", "mountain", "spur" }, coll = { "cyl", r = 16 } },
     { id = "mesa_wall", model = "plus:lib_mesa_wall", title = "Sandstone cliff segment", tags = { "cliff", "rock", "desert", "sandstone", "wall", "edge" }, coll = "none" },
     { id = "mesa_spur", model = "plus:lib_mesa_spur", title = "Sandstone buttress", tags = { "cliff", "rock", "desert", "sandstone", "spur" }, coll = { "cyl", r = 16 } },
-    { id = "trail_box", model = "plus:lib_trail_box", title = "Rangers' trail box", tags = { "box", "chest", "ranger", "rest" }, coll = { "box", w = 17, d = 10 } },
+    { id = "trail_box", model = "plus:lib_trail_box", title = "Rangers' trail box", tags = { "box", "chest", "ranger", "rest" }, coll = { "box", w = 8.5, d = 5 } }, -- townfit6: HALF sizes (was 17 x 10, twice the box)
     { id = "relay_dish", model = "plus:lib_relay_dish", title = "Relay dish on a lattice stand", tags = { "dish", "antenna", "relay", "signal", "mast" }, coll = { "box", w = 12, d = 12 } },
-    { id = "relay_rack", model = "plus:lib_relay_rack", title = "Signals equipment rack", tags = { "rack", "radio", "signal", "machine", "screen" }, coll = { "box", w = 15, d = 9 } },
+    { id = "relay_rack", model = "plus:lib_relay_rack", title = "Signals equipment rack", tags = { "rack", "radio", "signal", "machine", "screen" }, coll = { "box", w = 7.5, d = 4.8 } }, -- townfit6: HALF sizes (was 15 x 9, twice the rack)
     -- legends r14: ORIGINAL models for E8 / LQ13 (data/models/library_l14.lua, tools/colosseum_plus/assets/make_library_models_l14.py)
     { id = "obs_dome", model = "plus:lib_obs_dome", title = "Mesa Observatory (domed)", tags = { "observatory", "dome", "building", "telescope", "landmark" }, coll = { "cyl", r = 38 } },
     { id = "telescope", model = "plus:lib_telescope", title = "Great telescope on its pier", tags = { "telescope", "observatory", "machine", "landmark" }, coll = { "cyl", r = 14 } },

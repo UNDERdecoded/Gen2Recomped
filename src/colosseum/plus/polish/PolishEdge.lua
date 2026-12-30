@@ -129,6 +129,7 @@ function M.drawWalls(def, forDraw)
       for _, w in ipairs(list) do if not Sc.sculpted(def, w) then keep[#keep + 1] = w end end
       list = keep
     end
+    if def and def._cell6 then local okC6, C6 = pcall(require, "src.colosseum.plus.polish.CellTop6"); if okC6 then list = C6.expand(def, list) end end -- cpmap6: wide cut blocks drawn as the unlit rooms they stand for
     -- zfight1: the DRAWN walls set apart where they lie on each other / on the perimeter's faces (plus/zfight/ZGeom.after;
     -- the collision keeps def.walls)
     local okZ, Z = pcall(require, "src.colosseum.plus.zfight.ZGeom")
@@ -184,6 +185,8 @@ function M.apply(rec)
   pcall(function() require("src.colosseum.plus.polish.PolishPatch").apply(rec) end) -- polish10: look patches kept out of generated room files (polish/PolishPatch)
   pcall(function() require("src.colosseum.plus.polish.PolishStruct").apply(rec) end) -- polish11: structure passes (polish/PolishStruct)
   pcall(function() require("src.colosseum.plus.polish.PolishWater").apply(rec) end) -- polish12: natural pool / dive outlines (polish/PolishWater)
+  pcall(function() require("src.colosseum.plus.polish.Declutter1").apply(rec) end) -- cpmap1: the strewn filler thinned out, room by room (polish/Declutter1)
+  pcall(function() require("src.colosseum.plus.polish.RoomLook2").apply(rec) end) -- cpmap2: a room's own camera, light and materials (polish/RoomLook2)
   local g = rec and rec.ground
   if not g or g._edge8 or not (g.x0 and g.x1 and g.z1) then return false end
   local done = false
@@ -201,7 +204,9 @@ function M.apply(rec)
       h2.boxes = h2.boxes or {}
       local s = (type(cope) == "string" and cope) or "trim"
       if type(g.camCut) == "table" and g.camCut.capTex then h2.surfaces = h2.surfaces or {}; h2.surfaces[s] = h2.surfaces[s] or g.camCut.capTex end -- polishB r2: a cut wall's top in its own picture (camCut.capTex: the room's dark top, not the white band)
-      for _, w in ipairs(low) do
+      local coped = low -- cpmap6: the coping follows the walls as drawn (an opened block: its 5 u walls)
+      pcall(function() local C6 = require("src.colosseum.plus.polish.CellTop6"); if C6.ON and C6.ROOMS[rec.id] then g._cell6 = rec.id; C6.furnish(rec, h2, low, s); coped = C6.expand(g, low) end end)
+      for _, w in ipairs(coped) do
         local y = w[5] or 12
         h2.boxes[#h2.boxes + 1] = { w[1] - 0.8, y, w[2] - 0.8, w[3] + 0.8, y + 1.6, w[4], s, cope9 = true }
         h2.boxes[#h2.boxes + 1] = { w[1] - 0.4, y - 2.2, w[2] - 1.2, w[3] + 0.4, y - 1.4, w[4], s, cope9 = true } -- (the drip band under it)

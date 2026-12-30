@@ -202,7 +202,7 @@ function M.tick(session, f, dt)
     local keep = {}
     local n = 0
     for _, a in ipairs(f.npcs or {}) do
-      if a.plus and a.plusKind == "npcs" then
+      if a.plus and a.plusKind == "npcs" and not a.isGhost and not a.online then -- cpwreck2: never an online player's ghost (ColoPresence a.isGhost / src/online world ghosts)
         local okK, k = pcall(M.markFor, c, session.store, a.plus, room, cond)
         if okK and k then
           local old = st.list[a]

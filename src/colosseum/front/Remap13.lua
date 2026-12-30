@@ -39,7 +39,7 @@ M.FUNCS = {
   { id = "a", label = "A", what = "Talk, choose, confirm." },
   { id = "b", label = "B", what = "Cancel, back, close." },
   { id = "x", label = "X", what = "The X button (field moves, menus' extra page)." },
-  { id = "y", label = "Y", what = "The Y button (field moves, FLY in COLOSSEUM+)." },
+  { id = "y", label = "Y", what = "The Y button (field moves, FLY in HEART OF ORRE)." }, -- cprename1
   { id = "rightshoulder", label = "Z", what = "The Z button: next page in menus (the port's R BUTTON)." },
   { id = "start", label = "START", what = "Opens the menu; pauses." },
   { id = "triggerleft", label = "L TRIGGER", what = "Zoom the camera out (the bike's brake)." },

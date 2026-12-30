@@ -16,6 +16,7 @@ return {
       mons = {
         { species = 109, level = 26 },  -- Koffing
         { species = 100, level = 27 },  -- Voltorb
+        { species = 337, level = 32, shadow = "sh10" }, -- cpdex1: + Shadow ELECTRIKE (roster sh10, "Checkpoint #2 patrol") - the row had no trainer
       },
     },
   },

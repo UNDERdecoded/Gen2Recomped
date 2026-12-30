@@ -75,6 +75,7 @@ function M.build(session, f, doors)
       else M.stats.missing = M.stats.missing + 1 end
     end
   end
+  pcall(function() require("src.colosseum.plus.polish.DoorHall").attach(session, f, st) end) -- cpdoor1: a lit hall behind each panel, the leaf set inside the opening (polish/DoorHall)
   return st
 end
 
@@ -91,6 +92,26 @@ end
 function M.heldByStep(a)
   local DS = package.loaded["src.colosseum.plus.polish.DoorStepB"]
   return DS ~= nil and DS.state ~= nil and DS.state.a == a
+end
+
+-- cpmap1 (user's film: the closed great door of the league lobby and the Battle Hall's arena door showed an empty BLACK
+-- opening): a door of an assembled + room whose `when` does not hold stands in its doorway SHUT (its own bronze / steel
+-- leaves, polish/DoorHall), solid as a locked building door, and opens once it is allowed. Not where another door shares
+-- the panel's place (that one is there), not for `look.gone = true`, and not for the game's glass panes (the GLASS
+-- LABYRINTH stands its own shut panes there).
+M.SHUT = true
+function M.keepsShut(st, e, cond)
+  if not (M.SHUT and e and e.leaves and e.def.look.gone ~= true and st and st.rec and st.rec.plusRoom) then return false end
+  for _, o in ipairs(st.list) do
+    if o ~= e and math.abs(o.px - e.px) < 3 and math.abs(o.pz - e.pz) < 3 and math.abs((o.py or 0) - (e.py or 0)) < 10 then
+      if cond == nil or cond(o.def.when) then return false end
+      if o.leaves then return e == M.firstAt(st, e) end  -- (both locked: one pair of leaves)
+    end
+  end
+  return true
+end
+function M.firstAt(st, e)
+  for _, o in ipairs(st.list) do if o.leaves and math.abs(o.px - e.px) < 3 and math.abs(o.pz - e.pz) < 3 and math.abs((o.py or 0) - (e.py or 0)) < 10 then return o end end
 end
 
 -- per frame (PlusField): build on a room change, open / close by Wes's distance
@@ -115,14 +136,17 @@ function M.update(session, f, set, cond)
     local shown = (cond == nil) or cond(d.when)
     -- round 10: a building's door (an asset-library building, `_bld`) stays on its wall while locked - shut, it
     -- never opens (PlusField says why: the locked gym's lines); other doors still appear with their condition
-    a.hidden = not shown and not d._bld
+    local shut = not shown and (d._bld or M.keepsShut(st, e, cond)) -- cpmap1: + a room's own gated doors with our leaves
+    a.hidden = not shown and not shut -- cpmap1 (was not d._bld)
     local ciOpen, ciClose = 1, 2
     if a.doorRow then local DP = require("src.colosseum.models.DoorPose15"); ciOpen, ciClose = DP.clipIx(a.doorRow, "open"), DP.clipIx(a.doorRow, "close") end -- models r15: the row's own clips
-    if not shown and d._bld and (a.state == "open" or a.state == "opening") then a.state = "closing"; P:play(a, ciClose, "closed"); M.stats.closed = M.stats.closed + 1 end
-    if not shown and d._bld then pcall(require("src.colosseum.plus.hm.DoorShut80").hold, f, e, d) end -- r80: a locked building door is solid (hm/DoorShut80)
+    if shut and (a.state == "open" or a.state == "opening") then a.state = "closing"; P:play(a, ciClose, "closed"); M.stats.closed = M.stats.closed + 1 end
+    if shut then pcall(require("src.colosseum.plus.hm.DoorShut80").hold, f, e, d) end -- r80: a locked building door is solid (hm/DoorShut80)
     if shown then
       local dx, dz = p.x - e.px, p.z - e.pz
       local dist = math.sqrt(dx * dx + dz * dz)
+      local DH = package.loaded["src.colosseum.plus.polish.DoorHall"] -- cpdoor1
+      if DH and DH.holdShut(e, p) then dist = (dist < M.CLOSE_R + 1) and M.CLOSE_R + 1 or dist elseif DH and DH.holdOpen(a) then dist = math.min(dist, M.OPEN_R) end -- cpdoor1: it shuts behind Wes as he comes out (until he leaves or turns back to it), and stays open while he walks through
       if dist <= M.OPEN_R and math.abs(p.y - e.py) < 30 and a.state ~= "open" and a.state ~= "opening" then
         a.state = "opening"
         P:play(a, ciOpen, "open")

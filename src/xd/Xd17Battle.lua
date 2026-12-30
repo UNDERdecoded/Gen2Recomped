@@ -145,11 +145,14 @@ function M.install()
   pcall(function() require("src.xd.Xd40Cam").install() end) -- xd40b7: XD's code-built attack / damage shot (0x801A6EA8) for sequences with no camera (needs cam36 `xd40`)
   pcall(function() require("src.xd.Xd40Open").install() end) -- xd40b19: the send-out OPEN on the throwing trainer (Dolphin RAM), its shot's box centre + player-side mirror (0x801A6EA8)
   pcall(function() require("src.xd.Xd40Strip").install() end) -- xd40b8: type-6 particles drawn as ribbons (PSYCHIC's rings)
+  pcall(function() require("src.xd.Xd40Mesh30").install() end) -- xd40b30: type-2 mesh rows ('rp' blocks: HYPER BEAM's beam)
+  pcall(function() require("src.xd.Xd61Throw").install() end) -- xdthrow2: the throw's ball held in the trainer's hand (the locator's JObj reference) until the release
   local P = SP()
   P.xdRows = function(f) return M.rowsDoc(f) end -- xd40b5: the timing words in ticks (M.WORD_TICKS)
   do local oNew = P.new; P.new = function(app, ...) local s = oNew(app, ...); if s and app and app.xd17 and M.NO_SHIFT then pcall(M.unshift, s) end; return s end end -- xd40b5
   pcall(function() require("src.xd.Xd56Timing").install() end) -- xdaud4: a move's sequences re-timed from Dolphin's sound log (half-tick words, the end-marker gate, the damage shift)
   pcall(function() require("src.xd.XdMoves1").install() end) -- xdmoves1: the Shadow moves' sequence row = move row +0x34 (move - 1; FROM DATA), XDMOVES1ROW=0 = old
+  pcall(function() require("src.colosseum.battle.Effects3").installXd() end) -- xdrules1: the rules Colosseum's field installs (Turns2, Weather1's rules, TRANSFORM) + the not-ported status moves (battle/Effects3); a failed move plays no animation
   P.xdBank = function(app, s, i, r, src, groups)
     local W = require("src.colosseum.battle.fx.WzxWalk")
     local ok18, done18 = pcall(require("src.xd.Xd18Battle").bank, app, s, i, r, src, groups) -- xd18: the real 3.2 particles / GPT1 banks on Ps35

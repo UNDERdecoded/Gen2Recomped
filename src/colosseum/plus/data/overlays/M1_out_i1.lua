@@ -12,9 +12,10 @@ return {
   kind = "overlay",
   room = "M1_out",
   npcs = {
-    { id = "i1_corra", char = 18, x = 116, y = 0, z = 296, f = 0, talk = "i1.talk_corra", name = "i1.corra_name", when = OFFER },
+    { id = "i1_corra", char = 18, x = 100, y = 0, z = 284, f = 225, talk = "i1.talk_corra", name = "i1.corra_name", when = OFFER }, -- phwall1: 116,296 f0 -> 100,284 f225 (USER BUG: she stood 4 u INSIDE the east ring wall, its face runs x + z ~ 404 here; now 14 u in front of it on the walk, facing into the city)
     { id = "sq07_odell", char = 25, x = -110, y = 0, z = 200, f = 0, talk = "sq07.talk_odell", name = "sq07.odell_name", when = { all = { OFFER, ASKED } } },
-    { id = "sq08_fenwick", char = 11, x = 146, y = 0, z = 236, f = 270, talk = "sq08.talk_fenwick", name = "sq08.fenwick_name", when = OFFER },
+    { id = "sq08_fenwick", char = 11, x = 140, y = 0, z = 230, f = 270, -- phwall1: 146,236 -> 140,230 (his back touched the ring wall's face)
+ talk = "sq08.talk_fenwick", name = "sq08.fenwick_name", when = OFFER },
     { id = "sq09_nell", char = 13, x = -128, y = 0, z = 254, f = 45, talk = "sq09.talk_nell", name = "sq09.nell_name", when = OFFER },
   },
   obstacles = {
@@ -22,10 +23,11 @@ return {
   },
   triggers = {
     -- SQ07: back at CORRA with her ROUTE BOOK (a trigger round her, as SQ21's hand-in)
-    { id = "sq07_hand_in", x = 116, y = 0, z = 306, w = 14, d = 12, script = "sq07.hand_in", when = { all = { { flag = "sq07.book" }, { flag = "sq07.done", is = false } } } },
+    { id = "sq07_hand_in", x = 93, y = 0, z = 277, w = 14, d = 12, -- phwall1: 116,306 -> 93,277 (round CORRA's new spot, on her walk side; it was inside the wall)
+ script = "sq07.hand_in", when = { all = { { flag = "sq07.book" }, { flag = "sq07.done", is = false } } } },
   },
   props = {
     -- CORRA's parcels by her spot inside the gate
-    { id = "i1_parcels", piece = "outskirt.crate_weathered_a", x = 132, y = 0, z = 292, f = 270, scale = 0.45 },
+    { id = "i1_parcels", piece = "outskirt.crate_weathered_a", x = 114, y = 0, z = 268, f = 315, scale = 0.45 }, -- phwall1: 132,292 f270 -> 114,268 f315 (USER BUG: the crate stood 12.7 u inside the east ring wall and poked out of its face; now beside CORRA, square to the wall, 8 u clear of it)
   },
 }

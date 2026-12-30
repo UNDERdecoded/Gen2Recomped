@@ -25,7 +25,7 @@ return {
   speakers = { oren = { name = "oren_name", npc = "sq66_oren" } },
   steps = {
     { id = "ask", text = "step_ask", flag = "asked", where = { room = "plus:e8_grounds", x = -150, z = 0 } },
-    { id = "l1", text = "step_l1", flag = "l1", where = { room = "plus:e8_grounds", x = 150, z = 60 } },
+    { id = "l1", text = "step_l1", flag = "l1", where = { room = "plus:e8_grounds", x = 150, z = 130 } }, -- cpmap5: at the lens (was 70 u north of it, off the walk)
     { id = "l2", text = "step_l2", flag = "l2", where = { room = "plus:e8_trail", x = -160, z = 40 } },
     { id = "l3", text = "step_l3", flag = "l3", where = { room = "plus:e8_basin", x = -210, z = 120 } },
     { id = "back", text = "step_back", flag = "done", where = { room = "plus:e8_grounds", x = -150, z = 0 }, npc = "sq66_oren" },

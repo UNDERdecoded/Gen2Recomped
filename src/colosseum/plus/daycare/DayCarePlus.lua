@@ -207,6 +207,45 @@ local function modelFor(f, archive)
   local ok, m = pcall(require("src.colosseum.field.FieldActor").model, f, rec)
   return ok and m and m.mesh and m or nil
 end
+-- fgait4: a resident strolls about its pen on the followers' walk (follow/FollowWild): it stands a while, turns to a spot near
+-- its place (stepping round), walks there; it waits while Wes is close or something is in the way
+M.STROLL = not (os and os.getenv and os.getenv("DCSTROLL") == "0")
+M.STROLL_R, M.STROLL_V = 13, 11 -- u from its place, u/s
+function M.stroll(f, a, dt)
+  local W = require("src.colosseum.follow.FollowWild")
+  local p, c = f.player, f.coll
+  a.dcX, a.dcZ = a.dcX or a.x, a.dcZ or a.z
+  local near = p and (p.x - a.x) ^ 2 + (p.z - a.z) ^ 2 < 20 * 20
+  local v = 0
+  if a.dcTo and not near then
+    local dx, dz = a.dcTo[1] - a.x, a.dcTo[2] - a.z
+    local d = math.sqrt(dx * dx + dz * dz)
+    local want = math.deg(math.atan2(dx, dz))
+    local turn = (want - a.facing + 180) % 360 - 180
+    local step = 110 * dt
+    a.facing = a.facing + math.max(-step, math.min(step, turn))
+    if d < 1 then a.dcTo, a.dcRest = nil, 3 + math.random() * 4
+    elseif math.abs(turn) < 25 then
+      v = M.STROLL_V
+      local nx, nz = a.x + dx / d * v * dt, a.z + dz / d * v * dt
+      local ok = true
+      if c and c.floorAt and c.pushWalls then
+        local fy = c:floorAt(nx, nz, a.y + 6, 6)
+        ok = type(fy) == "number" and math.abs(fy - a.y) < 3
+        if ok then local ox, oz = c:pushWalls(nx, a.y, nz, 6, 14); ok = not (type(ox) == "number" and (ox - nx) ^ 2 + (oz - nz) ^ 2 > 0.01) end
+      end
+      if ok then for _, q in ipairs(f.npcs) do if q ~= a and q.x and not q.hidden and (q.x - nx) ^ 2 + (q.z - nz) ^ 2 < 12 * 12 and (q.x - a.x) ^ 2 + (q.z - a.z) ^ 2 > (q.x - nx) ^ 2 + (q.z - nz) ^ 2 then ok = false end end end
+      if ok then a.x, a.z = nx, nz else v = 0; a.dcTo, a.dcRest = nil, 1 + math.random() * 2 end
+    end
+  elseif not a.dcTo then
+    a.dcRest = (a.dcRest or 2) - dt
+    if a.dcRest <= 0 then
+      local r, t = M.STROLL_R * (0.5 + 0.5 * math.random()), math.random() * 2 * math.pi
+      a.dcTo = { a.dcX + math.sin(t) * r, a.dcZ + math.cos(t) * r }
+    end
+  end
+  W.step(a, a.dcGait, v > 0 and "walk" or "idle", v, dt)
+end
 function M.yard(f)
   local dc = M.store()
   if not (dc and f.rec and f.rec.name == M.ROOM and f.npcs) then return end
@@ -217,7 +256,11 @@ function M.yard(f)
   for _, a in ipairs(f.npcs) do if a.dcYard then present = true; break end end
   if #dc.slots > 0 and not present then f._dcYard = nil end -- the + layer re-injected its actors (PlusField:inject keeps only non-+ ones)
   if f._dcYard == key and f._dcYardRec == f.rec then
-    for _, a in ipairs(f.npcs) do if a.dcYard then a.dcT = (a.dcT or 0) + 1 / 60; a.facing = a.dcBase + math.sin(a.dcT * 0.4) * 50 end end
+    for _, a in ipairs(f.npcs) do if a.dcYard then
+      a.dcT = (a.dcT or 0) + 1 / 60
+      if a.dcGait then local ok, e = pcall(M.stroll, f, a, 1 / 60); if not ok then a.dcGait = nil; M.lastError = "stroll: " .. tostring(e) end -- fgait4
+      else a.facing = a.dcBase + math.sin(a.dcT * 0.4) * 50 end
+    end end
     return
   end
   local keep = {}
@@ -243,6 +286,7 @@ function M.yard(f)
         local c, sn = math.cos(r) * sc, math.sin(r) * sc
         return { c, 0, sn, self.x, 0, sc, 0, self.y, -sn, 0, c, self.z, 0, 0, 0, 1 }
       end
+      if M.STROLL then local okG, h = pcall(function() return require("src.colosseum.follow.FollowWild").attach(a, s.mon.species) end); a.dcGait = okG and h or nil end -- fgait4: the followers' walk
       a.radius, a.dcYard, a.dcBase = 7, i, pen[3] -- (no `plus` record: PlusField would not keep it, the press-A talk ignores it)
       f.npcs[#f.npcs + 1] = a
       M.stats.yard = M.stats.yard + 1

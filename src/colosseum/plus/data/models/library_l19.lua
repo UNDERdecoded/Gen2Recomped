@@ -4,9 +4,9 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_crystal_spine", file = "models/lib_crystal_spine.glb", title = "LIB-L19: Fault crystal spine (violet quartz)" },
-    { id = "lib_crystal_cluster", file = "models/lib_crystal_cluster.glb", title = "LIB-L19: Crystal cluster" },
-    { id = "lib_dragon_spine", file = "models/lib_dragon_spine.glb", title = "LIB-L19: The DRAGON'S SPINE (fossil vertebrae arch)" },
-    { id = "lib_roost_nest", file = "models/lib_roost_nest.glb", title = "LIB-L19: Dragon roost (rock slabs and branches)" },
+    { id = "lib_crystal_spine", file = "models/lib_crystal_spine_cpm5.glb", title = "LIB-L19: Fault crystal spine (violet quartz)" }, -- cpmodel5
+    { id = "lib_crystal_cluster", file = "models/lib_crystal_cluster_cpm5.glb", title = "LIB-L19: Crystal cluster" }, -- cpmodel5
+    { id = "lib_dragon_spine", file = "models/lib_dragon_spine_cpm4.glb", title = "LIB-L19: The DRAGON'S SPINE (fossil vertebrae arch)" }, -- cpmodel4
+    { id = "lib_roost_nest", file = "models/lib_roost_nest_cpm4.glb", title = "LIB-L19: Dragon roost (rock slabs and branches)" }, -- cpmodel4
   },
 }

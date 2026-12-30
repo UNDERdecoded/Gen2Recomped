@@ -93,6 +93,7 @@ end
 -- pieces RELATIVE TO THE PLOT CENTRE; capped at MAX2 characters (the hub's baseMax). Still nothing personal in it.
 M.MAX2 = 32000
 M.TAG2 = "OB2"
+M.SEAT3 = true -- obuild3 (OUTPOST-BUILD-2's leftover: a partner saw snapped kit pieces on the bumpy ground): the snapped heights travel with the base
 function M.encode2(room, base)
   if not (base and type(room) == "string") then return nil end
   local S = require("src.colosseum.plus.outpost.OutpostState")
@@ -106,12 +107,19 @@ function M.encode2(room, base)
       for _, k in ipairs({ "rx", "ry", "rz" }) do local v = r2((t[k] or 0) % 360); if v ~= 0 then q[k] = v end end
       for _, k in ipairs({ "sx", "sy", "sz" }) do local v = r2(t[k] or 1); if v ~= 1 then q[k] = v end end
       q.mat, q.col, q.mx = p.mat, p.col, p.mx and true or nil
+      if D.BUILD[p.b].statue and tonumber(p.sp) then q.sp, q.sh = floor(tonumber(p.sp)), p.sh and true or nil end -- cpstat2: a statue's species index + purified flag (nothing personal)
       bp.pieces[#bp.pieces + 1] = q
+      if M.SEAT3 and p.seatY and not p.dy then bp.seats = bp.seats or {}; bp.seats[#bp.pieces] = p.seatY end -- obuild3: a snapped kit piece's level (OutpostBlueprint.SEAT_GROUP; an older client skips it)
     end
   end
   local code, why = Lib.shareCode(bp)
   if not code then return nil, why end
   local out = ("%s|%s|%d|%d|%s"):format(M.TAG2, (room:gsub("^plus:", "")), floor(base.x), floor(base.z), code)
+  if #out > M.MAX2 and bp.seats then -- obuild3: a base only just under the cap: better seen without the heights than not at all
+    bp.seats = nil
+    code = Lib.shareCode(bp)
+    out = code and ("%s|%s|%d|%d|%s"):format(M.TAG2, (room:gsub("^plus:", "")), floor(base.x), floor(base.z), code) or out
+  end
   if #out > M.MAX2 then return nil, "long" end
   return out, #bp.pieces
 end
@@ -126,6 +134,8 @@ function M.decode2(s)
   local base = { room = "plus:" .. room, x = cx, z = cz, pieces = {}, v2 = true }
   for i, q in ipairs(bp.pieces) do
     local p = { n = i, b = q.b, x = cx + q.x, z = cz + q.z, dy = q.dy, y = q.y, rx = q.rx, rz = q.rz, sx = q.sx, sy = q.sy, sz = q.sz, mat = q.mat, col = q.col, mx = q.mx }
+    p.sp, p.sh = q.sp, q.sh -- cpstat2
+    if not p.dy and bp.seats then p.seatY = bp.seats[i] end -- obuild3
     local ry = (q.ry or 0) % 360
     if ry % 90 == 0 then p.r = floor(ry / 90) % 4 else p.ry = ry end
     base.pieces[#base.pieces + 1] = p

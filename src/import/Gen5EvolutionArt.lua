@@ -80,6 +80,45 @@ function E.build(x)
       out.model = packed
     end
   end
+  -- -- g5evo2: the model's three animations, as the boat cutscene keeps them
+  -- (Gen4BoatCutsceneArt): m9 BTA = both streak textures' V scroll (looped
+  -- +1 a frame), m6 BCA = the climax (pasted01 grows and rises), m7 BMA = the
+  -- climax's alphas (the streaks fade out, the inner white cylinder in).
+  -- -- g5evo3: shipped -- RomImporter's Black / White revision carries
+  -- gen5-evolution-anim-v1, so every BW cache re-imports once and gains
+  -- `anims`. An older cache simply has no `anims` and Gen5EvolutionState
+  -- draws the rest pose (orange model, no crash).
+  if E.ANIMS_ON and out.model then out.anims = E.anims(arc) end
+  return out
+end
+
+-- -- g5evo2: G5EVO2_IMPORT=0 leaves the animations out (the cache as before)
+E.ANIMS_ON = (os.getenv and os.getenv("G5EVO2_IMPORT")) ~= "0"
+E.BTA, E.BCA, E.BMA = 9, 6, 7
+
+function E.anims(arc)
+  local okA, Anim = pcall(require, "src.import.Gen4Anim")
+  if not okA then return nil end
+  local out = { records = {} }
+  for _, m in ipairs({ E.BTA, E.BCA, E.BMA }) do
+    local data = arc:get(m)
+    local parsed = data and Anim.parse(data)
+    local animation = parsed and parsed.animations and parsed.animations[1]
+    if animation then
+      local frames = math.max(1, tonumber(animation.frames) or 1)
+      if parsed.kind == "BCA0" then
+        local motion = { frames = frames, tracks = {} }
+        for _, joint in ipairs(Anim.jointMatrices(data, animation) or {}) do
+          motion.tracks[joint.index] = Anim.packTrack(joint.track)
+        end
+        out.motion = motion
+      elseif parsed.kind == "BTA0" then
+        out.records[#out.records + 1] = { kind = "BTA0", frames = frames, srt = Anim.textureSrt(data, animation) }
+      elseif parsed.kind == "BMA0" then
+        out.records[#out.records + 1] = { kind = "BMA0", frames = frames, colour = Anim.materialColour(data, animation) }
+      end
+    end
+  end
   return out
 end
 

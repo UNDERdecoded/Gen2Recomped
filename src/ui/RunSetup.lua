@@ -232,7 +232,7 @@ function RunSetup:draw()
     local y = L.top + 5 + (i - 1) * L.rowH
     local locked = self:locked(r.key)
     local color = locked and C.dim or C.ink
-    if i == self.index then style:text(">", L.margin - 2, y, C.ink) end
+    if i == self.index then style:cursor(L.margin - 2, y, C.ink) end -- coordfix i419
     style:text(r.label, L.margin + 6, y, color)
     if ROW_KEYS[r.key] or r.key == "randomizer" then
       local v = self:value(r.key)

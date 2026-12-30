@@ -45,7 +45,7 @@ return {
       sink = 6,
       lumps = { { x = -176, z = 0, r = 12, h = 16 }, { x = 176, z = -20, r = 12, h = 16 } },
     },
-    polish = { doorways = { { x = 0, z = -262, y = 0, f = 0, kind = "door", w = 22, h = 28, depth = 4, jamb = 5 } }, -- polishD doorways (polish/DoorwayB): the lab door's frame round the game's door panel
+    polish = { doorways = { { x = 0, z = -262, y = 0, f = 0, kind = "door", w = 22, h = 28, depth = 12, jamb = 5 } }, -- cpdoor1: depth 12 (was 4: behind the wall face) -- polishD doorways (polish/DoorwayB): the lab door's frame round the game's door panel
       
       faces = { inset = 5, peaks = 22, tint = { 196, 150, 126 } }, scree = { n = 1.6, r = 6, h = 5 },
       patches = { { x = -100, z = -120, r = 30, s = "ash", tint = { 150, 118, 96 } }, { x = 110, z = -120, r = 30, s = "ash", tint = { 150, 118, 96 } } },

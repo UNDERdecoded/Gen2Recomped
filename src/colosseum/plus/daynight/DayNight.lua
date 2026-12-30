@@ -51,7 +51,7 @@ function M.apply(c)
       d.props = d.props or {}
       d.props[#d.props + 1] = { id = "dn_closed_" .. s.npc, piece = "signage.chalkboard", x = e.x, y = e.y or 0, z = e.z, f = e.f or 0, scale = 0.45, solid = false, when = closed }
       d.triggers = d.triggers or {}
-      d.triggers[#d.triggers + 1] = { id = "dn_closed_t_" .. s.npc, x = e.x, y = e.y or 0, z = e.z, w = 16, d = 26, h = 40, script = "dn.shop_closed", when = closed,
+      d.triggers[#d.triggers + 1] = { id = "dn_closed_t_" .. s.npc, x = e.x, y = e.y or 0, z = e.z, w = 16, d = 46, h = 40, script = "dn.shop_closed", when = closed, -- cpmap5: d 46 (was 26: the deep counters of DRIFTWOOD, HOLLOWMERE and the canal shop kept Wes 8 u short of the CLOSED board)
         uxHint = { icon = "clue" } }
       M.stats.shops = M.stats.shops + 1; n = n + 1; mark(s.room, d)
     end

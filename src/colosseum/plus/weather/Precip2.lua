@@ -171,8 +171,22 @@ end
 
 -- one frame. o = { kind, k (0..1 strength), cx, cy, cz (the box centre: camera target), dt, sample(x, z), water(x, z),
 -- wind = { x, z, strength }, quality }
+-- cpfxp1: the second look (weather/PrecipGpu: the drops on the graphics chip, hits, a bolt); CPU = true: this file's first one
+M.CPU = false
+function M.gpu()
+  if M.CPU or not (love and love.graphics and love.graphics.newMesh) then return nil end
+  local ok, G = pcall(require, "src.colosseum.plus.weather.PrecipGpu")
+  return ok and G.on() and G or nil
+end
 function M.update(P, o)
   if M.OFF then return end
+  do local G = M.gpu(); if G then -- cpfxp1
+    local tg = love.timer.getTime()
+    G.update(P, o)
+    if #P.parts > 0 then P.parts, P.fx = {}, {} end
+    M.stats.drops, M.stats.ms = P.nSpots or 0, (love.timer.getTime() - tg) * 1000
+    return
+  end end
   local t0 = love and love.timer and love.timer.getTime() or os.clock()
   local kind, k, dt = o.kind, o.k or 0, math.min(o.dt or 0, 1 / 20)
   P.t = P.t + dt
@@ -251,6 +265,7 @@ end
 -- ---- drawing (inside the road's 3D pass) ----------------------------------------------------------------------------
 -- o = { vp, view, flipY, light, k, wind, eye }
 function M.draw(P, o)
+  if not M.OFF then local G = M.gpu(); if G then return G.draw(P, o) end end -- cpfxp1
   if M.OFF or not P.kind or (#P.parts == 0 and #P.fx == 0) then return 0 end
   local g = love.graphics
   if not atlas then atlas = M.makeAtlas() end

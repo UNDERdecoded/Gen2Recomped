@@ -50,9 +50,13 @@ function M.buildWell(w)
     local yTop = top - (top - bot) * i / (n + 1)
     if (w.axis or "x") == "x" then
       local sx = x1 - (x1 - x0) * (i - 0.5) / (n + 1)
+      -- user bug 2026-12-27 "stairs ... pointed at the wall": `fromLow` starts the flight at the low-x (room) edge and
+      -- descends toward the high-x side, so the top step meets the floor you walk off instead of the outer wall
+      if w.fromLow then sx = x0 + (x1 - x0) * (i - 0.5) / (n + 1) end -- coordfix stairs
       RG.box(B, fr, sx, cz, bot, yTop, (x1 - x0) / (2 * (n + 1)), hd * 0.8, STEP, 0)
     else
       local sz = z1 - (z1 - z0) * (i - 0.5) / (n + 1)
+      if w.fromLow then sz = z0 + (z1 - z0) * (i - 0.5) / (n + 1) end -- coordfix stairs
       RG.box(B, fr, cx, sz, bot, yTop, hw * 0.8, (z1 - z0) / (2 * (n + 1)), STEP, 0)
     end
   end
@@ -64,6 +68,7 @@ function M.buildWell(w)
 end
 
 function M.build(spec)
+  if spec.flight then return require("src.colosseum.plus.prologue.P1Stairs").build(spec.flight) end -- cpstair1: a proper flight (up or down) in place of the well's boxes
   if spec.kind == "well" then return M.buildWell(spec) end
   if spec.kind == "none" then return nil end -- (polish13: only an `around`)
   local K = M.KINDS[spec.kind or "dark"] or M.KINDS.dark
@@ -100,6 +105,7 @@ function M.tick(f)
   local spec = def and def.backdrop
   local room = f and f.room
   if not (spec and room) then return false end
+  if spec.flight then pcall(require("src.colosseum.plus.prologue.P1Stairs").keep, f, spec.flight) end -- cpstair1: an old save under the new steps
   -- polish13 (audit e VOID, p1_lounge: 62 % of the zoomed-out frame was the clear colour): `around` = a second backdrop
   -- drawn with the first (a "well" room still gets the dark ground and ring round it); "auto" = the disc collision's
   -- floor box (f.coll.floorMin / floorMax; retried each tick until the collision is up)

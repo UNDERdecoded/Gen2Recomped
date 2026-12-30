@@ -14,11 +14,19 @@ It ships with the mod: do not move it under `generated/` or `tools/`, which
 
 1. `vtree.build_tree(rom, recipe, tree)`: the generators' input tree, in
    memory (`Tree.lua`). 2724 files, about 0.1 s.
+   Then `Bake.apply_options(tree, rom, opts)` (e3ds5): with
+   `opts.evergrande == "e3ds"` (the EVER GRANDE: EMERALD 3DS option) the
+   added content of `recipes/added.vtree` (`added.lua`: 13 tileset files
+   extended / empty palettes filled, each original checked by size + CRC);
+   `"retail"` (default) leaves the tree as the ROM has it. With `opts.rev`
+   other than 3a1afea, Mauville Gym's two gate frames are found in the ROM
+   (`added.electric_gates`). 0.05 s.
 2. `Bake.install_assets(tree, fetch)`: the generator assets (below) into
    `tree/3ds_port/...`.
 3. The steps of `emerald3ds_builder/voxel.py` STEPS, in order:
-   `gen_voxel_regions`, `gen_voxel_sign_masks`, `gen_voxel_relief`,
-   `gen_voxel_buildings`. `gen_intro_margins` is skipped (not voxel data).
+   `gen_voxel_regions`, `gen_voxel_sign_masks`, `gen_voxel_buildings`,
+   `gen_voxel_relief` (3410f93's order; 3a1afea ran the relief before the
+   buildings -- e3dsint1). `gen_intro_margins` is skipped (not voxel data).
    Each step runs in a fresh `Session` (one Python process; see below) and
    writes `tree/3ds_port/romfs/voxel/<name>.bin`.
 4. `Bake.layouts_lua(tree)`: `layouts.lua` from `data/layouts/layouts.json`
@@ -68,6 +76,7 @@ thread reports (no estimate in between).
 | `recipe.lua` | recipe.py: ops C/F/L/Z/R, patches, GBA LZ77, CRC-32 | done |
 | `vtree.lua` | vtree.py: inputs, layouts.json, map.json, the three headers | done, tree identical |
 | `recipes/<code>.vtree` | the recipe's voxel part, zlib JSON (BPEE/BPES/BPEF/BPEI) | done |
+| `recipes/added.vtree`, `added.lua` | Emerald 3DS 3410f93 patches 0097-0099's voxel inputs (gen_recipe voxel_inputs rules: original from the ROM + tail; empty palette slots), zlib JSON `e3ds-added-1`, ops B (original) / L (Zallax's bytes); gate-frame finder (e3ds5) | done, tree identical to the patches (git blob ids) |
 | `json.lua` | CPython-compatible json (decode keeps key order; encode = `json.dumps(indent=2)`) | done |
 | `py.lua` | Python semantics: round, hypot, sorted, max, struct, dict, class, key | done, tested |
 | `Image.lua` | the Pillow subset (+ ImageChops, ImageFilter, PNG decode) | done, tested vs Pillow |
@@ -86,6 +95,61 @@ thread reports (no estimate in between).
 | `gen_voxel_buildings.lua` (+ `_2`, `_3` installers: py 1-1746, 1747-2551, 2552-4417) | gen_voxel_buildings.py (no preview/verify/lint) | done, buildings.bin byte-identical (JIT on and off) |
 | `voxel_building_specs.lua` (+ `_2`, `_3` installers: py 1-2393, 2394-5129, 5130-7515) | voxel_building_specs.py | done |
 | `voxel_bridge.lua`, `voxel_night.lua` | voxel_bridge.py (no main), voxel_night.py | done; `voxel_bridge.PySet` emulates CPython 3.12 set order |
+| `voxel_windows.lua`, `voxel_fence.lua`, `voxel_cable.lua`, `voxel_fortree.lua`, `voxel_floor.lua`, `voxel_image.lua`, `reliefbin.lua` | the 3410f93 modules of the same names (e3ds3; `reliefbin` reads bytes, not a path; no `voxel_cache`: a disk cache, speed only) | ported, value-identical to the Python on the user's ROM (kit e3ds3 compare, JIT on and off); not called by the 3a1afea generators yet |
+
+**Moving to 3410f93 (e3ds3).** `Session.new(tree, {rev = "3410f93"})` sets
+`S.rev` / `S.v2`; a ported change that alters what the 3a1afea code makes
+branches on `S.v2` (voxel_building's railing rule, voxel_night's glass found
+by voxel_windows), so the shipping bake
+(no `rev`) stays byte-identical until every generator is ported and
+`Bake.ASSET_COMMIT` / `TREE_COMMIT` and the bake version move together.
+Additions that are no-ops for 3a1afea callers (PlanPrism `art` /
+`repeat_up` / `side_repeat`, Card `span`, Ribbon, Banded,
+Raster:draw_ground_tile) are not gated. Upstream quirks are kept: the cable
+pole's shadow reads `h` late (voxel_cable's `H`).
+
+<!-- e3ds4 -->
+**Second batch (e3ds4).** Gated on `S.v2` and value-identical to the 3410f93
+Python on the user's ROM (kit e3ds3, `unit_e3ds4`): voxel_props' 15 new
+objects (Fallarbor rocks, cave rocks with `cut_floor`, Frontier flags),
+voxel_relief_fixes' tail tables (`EDGE` edge fills, `UNDR`, `OPEN`), edge
+rows, open-air list, the Route 111 twin and the piece-on-a-ledge rule,
+voxel_cells' `TREES`, `rock_pixels` (alias colours), corner and fence-end
+post rules, and gen_voxel_relief's Mossdeep / Route 126 alias sets.
+voxel_bridge's 3410f93 changes are speed only (nothing to port). Not yet:
+voxel_props' `beam_cells` / `beam_decks` (need the specs' `components`),
+voxel_building_specs, gen_voxel_buildings, voxel_terraces, gen_voxel_relief.
+`lib/Data.lua` already reads what those will write: buildings.bin VXB9
+(conditions, spans, the `ANIM` trailer), relief.bin's
+`EDGE`/`UNDR`/`OPEN`/`UPRT`/`STEP` tables and windowlights.bin (VXW1);
+VXB8 bakes still load. 3410f93 also reads two ROM files the v0.4.0
+recipes do not list (Mauville Gym's electric-gate frames,
+tools/vtree_manifest.py `ANIM_FRAMES`): the recipes must be redone from
+the v0.6.1 release (same scripts as 3410f93) before the pins can move.
+
+<!-- e3dsint1 -->
+**Switched on (e3dsint1).** Every generator is ported (e3ds5-e3ds9,
+e3dsrel1, e3dsterr2) and `Bake.REV = "3410f93"` is the shipping path:
+`Bake.run` passes the rev to every Session, `Bake.ASSET_COMMIT` (=
+`Bake.asset_commit(rev)`, `relief_fixes.json` + `voxel_regions.h`) moved
+with it, the gate frames come from the ROM (`added.electric_gates`, no new
+recipe needed), and the steps run in 3410f93's order (`Bake.steps_for`:
+regions, signposts, buildings, relief -- voxel.py `AFTER`: the relief reads
+buildings.bin through `voxel_terraces.modelled`). A streamed buildings.bin
+leaves the tree, so Bake.run keeps its head (header to heights,
+`Bake.buildings_head_size`, all `read_buildings` reads) and puts that back
+for the relief. windowlights.bin is emitted beside it; `BakeJob.VERSION`
+went 1 -> 2 and `OUTPUTS` gained it. `opts.rev = "3a1afea"` still runs the
+old commit (old order, old assets) for checks. Checked end to end in kit
+e3ds3 (`tools/pyint1.ps1` + `lua_test/unit_int1.lua`): the streamed
+Bake.run on the user's ROM against Emerald 3DS's own 3410f93 Python chain,
+byte-identical buildings.bin, windowlights.bin and relief.bin for EVER
+GRANDE RETAIL and EMERALD 3DS (the Python's terrace marks that name the
+added maps' layouts, absent from layouts.json, are dropped on both sides).
+The renderer (`Data.lua`, `Builder.lua`) draws a VXB9 placement only while
+its condition holds (voxel_building.c `PlacementLive`) and hangs span
+models between their two cells; windowlights / UPRT / STEP are read but
+not drawn yet (no night lighting, no leant camera).
 
 One Lua module per Python module, same name, same function and class names.
 
@@ -270,8 +334,10 @@ HEAD, 3a1afea3409e44715d5b3a36dde6d4410b587341), from
 * `3ds_port/src/voxel/voxel_regions.h` (2 KB): the `VOXEL_ROLE_*` numbers.
 
 (`interior_lint_allow.toml` is only read by the building generator's lint,
-which `--output` does not run.) The six tree PNGs the mod draws are listed in
-`Bake.TREES` at `Bake.TREE_COMMIT` (bake.py's pin).
+which `--output` does not run.) The 35 tree PNGs the mod draws (3410f93's
+gen_voxel_trees.py SOURCES, lib/TreeArt.lua) are listed in `Bake.TREES` at
+`Bake.TREE_COMMIT`; a stamp that differs only by the old b198c08 tree pin
+fetches the pictures alone (BakeJob "trees", BakeThread `treesOnly`). <!-- e3ds12 -->
 
 `Bake.fetcher{http = fn(url) -> bytes, cache_read = fn(key), cache_write =
 fn(key, bytes)}` builds the fetch function: cache first (key
@@ -429,9 +495,10 @@ Lua shapes; the important ones:
 `gen_voxel_relief*.lua` / `voxel_terraces*.lua` and in
 `scratch_claude/e3ds_port/relief/PLAN.md` (positions are `pyx.xy` numbers,
 dicts `pyx.odict`, sets `pyx.xyset`/`pyx.set` wherever CPython's order can
-show). The golden relief ran before buildings.bin existed, so
-`voxel_terraces.modelled` finds no buildings.bin and returns {}; keep the
-step order (relief before buildings) or the output changes. Unit tests:
+show). The golden (3a1afea) relief ran before buildings.bin existed, so
+`voxel_terraces.modelled` finds no buildings.bin and returns {}; for
+`opts.rev = "3a1afea"` keep that step order or the output changes (3410f93
+runs the buildings first: see "Switched on" above -- e3dsint1). Unit tests:
 `unit_pyx.lua`, `unit_relief_found.lua`, `unit_relief_ra/rb/ta/tb/tc.lua`
 (replaying recordings under `e3ds_port/relief/`). No shared core file was
 changed for phase 2 (relief). The original notes:

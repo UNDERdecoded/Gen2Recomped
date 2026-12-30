@@ -67,6 +67,10 @@ M.ONCE20 = not (os.getenv and os.getenv("XD20ONCE") == "0")
 -- STABLE20 (sys.stable20, ParticleDraw1 opt-in): ties keep the system's order (spawn order: rows 8 / 9 first - RECONSTRUCTED
 -- that spawn order stands in for the emitter order). XD20STABLE=0 = before.
 M.STABLE20 = not (os.getenv and os.getenv("XD20STABLE") == "0")
+-- xdopen24 (probe): XD24NOZ="shipsphere,tractorbeam_rel" = those banks drawn with no depth compare (Ptcl12.drawVp noz24) - Dolphin draws
+-- scene 12's gold streaks + rainbow ring over the hull's near side, which a per-vertex / per-quad depth test hides.
+M.NOZ24 = nil
+do local nz = os.getenv and os.getenv("XD24NOZ"); if nz and nz ~= "" then M.NOZ24 = {}; for w in nz:gmatch("[%w_]+") do M.NOZ24[w] = true end end end
 M.stats = { started = 0, drawn = 0, steps = 0, missing = 0 }
 M.MAX_STEPS = 8
 M.KEY = "xd39o7/"
@@ -165,9 +169,12 @@ function M.start(s, recv, ref, joint)
   local sys = X.new(b, groups, { id = r.id }, 1e9)
   sys.bank40 = "xd39o7:" .. name
   sys.full13 = true -- xd39o13: the billboard width is the half-extent (Xd18Ptcl.FULL13, FROM CODE 0x8012EE9C)
+  sys.open21 = true -- xd39o21: the opening's banks take the TEV code rule (Xd18Ptcl.TEV21: colour x1, CLR1 only with row flag 0x02000000)
+  do local okM, M30 = pcall(require, "src.xd.Xd40Mesh30"); if okM and M30.OPEN22 then pcall(M30.install) end end -- xdopen22: the type-2 mesh rows' draw hook (installed by Xd17Battle only before)
   sys.mirror = {} -- xd39o9: quarter pictures drawn mirrored on both axes (as Xd18Battle's)
   for gi, g in ipairs(groups or {}) do if g.quarter then sys.mirror[gi - 1] = 3 end end -- xd39o9
   if M.STABLE20 then sys.stable20 = true end -- xd39o20: equal-depth parts keep the bank's row order (ParticleDraw1 opt-in)
+  if M.STABLE20 and M.CTX26 then sys.ctx26 = M.ctx26 end -- xdopen26: the GS context order first (ParticleDraw1 opt-in, see M.CTX26)
   if M.UV17 and X.UVMIR18 ~= false then sys.uvMirror18 = true end -- xd39o17: each row's own uv range + wrap bits (Xd18Ptcl.uvMirror18 / mirrorFor18)
   if not sys:generator(0) then return false end
   s.xd39p = s.xd39p or {}
@@ -226,7 +233,43 @@ local flatMesh
 -- the error ~1/N^2): close to GX's per-pixel perspective. Battle flat16 quads too. XD18PERSP=0 = before.
 M.PERSP18 = not (os.getenv and os.getenv("XD18PERSP") == "0")
 M.PERSP18_N = 8
-function M.flatDraw(g, e, p, img, mir, fs, ft, project, world16)
+-- xdopen25, FROM CODE (the 3.2 draw path traced: the billboard draw 0x8012E14C sets NO z mode; the particle pass's z state is
+-- 0x80138C4C's (compare on, LESS, no update: GX cache +0x165C / +0x1660 / +0x1658, set once per frame 0x8013A164 and after each
+-- non-0x40 mesh row 0x80134BC0); only class 0x803FC328 (generator type 3, none in the opening banks) turns the compare off) +
+-- THE HARDWARE RULE (GX compares each pixel's own Z): a FLAT quad (no flag 0x200: shipsphere's rainbow ring rows, the gold ray
+-- streaks) is depth-tested per pixel, but the port drew the whole quad at its CENTRE's depth (Ptcl12.drawVp's per-call pz) - the
+-- ring's centre sits inside the hull, so the whole ring hid behind the hull's near side where Dolphin (N1210-1250) draws its near
+-- half over the hull. VD25 = the flat quad's grid points each carry their own clip depth (VertexDepth, as Xd40Mesh30.VDEPTH24) -
+-- the "per-row z-off" OPENING-24 probed was this per-vertex depth. Opening banks (and battle flat16 quads only with
+-- XD25VDB=1, not checked vs Dolphin). XD25VD=0 = before (one depth per quad).
+M.VD25 = not (os.getenv and os.getenv("XD25VD") == "0")
+M.VD25B = os.getenv and os.getenv("XD25VDB") == "1"
+M.FORMAT25 = { { "VertexPosition", "float", 2 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "byte", 4 }, { "VertexDepth", "float", 1 } }
+local vdEnv25
+function M.vdEnvShader25() -- xdopen25: Ptcl12's PRIM / ENV pixel mix with the per-vertex depth
+  if vdEnv25 ~= nil then return vdEnv25 or nil end
+  local ok, sh = pcall(love.graphics.newShader, [[
+#ifdef VERTEX
+attribute float VertexDepth;
+vec4 position(mat4 transform_projection, vec4 vertex_position) {
+  vec4 p = transform_projection * vertex_position;
+]] .. require("src.xd.Xd40Mesh30").depthLine28() .. [[ // xdopen28: near side unclamped (Xd40Mesh30.NEAR28; was clamp(VertexDepth, -1.0, 1.0))
+  return p;
+}
+#endif
+#ifdef PIXEL
+uniform vec4 envColour;
+vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen) {
+  vec4 t = Texel(tex, uv);
+  return vec4(mix(envColour.rgb, colour.rgb, t.rgb), mix(envColour.a, colour.a, t.a));
+}
+#endif
+]])
+  vdEnv25 = ok and sh or false
+  if not ok then M.stats.vdErr25 = tostring(sh) end
+  return vdEnv25 or nil
+end
+function M.flatDraw(g, e, p, img, mir, fs, ft, project, world16, penv)
   local f = p.flat14
   if world16 then local pr = project; project = function(px, py, pz) return pr(world16({ x = px, y = py, z = pz })) end end -- xd40b16: battle - the corners through SeqPlayer1's system -> world map (anchor, turn, size class)
   local x, y, z = p.x, p.y, p.z
@@ -236,15 +279,17 @@ function M.flatDraw(g, e, p, img, mir, fs, ft, project, world16)
   local u0, uw = 0, (q and mir % 2 == 1) and 2 or 1
   local v0, vh = (q and mir >= 2 and mir < 4) and 1 or 0, (q and mir >= 2) and 2 or 1 -- xd40b18: mir 6 / 7 = T 0..2 (Xd18Ptcl.uvMirror18)
   if fs and fs < 0 then u0, uw = u0 + uw, -uw end
+  local vd25 = M.VD25 and PD.vdepth24 and (not world16 or M.VD25B) or nil -- xdopen25: the depth-tested pass is on (Ptcl12.drawVp)
   if M.PERSP18 then -- xd39o18: an N x N grid of projected points (see M.PERSP18)
     local N, pts = M.PERSP18_N, {}
     for i = 0, N do
       local a = -1 + 2 * i / N
       for j = 0, N do
         local b = -1 + 2 * j / N
-        local sx, sy = project(x + a * f[1] + b * f[4], y + a * f[2] + b * f[5], z + a * f[3] + b * f[6])
+        local sx, sy, _w25, nz25 = project(x + a * f[1] + b * f[4], y + a * f[2] + b * f[5], z + a * f[3] + b * f[6]) -- xdopen25: + the point's own depth
         if not sx then pts = nil; break end
-        pts[i * (N + 1) + j + 1] = { sx - e.sx, sy - e.sy, u0 + (a + 1) / 2 * uw, v0 + (1 - b) / 2 * vh, 1, 1, 1, 1 }
+        if not nz25 then vd25 = nil end -- xdopen25
+        pts[i * (N + 1) + j + 1] = { sx - e.sx, sy - e.sy, u0 + (a + 1) / 2 * uw, v0 + (1 - b) / 2 * vh, 1, 1, 1, 1, nz25 or 0 } -- xdopen25: + depth (FORMAT25 only)
       end
       if not pts then break end
     end
@@ -255,6 +300,37 @@ function M.flatDraw(g, e, p, img, mir, fs, ft, project, world16)
         tri[#tri + 1] = p00; tri[#tri + 1] = p10; tri[#tri + 1] = p11
         tri[#tri + 1] = p00; tri[#tri + 1] = p11; tri[#tri + 1] = p01
       end end
+      if vd25 then -- xdopen25: each grid point at its own depth (M.VD25)
+        local sh
+        if penv then
+          sh = M.vdEnvShader25()
+          if sh then
+            local c = require("src.colosseum.Ps35").lerpCol(p.env, p.envT, p.envN, p.envR)
+            if c then pcall(sh.send, sh, "envColour", { c[1] / 255, c[2] / 255, c[3] / 255, c[4] / 255 }) else sh = nil end
+          end
+        else
+          sh = require("src.xd.Xd40Mesh30").vdepthShader24()
+        end
+        if sh then
+          if not M._gridMesh25 or M._gridN25 ~= N then
+            local ok, m = pcall(love.graphics.newMesh, M.FORMAT25, tri, "triangles", "stream")
+            if ok then M._gridMesh25, M._gridN25 = m, N end
+          else
+            M._gridMesh25:setVertices(tri)
+          end
+          if M._gridMesh25 and M._gridN25 == N then
+            local prev = g.getShader()
+            M._gridMesh25:setTexture(img)
+            g.setShader(sh)
+            g.draw(M._gridMesh25, e.sx, e.sy)
+            g.setShader(prev)
+            if q then img:setWrap("clamp", "clamp") end
+            M.stats.flat = (M.stats.flat or 0) + 1
+            M.stats.vd25 = (M.stats.vd25 or 0) + 1
+            return true
+          end
+        end
+      end
       if not M._gridMesh or M._gridN ~= N then
         local ok, m = pcall(love.graphics.newMesh, tri, "triangles", "stream")
         if ok then M._gridMesh, M._gridN = m, N end
@@ -290,17 +366,55 @@ function M.flatDraw(g, e, p, img, mir, fs, ft, project, world16)
   M.stats.flat = (M.stats.flat or 0) + 1
   return true
 end
+-- xdopen26, FROM CODE: the GS render contexts are built from 0x1C-byte tables (0x802B7F5C; tables r13-0x7E20/-0x7E1C/-0x7E18/
+-- -0x7E14 = kinds {2} / {0,2,4,6,7} / {0..7} / {0,auto,2,4,6,7}); each new context is linked after the previous (0x802AA1C4 mode 2),
+-- so the contexts draw in kind order, and every kind-4 record clears Z first (+0xE -> ctx flag 0x100 -> 0x802A8D28's clear).
+-- CTX26: a billboard part sorts by the lowest context kind its row draws in before depth - the kind-4 rings / tractor beam
+-- draw after every kind-2 row (glare 9, alpha-blended rows 8 / 9 no longer over the additive rings). XD26CTX=0 = before.
+M.CTX26 = not (os.getenv and os.getenv("XD26CTX") == "0")
+function M.ctx26(p) -- (pure) a part's render-context order key: the lowest kind in p.lay25 (Xd18Ptcl.layers25), 2 (main 3D) if none
+  local L = p and p.lay25
+  if not L then return 2 end
+  for k = 0, 5 do if L[k] then return k end end
+  return 2
+end
+-- xdopen25: a billboard drawn only in the kind-4 render context (Xd18Ptcl.layers25) has no scene depth: drawn with the depth
+-- compare off inside the depth-tested pass; the next other billboard turns it back on (the pass's push / pop restores it after).
+-- xdopen29: THE COMPARE LEAKED. CTX26 sorts the kind-4 billboards LAST, so the system's type-2 meshes (ParticleDraw1's meshHook30,
+-- right after the billboards) inherited "always": scene 12's gold disc (shipsphere rows 0x3E8 / 0x440, kind 2) drew over the
+-- hull even at depth 0.9999 (OPENING-28's Z28) while the hull WAS in the depth buffer (kit probe DEPTH29, pshots o29a). And
+-- _sw25 outlived the pop, so the next system's first kind-4 billboard kept the compare on. FROM CODE (0x80138C4C: compare on,
+-- set once per frame and again after each non-0x40 mesh row 0x80134BC0): Xd40Mesh30.draw turns the compare back on (reset29)
+-- and a stale _sw25 is dropped here. XD29SW=0 = before.
+M.SW29 = not (os.getenv and os.getenv("XD29SW") == "0")
+function M.reset29(g) -- xdopen29: the depth compare back on before the mesh rows (a kind-4 billboard left it off)
+  if M.SW29 and M._sw25 then g.setDepthMode("lequal", false); M._sw25 = nil; M.stats.reset29 = (M.stats.reset29 or 0) + 1 end
+end
+function M.partHook25(g, p)
+  local PD = package.loaded["src.colosseum.battle.fx.ParticleDraw1"]
+  if not (PD and PD.vdepth24) then return end
+  local L = p.lay25
+  local off = L and L[4] and not L[2]
+  if M.SW29 and M._sw25 then local okD, dm = pcall(g.getDepthMode); if okD and dm ~= "always" then M._sw25 = nil end end -- xdopen29: a flag left by the last system (its pop restored the compare) is dropped
+  if off and not M._sw25 then
+    g.setDepthMode("always", false); M._sw25 = true
+    M.stats.lay25 = (M.stats.lay25 or 0) + 1
+  elseif not off and M._sw25 then
+    g.setDepthMode("lequal", false); M._sw25 = nil
+  end
+end
 local function flatHook()
   local PD = require("src.colosseum.battle.fx.ParticleDraw1")
+  if PD.partHook25 ~= M.partHook25 then PD.partHook25 = M.partHook25 end -- xdopen25
   if M._flatHook and PD.trailHook == M._flatHook then return end
   local prev = PD.trailHook
   M._flatHook = function(g, e, p, img, mir, fs, ft, project, world, penv)
     if p.flat14 and not world then
-      local ok, r = pcall(M.flatDraw, g, e, p, img, mir, fs, ft, project)
+      local ok, r = pcall(M.flatDraw, g, e, p, img, mir, fs, ft, project, nil, penv) -- xdopen25: + penv (the PRIM / ENV shader is on)
       if ok then return r end
       M.err = tostring(r)
     elseif p.flat14 and world and p.flat16 then -- xd40b16: a battle system's flat quad (Xd18Ptcl.FLAT16)
-      local ok, r = pcall(M.flatDraw, g, e, p, img, mir, fs, ft, project, world)
+      local ok, r = pcall(M.flatDraw, g, e, p, img, mir, fs, ft, project, world, penv) -- xdopen25: + penv
       if ok then return r end
       M.err = tostring(r)
     end
@@ -318,7 +432,7 @@ local function drawn(a, vp)
   for e in pairs(a._xd39p) do
     if #e.sys.particles > 0 and #P.queue < 32 then
       local W = M.frameOf(a, e.joint)
-      P.queue[#P.queue + 1] = { st = { sys = e.sys, groups = e.groups }, vp = MM.mul4(vp, W), game = false, f = a._xd39pf }
+      P.queue[#P.queue + 1] = { st = { sys = e.sys, groups = e.groups }, vp = MM.mul4(vp, W), game = false, f = a._xd39pf, noz24 = M.NOZ24 and M.NOZ24[e.name] or nil } -- xdopen24: + noz24 (probe)
       M.stats.drawn = M.stats.drawn + #e.sys.particles
     end
   end

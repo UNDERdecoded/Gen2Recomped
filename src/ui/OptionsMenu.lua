@@ -464,7 +464,28 @@ local function buildRows(game)
       step = function(g, dir)
         local o = g.save.options
         o.videoMode = VideoMode.cycle(o.videoMode, dir)
+        -- hgfollow1: BORDERLESS releases FAITHFUL RES (an exact window size
+        -- and the full desktop cannot both hold), so no later re-apply of the
+        -- options re-locks it and shrinks the window into the corner
+        -- small1: ...and so does picking WINDOWED here. An old save can hold
+        -- FAITHFUL RES with BORDERLESS (from before the rows were exclusive);
+        -- switching that to WINDOWED used to drop fullscreen and then let the
+        -- next options re-apply re-lock a 160N x 144N window. Choosing a video
+        -- mode is choosing a normal window, so the lock goes either way.
+        local hadLock = FaithfulRes.normalize(o.faithfulRes) ~= 0
+          or FaithfulRes.wasLocked   -- small1
+        if FaithfulRes.normalize(o.faithfulRes) ~= 0 then   -- small1 (was: borderless only)
+          o.faithfulRes = 0   -- hgfollow1
+          FaithfulRes.apply(0)   -- hgfollow1
+        end
         VideoMode.apply(o.videoMode)
+        -- small1: leaving fullscreen goes back to the window's last windowed
+        -- size, which after a lock is the small locked one -- grow it back to
+        -- the normal starting size (conf.lua), never shrinking a bigger one.
+        if o.videoMode == "windowed" and hadLock then   -- small1
+          VideoMode.restoreSize()   -- small1
+          FaithfulRes.wasLocked = nil   -- small1
+        end
         return true
       end },
     -- Lock the window to an exact 160x144 multiple, so the surface IS the
@@ -478,6 +499,11 @@ local function buildRows(game)
       step = function(g, dir)
         local o = g.save.options
         o.faithfulRes = FaithfulRes.cycle(o.faithfulRes, dir)
+        -- hgfollow1: ...and a lock means a window: VIDEO MODE says so, rather
+        -- than reading BORDERLESS while the lock holds
+        if FaithfulRes.normalize(o.faithfulRes) ~= 0 and o.videoMode == "borderless" then
+          o.videoMode = "windowed"   -- hgfollow1
+        end
         FaithfulRes.apply(o.faithfulRes)
         return true
       end },
@@ -901,6 +927,7 @@ local function buildRows(game)
   end
   -- Adventure Red's conveniences, right after TEXT SPEED's neighbours (src/world/ArQol.lua)
   for i, row in ipairs(require("src.world.ArQol").optionRows()) do table.insert(rows, 1 + i, row) end
+  pcall(function() for i, row in ipairs(require("src.achievements.Gen15").optionRows(game)) do table.insert(rows, 1 + i, row) end end) -- ach1: ACHIEVEMENTS switch + list, under MY LOOK
   return rows
 end
 

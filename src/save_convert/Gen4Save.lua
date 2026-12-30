@@ -39,6 +39,7 @@ local LAYOUT = {
     daycare = 0x1654,
     boxBase = 4, boxStride = 0xFF0, currentBox = 0, boxNames = 4 + 18 * 0xFF0,
     gameIds = { platinum = 12 }, trainerFlagBase = 0x550,
+    mapObjects = 0x2858, -- savexp3: the field's saved MapObject records (posMirror = record 0's x)
   },
   hgss = {
     generalSize = 0xF628, storageOffset = 0xF700, storageSize = 0x12310, footer = 0x10,
@@ -53,6 +54,7 @@ local LAYOUT = {
     daycare = 0x15FC,
     boxBase = 0, boxStride = 0x1000, currentBox = 18 * 0x1000, boxNames = 0x12008,
     gameIds = { heartgold = 7, soulsilver = 8 }, trainerFlagBase = 0x550,
+    mapObjects = 0x2348, -- savexp3: the field's saved MapObject records (posMirror = record 0's x)
   },
 }
 Gen4Save.LAYOUT = LAYOUT
@@ -435,6 +437,82 @@ local function setLocation(buf, at, header, gx, gz, facing)
   buf:set32(at + 8, gx); buf:set32(at + 12, gz); buf:set32(at + 16, facing or 1)
 end
 
+-- -- savexp3: THE FIELD'S SAVED MAP OBJECTS. On CONTINUE the cartridge does not
+-- rebuild the field from the map's event list: it restores the MapObject
+-- records the last save wrote and then looks for the PLAYER among them. A
+-- from-scratch image left the array zero, so the player was never found and
+-- the game hung on two black screens after CONTINUE (SAVE-EXPORT-2/3,
+-- melonDS; bisected to the 80-byte record at general +0x2348 in HGSS). One
+-- record is 0x50 bytes, the same in Pt and HGSS (pokeplatinum /
+-- pokeheartgold MapObjectSave); record 0 is the player (posMirror above is
+-- its x). Fields written, each by rule:
+--   +00 u32 status   player 0x2000E431, NPC 0x0000C041: the "active, standing,
+--                    drawn" bits a fresh field leaves (what both games' own
+--                    first save holds for the player and for a standing NPC)
+--   +04 u32 status2  0
+--   +08 u8  localId  0xFF = the player; an NPC's event localId
+--   +09 u8  movement 1 = MV_PLAYER; an NPC's event movementType
+--   +0A s8  rangeX, +0B s8 rangeZ: the player -1/-1 (no wander box), NPC = event
+--   +0C s8  initial facing, +0D facing, +0E moving dir: the facing (0..3)
+--   +10 u16 map      the player 1 (as both games store it), an NPC the header id
+--   +12 u16 gfx      the player 0xC6 = the "savehero" model (Gen4HgssObjectGfx
+--                    198: picked by the trainer's gender at load), NPC = event
+--   +14 u16 trainerType, +16 u16 hiddenFlag, +18 u16 script, +1A s16 data[3]
+--   +20 s16 initX, +22 initY, +24 initZ, +26 x, +28 y, +2A z  (matrix tiles)
+--   +2C..   runtime movement state: 0 (what Pt's own first save holds)
+-- NPCs of the map the player stands on come from the cache's event list
+-- (hidden ones -- hiddenFlag set -- left out), so they are there on CONTINUE;
+-- every other map builds its objects from events as usual.
+Gen4Save.MAP_OBJECT_SIZE, Gen4Save.MAP_OBJECT_COUNT = 0x50, 64
+Gen4Save.PLAYER_STATUS, Gen4Save.NPC_STATUS = 0x2000E431, 0x0000C041
+Gen4Save.HERO_GFX = 0xC6
+local function mapObjectRecord(buf, at, r)
+  buf:fill(at, Gen4Save.MAP_OBJECT_SIZE, 0)
+  buf:set32(at, r.status); buf:set32(at + 4, 0)
+  buf:set8(at + 8, r.localId); buf:set8(at + 9, r.movement)
+  buf:set8(at + 0x0A, r.rangeX % 256); buf:set8(at + 0x0B, r.rangeZ % 256)
+  buf:set8(at + 0x0C, r.facing); buf:set8(at + 0x0D, r.facing); buf:set8(at + 0x0E, r.facing)
+  buf:set16(at + 0x10, r.map); buf:set16(at + 0x12, r.gfx)
+  buf:set16(at + 0x14, r.trainerType or 0); buf:set16(at + 0x16, r.flag or 0); buf:set16(at + 0x18, r.script or 0)
+  for i = 0, 2 do buf:set16(at + 0x1A + i * 2, ((r.data or {})[i + 1] or 0) % 65536) end
+  for i, v in ipairs({ r.x, r.y, r.z, r.x, r.y, r.z }) do buf:set16(at + 0x1E + i * 2, (tonumber(v) or 0) % 65536) end
+end
+Gen4Save.mapObjectRecord = mapObjectRecord
+
+-- the map's object events: data.gen4_map_headers[header].events -> data.gen4_events[bank].objectEvents
+local function mapObjectEvents(data, header)
+  local headers, events = data.gen4_map_headers, data.gen4_events
+  if type(headers) ~= "table" or type(events) ~= "table" then return {} end
+  local h = headers[header]
+  local bank = type(h) == "table" and events[h.events]
+  return type(bank) == "table" and bank.objectEvents or {}
+end
+Gen4Save.mapObjectEvents = mapObjectEvents
+
+local function writeMapObjects(buf, G, L, data, header, gx, gz, facing, flags)
+  if not L.mapObjects then return 0 end
+  local base = G + L.mapObjects
+  buf:fill(base, Gen4Save.MAP_OBJECT_SIZE * Gen4Save.MAP_OBJECT_COUNT, 0)
+  mapObjectRecord(buf, base, { status = Gen4Save.PLAYER_STATUS, localId = 0xFF, movement = 1, rangeX = -1, rangeZ = -1,
+    facing = facing, map = 1, gfx = Gen4Save.HERO_GFX, x = gx, y = 0, z = gz })
+  local n = 1
+  for _, o in ipairs(mapObjectEvents(data, header)) do
+    if n >= Gen4Save.MAP_OBJECT_COUNT then break end
+    local hidden = (tonumber(o.hiddenFlag) or 0) ~= 0 and (flags or {})[("FLAG_G4_%04X"):format(o.hiddenFlag)]
+    if type(o) == "table" and not hidden and o.localId then
+      mapObjectRecord(buf, base + n * Gen4Save.MAP_OBJECT_SIZE, { status = Gen4Save.NPC_STATUS,
+        localId = o.localId % 256, movement = (tonumber(o.movementType) or 0) % 256,
+        rangeX = tonumber(o.rangeX) or 0, rangeZ = tonumber(o.rangeZ) or 0,
+        facing = (tonumber(o.direction) or 0) % 4, map = header, gfx = tonumber(o.graphics) or 0,
+        trainerType = o.trainerType, flag = o.hiddenFlag, script = o.script, data = o.data,
+        x = o.x, y = math.floor((tonumber(o.y) or 0) / 16), z = o.z })
+      n = n + 1
+    end
+  end
+  return n
+end
+Gen4Save.writeMapObjects = writeMapObjects
+
 function Gen4Save.encode(save, data, template, version)
   version = version or (save and save.version)
   local family = familyOf(version)
@@ -525,12 +603,28 @@ function Gen4Save.encode(save, data, template, version)
   end
 
   -- bag: the template's order first for what is still held, then the rest
+  -- BOTH KEY FORMS (-- savexp1): an imported save keys the bag by number, but
+  -- every pickup, gift and Mart purchase in the port goes in as "ITEM_nnn"
+  -- (Gen4Commands itemKey). Only numbers were written, so an exported Pt/HGSS
+  -- save dropped every item the player got in the port. Both forms now fold
+  -- into one count; the TM/HM pocket holds 99 a slot (bag.c), the rest 999.
+  local SAVEXP1_BAGKEYS = Gen4Save.SAVEXP1_BAGKEYS ~= false -- savexp1
+  local SAVEXP2_LEFTOUT = Gen4Save.SAVEXP2_LEFTOUT ~= false -- savexp2: name what the bag can't hold
   local inv = save.inventory or {}
+  if SAVEXP1_BAGKEYS then -- savexp1
+    local merged = {}
+    for k, c in pairs(inv) do
+      local id = type(k) == "number" and k or (type(k) == "string" and tonumber(k:match("^ITEM_(%d+)$")))
+      if id and id > 0 and id < 65536 and (tonumber(c) or 0) > 0 then merged[id] = (merged[id] or 0) + tonumber(c) end
+    end
+    inv = merged
+  end
   local items = data.items or {}
   local pockets = {}
   for p = 0, 7 do pockets[p] = {} end
   local placed = {}
   local function place(id)
+    if SAVEXP1_BAGKEYS and type(id) == "string" then id = id:match("^ITEM_(%d+)$") end -- savexp1
     id = tonumber(id)
     if not id or placed[id] then return end
     local count = tonumber(inv[id]) or 0
@@ -540,7 +634,20 @@ function Gen4Save.encode(save, data, template, version)
     if not L.pockets[pocket] then pocket = 0 end
     placed[id] = true
     local list = pockets[pocket]
-    list[#list + 1] = { id, math.min(count, 999) }
+    local cap = (SAVEXP1_BAGKEYS and pocket == 3) and 99 or 999
+    list[#list + 1] = { id, math.min(count, cap) } -- savexp1: TM pocket cap
+    -- -- savexp2: a pocket has no room past its slots and a slot no room past
+    -- its cap, and Gen 4 has no PC item box -- what does not fit is NAMED
+    -- (unwritable, what = "item") so the export screen can say so
+    if SAVEXP2_LEFTOUT then
+      if #list > L.pockets[pocket][2] then
+        unwritable[#unwritable + 1] = { what = "item", id = id, count = count,
+          reason = ("the pocket holds %d kinds and is full"):format(L.pockets[pocket][2]) }
+      elseif count > cap then
+        unwritable[#unwritable + 1] = { what = "item", id = id, count = count - cap,
+          reason = ("a bag slot holds %d"):format(cap) }
+      end
+    end
   end
   for _, id in ipairs(save.bagOrder or {}) do place(id) end
   local rest = {}
@@ -612,6 +719,13 @@ function Gen4Save.encode(save, data, template, version)
 
   -- where the player stands
   local header, gx, gz = Gen4Save.cartLocation(data, player.map, player.x, player.y)
+  local SAVEXP3 = Gen4Save.SAVEXP3 ~= false -- savexp3: from-scratch images get the field's map objects
+  if not header and not image and SAVEXP3 then
+    -- savexp3: a from-scratch image must stand the player somewhere real -- the
+    -- game's own first map (field.lua's boot spawn, as decode falls back to)
+    local boot = ((data.field or {}).boot) or (data.field or {})
+    header, gx, gz = Gen4Save.cartLocation(data, boot.startMap, boot.startX, boot.startY)
+  end
   if header then
     local face = FACING_ID[player.facing or "down"] or 1
     setLocation(buf, G + L.location, header, gx, gz, face)
@@ -619,6 +733,7 @@ function Gen4Save.encode(save, data, template, version)
       for k = 1, 4 do setLocation(buf, G + L.location + k * 20, header, gx, gz, face) end
     end
     buf:set16(G + L.posMirror, gx); buf:set16(G + L.posMirror + 4, gz)
+    if not image and SAVEXP3 then writeMapObjects(buf, G, L, data, header, gx, gz, face, save.flags) end -- savexp3
   end
 
   local counter = (blocks.counter or 0) + 1

@@ -32,6 +32,7 @@ M.TRIES = 4           -- candidate spots per attempt
 M.GRACE = 1.5         -- s after a room load with no touch battle
 M.COOL = 3.0          -- s after a field battle with no touch battle
 M.FLY_H = 30          -- a flyer's height over the ground (u)
+M.FLY_LOW = 10        -- cphover1: a wild wings-out flyer's flight base (u); its lowest point = this + its fly gap (8-12 u) + 0-6
 M.LOADS_PER_TICK = 1  -- new species models loaded per tick (the first fill spreads over a few frames)
 M.ATTACH_PER_TICK = 1 -- round 2: walk-cycle attaches (wild/WildAnim -> follow/FollowWild's rig build) per tick
 M.stats = { spawned = 0, despawned = 0, battles = 0, touched = 0, aBattles = 0, talks = 0, claimed = 0, randomSkipped = 0,
@@ -404,6 +405,27 @@ local function modelHeight(mdl)
   local r = mdl.m.rec
   return (r and r.bmax and r.bmin) and (r.bmax[2] - r.bmin[2]) or 17
 end
+-- cphover1: the seat of a field POKeMON (follow/FollowHover: levitate / fly / ground by its idle) -> the world-unit lift
+-- over the floor for the model origin (0 when unknown), the seat (nil when unknown)
+function M.seatOf(mdl, sp, sc)
+  local okH, Hov = pcall(require, "src.colosseum.follow.FollowHover")
+  if not (okH and mdl and mdl.m) or Hov.OFF or M.SEAT == false then return 0, nil end
+  local A = require("src.colosseum.field.FieldActor")
+  local info, clip = mdl.info, nil
+  if info and info.idle and mdl.m.anims and info.idle + 1 <= #mdl.m.anims.clips then clip = A.clip(mdl.m, info.idle + 1) end
+  local dex = require("src.colosseum.follow.FollowPlans").national(sp)
+  local ok, seat = pcall(Hov.ofModel, mdl.m, clip, dex)
+  if not (ok and seat) then return 0, nil end
+  local _, lift = Hov.capped(seat, sc)
+  return lift * (sc or 1), seat
+end
+-- cphover1: keep the seat on the record (the tick places the body: land / hover at ground + seatU, fly at base + flyU)
+function M.applySeat(rec, seat, seatU)
+  if not seat then return end
+  rec.seat, rec.seatU = seat, seatU
+  if rec.plan == "fly" then rec.flyU = seatU end
+  M.stats.seated = (M.stats.seated or 0) + 1
+end
 
 local function addActor(f, a) f.npcs = f.npcs or {}; f.npcs[#f.npcs + 1] = a end
 local function dropActor(f, a)
@@ -438,16 +460,19 @@ function M.spawnAt(S, session, f, s, forced)
   local plan = Rules.plan(mon.species, s.surface)
   local sc = Rules.scaleFor(modelHeight(mdl))
   local h = modelHeight(mdl) * sc
+  local seatU, seat = M.seatOf(mdl, mon.species, sc) -- cphover1
+  if plan == "fly" and seat and seat.cls == "ground" then plan = "walk" end -- cphover1: wings folded = it walks on the ground
   local baseY = s.y
   if plan == "swim" then baseY = (s.water or s.y) - h * 0.35
-  elseif plan == "fly" then baseY = s.y + M.FLY_H + rnd() * 10
-  elseif plan == "hover" then baseY = s.y + (s.surface == "water" and 6 or 3)
+  elseif plan == "fly" then baseY = s.y + (seat and (M.FLY_LOW + rnd() * 6) or (M.FLY_H + rnd() * 10)) -- cphover1: low, wings out
+  elseif plan == "hover" then baseY = s.y + (s.surface == "water" and 3 or 0) + seatU -- cphover1 (was + 6 / + 3 over the battle height)
   elseif plan == "dive" then baseY = s.y + 6 + rnd() * 14 end -- (the seabed camera looks down steeply: low swimmers stay in its frame)
   local rec = { kind = "wild", sp = mon.species, level = mon.level, ref = ref, tbl = tbl, stage = s.stage, surface = s.surface,
     plan = plan, temper = Rules.temper(mon.species), x = s.x, y = baseY, z = s.z, baseY = baseY, ground = s.y, water = s.water,
     homeX = s.x, homeZ = s.z, zone = s.zone, pool = s.pool, facing = rnd() * 360, t = rnd() * 10, mode = "idle",
     idleT = 0.5 + rnd() * 2, h = h, sc = sc, born = now(), region = s.region }
   rec.diveH = plan == "dive" and (baseY - s.y) or nil
+  M.applySeat(rec, seat, seatU) -- cphover1
   rec.actor = makeActor(f, mdl, rec.x, rec.y, rec.z, rec.facing, sc)
   rec.actor.wildMon = rec
   rec.needAttach = true -- (the walk cycle attaches later, one a tick: a rig build is not free on a phone)
@@ -588,6 +613,7 @@ function M.stepMon(S, session, f, rec, dt, frozen, steps, lead)
     local dx, dz = p.x - rec.x, p.z - rec.z
     local d = sqrt(dx * dx + dz * dz)
     local react
+    if not rec.dexSeen and d < 130 then rec.dexSeen = true; pcall(function() require("src.colosseum.field.Memo2").meet(rec.sp, false) end) end -- dexw1: a POKeMON met up close in the field counts as SEEN in the Strategy Memo
     if rec.kind == "wild" then
       rec.repelled = Rules.repelled(steps, rec.level, lead)
       -- a shy one runs FLEE_MAX s, then rests FLEE_REST s (looking back) before it runs again
@@ -728,8 +754,9 @@ function M.stepMon(S, session, f, rec, dt, frozen, steps, lead)
   local bob = Anim.step(a, rec.handle, rec.plan, mode, speed, rec.t, dt)
   local base = rec.baseY
   if rec.plan == "swim" and rec.water then base = rec.water - rec.h * 0.35 end
-  if rec.plan == "fly" then base = rec.baseY
+  if rec.plan == "fly" then base = rec.baseY + (rec.flyU or 0) -- cphover1: (the lowest point a low gap over the flight base)
   elseif rec.plan == "dive" then base = rec.ground + (rec.diveH or 18)
+  elseif rec.seatU then base = rec.ground + rec.seatU + ((rec.plan == "hover" and rec.surface == "water") and 3 or 0) -- cphover1
   elseif rec.plan ~= "swim" then base = rec.ground + (rec.plan == "hover" and (rec.surface == "water" and 6 or 3) or 0) end
   if rec.leap then
     rec.leap = rec.leap + dt
@@ -911,10 +938,13 @@ function M.claimedTick(S, session, f)
         if mdl and gy then
           local plan = row.plan or Rules.plan(row.sp, "land")
           local sc = Rules.scaleFor(modelHeight(mdl))
+          local seatUc, seatC = M.seatOf(mdl, row.sp, sc) -- cphover1
+          if plan == "fly" and seatC and seatC.cls == "ground" then plan = "walk" end -- cphover1: a perched bird stays on the ground
           local rec = { kind = "claimed", row = row, sp = row.sp, plan = plan, temper = "calm", x = bx, y = gy, z = bz, ground = gy,
             baseY = plan == "fly" and gy + M.FLY_H - 6 or gy, homeX = bx, homeZ = bz, wander = row.wander or 24, facing = rnd() * 360,
             t = rnd() * 10, idleT = 1 + rnd() * 2, h = modelHeight(mdl) * sc, sc = sc, surface = "land" }
           rec.ground0 = gy
+          M.applySeat(rec, seatC, seatUc) -- cphover1
           rec.actor = makeActor(f, mdl, bx, gy, bz, rec.facing, sc)
           rec.actor.wildMon = rec
           rec.needAttach = true

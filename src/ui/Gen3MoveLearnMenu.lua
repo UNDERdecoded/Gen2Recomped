@@ -148,6 +148,22 @@ function Gen3MoveLearnMenu:chose(index)
   self:forget(index)
 end
 
+-- -- g345learn1: AN HM REFUSED, THEN THE SAME QUESTION AGAIN.  The summary
+-- screen has already popped itself when it hands back its answer, so the
+-- refusal used to close on this screen with nothing to do (not `selecting`,
+-- no box, no summary): the move-learn screen stuck, input dead.  The
+-- cartridge keeps the forget-move page up after the refusal, so the page
+-- opens again (or, with no summary screen, the fallback list stays live).
+-- Shared by Emerald / FRLG / Ruby-Sapphire (this file) and Black / White
+-- (Gen5MoveLearnMenu); Platinum / HGSS had it since g4stone1.
+-- G345LEARN1=0 = the old onClose-less box.
+function Gen3MoveLearnMenu.reaskAfterHm(self)
+  if os.getenv("G345LEARN1") == "0" then return nil end
+  return function()
+    if not self:askOnSummary() then self.selecting = true end
+  end
+end
+
 -- THE SWAP ITSELF, shared by the summary screen's answer and the fallback
 -- list, because an HM refused on one and forgotten on the other would be a
 -- rule that depends on which screen asked.
@@ -163,7 +179,7 @@ function Gen3MoveLearnMenu:forget(index)
   if hm[old.id] then
     local TextBox = require("src.render.TextBox")
     self.game.stack:push(TextBox.new(self.game,
-      Strings("HM moves can't be\nforgotten now.")))
+      Strings("HM moves can't be\nforgotten now."), Gen3MoveLearnMenu.reaskAfterHm(self))) -- g345learn1
     return false
   end
   local def = self.game.data.moves[self.newMoveId]

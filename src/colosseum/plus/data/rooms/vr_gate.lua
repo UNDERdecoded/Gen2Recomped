@@ -6,7 +6,7 @@
 -- league/LeagueShapes) ASSEMBLED BY REFERENCE: the Agate cave's rock and earth, the sanctuary's slabs for the carved way;
 -- round 1's badge plinths and lantern posts, the desert's rock pieces, Mt. Battle's ferns. Original data only.
 local ROCK = { room = "M3_cave_1F_1", mat = 2, px = { 0, 390, 256, 180 }, tile = 60 }
-local EARTH = { room = "M3_cave_1F_1", mat = 2, px = { 640, 580, 160, 120 }, tile = 40 }
+local EARTH = { room = "M3_cave_1F_1", mat = 2, px = { 640, 580, 160, 120 }, tile = 40, mirror = true } -- league4: mirrored repeat (user: square tiles, no blending)
 local MOSS = { room = "M3_cave_1F_1", mat = 2, px = { 4, 132, 248, 180 }, tile = 48 }
 local SLAB = { room = "M3_shrine_1F", mat = 1, px = { 130, 2, 124, 124 }, tile = 30 }
 return {

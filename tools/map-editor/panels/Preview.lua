@@ -963,10 +963,13 @@ local function spriteQuadFor(S, spriteId, facing)
   local rows = math.max(1, math.floor(ih / h))
   local row = FACE_ROW[dir] or 0
   local flip = 1
+  local posed = false   -- small1: did a pose table answer the facing (and its mirror)?
   if spriteRenderer and spriteRenderer.poseFrame then
     local pose, mirrored=spriteRenderer:poseFrame(dir:lower(),0,false)
     row=pose or 0;flip=mirrored and -1 or 1
+    posed = true   -- small1
   elseif def.facings then
+    posed = true   -- small1: the sheet's own facings table decides
     local cycle=def.facings[dir:lower()] or def.facings.down
     if cycle then row=cycle[1] or 0 end
   end
@@ -974,7 +977,10 @@ local function spriteQuadFor(S, spriteId, facing)
   -- Mirrored only when the LEFT row is the one being shown: a sheet that
   -- fell back to row 0 is facing down, and drawing it backwards would be a
   -- second wrong answer on top of the first.
-  if not spriteRenderer and not def.facings and dir == "RIGHT" and row == FACE_ROW.RIGHT then flip = -1 end
+  -- small1: keyed on whether poseFrame / facings answered, not on whether a
+  -- SpriteRenderer exists -- one without poseFrame (an older renderer, the raw
+  -- sheet fallback) still has no RIGHT row and must mirror LEFT like the game.
+  if not posed and dir == "RIGHT" and row == FACE_ROW.RIGHT then flip = -1 end   -- small1
 
   local okQ, quad = pcall(love.graphics.newQuad, 0, row * h, w, h, iw, ih)
   if not okQ then

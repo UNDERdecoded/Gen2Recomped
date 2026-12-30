@@ -31,6 +31,7 @@ S.__index = S
 M.Session = S
 
 function S:toast(text, secs)
+  text = require("src.colosseum.PlayerName").fix(text) -- myname1
   self.toastText, self.toastT = tostring(text), secs or 3
   pcall(function() require("src.core.Logger").info("colosseum+ %s", tostring(text)) end)
 end
@@ -51,6 +52,7 @@ function M.newSession(host, req, opts)
   do local okU, CS = pcall(require, "src.colosseum.plus.ux.ContentSafety"); if okU then pcall(CS.report, self, c) elseif #c.errors > 0 then self:toast(("COLOSSEUM+ data: %d error(s): %s"):format(#c.errors, c.errors[1]), 8) end end -- plusux1: content errors logged; their toast only in the developer view (plus/ux/ContentSafety)
   self.field = require("src.colosseum.plus.PlusField").new(self)
   self.runner = Script.newRunner(c, self.store, self.field:hostApi())
+  if not req.newGame then pcall(function() require("src.colosseum.plus.SaveSplit1").onBoot(self.store, c.quests, dir) end) end -- cpsplit1: an old split save (+ quest ahead of the game save) rolled back on CONTINUE (plus/SaveSplit1)
   pcall(function() require("src.colosseum.plus.ux.ContentSafety").install(self) end) -- plusux1: missing talk scripts / trainers -> a logged warning + a fallback line; error toasts dev-only
   if self.editorOn then self.editor = require("src.colosseum.plus.PlusEditor").new(self) end
   -- round 2: the P*DA's JOURNAL entry, the + save rules, the NEW GAME start option
@@ -59,17 +61,22 @@ function M.newSession(host, req, opts)
   -- round 8 (user feedback): the game's title / top menu first, a "+" beside the logo (plus/PlusFront)
   do local okF, PF = pcall(require, "src.colosseum.plus.PlusFront"); if okF then self.front = PF.wants(req); pcall(PF.install, self) end end
   pcall(function() require("src.colosseum.plus.prologue.Prologue").install(self, req) end) -- plus17: the PROLOGUE P1 (opt-in start "prologue"; plus/prologue)
+  pcall(function() require("src.colosseum.plus.intro.CpIntro").install(self, req) end) -- cpintro1: the opening cinematic THE AERIE (before the prologue / the opening movie; plus/intro, docs/colosseum/CPLUS_INTRO.md)
+  pcall(function() require("src.colosseum.plus.intro.CpCredits").install(self, req) end) -- cpcred1: E13/E14 before the credits (lines: plus/intro/CpcLore) + the post-credits montage after the disc's ending credits
   self.saveRules = require("src.colosseum.plus.PlusSaveRules").new(self)
   -- round 3: + mails on the P*DA, quest markers on the world map, where the + people are
   pcall(function() require("src.colosseum.plus.PlusMail").install() end)
   pcall(function() require("src.colosseum.plus.PlusMap").install() end)
   -- round 8: badge obedience in battle (D-G4; does nothing outside a live + session)
   pcall(function() require("src.colosseum.plus.PlusObey").install() end)
+  pcall(function() require("src.colosseum.plus.XpRate1").install() end) -- cpxp1: OPTIONS EXP RATE - NORMAL (new) / FAST (old) (plus/XpRate1)
   -- round 8 (user feedback): field moves from the POKeMON menu (hm/HmPartyMenu; nothing outside a + run)
   pcall(function() require("src.colosseum.plus.hm.HmPartyMenu").install() end)
   -- round 8 (user feedback): HM01..HM08 as items in the bag's TMs pocket (hm/HmItems)
   pcall(function() require("src.colosseum.plus.hm.HmItems").install() end)
   pcall(function() require("src.colosseum.plus.items.PlusItems").install(self) end) -- items: + rows (LINK CORD, rods), REPELs / flutes / ESCAPE ROPE, fishing, + evolutions, placement (plus/items)
+  pcall(function() require("src.colosseum.plus.bag.BagUpgrade").install(self) end) -- cpbag1: pocket sizes in a + run (the disc's, full = to the PC) + the BAG UPGRADES crafted at a WORKBENCH (plus/bag)
+  pcall(function() require("src.colosseum.plus.outpost.OutpostGoods1").install(self) end) -- ocraft1: the SUPPLIES tab - bag items, TMs and our KEY ITEMS made at a WORKBENCH (after BagUpgrade: it asks its pocket sizes; outpost/OutpostGoods1)
   pcall(function() require("src.colosseum.plus.weather.Weather").install(self) end) -- weather: wind-blown sand, dust bunnies, area sandstorms (plus/weather)
   pcall(function() require("src.colosseum.plus.desert.DesertStorm").install(self) end) -- desert: the deep desert's storm wall, the DUST GOGGLES (plus/desert)
   pcall(function() require("src.colosseum.plus.ice.IceRegion").install(self) end) -- ice: THE NORTHREACH - the road north from Agate, snow, ice, blizzards, aurora (plus/ice)
@@ -81,6 +88,7 @@ function M.newSession(host, req, opts)
   pcall(function() require("src.colosseum.plus.modelsplus.MpInstall3").install() end) -- modelsplus3: the rebuilt puzzle kinds + BuildKit fences / LegendLife birds + flags (plus/modelsplus)
   pcall(function() require("src.colosseum.plus.modelsplus.MpInstall4").install() end) -- modelsplus4: the rebuilt blob / bridge / ramp puzzle kinds, climb face, lift, belt, vent (plus/modelsplus)
   pcall(function() require("src.colosseum.plus.fx.FlameFx").install() end) -- flamefx1: flames from MOLTRES's head generators (plus/fx/FlameFx)
+  pcall(function() require("src.colosseum.plus.fx.FieldFx").install() end) -- cpfxp1: our field effects' painter (smash, push, flash, smoke, puzzles, landing dust, splashes)
   pcall(function() require("src.colosseum.plus.summon.SummonField").install(self) end) -- summon1: THE SUMMONING SIGNAL - tomes, the signal (an outpost buildable), summon battles, special eggs (plus/summon)
   pcall(function() require("src.colosseum.plus.enemycamp.EnemyCamp").install(self) end) -- camp1: the enemy camps' trainer levels follow the party (plus/enemycamp)
   if req.newGame then
@@ -114,10 +122,13 @@ function S:update(dt)
       if not okS then self.startDone = true; self:toast("COLOSSEUM+ start: " .. tostring(errS), 8) end
     end
   end
+  pcall(function() require("src.colosseum.plus.assets.GlbStore4").tick(self, f) end) -- hitch1: our own models converted in the background, once (assets/GlbStore4)
   self.runner:update(dt)
   do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR then pcall(PR.tick, self, f, dt) end end -- plus17: the prologue's first scene, card and hand-off to the opening
   self.field:update(dt)
+  pcall(function() require("src.colosseum.plus.ux.InputWatch1").tick(self, f, dt) end) -- cpflow1: input locked with nothing running -> logged (+ a dev-view toast), plus/ux/InputWatch1
   pcall(function() require("src.colosseum.plus.ux.QuestMarkers").tick(self, f, dt) end) -- plusux1: side-quest markers (plus/ux/QuestMarkers)
+  do local okQB, eQB = pcall(function() require("src.colosseum.plus.ux.QuestBeacon").tick(self, f, dt) end); if not okQB then self.beaconError = tostring(eQB) end end -- qmark1: the tracked quest's waypoint (plus/ux/QuestBeacon)
   -- round 4: the open-road test patch (a + room with `road =`: road/RoadPatch swaps terrain, collision, sky, the bike)
   do local okR, eR = pcall(require("src.colosseum.plus.road.RoadPatch").tick, self, f, dt); if not okR then self.roadError = tostring(eR) end end
   -- round 7: original-geometry rooms (`ground =`, hm/HmGround: gym halls, the HM test canyon / cave)
@@ -139,7 +150,9 @@ function S:update(dt)
   -- round 3: + mails arrive at rest; the NEW GAME's notice once the field is up
   if f and self.field:idle(f) then
     pcall(require("src.colosseum.plus.PlusMail").update, self, f, dt)
-    if self.firstNotice and not (f.events and f.events.phase) then self:toast(self.firstNotice, 8); self.firstNotice = nil end
+    -- pt_h1: never in the prologue (Wes has no P*DA in Snagem's hideout; the notice speaks of Phenac) - held for the story;
+    -- and only on a field still on screen (the theft's hand-off frame swaps in the opening movie: no toast over the movie)
+    if self.firstNotice and not (f.events and f.events.phase) and self.prologue ~= true and self.field:field() == f then self:toast(self.firstNotice, 8); self.firstNotice = nil end
   end
   self.saveRules:update(dt, f)
   if self.toastT then self.toastT = self.toastT - dt; if self.toastT <= 0 then self.toastT, self.toastText = nil, nil end end
@@ -147,6 +160,7 @@ end
 
 function S:draw()
   self.field:draw()
+  do local QB = package.loaded["src.colosseum.plus.ux.QuestBeacon"]; if QB then pcall(QB.draw, self) end end -- qmark1: the tracked quest's waypoint over the finished field frame (through walls / ground)
   do
     local f = self.field:field()
     if f then pcall(require("src.colosseum.plus.PlusJournal").draw, self, f, f:layout()) end
@@ -202,8 +216,10 @@ end
 
 function S:quit()
   pcall(function() self.saveRules:quit() end)
+  do local G4 = package.loaded["src.colosseum.plus.assets.GlbStore4"]; if G4 then pcall(G4.stop) end end -- hitch1: the converting worker ends with the session
   Save.deactivate()
   if M.active == self then M.active = nil end
+  pcall(function() require("src.colosseum.QuitMem1").release(self.host, self) end) -- cpqmem1: the + modules' M.session / install-time refs to this session let go
 end
 
 -- ---- the seam ------------------------------------------------------------------------
@@ -218,7 +234,7 @@ function M.preBoot(host)
     Save.deactivate()
     local why = tostring(session)
     if host.extra then host.extra.module = { isReady = function() return true end,
-      newGame = function() error("COLOSSEUM+ could not start: " .. why, 0) end } end
+      newGame = function() error("HEART OF ORRE could not start: " .. why, 0) end } end -- cprename1
     return nil
   end
   M.active = session
@@ -236,7 +252,7 @@ function M.preBoot(host)
     local r = orig(h, dt)
     if h.plus and not h.error then
       local ok, err = pcall(h.plus.update, h.plus, dt)
-      if not ok then h.plus:toast("COLOSSEUM+ error: " .. tostring(err), 8) end
+      if not ok then h.plus:toast("HEART OF ORRE error: " .. tostring(err), 8) end -- cprename1
     end
     return r
   end)

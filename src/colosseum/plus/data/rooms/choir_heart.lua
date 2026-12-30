@@ -112,8 +112,8 @@ return {
     { id = "h_lamp2", piece = "realgam2.urn_lamp", x = 50, y = 12, z = 280, f = 0, solid = false },
     { id = "h_reeds1", piece = "original.reeds", x = -110, y = 12, z = 180, f = 0, solid = false },
     { id = "h_reeds2", piece = "original.reeds", x = 120, y = 12, z = 160, f = 0, solid = false },
-    { id = "h_crys1", piece = "realgam2.glass_pillar", x = 200, y = 12, z = 70, f = 0, scale = 0.5 },
-    { id = "h_crys2", piece = "realgam2.glass_pillar", x = -200, y = 12, z = 120, f = 0, scale = 0.45 },
+    { id = "h_crys1", piece = "legends.crystal_cluster", x = 200, y = 12, z = 70, f = 0 }, -- cpmap1: real crystals (were Realgam's marble pillars, dark halves showing)
+    { id = "h_crys2", piece = "legends.crystal_cluster", x = -200, y = 12, z = 120, f = 120, scale = 0.9 }, -- cpmap1
     { id = "h_coral", piece = "original.coral_rock", x = 40, y = 12, z = 20, f = 0, scale = 0.7 },
     -- the west terrace: the crew's camp
     { id = "w_crates", piece = "pyrite.crate_pair", x = -226, y = 28, z = -46, f = 60, scale = 0.7 }, -- polishwrap1: off the MURAL sign (its colliders held the sign; was -230, 0 by the stair head)
@@ -123,7 +123,7 @@ return {
     -- the north-east terrace
     { id = "e_col1", piece = "original3.ruin_column", x = 60, y = 44, z = -200, f = 0, scale = 0.8 },
     { id = "e_col2", piece = "original3.ruin_column", x = 120, y = 44, z = -200, f = 0, scale = 0.8 },
-    { id = "e_crys", piece = "realgam2.glass_pillar", x = -40, y = 44, z = -140, f = 0, scale = 0.5 },
+    { id = "e_crys", piece = "legends.crystal_cluster", x = -40, y = 44, z = -140, f = 200 }, -- cpmap1
     { id = "e_reeds", piece = "original.reeds", x = 210, y = 44, z = -120, f = 0, solid = false },
     { id = "e_lamp", piece = "lights.barrel_lantern", x = 0, y = 44, z = -100, f = 0, solid = false },
     -- the founders' chamber

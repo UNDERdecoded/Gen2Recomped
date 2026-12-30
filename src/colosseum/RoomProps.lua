@@ -110,7 +110,9 @@ function P.build(dat, env)
   for _, si in ipairs(order) do
     local set = sets[si]
     local show = env.branchVis and require("src.colosseum.models.BranchVis32").showJoints(dat, set) or nil -- xd32c: XD only (XdImport opts.branchVis32): the HIDDEN joints a BRANCH track shows
+    Scene._p4props = true -- xdplay4: shape-anim PObjs of a prop set are skipped (HsdScene SHAPE_SKIP_P4)
     local ok, res = pcall(Scene.fromJObj, dat, set.root, { texDecode = false, skin = true, showHidden = show })
+    Scene._p4props = nil -- xdplay4
     if ok and res and #res.meshes > 0 then
       local bytes, info = Cmdl.build(res, function(tex) return env.texture(tex.image) end)
       if info and info.joints and info.joints > 0 then
@@ -121,6 +123,7 @@ function P.build(dat, env)
         local rec = { set = si, file = file, joints = info.joints, skin = info.palette, verts = info.verts,
           bmin = info.bmin, bmax = info.bmax, tex = info.textures, mats = info.materials }
         if show then rec.vis32 = true end -- xd32c: its clips carry BRANCH visibility as scale tracks (a clip showing every joint is no "bind-pose clip": models/ScenePose)
+        if env.branchVis and require("src.xd.XdCnst8").CNST_IMPORT then local okC, cn = pcall(require("src.xd.XdCnst8").collect, dat, set.root); if okC and cn then rec.cnst = cn end end -- xdcut8: NEXT CACHE (XDCUT8CNST=1, XD only): the set's RObj position constraints (the crane's rider locator)
         if info.bmin and info.bmax then
           rec.center = { (info.bmin[1] + info.bmax[1]) / 2, (info.bmin[2] + info.bmax[2]) / 2, (info.bmin[3] + info.bmax[3]) / 2 }
         end

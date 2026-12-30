@@ -42,7 +42,8 @@ M.ID = "colosseumplus"
 M.BASE = "colosseum"           -- the GameVersion whose disc / cache / marker this runs on
 M.CONSOLE = "gc"
 M.SERIES = "hacks"
-M.NAME = "COLOSSEUM+"
+M.NAME = "COLOSSEUM: HEART OF ORRE" -- cprename1: the display name (ids stay "colosseumplus" / colosseum_plus)
+M.SHORT = "HEART OF ORRE" -- cprename1: where the full name does not fit
 M.SUBTITLE = "Pokemon Colosseum, expanded"
 M.DESCRIPTION = "The same Orre, much more of it: a prologue, side quests in every town, new areas, "
   .. "a fuller Pokedex and a long post-game, built on the original story without changing it. "
@@ -88,7 +89,7 @@ function M.status(imp)
   elseif st.ready then
     st.kind = "ready"
     st.title = "Disc imported"
-    st.detail = "Shared with Pokemon Colosseum: one import plays both games. Your COLOSSEUM+ saves are kept apart from the Colosseum save."
+    st.detail = "Shared with Pokemon Colosseum: one import plays both games. Your HEART OF ORRE saves are kept apart from the Colosseum save." -- cprename1
   elseif imp.workState == "error" and imp.errorVersion == M.BASE then
     st.kind = "error"
     st.title = "Import failed"
@@ -100,7 +101,7 @@ function M.status(imp)
   else
     st.kind = "missing"
     st.title = "Import your Pokemon Colosseum disc"
-    st.detail = "COLOSSEUM+ plays from the Pokemon Colosseum disc. Import it once - here or on the Colosseum page - and both Play buttons light up."
+    st.detail = "COLOSSEUM: HEART OF ORRE plays from the Pokemon Colosseum disc. Import it once - here or on the Colosseum page - and both Play buttons light up." -- cprename1
   end
   st.canImport = (not st.ready) and st.kind ~= "importing" and imp.workState ~= "working"
   st.canPlay = st.ready and imp.workState ~= "working"
@@ -113,6 +114,12 @@ function M.play(imp)
   local PL = require("src.ui.colosseum.plus.PlusLauncher")
   imp._coloPlusReady = true
   return PL.open(imp)
+end
+
+-- --play=heartoforre (main.lua serviceLaunchRequest): this page with its slot list open -- ach5
+function M.openFromArgs(imp)
+  if imp._sbOpenGame then imp:_sbOpenGame(M.ID) end
+  return M.play(imp)
 end
 
 -- IMPORT on this page: Colosseum's own import, unchanged
@@ -166,6 +173,33 @@ function M.art(imp)
   return art.img, art.quad
 end
 function M.forgetArt() art.img, art.quad, art.tried = nil, nil, false end
+
+-- cprename1: the game's own logo (the user's art, shipped in the repo): the full
+-- COLOSSEUM / HEART OF ORRE logo for the page, the HEART OF ORRE emblem for the tile
+M.LOGO_FILE = "assets/logo/colosseum_plus/heart_of_orre_logo.png"
+M.EMBLEM_FILE = "assets/logo/colosseum_plus/heart_of_orre_emblem.png"
+local logos = {}
+function M.logo(which)
+  local path = which == "emblem" and M.EMBLEM_FILE or M.LOGO_FILE
+  if logos[path] == nil then
+    logos[path] = false
+    pcall(function()
+      if not (love and love.graphics and love.filesystem and love.filesystem.getInfo(path)) then return end
+      local img = love.graphics.newImage(path, { mipmaps = true })
+      img:setFilter("linear", "linear")
+      pcall(img.setMipmapFilter, img, "linear")
+      logos[path] = img
+    end)
+  end
+  return logos[path] or nil
+end
+
+-- cprename1: the full name when it fits in maxW (with an optional prefix), else HEART OF ORRE
+function M.fitName(font, maxW, prefix)
+  prefix = prefix or ""
+  if not font or font:getWidth(prefix .. M.NAME) <= maxW then return M.NAME end
+  return M.SHORT
+end
 
 -- ---- the + slots, read now and then ---------------------------------------------------------
 local slotCache = { t = -10, rows = nil }
@@ -249,6 +283,8 @@ function M.install(RI)
     if not ready then col(P.bgBot, 0.45); g.rectangle("fill", x, y, w, h, 14 * s, 14 * s) end
     if hot then col(P.white, 0.06); g.rectangle("fill", x, y, w, h, 14 * s, 14 * s) end
     local img, quad = M.art(self)
+    local emblem = M.logo("emblem") -- cprename1: the HEART OF ORRE emblem first
+    if emblem then img, quad = emblem, nil end
     local textX = x + 14 * s
     if img then
       local aw, ah
@@ -261,7 +297,7 @@ function M.install(RI)
     end
     g.setFont(self.stateFont or self.detailFont)
     col(P.ink, ready and 1 or 0.6)
-    g.print(ellipsize(g.getFont(), M.NAME, x + w - textX - 14 * s), textX, y + 12 * s)
+    g.print(ellipsize(g.getFont(), M.fitName(g.getFont(), x + w - textX - 14 * s), x + w - textX - 14 * s), textX, y + 12 * s) -- cprename1
     g.setFont(self.hintFont)
     col(P.detail, ready and 0.9 or 0.6)
     g.print(ellipsize(self.hintFont, M.SUBTITLE, x + w - textX - 14 * s), textX, y + 12 * s + (self.stateFont or self.detailFont):getHeight() + 2 * s)
@@ -396,12 +432,15 @@ function M.install(RI)
     local pad = 16 * s
 
     -- header: name + pill
-    g.setFont(self.gameNameFont); col(P.ink)
-    printB(M.NAME, x, y)
-    local nameW = self.gameNameFont:getWidth(M.NAME)
     local pillText = st.ready and "PRE-ALPHA" or "DISC REQUIRED"
-    g.setFont(self.pillFont)
     local pw = self.pillFont:getWidth(pillText) + 24 * s
+    local headName = M.fitName(self.gameNameFont, w - pw - 14 * s) -- cprename1: HEART OF ORRE on a narrow page
+    local nameF = self.gameNameFont -- cprename1: a phone page too narrow even for HEART OF ORRE + pill: a smaller font
+    if nameF:getWidth(headName) > w - pw - 14 * s and self.stateFont then nameF = self.stateFont end
+    g.setFont(nameF); col(P.ink)
+    printB(headName, x, y + (self.gameNameFont:getHeight() - nameF:getHeight()) / 2)
+    local nameW = nameF:getWidth(headName)
+    g.setFont(self.pillFont)
     local ph = self.pillFont:getHeight() + 8 * s
     local px, py = x + nameW + 14 * s, y + (self.gameNameFont:getHeight() - ph) / 2
     col(P.gold, 0.1); g.rectangle("fill", px, py, pw, ph, ph / 2, ph / 2)
@@ -411,6 +450,8 @@ function M.install(RI)
 
     -- ABOUT card: the picture, the description, the one button
     local img, quad = M.art(self)
+    local logo = M.logo("logo") -- cprename1: the COLOSSEUM / HEART OF ORRE logo first (no "+" badge on it)
+    if logo then img, quad = logo, nil end
     local aw, ah = 0, 0
     if img then
       if quad then local _, _, qw, qh = quad:getViewport(); aw, ah = qw, qh else aw, ah = img:getDimensions() end
@@ -437,11 +478,13 @@ function M.install(RI)
       local ay = stacked and (top + pad) or (top + (aboutH - artH) / 2)
       if quad then g.draw(img, quad, ax, ay, 0, sc, sc)
       else g.draw(img, ax, ay, 0, sc, sc) end
-      -- the "+" badge
-      g.setFont(self.gameNameFont)
-      local bx, by = ax + artW - self.gameNameFont:getWidth("+") - 8 * s, ay + 4 * s
-      col(P.bgBot, 0.8); g.print("+", bx + 2 * s, by + 2 * s)
-      col(P.gold); g.print("+", bx, by)
+      -- the "+" badge (only on the fallback stadium / box art) -- cprename1
+      if not logo then
+        g.setFont(self.gameNameFont)
+        local bx, by = ax + artW - self.gameNameFont:getWidth("+") - 8 * s, ay + 4 * s
+        col(P.bgBot, 0.8); g.print("+", bx + 2 * s, by + 2 * s)
+        col(P.gold); g.print("+", bx, by)
+      end
     end
     local ty = top + pad + artTop
     g.setFont(titleF); col(P.ink)
@@ -510,7 +553,7 @@ function M.install(RI)
     local playH = math.max(50 * s, self.playFont:getHeight() + 30 * s)
     local playY = bodyTop + discH + 12 * s
     if st.canPlay then
-      self:_playButton(leftX, playY, colW, playH, M.NAME, true, false)
+      self:_playButton(leftX, playY, colW, playH, M.fitName(self.playFont, colW - 24 * s - self.playFont:getHeight(), "Play "), true, false) -- cprename1
     else
       self.playButtonRect = nil
       local r = 12 * s
@@ -535,7 +578,7 @@ function M.install(RI)
     roundedCard(sx, sy, colW, savesH, 16 * s)
     ix, iy = sx + pad, sy + pad
     g.setFont(self.labelFont); col(P.labelGray)
-    printSpaced(self.labelFont, "COLOSSEUM+ SAVES", ix, iy, 2 * s)
+    printSpaced(self.labelFont, "HEART OF ORRE SAVES", ix, iy, 2 * s) -- cprename1
     iy = iy + labelH + 10 * s
     g.setFont(self.hintFont); col(P.warning)
     g.printf(note, ix, iy, innerW, "left")

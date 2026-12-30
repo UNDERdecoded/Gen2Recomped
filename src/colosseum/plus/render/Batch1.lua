@@ -54,6 +54,7 @@ function M.candidate(a, f, canopy)
   if not ok then return false, why end
   if a.m.anims and a.clip then return false, "clip" end
   for _, p in ipairs(a.m.mesh.parts) do if p.translucent then return false, "translucent" end end
+  do local FF = package.loaded["src.colosseum.plus.fx.FlameFx"]; if FF and FF.kindOf and FF.kindOf(a) then return false, "flame" end end -- league4: a flame prop (the plaza's fire-bowl pylons) draws itself: its MOLTRES flame rides its draw (plus/fx/FlameFx)
   if canopy and type(a.plus) == "table" then
     local okC, CF = pcall(require, "src.colosseum.plus.legends.CanopyFade")
     if okC and CF.fades(a.plus) then return false, "canopy" end
@@ -119,7 +120,13 @@ M._source = source
 -- is baked into its vertices (M.UVBAKE), minus uvScale / uvOffset (the batch part draws with { 1, 1 } / { 0, 0 })
 M.UVBAKE = true
 local SKIP = { first = true, count = true, centroid = true, depth = true, src = true, _maStamp = true, _maRest = true,
-  c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, _p3 = true, sorted = true, sky23 = true }
+  c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, _p3 = true, sorted = true, sky23 = true,
+  dome1 = true } -- sky1: Sky23's dome measure (model space) is not render state
+-- droid605: droid60's part boxes (bb60) and droid604's notes of the last draw had come into the key since: no two models shared a
+-- draw any more. The batch's parts get boxes of their own (GfxPbr3.measure), used by GfxDroid60's cull. false = as it was (kit A/B)
+M.JOIN605 = true
+local SKIP605 = { bb60 = true, _and1Box = true, origLit = true, dt604 = true, dw604 = true, dh604 = true, _gxPlain = true, _gxR = true, _gxG = true, _gxB = true, _gxA = true }
+local function clean605(np) if M.JOIN605 then for k in pairs(SKIP605) do np[k] = nil end end end
 local function valKey(v)
   local t = type(v)
   if t == "number" then return ("%.5g"):format(v) end
@@ -139,7 +146,7 @@ end
 function M.partKey(p, uvBaked)
   local ks = {}
   for k in pairs(p) do
-    if type(k) == "string" and not SKIP[k] and not (uvBaked and (k == "uvScale" or k == "uvOffset")) then ks[#ks + 1] = k end
+    if type(k) == "string" and not SKIP[k] and not (M.JOIN605 and SKIP605[k]) and not (uvBaked and (k == "uvScale" or k == "uvOffset")) then ks[#ks + 1] = k end
   end
   table.sort(ks)
   local o = {}
@@ -234,11 +241,17 @@ function M.bake(members, dyn) -- batch2: dyn = a STREAMING batch (moving props, 
   if wfree then rot = nil end -- batch2: world normals: viewRot = the camera view itself
   -- material buckets across models (M.partKey), in first-seen order
   local buckets, korder, keyOf = {}, {}, {}
+  local at605 = { ways = {} } -- droid605
   for k, a in ipairs(order) do
     local baked = M.UVBAKE and vertexParts(a.m.mesh, srcs[a.m.mesh]) ~= nil
     for _, p in ipairs(a.m.mesh.parts) do
       local key = keyOf[p]
       if not key then key = M.partKey(p, baked); keyOf[p] = key end
+      if M.JOIN605 then -- droid605: a model's parts, and touching neighbours, keep their order (road/RoadMerge)
+        if at605.k ~= k then at605.k, at605.at = k, 1 end
+        at605.touch = at605.touch or RM().touch(function(i) return worldOf(order[i]) end)
+        key, at605.at = RM().inOrder(at605.ways, key, at605.touch.least(k, p, at605.at), #korder); at605.touch.note(k, at605.at)
+      end
       local bk = buckets[key]
       if not bk then bk = { rep = p, list = {}, baked = baked }; buckets[key] = bk; korder[#korder + 1] = key end
       bk.list[#bk.list + 1] = k
@@ -262,6 +275,7 @@ function M.bake(members, dyn) -- batch2: dyn = a STREAMING batch (moving props, 
     np.first, np.count, np.src = first + 1, w - first, bk.rep
     if bk.baked then np.uvScale, np.uvOffset = { 1, 1 }, { 0, 0 } end -- (baked into the vertices)
     np.centroid, np.depth, np.c23, np.extent, np.near23, np.reach3, np.ext3, np._p3 = nil, nil, nil, nil, nil, nil, nil, nil
+    clean605(np) -- droid605
     parts[#parts + 1] = np
   end
   -- the per-part measures in WORLD space (the source parts' are in their model's space)
@@ -275,7 +289,7 @@ function M.bake(members, dyn) -- batch2: dyn = a STREAMING batch (moving props, 
   if dyn then ibd:release() else vbd:release(); ibd:release() end -- batch2: a dyn batch keeps its vertex bytes (M.restream)
   local cm0 = order[1].m.mesh
   local obj = setmetatable({ info = cm0.info, parts = parts, mesh = mesh, vertices = nv, triangles = ni / 3, merged = true,
-    cross = true, batch1 = true, tevParts = cm0.tevParts, rot = rot, wfree = wfree }, CM) -- batch2: wfree
+    cross = true, batch1 = true, tevParts = cm0.tevParts, rot = rot, wfree = wfree, _bb60mesh = M.JOIN605 and not dyn and mesh or nil }, CM) -- batch2: wfree; droid605: _bb60mesh (the boxes above are this mesh's; never a batch that moves)
   if dyn then obj._vbd, obj._bases, obj._srcs, obj._nv = vbd, bases, srcs, nv end -- batch2
   return obj, { bx0, by0, bz0, bx1, by1, bz1 }, order
 end
@@ -428,6 +442,7 @@ roomMesh0 = function(cm) -- batch2
     np.first, np.count, np.src = first + 1, w - first, bk.rep
     np.uvScale, np.uvOffset, np.diffuse = { 1, 1 }, { 0, 0 }, { 1, 1, 1, 1 }
     np.centroid, np.depth, np.c23, np.extent, np.near23, np.reach3, np.ext3, np._p3, np.sky23 = nil, nil, nil, nil, nil, nil, nil, nil, nil
+    clean605(np) -- droid605
     parts[#parts + 1] = np
   end
   local function get(k) local v = ip[k]; if v and v < nv then return fp[v * 7], fp[v * 7 + 1], fp[v * 7 + 2] end end
@@ -440,8 +455,8 @@ roomMesh0 = function(cm) -- batch2
   mesh:setVertexMap(ibd, "uint32")
   vbd:release(); ibd:release()
   local obj = setmetatable({ info = cm.info, parts = parts, mesh = mesh, vertices = nv, triangles = ni / 3, merged = true,
-    cross = true, batch1 = true, b2room = true, tevParts = cm.tevParts }, CM)
-  local SKIPO = { mesh = true, parts = true, sorted = true, _mergeSrc = true, _b1vp = true, _b2room = true, _b2Free = true, vertices = true, triangles = true }
+    cross = true, batch1 = true, b2room = true, tevParts = cm.tevParts, _bb60mesh = M.JOIN605 and mesh or nil }, CM) -- droid605: _bb60mesh
+  local SKIPO = { _box60 = true, _warm60 = true, _out60 = true, _gxList = true, _ncl = true, --[[ droid605: notes of the original's own draws ]] mesh = true, parts = true, sorted = true, _mergeSrc = true, _b1vp = true, _b2room = true, _b2Free = true, vertices = true, triangles = true }
   for k, v in pairs(cm) do if obj[k] == nil and not SKIPO[k] then obj[k] = v end end -- the model's own flags (hasNoCast, ...) as on the original
   cm._b2room = obj
   M.roomWhy = "ok"
@@ -533,7 +548,23 @@ local function sigOf(members)
 end
 
 -- ---- member bookkeeping -------------------------------------------------------------------------------------------------
-local function snap(a) return { a.x, a.y, a.z, a.facing, a.m, a.scale } end
+local function snap(a, s) s = s or {}; s[1], s[2], s[3], s[4], s[5], s[6] = a.x, a.y, a.z, a.facing, a.m, a.scale; return s end -- cpsalv5: s = refill in place
+-- cpsalv5: the per-frame draw options / view x rotation in tables kept on the batch (were new each draw; obj:draw reads
+-- them at once and keeps nothing)
+local function optsInto(g, slot, opts) -- cpsalv5
+  local o = g[slot]
+  if not o then o = {}; g[slot] = o else for k in pairs(o) do o[k] = nil end end
+  if opts then for k, v in pairs(opts) do o[k] = v end end
+  return o
+end
+local function mul4into(g, a, b) -- cpsalv5 (ModelMesh.mul4 into g._vr)
+  local o = g._vr
+  if not o then o = {}; g._vr = o end
+  for r = 0, 3 do for c = 0, 3 do
+    o[r * 4 + c + 1] = a[r * 4 + 1] * b[c + 1] + a[r * 4 + 2] * b[4 + c + 1] + a[r * 4 + 3] * b[8 + c + 1] + a[r * 4 + 4] * b[12 + c + 1]
+  end end
+  return o
+end
 local function moved(a, s) return a.x ~= s[1] or a.y ~= s[2] or a.z ~= s[3] or a.facing ~= s[4] or a.m ~= s[5] or a.scale ~= s[6] end
 
 local function dissolve(g)
@@ -555,8 +586,7 @@ local function arm(g)
       rawset(a, "draw", function(_, vp, view, opts)
         local obj = g.obj
         if g.dead or not (obj and obj.mesh) then return 0 end
-        local o = {}
-        for kk, v in pairs(opts or {}) do o[kk] = v end
+        local o = optsInto(g, "_ao", opts) -- cpsalv5 (was a new table per shadow / spot pass)
         o.view, o.noSort = view, true
         return obj:draw(vp, o) or 0
       end)
@@ -589,23 +619,38 @@ function M.prepare(f)
   end
   st.frame = st.frame + 1
   -- members still as baked?
-  local live = {}
+  local live = st.spare or {} -- cpsalv5: two lists swapped frame to frame (was a new one each frame)
+  for k = #live, 1, -1 do live[k] = nil end -- cpsalv5
   for _, g in ipairs(st.groups) do
     local bad, re = false, false -- batch2: re = a dyn batch to re-stream
     for i, a in ipairs(g.members) do
-      if g.dyn and a.m == g.snaps[i][5] and moved(a, g.snaps[i]) then re = true; g.snaps[i] = snap(a) -- batch2: a mover of a streaming batch
+      if g.dyn and a.m == g.snaps[i][5] and moved(a, g.snaps[i]) then re = true; snap(a, g.snaps[i]) -- cpsalv5 (in place) -- batch2: a mover of a streaming batch
       elseif moved(a, g.snaps[i]) then bad = true; st.moving[a] = true -- (it moves: a bobbing buoy, a swaying sign - batch2: next plan puts it in a streaming batch)
       elseif a.hidden or a.fade ~= nil or (rawget(a, "draw") ~= nil and not rawget(a, "_b1Draw")) then bad = true end
     end
     if re and not bad and not M.restream(g) then bad = true end -- batch2
     if bad then dissolve(g); M.stats.dissolved = M.stats.dissolved + 1; st.nextPlan = math.min(st.nextPlan, st.frame + 2) else live[#live + 1] = g end
   end
+  st.spare = st.groups -- cpsalv5
   st.groups = live
   local n = #f.npcs
   if n ~= st.n or f.npcs[1] ~= st.first or f.npcs[n] ~= st.last then st.n, st.first, st.last = n, f.npcs[1], f.npcs[n]; st.nextPlan = math.min(st.nextPlan, st.frame) end
   if st.frame >= st.nextPlan then
     st.nextPlan = st.frame + M.PLAN_EVERY
     M.replan(st, f)
+  end
+  local pr6 = f.props -- (the game's own door models are drawn between the room and the batches: their soft edges would need what is behind)
+  local S64 = require("src.colosseum.render.gfx.GfxScene64") -- droid604
+  if S64.PRE and f.room and f.room.hmGround and not (pr6 and (pr6.ambient or S64.anySoft(pr6.list))) then S64.ahead(M.ahead604, st) end -- droid604
+end
+
+-- droid604: the batches M.draw will draw with this view -> list (render/gfx/GfxScene64: depth first; a batch lit one by one tonight
+-- stands on the same spots)
+function M.ahead604(st, view, list)
+  if M.OFF or M.state ~= st then return end
+  for _, g in ipairs(st.groups) do
+    local b = g.box
+    if not g.dead and g.obj and g.obj.mesh and not g.dyn and M.visible(view, b) and math.max(b[4] - b[1], b[5] - b[2], b[6] - b[3]) >= 24 then list[#list + 1] = g.obj end
   end
 end
 
@@ -615,12 +660,30 @@ function M.replan(st, f)
   st.why = why
   local have = {}
   for _, g in ipairs(st.groups) do have[g.key] = g end
+  -- cpsalv5: the same members under a NEW key (the key carries tostring(rec.lights): a light set rebuilt as a new table
+  -- renamed every group it lit, and each was re-baked on every plan - the camp's ~5 bakes a plan). The bake holds no
+  -- light (Batch1.draw reads the rep's lights each frame), so a live batch of exactly these members is kept, re-keyed.
+  local bySig = {}
+  for _, g in ipairs(st.groups) do bySig[g.sig] = g; if g.psig then bySig[g.psig] = g end end
   local keep, t0 = {}, love.timer.getTime()
   local wanted = {}
   for _, p in ipairs(plan) do
     local sig = sigOf(p.members)
     local g = have[p.key]
-    if g and g.sig == sig then keep[#keep + 1] = g; wanted[g] = true
+    if not (g and (g.sig == sig or g.psig == sig)) then -- cpsalv5: re-key a live batch of exactly these members
+      local g2 = bySig[sig]
+      if g2 and not wanted[g2] and not g2.dead and (g2.dyn or false) == (p.dyn or false) then
+        if g and g ~= g2 and not wanted[g] then dissolve(g); wanted[g] = true end
+        g2.key = p.key; g = g2; M.stats.rekeyed = (M.stats.rekeyed or 0) + 1
+      end
+    end
+    local mineSig -- cpsalv5: the plan's members less those another live batch holds (what a bake would take now)
+    if g and g.psig and g.sig ~= sig and g.psig ~= sig then
+      local mine = {}
+      for _, a in ipairs(p.members) do local b = rawget(a, "_b1"); if b == nil or b == g then mine[#mine + 1] = a end end
+      mineSig = sigOf(mine)
+    end
+    if g and (g.sig == sig or g.psig == sig or (mineSig ~= nil and g.psig == mineSig)) then keep[#keep + 1] = g; wanted[g] = true -- cpsalv5: psig = the list it was baked from (members held by another batch, or with no source, left out made the two differ: the SALVAGE-5 GC audit saw ~4 of the camp's groups re-baked on every plan, 24 bakes / 240 frames)
     else
       if g then dissolve(g); wanted[g] = true end
       -- members of another live batch keep theirs (a batch only takes free actors)
@@ -629,7 +692,7 @@ function M.replan(st, f)
       if #free >= M.MIN then
         local ok, obj, box, order = pcall(M.bake, free, p.dyn) -- batch2: p.dyn = a streaming batch
         if ok and obj then
-          local ng = { key = p.key, sig = sigOf(order), obj = obj, box = box, members = order, snaps = {}, rep = order[1], dyn = p.dyn or nil } -- batch2: dyn
+          local ng = { key = p.key, sig = sigOf(order), psig = sigOf(free), --[[ cpsalv5: psig ]] obj = obj, box = box, members = order, snaps = {}, rep = order[1], dyn = p.dyn or nil } -- batch2: dyn
           for i, a in ipairs(order) do ng.snaps[i] = snap(a) end
           arm(ng)
           keep[#keep + 1] = ng
@@ -705,9 +768,8 @@ function M.draw(f, vp, view, opts)
               if flip and not s.diffuseLit and not s.keepUnlit then p.diffuseLit = true else p.diffuseLit = s.diffuseLit end
             end
           end
-          local o = {}
-          for k, v in pairs(opts or {}) do o[k] = v end
-          o.view, o.noSort, o.lights = (view and g.obj.rot) and require("src.colosseum.render.ModelMesh").mul4(view, g.obj.rot) or view, true, lights -- (viewRot = view x the members' rotation, as each member's own draw)
+          local o = optsInto(g, "_o", opts) -- cpsalv5 (was a new table + mul4's new matrix per batch per frame)
+          o.view, o.noSort, o.lights = (view and g.obj.rot) and mul4into(g, view, g.obj.rot) or view, true, lights -- (viewRot = view x the members' rotation, as each member's own draw)
           local ok, r = pcall(g.obj.draw, g.obj, vp, o)
           if ok then calls = calls + (r or 0) else M.lastError = tostring(r) end
           drawn = drawn + 1

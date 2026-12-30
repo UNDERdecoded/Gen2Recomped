@@ -44,7 +44,7 @@ function G.south(def)
   local s = def.south
   if s == false or s == nil or def.kind == "canyon" then return nil end
   if s == true then s = {} end
-  return { h = s.h or 9, gaps = s.gaps or {}, porch = s.porch or 28 }
+  return { h = s.h or 9, gaps = s.gaps or {}, porch = s.porch or 28, up = s.up } -- cpmap6: up = its porch is steps UP (hm/HmDress)
 end
 -- the south wall's pieces between the doorways: { x0, x1 } list
 function G.southPieces(def, so)
@@ -428,6 +428,7 @@ function G.enter(session, f)
   if def.dress then
     local okD, parts, tris, dwhy = pcall(G.dressParts, f, def)
     if okD and parts then
+      pcall(function() require("src.colosseum.plus.polish.OneSide1").parts(parts, def) end) -- cptc1: walls / overhangs / rock seen from their own side only (polish/OneSide1)
       local okM, m2 = pcall(require("src.colosseum.plus.hm.HmDress").mesh, f, parts)
       if okM and m2 then mesh, dressed = m2, true; st.dressTris = tris; st.dressWhy = dwhy end
       if not okM then st.dressWhy = tostring(m2) end
@@ -467,6 +468,7 @@ function G.enter(session, f)
   f.room = {
     hmGround = true,
     draw = function(_, vp, opts)
+      if st.roundHide then return 0 end -- cpaerie2c: a round room (plus/aerie/AerieRound) draws its own floor + walls
       local o = {}
       for k, v in pairs(opts or {}) do o[k] = v end
       o.lights = o.lights or (st.light and st.light.lights)
@@ -495,6 +497,7 @@ function G.enter(session, f)
     if f.partner then f.partner.x, f.partner.y, f.partner.z = f.player.x, f.player.y, f.player.z + 8 end
   end
   st.roomObj = f.room
+  st.roundHide = type(f.rec.plusRoom.round) == "table" or nil -- cpaerie2c: the round room's own set replaces the ground mesh
   if def.clear then st.look = setmetatable({ clear = def.clear }, { __index = st.look }) end -- plus12: the colour past the walls
   pcall(function() require("src.colosseum.plus.town.TownFx").build(st, f) end) -- plus12: lava / falls / glow / volcano (town/TownFx)
   pcall(function() require("src.colosseum.plus.legends.LegendLook").build(st, f) end) -- legends r2: ice sheets, frost, drifts, icicles, snow, mist (legends/LegendLook)
@@ -541,8 +544,12 @@ function G.tick(session, f, dt)
   pcall(function() require("src.colosseum.plus.legends.LegendField").tick(session, f, dt) end) -- legends: the legendary shown in its room
   pcall(function() require("src.colosseum.plus.umbral.UmbralLook").tick(session, f, dt) end) -- umbral1: the Umbral Works' tanks, tubes, pods, trenches, films, vents (plus/umbral)
   pcall(function() require("src.colosseum.plus.space.SpaceLook").tick(session, f, dt) end) -- deoxys1: LQ14's space look - stars / Earth / windows / the rocket / breaches / O2 / zero-g bays (plus/space)
+  pcall(function() require("src.colosseum.plus.aerie.AerieRound").tick(session, f, dt) end) -- cpaerie2c: THE AERIE II's round rooms (the intro's hall set; plus/aerie)
+  pcall(function() require("src.colosseum.plus.salv.SalvAerie").tick(session, f, dt) end) -- cpsalv3b: SKYFALL's dock = the cutscenes' own AERIE + the crater (plus/salv)
+  pcall(function() require("src.colosseum.plus.salv.SalvVista").tick(session, f, dt) end) -- cpsalv3c: SKYFALL's view down over Orre (plus/salv/SalvVista)
   pcall(function() require("src.colosseum.plus.ocean.OceanField").tick(session, f, dt) end) -- kyogre1: LQ05's deep - currents, undertows, the dark, sonar, the siphon (plus/ocean)
   pcall(function() require("src.colosseum.plus.dischunt.DiscSets").tick(session, f, dt) end) -- dischunt1: the disc's animated sets placed by reference (UFO, capsule lifts, doors)
+  pcall(function() require("src.colosseum.plus.statue.StatueField").tick(session, f, dt) end) -- cpstat1: the POKeMON statues on their pedestals (disc model, statue material; plus/statue)
   if st then pcall(require("src.colosseum.plus.polish.PolishEdge").settle, f) end -- polish8: + props buried under the relief lifted onto it (sweep class b)
   if st then pcall(require("src.colosseum.plus.polish.SettleD").settle, f) end -- polishD: + people re-snapped onto the final floor (the relief is bound after they are placed)
   if st then pcall(require("src.colosseum.plus.polish.BrookD").tick, f) end -- polishD: a type puzzle's water gap wears the disc's moving water (polish/BrookD)
@@ -550,8 +557,7 @@ end
 
 -- round 8: the dressed parts of a room (hm/HmDress); a separate function so the KIT picker can rebuild
 function G.dressParts(f, def)
-  local parts, tris, why = require("src.colosseum.plus.hm.HmDress").build(f, def)
-  if parts and def.terrain then parts = require("src.colosseum.plus.town.TownTerrain").extend(f, def, parts) end -- plus13: rock faces, sunk lava, metal bridges (town/TownTerrain)
+  local parts, tris, why = require("src.colosseum.plus.polish.FloorTex1").build(f, def, require("src.colosseum.plus.hm.HmDress").build, require("src.colosseum.plus.town.TownTerrain").extend) -- cpfloor1: HmDress.build, then plus13's rock faces, sunk lava, metal bridges (town/TownTerrain); earth paths / mats with soft uneven edges (polish/FloorTex1)
   if parts then local okS, pS = pcall(require("src.colosseum.plus.polish.PolishSculpt").extend, f, def, parts); if okS and pS then parts = pS end end -- polish12: the shape builder's rock as one sculpted surface (polish/PolishSculpt)
   if parts and def.polish then parts = require("src.colosseum.plus.polish.PolishTerrain").extend(f, def, parts) end -- polish1: rock skins over flat canyon / cave walls (polish/PolishTerrain)
   if parts and def._relief then parts = require("src.colosseum.plus.polish.PolishRelief").extend(f, def, parts) end -- polish2: terrain relief (height, plazas, foam, shade)
@@ -560,6 +566,9 @@ function G.dressParts(f, def)
   if parts and def.portalsE then local okP, pP = pcall(require("src.colosseum.plus.polish.PolishPortalE").extend, f, def, parts); if okP and pP then parts = pP end end -- polishE: visible doorways on any wall (polish/PolishPortalE)
   if parts and def.polish and def.polish.doorways then local okB, pB = pcall(require("src.colosseum.plus.polish.DoorwayB").extend, f, def, parts); if okB and pB then parts = pB end end -- polishB: framed doorways on any wall (polish/DoorwayB)
   if parts then local okL, pL = pcall(require("src.colosseum.plus.legends.LegendLook").extend, f, def, parts); if okL and pL then parts = pL end end -- legends r2: rocks in the room's disc rock (legends/LegendLook)
+  if parts then local okE2, pE2 = pcall(require("src.colosseum.plus.polish.LandEdge2").extend, f, def, parts); if okE2 and pE2 then parts = pE2 end end -- cpmap2: where a map ends: the land's cliffs, no floor hanging past the rock (polish/LandEdge2)
+  if parts then local okT, pT = pcall(require("src.colosseum.plus.polish.FloorTex1").extend, f, def, parts); if okT and pT then parts = pT end end -- cpfloor1: the ground on wide wrapping sheets, no squares (polish/FloorTex1; last: every ground layer is in)
+  if parts then pcall(function() require("src.colosseum.plus.zfight.ZFlat").apply(parts) end) end -- cpzf2: faces in one plane set apart by a hair (plus/zfight/ZFlat)
   return parts, tris, why
 end
 
@@ -572,6 +581,7 @@ function G.rebuild()
   if def.dress then
     local parts, tris, why = G.dressParts(f, def)
     if not parts then return false, why end
+    pcall(function() require("src.colosseum.plus.polish.OneSide1").parts(parts, def) end) -- cptc1
     mesh = require("src.colosseum.plus.hm.HmDress").mesh(f, parts)
     st.dressTris, st.dressWhy = tris, why
   else
@@ -627,6 +637,7 @@ function G.draw3d(self, L)
   else g.clear(0.1, 0.1, 0.1, 1, true, 1) end
   local vp, view = self:camera(vw, vh)
   self.viewProj, self.viewMat = vp, view
+  require("src.colosseum.plus.polish.CutAway1").frame(self, vp, view, vw, vh) -- cptc1: see-through round Wes when a solid hides him
   local opts = { flipY = -1, texMatrix = true }
   local B1 = (package.loaded["src.colosseum.plus.render.Batch1"] or select(2, pcall(require, "src.colosseum.plus.render.Batch1"))) -- batch1: the + props in batches (plus/render/Batch1)
   if type(B1) == "table" then pcall(B1.prepare, self) else B1 = nil end -- batch1: before the first draw (the shadow pass reads the batches)
@@ -635,13 +646,57 @@ function G.draw3d(self, L)
   -- KYOGRE r10: a stale frame (a new + room loaded before G.tick dressed it) never draws the BASE disc room or its props
   local baseOnly = self.room and not self.room.hmGround and self.rec and self.rec.plusRoom and type(self.rec.plusRoom.ground) == "table"
   if baseOnly then G.stats.baseHidden = (G.stats.baseHidden or 0) + 1 end
-  if self.room and not baseOnly then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light and light.lights }) end
+  -- league4 (the REFLECTIVE floor, HmDress `gloss`): a polished, see-through floor must lie over the props' sunk baked
+  -- reflections and under every translucent part above it - the game's two passes (render/XluPass77): the room's and
+  -- the actors' OPAQUE parts, then the room's translucent parts (the floor), then the actors' translucent parts
+  local gloss = st and st.def and type(st.def.gloss) == "table" and not baseOnly and self.room ~= nil
+  local aopts = opts
+  if gloss then aopts = {}; for k, v in pairs(opts or {}) do aopts[k] = v end; aopts.pass = "opa" end
+  if self.room and not baseOnly then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light and light.lights, pass = gloss and "opa" or nil }) end -- league4: gloss
   if self.props and not baseOnly then pcall(self.props.draw, self.props, vp, view, opts) end -- round 8: the game's door models (hm/HmDoor)
   if B1 and not baseOnly then pcall(B1.draw, self, vp, view, opts) end -- batch1: the batched + props (plus/render/Batch1)
+  local GF1 = gloss and require("src.colosseum.plus.polish.GlossFloor1") or nil -- cpmap1
   for _, n in ipairs(self.npcs) do
-    if not n.hidden and not (B1 and rawget(n, "_b1") and not baseOnly) and not Gfx.lodSkip(n) then n:draw(vp, view, opts) end -- batch1: batched props drawn above
+    if not n.hidden and not (B1 and rawget(n, "_b1") and not baseOnly) and not Gfx.lodSkip(n) and not (GF1 and GF1.ON and not GF1.seen(B1, view, n)) then n:draw(vp, view, aopts) end -- cpmap1: GF1 -- batch1: batched props drawn above -- league4: aopts
   end
-  if self.player and not self.playerHidden then self.player:draw(vp, view, opts) end
+  if not baseOnly then local DH = package.loaded["src.colosseum.plus.polish.DoorHall"]; if DH then pcall(DH.draw3d, self, vp, view, opts) end end -- cpdoor1: the halls behind the + doors, their leaves in them (polish/DoorHall)
+  if self.player and not self.playerHidden then self.player:draw(vp, view, aopts) end -- league4: aopts
+  if gloss then -- league4: the polished floor, then the actors' translucent parts
+    -- the REFLECTIONS (as Realgam Tower's floor): Wes, the people and the props drawn again mirrored in y = 0, under the
+    -- see-through floor (props already sunk with a baked reflection of their own - y < 0 - and `noReflect` ones skipped)
+    if st.def.gloss.mirror ~= false then
+      pcall(function()
+        local GL = require("src.colosseum.plus.spire.GlassLook")
+        local R = { 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }
+        local reach = st.def.gloss.reach or 360
+        local c0 = self.camTarget or { 0, 0, 0 }
+        g.push("all")
+        local GF = require("src.colosseum.plus.polish.GlossFloor1") -- cpmap1: the same mirror images in batches (polish/GlossFloor1)
+        if GF.ON then local okG, erG = pcall(GF.mirrors, self, vp, view, B1, st.def.gloss.reach or GF.REACH); if not okG then GF.lastError = tostring(erG); GF.ON = false end; g.pop(); return end -- cpmap1
+        local function one(a)
+          if a and not a.hidden and a.x and (a.y or 0) > -1 and not (a.plus and a.plus.noReflect)
+            and (a.x - c0[1]) ^ 2 + (a.z - c0[3]) ^ 2 < reach * reach then GL.drawMirrored(a, vp, view, R) end
+        end
+        if self.player and not self.playerHidden then one(self.player) end
+        for _, n in ipairs(self.npcs) do one(n) end
+        g.pop()
+      end)
+    end
+    self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light and light.lights, pass = "xlu" })
+    local xo = {}; for k, v in pairs(opts or {}) do xo[k] = v end; xo.pass = "xlu"
+    -- (the translucent parts of different props back to front: glass behind glass, fronds behind a glass statue)
+    local c = self.camTarget or { 0, 0, 0 }
+    local cp, dist = math.cos(self.camPitch or 0.6), self.camDistEff or self.camDist or 200
+    local ex, ez = c[1] + math.sin(self.camYaw or 0) * cp * dist, c[3] + math.cos(self.camYaw or 0) * cp * dist
+    local list = {}
+    local GF = require("src.colosseum.plus.polish.GlossFloor1") -- cpmap1: only props with a translucent part
+    for _, n in ipairs(self.npcs) do
+      if not n.hidden and not (B1 and rawget(n, "_b1")) and not Gfx.lodSkip(n) and (not GF.ON or (GF.hasXlu(n) and GF.seen(B1, view, n))) then list[#list + 1] = n end -- cpmap1: hasXlu, seen
+    end
+    table.sort(list, function(a, b) return ((a.x or 0) - ex) ^ 2 + ((a.z or 0) - ez) ^ 2 > ((b.x or 0) - ex) ^ 2 + ((b.z or 0) - ez) ^ 2 end)
+    for _, n in ipairs(list) do n:draw(vp, view, xo) end
+    if self.player and not self.playerHidden then self.player:draw(vp, view, xo) end
+  end
   do
     local pa = self.partner
     local cut = self.scripts and self.scripts.cut
@@ -655,6 +710,9 @@ function G.draw3d(self, L)
   if st and st.legendLook then pcall(require("src.colosseum.plus.legends.LegendLook").draw3d, st, self, vp, view, vw, vh) end -- legends r2: the cold look
   do local UL = package.loaded["src.colosseum.plus.umbral.UmbralLook"]; if UL and UL.state then pcall(UL.draw3d, st, self, vp, view, vw, vh) end end -- umbral1
   do local SL = package.loaded["src.colosseum.plus.space.SpaceLook"]; if SL and SL.state then pcall(SL.draw3d, st, self, vp, view, vw, vh) end end -- deoxys1
+  do local AR = package.loaded["src.colosseum.plus.aerie.AerieRound"]; if AR and AR.state then pcall(AR.draw3d, st, self, vp, view, vw, vh) end end -- cpaerie2c
+  do local SA = package.loaded["src.colosseum.plus.salv.SalvAerie"]; if SA and SA.state then pcall(SA.draw3d, st, self, vp, view, vw, vh) end end -- cpsalv3b
+  do local SV = package.loaded["src.colosseum.plus.salv.SalvVista"]; if SV and SV.state then pcall(SV.draw3d, st, self, vp, view, vw, vh) end end -- cpsalv3c
   do local OL = package.loaded["src.colosseum.plus.ocean.OceanField"]; if OL and OL.state then pcall(require("src.colosseum.plus.ocean.OceanLook").draw3d, st, self, vp, view, vw, vh) end end -- kyogre1: streaks, glows, sonar, wheels, falls
   pcall(require("src.colosseum.plus.ocean.DiveMarks").draw3d, self, vp, view) -- kyogre2: every DIVE spot drawn ON the water, every SURFACE spot lit (the user's "dive circle under water")
   if st and st.polishSea then pcall(require("src.colosseum.plus.polish.PolishSea").draw, st.polishSea, vp) end -- polish3: the harbours' sea (before the foam)

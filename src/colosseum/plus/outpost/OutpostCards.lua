@@ -24,6 +24,19 @@ local M = {}
 M.stats = { thumbs = 0, spins = 0, draws = 0, acts = 0 }
 M.THUMB_CAP = 96
 local floor, max, min, abs, sqrt, sin, cos = math.floor, math.max, math.min, math.abs, math.sqrt, math.sin, math.cos
+-- obuild2 (user 2026-12-28: "quite a bit of lag when opening the outpost menu and switching tabs"): the OUTPOST-BUILD-2 kit
+-- measured the UNLOCK tab's first visit as ONE 732 ms frame - 29 new thumbnails (model + canvas + render each) in one draw -
+-- and the CRAFT tab rebuilding its whole card list (the menu's rows) every frame (3-6 ms).
+--   * THUMB_BUDGET2: inside a grid's draw, new thumbnails stop once THUMB_MS2 of that draw went on them (at least one a draw);
+--     the others draw as their plain card for a frame or two and fill in over the next draws (M.stats.deferred);
+--   * LIST_TTL2: a grid keeps its card list LIST_TTL2 s; an action (M.act), a chip change or g.dirty rebuilds it at once.
+--   (Loading the card models ahead was tried and dropped: a disc piece's first cut loads its whole source room, 0.6-1.7 s on the
+--   kit's box - ahead of time that froze the field instead; one such load a draw is what the budget allows.)
+M.THUMB_BUDGET2 = true
+M.THUMB_MS2 = 4
+M.LIST_TTL2 = 0.25
+M.stats.deferred, M.stats.listBuilds = 0, 0
+local function clock() return love and love.timer and love.timer.getTime() or os.clock() end -- obuild2
 
 function M.new(opts)
   local g = { chips = opts.chips or { { id = "all", label = "ALL" } }, chip = 1, sel = 1, scroll = 0, search = "", searching = false, items = opts.items, t0 = love and love.timer and love.timer.getTime() or 0, compact = opts.compact, id = opts.id }
@@ -33,7 +46,11 @@ end
 -- the visible list (the chip's filter + the search)
 function M.list(g, f)
   local chip = g.chips[g.chip] or g.chips[1]
-  local all = g.items(chip and chip.id or "all", f) or {}
+  local cid = chip and chip.id or "all"
+  local all
+  local tl = clock()
+  if M.LIST_TTL2 and g.lcache and not g.dirty and g.lchip == cid and tl - (g.lT or 0) < M.LIST_TTL2 then all = g.lcache -- obuild2: the kept list
+  else all = g.items(cid, f) or {}; g.lcache, g.lchip, g.lT, g.dirty = all, cid, tl, nil; M.stats.listBuilds = M.stats.listBuilds + 1 end -- obuild2
   local q = g.search and g.search:lower() or ""
   if g.follow and q == "" then local t = g.follow; g.follow = nil; for i, it in ipairs(all) do if it.title == t then g.sel = i; break end end end -- build10
   if q == "" then g.cur = all; return all end
@@ -53,6 +70,8 @@ local function modelOf(f, ref, scale)
   local k = ref .. "@" .. tostring(scale or 1)
   local m = M.models[k]
   if m == nil then
+    local okW, w = pcall(function() return require("src.colosseum.plus.assets.PieceStore3").want(f, ref, scale or 1) end) -- obuild3: a disc piece still being cut by the worker: the plain card until it is there (no long frame)
+    if okW and w == "pending" then M.stats.pending = (M.stats.pending or 0) + 1; return nil end
     local okS, s = pcall(function() return require("src.colosseum.plus.PlusBoot").active end)
     local content = okS and s and s.watcher and s.watcher.content
     local ok, mm = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, ref, scale or 1, content)
@@ -114,8 +133,12 @@ function M.thumb(f, ref, scale, size, spin, dark)
   size = max(32, floor(size))
   local key = ref .. "#" .. size .. (dark and "d" or "")
   local e = M.cache[key]
+  local B = (not e) and M.THUMB_BUDGET2 and M.budget or nil -- obuild2: a new thumbnail inside a grid's draw counts against its budget
+  if B and B.over then M.stats.deferred = M.stats.deferred + 1; return nil end
+  local tb = B and clock()
+  local function spent() if B then B.ms = B.ms + (clock() - tb) * 1000; B.n = B.n + 1; if B.ms >= M.THUMB_MS2 then B.over = true end end end -- obuild2
   local m = modelOf(f, ref, scale)
-  if not m then return nil end
+  if not m then spent(); return nil end
   if not e then
     local ok, c = pcall(love.graphics.newCanvas, size, size, { dpiscale = 1 })
     if not ok then return nil end
@@ -125,6 +148,7 @@ function M.thumb(f, ref, scale, size, spin, dark)
     if #M.order > M.THUMB_CAP then local old = table.remove(M.order, 1); local o = M.cache[old]; if o and o.canvas then pcall(o.canvas.release, o.canvas) end; M.cache[old] = nil end
     render(f, e.canvas, m, scale, 0.7, dark)
     M.stats.thumbs = M.stats.thumbs + 1
+    spent() -- obuild2
   elseif spin then
     render(f, e.canvas, m, scale, 0.7 + love.timer.getTime() * 0.9, dark)
     e.spun = true
@@ -219,7 +243,7 @@ function M.recipeRows(f, it, x, y, w, yMax, sc)
     y = y + lh
   end
   if y + lh <= yMax then
-    local msg = #missing == 0 and "YOU HAVE EVERYTHING" or ("SHORT: " .. table.concat(missing, ", "))
+    local msg = #missing == 0 and "YOU HAVE EVERYTHING" or ("MISSING: " .. table.concat(missing, ", ")) -- ocraft1: was SHORT:
     for _, wl in ipairs(Sk.wrap(f, msg, w, s)) do
       if y + lh > yMax then break end
       Sk.text(f, wl, x, y, { scale = s, color = #missing == 0 and Sk.COL.green or Sk.COL.red }); y = y + lh
@@ -269,6 +293,7 @@ function M.draw(g, f, r, sc, now)
   local G = love.graphics
   now = now or love.timer.getTime()
   M.stats.draws = M.stats.draws + 1
+  M.budget = M.THUMB_BUDGET2 and { ms = 0, n = 0 } or nil -- obuild2: this draw's new-thumbnail budget (cleared at its end)
   local list = M.list(g, f)
   if g.sel > #list then g.sel = max(1, #list) end
   do -- build10: how many chip rows the labels need (at most 2 beside the search box)
@@ -337,6 +362,7 @@ function M.draw(g, f, r, sc, now)
       elseif it.iconKind then M.drawIcon(f, it.iconKind, x + w / 2, y + 2 + ts / 2, ts * 0.36, sc, it) -- build10
       elseif it.icon then Sk.text(f, it.icon, x, y + ts / 2 - 10 * sc, { scale = sc * 1.6, align = "center", w = w, color = Sk.COL.gold }) end
       G.setColor(1, 1, 1, 1)
+      if it.star then G.setColor(1, 0.86, 0.35, 1); require("src.colosseum.plus.outpost.OutpostPad2").star(G, x + 13 * sc, y + 13 * sc, 8 * sc); G.setColor(1, 1, 1, 1) end -- opad2: a favourite
       if it.locked then
         G.setColor(0, 0, 0, 0.45); G.rectangle("fill", x + 4, y + 4, w - 8, ts - 4, 4, 4); G.setColor(1, 1, 1, 1)
         Sk.text(f, "LV " .. it.locked, x, y + ts / 2 - 8 * sc, { scale = sc * 1.1, align = "center", w = w, color = Sk.COL.gold })
@@ -425,6 +451,7 @@ function M.draw(g, f, r, sc, now)
   -- the pointing hand at the selected card
   local srow, scol = floor((g.sel - 1) / cols) - g.scroll, (g.sel - 1) % cols
   if it and srow >= 0 and srow < lay.rows then Sk.hand(f, gr[1] + scol * cw + pad + 2, gr[2] + srow * ch + ch * 0.35, sc) end
+  M.budget = nil -- obuild2
 end
 
 -- ---- input ---------------------------------------------------------------------------------------------------------------------
@@ -440,7 +467,7 @@ M.chipStep = chipStep
 function M.act(g, f)
   local it = M.selected(g)
   if not it then return false end
-  if it.action and it.action.fn and it.action.ok ~= false then M.stats.acts = M.stats.acts + 1; Sk.sound(f, "decide"); g.follow = it.title; it.action.fn(f, it); return true end -- build10: g.follow keeps the selection on this card when the sorted list re-orders
+  if it.action and it.action.fn and it.action.ok ~= false then M.stats.acts = M.stats.acts + 1; Sk.sound(f, "decide"); g.follow = it.title; g.dirty = true; it.action.fn(f, it); return true end -- obuild2: g.dirty (the kept list rebuilt next draw) -- build10: g.follow keeps the selection on this card when the sorted list re-orders
   Sk.sound(f, "refuse")
   return false
 end

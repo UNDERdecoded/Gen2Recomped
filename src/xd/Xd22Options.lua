@@ -69,6 +69,10 @@ O.PAGES = {
   { id = "online", title = "ONLINE" },
 }
 table.insert(O.PAGES[3].rows, "dayCycle") -- daynight2: placed (Colosseum+ only: Xd22Settings.NOT_IN_XD hides it in XD)
+table.insert(O.PAGES[3].rows, "xpRate") -- cpxp1: placed (Heart of Orre only: Xd22Settings.NOT_IN_XD hides it in XD)
+table.insert(O.PAGES[3].rows, "questBeacon") -- qmark1: placed (Colosseum+ only: Xd22Settings.NOT_IN_XD hides it in XD)
+table.insert(O.PAGES[3].rows, "achievements") -- ach3: placed (hidden by Xd22Settings.NOT_IN_XD until XD has a list)
+table.insert(O.PAGES[3].rows, "achievementList") -- ach3
 table.insert(O.PAGES[3].rows, "battleUi") -- battlestyle2: OPTIONS BATTLE UI (a 2D game's battle screen, src/battle/BattleStyle2D) on XD's TEXT & GAMEPLAY page
 
 local function OS() return require("src.colosseum.ColoOptionsSettings") end

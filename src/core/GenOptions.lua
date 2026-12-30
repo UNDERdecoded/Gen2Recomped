@@ -58,6 +58,7 @@ GenOptions.SHARED_ONLY = {
   launcherAccent = true,
   launcherText = true,
   launcherGeneration = true,
+  achievements = true, -- ach1: one switch for every game
 }
 
 function GenOptions.isGeneration(g)

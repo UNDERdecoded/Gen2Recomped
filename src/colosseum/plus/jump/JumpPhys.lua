@@ -31,6 +31,12 @@ M.VY = 4 * M.H / M.T             -- u/s at take-off
 M.MAX_UP = 26     -- the highest ledge a jump lands on (design rule: <= the peak - 4)
 M.MAX_DROP = 36   -- the deepest drop a jump may land at (a chasm is deeper: no jump into it)
 M.STEP = 5        -- the field's step (FieldCollision.STEP)
+-- obuild2 (user 2026-12-28: "if I jump on some foundations it still makes me phase through them ... as if it's preferring the
+-- ground over the foundations"): a WALK-mode jump followed the ground within a step only, so a built top more than a step up
+-- (an outpost foundation / deck on lower land) was never landed on - the flight walked into its side at ground level or
+-- stopped at it. BUILT_LAND2: while the arc's feet are above such a top (a floor the outpost walk index answers, ft.ob2), the
+-- flight goes onto it and comes down on it - the highest walkable surface at / below the feet wins. Natural ground is unchanged.
+M.BUILT_LAND2 = true
 M.DT = 1 / 120
 M.MAX_TIME = 1.8
 
@@ -182,7 +188,68 @@ local function slide(blocked, x, z, vx, vz, dt)
 end
 M.slide = slide
 
+-- obuild3 (user's report in OUTPOST-BUILD-2: a jump high over an NPC stopped short of him): PEOPLE ARE JUMPED OVER when the feet
+-- clear the head all the way across. A cylinder with `top` (the head's height, WesJump.cylinders) lets the flight in only when,
+-- at the speed it has, the feet are still over the head as it leaves on the far side - so nobody is landed on; and only
+-- somebody Wes could also WALK around (a guard who fills a passage still stops him: nothing gated opens to the jump).
+M.OVER3 = true
+M.HEAD_GAP3 = 0.5
+function M.roundabout(c, n, r, h, gy)
+  local R = (n[3] or 0) + r + 1.5
+  for _, side in ipairs({ 1, -1 }) do
+    local clear = true
+    for k = 0, 6 do -- (half way round, from the side the flight comes in on to the far one)
+      local a = n.inA + side * k * math.pi / 6
+      local x, z = n[1] + math.sin(a) * R, n[2] + math.cos(a) * R
+      local okP, px, pz = pcall(c.pushWalls, c, x, gy, z, r, h)
+      local okF, fy = pcall(c.floorAt, c, x, z, gy + M.STEP, M.STEP)
+      if not okP or abs(px - x) > 0.3 or abs(pz - z) > 0.3 or not okF or not fy or abs(fy - gy) > 2 * M.STEP then clear = false; break end
+    end
+    if clear then return true end
+  end
+  return false
+end
+-- does person n stop the flight going (ox, oz) -> (nx, nz)? feet(dt) = the feet's height dt s from now
+function M.personStops(env, n, ox, oz, nx, nz, vx, vz, feet, gy)
+  local R = (n[3] or 0) + (env.r or 4)
+  local dx, dz = nx - n[1], nz - n[2]
+  if dx * dx + dz * dz >= R * R then return false end
+  local top = n.top + M.HEAD_GAP3
+  if feet(0) < top then return true end
+  if (ox - n[1]) ^ 2 + (oz - n[2]) ^ 2 < R * R then return false end -- (over him already: let in below)
+  local v2 = vx * vx + vz * vz
+  if v2 < 1 then return true end
+  local b = dx * vx + dz * vz
+  local out = (-b + sqrt(max(0, b * b - v2 * (dx * dx + dz * dz - R * R)))) / v2
+  if feet(out) < top then return true end
+  if n.around == nil then n.inA = math.atan2(ox - n[1], oz - n[2]); n.around = M.roundabout(env.coll, n, env.r or 4, env.h or 17, gy) end
+  return not n.around
+end
+-- the flight; one that would come down ON somebody (steered, or slid along a wall over his head) is planned again with people
+-- as walls - or, begun over his head already, refused (WesJump keeps the flight it had, which does clear him)
 function M.fly(env, s)
+  local cyls = env.cyls
+  if not (M.OVER3 and cyls) then return M.fly0(env, s) end
+  local any, inside = false, false
+  for _, n in ipairs(cyls) do
+    if n.top then any = true; if s.y >= n.top and (s.x - n[1]) ^ 2 + (s.z - n[2]) ^ 2 < ((n[3] or 0) + (env.r or 4)) ^ 2 then inside = true end end
+  end
+  if not any then return M.fly0(env, s) end
+  env.over3 = true
+  local ok, fl = M.fly0(env, s)
+  env.over3 = nil
+  if ok then
+    for _, n in ipairs(cyls) do
+      if n.top and (fl.land[1] - n[1]) ^ 2 + (fl.land[3] - n[2]) ^ 2 < ((n[3] or 0) + (env.r or 4) - 0.05) ^ 2 and abs(fl.land[2] - (n.y or fl.land[2])) < n.top - (n.y or 0) then ok, fl = false, "lands on somebody"; break end
+    end
+  end
+  if ok or inside then return ok, fl end
+  return M.fly0(env, s)
+end
+
+function M.fly0(env, s) -- obuild3: (was M.fly)
+  local over3, wallEnv = env.over3, env -- obuild3
+  if over3 then local rest = {}; for _, n in ipairs(env.cyls) do if not n.top then rest[#rest + 1] = n end end; wallEnv = { cyls = rest } end -- obuild3: (wall3D reads the people only)
   local c = env.coll
   if not (c and c.floorAt) then return false, "no collision" end
   local kind = M.kind(c)
@@ -203,7 +270,10 @@ function M.fly(env, s)
       y = y + vy * dt
       if vx ~= 0 or vz ~= 0 then
         local hit
-        x, z, vx, vz, hit = slide(function(nx, nz) return M.wall3D(c, nx, y, nz, r, h, env) end, x, z, vx, vz, dt)
+        x, z, vx, vz, hit = slide(function(nx, nz)
+          if over3 then for _, n in ipairs(env.cyls) do if n.top and M.personStops(env, n, x, z, nx, nz, vx, vz, function(d) return y + vy * d - 0.5 * M.G * d * d end, n.y or y0) then return true end end end -- obuild3
+          return M.wall3D(c, nx, y, nz, r, h, wallEnv)
+        end, x, z, vx, vz, dt)
         stopped = stopped or hit
       end
       if vy < 0 then
@@ -214,14 +284,14 @@ function M.fly(env, s)
           if fy < y0 - M.MAX_DROP then return false, "too deep" end
           if fy > y0 + M.MAX_UP + 0.5 then return false, "too high" end
           -- the landing spot must be clear for a standing body (walls at the floor, people)
-          if M.wall3D(c, x, fy + 0.6, z, r * 0.9, h, env) then return false, "no room to land" end
+          if M.wall3D(c, x, fy + 0.6, z, r * 0.9, h, wallEnv) then return false, "no room to land" end -- obuild3: wallEnv (M.fly checks the people)
           pts[#pts + 1] = { t, x, fy, z, vx, vz, vy }
           return true, { mode = "area", pts = pts, T = t, land = { x, fy, z }, why = "landed", stopped = stopped }
         end
       end
       -- falling past a ledge's top with the body's edge over it (the centre still off it): eased back off the rim, the way
       -- it came (else a landing "in" the ledge's side) - a steered flight brushes rims often
-      if vy < 0 and M.wall3D(c, x, y, z, r, h, env) then
+      if vy < 0 and M.wall3D(c, x, y, z, r, h, wallEnv) then -- obuild3: wallEnv
         local sp = sqrt(vx * vx + vz * vz)
         local ux, uz = 0, 0
         if sp > 1e-3 then ux, uz = -vx / sp, -vz / sp end
@@ -231,7 +301,7 @@ function M.fly(env, s)
         for _, d in ipairs(dirs) do
           for k = 1, math.ceil(r + 1) * 2 do
             local nx, nz = x + d[1] * k * 0.5, z + d[2] * k * 0.5
-            if not M.wall3D(c, nx, y, nz, r, h, env) then x, z, freed = nx, nz, true; break end
+            if not M.wall3D(c, nx, y, nz, r, h, wallEnv) then x, z, freed = nx, nz, true; break end
           end
           if freed then break end
         end
@@ -247,28 +317,60 @@ function M.fly(env, s)
   local T = 2 * M.VY / M.G
   local gy = s.gy or y0
   local STEP = M.STEP
+  local ab, raisedOn = gy, false -- obuild2: the arc's own ground (BUILT_LAND2: it stays while Wes comes down onto a built top)
   local pts = { { t, x, gy + max(0, arcY(t)), z, vx, vz, M.VY - M.G * t } }
+  local function builtTop(nx, nz, still) -- obuild2: a built top (an outpost foundation / floor / deck: floorAt's ft.ob2) under the arc's feet -> its y
+    if not M.BUILT_LAND2 then return nil end
+    local feet = ab + max(0, arcY(t))
+    local over = still and 0.01 or STEP -- (a move: a top out of step reach - the walk rule has the rest; held still / a re-plan: any top above the arc's ground - a re-plan's ground is y less the arc, under a top Wes is already on)
+    if feet <= gy + over then return nil end
+    local okB, by, bt = pcall(c.floorAt, c, nx, nz, feet - 50, 50) -- (the highest floor at / below the feet; as one 50 u reach so the walk index's no-drop rule - a step, not a fall - does not refuse a top far under the apex)
+    if okB and by and type(bt) == "table" and bt.ob2 and by > gy + over and by <= feet + 0.01 then
+      local okP2, px2, pz2 = pcall(c.pushWalls, c, nx, by, nz, r, h) -- (clear to stand up there)
+      if okP2 and abs(px2 - nx) <= 0.3 and abs(pz2 - nz) <= 0.3 then M.builtLand2 = (M.builtLand2 or 0) + 1; return by end
+    end
+    return nil
+  end
+  do local by0 = builtTop(x, z, true); if by0 then gy, raisedOn = by0, true end end -- obuild2: a re-plan made over a built top (the feet still above it)
   while t < T - 1e-9 do
     t = min(T, t + dt)
+    local moved = false -- obuild2
     if vx ~= 0 or vz ~= 0 then
       local fyAt = {}
       local function blocked(nx, nz)
         local okP, px, pz = pcall(c.pushWalls, c, nx, gy, nz, r, h)
+        local by = builtTop(nx, nz) -- obuild2 (BUILT_LAND2)
+        if by then fyAt[1], fyAt[2], fyAt[3], fyAt[4] = nx, nz, by, true; return false end
         if not okP or abs(px - nx) > 0.3 or abs(pz - nz) > 0.3 then return true end
         local okF, fy, ft = pcall(c.floorAt, c, nx, nz, gy, STEP)
         if not okF or not fy or not M.walkableT(ft, kind) or fy < gy - 40 then return true end
         for _, n in ipairs(env.cyls or {}) do
-          if (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then return true end
+          if over3 and n.top then -- obuild3: over his head, by the feet's height on the arc (this read the ground's height only)
+            if M.personStops(env, n, x, z, nx, nz, vx, vz, function(d) return max(gy, ab + max(0, arcY(t + d))) end, gy) then return true end
+          elseif (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then return true end
         end
-        fyAt[1], fyAt[2], fyAt[3] = nx, nz, fy
+        fyAt[1], fyAt[2], fyAt[3], fyAt[4] = nx, nz, fy, false -- obuild2: [4] = a BUILT_LAND2 raise
         return false
       end
       local hit
       x, z, vx, vz, hit = slide(blocked, x, z, vx, vz, dt)
       stopped = stopped or hit
-      if fyAt[1] == x and fyAt[2] == z then gy = fyAt[3] end
+      if fyAt[1] == x and fyAt[2] == z then
+        local ny = fyAt[3]
+        if M.BUILT_LAND2 then -- obuild2: the arc's ground follows the walked ground, not a built top it came down onto
+          if fyAt[4] then raisedOn = true
+          elseif raisedOn and ny <= ab + 0.01 then raisedOn, ab = false, ny -- (back down to the arc's own ground: no pop - a ground between it and the top keeps the arc as it is)
+          elseif not raisedOn then ab = ny end
+        else ab = ny end
+        gy = ny
+        moved = true
+      end
     end
-    pts[#pts + 1] = { t, x, gy + max(0, arcY(t)), z, vx, vz, M.VY - M.G * t }
+    if not moved and not raisedOn then -- obuild2: still (a stopped / steered-still flight) over a built top: it is the ground (else the arc fell through it to the land)
+      local by = builtTop(x, z, true)
+      if by then gy, raisedOn = by, true end
+    end
+    pts[#pts + 1] = { t, x, max(gy, ab + max(0, arcY(t))), z, vx, vz, M.VY - M.G * t } -- obuild2: (ab = gy unless raised: as before)
   end
   pts[#pts][3] = gy
   return true, { mode = "walk", pts = pts, T = t, land = { x, gy, z }, why = stopped and "stopped" or "walked", stopped = stopped }

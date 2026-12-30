@@ -118,7 +118,7 @@ return {
     { id = "q_exit_e", piece = "original3.lantern_post", x = 22, y = 0, z = 286, f = 0 },
   },
   doors = {
-    { id = "to_pyrite", x = 0, y = 0, z = 292, r = 8, to = { room = "M2_out", entry = 1, building = "gym1", at = { -99.7, 82.9, 15 } } }, -- polish1: out to Pyrite by the Ore Hall (was the developer model lab)
+    { id = "to_pyrite", x = 0, y = 0, z = 292, r = 8, to = { room = "M2_out", entry = 1, building = "gym1", at = { 10, -292, 0 } } }, -- townfit4: follows the hall -- polish1: out to Pyrite by the Ore Hall (was the developer model lab)
     { id = "to_gym1", x = 0, y = 0, z = -292, r = 8, to = { room = "plus:gym1_hall", entry = 2 } },
     { id = "to_cave", x = 120, y = 0, z = -190, r = 10, to = { room = "plus:hm_cave", entry = 1 } },
     -- round 9: on top of the ledge, the trail to the fog flats

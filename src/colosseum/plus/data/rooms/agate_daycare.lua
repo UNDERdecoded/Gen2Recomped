@@ -281,6 +281,6 @@ return {
     { id = "meadow_zigzagoon", char = 77, x = 60, y = 0, z = 130, f = 20, talk = "daycare.talk_zigzagoon", name = "daycare.zigzagoon_name" },
   },
   doors = {
-    { id = "to_agate", x = 0, y = 0, z = 192, r = 12, to = { room = "M3_out", entry = 1, at = { -66, 81, 0 } } }, -- polish6: the gatehouse moved off the PC lane (overlays/M3_out_dex2.lua; was 48, 128)
+    { id = "to_agate", x = 0, y = 0, z = 192, r = 12, to = { room = "M3_out", entry = 1, building = "dc_gate", at = { -62, 72, 0 } } }, -- townfit3: follows the gatehouse -- polish6: the gatehouse moved off the PC lane (overlays/M3_out_dex2.lua; was 48, 128)
   },
 }

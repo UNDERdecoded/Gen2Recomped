@@ -710,7 +710,12 @@ function M.depthRow()
     local k2 = math.min(1, (st.frame - (st.fogFromT or st.frame)) / 10)
     offset = math.floor(offset + (st.fogTo - offset) * k2)
   end
-  return { slope = shift, offset = offset, rgb = { bgr555(M.fogColour(st.id)) } }
+  -- the colour of the light that is on, by the season's own hours, where the
+  -- import has the whole member (Gen5Light.weatherMember) -- bwlight2
+  local Light = require("src.render.Gen5Light")
+  local light = Light.now()
+  local own = light and Light.weatherMember(Light.data(), G and G.overworld) and light.fog or nil
+  return { slope = shift, offset = offset, rgb = own or { bgr555(M.fogColour(st.id)) } }
 end
 
 local images = {}

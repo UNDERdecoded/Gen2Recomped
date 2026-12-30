@@ -31,6 +31,17 @@
 local M = {}
 M.stats = { sets = 0, joints = 0, dobjs = 0 }
 M.ONE_CLIP_ONLY = false
+-- xdnat13 (NEXT CACHE candidate, XD only, default OFF until the next XD re-import turns it on): a big set's SHAPE-ANIM
+-- PObjs decoded like RoomProps' (HsdScene._p4props -> SHAPE_REST_L1: shape 0, owned by the PObj's joint). Without it the
+-- big-set decode read them rigid (+0x14 = the ShapeSet taken as a joint, the display list's POS index straight into the
+-- array): M6_out set 12's three black vertex-alpha XLU sheets (render mode 0x60004002, ShapeSet flags 5, 3 shapes) came
+-- out at y 0 over the pier's lower deck, bound to the root (a dark wedge; Dolphin shows nothing). Dolphin m6pier_end RAM:
+-- their JObjs (set 12 j3 / j4 / j43, trans (0.1, -35, 0) under (-240, -9, +-110 / -90)) have world y -44 = under the
+-- water, blend 0 (-0.0155). On: the sheets decode at y -44, x -260..-145 bound to j3 / j4 / j43. Only M6_out set 12 (and
+-- ending_Scene04 / 05_1 / 05_2's M6_out copies) has a shape-anim part in a big set (whole-disc scan). Colosseum: never
+-- (env.branchVis is XdImport's only).
+-- xdre40: ON in XD cache v40 (XD-REIMPORT-40); XDNAT13SH=0 = the old rigid read
+M.SHAPE13 = not (os.getenv and os.getenv("XDNAT13SH") == "0") -- xdre40: was os.getenv("XDNAT13SH") == "1" (default off)
 
 local floor = math.floor
 
@@ -103,7 +114,9 @@ function M.build(dat, env, skipRoots)
   for _, pl in ipairs(M.plan(dat, skipRoots)) do
     local set = pl.set
     local under = pl.under
+    if M.SHAPE13 and env.branchVis then Scene._p4props = true end -- xdnat13: XD only (env.branchVis = XdImport); see M.SHAPE13
     local ok, res = pcall(Scene.fromJObj, dat, set.root, { texDecode = false, skin = true, jointDraw = function(j) return under[j] == true end })
+    Scene._p4props = nil -- xdnat13
     if ok and res and #res.meshes > 0 then
       local bytes, info = Cmdl.build(res, function(tex) return env.texture(tex.image) end)
       if info and info.joints and info.joints > 0 then
@@ -113,6 +126,7 @@ function M.build(dat, env, skipRoots)
         env.write(file, env.compress(bytes))
         local rec = { set = set.index, file = file, joints = info.joints, skin = info.palette, verts = info.verts,
           bmin = info.bmin, bmax = info.bmax, tex = info.textures, mats = info.materials, ambient = true, moving = pl.moving }
+        if env.branchVis and require("src.xd.XdCnst8").CNST_IMPORT then local okC, cn = pcall(require("src.xd.XdCnst8").collect, dat, set.root); if okC and cn then rec.cnst = cn end end -- xdcut8: NEXT CACHE (XDCUT8CNST=1, XD only): the set's RObj position constraints (the crane's rider locator)
         if #clips > 0 then
           rec.anim = env.animDir .. id .. ".canm"
           env.write(rec.anim, env.compressAnim(Canm.build(clips, info.joints)))

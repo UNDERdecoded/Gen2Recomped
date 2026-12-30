@@ -53,6 +53,7 @@ local function ownModel(field, key, build)
   m = { rec = { file = "plus_hm:" .. key, name = "plus_hm:" .. key, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = Models.LIGHTS },
     mesh = mesh, err = why, clips = {}, speeds = {}, tris = B.n / 36 }
   field.hmModels[key] = m
+  pcall(require("src.colosseum.plus.zfight.ZBias").prop, m.mesh) -- cpzf2
   return m
 end
 -- the burst: a white-blue water column with spray bands, a splash ring where it lands
@@ -220,7 +221,7 @@ function M.burst(a, o)
       local d = (i % 5) * 2.6
       if i <= 20 then
         P[#P + 1] = { x = x + cos(ang) * d, y = y + 1 + (i % 4) * 2, z = z + sin(ang) * d, vx = cos(ang) * 4, vy = 22 + (i * 7 % 26), vz = sin(ang) * 4,
-          s = 2.6 + (i % 3) * 0.9, c = (i % 3 == 0) and { 1, 0.9, 0.4 } or ((i % 3 == 1) and { 1, 0.55, 0.12 } or { 0.92, 0.3, 0.08 }), life = 0.55 + (i % 4) * 0.08 }
+          look = "fire", s = 2.6 + (i % 3) * 0.9, c = (i % 3 == 0) and { 1, 0.9, 0.4 } or ((i % 3 == 1) and { 1, 0.55, 0.12 } or { 0.92, 0.3, 0.08 }), life = 0.55 + (i % 4) * 0.08 }
       else
         P[#P + 1] = { x = x + cos(ang) * 4, y = y + 10, z = z + sin(ang) * 4, vx = cos(ang) * 3, vy = 14, vz = sin(ang) * 3,
           s = 4 + (i % 3), c = { 0.42, 0.4, 0.38 }, life = 1.0, dust = true }
@@ -233,10 +234,10 @@ function M.burst(a, o)
     local ang = i * 2.399
     if o.kind == "relay" then
       P[#P + 1] = { x = x + cos(ang) * 4, y = y + 6 + (i % 5) * 3, z = z + sin(ang) * 4, vx = cos(ang) * (18 + i % 7 * 4), vy = 30 + (i * 11 % 40), vz = sin(ang) * (18 + i % 7 * 4),
-        s = 1.4 + (i % 3) * 0.7, c = (i % 3 == 0) and { 1, 1, 0.85 } or { 1, 0.86, 0.2 }, life = 0.45 + (i % 4) * 0.08 }
+        look = "spark", s = 1.4 + (i % 3) * 0.7, c = (i % 3 == 0) and { 1, 1, 0.85 } or { 1, 0.86, 0.2 }, life = 0.45 + (i % 4) * 0.08 }
     else
       P[#P + 1] = { x = x + cos(ang) * 3, y = y + 2 + (i % 6) * 4, z = z + sin(ang) * 3, vx = cos(ang) * (10 + i % 5 * 5), vy = 6 + (i % 4) * 3, vz = sin(ang) * (10 + i % 5 * 5),
-        s = 2 + (i % 3), c = (i % 2 == 0) and { 0.86, 0.95, 1 } or { 0.62, 0.84, 1 }, life = 0.9, dust = true }
+        look = "frost", s = 2 + (i % 3), c = (i % 2 == 0) and { 0.86, 0.95, 1 } or { 0.62, 0.84, 1 }, life = 0.9, dust = true } -- cpfxp1: look (spark, fire above too)
     end
   end
   a.parts = P

@@ -8,7 +8,7 @@
 --   + row 0x7E78, legends/LegendKeys' row pattern) + STAR PIECE x2.
 -- The flats' room file (RAYQUAZA's) is not edited: TEO, her bench and the two flats shards are joined here (roomAdds); the
 -- wash's two shards are in rooms/sq56_wash.lua.
-local OFFER = { flag = "e14.done" }
+local OFFER = { all = { { flag = "e14.done" }, { credits = true } } } -- cpcred1: E14 moved before the credits; this side quest stays post-game
 local function scene(p, flag, shots, opts)
   if p.scenePlay then return p.scenePlay(flag, shots, opts) end
   if flag and p.flag(flag) then return false end

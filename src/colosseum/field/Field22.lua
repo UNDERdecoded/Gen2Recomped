@@ -72,7 +72,8 @@ function M.writeFile(scripts)
   local r = scripts.restart22 or {}
   local at = scripts.at22
   local s = ("return { floor = %s, from = %s, entry = %s"):format(tostring(r.floor), tostring(r.from), tostring(r.entry))
-  if at then s = s .. (", at = { room = %q, x = %.3f, y = %.3f, z = %.3f, f = %.1f }"):format(at.room, at.x, at.y, at.z, at.f) end
+  if at then s = s .. (", at = { room = %q, x = %.3f, y = %.3f, z = %.3f, f = %.1f%s }"):format(at.room, at.x, at.y, at.z, at.f,
+    (at.prev and (", prev = %d"):format(at.prev) or "") .. (at.entry and (", entry = %d"):format(at.entry) or "")) end -- cpcoopscene2: + the room it was entered from / the entry (native 94 / 180 after a continue)
   pcall(love.filesystem.write, M.SAVE, s .. " }\n")
 end
 
@@ -143,7 +144,10 @@ function M.onLost(scripts, vm, th, id)
   local shop = scripts.shop
   if shop and shop.st then shop.st.money = math.floor((shop.st.money or 0) / 2) end
   require("src.colosseum.field.Field21").heal(scripts)
-  if vm and th then vm:kill(th, "whiteout") end
+  -- cbfx14: a caller may pass a stand-in VM without :kill (harness stubs { resume = fn }); end the thread the way VM:kill does
+  if vm and th then
+    if type(vm.kill) == "function" then vm:kill(th, "whiteout") else th.state = "done"; th.why = "whiteout" end -- cbfx14
+  end
   if scripts.cut then scripts.cut.locked = false end
   ev:startWarp({ k = "warp", to = rec.archive, e = (target.entry or 0) + 1, t = -1 })
   M.stats.whiteouts = M.stats.whiteouts + 1
@@ -186,7 +190,8 @@ function M.install(scripts, t)
       local f, p = scripts.f, scripts.f and scripts.f.player
       if ok and p and f.rec then
         M.restart(scripts)
-        scripts.at22 = { room = f.rec.archive, x = p.x, y = p.y, z = p.z, f = p.facing or 0 }
+        scripts.at22 = { room = f.rec.archive, x = p.x, y = p.y, z = p.z, f = p.facing or 0,
+          prev = type(f.prevRid) == "number" and f.prevRid or nil, entry = type(f.entryIx) == "number" and f.entryIx or nil } -- cpcoopscene2: EntryKeep (field/SceneChain2)
         M.writeFile(scripts)
       end
       return ok
@@ -195,10 +200,11 @@ function M.install(scripts, t)
   -- continuing: the spot the save was made at (once, in that room)
   local at = M.continued
   local f = scripts.f
-  if at and f and f.rec and f.rec.archive == at.room and f.player then
+  if at and at.x and f and f.rec and f.rec.archive == at.room and f.player then -- gcsave3: an imported GameCube save has a room, no spot (the room's own entry)
     local p = f.player
     p.x, p.y, p.z, p.facing = at.x, at.y, at.z, at.f
     f._continueAt = at -- round 24: the room's spawn runs after this install (field/Warp24 keeps the spot)
+    pcall(function() require("src.colosseum.field.SceneChain2").onContinue(f, at) end) -- cpcoopscene2: the room it was entered from / entry back (native 94 / 180); a scene-only spot = an origin arrival
     M.continued = nil
   end
 end

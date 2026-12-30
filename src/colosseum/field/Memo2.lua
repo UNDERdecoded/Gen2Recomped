@@ -21,7 +21,9 @@
 -- ADDED (the user's request, not the game's): the list holds EVERY species with a model on the disc
 -- (all 386: each maps to its own pkx_* archive; Unown's 28 letters count as one), in national order; a
 -- row is CAUGHT (party / PC now, or ever recorded), SEEN (a foe sent out in a battle, recorded here) or not
--- met yet (dimmed; its name and model still show: the user asked for every POKeMON). Seen / caught are kept in colosseum_memo2.lua beside the save. The 3D model is the
+-- met yet. -- dexw1 (user 2026-12-29: "it shows the names and models even if I haven't seen them or caught them yet"): NOT
+-- MET = its number, "?????" and a dark shape, nothing else; SEEN = name + model; CAUGHT = everything (types, size). In
+-- HEART OF ORRE A opens the AREA page (plus/dex/DexArea), for a POKeMON not met too. Seen / caught are kept in colosseum_memo2.lua beside the save. The 3D model is the
 -- summary's (FieldSummary17) in the box left of the list; up / down a row, left / right ten rows, B back.
 
 local M = {}
@@ -33,6 +35,8 @@ M.BOX = { x = 34, y = 140, w = 300, h = 245 }
 M.CURSOR_ROW = 5 -- the window's chosen-row pill (0x3A's fifth row from the top) stays put: the list moves under it
 M.COLORS = { caught = { 1, 1, 1, 1 }, seen = { 0.62, 0.85, 1, 1 }, none = { 0.45, 0.5, 0.55, 1 }, sel = { 1, 0.86, 0.35, 1 } }
 M.stats = { built = 0, seenAdded = 0 }
+M.HIDDEN = "?????" -- dexw1: the name of a POKeMON not met yet
+M.AREA_BTN = { x = 222, y = 126, w = 116, h = 28 } -- dexw1: the AREA button (HEART OF ORRE)
 -- front round 3, the title bar (FROM CODE): window 0x96's callback 0x80043FA8 - the tab pictures 0x6D9 / 0x6D8 /
 -- 0x6D7 (x 73 / 186 / 299) are visible only for the page's tab (0x80396818 +0x28 = 0 / 1 / 2: Detail / View /
 -- Size), alpha clamp(256 + 128 sin(2 pi p), 0, 255); the labels 0x10C7..0x10C9 = messages 0x3717..0x3719 centred,
@@ -146,6 +150,9 @@ function M.data(f)
     local toDex = {}
     local okN, on4 = pcall(f.cache.loadLua, f.cache, "data/generated/colosseum_online4.lua")
     if okN and type(on4) == "table" then toDex = require("src.colosseum.online.ColoGen3").tables(on4) end
+    -- dexw1: the disc's number column is the national number up to #251 only (online/ColoGen3's round 6 note), so everything
+    -- after CELEBI had a wrong number and place in the list: the species' own numbers from the dex plan
+    pcall(function() for n, s in pairs(require("src.colosseum.plus.data.encounters.dex_plan").species) do if n > 251 then toDex[s.index] = n end end end)
     local okP, party = pcall(f.cache.loadLua, f.cache, "data/generated/colosseum_party.lua")
     local okS, sum = pcall(f.cache.loadLua, f.cache, "data/generated/colosseum_summary.lua")
     local okT, common = pcall(f.cache.loadLua, f.cache, "data/generated/colosseum_text/common.lua")
@@ -167,6 +174,25 @@ function M.name(d, sp)
   local t = s and s.n and d.text[s.n]
   return type(t) == "string" and clean(t) or ("#" .. sp)
 end
+-- dexw1: the name the player may read (state = M.state's)
+function M.shownName(d, sp, state) return state == "none" and M.HIDDEN or M.name(d, sp) end
+-- dexw1: an EGG in the party / PC says nothing about what is in it
+function M.isEgg(m) return m.egg == true or m.isEgg == true or m.species == 412 end
+-- dexw1: the AREA page (HEART OF ORRE only), or nil
+function M.area()
+  local PB = package.loaded["src.colosseum.plus.PlusBoot"]
+  if not (PB and PB.active) then return nil end
+  local ok, A = pcall(require, "src.colosseum.plus.dex.DexArea")
+  return ok and type(A) == "table" and A.on() and A or nil
+end
+-- dexw1: the model as a dark shape (a flat colour with the picture's own edge)
+function M.shape()
+  if M._shape == nil then
+    local ok, s = pcall(function() return love.graphics.newShader("vec4 effect(vec4 c, Image t, vec2 p, vec2 q) { return vec4(c.rgb, Texel(t, p).a * c.a); }") end)
+    M._shape = ok and s or false
+  end
+  return M._shape or nil
+end
 function M.types(d, sp)
   local s = d.sum.species and d.sum.species[sp]
   local out = {}
@@ -185,8 +211,8 @@ function M.owned(bag)
   local out = {}
   local shop = bag and bag:shop()
   local st = shop and shop.st
-  for _, m in ipairs(st and st.party or {}) do if m.species then out[m.species] = true end end
-  pcall(function() for _, box in ipairs(require("src.colosseum.field.Pc33").boxes(st)) do for _, m in pairs(box) do if type(m) == "table" and m.species then out[m.species] = true end end end end)
+  for _, m in ipairs(st and st.party or {}) do if m.species and not M.isEgg(m) then out[m.species] = true end end -- dexw1: (not an egg)
+  pcall(function() for _, box in ipairs(require("src.colosseum.field.Pc33").boxes(st)) do for _, m in pairs(box) do if type(m) == "table" and m.species and not M.isEgg(m) then out[m.species] = true end end end end) -- dexw1: (not an egg)
   return out
 end
 
@@ -201,13 +227,15 @@ function M.key(bag, u, key)
   local m = u.memo
   local n = #(m.filter or d.list) -- front round 6: a search's result replaces the list (field/Memo6)
   local function snd(what) pcall(function() require("src.colosseum.field.FieldPartyActions").sound({ f = bag.f }, require("src.colosseum.field.GameWindows").get(bag.f), M.ROWS_WIN, what) end) end
+  if m.area then return require("src.colosseum.plus.dex.DexArea").key(bag, u, key) end -- dexw1: the AREA page has the keys
   local M6 = require("src.colosseum.field.Memo6")
   if m.search then
     -- front round 6: window 0xCE (Search) takes the keys
     local r = M6.key(m.search, key, M6.lists(bag.f))
     if r == "close" then m.search = nil; snd("cancel")
     elseif r == "run" then
-      local out = M6.run(bag.f, d, m.search, function(sp) return M.name(d, sp) end)
+      local rec1, own1 = M.load(), M.owned(bag) -- dexw1: the search knows only what the memo shows
+      local out = M6.run(bag.f, d, m.search, function(sp) return M.name(d, sp) end, function(sp) return M.state(sp, rec1, own1) end)
       if #out == 0 then m.search.msg = M6.text(bag.f, M6.NONE); snd("cancel")
       else m.filter, m.sel, m.top, m.search, m.found = out, 1, 1, nil, M6.text(bag.f, M6.DONE); snd("decide") end
     else snd("move") end
@@ -227,6 +255,7 @@ function M.key(bag, u, key)
   elseif (m.tab or 0) == 1 and (key == "l" or key == ".") then m.turn = ((m.turn or 0) + M.TURN_STEP) % 360
   elseif key == "pageup" or key == "q" then m.sel = math.max(1, m.sel - M.VISIBLE); snd("move")
   elseif key == "pagedown" or key == "e" then m.sel = math.min(n, m.sel + M.VISIBLE); snd("move")
+  elseif AK[key] and M.area() and M.area().open(bag, u, (m.filter or d.list)[m.sel]) then snd("decide"); return true -- dexw1: A = AREA (HEART OF ORRE)
   elseif BK[key] or AK[key] then u.page = nil; u.memo = nil; snd("cancel"); return true
   else return true end
   m.top = M.scroll(m.top, m.sel, n)
@@ -242,6 +271,7 @@ function M.draw(bag, W, ui, u, opts)
   for sp in pairs(owned) do if not r.caught[sp] then M.meet(sp, true) end end
   u.memo = u.memo or { sel = 1, top = 1, turn = 0 }
   local m = u.memo
+  if m.area then return require("src.colosseum.plus.dex.DexArea").draw(bag, W, ui, u) end -- dexw1: the AREA page
   local list = m.filter or d.list -- front round 6: a search's result (field/Memo6)
   local n = #list
   m.top = M.scroll(m.top, m.sel, n)
@@ -276,7 +306,12 @@ function M.draw(bag, W, ui, u, opts)
       if cv then
         local state = M.state(sp, r, owned)
         g.setColor(1, 1, 1, 1)
+        local hid = state == "none" -- dexw1: not met yet = a dark shape
+        local sh = hid and M.shape() or nil
+        if hid then g.setColor(0.015, 0.03, 0.035, 1) end -- dexw1
+        if sh then g.setShader(sh) end -- dexw1
         g.draw(cv, B.x, B.y, 0, B.w / cv:getWidth(), B.h / cv:getHeight())
+        if sh then g.setShader() end -- dexw1
         g.setColor(1, 1, 1, 1)
       end
     end
@@ -285,10 +320,17 @@ function M.draw(bag, W, ui, u, opts)
   local dex = d.toDex[sp] or sp
   local st = M.state(sp, r, owned)
   local ty = 100
-  ui:text(1, ("No.%03d  %s"):format(dex, M.name(d, sp)), B.x, ty, { color = M.COLORS.sel })
-  ui:text(1, table.concat(M.types(d, sp), " / "), B.x, ty + th + 2, { color = M.COLORS.caught })
+  ui:text(1, ("No.%03d  %s"):format(dex, M.shownName(d, sp, st)), B.x, ty, { color = M.COLORS.sel })
+  if st == "caught" then ui:text(1, table.concat(M.types(d, sp), " / "), B.x, ty + th + 2, { color = M.COLORS.caught }) end -- dexw1: (caught only)
   ui:text(1, st == "caught" and "CAUGHT" or (st == "seen" and "SEEN" or "NOT MET"), B.x, ty + 2 * (th + 2), { color = M.COLORS[st] == M.COLORS.none and M.COLORS.none or M.COLORS.seen })
-  if not viewTab then ui:text(0, ("SEEN %d   CAUGHT %d   ALL %d"):format(nSeen, nCaught, n), B.x, B.y + B.h - th, { color = M.COLORS.seen }) end
+  if not viewTab then ui:text(0, ("SEEN %d  CAUGHT %d  ALL %d"):format(nSeen, nCaught, n), B.x, B.y + B.h - th, { color = M.COLORS.seen }) end
+  if M.area() then -- dexw1: the AREA button
+    local K = M.AREA_BTN
+    g.setColor(0.08, 0.32, 0.2, 0.92); g.rectangle("fill", K.x, K.y, K.w, K.h, 6, 6)
+    g.setColor(0.35, 0.95, 0.55, 0.9); g.setLineWidth(1.5); g.rectangle("line", K.x, K.y, K.w, K.h, 6, 6); g.setLineWidth(1)
+    g.setColor(1, 1, 1, 1)
+    ui:text(1, "A  AREA", K.x + 13, K.y + (K.h - th) / 2, { color = M.COLORS.caught })
+  end
   if viewTab then
     -- window 0xA1: the Zoom / Turn bar with its own labels (messages 0x36E3 / 0x36E4)
     W:drawWindow(ui, M.ZOOM_BAR, { label = function(el) local e = el.e; if e.m and e.m > 0 then return W:label(e.m, ui, 1), { 1, 1, 1, 1 }, 1, "left" end end })
@@ -345,7 +387,7 @@ function M.draw(bag, W, ui, u, opts)
         local s2 = list[i]
         if not s2 then return nil end
         local state = M.state(s2, r, owned)
-        local label = M.name(d, s2)
+        local label = state == "none" and ("%03d  %s"):format(d.toDex[s2] or s2, M.HIDDEN) or M.name(d, s2) -- dexw1: (not met: its number only)
         local col = i == m.sel and M.COLORS.caught or M.COLORS[state]
         -- a long name is condensed sideways to the row's width (the port's font is wider than the game's)
         local tw = ui:textWidth(1, label)
@@ -360,6 +402,51 @@ function M.draw(bag, W, ui, u, opts)
     end })
   end
   if m.search then pcall(require("src.colosseum.field.Memo6").draw, bag.f, W, ui, m.search, m.search.msg) end -- front round 6: Search (window 0xCE)
+  return true
+end
+
+-- dexw1: a tap / click on the memo (x, y in the 640 x 480 space): the list, the arrows, the tabs, AREA, Search and its rows
+function M.touch(bag, u, x, y)
+  local d = M.data(bag.f)
+  local W = require("src.colosseum.field.GameWindows").get(bag.f)
+  if not (d and W) then return false end
+  u.memo = u.memo or { sel = 1, top = 1, turn = 0 }
+  local m = u.memo
+  if m.area then return require("src.colosseum.plus.dex.DexArea").touch(bag, u, x, y) end
+  local E = W.doc.elements
+  local function hit(e, pad)
+    pad = pad or 0
+    if type(e) == "number" then e = E[e] end
+    return e and x >= e.x - pad and y >= e.y - pad and x < e.x + math.abs(e.w) + pad and y < e.y + math.abs(e.h) + pad
+  end
+  if m.search then
+    local M6 = require("src.colosseum.field.Memo6")
+    for k = 1, 5 do
+      local v = M6.EL.VALUE[k]
+      if k == 3 and hit(M6.EL.TYPE2) then m.search.row = 3; return M.key(bag, u, "e") end
+      if v and hit(v) then m.search.row = k; return M.key(bag, u, x < E[v].x + E[v].w * 0.35 and "left" or "right") end
+      if hit(M6.EL.LABEL[k], 4) then m.search.row = k; if k == 5 then return M.key(bag, u, "return") end; return true end
+    end
+    return true
+  end
+  if M.area() and hit(M.AREA_BTN, 4) then return M.key(bag, u, "return") end
+  for k, el in pairs(M.TAB_LABEL) do if hit(el[2] and M.TAB_EL[el[2]] or k) or hit(k) then m.tab = el[2]; return true end end
+  for _, id in ipairs({ M.UP, M.DOWN }) do
+    for _, el in ipairs(W:elements(id)) do if el.e.w > 0 and el.e.h > 0 and hit(el.e, 6) then return M.key(bag, u, id == M.UP and "pageup" or "pagedown") end end
+  end
+  local rows = {}
+  for _, el in ipairs(W:elements(M.ROWS_WIN)) do if el.e.w > 0 and el.e.h > 0 and el.e.x == 430 then rows[#rows + 1] = el.e end end
+  table.sort(rows, function(a, b) return a.y < b.y end)
+  for k, e in ipairs(rows) do
+    if x >= e.x - 40 and y >= e.y and y < e.y + 27 then
+      local i = m.top + k - 1
+      if i == m.sel then return M.area() and M.key(bag, u, "return") or true end
+      if (m.filter or d.list)[i] then m.sel = i; m.top = M.scroll(m.top, m.sel, #(m.filter or d.list)) end
+      return true
+    end
+  end
+  for i in pairs(require("src.colosseum.field.FieldPdaScreen").HIDE_TOP or {}) do if hit(i, 4) then return M.key(bag, u, "c") end end -- the bar's X Search
+  if (x < 0 or x > 640 or y < 0 or y > 480) and not bag.padUp() then return M.key(bag, u, "escape") end
   return true
 end
 
@@ -378,10 +465,10 @@ function M.install()
         if mon and mon.species then M.meet(mon.species, false) end
       end
       for _, mon in ipairs(self.b and self.b.sides and self.b.sides[1] and self.b.sides[1].party or {}) do
-        if mon and mon.species then M.meet(mon.species, true) end
+        if mon and mon.species and not M.isEgg(mon) then M.meet(mon.species, true) end -- dexw1: (not an egg)
       end
     end)
-    if M.dirty and not self._memo2Saved then self._memo2Saved = true; M.dirty = false; M.save() end
+    if M.dirty then M.dirty = false; M.save() end -- dexw1: every new one is kept at once (was once a battle: a later foe's was lost if the game closed)
     return r
   end
 end

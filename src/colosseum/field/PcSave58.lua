@@ -226,7 +226,11 @@ function M.install(S)
   end
   function S:touchpressed(L, x, y)
     local u = self.ui
-    if M.ENABLED and u and u.kind == "pc" and u.stage == "save58" then return M.key(self, u, "return") end
+    if M.ENABLED and u and u.kind == "pc" and u.stage == "save58" then
+      local F17 = require("src.colosseum.field.FieldShop17") -- coordfix marttap: beside the on-screen buttons a tap is nothing
+      if F17.TAP_ROWS and F17.padUp() then return true end
+      return M.key(self, u, "return")
+    end
     return oTouch and oTouch(self, L, x, y)
   end
   function S:draw(L)

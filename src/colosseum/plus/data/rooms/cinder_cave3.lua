@@ -22,7 +22,8 @@ return {
     },
     walls = { { -180, 160, -100, 260, 40 }, { 100, 170, 180, 260, 40 } },
     levels = { { -180, -260, 180, -120, 30 } },          -- the BASALT SHELF
-    blocks = { { 110, -200, 160, -120 }, { 104, -120, 166, -56 } },  -- the shelf's lava run and the pool below its fall
+    blocks = { { 110, -200, 160, -120 }, { 96, -120, 168, 16 } },  -- the shelf's lava run and the pool below its fall -- cpmap2: the pool runs on south, in view
+    floorTint = { 150, 152, 162 }, -- cpmap2: cooled basalt underfoot
     clear = { 0.06, 0.03, 0.025 },
     light = { amb = { 0.42, 0.36, 0.33 }, inf = { { 0.2, 0.9, 0.3, 0.46, 0.38, 0.32 } },
       pts = { { 135, 20, -100, 1.0, 0.45, 0.15, k = { 1, 0.005, 0.00015 } }, { -100, 40, -180, 0.7, 0.4, 0.2, k = { 1, 0.006, 0.0002 } } } },
@@ -46,12 +47,13 @@ return {
     },
   },
   fx = {
-    lava = { { 110, -200, 160, -120, 30, flow = { 0, 1, 0.8 } }, { 104, -120, 166, -56, 0, flow = { 0, 1, 0.3 } } },
+    lava = { { 110, -200, 160, -120, 30, flow = { 0, 1, 0.8 } }, { 96, -120, 168, 16, 0, flow = { 0, 1, 0.3 } } }, -- cpmap2
     falls = { { 112, 158, -120, 30, 0, face = 1, reach = 13 } }, -- polish4: the arc visible (default reach 7)
     vents = { { -120, 30, -150, dark = true }, { 40, 0, 30 } },
     embers = 10,
     haze = { 1, 0.4, 0.15, 0.04 },
   },
+  look = { cam = { dist = 215, pitch = 0.62 } }, -- cpmap2: the lavafall and the basalt steps in view
   doors = {
     { id = "cave_out", x = 0, y = 0, z = 282, r = 10, to = { room = "plus:cinder_cave2", entry = 2 } },
     { id = "to_core", x = 0, y = 30, z = -254, r = 10, to = { room = "plus:cinder_core", entry = 1 } },

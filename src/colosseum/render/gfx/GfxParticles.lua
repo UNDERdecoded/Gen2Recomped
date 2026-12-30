@@ -87,11 +87,13 @@ function M.drawScreen(sys, project, groups, image, opts, oDraw)
     local frames = grp and grp.frames
     local file = frames and #frames > 0 and frames[math.min(#frames, (p.pose or 0) + 1)]
     local img = file and image(file)
-    if img and e.px > 0.2 then
+    local nf = (img and e.px > 0.2 and opts.nearFade) and require("src.colosseum.render.Ps35Draw").nearFade(e.px * 2, opts.nearFade) or 1 -- flick1: the near-camera fade (render/Ps35Draw.nearFade)
+    if img and e.px > 0.2 and nf > 0 then -- flick1: + nf
       local b = M.blendOf(p.kind)
       if b ~= lastB then lastB = b; g.setBlendMode(M.loveBlend(b, opts.additive)) end
       M.stats2.byBlend[b] = (M.stats2.byBlend[b] or 0) + 1
       local r, gg, bb, a = Ps.colour(p)
+      a = a * nf -- flick1
       if b == 3 then g.setColor(r * a + (1 - a), gg * a + (1 - a), bb * a + (1 - a), 1) else g.setColor(r, gg, bb, a) end
       local w, h = img:getWidth(), img:getHeight()
       local sz = e.px * 2
@@ -170,9 +172,10 @@ function M.draw(st, q)
       local frames = grp and grp.frames
       local file = frames and #frames > 0 and frames[math.min(#frames, (p.pose or 0) + 1)]
       local img = file and call.image(file)
-      if img and e.px > 0.2 then
+      local nf = (img and e.px > 0.2 and opts.nearFade) and require("src.colosseum.render.Ps35Draw").nearFade(e.px * 2, H) or 1 -- flick1: the near-camera fade, against this scene's own height
+      if img and e.px > 0.2 and nf > 0 then -- flick1: + nf
         local r, gg, b, a = Ps.colour(p)
-        g.setColor(r, gg, b, a)
+        g.setColor(r, gg, b, a * nf) -- flick1: * nf
         sh:send("pDist", e.d)
         local w, h = img:getWidth(), img:getHeight()
         local sz = e.px * 2

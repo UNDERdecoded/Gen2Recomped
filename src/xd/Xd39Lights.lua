@@ -257,6 +257,37 @@ function M.drawSea(f, vp, view, opts)
   if a and a.clip then a:draw(vp, view, opts) end
 end
 
+-- xdopen27, FROM THE DISC (kit xd/open1 tools27/pe27: opening_event.fsys 0x2053 + room 0x1F20 MObjs) + RUN (o27e SEA27MAP):
+-- scene 16's swell (JObj 4: render mode 0x600060F2 = XLU, no z update, VERTEX diffuse, alpha BOTH; no PEDesc -> GX BLEND
+-- src-alpha; 4 TObjs all COLORMAP MODULATE / ALPHAMAP NONE, no TEV desc) has vertex alpha 1.0 round the sailors (posed
+-- swell y 2.3 - 5.8 = their shoulders) -> in the game it is OPAQUE there (Dolphin: nothing below the shoulders). The port
+-- multiplied the wave TEXEL alpha in (models/TexAlpha marks ALPHAMAP NONE only on opaque parts), so the swell drew
+-- see-through and the bodies showed. sysdolphin's ALPHAMAP NONE: the texel alpha never reaches the TEV alpha, XLU or not.
+-- TEXA27: the opening floor's translucent parts whose base map is ALPHAMAP NONE (the near sea + the room's XLU sea / sky
+-- parts) draw with texel alpha 1 (GfxLayers' gxlNoTexA via p.noTexA27); blend / alpha test unchanged. XD opening only
+-- (Colosseum never sets the flag). XD27TEXA=0 = before.
+M.TEXA27 = not (os and os.getenv and os.getenv("XD27TEXA") == "0")
+M.stats.texa27 = 0
+function M.texA27(cm)
+  if not (M.TEXA27 and type(cm) == "table" and cm.info and cm.info.materials and cm.parts) or cm._texa27 then return 0 end
+  cm._texa27 = true
+  local none = {}
+  for _, mat in ipairs(cm.info.materials) do if mat.alphamap == 0 then none[(mat.first or 0) + 1] = true end end
+  local n = 0
+  for _, p in ipairs(cm.parts) do
+    if none[p.first] and p.translucent and not p.noTexAlpha then p.noTexA27 = true; n = n + 1 end
+  end
+  M.stats.texa27 = M.stats.texa27 + n
+  return n
+end
+function M.stepTexA27(s)
+  local f = s and s.f
+  if not (M.TEXA27 and f and f.rec and M.SKY_FLOORS[f.rec.archive or ""]) then return end
+  if f.room and not f.room._texa27 then M.texA27(f.room) end
+  local a = f.xd39sea
+  if a and a.m and a.m.mesh and not a.m.mesh._texa27 then M.texA27(a.m.mesh) end
+end
+
 function M.natives(s, nat)
   local VM = require("src.xd.XdScriptVM")
   nat[38] = nat[38] or {}
@@ -331,6 +362,7 @@ function M.install(XS)
     pcall(M.step, s)
     pcall(M.stepRoom, s) -- xd39o4: the room's held material clip (45.19)
     pcall(M.stepSea, s, dt) -- xd39o5: the near sea's clip
+    pcall(M.stepTexA27, s) -- xdopen27: ALPHAMAP NONE on the opening floor's XLU parts (once per mesh)
     return r
   end
   local oLoad = XS.loadRoom

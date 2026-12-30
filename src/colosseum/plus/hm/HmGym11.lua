@@ -93,6 +93,7 @@ local function ownModel(field, key, build)
   m = { rec = { file = "plus_hm:" .. key, name = "plus_hm:" .. key, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = Models.LIGHTS },
     mesh = mesh, err = why, clips = {}, speeds = {}, tris = B.n / 36 }
   field.hmModels[key] = m
+  pcall(require("src.colosseum.plus.zfight.ZBias").prop, m.mesh) -- cpzf2
   return m
 end
 function M.jetModel(field, r)
@@ -103,15 +104,17 @@ function M.jetModel(field, r)
     for i = 0, 3 do Models.prism(B, 0, 0, 10 + i * 9, 20 + i * 9, r * (0.8 + i * 0.12), r * (0.95 + i * 0.12), P.steam, 9, i * 0.4) end
   end)
 end
-function M.windModel(field, len, w)
-  return ownModel(field, ("g11_wind2/%d/%d"):format(len, w), function(B)
+M.PAL.sand = { 226, 196, 150, 110 } -- cpsalv2: a sandstorm gust's streaks (SKYFALL's storm channel)
+function M.windModel(field, len, w, tint)
+  return ownModel(field, ("g11_wind2/%d/%d"):format(len, w) .. (tint and ("/" .. tostring(tint)) or ""), function(B) -- cpsalv2: + tint
     local P = M.PAL
+    local col = (tint and P[tint]) or P.wind -- cpsalv2
     local rows = math.max(3, math.floor(w / 9))
     for i = 1, rows do
       local x = -w / 2 + (i - 0.5) * w / rows
       for j = 0, math.floor(len / 34) - 1 do
         local z = 8 + j * 34 + ((i % 2) * 14)
-        if z + 18 < len then Models.box(B, x, z + 9, 3 + (i % 3) * 3.5, 3.6 + (i % 3) * 3.5, 0.5, 9, P.wind, 0, false) end
+        if z + 18 < len then Models.box(B, x, z + 9, 3 + (i % 3) * 3.5, 3.6 + (i % 3) * 3.5, 0.5, 9, col, 0, false) end -- cpsalv2: col
       end
     end
   end)
@@ -141,6 +144,13 @@ end
 function M.inFan(o, x, z, y)
   local u, v = M.fanLocal(o, x, z)
   return u > 4 and u < (o.def.len or 120) and math.abs(v) < (o.def.w or 40) / 2 and math.abs((y or 0) - (o.y or 0)) <= 6
+end
+-- cpsalv2 (SKYFALL's storm channel): a fan's `lee` = { { x, z, w, d }, ... } calm boxes (the strip behind a shelter)
+function M.inLee(o, x, z)
+  for _, b in ipairs(o.def.lee or {}) do
+    if math.abs(x - b[1]) <= (b[3] or 20) / 2 and math.abs(z - b[2]) <= (b[4] or 20) / 2 then return true end
+  end
+  return false
 end
 -- a vent's cycle: firing at time t?
 function M.firing(o, t)
@@ -284,16 +294,21 @@ function M.update(session, f, st, dt)
   -- FANS: the wind strip, the push
   if anyFan then
     st.fanT = (st.fanT or 0) + dt
+    st.gustT = (st.gustT or 0) + dt -- cpsalv2: the timed gusts' clock (never reset: the cycle stays even)
     for _, o in ipairs(st.list) do
       if o.kind == "fan" then
         if o.def.off and st.fanT > 0.5 and not o.dead and session.field:cond(o.def.off, f) then
           o.on, o.dead = false, true
           local Obst = require("src.colosseum.plus.hm.HmObstacles")
-          Obst.refreshModel(st, o)
+          if o.def.housing ~= false then Obst.refreshModel(st, o) end -- cpsalv2: (a hidden housing is not rebuilt)
         end
-        local w = extra(st, o, "wind", M.windModel(f, o.def.len or 120, o.def.w or 40), o.def.f or 0)
+        -- cpsalv2: a TIMED fan (`period` / `burst` / `phase`, as a vent's cycle) gusts on and off; `housing = false` hides its
+        -- housing (a sandstorm has no machine); `tint` colours its streaks
+        if o.def.period and not o.dead then o.on = M.firing(o, st.gustT) end
+        if o.def.housing == false and o.actor then o.actor.hidden = true end
+        local w = extra(st, o, "wind", M.windModel(f, o.def.len or 120, o.def.w or 40, o.def.tint), o.def.f or 0) -- cpsalv2: + tint
         if w then listActor(st, w); w.hidden = not o.on end
-        if o.on and idle and M.inFan(o, p.x, p.z, p.y) then
+        if o.on and idle and M.inFan(o, p.x, p.z, p.y) and not M.inLee(o, p.x, p.z) then -- cpsalv2: + the shelters' lee
           local _, _, dx, dz = M.fanLocal(o, p.x, p.z)
           local sp = o.def.speed or M.FAN_SPEED
           local nx, nz = move(st, f, p, p.x + dx * sp * dt, p.z + dz * sp * dt)

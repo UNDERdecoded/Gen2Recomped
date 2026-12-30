@@ -20,6 +20,6 @@ return {
     { id = "lib_camp1_cage_energy", file = "models/lib_camp1_cage_energy.glb", title = "LIB-CAMP1: Energy lock (emitter posts, lit coils, field bars, panel)" },
     { id = "lib_camp1_cage_energy_done", file = "models/lib_camp1_cage_energy_done.glb", title = "LIB-CAMP1: Energy lock overloaded (coils burnt, a post down)" },
     { id = "lib_camp1_cage_ice", file = "models/lib_camp1_cage_ice.glb", title = "LIB-CAMP1: Ice seal (ice columns on a stone plinth, frozen chain)" },
-    { id = "lib_camp1_cage_ice_done", file = "models/lib_camp1_cage_ice_done.glb", title = "LIB-CAMP1: Ice seal melted (meltwater, shards, slack chain)" },
+    { id = "lib_camp1_cage_ice_done", file = "models/lib_camp1_cage_ice_done_cpm6.glb", title = "LIB-CAMP1: Ice seal melted (meltwater, shards, slack chain)" }, -- cpmodel6
   },
 }

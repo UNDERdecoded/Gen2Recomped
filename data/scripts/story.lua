@@ -1016,12 +1016,38 @@ local championsRoomRivalScript = {
   { "warp", "HALL_OF_FAME", 4, 7, "up" },                   -- 24
 }
 
+-- coordfix hofstuck: is this Red / Blue / Yellow's own League (FireRed shares
+-- these map names, and its rooms have the cartridge's own scripts)
+local function gen1League()
+  return not require("src.core.GameVersion").isGen3()
+end
+
 M.CHAMPIONS_ROOM = {
+  -- coordfix hofstuck: nobody walks past the champion. The entrance scene can be
+  -- cut short (F9), and the Hall of Fame behind him has nothing to do for a
+  -- player who has not beaten him: the first step beside him starts the fight.
+  onStep = function(game, ow, _, y)
+    if y > 1 or not gen1League() or game.save.flags.EVENT_BEAT_CHAMPION_RIVAL_THIS_RUN then return false end
+    for _, npc in ipairs(ow.npcs) do
+      if npc.def and npc.def.name == "CHAMPIONSROOM_RIVAL" then
+        ow:queueScript(championsRoomRivalScript, { npc = npc })
+        return true
+      end
+    end
+    return false
+  end,
   onEnter = function(game, ow)
-    if game.save.flags.EVENT_BEAT_CHAMPION_RIVAL_THIS_RUN then return end
     -- Lance entrance warps land at y=7; HoF return warps land at y=0.
     -- Only the south entry should run ChampionsRoomPlayerEntersScript.
     if ow.player.cellY < 7 then return end
+    if game.save.flags.EVENT_BEAT_CHAMPION_RIVAL_THIS_RUN then
+      if not gen1League() then return end
+      -- coordfix hofstuck: in from Lance with the champion "beaten this run" is
+      -- a flag left over from another one (the win leads out through the Hall of
+      -- Fame and home, never back here). It used to leave the room empty of any
+      -- scene, and the player shut in between Lance's door and the Hall of Fame.
+      game.save.flags.EVENT_BEAT_CHAMPION_RIVAL_THIS_RUN = nil
+    end
     local rival
     for _, npc in ipairs(ow.npcs) do
       if npc.def and npc.def.name == "CHAMPIONSROOM_RIVAL" then
@@ -1092,10 +1118,25 @@ M.HALL_OF_FAME = {
       ow.map.signAt[s.y * ow.map.widthCells + s.x] = s
     end
 
-    if not game.save.pendingHallOfFame then return end
+    -- coordfix hofstuck: reported from play, "getting stuck post beating lance
+    -- where it takes you to the hall of fame room". A save made in the middle of
+    -- the champion's scene or of this one (F1), or a scene cut short (F9), left
+    -- the player here with the marker spent: no Oak, no credits, and every door
+    -- behind them sealed. The champion beaten this run and still standing here
+    -- means the induction has not happened (it ends in the player's bedroom), so
+    -- it runs, from wherever they stand.
+    local pending = game.save.pendingHallOfFame
+    if not pending and not (gen1League() and game.save.flags
+      and game.save.flags.EVENT_BEAT_CHAMPION_RIVAL_THIS_RUN) then return end
     game.save.pendingHallOfFame = false
-    ow:queueScript({
-      { "move_player", "up", 5 },                      -- (4,7)->(4,2) beside Oak (5,2)
+    local x, y = 4, 7
+    if not pending and ow.player then x, y = ow.player.cellX, ow.player.cellY end
+    local walk = {}
+    if x ~= 4 and y < 3 then walk[1] = { "move_player", "down", 3 - y }; y = 3 end -- round Oak at (5,2)
+    if x ~= 4 then walk[#walk + 1] = { "move_player", x < 4 and "right" or "left", math.abs(4 - x) } end
+    if y ~= 2 then walk[#walk + 1] = { "move_player", y > 2 and "up" or "down", math.abs(y - 2) } end
+    -- walk: (4,7)->(4,2) beside Oak (5,2)
+    for _, row in ipairs({
       { "face_object", 1, "left" },                    -- HALLOFFAME_OAK faces the player
       { "face_player_dir", "right" },                  -- player faces Oak (PLAYER_DIR_RIGHT)
       { "show_text", "_HallOfFameOakText" },           -- TEXT_HALLOFFAME_OAK
@@ -1103,7 +1144,8 @@ M.HALL_OF_FAME = {
       -- here, not Oak; that's handled separately by CERULEAN_CITY onEnter
       -- gating on EVENT_BEAT_CHAMPION_RIVAL
       { "record_hall_of_fame" },                       -- predef HallOfFamePC: induction + credits
-    })
+    }) do walk[#walk + 1] = row end
+    ow:queueScript(walk)
   end,
   talk = {
     -- The recording machine doubles as a "warp home" PC: a YES/NO prompt

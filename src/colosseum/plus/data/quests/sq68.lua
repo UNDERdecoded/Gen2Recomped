@@ -45,7 +45,7 @@ return {
     { room = "plus:e4_rim",
       doors = { { id = "to_steppe", x = 138, y = 0, z = 186, r = 14, to = { room = "plus:es_steppe", entry = 1 }, when = OFFER } },
       entries = { { key = "sq68_back", at = { 116, 0, 180, 270 }, backDoor = { room = "plus:es_steppe", door = "to_rim" } } },
-      obstacles = { { id = "sq68_rim_sign", kind = "sign", x = 108, y = 0, z = 172, f = 270, look = "sq68.rim_sign", piece = "original3.signpost_old" } },
+      obstacles = { { id = "sq68_rim_sign", kind = "sign", x = 86, y = 0, z = 150, --[[ cpmap6: was 108,172, right in front of ODELL ]] f = 270, look = "sq68.rim_sign", piece = "original3.signpost_old" } },
       props = { { id = "sq68_rim_post", piece = "original3.lantern_post", x = 122, y = 0, z = 214, f = 0, scale = 0.8 } },
     },
   },

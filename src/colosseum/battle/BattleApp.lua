@@ -91,6 +91,7 @@ function BA.src(d, sp, level, moves, extra)
   local row = d.party.species and d.party.species[sp]
   local srow = d.summary and d.summary.species and d.summary.species[sp]
   local s = { name = speciesName(d, sp), species = sp, level = level, base = row and row.b, types = srow and srow.t or { 0, 0 }, moves = moves }
+  s.abilities = srow and type(srow.a) == "table" and srow.a or nil -- cpfix1: the species' two abilities (BattleRules.abilityOf: LEVITATE)
   for k, v in pairs(extra or {}) do s[k] = v end
   return s
 end
@@ -236,6 +237,13 @@ end
 function BA:push(e) self.queue[#self.queue + 1] = e end
 
 function BA:line(id, vars)
+  if not self.xd and type(vars) == "table" and vars[0x13] == "WES" then -- myname1: the lines call the player WES: his own name (XD: XdBattle)
+    local s1 = self.b and self.b.sides and self.b.sides[1]
+    local v = {}
+    for k, x in pairs(vars) do v[k] = x end
+    v[0x13] = s1 and type(s1.name) == "string" and s1.name ~= "WES" and s1.name or require("src.colosseum.PlayerName").get()
+    vars = v
+  end
   local s = T.format(self.ctx, id, vars, not self.xd) -- r90: page breaks (XD: its own line code)
   if not s then return "" end
   self.stats.lines = self.stats.lines + 1
@@ -551,8 +559,20 @@ function BA:draw3d(L)
     a:draw(vp, view, opts)
     pose = pose + (a.poseMs or 0)
   end
-  for _, a in pairs(self.trainers) do drawActor(a) end
+  -- xdsnag5: XD only - the move sequences' scene models (MoveFx1 lends them as trainers "fx1model<i>") draw AFTER the
+  -- battlers and the snag thrower (actors.srRui), as the game draws every OPA part before the XLU pass (render/XluPass77):
+  -- the snag burst's additive spheres (z compare, no z update) drawn first were painted over by the glove (Dolphin sn9
+  -- D88..D117: the glove washed white inside the burst; port: dark glove in a pink halo). BA.FXLATE5 = false (or XDSNAG5=0) = before.
+  if BA.FXLATE5 == nil then BA.FXLATE5 = not (os.getenv and os.getenv("XDSNAG5") == "0") end -- xdsnag5
+  local late5 = (self.xd17 and BA.FXLATE5) and {} or nil -- xdsnag5
+  for k, a in pairs(self.trainers) do
+    if late5 and type(k) == "string" and k:find("^fx1model%d") then late5[#late5 + 1] = k else drawActor(a) end -- xdsnag5
+  end
   for _, a in pairs(self.actors) do drawActor(a) end
+  if late5 and #late5 > 0 then -- xdsnag5: in the records' order
+    table.sort(late5, function(x, y) return tonumber(x:sub(9)) < tonumber(y:sub(9)) end)
+    for _, k in ipairs(late5) do drawActor(self.trainers[k]) end
+  end
   g.setColor(1, 1, 1, 1)
   require("src.colosseum.render.gfx.Gfx").finish(self, vp, view) -- gfx: shadows / post-processing
   g.setCanvas()

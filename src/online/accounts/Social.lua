@@ -129,14 +129,23 @@ function So.onFriendChat(f)
   if tonumber(f.n) then S.fcur = math.max(tonumber(S.fcur) or 0, tonumber(f.n)) end
 end
 
-function So.seenFriend(n)
+-- onpriv2: fromWorld = a WorldClient's live copy. Such a copy is a duplicate
+-- only if the poll (or our own acct_friends_say) showed the line first; a mark
+-- left by another WorldClient in this process (tests / harnesses with several
+-- clients) must not swallow it - each client keeps its own once-only set.
+function So.seenFriend(n, fromWorld)
   n = tonumber(n)
   if not n then return false end
   S.fseen = S.fseen or { n = 0 }
-  if S.fseen[n] then return true end
-  S.fseen[n] = true
+  local was = S.fseen[n] -- onpriv2
+  if was then
+    if fromWorld then return was ~= "world" end -- onpriv2
+    return true
+  end
+  local mark = fromWorld and "world" or true -- onpriv2
+  S.fseen[n] = mark
   S.fseen.n = S.fseen.n + 1
-  if S.fseen.n > 400 then S.fseen = { n = 0, [n] = true } end
+  if S.fseen.n > 400 then S.fseen = { n = 0, [n] = mark } end -- onpriv2: + mark
   if n > (tonumber(S.fcur) or 0) then S.fcur = n end
   return false
 end

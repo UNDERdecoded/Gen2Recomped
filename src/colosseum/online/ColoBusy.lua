@@ -33,7 +33,8 @@ function CB.busy(co)
   end
   local ev = f.events
   if ev and ev.black67 then return true, "fade" end
-  if f.playerHidden then return true, "hidden" end
+  local hid = f.playerHidden; pcall(function() hid = require("src.colosseum.online.ColoCoopScene1").sceneHidden(f) end) -- pt_o1: the player's own first-person view is not busy
+  if hid then return true, "hidden" end
   local SC = package.loaded["src.colosseum.plus.scene.SceneCam"]
   if SC and SC.holds then
     local ok, h = pcall(SC.holds, f)

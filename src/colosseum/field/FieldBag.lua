@@ -268,6 +268,13 @@ end
 
 local function inside(r, x, y) return x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h end
 
+-- are the on-screen A / B / stick up? (front/Input13) -- coordfix menupad
+function B.padUp()
+  local I = package.loaded["src.colosseum.front.Input13"]
+  local ok, on = pcall(function() return I and I.overlayShown() end)
+  return ok and on == true
+end
+
 function B:touchpressed(L, x, y)
   local u = self.ui
   if not u then return false end
@@ -279,7 +286,11 @@ function B:touchpressed(L, x, y)
       return true
     end
   end
-  if not inside(r.panel, x, y) or u.kind == "summary" then self:keypressed("escape") end
+  if not inside(r.panel, x, y) or u.kind == "summary" then
+    -- coordfix menupad: beside the on-screen buttons (they have B) a tap that missed them does not leave the page
+    if B.padUp() then return true end
+    self:keypressed("escape")
+  end
   return true
 end
 

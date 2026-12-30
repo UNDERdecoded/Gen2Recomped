@@ -178,7 +178,7 @@ end
 
 -- ---- the scene: gear g = { rod = { butt, tip, rodDef, show }, bob = { p, show }, line = { sag, show }, rip = {...},
 -- drops = {...}, holes = {...} } -> opaque + translucent vertex lists
-function M.build(gear, view)
+function M.build(gear, view, kit3d) -- cpfxp1: kit3d = in the 3D pass: rings and drops go to fx/FieldFx (drawn at its end)
   local cam = { -view[9], -view[10], -view[11] }
   local right, up = { view[1], view[2], view[3] }, { view[5], view[6], view[7] }
   local op, tr = {}, {}
@@ -222,6 +222,20 @@ function M.build(gear, view)
     M.ribbon(tr, pts, gear.line.w or 0.16, { 0.92, 0.94, 0.96, 0.85 }, cam)
   end
   if gear.bob and gear.bob.show then M.bobber(op, gear.bob.p, gear.bob.r or 1.05) end
+  local FX9 = kit3d and require("src.colosseum.plus.fx.FieldFx") -- cpfxp1: soft double rings, drops along their flight, a crown at the start
+  if FX9 and FX9.on() then
+    for _, r in ipairs(gear.rip or {}) do
+      local u = r.t / r.life
+      if u >= 0 and u < 1 then
+        FX9.sprite("ripple", r.x, r.y, r.z, (r.r0 + (r.r1 - r.r0) * (1 - (1 - u) * (1 - u))) * 1.2, u, 0.92, 0.97, 1)
+        if u < 0.3 then FX9.sprite("crown", r.x, r.y - 0.2, r.z, r.r1 * 0.3, u / 0.3, 0.92, 0.97, 1, 0.8) end
+      end
+    end
+    for i, d in ipairs(gear.drops or {}) do
+      if d.life > 0 then FX9.sprite("water", d.x, d.y, d.z, d.s * 2.1, 1 - min(1, d.life * 1.7), 0.88, 0.95, 1, 1, i, d.vx, d.vy, d.vz) end
+    end
+    return op, tr
+  end
   for _, r in ipairs(gear.rip or {}) do
     local u = r.t / r.life
     if u >= 0 and u < 1 then
@@ -252,7 +266,7 @@ end
 function M.draw3d(gear, vp, view, tint)
   local sh = getShader()
   if not sh then return false end
-  local op, tr = M.build(gear, view)
+  local op, tr = M.build(gear, view, true) -- cpfxp1
   local g = love.graphics
   g.push("all")
   g.setShader(sh)

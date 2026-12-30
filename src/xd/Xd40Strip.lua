@@ -29,7 +29,51 @@ M.WIDTH_K, M.CENTER_K = 10, 0.5 -- FROM CODE r2 - 0x62D0 / - 0x62CC
 M.U_AGE10 = true -- xd40b10: texture u from each point's life progress (see build)
 M.ROWKEY10 = true -- xd40b10: one strip per emitting node AND desc row (see build)
 M.COL11 = true -- xd40b11: the vertex colour = curve byte x the node's colour, no x 2 (see build)
+-- xd39o21, FROM RAM (Dolphin state l11d2, kit xd/open1 tools21/rib21.py, out/rib21_l11d2.txt): each ribbon particle's vertex pair
+-- carries u = its rank / (live - 1) with the OLDEST point at u 0 and the newest at u 1 (vA 0, vB 1; 34 points: 0, 1/33, ... 1), on
+-- strips of 17 / 34 points alike - the texture always spans the whole ribbon. Which end is which, from the alpha (every strip shares
+-- the ages): Dolphin u 0 -> 1 = alpha 100 ... 255 ... 10; the port's strips one frame on (g21c f1268, RIB21) oldest 86 ... newest 5.
+-- U_AGE10's u = life progress (newest ~0, the other way round) spanned only 0.03..0.07 on the young opening strips. U21 applies the
+-- RAM rule to the opening's banks (sys.open21, Xd39Ptcl); the battle banks keep U_AGE10 (follow-up: x528 vs Dolphin). XD21U=0 = before.
+M.U21 = not (os.getenv and os.getenv("XD21U") == "0")
+function M.u21(i, n) if n <= 1 then return 0 end return (i - 1) / (n - 1) end -- xd39o21: (pure) i = 1 the oldest (list sorted by spawn seq) -> u 0; i = n the newest -> u 1
+-- xdopen22: the battle banks draw their ribbons through the SAME class (vtable 0x803FC350, per-frame 0x801383FC) as the opening's,
+-- so the RAM rule above is the code's rule for them too; U_AGE10's life-progress u was RECONSTRUCTED (by eye on x528). U22 gives
+-- the battle strips u21 as well. XD22U=0 = before (U_AGE10 for battle).
+M.U22 = not (os.getenv and os.getenv("XD22U") == "0")
 M.stats = { spawned = 0, strips = 0, verts = 0, drawn = 0 }
+-- xdopen24: THE RIBBON POINT IN THE NODE'S FRAME. FROM CODE (0x801383FC, read in round 8 - header above): each frame A = the
+-- node's place + its turn x (the particle's place x the node's scale) - the particle's place is kept in the emitting node's
+-- frame and re-placed through the node's CURRENT place / turn / scale every frame. The port froze each point in the system's
+-- space at its spawn (RECONSTRUCTED "the points stay where they were emitted"): the opening's purple swirl (tractorbeam_rel
+-- ribbon rows 5 / 6) stayed small and went dim from ~sframe 1876 where Dolphin's swirl spreads over the sky until ~1906.
+-- Here the point's node-frame place = its spawn offset (the world offset back through the node's spawn turn / scale) +
+-- its node-frame velocity x age, re-placed each frame. Opening banks only (sys.open21). XD24RIBLOCAL=0 = before.
+M.RIBLOCAL24 = not (os.getenv and os.getenv("XD24RIBLOCAL") == "0")
+local function tapply24(R, x, y, z) -- the transpose (the inverse of a pure turn) of a row-major 3x3 in a 9 / 16-array (as P.apply)
+  if not R then return x, y, z end
+  if #R >= 16 then return R[1] * x + R[5] * y + R[9] * z, R[2] * x + R[6] * y + R[10] * z, R[3] * x + R[7] * y + R[11] * z end
+  return R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z, R[3] * x + R[6] * y + R[9] * z
+end
+M.tapply24 = tapply24
+function M.local24(q, n, P)
+  local sx, sy, sz = n.wsx or 1, n.wsy or 1, n.wsz or 1
+  local l = q.l24
+  if not l then
+    -- first build after the spawn: back out the node-frame offset at age 0 (the update already moved the point by v x age)
+    local a = q.age or 0
+    local dx, dy, dz = (q.x or 0) - (q.vx or 0) * a - (n.wx or 0), (q.y or 0) - (q.vy or 0) * a - (n.wy or 0), (q.z or 0) - (q.vz or 0) * a - (n.wz or 0) -- (nil-guarded: leaves without a velocity)
+    local lx, ly, lz = tapply24(n.R, dx, dy, dz)
+    local vx, vy, vz = tapply24(n.R, q.vx or 0, q.vy or 0, q.vz or 0)
+    local function d(v, s) return (math.abs(s) > 1e-6) and v / s or 0 end
+    l = { d(lx, sx), d(ly, sy), d(lz, sz), d(vx, sx), d(vy, sy), d(vz, sz) }
+    q.l24 = l
+  end
+  local a = q.age or 0
+  local px, py, pz = (l[1] + l[4] * a) * sx, (l[2] + l[5] * a) * sy, (l[3] + l[6] * a) * sz
+  if n.R and P and P.apply then px, py, pz = P.apply(n.R, px, py, pz) end
+  return (n.wx or 0) + px, (n.wy or 0) + py, (n.wz or 0) + pz
+end
 
 local floor = math.floor
 local function bit(v, b) return floor((v or 0) / b) % 2 == 1 end
@@ -82,9 +126,12 @@ function M.build(sys, leaves, P)
         local wx, wy, wz = st.wx * (n.wsx or 1), st.wy * (n.wsy or 1), st.wz * (n.wsz or 1)
         if n.R and P.apply then wx, wy, wz = P.apply(n.R, wx, wy, wz) end
         local x0, y0, z0 = q.x, q.y, q.z
+        if sys.open21 and M.RIBLOCAL24 then x0, y0, z0 = M.local24(q, n, P) end -- xdopen24: the point rides the node (see M.RIBLOCAL24)
         if st.center then x0, y0, z0 = x0 - wx * M.CENTER_K, y0 - wy * M.CENTER_K, z0 - wz * M.CENTER_K end
         local u = (i - 1) / (#list - 1)
-        if M.U_AGE10 then u = t end -- xd40b10: u = the point's life progress (the texture's bright head on the newest point: x528's 128 x 64 streak is bright at u 0, black past u ~0.5 - stretched head-to-tail over the whole trail, the oldest end got the head and most of the ribbon drew black). RECONSTRUCTED (0x801383FC's texture coordinates not traced)
+        if M.U_AGE10 and not (sys.open21 and M.U21) then u = t end -- xd39o21: the opening's banks use M.U21 (below) -- xd40b10: u = the point's life progress (the texture's bright head on the newest point: x528's 128 x 64 streak is bright at u 0, black past u ~0.5 - stretched head-to-tail over the whole trail, the oldest end got the head and most of the ribbon drew black). RECONSTRUCTED (0x801383FC's texture coordinates not traced)
+        if sys.open21 and M.U21 then u = M.u21(i, #list) end -- xd39o21
+        if not sys.open21 and M.U22 and M.U21 then u = M.u21(i, #list) end -- xdopen22: the battle banks too (see M.U22)
         local c1 = { math.min(255, r * cr), math.min(255, g * cg), math.min(255, b * cb), 255 * al }
         local c2 = { math.min(255, r2 * cr), math.min(255, g2 * cg), math.min(255, b2 * cb), 255 * al }
         verts[#verts + 1] = { x0, y0, z0, c1, u, 0 }

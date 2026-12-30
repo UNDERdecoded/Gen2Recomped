@@ -76,7 +76,7 @@ function Start:askName()
         kind = "player",
         onDone = function(name)
           self.game.save.player.name = name
-          -- (off until the Orange Islands are finished: the game starts at the beginning)
+          -- (with the Orange Islands closed there is nothing to skip to: the game starts at the beginning)
           if require("src.world.AdventureRedJournal").ORANGE_READY then self:askFirstTime() else self:finish() end
         end,
       }))

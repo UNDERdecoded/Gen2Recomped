@@ -12,7 +12,8 @@ return {
       double = false,
       prize = 820,
       lose = "continue",
-      mons = { { species = 88, level = 24 }, { species = 109, level = 25 }, { species = 81, level = 25 } }, -- Grimer, Koffing, Magnemite
+      mons = { { species = 88, level = 24 }, { species = 109, level = 25 }, { species = 81, level = 25 }, -- Grimer, Koffing, Magnemite
+        { species = 84, level = 27, shadow = "sh03" } }, -- cpdex1: + Shadow DODUO (roster sh03, "Checkpoint #1 patrol") - the row had no trainer
     },
     {
       id = "r3_rt1",

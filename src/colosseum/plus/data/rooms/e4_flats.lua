@@ -59,7 +59,7 @@ return {
   },
   backdrop = { kind = "ash", x0 = -260, z0 = -320, x1 = 260, z1 = 440 }, -- (prologue/P1Backdrop "ash", umbral/E4Link: no void past the caldera)
   shape = {
-    cell = 6, fill = "lava", every = 3, tall = 64, low = 10, crags = 0.015,
+    cell = 6, fill = "lava", every = 3, tall = 64, low = 10, crags = 0.015, oldRim = true, -- cpmap5 (lava/LavaRock LIP0)
     flow = { -1, 0.15, 0.45 }, -- polishC2: THE FLOW crawls east -> west (its own direction; LavaShape's default ran it north)
     rockTint = { 236, 190, 166 },   -- postgame5: the sculpted rock a shade lighter (its grain reads)
     -- the caldera's inner walls round the floor (rock), MAGMA POOLS left by the last flow (lava) in the floor's corners

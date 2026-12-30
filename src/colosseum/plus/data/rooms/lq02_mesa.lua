@@ -114,17 +114,17 @@ return {
     dust = { rate = 14, x0 = -200, z0 = -300, x1 = 200, z1 = 330, h = 34, c = { 0.9, 0.86, 0.8 }, a = 0.50, wind = 7 }, -- l11gen: motes in the air
     rain = { rate = 220, x0 = -200, z0 = -300, x1 = 200, z1 = 250, top = 170, slant = 22 },
     storm = { every = 6, at = { 0, 150, -276 }, r = 60 },
-    glows = { { 0, 82, -270, 30, c = { 1.0, 0.9, 0.35 }, a = 0.4, pulse = 5 }, { 0, 82, -270, 12, c = { 1.0, 1.0, 0.8 }, a = 0.5, pulse = 9 },
+    glows = { { 0, 86, -238, 30, c = { 1.0, 0.9, 0.35 }, a = 0.4, pulse = 5 }, { 0, 86, -238, 12, c = { 1.0, 1.0, 0.8 }, a = 0.5, pulse = 9 }, -- cpcanim5: with ZAPDOS (was 82, -270)
               { 170, 58, -60, 10, c = { 1.0, 0.85, 0.4 }, a = 0.35, pulse = 7 },
               -- legends r4: the earth sinks glow once their junction is earthed (the GymMech14 crystal's lit state)
               { 150, 34, 0, 9, c = { 0.6, 0.9, 1.0 }, a = 0.5, pulse = 4, when = { flag = "lq02.j1" } },
               { -60, 54, -60, 9, c = { 0.6, 0.9, 1.0 }, a = 0.5, pulse = 4, when = { flag = "lq02.j2" } },
               { 100, 74, -200, 9, c = { 0.6, 0.9, 1.0 }, a = 0.5, pulse = 4, when = { flag = "lq02.j3" } } },
-    chains = { { a = { -26, 66, -262 }, b = { -6, 76, -270 }, sag = 2 }, { a = { 26, 66, -262 }, b = { 6, 76, -270 }, sag = 2 } },
+    chains = { { a = { -26, 66, -262 }, b = { -6, 82, -238 }, sag = 2 }, { a = { 26, 66, -262 }, b = { 6, 82, -238 }, sag = 2 } }, -- cpcanim5: b with ZAPDOS (was 76, -270)
     mist = { { 0, 200, 80, y = 0 }, { -120, 60, 60, y = 20 } },
     grade = { 0.32, 0.36, 0.48, 0.1, vignette = 0.45 },
   },
-  legendShow = { species = 145, x = 0, y = 70, z = -270, f = 0, h = 40, bob = 1, when = ZAPDOS_HERE },
+  legendShow = { species = 145, x = 0, y = 18, z = -238, f = 0, h = 40, bob = 1, when = ZAPDOS_HERE }, -- cpcanim5: z was -270 = inside the girder tower; y counts from the deck (60 u) since LegendGround: at 70 it hung 60 u over its chains, out of its own scene
   -- legends r4 (coordinator's r3 review): the routing pieces wear the disc's lab / plant pieces instead of GymMech14's
   -- primitive boards, cones and box (legends/LegendField skins; their rules, colliders and A presses stay): a RELAY
   -- DEFLECTOR = the Cipher garage's fan frame on its swivel (turned to show the way it routes), an EARTH SINK = a steel

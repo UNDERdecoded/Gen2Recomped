@@ -73,9 +73,41 @@ end
 -- Everything here runs inside pcall.  A tracer that can raise is worse than no
 -- tracer at all: it would turn a clean boot into the very crash it exists to
 -- explain, on exactly the platforms that cannot show the error.
+-- hitch1: one handle, flushed after every line, instead of an open and a
+-- close per mark (with a virus scanner watching, each open of the file cost
+-- a load up to half a second; the flushed line is with the system just the
+-- same when the next instruction kills us). The handle rides in the global
+-- across a chainload, and a changed save folder gets a new one.
+-- BootTrace.KEEP = false = open and close per mark, as before.
+BootTrace.KEEP = true
+local HANDLE = "POKEPORT_BOOT_TRACE_FILE"
+local function closeHandle()
+  local h = rawget(_G, HANDLE)
+  rawset(_G, HANDLE, nil)
+  if h and h.file then pcall(h.file.close, h.file) end
+end
+local function appendKept(text)
+  if not (BootTrace.KEEP and love.filesystem.newFile and love.filesystem.getSaveDirectory) then return false end
+  local dir = love.filesystem.getSaveDirectory()
+  local h = rawget(_G, HANDLE)
+  if h and h.dir ~= dir then closeHandle(); h = nil end
+  if not h then
+    local ok, f = pcall(love.filesystem.newFile, PATH, "a")
+    if not (ok and f) then return false end
+    h = { file = f, dir = dir }
+    rawset(_G, HANDLE, h)
+  end
+  local ok, wrote = pcall(h.file.write, h.file, text)
+  if ok and wrote then pcall(h.file.flush, h.file); return true end
+  closeHandle()
+  return false
+end
+
 local function write(line, append)
   pcall(function()
     if not (love and love.filesystem) then return end
+    if append and appendKept(line .. "\n") then return end -- hitch1
+    closeHandle() -- hitch1
     if append and love.filesystem.append then
       love.filesystem.append(PATH, line .. "\n")
     else
@@ -193,6 +225,7 @@ end
 -- is the signature of a native abort.
 function BootTrace.finish()
   BootTrace.mark("clean exit")
+  pcall(closeHandle) -- hitch1
 end
 
 -- The boot succeeded: the launcher is up, or the game has loaded.
@@ -208,6 +241,59 @@ end
 -- marked below, so genuine mid-session crashes are still reported).
 function BootTrace.booted()
   BootTrace.mark("booted")
+end
+
+-- coordfix hang: A STEP OF THE LAUNCH THAT IS NOT NEEDED TO GET IN, and that
+-- skips itself where it once stopped the app. Reported with a photo: the tap on
+-- the crash report worked, and the launcher hung after "launcher: versions
+-- scanned", at every start, for ever. Now each such step leaves its name first;
+-- when the last launch ended right there, it is left out for SKIP_DAYS, or until
+-- the app is updated (then it gets one more try).
+--   BootTrace.step(name, fn, ...) -> true, fn's results | false (left out)
+local SKIP_PATH = "launch_skip.txt"
+local STEP = "launcher step: "
+local SKIP_DAYS = 3
+local function engineNow()
+  local ok, V = pcall(require, "src.core.Version")
+  return ok and type(V) == "table" and tostring(V.engine) or "?"
+end
+-- the last line of the launch before this one, when that one did not get in
+function BootTrace.lastStage()
+  if not started then begin() end
+  if not previousText or previousClean then return nil end
+  local last
+  for line in previousText:gmatch("[^\r\n]+") do last = line:match("^%s*%d+ ms%s+(.-)%s*$") or last end
+  return last
+end
+local skips
+local function readSkips()
+  if skips then return skips end
+  skips = {}
+  pcall(function()
+    for engine, at, name in (love.filesystem.read(SKIP_PATH) or ""):gmatch("([^\t\r\n]+)\t(%d+)\t([^\r\n]+)") do
+      local age = os.time() - tonumber(at)
+      if engine == engineNow() and age >= 0 and age < SKIP_DAYS * 86400 then skips[name] = tonumber(at) end
+    end
+  end)
+  local last = BootTrace.lastStage()
+  local name = last and last:sub(1, #STEP) == STEP and last:sub(#STEP + 1) or nil
+  if name and not skips[name] then
+    skips[name] = os.time()
+    pcall(function()
+      local out = {}
+      for n, at in pairs(skips) do out[#out + 1] = engineNow() .. "\t" .. at .. "\t" .. n end
+      love.filesystem.write(SKIP_PATH, table.concat(out, "\n") .. "\n")
+    end)
+  end
+  return skips
+end
+function BootTrace.step(name, fn, ...)
+  if readSkips()[name] then
+    BootTrace.mark("left out (stopped here before): " .. name)
+    return false
+  end
+  BootTrace.mark(STEP .. name)
+  return true, fn(...)
 end
 
 function BootTrace.path()

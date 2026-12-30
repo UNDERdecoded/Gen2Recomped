@@ -331,10 +331,15 @@ function S.trade(link)
     elseif link.phase == "over" then msg = resultText(link) end
     local by = 330
     if msg then
-      U.window(ctx, 640 / 2 - 300, by, 600, 96, t)
       local lines = {}
       for part in tostring(msg):gmatch("[^\n]+") do for _, l in ipairs(U.wrap(ctx, part, 560)) do lines[#lines + 1] = l end end
-      for i, l in ipairs(lines) do if i <= 3 then U.text(ctx, l, 640 / 2 - 280, by + 14 + (i - 1) * 26) end end
+      -- onlmods7: a long refusal grows the box upward (the bottom stays at 426) instead of losing lines past the 3rd
+      local shownN = math.min(#lines, S.MSG_MAX_LINES)
+      local bh = math.max(96, 18 + 26 * shownN)
+      local top = by + 96 - bh
+      U.window(ctx, 640 / 2 - 300, top, 600, bh, t)
+      for i = 1, shownN do U.text(ctx, lines[i], 640 / 2 - 280, top + 14 + (i - 1) * 26) end
+      self.msgLines = shownN -- onlmods7 (tests)
     end
     if self.ask and link.phase == "pick" then
       U.list(ctx, 640 / 2 + 160, by - 100, 140, nil, { { label = "YES" }, { label = "NO" } }, self.ask, t)
@@ -376,6 +381,7 @@ local function hpColour(r)
   return { 1, 0.35, 0.3, 1 }
 end
 
+S.MSG_MAX_LINES = 8 -- onlmods7: the 2D link window's message box grows to this many lines
 function S.battle(link, textCtx)
   local self = new("battle", { link = link, queue = {}, lineAt = 0 })
   local BT = require("src.colosseum.battle.BattleText")
@@ -561,7 +567,6 @@ function S.battle(link, textCtx)
     end
     -- the message box
     local by = 340
-    U.window(ctx, 20, by, 600, 110, t)
     local q = self.queue[1]
     local text
     if q and q.t == "line" then text = q.text
@@ -569,11 +574,18 @@ function S.battle(link, textCtx)
     elseif link.phase == "hello" then text = ("Waiting for %s..."):format(tostring(link.peerName))
     elseif link.myActs then text = ("Waiting for %s to choose..."):format(tostring(link.peerName))
     elseif self.cmd then text = ("What will %s do?"):format(tostring(self.cmd.mon and self.cmd.mon.name)) end
+    -- onlmods7: a long line (the COLOSSEUM+ move refusal, a link-loss reason + "A: OK") grows the box upward
+    -- instead of losing everything past the 3rd line (up to 8 lines; a battle line is 1-2)
+    local lines = {}
     if text then
-      local lines = {}
       for part in tostring(text):gmatch("[^\n]+") do for _, l in ipairs(U.wrap(ctx, part, 560)) do lines[#lines + 1] = l end end
-      for i, l in ipairs(lines) do if i <= 3 then U.text(ctx, l, 40, by + 14 + (i - 1) * 28) end end
     end
+    local shownN = math.min(#lines, S.MSG_MAX_LINES)
+    local bh = math.max(110, 26 + 28 * shownN)
+    by = 450 - bh
+    U.window(ctx, 20, by, 600, bh, t)
+    for i = 1, shownN do U.text(ctx, lines[i], 40, by + 14 + (i - 1) * 28) end
+    self.msgLines = shownN -- onlmods7 (tests)
     -- the command windows
     local c = self.cmd
     if c and #self.queue == 0 and link.phase == "battle" then

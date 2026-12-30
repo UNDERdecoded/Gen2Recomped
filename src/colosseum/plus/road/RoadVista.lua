@@ -245,7 +245,7 @@ function M.clipBorder(v, f, seg, which, zg)
       if math.max(x1 - x0, z1 - z0) >= M.BORDER_SPAN then wide[#wide + 1] = { mat = mat, p = p } end
     end
   end
-  if #wide == 0 then return 0 end
+  if #wide == 0 and not M.ROADSIDE then return 0 end -- r2gnd1: (the road-side pass below runs without a wide part too)
   -- the town's footprint: the narrow parts' extent (road units)
   local wideSet = {}
   for _, w in ipairs(wide) do wideSet[w.mat] = true end
@@ -285,6 +285,7 @@ function M.clipBorder(v, f, seg, which, zg)
         local mx, mz = (ax + bx + cx) / 3, (az + bz + cz) / 3
         local lx, lz = fr:toLocal(mx, mz)
         if (lz - zg) * sgn < 0 then keep = false -- the road's side of the gate
+        elseif M.ROADSIDE and M.cornerPast(fr, zg, sgn, ax, az, bx, bz, cx, cz) then keep = false -- r2gnd1: a big border triangle centred in the town reached over the gate (R2's pale sand wedge over the road)
         elseif lx < tx0 or lx > tx1 or lz < tz0 or lz > tz1 then keep = false end -- beside / beyond the town: the road's land
       end
       if keep then
@@ -298,6 +299,7 @@ function M.clipBorder(v, f, seg, which, zg)
     w.p.count = keptTris * 3
     w.p.border9 = { kept = keptTris, of = total }
   end
+  if M.ROADSIDE then cut = cut + M.cutRoadSide(m, src, dst, world, fr, seg, byFirst, wideSet, zg, sgn, v) end -- r2gnd1
   if cut > 0 then lm:setVertexMap(data, isz == 2 and "uint16" or "uint32") end
   data:release()
   local keep = {}
@@ -306,6 +308,82 @@ function M.clipBorder(v, f, seg, which, zg)
   v.borderCut = cut
   return cut
 end
+
+-- r2gnd1 (user bug 2026-12-28: "route 2 wash road sand ground from phenac city is showing as a flat plane floating over
+-- the road when you exit"): Phenac's M1_out sand FLOOR (a part ~1,060 u across: under BORDER_SPAN, and its dunes span
+-- 60 u: not FLAT_H flat) runs ~160 u past the gate onto the road, where R2 drops 50 u in its first 350 u - the arrival
+-- camera (behind Wes at z ~1,060) sat under a sand plane 30-40 u over the road. Per TRIANGLE (inside clipBorder's index
+-- rewrite, the same kept-first scheme) for every FLOOR-LIKE part that is not a border part (FLOOR_SHARE of its sampled
+-- triangles near-horizontal: |normal.y| >= HORIZ): a triangle with a corner on the ROAD side of the gate (past it by
+-- CORNER_MARGIN) standing more than ROADSIDE_TOL over the road's land there is cut (the road's own land is the ground).
+-- The border parts' pass (clipBorder) also cuts a triangle with ANY corner past the gate (one 600 u border triangle
+-- centred in the town reached over the gate: a pale wedge on the road). Walls, buildings (not floor-like) and anything
+-- on the town's side stay. Returns the triangles cut; v.roadSide lists the parts (tests / logs).
+M.ROADSIDE = true
+M.ROADSIDE_TOL, M.HORIZ, M.FLOOR_SHARE, M.CORNER_MARGIN = 2, 0.7, 0.6, 4
+-- pure: is a world point past the gate onto the road (by more than CORNER_MARGIN u)? sgn as in clipBorder (-1: end a)
+function M.pastGate(fr, zg, sgn, x, z)
+  local _, lz = fr:toLocal(x, z)
+  return (lz - zg) * sgn < -M.CORNER_MARGIN
+end
+function M.cornerPast(fr, zg, sgn, ax, az, bx, bz, cx, cz)
+  return M.pastGate(fr, zg, sgn, ax, az) or M.pastGate(fr, zg, sgn, bx, bz) or M.pastGate(fr, zg, sgn, cx, cz)
+end
+-- a corner past the gate standing more than ROADSIDE_TOL over the road's land
+function M.cornerFloats(fr, seg, zg, sgn, x, y, z)
+  return M.pastGate(fr, zg, sgn, x, z) and y > seg.height(x, z) + M.ROADSIDE_TOL
+end
+function M.horizontal(ax, ay, az, bx, by, bz, cx, cy, cz)
+  local ux, uy, uz = bx - ax, by - ay, bz - az
+  local wx, wy, wz = cx - ax, cy - ay, cz - az
+  local nx, ny, nz = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx
+  local len = math.sqrt(nx * nx + ny * ny + nz * nz)
+  return len > 0 and math.abs(ny) / len >= M.HORIZ
+end
+function M.cutRoadSide(m, src, dst, world, fr, seg, byFirst, wideSet, zg, sgn, v)
+  local cut = 0
+  v.roadSide = {}
+  local nv = m.vertexCount
+  for _, mat in ipairs(m.materials) do
+    local p = byFirst[mat.first + 1]
+    if p and not wideSet[mat] and mat.count >= 3 then
+      local tris = math.floor(mat.count / 3)
+      local step = math.max(1, math.floor(tris / 300)) * 3
+      local nH, nS = 0, 0
+      for t = mat.first, mat.first + mat.count - 3, step do
+        local a, b, c = src[t], src[t + 1], src[t + 2]
+        if a < nv and b < nv and c < nv then
+          local ax, ay, az = world(a); local bx, by, bz = world(b); local cx, cy, cz = world(c)
+          nS = nS + 1
+          if M.horizontal(ax, ay, az, bx, by, bz, cx, cy, cz) then nH = nH + 1 end
+        end
+      end
+      if nS > 0 and nH >= nS * M.FLOOR_SHARE then
+        local o, kept = mat.first, 0
+        for t = mat.first, mat.first + mat.count - 3, 3 do
+          local a, b, c = src[t], src[t + 1], src[t + 2]
+          local keep = true
+          if a < nv and b < nv and c < nv then
+            local ax, ay, az = world(a); local bx, by, bz = world(b); local cx, cy, cz = world(c)
+            if M.cornerFloats(fr, seg, zg, sgn, ax, ay, az) or M.cornerFloats(fr, seg, zg, sgn, bx, by, bz) or M.cornerFloats(fr, seg, zg, sgn, cx, cy, cz) then keep = false end
+          end
+          if keep then
+            dst[o], dst[o + 1], dst[o + 2] = a, b, c
+            o = o + 3
+            kept = kept + 1
+          end
+        end
+        if kept < tris then
+          p.count = kept * 3
+          p.roadSide = { kept = kept, of = tris }
+          cut = cut + (tris - kept)
+          v.roadSide[#v.roadSide + 1] = { first = p.first, cut = tris - kept, of = tris }
+        end
+      end
+    end
+  end
+  return cut
+end -- r2gnd1
 
 function M.buildLod(v, f)
   local cm = v.mesh

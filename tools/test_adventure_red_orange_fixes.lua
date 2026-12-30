@@ -18,7 +18,7 @@ ok(cast(0, 99) == nil, 'an empty slot bites nothing')
 local function text(p) local f = assert(io.open(p, 'rb')); local s = f:read('*a'); f:close(); return s end
 ok(text('src/world/OverworldController.lua'):find('(not warpFirst or GameVersion.get() == "adventure_red") and hooks and hooks.onStep', 1, true), 'the blimp door asks its script before the warp')
 ok(text('src/import/RomExtractorGen3.lua'):find('labels[i]:upper()', 1, true), 'bag labels are compared in capitals')
-ok(not require('src.world.AdventureRedJournal').ORANGE_READY, 'the Orange saga is closed for players')
+ok(require('src.world.AdventureRedJournal').ORANGE_READY, 'the Orange saga is open for players')
 -- HM08 DIVE: the patch under the player decides, down on deep water and up from a light patch
 local Map = require('src.world.Map')
 local sea = setmetatable({ tileset = { divePatches = '012' }, def = { width = 3, height = 1 } }, { __index = Map })

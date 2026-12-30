@@ -125,6 +125,13 @@ local GEN3_ALIASES = {
     -- list these two declined the push, no screen opened, and the script that
     -- had just asked for a team compared VAR_RESULT against a stale value.
     chooseOrder = true, onOrder = true,
+    -- gen3t1: FireRed's POKe DUDE / Teachy TV drive this same screen with a
+    -- synthetic input script (bdc5d026).  They build it directly today; a
+    -- push through the alias must not decline it to the Game Boy list.
+    script = true, noInput = true,
+    -- -- g5stones1: BagMenu's USE / GIVE pickers carry r145's Game Boy party
+    -- line number; unnamed it declined every bag push to the Game Boy list
+    partyText145 = true,
   } },
   -- `choose` is the move-learn screen asking this one to pick the move to
   -- forget, which is where the cartridge asks it
@@ -243,7 +250,14 @@ local GEN4_ALIASES = {
   PartyMenu = { id = "Gen4PartyMenu",
                 opts = { onCancel = true, onSwitch = true, pickOnly = true,
                          forceSwitch = true, keepOpen = true,
-                         battle = true, tmhm = true } },
+                         battle = true, tmhm = true,
+                         -- -- g5stones1: BagMenu's USE / GIVE pickers carry
+                         -- r145's Game Boy party line number (partyText145);
+                         -- unnamed here it declined every bag push, so a stone,
+                         -- a potion, a TM or GIVE opened the Game Boy party list
+                         -- on Platinum, HGSS and Black / White. This screen
+                         -- has its own words and ignores the key.
+                         partyText145 = true } },
   -- The summary is pushed with the Pokemon itself, which `servedBy` reads as
   -- `mon`.
   --
@@ -271,7 +285,10 @@ local GEN4_ALIASES = {
   -- reads the options shape, so it no longer crashes on arrival.)
   SummaryMenu = { id = "Gen4SummaryMenu",
                   -- `page`: the battle party's MOVES button opens on that page
-                  opts = { onCancel = true, mon = true, readOnlyMoves = true, page = true } },
+                  -- -- g4stone1: `choose` is served now (Gen4SummaryMenu's
+                  -- SUMMARY_MODE_SELECT_MOVE answers it); G4STONE1=0 = declined
+                  opts = { onCancel = true, mon = true, readOnlyMoves = true, page = true,
+                           choose = os.getenv("G4STONE1") ~= "0" } },
   -- THE KEYBOARD, which had no entry at all -- so every name the player types
   -- opened Kanto's, on a Platinum save.  Reported as "the keyboard where you
   -- type your name or your pokemons nickname is also not correct for gen4
@@ -419,6 +436,15 @@ local function resolveIdOwn(game, id, arg)
       if not (screens and screens[id]) then return "Gen5MoveLearnMenu", arg end
     end
   end
+  -- -- g4stone1: ...and Platinum's / HGSS's (src/ui/Gen4MoveLearnMenu.lua):
+  -- without this a Gen 4 cache fell to the Game Boy list and its words.
+  -- G4STONE1=0 = that old route.
+  if id == "MoveLearnMenu" and os.getenv("G4STONE1") ~= "0" and isGen4(game) then
+    local screens = game and game.data and game.data.screens
+    if not (screens and screens[id]) and pcall(builtinFor, "Gen4MoveLearnMenu") then
+      return "Gen4MoveLearnMenu", arg
+    end
+  end
   -- HEARTGOLD / SOULSILVER'S SUMMARY takes every summary push, the move-
   -- learning one (`choose`) included, which the Gen 4 alias below declines
   if id == "SummaryMenu" and ((game and game.data) or {}).gen4_hgss_summary_art then
@@ -538,6 +564,14 @@ function Screens.resolveId(game, id, arg)
   local ok, MenuStyle = pcall(require, "src.ui.MenuStyle")
   if ok and type(to) == "string" and MenuStyle.isMenuScreen(to) then
     local okR, routed = pcall(MenuStyle.route, game, to)
+    -- -- g5stones1: the move-learning page (a summary push carrying `choose`)
+    -- stays the game's own when the borrowed summary cannot pick a move to
+    -- forget -- Platinum's only stores `choose`, so MENU STYLE = Platinum on
+    -- Black / White left the forget page with no way to choose
+    if okR and routed == "Gen4SummaryMenu" and to ~= routed
+       and type(a) == "table" and a.choose ~= nil then
+      routed = to
+    end
     if okR and type(routed) == "string" then to = routed end
   end
   return to, a

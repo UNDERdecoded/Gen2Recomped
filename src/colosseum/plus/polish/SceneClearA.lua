@@ -26,6 +26,10 @@ M.hidden = {}   -- [actor] = original draw
 function M.sceneOn(f)
   if not f or not f.rec or f.rec.plusRoom then return false end
   local cut = f.scripts and f.scripts.cut
+  -- townfit6: OUR OWN scene camera (plus/space/SpaceScene: E4's well keepers, E16's survey photo, ...) is a script camera too: it hid the very
+  -- person and pieces the shot was about
+  local SS = package.loaded["src.colosseum.plus.space.SpaceScene"]
+  if cut and cut.cam ~= nil and not cut.locked and SS and SS.owned == cut.cam then return false end
   return cut ~= nil and (cut.cam ~= nil or cut.locked == true)
 end
 

@@ -12,7 +12,9 @@
 --   THE HEART: CAPTAIN VANE and SHADOW MEWTWO in the PSI CAGE (LQ18's scripts); after: the empty cage - E14 done.
 -- Cutscenes: SceneCam (shots on subjects). Never a soft-lock: mirrors turn both ways, a wrong fold only starts the room over,
 -- a wrong statue only puts them out, every door back stays open.
-local OFFER = { flag = "e13.done" }
+-- cpcred1 (user 2026-12-26): before the credits E14 also needs THE AERIE WRECK's PSI TRACE (`cpwreck2.key`, from the wreck's core
+-- once LQ17 is done - quests/cpwreck.lua); after the credits the old gate stands; a started chapter keeps its way in
+local OFFER = { any = { { all = { { flag = "e13.done" }, { any = { { credits = true }, { flag = "cpwreck2.key" } } } } }, { flag = "e14.asked" } } }
 local FOLD = { "e", "n", "w" } -- the folding room's order (the compass / the psi trail show it)
 local DIRS = { e = "EAST", n = "NORTH", w = "WEST" }
 local function sound(p, id) if p.sound then pcall(p.sound, id) end end

@@ -133,6 +133,12 @@ function M:entities(list)
     if type(e.x) == "number" and type(e.z) == "number" then
       c.x, c.z = self:toWorld(e.x, e.z)
       if e.f then c.f = self:facingToWorld(e.f) end
+      if type(e.look) == "table" and type(e.look.x) == "number" and type(e.look.z) == "number" then -- cpdoor1: a road building's door PANEL went to its road numbers as world numbers (thousands of u away: every road building's door had no leaf)
+        local lk = copy(e.look)
+        lk.x, lk.z = self:toWorld(e.look.x, e.look.z)
+        lk.f = self:facingToWorld(e.look.f or 0)
+        c.look = lk
+      end
       if e.w and e.d then
         local ca, sa = math.abs(self.fx), math.abs(self.fz)
         c.w, c.d = e.w * sa + e.d * ca, e.w * ca + e.d * sa

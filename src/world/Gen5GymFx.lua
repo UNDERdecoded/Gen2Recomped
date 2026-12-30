@@ -63,6 +63,46 @@ function M.model(arc, member)
   return (ok and m) or nil
 end
 
+-- -- bwlifts3: A MODEL LIT BY NORMALS (the League's pl_ele_00) under the map's
+-- light. Gen4Model bakes the light into the mesh when it is built (record.shade,
+-- as Gen4Ground does for buildings), and a shape the cartridge lights by NORMAL
+-- packs no colour -- built without a light it drew black. So it is built here
+-- with the ground's own shade (Gen4Shade.forMap of the map's area light) and its
+-- shapes marked `lightKnown` (a shape without the pack's `unlit` is lit), one
+-- mesh per light. A map with no area light (zone 137: "the ground draws unlit")
+-- gets the neutral light the ground itself is drawn under -- 1 on every
+-- channel, the texture as it is. INFERRED: the cartridge's field light there is
+-- not read.
+local litCache, litOf = {}, nil  -- bwlifts3
+local function neutralShade() return 1, 1, 1 end  -- bwlifts3
+function M.litModel(arc, member, shade)  -- bwlifts3
+  local a = art()
+  if litOf ~= a then litCache, litOf = {}, a end
+  shade = shade or neutralShade
+  local key = arc .. ":" .. member
+  local hit = litCache[key]
+  if hit and hit.shade == shade then return hit.model end
+  local rec = arcOf(arc)
+  local packed = rec and rec.models and (rec.models[member] or rec.models[tostring(member)])
+  if not (packed and type(packed.shapes) == "table") then return nil end
+  local copy, shapes = {}, {}
+  for k, v in pairs(packed) do copy[k] = v end
+  for i, s in ipairs(packed.shapes) do
+    local sh = {}
+    for k, v in pairs(s) do sh[k] = v end
+    sh.lightKnown = true
+    -- (read since: the field's own light, where the import has it -- Gen5Light) -- bwlight1
+    local Light = require("src.render.Gen5Light")
+    if sh.mat and Light.ENABLED and Light.data() then sh.gen5Lit = Light.material(sh.mat) end
+    shapes[i] = sh
+  end
+  copy.shapes, copy.shade = shapes, shade
+  local ok, m = pcall(require("src.render.Gen4Model").new, copy)
+  m = ok and m or nil
+  litCache[key] = { shade = shade, model = m }
+  return m
+end
+
 function M.anim(arc, member)
   local rec = arcOf(arc)
   return rec and rec.anims and (rec.anims[member] or rec.anims[tostring(member)]) or nil
@@ -412,6 +452,109 @@ local DRIFTVEIL = {
 }
 M.LIFT_SPEED = 6
 M.GYMS[97] = DRIFTVEIL
+-- THE LOBBY'S LIFT (zone 98; GitHub #416). The lobby's lift car was never
+-- drawn: the room's model has only the open shaft (x 5..9, z 3..5), so a
+-- player saw an empty pit, walked about on its floor and never found the
+-- panels -- the DOWN panel is the buried sprite-0 object at (9, 3) (S002D,
+-- answers only when faced from below, from (9, 4)), the UP panel sign 3 at
+-- (5, 3) ("This elevator can't go any higher!"). The car is the same shape
+-- as the mine's 5 x 3 lifts with their panels on the top row's corners, so it
+-- wears the same model, m0 + BTA m3, at the floor's height (INFERRED: the
+-- lobby's own unit table is not decoded).  -- bwdrift2
+local DRIFTVEIL_LOBBY = { arc = 138, car = { 7.5, 0, 4.5 } }  -- bwdrift2
+M.GYMS[98] = DRIFTVEIL_LOBBY  -- bwdrift2
+-- THE SHAFT RIDE between the lobby and the mine (-- bwlifts1). The lobby's
+-- DOWN panel (S002D) runs 0x1B6 0x192 0x1B1 then the warp to the mine's
+-- arrival lift (zone 97, (17, 25), 50 up), whose entry (S0047) runs 0x18A
+-- 0x1B5 0x191 0x1B1; the mine's arrival panel (S059D) runs 0x1B6 0x191 0x1B1
+-- and warps back to the lobby car (zone 98, (5, 4)), whose entry (S001B)
+-- runs 0x18B 0x1B5 0x192 0x1B1. Read from those scripts: 0x1B6 / 0x1B5 are
+-- the fade out / in round the warp and 0x1B1 waits; 0x192 moves the lobby
+-- car and 0x191 the mine's arrival lift; 0x18B / 0x18A (entry scripts only)
+-- put the car where the ride in starts. So a car rides out of its floor on
+-- the way out and into it on the way in: the lobby car sinks into its pit
+-- and comes back up, the mine's lift rises up its shaft and comes back down.
+-- The overlay's ride task is not decoded: SHAFT_DROP units over SHAFT_FRAMES
+-- field frames, eased (INFERRED), the player carried when inside the car.
+M.SHAFT_DROP, M.SHAFT_FRAMES = 4, 36  -- bwlifts1
+local SHAFTS = {  -- bwlifts1: zone -> the car (center, 5 x 3 tiles) and the way it leaves
+  [98] = { car = DRIFTVEIL_LOBBY.car, out = -1 },
+  [97] = { car = { 15.5, 50, 25.5 }, out = 1 },
+}
+M.SHAFTS = SHAFTS  -- bwlifts1
+local function shaftOf(def)  -- bwlifts1
+  return SHAFTS[tonumber(def and def.header) or -1]
+end
+local function insideCar(sh, p)  -- bwlifts1
+  return p and p.cellX and p.cellX >= math.floor(sh.car[1] - 2.5) and p.cellX <= math.floor(sh.car[1] + 2.5)
+         and p.cellY >= math.floor(sh.car[3] - 1.5) and p.cellY <= math.floor(sh.car[3] + 1.5)
+end
+-- the car's offset from its floor (units) now; st.shaft = { from, to, start }
+-- while it rides, { from = to = d } while it is held
+local function shaftOffset(st, now)  -- bwlifts1
+  local r = st and st.shaft
+  if not r then return 0 end
+  if not r.start then return r.from end
+  local t = math.min(1, frameSince(r.start, now) / M.SHAFT_FRAMES)
+  t = t * t * (3 - 2 * t)
+  return r.from + (r.to - r.from) * t
+end
+M.shaftOffset = shaftOffset  -- bwlifts1
+-- the player's sprite follows the car while it rides; a carried offset from
+-- the other floor (the warp keeps the player object) is dropped here
+local function carryPlayer(def, st, now)  -- bwlifts1
+  local ow = overworld()
+  local p = ow and ow.player
+  if not p then return end
+  local so = p.spriteOffset
+  local r = st.shaft
+  if so and so.bwShaft and (not r or so ~= r.offset) then p.spriteOffset = nil end
+  if not r then return end
+  local d = shaftOffset(st, now)
+  local sh = shaftOf(def)
+  if r.carry and sh and insideCar(sh, p) and d ~= 0 then
+    r.offset = r.offset or { lift = 0, bwShaft = true }
+    r.offset.lift = d * 16
+    p.spriteOffset = r.offset
+  elseif p.spriteOffset and p.spriteOffset == r.offset then
+    p.spriteOffset = nil
+  end
+  -- a ride in that has arrived is over
+  if r.start and r.to == 0 and frameSince(r.start, now) >= M.SHAFT_FRAMES then
+    if p.spriteOffset == r.offset then p.spriteOffset = nil end
+    st.shaft = nil
+  end
+end
+-- 0x18A / 0x18B: an entry script puts the car where the ride in starts
+function M.shaftPlace(ow)  -- bwlifts1
+  local def = ow and ow.map and ow.map.def
+  local sh = shaftOf(def)
+  if not sh then return false end
+  local st = stateFor(def)
+  local d = sh.out * M.SHAFT_DROP
+  st.shaft = { from = d, to = d, carry = true }
+  carryPlayer(def, st, M.now(ow))
+  return true
+end
+-- 0x191 / 0x192: the ride -- in when the entry placed the car, else out.
+-- Answers the field frames it lasts (the script waits them out)
+function M.shaftRide(ow)  -- bwlifts1
+  local def = ow and ow.map and ow.map.def
+  local sh = shaftOf(def)
+  if not sh then return 0 end
+  local st = stateFor(def)
+  local d = sh.out * M.SHAFT_DROP
+  local placed = st.shaft and not st.shaft.start and st.shaft.from ~= 0
+  st.shaft = { from = placed and d or 0, to = placed and 0 or d, start = M.now(ow), carry = true,
+               offset = st.shaft and st.shaft.offset }
+  return M.SHAFT_FRAMES
+end
+function DRIFTVEIL_LOBBY.effects(def, save, st, now)  -- bwdrift2 (ride: bwlifts1)
+  local car = DRIFTVEIL_LOBBY.car
+  local y = car[2]
+  if st then carryPlayer(def, st, now); y = y + shaftOffset(st, now) end  -- bwlifts1
+  return { effect(def, DRIFTVEIL_LOBBY.arc, 0, { car[1], y, car[3] }, nil, { { 3, 0 } }) }
+end
 local function liftY(st, def, save, i, now)
   local gl = def.gen5Lifts
   local lift = gl and gl.lifts and gl.lifts[i]
@@ -440,7 +583,10 @@ function DRIFTVEIL.effects(def, save, st, now)
                              { { DRIFTVEIL.liftAnim[i], 0 } })
     end
   end
-  out[#out + 1] = effect(def, DRIFTVEIL.arc, 0, DRIFTVEIL.arrival, nil, { { 3, 0 } })
+  -- the arrival lift rides its shaft to and from the lobby (-- bwlifts1)
+  carryPlayer(def, st, now)
+  local arr = DRIFTVEIL.arrival
+  out[#out + 1] = effect(def, DRIFTVEIL.arc, 0, { arr[1], arr[2] + shaftOffset(st, now), arr[3] }, nil, { { 3, 0 } })
   out[#out + 1] = effect(def, DRIFTVEIL.arc, 2, DRIFTVEIL.wall, nil, { { 7, 0 } })
   -- the player rides a moving lift: the sprite at the lift's height over
   -- the level the rule already put them on
@@ -719,6 +865,280 @@ function M.cannonShot(ow, cannon, landing, finish)
     return k >= 1
   end, function() p.hidden = nil; finish() end)
   return push(S)
+end
+
+-- ------------------------------------------------------- THE ELITE FOUR --
+-- -- bwlifts2. Zones 140-143: the entry floor's platform trigger at (15, 25)
+-- runs 0x1A2 <n> (ov21 0x21B5610), which starts overlay 56's task (READ FROM
+-- CODE, Black ov56 loaded at 0x21F36C0: 0x21F36F0 -> task 0x21F3734, the
+-- script parked on it) for room n - 1:
+--   * the ride model, arc 150 (/a/1/5/0): member 6r + 1 (the heroine,
+--     "c09_0r_f") or 6r + 3 (the hero, "_m") by the player's gender
+--     (0x2008550), its BTP 6r + 2 / 6r + 4 and the BCA 6r + 5 -- the platform
+--     AND the rider in one model, drawn at (256, 0, 256) (0x21F426C, the
+--     room's middle) through a field draw callback (0x21BB990); one frame a
+--     field frame (0x21F3C84) to the BCA's end
+--   * the field player is hidden for the ride (0x216DAC8 <obj, 1>) and at the
+--     end put on the member's floor at 0x21F4308[r] (15,13) (15,16) (15,18)
+--     (14,16), facing 0x21F4264[r] (up, right, up, up) (0x21F3CC4 <0>)
+--   * the camera flies member 24 + r (floats: scale, rotation, translation a
+--     frame) -- -- bwlifts4: now played, see THE RIDE CAMERA below
+--   * member 28 + r is the sound track: a channel at 1.0 starts room r's SE
+--     (0x21F43A4, nine u16 a room), 2.0 stops it -- read off into E4.CUES
+-- The ride lasts the BCA's frames: 441, 528, 691, 301.
+-- the rider: the hero's front-facing node of each room's model (c09_01
+-- "syoumen" 5, c09_02 "syoumen" 17, c09_03 "usiro" 1, c09_04 "syoumen" 9)
+local E4 = { arc = 150, anchor = { 16, 0, 16 }, riders = { 5, 17, 1, 9 } }  -- bwlifts2
+M.E4 = E4  -- bwlifts2
+E4.CAM_LIFT = 0  -- bwlifts2
+E4.DEST = { { 15, 13, "up" }, { 15, 16, "right" }, { 15, 18, "up" }, { 14, 16, "up" } }  -- bwlifts2
+-- field frame -> { SE, stop? } per room (from members 28..31 x 0x21F43A4)
+E4.CUES = {  -- bwlifts2
+  [0] = { { 33, 0x748 }, { 67, 0x749 }, { 400, 0x74A } },
+  { { 12, 0x73F }, { 73, 0x73F }, { 229, 0x73F }, { 289, 0x73F }, { 350, 0x73F }, { 398, 0x73F }, { 444, 0x73F } },
+  { { 4, 0x757 }, { 55, 0x759 }, { 90, 0x740 }, { 170, 0x741 }, { 311, 0x741 }, { 610, 0x758 }, { 610, 0x740, true } },
+  { { 15, 0x745 }, { 53, 0x743 } },
+}
+for z = 140, 143 do M.GYMS[z] = E4 end  -- bwlifts2
+-- the rider's place (world units, from the room's middle) at frame f
+function M.e4Rider(r, f)  -- bwlifts2
+  local rec = M.anim(E4.arc, r.bca)
+  local j = E4.riders[(r.room or 0) + 1] or 0  -- bwlifts2
+  local track = rec and rec.tracks and (rec.tracks[j] or rec.tracks[tostring(j)])
+  local m = track and unpackAt(track, f)
+  if not m then return nil end
+  return m[4], m[8], m[12]
+end
+-- -- bwlifts4: THE RIDE CAMERA (READ FROM CODE, Black). ov56 0x21F392C loads
+-- arc 150 member 24 + r into a GFL camera animation (arm9 0x2011510) and
+-- 0x21F3AB0 applies frame f to the field camera every field frame, from the
+-- ride's first frame to its last (0x21F3A78 steps 1.0 a frame, stops at
+-- frames - 1, in step with the BCA): arm9 0x2011B8C turns the frame's
+-- rotation (degrees, wrapped to 0..360, x 65535 / 360) into a matrix
+-- (0x20520FC), sends (0, 0, -1) and (0, 1, 0) through it for the look
+-- direction and the up, and puts the eye at the frame's translation; ov56
+-- adds (256, 0, 256) (0x21F426C, the room's middle) to the eye and the target
+-- and writes them into the field camera (0x218ECF4 / 0x218EC90 / 0x218ED14).
+-- The perspective is the field camera's own (the zone's record, untouched);
+-- the scale is not read. All four paths turn about x alone (y, z rotations
+-- are 0 throughout), so the look is (0, sin rx, -cos rx): a pitch of -rx
+-- below the horizon, due north. Played through Gen4View.scripted, the eye
+-- at the frame's point exactly (the target placed d along the look).
+function M.camPath(arc, member)  -- bwlifts4
+  local rec = arcOf(arc)
+  return rec and rec.cams and (rec.cams[member] or rec.cams[tostring(member)]) or nil
+end
+-- the eye (cartridge world units, the map's corner) and rx at frame f
+function M.e4Camera(room, f)  -- bwlifts4
+  local c = M.camPath(E4.arc, 24 + (room or 0))
+  if not (c and c.rot and c.trans and (c.frames or 0) > 0) then return nil end
+  f = math.max(0, math.min(c.frames - 1, math.floor(f or 0)))
+  local i = f * 3
+  return c.trans[i + 1] + 256, c.trans[i + 2], c.trans[i + 3] + 256, c.rot[i + 1]
+end
+-- Gen4View.scripted for that eye (pitch = -rx; the target where the look
+-- meets the floor, 64..1024 units on, else 256 when looking level or up)
+function M.e4View(room, f, def, cfg)  -- bwlifts4
+  local ex, ey, ez, rx = M.e4Camera(room, f)
+  if not ex then return nil end
+  local e = -rx
+  local se, ce = math.sin(math.rad(e)), math.cos(math.rad(e))
+  local d = 256
+  if e > 5 then d = math.max(64, math.min(1024, ey / se)) end
+  local ox, _, oz = at(def or {}, 0, 0, 0)
+  local tx, ty, tz = ex + ox, ey - se * d, ez + oz - ce * d
+  return { pitch = e, yaw = 0, distance = d, offset = { 0, ty, 0 }, baseY = 0,
+           halfFov = cfg and tonumber(cfg.halfFov) or nil, near = cfg and tonumber(cfg.near) or nil,
+           far = cfg and tonumber(cfg.far) or nil, e4Cam = true }, tx, tz
+end
+local function viewMod() local ok, V = pcall(require, "src.render.Gen4View") return ok and V or nil end  -- bwlifts4
+-- the camera's stand-in follows the rider (an entity-shaped table)
+local function e4Follow(r, f)  -- bwlifts2
+  local ow = overworld()
+  if not (ow and r.cam) then return end
+  -- -- bwlifts4: the cartridge's path when the cache has it
+  local ground0 = ow.map and ow.map.renderer and ow.map.renderer.gen4Ground
+  local sc, tx, tz = M.e4View(r.room, f, ow.map and ow.map.def, ground0 and ground0.camera)
+  local V = viewMod()
+  if sc and V and (V.scripted == nil or V.scripted == r.scripted) then
+    r.scripted = r.scripted or {}
+    for k in pairs(r.scripted) do r.scripted[k] = nil end
+    for k, v in pairs(sc) do r.scripted[k] = v end
+    V.scripted = r.scripted
+    local cam = r.cam
+    cam.px, cam.py = tx - 8, tz - 8
+    cam.cellX, cam.cellY = math.floor(tx / 16), math.floor(tz / 16)
+    cam.spriteOffset.lift = 0
+    if ow.gen4Camera ~= cam and ow.gen4Camera == nil then ow.gen4Camera = cam end
+    return
+  end
+  local x, y, z = M.e4Rider(r, f)
+  if not x then return end
+  local cam = r.cam
+  cam.px, cam.py = 256 + x - 8, 256 + z - 8
+  cam.cellX, cam.cellY = math.floor((cam.px + 8) / 16), math.floor((cam.py + 8) / 16)
+  local ground = ow.map and ow.map.renderer and ow.map.renderer.gen4Ground
+  local hs = ground and ground.heightScale
+  local okR, rise = false, 0
+  if ground and ground.rise then okR, rise = pcall(ground.rise, ground, cam.px + 8, cam.py + 8) end
+  local floorY = (okR and tonumber(rise) and hs and hs ~= 0) and rise / hs or 0
+  -- (the floor under the rider: the rider's height, whole or half, pulls the
+  -- field camera into the rooms' towers and loses the rider -- judged by eye;
+  -- the cartridge's own camera path, member 24 + r, is the proper fix)
+  cam.spriteOffset.lift = (y - floorY) * E4.CAM_LIFT
+  if ow.gen4Camera ~= cam and ow.gen4Camera == nil then ow.gen4Camera = cam end
+end
+function E4.effects(def, save, st, now)  -- bwlifts2
+  local r = st and st.e4
+  if not r then return {} end
+  local f = math.min(r.frames - 1, frameSince(r.start, now))
+  e4Follow(r, f)
+  return { effect(def, E4.arc, r.model, E4.anchor, nil, { { r.bca, f }, { r.btp, f } }) }
+end
+-- 0x1A2 <n>: the ride starts; answers its field frames (0: no ride model in
+-- this cache -- the caller warps as before)
+function M.e4Ride(ow, save, n)  -- bwlifts2
+  local def = ow and ow.map and ow.map.def
+  if not (def and def.gen5 and M.GYMS[tonumber(def.header) or -1] == E4) then return 0 end  -- bwlifts2
+  local room = math.floor(tonumber(n) or 0) - 1
+  if room < 0 or room > 3 then return 0 end
+  local female = save and save.player and save.player.gender == "girl"
+  local model = room * 6 + (female and 1 or 3)
+  local bca = room * 6 + 5
+  if not (M.model(E4.arc, model) and M.anim(E4.arc, bca)) then return 0 end
+  local st = stateFor(def)
+  local frames = M.frames(E4.arc, bca)
+  st.e4 = { room = room, model = model, btp = model + 1, bca = bca, frames = frames, start = M.now(ow),
+            cam = { px = 0, py = 0, cellX = 0, cellY = 0, spriteOffset = { gen4Stand = true, lift = 0 }, e4Cam = true } }
+  local p = ow.player
+  if p then p.hidden = true end
+  -- -- bwlifts4: rooms 3 and 4's map building animates with the ride
+  local spot = E4.BUILDING[room + 1]
+  if spot then
+    local okB, BA = pcall(require, "src.world.Gen5BuildingAnim")
+    if okB and BA.codeInstance then
+      local okI, i, inst = pcall(BA.codeInstance, ow, 0, (def.originX or 0) + spot[1], (def.originY or 0) + spot[2], 0)
+      st.e4.building = okI and i or nil
+      local o0 = okI and inst and inst.owner and inst.owner.objs[0]
+      pcall(function() require("src.core.Logger").info("bw e4 ride: room %d building (%d,%d) -> %s record %s frames %s",
+        room + 1, spot[1], spot[2], tostring(st.e4.building), tostring(inst and inst.id), tostring(o0 and o0.frames)) end)
+    end
+  end
+  e4Follow(st.e4, 0)
+  return frames
+end
+-- -- bwlifts4: ov56 0x21F3890 (READ FROM CODE): table 0x21F4290 (0, 0, 1, 1)
+-- says which rooms have one, 0x21F42D8 + 12r its place (fx32): room 3
+-- (384, 0, 256) = cell (24, 16), room 4 (256, 0, 256) = cell (16, 16); the
+-- model-0 building there (0x0218C654 with model 0) gets an instance playing
+-- its slot 0 once (0x21F3904), the task waits for its end with the BCA and
+-- the camera (0x21F3918), and at the end the instance goes and the placement
+-- rests on its last frame (0x21F38D4)
+E4.BUILDING = { nil, nil, { 24, 16 }, { 16, 16 } }  -- bwlifts4
+function M.e4Cues(room) return E4.CUES[room] or {} end  -- bwlifts2
+-- the ride is over: the player stands on the member's floor, seen again
+function M.e4Land(ow)  -- bwlifts2
+  local def = ow and ow.map and ow.map.def
+  local st = def and stateFor(def)
+  local r = st and st.e4
+  if not r then return false end
+  st.e4 = nil
+  if ow.gen4Camera == r.cam then ow.gen4Camera = nil end
+  -- -- bwlifts4: the field camera back (0x21F3A14 restores the saved one) and
+  -- the building's instance gone, the placement on its last frame
+  local V = viewMod()
+  if V and r.scripted and V.scripted == r.scripted then V.scripted = nil end
+  if r.building then
+    local okB, BA = pcall(require, "src.world.Gen5BuildingAnim")
+    if okB and BA.codeRelease then pcall(BA.codeRelease, ow, r.building) end
+  end
+  local p = ow.player
+  local d = E4.DEST[r.room + 1]
+  if p and d then
+    p.cellX, p.cellY = d[1], d[2]
+    p.px, p.py = d[1] * 16, d[2] * 16
+    p.targetX, p.targetY = nil, nil
+    p.facing, p.moving, p.progress = d[3], false, 0
+    p.spriteOffset = nil
+  end
+  if p then p.hidden = nil end
+  return true
+end
+
+-- -------------------------------------------------- THE LEAGUE'S STATUE --
+-- -- bwlifts2. Zone 137 is field gimmick 28 (/a/1/0/1) = overlay 49, whose
+-- init (READ FROM CODE, 0x21F3754) puts out six units of arc 157: unit 0,
+-- the statue's platform (m0), at (32, 0, 42) (0x21F38A4), units 2-5 the four
+-- members' lamps. The plaque's 0x1BB (ov21 0x21CC544 -> ov10 0x216C204, task
+-- 0x216C0E8) turns the camera, loads arc 157 m24 (a translation track, 61
+-- frames), plays SE 0x7A1 and each frame sets unit 0's height AND the
+-- player's to the track's y: a little lift (to 1.8 units at frame 4), then
+-- down 179 units -- the platform sinks into the floor with the player --
+-- then the warp to zone 138. The track is approximated here (INFERRED: the
+-- same shape, not copied); the camera turn is not.
+local LEAGUE = { arc = 157, platform = { 32, 0, 42 }, member = 0 }  -- bwlifts2
+M.LEAGUE = LEAGUE  -- bwlifts2
+M.STAIR_FRAMES, M.STAIR_SE = 61, 0x7A1  -- bwlifts2
+M.GYMS[137] = LEAGUE  -- bwlifts2
+function M.stairY(f)  -- bwlifts2: units, frame 0..60
+  f = math.max(0, math.min(M.STAIR_FRAMES - 1, f))
+  if f <= 6 then return 1.8 * math.sin(math.pi * f / 8.5) end
+  return 1.8 * math.sin(math.pi * 6 / 8.5) + (f - 6) * (-180.5 / 54)
+end
+local function stairFrame(st, now)  -- bwlifts2
+  local r = st and st.stair
+  if not r then return nil end
+  return math.min(M.STAIR_FRAMES - 1, frameSince(r.start, now))
+end
+function LEAGUE.effects(def, save, st, now)  -- bwlifts2
+  local ow = overworld()
+  local p = ow and ow.player
+  local r = st and st.stair
+  -- held down through the warp's fade (the player hidden); back here again
+  -- (a new map shows the player) the platform is up at rest
+  if r and r.held and not (p and p.hidden) then st.stair, r = nil, nil end
+  local f = stairFrame(st, now)
+  local y = f and M.stairY(f) or 0
+  if r and p and not r.held then
+    r.offset = r.offset or { lift = 0, bwStair = true }
+    r.offset.lift = y
+    p.spriteOffset = r.offset
+  end
+  -- the platform's model (m0 "pl_ele_00": the platform and the statue's
+  -- column, lit by NORMALs) drew black without the field's light; -- bwlifts3:
+  -- built under the map's light (M.litModel), on again, sinking with the player
+  if not LEAGUE.drawModel then return {} end
+  local pl = LEAGUE.platform
+  local ground = ow and ow.map and ow.map.renderer and ow.map.renderer.gen4Ground  -- bwlifts3
+  local model = M.litModel(LEAGUE.arc, LEAGUE.member, ground and ground.shade)  -- bwlifts3
+  if not model then return {} end
+  local x, yy, z = at(def, pl[1], pl[2] + y / 16, pl[3])  -- bwlifts3
+  return { { model = model, x = x, y = yy, z = z } }
+end
+LEAGUE.drawModel = true  -- bwlifts3
+-- 0x1BB: the platform starts down; answers its field frames (0: no model in
+-- this cache -- straight to the warp, as before)
+function M.stairRide(ow)  -- bwlifts2
+  local def = ow and ow.map and ow.map.def
+  if not (def and def.gen5 and M.GYMS[tonumber(def.header) or -1] == LEAGUE) then return 0 end
+  if not art() then return 0 end  -- (the effects hook runs only with the gym art)
+  local st = stateFor(def)
+  st.stair = { start = M.now(ow) }
+  return M.STAIR_FRAMES
+end
+function M.stairDone(ow)  -- bwlifts2: before the warp (the warp builds the next map)
+  local def = ow and ow.map and ow.map.def
+  local st = def and stateFor(def)
+  local r = st and st.stair
+  if not r then return end
+  local p = ow.player
+  -- gone down with the platform: hidden through the warp (setMap shows the
+  -- player again on the next map), no offset carried over
+  if p then
+    if r.offset and p.spriteOffset == r.offset then p.spriteOffset = nil end
+    p.hidden = true
+  end
+  r.held = true
 end
 
 -- ============================================================ THE HOOKS ==

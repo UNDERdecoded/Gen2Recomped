@@ -126,12 +126,26 @@ local function placed(vp, x, y, z, s)
 end
 M.placed = placed
 
+-- townfit6 (the "yellow flash" at the League plaza's door): a flame level with the camera, out of the picture beside it: its glow's size on
+-- the screen goes with 1 / depth, so it washed the whole picture red, then yellow, while Wes walked the last 30 u to the door. A flame
+-- closer than NEAR_CUT to the eye's plane is not drawn, one closer than NEAR_SIDE only while its middle is on (or just off) the picture.
+M.NEAR_CUT, M.NEAR_SIDE = 12, 90
+function M.beside(vp, x, y, z)
+  local w = vp[13] * x + vp[14] * y + vp[15] * z + vp[16]
+  if w >= M.NEAR_SIDE then return false end
+  if w < M.NEAR_CUT then return true end
+  local cx = vp[1] * x + vp[2] * y + vp[3] * z + vp[4]
+  local cy = vp[5] * x + vp[6] * y + vp[7] * z + vp[8]
+  return math.abs(cx) > w * 1.15 or math.abs(cy) > w * 1.35
+end
+
 -- queue one flame for the 3D pass's end (Ptcl12's queue, drawn depth-tested before Gfx.finish)
 function M.queue(fl, vp, x, y, z, scale)
   if not (fl and vp) then return end
   local P = require("src.colosseum.battle.fx.Ptcl12")
   if #fl.sys.particles == 0 or #P.queue >= 32 then return end
-  P.queue[#P.queue + 1] = { st = fl, vp = placed(vp, x, y, z, scale or fl.scale), f = fl.f, game = false }
+  if M.beside(vp, x, y, z) then M.stats.beside = (M.stats.beside or 0) + 1; return end -- townfit6
+  P.queue[#P.queue + 1] = { st = fl, vp = placed(vp, x, y, z, scale or fl.scale), f = fl.f, game = false, batch = true --[[ cpmap4: one draw a picture, fx/FlameBatch4 ]] }
   M.stats.queued = M.stats.queued + 1
 end
 
@@ -143,6 +157,8 @@ function M.kindOf(a)
   if name:find("tp_brazier_done", 1, true) then return "brazier" end
   if name:find("tp_fire_wall", 1, true) and not name:find("_done", 1, true) then return "firewall" end
   if name:find("g11_jet2", 1, true) then return "jet" end
+  if name == "plus:lib_league_pylon_lg4" then return "pylon" end -- league4: the LEAGUE PLAZA's fire-bowl pylons (empty bowls)
+  if name == "plus:lib_league_stair_lg4" then return "stair" end -- league4: the grand stair's two braziers
   return nil
 end
 
@@ -151,6 +167,8 @@ M.SPOTS = {
   campfire = { { 0, 1.0, 0, 1.7 } },
   brazier = { { 0, 18.0, 0, 1.15 } },
   jet = { { 0, 1.0, 0, 3.0 } },
+  pylon = { { 0, 43.6, 0, 1.7 } }, -- league4: on the bowl's coals (the model's z 43.2 + the disc 0.6 -> glTF y up)
+  stair = { { -44, 27.6, 22, 1.3 }, { 44, 27.6, 22, 1.3 } }, -- league4: the cheek walls' braziers (Blender (+-44, -22, 27.2) -> glTF x, z up, -y)
 }
 
 -- the campfire's model without its `fire` part (the pyramid): the import keeps the glTF primitives in order and
@@ -198,7 +216,8 @@ function M.attach(a, f)
   local body
   if kind == "campfire" then body = withoutFirstPart(a.m)
   elseif kind == "brazier" or kind == "firewall" then local okC, mc = pcall(coldModel, f, a, kind); body = okC and mc and mc.mesh and mc or nil
-  elseif kind == "jet" then body = false end
+  elseif kind == "jet" then body = false
+  elseif kind == "pylon" or kind == "stair" then body = a.m end -- league4: the pylon has no primitive flame to leave out (its bowl is empty)
   if body == nil then return end -- (no body without the primitive flame: keep the old look)
   a._flame = { kind = kind, body = body, spots = {} }
   for i, s in ipairs(spots) do a._flame.spots[i] = { s = s, fl = M.new(f, s[4]) } end
@@ -216,6 +235,7 @@ function M.draw(a, vp, view, opts, base)
     r = base(a, vp, view, opts)
     a.m = m0
   end
+  if opts and opts.pass == "xlu" then return r end -- league4: a two-pass draw (HmGround gloss rooms) queues the flame once, at its "opa" call
   -- the budget: near the camera target, at most M.MAX flames a frame
   local fr = love and love.timer and love.timer.getTime() or 0
   if M.frame ~= frameN then frameN, frameCount = M.frame, 0 end

@@ -335,6 +335,15 @@ function M.view(self)
 end
 
 -- the wild intro: Xd40Cam's code-built shot of the 0x9F (kime) sequence, its motion row = the head kind (row 1)
+-- xdbfx34: THE INTRO'S DISTANCE ("GLIGAR ~0.6-0.7x height"). MEASURED: Dolphin xd44c150 + 4 re-timed runs (kit bfx34
+-- gi1..gi4, camera object [r13-0x7970] = 0x80475580: +4 eye, +0x1C base, +0x44 horizontal distance, +0x48 fov) all hold
+-- the same shot: GLIGAR at game (35, 0, 0), eye 53.93 away (horizontal), 7.75 high, fov 47.49. Port (kit runs w34a/w34b):
+-- the shot was rolled right (r0 35.6 / 43.8 -> 1.25 d = 44 / 54) but on the appear frame the new wild actor still stood at
+-- its default spot (22, 0, -36): Layout4.apply (the XD layout, game x 40 s) only runs after BattleApp.update, after this
+-- call. Kind 3 holds the eye in the world while the base follows the battler to (0, 0, -35) -> the eye ended 61.7 / 74.5
+-- away = GLIGAR 0.6-0.7x. In the game the handler is placed before its 0x9F sequence starts. So the layout is applied
+-- first (idempotent: it runs every frame). Env XDBFX34_LAYOUT=0: as before.
+M.LAYOUT34 = not (os.getenv and os.getenv("XDBFX34_LAYOUT") == "0") -- xdbfx34
 function M.intro(self)
   if not (M.INTRO49 and self and self.xdWild and self.xd17) then return false end
   local X18 = require("src.xd.Xd18Battle")
@@ -346,6 +355,7 @@ function M.intro(self)
     local s = list[k]
     if s and wild[s.a] and (s.id == id or tostring(s.def and s.def.name or ""):find("noeffect_kime", 1, true)) then
       local XC = require("src.xd.Xd40Cam")
+      if M.LAYOUT34 then pcall(function() local L4 = require("src.colosseum.battle.fx.Layout4"); if L4.ON then L4.apply(self); M.stats.layout34 = (M.stats.layout34 or 0) + 1 end end) end -- xdbfx34
       local lm = love and love.math
       local rs = lm and lm.getRandomState and lm.getRandomState()
       local ok, act = pcall(XC.start, self, s, "throw") -- BattleApp.MOTION.throw = 1 = the kime head's kind (motion row 1)

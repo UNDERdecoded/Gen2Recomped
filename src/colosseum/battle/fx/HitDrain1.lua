@@ -43,6 +43,7 @@ M.stats = { parallel = 0, held = 0 }
 -- is the hit still under way (a parallel drain, or the damage motion's own wait)?
 local oDoneRef
 local function busy(self)
+  if M.release29 and M.release29(self) then return false end -- xd40b29: XD multi-hit pacing (src/xd/Xd40Hit29.lua; XD only)
   if self.fxDrains and #self.fxDrains > 0 then return true end
   local h = self.fxHitHold
   if h and oDoneRef then

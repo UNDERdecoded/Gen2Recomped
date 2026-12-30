@@ -109,6 +109,7 @@ function M.override(h)
     local o = copy(h)
     if o.hm and not o.icon then o.icon = "hm" end
     if o.type and not o.icon then o.icon = "type" end
+    if o.icon == "look" then o.icon = "clue" end -- coordfix looksign: 29 plaques / terminals ask for "look" (no such icon): no hint, and A did nothing
     if not M.ICONS[o.icon or ""] then return nil end
     return o
   end

@@ -477,6 +477,7 @@ function M.start(self, s, motionName)
   local flags = require("src.colosseum.Cam36Import").keepFlags(head.flags or 0, head.mode or 99)
   local act = M.shot(D, self.xd40cam, h, flags, yawOk and wy or 0)
   act.s, act.h, act.joint, act.t0 = s, h, j, self.t
+  act.hold23 = (motionName == "special") or nil -- xd40b23 (M.HOLD23)
   self.xd40shot = act
   return act
 end
@@ -508,6 +509,94 @@ function M.startOut(self, a)
   return nil
 end
 
+-- xd40b23: THE SELF MOVE'S SHOT HOLDS. MEASURED: Dolphin auS (sim battle, SWORDS DANCE): the attacker's kind-3 shot
+-- (wzx_turuginomai_special, held side shot) stays from "used SWORDS DANCE!" (D36) through the sequence's end to the cut
+-- at D172 (wzx_redup_status's own shot under "ATTACK sharply rose!"); the port's shot ended with its sequence and Xd17's
+-- idle close camera tweened in for ~20 frames between them (run s23b m1_126..144). RECONSTRUCTED: which shots hold -
+-- those started at the "special" motion (XD's kind-3 sequence: SELF / SCREEN / TWO-TURN charge), until the next shot or
+-- the command phase. XD23HOLD=0: before.
+M.HOLD23 = not (os.getenv and os.getenv("XD23HOLD") == "0") -- xd40b23
+-- xd40b23: THE FIRST TURN'S "used" SHOT. MEASURED: port run s23a m1_000..030 (sim battle 14, the move chosen at the first
+-- command): the intro's wzx_trainer_enter_d (still live, its wait not ended) kept driving the camera through Xd17's
+-- seqCam - a drop from above INTO METAGROSS under "SALAMENCE used SWORDS DANCE!" until the move's own shot. Dolphin auS
+-- D1..D31: the command menu's idle shot, then a straight cut to the move's shot at "used". RECONSTRUCTED rule: a camera
+-- sequence started before the last command phase began does not drive the camera from then on (the menu included;
+-- only seqCam's choice - the sequence itself plays on). XD23CMD=0: before.
+M.CMD23 = not (os.getenv and os.getenv("XD23CMD") == "0") -- xd40b23
+-- xdbd1: THE ONE-FRAME CANYON VIEW when the command menu opens (FLICKER-3 x2 f4161; kit xd/bd1 r2 f2426 / f3276, two
+-- wild battles: eye (4, 16, -555 / -731) fov 55 for ONE frame between the wild intro's kime shot and the first idle
+-- shot). MEASURED (bd1.tsv per frame): the phase turns "command" INSIDE BattleApp.update; the command start (cmdT23)
+-- was stamped only at the NEXT update's start, so for that frame's draw the stage fly-over wzx_colo_intro_<arena>
+-- (world-placed, frame ~94 / 300, hidden behind the kime shot the whole intro) passed the CMD23 filter and drove the
+-- view: the fly-over far out over the canyon. Xd49Idle.active said no for the same reason (no idle shot picked that
+-- frame). Now the command phase's start counts from the frame the phase turned (the update it turned in), so the stale
+-- camera is filtered at once and the idle shot is picked the same frame. XDBD1_CMD=0: as before.
+M.CMDNOW_BD1 = not (os.getenv and os.getenv("XDBD1_CMD") == "0") -- xdbd1
+function M.cmdStart(self) -- xdbd1: the command phase's start time (nil outside the CMD23 rule's reach)
+  if not self then return nil end
+  if M.CMDNOW_BD1 and self.phase == "command" and self.phase23 ~= "command" then return self.t end -- turned this update (cmdT23 is stamped at the next one)
+  return self.cmdT23
+end
+-- xd40b23: THE MESSAGE WINDOW DURING A MOVE. MEASURED (Dolphin auS, by eye on kit bfx12's box
+-- crops tmp/r23/sd_box*.jpg, tw_box.jpg): "SALAMENCE used SWORDS DANCE!" up D36..D110, gone at D113 (the swords from
+-- ~D84, i.e. the window stays ~27 dumped frames = ~54 ticks into the effect); "used THUNDER WAVE!" up D1269..D1352,
+-- empty at D1355, gone at D1358 (the ring from ~D1340); the next line ("is paralyzed!" / "ATTACK sharply rose!") opens a
+-- new window. The port kept the "used" window up through the whole animation (THUNDER WAVE to ~t237). RECONSTRUCTED
+-- rule: the line showing when the attacker's attack / special motion starts (its sequence) closes MSG_TICKS23 ticks
+-- later (once fully typed), until the next line. XD23MSG=0: before.
+M.MSG23 = not (os.getenv and os.getenv("XD23MSG") == "0") -- xd40b23
+M.MSG_TICKS23 = 84 -- xd40b24: MEASURED from the SEQUENCE's start (the screen darkens: auS D69 / D1314) to the window gone (D110-113 / D1355-1358) = 41-44 dumped frames; xd40b23's 60 was counted from the swords / ring
+-- xd40b24: THE "used" LINE. MEASURED (Dolphin auS, kit audit1 frames/auS, input movie mov/auS.txt = A, A, then 2400
+-- frames with NO input - the hold is the game's own): SWORDS DANCE: move menu D24 -> D26 the line "SALAMENCE used SWORDS
+-- DANCE!" is up WHOLE (not typed) and the camera has CUT to the move's held side shot; the sequence starts (the screen
+-- darkens, swords) at D69-70. THUNDER WAVE: menu D1267 -> D1269 line whole + cut; darkening at D1314-1316. So the line
+-- holds 43-47 dumped frames = 86-94 ticks before the attacker's sequence, and the shot is up from the line. The port
+-- (kit runs) started the sequence 30 ticks after the line because the HARNESS pressed A every 20 frames (tour37 l.287:
+-- BattleApp's m.skip); by itself it typed the line (~32 ticks) + BA.HOLD 66 = ~98 ticks, with Xd17's idle pull-back
+-- (a high wide view) until the sequence's shot. RECONSTRUCTED rule (two samples, not traced in start.dol): a "used" line
+-- whose next event is its attacker's attack / special motion shows whole and holds USED_TICKS24; the move's code-built
+-- shot starts with the line (the same shot, adopted by the sequence when it starts - no second roll). A still skips
+-- (BattleApp's m.skip, unchanged). XD24USED=0 / XD24PRE=0: before.
+M.USED24 = not (os.getenv and os.getenv("XD24USED") == "0") -- xd40b24
+M.PRE24 = not (os.getenv and os.getenv("XD24PRE") == "0") -- xd40b24
+M.USED_TICKS24 = 90 -- xd40b24: MEASURED 86-94 (above)
+-- xd40b24 (pure on app): the attacker's attack / special motion that follows a "used" line e (nil = none: page breaks,
+-- a failed move, another line first)
+function M.usedMotion24(app, e)
+  local vars = e and e.vars
+  local mv = vars and type(vars[0x28]) == "table" and vars[0x28].move
+  local mon = vars and vars[0x0F]
+  if not (e and e.t == "msg" and mv and mon) then return nil end
+  for _, q in ipairs(app and app.queue or {}) do
+    if q.t == "msg" then return nil end
+    if q.t == "motion" and q.mon == mon then
+      if q.motion == "attack" or q.motion == "special" then return q.motion, mon, mv end
+      return nil
+    end
+  end
+  return nil
+end
+-- xd40b24: at the "used" line: whole + held, and the move's shot now
+function M.usedLine24(self, e)
+  local mot, mon, mv = M.usedMotion24(self, e)
+  if not mot then return nil end
+  if M.USED24 then e.used24 = true; if self.msg then self.msg.full = true end; M.stats.used24 = (M.stats.used24 or 0) + 1 end
+  if not (M.PRE24 and M.ON) then return nil end
+  local fx = require("src.colosseum.battle.fx.MoveFx1").forMove(self, mv)
+  local a = self.actors and self.actors[mon]
+  if not (fx and fx.attack and a) then return nil end
+  local act = M.start(self, { id = fx.attack, a = a, t0 = self.t, pre24 = true }, mot)
+  if act then act.pre24 = true; M.stats.pre24 = (M.stats.pre24 or 0) + 1 end
+  return act
+end
+function M.msgHidden23(app) -- xd40b23 (pure on app): XdBattleHud's line test
+  if not (M.MSG23 and app and app.msg and app.msgHide23 == app.msg) then return false end
+  if ((app.t or 0) - (app.msgHideT23 or app.t or 0)) * 60 < M.MSG_TICKS23 then return false end
+  local m = app.msg
+  if m.full then return true end
+  local n = (m.t or 0) * (require("src.colosseum.battle.BattleApp").TYPE_SPEED or 50)
+  return n >= #(m.text or "")
+end
 -- every frame: the interest on the effect joint, the zoom clock, the end
 function M.update(self, dt)
   local act = self.xd40shot
@@ -525,7 +614,8 @@ function M.update(self, dt)
   -- the shot lasts while its sequence lives (and at least its length)
   local live = false
   for _, q2 in ipairs(self.fx1seqs or {}) do if q2 == act.s then live = true end end
-  if (not live and act.n > (act.secs or 1)) or self.phase == "command" then self.xd40shot = nil; M.stats.ended = M.stats.ended + 1 end
+  if act.pre24 and act.n < M.USED_TICKS24 / 60 + 0.5 then live = true end -- xd40b24: the "used" line's shot waits for its sequence
+  if (not live and act.n > (act.secs or 1) and not (M.HOLD23 and act.hold23)) or self.phase == "command" then self.xd40shot = nil; M.stats.ended = M.stats.ended + 1 end -- xd40b23: a held shot waits for the next shot / the command phase
 end
 
 -- the view for Xd17Battle.target: eye, at, fov, cut (nil when no shot is on or a camera animation is newer)
@@ -547,9 +637,16 @@ function M.install()
   MF.onEvent = function(self, e, ...)
     local n0 = self and self.fx1seqs and #self.fx1seqs or 0
     local r = oOn(self, e, ...)
+    if M.MSG23 and self and self.xd17 and e and e.t == "motion" and (e.motion == "attack" or e.motion == "special") then self.msgHide23, self.msgHideT23 = self.msg, self.t end -- xd40b23: the "used" line's window closes with the move's animation
+    if self and self.xd17 and e and e.t == "msg" and (M.USED24 or M.PRE24) then local okU, errU = pcall(M.usedLine24, self, e); if not okU then M.lastError = tostring(errU) end end -- xd40b24
     if M.ON and self and self.xd17 and e and e.t == "motion" and (e.motion == "attack" or e.motion == "special" or e.motion == "damage") then
       local list = self.fx1seqs or {}
       for i = n0 + 1, #list do local q = list[i]; if q and M.COLRATE11 and not tostring(q.def and q.def.name or ""):find("^wzx_snatch_") then q.colRate11 = M.COLRATE11 end end -- xd40b11
+      local pre = self.xd40shot -- xd40b24: the "used" line's shot is adopted by its sequence (no second roll, no cut)
+      if pre and pre.pre24 then
+        pre.pre24 = nil
+        for i = #list, n0 + 1, -1 do local q = list[i]; if q and pre.s and q.id == pre.s.id and q.a == pre.s.a then pre.s, pre.adopt24, n0 = q, true, #list; M.stats.adopt24 = (M.stats.adopt24 or 0) + 1; break end end
+      end
       for i = #list, n0 + 1, -1 do
         local ok, act = pcall(M.start, self, list[i], e.motion)
         if ok and act then break end
@@ -561,11 +658,34 @@ function M.install()
   local BA = require("src.colosseum.battle.BattleApp")
   local oUpd = BA.update
   BA.update = function(self, dt, ...)
+    if M.CMD23 and self and self.xd17 then if self.phase == "command" and self.phase23 ~= "command" then self.cmdT23 = self.t end; self.phase23 = self.phase end -- xd40b23: the command phase's start
     local res = oUpd(self, dt, ...)
     if self.xd17 and self.xd40shot then local ok, err = pcall(M.update, self, math.min(dt or 0, 1 / 20)); if not ok then M.lastError = tostring(err); self.xd40shot = nil end end
     return res
   end
+  local oDone24 = BA.eventDone -- xd40b24: the "used" line holds USED_TICKS24 (whole from the start; A still skips)
+  BA.eventDone = function(self, e, dt, ...)
+    if M.USED24 and self and self.xd17 and e and e.used24 and e.t == "msg" and not e.done and self.msg then
+      local m = self.msg
+      m.t, m.full = (m.t or 0) + (dt or 0), true
+      return ((self.t or 0) - (e.t0 or self.t or 0)) * 60 >= M.USED_TICKS24 or m.skip == true
+    end
+    return oDone24(self, e, dt, ...)
+  end
   local X17 = require("src.xd.Xd17Battle")
+  if not X17._cmd23 then -- xd40b23: a camera sequence from before the command phase no longer drives the turn's camera
+    X17._cmd23 = true
+    local oSeqCam = X17.seqCam
+    X17.seqCam = function(self, ...)
+      local cam, frame, s = oSeqCam(self, ...)
+      local c23 = M.cmdStart(self) -- xdbd1 (was self.cmdT23)
+      if cam and M.CMD23 and s and self and c23 and (s.t0 or 0) < c23 then
+        M.stats.staleCam23 = (M.stats.staleCam23 or 0) + 1
+        return nil
+      end
+      return cam, frame, s
+    end
+  end
   local oTarget = X17.target
   X17.target = function(self, ...)
     local ok, e, a, fov, cut = pcall(M.view, self)

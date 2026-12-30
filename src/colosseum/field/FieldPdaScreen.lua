@@ -270,7 +270,8 @@ function P.install(B)
     local o = { skip = {}, els = {}, win = GameWindows.newObj(0, 0) }
     o.win.a = 255 * a
     local snagFits = u.page and u.page.name == "snag" and u.snag1 and (u.snag1.n or 0) <= 10 -- r94: Dolphin snag93b (2 rows): no X / Search on the Snag List when it fits
-    if not u.page or snagFits then for k in pairs(P.HIDE_TOP) do o.skip[k] = true end end
+    local areaUp = u.page and u.memo and u.memo.area -- dexw1: no Search on the memo's AREA page
+    if not u.page or snagFits or areaUp then for k in pairs(P.HIDE_TOP) do o.skip[k] = true end end
     for _, el in ipairs(W:elements(P.TOP)) do
       if el.e.s and el.e.s > 0 then
         local s = P.fitSprite(W, ui, P.TOP, el.e.s)
@@ -454,6 +455,28 @@ function P.install(B)
       g.push("all"); g.origin(); g.setColor(0, 0, 0, k); g.rectangle("fill", L.view.x, L.view.y, L.view.w, L.view.h); g.pop()
       if k >= 1 then finishLeave(self, u) end
     end
+  end
+
+  -- dexw1: a tap on the Strategy Memo / the Snag List as the full dex goes to the page (it fell through to the P*DA's
+  -- hidden entries behind it: a tap on the list closed the page)
+  local oTouch1 = B.touchpressed
+  function B:touchpressed(L, x, y)
+    local u = self.ui
+    local W = u and u.kind == "pda" and wins(self)
+    local ui = W and GameUi.get(self.f)
+    if ui and u.page and u.pda and u.pda.phase == "page" then
+      local dexPage = u.page.name == "memo"
+      if u.page.name == "snag" then pcall(function() dexPage = require("src.colosseum.field.SnagList1").mode() == "dex" end) end
+      if dexPage then
+        ui:begin(L); ui:finish()
+        local own = u.page
+        local ok, r = pcall(function() return require("src.colosseum.field.Memo2").touch(self, u, (x - ui.ox) / ui.s, (y - ui.oy) / ui.s) end)
+        if not ok then self.memoTouchErr = tostring(r) end
+        if ok and r then return true end
+        u.page = own
+      end
+    end
+    return oTouch1(self, L, x, y)
   end
 
   -- touch: the entries where they are drawn

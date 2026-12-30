@@ -225,6 +225,7 @@ function M.install(BA)
   M.installSnag()
   M.installRules()
   pcall(function() local T2 = require("src.colosseum.battle.Turns2"); T2.install(); T2.installApp(BA) end) -- fixcore2: the multi-turn / stateful move effects
+  pcall(function() local E3 = require("src.colosseum.battle.Effects3"); E3.install(); E3.installApp(BA) end) -- xdrules1: the not-ported status moves (SUBSTITUTE, CURSE, screens ...), a failed move plays no animation
   pcall(function() require("src.colosseum.render.gfx.GfxGuardFc1").install() end) -- fix-core 1: NEXT GEN on OpenGL ES (Battle Mode has no room)
   if BA._fc1 then return end
   BA._fc1 = true

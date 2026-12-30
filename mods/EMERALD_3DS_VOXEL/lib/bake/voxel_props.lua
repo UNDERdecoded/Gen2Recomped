@@ -60,6 +60,48 @@ M.OBJECTS = {
     land = true, palette = 7, grid = { { 736, 737 }, { 738, 739 } } },
 }
 
+-- e3ds4: 3410f93 adds Fallarbor's rocks, the caves' loose rocks (cut_floor:
+-- gen_voxel_buildings reads it) and the Frontier flags, inserted in Python's
+-- dict order after sea_stack_fallarbor (before Slateport's market goods).
+if S.v2 then                                                         -- e3ds4
+  local function cave(pal, grid)                                     -- e3ds4
+    return obj { tileset = "gTileset_General", secondary = "gTileset_Cave", land = true,
+                 cut_floor = true, palette = pal, grid = grid }      -- e3ds4
+  end
+  local ROCKS = { { 640, 641 }, { 656, 657 } }
+  local BACK, FRONT = { { 794, 795 }, { 810, 811 } }, { { 826, 827 }, { 842, 843 } }
+  local FLAG = { { 730, 731, 732 }, { 733, 734, 735 }, { 746, false, false }, { 762, false, false } }
+  local add = {                                                      -- e3ds4
+    { "fallarbor_rock", obj { tileset = "gTileset_General", secondary = "gTileset_Fallarbor",
+        land = true, palette = 11, grid = { { 518, 519 }, { 534, 535 } } } },
+    { "fallarbor_pebbles", obj { tileset = "gTileset_General", secondary = "gTileset_Fallarbor",
+        land = true, palette = 11, grid = { { 520, 521 }, { 536, 537 } } } },
+    { "cave_rocks_brown", cave(6, ROCKS) },
+    { "cave_rocks_grey", cave(7, ROCKS) },
+    { "cave_rocks_orange", cave(9, ROCKS) },
+    { "cave_rocks_dark", cave(10, ROCKS) },
+    { "cave_pebbles_brown", cave(6, { { 519, 520 }, { 535, 536 } }) },
+    { "cave_stone_back_brown", cave(6, BACK) },
+    { "cave_stone_front_brown", cave(6, FRONT) },
+    { "cave_stone_back_dark", cave(10, BACK) },
+    { "cave_stone_front_dark", cave(10, FRONT) },
+    { "cave_boulder_grey", cave(7, { { 513, 514 }, { 529, { 530, false, 10 } } }) },
+    { "cave_moss_mound", cave(8, { { 734, 735 }, { 750, 751 } }) },
+    { "frontier_flag_east", obj { tileset = "gTileset_General",
+        secondary = "gTileset_BattleFrontierOutsideEast", land = true, palette = 11, grid = FLAG } },
+    { "frontier_flag_west", obj { tileset = "gTileset_General",
+        secondary = "gTileset_BattleFrontierOutsideWest", land = true, palette = 11, grid = FLAG } },
+  }
+  local order = {}
+  for _, n in ipairs(M.OBJECT_ORDER) do
+    order[#order + 1] = n
+    if n == "sea_stack_fallarbor" then
+      for _, a in ipairs(add) do order[#order + 1] = a[1]; M.OBJECTS[a[1]] = a[2] end
+    end
+  end
+  M.OBJECT_ORDER = order                                             -- e3ds4
+end
+
 local function _layouts()
   local all = tree:cached("json:data/layouts/layouts.json", function()
     return json.decode(tree:must("data/layouts/layouts.json"))
@@ -331,5 +373,76 @@ function M.everywhere(names)
   end
   return out
 end
+
+if S.v2 then                                                         -- e3ds8
+  -- 3410f93: the cells a beam on posts stands over (the Acro Bike's rails:
+  -- voxel_building_specs' `components` specs with posts.kind "beam"), found
+  -- by their metatiles -> {[py.key(x, y)] = {x, y}}
+  local _BEAM_TILES = {}
+  function M.beam_cells(layout_entry)
+    local p, s = layout_entry.primary_tileset, layout_entry.secondary_tileset
+    local key = py.key(tostring(p), tostring(s))
+    local tiles = _BEAM_TILES[key]
+    if tiles == nil then
+      local specs = S.import("voxel_building_specs")
+      tiles = {}
+      for _, spec in ipairs(specs.SPECS) do
+        local comp = spec.components
+        if comp and (comp.posts or {}).kind == "beam"
+           and not (comp.primary ~= nil and comp.primary ~= p)
+           and not (comp.secondary ~= nil and comp.secondary ~= s) then
+          for mt in pairs(comp.tiles) do tiles[mt] = true end
+          for mt in pairs((comp.also or {})[s] or {}) do tiles[mt] = true end
+        end
+      end
+      _BEAM_TILES[key] = tiles
+    end
+    local out = {}
+    if next(tiles) == nil or layout_entry.blockdata_filepath == nil then return out end
+    local blocks = voxel_art.read_u16(layout_entry.blockdata_filepath)
+    local w = layout_entry.width
+    for i = 0, #blocks - 1 do
+      if tiles[band(blocks[i + 1], 0x3FF)] then
+        local x, y = i % w, floor(i / w)
+        out[py.key(x, y)] = { x, y }
+      end
+    end
+    return out
+  end
+
+  -- [{layout id, x, y, top, bottom, elevation}] (gen_voxel_buildings' deck
+  -- table): the beam models' ridden cells, lifted the beam's height
+  function M.beam_decks()
+    local specs = S.import("voxel_building_specs")
+    local all = tree:cached("json:data/layouts/layouts.json", function()
+      return json.decode(tree:must("data/layouts/layouts.json"))
+    end).layouts
+    local out = {}
+    for _, spec in ipairs(specs.SPECS) do
+      local comp = spec.components
+      if comp and (comp.posts or {}).kind == "beam" then
+        local skip = {}
+        for _, l in ipairs(comp.skip or {}) do skip[l] = true end
+        for _, entry in ipairs(all) do
+          if entry.blockdata_filepath ~= nil and not skip[entry.id]
+             and not (comp.primary ~= nil and entry.primary_tileset ~= comp.primary)
+             and not (comp.secondary ~= nil and entry.secondary_tileset ~= comp.secondary) then
+            local ride = {}
+            for mt in pairs(comp.posts.ride) do ride[mt] = true end
+            for mt in pairs((comp.posts.ride_also or {})[entry.secondary_tileset] or {}) do ride[mt] = true end
+            local blocks = voxel_art.read_u16(entry.blockdata_filepath)
+            local w = entry.width
+            for i = 0, #blocks - 1 do
+              if ride[band(blocks[i + 1], 0x3FF)] then
+                out[#out + 1] = { entry.id, i % w, floor(i / w), comp.posts.height, comp.posts.height, 0 }
+              end
+            end
+          end
+        end
+      end
+    end
+    return out
+  end
+end                                                                  -- e3ds8
 
 return M

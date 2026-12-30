@@ -159,7 +159,7 @@ function R.legs(sk, low, ground, height)
 end
 
 -- the whole analysis. pal: the palette of sk posed in the idle at frame 0 (sk.world is that pose).
-function R.analyze(sk, pal, nv, getV, dex)
+function R.analyze(sk, pal, nv, getV, dex, floorY) -- fgait2: floorY = where the feet stand (a pose off the ground, a tail hanging under it)
   local joints = sk.joints
   local xs, ys, zs, dj, n = R.skinSample(sk, pal, nv, getV)
   if n == 0 then return nil, "no skinned vertices" end
@@ -169,6 +169,7 @@ function R.analyze(sk, pal, nv, getV, dex)
     g, top = min(g, ys[i]), max(top, ys[i])
     x0, x1, z0, z1 = min(x0, xs[i]), max(x1, xs[i]), min(z0, zs[i]), max(z1, zs[i])
   end
+  if floorY and floorY > g and floorY < top then g = floorY end -- fgait2
   local h = max(0.5, top - g)
   local rig = { ground = g, top = top, height = h, x0 = x0, x1 = x1, z0 = z0, z1 = z1,
     width = x1 - x0, length = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, samples = n, joints = #joints }
@@ -179,7 +180,7 @@ function R.analyze(sk, pal, nv, getV, dex)
   -- FOLLOW r2: a species' own leg list (FollowPlans.HIPS) when the model is the one it was read from
   do
     local okP, Plans = pcall(require, "src.colosseum.follow.FollowPlans")
-    local o = okP and dex and Plans.HIPS and Plans.HIPS[dex]
+    local o = R.FORCE or (okP and dex and Plans.HIPS and Plans.HIPS[dex]) -- fgait2: FORCE = another pose of the same model (FollowStand): its known legs
     if o and o.joints == #joints then
       local ends = R.subtreeEnds(joints)
       found = {}
@@ -385,6 +386,7 @@ function R.analyze(sk, pal, nv, getV, dex)
     if hw and fwj then l.alen = (l.foot == l.hip) and (l.len or 1) or max(0.3 * (l.len or 1), hw[8] - fwj[8]) end
     if hw then
       local inv = S.inverse34(hw)
+      l.W0 = { unpack(hw) } -- fgait2: the hip itself in that frame (follow/FollowStride's rest leg)
       l.rel = {}
       for k = l.hip + 1, l.hipEnd do
         local w = sk.world[k]
@@ -527,6 +529,7 @@ function R.analyze(sk, pal, nv, getV, dex)
   end
   local ends = R.subtreeEnds(joints)
   rig.ends = ends
+  rig.dex = dex -- fgait2: FollowStride.SPECIES
   rig.parents = {}
   for j = 1, #joints do rig.parents[j] = joints[j].parent end
   return rig

@@ -45,6 +45,10 @@ local prev = nil
 local function hook(sh, p)
   if prev then prev(sh, p) end
   if M.OFF or not p._ta then return end
+  if M.held62 then -- droid602: CmdlMesh.draw has sent this part's alpha cut (only on a change)
+    if p.noTexAlpha then love.graphics.setBlendMode("replace", "premultiplied") end
+    return
+  end
   if p.noTexAlpha then
     pcall(sh.send, sh, "alphaCut", -1)
     love.graphics.setBlendMode("replace", "premultiplied")
@@ -53,6 +57,8 @@ local function hook(sh, p)
     pcall(sh.send, sh, "alphaCut", p.translucent and ((not (CMz and CMz.Z14 == false) and p.alphaCut) or 0.02) or 0.3) -- models r14: a translucent part's own alpha test (models/ZMode14)
   end
 end
+
+M.hook62 = hook -- droid602: (CmdlMesh.draw: is it the part hook of this draw?)
 
 -- keep our hook in front of whatever CM.partHook is now (called from MatAnim's CM.draw wrapper)
 function M.ensure(CM)

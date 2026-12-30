@@ -59,11 +59,148 @@ local function sampler(pts)
     local a, b = pts[i], pts[i + 1]
     local L = math.max(1e-6, acc[i + 1] - acc[i])
     local t = (s - acc[i]) / L
-    local tx, tz = (b[1] - a[1]) / L, (b[2] - a[2]) / L
-    return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, tx, tz
+    -- cprail1 (user: "the rail lines rails arent connected properly"): a smooth curve THROUGH the points (Hermite, central
+    -- tangents), not the straight pieces between them - the rails turned by up to 7.6 degrees at a point
+    local function tan(j)
+      local p, q = pts[math.max(1, j - 1)], pts[math.min(#pts, j + 1)]
+      local d = math.max(1e-6, acc[math.min(#pts, j + 1)] - acc[math.max(1, j - 1)])
+      return (q[1] - p[1]) / d * L, (q[2] - p[2]) / d * L
+    end
+    local ax, az = tan(i)
+    local bx, bz = tan(i + 1)
+    local t2, t3 = t * t, t * t * t
+    local h0, h1, h2, h3 = 2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, 3 * t2 - 2 * t3, t3 - t2
+    local d0, d1, d2 = 6 * t2 - 6 * t, 3 * t2 - 4 * t + 1, 3 * t2 - 2 * t
+    local tx, tz = d0 * (a[1] - b[1]) + d1 * ax + d2 * bx, d0 * (a[2] - b[2]) + d1 * az + d2 * bz
+    local l = math.max(1e-6, math.sqrt(tx * tx + tz * tz))
+    return h0 * a[1] + h1 * ax + h2 * b[1] + h3 * bx, h0 * a[2] + h1 * az + h2 * b[2] + h3 * bz, tx / l, tz / l
   end
 end
 M.sampler = sampler
+
+-- cprail1: THE LINE'S OWN GRADE. The track used to copy the road's height (its every hump, up to 19 degrees of climb with a
+-- corner of 8-15 degrees where each began) and climb onto whatever land stood higher: from Wes's eye the rails broke at each
+-- crest. Now one smooth grade is fitted to the road and the land under the line (a smoothing spline over nodes every NODE u:
+-- humps shorter than ~SMOOTH u are cut through and filled), it keeps the bridges' own `profile`, and the LAND is graded to it
+-- (M.install wraps the segment's height: a level strip under the bed, banks easing out to the old land), so the drawn terrain,
+-- the ground Wes walks on, the pieces seated on it and the rails are one surface at every level of detail.
+M.NODE, M.SMOOTH = 16, 1900
+M.LAND = 1.2                  -- the graded land under the line's level y stands this far over it (the bed's top: BED_H)
+M.STRIP, M.BANK = 50, 2.4     -- half the level strip (the terrain's 32 u triangles stay flat under the bed); the banks' run per u of rise
+local grades = setmetatable({}, { __mode = "k" })
+local function nodes(tr)
+  local P = tr.pts
+  local total, at = sampler(P)
+  local z0, z1 = P[1][2], P[#P][2]
+  local n = math.max(4, math.ceil((z1 - z0) / M.NODE) + 1)
+  local h = (z1 - z0) / (n - 1)
+  -- the line's x at each node's z (the points run along z)
+  local X, s = {}, 0
+  local px, pz = at(0)
+  for i = 1, n do
+    local z = z0 + (i - 1) * h
+    local x, zz, tx, tz = at(s)
+    for _ = 1, 8 do if abs(zz - z) < 0.01 then break end; s = max(0, min(total, s + (z - zz) / max(0.2, tz))); x, zz, tx, tz = at(s) end
+    X[i] = x
+  end
+  return n, h, z0, z1, X
+end
+-- the grade at every node: raw(x, z) = the height to follow, k(z) = how firmly (a big k holds it there). Pentadiagonal LDL'.
+local function fit(n, h, z0, X, raw, k)
+  local lam = (M.SMOOTH / (2 * math.pi * h)) ^ 4
+  local a, b, c, r = {}, {}, {}, {}
+  for i = 1, n do
+    local z = z0 + (i - 1) * h
+    local y, w = raw(X[i], z), k(z)
+    a[i], b[i], c[i], r[i] = w, 0, 0, w * y
+  end
+  for i = 2, n - 1 do
+    a[i - 1], a[i], a[i + 1] = a[i - 1] + lam, a[i] + 4 * lam, a[i + 1] + lam
+    b[i - 1], b[i] = b[i - 1] - 2 * lam, b[i] - 2 * lam   -- b[i] couples i, i + 1; c[i] couples i, i + 2
+    c[i - 1] = c[i - 1] + lam
+  end
+  local D, L1, L2, y = {}, {}, {}, {}
+  for i = 1, n do
+    local d = a[i]
+    if i > 1 then d = d - L1[i - 1] ^ 2 * D[i - 1] end
+    if i > 2 then d = d - L2[i - 2] ^ 2 * D[i - 2] end
+    D[i] = d
+    local e = b[i]
+    if i > 1 then e = e - L1[i - 1] * L2[i - 1] * D[i - 1] end
+    L1[i], L2[i] = e / d, c[i] / d
+    y[i] = r[i] - (i > 1 and L1[i - 1] * y[i - 1] or 0) - (i > 2 and L2[i - 2] * y[i - 2] or 0)
+  end
+  local Y = {}
+  for i = n, 1, -1 do Y[i] = y[i] / D[i] - (i < n and L1[i] * Y[i + 1] or 0) - (i < n - 1 and L2[i] * Y[i + 2] or 0) end
+  return Y
+end
+
+-- a segment with a `track`: its grade (s.trackY(z), s.trackX(z)) and the land graded to it. Called once by Terrain.segment,
+-- after everything else that shapes the land (also on the terrain worker: plain data in, no drawing).
+function M.install(s, def, T)
+  local tr = def.track
+  if M.LEGACY or type(tr) ~= "table" or type(tr.pts) ~= "table" or #tr.pts < 4 or s.trackY then return false end
+  local land0 = s.heightL
+  local n, h, z0, z1, X = nodes(tr)
+  local function held(z)
+    for _, b in ipairs(tr.bridges or {}) do if z >= b[1] - 60 and z <= b[2] + 60 then
+      for _, pf in ipairs(tr.profile or {}) do if z >= pf[1] and z <= pf[2] then return pf[3] + (pf[4] - pf[3]) * (z - pf[1]) / max(1, pf[2] - pf[1]) end end
+    end end
+  end
+  local lastY
+  local Y = fit(n, h, z0, X, function(x, z)
+    local y = held(z)
+    if not y then
+      if inSpans(tr.gaps, z) and lastY then return lastY end -- (inside a tunnel: the mountain's height says nothing)
+      y = (land0(s.roadX(z), z) + land0(x, z)) / 2 + (tr.level or 0)
+    end
+    lastY = y
+    return y
+  end, function(z) return held(z) and 400 or inSpans(tr.gaps, z) and 0.02 or 1 end)
+  local function lerp(A, z)
+    local q = (z - z0) / h
+    if q <= 0 then return A[1] end
+    if q >= n - 1 then return A[n] end
+    local i = floor(q)
+    return A[i + 1] + (A[i + 2] - A[i + 1]) * (q - i)
+  end
+  s.trackY = function(z) return lerp(Y, z) end
+  s.trackX = function(z) return lerp(X, z) end
+  local keep = (s.roadHalf or 56) + (T.FLAT_PAD or 0)
+  local reach = 220
+  -- how much of the grade holds at a road z: none over a bridge's span or in a tunnel's rock
+  local function along(z)
+    if z < z0 or z > z1 then return max(0, 1 - max(z0 - z, z - z1) / 160) end
+    for _, b in ipairs(tr.bridges or {}) do if z > b[1] and z < b[2] then return 0 elseif z > b[1] - 40 and z < b[2] + 40 then return max(b[1] - z, z - b[2]) / 40 end end
+    for _, g in ipairs(tr.gaps or {}) do if z > g[1] + 10 and z < g[2] - 10 then return 0 end end
+    return 1
+  end
+  s.trackCuts = { 0, 0 } -- { deepest cut, highest fill } on the line, for the tests
+  for i = 1, n do
+    local z = z0 + (i - 1) * h
+    if along(z) >= 1 then local d = land0(X[i], z) - Y[i]; s.trackCuts[1], s.trackCuts[2] = max(s.trackCuts[1], d), max(s.trackCuts[2], -d) end
+  end
+  function s.heightL(x, z)
+    local y0 = land0(x, z)
+    local dx = abs(x - lerp(X, z))
+    if dx > reach then return y0 end
+    local w = along(z)
+    if w <= 0 then return y0 end
+    local g = lerp(Y, z) + M.LAND
+    local d = dx * h / sqrt(h * h + (lerp(X, z + h) - lerp(X, z)) ^ 2)
+    local run = max(36, min(reach - M.STRIP - 10, abs(y0 - g) * M.BANK))
+    local t = (d - M.STRIP) / run
+    if t >= 1 then return y0 end
+    if t > 0 then w = w * (1 - t * t * (3 - 2 * t)) end
+    local rd = abs(x - s.roadX(z)) - keep -- the road and its shoulder stay as they were
+    if rd < 36 then if rd <= 0 then return y0 end; w = w * rd / 36 end
+    return y0 + (g - y0) * w
+  end
+  return true
+end
+
+-- the line's height at a road z of a segment it was installed on (the rails' heads stand RAIL_H over it)
+function M.lineY(seg, tr, z) return seg.trackY and seg.trackY(z) or nil end
 
 local function sub(a, b) return { a[1] - b[1], a[2] - b[2], a[3] - b[3] } end
 local function cross(a, b) return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] } end
@@ -76,6 +213,7 @@ function M.parts(seg, tr)
   local inv = 1 / ((okTT and TT.MEAN) or 0.86)
   local UB = (okTT and TT.UV_UNITS_K and TT.UV_UNITS_K[3]) or 128
   local UE = (okTT and TT.UV_UNITS_K and TT.UV_UNITS_K[1]) or 128
+  if okTT then local F2 = require("src.colosseum.plus.polish.FloorTex2"); UB, UE = F2.units(TT, 3), F2.units(TT, 1) end -- cpfloor2: the pictures' own spans
   local P = { ballast = {}, earth = {}, timber = {} }
   -- one vertex: p = { wx, y, wz, u, v } (uv in the part's tile units), c colour, n normal
   local function put(list, p, c, n)
@@ -134,6 +272,7 @@ function M.parts(seg, tr)
   local function landY(x, z) local wx, wz = fr:toWorld(x, z); return seg.height(wx, wz), wx, wz end
   -- the line's height at a road point (never buried: over a rise it rides the land; a bridge keeps the level)
   local function lineY(x, z)
+    if seg.trackY then return seg.trackY(z) end -- cprail1: the line's own smooth grade (the land is graded to it)
     local y = levelAt(z)
     if not inSpans(bridges, z) and not inSpans(tr.cuts, z) then local gy = landY(x, z) + 0.6; if gy > y then y = gy end end -- (postgame16: `cuts` = approach cuttings: the line stays at its level, the sides climb to the land)
     return y
@@ -205,6 +344,7 @@ function M.parts(seg, tr)
       local jit = 0.94 + 0.1 * hash(floor(s / M.STEP), sd)
       row["c" .. key] = { mid = shade(ec, jit), foot = lc, sh = shade({ M.C.shoulder[1] * inv, M.C.shoulder[2] * inv, M.C.shoulder[3] * inv }, jit) }
       row["out" .. key] = { fr:toWorld(nx * sd, nz * sd) }
+      row["low" .. key] = not seg.trackY or g < shY - 0.2 -- cprail1: the graded land meets the shoulder: no earth face to draw there
     end
     for _, g in ipairs({ M.GAUGE, -M.GAUGE }) do
       row[g > 0 and "ra" or "rb"] = { edge(g + 0.55, y + M.RAIL_H), edge(g - 0.55, y + M.RAIL_H), edge(g - 0.55, y + M.SLEEPER_H) }
@@ -228,8 +368,10 @@ function M.parts(seg, tr)
           quad(P.ballast, a[top], a["s" .. k], b["s" .. k], b[top], a["c" .. k].sh, up)    -- the gravel shoulder
           local ca, cb = a["c" .. k], b["c" .. k]
           local slopeN = norm({ outW[1], 1.0, outW[3] })
+          if a["low" .. k] or b["low" .. k] then -- cprail1
           quad(P.earth, a["sE" .. k], a["m" .. k], b["m" .. k], b["sE" .. k], nil, slopeN, { ca.sh, ca.mid, cb.mid, cb.sh })   -- the earth face: upper band
           quad(P.earth, a["m" .. k], a["f" .. k], b["f" .. k], b["m" .. k], nil, slopeN, { ca.mid, ca.foot, cb.foot, cb.mid }) -- lower band, into the land's colour
+          end -- cprail1
         end
       end
       for _, k in ipairs({ "ra", "rb" }) do

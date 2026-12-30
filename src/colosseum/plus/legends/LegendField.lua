@@ -232,6 +232,9 @@ function M.tick(session, f, dt)
   pcall(M.douse, session, f) -- legends r4
   pcall(M.roadPieces, f) -- legends r4
   pcall(function() require("src.colosseum.plus.legends.LegendKeys").tick(session) end) -- legends r5: key item rows + the migration rule
+  pcall(function() require("src.colosseum.plus.legends.LegendGems").tick(session, f, dt) end) -- cphome1: the legendaries' gems at their capture spots + HOMECOMING scenes (legends/LegendGems)
+  pcall(function() require("src.colosseum.plus.legends.Homecoming2").tick(session, f, dt) end) -- cphome2: the gem models (legends/GemView), the purified legendaries' homeward calls, MEWTWO's MASTER BALL rule
+  pcall(function() require("src.colosseum.plus.legends.GemCrafts").tick(session, f, dt) end) -- cpgems1: HOSK's gem charms (worn in the field), the RESONANCE ALTAR's sockets / statues, the signature charms in battle (legends/GemCrafts)
   local def = f and f.rec and f.rec.plusRoom and f.rec.plusRoom.legendShow
   if not def then return end
   if not f.npcs then return end
@@ -268,6 +271,7 @@ function M.tick(session, f, dt)
     return { c, 0, sn, self.x, 0, sc, 0, self.y, -sn, 0, c, self.z, 0, 0, 0, 1 }
   end
   a.radius, a.legendShow, a.legendRec, a.lgScale = 0, def.species, f.rec, sc
+  pcall(function() require("src.colosseum.plus.intro.CpcFieldAct").attach(a, def.species, sc, f) end) -- cpcanim3: planted feet, breath, eyes on Wes (the cinematics' acting layer)
   f.npcs[#f.npcs + 1] = a
   pcall(function() require("src.colosseum.battle.fx.Ptcl12").attachField(a, f, archive) end) -- fx r12: the model's own particles (MOLTRES's flames; battle/fx/Ptcl12)
   M.stats.shown = M.stats.shown + 1

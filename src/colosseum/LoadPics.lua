@@ -272,8 +272,16 @@ function M.capture(host)
       local mod = package.loaded[m]
       if type(mod) == "table" and type(mod.draw3d) == "function" then hidden[#hidden + 1] = { mod, mod.draw3d }; mod.draw3d = function() end end
     end
+    -- league6 (CPLUS-LEAGUE-6 item 3, the 1-frame Wes vanish in the lobby): with ANTI-ALIASING = TAA the picture's draw
+    -- went through the temporal pass - its Wes-less image became the history and its camera the "last" one; the lobby's
+    -- 40-degree establishing shot is close enough to the field camera that no cut was seen, so the next real frame
+    -- blended 88 % of a picture without Wes over him. The history ping-pong and the last camera are put back after the
+    -- picture (the picture wrote only the buffer the next frame writes again).
+    local GP = package.loaded["src.colosseum.render.gfx.GfxPost"]
+    local taaPrev, taaFlip = GP and GP.taaPrev, GP and GP.taaFlip
     local L = f:layout()
     local okD, eD = pcall(f.draw3d, f, L)
+    if GP then GP.taaPrev, GP.taaFlip = taaPrev, taaFlip end -- league6
     for _, h in ipairs(hidden) do h[1].draw3d = h[2] end
     f.camPitch, f.camDistEff, f.camDist, f.camYaw, f.camTarget, f.playerHidden, f.partner = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7]
     if not okD then error(eD, 0) end

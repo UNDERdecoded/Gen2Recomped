@@ -21,6 +21,7 @@ local Shape = require("src.colosseum.plus.ocean.OceanShape")
 
 local M = {}
 M.stats = { builds = 0, runs = 0, verts = 0, ms = 0 }
+M.VISTA_CLIP = true -- cpsalv6: a SalvVista room's rock caps never run out past its box on a flank side (false = SALVAGE-5's look)
 
 local function copy(t) local o = {}; for k, v in pairs(t or {}) do o[k] = v end; return o end
 
@@ -127,13 +128,26 @@ function M.lipRocks(run, face, seed)
   end
   return out
 end
+-- cpsalv6 (SALVAGE-6 item 2, THE SKYFALL CLIMB's vista edges): a room open to a view past its box (plus/salv/SalvVista) - the
+-- caps' 260 u strips ran out past the box over the falling flank as flat brown slabs (r1 v6_cl_cam_*corner: shards / a sheet
+-- over the drop). -> the reach along the sample's outward direction (sm[3], sm[4]) clamped to the box edge (0 outside it);
+-- capVerts drops a sample's cap whenever this clamps it (the strip would run out to the open side).
+function M.boxReach(sm, reach, box) -- cpsalv6
+  local x, z, nx, nz = sm[1], sm[2], sm[3] or 0, sm[4] or 0
+  if x < box[1] or x > box[3] or z < box[2] or z > box[4] then return 0 end
+  local t = reach
+  if nx > 1e-6 then t = math.min(t, (box[3] - x) / nx) elseif nx < -1e-6 then t = math.min(t, (box[1] - x) / nx) end
+  if nz > 1e-6 then t = math.min(t, (box[4] - z) / nz) elseif nz < -1e-6 then t = math.min(t, (box[2] - z) / nz) end
+  return math.max(0, t)
+end
 -- the cap: a strip of ground from the run outward (depth u), at y, its texture the rock's
-function M.capVerts(run, rect, depth, y, tile, dark, grid)
+function M.capVerts(run, rect, depth, y, tile, dark, grid, box) -- cpsalv6: box = { x0, z0, x1, z1 } the cap stays inside (nil = as before)
   local v = {}
   local LC = require("src.colosseum.plus.light.LightCave")
   local S = LC.sample(run.pts, 8)
   if #S < 2 then return v end
   pcall(function() require("src.colosseum.plus.polish.FoldB").limit(S, depth, grid, Shape.walkable) end) -- polishB r2: no fold, no rock over another bay's floor (polish/FoldB)
+  if box then for _, sm in ipairs(S) do local r0 = sm.reach or depth; sm.reach = (M.boxReach(sm, r0, box) < r0 - 0.5) and 0 or r0 end end -- cpsalv6: a cap that would reach the open side is left out (r4 climb6: clamped strips still stood as planks over the drop past the summit; with none the cliff edge meets the view)
   local rows = { 0, 0.12, 0.35, 0.7, 1.0 }
   local function put(p, u, vv, c, nrm)
     v[#v + 1] = p[1]; v[#v + 1] = p[2]; v[#v + 1] = p[3]; v[#v + 1] = u; v[#v + 1] = vv
@@ -160,6 +174,7 @@ function M.capVerts(run, rect, depth, y, tile, dark, grid)
       local a, b = pt(S[i], rows[r], i), pt(S[i + 1], rows[r], i + 1)
       local c, d = pt(S[i + 1], rows[r + 1], i + 1), pt(S[i], rows[r + 1], i)
       local open = dom ~= 0 and (wind(a, b, c) * dom <= 0 or wind(a, c, d) * dom <= 0) -- zfight1: a folded quad
+      if box and (S[i].reach == 0 or S[i + 1].reach == 0) then open = true end -- cpsalv6: no wedge from a dropped sample
       if grid then
         for _, q in ipairs({ a, b, c, d }) do if Shape.walkable(grid, q[1] + S[i][3] * 3, q[3] + S[i][4] * 3) then open = true end end
       end
@@ -203,6 +218,13 @@ function M.extend(f, def, parts)
   if not oc._faces and oc.shape then pcall(Shape.build, pr) end
   local faces = oc._faces
   if not faces and not oc.boulders then return parts end
+  local sv = M.VISTA_CLIP and type(pr.salvVista) == "table" and pr.salvVista -- cpsalv6: caps kept inside a vista room's box
+  local capBox -- cpsalv6: only the sides the view falls away on (sv.sides; a side without a flank - the climb's mountain to
+  if sv then   -- the north - keeps its caps out to 260 u, so nothing opens there)
+    local on = {}; for _, s in ipairs(sv.sides or { "w", "e", "s", "n" }) do on[s] = true end
+    local BIG = 1e9
+    capBox = { on.w and (sv.x0 or -300) or -BIG, on.n and (sv.z0 or -300) or -BIG, on.e and (sv.x1 or 300) or BIG, on.s and (sv.z1 or 300) or BIG }
+  end
   local t0 = love and love.timer and love.timer.getTime() or os.clock()
   local LC = require("src.colosseum.plus.light.LightCave")
   local LL = require("src.colosseum.plus.legends.LegendLook")
@@ -227,7 +249,7 @@ function M.extend(f, def, parts)
           for _, q in ipairs(LL.rockMesh({ rk[1], rk[2], rk[3], rk[4], y = foot(rk[1], rk[2]) - 1 }, S.rect, rk.seed)) do v[#v + 1] = q end
         end
         if #v > 0 then parts[#parts + 1] = { verts = v, tex = S.tex, surface = "ocean_lip" }; nv = nv + #v / 12 end
-        local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark, oc._grid)
+        local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark, oc._grid, capBox) -- cpsalv6: capBox
         if #cap > 0 then parts[#parts + 1] = { verts = cap, tex = (crownS or S).tex, surface = "ocean_cap" } end
       end)
       if not okL then M.lastError = tostring(err) end
@@ -251,7 +273,7 @@ function M.extend(f, def, parts)
         if #fv > 0 then parts[#parts + 1] = { verts = fv, tex = S.tex, surface = "ocean_rock" }; nv = nv + #fv / 12 end
         if #cv > 0 and run.kind ~= "ledge" then parts[#parts + 1] = { verts = cv, tex = (crownS or S).tex, surface = "ocean_rock_top" } end
         if run.kind ~= "ledge" then
-          local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark or 70, oc._grid)
+          local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark or 70, oc._grid, capBox) -- cpsalv6: capBox
           if #cap > 0 then parts[#parts + 1] = { verts = cap, tex = (crownS or S).tex, surface = "ocean_cap" } end
         end
       else

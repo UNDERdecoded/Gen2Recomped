@@ -745,6 +745,7 @@ function M.build(st, f)
   local look = M.def(f)
   if not look or not (love and love.graphics) then return nil end
   local lk = { t = 0, def = look, low = lowGfx(), snow = {}, mist = {}, glints = {} }
+  if M.GPU ~= false then pcall(function() lk.gpu = require("src.colosseum.plus.legends.WeatherGpu").setup(look, lk.low) end) end -- cpplaces2: snow / rain / embers on the GPU (legends/WeatherGpu; nil = the CPU particles below)
   M.bindGround(f) -- legends r3: relief
   -- legends r4: ice sheets with `when` (read now; update() rebuilds the sheets when one turns on / off)
   lk.iceOff = {}
@@ -801,7 +802,7 @@ function M.update(st, f, dt)
     for _, o in ipairs(os_ and os_.list or {}) do if o.kind == "ice" and o.actor then o.actor.hidden = true end end
   end
   -- falling snow in a box over the room, near the camera
-  local sn = look.snow
+  local sn = not (lk.gpu and lk.gpu.snow) and look.snow -- cpplaces2: (the GPU moves its own snow)
   if sn then
     local rate = (sn.rate or sn[1] or 40) * (lk.low and 0.4 or 1)
     lk.sAcc = (lk.sAcc or 0) + dt * rate
@@ -828,7 +829,7 @@ function M.update(st, f, dt)
     end
   end
   -- rain streaks
-  local rn = look.rain
+  local rn = not (lk.gpu and lk.gpu.rain) and look.rain -- cpplaces2: (the GPU moves its own rain)
   if rn then
     local rate = (rn.rate or 160) * (lk.low and 0.4 or 1)
     lk.rAcc = (lk.rAcc or 0) + dt * rate
@@ -896,7 +897,7 @@ function M.update(st, f, dt)
   end
   -- legends r4: EMBERS rising from a fire (the kiln car's roof vents): orange sparks that drift up, flicker and die
   local em = look.embers
-  if em and not (lk.off and lk.off[em]) then
+  if em and not (lk.off and lk.off[em]) and not (lk.gpu and lk.gpu.embers) then -- cpplaces2: (the GPU's own embers)
     lk.embers = lk.embers or {}
     lk.eAcc = (lk.eAcc or 0) + dt * (em.rate or 30) * (lk.low and 0.4 or 1)
     while lk.eAcc >= 1 do
@@ -939,22 +940,38 @@ function M.update(st, f, dt)
   local cam = look.cam
   local p = f.player
   if cam and p then
-    local inside = not cam.zone or inZone(cam.zone, p.x, p.z)
+    -- cpmap5: cam.spots = { { x0, z0, x1, z1, dist?, pitch? }, ... }: places where the room's own framing puts something between the
+    -- eye and Wes (a captive over his head, spikes at the rim): framed for themselves while he stands there
+    local spot
+    if cam.spots then for i = 1, #cam.spots do local s = cam.spots[i]; if inZone(s, p.x, p.z) then spot = s; break end end end
+    local inside = spot ~= nil or ((cam.dist or cam.pitch) and (not cam.zone or inZone(cam.zone, p.x, p.z)))
     local k = min(1, dt * 1.6)
     if inside then
       if not lk.camSaved then lk.camSaved = { f.camDist, f.camPitch } end
-      if cam.dist then f.camDist = f.camDist + (cam.dist - f.camDist) * k end
-      if cam.pitch then f.camPitch = f.camPitch + (cam.pitch - f.camPitch) * k end
+      local wd, wp = spot and spot.dist or cam.dist, spot and spot.pitch or cam.pitch
+      if wd then f.camDist = f.camDist + (wd - f.camDist) * k end
+      if wp then f.camPitch = f.camPitch + (wp - f.camPitch) * k end
     elseif lk.camSaved then
       f.camDist = f.camDist + (lk.camSaved[1] - f.camDist) * k
       f.camPitch = f.camPitch + (lk.camSaved[2] - f.camPitch) * k
       if abs(f.camDist - lk.camSaved[1]) < 0.5 then lk.camSaved = nil end
     end
   end
+  -- cpplaces2: GRADE ZONES (look.zones = { { x0, z0, x1, z1, grade = { r, g, b, a, vignette? } } }): the zone's grade eased in
+  -- over the room's while Wes stands in it (THE THREE CROWNS: the THUNDERHEAD's night-storm dark, as in the montage)
+  if look.zones and p then
+    local want
+    for _, zn in ipairs(look.zones) do if inZone(zn, p.x, p.z) then want = zn; break end end
+    lk.zoneK = (lk.zoneK or 0) + ((want and 1 or 0) - (lk.zoneK or 0)) * min(1, dt * 1.2)
+    if want then lk.zoneDef = want end
+  end
 end
 
 -- ---- drawing -----------------------------------------------------------------------------------------------------
+local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp1
 local function bill(v, x, y, z, rx, ry, rz, ux, uy, uz, s, r, g, b, a)
+  a = (a or 1) * FX9.nearK(x, y, z, s) -- cpfxp1: never over the whole picture when the camera is close
+  if a <= 0 then return end -- cpfxp1
   quad(v, { x - rx * s - ux * s, y - ry * s - uy * s, z - rz * s - uz * s, 0, 1, r, g, b, a },
     { x + rx * s - ux * s, y + ry * s - uy * s, z + rz * s - uz * s, 1, 1, r, g, b, a },
     { x + rx * s + ux * s, y + ry * s + uy * s, z + rz * s + uz * s, 1, 0, r, g, b, a },
@@ -1064,6 +1081,13 @@ function M.draw3d(st, f, vp, view, vw, vh)
     for _, p in ipairs(lk.snow) do bill(v, p.x, p.y, p.z, rx, ry, rz, ux, uy, uz, p.s, 1, 1, 1, 0.85) end
     g.setBlendMode("alpha")
     drawStream(lk, v, puffImage())
+    if lk.gpu then -- cpplaces2: the GPU's snow + rain (legends/WeatherGpu), the same tint / blend / texture as the CPU particles
+      local WG = require("src.colosseum.plus.legends.WeatherGpu")
+      local wt = { min(1.1, amb[1] + sun[4] * 0.5), min(1.1, amb[2] + sun[5] * 0.5), min(1.15, amb[3] + sun[6] * 0.5) }
+      pcall(WG.draw, lk.gpu, "snow", vp, view, lk.t, f.camTarget or { 0, 0, 0 }, wt, puffImage())
+      pcall(WG.draw, lk.gpu, "rain", vp, view, lk.t, f.camTarget or { 0, 0, 0 }, wt, puffImage())
+      g.setShader(tex); sendVP(tex, vp)
+    end -- cpplaces2
     if lk.rain and #lk.rain > 0 then
       -- a streak: a thin quad along the fall (velocity), its width along the view's right vector
       v = {}
@@ -1098,6 +1122,10 @@ function M.draw3d(st, f, vp, view, vw, vh)
     end
     g.setBlendMode("add")
     drawStream(lk, v, puffImage())
+    if lk.gpu and lk.gpu.embers and not (lk.off and look.embers and lk.off[look.embers]) then -- cpplaces2: the GPU's embers (additive)
+      pcall(require("src.colosseum.plus.legends.WeatherGpu").draw, lk.gpu, "embers", vp, view, lk.t, f.camTarget or { 0, 0, 0 }, { 1, 1, 1 }, puffImage())
+      g.setShader(tex); sendVP(tex, vp); tex:send("tint", { 1, 1, 1 })
+    end -- cpplaces2
     if #lk.glints > 0 then
       v = {}
       for _, gl in ipairs(lk.glints) do
@@ -1131,6 +1159,7 @@ local function vignetteImage()
   return vignette
 end
 function M.drawScreen(st, f, vw, vh)
+  do local W2 = package.loaded["src.colosseum.plus.legends.WeatherGpu2"]; if W2 then local ok, e = pcall(W2.late, vw, vh); if not ok then W2.stats.err = tostring(e) end end end -- cpfxp2: snow / rain / embers after the anti-aliasing (under the grade)
   -- legends12: the cutscene letterbox (plus/space/SpaceScene's bars) in the legends rooms (SpaceLook draws them only in its own)
   do local SS, SL = package.loaded["src.colosseum.plus.space.SpaceScene"], package.loaded["src.colosseum.plus.space.SpaceLook"]
     if SS and SS.drawScreen and not (SL and SL.state) then pcall(SS.drawScreen, nil, f, vw, vh) end end
@@ -1144,6 +1173,12 @@ function M.drawScreen(st, f, vw, vh)
   g.setBlendMode("alpha")
   g.setColor(gr[1], gr[2], gr[3], gr[4] or 0.08)
   g.rectangle("fill", 0, 0, vw, vh)
+  local zg = lk.zoneDef and lk.zoneDef.grade -- cpplaces2: a grade zone's own overlay on top, eased by lk.zoneK
+  if zg and (lk.zoneK or 0) > 0.01 then -- cpplaces2
+    g.setColor(zg[1], zg[2], zg[3], (zg[4] or 0.1) * lk.zoneK) -- cpplaces2
+    g.rectangle("fill", 0, 0, vw, vh) -- cpplaces2
+    if zg.vignette and zg.vignette > 0 then local im = vignetteImage(); g.setColor(0.0, 0.01, 0.03, zg.vignette * lk.zoneK); g.draw(im, 0, 0, 0, vw / im:getWidth(), vh / im:getHeight()) end -- cpplaces2
+  end -- cpplaces2
   if (lk.bolt or 0) > 0.02 then
     -- polish15: the strike LIGHTS the scene (additive, the sky side brightest) instead of an alpha whitewash that flattened
     -- every contrast into a pale haze

@@ -71,7 +71,7 @@ return {
     { id = "purge", text = "step_purge", flag = "purged", where = { room = "plus:lq14_fuel", x = 110, z = -150 } },
     { id = "feed", text = "step_feed", flag = "fed", where = { room = "plus:lq14_fuel", x = 0, z = 120 } },
     { id = "harke", text = "step_harke", flag = "beat_harke", where = { room = "plus:lq14_control", x = 0, z = -150 } },
-    { id = "takeover", text = "step_takeover", flag = "takeover", where = { room = "plus:lq14_control", x = 0, z = -196 } },
+    { id = "takeover", text = "step_takeover", flag = "takeover", where = { room = "plus:lq14_control", x = 0, z = -168 } --[[ cpmap6: was -196, inside the console: 4 u past what the reach check allows ]] },
     { id = "key", text = "step_key", flag = "key", where = { room = "plus:lq14_control", x = -100, z = -120 } },
   },
   -- THE TURN-OFF on R3: the range's SERVICE ROAD (legends/LegendRoad roadMark + newDoor; LegendEntries reserves

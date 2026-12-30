@@ -7,7 +7,8 @@ return {
   kind = "overlay",
   room = "D2_out",
   npcs = {
-    { id = "lq01k_calla", char = 12, x = -68, y = 0, z = 62, f = 90, talk = "lq01k.talk_calla", name = "lq01k.calla_name",
+    { id = "lq01k_calla", char = 12, x = -58, y = 0, z = 12, f = 60, -- townfit5: with the gate
+ talk = "lq01k.talk_calla", name = "lq01k.calla_name",
       when = GATE },
     { id = "lq01k_courier", char = 30, x = -20, y = 0, z = 26, f = 0, trainer = "lq01k.courier", sight = 50, name = "lq01k.courier_name",
       when = { all = { GATE, { flag = "lq01k.asked" }, { flag = "lq01k.case", is = false } } } }, -- (once CALLA has asked: he does not jump Wes on the way to her)

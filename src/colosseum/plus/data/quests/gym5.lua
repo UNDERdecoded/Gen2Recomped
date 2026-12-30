@@ -3,8 +3,9 @@
 return {
   kind = "quest",
   id = "gym5",
+  offerHint = "offer_hint", mailBody = "mail_open", -- cpsavemail1: hand-written journal/tracker line + the leader's own mail (was the generic circuit notice)
   title = "Ember Station",
-  type = "side",
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { credits = true }, { badges = 4 } } }, { flag = "hm.circuit_open" } } },
   where = { room = "plus:cinderstep", label = "gym5.where" }, -- plus12: moved from Mt. Battle to CINDERSTEP
   flags = { "met_tamar" },

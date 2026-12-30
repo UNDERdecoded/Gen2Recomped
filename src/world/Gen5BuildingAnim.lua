@@ -109,7 +109,10 @@ function M.find(g, model, x, z)
       local list = record and (g.objectsFor and g:objectsFor(land, record, cx, cy) or record.objects) or {}
       for _, o in ipairs(list) do
         local info = o.archive == nil and infoOf(g, o.model)
-        if info and info.model == model then
+        -- -- bwlifts4: model 0 is ANY placed building in the box (0x0218C584
+        -- tests the kind only when the model asked for is not 0 -- the Elite
+        -- Four's ride, ov56, asks with 0)
+        if (info and info.model == model) or (model == 0 and o.archive == nil and o.model ~= nil) then  -- bwlifts4
           local bx, bz = cx * cu + cu / 2 + (o.x or 0), cy * cu + cu / 2 + (o.z or 0)
           if bx >= x0 and bx <= x1 and bz >= z0 and bz <= z1 then return o, o.model, bx / unit, bz / unit end
         end
@@ -353,6 +356,35 @@ local function free(st, i, ow)
   st.inst[i] = nil
   if st.byObject[inst.object] == inst.owner then st.byObject[inst.object] = nil end
   if ow then M.setHidden(ow, inst.object, false) end
+end
+
+-- -- bwlifts4: AN INSTANCE PLAYED FROM CODE (the Elite Four's ride, ov56
+-- 0x21F3890 / 0x21F3904 / 0x21F38D4, READ FROM CODE): 0x0218C7D8 makes the
+-- instance of the model-`model` building at the cell, 0x0218C88C runs cmd 0
+-- on its slot -- no SE (that is 0x129's own); at the end 0x0218C860 deletes it
+-- and 0x0218C69C gives the RECORD's slot 0 cmd 1 then cmd 3 -- the placement
+-- rests on its last frame, as 0x12B leaves a gate.
+function M.codeInstance(ow, model, x, z, slot)  -- bwlifts4
+  local st, g = M.store(ow), ground(ow)
+  if not (st and g) then return nil end
+  local object, id = M.find(g, model, x, z)
+  if not object then return nil end
+  local i, inst = newInstance(st, object, id)
+  if not inst then return nil end
+  inst.slot = math.floor(tonumber(slot) or 0)
+  M.command(g, inst.owner, infoOf(g, id), inst.slot, 0)
+  return i, inst
+end
+function M.codeRelease(ow, i)  -- bwlifts4
+  local st, g = M.store(ow), ground(ow)
+  local inst = st and i and st.inst[i]
+  if not inst then return end
+  free(st, i, ow)
+  local owner = st.types[inst.id]
+  if not owner then owner = { objs = {} } st.types[inst.id] = owner end
+  local info = infoOf(g, inst.id)
+  M.command(g, owner, info, 0, 1)
+  M.command(g, owner, info, 0, 3)
 end
 
 local function stepTicks(p) return (p and (p.stepFramesCur or p.stepFrames)) or 16 end

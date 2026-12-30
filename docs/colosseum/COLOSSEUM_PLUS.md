@@ -1,5 +1,7 @@
 # COLOSSEUM+ : the plan (revision 3)
 
+> **Display name (2026-12-26, -- cprename1):** players see this game as **COLOSSEUM: HEART OF ORRE** (full: "Pokemon Colosseum: Heart of Orre"; short: "HEART OF ORRE"). "Colosseum+" / "C+" / `plus` / `colosseumplus` / `colosseum_plus` stay the internal names (ids, rooms, flags, saves, online keys) used throughout this document.
+
 **Summary.** COLOSSEUM+ is an opt-in expansion of the native Pokemon
 Colosseum port. It keeps the original story exactly as the disc runs it and
 builds a much larger game around it:
@@ -22,9 +24,10 @@ builds a much larger game around it:
   comes back when they return.
 * **13 new legendaries**, each at the end of a dungeon journey with puzzles
   and a boss chain. Mewtwo now has its own journey.
-* About **382 of 386** species in one save. Lugia and the three Kanto birds
-  stay cross-play only because they belong to XD's story. With cross-play,
-  all 386.
+* **All 386** species in one save (audited against the real game data,
+  CPLUS-DEXAUDIT-1, 10.10b). The early "about 382" (Lugia and the three Kanto
+  birds cross-play only) predates the legendary quests: Lugia and the birds
+  are + Shadows of their own quests (LQ08, LQ01-03).
 
 Nothing from the game ships. The disc's models, rooms, music and text are
 read at run time from the player's own imported disc, as the port does now.
@@ -82,7 +85,7 @@ the foundation (11.4). Everything else is unchanged.
 | Celebi | bonded in the Time Grove | **E10 Echoes of Orre**: Celebi takes Wes and Rui through time to Orre's green past, to its founding years, and for one glimpse of the near future. Closed time loops only (section 3.6). |
 | Chapters / quests / areas | 23 / 54 / 20 | **26 / 60 / 24** (about 85-120 rooms) |
 | Legendaries | 12 new | **13 new** (+ Mewtwo) |
-| Dex | ~381 in-game | **~382 in-game**, 386 with cross-play; era-only species in the past |
+| Dex | ~381 in-game | **~382 in-game**, 386 with cross-play; era-only species in the past (as built: **386 in-game**, 10.10b) |
 | Roadmap | ~51-78 rounds | **~56-82 rounds** (new: time-period edit layers, era encounters, Light progression, Light ledger) |
 
 **Revision 2** (kept): the full chapter list, side-quest catalogue, journal,
@@ -1607,8 +1610,162 @@ LightHollow, LightField, LightScript, LightLink extended (the signatures UMBRAL 
 | LQ14 | **Deoxys** (Lv 70) | Marrick, Sable's former commander | **REDESIGNED (DEOXYS r1, user 2026-12-18; section 24)**: the STARFALL RANGE launch site off R3 (section 9 #38) -> the HALO PLATFORM in orbit (#39) -> the MOON: MARE ORRIS + the SELENE DEEP LAB (#40) | E8 Star Watch; Jirachi snagged (`lq13.snagged` / `lq13.done`) + the LAUNCH KEY (key quest lq14k "Retake the Range") | Marrick (the lab's deepest level): Shadow Deoxys Lv 70 (FORM PHASES: Normal -> Attack -> Defense -> Speed) + Solrock / Metang / Absol / Tyranitar | SEALED heart (7.7) | after |
 | LQ15 | **Celebi** (Lv 68) | Fenn, the Collector's tracker (new) | Time Grove (section 9 #19) | E9 Relic Depths; 3 sealed hearts opened | Fenn: Shadow Celebi Lv 68 + Shiftry / Breloom / Ninjask | normal heart; very large gauge (E10 needs it purified) | after |
 | LQ16 | **Ho-Oh** (Lv 72) | Cinder of the Collector's crew (new) | Mt. Battle Summit (section 9 #23) | E12 Summit and Cups; + saves: the moment the disc's Ho-Oh gift would come (all 48 disc Shadows purified) | Cinder: Shadow Ho-Oh Lv 72 + Houndoom / Camerupt / Ninetales / Magmar | normal heart; very large gauge. VANILLA saves keep the disc's gift unchanged | after |
-| LQ17 | **Mew** (Lv 74) | the Collector (remnant leader) | the Collector's sand-crawler (section 9 #23), its vault | E13 The Collector; E2-E8 major beats | the Collector: Shadow Mew Lv 74 + Gengar / Metagross / Salamence / Tyranitar / Kangaskhan; he escapes after the battle (as E13) | SEALED heart (7.7) | after |
-| LQ18 | **Mewtwo** (Lv 78) | Captain Vane of the retrieval team (new) | Glass Labyrinth (section 9 #24) | E14 The Glass Labyrinth; E13 done | Vane: Shadow Mewtwo Lv 78 + Alakazam / Gardevoir / Hypno / Mr. Mime | SEALED heart that needs a RADIANT POKeMON (the earlier R6 rule moves from the fight to the purification) | after |
+| LQ17 | **Mew** (Lv 41; cpcred1, was 74) | the Collector (remnant leader) | the Collector's sand-crawler (section 9 #23), its vault | E13 The Collector; cpcred1: BEFORE the credits - Mt. Battle's story (1071) + HM02 + the 2nd badge (post-credits saves: E2-E8 major beats as before) | the Collector: Shadow Mew Lv 41 + Gengar / Metagross / Salamence / Tyranitar / Kangaskhan (Lv 39-40); he escapes after the battle (as E13) | SEALED heart (7.7) | before (cpcred1) |
+| LQ18 | **Mewtwo** (Lv 46; cpcred1, was 78) | Captain Vane of the retrieval team (new) | Glass Labyrinth (section 9 #24) | E14 The Glass Labyrinth; E13 done; cpcred1: before Realgam Tower (D4_out turns the player back until LQ18 is done) | Vane: Shadow Mewtwo Lv 46 + Alakazam / Gardevoir / Hypno / Mr. Mime (Lv 43-44) | SEALED heart that needs a RADIANT POKeMON (the earlier R6 rule moves from the fight to the purification) | before (cpcred1) |
+
+cpcred1 (user 2026-12-26): **MEW and MEWTWO are the first legendary rescues and come before the disc's ending credits.**
+New + order: P / I1-I3 -> Mt. Battle's story (1071) + HM02 + RIVET badge -> E13 / LQ17 MEW (Lv 34-41) -> E14 / LQ18
+MEWTWO (Lv 41-46) -> LQ01-LQ03 (the birds now also wait for LQ18) -> I8 -> Realgam Tower (gated on LQ18) -> credits ->
+the post-credits montage (docs/colosseum/CPLUS_INTRO.md 8) -> post-game (LQ04-LQ16; SQ55 / SQ56 / SQ70, the crawler's
+DRIVER and R14 stay post-credits). Old saves: past the credits = the old post-game offer; inside the Realgam rounds = never
+stopped; a quest already asked keeps its way in. Known: Dakim's Entei (disc story) can still come before E13.
+
+**cpcred1: the crash site - THE AERIE WRECK (user 2026-12-26).** The floating lab of the opening cinematic came down "deep in
+the Orre desert" (CPLUS_INTRO.md 4.4). MEW and MEWTWO broke out before it fell (user: "they escaped"), so they are NOT in the
+wreck: they stay where they were (the Collector's crawler, LQ17; the Glass Labyrinth with Vane, LQ18). The wreck holds the
+AERIE's RECORDS, dug out by the backers' salvage crew, and two new KEY ITEMS that open the way to those areas:
+* **AERIE TRACKING LOG** (+ row 0x7E7C, `cpwreck.key`): the tag the lab put on MEW still beams - its last fix is the
+  Collector's crawler. Before the credits E13 opens only with it (quests/e13.lua OFFER_EARLY).
+* **PSI TRACE** (+ row 0x7E7E, `cpwreck2.key`): MEWTWO's mind-print from the core, behind the jammed CORE BULKHEAD; it opens
+  with the pass-chip in the Collector's COAT (LQ17 done). Before the credits E14 opens only with it (quests/e14.lua).
+* The E13 SIGNAL LAMP (0x7E41) and E14 PSI COMPASS (0x7E42) keep their jobs INSIDE those chapters (the crawler's boarding
+  doors, the labyrinth's inner door).
+
+**Where it is (map).** South-west of R1's Sable Flats, between R1 and the Glass Flats: the crash came in from the east (the
+cinematic's fall toward the low sun) and slid west; its reactor heat fused the sand, and that scar runs out to the GLASS FLATS'
+strike field (E14) - MEWTWO went west after the split, MEW east. Nothing else stands there (R1's west side between the relay
+hut and E13's turn-off was empty). Rooms: `plus:road_r15` R15 THE CRASH ROAD (7,680 u; mouth on R1 at x -300, z 9300, the
+rider's right, west of the relay hut), `plus:aerie_ruins` THE AERIE WRECK (the ruins field: the cinematic's wreck layout -
+breach, lens hull, rotor ring, tube dais, console, debris - CPLUS-INTRO-4's `aerie.*` models), `plus:aerie_hall` THE TORN
+HALL (inside). The world map marks it through the quests' `where` (PlusMap: a + room shows on its base area's marker, here
+S1_out = the Outskirt Stand, R1's start); Discord / friends show the room titles (PlaceNames.plusTitle).
+
+**When the game tells the player (reasoning).** The quest graph: E13 needs STRENGTH for the crawler's hold (HM02 + RIVET badge
+= gym 2) and the story context of a Shadow legendary hunt (after Mt. Battle's chapter, disc 1071, where Dakim's ENTEI shows
+what Cipher does to legendaries). Level curve: Mt. Battle's story ends around Lv 32-38 (the disc's Mt. Battle trainers; Dakim
+~40); the wreck road is Lv 33-36, the ruins 36-37, the hall 37-39, FOREMAN ODELL 40, then the Collector's MEW 41 and VANE's
+MEWTWO 46, all under Realgam Tower's opening band (the disc's Realgam ~Lv 45-55). So the earliest sound moment is exactly
+E13's old early gate: **disc 1071 + HM02 + 2 badges, credits not rolled** - late enough that the original story's first half
+(Phenac, Pyrite, Agate, the Under's start) plays untouched, early enough to finish both rescues before the tower. At that
+moment THE AERIE WRECK is offered (the journal's offer line: a radio bulletin about a salvage company closing a desert road;
+the world-map marker), R15's barrier on R1 opens and its sign reads; before it the barrier holds ("ROAD CLOSED - RECOVERY
+OPERATION IN PROGRESS"). After the credits the wreck stays open for everyone (optional for old saves).
+
+**Order:** told -> R15 (3 trainers, the salvage camp) -> the ruins (1 trainer, wild MAGNEMITE / VOLTORB / MAGNETON /
+SKARMORY / PORYGON) -> THE TORN HALL (3 trainers + FOREMAN ODELL) -> the records terminal: TRACKING LOG -> E13 / LQ17 MEW
+-> back to the hall: the CORE BULKHEAD -> PSI TRACE -> E14 / LQ18 MEWTWO -> I8 -> Realgam (gated on LQ18) -> credits.
+
+**cpwreck2: the wreck's inner rooms.** THE TORN HALL now has three hatches (HmDoor panels with the walk-in sequence):
+* `plus:aerie_lab` THE LAB WING (west hatch): two rows of burst tube daises, VOSS + PIRA (Lv 38-39), the POWER PUZZLE - the
+  records terminal is dead until the wing's BACKUP CELL is switched on (its panel, `cpwreck.cell`) and its light is turned by
+  three relay MIRRORS onto the RECORDS RELAY (`cpwreck.power`; GymMech14 beam rules, every mirror starts wrong).
+* `plus:aerie_quarters` CREW QUARTERS (east hatch, optional): bunks, lockers, the records shelves, JUNO + TOVE (Lv 38-39),
+  the BLOCKED CORRIDOR - four STRENGTH crates choke the collapsed bulkhead's gap (the middle one is backed: push a side one,
+  twice) - and CAPTAIN VANE's cabin (his duty log foreshadows the board's second ship; a RARE CANDY in his strongbox).
+* `plus:aerie_core` THE REACTOR CORE (north, the CORE BULKHEAD once LQ17 is done - `cpwreck.bulk_open`): HALE (Lv 42-43),
+  the POWER COUPLERS (two shielding crates onto two floor plates, `cpwreck.cpl1` / `cpl2`; the containment gate needs both),
+  the board's RECOVERY AGENT SORREL (boss, Lv 44-45) at the RECORDER, which gives the PSI TRACE (`cpwreck2.key`).
+SceneCam scenes: the hall's arrival (tube row, crew, ODELL, the bulkhead), the lab wing, the cell, the terminal (the log),
+the bulkhead opening, the quarters, the core's arrival, the trace. Old saves that took the trace at the old bulkhead walk
+straight into the core (its door also opens on `cpwreck2.key`).
+New order inside the wreck: hall (ODELL) -> lab wing (power) -> terminal: TRACKING LOG -> E13 / LQ17 MEW -> bulkhead -> core
+(couplers, SORREL) -> PSI TRACE -> E14 / LQ18 MEWTWO.
+The trace's hand-over is `cpwreck2.take` (quests/cpwreck2.lua): a quest may set only its own flags, and the harness found
+cpcred1's bulkhead script (quest cpwreck setting `cpwreck2.key`) failing in game; THE AERIE WRECK then closes through the
+walk-in box `cpw_core_done` (`cpwreck.trace_done`). The hall's CORE BULKHEAD is a real gate slab now (`cpw_bulkhead`, sinks on
+`bulk_open` / the key). Build-right pass: finds moved out of walls / the dais, the halls got rims and mid-room cargo (density),
+the hall's east drift lowered to 9; zfight baselines for the four halls (band runs at the wall stubs). The ruins carry
+CPLUS-INTRO-5's `aerie.<id>_det` companions and set dressing (crater, scatter, solid crate piles off the road, shards).
+Dakim's Shadow ENTEI (the disc's own Mt. Battle snag, before the flag the wreck needs) stays where it is - user decision
+2026-12-26: "Entei is fine to catch before mew and mewtwo". MEW / MEWTWO remain the first C+ legendary quests; no regate.
+
+**cpaerie2: THE AERIE II as a place** (CPLUS-AERIE2-1, user 2026-12-26: "make the new ship a location they have to go to
+accessible via a location in the ice route to a town or laboratory ... where they get items and tips on where each legendary
+is"). The hunters' carrier from the post-credits montage rides moored over the NORTHREACH's glacier. Main quest `cpaerie2`
+"The Aerie II" (chapter W): offered and its door open after the post-credits scene (`cpcred1.seen`; old saves past the credits
+from before that scene: the credits flag). Mail from RANGER HILDE points north.
+* **The way in - THE BOARDING TETHER** on THE FROSTLINE ROAD (plus:ice_road, road units x 520 z 16450, east of the road near
+  its end, clear of the glacier's face): roadMark decor (the ship `aerie2.ship` + `ship_det` - its look follows cpwreck4's
+  `CpcWorld.W.SHIP` -, the lift, the rangers' camp) and the lift as the door into the hold; its way back is reserved ice road
+  entry 10 (`cpaerie2:to_aerie2_hold`, after camp1:rime). RANGER LIO stands at the lift. No FLY point: roadMark stops have no fly
+  entry and Rimehold's FLY is on the same road.
+* **plus:aerie2_hold - CARGO HOLD**: eight empty stasis cradles (every pod shipped to its buyer), the hunters' rearguard VASK and
+  RHEA (sight trainers) and HOLD MASTER BRISK (Lv 58-60) at the deck hatch; the hatch opens once BRISK is beaten.
+* **plus:aerie2_deck - RESEARCH DECK, the hub.** A LABORATORY, not a town: a flying carrier on cables has no streets, and its
+  research deck is where the capture records - "where is each legendary" - actually live. SIXTEEN RECORD TERMINALS (one per
+  montage legendary, montage order) each say where that legendary is, what still stands in the way (the legendary quest's real
+  gates: badges, story, keys) or that its trail is open / it is recovered - read from the LQ quests' own flags, no order changed.
+  The HOLO TABLE counts the sixteen. Items: ISCA hands over THE AERIE II MANIFEST (key item row 0x7E7A, placeholder quest
+  `cpaerie2k`) with FULL RESTORE x3, MAX REVIVE x2, RARE CANDY; OREN gives ULTRA BALL x10; QUARTERMASTER SORA runs a mart;
+  MEDIC ANSEL heals and links the PC; finds MAX ELIXIR x2, PP UP, RARE CANDY (hidden). The quest closes on the deck once the
+  manifest is in hand.
+Original models (tools/colosseum_plus/assets/make_library_models_cpaerie2.py, catalog theme `aerie2`, all < 64 KB). Build-right
+audit PASS for both rooms; zfight: pilasters / caps / bases each on their own surface (no coplanar bands). Test
+tests/colosseum_cpaerie2_test.lua.
+
+**cpaerie2b: the ship shown + RIMEWATCH STATION** (CPLUS-AERIE2-2, user 2026-12-26: "Make sure we're actually showing the ship
+and a lab that's next to it both enterable with polished rooms inside and enemies to fight"). -- cpaerie2b
+- The ship reads from the road: a REVEAL strip across the Frostline Road ~600 u short of the tether (road 150, 15820; on foot
+  or riding, once, after cpcred1.seen) plays `cpaerie2.reveal` - the hull side-on against the sky from the rider's side, a
+  push in, down the cable to the lift and across to the station. On roads SceneCam drops a point's `y` (height = ground + `h`):
+  the r11 LIO shot aimed at y 150 really aimed at the snow and its eye sat in the belly - all ship shots now use `h`. The
+  FRAMING ZONE (ice/AerieFrame, one line in IceRegion.update) levels and widens the foot camera between 110 and 900 road u of
+  the mooring point so the whole hull shows in normal play (the player's own pitch / distance come back outside it).
+- RIMEWATCH STATION, side quest `cpaerie2l`: the backers' TRACKING DIVISION's ground lab south of the ship (door road 560,
+  15984; way back = ice road entry `cpaerie2l:to_aerie2_lab`, after the tether's). Exterior = original station + detail
+  (make_library_models_cpaerie2b.py, theme `aerie2b`; road collision = hidden `aerie2b.blocker` pieces inside its walls, since
+  road decor collides as one circle at a piece's origin; each blocker wears its own 12-triangle plinth glb, because a model's
+  collision is cached with the first piece that loads it; the station stands at road facing 180 so its portal faces the riders). Rooms: plus:aerie2_lab_hall (checkpoint, lockers, servers; guards
+  TOVE 54-55, MARL 55-56), plus:aerie2_lab_main (THE TRACKING BOARD, holo table, 16 TRACKING CONSOLES = the per-legendary tips
+  with live status; researchers ILEANA, BROM 56-57 hold the wing's codes), plus:aerie2_lab_wing (test tanks, servers;
+  DIRECTOR KAEL 58-60, six POKeMON -> MASTER BALL, quest done). Finds: MAX ELIXIR x2, PP UP x2, FULL RESTORE, RARE CANDY, MAX REVIVE.
+- The split: the tips live in the station (the trackers' data); the ship's deck keeps its record terminals as the copy, plus
+  DR. ISCA (the MANIFEST; she now points to the station), the mart and the medic - the safe Ranger-held hub. The deck gained two
+  stowaway trainers (JUNO, PIKE 57-58) on the north gallery; the hold's VASK / RHEA sight now crosses the centre aisle (90).
+  Test tests/colosseum_cpaerie2b_test.lua.
+
+**cpaerie2c: the AERIE II's rooms are the cinematic's round lab** (CPLUS-AERIE2-3, user 2026-12-26: "Polish the ship in aerie it
+should be the same ... we have on the cutscenes indoors looks too cluttered ... the rooms should be round"). -- cpaerie2c
+- New plus/aerie/AerieRound.lua: a room with `round = { kind, R, H, low, gaps, dais, caps, consoles, holo, pts }` is drawn by the
+  opening's own set code (intro/CpiGfx lit shader, CpiSet.C palette, CpiSet6.console, CpiSet11.tubes capsules - required, never
+  edited): floor disc with cyan inlay rings / radial strips, a ring of tall panels with LED racks and neon strips easing down to
+  a parapet on the camera side, cornice + one thin light ring, doorway frames, a stepped dais, empty stasis capsules (hold) or
+  a turning holo globe (deck). HmGround: tick / draw3d hooks; the plain ground mesh is not drawn in a round room.
+- aerie2_hold: round (R 175), eight empty capsules on r 122, four consoles, the lift south, the deck hatch north; aerie2_deck:
+  round command ring, the sixteen record terminals on an arc (r 140) facing the holo table. Every crate / barrel / filler prop
+  is gone; collision = `ground.blocks` (8 u strips outside the walk circle + capsule / console / holo squares).
+- New density class `scifi` (buildright/rules.lua + buildright_audit.py: walk 0.95, near 10, 1 landmark): clean rooms by design,
+  never re-cluttered for the audit. Rimewatch Station's hall / lab / wing (rectangular) lost their crate / barrel / cylinder /
+  case filler too and use it.
+  Test tests/colosseum_cpaerie2c_test.lua.
+
+**cpwround1: the AERIE WRECK's rooms are the same round lab, wrecked** (CPLUS-WRECK-ROUND-1, user 2026-12-26: "Yes for the wreck
+rooms"). -- cpwround1
+- plus:aerie_hall / aerie_lab / aerie_core carry `round = { ..., damage = { ... } }`: AerieRound draws the clean set and the new
+  plus/aerie/AerieWreck.lua puts the crash on top - one torn BREACH (ragged lip and top, ribs across it) open to the dusk desert of
+  the opening cinematic's crash site (shot 4.4: an emissive sky band, the dune line, the low sun, sand floor), sand pouring in
+  (drifts + falling sand), the light shaft with dust motes, buckled panels leaning in, dead / flickering neon strips, red
+  emergency beacons (and a pulsing red room light), torn cable bundles sparking off the cornice, tilted floor plates, cracks,
+  scorch, at most three big fallen pieces (`slab` / `girder` / `arc`), capsules drawn burst (CpiSet11's own stubs / glass
+  teeth / spill, the lights blinking red), a grime tint (WRECK_TINT, lighter indoors). Spec in AerieWreck.lua's header.
+- AerieRound changes are add-only: a room without `damage` draws exactly as before (aerie2_hold / deck).
+- Gameplay moved inside each ring (doors in the ring gaps; ring blocks built in the room file; the lab's beam puzzle keeps its
+  cell / mirror / relay spots - the ring is laid round them; the core's rail is drawn by `round.rails`, its ground.walls still
+  collide). Crates / pallets / generators / lamps removed; densityClass scifi. Quest marks in quests/cpwreck.lua follow.
+  The `aerie.dais` piece's own collision box is far bigger than the disc (it walled off half the lab), so the tube daises and
+  the core's cradle are `solid = false` with a tight footprint block in the room's BLOCKS instead (as the hall's).
+  Test tests/colosseum_cpwround1_test.lua.
+- cpwround2 (CPLUS-WRECK-ROUND-2): the core's containment gate and the hall's core bulkhead are WRECKED BLAST GATES drawn by
+  the round set (`round.gates`: slab in a floor slot, posts with red / green lamps, peeled panel, torn sparking corner; sinks
+  when the hm gate opens; the gate obstacles keep collision + `when`, `model = false`); the coupler plates are lit sockets
+  (`round.plates`); signs have no board / signpost model (`model = false`; the core's board is a stencilled plaque,
+  `round.plaques`). Dais footprints are the visible disc (r = 38 u x scale, 4 u strips). The desert debris fields left the
+  hall / core (a wreck-set girder in the hall). The coupler pushes were proven by a real walk. Test tests/colosseum_cpwround2_test.lua.
+
+**Left for CPLUS-WRECK-2 (done above except where noted):** the core beyond the bulkhead as rooms (the reactor hall, the procedure lab, a last crew fight)
+instead of the bulkhead's one-step hand-over; more wreck rooms (the tube gallery, the bridge); cutscenes (SceneCam) for the
+hall and the log; build-right audit of the three rooms (camera cuts, collision of the `aerie.*` pieces, the breach door's
+spot); R15 terrain pass (furrow decor density, flyover); key-item art; the post-credits montage's harness frames.
 | - | **Raikou** | the disc's own holder | main story | vanilla | the disc's battle | the disc's (Relic Stone) | before |
 | - | **Entei** | the disc's own holder | main story | vanilla | the disc's battle | the disc's (Relic Stone) | before |
 | - | **Suicune** | the disc's own holder | main story | vanilla | the disc's battle | the disc's (Relic Stone) | before |
@@ -1682,6 +1839,77 @@ LightHollow, LightField, LightScript, LightLink extended (the signatures UMBRAL 
 
 **Totals**: **21 legendaries in-game, all Shadow**: the disc's three beasts + 18 quests (3 before the credits,
 15 after). None is cross-play only any more.
+
+### 8.x Gems and homecomings (CPLUS-HOMECOMING-1, 2026-12-26) <!-- cphome1 -->
+
+User: "In the post game if you catch purify and take them back to the locations they were captured you should get a special
+item", then: each captured legendary leaves a GEM; "Make it so you need the keys you get from the normal areas and some gem
+the legendaries dropped rather than moving around the ways the keys are given now". Code: `plus/legends/LegendGems.lua`;
+quests `lgem` (THE LEGENDARY GEMS) and `home1` (HOMECOMING), both given by DR. ISCA on the AERIE II's research deck after
+the credits (a P*DA mail first, then her talk). **GEMS**: each of the 18 quest legendaries (LQ01-LQ18; the disc's three
+beasts are main-story Shadows, no gem) leaves a gem as a hidden sparkle at its capture spot (the boss's spot + 24 u toward
+where Wes stood), there only once it is snagged (or gone for good, so nothing soft-locks); taken once; KEY ITEMS rows
+0x7EE1-0x7EF2; never used up (later rounds build on them: `LegendGems.hasGem / gemCount`, PlusCond `{ gem = species }` /
+`{ gems = n }`). Old saves get the gems of legendaries already caught. **SEALS**: only JIRACHI (LQ13) and CELEBI (LQ15)
+change - their quest offer and area door also need: JIRACHI = 15 gems (all but its own, DEOXYS' - LQ14 opens after JIRACHI -
+and CELEBI's) + STAR CHART, STORM GLASS, GALE KEY; CELEBI = the 17 other gems + HOURS KEY, CROWN KEY, SEAL KEYSTONE. Every
+other key quest, giver and hunt order is unchanged; saves already in either hunt keep it. **HOMECOMING**: a purified
+legendary in the party (any slot) brought near its capture spot after the credits steps out (cry, memory glow, a line from
+RUI), finds an item (real Gen 3 rows: e.g. SOUL DEW for LATIAS / LATIOS, SACRED ASH for HO-OH, LEFTOVERS for LUGIA) and
+its friendship becomes 255; once per legendary. Test: `tests/colosseum_cphome1_test.lua`.
+
+**The gem models, A DISTANT CALL, MEWTWO's MASTER BALL (CPLUS-HOMECOMING-2, 2026-12-27)** <!-- cphome2 --> Each of the 18
+gems is an original faceted model shaped after its legendary (`tools/colosseum_plus/assets/make_library_models_cphome2.py`
+-> `data/models/lib_cph2_<key>` high / `_lo` / `_aura`; glow and vein materials unlit): RIME ice-shard cluster on a snowflake,
+STORM lightning bolt, EMBER flame teardrop, MAGMA basalt chunk with lava veins, TIDE water teardrop, ROSE / AZURE eon drops
+with the triangle crest, SILVER feather, SKY twisted jade spiral with yellow rings, BOULDER / GLACIER / IRON with seven
+Braille dots, WISH gold star with wish tags, METEOR crystal in a DNA helix, TIME leaf with a dew drop, RAINBOW prism with a
+flame crest, GENE pink bubble with Mew's tail, PSYCHE lavender shell with a dark core and Mewtwo's tail. `legends/GemView`
+floats the gem (spin, bob, elemental aura, LOD past 150 u) over its capture spot while it can be taken, holds it up over Wes
+in the get-item scene and shows its turning icon in the bag (`data/textures/gem_icons_cph2.png`). **A DISTANT CALL**
+(`legends/Homecoming2`, quest `home2`, side): right after a quest legendary is purified (any time, while its homecoming is
+not done) the screen dims, a glow in its gem's colour, its cry, and a riddle of where it was held ("It gazes north, toward a
+hollow veined with frost..."); the riddle becomes a journal step (shown once heard, ticked by that homecoming); calls heard
+before DR. ISCA's idea change her mail. **MEWTWO**: its first homecoming gives a MASTER BALL (home1); bringing the same
+MEWTWO (personality value) back again gives another only at 10+ levels above the level recorded at the last claim,
+otherwise "MEWTWO stares at the horizon... it is not yet stronger than before." Test: `tests/colosseum_cphome2_test.lua`.
+
+**What the gems do (CPLUS-GEMS-1, 2026-12-27)** <!-- cpgems1 --> User: "Add all of this for the gem cutter explain it's only
+taking a small piece and you can keep the stone so they're still usable" + "Jirachi and celebi still need the gems for other
+features". Code: `plus/legends/GemCrafts.lua`. **Gems are never used up** - nothing clears `lgem.<lq>`, so the JIRACHI /
+CELEBI seals above (area keys + gems, no key moved) keep working after every use. **GEM CUTTER** (quest `gcut` "A Sliver of
+Light", side; HOSK's P*DA mail after the credits once a gem is held, and his talk): HOSK stands by Pyrite's market gate
+(`overlays/M2_out_gcut.lua`); he takes only a sliver off the back of a gem - his lines say so, and the gem goes straight back,
+whole and still usable - and cuts that legendary's CHARM (once per gem). The worn charm (chosen at his stall, or none) circles
+Wes's shoulder in the field as a small copy of the gem model. **RESONANCE ALTAR** (quest `gshrine`, side; SEFA's mail, and
+the altar itself): a round carved hall behind the RELIC CIRCLE's west rock (`rooms/gem_altar.lua`; door after the credits
+with a gem held). Eighteen pedestals in their legendary's material ring an old altar; offering a gem lights its socket (the
+altar keeps only a resonance imprint, the gem stays in the bag), a stone statue of the legendary rises on it (the player's
+own disc model, `statue/StatueField`) and its story is read; a family imprinted whole wakes its mural on the back wall
+(birds, Regis, eons, weather trio, the two towers' guardians, MEW + MEWTWO, JIRACHI / CELEBI / DEOXYS). JIRACHI's and
+CELEBI's empty sockets tell what their sealed doors still need. **SIGNATURE CHARMS** (KEY ITEMS 0x7EC2-0x7ED3): each imprint
+gives that legendary's charm - when that species battles on Wes's side its moves of its own types use a 20% higher attacking
+stat (like Gen 3's type-boost items); no held-item slot needed; off in link and Battle Mode battles. All eighteen imprinted ->
+the **HEART OF ORRE CREST** (0x7ED4, SEFA's mail). Next round (GEMS-2): the crest's true-ending scene at Mt. Battle + the
+MEW / MEWTWO rematch, set bonuses, weather stones, gem radar, spirit rematches, the capture-spot move tutor.
+Test: `tests/colosseum_cpgems1_test.lua`.
+
+**What the gems do, round 2 (CPLUS-GEMS-2, 2026-12-27)** <!-- cpgems2 --> (plus/legends/GemCrafts2; gems are still never used
+up - every feature only reads that a gem is held). **THE HEART OF ORRE** (MAIN quest gcrest): SEFA's mail when the eighteenth
+socket lights; she waits on MT. BATTLE's plaza; with her Wes climbs to THE CROWN (plus:e12_crown) where the sixteen other
+legendaries he freed gather round him (their own disc models at run time), the crest wakes, and MEWTWO (Lv 80) and MEW (Lv 75)
+challenge him - two spirit battles, never caught, no running; a loss heals and SEFA offers the crown again; both won = the
+true ending. **THE FAMILIES' GIFTS** (side gsets, SEFA's mail at the first whole family): the lit mural panels answer - the
+three birds: a wind road to the AERIE II (once visited); the three Regis: their sealed vault, once; Latias + Latios: a gift
+and their islet (SALTWIND ISLES); Groudon + Kyogre + Rayquaza: the CALM, a toggle that stills the weather zones.
+**SPIRITS** (side gspirit, mail at six lit): a lit pedestal calls its legendary's spirit (Lv 70, not a Shadow, never caught),
+once a day each; first win PP MAX, then RARE CANDY. **GEM RADAR** (side gradar, mail once a gem is held after the credits):
+the gems ping the nearest hidden find with its bearing and distance (reach 60 + 25 per gem). **THE OLD MOVES** (side gtutor,
+DR. ISCA's mail after the first homecoming): a purified legendary taken home again with its gem remembers a move outside its
+Gen 3 learnset (Articuno SHEER COLD, Zapdos ZAP CANNON, Moltres SACRED FIRE, Groudon HEAT WAVE, Kyogre MUDDY WATER, Latias
+LUSTER PURGE, Latios MIST BALL, Lugia WATER SPOUT, Rayquaza SKY ATTACK, Regirock CROSS CHOP, Regice AURORA BEAM, Registeel
+DOOM DESIRE, Jirachi MOONLIGHT, Deoxys METEOR MASH, Celebi PETAL DANCE, Ho-Oh AEROBLAST, Mew COSMIC POWER, Mewtwo PSYCHO
+BOOST), once each. Still to come (GEMS-3): the weather stones. Test: `tests/colosseum_cpgems2_test.lua`.
 
 ---
 
@@ -2472,6 +2700,37 @@ Ivysaur (from Bulbasaur), Venusaur (from Ivysaur), Charmeleon (from Charmander),
 * **D-DEX5**: ROAD round 2 already pointed R1's `relay_spring` zone at the walk table `roads2.r1_spring_shore`
   (road_r1.lua's own line) - nothing for DEX to add; the test holds it.
 
+### 10.10b The all-386 audit against the real data (CPLUS-DEXAUDIT-1, 2026-12-26)
+
+User: "Audit colloseum + to see if all pokemon are able to be caught". `plus/dex/DexAudit.lua` checks the BUILT game, not
+the plan: the loaded + content, the rooms that really have a door / road end / script entry, the tables those rooms
+(and WildZones / DayData / RoadHm1 modules) really roll after DexRoute, the trainers really placed and the Shadow rows
+they field, the gift / egg / fossil / prize scripts, the Day-Care and the LINK CORD; with the player's disc rows (the
+kit tool) every evolution link is the disc's own row and its method is checked against what C+ can run (level,
+friendship, day / night friendship, an item that is sold or found, LINK CORD trades + held items, beauty, Shedinja).
+
+* **Result: 386 / 386 in one save.** Primary routes as built: wild 243, + Shadow 34, disc Shadow 30, gift 8, egg 14,
+  evolution 57 (the plan's 251 / 28 / 30 / 8 / 13 / 56 differ because some planned areas are not built yet).
+* **Fixed**: PINSIR had no route at all - its row sh18 ("Checkpoint #3 patrol") was fielded by no trainer. Shadow PINSIR
+  now rides with R8's checkpoint (roads2.r8_ev), and the same gap is closed for DODUO sh03 (R3, roads4.r3_grunt) and
+  ELECTRIKE sh10 (R6, roads.r6_grunt). Plan rows: AZUMARILL `alsoFrom = "Marill"` (greenage's SURF table is in no room),
+  WHISMUR `alsoParent = "Loudred"` (the RU spur is not built).
+* **Planned-wild species whose area is not built** reach the dex another way: PIDGEOT, ALAKAZAM, MR. MIME, SNORLAX,
+  AGGRON, CHIMECHO (+ Shadows), AZUMARILL (evolution), WHISMUR (egg). 70 dex tables are rolled by no room yet (mesa night /
+  rock, cove, rockvault, spire floors, R11's static SNORLAX, sea1 swarm / dive, the RU spur ...) - not needed for 386.
+* Aerodactyl is the E12 gold cup prize (not the Old Amber the plan names); the four fossils are E12's sites + DR. FENWICK.
+* **Spot-played in the real app** (cache v80, a C+ save; fixtures: warps, a Lv100 helper + Master Balls, quest gates
+  skipped by starting the boss / reviver script): Shadow PINSIR (R8 checkpoint) and Shadow ELECTRIKE (R6) snagged with
+  the new rows, Shadow MEW (the Collector, LQ17), Shadow LUGIA (Captain Morrow, LQ08), wild DITTO (R8 culvert), ALAKAZAM
+  (KADABRA + LINK CORD), NINJASK + SHEDINJA (NINCADA, a free slot), WYNAUT (Day-Care egg, WOBBUFFET with LAX INCENSE +
+  DITTO, hatched) and LILEEP (Root Fossil -> DR. FENWICK): 10 / 10 obtained.
+* Mew and Mewtwo today: LQ17 (inside E13, gate "E2-E8 major beats") and LQ18 (inside E14, gate `e13.done`), both after
+  the credits. E14, E15, CRAWL16, R14 and SQ55 / SQ56 / SQ70 wait on `e13.done` / `e14.done`; no other legendary's snag
+  needs them (input for the planned reorder, CPLUS-CREDITS-1).
+* `tests/colosseum_dex386_test.lua` fails when any species loses its last route, a roster row loses its trainer, or a
+  room loses every entry. Kit: scratch_claude/cplus/dex1 (tools/audit2.lua = the disc-links run, out/dex386.tsv = the
+  386-row table: species, method, where, story gate, verified).
+
 ### 10.11 Decisions for the user (DEX round 1) - ANSWERED by the user, 2026-12-16
 
 * D-DEX1 Ho-Oh: **LQ16 in + saves** (as proposed); vanilla keeps the gift. D-DEX2: **kept** (other individuals).
@@ -3037,6 +3296,7 @@ are open):
 | **R12** The Highmesa Climb | Agate -> Highmesa plateau | E6 | switchbacks up a mesa | the wind gap, the Ice Vault door (E7) |
 | **R13** The Star Trail | Watchtower Mesa -> Starfall Basin | E8 | open desert under the sky | the meteor scar, an astronomer's van |
 | **R14** The Glass Flats | (deep desert) -> Glass Labyrinth | E14 | glass sand | shard fields, the retrieval team camp (SQ56) |
+| **R15** The Crash Road (cpcred1) | R1 Sable Flats (west of the relay hut) -> THE AERIE WRECK | THE AERIE WRECK's offer (before the credits: Mt. Battle's story + HM02 + 2 badges) | dunes, a crash furrow, fused-glass scar | the salvage camp (rest / save / FLY), the crash furrow overlook |
 
 * **The Under** keeps its vanilla link with Pyrite (no journey, no road):
   it is underground. I7's freight line ties it to the Rail Line (R7).
@@ -12275,6 +12535,21 @@ PROVIDED as hook lines to RAYQUAZA r1), eight PROVIDED white-town pieces for KYO
 library colour fix (MODELS+ .glb files re-exported). In-app before / after at SPEED 1 in gym7_ice, e3_dig, i1_trail,
 e2_rootcellar, gym5_ember, gym8_arena, cinder_cave3, gym2_yard and five LQ09 rooms; portrait 600 x 1300 after-shots.
 
+### 30.6 CPLUS-MODELS-1 (2026-12-28, tag "-- cpmodel1"): the library's plain props re-made
+
+User: "go through ... all of our original models and make them as polished and detailed as possible". Every library `.glb` was
+rendered and scored 1-5, weighed by how often the player meets it (kit table `cplus/models1/POLISH_TABLE.tsv`; the next round
+continues from it). Re-made, 20: rope coil, stone bench, ruin column, barnacle rock, coral rock, net rack, gauge panel, gym
+emblem, field telescope, barrel cactus, fallen log, campfire, rowboat, fish crates, produce crates, standing stone, bones, gym
+sign, badge plinth, vent valve.
+
+* `tools/colosseum_plus/assets/make_library_models_cpmodel1.py` -> `lib_<name>_cpm1.glb`; the library entries keep their ids and
+  point at the new files. Switch: `PlusModelImport.CPMODEL1` (`CPMODEL1OFF=1` = the older files, which stay in the repo).
+* `fit()` gives each one the older file's exact bounds, so collision boxes, lights and placements are untouched.
+* < 64 KB a file: a smooth surface keeps one baked shade per vertex (`_finish_shared`) and COLOR_0 is normalized u8.
+* The campfire's `fire` part must stay FIRST and hold only the flame: `FlameFx` leaves that part out and burns its own flame.
+* Test `tests/colosseum_cpmodel1_test.lua` (new: `git add -f`).
+
 ## 31. LQ09 Tethered Sky - HIGHMESA and the SPIRE (RAYQUAZA round 1, 2026-12-19)
 
 User direction (2026-12-18) for the legendary lairs: enemy captivity, a DIFFICULT LAB TAKEOVER that needs Light / Radiant
@@ -13602,6 +13877,19 @@ shows frame N | frame N+1 | the pixels no 1-2 px pan shift explains, before (top
 - i5_ridge 72 -> 3
 
 What remains in those counts is Wes's idle animation or animated lava, not fighting.
+
+### 36.4 CPLUS-ZFIGHT-2 (tag cpzf2, 2026-12-29): measured in the real app
+Kit: scratch_claude/cplus/zfight2. app/zf.lua is the flicker tour: time stands still, the camera moves by 1/40 pixel in 4 steps, the pixels that swap
+are counted and every triangle under them is named (layer or piece, distance between the two). Causes and rules:
+- OUR OWN .glb MODELS had faces of one facing in one plane, or two sheets back to back (456 files). tools/colosseum_plus/fixglb.py sets them apart
+  (0.015 - 0.28 u; the smaller face on top, whole boxes stretched so no edge opens; no new vertices). Run it on every new model;
+  tests/colosseum_cpzf2_test.lua counts what is left (ZF2_PART=1..4 = every file).
+- plus/zfight/ZFlat: flat faces in one plane of a room's dressed parts set 0.03 u apart, once per room build (same-rank overlaps 4378 -> 19).
+- plus/zfight/ZBias: two layers 0.125 rank apart (2 depth steps) still flashed: 0.3 up to 40 layers; band 1 / trim 1.5 / plate 2; our standing models
+  0.5 over bare floor and wall (ZBias.prop), flat pieces 15.
+- A pass that draws a room's own triangles AGAIN (lava/LavaGlow) must pull by more than the highest rank (5.4e-5).
+- Not the cause: GfxSurface.SINK_MAX (the same places flash with next-gen off).
+- Left alone: M3_shop_1F, one view, next-gen off (two faces of the disc's own room); fine pictures that sparkle far away (texture, not depth).
 
 ### 19.49 ZFIGHT round 1 (2026-12-19): coplanar overlaps found by a scanner and fixed at the root (details in 36)
 | Item | State |
@@ -18240,3 +18528,498 @@ reference (the Realgam Tower / Mt. Battle final rows), the room's ambient row fr
   traced, Wes stops at its rim for the door walk's stop -> open -> walk-in hold and is then taken in (a harness that kept
   walking during the hold read it as "stuck"). vr_deep played end to end: the LIGHT call lights it on
   arrival, both trainers, the HYPER POTION find, SPARK on the winch -> the cage opens, the crew's lines.
+- Round 2b (league3, "-- league3"): **VR 4-6.** With the winch running, the crew's next talk sets `league.vr_part2`
+  (a short shot on the shoring): the shoring gate sinks and `vd_down` (when vr_part2) takes Wes down to
+  `rooms/vr_lake` THE UNDERLAKE - an OceanShape cave (strand / far landing / two islets at 4, the bed at 0, the lake an
+  outline pool with the islets as holes; two SWIMMERS on the islets, an ace on the landing). The landing's only way on is
+  a 34 u passage where a burst spring sprays across (`vl_jet`, a ranger `jet`: FREEZE); behind it the ROCK WELL, a
+  separate pool whose black middle DIVEs to `rooms/vr_sunken` THE DROWNED GALLERY (underwater; the rangers' drowned
+  survey gallery, TM03 in the survey cache; its north light shaft surfaces in the next room - the only way on). That is
+  `rooms/vr_spring` THE WELLSPRING, the mid-cave rest: CAMP KEEPER ODELL (rest + save), SUPPLY CLERK PIM (`p.mart(3)`;
+  the quest has `martApi`), RANGER TAMSIN, the warm spring (A: heal), VETERAN HOLLIS at the foot of the spring's
+  STEPPED FACE (ROCK CLIMB up to the head, 40); the head's rope line up the GREAT FACE is a gate until
+  `league.vr_part3` (round 3). Trainers `vr_swim_cora|vr_swim_maddox|vr_ace_sabine|vr_vet_hollis` (Lv 77-78), wild
+  `league.vr4` (surf) / `vr5` (dive) / `vr6`. Tests: `tests/colosseum_league3_test.lua` (chain both ways, the well
+  needs SURF + FREEZE, the head needs ROCK CLIMB, both shafts reached, camp scripts, the padlock rule).
+- Round 2b small fixes: ObjectPrompts' HM padlock now stays off when a ranger call can stand in
+  (`ObjectPrompts.callCan`: RangerCall.standIn's rule - built, unlocked, the badge held); the BLIND DEEP's winch is a real
+  timber winch (`jump1.winch`; the generator + a cable reel standing off it went) and its shoring is original timber
+  (`league3.shoring_frame` posts / cap beam that stay + `league3.shoring_boards` lagging that sinks when opened;
+  `make_library_models_league3.py`). The build-right scan now joins an OUTLINE pool's shores along its outline and round
+  its holes (its old ring round the pool's centre missed a lake's islets).
+- Round 3 (league4, "-- league4"): **the way out and the HALL.** (The plan's VR 7-11 are folded into one EXIT room; the
+  `skygap` hop and the face / mist / vault rooms stay open for a later round.) Polish: the UNDERLAKE's jet passage (a 34 u
+  OceanShape path whose 110 u side faces and the thin crowned band between the landing and the well drew as dark wedges
+  across the camera) is now an open THROAT onto the well; two low rock spurs (`desert.rock_blocks`, visual) narrow it to the
+  jet, their collision in `ground.blocks` (the reach model reads ground blocks, not props). TAMSIN rigs the rope line once
+  HOLLIS is beaten (`league.beat_vr_vet_hollis` -> `league.vr_part3`, a shot on the line); the head's door `vp_up` (a rope
+  ladder up the face) leads to `rooms/vr_exit` THE LAST CLIMB (OceanShape: the rope ledge 0 -> the scree gallery 20 -> the
+  high way 40 by two ramps; ACE TRAINER CORWIN, Lv 78-79, the road's last trainer; the CAVE MOUTH in the north wall with
+  the daylight coming in) -> `rooms/league_plaza` THE LEAGUE PLAZA (canyon kind: the processional way between fire-bowl
+  pylons, the podium a level at 12, the grand stair a ramp; a guard, RANGER BRYCE, the HALL OF FAME tablet; an arrival
+  shot on the hall). THE ORRE LEAGUE HALL is original (`make_library_models_league4.py`, catalog theme `league4`: the
+  sandstone body of marble pilasters and teal glass bays, the marble PORTAL with a bronze arch and the gold medallion, the
+  banded glass DOME with its beacon, two corner TOWERS with banners, the GRAND STAIR with braziers, the PYLONS); the
+  building's collision is `ground.blocks`; its door is the disc's animated panel by reference (stepIn) in the portal.
+  `rooms/league_lobby` (hall kind): the LEAGUE NURSE and the heal counter on the LEFT (rest + save), the LEAGUE CLERK and
+  the supply counter on the RIGHT (`p.mart(10)`), an old challenger, a fan, a reporter, the challengers' statue on the
+  runner, glass columns; the GREAT DOOR in the north wall is an A-object: the warning, YES / NO; YES sets `league.e4_in`
+  and warps to `rooms/league_hall1` (the door there behind Wes is locked while e4_in stands). hall1 is a STUB this round:
+  the first member's door stays shut (`league.hall1_built`) and a LEAGUE AIDE walks the challenger back to the lobby,
+  clearing e4_in (nobody is shut in). Tests: `tests/colosseum_league4_test.lua`.
+  User fixes folded into round 3: VR 1-3's ground (the cave EARTH crop is not seamless: hard squares) now uses
+  `mirror = true` on the dress record (hm/HmDress: every other tile flipped, edges meet their own copy); the dark
+  wedges at the lake's jet throat / the exit's ramps came from tall rock faces flanking narrow walks - OceanShape
+  `lowIn = { { x0, z0, x1, z1 } }` draws a loop's faces LOW inside those boxes; ROCK CLIMB is a real climb (HmObstacles
+  updateClimb: walk to the face's foot, hand over hand up its front with the jump pose set's reach / tuck keys, mantle
+  onto the ledge; down the same backwards; `CLIMB_S` 3.4 s); the lobby's palms are Phenac's palm-in-planter piece, the
+  statue fountain faces the entrance and blocks at its basin's rim (per-prop `coll`, the catalog's r 13 sat inside it).
+  The spring's ROCK CLIMB face is now the head's own 36 u LEDGE (the camp runs on under the head; the head ends on the
+  climb's line z -100), not a band of rock with a tall wall over it - the lip is open floor. LEVELS re-curved (gym 8's
+  leader as built tops at Lv 65, not 78; the E4 open at 80): wild VR1 65-68, VR2 67-70, VR3 69-72, VR4 71-73, VR5 72-74,
+  VR6 (spring + exit) 74-77; trainers VR1 68-70, VR2 70-72, VR3 72-74, VR4 74-76, VR6 76-78, the exit's ace 78-79;
+  late-stage species only (Steelix / Octillery / Pupitar for the old base stages).
+  The E4 building (lobby + halls) has a REFLECTIVE floor as in Realgam Tower: a ground's `gloss = { a, depth, under }`
+  (hm/HmDress) draws the floor as its own see-through part over a dark under-floor `depth` below, and Realgam's glass
+  pillars are sunk so their baked mirrored halves hang under it (a room box collider: a sunk cyl actor no longer
+  blocks); hm/HmGround then draws such a room in the game's two passes (room + actors opaque, the floor, the actors'
+  translucent parts back to front) - which also ends the "drawn over what stands in front of it" ordering of
+  translucent props there. Between the two passes Wes, the people and the props are drawn again MIRRORED in y = 0
+  (spire/GlassLook.drawMirrored; props already sunk with a baked reflection, and `noReflect` ones, are skipped;
+  `gloss.mirror = false` turns it off), so they reflect in the floor as in the tower. The plaza's pylons and the grand
+  stair's two braziers burn MOLTRES's own head flame (plus/fx/FlameFx kinds "pylon" / "stair"; the models' bowls hold
+  coals only; plus/render/Batch1 never merges a flame prop). ZFIGHT-2 (assets/Pieces.zfix, every cut piece): the
+  disc's coplanar layers inside a piece (counter panels, crate labels, a pot on its shelf) and an up-facing layer at a
+  piece's base (a fountain's pool bottom, a case's foot plate) are set apart at the cut (the later layer 0.04 u out
+  along its normal, the base 0.06 u up), so they no longer flicker against each other or the + room's floor.
+- Round 4 (league5, "-- league5"): **THE RUN.** Behind the great door: `league_hall1` (the stub's aide is gone; its door
+  ahead opens during the run) -> `rooms/league_m1` THE TIDE HALL (WATER, ELITE FOUR MARISOL; the great tide pool in the
+  middle between quay piers, two small pools, mooring bollards, barnacles and coral) -> `league_hall2` -> `rooms/league_m2`
+  THE DUST CHAMBER (GROUND, GRIER; the hoodoo mound in the middle, raised sand terraces in the corners with hoodoos, a
+  broken arch, bones and a sieve, canyon spurs, ruin columns) -> `league_hall3` -> `rooms/league_m3` THE STAR ROOM
+  (PSYCHIC, SOREN; Realgam's dome panels, the great telescope on its dais in the zodiac ring, a field scope, sighting
+  stones and a fallen meteorite in the apses, crystal spines, starlight motes) -> `league_hall4` -> `rooms/league_m4` THE
+  RINGS (FIGHTING, KAELA; the raised great ring with a standing stone at each corner, practice rings with granite blocks,
+  running pillars in the training bays) -> `rooms/league_champ` THE CHAMPION'S CHAMBER (CHAMPION SERAPHINE; light shafts
+  under the dome onto her gold ring, the great statue fountain, glass statues). Member rooms are 160 u wide (the raised
+  centres are over the 9 u step: nobody walks onto them), the halls 116 u with a statue fountain mid-hall. Every
+  room keeps the E4 building's REFLECTIVE floor (ground.gloss) with Realgam's glass pillars sunk through it; the halls'
+  planters hold Phenac's palms. Teams (six each, Shadow-free, held items on the aces): MARISOL 80-82, GRIER 81-83, SOREN
+  82-84, KAELA 84-86, SERAPHINE 86-90 (`trainers/league.lua`). The rule (quests/league.lua `RUN` / `member`): each member
+  room's far door opens on `league.beat_<id>`, every door behind is locked while `league.e4_in` stands, nobody heals
+  inside (items only); the rows' `lose = "continue"` hands a loss to the run's script, which takes Wes back to the
+  LOBBY, heals, clears e4_in and the five beat flags (all five again next time) - the great door clears them too. The
+  CHAMPION's win sets `league.champion`; the HALL OF FAME door (`league.fame_open`) stays shut this round, so her staff
+  walk the new CHAMPION down to the lobby. Tests: `tests/colosseum_league5_test.lua`.
+
+### 50.9 Round 6 as built (league6): the HALL OF FAME, the credits, the rematches
+
+* **The CHAMPION's win** (quests/league.lua `fameOpen`) sets `league.champion`, `league.fame_open` and
+  `league.fame_pending` and shows the door; the run (`e4_in`) goes on - the way back stays locked, nobody walks Wes down.
+* **`plus:league_fame`** (rooms/league_fame.lua): a tall marble hall on the REFLECTIVE floor, the apse stepped twice, two
+  side bays; ORIGINAL pieces (library_league6, make_library_models_league6.py): the HALL OF FAME MAINFRAME (curved server
+  banks, the great record screen, the console; its wings are `ground.blocks`), the HEALING MACHINE on the gold ring, eight
+  DATA BANK columns; two rows of badge plinths (low, under the camera's line - a statue fountain on the runner hid
+  Wes), glass lamp posts along the runner, sunk glass pillars, Phenac's palms, benches. The
+  ARCHIVIST keeps the records; SERAPHINE stands by the machine while the entry is pending.
+* **The scene** (`fame_register`, a walk-in only while pending): the mainframe / machine shots, the party healed in the
+  machine, **p.fameRecord** (plus/league/LeagueFame, a PlusPanels panel): each POKeMON on the great screen in turn (its
+  summary model scanned in; name, level, species, OT; A moves on), then the team card; the entry is kept in the + store
+  (`league.fame_count`, `league.fame_<n>` = date + species / level / shiny / name; the last 40 kept). Then the run ends
+  (pending / door / e4_in / the beat flags cleared, the quest done), the **SAVE** question, **p.credits** (the roll from
+  `data/credits/roll.lua` - the owner may edit it - then the THANK-YOU cards from `data/credits/supporters.lua`, then the
+  last card; hold B / START / a finger skips it after the first full viewing, `league.credits_seen`), black, a fade, and
+  the warp to the **OUTSKIRT STAND** (`S1_out` entry 1).
+* **The records**: the machine's A and the ARCHIVIST (after the first entry), and the lobby's PC (`lb_pc_fame`, after the
+  title) open **p.fameView** (newest first; left / right pages; A / B closes).
+* **Rematches**: after the first title every member and the CHAMPION fight their `rematch` team (Lv 88-90 .. 92-95, held
+  items) with their own intro / after lines; the next win records a new HALL OF FAME entry.
+* **The 1-frame Wes vanish in the lobby** (by the west statue, ~1.5 s after entering): the room's LOADING PICTURE is
+  taken then (LoadPics.capture, the field drawn without Wes from a 40-degree shot); with ANTI-ALIASING = TAA that draw
+  became the temporal history, and the shot is near enough to the field camera that no camera cut was seen, so the next
+  frame blended a Wes-less picture over him. LoadPics now puts GfxPost's TAA history / last camera back after the
+  picture (league6).
+* **The LOBBY's planters** (user): four Phenac planters stood on the glass pillars' pedestals (lb_palm_1/2 9 u from
+  col7/8, lb_palm_5/6 19 u from col1/2) - moved into the line of the other palms at x +-28; the league6 test keeps every
+  planter 2 u clear of every pillar / statue plinth / the fountain.
+* Left for later: the roll's slow pans over the + journey's places (50.6) - the roll plays over a night backdrop; the
+  credits keep the room's music. Tests: `tests/colosseum_league6_test.lua`.
+
+### 50.10 Round 7 as built (league7): the credits tour and the credits music
+<!-- league7 -->
+* **The tour** (`plus/league/CreditsTour.lua`): behind the roll, slow camera pans over the journey's places - the
+  OUTSKIRT STAND, PHENAC, PYRITE, AGATE, Driftwood, Saltwind, Victory Road's spring, the League plaza, lobby, CHAMPION's
+  chamber and the HALL OF FAME (`CreditsTour.PLACES`, story order). Each place is the REAL room as the player's own game
+  rendered it: the LoadPics establishing picture (`colosseum_loadpics/` in the save folder, taken the first time a room is
+  up). Nothing is shipped. 10 s a place, 1.8 s cross-fades, alternate slow zoom in / out along four pan paths; a 0.38
+  dim plus a soft centre band keep the text readable on phone and desktop; the place's name bottom-left. Fewer than 4
+  listed places pictured -> other pictured rooms join; the HALL OF FAME is pictured on the spot when the roll starts if
+  it has no picture; no picture at all -> the old night sky. Only the current and next pictures are decoded.
+* **The music**: the room's music fades out (1 s), then the game's own ending song - the song the disc's staff roll
+  requests (`Round45Import` finds it by shape on the player's disc; no id in the code) - fades in over 2.5 s. When the
+  roll ends or is skipped it fades out over the black screen (1.6 s, `p.credits` waits for it) and stops, so the OUTSKIRT
+  STAND's own music starts clean after the warp. No ending song in the cache -> the room's music plays on as before.
+  Skip rules unchanged. Tests: `tests/colosseum_league7_test.lua`.
+
+## 51. Chapter I9 THE BRIGHTVEIN - Cipher's crystal mine (CPLUS-MINE, 2026-12-26, tag "-- cpmine2")
+
+<!-- cpmine2 -->
+A main-story chapter after EIN's lab (offered at disc flag 1117, read only; Lv 45-55). Cipher mines the LIGHT CRYSTALS of an
+old claim under R4 and refines them into SHADOW CRYSTALS that turn Pokemon into Shadow Pokemon. Told by ASSAYER DELL's letter and a
+RUI aura beat in the first town Wes enters after 1117 (`overlays/M1|M2|M3_out_i9.lua`, `quests/i9.lua` `told`). The way in:
+**R16 THE BRIGHTVEIN CUT** (`rooms/road_r16.lua`; mouth on R4's east canyon wall at z 5600 by `quests/r16.lua`'s roadMark,
+CLOSED before 1117; a fake survey checkpoint + RANGER ISOLA's camp with rest / save / Fly) -> the **CLAIM YARD** (headframe,
+adit, survey office; RUNNER PIK + the GATE CREW hold the adit key) -> **B1 OLD WORKINGS** (`i9_drifts`: the RUNAWAY CART
+puzzle - three points levers set by the ROUTE BOARD, the brake; a wrong route parks the cart, the right one breaks the
+barricade; the optional STRENGTH weight plate to the upper drift; a ROCK SMASH stope) -> **B1 HAULAGE DRIFT** (`i9_haulage`:
+dark - FLASH; the JUNCTION LAMPS order puzzle; ROCK SMASH rubble; the STRENGTH lift plate; MINER OLIN freed). The caves are
+winding drifts, forks, loops and dead-end finds cut by `mine/MineShapes.lua` (merged into `LegendShapeRooms`), density class
+`cave`. Trainers `trainers/i9.lua` (14 so far; 12 placed); Shadows sh169-sh175 in `shadow/roster.lua` (chapter I9), each species a
+Shadow nowhere else (the test + `dex/ShadowUnique` at run time). The reward is DELL's MASTER BALL (item 1, once, bag-full
+safe) at the dawn epilogue. B2 GLOWING GALLERIES, B3, the refinery, the boss REFINER-ADMIN CAIRN (arrested), the cart-ride
+escape and the Realgam gate (`i9.done` before the dome) follow in later rounds. Tests: `tests/colosseum_cpmine2_test.lua`.
+
+<!-- cpmine3 -->
+**MINE-3 (2026-12-26, "-- cpmine3"): the original mine kit + B2.** `tools/colosseum_plus/assets/make_library_models_i9.py` builds
+15 original pieces (`data/models/library_i9.lua`, catalog theme `brightvein`: ore cart loaded / empty, points lever, shoring set,
+miner's lantern, gold light crystals S / M / L, floor spire, harvested scar, prism mount, sunshaft lens, crystal seal dark / lit,
+Cipher harvest rig; each .glb < 64 KB) and they replace the borrowed stand-ins in the claim yard and B1 (the covered wagon, lamp
+stands as points levers, league shoring, the legends crystal); the yard floor got its pads / ruts / spoil and the bins' spur; R16's
+canyon is narrower and taller (half 170, wall 310) with a ledge for the tailings overlook. **B2 THE GLOWING GALLERIES**
+(`plus:i9_galleries`, dark: crystal pools / FLASH): the cage lift from B1 (`i9.b2_open`, A at the lift once the boulder is on the
+plate), THE PRISM ROAD (a sunshaft lens + four prism mounts, all askew, carrying the beam east-north-east-north-west into the SEAL's
+socket crystal: `i9.seal` opens the SEAL), the optional SINGING GROTTO behind a ROCK SMASH squeeze (four singing crystals woken
+faintest to loudest - a statue trial - drop a crystal wall: STAR PIECE + MOON STONE), MINER BETTE. **THE FAR GALLERY**
+(`plus:i9_gallery2`): THE RIG (STRENGTH: the empty ore cart onto the counterweight plate swings the parked harvest rig clear,
+`i9.rig`), THE FLOODED SEAM (SURF is required to reach the far bank; an islet holds a MAX REVIVE), the fossil seam behind a ROCK
+SMASH wall, TOMAS DELL and the B3 cage lift (its cable hangs slack until B3 exists). B2 trainers: KORVO (double, Shadow SHUPPET
+sh176), DUNN (Shadow LILEEP sh178), NIM, SABLE, BRANKO (double), MAEVE (Shadow ANORITH sh177) - 18 trainers in the mine so far.
+Test: `tests/colosseum_cpmine3_test.lua` (the prism road solved with GymMech14.trace, the gates and the seam really closing their
+ways, unique Shadows, the kit's files).
+
+<!-- cpmine4 -->
+**MINE-4 (2026-12-26, "-- cpmine4"): B3-B5, the end of the chapter.** Three more levels behind the far gallery's lift
+(`i9.b3_open`, once TOMAS is freed). **B3 THE DROWNED SEAM** (`rooms/i9_seam.lua`): two flooded drifts (GymMech14 tides) drained by
+a hand pump and two powered pumps (`i9.b3_gen`: restart the CIPHER generator), a cage crane over the chasm (stops spoil / chasm /
+siding from two desks), a SURF stope with a RARE CANDY islet, ROCK SMASH rubble, the freed miners REN and GUS at a rest cot;
+trainers FENN, ODA (Shadow CHINCHOU sh181), VARGA, SALL (Shadow KABUTO sh182), the DIVERS (double; the lift key). **B4 THE WORKS**
+(`rooms/i9_press.lua`, `rooms/i9_cradles.lua`): the INVERSION PRESS hall and the CRADLE HALL. THE SHUTDOWN is three steps in any
+order - stop the conveyor (past the PRESS CREW double), send both coolant junctions to the PRESS (valves thrown freely, a gauge
+shows the state), kill the override with a LIGHT / RADIANT lead or the SUNSHARD (from B2's sunshaft lens: the fallback) - then
+the cradles open (a CHIMECHO joins, once), CAIRN's ledger and the blast door down. Trainers NAX, VELL (Shadow DROWZEE sh183),
+ORIEL, GRAMM (Shadow PUPITAR sh184); CHEMIST ISOLDE explains the shutdown. **B5 THE HEARTVEIN** (`rooms/i9_heart.lua`): the
+HEARTSTONE in a ring of six emitters, WARDEN SKARN, then **REFINER-ADMIN CAIRN** - a double, Shadow METAGROSS (sh186, Lv 54) +
+Shadow VIBRAVA (sh185) with Claydol / Weezing / Aggron / Cradily: the chapter's hardest team. THE RELIGHT (A at the stone with Rui)
+-> the collapse -> the cart out (a text beat; MINE-5 makes it a short playable ride) -> the sunset arrest by DEPUTY RHEA in the claim
+yard -> the dawn: the LUMEN HEART (key, + row 0x7E80, `quests/i9k.lua`) and the MASTER BALL from DELL (once; a full bag -> DELL
+keeps it until you talk to him) -> `i9.done`. REALGAM's turn-back (`overlays/D4_out_cpcred1.lua`) now also holds until `i9.done`,
+and RUI names the mine. Side quests, each given only when you talk to the person who has it: SQ71 THE LOST SHIFT (OLIN, after
+he is freed: free the other four -> LEFTOVERS), SQ72 ASSAY SAMPLES (TOMAS: three samples B2 / B3 / B4 -> MOON STONE + SUN STONE),
+SQ73 LAMP OIL (BETTE: the generator's fuel drums -> SOOTHE BELL). 30 trainers in the mine. Models (`make_library_models_i9b.py`,
+nine glbs < 64 KB): the press, conveyor, vat, cradle, emitter, heartstone (violet / gold), shadow crystal clusters. Test:
+`tests/colosseum_cpmine4_test.lua`.
+
+<!-- cpmine5 -->
+**MINE-5 (2026-12-27, "-- cpmine5"): THE SLUICE CROSSING - no HM on the mine's way on.** USER: "Surf crossing replaced
+with a puzzle" / "Boulders to make a bridge and watergate puzzles". The mine opens at disc flag 1117 with no badge condition and
+the disc story never forces a C+ gym, so a player can stand in it with **0 badges**: every HM gate on the main path went.
+B2's FLOODED SEAM (was SURF) is now deep water walled off (`ground.blocks`) but for an old TRENCH (a 3-cell crevice) under it.
+A SLUICE GATE (a wheel on each bank: a GymMech14 `pump` with `pair = "cw_bay"`) sends the water one way or the other - seam LOW
+(wading depth, 6 u, over the trench) floods the SPILL BAY; seam HIGH drains the bay. Two loose boulders sit in the bay, one on
+the shore; all three are `free` (rolled by hand - `HmObstacles.pressA` pushes a `free` boulder without STRENGTH). The way:
+sink the shore boulder into the first cell (any level), drain the bay, roll both bay boulders OUT onto the shore, turn the
+wheel back (seam LOW, bay floods), roll them along the trench - each sinks into the next cell - and wade the causeway of
+crowns to the lift. Fills are saved (Strength34 vars); every visit starts flooded (one wheel turn on either bank); A on a
+jammed boulder or leaving the room puts the loose ones back. B2's rig cart and B1's incline boulder are `free` too.
+HM gates left in the mine are all optional: B1 the handcar stair (STRENGTH, GRAFF + a find) and the caved stope (ROCK
+SMASH), B2 the singing grotto (ROCK SMASH) and the fossil seam (ROCK SMASH, MAEVE), B3 the stope islet (SURF); the dark
+levels want FLASH but are walkable without it. The Realgam turn-back and `cpcred1.realgam_gate` agree: the gate holds while
+LQ18 or the mine is open. Test: `tests/colosseum_cpmine5_test.lua` (a lattice solver over the real cave + push rules; a
+sweep of every state it meets - from each an escape is still reachable: the south shore or the reset; every saved fill
+set solves again; suite run capped at 4000 states / 6 s; `CPMINE5_FULL=1` = the WHOLE space since MINE-6 (canonical boulder
+sets: the three boulders are alike), 114,092 states in ~100 s, 63 dead-ends (boulders jammed together), each with an escape to
+the south shore or the reset, 0 trapped). Engine fix found in the real app: Strength34's decoration actors (a filled
+cell's crown, pits, marks) had radius 0, and field/Move33 pushes Wes off a radius-0 actor by his own radius, so he stuck
+dead on a causeway's centre line; they are radius -4 now (never push).
+
+**MINE-6 (2026-12-27, "-- cpmine6"): the HM table up to Realgam.** Every room of I1-I9, the wreck, E13 and E14 reaches all its
+required doors / people / finds with NO HM; the extras that wait are optional: I8's LOADER GRUSK + miner's tin (STRENGTH, behind
+the ore line boulders; I8 gates nothing - no condition reads i8.done; its stage-4 label is only the STAGES table's), B1 GRAFF,
+B2 NIM + the chime tablet, E14's mouth to the post-credits R14. The Realgam chain already needs badge 2 (E13's early offer),
+so STRENGTH is the most a pre-Realgam extra asks; SURF never. Test: `tests/colosseum_cpmine6_test.lua`.
+
+**MINE-7 (2026-12-27, "-- cpmine7"): THE ESCAPE, the LUMEN HEART, B5's trainers.** The collapse's text beat is now the short
+playable cart ride the user chose: after the relight the script warps to `plus:i9_escape` (a ride-only serpentine rail drift,
+`mine/MineShapes`, ~2300 u) and `mine/MineCart7` (`p.mineCart()`, one line in PlusScript) runs it: Wes and Rui in the empty
+cart, CAIRN in his laden cart ahead (pulling away at the end), a chase camera, LEFT / RIGHT (keys, pad, the touch stick via
+`F:readMove`) leans between the twin tracks, seven falling rocks land on one track ahead. A hit only shakes the cart and slows
+it (never below MIN_SPEED); there is no fail state and a 45 s cap backs it up, so every ride reaches the portal (~19 s). Then the
+claim yard, the arrest, the dawn and the MASTER BALL as before (the old text beat is the fallback). The LUMEN HEART now does what
+plan 3.6 says: Glow awards x1.2 (`LightField.give`) and a party Shadow's heart-counter drops x1.25 (`LightField.boostHearts`).
+B5 had two trainers; ILSE, VOSS and the SIDING GUARDS (a double) bring it to five - 33 in the mine, 16 Shadows, all unique.
+Build-right (offline): B5's STAR PIECE find sat inside the west chamber's crystal / wall (unreachable) - moved to -158,206; the
+heart and the escape scan clean; the remaining sweep rows are the shared cave camera's "c SOUTH" wall heights (LEGENDS rule).
+Real app (SPEED 1, harness aids logged): the whole B3 -> B5 path, CAIRN, the relight, the ride (18 s, real LEFT / RIGHT keys),
+the arrest, the dawn, the LUMEN HEART + the MASTER BALL, i9 done. Test: `tests/colosseum_cpmine7_test.lua`.
+
+## 52. Chapter SV Skyfall - rebuilding the AERIE (CPLUS-SALVAGE, 2026-12-26, tag "-- cpsalv2")
+
+The user asked for a main mission at the wreck, mid-game, about recovering parts to rebuild the ship. The plan
+(`scratch_claude/cplus/salv1/SALVAGE_PLAN.md`) was approved with these choices:
+- It opens after THE AERIE WRECK (`cpwreck.done`) and the Under (disc flag 1086, read only).
+- It must be finished before Realgam's domes. SALVAGE-4 adds the D4 turn-back line, after MINE-4.
+- The camp keeps the ship. There is no hijack. At FIRST LIGHT the board's RECLAMATION UNIT attacks the camp, and Wes repels
+  it in a STRAKE + SORREL double battle.
+- The rebuilt ship stays at SKYFALL CAMP as a boardable hub with a FLY service, proposed for SALVAGE-4.
+- DR. ISCA leads the camp. After the game she moves to Rimewatch.
+- The Aerie II, Rimewatch and the montage are unchanged.
+
+`quests/salv.lua` (main, chapter "SV"), text `salv`, trainers `salv`, encounters `dex_salv`.
+
+**The call.** ISCA's call comes over the P*DA in the first town Wes stands in once the chapter's conditions hold
+(`overlays/M1|M2|M3_out_salv.lua` -> `salv.told`).
+
+**R15's mouth.** A LegendRoad roadMark on R15's west side at z 6450 leads to the camp. The key `salv:to_salv_camp` is
+reserved on R15 in LegendEntries.
+
+**SKYFALL CAMP** (`plus:salv_camp`, a canyon hollow with the AERIE's rotor ring on the skyline) has:
+- DR. ISCA
+- CHIEF RIGGER ANSO, who fits the parts
+- TECH LIRA, who gives puzzle hints
+- GRAN TULLY, for rest and save
+- KIT and THE PARTS BOARD, which shows fitted / at camp / lead / unknown for each of the six parts
+- SCRAPKING JUDD's stall, once he is beaten
+
+K1 SKYFALL is a SceneCam cutscene in the intro's anime style. It plays on arrival.
+
+**THE DRY DOCK.** The AERIE's lens-hull sits in a cradle at one shared origin. Each part adds its own model group, shown by
+the part's `salv.fit_*` flag, so the parts can be fitted in any order. Plating adds fresh plates plus the full scaffold.
+Fins add three fins plus a walkway. Each slot on the board has a green lamp. All the models are original, in the
+`salvage` theme (`tools/colosseum_plus/assets/make_library_models_salv.py`, `data/models/library_salv.lua`; 21 glb files,
+each under 64 KB).
+
+**THE LONG FURROW** (cave-cut, `salv/SalvShapes.lua`):
+- **The TRENCH** (`plus:salv_trench`):
+  - From THE FORK, east leads to the WINCH BAY. T1 THE WINCH: two STRENGTH counterweight boulders go into two cages
+    (switch plates -> `salv.cw_w`, `salv.cw_e`), then the winch lifts the fallen rib off the HULL PLATING. With one
+    cage filled, the rib rocks back. A reset lever reloads the bay.
+  - The middle way is THE STORM CHANNEL. T2 is a timed sandstorm gust: HmGym11 `fan` + `period` / `burst` /
+    `housing=false` / `tint="sand"` / `lee` boxes. Wes crosses during the lull, between half-buried hull-plate
+    shelters. The channel calms once the fins are home.
+  - THE CLINKER SQUEEZE (ROCK SMASH) leads north.
+  - West, a looter's cut loops round a rock island to a glass plug (ROCK SMASH) with a RARE CANDY behind it.
+- **The GLASS NARROWS** (`plus:salv_narrows`) is a fulgurite field with four switchback legs:
+  - a ROCK SMASH glass plug
+  - a hidden side cave
+  - SCRAPKING JUDD at the Roost's foot
+- **The IRON ROOST** (`plus:salv_roost`): R1 THE THREE FINS. Each fin worked loose starts a wild SKARMORY battle; the last
+  one brings the flock leader (Lv 48). A fled or lost battle leaves the fin wedged to try again.
+
+**Trainers** (Lv 45-48, 4-6 POKeMON with full sets): NIB & MOSS (double), SKIV, TEMPE, CUTTER RANE (Shadow PRIMEAPE
+sh202), SURVEYOR DOYLE, SCRAPKING JUDD (Shadow VIGOROTH sh201). Shadow ids from sh201 up are SKYFALL's, and each is a
+species that is a Shadow nowhere else in the game: the + roster, legendaries, starters, and the disc's 48 rows read from a
+cache.
+
+**Rewards so far:** MAX REVIVE (plating), PP UP (fins). The AERIE PASS, reworked as the camp / ship pass, comes in SALVAGE-4.
+There is no second MASTER BALL.
+
+**Still to come:**
+- SALVAGE-3: the HUMMING HOLLOW (cells), K2 NIGHT RAID, the RECLAMATION DEPOT (nav + capsule), Shadows sh203+.
+- SALVAGE-4: the UNDERHULL (core), K3-K5, the ship hub, Realgam's line.
+
+**Test:** `tests/colosseum_cpsalv2_test.lua`. Set `CPSALV_DISC=<cache>/colosseum` to add the disc's own Shadow rows.
+
+### 52.1 SALVAGE-3 polish pass: the dock is the cutscene AERIE (2026-12-27, tag "-- cpsalv3")
+USER: "Skyfall needs a lot more polish as well no low poly models" + "It should look like our crashed ship from the cutscene".
+The dry dock now holds a RIM SECTOR of THE AERIE built from the cutscene ship's own shapes and colours (intro/CpiSet `M.aerie`:
+white lens shell squashed 0.2, gunmetal belly 0.34, pearl rim band, gold rim / panel rings, gold window slots, red / cyan running
+lights, pylon + rotor ring, R 260 at 0.75; ~196 u chord, ~105 u tall on its cradle). `tools/colosseum_plus/assets/
+make_library_models_salv3.py` makes 31 `*_cps3` models (big dock pieces split into west `a` / east `b` halves; each < 64 KB and
+<= 1500 tris): the hull, trim, lights, crash damage (hidden once the plating is fitted), break-face ribs + hanging cables, a
+cradle fitted to the belly, the start and full curved scaffolds, and SIX rebuild stages on that ship (plating, the rim pylon +
+belly fins, the cell bay + lit running lights + generator, the sensor mast + dish, the stasis ring, the rotor ring segment).
+Camp kit: work lights, bench + welder, strapped crates, drums, a tarp, lantern strings. Cave kit (trench / narrows / roost
+dressing): strata ledges, fulgurite crystal clusters, sand drifts, Skarmory nests of Aerie plates, scrap piles. Catalog
+`salvage.*` dock ids now point at the cps3 pieces. SURVEYOR TEMPE moved to the bay's mouth (215,-50 f 0): her old spot stood in
+the east counterweight boulder's push lane, so A beside her pushed the boulder. Phone proxy P95 (low, cap MAX): camp 8.0 ms
+(start) / 13.9 ms (all six stages - LOD still needed), trench 7.5, narrows 8.7, roost 7.1.
+**Test:** `tests/colosseum_cpsalv3_test.lua`.
+
+### 52.2 SALVAGE-3B: the dock draws THE CUTSCENES' OWN AERIE; the crater with the crash hole (2026-12-27, tag "-- cpsalv3b")
+USER: "The ship in skyfall should use our same model it looks too different", "for the room with the saucer ship make it have
+an opening in the roof so it looks like it can get out with god rays coming down", "Keep skyfall camp make it more like a
+mountain your climbing I guess". `src/colosseum/plus/salv/SalvAerie.lua` (hooked from hm/HmGround tick + draw3d) builds the
+ship with `intro/CpiSet.aerie(low)` - the same function and meshes the opening cinematic draws, by require (no copy, no glb) -
+and draws it with the intro's lit shader at k 0.75 (R 260 -> 195 u) on the cps3 cradle (lens centre 0, 70, -335). The salvage
+story is overlays on that exact mesh, each by its `salv.fit_*` flag: crash damage until the plating (scorch fans, a torn breach
+with the frame showing, punched holes, buckled plates, sooted rim band, belly streaks), the three stabilizer fins, the running lights
+on (cells), the glass dome back (nav; before: its bare frame), the inner ring (capsule), the outer rotor ring turning as in the
+intro + full engine glow (core). The SALVAGE-3 rim-sector props are no longer placed (files kept). SKYFALL CAMP stays an open
+shelf on the mountain; north of it the ship rests in a CRATER CHAMBER inside the mountain: layered rock walls with ledges and
+relief leaning in to an overhang (R 380 -> hole 268, H 320), a rock arch over the mouth to the camp, the crash hole straight
+over the lens (wider than the rotor ring's 252 u sweep), sky in the hole, seven god rays (crossed additive sheets along the
+sun, breathing) with dust motes and sand off the rim; phone (low preset): the intro's low ship, three rays, no particles. The
+field camera stays under the arch (294 u), so the roof never covers the camp. Collision: strips over the lens's footprint and
+outside the crater's walkable circle (written out in the room file; equal to `SalvAerie.blocks`). K1 / the fit vignettes aim at
+points on the ship (quests/salv.lua SPOT).
+**Test:** `tests/colosseum_cpsalv3b_test.lua`.
+
+### QUEST FLOW 1 (2026-12-27, -- cpqflow1): every quest is given, MAIN / SIDE apart, the tracked quest on the map
+
+User (verbatim): "Make sure quests are given when the story calls for them by email as well, or when a person talks to the npc
+that has the side quest etc" / "In a journal separate main quests and side quests" / "If tracking a quest show it on the travel
+map highlighted in the area your supposed to go".
+**Givers.** An audit of all 213 quest records (186 real quests + 27 stepless namespace containers) found 30 quests that began
+with nobody telling Wes (a room-entry trigger, an item, a story flag, code). Each now gets a P*DA mail at its story moment (its
+`offer`): `plus/ux/QuestGivers.lua` ANNOUNCE (text `data/text/en/qflow1.lua`), delivered by PlusMail, never once the quest is
+done. Four quests are given by a person speaking at their trigger (JORY x2, CELEBI) or the LIGHT request board (TALK_TRIGGER).
+**Heard.** An unstarted quest is listed in the journal (and marked on the map) only once given: a mail of it arrived or Wes
+talked to a person linked to it (PlusField:startNpc -> QuestGivers.noteTalk, var `plus.heard_<quest>`).
+**Journal.** MAIN amber / SIDE sky blue: tab labels with counts ("MAIN 12/40"), a header band, tinted rows; gyms 1-8 moved to
+MAIN (the League needs all eight badges); every quest with steps must name its type (test).
+**Map.** `plus/ux/QuestDest.lua`: the tracked quest's next step (first unticked flag) -> its place (`where`, else `dest`, else
+the quest's `where`; NOPLACE quests show a hint) -> the world map area through the door graph (a + room's `base` is only its
+geometry host; scripted-ride rooms anchor to their way in). PlusMap draws a pulsing ring + glow in the quest's colour, a
+callout (MAIN/SIDE + title, place, step) and lights the road between its two end places for road steps; on the FLY / FAST
+TRAVEL map and the P*DA map alike.
+**Test:** `tests/colosseum_cpqflow1_test.lua`.
+
+## CPLUS-PLACES-1: the cutscene places are walkable - THE THREE CROWNS (2026-12-27, tag `-- cpplaces1`)
+USER: "make sure the places in the cutscenes we made are accessible". Every place in the intro and the post-credits montage was
+checked against a room the player can walk (table in the kit NOTES, scratch_claude/cplus/places1): the montage's legendary
+places are the LQ01-LQ16 capture rooms (plus E12's summit), THE MANIFEST is the AERIE II's hold / deck, the AERIE's crash is the
+wreck and Skyfall. Two montage / intro places had no room: the birds' THREE CROWNS (built here) and the intro beasts' lands
+(THE STORMPLAIN / THE ASHEN STEPPE / THE MIRRORLAKE - next round). Mew above the clouds and the flying AERIE are sky, not places.
+Mew's and Mewtwo's gems were already in (HOMECOMING-1: GENE GEM at `plus:e13_vault`, PSYCHE GEM at `plus:e14_heart`).
+**THE THREE CROWNS** (`plus:three_crowns`): three summits round one saddle in the montage's sweep order - THE RIMEFROST CROWN
+(west, y 40: snow-capped perch, ice crystal clusters, drifts, a frozen tarn, falling snow), THE THUNDERHEAD CROWN (middle, y 64:
+the bird's crag, the lattice lightning mast, storm-rock spikes, rain and lightning), THE EMBER CROWN (east, y 40: crag, obsidian
+blades, a smoking vent, embers). Each crown keeps the hunters' CAPTURE SITE (sled / generator / tent, floodlights, crates) with a
+record (A: the capture log + what the bird left: NEVERMELTICE / MAGNET / CHARCOAL) and a hidden find. The set pieces are the
+montage's own models (`assets/catalog/crowns.lua` wraps library_cpworld3/4 + the intro's hunter gunship as the drop skiff; an
+original model ignores catalog / prop `scale`, so `data/models/library_cpplaces1.lua` registers the same .glb files again at room
+size; a prop's `scale` there sizes only its collision). Summit backdrop (umbral/E12Summit). Phone (LOW preset, V-sync and JIT
+off): draw p95 ~12-13 ms, the same cost as the shipped LQ01 trail (11.3 ms; the LegendLook weather), E12's crown 7.0 ms.
+**Giver / way in.** Side quest `crowns` "The Three Crowns" (chapter W): NAVIGATOR KIT's mail once the AERIE II's research deck is
+safe (`cpaerie2.done`) and KIT herself on the deck (`a2_kit` talks through `crowns.talk_kit`; before that, her old line). She
+flies Wes out on the drop skiff (scripted ride, `p.warp`); the skiff's pilot RENN flies him back to the deck (never stuck).
+Arrival plays a west-to-east SceneCam sweep over the three crowns. Steps: fly out, then each crown's record; done after all
+three. Gems and homecomings stay at the birds' Orre rooms (lq01-03). Travel map: QuestDest ANCHOR three_crowns -> the ice road.
+**Test:** `tests/colosseum_cpplaces1_test.lua`.
+
+## CPLUS-PLACES-2: THE ROAMING LANDS + the crowns' night storm + GPU weather (2026-12-27, tag `-- cpplaces2`)
+The intro's beast lands are walkable: **THE STORMPLAIN** (`plus:rl_stormplain`, RAIKOU: grass plain, ring of standing stones,
+wind-bent broadleaves, the knoll with the hunters' lattice mast; rain + lightning), **THE ASHEN STEPPE** (`plus:rl_ashen`,
+ENTEI: ash flats, the old wall line, charred trees, obsidian, smoking vents, the shelf with the scorched tent; embers) and
+**THE MIRRORLAKE** (`plus:rl_mirrorlake`, SUICUNE: an animated lake with THE STONE IN THE SPRING, pines, reeds; the north shore's
+frozen capture site, reached round the water). Models: the montage kits again at room size (`data/models/library_cpplaces2.lua`,
+`assets/catalog/beastlands.lua`; no new .glb). SIDE quest **"The Roaming Lands"** (`quests/roamlands.lua`): KIT's mail + KIT
+on the AERIE II deck once Wes has flown the skiff once (`crowns.arrived`); KIT's and RENN's skiff menus (`quests/crowns.lua`)
+fly to the crowns, any land or the deck - RENN waits at every landing, so nobody is stranded. Each land has a capture-site
+record (THUNDERSTONE / FIRE STONE / WATER STONE), two finds and a FLY-only world-map marker (`townMap`, `visitedIf`).
+THE THREE CROWNS now read as the montage's night storm (dark sky / fog / grade; `look.zones` in LegendLook eases a darker
+grade in on the THUNDERHEAD), the storm / fire perches are recoloured copies (`tools/colosseum_plus/assets/make_perch_tints_cpp2.py`)
+and it has its own FLY marker. Weather cost: LegendLook's snow / rain / embers now run on the GPU (`legends/WeatherGpu.lua`:
+one static mesh per kind, the vertex shader moves the particles; CPU fallback with `LegendLook.GPU = false` or `WEATHERGPU=0`).
+**Test:** `tests/colosseum_cpplaces2_test.lua`.
+
+## CPLUS-BAG-1: the BAG UPGRADES (2026-12-27, tag `-- cpbag1`)
+User 2026-12-27: "Make the pokemon bag upgradable with resources from the crafting menu". Code: `plus/bag/BagUpgrade.lua`
+(hooks: PlusBoot newSession's `-- cpbag1` line = install; OutpostData's `-- cpbag1` line = the recipes).
+**The bag.** The port's field bag is FieldShop's `st.bag` (`{ [item id] = count }`, the port's own field-state file - the
+disc's GCI save block is never written); before this round it never filled. In a COLOSSEUM+ run each pocket holds a number
+of item KINDS (a kind already held always stacks; stacks stay uncapped as before): the disc save's pocket sizes to start -
+ITEMS 20, POKe BALLS 16, TMs 64, BERRIES 46. KEY ITEMS and COLOGNES are never capped (story items always fit). Vanilla
+Colosseum is unchanged (no cap outside a + run).
+**Full pocket.** Nothing is lost: a new kind into a full pocket goes to the PC's item box (FieldShop17 `st.pcItems`) with a
+toast "ITEMS POCKET FULL (20/20): X IS IN THE PC" - script gifts (`p.giveItem`, so the I9 MASTER BALL too), disc natives
+119 / 219, treasure boxes, held items taken back. A mart refuses a new kind ("The ITEMS pocket is full (20/20). A BAG UPGRADE
+(WORKBENCH) makes room."); a PC withdrawal leaves it in the PC with a note. `p.giveItem` keeps returning true, so a script's
+own `bag_full` branch is no longer reached (the item is in the PC instead).
+**The upgrades** (OUTPOST menu, CRAFT tab, chip BAG; made at a WORKBENCH; each needs the one before; out `u:bag1..5`):
+
+| tier | look | BUILDER LV | ITEMS / BALLS / BERRIES | cost |
+| --- | --- | --- | --- | --- |
+| I | CANVAS PACK | 3 | 30 / 20 / 50 | SCRUB FIBRE 12, ROPE 4, TIMBER 6 |
+| II | FIELD PACK | 7 | 40 / 24 / 55 | PLANK 12, ROPE 8, IRON BAR 6 |
+| III | EXPLORER PACK | 12 | 55 / 28 / 60 | IRON BAR 10, ROPE 10, GLASS 4, PLANK 8 |
+| IV | RANGER PACK | 20 | 75 / 34 / 65 | STEEL 12, ROPE 12, DIAMOND 4, GLASS 6 |
+| V | MASTER PACK | 28 | 100 / 40 / 70 | STEEL 16, ROPE 12, EMERALD 6, STARSHARD 3 |
+
+TMs stay 64 (all 50 TMs + 8 HMs fit). A BLUEPRINT TOKEN can open one early (UNLOCK tab) like any recipe.
+**Save.** The tier is the + var `bagup.tier` (an old save = 0 = the disc sizes; it only goes up; the outpost record is not
+touched - OutpostState.clean drops unknown keys). Online / trades are unaffected (they carry POKeMON, not the bag).
+**UI.** The bag window shows "12/20" right of the pocket's name (red when full; FieldBag17's title on the game's window); the
+OUTPOST BAG tab starts with a POKeMON BAG card (a backpack drawn in the tier's colour with I-V pips, the pocket fills, the
+next tier); crafting toasts the new sizes.
+**Giver.** RONA, the Pyrite outfitter, writes a P*DA mail (quest `bagup`, mail only) at BUILDER LEVEL 3 (an old save already
+past it: at the next session) or the first time a pocket overflows into the PC.
+**Test:** `tests/colosseum_cpbag1_test.lua`.
+
+## CPLUS-DOORS-1: the + buildings' doors really open (2026-12-28, tag `-- cpdoor1`)
+
+User: "the doors to our original buildings need to open and close and not have objects behind the doors etc so it looks like
+theyre actually opening"; later "doors look like theyre visible through walls".
+
+* **`polish/DoorHall`** (hooked by hm/HmDoor, PlusField's door pass and one draw line before Wes in field/Field, hm/HmGround,
+  road/RoadPatch): every door with a panel (`look`) shows a lit hall through its opening, in the wall and floor pictures of the
+  room it leads to (`ground.dress`, by reference). ONE pass with the ordinary depth test: never a pass that clears or ignores
+  depth (the first version did; doors showed through canopies and walls). `CPLUS_DOORHALL=0` = everything as before.
+* **Kit buildings have a real hole** (assets/BuildKit shell `door.hole`, set by assets/Buildings): band, wall and pilaster strips
+  are cut at the doorway, a dark box stands behind. In a room's solid wall the hall is a picture in the doorway, the leaf before it.
+* **Leaves.** The game's panels stay where they read as doors; the clear glass pane (M4_out/2) and the two that never move
+  (D1_out/2, /3) wear `lib_leaf_steel_cpd1`, the League `lib_leaf_bronze_cpd1`, the wreck a hinged plank. Every leaf folds up at its
+  own jamb: none leaves its opening. A panel seen from behind (a south door by the camera) stays the clear pane. `look.w / h`
+  (opening), `look.hall = false`, `look.leaf` override.
+* **Wes** walks over the threshold before the room changes, comes out of the open door, and it shuts behind him.
+* **Road buildings** had no visible door at all: their panel's place was never turned into world units (road/RoadFrame).
+* **Outpost house kits** (`outpost/OutpostDoorHall1`): the painted front doors are real leaves now, own and visited bases.
+* **Check:** `buildright/doors.lua` (BR_AUDITS `doors`, graded from doors.tsv): OPENING, PERSON, LEAF, HIDDEN (a door must not draw
+  with a wall between it and the camera, shut and open). Test `tests/colosseum_cpdoor1_test.lua`.
+
+## CPLUS-FLOORTEX-1: grounds that no longer read as repeating squares (2026-12-29, tag `-- cpfloor1`)
+
+User: "audit all original area floor textures for textures that dont blend well and look like theyre repeating squares of the
+texture".
+
+* **Cause.** An assembled room laid one crop of a disc atlas once per 20 - 64 u tile (hm/HmDress): the crop's edges do not meet,
+  and every tile shows the same stains.
+* **`polish/FloorTex1`** (switch `ON`; `ground.floorTex = false` opts a room out), the last step of `HmGround.dressParts`: ground
+  triangles wear a sheet baked on the GPU when the room loads (3 - 15 ms each, nothing per frame), kept in the room's TexCache.
+  "mix" pictures (sand, rock, grass, concrete) are pieced together from overlapping, flipped, slightly turned pieces and laid by
+  world position with the repeat wrap; "keep" pictures (straight joints found, or listed in `PICTURES`) stay whole tiles, their
+  crop edges blended and wide stains evened. A broad soft shade in the vertex colours on both. Sheets: 2048 at most, 1024 on phones.
+* **Straight cuts** (`FloorTex1.build`): terrain paths, blobs and plates up to 1.2 u high of a "mix" picture are soft grounds with
+  an uneven outline. Tiled paving keeps its edge. The records and the collision are unchanged.
+* **Check:** `buildright/floor.lua` (`--audits floor`; no warp; BR_ROOMS=all, FL_OFF=1, FL_SHEETS=1) -> floor.tsv, score 5 .. 1;
+  1 or 2 fails. Test `tests/colosseum_floor1_test.lua`. A new room passes by itself: list a picture in `PICTURES` only when the
+  joint rule reads it wrongly.
+
+## CPLUS-MAPS-1: open runners, shut doors, less filler (2026-12-29, tag `-- cpmap1`)
+
+User: "all of the maps and areas in the game are revamped to fit the game as well without being too cluttered". This overrides the
+density numbers of section 22 where they ask for filler: **open ground, clear sight lines, one landmark** beat strewn props.
+
+* **Shut doors** (`hm/HmDoor` `M.keepsShut`): a gated door of an assembled room that wears our bronze / steel leaves stands shut and
+  solid while its `when` does not hold (it used to be an empty black doorway). Opt out: `look.gone = true`. The Glass Labyrinth keeps
+  its own still panes.
+* **Reflective floors** (`polish/GlossFloor1`): mirror images in batches, only what the camera can see, 200 u round the look point
+  (`gloss.reach` overrides), no mirror image for banners high on a wall; the last pass asks only props with a translucent part.
+* **`realgam2.glass_pillar`** carries its reflection in its lower half: y = floor - 27.5 x scale, always. In caves use
+  `legends.crystal_cluster`, never this pillar.
+* **`polish/Declutter1`**: the filler of the listed rooms thinned when the content loads (off the trails, gathered at the foot of real
+  things, `keep` / `same` / `any`; `over` = leaves hung over a forest; `drop` / `move` by id). Rocks beside a quest thing, find, trigger
+  or obstacle stay. Add a room there instead of editing generated room files.
+* Halls and lobbies: nothing solid within 14 u of the line door -> door (`tests/colosseum_cpmap1_test.lua`).
+
+## CPLUS-TRAINERCULL-1: the trainer met is the trainer fought; see-through from outside (2026-12-29, tag `-- cptc1`)
+
+* **The field person decides the battle model** (`polish/TrainerLook1`, last step of `PlusContent.load`): `PAIR` = the 71 field characters
+  (`npc.char`) with a battle model of the same person. For a new trainer pick a char of `PAIR`; `model` in data/trainers only counts for
+  a trainer nobody meets. `CHAR` changes the field person, `WHO` links an npc neither the name nor the speaker finds, `SAME` another
+  place of the same person. `tests/colosseum_tc1_test.lua` fails on any mismatch.
+* **`polish/OneSide1`**: an assembled room's walls, rock and overhangs are drawn from the side their normals show. A builder's normals
+  must point into the room (walls) or out of the solid (rocks). Keep a part two-sided with `twoSided = true`, a room with
+  `ground.oneSide = false`.
+* **`polish/CutAway1`**: while a solid hides Wes from the camera, a hole round him opens in what is nearer than he is (rooms, roads, the
+  disc's rooms in a Heart of Orre session; never in plain Colosseum or XD). People and leaves are not cut.

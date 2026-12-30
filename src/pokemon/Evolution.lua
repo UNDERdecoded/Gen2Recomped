@@ -23,7 +23,8 @@ Evolution.METHODS = {
   -- methods usable for installed caches as well as fresh imports.
   level = {
     check = function(game, mon, evo, trigger)
-      return trigger.kind == "levelup" and not Evolution.holdsEverstone(game, mon)
+      -- coordfix bwevo: the DS games' own Everstone test (Black / White's item records name no hold effect)
+      return trigger.kind == "levelup" and not require("src.pokemon.Gen45Evolution").everstoneBlocks(game, mon)
         and mon.level >= (tonumber(evo.param) or 0)
     end,
     describe = function(evo) return Strings("Level %d", evo.param or 0) end,
@@ -387,7 +388,9 @@ function Evolution.pendingFor(game, mon, trigger)
     local method = methods[evo.method] or (type(evo.method) == "number"
       and require("src.core.GameVersion").isAdventureRed() and methods["AR_" .. evo.method])
     -- Black / White carry the method as a number (Gen45Evolution.nameOf)
-    if method == nil and type(evo.method) == "number" then
+    -- coordfix bwevo: `not method`, not `== nil`: outside Adventure Red the line above leaves FALSE, and no
+    -- Black / White Pokemon evolved by level, friendship or trade (Ducklett, Joltik and every other)
+    if not method and type(evo.method) == "number" then
       local name = require("src.pokemon.Gen45Evolution").nameOf(evo.method)
       method = name and methods[name]
     end

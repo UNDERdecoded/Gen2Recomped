@@ -423,7 +423,9 @@ L.ALIASES = {
   -- `C4 0061 0011 0032 0019 0000`: tile (17, 25), 50 units up). The height
   -- is the arrival's; the map's own ground takes it here
   [0x0C4] = { "warp", "wwwww", { 1, 1, 2, 4, 5 } },
-  -- the lift round it: 0x1B6 starts it, 0x192 <n> runs it
+  -- the lift round it: 0x1B6 the fade out before the warp (0x1B5 the fade
+  -- in after one; 0x1B1 waits), 0x192 <n> the lobby car's ride -- played by
+  -- op from the `noop` row (src/script/Gen5GymFxCommands.lua; -- bwlifts1)
   [0x1B6] = { "noop", "" }, [0x192] = { "noop", "w" },
   -- 0x021 <entry>: THE SCRIPT TO RUN WHEN THE NEXT WARP LANDS -- entry n of
   -- the destination zone's own file.  All 43 uses stand right before a warp
@@ -493,7 +495,8 @@ L.ALIASES = {
   [0x156] = { "bwgameclear", "w" },
   -- Clay's lifts: 0x190 <lift> moves lift n to its other height (the panel
   -- script flips the lift's flag 0x0A + n after), carrying the player when
-  -- standing on it (Gen5DriftveilGym); 0x191 <n> / 0x1B5 the arrival lift
+  -- standing on it (Gen5DriftveilGym); 0x191 <n> the arrival lift's ride to
+  -- and from the lobby (by op, Gen5GymFxCommands; -- bwlifts1), 0x1B5 a fade in
   [0x190] = { "bwliftmove", "w" }, [0x191] = { "noop", "w" }, [0x1B5] = { "noop", "" },
   -- 0x1EB <index, x, y, z>: four var-or-values into a save-block slot
   -- (0x02162708) -- Chargestone's mouth stores (107, 1, 337) there while

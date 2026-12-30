@@ -82,7 +82,9 @@ function F.presence()
     joinable = okO and open ~= nil
   end
   local out = { game = p and p.label or "Launcher", world = S.world, joinable = joinable or nil }
+  if not out.world and okD and p and Dc.place then local okW, w = pcall(Dc.place, "friends"); if okW and type(w) == "string" then out.world = w:sub(1, 40) end end -- onlplaces1: friends see "<game> - <place>" (the game's own name; nil when a privacy mode hides it)
   pcall(function() require("src.online.accounts.Social").presenceExtra(out) end) -- priv1: MY GAME access + the join secret (not when PRIVATE)
+  do local okH, hide = pcall(function() return not require("src.online.PlaceNames").showLocation() end); if okH and hide then out.world, out.loc = nil, false end end -- onlmods5: SHOW MY LOCATION off -> no place, and the hub is told to drop any (AccountSocial.poll)
   return out
 end
 

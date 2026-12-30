@@ -56,6 +56,7 @@ return {
     },
   },
   look = {
+    rails = { { 0, 200, 0, -296, gauge = 10 } }, railTex = RAIL, -- cprail1: steel rails the whole line, over the pit too (the painted strips lay flat in the planks)
     pools = { { 0, 170, 30, c = { 1.0, 0.8, 0.5 }, a = 0.3 }, { 40, 60, 30, c = { 1.0, 0.8, 0.5 }, a = 0.26 }, { -90, -36, 26, c = { 1.0, 0.8, 0.5 }, a = 0.24 },
       { 0, -150, 34, c = { 0.55, 0.5, 0.75 }, a = 0.22 }, { 60, -210, 30, c = { 1.0, 0.8, 0.5 }, a = 0.26 } },
     dust = { rate = 10, x0 = -160, z0 = -300, x1 = 160, z1 = 220, h = 26, c = { 1.0, 0.85, 0.6 }, a = 0.36, wind = 2 },
@@ -86,8 +87,8 @@ return {
     { id = "ol_barrels", piece = "pyrite.barrel_group", x = 66, y = 0, z = 92, f = 0, solid = false },
     { id = "ol_wheel", piece = "outskirt.wagon_wheel", x = -40, y = 0, z = 110, f = 60, scale = 0.6, solid = false },
     { id = "ol_tin", piece = "pyrite.barrel_lying", x = -122, y = 0, z = -44, f = 30, scale = 0.6, solid = false },
-    { id = "ol_ties1", piece = "legends.track_ties", x = 0, y = 0, z = -40, f = 0, solid = false },
-    { id = "ol_ties2", piece = "legends.track_ties", x = 0, y = 0, z = -220, f = 0, solid = false },
+    { id = "ol_ties1", piece = "legends.track_ties", x = 0, y = 0, z = -20, f = 90, solid = false }, -- cprail1: along the line (they lay ACROSS it, f 0, sleepers without rails)
+    { id = "ol_ties2", piece = "legends.track_ties", x = 0, y = 0, z = -218, f = 90, solid = false }, -- cprail1
     { id = "ol_shards", piece = "desert.rock_shards", x = 30, y = 0, z = -96, f = 0, scale = 0.7, solid = false },
     { id = "ol_boulder", piece = "desert.boulder_b", x = -44, y = 0, z = -100, f = 20, scale = 0.6 },
     { id = "ol_cart", piece = "pyrite.crates_barrel", x = -50, y = 0, z = 20, f = 90, scale = 0.7 },

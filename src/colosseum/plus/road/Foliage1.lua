@@ -497,7 +497,9 @@ function M.image(data)
     local levels = { data }
     for _, d in ipairs(chain) do levels[#levels + 1] = d end
     local okI, made = pcall(love.graphics.newImage, levels, { mipmaps = true })
-    if okI and made then img = made; M.stats.mipPath = "kept" else M.stats.mipPath = "auto: " .. tostring(made) end
+    if okI and made then img = made; M.stats.mipPath = "kept"
+      pcall(function() require("src.colosseum.render.gfx.GfxHoles606").build(made, levels, M.CUT) end) -- droid606: where the plants' cards are empty (the scene shader gives those pixels up first)
+    else M.stats.mipPath = "auto: " .. tostring(made) end
   else M.stats.mipPath = "auto: " .. tostring(chain) end
   img = img or love.graphics.newImage(data, { mipmaps = true })
   img:setFilter("linear", "linear")

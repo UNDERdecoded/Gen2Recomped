@@ -56,7 +56,8 @@ function R.boot(version, extra)
   pcall(function() require("src.colosseum.front.Input13").install(self) end) -- front r13: button mapping + GameCube touch controls (installed LAST: the outermost input wrap)
   pcall(function() require("src.colosseum.render.gfx.GfxLiteEs").install() end) -- xbox1: OpenGL ES (Xbox / ANGLE): next-gen-off scene shaders without the next-gen code (5x faster compiles)
   pcall(function() require("src.colosseum.LoadSlice").install(self) end) -- xbox1: long loads spread over frames behind a LOADING screen (outermost update / draw / input wrap)
-  pcall(function() require("src.colosseum.LoadLog").step("runtime ready" .. (self.plus and " (COLOSSEUM+)" or "")) end) -- xbox1
+  pcall(function() require("src.achievements.GcHost").install(self) end) -- ach3: achievements (Colosseum, Heart of Orre, XD)
+  pcall(function() require("src.colosseum.LoadLog").step("runtime ready".. (self.plus and " (COLOSSEUM+)" or "")) end) -- xbox1
   return self
 end
 
@@ -79,7 +80,10 @@ function Host:quit()
   if self.quitting then return end
   self.quitting = true
   if self.game and self.game.quit then pcall(self.game.quit, self.game) end
+  local qmGame = self.game -- cpqmem1 (round 2): the game itself goes into the release set (an XD app / its scene)
   self.game = nil
+  pcall(function() require("src.colosseum.QuitMem1").release(self, nil, qmGame) end)
+  qmGame = nil -- cpqmem1 (round 2) -- cpqmem1: module references to this host / its last field let go (a HEART OF ORRE quit kept ~95 MB + its textures)
   collectgarbage("collect")
   if self.extra.onQuit then return self.extra.onQuit() end
   require("src.core.HostShell").toLauncher()
@@ -87,6 +91,8 @@ end
 
 function Host:update(dt)
   if self.quitting then return end
+  if not self._panelOff then self._panelOff = select(2, pcall(require, "src.ui.LauncherSecondScreen")); if type(self._panelOff) == "table" then pcall(self._panelOff.dark, true) end -- coordfix panelbg: a second display (AYN Thor) goes dark: Colosseum, Heart of Orre, XD
+  elseif type(self._panelOff) == "table" then pcall(self._panelOff.dark) end
   do local p = self:_pad41(); if p and not self.rawPadOwner then -- r41: sticks -> menu D-pad presses (another owner: skipped)
     local g = self.game
     local menu = not (g and g.mode == "viewer") and require("src.colosseum.PadInput41").menuUp(g and (g.screen or g))

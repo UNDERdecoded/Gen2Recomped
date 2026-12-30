@@ -48,7 +48,7 @@ local room = {
     { id = "pad", x = 0, y = 0, z = 156, w = 18, d = 12, script = "dh1.board_dock" },
   },
   obstacles = {
-    { id = "dock_sign", kind = "sign", x = 76, y = 0, z = 124, f = 0, look = "dh1.sign_dock", piece = "original3.village_sign" },
+    { id = "dock_sign", kind = "sign", x = 76, y = 0, z = 124, f = 0, look = "dh1.sign_dock", piece = "labkit.sign_dock" }, -- cpmodel3: a steel DOCK board (was the wooden village sign), same spot
   },
   npcs = {
     { id = "dh1_guard", char = 30, x = 30, y = 0, z = -60, f = 270, trainer = "dh1.guard", sight = 50, name = "dh1.guard_name" },

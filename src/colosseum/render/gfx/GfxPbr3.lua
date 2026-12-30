@@ -81,6 +81,7 @@ function P3.measure(parts, get)
     end
     if c then p.reach3 = math.sqrt(e2) end
     if x1 >= x0 then p.ext3 = { x1 - x0, y1 - y0, z1 - z0 } end
+    if x1 >= x0 then p.bb60 = { x0, y0, z0, x1, y1, z1, p.first or 1, p.count or 0 } end -- droid60: the part's exact box + what it was measured for (GfxDroid60 CULL)
   end
 end
 
@@ -111,6 +112,8 @@ function P3.sendFrame(sh)
   lastMask[sh] = P3.ALL
   if sh:hasUniform("ngPbrMask") then pcall(sh.send, sh, "ngPbrMask", P3.ALL) end
 end
+
+function P3.reset607(sh) if lastMask[sh] ~= P3.ALL then P3.sendFrame(sh) end end -- droid607 (GfxSend607: only when the last part left another mask)
 
 -- per draw (GfxSurface's binder, after GfxPbr1.sendDraw): the light mask of the part being drawn
 function P3.sendDraw(sh, st, part)

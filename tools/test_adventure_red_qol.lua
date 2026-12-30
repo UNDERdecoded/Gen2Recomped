@@ -28,7 +28,7 @@ do
   local keep, at = J.current, 1
   J.current = function() return at end
   ok(Clock.chapter({}) == 'Kanto 1/29', 'the clock names the Kanto chapter')
-  at = 30; ok(Clock.chapter({}) == 'Kanto complete', 'the Orange Islands are not counted while they are being made')
+  J.ORANGE_READY = false; at = 30; ok(Clock.chapter({}) == 'Kanto complete', 'the Orange Islands are not counted while they are closed')
   J.ORANGE_READY = true; ok(Clock.chapter({}) == 'Orange 1/25', 'and are once they are ready')
   at = #J.main() + 1; ok(Clock.chapter({}) == nil, 'and nothing after the last')
   J.current = keep

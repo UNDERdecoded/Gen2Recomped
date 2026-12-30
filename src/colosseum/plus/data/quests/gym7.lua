@@ -3,8 +3,9 @@
 return {
   kind = "quest",
   id = "gym7",
+  offerHint = "offer_hint", mailBody = "mail_open", -- cpsavemail1: hand-written journal/tracker line + the leader's own mail (was the generic circuit notice)
   title = "Saltwind Ice House",
-  type = "side",
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
   offer = { any = { { all = { { credits = true }, { badges = 6 } } }, { flag = "hm.circuit_open" } } },
   where = { room = "plus:saltwind_cove", label = "gym7.where" },
   flags = { "met_maren" },

@@ -14,7 +14,10 @@ local function pipesCount(p)
   local n = (p.flag("pipe1") and 1 or 0) + (p.flag("pipe2") and 1 or 0) + (p.flag("pipe3") and 1 or 0)
   if n >= 3 then p.setFlag("pipes"); p.say("pipes_all") else p.say("pipes_left", { n = tostring(n) }) end
 end
-local GATE = { all = { { discFlag = 2678 }, { badges = 2 } } }
+-- cpcred1 (user 2026-12-26: Mew and Mewtwo are the FIRST legendaries rescued): + MEWTWO's LQ18 done first (E13 -> E14 open in
+-- Mt. Battle's window); a save that already began LQ01 / its key quest, or is past the credits, keeps its old gate
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq01.asked" }, { flag = "lq01k.asked" }, { credits = true } } } -- cpcred1
+local GATE = { all = { { discFlag = 2678 }, { badges = 2 }, FIRST } } -- cpcred1: + FIRST
 -- legends r9: TOBIN asks for LQ01 once his valley trail (chapter I5, quests/i5.lua) is walked - one Tobin, one ask at a time;
 -- a save that already asked LQ01 keeps it (the any's second half)
 local OFFER_L = { all = { GATE, { any = { { flag = "i5.done" }, { flag = "lq01.asked" } } } } }
@@ -134,8 +137,9 @@ return {
       p.speaker("halvard")
       if p.flag("beat_halvard") then return end
       -- legends12 SCENE: the HOLLOW's cradle - ARTICUNO held in the plant's frost rig, HALVARD turning from it
-      scene(p, "scene_reveal", { { eye = { 0, 40, 20 }, at = { 0, 24, -150 }, hold = 0.6 },
-        { eye = { 70, 56, -70 }, at = { 0, 30, -190 }, secs = 2.6, hold = 0.6 },
+      -- cpcanim5: the first two shots aim at ARTICUNO's body (34 .. 67 u up): only its tail hung into the picture
+      scene(p, "scene_reveal", { { eye = { 0, 40, 20 }, at = { 0, 40, -160 }, hold = 0.6 },
+        { eye = { 74, 58, -40 }, at = { 0, 52, -160 }, secs = 2.6, hold = 0.6 },
         { eye = { -30, 30, -70 }, at = { 0, 18, -130 }, secs = 1.8, alert = "lq01_halvard" } })
       p.speaker("halvard")
       p.say("halvard_intro")

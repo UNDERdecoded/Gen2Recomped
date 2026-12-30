@@ -361,6 +361,7 @@ local GEN4_PREFIXED = { "gen4_menus", "gen4_graphics", "gen4_intro",
                         -- world is drawn unlit -- which is how the four above it
                         -- were found, one report at a time.
                         "gen4_arealight",
+                        "gen5_area_light", -- bwlight1: Black / White's (Gen5AreaLight, read by Gen5Light)
                         -- WHICH OF BANK 617'S 2,497 LINES EACH TRAINER SPEAKS.
                         -- The lines themselves are in `text` and always were;
                         -- this is the index, and without it loaded
@@ -419,13 +420,16 @@ local OPTIONAL = { "audio", "palettes", "icons", "unown_puzzle", "unown_dex",
                    "gen3_frontier_speech",
                    -- the in-game trade sequence's art and tables
                    -- (Emerald/FireRed, src/import/Gen3TradeArt.lua)
-                   "gen3_trade_art" }
+                   "gen3_trade_art",
+                   -- the SUNNY_CLOUDS cloud and the surfing GET ON / OFF
+                   -- frames (Emerald 3DS voxel mod, src/import/Gen3E3dsArt.lua)
+                   "gen3_e3ds_art" }   -- e3ds23
 
 -- Gen 3's own optional tables. On a Gen 4 / Black-White cache nothing writes
 -- them, and the additive overlay would hand the root cache's copy (another
 -- cartridge's) to the Sinnoh dataset -- the `icons` bug's shape
 -- (tools/gen4_party_icon_check.lua section 6) -- so they are not even asked.
-local GEN3_ONLY = { "gen3_frontier_speech", "gen3_trade_art" }
+local GEN3_ONLY = { "gen3_frontier_speech", "gen3_trade_art", "gen3_e3ds_art" }   -- e3ds23
 
 -- Vanilla defaults for rules exposed through the constants registry.  A
 -- value has to exist before a mod can patch it; each one matches the

@@ -30,13 +30,18 @@ local BakeJob = {}
 
 -- Bump when lib/bake's OUTPUT changes (not for speed or memory work that
 -- keeps the bytes), so every player's e3ds_voxel/ is baked again.
-BakeJob.VERSION = 1
+-- e3dsint1: 2 = the generators follow Emerald 3DS dev 3410f93 (VXB9
+-- buildings, relief tail tables, windowlights.bin); every 3a1afea bake re-bakes.
+BakeJob.VERSION = 2                                                       -- e3dsint1 (was 1)
 BakeJob.IMPORT_ID = "emerald_rom"
 BakeJob.STAMP = "stamp.txt"
 -- present while a finished bake moves its outputs into place (BakeThread):
 -- a folder with it was caught half-written and is never trusted
 BakeJob.PARTIAL = "incomplete.txt"
-BakeJob.OUTPUTS = { "regions.bin", "signposts.bin", "relief.bin", "buildings.bin", "layouts.lua" }
+BakeJob.OUTPUTS = { "regions.bin", "signposts.bin", "relief.bin", "buildings.bin", "windowlights.bin",   -- e3dsint1
+                    "layouts.lua" }
+-- e3dsint1: a developer's generated/ (bake/bake.py) may predate windowlights.bin
+BakeJob.DEV_OPTIONAL = { ["windowlights.bin"] = true }
 BakeJob.CHANNELS = { "e3ds_voxel_bake_in", "e3ds_voxel_bake_out", "e3ds_voxel_bake_http" }
 
 -- idle | running | done | failed | need_rom
@@ -68,16 +73,33 @@ function BakeJob.romSha1()
   return info and info.sha1 or nil
 end
 
+-- e3ds5: the EVER GRANDE option (main.lua): "retail" (default) or "e3ds"
+-- (Emerald 3DS's added content, lib/bake/added.lua)
+BakeJob.EVERGRANDE_KEY = "evergrande"
+function BakeJob.everGrande()
+  local options = V.mod and V.mod.options
+  local value = options and options.get and options:get(BakeJob.EVERGRANDE_KEY)
+  if value == "e3ds" then return "e3ds" end
+  return "retail"
+end
+function BakeJob.everGrandeReason()
+  return BakeJob.everGrande() == "e3ds" and "for EVER GRANDE: EMERALD 3DS" or "for EVER GRANDE: RETAIL"
+end
+
 -- the stamp text; "{rom}" stays a placeholder for the thread to fill in
 function BakeJob.stamp(romSha1)
   local Bake = V.require("bake/Bake")
-  return table.concat({
+  local lines = {
     "e3ds-voxel-stamp 1",
     "bake " .. tostring(BakeJob.VERSION),
     "rom " .. (romSha1 or "{rom}"),
     "assets " .. Bake.ASSET_COMMIT,
     "trees " .. Bake.TREE_COMMIT,
-  }, "\n") .. "\n"
+  }
+  -- e3ds5: only the non-default choice is named, so a RETAIL folder keeps
+  -- the stamp it always had (no rebuild for anyone who never switches)
+  if BakeJob.everGrande() == "e3ds" then lines[#lines + 1] = "evergrande e3ds" end
+  return table.concat(lines, "\n") .. "\n"
 end
 
 local function saveInfo(rel)
@@ -89,7 +111,7 @@ function BakeJob.devData()
   if not (V.mod and V.mod.info) then return false end
   for _, name in ipairs(BakeJob.OUTPUTS) do
     local info = V.mod:info("generated/" .. name)
-    if not (info and info.type == "file") then return false end
+    if not (info and info.type == "file") and not BakeJob.DEV_OPTIONAL[name] then return false end   -- e3dsint1
   end
   return true
 end
@@ -109,13 +131,23 @@ function BakeJob.dataState()
   -- still "this bake's version" if only the ROM line differs and we cannot
   -- name the ROM; otherwise it is stale
   if not sha1 and have and have:gsub("rom %x+", "rom {rom}") == BakeJob.stamp() then return "fresh" end
+  -- e3ds12: only the tree pictures' pin moved (b198c08 -> 3410f93): the
+  -- bins are this bake's; fetch the pictures alone (BakeThread treesOnly)
+  if have then
+    local Bake = V.require("bake/Bake")
+    local want = sha1 and BakeJob.stamp(sha1) or BakeJob.stamp()
+    local norm = sha1 and have or have:gsub("rom %x+", "rom {rom}")
+    if Bake.TREE_COMMIT_OLD and norm:gsub("trees " .. Bake.TREE_COMMIT_OLD, "trees " .. Bake.TREE_COMMIT) == want then
+      return "trees"
+    end
+  end
   return "stale"
 end
 
 -- Does the row being on call for a bake?
 function BakeJob.wanted()
   local s = BakeJob.dataState()
-  return s == "missing" or s == "stale"
+  return s == "missing" or s == "stale" or s == "trees"                  -- e3ds12
 end
 
 -- --------------------------------------------------------------- the ROM --
@@ -197,8 +229,9 @@ end
 
 -- Start a bake from these ROM bytes (or the ROM found by findRom).  Returns
 -- true, or false + the sentence that is now BakeJob.message.
-function BakeJob.start(rom)
+function BakeJob.start(rom, full)                                         -- e3ds12: full = a whole bake even for "trees"
   if BakeJob.state == "running" then return true end
+  local treesOnly = not full and BakeJob.dataState() == "trees"           -- e3ds12
   if not (love.thread and love.thread.newThread) then
     setState("failed", "this build has no threads to bake in", "bake")
     return false, BakeJob.message
@@ -224,6 +257,39 @@ function BakeJob.start(rom)
     return false, BakeJob.message
   end
   love.filesystem.createDirectory("e3ds_voxel/cache")
+  -- coordfix e3dsbundle: Zallax's tree pictures and generator files ship in
+  -- the mod (bundled/<commit>/<rel>, his permission); seed the bake cache
+  -- from them so the thread finds every one there and never downloads
+  if BakeJob.BUNDLED ~= false then
+    pcall(function()
+      local Bake = V.require("bake/Bake")
+      local want = {}
+      for _, name in ipairs(Bake.TREES) do want[#want + 1] = { Bake.TREE_COMMIT, Bake.TREE_DIR .. name } end
+      for _, rel in ipairs(Bake.ASSETS) do want[#want + 1] = { Bake.ASSET_COMMIT, rel } end
+      local seeded = 0
+      for _, w in ipairs(want) do
+        local key = w[1] .. "/" .. w[2]
+        local dest = "e3ds_voxel/cache/" .. key
+        if not love.filesystem.getInfo(dest, "file") then
+          local bytes = V.mod:read("bundled/" .. key)
+          if bytes then
+            love.filesystem.createDirectory(dest:match("^(.*)/[^/]*$"))
+            if love.filesystem.write(dest, bytes) then seeded = seeded + 1 end
+          end
+        end
+      end
+      if seeded > 0 then V.log("seeded %d bundled Emerald 3DS files into the bake cache", seeded) end
+    end)
+  end
+  -- e3ds5: EVER GRANDE: EMERALD 3DS bakes with the added-content file
+  local evergrande, addedBlob = BakeJob.everGrande(), nil
+  if evergrande == "e3ds" then
+    addedBlob = V.mod:read("lib/bake/recipes/added.vtree")
+    if not addedBlob then
+      setState("failed", "lib/bake/recipes/added.vtree is missing -- reinstall the mod", "bake")
+      return false, BakeJob.message
+    end
+  end
 
   inCh = love.thread.getChannel(BakeJob.CHANNELS[1])
   outCh = love.thread.getChannel(BakeJob.CHANNELS[2])
@@ -241,6 +307,8 @@ function BakeJob.start(rom)
     partialName = BakeJob.PARTIAL,
     -- a channel table must be flat: the output names as one string
     outputs = table.concat(BakeJob.OUTPUTS, ","),
+    evergrande = evergrande, addedBlob = addedBlob,   -- e3ds5
+    treesOnly = treesOnly or nil,                     -- e3ds12
   })
   inCh:push(rom)
   inCh:push(recipeBlob)
@@ -250,7 +318,8 @@ function BakeJob.start(rom)
   BakeJob.progress, BakeJob.label = 0, "Starting"
   BakeJob.startedAt = now()
   setState("running")
-  V.log("baking the voxels from the ROM in a thread (transport %s)", tostring(transport or transportWhy))
+  V.log("baking the voxels from the ROM in a thread (transport %s%s)", tostring(transport or transportWhy),
+        treesOnly and ", tree pictures only" or "")                       -- e3ds12
   return true
 end
 

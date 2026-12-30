@@ -4,9 +4,10 @@
 return {
   kind = "quest",
   id = "gym1",
+  offerHint = "offer_hint", mailBody = "mail_open", -- cpsavemail1: hand-written journal/tracker line + the leader's own mail (was the generic circuit notice)
   title = "Pyrite Ore Hall",
-  type = "side",
-  offer = { flag = "hm.circuit_open" },
+  type = "main", -- cpqflow1: the League (main, 8 badges) needs every gym - story-required = MAIN tab (was "side")
+  offer = { any = { { all = { { visited = "M2_out" }, { discFlag = 1033 } } }, { flag = "hm.circuit_open" } } }, -- cpsavemail1: the hall's own gate (gyms/gym1.lua; was the test flag only - gym 1 was never offered, so BRANT's mail never came)
   where = { room = "M2_out", label = "gym1.where" },
   flags = { "met_brant" },
   speakers = { brant = { name = "brant_name", npc = "brant" } },

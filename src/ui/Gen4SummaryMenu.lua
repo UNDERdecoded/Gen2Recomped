@@ -113,6 +113,16 @@ local B = {
 }
 Gen4SummaryMenu.BANK = B
 
+-- -- g4stone1: SUMMARY_MODE_SELECT_MOVE, the move-learning page a `choose`
+-- push asks for (Gen4MoveLearnMenu, MENU STYLE = Platinum): it opens on the
+-- moves page with the details out, the move being taught in the fifth row,
+-- only the two move pages to turn between; A on one of the four forgets it
+-- (an HM refuses with bank 455 line 156 and stays), A on the fifth or B keeps
+-- the old four. Before, `choose` was stored and never answered, so the push
+-- had to be declined (the Game Boy list). G4STONE1=0 = that old summary.
+Gen4SummaryMenu.G4STONE1 = os.getenv("G4STONE1") ~= "0"
+Gen4SummaryMenu.CHOOSE_PAGES = { moves = true, contestMoves = true }
+
 local FALLBACK_LAYOUT = {
   label = { x = 112 }, value = { x = 180 },
   name = { x = 24, y = 24 }, picture = { x = 52, y = 104, plate = 64 },
@@ -247,6 +257,11 @@ function Gen4SummaryMenu.new(game, arg)
   elseif type(want) == "number" and self.pages[want] then
     self.page = want
   end
+  -- -- g4stone1: the move-learning page opens on the moves, details out
+  if Gen4SummaryMenu.G4STONE1 and self.choose then
+    for i, page in ipairs(self.pages) do if page.key == 'moves' then self.page = i break end end
+    self.moveMode, self.moveIndex = true, 1
+  end
   self:ensureVisiblePage()
   self.layout = (record and record.layout) or FALLBACK_LAYOUT
   self.natures = (record and record.natures) or {}
@@ -335,7 +350,9 @@ function Gen4SummaryMenu:visiblePages()
   local contest=self:showContest()
   for i,page in ipairs(self.pages) do
     if (contest or not Gen4SummaryMenu.CONTEST_PAGES[page.key])
-       and (not Party.isEgg(self.mon) or page.key=='memo' or page.key=='exit') then
+       and (not Party.isEgg(self.mon) or page.key=='memo' or page.key=='exit')
+       -- -- g4stone1: the move-learning page turns between the move pages only
+       and not (Gen4SummaryMenu.G4STONE1 and self.choose and not Gen4SummaryMenu.CHOOSE_PAGES[page.key]) then
       pages[#pages+1]=i
     end
   end
@@ -378,6 +395,18 @@ function Gen4SummaryMenu:update(dt)
   if self.subPress then self:stepSubscreen(); return end
   local input = self.game.input
   if not input then return end
+  -- -- g4stone1: the move-learning page (see G4STONE1): an HM's refusal holds
+  -- until a button; left / right turn between the move pages, the cursor kept
+  if self.moveMode and Gen4SummaryMenu.G4STONE1 and self.choose then
+    if self.chooseNote then
+      if input:wasPressed('a') or input:wasPressed('b') then self.chooseNote=nil end
+      return
+    end
+    if input:wasPressed('right') then self:changePage(1); return
+    elseif input:wasPressed('left') then self:changePage(-1); return
+    elseif input:wasPressed('b') then se(self,"SEQ_SE_DP_DECIDE"); return self:answerChoose(nil)
+    elseif input:wasPressed('a') then return self:pickChoose(self.moveIndex) end
+  end
   if self.moveMode then
     -- HandleInput_MoveDetails / _MoveSwap: a step that moves the selector
     -- clicks SE_CONFIRM (main.c 688/697, 740/749)
@@ -581,8 +610,40 @@ end
 -- B: out of a swap with SEQ_SE_DP_DECIDE (main.c 773), out of the details
 -- with SEQ_SE_DP_SYU01 (main.c 723)
 function Gen4SummaryMenu:backFromMove()
+  -- -- g4stone1: out of the move-learning page = keep the old four
+  if Gen4SummaryMenu.G4STONE1 and self.choose then se(self,"SEQ_SE_DP_DECIDE"); return self:answerChoose(nil) end
   if self.swapMove then se(self,"SEQ_SE_DP_DECIDE");self.swapMove=nil
   else se(self,"SEQ_SE_DP_SYU01");self.moveMode=nil;self.moveIndex=nil end
+end
+
+-- -- g4stone1: the move-learning page's answer: a slot (1..4) or nil to keep
+-- the old four; the page goes first, then the asker hears
+function Gen4SummaryMenu:answerChoose(index)
+  local choose = self.choose
+  self.choose = nil
+  if self.cry and self.cry.stop then self.cry:stop() end
+  self.game.stack:pop()
+  if type(choose) == 'table' and choose.onChoose then choose.onChoose(index) end
+end
+
+-- -- g4stone1: A on the move-learning page: the fifth row (the move being
+-- taught) keeps the old four; an HM cannot be forgotten (line 156, the page
+-- stays); any other of the four is the one to forget
+function Gen4SummaryMenu:pickChoose(index)
+  local moves = self.mon.moves or {}
+  if not index or index > 4 or not moves[index] then
+    se(self,"SEQ_SE_DP_DECIDE"); return self:answerChoose(nil)
+  end
+  local okM, ML = pcall(require, "src.ui.MoveLearnMenu")
+  local hm = okM and ML.hmMoves and ML.hmMoves(self.game) or {}
+  local id = type(moves[index]) == 'table' and moves[index].id or moves[index]
+  if hm[id] then
+    se(self,"SEQ_SE_DP_DECIDE")
+    self.chooseNote = self:b455(B.hmForget, Strings("HM moves can't be\nforgotten now."))
+    return
+  end
+  se(self,"SEQ_SE_DP_DECIDE")
+  return self:answerChoose(index)
 end
 
 -- A in the details (HandleInput_MoveDetails / _MoveSwap): CANCEL slides the
@@ -591,6 +652,8 @@ end
 -- swap A always says SEQ_SE_DP_DECIDE (main.c 760/766), CANCEL included,
 -- and goes back to the details rather than out of them
 function Gen4SummaryMenu:selectMove()
+  -- -- g4stone1: a tap on the move-learning page answers it, never swaps
+  if Gen4SummaryMenu.G4STONE1 and self.choose then return self:pickChoose(self.moveIndex) end
   local index=self.moveIndex
   if index==5 then
     if self.swapMove then se(self,"SEQ_SE_DP_DECIDE");self.swapMove=nil;return end
@@ -1271,7 +1334,20 @@ function Gen4SummaryMenu:drawMoves(contest)
       self:say('black',dashes,168+60-math.floor(Font.width(dashes)/2),y+16)
     end
   end
-  if self.moveMode then
+  -- -- g4stone1: the move-learning page's fifth row is the move being taught,
+  -- name, type and PP as the four above it
+  local teach = Gen4SummaryMenu.G4STONE1 and self.choose and self.choose.move
+  if self.moveMode and teach then
+    local record,id = self:moveRecord(teach)
+    local y = 32 + 4 * 32
+    self:say('white',(record and record.name) or tostring(id),169,y+2,87)
+    if record then
+      if contest then self:drawType(CONTEST[tonumber(record.contestType) or 0],POS.moveType[1],POS.moveType[2]+4*POS.pitch)
+      else self:drawType(record.type,POS.moveType[1],POS.moveType[2]+4*POS.pitch) end
+      self:say('black',self:b455(B.pp,self:word("pp","PP")),184,y+16)
+      self:curMax(record.pp or '-',record.pp or '-',168+60,y+16)
+    end
+  elseif self.moveMode then
     self:say('white',self:b455(B.cancel,self:word('cancel','CANCEL')),168,162)
   end
 end
@@ -1297,6 +1373,8 @@ end
 
 function Gen4SummaryMenu:selectedMove()
   local entry=(self.mon.moves or {})[self.moveIndex or 0]
+  -- -- g4stone1: the fifth row of the move-learning page is the taught move
+  if Gen4SummaryMenu.G4STONE1 and self.choose and self.moveIndex == 5 then entry = self.choose.move end
   local record,id=self:moveRecord(entry)
   if not id or id==0 then return nil end
   return record,id
@@ -1315,7 +1393,9 @@ function Gen4SummaryMenu:drawBattleDetails()
   self:say('black',power>1 and power or three,96,80,24,'centre')
   self:say('black',accuracy>0 and accuracy or three,96,96,24,'centre')
   local y=112
-  for line in self:wrap(record.description,120) do
+  -- -- g4stone1: an HM's refusal prints where the description goes
+  local text=(Gen4SummaryMenu.G4STONE1 and self.chooseNote) or record.description
+  for line in self:wrap(text,120) do
     if y<192 then self:say('black',line,8,y,120) end;y=y+16
   end
 end
@@ -1570,7 +1650,9 @@ end
 -- the button prompt (26,0) in white, with the A button 10 px before it
 function Gen4SummaryMenu:prompt(key)
   local entry
-  if self.moveMode then entry=not self.readOnlyMoves and B.switch or nil
+  -- -- g4stone1: no SWITCH on the move-learning page (A forgets, not swaps)
+  if self.moveMode and Gen4SummaryMenu.G4STONE1 and self.choose then entry=nil
+  elseif self.moveMode then entry=not self.readOnlyMoves and B.switch or nil
   elseif self.ribbonMode then entry=B.ribbonCancel
   elseif key=='moves' then entry=B.battleInfo
   elseif key=='contestMoves' then entry=B.contestInfo

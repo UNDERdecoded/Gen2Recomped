@@ -106,8 +106,13 @@ end
 -- The engine already took this view in one place -- a seam proxy is built with
 -- `passable = body.passable or body.hidden` -- so this is that rule applied
 -- where it was missing rather than a new one.
+-- gen3t1: AND SO IS AN INVISIBLE-TYPE OBJECT.  Gen 3's MOVEMENT_TYPE_INVISIBLE
+-- (NPC.gen3Hidden -- Route 119/120's Kecleon before the Devon Scope) is a
+-- live object the cartridge's DoesObjectCollideWithObjectAt never asks about
+-- invisibility for: it is unseen and it is in the way.  Only removeobject
+-- takes it away, and gen3Toggle clears gen3Hidden when it does.
 local function entityAbsent(e)
-  return e.hidden and not e.buried
+  return e.hidden and not e.buried and not e.gen3Hidden
 end
 Collision.entityAbsent = entityAbsent
 
@@ -116,6 +121,8 @@ function Collision.occupied(entities, cx, cy, ignore)
     -- (`def.passable`: an object its map's data says is walked through --
     -- Castelia Gym's honey walls, Gen5Field)
     if e ~= ignore and e.of ~= ignore and not e.passable and not entityAbsent(e)
+       and not (ignore and e.gen5Flight ~= ignore.gen5Flight) -- bwcel1: one on Celestial Tower's stairs, one on the floor under them
+       and not (e.gen5FloorOn and ignore and require("src.world.Gen5StackFloors").apart(e, ignore)) -- bwsf1: one on a bridge, one under it
        and not (e.def and e.def.passable)
        and Collision.sameElevation(e, ignore) then
       if entityBlocks(e, cx, cy) then

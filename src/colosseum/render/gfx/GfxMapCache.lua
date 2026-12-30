@@ -133,8 +133,13 @@ while true do
       else outCh:push({ op = "error", key = job.key, err = tostring(fd) }) end
       pcall(function() job.data:release() end)
     elseif job.op == "decode" then
+      if not job.bytes then -- droid603: the thread reads the file (a cold read held the main thread 0.1 - 0.5 s)
+        if job.path then local fh = io.open(job.path, "rb"); if fh then job.bytes = fh:read("*a"); fh:close() end end
+        if job.lfs then require("love.filesystem"); local s = love.filesystem.read(job.lfs); job.bytes = type(s) == "string" and s or nil end
+      end
       local ok, d = pcall(function() return love.image.newImageData(love.data.newByteData(job.bytes)) end)
-      if ok and d then outCh:push({ op = "decoded", key = job.key, data = d })
+      if not job.bytes then outCh:push({ op = "noread", key = job.key }) -- droid603: the main thread reads it (a packed cache)
+      elseif ok and d then outCh:push({ op = "decoded", key = job.key, data = d })
       else outCh:push({ op = "error", key = job.key, err = tostring(d) }) end
     end
   end
@@ -158,6 +163,7 @@ function MCache.shutdown()
   thread = nil
 end
 
+MCache.THREAD_READ = true -- droid603: false = the file read on the main thread, as before
 -- start loading a map; onDone(image, meta) / onFail() come from poll().
 -- Returns false when the cache has no such map.
 function MCache.load(owner, key, onDone, onFail)
@@ -165,6 +171,12 @@ function MCache.load(owner, key, onDone, onFail)
   local idx = cache and MCache.index(cache)
   local e = idx and idx.entries[key]
   if not e or not worker() then return false end
+  local w63 = MCache.THREAD_READ and require("src.colosseum.tex.TexAhead63").where(cache, MCache.DIR .. key .. ".png") -- droid603
+  if w63 then
+    jobs[key] = { op = "load", thread = true, onDone = onDone, onFail = onFail, meta = { vote = e.voted and { light = e.light, dark = e.dark, tiled = e.tiled, share = e.share } or nil }, cache = cache }
+    inCh:push({ op = "decode", key = key, path = w63.path, lfs = w63.lfs })
+    return true
+  end
   local t0 = love.timer.getTime()
   local ok, bytes = pcall(cache.read, cache, MCache.DIR .. key .. ".png")
   MCache.stats.loadMs = MCache.stats.loadMs + (love.timer.getTime() - t0) * 1000
@@ -190,6 +202,14 @@ function MCache.save(owner, key, rec)
   jobs[key] = { op = "save", cache = cache, vote = rec.vote }
   inCh:push({ op = "encode", key = key, data = data })
   return true
+end
+
+-- cpqmem1: a quit to the launcher - the loads' callbacks (they keep the quit game's field through GfxHeight's queue job)
+-- let go; poll() runs only in a Colosseum frame, so they would wait for the next launch. Saves keep going.
+function MCache.forgetLoads()
+  local n = 0
+  for _, j in pairs(jobs) do if j.op == "load" and (j.onDone or j.onFail) then j.onDone, j.onFail = nil, nil; n = n + 1 end end
+  return n
 end
 
 -- results from the worker (each frame, from GfxHeight.update)
@@ -220,6 +240,14 @@ function MCache.poll()
         MCache.stats.saves = MCache.stats.saves + 1
       else
         MCache.stats.errors = MCache.stats.errors + 1
+      end
+    elseif r.op == "noread" and j then -- droid603: load()'s own read, one frame later
+      local okR, bytes = pcall(j.cache.read, j.cache, MCache.DIR .. r.key .. ".png")
+      if okR and type(bytes) == "string" and #bytes >= 8 then jobs[r.key] = j; inCh:push({ op = "decode", key = r.key, bytes = bytes })
+      else
+        MCache.index(j.cache).entries[r.key] = nil
+        dirty[j.cache] = true
+        if j.onFail then pcall(j.onFail) end
       end
     elseif r.op == "error" then
       MCache.stats.errors = MCache.stats.errors + 1

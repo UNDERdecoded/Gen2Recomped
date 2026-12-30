@@ -32,3 +32,20 @@ whose port modifications are distributed under the MIT License:
 What was reused is the *logic*: map instance construction, metatile
 classification, the 512x512 metatile atlas composition and the follow camera.
 Every file here that touches the GPU is written against Citro3D.
+
+<!-- e3ds3 -->
+## This mod
+
+The text above is Emerald 3DS's `3ds_port/src/voxel/NOTICE.md`, as shipped
+with it. This mod is a Lua port of Emerald 3DS (by Zallax and contributors,
+<https://github.com/ZallaxDev/emerald-3ds>), used with the developer's
+personal permission. Its generators and the generator data it downloads
+follow `dev` 3410f93 (CC BY-NC-SA 4.0, `LICENSE-PORT.md`, Emerald 3DS's
+current licence), and so does the tree art it downloads (35 pictures;
+the six it fetched before are byte-identical to `dev` b198c08's, MIT,
+`LICENSE-EMERALD3DS.md`); see the README's "Which Emerald 3DS this
+follows". <!-- e3dsint1, e3ds12 -->
+`lib/bake/recipes/added.vtree` holds the tiles, metatiles and palettes
+Zallax's `patches/pokeemerald` 0097-0099 add (3410f93, CC BY-NC-SA 4.0,
+`LICENSE-PORT.md`), converted from those public patches; it carries none of
+the original game's bytes. <!-- e3ds5 -->

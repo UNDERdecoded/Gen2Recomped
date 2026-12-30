@@ -494,7 +494,10 @@ local function quad(v, a, b, c, d, u0, u1, r, g, bl, al)
   v[#v + 1] = A; v[#v + 1] = B; v[#v + 1] = C
   v[#v + 1] = A; v[#v + 1] = C; v[#v + 1] = D
 end
+local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp1
 local function bill(v, x, y, z, rx, ry, rz, ux, uy, uz, s, r, g, b, a)
+  a = (a or 1) * FX9.nearK(x, y, z, s) -- cpfxp1: never over the whole picture when the camera is close
+  if a <= 0 then return end -- cpfxp1
   quad(v, { x - (rx + ux) * s, y - (ry + uy) * s, z - (rz + uz) * s }, { x + (rx - ux) * s, y + (ry - uy) * s, z + (rz - uz) * s },
     { x + (rx + ux) * s, y + (ry + uy) * s, z + (rz + uz) * s }, { x - (rx - ux) * s, y - (ry - uy) * s, z - (rz - uz) * s }, 0, 0.5, r, g, b, a)
 end

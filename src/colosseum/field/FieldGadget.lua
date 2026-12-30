@@ -440,7 +440,7 @@ function Gd.pdaText(field, id, fallback)
   local s = field.pdaText and field.pdaText[id]
   if type(s) ~= "string" then return fallback end
   -- \1 + = the player's name; the black star (P*DA) is not in the fonts' glyphs
-  s = s:gsub("\1%+", "Wes"):gsub("\1.", ""):gsub("[%z\2-\31]", ""):gsub("\226\152\133", "*")
+  s = s:gsub("\1%+", function() local n = require("src.colosseum.PlayerName").get(); return n == "WES" and "Wes" or n end):gsub("\1.", ""):gsub("[%z\2-\31]", ""):gsub("\226\152\133", "*")
   return s
 end
 

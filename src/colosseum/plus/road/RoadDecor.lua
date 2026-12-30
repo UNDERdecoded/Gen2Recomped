@@ -145,11 +145,15 @@ local function place(st, f, content, ref, x, z, fdeg, scale, collide)
   a.roadDecor = true
   a.pieceRef = ref -- road6: which library piece (tests / the forest trees' proof)
   a.lodKeep = true
-  if collide ~= false and m.piece and m.piece.coll and m.piece.coll.kind ~= "none" then
+  pcall(require("src.colosseum.plus.foliage.FieldFoliage").attach, f, a, ref, ("%.0f_%.0f"):format(wx, wz)) -- cptrees1: a C+ library tree draws as a leaf-card tree (plus/foliage/FieldFoliage; noMerge)
+  local fit1 = require("src.colosseum.plus.assets.CollFit").road(st, a, m.piece, collide) -- collfit1: the model's own outline
+  if not fit1 and collide ~= false and m.piece and m.piece.coll and m.piece.coll.kind ~= "none" then
     local r = m.piece.coll.r or math.min(m.piece.coll.w or 6, m.piece.coll.d or 6)
     r = math.max(2, math.min(60, r))
     st.coll:addCircle(wx, wz, r)
+    a.collCircle = st.coll.circles and st.coll.circles[#st.coll.circles] -- cpres1: the piece's own collider (scaled with it; parked while a harvested node regrows)
   end
+  do local okS, RS = pcall(require, "src.colosseum.plus.road.RoadSolid1"); if okS and RS.ON then pcall(RS.after, st, a, m, ref, wx, wz, collide) end end -- cpres1: big rocks / trunks with no catalog collider get one (road/RoadSolid1)
   st.decor[#st.decor + 1] = a
   -- road3: decor is NOT a field person any more (f.npcs): the field's walk step tested Wes against every one of the
   -- ~300-600 pieces per sub-step (Move33.tryMove) and animated each - 20+ ms a frame walking on the seabed. The road draws
@@ -212,6 +216,12 @@ function M.build(st, f, session)
   return got
 end
 
+M.LAZY605 = true -- droid605 (M.update, M.light: the same answers for less work; false = every piece every frame)
+-- droid605: the road is left: PiecesField.light puts the models' own "unlit" back if a room uses them again
+function M.leave605(st)
+  for _, m in ipairs(st and st.lm605 or {}) do m.litMode = true end
+  if st then st.lm605 = nil end
+end
 -- per frame: light set + draw distance
 function M.update(st, f)
   local list = st.decor
@@ -224,6 +234,32 @@ function M.update(st, f)
   local c = f.camTarget or { st.x, 0, st.z }
   local far2 = far * far
   local hidden = 0
+  if M.LAZY605 then -- droid605: the same answers, asked only of the pieces near their limit: a block of 32 is looked at again once the camera
+    -- has gone as far as its nearest piece stands from its limit (+ one block a frame in turn: a piece hidden or moved by others)
+    local B = st.hide605
+    if not B or B.list ~= list or B.n ~= #list or B.low ~= low then B = { list = list, n = #list, low = low, go = 0, turn = 0, next = {}, hid = {} }; st.hide605 = B end
+    if B.x then B.go = B.go + math.sqrt((c[1] - B.x) ^ 2 + (c[3] - B.z) ^ 2) end
+    B.x, B.z = c[1], c[3]
+    local nb = math.ceil(B.n / 32)
+    B.turn = B.turn % nb + 1
+    for b = 1, nb do
+      if b == B.turn or not B.next[b] or B.go >= B.next[b] then
+        local near, h = math.huge, 0
+        for i = b * 32 - 31, math.min(B.n, b * 32) do
+          local a = list[i]
+          local lim = a.drawFar and (low and a.drawFar * 0.6 or a.drawFar) or far
+          local d = math.sqrt((a.x - c[1]) ^ 2 + (a.z - c[3]) ^ 2)
+          a.hidden = d > lim
+          if a.hidden then h = h + 1 end
+          local s = math.abs(d - lim); if s < near then near = s end
+        end
+        B.next[b], B.hid[b] = B.go + near * 0.999 - 0.05, h
+      end
+      hidden = hidden + B.hid[b]
+    end
+    M.stats.hidden = hidden
+    return
+  end
   for _, a in ipairs(list) do
     local d2 = (a.x - c[1]) ^ 2 + (a.z - c[3]) ^ 2
     local hide = d2 > (a.drawFar and (low and a.drawFar * 0.6 or a.drawFar) ^ 2 or far2) -- road3: small biome decor has a shorter reach
@@ -240,6 +276,30 @@ function M.light(st)
   if not (lights and st.decor) then return end
   local PF = require("src.colosseum.plus.assets.PiecesField")
   local seen = {}
+  if M.LAZY605 then -- droid605: the list of different models is kept (looked up again every 30 frames and when the pieces change);
+    -- litMode stays "unlit" for PiecesField.light, which otherwise walked every part of every model each frame to undo this
+    local K = st.lm605
+    if not K or K.list ~= st.decor or K.n ~= #st.decor or K.left <= 0 then
+      local old = K
+      K = { list = st.decor, n = #st.decor, left = 30 }; st.lm605 = K
+      for _, a in ipairs(st.decor) do
+        local m = a.m
+        if m and not seen[m] and m.piece and m.mesh and m.mesh.parts then
+          seen[m] = true; K[#K + 1] = m
+          for _, p in ipairs(m.mesh.parts) do p.diffuseLit = true end
+        end
+      end
+      for _, m in ipairs(old or {}) do if not seen[m] then m.litMode = true end end
+    end
+    K.left = K.left - 1
+    local up = PF.lifted(lights)
+    for i = 1, #K do
+      local m = K[i]
+      if m.litMode ~= false and m.mesh and m.mesh.parts then for _, p in ipairs(m.mesh.parts) do p.diffuseLit = true end; m.litMode = false end
+      m.rec.lights = m.piece.original and up or lights
+    end
+    return
+  end
   for _, a in ipairs(st.decor) do
     local m = a.m
     if m and not seen[m] and m.piece and m.mesh and m.mesh.parts then

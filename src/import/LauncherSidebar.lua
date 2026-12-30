@@ -28,6 +28,8 @@
 local GameVersion = require("src.core.GameVersion")
 local Strings = require("src.core.Strings")
 local SaveData = require("src.core.SaveData")
+-- andimp1: lazy requires on the draw path go through SourceHealth.require
+local SourceHealth = require("src.core.SourceHealth")
 
 local Sidebar = {}
 
@@ -257,7 +259,7 @@ end
 
 -- ------------------------------------------------------------------- news --
 
-Sidebar.NEWS_TTL = 6 * 60 * 60
+Sidebar.NEWS_TTL = 30 * 60 -- coordfix news: (was six hours; several releases can come in one day)
 Sidebar.NEWS_CACHE = "launcher_news.lua"
 
 local function newsUrls()
@@ -342,7 +344,7 @@ end
 local function writeNewsCache(t)
   local ok, Ser = pcall(require, "src.core.SaveSerializer")
   if ok and love and love.filesystem then
-    pcall(love.filesystem.write, Sidebar.NEWS_CACHE, "return " .. Ser.encode(t))
+    pcall(love.filesystem.write, Sidebar.NEWS_CACHE, Ser.encode(t)) -- coordfix news: (encode writes the "return" itself; a second one made the file unreadable)
   end
 end
 
@@ -354,16 +356,47 @@ end
 -- Sidebar.newsPoll(job) finishes the job once both have answered.
 -- Sidebar.fetchNews(force) is kept as the blocking form (tools / tests).
 
+-- coordfix news: leftovers of a fetch the app was closed in the middle of
+local function sweepFetchFiles()
+  local fs = love and love.filesystem
+  if not (fs and fs.getDirectoryItems and fs.getInfo and fs.remove) then return end
+  local ok, list = pcall(fs.getDirectoryItems, "")
+  for _, name in ipairs(ok and type(list) == "table" and list or {}) do
+    if name:find("^http_fetch") then
+      local okI, info = pcall(fs.getInfo, name)
+      if okI and info and info.type == "file" and os.time() - (tonumber(info.modtime) or 0) > 3600 then pcall(fs.remove, name) end
+    end
+  end
+end
+
+-- coordfix news: true when the saved news does not know the version that is
+-- running (just updated): it is out of date however young it is
+local function cacheIsBehind(cache)
+  local okV, V = pcall(require, "src.core.Version")
+  local okS, Semver = pcall(require, "src.update.Semver")
+  local mine = okV and type(V) == "table" and V.engine or nil
+  if not (okS and type(mine) == "string" and mine:find("^v?%d+%.%d+%.%d+$")) then return false end
+  local newest
+  for _, it in ipairs(cache.items or {}) do if it.kind == "release" and it.tag then newest = it.tag break end end
+  if not newest then return true end
+  local ok, cmp = pcall(Semver.compare, mine, newest)
+  return ok and type(cmp) == "number" and cmp > 0
+end
+Sidebar.newsCacheIsBehind = cacheIsBehind
+
 -- -> news (done) | nil, job (fetching)
 function Sidebar.newsStart(force)
   local cache = readNewsCache()
-  if not force and cache and (os.time() - (tonumber(cache.at) or 0)) < Sidebar.NEWS_TTL then
+  if not force and cache and (os.time() - (tonumber(cache.at) or 0)) < Sidebar.NEWS_TTL and not cacheIsBehind(cache) then -- coordfix news
     return cache
   end
   local HostShell = require("src.core.HostShell")
-  if not (HostShell.canFetch and HostShell.canFetch()) then
+  -- coordfix news: asked for a love.thread, which is where AsyncGet fetches;
+  -- canFetch() is about the main thread and says no on Xbox
+  if not (HostShell.canFetchInThread and HostShell.canFetchInThread()) then
     return cache or { items = {}, at = 0, offline = true }
   end
+  sweepFetchFiles()
   local AsyncGet = require("src.net.AsyncGet")
   local urls = newsUrls()
   return nil, { cache = cache, feed = AsyncGet.start(urls.feed, "gen2recomp-news"),
@@ -376,6 +409,12 @@ function Sidebar.newsPoll(job)
   local doneR, rel = job.releases:poll()
   if not (doneF and doneR) then return nil end
   local items = {}
+  -- coordfix news: no answer about the releases: the saved ones stay, and the
+  -- next visit asks again
+  if type(rel) ~= "string" then
+    pcall(function() require("src.core.Logger").warn("launcher news: releases not fetched: %s", tostring(job.releases.why)) end)
+    if job.cache and #(job.cache.items or {}) > 0 then job.cache.stale = true; return job.cache end
+  end
   if type(feed) == "string" then
     for _, it in ipairs(Sidebar.parseFeed(feed)) do items[#items + 1] = it end
   end
@@ -424,7 +463,9 @@ function Sidebar.install(RI)
     self:_sbEnsureNews()
     -- the in-launcher Link Hub: "Start hub when launcher opens", and games
     -- launched from here pointed at it (src/online/LauncherHub.lua)
-    pcall(function() require("src.online.LauncherHub").launcherOpened() end)
+    pcall(function()
+      require("src.core.BootTrace").step("link hub", function() require("src.online.LauncherHub").launcherOpened() end) -- coordfix hang
+    end)
     return self
   end
 
@@ -515,6 +556,12 @@ function Sidebar.install(RI)
       g.rectangle("line", cx - r, cy - r * 0.6, r * 2, r * 1.2, r * 0.5, r * 0.5)
       g.line(cx - r * 0.55, cy, cx - r * 0.15, cy); g.line(cx - r * 0.35, cy - r * 0.2, cx - r * 0.35, cy + r * 0.2)
       g.circle("fill", cx + r * 0.35, cy - r * 0.1, r * 0.11); g.circle("fill", cx + r * 0.6, cy + r * 0.12, r * 0.11)
+    elseif kind == "achievements" then -- ach1: a cup
+      g.polygon("fill", cx - r * 0.5, cy - r * 0.8, cx + r * 0.5, cy - r * 0.8, cx + r * 0.35, cy, cx, cy + r * 0.2, cx - r * 0.35, cy)
+      g.arc("line", "open", cx - r * 0.5, cy - r * 0.42, r * 0.32, math.pi * 0.5, math.pi * 1.5)
+      g.arc("line", "open", cx + r * 0.5, cy - r * 0.42, r * 0.32, -math.pi * 0.5, math.pi * 0.5)
+      g.rectangle("fill", cx - r * 0.09, cy + r * 0.1, r * 0.18, r * 0.45)
+      g.rectangle("fill", cx - r * 0.45, cy + r * 0.55, r * 0.9, r * 0.22)
     elseif kind == "walker" then
       -- two footprints
       g.ellipse("fill", cx - r * 0.38, cy + r * 0.28, r * 0.24, r * 0.36)
@@ -671,9 +718,24 @@ function Sidebar.install(RI)
     local bottom = rail.y + rail.h - (self.readyFont or self.hintFont):getHeight() - 24 * s
     local x, w = rail.x + 12 * s, rail.w - 24 * s
     if paypalLink then
+      -- coordfix support: "Support the launcher" in the biggest font it fits in,
+      -- else the short label; one small line under it when the rail has the room
+      local label, font = paypalLink.long or paypalLink.label, self.hintFont
+      if font:getWidth(Strings(label)) > w - 12 * s then font = self.warningFont or font end
+      if font:getWidth(Strings(label)) > w - 12 * s then label, font = paypalLink.label, self.hintFont end
+      local note, nf = paypalLink.note and Strings(paypalLink.note), self.warningFont or self.hintFont
+      if note then
+        local _, lines = nf:getWrap(note, w)
+        local nh = #lines * nf:getHeight()
+        if #lines <= 2 and bottom - nh - 4 * s - font:getHeight() - 12 * s > (rail.navBottom or 0) + 10 * s then
+          g.setFont(nf); col(P.detail)
+          g.printf(note, x, bottom - nh, w, "center")
+          bottom = bottom - nh - 4 * s
+        end
+      end
       local dh = self.hintFont:getHeight() + 12 * s
-      local r = self:_chipButton(x, bottom - dh, paypalLink.label,
-        { font = self.hintFont, w = w, h = dh, kind = "accent" })
+      local r = self:_chipButton(x, bottom - dh, label,
+        { font = font, w = w, h = dh, kind = "accent" })
       if r then
         r.url, r.pinned = paypalLink.url, true
         self.donateButtons = self.donateButtons or {}
@@ -1065,7 +1127,7 @@ function Sidebar.install(RI)
     if not info then return false, "unknown game" end
     -- Pokemon tools on a Zelda cartridge: there is nothing for them to open
     if (info.engine == "zelda" or info.engine == "colosseum" or info.engine == "xd") and (tool.id == "map" or tool.id == "save" or tool.id == "translate" -- xd1: XD, as Colosseum
-        or tool.id == "saveImport" or tool.id == "saveExport") then
+        or ((tool.id == "saveImport" or tool.id == "saveExport") and info.engine == "zelda")) then -- gcsave2: Colosseum / XD import / export GameCube saves
       return false, Strings("not for this game")
     end
     if tool.needsReady or tool.id == "translate" or tool.id == "saveExport" then
@@ -1098,9 +1160,12 @@ function Sidebar.install(RI)
     self._sbArtCache = self._sbArtCache or {}
     local hit = self._sbArtCache[version]
     if hit == nil then
-      local Art = require("src.import.LauncherArt")
+      -- andimp1: this runs inside love.draw for every tile, so a module that
+      -- cannot be loaded (Android purged the game archive: SourceHealth) means
+      -- a tile without box art, not a crash screen.
+      local Art = SourceHealth.require("src.import.LauncherArt")
       hit = false
-      if love.filesystem.getInfo(Art.artFile(version)) then
+      if Art and love.filesystem.getInfo(Art.artFile(version)) then
         local ok, img = pcall(love.graphics.newImage, Art.artFile(version))
         if ok and img then img:setFilter("linear", "linear"); hit = img end
       end
@@ -1113,14 +1178,19 @@ function Sidebar.install(RI)
     self._sbMetaCache = self._sbMetaCache or {}
     local hit = self._sbMetaCache[version]
     if hit == nil then
-      hit = require("src.import.LauncherArt").meta(version) or false
+      local Art = SourceHealth.require("src.import.LauncherArt") -- andimp1: draw path, never a crash
+      hit = Art and Art.meta(version) or false
       self._sbMetaCache[version] = hit
     end
     return hit or nil
   end
 
   function RI:_sbScrape(version)
-    local Art = require("src.import.LauncherArt")
+    local Art, artErr = SourceHealth.require("src.import.LauncherArt") -- andimp1
+    if not Art then
+      self.settingsNotice = SourceHealth.explain(artErr) or (Strings("Could not scrape: ") .. tostring(artErr))
+      return false, false
+    end
     local gotArt, gotDesc, why = Art.scrape(version, Sidebar.consoleOf(version), self.romName and self.romName[version])
     if self._sbArtCache then self._sbArtCache[version] = nil end
     if self._sbMetaCache then self._sbMetaCache[version] = nil end
@@ -1404,14 +1474,22 @@ function Sidebar.install(RI)
       g.print(Strings("Nothing new yet."), x, y)
       return y - top + self.hintFont:getHeight() + 10 * s
     end
+    self._newsLongShown = nil -- coordfix news
     for i, it in ipairs(items) do
       if i > 8 then break end
       local body = tostring(it.body or ""):gsub("\r", "")
       if it.kind == "release" then body = Sidebar.trimReleaseBody(body) end
-      if #body > 700 then body = body:sub(1, 700) .. " ..." end
+      -- coordfix news: the newest release shows its detailed notes, older ones a few lines
+      -- (the newest one that HAS notes: a small follow-up release without any must not hide them)
+      local long = it.kind == "release" and not self._newsLongShown and body:find("%S") ~= nil
+      if long then self._newsLongShown = true end
+      local maxChars, maxLines = long and 4000 or 700, long and 60 or 8
+      if #body > maxChars then
+        body = body:sub(1, maxChars):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. " ..."
+      end
       local lines = {}
       if body:find("%S") then _, lines = self.hintFont:getWrap(body, w - 36 * s) end
-      local nLines = math.min(#lines, 8)
+      local nLines = math.min(#lines, maxLines)
       local ch = 20 * s + (self.stateFont or self.detailFont):getHeight() + 8 * s
                  + nLines * self.hintFont:getHeight() + 18 * s
       local r = { x = x, y = y, width = w, height = ch, url = it.url }
@@ -1681,6 +1759,7 @@ function Sidebar.install(RI)
 
   local origKey = RI.keypressed
   RI.keypressed = function(self, key, ...)
+    if self._gcSave then local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").keypressed(self, key) end); if okG and usedG then return end end -- gcsave2: the GameCube save modal takes Esc / Enter before the sidebar's back / page keys
     if self.sidebarMode and self.section == "walker" and self.walker and self.walker:keypressed(key) then return end
     if self.sidebarMode and self.section == "hub" and self.hubScreen and self.hubScreen:keypressed(key) then return end
     if self.sidebarMode and self._modSearchFocus then
@@ -1716,7 +1795,7 @@ function Sidebar.install(RI)
   -- one played (or the override / video / nothing the settings ask for)
   function RI:_sbBackdropWant()
     local opts = options(self)
-    local mode = opts.launcherBackground or "game"
+    local mode = opts.launcherBackground or "off" -- coordfix bgoff: no game menu behind the launcher unless the player turns it on
     if mode == "off" then return nil end
     if mode == "video" then return "video" end
     -- the backdrop boots a POKEMON game's main menu; a Zelda one has none
@@ -1901,7 +1980,8 @@ function Sidebar.install(RI)
       add({ kind = "action", label = "SYNC ALL SAVES", value = "SYNC NOW", action = "sbCloudSyncAll" })
   end
 
-  Sidebar.DEFAULTS = { launcherLayout = "sidebar", launcherBackground = "game", launcherBgMusic = "on",
+  -- coordfix bgoff: the background (a game's main menu running behind the launcher) is off by default
+  Sidebar.DEFAULTS = { launcherLayout = "sidebar", launcherBackground = "off", launcherBgMusic = "on",
                        cloudFolder = "off", cloudService = "folder" }
 
   local origRows = RI._launcherSettingsRows
@@ -2074,6 +2154,8 @@ function Sidebar.install(RI)
     return r
   end
 
+  -- quit1: the QUIT row (the rail's last, under Settings) + its confirm card (src/import/LauncherQuit1.lua)
+  pcall(function() require("src.import.LauncherQuit1").install(RI) end) -- quit1
   -- the sign-in code popup, over everything (installed last: drawn last,
   -- pressed first)
   require("src.import.LauncherCloudCode").install(RI)

@@ -9,7 +9,8 @@ for _,p in ipairs{'kanto','orange','bonus'} do for _,r in ipairs(J.rows({flags={
 -- a chapter keeps its name to itself until it begins
 local fresh={flags={}}
 local r=J.rows(fresh,'kanto'); ok(r[1].title==J.KANTO[1][1] and r[2].title=='???' and r[29].title=='???','only chapter 1 has its name at the start')
-ok(#J.rows(fresh,'orange')==1 and J.rows(fresh,'orange')[1].title=='COMING SOON','the Orange Islands are coming soon')
+ok(J.ORANGE_READY and #J.rows(fresh,'orange')==#J.main()-#J.KANTO,'the Orange Islands have a row for each chapter')
+J.ORANGE_READY=false; ok(#J.rows(fresh,'orange')==1 and J.rows(fresh,'orange')[1].title=='COMING SOON','the Orange Islands can be closed again'); J.ORANGE_READY=true
 for _,b in ipairs(J.rows(fresh,'bonus')) do assert(b.title=='???') end
 ok(J.goal(fresh)==88,'the first goal is Pallet Town')
 local tips=J.rows(fresh,'tips'); ok(#tips==#J.TIPS and tips[1].state=='tip' and not tips[1].place,'the tips page is there from the start')

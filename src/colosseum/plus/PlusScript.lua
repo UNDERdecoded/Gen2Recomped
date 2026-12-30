@@ -269,6 +269,7 @@ local function api(self, th)
     local name = host.giveItem(id, n)
     if not name then return false end
     local got = self.content.text.en and self.content.text.en.plus and self.content.text.en.plus.got_item
+    if n > 1 and self.content.text.en.plus.got_items then got = self.content.text.en.plus.got_items end -- pt_h2: "x2" for a gift of more than one
     if got then
       block()
       host.text(M.pages(type(got) == "table" and got or { got }, vars({ item = name, n = n })), function() th.blocked = false end)
@@ -289,10 +290,13 @@ local function api(self, th)
   pcall(function() require("src.colosseum.plus.postgame.PostScript").script(p, host) end) -- postgame1: p.pgMissing / p.pgSnagged (plus/postgame)
   pcall(function() require("src.colosseum.plus.space.SpaceScene").script(p, self, th) end) -- deoxys2: cutscene tools p.sceneCam / scenePath / sceneEnd / sceneBars / sceneTitle / sceneShake / alert (plus/space)
   pcall(function() require("src.colosseum.plus.scene.SceneCam").script(p, self, th) end) -- scenes1: shot-based scene camera p.shot / p.scenePlay / p.sceneSubject; p.sceneCam / scenePath / say wrapped (plus/scene/SceneCam)
+  pcall(function() require("src.colosseum.plus.mine.MineCart7").script(p, self, th) end) -- cpmine7: p.mineCart() (THE ESCAPE: the playable, unfailable cart ride; plus/mine/MineCart7)
+  pcall(function() require("src.colosseum.plus.mine.MineCine8").script(p, self, th) end) -- cpmine8: p.mineCine(id) (C3 THE REFINERY / C5 COLLAPSE: 3D cinematics; plus/mine/MineCine8)
   pcall(function() require("src.colosseum.plus.desert.SandDrift1").script(p, self, th) end) -- sanddig1: p.dig(propId) / p.driftsLeft (plus/desert/SandDrift1)
   pcall(function() require("src.colosseum.plus.railbike.RailScript").script(p, self, th, host) end) -- railbike1: p.rail* (the ORRE RAIL LINE) / p.bike* / p.trial* (bike tuning, time trials; plus/railbike)
   pcall(function() require("src.colosseum.plus.summon.SummonField").script(p, self, th, host) end) -- summon1: p.summonFight / p.giveTome / p.tomeCount (plus/summon)
   pcall(function() require("src.colosseum.plus.enemycamp.CampScript").script(p, self, th, host) end) -- camp1: p.campReveal / campAlarm / campLookout / campGrunt / campBoss / campCage (the enemy camps; plus/enemycamp)
+  pcall(function() require("src.colosseum.plus.league.LeagueFame").script(p, self, th) end) -- league6: p.fameRecord / p.fameView / p.fameCount / p.credits (the HALL OF FAME record + viewer, the RETRO RECOMPED roll; plus/league/LeagueFame)
   function p.battle(id)
     block()
     local ok, err = host.battle(id, function(result) th.result = result; th.blocked = false end)

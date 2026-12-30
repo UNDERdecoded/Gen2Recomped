@@ -187,8 +187,13 @@ function M.loops(grid, inside)
   local function Z(j) return z0 + j * c end
   local edges = {}   -- key "x,z" of the start corner -> list of { ex, ez (end corner indices) }
   local function key(a, b) return a .. "," .. b end
+  -- cpsalv5: loops start in scan order (was the first non-empty key of pairs(edges): LuaJIT seeds its string hash per
+  -- process, so the start corner - and with `simplify` the smoothed outline - changed run to run; colosseum_cpol2's
+  -- "cove cliff's sea foot" check failed about 1 run in 40)
+  local korder = {} -- cpsalv5
   local function add(ai, aj, bi, bj)
     local k = key(ai, aj)
+    if not edges[k] then korder[#korder + 1] = k end -- cpsalv5
     edges[k] = edges[k] or {}
     edges[k][#edges[k] + 1] = { ai, aj, bi, bj }
   end
@@ -204,9 +209,11 @@ function M.loops(grid, inside)
     end
   end
   local loops = {}
+  local kc = 1 -- cpsalv5: the scan-order cursor (lists only ever shrink: an emptied key never fills again)
   while true do
     local sk, list
-    for k, l in pairs(edges) do if #l > 0 then sk, list = k, l; break end end
+    while kc <= #korder and #edges[korder[kc]] == 0 do kc = kc + 1 end -- cpsalv5 (was pairs(edges))
+    if kc <= #korder then sk = korder[kc]; list = edges[sk] end -- cpsalv5
     if not sk then break end
     local e = table.remove(list, 1)
     local pts = { { X(e[1]), Z(e[2]) } }
@@ -338,7 +345,7 @@ end
 
 -- a loop split into runs by the camera's side: rock SOUTH of the walk (normal toward +z) = "low", else "tall".
 -- Each run keeps one point of overlap with the next so the shell has no slit.
-function M.runs(loop, southK)
+function M.runs(loop, southK, lowIn) -- league4: lowIn
   southK = southK or 0.42
   local n = #loop
   local cls, nzs = {}, {}
@@ -361,6 +368,15 @@ function M.runs(loop, southK)
       while len < m and cls[(i - 1 + len) % m + 1] == cls[i] do len = len + 1 end
       local prev = cls[(i - 2) % m + 1]
       if len < 6 and prev ~= cls[i] then for d = 0, len - 1 do cls[(i - 1 + d) % m + 1] = prev end end
+    end
+  end
+  -- league4 (`lowIn = { { x0, z0, x1, z1 } }`): a narrow passage's flanks are drawn LOW inside these boxes - the tall
+  -- 110 u faces either side of a 120 u throat stood between the camera and the walk as dark wedges (vr_lake's jet)
+  for _, b in ipairs(lowIn or {}) do
+    for i = 1, m do
+      local a, c = loop[i], loop[i + 1]
+      local mx, mz = (a[1] + c[1]) / 2, (a[2] + c[2]) / 2
+      if mx >= b[1] and mx <= b[3] and mz >= b[2] and mz <= b[4] then cls[i] = "low" end
     end
   end
   -- start at a class change so a run never wraps
@@ -444,7 +460,7 @@ function M.build(room)
     if sh.openEdge and onBorder(lp) then goto nextLoop end
     do
     local sm = M.smoothLoop(lp, sh)
-    for _, run in ipairs(M.runs(sm, sh.southK)) do faces[#faces + 1] = { kind = run.kind, pts = run.pts } end
+    for _, run in ipairs(M.runs(sm, sh.southK, sh.lowIn)) do faces[#faces + 1] = { kind = run.kind, pts = run.pts } end -- league4: lowIn
     end
     ::nextLoop::
   end

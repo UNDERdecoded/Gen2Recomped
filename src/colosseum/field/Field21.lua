@@ -75,6 +75,7 @@ function M.beforeStart(field, opts)
   local Shop = require("src.colosseum.field.FieldShop")
   if Shop.NO_LOAD then return end
   local has = love and love.filesystem and love.filesystem.getInfo and love.filesystem.getInfo(Shop.SAVE_FILE)
+  if has then pcall(function() require("src.colosseum.field.SceneRepair1").run() end) end -- cpcoopscene1: a save left half-way through a scene (Pyrite's windmill) repaired once, before it is read
   if has then pcall(function() require("src.colosseum.field.Field22").continueAt(field, opts) end); return end -- round 22: continue where saved
   local d = M.doc(field)
   local ng = d and d.newGame

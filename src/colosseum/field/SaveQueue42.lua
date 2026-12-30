@@ -120,6 +120,9 @@ local function canThread()
   return love and love.thread and love.thread.newThread and love.filesystem and true or false
 end
 
+local rescue -- cpsavemail1: (below) the worker gone with writes not acknowledged: they are written here instead of dropped
+local function alive(th) return th and (not th.isRunning or th:isRunning()) and true or false end -- cpsavemail1 (a thread object without isRunning: assumed alive)
+
 local function drain()
   if not state.thread then return end
   local out = love.thread.getChannel(OUT)
@@ -133,6 +136,8 @@ local function drain()
   end
   local err = state.thread:getError()
   if err then M.stats.threadErrors = M.stats.threadErrors + 1; M.stats.lastError = err; state.thread = nil end
+  -- cpsavemail1: a worker that errored or ended (or never ran) acknowledges nothing more: its queued saves land here
+  if state.sent > state.done and (err or not alive(state.thread)) then rescue(err and "thread error" or "worker not running") end -- cpsavemail1
 end
 
 function M.pending()
@@ -154,9 +159,8 @@ function M.flush(timeout)
       M.stats.written = M.stats.written + 1
       if not r[2] then M.stats.lastError = r[3] end
       acked(r) -- story54
-    elseif state.thread and state.thread:getError() then
-      M.stats.threadErrors = M.stats.threadErrors + 1; M.stats.lastError = state.thread:getError(); state.thread = nil
-      state.done = state.sent; state.pend = {} -- story54
+    elseif state.thread and (state.thread:getError() or not alive(state.thread)) then -- cpsavemail1: (+ a worker that ended)
+      drain() -- cpsavemail1: the last acks, then rescue() writes what is left (was: state.done = state.sent; state.pend = {} - dropped)
     end
     local now = love.timer and love.timer.getTime() or os.clock()
     if now - t0 > timeout then return false end
@@ -199,9 +203,10 @@ local function write(name, data, ...)
     if type(P) == "table" and P.map then name = P.map(name) end
     state.sent = state.sent + 1
     M.stats.queued = M.stats.queued + 1
-    state.pend[name] = { data = data, n = state.sent } -- story54
+    local dirQ = fastDir(orig) -- cpsavemail1: (once; the rescue writes where the worker would have)
+    state.pend[name] = { data = data, n = state.sent, name = name, dir = dirQ } -- story54; cpsavemail1: + name / dir (rescue)
     if orig ~= name then state.pend[orig] = state.pend[name] end -- story54: readers ask by the unmapped name
-    love.thread.getChannel(IN):push({ name, data, state.sent, fastDir(orig), M.SAFE_OPTS }) -- story54: + the proven save folder; story55: test opts (nil in the game)
+    love.thread.getChannel(IN):push({ name, data, state.sent, dirQ, M.SAFE_OPTS }) -- story54: + the proven save folder; story55: test opts (nil in the game)
     return true
   end
   -- a save file written later on the main thread waits for the queued copies (other files need not)
@@ -226,6 +231,42 @@ local function write(name, data, ...)
   end
   return state.origWrite(name, data, ...)
 end
+
+-- cpsavemail1: THE WORKER IS GONE (a thread error, a worker that ended or never ran - e.g. a platform / harness whose
+-- threads do not run) while writes are queued. Before, those saves were DROPPED (flush: state.done = state.sent; stop:
+-- state.pend = {}). Now the newest queued bytes of each file are written here on the main thread, in queue order, the way
+-- the worker writes them (SafeWrite55's crash-safe swap into the proven save folder; never PhysFS's in-place write over
+-- a save that is there); the in-channel is cleared so no later worker writes those older copies again.
+M.stats.rescued = 0 -- cpsavemail1
+rescue = function(why) -- cpsavemail1
+  local list, seen = {}, {}
+  for _, p in pairs(state.pend) do if not seen[p] then seen[p] = true; list[#list + 1] = p end end
+  table.sort(list, function(a, b) return a.n < b.n end)
+  pcall(function() love.thread.getChannel(IN):clear() end)
+  state.thread = nil; state.done = state.sent; state.pend = {}
+  local okSW, SW = pcall(require, "src.colosseum.field.SafeWrite55")
+  if not okSW or type(SW) ~= "table" or not SW.put then SW = nil end
+  local bad = 0
+  for _, p in ipairs(list) do
+    local ok = false
+    if p.dir and SW then
+      local okP, r = pcall(SW.put, p.dir, p.name, p.data)
+      if not (okP and r) then okP, r = pcall(SW.put, p.dir, p.name, p.data) end
+      ok = okP and r == true
+      if not ok and SW.exists and SW.exists(p.dir .. "/" .. p.name) then p.keep = true end -- the old save stays
+    end
+    if not ok and not p.keep then
+      local w = state.origWrite or (love and love.filesystem and love.filesystem.write)
+      local okW, r = pcall(w, p.name, p.data)
+      ok = okW and r ~= false
+    end
+    if not ok then bad = bad + 1; M.stats.lastError = "rescue write failed: " .. tostring(p.name) end
+  end
+  M.stats.rescued = M.stats.rescued + #list
+  M.stats.lastRescue = tostring(why) .. " (" .. #list .. " file(s), " .. bad .. " failed)"
+  pcall(function() require("src.core.Logger").info("colosseum save queue: %s", M.stats.lastRescue) end)
+  return bad == 0
+end -- cpsavemail1
 
 function M.installWrite()
   if state.origWrite or not (love and love.filesystem and love.filesystem.write) then return end

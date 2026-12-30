@@ -331,6 +331,14 @@ function M.drawModel(c, bag, m, e)
   local okr, cv = pcall(S.render, st, w, h)
   if not (okr and cv) then return false end
   local x, y = c.ox + e.x * c.s, c.oy + e.y * c.s
+  local S3 = require("src.xd.XdShadow3") -- xdparty3
+  if S3.ON and M.isShadow(m) then -- xdparty3: the game's look (Dolphin sh2 / sh3): the model untinted, blue-violet wisps over and round it
+    S3.aura(cv, x, y, w, h, c.alpha, c.s, false)
+    love.graphics.setColor(S3.TINT[1], S3.TINT[2], S3.TINT[3], c.alpha); love.graphics.draw(cv, x, y)
+    S3.aura(cv, x, y, w, h, c.alpha, c.s, true)
+    M.stats.models = M.stats.models + 1
+    return true
+  end -- xdparty3
   if M.isShadow(m) then M.aura(cv, x, y, w, h, c.alpha, c.s, false) end
   love.graphics.setColor(M.isShadow(m) and M.AURA_TINT[1] or 1, M.isShadow(m) and M.AURA_TINT[2] or 1, M.isShadow(m) and M.AURA_TINT[3] or 1, c.alpha)
   love.graphics.draw(cv, x, y)
@@ -396,6 +404,7 @@ function M.drawMain(c, bag, m, u)
   local mode = u.learn35 and "learn" or (u.held38 and "held") or (u.info38 and "info") or nil
   local shadow = M.isShadow(m)
   local aText = M.aButton(page, mode, shadow, u.canSwitch38 ~= false and not u.learn35)
+  if u.pick14 and page == 3 then aText = M.TXT.set end -- xdcut14: state 7 (0x80036174: 0x3C3B SET) - the MOVE DELETER's pick (mode 0x11)
   local DIGIT = { [0x80F] = 1, [0x80E] = 2, [0x80D] = 3, [0x80C] = 4 }
   local ACAP = { [0x811] = true, [0x812] = true, [0x815] = true }
   local MARK = { [0x817] = 8, [0x818] = 4, [0x819] = 2, [0x81A] = 1 }

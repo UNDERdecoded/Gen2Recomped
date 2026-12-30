@@ -131,6 +131,7 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     vWorld = vertex_position.xyz;
     vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);
     p.y *= flipY;
+    p.z -= 5.4e-5 * p.w; // cpzf2: the rock's own triangles once more: over the highest depth rank a layer can have (ZBias), else the light came and went in patches
     return p;
 }
 #endif

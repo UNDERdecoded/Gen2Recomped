@@ -104,6 +104,73 @@ function M.tick(f, dt)
   end
 end
 
+-- cpfxp2: the bubbles IN the water (fx/FieldFx.flush): Wes's breath - a handful from his head every few seconds, the small ones
+-- slower, swelling as they rise - trains of bubbles from vents in the bed (some of the 110 u squares round him have one), and silt
+-- hanging in the light. All from the clock: nothing kept. They were outlined circles sliding over the glass of the screen.
+local sin, cos, floor, sqrt = math.sin, math.cos, math.floor, math.sqrt
+local function hs(a, b) local n = sin(a * 12.9898 + b * 78.233) * 43758.5453; return n - floor(n) end
+M.BREATH = 3.4 -- s
+function M.bubbles3d(f, K)
+  local p = f.player
+  if not p then return end
+  local t = M.t or 0
+  local Z = math.max(1, math.min(2.3, (f.camDist or 110) / 110)) -- (the deep rooms' camera stands 250 u away: a true-sized bubble was two pixels)
+  -- the breath
+  local B = M.BREATH
+  for back = 0, 1 do
+    local n = floor(t / B) - back
+    if n >= 0 then
+      if M.breathN ~= n and back == 0 then M.breathN = n; M.bx, M.by, M.bz, M.ox, M.oy, M.oz = p.x, (p.y or 0) + 15, p.z, M.bx or p.x, M.by or (p.y or 0) + 15, M.bz or p.z end
+      local x, y, z = back == 0 and M.bx or M.ox, back == 0 and M.by or M.oy, back == 0 and M.bz or M.oz
+      for i = 1, 8 do
+        local h, h2 = hs(n, i), hs(i, n + 3)
+        local a = t - n * B - i * 0.07
+        local life = 2.6 + h * 1.4
+        if a > 0 and a < life and x then
+          local u = a / life
+          local s = (0.42 + h * h * 0.95) * (0.8 + 0.5 * u) * Z
+          K.sprite("bubble", x + sin(a * (4 + h2 * 3) + i) * (0.5 + 1.5 * u) + (h2 - 0.5) * 5 * sqrt(u), y + a * (11 + 9 * h), z + cos(a * (3.4 + h * 2) + i * 2) * (0.5 + 1.2 * u), s, u, 1, 1, 1, 1, n * 8 + i, 0, 0, 0, a)
+        end
+      end
+    end
+  end
+  -- the vents
+  local C = 110
+  local cx, cz = floor(p.x / C), floor(p.z / C)
+  local coll = f.coll
+  for gz = cz - 1, cz + 1 do for gx = cx - 1, cx + 1 do -- (the 9 squares round him: 20 of them cost a phone 1.5 ms)
+    local h = hs(gx, gz)
+    if h < 0.42 then
+      local key = gx * 4096 + gz
+      M.vents = M.vents or {}
+      if M.ventRoom ~= f.rec then M.ventRoom = f.rec; M.vents = {} end
+      local y = M.vents[key]
+      local x, z = (gx + 0.15 + 0.7 * hs(gz, gx + 9)) * C, (gz + 0.15 + 0.7 * hs(gx + 5, gz)) * C
+      if y == nil then -- (asked once)
+        local ok, fy = pcall(function() return coll and coll.floorAt and coll:floorAt(x, z, (p.y or 0) + 40, p.y or 0) end)
+        y = ok and tonumber(fy) or false; M.vents[key] = y
+      end
+      if y and sin(t * 0.5 + h * 60) > -0.35 then
+        for i = 1, 5 do
+          local c = t * (0.24 + 0.06 * h) + i / 5
+          local n = floor(c); local u = c - n
+          local q = hs(n + i * 3, key)
+          local r = 0.6 + 3.4 * u
+          K.sprite("bubble", x + sin(u * 17 + q * 6) * r * 0.5 + (q - 0.5) * r, y + 1 + u * (62 + 20 * q), z + cos(u * 14 + q * 9) * r * 0.5, (0.4 + q * q * 0.8) * (0.7 + 0.6 * u) * Z, u, 1, 1, 1, 1, i + n * 6, 0, 0, 0, u)
+        end
+      end
+    end
+  end end
+  -- silt in the light (a box round him that repeats: nothing slides with the camera)
+  for i = 1, 14 do
+    local W = 180
+    local x0, z0 = hs(i, 1) * W + sin(t * 0.13 + i) * 9 + t * 1.6, hs(i, 2) * W + cos(t * 0.11 + i * 2) * 9
+    local x, z = p.x + (x0 - p.x) % W - W / 2, p.z + (z0 - p.z) % W - W / 2
+    local e = 1 - math.max(math.abs(x - p.x), math.abs(z - p.z)) / (W / 2)
+    K.sprite("glow", x, (p.y or 0) + 4 + hs(i, 3) * 46 + sin(t * 0.4 + i) * 3, z, (0.3 + 0.35 * hs(i, 4)) * Z, 0.5, 0.75, 0.95, 1, 0.42 * math.min(1, e * 4), i)
+  end
+end
+
 -- after the 3D (HmGround.draw3d, the field's canvas bound): the underwater pass over the canvas
 function M.drawFx(f, canvas, vw, vh)
   if not M.isUnder(f) then return end
@@ -135,7 +202,8 @@ function M.drawFx(f, canvas, vw, vh)
   g.setCanvas(canvas)
   g.origin()
   if M.noShader or low() then g.setColor(M.TINT[1], M.TINT[2], M.TINT[3], 0.38); g.rectangle("fill", 0, 0, vw, vh) end
-  for _, b in ipairs(M.bubbles) do
+  local K9 = package.loaded["src.colosseum.plus.fx.FieldFx"] -- cpfxp2: the bubbles are in the water now (bubbles3d)
+  for _, b in ipairs(K9 and K9.on() and K9.NONE or M.bubbles) do -- cpfxp2 (was M.bubbles)
     g.setColor(0.85, 0.95, 1, 0.55)
     g.circle("line", b.x * vw, b.y * vh, b.r * vh / 480)
     g.setColor(1, 1, 1, 0.35)

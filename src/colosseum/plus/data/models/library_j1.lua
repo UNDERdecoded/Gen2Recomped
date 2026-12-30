@@ -5,14 +5,14 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_j1_pillar_18", file = "models/lib_j1_pillar_18.glb", title = "LIB-J1: Running pillar, top 18 u (r 12, ochre rim)" },
-    { id = "lib_j1_pillar_36", file = "models/lib_j1_pillar_36.glb", title = "LIB-J1: Running pillar, top 36 u (r 12, ochre rim)" },
-    { id = "lib_j1_pillar_54", file = "models/lib_j1_pillar_54.glb", title = "LIB-J1: Running pillar, top 54 u (r 12, ochre rim)" },
+    { id = "lib_j1_pillar_18", file = "models/lib_j1_pillar_18_cpm5.glb", title = "LIB-J1: Running pillar, top 18 u (r 12, ochre rim)" }, -- cpmodel5
+    { id = "lib_j1_pillar_36", file = "models/lib_j1_pillar_36_cpm5.glb", title = "LIB-J1: Running pillar, top 36 u (r 12, ochre rim)" }, -- cpmodel5
+    { id = "lib_j1_pillar_54", file = "models/lib_j1_pillar_54_cpm5.glb", title = "LIB-J1: Running pillar, top 54 u (r 12, ochre rim)" }, -- cpmodel5
     { id = "lib_j1_lookout_72", file = "models/lib_j1_lookout_72.glb", title = "LIB-J1: Runners' lookout, top 72 u (r 22, pennant, cairn)" },
     { id = "lib_j1_step_22", file = "models/lib_j1_step_22.glb", title = "LIB-J1: Step block 32 x 32, top 22 u" },
     { id = "lib_j1_abut_40", file = "models/lib_j1_abut_40.glb", title = "LIB-J1: Bridge abutment 40 x 40, top 40 u, broken footbridge on -Z" },
     { id = "lib_j1_pier_40", file = "models/lib_j1_pier_40.glb", title = "LIB-J1: Aqueduct pier 40 x 60, top 40 u (channel, arch springers)" },
-    { id = "lib_j1_marker", file = "models/lib_j1_marker.glb", title = "LIB-J1: Take-off marker (ochre-banded stake, white pennant)" },
+    { id = "lib_j1_marker", file = "models/lib_j1_marker_cpm2.glb", title = "LIB-J1: Take-off marker (ochre-banded stake, white pennant)" }, -- cpmodel2: re-made (make_library_models_cpmodel2.py)
     { id = "lib_j1_planks", file = "models/lib_j1_planks.glb", title = "LIB-J1: Broken planks hanging off an edge (toward -Z)" },
     -- jump2: the rooms' tops as real stone (each top flat at its level's height over its whole rectangle) + the quarry's pieces
     { id = "lib_j1_q_t1", file = "models/lib_j1_q_t1.glb", title = "LIB-J2: Quarry terrace 80 x 80, top 22 (cut courses, shoring, spoil)" },
@@ -26,7 +26,7 @@ return {
     { id = "lib_j1_c_dais", file = "models/lib_j1_c_dais.glb", title = "LIB-J2: Ruin dais 50 x 66, top 58" },
     { id = "lib_j1_winch", file = "models/lib_j1_winch.glb", title = "LIB-J2: Timber quarry derrick with winch, rope and a cut block" },
     { id = "lib_j1_cart", file = "models/lib_j1_cart.glb", title = "LIB-J2: Ore cart on a short rail run, loaded" },
-    { id = "lib_j1_spoil", file = "models/lib_j1_spoil.glb", title = "LIB-J2: Spoil heap of broken quarry stone" },
+    { id = "lib_j1_spoil", file = "models/lib_j1_spoil_cpm4.glb", title = "LIB-J2: Spoil heap of broken quarry stone" }, -- cpmodel4
     { id = "lib_j1_ladder", file = "models/lib_j1_ladder.glb", title = "LIB-J2: Broken ladder leaning on a face (toward -Z)" },
     { id = "lib_j1_e_l1", file = "models/lib_j1_e_l1.glb", title = "LIB-J2: Slot-canyon ledge 32 x 62, top 22 (red rock)" },
     { id = "lib_j1_e_l2", file = "models/lib_j1_e_l2.glb", title = "LIB-J2: Slot-canyon ledge 32 x 62, top 44" },

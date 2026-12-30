@@ -228,4 +228,18 @@ function GtsRules.depositBlocker(save, data, mon, index)
   return nil
 end
 
+-- onlmods4: a GTS trade between two randomizer games needs the same randomizer DATA (hello.runSig =
+-- SeedCode.linkSig: 8 hex, nil = vanilla data or a picks-only randomizer). The rule of the world's
+-- trades (SeedCode.linkOk): another seed's deposits are hidden from the search, an offer / a claim
+-- across it is refused with GtsService.TEXT.seed. Nuzlocke and picks-only randomizers never split.
+function GtsRules.cleanSig(v)
+  return (type(v) == "string" and v:match("^%x%x%x%x%x%x%x%x$")) and v or nil
+end
+
+function GtsRules.runOk(helloA, helloB)
+  local a = type(helloA) == "table" and GtsRules.cleanSig(helloA.runSig) or nil
+  local b = type(helloB) == "table" and GtsRules.cleanSig(helloB.runSig) or nil
+  return a == b
+end
+
 return GtsRules

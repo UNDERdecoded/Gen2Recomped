@@ -710,10 +710,19 @@ local function billboardMatrix(px, py, y, mirror, half, anchor)
   half = half or 8
   anchor = anchor or half
   local b = FirstPerson.cardBlend()
-  local m = Mat4.translate(px + anchor, y, py + anchor)
-  if b > 0 then
-    m = Mat4.mul(m, Mat4.rotateY(FirstPerson.cardYaw(px + anchor, py + anchor) * b))
+  if b <= 0 then
+    -- The orbit camera's pose, multiplied out: the products below with no
+    -- yaw in them. Every figure on screen asks for one in every pass.
+    local lean = leanAngle() - math.pi / 2
+    local c, s = math.cos(lean), math.sin(lean)
+    local side = mirror and -1 or 1
+    return { side, 0, 0, px + anchor - side * half,
+             0, c, -s, y,
+             0, s, c, py + anchor,
+             0, 0, 0, 1 }
   end
+  local m = Mat4.translate(px + anchor, y, py + anchor)
+  m = Mat4.mul(m, Mat4.rotateY(FirstPerson.cardYaw(px + anchor, py + anchor) * b))
   m = Mat4.mul(m, Mat4.rotateX((leanAngle() - math.pi / 2) * (1 - b)))
   if mirror then m = Mat4.mul(m, Mat4.scale(-1, 1, 1)) end
   return Mat4.mul(m, Mat4.translate(-half, 0, 0))

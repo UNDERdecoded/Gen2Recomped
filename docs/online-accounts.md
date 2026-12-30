@@ -1,5 +1,7 @@
 # Link Hub accounts (acct1, 2026-12-24)
 
+<!-- cprename1 --> Note: "Colosseum+" below is the internal name; players see it as "Pokemon Colosseum: Heart of Orre" (friends list "game", Discord activity, ModSets notices "HEART OF ORRE"). Wire ids (`colosseum`, `colosseum_plus`) are unchanged.
+
 <!-- acct1 -->
 Players without Discord get a **username** on the Link Hub, a **recovery
 code** they write down, and (next round) friends and invites by username.

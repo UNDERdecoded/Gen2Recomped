@@ -106,6 +106,9 @@ function FaithfulRes.apply(v)
     flags.minwidth, flags.minheight = FaithfulRes.MIN_W, FaithfulRes.MIN_H
     love.window.setMode(curW, curH, flags)
     FaithfulRes.locked = false
+    -- small1: remembered so a later WINDOWED pick (OptionsMenu) knows the
+    -- window it returns to is still the small locked size
+    FaithfulRes.wasLocked = true   -- small1
     return false
   end
 
@@ -124,7 +127,17 @@ function FaithfulRes.apply(v)
   return true
 end
 
+-- hgfollow1: BORDERLESS WINS. Game:applyOptions runs on EVERY options change
+-- (HGSS's FRAME row, PERFORMANCE, each game's option screen), and with FAITHFUL
+-- RES set and VIDEO MODE switched to BORDERLESS it re-locked here -- dropping
+-- fullscreen and shrinking the window to 160N x 144N in the top-left corner
+-- until the player went windowed and back. The two cannot both hold; the
+-- option rows now keep them exclusive (OptionsMenu), and a stored pair from
+-- before that keeps the full-desktop window rather than the lock.
 function FaithfulRes.applyOptions(opts)
+  if opts and opts.videoMode == "borderless" then   -- hgfollow1
+    return FaithfulRes.apply(0)   -- releases a lock this module held, else nothing
+  end
   return FaithfulRes.apply(opts and opts.faithfulRes)
 end
 

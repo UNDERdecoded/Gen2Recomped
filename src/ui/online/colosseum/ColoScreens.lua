@@ -313,11 +313,11 @@ function S.players()
         local m = c.members[pid]
         -- round 8: the meeting room's name, a Gen 3 player's tag; A on another player = the ask window
         local X = require("src.colosseum.online.ColoCross8")
-        local where = X.whereLabel(m)
+        local where = X.whereLabel(m, co) -- onlplaces1: + the viewer (its field names the rooms)
         local tag = (pid == c.you and " (YOU)" or "") .. (m.host and " *" or "") .. X.gameTag(m)
         do local okT, ct = pcall(function() return require("src.colosseum.online.ColoCoop11").playerTag(pid) end); if okT and ct then tag = tag .. ct end end -- online r11: team mark
         local mine = pid == c.you
-        out[#out + 1] = { label = tostring(m.name) .. tag, value = where, disabled = mine,
+        out[#out + 1] = { label = tostring(m.name) .. tag, value = where, disabled = mine, place = true, -- onlmods5: ColoUi shortens it the place way
                           act = not mine and function(c2) c2:push(S.ask(pid, m.name)) end or nil }
       end
     end

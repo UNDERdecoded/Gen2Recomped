@@ -6,6 +6,7 @@ return {
   list = {
     { id = "pylon", model = "plus:lib_or1_pylon", title = "Steel lattice power pylon (150 u, insulator strings)", tags = { "pylon", "power", "tower", "industrial", "landmark" }, coll = { "box", w = 30, d = 30 } },
     { id = "dead_tree", model = "plus:lib_or1_dead_tree", title = "Dead desert tree (gnarled, bare branches)", tags = { "tree", "dead", "desert", "canyon" }, coll = { "cyl", r = 4 } },
+    { id = "bare_trunk", model = "plus:lib_or1_dead_tree", title = "Bare trunk (no branches; drawn as a procedural snag by foliage/FieldFoliage, the dead tree model as its fallback)", tags = { "tree", "dead", "desert", "canyon", "wood" }, coll = { "cyl", r = 4 } }, -- cpres1: a wood source with no branches
     { id = "scrub_patch", model = "plus:lib_or1_scrub_patch", title = "Low scrub, dry grass and pebble patch (56 u)", tags = { "scrub", "grass", "desert", "ground", "patch" }, coll = "none" },
     { id = "rock_scatter", model = "plus:lib_or1_rock_scatter", title = "Half-buried red rock scatter (64 u)", tags = { "rock", "scatter", "desert", "canyon", "ground" }, coll = { "cyl", r = 8 } },
     { id = "snow_rock", model = "plus:lib_or1_snow_rock", title = "Snow-capped granite boulder group with a drift", tags = { "rock", "snow", "ice", "boulder" }, coll = { "cyl", r = 14 } },

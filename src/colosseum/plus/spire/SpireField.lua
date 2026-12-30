@@ -47,7 +47,7 @@ function M.dampers(store) return math.floor(tonumber(store and getVar(store, M.N
 local function say(session, f, key, vars)
   if not (f and f.events) or f.events.box or f.events.choiceBox then return end
   vars = vars or {}
-  if vars.player == nil then local okE, E = pcall(require, "src.colosseum.field.FieldEvents"); vars.player = okE and E.PLAYER_NAME or "WES" end
+  if vars.player == nil then vars.player = require("src.colosseum.PlayerName").get() --[[ myname1 ]] end
   local d = M.def(f)
   local ns = (d and d.ns) or M.NS -- rayquaza5: a room's own lines (spire.ns: E13's top deck)
   local okT, s = pcall(function() return require("src.colosseum.plus.PlusContent").text(session.watcher.content, ns, key, "en") end)

@@ -24,6 +24,17 @@ local ACCESS_HELP = {
   public = "Anyone on this Link Hub can find and JOIN your game (PUBLIC GAMES).",
 }
 
+-- onlmods5: SHOW MY LOCATION (Discord.settings().showLocation, a device setting; default ON)
+function PM.showLocation()
+  local ok, on = pcall(function() return require("src.online.PlaceNames").showLocation() end)
+  return not ok or on ~= false
+end
+function PM.toggleLocation()
+  local on = not PM.showLocation()
+  pcall(function() require("src.online.discord.Discord").setSetting("showLocation", on) end)
+  return on
+end
+
 function PM.install(FS)
   if FS._priv1 then return end
   FS._priv1 = true
@@ -47,11 +58,18 @@ function PM.install(FS)
     local g = st.group
     local opts = { "VIEW MODE: " .. (Social.VIEW_LABEL[st.view] or "EVERYONE"),
                    "MY GAME: " .. (Social.ACCESS_LABEL[st.access] or "FRIENDS CAN JOIN"),
-                   "GROUP: " .. (g and g.name or "NONE"), "BACK" }
+                   "GROUP: " .. (g and g.name or "NONE"),
+                   "SHOW MY LOCATION: " .. (PM.showLocation() and "ON" or "OFF"), "BACK" } -- onlmods5
     self:choose("PRIVACY & GROUP", (VIEW_HELP[st.view] or "") .. " Both players' modes must allow it.", opts, function(i)
       if i == 1 then return self:viewMenu()
       elseif i == 2 then return self:accessMenu()
-      elseif i == 3 then return self:groupMenu() end
+      elseif i == 3 then return self:groupMenu()
+      elseif i == 4 then -- onlmods5: SHOW MY LOCATION (this device; Discord menu has the same row)
+        local on = PM.toggleLocation()
+        Friends.refresh()
+        self:privacyMenu()
+        return self:say(on and "Friends see where you are." or "Your place is hidden: friends, Discord and world PLAYERS see only the game.")
+      end
       self:home(true)
     end)
   end

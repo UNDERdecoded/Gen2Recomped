@@ -464,10 +464,24 @@ function M.tornado(p)
   local X, Y, h = r * cos(t.th), r * sin(t.th), t.h
   local sa, ca, sb, cb = sin(t.a), cos(t.a), sin(t.b), cos(t.b)
   local gx, gy, gz = g and g.x or 0, g and g.y or 0, g and g.z or 0
+  if M.TOR24 then
+    -- xd40b24: the two tilts turn the orbit's axis (local z, the height) ONTO u: b about x (z toward y), then a in the
+    -- plane of x and that axis (toward x) - h -> (sin a, cos a sin b, cos a cos b) = u. The old composition sent h to
+    -- (sin b, sin a cos b, cos a cos b): right for u = z or x, but for u = +y (wzx_redup_status x533 #4, v 0,0.1,0) the
+    -- ring stood VERTICAL, face-on, and rose sideways (port s23f m1_156: a big upright fire ring over SALAMENCE);
+    -- Dolphin auS D178..186: a FLAT fire ring round the feet. XD24TOR=0: before. (Colosseum and XD share this code.)
+    local q = h * ca - X * sa
+    p.x = gx + X * ca + h * sa
+    p.y = gy + Y * cb + q * sb
+    p.z = gz - Y * sb + q * cb
+    return
+  end
   p.x = gx + X * cb + h * sb
   p.y = gy + Y * ca - X * sa * sb + h * sa * cb
   p.z = gz - X * ca * sb - Y * sa + h * ca * cb
 end
+M.TOR24 = not (os.getenv and os.getenv("XD24TOR") == "0") -- xd40b24
+M.ANG24 = not (os.getenv and os.getenv("XD24ANG") == "0") -- xd40b24
 
 -- ---- a generator's frame (0x8017424C) -----------------------------------------------------------------
 function Sys:emit(g)
@@ -487,6 +501,13 @@ function Sys:emit(g)
       local k = t == 6 and (1 - u) or 1
       x, y, z = s * cos(phi) * k, s * sin(phi) * k, u * (g.height or 0)
       th = (t == 6 and (pi / 2 - atan2(g.height or 0, s)) or pi / 2) + (d.angle < 0 and -d.angle or d.angle) * (d.angle < 0 and -1 or 1)
+      -- xd40b24 (ANG24): the tilt is |angle| - a negative angle is the golden-step FLAG (phi above; the tornado's
+      -- tan |angle|, shapes 0/3/4's |angle|). With the sign kept, wzx_redup_status x533 #1 (u -y, angle -1.31) fell
+      -- BELOW the floor while #2 (angle 1.40) rose, and wzx_reddown_status x532 (u +y, -1.57 / 1.57) split the same
+      -- way; with |angle| every streak of the stat-UP bank rises and every one of the stat-DOWN bank falls. Dolphin
+      -- auS D176..191: the redup streaks all rise from the ring at the feet, none below. RECONSTRUCTED (0x8017424C's
+      -- shape 6 / 7 tilt not traced). XD24ANG=0: before. (Colosseum and XD share this code.)
+      if M.ANG24 then th = (t == 6 and (pi / 2 - atan2(g.height or 0, s)) or pi / 2) + math.abs(d.angle) end
     else
       x, y, z = s * cos(phi), s * sin(phi), 0
       th = rr * math.abs(d.angle)

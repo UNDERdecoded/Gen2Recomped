@@ -22,16 +22,38 @@ function Mat4.identity()
 end
 
 -- a * b, both row-major
+--
+-- Written out: this is the hottest function of a frame, and on a phone it
+-- runs in LuaJIT's interpreter (LOVE turns the compiler off on Android). As
+-- loops it spent its time on index sums and on growing `o` from empty; the
+-- arithmetic, and its order, are the same.
 function Mat4.mul(a, b)
-  local o = {}
-  for r = 0, 3 do
-    local a0, a1 = a[r * 4 + 1], a[r * 4 + 2]
-    local a2, a3 = a[r * 4 + 3], a[r * 4 + 4]
-    for c = 1, 4 do
-      o[r * 4 + c] = a0 * b[c] + a1 * b[4 + c] + a2 * b[8 + c] + a3 * b[12 + c]
-    end
-  end
-  return o
+  local a1, a2, a3, a4 = a[1], a[2], a[3], a[4]
+  local a5, a6, a7, a8 = a[5], a[6], a[7], a[8]
+  local a9, a10, a11, a12 = a[9], a[10], a[11], a[12]
+  local a13, a14, a15, a16 = a[13], a[14], a[15], a[16]
+  local b1, b2, b3, b4 = b[1], b[2], b[3], b[4]
+  local b5, b6, b7, b8 = b[5], b[6], b[7], b[8]
+  local b9, b10, b11, b12 = b[9], b[10], b[11], b[12]
+  local b13, b14, b15, b16 = b[13], b[14], b[15], b[16]
+  return {
+    a1 * b1 + a2 * b5 + a3 * b9 + a4 * b13,
+    a1 * b2 + a2 * b6 + a3 * b10 + a4 * b14,
+    a1 * b3 + a2 * b7 + a3 * b11 + a4 * b15,
+    a1 * b4 + a2 * b8 + a3 * b12 + a4 * b16,
+    a5 * b1 + a6 * b5 + a7 * b9 + a8 * b13,
+    a5 * b2 + a6 * b6 + a7 * b10 + a8 * b14,
+    a5 * b3 + a6 * b7 + a7 * b11 + a8 * b15,
+    a5 * b4 + a6 * b8 + a7 * b12 + a8 * b16,
+    a9 * b1 + a10 * b5 + a11 * b9 + a12 * b13,
+    a9 * b2 + a10 * b6 + a11 * b10 + a12 * b14,
+    a9 * b3 + a10 * b7 + a11 * b11 + a12 * b15,
+    a9 * b4 + a10 * b8 + a11 * b12 + a12 * b16,
+    a13 * b1 + a14 * b5 + a15 * b9 + a16 * b13,
+    a13 * b2 + a14 * b6 + a15 * b10 + a16 * b14,
+    a13 * b3 + a14 * b7 + a15 * b11 + a16 * b15,
+    a13 * b4 + a14 * b8 + a15 * b12 + a16 * b16,
+  }
 end
 
 function Mat4.translate(x, y, z)

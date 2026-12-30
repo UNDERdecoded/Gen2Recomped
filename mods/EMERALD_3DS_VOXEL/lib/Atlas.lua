@@ -17,8 +17,10 @@
 
 local V = ...
 local Data = V.require("Data")
+local TreeArt = V.require("TreeArt")                                     -- e3ds14: the tufts
 
 local Atlas = {}
+Atlas.TUFT_FIRST = 1152 + 512                                            -- e3ds14: after the 512 cut ids
 
 local atlases = setmetatable({}, { __mode = "k" })
 
@@ -82,6 +84,31 @@ function Atlas.composeCut(atlas, from, slot, rows)
   end
 end
 
+-- e3ds26: a relief cut tile as voxel_atlas.c CutPlanOf composes it: clear
+-- only where its straight diagonals leave the background (CutClear), and the
+-- background pixels they take in drawn with the rock pixel beside (CutFringe).
+local fringeQuad26                                                       -- e3ds26
+function Atlas.composeCutDiag(atlas, from, slot, rows)                   -- e3ds26
+  local CutDiag = V.require("CutDiag")
+  if not CutDiag.on() then return Atlas.composeCut(atlas, from, slot, rows) end
+  local plan = CutDiag.plan(rows)
+  Atlas.composeCut(atlas, from, slot, plan.clear)
+  if #plan.fringe == 0 then return end
+  local record, c, sc = atlas.record, atlas.cols, cols()
+  local tx, ty = (slot % c) * 16, math.floor(slot / c) * 16
+  local fx, fy = (from % sc) * 16, math.floor(from / sc) * 16
+  fringeQuad26 = fringeQuad26 or love.graphics.newQuad(0, 0, 1, 1, record.width, record.height)
+  love.graphics.push("all")
+  for _, f in ipairs(plan.fringe) do
+    fringeQuad26:setViewport(fx + f[3], fy + f[4], 1, 1, record.width, record.height)
+    love.graphics.setBlendMode("replace")
+    love.graphics.draw(record.bottom, fringeQuad26, tx + f[1], ty + f[2])
+    love.graphics.setBlendMode("alpha", "alphamultiply")
+    love.graphics.draw(record.top, fringeQuad26, tx + f[1], ty + f[2])
+  end
+  love.graphics.pop()
+end
+
 -- Does ground variant `var` belong to the pair `layout` draws with?  The
 -- variant's own layout names the tileset it was made from: its primary for a
 -- metatile < 512, else its secondary.
@@ -126,14 +153,37 @@ function Atlas.forMap(map)
       slots = slots + 1
     end
   end
+  -- e3ds14: the tufts (voxel_atlas.c TuftSourceOf): a tall grass tile with
+  -- the ground it grows on clear, on the pairs that draw it -- the General's
+  -- with any secondary, another's with its own (atlas id TUFT_FIRST + i)
+  atlas.tuftSlot, atlas.tuftsByMetatile = {}, {}                         -- e3ds14
+  local LP = Data.layouts and Data.layouts[layout]                       -- e3ds14
+  if LP and LP.primary == "gTileset_General" and statics > TreeArt.TUFT_SHAPE then   -- e3ds14
+    for i, t in ipairs(TreeArt.TUFTS) do
+      if (t.sec == nil or t.sec == LP.secondary) and t.metatile < statics and t.floor < statics then
+        atlas.tuftSlot[i - 1] = slots
+        local list = atlas.tuftsByMetatile[t.metatile] or {}
+        list[#list + 1] = i - 1
+        atlas.tuftsByMetatile[t.metatile] = list
+        slots = slots + 1
+      end
+    end
+  end
   -- one slot of flat colours for the parts Emerald 3DS draws untextured
   -- (voxel_atlas.c sSolidColors): a television's grey stand and black body
   atlas.solidSlot = slots
   slots = slots + 1
   atlas.width = c * 16
   atlas.height = math.max(16, math.ceil(slots / c) * 16)
-  local ok, canvas = pcall(love.graphics.newCanvas, atlas.width, atlas.height)
-  if not ok then return nil end
+  -- e3ds2: dpiscale 1 -- a texel per atlas pixel.  The default is the
+  -- display's (a phone's density), which made this atlas 2-3.5x larger each
+  -- way on Android: past the texture limit there (nothing built), and where
+  -- it fitted, tiles resampled at a fractional scale.
+  local ok, canvas = pcall(love.graphics.newCanvas, atlas.width, atlas.height, { dpiscale = 1 })
+  if not ok then
+    V.log("atlas %dx%d could not be made: %s", atlas.width, atlas.height, tostring(canvas))   -- e3ds2
+    return nil
+  end
   canvas:setFilter("nearest", "nearest")
   canvas:setWrap("clamp", "clamp")
   atlas.canvas = canvas
@@ -162,12 +212,88 @@ function Atlas.forMap(map)
     compose(atlas, var.metatile, slot, var.quarters)
   end
   for k, slot in pairs(atlas.cutSlot) do
-    Atlas.composeCut(atlas, Data.relief.cutVariants[k].metatile, slot, Data.relief.cutVariants[k].rows)
+    Atlas.composeCutDiag(atlas, Data.relief.cutVariants[k].metatile, slot, Data.relief.cutVariants[k].rows)   -- e3ds26
   end
   love.graphics.pop()
+  -- e3ds14: the tufts, once the General's grass is in the canvas to read
+  if next(atlas.tuftSlot) then
+    local clear = Atlas.tuftMask or Atlas.readTuftMask(atlas)
+    if clear then
+      love.graphics.push("all")
+      love.graphics.setCanvas(canvas)
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.setBlendMode("alpha", "alphamultiply")
+      for i, slot in pairs(atlas.tuftSlot) do
+        Atlas.composeCut(atlas, TreeArt.TUFTS[i + 1].metatile, slot, clear)
+      end
+      love.graphics.pop()
+    else
+      atlas.tuftSlot, atlas.tuftsByMetatile = {}, {}
+    end
+  end
 
   atlases[key] = atlas
   return atlas
+end
+
+-- e3ds14: TuftClear (voxel_atlas.c): the pixels of a tall grass tile that are
+-- the ground it grows on, a bit each (rows[y] bit x): what is reached from the
+-- tile's edge through pixels whose colour the grass tile (`floorKey`) has
+-- anywhere.  The leaves' highlights share a colour but are closed in by their
+-- outline; the ground seen between the leaves stays with the tuft.
+-- shapeKey(x, y) / floorKey(x, y): a comparable colour of each 16x16 tile.
+function Atlas.tuftClear(shapeKey, floorKey)                             -- e3ds14
+  local colours = {}
+  for y = 0, 15 do for x = 0, 15 do colours[floorKey(x, y)] = true end end
+  local clear, queued, stack = {}, {}, {}
+  for y = 0, 15 do clear[y] = 0 end
+  for i = 0, 255 do
+    local x = i % 16
+    if x == 0 or x == 15 or i < 16 or i >= 240 then
+      stack[#stack + 1] = i
+      queued[i] = true
+    end
+  end
+  local SIDE = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+  while #stack > 0 do
+    local at = stack[#stack]
+    stack[#stack] = nil
+    local x, y = at % 16, math.floor(at / 16)
+    if colours[shapeKey(x, y)] then
+      clear[y] = clear[y] + 2 ^ x
+      for k = 1, 4 do
+        local nx, ny = x + SIDE[k][1], y + SIDE[k][2]
+        if nx >= 0 and nx < 16 and ny >= 0 and ny < 16 and not queued[ny * 16 + nx] then
+          queued[ny * 16 + nx] = true
+          stack[#stack + 1] = ny * 16 + nx
+        end
+      end
+    end
+  end
+  return clear
+end
+
+-- e3ds14: the mask read once off the first atlas with the General's grass
+-- (the same two primary tiles on every pair): one small read-back per run
+function Atlas.readTuftMask(atlas)                                       -- e3ds14
+  local c = atlas.cols
+  local function tile(id)
+    local x, y = (id % c) * 16, math.floor(id / c) * 16
+    local ok, data = pcall(atlas.canvas.newImageData, atlas.canvas, 1, 1, x, y, 16, 16)
+    if not ok or not data then return nil end
+    return function(px, py)
+      local r, g, b, a = data:getPixel(px, py)
+      return math.floor(r * 255 + 0.5) * 16777216 + math.floor(g * 255 + 0.5) * 65536
+           + math.floor(b * 255 + 0.5) * 256 + math.floor(a * 255 + 0.5)
+    end
+  end
+  local shape, ground = tile(TreeArt.TUFT_SHAPE), tile(TreeArt.TUFT_SHAPE_FLOOR)
+  if not (shape and ground) then
+    V.log("tuft mask could not be read")
+    return nil
+  end
+  Atlas.tuftMask = Atlas.tuftClear(shape, ground)
+  return Atlas.tuftMask
 end
 
 -- Bring the animated slots to the frame the map's own renderer shows.
@@ -210,7 +336,15 @@ function Atlas.redrawAnimated(atlas, record)
         love.graphics.setScissor(sx, sy, 16, 16)
         love.graphics.clear(0, 0, 0, 0)
         love.graphics.setScissor()
-        Atlas.composeCut(atlas, from, slot, Data.relief.cutVariants[k].rows)
+        Atlas.composeCutDiag(atlas, from, slot, Data.relief.cutVariants[k].rows)   -- e3ds26
+      end
+      for _, i in ipairs(atlas.tuftsByMetatile and Atlas.tuftMask and atlas.tuftsByMetatile[id] or {}) do   -- e3ds14
+        local slot = atlas.tuftSlot[i]
+        local sx, sy = (slot % c) * 16, math.floor(slot / c) * 16
+        love.graphics.setScissor(sx, sy, 16, 16)
+        love.graphics.clear(0, 0, 0, 0)
+        love.graphics.setScissor()
+        Atlas.composeCut(atlas, from, slot, Atlas.tuftMask)
       end
     end
   end
@@ -238,13 +372,23 @@ function Atlas.uv(atlas, id)
   elseif id < 1152 then
     slot = atlas.variantSlot[id - 1024]
     if not slot then return nil end
+  elseif id >= Atlas.TUFT_FIRST then                                     -- e3ds14: a tuft
+    slot = atlas.tuftSlot and atlas.tuftSlot[id - Atlas.TUFT_FIRST]
+    if not slot then return nil end
   else
     slot = atlas.cutSlot and atlas.cutSlot[id - 1152]
     if not slot then return nil end
   end
   local c = atlas.cols
   local x, y = (slot % c) * 16, math.floor(slot / c) * 16
-  return x / atlas.width, y / atlas.height, (x + 16) / atlas.width, (y + 16) / atlas.height
+  -- flick2: a cell's UVs sat exactly on its borders, so a fragment whose centre fell on a tile edge (nearest filter)
+  -- could fetch the NEIGHBOUR cell's texel; a transparent one is discarded (shader t.a < 0.5) and the black clear
+  -- showed through: a 1 px black line along a whole tile row / column for one frame as the camera moved (probe
+  -- gfx/flick2 e5: Oldale PC row 388). Pulled in by UV_INSET texels - far below one texel, so no texel moves.
+  local k = Atlas.SEAM_INSET2 and Atlas.UV_INSET or 0
+  return (x + k) / atlas.width, (y + k) / atlas.height, (x + 16 - k) / atlas.width, (y + 16 - k) / atlas.height
 end
+Atlas.SEAM_INSET2 = true -- flick2: false = the cell borders as before
+Atlas.UV_INSET = 1 / 64  -- flick2: texels
 
 return Atlas

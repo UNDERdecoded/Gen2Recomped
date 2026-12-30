@@ -80,7 +80,7 @@ return {
   offer = OFFER,
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "D1_out", x = 150, z = 230, label = "e17.where" },
+  where = { room = "D1_out", x = 131, z = 164, label = "e17.where" },
   giver = "tamsin",
   flags = { "asked", "gate_told", "seal", "routed", "purged", "beat_harrow", "takeover1", "eevee", "b1_report", "b2", "done",
     "seen_intake", "seen_tanks", "seen_pumps", "seen_cloud", "stair_told",
@@ -103,7 +103,7 @@ return {
     thane = { name = "thane_name", npc = "e17_thane" },
   },
   steps = {
-    { id = "meet", text = "step_meet", flag = "asked", where = { room = "D1_out", x = 150, z = 230 } },
+    { id = "meet", text = "step_meet", flag = "asked", where = { room = "D1_out", x = 131, z = 164 } },
     { id = "seal", text = "step_seal", flag = "seal", where = { room = "plus:e17_intake", x = 0, z = -206 } },
     { id = "route", text = "step_route", flag = "routed", where = { room = "plus:e17_tanks", x = 0, z = 150 } },
     { id = "purge", text = "step_purge", flag = "purged", where = { room = "plus:e17_pumps", x = -132, z = 40 } },
@@ -123,7 +123,7 @@ return {
     { id = "override", text = "step_override", flag = "override", where = { room = "plus:e17_core", x = 0, z = -198 } },
     { id = "thane", text = "step_thane", flag = "thane_won", where = { room = "plus:e17_chamber", x = 0, z = -150 } },
     { id = "takeover3", text = "step_takeover3", flag = "takeover3", where = { room = "plus:e17_chamber", x = 0, z = -184 } },
-    { id = "ledger", text = "step_ledger", flag = "done", where = { room = "D1_out", x = 150, z = 230 } },
+    { id = "ledger", text = "step_ledger", flag = "done", where = { room = "D1_out", x = 131, z = 164 } },
   },
   scripts = {
     -- TAMSIN at the pump house: the story, the Light gate, the ask

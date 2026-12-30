@@ -479,8 +479,14 @@ local function serviceLaunchRequest()
   if not (req and Importer and Importer.launcher) then return end
   if Importer.workState == "working" then return end
   local version = req.version
+  -- ach5: the names recomplauncher.json uses that are not a GameVersion of ours.
+  -- Heart of Orre plays from Colosseum's import: its own slot list opens.
+  local plus = version == "heartoforre"
+  if plus then version = "colosseum" elseif version == "adventurered" then version = "adventure_red" end
   if version and Importer.ready[version] then
     launchRequest = nil
+    if plus then require("src.ui.colosseum.plus.PlusPage").openFromArgs(Importer) return end -- ach5
+    if version == "adventure_red" and Importer._sbOpenGame then Importer:_sbOpenGame(version) end -- ach5: its book opens on its own page only
     Importer:play(version)
     return
   end
@@ -523,6 +529,7 @@ local function returnToLauncher()
   pcall(function() require("src.ui.LauncherSecondScreen").forget() end)
   autopilot, driverCo = nil, nil
   Game = nil
+  pcall(function() require("src.achievements.Achievements").leave() end) -- ach1: write + close the session
   pcall(function() require("src.online.discord.Discord").leftGame() end) -- upd1: Discord stops saying "in <game>"
   -- The game's mods come off the engine before the launcher (and the plain-
   -- game backdrop it boots) runs on it, and before the next Play loads them
@@ -585,21 +592,66 @@ local function drawBootReport()
     bootReport.font = love.graphics.newFont(math.max(9, math.floor(h / 62)))
   end
   love.graphics.setFont(bootReport.font)
+  -- coordfix report: THE TAP ANSWERS AT ONCE. It used to run the whole boot
+  -- from inside the input event, so the orange text stayed up until the
+  -- launcher was built -- many seconds on a slow phone, for ever when the boot
+  -- hung -- and looked as if the tap had done nothing (reported by players).
+  -- Now the tap only sets `starting`; this frame is shown, then love.update boots.
+  if bootReport.starting then
+    bootReport.big = bootReport.big or love.graphics.newFont(math.max(18, math.floor(math.min(w, h) / 18)))
+    love.graphics.setColor(0.9, 0.93, 1)
+    love.graphics.setFont(bootReport.big)
+    love.graphics.printf("Starting...", pad, math.floor(h * 0.42), w - pad * 2, "center")
+    love.graphics.setColor(0.6, 0.7, 0.9)
+    love.graphics.setFont(bootReport.font)
+    love.graphics.printf("This can take a while on some devices.", pad,
+      math.floor(h * 0.42) + bootReport.big:getHeight() * 1.6, w - pad * 2, "center")
+    bootReport.shown = (bootReport.shown or 0) + 1
+    return
+  end
   love.graphics.printf(bootReport.text, pad, pad, w - pad * 2, "left")
-  love.graphics.setColor(0.6, 0.7, 0.9)
-  love.graphics.printf("tap / press any key to continue booting",
-    pad, h - pad - bootReport.font:getHeight() * 2, w - pad * 2, "left")
+  -- the way on, over the end of a long traceback, never under it
+  bootReport.mid = bootReport.mid or love.graphics.newFont(math.max(13, math.floor(math.min(w, h) / 32)))
+  local barH = math.floor(bootReport.mid:getHeight() * 2.4)
+  love.graphics.setColor(0.13, 0.2, 0.34)
+  love.graphics.rectangle("fill", 0, h - barH, w, barH)
+  love.graphics.setColor(0.9, 0.93, 1)
+  love.graphics.setFont(bootReport.mid)
+  love.graphics.printf("TAP ANYWHERE OR PRESS A BUTTON TO CONTINUE", pad,
+    h - barH + math.floor((barH - bootReport.mid:getHeight()) / 2), w - pad * 2, "center")
 end
 
 local function dismissBootReport()
-  local args = bootReport.args
-  bootReport = nil
+  if bootReport.starting then return end
+  bootReport.starting = true
   BootTrace.mark("boot report dismissed")
-  realLoad(args)
+end
+
+-- once a frame while the report is up: boots two frames after the tap (both
+-- screen buffers show "Starting..." by then), and hears a finger or a button
+-- that is simply DOWN, should a press event ever not arrive here
+local function updateBootReport()
+  if bootReport.starting then
+    if (bootReport.shown or 0) < 2 then return end
+    local args = bootReport.args
+    bootReport = nil
+    realLoad(args)
+    if love.timer then love.timer.step() end -- the boot's length is no frame
+    return
+  end
+  local down = false
+  pcall(function()
+    down = (love.touch and #love.touch.getTouches() > 0) or (love.mouse and love.mouse.isDown(1, 2)) or false
+  end)
+  -- held since before the report came up does not count: it must be let go first
+  if not down then bootReport.free = true
+  elseif bootReport.free then dismissBootReport() end
 end
 
 function love.load(args)
+  pcall(function() require("src.core.LowMem").tune() end) -- lowmem1: a 4 GB phone / tablet collects sooner
   pcall(function() require("src.ui.online.DiscordToast").install() end) -- discord4: Discord ticking + the invite popup over every screen
+  pcall(function() require("src.achievements.Overlay").install() end) -- ach1: the achievement engine's tick, popup and in-game list
   BootTrace.mark("love.load enter")
   GraphicsStack.install()
   pcall(function() require('src.core.SwitchAudioCheck').run() end)
@@ -768,7 +820,7 @@ function love.update(dt)
   end
   -- The report deliberately runs nothing else: the boot path it is reporting on
   -- is the code that just died.
-  if bootReport then return end
+  if bootReport then return updateBootReport() end -- coordfix report
   walkerTick("tick", dt)
   if editorMode then return EditorApp.update(dt) end
   if TouchEditor then return TouchEditor.update(dt) end
@@ -1306,6 +1358,15 @@ local function minimalErrorScreen(text)
 end
 
 function love.errorhandler(msg)
+  -- andimp1: a "module ... not found" for a file that IS in the build means the
+  -- game archive vanished while mounted (src/core/SourceHealth.lua -- Android
+  -- purging <cache>/game.love).  Say so in front of the trace, on screen and in
+  -- crash.txt.  Only the copy loaded at boot is used: nothing is required here.
+  local SH = package.loaded["src.core.SourceHealth"]
+  if type(SH) == "table" and SH.explain then
+    local okE, why = pcall(SH.explain, tostring(msg))
+    if okE and why then msg = why .. "\n\n" .. tostring(msg) end
+  end
   local trace = "gen2recomp error\n\n" .. tostring(msg)
   pcall(function()
     local parts = {
@@ -1368,11 +1429,15 @@ function love.threaderror(thread, errorstring)
   end)
 end
 
+-- lowmem1: Android / iOS say memory runs out (the player's phone would close the app next)
+function love.lowmemory() pcall(function() require("src.core.LowMem").low() end) end
+
 function love.quit()
   if editorMode and EditorApp.quit then
     return EditorApp.quit() -- return true to abort quit
   end
   walkerTick("quit")
+  pcall(function() local Ach = package.loaded["src.achievements.Achievements"]; if Ach then Ach.leave() end end) -- ach1: the last unlock reaches the disk
   -- Colosseum (story56): the running game's own quit (its saves), then every queued save write waited for and the
   -- writer threads joined - LOVE does not wait for a running thread at exit, so queued saves were cut (a lost slot)
   if package.loaded["src.colosseum.field.QuitFlush56"] then pcall(package.loaded["src.colosseum.field.QuitFlush56"].processQuit) end -- story56

@@ -274,7 +274,8 @@ return {
       intro = "r8_ev_intro",
       after = "r8_ev_after",
       beaten = "r8_ev_beaten",
-      mons = { { species = 97, level = 30 }, { species = 78, level = 31 }, { species = 20, level = 32 } },
+      mons = { { species = 97, level = 30 }, { species = 78, level = 31 }, { species = 20, level = 32 },
+        { species = 127, level = 31, shadow = "sh18" } }, -- cpdex1: + Shadow PINSIR (roster sh18, "Checkpoint #3 patrol") - no trainer fielded it, so PINSIR had no route at all
       lose = "continue",
     },
     {

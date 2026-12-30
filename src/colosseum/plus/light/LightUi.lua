@@ -213,7 +213,7 @@ function M.journalLines(store, party)
   local out = {}
   local LF = require("src.colosseum.plus.light.LightField")
   if not LF.unlocked(store) then
-    out[#out + 1] = { kind = "note", text = "Rui says some POKeMON shine after they are purified... Ask in Agate." }
+    out[#out + 1] = { kind = "note", text = require("src.colosseum.PlayerName").fix("Rui says some POKeMON shine after they are purified... Ask in Agate.") }
     out[#out + 1] = { kind = "note", text = "(Glow starts with the chapter THE FIRST GLOW.)" }
     return out
   end

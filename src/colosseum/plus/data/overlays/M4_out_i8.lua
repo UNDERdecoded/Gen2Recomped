@@ -5,6 +5,7 @@ return {
   kind = "overlay",
   room = "M4_out",
   npcs = {
-    { id = "sq42_merrit", char = 25, x = 76, y = 0, z = -80, f = 0, talk = "sq42.talk_merrit", name = "sq42.merrit_name", when = OFFER },
+    { id = "sq42_merrit", char = 25, x = 75, y = 0, z = -58, f = 0, -- phwall1: 76,-80 -> 75,-58 (3 u inside a wall: the wallin audit)
+ talk = "sq42.talk_merrit", name = "sq42.merrit_name", when = OFFER },
   },
 }

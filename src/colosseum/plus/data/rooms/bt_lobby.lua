@@ -27,6 +27,7 @@ return {
     exitMark = true,
     camCut = { h = 10, cope = "capb", capTex = WALL, capTint = { 150, 140, 120 } },
     dress = { floor = FLOOR, wall = WALL, band = BAND, trim = TRIM, plate = PLATE },
+    gloss = { a = 0.6, depth = 72, under = { 40, 34, 30 } }, -- coordfix btgloss (user: "the pillars darker parts are supposed to be under the floor ... reflections similar to how we have them in the e4"): the league halls' REFLECTIVE floor
     levels = { { -60, -120, 60, -86, 8 } },   -- the reception DAIS (the desk on it, the emblem over it)
     ramps = { { -14, -86, 14, -70, 8, 0, axis = "z" } },
     light = { amb = { 0.5, 0.47, 0.44 }, pts = { { 0, 60, -60, 1.0, 0.9, 0.7 }, { -100, 40, 0, 0.7, 0.65, 0.6 }, { 100, 40, 0, 0.7, 0.65, 0.6 } } },
@@ -56,7 +57,9 @@ return {
     glows = { { 0, 50, -116, 16, c = { 1.0, 0.85, 0.5 }, a = 0.4, pulse = 3 }, { 116, 40, 10, 12, c = { 0.45, 1.0, 0.6 }, a = 0.35, pulse = 2 } },
   },
   npcs = {
-    { id = "bt_host", char = 9, x = 0, y = 8, z = -106, f = 0, talk = "bt.talk_host", name = "bt.host_name" },
+    { id = "bt_host", char = 9, x = 14, y = 8, z = -102, f = 0, -- cpmap1: x 22 -> 14 (he stood in the desk's east wing)
+ -- cpdoor1: beside the arena door (stood in it, x 0 z -106)
+ talk = "bt.talk_host", name = "bt.host_name" },
     { id = "bt_clerk", char = 42, x = -112, y = 0, z = -13, f = 180, talk = "bt.talk_clerk", name = "bt.clerk_name" },
     { id = "bt_medic", char = 39, x = 96, y = 0, z = 90, f = 270, talk = "bt.talk_medic", name = "bt.medic_name" },
     { id = "bt_fan_1", char = 13, x = -84, y = 0, z = 40, f = 90, talk = "bt.talk_fan", name = "bt.fan_name" },
@@ -67,8 +70,8 @@ return {
     { id = "bt_door_card", x = 0, y = 8, z = -114, w = 10, d = 6, script = "bt.door_card", when = { flag = "bt.inrun", is = false }, uxHint = { icon = "hand" } },
   },
   props = {
-    { id = "bt_desk", piece = "furnish.pc_counter_white", x = -34, y = 8, z = -100, f = 0, scale = 0.9 },   -- the desk in two wings, the HOST between (her front open)
-    { id = "bt_desk_e", piece = "furnish.pc_counter_white", x = 34, y = 8, z = -100, f = 0, scale = 0.9 },
+    { id = "bt_desk", piece = "furnish.pc_counter_white", x = -38, y = 8, z = -100, f = 0, scale = 0.9 },   -- cpmap1: +-34 -> +-38 (the host beside the door stood in the east wing) -- the desk in two wings, the HOST between (her front open)
+    { id = "bt_desk_e", piece = "furnish.pc_counter_white", x = 38, y = 8, z = -100, f = 0, scale = 0.9 },
     { id = "bt_emblem", piece = "original2.gym_emblem", x = 0, y = 52, z = -118, f = 0, solid = false },
     { id = "bt_banner_w", piece = "signage.lit_panel", x = -40, y = 36, z = -118, f = 0, solid = false },
     { id = "bt_banner_e", piece = "signage.lit_panel", x = 40, y = 36, z = -118, f = 0, solid = false },
@@ -80,41 +83,30 @@ return {
     { id = "bt_board_panel", piece = "crawler.gauge_panel", x = 138, y = 14, z = 10, f = 270, solid = false },
     { id = "bt_trophy_w", piece = "original.badge_plinth", x = -60, y = 0, z = -60, f = 0 },
     { id = "bt_trophy_e", piece = "original.badge_plinth", x = 60, y = 0, z = -60, f = 0 },
-    { id = "bt_statue_w", piece = "glasslab.statue", x = -100, y = 0, z = -80, f = 0, scale = 0.6 },
-    { id = "bt_statue_e", piece = "glasslab.statue", x = 100, y = 0, z = -80, f = 0, scale = 0.6 },
-    { id = "bt_bench_1", piece = "original2.stone_bench", x = -78, y = 0, z = 60, f = 0 },
+    -- cpmap1 (the coordinator's film: "the Battle Hall's fountain also stands on its runner: give a clear lane or move it like
+    -- the League's"; user: "without being too cluttered"): the runner is open from the doors to the desk. The fountain stands in
+    -- the south-west bay; gone: the four display cases, two of the four glass champions, three benches, four of the eight palms
     { id = "bt_bench_2", piece = "original2.stone_bench", x = 78, y = 0, z = 60, f = 0 },
-    { id = "bt_bench_3", piece = "original2.stone_bench", x = -78, y = 0, z = 20, f = 0 },
-    { id = "bt_bench_4", piece = "original2.stone_bench", x = 78, y = 0, z = 20, f = 0 },
-    { id = "bt_palm_w", piece = "phenac.palm_planter", x = -110, y = 0, z = 110, f = 0, scale = 0.8 },
-    { id = "bt_palm_e", piece = "phenac.palm_planter", x = 110, y = 0, z = 110, f = 0, scale = 0.8 },
-    { id = "bt_med_bed", piece = "realgam2.lab_pod", x = 118, y = 0, z = 100, f = 270, scale = 0.6 },
+    { id = "bt_palm_w", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = -104, y = 0, z = -84, f = 0, scale = 0.8 }, -- cpmap1: a palm in each north bay (from -110,110: the fountain's bay)
+    { id = "bt_palm_e", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 124, y = 0, z = 124, f = 0, scale = 0.8 }, -- cpmap1: from 110,110 (its pot stood in the medic's pod)
+    { id = "bt_med_bed", piece = "realgam2.lab_pod", x = 124, y = 0, z = 88, f = 270, scale = 0.6 }, -- cpmap1: from 118,100
     { id = "bt_glass_w", piece = "lights.glass_lamp", x = -30, y = 0, z = 120, f = 0 },
     { id = "bt_glass_e", piece = "lights.glass_lamp", x = 30, y = 0, z = 120, f = 0 },
-    -- the hall's middle: the CHAMPIONS' FOUNTAIN on the runner, columns down both sides (a clear lane between), the trophy cases
-    { id = "bt_fountain", piece = "realgam2.statue_fountain", x = 0, y = 0, z = 22, f = 0, scale = 1.9 },
-    { id = "bt_col_1", piece = "realgam2.glass_pillar", scale = 1.2, x = -46, y = 0, z = -44, f = 0 },
-    { id = "bt_col_2", piece = "realgam2.glass_pillar", scale = 1.2, x = 46, y = 0, z = -44, f = 0 },
-    { id = "bt_col_3", piece = "realgam2.glass_pillar", scale = 1.2, x = -46, y = 0, z = 0, f = 0 },
-    { id = "bt_col_4", piece = "realgam2.glass_pillar", scale = 1.2, x = 46, y = 0, z = 0, f = 0 },
-    { id = "bt_col_5", piece = "realgam2.glass_pillar", scale = 1.2, x = -46, y = 0, z = 44, f = 0 },
-    { id = "bt_col_6", piece = "realgam2.glass_pillar", scale = 1.2, x = 46, y = 0, z = 44, f = 0 },
-    { id = "bt_col_7", piece = "realgam2.glass_pillar", scale = 1.2, x = -46, y = 0, z = 88, f = 0 },
-    { id = "bt_col_8", piece = "realgam2.glass_pillar", scale = 1.2, x = 46, y = 0, z = 88, f = 0 },
-    { id = "bt_case_1", piece = "furnish.mart_case_pyrite", x = -64, y = 0, z = -20, f = 90, scale = 0.7 },
-    { id = "bt_case_2", piece = "furnish.mart_case_pyrite", x = 64, y = 0, z = -20, f = 270, scale = 0.7 },
-    { id = "bt_case_3", piece = "furnish.mart_case_pyrite", x = -64, y = 0, z = 92, f = 90, scale = 0.7 },
-    { id = "bt_case_4", piece = "furnish.mart_case_pyrite", x = 64, y = 0, z = 92, f = 270, scale = 0.7 },
-    { id = "bt_planter_1", piece = "phenac.planter_round", x = -104, y = 0, z = 76, f = 0, scale = 0.8 },
-    { id = "bt_planter_2", piece = "phenac.planter_round", x = 104, y = 0, z = 40, f = 0, scale = 0.8 },
-    { id = "bt_planter_3", piece = "phenac.planter_round", x = -60, y = 0, z = -48, f = 0, scale = 0.8 },
-    { id = "bt_planter_4", piece = "phenac.planter_round", x = 60, y = 0, z = -48, f = 0, scale = 0.8 },
+    -- the CHAMPIONS' FOUNTAIN (cpmap1: from 0,22 on the runner, scale 1.9), columns down both sides of the runner
+    { id = "bt_fountain", piece = "realgam2.statue_fountain", x = -96, y = 0, z = 88, f = 180, scale = 1.5, coll = { "cyl", r = 18 } }, -- cpmap1
+    { id = "bt_col_1", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -46, y = -33, z = -44, f = 0 },
+    { id = "bt_col_2", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = 46, y = -33, z = -44, f = 0 },
+    { id = "bt_col_3", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -46, y = -33, z = 0, f = 0 },
+    { id = "bt_col_4", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = 46, y = -33, z = 0, f = 0 },
+    { id = "bt_col_5", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -46, y = -33, z = 44, f = 0 },
+    { id = "bt_col_6", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = 46, y = -33, z = 44, f = 0 },
+    { id = "bt_col_7", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -46, y = -33, z = 88, f = 0 },
+    { id = "bt_col_8", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = 46, y = -33, z = 88, f = 0 },
+    { id = "bt_planter_1", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 68, y = 0, z = 122, f = 0, scale = 0.8 }, -- coordfix btpalm (user: "missing the palm trees from phenac in the planters") -- cpmap1: from -104,72 (the fountain's bay)
+    { id = "bt_planter_2", piece = "phenac.palm_planter", coll = { "cyl", r = 11 }, x = 104, y = 0, z = -84, f = 0, scale = 0.8 }, -- coordfix btpalm z 40 -> 56: off the board's mat (user: "missing the palm trees from phenac in the planters") -- cpmap1: the north-east bay
     { id = "bt_champ_w", piece = "glasslab.statue", x = -74, y = 0, z = -2, f = 90, scale = 0.8 },   -- past champions in glass
     { id = "bt_champ_e", piece = "glasslab.statue", x = 74, y = 0, z = -2, f = 270, scale = 0.8 },
-    { id = "bt_planter_5", piece = "phenac.planter_round", x = -26, y = 0, z = -60, f = 0, scale = 0.8 },   -- flanking the dais' steps
-    { id = "bt_planter_6", piece = "phenac.planter_round", x = 26, y = 0, z = -60, f = 0, scale = 0.8 },
-    { id = "bt_planter_7", piece = "phenac.planter_round", x = -26, y = 0, z = 72, f = 0, scale = 0.8 },   -- and the runner's
-    { id = "bt_planter_8", piece = "phenac.planter_round", x = 26, y = 0, z = 72, f = 0, scale = 0.8 },
+    -- cpmap1: the four palms on the runner (+-26 at z -60 / 72: fronds over the carpet) are gone
   },
   doors = {
     { id = "to_cinderstep", x = 0, y = 0, z = 162, r = 10, to = { room = "plus:cinderstep", entry = 10 } },

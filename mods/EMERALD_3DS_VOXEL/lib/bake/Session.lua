@@ -50,6 +50,12 @@ end
 function Session.new(tree, opts)
   local S = setmetatable({ tree = tree, modules = {}, loading = {}, opts = opts or {} }, Session)
   S.import = function(name) return S:_import(name) end
+  -- e3ds3: which upstream the generators follow. "3a1afea" = the pinned MIT
+  -- commit (what ships); "3410f93" = the newer dev HEAD being ported (opts.rev).
+  -- Ported changes branch on S.v2 so the shipping bake stays byte-identical
+  -- until every generator is ported and the pins move together.
+  S.rev = S.opts.rev or "3a1afea"   -- e3ds3
+  S.v2 = S.rev ~= "3a1afea"         -- e3ds3
   return S
 end
 

@@ -118,12 +118,77 @@ function M.modelView(bag, m)
   st.cam = S.frame({ view = { rotX = math.rad(-5), rotY = math.rad(15) }, models = {} }, rec, m.species, S.RT_W / S.RT_H)
   return st
 end
-function M.drawModel(bag, m, x, y, w, h)
+-- xdnat17: the record page / grid / PC / evo viewers are the game's ONE viewer object (window inst +0xC8; its turn vector
+-- 0x801123E4 is Xd38Summary.TURN) - framed like the summary (Xd38Summary.modelView: the posed box, the viewer's turn and
+-- zoom; the old rest-box fit put CARVANHA high and DEWGONG out of the box). A box wider than WIDE x its height (the record
+-- page's 269 x 127) renders into a centred WIDE x h canvas (the model is fitted on its height - nothing is lost) so the
+-- Shadow aura gathers round the model as Dolphin s11's SPHEAL / VULPIX, not across the whole frame. XDNAT17=0 = before.
+M.NAT17 = os.getenv("XDNAT17") ~= "0" -- xdnat17
+M.WIDE = 1.45 -- xdnat17: RECONSTRUCTED (the posed fit keeps a model's width inside ~1.25 x its box height)
+M.FRAME17 = "first" -- xdnat17: Xd38Summary.FRAME_BOX for this viewer (not "rest" / "minpose" -> the posed box at POSE_FRAME or 0)
+M.NEAR_K = 0.6 -- xdnat17: RECONSTRUCTED (the eye stays >= 0.6 x its distance from a deep model's near face)
+M.PAGE_FRONT = 0.35 -- xdnat17: RECONSTRUCTED: the record page's wisps in front of the model are sparse (Dolphin s11: SPHEAL's face clear)
+-- xdnat17: THE VIEWER'S CAMERA FIT (0x80113E2C .. 0x80114094 + its draw 0x80114220): dist = 0.8 x max(box w, box h) / class
+-- scale / tan(35 / 2) x the species' scale (0x80234578, 1 by default) / the viewer's zoom (+0x7C: 0x801123C0; the record page
+-- 0x800502A0 passes r2-0x79C8 = 0.85); projection fovy 35 at aspect 4/3 into a VIEWPORT THAT COVERS the element's rect
+-- (r13-0x4D94 clear: w >= h -> height = w x 3/4, else width = h x 4/3, centred, scissored to the rect) - so a wide box (the
+-- record page's 269 x 127) shows the middle of a 269 x 202 frame and the model is ~1.6x larger than a height fit (Dolphin s11:
+-- SPHEAL / VULPIX ~85 % of the box's height). The port: the same fit (Xd38Summary.modelView) with the frustum narrowed to
+-- the rect's share of the cover viewport, the eye pulled back by 1 / zoom. vz = the viewer's zoom (nil = 1).
+function M.coverFov(fovy, w, h) -- xdnat17 (pure): the vertical fov the rect sees of the 4:3 cover viewport
+  local vh = math.max(h, w * 0.75)
+  return 2 * math.atan(math.tan(fovy / 2) * h / vh)
+end
+function M.drawModel(bag, m, x, y, w, h, vz)
   local S = require("src.colosseum.field.FieldSummary17")
-  local ok, st = pcall(M.modelView, bag, m)
+  local w0, h0 = w, h -- xdnat17: the element's own rect (the cover viewport is fitted on it)
+  if M.NAT17 and w > h * M.WIDE then x = x + (w - h * M.WIDE) / 2; w = h * M.WIDE end -- xdnat17: centred sub-box
+  local ok, st
+  if M.NAT17 then -- xdnat17: the summary viewer's fit, on the box at the clip's FIRST frame (the game measures it once, at load:
+    -- 0x80113EF0 poses frame 0, 0x80113F20 0x801A120C the extents; Xd38's "minpose" pick let DEWGONG's rear-up overflow the box)
+    local X38 = require("src.xd.Xd38Summary")
+    local fb = X38.FRAME_BOX
+    X38.FRAME_BOX = M.FRAME17
+    if not (bag._view17 and bag._view17.f == bag.f) then bag._view17 = { f = bag.f } end -- its own cache slot (a PC bag may also hold the summary's _sum38)
+    ok, st = pcall(X38.modelView, bag._view17, m, w, h)
+    X38.FRAME_BOX = fb
+  end
+  if not (ok and st and st.model and st.cam) then ok, st = pcall(M.modelView, bag, m) end
   if not (ok and st and st.model and st.cam) then return false end
+  st.cam.aspect = math.max(32, math.floor(w)) / math.max(32, math.floor(h)) -- coordfix: projection matches the canvas (the Shadow Monitor page's wide 269x127 box stretched models sideways)
+  local cam17 = st.cam -- xdnat17: the cover viewport + the viewer's zoom on a copy (the cached fit stays as built)
+  if M.NAT17 and st.near17 == nil then -- xdnat17: the posed model's near face (a model long along z, DEWGONG, reached past the lens)
+    st.near17 = false
+    pcall(function()
+      local mn, mx = require("src.colosseum.plus.legends.LegendSummary").posedBounds(st.model.mesh, st.clip, 0)
+      if mn and mx then st.near17 = mx[3] - cam17.target[3] end
+    end)
+  end
+  if M.NAT17 then
+    local c = setmetatable({}, { __index = cam17 })
+    c.fovy = M.coverFov(cam17.fovy, w0, h0)
+    local z = (vz and vz > 0) and vz or 1
+    local near = st.near17 or 0 -- xdnat17: RECONSTRUCTED guard: keep the near face at least NEAR_K of the way from the eye
+    if cam17.dist and cam17.dist > 0 and near > (1 - M.NEAR_K) * cam17.dist / z then z = z * ((1 - M.NEAR_K) * cam17.dist / z) / near end
+    if z ~= 1 then
+      c.eye = { cam17.eye[1], cam17.eye[2], cam17.target[3] + (cam17.eye[3] - cam17.target[3]) / z }
+      c.dist = cam17.dist / z
+    end
+    st.cam = c
+  end -- xdnat17
   local okr, cv = pcall(S.render, st, math.max(32, math.floor(w)), math.max(32, math.floor(h)))
+  st.cam = cam17 -- xdnat17
   if not (okr and cv) then return false end
+  local S3 = require("src.xd.XdShadow3") -- xdnat17
+  if M.NAT17 and S3.ON and m.shadow and not m.purified then -- xdnat17: XD's own aura (blue-violet wisps over and round the model, Dolphin s11), not Colosseum's dark halo
+    local gw, gh = love.graphics.getDimensions()
+    local s17 = math.min(gw / 640, gh / 480)
+    pcall(S3.aura, cv, x, y, cv:getWidth(), cv:getHeight(), 1, s17, false)
+    love.graphics.setColor(1, 1, 1, 1); love.graphics.draw(cv, x, y)
+    pcall(S3.aura, cv, x, y, cv:getWidth(), cv:getHeight(), vz and M.PAGE_FRONT or 1, s17, true) -- xdnat17: the record page (vz given) lighter in front
+    M.stats28 = M.stats28 or { models = 0 }; M.stats28.models = M.stats28.models + 1; M.stats28.last = st.archive; M.stats28.aura17 = (M.stats28.aura17 or 0) + 1
+    return true
+  end -- xdnat17
   if m.shadow and not m.purified then pcall(require("src.colosseum.field.Field20").aura, cv, { x = x, y = y, w = cv:getWidth(), h = cv:getHeight() }, cv:getWidth(), cv:getHeight(), m) end -- xd20 (r28 menus): a Shadow member's aura round its model (Colosseum's summary rule, Field20)
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.draw(cv, x, y)
@@ -222,8 +287,10 @@ function M.draw(ui, bag, L)
       M.typeTag(ui, sp.t[1], X(R.x + 110), Y(R.rows[2] + 5), 70 * s, 18 * s)
       if sp.t[2] ~= sp.t[1] then M.typeTag(ui, sp.t[2], X(R.x + 186), Y(R.rows[2] + 5), 70 * s, 18 * s) end
     end
-    row(3, "OT", St.playerName(f.scripts and f.scripts.state or St.get(), f.cache) or "")
-    row(4, "ID No.", tostring((f.scripts and f.scripts.state and f.scripts.state.trainerId) or ""))
+    local me = St.playerName(f.scripts and f.scripts.state or St.get(), f.cache) or ""
+    local otName, otId = require("src.colosseum.PlayerName").trainer(m, me) -- myname2: a gift's / a traded POKeMON's own trainer
+    row(3, "OT", otName or me)
+    row(4, "ID No.", otName and (otId or "?????") or tostring((f.scripts and f.scripts.state and f.scripts.state.trainerId) or ""))
     row(5, "ITEM", nil)
     do -- xd20: the held item's name (or pocket_menu 15386 None)
       local sh = bag.shop and bag:shop()

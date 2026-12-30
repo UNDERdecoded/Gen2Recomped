@@ -248,12 +248,14 @@ function M.draw3d(st, f, vp, view)
     box(v, { dx - 8, 22, dz + 3, dx - 2, 28, dz + 4 }, (tq == 0 and load > 0) and { 0.3, 1, 0.4, 0.5 } or { 1, 0.2, 0.15, 0.5 })
     box(v, { dx + 2, 22, dz + 3, dx + 8, 28, dz + 4 }, (load == (vt.dial or 12)) and { 0.3, 1, 0.4, 0.5 } or { 1, 0.2, 0.15, 0.5 })
   end
+  local CUT = require("src.colosseum.plus.polish.CutAway1") -- townfit6: the hole round Wes goes through a shutter too
+  CUT.send(ss)
   if #v > 0 then
     g.setShader(ss); K.sendVP(ss, vp); ss:send("amb", amb)
     g.setDepthMode("lequal", true); g.setBlendMode("alpha")
     K.drawVerts(v, K.noiseImage())
   end
-  if MP3 then pcall(MP3.drawStatic, d, D, K, ss, vp, amb) end -- modelsplus3: the static slabs / posts / emitters / vault pieces (one mesh per room)
+  if MP3 then pcall(MP3.drawStatic, d, D, K, ss, vp, amb) end CUT.send(ss, true) -- modelsplus3: the static slabs / posts / emitters / vault pieces (one mesh per room)
   -- ---- the pulse emitter's ring (additive) ----
   if cu and cu.emitter then
     local as = K.shader("add", K.SH_ADD)

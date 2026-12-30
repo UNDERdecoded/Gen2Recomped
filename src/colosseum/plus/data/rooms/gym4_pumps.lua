@@ -136,6 +136,6 @@ return {
     { id = "pipe_w", piece = "cipher_lab.pipe_post_a", x = -146, y = 24, z = 40, f = 90, solid = false },
   },
   doors = {
-    { id = "hall_out", x = 0, y = 0, z = 262, r = 10, to = { room = "M1_out", entry = 1, building = "gym4", at = { -61.3, 303.8, 30 } } }, -- out of the pump house (assets r2) -- polish7: the hall moved off the ring walk (overlays/M1_out_assets2.lua; was -66, 307)
+    { id = "hall_out", x = 0, y = 0, z = 262, r = 10, to = { room = "M1_out", entry = 1, building = "gym4", at = { -89.6, -135.5, 15 } } }, -- townfit4: turned with the hall -- out of the pump house (assets r2) -- polish7: the hall moved off the ring walk (overlays/M1_out_assets2.lua; was -66, 307)
   },
 }

@@ -424,6 +424,7 @@ function M.model(field, kind, a1)
   local B = M.buf()
   fn(B, a1)
   local lo, hi = M.bounds(B)
+  if kind ~= "shaft" and kind ~= "fogbank" then pcall(function() require("src.colosseum.plus.zfight.ZFlat").apply({ { surface = kind, verts = B.v } }) end) end -- cpzf2
   local mesh, why = M.mesh(B, kind == "shaft" or kind == "fogbank")
   -- round 8 (ORRE LOOK): in a dressed room a gate barrier wears the room's own plate / wall sub-texture
   if kind == "gate" and field.texCache and M.GATE_SKIN then
@@ -440,6 +441,7 @@ function M.model(field, kind, a1)
   m = { rec = { file = "plus_hm:" .. key, name = "plus_hm:" .. key, archive = "plus", plus = true, bmin = lo, bmax = hi, lights = M.LIGHTS },
     mesh = mesh, err = why, clips = {}, speeds = {}, tris = B.n / 36 }
   field.hmModels[key] = m
+  pcall(require("src.colosseum.plus.zfight.ZBias").prop, m.mesh) -- cpzf2: over the bare floor it is let into (a climb's landing, a lift)
   return m
 end
 

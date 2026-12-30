@@ -130,7 +130,7 @@ function V.makeGhost(f, pid, member)
   end
   local Pos = require("src.colosseum.online.ColoPos")
   local Look = require("src.colosseum.online.ColoLook")
-  local room, x, z, facing, mv, upper = Pos.decode(member.pos)
+  local room, x, z, facing, mv, upper = Pos.decode(member.pos, Pos.bigField(f)) -- cpride1: a road's scaled places
   if not room then return nil end
   local p = f.player
   local y = f._ev34 and p and p.y or Pos.pickFloor(Pos.floors(f.coll, x, z), upper, nil)

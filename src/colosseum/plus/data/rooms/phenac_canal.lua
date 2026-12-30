@@ -189,6 +189,6 @@ return {
   },
   doors = {
     -- back through the gate into Phenac's west terrace
-    { id = "to_phenac", x = 0, y = 0, z = 194, r = 10, to = { room = "M1_out", entry = 1, at = { 90, 94, 0 } } },
+    { id = "to_phenac", x = 0, y = 0, z = 194, r = 10, to = { room = "M1_out", entry = 1, building = "canal_gate", at = { 80, 87, 0 } } }, -- townfit3: follows the gate (was 90,94)
   },
 }

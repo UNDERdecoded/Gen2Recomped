@@ -121,6 +121,7 @@ function M.emote(s, a, h)
   local e = A.new(m, nil, a.x, (a.y or 0) + (h or 0), a.z, f.camYaw and math.deg(f.camYaw) or 0)
   local c = A.clip(m, 1)
   if c then e.clip, e.clipIx, e.frame = c, 1, 0 else e.clip, e.frame = false, 0 end
+  e.bb4 = true -- xdcut4: a flat card - faces the camera it is drawn with (XdCut3's FieldActor.draw hook)
   f.props.list[#f.props.list + 1] = e
   s.emotes20 = s.emotes20 or {}
   s.emotes20[#s.emotes20 + 1] = { a = e, t = M.EMOTE_T }
@@ -233,8 +234,11 @@ function M.ghostStep(a, dt)
 end
 
 -- the field character row whose disc file id is fid (pure over the index)
-function M.charByFile(characters, fid)
+function M.charByFile(characters, fid, row1)
   for id, row in pairs(characters or {}) do if type(row) == "table" and row.file == fid then return id, row end end
+  -- xdplay3: XD's own character row 1 (file 0x16C8 mana_0100 on the USA disc) is not in characters: XdImport puts
+  -- the hero's copy at row 1 for the Colosseum field and keeps XD's row 1 as index.xdRow1 (pass it as row1)
+  if os.getenv("XDPLAY3") ~= "0" and type(row1) == "table" and row1.file == fid then return "xdRow1", row1 end
   return nil
 end
 
@@ -387,6 +391,14 @@ function M.natives(s, nat)
       local arr = n.top(2)
       local bytes = vm and vm.bytes13 or (s.vm and s.vm.bytes13)
       local ids = (arr and arr.t == 7) and require("src.xd.Xd13Heal").array(bytes, arr.v) or {}
+      if arr and arr.t == 7 and os.getenv("XDCUT16") ~= "0" then pcall(function() -- xdcut16: the runtime array (7.17 fills it first: M1_pc_B1 trade_pokemon's TRADE / INFO / EXIT showed "0 0 0")
+        local A1 = require("src.xd.XdArr1")
+        if not A1.ON then return end
+        local t = A1.array(s, vm or s.vm, arr.v)
+        local rt = {}
+        for i = 0, 15 do local v = t[i]; if type(v) == "number" and v ~= 0 then rt[i + 1] = math.floor(v) elseif i >= #ids then break else rt[i + 1] = ids[i + 1] end end
+        if next(rt) and rt[1] then ids = rt end
+      end) end
       local count = math.max(0, math.min(A(n, 3), #ids))
       local opts = {}
       for i = 1, count do
@@ -404,7 +416,7 @@ function M.natives(s, nat)
     local _, kind, row = s:actorOf(n.recv)
     local fid = math.floor(A(n, 1) / 65536)
     local chars = s.f and s.f.index and s.f.index.characters
-    local _, crow = M.charByFile(chars, fid)
+    local _, crow = M.charByFile(chars, fid, s.f and s.f.index and s.f.index.xdRow1) -- xdplay3: + XD's row 1
     if kind == "row" and row and crow and crow.name then
       s.model20 = s.model20 or {}
       s.model20[row] = crow.name

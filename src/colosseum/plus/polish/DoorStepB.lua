@@ -25,6 +25,49 @@ M.stats = { started = 0, opened = 0, walked = 0, capped = 0 }
 M.state = nil          -- { rec, door, phase = "open" | "walk", t, auto }
 
 local function angDiff(a, b) local d = (b - a) % 360; if d > 180 then d = d - 360 end; return d end
+M.angDiff = angDiff
+
+-- small1 (PYRITE-ROOMCLASH-1: GYM 1's door in Pyrite sits by the walk out of the yard; 31 u + any heading within
+-- 75 deg pulled Wes in when he only walked past): the pull asks for INTENT - Wes must be
+--   * in FRONT of the door (the side away from its panel: the panel stands behind the warp circle, door - panel =
+--     the door's outward face; a door with no usable panel offset skips the two face tests),
+--   * heading INTO it (within INTO_DEG of straight in through the face), and
+--   * AIMED at it (his walking line passes within the warp circle + AIM_PAD of its centre, the door ahead of him),
+--   * for DWELL s in a row (one frame of stick wobble or a turn does not count).
+-- Walking past along a path in front of a door fails the aim / into tests; walking up to it on purpose passes them
+-- from the full STOP_R. M.SMALL1 = false (or CPLUS_SMALL1=0): the old 31 u / 75 deg test.
+M.SMALL1 = os.getenv("CPLUS_SMALL1") ~= "0"   -- small1
+M.INTO_DEG = 60      -- small1
+M.AIM_PAD = 4        -- small1: u past the warp circle's radius
+M.DWELL = 0.12       -- small1: s
+M.dwell = {}         -- small1: door id -> s the intent has held
+-- small1: the door's outward face as a unit vector (x, z), or nil
+function M.faceOf(d)
+  local lk = d and d.look
+  if not (lk and lk.x and lk.z and d.x and d.z) then return nil end
+  local nx, nz = d.x - lk.x, d.z - lk.z
+  local l = math.sqrt(nx * nx + nz * nz)
+  if l < 0.5 then return nil end
+  return nx / l, nz / l
+end
+-- small1: does Wes (p: x, z, facing) mean to walk into door d?  (pure; no clocks)  -> bool, why
+function M.intent(p, d)
+  local dx, dz = d.x - p.x, d.z - p.z
+  local dist = math.sqrt(dx * dx + dz * dz)
+  local h = math.rad(p.facing or 0)
+  local hx, hz = math.sin(h), math.cos(h)
+  local ahead = dx * hx + dz * hz
+  if ahead <= 0 then return false, "behind" end
+  local miss = math.abs(dx * hz - dz * hx)
+  if miss > (d.r or 10) + M.AIM_PAD then return false, "aim" end
+  local nx, nz = M.faceOf(d)
+  if nx then
+    if (p.x - d.x) * nx + (p.z - d.z) * nz <= 0 then return false, "side" end
+    -- straight in = against the outward face
+    if -(hx * nx + hz * nz) < math.cos(math.rad(M.INTO_DEG)) then return false, "into" end
+  end
+  return true, "ok", dist
+end
 
 local function panelOf(d)
   local HD = package.loaded["src.colosseum.plus.hm.HmDoor"]
@@ -100,6 +143,7 @@ function M.update(pf, f, set, dt)
     return
   end
   -- idle: a moving Wes heading into a stepIn door's front
+  M.frame = (M.frame or 0) + 1                                                              -- small1
   if f.autoMove ~= nil then return end
   if f.events and f.events.busy and f.events:busy() then return end
   if (f.speed or 0) <= 0 then return end
@@ -114,7 +158,20 @@ function M.update(pf, f, set, dt)
         local want = math.deg(math.atan2(dx, dz))
         local okC = true
         if pf and pf.cond then local okc, v = pcall(pf.cond, pf, d.when, f); okC = (not okc) or v ~= false end
-        if okC and math.abs(angDiff(p.facing or 0, want)) <= M.FACE_DEG and M.pathClear(f, p, d) then
+        local meant = true                                                                  -- small1
+        if M.SMALL1 and okC and math.abs(angDiff(p.facing or 0, want)) <= M.FACE_DEG then
+          local key = tostring(d.id or d)
+          local e = M.dwell[key]
+          if M.intent(p, d) then
+            -- (a run of frames in a row: a gap - out of range, a text box - starts it again)
+            if e and e.f == M.frame - 1 then e.t, e.f = e.t + (dt or 1 / 60), M.frame else e = { t = dt or 1 / 60, f = M.frame } end
+            M.dwell[key] = e
+          else e = nil; M.dwell[key] = nil end
+          meant = e ~= nil and e.t >= M.DWELL
+          if not meant then M.stats.waits = (M.stats.waits or 0) + 1 end
+        end
+        if okC and meant and math.abs(angDiff(p.facing or 0, want)) <= M.FACE_DEG and M.pathClear(f, p, d) then
+          M.dwell[tostring(d.id or d)] = nil                                                -- small1
           local a = panelOf(d)
           if a and not a.hidden then
             local auto = { 0, 0, 0, false }

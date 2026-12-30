@@ -115,7 +115,7 @@ return {
     { id = "lab_gate", kind = "gate", x = 0, y = 0, z = -200, w = 60, d = 6, look = "i3.lab_gate_look", when = KEYS },
     -- DEPUTY RHEA's cell door (east; GRAVEL's keys)
     { id = "rhea_door", kind = "gate", piece = "bk_pyrite.fence", f = 90, scale = 1.9, x = 112, y = 0, z = 22, w = 6, d = 76, look = "sq20.rhea_door", when = KEYS },
-    { id = "cells_sign", kind = "sign", x = -60, y = 0, z = 170, f = 0, look = "i3.cells_sign", piece = "original3.village_sign" },
+    { id = "cells_sign", kind = "sign", x = -60, y = 0, z = 170, f = 0, look = "i3.cells_sign", piece = "labkit.sign_cells" }, -- cpmodel3: a steel CELLS board, same spot
   },
   -- the pens' POKeMON (disc models by reference) until the pens open: a stray NUMEL, a MAREEP, a MACHOP
   legendShow = { species = 339, x = -132, y = 0, z = -58, f = 90, h = 8, when = { flag = "i3.numel", is = false } },

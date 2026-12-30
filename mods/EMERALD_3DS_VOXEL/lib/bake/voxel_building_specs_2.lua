@@ -91,7 +91,7 @@ return function(M)
     if base == nil then base = 0 end
     if card == nil then card = false end
     if through == nil then through = false end
-    return {
+    local pc = {   -- e3ds6: named so S.v2 can add 3410f93's keys
       name = name, shape = shape, height = height, base = base,
       fill = kw.fill, leave = kw.leave or {}, side = kw.side, solid = kw.solid,
       back = kw.back, card = card, top = kw.top, foot = kw.foot,
@@ -99,6 +99,16 @@ return function(M)
       claim = kw.claim or {}, through = through, round = kw.round, legs = kw.legs,
       run = kw.run or {}, plan = kw.plan,
     }
+    if S.v2 then                                                             -- e3ds6
+      -- 3410f93 piece(): skip, when, at, tiles, anim, ribbon, found, flat,
+      -- variants, posts, squash, turn, stand, flank (defaults as Python's)
+      local function b(v) if v == nil then return false end return v end    -- e3ds6
+      pc.skip, pc.when, pc.at, pc.tiles = kw.skip or {}, kw.when, kw.at or {}, kw.tiles -- e3ds6
+      pc.anim, pc.ribbon, pc.found, pc.flat = kw.anim, kw.ribbon, b(kw.found), b(kw.flat) -- e3ds6
+      pc.variants, pc.posts, pc.squash, pc.turn = b(kw.variants), kw.posts, kw.squash, kw.turn -- e3ds6
+      pc.stand, pc.flank = b(kw.stand), b(kw.flank)                          -- e3ds6
+    end                                                                      -- e3ds6
+    return pc                                                                -- e3ds6
   end
 
   M.own_shell = function(pieces)

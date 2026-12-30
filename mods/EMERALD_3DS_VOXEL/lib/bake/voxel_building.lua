@@ -1249,8 +1249,11 @@ M._subtract = _subtract
 local Relief = py.class("Relief")
 M.Relief = Relief
 function Relief:__init(name, art, height, side, hull, bridge, foot, solid, back, top_tile,
-                       against, seam, flank_tile, seam_x, proj_back, skirt, see_through)
+                       against, seam, flank_tile, seam_x, proj_back, skirt, see_through,
+                       flank_min)   -- e3ds3: flank_min (3410f93)
   self.name, self.art, self.height, self.side = name, art, height, side
+  if flank_min == nil then flank_min = 16 end   -- e3ds3
+  self.flank_min = flank_min                    -- e3ds3
   if see_through == nil then see_through = false end
   self.see_through = see_through
   if skirt == nil then skirt = 1.0 end
@@ -1277,7 +1280,10 @@ end
 function Relief:runs()
   local art = self.art
   local W, H = art.width, art.height
-  if self.flank_tile ~= nil then H = self.flank_tile.rect[2] end
+  if self.flank_tile ~= nil then
+    if S.v2 then H = math.min(H, self.flank_tile.rect[2])   -- e3ds3: min (3410f93)
+    else H = self.flank_tile.rect[2] end
+  end
   local buf, aw = art.buf, art.width
   local function alpha(u, v)
     if u < 0 or v < 0 or u >= aw or v >= art.height then error("IndexError: image index out of range", 3) end
@@ -1508,7 +1514,8 @@ function Relief:emit(mesh)
           end
           if goes_on then
             -- the run goes on into the next block
-          elseif self.flank_tile ~= nil and zb - za >= 16 then
+          elseif self.flank_tile ~= nil and (S.v2 and b - a >= self.flank_min      -- e3ds3: whole run (3410f93)
+                                             or not S.v2 and zb - za >= 16) then
             if facing >= 0 then
               local k = u
               while k > 0 do

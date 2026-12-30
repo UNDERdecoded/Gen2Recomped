@@ -62,12 +62,15 @@ S.SCHEMA = {
     labels = { [false] = "NORMAL", [true] = "INVERTED" }, works = true },
   { section = "CONTROLS", id = "camWalls", label = "CAMERA WALLS", values = { "off", "side", "on" }, labels = { off = "OFF", side = "SIDE WALLS ONLY", on = "ON" }, works = true, note = "OFF: the game's own camera (it never moves in for a wall). SIDE WALLS ONLY: the room's near wall is ignored, walls to the sides still pull the camera in. ON: every wall between the camera and Wes pulls it in." }, -- front: field/CamWalls
 }
-S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "questMarkers", label = "QUEST MARKERS", values = { false, true }, labels = ON_OFF, works = true, note = "COLOSSEUM+: a yellow \"!\" bubble over people with something for you in a side quest; it turns green when you face them close enough to talk." } -- plusux1: plus/ux/QuestMarkers
-S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "objectIcons", label = "OBJECT ICONS", values = { false, true }, labels = ON_OFF, works = true, note = "COLOSSEUM+: small icons over levers, valves, HM obstacles, puzzle sites and item boxes, seen from afar (what each one needs). The \"!\" / A prompt over Wes stays on." } -- plusux2: plus/ux/ObjectPrompts
-S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "followers", label = "WALKING POKEMON", values = { "auto", "on", "off" }, labels = { auto = "AUTO", on = "ON", off = "OFF" }, works = true, note = "Your lead POKeMON walks behind Wes (and other players see it online). AUTO: on in COLOSSEUM+, off in the original game." } -- follow1: follow/Follow
-S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "autosave", label = "AUTOSAVE", values = { false, true }, labels = ON_OFF, works = true, note = "ON: the game also saves by itself (entering a room, after a battle, a purchase, a gift) once nothing is going on. OFF: only a PC's SAVE (and the game's own save points) saves - quitting keeps the last save. COLOSSEUM and COLOSSEUM+." } -- fixcore1: field/SaveRules43 + plus/PlusSaveRules ask it
-S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "snagList", label = "SNAG LIST", values = { "shadow", "dex" }, labels = { shadow = "SHADOW ONLY", dex = "FULL POKeDEX" }, works = true, note = "The P*DA's SNAG LIST. SHADOW ONLY: the game's list of the SHADOW POKeMON met / snagged / purified. FULL POKeDEX: every POKeMON seen or caught in this save (for randomized runs). COLOSSEUM+ always shows the full POKeDEX." } -- fixcore2: field/SnagList1
-S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "dayCycle", label = "DAY/NIGHT CYCLE", values = { "normal", "real" }, labels = { normal = "NORMAL", real = "REAL CLOCK" }, works = true, note = "COLOSSEUM+: NORMAL - a game day of 24 hours passes in 3 real hours (it keeps running a little while the game is closed). REAL CLOCK - day and night follow your device's clock." } -- daynight2: plus/daynight/DayClock
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "questMarkers", label = "QUEST MARKERS", values = { false, true }, labels = ON_OFF, works = true, note = "HEART OF ORRE: a yellow \"!\" bubble over people with something for you in a side quest; it turns green when you face them close enough to talk." } -- plusux1: plus/ux/QuestMarkers -- cprename1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "questBeacon", label = "QUEST WAYPOINT", values = { false, true }, labels = ON_OFF, works = true, note = "HEART OF ORRE: the TRACKED quest (JOURNAL, A) shows where to go next in the field - on the person, or on the door / exit that leads there - seen through walls from any distance, with an arrow at the screen's edge when it is off screen." } -- qmark1: plus/ux/QuestBeacon
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "objectIcons", label = "OBJECT ICONS", values = { false, true }, labels = ON_OFF, works = true, note = "HEART OF ORRE: small icons over levers, valves, HM obstacles, puzzle sites and item boxes, seen from afar (what each one needs). The \"!\" / A prompt over Wes stays on." } -- plusux2: plus/ux/ObjectPrompts -- cprename1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "followers", label = "WALKING POKEMON", values = { "auto", "on", "off" }, labels = { auto = "AUTO", on = "ON", off = "OFF" }, works = true, note = "Your lead POKeMON walks behind Wes (and other players see it online). AUTO: on in HEART OF ORRE, off in the original game." } -- follow1: follow/Follow -- cprename1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "autosave", label = "AUTOSAVE", values = { false, true }, labels = ON_OFF, works = true, note = "ON: the game also saves by itself (entering a room, after a battle, a purchase, a gift) once nothing is going on. OFF: only a PC's SAVE (and the game's own save points) saves - quitting keeps the last save. COLOSSEUM and HEART OF ORRE." } -- fixcore1: field/SaveRules43 + plus/PlusSaveRules ask it -- cprename1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "snagList", label = "SNAG LIST", values = { "shadow", "dex" }, labels = { shadow = "SHADOW ONLY", dex = "FULL POKeDEX" }, works = true, note = "The P*DA's SNAG LIST. SHADOW ONLY: the game's list of the SHADOW POKeMON met / snagged / purified. FULL POKeDEX: every POKeMON seen or caught in this save (for randomized runs). HEART OF ORRE always shows the full POKeDEX." } -- fixcore2: field/SnagList1 -- cprename1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "dayCycle", label = "DAY/NIGHT CYCLE", values = { "normal", "real" }, labels = { normal = "NORMAL", real = "REAL CLOCK" }, works = true, note = "HEART OF ORRE: NORMAL - a game day of 24 hours passes in 3 real hours (it keeps running a little while the game is closed). REAL CLOCK - day and night follow your device's clock." } -- daynight2: plus/daynight/DayClock -- cprename1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "xpRate", label = "EXP RATE", values = { "normal", "fast" }, labels = { normal = "NORMAL", fast = "FAST" }, works = true, note = "HEART OF ORRE: NORMAL keeps your team near the trainers' levels. FAST is the old, quicker levelling." } -- cpxp1: plus/XpRate1
+pcall(function() require("src.achievements.GcHost").optionRows(S) end) -- ach3: ACHIEVEMENTS + ACHIEVEMENT LIST (rows with live / run: not kept in this document)
 S.BY_ID = {}
 for i, e in ipairs(S.SCHEMA) do e.order = i; S.BY_ID[e.id] = e end
 
@@ -76,11 +79,13 @@ S.DEFAULTS = { musicVol = 1.0, sfxVol = 1.0, cryVol = 1.0, soundMode = "stereo",
 S.DEFAULTS.camWalls = "off" -- front: CAMERA WALLS (field/CamWalls: the game's camera has no wall pull-in)
 S.DEFAULTS.ambVol = 1.0 -- audio1: AMBIENCE (ColoAmbience)
 S.DEFAULTS.questMarkers = true -- plusux1: QUEST MARKERS on by default (plus/ux/QuestMarkers)
+S.DEFAULTS.questBeacon = true -- qmark1: QUEST WAYPOINT on by default (plus/ux/QuestBeacon)
 S.DEFAULTS.objectIcons = true -- plusux2: OBJECT ICONS on by default (plus/ux/ObjectPrompts)
 S.DEFAULTS.followers = "auto" -- follow1: WALKING POKEMON (follow/Follow): on in COLOSSEUM+, off in the original game
 S.DEFAULTS.autosave = true -- fixcore1: AUTOSAVE on by default (as before)
 S.DEFAULTS.snagList = "shadow" -- fixcore2: SNAG LIST shadow only (the game's)
 S.DEFAULTS.dayCycle = "normal" -- daynight2: DAY/NIGHT CYCLE - NORMAL (a 24 h game day = 3 real hours) by default (plus/daynight/DayClock)
+S.DEFAULTS.xpRate = "normal" -- cpxp1: EXP RATE - NORMAL by default (plus/XpRate1)
 
 local function valid(e, v)
   for _, x in ipairs(e.values) do if x == v then return true end end
@@ -105,6 +110,8 @@ function S.normalize(doc)
 end
 
 function S.get(doc, id)
+  local live = S.BY_ID[id] and S.BY_ID[id].live -- ach3
+  if live then return live() end -- ach3
   local v = doc and doc[id]
   if v == nil then v = S.DEFAULTS[id] end
   return v
@@ -196,6 +203,7 @@ function S.doc() return S.load() end
 function S._reset(doc) current = doc end
 
 function S.stepAndSave(id, dir)
+  if S.BY_ID[id] and S.BY_ID[id].run then return S.BY_ID[id].run(dir) end -- ach3
   S.step(S.load(), id, dir)
   S.save()
   S.apply(id)
@@ -284,7 +292,8 @@ function S.installCamera()
       if math.abs(d) < 0.6 and d ~= 0 then self.camPitch = p0 + d * sp * iy end
     end
   end
-  for _, name in ipairs({ "update", "touchmoved", "mousemoved" }) do
+  F.camAdjust = adjust -- coordfix camground: Field.update calls it on the player's input, before the room's own camera moves
+  for _, name in ipairs({ "touchmoved", "mousemoved" }) do
     local o = F[name]
     if type(o) == "function" then
       F[name] = function(self, ...)

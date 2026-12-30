@@ -40,7 +40,7 @@ function M.installPen(session)
   R.canDeposit = function(party, i, residents)
     local why = o(party, i, residents)
     if why == nil and (residents or 0) >= 1 then
-      local s = M.session or session
+      local s = M.session -- cpqmem1: never the session the wrap was made in (an upvalue: it pinned the first HEART OF ORRE session's whole field after every quit)
       local credits = false
       pcall(function()
         local f = s.field and s.field:field()

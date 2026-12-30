@@ -54,6 +54,12 @@ P.HIPS = {
   [53] = { joints = 70, legs = { { 5, 7 }, { 11, 13 }, { 47, 49 }, { 54, 56 } } },      -- PERSIAN: the back pair lies sprawled
   [300] = { joints = 50, legs = { { 24, 26 }, { 27, 29 }, { 45, 47 }, { 48, 50 } } },   -- SKITTY: short legs read as toes
   [311] = { joints = 59, legs = { { 7, 10 }, { 16, 19 } } },                            -- PLUSLE's battle model (shiny)
+  [153] = { joints = 86, legs = { { 4, 6 }, { 10, 12 }, { 17, 19 }, { 23, 25 } } },     -- fgait2: BAYLEEF: neck leaves were read as its front pair
+  [214] = { joints = 102, legs = { { 62, 72 }, { 76, 86 } } },                          -- fgait2: HERACROSS: its whole trunk was read as a leg
+  [143] = { joints = 77, legs = { { 50, 52 }, { 60, 62 } } },                           -- fgait3: SNORLAX lying: its jaw and an arm were read as legs
+  [289] = { joints = 123, legs = { { 24, 26 }, { 13, 15 } } },                          -- fgait4: SLAKING lying on its side: its toes were read as its feet
+  [220] = { joints = 94, legs = { { 19, 22 }, { 27, 30 }, { 8, 11 }, { 12, 15 } } },  -- fgait2: SWINUB: the outer feet (its rump was read as a leg)
+  [386] = { joints = 112, legs = { { 10, 13 }, { 17, 20 } } },                          -- fgait2: DEOXYS: a tentacle was read as a leg
   [376] = { joints = 69, legs = { { 9, 12 }, { 21, 24 }, { 33, 35 }, { 45, 47 } } },    -- METAGROSS: four legs off the body
 }
 

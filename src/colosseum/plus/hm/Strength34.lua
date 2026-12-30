@@ -129,7 +129,9 @@ local function actorOf(st, kind, arg, x, y, z, facing)
   if not (m and m.mesh) then return nil end
   local FA = require("src.colosseum.field.FieldActor")
   local a = FA.new(m, nil, x, y, z, facing or 0)
-  a.radius = 0
+  a.radius = -4 -- cpmine5: was 0 - field/Move33 pushes Wes by his own radius (4) off a radius-0 actor, so a filled cell's
+  -- crown (an actor at the cell's centre) stopped a straight walk along a causeway dead on its centre line (real app x7);
+  -- -4 = never pushes (Move33: 4 + -4 = 0; Field.tryMove skips radius <= 0). The cells' colliders stay in HmGround.
   a.s34 = true
   return a
 end
@@ -153,7 +155,7 @@ local function lookActor(st, m, x, y, z, facing, owner)
   if not (m and m.mesh) then return nil end
   local FA = require("src.colosseum.field.FieldActor")
   local a = FA.new(m, nil, x, y, z, facing or 0)
-  a.radius, a.s34 = 0, true
+  a.radius, a.s34 = -4, true -- cpmine5: was 0 (see actorOf: no push off a decoration actor)
   return addActor(st, a, owner)
 end
 local function Look() return require("src.colosseum.plus.hm.StrengthLook34") end
@@ -563,7 +565,7 @@ function M.update(session, f, st, dt)
   if not st.strength and p and session.field:idle(f) and (f.speed or 0) > 0 then
     local HO = require("src.colosseum.plus.hm.HmObstacles")
     local o = HO.facing(st, p, { boulder = true }, 2.5)
-    if o and not M.inert(o) then
+    if o and not M.inert(o) and not (o.def and o.def.free) then -- cpmine5: a `free` boulder needs no STRENGTH (no hint)
       s.hintT = (s.hintT or 0) + dt
       if s.hintT >= M.HINT_S and not s.hinted then
         s.hinted = true

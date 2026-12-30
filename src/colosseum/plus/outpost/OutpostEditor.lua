@@ -38,6 +38,7 @@ M.WHY = { plot = "OUTSIDE THE PLOT", height = "TOO HIGH / TOO DEEP", dig = "DIG 
 function M.why(w)
   w = tostring(w or "")
   if w:sub(1, 4) == "mat:" then local id = w:sub(5); return "NEED MORE " .. (id:sub(1, 2) == "b:" and ((D.BUILD[id:sub(3)] or {}).name or id) .. " KITS" or OP().matName(id)) end
+  if w:sub(1, 8) == "station:" then return require("src.colosseum.plus.outpost.OutpostStation1").label(w:sub(9)) .. " - craft one by hand and place it in this outpost" end -- cpopux1
   return M.WHY[w] or w:upper()
 end
 
@@ -47,6 +48,7 @@ M.HOTKEYS = {
   "TAB place <-> select   1 2 3 move / rotate / scale gizmo   , . piece   [ ] grid   ; ' angle   G grid   H angle snap   K magnet   J attach",
   "R / SHIFT+R turn   F tilt   C roll   ARROWS nudge   PGUP/PGDN level   DEL delete   CTRL+Z/Y undo/redo   CTRL+C/V/D copy/paste/duplicate",
   "M mirror X (SHIFT: Z, CTRL: as a copy)   CTRL+G group (SHIFT: ungroup)   CTRL+A select level   B build (builders)   X dig mode   ESC back / exit",
+  "V the piece under the mouse into the hand (its kind, size, turn, colour)   N favourite the palette's piece (RADIAL, FAVS)", -- opad2
 }
 
 -- ---- entering / leaving --------------------------------------------------------------------------------------------------
@@ -67,6 +69,7 @@ function M.open(f)
   M.datum = O.datum(st, base)
   M.ed = E.new(o, base, O.roomName(st))
   M.ed.onChange = function(ns) M.refresh(ns) end
+  M.ed.gate = true -- cpopux1: new pieces need their station (a WORKBENCH) in this outpost (outpost/OutpostStation1)
   M.seatAll()
   M.mode, M.gizmo = "place", "move"
   M.cat, M.item = 1, 1
@@ -79,6 +82,8 @@ function M.open(f)
   f._ownCam = true -- build4: the road's chase camera steps aside (RoadPatch.draw3d) - the editor's own orbit / pan / top view show
   M.mouse = { x = 0, y = 0, b = {}, px = nil }
   M.touches, M.field, M.radial, M.drag, M.pv = {}, nil, nil, nil, nil
+  M.palFocus = nil -- cpopux1
+  do local okD, dev = pcall(function() return require("src.colosseum.plus.ux.ObjectPrompts").device() end); M.pad = (okD and dev == "pad") or false; M.touchMode = (okD and dev == "touch") or false end -- cpopux1: the hints match the device in use from the first frame
   M.cursor = { x = base.x, y = 0, z = base.z }
   M.msgText, M.msgT = "EDITOR: build anything inside the plot. ESC leaves.", 4
   M.stats.opens = M.stats.opens + 1
@@ -97,6 +102,7 @@ function M.close()
   end
   M.on = false
   M.radial, M.drag, M.field, M.pv = nil, nil, nil, nil
+  M.palFocus = nil -- cpopux1
   M.bpPlace, M.propDrag, M.plan = nil, nil, nil -- build4
   M.cutLevel = nil
   pcall(M.applyCut)
@@ -279,6 +285,7 @@ function M.palette()
     local out = {}
     for i, it in ipairs(M.items(chip)) do
       local card = { title = it.name, badge = it.kit and ("x" .. it.kit) or nil, info = {} }
+      do local P2 = package.loaded["src.colosseum.plus.outpost.OutpostPad2"]; if P2 then card.star = P2.starOf(M, it) end end -- opad2: a favourite's star
       if it.b then
         local bd = D.BUILD[it.b]
         card.ref, card.scale = bd.cardRef or bd.piece, bd.scale or 1 -- (build4: the door's card shows frame and leaf)
@@ -289,6 +296,8 @@ function M.palette()
         for k in pairs(cost) do keys[#keys + 1] = k end
         table.sort(keys)
         for _, k in ipairs(keys) do card.info[#card.info + 1] = { kind = "cost", id = k:sub(1, 2) == "b:" and "token" or k, n = cost[k], have = S.count(M.o, k) } end
+        do local St1 = require("src.colosseum.plus.outpost.OutpostStation1"); local need = St1.need(M.base, bd) -- cpopux1: the station gate on the card
+          if need then card.dim = true; card.info[#card.info + 1] = { kind = "text", text = St1.label(need), col = { 1, 0.45, 0.35, 1 } }; card.detail = { St1.label(need) .. ": craft one by hand (CRAFT tab) and place it in this outpost." } end end
       else
         card.icon = it.builder == "arc" and "ARC" or "ROOF"
         card.ref = it.builder == "arc" and "outbuild3.wall_stone" or "outbuild3.roof_panel"
@@ -416,12 +425,15 @@ function M.placeGhost(f)
       local Lb = require("src.colosseum.plus.outpost.OutpostLibrary"); Lb.stats.placed = Lb.stats.placed + 1
       pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").event(M.o, "place", "any", #M.plan.list) end)
       if M.bpPlace then M.bpPlace.key = nil end
+      pcall(function() require("src.colosseum.plus.outpost.OutpostMade1").push("built", M.plan.name, E.last and E.last.need or {}, { n = #M.plan.list, sound = false }) end) -- cpopux1: the BUILT! toast
     end
     return ok
   end
   if M.plan then
     local ok, w = E.build(M.ed, M.plan.list, M.plan.name)
-    if M.result(f, ok, w, M.plan.name .. ": " .. #M.plan.list .. " PIECES") then M.stats.placed = M.stats.placed + #M.plan.list end
+    if M.result(f, ok, w, M.plan.name .. ": " .. #M.plan.list .. " PIECES") then M.stats.placed = M.stats.placed + #M.plan.list
+      pcall(function() require("src.colosseum.plus.outpost.OutpostProgress").event(M.o, "place", "any", #M.plan.list) end) -- obxp1: the wall / roof / floor builders count for OUTPOST BUILDER and XP as single pieces and blueprints do
+      pcall(function() require("src.colosseum.plus.outpost.OutpostMade1").push("built", M.plan.name, E.last and E.last.need or {}, { n = #M.plan.list, sound = false }) end) end -- cpopux1: the BUILT! toast
     if ok and it and it.builder == "roof" then M.mode = "select" end
     return ok
   end
@@ -429,12 +441,13 @@ function M.placeGhost(f)
   if not G then return false end
   if not G.ok then M.result(f, false, G.why); return false end
   local t = E.T(G.p)
-  local ok, w = E.place(M.ed, G.p.b, t)
+  local ok, w = E.place(M.ed, G.p.b, t, (G.p.mat or G.p.col or G.p.mx) and G.p or nil) -- opad2: SAME PIECE keeps the colour / mirror
   if M.result(f, ok, w) then
     M.stats.placed = M.stats.placed + 1
     pcall(function() local P = require("src.colosseum.plus.outpost.OutpostProgress"); P.event(M.o, "place", G.p.b, 1); P.event(M.o, "place", "any", 1) end)
     local rec = OP().pieces[w.n]
     if rec and rec.x then OP().burst(rec.x, rec.y + 2, rec.z, { 0.8, 0.7, 0.55 }, 8, 30) end
+    pcall(function() local bd = D.BUILD[G.p.b]; require("src.colosseum.plus.outpost.OutpostMade1").push("built", bd and bd.name or G.p.b, E.last and E.last.need or {}, { ref = bd and (bd.cardRef or bd.piece), scale = bd and bd.scale or 1, sound = false }) end) -- cpopux1: the BUILT! toast (the piece, what it took)
   end
   return ok
 end
@@ -718,6 +731,12 @@ function M.cmd(f, id, arg)
     local k, d = arg[1], arg[2]
     A[k] = max(lim[k .. "Min"] or 1, min(lim[k .. "Max"] or 99, A[k] + d))
     return true
+  elseif id == "levelBuilding" then -- obuild3: one level for a building whose pieces stand unevenly (outpost/OutpostLevel3), one undo step
+    local c, O = M.cursor or {}, OP()
+    local function land(x, z) local wx, wz = M.st.frame:toWorld(x, z); local y = M.st.coll:sample(wx, wz); return y and y - M.datum end
+    local function top(p) local r = O.pieces[p.n]; local m = r and r.actor and r.actor.m; local b = m and ((m.piece and m.piece.info and m.piece.info.bmax) or (m.rec and m.rec.bmax)); return b and tonumber(b[2]) or nil end
+    ok, w = require("src.colosseum.plus.outpost.OutpostLevel3").run(ed, { lift = O.liftAt, land = land, top = top, x = c.x, z = c.z })
+    return M.result(f, ok, w, ok and ("LEVELLED: %d PIECE%s MOVED (UNDO PUTS THEM BACK)"):format(w, w == 1 and "" or "S"))
   elseif id == "build" then return M.placeGhost(f)
   elseif id == "exit" then M.close(); return true
   end
@@ -761,13 +780,37 @@ end
 
 -- ---- the RADIAL (pad / touch) ---------------------------------------------------------------------------------------------
 M.SLICES = { { "PLACE", "mode", "place" }, { "SELECT", "mode", "select" }, { "GRAB", "grab" }, { "TURN", "turn", 1 }, { "COPY", "copy" }, { "PASTE", "paste" },
-  { "MIRROR", "mirror", "x" }, { "DELETE", "delete" }, { "UNDO", "undo" }, { "REDO", "redo" }, { "LEVEL +", "level", 1 }, { "LEVEL -", "level", -1 },
+  { "MIRROR", "mirror", "x" }, { "DELETE", "delete" }, { "UNDO", "undo" }, { "REDO", "redo" }, { "LEVEL BUILDING", "levelBuilding" }, { "SEL BUILDING", "opad_building" }, -- obuild3: (these two were a second copy of TOOLS' LEVEL + / -, which the D-pad and the top bar have too)
   { "SAVE BP", "bp_save" }, { "BLUEPRINT", "bp_cycle" } } -- build4: save the selection as a blueprint; cycle the library and place
-function M.openRadial(via) M.radial = { sel = 1, via = via, t = 0 }; M.stats.radial = M.stats.radial + 1 end
+-- cpopux1 (user: "rework the build menu to be functional with a controller"): a second radial PAGE (LB / RB while the radial
+-- is up) with what had no pad button: DIG mode, the levels, grid / angle snap / magnet / attach, top view, recentre, the
+-- move / rotate / scale gizmos, the builders, the properties panel, EXIT
+M.SLICES2 = { { "DIG", "mode", "dig" }, { "LEVEL +", "level", 1 }, { "LEVEL -", "level", -1 }, { "GRID", "grid" }, { "GRID +", "gridStep", 1 },
+  { "GRID -", "gridStep", -1 }, { "ANGLE SNAP", "angle" }, { "MAGNET", "magnet" }, { "ATTACH", "attach" }, { "TOP VIEW", "top" },
+  { "RECENTRE", "home" }, { "BIGGER", "size", 1 }, { "SMALLER", "size", -1 }, { "EXIT", "exit" } }
+M.PAGES = { { "EDIT", "SLICES" }, { "TOOLS", "SLICES2" } }
+function M.slices() return M[(M.PAGES[(M.radial and M.radial.page) or 1] or M.PAGES[1])[2]] end
+function M.radialPage(d) if not M.radial then return end; M.radial.page = ((M.radial.page or 1) - 1 + d) % #M.PAGES + 1; M.radial.sel = 1 end
+-- the pad palette: START focuses the palette (stick / D-pad pick a card, LB / RB the category, A takes it, B / START back)
+function M.palSync()
+  local pg = M.palGrid
+  if not pg then return end
+  if pg.chip ~= M.cat then M.cat, M.item = pg.chip, 1; pg.sel = 1 else M.item = pg.sel or 1 end
+  M.pickItem(M.item)
+end
+function M.openRadial(via) M.radial = { sel = 1, via = via, t = 0, page = 1 }; M.stats.radial = M.stats.radial + 1 end -- cpopux1: + page
 function M.radialPick(f, i)
-  local s = M.SLICES[i or (M.radial and M.radial.sel) or 1]
+  local s = M.slices()[i or (M.radial and M.radial.sel) or 1] -- cpopux1: the radial's current page
   M.radial = nil
   if not s then return end
+  if s[2] == "size" then -- cpopux1: BIGGER / SMALLER (the pad's scale): the ghost's size, or the selection's
+    local k = s[3] > 0 and 1.25 or 0.8
+    if M.mode == "place" or #M.ed.sel == 0 then for _, a in ipairs({ "sx", "sy", "sz" }) do M.gt[a] = max(0.25, min(8, (M.gt[a] or 1) * k)) end; M.say(("SIZE x%.2f"):format(M.gt.sx)); return end
+    local p = E.pieceAt(M.base, M.ed.sel[1])
+    local t = p and E.T(p)
+    if t then local ok, w = E.setField(M.ed, M.ed.sel, "sx", max(0.25, min(8, t.sx * k))); if ok then E.setField(M.ed, M.ed.sel, "sz", max(0.25, min(8, t.sz * k))) end; M.result(f, ok, w, ok and "RESIZED") end
+    return
+  end
   if s[2] == "grab" then
     if #M.ed.sel == 0 then M.say("SELECT SOMETHING TO GRAB"); return end
     local px, py, pz = M.pivot()
@@ -781,8 +824,10 @@ function M.radialRects(L, sc)
   local cx, cy = L.view.x + L.view.w / 2, L.view.y + L.view.h / 2
   local R = min(L.view.w, L.view.h) * 0.3
   local out = {}
-  for i = 1, #M.SLICES do
-    local a = (i - 1) / #M.SLICES * math.pi * 2 - math.pi / 2
+  local SL = M.slices() -- cpopux1: the current page
+  if #SL > 14 then R = R * 1.08 end -- opad2: 15 slices (MORE has HELP): the two at the bottom keep apart
+  for i = 1, #SL do
+    local a = (i - 1) / #SL * math.pi * 2 - math.pi / 2
     local w, h = 92 * sc, 34 * sc
     out[i] = { cx + cos(a) * R - w / 2, cy + sin(a) * R - h / 2, w, h }
   end
@@ -811,8 +856,10 @@ function M.tick(f, dt)
   f._ownCam = true -- build4
   if M.msgT then M.msgT = M.msgT - dt; if M.msgT <= 0 then M.msgT, M.msgText = nil, nil end end
   local c = M.cam
+  local still = (M.radial or M.palFocus or M.panFocus or (M.field and M.field.pad)) and true or false -- opad1: + the pad's PANEL focus / a field set by pad -- cpopux1 (user: "the radial menu when open still moves the camera"): the radial / the pad palette own the sticks, keys and drags; the camera holds
+  do local P2 = package.loaded["src.colosseum.plus.outpost.OutpostPad2"]; if P2 and P2.help then still = true end end -- opad2: + the HELP sheet
   -- keyboard camera
-  if not M.field then
+  if not M.field and not still then
     if isDown("q") then c.yaw = c.yaw - dt * 1.8 end
     if isDown("e") then c.yaw = c.yaw + dt * 1.8 end
     local px, pz = 0, 0
@@ -826,12 +873,24 @@ function M.tick(f, dt)
   end
   -- pad
   local lx, ly, rx, ry, tl, tr = padAxes()
-  if lx ~= 0 or ly ~= 0 then M.pad = true; M.pan(lx * dt * c.dist * 0.8, -ly * dt * c.dist * 0.8) end
-  if rx ~= 0 or ry ~= 0 then M.pad = true; c.yaw = c.yaw + rx * dt * 2; c.pitch = c.pitch + ry * dt * 1.2 end
-  if tl ~= 0 or tr ~= 0 then c.dist = c.dist * (1 + (tl - tr) * dt * 1.2) end
-  if M.radial and M.radial.via == "pad" and (lx ~= 0 or ly ~= 0) then
-    local a = atan2(ly, lx) + math.pi / 2
-    M.radial.sel = floor((a % (math.pi * 2)) / (math.pi * 2) * #M.SLICES + 0.5) % #M.SLICES + 1
+  if not still then -- cpopux1
+    if lx ~= 0 or ly ~= 0 then M.pad = true; M.pan(lx * dt * c.dist * 0.8, -ly * dt * c.dist * 0.8) end
+    if rx ~= 0 or ry ~= 0 then M.pad = true; c.yaw = c.yaw + rx * dt * 2; c.pitch = c.pitch + ry * dt * 1.2 end
+    do local P2 = package.loaded["src.colosseum.plus.outpost.OutpostPad2"]; if P2 and P2.ON then tl, tr = P2.zoom(M, tl, tr, dt) end end -- opad2: a trigger held for LB / RB / A / X / Y does not zoom
+    if tl ~= 0 or tr ~= 0 then c.dist = c.dist * (1 + (tl - tr) * dt * 1.2) end
+  else M.stats.stillFrames = (M.stats.stillFrames or 0) + 1 end
+  if M.radial and (lx ~= 0 or ly ~= 0 or rx ~= 0 or ry ~= 0) then -- cpopux1: either stick points at a slice (was the left stick of a pad-opened radial only)
+    local sx0, sy0 = lx, ly
+    if abs(rx) + abs(ry) > abs(lx) + abs(ly) then sx0, sy0 = rx, ry end
+    local n = #M.slices()
+    local a = atan2(sy0, sx0) + math.pi / 2
+    M.pad = true; M.radial.via = "pad"
+    M.radial.sel = floor((a % (math.pi * 2)) / (math.pi * 2) * n + 0.5) % n + 1
+  end
+  if M.palFocus and not M.radial and (lx ~= 0 or ly ~= 0) then -- cpopux1: the left stick drives the palette's cards (repeat-limited)
+    local now = love.timer.getTime()
+    if now - (M.palStickT or 0) > 0.2 then M.palStickT = now; local pg = M.palette(); pg.chip, pg.sel = M.cat, M.item
+      pcall(require("src.colosseum.plus.outpost.OutpostCards").stick, pg, f, abs(lx) > 0.5 and lx or 0, abs(ly) > 0.5 and ly or 0); M.palSync() end
   end
   c.pitch = max(0.15, min(1.45, c.pitch))
   c.dist = max(40, min(900, c.dist))
@@ -843,7 +902,8 @@ function M.tick(f, dt)
     local dx, dy = m.px and (mx - m.px) or 0, m.py and (my - m.py) or 0
     local okD2, r2 = pcall(love.mouse.isDown, 2)
     local okD3, r3 = pcall(love.mouse.isDown, 3)
-    if okD3 and r3 or (okD2 and r2 and shift()) then M.pan(-dx * c.dist * 0.0025, dy * c.dist * 0.0025)
+    if still then -- cpopux1: no orbit / pan drags under the radial
+    elseif okD3 and r3 or (okD2 and r2 and shift()) then M.pan(-dx * c.dist * 0.0025, dy * c.dist * 0.0025)
     elseif okD2 and r2 then c.yaw = c.yaw - dx * 0.008; c.pitch = c.pitch + dy * 0.006; if abs(dx) + abs(dy) > 0 then m.rdrag = (m.rdrag or 0) + abs(dx) + abs(dy) end end
     m.px, m.py, m.x, m.y = mx, my, mx, my
   end
@@ -854,12 +914,14 @@ function M.tick(f, dt)
   M.cx, M.cy = cx, cy
   if M.grab then
     local ox, oy, oz, ddx, ddy, ddz = M.ray(cx, cy)
-    local x, z = ox and E.rayPlane(ox, oy, oz, ddx, ddy, ddz, M.grab.py)
+    local x, z -- opad1: was `local x, z = ox and E.rayPlane(...)` - `and` keeps ONE value, z was nil and the grab errored every frame (pad GRAB / pick up never moved anything)
+    if ox then x, z = E.rayPlane(ox, oy, oz, ddx, ddy, ddz, M.grab.py) end
     if x then
       local mvx, mvz = x - M.grab.px, z - M.grab.pz
       if M.ed.gridOn then mvx, mvz = floor(mvx / M.ed.grid + 0.5) * M.ed.grid, floor(mvz / M.ed.grid + 0.5) * M.ed.grid end
       M.pv = { r = { move = { mvx, 0, mvz } } }
     end
+  elseif M.drag and (M.drag.kind == "p2hold" or M.drag.kind == "pending") then M.pv = nil -- opad2: a finger's box / row (outpost/OutpostPad2); a press that is not a drag yet (it went to dragFn without a handle: the rest of this tick was lost to an error while a button / finger was down)
   elseif M.drag and M.drag.kind ~= "box" and M.drag.kind ~= "orbit" and M.drag.kind ~= "touch2" then
     local r, label = M.dragFn(M.drag, M.drag.sx or cx, M.drag.sy or cy)
     M.pv = r and { r = r, label = label } or nil
@@ -891,6 +953,7 @@ local NUMKEY = { ["0"] = "0", ["1"] = "1", ["2"] = "2", ["3"] = "3", ["4"] = "4"
 function M.key(f, k)
   do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then return K.key(f, k) end end -- build5: the on-screen keyboard
   M.pad, M.touchMode = false, false
+  M.palFocus = nil -- cpopux1: a key hands the palette back to the mouse
   if M.field and M.field.kind == "text" then -- build4: a blueprint's NAME (letters, digits, space)
     local F = M.field
     if #k == 1 and k:match("[%w]") and #F.text < 24 then F.text = F.text .. k:upper()
@@ -969,10 +1032,23 @@ function M.padPress(f, b)
   M.pad, M.touchMode = true, false
   local ed = M.ed
   if M.radial then
-    if b == "a" then M.radialPick(f) elseif b == "b" or b == "y" then M.radial = nil end
+    if b == "a" then M.radialPick(f) elseif b == "b" or b == "y" then M.radial = nil
+    elseif b == "leftshoulder" or b == "dpleft" then M.radialPage(-1) elseif b == "rightshoulder" or b == "dpright" then M.radialPage(1) -- cpopux1: the radial's pages
+    elseif b == "dpup" or b == "dpdown" then local n = #M.slices(); M.radial.sel = ((M.radial.sel or 1) - 1 + (b == "dpup" and -1 or 1)) % n + 1 end -- cpopux1: the D-pad steps round the ring
+    return true
+  end
+  if M.palFocus then -- cpopux1: the PALETTE on a pad (START): D-pad / stick pick, LB / RB category, A take, B / START back
+    local pg = M.palette(); pg.chip, pg.sel = M.cat, M.item
+    local Cards = require("src.colosseum.plus.outpost.OutpostCards")
+    if b == "b" or b == "start" or b == "y" then M.palFocus = nil; sound(f, 0x44); if b == "y" then M.openRadial("pad") end; return true end
+    if b == "a" then M.palSync(); M.palFocus = nil; M.mode = "place"; sound(f, 0x44); local it = M.current(); M.say("IN HAND: " .. tostring(it and it.name or "-")); return true end
+    if b == "dpleft" or b == "dpright" or b == "dpup" or b == "dpdown" or b == "leftshoulder" or b == "rightshoulder" then pcall(Cards.pad, pg, f, b); M.palSync(); return true end
     return true
   end
   if b == "y" then M.openRadial("pad"); return true end
+  if b == "start" then M.palFocus = true; M.stats.palFocus = (M.stats.palFocus or 0) + 1; sound(f, 0x44); return true end -- cpopux1: START = the palette (was: next category)
+  if (b == "dpleft" or b == "dpright") and M.mode == "select" and #ed.sel > 0 and not M.grab then M.cmd(f, "nudge", { b == "dpleft" and -1 or 1, 0 }); return true end -- cpopux1: a selection nudges left / right (camera-relative)
+  if b == "x" and not M.bpPlace then M.cmd(f, "mode", (M.mode == "place" and "select") or (M.mode == "select" and "dig") or "place"); return true end -- cpopux1: X cycles PLACE -> SELECT -> DIG
   if M.bpPlace then -- build4: placing a blueprint by pad
     if b == "leftshoulder" then M.cmd(f, "bp_turn", -1); return true
     elseif b == "rightshoulder" then M.cmd(f, "bp_turn", 1); return true
@@ -1080,6 +1156,7 @@ function M.moved(f, id, x, y)
   if id == "mouse" then M.mouse.x, M.mouse.y = x, y end
   local dr = M.drag
   if not dr then return id ~= "mouse" and true or false end
+  if M.radial then return true end -- cpopux1: no orbit / pan / pinch under the radial
   if dr.kind == "touch2" then
     local a, b2 = M.twoTouches()
     if not (a and b2) then return true end
@@ -1174,6 +1251,7 @@ function M.wheel(f, y)
   do local Pn = require("src.colosseum.plus.outpost.OutpostEditorPanel"); if M.mouse.x and Pn.over(M, M.mouse.x, M.mouse.y) then Pn.scroll(M, (y > 0 and -1 or 1) * 48); return true end end -- build4: the properties panel scrolls
   local r = M.panels and M.panels[1]
   if r and M.palGrid and M.mouse.x and M.mouse.x >= r[1] and M.mouse.x <= r[1] + r[3] and M.mouse.y >= r[2] and M.mouse.y <= r[2] + r[4] then M.palGrid.scroll = math.max(0, M.palGrid.scroll + (y > 0 and -1 or 1)); return true end
+  if M.radial then local n = #M.slices(); M.radial.sel = ((M.radial.sel or 1) - 1 + (y > 0 and -1 or 1)) % n + 1; return true end -- cpopux1: the wheel turns the radial's pick, not the camera
   M.cam.dist = max(40, min(900, M.cam.dist * (y > 0 and 0.88 or 1.14)))
   return true
 end
@@ -1196,6 +1274,7 @@ function M.actorFor(f, bid)
   local a = M.actors[bid]
   if a ~= nil then return a or nil end
   local bd = D.BUILD[bid]
+  do local okW, w = pcall(function() return require("src.colosseum.plus.assets.PieceStore3").want(f, bd.piece, bd.scale or 1) end); if okW and w == "pending" then return nil end end -- obuild3: the ghost shows when the worker has cut it
   local ok, m = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, bd.piece, bd.scale or 1, OP().session().watcher.content)
   if ok and m and m.mesh then
     a = require("src.colosseum.field.FieldActor").new(m, nil, 0, 0, 0, 0)
@@ -1257,7 +1336,8 @@ function M.draw3d(f, vp, view, opts)
     local col = (M.plan.bp and M.plan.ok == false) and { 1, 0.4 * pulse, 0.35 * pulse } or (M.plan.bp and { 0.55 * pulse, 1, 0.6 * pulse } or { 0.6 * pulse, 0.9, 1 })
     for i, it in ipairs(M.plan.list or {}) do
       if i > 400 then break end
-      local q = { n = -1, b = it.b, x = it.t.x, z = it.t.z }; E.setT(q, it.t); q.mx = it.mx
+      local q = it.q -- opad2: a row's pieces are kept (nothing built per frame)
+      if not q then q = { n = -1, b = it.b, x = it.t.x, z = it.t.z }; E.setT(q, it.t); q.mx = it.mx end
       M.drawPiece(f, q, vp, view, opts, col)
     end
   end
@@ -1390,6 +1470,8 @@ function M.draw(f, L, sc)
   tb("REDO", function(ff) M.cmd(ff, "redo") end)
   tb("RADIAL", function() M.openRadial("touch") end)
   tb("EXIT", function(ff) M.cmd(ff, "exit") end)
+  do local P2 = package.loaded["src.colosseum.plus.outpost.OutpostPad2"] -- opad2: + the HELP sheet; SAME = the piece under the touch crosshair into the hand
+    if P2 and P2.ON then if M.touchMode then tb("SAME", function(ff) M.cmd(ff, "opad2_take") end) end; tb("HELP", function(ff) M.cmd(ff, "opad2_help") end, P2.help) end end
   local topH = y + bh + 6 - L.view.y
   -- LEFT: the palette
   local pw = floor(min(230 * sc, L.view.w * 0.26))
@@ -1404,6 +1486,7 @@ function M.draw(f, L, sc)
   local okP, eP = pcall(Cards.draw, pg, f, { px + 6, py + 6, pw - 12, ph - 12 }, sc * 0.9)
   if not okP then O.lastError = "palette " .. tostring(eP) end
   M.palHits = pg.hits  -- the ghost's cost
+  if M.palFocus then G.setLineWidth(3); G.setColor(1, 0.86, 0.35, 0.6 + 0.4 * math.abs(math.sin(love.timer.getTime() * 4))); G.rectangle("line", px + 1, py + 1, pw - 2, ph - 2, 6, 6); G.setLineWidth(1); G.setColor(1, 1, 1, 1) end -- cpopux1: the palette has the pad (START)
   local it = M.current()
   local costLine = ""
   if it and it.b and M.ghost then
@@ -1440,18 +1523,33 @@ function M.draw(f, L, sc)
   Sk.text(f, costLine, L.view.x + L.view.w * 0.55, by + 8, { scale = sc * 0.8, align = "right", w = L.view.w * 0.45 - 24, color = Sk.COL.text })
   G.setFont(fs); rgb(G, COL.dim)
   local hint
-  if M.pad then hint = "PAD: L-stick move  R-stick orbit  triggers zoom  A place/select  X place<->select  LB/RB turn  D-pad piece/level  Y radial  BACK undo  B back"
+  local P1 = package.loaded["src.colosseum.plus.outpost.OutpostPad1"] -- opad1: a pad in use -> OutpostPad1 draws the glyph prompts here instead
+  if P1 and P1.ON and M.pad then hint = "" -- opad1
+  elseif M.palFocus then hint = "PALETTE: D-PAD / L-STICK pick  LB RB category  A take it  B / START back" -- cpopux1
+  elseif M.radial and M.pad then hint = "RADIAL: STICK aim  A pick  LB RB page (EDIT / TOOLS)  B close   (the camera holds)" -- cpopux1
+  elseif M.pad then hint = "PAD: L-stick move  R-stick orbit  LT RT zoom  A " .. (M.mode == "dig" and "dig" or (M.mode == "select" and "select" or "place")) .. "  X place/select/dig  LB RB turn  D-pad " .. ((M.mode == "select" and #ed.sel > 0) and "nudge / raise" or "piece / level") .. "  START palette  Y radial  BACK undo  B back" -- cpopux1
   elseif M.touchMode then hint = "TOUCH: tap place/select  drag the selection  1 finger orbit  2 fingers pan / pinch zoom / twist  RADIAL for more"
   else hint = M.HOTKEYS[1 + floor(love.timer.getTime() / 4) % #M.HOTKEYS] end
+  do local P2 = package.loaded["src.colosseum.plus.outpost.OutpostPad2"] -- opad2: the hints switch; the touch line's new gestures
+    if P2 and P2.ON then if P2.hintsOff(M) then hint = "" elseif M.touchMode then hint = P2.touchHint(M) end end end
   Sk.text(f, hint, L.view.x + 16, by + 32 * sc, { scale = sc * 0.66, color = Sk.COL.dim, w = L.view.w - 32, fit = true })
   -- the RADIAL
   if M.radial then
     local rects, cx, cy = M.radialRects(L, sc)
-    G.setColor(0, 0, 0, 0.35); G.circle("fill", cx, cy, min(L.view.w, L.view.h) * 0.4)
+    G.setColor(0, 0, 0, 0.35); G.circle("fill", cx, cy, min(L.view.w, L.view.h) * 0.4); G.setColor(1, 1, 1, 1) -- opad2: (the first slice's button was drawn in this dark tint: no frame)
+    local SL = M.slices() -- cpopux1: the current page
     for i, r in ipairs(rects) do
-      btn(r[1], r[2], r[3], r[4], M.SLICES[i][1], function(ff) M.radialPick(ff, i) end, M.radial.sel == i, { radial = true })
+      btn(r[1], r[2], r[3], r[4], SL[i][1], function(ff) M.radialPick(ff, i) end, M.radial.sel == i, { radial = true })
     end
-    G.setFont(fm); rgb(G, COL.title); G.printf("A / TAP", cx - 60, cy - 8, 120, "center")
+    do -- cpopux1: the page tabs in the middle (tap one; LB / RB on a pad), and what picks
+      local pgW, pgH = 84 * sc, 26 * sc
+      for i, pg in ipairs(M.PAGES) do
+        local bx = cx - (#M.PAGES * (pgW + 4 * sc)) / 2 + (i - 1) * (pgW + 4 * sc)
+        btn(bx, cy - pgH - 16 * sc, pgW, pgH, pg[1], function() if M.radial then M.radial.page, M.radial.sel = i, 1 end end, (M.radial.page or 1) == i, { radial = true })
+      end
+      local tip = M.pad and "STICK aim  A pick  LB RB page  B close" or (M.touchMode and "TAP a slice" or "CLICK a slice  WHEEL aim")
+      Sk.text(f, tip, cx - 130 * sc, cy + 4 * sc, { scale = sc * 0.7, align = "center", w = 260 * sc, color = Sk.COL.gold })
+    end
   end
   G.pop()
 end
@@ -1460,4 +1558,6 @@ end
 -- taps): while the editor is open the touch overlay hides (front/Input13.holds, as the OUTPOST menu); the editor has its own
 -- touch controls (toolbar incl. EXIT, 1-finger orbit, 2-finger pan / pinch / twist, RADIAL)
 pcall(function() require("src.colosseum.front.Input13").holds.outpostEditor = function() return M.on == true end end)
+do local okP1, P1 = pcall(require, "src.colosseum.plus.outpost.OutpostPad1"); if okP1 and type(P1) == "table" and P1.install then P1.install(M) end end -- opad1: the pad layout 2 (OutpostPad1.ON) wraps padPress / tick / draw / cmd
+do local okP2, P2 = pcall(require, "src.colosseum.plus.outpost.OutpostPad2"); if okP2 and type(P2) == "table" and P2.install then P2.install(M) end end -- opad2: hold A = box select / a row, SAME PIECE, trigger chords, favourites, hints (OutpostPad2.ON)
 return M

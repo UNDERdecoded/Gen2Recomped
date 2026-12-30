@@ -16,8 +16,14 @@
 --     COAT (the outfit - a key item, + row 0x7E6A), the cargo freed.
 -- Cutscenes: SceneCam (shots on subjects). Never a soft-lock: every crate, lens, dial and wheel turns back; the crawler stays
 -- parked once stopped; every door back stays open.
-local OFFER = { all = { { credits = true }, { flag = "e2.done" }, { flag = "e3.done" }, { flag = "e4.done" }, { flag = "e5.done" }, { flag = "e6.done" },
-  { flag = "e7.done" }, { flag = "e8.done" }, { flag = "e17.done" } } }
+-- cpcred1 (user 2026-12-26: "make it so mew and mewtwo are the first ones you rescue pre credits"): E13 moved into the main
+-- story's window - Mt. Battle's chapter under way (disc flag 1071, READ ONLY) + HM02 STRENGTH (`hm_strength.done`) + the RIVET
+-- BADGE (2: the field use the hold's crates need), while the credits have NOT rolled (levels 34-41, trainers/e13 + lq17).
+-- A save already past the credits keeps the old post-game gate (OFFER_LATE). `e13.asked` keeps a started chapter open.
+local OFFER_EARLY = { all = { { credits = false }, { discFlag = 1071 }, { flag = "hm_strength.done" }, { badges = 2 }, { flag = "cpwreck.key" } } } -- cpcred1 (+ THE AERIE WRECK's TRACKING LOG: the wreck's records lead to the crawler, quests/cpwreck.lua)
+local OFFER_LATE = { all = { { credits = true }, { flag = "e2.done" }, { flag = "e3.done" }, { flag = "e4.done" }, { flag = "e5.done" }, { flag = "e6.done" },
+  { flag = "e7.done" }, { flag = "e8.done" }, { flag = "e17.done" } } } -- cpcred1 (was OFFER)
+local OFFER = { any = { OFFER_EARLY, OFFER_LATE, { flag = "e13.asked" } } } -- cpcred1
 local DIALS = { "CROWN", "SCALE", "KEY", "EYE" }
 local CODE = { 3, 1, 4 } -- KEY, CROWN, EYE (the plates: 1 = the first dial's, ...)
 local function sound(p, id) if p.sound then pcall(p.sound, id) end end
@@ -27,7 +33,15 @@ local function play(p, flag, shots, opts)
   for _, s in ipairs(shots) do if s.say then p.speaker(s.who); p.say(s.say) end end
   return true
 end
-local function start(p) if not p.flag("asked") then p.setFlag("asked"); if p.quest() ~= "active" then p.setQuest("active") end end end
+local function start(p)
+  if not p.flag("asked") then
+    p.setFlag("asked"); if p.quest() ~= "active" then p.setQuest("active") end
+    -- cpcred1: begun before the credits = the new story's lines (plus/intro/CpcLore reads `e13.early`)
+    local rolled = false
+    if p.discFlag then local okD, v = pcall(p.discFlag, 1144); rolled = okD and v == true end
+    if not rolled then p.setFlag("early") end
+  end
+end
 -- a SIGNAL POST: its lens (turn it a quarter), then light it with the SIGNAL LAMP
 local function post(p, id)
   if p.flag("boarded") then return end -- (spent: plus/ux/ObjectHints reads this guard)
@@ -69,7 +83,9 @@ local function dial(p, i, arg)
 end
 local function plate(p, i)
   p.speaker(nil)
-  if not p.flag("e17.key") then p.say("plate_dark"); return end
+  -- cpcred1: before the credits the UMBRAL LENS (E17, post-game) does not exist yet - the scout's SIGNAL LAMP (`e13.key`)
+  -- reads the plates in that story (CpcLore swaps the lines)
+  if not (p.flag("e17.key") or (p.flag("early") and p.flag("key"))) then p.say("plate_dark"); return end
   p.setFlag("plate" .. i)
   p.say("plate_lens")
   p.say("plate" .. i)
@@ -100,7 +116,7 @@ return {
   },
   flags = { "asked", "flats_scene", "chase1", "chase2", "beat_nix", "nix_gone", "key", "note", "park_w", "park_n", "park_e", "boarded", "hold_scene",
     "hatch", "beat_rook", "engine_scene", "valve_a", "valve_b", "beat_brask", "brask_gone", "deck_scene", "beat_vesk", "vesk_gone", "keepers_scene",
-    "plate1", "plate2", "plate3", "code_open", "vault_scene", "tank", "done" },
+    "plate1", "plate2", "plate3", "code_open", "vault_scene", "tank", "done", "early" }, -- cpcred1: + early
   speakers = {
     rui = { name = "rui_name" },
     nix = { name = "nix_name", npc = "e13_nix3" },

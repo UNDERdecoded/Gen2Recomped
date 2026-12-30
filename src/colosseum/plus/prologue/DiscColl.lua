@@ -232,6 +232,11 @@ function M.build(bytes, opts)
   M.stats.risers = risers
   for _, t in ipairs(M.blockTris(opts.blocks, opts.y0)) do walls[#walls + 1] = t end
   for _, t in ipairs(opts.floors or {}) do floors[#floors + 1] = t end
+  if opts.flight then -- cpstair1: our own stairs in the room (prologue/P1Stairs: a ramp over the treads, a wall on the open side)
+    local sf, sw = require("src.colosseum.plus.prologue.P1Stairs").coll(opts.flight, tri)
+    for _, t in ipairs(sf) do floors[#floors + 1] = t end
+    for _, t in ipairs(sw) do walls[#walls + 1] = t end
+  end
   local cell = opts.cell or M.CELL
   local self = setmetatable({ slots = { { part(floors, cell, opts.clip) }, { part(walls, cell, opts.clip) }, {}, {}, {} }, stamp = {}, stampN = 0,
     decoded = { objects = {} }, discColl = true }, FC)

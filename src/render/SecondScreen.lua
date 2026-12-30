@@ -126,6 +126,9 @@ end
 
 local fileHost = nil       -- the last parsed host.txt, or false
 local fileSeq = 0
+local lastBody, lastW, lastH = nil, nil, nil -- launcherpower2: the picture frame.bin holds
+SecondScreen.SAME_MAX = 1024 * 1024          -- larger ones are not remembered
+function SecondScreen.lastSeq() return fileSeq end
 
 local function fs()
   return love and love.filesystem
@@ -339,7 +342,7 @@ end
 -- Hand the host a frame.  `imageData` is LOVE's own, and its string is the
 -- RGBA the host blits; nothing here converts, because a conversion per frame
 -- is the cost this design exists to avoid.
-function SecondScreen.filePush(imageData, w, h)
+function SecondScreen.filePush(imageData, w, h, skipSame)
   local f = fs()
   if not (f and f.write and imageData and imageData.getString) then
     return false
@@ -357,6 +360,10 @@ function SecondScreen.filePush(imageData, w, h)
     return false
   end
 
+  -- launcherpower2: the very picture the host already has (a DS bottom screen is
+  -- redrawn every frame and mostly stands still): nothing to write
+  if skipSame and body == lastBody and w == lastW and h == lastH then return true end
+
   fileSeq = (fileSeq + 1) % 65536
   local header = SecondScreen.MAGIC .. u16(SecondScreen.PROTOCOL)
     .. u16(w) .. u16(h) .. u16(fileSeq)
@@ -364,7 +371,9 @@ function SecondScreen.filePush(imageData, w, h)
   local ok, wrote = pcall(f.write, SecondScreen.FRAME, packet)
   -- LOVE filesystem.write normally returns true. Treat an explicit false as
   -- failure so SecondScreen.flush keeps the frame dirty and retries.
-  return ok and wrote ~= false
+  local sent = ok and wrote ~= false
+  lastBody, lastW, lastH = sent and #body <= SecondScreen.SAME_MAX and body or nil, w, h -- launcherpower2
+  return sent
 end
 
 -- The twelve bytes `filePush` puts in front of a frame, with the next sequence
@@ -372,6 +381,7 @@ end
 -- writer thread).  Same layout, same counter, so the host cannot tell them
 -- apart.
 function SecondScreen.frameHeader(w, h)
+  lastBody = nil -- launcherpower2: somebody else writes the next one
   fileSeq = (fileSeq + 1) % 65536
   return SecondScreen.MAGIC .. u16(SecondScreen.PROTOCOL)
     .. u16(w) .. u16(h) .. u16(fileSeq)
@@ -450,10 +460,10 @@ function SecondScreen.forget()
   SecondScreen.forgetFileProbe()
 end
 
-function SecondScreen.push(imageData, w, h)
+function SecondScreen.push(imageData, w, h, skipSame)
   if not imageData then return false end
   if SecondScreen.fileAvailable() then
-    return SecondScreen.filePush(imageData, w, h)
+    return SecondScreen.filePush(imageData, w, h, skipSame) -- launcherpower2
   end
   if not C then return false end
   return pcall(function()

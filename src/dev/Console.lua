@@ -282,6 +282,7 @@ function Console:exec(line)
   self.historyIndex = #self.history + 1
   local verb, rest = line:match("^(%S+)%s*(.*)$")
   local handler = VERBS[verb]
+  pcall(function() require("src.achievements.Achievements").casual("console") end) -- ach1: this playthrough's achievements are casual
   if handler then
     local ok, err = pcall(handler, self, rest or "")
     if not ok then self:print("error: " .. tostring(err)) end

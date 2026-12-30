@@ -312,7 +312,7 @@ do
   put(room.props, "sable_ranch_prop1", 815, 15400, 179)
   put(room.props, "sable_ranch_prop2", 671, 15400, 179)
   put(room.props, "sable_ranch_prop3", 415, 15440, 249)
-  put(room.props, "sable_ranch_prop4", 515, 15510, 269)
+  put(room.props, "sable_ranch_prop4", 575, 15575, 269) -- townfit4: was 515,15510, straight before the mart's door; now between mart and house
   put(room.props, "sable_ranch_prop5", 373.14, 15364.46, 269)
   put(room.props, "sable_ranch_prop6", 455, 15480, 269)
   put(room.npcs, "sable_ranch_folk1", 376.41, 15457.21, 0)

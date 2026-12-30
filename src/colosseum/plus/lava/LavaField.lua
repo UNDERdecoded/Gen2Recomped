@@ -121,7 +121,7 @@ end
 local function say(session, f, key, vars)
   if not (f and f.events) or f.events.box or f.events.choiceBox then return end
   vars = vars or {}
-  if vars.player == nil then local okE, E = pcall(require, "src.colosseum.field.FieldEvents"); vars.player = okE and E.PLAYER_NAME or "WES" end -- groudon2: {player} in the field's own lines
+  if vars.player == nil then vars.player = require("src.colosseum.PlayerName").get() --[[ myname1 ]] end -- groudon2: {player} in the field's own lines
   local okP, pages = pcall(function() return require("src.colosseum.plus.PlusScript").pages(lines(session, key), vars) end)
   if okP then f.events.box = { pages = pages, page = 1, shown = 0, plus = true } end
 end

@@ -138,11 +138,14 @@ end
 -- id -> nil (works as in Colosseum) or the reason it is not shown in XD's OPTIONS
 M.NOT_IN_XD = {
   ambVol = "XD plays no room ambience loops (Colosseum's native 105 bus has no XD caller)",
-  questMarkers = "COLOSSEUM+ side quests only",
-  objectIcons = "COLOSSEUM+ field objects only (levers, valves, HM obstacles)",
+  questMarkers = "HEART OF ORRE side quests only", -- cprename1
+  objectIcons = "HEART OF ORRE field objects only (levers, valves, HM obstacles)", -- cprename1
+  questBeacon = "HEART OF ORRE tracked quests only (XD has no quest tracking)", -- qmark1
   snagList = "the Colosseum P*DA's SNAG LIST (XD's P*DA has the Shadow Monitor instead)",
   -- shinyOdds: shown in XD since xdrun1 (src/xd/XdRun: Shadow / POKe SPOT / starter rolls through runmodes/Shiny1) -- xdrun1
-  dayCycle = "COLOSSEUM+ day / night only (plus/daynight/DayClock)", -- daynight2
+  dayCycle = "HEART OF ORRE day / night only (plus/daynight/DayClock)", -- daynight2 -- cprename1
+  xpRate = "HEART OF ORRE EXP only (plus/XpRate1)", -- cpxp1
+  -- achievements / achievementList: shown since src/achievements/lists/xd.lua -- ach4
 }
 function M.shown(id) return M.NOT_IN_XD[id] == nil end
 

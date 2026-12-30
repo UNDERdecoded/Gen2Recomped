@@ -133,6 +133,18 @@ function M.holding(ev, dt)
   return false
 end
 
+-- cpflow1 (user 2026-12-28: "when I get to phenac I can't move the cutscene doesn't start"): the hold is counted only
+-- by FieldEvents.updateFade in phase "in"; a caller that skips the fade-in (plus/road/RoadGate's seamless hand-off sets
+-- ev.phase = nil) left ev.black67 set for ever - Field skips the floor's scripts while it is set, so the room's main
+-- loop never ran: no arrival scene, native 31 never polled, the pad closed. A hold with no fade running is stale: dropped.
+M.stats.stale = 0 -- cpflow1
+function M.stale(ev) -- cpflow1
+  if not (ev and ev.black67) or ev.phase then return false end
+  ev.black67 = nil
+  M.stats.stale = M.stats.stale + 1
+  return true
+end
+
 -- right after the port's load (the fade out reached black)
 function M.start(ev, archive)
   if not M.ON then return end

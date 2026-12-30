@@ -863,7 +863,7 @@ function Gen3ScriptVM.compile(data, entry)
   if not (scripts and type(entry) == "string" and scripts[entry]) then return nil end
 
   compiled[scripts] = compiled[scripts] or {}
-  do -- Adventure Red: the harbour does not open a saga that is not finished
+  do -- Adventure Red: the harbour does not open a saga that is closed
     local J = require("src.core.GameVersion").get() == "adventure_red" and require("src.world.AdventureRedJournal")
     if J and entry == J.ORANGE_DOOR and not J.ORANGE_READY then
       return { { "g3_lock" }, { "ar_coming_soon" }, { "g3_release" } }

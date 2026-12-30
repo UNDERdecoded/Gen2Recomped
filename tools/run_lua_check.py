@@ -21,6 +21,17 @@ code = lua.luaL_loadfile(state, sys.argv[1].encode())
 if not code:
     code = lua.lua_pcall(state, 0, -1, 0)
 if code:
-    print(lua.lua_tolstring(state, -1, None).decode(errors="replace"))
+    # -- gen3t1: Lua's print goes through lua51.dll's own C stdout buffer and this
+    # print through Python's, so the error used to land in the MIDDLE of the
+    # test's output and the run looked like a silent exit after the last line
+    # Lua happened to flush.  Take the message, flush Lua's stdout, then say it.
+    raw = lua.lua_tolstring(state, -1, None)
+    message = raw.decode(errors="replace") if raw else "(non-string error object)"
+    lua.luaL_loadstring(state, b"io.stdout:flush()")
+    lua.lua_pcall(state, 0, 0, 0)
+    print("LUA ERROR: " + message, flush=True)
+else:
+    lua.luaL_loadstring(state, b"io.stdout:flush()")  # -- gen3t1
+    lua.lua_pcall(state, 0, 0, 0)
 lua.lua_close(state)
 sys.exit(bool(code))

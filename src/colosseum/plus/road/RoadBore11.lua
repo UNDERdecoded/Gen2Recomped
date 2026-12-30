@@ -710,6 +710,8 @@ function M.shellData(b, rx0, landY, uncutY, toWorld, tint)
   -- build15: SMOOTH normals from the shell's own surface (world grid, central differences, turned to face the bore's
   -- axis) - the old radial normals ignored the relief, so it lit flat; the perimeter UV runs on arc length
   local GP, GN, GU = {}, {}, {}
+  local ROCK_U = 44 -- cpfloor2: u per rock picture; the wide picture holds MULT old ones
+  do local F2 = require("src.colosseum.plus.polish.FloorTex2"); if F2.ON then ROCK_U = 44 * F2.MULT[4] end end
   for i = 0, nS do
     local row, uvr, acc = {}, {}, 0
     for k = 1, RN do
@@ -756,7 +758,7 @@ function M.shellData(b, rx0, landY, uncutY, toWorld, tint)
         local det = 0.88 + 0.2 * (P[3] or 0) -- (relief: crevices darker, bulges lighter)
         local q, n = GP[ii][kq], GN[ii][kq]
         local cc = col(kk * lift * det)
-        verts[#verts + 1] = { q[1], q[2], q[3], sv / 44, GU[ii][kq] / 44, cc[1], cc[2], cc[3], 1, n[1], n[2], n[3] }
+        verts[#verts + 1] = { q[1], q[2], q[3], sv / ROCK_U, GU[ii][kq] / ROCK_U, cc[1], cc[2], cc[3], 1, n[1], n[2], n[3] }
       end
       local p, q = A[k], A[k + 1]
       local p2, q2 = B[k], B[k + 1]

@@ -163,8 +163,71 @@ function M.any(mask)
   return false
 end
 
-function M.building_mask(art, name)
+-- e3ds3 (3410f93): the classifier's corrections (only read when S.v2)
+M.NIGHT_EXCLUDE = {
+  contest_hall = "all",
+  verdanturf_house_4 = "all",
+  verdanturf_house_5 = "all",
+  lilycove_house_4 = { { 17, 45, 29, 63 }, { 3, 56, 10, 63 } },
+  lilycove_house_5 = { { 31, 45, 46, 63 } },
+  lilycove_museum = { { 0, 70, 160, 288 } },
+  mossdeep_house_wide = "all",
+  frontier_hall_porch = "all",
+  battle_arena = "all",
+  frontier_arch = "all",
+  frontier_house = { { 7, 40, 17, 60 }, { 32, 40, 42, 60 }, { 7, 170, 17, 190 } },
+}
+M.NIGHT_NO_GLASS = { "cycling_road_", "parked_bikes" }
+M.NIGHT_DARK = {}
+
+-- e3ds3 (3410f93): {[layout id] = true} of the outdoor maps (towns, cities,
+-- routes, ocean routes), from data/maps/*/map.json
+function M.outdoor_layouts()
+  local tree = S.tree
+  local json = V.require("bake/json")
+  local out = {}
+  local kinds = { MAP_TYPE_TOWN = true, MAP_TYPE_CITY = true, MAP_TYPE_ROUTE = true, MAP_TYPE_OCEAN_ROUTE = true }
+  for _, name in ipairs(tree:listdir("data/maps")) do
+    local raw = tree:read("data/maps/" .. name .. "/map.json")
+    if raw then
+      local info = json.decode(raw)
+      if kinds[info.map_type] and info.layout ~= nil then out[info.layout] = true end
+    end
+  end
+  return out
+end
+
+-- e3ds3 (3410f93): what voxel_windows finds, less NIGHT_EXCLUDE; nil = 3a1afea
+local function found_mask(art, name, mesh, wall)
+  if wall == nil and mesh and #mesh > 0 then
+    wall = S.import("voxel_windows").upright_texels(mesh, { art.width, art.height })
+  end
+  local found = S.import("voxel_windows").mask_of(art, wall, M.NIGHT_DARK[name] or {})
+  local exclude = M.NIGHT_EXCLUDE[name] or {}
+  if exclude == "all" then exclude = { { 0, 0, art.width, art.height } } end
+  for _, r in ipairs(exclude) do
+    for ypos = r[2], r[4] - 1 do
+      for xpos = r[1], r[3] - 1 do
+        local i = ypos * art.width + xpos
+        if i < 0 or i >= art.width * art.height then error("IndexError: bytearray index out of range") end
+        found[i] = 0
+      end
+    end
+  end
+  return found
+end
+
+function M.building_mask(art, name, mesh, wall)   -- e3ds3: mesh, wall (3410f93)
   if name:sub(-5) == "_bare" then name = name:sub(1, -6) end
+  local found
+  if S.v2 then   -- e3ds3
+    for _, p in ipairs(M.NIGHT_NO_GLASS) do
+      if py.startswith(name, p) and M.NIGHT_WINDOWS[name] == nil then
+        return mask_bytes(setmetatable({}, { __index = function() return 0 end }), art.width * art.height)
+      end
+    end
+    found = found_mask(art, name, mesh, wall)
+  end
   local rectangles = M.NIGHT_WINDOWS[name] or {}
   if py.startswith(name, "rustboro_stone_") then
     local frames = M.component_rectangles(art, function(r, g, b, a)
@@ -186,6 +249,11 @@ function M.building_mask(art, name)
   end
   local mask = M.window_mask(art, rectangles)
   local W = art.width
+  if found then   -- e3ds3 (3410f93): the brighter of the two
+    for i = 0, W * art.height - 1 do
+      if found[i] > mask[i] then mask[i] = found[i] end
+    end
+  end
   if name == "devon_corporation" then
     for _, r in ipairs(rectangles) do
       for ypos = r[2], r[4] - 1 do

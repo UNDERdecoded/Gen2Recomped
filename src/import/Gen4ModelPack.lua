@@ -132,7 +132,10 @@ end
 -- the unit a renderer draws: it has one material, therefore one texture, and
 -- therefore one draw call.  Merging them would mean carrying a per-triangle
 -- material id and splitting it again at draw time.
-function Gen4ModelPack.pack(model)
+-- `colours` (Black / White): keep what the material makes of the lights that
+-- reach it -- { diffuse | ambient << 16, specular | emission << 16 }, RGB555
+-- each -- which src/render/Gen5Light.lua draws by the hour -- bwlight1
+function Gen4ModelPack.pack(model, colours)
   local out = {
     name = model.name,
     posScale = model.posScale,
@@ -227,6 +230,7 @@ function Gen4ModelPack.pack(model)
       -- map_prop.c ApplyToModel passes no MODEL_LIGHT_ENABLE_FLAGS), so the
       -- night is however dark its own lights make it (Gen4Shade)
       lights = (material and material.polyAttr) and (material.polyAttr % 16) or nil,
+      mat = colours and material and (material.polyAttr or 0) % 16 > 0 and { material.diffAmb or 0, material.specEmi or 0 } or nil, -- bwlight1
     }
   end
 

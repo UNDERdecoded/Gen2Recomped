@@ -2,6 +2,9 @@
 return {
   kind = "text", lang = "en", ns = "gym3",
   lines = {
+    -- cpsavemail1: the journal / tracker line of the offered gym, and ODILE's own mail (was the generic circuit notice)
+    offer_hint = "ODILE MARSH has relit the UNDER LAMP HALL, the old subway terminus in THE UNDER. GHOST types: turn the mirrors to light the crystals, and mind the dark.",
+    mail_open = "The lamps are lit again, thanks to what you did down here. Come to the old subway terminus when you're ready. Bring a steady light. - ODILE",
     -- plus14 (16.19): mirrors and light beams in the dark, the hidden track path (a GHOST-type puzzle)
     signal_look = "An old signal lamp. Its beam cuts straight into the dark like a rail.",
     mirror_look = "A tall signal mirror on a pivot. It can be turned to send the light left or right.",

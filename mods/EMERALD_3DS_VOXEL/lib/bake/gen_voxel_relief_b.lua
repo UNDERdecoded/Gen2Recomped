@@ -2338,6 +2338,8 @@ return function(M)
       M.apply_cut_feet(path)
       S:tick(2 / 3)
       S.import("voxel_relief_fixes").apply_file(path)
+      -- e3dsrel1: 3410f93 writes the "UPRT"/"STEP" tail tables last, from the final lattices
+      if S.v2 then M.apply_tail_tables(path) end  -- e3dsrel1
       S:tick(1)
     end)
     collectgarbage("setpause", pause)

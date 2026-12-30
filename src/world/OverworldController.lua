@@ -1211,6 +1211,33 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
       if self.ndsWarpLanding then self.ndsWarpLanding = { mapId, x, y } end
     end
   end
+  -- ...and Celestial Tower's flights laid over its floors (Gen5TowerStairs) -- bwcel1
+  local towerFlight = false
+  if liftDef and liftDef.gen5 and require("src.world.Gen5TowerStairs").floorOf(liftDef) then
+    local TS = require("src.world.Gen5TowerStairs")
+    TS.attach(liftDef)
+    local ax, ay, af, up = TS.arrival(liftDef, x, y, facing, opts and opts.via == "boot",
+                                      Game.save and Game.save.gen5TowerFlight)
+    towerFlight = up
+    if ax ~= x or ay ~= y then
+      x, y, facing = ax, ay, af
+      self.gen5ArrivalX, self.gen5ArrivalY = x, y
+      if self.ndsWarpLanding then self.ndsWarpLanding = { mapId, x, y } end
+    end
+  end
+  -- ...and Village Bridge's deck over the river, the League's ramps (Gen5RailFloors) -- bwvb1
+  if liftDef and liftDef.gen5 and require("src.world.Gen5RailFloors").floorOf(liftDef) then
+    local RF, booting = require("src.world.Gen5RailFloors"), opts and opts.via == "boot"
+    RF.attach(liftDef)
+    local ax, ay, af, up = RF.arrival(liftDef, x, y, facing, booting, Game.save and Game.save.gen5TowerFlight,
+                                      booting and Game.save and Game.save.player and Game.save.player.surfing)
+    towerFlight = up
+    if ax ~= x or ay ~= y then
+      x, y, facing = ax, ay, af
+      self.gen5ArrivalX, self.gen5ArrivalY = x, y
+      if self.ndsWarpLanding then self.ndsWarpLanding = { mapId, x, y } end
+    end
+  end
   local fromMapId = self.map and self.map.id
   -- a map load frees every window and sprite, so a picture the script left up goes with the old map (Adventure Red's
   -- Route 7 warps to Saffron under Golduck's; it stayed on top here and nothing below it ran any more)
@@ -1756,7 +1783,19 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
   else
     self.player = Player.new(Game.data, x, y, facing)
   end
-  -- A warp reuses the Player instance.  Refresh it after the role selection
+  -- on or off Celestial Tower's stairs (Gen5TowerStairs) -- bwcel1
+  if self.player.gen5Flight or (liftDef and liftDef.gen5TowerFlight) then
+    require("src.world.Gen5TowerStairs").sync(self, towerFlight)
+  end
+  if liftDef and liftDef.gen5Deck then require("src.world.Gen5RailFloors").sync(self, towerFlight) end -- bwvb1
+  -- the second floor of tiles that have two: Route 11's bridge and the path under it (Gen5StackFloors) -- bwsf1
+  if liftDef and liftDef.gen5 then
+    require("src.world.Gen5StackFloors").sync(self, opts and opts.via == "boot" and Game.save and Game.save.gen5Floor)
+    local RC = require("src.world.Gen5RailCamera") -- the rail maps' own cameras
+    RC.player = self.player
+    RC.reset(liftDef)
+  end
+  -- A warp reuses the Player instance. Refresh it after the role selection
   -- above so the sheet changes on the same frame as the map, with no stale
   -- present-day/child renderer surviving the transition.
   if self.player and self.player.refreshForm then
@@ -4863,6 +4902,18 @@ function OverworldState:gen5LeaveWalledLanding(dir)
   return true
 end
 
+-- WHETHER THE KEY HELD IS THE ONE A DOOR OF A TURNING MAP ASKS FOR. A warp's
+-- contact direction (its `kind`, Gen5Warps) is a key there, as a rail's is:
+-- Castelia's shops on the ring want UP or DOWN whichever way the street runs.
+-- Going along their fronts with RIGHT held used to end inside one. Maps without
+-- a turning view say nothing (true). -- bwlight3
+local DOOR_KEYS = { [1] = "down", [2] = "up", [3] = "right", [4] = "left" }
+function OverworldState:gen5DoorKey(def)
+  local want = def and def.rail and DOOR_KEYS[tonumber(def.kind) or 0]
+  if not (want and self.gen5Key and self.map and self.map.def and self.map.def.gen5RailCam) then return true end
+  return self.gen5Key == want
+end
+
 function OverworldState:checkGen4EntranceWarp(dir)
   local p = self.player
   local map = self.map
@@ -4871,6 +4922,16 @@ function OverworldState:checkGen4EntranceWarp(dir)
   if not (map.gen4PressWarpDir and map.gen4TerrainBlocked) then return false end
   if (map.def and map.def.generation) ~= 4 then return false end
   local tx, ty = Collision.target(p.cellX, p.cellY, dir)
+  -- in a turning map's doorway by another key, and now its own is pressed: in,
+  -- though the street's strip runs on past it (Skyarrow's gate) -- bwlight3
+  if self.gen5Key and map.def.gen5RailCam and map.warpAtCell then
+    local w = map:warpAtCell(p.cellX, p.cellY)
+    local arrived = self.gen5ArrivalMap == map.id and self.gen5ArrivalX == p.cellX and self.gen5ArrivalY == p.cellY
+    if w and w.def and w.def.rail and DOOR_KEYS[tonumber(w.def.kind) or 0] and not arrived and self:gen5DoorKey(w.def) then
+      self:takeWarp(w.def)
+      return true
+    end
+  end
   if not map:gen4TerrainBlocked(tx, ty) then return false end
 
   -- BLACK / WHITE HAS NO DOOR BEHAVIOURS: a door's or a staircase's cell is
@@ -4908,7 +4969,7 @@ function OverworldState:checkGen4EntranceWarp(dir)
     -- a press along the strip is still inside the doorway, not into it
     local same = here and ahead and here.def and ahead.def
                  and (here.def.extentOf or here.def.index) == (ahead.def.extentOf or ahead.def.index)
-    if ahead and not same then
+    if ahead and not same and self:gen5DoorKey(ahead.def) then -- (the key: bwlight3)
       -- ...through its door, which opens first (src/world/Gen5BuildingAnim.lua)
       if not require("src.world.Gen5BuildingAnim").enterDoor(self, ahead.def, tx, ty) then self:takeWarp(ahead.def) end
       return true
@@ -4925,7 +4986,7 @@ function OverworldState:checkGen4EntranceWarp(dir)
       for _, k in ipairs({ -1, 1 }) do
         local wx, wy = tx + sx * k, ty + sy * k
         local side = map:warpAtCell(wx, wy)
-        if side and side.def and not (open(wx + 1, wy) or open(wx - 1, wy)
+        if side and side.def and self:gen5DoorKey(side.def) and not (open(wx + 1, wy) or open(wx - 1, wy) -- (the key: bwlight3)
                                       or open(wx, wy + 1) or open(wx, wy - 1)) then
           self:takeWarp(side.def)
           return true
@@ -4948,6 +5009,7 @@ function OverworldState:checkGen4EntranceWarp(dir)
     end
     local arrived = self.gen5ArrivalMap == map.id and self.gen5ArrivalX == p.cellX
                     and self.gen5ArrivalY == p.cellY
+    if here and not arrived and not self:gen5DoorKey(here.def) then return false end -- bwlight3
     if here and not arrived then self:takeWarp(here.def) return true end
     if here and arrived and self:gen5LeaveWalledLanding(dir) then return true end
     return false
@@ -7628,8 +7690,22 @@ end
 -- mid-swap or a ground built before this existed must cost a dropped rotation,
 -- never a dropped step.
 function OverworldState:walkDirection(dir)
+  -- Celestial Tower's stairs: one key climbs the whole turn (Gen5TowerStairs.pressed) -- bwsf1
+  local flight = self.map and self.map.def and self.map.def.gen5TowerFlight
+  if flight and self.player and self.player.gen5Flight == flight then
+    return require("src.world.Gen5TowerStairs").pressed(flight, self.player, dir)
+  end
   local ground = self.map and self.map.renderer and self.map.renderer.gen4Ground
   local view = ground and ground.view3d
+  self.gen5Key = nil -- (the key itself, for gen5DoorKey) -- bwlight3
+  if view and view.mode == "field3d" and self.map.def and self.map.def.gen5RailCam and self.map.def.gen5RailCam.view then self.gen5Key = dir end
+  -- the other rail maps, under the view the game turns for them (Gen5RailCamera) -- bwsf1
+  if view and view.mode == "field3d" and self.player and self.map.def and self.map.def.gen5RailCam then
+    return require("src.world.Gen5RailCamera").pressed(self.map.def, self.player, dir, function(d, x, y)
+      local from = x and { cellX = x, cellY = y, surfing = self.player.surfing } or self.player
+      return Collision.canMove(self.map, x and {} or self.entities or {}, from, d) -- (and why not -- bwlight3)
+    end)
+  end
   if not (view and view.screenToWorld) then return dir end
   local ok, out = pcall(view.screenToWorld, view, dir)
   return (ok and out) or dir
@@ -7647,7 +7723,11 @@ function OverworldState:npcAtCell(cx, cy)
     -- (Black / White's invisible blockers -- sprite 185, no script -- are in
     -- the way but never answer: Clay's lift panels share their cells with
     -- the lifts' rail blockers, and the press is the panel's)
-    if not (npc.hidden and not npc.buried) and not (npc.def and npc.def.gen5Blocker) then
+    -- coordfix kecleon: ...and an UNSEEN one (NPC.gen3Hidden, Emerald's KECLEON
+    -- before the DEVON SCOPE) is in the way AND answers: its script is what asks
+    -- for the scope. Collision kept it solid while this said nobody was there,
+    -- so Fortree's Gym could not be reached at all.
+    if not (npc.hidden and not npc.buried and not npc.gen3Hidden) and not (npc.def and npc.def.gen5Blocker) then
       local big = npc.big or (npc.sprite and npc.sprite.big)
         or (npc.def and (npc.def.sprite == "SPRITE_BIG_SNORLAX"
                         or npc.def.sprite == "SPRITE_BIG_LAPRAS"
@@ -7822,6 +7902,10 @@ end
 function OverworldState:interact()
   local p = self.player
   local fx, fy = p:facingCell()
+  if p.gen5Flight then -- bwcel1: nobody to talk to on Celestial Tower's stairs; the floor's people are below
+    local n = self:npcAtCell(fx, fy) -- bwvb1: ...but Village Bridge has people of its own up on the deck
+    if not (n and n.gen5Flight == p.gen5Flight) then return end
+  end
 
   -- ONLINE WORLDS (src/online/world/Presence.lua, docs/online-design.md 2.8):
   -- another player standing in front answers A with TRADE / BATTLE / CANCEL.
@@ -7868,6 +7952,8 @@ function OverworldState:interact()
   if npc and GameVersion.isGen3() and not Collision.sameElevation(p, npc) then
     npc = nil
   end
+  if npc and npc.gen5Flight ~= p.gen5Flight then npc = nil end -- bwvb1: one up on Village Bridge, one under it
+  if npc and npc.gen5FloorOn and require("src.world.Gen5StackFloors").apart(npc, p) then npc = nil end -- bwsf1: the same on any two-floor tile
   -- GEN 4: AN OBJECT WITH NO SCRIPT ON A BG EVENT'S TILE YIELDS TO IT. The
   -- cartridge's facing object only answers at the player's height
   -- (field_control.c -> sub_0203DC64 -> sub_0203DBD4), and the ones set on a
@@ -12702,6 +12788,7 @@ end
 
 function OverworldState:checkTrainerSight()
   if self.player.moving or self.engaging then return end
+  if self.player.gen5Flight then return end -- bwcel1: on Celestial Tower's stairs, over the trainers' floor
   if Game.stack:top() ~= self then return end
   local p = self.player
   -- A TRAINER WHOSE APPROACH ENDED WITHOUT A BATTLE MUST NOT RE-APPROACH
@@ -12817,6 +12904,8 @@ function OverworldState:checkTrainerSight()
     if isTrainer and not npc.moving
        and not self:trainerDefeated(npc)
        and not (hush and hush[npc])
+       and not (self.gen5LiftRun and require("src.world.Gen5DriftveilGym").offLevel(self, npc)) -- bwdrift1
+       and not (npc.gen5FloorOn and require("src.world.Gen5StackFloors").apart(npc, p)) -- bwsf1: over or under a bridge
        and (dsSight or trainerSpriteOnScreen(npc, p)) then
       local header = Game.data:trainerHeader(self.map.def.label, d.index)
       -- THE OBJECT'S OWN RANGE WINS OVER THE HEADER'S.
@@ -14488,7 +14577,7 @@ function OverworldState:onStepComplete()
     local w = self.map:warpAtCell(p.cellX, p.cellY)
     local arrived = self.gen5ArrivalMap == self.map.id and self.gen5ArrivalX == p.cellX
                     and self.gen5ArrivalY == p.cellY
-    if w and not arrived then self:takeWarp(w.def) return end
+    if w and not arrived and self:gen5DoorKey(w.def) then self:takeWarp(w.def) return end -- (the key: bwlight3)
   end
   -- ...AND A RAIL-PLACED DOOR ON A GRID MAP whose rails opened its cell: the
   -- League's hall (Z137) puts each Elite Four door on its rail line (Marshal's
@@ -14499,7 +14588,7 @@ function OverworldState:onStepComplete()
     local w = self.map:warpAtCell(p.cellX, p.cellY)
     local arrived = self.gen5ArrivalMap == self.map.id and self.gen5ArrivalX == p.cellX
                     and self.gen5ArrivalY == p.cellY
-    if w and w.def and w.def.rail and not arrived and self.map:isWalkableCell(p.cellX, p.cellY) then
+    if w and w.def and w.def.rail and not arrived and self:gen5DoorKey(w.def) and self.map:isWalkableCell(p.cellX, p.cellY) then -- (the key: bwlight3)
       self:takeWarp(w.def)
       return
     end
@@ -18384,6 +18473,9 @@ function OverworldState:drawWorld()
   -- draws with no map beneath it -- stays lit exactly like
   -- init_battle_variables.asm's `ld [wMapPalOffset], a` leaves the original.
   PaletteFX.setShadeMap(self.dark and PaletteFX.DARK_BGP or nil)
+  local presOver = package.loaded["src.online.world.Presence"] -- onlmods7: other players' name tags over the scenery (Presence.beginOverhead)
+  if type(presOver) ~= "table" or not presOver.beginOverhead then presOver = nil end -- onlmods7
+  if presOver then presOver.resetOverhead() end -- onlmods7
   -- advance the water/flower tile animation (runs under dialogs too).
   -- TileRenderer.tick uses wall-clock 60Hz steps so display refresh rate
   -- does not speed or slow the cycle (issue #4).
@@ -19322,6 +19414,7 @@ function OverworldState:drawWorld()
     -- the pipeline owns the whole frame; nothing else draws into the world
   elseif not tilt then
     -- === FLAT PATH: everything into the one world canvas, as before =====
+    if presOver and not freeGround then presOver.beginOverhead() end -- onlmods7: a free camera draws sprites in its own transform: tags stay in place there
     -- OBP-baked sprites replay after the zone pass in OG RED mode, so their
     -- grass feet-overdraw must replay over them too, colorized with the
     -- current map's palette (see PaletteFX.markSpriteRedraw).  SGB no longer
@@ -19487,14 +19580,18 @@ function OverworldState:drawWorld()
             -- this character, so one standing beside a first-person eye shows
             -- the side the eye can see.
             local saved = e.facing
-            e.facing = freeGround:shownFacing(saved, e.px, e.py)
+            e.facing = e == self.player and e.gen5Flight and freeGround:freeMode() == "field3d"
+              and require("src.world.Gen5TowerStairs").shownFacing(e) -- bwsf1: the key's own way on the tower's stairs
+              or e == self.player and freeGround:freeMode() == "field3d" and self.map.def and self.map.def.gen5RailCam
+              and require("src.world.Gen5RailCamera").shownFacing(self.map.def, e) -- ...and along a rail's bend
+              or freeGround:shownFacing(saved, e.px, e.py)
             -- ...IN THE FIELD'S FOG, as the live pass tints them (gymFog):
             -- the gyms' and the weathers' depth fog at the character's depth
             -- on this camera, but not a model the fog leaves out (Hearthome's
             -- player, gFogIgnoredModels)
             local fogRow = GameVersion.isGen4() and self.map and self.map.def
               and self.map.def.gen4DepthFog
-            local fogged = GameVersion.isGen4()
+            local fogged = (GameVersion.isGen4() or GameVersion.isGen5()) -- (Black / White's weathers: bwlight2)
               and not (type(fogRow) == "table" and fogRow.exempt and fogRow.exempt(e, self))
             freeGround:freeEntity((e.px or 0), (e.py or 0), cam.x, cam.y, rise,
                                   function() e:draw(cam.x, cam.y + rise) end,
@@ -19849,6 +19946,7 @@ function OverworldState:drawWorld()
       self.adventureRedRain:draw(Game.data, math.floor(cam.x), math.floor(cam.y))
     end
     tintOff()
+    if presOver then presOver.flushOverhead() end -- onlmods7: other players' tags / bubbles / emotes last, over every sprite and the map's top layer
   else
     -- === TILT PATH: ground-hugging FX stay on the projected ground, all
     -- standing things billboard upright over it in a separate pass. ======
@@ -20518,6 +20616,8 @@ function OverworldState:captureSave(save)
   -- so the original saves and restores the surf state; setMap's boot path
   -- reads this back (#536).
   save.player.surfing = self.player.surfing and true or false
+  -- on the second floor of a two-floor tile (Black / White: Gen5StackFloors) -- bwsf1
+  if self.map.def and self.map.def.gen5 then save.gen5Floor = require("src.world.Gen5StackFloors").note(self) end
 
   -- WHERE EVERYBODY ELSE IS STANDING, which Gen 4 saves and Gen 1-3 do not.
   --

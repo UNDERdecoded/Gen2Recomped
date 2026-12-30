@@ -66,9 +66,61 @@ function M.start(f, member, at, kind)
   return a
 end
 
+-- cpfxp1: the field effects' painter (fx/FieldFx: real chips, dust and light, drawn in the 3D pass); nil = the old flat shapes
+local function kit()
+  local ok, K = pcall(require, "src.colosseum.plus.fx.FieldFx")
+  return ok and K.on() and K or nil
+end
+-- cpfxp1: the hit, for the painter: SMASH = a spray of stones of all sizes (most small, a few big), a low ring of dust and a
+-- cloud where the rock stood; PUSH = dust squeezed out along the ground; FLASH = motes of light round its bloom
+local function spawnKit(a, K, P, at)
+  local x, y, z = at[1], at[2], at[3]
+  if a.kind == "smash" then
+    for i = 1, 34 do
+      local ang, h = i * 2.399, (i * 0.618) % 1
+      local big = i <= 7
+      local sp = big and (16 + h * 26) or (34 + h * 52)
+      local tone = 0.82 + ((i * 7) % 10) * 0.03
+      -- cpfxp2: the first four are real lumps (6.2 u and up): the stones read small beside the dust
+      P[#P + 1] = { x = x + cos(ang) * 4, y = y + 3 + (i % 6) * 2.4, z = z + sin(ang) * 4, vx = cos(ang) * sp, vy = (big and 34 or 48) + (i * 13 % 46), vz = sin(ang) * sp,
+        s = i <= 4 and (6.2 + h * 2.4) or big and (3.6 + h * 2.2) or (1.1 + h * 1.5), c = (i % 4 == 0) and { 0.86 * tone, 0.74 * tone, 0.6 * tone } or { 0.68 * tone, 0.5 * tone, 0.38 * tone }, life = 1.0 + h * 0.25 }
+    end
+    for i = 1, 16 do
+      local ang, h = i / 16 * 2 * math.pi + (i % 3) * 0.2, (i * 0.618) % 1
+      P[#P + 1] = { x = x + cos(ang) * 5, y = y + 2.4, z = z + sin(ang) * 5, vx = cos(ang) * (34 + h * 22), vy = 5 + h * 5, vz = sin(ang) * (34 + h * 22), s = 3.4 + h * 1.8,
+        c = { 0.84, 0.73, 0.58 }, life = 0.8 + h * 0.35, dust = true }
+    end
+    for i = 1, 9 do
+      local ang, h = i * 2.399, (i * 0.618) % 1
+      P[#P + 1] = { x = x + cos(ang) * 3, y = y + 5 + h * 9, z = z + sin(ang) * 3, vx = cos(ang) * 12, vy = 14 + h * 16, vz = sin(ang) * 12, s = 4.4 + h * 2, c = { 0.78, 0.66, 0.52 },
+        life = 0.9 + h * 0.4, dust = true }
+    end
+    K.add("shock", x, y + 0.6, z, 19, 0.55, 0.86, 0.76, 0.6)
+  elseif a.kind == "push" then
+    for i = 1, 18 do
+      local ang, h = i * 2.399, (i * 0.618) % 1
+      P[#P + 1] = { x = x + cos(ang) * 8, y = y + 1.4, z = z + sin(ang) * 8, vx = cos(ang) * (14 + h * 16), vy = 4 + h * 6, vz = sin(ang) * (14 + h * 16), s = 2.2 + h * 1.9,
+        c = { 0.82, 0.72, 0.58 }, life = 0.65 + h * 0.4, dust = true }
+    end
+    for i = 1, 10 do
+      local ang, h = i * 1.9, (i * 0.618) % 1
+      P[#P + 1] = { x = x + cos(ang) * 9, y = y + 1, z = z + sin(ang) * 9, vx = cos(ang) * 20, vy = 22 + h * 22, vz = sin(ang) * 20, s = 0.8 + h * 0.8, c = { 0.62, 0.5, 0.38 }, life = 0.6 + h * 0.2 }
+    end
+  elseif a.kind == "flash" then
+    a.pulse = true
+    for i = 1, 18 do
+      local ang, h = i * 2.399, (i * 0.618) % 1
+      K.add("mote", x + cos(ang) * (4 + h * 14), y + 3 + h * 12, z + sin(ang) * (4 + h * 14), 0.9 + h * 1.1, 0.8 + h * 0.4, 1, 0.94, 0.72, cos(ang) * 14, 12 + h * 22, sin(ang) * 14, 0, 1.2)
+    end
+  else return false end
+  return true
+end
+
 local function spawnParts(a)
   local P = {}
   local at = a.at or { 0, 0, 0 }
+  local K = kit() -- cpfxp1
+  if K and spawnKit(a, K, P, at) then a.parts = P; return end -- cpfxp1
   if a.kind == "smash" then
     for i = 1, 26 do
       local ang = i * 2.399
@@ -100,6 +152,7 @@ local function spawnParts(a)
 end
 
 function M.update(dt)
+  do local K = package.loaded["src.colosseum.plus.fx.FieldFx"]; if K and K.live() > 0 then K.tick(dt) end end -- cpfxp1: the painter's own motes, crowns, rings
   local a = M.cur
   if not a then return end
   a.t = a.t + dt
@@ -212,6 +265,7 @@ end
 function M.draw3d(f, vp, view, vw, vh)
   local a = M.cur
   if not (a and a.f == f) then return end
+  if kit() then return end -- cpfxp1: painted at this pass's end (fx/FieldFx.flush), behind what stands in front
   local g = love.graphics
   g.push("all")
   g.setDepthMode("always", false)

@@ -149,6 +149,7 @@ function SaveFileIO.importToSlot(source, version)
     return false, "could not write the imported save: " .. tostring(writeErr)
   end
   SaveData.setActiveSlot(version, slotId)
+  pcall(function() require("src.achievements.Gen15").markSave(version, save, "imported") end) -- ach1: casual
   return true, slotId
 end
 
@@ -162,7 +163,7 @@ function SaveFileIO.exportActiveSlot(version)
   version = version or GameVersion.get()
   local save = SaveData.load(version)
   if not save then return false, "this game has no save to export yet" end
-  local bytes, exportErr = SaveConvert.exportSav(save, version)
+  local bytes, exportErr, leftOut = SaveConvert.exportSav(save, version) -- savexp2: leftOut
   if not bytes then return false, exportErr end
   local slotId = SaveData.activeSlot(version) or "save"
   local fs = love and love.filesystem
@@ -177,8 +178,9 @@ function SaveFileIO.exportActiveSlot(version)
     fs.write(rel:gsub("%.sav$", ".dsv"), require("src.save_convert.NdsSave").wrapDesmume(bytes))
   end
   local base = fs.getSaveDirectory and fs.getSaveDirectory() or ""
-  if base ~= "" then return true, base .. "/" .. rel end
-  return true, rel
+  -- -- savexp2: 3rd return = SaveConvert.leftOutInfo (what the cartridge could not hold) or nil
+  if base ~= "" then return true, base .. "/" .. rel, leftOut end
+  return true, rel, leftOut
 end
 
 return SaveFileIO

@@ -35,6 +35,7 @@ local M = {}
 M.GRIDS = { 1, 2, 4, 8, 16, 32 }
 M.ANGLES = { 5, 15, 22.5, 45, 90 }
 M.MAGNET = 5
+M.SNAP_Y2 = true -- obuild2: the magnet's neighbour also gives the ghost its exact height (M.magnet)
 M.CELL = 32
 M.hist = {}  -- [base] = { undo = {}, redo = {} } (weak: the session's bases)
 setmetatable(M.hist, { __mode = "k" })
@@ -286,7 +287,7 @@ function M.magnet(ed, ghost, skip, radius)
           if (si > 8) == (gi > 8) then
             local d2 = (s[1] - g[1]) ^ 2 + (s[2] - g[2]) ^ 2 + (s[3] - g[3]) ^ 2
             local w2 = d2 * ((si > 8) and 1 or 2.5)
-            if d2 < radius * radius and d2 > 1e-6 and (not bd2 or w2 < bd2) then bd2, mv = w2, { s[1] - g[1], s[2] - g[2], s[3] - g[3] } end
+            if d2 < radius * radius and d2 > 1e-6 and (not bd2 or w2 < bd2) then bd2, mv = w2, { s[1] - g[1], s[2] - g[2], s[3] - g[3] }; best = p end -- obuild2: best = the neighbour (SNAP_Y2)
           end
         end
       end
@@ -295,6 +296,9 @@ function M.magnet(ed, ghost, skip, radius)
   if not mv then return false end
   ghost.x, ghost.z = r2(ghost.x + mv[1]), r2(ghost.z + mv[3])
   -- (the height stays: same-height neighbours only)
+  -- obuild2 (user 2026-12-28: "walls, floors etc should snap at the same height"): SNAP_Y2 - the ghost also takes the neighbour's
+  -- exact height (a cursor on a foundation's top read 4.05 beside a 4.00 wall: a 0.05 u step along the row, or 1.4 u off a slope)
+  if M.SNAP_Y2 and best and best.dy and ghost.dy and ghost.dy ~= best.dy then ghost.dy = best.dy; M.stats.snapY2 = (M.stats.snapY2 or 0) + 1 end
   return true, mv[1], mv[2], mv[3]
 end
 
@@ -348,6 +352,7 @@ function M.check(ed, p)
   local base = ed.base
   local bd = D.BUILD[p.b]
   if not bd then return false, "none" end
+  if ed.gate and not M.pieceAt(base, p.n) then local need = require("src.colosseum.plus.outpost.OutpostStation1").need(base, bd); if need then return false, "station:" .. need end end -- cpopux1: a new editor piece needs its station (a WORKBENCH) in this outpost
   local b = M.bounds({ pieces = { p } }, { p.n })
   local P = tonumber(base.plot) or D.RULES.plot -- build8: a BIG CLAIM's own plot (base.plot)
   if b[1] < base.x - P - 0.5 or b[4] > base.x + P + 0.5 or b[3] < base.z - P - 0.5 or b[6] > base.z + P + 0.5 then return false, "plot" end
@@ -468,6 +473,12 @@ function M.run(ed, name, after, extra)
     if v and not p then count = count + 1 elseif not v and p then count = count - 1 end
   end
   if count > D.RULES.maxPieces then M.stats.refused = M.stats.refused + 1; return false, "full" end
+  if ed.gate then -- cpopux1: new pieces (place / paste / duplicate / builders / blueprints) need their station in this outpost
+    local St1 = require("src.colosseum.plus.outpost.OutpostStation1")
+    for n, v in pairs(after) do
+      if v and not before[n] then local s = St1.need(base, D.BUILD[v.b]); if s then M.stats.refused = M.stats.refused + 1; St1.stats.refused = St1.stats.refused + 1; return false, "station:" .. s end end
+    end
+  end
   local need = needOf(before, after)
   local ok, miss = spend(ed.o, need)
   if not ok then M.stats.refused = M.stats.refused + 1; return false, "mat:" .. tostring(miss) end
@@ -556,6 +567,7 @@ function M.place(ed, bid, t, extra)
   local p = { n = newN(ed.base), b = bid, x = t.x, z = t.z }
   M.setT(p, t)
   if extra then p.mat, p.col, p.g = extra.mat, extra.col, extra.g end
+  if extra and extra.mx then p.mx = true end -- opad2: SAME PIECE of a mirrored piece
   local dig
   if M.T(p).y < -1.5 and bd.layer == "floor" then dig = M.digFor(ed, p, bd) end
   local ok, why = M.check(ed.dig and ed or ed, p)

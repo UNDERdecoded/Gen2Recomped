@@ -133,6 +133,8 @@ function B.deck(s)
       d.shadow[i] = { flags = byte(s, o + 1), catch = byte(s, o + 2), lv = byte(s, o + 3), mon = u32(s, o + 4),
         gauge = u16(s, o + 8), moves = { u16(s, o + 0x0C), u16(s, o + 0x0E), u16(s, o + 0x10), u16(s, o + 0x12) } }
       d.shadow[i].rev = byte(s, o + 0x15) -- xd7: +0x14 u8, the Reverse Mode chance column (0x8013EAD4 reads it through the Shadow record's +0x40; RECONSTRUCTED link)
+      d.shadow[i].used = byte(s, o + 4) -- xdcache35 (cache 35, xdpost2): +0x03 u8, bit 7 = the row is in use (0x8014BFA8 counts these for 43.64; XdPost2.shadowTotal)
+      d.shadow[i].miss = byte(s, o + 0x16) -- xdcache35 (cache 35, xdpost2): +0x15 u8, not 0 = marks a miss even when the player did not win (0x80209998 / 0x801F2434; XdPost2.marksMiss)
     end
   end
   return d
@@ -244,6 +246,14 @@ function B.tables(commonRel)
       local b = {}
       for k = 0, 5 do b[k + 1] = u16(s, o + 0x8E + k * 2) end
       out.species[i] = { n = u32(s, o + 0x18), t = { byte(s, o + 0x31), byte(s, o + 0x32) }, b = b, g = byte(s, o + 1), r = byte(s, o + 3), a = { byte(s, o + 0x33), byte(s, o + 0x34) } } -- xd12: + the growth group (+0x00), the gender ratio (+0x02), the two abilities (+0x32 / +0x33)
+      -- xdcut15 (NEXT CACHE candidate, off until the coordinator's re-import round: XDCUT15TUTOR=1): the MOVE TUTOR
+      -- compatibility bytes +0x6E .. +0x79 (FROM CODE 0x80149764: species row + 0x6E + tutor index != 0; the index from
+      -- 0x801C5F44) -> tu = "0"/"1" x 12 (XdCut15.compatible reads it)
+      if os.getenv("XDCUT15TUTOR") == "1" then
+        local tu = {}
+        for k = 0, 11 do tu[k + 1] = ((byte(s, o + 0x6E + k) or 0) ~= 0) and "1" or "0" end
+        out.species[i].tu = table.concat(tu)
+      end
     end
   end
   off, n = slotTable(m, tabs, B.SLOT.moves, B.ROW.moves, s)
@@ -253,6 +263,7 @@ function B.tables(commonRel)
       out.moves[i] = { pri = byte(s, o + 1), pp = byte(s, o + 2), type = byte(s, o + 3), target = byte(s, o + 4),
         acc = byte(s, o + 5), chance = byte(s, o + 6), contact = byte(s, o + 7), power = byte(s, o + 0x1A),
         effect = u16(s, o + 0x1C), name = u32(s, o + 0x20), desc = u32(s, o + 0x2C) } -- xd38m: + the description id (+0x2C, 0x8013D4DC field 0x22 -> 0x8013DD78)
+      if os.getenv("XDCUT15TUTOR") == "1" then out.moves[i].hm = byte(s, o + 0x12) end -- xdcut15 (NEXT CACHE candidate): the HM byte (0x8013E514, native 0.152)
       if out.moves[i].pri and out.moves[i].pri >= 128 then out.moves[i].pri = out.moves[i].pri - 256 end
       out.moves[i].anim = u16(s, o + 0x32) -- xdcache34: the ANIMATION row (XdMoves1.seqRow; Shadow moves 356..373 -> id - 1). FROM DATA: 0-based +0x32 of the 0x38-byte row (the u16 at +0x34 is 0x0100 for POUND; xdmoves1's "+0x34" counted from the row's +0x02 field)
       do local c = byte(s, o + 0x14); if c == 1 or c == 2 then out.moves[i].cat = c end end -- xd40b7: +0x13 a Shadow move's category (0x8013E7F0: 1 physical / 2 special; other moves 0 = by type), Xd40Shadow

@@ -230,6 +230,66 @@ local function rotN(b1, b2, b3, c, s)
   return q(rx), q(ny), q(rz)
 end
 
+-- league4 ZFIGHT-2 (user: "tables with cactuses ... flashing texture overlap", "and some others in the area"): a cut piece
+-- carries the disc's own coplanar layers - a decal / second material laid exactly on another face of the same model
+-- (the Pokemon Center / mart counters' panels, the crates' labels, a pot's base on its shelf), and an up-facing layer at
+-- its very base (a fountain's pool bottom, a case's foot plate, a stand's mat) that lies exactly ON the + room's floor.
+-- On the disc the draw order settles the tie; here the depth test flickers. The cut settles it the same way:
+--   * every up-facing triangle at the base (within M.ZBASE of the lowest point) is lifted M.ZLIFT u;
+--   * of two same-facing overlapping triangles in one plane (plus/zfight/ZScan, M.ZEPS apart at most) the LATER one (the
+--     disc's later draw - the layer on top) is pushed M.ZPUSH u along its normal.
+-- A fixed triangle gets vertices of its own (its neighbours do not stretch). verts = { { x, y, z, rest } } (0-based idx).
+P.ZFIX = true
+P.ZBASE, P.ZLIFT, P.ZEPS, P.ZPUSH = 0.06, 0.06, 0.03, 0.04
+P.stats.zfix = 0
+function P.zfix(verts, idx, baseY)
+  if not P.ZFIX or #idx < 3 then return 0 end
+  local list = {}
+  for i = 1, #idx - 2, 3 do
+    local a, b, c = verts[idx[i] + 1], verts[idx[i + 1] + 1], verts[idx[i + 2] + 1]
+    local ux, uy, uz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+    local vx, vy, vz = c[1] - a[1], c[2] - a[2], c[3] - a[3]
+    local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+    local l = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if l > 1e-6 then
+      nx, ny, nz = nx / l, ny / l, nz / l
+      list[#list + 1] = { a[1], a[2], a[3], b[1], b[2], b[3], c[1], c[2], c[3], nx = nx, ny = ny, nz = nz,
+        d = nx * a[1] + ny * a[2] + nz * a[3], area = l / 2, rank = 0, tag = i }
+    end
+  end
+  local push = {}
+  -- (the base: the disc's winding may face either way - a horizontal triangle at the base is lifted)
+  for _, t in ipairs(list) do
+    if math.abs(t.ny) > 0.95 and t[2] < baseY + P.ZBASE and t[5] < baseY + P.ZBASE and t[8] < baseY + P.ZBASE then
+      push[t.tag] = { 0, P.ZLIFT, 0 }
+    end
+  end
+  local okZ, ZS = pcall(require, "src.colosseum.plus.zfight.ZScan")
+  if okZ and #list > 1 then
+    local e0 = ZS.EPS_D
+    ZS.EPS_D = P.ZEPS
+    local okS, found = pcall(ZS.scan, list, { maxPairs = 100000 })
+    ZS.EPS_D = e0
+    if okS then
+      for _, p in ipairs(found or {}) do
+        local t = p[1].tag > p[2].tag and p[1] or p[2]
+        if not push[t.tag] then push[t.tag] = { t.nx * P.ZPUSH, t.ny * P.ZPUSH, t.nz * P.ZPUSH } end
+      end
+    end
+  end
+  local n = 0
+  for i, o in pairs(push) do
+    for k = 0, 2 do
+      local v = verts[idx[i + k] + 1]
+      verts[#verts + 1] = { v[1] + o[1], v[2] + o[2], v[3] + o[3], v[4] }
+      idx[i + k] = #verts - 1
+    end
+    n = n + 1
+  end
+  P.stats.zfix = P.stats.zfix + n
+  return n
+end
+
 -- g: P.geo; def: the piece record; opts.scale (multiplies def.scale)
 -- -> bytes, info { tris, verts, mats, bmin, bmax, pivot, matMap = { [new 1-based] = source 1-based } } | nil, why
 function P.cut(g, def, opts)
@@ -285,12 +345,15 @@ function P.cut(g, def, opts)
         local rest = bytes:sub(o + 13, o + 24) -- uv (8) + colour (4)
         local n1, n2, n3, n4 = byte(bytes, o + 25, o + 28)
         if yaw ~= 0 then n1, n2, n3 = rotN(n1, n2, n3, cy, sy) end
-        verts[#verts + 1] = f32le(x) .. f32le(y) .. f32le(z) .. rest .. char(n1, n2, n3, n4)
+        verts[#verts + 1] = { x, y, z, rest .. char(n1, n2, n3, n4) } -- league4: written after the z-fight pass (P.zfix)
       end
       idx[#idx + 1] = nv
     end
     cur.count = cur.count + 3
   end
+  local nFix = P.zfix(verts, idx, obn[2])
+  nvOut = #verts -- (the fixed triangles got vertices of their own)
+  for k, vv in ipairs(verts) do verts[k] = f32le(vv[1]) .. f32le(vv[2]) .. f32le(vv[3]) .. vv[4] end
   -- the file
   local isz = nvOut < 65536 and 2 or 4
   local nm, ntx = #mats, #m.textures
@@ -322,7 +385,7 @@ function P.cut(g, def, opts)
   P.stats.cuts = P.stats.cuts + 1
   P.stats.cutMs = P.stats.cutMs + ms
   return out, { tris = #tris, verts = nvOut, mats = nm, bmin = obn, bmax = obx, pivot = { ox, oy, oz }, matMap = matMap,
-    srcMin = bn, srcMax = bx, scale = sc, ms = ms }
+    srcMin = bn, srcMax = bx, scale = sc, ms = ms, zfix = nFix } -- league4: zfix = triangles set apart (P.zfix)
 end
 
 -- ---- collision shape of a placed piece ----------------------------------------------------------------
@@ -350,7 +413,8 @@ function P.collision(def, info, scale)
       return { kind = "box", w = max(1, (info.bmax[1] - info.bmin[1]) / 2 * 0.92), d = max(1, (info.bmax[3] - info.bmin[3]) / 2 * 0.92), h = h,
         cx = (info.bmax[1] + info.bmin[1]) / 2, cz = (info.bmax[3] + info.bmin[3]) / 2 }
     end
-    return { kind = "box", w = (c.w or 4) * scale, d = (c.d or 4) * scale, h = h, cx = (c.x or 0) * scale, cz = (c.z or 0) * scale }
+    return { kind = "box", w = (c.w or 4) * scale, d = (c.d or 4) * scale, h = h, cx = (c.x or 0) * scale, cz = (c.z or 0) * scale,
+      r = c.road and c.road * scale or nil } -- cpcoll1: r = the one circle a ROAD gives the piece (road/RoadDecor; assets/TrueColl)
   end
   -- auto: a cylinder inside the footprint (a palm's crown does not block, its trunk does: set r)
   if not info then return { kind = "cyl", r = 4, h = h } end
@@ -513,7 +577,10 @@ function P.fieldModel(field, ref, scale, content, e)
     if not m.piece then
       local info = { bmin = m.rec.bmin or { -4, 0, -4 }, bmax = m.rec.bmax or { 4, 8, 4 } }
       m.piece = { def = def, info = info, coll = P.collision(def, info, 1), original = true }
+      pcall(require("src.colosseum.plus.assets.CollFit").attach, m.piece, ref, m.rec.cmdl1) -- collfit1: its outline
+      m.rec.cmdl1 = nil
     end
+    if m.mesh and not m.zf2 then m.zf2 = true; pcall(function() local b0, b1 = m.rec.bmin, m.rec.bmax; require("src.colosseum.plus.zfight.ZBias").piece(m.mesh, b0 and b1 and b1[2] - b0[2] or 99) end) end -- cpzf2: our own models have a depth rank too
     return m
   end
   return P.cutModel(field, ref, def, theme, scale)
@@ -526,10 +593,16 @@ function P.cutModel(field, ref, def, theme, scale)
   local hit = field.models[key]
   if hit and hit.tc == field.texCache then return hit end -- (a model made with an older TexCache would draw released images)
   local room = def.room or theme.room
-  local g, why = P.roomGeo(field.cache, field.index, room)
+  local g, why, bytes, info -- obuild3
+  local okS3, S3 = pcall(require, "src.colosseum.plus.assets.PieceStore3") -- obuild3: a cut already made from this cache (kept in the player's save folder, or fresh from the worker) needs no room
+  if okS3 and S3.ON then local okG, b3, i3, rec3 = pcall(S3.get, P, field, ref, def, room, scale); if okG and b3 then bytes, info, g = b3, i3, { rec = rec3 } end end
+  if not bytes then
+  g, why = P.roomGeo(field.cache, field.index, room)
   if not g then return nil, why end
-  local bytes, info = P.cut(g, def, { scale = scale })
+  bytes, info = P.cut(g, def, { scale = scale })
   if not bytes then return nil, ref .. ": " .. tostring(info) end
+  if okS3 and S3.ON then pcall(S3.put, P, field, ref, def, room, scale, bytes, info) end -- obuild3
+  end
   local CmdlMesh = require("src.colosseum.render.CmdlMesh")
   local mesh, merr = CmdlMesh.fromBytes(bytes, field.texCache)
   if mesh then attachTev(field.cache, g.rec, mesh, info.matMap) end
@@ -537,8 +610,10 @@ function P.cutModel(field, ref, def, theme, scale)
   if mesh then pcall(function() require("src.colosseum.models.TexAlpha").attach(mesh) end) end -- polish12 (user bug: the sanctuary pines lost their needles elsewhere): the base maps' ALPHAMAP rule, as CmdlMesh.load gives the home room (models/TexAlpha) - without it an opaque part was cut below texel alpha 0.3
   if mesh and def.twoSided then for _, pt in ipairs(mesh.parts or {}) do pt.cull = 0 end end -- offroad1 (user bug: "some of the big trees don't have their leaves"): a piece whose foliage plates are single-sided (the sanctuary pines' boughs / sprays, made for the disc's high camera) is drawn two-sided - from a road's low camera the plates were back faces, culled
   if mesh then pcall(function() require("src.colosseum.plus.zfight.ZBias").piece(mesh, info.bmax[2] - info.bmin[2]) end) end -- zfight1: a flat piece (rug, mat, grate) lies ON the floor: it wins the depth tie (plus/zfight/ZBias)
+  if mesh then pcall(function() require("src.colosseum.render.gfx.GfxMatClass").tagPiece(ref, mesh) end) end -- gfxperf3: the Mt. Battle bushes' untextured see-through parts are foliage, not glass (render/gfx/GfxMatClass.FOLIAGE_PIECES)
   local rec = { file = key, name = key, archive = "piece", piece = ref, bmin = info.bmin, bmax = info.bmax }
   local m = { rec = rec, mesh = mesh, err = merr, clips = {}, speeds = {}, tc = field.texCache, piece = { def = def, info = info, coll = P.collision(def, info, scale) } }
+  pcall(require("src.colosseum.plus.assets.CollFit").attach, m.piece, ref, bytes) -- collfit1: solid where you see it (a cut is made at the size it is drawn)
   field.models[key] = m
   return m
 end

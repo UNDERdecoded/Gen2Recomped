@@ -8,7 +8,8 @@
 -- ORRE RANGERS lend one when nobody can - no soft-lock) -> back to CALLA, who reads the card: the WEATHER PASS. The trail
 -- gate then opens and LQ01 goes on as before.
 -- MIGRATION (LegendKeys): a save already up the trail (any of LQ01's keep flags) has the pass without this quest.
-local GATE = { all = { { discFlag = 2678 }, { badges = 2 } } }
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq01.asked" }, { flag = "lq01k.asked" }, { credits = true } } } -- cpcred1 (Mew / Mewtwo first: see lq01.lua)
+local GATE = { all = { { discFlag = 2678 }, { badges = 2 }, FIRST } } -- cpcred1: + FIRST
 local KEPT = { all = { { flag = "lq01.clue1", is = false }, { flag = "lq01.clue2", is = false }, { flag = "lq01.clue3", is = false },
   { flag = "lq01.hollow", is = false }, { flag = "lq01.done", is = false } } }
 return {
@@ -20,15 +21,15 @@ return {
   offer = { all = { GATE, KEPT } },
   offerHint = "offer_hint",
   doneHint = "done_hint",
-  where = { room = "D2_out", x = -70, z = 64, label = "lq01k.where" },
+  where = { room = "D2_out", x = -58, z = 14, label = "lq01k.where" },
   giver = "calla",
   flags = { "asked", "case", "key", "migrated" },
   speakers = { calla = { name = "calla_name", npc = "lq01k_calla" }, courier = { name = "courier_name", npc = "lq01k_courier" } },
   steps = {
-    { id = "ask", text = "step_ask", flag = "asked", where = { room = "D2_out", x = -70, z = 64 } },
+    { id = "ask", text = "step_ask", flag = "asked", where = { room = "D2_out", x = -58, z = 14 } },
     { id = "courier", text = "step_courier", flag = "beat_courier", where = { room = "D2_out", x = -20, z = 30 } },
     { id = "thaw", text = "step_thaw", flag = "case", where = { room = "D2_out", x = -34, z = 30 } },
-    { id = "key", text = "step_key", flag = "key", where = { room = "D2_out", x = -70, z = 64 } },
+    { id = "key", text = "step_key", flag = "key", where = { room = "D2_out", x = -58, z = 14 } },
   },
   typePuzzles = {
     { id = "cold_case", wired = true, obstacle = "lq01k_case", type = "FIRE", room = "D2_out", at = "the courier's cold case",

@@ -47,7 +47,21 @@ local L = {}
 L.enabled = true
 L.alphaNone = true -- the ALPHAMAP NONE rule in the shader (models/TexAlpha marks the parts)
 L.MAX = GLI.MAX
-L.stats = { patched = false, why = nil, models = 0, parts = 0, sent = 0, uvMeshes = 0 }
+-- xdcatch17: THE DIFFUSE CHAIN BEFORE THE RASTER COLOUR. HSD builds the DIFFUSE-lightmap TObj chain on the texels and
+-- multiplies the result by the channel colour (material / vertex colour, lit or not) at the end; the port multiplied
+-- the base texel first and ran the layers on that, so an ADD / BLEND / MASK / REPLACE layer reached the screen unscaled
+-- by the vertex colour. MEASURED (kit xd/catch1 runs k17s/k17u, XD stage esaba_A_bf: the floor's ADD layer = a 128 x 128
+-- warm "light pool" (max 0.34 0.27 0.11, alpha 1) over the arena): port floor 151,133,81 vs Dolphin wc12 400 109,100,67;
+-- the layer off: 74,73,57 -> Dolphin's add = 0.40 / 0.39 / 0.36 of the port's per channel = the floor's grey vertex
+-- colour (the port's base already carried it). Now those ops' layer colour is scaled by the raster colour (recovered as
+-- c / texel after the colour line); MODULATE (order-free) and RGB_MASK (its weight is the texel) are left as they were.
+-- XD only for now (uniform gxlRas17 = CmdlMesh.ADD_ONE39, set by src/xd/init.lua): Colosseum keeps the old order until
+-- it is compared with Dolphin. XDCATCH17_RAS=0 = before (not even patched in).
+L.RAS17 = os.getenv == nil or os.getenv("XDCATCH17_RAS") ~= "0"
+-- xdcatch19: COLRAS19=1 also runs Colosseum's DIFFUSE chain before the raster colour (test switch for the Dolphin
+-- comparison; OFF by default until Colosseum stages are shown to agree). L.stats.ras19 counts the draws it changes.
+L.COLRAS19 = os.getenv ~= nil and os.getenv("COLRAS19") == "1"
+L.stats ={ patched = false, why = nil, models = 0, parts = 0, sent = 0, uvMeshes = 0 }
 
 L.VDECL = "varying vec4 gxUvA; // gfx r11: TObj layer UVs (slots 1-2, 3-4)\nvarying vec4 gxUvB;\n#define GXL_UV 1\n"
 L.VATTR = "attribute vec4 GxUvA;\nattribute vec4 GxUvB;\n"
@@ -143,6 +157,7 @@ local function block(ext, spec)
       .. ("        gxlTc = mix(gxlTc, clamp(gxlTc, gxlClamp[%d].zw, vec2(1.0) - gxlClamp[%d].zw), gxlClamp[%d].xy); // and2: GX clamp without the sampler (Android)\n"):format(k, k, k)
       .. ("        vec4 gxlT = Texel(gxlTex%d, gxlTc);\n"):format(k)
       .. ("        if (gxlTevA[%d].w > 0.5) { vec3 gxlCc = gxlTevB[%d].w > 1.5 ? vec3(gxlT.a) : (gxlTevB[%d].w > 0.5 ? gxlT.rgb : gxlTevC[%d].rgb); gxlT.rgb = clamp((gxlTevD[%d].rgb + sign(gxlTevC[%d].w) * mix(gxlTevA[%d].rgb, gxlTevB[%d].rgb, gxlCc) + gxlTevD[%d].w) * abs(gxlTevC[%d].w), 0.0, 1.0); }\n"):format(k, k, k, k, k, k, k, k, k, k)
+      .. ((L.RAS17 and not ext and not spec) and ("        if (gxlRas17 > 0.5 && (gxlOp[%d].x < 1.5 || gxlOp[%d].x > 4.5 || (gxlOp[%d].x > 2.5 && gxlOp[%d].x < 3.5))) { gxlT.rgb *= gxlRas; } // xdcatch17: the DIFFUSE chain runs before the raster colour (see L.RAS17)\n"):format(k, k, k, k) or "")
       .. ("        %s = gxlApply(%s, gxlT, gxlOp[%d]);\n    }\n"):format(spec and "gxlS" or "c", spec and "gxlS" or "c", k)
   end
   return table.concat(t)
@@ -163,6 +178,15 @@ function L.patchPixel(src)
   local c0 = src:find(COLOUR_ANCHOR, 1, true)
   if not c0 then return nil, "pixel: no colour anchor" end
   src = src:sub(1, c0) .. "    if (gxlNoTexA > 0.5) { texel.a = 1.0; } // gfx r11: ALPHAMAP NONE\n" .. src:sub(c0 + 1)
+  if L.RAS17 then -- xdcatch17: the raster (material / vertex) colour the base map was multiplied by, recovered after the colour line
+    local c1 = src:find(COLOUR_ANCHOR, 1, true)
+    local e1 = c1 and src:find("\n", c1 + 1, true)
+    if not e1 then return nil, "pixel: no colour line end" end
+    src = src:sub(1, e1) .. "    vec3 gxlRas = clamp(c.rgb / max(texel.rgb, vec3(0.004)), 0.0, 1.0); // xdcatch17\n" .. src:sub(e1 + 1)
+    local ef = src:find(EFFECT_PAT)
+    if not ef then return nil, "pixel: no effect() for gxlRas17" end
+    src = src:sub(1, ef - 1) .. "uniform float gxlRas17; // xdcatch17: 1 = XD (CmdlMesh.ADD_ONE39 set by src/xd/init.lua), 0 = Colosseum (not compared with Dolphin yet)\n" .. src:sub(ef)
+  end
   local a = src:find(ENV_ANCHOR, 1, true)
   if not a then return nil, "pixel: no env anchor" end
   src = src:sub(1, a) .. block(false) .. src:sub(a + 1)
@@ -353,7 +377,7 @@ function L.partHook(sh, p)
   end
   if not h then return end
   if h.noTexA then
-    local v = (p.noTexAlpha and L.alphaNone) and 1 or 0
+    local v = ((p.noTexAlpha or p.noTexA27) and L.alphaNone) and 1 or 0 -- xdopen27: + p.noTexA27 (set only by XD's Xd39Lights.texA27 on the opening floor's XLU parts; nil for Colosseum)
     if h.lastNoTexA ~= v then sh:send("gxlNoTexA", v); h.lastNoTexA = v end
   end
   local layers = L.enabled and p.layers or nil
@@ -393,6 +417,11 @@ function L.partHook(sh, p)
       end
     end
     sh:send("gxlOp", OPV[1], OPV[2], OPV[3], OPV[4])
+    if h.ras17 == nil then h.ras17 = sh:hasUniform("gxlRas17") end -- xdcatch17: the DIFFUSE chain before the raster colour, XD only (L.RAS17)
+    if h.ras17 then local CMx = package.loaded["src.colosseum.render.CmdlMesh"]; local v = ((CMx and CMx.ADD_ONE39) or L.COLRAS19) and 1 or 0; if h.lastRas17 ~= v then sh:send("gxlRas17", v); h.lastRas17 = v end end -- xdcatch19: L.COLRAS19 = the same order in Colosseum (test switch)
+    if layers then -- xdcatch19: count draws whose layers the RAS17 order changes (DIFFUSE-phase ops 1/3/5/7/8, not EXT / SPECULAR)
+      for k = 1, #layers do local o4 = layers[k].op; if o4 and (o4[1] == 1 or o4[1] == 3 or o4[1] == 5 or o4[1] == 7 or o4[1] == 8) and math.floor((o4[4] or 0) / 2) % 4 == 0 then L.stats.ras19 = (L.stats.ras19 or 0) + 1; L.stats.ras19op = L.stats.ras19op or {}; L.stats.ras19op[o4[1]] = (L.stats.ras19op[o4[1]] or 0) + 1; break end end
+    end
     if h.spec then local on = (p.gxlSpec and not h.ng) and true or false; sh:send("gxlSpec", on and p.gxlSpec or SPECOFF); h.specOn = on end
     sh:send("gxlMat", MATV[1], MATV[2], MATV[3], MATV[4])
     if h.clamp then -- and2: each layer's GX CLAMP axes in the shader too (the sampler alone did not hold on Android)

@@ -311,8 +311,28 @@ end
 
 -- where this player stands now; sent when it changes (at most POS_RATE a
 -- second) and as a heartbeat every POS_HEARTBEAT seconds
+-- onlmods5: SHOW MY LOCATION off? (opts.noloc = fn/bool for tests; else PlaceNames.hidden("world"))
+function WorldClient:noLoc()
+  local o = self.opts and self.opts.noloc
+  if type(o) == "function" then local ok, v = pcall(o) return ok and v and true or false end
+  if o ~= nil then return o and true or false end
+  local ok, v = pcall(function() return require("src.online.PlaceNames").hidden("world") end)
+  return ok and v and true or false
+end
+
+-- onlmods5: tell the host when the setting changed (rides w_look, like busy)
+function WorldClient:syncNoLoc()
+  if self.state ~= "in" then return false end
+  local want = self:noLoc()
+  if (self.nolocSent or false) == want then return false end
+  self.nolocSent = want
+  self:send({ type = "w_look", look = self.opts.look, busy = self.busySent or nil, noloc = want })
+  return true
+end
+
 function WorldClient:setPosition(pos)
   if self.state ~= "in" or not pos or not pos.m then return end
+  self:syncNoLoc() -- onlmods5
   local now = self:now()
   local last = self.lastSent
   local changed = not last or last.m ~= pos.m or last.x ~= pos.x or last.y ~= pos.y
@@ -339,7 +359,7 @@ end
 function WorldClient:setLook(look)
   if self.state ~= "in" then return end
   self.opts.look = look
-  self:send({ type = "w_look", look = look, busy = self.busySent or nil })
+  self:send({ type = "w_look", look = look, busy = self.busySent or nil, noloc = self.nolocSent or nil }) -- onlmods5: + noloc
 end
 
 -- onlinebusy1: this player is BUSY (a talk / text box, a scene, a battle,
@@ -389,8 +409,9 @@ function WorldClient:handle(msg)
       local tk, tkp = WorldClient.ticketProof(self.opts, worldId, msg.chal, msg.gate, tonumber(msg.bind), type(dialled) == "string" and dialled or nil) -- priv1: a hub world's challenge -> handle + proof (never the secret); priv2: gate = a player host's name (proof bound to it)
       self:send({ type = "w_hello", v = P.VERSION, hello = hello, id = id,
                   name = self.opts.name, tid = self.opts.tid, look = self.opts.look,
-                  pos = self.opts.pos, tk = tk, tkp = tkp,
+                  pos = self.opts.pos, tk = tk, tkp = tkp, noloc = self:noLoc() or nil, -- onlmods5: SHOW MY LOCATION off
                   pass = type(self.opts.pass) == "string" and self.opts.pass:sub(1, 16) or nil }) -- priv2: guest code
+      self.nolocSent = self:noLoc() -- onlmods5: what the hello said
       self.state = "greeting"
     end
   elseif t == "w_welcome" then
@@ -429,7 +450,8 @@ function WorldClient:handle(msg)
     local m = self.members[msg.pid]
     local pos = P.cleanPos(msg)
     if m and pos and msg.pid ~= self.you then
-      if not (m.pos and m.pos.s and pos.s <= m.pos.s) then m.pos = pos end
+      local flip = m.pos and ((pos.m == P.HIDDEN_MAP) ~= (m.pos.m == P.HIDDEN_MAP)) and pos.s >= (m.pos.s or 0) -- onlmods5: the host's hidden <-> real copy of the same sample (SHOW MY LOCATION) keeps its count
+      if flip or not (m.pos and m.pos.s and pos.s <= m.pos.s) then m.pos = pos end -- onlmods5: + flip
     end
   elseif t == "w_look" then
     local m = self.members[msg.pid]
@@ -449,7 +471,7 @@ function WorldClient:handle(msg)
     end
     if text and tonumber(msg.fn) then -- priv3: a hub FRIENDS line: once only (the poll's copy is dropped)
       self.fseen = self.fseen or {}
-      local okS, dup = pcall(function() return require("src.online.accounts.Social").seenFriend(msg.fn) end) -- true = the poll already showed it
+      local okS, dup = pcall(function() return require("src.online.accounts.Social").seenFriend(msg.fn, true) end) -- true = the poll already showed it -- onpriv2: , true (a world copy; another client's mark doesn't count)
       if self.fseen[tonumber(msg.fn)] or (okS and dup) then text = nil
       else self.fseen[tonumber(msg.fn)] = true end
     end

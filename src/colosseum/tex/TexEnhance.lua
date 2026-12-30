@@ -1326,14 +1326,18 @@ function TE.loadEnhanced(tc, hash)
   local idx = b:index()
   local e = idx and idx.entries[hash]
   if not e or not Caps().entryOk(e) then return nil end -- texture round 6: never a wrong-size (black) store entry
+  local img, bytes = require("src.colosseum.tex.TexAhead63").take(tc, hash, "a") -- droid603: decoded ahead by a thread (nil = here, as before)
+  if not img then
   local s = b:read(Store.files(hash).a)
   if not s then return nil end
   local ok, id = pcall(love.image.newImageData, love.filesystem.newFileData(s, hash .. ".png"))
   if not ok then return nil end
   if e.ow and (id:getWidth() ~= e.ow or id:getHeight() ~= e.oh) then id:release(); return nil end
-  local img, bytes = require("src.colosseum.tex.TexFit7").texture(id, tc.quality) -- texture round 7: HALF = half the store's size
+  img, bytes = require("src.colosseum.tex.TexFit7").texture(id, tc.quality) -- texture round 7: HALF = half the store's size
   id:release()
-  if e.maps or e.mat then TE.maps[img] = { backend = b, hash = hash, entry = e } end
+  end -- droid603
+  if e.alpha == "opaque" then require("src.colosseum.render.gfx.GfxDroid60").solid[img] = true end -- droid602: its albedo was stored with alpha 1 (TE's compose: no alpha source)
+  if e.maps or e.mat then TE.maps[img] = { backend = b, hash = hash, entry = e, quality = tc.quality, from63 = { cache = tc.cache, quality = tc.quality } } end -- droid602: + quality; droid603: + from63 (whose maps TexAhead63 holds)
   TE.loaded = (TE.loaded or 0) + 1
   TE.loadedBytes = (TE.loadedBytes or 0) + bytes
   return img, bytes
@@ -1356,16 +1360,25 @@ function TE.mapsFor(img)
   if not m then return nil end
   if m.nrm == nil then
     local f = Store.files(m.hash)
-    local function load(rel)
-      local s = m.backend:read(rel)
+    local A63 = require("src.colosseum.tex.TexAhead63") -- droid603
+    if m.from63 then A63.note(TE.liveTc[1], m.hash, true) end
+    local function load(rel, part)
+      local ready = m.from63 and A63.take(m.from63, m.hash, part) -- droid603: decoded ahead by a thread
+      local s = ready or m.backend:read(rel)
       if not s then return false end
-      local ok, im = pcall(function() return love.graphics.newImage(love.image.newImageData(love.filesystem.newFileData(s, "m.png")), { mipmaps = true, linear = true }) end)
+      local half = m.quality == "half" and require("src.colosseum.render.gfx.GfxDroid60").MAPHALF -- droid602: TEXTURE SIZE HALF (phones): the maps too are half the store's size, as the albedo beside them (2048 x 2048 maps stood beside 512 x 512 colours: 3/4 of a phone's enhanced memory)
+      local ok, im = pcall(function()
+        if ready then return ready end -- droid603
+        local id = love.image.newImageData(love.filesystem.newFileData(s, "m.png"))
+        if half then local r = require("src.colosseum.tex.TexFit7").texture(id, "half"); id:release(); return r end -- droid602
+        return love.graphics.newImage(id, { mipmaps = true, linear = true })
+      end)
       if not ok then return false end
       local okG, Gfx = pcall(require, "src.colosseum.render.gfx.Gfx")
       if okG and Gfx.filterImage then pcall(Gfx.filterImage, im) else im:setFilter("linear", "linear") end
       return im
     end
-    if m.entry and not m.entry.maps then m.nrm, m.orm = false, false else m.nrm, m.orm = load(f.n), load(f.m) end
+    if m.entry and not m.entry.maps then m.nrm, m.orm = false, false else m.nrm, m.orm = load(f.n, "n"), load(f.m, "m") end -- droid603: + the part
     m.detail = TE.detail(m.backend)
   end
   if not (m.nrm and m.orm) then return nil end
@@ -1404,6 +1417,16 @@ local function shaderHasSurfFix(sh)
   end
   return v
 end
+-- droid602: what each shader was last sent by bindMaps (the only sender of these names); nil with the switch off, and
+-- then forgotten. Weak values: an image is not kept alive by it.
+local held62, WV62 = setmetatable({}, { __mode = "k" }), { __mode = "v" }
+local function uniHeld62(sh)
+  local D62 = package.loaded["src.colosseum.render.gfx.GfxDroid60"]
+  if not (D62 and D62.TEUNI) then held62[sh] = nil; return nil end
+  local h = held62[sh]
+  if not h then h = setmetatable({}, WV62); held62[sh] = h end
+  return h
+end
 function TE.bindMaps(sh, img)
   local has = shaderHas[sh]
   if has == nil then
@@ -1428,6 +1451,18 @@ function TE.bindMaps(sh, img)
       local st = G and G.frame
       if st and st.surf and st.surf.on then fix = 0 end
     end
+    local u62 = uniHeld62(sh)
+    if u62 then -- droid602: only what this shader does not hold yet (the lines after `else` = as before)
+      if u62.fix ~= fix then u62.fix = fix; pcall(sh.send, sh, "texFrameFix", fix) end
+      if u62.nrm ~= m.nrm then u62.nrm = m.nrm; pcall(sh.send, sh, "texNrm", m.nrm) end
+      if u62.orm ~= m.orm then u62.orm = m.orm; pcall(sh.send, sh, "texOrm", m.orm) end
+      if m.detail and u62.det ~= m.detail then u62.det = m.detail; pcall(sh.send, sh, "texDetail", m.detail) end
+      local dOn = (m.detail and Store.settings().detail) and 1 or 0
+      if u62.dOn ~= dOn then u62.dOn = dOn; pcall(sh.send, sh, "texDetailOn", dOn) end
+      if not u62.k then u62.k = true; pcall(sh.send, sh, "texNrmStrength", 1.0); pcall(sh.send, sh, "texAoStrength", 0.6) end
+      if u62.on ~= 1 then u62.on = 1; pcall(sh.send, sh, "texMapOn", 1) end
+      return
+    end
     pcall(sh.send, sh, "texFrameFix", fix)
     pcall(sh.send, sh, "texNrm", m.nrm)
     pcall(sh.send, sh, "texOrm", m.orm)
@@ -1437,6 +1472,8 @@ function TE.bindMaps(sh, img)
     pcall(sh.send, sh, "texAoStrength", 0.6)
     pcall(sh.send, sh, "texMapOn", 1)
   else
+    local u62 = uniHeld62(sh) -- droid602
+    if u62 then if u62.on ~= 0 then u62.on = 0; pcall(sh.send, sh, "texMapOn", 0) end; return end
     pcall(sh.send, sh, "texMapOn", 0)
   end
 end
@@ -1523,6 +1560,7 @@ end
 
 -- one frame of the preview job (host.update; harnesses call it themselves)
 function TE.tick()
+  do local A63 = package.loaded["src.colosseum.tex.TexAhead63"]; if A63 then pcall(A63.idle) end end -- droid603
   -- texture round 3: a prewarm started by OPTIONS / the screen uploads one piece a frame
   if TE.warming and not (TE.preview and TE.preview.job) then pcall(TE.warmStep) end
   local pv = TE.preview
@@ -1577,6 +1615,7 @@ function TE.install(host)
   local oLoad = TC._load
   TC._load = function(self, hash)
     TE.liveTc[1] = self
+    pcall(require("src.colosseum.tex.TexAhead63").note, self, hash) -- droid603: what this room uses (its next visit decodes it ahead)
     local ok, img, bytes = pcall(TE.loadEnhanced, self, hash)
     if ok and img then return img, bytes end
     if not ok then TE.lastError = tostring(img) end

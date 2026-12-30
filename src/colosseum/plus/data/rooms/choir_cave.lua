@@ -137,13 +137,13 @@ return {
     { id = "g_col2", piece = "original3.ruin_column", x = -238, y = 32, z = 30, f = 0, scale = 0.8 },
     { id = "g_plank", piece = "relic_forest.plank_mossy", x = -120, y = 32, z = 220, f = 70, solid = false },
     { id = "g_lamp", piece = "lights.barrel_lantern", x = -232, y = 32, z = -30, f = 0, solid = false },
-    { id = "g_crys1", piece = "realgam2.glass_pillar", x = -244, y = 32, z = 70, f = 0, scale = 0.5 },
+    { id = "g_crys1", piece = "legends.crystal_cluster", x = -244, y = 32, z = 70, f = 0 }, -- cpmap1: real crystals (Realgam's marble pillars with their dark baked reflection stood here)
     { id = "g_coral", piece = "original.coral_rock", x = -100, y = 32, z = 190, f = 40, scale = 0.8 },
     { id = "g_reeds", piece = "original.reeds", x = -200, y = 32, z = 0, f = 0, solid = false },
     -- the spring grotto: the GROTTO WHEEL, the spring's crystals and weed
     { id = "s_wheel1", piece = "outskirt.wagon_wheel", x = -106, y = 32, z = 134, f = 20, scale = 0.9 },
-    { id = "s_crys1", piece = "realgam2.glass_pillar", x = -30, y = 32, z = 82, f = 0, scale = 0.55 },
-    { id = "s_crys2", piece = "realgam2.glass_pillar", x = -60, y = 32, z = 56, f = 0, scale = 0.4 },
+    { id = "s_crys1", piece = "legends.crystal_cluster", x = -30, y = 32, z = 82, f = 40, scale = 1.1 }, -- cpmap1
+    { id = "s_crys2", piece = "legends.crystal_cluster", x = -60, y = 32, z = 56, f = 150, scale = 0.8 }, -- cpmap1
     { id = "s_barn", piece = "original3.barnacle_rock", x = -110, y = 32, z = 60, f = 0, scale = 0.7 },
     { id = "s_weed", piece = "original.seaweed", x = -40, y = 32, z = 120, f = 0, solid = false },
     { id = "s_crate", piece = "pyrite.crates_low", x = -20, y = 32, z = 96, f = 200, scale = 0.7 },
@@ -160,7 +160,7 @@ return {
     { id = "n_crates", piece = "pyrite.crate_stack_a", x = -30, y = 12, z = -294, f = 30, scale = 0.7 },
     { id = "n_lamp", piece = "lights.barrel_lantern", x = 60, y = 12, z = -312, f = 0, solid = false },
     { id = "n_reeds", piece = "original.reeds", x = 0, y = 12, z = -278, f = 0, solid = false },
-    { id = "n_crys", piece = "realgam2.glass_pillar", x = 236, y = 12, z = -270, f = 0, scale = 0.5 },
+    { id = "n_crys", piece = "legends.crystal_cluster", x = 236, y = 12, z = -270, f = 90 }, -- cpmap1
   },
   finds = {
     { id = "choir_f1", x = -84, z = 76, item = 107, n = 1 },                  -- BIG PEARL (the spring grotto) -- polishwrap1: was -30, 110 = past the grotto's edge against the rock tooth (no free cell to reach it)

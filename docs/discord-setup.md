@@ -34,6 +34,7 @@ repository; they are environment variables on the hub's server only.
    http://127.0.0.1:53134/discord/callback
    http://127.0.0.1:53135/discord/callback
    http://127.0.0.1:53136/discord/callback
+   discord-1541283827459170324:/authorize/callback     (Android: opens the app itself, DiscordReturnActivity)
    ```
    (the game listens on the first free one of these ports for the browser's
    return; `src/online/discord/Auth.lua`, `Auth.PORTS`). **Android uses the
@@ -297,7 +298,8 @@ Opening `recomped://` links needs the OS to know the scheme:
 
 Every game has a DISCORD entry: Gen 1-5 in the LINK menu, Colosseum and
 Colosseum+ in their LINK menu (L), XD in START (before EXIT). It shows the
-same pages, drawn with that game's own font, windows, cursor and sounds:
+same pages, drawn with that game's own font, windows, cursor and sounds
+<!-- cprename1 --> (Colosseum+ is shown to players as "Pokemon Colosseum: Heart of Orre"; Discord's activity reads "Pokemon Colosseum: Heart of Orre - <place>"):
 
 * your Discord name (and picture where the game's screen has room);
 * FRIENDS: who is online, away, offline, and which game they are in;

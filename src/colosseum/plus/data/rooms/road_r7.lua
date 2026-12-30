@@ -22,9 +22,10 @@ end
 local TUN0, TUN1 = 7300, 8400            -- the portals
 local function lineX(z)
   local o = -170
-  if z > 6600 and z < 9100 then
-    local t = math.min(1, (z - 6600) / 600, (9100 - z) / 600)
-    o = -170 + (-100) * math.max(0, t)   -- (postgame14: to the wall's foot, -270: the portals at the track's own level; postgame16: the RIDGE over the tunnel rises from there)
+  if z > 6600 and z < 9350 then
+    local t = math.min(1, (z - 6600) / 600, (9350 - z) / 850) -- cprail1: (was 9100, 600: a tighter bend out of the tunnel)
+    t = math.max(0, t); t = t * t * (3 - 2 * t) -- cprail1: eased (the line turned by 7-10 degrees on the spot where the swing began and ended)
+    o = -170 + (-100) * math.max(0, t)  -- (postgame14: to the wall's foot, -270: the portals at the track's own level; postgame16: the RIDGE over the tunnel rises from there)
   end
   return roadX(z) + o
 end
@@ -124,7 +125,8 @@ do
   local DIR = -38 -- (pieces' facing: the frame's heading folded in - found by eye from top-down frames, postgame13)
   local function slope(z) local d = 24; return math.deg(math.atan2(lineX(z + d) - lineX(z - d), 2 * d)) end
   local pts = {}
-  for z = 300, LEN - 900, 48 do pts[#pts + 1] = { math.floor(lineX(z) + 0.5), z } end
+  -- cprail1: from end to end (was 300 .. LEN - 900: the rails stopped in the open sand in sight of both gates)
+  for z = 12, LEN - 24, 48 do pts[#pts + 1] = { math.floor(lineX(z) * 100 + 0.5) / 100, z } end -- cprail1: not rounded to whole units (a wiggle of a degree at every point)
   -- postgame15: THE DRY GULCH TRESTLE is part of the track's own mesh (road/RoadTrack `bridges`): one unbroken deck at the line's
   -- level over the gulch, timber bents every 24 u down to its floor, a stone abutment flush at each end (the five pg13.rail_trestle
   -- spans read as separate short bridges with gaps from the wide camera)

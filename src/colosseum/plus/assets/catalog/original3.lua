@@ -24,7 +24,7 @@ return {
     { id = "lantern_post", model = "plus:lib_lantern_post", title = "Lantern post (timber, hanging lantern)", tags = { "lamp", "lantern", "light", "post", "village", "wood" }, coll = { "cyl", r = 2 } }, -- polish2
     { id = "harbour_lamp", model = "plus:lib_harbour_lamp", title = "Harbour lamp (cast iron)", tags = { "lamp", "light", "post", "harbour", "street", "coast" }, coll = { "cyl", r = 2.2 } }, -- polish2
     -- road6: outpost life (tools/colosseum_plus/assets/make_library_models6.py)
-    { id = "laundry_line", model = "plus:lib_laundry_line", title = "Laundry line (two posts, washing pegged out)", tags = { "laundry", "washing", "line", "village", "outpost" }, coll = { "box", w = 32, d = 4 } }, -- road6
-    { id = "workbench", model = "plus:lib_workbench", title = "Workbench on trestles (vice, tools, bucket)", tags = { "bench", "work", "tools", "outpost" }, coll = { "box", w = 30, d = 9 } }, -- road6
+    { id = "laundry_line", model = "plus:lib_laundry_line", title = "Laundry line (two posts, washing pegged out)", tags = { "laundry", "washing", "line", "village", "outpost" }, coll = { "box", w = 16, d = 4 } }, -- road6 -- townfit6: w / d are HALF sizes (was 32: solid air twice as wide as the line)
+    { id = "workbench", model = "plus:lib_workbench", title = "Workbench on trestles (vice, tools, bucket)", tags = { "bench", "work", "tools", "outpost" }, coll = { "box", w = 14, d = 5 } }, -- road6 -- townfit6: HALF sizes (was 30 x 9: a 60 u wall round a 24 u bench)
   },
 }

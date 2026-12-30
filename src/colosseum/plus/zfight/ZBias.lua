@@ -30,16 +30,31 @@ M.SUB = 0.125      -- each later layer of the same class a little higher still (
 M.MAX_SUB = 400    -- layers (two ocean tiers' caps, a hall's band and its plate) tie no more either; the build order wins
                    -- (Hollowmere has 179 layers: its last sits ~1 u nearer at 300 u from the camera, ~0.25 u at 150 u)
 M.FLAT = 1.5
-M.BASE = { floor = 0, wall = 0, band = 1, trim = 1, plate = 1 }
+-- cpzf2: MEASURED in the real app: two layers M.SUB = 0.125 apart (2 depth steps) still flashed - triangles cut differently round by more
+-- than that (desert_ruin's meander on its trim: 22,800 pixels). A room has 10 layers as a rule (19 at the 90th percent), so the step is as
+-- wide as M.SPREAD allows: 0.3 (5 depth steps) up to 40 layers, never under 0.125. No wider: what is drawn a hair over the floor (blob
+-- shadows, wear, frost) must stay in front of the layers (a median room's top layer: 0.03 u at 100 u from the eye, 0.1 u at 200 u)
+M.SUB_MAX = 0.3
+M.SPREAD = 12
+M.PROP = 0.5      -- a model of ours standing in a room against the bare floor / wall in its own plane (a pedestal let into a deck, a climb's landing)
+M.FLAT_RANK = 15  -- a rug, a mat, a grate: over every layer of the floor (was 3)
+M.BASE = { floor = 0, wall = 0, band = 1, trim = 1.5, plate = 2 } -- cpzf2: was 1 / 1 / 1: a plate on a band flashed
 M.stats = { meshes = 0, parts = 0, ranked = 0, misses = 0, pieces = 0 }
 
 -- the ranks of a dressed room's parts, in build order: the class rank + M.SUB x the part's place among the layers
 -- above the base (so a later layer always lies over an earlier one)
+function M.layer(p) return type(p) == "table" and M.BASE[p.surface or ""] == nil end -- cpzf2: a layer over the base
 function M.ranks(parts)
   local out, k = {}, 0
+  local n = 0 -- cpzf2: the step for this room's number of layers
+  for _, p in ipairs(parts or {}) do if M.layer(p) then n = n + 1 end end
+  local sub = math.max(M.SUB, math.min(M.SUB_MAX, M.SPREAD / math.max(n, 1)))
   for i, p in ipairs(parts or {}) do
     local r = M.rankOf(p)
-    if r >= 2 then r = r + M.SUB * math.min(k, M.MAX_SUB); k = k + 1 end
+    if M.layer(p) then -- cpzf2 (was M.SUB, r >= 2); a part FloorTex1 split has its rank already (zRank) and only takes its place in the count
+      if not p.zRank then r = r + sub * math.min(k, M.MAX_SUB) end
+      k = k + 1
+    end
     out[i] = r
   end
   return out
@@ -50,8 +65,8 @@ function M.rankOf(part)
   if part.zRank then return part.zRank end
   local r = M.BASE[part.surface or ""]
   if r then return r end
-  if part.translucent then return 3 end
-  return 2
+  if part.translucent then return 3.5 end -- cpzf2: + 0.5 each (the plate is 2 now)
+  return 2.5
 end
 
 -- cm = the CmdlMesh made from parts (HmDress.mesh: one material per input part, in order). Its parts are sorted
@@ -81,10 +96,23 @@ function M.apply(cm, parts)
   return n
 end
 
--- a library piece's model (assets/Pieces): flat ones (a rug, a mat, a grate) sit ON the floor - rank 3
+-- cpzf2: a standing model of ours: a hair over the bare floor / wall it is let into (r = another rank). Never for a game model of its own room
+function M.prop(cm, r)
+  if not (cm and cm.parts) then return false end
+  local y0 = cm.info and cm.info.bmin and cm.info.bmin[2]
+  for _, q in ipairs(cm.parts) do
+    -- (a see-through part down at its feet = the soft shadow it brings along: over the floor's layers like a rug, the league lobby's counter)
+    local soft = q.translucent and y0 and q.centroid and q.centroid[2] and q.centroid[2] - y0 < 0.6
+    q.zBias = q.zBias or (soft and M.FLAT_RANK or r or M.PROP) * M.UNIT
+  end
+  return true
+end
+
+-- a library piece's model (assets/Pieces): flat ones (a rug, a mat, a grate) sit ON the floor - rank M.FLAT_RANK
 function M.piece(cm, height)
-  if not (cm and cm.parts) or not height or height >= M.FLAT then return false end
-  for _, q in ipairs(cm.parts) do q.zBias = 3 * M.UNIT end
+  if not (cm and cm.parts) or not height then return false end
+  if height >= M.FLAT then M.prop(cm); return false end -- cpzf2
+  for _, q in ipairs(cm.parts) do q.zBias = M.FLAT_RANK * M.UNIT end -- cpzf2 (was 3)
   M.stats.pieces = M.stats.pieces + 1
   return true
 end

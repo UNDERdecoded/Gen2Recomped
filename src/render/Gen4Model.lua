@@ -136,8 +136,29 @@ vec4 turnToCamera(vec4 v)
     v.xz = BillboardPivot.xy + vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca);
     return v;
 }
+// BLACK / WHITE'S AREA LIGHT (Gen5Light).  -- bwlight1
+// A shape it lights carries its NORMAL in the vertex colour (n * 0.5 + 0.5),
+// for the DS puts the lights' sum in the place of the colour. litBase.w = 1 on
+// those, 0 on everything else; the directions are in the shape's own space.
+uniform vec4 litBase;
+uniform vec4 litDir[4];
+uniform vec4 litHalf[4];
+uniform vec4 litDiff[4];
+uniform vec4 litSpec[4];
+uniform vec3 litTint;
+
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
+    if (litBase.w > 0.5) {
+        vec3 n = VertexColor.rgb * 2.0 - 1.0;
+        vec3 sum = litBase.rgb;
+        for (int i = 0; i < 4; i++) {
+            float f = max(0.0, -dot(n, litDir[i].xyz));
+            float h = max(0.0, -dot(n, litHalf[i].xyz));
+            sum += litDiff[i].rgb * f + litSpec[i].rgb * max(0.0, 2.0 * h * h - 1.0);
+        }
+        VaryingColor.rgb = min(sum, vec3(1.0)) * litTint;
+    }
     vec4 turned = turnToCamera(vertex_position);
     vModelY = turned.y;
     vModelZ = turned.z;
@@ -199,7 +220,9 @@ vec4 effect(vec4 colour, Image tex, vec2 uv, vec2 screen)
     // ...unless the caller draws a TRANSLUCENT texture (Gen4Model.softAlpha:
     // an A3I5 / A5I3 picture whose alpha is its shape -- Hearthome Gym's
     // flashlight cones), which keeps its alpha and is blended
-    if (texel.a < (softAlpha > 0.5 ? 0.004 : 0.5)) { discard; }
+    // ...2: only its solid texels, 3: only the others (Gen5Soft) -- bwlight2
+    if (texel.a < (softAlpha < 0.5 ? 0.5 : (softAlpha > 1.5 && softAlpha < 2.5 ? 0.99 : 0.004))) { discard; }
+    if (softAlpha > 2.5 && texel.a >= 0.99) { discard; }
     vec4 c = texel * colour;
     if (depthFogA.x > 0.5) {
         float zn = gl_FragCoord.z * 2.0 - 1.0;
@@ -1059,6 +1082,7 @@ local function addGrassCards(self, shape, vertices, positions, tileUnits)
     mesh = mesh, name = (shape.name or "grass") .. "Cards", index = nil,
     material = shape.texture, image = image,
     lo = lo, hi = hi,
+    litFlat = shape.gen5Lit and { 0, 1, 0, mask = tonumber(shape.lights) or 15, own = shape.gen5Lit } or nil, -- bwlight1: lit as the ground under it
   }
   return true
 end
@@ -1791,6 +1815,7 @@ local function addBackWall(self)
     mesh = mesh, name = "backWall", index = nil,
     material = widest.material, image = widest.image,
     lo = { lo[1], lo[2], z }, hi = { hi[1], hi[2], z },
+    litFlat = widest.litMask and { 0, 0, -1, mask = widest.litMask, own = widest.litOwn } or nil, -- bwlight1
   }
   return true
 end
@@ -1876,12 +1901,24 @@ local function addGroundShadow(self, path)
   return true
 end
 
+-- WHICH EDGES A PICTURE HAS NOW (`shape.edges`, Black / White only): a picture
+-- is one Image for every shape that wears it, and ten of these games' models
+-- wear one both ways (repeated and mirrored).  -- bwlight2
+local edgesNow = setmetatable({}, { __mode = "k" })
+local function setEdges(image, edges)
+  if not image or edgesNow[image] == edges then return end
+  image:setWrap(edges[1], edges[2])
+  edgesNow[image] = edges
+end
+
 function Gen4Model.new(record)
   if type(record) ~= "table" or type(record.shapes) ~= "table" then return nil end
   if not ensureShader() then return nil end
 
   local self = setmetatable({}, Gen4Model)
   self.name = record.name
+  self.cullFaces = record.cullFaces -- "back" / "front" / nil = both sides drawn (Celestial Tower's walls: Gen5TowerStairs) -- bwcel1
+  self.twoSided = record.twoSided -- bwsf1
   self.posScale = record.posScale or 1
   self.scalingRule = record.scalingRule
   self.bounds = record.bounds
@@ -1907,6 +1944,7 @@ function Gen4Model.new(record)
         -- the cache says nothing, which is what every model assumed before
         local wrap = shape.wrap
         image:setWrap(wrap and wrap[1] or "repeat", wrap and wrap[2] or "repeat")
+        edgesNow[image] = nil -- bwlight2
       end
     end
 
@@ -2004,6 +2042,7 @@ function Gen4Model.new(record)
         vbytes:byte(at + 1, at + 16)
       r, g, b = r or 255, g or 255, b or 255
       if litByNormal and shade and lit then r, g, b = 255, 255, 255 end
+      if shape.packedDead and lit then r, g, b = 255, 255, 255 end -- bwsf2: Black / White, see Gen4Ground.packedDead
       -- ...not on a shape with no NORMALs (Gen4ModelPack `unlit`):
       -- its vertex colours ARE its lighting
       if shade and lit and not unlit then
@@ -2025,6 +2064,9 @@ function Gen4Model.new(record)
           g = g * l[2]
           b = b * l[3]
         end
+      end
+      if shape.gen5Lit and shaderCuts and lit and n3 then -- bwlight1: the normal, for the shader's light (Gen5Light)
+        r, g, b = (sn(n1) * 0.5 + 0.5) * 255, (sn(n2) * 0.5 + 0.5) * 255, (sn(n3) * 0.5 + 0.5) * 255
       end
       if fog and not shape.noFog then
         r, g, b = (fog[1] or 0) * 255, (fog[2] or 0) * 255, (fog[3] or 0) * 255
@@ -2358,6 +2400,8 @@ function Gen4Model.new(record)
         end
         self.shapes[#self.shapes + 1] =
           { mesh = mesh, name = shape.name, index = shape.index,
+            litMask = shape.gen5Lit and shaderCuts and lit and (tonumber(shape.lights) or 15) or nil, -- bwlight1: normals for colours
+            litOwn = shape.gen5Lit, -- bwlight1: the material's colours (Gen5Light.material)
             matrixSlots=shape.matrixSlots,
             bindVertices=shape.matrixSlots and vertices or nil,
             facing = facing, wallBand = wallBand,
@@ -2373,6 +2417,8 @@ function Gen4Model.new(record)
             -- was being dropped here, which is why nothing could have driven
             -- an animation even once the animation was decoded.
             material = shape.material,
+            alpha = shape.soft and tonumber(shape.alpha) or nil, texture = shape.soft and shape.texture or nil, -- bwlight2
+            soft = image and shape.soft or nil, edges = shape.edges, -- bwlight2
             image = image,
             lo = lo, hi = hi }
         -- ...AND THE STANDING CARDS AFTER IT, as a shape of their own so they
@@ -2397,6 +2443,19 @@ function Gen4Model.new(record)
   if record.groundShadow then
     self.generatedShadow = addGroundShadow(self, record.groundShadow) or nil
   end
+  -- Black / White's see-through pictures (Gen5Soft): { what is solid, what is laid over it } -- bwlight2
+  for _, shape in ipairs(self.shapes) do
+    if shape.soft and shaderCuts then self.parts = self.parts or { {}, {} } end
+  end
+  if self.parts then
+    self.ground = record.billboard
+    for _, shape in ipairs(self.shapes) do
+      if shape.soft ~= "clear" then table.insert(self.parts[1], shape) end
+      if shape.soft then table.insert(self.parts[2], shape) end
+    end
+  end
+  -- ...and the nodes that face the camera (`cameraFacing`, set by Gen4Ground around a draw) -- bwlight2
+  self.facesCamera = record.facesCamera
   return self
 end
 
@@ -2414,6 +2473,61 @@ function Gen4Model:topY()
   end
   self.topCache = top
   return top
+end
+
+-- WHETHER ANY OF IT IS IN THE PICTURE, by a ball round the resting model
+-- against the sides of the view and the plane of the eye. Black / White's
+-- towns stand 25 chunks round the camera with every house in them, most of it
+-- behind the eye or off to a side, and all of it was sent twice since the
+-- see-through pictures. (A margin for what a tree card or an animation moves;
+-- a model that is posed for this frame is not asked.) -- bwlight3
+Gen4Model.BALL_MARGIN = 32
+function Gen4Model:inView(m)
+  local b = self.ball
+  if not b then
+    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+    local facing = Gen4Model.cameraFacing
+    Gen4Model.cameraFacing = nil
+    local pose = self:restPose()
+    Gen4Model.cameraFacing = facing
+    for _, shape in ipairs(self.shapes) do
+      local n = pose and pose[shape.index]
+      if not (shape.lo and shape.hi) or shape.matrixSlots then lo[1] = -math.huge break end
+      for corner = 0, 7 do
+        local x = (corner % 2 == 0) and shape.lo[1] or shape.hi[1]
+        local y = (math.floor(corner / 2) % 2 == 0) and shape.lo[2] or shape.hi[2]
+        local z = (math.floor(corner / 4) % 2 == 0) and shape.lo[3] or shape.hi[3]
+        if n then
+          x, y, z = n[1] * x + n[2] * y + n[3] * z + n[4], n[5] * x + n[6] * y + n[7] * z + n[8], n[9] * x + n[10] * y + n[11] * z + n[12]
+        end
+        lo[1], lo[2], lo[3] = math.min(lo[1], x), math.min(lo[2], y), math.min(lo[3], z)
+        hi[1], hi[2], hi[3] = math.max(hi[1], x), math.max(hi[2], y), math.max(hi[3], z)
+      end
+    end
+    local dx, dy, dz = hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3]
+    local r = math.sqrt(dx * dx + dy * dy + dz * dz) / 2 * (self.facesCamera and 2 or 1) + Gen4Model.BALL_MARGIN
+    b = { (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, (lo[3] + hi[3]) / 2, (r == r and r < 1e8) and r or false }
+    self.ball = b
+  end
+  local r = b[4]
+  if not r then return true end
+  local x, y, z = b[1], b[2], b[3]
+  local d, e, f, w = m[13], m[14], m[15], m[16]
+  -- the eye's own plane (an orthographic matrix has none), then left, right, bottom, top
+  local cw = d * x + e * y + f * z + w
+  local dd = d * d + e * e + f * f
+  if dd > 0 and cw < 0 and cw * cw > r * r * dd then return false end
+  for row = 0, 4, 4 do
+    local p, q, s = m[row + 1], m[row + 2], m[row + 3]
+    local c = p * x + q * y + s * z + m[row + 4]
+    local a1, a2, a3 = d + p, e + q, f + s
+    local v = cw + c
+    if v < 0 and v * v > r * r * (a1 * a1 + a2 * a2 + a3 * a3) then return false end
+    a1, a2, a3 = d - p, e - q, f - s
+    v = cw - c
+    if v < 0 and v * v > r * r * (a1 * a1 + a2 * a2 + a3 * a3) then return false end
+  end
+  return true
 end
 
 -- framing(pose) -> centre, distance
@@ -2462,6 +2576,17 @@ end
 -- Built once and kept, because a model with identity nodes would otherwise
 -- redo the same walk every frame to arrive at nothing.
 function Gen4Model:restPose()
+  -- (a model with a part that faces the camera: this camera's pose, kept while it stands) -- bwlight2
+  local facing = self.facesCamera and Gen4Model.cameraFacing
+  if facing then
+    if self.facedBy ~= facing then
+      local nodes = self.nodes
+      self.faced = Gen4Nsbmd.pose(self.ops, function(index) return nodes[index + 1] and nodes[index + 1].matrix end,
+                                  self.inverseBind, self.scalingRule, facing)
+      self.facedBy = facing
+    end
+    return self.faced
+  end
   if not self.rest then
     local nodes = self.nodes
     self.rest = Gen4Nsbmd.pose(self.ops, function(index)
@@ -2483,6 +2608,7 @@ end
 -- orientation; callers without a camera keep the ordinary node transform.
 function Gen4Model:posed(matrixOf, billboardOf)
   if not matrixOf then return self:restPose() end
+  billboardOf = billboardOf or (self.facesCamera and Gen4Model.cameraFacing) or nil -- bwlight2
   local nodes = self.nodes
   return Gen4Nsbmd.pose(self.ops, function(index)
     return matrixOf(index) or (nodes[index + 1] and nodes[index + 1].matrix)
@@ -2510,6 +2636,7 @@ function Gen4Model:frameImage(path)
     if ok and loaded then
       loaded:setFilter("nearest", "nearest")
       loaded:setWrap("repeat", "repeat")
+      edgesNow[loaded] = nil -- bwlight2
       self.frames[path] = loaded
     else
       Logger.warn("gen4 model %s: animation frame %s would not load",
@@ -2598,6 +2725,80 @@ Gen4Model.legacyLight = (os.getenv and os.getenv("G4OLDLIGHT")) and true or nil
 -- the canopy pass; see `Gen4Ground:livePass`.
 Gen4Model.zKeep = nil
 
+-- BLACK / WHITE'S AREA LIGHT, sent for one shape (Gen5Light).  -- bwlight1
+-- The normals are the shape's own, so the lights are turned into its space
+-- instead: back through the building's turn (`Gen4Model.placeTurn`, degrees
+-- about the vertical, set by Gen4Ground around a building's draw) and through
+-- the shape's node. `Gen4Model.lookWay` is the way the camera looks, for the
+-- shine.
+local Gen5Light = require("src.render.Gen5Light")
+local Gen5Soft = require("src.render.Gen5Soft") -- bwlight2
+local LIT_OFF, LIT_WHITE = { 0, 0, 0, 0 }, { 1, 1, 1, 1 }
+local LIT_NONE, WHITE3 = { 0, 0, 0, 0 }, { 1, 1, 1 }
+Gen4Model.placeTurn = nil
+Gen4Model.lookWay = nil
+
+-- a direction in the world as one in the space of something turned by `turn`
+local function turnedNormal(n, turn)
+  if not turn or turn == 0 then return n end
+  -- (the piece's normal into the world: Gen4Ground.placement's own matrix)
+  local c, s = math.cos(math.rad(turn)), math.sin(math.rad(turn))
+  return { c * n[1] + s * n[3], n[2], -s * n[1] + c * n[3] }
+end
+local function intoShape(d, turn, place)
+  local x, y, z = d[1], d[2], d[3]
+  if turn and turn ~= 0 then
+    local c, s = math.cos(math.rad(turn)), math.sin(math.rad(turn))
+    x, z = c * x - s * z, s * x + c * z
+  end
+  if place then
+    local a, b, e = place[1] * x + place[5] * y + place[9] * z, place[2] * x + place[6] * y + place[10] * z, place[3] * x + place[7] * y + place[11] * z
+    local size = math.sqrt(place[1] * place[1] + place[5] * place[5] + place[9] * place[9])
+    if size > 1e-6 then x, y, z = a / size, b / size, e / size end
+  end
+  return { x, y, z, 0 }
+end
+-- `keep` (a table on the shape): what was worked out for it last, by the turn
+-- of the building it is in. The light stands still for half an hour at a time
+-- and hardly any material shines, so nearly every frame sends the same tables
+-- and makes none.
+local function sendLight(mask, own, place, tint, keep)
+  local light = Gen5Light.now()
+  shader:send("litTint", tint and { tint[1], tint[2], tint[3] } or WHITE3)
+  if not light then
+    -- no light known (switched off after the mesh was built): full brightness
+    shader:send("litBase", LIT_WHITE)
+    for _, name in ipairs({ "litDir", "litHalf", "litDiff", "litSpec" }) do shader:send(name, LIT_NONE, LIT_NONE, LIT_NONE, LIT_NONE) end
+    return
+  end
+  local turn, look = Gen4Model.placeTurn or 0, Gen4Model.lookWay
+  local held = keep[turn]
+  if not (held and held.light == light and held.place == place) then
+    local t = Gen5Light.terms(light, mask, own)
+    held = { light = light, place = place, dir = {}, half = { LIT_NONE, LIT_NONE, LIT_NONE, LIT_NONE }, diff = {}, spec = {},
+             base = { t.base[1], t.base[2], t.base[3], 1 },
+             shines = own.specular[1] + own.specular[2] + own.specular[3] > 0 }
+    for i = 1, 4 do
+      held.dir[i] = intoShape(light.lights[i].dir, turn, place)
+      held.diff[i] = { t.diff[i][1], t.diff[i][2], t.diff[i][3], 0 }
+      held.spec[i] = { t.spec[i][1], t.spec[i][2], t.spec[i][3], 0 }
+    end
+    keep[turn] = held
+  end
+  local dir, half, diff, spec = held.dir, held.half, held.diff, held.spec
+  if held.shines and look then
+    for i = 1, 4 do
+      local d = light.lights[i].dir
+      half[i] = intoShape({ (d[1] + look[1]) / 2, (d[2] + look[2]) / 2, (d[3] + look[3]) / 2 }, turn, place)
+    end
+  end
+  shader:send("litBase", held.base)
+  shader:send("litDir", dir[1], dir[2], dir[3], dir[4])
+  shader:send("litHalf", half[1], half[2], half[3], half[4])
+  shader:send("litDiff", diff[1], diff[2], diff[3], diff[4])
+  shader:send("litSpec", spec[1], spec[2], spec[3], spec[4])
+end
+
 -- `depthCompare` defaults to "less", which is right for every pass that draws
 -- a piece of geometry ONCE.
 --
@@ -2628,7 +2829,7 @@ function Gen4Model:draw(viewProjection, pose, materials, yCut, spread, depthComp
   -- from either side, and culling them uniformly loses the far wall of the
   -- briefcase.  With a depth buffer the cost of drawing both is a few
   -- overdrawn pixels.
-  g.setMeshCullMode("none")
+  g.setMeshCullMode(self.cullFaces or "none") -- bwcel1
   g.setColor(1, 1, 1, 1)
   if shaderCuts then
     shader:send("yCut", tonumber(yCut) or NO_CUT)
@@ -2658,11 +2859,31 @@ function Gen4Model:draw(viewProjection, pose, materials, yCut, spread, depthComp
   -- a caller's TINT (Gen4Model.drawTint, set around one draw): Giratina's
   -- shadow is the field-effect model drawn as a dark translucent silhouette
   local tint = Gen4Model.drawTint
-  for _, shape in ipairs(self.shapes) do
+  local litSent = false -- bwlight1
+  if shaderCuts then shader:send("litBase", LIT_OFF) end
+  -- A MODEL WITH SEE-THROUGH PICTURES in two goes: what is solid, then what is
+  -- laid over it -- that one at the end of the whole pass, if the pass keeps
+  -- them (Gen5Soft). Not under the height cut, which stays as it was. -- bwlight2
+  local parts = shaderCuts and not yCut and not Gen4Model.softAlpha and self.parts or nil
+  local first, last = 1, 1
+  local sentHow = 0 -- (what the shader was sent above)
+  if Gen4Model.softOnly then first, last = 2, parts and 2 or 1
+  elseif parts and not Gen5Soft.add(self, self.ground, viewProjection, pose, materials, spread, Gen4Model.placeTurn, tint) then last = 2 end
+  for part = first, last do
+  if part == 2 then g.setDepthMode("lequal", false) end
+  for _, shape in ipairs(parts and parts[part] or self.shapes) do
+    if parts then -- bwlight2
+      local how = part == 2 and (shape.soft == "mixed" and 3 or 1) or (shape.soft and 2 or 0)
+      if how ~= sentHow then shader:send("softAlpha", how) sentHow = how end
+    end
     -- Per shape, because a model mixes opaque walls with a translucent shadow
     -- and one colour for the whole model would make one of them wrong.
     if tint then g.setColor(tint[1], tint[2], tint[3], shapeAlpha(shape) * (tint[4] or 1))
     else g.setColor(1, 1, 1, shapeAlpha(shape)) end
+    -- (a culled model's fences and leaves show both sides: Gen5RailCamera.bothSides) -- bwsf1
+    if self.cullFaces and self.twoSided then
+      g.setMeshCullMode(self.twoSided(shape.material) and "none" or self.cullFaces)
+    end
     local place = pose[shape.index]
     local palette=(pose.stacks and pose.stacks[shape.index]) or pose.stack
     if shape.matrixSlots and palette then
@@ -2682,6 +2903,24 @@ function Gen4Model:draw(viewProjection, pose, materials, yCut, spread, depthComp
       place=nil
     end
     shader:send("mvp", place and multiply(viewProjection, place) or viewProjection)
+    -- Black / White's area light (Gen5Light) -- bwlight1
+    if shape.litMask then
+      shape.litKeep = shape.litKeep or {}
+      sendLight(shape.litMask, shape.litOwn, place, tint, shape.litKeep)
+      litSent = true
+    elseif litSent and shaderCuts then
+      shader:send("litBase", LIT_OFF)
+      litSent = false
+    end
+    if shape.litFlat then
+      local light = Gen5Light.now()
+      if light then
+        local r0, g0, b0, a0 = g.getColor()
+        local n = turnedNormal(shape.litFlat, Gen4Model.placeTurn)
+        local lr, lg, lb = Gen5Light.colour(light, shape.litFlat.mask, shape.litFlat.own, n)
+        g.setColor(r0 * lr, g0 * lg, b0 * lb, a0)
+      end
+    end
 
     local state = materials and shape.material and materials[shape.material]
     -- a material-colour animation's alpha (Gen4TexAnim, BMA0)
@@ -2703,12 +2942,14 @@ function Gen4Model:draw(viewProjection, pose, materials, yCut, spread, depthComp
     -- and a texture left on it is a door stuck open everywhere else it appears.
     local swapped = state and state.image and self:frameImage(state.image)
     if swapped then shape.mesh:setTexture(swapped) end
+    if shape.edges then setEdges(swapped or shape.image, shape.edges) end -- bwlight2
     g.draw(shape.mesh)
     if swapped then
       if shape.image then shape.mesh:setTexture(shape.image)
       else shape.mesh:setTexture() end
     end
   end
+  end -- (part) -- bwlight2
 
   g.setMeshCullMode(culling)
   g.setDepthMode(mode, write)

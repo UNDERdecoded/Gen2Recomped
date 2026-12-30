@@ -366,7 +366,10 @@ function Gen4View:follow(x, z, facing, baseY)
     local d = tonumber(scripted.distance) or 666.9
     local e = rad(tonumber(scripted.pitch) or 45)
     local o = scripted.offset or { 0, 0, 0 }
-    local tx, ty, tz = x + (o[1] or 0), baseY + (o[2] or 0), z + (o[3] or 0)
+    -- (`baseY` given: the offset's y is from that height, not the floor under
+    -- the followed point -- the Elite Four's ride camera, Gen5GymFx -- bwlifts4)
+    local by = tonumber(scripted.baseY) or baseY  -- bwlifts4
+    local tx, ty, tz = x + (o[1] or 0), by + (o[2] or 0), z + (o[3] or 0)  -- bwlifts4
     -- (and a yaw, which only BW's door camera records give: Gen5BuildingAnim)
     self.yaw = -rad(tonumber(scripted.yaw) or 0)
     self.x, self.y, self.z = tx - sin(self.yaw) * cos(e) * d, ty + sin(e) * d, tz + cos(self.yaw) * cos(e) * d
@@ -408,7 +411,13 @@ function Gen4View:follow(x, z, facing, baseY)
     if surface then
       self.yaw = -rad(surface.yaw or 0)
       e = rad((self.fieldPitch or 60) - (surface.pitch or 0))
+      if surface.distance then d = surface.distance * (ortho and 1 or max(self.zoom or 1, 1)) end -- bwsf1: Celestial Tower's stairs
       horizontal = cos(e) * d
+      -- (a rail's camera may look past the player: Gen5RailCamera) -- bwsf1
+      if surface.ox then
+        x, z, baseY = x + surface.ox, z + surface.oz, baseY + surface.oy
+        self.targetX, self.targetZ = x, z
+      end
     end
     self.x = x - sin(self.yaw) * horizontal
     self.z = z + cos(self.yaw) * horizontal
@@ -596,6 +605,13 @@ end
 -- The field camera is exempt: the cartridge's own frame is the world facing,
 -- whatever a tilt rung, a script's or the Distortion World's yaw does.
 function Gen4View:worldToScreen(dir, wx, wz)
+  -- (the tower's turning view shows people the side it sees: the eye is at
+  -- +yaw of them, by quarter turns) -- bwsf1
+  local turned = Gen4View.surfaceAngles
+  if self.mode == "field3d" and turned and (turned.stairs or turned.turns) and CLOCK_INDEX[dir] then
+    local quarters = math.floor((turned.yaw or 0) / 90 + 0.5) % 4
+    return CLOCKWISE[((CLOCK_INDEX[dir] - 1 + quarters) % 4) + 1]
+  end
   if self.mode == "field3d" then return dir end
   if not CLOCK_INDEX[dir] then return dir end
   local bearing = self.yaw or 0
@@ -689,6 +705,10 @@ function Gen4View:effectiveFovY(vh)
   if scripted and tonumber(scripted.halfFov) then return 2 * scripted.halfFov end
   local cfg = self.config
   local d = cfg and tonumber(cfg.distance)
+  -- (a rail's camera leaves the zone's distance behind, not its lens:
+  -- Gen5RailCamera.lens) -- bwsf2
+  local turned = Gen4View.surfaceAngles
+  if self.mode == "field3d" and turned and turned.lens then d = turned.lens end
   if self.mode == "field3d" and d and d > 1e-6 then
     -- In LOGICAL rows (`pixelScale` is the 3D RES supersample, set by
     -- `Gen4Ground:drawFree`), and narrowed by zooming in: a lens zoom keeps

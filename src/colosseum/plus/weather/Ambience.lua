@@ -525,6 +525,8 @@ function M.drawHaze(A, d, rx, rz)
   local H = M.HAZE
   local lr, lg, lb = math.min(1, amb[1] + sun[4] * 0.8), math.min(1, amb[2] + sun[5] * 0.8), math.min(1, amb[3] + sun[6] * 0.8)
   local hr, hg, hb = H[1] * lr, H[2] * lg, H[3] * lb
+  local S3 = require("src.colosseum.plus.fx.SandSheet3") -- cpfxp3: painted once, by distance, over the finished picture (flat layers)
+  if S3.on() then S3.put(s, 0, d.wind.x * rx + d.wind.z * rz, d.wind.x, d.wind.z, hr, hg, hb); M.stats.overlay = M.stats.overlay + 1; return 0 end -- cpfxp3
   g.push("all")
   g.setShader()
   g.setDepthMode("always", false)

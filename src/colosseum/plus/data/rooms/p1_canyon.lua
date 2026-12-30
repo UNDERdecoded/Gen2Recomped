@@ -18,6 +18,7 @@ return {
   id = "plus:p1_canyon",
   base = "M1_houseA_1F",
   title = "THE CANYON ROAD",
+  music = "road", -- cpprofix1: the + roads' song (the world map's, worldmap/WorldMap.MUSIC; prologue/Prologue.roomMusic)
   entries = { { 0, 10, 236, 180 } },
   ground = {
     seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)

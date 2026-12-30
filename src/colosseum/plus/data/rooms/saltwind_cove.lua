@@ -209,7 +209,7 @@ return {
     { id = "rope_a", piece = "original2.rope_coil", x = 100, y = 0, z = -76, f = 0 },
     { id = "anchor", piece = "original2.anchor", x = -190, y = 0, z = -70, f = 0 },
     { id = "mailbox", piece = "original2.mailbox_post", x = 150, y = 0, z = 60, f = 0 },
-    { id = "awning_store", piece = "original2.canvas_awning", x = 50, y = 0, z = 0, f = 0, scale = 0.8 },
+    { id = "awning_store", piece = "original2.canvas_awning", x = 28, y = 0, z = -6, f = 0, scale = 0.8 }, -- cpdoor1: over the shop's window (was x 50, z 0: 12..16 u high right across the doorway)
     { id = "tank_tower", piece = "original2.roof_tank", x = 165, y = 88, z = -40, f = 0, scale = 0.8 },
     { id = "crates_a", piece = "pyrite.crate_pair", x = -100, y = 0, z = -74, f = 0 },
     { id = "barrels_a", piece = "pyrite.barrel_group", x = 140, y = 0, z = -74, f = 0 },
@@ -230,7 +230,7 @@ return {
     { id = "p2_s5", piece = "mt_battle.bush_a", x = 14, y = 0, z = 142, f = 0 }, -- polish2
     { id = "p2_s6", piece = "mt_battle.fern_cluster_a", x = 142, y = 0, z = 112, f = 0, coll = "none" }, -- polish2
     { id = "p2_s7", piece = "original2.produce_crates", x = 98, y = 0, z = -14, f = 0 }, -- polish2
-    { id = "p2_s8", piece = "outskirt.crate_weathered_a", x = -86, y = 0, z = -16, f = 10 }, -- polish2
+    { id = "p2_s8", piece = "outskirt.crate_weathered_a", x = -56, y = 0, z = -46, f = 10 }, -- polish2 -- townfit4: was -86,-16: it stood across the rest house's front; now in the gap behind
     { id = "p1_dg0", piece = "original3.dry_grass", x = -212, y = 0, z = 190, f = 0, coll = "none" }, -- polish1: dune grass
     { id = "p1_dg1", piece = "original3.dry_grass", x = -196, y = 0, z = 200, f = 0, coll = "none" }, -- polish1: dune grass
     { id = "p1_dg2", piece = "original3.dry_grass", x = 206, y = 0, z = 185, f = 0, coll = "none" }, -- polish1: dune grass

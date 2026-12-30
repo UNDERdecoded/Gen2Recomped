@@ -94,6 +94,109 @@ function FsIo.isDir(path)
   return ok == true or ok == 0
 end
 
+-- suite1: portable stand-ins for the `mkdir -p` / `rm -rf` / `test -f` /
+-- os.tmpname shell-outs the suites used.  cmd.exe has no -p flag ("Error
+-- occurred while processing: -p."), no rm, no test; and os.tmpname on
+-- Windows is "\sXX." -- a name in the ROOT of the current drive.  -- suite1
+local function native(path)
+  if FsIo.isWindows then return (tostring(path):gsub("/", "\\")) end
+  return tostring(path)
+end
+
+-- true when path opens as a non-empty file, or is an empty file (not a dir)
+function FsIo.isFile(path)
+  local handle = io.open(path, "rb")
+  if not handle then return false end
+  local probe = handle:read(1)
+  handle:close()
+  if probe ~= nil then return true end
+  return not FsIo.isDir(path)
+end
+
+-- a fresh unique base path (no file left behind) in the temp directory
+local tmpSerial = 0
+function FsIo.tmpBase(tag)
+  local unique = os.tmpname()
+  os.remove(unique)
+  if FsIo.isWindows then
+    tmpSerial = tmpSerial + 1
+    local dir = (os.getenv("TEMP") or os.getenv("TMP") or "."):gsub("\\", "/")
+    local leaf = unique:gsub("[\\/:%.]", "")
+    return ("%s/%s%s-%d-%d"):format(dir, tag or "lt", leaf, os.time(), tmpSerial)
+  end
+  return unique
+end
+
+-- mkdir -p for every path given
+function FsIo.mkdirP(...)
+  for i = 1, select("#", ...) do
+    local path = select(i, ...)
+    if FsIo.isWindows then
+      -- cmd's mkdir makes the intermediate folders itself (extensions on)
+      if not FsIo.isDir(path) then os.execute('mkdir "' .. native(path) .. '" 2>nul') end
+    else
+      os.execute("mkdir -p " .. quote(path))
+    end
+  end
+end
+
+-- rm -rf for every path given (file or directory).  Refuses short paths and
+-- drive roots so a bad concatenation can never wipe a whole drive.
+function FsIo.rmRf(...)
+  for i = 1, select("#", ...) do
+    local path = tostring(select(i, ...))
+    local bare = path:gsub("[\\/]+$", "")
+    if #bare >= 6 and not bare:match("^%a:$") then
+      if not os.remove(path) then
+        if FsIo.isWindows then
+          os.execute('rmdir /s /q "' .. native(bare) .. '" 2>nul')
+        else
+          os.execute("rm -rf " .. quote(bare))
+        end
+      end
+    end
+  end
+end
+
+-- suite1: luaFilesUnder(dir) as "dir/..." paths relative to the working
+-- directory (`find dir -name '*.lua'` spelling; cmd's dir /s is absolute)
+local cwdCache
+function FsIo.relLuaFiles(dir)
+  local files = FsIo.luaFilesUnder(dir)
+  if not FsIo.isWindows then
+    for i, p in ipairs(files) do files[i] = p:gsub("^%./", "") end
+    return files
+  end
+  if not cwdCache then
+    cwdCache = (shellLines("cd")[1] or ""):gsub("\\", "/"):gsub("/$", "")
+  end
+  local prefix = cwdCache:lower() .. "/"
+  for i, p in ipairs(files) do
+    if p:sub(1, #prefix):lower() == prefix then files[i] = p:sub(#prefix + 1) end
+  end
+  return files
+end
+
+-- suite1: true when a suite that needs a ROM-imported dataset has none: no
+-- POKEPORT_DATA_DIR and no developer data/generated (git-ignored, built by an
+-- import).  A SET but broken POKEPORT_DATA_DIR is NOT "missing" -- that must
+-- still fail.
+function FsIo.datasetMissing()
+  if os.getenv("POKEPORT_DATA_DIR") then return false end
+  local f = io.open("data/generated/constants.lua", "r")
+  if f then f:close() return false end
+  return true
+end
+
+-- rmdir (empty directories only), silent when it is not one
+function FsIo.rmdir(path)
+  if FsIo.isWindows then
+    os.execute('rmdir "' .. native(path) .. '" 2>nul')
+  else
+    os.execute("rmdir " .. quote(path) .. " 2>/dev/null")
+  end
+end
+
 function FsIo.new(rootDir)
   local base = rootDir or "."
 

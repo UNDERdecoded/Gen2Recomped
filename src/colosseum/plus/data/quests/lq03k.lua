@@ -7,7 +7,8 @@
 -- can) - the hook is empty, a SNAGEM tag hangs on it -> the SNAGEM LOOKOUT watching the road (a battle) -> back to DORRIT:
 -- the YARD KEY. Road content in ROAD units (x across, z along R4), joined at load (`roadAdds`). MIGRATION: a save already
 -- in the depot (LQ03's keep flags) has the key without this quest.
-local GATE = { all = { { discFlag = 1101 }, { badges = 3 } } }
+local FIRST = { any = { { flag = "lq18.done" }, { flag = "lq03.asked" }, { flag = "lq03k.asked" }, { credits = true } } } -- cpcred1 (Mew / Mewtwo first: see lq01.lua)
+local GATE = { all = { { discFlag = 1101 }, { badges = 3 }, FIRST } } -- cpcred1: + FIRST
 local KEPT = { all = { { flag = "lq03.asked", is = false }, { flag = "lq03.car", is = false }, { flag = "lq03.done", is = false } } }
 return {
   kind = "quest",

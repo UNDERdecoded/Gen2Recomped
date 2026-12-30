@@ -946,6 +946,7 @@ function M.update(st, dt)
   end
   -- the flakes (in world space round the eye)
   pcall(M.stepFlakes, S, f, dt)
+  pcall(require("src.colosseum.plus.ice.AerieFrame").update, st, f, dt, lx, lz) -- cpaerie2b: THE AERIE II's framing zone at the tether (the whole hull in the foot camera; ice/AerieFrame)
   M.cur = { st = st, k = k, blz = S.blz, lake = L and L.id or nil, lz = lz, lx = lx, sched = rec }
 end
 

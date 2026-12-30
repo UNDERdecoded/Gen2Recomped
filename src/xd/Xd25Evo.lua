@@ -187,6 +187,38 @@ function M.newScene(f, m, target, onDone)
   return s
 end
 
+-- xdpost7: THE KNOCKOUT STALL. FieldEvents' room fade (ev.phase "out" / "in", moved by the field update's updateFade) makes
+-- pressA do nothing; Evo30.hookField's update skips the field update while the scene runs, so a fade still pending when the
+-- won battle ends (the knockout reception's link into the colosseum: its fade was open under the battle) stayed pending and
+-- the scene's 50202 line could never be closed (kit runs p4d / p6b / p7a: the scene at its last line for 15+ minutes, the
+-- next knockout battle never started). The pending fade is held while the evolutions run and handed back after them (the
+-- game's own order: the evolution check runs at the battle's end, 0x80208DAC, before the field moves on). XD25PHASE=0: off.
+M.HOLD_PHASE = os.getenv("XD25PHASE") ~= "0"
+function M.holdPhase(f)
+  local ev = f and f.events
+  local sc = f and f.scripts
+  -- xdpost7: the script's screen fade (FieldCutscene fadeA, drawn over the 3D pass by Field:draw) is the game's one global
+  -- fade, which the evolution module drives itself (Xd30Evo's fades 0x801A7854 / 0x801A7AA4): the knockout reception had
+  -- faded to black before battle 1, so the whole scene (stage, POKeMON, rays) was drawn under black - only the lines showed
+  local cut = sc and sc.cut
+  local cutA = cut and (cut.fadeA or 0) > 0
+  if not (M.HOLD_PHASE and ev and (ev.phase or cutA)) or f._xd25phase then return nil end
+  f._xd25phase = { phase = ev.phase, fade = ev.fade }
+  if ev.phase then ev.phase, ev.fade = nil, 0 end
+  if cutA then f._xd25phase.cut, f._xd25phase.cutA = cut, cut.fadeA; cut.fadeA = 0 end
+  M.stats.held = (M.stats.held or 0) + 1
+  if sc and sc.log then pcall(sc.log, sc, ("xd25 evolution: the pending room fade (%s) / screen fade (%s) held until the evolutions end"):format(tostring(f._xd25phase.phase), tostring(f._xd25phase.cutA))) end
+  return f._xd25phase
+end
+function M.restorePhase(f)
+  local h = f and f._xd25phase
+  if not h then return end
+  f._xd25phase = nil
+  if h.cut and (h.cut.fadeA or 0) == 0 then h.cut.fadeA = h.cutA end -- xdpost7: the script's fade back (black after the scene's own close fade to black, as in the game)
+  local ev = f.events
+  if h.phase and ev and ev.phase == nil then ev.phase, ev.fade = h.phase, h.fade end
+end
+
 -- run the evolutions of the slots in order, then done()
 function M.runQueue(f, party, slots, bag, done)
   local E = require("src.colosseum.field.Evo30")
@@ -196,7 +228,7 @@ function M.runQueue(f, party, slots, bag, done)
   local function nextOne()
     k = k + 1
     local i = slots[k]
-    if not i then f.evo30 = nil; done(); return end
+    if not i then f.evo30 = nil; M.restorePhase(f); done(); return end -- xdpost7: the held fade back
     local m = party[i]
     local hold = 0
     pcall(function() hold = require("src.colosseum.field.Items26").holdEffect(f.cache, m.item or 0) end)
@@ -207,6 +239,7 @@ function M.runQueue(f, party, slots, bag, done)
     M.stats.found = M.stats.found + 1
     local sc = f.scripts
     if sc and sc.log then pcall(sc.log, sc, ("xd25 evolution: %s -> %s"):format(tostring(m.name), M.speciesName(f, target))) end
+    M.holdPhase(f) -- xdpost7: a pending room fade would block the scene's lines (see M.HOLD_PHASE)
     E.hookField(f)
     local s = M.newScene(f, m, target, function() nextOne() end)
     f.evo30 = s
@@ -283,7 +316,7 @@ function M.install(XS)
         if st then st.dirty = true end
         done(result)
       end)
-      if not ok then f.evo30 = nil; done(result) end
+      if not ok then f.evo30 = nil; M.restorePhase(f); done(result) end -- xdpost7: restorePhase
     end
     return oStart(scripts, id, wrapped)
   end

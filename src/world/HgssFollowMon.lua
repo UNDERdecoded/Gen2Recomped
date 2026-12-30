@@ -202,6 +202,38 @@ local function hiddenNow(game, ow)
   return save.onBike or (ow.player and ow.player.surfing) or st.inhibit or st.recalled
 end
 
+-- hgfollow1: A SCENE THAT ENDS WITH THE FOLLOWER STILL PAUSED MUST NOT LEAVE
+-- IT FROZEN. The cutscene idiom (~250 scripts) is `ToggleFollowingPokemonMovement 0
+-- ... ApplyMovement ... ToggleFollowingPokemonMovement 1` -- 1 is
+-- MapObject_PauseMovement (scrcmd_c.c:4492) -- and the pause is lifted by
+-- ReleaseAll (MapObjectManager_UnpauseAllMovement), by the start menu, and by
+-- anything that tears the field down: a battle's return restores every object
+-- from the save with MAPOBJECTFLAG_MOVEMENT_PAUSED cleared (map_object.c
+-- sub_0205E934). Many scenes end with no ReleaseAll at all because a battle
+-- came between (the Dark Cave rival, scr_seq_0007: Toggle 1, TrainerBattle,
+-- End); this port's field survives the battle, so the pause stood until the
+-- next map load ("frozen until I go into a building"). Once no script is
+-- running, no scripted walk is queued and no warp is under way, nothing can
+-- still want it paused: lift it here, like gen3UnfreezeObjects (#405).
+function F.sceneOver(ow)
+  local runner = ow and ow.runner
+  if runner and runner.isRunning and runner:isRunning() then return false end
+  if ow.scriptMoves and #ow.scriptMoves > 0 then return false end
+  if ow.transitioning then return false end
+  return true
+end
+
+function F.releaseAfterScene(game, ow, npc)
+  local st = state(game.save or {})
+  if not (st.paused or (npc and npc.gen4Paused)) then return false end
+  if not F.sceneOver(ow) then return false end
+  st.paused = nil
+  -- a lone `Lock obj_partner_poke` the scene never released (ow.gen4Lock is a
+  -- LockAll's and stands until its ReleaseAll)
+  if npc and not ow.gen4Lock then npc.gen4Paused = nil end
+  return true
+end
+
 -- a different lead (a faint, a switch, an evolution) swaps the picture in place
 local function refreshLead(game, ow, npc)
   local mon = F.lead(game.save)
@@ -234,6 +266,7 @@ function F.update(game, ow)
   if (ow.hgssFollowTick or 0) % 30 == 0 then npc = refreshLead(game, ow, npc) end
   ow.hgssFollowTick = (ow.hgssFollowTick or 0) + 1
   if not npc then return end
+  F.releaseAfterScene(game, ow, npc)   -- hgfollow1
 
   F.tickTalk(game, ow, npc)
 

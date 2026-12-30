@@ -268,9 +268,11 @@ function M.buildNodes(st, f)
     end
   end
   M.stats.nodes = #M.nodes
+  do local okDN, DN = pcall(require, "src.colosseum.plus.outpost.DecorNodes1"); if okDN and DN.ON then local okB, eB = pcall(DN.build, M, st, f); if not okB then M.lastError = "decor nodes " .. tostring(eB) end end end -- cpres1: the road's own rocks / trees / shrubs are nodes too (outpost/DecorNodes1)
 end
 
 function M.showNode(n, spent)
+  if n.dec then local DN = package.loaded["src.colosseum.plus.outpost.DecorNodes1"]; if DN and DN.show(M, n, spent) then return end end -- cpres1: a decor node (outpost/DecorNodes1)
   n.spent = spent
   if n.actor then n.actor.hidden = spent and "outpost" or nil; n.actor.obHide = spent end
   if n.mark then n.mark.hidden = spent and "outpost" or nil; n.mark.obHide = spent end -- build3: the ribbon goes with the tree
@@ -283,7 +285,9 @@ function M.datum(st, base)
   if not (st and base) then return 0 end
   st.obDatum = st.obDatum or {}
   local k = base.x .. "," .. base.z
-  if not st.obDatum[k] then local wx, wz = st.frame:toWorld(base.x, base.z); st.obDatum[k] = st.coll:sample(wx, wz) or 0 end
+  if not st.obDatum[k] then local wx, wz = st.frame:toWorld(base.x, base.z); st.obDatum[k] = st.coll:sample(wx, wz) or 0
+    do local okS, Seat = pcall(require, "src.colosseum.plus.outpost.OutpostSeat1"); if okS and Seat.ON and type(base.pieces) == "table" then local okY, y = pcall(Seat.seat, base, function(lx, lz) local x2, z2 = st.frame:toWorld(lx, lz); return st.coll:sample(x2, z2) end, st.obDatum[k], base.seatDx, base.seatDz); if okY and y then st.obDatum[k] = y end end end -- cpres1: the datum seats the base's lowest storey on the land (not the centre's height alone: bases floated over cliffs / rises; outpost/OutpostSeat1)
+  end
   return st.obDatum[k]
 end
 
@@ -301,6 +305,8 @@ local function liftAt(base, p, bd)
   end
   return best
 end
+M.liftAt = liftAt -- obuild2 (OutpostPlace.snapLevel)
+M.SEAT2 = true    -- obuild2: a placed piece's p.seatY (its level above the datum, OutpostPlace.SNAP2) seats it (false = the land, as before)
 
 -- build12 (BUILD-9's after-run: Wes rose only 4.6 u on a stair flight): a placement-mode flight sits at the land under its
 -- MIDDLE, so on land falling toward its foot the bottom step floated above the ground - higher than a step - and
@@ -323,7 +329,8 @@ function M.spawnPiece(st, f, base, p)
   if not bd then return nil end
   if bd.game then local B13 = require("src.colosseum.plus.outpost.OutpostB13"); if not B13.available(f, bd) then return nil end; pcall(B13.measure, f, bd) end -- build13: a game prop: hidden when its model is missing, real bounds first
   local a = placeActor(st, f, bd.piece, p.x, p.z, (p.r or 0) * 90, bd.scale or 1, liftAt(base, p, bd))
-  if a and not p.dy and bd.walk == "ramp" and M.RAMP_FOOT12 and liftAt(base, p, bd) == 0 then a.y = M.rampFootY(st, p, bd, a.y) end -- build12: a stair flight's foot meets the land
+  if a and p.seatY and not p.dy and M.SEAT2 then a.y = M.datum(st, base) + p.seatY + liftAt(base, p, bd); M.stats.seat2 = (M.stats.seat2 or 0) + 1 -- obuild2: a snapped piece stands at its neighbours' level (OutpostPlace.SNAP2), not the land at its middle
+  elseif a and not p.dy and bd.walk == "ramp" and M.RAMP_FOOT12 and liftAt(base, p, bd) == 0 then a.y = M.rampFootY(st, p, bd, a.y) end -- build12: a stair flight's foot meets the land
   local rec = { p = p, bd = bd, actor = a, circles = {} }
   if a then rec.x, rec.y, rec.z = a.x, a.y, a.z end
   -- the piece model (doc 43.10): a free transform (lift, 3-axis turn, size per axis) -> its own world matrix; a colour /
@@ -375,6 +382,7 @@ function M.spawnPiece(st, f, base, p)
     rec.entry = { id = "ob_piece_" .. p.n, x = a.x, z = a.z, y = a.y, uxHint = { icon = icon, y = (bd.h or 14) + 6 }, piece = rec }
     rec.entry.canA = function() return M.target == rec.entry end
   end
+  if a and bd.statue then pcall(function() require("src.colosseum.plus.statue.StatueDecor").attach(st, f, rec) end) end -- cpstat2: the POKeMON statue on a placed pedestal (plus/statue/StatueDecor)
   M.pieces[p.n] = rec
   M.stats.pieces = M.stats.pieces + 1
   return rec
@@ -385,6 +393,7 @@ function M.removePiece(st, n)
   if not rec then return end
   dropActor(st, rec.actor)
   if rec.leaf then dropActor(st, rec.leaf) end -- build4: the door's leaf
+  if rec.statue then dropActor(st, rec.statue) end -- cpstat2: the pedestal's statue
   pcall(function() require("src.colosseum.plus.outpost.OutpostChunks").markAt(rec.p.x, rec.p.z) end)
   for _, c in ipairs(rec.circles) do parkCircle(c) end
   pcall(function() require("src.colosseum.plus.outpost.OutpostWalk").seat[n] = nil end) -- build7
@@ -627,6 +636,7 @@ function M.act(f, rec)
     else s:toast("The cooler hums. It is empty.", 3) end
     s.store.dirty = true
   elseif bd.act == "sign" then s:toast("OUTPOST - " .. tostring(M.st.segDef.title or M.roomName(M.st)):upper(), 3)
+  elseif bd.act == "statue" then return require("src.colosseum.plus.statue.StatueDecor").act(f, rec) -- cpstat2: the pedestal's plaque + the POKeMON choice
   elseif bd.act == "door" then return false end
   return true
 end
@@ -736,6 +746,7 @@ function M.tickFx(dt)
   M.fx = keep
 end
 
+M.MOUTH = 13.5 -- cpfxp3: the furnace's and the kiln's fire doors stand this far out of the middle, on the models' +z side (the fire burned at -9: at the back, inside the stone)
 -- machine / power effects spawned each frame (fire, smoke, sparks, splashes)
 function M.machineFx(dt)
   local o = M.state()
@@ -758,13 +769,24 @@ function M.machineFx(dt)
         return wx, rec.y + sy, wz
       end
       if mc.fx == "fire" then
-        local x, y, z = at((math.random() - 0.5) * 4, -9, 4)
-        M.fx[#M.fx + 1] = { kind = "puff", x = x, y = y, z = z, vy = 14, t = 0, life = 0.6, col = { 1, 0.55, 0.15 }, size = 4.5, add = true }
+        local new = require("src.colosseum.plus.fx.FieldFx").on() -- cpfxp3: the flames lick out of the MOUTH (they burned inside the stone, where nobody saw them)
+        local x, y, z = at((math.random() - 0.5) * 4, new and M.MOUTH or -9, new and 3 or 4) -- cpfxp3
+        M.fx[#M.fx + 1] = { kind = "puff", x = x, y = y, z = z, vy = new and 7 or 14, t = 0, life = 0.6, col = { 1, 0.55, 0.15 }, size = new and 2.3 or 4.5, add = true } -- cpfxp3
+        if new and math.random() < 0.3 then M.fx[#M.fx + 1] = { kind = "chip", x = x, y = y + 2, z = z, vx = (math.random() - 0.5) * 14, vy = 26 + math.random() * 16, vz = (math.random() - 0.5) * 14, t = 0, life = 0.55, col = { 1, 0.7, 0.3 }, size = 0.8, add = true } end -- cpfxp3: a spark
         local cx, cy, cz = at(0, 2, rec.bd.h + 2)
         M.fx[#M.fx + 1] = { kind = "puff", x = cx, y = cy, z = cz, vy = 16, vx = 3, t = 0, life = 2.2, col = { 0.35, 0.33, 0.32 }, size = 7, grow = 1.8 }
       elseif mc.fx == "water" then
         local x, y, z = at(-24 + (math.random() - 0.5) * 18, (math.random() - 0.5) * 6, 4 + math.random() * 18)
         M.fx[#M.fx + 1] = { kind = "chip", x = x, y = y, z = z, vx = (math.random() - 0.5) * 20, vy = 20, vz = (math.random() - 0.5) * 20, t = 0, life = 0.6, col = { 0.6, 0.8, 1 }, size = 2.6, add = true }
+        if require("src.colosseum.plus.fx.FieldFx").on() then -- cpfxp3: more, smaller drops off the paddles and a breath of spray at the trough (one large drop at a time)
+          M.fx[#M.fx].size = 1.5
+          for _ = 1, 3 do
+            local x2, y2, z2 = at(-24 + (math.random() - 0.5) * 18, (math.random() - 0.5) * 6, 4 + math.random() * 18)
+            M.fx[#M.fx + 1] = { kind = "chip", x = x2, y = y2, z = z2, vx = (math.random() - 0.5) * 24, vy = 12 + math.random() * 16, vz = (math.random() - 0.5) * 24, t = 0, life = 0.55, col = { 0.6, 0.8, 1 }, size = 0.8 + math.random() * 0.7, add = true }
+          end
+          local x3, y3, z3 = at(-24 + (math.random() - 0.5) * 16, (math.random() - 0.5) * 6, 3)
+          M.fx[#M.fx + 1] = { kind = "puff", x = x3, y = y3, z = z3, vy = 5, t = 0, life = 0.9, col = { 0.85, 0.93, 1 }, size = 6 }
+        end -- cpfxp3
       elseif mc.fx == "spark" then
         for _, sgn in ipairs({ -1, 1 }) do
           local x, y, z = at(-9, sgn * 4, 17)
@@ -795,7 +817,8 @@ function M.tick(session, f, dt)
   local st = M.road(f)
   if st ~= M.st then
     M.reset()
-    if st and (M.buildable(st) or (D.NODE_ROOMS and D.NODE_ROOMS[M.roomName(st) or ""])) and st.decor then -- build3: + gather-only roads (R13)
+    local DNw = package.loaded["src.colosseum.plus.outpost.DecorNodes1"] or select(2, pcall(require, "src.colosseum.plus.outpost.DecorNodes1")) -- cpres1: every land road grows decor nodes
+    if st and (M.buildable(st) or (D.NODE_ROOMS and D.NODE_ROOMS[M.roomName(st) or ""]) or (type(DNw) == "table" and DNw.wants(st))) and st.decor then -- build3: + gather-only roads (R13)
       M.st = st
       local ok, err = pcall(function() M.buildNodes(st, f); M.buildBase(st, f) end)
       if not ok then M.stats.errors = M.stats.errors + 1; M.lastError = tostring(err); log("build: " .. tostring(err)) end
@@ -817,6 +840,7 @@ function M.tick(session, f, dt)
     local o, now = M.state(), M.now()
     for _, n in ipairs(M.nodes) do if n.spent then local _, sp = S.nodeState(o, n.id, n.kind, now); if not sp then M.showNode(n, false) end end end
   end
+  do local DN = package.loaded["src.colosseum.plus.outpost.DecorNodes1"]; if DN then local okT, eT = pcall(DN.tick, M, f, dt); if not okT then M.lastError = "decor nodes " .. tostring(eT) end end end -- cpres1: worked decor pieces shake / shrink (outpost/DecorNodes1)
   local oN, nowN = M.state(), M.now()
   for _, n in ipairs(M.nodes) do
     if n.actor then
@@ -837,8 +861,14 @@ function M.tick(session, f, dt)
       local k = max(0, n.shake or 0) / 0.35
       local sy, sxz = n.sc * (1 - 0.22 * k), n.sc * (1 + 0.12 * k)
       local a = n.actor
-      local W0 = S.matrix({ sx = sxz, sy = sy, sz = sxz }, n.x + sx, n.baseY or a.y, n.z, a.facing or 0)
-      a.world = function() return W0 end
+      -- droid602: a node at rest keeps its matrix (four tables a node a frame were made: 88 KB a frame on ROAD R1)
+      local k6, x6, y6, r6 = n.w602, n.x + sx, n.baseY or a.y, a.facing or 0
+      if not (k6 and k6[1] == sxz and k6[2] == sy and k6[3] == x6 and k6[4] == y6 and k6[5] == n.z and k6[6] == r6) then
+        local W0 = S.matrix({ sx = sxz, sy = sy, sz = sxz }, x6, y6, n.z, r6)
+        k6 = { sxz, sy, x6, y6, n.z, r6, function() return W0 end }
+        n.w602 = k6
+      end
+      a.world = k6[7]
       if n.mark then n.mark.world = a.world; n.mark.hidden = n.mark.obHide and "outpost" or nil end -- build3: the ribbon shrinks / shakes with its tree
       n.scale = n.sc
     end
@@ -905,7 +935,9 @@ function M.draw3d(st, f, vp, view, opts)
       elseif id == "radio" and rec.radio then local x, y, z = at(0, -3, 10.2); F.billboard(vp, x, y, z, 3, 1, 0.7, 0.3, 0.9, true) end
     end
   end
-  for _, e in ipairs(M.fx) do
+  local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: machines' fire, smoke, sparks, drops, dust, hits: real pictures, one draw (each was a dot with its own draw)
+  if FX9.on() then FX9.list(M.fx) end -- cpfxp2
+  for _, e in ipairs(FX9.on() and FX9.NONE or M.fx) do -- cpfxp2 (was ipairs(M.fx))
     if e.kind == "chip" or e.kind == "puff" then
       local k = e.t / e.life
       local a = (e.kind == "puff") and (1 - k) * 0.8 or (1 - k)
@@ -981,7 +1013,7 @@ function M.draw(session)
   G.pop()
   do local V = package.loaded["src.colosseum.plus.outpost.OutpostVisit"]; if V then local okV, eV = pcall(V.draw, f, L, sc); if not okV then M.lastError = "visit " .. tostring(eV) end end end -- build5: the visited bases' markers + window
   local Menu = require("src.colosseum.plus.outpost.OutpostMenu")
-  do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then local okE, eE = pcall(Ed3.draw, f, L, sc); if not okE then M.lastError = "editor " .. tostring(eE) end; pcall(M.drawPopups, f, L, sc); do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then pcall(K.draw, f, L, sc) end end; return end end -- build3: the editor's own HUD -- build5: + the on-screen keyboard
+  do local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]; if Ed3 and Ed3.active() then local okE, eE = pcall(Ed3.draw, f, L, sc); if not okE then M.lastError = "editor " .. tostring(eE) end; pcall(M.drawPopups, f, L, sc); pcall(require("src.colosseum.plus.outpost.OutpostMade1").draw, f, L, sc); do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then pcall(K.draw, f, L, sc) end end; return end end -- build3: the editor's own HUD -- build5: + the on-screen keyboard -- cpopux1: + the BUILT toasts
   local hudMenu = require("src.colosseum.plus.ux.HudBlock").up(f) -- hud2: a full-screen menu (the BACK pause menu, bag, shop, + panels) is up
   if hudMenu then Menu.chipRect = nil else pcall(Menu.drawChip, f, L, sc) end -- hud2
   do -- build2: the tool / POKeMON chips, USE / THROW, the XP / level / mission popups
@@ -998,6 +1030,7 @@ function M.draw(session)
   local Pl = package.loaded["src.colosseum.plus.outpost.OutpostPlace"]
   if Pl and Pl.active() then local ok, err = pcall(Pl.draw, f, L, sc); if not ok then M.lastError = tostring(err) end end
   if Menu.isOpen() then local ok, err = pcall(Menu.draw, f, L, sc); if not ok then M.lastError = tostring(err) end end
+  pcall(require("src.colosseum.plus.outpost.OutpostMade1").draw, f, L, sc) -- cpopux1: the MADE / BUILT toasts, over the menu
 end
 
 -- build2: the popups (OutpostProgress.popups): "+n XP" over Wes's head, LEVEL UP and MISSION COMPLETE banners
@@ -1209,6 +1242,7 @@ function M.tick3(f, dt)
   if st then local okC, eC = pcall(function() require("src.colosseum.plus.outpost.OutpostClear").apply(st, base) end); if not okC then M.lastError = "clear " .. tostring(eC) end end -- build7: a claim clears its plot's grass / shrubs (outpost/OutpostClear)
   local Ed3 = package.loaded["src.colosseum.plus.outpost.OutpostEditor"]
   if Ed3 and Ed3.active() then Ed3.tick(f, dt) end
+  pcall(function() require("src.colosseum.plus.outpost.OutpostMade1").tick(dt); require("src.colosseum.plus.outpost.OutpostMenu").tick(f, dt) end) -- cpopux1: the MADE toasts; the menu's trigger tabs + still camera
   -- the menus / editor take letter keys (the search box, WASD, hotkeys): the online layer's L / Y / T shortcuts wait
   -- (ColoOnline.fieldFree's f._plusTyping seam)
   do

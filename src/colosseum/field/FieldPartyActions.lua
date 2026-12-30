@@ -271,11 +271,12 @@ function PA.install(B)
       local lw = ui:textWidth(1, lab) or (#lab * 9)
       ui:text(1, value, e.x + lw + (PA.AFTER_GAP or 10), e.y + (e.h - th) / 2, { color = PA.WHITE, shadow = PA.SHADOW }) -- uifx1: Dolphin "OT/WES", "ID No.08447" (no gap)
     end
-    after(11201, names and names.player)
+    local otName, otId = require("src.colosseum.PlayerName").trainer(m, names and names.player) -- myname2: a traded POKeMON's own trainer
+    after(11201, otName or names and names.player)
     local okC, Card = pcall(require, "src.colosseum.field.FieldCard")
     if okC and Card then
       local okc, c = pcall(Card.get, self.f)
-      if okc and c then after(11202, c:idText()) end
+      if okc and c then after(11202, otName and (otId or "?????") or c:idText()) end
     end
     if PA.extra then PA.extra(self, W, ui, u, put, m, L, vb) end -- round 15: type, ability, nature, EXP
     g.setColor(1, 1, 1, 1)

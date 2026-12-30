@@ -92,14 +92,43 @@ function M.hit(t, px, py, pz, r)
   return nil
 end
 
+-- pt_c4 (PLAYTEST-C4, 2026-12-28): THE PINCH. M2_cave_1F_2 (Pyrite cave, MIROR B.'s stage): after battle 164 the
+-- disc's own fn 21 places Wes ON the stage (native 59 (0, 100, 1.47, 9.75, -51.0), facing the ramp) and Rui behind
+-- him; the stage's only way down is a ramp whose mouth is 7.64 u wide between two flagged vertical corner edges
+-- (collision object 3: (-2.33, -42.42) and (5.31, -42.48)). With radius 4.0 both corners push Wes back (net -z, the
+-- sideways parts cancel) and he stops at z -43.6 for ever: PLUSLE (row 8 fn 9, 1045) and the way out (fn 12, 1046)
+-- were unreachable - a story soft-lock. The character step's radius is the row's +0x18 (0x8018E9B4 -> 0x8018F5E4),
+-- or 3.0 without a row (sda2 -0x5EB4); the game's own story needs Wes through this 7.64 u mouth, so a body pinched
+-- between walls pushing in OPPOSITE directions is re-solved with a smaller radius (down to PINCH_MIN, never below
+-- the game's 3.0): only gaps between 2 x PINCH_MIN and 2 x radius change; a single wall, a corner or a doorway face
+-- keeps the full radius.
+M.PINCH_C4 = true      -- pt_c4: switch
+M.PINCH_MIN = 3.75     -- pt_c4: the smallest radius a pinch may use (gaps >= 7.5 u pass)
+M.PINCH_STEP = 0.0625  -- pt_c4
+M.stats.pinch, M.stats.pinchFit = 0, 0 -- pt_c4
+
 function M.install(FC, candidates)
   if FC._walls58 then return end
   FC._walls58 = true
   local old = FC.pushWalls
   M.oldPush = old
   local cand = {}
-  FC.pushWalls = function(self, x, y, z, r, h, slots)
+  local push58 -- pt_c4: the push below as a function of the radius (returns x, z, hits, pinched)
+  FC.pushWalls = function(self, x, y, z, r, h, slots) -- pt_c4: the pinch wrapper
     if not M.ENABLED or self.walls58 == false or not candidates then return old(self, x, y, z, r, h, slots) end
+    local ox, oz, hits, pinched = push58(self, x, y, z, r, h, slots)
+    if not (pinched and M.PINCH_C4) then return ox, oz, hits end
+    M.stats.pinch = M.stats.pinch + 1
+    local rr = r - M.PINCH_STEP
+    while rr >= M.PINCH_MIN - 1e-9 do
+      local px, pz, ph, pp = push58(self, x, y, z, rr, h, slots)
+      if not pp then M.stats.pinchFit = M.stats.pinchFit + 1; return px, pz, ph end
+      rr = rr - M.PINCH_STEP
+    end
+    return ox, oz, hits
+  end
+  push58 = function(self, x, y, z, r, h, slots)
+    local dirs = {} -- pt_c4: horizontal push directions of this call
     M.stats.calls = M.stats.calls + 1
     self:_keys()
     slots = slots or { 2 }
@@ -133,6 +162,7 @@ function M.install(FC, candidates)
                     px, pz = px + nx * need, pz + nz * need
                     hits, moved = hits + 1, true
                     M.stats[kind] = M.stats[kind] + 1
+                    if #dirs < 16 then dirs[#dirs + 1] = { nx, nz } end -- pt_c4
                   end
                 elseif qy == "behind" then -- r59: hit returns nil, "behind" (the 2nd value; the stat never counted)
                   M.stats.behind = M.stats.behind + 1
@@ -145,7 +175,14 @@ function M.install(FC, candidates)
       end
       if not moved then break end
     end
-    return x, z, hits
+    local pinched = false -- pt_c4: two pushes in opposite directions (a gap narrower than the body)
+    for i = 1, #dirs - 1 do
+      for j = i + 1, #dirs do
+        if dirs[i][1] * dirs[j][1] + dirs[i][2] * dirs[j][2] < -0.7 then pinched = true; break end
+      end
+      if pinched then break end
+    end
+    return x, z, hits, pinched
   end
 end
 

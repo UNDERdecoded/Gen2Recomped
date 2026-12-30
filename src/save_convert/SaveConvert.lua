@@ -460,10 +460,60 @@ function SaveConvert.exportSav(saveTable, gameVersion)
     end
     return bytes
   end
-  local ok, bytes = pcall(codecFor(gameVersion).encode, saveTable, data, nil,
+  -- -- savexp3: a Gen 4 save written FROM SCRATCH (no imported cartridge image)
+  -- needs the field's map objects (Gen4Save.writeMapObjects): the map headers
+  -- and event lists are read for this export and not added to the shared
+  -- crosswalk (gen4_events is large; the launcher reads them off the cache)
+  if SaveConvert.SAVEXP3 ~= false and codecFor(gameVersion) == Gen4Save and type(saveTable.rawImport) ~= "string" then
+    local extra = {}
+    for _, name in ipairs({ "gen4_map_headers", "gen4_events" }) do
+      local path = "data/generated/" .. name .. ".lua"
+      extra[name] = loadCacheTable(gameVersion, path) or loadTable("data.generated." .. name, path) or nil
+    end
+    data = setmetatable(extra, { __index = data })
+  end
+  local ok, bytes, unwritable = pcall(codecFor(gameVersion).encode, saveTable, data, nil,
     gameVersion or saveTable.version)
   if not ok then return nil, "encode failed: " .. tostring(bytes) end
-  return bytes
+  if SaveConvert.SAVEXP2 == false then return bytes end -- savexp2: old single return
+  return bytes, nil, SaveConvert.leftOutInfo(unwritable, data) -- savexp2
+end
+
+-- -- savexp2: what an export could not put on the cartridge, for the export
+-- screen. Every codec's 2nd return names it (Gen 3/4/5 and now Gen 1/2 bags:
+-- { what = "item", id, count, reason }; Gen 4/5 also a Pokemon past a box's
+-- thirty slots as the mon itself) but exportSav dropped it, so a full pocket
+-- lost items with nothing said. -> nil, or { itemsLeftOut = { { id, name,
+-- count, reason } }, monsLeftOut = n, text = "..." }
+function SaveConvert.leftOutInfo(unwritable, data)
+  if type(unwritable) ~= "table" or #unwritable == 0 then return nil end
+  local items, mons = {}, 0
+  local defs = (data or {}).items or {}
+  for _, row in ipairs(unwritable) do
+    if type(row) == "table" and row.what == "item" then
+      local def = defs[row.id]
+      local name = type(def) == "table" and def.name or tostring(row.id)
+      items[#items + 1] = { id = row.id, name = tostring(name), count = tonumber(row.count), reason = row.reason }
+    elseif type(row) == "table" and row.what == nil and row.species then
+      mons = mons + 1
+    end
+  end
+  if #items == 0 and mons == 0 then return nil end
+  local parts = {}
+  for i, it in ipairs(items) do
+    if i > 6 then parts[#parts + 1] = ("and %d more"):format(#items - 6) break end
+    parts[#parts + 1] = it.count and ("%s x%d"):format(it.name, it.count) or it.name
+  end
+  local text = ""
+  if #items > 0 then
+    text = ("%d item%s did not fit in the cartridge's bag and stayed out: %s.")
+      :format(#items, #items == 1 and "" or "s", table.concat(parts, ", "))
+  end
+  if mons > 0 then
+    text = text .. (text ~= "" and " " or "")
+      .. ("%d Pokemon did not fit in the boxes and stayed out."):format(mons)
+  end
+  return { itemsLeftOut = items, monsLeftOut = mons, text = text }
 end
 
 return SaveConvert

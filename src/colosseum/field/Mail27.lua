@@ -95,7 +95,11 @@ function M.save(f)
   out[#out + 1] = "}, unread = {"
   for id, v in pairs(st.unread) do if v then out[#out + 1] = ("[%d]=true,"):format(id) end end
   out[#out + 1] = "} }\n"
-  return pcall(love.filesystem.write, M.SAVE_FILE, table.concat(out))
+  local text = table.concat(out)
+  -- droid602: through the field's save queue (its worker writes; 0.3 - 1.1 s on the main thread was measured on a busy disk when a mail arrived)
+  local SQ = package.loaded["src.colosseum.field.SaveQueue42"]
+  if SQ and SQ.active() then return SQ.deferred(function() return pcall(love.filesystem.write, M.SAVE_FILE, text) end) end
+  return pcall(love.filesystem.write, M.SAVE_FILE, text)
 end
 
 function M.has(st, id)

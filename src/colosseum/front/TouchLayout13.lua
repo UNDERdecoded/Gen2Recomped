@@ -22,7 +22,7 @@ local M = {}
 M.PATH = "colosseum_touch.lua"
 M.VERSION = 1
 M.PROFILES = { "colosseum", "plus" }
-M.PROFILE_NAMES = { colosseum = "POKEMON COLOSSEUM", plus = "COLOSSEUM+" }
+M.PROFILE_NAMES = { colosseum = "POKEMON COLOSSEUM", plus = "HEART OF ORRE" } -- cprename1: COLOSSEUM: HEART OF ORRE (profile id stays "plus")
 M.ORIENTATIONS = { "portrait", "landscape" }
 
 -- the controls, drawn in this order (front/Touch13 draws each one's art)

@@ -137,6 +137,12 @@ function X.run(ctx, entity, id, steps)
         entity.hopFrames = ticks * (a.tiles or 1) * count
         entity.hopTotal = entity.hopFrames
       end
+      -- on a map that is all rail the direction is the rail's (Gen5RailWalk) -- bwsf2
+      if ow.map and ow.map.def and ow.map.def.gen5NoGrid
+         and require("src.world.Gen5RailWalk").walk(ow, entity, a.dir, tiles, ticks,
+               function(t) setStep(entity, ow, t) return rateFor(entity, ow, t) end, nextStep) then
+        return
+      end
       ow:scriptMove(entity, a.dir, tiles, nextStep,
                     entity.g5DirLocked or nil, rateFor(entity, ow, ticks))
     elseif kind == "face" then

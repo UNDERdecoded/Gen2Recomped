@@ -66,7 +66,8 @@ function W.attach(actor, species, plan)
     if okC and Clips.job then
       local sit = h.gait.sit
       local okJ, job = pcall(Clips.job, actor.m, W.infoOf(actor, species), rig, code, actor.clipIx, actor.clip or nil,
-        { sitLift = sit and not sit.pitch and sit.lift or 0, noKeys = (sit and sit.pitch) and true or nil })
+        { sitLift = sit and not sit.pitch and sit.lift or 0, noKeys = (sit and sit.pitch) and true or nil,
+          stand = (rig.sitting or (sit and (sit.pitch or not sit.crouch)) or F.standPick(dex)) and true or nil, dex = dex }) -- fgait2; fgait3: + picked frames
       if okJ and job then h.clipJob = job end
     end
   end
@@ -76,12 +77,12 @@ function W.attach(actor, species, plan)
     local baseWorld = actor.world
     actor.world = function(self, ...)
       local g = h.gait
-      if not (g.mode == "land" and ((g.walk or 0) > 0.01 or (g.stand or 0) > 0.01)) then
+      if not (g.mode == "land" and ((g.walk or 0) > 0.01 or (g.stand or 0) > 0.01 or (g.v2 and (g.v2.w > 0.01 or (g.v2.pk or 0) > 0.01)))) then -- fgait2: + its settling steps
         if baseWorld then return baseWorld(self, ...) end
         return nil
       end
-      local dy, pitch, roll, yaw, sy, sxz, side = Gait.body(g)
-      return F.matrix(self.x, self.y, self.z, self.facing or 0, yaw, pitch, roll, h.sc, sy, sxz, dy, side)
+      local dy, pitch, roll, yaw, sy, sxz, side, fwd, sz = Gait.body(g) -- fgait2: + fwd, sz
+      return F.matrix(self.x, self.y, self.z, self.facing or 0, yaw, pitch, roll, h.sc, sy, sxz, dy, side, fwd, sz)
     end
   end
   -- the seam's bob stays (it places the body); the gait moves the joints
@@ -115,7 +116,7 @@ function W.infoOf(actor, species)
   local f = F and F.state and F.state.f
   local ok, info = pcall(function()
     local S17 = require("src.colosseum.field.FieldSummary17")
-    local d = f and S17.data(f)
+    local d = f and (S17.data(f) or F.pkxData(f)) -- fgait3: + XD's table
     local archive = d and S17.archiveFor(d, species, 0)
     return archive and d.models and d.models[archive] or nil
   end)
@@ -143,6 +144,7 @@ function W.step(actor, h, mode, speed, dt)
   g.mode = WATER[mode] or "land"
   if h.clipJob then W.clipStep(h) end -- follow6
   local v = (mode == "idle") and 0 or (speed or 0)
+  if actor.x then Gait.track(g, actor.x, actor.z, actor.facing, actor.y) end -- fgait2
   Gait.step(g, dt or 0, v * (dt or 0), v, 30, 70)
   actor.rate = Gait.clipRate(g)
   W.stats.steps = W.stats.steps + 1

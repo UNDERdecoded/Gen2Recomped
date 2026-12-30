@@ -71,6 +71,21 @@ function M.overlayHold()
   if type(f) ~= "table" or not f.plus and not (g and g.plus) and not (host and host.plus) then return false end
   return M.why(f) ~= nil
 end
-pcall(function() require("src.colosseum.front.Input13").holds.hudBlock = M.overlayHold end) -- hud3
+-- coordfix marttap (user, phone, Sable Ranch mart: "Touch controls dissapear in the mart menu"): the mart and the PC are
+-- played with A / B and the stick (quantities, the wheel, the boxes), so the touch controls stay up over them.
+M.SHOP_PAD = true -- false = hidden there too (hud3)
+-- coordfix menupad (user 2026-12-28: "make sure controls stay open in the start menu options as well like pokemon, bag, pda,
+-- options etc"): the same for the START menu and every page under it (FieldBag ui). hud3's hiding is left for the + panels
+-- and the outpost's windows, which are played by taps.
+M.MENU_PAD = true -- false = hidden there (hud3)
+function M.padHold()
+  if not M.overlayHold() then return false end
+  local g = package.loaded["src.colosseum.front.Input13"].current.host.game
+  local w = M.why(g.screen or g) or ""
+  if w:sub(1, 5) == "shop:" then return not M.SHOP_PAD end
+  if w:sub(1, 4) == "bag:" then return not M.MENU_PAD end
+  return true
+end
+pcall(function() require("src.colosseum.front.Input13").holds.hudBlock = M.padHold end) -- hud3
 
 return M

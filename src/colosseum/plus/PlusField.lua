@@ -76,7 +76,9 @@ end
 function P:condCtx(f)
   local me = self
   f = f or self:field()
-  return {
+  local kept = self._ctx602 -- droid602: one table a field (was a new table + five functions for every condition asked: 45 KB a frame in Phenac)
+  if kept and self._ctxF602 == f then return kept end
+  local ctx = {
     flag = function(k) return me.s.store:flag(k) end,
     story = function() return me:storyPoint(f) end,
     discFlag = function(id) local fl = f and f.flags; return fl and fl.test and fl:test(id) or false end,
@@ -88,6 +90,8 @@ function P:condCtx(f)
     badges = function() return require("src.colosseum.plus.hm.HmCore").badgeCount(me.s.store) end,
     dev = function() local okM, PM = pcall(require, "src.colosseum.plus.PlusMode"); return okM and PM.editorEnabled() or false end, -- polish6
   }
+  self._ctx602, self._ctxF602 = ctx, f -- droid602
+  return ctx
 end
 
 -- round 3: a condition in words (the editor's status list, the journal): nil when it holds
@@ -194,6 +198,7 @@ function P:modelFor(f, e)
 end
 
 function P:inject(f)
+  f._plusCut = true -- cptc1: this field belongs to a Heart of Orre session (polish/CutAway1)
   self:removeActors(f)
   local set = self:roomSet(f)
   self.npcIndex = {}
@@ -350,7 +355,7 @@ function P:update(dt)
   self:updateFade(dt)
   -- round 7: field obstacles of this room (hm/HmObstacles: rocks, boulders, switches, gates, dark rooms)
   do local okH, eH = pcall(require("src.colosseum.plus.hm.HmObstacles").update, self.s, f, dt); if not okH then self.hmError = tostring(eH) end end
-  pcall(require("src.colosseum.plus.assets.PiecesField").tick, f) -- assets1: library pieces' box colliders in the current collision
+  pcall(require("src.colosseum.plus.assets.PiecesField").frame, f) -- assets1: library pieces' box colliders in the current collision -- townfit3: .tick -> .frame (also drops the boxes of pieces that went)
   pcall(require("src.colosseum.plus.town.TownSpawn").tick, self, f) -- town1: + people of the disc towns (and Wes's arrival) out of walls / buildings / props (plus/town/TownSpawn)
   pcall(require("src.colosseum.plus.PlusShadow").install, f) -- r11: + Shadow rows for the party's purification (field side)
   do local U = require("src.colosseum.plus.PlusUnder11"); pcall(U.install); pcall(U.tick, self.s, f) end -- r11: the Under as a + FAST TRAVEL place once visited
@@ -361,6 +366,7 @@ function P:update(dt)
     if not okD then self.doorError = tostring(eD) end
   end
   pcall(require("src.colosseum.plus.polish.DoorStepB").update, self, f, self:roomSet(f), dt) -- polishB: stop -> open -> walk in at a `stepIn` door (polish/DoorStepB)
+  pcall(require("src.colosseum.plus.polish.DoorHall").update, self, f, self:roomSet(f), dt) -- cpdoor1: Wes walks over the threshold / out of the door he came through (polish/DoorHall)
   pcall(require("src.colosseum.plus.polish.SceneClearA").tick, self, f) -- polishA: a disc scene in a disc town plays without the + overlay pieces (the Stand truck drove into gym 2; polish/SceneClearA)
   pcall(require("src.colosseum.plus.sewer.Sewer").tick, self, f, dt) -- sewer1: Phenac's water off while I2's Waterworks are broken (drained / refilled on screen), the Waterworks' falls (plus/sewer)
   pcall(require("src.colosseum.plus.ux.TouchText").tick, self, f) -- touchtext1: no text on walking into a thing (A only), no SURF ask on bumping water (ux/TouchText)
@@ -386,6 +392,7 @@ function P:update(dt)
       local dx, dz = p.x - d.x, p.z - d.z
       local inD = self:cond(d.when, f) and dx * dx + dz * dz <= (d.r or P.DOOR_R) ^ 2 and math.abs(p.y - d.y) < (d.h or P.TRIGGER_H) -- round 8: d.h (a road door on uneven terrain)
       if inD and d.look then local okW, rdy = pcall(require("src.colosseum.plus.polish.PolishDoorWalkC").ready, d, f); if okW and rdy == false then inD = false; any = true; d = { x = d.x, y = d.y, z = d.z } end end -- polishC: stop -> the panel opens -> walk in (d: a stand-in, no locked lines while held)
+      if d.look then local okG, g = pcall(require("src.colosseum.plus.polish.DoorHall").gate, d, f, inD and self.armedDoors); if okG and g == true then inD = true elseif okG and g == false then inD = false; any = true; d = { x = d.x, y = d.y, z = d.z } end end -- cpdoor1: over the threshold first - the room change comes once Wes is in the hall (polish/DoorHall)
       -- round 10 (user): a LOCKED gym's door says why (once per approach): "The ... is locked." + what opens it
       if not inD and d.when ~= nil and dx * dx + dz * dz <= (d.r or P.DOOR_R) ^ 2 and math.abs(p.y - d.y) < (d.h or P.TRIGGER_H) then
         local pages = self:lockedLines(d, f)
@@ -517,6 +524,10 @@ function P:updateSight(f, set)
           local bearing = math.deg(math.atan2(dx, dz))
           local diff = (bearing - (a.facing or e.f or 0) + 540) % 360 - 180
           seen = math.abs(diff) <= P.SIGHT_CONE
+          if seen then -- pt_c2: no sight through walls (the disc's 169 wall test, field/SightWall)
+            local okW, wall = pcall(function() return require("src.colosseum.field.SightWall").blockedFor(f, a, p) end)
+            if okW and wall then seen = false end
+          end
           if seen and self.sightSeen[e.id] then seen = false; self.sightSeen[e.id] = true
           elseif seen then
             self.sightSeen[e.id] = true
@@ -582,6 +593,7 @@ end
 function P:startNpc(e, why)
   local runner = self.s.runner
   local sp = self:speakerOf(e)
+  pcall(function() require("src.colosseum.plus.ux.QuestGivers").noteTalk(self.s, e) end) -- cpqflow1: talking to a quest's person gives it (the journal lists it from now: ux/QuestGivers)
   if e.talk then return runner:start(e.talk, { interactive = true, npc = e.id, speaker = sp }) end
   local t = self:content().trainers[e.trainer]
   if not t then self.s:toast("no + trainer " .. tostring(e.trainer), 4); return nil end
@@ -620,8 +632,7 @@ function P:hostApi()
   function h.log(s) pcall(function() require("src.core.Logger").info("colosseum+ %s", s) end) end
   function h.lang() return "en" end
   function h.playerName()
-    local ok, E = pcall(require, "src.colosseum.field.FieldEvents")
-    return ok and E.PLAYER_NAME or "WES"
+    return require("src.colosseum.PlayerName").get() -- myname1
   end
   function h.text(pages, done, speaker)
     local f = F()
@@ -853,7 +864,7 @@ function P:draw()
   if L.barShown == false then return end -- bar: the top bar is hidden (Field.barShown)
   local fnt = f:font(13 * L.u)
   g.setFont(fnt)
-  local label = "COLOSSEUM+"
+  local label = "HEART OF ORRE" -- cprename1: the mode chip (short form)
   local w = fnt:getWidth(label) + 16 * L.u
   local x1 = L.w
   for _, b in ipairs(L.buttons) do if b.id ~= "back" and b.x < x1 then x1 = b.x end end

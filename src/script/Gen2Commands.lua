@@ -1114,6 +1114,19 @@ end
 local GEN2_LAST_TALKED = 0xFE
 
 function Commands.g2_object(ctx, index, visible)
+  -- g2lance1: `disappear PLAYER` / `appear PLAYER` (object 0).  Script_disappear
+  -- on the player deletes its object struct, so the sprite is gone until the
+  -- next map load rebuilds it.  Lance's room is the one script that does it:
+  -- the player steps into the opened door and vanishes while Mary runs about,
+  -- then `warp(facing) HALL_OF_FAME`.  objectSlot(0) is nil, so this used to
+  -- drop the row and leave the player standing in the doorway on the map's
+  -- top edge -- half in the black void past the map -- through the whole rest
+  -- of the scene.  setMap clears `hidden` on the warp, as the reload does.
+  if isPlayerId(index) then
+    local p = ctx.overworld and ctx.overworld.player
+    if p then p.hidden = (not visible) or nil end -- g2lance1
+    return
+  end
   local obj, mapId
   if index == GEN2_LAST_TALKED or index == "last" then
     local npc = ctx.npc
@@ -1815,9 +1828,72 @@ end
 -- odds and ends
 -- ---------------------------------------------------------------------------
 
+-- prism1: A SCRIPT WARP THAT LEAVES THE PLAYER STANDING IN A SOLID CELL.
+--
+-- Reported from play (Prism): "after the mine cart ride at the beginning of
+-- the game they're stuck in a wall".  The ride (INTRO_CAVE's cart man,
+-- S15_432D / S15_4344) ends `warp ACQUA_START, 28, 36` / `blackoutmod` /
+-- `end`: (28,36) is the end of the track, collision $07, and the script hands
+-- control back with the player sitting in it facing DOWN.  The only way out
+-- is UP into a two-cell corridor that is drawn as cave wall on the flat map,
+-- as a deep slot between tall walls in the voxel view, and that the 1ST/3RD
+-- free-roam camera does not even look at -- it faces the player's DOWN, at the
+-- track, so "forward" bumps the cart forever.  Prism's own SpawnPoints row
+-- for ACQUA_START is (28,35): the cell one step up, where the game itself
+-- stands the player when it puts them in this map.
+--
+-- So when a script ENDS with the player still on the solid cell a script warp
+-- put them on (not a warp/door cell, not hidden), and exactly one neighbour
+-- can be entered from it, the player is stood on that neighbour facing it --
+-- the step the player has to take anyway, taken for them.  At script END, not
+-- at the warp: Prism's Battle Arcade warps onto the lobby's doorway (5,0) and
+-- then `applymovement PLAYER` walks in from there, which must start where the
+-- cartridge starts it.  Gold/Silver/Crystal have no script warp onto a solid
+-- cell at all (all 29 targets checked -- tests/gen2_prism1_test.lua), so
+-- there it never fires.
+local SOLID_LANDING_DIRS = { "up", "down", "left", "right" }
+
+function Commands.g2_leaveSolidLanding(ctx, mapId, x, y) -- prism1
+  local ow = ctx and ctx.overworld
+  local p, map = ow and ow.player, ow and ow.map
+  if not (p and map and map.id == mapId and p.cellX == x and p.cellY == y) then return false end
+  if p.hidden or p.moving or not map.isWalkableCell then return false end
+  if map:isWalkableCell(x, y) then return false end
+  if map.warpAtCell and map:warpAtCell(x, y) then return false end
+  local Collision = require("src.world.Collision")
+  local ents = ow.cast or ow.entities or {}
+  local only
+  for _, d in ipairs(SOLID_LANDING_DIRS) do
+    local ok, can = pcall(Collision.canMove, map, ents, p, d)
+    if ok and can then
+      if only then return false end -- more than one way out: the player's choice
+      only = d
+    end
+  end
+  if not only then return false end
+  local tx, ty = Collision.target(x, y, only)
+  p.cellX, p.cellY = tx, ty
+  p.px, p.py = tx * 16, ty * 16
+  p.facing = only
+  Logger.info("gen2 script warp left the player in a solid cell (%d,%d) on %s -- stood them on (%d,%d), facing %s",
+              x, y, tostring(mapId), tx, ty, only)
+  return true
+end
+
 function Commands.g2_warp(ctx, mapId, x, y, facing)
   if type(mapId) ~= "string" or mapId == "" then return end
+  -- g2lance1: `warpfacing` carries the cartridge's direction BYTE (DOWN 0,
+  -- UP 1, LEFT 2, RIGHT 3), and setMap wants the name -- Lance's
+  -- `warpfacing UP, HALL_OF_FAME, 4, 13` landed the player with facing = 1.
+  if type(facing) == "number" then facing = DIRS[facing % 4] end -- g2lance1
   Commands.warp(ctx, mapId, x, y, facing)
+  -- prism1: checked when the script ends (see g2_leaveSolidLanding above)
+  if type(ctx) == "table" and type(x) == "number" and type(y) == "number" then
+    ctx.afterScript = ctx.afterScript or {}
+    table.insert(ctx.afterScript, function()
+      pcall(Commands.g2_leaveSolidLanding, ctx, mapId, x, y)
+    end) -- prism1
+  end
 end
 
 -- `blackoutmod <map>`: the blackout spawn.  GetWhiteoutSpawn resolves the

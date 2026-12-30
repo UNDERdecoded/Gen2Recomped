@@ -422,6 +422,7 @@ function LauncherMods.strandedMods()
     local path = "mods/" .. name
     local info = fs.getInfo(path)
     if info and (info.type == "directory" or info.type == "symlink")
+       and name:sub(1, 1) ~= "."    -- small2: staging trees are not mods
        and fs.getInfo(path .. "/manifest.json")
        and not LauncherMods.underRoot(root, path) then
       out[#out + 1] = name
@@ -1349,6 +1350,7 @@ function LauncherMods._installZipInner(source, opts)
     if not free then cleanup(); return nil, freeErr end
     dest = free
   end
+  local wipeOld = false -- small2: the old tree goes only once the new copy is complete
   if fs.getInfo(dest) then
     -- ...AND AN UPDATE MUST NOT SHADOW A WORKING TREE.
     --
@@ -1367,14 +1369,12 @@ function LauncherMods._installZipInner(source, opts)
                    .. "there (git pull), or delete that folder and install the "
                    .. "release"):format(manifest.id, checkout)
     end
-    -- drop the old tree before copy; enable-flag is preserved (uninstall
-    -- would clear it, which would surprise an update).  Save-directory only:
-    -- an install is not an uninstall and has no business deleting files out of
-    -- somebody's game folder.
-    local savedPrefix = CacheFs.prefix
-    CacheFs.prefix = ""
-    removeTree(dest)
-    CacheFs.prefix = savedPrefix
+    -- the old tree is dropped below, AFTER the new copy is complete in the
+    -- staging folder; enable-flag is preserved (uninstall would clear it,
+    -- which would surprise an update).  Save-directory only: an install is
+    -- not an uninstall and has no business deleting files out of somebody's
+    -- game folder.  -- small2
+    wipeOld = true
   end
 
   -- CacheFs.prefix steers ROM-cache writes into a version subtree (blue/...);
@@ -1384,18 +1384,42 @@ function LauncherMods._installZipInner(source, opts)
   -- No fs.createDirectory("mods") here any more: CacheFs.write creates the
   -- parent chain in both homes, and doing it through love.filesystem would
   -- only ever make the directory in the save dir (#330).
+  --
+  -- STAGE, THEN SWAP (small2).  The copy goes to mods/.staging_<id> first;
+  -- only once it is complete on disk is the installed tree removed and the
+  -- staged one copied into place.  A copy that dies half-way (disk full, a
+  -- zip read error, the app killed on a phone) used to have deleted the
+  -- working mod already.  Dot-prefixed folders are never installed mods
+  -- (folderFor, ModCopies.scan, strandedMods skip them), so a staging tree
+  -- left behind can not be listed or loaded half-copied.
   local savedPrefix = CacheFs.prefix
   CacheFs.prefix = ""
-  local copied, copyErr = copyTree(root, dest)
+  local staging = "mods/.staging_" .. manifest.id
+  removeTree(staging)                 -- a previous attempt's leftover
+  local copied, copyErr = copyTree(root, staging)
   if copied and installedRaw then
-    copied, copyErr = CacheFs.write(dest .. "/manifest.json", installedRaw)
+    copied, copyErr = CacheFs.write(staging .. "/manifest.json", installedRaw)
   end
-  if not copied then removeTree(dest) end
-  CacheFs.prefix = savedPrefix
   if not copied then
+    removeTree(staging)
+    CacheFs.prefix = savedPrefix
     cleanup()
     return nil, copyErr or "could not copy the mod files"
   end
+  if wipeOld then removeTree(dest) end
+  local swapped, swapErr = copyTree(staging, dest)
+  if not swapped then
+    -- keep the staging copy: it is the only complete one left, and the next
+    -- attempt's removeTree(staging) clears it.  The half-swapped dest goes,
+    -- so the game never loads a partial tree.
+    removeTree(dest)
+    CacheFs.prefix = savedPrefix
+    cleanup()
+    return nil, ("%s (the complete new copy is kept in %s)"):format(
+      swapErr or "could not move the mod files into place", staging)
+  end
+  removeTree(staging)
+  CacheFs.prefix = savedPrefix
 
   -- ...AND THE COPY HAS TO BE THE ONE THE GAME WILL READ.
   --
@@ -1568,7 +1592,9 @@ function LauncherMods.folderFor(id)
   if not fs.getInfo("mods") then return nil end
   for _, name in ipairs(fs.getDirectoryItems("mods")) do
     local path = "mods/" .. name
-    if folderDeclares(fs, path, id) then return path end
+    -- a dot-prefixed folder (installZip's mods/.staging_<id>) is never an
+    -- installed mod, even with a manifest in it -- small2
+    if name:sub(1, 1) ~= "." and folderDeclares(fs, path, id) then return path end
   end
   return nil
 end

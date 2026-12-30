@@ -21,6 +21,7 @@ U.DIR = "data/generated/xd_ui4/"
 U.ARCHIVES = { title = true, name_entry_menu = true, worldmap = true, world_map = true, pda_menu = true }
 U.ARCHIVES.fight_common = true -- xd5: the battle windows (uv_btl_* GTX, the 0x30 sets)
 for _, a11 in ipairs({ "pocket_menu", "pcbox_menu", "waza_menu", "topmenu", "pcbox_pocket_menu" }) do U.ARCHIVES[a11] = true end -- xd11: the party / summary / bag, PC, move and top menus (their GTX, REL)
+if os.getenv("XDRE42DISK") ~= "0" then U.ARCHIVES.battle_disk = true end -- xdre42 (cache 42, XD-POSTGAME-7): the BATTLE CD menu's files AS READ - GTX uv_str_disk_00/01 (the CD titles' pictures), uv_pkm_panel_02, the 0x30 sets disk_vs/clear/miss_00/01 (XDRE42DISK=0 = off)
 U.TYPES = { [0x12] = "gtx", [0x30] = "p30", [0x18] = "cam", [0x1C] = "rel" } -- the world map's REL (its destination lists)
 
 function U.collect(imp, fs, archive)

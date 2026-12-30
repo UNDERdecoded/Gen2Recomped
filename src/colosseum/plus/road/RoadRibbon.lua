@@ -37,6 +37,9 @@ function M.verts(seg)
     for _, d in ipairs(decks) do if z > d.z0 + 2 and z < d.z1 - 2 then return true end end
     return false
   end
+  local F2 = require("src.colosseum.plus.polish.FloorTex2") -- cpfloor2
+  if F2.ON then U = F2.units(TT, T.KIND.road) end
+  local rows = F2.ON and {} or nil
   local v = {}
   local function put(x, y, z, u, w, cc)
     local i = #v
@@ -48,8 +51,10 @@ function M.verts(seg)
   local prev
   local len = seg.length
   local n = math.ceil(len / M.RIBBON_STEP)
-  for i = 0, n do
-    local z = math.min(len, i * M.RIBBON_STEP)
+  local land = rows and F2.facets(seg, T.STEP) -- cpfloor2: never under the drawn land (a dry wash's bed showed through as pale patches)
+  local zs = rows and F2.refine(seg, F2.rowsAt(len, M.RIBBON_STEP, decks, 2), land, half) -- cpfloor2: + a row at each deck's end (a strip of bare land showed there), closer rows where the road dips
+  for i = 0, zs and #zs - 1 or n do
+    local z = zs and zs[i + 1] or math.min(len, i * M.RIBBON_STEP)
     local x = seg.roadX(z)
     local dx = seg.roadX(z + 8) - seg.roadX(z - 8)
     local l = math.sqrt(dx * dx + 256)
@@ -61,7 +66,8 @@ function M.verts(seg)
     local yb = seg.height(bx, bz) + M.RAISE
     local yc = seg.height(cx, cz) + M.RAISE
     local cur = { ax, ya, az, bx, yb, bz, cx, yc, cz, z, onDeck(z) }
-    if prev and not (cur[11] or prev[11]) then
+    if rows then rows[#rows + 1] = cur -- cpfloor2: laid below in columns (worn lanes, uneven tone)
+    elseif prev and not (cur[11] or prev[11]) then
       local v0, v1 = prev[10] / U, z / U
       local uA, uC, uB = half / U, 0, -half / U
       -- two strips: left edge -> centre, centre -> right edge (the centre row keeps the crown on curves)
@@ -72,6 +78,7 @@ function M.verts(seg)
     end
     prev = cur
   end
+  if rows then return F2.near(F2.ribbon(rows, col, half, U, seg.seed or 11, land, M.RAISE)) end -- cpfloor2
   return v
 end
 
@@ -95,6 +102,44 @@ function M.vergeVerts(seg)
   local function onDeck(z)
     for _, d in ipairs(decks) do if z > d.z0 - 4 and z < d.z1 + 4 then return true end end
     return false
+  end
+  local F2 = require("src.colosseum.plus.polish.FloorTex2") -- cpfloor2: a verge that wanders, in the ribbon edge's own tone, faded in two steps
+  if F2.ON then
+    local rows = {}
+    U = F2.units(TT, T.KIND.road)
+    local land = F2.facets(seg, T.STEP)
+    local e0 = { math.min(255, c[1] * inv), math.min(255, c[2] * inv), math.min(255, c[3] * inv) }
+    for _, z in ipairs(F2.refine(seg, F2.rowsAt(seg.length, M.RIBBON_STEP, decks, -4), land, half)) do
+      local x = seg.roadX(z)
+      local dx = seg.roadX(z + 8) - seg.roadX(z - 8)
+      local l = math.sqrt(dx * dx + 256)
+      local row = { z = z, deck = onDeck(z) }
+      for _, side in ipairs({ 1, -1 }) do
+        local ex, ez = fr:toWorld(x + 16 / l * half * side, z - dx / l * half * side)
+        local w = F2.vergeWidth(W, ex, ez, side, seg.seed or 11)
+        for q, s in ipairs({ { -3, 0.05, M.VERGE_ALPHA }, { w * 0.45, 0.2, 150 }, { w, 0.4, 0 } }) do
+          local off = (half + s[1]) * side
+          local wx, wz = fr:toWorld(x + 16 / l * off, z - dx / l * off)
+          local r, g, b = F2.tone(e0, wx, wz, F2.COLS[1][2], seg.seed or 11)
+          local y = seg.height(wx, wz)
+          row[#row + 1] = { wx, (q == 1 and y or math.max(y, land(wx, wz))) + M.RAISE + s[2], wz, off / U, z / U, r, g, b, s[3], 0, 1, 0 }
+        end
+      end
+      rows[#rows + 1] = row
+    end
+    local v, n = {}, 0
+    for i = 2, #rows do
+      local a, b = rows[i - 1], rows[i]
+      if not (a.deck or b.deck) then
+        for _, q in ipairs({ 1, 2, 4, 5 }) do
+          for _, p in ipairs({ a[q], b[q], a[q + 1], a[q + 1], b[q], b[q + 1] }) do
+            for k = 1, 12 do v[n + k] = p[k] end
+            n = n + 12
+          end
+        end
+      end
+    end
+    return F2.near(v)
   end
   local v = {}
   local function put(x, y, z, u, w, a)

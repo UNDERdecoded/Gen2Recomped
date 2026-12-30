@@ -5,7 +5,7 @@
 -- gallery's find; three trainers. A NEW layout (hm/HmGround `cave` + league/LeagueShapes) ASSEMBLED BY REFERENCE (the
 -- Agate cave's rock, Mt. Battle's ferns, the desert's rock pieces, round 1's lantern posts). Original data only.
 local ROCK = { room = "M3_cave_1F_1", mat = 2, px = { 0, 390, 256, 180 }, tile = 60 }
-local EARTH = { room = "M3_cave_1F_1", mat = 2, px = { 640, 580, 160, 120 }, tile = 40 }
+local EARTH = { room = "M3_cave_1F_1", mat = 2, px = { 640, 580, 160, 120 }, tile = 40, mirror = true } -- league4: mirrored repeat (user: square tiles, no blending)
 local MOSS = { room = "M3_cave_1F_1", mat = 2, px = { 4, 132, 248, 180 }, tile = 48 }
 return {
   kind = "room",

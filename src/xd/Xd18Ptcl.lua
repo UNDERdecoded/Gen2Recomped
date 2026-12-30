@@ -231,9 +231,46 @@ function Sys:spawnNode(row, parent)
 end
 
 -- `count` new leaves / nodes for each child of node instance n
+-- xdopen30 (probe only, env unset = nothing changes): XD30SKIP="tractorbeam:0x140C,0x15A0" = child rows at those bank offsets (any
+-- type; or "r47" = row index) of banks whose name contains the text before ':' are not emitted; XD30ROWS=1 prints each (bank, row,
+-- type) once at first emit (XD30ROWS=<file> appends there instead).
+do
+  local sk = os.getenv and os.getenv("XD30SKIP")
+  if sk and sk ~= "" then
+    local nm, rest = sk:match("^([^:]*):(.*)$"); M.SKIP30 = { name = nm or "", rows = {} }
+    for h in (rest or sk):gmatch("0x(%x+)") do M.SKIP30.rows[tonumber(h, 16)] = true end
+    for i in ((rest or sk) .. ","):gmatch("r(%d+)[,%s]") do M.SKIP30.idx = M.SKIP30.idx or {}; M.SKIP30.idx[tonumber(i)] = true end -- "r47" = row index 47 (b.rows)
+  end
+  M.ROWS30 = os.getenv and os.getenv("XD30ROWS") or nil; if M.ROWS30 == "" then M.ROWS30 = nil end -- "1" = print, else a file to append to
+end
+local function skip30(self, c) -- xdopen30 (probe only)
+  if M.ROWS30 then
+    self.rows30 = self.rows30 or {}
+    if not self.rows30[c.at] then
+      self.rows30[c.at] = true
+      if not self.ix30 then self.ix30 = {}; for i, rw in pairs(self.b and self.b.rows or {}) do self.ix30[rw] = i end end
+      local s, a = self.s, c.at
+      local line = ("ROWS30 %s r%s 0x%X type %d t %.2f fl 0x%X turn %.2f %.2f %.2f place %.1f %.1f %.1f"):format(tostring(self.bank40), tostring(self.ix30[c]), a, c.type or -1, self.t or 0,
+        u32(s, a), f32(s, a + 4), f32(s, a + 8), f32(s, a + 0x0C), f32(s, a + 0x10), f32(s, a + 0x14), f32(s, a + 0x18))
+      if c.type == 2 then local okM, X = pcall(require, "src.xd.Xd40Mesh30"); local rp = okM and X.rpFor and X.rpFor(self, u32(s, a + 0x4C)); if rp and rp.rot then line = line .. (" rp rot %.2f %.2f %.2f prim 0x%X face7 %s anim7 %s piv %s"):format(rp.rot[1], rp.rot[2], rp.rot[3], rp.prim or 0, tostring(rp.face7), tostring(rp.anim7 and true), tostring(rp.piv23)) end end
+      local fh = M.ROWS30 ~= "1" and io.open(M.ROWS30, "a"); if fh then fh:write(line, "\n"); fh:close() else print(line) end
+    end
+  end
+  local S = M.SKIP30
+  if not S or not tostring(self.bank40 or ""):find(S.name, 1, true) then return false end
+  if S.rows[c.at] then return true end
+  if S.idx then
+    if not self.ix30 then self.ix30 = {}; for i, rw in pairs(self.b and self.b.rows or {}) do self.ix30[rw] = i end end
+    return S.idx[self.ix30[c] or -1] and true or false
+  end
+  return false
+end
+M.skip30 = skip30
+
 function Sys:emit(n, count)
   local s = self.s
   for _, c in ipairs(n.kids) do
+    if (M.SKIP30 or M.ROWS30) and skip30(self, c) then goto skip30 end -- xdopen30 (probe only)
     for ci = 1, count do
       if c.type == 0 then
         local kid = self:spawnNode(c, n)
@@ -242,6 +279,8 @@ function Sys:emit(n, count)
           if okS then kid.spx, kid.spy, kid.spz, kid.svx, kid.svy, kid.svz = px, py, pz, vx, vy, vz
             kid.drag40, kid.acx40, kid.acy40, kid.acz40 = f32(s, n.row.at + 0xA0), f32(s, n.row.at + 0xAC), f32(s, n.row.at + 0xB0), f32(s, n.row.at + 0xB4) end -- xd40b9: the emitter's drag / acceleration (0x8012FC00)
         end
+      elseif c.type == 2 and M.MESH30 ~= false then -- xd40b30: a MESH row (class 0x80134E80, the 'rp' blocks: src/xd/Xd40Mesh30)
+        local okM, X = pcall(require, "src.xd.Xd40Mesh30"); if okM then local okS, errS = pcall(X.spawn, self, n, c, M); if not okS then M.stats.mesh30err = tostring(errS) end end
       elseif (c.type == 1 and #self.leaves - (self.rib40n or 0) < M.MAX_QUADS) or (c.type == 6 and (M.STRIP40 == false and #self.leaves < M.MAX_QUADS or M.STRIP40 ~= false and (self.rib40n or 0) < M.MAX_RIBBON40)) then -- xd40b10: ribbon points in their own pool (PSYCHIC x528 needs ~2,100: at 500 its trails froze ~0.5 s in)
         if c.type == 6 and M.STRIP40 ~= false then self.rib40n = (self.rib40n or 0) + 1 end -- xd40b10
         local a = c.at
@@ -264,6 +303,10 @@ function Sys:emit(n, count)
             if q.c1 and (q.c1 == 0 or q.c1 + 0x0C > #s) then q.c1 = nil end
             if q.c0 and (q.c0 == 0 or q.c0 + 0x0C > #s) then q.c0 = nil end
           end
+          if self.open21 and M.TEV21 ~= false and not M.envOn21(fl) then q.c1 = nil end -- xd39o21: no 0x02000000 = the 1-stage TEV (CLR1 unused)
+          if not self.open21 and M.ENV8 and q.c1 and not M.envOn21(fl) then q.c1 = nil; M.stats.env8 = (M.stats.env8 or 0) + 1 end -- xdmoves8: the same draw (0x8012E14C -> 0x80139274) for the battle banks: no 0x02000000 = no environment colour (EXPLOSION x80's user-side disc drew its env 5,101,255 = blue; Dolphin orange-red)
+          q.tev21 = self.open21 and M.TEV21 ~= false or nil -- xd39o21: x1 colour (the code rule, see M.TEV21; open21 = Xd39Ptcl's banks only)
+          if M.COL8 and not self.open21 and not (M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true)) then q.tev21 = true end -- xdmoves8: COL8 (A/B XD8COL=1) = the code's x1 for the battle banks too (not the aura bank)
         else
           q.tex, q.frames = texGroup(self, u32(s, a + 0x1C))
           q.w = f32(s, a + 4); q.h = q.w; q.wc = u32(s, a + 8); q.hc = q.wc
@@ -295,6 +338,7 @@ function Sys:emit(n, count)
         if q.tex then self.leaves[#self.leaves + 1] = q end
       end
     end
+    ::skip30:: -- xdopen30
   end
   n.emitted = n.emitted + count
 end
@@ -313,6 +357,18 @@ M.BLEND37 = true
 -- traced. The aura bank (AURA40) keeps the plain x2 its look was matched with. COL14 = false: the old rule.
 M.COL14 = true -- xd40b14
 function M.hueScale14(r, g, b) local mx = math.max(r, g, b, 1); return math.max(1, math.min(2, 255 / mx)) end -- xd40b14: (pure) the x2 kept below the clamp, the hue kept
+-- xd39o21, FROM CODE (the billboard draw 0x8012E14C -> TEV setup 0x80139274, GX state cache at -0x4C6C(r13); kit xd/open1
+-- out/dis20_tev.txt, out/sim21_tev.txt): the TEV does NOT double. Every path sets ColorOp/AlphaOp ADD, bias 0, SCALE_1 (clamp on the
+-- last stage). The call is 0x80139274(0, flags>>25 & 1, (flags & 0x100000) and (flags & 0xC00000) == 0xC00000) with flags = the
+-- billboard row's word 0. Bit 0x02000000 clear: 1 stage, TEXC x RASC (CLR0), TEXA x RASA. Set: stage 0 TEXC x CLR0 -> REG0, stage 1
+-- (chan COLOR1A1) REG0 + (1 - TEXC) x CLR1 = the PRIM / ENV lerp, alpha TEXA x CLR1A (= CLR0's alpha in RAM, live20). The vertex
+-- colours are the curve bytes x node / 128 (RAM: burst CLR0 247/158/94 = the curve bytes, node 128). So the code rule = x1, and the
+-- environment curve only when the row has 0x02000000 (every opening row with a c1 has it, every row without one lacks it: out/banks20.txt).
+-- TEV21 applies it to the opening's banks (sys.open21, set by Xd39Ptcl only); the battle banks keep COL14 (by-eye tuned; PSYCHIC's rings - follow-up).
+M.TEV21 = not (os.getenv and os.getenv("XD21TEV") == "0") -- xd39o21: XD21TEV=0 = before (COL14's lift)
+M.ENV8 = not (os.getenv and os.getenv("XD8ENV") == "0") -- xdmoves8: the env rule above (FROM CODE) for the battle banks too; the x1 / COL14 colour scale left as it was. XD8ENV=0 = before
+M.COL8 = not (os.getenv and os.getenv("XD8COL") == "0") -- xdmoves8: the battle billboards' colour bytes x1 (FROM CODE above) instead of COL14's lift -- xdmoves9: now the DEFAULT (XD8COL=0 = before): A/B vs Dolphin over 7 moves (kit xd/moves9 out/ab_1.jpg, ab_2.jpg: FLAMETHROWER, HYPER BEAM's burst, EXPLOSION orange like Dolphin mvS1r 200 / mvS2r 100..124 / 146 instead of yellow-white; PSYCHIC, FIRE BLAST, LEECH SEED, RAIN DANCE about equal); the aura bank keeps its x2
+function M.envOn21(fl) return math.floor((fl or 0) / 0x2000000) % 2 == 1 end -- xd39o21: (pure) the row's flag 0x02000000 = the TEV's second (CLR1) stage
 -- xd39o14, FROM CODE (the billboard draw 0x8012EE9C; kit xd/open1 out/dis13_bb.txt): only rows with flag 0x200 face the camera
 -- (right / up = the camera's 0x80447130 / 0x80447124, or world Y with 0x400). WITHOUT 0x200 the quad is FLAT in the node's frame:
 -- q = C_QUATRotAxisRad(Z, +0x50) x C_QUATRotAxisRad(Y, +0x4C) (0x800B38D8 / 0x800B3824), right = q X, up = q Y; when the
@@ -325,6 +381,27 @@ function M.hueScale14(r, g, b) local mx = math.max(r, g, b, 1); return math.max(
 -- are radial rays (the port drew both as camera-facing billboards: round rings, horizontal streaks = the pink wedge).
 -- Only for full13 systems (the opening's banks); battle unchanged. FLAT14 = false: every billboard faces the camera again.
 M.FLAT14 = true
+-- xdopen25, FROM CODE: THE BILLBOARD'S RENDER LAYER. The 3.2 billboard draw 0x8012E020 runs once per GS render context and
+-- first tests the context's kind (+0x28, fixed when the context is made: 0x802AAAC0 r4; the main 3D context is kind 2,
+-- 0x802A7410) against the row's flags: kind 0 = 0x08000000, 1 = 0x20000000, 2 = 0x10000000 OR none of 0xF8000800,
+-- 3 = 0x40000000, 4 = 0x800, 5 = 0x80000000 - a row draws only in the contexts it names. shipsphere's rainbow rings (rows
+-- 5 / 6 / 7, flags 0x0600AB88 / 0x0400AB88) are kind-4 rows; its centre glare (row 9, 0x1600A388) and gold rays (11 / 13 /
+-- 15) are kind 2. Dolphin (N1200-1250) draws the rings OVER the hull and hides the glare behind it. RECONSTRUCTED (the kind-4
+-- context's own set-up not traced): kind 4 = a layer drawn after the 3D scene without its depth - the port draws kind-4-only
+-- billboards with no depth compare (ParticleDraw1.partHook25 -> Xd39Ptcl). Opening banks only (full13). XD25LAYER=0 = before.
+M.LAYER25 = not (os.getenv and os.getenv("XD25LAYER") == "0")
+function M.layers25(fl) -- (pure) the context kinds a billboard row draws in: a set { [kind] = true }
+  fl = fl or 0
+  local L = {}
+  local function bit(m) return floor(fl / m) % 2 == 1 end
+  if bit(0x08000000) then L[0] = true end
+  if bit(0x20000000) then L[1] = true end
+  if bit(0x10000000) or (not bit(0x08000000) and not bit(0x10000000) and not bit(0x20000000) and not bit(0x40000000) and not bit(0x80000000) and not bit(0x800)) then L[2] = true end
+  if bit(0x40000000) then L[3] = true end
+  if bit(0x800) then L[4] = true end
+  if bit(0x80000000) then L[5] = true end
+  return L
+end
 -- xd40b16: the same rule for BATTLE systems (Xd18Battle.bank sets sys.flat16; drawn by Xd39Ptcl's hook through SeqPlayer1's
 -- system -> world map). FROM CODE as above (one billboard draw for every 3.2 system); the aura bank (AURA40, its look tuned
 -- by eye on camera-facing quads) is left camera-facing. Env XD16FLAT=0 = before (battle billboards all camera-facing).
@@ -527,7 +604,8 @@ function Sys:update()
         local r0, g0, b0, r1, g1, b1 = 255, 255, 255, nil, nil, nil
         if q.c0 and q.c0 ~= 0 then r0, g0, b0 = M.colour(s, q.c0, t) end
         if q.c1 and q.c1 ~= 0 then r1, g1, b1 = M.colour(s, q.c1, t) end
-        if M.COL37 ~= false and not (M.COL14 and not (M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true))) then -- xd40b14: COL14 = no x2 except the aura bank (its AURA40 look was tuned with it) -- xd37b: the billboard's colour bytes are 0x80 = 1.0 like the node's (0x80132C94: x 2 / 256) - round 18 took them as 0xFF = 1.0 (the aura's flames at half brightness)
+        if q.tev21 then M.stats.tev21 = (M.stats.tev21 or 0) + 1 -- xd39o21: the TEV's SCALE_1: the colour bytes as they are (x node / 128 below)
+        elseif M.COL37 ~= false and not (M.COL14 and not (M.AURA40 and self.bank40 and self.bank40:find(M.AURA40.bank, 1, true))) then -- xd40b14: COL14 = no x2 except the aura bank (its AURA40 look was tuned with it) -- xd37b: the billboard's colour bytes are 0x80 = 1.0 like the node's (0x80132C94: x 2 / 256) - round 18 took them as 0xFF = 1.0 (the aura's flames at half brightness)
           if q.c0 and q.c0 ~= 0 then r0, g0, b0 = r0 * 2, g0 * 2, b0 * 2 end
           if r1 then r1, g1, b1 = r1 * 2, g1 * 2, b1 * 2 end
         elseif M.COL37 ~= false then -- xd40b14: x2 up to the brightest channel's 255 (the hue kept: FLAMETHROWER / HYPER BEAM orange, PSYCHIC's gold rings, not clamped white)
@@ -550,6 +628,7 @@ function Sys:update()
           tex = q.tex, pose = q.frames > 1 and floor(t * q.frames) % q.frames or 0, rot = q.rot, flipS = q.mirror,
           col = col, colT = col, colN = 0, colR = 0, kind = 0x400 + (q.blend37 == "alpha" and 0 or q.blend37 == "sub" and 0x800000 or 0x400000) + (env and 0x80 or 0), texOn = true, -- xd37b: the billboard's blend word
           env = env, envT = env, envN = 0, envR = 0, primEnv = env and true or nil, mirror = M.mirrorFor18(self, q), flat14 = flat14, flat16 = (flat14 and self.flat16 and not aura) or nil } -- xd39o14: flat14 -- xd40b16: flat16 = a battle system's flat quad (M.FLAT16; the aura bank stays camera-facing)
+        if self.full13 and M.LAYER25 and q.fl14 then parts[#parts].lay25 = M.layers25(q.fl14) end -- xdopen25: the render layers the row draws in (M.layers25)
       end
       ::ribbon40::
     end
@@ -559,8 +638,9 @@ function Sys:update()
   self.particles = parts
   if #strips40 > 0 or self.strips40 then local okX, X = pcall(require, "src.xd.Xd40Strip"); self.strips40 = okX and X.build(self, strips40, M) or nil end -- xd40b8
   M.stats.quads = math.max(M.stats.quads, #parts)
+  if self.mesh30q or self.mesh30 then local okX, X = pcall(require, "src.xd.Xd40Mesh30"); if okX then local okS, errS = pcall(X.step, self, dt, M); if not okS then M.stats.mesh30err = tostring(errS); self.mesh30q, self.mesh30 = nil, nil end end end -- xd40b30
 end
 
-function Sys:done() return #self.nodes == 0 and #self.leaves == 0 and self.t > 0 end
+function Sys:done() return #self.nodes == 0 and #self.leaves == 0 and not self.mesh30q and self.t > 0 end -- xd40b30: + live meshes
 
 return M

@@ -1775,7 +1775,20 @@ jobs:
                               else .commit.author.name end' 2>/dev/null \
             | grep -viE '\[bot\]$' | sort -uf | sed 's/^/- /' || true)"
 
+          # What changed, written for players: RELEASE_NOTES.md. Only what was
+          # not already in the file at the previous release is posted, so the
+          # file clears itself; a file nobody touched adds nothing.
+          whats_new=""
+          if [ -f RELEASE_NOTES.md ]; then
+            old_notes="$RUNNER_TEMP/release-notes-before.md"
+            git show "${prev_tag:-none}:RELEASE_NOTES.md" > "$old_notes" 2>/dev/null || : > "$old_notes"
+            whats_new="$(python3 scripts/release_notes.py RELEASE_NOTES.md "$old_notes" || true)"
+          fi
+
           notes="Download the correct version for your computer below."
+          if [ -n "$whats_new" ]; then
+            notes+=$'\n\n## What\'s new\n\n'"$whats_new"
+          fi
           if [ -n "$closed" ]; then
             notes+=$'\n\n## Issues closed\n\n'"$closed"
           fi

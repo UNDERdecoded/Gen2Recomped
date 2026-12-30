@@ -207,6 +207,7 @@ P1.A = {
   lt = "else { lt = min(0.66 + 0.5 * ndl * sh, 1.1); }",
   ltLit = "else if (isLit > 0.5) { lt = mix(1.0, 0.62 + 0.38 * sh, ngShadowOn); }",
   relief = "col *= ngSurfReliefK(N);",
+  rim = "if (ngCharShade > 0.5 && ngRoomLit < 0.5) {", -- rimfix1
   gloss = "ngMatApply(gloss, metal, water);",
   spec = "hiSum += ngKeyCol * spec * ngMatSpecK();",
   specSum = "col += ngSpecModel > 0.5 ? ngSoftCap(hiSum, ngHiCap) : hiSum;",
@@ -234,6 +235,9 @@ function P1.patch(src)
     return false
   end
   sub("decl0", A.roomFn, esc(P1.DECL0) .. "%0")
+  -- rimfix1 (user 2026-12-30: "the strength boulders you can see through like the ground shows through"): the rim light and cloth sheen
+  -- of CHARACTER SHADING are a person's / POKeMON's; a prop with a light set of its own got them too, and a round rock looked like glass
+  sub("rim", A.rim, "if (ngCharShade > 0.5 && ngRoomLit < 0.5 && ngPbrChar > 0.5) {")
   sub("roomAmb", A.roomAmb, "vec3 li = ngAmb * ngPbrAmb;")
   sub("decl", A.shade, esc(P1.DECL) .. "%0")
   -- the ambient AO is known once the surface normal block runs (before any light is summed)

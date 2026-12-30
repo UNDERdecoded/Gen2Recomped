@@ -58,6 +58,15 @@ M.stats = { purchases = 0, sold = 0, deposits = 0, withdrawals = 0, tossed = 0, 
 local A = { ["return"] = true, space = true, z = true, kpenter = true }
 local B = { escape = true, backspace = true, x = true }
 
+-- coordfix marttap: false = the old "any tap is A"
+M.TAP_ROWS = true
+-- are the on-screen A / B / stick up? (front/Input13)
+function M.padUp()
+  local I = package.loaded["src.colosseum.front.Input13"]
+  local ok, on = pcall(function() return I and I.overlayShown() end)
+  return ok and on == true
+end
+
 local function clean(s) return ((s or ""):gsub("\1%z", " "):gsub("\1.", ""):gsub("[%z\2-\31]", "")) end
 
 function M.install(S)
@@ -300,10 +309,44 @@ function M.install(S)
     return oKey(self, key)
   end
 
+  -- coordfix marttap: a tap acts on what it lands on. BUY / SELL / QUIT: the row. A list: the row is chosen, a tap on
+  -- the chosen row is A. Anywhere else, and in the "how many" window: nothing while the touch controls are up (their A
+  -- and B are there); without them the window is A and a tap outside is B, so the shop can always be left.
+  function S:tap17(x, y)
+    local u = self.ui
+    local _, ui = wins(self)
+    local pad = M.padUp()
+    local h = u.hit17
+    if not (h and h.stage == u.stage and h.sel == (u.sel or 0) and ui and (ui.s or 0) > 0) then h = nil end
+    if (u.stage == "main" or u.stage == "items") and u.kind == "pc" then -- the PC's wheel / buttons: no row boxes
+      if pad then return true end
+      return self:keypressed("return")
+    end
+    if not h then return true end
+    local gx, gy = (x - ui.ox) / ui.s, (y - ui.oy) / ui.s
+    local function on(r) return r and gx >= r.x and gy >= r.y and gx < r.x + r.w and gy < r.y + r.h end
+    if u.stage == "qty" or u.stage == "sellqty" or u.stage == "boxqty" then
+      if pad then return true end
+      return self:keypressed(on(h.qty) and "return" or "escape")
+    end
+    for _, r in ipairs(h) do
+      if on(r) then
+        if u.stage == "menu" then u.msel = r.i; return self:keypressed("return") end
+        if u.sel == r.i then return self:keypressed("return") end
+        u.sel, u.note = r.i, nil
+        sound(self, "move")
+        return true
+      end
+    end
+    if pad or on(h.panel) then return true end
+    return self:keypressed("escape")
+  end
+
   function S:touchpressed(L, x, y)
     local u = self.ui
     if u and u.stage and wins(self) then
-      -- touch: A on the chosen row (the game is played with the pad; phones get a confirm)
+      -- coordfix marttap (user, phone: every tap bought an ANTIDOTE): a tap used to be A wherever it landed
+      if M.TAP_ROWS then return self:tap17(x, y) end
       return self:keypressed("return")
     end
     return oTouch(self, L, x, y)
@@ -338,9 +381,12 @@ function M.install(S)
     W:drawWindow(ui, id, o)
     local th = ui:lineHeight(1)
     local y0 = barY or 149
+    local hit = { stage = self.ui.stage, sel = self.ui.sel or 0, panel = panel } -- coordfix marttap
+    self.ui.hit17 = hit
     for k = first, math.min(#rows, first + M.ROWS - 1) do
       local r = rows[k]
       local y = y0 + (k - first) * M.ROW_H
+      hit[#hit + 1] = { i = k, x = panel.x, y = y, w = panel.w, h = M.ROW_H } -- coordfix marttap
       ui:text(1, r.name, panel.x + 12, y + (30 - th) / 2, { color = r.grey and M.GREY or M.WHITE })
       if r.right and M.PRICE_SIGN_DX and r.right:sub(1, 1) == "$" then -- uifx1 r7: Dolphin c9 "P   300": the sign in a column, the number right-aligned
         local rx, nw, sw = panel.x + panel.w - 16, ui:textWidth(1, r.right:sub(2)), ui:textWidth(1, "$")
@@ -362,6 +408,11 @@ function M.install(S)
   local function qtyWindow(self, W, ui, id, qty, total)
     local o = P.windowOpts(W, ui, id, {})
     W:drawWindow(ui, id, o)
+    if self.ui.hit17 and W.bounds then -- coordfix marttap
+      local okB, bx, by, bw, bh = pcall(W.bounds, W, id)
+      if okB and type(bx) == "table" then bx, by, bw, bh = bx.x, bx.y, bx.w, bx.h end
+      if okB and bx and bh then self.ui.hit17.qty = { x = bx, y = by, w = bw, h = bh } end
+    end
     local digits = {}
     for _, x in ipairs(W:elements(id)) do
       local e = x.e
@@ -379,6 +430,15 @@ function M.install(S)
   local function drawMart(self, L, W, ui, u)
     local b = bag(self)
     if u.stage == "menu" then
+      do -- coordfix marttap: the three rows' boxes (both looks draw them at the window's rows)
+        local win = W:window(M.MART_MENU)
+        local fr = M.MENU_FRAME7 and win or { x = 0, y = 0 }
+        local hit = { stage = "menu", sel = u.sel or 0 }
+        for k, c in ipairs(W:choices(M.MART_MENU)) do
+          hit[k] = { i = k, x = (fr.x or 0) + c.e.x - 24, y = (fr.y or 0) + c.e.y - 3, w = 150, h = 30 }
+        end
+        u.hit17 = hit
+      end
       local okU, U1 = pcall(require, "src.colosseum.field.UiFx1Msg") -- uifx1 r7: Dolphin c9's framed menu + ball cursor
       if M.MENU_FRAME7 and okU and U1.drawMartMenu(self.f, W, ui, u.msel, { text(self, M.TEXT.BUY, "BUY"), text(self, M.TEXT.SELL, "SELL"), text(self, M.TEXT.QUIT, "QUIT") }) then
         -- uifx1 r7: Dolphin c9 - the clerk's line stays in the framed message window under the menu: the welcome

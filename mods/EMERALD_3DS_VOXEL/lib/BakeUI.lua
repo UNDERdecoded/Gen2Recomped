@@ -70,7 +70,10 @@ local function lines(level)
   local state, age = BakeJob.state, (love.timer.getTime() - (BakeJob.changedAt or 0))
   if state == "running" then
     local pct = math.floor((BakeJob.progress or 0) * 100)
-    return { ("Building Emerald 3DS voxels... %d%%"):format(pct), BakeJob.label }, BakeJob.progress or 0
+    local out = { ("Building Emerald 3DS voxels... %d%%"):format(pct) }
+    if BakeJob.reason then out[#out + 1] = BakeJob.reason end   -- e3ds5: why (EVER GRANDE switched)
+    out[#out + 1] = BakeJob.label
+    return out, BakeJob.progress or 0
   end
   if not (level and level > 0) then return nil end
   if (state == "failed" or state == "need_rom") and age < SHOW_FAILURE then
@@ -79,6 +82,12 @@ local function lines(level)
   end
   if state == "done" and age < SHOW_DONE then
     return { "Emerald 3DS voxels built" }
+  end
+  -- e3ds2: the 3D view failing on this device (main.lua V.problem), while
+  -- it keeps failing and SHOW_FAILURE seconds after
+  local p = V.lastProblem
+  if p and love.timer.getTime() - (p.at or 0) < SHOW_FAILURE then
+    return { "Emerald 3DS voxels", p.text }
   end
   return nil
 end
