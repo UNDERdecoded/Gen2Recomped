@@ -111,7 +111,7 @@ function M.tick(f, dt)
   pcall(function() M.scene.cryFrames = require("src.colosseum.field.Evo31").cry(f, 250) end)
   M.scene.after = function() ev:openText(M.MSG.ARRIVED, nil, function()
     local m = require("src.colosseum.field.FieldParty").member(f, g.species, g.level, g.moves)
-    if m then m.gift = M.GIFT_ROW end
+    if m then m.gift = M.GIFT_ROW; pcall(function() require("src.colosseum.battle.ExpRule2").claim(f.cache:loadLua("data/generated/colosseum_text/common.lua"), m) end) end -- exprule2
     local where = m and M.place(shop.st, m) or "full"
     local function out() if M.scene then M.scene.dir = -1 end end
     if where == "full" then

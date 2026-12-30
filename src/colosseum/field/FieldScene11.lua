@@ -81,6 +81,7 @@ function S11.install(scripts, t)
     local m = require("src.colosseum.field.FieldParty").member(f, g.species, g.level, g.moves)
     if not m then return old217 and old217(vm, th, a, recv) or -1 end
     m.gift = num(a[2])
+    pcall(function() require("src.colosseum.battle.ExpRule2").claim(f.cache:loadLua("data/generated/colosseum_text/common.lua"), m) end) -- exprule2: the gift's own trainer (DUKING ...): boosted EXP, shown in its summary
     party[#party + 1] = m
     shop:save()
     stats.gifts = (stats.gifts or 0) + 1

@@ -481,6 +481,19 @@ end
 
 local function R_alive(m) return m and m.hp and m.hp > 0 end
 
+-- exprule2: MACHO BRACE doubles the EVs Ev49 has just added
+function M.braceEvs(self, foe, out)
+  pcall(function()
+    local EV = require("src.colosseum.battle.Ev49")
+    local d = EV.data(self.f)
+    local y = d and d.evYield and d.evYield[foe.species]
+    for _, e in ipairs(y and out or {}) do
+      local mem = e.t == "exp19" and e.mon and not e.mon.heartPts and e.mon.src and e.mon.src.member
+      if mem and M.effect(self.b, e.mon) == H.MACHO_BRACE then mem.evs = mem.evs or { 0, 0, 0, 0, 0, 0 }; EV.add(mem.evs, y) end
+    end
+  end)
+end
+
 function M.installExp()
   local ok, B19 = pcall(require, "src.colosseum.battle.Battle19")
   if not (ok and type(B19) == "table" and B19.expEvents) or B19._held50 then return end
@@ -489,6 +502,7 @@ function M.installExp()
   B19.expEvents = function(self, foe, ...)
     local out = oExp(self, foe, ...)
     if M.OFF or not (self and self.b and foe) then return out end
+    if not self.xd and not require("src.colosseum.battle.ExpRule2").OFF then M.braceEvs(self, foe, out); return out end -- exprule2: the split is done; the holders' EVs are Ev49's
     local okE, res = pcall(function()
       local b = self.b
       local parts, inEv = {}, {}
@@ -500,7 +514,12 @@ function M.installExp()
         if h == H.LUCKY_EGG then lucky[m] = true; any = true end
       end
       if not any then return out end
-      local amounts = M.expSplit(foe.baseExp or 60, foe.level, parts, holders, true, lucky)
+      local team = require("src.colosseum.battle.ExpTeam1").on(self) -- expteam1: WHOLE TEAM pays everyone already: only the LUCKY EGG and MACHO BRACE count
+      if team then
+        holders = {}
+        for _, e in ipairs(out) do if e.t == "exp19" and lucky[e.mon] then e.amount = math.floor(e.amount * 150 / 100) end end
+      end
+      local amounts = team and (function() local t = {}; for _, m in ipairs(parts) do t[m] = inEv[m].amount end return t end)() or M.expSplit(foe.baseExp or 60, foe.level, parts, holders, true, lucky)
       for m, n in pairs(amounts) do
         if inEv[m] then inEv[m].amount = n
         else out[#out + 1] = { t = "exp19", mon = m, amount = n } end

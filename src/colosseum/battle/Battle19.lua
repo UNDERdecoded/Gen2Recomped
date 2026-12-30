@@ -597,6 +597,8 @@ function M.expEvents(self, foe)
   end
   -- (no record) standing when this faint plays (the rules ran the whole turn: m.disp is the HP shown so far)
   if #mine == 0 then for _, m in ipairs(self.b.sides[1].active) do if (m.disp or m.hp) > 0 then mine[#mine + 1] = m end end end
+  if not self.xd then local R2 = require("src.colosseum.battle.ExpRule2"); if not R2.OFF then return R2.events(self, foe, mine) end end -- exprule2: the disc's whole rule (0x802232F4)
+  do local T1 = require("src.colosseum.battle.ExpTeam1"); if T1.on(self) then return T1.events(self, mine, M.expGain(foe.baseExp or 60, foe.level, 1, true)) end end -- expteam1: OPTIONS EXP SHARE = WHOLE TEAM
   local out = {}
   for _, m in ipairs(mine) do
     out[#out + 1] = { t = "exp19", mon = m, amount = M.expGain(foe.baseExp or 60, foe.level, #mine, true) }
@@ -783,9 +785,15 @@ function M.install(BA)
     end
     if e.t == "faint" and e.mon.side == 2 and not e.caught and M.expAllowed90(self) then -- r90: the kind row's EXP flag
       front(self, M.expEvents(self, e.mon))
+    elseif e.t == "exp19" and e.team then -- expteam1: the bench's EXP, one line for all of them
+      local T1 = require("src.colosseum.battle.ExpTeam1")
+      local ups = T1.take(self, e, M.applyExp)
+      e.t, e.mon, e.text90 = "msg", nil, T1.LINE
+      self.msg = { text = T1.LINE, t = 0 }
+      front(self, ups)
     elseif e.t == "exp19" then
       e.t = "msg"
-      e.id, e.vars = M.TEXT.GAINED, { [0x0D] = e.mon, [0x2F] = tostring(e.amount) }
+      e.id, e.vars = M.TEXT.GAINED, { [0x0D] = e.mon, [0x0E] = e.boost and { msg = require("src.colosseum.battle.ExpRule2").BOOSTED } or nil, [0x2F] = tostring(e.amount) } -- exprule2: "a boosted"
       self.msg = { text = self:line(e.id, e.vars), t = 0 }
       front(self, M.applyExp(self, e.mon, e.amount))
     elseif e.t == "lvl19" then

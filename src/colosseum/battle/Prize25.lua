@@ -42,6 +42,8 @@ function M.prize(f, battleId, foeTrainer, foeLevels)
   for _, lv in ipairs(foeLevels or {}) do if lv > maxLv then maxLv = lv end end
   local kind = d.battleKind and d.battleKind[battleId]
   local k = kind and d.kinds and d.kinds[kind]
+  local SP = require("src.colosseum.plus.StoryPrize1") -- hoprize1: a Heart of Orre run pays its own style
+  if k and k.f25 == 0 then return SP.prize(kind, maxLv, 0, M.MULT), false end -- exprule2: flag 0x25 (the kind row's +0x09) clear = 0x8021E754 leaves at once: no prize (Mt. Battle's 100 battles)
   local bank = k and (k.f26 or 0) ~= 0 or false
   local factor
   if bank then factor = 4
@@ -54,7 +56,7 @@ function M.prize(f, battleId, foeTrainer, foeLevels)
     if st and st.trainers then per = st.trainers end
     factor = per <= 1 and 1 or 2
   end
-  return factor * maxLv * pay * M.MULT, bank
+  return SP.prize(kind, maxLv, factor * maxLv * pay * M.MULT, M.MULT), bank
 end
 
 local function flags(f) return f.scripts and f.scripts.flags or f.flags end

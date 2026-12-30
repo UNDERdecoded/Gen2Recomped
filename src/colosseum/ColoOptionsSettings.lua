@@ -70,6 +70,7 @@ S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "autosave", label 
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "snagList", label = "SNAG LIST", values = { "shadow", "dex" }, labels = { shadow = "SHADOW ONLY", dex = "FULL POKeDEX" }, works = true, note = "The P*DA's SNAG LIST. SHADOW ONLY: the game's list of the SHADOW POKeMON met / snagged / purified. FULL POKeDEX: every POKeMON seen or caught in this save (for randomized runs). HEART OF ORRE always shows the full POKeDEX." } -- fixcore2: field/SnagList1 -- cprename1
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "dayCycle", label = "DAY/NIGHT CYCLE", values = { "normal", "real" }, labels = { normal = "NORMAL", real = "REAL CLOCK" }, works = true, note = "HEART OF ORRE: NORMAL - a game day of 24 hours passes in 3 real hours (it keeps running a little while the game is closed). REAL CLOCK - day and night follow your device's clock." } -- daynight2: plus/daynight/DayClock -- cprename1
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "xpRate", label = "EXP RATE", values = { "normal", "fast" }, labels = { normal = "NORMAL", fast = "FAST" }, works = true, note = "HEART OF ORRE: NORMAL keeps your team near the trainers' levels. FAST is the old, quicker levelling." } -- cpxp1: plus/XpRate1
+S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "expShare", label = "EXP SHARE", values = { "holder", "team" }, labels = { holder = "HOLDER ONLY", team = "WHOLE TEAM" }, works = true, note = "HOLDER ONLY: the original rule - only the POKeMON holding an EXP. SHARE gets a part. WHOLE TEAM: as in the newer games - every POKeMON that fought gets the full EXP and the rest of the team gets half, no item needed. Co-op battles use the original rule." } -- expteam1: battle/ExpTeam1
 S.SCHEMA[#S.SCHEMA + 1] = { section = "TEXT & GAMEPLAY", id = "gameSpeed", label = "GAME SPEED", values = { 1, 2, 3, 4, 10 }, labels = { [1] = "NORMAL", [2] = "2X", [3] = "3X", [4] = "4X", [10] = "10X" }, works = true, note = "Walking, text, battles and scenes run this many times faster; music and sounds keep their own speed. A slower device may not reach the higher ones. Always NORMAL while you play online." } -- speed1: ColoSpeed
 pcall(function() require("src.achievements.GcHost").optionRows(S) end) -- ach3: ACHIEVEMENTS + ACHIEVEMENT LIST (rows with live / run: not kept in this document)
 S.BY_ID = {}
@@ -86,6 +87,7 @@ S.DEFAULTS.followers = "auto" -- follow1: WALKING POKEMON (follow/Follow): on in
 S.DEFAULTS.autosave = true -- fixcore1: AUTOSAVE on by default (as before)
 S.DEFAULTS.snagList = "shadow" -- fixcore2: SNAG LIST shadow only (the game's)
 S.DEFAULTS.dayCycle = "normal" -- daynight2: DAY/NIGHT CYCLE - NORMAL (a 24 h game day = 3 real hours) by default (plus/daynight/DayClock)
+S.DEFAULTS.expShare = "holder" -- expteam1: EXP SHARE - the original rule by default (battle/ExpTeam1)
 S.DEFAULTS.gameSpeed = 1 -- speed1: GAME SPEED (ColoSpeed)
 S.DEFAULTS.xpRate = "normal" -- cpxp1: EXP RATE - NORMAL by default (plus/XpRate1)
 
