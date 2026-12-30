@@ -160,7 +160,7 @@ do
   -- a beach the map lets nobody walk on is a beach all the same, not a block of sand (Kinnow's south shore)
   world2[#world2 + 1] = { name = 'sand', flat = true, shut = true, upright = true, match = { { 0, 0, { 169 } } }, claim = { { 0, 0, { 169 } } }, origin = { 0, 0 } }
   -- a whirlpool lies in the sea: blocked, it used to stand up as a white-streaked block
-  world2[#world2 + 1] = { name = 'whirlpool', flat = 'water', match = { { 0, 0, { 134, 135, 142, 143 } } }, claim = { { 0, 0, { 134, 135, 142, 143 } } }, origin = { 0, 0 } }
+  world2[#world2 + 1] = { name = 'whirlpool', flat = 'water', match = { { 0, 0, { 134, 135, 142, 143, 163, 387, 388, 395, 396 } } }, claim = { { 0, 0, { 134, 135, 142, 143, 163, 387, 388, 395, 396 } } }, origin = { 0, 0 } }
   one('mailbox', { { 0, 0, { 215 } }, { 0, 1, { 223 } } })
   world2[#world2].home = 2
   -- the wooden sign: between two houses (Kinkan Island) the volume pass made it, the boulder and the grass behind it one green lump
@@ -181,6 +181,7 @@ end
 local rooms = {}
 each(rooms, { name = 'plant', model = 'plant', anyFloor = true, origin = { 0, 0 } }, { { 0, 0, 'plant_top' }, { 0, 1, 'plant_pot' } })
 for _, q in ipairs(rooms) do if q.secondary and q.secondary[1] == '02D4ECC' then q.under = { [680] = 650, [681] = 651 } end end   -- (before a machine)
+do local c = { { 0, 0, { 682, 648 } }, { 0, 1, { 656 } } }; rooms[#rooms + 1] = { name = 'plant', model = 'plant', anyFloor = true, secondary = { '02D4ECC' }, match = c, claim = c, origin = { 0, 0 } } end   -- (free-standing in the big building)
 -- THINGS OF ONE SECONDARY TILESET, wherever it is used (caves, the pink wood, the snow, the graveyard)
 local shared = {}
 local function thing(sec, name, model, cells, o)
@@ -835,7 +836,7 @@ do
   -- plain grass nobody may walk on (the strip behind a ledge) is still grass: enclosed, the volume pass stood it up as a green cube
   -- ...and so is any other plain grass the map shuts in, on every map of both tilesets (`shut`: only where one cannot walk, at the
   -- level of the ground beside it, so a grassy terrace keeps its height)
-  for _, l in ipairs({ { a, { 1, 2, 3, 34 } }, { world2, { 1, 2, 3, 55, 8, 9, 10, 11, 12, 16, 17, 18, 24, 25, 26 } } }) do
+  for _, l in ipairs({ { a, { 1, 2, 3, 34 } }, { world2, { 1, 2, 3, 55, 59, 8, 9, 10, 11, 12, 16, 17, 18, 24, 25, 26 } } }) do
     local g = { { 0, 0, l[2] } }
     l[1][#l[1] + 1] = { name = 'lawn', flat = true, shut = true, upright = true, open = true, remnant = true, match = g, claim = g, origin = { 0, 0 } }
   end
@@ -1011,6 +1012,31 @@ do
   c = {}; for y, r in ipairs({ { 0, 363, 0 }, { 680, 665, 681 }, { 680, 665, 681 }, { 664, 665, 666 }, { 672, 673, 674 } }) do for x, id in ipairs(r) do if id ~= 0 then c[#c + 1] = { x - 1, y - 1, { id } } end end end
   rooms[#rooms + 1] = { name = 'pcstairs', model = 'pcstairs_slim', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 }, walk = { z0 = 16, z1 = 76, steps = 6, rise = 16 } }
 end
+-- PRISON BARS (02D4ECC): a front of posts, the same with a side row behind it, and the side rows
+do
+  local FOOT = { 888, 891, 914 }
+  local function bars(model, match, claim, home) rooms[#rooms + 1] = { name = 'jailbars', model = model, anyFloor = true, home = home or 641, secondary = { '02D4ECC' }, match = match, claim = claim or match, origin = { 0, 0 } } end
+  bars('jail_corner', { { 0, 0, { 912 } }, { 0, 1, FOOT } })
+  bars('jail_front', { { 0, 0, { 883 } }, { 0, 1, FOOT } }, nil, 649)
+  bars('jail_front', { { 0, 0, { 880 } }, { 0, 1, FOOT } })
+  bars('jail_side', { { 0, 0, { 915 } } }); bars('jail_side', { { 0, 0, { 913 } } }, nil, 649)
+  bars('jail_row', { { 0, -1, { 888 } }, { 0, 0, { 888 } } }, { { 0, 0, { 888 } } })
+end
+-- THE BIG TABLES, cell by cell (tables.lua)
+do
+  local tb = dofile('tools/adventure_red/voxel/tables.lua')
+  local secs = {}; for sec in pairs(tb.white) do secs[#secs + 1] = sec end; table.sort(secs)
+  for _, sec in ipairs(secs) do
+    local ids = {}; for id in pairs(tb.white[sec]) do ids[#ids + 1] = id end; table.sort(ids)
+    for _, id in ipairs(ids) do
+      local c = { { 0, 0, { id } } }
+      rooms[#rooms + 1] = { name = 'bigtable', model = 'table_' .. sec:sub(-3):lower() .. '_' .. id, anyFloor = true, home = 'walk', secondary = { sec }, match = c, claim = c, origin = { 0, 0 } }
+    end
+  end
+  for _, d in ipairs(tb.desk) do
+    rooms[#rooms + 1] = { name = 'labdesk', model = 'desk_c8c_' .. d[1], anyFloor = true, home = 122, secondary = { '02D4C8C' }, match = { { 0, 0, { d[1] } }, { 0, 1, { d[2] } } }, claim = { { 0, 0, { d[1] } } }, origin = { 0, 0 } }
+  end
+end
 -- KANTO'S ONE-OFF BUILDINGS (buildings.lua): the drawing's own tiles, or what a town draws there instead (`edge`: seen on the maps, see
 -- building_edges.lua)
 do
@@ -1027,10 +1053,59 @@ do
     end
   end
 end
+-- laptops, servers, cabinets, crates (furniture.lua): before the tables, which would take the cells under them
+do local l = dofile('tools/adventure_red/voxel/furniture.lua').patterns(); for i = #l, 1, -1 do table.insert(rooms, 1, l[i]) end end
+for _, q in ipairs(dofile('tools/adventure_red/voxel/furniture.lua').late()) do rooms[#rooms + 1] = q end
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
+-- THE SAME MOUNTAINS IN THE LATER SHEET (08C7BF4), and the red, the teal and the snowy rock of its secondaries: terraces, ridges and loose rocks
+-- as on the first sheet (which tiles are flat rock, steps ...: `rockSheet` in AdventureRedSetPieces.lua)
+do
+  local brown = { 5, 6, 7, 13, 14, 15, 21, 22, 23, 27, 28, 32, 33, 34, 35, 171, 179, 240, 241, 293, 294, 312, 313, 320, 321, 328, 329, 336, 337, 434, 435, 459, 460, 467, 468, 502, 503 }
+  local red = { 730, 731, 732, 733, 734, 736, 737, 738, 739, 740, 741, 742, 744, 745, 747, 748, 752, 753 }
+  local teal = { 818, 819, 820, 821, 822, 823, 826, 827, 828, 829, 830, 834, 835, 836, 837, 838, 839, 840 }
+  local hull = { 842, 843, 871, 873, 875, 879, 880, 881, 882, 888, 890, 894 }      -- (the wreck on the sea bed)
+  local snow = { 726, 727, 736, 738, 744, 746, 752, 753, 754, 705, 707, 828, 830, 832, 840, 671, 672, 673, 680, 681, 690, 759, 810, 811 }
+  local function add(primary, sec, sets, rocks, top)
+    local ids, thin, tops = {}, {}, {}
+    for _, l in ipairs(sets) do for _, id in ipairs(l) do ids[#ids + 1] = id; thin[id] = true end end
+    for _, id in ipairs(top) do tops[id] = true end
+    for _, r in ipairs(rocks) do for _, id in ipairs(r[1]) do thin[id] = true end end
+    local c, l = { { 0, 0, ids } }, T.primaries[primary].setpieces
+    for _, r in ipairs(rocks) do
+      local rc = { { 0, 0, r[1] } }
+      table.insert(l, 1, { name = 'mesarock', bank = { lift = 7, mesa = 24, mt = r[2] }, rock = true, model = r[3], secondary = sec, match = rc, claim = rc, origin = { 0, 0 } })
+    end
+    l[#l + 1] = { name = 'bank', bank = { lift = 7, mesa = 24 }, secondary = sec, thin = thin, mass = true, top = tops, match = c, claim = c, origin = { 0, 0 } }
+  end
+  local n = '08C7BF4'
+  add(n, { '02D4B6C' }, { brown, red }, { { { 735 }, 739, 'boulder_dark' }, { { 31 }, 14, 'boulder2' } }, { 14, 739 })
+  add(n, { '02D4D94' }, { brown, teal, hull }, { { { 846 }, 827, 'boulder_teal' } }, { 14, 827, 871, 875, 879 })
+  add('02D4A94', { '02D4D94' }, { teal }, { { { 846 }, 827, 'boulder_teal' } }, { 827 })
+  add(n, { '02D4E24' }, { brown, snow }, { { { 704 }, 671, 'boulder_snow' }, { { 31 }, 14, 'boulder2' } }, { 14, 671, 672, 673, 680, 681, 690, 759, 810, 811 })
+  add(n, nil, { brown }, { { { 31 }, 14, 'boulder2' } }, { 14 })
+  local function mouth(model, sec, i)
+    local c = { { 0, 0, { i } }, { 1, 0, { i + 1 } }, { 2, 0, { i + 2 } }, { 0, 1, { i + 8 } }, { 1, 1, { i + 9 } }, { 2, 1, { i + 10 } } }
+    table.insert(T.primaries[n].setpieces, 1, { name = 'cavemouth', bank = { lift = 0, mesa = 24, mouth = true }, rock = true, model = model, secondary = sec, match = c, claim = c, origin = { 0, 0 } })
+  end
+  mouth('cavemouth2', nil, 61); mouth('cavemouth_red', { '02D4B6C' }, 749)
+  local st = dofile('tools/adventure_red/voxel/furniture.lua').stones(); for i = #st, 1, -1 do table.insert(T.primaries[n].setpieces, 1, st[i]) end
+end
 -- plain grass is tile 1 of the first outdoor sheet and tile 2 of the second: what both share stood on a strip of garbled tiles there
 do
   local l = T.primaries['08C7BF4'].setpieces
   for i, q in ipairs(l) do if q.home == 1 then local c = {}; for k, v in pairs(q) do c[k] = v end; c.home = 2; l[i] = c end end
+end
+-- THE LINER'S DECK: the whole drawing is one model standing in the sea, and people walk 40 px over it
+do
+  local c = { { 0, 8, { 408 } }, { 17, 0, { 787 } }, { 18, 0, { 788 } }, { 19, 0, { 788 } }, { 20, 0, { 788 } }, { 21, 0, { 788 } }, { 22, 0, { 788 } }, { 23, 0, { 788 } }, { 7, 1, { 755 } }, { 8, 1, { 757, 808 } }, { 9, 1, { 757, 809 } }, { 10, 1, { 757, 808 } }, { 11, 1, { 757, 809 } }, { 12, 1, { 757 } }, { 13, 1, { 757 } }, { 14, 1, { 757 } }, { 15, 1, { 757 } }, { 16, 1, { 786 } }, { 17, 1, { 785 } }, { 18, 1, { 789 } }, { 19, 1, { 792 } }, { 20, 1, { 792 } }, { 21, 1, { 792 } }, { 22, 1, { 792 } }, { 23, 1, { 792 } }, { 4, 2, { 750 } }, { 5, 2, { 751 } }, { 6, 2, { 753 } }, { 7, 2, { 754 } }, { 8, 2, { 756, 802 } }, { 9, 2, { 756, 803 } }, { 10, 2, { 756, 810 } }, { 11, 2, { 756, 811 } }, { 12, 2, { 756, 812 } }, { 13, 2, { 756, 813 } }, { 14, 2, { 756 } }, { 15, 2, { 795 } }, { 16, 2, { 784 } }, { 17, 2, { 782 } }, { 18, 2, { 791 } }, { 19, 2, { 794 } }, { 20, 2, { 794 } }, { 21, 2, { 794 } }, { 22, 2, { 794 } }, { 23, 2, { 794 } }, { 2, 3, { 745 } }, { 3, 3, { 746 } }, { 4, 3, { 748 } }, { 5, 3, { 749 } }, { 6, 3, { 752 } }, { 7, 3, { 718 } }, { 8, 3, { 718, 802 } }, { 9, 3, { 718, 803 } }, { 10, 3, { 718, 814 } }, { 11, 3, { 718, 814 } }, { 12, 3, { 718, 810 } }, { 13, 3, { 718, 811 } }, { 14, 3, { 718, 814 } }, { 15, 3, { 783 } }, { 16, 3, { 781 } }, { 17, 3, { 782 } }, { 18, 3, { 791 } }, { 19, 3, { 113 } }, { 20, 3, { 113 } }, { 21, 3, { 113 } }, { 22, 3, { 113 } }, { 23, 3, { 113 } }, { 1, 4, { 742 } }, { 2, 4, { 744 } }, { 3, 4, { 743 } }, { 4, 4, { 747 } }, { 5, 4, { 718 } }, { 6, 4, { 718 } }, { 7, 4, { 718 } }, { 8, 4, { 718, 810 } }, { 9, 4, { 718, 811 } }, { 10, 4, { 718, 814 } }, { 11, 4, { 718 } }, { 12, 4, { 718, 814 } }, { 13, 4, { 718, 814 } }, { 14, 4, { 718, 814 } }, { 15, 4, { 797 } }, { 16, 4, { 781 } }, { 17, 4, { 782 } }, { 18, 4, { 791 } }, { 19, 4, { 113 } }, { 20, 4, { 113 } }, { 21, 4, { 113 } }, { 22, 4, { 113 } }, { 23, 4, { 113 } }, { 1, 5, { 741 } }, { 2, 5, { 718 } }, { 3, 5, { 718 } }, { 4, 5, { 718 } }, { 5, 5, { 718 } }, { 6, 5, { 718 } }, { 7, 5, { 718 } }, { 8, 5, { 718, 814 } }, { 9, 5, { 718, 814 } }, { 10, 5, { 718, 814 } }, { 11, 5, { 718 } }, { 12, 5, { 718 } }, { 13, 5, { 718 } }, { 14, 5, { 718 } }, { 15, 5, { 798 } }, { 16, 5, { 781 } }, { 17, 5, { 782 } }, { 18, 5, { 791 } }, { 19, 5, { 113 } }, { 20, 5, { 113 } }, { 21, 5, { 113 } }, { 22, 5, { 113 } }, { 23, 5, { 113 } }, { 1, 6, { 739 } }, { 2, 6, { 718 } }, { 3, 6, { 718 } }, { 4, 6, { 718 } }, { 5, 6, { 718 } }, { 6, 6, { 718 } }, { 7, 6, { 718 } }, { 8, 6, { 718 } }, { 9, 6, { 718 } }, { 10, 6, { 718 } }, { 11, 6, { 718 } }, { 12, 6, { 718 } }, { 13, 6, { 718 } }, { 14, 6, { 718 } }, { 15, 6, { 799 } }, { 16, 6, { 781 } }, { 17, 6, { 782 } }, { 18, 6, { 790 } }, { 19, 6, { 793 } }, { 20, 6, { 793 } }, { 21, 6, { 793 } }, { 22, 6, { 793 } }, { 23, 6, { 793 } }, { 1, 7, { 738 } }, { 2, 7, { 737 } }, { 3, 7, { 735 } }, { 4, 7, { 718 } }, { 5, 7, { 718 } }, { 6, 7, { 718 } }, { 7, 7, { 718 } }, { 8, 7, { 718 } }, { 9, 7, { 718 } }, { 10, 7, { 718 } }, { 11, 7, { 718 } }, { 12, 7, { 718 } }, { 13, 7, { 718 } }, { 14, 7, { 718 } }, { 15, 7, { 796 } }, { 16, 7, { 778 } }, { 17, 7, { 780 } }, { 18, 7, { 779 } }, { 19, 7, { 779 } }, { 20, 7, { 779 } }, { 21, 7, { 779 } }, { 22, 7, { 779 } }, { 23, 7, { 779 } }, { 1, 8, { 769 } }, { 2, 8, { 736 } }, { 3, 8, { 734 } }, { 4, 8, { 732 } }, { 5, 8, { 733 } }, { 6, 8, { 718 } }, { 7, 8, { 718 } }, { 8, 8, { 718 } }, { 9, 8, { 718, 804 } }, { 10, 8, { 718, 805 } }, { 11, 8, { 718 } }, { 12, 8, { 718 } }, { 13, 8, { 718, 804 } }, { 14, 8, { 718, 805 } }, { 15, 8, { 775 } }, { 16, 8, { 774 } }, { 17, 8, { 776 } }, { 18, 8, { 801 } }, { 19, 8, { 801 } }, { 20, 8, { 801 } }, { 21, 8, { 801 } }, { 22, 8, { 801 } }, { 23, 8, { 801 } }, { 2, 9, { 768 } }, { 3, 9, { 767 } }, { 4, 9, { 731 } }, { 5, 9, { 730 } }, { 6, 9, { 729 } }, { 7, 9, { 718 } }, { 8, 9, { 718 } }, { 9, 9, { 718, 802 } }, { 10, 9, { 718, 803 } }, { 11, 9, { 718, 815 } }, { 12, 9, { 718, 805 } }, { 13, 9, { 718, 802 } }, { 14, 9, { 718, 803 } }, { 15, 9, { 770 } }, { 16, 9, { 772 } }, { 17, 9, { 773 } }, { 18, 9, { 773 } }, { 19, 9, { 773 } }, { 20, 9, { 773 } }, { 21, 9, { 773 } }, { 22, 9, { 773 } }, { 23, 9, { 773 } }, { 2, 10, { 724 } }, { 3, 10, { 766 } }, { 4, 10, { 765 } }, { 5, 10, { 763 } }, { 6, 10, { 728 } }, { 7, 10, { 726 } }, { 8, 10, { 727 } }, { 9, 10, { 727, 806 } }, { 10, 10, { 727, 807 } }, { 11, 10, { 727, 806 } }, { 12, 10, { 727, 807 } }, { 13, 10, { 727, 806 } }, { 14, 10, { 727, 807 } }, { 15, 10, { 800 } }, { 16, 10, { 800 } }, { 17, 10, { 800 } }, { 18, 10, { 800 } }, { 19, 10, { 800 } }, { 20, 10, { 800 } }, { 21, 10, { 800 } }, { 22, 10, { 800 } }, { 23, 10, { 800 } }, { 3, 11, { 725 } }, { 4, 11, { 764 } }, { 5, 11, { 762 } }, { 6, 11, { 761 } }, { 7, 11, { 759 } }, { 8, 11, { 723 } }, { 9, 11, { 723 } }, { 10, 11, { 723 } }, { 11, 11, { 723 } }, { 12, 11, { 723 } }, { 13, 11, { 723 } }, { 14, 11, { 723 } }, { 15, 11, { 723 } }, { 16, 11, { 723 } }, { 17, 11, { 723 } }, { 18, 11, { 723 } }, { 19, 11, { 723 } }, { 20, 11, { 723 } }, { 21, 11, { 723 } }, { 22, 11, { 723 } }, { 23, 11, { 723 } }, { 3, 12, { 724 } }, { 4, 12, { 722 } }, { 5, 12, { 722 } }, { 6, 12, { 760 } }, { 7, 12, { 758 } }, { 8, 12, { 719 } }, { 9, 12, { 719 } }, { 10, 12, { 719 } }, { 11, 12, { 719 } }, { 12, 12, { 719 } }, { 13, 12, { 719 } }, { 14, 12, { 719 } }, { 15, 12, { 719 } }, { 16, 12, { 719 } }, { 17, 12, { 719 } }, { 18, 12, { 719 } }, { 19, 12, { 719 } }, { 20, 12, { 719 } }, { 21, 12, { 719 } }, { 22, 12, { 719 } }, { 23, 12, { 719 } }, { 4, 13, { 725 } }, { 5, 13, { 722 } }, { 6, 13, { 722 } }, { 7, 13, { 722 } }, { 8, 13, { 723 } }, { 9, 13, { 723 } }, { 10, 13, { 723 } }, { 11, 13, { 723 } }, { 12, 13, { 723 } }, { 13, 13, { 723 } }, { 14, 13, { 723 } }, { 15, 13, { 723 } }, { 16, 13, { 723 } }, { 17, 13, { 723 } }, { 18, 13, { 723 } }, { 19, 13, { 723 } }, { 20, 13, { 723 } }, { 21, 13, { 723 } }, { 22, 13, { 723 } }, { 23, 13, { 723 } }, { 4, 14, { 724 } }, { 5, 14, { 722 } }, { 6, 14, { 722 } }, { 7, 14, { 722 } }, { 8, 14, { 723 } }, { 9, 14, { 801 } }, { 10, 14, { 723 } }, { 11, 14, { 801 } }, { 12, 14, { 723 } }, { 13, 14, { 801 } }, { 14, 14, { 723 } }, { 15, 14, { 801 } }, { 16, 14, { 723 } }, { 17, 14, { 801 } }, { 18, 14, { 723 } }, { 19, 14, { 801 } }, { 20, 14, { 723 } }, { 21, 14, { 801 } }, { 22, 14, { 723 } }, { 23, 14, { 801 } }, { 5, 15, { 725 } }, { 6, 15, { 722 } }, { 7, 15, { 722 } }, { 8, 15, { 723 } }, { 9, 15, { 723 } }, { 10, 15, { 723 } }, { 11, 15, { 723 } }, { 12, 15, { 723 } }, { 13, 15, { 723 } }, { 14, 15, { 723 } }, { 15, 15, { 723 } }, { 16, 15, { 723 } }, { 17, 15, { 723 } }, { 18, 15, { 723 } }, { 19, 15, { 723 } }, { 20, 15, { 723 } }, { 21, 15, { 723 } }, { 22, 15, { 723 } }, { 23, 15, { 723 } }, { 5, 16, { 724 } }, { 6, 16, { 722 } }, { 7, 16, { 722 } }, { 8, 16, { 723 } }, { 9, 16, { 723 } }, { 10, 16, { 723 } }, { 11, 16, { 723 } }, { 12, 16, { 723 } }, { 13, 16, { 723 } }, { 14, 16, { 723 } }, { 15, 16, { 723 } }, { 16, 16, { 723 } }, { 17, 16, { 723 } }, { 18, 16, { 723 } }, { 19, 16, { 723 } }, { 20, 16, { 723 } }, { 21, 16, { 723 } }, { 22, 16, { 723 } }, { 23, 16, { 723 } } }
+  table.insert(T.primaries['02D4A94'].setpieces, 1, { name = 'shipdeck', model = 'shipdeck', water = 'deep', level = 40, anyFloor = true, secondary = { '02D4D94' }, match = { { 17, 0, { 787 } }, { 9, 8, { 804 } }, { 15, 3, { 783 } }, { 0, 8, { 408 } }, { 3, 12, { 724 } } }, claim = c, origin = { 0, 0 } })
+  table.insert(T.primaries['02D4A94'].setpieces, 1, { name = 'shipdeck', model = 'shipdeck_bare', water = 'deep', level = 40, anyFloor = true, secondary = { '02D4D94' }, match = { { 17, 0, { 787 } }, { 9, 8, { 718 } }, { 15, 3, { 783 } }, { 0, 8, { 408 } }, { 3, 12, { 724 } } }, claim = c, origin = { 0, 0 } })
+  local sh = { { 0, 0, { 408, 409, 417 } } }; table.insert(T.primaries['02D4A94'].setpieces, { name = 'seashadow', model = 'nothing', water = 'deep', anyFloor = true, secondary = { '02D4D94' }, match = sh, claim = sh, origin = { 0, 0 } })
+end
+-- THE POOLS in the big building (02D4ECC) and their rims: water in the floor
+do
+  local ids = {}; for id = 818, 860 do ids[#ids + 1] = id end; ids[#ids + 1] = 892
+  local c = { { 0, 0, ids } }
+  table.insert(T.primaries['02D4BB4'].setpieces, 1, { name = 'pool', flat = true, shut = true, anyFloor = true, secondary = { '02D4ECC' }, match = c, claim = c, origin = { 0, 0 } })
 end
 return T

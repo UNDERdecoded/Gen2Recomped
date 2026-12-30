@@ -359,9 +359,9 @@ local SCRIPT = { MAP_G04_N01 = { ['6,4'] = 655, ['7,4'] = 663 } }
 -- measured 2026-10-14 (MEASURE=1)
 local EXPECT_INT = {
   MAP_G04_N00 = { plant = 4, stair_up = 1, stool = 3, table = 1 },
-  MAP_G04_N01 = { bed = 1, pc = 1, stairwell = 1, stool = 1, tv = 1 },
+  MAP_G04_N01 = { bed = 1, furniture = 3, pc = 1, stairwell = 1, stool = 1, tv = 1 },
   MAP_G04_N02 = { plant = 4, stool = 4, table = 1 },
-  MAP_G04_N03 = { plant = 10 },
+  MAP_G04_N03 = { cabinet = 1, furniture = 7, labdesk = 9, plant = 10, server = 1 },
   MAP_G04_N07 = { plant = 4, stool = 4, table = 1 },
   MAP_G04_N08 = { plant = 5, stool = 4, table = 1 },
   MAP_G04_N09 = { balcony = 1, healer = 1, pcdesk = 1, pcstairs = 1, pctable = 2, pcterm = 2, plant = 6, stool = 8 },

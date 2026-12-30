@@ -654,6 +654,128 @@ local function railing(arch, cx, z0, z1)
     return m
   end
 end
+-- PRISON BARS (880 over 888): two posts a cell and two cross rails, standing where the drawing's feet are; `side`: the same seen end-on, along
+-- z0..z1 of the cell at x = `side` (`ids`: the drawing it takes its steel from, `r`: the row of it that is the long part of the posts)
+local function jailbars(ids, r, front, side, z0, z1)
+  return function()
+    local m = newModel('adventure red prison bars', 1, #ids, ids)
+    local TOP, POST, RAIL = { 3.1, 4.9, r + 2, r + 3 }, { 2.1, 5.9, r + 1, r + 7 }, { 2.1, 2.9, r + 1, r + 7 }
+    if front then
+      for _, x in ipairs({ 2.2, 10.2 }) do box(m, x, x + 3.6, 0, 22, 26.4, 29.6, TOP, POST) end
+      for _, y in ipairs({ 5, 16.5 }) do box(m, 0, 16, y, y + 2.4, 27.2, 28.8, RAIL, RAIL) end
+    end
+    if side then
+      for z = z0 + 1.4, z1 - 3, 8 do box(m, side - 1.7, side + 1.7, 0, 22, z, z + 3.6, TOP, POST) end
+      for _, y in ipairs({ 5, 16.5 }) do box(m, side - 0.8, side + 0.8, y, y + 2.4, z0, z1, RAIL, RAIL) end
+    end
+    return m
+  end
+end
+-- A BIG TABLE, one cell of it: the top lies on an apron, legs under the corners. `f` names its open edges (L R T B); a cell with B in it has the
+-- table's front edge drawn in rows 7..9 and its feet below
+local function tablecell(id, f)
+  local L, R, T, B = f:find('L'), f:find('R'), f:find('T'), f:find('B')
+  return function()
+    local m = newModel('adventure red table cell', 1, 1, { { id } })
+    local H, z1 = 10, B and 7 or 16
+    quad(m, V(0, H, 0, 0.1, 0.1), V(0, H, z1, 0.1, z1 - 0.1), V(16, H, z1, 15.9, z1 - 0.1), V(16, H, 0, 15.9, 0.1))
+    local function apron(ax, az, bx, bz, u0, u1, v0, v1)
+      both(m, V(ax, H - 4, az, u0, v1), V(bx, H - 4, bz, u1, v1), V(bx, H, bz, u1, v0)); both(m, V(ax, H - 4, az, u0, v1), V(bx, H, bz, u1, v0), V(ax, H, az, u0, v0))
+    end
+    if B then apron(0, 7, 16, 7, 0.1, 15.9, 7.1, 9.9) end
+    if T then apron(16, 0, 0, 0, 4.1, 11.9, 1.1, 2.9) end
+    if L then apron(0, 0, 0, z1, 1.1, 3.9, 3.1, 6.5) end
+    if R then apron(16, z1, 16, 0, 12.1, 14.9, 3.1, 6.5) end
+    local function leg(x, z, s) box(m, x, x + 3, 0, H, z, z + 3, s, s) end
+    if L and B then leg(0.6, 3.6, { 2.2, 4.8, 11.1, 13.8 }) end
+    if R and B then leg(12.4, 3.6, { 11.2, 13.8, 11.1, 13.8 }) end
+    if L and T then leg(0.6, 0.4, { 1.1, 3.9, 1.1, 2.9 }) end
+    if R and T then leg(12.4, 0.4, { 12.1, 14.9, 1.1, 2.9 }) end
+    return m
+  end
+end
+-- the laboratory's long yellow desk against the wall: its top fills one cell, its front edge is drawn in the first rows of the floor below
+local function deskcell(top, foot, l, r)
+  return function()
+    local m = newModel('adventure red desk cell', 1, 1, { { top }, { foot } })
+    quad(m, V(0, 11, 0, 0.1, 0.1), V(0, 11, 17, 0.1, 16.4), V(16, 11, 17, 15.9, 16.4), V(16, 11, 0, 15.9, 0.1))
+    quad(m, V(0, 6, 17, 0.1, 19.4), V(16, 6, 17, 15.9, 19.4), V(16, 11, 17, 15.9, 16.6), V(0, 11, 17, 0.1, 16.6))
+    for _, q in ipairs({ l and 1 or false, r and 12 or false }) do if q then box(m, q, q + 3, 0, 11, 13, 16, { q + .1, q + 2.9, 16.6, 19.4 }, { q + .1, q + 2.9, 16.6, 19.4 }) end end
+    for _, q in ipairs({ l and 0 or false, r and 16 or false }) do if q then
+      both(m, V(q, 6, 0, 1.1, 17.1), V(q, 6, 17, 4.9, 17.1), V(q, 11, 17, 4.9, 18.9)); both(m, V(q, 6, 0, 1.1, 17.1), V(q, 11, 17, 4.9, 18.9), V(q, 11, 0, 1.1, 18.9)) end end
+    return m
+  end
+end
+-- THE LINER'S DECK, one drawing 24 cells wide (rows 4..20 of its two maps): the hull stands D over the sea, a rail round the deck, the crates, and
+-- the upper deck with its pool.  x, z: the drawing's own pixels (z from its row 4); what is drawn S high stands S px further down the page.
+local SHIP = { { 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 113, 787, 788, 788, 788, 788, 788, 788 }, { 113, 113, 113, 113, 113, 113, 113, 755, 808, 809, 808, 809, 757, 757, 757, 757, 786, 785, 789, 792, 792, 792, 792, 792 }, { 113, 113, 113, 113, 750, 751, 753, 754, 802, 803, 810, 811, 812, 813, 756, 795, 784, 782, 791, 794, 794, 794, 794, 794 }, { 113, 113, 745, 746, 748, 749, 752, 718, 802, 803, 814, 814, 810, 811, 814, 783, 781, 782, 791, 113, 113, 113, 113, 113 }, { 113, 742, 744, 743, 747, 718, 718, 718, 810, 811, 814, 718, 814, 814, 814, 797, 781, 782, 791, 113, 113, 113, 113, 113 }, { 113, 741, 718, 718, 718, 718, 718, 718, 814, 814, 814, 718, 718, 718, 718, 798, 781, 782, 791, 113, 113, 113, 113, 113 }, { 409, 739, 718, 718, 718, 718, 718, 718, 718, 718, 718, 718, 718, 718, 718, 799, 781, 782, 790, 793, 793, 793, 793, 793 }, { 408, 738, 737, 735, 718, 718, 718, 718, 718, 718, 718, 718, 718, 718, 718, 796, 778, 780, 779, 779, 779, 779, 779, 779 }, { 408, 769, 736, 734, 732, 733, 718, 718, 718, 804, 805, 718, 718, 804, 805, 775, 774, 776, 801, 801, 801, 801, 801, 801 }, { 408, 408, 768, 767, 731, 730, 729, 718, 718, 802, 803, 815, 805, 802, 803, 770, 772, 773, 773, 773, 773, 773, 773, 773 }, { 408, 408, 724, 766, 765, 763, 728, 726, 727, 806, 807, 806, 807, 806, 807, 800, 800, 800, 800, 800, 800, 800, 800, 800 }, { 408, 408, 408, 725, 764, 762, 761, 759, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723 }, { 408, 408, 408, 724, 722, 722, 760, 758, 719, 719, 719, 719, 719, 719, 719, 719, 719, 719, 719, 719, 719, 719, 719, 719 }, { 417, 408, 408, 408, 725, 722, 722, 722, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723 }, { 113, 408, 408, 408, 724, 722, 722, 722, 723, 801, 723, 801, 723, 801, 723, 801, 723, 801, 723, 801, 723, 801, 723, 801 }, { 113, 417, 408, 408, 408, 725, 722, 722, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723 }, { 113, 113, 417, 408, 408, 724, 722, 722, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723, 723 } }
+local function shipdeck(bare)
+  local m = newModel('adventure red liner deck', 24, 17, SHIP)
+  local D, S = 40, 36
+  local function P(x, y, z, u, v) return V(x, y, z - 64, u, v - 64) end
+  local function four(a, b, c, d) both(m, a, b, c); both(m, a, c, d) end
+  local OUT = { { 128, 236 }, { 17, 177 }, { 17, 138 }, { 128, 91 }, { 383.9, 91 } }     -- the hull's edge, from the bow's near corner round
+  local IN = { { 128, 231 }, { 25, 174 }, { 25, 142 }, { 128, 98 }, { 383.9, 98 } }
+  -- the deck's planks: a clean stretch of them, repeated
+  local function planks(x0, x1, z0, z1, za, zb)     -- a strip x0..x1 whose far edge runs z0 -> z1 and near edge za -> zb
+    local n = 5
+    for i = 0, n - 1 do
+      local f, g = i / n, (i + 1) / n
+      local function at(x, zt, zn, q) return P(x, D, zt + (zn - zt) * q, 178 + (x - x0) / (x1 - x0) * 28, 146 + 40 * ((i % 1) + (q - f) * n * 0.98)) end
+      local a, b, cc, d = at(x0, z0, za, f), at(x1, z1, zb, f), at(x1, z1, zb, g), at(x0, z0, za, g)
+      m.add(a, d, cc); m.add(a, cc, b)
+    end
+  end
+  for i = 0, 3 do
+    local f, g = i / 4, (i + 1) / 4
+    planks(25 + 103 * f, 25 + 103 * g, 142 - 44 * f, 142 - 44 * g, 174 + 57 * f, 174 + 57 * g)
+  end
+  for i = 0, 7 do planks(128 + i * 32, 159.95 + i * 32, 98, 98, 231, 231) end
+  -- the hull's side (stripe and portholes laid on 1:1 along it) and the rail: its outer face goes on up, a flat top, an inner face
+  local function side(p, q, u0)
+    local len = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2); local n = math.ceil(len / 64)
+    for i = 0, n - 1 do
+      local f, g = i / n, (i + 1) / n
+      local ax, az, bx, bz = p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[1] + (q[1] - p[1]) * g, p[2] + (q[2] - p[2]) * g
+      four(P(ax, 0, az, u0, 303), P(bx, 0, bz, u0 + len / n, 303), P(bx, D, bz, u0 + len / n, 243), P(ax, D, az, u0, 243))
+      four(P(ax, D, az, u0, 239), P(bx, D, bz, u0 + len / n, 239), P(bx, D + 8, bz, u0 + len / n, 233), P(ax, D + 8, az, u0, 233))
+    end
+  end
+  side({ 128, 236 }, { 383.9, 236 }, 128)
+  for i = 1, 4 do side(OUT[i], OUT[i + 1], 128) end
+  local function rail(p, q, r, s)
+    four(P(p[1], D + 8, p[2], 200, 234), P(q[1], D + 8, q[2], 215, 234), P(s[1], D + 8, s[2], 215, 238), P(r[1], D + 8, r[2], 200, 238))
+    four(P(r[1], D, r[2], 200, 246), P(s[1], D, s[2], 215, 246), P(s[1], D + 8, s[2], 215, 242), P(r[1], D + 8, r[2], 200, 242))
+  end
+  for i = 1, 4 do rail(OUT[i], OUT[i + 1], IN[i], IN[i + 1]) end
+  rail({ 128, 236 }, { 383.9, 236 }, { 128, 231 }, { 383.9, 231 })
+  -- crates: { x, z of the near edge, how many deep }, 14 high
+  local function crate(x, z, n)
+    for i = 0, n - 1 do
+      local z1, z0 = z - i * 16, z - i * 16 - 15.6
+      four(P(x, D + 15, z0, 160.5, 84.2), P(x, D + 15, z1, 160.5, 99.4), P(x + 31.6, D + 15, z1, 191.5, 99.4), P(x + 31.6, D + 15, z0, 191.5, 84.2))
+      local function face(ax, az, bx, bz, u0, u1) four(P(ax, D, az, u0, 111.8), P(bx, D, bz, u1, 111.8), P(bx, D + 15, bz, u1, 100.2), P(ax, D + 15, az, u0, 100.2)) end
+      face(x, z1, x + 31.6, z1, 160.5, 191.5); face(x + 31.6, z0, x, z0, 160.5, 191.5); face(x, z0, x, z1, 160.5, 176); face(x + 31.6, z1, x + 31.6, z0, 160.5, 176)
+    end
+  end
+  if not bare then
+  crate(128, 144, 3); crate(160, 113, 1); crate(192, 128, 1); crate(144, 231, 2); crate(176, 231, 1); crate(208, 231, 2)
+  end
+  -- the upper deck: its roof with the pool let into it, the front with its row of portholes, the long slope towards the bow
+  local T, zb, zf = D + S, 72 + S, 184 + S
+  local function roof(x0, x1, v0, v1) four(P(x0, T, v0 + S, x0, v0), P(x0, T, v1 + S, x0, v1), P(x1, T, v1 + S, x1, v1), P(x1, T, v0 + S, x1, v0)) end
+  roof(280, 383.9, 73, 87.5); roof(280, 296, 87.5, 168.5); roof(280, 383.9, 168.5, 184)
+  local W0 = T - 6
+  four(P(296, W0, 87.5 + S, 304, 104), P(296, W0, 168.5 + S, 304, 167), P(383.9, W0, 168.5 + S, 383.9, 167), P(383.9, W0, 87.5 + S, 383.9, 104))
+  local function lip(ax, az, bx, bz) four(P(ax, W0, az, 300, 95), P(bx, W0, bz, 320, 95), P(bx, T, bz, 320, 89), P(ax, T, az, 300, 89)) end
+  lip(296, 87.5 + S, 383.9, 87.5 + S); lip(296, 168.5 + S, 296, 87.5 + S); lip(383.9, 168.5 + S, 296, 168.5 + S)
+  four(P(288, D, zf, 288, 221.5), P(383.9, D, zf, 383.9, 221.5), P(383.9, T, zf, 383.9, 185.5), P(288, T, zf, 288, 185.5))
+  four(P(288, D, zb, 300, 189), P(383.9, D, zb, 380, 189), P(383.9, T, zb, 380, 186), P(288, T, zb, 300, 186))
+  four(P(246, D, zb + 8, 258, 168), P(246, D, zf - 8, 258, 132), P(280, T, zf, 278, 132), P(280, T, zb, 278, 168))
+  both(m, P(246, D, zf - 8, 262, 212), P(288, D, zf, 286, 212), P(280, T, zf, 280, 192)); both(m, P(288, D, zf, 286, 212), P(288, T, zf, 286, 192), P(280, T, zf, 280, 192))
+  both(m, P(246, D, zb + 8, 262, 212), P(288, D, zb, 286, 212), P(280, T, zb, 280, 192)); both(m, P(288, D, zb, 286, 212), P(288, T, zb, 286, 192), P(280, T, zb, 280, 192))
+  return m
+end
 -- a crystal: a leaning six-sided prism with a cut point; its facets go round light, mid, dark in the drawing's own three teals
 local FACET = { { 10.5, 6.5 }, { 7.5, 2.8 }, { 7.6, 5.6 }, { 7.5, 14.6 }, { 10.5, 11.6 }, { 5.5, 3.5 } }
 local function shard(m, cx, cz, r, h, lx, lz, facet)
@@ -1185,7 +1307,8 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       fence_cw = fence({ { 1, 2 }, { 1, 10 }, { 9, 10 } }), fence_ce = fence({ { 9, 2 }, { 1, 10 }, { 9, 10 } }), grave = grave(644, 652), grave_out = grave(687, 695),
                       stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, longtable = longtable, stool = stool(66), stool_blue = stool(75), stool_yellow = stool(653), stool_red = redstool(677), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = function() return tree() end, tree_paved = function() return tree({ { 832, 772 }, { 840, 841 }, { 848, 849 } }) end,
                       house_slate = function() return houseSlate() end, house_slate2 = function() return houseSlate(829) end, tree_slate = function() return tree({ { 752, 751 }, { 753, 754 }, { 779, 780 } }) end,
-                      rail_arch = railing(true), rail_arch_ld = railing(true, 2, 11.5, 16), rail_arch_rd = railing(true, 14, 11.5, 16), rail_arch_lu = railing(true, 2, 0, 11.5), rail_arch_ru = railing(true, 14, 0, 11.5),
+                      jail_front = jailbars({ { 880 }, { 888 } }, 16, true), jail_corner = jailbars({ { 912 }, { 888 } }, 16, true, 4, 0, 28), jail_side = jailbars({ { 915 } }, 0, false, 4, 0, 16), jail_row = jailbars({ { 888 } }, 0, false, 8, 0, 16),
+                      nothing = function() local m = newModel('adventure red open water', 1, 1, { { 113 } }); m.add(V(8, -40, 8, 8, 8), V(9, -40, 8, 9, 8), V(8, -40, 9, 8, 9)); return m end, shipdeck = function() return shipdeck() end, shipdeck_bare = function() return shipdeck(true) end, rail_arch = railing(true), rail_arch_ld = railing(true, 2, 11.5, 16), rail_arch_rd = railing(true, 14, 11.5, 16), rail_arch_lu = railing(true, 2, 0, 11.5), rail_arch_ru = railing(true, 14, 0, 11.5),
                       rail_l = railing(false, 2, 0, 16), rail_l_top = railing(false, 2, 2, 16), rail_l_end = railing(false, 2, 0, 14), rail_r = railing(false, 14, 0, 16), rail_r_top = railing(false, 14, 2, 16), rail_r_end = railing(false, 14, 0, 14), bush = bush, greenroof = greenroof, martroof = martroof,
                       gymhall = gymDome, showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
                       foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
@@ -1205,6 +1328,12 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       statue_bust2 = function() return bust({ 660, 668, 673 }) end,
                       statue_eared = function() return eared({ 720, 676 }) end,
                       statue_eared2 = function() return eared({ 670, 680 }) end }
+do
+  local tb = dofile('tools/adventure_red/voxel/tables.lua')
+  for sec, ids in pairs(tb.white) do for id, f in pairs(ids) do placeholders['table_' .. sec:sub(-3):lower() .. '_' .. id] = tablecell(id, f) end end
+  for _, d in ipairs(tb.desk) do placeholders['desk_c8c_' .. d[1]] = deskcell(d[1], d[2], d[3], d[4]) end
+  for name, build in pairs(dofile('tools/adventure_red/voxel/furniture.lua').models(newModel, lathe)) do placeholders[name] = build end
+end
 -- THE POKEMON CENTER'S CUSHIONS (blue 748, yellow 749): they lay on the floor as a drawing
 local function cushion(id)
   return function()
@@ -1416,6 +1545,8 @@ end
 redress('stair_gate', 'stair_up', { [46] = 694, [47] = 695, [54] = 697, [55] = 55, [62] = 698, [63] = 63 })
 redress('stair_ship', 'stair_up', { [46] = 671, [47] = 670, [54] = 679, [55] = 678, [62] = 687, [63] = 686 }, true)
 redress('boulder2', 'boulder', { [48] = 37, [56] = 29, [725] = 29 })
+redress('cavemouth2', 'cavemouth', { [288] = 61, [289] = 62, [290] = 63, [296] = 69, [297] = 70, [298] = 71 })
+redress('cavemouth_red', 'cavemouth', { [288] = 749, [289] = 750, [290] = 751, [296] = 757, [297] = 758, [298] = 759 })
 redress('bed_cabin', 'bed', { [651] = 672, [652] = 674, [653] = 675, [659] = 680, [660] = 682, [661] = 684 })
 redress('bed_inn', 'bed', { [651] = 691, [652] = 692, [653] = 693, [659] = 699, [660] = 700, [661] = 701 })
 redress('bed_light', 'bed', { [651] = 680, [652] = 652, [653] = 682, [659] = 675, [660] = 676, [661] = 677 })

@@ -4,7 +4,7 @@
 --
 -- MAIN chapters follow one another: a chapter is over when its own end flag is set, or when any later chapter has begun
 -- (that also covers a game started with "skip the Kanto Saga").  BONUS chapters are free: `from` is the main chapter from
--- which each can be played, `on` / `off` the flags of its two cards.  No `off` here = the ROM keeps no single flag for it.
+-- which each can be played, `on` / `off` the flags of its two cards.  How to play each one is in AdventureRedBonusGuide.lua.
 local M = {}
 
 -- THE ORANGE ISLANDS ARE NOT FINISHED YET.  While this is false the journal calls them "coming soon", the new game asks
@@ -93,27 +93,27 @@ M.ORANGE = {
 
 -- { number, title, from (main chapter, Kanto 1-29, Orange 30-54), begun, over, where it starts, night only }
 M.BONUS = {
-  { 1, "Dirty Carp Salesman", 6, nil, nil, "Pokémon Center near Mt. Moon: Jun Jun sells a 'wonderful' Pokémon." },
+  { 1, "Dirty Carp Salesman", 6, nil, 0x19B, "Pokémon Center near Mt. Moon: Jun Jun sells a 'wonderful' Pokémon." },
   { 2, "Saving Bill", 7, 0x8B, 0x93, "Nugget Bridge north of Cerulean City." },
-  { 3, "Evolution", 8, 0xAD, nil, "Vermilion City: the Pokémon Fan Club." },
+  { 3, "Evolution", 9, 0xAD, 0xAF, "Dive off the deck of the S.S. Anne after Lt. Surge is beaten." },
   { 4, "Vengeful Maiden", 9, 0xB3, 0xB7, "A cabin of the S.S. Anne at midnight.", true },
   { 5, "Love Letter", 9, 0xC0, 0xDC, "Bring the Love Letter to Greg at Vermilion's Fan Club." },
-  { 6, "Abandoned Gym", 9, 0xBB, nil, "Vermilion City's Gym." },
+  { 6, "Abandoned Gym", 9, 0xBB, 0xEF, "Vermilion City's Gym." },
   { 7, "Green's Tale 1", 10, nil, 0xD3, "The gate past Lavender Town. Say Yes to playing as Green." },
-  { 8, "Relic Beast", 11, 0xE2, nil, "The road from Lavender Town to Celadon City." },
+  { 8, "Relic Beast", 11, nil, 0xE2, "Lavender's graveyard: old Aigami at the great stone." },
   { 9, "Blue's Tale 1", 11, nil, 0x102, "Celadon's Pokémon Center. Say Yes to playing as Blue." },
-  { 10, "Ancient Turtle", 17, 0x13E, nil, "Fuchsia City: Alan, right of the Poké Mart." },
-  { 11, "Safari Zone", 17, nil, 0x141, "Fuchsia's Safari Zone: speak to Baobo in the first area." },
-  { 12, "One-Tailed Vulpix", 17, nil, nil, "Route 14 at midnight.", true },
+  { 10, "Ancient Turtle", 17, 0x13E, 0x487, "Fuchsia City: Alan, right of the Poké Mart." },
+  { 11, "Safari Zone", 17, 0x142, 0x141, "Fuchsia's Safari Zone: speak to Baobo in the first area." },
+  { 12, "One-Tailed Vulpix", 17, nil, 0x153, "Route 14 at midnight.", true },
   { 13, "Secret Village", 19, nil, 0x19C, "Fuchsia's Safari Zone: nap in the Kangaskhan's pouch." },
   { 14, "Pikachu and Friends", 19, 0x100, 0x116, "Speak to Babe about the drawing contest in Celadon's store." },
-  { 15, "Lake Monster", 19, 0x80, nil, "Route 24, north of Cerulean: Andrew and the woman by the lake." },
-  { 16, "Magical Raccoon", 19, 0x259, 0x59C, "Old Brutella near the Rock Tunnel wants a raccoon gone." },
-  { 17, "Arbok Patterns", 19, 0x194, nil, "The same route as Brutella: the man with the strange Arbok." },
+  { 15, "Lake Monster", 19, 0x80, 0x82, "Cerulean City's lake shore in the southeast: a pale woman." },
+  { 16, "Magical Raccoon", 19, 0x259, 0x59C, "Route 9: old Brutella wants a raccoon gone." },
+  { 17, "Arbok Patterns", 19, 0x194, 0x499, "Route 9, like Brutella: Jafar, the man with the strange Arbok." },
   { 18, "Zapdos", 19, 0x18D, 0x18F, "The Power Plant." },
-  { 19, "Icy Snorlax", 20, nil, nil, "Seafoam Islands from 9 PM to midnight: Kurt and Snow.", true },
-  { 20, "Blue's Tale 2", 24, nil, nil, "Silph Co. Say Yes to playing as Blue." },
-  { 21, "Green's Tale 2", 24, nil, nil, "Silph Co., after Koga. Say Yes to playing as Green." },
+  { 19, "Icy Snorlax", 20, 0x173, 0x492, "Seafoam Islands from 9 PM to midnight: Kurt and Snow.", true },
+  { 20, "Blue's Tale 2", 24, nil, 0x825, "Silph Co. Say Yes to playing as Blue." },
+  { 21, "Green's Tale 2", 24, nil, 0x825, "Silph Co., after Koga. Say Yes to playing as Green." },
   { 22, "The Broken Bird", 26, 0x1EA, 0x1EB, "Saffron City: the Carmichael house." },
   { 23, "The Return", 26, 0x222, 0x221, "Lavender Town: Sammy outside the Pokémon Tower. Say No." },
   { 24, "Road to Stardom", 26, 0x199, 0x19A, "Prof. Oak in his Lab: Jigglypuff ran off again." },
@@ -130,13 +130,13 @@ M.BONUS = {
   { 35, "Mystic", 30, 0x32C, 0x32D, "Speak to Mom again after Instinct." },
   { 36, "Valor", 30, 0x32F, 0x331, "Speak to Mom again after Mystic." },
   { 37, "Dolly", 34, 0x2B4, 0x2B9, "Mikan Island's river: dive at the east end." },
-  { 38, "Lucky Stars", 35, 0x333, 0x335, "Kinkan Island's caves: the man who looks for a Tripstar." },
-  { 39, "Voodoo", 36, 0x336, 0x2BA, "Valencia Island: the Yuuki house." },
+  { 38, "Lucky Stars", 35, 0x333, 0x4EE, "Kinkan Island's caves: the man who looks for a Tripstar." },
+  { 39, "Voodoo", 36, 0x2BB, 0x2BA, "Valencia Island: the Yuuki house." },
   { 40, "Controversial", 38, 0x344, 0x3EF, "A cave past Key Lime Island: two Officer Jennys and Santa." },
   { 41, "Rose Red", 39, 0x359, 0x35C, "The girl by the pool on Key Lime Island, at night.", true },
   { 42, "Cheating Heart", 41, 0x378, 0x379, "Grapefruit Island: old Fiona." },
-  { 43, "New Hope", 41, 0x37B, 0x33A, "Speak to Samantha in black, then bring a Munna to the Yuuki house." },
-  { 44, "Grapefruit Hotel", 41, nil, nil, "Sleep twice at Grapefruit Island's hotel." },
+  { 43, "New Hope", 41, 0x37B, 0x37D, "Grapefruit Island's hotel: Samantha, dressed in black." },
+  { 44, "Grapefruit Hotel", 41, nil, 0x370, "Sleep twice at Grapefruit Island's hotel." },
   { 45, "Cat of Bounty", 41, 0x392, 0x396, "Golden Island: Samantha and Marguerite." },
   { 46, "Ghost Ship", 41, 0x385, 0x391, "The abandoned ship near Moro Island." },
   { 47, "Candle Light", 44, 0x3DE, 0x3E2, "Tangor Island: a dark basement." },
@@ -144,22 +144,25 @@ M.BONUS = {
   { 49, "Joyful World", 47, 0x100E, 0x1028, "Butwal's Pokémon Center at night: read the diary.", true },
   { 50, "Siren", 47, 0x100A, 0x1027, "Butwal Island at night: Runuko.", true },
   { 51, "Street Rats", 49, 0x1016, 0x1017, "Surf the western path near Kumquat Island." },
-  { 52, "Blue's Tale 3", 53, 0x109C, 0x1093, "Pumello Island. Say Yes to playing as Blue." },
+  { 52, "Blue's Tale 3", 53, 0x1092, 0x1093, "The Orange League, after Drake. Say Yes to playing as Blue." },
   { 53, "Hypno Nap Time", 55, 0x1079, 0x1082, "Surf northeast from Kumquat Island." },
   { 54, "All Alone", 55, 0x10E2, 0x10E9, "Meet Green in the forest by Pallet Town." },
   { 55, "Museum Heist", 55, 0x10F4, 0x10FD, "Pewter City's Museum." },
   { 56, "Twisted Fate", 55, 0x10EC, 0x10F1, "Green by the rocks northwest in Pallet Town." },
   { 57, "Forgotten Predator", 55, 0x1107, 0x1109, "Pumello's eastern beach: the swimmer Marlene." },
-  { 58, "Nightmare Eater", 55, 0x1134, 0x113C, "The island of the monoliths, then Sudachi Cave." },
-  { 59, "Haunted House", 55, 0x1145, 0x114E, "Sudachi town after 7 PM: the locked house.", true },
-  { 60, "Cissy's Trial", 55, 0x114F, 0x115F, "Tangerine Prison." },
-  { 61, "Timekeeper", 55, 0x1117, 0x1129, "Ask round Tangerine's towns for the woman who guards time." },
+  { 58, "Nightmare Eater", 55, 0x1134, 0x113C, "Sudachi Island's monoliths." },
+  { 59, "Haunted House", 55, 0x1145, 0x1140, "North of Sudachi town after 7 PM: the locked house.", true },
+  { 60, "Cissy's Trial", 55, 0x115E, 0x1160, "Tangerine Island's prison." },
+  { 61, "Timekeeper", 55, 0x1117, 0x1129, "Mirage Island, southeast of Hamlin Island: Milly." },
+  { "61B", "Untold Truth", 55, 0x118C, 0x118E, "Pallet Town, if you saved Pink in Timekeeper." },
   { 62, "Mirage Tower", 55, 0x112A, 0x1130, "Speak to Milly after Timekeeper." },
-  { 64, "Star Crossed Lovers", 55, 0x1195, 0x1196, "Southwest of Mt. Crystal's homes." },
-  { 65, "New Leads", 55, 0x1184, 0x11AC, "Speak to Renee." },
-  { 66, "Time Passenger", 55, 0x116A, 0x116F, "Follow the lead from New Leads." },
-  { 67, "Ancient Race", 55, 0x10FE, 0x1105, "Tarroco Island's beach: Kai and Karen." },
+  { 63, "New Hope (Continued)", 55, 0x1192, 0x33A, "Prof. Ivy on Valencia Island, about the Lunar Wing." },
+  { 64, "Star Crossed Lovers", 55, 0x1195, 0x1196, "Hoenn, southwest of Mt. Crystal's homes." },
+  { 65, "New Leads", 55, 0x1184, 0x11AC, "Grey in Pallet Town's Pokémon Center." },
+  { 66, "Time Passenger", 55, 0x116A, 0x116F, "Tarroco Island: Kai and Karen." },
+  { 67, "Ancient Race", 55, 0x10FE, 0x1105, "Shangjuan Island's cemetery, after Hypno Nap Time." },
   { 68, "Final Stardom", 55, nil, 0x1183, "Prof. Oak's Lab, once Jigglypuff has had its Road to Stardom." },
+  { 69, "Joyful World B", 55, 0x100E, 0x1028, "What Joyful World turns into after the main story.", true },
   { 70, "Bruno", 55, 0x11A4, 0x70B, "Bruno waits at the summit of Mt. Moon." },
 }
 
@@ -190,6 +193,7 @@ end
 --- Where on the Town Map each chapter is played: region map section numbers.  A step may name its own.
 M.PLACE = { 88, 101, 126, 90, 90, 127, 91, 93, 111, 92, 94, 94, 94, 116, 94, 94, 90, 95, 139, 96, 88, 107, 98, 98, 98, 141, 126, 89, 97 }
 M.STEP_PLACE = { [21] = { 88, 107, 107 }, [26] = { 125 }, [27] = { 126, 89 }, [29] = { 122, 122, 123, 132 } }
+M.GUIDE = require("src.world.AdventureRedBonusGuide")
 M.BONUS_PLACE = { 104, 124, 93, 128, 93, 93, 92, 108, 94, 95, 136, 114, 136, 94, 124, 110, 110, 142, 139, 98, 98, 98, 92, 88, 96, 94, 94, 98,
   98, 88, 95, 92, 96, 88, 88, 88 }
 
@@ -247,16 +251,52 @@ function M.named(save, i)
   return false
 end
 
+--- Is bonus chapter `b` over?
+function M.bonusOver(save, b)
+  if has(save, b[5]) then return true end
+  if b[1] == 59 then return has(save, 0x114E) and not has(save, 0x114F) end   -- (the portal closed without the player)
+  if b[1] == 61 then return has(save, 0x1122) end                             -- (the past was changed: 61B follows)
+  return false
+end
+
 --- "done" | "now" | "open" | "later"
 function M.bonusState(save, b, at)
-  if has(save, b[5]) then return "done" end
-  if has(save, b[4]) then return "now" end
-  return (at or M.current(save)) >= b[3] and "open" or "later"
+  if M.bonusOver(save, b) then return "done" end
+  at = at or M.current(save)
+  local g = M.GUIDE[b[1]]
+  if b[1] ~= 69 and has(save, b[4]) or at >= b[3] and #g > 1 and has(save, g[1][1]) then return "now" end
+  if b[1] == "61B" then return at >= b[3] and has(save, 0x1122) and "open" or "later" end
+  return at >= b[3] and "open" or "later"
+end
+
+--- HOW TO PLAY A BONUS CHAPTER: { need, steps = { { state = "done" | "now" | "later", text, place } }, now = index or nil }.
+--- A chapter that has begun counts every step before the last finished one as done, except steps marked `any`, which can be
+--- played in any order.
+function M.guide(save, number)
+  local g = M.GUIDE[number]
+  if not g then return nil end
+  local b
+  for _, x in ipairs(M.BONUS) do if x[1] == number then b = x end end
+  local over = b ~= nil and M.bonusOver(save, b)
+  local begun, last, off = over or #g == 1 or has(save, g[1][1]) or (b and has(save, b[4])), 0, 0
+  for i, s in ipairs(g) do
+    if begun and not s.any and has(save, s[1]) then last = i end
+    if b and s[1] == b[5] then off = i end
+  end
+  if over then last = math.max(last, off) end
+  local out = { need = g.need, steps = {} }
+  for i, s in ipairs(g) do
+    local done = i <= last or begun and s.any and has(save, s[1])
+    if not done and not out.now and not (over and not has(save, b[5])) then out.now = i end   -- (after the end: only an extra)
+    out.steps[i] = { state = done and "done" or i == out.now and "now" or "later", text = s[2], place = s[3] }
+  end
+  return out
 end
 
 -- THE TIPS PAGE: what this port adds, for someone who was told none of it.  { title, text }; a text has three lines.
 M.TIPS = {
   { "What to do next", "Your chapter has a red arrow in this journal. Press A on it to see the place on the map." },
+  { "Bonus chapters", "Press A on a bonus chapter in this journal for a guide: what to do now, step by step." },
   { "Finding Pokémon", "Start menu, Finder: the wild Pokémon living where you stand, how common they are and their levels." },
   { "In battle", "Arrows beside a move show how well it works. Hold L on a move to read about it." },
   { "Catching faster", "In a wild battle, press R at the first menu to throw the ball you used last." },
@@ -280,8 +320,10 @@ function M.rows(save, page)
     for _, b in ipairs(M.BONUS) do
       if M.ORANGE_READY or b[3] <= #M.KANTO + 1 then
         local st = M.bonusState(save, b, at)
-        rows[#rows + 1] = { state = st, label = ("%02d"):format(b[1]), title = (st == "later" or st == "open") and "???" or b[2],
-          text = st == "later" and "Go on with the main story first." or b[6], night = b[7], place = st ~= "later" and M.BONUS_PLACE[b[1]] or nil }
+        local g = st == "now" and M.guide(save, b[1])
+        rows[#rows + 1] = { state = st, bonus = b[1], label = type(b[1]) == "number" and ("%02d"):format(b[1]) or b[1], title = (st == "later" or st == "open") and "???" or b[2],
+          text = st == "later" and (b[1] == "61B" and at >= b[3] and "Only for those who save Pink in chapter 61." or "Go on with the main story first.")
+            or g and g.now and g.steps[g.now].text or b[6], night = b[7], place = st ~= "later" and M.BONUS_PLACE[b[1]] or nil }
       end
     end
     return rows
@@ -298,12 +340,14 @@ function M.rows(save, page)
   return rows
 end
 
---- Finished and total of a page.  Bonus chapters without an end flag of their own are left out of the count.
+--- Finished and total of a page.
 function M.count(save, page)
   local done, all = 0, 0
   if page == "bonus" then
     for _, b in ipairs(M.BONUS) do
-      if b[5] and (M.ORANGE_READY or b[3] <= #M.KANTO + 1) then all = all + 1; if has(save, b[5]) then done = done + 1 end end
+      -- (69 is 49 played late, and 61B is only for one of Timekeeper's two ends: neither may keep the page from being full)
+      local extra = b[1] == 69 or b[1] == "61B" and not has(save, 0x1122)
+      if not extra and (M.ORANGE_READY or b[3] <= #M.KANTO + 1) then all = all + 1; if M.bonusOver(save, b) then done = done + 1 end end
     end
     return done, all
   end

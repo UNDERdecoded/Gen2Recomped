@@ -365,7 +365,7 @@ local GEN3_MAX_LAND = 32
 -- footprint is 0 rows for 341 of them, 1 for one, and 5 and 6 for the two
 -- that are towers: Silph Co and the BATTLE TOWER.  Both now stand (48 -> 128,
 -- 64 -> 144); every other building in either region is unmoved.
-Structures.SHAPE_REV = "g3-arworld-122"
+Structures.SHAPE_REV = "g3-arworld-140"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:
@@ -14814,6 +14814,14 @@ function Structures.forMap(map)
   end
 
   V.require("EmeraldBuildings").settle(S)
+  -- ADVENTURE RED, once nothing moves any more: ground that still stands up as a block, and the grass laid on the final ground
+  if S.isGen3 then
+    local okL, n = pcall(Structures.levelAdventureRedTowers, S, map)
+    pcall(Structures.evenAdventureRedRoomWalls, S, map)
+    if okL and n and n > 0 and S.grassStamps then
+      pcall(Structures.buildAdventureRedGrass, S, map, 0, (map.def.width or 0) * 2 - 1, 0, (map.def.height or 0) * 2 - 1)
+    end
+  end
   return S
 end
 
@@ -17236,6 +17244,190 @@ function Structures.flattenAdventureRedGround(S, map, x0, x1, y0, y1)
     end
   end)
   if os.getenv('AR_DEBUGFLAT') then print('FLAT', map.id, 'datum', datum, 'set', n, 'range', x0, x1, y0, y1) end
+  return n
+end
+
+--- GROUND THAT STOOD UP AS A BLOCK (Adventure Red): flower beds, tall grass and beach nobody can walk to were read as walls, up to 64
+--- pixels high.  A patch of floor art that no walkable cell shares its height with, and that has the same kind of floor right beside it
+--- further down with no cliff drawn between, lies on that floor.
+local arFloorArt
+function Structures.levelAdventureRedTowers(S, map)
+  local okSP, SPm = pcall(V.require, "AdventureRedSetPieces")
+  if not (okSP and type(SPm) == "table" and SPm.patternsFor and SPm.patternsFor(map.tileset and map.tileset.id)) then return 0 end
+  if not arFloorArt then
+    arFloorArt = {}
+    local rel = "data/adventure_red/floor_art.lua"; local src = V.profileRead and V.profileRead(rel) or V.mod and V.mod:read(rel); local okD, d = pcall(load(src or "return {}"))
+    for sheet, ids in pairs(okD and type(d) == "table" and d or {}) do for _, id in ipairs(ids) do arFloorArt[sheet .. ":" .. id] = true end end
+  end
+  local first, second = tostring(map.tileset.id):match("^TILESET_([^_]+)_(.+)$")
+  local W, H = map.def.width or 0, map.def.height or 0
+  if not first then return 0 end
+  local art, high = {}, {}
+  for cy = 0, H - 1 do for cx = 0, W - 1 do
+    local k, i = keyOf(cx * 2, cy * 2), cy * W + cx
+    local s, r, id = S.shapeAt[k], S.runs[k], map:blockAt(cx, cy)
+    high[i] = r and r.h or s and s.h or 0
+    art[i] = s and id and s.class ~= "void" and s.class ~= "water" and not s.override and not S.skip[k] and not (S.setpiece and S.setpiece[k])
+             and arFloorArt[(id < 640 and first or second) .. ":" .. id] or false
+    -- (tall grass nobody may enter is tall grass)
+    if id == 54 and first == "02D4A94" and s and s.flat and s.art ~= "grass" and not r and not S.skip[k] then
+      for d = 0, 3 do
+        local kk = keyOf(cx * 2 + d % 2, cy * 2 + math.floor(d / 2)); local nu = {}
+        for a, b in pairs(S.shapeAt[kk] or s) do nu[a] = b end
+        nu.art = "grass"; S.shapeAt[kk] = nu
+      end
+    end
+  end end
+  local DIRS, n = { { 0, 1 }, { 1, 0 }, { -1, 0 }, { 0, -1 } }, 0
+  -- (the ruined town is strewn with the picture of a cave mouth, 70, as craters: they lie in the ground; elsewhere it is one real mouth)
+  if first == "08C7BF4" then
+    local holes = {}
+    for i = 0, W * H - 1 do if map:blockAt(i % W, math.floor(i / W)) == 70 then holes[#holes + 1] = i end end
+    if #holes > 20 then
+      for _, i in ipairs(holes) do
+        local cx, cy, to = i % W, math.floor(i / W), nil
+        for _, d in ipairs(DIRS) do
+          local x, y = cx + d[1], cy + d[2]
+          local j = y * W + x
+          if x >= 0 and y >= 0 and x < W and y < H and art[j] and map:blockAt(x, y) ~= 70 and (not to or high[j] < to) then to = high[j] end
+        end
+        if not map:isWalkableCell(cx, cy) then
+          if not to or to > 16 then to = 0 end
+          for d = 0, 3 do
+            local kk = keyOf(cx * 2 + d % 2, cy * 2 + math.floor(d / 2))
+            if S.tileAt[kk] and not (S.setpiece and S.setpiece[kk]) then
+              S.runs[kk], S.skip[kk] = nil, nil
+              S.shapeAt[kk] = { class = "ground", art = "flat", flat = true, h = to, base = to, authored = true }
+            end
+          end
+          high[i], n = to, n + 1
+        end
+        art[i] = true
+      end
+    end
+  end
+  for _ = 1, 3 do
+    local seen, moved = {}, 0
+    for cy = 0, H - 1 do for cx = 0, W - 1 do
+      local i = cy * W + cx
+      if art[i] and not seen[i] and high[i] > 6 and not map:isWalkableCell(cx, cy) then
+        local Q, at, walked, sides, walls, low = { { cx, cy } }, 1, false, 0, 0, {}
+        seen[i] = true
+        while Q[at] do
+          local c = Q[at]; at = at + 1
+          for _, d in ipairs(DIRS) do
+            local x, y = c[1] + d[1], c[2] + d[2]
+            if x >= 0 and y >= 0 and x < W and y < H then
+              local j = y * W + x
+              if high[j] == high[i] then
+                if map:isWalkableCell(x, y) then walked = true end
+                if art[j] and not seen[j] then seen[j] = true; Q[#Q + 1] = { x, y } end
+              elseif art[j] and high[j] < high[i] - 6 then sides = sides + 1; low[high[j]] = (low[high[j]] or 0) + 1
+              else walls = walls + 1 end
+            end
+          end
+        end
+        local to, most = nil, 0
+        for h, c in pairs(low) do if c > most or c == most and h < to then to, most = h, c end end
+        -- (in a room no wall wears the floor's own picture: a patch of it that stands is a floor nobody can walk to)
+        local plain = first == "02D4BB4" and not S.outdoor and map:blockAt(cx, cy) >= 640 and S.runs[keyOf(cx * 2, cy * 2)]
+        if plain and not walked and sides >= 1 then sides, walls = 2, 0 end
+        if to and not walked and sides >= 2 and (sides >= walls * 0.6 or high[i] - to >= 40) then
+          for _, c in ipairs(Q) do
+            local grass = first == "02D4A94" and map:blockAt(c[1], c[2]) == 54
+            for d = 0, 3 do
+              local kk = keyOf(c[1] * 2 + d % 2, c[2] * 2 + math.floor(d / 2))
+              if S.tileAt[kk] then
+                S.runs[kk] = nil
+                S.shapeAt[kk] = { class = "ground", art = grass and "grass" or "flat", flat = true, h = to, base = to, authored = true }
+              end
+            end
+            high[c[2] * W + c[1]] = to; moved = moved + 1
+          end
+        end
+      end
+    end end
+    n = n + moved
+    if moved == 0 then break end
+  end
+  return n
+end
+
+--- A ROOM'S BACK WALL HAS ONE HEIGHT (Adventure Red).  The stretch between two plants was measured by itself and came out 8 px high where the
+--- wall goes on at 32 behind the next window, and a bush drawn against the wall made its stretch 48.  Columns whose wall starts on the same row
+--- and that touch each other take the height of the two drawn wall rows; what was drawn under them stands in front as its own low block.
+function Structures.evenAdventureRedRoomWalls(S, map)
+  local first = tostring(map.tileset and map.tileset.id):match("^TILESET_([^_]+)_")
+  if S.outdoor or first ~= "02D4BB4" then return 0 end
+  local okSP, SPm = pcall(V.require, "AdventureRedSetPieces")     -- (its patterns load in Adventure Red only; FireRed has the same sheets)
+  if not (okSP and type(SPm) == "table" and SPm.patternsFor and SPm.patternsFor(map.tileset.id)) then return 0 end
+  local W, H, n = map.def.width or 0, map.def.height or 0, 0
+  local function wall(cx, cy)
+    if cx < 0 or cy < 0 or cx >= W or cy >= H then return nil end
+    local k = keyOf(cx * 2, cy * 2); local s, r = S.shapeAt[k], S.runs[k]
+    if r and s and s.class == "wall" and not (S.setpiece and S.setpiece[k]) and r.north == cy * 2 and not r.door and (r.rise or 0) == 0 and (r.base or 0) <= 16 then return r end
+  end
+  -- the big building's grey wall is two rows wherever it is drawn (beside a stair its pieces were read apart, half of them as floor)
+  if tostring(map.tileset.id):find("02D4ECC", 1, true) then
+    for cy = 0, H - 2 do for cx = 0, W - 1 do
+      local a, b = map:blockAt(cx, cy), map:blockAt(cx, cy + 1)
+      if (a == 642 or a == 643) and (b == 650 or b == 651) then
+        local bad, claimed = false, false
+        for d = 0, 7 do
+          local k = keyOf(cx * 2 + d % 2, cy * 2 + math.floor(d / 2)); local q = S.runs[k]
+          if S.setpiece and S.setpiece[k] then claimed = true end
+          if not (q and q.h == 32) then bad = true end
+        end
+        if bad and not claimed then
+          local run = { base = 0, door = false, extent = 4, fromRepeat = false, front = cy * 2 + 3, gen3BldPlan = 0, gen3PlanRows = 0, h = 32, north = cy * 2, peak = 32, rise = 0, roofRows = 0, unit = 4 }
+          for d = 0, 7 do
+            local k = keyOf(cx * 2 + d % 2, cy * 2 + math.floor(d / 2))
+            S.shapeAt[k] = { art = "upright", authored = false, class = "wall", flat = false, gen3 = true, h = 16 }; S.runs[k], S.skip[k] = run, nil
+          end
+          n = n + 1
+        end
+      end
+    end end
+  end
+  for cy = 0, H - 1 do
+    local cx = 0
+    while cx < W do
+      local r = wall(cx, cy)
+      if not r then cx = cx + 1 else
+        local e, model, odd = cx, nil, false
+        while wall(e, cy) do
+          local q = wall(e, cy)
+          if q.h == 32 and (q.base or 0) == 0 then model = model or q else odd = true end
+          e = e + 1
+        end
+        if model and odd then
+          for x = cx, e - 1 do
+            local q = wall(x, cy)
+            if q.h == 8 or q.h == 48 and (q.extent == 6 or q.base == 16) then
+              local nu = {}; for a, b in pairs(q) do nu[a] = b end
+              nu.h, nu.peak, nu.unit, nu.extent, nu.front, nu.base = 32, 32, 4, 4, cy * 2 + 3, 0
+              local low = nil
+              if q.h == 48 and q.extent == 6 then
+                low = {}; for a, b in pairs(q) do low[a] = b end
+                low.h, low.peak, low.unit, low.extent, low.north, low.front, low.base, low.gen3Bld, low.gen3BldRows = 16, 16, 2, 2, cy * 2 + 4, cy * 2 + 5, 0, nil, nil
+              end
+              for ty = 0, q.extent - 1 do for tx = 0, 1 do
+                local k = keyOf(x * 2 + tx, cy * 2 + ty)
+                if S.runs[k] and S.runs[k].north == cy * 2 and not (S.setpiece and S.setpiece[k]) then S.runs[k] = ty < 4 and nu or low end
+              end end
+              -- (the strip of floor at its foot had been lifted with it)
+              if q.base == 16 then for d = 0, 3 do
+                local k = keyOf(x * 2 + d % 2, cy * 2 + 4 + math.floor(d / 2)); local s = S.shapeAt[k]
+                if s and s.class == "ground" and s.h == 16 and not S.runs[k] then S.shapeAt[k] = { class = "ground", art = "flat", flat = true, h = 0, base = 0, authored = true } end
+              end end
+              n = n + 1
+            end
+          end
+        end
+        cx = e
+      end
+    end
+  end
   return n
 end
 
@@ -22984,8 +23176,10 @@ function Structures.buildWaterRocks(S, map, x0, x1, y0, y1)
     local cx, cy = rc[1], rc[2]
     if cx * 2 + 1 >= x0 and cx * 2 <= x1
        and cy * 2 + 1 >= y0 and cy * 2 <= y1
-       -- (a rock Adventure Red already stood as a model)
-       and not (S.setpiece and S.setpiece[keyOf(cx * 2, cy * 2)]) then
+       -- (a rock Adventure Red already stood as a model -- asked of all four cells: a river bank tile beside a modelled
+       -- rock made a 2x2 group of its own, and its half rock stood up as thin slices)
+       and not (S.setpiece and (S.setpiece[keyOf(cx * 2, cy * 2)] or S.setpiece[keyOf(cx * 2 + 2, cy * 2)]
+                or S.setpiece[keyOf(cx * 2, cy * 2 + 2)] or S.setpiece[keyOf(cx * 2 + 2, cy * 2 + 2)])) then
       local sh = S.shapeAt[keyOf(cx * 2, cy * 2)]
       local my = (sh and sh.h) or 0
       -- The same 2x2 rock drawing is repeated along rivers. Its hull depends
@@ -31885,11 +32079,69 @@ function Structures.buildAdventureRedBeach(S, map, tw, th)
   end
 end
 
+--- ADVENTURE RED'S TALL GRASS: every cell a low round clump, its own drawing laid over the dome (the drawing IS a clump seen from
+--- above: a ring of dark leaves round a light middle).  One tiny template per tile and corner, stamped; VoxelScene pulls it less than
+--- the characters, so the clump one stands in stays behind them and the one in front hides their feet.
+local CLUMP = 6
+local function clumpHeight(x, z)
+  local u, v = math.abs(x - 8) / 8, math.abs(z - 8) / 8
+  return 0.4 + CLUMP * (1 - u * u * u) * (1 - v * v * v)
+end
+function Structures.buildAdventureRedGrass(S, map, x0, x1, y0, y1)
+  local kinds = (Gen3.spec() or {}).grass_kind
+  local okG, g3c = pcall(Gen3.forMap, map)
+  local perRow, w, h = geomOf(map.tileset)
+  if type(kinds) ~= "table" or not (okG and g3c and perRow and w and h) then return end
+  local templates, stamps = {}, {}
+  S.grassStamps = stamps
+  local function template(tile, i, j)
+    local key = tile * 4 + j * 2 + i
+    if templates[key] then return templates[key] end
+    local ax, ay, out = tile % perRow * 8, math.floor(tile / perRow) * 8, {}
+    for b = 0, 4, 4 do for a = 0, 4, 4 do
+      local q, uv, shade = {}, {}, {}
+      for n, c in ipairs({ { 0, 0 }, { 4, 0 }, { 4, 4 }, { 0, 4 } }) do
+        local x, z = a + c[1], b + c[2]
+        local X, Z = i * 8 + x, j * 8 + z
+        q[n] = { x, clumpHeight(X, Z), z }
+        uv[n] = { (ax + math.max(0.05, math.min(7.95, x))) / w, (ay + math.max(0.05, math.min(7.95, z))) / h }
+        -- darker down in the gaps, a little darker on the far side
+        shade[n] = 0.70 + 0.30 * (clumpHeight(X, Z) - 0.4) / CLUMP - (Z < 4 and 0.06 or 0)
+      end
+      q.uv, q.shade = uv, shade
+      out[#out + 1] = q
+    end end
+    templates[key] = out
+    return out
+  end
+  for ty = y0, y1 do for tx = x0, x1 do
+    Budget.tick()
+    local k = keyOf(tx, ty)
+    local s = S.shapeAt[k]
+    local cx, cy = math.floor(tx / 2), math.floor(ty / 2)
+    if s and s.art == "grass" and not S.skip[k] and S.tileAt[k] and gen3GrassKind(g3c, kinds, cx, cy) == "tuft" then
+      local tile = S.tileAt[k]
+      -- 11/12 end a patch and carry the crown tip of the tree below: they wear the plain grass above it
+      local okM, m = pcall(g3c.metatileAt, cx, cy)
+      if okM and (m == 11 or m == 12) then
+        local okA, ma = pcall(g3c.metatileAt, cx, cy - 1)
+        local up = okA and ma == 54 and S.tileAt[keyOf(tx, ty - 2)] or ty % 2 == 1 and S.tileAt[keyOf(tx, ty - 1)]
+        tile = up or tile
+      end
+      local run = S.runs[k]
+      stamps[#stamps + 1] = { quads = template(tile, tx % 2, ty % 2), x = tx * 8, y = run and run.h or s.h or 0, z = ty * 8 }
+    end
+  end end
+end
+
 function Structures.buildGen3Grass(S,map,x0,x1,y0,y1,data)
   -- Kanto's tall grass stands as sprite cards too -- reported: "the grass
   -- should be rendering as sprites" -- the same cut-to-the-drawing cards
   -- Hoenn's wear.  Anything else Gen 3 keeps the mats.
   local ver=require("src.core.GameVersion").get()
+  if ver=="adventure_red" and V.sharedHulls and V.compactGrass~=false then
+    return Structures.buildAdventureRedGrass(S,map,x0,x1,y0,y1)
+  end
   if ver~="emerald" and ver~="firered" and ver~="leafgreen" then
     return Structures.buildGen3GrassMats(S,map,x0,x1,y0,y1)
   end

@@ -1283,6 +1283,11 @@ function Gen3.forMap(map)
     if not elevationCells then return nil end
     local i = indexOf(cx, cy)
     local e = i and elevationCells[i] or nil
+    -- (Adventure Red's laboratory has levels 6, 7 and 11 strewn over its wall: no room uses them, and they tore the floor up in pillars)
+    if e and e > 5 and e < 15 and not ctx.outdoor then
+      local gv = package.loaded["src.core.GameVersion"]
+      if gv and gv.get and gv.get() == "adventure_red" then return ELEV_DEFAULT end
+    end
     if (e == 4 or e == 5) and not ctx.outdoor then
       arPatch = arPatch or patches()
       if arPatch[i] then return ELEV_DEFAULT end

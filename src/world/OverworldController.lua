@@ -1839,6 +1839,11 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
     local ps = Game.save and Game.save.player
     if ps and ps.surfing ~= nil then
       self.player.surfing = ps.surfing and true or false
+      -- a save made while walking on the sea (the hole crossConnection had at Pallet Town) wakes up swimming, so it can land
+      if not self.player.surfing and GameVersion.get() == "adventure_red" and self.map.cellElevation and self.map:isWaterCell(x, y)
+         and ({ [0x10] = true, [0x11] = true, [0x12] = true, [0x15] = true })[self.map:cellBehaviour(x, y)] then
+        self.player.surfing = true
+      end
     else
       -- saves written before #536 carry no flag.  Map:isWaterCell alone is
       -- not self-sufficient (see src/world/Map.lua: water and shore share
@@ -6526,6 +6531,14 @@ function OverworldState:crossConnection(dir, conn, scripted)
   if not scripted and not Map.defPassable(dest, ts, x, y, p.surfing) then
     return false
   end
+  -- ...AND THE NEIGHBOUR'S WATER.  On a Gen 3 map the sea is passable ground one level down, and only the elevation test
+  -- keeps a walker out of it.  Inside a map Collision asks it; a step over the seam never did.
+  -- Reported from play: "pallet town when you walk south on the water body... you can walk on the water without even surf".
+  -- (Coming ashore stays open, so nobody who is out there already is shut in.  Kept to Adventure Red.)
+  if not scripted and not p.surfing and GameVersion.get() == "adventure_red" and dest.elevationCells
+     and p.elevation and p.elevation ~= 0 and p.elevation ~= 1 and Map.defIsWaterCell(dest, ts, x, y) then
+    return false
+  end
   -- keepMusic: defer PlayMapMusic until the seam step lands.  Starting a
   -- new chip song inside setMap used to hitch the render thread (~200ms)
   -- so FixedStep catch-up ate the walk frames (issue #93).  Threaded synth
@@ -11162,8 +11175,13 @@ end
 
 function OverworldState:tryFieldMoveOW(fx, fy)
   if GameVersion.isGen2() and self:tryCutOW(fx, fy) then return true end
-  if not self.map:inBounds(fx, fy) then return false end
   local move
+  if not self.map:inBounds(fx, fy) then
+    -- the water may begin on the NEXT map (Pallet Town's south shore): the cartridge reads the neighbour's strip and asks
+    -- all the same.  Kept to Adventure Red.
+    if GameVersion.get() ~= "adventure_red" or self.player.surfing or not self:facingIsShoreOrWater() then return false end
+    move = "SURF"
+  end
   -- GEN2_OW_TILES is a list of GSC COLLISION CLASSES, and a Gen 3 cell's
   -- `tile` is its metatile BEHAVIOUR byte -- different numbers meaning
   -- different things.  Reading one as the other offers HEADBUTT at a
