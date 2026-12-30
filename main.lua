@@ -592,17 +592,60 @@ local function drawBootReport()
     bootReport.font = love.graphics.newFont(math.max(9, math.floor(h / 62)))
   end
   love.graphics.setFont(bootReport.font)
+  -- coordfix report: THE TAP ANSWERS AT ONCE. It used to run the whole boot
+  -- from inside the input event, so the orange text stayed up until the
+  -- launcher was built -- many seconds on a slow phone, for ever when the boot
+  -- hung -- and looked as if the tap had done nothing (reported by players).
+  -- Now the tap only sets `starting`; this frame is shown, then love.update boots.
+  if bootReport.starting then
+    bootReport.big = bootReport.big or love.graphics.newFont(math.max(18, math.floor(math.min(w, h) / 18)))
+    love.graphics.setColor(0.9, 0.93, 1)
+    love.graphics.setFont(bootReport.big)
+    love.graphics.printf("Starting...", pad, math.floor(h * 0.42), w - pad * 2, "center")
+    love.graphics.setColor(0.6, 0.7, 0.9)
+    love.graphics.setFont(bootReport.font)
+    love.graphics.printf("This can take a while on some devices.", pad,
+      math.floor(h * 0.42) + bootReport.big:getHeight() * 1.6, w - pad * 2, "center")
+    bootReport.shown = (bootReport.shown or 0) + 1
+    return
+  end
   love.graphics.printf(bootReport.text, pad, pad, w - pad * 2, "left")
-  love.graphics.setColor(0.6, 0.7, 0.9)
-  love.graphics.printf("tap / press any key to continue booting",
-    pad, h - pad - bootReport.font:getHeight() * 2, w - pad * 2, "left")
+  -- the way on, over the end of a long traceback, never under it
+  bootReport.mid = bootReport.mid or love.graphics.newFont(math.max(13, math.floor(math.min(w, h) / 32)))
+  local barH = math.floor(bootReport.mid:getHeight() * 2.4)
+  love.graphics.setColor(0.13, 0.2, 0.34)
+  love.graphics.rectangle("fill", 0, h - barH, w, barH)
+  love.graphics.setColor(0.9, 0.93, 1)
+  love.graphics.setFont(bootReport.mid)
+  love.graphics.printf("TAP ANYWHERE OR PRESS A BUTTON TO CONTINUE", pad,
+    h - barH + math.floor((barH - bootReport.mid:getHeight()) / 2), w - pad * 2, "center")
 end
 
 local function dismissBootReport()
-  local args = bootReport.args
-  bootReport = nil
+  if bootReport.starting then return end
+  bootReport.starting = true
   BootTrace.mark("boot report dismissed")
-  realLoad(args)
+end
+
+-- once a frame while the report is up: boots two frames after the tap (both
+-- screen buffers show "Starting..." by then), and hears a finger or a button
+-- that is simply DOWN, should a press event ever not arrive here
+local function updateBootReport()
+  if bootReport.starting then
+    if (bootReport.shown or 0) < 2 then return end
+    local args = bootReport.args
+    bootReport = nil
+    realLoad(args)
+    if love.timer then love.timer.step() end -- the boot's length is no frame
+    return
+  end
+  local down = false
+  pcall(function()
+    down = (love.touch and #love.touch.getTouches() > 0) or (love.mouse and love.mouse.isDown(1, 2)) or false
+  end)
+  -- held since before the report came up does not count: it must be let go first
+  if not down then bootReport.free = true
+  elseif bootReport.free then dismissBootReport() end
 end
 
 function love.load(args)
@@ -776,7 +819,7 @@ function love.update(dt)
   end
   -- The report deliberately runs nothing else: the boot path it is reporting on
   -- is the code that just died.
-  if bootReport then return end
+  if bootReport then return updateBootReport() end -- coordfix report
   walkerTick("tick", dt)
   if editorMode then return EditorApp.update(dt) end
   if TouchEditor then return TouchEditor.update(dt) end
