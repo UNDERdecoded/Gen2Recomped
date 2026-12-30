@@ -32,6 +32,8 @@ M.OLD, M.NEW = 0.25, 0.75 -- 0x801172A0: sda2 -0x66CC / -0x66C8
 M.W = 0.001 -- 0x80117514: sda2 -0x66C0
 M.stats = { rooms = 0, frames = 0, natives = {} }
 
+local CamGround = require("src.colosseum.field.CamGround") -- coordfix camground
+
 local function num(v) return type(v) == "number" and v or nil end
 
 -- (pure) is this a camera row? (a level distance and a height above 1, a yaw within a turn)
@@ -179,17 +181,19 @@ function M.step(f, dt)
   if st.set then
     local y, pp, d = f.camYaw or st.set[1], f.camPitch or st.set[2], f.camDist or st.set[3]
     st.oy = st.oy + (y - st.set[1])
-    st.op = st.op + (pp - clampP(st.set[2]))
+    st.op = CamGround.offset(st.op, pp, clampP(st.set[2]), st.base) -- coordfix camground
     if clampD(st.set[3]) > 0 then st.od = st.od * (d / clampD(st.set[3])) end
   end
   local yaw, pitch, dist, fov = M.toPort(v[1], v[2], v[3], (sc and sc.fov) or roomFov)
-  f.camYaw, f.camPitch, f.camDist = yaw + st.oy, pitch + st.op, dist * st.od
+  st.base = pitch
+  f.camYaw, f.camPitch, f.camDist = yaw + st.oy, st.op == 0 and pitch or clampP(pitch + st.op), dist * st.od -- coordfix camground: the limits hold for the sum
   f.camHeight, f.camFov = M.LOOK_HEIGHT, fov
   if not st.set then
     f.camDistEff = f.camDist -- the room's first frame: no zoom from the last room's camera
     if f.camTarget then f.camTarget[1], f.camTarget[2], f.camTarget[3] = f.player.x, f.player.y + M.LOOK_HEIGHT, f.player.z end
   end
   st.set = { f.camYaw, f.camPitch, f.camDist }
+  f._camSet = st -- coordfix camground
   M.stats.frames = M.stats.frames + 1
   M.stats.last = { A = v[1], B = v[2], C = v[3], fov = fov, rows = #st.rows, room = rec.archive }
 end

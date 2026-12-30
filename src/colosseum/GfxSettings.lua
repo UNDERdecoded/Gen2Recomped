@@ -140,7 +140,7 @@ S.SCHEMA = {
     labels = { [0] = "OFF", [0.25] = "LOW", [0.5] = "HIGH" } },
 
   { section = "NEXT-GEN", id = "nextgen", label = "NEXT-GEN MODE", values = { false, true }, labels = ON_OFF,
-    note = "On by default on every platform (phones and the Switch start with cheaper settings of the same effects). Adds the effects below on top of the preset; each one can be turned off." }, -- ngdefault1
+    note = "On by default on every platform (phones and the Switch start with cheaper settings of the same effects; phones and tablets with 4 GB of memory start with it off). Adds the effects below on top of the preset; each one can be turned off." }, -- ngdefault1
   -- graphics round 9
   { section = "NEXT-GEN", id = "ngStyle", label = "NEXT-GEN STYLE", values = { "remaster", "enhanced" },
     labels = { remaster = "REMASTER (FAITHFUL)", enhanced = "ENHANCED (ROWS AS SET)" },
@@ -349,12 +349,19 @@ end
 S.PHONE_NG = { ngSsao = "low", ngSsr = "low", ngAa = "fxaa", ngPomSteps = 8, ngProbe = "low", ngParallax = "parallax",
   ngShadows = "characters", ngPcss = false, ngMotion = false, ngWaterLook = "fresnel" }
 function S.isLowPlatform(os_) return S.isPhone(os_) or os_ == "NX" end
+-- lowmem1: a phone / tablet with 4 GB or less (src/core/LowMem) starts with NEXT-GEN MODE off, asked for by the user for
+-- exactly such a tablet. A file from before moves to OFF once (d.light4 marks it): turned on again there, it stays on.
+function S.isLight(os_)
+  local ok, v = pcall(function() return S.isPhone(os_) and require("src.core.LowMem").small() end)
+  return ok and v == true
+end
 -- the personal defaults for a platform (desktop: PERSONAL_DEFAULTS; phones / the Switch: + PHONE_NG)
 function S.personalDefaults(os_)
   if not S.isLowPlatform(os_) then return S.PERSONAL_DEFAULTS end
   local t = {}
   for k, v in pairs(S.PERSONAL_DEFAULTS) do t[k] = v end
   for k, v in pairs(S.PHONE_NG) do t[k] = v end
+  if S.isLight(os_) then t.nextgen = false end -- lowmem1
   return t
 end
 
@@ -385,6 +392,7 @@ function S.defaults(os_)
   local d = { version = S.VERSION, preset = S.defaultPreset(os_), custom = {} }
   for k, v in pairs(S.personalDefaults(os_)) do d[k] = v end -- ngdefault1: phones / the Switch: PHONE_NG
   for k, v in pairs(S.PRESETS[d.preset]) do d.custom[k] = v end
+  if S.isLight(os_) then d.light4 = true end -- lowmem1
   return d
 end
 
@@ -406,6 +414,7 @@ function S.normalize(doc, os_)
     end
   end
   S.migrate(doc, d, os_) -- ngdefault1
+  if d.light4 and doc.light4 ~= true then d.nextgen = false end -- lowmem1: once
   return d
 end
 

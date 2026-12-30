@@ -463,7 +463,9 @@ function Sidebar.install(RI)
     self:_sbEnsureNews()
     -- the in-launcher Link Hub: "Start hub when launcher opens", and games
     -- launched from here pointed at it (src/online/LauncherHub.lua)
-    pcall(function() require("src.online.LauncherHub").launcherOpened() end)
+    pcall(function()
+      require("src.core.BootTrace").step("link hub", function() require("src.online.LauncherHub").launcherOpened() end) -- coordfix hang
+    end)
     return self
   end
 

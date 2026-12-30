@@ -243,6 +243,59 @@ function BootTrace.booted()
   BootTrace.mark("booted")
 end
 
+-- coordfix hang: A STEP OF THE LAUNCH THAT IS NOT NEEDED TO GET IN, and that
+-- skips itself where it once stopped the app. Reported with a photo: the tap on
+-- the crash report worked, and the launcher hung after "launcher: versions
+-- scanned", at every start, for ever. Now each such step leaves its name first;
+-- when the last launch ended right there, it is left out for SKIP_DAYS, or until
+-- the app is updated (then it gets one more try).
+--   BootTrace.step(name, fn, ...) -> true, fn's results | false (left out)
+local SKIP_PATH = "launch_skip.txt"
+local STEP = "launcher step: "
+local SKIP_DAYS = 3
+local function engineNow()
+  local ok, V = pcall(require, "src.core.Version")
+  return ok and type(V) == "table" and tostring(V.engine) or "?"
+end
+-- the last line of the launch before this one, when that one did not get in
+function BootTrace.lastStage()
+  if not started then begin() end
+  if not previousText or previousClean then return nil end
+  local last
+  for line in previousText:gmatch("[^\r\n]+") do last = line:match("^%s*%d+ ms%s+(.-)%s*$") or last end
+  return last
+end
+local skips
+local function readSkips()
+  if skips then return skips end
+  skips = {}
+  pcall(function()
+    for engine, at, name in (love.filesystem.read(SKIP_PATH) or ""):gmatch("([^\t\r\n]+)\t(%d+)\t([^\r\n]+)") do
+      local age = os.time() - tonumber(at)
+      if engine == engineNow() and age >= 0 and age < SKIP_DAYS * 86400 then skips[name] = tonumber(at) end
+    end
+  end)
+  local last = BootTrace.lastStage()
+  local name = last and last:sub(1, #STEP) == STEP and last:sub(#STEP + 1) or nil
+  if name and not skips[name] then
+    skips[name] = os.time()
+    pcall(function()
+      local out = {}
+      for n, at in pairs(skips) do out[#out + 1] = engineNow() .. "\t" .. at .. "\t" .. n end
+      love.filesystem.write(SKIP_PATH, table.concat(out, "\n") .. "\n")
+    end)
+  end
+  return skips
+end
+function BootTrace.step(name, fn, ...)
+  if readSkips()[name] then
+    BootTrace.mark("left out (stopped here before): " .. name)
+    return false
+  end
+  BootTrace.mark(STEP .. name)
+  return true, fn(...)
+end
+
 function BootTrace.path()
   return PATH
 end

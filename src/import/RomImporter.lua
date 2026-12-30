@@ -3055,12 +3055,54 @@ end
 -- Skipped rather than deleted: the file is the player's, it may be perfectly
 -- good and merely unsupported on this build, and quietly removing someone's ROM
 -- is not ours to do. The set lives for the session, so relaunching retries.
+-- coordfix hang: WHAT A FILE LYING THERE IS, REMEMBERED. Every start read every
+-- .gb / .gba / .nds in the folder whole and hashed it, on the main thread: a
+-- folder full of games, or one far too big file, and the launcher did not come
+-- up. A file is read once; after that its size and date answer. One that no
+-- cartridge can be as big as is not read at all.
+local PENDING_MAX = 600 * 1024 * 1024
+local PENDING_SEEN = "launcher_files_seen.txt"
+local pendingSeen
+local function seenFiles()
+  if pendingSeen then return pendingSeen end
+  pendingSeen = {}
+  pcall(function()
+    for key, version in (love.filesystem.read(PENDING_SEEN) or ""):gmatch("([^\t\r\n]+)\t([^\r\n]*)") do pendingSeen[key] = version end
+  end)
+  return pendingSeen
+end
+local function seenKey(name)
+  local info = love.filesystem.getInfo(name, "file")
+  if not (info and info.size and info.modtime) then return nil, info end
+  -- (the app's version too: a later one may know more cartridges)
+  return ("%s|%d|%d|%s"):format((name:gsub("[\t\r\n]", " ")), info.size, info.modtime,
+    tostring(require("src.core.Version").engine)), info
+end
+local function rememberFile(key, version)
+  if not key then return end
+  local seen = seenFiles()
+  seen[key] = version or ""
+  pcall(function()
+    local out = {}
+    for k, v in pairs(seen) do out[#out + 1] = k .. "\t" .. v end
+    table.sort(out)
+    love.filesystem.write(PENDING_SEEN, table.concat(out, "\n") .. "\n")
+  end)
+end
+
 local function findPendingRom(ready, skip)
   for _, name in ipairs(pendingRomPaths()) do
     if not (skip and skip[name]) then
-      local data = love.filesystem.read(name)
+      local key, info = seenKey(name)
+      local known = key and seenFiles()[key]
+      -- known: not a game of ours, or one that is imported already
+      local pass = (known ~= nil and (known == "" or ready[known]))
+        or (info and tonumber(info.size) or 0) > PENDING_MAX
+      local data = not pass and love.filesystem.read(name) or nil
+      if type(data) == "string" and not isSupportedRomSize(#data, data) then rememberFile(key, nil) end
       if type(data) == "string" and isSupportedRomSize(#data,data) then
         local version = require('src.import.RomVerification').identify(data).version
+        rememberFile(key, version)
         if version and not ready[version] then
           return name, data, realPathFor(name)
         end
@@ -3819,15 +3861,23 @@ function RomImporter.new(onComplete, opts)
   for _, version in ipairs(GameVersion.ORDER) do
     if not self.ready[version] then needRom = true; break end
   end
+  -- coordfix hang: (a launch that ended right after "versions scanned" stopped
+  -- in one of the steps below, from before they left their names: leave the
+  -- files alone this once)
   if android and needRom and not interrupted then
+    local went = BootTrace.lastStage() ~= "launcher: versions scanned"
+      and BootTrace.step("leftover game files", function()
     local name, data, romPath = findPendingRom(self.ready, self.failedRoms)
     if name then
       self:startData(data, name, romPath)
     else
       -- The picker runs as its own activity and Android may kill us while it
       -- is up, so a rejected pick can outlive the focus handler (#442).
-      consumePickedRomError(self)
+      local info = love.filesystem.getInfo("picked_rom.gb", "file")
+      if (info and tonumber(info.size) or 0) <= PENDING_MAX then consumePickedRomError(self) end
     end
+    end)
+    if not went then self:_leaveLeftovers() end
   end
 
   -- Mouse-wheel scroll for the save-slot / mods lists.  main.lua (off limits)
@@ -3870,10 +3920,13 @@ function RomImporter.new(onComplete, opts)
     local ok, Check = pcall(require, "src.update.Check")
     if ok and Check then
       self.Check = Check
-      pcall(BootTrace.timed, "update check start", Check.start) -- upd6
+      BootTrace.step("update check", function() -- coordfix hang
+        pcall(BootTrace.timed, "update check start", Check.start) -- upd6
+      end)
     end
   end
 
+  BootTrace.mark("launcher: options") -- coordfix hang
   -- The generation the player last filtered the chip row to (see
   -- _selectGeneration).  `false` is ALL and is what a fresh options file says,
   -- so nothing changes for anybody who never opens the dropdown.
@@ -4054,6 +4107,8 @@ function RomImporter:focus(f)
     return
   end
   if self.interruptedImport then return end
+  -- coordfix hang: only what the picker just brought, not what stopped the start
+  if self.leftoversOff and not self.pickPending and not self:_pickManyActive("rom") then return end
   for _, v in ipairs(GameVersion.ORDER) do
     if not self.ready[v] then
       local name, data, romPath = findPendingRom(self.ready, self.failedRoms)
@@ -4531,6 +4586,8 @@ function RomImporter:startData(data, displayName, sourcePath, verified)
         and not displayName:find("[/\\]")
         and not (GameVersion.isColosseum and GameVersion.isColosseum(version))
         and not (GameVersion.isXd and GameVersion.isXd(version)) then -- xd1: a disc is never a consumed cartridge pick
+      love.filesystem.remove(displayName)
+    elseif self.android and displayName == "picked_rom.gb" then -- discback: the app's own 1.4 GB copy of a picked disc (never the player's file)
       love.filesystem.remove(displayName)
     end
     self.importing = nil
@@ -5696,6 +5753,18 @@ function RomImporter:_acknowledgeInterruptedImport()
   end
 end
 
+-- coordfix hang: the files lying in the folder when a start had to leave them
+-- alone stay untouched this session (they are the player's: nothing is deleted)
+function RomImporter:_leaveLeftovers()
+  self.leftoversOff = true
+  self.failedRoms = self.failedRoms or {}
+  pcall(function()
+    for _, name in ipairs(pendingRomPaths()) do
+      if name ~= "picked_rom.gb" then self.failedRoms[name] = true end
+    end
+  end)
+end
+
 function RomImporter:choose(version)
   if self.workState == "working" then return end
   self:_acknowledgeInterruptedImport()
@@ -5718,11 +5787,14 @@ function RomImporter:choose(version)
     -- Prefer a not-yet-imported .gb/.gbc already in the save dir (USB copy, or
     -- a fresh SAF pick).  Never reuse an already-imported cart's file -- that
     -- was the #167 failure mode (second Choose just re-extracted Red).
+    if self.leftoversOff then -- coordfix hang: the app's own copy of an old pick; a new one takes its name
+      pcall(love.filesystem.remove, "picked_rom.gb")
+    end
     local name, data, romPath = findPendingRom(self.ready, self.failedRoms)
     if name then
       self:startData(data, name, romPath)
-    elseif consumePickedRomError(self) then
-      return   -- a rejected pick explains itself instead of silently reopening
+    elseif consumePickedRomError(self) then -- (a rejected pick explains itself instead of silently reopening)
+      return
     elseif not pickFile() then
       -- Picker unavailable (API < 19, or no document-picker app installed):
       -- fall back to the USB folder-drop path as a friendly notice, not an

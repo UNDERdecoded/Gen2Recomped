@@ -292,7 +292,8 @@ function S.installCamera()
       if math.abs(d) < 0.6 and d ~= 0 then self.camPitch = p0 + d * sp * iy end
     end
   end
-  for _, name in ipairs({ "update", "touchmoved", "mousemoved" }) do
+  F.camAdjust = adjust -- coordfix camground: Field.update calls it on the player's input, before the room's own camera moves
+  for _, name in ipairs({ "touchmoved", "mousemoved" }) do
     local o = F[name]
     if type(o) == "function" then
       F[name] = function(self, ...)

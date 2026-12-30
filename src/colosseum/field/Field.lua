@@ -368,6 +368,7 @@ function F:update(dt)
   pcall(require("src.colosseum.field.HoOh73").tick, self, dt) -- story73: the disc's HO-OH gift after a CONTINUE (0x800886D0)
   -- camera turn / zoom (keyboard, right stick)
   local k = love.keyboard.isDown
+  local camY0, camP0 = self.camYaw, self.camPitch -- coordfix camground: before the player's input
   if k("q") then self.camYaw = self.camYaw - dt * 1.8 end
   if k("e") then self.camYaw = self.camYaw + dt * 1.8 end
   if k("=") or k("kp+") then self.camDist = self.camDist * (1 - dt * 1.2) end
@@ -387,6 +388,7 @@ function F:update(dt)
   do local cy, cp, cz = require("src.colosseum.PadInput41").camera() -- r41: triggers zoom, a raw pad's 2nd stick turns
     self.camYaw, self.camPitch = self.camYaw + cy * dt * 2, self.camPitch + cp * dt * 1.2
     if cz ~= 0 then self.camDist = self.camDist * (1 + cz * dt * 1.2) end end
+  if self.camAdjust then pcall(self.camAdjust, self, camY0, camP0) end -- coordfix camground: CAMERA SPEED / INVERT on the input alone
   self.camPitch = math.max(0.12, math.min(1.35, self.camPitch))
   self.camDist = math.max(25, math.min(600, self.camDist))
   -- movement, camera-relative
@@ -442,6 +444,7 @@ function F:update(dt)
   local c = self.camTarget
   local s = 1 - math.exp(-dt * 8)
   c[1], c[2], c[3] = c[1] + (tx - c[1]) * s, c[2] + (ty - c[2]) * s, c[3] + (tz - c[3]) * s
+  pcall(require("src.colosseum.field.CamGround").guard, self, dt) -- coordfix camground: never under the ground (field/CamGround)
   -- pulled in front of a wall that would hide the player (fast in, slow out)
   local want = self.camDist
   if self.occ and not self.noOcclusion then

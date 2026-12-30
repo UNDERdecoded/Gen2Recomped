@@ -218,6 +218,12 @@ function HostShell.quote(s)
 end
 
 function HostShell.haveCurl()
+  -- coordfix hang: Android fetches through its own bridge and has no use for
+  -- curl; asking forked a shell from the launcher's main thread and waited for
+  -- its answer without a limit (a fork out of a process full of threads can
+  -- lock up before it gets to its program)
+  if love and love.system and love.system.getOS and love.system.getOS() == "Android"
+     and type(love.system.httpDownload) == "function" then return false end
   local pipe = HostShell.popen("curl --version")
   if not pipe then return false end
   local readOk, out = pcall(function() return pipe:read("*a") end)

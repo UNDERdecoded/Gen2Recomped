@@ -649,6 +649,7 @@ local function updateBootReport()
 end
 
 function love.load(args)
+  pcall(function() require("src.core.LowMem").tune() end) -- lowmem1: a 4 GB phone / tablet collects sooner
   pcall(function() require("src.ui.online.DiscordToast").install() end) -- discord4: Discord ticking + the invite popup over every screen
   pcall(function() require("src.achievements.Overlay").install() end) -- ach1: the achievement engine's tick, popup and in-game list
   BootTrace.mark("love.load enter")
@@ -1427,6 +1428,9 @@ function love.threaderror(thread, errorstring)
       "---- thread error ----\n" .. tostring(errorstring) .. "\n\n")
   end)
 end
+
+-- lowmem1: Android / iOS say memory runs out (the player's phone would close the app next)
+function love.lowmemory() pcall(function() require("src.core.LowMem").low() end) end
 
 function love.quit()
   if editorMode and EditorApp.quit then

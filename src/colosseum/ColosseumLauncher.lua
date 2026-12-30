@@ -233,8 +233,14 @@ L.PICKED = "picked_rom.gb"
 function L.consumePickedDisc(importer)
   if not (love and love.filesystem and love.filesystem.getInfo(L.PICKED, "file")) then return false end
   if importer.failedRoms and importer.failedRoms[L.PICKED] then return false end
+  if importer.workState == "working" then return false end -- discback: an import is running
   local p = realPath(L.PICKED)
   if not L.isDisc(p) then return false end
+  -- discback: coming back to the launcher imported the same disc again (the app's own copy of the pick is still there after an
+  -- import). Only what the picker has just brought, or what is not imported yet, starts by itself
+  local xd = require("src.xd.XdLauncher")
+  local version = xd.claims(p) and xd.VERSION or L.VERSION
+  if not importer.pickPending and importer.ready and importer.ready[version] then return false end
   importer.pickPending = nil
   importer.chooseVersion = L.VERSION
   return L.tryStartPath(importer, p, L.PICKED)
