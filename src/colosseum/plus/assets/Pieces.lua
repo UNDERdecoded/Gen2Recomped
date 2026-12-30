@@ -577,6 +577,8 @@ function P.fieldModel(field, ref, scale, content, e)
     if not m.piece then
       local info = { bmin = m.rec.bmin or { -4, 0, -4 }, bmax = m.rec.bmax or { 4, 8, 4 } }
       m.piece = { def = def, info = info, coll = P.collision(def, info, 1), original = true }
+      pcall(require("src.colosseum.plus.assets.CollFit").attach, m.piece, ref, m.rec.cmdl1) -- collfit1: its outline
+      m.rec.cmdl1 = nil
     end
     if m.mesh and not m.zf2 then m.zf2 = true; pcall(function() local b0, b1 = m.rec.bmin, m.rec.bmax; require("src.colosseum.plus.zfight.ZBias").piece(m.mesh, b0 and b1 and b1[2] - b0[2] or 99) end) end -- cpzf2: our own models have a depth rank too
     return m
@@ -611,6 +613,7 @@ function P.cutModel(field, ref, def, theme, scale)
   if mesh then pcall(function() require("src.colosseum.render.gfx.GfxMatClass").tagPiece(ref, mesh) end) end -- gfxperf3: the Mt. Battle bushes' untextured see-through parts are foliage, not glass (render/gfx/GfxMatClass.FOLIAGE_PIECES)
   local rec = { file = key, name = key, archive = "piece", piece = ref, bmin = info.bmin, bmax = info.bmax }
   local m = { rec = rec, mesh = mesh, err = merr, clips = {}, speeds = {}, tc = field.texCache, piece = { def = def, info = info, coll = P.collision(def, info, scale) } }
+  pcall(require("src.colosseum.plus.assets.CollFit").attach, m.piece, ref, bytes) -- collfit1: solid where you see it (a cut is made at the size it is drawn)
   field.models[key] = m
   return m
 end

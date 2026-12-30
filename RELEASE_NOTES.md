@@ -9,6 +9,12 @@
 
 ## Pokémon Colosseum and XD
 
-- Fixed: the player was called "Wes" in Colosseum's battle messages and in most of Heart of Orre's story, mails and notices, even with another name chosen. Your own name is used now, in games you have already started too.
+- Fixed: the summary of a traded Pokémon showed your own name and ID as its original trainer. It now shows the trainer it came from.
+
+## Heart of Orre
+
+- Fixed: the name you choose at the start was never saved, so the P★DA, the trainer card, mails and other screens still said "Wes". It is saved now. If you already have a game, you are asked for your name once the next time you continue it.
+- Fixed: if you give Rui another name, Heart of Orre's story, scenes and raids now use it too.
+- Fixed: many rocks and other 3D models could be walked through, among them the big rocks in the prologue's canyon. Models are now solid where you see them, and rocks drawn bigger or smaller along the roads are solid at that size.
 
 <!-- NOT IN THIS RELEASE -->

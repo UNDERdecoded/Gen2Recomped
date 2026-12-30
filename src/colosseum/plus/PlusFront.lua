@@ -239,6 +239,7 @@ function M.install(session)
       local data = fs.read(n) -- (mapped: the slot's file)
       if data and fs.write(prev .. "/" .. n, data) then fs.remove(n); moved = moved + 1 end
     end
+    pcall(require("src.colosseum.front.Name60").commit, FE) -- myname2: the typed name, into this slot
     return moved
   end
   -- cptitle1: the title's 3D scene in a + run: the disc logo's parts left out, then the grade and the HEART OF ORRE

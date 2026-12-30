@@ -972,7 +972,7 @@ function M.fieldModel(field, id, content, env)
   local CmdlMesh = require("src.colosseum.render.CmdlMesh")
   local mesh, merr = CmdlMesh.fromBytes(conv.cmdl, tc)
   local rec = { file = key, name = "plus:" .. id, archive = "plus", plus = true, bmin = conv.bmin, bmax = conv.bmax,
-    lights = M.LIGHTS, anim = conv.canm and key or nil }
+    lights = M.LIGHTS, anim = conv.canm and key or nil, cmdl1 = conv.cmdl } -- collfit1: (Pieces.fieldModel reads the outline, then lets it go)
   m = { rec = rec, mesh = mesh, err = merr, clips = {}, speeds = {} }
   if mesh and conv.canm and mesh.skin then
     local parsed, aerr = Canm.parse(conv.canm)

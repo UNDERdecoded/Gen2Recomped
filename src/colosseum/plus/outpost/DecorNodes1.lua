@@ -210,7 +210,7 @@ function M.show(OP, n, spent)
   if spent then
     if st then M.detach(st, a) end
     if not a.merged then a.merged = "dn" end -- (RoadPatch draws decor that is not merged; "dn" = spent, drawn by nobody)
-    if n.decCircle then n.decCircle.r = 0 end
+    if n.decCircle then n.decCircle.r = 0; require("src.colosseum.plus.assets.CollFit").follow(n.decCircle, 0) end
     local D = require("src.colosseum.plus.outpost.OutpostData")
     local def = D.NODES[n.kind]
     if def and def.spent and not n.spentActor and st and st.frame then
@@ -225,7 +225,7 @@ function M.show(OP, n, spent)
     if n.spentActor then n.spentActor.obHide = false end
   else
     if a.merged == "dn" then a.merged = false end
-    if n.decCircle and n.decR then n.decCircle.r = n.decR end
+    if n.decCircle and n.decR then n.decCircle.r = n.decR; require("src.colosseum.plus.assets.CollFit").follow(n.decCircle, n.decR) end
     if n.spentActor then n.spentActor.obHide = true end
     if n.decWorld0 then rawset(a, "world", n.decWorldRaw); n.decWorld0, n.decWorldRaw = nil, nil end -- (regrown at full size)
     n.sc, n.shake = nil, nil
@@ -278,7 +278,7 @@ function M.tick(OP, f, dt)
         n.decWorld0, n.decWorldRaw = nil, nil
         M.active[n] = nil
       end
-      if n.decCircle and n.decR then n.decCircle.r = n.decR * max(0.5, n.sc) end
+      if n.decCircle and n.decR then n.decCircle.r = n.decR * max(0.5, n.sc); require("src.colosseum.plus.assets.CollFit").follow(n.decCircle, n.decCircle.r) end
     end
   end
 end

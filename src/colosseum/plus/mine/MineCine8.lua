@@ -820,7 +820,7 @@ function M.drawSubtitle(pl, x, y, w, h)
   local px = max(14, min(barH * 0.34, h * 0.032))
   local fnt = font(px)
   g.setFont(fnt)
-  local name = s.who and M.NAMES[s.who]
+  local name = s.who and require("src.colosseum.PlayerName").fix(M.NAMES[s.who]) -- myname2
   local text = name and (name .. ":  " .. line) or line
   local _, wrapped = fnt:getWrap(text, w * 0.86)
   local lh = fnt:getHeight()
@@ -929,7 +929,7 @@ function M.script(p, runner, th)
     local f = field()
     if not f then return false end
     local text = {}
-    pcall(function() text = runner.content.text.en.i9 or {} end)
+    pcall(function() text = require("src.colosseum.PlayerName").fix(runner.content.text.en.i9 or {}) end) -- myname2
     local ok, c = pcall(M.start, f, id, opts, text)
     if not ok or not c then if not ok then M.stats.err = tostring(c) end; return false end
     local cap = math.ceil(((c.total or 30) + 40) * 240)

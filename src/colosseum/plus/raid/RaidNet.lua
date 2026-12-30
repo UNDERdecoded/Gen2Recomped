@@ -210,7 +210,7 @@ function M.start(bossHp)
   end
   local solo = #seats == 1
   if solo then
-    for k = 1, 2 do seats[#seats + 1] = { name = RS.AI_NAMES[k], ai = true } end
+    for k = 1, 2 do seats[#seats + 1] = { name = require("src.colosseum.PlayerName").fix(RS.AI_NAMES[k]), ai = true } end
     M.stats.solo = M.stats.solo + 1
   end
   local r = RS.new(lb.seed, lb.boss, seats, bossHp, lb.rule)

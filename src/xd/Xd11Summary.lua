@@ -287,8 +287,10 @@ function M.draw(ui, bag, L)
       M.typeTag(ui, sp.t[1], X(R.x + 110), Y(R.rows[2] + 5), 70 * s, 18 * s)
       if sp.t[2] ~= sp.t[1] then M.typeTag(ui, sp.t[2], X(R.x + 186), Y(R.rows[2] + 5), 70 * s, 18 * s) end
     end
-    row(3, "OT", St.playerName(f.scripts and f.scripts.state or St.get(), f.cache) or "")
-    row(4, "ID No.", tostring((f.scripts and f.scripts.state and f.scripts.state.trainerId) or ""))
+    local me = St.playerName(f.scripts and f.scripts.state or St.get(), f.cache) or ""
+    local otName, otId = require("src.colosseum.PlayerName").trainer(m, me) -- myname2: a gift's / a traded POKeMON's own trainer
+    row(3, "OT", otName or me)
+    row(4, "ID No.", otName and (otId or "?????") or tostring((f.scripts and f.scripts.state and f.scripts.state.trainerId) or ""))
     row(5, "ITEM", nil)
     do -- xd20: the held item's name (or pocket_menu 15386 None)
       local sh = bag.shop and bag:shop()

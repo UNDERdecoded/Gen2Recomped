@@ -298,7 +298,7 @@ function M.drawLobby(L)
   local seats = { { lb.name, "HOST", K.COL.text } }
   for _, j in ipairs(RN.lobbyJoined()) do seats[#seats + 1] = { j.name, "JOINED", K.COL.green } end
   if #seats == 1 then
-    seats[#seats + 1] = { RS.AI_NAMES[1], "AI PARTNER (if nobody joins)", K.COL.dim }
+    seats[#seats + 1] = { require("src.colosseum.PlayerName").fix(RS.AI_NAMES[1]), "AI PARTNER (if nobody joins)", K.COL.dim }
     seats[#seats + 1] = { RS.AI_NAMES[2], "AI PARTNER (if nobody joins)", K.COL.dim }
   end
   for pid, a in pairs(lb.asked) do if not lb.joined[pid] then seats[#seats + 1] = { RN.nameOf(pid), a.no and "DECLINED" or "CALLED...", a.no and K.COL.red or K.COL.gold } end end

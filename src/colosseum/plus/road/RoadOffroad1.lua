@@ -933,7 +933,9 @@ function M.build(st, f, session)
           return { c * s, 0, sn * s, self.x, 0, s, 0, self.y, -sn * s, 0, c * s, self.z, 0, 0, 0, 1 }
         end
       end
-      if sp[6] then
+      a.decScale = scale -- collfit1: (was not known: a rock drawn 1.4 x its size was solid at 1 x)
+      if require("src.colosseum.plus.assets.CollFit").scale(st, a, scale) then -- collfit1: its outline at the size it is drawn
+      elseif sp[6] then
         local r = (sp.r or 6) * scale
         st.coll:addCircle(a.x, a.z, max(2, min(60, r)))
       end

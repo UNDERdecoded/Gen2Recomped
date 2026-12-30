@@ -514,7 +514,8 @@ function M.place(st, f, content, place)
         end
       end
       a.decScale = scale -- cpres1: the collider grows with the piece (it was left at scale 1: Wes walked into big rocks); DecorNodes1 reads the scale
-      if a.collCircle and abs(scale - 1) > 0.01 then a.collCircle.r = math.max(2, math.min(60, a.collCircle.r * scale)) end
+      if require("src.colosseum.plus.assets.CollFit").scale(st, a, scale) then -- collfit1: its outline at the size it is drawn
+      elseif a.collCircle and abs(scale - 1) > 0.01 then a.collCircle.r = math.max(2, math.min(60, a.collCircle.r * scale)) end
       if sp.vent then st.vents[#st.vents + 1] = { x = a.x, y = a.y + 7 * scale, z = a.z } end
     end
   end
